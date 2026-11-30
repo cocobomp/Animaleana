@@ -45,6 +45,16 @@ Play). Pour B, `B-android-avant-plan.png` et `B-android-fond.png` sont l'icône 
 dans le cercle du milieu, quelle que soit la forme découpée par le téléphone). L'icône choisie sera ensuite mise
 dans `assets/` et dans les projets `ios/` et `android/`.
 
+## L'autre série, faite sur le Mac
+
+`iphone-6.9/`, `ipad-13/`, `android-phone/`, `presentation-1024x500.png` et `icone-512.png` ont été faits
+séparément sur le Mac : 5 scènes (cheval monté, fiche du cheval, pansage, mes animaux, voyage), en français
+seulement, sans phrase en haut, et sans tablette Android. Ne garder qu'une série par store. Deux points avant
+d'envoyer celle-ci :
+- `icone-512.png` a des coins arrondis transparents : Google Play veut un carré plein, il arrondit lui-même
+  (sinon les coins apparaissent deux fois arrondis) ;
+- `presentation-1024x500.png` montre l'ancienne icône, qui changera si une des 3 nouvelles est choisie.
+
 ## Comment elles sont faites
 
 Le jeu tourne dans Chromium (Playwright) à la taille de chaque appareil, avec la qualité « haute », en été, sans

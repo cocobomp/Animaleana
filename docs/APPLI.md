@@ -141,7 +141,7 @@ Xcode 26 au minimum ; à partir d'avril 2027, Xcode 27 (SDK iOS 27).
 > Adopte ton premier cheval au refuge et occupe-toi de lui comme dans la vraie vie : le foin et l'eau, le pansage
 > (étrille, brosse, cure-pied), la selle et le filet, le vétérinaire et le maréchal-ferrant.
 > Monte-le au pas, au trot et au galop, saute des troncs en balade, passe tes Galops et ton premier concours.
-> Chiens, chats, lapins, moutons, chèvres et vaches t'attendent aussi, et tu peux voyager avec eux dans 11 pays.
+> Chiens, chats, lapins, moutons, chèvres et vaches t'attendent aussi, et tu peux voyager avec eux dans 10 pays.
 >
 > - Un jeu gratuit, sans publicité, sans achat, sans compte
 > - Il marche sans Internet
@@ -153,7 +153,7 @@ Xcode 26 au minimum ; à partir d'avril 2027, Xcode 27 (SDK iOS 27).
 > Adopt your first horse at the rescue centre and look after it like in real life: hay and water, grooming
 > (curry comb, brush, hoof pick), saddle and bridle, the vet and the farrier.
 > Ride at a walk, trot and canter, jump logs on the trail, pass your riding levels and your first show.
-> Dogs, cats, rabbits, sheep, goats and cows are waiting too, and you can travel with them to 11 countries.
+> Dogs, cats, rabbits, sheep, goats and cows are waiting too, and you can travel with them to 10 countries.
 >
 > - Free, no ads, no purchases, no account
 > - Works offline

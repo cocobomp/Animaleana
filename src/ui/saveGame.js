@@ -10,6 +10,7 @@ import {
 import { deviceStore, restoreAsNew, restoreReplace } from '../sim/saveStore.js';
 import { loadProfile } from '../sim/profile.js';
 import { checkForUpdate } from './updates.js';
+import { APP } from '../native/platform.js'; // 📱 l'appli des stores : mise à jour par l'App Store ou Google Play
 
 const appVersion = () => (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev');
 const locale = () => (getLang() === 'fr' ? 'fr-FR' : 'en-GB');
@@ -215,8 +216,11 @@ export async function restoreFromFile(ui, file) {
   }
   const parsed = parseSave(text);
   if (!parsed.ok) {
-    // Version plus récente : on peut chercher la mise à jour d'ici (l'écran des profils n'a pas de Réglages).
-    return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: parsed.error === 'tooNew' ? updateButton(ui) : null });
+    // Version plus récente : on peut chercher la mise à jour d'ici (l'écran des profils n'a pas de Réglages). Dans
+    // l'appli des stores, pas de bouton : la mise à jour se fait dans l'App Store ou Google Play (app_tooNew).
+    const tooNew = parsed.error === 'tooNew';
+    if (tooNew && APP.native) return showError(show, ui, t('app_tooNew'));
+    return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: tooNew ? updateButton(ui) : null });
   }
   restoreFlow(ui, parsed, show);
 }

@@ -3,9 +3,14 @@
 // modifications) est obligatoire, ici comme dans CREDITS.md et public/models/LICENSES/. Le mouton, la chèvre et le taureau
 // (Microsoft Rocketbox) sont sous licence MIT : leur notice de copyright et le texte de la licence sont gardés ici et dans
 // les fichiers distribués. La vache (Lyndon Daniels) et le cheval sont sous CC0 (crédit recommandé, donné ici). Rien ici ne dépend du DOM (tests en node).
+// 📱 Dans l'appli des stores, un lien ne s'ouvre jamais directement : le toucher pose d'abord la question pour les
+// adultes (contrôle parental, src/ui/parentGate.js), puis ouvre la page dans le navigateur du système. Sur le site, les
+// liens restent de simples liens (nouvel onglet).
 
 import { h } from './dom.js';
 import { L } from '../i18n.js';
+import { APP } from '../native/platform.js';
+import { openOutside } from './parentGate.js';
 
 const CC_BY = { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
 const CC0 = { name: 'CC0 1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' };
@@ -168,9 +173,25 @@ export const MODEL_CREDITS = [
   },
 ];
 
-/** Bloc « À propos » (repliable) pour le panneau d'aide. */
-export function creditsBlock() {
-  const link = (url, text) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
+/**
+ * Un lien vers un site : sur le site, un nouvel onglet ; dans l'appli, le contrôle parental d'abord (ui : pour sa
+ * fenêtre ; outside : tests).
+ */
+export function creditLink(url, text, ui = null, { outside = openOutside } = {}) {
+  if (!APP.native) return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
+  // (href « # » : un appui long sur iPhone ne propose ni d'ouvrir ni de prévisualiser la vraie adresse)
+  return h('a', {
+    href: '#', 'data-url': url, class: 'gated-link',
+    onClick: (e) => {
+      e.preventDefault(); // (jamais ouvert d'un seul tap : voir parentGate.js)
+      outside(ui, url);
+    },
+  }, text);
+}
+
+/** Bloc « À propos » (repliable) pour le panneau d'aide. ui : pour le contrôle parental des liens (appli). */
+export function creditsBlock(ui = null) {
+  const link = (url, text) => creditLink(url, text, ui);
   return h('details', { class: 'help-topic credits' },
     h('summary', { class: 'help-title' }, `ℹ️ ${L({ fr: 'À propos : crédits des modèles 3D', en: 'About: 3D model credits' })}`),
     h('p', { class: 'note' }, L({

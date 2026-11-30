@@ -166,6 +166,22 @@ https://console.firebase.google.com/project/lafermeamadichelle/firestore/databas
 console (sélectionner le document → **Supprimer le document**).
 Ou les recevoir par mail, au plus une fois par heure : voir « 📧 Recevoir un mail à chaque avis » plus bas.
 
+**Les effacer après 12 mois au plus (à la main, une fois par mois)** : la politique de confidentialité
+(`public/confidentialite.html`, `public/privacy.html`) promet que chaque avis est effacé **au plus tard 12 mois après
+son arrivée, dans la base et dans la boîte mail**. Rien ne le fait tout seul (le jeu ne peut pas effacer, le script
+des mails ne fait que lire) : c'est à toi. Le plus simple : un rappel le 1ᵉʳ de chaque mois dans ton agenda, et
+effacer à chaque fois tout ce qui a **plus de 11 mois** (ainsi, rien n'atteint jamais 12 mois).
+
+1. **Dans la base** : console Firestore, collection `feedback` (lien plus haut). `createdAt` dit quand chaque avis est
+   arrivé ; le filtre au-dessus de la liste des documents (« Filtrer la liste », champ `createdAt`) aide à trouver les
+   plus vieux. Pour chaque avis de plus de 11 mois : **Supprimer le document**.
+2. **Dans la boîte mail** (si « 📧 Recevoir un mail à chaque avis » est installé) : dans Gmail, chercher
+   `subject:"La ferme à Madichelle" older_than:11m`, tout sélectionner, **Supprimer** ; puis, dans la **Corbeille**,
+   **Vider la corbeille maintenant** (sinon Gmail les garde encore 30 jours).
+
+Si un jour tu ne veux plus t'en occuper : fermer « 💌 Ton avis » (`FEEDBACK = { on: false }` dans
+`src/cloud/feedback.js`), puis effacer ce qui reste. Changer la durée : changer aussi les deux pages de la politique.
+
 **Publier les règles (une fois, à la main)** : l'action GitHub ne publie que les fichiers du jeu, pas les règles.
 Tant que les règles avec `feedback` ne sont pas en ligne, la base refuse les avis : le jeu les garde sur l'appareil
 (20 au plus) et les renvoie au démarrage suivant ou quand le réseau revient. Rien ne se perd, et l'enfant voit
@@ -284,7 +300,8 @@ son accès dans https://myaccount.google.com/permissions (« Avis de la ferme »
 enregistrer ; le passage horaire continue tout seul. Si `appsscript.json` change aussi, le recoller et relancer
 `installer` (pour accepter une nouvelle autorisation).
 
-Les avis lus restent dans la base : les effacer dans la console se fait toujours à la main.
+Les avis lus restent dans la base, et leurs mails dans ta boîte : les effacer se fait toujours à la main, une fois par
+mois (voir « Les effacer après 12 mois au plus », dans « 💌 Les avis des joueurs » plus haut).
 
 ## Mise en ligne automatique
 

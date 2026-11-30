@@ -263,6 +263,28 @@ function getPreview() {
 }
 
 /**
+ * L'aperçu rend son contexte WebGL (un deuxième, à côté de celui du jeu) dès qu'on quitte l'éditeur : sur une
+ * tablette modeste, la mémoire graphique est comptée. Un nouveau est créé à la prochaine ouverture.
+ */
+function disposePreview(pv) {
+  if (!pv) return;
+  pv.running = false;
+  if (preview === pv) preview = null;
+  if (pv.avatar) {
+    pv.holder.remove(pv.avatar.root);
+    disposeModel(pv.avatar.root);
+    pv.avatar = null;
+  }
+  pv.renderer.dispose();
+  try {
+    pv.renderer.forceContextLoss();
+  } catch {
+    /* déjà perdu */
+  }
+  pv.renderer.domElement.remove();
+}
+
+/**
  * Recule la caméra pour que le personnage tienne en entier, quelle que soit la forme de l'aperçu
  * (large sur téléphone, haut et étroit sur ordinateur), au-dessus de l'indication du bas.
  */
@@ -307,6 +329,11 @@ export function showAvatarEditor(ui, profile, onDone) {
   const life = { speed: 0, noGestures: true };
   const loop = () => {
     if (!pv.running) return;
+    // (l'éditeur a été quitté sans « Terminé » : l'écran a été remplacé)
+    if (!pv.renderer.domElement.isConnected) {
+      disposePreview(pv);
+      return;
+    }
     const now = performance.now();
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -364,7 +391,7 @@ export function showAvatarEditor(ui, profile, onDone) {
   }), ` 🧢 ${t('hat')}`);
 
   const done = () => {
-    pv.running = false;
+    disposePreview(pv);
     profile.avatar = look;
     // Partie en cours : c'est elle qui sauvegarde (elle sait quelle version est la sienne sur l'appareil).
     if (ui.game?.running && ui.game.profile === profile) ui.game.save();

@@ -7,7 +7,9 @@
 // - Android : dossier des fichiers de l'appli (Directory.Data).
 // Écriture un peu après la sauvegarde (une fois par seconde au plus), tout de suite quand l'appli passe en
 // arrière-plan, jamais à moitié : d'abord un fichier « .tmp », puis renommé à la place de l'ancien (un « .tmp »
-// complet resté là est relu au démarrage). Une partie effacée l'est aussi des fichiers.
+// complet resté là est relu au démarrage). Une partie effacée l'est aussi des fichiers, tout de suite (sans attendre
+// la seconde), et l'effacement raté est refait ; jusqu'à ce que son fichier soit sûrement parti, la partie est notée
+// « effacée » dans le stockage (GONE_KEY) : elle ne revient jamais au démarrage.
 // Au démarrage (restoreSaves, avant l'écran des profils) : ce qui manque dans le stockage revient des fichiers ;
 // une partie déjà là n'est remplacée que par une copie strictement plus récente (updatedAt) ; un fichier abîmé
 // est ignoré. Le stockage plein n'efface rien : les fichiers restent, le jeu réessaiera au prochain lancement.
@@ -32,6 +34,11 @@ export const RETRY_MS = 5000;
 const RETRY_MAX_MS = 60000;
 /** Lecture des fichiers au démarrage : au-delà, l'écran des profils s'ouvre quand même (rien n'est réécrit). */
 export const READ_TIMEOUT_MS = 8000;
+/**
+ * Les parties effacées dont le fichier n'est peut-être pas encore effacé (liste de clés, dans le stockage : écrite
+ * dans le même geste que l'effacement). Pas une partie : jamais recopiée dans un fichier.
+ */
+export const GONE_KEY = 'animaleana.savesGone';
 const TMP = '.tmp';
 const FORMAT = 1; // enveloppe d'un fichier : { v, key, data }
 
@@ -118,7 +125,8 @@ function entryOf(id, p, hint) {
 
 /**
  * Remet dans le stockage (ls : localStorage) les parties des fichiers (found : Map clé → { data, raw }) :
- * - une clé absente du stockage revient ;
+ * - une clé absente du stockage revient, sauf si elle est dans gone (partie effacée dont le fichier n'a pas encore pu
+ *   être effacé : elle reste effacée, et n'est pas remise dans la liste) ;
  * - une clé présente n'est remplacée que si la copie du fichier est strictement plus récente (ou si celle du
  *   stockage est illisible) : jamais une partie plus récente écrasée par une plus ancienne ;
  * - la liste des profils : chaque partie qui a un fichier et qui est sur l'appareil y figure (lignes ajoutées,
@@ -126,7 +134,7 @@ function entryOf(id, p, hint) {
  * Stockage plein : la clé est notée dans failed (son fichier n'est pas réécrit : il reste le bon).
  * Renvoie { restored, replaced, failed } (des clés) et index (la liste a été réécrite).
  */
-export function mergeIntoStorage(ls, found) {
+export function mergeIntoStorage(ls, found, gone = new Set()) {
   const report = { restored: [], replaced: [], failed: [], index: false };
   const fileIndex = found.get(INDEX)?.data ?? [];
   const fileEntry = new Map(fileIndex.filter(isEntry).map((e) => [e.id, e]));
@@ -141,6 +149,7 @@ export function mergeIntoStorage(ls, found) {
     const id = key.slice(PREFIX.length);
     const raw = ls.getItem(key);
     let why = null;
+    if (raw === null && gone.has(key)) continue; // effacée exprès : son fichier sera effacé (restoreSaves)
     if (raw === null) why = 'restored';
     else {
       const here = parse(raw);
@@ -250,6 +259,7 @@ let timer = null;
 let chain = Promise.resolve(); // les écritures, l'une après l'autre
 let away = false; // l'appli passe (ou est) en arrière-plan : on écrit tout de suite
 let retryMs = RETRY_MS;
+let gone = new Set(); // clés effacées dont le fichier n'est pas encore sûrement effacé (copie de GONE_KEY)
 const undo = []; // pour arrêter le miroir (tests)
 
 function schedule(ms) {
@@ -268,19 +278,58 @@ function put(key, value) {
   pending.set(key, { value, n: seq });
 }
 
+/** Les clés notées « effacées » dans le stockage (une liste abîmée ou absente : aucune). */
+export function readGone(ls) {
+  let list;
+  try {
+    list = parse(ls?.getItem(GONE_KEY) ?? '[]');
+  } catch {
+    list = [];
+  }
+  return new Set(Array.isArray(list) ? list.filter(isSaveKey) : []);
+}
+
+/** Note (on = true) ou retire une clé de la liste des parties effacées ; écrite tout de suite dans le stockage. */
+function markGone(key, on) {
+  if (on === gone.has(key)) return;
+  if (on) gone.add(key);
+  else gone.delete(key);
+  try {
+    const ls = storage();
+    if (gone.size) ls?.setItem(GONE_KEY, JSON.stringify([...gone]));
+    else ls?.removeItem(GONE_KEY);
+  } catch {
+    /* stockage plein : l'effacement du fichier part quand même, tout de suite */
+  }
+}
+
 function queue(key, value) {
   if (!isSaveKey(key)) return;
   put(key, value);
-  schedule(away ? 0 : DELAY_MS);
+  markGone(key, value === null);
+  // Une partie effacée : son fichier tout de suite (l'appli peut être fermée juste après) ; la liste part avec.
+  schedule(away || value === null ? 0 : DELAY_MS);
+}
+
+/** Le fichier n'existe pas (Capacitor : code OS-PLUG-FILE-0008, « … does not exist. ») : rien à effacer. */
+const missing = (err) => err?.code === 'OS-PLUG-FILE-0008' || /does not exist|no such file/i.test(String(err?.message ?? err ?? ''));
+
+/** Efface un fichier ; déjà absent : c'est fait. Une autre erreur remonte (l'effacement sera refait). */
+async function removeFile(fs, path, directory) {
+  try {
+    await fs.deleteFile({ path, directory });
+  } catch (err) {
+    if (!missing(err)) throw err;
+  }
 }
 
 async function writeKey(key, value) {
   const { fs, directory, encoding } = mirror;
   const path = `${SAVE_DIR}/${fileOf(key)}`;
   if (value === null) {
-    // Partie effacée : son fichier aussi (et un « .tmp » resté là, qui la ferait revenir).
-    await fs.deleteFile({ path, directory }).catch(() => {});
-    await fs.deleteFile({ path: path + TMP, directory }).catch(() => {});
+    // Partie effacée : son fichier aussi (et d'abord un « .tmp » resté là, qui la ferait revenir).
+    await removeFile(fs, path + TMP, directory);
+    await removeFile(fs, path, directory);
     return;
   }
   await fs.writeFile({ path: path + TMP, data: wrap(key, value), directory, encoding, recursive: true });
@@ -296,7 +345,10 @@ async function writeKey(key, value) {
 
 async function writeBatch(batch) {
   let failed = false;
-  await Promise.all(batch.map(([key, op]) => writeKey(key, op.value).catch(() => {
+  await Promise.all(batch.map(([key, op]) => writeKey(key, op.value).then(() => {
+    // Fichier sûrement effacé (et la partie pas réécrite depuis) : plus besoin de la noter « effacée ».
+    if (op.value === null && latest.get(key) === op.n) markGone(key, false);
+  }, () => {
     failed = true;
     // On réessaiera celle-ci, sauf si une version plus récente a été demandée depuis (en attente ou déjà partie).
     if (latest.get(key) === op.n && !pending.has(key)) pending.set(key, op);
@@ -392,6 +444,7 @@ export function stopMirror() {
   timer = null;
   pending.clear();
   latest.clear();
+  gone = new Set();
   mirror = null;
   started = false;
   away = false;
@@ -410,6 +463,7 @@ export async function restoreSaves({ ui = null } = {}) {
   const ls = storage();
   if (!fs || !ls) return false;
   started = true;
+  gone = readGone(ls);
   const where = await place();
   // Les fichiers, pas plus de quelques secondes (un système qui ne répond pas ne bloque pas l'écran des profils).
   let found = null;
@@ -425,7 +479,7 @@ export async function restoreSaves({ ui = null } = {}) {
   clearTimeout(wait);
   let report = { restored: [], replaced: [], failed: [], index: false };
   try {
-    if (found) report = mergeIntoStorage(ls, found);
+    if (found) report = mergeIntoStorage(ls, found, gone);
   } catch {
     /* rien remis : le stockage reste tel quel, et les fichiers aussi (voir skip) */
     report.failed = [...found.keys()];
@@ -434,6 +488,16 @@ export async function restoreSaves({ ui = null } = {}) {
   // copie), et alors la liste aussi (celle du fichier les nomme encore).
   const skip = new Set(report.failed);
   if (skip.size) skip.add(INDEX);
+  // Les parties effacées : leur fichier est effacé (ou l'effacement refait) dès le démarrage du miroir ; une partie
+  // recréée depuis sous la même clé n'est plus « effacée ».
+  for (const key of [...gone]) {
+    try {
+      if (ls.getItem(key) === null) put(key, null);
+      else markGone(key, false);
+    } catch {
+      /* stockage illisible : on verra au prochain lancement */
+    }
+  }
   try {
     await startMirror(fs, where, ls, found, skip);
   } catch {
@@ -455,6 +519,7 @@ export async function restoreSaves({ ui = null } = {}) {
  * Écrit le fichier dans le cache de l'appli, puis ouvre la feuille de partage du système (Enregistrer dans
  * Fichiers, Drive, AirDrop, mail…). Renvoie 'shared' (le système dit que c'est fait), 'canceled' (feuille
  * fermée sans rien choisir : pas une erreur) ou 'failed' (fichier pas écrit, ou partage impossible).
+ * Ne demande rien : src/ui/saveGame.js passe d'abord par le contrôle parental (la feuille ouvre d'autres applis).
  */
 export async function shareSaveFile(text, name) {
   if (!isApp()) return 'failed';

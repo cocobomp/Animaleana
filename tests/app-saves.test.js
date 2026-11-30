@@ -1,9 +1,11 @@
 // 📱 Les parties dans l'appli des stores (src/native/saveFiles.js, src/ui/saveGame.js, src/ui/screens.js), avec de
 // faux plugins Capacitor (FAKE_PLUGINS : Filesystem en mémoire, App, Share) : chaque sauvegarde recopiée dans un
 // fichier (une écriture par seconde au plus, tout de suite en arrière-plan, jamais à moitié), les parties effacées
-// aussi ; au démarrage, ce qui manque revient des fichiers, jamais une partie plus récente écrasée, fichier abîmé
-// ignoré, stockage plein sans rien perdre ; « 💾 Sauvegarder ma partie » par la feuille de partage (fait, fermée,
-// raté) ; « 📂 » et ses fichiers ; profil illisible ; et le site, qui ne change pas (aucun auditeur, aucun plugin).
+// aussi (tout de suite, effacement refait, jamais de retour au démarrage) ; au démarrage, ce qui manque revient des
+// fichiers, jamais une partie plus récente écrasée, fichier abîmé ignoré, stockage plein sans rien perdre ;
+// « 💾 Sauvegarder ma partie » : 👪 la question pour les adultes, puis la feuille de partage (fait, fermée, raté) ;
+// « 📂 » et ses fichiers ; profil illisible, réparé par un fichier ; et le site, qui ne change pas (aucun auditeur,
+// aucun plugin, aucune question).
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { installFakeDom, FakeEl } from './helpers/fakeDom.js';
 
@@ -537,6 +539,7 @@ describe('📱 au démarrage, les parties reviennent des fichiers', () => {
     expect(app.calls).toEqual([]);
     expect(share.calls).toEqual([]);
     expect(PR.listProfiles().map((e) => e.name)).toEqual(['Tom']);
+    expect(ls.getItem(S.GONE_KEY)).toBeNull(); // (rien de noté sur le site)
     expect(await S.shareSaveFile('{}', 'x.json')).toBe('failed');
     expect(fs.calls).toEqual([]);
     // Et un auditeur ajouté puis retiré ne laisse rien derrière lui.
@@ -564,6 +567,171 @@ describe('📱 au démarrage, les parties reviennent des fichiers', () => {
   });
 });
 
+// ---------------------------------------------------------------- une partie effacée
+
+describe('🗑️ une partie effacée ne revient jamais des fichiers', () => {
+  const a = prof('a', 'Léa', 2000);
+  const b = prof('b', 'Tom', 3000);
+  const both = () => ({
+    storage: { [INDEX]: JSON.stringify([entry(b), entry(a)]), [KEY('a')]: JSON.stringify(a), [KEY('b')]: JSON.stringify(b) },
+    files: {
+      [FILE('LIBRARY', INDEX)]: wrapped(INDEX, [entry(b), entry(a)]),
+      [FILE('LIBRARY', KEY('a'))]: wrapped(KEY('a'), a),
+      [FILE('LIBRARY', KEY('b'))]: wrapped(KEY('b'), b),
+    },
+  });
+  /** L'appli tuée puis relancée : le miroir s'arrête net (rien d'autre n'est écrit), le stockage reste tel quel. */
+  async function relaunch() {
+    S.stopMirror();
+    ls = fakeStorage(Object.fromEntries(ls.m));
+    vi.stubGlobal('localStorage', ls);
+    return S.restoreSaves();
+  }
+  const ids = () => PR.listProfiles().map((e) => e.id);
+  const fileIds = () => JSON.parse(fs.files.get(FILE('LIBRARY', INDEX))).data.map((e) => e.id);
+
+  it('effacée : son fichier tout de suite (sans attendre la seconde), la liste avec ; puis plus rien de noté', async () => {
+    setup(both());
+    vi.useFakeTimers();
+    await S.restoreSaves();
+    await S.flushSaves();
+    PR.deleteProfile('a');
+    expect(JSON.parse(ls.getItem(S.GONE_KEY))).toEqual([KEY('a')]); // (noté dans le même geste que l'effacement)
+    await vi.advanceTimersByTimeAsync(10);
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(false);
+    expect(fileIds()).toEqual(['b']);
+    expect(ls.getItem(S.GONE_KEY)).toBeNull(); // (fichier sûrement effacé : plus rien à retenir)
+    expect([...fs.files.keys()].some((k) => k.includes('savesGone'))).toBe(false); // (jamais recopié dans un fichier)
+  });
+
+  it('l\'appli tuée juste après l\'effacement, avant toute écriture : au lancement suivant, elle ne revient pas', async () => {
+    setup(both());
+    vi.useFakeTimers();
+    await S.restoreSaves();
+    await S.flushSaves();
+    PR.deleteProfile('a'); // (et rien d'autre : pas même le délai de 0 ms)
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(true);
+    expect(fileIds()).toEqual(['b', 'a']);
+    const r = await relaunch();
+    expect(r.restored).toEqual([]);
+    expect(ids()).toEqual(['b']);
+    expect(ls.getItem(KEY('a'))).toBeNull();
+    // L'effacement est refait dès le démarrage, et la liste des fichiers suit.
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(false);
+    expect(fileIds()).toEqual(['b']);
+    expect(ls.getItem(S.GONE_KEY)).toBeNull();
+    expect((await relaunch()).restored).toEqual([]);
+    expect(ids()).toEqual(['b']);
+  });
+
+  it('effacement raté (erreur du système, pas « fichier absent ») : refait plus tard, jusqu\'à ce que le fichier soit parti', async () => {
+    setup(both());
+    vi.useFakeTimers();
+    await S.restoreSaves();
+    await S.flushSaves();
+    const realDelete = fs.deleteFile;
+    let broken = true; // (le « .tmp » absent, lui, n'est pas une erreur)
+    fs.deleteFile = async (o) => {
+      if (broken && o.path.endsWith(`${KEY('a')}.json`)) throw Object.assign(new Error('\'deleteFile\' failed with: I/O error'), { code: 'OS-PLUG-FILE-0013' });
+      return realDelete(o);
+    };
+    PR.deleteProfile('a');
+    await vi.advanceTimersByTimeAsync(10);
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(true);
+    expect(JSON.parse(ls.getItem(S.GONE_KEY))).toEqual([KEY('a')]); // (toujours notée « effacée »)
+    broken = false;
+    await vi.advanceTimersByTimeAsync(60000); // (nouvel essai, sans que rien d'autre ne soit sauvegardé)
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(false);
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(false);
+    expect(ls.getItem(S.GONE_KEY)).toBeNull();
+  });
+
+  it('effacement raté jusqu\'à la fermeture de l\'appli : au lancement suivant, elle ne revient pas et son fichier part', async () => {
+    setup(both());
+    vi.useFakeTimers();
+    await S.restoreSaves();
+    await S.flushSaves();
+    const realDelete = fs.deleteFile;
+    fs.deleteFile = async () => { throw new Error('EIO'); };
+    PR.deleteProfile('a');
+    await vi.advanceTimersByTimeAsync(120000);
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(true);
+    fs.deleteFile = realDelete;
+    const r = await relaunch();
+    expect(r.restored).toEqual([]);
+    expect(ids()).toEqual(['b']);
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(false);
+    expect(ls.getItem(S.GONE_KEY)).toBeNull();
+  });
+
+  it('une copie de secours effacée (remplacement raté) ne revient pas non plus', async () => {
+    setup(both());
+    vi.useFakeTimers();
+    await S.restoreSaves();
+    await S.flushSaves();
+    const { deviceStore, keepBackup } = await import('../src/sim/saveStore.js');
+    const store = deviceStore();
+    const copy = keepBackup(store, PR.loadProfile('a'));
+    await vi.advanceTimersByTimeAsync(1000);
+    await S.flushSaves();
+    expect(fs.files.has(FILE('LIBRARY', KEY(copy.id)))).toBe(true);
+    store.remove(copy.id);
+    const r = await relaunch(); // (tuée avant l'effacement du fichier)
+    expect(r.restored).toEqual([]);
+    expect(ids()).toEqual(['b', 'a']);
+  });
+
+  it('effacée puis revenue sous la même clé (restaurée d\'un fichier) : une partie comme les autres, qui revient des fichiers', async () => {
+    setup(both());
+    vi.useFakeTimers();
+    await S.restoreSaves();
+    await S.flushSaves();
+    PR.deleteProfile('a');
+    expect(JSON.parse(ls.getItem(S.GONE_KEY))).toEqual([KEY('a')]);
+    PR.saveProfile(JSON.parse(JSON.stringify(a)), { touch: false });
+    expect(ls.getItem(S.GONE_KEY)).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    await S.flushSaves();
+    expect(JSON.parse(fs.files.get(FILE('LIBRARY', KEY('a')))).data.name).toBe('Léa');
+    // Stockage vidé par le système : elle revient, comme Tom.
+    S.stopMirror();
+    ls = fakeStorage({});
+    vi.stubGlobal('localStorage', ls);
+    const r = await S.restoreSaves();
+    expect(r.restored.sort()).toEqual([KEY('a'), KEY('b')]);
+  });
+
+  it('notée « effacée » mais de nouveau là au démarrage : plus notée, rien n\'est effacé', async () => {
+    setup({ ...both(), storage: { ...both().storage, [S.GONE_KEY]: JSON.stringify([KEY('a'), 'pas une clé']) } });
+    await S.restoreSaves();
+    await S.flushSaves();
+    expect(ls.getItem(S.GONE_KEY)).toBeNull();
+    expect(fs.files.has(FILE('LIBRARY', KEY('a')))).toBe(true);
+    expect(fs.calls.filter((c) => c[0] === 'deleteFile')).toEqual([]);
+    expect(ids()).toEqual(['b', 'a']);
+  });
+
+  it('mergeIntoStorage : une clé notée « effacée » ne revient pas et n\'est pas remise dans la liste ; les autres, si', () => {
+    const store = fakeStorage({ [INDEX]: JSON.stringify([entry(b)]) });
+    const found = new Map([
+      [INDEX, { data: [entry(b), entry(a)], raw: '' }],
+      [KEY('a'), { data: a, raw: JSON.stringify(a) }],
+      [KEY('b'), { data: b, raw: JSON.stringify(b) }],
+    ]);
+    const r = S.mergeIntoStorage(store, found, new Set([KEY('a')]));
+    expect(r.restored).toEqual([KEY('b')]);
+    expect(store.getItem(KEY('a'))).toBeNull();
+    expect(JSON.parse(store.getItem(INDEX)).map((e) => e.id)).toEqual(['b']);
+    expect(S.readGone(fakeStorage({ [S.GONE_KEY]: '{abîmé' }))).toEqual(new Set());
+  });
+});
+
 // ---------------------------------------------------------------- 💾 / 📂 dans l'appli
 
 describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', () => {
@@ -587,12 +755,39 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
   const a = prof('a', 'Léa', 2000);
   const withLea = (opts = {}) => setup({ storage: { [INDEX]: JSON.stringify([entry(a)]), [KEY('a')]: JSON.stringify(a) }, ...opts });
 
-  it('fait : fichier écrit dans le cache de l\'appli, feuille de partage du système, puis « ✅ » et la fenêtre se ferme', async () => {
+  /** 👪 Le contrôle parental (src/ui/parentGate.js) : la bonne réponse (right) ou une mauvaise, tapée sur le pavé. */
+  const gateOpen = (ui) => Boolean(ui.box?.classList?.contains('pg-sheet') && ui.box.isConnected);
+  function answerGate(ui, right = true) {
+    expect(gateOpen(ui)).toBe(true);
+    const [x, y] = ui.box.findAll('pg-question')[0].textContent.match(/\d+/g).map(Number);
+    const digits = String(right ? x * y : x * y + 1);
+    for (const d of digits) click(tagged(ui.box, 'BUTTON').find((b) => b.getAttribute('data-digit') === d));
+    click(ui.box.findAll('pg-ok')[0]);
+  }
+  /** « 💾 Sauvegarder » dans la fenêtre, puis la question pour les adultes, bien répondue. */
+  async function saveThroughGate(ui) {
+    click(button(ui.box, 'Sauvegarder'));
+    expect(share.calls).toEqual([]); // (pas encore : un adulte d'abord)
+    expect(fs.calls).toEqual([]);
+    answerGate(ui);
+    await tick();
+    await tick();
+  }
+
+  it('fait : un adulte répond d\'abord, puis fichier écrit dans le cache de l\'appli, feuille de partage du système, « ✅ »', async () => {
     withLea();
     const ui = fakeUi();
     SG.openExport(ui, { ids: ['a'] });
     expect(ui.box.textContent).not.toContain('Télécharger'); // (pas de téléchargement dans l'appli)
+    expect(ui.box.findAll('sv-adult')[0].textContent).toBe(i18n.t('svf_askAdult'));
+    const sheet = ui.box;
     click(button(ui.box, 'Sauvegarder'));
+    // 👪 La fenêtre se ferme le temps de la question (sinon la question attendrait derrière elle).
+    expect(sheet.isConnected).toBe(false);
+    expect(gateOpen(ui)).toBe(true);
+    expect(ui.box.textContent).toContain(i18n.t('par_gateTitle'));
+    expect(share.calls).toEqual([]);
+    answerGate(ui);
     await tick();
     await tick();
     const w = fs.calls.find((c) => c[0] === 'writeFile');
@@ -603,7 +798,38 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     expect(share.calls).toHaveLength(1);
     expect(share.calls[0].files).toEqual([`file:///cache/${encodeURI(w[2])}`]);
     expect(share.calls[0].dialogTitle).toBe('Où garder ta partie ?');
-    expect(ui.closed).toBe(1);
+    expect(ui.closed).toBe(2); // (la fenêtre, puis la question ; rien d'autre n'est fermé)
+    expect(sheet.isConnected).toBe(false);
+    expect(ui.toasts).toEqual([i18n.t('sv_shared')]);
+  });
+
+  it('👪 mauvaise réponse, ou Annuler : la feuille de partage ne s\'ouvre jamais, la fenêtre revient', async () => {
+    withLea();
+    const ui = fakeUi();
+    SG.openExport(ui, { ids: ['a'] });
+    const sheet = ui.box;
+    click(button(ui.box, 'Sauvegarder'));
+    for (let i = 0; i < 3; i++) answerGate(ui, false); // (trois erreurs : la question le dit, OK la ferme)
+    click(button(ui.box, 'OK'));
+    await tick();
+    await tick();
+    expect(share.calls).toEqual([]);
+    expect(fs.calls).toEqual([]); // (pas même le fichier dans le cache)
+    expect(ui.toasts).toEqual([]);
+    expect(ui.box).toBe(sheet); // (la fenêtre « 💾 » revient, on peut recommencer)
+    expect(sheet.isConnected).toBe(true);
+    expect(ui.box.findAll('warn')).toEqual([]);
+    expect(button(ui.box, 'Sauvegarder').disabled).toBe(false);
+    // Annuler : pareil.
+    click(button(ui.box, 'Sauvegarder'));
+    click(button(ui.box, 'Annuler'));
+    await tick();
+    await tick();
+    expect(share.calls).toEqual([]);
+    expect(ui.box).toBe(sheet);
+    // Puis un adulte : là, oui.
+    await saveThroughGate(ui);
+    expect(share.calls).toHaveLength(1);
     expect(ui.toasts).toEqual([i18n.t('sv_shared')]);
   });
 
@@ -611,12 +837,11 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     withLea({ shareResult: new Error('Share canceled') });
     const ui = fakeUi();
     SG.openExport(ui, { ids: ['a'] });
-    click(button(ui.box, 'Sauvegarder'));
-    await tick();
-    await tick();
+    const sheet = ui.box;
+    await saveThroughGate(ui);
     expect(share.calls).toHaveLength(1);
-    expect(ui.closed).toBeUndefined();
     expect(ui.toasts).toEqual([]);
+    expect(ui.box).toBe(sheet); // (la fenêtre « 💾 » est revenue)
     expect(ui.box.findAll('warn')).toEqual([]);
     expect(button(ui.box, 'Sauvegarder').disabled).toBe(false); // (on peut recommencer)
   });
@@ -625,11 +850,8 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     withLea({ shareResult: new Error('Error sharing item') });
     const ui = fakeUi();
     SG.openExport(ui, { ids: ['a'] });
-    click(button(ui.box, 'Sauvegarder'));
-    await tick();
-    await tick();
+    await saveThroughGate(ui);
     expect(ui.toasts).toEqual([]);
-    expect(ui.closed).toBeUndefined();
     expect(ui.box.findAll('warn').map((w) => w.textContent)).toEqual([i18n.t('svf_shareFailed')]);
     expect(button(ui.box, 'Télécharger')).toBeUndefined();
     // L'écriture du fichier ratée (appareil plein) : pareil, sans ouvrir le partage.
@@ -637,21 +859,18 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     fs.failWrite = () => true;
     const ui2 = fakeUi();
     SG.openExport(ui2, { ids: ['a'] });
-    click(button(ui2.box, 'Sauvegarder'));
-    await tick();
-    await tick();
+    await saveThroughGate(ui2);
     expect(share.calls).toEqual([]);
     expect(ui2.toasts).toEqual([]);
     expect(ui2.box.findAll('warn')).toHaveLength(1);
-    // Réessayer, cette fois ça marche.
+    // Réessayer (la question encore : chaque envoi est un nouveau départ hors du jeu), cette fois ça marche.
     fs.failWrite = null;
-    click(button(ui2.box, 'Sauvegarder'));
-    await tick();
-    await tick();
+    fs.calls.length = 0;
+    await saveThroughGate(ui2);
     expect(ui2.toasts).toEqual([i18n.t('sv_shared')]);
   });
 
-  it('un double tap n\'ouvre pas deux feuilles de partage', async () => {
+  it('un double tap n\'ouvre ni deux questions ni deux feuilles de partage', async () => {
     withLea();
     let done;
     share.share = (opts) => { share.calls.push(opts); return new Promise((r) => { done = r; }); };
@@ -660,10 +879,16 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     const btn = button(ui.box, 'Sauvegarder');
     click(btn);
     click(btn);
+    expect(ui.shown.filter((c) => c.classList.contains('pg-sheet'))).toHaveLength(1);
+    answerGate(ui);
     await tick();
     await tick();
     expect(share.calls).toHaveLength(1);
     expect(btn.disabled).toBe(true);
+    click(btn);
+    await tick();
+    expect(share.calls).toHaveLength(1);
+    expect(ui.shown.filter((c) => c.classList.contains('pg-sheet'))).toHaveLength(1);
     done({});
     await tick();
     expect(ui.toasts).toEqual([i18n.t('sv_shared')]);
@@ -741,9 +966,46 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
 
 describe('😕 un profil dont la partie ne peut pas être lue', () => {
   let screens;
+  let SF; // src/sim/saveFile.js
+  let SS; // src/sim/saveStore.js
   beforeAll(async () => {
     screens = await import('../src/ui/screens.js');
+    SF = await import('../src/sim/saveFile.js');
+    SS = await import('../src/sim/saveStore.js');
   }, 120000);
+  const tom = prof('ok', 'Tom', 2000);
+  /** Léa est dans la liste, mais sa partie ne se lit plus ; Tom va bien. */
+  const brokenLea = (opts = {}) => setup({
+    storage: {
+      [INDEX]: JSON.stringify([{ id: 'gone', name: 'Léa', mode: 'sandbox', animals: 3, savedAt: 1000 }, entry(tom)]),
+      [KEY('gone')]: '{"id":"gone","name":"Lé', // (coupée)
+      [KEY('ok')]: JSON.stringify(tom),
+    },
+    ...opts,
+  });
+  /** Un fichier « 💾 » avec ces parties. */
+  const saveFileOf = (...profiles) => {
+    const text = SF.serializeSave(profiles, { appVersion: 'test' });
+    return { size: text.length, text: async () => text };
+  };
+  const labels = (root) => tagged(root, 'BUTTON').map((b) => b.textContent);
+  const press = (root, text) => {
+    const b = tagged(root, 'BUTTON').find((x) => x.textContent.includes(text));
+    b.listeners.click.forEach((fn) => fn({ currentTarget: b }));
+  };
+  function modalUi() {
+    return {
+      game: { running: false, start(p) { this.started = [...(this.started ?? []), p.name]; } },
+      screen: document.createElement('div'),
+      modalOpen: false,
+      modalQueue: [],
+      modal: { contains: () => false },
+      toast() {},
+      showModal(c) { this.box = c; document.body.append(c); },
+      hideModal() { this.closed = (this.closed ?? 0) + 1; this.box?.remove(); },
+      showProfiles() { screens.showProfiles(this); },
+    };
+  }
 
   it('le toucher le dit et propose « 📂 Restaurer une partie » (au lieu de ne rien faire)', () => {
     installFakeDom({ width: 390, height: 844 });
@@ -776,6 +1038,73 @@ describe('😕 un profil dont la partie ne peut pas être lue', () => {
     // Le texte sous 💾 / 📂 : celui du site.
     expect(ui.screen.findAll('save-why')[0].textContent).toBe(i18n.t('sv_why'));
   });
+
+  it('toucher Léa, puis 📂 un fichier (même joué ailleurs, avec un autre id) : « 🛠️ Réparer « Léa » », et il ne reste qu\'une Léa, qui s\'ouvre', async () => {
+    installFakeDom({ width: 390, height: 844 });
+    brokenLea({ native: false, platform: null });
+    vi.stubGlobal('location', { protocol: 'https:', hostname: 'lafermeamadichelle.web.app' });
+    const ui = modalUi();
+    screens.showProfiles(ui);
+    ui.screen.findAll('profile-play')[0].listeners.click.forEach((fn) => fn({}));
+    press(ui.box, '📂 Restaurer une partie');
+    const input = tagged(document.body, 'INPUT').at(-1);
+    input.files = [saveFileOf(prof('web1', 'Léa', 1500, { money: 321 }))];
+    await input.onchange();
+    expect(ui.box.textContent).toContain(i18n.t('svf_brokenHere', { name: 'Léa' }));
+    expect(labels(ui.box)).toEqual(['🛠️ Réparer « Léa » avec ce fichier', '➕ Ajouter comme nouveau profil', '🔁 Remplacer un profil existant', 'Annuler']);
+    expect(tagged(ui.box, 'BUTTON')[0].classList.contains('primary')).toBe(true); // (le bouton principal)
+    press(ui.box, 'Réparer');
+    expect(PR.listProfiles().map((e) => [e.id, e.name])).toEqual([['web1', 'Léa'], ['ok', 'Tom']]); // (plus de « Léa (2) »)
+    expect(ls.getItem(KEY('gone'))).toBeNull();
+    expect(PR.loadProfile('web1').money).toBe(321);
+    expect(ui.screen.findAll('profile-play').map((b) => b.textContent.slice(0, 3))).toEqual(['Léa', 'Tom']); // (écran redessiné)
+    expect(ui.box.textContent).toContain(i18n.t('svf_repaired', { name: 'Léa' }));
+    press(ui.box, 'Jouer avec Léa');
+    expect(ui.game.started).toEqual(['Léa']);
+  });
+
+  for (const native of [false, true]) {
+    it(`${native ? '📱 appli' : 'site'} : 📂 un fichier de la même partie (même id) la répare à sa place${native ? ', et le fichier de l\'appli suit' : ''}`, async () => {
+      installFakeDom({ width: 390, height: 844 });
+      brokenLea({ native, platform: native ? 'ios' : null });
+      vi.stubGlobal('location', { protocol: 'https:', hostname: 'lafermeamadichelle.web.app' });
+      if (native) await S.restoreSaves();
+      const ui = modalUi();
+      await SG.restoreFromFile(ui, saveFileOf(prof('gone', 'Léa', 1500, { money: 77 })));
+      expect(labels(ui.box)).toEqual(['🛠️ Réparer « Léa » avec ce fichier', '➕ Ajouter comme nouveau profil', '🔁 Remplacer un profil existant', 'Annuler']);
+      press(ui.box, 'Réparer');
+      expect(PR.listProfiles().map((e) => [e.id, e.name])).toEqual([['gone', 'Léa'], ['ok', 'Tom']]);
+      const lea = PR.loadProfile('gone');
+      expect(lea.money).toBe(77);
+      expect(lea.updatedAt).toBeGreaterThan(1500); // (une restauration voulue : nouvelle date, comme « Remplacer »)
+      expect(PR.loadProfile('ok').name).toBe('Tom'); // (Tom n'a pas bougé)
+      if (native) {
+        await S.flushSaves();
+        expect(JSON.parse(fs.files.get(FILE('LIBRARY', KEY('gone')))).data.money).toBe(77);
+      }
+    });
+  }
+
+  it('restoreOverBroken : jamais par-dessus une partie lisible ; ligne absente ; stockage plein : rien ne change ; id déjà pris : celui de la ligne abîmée', () => {
+    brokenLea({ native: false, platform: null });
+    const store = SS.deviceStore();
+    const before = new Map(ls.m);
+    expect(SS.restoreOverBroken(store, 'ok', prof('x', 'Zoé', 1))).toEqual({ ok: false, error: 'readable' });
+    expect(SS.restoreOverBroken(store, 'nope', prof('x', 'Zoé', 1))).toEqual({ ok: false, error: 'missing' });
+    expect(ls.m).toEqual(before);
+    // Stockage plein : la ligne abîmée reste telle quelle (rien d'écrit à moitié).
+    brokenLea({ native: false, platform: null, failOn: (k) => k === KEY('gone') });
+    const before2 = new Map(ls.m);
+    expect(SS.restoreOverBroken(SS.deviceStore(), 'gone', prof('gone', 'Léa', 1))).toEqual({ ok: false, error: 'storage' });
+    expect(ls.m).toEqual(before2);
+    // L'id du fichier est celui de Tom : la partie prend celui de la ligne abîmée, et un prénom libre.
+    brokenLea({ native: false, platform: null });
+    const r = SS.restoreOverBroken(SS.deviceStore(), 'gone', prof('ok', 'Tom', 5000, { money: 9 }));
+    expect(r.ok).toBe(true);
+    expect(PR.listProfiles().map((e) => [e.id, e.name])).toEqual([['gone', 'Tom (2)'], ['ok', 'Tom']]);
+    expect(PR.loadProfile('ok').money).toBe(500);
+    expect(PR.loadProfile('gone').money).toBe(9);
+  });
 });
 
 // ---------------------------------------------------------------- textes
@@ -796,5 +1125,17 @@ describe('📝 textes svf_* en français et en anglais', () => {
     expect(i18n.t('svf_why')).toContain('“📂 Restore a game”');
     i18n.setLang('fr');
     expect(i18n.t('svf_why')).toContain('« 📂 Restaurer une partie »');
+  });
+
+  it('un seul texte par chose (fusion avec app/storeui) : sous « 💾 / 📂 », svf_why ; « version plus récente », app_tooNew', async () => {
+    const { SAVEFILES_FR } = await import('../src/ui/saveFilesTexts.js');
+    const { APP_FR, APP_EN } = await import('../src/ui/appTexts.js');
+    expect(Object.keys(APP_FR)).not.toContain('app_svWhy');
+    expect(Object.keys(APP_EN)).not.toContain('app_svWhy');
+    expect(Object.keys(SAVEFILES_FR)).not.toContain('svf_err_tooNew');
+    // (la première phrase, la même que celle qu'affichait l'appli)
+    expect(i18n.t('svf_why').startsWith('Pour changer d\'appareil : garde ta partie dans un fichier.')).toBe(true);
+    // 👪 Le coin des parents le dit : envoyer un fichier de partie passe aussi par la question.
+    expect(i18n.t('par_linksGated')).toContain('« 💾 Sauvegarder ma partie »');
   });
 });

@@ -7,11 +7,12 @@ import { t, getLang } from '../i18n.js';
 import {
   serializeSave, parseSave, saveFileName, profileSummary, compareProfiles, sameContent, uniqueName, MAX_FILE_BYTES, FILE_MIME, FILE_EXT,
 } from '../sim/saveFile.js';
-import { deviceStore, restoreAsNew, restoreReplace } from '../sim/saveStore.js';
+import { deviceStore, restoreAsNew, restoreReplace, restoreOverBroken } from '../sim/saveStore.js';
 import { loadProfile } from '../sim/profile.js';
 import { checkForUpdate } from './updates.js';
 import { APP, appPlatform } from '../native/platform.js'; // 📱 l'appli des stores : partage natif, pas de mise à jour du site
 import { shareSaveFile } from '../native/saveFiles.js';
+import { askParent } from './parentGate.js'; // 👪 dans l'appli, la feuille de partage ouvre d'autres applis
 
 const appVersion = () => (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev');
 const locale = () => (getLang() === 'fr' ? 'fr-FR' : 'en-GB');
@@ -109,6 +110,9 @@ function download(blob, name) {
  * (src/native/saveFiles.js) ; le navigateur intégré d'Android n'a ni navigator.share ni téléchargement (<a download>
  * y est ignoré) : pas de « Télécharger le fichier ». « ✅ » seulement si le système dit que c'est fait ; feuille
  * fermée sans rien choisir : on reste ici, sans message ; partage raté : on le dit, et on peut réessayer.
+ * La feuille de partage ouvre d'autres applis (Mail, Messages, Drive, AirDrop…) : le fichier (prénom, animaux)
+ * sortirait du jeu. Catégorie Enfants d'Apple, programme Familles de Google Play : un adulte répond d'abord à la
+ * question du contrôle parental (src/ui/parentGate.js). Sur le site, rien ne change.
  */
 export function openExport(ui, { ids, checked = ids, live = null } = {}) {
   const store = deviceStore();
@@ -127,19 +131,26 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
   let sharing = false; // 📱 feuille de partage ouverte : pas une deuxième
   let saveBtn = null;
 
-  // 📱 Dans l'appli : la feuille de partage du système.
+  // 📱 Dans l'appli : la question pour les adultes, puis la feuille de partage du système. Cette fenêtre se ferme le
+  // temps de la question (sinon la question attendrait derrière elle, voir ui.showModal) et revient si le fichier n'est
+  // pas parti : mauvaise réponse ou Annuler, feuille fermée sans rien choisir (rien n'est perdu), partage raté (dit).
   const shareInApp = async (text, name) => {
     if (sharing) return;
     sharing = true;
     if (saveBtn) saveBtn.disabled = true;
-    const r = await shareSaveFile(text, name);
+    ui.hideModal();
+    let r = 'canceled';
+    try {
+      if (await askParent(ui)) r = await shareSaveFile(text, name);
+    } catch {
+      r = 'failed';
+    }
     sharing = false;
     if (r === 'shared') {
-      ui.hideModal();
       ui.toast(t('sv_shared'), 4500);
       return;
     }
-    if (r === 'failed') shareFailed = true; // (fermée sans rien choisir : rien n'est perdu, on reste ici)
+    if (r === 'failed') shareFailed = true;
     draw();
   };
 
@@ -195,6 +206,7 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
       entries.length > 1 ? [h('h3', {}, t('sv_pick')), pickList()] : one ? summaryCard(profileSummary(one)) : null,
       // (pas d'AirDrop sur Android)
       h('p', { class: 'note sv-help' }, t(app && appPlatform() === 'android' ? 'svf_helpAndroid' : 'sv_help')),
+      app ? h('p', { class: 'note sv-adult' }, t('svf_askAdult')) : null, // (👪 la question avant la feuille de partage)
       shareFailed ? h('p', { class: 'warn' }, t(app ? 'svf_shareFailed' : 'sv_shareFailed')) : null,
       shareable && !shareFailed ? h('button', { class: 'link-btn', onClick: () => save(true) }, `⬇️ ${t('sv_downloadInstead')}`) : null,
       h('div', { class: 'row end' }, h('button', { onClick: () => ui.hideModal() }, t('cancel')), saveBtn),
@@ -226,8 +238,10 @@ export const restoreAccept = () => (APP.native && appPlatform() === 'android' ? 
 /**
  * « 📂 Restaurer une partie » : ouvre le choix du fichier. À appeler dans le tap (sinon Safari ne l'ouvre pas).
  * Le champ reste dans la page (caché) : sur iPhone, un champ détaché ne prévient pas toujours du fichier choisi.
+ * opts.broken : id d'une partie de la liste qui ne s'ouvre plus (openUnreadable) : la partie du fichier pourra
+ * prendre sa place.
  */
-export function pickRestoreFile(ui) {
+export function pickRestoreFile(ui, { broken = null } = {}) {
   if (!fileInput?.isConnected) {
     fileInput = h('input', { type: 'file', accept: restoreAccept(), class: 'sv-file', tabindex: '-1', 'aria-hidden': 'true' });
     document.body.append(fileInput);
@@ -236,7 +250,7 @@ export function pickRestoreFile(ui) {
     const file = fileInput.files?.[0];
     if (!file) return;
     try {
-      await restoreFromFile(ui, file);
+      await restoreFromFile(ui, file, { broken });
     } finally {
       fileInput.value = ''; // le même fichier pourra être choisi à nouveau
     }
@@ -245,8 +259,11 @@ export function pickRestoreFile(ui) {
   fileInput.click();
 }
 
-/** Lit et vérifie le fichier, puis montre l'aperçu (ou un message clair si le fichier ne va pas). */
-export async function restoreFromFile(ui, file) {
+/**
+ * Lit et vérifie le fichier, puis montre l'aperçu (ou un message clair si le fichier ne va pas). opts.broken : voir
+ * pickRestoreFile.
+ */
+export async function restoreFromFile(ui, file, { broken = null } = {}) {
   const show = sheet(ui);
   if (file.size > MAX_FILE_BYTES) return showError(show, ui, t('sv_err_tooBig'));
   let text;
@@ -264,7 +281,7 @@ export async function restoreFromFile(ui, file) {
     if (tooNew && APP.native) return showError(show, ui, t('app_tooNew'));
     return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: tooNew ? updateButton(ui) : null });
   }
-  restoreFlow(ui, parsed, show);
+  restoreFlow(ui, parsed, show, { broken });
 }
 
 /** « 🔄 Rechercher une mise à jour », comme dans les Réglages (src/ui/updates.js : bandeau « Recharger » si prête). */
@@ -310,7 +327,7 @@ export function openUnreadable(ui, entry) {
       class: 'primary big',
       onClick: () => {
         ui.hideModal(); // (la fenêtre du fichier choisi s'ouvrira à sa place)
-        pickRestoreFile(ui); // dans le tap : le choix du fichier s'ouvre
+        pickRestoreFile(ui, { broken: entry?.id ?? null }); // dans le tap : le choix du fichier s'ouvre
       },
     }, `📂 ${t('sv_restore')}`)),
     h('div', { class: 'row end' }, h('button', { onClick: () => ui.hideModal() }, 'OK')),
@@ -320,8 +337,12 @@ export function openUnreadable(ui, entry) {
 /** Appareil plein : le titre le dit (le fichier, lui, est bon). */
 const showFull = (show, ui, msg, opts = {}) => showError(show, ui, msg, { ...opts, title: 'sv_full_title' });
 
-/** Aperçu, puis : ajouter comme nouveau profil, ou remplacer un profil (après confirmation, copie de secours d'abord). */
-function restoreFlow(ui, parsed, show) {
+/**
+ * Aperçu, puis : ajouter comme nouveau profil, ou remplacer un profil (après confirmation, copie de secours d'abord).
+ * Une partie de la liste qui ne s'ouvre plus (la même que celle du fichier, ou opts.broken : celle que l'enfant a
+ * touchée) : la partie du fichier peut prendre sa place (bouton principal), sans laisser la ligne abîmée à côté.
+ */
+function restoreFlow(ui, parsed, show, { broken = null } = {}) {
   const store = deviceStore();
   const g = ui.game;
   const files = parsed.profiles;
@@ -352,23 +373,31 @@ function restoreFlow(ui, parsed, show) {
     h('div', { class: 'row end' }, h('button', { onClick: close }, t('cancel'))),
   ]);
 
+  // Une partie de la liste qui ne s'ouvre plus (ni lisible ici, ni en cours) : sa ligne, ou null.
+  const brokenEntry = (id) => (id ? store.list().find((e) => e.id === id && !loadHere(id)) ?? null : null);
+
   const choose = (p) => {
     const local = store.list();
     const here = local.some((e) => e.id === p.id) ? loadHere(p.id) : null;
+    // La même partie, abîmée ici ; sinon celle que l'enfant a touchée (« ne s'ouvre pas »), si elle l'est encore.
+    const fix = here ? null : brokenEntry(p.id) ?? brokenEntry(broken);
     const cmp = here ? compareProfiles(p, here) : null;
     // Exactement la même partie (même date, même contenu) : rien à faire, c'est le bouton principal.
     const identical = cmp === 'same' && sameContent(p, here);
-    const others = local.filter((e) => e.id !== p.id).length;
-    // Bouton principal : remplacer seulement si le fichier est plus récent ; sinon ajouter (rien n'est écrasé).
-    const main = identical ? 'ok' : cmp === 'newer' ? 'replace' : 'add';
+    const others = local.filter((e) => e.id !== p.id && e.id !== fix?.id).length;
+    // Bouton principal : la partie abîmée réparée ; remplacer seulement si le fichier est plus récent ; sinon ajouter
+    // (rien n'est écrasé).
+    const main = identical ? 'ok' : fix ? 'fix' : cmp === 'newer' ? 'replace' : 'add';
     const note = identical ? 'sv_identical' : { newer: 'sv_fileNewer', older: 'sv_fileOlder', same: 'sv_fileSameDate' }[cmp];
     show([
       header(),
       summaryCard(profileSummary(p)),
       here ? h('p', { class: cmp === 'older' ? 'warn' : 'note sv-same' }, `${t('sv_sameHere')} ${t(note)}`) : null,
+      fix ? h('p', { class: 'note sv-broken' }, t('svf_brokenHere', { name: fix.name })) : null,
       identical ? h('div', { class: 'sv-actions' }, h('button', { class: 'primary big', onClick: close }, `👍 ${t('sv_nothingToDo')}`)) : null,
       h('h3', {}, t(identical ? 'sv_anyway' : 'sv_what')),
       h('div', { class: 'sv-actions' },
+        fix ? h('button', { class: 'primary big', onClick: once(() => repair(p, fix.id)) }, `🛠️ ${t('svf_repair', { name: fix.name })}`) : null,
         here ? h('button', { class: main === 'replace' ? 'primary big' : 'big', onClick: () => confirmReplace(p, here.id) },
           `🔁 ${t('sv_replaceThis', { name: here.name })}`) : null,
         h('button', { class: main === 'add' ? 'primary big' : 'big', onClick: once(() => addNew(p)) }, `➕ ${t('sv_addNew')}`),
@@ -441,6 +470,15 @@ function restoreFlow(ui, parsed, show) {
       return showFull(show, ui, `${t('sv_storageFull')} ${old}`.trim(), { nothingChanged: !r.backup });
     }
     done(r.profile, t('sv_doneReplaced', { name: r.profile.name, backup: r.backup.name }));
+  };
+
+  // La partie du fichier à la place de celle qui ne s'ouvre plus (rien de lisible à garder en copie de secours).
+  const repair = (p, targetId) => {
+    const r = restoreOverBroken(store, targetId, p);
+    refreshScreen();
+    if (r.error === 'readable' || r.error === 'missing') return choose(p); // (elle s'ouvre de nouveau, ou n'est plus là)
+    if (!r.ok) return showFull(show, ui, t('sv_storageFull'));
+    done(r.profile, t('svf_repaired', { name: r.profile.name }));
   };
 
   const addNew = (p) => {

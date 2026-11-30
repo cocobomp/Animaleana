@@ -10,7 +10,7 @@ import { SPECIES, offeredSpeciesIds } from '../sim/species.js';
 import { L } from '../i18n.js';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife } from '../game/models/avatarModel.js';
 import { disposeModel } from '../game/models/animalModel.js';
-import { openExport, pickRestoreFile } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
+import { openExport, pickRestoreFile, openUnreadable, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
 import { cloudCard, syncMessage } from './cloudAccount.js'; // ☁️ compte Google (facultatif)
 import { onCloudChange, cloudState, partyLink, linkToAccount, linkNewParty, deleteKind, deleteParty } from '../cloud/account.js';
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
@@ -40,6 +40,7 @@ export function showProfiles(ui) {
           onClick: () => {
             const prof = loadProfile(p.id);
             if (prof) ui.game.start(prof);
+            else openUnreadable(ui, p); // partie abîmée ou disparue : le dire, et proposer de la restaurer d'un fichier
           },
         }, h('b', {}, link === 'mine' ? h('span', { class: 'cloud-mark', title: t('cloud_inAccount'), 'aria-label': t('cloud_inAccount') }, '☁️ ') : null, p.name),
         h('small', {}, `${p.mode === 'sandbox' ? t('modeSandbox') : t('modeManage')} · ${t('animalsCount', { n: p.animals })}`),
@@ -89,7 +90,7 @@ export function showProfiles(ui) {
           onClick: () => openExport(ui, { ids: profiles.map((p) => p.id), checked: profiles.filter((p) => !p.backup).map((p) => p.id) }),
         }, `💾 ${t(profiles.length > 1 ? 'sv_saveMany' : 'sv_save')}`) : null,
         h('button', { onClick: () => pickRestoreFile(ui) }, `📂 ${t('sv_restore')}`)),
-      h('p', { class: 'note save-why' }, t(APP.native ? 'app_svWhy' : 'sv_why')), // (l'appli n'a pas d'« adresse du jeu »)
+      h('p', { class: 'note save-why' }, saveWhy()),
       // 💌 Ton avis : un petit message pour le développeur (src/ui/feedbackWindow.js ; pas dans la version « à emporter »,
       // comme le compte Google : le message n'en partirait jamais).
       feedbackShown() ? h('button', { class: 'fb-open', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,

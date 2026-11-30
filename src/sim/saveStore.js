@@ -118,6 +118,31 @@ export function restoreReplace(store, targetId, incoming, { backupName = (p) => 
 }
 
 /**
+ * Une partie de la liste qui ne s'ouvre plus (abîmée, ou disparue de l'appareil alors que la liste la nomme encore) :
+ * la partie d'un fichier prend sa place. Pas de copie de secours : il n'y a rien de lisible à garder (une partie
+ * lisible n'est jamais remplacée ici, voir restoreReplace). Comme restoreReplace : l'id du fichier s'il est libre,
+ * sinon celui de la partie abîmée (la même ligne de la liste) ; prénom rendu unique ; nouvelle date (une restauration
+ * confirmée est une modification voulue). La ligne abîmée disparaît : il ne reste qu'une seule « Léa », qui s'ouvre.
+ * Renvoie { ok: true, profile } ou { ok: false, error: 'missing' | 'readable' | 'storage' } (rien n'a changé).
+ */
+export function restoreOverBroken(store, targetId, incoming) {
+  if (!store.list().some((e) => e.id === targetId)) return { ok: false, error: 'missing' };
+  if (store.load(targetId)) return { ok: false, error: 'readable' };
+  const list = store.list().filter((e) => e.id !== targetId);
+  const p = fresh(incoming);
+  if (!p.id || (p.id !== targetId && list.some((e) => e.id === p.id))) p.id = targetId;
+  p.name = uniqueName(p.name, list.map((e) => e.name));
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  p.updatedAt = Math.max(Date.now(), num(incoming.updatedAt) + 1);
+  if (!store.save(p, { touch: false })) {
+    if (p.id !== targetId) store.remove(p.id);
+    return { ok: false, error: 'storage' };
+  }
+  if (p.id !== targetId) store.remove(targetId);
+  return { ok: true, profile: p };
+}
+
+/**
  * Garde une copie de secours d'une partie (nouvel id, marquée backupOf : jamais synchronisée), sans toucher à
  * l'original. Prénom « Léana · secours 17/10 » (opts.backupName), rendu unique. Garde la date de la partie.
  * opts.reuse : id d'une copie de secours de cette même partie à mettre à jour au lieu d'en ajouter une (même nom).

@@ -1,0 +1,165 @@
+<!doctype html>
+<!--
+  Politique de confidentialité de « La ferme à Madichelle » (français). Version anglaise : privacy.html (même contenu).
+  Page autonome, sans le code du jeu : servie sur le site (https://lafermeamadichelle.web.app/confidentialite.html) et
+  incluse dans l'appli des stores, où le coin des parents la montre DANS le jeu (src/ui/parentsCorner.js).
+  ⚠️ Aucun lien vers un autre site ici (seulement vers privacy.html) : dans l'appli, un lien ne doit jamais sortir du jeu
+  sans le contrôle parental. Écrire les adresses en texte. Pas de script non plus (le cadre de l'appli n'en exécute pas).
+  À garder exact par rapport au code : src/cloud/*, firestore.rules, tools/avis-mail/Code.gs, docs/HEBERGEMENT.md.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Politique de confidentialité de La ferme à Madichelle : l'appli ne collecte aucune donnée.">
+<link rel="alternate" hreflang="en" href="./privacy.html">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Politique de confidentialité · La ferme à Madichelle</title>
+<style>
+  :root { --bg: #f7f3ea; --card: #ffffff; --ink: #23302a; --muted: #5c6a62; --primary: #2f8a5f; --line: #e2dccd; --soft: #e9f6ee; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { font-size: 1.55rem; line-height: 1.25; margin: 0.2em 0 0.1em; }
+  h2 { font-size: 1.2rem; line-height: 1.3; margin: 1.6em 0 0.4em; padding-top: 0.6em; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 1.2em 0 0.3em; }
+  p, ul { margin: 0.4em 0 0.8em; }
+  ul { padding-left: 1.3em; }
+  li { margin: 0.25em 0; }
+  a { color: var(--primary); font-weight: 600; }
+  .meta { color: var(--muted); margin: 0 0 1em; }
+  .lang { display: inline-block; margin-top: 4px; min-height: 44px; line-height: 44px; }
+  .box { background: var(--soft); border-radius: 14px; padding: 12px 16px; margin: 1em 0; }
+  .box ul { margin: 0.2em 0; }
+  .contact { font-weight: 700; overflow-wrap: anywhere; }
+  @media (max-width: 400px) { body { font-size: 16px; } h1 { font-size: 1.35rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Politique de confidentialité</h1>
+  <p class="meta">La ferme à Madichelle · en vigueur depuis le 1<sup>er</sup> décembre 2026<br>
+    <a class="lang" href="./privacy.html" hreflang="en" lang="en">English version</a></p>
+
+  <div class="box">
+    <p><strong>En bref</strong></p>
+    <ul>
+      <li><strong>L'appli</strong> (App Store, Google Play) <strong>ne collecte aucune donnée.</strong> Pas de compte, pas de publicité, pas de mesure d'audience, pas de pistage, pas d'achat.</li>
+      <li>Les parties restent sur l'appareil.</li>
+      <li>Sur <strong>le site web</strong>, deux choses facultatives envoient des données : la sauvegarde en ligne (avec un compte Google) et « 💌 Ton avis » (anonyme). Elles sont expliquées plus bas.</li>
+      <li>Nous ne vendons aucune donnée. Nous n'en donnons à personne pour de la publicité.</li>
+    </ul>
+  </div>
+
+  <h2>1. Qui fait ce jeu</h2>
+  <p>La ferme à Madichelle est un jeu gratuit pour les enfants. Il est fait par un particulier, pendant son temps libre. Ce n'est pas une entreprise.</p>
+  <p>Cette personne est responsable des données décrites ici. Pour lui écrire : voir « 12. Nous contacter ».</p>
+
+  <h2>2. L'appli (App Store et Google Play)</h2>
+  <ul>
+    <li><strong>Aucune donnée n'est collectée.</strong> L'appli n'envoie rien sur Internet. Elle marche sans connexion.</li>
+    <li>Pas de compte, pas de publicité, pas de mesure d'audience, pas de pistage, pas d'achat dans l'appli.</li>
+    <li>Les parties (le prénom ou surnom choisi pour le profil, le personnage, les animaux, la progression, les réglages) sont gardées <strong>sur l'appareil</strong>, dans l'appli.</li>
+    <li>Elles peuvent aussi être dans la sauvegarde de l'appareil (iCloud, sauvegarde Google), si elle est activée. C'est vous qui la réglez, dans les réglages de l'appareil.</li>
+    <li>« 💾 Sauvegarder ma partie » fait un fichier avec la partie. Il va seulement là où vous l'envoyez (Fichiers, AirDrop, e-mail…).</li>
+    <li>L'appli n'a accès ni aux photos, ni à la caméra, ni au micro, ni à la position, ni aux contacts. Pour restaurer une partie, elle lit seulement le fichier que vous choisissez.</li>
+    <li>Supprimer l'appli efface ses parties de l'appareil.</li>
+    <li>Les liens qui sortent de l'appli (crédits, e-mail) passent d'abord par une question pour les adultes.</li>
+  </ul>
+  <p>Apple et Google distribuent l'appli. Ils peuvent nous montrer des chiffres d'ensemble anonymes, par exemple le nombre de téléchargements, ou les plantages si l'utilisateur a accepté de les partager. Rien qui dise qui joue. Leurs propres règles de confidentialité s'appliquent à leurs magasins.</p>
+
+  <h2>3. Le site web</h2>
+  <p>Adresse du site : lafermeamadichelle.web.app.</p>
+
+  <h3>Sans compte</h3>
+  <ul>
+    <li>Les parties et les réglages sont gardés dans le navigateur (stockage local), sur l'appareil. Ce ne sont pas des cookies de pistage.</li>
+    <li>Le site est hébergé par Google (Firebase Hosting). Comme pour tout site, les serveurs reçoivent l'adresse IP de l'appareil pour envoyer les pages. Nous ne la gardons pas et ne nous en servons pas.</li>
+    <li>Une ancienne adresse du site, tant qu'elle existe, est servie par GitHub (Microsoft), de la même façon.</li>
+  </ul>
+
+  <h3>La sauvegarde en ligne (facultative, avec un compte Google)</h3>
+  <p>Pour retrouver ses parties sur plusieurs appareils, on peut se connecter avec un compte Google. Alors :</p>
+  <ul>
+    <li><strong>Les parties</strong> sont envoyées en ligne : le prénom ou surnom du profil, le personnage, les animaux et leurs noms, la progression et les réglages, avec la date et la version du jeu. Elles sont gardées dans Cloud Firestore (Google), <strong>en Suisse, à Zurich</strong>.</li>
+    <li><strong>La connexion</strong> est gérée par Firebase Authentication (Google). Google garde l'identifiant du compte, l'adresse e-mail, le nom et la photo du compte Google, et les dates de création et de dernière connexion. Le jeu ne voit jamais le mot de passe.</li>
+    <li>Chaque compte ne peut lire et écrire que ses propres parties.</li>
+    <li><strong>Pour tout effacer</strong>, dans le jeu : « ☁️ Sauvegarde en ligne » → « 🔒 Mes données en ligne ». « 🧹 Effacer mes parties en ligne » efface les parties en ligne. « 🗑️ Supprimer mon compte » efface aussi le compte du jeu (votre compte Google lui-même n'est pas touché). Dans les deux cas, les parties restent sur l'appareil.</li>
+  </ul>
+
+  <h3>« 💌 Ton avis » (facultatif, anonyme)</h3>
+  <p>Les joueurs peuvent envoyer un petit message au développeur. Il contient :</p>
+  <ul>
+    <li>un smiley, une sorte de message (idée, bug, j'aime, autre) et un texte court (500 caractères au plus) ;</li>
+    <li>de quoi le comprendre : la langue, la version du jeu, la sorte d'appareil (téléphone, tablette, ordinateur), le sens de l'écran, le mode de jeu, le niveau, le jour du jeu, le lieu du jeu et ce qui était ouvert ;</li>
+    <li>l'heure d'arrivée.</li>
+  </ul>
+  <p>Il ne contient <strong>ni prénom, ni compte, ni identifiant de partie, ni e-mail</strong>. Avant l'envoi, les adresses e-mail, les numéros de téléphone et les prénoms des profils de l'appareil sont masqués dans le texte. La fenêtre demande aux enfants de n'écrire ni leur nom, ni leur adresse, ni leur téléphone.</p>
+  <p>Le message est gardé dans Cloud Firestore (Google), en Suisse, à Zurich. Une copie arrive dans la boîte mail du développeur (Gmail, Google). Personne ne peut le relire depuis le jeu. Sans Internet, il attend sur l'appareil (20 au plus) et part plus tard.</p>
+  <p>Les messages sont effacés <strong>au plus tard 12 mois après leur arrivée</strong>, dans la base et dans la boîte mail.</p>
+
+  <h3>La version « à emporter » (un fichier)</h3>
+  <p>Le site propose aussi le jeu en un seul fichier, à ouvrir sur un ordinateur. Cette version ne se connecte à rien : ni compte, ni « Ton avis ». Ses parties restent dans le navigateur de l'ordinateur.</p>
+
+  <h2>4. Ce que nous ne faisons jamais</h2>
+  <ul>
+    <li>Pas de vente de données. Pas de publicité. Pas de profilage.</li>
+    <li>Pas de mesure d'audience, pas de pistage, pas de cookies publicitaires.</li>
+    <li>Pas d'achat, ni dans l'appli, ni sur le site.</li>
+  </ul>
+
+  <h2>5. Qui d'autre traite des données</h2>
+  <ul>
+    <li><strong>Google</strong> (Firebase) : hébergement du site, base des parties en ligne et des avis (Zurich), connexion Google. Google (Gmail, Apps Script) aussi pour la copie des avis dans la boîte mail du développeur.</li>
+    <li><strong>GitHub</strong> (Microsoft) : l'ancienne adresse du site, tant qu'elle existe.</li>
+    <li><strong>Apple et Google</strong> : la distribution de l'appli, dans leurs magasins.</li>
+  </ul>
+  <p>Les parties en ligne et les avis sont gardés en Suisse. La connexion Google, l'hébergement des pages et Gmail utilisent les centres de données de Google dans le monde, qui peuvent être hors de Suisse et de l'Union européenne (par exemple aux États-Unis). Google applique alors les garanties prévues par la loi, comme les clauses contractuelles types.</p>
+
+  <h2>6. Combien de temps</h2>
+  <ul>
+    <li>Appli : rien n'est gardé ailleurs que sur l'appareil.</li>
+    <li>Parties en ligne et compte : tant que le compte existe. Effacés dès que vous les effacez dans le jeu (voir plus haut), ou sur demande.</li>
+    <li>Avis : 12 mois au plus après leur arrivée.</li>
+  </ul>
+
+  <h2>7. Sur quelle base (RGPD et loi suisse)</h2>
+  <ul>
+    <li>Sauvegarde en ligne : vous la demandez en vous connectant ; nous fournissons ce service (RGPD, art. 6, al. 1, let. b). Pour un enfant, avec l'accord d'un parent quand la loi l'exige (RGPD, art. 8).</li>
+    <li>Avis : notre intérêt légitime à améliorer le jeu (RGPD, art. 6, al. 1, let. f), avec des protections : pas de nom, pas de compte, texte nettoyé, effacé après 12 mois au plus.</li>
+    <li>Pages du site : les envoyer demande l'adresse IP (intérêt légitime, même article, let. f).</li>
+  </ul>
+  <p>En Suisse, la loi sur la protection des données (nLPD) s'applique : nous en suivons les principes (transparence, le moins de données possible, sécurité).</p>
+
+  <h2>8. Enfants et parents</h2>
+  <ul>
+    <li>Le jeu est fait pour les enfants, de 8 à 12 ans environ.</li>
+    <li>L'appli ne collecte rien, ni sur eux ni sur personne.</li>
+    <li>Sur le site, la sauvegarde en ligne demande un compte Google. Un enfant ne doit l'utiliser qu'avec l'accord d'un parent, par exemple avec un compte Google géré par la famille (Family Link).</li>
+    <li>Un parent peut à tout moment nous demander ce que nous avons, le faire corriger ou le faire effacer.</li>
+  </ul>
+
+  <h2>9. Vos droits</h2>
+  <p>Vous pouvez demander à voir vos données, à les corriger, à les effacer, à en limiter l'usage ou vous y opposer. Vous pouvez aussi les emporter : le fichier « 💾 Sauvegarder ma partie » contient toute la partie. Pour cela, écrivez-nous (voir plus bas).</p>
+  <p>Les avis sont anonymes : nous ne pouvons retrouver le vôtre que si vous nous donnez son texte et sa date.</p>
+  <p>Vous pouvez aussi vous plaindre auprès d'une autorité : en Suisse, le Préposé fédéral à la protection des données et à la transparence (PFPDT) ; dans l'Union européenne, l'autorité de protection des données de votre pays.</p>
+
+  <h2>10. Sécurité</h2>
+  <p>Les échanges avec le site et la base passent par une connexion chiffrée (https). Dans la base en ligne, chaque compte ne peut lire et écrire que ses propres parties. Les avis ne peuvent être relus par personne depuis le jeu.</p>
+
+  <h2>11. Changements</h2>
+  <p>Si cette politique change, la nouvelle version est publiée ici, avec sa date.</p>
+
+  <h2>12. Nous contacter</h2>
+  <!-- ⚠️ ADRESSE DE CONTACT : à écrire ici, une seule fois, en texte (pas de lien mailto:). La même que CONTACT_EMAIL dans src/native/contact.js. -->
+  <p>Écrivez-nous : <span class="contact">[adresse de contact]</span></p>
+  <p>Vous pouvez aussi nous écrire depuis la page du jeu sur l'App Store ou Google Play.</p>
+</main>
+</body>
+</html>

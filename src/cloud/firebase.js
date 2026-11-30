@@ -4,9 +4,22 @@
 // Où est quoi : docs/HEBERGEMENT.md.
 
 import { revOf, docGen, newGen } from '../sim/cloudSync.js';
+import { APP } from '../native/platform.js';
 
-/** Réglages publics du projet Firebase (ce ne sont pas des secrets : les règles protègent les données). */
-export const FIREBASE_CONFIG = {
+// 📱 L'appli des stores ne collecte aucune donnée : ni compte Google ni sauvegarde en ligne (cloudSupported). Son
+// build (__NATIVE__, vite.config.js) ne contient même pas le code de Firebase : les import() sont dans la branche que
+// Rollup retire (sdk, plus bas ; de même dans src/cloud/feedback.js).
+const BUILD_NATIVE = typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true;
+const noCloud = () => Promise.reject(Object.assign(new Error('no cloud in the app'), { code: 'unavailable' }));
+/** Les trois parties du SDK Firebase utilisées ici (chargées à la demande). */
+const sdk = BUILD_NATIVE ? noCloud
+  : () => Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
+
+/**
+ * Réglages publics du projet Firebase (ce ne sont pas des secrets : les règles protègent les données). Vides dans
+ * l'appli des stores, qui ne se connecte jamais à Firebase.
+ */
+export const FIREBASE_CONFIG = BUILD_NATIVE ? {} : {
   apiKey: 'AIzaSyAuk-KkIbCPbNc-XuuIKcGx6Oxy68UrYpY',
   authDomain: 'lafermeamadichelle.firebaseapp.com',
   projectId: 'lafermeamadichelle',
@@ -28,9 +41,10 @@ const REAUTH_KEY = 'animaleana.cloud.reauth'; // la reconnexion pour supprimer l
 
 /**
  * La connexion n'est possible que depuis une vraie adresse Internet (pas la version « à emporter »
- * ouverte comme fichier).
+ * ouverte comme fichier), et jamais dans l'appli des stores (sur Android, elle tourne pourtant à https://localhost).
  */
 export function cloudSupported(loc = globalThis.location) {
+  if (APP.native) return false;
   return Boolean(loc && /^https?:$/.test(loc.protocol));
 }
 
@@ -110,7 +124,7 @@ let ready = null;
 /** Charge Firebase (une seule fois). Renvoie { app, auth, db, fb } où fb rassemble les fonctions utilisées. */
 export function loadFirebase() {
   if (!ready) {
-    ready = Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')])
+    ready = (APP.native ? noCloud() : sdk())
       .then(([appMod, authMod, fsMod]) => {
         const { host, standalone } = here();
         const app = appMod.initializeApp({ ...FIREBASE_CONFIG, authDomain: authDomainFor(host, { standalone }) });

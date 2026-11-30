@@ -5005,12 +5005,26 @@ Object.assign(en, PARENT_EN);
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';
 
-function readLang() {
+/**
+ * La langue choisie (gardée sur l'appareil) ; sinon celle de l'appareil : anglais si sa langue est l'anglais,
+ * français pour toutes les autres (le jeu n'a que ces deux langues). Le site et l'appli des stores, pareil.
+ */
+export function defaultLang(nav = globalThis.navigator) {
   try {
-    return localStorage.getItem(LANG_KEY) || 'fr';
+    return /^en(?:[-_]|$)/i.test(String(nav?.language ?? '')) ? 'en' : 'fr';
   } catch {
     return 'fr';
   }
+}
+
+function readLang() {
+  let stored = null;
+  try {
+    stored = localStorage.getItem(LANG_KEY);
+  } catch {
+    /* pas de stockage disponible */
+  }
+  return DICTS[stored] ? stored : defaultLang();
 }
 
 let lang = readLang();

@@ -3,6 +3,8 @@
 // l'arrière-plan sauvegarde la partie et coupe le son, le retour relance le son au premier toucher, l'écran de lancement
 // s'efface toujours (même si quelque chose rate), le site ne change pas. Et la configuration des projets natifs
 // (capacitor.config.json, AndroidManifest, Info.plist, PrivacyInfo, projet Xcode) comparée aux sources de Capacitor.
+// Les plugins de startShell sont de vrais plugins Capacitor (registerPlugin de @capacitor/core, tel que sur Android),
+// branchés sur les faux : un Proxy qui répond même à « then » (plugin() ne doit jamais rester bloqué dessus).
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -88,12 +90,13 @@ let MENU_CODES;
 let runMenuKey;
 let shellMod;
 let platform;
+let capacitor; // @capacitor/core (le vrai : registerPlugin, SystemBars)
 let input; // le vrai Input du jeu (src/game/Input.js), branché sur window
 const saved = {};
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
 beforeAll(async () => {
-  for (const k of ['document', 'window', 'Node', 'KeyboardEvent', 'requestAnimationFrame']) saved[k] = globalThis[k];
+  for (const k of ['document', 'window', 'Node', 'KeyboardEvent', 'requestAnimationFrame', 'Capacitor', 'androidBridge']) saved[k] = globalThis[k];
   globalThis.Node = FakeEl;
   globalThis.window = fakeWindow;
   globalThis.KeyboardEvent = FakeKeyboardEvent;
@@ -113,6 +116,8 @@ beforeAll(async () => {
   ({ runMenuKey } = await import('../src/ui/controls.js'));
   platform = await import('../src/native/platform.js');
   shellMod = await import('../src/native/shell.js');
+  capacitor = await import('@capacitor/core');
+  wireBridge();
   input = wireGame();
 }, 60000); // (UI.js tire beaucoup de modules)
 
@@ -230,6 +235,56 @@ const fakeHider = () => {
 function resetPlugins() {
   for (const k of Object.keys(platform.FAKE_PLUGINS)) delete platform.FAKE_PLUGINS[k];
 }
+
+// ---------------------------------------------------------------- de vrais plugins Capacitor, sur un faux pont Android
+//
+// Dans l'appli, un plugin (registerPlugin de @capacitor/core) est un Proxy : il répond à tous les noms, « then » compris,
+// et ses méthodes passent par le pont natif (Capacitor.nativePromise, nativeCallback pour addListener). Ici, le vrai
+// registerPlugin de Capacitor 8, avec Android simulé le temps de l'enregistrement (androidBridge, PluginHeaders), et un
+// pont qui appelle les faux (fakeApp, fakeHider) : les tests voient ce que verrait le téléphone.
+
+const bridge = {}; // nom du plugin enregistré → son faux
+const bridgeListeners = {}; // identifiant d'écoute (nativeCallback) → la poignée du faux ({ remove })
+let nativeNo = 0;
+
+function wireBridge() {
+  const cap = capacitor.Capacitor;
+  cap.PluginHeaders = [];
+  cap.nativeCallback = (name, method, options, callback) => {
+    if (method !== 'addListener') throw new Error(`${name}.${method} : pas une écoute`);
+    const id = `ecoute-${++nativeNo}`;
+    bridgeListeners[id] = Promise.resolve(bridge[name].addListener(options.eventName, callback));
+    return id;
+  };
+  cap.nativePromise = async (name, method, options) => {
+    if (method === 'removeListener') return (await bridgeListeners[options.callbackId])?.remove?.();
+    return bridge[name][method](options);
+  };
+}
+
+/** Un vrai plugin Capacitor, tel que sur Android, dont les méthodes natives sont celles de fake. */
+function nativePlugin(fake, label = 'Faux') {
+  const name = `${label}${++nativeNo}`; // (Capacitor n'enregistre jamais deux fois le même nom)
+  bridge[name] = fake;
+  const methods = Object.keys(fake)
+    .filter((k) => typeof fake[k] === 'function')
+    .map((k) => ({ name: k, rtype: k === 'addListener' ? 'callback' : 'promise' }));
+  if (fake.addListener) methods.push({ name: 'removeListener', rtype: 'promise' });
+  capacitor.Capacitor.PluginHeaders.push({ name, methods });
+  globalThis.androidBridge = {}; // (Capacitor lit la plateforme à l'enregistrement)
+  try {
+    return capacitor.registerPlugin(name);
+  } finally {
+    delete globalThis.androidBridge;
+  }
+}
+
+/** La promesse, ou 'BLOQUÉ' si elle n'a toujours pas répondu au bout de ms (sans attendre le délai de Vitest). */
+const within = (p, ms = 1000) => {
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(() => r('BLOQUÉ'), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+};
 
 beforeEach(() => {
   globalThis.document.activeElement = null;
@@ -382,7 +437,11 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
     const app = fakeApp();
     const splash = fakeHider();
     const bars = fakeHider();
-    Object.assign(platform.FAKE_PLUGINS, { App: app, SplashScreen: splash, SystemBars: bars });
+    Object.assign(platform.FAKE_PLUGINS, {
+      App: nativePlugin(app, 'App'),
+      SplashScreen: nativePlugin(splash, 'SplashScreen'),
+      SystemBars: nativePlugin(bars, 'SystemBars'),
+    });
     const ui = makeUi({ running });
     const snd = new Audio({ autoUnlock: false });
     ui.game.audio = snd;
@@ -405,7 +464,7 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
     ui.showScreen('profiles');
     const p = shellMod.startShell({ ui, game });
     expect(shellMod.startShell({ ui, game })).toBe(null); // (une seule fois)
-    expect(await p).toBe(true);
+    expect(await within(p)).toBe(true); // (de vrais plugins Capacitor : rien ne reste bloqué)
     expect(Object.keys(app.handlers).sort()).toEqual(['backButton', 'pause', 'resume']);
     expect(splash.hides).toBe(1);
     expect(bars.hides).toBe(1);
@@ -415,7 +474,7 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
 
   it('bouton retour : fenêtre → panneau → menu ⋯ → (profils) l\'appli se range, sauvegardée, jamais fermée', async () => {
     const { app, ui, game } = setup();
-    await shellMod.startShell({ ui, game });
+    expect(await within(shellMod.startShell({ ui, game }))).toBe(true);
     const back = () => app.handlers.backButton({ canGoBack: false });
     ui.panel = { kind: 'journal' };
     ui.window('Alerte', [button('OK', { escape: true, onClick: () => ui.hideModal() })]);
@@ -430,6 +489,7 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
     game.running = false;
     ui.showScreen('profiles');
     expect(back()).toBe('minimize');
+    await flush(); // (le pont natif répond plus tard, comme sur le téléphone)
     expect(app.minimized).toBe(1);
     expect(app.exited).toBeUndefined(); // (exitApp n'est jamais appelé)
   });
@@ -447,7 +507,7 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
 
   it('en arrière-plan : la partie est sauvegardée et le son se tait ; au retour, il reprend', async () => {
     const { app, bars, ui, game, snd } = setup();
-    await shellMod.startShell({ ui, game });
+    expect(await within(shellMod.startShell({ ui, game }))).toBe(true);
     const ctx = fakeContext('running');
     snd.ctx = ctx;
     snd.active = true;
@@ -469,7 +529,7 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
 
   it('au retour, son coupé par le système (iPhone après un appel) : le premier toucher le relance', async () => {
     const { app, ui, game, snd } = setup();
-    await shellMod.startShell({ ui, game });
+    expect(await within(shellMod.startShell({ ui, game }))).toBe(true);
     const ctx = fakeContext('running');
     snd.ctx = ctx;
     snd.active = true;
@@ -533,6 +593,68 @@ describe('📱 startShell : bouton retour, arrière-plan, écran de lancement', 
     // (les noms d'options lus par le plugin)
     const java = read('node_modules/@capacitor/splash-screen/android/src/main/java/com/capacitorjs/plugins/splashscreen/SplashScreenPlugin.java');
     for (const k of Object.keys(cfg)) expect(java, k).toContain(`"${k}"`);
+  });
+});
+
+// ---------------------------------------------------------------- plugin() et les vrais plugins Capacitor
+
+describe('🔌 plugin() : un vrai plugin Capacitor ne bloque jamais (il répond même à « then »)', () => {
+  beforeEach(() => {
+    platform.APP.native = true;
+    platform.APP.platform = 'android';
+  });
+
+  it('il arrive tout de suite, sans then, et ses méthodes passent toujours par le pont natif', async () => {
+    const splash = fakeHider();
+    const proxy = nativePlugin(splash, 'SplashScreen');
+    expect(typeof proxy.then).toBe('function'); // (le piège : Capacitor répond à then comme à tout le reste)
+    platform.FAKE_PLUGINS.SplashScreen = proxy;
+    const got = await within(platform.plugin('SplashScreen'));
+    expect(got).not.toBe('BLOQUÉ');
+    expect(got.then).toBeUndefined();
+    await got.hide();
+    expect(splash.hides).toBe(1);
+    // rendu à son tour par une autre fonction async (les parties, l'écran sans 3D…) : toujours pas bloqué
+    const again = async () => {
+      const s = await platform.plugin('SplashScreen');
+      return s;
+    };
+    expect(await within(again())).not.toBe('BLOQUÉ');
+
+    // les écoutes (addListener, et remove de la poignée)
+    const app = fakeApp();
+    platform.FAKE_PLUGINS.App = nativePlugin(app, 'App');
+    const App = await within(platform.plugin('App'));
+    const handle = await within(App.addListener('pause', () => 'pause'));
+    expect(Object.keys(app.handlers)).toEqual(['pause']);
+    await handle.remove();
+    expect(app.removed).toBe(1);
+  });
+
+  it('un objet simple (Directory, Encoding, un faux plugin) reste tel quel ; un plugin absent : null', async () => {
+    const Directory = { Data: 'DATA', Documents: 'DOCUMENTS' };
+    platform.FAKE_PLUGINS.Directory = Directory;
+    expect(await platform.plugin('Directory')).toBe(Directory);
+    const fake = fakeApp();
+    platform.FAKE_PLUGINS.App = fake;
+    expect(await platform.plugin('App')).toBe(fake);
+    platform.FAKE_PLUGINS.App = null;
+    expect(await platform.plugin('App')).toBe(null);
+  });
+
+  it('le vrai SystemBars de @capacitor/core (ici sans téléphone : sa version web) : hideBars répond, sans erreur', async () => {
+    platform.FAKE_PLUGINS.SystemBars = capacitor.SystemBars;
+    expect(await within(shellMod.hideBars())).toBe(true); // (sa version web ne fait rien, mais répond)
+  });
+
+  it('dans le code de l\'appli, chaque plugin rendu passe par notThenable', () => {
+    const src = read('src/native/platform.js');
+    const cases = [...src.matchAll(/case '(\w+)':\s*return ([^;]+);/g)];
+    expect(cases.map((m) => m[1])).toEqual(
+      expect.arrayContaining(['App', 'Filesystem', 'Directory', 'Encoding', 'Share', 'SplashScreen', 'StatusBar', 'SystemBars']),
+    );
+    for (const [, name, ret] of cases) expect(ret, name).toMatch(/^notThenable\(/);
+    expect(src).toContain('if (name in FAKE_PLUGINS) return notThenable(FAKE_PLUGINS[name]);');
   });
 });
 

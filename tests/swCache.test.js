@@ -2,11 +2,27 @@
 // les pages de connexion Firebase (/__/auth/…) et les autres adresses ne sont jamais interceptées, et seule la
 // vraie page du jeu est gardée comme index.html (sinon, hors ligne, le jeu ne s'ouvrait plus).
 import { describe, it, expect } from 'vitest';
-import config from '../vite.config.js';
+import viteConfig from '../vite.config.js';
+
+// vite.config.js exporte une fonction du mode : le site (« production ») et l'appli des stores (« native »).
+const config = viteConfig({ mode: 'production', command: 'build' });
 
 const ORIGIN = 'https://lafermeamadichelle.web.app';
 const GAME_HTML = '<!doctype html><html><body><div id="app"></div><script type="module" src="./assets/index-abc.js"></script></body></html>';
 const AUTH_HTML = '<!DOCTYPE html><html><head><script src="iframe.js"></script></head><body></body></html>';
+
+describe('les deux builds', () => {
+  it('le site a le service worker et la version à emporter ; l\'appli des stores, ni l\'un ni l\'autre', () => {
+    const names = (c) => c.plugins.map((p) => p.name);
+    expect(names(config)).toEqual(expect.arrayContaining(['animaleana-offline', 'animaleana-portable']));
+    const app = viteConfig({ mode: 'native', command: 'build' });
+    expect(names(app)).not.toContain('animaleana-offline');
+    expect(names(app)).not.toContain('animaleana-portable');
+    expect(app.build.outDir).toBe('dist-native');
+    expect(app.define.__NATIVE__).toBe('true');
+    expect(config.define.__NATIVE__).toBe('false');
+  });
+});
 
 function swSource() {
   const plugin = config.plugins.find((p) => p.name === 'animaleana-offline');

@@ -2,7 +2,10 @@
 // les pages de connexion Firebase (/__/auth/…) et les autres adresses ne sont jamais interceptées, et seule la
 // vraie page du jeu est gardée comme index.html (sinon, hors ligne, le jeu ne s'ouvrait plus).
 import { describe, it, expect } from 'vitest';
-import config from '../vite.config.js';
+import viteConfig from '../vite.config.js';
+
+// (vite.config.js donne une fonction du mode depuis l'appli des stores : ici, le build du site)
+const config = typeof viteConfig === 'function' ? viteConfig({ mode: 'production', command: 'build' }) : viteConfig;
 
 const ORIGIN = 'https://lafermeamadichelle.web.app';
 const GAME_HTML = '<!doctype html><html><body><div id="app"></div><script type="module" src="./assets/index-abc.js"></script></body></html>';

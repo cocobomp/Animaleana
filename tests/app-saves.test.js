@@ -718,7 +718,7 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     setup();
     const ui = fakeUi();
     await SG.restoreFromFile(ui, file);
-    expect(ui.box.textContent).toContain(i18n.t('svf_err_tooNew'));
+    expect(ui.box.textContent).toContain(i18n.t('app_tooNew'));
     expect(button(ui.box, 'Rechercher une mise à jour')).toBeUndefined();
     expect(button(ui.box, 'OK').classList.contains('primary')).toBe(true);
     P.APP.native = false;

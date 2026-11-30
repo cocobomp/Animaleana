@@ -13,6 +13,7 @@ import { listProfiles } from '../sim/profile.js';
 import {
   MOODS, MOOD_EMOJI, KINDS, MAX_TEXT, submitFeedback, gameContext, deviceKind, orientationOf, appVersion, feedbackAvailable,
 } from '../cloud/feedback.js';
+import { APP } from '../native/platform.js';
 
 /** Au-delà (réseau lent), on remercie déjà : le message est gardé sur l'appareil et finit de partir tout seul. */
 const UI_WAIT_MS = 6000;
@@ -53,6 +54,7 @@ function profileNames(ui) {
  * Ouvre la fenêtre. opts.submit : l'envoi (tests) ; opts.waitMs : attente avant de remercier quand le réseau traîne.
  */
 export function openFeedback(ui, { submit = submitFeedback, waitMs = UI_WAIT_MS } = {}) {
+  if (APP.native) return; // 📱 l'appli des stores ne collecte aucune donnée : pas d'avis (le bouton n'y est nulle part)
   // Version « à emporter » (fichier) : le bouton n'y est pas proposé ; au cas où, une phrase vraie plutôt qu'un
   // message qui ne partirait jamais.
   if (!feedbackAvailable()) {

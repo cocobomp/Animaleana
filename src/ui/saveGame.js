@@ -257,10 +257,12 @@ export async function restoreFromFile(ui, file) {
   }
   const parsed = parseSave(text);
   if (!parsed.ok) {
-    // 📱 L'appli se met à jour par l'App Store ou Google Play : pas de « 🔄 Rechercher une mise à jour » (celle du site).
-    if (parsed.error === 'tooNew' && APP.native) return showError(show, ui, t('svf_err_tooNew'));
-    // Version plus récente : on peut chercher la mise à jour d'ici (l'écran des profils n'a pas de Réglages).
-    return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: parsed.error === 'tooNew' ? updateButton(ui) : null });
+    // 📱 L'appli se met à jour par l'App Store ou Google Play : pas de « 🔄 Rechercher une mise à jour » (celle du
+    // site), le texte le dit (app_tooNew). Sur le site, on peut chercher la mise à jour d'ici (l'écran des profils
+    // n'a pas de Réglages).
+    const tooNew = parsed.error === 'tooNew';
+    if (tooNew && APP.native) return showError(show, ui, t('app_tooNew'));
+    return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: tooNew ? updateButton(ui) : null });
   }
   restoreFlow(ui, parsed, show);
 }

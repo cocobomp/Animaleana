@@ -18,6 +18,13 @@
 // pourrait jamais partir (son stockage n'est pas celui du site) ; « 💌 Ton avis » n'y est pas proposé.
 
 import { FIREBASE_CONFIG, cloudSupported, emulatorConfig } from './firebase.js';
+import { APP } from '../native/platform.js';
+
+// 📱 Pas d'avis dans l'appli des stores (elle ne collecte aucune donnée) : feedbackAvailable faux (cloudSupported),
+// startFeedback ne fait rien, et son build ne contient pas Firebase (import() dans la branche retirée par Rollup).
+const BUILD_NATIVE = typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true;
+const sdk = BUILD_NATIVE ? () => Promise.reject(Object.assign(new Error('no feedback in the app'), { code: 'unavailable' }))
+  : () => Promise.all([import('firebase/app'), import('firebase/firestore')]);
 
 /** Les humeurs (4 smileys) ; « none » : pas de smiley choisi (il faut alors un texte). */
 export const MOODS = ['love', 'happy', 'meh', 'sad'];
@@ -318,9 +325,10 @@ function noteSent(now) {
 
 /**
  * « 💌 Ton avis » est proposé : seulement depuis le jeu en ligne (une vraie adresse Internet). Dans la version « à
- * emporter », ouverte comme fichier, le message ne partirait jamais (comme le compte Google : cloudCard).
+ * emporter », ouverte comme fichier, le message ne partirait jamais (comme le compte Google : cloudCard). Jamais dans
+ * l'appli des stores (cloudSupported le dit aussi).
  */
-export const feedbackAvailable = (loc = globalThis.location) => cloudSupported(loc);
+export const feedbackAvailable = (loc = globalThis.location) => !APP.native && cloudSupported(loc);
 
 /**
  * L'interrupteur du bouton « 💌 Ton avis » : ALLUMÉ (les règles Firestore qui acceptent les avis sont publiées). Éteint
@@ -343,7 +351,7 @@ let ready = null;
 /** firebase/app et firebase/firestore seulement (jamais firebase/auth), dans l'appli « avis ». */
 function loadDb() {
   if (!ready) {
-    ready = Promise.all([import('firebase/app'), import('firebase/firestore')])
+    ready = sdk()
       .then(([appMod, fs]) => {
         const app = appMod.getApps().find((a) => a.name === APP_NAME) ?? appMod.initializeApp(FIREBASE_CONFIG, APP_NAME);
         const db = fs.getFirestore(app);
@@ -448,7 +456,7 @@ let started = false;
  * n'est chargé s'il n'y en a pas), et chaque fois que le réseau revient.
  */
 export function startFeedback({ delayMs = 8000 } = {}) {
-  if (started) return;
+  if (started || APP.native) return; // (📱 l'appli : rien à envoyer, jamais)
   started = true;
   const retry = () => {
     if (pendingFeedback() && canSendNow()) flushFeedback().catch(() => {});

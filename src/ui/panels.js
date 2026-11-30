@@ -50,6 +50,8 @@ import { quirksOf, knows, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce q
 import { starsView, starHowKey, starPerk } from '../sim/horseStars.js'; // ⭐ ses étoiles
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
+import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni mise à jour du site ni mesures pour développeur
+import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
@@ -775,7 +777,7 @@ export function openSettings(ui) {
           class: quality === q ? 'primary' : '',
           onClick: () => { g.setQuality(q); location.reload(); },
         }, t(q === 'high' ? 'qualityHigh' : 'qualityLow')))),
-        thumbsLine(g),
+        APP.native ? null : thumbsLine(g), // (mesures pour le développeur : seulement sur le site)
         h('h3', {}, t('timeSpeed')),
         h('div', { class: 'row wrap' }, ['slow', 'normal', 'fast'].map((sp) => h('button', {
           class: (g.profile.settings.timeSpeed ?? 'normal') === sp ? 'primary' : '',
@@ -844,8 +846,11 @@ export function openSettings(ui) {
         ui.tutorial ? h('button', { class: 'big', onClick: () => ui.tutorial.replay() }, `🎓 ${t('tuto_replay')}`) : null,
         // 💌 Ton avis : un petit message pour le développeur (src/ui/feedbackWindow.js ; pas dans la version « à emporter »).
         feedbackShown() ? h('button', { class: 'big', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,
+        // 👪 Coin des parents (src/ui/parentsCorner.js) : les données, les parties, la politique de confidentialité.
+        parentsButton(ui),
         // Mise à jour du jeu installé (src/ui/updates.js) : cherche, puis bandeau « Recharger » si une version est prête.
-        h('button', {
+        // Pas dans l'appli des stores : ses mises à jour passent par l'App Store et Google Play.
+        APP.native ? null : h('button', {
           class: 'big',
           onClick: async (e) => {
             e.currentTarget.disabled = true;

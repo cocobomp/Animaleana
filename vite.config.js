@@ -27,8 +27,9 @@ function offlineServiceWorker() {
       const models = fs.existsSync(modelDir)
         ? fs.readdirSync(modelDir, { recursive: true }).filter((f) => /\.(glb|gltf|bin|png|jpg|webp)$/i.test(String(f))).map((f) => `./models/${String(f).split(path.sep).join('/')}`)
         : [];
+      // (et les pages de la politique de confidentialité, lues dans le coin des parents : aussi hors ligne)
       const files = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
-        './icon-maskable-512.png', './apple-touch-icon.png',
+        './icon-maskable-512.png', './apple-touch-icon.png', './confidentialite.html', './privacy.html',
         ...Object.keys(bundle).map((f) => `./${f}`), ...models];
       const version = Date.now().toString(36);
       const source = `// Généré automatiquement au build.
@@ -54,6 +55,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin || url.pathname.includes('/__/')) return;
   // La page elle-même : d'abord le réseau (un seul rechargement suffit pour avoir la nouvelle version),
   // le cache seulement hors ligne. Seule la vraie page du jeu est gardée comme index.html.
+  // Hors ligne, une autre page gardée (la politique de confidentialité, lue dans le coin des parents) est servie
+  // telle quelle ; les autres, le jeu.
   // Les fichiers du jeu ont un nom unique par version : cache d'abord.
   if (e.request.mode === 'navigate') {
     const page = url.pathname === scope || url.pathname === scope + 'index.html';
@@ -63,7 +66,8 @@ self.addEventListener('fetch', (e) => {
         caches.open(CACHE).then((c) => c.put('./index.html', copy));
       }
       return res;
-    }).catch(() => caches.match('./index.html')));
+    }).catch(() => (page ? Promise.resolve(null) : caches.match(e.request, { ignoreSearch: true }))
+      .then((hit) => hit || caches.match('./index.html'))));
     return;
   }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
@@ -183,6 +187,7 @@ export default defineConfig(({ mode }) => {
     define: { ...define, __NATIVE__: JSON.stringify(native) },
     plugins: native ? [comparePages()] : [offlineServiceWorker(), portableFile(), comparePages()],
     build: { chunkSizeWarningLimit: 1200, ...(native ? { outDir: 'dist-native' } : {}) },
-    test: { exclude: ['**/node_modules/**', '.claude/**', 'ios/**', 'android/**'] },
+    // (setupFiles : l'appareil des tests parle français, quelle que soit la langue de l'ordinateur : voir le fichier)
+    test: { exclude: ['**/node_modules/**', '.claude/**', 'ios/**', 'android/**'], setupFiles: ['./tests/helpers/frenchDevice.js'] },
   };
 });

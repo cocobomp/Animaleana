@@ -15,6 +15,8 @@ import { cloudCard, syncMessage } from './cloudAccount.js'; // ☁️ compte Goo
 import { onCloudChange, cloudState, partyLink, linkToAccount, linkNewParty, deleteKind, deleteParty } from '../cloud/account.js';
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
+import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni « à emporter », ni état du cache hors ligne
+import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x4e2f1e];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xe8d39a, 0xa63a1f, 0x9a9a9a, 0x5b4bb5, 0xe26fa6];
@@ -92,17 +94,21 @@ export function showProfiles(ui) {
       // 💌 Ton avis : un petit message pour le développeur (src/ui/feedbackWindow.js ; pas dans la version « à emporter »,
       // comme le compte Google : le message n'en partirait jamais).
       feedbackShown() ? h('button', { class: 'fb-open', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,
-      // État du cache hors ligne (src/main.js) : prêt, en préparation, ou impossible en http.
-      h('p', { class: 'offline' }, window.offlineState
+      // État du cache hors ligne (src/main.js) : prêt, en préparation, ou impossible en http. Pas dans l'appli des
+      // stores (elle a tout le jeu en elle : rien à installer ni à préparer).
+      APP.native ? null : h('p', { class: 'offline' }, window.offlineState
         ? `${{ ready: '✅', preparing: '⏳', unavailable: 'ℹ️', file: '📁' }[window.offlineState]} ${t({ ready: 'offlineReady', preparing: 'offlinePreparing', unavailable: 'offlineUnavailable', file: 'offlineFile' }[window.offlineState])}`
         : `📴 ${t('offline')}`),
       // Version du jeu (injectée au build par vite.config.js) : pratique pour savoir ce qu'on teste.
       h('p', { class: 'version' }, versionLine()),
       // Depuis le site : un fichier unique à télécharger puis à passer par AirDrop, clé USB ou mail
-      // à un ordinateur sans internet (il s'ouvre en double-cliquant). Pas proposé quand on y joue déjà.
-      location.protocol.startsWith('http') && typeof __APP_VERSION__ !== 'undefined'
+      // à un ordinateur sans internet (il s'ouvre en double-cliquant). Pas proposé quand on y joue déjà, ni dans
+      // l'appli des stores (sur Android, elle tourne pourtant à https://localhost).
+      !APP.native && location.protocol.startsWith('http') && typeof __APP_VERSION__ !== 'undefined'
         ? h('p', { class: 'portable' }, h('a', { href: './ferme-madichelle.html', download: 'La ferme à Madichelle.html' }, `📦 ${t('portableLink')}`), h('small', {}, t('portableHelp')))
-        : null));
+        : null,
+      // 👪 Coin des parents (src/ui/parentsCorner.js) : les données, les parties, la politique de confidentialité.
+      parentsButton(ui, 'small')));
     ui.screen.hidden = false;
   };
   render();

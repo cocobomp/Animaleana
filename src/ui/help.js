@@ -10,6 +10,7 @@ import { moveKeys } from './keys.js'; // ⌨️ ({move} : Z Q S D sur un clavier
 import { keycaps, openKeysCard } from './controls.js';
 import { cloudSupported } from '../cloud/firebase.js'; // (fiches web : seulement dans le jeu en ligne)
 import { feedbackShown } from '../cloud/feedback.js'; // (la fiche 💌 : seulement quand le bouton est là)
+import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents (en bas de l'aide)
 
 // where : bâtiment ('refuge', 'petshop', 'stable', 'tackroom', 'pen', 'paddock', 'kennel', 'hutch', 'vet', 'house', 'jobs')
 //         ou bouton de l'écran ('hud:farm', 'hud:travel', 'hud:journal', 'hud:animals', 'hud:time')
@@ -273,7 +274,8 @@ export function openHelp(ui) {
     title: `❓ ${t('help')}`,
     render: () => {
       drawList();
-      return [...head, results, news, creditsBlock()];
+      // (les liens des crédits passent par le contrôle parental dans l'appli : il lui faut ui)
+      return [...head, results, news, creditsBlock(ui), parentsButton(ui)];
     },
   });
 }

@@ -31,7 +31,7 @@ import { animalActivitySection } from './activities.js';
 import { competitionSection, journalCalendarButton } from './competitions.js'; // concours à l'extérieur, dressage
 import { clientBadge, clientInfo, clientsTab } from './clients.js'; // animaux confiés par des clients
 import { isCareerPatient } from './vet.js'; // animal confié en soins, métier commencé : examen gratuit
-import { openExport, pickRestoreFile } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
+import { openExport, pickRestoreFile, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
 import { thumb, portraitSpec } from '../game/thumbScenes.js'; // vignettes 3D (animalerie, voyage, portrait de la fiche)
 import { animalThumbSpec, animalPic, listPic } from './animalPic.js'; // vignette du vrai animal (refuge, listes)
 import { healthPlan, HEALTH_PLAN, WORMER_COST } from '../sim/horseHealth.js'; // 📒 carnet de santé du cheval
@@ -838,7 +838,7 @@ export function openSettings(ui) {
               pickRestoreFile(ui);
             },
           }, `📂 ${t('sv_restore')}`)),
-        h('p', { class: 'note' }, t('sv_why')),
+        h('p', { class: 'note' }, saveWhy()),
         isDesk() ? null : h('p', { class: 'note' }, controlsHelp()), // (au doigt : la ligne des touches, comme avant)
         // Revoir le tutoriel guidé (src/ui/tutorial.js).
         ui.tutorial ? h('button', { class: 'big', onClick: () => ui.tutorial.replay() }, `🎓 ${t('tuto_replay')}`) : null,

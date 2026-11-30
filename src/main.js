@@ -35,7 +35,7 @@ if (APP.native) {
   // 📱 Dans l'appli, les parties gardées dans les fichiers de l'appli reviennent d'abord (si le système a vidé le
   // stockage du navigateur intégré), puis l'écran des profils, puis le bouton retour, la barre d'état et la fin de
   // l'écran de lancement. Pas de bandeau « Nouvelle version » : les mises à jour passent par les stores.
-  restoreSaves().catch(() => false).finally(() => {
+  restoreSaves({ ui }).catch(() => false).finally(() => {
     ui.showProfiles();
     startShell({ ui, game });
   });

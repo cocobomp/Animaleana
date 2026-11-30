@@ -17,8 +17,37 @@ import { defaultTrailGuide, tgState } from './trailGuide.js'; // métier guide d
 import { defaultQuests, migrateQuests } from './quests.js'; // quêtes principales et secondaires
 
 const INDEX_KEY = 'animaleana.profiles';
-const PROFILE_KEY = (id) => `animaleana.profile.${id}`;
+const PROFILE_PREFIX = 'animaleana.profile.';
+const PROFILE_KEY = (id) => `${PROFILE_PREFIX}${id}`;
 export const SAVE_VERSION = 1;
+
+/**
+ * Les clés des parties dans le stockage de l'appareil : la liste des profils (index), et un profil par clé
+ * (copies de secours comprises). Le reste (langue, réglages d'affichage, parties ouvertes, avis en attente…)
+ * n'est pas une partie.
+ */
+export const SAVE_KEYS = { index: INDEX_KEY, profilePrefix: PROFILE_PREFIX };
+export const isSaveKey = (key) => key === INDEX_KEY || (typeof key === 'string' && key.startsWith(PROFILE_PREFIX) && key.length > PROFILE_PREFIX.length);
+
+// 📱 Qui veut savoir quand une partie est écrite ou effacée : l'appli des stores les garde aussi dans des fichiers
+// (src/native/saveFiles.js). Sur le site, personne n'écoute : rien ne change.
+const saveWatchers = new Set();
+
+/** fn(clé, texte écrit, ou null si la clé est effacée), après chaque écriture réussie. Renvoie de quoi arrêter. */
+export function onSaveWrite(fn) {
+  saveWatchers.add(fn);
+  return () => saveWatchers.delete(fn);
+}
+
+function saveWritten(key, value) {
+  for (const fn of saveWatchers) {
+    try {
+      fn(key, value);
+    } catch {
+      /* un auditeur en panne n'empêche pas de jouer */
+    }
+  }
+}
 
 export const DEFAULT_AVATAR = {
   skin: 0xe8b796,
@@ -199,12 +228,16 @@ export function saveProfile(p, { touch = true } = {}) {
   try {
     if (touch || typeof p.updatedAt !== 'number') p.updatedAt = Date.now();
     if (touch) dropBackupMark(p);
-    s.setItem(PROFILE_KEY(p.id), JSON.stringify(p));
+    const json = JSON.stringify(p);
+    s.setItem(PROFILE_KEY(p.id), json);
+    if (saveWatchers.size) saveWritten(PROFILE_KEY(p.id), json);
     const index = listProfiles().filter((e) => e.id !== p.id);
     const entry = { id: p.id, name: p.name, mode: p.mode, animals: p.animals.length, savedAt: Date.now(), updatedAt: p.updatedAt };
     if (p.backupOf) entry.backup = true; // copie de secours (gardée avant un remplacement) : signalée dans la liste
     index.unshift(entry);
-    s.setItem(INDEX_KEY, JSON.stringify(index));
+    const list = JSON.stringify(index);
+    s.setItem(INDEX_KEY, list);
+    if (saveWatchers.size) saveWritten(INDEX_KEY, list);
     return true;
   } catch {
     return false;
@@ -216,7 +249,10 @@ export function deleteProfile(id) {
   if (!s) return;
   try {
     s.removeItem(PROFILE_KEY(id));
-    s.setItem(INDEX_KEY, JSON.stringify(listProfiles().filter((e) => e.id !== id)));
+    if (saveWatchers.size) saveWritten(PROFILE_KEY(id), null);
+    const list = JSON.stringify(listProfiles().filter((e) => e.id !== id));
+    s.setItem(INDEX_KEY, list);
+    if (saveWatchers.size) saveWritten(INDEX_KEY, list);
   } catch {
     /* rien à faire */
   }

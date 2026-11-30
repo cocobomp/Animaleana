@@ -10,6 +10,8 @@ import {
 import { deviceStore, restoreAsNew, restoreReplace } from '../sim/saveStore.js';
 import { loadProfile } from '../sim/profile.js';
 import { checkForUpdate } from './updates.js';
+import { APP, appPlatform } from '../native/platform.js'; // 📱 l'appli des stores : partage natif, pas de mise à jour du site
+import { shareSaveFile } from '../native/saveFiles.js';
 
 const appVersion = () => (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev');
 const locale = () => (getLang() === 'fr' ? 'fr-FR' : 'en-GB');
@@ -72,6 +74,12 @@ function summaryCard(sum, { onClick = null } = {}) {
   return onClick ? h('button', { class: 'card sv-card', onClick }, body) : h('div', { class: 'card sv-card' }, body);
 }
 
+/**
+ * Petit texte sous « 💾 / 📂 » (écran des profils, Réglages). 📱 Dans l'appli, l'adresse du jeu ne change pas, mais
+ * une partie jouée sur le site du jeu se ramène avec un fichier : là-bas « 💾 », ici « 📂 ».
+ */
+export const saveWhy = () => t(APP.native ? 'svf_why' : 'sv_why');
+
 // ---------------------------------------------------------------- sauvegarder
 
 /** Partage de fichiers possible (iPhone : Enregistrer dans Fichiers, AirDrop, mail…) ; sur ordinateur, on télécharge. */
@@ -97,6 +105,10 @@ function download(blob, name) {
  * « 💾 Sauvegarder ma partie ». ids : les parties proposées ; checked : celles cochées au départ.
  * live : la partie en cours, prise telle qu'en mémoire (quand l'appareil n'a pas pu l'écrire : stockage plein).
  * Le fichier est fait et partagé dans le tap sur « Sauvegarder » (le partage de Safari l'exige).
+ * 📱 Dans l'appli : le fichier est écrit par l'appli puis proposé par la feuille de partage du système
+ * (src/native/saveFiles.js) ; le navigateur intégré d'Android n'a ni navigator.share ni téléchargement (<a download>
+ * y est ignoré) : pas de « Télécharger le fichier ». « ✅ » seulement si le système dit que c'est fait ; feuille
+ * fermée sans rien choisir : on reste ici, sans message ; partage raté : on le dit, et on peut réessayer.
  */
 export function openExport(ui, { ids, checked = ids, live = null } = {}) {
   const store = deviceStore();
@@ -109,14 +121,33 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
   }
   const sel = new Set(entries.filter((e) => checked.includes(e.id)).map((e) => e.id));
   const show = sheet(ui);
-  const shareable = canShareFile(new File(['{}'], `x${FILE_EXT}`, { type: FILE_MIME }));
+  const app = APP.native;
+  const shareable = !app && canShareFile(new File(['{}'], `x${FILE_EXT}`, { type: FILE_MIME }));
   let shareFailed = false;
+  let sharing = false; // 📱 feuille de partage ouverte : pas une deuxième
   let saveBtn = null;
+
+  // 📱 Dans l'appli : la feuille de partage du système.
+  const shareInApp = async (text, name) => {
+    if (sharing) return;
+    sharing = true;
+    if (saveBtn) saveBtn.disabled = true;
+    const r = await shareSaveFile(text, name);
+    sharing = false;
+    if (r === 'shared') {
+      ui.hideModal();
+      ui.toast(t('sv_shared'), 4500);
+      return;
+    }
+    if (r === 'failed') shareFailed = true; // (fermée sans rien choisir : rien n'est perdu, on reste ici)
+    draw();
+  };
 
   const save = (forceDownload = false) => {
     const profiles = entries.filter((e) => sel.has(e.id)).map((e) => load(e.id)).filter(Boolean);
     if (!profiles.length) return;
     const name = saveFileName(profiles, { manyLabel: (n) => t('sv_many', { n }) });
+    if (app) return shareInApp(serializeSave(profiles, { appVersion: appVersion() }), name);
     const file = new File([serializeSave(profiles, { appVersion: appVersion() })], name, { type: FILE_MIME });
     if (!forceDownload && !shareFailed && canShareFile(file)) {
       navigator.share({ files: [file] }).then(() => {
@@ -144,7 +175,7 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
         onChange: (ev) => {
           if (ev.target.checked) sel.add(e.id);
           else sel.delete(e.id);
-          if (saveBtn) saveBtn.disabled = !sel.size;
+          if (saveBtn) saveBtn.disabled = !sel.size || sharing;
         },
       }),
       h('span', {},
@@ -154,15 +185,17 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
   }));
 
   const draw = () => {
-    saveBtn = shareFailed
+    // (📱 dans l'appli, pas de téléchargement : après un partage raté, « Sauvegarder » réessaie)
+    saveBtn = shareFailed && !app
       ? h('button', { class: 'primary', onClick: () => save(true) }, `⬇️ ${t('sv_download')}`)
-      : h('button', { class: 'primary', disabled: !sel.size, onClick: () => save() }, `💾 ${t('sv_saveBtn')}`);
+      : h('button', { class: 'primary', disabled: !sel.size || sharing, onClick: () => save() }, `💾 ${t('sv_saveBtn')}`);
     const one = entries.length === 1 ? load(entries[0].id) : null;
     show([
       h('h2', { class: 'sv-title' }, `💾 ${t(entries.length > 1 ? 'sv_saveMany' : 'sv_save')}`),
       entries.length > 1 ? [h('h3', {}, t('sv_pick')), pickList()] : one ? summaryCard(profileSummary(one)) : null,
-      h('p', { class: 'note sv-help' }, t('sv_help')),
-      shareFailed ? h('p', { class: 'warn' }, t('sv_shareFailed')) : null,
+      // (pas d'AirDrop sur Android)
+      h('p', { class: 'note sv-help' }, t(app && appPlatform() === 'android' ? 'svf_helpAndroid' : 'sv_help')),
+      shareFailed ? h('p', { class: 'warn' }, t(app ? 'svf_shareFailed' : 'sv_shareFailed')) : null,
       shareable && !shareFailed ? h('button', { class: 'link-btn', onClick: () => save(true) }, `⬇️ ${t('sv_downloadInstead')}`) : null,
       h('div', { class: 'row end' }, h('button', { onClick: () => ui.hideModal() }, t('cancel')), saveBtn),
     ]);
@@ -182,12 +215,21 @@ const readText = (file) => (typeof file.text === 'function' ? file.text() : new 
 }));
 
 /**
+ * Les fichiers proposés par « 📂 ». 📱 Dans l'appli Android, le choix du fichier (Capacitor : un Intent filtré par
+ * types MIME) griserait un fichier reçu par mail, Bluetooth ou une messagerie, souvent noté
+ * « application/octet-stream » ou « text/plain » au lieu de « application/json » : tout fichier y est proposé (le
+ * contenu est de toute façon vérifié, src/sim/saveFile.js parseSave). Sur iPhone, les fichiers gardent leur
+ * « .json » (Fichiers, AirDrop, mail) : le filtre reste, et l'appareil photo n'est pas proposé.
+ */
+export const restoreAccept = () => (APP.native && appPlatform() === 'android' ? '*/*' : `${FILE_EXT},${FILE_MIME}`);
+
+/**
  * « 📂 Restaurer une partie » : ouvre le choix du fichier. À appeler dans le tap (sinon Safari ne l'ouvre pas).
  * Le champ reste dans la page (caché) : sur iPhone, un champ détaché ne prévient pas toujours du fichier choisi.
  */
 export function pickRestoreFile(ui) {
   if (!fileInput?.isConnected) {
-    fileInput = h('input', { type: 'file', accept: `${FILE_EXT},${FILE_MIME}`, class: 'sv-file', tabindex: '-1', 'aria-hidden': 'true' });
+    fileInput = h('input', { type: 'file', accept: restoreAccept(), class: 'sv-file', tabindex: '-1', 'aria-hidden': 'true' });
     document.body.append(fileInput);
   }
   fileInput.onchange = async () => {
@@ -215,6 +257,8 @@ export async function restoreFromFile(ui, file) {
   }
   const parsed = parseSave(text);
   if (!parsed.ok) {
+    // 📱 L'appli se met à jour par l'App Store ou Google Play : pas de « 🔄 Rechercher une mise à jour » (celle du site).
+    if (parsed.error === 'tooNew' && APP.native) return showError(show, ui, t('svf_err_tooNew'));
     // Version plus récente : on peut chercher la mise à jour d'ici (l'écran des profils n'a pas de Réglages).
     return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: parsed.error === 'tooNew' ? updateButton(ui) : null });
   }
@@ -248,6 +292,26 @@ function showError(show, ui, msg, { title = 'sv_err_title', nothingChanged = tru
     extra ? h('div', { class: 'sv-actions' }, extra) : null,
     // Avec un bouton de plus (💾, 🔄), c'est lui le bouton principal ; OK ferme seulement.
     h('div', { class: 'row end' }, h('button', { class: extra ? '' : 'primary', onClick: () => ui.hideModal() }, 'OK')),
+  ]);
+}
+
+/**
+ * Un profil de la liste dont la partie ne peut pas être lue (abîmée, ou disparue de l'appareil) : on le dit, et on
+ * propose de la restaurer depuis un fichier (src/ui/screens.js). entry : la ligne de la liste ({ id, name }).
+ */
+export function openUnreadable(ui, entry) {
+  const show = sheet(ui);
+  show([
+    h('h2', { class: 'sv-title' }, `😕 ${t('svf_unreadable_title', { name: entry?.name ?? '' })}`),
+    h('p', {}, t('svf_unreadable')),
+    h('div', { class: 'sv-actions' }, h('button', {
+      class: 'primary big',
+      onClick: () => {
+        ui.hideModal(); // (la fenêtre du fichier choisi s'ouvrira à sa place)
+        pickRestoreFile(ui); // dans le tap : le choix du fichier s'ouvre
+      },
+    }, `📂 ${t('sv_restore')}`)),
+    h('div', { class: 'row end' }, h('button', { onClick: () => ui.hideModal() }, 'OK')),
   ]);
 }
 

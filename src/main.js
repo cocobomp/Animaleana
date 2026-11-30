@@ -11,17 +11,38 @@ import { startCloud, syncNow, onCloudChange } from './cloud/account.js'; // comp
 import { chooseClaims } from './ui/cloudAccount.js';
 import { markOpen, markClosed, openElsewhere, newTabId, BEAT_MS } from './sim/openGames.js'; // parties ouvertes (onglets)
 import { startFeedback } from './cloud/feedback.js'; // 💌 les avis gardés sur l'appareil repartent
+import { APP } from './native/platform.js'; // 📱 l'appli des stores (Capacitor) ou le site
+import { restoreSaves } from './native/saveFiles.js';
+import { startShell } from './native/shell.js';
+import { showNoWebGL } from './ui/noWebGL.js';
 
 setLang(getLang());
 
 const app = document.getElementById('app');
 const ui = new UI(app);
-const game = new Game(app, ui);
+let game;
+try {
+  game = new Game(app, ui);
+} catch (err) {
+  // Pas de 3D sur cet appareil (WebGL 2 absent ou refusé) : un écran qui le dit, au lieu d'une page vide.
+  showNoWebGL(app, err);
+  throw err;
+}
 ui.attach(game);
 // Tutoriel guidé + objectif à l'écran (écoute les événements du jeu).
 ui.tutorial = new Tutorial(ui, game);
-ui.showProfiles();
-initUpdates(app, () => game.running && game.save());
+if (APP.native) {
+  // 📱 Dans l'appli, les parties gardées dans les fichiers de l'appli reviennent d'abord (si le système a vidé le
+  // stockage du navigateur intégré), puis l'écran des profils, puis le bouton retour, la barre d'état et la fin de
+  // l'écran de lancement. Pas de bandeau « Nouvelle version » : les mises à jour passent par les stores.
+  restoreSaves().catch(() => false).finally(() => {
+    ui.showProfiles();
+    startShell({ ui, game });
+  });
+} else {
+  ui.showProfiles();
+  initUpdates(app, () => game.running && game.save());
+}
 
 // Parties ouvertes : celle de cet onglet (aussi pendant qu'elle s'ouvre), et celles des autres onglets
 // (registre partagé, battement toutes les 10 s). La synchro ne les remplace ni ne les efface jamais.
@@ -92,7 +113,10 @@ const show = (state) => {
   const el = document.querySelector('.offline');
   if (el) el.textContent = `${ICONS[state]} ${t(KEYS[state])}`;
 };
-if (location.protocol === 'file:') {
+if (APP.native) {
+  // 📱 L'appli a tout le jeu en elle : elle marche toujours sans Internet, pas de service worker.
+  window.offlineState = 'app';
+} else if (location.protocol === 'file:') {
   // Fichier unique ouvert depuis le disque (version « à emporter ») : tout est déjà là, pas de cache à préparer.
   show('file');
 } else if (import.meta.env.PROD && !(window.isSecureContext && 'serviceWorker' in navigator)) {

@@ -1,0 +1,29 @@
+{
+  "appId": "com.cocobomp.madichelle",
+  "appName": "Madichelle",
+  "webDir": "dist-native",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "backgroundColor": "#2f5a46",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#2f5a46"
+  },
+  "android": {
+    "backgroundColor": "#2f5a46"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#2f5a46",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "hidden": true
+    }
+  }
+}

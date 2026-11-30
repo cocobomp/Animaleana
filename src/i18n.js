@@ -23,6 +23,11 @@ import { LEGMUD_FR, LEGMUD_EN } from './ui/legMudTexts.js'; // 🧦 ses chausset
 import { PETS3D_FR, PETS3D_EN } from './ui/pets3dTexts.js'; // soins des compagnons en 3D (mg_*3d)
 import { KEYS_FR, KEYS_EN } from './ui/keysTexts.js'; // ⌨️ les touches sur ordinateur (key_*, ks_*, kc_*)
 import { VAULT_FR, VAULT_EN } from './ui/vaultingTexts.js'; // 🤸 la voltige (vt_*)
+import { APP_FR, APP_EN } from './ui/appTexts.js'; // 📱 l'appli des stores (app_*)
+import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 parties gardées dans des fichiers de l'appli (svf_*)
+import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
+import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
+import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -4986,6 +4991,16 @@ Object.assign(fr, KEYS_FR); // ⌨️ les touches sur ordinateur (src/ui/control
 Object.assign(en, KEYS_EN);
 Object.assign(fr, VAULT_FR); // 🤸 la voltige (src/sim/vaulting.js)
 Object.assign(en, VAULT_EN);
+Object.assign(fr, APP_FR); // 📱 l'appli des stores (src/native/platform.js)
+Object.assign(en, APP_EN);
+Object.assign(fr, SAVEFILES_FR); // 📱 parties gardées dans des fichiers (src/native/saveFiles.js)
+Object.assign(en, SAVEFILES_EN);
+Object.assign(fr, GL_FR); // 3D impossible ou perdue (src/ui/noWebGL.js)
+Object.assign(en, GL_EN);
+Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.js)
+Object.assign(en, SHELL_EN);
+Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
+Object.assign(en, PARENT_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

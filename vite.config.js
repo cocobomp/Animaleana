@@ -166,14 +166,23 @@ function comparePages() {
   };
 }
 
-export default defineConfig({
-  base: './',
-  // Les copies de travail (.claude/worktrees/…) ne font pas partie du jeu : le serveur de développement ne
-  // doit ni les surveiller (rechargements de page intempestifs) ni y chercher des dépendances.
-  server: { watch: { ignored: ['**/.claude/**'] } },
-  optimizeDeps: { entries: ['index.html'] },
-  define,
-  plugins: [offlineServiceWorker(), portableFile(), comparePages()],
-  build: { chunkSizeWarningLimit: 1200 },
-  test: { exclude: ['**/node_modules/**', '.claude/**'] },
+// Deux versions du jeu sortent du même code :
+// - le site (npx vite build → dist/) : service worker hors ligne, version « à emporter », mises à jour du site ;
+// - l'appli des stores (npm run build:native = vite build --mode native → dist-native/, emballée par Capacitor dans
+//   ios/ et android/) : ni service worker ni fichier « à emporter » (l'appli marche déjà sans réseau, ses mises à jour
+//   passent par l'App Store et Google Play). __NATIVE__ le dit au code (src/native/platform.js) ; dans le site, tout ce
+//   qui ne sert qu'à l'appli (les plugins Capacitor) disparaît du build.
+export default defineConfig(({ mode }) => {
+  const native = mode === 'native';
+  return {
+    base: './',
+    // Les copies de travail (.claude/worktrees/…) ne font pas partie du jeu : le serveur de développement ne
+    // doit ni les surveiller (rechargements de page intempestifs) ni y chercher des dépendances.
+    server: { watch: { ignored: ['**/.claude/**'] } },
+    optimizeDeps: { entries: ['index.html'] },
+    define: { ...define, __NATIVE__: JSON.stringify(native) },
+    plugins: native ? [comparePages()] : [offlineServiceWorker(), portableFile(), comparePages()],
+    build: { chunkSizeWarningLimit: 1200, ...(native ? { outDir: 'dist-native' } : {}) },
+    test: { exclude: ['**/node_modules/**', '.claude/**', 'ios/**', 'android/**'] },
+  };
 });

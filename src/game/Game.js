@@ -10,7 +10,9 @@ import { REAL_SHEEP_KEY, realSheepBase } from './models/sheepReal.js'; // mouton
 import { REAL_GOAT_KEY, realGoatBase } from './models/goatReal.js'; // chèvre réaliste : chargée après le mouton
 import { REAL_COW_KEY, REAL_BULL_KEY, realCowBase } from './models/cowReal.js'; // vache et taureau réalistes : après la chèvre
 import { hairTexture } from './models/horseHair.js';
-import { renderSetup, PixelBudget, SLOW_KEY } from './pixelBudget.js'; // définition et anticrénelage selon la qualité
+import { renderSetup, PixelBudget, SLOW_KEY, HIGH_SLOW_KEY, HIGH_SLOW_GAMES, slowHighGames } from './pixelBudget.js'; // définition et anticrénelage selon la qualité
+import { createRenderer, readQuality, watchContext, POWER_PREFERENCE, QUALITY_KEY } from './webgl.js'; // WebGL 2, contexte perdu, qualité de départ
+import { APP } from '../native/platform.js'; // 📱 l'appli des stores
 import { REAL_CAT_KEYS, realCatBase } from './models/catReal.js'; // chats réalistes : chargés après les chiens
 import { REAL_RABBIT_KEYS, realRabbitBase } from './models/rabbitReal.js'; // lapins réalistes : chargés après les chats
 import { Weather3D } from './Weather3D.js';
@@ -166,23 +168,31 @@ export class Game {
     // Définition et anticrénelage (src/game/pixelBudget.js) : en qualité basse sur un écran fin, 1,25 pixel par
     // point et MSAA, avec repli à 1 si les premières secondes de jeu sont trop lentes (retenu pour la suite : 1,25
     // sans MSAA aux parties suivantes).
-    const setup = renderSetup(this.quality, window.devicePixelRatio, readFlag(SLOW_KEY));
-    const renderer = new THREE.WebGLRenderer({ antialias: setup.msaa, powerPreference: 'high-performance' });
+    // 📱 Dans l'appli, la qualité haute est surveillée aussi (moins de pixels et plus d'ombres si c'est trop lent ;
+    // retenu après HIGH_SLOW_GAMES parties lentes de suite).
+    const highSlow = slowHighGames(readItem(HIGH_SLOW_KEY)) >= HIGH_SLOW_GAMES;
+    const setup = renderSetup(this.quality, window.devicePixelRatio, readFlag(SLOW_KEY), APP.native ? { highSlow } : null);
+    // Sans WebGL 2 (ou rendu refusé) : une erreur avec son code, que src/main.js montre (src/ui/noWebGL.js).
+    const renderer = createRenderer(THREE.WebGLRenderer, { antialias: setup.msaa, powerPreference: POWER_PREFERENCE });
     renderer.setPixelRatio(setup.ratio);
     gfx.msaa = setup.msaa && renderer.getContextAttributes?.()?.antialias !== false;
-    this.pixelBudget = setup.budget ? new PixelBudget() : null;
+    this.pixelBudget = setup.budget ? new PixelBudget(setup.high ? { fallback: setup.fallback, high: true } : undefined) : null;
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = this.quality === 'high';
+    renderer.shadowMap.enabled = this.quality === 'high' && setup.shadows !== false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Tons filmiques : les hautes lumières (ciel, soleil) restent douces.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     container.prepend(renderer.domElement);
     this.renderer = renderer;
+    // Contexte WebGL perdu : la partie est sauvegardée, la ferme s'arrête, « Un instant… », puis la page est rechargée
+    // (src/game/webgl.js).
+    this.glWatch = this.watchGl(renderer.domElement);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
     this.world = new World(this.scene, this.quality);
+    if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
@@ -1443,7 +1453,11 @@ export class Game {
       return;
     }
     // Premières secondes de jeu en qualité basse : trop lentes avec l'anticrénelage, on redescend.
-    if (this.pixelBudget) {
+    // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
+    // après plusieurs parties lentes de suite).
+    if (this.pixelBudget?.high) {
+      this.measureHigh(dt);
+    } else if (this.pixelBudget) {
       const r = this.pixelBudget.frame(dt, this.renderer.getPixelRatio());
       if (r) {
         this.renderer.setPixelRatio(r);
@@ -2450,12 +2464,66 @@ export class Game {
     this.profile.settings.camera = this.rig.mode;
   }
 
+  /**
+   * Qualité choisie dans ⚙️ Réglages (la page est rechargée ensuite). 📱 Le choix du joueur gagne : la qualité haute
+   * allégée d'office dans l'appli (HIGH_SLOW_KEY, src/game/pixelBudget.js) repart de zéro (sur le site, cette clé
+   * n'existe pas : rien ne change).
+   */
   setQuality(q) {
     try {
-      localStorage.setItem('animaleana.quality', q);
+      localStorage.setItem(QUALITY_KEY, q);
+      localStorage.removeItem(HIGH_SLOW_KEY);
     } catch {
       /* rien */
     }
+  }
+
+  /**
+   * 📱 Qualité haute dans l'appli : une image des premières secondes de jeu (src/game/pixelBudget.js). Mesure finie
+   * et trop lente : plus légère pour cette partie (lightenHigh), et une partie lente de plus dans HIGH_SLOW_KEY (à
+   * HIGH_SLOW_GAMES de suite, les parties suivantes démarrent allégées) ; fluide : le compte repart de zéro.
+   */
+  measureHigh(dt) {
+    const b = this.pixelBudget;
+    const r = b.frame(dt, this.renderer.getPixelRatio());
+    if (!b.done) return;
+    this.pixelBudget = null;
+    if (b.slow) this.lightenHigh(r);
+    try {
+      if (b.slow) localStorage.setItem(HIGH_SLOW_KEY, String(slowHighGames(localStorage.getItem(HIGH_SLOW_KEY)) + 1));
+      else localStorage.removeItem(HIGH_SLOW_KEY);
+    } catch {
+      /* rien */
+    }
+  }
+
+  /**
+   * 📱 Qualité haute trop lente dans l'appli, pour la partie en cours : la définition de repli (ratio, s'il y en a
+   * une) et plus d'ombres du soleil (les matériaux se recompilent une fois).
+   */
+  lightenHigh(ratio) {
+    if (ratio) this.renderer.setPixelRatio(ratio);
+    this.renderer.shadowMap.enabled = false;
+    if (this.world?.sun) this.world.sun.castShadow = false;
+  }
+
+  /**
+   * Surveille le contexte WebGL du jeu (src/game/webgl.js) : perdu, la partie est sauvegardée (si elle tourne) et la
+   * ferme s'arrête (freezeFarm), puis la page est rechargée.
+   */
+  watchGl(canvas) {
+    return watchContext(canvas, { save: () => this.running && this.save(), halt: () => this.freezeFarm() });
+  }
+
+  /**
+   * Contexte WebGL perdu : la ferme s'arrête net. Le rendu ne dessine plus rien, mais sa boucle continuerait de faire
+   * avancer la partie (heure, faim, santé des animaux) derrière « Un instant… » ou « La 3D s'est endormie », où
+   * l'enfant ne peut ni mettre en pause ni revenir au menu : le temps du jeu ne passe que pendant qu'on joue. Les sons
+   * se taisent aussi. Le rechargement de la page (tout seul ou « Réessayer ») relance tout.
+   */
+  freezeFarm() {
+    this.renderer.setAnimationLoop(null);
+    audio.setActive(false);
   }
 
   // ---------------------------------------------------------------- actions
@@ -3350,15 +3418,13 @@ function readFlag(key) {
   }
 }
 
-function readQuality() {
+/** Valeur du stockage local, null si absente ou si le stockage est indisponible. */
+function readItem(key) {
   try {
-    const q = localStorage.getItem('animaleana.quality');
-    if (q) return q;
+    return localStorage.getItem(key);
   } catch {
-    /* rien */
+    return null;
   }
-  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
-  return phone ? 'low' : 'high';
 }
 
 export { SPECIES };

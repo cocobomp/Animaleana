@@ -194,14 +194,8 @@ export class UI {
       // Fenêtre ouverte : Tab et Maj+Tab tournent dans ses boutons (avant, ils parcouraient tout le jeu derrière).
       if (this.modalOpen && e.key === 'Tab') return this.trapModalTab(e);
       // defaultPrevented : touche déjà traitée (Échap dans la fenêtre du nom ne ferme pas aussi le panneau dessous).
-      if (e.code === 'Escape' && !e.defaultPrevented) {
-        if (this.modalOpen) return this.escapeModal(e);
-        // (preventDefault : le jeu ne le reçoit pas en plus — Échap ferme le panneau, il n'ouvre pas le menu derrière)
-        if (this.panel) {
-          e.preventDefault();
-          this.closePanel();
-        }
-      }
+      // (📱 le bouton retour d'Android passe par ici aussi : UI.back)
+      if (e.code === 'Escape' && !e.defaultPrevented) return this.escape(e);
       // ⌨️ Dans le menu d'Échap, J, P et H font ce que disent leurs petites touches ; H referme la carte des touches qu'il
       // a ouverte (src/ui/controls.js). preventDefault : le jeu ne reçoit pas la touche en plus (il rouvrirait la carte).
       if (!e.repeat && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey && !isTextEntry(e.target) && modalMenuKey(this, e.code)) {
@@ -1172,6 +1166,69 @@ export class UI {
     if (!btn) return;
     e.preventDefault(); // (le jeu ne reçoit pas aussi Échap : on ne sort pas du véhicule en fermant une fenêtre)
     btn.click();
+  }
+
+  /**
+   * Échap (écouteur du clavier) : la fenêtre ouverte, sinon le panneau. Le reste écoute Échap lui-même : le mini-jeu,
+   * l'examen véto, la pose d'une construction, le véhicule, la bulle d'une quête, le menu ⋯ (Game.onKey).
+   */
+  escape(e) {
+    if (this.modalOpen) return this.escapeModal(e);
+    // (preventDefault : le jeu ne le reçoit pas en plus — Échap ferme le panneau, il n'ouvre pas le menu derrière)
+    if (this.panel) {
+      e.preventDefault();
+      this.closePanel();
+    }
+  }
+
+  /**
+   * ⬅️ Revenir en arrière : le bouton retour d'Android (src/native/shell.js). C'est Échap : la même touche passe par tous
+   * ceux qui l'écoutent (le dessus d'abord : mini-jeu, examen véto, fenêtre, panneau, construction, véhicule… ; rien
+   * d'ouvert pendant une partie : le menu ⋯). Si Échap n'a rien fermé, ce qu'on toucherait au doigt : ⬅️ Retour de la vue
+   * d'ensemble, le bouton data-escape d'un écran (« Annuler », « ✅ » de l'avatar : les choix sont gardés).
+   * Renvoie false seulement quand il n'y a rien du tout à fermer : l'écran des profils, sans fenêtre (l'appli se range
+   * alors). Pendant une partie, jamais false : on ne quitte pas le jeu par erreur.
+   */
+  back() {
+    const before = this.backMark();
+    this.pressEscape();
+    const after = this.backMark();
+    if (after.some((v, i) => !Object.is(v, before[i]))) return true;
+    if (this.modalOpen) return true; // (une fenêtre qui attend un choix : rien d'autre derrière elle, on reste)
+    const g = this.game;
+    if (g?.mgmt?.active && !g.mgmt.leaving) {
+      g.mgmt.exit();
+      return true;
+    }
+    const btn = this.screen.hidden ? null : this.screen.querySelector('[data-escape]');
+    if (btn) {
+      btn.click();
+      return true;
+    }
+    if (g?.running || g?.opening) return true;
+    return !this.screen.querySelector('.profiles');
+  }
+
+  /** Ce qui est ouvert, du dessus au-dessous (back : Échap a-t-il fermé ou ouvert quelque chose ?). */
+  backMark() {
+    const g = this.game;
+    const m = g?.mgmt;
+    const bubble = this.tutorial?.bubble;
+    return [this.modalOpen, this.modal.firstChild, this.modalQueue.length, this.panel, !!this.minigameOpen, this.vxOpen ?? 0,
+      this.screen.hidden, this.screen.firstChild, !!g?.running, !!m?.active, !!m?.leaving, !!m?.build?.active,
+      m?.construct?.sel ?? null, m?.construct?.pending ?? null, g?.tripFlow?.view ?? null,
+      !!bubble && !bubble.hidden && bubble.classList.contains('quest-bubble')];
+  }
+
+  /** Échap, comme la touche : là où est le focus (le champ du nom d'un profil l'écoute lui-même), sinon sur la page. */
+  pressEscape() {
+    const Key = globalThis.KeyboardEvent;
+    if (typeof Key !== 'function' || typeof document === 'undefined') return;
+    const a = document.activeElement;
+    const target = a && a !== document.body && a.isConnected ? a : document.body;
+    const init = { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true };
+    target.dispatchEvent(new Key('keydown', init));
+    target.dispatchEvent(new Key('keyup', init)); // (le jeu ne garde pas la touche « appuyée »)
   }
 
   /**

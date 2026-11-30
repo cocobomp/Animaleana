@@ -57,6 +57,8 @@ export class Audio {
     this.enabled = true;
     this.volume = 0.7;
     this.active = false; // une partie est en cours (sinon : silence)
+    this.away = false; // 📱 l'appli est en arrière-plan (silence ; src/native/shell.js)
+    this.rearmed = null; // (rearm : l'écoute du geste qui relance le son, quand elle attend)
     this.unlocked = false;
     this.ctx = null;
     this.layers = {}; // nappes d'ambiance en cours (vent, pluie, oiseaux, grillons)
@@ -215,7 +217,7 @@ export class Audio {
   sync() {
     const c = this.ctx;
     if (!c) return null;
-    const want = this.active && this.enabled && !(DOC && DOC.hidden);
+    const want = this.active && this.enabled && !this.away && !(DOC && DOC.hidden);
     try {
       if (want) {
         if (c.state !== 'running') {
@@ -237,6 +239,51 @@ export class Audio {
     return null;
   }
 
+  /**
+   * 📱 L'appli passe en arrière-plan (true : silence, même si la page reste « visible » pour le navigateur intégré) ou
+   * revient (false). Revenue, si le son ne repart pas tout seul (iPhone après un appel : contexte « interrupted »), le
+   * prochain toucher le relance (rearm).
+   */
+  setAway(on) {
+    this.away = !!on;
+    const p = this.sync();
+    if (!this.away) this.rearm();
+    return p;
+  }
+
+  /**
+   * Le contexte n'est pas « running » : le prochain geste de l'enfant (toucher, touche) le relance. L'écoute du premier
+   * geste (listen) s'est retirée au premier toucher ; celle-ci se retire dès que le son est reparti. Renvoie true si elle
+   * attend un geste.
+   */
+  rearm() {
+    const c = this.ctx;
+    if (this.rearmed) return true;
+    if (!c || c.state === 'running' || c.state === 'closed' || !WIN || typeof WIN.addEventListener !== 'function') return false;
+    const evs = ['pointerdown', 'keydown', 'touchstart'];
+    const stop = () => {
+      for (const ev of evs) WIN.removeEventListener(ev, wake, true);
+      if (this.rearmed === wake) this.rearmed = null;
+    };
+    const running = () => this.ctx?.state === 'running';
+    const wake = () => {
+      if (running() || !this.ctx) return stop();
+      // Dans le geste : iOS accepte alors de reprendre. (Son pas voulu maintenant — écran des profils, son coupé dans
+      // les réglages — : on attend un autre geste.)
+      const p = this.sync();
+      if (running()) return stop();
+      if (p && typeof p.then === 'function') p.then(() => { if (running()) stop(); }, () => {});
+    };
+    wake.stop = stop;
+    try {
+      for (const ev of evs) WIN.addEventListener(ev, wake, { capture: true, passive: true });
+      this.rearmed = wake;
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
   /** Contexte prêt à jouer tout de suite, sinon null (rien n'est alors programmé). */
   ready() {
     const c = this.ctx;
@@ -246,6 +293,7 @@ export class Audio {
 
   /** Tout arrêter proprement (tests, fin de page). */
   dispose() {
+    this.rearmed?.stop?.();
     for (const id of this.timers) clearTimeout(id);
     this.timers.clear();
     this.thunderTimer = null;

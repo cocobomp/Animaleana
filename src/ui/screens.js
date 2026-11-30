@@ -164,7 +164,7 @@ function newProfile(ui, back) {
     h('label', { class: 'field' }, h('span', {}, t('profileName')), name),
     modes,
     h('div', { class: 'row end' },
-      h('button', { onClick: back }, t('cancel')),
+      h('button', { 'data-escape': true, onClick: back }, t('cancel')), // (data-escape : 📱 le bouton retour, UI.back)
       h('button', { class: 'primary', onClick: create }, t('create')))));
   showScreen(ui);
   // Focus tout de suite, dans le tap sur « Nouveau profil » : sur iPhone, le clavier s'ouvre alors tout seul
@@ -193,7 +193,7 @@ function chooseHome(ui, onChoose, back) {
           h('span', { class: 'card-main' }, h('b', {}, L(pl.name)), h('small', {}, L(pl.region)), h('small', {}, L(pl.climate))));
       })),
       h('div', { class: 'row end' },
-        h('button', { onClick: back }, t('cancel')),
+        h('button', { 'data-escape': true, onClick: back }, t('cancel')),
         h('button', { class: 'primary', onClick: () => onChoose(selected) }, `${t('liveHere')} ${PLACES[selected].flag}`))));
     ui.screen.hidden = false;
   };
@@ -385,7 +385,8 @@ export function showAvatarEditor(ui, profile, onDone) {
         h('h3', {}, t('bottom')), swatches('bottom', CLOTHES),
         h('h3', {}, t('shoes')), swatches('shoes', CLOTHES),
         hat)),
-    h('button', { class: 'primary big', onClick: done }, `✅ ${t('done')}`)));
+    // (📱 le bouton retour fait « ✅ » : les choix sont gardés, UI.back)
+    h('button', { class: 'primary big', 'data-escape': true, onClick: done }, `✅ ${t('done')}`)));
   showScreen(ui);
 }
 

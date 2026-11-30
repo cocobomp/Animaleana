@@ -17,12 +17,14 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchAutoHide": false,
+      "launchAutoHide": true,
+      "launchShowDuration": 10000,
       "backgroundColor": "#2f5a46",
       "showSpinner": false
     },
     "SystemBars": {
       "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
       "hidden": true
     }
   }

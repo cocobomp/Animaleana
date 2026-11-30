@@ -51,6 +51,7 @@ export async function plugin(name) {
         case 'Share': return (await import('@capacitor/share')).Share;
         case 'SplashScreen': return (await import('@capacitor/splash-screen')).SplashScreen;
         case 'StatusBar': return (await import('@capacitor/status-bar')).StatusBar;
+        case 'SystemBars': return (await import('@capacitor/core')).SystemBars; // (dans Capacitor : barres d'état et de navigation)
         default: return null;
       }
     }

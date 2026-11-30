@@ -209,7 +209,7 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
       app ? h('p', { class: 'note sv-adult' }, t('svf_askAdult')) : null, // (👪 la question avant la feuille de partage)
       shareFailed ? h('p', { class: 'warn' }, t(app ? 'svf_shareFailed' : 'sv_shareFailed')) : null,
       shareable && !shareFailed ? h('button', { class: 'link-btn', onClick: () => save(true) }, `⬇️ ${t('sv_downloadInstead')}`) : null,
-      h('div', { class: 'row end' }, h('button', { onClick: () => ui.hideModal() }, t('cancel')), saveBtn),
+      h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: () => ui.hideModal() }, t('cancel')), saveBtn),
     ]);
   };
   draw();
@@ -278,7 +278,10 @@ export async function restoreFromFile(ui, file, { broken = null } = {}) {
     // site), le texte le dit (app_tooNew). Sur le site, on peut chercher la mise à jour d'ici (l'écran des profils
     // n'a pas de Réglages).
     const tooNew = parsed.error === 'tooNew';
-    if (tooNew && APP.native) return showError(show, ui, t('app_tooNew'));
+    if (tooNew && APP.native) {
+      const p = appPlatform(); // (l'App Store sur iPhone, Google Play sur Android : jamais le store de l'autre)
+      return showError(show, ui, t(p === 'ios' || p === 'android' ? `app_tooNew_${p}` : 'app_tooNew'));
+    }
     return showError(show, ui, t(`sv_err_${parsed.error}`), { extra: tooNew ? updateButton(ui) : null });
   }
   restoreFlow(ui, parsed, show, { broken });
@@ -310,7 +313,7 @@ function showError(show, ui, msg, { title = 'sv_err_title', nothingChanged = tru
     nothingChanged ? h('p', { class: 'note' }, t('sv_nothingChanged')) : null,
     extra ? h('div', { class: 'sv-actions' }, extra) : null,
     // Avec un bouton de plus (💾, 🔄), c'est lui le bouton principal ; OK ferme seulement.
-    h('div', { class: 'row end' }, h('button', { class: extra ? '' : 'primary', onClick: () => ui.hideModal() }, 'OK')),
+    h('div', { class: 'row end' }, h('button', { class: extra ? '' : 'primary', 'data-escape': true, onClick: () => ui.hideModal() }, 'OK')),
   ]);
 }
 
@@ -330,7 +333,7 @@ export function openUnreadable(ui, entry) {
         pickRestoreFile(ui, { broken: entry?.id ?? null }); // dans le tap : le choix du fichier s'ouvre
       },
     }, `📂 ${t('sv_restore')}`)),
-    h('div', { class: 'row end' }, h('button', { onClick: () => ui.hideModal() }, 'OK')),
+    h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: () => ui.hideModal() }, 'OK')),
   ]);
 }
 
@@ -370,7 +373,7 @@ function restoreFlow(ui, parsed, show, { broken = null } = {}) {
     h('p', {}, t('sv_choose')),
     h('div', { class: 'cards' }, files.map((p) => summaryCard(profileSummary(p), { onClick: () => choose(p) }))),
     h('button', { class: 'big', onClick: once(addAll) }, `➕ ${t('sv_addAll', { n: files.length })}`),
-    h('div', { class: 'row end' }, h('button', { onClick: close }, t('cancel'))),
+    h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: close }, t('cancel'))),
   ]);
 
   // Une partie de la liste qui ne s'ouvre plus (ni lisible ici, ni en cours) : sa ligne, ou null.
@@ -404,7 +407,7 @@ function restoreFlow(ui, parsed, show, { broken = null } = {}) {
         others ? h('button', { class: 'big', onClick: () => replaceWhich(p) }, `🔁 ${t('sv_replace')}`) : null),
       // Même partie : « OK, rien à faire » ferme déjà la fenêtre (pas de rangée Annuler vide).
       files.length > 1 || !identical
-        ? h('div', { class: 'row end' }, files.length > 1 ? back(pick) : null, identical ? null : h('button', { onClick: close }, t('cancel')))
+        ? h('div', { class: 'row end' }, files.length > 1 ? back(pick) : null, identical ? null : h('button', { 'data-escape': true, onClick: close }, t('cancel')))
         : null,
     ]);
   };
@@ -518,7 +521,7 @@ function restoreFlow(ui, parsed, show, { broken = null } = {}) {
     h('div', { class: 'sv-actions' },
       profile ? h('button', { class: 'primary big', onClick: () => play(profile.id) }, `▶ ${t('sv_play', { name: profile.name })}`) : null,
       files.length > 1 ? h('button', { class: 'big', onClick: pick }, `📂 ${t('sv_other')}`) : null),
-    h('div', { class: 'row end' }, h('button', { onClick: close }, 'OK')),
+    h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: close }, 'OK')),
   ]);
 
   if (files.length > 1) pick();

@@ -947,7 +947,8 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     setup();
     const ui = fakeUi();
     await SG.restoreFromFile(ui, file);
-    expect(ui.box.textContent).toContain(i18n.t('app_tooNew'));
+    // (le store de l'appareil seulement : sur Android, Google Play ; jamais l'App Store)
+    expect(ui.box.textContent).toContain(i18n.t(P.appPlatform() === 'ios' ? 'app_tooNew_ios' : P.appPlatform() === 'android' ? 'app_tooNew_android' : 'app_tooNew'));
     expect(button(ui.box, 'Rechercher une mise à jour')).toBeUndefined();
     expect(button(ui.box, 'OK').classList.contains('primary')).toBe(true);
     P.APP.native = false;

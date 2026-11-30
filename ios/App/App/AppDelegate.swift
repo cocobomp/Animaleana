@@ -6,6 +6,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
+    // Appli pour enfants : rien ne sort de l'appli sans un adulte (src/ui/parentGate.js). Le menu du texte (appui long
+    // dans un champ) n'offre donc ni « Partager », ni « Rechercher », ni les autres entrées qui ouvrent le web.
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        builder.remove(menu: .share)
+        builder.remove(menu: .lookup)
+        builder.remove(menu: .learn)
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
         return true

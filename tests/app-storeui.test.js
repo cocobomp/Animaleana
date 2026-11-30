@@ -570,7 +570,9 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
       const ui = fakeUi();
       await saveGame.restoreFromFile(ui, { size: 60, text: async () => JSON.stringify({ kind: 'animadichelle-save', format: 99, profiles: [] }) });
       const all = texts(ui.box);
-      expect(all).toContain('Demande à un adulte de mettre l\'appli à jour (App Store ou Google Play), puis réessaie.');
+      // (le store de l'appareil seulement : Apple refuse une appli qui nomme l'autre plateforme)
+      expect(all).toContain(`Demande à un adulte de mettre l'appli à jour (${platform === 'ios' ? 'App Store' : 'Google Play'}), puis réessaie.`);
+      expect(all).not.toContain(platform === 'ios' ? 'Google Play' : 'App Store');
       expect(all).not.toMatch(/adresse|Internet|🔄/);
     });
   }

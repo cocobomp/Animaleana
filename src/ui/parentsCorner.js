@@ -121,6 +121,12 @@ export function openParentsCorner(ui, { view = 'home', email = CONTACT_EMAIL, ou
         /* pas lisible : sandbox et pages sans liens vers l'extérieur suffisent */
       }
       disarmPolicyLinks(doc);
+      // 📱 Dans l'appli : la page non plus ne se sélectionne pas (pas de menu « Partager » ou « Rechercher »).
+      if (APP.native && doc?.head) {
+        const style = doc.createElement('style');
+        style.textContent = '*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}';
+        doc.head.append(style);
+      }
     });
     fill(root,
       h('h2', { class: 'par-title' }, `📄 ${t('par_policyTitle')}`),

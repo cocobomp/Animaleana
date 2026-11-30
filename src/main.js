@@ -17,6 +17,8 @@ import { startShell } from './native/shell.js';
 import { showNoWebGL } from './ui/noWebGL.js';
 
 setLang(getLang());
+// 📱 Dans l'appli des stores : pas de sélection de texte ni de menu d'appui long (src/ui/parents.css).
+if (APP.native) document.documentElement.classList.add('app-native');
 
 const app = document.getElementById('app');
 const ui = new UI(app);
@@ -26,6 +28,9 @@ try {
 } catch (err) {
   // Pas de 3D sur cet appareil (WebGL 2 absent ou refusé) : un écran qui le dit, au lieu d'une page vide.
   showNoWebGL(app, err);
+  // 📱 Dans l'appli : le bouton retour d'Android range l'appli (rien à fermer sur cet écran), l'écran de lancement
+  // s'efface et les barres restent cachées, comme quand tout va bien.
+  if (APP.native) startShell({ ui: { back: () => false }, game: null });
   throw err;
 }
 ui.attach(game);

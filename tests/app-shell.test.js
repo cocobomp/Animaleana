@@ -816,6 +816,21 @@ describe('🤖 projet Android', () => {
     expect(read('android/variables.gradle')).toMatch(/targetSdkVersion = 36/);
   });
 
+  it('un seul numéro de version : package.json = versionName (Android) = MARKETING_VERSION (iOS)', () => {
+    const v = JSON.parse(read('package.json')).version;
+    expect(read('android/app/build.gradle')).toContain(`versionName "${v}"`);
+    expect(new Set(read('ios/App/App.xcodeproj/project.pbxproj').match(/MARKETING_VERSION = ([^;]+);/g))).toEqual(new Set([`MARKETING_VERSION = ${v};`]));
+  });
+
+  it('MainActivity : une seule relance par minute si le navigateur intégré s\'arrête ; pas de « Partager » ni « Rechercher » sur le texte', () => {
+    const java = read('android/app/src/main/java/com/cocobomp/madichelle/MainActivity.java');
+    expect(java).toMatch(/onRenderProcessGone[\s\S]*RENDER_RESTART_GAP_MS[\s\S]*finishAndRemoveTask\(\)[\s\S]*recreate\(\)/);
+    expect(java).toMatch(/setDisabledActionModeMenuItems\([\s\S]*MENU_ITEM_SHARE[\s\S]*MENU_ITEM_WEB_SEARCH[\s\S]*MENU_ITEM_PROCESS_TEXT/);
+    const swift = read('ios/App/App/AppDelegate.swift');
+    expect(swift).toMatch(/^@main$/m);
+    expect(swift).toMatch(/override func buildMenu\(with builder: UIMenuBuilder\)[\s\S]*remove\(menu: \.share\)[\s\S]*remove\(menu: \.lookup\)/);
+  });
+
   it('MainActivity : barres du système cachées, montrées un moment par un glissement, recachées au retour', () => {
     const java = read('android/app/src/main/java/com/cocobomp/madichelle/MainActivity.java');
     expect(java).toMatch(/extends BridgeActivity/);

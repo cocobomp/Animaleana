@@ -1,7 +1,9 @@
 package com.cocobomp.madichelle;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -17,19 +19,35 @@ import com.getcapacitor.WebViewListener;
  */
 public class MainActivity extends BridgeActivity {
 
+    /** Quand l'écran a été relancé parce que le navigateur intégré s'est arrêté (gardé d'un écran à l'autre). */
+    private static long lastRenderRestart = 0;
+    /** Une seule relance par minute : s'il s'arrête de nouveau juste après, on ne tourne pas en boucle. */
+    private static final long RENDER_RESTART_GAP_MS = 60_000;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Le moteur du navigateur intégré peut s'arrêter tout seul (mémoire pleine sur une tablette modeste). Sans rien
         // pour s'en occuper, Android ferme alors l'appli d'un coup. On relance plutôt l'écran : le jeu redémarre sur
         // l'écran des profils, et les parties sont déjà enregistrées (stockage du navigateur et fichiers de l'appli).
+        // S'il s'arrête encore dans la minute, l'appli se ferme proprement au lieu de redémarrer sans fin.
         bridgeBuilder.addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
-                recreate();
+                long now = SystemClock.elapsedRealtime();
+                boolean again = lastRenderRestart != 0 && now - lastRenderRestart < RENDER_RESTART_GAP_MS;
+                lastRenderRestart = now;
+                if (again) finishAndRemoveTask();
+                else recreate();
                 return true;
             }
         });
         super.onCreate(savedInstanceState);
+        // Appli pour enfants : rien ne sort de l'appli sans un adulte (src/ui/parentGate.js). Le menu du texte
+        // sélectionné (appui long) n'offre donc ni « Partager », ni « Rechercher sur le Web », ni les autres applis.
+        if (bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().getSettings().setDisabledActionModeMenuItems(
+                WebSettings.MENU_ITEM_SHARE | WebSettings.MENU_ITEM_WEB_SEARCH | WebSettings.MENU_ITEM_PROCESS_TEXT);
+        }
     }
 
     @Override

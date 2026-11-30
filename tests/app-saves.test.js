@@ -13,6 +13,7 @@ let P; // src/native/platform.js
 let S; // src/native/saveFiles.js
 let PR; // src/sim/profile.js
 let SG; // src/ui/saveGame.js
+let GATE; // src/ui/parentGate.js (sa pause d'une minute après 3 erreurs)
 let i18n;
 
 const INDEX = 'animaleana.profiles';
@@ -147,11 +148,13 @@ beforeAll(async () => {
   S = await import('../src/native/saveFiles.js');
   PR = await import('../src/sim/profile.js');
   SG = await import('../src/ui/saveGame.js');
+  GATE = await import('../src/ui/parentGate.js');
   i18n = await import('../src/i18n.js');
   i18n.setLang('fr');
 }, 120000);
 
 afterEach(() => {
+  GATE.gatePause.until = 0; // (pas de pause du contrôle parental d'un test à l'autre)
   S.stopMirror();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -813,6 +816,7 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
     click(button(ui.box, 'OK'));
     await tick();
     await tick();
+    GATE.gatePause.until = 0; // (une minute plus tard : la pause qui suit les 3 erreurs est finie)
     expect(share.calls).toEqual([]);
     expect(fs.calls).toEqual([]); // (pas même le fichier dans le cache)
     expect(ui.toasts).toEqual([]);

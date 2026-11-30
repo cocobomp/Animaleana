@@ -9,12 +9,15 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- Tourner l'écran, changer la taille du texte, la langue ou le thème : l'activité reste (configChanges), le jeu
+             n'est jamais rechargé. Toutes les orientations (fullUser : selon le verrou de rotation de l'appareil). -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|fontScale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
             android:exported="true">
 
             <intent-filter>
@@ -38,4 +41,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- La 3D du jeu (three.js) demande WebGL 2, donc OpenGL ES 3.0 : Google Play ne propose pas l'appli aux appareils
+         qui ne l'ont pas. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 </manifest>

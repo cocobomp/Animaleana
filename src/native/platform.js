@@ -31,26 +31,41 @@ export function appPlatform() {
   }
 }
 
-/** Plugins de remplacement pour les tests : { App, Filesystem, Share, SplashScreen, StatusBar }. */
+/**
+ * Plugins de remplacement pour les tests : { App, Filesystem, Share, SplashScreen, StatusBar }. Ils passent eux aussi
+ * par notThenable (un vrai plugin Capacitor mis ici est rendu comme dans l'appli).
+ */
 export const FAKE_PLUGINS = {};
 
 /**
+ * Un plugin Capacitor (registerPlugin) est un Proxy qui répond à tous les noms, « then » compris. Rendu tel quel par
+ * une fonction async (ou passé à resolve), la promesse le prend pour une autre promesse et appelle ce faux then… qui ne
+ * répond jamais : elle attend pour toujours, et rien de l'appli ne marche (bouton retour, écran de lancement, parties).
+ * On rend donc un objet qui hérite du plugin (toutes ses méthodes, addListener…) mais sans then. Un objet simple
+ * (Directory, Encoding, un faux plugin des tests) reste tel quel.
+ */
+function notThenable(p) {
+  return p && typeof p.then === 'function' ? Object.create(p, { then: { value: undefined } }) : p;
+}
+
+/**
  * Un plugin Capacitor (App, Filesystem, Share, SplashScreen, StatusBar), ou null hors de l'appli ou s'il manque.
- * Ne lève jamais d'erreur.
+ * Ne lève jamais d'erreur. (Chaque plugin passe par notThenable avant d'être rendu : voir plus haut.)
  */
 export async function plugin(name) {
-  if (name in FAKE_PLUGINS) return FAKE_PLUGINS[name];
+  if (name in FAKE_PLUGINS) return notThenable(FAKE_PLUGINS[name]);
   if (!APP.native) return null;
   try {
     if (BUILD_NATIVE) {
       switch (name) {
-        case 'App': return (await import('@capacitor/app')).App;
-        case 'Filesystem': return (await import('@capacitor/filesystem')).Filesystem;
-        case 'Directory': return (await import('@capacitor/filesystem')).Directory;
-        case 'Encoding': return (await import('@capacitor/filesystem')).Encoding;
-        case 'Share': return (await import('@capacitor/share')).Share;
-        case 'SplashScreen': return (await import('@capacitor/splash-screen')).SplashScreen;
-        case 'StatusBar': return (await import('@capacitor/status-bar')).StatusBar;
+        case 'App': return notThenable((await import('@capacitor/app')).App);
+        case 'Filesystem': return notThenable((await import('@capacitor/filesystem')).Filesystem);
+        case 'Directory': return notThenable((await import('@capacitor/filesystem')).Directory);
+        case 'Encoding': return notThenable((await import('@capacitor/filesystem')).Encoding);
+        case 'Share': return notThenable((await import('@capacitor/share')).Share);
+        case 'SplashScreen': return notThenable((await import('@capacitor/splash-screen')).SplashScreen);
+        case 'StatusBar': return notThenable((await import('@capacitor/status-bar')).StatusBar);
+        case 'SystemBars': return notThenable((await import('@capacitor/core')).SystemBars); // (dans Capacitor : barres d'état et de navigation)
         default: return null;
       }
     }

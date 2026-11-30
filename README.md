@@ -48,7 +48,7 @@ l'écran dit les touches utiles (à pied, en selle) ; **H** ouvre la carte « Le
 | P | ⏸ / ▶ | pause, reprendre |
 | N | ⇄ | quête suivante |
 | H | — | la carte de toutes les touches |
-| Échap | ✕ | fermer la fenêtre ouverte ; rien d'ouvert : le menu |
+| Échap | ✕ ; 📱 le bouton retour d'Android | fermer la fenêtre ouverte ; rien d'ouvert : le menu (sur l'écran des profils, l'appli se range) |
 | glisser la souris, molette, pavé numérique 4 6 8 2 | glisser, pincer, ⟲ ⟳ | tourner la vue, zoomer |
 
 ## Contenu (version 0.5)

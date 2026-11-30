@@ -12,8 +12,12 @@
 // réglage) et l'appareil est noté lent (SLOW_KEY) : aux parties suivantes, on reprend l'ancien réglage, 1,25
 // sans anticrénelage — un téléphone lent ne paie jamais plus que quelques secondes.
 // 📱 Dans l'appli des stores, la qualité haute est surveillée aussi (tablettes Android à bas prix, vieux iPad) : trop
-// lente, elle passe à HIGH_FALLBACK_RATIO pixel par point et sans ombres du soleil (Game.lightenHigh), et c'est retenu
-// (HIGH_SLOW_KEY) : aux parties suivantes, elle démarre ainsi. Le site ne change pas.
+// lente, elle passe à HIGH_FALLBACK_RATIO pixel par point et sans ombres du soleil pour la partie en cours
+// (Game.lightenHigh). Ce n'est retenu (HIGH_SLOW_KEY) qu'après HIGH_SLOW_GAMES parties lentes de suite : les temps
+// d'image ne distinguent pas une petite carte graphique d'un appareil bridé à 30 images par seconde (iOS en mode
+// économie d'énergie, appareil trop chaud), où moins de pixels n'aide pas ; une seule partie ne marque donc pas
+// l'appareil pour toujours, et une partie fluide remet le compte à zéro. Choisir une qualité dans ⚙️ Réglages
+// (Game.setQuality) efface ce compte : le choix du joueur gagne. Le site ne change pas.
 // Logique pure (testée dans tests/horseGround.test.js et tests/app-webgl.test.js).
 
 /** Définition visée en qualité basse sur un écran fin (avec MSAA), celle d'un appareil lent (sans MSAA, parties
@@ -23,16 +27,24 @@ export const SAFE_RATIO = 1.25;
 export const FALLBACK_RATIO = 1;
 /** Clé du stockage local : cet appareil a été trop lent à 1,5 pixel par point (voir Game). */
 export const SLOW_KEY = 'animaleana.pixelSlow';
-/** 📱 Qualité haute trop lente dans l'appli : définition de repli (pixels par point) et clé du stockage local. */
+/** 📱 Qualité haute trop lente dans l'appli : définition de repli (pixels par point) et clé du stockage local (le
+ * nombre de parties de suite trouvées trop lentes). À partir de HIGH_SLOW_GAMES, elle démarre allégée. */
 export const HIGH_FALLBACK_RATIO = 1.25;
 export const HIGH_SLOW_KEY = 'animaleana.highSlow';
+export const HIGH_SLOW_GAMES = 2;
+
+/** 📱 Nombre de parties lentes de suite lu dans HIGH_SLOW_KEY (0 si absent ou illisible). */
+export function slowHighGames(value) {
+  const n = Number.parseInt(value, 10);
+  return n > 0 ? n : 0;
+}
 
 /**
  * Réglage de départ : { ratio (pixels par point), msaa (anticrénelage), budget (surveiller les premières
  * secondes et redescendre si besoin) }. dpr : pixels par point de l'écran (window.devicePixelRatio) ; slow :
  * appareil déjà trouvé trop lent (SLOW_KEY). app (📱 l'appli seulement, sinon null) : { highSlow } — qualité haute
- * déjà trouvée trop lente (HIGH_SLOW_KEY) ; en qualité haute, le réglage dit alors aussi high (surveillance de la
- * qualité haute), fallback (sa définition de repli) et shadows (ombres du soleil).
+ * trouvée trop lente HIGH_SLOW_GAMES parties de suite (HIGH_SLOW_KEY) ; en qualité haute, le réglage dit alors aussi
+ * high (surveillance de la qualité haute), fallback (sa définition de repli) et shadows (ombres du soleil).
  */
 export function renderSetup(quality, dpr = 1, slow = false, app = null) {
   const d = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;

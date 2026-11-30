@@ -1,9 +1,11 @@
 // La 3D sur cet appareil (src/game/webgl.js, src/ui/noWebGL.js, src/game/pixelBudget.js) : jamais d'écran vide, et
 // un jeu fluide sur les tablettes modestes. Sans WebGL 2 : une erreur avec son code et un écran clair (textes FR / EN,
 // conseils selon le site, l'appli Android ou iOS, écran de lancement retiré) ; contexte perdu : partie sauvegardée,
-// « Un instant… », rechargement une seule fois (sessionStorage), sinon un écran « Réessayer » ; qualité de départ
-// (📱 appli Android : basse sauf appareil costaud ; le site et iOS ne changent pas ; le choix du joueur gagne) ;
-// surveillance de la qualité haute dans l'appli ; l'aperçu de l'avatar rend son contexte WebGL en quittant l'éditeur.
+// « Un instant… », rechargement une seule fois (sessionStorage), sinon un écran « Réessayer » ; et la ferme s'arrête
+// pendant ce temps (pas d'animaux affamés derrière l'écran) ; qualité de départ (📱 appli Android : basse sauf
+// appareil costaud ; le site et iOS ne changent pas ; le choix du joueur gagne) ; surveillance de la qualité haute
+// dans l'appli (retenue après deux parties lentes de suite, effacée par ⚙️ Réglages) ; l'aperçu de l'avatar rend son
+// contexte WebGL en quittant l'éditeur.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { installFakeDom } from './helpers/fakeDom.js';
 
@@ -350,6 +352,61 @@ describe('contexte WebGL perdu : sauvegarde, « Un instant… », rechargement u
     expect(game.save).toHaveBeenCalledTimes(1);
   });
 
+  it('perdu : la ferme s\'arrête aussitôt, après la sauvegarde, une seule fois', () => {
+    const order = [];
+    const halt = vi.fn(() => order.push('halt'));
+    const s = setup({ extra: { halt, save: () => order.push('save') } });
+    s.canvas.restore(); // (« revenu » sans avoir été perdu : rien)
+    expect(halt).not.toHaveBeenCalled();
+    s.canvas.lose();
+    expect(order).toEqual(['save', 'halt']);
+    s.canvas.lose();
+    s.canvas.restore();
+    expect(halt).toHaveBeenCalledTimes(1);
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('bloqué sur « La 3D s\'est endormie » : la ferme reste arrêtée (rien ne la relance avant « Réessayer »)', () => {
+    const halt = vi.fn();
+    const s = setup({ init: { [W.RELOAD_KEY]: String(NOW - 10_000) }, extra: { halt } });
+    s.canvas.lose();
+    expect(halt).toHaveBeenCalledTimes(1);
+    s.timers.run();
+    expect(s.stuck).toHaveBeenCalledTimes(1);
+    expect(s.reload).not.toHaveBeenCalled();
+    expect(halt).toHaveBeenCalledTimes(1);
+  });
+
+  it('un arrêt qui échoue n\'empêche ni « Un instant… » ni le rechargement', () => {
+    const s = setup({ extra: { halt: () => { throw new Error('déjà arrêté'); } } });
+    s.canvas.lose();
+    expect(s.wait).toHaveBeenCalledTimes(1);
+    s.canvas.restore();
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('Game : contexte perdu → partie sauvegardée, boucle d\'images arrêtée (le temps du jeu ne passe plus), sons coupés', async () => {
+    const { Game } = await import('../src/game/Game.js');
+    const { audio } = await import('../src/game/audio.js');
+    const quiet = vi.spyOn(audio, 'setActive');
+    // (une fausse partie : sa boucle d'images fait avancer l'heure du jeu, comme Game.frame)
+    const renderer = { loop: null, setAnimationLoop(fn) { this.loop = fn; } };
+    const g = Object.assign(Object.create(Game.prototype), { running: true, renderer, profile: { clock: 0 }, save: vi.fn() });
+    renderer.setAnimationLoop(() => { g.profile.clock += 1; });
+    const canvas = fakeCanvas();
+    const watch = g.watchGl(canvas);
+    renderer.loop();
+    expect(g.profile.clock).toBe(1);
+    const e = canvas.lose();
+    expect(e.preventDefault).toHaveBeenCalled();
+    expect(g.save).toHaveBeenCalledTimes(1);
+    expect(renderer.loop).toBeNull(); // (plus aucune image : l'heure du jeu reste où elle était)
+    expect(g.profile.clock).toBe(1);
+    expect(quiet).toHaveBeenCalledWith(false);
+    watch.stop();
+    quiet.mockRestore();
+  }, 120000);
+
   it('les vrais écrans : « Un instant… » par-dessus le jeu, puis « La 3D s\'est endormie » avec « Réessayer »', () => {
     const canvas = fakeCanvas();
     const storage = fakeStorage({ [W.RELOAD_KEY]: String(NOW - 1000) });
@@ -461,7 +518,7 @@ describe('📱 qualité haute surveillée dans l\'appli (le site ne change pas)'
     expect(fluid.slow).toBe(false);
   });
 
-  it('Game.lightenHigh : moins de pixels, plus d\'ombres du soleil, retenu pour la suite', async () => {
+  it('Game.lightenHigh : moins de pixels, plus d\'ombres du soleil (pour la partie en cours)', async () => {
     const { Game } = await import('../src/game/Game.js');
     const store = fakeStorage();
     vi.stubGlobal('localStorage', store);
@@ -470,13 +527,107 @@ describe('📱 qualité haute surveillée dans l\'appli (le site ne change pas)'
     expect(g.renderer.setPixelRatio).toHaveBeenCalledWith(B.HIGH_FALLBACK_RATIO);
     expect(g.renderer.shadowMap.enabled).toBe(false);
     expect(g.world.sun.castShadow).toBe(false);
-    expect(store.getItem(B.HIGH_SLOW_KEY)).toBe('1');
+    expect(store.getItem(B.HIGH_SLOW_KEY)).toBeNull(); // (le compte des parties lentes : Game.measureHigh)
     // (définition déjà au plus bas : seulement les ombres)
     const g2 = { renderer: { setPixelRatio: vi.fn(), shadowMap: { enabled: true } }, world: { sun: { castShadow: true } } };
     Game.prototype.lightenHigh.call(g2, null);
     expect(g2.renderer.setPixelRatio).not.toHaveBeenCalled();
     expect(g2.renderer.shadowMap.enabled).toBe(false);
   }, 120000);
+
+  it('le compte des parties lentes se lit sans risque', () => {
+    expect(B.slowHighGames(null)).toBe(0);
+    expect(B.slowHighGames('abc')).toBe(0);
+    expect(B.slowHighGames('-3')).toBe(0);
+    expect(B.slowHighGames('1')).toBe(1);
+    expect(B.slowHighGames('2')).toBe(2);
+    expect(B.HIGH_SLOW_GAMES).toBe(2);
+  });
+
+  describe('une partie lente ne marque plus l\'appareil pour toujours', () => {
+    let Game;
+    let store;
+    beforeAll(async () => {
+      ({ Game } = await import('../src/game/Game.js'));
+    }, 120000);
+    beforeEach(() => {
+      store = fakeStorage();
+      vi.stubGlobal('localStorage', store);
+    });
+    // Le réglage de la partie suivante, lu comme dans le constructeur de Game (📱 l'appli).
+    const nextGame = () => B.renderSetup('high', 2, false, { highSlow: B.slowHighGames(store.getItem(B.HIGH_SLOW_KEY)) >= B.HIGH_SLOW_GAMES });
+    // Une fausse partie en qualité haute, avec le réglage de nextGame().
+    function fakeGame(setup = nextGame()) {
+      const renderer = { ratio: setup.ratio, setPixelRatio(r) { this.ratio = r; }, getPixelRatio() { return this.ratio; }, shadowMap: { enabled: setup.shadows } };
+      return Object.assign(Object.create(Game.prototype), {
+        renderer,
+        world: { sun: { castShadow: setup.shadows } },
+        pixelBudget: setup.budget ? new B.PixelBudget({ fallback: setup.fallback, high: true }) : null,
+      });
+    }
+    // Les premières secondes d'une partie, à frameMs par image (Game.measureHigh, comme Game.frame).
+    function play(frameMs) {
+      const setup = nextGame();
+      const g = fakeGame(setup);
+      for (let i = 0; i < 1000 && g.pixelBudget; i++) g.measureHigh(frameMs / 1000);
+      return { setup, renderer: g.renderer, g };
+    }
+
+    it('lente une fois (par ex. iOS bridé à 30 images/s) : allégée pour cette partie seulement', () => {
+      const first = play(33.4);
+      expect(first.setup.shadows).toBe(true);
+      expect(first.g.pixelBudget).toBeNull();
+      expect(first.renderer.ratio).toBe(B.HIGH_FALLBACK_RATIO);
+      expect(first.renderer.shadowMap.enabled).toBe(false);
+      expect(first.g.world.sun.castShadow).toBe(false);
+      expect(store.getItem(B.HIGH_SLOW_KEY)).toBe('1');
+      // (la partie suivante démarre en qualité haute complète, et elle est mesurée à nouveau)
+      expect(nextGame()).toMatchObject({ ratio: 2, budget: true, shadows: true });
+    });
+
+    it('lente deux parties de suite : les suivantes démarrent allégées (sans nouvelle mesure)', () => {
+      play(40);
+      play(40);
+      expect(store.getItem(B.HIGH_SLOW_KEY)).toBe('2');
+      const third = play(40);
+      expect(third.setup).toMatchObject({ ratio: B.HIGH_FALLBACK_RATIO, budget: false, shadows: false });
+      expect(store.getItem(B.HIGH_SLOW_KEY)).toBe('2');
+    });
+
+    it('une partie fluide entre deux lentes remet le compte à zéro', () => {
+      play(40);
+      const fluid = play(16);
+      expect(fluid.renderer.ratio).toBe(2);
+      expect(fluid.renderer.shadowMap.enabled).toBe(true);
+      expect(store.getItem(B.HIGH_SLOW_KEY)).toBeNull();
+      play(40);
+      expect(nextGame()).toMatchObject({ ratio: 2, budget: true, shadows: true });
+    });
+
+    it('⚙️ Réglages : choisir une qualité efface la qualité haute allégée d\'office (le choix du joueur gagne)', () => {
+      play(40);
+      play(40);
+      expect(nextGame().shadows).toBe(false);
+      Game.prototype.setQuality.call({}, 'high');
+      expect(store.getItem(W.QUALITY_KEY)).toBe('high');
+      expect(store.getItem(B.HIGH_SLOW_KEY)).toBeNull();
+      expect(nextGame()).toMatchObject({ ratio: 2, budget: true, shadows: true });
+      store.setItem(B.HIGH_SLOW_KEY, '2');
+      Game.prototype.setQuality.call({}, 'low');
+      expect(store.getItem(W.QUALITY_KEY)).toBe('low');
+      expect(store.getItem(B.HIGH_SLOW_KEY)).toBeNull();
+    });
+
+    it('stockage indisponible : la mesure ne casse rien', () => {
+      const g = fakeGame();
+      const boom = () => { throw new Error('SecurityError'); };
+      vi.stubGlobal('localStorage', { getItem: boom, setItem: boom, removeItem: boom });
+      for (let i = 0; i < 1000 && g.pixelBudget; i++) g.measureHigh(0.04);
+      expect(g.pixelBudget).toBeNull();
+      expect(g.renderer.shadowMap.enabled).toBe(false);
+      expect(() => Game.prototype.setQuality.call({}, 'high')).not.toThrow();
+    });
+  });
 });
 
 describe('l\'aperçu de l\'avatar rend son contexte WebGL en quittant l\'éditeur', () => {

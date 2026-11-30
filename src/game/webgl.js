@@ -4,8 +4,9 @@
 //   peut pas être créé, une erreur reconnaissable (err.code : NO_WEBGL2, WEBGL_FAILED) que src/main.js montre avec
 //   un écran clair (src/ui/noWebGL.js) au lieu d'une page vide.
 // - Contexte WebGL perdu (carte graphique réinitialisée, mémoire pleine, appli longtemps en arrière-plan) : la partie
-//   est sauvegardée, « Un instant… » s'affiche, puis la page est rechargée proprement quand le contexte revient (ou
-//   s'il ne revient pas après quelques secondes). Jamais de rechargements en boucle (sessionStorage).
+//   est sauvegardée et la ferme s'arrête (le temps du jeu ne passe pas derrière l'écran d'attente), « Un instant… »
+//   s'affiche, puis la page est rechargée proprement quand le contexte revient (ou s'il ne revient pas après quelques
+//   secondes). Jamais de rechargements en boucle (sessionStorage).
 // - Qualité de départ : le choix du joueur (⚙️ Réglages) d'abord ; 📱 dans l'appli Android, basse sauf appareil
 //   costaud (les tablettes à bas prix ont un grand écran mais une petite carte graphique).
 
@@ -122,13 +123,16 @@ function sessionStore() {
 }
 
 /**
- * Surveille le contexte WebGL du canevas du jeu. Perdu : save() (la partie, si elle tourne), « Un instant… »
- * (wait()), puis, au retour du contexte ou après restoreMs de page visible, save() encore et reload(). Si la page
- * vient déjà d'être rechargée pour ça (moins de RELOAD_GAP_MS), ou si on ne peut pas le noter : pas de nouveau
- * rechargement, un écran qui le dit avec un bouton « Réessayer » (stuck()). Renvoie { state, stop }.
+ * Surveille le contexte WebGL du canevas du jeu. Perdu : save() (la partie, si elle tourne), halt() (la ferme
+ * s'arrête : sans image, le temps du jeu passerait sans qu'on le voie, les animaux auraient faim derrière l'écran),
+ * « Un instant… » (wait()), puis, au retour du contexte ou après restoreMs de page visible, save() encore et
+ * reload(). Si la page vient déjà d'être rechargée pour ça (moins de RELOAD_GAP_MS), ou si on ne peut pas le noter :
+ * pas de nouveau rechargement, un écran qui le dit avec un bouton « Réessayer » (stuck()). Dans tous les cas, la
+ * page finit rechargée (toute seule ou par « Réessayer ») : rien ne relance la ferme avant. Renvoie { state, stop }.
  */
 export function watchContext(canvas, {
   save = () => {},
+  halt = () => {},
   reload = () => location.reload(),
   storage = sessionStore(),
   now = () => Date.now(),
@@ -142,6 +146,13 @@ export function watchContext(canvas, {
   const keep = () => {
     try {
       save();
+    } catch {
+      /* on continue quand même */
+    }
+  };
+  const freeze = () => {
+    try {
+      halt();
     } catch {
       /* on continue quand même */
     }
@@ -185,6 +196,7 @@ export function watchContext(canvas, {
     if (state.lost) return;
     state.lost = true;
     keep();
+    freeze();
     try {
       state.overlay = wait();
     } catch {

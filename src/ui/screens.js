@@ -424,9 +424,13 @@ export function showAvatarEditor(ui, profile, onDone) {
   showScreen(ui);
 }
 
-/** « v0.3.0 · 2026-10-16 11:05 UTC · cb4307f » (valeurs définies au build ; vides en développement). */
+/**
+ * « v0.3.0 · 2026-10-16 11:05 UTC · cb4307f » (valeurs définies au build ; vides en développement). Dans l'appli des
+ * stores, seulement « v0.3.0 » : la date et le commit ne disent rien aux familles (et au vérificateur des stores).
+ */
 function versionLine() {
   const v = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+  if (APP.native) return `v${v}`;
   const built = typeof __APP_BUILT__ !== 'undefined' ? __APP_BUILT__ : '';
   const commit = typeof __APP_COMMIT__ !== 'undefined' ? __APP_COMMIT__ : '';
   return [`v${v}`, built && `${built} UTC`, commit].filter(Boolean).join(' · ');

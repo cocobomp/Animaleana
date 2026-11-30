@@ -14,10 +14,14 @@ Ce document dit comment la lancer sur le Mac, l'envoyer aux stores, et quoi rép
 | « 💌 Ton avis » | oui | **non** |
 | Données envoyées | voir [la politique de confidentialité](../public/confidentialite.html) | **aucune** |
 | Parties | dans le navigateur | dans l'appli, recopiées dans des fichiers de l'appli (jamais effacées par le système) |
-| Liens vers Internet | directs | derrière le contrôle parental (👪 Coin des parents) |
+| Liens vers Internet, e-mail, envoi d'un fichier de partie | directs | derrière la question pour les adultes (`src/ui/parentGate.js`) |
+| 👪 Coin des parents | oui | oui (écran des profils, ⚙️ Réglages, ❓ Aide) : données, parties, politique de confidentialité lue dans l'appli |
 
 Dans le code, `APP.native` (`src/native/platform.js`) dit si on est dans l'appli. Les plugins Capacitor ne sont
 chargés que dans l'appli : le site ne les contient pas.
+
+**L'adresse de contact** (obligatoire pour les stores) : `CONTACT_EMAIL` dans `src/native/contact.js`, et la ligne
+marquée « ADRESSE DE CONTACT » dans `public/confidentialite.html` et `public/privacy.html`.
 
 **À ne jamais changer** après le premier envoi aux stores :
 - l'identifiant `com.cocobomp.madichelle` (`capacitor.config.json`, Xcode, `android/app/build.gradle`) : c'est

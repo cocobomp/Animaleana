@@ -79,6 +79,7 @@ l'écran dit les touches utiles (à pied, en selle) ; **H** ouvre la carte « Le
 - **Sauvegarde en ligne** facultative (compte Google) pour retrouver ses parties sur tous ses appareils ; sinon on joue en invité, tout reste sur l'appareil
 - « 💌 **Ton avis** » (dans ⋯ Plus, ⚙️ Réglages et l'écran des profils du jeu en ligne) : un smiley, une idée, un bug ou un « j'aime » et un petit mot pour le développeur, envoyés sans prénom ni compte (gardés sur l'appareil et renvoyés plus tard sans Internet) ; où les lire : [docs/HEBERGEMENT.md](docs/HEBERGEMENT.md#-les-avis-des-joueurs) ; et, si on veut, un mail à chaque nouvel avis (un petit script Google, gratuit, à coller une fois : [docs/HEBERGEMENT.md](docs/HEBERGEMENT.md#-recevoir-un-mail-à-chaque-avis))
 - Installable sur téléphone (« Ajouter à l'écran d'accueil ») et jouable sans réseau après la première ouverture
+- 📱 **Appli iPhone, iPad et Android** (App Store, Google Play) : le même jeu, sans compte ni « Ton avis », qui ne collecte aucune donnée ; 👪 Coin des parents (politique de confidentialité, contrôle parental devant tout ce qui sort de l'appli). Comment la lancer et l'envoyer aux stores : [docs/APPLI.md](docs/APPLI.md)
 
 Les règles du jeu sont décrites dans [docs/GDD.md](docs/GDD.md).
 

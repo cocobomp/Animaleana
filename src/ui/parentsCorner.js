@@ -3,10 +3,12 @@
 // même adresse que le jeu, aucune navigation hors de lui), et comment nous écrire (src/native/contact.js).
 // Dans l'appli des stores : rien ne quitte l'appareil. Sur le site : la sauvegarde en ligne et « 💌 Ton avis »,
 // facultatives, sont expliquées. Ce qui sort du jeu (e-mail, lien) passe par le contrôle parental (src/ui/parentGate.js).
+// 📱 Dans l'appli, seul le store de l'appareil est nommé (iPhone : App Store et iCloud ; Android : Google Play et
+// Google) : Apple refuse une appli qui parle de l'autre plateforme.
 
 import { h } from './dom.js';
 import { t, getLang } from '../i18n.js';
-import { APP } from '../native/platform.js';
+import { APP, appPlatform } from '../native/platform.js';
 import { CONTACT_EMAIL, mailtoUrl } from '../native/contact.js';
 import { openOutside } from './parentGate.js';
 
@@ -30,25 +32,36 @@ export function isPolicyPage(href, base = globalThis.location?.href) {
 }
 
 /**
- * Dans la page de la politique (cadre, même adresse que le jeu) : un lien vers l'autre langue reste dans le cadre ;
- * tout autre lien (il n'y en a pas, mais une page modifiée un jour pourrait en avoir) passe par leave(url), donc par
- * le contrôle parental, au lieu de sortir du jeu. Renvoie false si le document n'est pas lisible.
+ * Dans la page de la politique (cadre, même adresse que le jeu), une fois chargée : tout lien qui n'est ni l'autre
+ * langue ni un « # » de la page perd son adresse (il n'y en a pas, mais une page modifiée un jour pourrait en avoir).
+ * La vraie garantie est le test des pages (tests/app-storeui.test.js : leurs liens ne vont que de l'une à l'autre) ;
+ * ceci n'est qu'un filet. Pourquoi pas une écoute des clics : le cadre n'a pas le droit d'exécuter de code (sandbox
+ * sans allow-scripts), et les navigateurs (WebKit, Chromium) n'appellent alors aucun écouteur posé sur son document,
+ * même par le jeu ; changer ses éléments, si. Sans ce filet, un lien vers un site l'ouvrirait DANS le cadre sur
+ * iPhone (Capacitor ne confie au système que les navigations de la page principale), et dans le navigateur, sans
+ * question, sur Android. Renvoie le nombre de liens désarmés, ou -1 si le document n'est pas lisible.
  */
-export function guardPolicyLinks(doc, leave, base = doc?.baseURI ?? globalThis.location?.href) {
-  if (!doc?.addEventListener) return false;
-  doc.addEventListener('click', (e) => {
-    const a = e.target?.closest?.('a[href]');
-    if (!a) return;
-    const href = a.getAttribute('href');
-    if (!href || href.startsWith('#') || isPolicyPage(href, base)) return;
-    e.preventDefault();
-    leave(new URL(href, base).href);
-  });
-  return true;
+export function disarmPolicyLinks(doc, base = doc?.baseURI ?? globalThis.location?.href) {
+  if (typeof doc?.querySelectorAll !== 'function') return -1;
+  let n = 0;
+  for (const a of doc.querySelectorAll('a[href], area[href]')) {
+    const href = a.getAttribute('href') ?? '';
+    if (href.startsWith('#') || isPolicyPage(href, base)) continue;
+    a.removeAttribute('href');
+    a.removeAttribute('target');
+    n++;
+  }
+  return n;
 }
 
 /** La version « à emporter » (un fichier ouvert depuis le disque) n'a pas les pages de la politique à côté d'elle. */
 const policyHere = () => globalThis.location?.protocol !== 'file:';
+
+/** Le texte propre au store de l'appareil (clé_ios, clé_android), sinon le texte commun (l'appli dans un navigateur). */
+const storeKey = (key) => {
+  const p = appPlatform();
+  return p === 'ios' || p === 'android' ? `${key}_${p}` : key;
+};
 
 /** Remplace le contenu (listes aplaties ; rien pour null, que replaceChildren écrirait « null »). */
 const fill = (root, ...nodes) => root.replaceChildren(...nodes.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false));
@@ -70,6 +83,12 @@ export function openParentsCorner(ui, { view = 'home', email = CONTACT_EMAIL, ou
   const home = () => {
     root.classList.remove('par-wide');
     const mail = mailtoUrl(email);
+    // Le contact : l'e-mail (derrière la question) ; sans adresse, dans l'appli, la page du jeu sur son store. Sur le
+    // site, sans adresse, rien : les applis ne sont pas encore sur les stores, et le site n'a pas d'autre moyen.
+    const contact = mail
+      ? [h('p', { class: 'par-contact' }, t('par_contactMail', { email })),
+        h('button', { type: 'button', class: 'big par-mail', onClick: () => leave(mail, 'home') }, `✉️ ${t('par_contactBtn')}`)]
+      : APP.native ? h('p', { class: 'par-contact' }, t(storeKey('par_contactStore'))) : null;
     fill(root,
       h('h2', { class: 'par-title' }, `👪 ${t('par_title')}`),
       h('p', { class: 'note par-intro' }, t('par_intro')),
@@ -77,22 +96,18 @@ export function openParentsCorner(ui, { view = 'home', email = CONTACT_EMAIL, ou
       h('p', { class: 'par-data' }, t(APP.native ? 'par_dataApp' : 'par_dataWeb')),
       APP.native ? h('p', { class: 'note par-links' }, t('par_linksGated')) : null,
       h('h3', {}, `💾 ${t('par_savesTitle')}`),
-      h('p', { class: 'par-saves' }, t(APP.native ? 'par_savesApp' : 'par_savesWeb')),
+      h('p', { class: 'par-saves' }, APP.native ? t('par_savesApp', { backup: t(storeKey('par_backup')) }) : t('par_savesWeb')),
       h('h3', {}, `📄 ${t('par_policyTitle')}`),
       policyHere()
         ? [h('p', {}, t('par_policyIntro')), h('button', { type: 'button', class: 'big par-read', onClick: () => policy() }, `📄 ${t('par_policyRead')}`)]
         : h('p', { class: 'par-policy-online' }, t('par_policyOnline', { url: `${POLICY_SITE}${POLICY_PAGES[getLang()] ?? POLICY_PAGES.fr}` })),
-      h('h3', {}, `✉️ ${t('par_contactTitle')}`),
-      mail
-        ? [h('p', { class: 'par-contact' }, t('par_contactMail', { email })),
-          h('button', { type: 'button', class: 'big par-mail', onClick: () => leave(mail, 'home') }, `✉️ ${t('par_contactBtn')}`)]
-        : h('p', { class: 'par-contact' }, t('par_contactStore')),
+      contact ? [h('h3', {}, `✉️ ${t('par_contactTitle')}`), contact] : null,
       h('div', { class: 'row end' }, closeBtn(true)));
   };
 
   // La politique complète, dans un cadre (même adresse que le jeu). sandbox sans allow-scripts : aucun code ne tourne
-  // dedans (si la page manquait, ce ne serait jamais un deuxième jeu), ni fenêtre ni navigation hors du cadre ;
-  // allow-same-origin : on peut y surveiller les liens (guardPolicyLinks).
+  // dedans (si la page manquait, ce ne serait jamais un deuxième jeu), ni fenêtre, ni formulaire, ni navigation de la
+  // page du jeu ; allow-same-origin : le jeu peut lire la page chargée et désarmer ses liens (disarmPolicyLinks).
   const policy = () => {
     root.classList.add('par-wide');
     const frame = h('iframe', {
@@ -105,7 +120,7 @@ export function openParentsCorner(ui, { view = 'home', email = CONTACT_EMAIL, ou
       } catch {
         /* pas lisible : sandbox et pages sans liens vers l'extérieur suffisent */
       }
-      guardPolicyLinks(doc, (url) => leave(url, 'policy'));
+      disarmPolicyLinks(doc);
     });
     fill(root,
       h('h2', { class: 'par-title' }, `📄 ${t('par_policyTitle')}`),

@@ -1,7 +1,10 @@
 // ✉️ L'adresse de contact du jeu, pour les parents (👪 Coin des parents : src/ui/parentsCorner.js).
 //
-// PAS ENCORE CHOISIE : tant qu'elle vaut null, le coin des parents dit « Écrivez-nous depuis la page du jeu sur
-// l'App Store ou Google Play » (les stores ont leur propre formulaire de contact), et aucun e-mail n'est proposé.
+// PAS ENCORE CHOISIE : tant qu'elle vaut null, aucun e-mail n'est proposé. Dans l'appli, le coin des parents dit
+// « Écrivez-nous depuis la page du jeu sur l'App Store » (iPhone) ou « … sur Google Play » (Android) : les stores
+// montrent un moyen de contact sur la page du jeu. Sur le site, il n'a pas de partie « Nous contacter » (les applis
+// n'y sont pas encore, et le site n'a pas d'autre moyen) ; ses pages de la politique, servies en ligne à chaque mise à
+// jour de main, affichent « [adresse de contact] » tant qu'elle n'y est pas écrite.
 // Le jour où elle est choisie : l'écrire ICI (une seule fois, par exemple 'contact@exemple.ch'), et aussi à la place
 // de « [adresse de contact] » dans public/confidentialite.html et de « [contact address] » dans public/privacy.html
 // (pages sans code du jeu : chercher « ADRESSE DE CONTACT » dans ces deux fichiers).

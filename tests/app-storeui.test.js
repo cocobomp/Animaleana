@@ -165,6 +165,7 @@ describe('👪 le contrôle parental', () => {
   afterEach(() => {
     P.APP.native = false;
     P.APP.platform = null;
+    G.gatePause.until = 0; // (pas de pause d'un test à l'autre)
     vi.unstubAllGlobals();
   });
 
@@ -185,34 +186,44 @@ describe('👪 le contrôle parental', () => {
   const btn = (root, text) => all(root, (n) => n.tagName === 'BUTTON' && n.textContent === text)[0];
   const click = (el) => el.listeners.click.forEach((fn) => fn({ currentTarget: el, preventDefault() {} }));
   const typeDigits = (ui, s) => { for (const d of s) click(all(ui.box, (n) => n.getAttribute?.('data-digit') === d)[0]); };
-  /** La réponse à la question affichée (« 7 × 8 = ? »). */
+  /** La réponse à la question affichée (« 27 × 8 = ? »). */
   const answerOf = (ui) => {
     const [a, b] = cls(ui.box, 'pg-question')[0].textContent.match(/\d+/g).map(Number);
     return String(a * b);
   };
 
-  it('la question : deux nombres de 6 à 9, au hasard ; la réponse en chiffres', () => {
-    expect(G.gateQuestion(() => 0)).toEqual({ a: 6, b: 6, answer: 36 });
-    expect(G.gateQuestion(() => 0.9999)).toEqual({ a: 9, b: 9, answer: 81 });
-    expect(G.gateQuestion(() => 1)).toEqual({ a: 9, b: 9, answer: 81 }); // (jamais 10)
-    const seen = new Set();
-    for (let i = 0; i < 400; i++) {
+  it('la question : un nombre à deux chiffres (pas les tables apprises à l\'école) fois un de 6 à 9 ; la réponse en chiffres', () => {
+    expect(G.gateQuestion(() => 0)).toEqual({ a: 13, b: 6, answer: 78 });
+    expect(G.gateQuestion(() => 0.9999)).toEqual({ a: 29, b: 9, answer: 261 });
+    expect(G.gateQuestion(() => 1)).toEqual({ a: 29, b: 9, answer: 261 }); // (jamais au-delà)
+    expect(G.gateQuestion(() => 0.3)).toEqual({ a: 17, b: 7, answer: 119 });
+    const as = new Set();
+    const bs = new Set();
+    const tables = new Set(); // (les tables de multiplication de l'école, jusqu'à 10 × 10)
+    for (let i = 1; i <= 10; i++) for (let j = 1; j <= 10; j++) tables.add(i * j);
+    for (let i = 0; i < 600; i++) {
       const q = G.gateQuestion();
-      expect(q.a).toBeGreaterThanOrEqual(6);
-      expect(q.a).toBeLessThanOrEqual(9);
+      expect(q.a).toBeGreaterThanOrEqual(13);
+      expect(q.a).toBeLessThanOrEqual(29);
+      expect([15, 20, 22, 25]).not.toContain(q.a); // (trop faciles de tête)
       expect(q.b).toBeGreaterThanOrEqual(6);
       expect(q.b).toBeLessThanOrEqual(9);
       expect(q.answer).toBe(q.a * q.b);
-      seen.add(`${q.a}x${q.b}`);
+      expect(tables.has(q.answer)).toBe(false); // (jamais une réponse que les tables donnent par cœur)
+      expect(String(q.answer).length).toBeLessThanOrEqual(3);
+      as.add(q.a);
+      bs.add(q.b);
     }
-    expect(seen.size).toBe(16);
-    const q = { a: 7, b: 8, answer: 56 };
-    expect(G.rightAnswer(q, '56')).toBe(true);
-    expect(G.rightAnswer(q, '056')).toBe(true);
-    expect(G.rightAnswer(q, '65')).toBe(false);
+    expect([...as].sort((x, y) => x - y)).toEqual(G.GATE_BIG);
+    expect([...bs].sort((x, y) => x - y)).toEqual([6, 7, 8, 9]);
+    const q = { a: 27, b: 8, answer: 216 };
+    expect(G.rightAnswer(q, '216')).toBe(true);
+    expect(G.rightAnswer(q, '0216')).toBe(false); // (3 chiffres au plus, comme le pavé)
+    expect(G.rightAnswer(q, '612')).toBe(false);
     expect(G.rightAnswer(q, '')).toBe(false);
-    expect(G.rightAnswer(q, '5 6')).toBe(false);
-    expect(G.rightAnswer(q, '56.0')).toBe(false);
+    expect(G.rightAnswer(q, '21 6')).toBe(false);
+    expect(G.rightAnswer(q, '216.0')).toBe(false);
+    expect(G.rightAnswer({ a: 13, b: 6, answer: 78 }, '078')).toBe(true);
   });
 
   it('la fenêtre : « Demande à un adulte », la question en grand, un pavé de chiffres, Annuler (Échap)', () => {
@@ -221,7 +232,7 @@ describe('👪 le contrôle parental', () => {
     expect(ui.box.classList.contains('pg-sheet')).toBe(true);
     expect(ui.box.textContent).toContain('👪 Demande à un adulte');
     expect(ui.box.textContent).toContain('un adulte répond à cette question');
-    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('7 × 7 = ?');
+    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('17 × 7 = ?');
     const keys = cls(ui.box, 'pg-key');
     expect(keys.map((k) => k.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK']);
     expect(keys.find((k) => k.textContent === '⌫').getAttribute('aria-label')).toBe('Effacer un chiffre');
@@ -238,10 +249,11 @@ describe('👪 le contrôle parental', () => {
 
   it('bonne réponse : la fenêtre se ferme, réponse true', async () => {
     const ui = fakeUi();
-    const p = G.askParent(ui, { rand: () => 0.3 }); // 7 × 7
-    typeDigits(ui, '4');
-    expect(cls(ui.box, 'pg-typed')[0].textContent).toBe('4');
-    typeDigits(ui, '9');
+    const p = G.askParent(ui, { rand: () => 0.3 }); // 17 × 7
+    typeDigits(ui, '1');
+    expect(cls(ui.box, 'pg-typed')[0].textContent).toBe('1');
+    typeDigits(ui, '19');
+    expect(cls(ui.box, 'pg-typed')[0].textContent).toBe('119');
     expect(cls(ui.box, 'pg-ok')[0].disabled).toBe(false);
     click(cls(ui.box, 'pg-ok')[0]);
     await expect(p).resolves.toBe(true);
@@ -258,39 +270,85 @@ describe('👪 le contrôle parental', () => {
     click(cls(ui.box, 'pg-erase')[0]);
     expect(cls(ui.box, 'pg-typed')[0].textContent).toBe('');
     const key = (k) => ui.box.listeners.keydown.forEach((fn) => fn({ key: k, target: ui.box, preventDefault() {} }));
-    key('4');
+    key('1');
+    key('1');
     key('8');
     key('Backspace');
     key('9');
     key('Enter');
-    await expect(p).resolves.toBe(true);
+    await expect(p).resolves.toBe(true); // (17 × 7 = 119)
   });
 
   it('mauvaise réponse : une autre question et les essais qui restent ; à la troisième, c\'est fini (false)', async () => {
     const ui = fakeUi();
     let r = 0;
-    const seq = [0, 0, 0.3, 0.3, 0.99, 0.99]; // 6 × 6, puis 7 × 7, puis 9 × 9
-    const p = G.askParent(ui, { rand: () => seq[r++ % seq.length] });
-    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('6 × 6 = ?');
-    typeDigits(ui, '35');
+    const seq = [0, 0, 0.3, 0.3, 0.99, 0.99]; // 13 × 6, puis 17 × 7, puis 29 × 9
+    const T = 1_000_000;
+    const p = G.askParent(ui, { rand: () => seq[r++ % seq.length], now: () => T });
+    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('13 × 6 = ?');
+    typeDigits(ui, '77');
     click(cls(ui.box, 'pg-ok')[0]);
-    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('7 × 7 = ?'); // (nouvelle question)
+    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('17 × 7 = ?'); // (nouvelle question)
     expect(cls(ui.box, 'pg-typed')[0].textContent).toBe('');
     expect(cls(ui.box, 'pg-status')[0].textContent).toBe('Ce n\'est pas ça. Encore 2 essais, avec une nouvelle question.');
-    typeDigits(ui, '36'); // (la réponse de l'ancienne question ne vaut plus)
+    typeDigits(ui, '78'); // (la réponse de l'ancienne question ne vaut plus)
     click(cls(ui.box, 'pg-ok')[0]);
-    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('9 × 9 = ?');
+    expect(cls(ui.box, 'pg-question')[0].textContent).toBe('29 × 9 = ?');
     expect(cls(ui.box, 'pg-status')[0].textContent).toBe('Ce n\'est pas ça. Dernier essai, avec une nouvelle question.');
-    typeDigits(ui, '80');
-    click(cls(ui.box, 'pg-ok')[0]);
+    expect(G.gatePause.until).toBe(0); // (pas encore de pause)
+    typeDigits(ui, '26');
+    const key = (k) => ui.box.listeners.keydown.forEach((fn) => fn({ key: k, target: ui.box, preventDefault() {} }));
+    key('0');
+    key('Enter'); // (260 : faux)
     expect(ui.box.textContent).toContain('Ce n\'est pas la bonne réponse. Demande à un adulte de t\'aider 🙂');
+    expect(ui.box.textContent).toContain('⏳ Prochain essai dans 60 secondes.');
+    expect(G.gatePause.until).toBe(T + 60_000); // (la pause d'une minute commence)
     expect(cls(ui.box, 'pg-key')).toEqual([]); // (plus de pavé)
+    // Le clavier ne répond plus : retaper la bonne réponse (261) ne passe pas.
+    key('Backspace');
+    key('1');
+    key('Enter');
     expect(ui.closed).toBe(0);
     const ok = btn(ui.box, 'OK');
     expect(ok.getAttribute('data-escape')).toBe('');
     click(ok);
     await expect(p).resolves.toBe(false);
     expect(ui.closed).toBe(1);
+  });
+
+  it('après 3 erreurs, une minute de pause pour toutes les questions : pas de pavé, le temps qui reste, OK → false', async () => {
+    const T = 5_000_000;
+    G.gatePause.until = T + 60_000;
+    const at = async (ms) => {
+      const ui = fakeUi();
+      const p = G.askParent(ui, { rand: () => 0, now: () => T + ms });
+      return { ui, p };
+    };
+    expect(G.pauseLeft(() => T + 1_000)).toBe(59);
+    const a = await at(1_000);
+    expect(a.ui.box.classList.contains('pg-sheet')).toBe(true);
+    expect(a.ui.box.textContent).toContain('👪 Demande à un adulte');
+    expect(a.ui.box.textContent).toContain('⏳ Attends encore 59 secondes, puis demande à un adulte de t\'aider 🙂');
+    expect(cls(a.ui.box, 'pg-key')).toEqual([]);
+    expect(cls(a.ui.box, 'pg-question')).toEqual([]);
+    click(btn(a.ui.box, 'OK'));
+    await expect(a.p).resolves.toBe(false);
+    const b = await at(59_500); // (une demi-seconde : « 1 seconde »)
+    expect(b.ui.box.textContent).toContain('⏳ Attends encore 1 seconde, puis');
+    click(btn(b.ui.box, 'OK'));
+    await expect(b.p).resolves.toBe(false);
+    // La minute passée : la question revient, et la bonne réponse passe.
+    expect(G.pauseLeft(() => T + 60_000)).toBe(0);
+    const c = await at(60_000);
+    expect(cls(c.ui.box, 'pg-question')[0].textContent).toBe('13 × 6 = ?');
+    typeDigits(c.ui, '78');
+    click(cls(c.ui.box, 'pg-ok')[0]);
+    await expect(c.p).resolves.toBe(true);
+    // (en anglais aussi)
+    i18n.setLang('en');
+    const d = await at(30_000);
+    expect(d.ui.box.textContent).toContain('⏳ Wait 30 more seconds, then ask a grown-up to help you 🙂');
+    i18n.setLang('fr');
   });
 
   it('Annuler : false, la fenêtre se ferme ; un double tap ne répond pas deux fois', async () => {
@@ -347,6 +405,7 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
   let credits;
   let updates;
   let saveGame;
+  let gate; // src/ui/parentGate.js (sa pause)
   let P;
 
   beforeAll(async () => {
@@ -361,6 +420,7 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
     credits = await import('../src/ui/credits.js');
     updates = await import('../src/ui/updates.js');
     saveGame = await import('../src/ui/saveGame.js');
+    gate = await import('../src/ui/parentGate.js');
     P = await import('../src/native/platform.js');
   }, 120000);
   beforeEach(() => {
@@ -369,8 +429,10 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
   afterEach(() => {
     P.APP.native = false;
     P.APP.platform = null;
+    gate.gatePause.until = 0;
     delete window.offlineState;
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   const inApp = (platform) => {
@@ -484,7 +546,17 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
       click(flat(ui.box).find((n) => n.tagName === 'BUTTON' && n.textContent === 'OK'));
       await new Promise((r) => setTimeout(r, 0));
       expect(location.assign).not.toHaveBeenCalled();
-      // Un adulte : la bonne réponse, puis la page dans le navigateur du système (navigation confiée par Capacitor).
+      // Retoucher le lien tout de suite : la pause (pas de nouvelle question), rien ne s'ouvre.
+      click(three);
+      expect(texts(ui.box)).toContain('⏳ Attends encore 60 secondes');
+      expect(flat(ui.box).some((n) => n.classList?.contains('pg-question'))).toBe(false);
+      click(flat(ui.box).find((n) => n.tagName === 'BUTTON' && n.textContent === 'OK'));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(location.assign).not.toHaveBeenCalled();
+      // Une minute plus tard, un adulte : la bonne réponse, puis la page dans le navigateur du système (navigation
+      // confiée par Capacitor).
+      const later = Date.now() + 61_000;
+      vi.spyOn(Date, 'now').mockReturnValue(later);
       click(three);
       const [a, b] = flat(ui.box).find((n) => n.classList?.contains('pg-question')).textContent.match(/\d+/g).map(Number);
       for (const d of String(a * b)) click(flat(ui.box).find((n) => n.getAttribute?.('data-digit') === d));
@@ -593,7 +665,7 @@ describe('👪 le coin des parents', () => {
     expect(contact.mailtoUrl('contact@exemple.ch')).toBe('mailto:contact@exemple.ch?subject=La%20ferme%20%C3%A0%20Madichelle');
   });
 
-  it('dans l\'appli : rien ne quitte l\'appareil ; les parties ; les liens protégés ; contact par les stores (pas d\'e-mail)', () => {
+  it('dans l\'appli (iPhone) : rien ne quitte l\'appareil ; les parties ; les liens protégés ; contact par l\'App Store', () => {
     Object.assign(P.APP, { native: true, platform: 'ios' });
     vi.stubGlobal('location', APP_LOCATION.ios);
     const ui = fakeUi();
@@ -602,23 +674,62 @@ describe('👪 le coin des parents', () => {
     expect(ui.box.classList.contains('par-sheet')).toBe(true);
     expect(text).toContain('👪 Coin des parents');
     expect(text).toContain('Rien ne quitte l\'appareil. Pas de compte, pas de publicité, pas de mesure d\'audience ni de pistage, pas d\'achat dans l\'appli.');
-    expect(text).toContain('iCloud ou Google');
+    expect(text).toContain('dans sa sauvegarde (iCloud) si vous l\'avez activée');
     expect(text).toContain('« 💾 Sauvegarder ma partie » fait un fichier');
     expect(text).toContain('passent d\'abord par une question pour les adultes');
-    expect(text).toContain('Écrivez-nous depuis la page du jeu sur l\'App Store ou Google Play.');
+    expect(text).toContain('✉️ Nous contacter');
+    expect(text).toContain('Une question ? Écrivez-nous depuis la page du jeu sur l\'App Store.');
+    // (Apple refuse une appli qui nomme l'autre plateforme)
+    expect(text).not.toMatch(/Google|Android/);
     expect(cls(ui.box, 'par-mail')).toEqual([]);
-    expect(text).not.toMatch(/Ton avis|compte Google/);
+    expect(text).not.toMatch(/Ton avis/);
     expect(btn(ui.box, 'Fermer').getAttribute('data-escape')).toBe('');
     click(btn(ui.box, 'Fermer'));
     expect(ui.closed).toBe(1);
   });
 
-  it('sur le site : la sauvegarde en ligne et « Ton avis » sont dites facultatives', () => {
+  it('dans l\'appli (Android) : la sauvegarde Google et la page du jeu sur Google Play, ni App Store ni iCloud', () => {
+    Object.assign(P.APP, { native: true, platform: 'android' });
+    vi.stubGlobal('location', APP_LOCATION.android);
+    const ui = fakeUi();
+    C.openParentsCorner(ui);
+    const text = ui.box.textContent;
+    expect(text).toContain('dans sa sauvegarde (Google) si vous l\'avez activée');
+    expect(text).toContain('Une question ? Écrivez-nous depuis la page du jeu sur Google Play.');
+    expect(text).not.toMatch(/App Store|iCloud|iPhone|Apple/);
+    // (en anglais aussi)
+    i18n.setLang('en');
+    const en = fakeUi();
+    C.openParentsCorner(en);
+    expect(en.box.textContent).toContain('in its backup (Google) if you have turned it on');
+    expect(en.box.textContent).toContain('A question? Write to us from the game\'s page on Google Play.');
+    expect(en.box.textContent).not.toMatch(/App Store|iCloud/);
+    // L'appli ouverte dans un navigateur (essais) : les deux.
+    i18n.setLang('fr');
+    P.APP.platform = 'web';
+    const web = fakeUi();
+    C.openParentsCorner(web);
+    expect(web.box.textContent).toContain('(iCloud ou Google)');
+    expect(web.box.textContent).toContain('sur l\'App Store ou Google Play.');
+  });
+
+  it('sur le site : la sauvegarde en ligne et « Ton avis » sont dites facultatives ; sans adresse, pas de contact (les stores, pas encore)', () => {
     vi.stubGlobal('location', SITE);
     const ui = fakeUi();
     C.openParentsCorner(ui);
-    expect(ui.box.textContent).toContain('Deux choses facultatives envoient des données');
-    expect(ui.box.textContent).not.toContain('passent d\'abord par une question');
+    const text = ui.box.textContent;
+    expect(text).toContain('Deux choses facultatives envoient des données');
+    expect(text).not.toContain('passent d\'abord par une question');
+    // Pas de « page du jeu sur l'App Store ou Google Play » : les applis n'y sont pas encore, et le site est pour tous.
+    expect(text).not.toMatch(/App Store|Google Play|Nous contacter|Écrivez-nous/);
+    expect(cls(ui.box, 'par-contact')).toEqual([]);
+    expect(cls(ui.box, 'par-read').length).toBe(1); // (la politique, si)
+    // Avec une adresse : elle est sur le site aussi, et l'e-mail passe par la question.
+    const withMail = fakeUi();
+    C.openParentsCorner(withMail, { email: 'contact@exemple.ch', outside: async () => true });
+    expect(withMail.box.textContent).toContain('✉️ Nous contacter');
+    expect(withMail.box.textContent).toContain('Une question ? Écrivez-nous : contact@exemple.ch');
+    expect(cls(withMail.box, 'par-mail').length).toBe(1);
   });
 
   it('la politique de confidentialité se lit DANS le jeu : un cadre de la page du jeu (FR ou EN), sans code ni sortie', () => {
@@ -669,31 +780,64 @@ describe('👪 le coin des parents', () => {
     expect(cls(ui.box, 'par-mail').length).toBe(1);
   });
 
-  it('dans la page de la politique : l\'autre langue reste dans le cadre ; tout autre lien passe par la question', () => {
+  it('dans la page de la politique : l\'autre langue reste un lien ; tout autre lien perd son adresse (sans écouteur de clic)', () => {
     const base = 'capacitor://localhost/confidentialite.html';
     expect(C.isPolicyPage('./privacy.html', base)).toBe(true);
     expect(C.isPolicyPage('confidentialite.html#droits', base)).toBe(true);
     expect(C.isPolicyPage('https://example.com/privacy.html', base)).toBe(false);
     expect(C.isPolicyPage('./', base)).toBe(false);
     expect(C.isPolicyPage('mailto:a@b.ch', base)).toBe(false);
-    let onClick = null;
-    const doc = { addEventListener: (type, fn) => { if (type === 'click') onClick = fn; } };
-    const left = [];
-    expect(C.guardPolicyLinks(doc, (u) => left.push(u), base)).toBe(true);
-    const tap = (href) => {
-      let prevented = false;
-      const a = { getAttribute: () => href };
-      onClick({ target: { closest: () => a }, preventDefault: () => { prevented = true; } });
-      return prevented;
+    // Un faux document de cadre : des liens, et AUCUN addEventListener (sans allow-scripts, un écouteur posé sur le
+    // document du cadre ne serait jamais appelé) ; seulement lire et changer ses éléments.
+    const link = (href, target = null) => {
+      const attrs = { href, ...(target ? { target } : {}) };
+      return { attrs, getAttribute: (k) => attrs[k] ?? null, removeAttribute: (k) => { delete attrs[k]; } };
     };
-    expect(tap('./privacy.html')).toBe(false);
-    expect(tap('#droits')).toBe(false);
-    expect(tap('https://example.com/')).toBe(true);
-    expect(tap('mailto:a@b.ch')).toBe(true);
-    expect(tap('./')).toBe(true); // (le jeu dans le cadre : jamais)
-    expect(left).toEqual(['https://example.com/', 'mailto:a@b.ch', 'capacitor://localhost/']);
-    onClick({ target: { closest: () => null }, preventDefault: () => { throw new Error('pas un lien'); } });
-    expect(C.guardPolicyLinks(null, () => {})).toBe(false);
+    const links = {
+      other: link('./privacy.html'), hash: link('#droits'), site: link('https://example.com/', '_blank'),
+      mail: link('mailto:a@b.ch'), game: link('./'), area: link('https://autre.example/'),
+    };
+    const asked = [];
+    const doc = { baseURI: base, querySelectorAll: (sel) => { asked.push(sel); return Object.values(links); } };
+    expect(C.disarmPolicyLinks(doc)).toBe(4);
+    expect(asked).toEqual(['a[href], area[href]']);
+    expect(links.other.attrs).toEqual({ href: './privacy.html' });
+    expect(links.hash.attrs).toEqual({ href: '#droits' });
+    expect(links.site.attrs).toEqual({}); // (ni adresse ni nouvelle fenêtre : un simple texte)
+    expect(links.mail.attrs).toEqual({});
+    expect(links.game.attrs).toEqual({}); // (le jeu dans le cadre : jamais)
+    expect(links.area.attrs).toEqual({});
+    expect(C.disarmPolicyLinks(null)).toBe(-1);
+    expect(C.disarmPolicyLinks({ addEventListener() {} })).toBe(-1);
+    expect('guardPolicyLinks' in C).toBe(false); // (l'ancien écouteur de clics, qui ne tournait pas : parti)
+  });
+
+  it('le cadre chargé (et rechargé dans l\'autre langue) : ses liens vers l\'extérieur sont désarmés', () => {
+    Object.assign(P.APP, { native: true, platform: 'ios' });
+    vi.stubGlobal('location', APP_LOCATION.ios);
+    const ui = fakeUi();
+    C.openParentsCorner(ui, { view: 'policy' });
+    const frame = flat(ui.box).find((n) => n.tagName === 'IFRAME');
+    expect(frame.listeners.load.length).toBe(1);
+    const make = (base, hrefs) => {
+      const els = hrefs.map((href) => {
+        const attrs = { href };
+        return { attrs, getAttribute: (k) => attrs[k] ?? null, removeAttribute: (k) => { delete attrs[k]; } };
+      });
+      return { els, doc: { baseURI: base, querySelectorAll: () => els } };
+    };
+    const fr = make('capacitor://localhost/confidentialite.html', ['./privacy.html', 'https://example.com/']);
+    frame.contentDocument = fr.doc;
+    frame.listeners.load.forEach((fn) => fn());
+    expect(fr.els.map((e) => e.attrs.href ?? null)).toEqual(['./privacy.html', null]);
+    const en = make('capacitor://localhost/privacy.html', ['./confidentialite.html', 'mailto:x@y.ch']);
+    frame.contentDocument = en.doc; // (le lien vers l'autre langue : une nouvelle page dans le même cadre)
+    frame.listeners.load.forEach((fn) => fn());
+    expect(en.els.map((e) => e.attrs.href ?? null)).toEqual(['./confidentialite.html', null]);
+    // Pas lisible : rien ne casse.
+    Object.defineProperty(frame, 'contentDocument', { get() { throw new Error('SecurityError'); }, configurable: true });
+    expect(() => frame.listeners.load.forEach((fn) => fn())).not.toThrow();
+    expect(ui.shown.length).toBe(1); // (aucune question, aucune autre fenêtre)
   });
 });
 
@@ -711,8 +855,10 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
       expect(html).toContain('<meta name="viewport"');
       expect(html).not.toMatch(/<script/i);
       expect(html).not.toMatch(/<(iframe|form|img)\b/i);
+      // (LA garantie que la politique ne mène nulle part hors du jeu : dans l'appli, le cadre n'exécute aucun code)
       const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
       expect(hrefs.every((h) => /^\.\/(confidentialite|privacy)\.html$|^\.\/icon\.svg$/.test(h)), hrefs.join(' ')).toBe(true);
+      expect(html).not.toMatch(/<base\b|http-equiv|\bsrc=|\baction=|url\(/i); // (ni redirection, ni ressource d'ailleurs)
     }
     expect(fr).toContain('<html lang="fr">');
     expect(en).toContain('<html lang="en">');
@@ -744,6 +890,18 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
     expect(count(fr, '<h2>')).toBe(count(en, '<h2>'));
     expect(count(fr, '<h3>')).toBe(count(en, '<h3>'));
     expect(count(fr, '<li>')).toBe(count(en, '<li>'));
+  });
+
+  it('la promesse des 12 mois a sa marche à suivre : effacer chaque mois les avis de plus de 11 mois (base et mails)', () => {
+    const doc = readFileSync(new URL('../docs/HEBERGEMENT.md', import.meta.url), 'utf8');
+    const part = doc.slice(doc.indexOf('**Les effacer après 12 mois au plus'));
+    expect(part.length).toBeLessThan(doc.length);
+    const steps = part.slice(0, part.indexOf('\n## '));
+    for (const s of ['une fois par mois', 'plus de 11 mois', 'collection `feedback`', 'Supprimer le document',
+      'older_than:11m', 'Vider la corbeille maintenant', 'public/confidentialite.html']) {
+      expect(steps, s).toContain(s);
+    }
+    expect(doc).not.toContain('les effacer dans la console se fait toujours à la main.'); // (l'ancienne phrase, sans délai)
   });
 
   it('le site les garde hors ligne (service worker) : le coin des parents les lit aussi sans réseau', async () => {

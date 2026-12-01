@@ -712,7 +712,7 @@ describe('👪 le coin des parents', () => {
     i18n.setLang('fr');
     P.APP.platform = 'web';
     const web = fakeUi();
-    C.openParentsCorner(web);
+    C.openParentsCorner(web, { email: null });
     expect(web.box.textContent).toContain('(iCloud ou Google)');
     expect(web.box.textContent).toContain('sur l\'App Store ou Google Play.');
   });

@@ -37,26 +37,29 @@ L'icône choisie est la **A - Prairie** : le cheval bai du jeu (le vrai modèle 
 avec le soleil et un cœur. Elle est déjà dans l'appli (iPhone, iPad, Android), les écrans de lancement et le site.
 
 - App Store : rien à envoyer, l'icône vient de l'appli (Xcode la prend dans `ios/`) ;
-- Google Play : `icone-512.png` (512 × 512, carré plein : Google Play arrondit lui-même) ;
+- Google Play : `icone-512.png` (512 × 512, carré plein : Google Play arrondit lui-même), à garder quelle que
+  soit la série de captures choisie ;
 - `icones/comparaison.jpg` : l'ancienne icône et les 3 propositions d'où vient ce choix.
 
 Pour changer d'icône un jour : remplacer les 3 images sources de `assets/` puis lancer
-`python3 tools/icone/generer.py` (le mode d'emploi est en haut du script).
+`python3 tools/icone/generer.py` (le mode d'emploi est en haut du script) : il refait aussi `icone-512.png`. Seule
+l'icône collée dans `presentation-1024x500.png` (l'image faite sur le Mac) est à refaire à la main.
 
 ## L'autre série, faite sur le Mac
 
-`iphone-6.9/`, `ipad-13/`, `android-phone/`, `presentation-1024x500.png` et `icone-512.png` ont été faits
-séparément sur le Mac (l'icône y a été remplacée ensuite) : 5 scènes (cheval monté, fiche du cheval, pansage, mes animaux, voyage), en français
-seulement, sans phrase en haut, et sans tablette Android. Ne garder qu'une série par store.
-`icone-512.png` et l'icône de `presentation-1024x500.png` sont maintenant la nouvelle icône A.
+`iphone-6.9/`, `ipad-13/`, `android-phone/` et `presentation-1024x500.png` ont été faits séparément sur le Mac :
+5 scènes (cheval monté, fiche du cheval, pansage, mes animaux, voyage), en français seulement, sans phrase en
+haut, et sans tablette Android. Ne garder qu'une série par store. L'icône de `presentation-1024x500.png` a été
+remplacée ensuite par la nouvelle.
 
 ## Comment elles sont faites
 
 Le jeu tourne dans Chromium (Playwright) à la taille de chaque appareil, avec la qualité « haute », en été, sans
 messages ni bulles d'aide ; la phrase du haut est ajoutée ensuite. Les emoji sont ceux de Linux (Noto), pas ceux
 d'Apple. Dans l'image de présentation, un dégradé bleu a été ajouté en haut du ciel. Les textes sont écrits avec les
-polices Inter (captures) et Fredoka (image de présentation), toutes deux sous licence SIL Open Font License : les
-polices ne sont pas dans le dépôt ni dans le jeu, seules les images faites avec elles y sont.
+polices Inter (captures) et Fredoka (`presentation/`), toutes deux sous licence SIL Open Font License : les
+polices ne sont pas dans le dépôt ni dans le jeu, seules les images faites avec elles y sont. (L'image faite sur
+le Mac utilise une police du Mac.)
 
 ## À refaire avant l'envoi aux stores
 

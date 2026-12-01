@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { readFileSync } from 'node:fs';
 import { installFakeDom } from './helpers/fakeDom.js';
 import viteConfig from '../vite.config.js';
+import { CONTACT_EMAIL } from '../src/native/contact.js';
 
 // Le SDK Firebase n'est jamais chargé dans l'appli : ces faux modules notent s'ils l'ont été.
 const sdk = vi.hoisted(() => ({ loaded: [] }));
@@ -659,9 +660,10 @@ describe('👪 le coin des parents', () => {
   const btn = (root, text) => flat(root).find((n) => n.tagName === 'BUTTON' && n.textContent === text);
   const click = (el) => el.listeners.click.forEach((fn) => fn({ currentTarget: el, preventDefault() {} }));
 
-  it('l\'adresse de contact : pas encore choisie (null) ; un lien mailto seulement pour une vraie adresse', () => {
-    expect(contact.CONTACT_EMAIL).toBeNull();
-    expect(contact.mailtoUrl()).toBeNull();
+  it('l\'adresse de contact : choisie et valable ; un lien mailto seulement pour une vraie adresse', () => {
+    expect(contact.validEmail(contact.CONTACT_EMAIL)).toBe(true);
+    expect(contact.mailtoUrl()).toBe(`mailto:${contact.CONTACT_EMAIL}?subject=La%20ferme%20%C3%A0%20Madichelle`);
+    expect(contact.mailtoUrl(null)).toBeNull();
     expect(contact.mailtoUrl('pas une adresse')).toBeNull();
     expect(contact.mailtoUrl('a@b.ch?bcc=x@y.ch')).toBeNull();
     expect(contact.mailtoUrl('contact@exemple.ch')).toBe('mailto:contact@exemple.ch?subject=La%20ferme%20%C3%A0%20Madichelle');
@@ -671,7 +673,7 @@ describe('👪 le coin des parents', () => {
     Object.assign(P.APP, { native: true, platform: 'ios' });
     vi.stubGlobal('location', APP_LOCATION.ios);
     const ui = fakeUi();
-    C.openParentsCorner(ui);
+    C.openParentsCorner(ui, { email: null });
     const text = ui.box.textContent;
     expect(ui.box.classList.contains('par-sheet')).toBe(true);
     expect(text).toContain('👪 Coin des parents');
@@ -694,7 +696,7 @@ describe('👪 le coin des parents', () => {
     Object.assign(P.APP, { native: true, platform: 'android' });
     vi.stubGlobal('location', APP_LOCATION.android);
     const ui = fakeUi();
-    C.openParentsCorner(ui);
+    C.openParentsCorner(ui, { email: null });
     const text = ui.box.textContent;
     expect(text).toContain('dans sa sauvegarde (Google) si vous l\'avez activée');
     expect(text).toContain('Une question ? Écrivez-nous depuis la page du jeu sur Google Play.');
@@ -702,7 +704,7 @@ describe('👪 le coin des parents', () => {
     // (en anglais aussi)
     i18n.setLang('en');
     const en = fakeUi();
-    C.openParentsCorner(en);
+    C.openParentsCorner(en, { email: null });
     expect(en.box.textContent).toContain('in its backup (Google) if you have turned it on');
     expect(en.box.textContent).toContain('A question? Write to us from the game\'s page on Google Play.');
     expect(en.box.textContent).not.toMatch(/App Store|iCloud/);
@@ -718,7 +720,7 @@ describe('👪 le coin des parents', () => {
   it('sur le site : la sauvegarde en ligne et « Ton avis » sont dites facultatives ; sans adresse, pas de contact (les stores, pas encore)', () => {
     vi.stubGlobal('location', SITE);
     const ui = fakeUi();
-    C.openParentsCorner(ui);
+    C.openParentsCorner(ui, { email: null });
     const text = ui.box.textContent;
     expect(text).toContain('Deux choses facultatives envoient des données');
     expect(text).not.toContain('passent d\'abord par une question');
@@ -869,8 +871,8 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
   });
 
   it('une seule place pour l\'adresse de contact, bien marquée, dans chaque page', () => {
-    expect(count(fr, '[adresse de contact]')).toBe(1);
-    expect(count(en, '[contact address]')).toBe(1);
+    expect(count(fr, CONTACT_EMAIL)).toBe(1);
+    expect(count(en, CONTACT_EMAIL)).toBe(1);
     expect(count(fr, 'ADRESSE DE CONTACT')).toBe(1);
     expect(count(en, 'ADRESSE DE CONTACT')).toBe(1);
   });

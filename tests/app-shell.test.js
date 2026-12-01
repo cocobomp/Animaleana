@@ -806,12 +806,12 @@ describe('🤖 projet Android', () => {
     expect(manifest).toMatch(/android:label="@string\/app_name"/);
   });
 
-  it('le nom « Madichelle », la version 1.0.0 (1), targetSdk 36', () => {
+  it('le nom « Madichelle », la version 1.0.0 (2), targetSdk 36', () => {
     const strings = read('android/app/src/main/res/values/strings.xml');
     expect(strings).toMatch(/<string name="app_name">Madichelle<\/string>/);
     expect(strings).toMatch(/<string name="title_activity_main">Madichelle<\/string>/);
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toMatch(/versionCode 1\n/);
+    expect(gradle).toMatch(/versionCode 2\n/);
     expect(gradle).toMatch(/versionName "1\.0\.0"/);
     expect(read('android/variables.gradle')).toMatch(/targetSdkVersion = 36/);
   });
@@ -870,7 +870,7 @@ describe('🍎 projet iOS', () => {
     expect(read('node_modules/@capacitor/filesystem/ios/Sources/FilesystemPlugin/IONFileStructures+Converters.swift')).toMatch(/modificationDateTimestamp/);
   });
 
-  it('projet Xcode : PrivacyInfo dans les ressources de l\'appli, version 1.0.0 (1), iOS 15, identifiants uniques', () => {
+  it('projet Xcode : PrivacyInfo dans les ressources de l\'appli, version 1.0.0 (2), iOS 15, identifiants uniques', () => {
     const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
     const ref = pbx.match(/\t\t([0-9A-F]{24}) \/\* PrivacyInfo\.xcprivacy \*\/ = \{isa = PBXFileReference;[^\n]*path = PrivacyInfo\.xcprivacy;/)[1];
     const build = pbx.match(new RegExp(`\\t\\t([0-9A-F]{24}) /\\* PrivacyInfo\\.xcprivacy in Resources \\*/ = \\{isa = PBXBuildFile; fileRef = ${ref} `))[1];
@@ -879,7 +879,7 @@ describe('🍎 projet iOS', () => {
     const group = pbx.match(/\/\* App \*\/ = \{\s*isa = PBXGroup;[\s\S]*?\);/)[0];
     expect(group).toContain(`${ref} /* PrivacyInfo.xcprivacy */`);
     expect(pbx.match(/MARKETING_VERSION = ([^;]+);/g)).toEqual(['MARKETING_VERSION = 1.0.0;', 'MARKETING_VERSION = 1.0.0;']);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 1;', 'CURRENT_PROJECT_VERSION = 1;']);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 2;', 'CURRENT_PROJECT_VERSION = 2;']);
     expect(new Set(pbx.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g))).toEqual(new Set(['IPHONEOS_DEPLOYMENT_TARGET = 15.0;']));
     expect(read('node_modules/@capacitor/ios/Capacitor.podspec')).toMatch(/deployment_target = '15\.0'/);
     const ids = [...pbx.matchAll(/^\t\t([0-9A-F]{24}) .*?= \{/gm)].map((m) => m[1]);

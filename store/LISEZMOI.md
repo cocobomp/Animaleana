@@ -31,29 +31,24 @@ qu'on voit dans les résultats de recherche.
 `google-play-fr.png` et `google-play-en.png` : 1024 × 500, une vraie image du pré de la ferme avec le titre.
 Play Console → Fiche principale → Image de présentation.
 
-## Icône (`icones/`) : à choisir
+## Icône
 
-`comparaison.jpg` montre l'icône actuelle et les 3 propositions, en grand et à la taille d'un écran d'accueil.
-Toutes viennent du cheval 3D du jeu.
+L'icône choisie est la **A - Prairie** : le cheval bai du jeu (le vrai modèle 3D), tête levée, sous un ciel bleu
+avec le soleil et un cœur. Elle est déjà dans l'appli (iPhone, iPad, Android), les écrans de lancement et le site.
 
-- **A - Prairie** : cheval bai sur ciel bleu et colline ;
-- **B - Vert du jeu** (conseillée) : Haflinger doré sur le vert de l'appli (#2f5a46) : la plus lisible en petit ;
-- **C - Autocollant** : cheval alezan détouré de blanc devant un grand soleil.
+- App Store : rien à envoyer, l'icône vient de l'appli (Xcode la prend dans `ios/`) ;
+- Google Play : `icone-512.png` (512 × 512, carré plein : Google Play arrondit lui-même) ;
+- `icones/comparaison.jpg` : l'ancienne icône et les 3 propositions d'où vient ce choix.
 
-Pour chacune : `*-1024.png` (App Store, et source des icônes de l'appli) et `*-512-google-play.png` (la fiche Google
-Play). Pour B, `B-android-avant-plan.png` et `B-android-fond.png` sont l'icône adaptative d'Android (la tête reste
-dans le cercle du milieu, quelle que soit la forme découpée par le téléphone). L'icône choisie sera ensuite mise
-dans `assets/` et dans les projets `ios/` et `android/`.
+Pour changer d'icône un jour : remplacer les 3 images sources de `assets/` puis lancer
+`python3 tools/icone/generer.py` (le mode d'emploi est en haut du script).
 
 ## L'autre série, faite sur le Mac
 
 `iphone-6.9/`, `ipad-13/`, `android-phone/`, `presentation-1024x500.png` et `icone-512.png` ont été faits
-séparément sur le Mac : 5 scènes (cheval monté, fiche du cheval, pansage, mes animaux, voyage), en français
-seulement, sans phrase en haut, et sans tablette Android. Ne garder qu'une série par store. Deux points avant
-d'envoyer celle-ci :
-- `icone-512.png` a des coins arrondis transparents : Google Play veut un carré plein, il arrondit lui-même
-  (sinon les coins apparaissent deux fois arrondis) ;
-- `presentation-1024x500.png` montre l'ancienne icône, qui changera si une des 3 nouvelles est choisie.
+séparément sur le Mac (l'icône y a été remplacée ensuite) : 5 scènes (cheval monté, fiche du cheval, pansage, mes animaux, voyage), en français
+seulement, sans phrase en haut, et sans tablette Android. Ne garder qu'une série par store.
+`icone-512.png` et l'icône de `presentation-1024x500.png` sont maintenant la nouvelle icône A.
 
 ## Comment elles sont faites
 

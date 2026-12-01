@@ -231,4 +231,9 @@ republication). Les squelettes, allures, poses et transitions ajoutés ont été
 Madichelle (Blender 4.2 en mode `--background`, glTF-Transform 4.5) et n'imposent aucune licence. Sur la page,
 robes et races des modèles sont des retouches faites dans le navigateur (shaders), le fichier n'est pas modifié.
 
+L'icône de l'appli (`assets/`, `public/icon*`, `ios/`, `android/`) et les images des stores (`store/`) montrent le
+cheval réaliste ci-dessus (Lyndon Daniels et ChadM, CC0), rendu par le jeu. Les phrases écrites sur les images des
+stores utilisent les polices Inter et Fredoka (SIL Open Font License 1.1) : seules les images en sont faites, les
+polices ne sont ni dans le dépôt ni dans le jeu.
+
 Le moteur 3D est [three.js](https://threejs.org) (licence MIT).

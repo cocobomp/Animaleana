@@ -92,7 +92,7 @@ Dans Android Studio (`npm run app:android`) : Build → Generate Signed App Bund
   négligence.)
 - Public cible : **6-8 ans** et **9-12 ans** (le règlement « Familles » s'applique).
 - Sécurité des données : **aucune donnée collectée, aucune donnée partagée**.
-- Fiche : icône 512 × 512, image de présentation 1024 × 500, au moins 2 captures téléphone (et tablette si
+- Fiche : icône 512 × 512 (`store/icone-512.png`), image de présentation 1024 × 500, au moins 2 captures téléphone (et tablette si
   possible), description courte (80 caractères) et complète : voir `store/` et « Textes des fiches » plus bas.
 - Statut de commerçant (UE, avant le 1ᵉʳ février 2027) : **non-commerçant** si le jeu reste un loisir gratuit
   (c'est ta déclaration à faire, pas la mienne).
@@ -162,6 +162,12 @@ Xcode 26 au minimum ; à partir d'avril 2027, Xcode 27 (SDK iOS 27).
 
 **Mots-clés (App Store, 100 caractères)** : FR « cheval,poney,équitation,ferme,animaux,soins,vétérinaire,écurie,galop,chien » ;
 EN « horse,pony,riding,farm,animals,care,vet,stable,equestrian,dog ».
+
+## L'icône et les écrans de lancement
+
+Tout vient de 3 images de `assets/` (l'icône entière, et pour Android le premier plan et le fond de l'icône
+adaptative). `python3 tools/icone/generer.py` (Pillow : `pip install pillow`) refait toutes les tailles : appli
+iPhone et Android, écrans de lancement, icônes et onglet du site. Puis `npm run app:sync`.
 
 ## Une nouvelle version
 

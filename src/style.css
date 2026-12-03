@@ -19,6 +19,9 @@
   --safe-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --safe-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   --safe-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  /* 🎞️ Mouvements de l'interface : départ vif, arrivée douce (jamais linéaire) ; « ressort » = léger dépassement. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --keys-b: 0px; /* ⌨️ la place du bandeau des touches, en bas (ordinateur : body.keys-strip, plus bas) */
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
@@ -52,9 +55,12 @@ button {
   min-height: 44px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.08s, background 0.2s;
+  /* Relâché : la touche revient avec un petit rebond (ressort) ; appuyé : elle s'enfonce tout de suite. */
+  transition: transform 0.22s var(--ease-spring), background 0.2s var(--ease-out), filter 0.15s var(--ease-out);
 }
-button:active:not(:disabled) { transform: scale(0.96); }
+button:active:not(:disabled) { transform: scale(0.94); transition-duration: 0.07s, 0.2s, 0.07s; filter: brightness(0.94); }
+/* À la souris : le bouton s'éclaire sous le pointeur (on voit qu'on peut cliquer). */
+@media (hover: hover) and (pointer: fine) { button:hover:not(:disabled) { filter: brightness(1.06); } }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; font-weight: 600; }
 button.danger { background: var(--danger); color: #fff; border-color: transparent; }
@@ -332,6 +338,9 @@ button.sv-card:hover { border-color: var(--primary); }
   text-overflow: ellipsis;
 }
 #action:active { transform: translateX(-50%) scale(0.96); }
+/* Le bouton d'action « saute » à l'écran quand il apparaît (propriété scale : ne touche pas à son transform de placement). */
+#action:not([hidden]) { animation: action-in 0.32s var(--ease-out); }
+@keyframes action-in { from { scale: 0.6; opacity: 0; } 60% { scale: 1.08; opacity: 1; } to { scale: 1; opacity: 1; } }
 /* (E : une vraie touche blanche, bien lisible sur le vert) */
 #action kbd { margin-left: 10px; background: #fff; color: #1f5e3f; padding: 2px 8px; border-radius: 6px; font-size: 0.85em; font-weight: 800; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
 @media (pointer: coarse) {
@@ -510,7 +519,8 @@ kbd.kb-badge { display: none; }
 /* Arrivées réunies dans une seule bulle (ui.toast(msg, ms, { group })) : une ligne par visiteur. */
 .toast-line + .toast-line { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(0, 0, 0, 0.08); }
 .toast.grouped { font-size: 0.9em; padding: 8px 14px; }
-@keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* Arrivée joyeuse : la bulle grossit, dépasse un peu, puis se pose (exagération + follow-through). */
+@keyframes pop { from { transform: scale(0.86); opacity: 0; } 60% { transform: scale(1.03); opacity: 1; } to { transform: scale(1); opacity: 1; } }
 
 /* ---------- panneau */
 #panel {
@@ -526,7 +536,7 @@ kbd.kb-badge { display: none; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slide 0.2s ease-out;
+  animation: slide 0.26s var(--ease-out);
 }
 #panel[hidden] { display: none; }
 @keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1980,6 +1990,11 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-hint[data-kind='warn'] { background: #fde8e5; color: #8b2b22; }
 .mg-hint.flash { animation: mg-flash 0.35s ease-out; }
 @keyframes mg-flash { from { transform: scale(0.96); } to { transform: none; } }
+/* Réussite : la consigne bondit ; erreur : elle secoue la tête (non). Bien visibles sans savoir lire. */
+.mg-hint.flash[data-kind='good'] { animation: mg-good 0.45s var(--ease-out); }
+.mg-hint.flash[data-kind='warn'] { animation: mg-warn 0.4s var(--ease-out); }
+@keyframes mg-good { 0% { transform: scale(0.92); } 45% { transform: scale(1.07); } 100% { transform: none; } }
+@keyframes mg-warn { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
 .mg-progress { position: relative; height: 18px; background: #e9e3d6; border-radius: 999px; overflow: visible; margin-right: 22px; }
 .mg-progress-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #3fae62, #8fd36a); transition: width 0.25s; }
 /* Jauge « en direct » (ciseaux des griffes, nœud…) : pas de transition, elle suit le jeu sans retard. */
@@ -3194,3 +3209,15 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .piggy-main small.dc-chest { font-weight: 700; color: #8a5a00; }
 .piggy-main small.dc-chest.open { color: var(--primary); }
 .note.wd-line b { color: #8a5a00; }
+
+/* ---------- 🐢 Moins d'animations (réglage du système) : plus de rebonds, de secousses ni de mouvements en boucle.
+   Les fondus restent ; l'appui se voit encore (le bouton s'assombrit au lieu de rapetisser). */
+@media (prefers-reduced-motion: reduce) {
+  button { transition: background 0.2s, filter 0.1s; }
+  button:active:not(:disabled) { transform: none; }
+  #action:not([hidden]) { animation: mg-fade 0.2s ease-out; }
+  .mg-hint.flash, .mg-hint.flash[data-kind='good'], .mg-hint.flash[data-kind='warn'] { animation: none; }
+  .pulse, .cv-handle, .cv-handle.wiggle, .tuto-guide, .mg-end-emoji, .veh-step.next, #ev-banner.flash, #quest-tracker.bump { animation: none; }
+  @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slide { from { opacity: 0; } to { opacity: 1; } }
+}

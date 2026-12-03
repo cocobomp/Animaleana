@@ -13,6 +13,25 @@ const YELLOW = 0xffd23f;
 const NEAR_RING_ONLY = 2.5; // m : l'avatar est à côté de la cible, le cercle au sol suffit
 /** La flèche du bord (64 px, centrée en x, y) touche-t-elle la boîte b (à 6 px près en hauteur) ? */
 const edgeHits = (x, y, b) => x + 32 > b.left && x - 32 < b.right && y + 32 > b.top - 6 && y - 32 < b.bottom + 6;
+const BOUNCE_SPEED = 3.2;
+const SQUASH_DEPTH = 0.22; // la flèche s'écrase de 22 % quand elle « touche » le bas du rebond…
+const SQUASH_WIDEN = 0.12; // … et s'élargit d'autant (volume à peu près gardé)
+const STRETCH_DEPTH = 0.06; // et s'étire un peu quand elle file vers le haut
+
+/**
+ * Écrasement / étirement de la flèche qui rebondit (squash & stretch) : écrasée en bas du rebond,
+ * un peu étirée pendant la montée rapide, normale au sommet (là où elle ralentit).
+ * @returns {{ y: number, xz: number }} facteurs d'échelle (hauteur, largeur)
+ */
+export function arrowSquash(time) {
+  const phase = time * BOUNCE_SPEED;
+  const contact = (1 - Math.abs(Math.sin(phase))) ** 4;
+  const speed = Math.abs(Math.cos(phase));
+  return {
+    y: 1 - SQUASH_DEPTH * contact + STRETCH_DEPTH * (1 - contact) * speed,
+    xz: 1 + SQUASH_WIDEN * contact,
+  };
+}
 
 export class Marker {
   constructor(game) {
@@ -118,7 +137,7 @@ export class Marker {
     this.time += dt;
     this.group.visible = true;
     this.group.position.copy(this.pos);
-    const bounce = Math.abs(Math.sin(this.time * 3.2)) * 0.45;
+    const bounce = Math.abs(Math.sin(this.time * BOUNCE_SPEED)) * 0.45;
     this.arrow.position.y = r.top + bounce;
     this.arrow.rotation.y += dt * 1.5;
     const s = 1 + Math.sin(this.time * 4) * 0.15;
@@ -139,7 +158,9 @@ export class Marker {
     const dCam = cam ? cam.position.distanceTo(this._tip.copy(this.pos).setY(this.pos.y + this.arrow.position.y)) : Infinity;
     const front = cam && player && !this.game.mgmt?.active // (vue d'ensemble : la caméra est en l'air, pas derrière l'avatar)
       && Math.hypot(cam.position.x - this.pos.x, cam.position.z - this.pos.z) < Math.hypot(cam.position.x - player.x, cam.position.z - player.z) - 0.5;
-    this.arrow.scale.setScalar(THREE.MathUtils.clamp(dCam / 9, 0.3, 1));
+    const k = THREE.MathUtils.clamp(dCam / 9, 0.3, 1);
+    const sq = arrowSquash(this.time);
+    this.arrow.scale.set(k * sq.xz, k * sq.y, k * sq.xz);
     this.arrow.visible = near > NEAR_RING_ONLY && !front;
     this.updateEdge(r);
   }

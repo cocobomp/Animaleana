@@ -65,3 +65,31 @@ describe('la flèche du bord (Marker.updateEdge)', () => {
     expect(desk.box.left).toBe(1280 - 44 - 32);
   });
 });
+
+describe('le rebond de la flèche (arrowSquash)', () => {
+  let arrowSquash;
+  beforeAll(async () => {
+    ({ arrowSquash } = await import('../src/game/Marker.js'));
+  });
+
+  it('écrase la flèche en bas du rebond et l’élargit', () => {
+    const s = arrowSquash(0);
+    expect(s.y).toBeCloseTo(0.78);
+    expect(s.xz).toBeCloseTo(1.12);
+  });
+
+  it('la laisse à sa forme au sommet du rebond', () => {
+    const s = arrowSquash(Math.PI / 2 / 3.2);
+    expect(s.y).toBeCloseTo(1);
+    expect(s.xz).toBeCloseTo(1);
+  });
+
+  it('reste dans des proportions douces', () => {
+    for (let t = 0; t < 3; t += 0.01) {
+      const s = arrowSquash(t);
+      expect(s.y).toBeGreaterThanOrEqual(0.78 - 1e-9);
+      expect(s.y).toBeLessThanOrEqual(1.06 + 1e-9);
+      expect(s.xz).toBeGreaterThanOrEqual(1);
+    }
+  });
+});

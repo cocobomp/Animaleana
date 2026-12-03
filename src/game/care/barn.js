@@ -467,18 +467,68 @@ export function strawArmful(own, mats) {
 /** Balai d'écurie : large tête en bois, poils raides, long manche. Origine au milieu des poils au sol ; tête le long de x. */
 export function pushBroom(own) {
   const g = new THREE.Group();
-  const wood = own(new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.55 }));
-  const bristle = own(new THREE.MeshStandardMaterial({ color: 0x3a2c22, roughness: 0.95, map: own(noiseTexture('#3e3026', 0.35, 19, 64)) }));
-  const block = shade(new THREE.Mesh(own(new THREE.BoxGeometry(0.46, 0.045, 0.07)), wood));
-  block.position.y = 0.085;
+  const wood = own(new THREE.MeshStandardMaterial({ color: 0xc8925a, roughness: 0.5 }));
+  const stain = own(new THREE.MeshStandardMaterial({ color: 0x9a5b30, roughness: 0.45 }));
+  const metal = own(new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.3, metalness: 0.8 }));
+  const red = own(new THREE.MeshStandardMaterial({ color: 0xc8443c, roughness: 0.5 }));
+  const bristle = own(new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: 0.95 }));
+  const tip = own(new THREE.MeshStandardMaterial({ color: 0xd8b26a, roughness: 0.9 }));
+  const HEAD_W = 0.5;
+  const BRISTLE_H = 0.11;
+  // la tête : un sabot de bois verni, un peu plus large que les poils
+  const block = shade(new THREE.Mesh(own(new THREE.BoxGeometry(HEAD_W, 0.05, 0.1)), stain));
+  block.position.y = BRISTLE_H + 0.025;
   g.add(block);
-  const br = shade(new THREE.Mesh(own(new THREE.BoxGeometry(0.44, 0.07, 0.06)), bristle));
-  br.position.y = 0.035;
-  g.add(br);
-  const handle = shade(new THREE.Mesh(own(new THREE.CylinderGeometry(0.014, 0.014, 1.3, 10)), wood));
-  handle.position.set(0, 0.6, 0.38);
-  handle.rotation.x = -0.6;
-  g.add(handle);
+  const bevel = shade(new THREE.Mesh(own(new THREE.BoxGeometry(HEAD_W - 0.03, 0.02, 0.075)), stain));
+  bevel.position.y = BRISTLE_H + 0.058;
+  g.add(bevel);
+  // les poils : des touffes bien visibles, en quinconce, un peu écartées vers le bas
+  const tuft = own(new THREE.CylinderGeometry(0.011, 0.008, BRISTLE_H, 6));
+  tuft.translate(0, -BRISTLE_H / 2, 0);
+  const cols = 17;
+  const rows = 3;
+  const tufts = shade(new THREE.InstancedMesh(tuft, bristle, cols * rows));
+  const ends = shade(new THREE.InstancedMesh(own(new THREE.CylinderGeometry(0.0105, 0.0105, 0.016, 6)), tip, cols * rows), false);
+  const r = rng(7);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const one = new THREE.Vector3(1, 1, 1);
+  const pos = new THREE.Vector3();
+  let i = 0;
+  for (let row = 0; row < rows; row++) {
+    const z = (row - 1) * 0.03;
+    for (let c = 0; c < cols; c++) {
+      const x = -HEAD_W / 2 + 0.03 + (c + (row % 2) * 0.5) * ((HEAD_W - 0.07) / cols);
+      e.set((row - 1) * 0.38 + (r() - 0.5) * 0.12, 0, -x * 0.7 + (r() - 0.5) * 0.12);
+      q.setFromEuler(e);
+      pos.set(x, BRISTLE_H + 0.004, z);
+      m.compose(pos, q, one);
+      tufts.setMatrixAt(i, m);
+      const down = new THREE.Vector3(0, -BRISTLE_H + 0.006, 0).applyQuaternion(q).add(pos);
+      m.compose(down, q, one);
+      ends.setMatrixAt(i, m);
+      i++;
+    }
+  }
+  g.add(tufts, ends);
+  // la ferrure qui tient le manche
+  const plate = shade(new THREE.Mesh(own(new THREE.BoxGeometry(0.13, 0.012, 0.08)), metal));
+  plate.position.y = BRISTLE_H + 0.072;
+  g.add(plate);
+  // le manche, qui part du milieu de la tête et monte vers l'arrière
+  const TILT = 0.6;
+  const LEN = 1.3;
+  const axis = new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT));
+  const foot = new THREE.Vector3(0, BRISTLE_H + 0.07, 0.005);
+  const along = (d, mesh) => {
+    mesh.position.copy(foot).addScaledVector(axis, d);
+    mesh.rotation.x = TILT;
+    g.add(shade(mesh));
+  };
+  along(LEN / 2, new THREE.Mesh(own(new THREE.CylinderGeometry(0.017, 0.019, LEN, 12)), wood));
+  along(0.06, new THREE.Mesh(own(new THREE.CylinderGeometry(0.024, 0.028, 0.12, 12)), metal));
+  along(LEN - 0.05, new THREE.Mesh(own(new THREE.CylinderGeometry(0.021, 0.021, 0.1, 12)), red));
   return g;
 }
 

@@ -15,6 +15,7 @@ import { label, rrect } from './draw.js';
 import { softDot } from '../../game/care/textures.js';
 import { muck3dGame, straw3dGame } from './floor3d.js';
 import { v3, owner } from './horse3dKit.js';
+import { audio } from '../../game/audio.js';
 
 /** Le décor de chaque corvée (pailler : le box curé, sol nu — pas de la paille sur de la paille). */
 const CHORE_SETS = { muck: boxFloorSet, straw: bareBoxSet, sweep: aisleSet };
@@ -276,6 +277,7 @@ export function sweep3dGame(ctx) {
         const d = w.clone().sub(lastW).setY(0);
         if (d.length() > 0.01) {
           dir.lerp(d.normalize(), 0.5).normalize();
+          audio.chore('sweep');
           if (Math.random() < 0.35) puff(w.clone().addScaledVector(dir, 0.18).setY(0.04), 0.7);
         }
       }

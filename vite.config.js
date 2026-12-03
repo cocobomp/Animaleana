@@ -27,10 +27,15 @@ function offlineServiceWorker() {
       const models = fs.existsSync(modelDir)
         ? fs.readdirSync(modelDir, { recursive: true }).filter((f) => /\.(glb|gltf|bin|png|jpg|webp)$/i.test(String(f))).map((f) => `./models/${String(f).split(path.sep).join('/')}`)
         : [];
+      // Les vrais bruitages (public/sounds/*.mp3, voir src/game/audioSamples.js) : aussi hors ligne.
+      const soundDir = path.resolve('public/sounds');
+      const sounds = fs.existsSync(soundDir)
+        ? fs.readdirSync(soundDir).filter((f) => /\.mp3$/i.test(f)).map((f) => `./sounds/${f}`)
+        : [];
       // (et les pages de la politique de confidentialité, lues dans le coin des parents : aussi hors ligne)
       const files = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
         './icon-maskable-512.png', './apple-touch-icon.png', './confidentialite.html', './privacy.html',
-        ...Object.keys(bundle).map((f) => `./${f}`), ...models];
+        ...Object.keys(bundle).map((f) => `./${f}`), ...models, ...sounds];
       const version = Date.now().toString(36);
       const source = `// Généré automatiquement au build.
 const CACHE = 'animaleana-${version}';

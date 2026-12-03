@@ -177,6 +177,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Bruitages
+
+Les cris des animaux, les pas, les bruits des corvées (balai, brosse, eau, seau), les oiseaux, les grillons, la
+pluie, la chouette et le tonnerre sont de vrais enregistrements de [BigSoundBank](https://bigsoundbank.com)
+(Joseph Sardin), sous licence **CC0 1.0** (domaine public, aucune attribution exigée : merci à lui). Ils sont
+coupés, nettoyés et allégés par `tools/sons/build.py`, qui liste le numéro BigSoundBank de chaque son, et rangés
+dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) sont fabriqués par le code.
+
 ## Page « Choisis ton chat et ton lapin » (`chats-lapins.html`, hors du jeu)
 
 Page de comparaison des chats et des lapins (`src/compare/chatsLapins.js`). Ses modèles sont dans

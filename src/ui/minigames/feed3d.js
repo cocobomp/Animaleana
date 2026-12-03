@@ -27,7 +27,9 @@ export function snort(scene, sound = true) {
     const c = audio.ready?.();
     if (c) {
       try {
-        audio.burst(audio.sfx, { t: c.currentTime, dur: 0.35, gain: 0.07, attack: 0.02, filter: { type: 'bandpass', f: 520, q: 0.7 } });
+        if (!audio.sample(audio.sfx, 'horse-snort', { gain: 0.35 })) {
+          audio.burst(audio.sfx, { t: c.currentTime, dur: 0.35, gain: 0.07, attack: 0.02, filter: { type: 'bandpass', f: 520, q: 0.7 } });
+        }
       } catch {
         /* pas de son, pas grave */
       }

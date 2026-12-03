@@ -172,6 +172,7 @@ export function petWash3dGame(ctx) {
     const d = Math.hypot(p.x - last.x, p.y - last.y);
     if (d < 2) return;
     const near = cells.filter((c) => distToSegment(place(c).x, c.y, last.x, last.y, p.x, p.y) < 26);
+    if (near.length) audio.chore('scrub');
     let extra = 0;
     if (near.some((c) => c.soap < 1)) grace = bodyPx();
     else if (near.length) {

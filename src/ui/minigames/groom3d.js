@@ -21,6 +21,7 @@ import { coatGloss, bodyFrame, bodyTo2d, clothHand, handOnCoat, crestBraids } fr
 import { headShape, headFollow } from './headFrame.js';
 import { nicker, snort } from './feed3d.js';
 import { clamp, distToSegment, circle, emoji } from './draw.js';
+import { audio } from '../../game/audio.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip']);
@@ -164,6 +165,7 @@ export function gdry3dGame(ctx) {
     if (d < 3) return;
     last = { p, h };
     if (!h) return;
+    audio.chore('brush');
     if (tool === 'scraper' && (h.region === 'head' || h.region === 'leg')) {
       // le racloir sur la tête ou les jambes (os, peau fine) : il n'aime pas du tout
       if (ctx.time - lastOuch > 0.25) {
@@ -426,6 +428,7 @@ export function gknots3dGame(ctx) {
     const dy = p.y - last.y;
     const d = Math.hypot(dx, dy);
     if (d < 2) return;
+    audio.chore('brush');
     // (vitesse du peigne : le chemin fait depuis la dernière image comptée ; plusieurs gestes dans la même image
     // s'additionnent, sinon un seul déplacement semblait infiniment rapide)
     acc += d;

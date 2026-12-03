@@ -1,5 +1,6 @@
-// Sons du jeu, tous fabriqués par le code avec la Web Audio API (oscillateurs, bruit filtré,
-// enveloppes) : aucun fichier audio. Pensé pour un enfant sur téléphone : doux, léger, peu de nœuds.
+// Sons du jeu avec la Web Audio API : de vrais enregistrements (cris des animaux, pas, corvées, oiseaux, grillons,
+// pluie, tonnerre : src/game/audioSamples.js) et, pour le reste ou tant qu'ils ne sont pas chargés, des sons
+// fabriqués par le code (oscillateurs, bruit filtré, enveloppes). Pensé pour un enfant sur téléphone : doux, léger.
 //
 // Utilisation (import { audio } from './audio.js') :
 //   audio.ui('tap' | 'ok' | 'cancel' | 'coin' | 'levelUp' | 'toast' | 'skip' | 'fast')
@@ -7,12 +8,15 @@
 //   audio.step(surface, running)                        pas du joueur : grass / dirt / wood / stone / snow / sand / hoof
 //   audio.ambience({ weather, night, biome, indoors })   nappe continue (oiseaux, grillons, vent, pluie, orage)
 //   audio.minigame('good' | 'bad' | 'done')
+//   audio.chore('sweep' | 'brush' | 'scrub' | 'splash' | 'bucket')  bruit d'une corvée (balai, brosse, eau…)
 //   audio.thunder(delay)                                 coup de tonnerre (synchronisé avec l'éclair)
 //   audio.configure({ on, volume }) · audio.setActive(bool) · audio.stats()
 //
 // Tout est sans danger quand il n'y a pas d'AudioContext (tests en node, vieux navigateur) :
 // aucune méthode ne lève d'exception. L'AudioContext est créé au premier geste de l'enfant
 // (pointerdown / keydown / touchstart), mis en pause quand l'onglet est caché ou sur l'écran des profils.
+
+import { SampleBank } from './audioSamples.js';
 
 const WIN = typeof window !== 'undefined' ? window : null;
 const DOC = typeof document !== 'undefined' ? document : null;
@@ -46,6 +50,59 @@ const STEPS = {
   sand: { type: 'lowpass', f: 650, q: 0.7, dur: 0.1, gain: 0.17 },
   hoof: { type: 'lowpass', f: 420, q: 0.9, dur: 0.08, gain: 0.3, knock: { f: 110, gain: 0.18, dur: 0.09 } },
 };
+
+// Vrais pas : famille d'enregistrements, volume, vitesse de lecture, coupure des aigus (sable : plus sourd).
+const STEP_SAMPLES = {
+  grass: { family: 'step-grass', gain: 0.24, rate: 1.1 },
+  dirt: { family: 'step-dirt', gain: 0.28, rate: 1 },
+  sand: { family: 'step-dirt', gain: 0.24, rate: 0.85, lowpass: 1400 },
+  wood: { family: 'step-wood', gain: 0.34, rate: 1 },
+  stone: { family: 'step-wood', gain: 0.26, rate: 1.35 },
+  snow: { family: 'step-snow', gain: 0.3, rate: 1 },
+  hoof: { family: 'step-hoof', gain: 0.45, rate: 1 },
+};
+
+// Bruits des corvées : famille, volume, vitesse, intervalle minimal (s) entre deux.
+const CHORES = {
+  sweep: { family: 'broom', gain: 0.5, rate: 1, every: 0.45 },
+  brush: { family: 'brush', gain: 0.45, rate: 1, every: 0.38 },
+  scrub: { family: 'brush', gain: 0.32, rate: 1.35, every: 0.28 },
+  splash: { family: 'splash', gain: 0.45, rate: 1, every: 0.5 },
+  bucket: { family: 'bucket', gain: 0.5, rate: 1, every: 0.6 },
+};
+
+/**
+ * Le vrai cri d'une espèce selon l'humeur : { family, gain, rate } ou null (le son fabriqué prend alors la main).
+ * r : hasard dans [0, 1[ ; p : hauteur (1 = adulte, plus = bébé).
+ */
+function voiceSample(species, mood, r, p) {
+  const sad = mood === 'sad' || mood === 'sick';
+  const happy = mood === 'happy';
+  switch (species) {
+    case 'horse':
+      if (sad) return { family: 'horse-neigh', gain: 0.4, rate: 0.9 };
+      if (happy) return r < 0.7 ? { family: 'horse-nicker', gain: 0.55 } : { family: 'horse-neigh', gain: 0.42 };
+      if (r < 0.45) return { family: 'horse-nicker', gain: 0.55 };
+      return r < 0.6 ? { family: 'horse-snort', gain: 0.45 } : { family: 'horse-neigh', gain: 0.4 };
+    case 'dog':
+      return sad ? { family: 'dog-whine', gain: 0.45 } : { family: 'dog-bark', gain: 0.42 };
+    case 'cat':
+      if (sad) return { family: 'cat-sad', gain: 0.45 };
+      if (happy && r < 0.5) return { family: 'cat-purr', gain: 0.55 };
+      return { family: 'cat-meow', gain: 0.42 };
+    case 'rabbit': // presque muet : un coup de patte de temps en temps, sinon le petit reniflement fabriqué
+      return !sad && !happy && r < 0.35 ? { family: 'rabbit-thump', gain: 0.4 } : null;
+    case 'sheep':
+      return { family: 'sheep', gain: 0.42, rate: sad ? 0.9 : 1 };
+    case 'goat':
+      if (p > 1.2) return { family: 'goat-kid', gain: 0.42 };
+      return sad ? { family: 'goat-sad', gain: 0.42 } : { family: 'goat', gain: 0.42 };
+    case 'cow':
+      return { family: 'cow', gain: 0.5, rate: sad ? 0.9 : 1 };
+    default:
+      return null;
+  }
+}
 
 export class Audio {
   /**
@@ -155,6 +212,7 @@ export class Audio {
         this.ctx = new AC();
       }
       this.buildGraph();
+      this.bank.load(() => this.refreshAmbience());
     } catch {
       this.ctx = null;
       return null;
@@ -190,6 +248,7 @@ export class Audio {
       }
       this.noiseBuf = buf;
       this.noise = null;
+      this.bank = new SampleBank(c);
       c.onstatechange = () => {
         if (c.state === 'running') this.applyAmbience();
       };
@@ -349,6 +408,61 @@ export class Audio {
   }
 
   /**
+   * Joue un vrai enregistrement de la famille (une variante au hasard). o : { t, gain, rate, pan, lowpass (Hz) }.
+   * Renvoie sa durée (s), ou 0 s'il n'est pas chargé (l'appelant joue alors le son fabriqué).
+   */
+  sample(dest, family, o = {}) {
+    const c = this.ctx;
+    const buf = this.bank?.pick(family);
+    if (!c || !buf) return 0;
+    try {
+      const rate = o.rate ?? 1;
+      const src = this.track(c.createBufferSource());
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      const g = this.track(c.createGain());
+      g.gain.value = o.gain ?? 1;
+      const nodes = [src, g];
+      let last = src;
+      if (o.lowpass) {
+        const f = this.track(c.createBiquadFilter());
+        f.type = 'lowpass';
+        f.frequency.value = o.lowpass;
+        src.connect(f);
+        last = f;
+        nodes.push(f);
+      }
+      last.connect(g);
+      let out = g;
+      if (o.pan !== undefined && typeof c.createStereoPanner === 'function') {
+        const p = this.track(c.createStereoPanner());
+        p.pan.value = Math.max(-1, Math.min(1, o.pan));
+        g.connect(p);
+        out = p;
+        nodes.push(p);
+      }
+      out.connect(dest);
+      this.oneShot(src, nodes);
+      src.start(o.t ?? c.currentTime);
+      return buf.duration / rate;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Bruit d'une corvée (voir CHORES) : vrai enregistrement, sinon un frottement fabriqué. */
+  chore(kind) {
+    const c = this.ready();
+    const spec = CHORES[kind];
+    if (!c || !spec) return false;
+    if (!this.gate(`chore:${kind}`, spec.every)) return false;
+    const vary = 0.92 + ((this.clock() * 13.7) % 1) * 0.16;
+    if (this.sample(this.sfx, spec.family, { gain: spec.gain, rate: spec.rate * vary })) return true;
+    this.burst(this.sfx, { dur: 0.25, gain: 0.08, attack: 0.04, filter: { type: 'bandpass', f: 2200 * vary, q: 0.7 } });
+    return true;
+  }
+
+  /**
    * Note synthétisée. o : { type, f, curve: [[dt, f]…], dur, gain, attack, release, filter: { type, f, q },
    * vibrato: { rate, depth }, t (début), pan }.
    */
@@ -504,6 +618,9 @@ export class Audio {
     const t = c.currentTime;
     const k = running ? 1.35 : 1;
     const vary = 0.9 + ((this.clock() * 13.7) % 1) * 0.2; // chaque pas un peu différent
+    const real = STEP_SAMPLES[surface] ?? STEP_SAMPLES.grass;
+    const played = this.sample(this.sfx, real.family, { t, gain: real.gain * k * vary, rate: real.rate * (running ? 1.1 : 1) * vary, lowpass: real.lowpass });
+    if (played) return true;
     this.burst(this.sfx, { t, dur: s.dur * (running ? 0.9 : 1), gain: s.gain * k * vary, filter: { type: s.type, f: s.f * (running ? 1.25 : 1) * vary, q: s.q }, decay: 'exp' });
     if (s.knock) this.tone(this.sfx, { f: s.knock.f * vary, curve: [[s.knock.dur, s.knock.f * 0.6]], dur: s.knock.dur, gain: s.knock.gain * k, t, attack: 0.002, release: 0.03 });
     return true;
@@ -543,6 +660,12 @@ export class Audio {
     const sick = mood === 'sick';
     const g = (x) => x * v * (sick ? 0.6 : 1);
     const r = (this.clock() * 3.1) % 1;
+    const real = voiceSample(species, mood, r, p);
+    if (real) {
+      const rate = Math.pow(p, 0.6) * (real.rate ?? 1) * (0.97 + ((this.clock() * 7.9) % 1) * 0.06);
+      const dur = this.sample(d, real.family, { t, gain: g(real.gain), rate, lowpass: sick ? 1600 : undefined });
+      if (dur) return dur;
+    }
     switch (species) {
       case 'horse': {
         if (sad) { // hennissement plaintif, plus bas et plus lent
@@ -673,6 +796,7 @@ export class Audio {
       const birds = s.night ? 0 : (BIRDS[s.biome] ?? 0.6) * (BIRDS_WEATHER[s.weather] ?? 0.5) * (s.indoors ? 0.3 : 1);
       this.setLayer('birds', birds > 0.05 ? 0.5 : 0, () => this.makeBirds(c, s));
       if (this.layers.birds) this.layers.birds.density = birds;
+      if (this.layers.birds?.ig) this.layers.birds.ig.gain.value = 0.55 * birds;
       const crickets = s.night && !wet && s.weather !== 'snow' ? (CRICKETS[s.biome] ?? 0.5) * (s.indoors ? 0.3 : 1) : 0;
       this.setLayer('crickets', crickets > 0.05 ? 0.09 * crickets : 0, () => this.makeCrickets(c));
       const owls = s.night && !wet && s.weather !== 'snow' && (s.biome === 'countryside' || s.biome === 'mountain' || s.biome === 'garden') ? 1 : 0;
@@ -765,6 +889,31 @@ export class Audio {
     }
   }
 
+  /** Les vrais sons viennent d'arriver : les nappes fabriquées (oiseaux, grillons, pluie) laissent la place. */
+  refreshAmbience() {
+    for (const name of ['birds', 'crickets', 'rain', 'owl']) {
+      if (this.layers[name] && !this.layers[name].sample) this.killLayer(name);
+    }
+    if (this.amb && this.ctx?.state === 'running') this.applyAmbience();
+  }
+
+  /** Nappe d'un vrai enregistrement en boucle ; inner : volume propre de l'enregistrement. null s'il n'est pas chargé. */
+  makeLoop(c, family, inner) {
+    const buf = this.bank?.pick(family);
+    if (!buf) return null;
+    const src = this.track(c.createBufferSource());
+    src.buffer = buf;
+    src.loop = true;
+    const ig = this.track(c.createGain());
+    ig.gain.value = inner;
+    const g = this.track(c.createGain());
+    g.gain.value = 0;
+    src.connect(ig);
+    ig.connect(g);
+    src.start(c.currentTime, (this.clock() * 7.7) % buf.duration);
+    return { g, ig, sample: true, nodes: [src, ig] };
+  }
+
   makeWind(c) {
     const noise = this.noiseSource();
     const filter = this.track(c.createBiquadFilter());
@@ -788,6 +937,8 @@ export class Audio {
   }
 
   makeRain(c) {
+    const real = this.makeLoop(c, 'amb-rain', 1.3);
+    if (real) return real;
     const noise = this.noiseSource();
     const filter = this.track(c.createBiquadFilter());
     filter.type = 'bandpass';
@@ -802,6 +953,8 @@ export class Audio {
 
   /** Oiseaux : petits sifflets programmés au fil du temps (aucun nœud permanent à part le volume). */
   makeBirds(c, s) {
+    const real = s.biome === 'beach' ? null : this.makeLoop(c, 'amb-birds', 0.55);
+    if (real) return real;
     const g = this.track(c.createGain());
     g.gain.value = 0;
     const l = { g, nodes: [], density: 0.5, gull: s.biome === 'beach' };
@@ -838,6 +991,8 @@ export class Audio {
 
   /** Grillons : deux sifflets aigus continus hachés en petites impulsions (programmées, sans nœud en plus). */
   makeCrickets(c) {
+    const real = this.makeLoop(c, 'amb-crickets', 3);
+    if (real) return real;
     const g = this.track(c.createGain());
     g.gain.value = 0;
     const bugs = [[4200, 0.52, 0], [3700, 0.61, 0.3]].map(([f, period, offset]) => {
@@ -888,6 +1043,7 @@ export class Audio {
         if (this.ready()) {
           const t = c.currentTime;
           const pan = ((this.clock() * 2.7) % 1) * 1.2 - 0.6;
+          if (this.sample(l.g, 'owl', { t, gain: 0.3, pan })) return next();
           this.tone(l.g, { f: 420, curve: [[0.3, 360]], dur: 0.35, gain: 0.09, t, attack: 0.05, release: 0.15, pan, filter: { type: 'lowpass', f: 900 } });
           this.tone(l.g, { f: 400, curve: [[0.4, 330]], dur: 0.5, gain: 0.09, t: t + 0.5, attack: 0.05, release: 0.25, pan, filter: { type: 'lowpass', f: 900 } });
         }
@@ -916,6 +1072,7 @@ export class Audio {
     const t = c.currentTime + Math.max(0, delay);
     const near = delay < 0.6;
     const dest = this.ambBus;
+    if (this.sample(dest, 'thunder', { t, gain: near ? 0.95 : 0.6, rate: near ? 1 : 0.85, lowpass: near ? undefined : 900 })) return true;
     this.burst(dest, { t, dur: near ? 0.35 : 0.6, gain: near ? 0.5 : 0.25, attack: 0.02, filter: { type: 'lowpass', f: 420, q: 0.7, to: 120 }, decay: 'exp' });
     this.burst(dest, { t: t + 0.15, dur: 3.5, gain: near ? 0.5 : 0.35, attack: 0.3, filter: { type: 'lowpass', f: 210, q: 0.9, to: 55 }, decay: 'exp' });
     return true;

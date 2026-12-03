@@ -12,6 +12,7 @@ import { clamp, distToSegment } from './draw.js';
 import { groomTool, mudTexture, handModel, avatarHand, aimHand } from '../../game/care/props.js';
 import { paint } from '../../game/care/textures.js';
 import { callOut } from './farm3d.js';
+import { audio } from '../../game/audio.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip', 'neck']);
@@ -155,6 +156,7 @@ export function cowWash3dGame(ctx) {
     const d = Math.hypot(p.x - last.x, p.y - last.y);
     if (d < 2) return;
     const near = cells.filter((c) => distToSegment(place(c).x, c.y, last.x, last.y, p.x, p.y) < 26);
+    if (near.length) audio.chore('scrub');
     let extra = 0;
     if (near.some((c) => c.soap < 1)) grace = bodyPx();
     else if (near.length) {

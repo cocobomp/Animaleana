@@ -13,6 +13,7 @@ import { mudTexture } from '../../game/care/props.js';
 import { farmBrushModel } from '../../game/care/stableChores.js';
 import { pickFarm } from './farmPet3d.js';
 import { callOut } from './farm3d.js';
+import { audio } from '../../game/audio.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip', 'neck']);
@@ -131,6 +132,7 @@ export function farmBrush3dGame(ctx) {
     const withHair = -dx > d * 0.35;
     rot = lerp(rot, clamp(dx / 40, -0.5, 0.5), 0.3);
     touch = pickFarm(sc, p.x, p.y);
+    if (touch) audio.chore('brush');
     let touched = false;
     for (const q of patches) {
       if (q.dirt <= 0) continue;

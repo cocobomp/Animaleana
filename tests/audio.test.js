@@ -33,7 +33,7 @@ function fakeContext() {
     createGain: () => node(ctx, 'gain', { gain: param(1) }),
     createOscillator: () => node(ctx, 'osc', { type: 'sine', frequency: param(440) }),
     createBiquadFilter: () => node(ctx, 'filter', { type: 'lowpass', frequency: param(350), Q: param(1) }),
-    createBufferSource: () => node(ctx, 'source', { buffer: null, loop: false }),
+    createBufferSource: () => node(ctx, 'source', { buffer: null, loop: false, playbackRate: param(1) }),
     createBuffer: (channels, len) => ({ getChannelData: () => new Float32Array(len) }),
     resume() { ctx.state = 'running'; ctx.onstatechange?.(); return Promise.resolve(); },
     suspend() { ctx.state = 'suspended'; ctx.onstatechange?.(); return Promise.resolve(); },
@@ -247,5 +247,64 @@ describe('sons : avec un faux AudioContext', () => {
     const srcBefore = count(ctx, 'source');
     expect(a.thunder(0.3)).toBe(true);
     expect(count(ctx, 'source')).toBe(srcBefore + 2); // le tonnerre est un son ponctuel
+  });
+});
+
+// ---------------------------------------------------------------- vrais enregistrements
+
+describe('sons : vrais enregistrements (public/sounds)', () => {
+  const buffer = (duration) => ({ duration });
+  const withSamples = (families) => {
+    const ctx = fakeContext();
+    const a = make({ context: ctx, clock: () => 10 });
+    for (const [family, duration] of Object.entries(families)) a.bank.buffers[family] = [buffer(duration)];
+    a.configure({ on: true, volume: 0.7 });
+    a.setActive(true);
+    ctx.state = 'running';
+    return { a, ctx };
+  };
+
+  it('chaque fichier annoncé existe dans public/sounds', async () => {
+    const fs = await import('node:fs');
+    const { SAMPLE_FAMILIES } = await import('../src/game/audioSamples.js');
+    for (const [family, n] of Object.entries(SAMPLE_FAMILIES)) {
+      const names = n === 1 ? [`${family}.mp3`] : Array.from({ length: n }, (_, i) => `${family}-${i + 1}.mp3`);
+      for (const name of names) expect(fs.existsSync(`public/sounds/${name}`), name).toBe(true);
+    }
+  });
+
+  it("joue le vrai cri quand il est chargé (durée de l'enregistrement, plus lente pour un animal triste)", () => {
+    const { a, ctx } = withSamples({ cow: 1.8 });
+    const osc = count(ctx, 'osc');
+    expect(a.voice('cow', 'neutral', {})).toBeCloseTo(1.8 / (0.97 + ((10 * 7.9) % 1) * 0.06), 3);
+    expect(count(ctx, 'osc')).toBe(osc); // aucun oscillateur : c'est le fichier
+    const sad = a.voice('cow', 'sad', {});
+    expect(sad).toBeGreaterThan(1.8);
+  });
+
+  it("garde le son fabriqué tant que le fichier n'est pas là", () => {
+    const { a, ctx } = withSamples({});
+    const osc = count(ctx, 'osc');
+    expect(a.voice('horse', 'happy', {})).toBeGreaterThan(0);
+    expect(count(ctx, 'osc')).toBeGreaterThan(osc);
+  });
+
+  it('bruits des corvées : espacés, et un frottement fabriqué sans fichier', () => {
+    const { a, ctx } = withSamples({ broom: 0.7 });
+    expect(a.chore('sweep')).toBe(true);
+    expect(a.chore('sweep')).toBe(false); // trop tôt
+    expect(a.chore('brush')).toBe(true); // pas de fichier : bruit filtré
+    expect(a.chore('inconnu')).toBe(false);
+    expect(count(ctx, 'source')).toBeGreaterThan(0);
+  });
+
+  it('nappes : boucle du vrai enregistrement, et les nappes fabriquées laissent la place à son arrivée', () => {
+    const { a } = withSamples({});
+    a.ambience({ weather: 'rain', night: true, biome: 'countryside' });
+    expect(a.layers.rain.sample).toBeUndefined();
+    a.bank.buffers['amb-rain'] = [buffer(20)];
+    a.bank.buffers['amb-crickets'] = [buffer(24)];
+    a.refreshAmbience();
+    expect(a.layers.rain.sample).toBe(true);
   });
 });

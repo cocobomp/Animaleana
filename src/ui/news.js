@@ -8,8 +8,15 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval10';
+export const NEWS_ID = 'cheval11';
 export const NEWS = [
+  { icon: '🐔', key: 'hens', since: 11 }, // 🐔 le poulailler et ses œufs
+  { icon: '🐴', key: 'lead', since: 11 }, // licol, pré, poneys miniatures, amazone
+  { icon: '🧑‍🏫', key: 'lessons', since: 11 }, // cours d'équitation, 🎥 vues à cheval
+  { icon: '❄️', key: 'seasons', since: 11 }, // jours courts en hiver, givre, neige
+  { icon: '🩺', key: 'vet3d', since: 11 }, // examen vétérinaire en 3D
+  { icon: '🌳', key: 'family', since: 11 }, // carnet de famille, 🎪 portes ouvertes
+  { icon: '🤝', key: 'sell', since: 11 }, // vendre un animal
   { icon: '🪙', key: 'money', since: 10 }, // 🐷 la tirelire, le « Bravo » qui rapporte, les défis du jour et le coffre
   { icon: '👆', key: 'wishTap', since: 9 },
   { icon: '🏇', key: 'rideCard', since: 9 },

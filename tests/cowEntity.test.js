@@ -75,6 +75,9 @@ function family(breed, { calfAt = [2.2, 1.4], calfDays = 3 } = {}) {
   ek.root.position.set(PEN.x + calfAt[0], 0, PEN.z + calfAt[1]);
   ek.state = 'idle';
   ek.timer = 0.1;
+  // (suite reprise après la construction des modèles : leurs matières et maillages tirent des uuid avec Math.random —
+  // une couche de poil de plus ne doit pas changer le tirage des gestes)
+  seed(4243);
   return { mom, kid, em, ek };
 }
 

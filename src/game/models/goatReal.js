@@ -27,6 +27,7 @@ import { goatBuild, goatUdderFill, udderScale } from '../../sim/goatLook.js';
 import { makeGoatUniforms, setGoatCoat, goatMaterial } from './goatCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
+import { vertexOcclusion } from './ruminantLook.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
 import {
@@ -246,7 +247,7 @@ export function realGoatBase(gltf) {
   const natural = { ...NATURAL_SPEED, ...(ext.naturalSpeeds ?? {}) };
   const base = {
     names, index, parent, heads, rotW, nb,
-    prim: { pos, nrm, dPos, dNrm, si, sw, uv, mask, part, trunk, ear, index: idx, lodIndex, count: n, material: master.material, domBone },
+    prim: { pos, nrm, dPos, dNrm, si, sw, uv, mask, part, trunk, ear, index: idx, lodIndex, count: n, material: master.material, domBone, occ: vertexOcclusion(g, n) },
     clips: cleanClips(gltf.animations),
     natural,
     legChains,
@@ -321,6 +322,7 @@ function shapeFor(base, B) {
     goatMask: new THREE.BufferAttribute(P.mask, 4),
     goatPart: new THREE.BufferAttribute(P.part, 4),
     goatEar: new THREE.BufferAttribute(P.ear, 1),
+    ruOcc: new THREE.BufferAttribute(P.occ, 2),
   };
   const morphP = new THREE.BufferAttribute(P.dPos, 3);
   const morphN = new THREE.BufferAttribute(P.dNrm, 3);

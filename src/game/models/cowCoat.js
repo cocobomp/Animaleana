@@ -18,7 +18,11 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
+
+// (modelé commun des ruminants : occlusion cuite, lumière enveloppante, liseré, mufle humide — ruminantLook.js)
+const COW_LOOK = ruminantLookUniforms('cow');
 
 export const COW_PATTERNS = { solid: 0, pie: 1, hereford: 2 };
 
@@ -299,7 +303,15 @@ const COLOR_F = /* glsl */ `
   // taureau « marbrée de bleu », flancs gris sales)
   col = min(col * d * mix(vec3(1.0), vec3(1.05, 1.0, 0.9), clamp((1.0 - d) * 4.0, 0.0, 1.0) * light), vec3(1.0));
   diffuseColor.rgb = mix(col, c0, keep);
-}`;
+  // (modelé, ruminantLook.js : mufle et bouche humides, cornes et onglons satinés, pas de liseré sur la peau nue)
+  float nose = skin * head * (1.0 - ear) * smoothstep(cHead.z - 0.14, cHead.z - 0.05, p.z);
+  ruWet = max(nose, keep * head * 0.6);
+  ruHorn = horn;
+  ruHoof = hoof * (1.0 - horn);
+  ruBare = max(max(nose, udder), max(horn, ruHoof));
+  // (poil foncé : lustré, le ciel s'y reflète un peu — il était noir mat, comme du feutre)
+  ruGloss = (1.0 - smoothstep(0.03, 0.3, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - keep);
+}`
 
 // Après la carte de normales de la matière : face claire du taureau adoucie, relief des mèches du poil long (dérivées
 // d'écran).
@@ -357,8 +369,9 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
+    addRuminantLook(sh, COW_LOOK);
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v4';
+  mat.customProgramCacheKey = () => 'cow-coat-v5';
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

@@ -17,6 +17,7 @@ export function familyRecord(a) {
     parents: validParents(a.parents),
     look: {
       coat: look.coat, secondary: look.secondary, pattern: look.pattern, seed: look.seed, colorName: look.colorName,
+      breed: look.breed, // (le gabarit d'un croisé : la race de son parent principal)
     },
   };
 }

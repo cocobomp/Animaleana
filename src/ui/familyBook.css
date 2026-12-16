@@ -1,0 +1,55 @@
+/* 🌳 Carnet de famille (src/ui/familyBook.js) : un arbre de cartes, grands-parents en haut, l'animal au milieu. */
+.fam-tree { display: flex; flex-direction: column; align-items: stretch; animation: fam-in var(--dur-enter) var(--ease-out); }
+.fam-tree.turn-1 { animation-name: fam-in-b; } /* (autre nom : l'animation se rejoue à chaque animal) */
+@keyframes fam-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes fam-in-b { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.fam-gen { margin: 10px 0 4px; font-size: var(--fs-sm); color: var(--muted); text-align: center; }
+.fam-row { display: flex; gap: 8px; justify-content: center; position: relative; }
+.fam-pair { display: flex; gap: 6px; flex: 1 1 0; min-width: 0; position: relative; padding-bottom: 14px; }
+/* Les traits de l'arbre : chaque paire se rejoint vers son enfant, en bas. */
+.fam-pair::after, .fam-parents::after {
+  content: ''; position: absolute; left: 25%; right: 25%; bottom: 4px; height: 10px;
+  border: 3px solid #b9a77f; border-top: none; border-radius: 0 0 10px 10px;
+}
+.fam-parents { padding-bottom: 16px; }
+.fam-parents > .fam-card { flex: 0 1 46%; }
+
+.fam-card {
+  flex: 1 1 0; min-width: 0; min-height: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 4px 8px; border-radius: var(--r-md); background: var(--surface); border: 2px solid var(--line);
+  box-shadow: var(--sh-1); text-align: center; font: inherit; color: inherit;
+  transition: transform var(--dur-micro) var(--ease-spring), box-shadow var(--dur-micro) var(--ease-out);
+}
+button.fam-card { cursor: pointer; }
+button.fam-card:active { transform: scale(0.94); }
+@media (hover: hover) { button.fam-card:hover { transform: translateY(-2px); box-shadow: var(--sh-2); } }
+.fam-card .fam-pic { width: 96px; max-width: 100%; height: 72px; border-radius: 12px; --thumb-bg: #e3eedc; }
+.fam-card span.card-emoji.fam-pic { font-size: 2.6rem; line-height: 72px; width: auto; }
+.fam-role { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
+.fam-name { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.fam-breed, .fam-gone { font-size: var(--fs-xs); color: var(--muted); line-height: 1.2; }
+.fam-card.gone { background: #f1eef7; border-color: #d9d0ea; }
+.fam-card.gone .fam-pic { filter: saturate(0.6); }
+.fam-card.unknown { border-style: dashed; background: var(--surface-2); box-shadow: none; justify-content: center; }
+.fam-pic-ph { position: relative; font-size: 2.2rem; filter: grayscale(1) opacity(0.45); line-height: 1.2; }
+.fam-q { position: absolute; right: -10px; top: -4px; font-size: 1.2rem; color: #6d5c35; filter: none; }
+
+.fam-self-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 2px; }
+.fam-card.fam-self { flex: none; width: min(220px, 80%); border-color: var(--primary); border-width: 3px; padding: 8px; cursor: default; }
+.fam-card.fam-self .fam-pic { width: 160px; height: 120px; }
+.fam-card.fam-self .fam-name { font-size: var(--fs-lg); }
+button.fam-card.fam-self:active, button.fam-card.fam-self:hover { transform: none; }
+.fam-sheet { min-height: 48px; }
+.fam-bought { text-align: center; max-width: 34ch; }
+
+.fam-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scroll-snap-type: x proximity; }
+.fam-strip > .fam-card { flex: 0 0 116px; scroll-snap-align: start; }
+
+.fam-list-card { min-height: 72px; }
+.fam-go { margin-left: auto; font-size: 1.6rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fam-tree, .fam-tree.turn-1 { animation: none; }
+  .fam-card { transition: none; }
+}

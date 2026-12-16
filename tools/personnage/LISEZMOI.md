@@ -22,19 +22,19 @@ WORK=<travail> GT=<dossier avec node_modules de @gltf-transform/core, extensions
 1. **`retarget.py`** : le corps d'origine (adulte de 1,78 m, bras en T) est remis aux proportions du jeu. Chaque os
    reçoit une transformation (déplacement, rotation de son axe, longueur, épaisseur) ; les sommets suivent par
    skinning linéaire ; le squelette prend sa nouvelle position de repos. Cibles : hanches à 0,82 m (écart 0,095),
-   cuisse 0,40, tibia 0,36, épaules à 1,30 m (écart 0,165), bras 0,27, avant-bras 0,225 jusqu'au poignet, main à
-   0,78, pied à 0,85 ; épaisseurs de 0,86 à 0,92 (corps d'enfant). Bras le long du corps, paumes vers les cuisses.
+   cuisse 0,40, tibia 0,36, épaules à 1,30 m (écart 0,18), bras 0,27, avant-bras 0,225 jusqu'au poignet, main à
+   0,78, pied à 0,85 ; épaisseurs de 0,9 à 1,02 (hanches d'enfant, membres un peu plus fins). Bras le long du corps, paumes vers les cuisses.
 2. **`clothes.py`** : coupes horizontales (col 1,365 m, manches 1,17, bas du tee-shirt 0,93, bas du pantalon 0,115) ;
    matières par face (peau, haut, bas) selon la hauteur et les poids des bras et des jambes ; tête et haut du cou
    retirés (coupe à 1,425 m) ; coutures décousues ; habits lissés, buste et fesses aplatis (silhouette d'enfant),
-   gonflés au-dessus de la peau (tee-shirt 11 mm, pantalon 7 mm) et ourlets repliés vers l'intérieur ; pieds remplacés
+   gonflés au-dessus de la peau (tee-shirt 16 mm, pantalon 9 mm) et ourlets repliés vers l'intérieur ; pieds remplacés
    par des bottines (enveloppe du pied subdivisée et arrondie, semelle à part, poids des sommets voisins).
 3. **`export.py`** : la couleur de la peau devient une texture de **détail** neutre (ongles, jointures, plis, moyenne
    0,8) que le jeu multiplie par la couleur choisie ; normales d'origine gardées ; version allégée `BodyLow` (décimée à
    30 %) ; export GLB avec le squelette.
 4. **`pack.mjs`** : textures WebP 1024 (détail et normales de la peau seulement), compression meshopt.
 
-Résultat : `Body` ≈ 15,6 k triangles (de près, qualité haute), `BodyLow` ≈ 5 k (au-delà de 9 m, et toujours en
+Résultat : `Body` ≈ 15,5 k triangles (de près, qualité haute), `BodyLow` ≈ 5 k (au-delà de 9 m, et toujours en
 qualité basse sur téléphone) ; ≈ 325 Ko.
 
 ## Dans le jeu (`avatarBody.js`)

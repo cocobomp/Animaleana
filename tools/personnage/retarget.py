@@ -14,16 +14,17 @@ TRUNK_SHIFT = Vector((0.0, -0.03, -0.124))
 HIP = (0.095, 0.0, 0.82)
 KNEE_Z = 0.42
 ANKLE_Z = 0.06
-SHOULDER = (0.165, 0.0, 1.30)
+SHOULDER = (0.18, 0.0, 1.30)
 UPPER = 0.27
 FORE = 0.225  # coude → poignet (le jeu met le milieu de la paume à 0,265 du coude)
 HAND_SCALE = 0.78
 FOOT_SCALE = 0.85
 
-# Épaisseurs (perpendiculaires à l'os) : un corps d'enfant, plus fin que le modèle d'origine.
+# Épaisseurs (perpendiculaires à l'os) : hanches plus étroites (enfant), buste un peu plus large (le lissage des
+# habits l'amincit), membres un peu plus fins.
 GIRTH = {
-    'pelvis': 0.86, 'spine_01': 0.9, 'spine_02': 0.9, 'spine_03': 0.9,
-    'upperarm': 0.88, 'lowerarm': 0.88, 'thigh': 0.88, 'calf': 0.88, 'neck_01': 0.92,
+    'pelvis': 0.9, 'spine_01': 1.0, 'spine_02': 1.02, 'spine_03': 1.02,
+    'upperarm': 0.96, 'lowerarm': 0.96, 'thigh': 0.95, 'calf': 0.95, 'neck_01': 0.95,
 }
 
 DOWN = Vector((0.0, 0.0, -1.0))

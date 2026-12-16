@@ -186,11 +186,12 @@ describe('modèle 3D', () => {
       expect(md.uniforms.cCutLeg.value, st).toBe(0);
     }
     md.dispose();
-    // (les autres chiens n'ont pas de bouclettes serrées, ni de truffe peinte)
+    // (les autres chiens n'ont pas de bouclettes serrées ; leur truffe peinte est noire ou brune, pas celle du lagotto)
     for (const b of ['labradoodle', 'caniche', 'golden', 'toller']) {
       const m = dog(b);
       expect(m.uniforms.cCurl.value.z, b).toBe(0);
-      expect(m.uniforms.cNose.value.w, b).toBe(0);
+      expect(m.uniforms.cNose.value.w, b).toBeGreaterThan(0.01);
+      expect(m.uniforms.cNoseC.value.getHex(), b).not.toBe(dog('lagotto', 0).uniforms.cNoseC.value.getHex());
       m.dispose();
     }
     // truffe brune peinte au bord net dans la barbe (celle de la texture faisait une tache grise floue), plus claire

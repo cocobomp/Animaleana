@@ -22,6 +22,7 @@ import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } 
 import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { paintNose } from './dogNose.js';
+import { measureFeet } from './dogFeet.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -461,6 +462,12 @@ export function realDogBase(gltf, kind) {
     };
   }
   base.landUniforms = makeLandUniforms(land);
+  // (doigts et griffes peints : pieds lisses du jack seulement)
+  const feet = kind === 'jack' ? measureFeet(heads, index, coat.pos) : null;
+  if (feet) {
+    base.landUniforms.cFeet.value = feet;
+    base.landUniforms.cFeetK.value = 1;
+  }
   loadDogRelief(base.landUniforms, kind);
   // Les textures du GLB sont partagées par tous les chiens : jamais libérées avec l'un d'eux.
   for (const p of Object.values(prims)) if (p.material.map) p.material.map.userData.shared = true;

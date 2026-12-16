@@ -137,6 +137,10 @@ window.planche = {
         const hp = md.head.getWorldPosition(new THREE.Vector3());
         tgt.copy(hp).add(new THREE.Vector3(0, 0.02 * s, 0.06 * s));
         camera.position.copy(tgt).add(new THREE.Vector3(0.28 * s, 0.06 * s, 0.42 * s).multiplyScalar(c.zoom ?? 1));
+      } else if (view === 'paws') {
+        // (pieds avant de trois quarts, de près : doigts, griffes, coussinets)
+        tgt.set(0, 0.05 * s, 0.14 * s);
+        camera.position.copy(tgt).add(new THREE.Vector3(0.3 * s, 0.12 * s, 0.4 * s).multiplyScalar(c.zoom ?? 1));
       } else if (view === 'face') {
         // (face de trois quarts : yeux, truffe et babines dans le cadre)
         const hp = md.head.getWorldPosition(new THREE.Vector3());

@@ -392,6 +392,10 @@ export function makeLandUniforms(L) {
     // Carte de relief du poil du modèle (tools/chien/relief.mjs : R hauteur, G creux), chargée après coup (null : à
     // plat).
     cRelief: { value: null },
+    // Pieds au repos (dogFeet.js : centre de côté, os des doigts en long, demi-largeur, avancée) et 1 s'il faut y
+    // peindre doigts et griffes (pieds lisses du jack).
+    cFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
+    cFeetK: { value: 0 },
   };
 }
 
@@ -563,6 +567,8 @@ uniform vec4 cKeepUv[${MAX_UV}];
 uniform vec4 cKeepOpt;
 uniform sampler2D cDetail;
 uniform sampler2D cRelief;
+uniform vec4 cFeet[4];
+uniform float cFeetK;
 uniform vec4 cReliefK;
 varying vec3 vCmpPos;
 varying vec4 vCmpPart;
@@ -721,6 +727,27 @@ vec4 cmpNose(vec3 p) {
   }
   float grain = 1.0 - smoothstep(0.25, 0.75, f1);
   return vec4(nm, nost, grain, 0.0);
+}
+// Doigts peints (pieds lisses du jack) : (sillon entre deux doigts 0 → 1, griffe 0 → 1) au point de repos p.
+vec2 cmpToes(vec3 p) {
+  vec2 r = vec2(0.0);
+  if (cFeetK <= 0.0 || p.y > 0.032) return r;
+  for (int i = 0; i < 4; i++) {
+    vec4 f = cFeet[i];
+    float u = (p.x - f.x) / max(f.z, 1e-4);
+    float dz = p.z - f.y;
+    if (abs(u) > 1.1 || dz < -0.6 * f.w || dz > f.w + 0.004) continue;
+    // (doigts sur l'avant du pied : du milieu du pied jusqu'au bout, effacés en montant)
+    float front = smoothstep(0.1 * f.w, 0.6 * f.w, dz) * (1.0 - smoothstep(0.006, 0.02, p.y));
+    float g = 0.0;
+    for (int k = -1; k <= 1; k++) g = max(g, 1.0 - smoothstep(0.0, 0.1, abs(u - 0.48 * float(k))));
+    r.x = max(r.x, g * front * (1.0 - smoothstep(0.82, 1.0, abs(u))));
+    // griffes : au bout de chaque doigt, juste au-dessus du sol
+    float c = 0.0;
+    for (int k = 0; k < 4; k++) c = max(c, 1.0 - smoothstep(0.03, 0.1, abs(u - (-0.72 + 0.48 * float(k)))));
+    r.y = max(r.y, c * smoothstep(0.65 * f.w, 0.85 * f.w, dz) * (1.0 - smoothstep(0.005, 0.011, p.y)));
+  }
+  return r;
 }
 vec3 cmpHsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -941,6 +968,8 @@ float cmpEyeK = 0.0;
 float cmpCatch = 0.0;
 // (truffe peinte : humide, sauf les narines)
 float cmpNoseK = 0.0;
+// (griffe peinte : lisse et brillante)
+float cmpToeK = 0.0;
 // (bouclettes serrées : calculées une fois, pour la couleur et pour le relief)
 float cmpCurlZ = 0.0;
 vec3 cmpCurlG = vec3(0.0);
@@ -1092,6 +1121,13 @@ if (cOn > 0.5) {
   float tng = smoothstep(0.3, 0.7, vCmpTongue);
   nc = mix(nc, vec3(0.6, 0.16, 0.19) * (0.85 + 0.3 * smoothstep(0.1, 0.5, lum0)), tng);
   diffuseColor.rgb = mix(nc, c0, clamp(keep, 0.0, 1.0) * (1.0 - tng * step(0.5, cKeepOpt.z)));
+  // Doigts et griffes peints (pieds lisses du jack) : sillons ombrés, griffes corne sombre.
+  if (cFeetK > 0.0) {
+    vec2 toe = cmpToes(vCmpPos);
+    diffuseColor.rgb *= 1.0 - 0.32 * toe.x;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.038, 0.035), toe.y);
+    cmpToeK = toe.y;
+  }
   // Truffe peinte (lagotto) : dans la barbe poussée autour d'elle, la truffe de la texture, prise au seuil de luminance
   // sur des texels flous, faisait une tache grise étalée sans contour, et la lèvre sombre une bavure dessous. Une
   // truffe brune au bord net (adouci d'un pixel), deux narines plus sombres en avant.
@@ -1426,9 +1462,9 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpToeK);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v9';
+  mat.customProgramCacheKey = () => 'dog-coat-v10';
   return mat;
 }

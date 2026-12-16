@@ -297,23 +297,21 @@ for flex in [P.get('sit_flex', 0.75)]:
     # peu, comme les doigts fléchis d'un chat assis), hanches inchangées. (Relever le jarret seul en inclinant le
     # métatarse remontait le grasset : cuisse froissée ; rechercher de nouveau la hauteur des hanches faisait passer
     # le genou de l'autre côté : cuisse déchirée.)
+    # (sit_sink : enfoncement permis du jarret ; sit_toe_max : rotation des doigts au plus. Le jarret enfoncé de 3 mm,
+    # le jeu posait le chaton dessus : pieds avant des longues pattes du siamois sous le sol, dos basculé à 5°.)
     zl = K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hind_low)
-    if zl < -0.0015:
+    if zl < -P.get('sit_sink', 0.0):
         hpaw = paws['HL'] + paws['HR']
-        SIT_HOCK = -zl
-        for _ in range(3):
-            lo_t, hi_t = 0.0, 0.9
-            for _ in range(10):
-                SIT_TOE = (lo_t + hi_t) / 2
-                if K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hpaw) > 0.0005:
-                    lo_t = SIT_TOE
-                else:
-                    hi_t = SIT_TOE
-            SIT_TOE = hi_t
-            zl = K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hind_low)
-            if zl > -0.0015:
-                break
-            SIT_HOCK += -zl
+        SIT_HOCK = -zl - P.get('sit_sink', 0.0)
+        lo_t, hi_t = 0.0, P.get('sit_toe_max', 0.9)
+        for _ in range(10):
+            SIT_TOE = (lo_t + hi_t) / 2
+            if K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hpaw) > 0.0005:
+                lo_t = SIT_TOE
+            else:
+                hi_t = SIT_TOE
+        SIT_TOE = hi_t
+        zl = K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hind_low)
     print('SIT métatarse relevé', round(SIT_HOCK, 4), 'doigts', round(SIT_TOE, 3), 'bas de la patte arrière', round(zl, 4))
     report['sitHock'] = [round(SIT_HOCK, 4), round(SIT_TOE, 3)]
     ang = sit_angle(sit_gp(hf, flex=flex, tuck=tuck))

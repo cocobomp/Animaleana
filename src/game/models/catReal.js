@@ -59,6 +59,10 @@ const _q3 = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _rt = V();
 const _rs = V();
+// Yeux agrandis (gabarit eyeSize, deformCat) : recul du globe dans l'orbite (part de ce que gagne son rayon : à 1,
+// l'avant du globe reste en place) et rayon d'ouverture de la peau autour (en rayons du globe).
+const EYE_SINK = 1.0;
+const EYE_OPEN_R = 2.8;
 
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
 
@@ -827,6 +831,44 @@ export function deformCat(base, B) {
       }
     }
   }
+  // 5b. Yeux plus grands (chaton : les globes de FainoDS faisaient 0,14 de la largeur de la tête, deux fois moins que
+  //     l'adulte — un chaton les a plus grands) : chaque globe grandit autour de son centre, reculé dans l'orbite
+  //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
+  //     centre jusqu'au bord du globe agrandi, en fondu jusqu'à EYE_OPEN_R rayons (l'orbite s'ouvre sans plisser la
+  //     face).
+  if (B.eyeSize && B.eyeSize !== 1 && ne) {
+    const k = B.eyeSize;
+    const HJ = H[headI];
+    for (let s = 0; s < 2; s++) {
+      const C = EC[s].clone();
+      const r = base.eyes[s].r * B.head;
+      const g = C.clone().sub(HJ);
+      g.y *= 0.3;
+      g.normalize();
+      const C2 = C.clone().addScaledVector(g, -(k - 1) * r * EYE_SINK);
+      const other = EC[1 - s];
+      for (let j = n + nbn; j < n + nbn + ne; j++) {
+        get(j, p);
+        if (p.distanceToSquared(C) > p.distanceToSquared(other)) continue;
+        p.sub(C).multiplyScalar(k).add(C2);
+        set(j, p);
+      }
+      // (bord de l'orbite au rayon du globe agrandi et reculé, vu au plan de l'ancien bord : la peau poussée plus loin
+      // laissait voir le fond noir du globe autour de l'iris)
+      const open = (Math.sqrt(k * k - ((k - 1) * EYE_SINK) ** 2) - 1) * r;
+      const R2 = EYE_OPEN_R * r;
+      for (let i = 0; i < n; i++) {
+        if (!(wHead(i) > 0)) continue;
+        get(i, p);
+        d.copy(p).sub(C);
+        const dd = d.length();
+        if (!(dd < R2) || dd < 1e-6) continue;
+        p.addScaledVector(d, (open * (1 - smooth(0.9 * r, R2, dd)) * wHead(i)) / dd);
+        set(i, p);
+      }
+      EC[s].copy(C2);
+    }
+  }
   // 6. Oreilles : taille et largeur (autour de leur base), écartées (rotation vers l'extérieur), bout arrondi, puis
   //    pliées vers l'avant (scottish : la partie au-delà du pli se rabat sur le crâne).
   for (let s = 0; s < 2; s++) {
@@ -1213,7 +1255,7 @@ function lidGeometry(base, D, B, bone0) {
       for (let u = 0; u <= NU; u++) {
         const ps = -PSI + (2 * PSI * u) / NU;
         const dir = V(Math.sin(ps), Math.cos(ps) * Math.cos(ph), Math.cos(ps) * Math.sin(ph)).applyQuaternion(q);
-        const P = C.clone().addScaledVector(dir, e0.r * B.head * k);
+        const P = C.clone().addScaledVector(dir, e0.r * B.head * (B.eyeSize ?? 1) * k);
         const R0 = e0.c.clone().addScaledVector(dir, e0.r * k);
         pos.push(P.x, P.y, P.z);
         rest.push(R0.x, R0.y, R0.z);
@@ -2218,6 +2260,8 @@ const AX = V(1, 0, 0); // (tourner autour de x du chat, positif : vers le bas po
 const AXIS_Y = V(0, 1, 0);
 const AZ = V(0, 0, 1);
 const _ax = V();
+const _qFet0 = new THREE.Quaternion();
+const _qFetP = new THREE.Quaternion();
 const _q2v = V();
 
 /**
@@ -3223,6 +3267,11 @@ class RealCatAnim {
     // persan) : chaque patte avant descend d'abord vers le sol, tendue ou ramenée sous le poitrail à l'épaule et au
     // coude (au plus 0,3 rad) ; le corps ne bascule que pour le reste. Basculé de toute la hauteur, le dos assis
     // tombait à 24° (siamois), 28° (abyssin), 26° (persan) contre 34° pour l'européen : un chat accroupi, pas assis.
+    // Pieds arrière en l'air (pattes courtes du persan, du british : la croupe porte le chat) : ramenés à la hauteur de
+    // la croupe posée, au grasset.
+    let bodyLow = Infinity;
+    for (const pt of this.bodyPts) bodyLow = Math.min(bodyLow, this.skinY(pt) + this.bodyAllow);
+    if (Number.isFinite(bodyLow)) for (let l = 2; l < 4; l++) this.reachSitHind(md.legs[l], bodyLow);
     lowRest();
     const rest = o.y;
     for (let l = 0; l < 2; l++) this.reachSit(md.legs[l], rest);
@@ -3245,47 +3294,127 @@ class RealCatAnim {
   }
 
   /**
-   * Patte avant d'un chat assis amenée vers la hauteur y (repère du chat) : petit tour à l'épaule et au coude, de norme
-   * minimale pour descendre la sole la plus basse (le pied avance ou recule un peu : la patte se redresse sous l'épaule),
-   * borné à lim rad chacun. Seulement vers le bas : un pied sous le sol est laissé à la bascule du corps. (Replier de
-   * même les postérieurs longs pour poser la croupe ne tenait pas : la peau de la cuisse suit la patte, et les quatre
-   * pieds finissaient en l'air.)
+   * Patte avant d'un chat assis amenée vers la hauteur y (repère du chat) : petit tour à l'épaule et au coude qui
+   * descend la sole la plus basse sans avancer ni reculer le pied (pas 2 × 2 sur la hauteur et l'avancée, comme
+   * seatPlanted), borné à lim rad chacun ; le métacarpe garde son orientation d'avant la retouche (sole à plat).
+   * Seulement vers le bas : un pied sous le sol est laissé à la bascule du corps. (Avant, un pas sur la seule hauteur
+   * avançait les doigts du chaton de 4 cm et cassait le poignet : antérieurs arc-boutés comme un chien. Replier de même
+   * les postérieurs longs pour poser la croupe ne tenait pas : la peau de la cuisse suit la patte, et les quatre pieds
+   * finissaient en l'air.)
    */
   reachSit(leg, y, lim = 0.3) {
     if (!leg?.pivot || !leg.knee) return;
     const l = leg.index;
+    const n = this.solePts[l].length;
+    let k0 = 0;
     const low = () => {
       let s = Infinity;
-      for (let k = 0; k < this.solePts[l].length; k++) s = Math.min(s, this.solePt(l, k, _v).y);
+      for (let k = 0; k < n; k++) {
+        const sy = this.solePt(l, k, _v).y;
+        if (sy < s) {
+          s = sy;
+          k0 = k;
+        }
+      }
       return s;
     };
+    const fet = leg.fetlock;
+    if (fet) fet.getWorldQuaternion(_qFet0);
+    const keep = () => {
+      leg.pivot.updateMatrixWorld(true);
+      if (!fet) return;
+      fet.parent.getWorldQuaternion(_qFetP).invert();
+      fet.quaternion.copy(_qFetP.multiply(_qFet0));
+      fet.updateMatrixWorld(true);
+    };
+    const t0 = V();
+    const t1 = V();
     const e = 0.02;
     let A = 0;
     let B = 0;
-    for (let it = 0; it < 3; it++) {
-      const s0 = low();
-      const dy = y - s0;
+    low();
+    const kc = k0;
+    for (let it = 0; it < 4; it++) {
+      const dy = y - low();
       if (!(dy < -0.001)) break;
+      this.solePt(l, kc, t0);
       this.turn(leg.pivot, AX, e);
-      leg.pivot.updateMatrixWorld(true);
-      const j1 = (low() - s0) / e;
+      keep();
+      this.solePt(l, kc, t1);
+      const j1y = (t1.y - t0.y) / e;
+      const j1z = (t1.z - t0.z) / e;
       this.turn(leg.pivot, AX, -e);
       this.turn(leg.knee, AX, e);
-      leg.pivot.updateMatrixWorld(true);
-      const j2 = (low() - s0) / e;
+      keep();
+      this.solePt(l, kc, t1);
+      const j2y = (t1.y - t0.y) / e;
+      const j2z = (t1.z - t0.z) / e;
       this.turn(leg.knee, AX, -e);
-      const n2 = j1 * j1 + j2 * j2;
-      if (!(n2 > 1e-6)) {
-        leg.pivot.updateMatrixWorld(true);
-        break;
+      keep();
+      const det = j1y * j2z - j2y * j1z;
+      let a;
+      let b;
+      if (Math.abs(det) > 1e-6) {
+        a = (dy * j2z) / det;
+        b = (-dy * j1z) / det;
+      } else {
+        const n2 = j1y * j1y + j2y * j2y;
+        if (!(n2 > 1e-6)) break;
+        a = (j1y * dy) / n2;
+        b = (j2y * dy) / n2;
       }
-      const a = clamp((j1 * dy) / n2, -lim - A, lim - A);
-      const b = clamp((j2 * dy) / n2, -lim - B, lim - B);
+      a = clamp(a, -lim - A, lim - A);
+      b = clamp(b, -lim - B, lim - B);
       A += a;
       B += b;
       this.turn(leg.pivot, AX, a);
       this.turn(leg.knee, AX, b);
-      leg.pivot.updateMatrixWorld(true);
+      keep();
+    }
+  }
+
+  /**
+   * Patte arrière d'un chat assis amenée vers la hauteur y : la jambe tourne au grasset (pas la cuisse : sa peau suit
+   * la croupe posée) et le métatarse garde son orientation (couché à plat sur le sol). Pattes courtes du persan, du
+   * british, du maine coon : la croupe posée, les pieds arrière flottaient de 1 à 3 cm.
+   */
+  reachSitHind(leg, y, lim = 0.7) {
+    if (!leg?.knee) return;
+    const l = leg.index;
+    const n = this.solePts[l].length;
+    const low = () => {
+      let s = Infinity;
+      for (let k = 0; k < n; k++) s = Math.min(s, this.solePt(l, k, _v).y);
+      return s;
+    };
+    const fet = leg.fetlock;
+    if (fet) fet.getWorldQuaternion(_qFet0);
+    const keep = () => {
+      leg.knee.updateMatrixWorld(true);
+      if (!fet) return;
+      fet.parent.getWorldQuaternion(_qFetP).invert();
+      fet.quaternion.copy(_qFetP.multiply(_qFet0));
+      fet.updateMatrixWorld(true);
+    };
+    const e = 0.02;
+    let B = 0;
+    // (pas de Newton bornés à 0,15 rad, dans les deux sens une fois engagé : la sole la plus basse change de point en
+    // tournant et un grand pas passait sous le sol ou repartait vers le haut)
+    for (let it = 0; it < 8; it++) {
+      const s0 = low();
+      const dy = y - s0;
+      if (!(Math.abs(dy) > 0.001) || (dy > 0 && B === 0)) break;
+      this.turn(leg.knee, AX, e);
+      keep();
+      const j = (low() - s0) / e;
+      this.turn(leg.knee, AX, -e);
+      keep();
+      if (!(Math.abs(j) > 1e-3)) break;
+      const b = clamp(clamp(dy / j, -0.15, 0.15), -lim - B, lim - B);
+      if (!(Math.abs(b) > 1e-4)) break;
+      B += b;
+      this.turn(leg.knee, AX, b);
+      keep();
     }
   }
 

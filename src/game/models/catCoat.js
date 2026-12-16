@@ -20,6 +20,13 @@
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
 
+// Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
+const KITTEN_PUPIL = 0.3;
+// Truffe (sphère de la truffe, en rayons) : masque plein jusqu'à [0], nul à [1] ; rose de la texture oublié jusqu'à [2].
+const NOSE_MASK = ['0.45', '0.85', '1.3'];
+// Demi-angle de l'iris peint du chaton (rad, depuis l'axe du regard).
+const KITTEN_IRIS = 1.2;
+
 const MAX_KEEP = 4;
 
 export const CAT_PATTERN_ID = { solid: 0, tabby: 1, classic: 2, rosettes: 3, ticked: 4, points: 5, tricolor: 6, tortie: 7, bicolor: 8 };
@@ -133,7 +140,9 @@ export function makeCatLandUniforms(L) {
     // iris peint (chaton : yeux noirs dans sa texture) : actif, rayon du globe, demi-angle de l'iris, largeur de la pupille
     // (iris jusqu'au bord de l'œil ouvert, comme chez le chaton : à 0,86 rad, le globe peint en noir se voyait tout autour
     // de l'iris — un cercle sombre, épais chez le chaton persan aux yeux grands ouverts)
-    cIris: { value: new THREE.Vector4(L.paintIris ? 1 : 0, L.eyeR ?? 0.008, 1.02, 0.14) },
+    // (pupille : 0,14 rad la réduisait à un point au fond du grand iris — regard vide ; celle d'un chaton est large)
+    // (1,2 rad : les yeux agrandis du chaton, l'orbite ouverte, montrent le globe plus loin du centre que 1,02 rad)
+    cIris: { value: new THREE.Vector4(L.paintIris ? 1 : 0, L.eyeR ?? 0.008, KITTEN_IRIS, KITTEN_PUPIL) },
     // décalage de texture du dessous de chaque œil vers la joue (x > midX, puis l'autre) : relief prêté sous l'œil
     cEyeUv: { value: new THREE.Vector4(...(L.eyeUv ?? [0, 0, 0, 0])) },
   };
@@ -483,6 +492,9 @@ vec3 catCoat(vec3 p, vec4 part) {
 }`;
 
 const COLOR_F = /* glsl */ `
+const float NOSE_IN = ${NOSE_MASK[0]};
+const float NOSE_OUT = ${NOSE_MASK[1]};
+const float NOSE_PINK = ${NOSE_MASK[2]};
 if (cOn > 0.5) {
   vec3 c0 = diffuseColor.rgb;
   vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
@@ -490,20 +502,33 @@ if (cOn > 0.5) {
   vec3 hsv = cmpHsv(pow(clamp(c0, 0.0, 1.0), vec3(0.4545)));
   float keep = 1.0 - cRole;
   float noseK = 0.0;
+  float noseFar = 1.0;
   for (int i = 0; i < ${MAX_KEEP}; i++) {
     vec4 s = cKeepS[i];
     if (s.w > 0.0) {
-      float inS = 1.0 - smoothstep(s.w * 0.65, s.w, distance(vCmpPos, s.xyz));
-      float k = inS * (1.0 - smoothstep(cKeepL[i] * 0.5, cKeepL[i], lum0));
-      keep = max(keep, k);
-      if (i == 0) noseK = k;
+      float ds = distance(vCmpPos, s.xyz);
+      if (i == 0) {
+        // Truffe (première sphère) : un masque géométrique lisse. Pris sur la luminance des texels, il gardait le rose
+        // d'origine autour d'un cœur sombre : une tache rose déchiquetée sur les robes noires. Le rose de la texture
+        // est oublié autour (noseFar), recoloré en pelage.
+        // (en triangle pointe en bas comme une truffe de chat : plus large en haut, étroit vers la lèvre)
+        vec3 q = vCmpPos - s.xyz;
+        float wTop = mix(0.5, 1.15, smoothstep(-0.5 * s.w, 0.35 * s.w, q.y));
+        float dn = length(vec3(q.x / wTop, q.y * 1.15, q.z));
+        noseK = 1.0 - smoothstep(s.w * NOSE_IN, s.w * NOSE_OUT, dn);
+        noseFar = smoothstep(s.w * NOSE_OUT, s.w * NOSE_PINK, ds);
+        keep = max(keep, noseK);
+      } else {
+        float inS = 1.0 - smoothstep(s.w * 0.65, s.w, ds);
+        keep = max(keep, inS * (1.0 - smoothstep(cKeepL[i] * 0.5, cKeepL[i], lum0)));
+      }
     }
   }
-  // Intérieur des oreilles et truffe roses (tête seulement).
+  // Intérieur des oreilles roses (tête seulement ; la truffe : voir plus haut).
   float pinkK = 0.0;
   if (cKeepOpt.y > 0.0) {
     float dh = abs(fract(hsv.x - 0.99 + 0.5) - 0.5);
-    pinkK = vCmpPart.z * (1.0 - smoothstep(0.035, 0.065, dh)) * smoothstep(0.16, 0.3, hsv.y) * smoothstep(0.25, 0.4, hsv.z);
+    pinkK = vCmpPart.z * (1.0 - smoothstep(0.035, 0.065, dh)) * smoothstep(0.16, 0.3, hsv.y) * smoothstep(0.25, 0.4, hsv.z) * noseFar;
     keep = max(keep, pinkK);
   }
   // Yeux peints (chaton) : texels très sombres de la tête.
@@ -577,7 +602,7 @@ if (cOn > 0.5) {
   keep = clamp(keep, 0.0, 1.0);
   vec3 kc = c0;
   // truffe : couleur de la race (rose, noire, bleu-gris…), modelé gardé
-  kc = mix(kc, cNoseC * (0.55 + 0.9 * lum0), noseK * (1.0 - pinkK * 0.5) * 0.85);
+  kc = mix(kc, cNoseC * (0.55 + 0.9 * lum0), noseK * 0.9);
   diffuseColor.rgb = mix(nc, kc, keep);
 }`;
 

@@ -94,7 +94,7 @@ def transform_all(arm, meshes, M, loc_scale=None):
     apply_all(objs)
     if loc_scale is not None:
         for act in bpy.data.actions:
-            for fc in act.fcurves:
+            for fc in dg.fcurves(act):
                 if fc.data_path.endswith('.location'):
                     for kp in fc.keyframe_points:
                         kp.co[1] *= loc_scale

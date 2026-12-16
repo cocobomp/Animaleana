@@ -228,10 +228,16 @@ if want('idle'):
 
 # ---- assis : croupe au sol, antérieurs droits, queue enroulée autour des pattes ------------------------------------
 SIT_FEMUR = P.get('sit_femur', 0.5)
+SIT_A3 = P.get('sit_a3', 0.05)
+SIT_HOCK = 0.0  # métatarse relevé (m), doigts tournés vers le sol (rad) : voir plus bas
+SIT_TOE = 0.0
+# peau du bas des pattes arrière (jambe, métatarse, doigts) : assis, le jarret couché ne doit pas passer sous le sol
+hind_low = [(m, i) for m, i in solid if dom[m][i] in {n for lab in ('HL', 'HR') for n, k in legs[lab]['drive'] if k > 0}]
 
 
-def sit_gp(hip_frac, a3=0.05, flex=P.get('sit_flex', -0.2), tuck=P.get('sit_tuck', -0.2), femur=None):
+def sit_gp(hip_frac, a3=None, flex=P.get('sit_flex', -0.2), tuck=P.get('sit_tuck', -0.2), femur=None):
     femur = SIT_FEMUR if femur is None else femur
+    a3 = SIT_A3 if a3 is None else a3
     target = hip_frac * hipz
     dy, dz = hp.y - sh.y, hp.z - sh.z
     th = 0.0
@@ -247,19 +253,19 @@ def sit_gp(hip_frac, a3=0.05, flex=P.get('sit_flex', -0.2), tuck=P.get('sit_tuck
     for lab in ('HL', 'HR'):
         R = rig.legs[lab]
         l1, l2, l3 = R['l2d'][:3]
-        z3 = R['J'][3].z
+        z3 = R['J'][3].z + SIT_HOCK
         zh = z3 + l3 * math.sin(a3)
         sy = hipn_y - l1 * math.cos(femur)
         sz = target + l1 * math.sin(femur)
         hy = sy + math.sqrt(max(0.0, l2 * l2 - (sz - zh) ** 2)) * 0.97
-        legsd[lab] = {'J3': (hy - l3 * math.cos(a3), z3), 'a3': a3, 'phi': 0.0, 'splay': 0.10, 'bend': 'up'}
+        legsd[lab] = {'J3': (hy - l3 * math.cos(a3), z3), 'a3': a3, 'phi': SIT_TOE, 'splay': 0.10, 'bend': 'up'}
     gp['legs'] = legsd
     return gp
 
 
 def sit_search(flex, tuck):
     """Hauteur des hanches la plus haute où la croupe touche encore le sol (à 4 mm près), pour une courbure du dos."""
-    lo, hi = 0.10, 0.45
+    lo, hi = 0.10, P.get('sit_hip_max', 0.45)
     if P.get('sit_hip'):
         return P['sit_hip']
     for _ in range(8):
@@ -284,6 +290,30 @@ best = None
 for flex in [P.get('sit_flex', 0.75)]:
     tuck = P.get('sit_tuck', -0.35)
     hf = sit_search(flex, tuck)
+    # Métatarse couché sur le sol : sa peau, plus épaisse dessous que la sole des doigts, passait sous le sol de 8 mm
+    # chez le chaton ; le relevé du clip (ground_fix), puis dans le jeu le corps posé sur le jarret, laissaient les
+    # pieds avant en l'air (le jeu les tirait ensuite vers le sol en tordant la patte au poignet). Le métatarse est
+    # relevé à plat de ce qui passe sous le sol et les doigts tournent vers le sol (le coussinet du talon se lève un
+    # peu, comme les doigts fléchis d'un chat assis), hanches inchangées. (Relever le jarret seul en inclinant le
+    # métatarse remontait le grasset : cuisse froissée ; rechercher de nouveau la hauteur des hanches faisait passer
+    # le genou de l'autre côté : cuisse déchirée.)
+    # (sit_sink : enfoncement permis du jarret ; sit_toe_max : rotation des doigts au plus. Le jarret enfoncé de 3 mm,
+    # le jeu posait le chaton dessus : pieds avant des longues pattes du siamois sous le sol, dos basculé à 5°.)
+    zl = K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hind_low)
+    if zl < -P.get('sit_sink', 0.0):
+        hpaw = paws['HL'] + paws['HR']
+        SIT_HOCK = -zl - P.get('sit_sink', 0.0)
+        lo_t, hi_t = 0.0, P.get('sit_toe_max', 0.9)
+        for _ in range(10):
+            SIT_TOE = (lo_t + hi_t) / 2
+            if K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hpaw) > 0.0005:
+                lo_t = SIT_TOE
+            else:
+                hi_t = SIT_TOE
+        SIT_TOE = hi_t
+        zl = K.pose_probe(rig, sit_gp(hf, flex=flex, tuck=tuck), hind_low)
+    print('SIT métatarse relevé', round(SIT_HOCK, 4), 'doigts', round(SIT_TOE, 3), 'bas de la patte arrière', round(zl, 4))
+    report['sitHock'] = [round(SIT_HOCK, 4), round(SIT_TOE, 3)]
     ang = sit_angle(sit_gp(hf, flex=flex, tuck=tuck))
     print('SIT courbure', flex, 'hanches', round(hf, 3), 'angle', round(math.degrees(ang), 1))
     cost = abs(ang - P.get('sit_angle', 0.92))
@@ -292,6 +322,12 @@ for flex in [P.get('sit_flex', 0.75)]:
 _, SIT_FLEX, SIT_TUCK, lo = best
 report['sitFlex'] = SIT_FLEX
 SIT = sit_gp(lo, flex=SIT_FLEX, tuck=SIT_TUCK)
+# (toilette : pattes arrière d'avant le relevé du métatarse ; le buste penché sur la patte léchée, la peau de l'aine du
+# chaton s'y retournait davantage)
+_hock = (SIT_HOCK, SIT_TOE)
+SIT_HOCK, SIT_TOE = 0.0, 0.0
+SIT_LEGS_GROOM = sit_gp(lo, flex=SIT_FLEX, tuck=SIT_TUCK)['legs']
+SIT_HOCK, SIT_TOE = _hock
 report['sitHip'] = round(lo, 3)
 if want('sit'):
     dg.bake(rig, 'sit', SIT, 90, lambda t: dict(breathe(t), head_yaw=0.15 * math.sin(math.tau * t),
@@ -350,7 +386,7 @@ def lie_gp():
         J0 = rot(R['J'][0])
         l1, l2, l3 = R['l2d'][:3]
         a3 = 0.05
-        z3 = R['J'][3].z
+        z3 = R['J'][3].z + SIT_HOCK
         zh = z3 + l3 * math.sin(a3)
         fem = P.get('lie_fold', 0.35)
         sy = J0.y - l1 * math.cos(fem)
@@ -461,7 +497,7 @@ mzc, _ = muzzle_at(sit_pose0)
 
 def groom_gp(paw_to, head_dn, head_roll=0.0, neck_yaw=0.0):
     gp = dict(SIT, neck_base=SIT['neck_base'] + head_dn * 0.6, head_base=SIT['head_base'] + head_dn * 0.4)
-    gp['legs'] = dict(SIT['legs'])
+    gp['legs'] = dict(SIT_LEGS_GROOM)
     gp['legs']['FL'] = {'J3': (paw_to.y, paw_to.z), 'a3': P.get('groom_a3', 2.2), 'phi': 0.9, 'bend': 1}
     gp['scap'] = {'FL': -P.get('groom_scap', 0.35)}
     return gp
@@ -697,10 +733,12 @@ def ground_fix(act):
     R = B['root'].matrix_local.to_3x3().inverted()
     d = R @ Vector((0, 0, 1))
     path = 'pose.bones["root"].location'
-    fcs = [act.fcurves.find(path, index=k) for k in range(3)]
+    fcol = dg.fcurves(act, create=True)
+    fcs = [fcol.find(path, index=k) for k in range(3)]
     for k in range(3):
         if fcs[k] is None:
-            fcs[k] = act.fcurves.new(path, index=k, action_group='root')
+            fcs[k] = (fcol.new(path, index=k, action_group='root') if hasattr(act, 'fcurves')
+                      else fcol.new(path, index=k, group_name='root'))
     vals = [[fcs[k].evaluate(f0 + i) for i in range(n)] for k in range(3)]
     for k in range(3):
         fc = fcs[k]

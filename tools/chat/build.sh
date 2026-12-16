@@ -1,11 +1,11 @@
 #!/bin/sh
 # Refait public/models/cat_adult.glb et public/models/cat_kitten.glb à partir des sources (voir LISEZMOI.md).
-# Variables : BLENDER (exécutable Blender 4.2), SRC (dossier des sources : claire_cat.glb, faino_kitten.glb),
+# Variables : BLENDER (exécutable Blender 4.2 à 5.x), SRC (dossier des sources : claire_cat.glb, faino_kitten.glb),
 # WORK (dossier de travail), GT (dossier où @gltf-transform, meshoptimizer et sharp sont installés : node_modules/).
 # Arguments facultatifs : adult kitten (les deux par défaut).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-: "${BLENDER:?chemin de Blender 4.2}"
+: "${BLENDER:?chemin de Blender (4.2 à 5.x)}"
 : "${SRC:?dossier des sources (claire_cat.glb, faino_kitten.glb)}"
 : "${WORK:=$HERE/work}"
 : "${GT:?dossier avec node_modules de @gltf-transform}"

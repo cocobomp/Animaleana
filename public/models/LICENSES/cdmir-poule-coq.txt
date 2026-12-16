@@ -1,0 +1,22 @@
+Poules et coqs — « Chicken (animated) » et « Rooster (Animated) » de CDmir (Čestmír Dammer), OpenGameArt
+Fichiers du jeu : hen.glb (poules rousses et blanches), rooster.glb (coqs)
+
+Sources :
+  https://opengameart.org/content/chicken-animated (chicken_0.zip : chickenV2.blend, UV-Texture.png, ChickenNorm.png)
+  https://opengameart.org/content/rooster-animated (rooster.zip : rooster.blend, textures/Rooster-UV.png,
+  textures/Rooster-UV_norskin.png)
+
+Licence (page OpenGameArt et license.txt des archives, lues le 2026-12-16) :
+  CC0 1.0 Universal (CC0 1.0) — Public Domain Dedication
+  https://creativecommons.org/publicdomain/zero/1.0/
+  Auteur : Čestmír Dammer. Note de l'auteur : modèle fait pour le projet Kelgar (http://www.kelgar.org/) ; la texture
+  a été tirée de photos de Rick Hoppmann.
+  Aucune attribution n'est exigée ; nous créditons l'auteur quand même (CREDITS.md, écran À propos du jeu).
+
+Modifications faites pour La ferme à Madichelle (tools/oiseaux/make_hen.py et pack.mjs, voir tools/oiseaux/LISEZMOI.md) :
+  - cylindre de travail, caméra et lampes retirés ; une seule matière (couleur et normales), carte UV finale seule ;
+  - mise à l'échelle (poule 0,46 m, coq 0,6 m, crête comprise), regard vers +Z ;
+  - clips gardés et renommés : idle, look, walk, peck_begin, peck1-3, peck_end, eat (poule), crow (coq, le chant) ;
+    contraintes de la source (IK des pattes et de la tête) cuites image par image, 12 images/s ;
+  - textures WebP 512, compression meshopt ;
+  - la robe blanche des poules est repeinte par le jeu à partir de la rousse (src/game/models/henCoat.js).

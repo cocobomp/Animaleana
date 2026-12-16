@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planche des oiseaux</title>
+<style>
+  html, body { margin: 0; background: #dfe9ef; font: 13px system-ui, sans-serif; color: #223; }
+  #grid { position: relative; }
+  canvas { display: block; }
+  .lab { position: absolute; transform: translateX(-50%); background: rgba(255,255,255,.85); border-radius: 6px; padding: 1px 6px; white-space: nowrap; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script type="module">
+// Planche des oiseaux du jeu (outil de mise au point, hors du jeu) : npx vite, puis /tools/oiseaux/planche.html.
+// window.planche.show({ cells: [{ kind, t, view, dist, label }], cols, cw, ch }) : chaque case montre l'objet du jour
+// « kind » (extraModel de care/extras.js : poule, coq, oiseau, rougegorge, poulailler, vol, hirondelle), avancé de t
+// secondes. ?avant=1 : les GLB ne sont pas chargés, la planche montre les oiseaux dessinés par le code (l'AVANT).
+import * as THREE from 'three';
+import { preloadModels } from '/src/game/assets.js';
+import { extraModel } from '/src/game/care/extras.js';
+import { bag } from '/src/game/care/barnProps.js';
+import { BIRD_MODEL_KEYS, createHen } from '/src/game/models/henReal.js';
+import { applyToneMapping } from '/src/game/gfx.js';
+import { instantiate } from '/src/game/assets.js';
+import { makeBirdRig, AXIS } from '/src/game/models/birdRig.js';
+import { createSmallBird } from '/src/game/models/smallBirdReal.js';
+
+/** « labo » : le moineau du GLB, os tournés à la main (c.ops : [os, 'pitch' | 'yaw' | 'roll', angle]), regard vers +z. */
+function labo(c) {
+  const inst = instantiate(c.key ?? 'sparrow_real');
+  const rig = makeBirdRig(inst.scene);
+  for (const [b, ax, a] of c.ops ?? []) rig.turn(b, AXIS[ax], a);
+  inst.scene.updateMatrixWorld(true);
+  inst.scene.traverse((o) => {
+    if (o.isSkinnedMesh) o.frustumCulled = false;
+  });
+  return inst.scene;
+}
+
+const AVANT = new URLSearchParams(location.search).has('avant');
+const grid = document.getElementById('grid');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+applyToneMapping(renderer);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+grid.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbcd6e8);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x6b7d4a, 1.1));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+sun.position.set(2.5, 5, 3.5);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x8fb46a, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const rail = new THREE.Mesh(new THREE.BoxGeometry(2, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 }));
+rail.castShadow = rail.receiveShadow = true;
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 80);
+const keep = bag();
+let holder = new THREE.Group();
+scene.add(holder);
+
+/** Caméra : view = [azimut°, hauteur°], dist (m), regard sur y. */
+function aim(c, size) {
+  const [az, el] = c.view ?? [25, 12];
+  const d = c.dist ?? size * 3.2;
+  const a = THREE.MathUtils.degToRad(az);
+  const e = THREE.MathUtils.degToRad(el);
+  const ty = c.ty ?? size * 0.45;
+  camera.position.set(Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
+  camera.lookAt(0, ty, 0);
+}
+
+async function show({ cells, cols = 3, cw = 360, ch = 300 }) {
+  holder.removeFromParent();
+  keep.dispose();
+  holder = new THREE.Group();
+  scene.add(holder);
+  const rows = Math.ceil(cells.length / cols);
+  renderer.setSize(cols * cw, rows * ch);
+  grid.querySelectorAll('.lab').forEach((e) => e.remove());
+  for (const [i, c] of cells.entries()) {
+    // (« coq », « poule_blanche » : pas des objets du jour à eux seuls, fabriqués ici)
+    const own = {
+      labo: () => labo(c),
+      en_vol: () => {
+        const b = createSmallBird({ mode: 'fly', keep });
+        b.userData.flap(c.phase ?? 0);
+        return b;
+      }, coq: () => createHen({ rooster: true, keep }), poule_blanche: () => createHen({ coat: 'blanche', keep }), poule_rousse: () => createHen({ keep }) };
+    const m = own[c.kind]?.() ?? extraModel(c.kind, keep, c.seed ?? 3, c.opts ?? {});
+    holder.clear();
+    if (c.rail) {
+      rail.position.set(0, c.rail - 0.04, 0);
+      holder.add(rail);
+    }
+    const g = new THREE.Group();
+    g.add(m);
+    if (c.kind === 'oiseau' && c.rail) g.position.y = c.rail;
+    if (c.yaw) m.rotation.y = c.yaw;
+    if (c.range) m.userData.range = c.range;
+    holder.add(g);
+    const f = m.userData.flight;
+    // (le temps avance par petits pas : les mixeurs et les petits états des oiseaux suivent comme en jeu)
+    const dt = 1 / 30;
+    for (let k = 0; k < Math.round((c.t ?? 0) / dt); k++) {
+      m.userData.step?.(dt);
+      if (f) for (const b of f.birds) {
+        b.position.copy(b.userData.off);
+        b.userData.flap?.(k * dt * 9 + b.userData.ph);
+        b.userData.step?.(dt);
+      }
+    }
+    const box = new THREE.Box3().setFromObject(g);
+    const size = Math.max(0.05, box.max.y - box.min.y, (box.max.x - box.min.x) * 0.7);
+    aim(c, size);
+    camera.aspect = cw / ch;
+    camera.updateProjectionMatrix();
+    const x = (i % cols) * cw;
+    const y = (rows - 1 - Math.floor(i / cols)) * ch;
+    renderer.setViewport(x, y, cw, ch);
+    renderer.setScissor(x, y, cw, ch);
+    renderer.render(scene, camera);
+    const lab = document.createElement('div');
+    lab.className = 'lab';
+    lab.textContent = c.label ?? c.kind;
+    lab.style.left = `${x + cw / 2}px`;
+    lab.style.top = `${Math.floor(i / cols) * ch + 6}px`;
+    grid.appendChild(lab);
+  }
+}
+
+if (!AVANT) await preloadModels(BIRD_MODEL_KEYS);
+window.planche = { show, THREE, scene, camera, renderer };
+window.ready = true;
+</script>
+</body>
+</html>

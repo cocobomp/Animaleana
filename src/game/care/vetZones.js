@@ -20,18 +20,20 @@ export const MIN_ZONE_R = 26;
 export const PICK_PAD = 10;
 
 // Proportions des zones dans le corps (part de la hauteur du tronc, du ventre au garrot).
-const HEART_UP = 0.32;
-const LUNGS_UP = 0.66;
+const HEART_UP = 0.26;
+const LUNGS_UP = 0.62;
 const GUT_UP = 0.4;
+const HEART_BACK = 0.42;
+const LUNGS_BACK = 0.72;
 const BELLY_UP = 0.14;
 const LEG_UP = 0.5;
-const RUMP_DOWN = 0.08;
+const RUMP_DOWN = 0.3; // sous la queue : part de la hauteur entre la queue et le ventre
 const BODY_R = 0.24;
 const LEG_R = 0.2;
 const HALF_WIDTH = 0.42; // demi-largeur du tronc, en part de sa hauteur
 // Proportions de la tête (part de sa longueur, de la nuque au bout du nez).
-const EYE_ALONG = 0.36;
-const EYE_DOWN = 0.06;
+const EYE_ALONG = 0.4;
+const EYE_DOWN = 0.12;
 const MOUTH_DOWN = 0.06;
 const HEAD_R = 0.18;
 const HEAD_HALF_WIDTH = 0.22;
@@ -62,12 +64,12 @@ function bodySpots(L) {
   const tailX = L.tail.x;
   const leg = (p, x) => (p ? at(p.x, lerp(p.y, low, LEG_UP), p.z, bh * LEG_R) : at(x, low * LEG_UP, zs, bh * LEG_R));
   return {
-    heart: at(lerp(chestX, L.body.x, 0.25), up(HEART_UP), zs, r),
-    lungs: at(lerp(chestX, L.body.x, 0.55), up(LUNGS_UP), zs, r),
+    heart: at(lerp(chestX, L.body.x, HEART_BACK), up(HEART_UP), zs, r),
+    lungs: at(lerp(chestX, L.body.x, LUNGS_BACK), up(LUNGS_UP), zs, r),
     gut: at(lerp(L.body.x, L.croup.x, 0.55), up(GUT_UP), zs, r),
     belly: at(L.body.x, up(BELLY_UP), zs * 0.85, r),
     back: at(lerp(L.back.x, L.croup.x, 0.25), L.back.y, L.body.z + bh * HALF_WIDTH * 0.5, r),
-    rump: at(lerp(tailX, L.croup.x, 0.1), L.tail.y - bh * RUMP_DOWN, L.body.z, bh * 0.2),
+    rump: at(lerp(tailX, L.croup.x, 0.1), lerp(L.tail.y, low, RUMP_DOWN), L.body.z, bh * 0.2),
     legFront: leg(front, lerp(L.body.x, chestX, 0.9)),
     legHind: leg(hind, lerp(L.body.x, tailX, 0.75)),
   };

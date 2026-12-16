@@ -73,6 +73,9 @@ export class VetStage {
       return;
     }
     this.host.append(this.scene.canvas);
+    // Le monde du jeu, caché derrière la fenêtre, n'est plus dessiné le temps de l'examen (Game.frame).
+    this.ui = o.game?.ui ?? null;
+    if (this.ui) this.ui.vxCover = (this.ui.vxCover ?? 0) + 1;
     this.scene.warm().then(() => {
       if (!this.dead) this.scene.canvas.classList.add('ready');
     }, () => {});
@@ -107,11 +110,14 @@ export class VetStage {
   }
 
   destroy() {
+    if (this.dead) return;
     this.dead = true;
     cancelAnimationFrame(this.raf);
     this.ro?.disconnect();
     window.removeEventListener('keydown', this.onKey, true);
     this.scene?.dispose();
+    if (this.ui) this.ui.vxCover = Math.max(0, (this.ui.vxCover ?? 1) - 1);
+    this.ui = null;
   }
 
   hint(text, kind = '') {
@@ -193,7 +199,7 @@ export class VetStage {
 
   loop(now) {
     if (this.dead) return;
-    const dt = Math.min(MAX_DT, (now - this.last) / 1000);
+    const dt = Math.min(MAX_DT, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (!this.paused && this.view.scale > 0) {
       this.scene.update(dt);

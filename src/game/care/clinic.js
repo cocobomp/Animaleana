@@ -2,8 +2,8 @@
 // et murs vert d'eau, sol en vinyle clair, une grande fenêtre, l'armoire à pharmacie, l'évier, l'affiche, l'horloge.
 // - Petits animaux (chien, chat, lapin) : sur la table d'examen en inox (un tapis antidérapant dessus) ; la table est
 //   aussi la balance.
-// - Grands animaux (cheval, vache, mouton, chèvre) : debout sur le plateau de la balance au sol, dans le travail (les
-//   barres de contention), dont on ne voit que les poteaux de notre côté, pour ne rien cacher de l'animal.
+// - Grands animaux (cheval, vache, mouton, chèvre) : debout sur le plateau de la balance au sol, contre le travail (les
+//   barres de contention), seulement du côté du fond, pour ne rien cacher de l'animal.
 // L'écran de la balance est accroché au mur du fond, au-dessus de l'animal.
 //
 // Repère des scènes de soin : l'animal au milieu, de profil, la tête vers +x ; on se tient du côté +z.
@@ -183,12 +183,9 @@ function buildStocks(g, { mesh, mat, R }, { len, width, steel }) {
   const post = Math.max(0.035, H * 0.03);
   const px = pl / 2 + post;
   const farZ = -pw / 2 - 0.12;
-  const nearZ = pw / 2 + 0.12;
   const pipe = mat({ color: 0x3f8f7a, metalness: 0.5, roughness: 0.45 });
-  for (const x of [-px, px]) {
-    for (const z of [farZ, nearZ]) mesh(new THREE.CylinderGeometry(post, post, H * 1.1, 14), pipe, [x, H * 0.55, z]);
-  }
-  // (seulement au fond : les barres de notre côté cacheraient le flanc qu'on examine)
+  // (seulement au fond : les poteaux et les barres de notre côté cacheraient le flanc et la tête qu'on examine)
+  for (const x of [-px, px]) mesh(new THREE.CylinderGeometry(post, post, H * 1.1, 14), pipe, [x, H * 0.55, farZ]);
   for (const k of [0.45, 0.85]) {
     const bar = mesh(new THREE.CylinderGeometry(post * 0.8, post * 0.8, px * 2, 12), steel, [0, H * k, farZ], [0, 0, Math.PI / 2]);
     bar.castShadow = true;

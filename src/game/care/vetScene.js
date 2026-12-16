@@ -25,7 +25,7 @@ import { reducedMotion } from '../../ui/dom.js';
 export const SMALL_SPECIES = ['dog', 'cat', 'rabbit'];
 const PETS = ['dog', 'cat', 'rabbit'];
 const VIEW_DIR = [0.28, 0.2, 1];
-const WHOLE_PAD = 1.14;
+const WHOLE_PAD = 1.18;
 const CAMERA_HALF = 0.45;
 const CAMERA_HALF_REDUCED = 0.12;
 const SNEEZE_EVERY = 5.5;
@@ -35,6 +35,7 @@ const HAND_REF = 0.3;
 const HAND_MIN = 0.45;
 const HAND_MAX = 1.2;
 const HAND_LIFT = 0.014;
+const GUM_SIZE = 0.42;
 
 /** La scène de soin qui convient à cet animal (vrai modèle s'il est chargé ; sinon le modèle sculpté du jeu). */
 function makeStage(o) {
@@ -110,7 +111,7 @@ export class VetScene {
       stetho: stethoscope(this.kit, k),
       thermo: thermometer(this.kit, k),
       light: penLight(this.kit, k),
-      gum: gumView(this.kit, headLen * 0.55, this.cs.gums === 'pale'),
+      gum: gumView(this.kit, headLen * GUM_SIZE, this.cs.gums === 'pale'),
     };
     for (const p of Object.values(this.props)) this.sc.scene.add(p.group);
     this.sc.pickable(this.props.gum.gum, 'gum');
@@ -128,8 +129,10 @@ export class VetScene {
       attachAt(sc.holder, f.group, new THREE.Vector3());
       this.signs.fleas = f;
     }
-    if (cs.nose === 'runny') this.signs.drip = attachAt(head, droplet(this.kit, this.spots.nose.r * 0.22), v(this.spots.nose));
-    if (cs.eyes === 'watery') this.signs.tear = attachAt(head, droplet(this.kit, this.spots.eye.r * 0.2), v(this.spots.eye));
+    // (la goutte sous la narine, la larme sous l'œil : un peu devant la peau, de notre côté)
+    const below = (s, down, out) => new THREE.Vector3(s.x, s.y - s.r * down, s.z + s.r * out);
+    if (cs.nose === 'runny') this.signs.drip = attachAt(head, droplet(this.kit, this.spots.nose.r * 0.22), below(this.spots.nose, 0.4, 0.5));
+    if (cs.eyes === 'watery') this.signs.tear = attachAt(head, droplet(this.kit, this.spots.eye.r * 0.2), below(this.spots.eye, 0.5, 0.4));
     if (cs.ears === 'red') this.signs.ear = attachAt(head, redGlow(this.kit, this.spots.ear.r * 0.55), v(this.spots.ear));
     for (const s of ['drip', 'tear']) {
       const o = this.signs[s];
@@ -195,7 +198,7 @@ export class VetScene {
   /** Tout l'animal (et extra : d'autres points à garder dans l'image). */
   frameWhole(now = false, extra = []) {
     const L = this.L;
-    const pts = [L.nose, L.tail, L.poll ?? L.head, L.withers, L.belly, ...(L.ears ?? []), ...(L.hooves ?? []), ...extra];
+    const pts = [L.nose, L.tail, L.tailTip, L.rump, L.croup, L.poll ?? L.head, L.withers, L.belly, ...(L.ears ?? []), ...(L.hooves ?? []), ...extra].filter(Boolean);
     this.sc.frame(pts, { dir: VIEW_DIR, pad: WHOLE_PAD, now, half: this.cameraHalf() });
   }
 

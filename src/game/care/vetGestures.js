@@ -22,6 +22,7 @@ const CLOSE_AFTER = 1.1;
 const RETRY_AFTER = 1.6;
 const POP_TIME = 0.35;
 const LOOK_AT_TOOL = 0.45;
+const GUM_OUT = 0.06;
 
 /** Le geste de chaque outil (et de la zone touchée). */
 export function startGesture(sc, tool, zone, p) {
@@ -176,8 +177,8 @@ const thermo = {
     // Il glisse sous la queue, en douceur.
     const into = easeInOut(k / THERMO_SLIDE);
     const th = sc.props.thermo.group;
-    th.position.copy(g.at).add(new THREE.Vector3(-s * (0.9 - into * 0.6), 0, sc.bh * 0.05));
-    th.rotation.set(0, 0, -0.15);
+    th.position.copy(g.at).add(new THREE.Vector3(-s * (0.5 - into * 0.45), 0, sc.bh * 0.05));
+    th.rotation.set(0, 0, 0.12);
     if (g.beeped) {
       if (k >= THERMO_TIME + CLOSE_AFTER) sc.idle();
       return;
@@ -185,7 +186,7 @@ const thermo = {
     if (k < THERMO_TIME) return;
     g.beeped = true;
     sc.sound('beep');
-    sc.addFx(th.position.clone().add(new THREE.Vector3(s * 0.6, s * 0.3, 0)), { text: t('vx_beep'), color: '#2f6fb0', size: 20, vy: -24, life: 1 });
+    sc.addFx(th.position.clone().add(new THREE.Vector3(-s * 0.6, s * 0.3, 0)), { text: t('vx_beep'), color: '#2f6fb0', size: 20, vy: -24, life: 1 });
     sc.measure('temp');
   },
 };
@@ -221,7 +222,7 @@ const mouth = {
     sc.frameZone('mouth', 0.5);
     const gv = sc.props.gum;
     gv.group.visible = true;
-    gv.group.position.copy(sc.spot('mouth')).add(new THREE.Vector3(0, 0, sc.bh * 0.12));
+    gv.group.position.copy(sc.spot('mouth')).add(new THREE.Vector3(0, 0, sc.bh * GUM_OUT));
     gv.group.rotation.set(0, 0, 0);
     gv.setBlanch(0);
     Object.assign(sc.g, { press: null, release: null, done: false });

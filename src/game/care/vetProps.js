@@ -9,6 +9,7 @@ import * as THREE from 'three';
 const SILVER = { color: 0xd5dde2, metalness: 0.9, roughness: 0.22 };
 const FLEA_COUNT = 16;
 const FLEA_HOP = 9;
+const LIGHT_POWER = 5;
 
 /** Une fabrique d'objets : chaque géométrie, matière, texture est notée pour être libérée (dispose). */
 export function propKit() {
@@ -69,18 +70,18 @@ export function stethoscope(kit, k) {
   return { group: g, place, radius: r, dispose: () => tube?.geometry.dispose() };
 }
 
-/** Le thermomètre numérique : le corps blanc, le bout argenté (origine : le bout ; il pointe vers -x). */
+/** Le thermomètre numérique : le corps blanc, le bout argenté (origine : le bout ; il pointe vers +x, le corps derrière). */
 export function thermometer(kit, k) {
   const s = THREE.MathUtils.clamp(k * 0.5, 0.12, 0.3);
   const g = new THREE.Group();
   const body = kit.mesh(new THREE.CylinderGeometry(s * 0.05, s * 0.06, s * 0.75, 16), kit.mat({ color: 0xf8fafb, roughness: 0.35 }), g);
   body.rotation.z = Math.PI / 2;
-  body.position.x = s * 0.5;
+  body.position.x = -s * 0.5;
   const tip = kit.mesh(new THREE.CylinderGeometry(s * 0.02, s * 0.035, s * 0.18, 12), kit.mat(SILVER), g);
   tip.rotation.z = Math.PI / 2;
-  tip.position.x = s * 0.06;
+  tip.position.x = -s * 0.06;
   const screen = kit.mesh(new THREE.BoxGeometry(s * 0.22, s * 0.02, s * 0.08), kit.mat({ color: 0x9fd3b9, emissive: 0x2a5a44, roughness: 0.4 }), g);
-  screen.position.set(s * 0.62, s * 0.055, 0);
+  screen.position.set(-s * 0.62, s * 0.055, 0);
   g.visible = false;
   return { group: g, size: s };
 }
@@ -108,7 +109,7 @@ export function penLight(kit, k) {
     g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), to.clone().sub(from).normalize());
     spot.position.set(s * 0.05, 0, 0);
     spot.target.position.set(s * 2, 0, 0);
-    spot.intensity = on * 18;
+    spot.intensity = on * LIGHT_POWER;
   };
   return { group: g, spot, aim, size: s };
 }
@@ -129,10 +130,10 @@ export function gumView(kit, len, pale) {
     const t = kit.mesh(new THREE.BoxGeometry(len * 0.1, len * 0.16, len * 0.06), tooth, g);
     t.position.set(-len * 0.3 + (i * len * 0.6) / (n - 1), -len * 0.14, len * 0.012);
   }
-  const lip = kit.mesh(new THREE.CapsuleGeometry(len * 0.1, len * 0.7, 6, 16), kit.mat({ color: 0x3b2a26, roughness: 0.7 }), g);
+  const lip = kit.mesh(new THREE.CapsuleGeometry(len * 0.05, len * 0.72, 6, 16), kit.mat({ color: 0x4a3430, roughness: 0.7 }), g);
   lip.rotation.z = Math.PI / 2;
-  lip.position.y = len * 0.15;
-  lip.scale.set(1, 1, 0.45);
+  lip.position.y = len * 0.13;
+  lip.scale.set(1, 1, 0.5);
   const spotMat = kit.keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
   const spot = kit.mesh(new THREE.CircleGeometry(len * 0.07, 24), spotMat, g);
   spot.castShadow = false;

@@ -13,6 +13,8 @@
 
 import * as THREE from 'three';
 import { mat, add, WallKit, gableRoof, gables, plankTexture, tileTexture, texturedMat, plateTexture, bale } from './interiorKit.js';
+import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
+import { facadeMaterial } from './facade.js';
 
 export const STABLE_W = 16;
 export const STABLE_D = 10;
@@ -76,8 +78,10 @@ export function stableModel(label, ext = 0) {
   add(g, new THREE.BoxGeometry(3.2, 0.02, 5 - AISLE), texturedMat(tileTexture('#9c958a', '#8e877c', 4), 1.6, 1.8), [0, 0.07, (5 + AISLE) / 2], null, false);
 
   // Murs extérieurs (bois foncé) et cloisons des box (bois clair).
-  const outer = texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1.6);
-  const outerUp = texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1);
+  // Bardage brun-rouge et toit de tuiles (photos : facade.js), sinon les planches peintes.
+  const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles', door: 0x6b3d22 });
+  const outer = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1.6);
+  const outerUp = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1);
   const inner = texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
   kit.segment('x', -D / 2, -W / 2, W / 2, outer, { upperMat: outerUp });
   kit.segment('z', -W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
@@ -117,6 +121,10 @@ export function stableModel(label, ext = 0) {
     add(upper, new THREE.BoxGeometry(0.12, 0.08, D / 2 - AISLE), mat(0x6e4a2c), [x, CUT + 0.88, (D / 2 + AISLE) / 2]);
   }
 
+  // Soubassement en moellons dehors (sauf devant la grande porte).
+  for (const [w, d, x, z] of [[W + 0.26, 0.26, 0, -D / 2], [0.26, D, -W / 2, 0], [0.26, D, W / 2, 0], [W / 2 - 1.6, 0.26, -(W / 4 + 0.8), D / 2], [W / 2 - 1.6, 0.26, W / 4 + 0.8, D / 2]]) {
+    add(lower, new THREE.BoxGeometry(w, 0.5, d), K.stone, [x, 0.25, z]);
+  }
   // Coins et encadrement de la porte en blanc.
   const trim = mat(0xeee6d6, 0.7);
   for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
@@ -125,7 +133,7 @@ export function stableModel(label, ext = 0) {
   }
   add(upper, new THREE.BoxGeometry(3.6, 0.16, 0.28), trim, [0, 2.75, D / 2]);
   // Grandes portes coulissantes, ouvertes sur le côté.
-  const doorMat = texturedMat(plankTexture('#6b3d22', true, 'door'), 1, 1);
+  const doorMat = facadeMaterial('planks', 0x6b3d22, { rotate: true, roughness: 0.65 }) ?? texturedMat(plankTexture('#6b3d22', true, 'door'), 1, 1);
   for (const s of [-1, 1]) {
     const leaf = add(upper, new THREE.BoxGeometry(1.7, 2.65, 0.08), doorMat, [s * 2.55, 1.33, D / 2 + 0.16]);
     add(leaf, new THREE.BoxGeometry(1.6, 0.08, 0.04), trim, [0, 0, 0.05], [0, 0, s * 0.95]);
@@ -137,7 +145,7 @@ export function stableModel(label, ext = 0) {
   upper.add(sign);
 
   // Fenêtres au-dessus des box du fond.
-  const glass = mat(0x9fc4d8, 0.2, { emissive: 0xffc66b, emissiveIntensity: 0 });
+  const glass = glassMaterial();
   for (const b of slots.filter((x) => x.row < 0)) {
     add(upper, new THREE.BoxGeometry(1, 0.7, 0.24), trim, [b.cx, 2.3, -D / 2]);
     add(upper, new THREE.BoxGeometry(0.84, 0.54, 0.26), glass, [b.cx, 2.3, -D / 2]);
@@ -145,8 +153,9 @@ export function stableModel(label, ext = 0) {
 
   // Toit.
   const roof = new THREE.Group();
-  roof.add(gableRoof(W, D, 2.1, mat(0x4b3a30, 0.8), 0.7));
+  roof.add(gableRoof(W, D, 2.1, K.roof, 0.7));
   roof.add(gables(W, D, 2.1, outerUp));
+  roofTrim(roof, K, { w: W, d: D, h: 2.1, overhang: 0.7 });
   roof.position.y = H;
   upper.add(roof);
   // Lampes sous la charpente (s'allument la nuit si on a acheté l'éclairage).

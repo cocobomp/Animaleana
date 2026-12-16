@@ -209,6 +209,12 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
   },
   {
+    id: 'naturekit', file: 'nature.glb',
+    what: { fr: 'Arbres, buissons, fleurs et rochers de la ferme', en: 'Farm trees, bushes, flowers and rocks' },
+    title: 'Stylized Nature MegaKit', author: 'Quaternius', url: 'https://quaternius.com/packs/stylizednaturemegakit.html', license: CC0,
+    changes: { fr: 'Écorce simplifiée, versions lointaines, feuillages teints par saison.', en: 'Simplified bark, distant versions, foliage tinted by season.' },
+  },
+  {
     id: 'nature', file: 'tree_*.glb, rock_*.glb, bush.glb',
     what: { fr: 'Arbres, rochers, buissons', en: 'Trees, rocks, bushes' },
     title: 'Ultimate Nature Pack', author: 'Quaternius', url: 'https://quaternius.com', license: CC0,

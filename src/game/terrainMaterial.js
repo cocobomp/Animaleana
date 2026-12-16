@@ -164,6 +164,8 @@ float gTone = (dA.r - 0.5) * 0.35 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.45;
 vec3 grassTint = mix(vec3(0.86, 1.0, 0.9), vec3(1.16, 1.05, 0.7), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
 float wGrass = max(0.0, 1.0 - wSand - wRock);
 vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint * gDetail, wGrass) * (1.0 + gTone * 0.5 * wGrass);
+// (un vert un peu moins cru : l'herbe d'un pré, pas d'un gazon de stade)
+col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, mix(1.0, 0.84, wGrass));
 
 // Sol tassé : terre battue (chemins) et gravier (cour, tour des bâtiments), mêlés par leur relief.
 vec4 pT = texture2D(tPath, vTUv * ${SCALE.path.toFixed(3)});

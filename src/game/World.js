@@ -11,12 +11,15 @@ import { gfx } from './gfx.js';
 import * as B from './models/buildings.js';
 import { forest, rocks, groundCover, bushes, mountainRing, tintHSL } from './models/nature.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
+import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
+import { grassField } from './models/grassField.js';
+import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildShowground } from './showground.js'; // activités : terrain de concours
-import { showgroundFlat } from '../sim/activities.js';
+import { showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
 
@@ -46,6 +49,10 @@ const GROUND = {
 const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
 const WINTER_SNOW_COVER = 0.9;
 const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine: 0.15 };
+
+// Tirage des touffes d'herbe ; brins secs qui percent la neige.
+const GRASS_SEED = 4242;
+const DRY_GRASS = 0xb9a774;
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -687,12 +694,15 @@ void main() {
       return out;
     };
     const treeCount = this.quality === 'high' ? p.treeCount : Math.round(p.treeCount * 0.6);
-    // Modèles GLB (Quaternius) s'ils sont chargés, sinon la végétation procédurale.
+    // Le MegaKit de Quaternius s'il est chargé, sinon l'ancien pack GLB, sinon la végétation procédurale.
+    const kit = hasNatureKit();
     const gl = hasGltfTrees();
-    const woods = gl ? gltfForest : forest;
+    const woods = kit ? kitForest : gl ? gltfForest : forest;
     g.add(woods(p.trees, spots(treeCount, 30, 190, 0.8, 1.5), season, white));
     if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * 0.15), 60, 190, 0.9, 1.4), season, white));
-    g.add((gl ? gltfRocks : rocks)(spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6), p.biome === 'tundra' ? 0x403c3a : 0x8c8a86));
+    const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
+    const rockTint = p.biome === 'tundra' ? 0x403c3a : 0x8c8a86;
+    g.add(kit ? kitRocks(rockSpots, rockTint, white) : (gl ? gltfRocks : rocks)(rockSpots, rockTint));
     // Buissons : le long des murs des bâtiments (jamais devant une porte) et dans la campagne.
     const bushColor = tintHSL(new THREE.Color(white ? 0x4e7a3a : GROUND[p.biome][season]), 0.02, 0.0, -0.13).getHex();
     const bushSpots = [];
@@ -711,19 +721,47 @@ void main() {
       }
     }
     bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2));
-    g.add(bushes(bushSpots, bushColor, white));
-    if (!white) {
-      const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
-      // Pas d'herbe haute dans la cour en terre battue, ni sur les chemins et le long des murs.
-      const yard = (s) => this.dirtAt(s.x, s.z) < 0.3
-        && !(p.sea && s.x > 38) && (this.waterLevel === null || s.y > this.waterLevel + 1);
-      g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(yard), grassColor, FLOWERS[season]));
+    g.add(kit ? kitBushes(bushSpots, bushColor, season, white) : bushes(bushSpots, bushColor, white));
+    // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
+    const grassy = (s) => (kit ? groundSample(this, s.x, s.z).packed < 0.12 : this.dirtAt(s.x, s.z) < 0.3)
+      && !(p.sea && s.x > 38) && (this.waterLevel === null || s.y > this.waterLevel + 1);
+    const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
+    if (kit) {
+      // Vrais brins d'herbe partout où il y a de l'herbe (prés et enclos compris), quelques brins secs qui percent la
+      // neige en hiver, bouquets de fleurs et fougères.
+      const high = this.quality === 'high';
+      const tufts = this.grassSpots(high ? (white ? 2500 : 12000) : (white ? 900 : 4000), high ? 64 : 46, padE).filter(grassy);
+      g.add(grassField(tufts, white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.1, -0.02).getHex()));
+      if (!white) g.add(kitFlowers(spots(high ? 90 : 36, 8, 70, 0.7, 1.2).filter(grassy), season));
+    } else if (!white) {
+      g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
     }
 
     this.windowGlow = this.makeWindowGlow(g);
     if (this.windowGlow) g.add(this.windowGlow);
     this.scene.add(g);
     this.snowy = snowy;
+  }
+
+  /**
+   * Places des touffes d'herbe : réparties sur un disque de rayon radius (plus serrées près de la ferme), hors de
+   * l'eau, des bâtiments, du sable du paddock et de la carrière. Tirage à part (le reste du décor ne bouge pas).
+   */
+  grassSpots(count, radius, padE) {
+    const rng = mulberry32(GRASS_SEED);
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = 2 + radius * Math.pow(rng(), 0.7);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const s = 0.75 + rng() * 0.55;
+      const rot = rng() * Math.PI * 2;
+      if (this.isWater(x, z) || inside(padE, x, z, 0.3) || inShowground(x, z, 1)) continue;
+      if ((this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4)) continue;
+      out.push({ x, y: this.heightAt(x, z), z, s, r: rot });
+    }
+    return out;
   }
 
   /**

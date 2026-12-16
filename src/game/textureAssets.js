@@ -22,15 +22,20 @@ export const GROUND_TEX = {
   normalB: { file: 'ground-normal-b.webp' }, // gravier (RG) + neige (BA)
 };
 
-/** Murs et toits des bâtiments (ambientCG, CC0 ; tools/decor/textures.mjs) : couleur (AO comprise) et relief. */
+/**
+ * Murs et toits des bâtiments (ambientCG, CC0 ; tools/decor/textures.mjs) : couleur (AO comprise), relief et couleur
+ * moyenne (linéaire) de la photo : les façades la divisent par cette moyenne et prennent la couleur voulue (facade.js).
+ */
 export const BUILDING_TEX = {
-  plaster: { color: 'bld-plaster.webp', normal: 'bld-plaster-n.webp' },
-  tiles: { color: 'bld-tiles.webp', normal: 'bld-tiles-n.webp' },
-  slate: { color: 'bld-slate.webp', normal: 'bld-slate-n.webp' },
-  siding: { color: 'bld-siding.webp', normal: 'bld-siding-n.webp' },
-  planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp' },
-  stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp' },
-  cobble: { color: 'bld-cobble.webp', normal: null },
+  plaster: { color: 'bld-plaster.webp', normal: 'bld-plaster-n.webp', mean: [0.6837, 0.6607, 0.6366] },
+  tiles: { color: 'bld-tiles.webp', normal: 'bld-tiles-n.webp', mean: [0.1886, 0.0746, 0.041] },
+  slate: { color: 'bld-slate.webp', normal: 'bld-slate-n.webp', mean: [0.035, 0.034, 0.0402] },
+  siding: { color: 'bld-siding.webp', normal: 'bld-siding-n.webp', mean: [0.0937, 0.0611, 0.0402] },
+  planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', mean: [0.0945, 0.0562, 0.0317] },
+  stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
+  cobble: { color: 'bld-cobble.webp', normal: null, mean: [0.2597, 0.2519, 0.2307] },
+  // (le sable des carrières : la photo du chemin, déjà chargée pour le sol)
+  sand: { color: 'ground-path.webp', normal: 'ground-normal-b.webp', mean: [0.3858, 0.269, 0.1469] },
 };
 
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;

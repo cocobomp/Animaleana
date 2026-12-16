@@ -170,7 +170,7 @@ export function petGame(ctx) {
 
   return {
     peek: () => ({ fav, spot: qk?.spot ?? null, lip, prog, value: prog, lo, hi, fast, body: { x: sh.bx, y: sh.by } }),
-    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled) end(); },
+    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled && !ctx.stopWaits?.()) end(); },
     down(p) { last = p; lastT = ctx.time; },
     move(p, down) { if (down) stroke(p); },
     up() { last = null; speed *= 0.5; },
@@ -297,7 +297,7 @@ function ballGame(ctx) {
       // Espace : lancer près de l'animal ; Entrée : « C'est bon ! ».
       if (!down) return;
       if (code === 'Space') throwAt({ x: pet.x + pet.f * 40, y: pet.y });
-      else if ((code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled) end();
+      else if ((code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled && !ctx.stopWaits?.()) end();
     },
     update(dt) {
       pet.lift = Math.max(0, pet.lift - dt * 80);
@@ -478,7 +478,7 @@ function featherGame(ctx) {
       // (pour le jeu 3D qui reprend cette logique : le bond, le sens, l'affût, la plume)
       jump: cat.jump ? { k: cat.jump.k, h: cat.jump.h } : null, f: cat.f, crouch: cat.crouch, bored: cat.bored > 1.4, tired: tired(), feather: { ...feather },
     }),
-    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled) end(); },
+    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled && !ctx.stopWaits?.()) end(); },
     move(p) {
       if (held > 0) return;
       feather = { x: clamp(p.x, 20, 380), y: clamp(p.y, 40, floorY - 6) };
@@ -686,7 +686,7 @@ export function milkGame(ctx) {
       if (code === 'ArrowLeft' || code === 'KeyA') press('L'); // (KeyA : la touche Q d'un clavier français)
       if (code === 'ArrowRight' || code === 'KeyD') press('R');
       if (code === 'Space') press(expect);
-      if ((code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled) end();
+      if ((code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled && !ctx.stopWaits?.()) end();
     },
     update(dt) {
       squirt.L = Math.max(0, squirt.L - dt);

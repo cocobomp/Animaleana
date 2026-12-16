@@ -2103,8 +2103,8 @@ const fr = {
   mg_treat_which: 'Carotte ou pomme : laquelle préfère {name} ?',
   mg_treat_fav: 'Miam, sa préférée !',
   // brosser
-  mg_brush_hint: 'Frotte les taches de poussière avec la brosse. ‹‹ Dans le sens du poil, c\'est mieux !',
-  mg_brush_dir: 'Essaie dans le sens du poil ‹‹ (vers la queue).',
+  mg_brush_hint: 'Frotte les taches de poussière avec la brosse. Dans le sens du poil, c\'est mieux !',
+  mg_brush_dir: 'Essaie dans le sens du poil (vers la queue).',
   mg_brush_good: 'Super, dans le sens du poil !',
   mg_brush_end: 'Le poil de {name} brille !',
   // seller son cheval (src/ui/minigames/seller.js)
@@ -2172,7 +2172,7 @@ const fr = {
   mg_pansage_curry_round: 'Fais des petits ronds 🔄, pas des traits !',
   mg_pansage_curry_good: 'Bien, en rond ! La boue se décolle.',
   mg_pansage_curry_bony: 'Pas d\'étrille sur la tête ni sur les jambes : c\'est dur, ça fait mal !',
-  mg_pansage_brush_hint: 'Brosse : chasse la poussière ‹‹ dans le sens du poil, vers la queue.',
+  mg_pansage_brush_hint: 'Brosse : chasse la poussière dans le sens du poil, vers la queue.',
   mg_pansage_hoof_hint: 'Cure-pied : gratte la terre du talon vers la pince (l\'avant du sabot) ↓, le long de la fourchette. Pas sur la fourchette !',
   mg_pansage_hoof_dir: 'Du talon vers la pince ↓ : on gratte en s\'éloignant de soi.',
   mg_pansage_hoof_frog: 'Aïe ! Pas sur la fourchette, c\'est sensible.',
@@ -4486,8 +4486,8 @@ const en = {
   mg_treat_which: 'Carrot or apple: which does {name} like best?',
   mg_treat_fav: 'Yum, their favourite!',
   // brush
-  mg_brush_hint: 'Rub the dusty patches with the brush. ‹‹ Following the hair is best!',
-  mg_brush_dir: 'Try following the hair ‹‹ (towards the tail).',
+  mg_brush_hint: 'Rub the dusty patches with the brush. Following the hair is best!',
+  mg_brush_dir: 'Try following the hair (towards the tail).',
   mg_brush_good: 'Great, with the hair!',
   mg_brush_end: '{name}\'s coat is shining!',
   // saddling up (src/ui/minigames/seller.js)
@@ -4548,7 +4548,7 @@ const en = {
   mg_pansage_curry_round: 'Little circles 🔄, not lines!',
   mg_pansage_curry_good: 'Good, in circles! The mud is coming off.',
   mg_pansage_curry_bony: 'No curry comb on the head or legs: it\'s hard, it hurts!',
-  mg_pansage_brush_hint: 'Brush: flick the dust away ‹‹ with the hair, towards the tail.',
+  mg_pansage_brush_hint: 'Brush: flick the dust away with the hair, towards the tail.',
   mg_pansage_hoof_hint: 'Hoof pick: scrape the dirt from heel to toe ↓, along the frog. Not on the frog!',
   mg_pansage_hoof_dir: 'From heel to toe ↓: always scrape away from you.',
   mg_pansage_hoof_frog: 'Ouch! Not on the frog, it\'s sensitive.',

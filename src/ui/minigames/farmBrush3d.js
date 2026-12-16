@@ -1,5 +1,5 @@
 // Brosser un mouton, une chèvre, une vache, en 3D : la même règle que le jeu dessiné (grooming.js brushGame : sept
-// taches de poussière à chasser, dans le sens du poil ‹‹ c'est mieux, puis « C'est bon ! » ; continuer à frotter le
+// taches de poussière à chasser, dans le sens du poil c'est mieux, puis « C'est bon ! » ; continuer à frotter le
 // poil propre irrite la peau), sur le vrai animal de profil dans sa case. Les taches sont des cartes de poussière
 // posées sur son poil (sur la laine gonflée du mouton), liées à ses os : elles suivent sa respiration ; la brosse
 // en 3D se pose sous le doigt, dans le sens du geste. Il aime ça : il rumine, la queue frétille ; trop : oreilles
@@ -7,13 +7,14 @@
 
 import * as THREE from 'three';
 import { justRule } from './grooming.js';
-import { clamp, lerp, distToSegment, label } from './draw.js';
+import { clamp, lerp, distToSegment } from './draw.js';
 import { emojiOpaque as emoji } from './food.js';
 import { mudTexture } from '../../game/care/props.js';
 import { farmBrushModel } from '../../game/care/stableChores.js';
 import { pickFarm } from './farmPet3d.js';
 import { callOut } from './farm3d.js';
 import { audio } from '../../game/audio.js';
+import { bodyCues, cueClock } from './horse3dKit.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip', 'neck']);
@@ -100,6 +101,9 @@ export function farmBrush3dGame(ctx) {
   let happyT = 0;
   let saidHappy = false;
   const GRACE = () => 2 * sc.projectRadius(L.body, 0.5 * u);
+  // Les taches qui restent : un anneau doux collé au poil, au départ puis après un moment sans brosser.
+  const cues = bodyCues(own, sc, { color: dark ? 0xffffff : 0x5a3c22 });
+  const cueTime = cueClock();
 
   ctx.hint(t('mg_brush_hint'));
   const clean = () => 1 - patches.reduce((s, p) => s + p.dirt, 0) / n;
@@ -224,10 +228,12 @@ export function farmBrush3dGame(ctx) {
       last = null;
       grace = 0;
     },
-    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) stop(); },
+    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) {
       if (ctx.done || clean() >= 0.999) shine += dt;
       showTool(dt);
+      const cueOn = sc.ready && !ctx.done && clean() < 0.999 && !ctx.pointer.down && cueTime.tick(clean(), ctx.time);
+      cues.update(dt, ctx.time, patches.filter((q) => q.dirt > 0).map((q) => ({ obj: q.mesh, r: q.r * 1.25 })), cueOn);
       happyT = Math.max(0, happyT - dt);
       const zone = value() < rule.lo ? 'low' : value() > rule.hi ? 'high' : 'just';
       // Il aime être brossé : il rumine, la queue frétille, il tourne un peu la tête vers nous.
@@ -246,19 +252,6 @@ export function farmBrush3dGame(ctx) {
     draw(g) {
       if (!sc.ready) return;
       const st = rule.state();
-      // Sens du poil (tant qu'il reste des taches) : ‹‹ sur le flanc.
-      if (!ctx.done && clean() < 0.999) {
-        g.save();
-        g.globalAlpha = 0.5 + Math.sin(ctx.time * 3) * 0.15;
-        for (const k of [0.2, 0.5, 0.8]) {
-          const w = L.croup.clone().lerp(L.withers, k);
-          w.y = lerp(L.belly.y, L.back.y, 0.55);
-          w.z += 0.3 * u + puff;
-          const q = sc.project(w);
-          label(g, '‹‹', q.x, q.y, 22, '#ffffff');
-        }
-        g.restore();
-      }
       // Le poil brille : c'est le moment de s'arrêter.
       if (clean() >= 0.999 && st !== 'high') {
         for (let i = 0; i < 4; i++) {
@@ -269,10 +262,10 @@ export function farmBrush3dGame(ctx) {
           emoji(g, '✨', q.x, q.y, 18, 0, 0.8);
         }
       }
-      rule.dial(g, value(), ctx.view.x1 - 46, ctx.view.y0 + 46);
     },
     destroy() {
       sc.scene.remove(brush);
+      cues.dispose();
       for (const q of patches) q.mesh.parent?.remove(q.mesh);
       for (const x of keep) x.dispose?.();
     },

@@ -915,7 +915,6 @@ export function bridle3dGame(ctx) {
     draw(g) {
       if (!sc.ready) return;
       const st = step();
-      if (rule && st === 'throat') rule.dial(g, throat, 354, ctx.view.y0 + 56);
       // (la pastille en bas : en haut, elle se posait sur les oreilles et sur leur cible)
       // (et loin de la main qui tient le mors : en paysage, l'image est basse, la pastille la cachait)
       stagePill(g, si, BRIDLE.steps.length, t(`mg_bridle_stage_${st}`), ctx.view.y1 - 42, pillX());

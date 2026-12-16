@@ -304,7 +304,7 @@ describe('🧦 ses chaussettes de boue (src/sim/legMud.js)', () => {
     expect(legs).toHaveLength(4);
     const { body } = game.peek();
     for (const q of legs) expect(q.y).toBeGreaterThan(body.y + body.ry); // (sous le ventre)
-    // (la règle du corps reste dite : ‹‹ vers la queue, puis ses jambes)
+    // (la règle du corps reste dite : vers la queue, puis ses jambes)
     expect(ctx.hints.at(-1).text).toBe(`${t('mg_pansage_brush_hint')} ${t('mg_pansage_legmud')}`);
     brushLegs(game);
     expect(game.peek().dust.some((q) => q.leg)).toBe(false);

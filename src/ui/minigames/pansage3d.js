@@ -25,6 +25,7 @@ import { hoofSole } from '../../game/care/hoof.js';
 import { nicker, snort } from './feed3d.js';
 import { rng as seeded } from '../../game/care/textures.js';
 import { headShape, headFollow } from './headFrame.js';
+import { bodyCues, cueClock } from './horse3dKit.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Pied du jeu → membre du modèle (model.legs : FL, FR, HL, HR). */
@@ -194,6 +195,22 @@ export function pansage3dGame(ctx) {
     knots.push({ part, k, tangle: 1, r: 12, seed: rng() * 6, mesh });
   }
 
+  // ---------------------------------------------------------------- les repères : où frotter, où peigner
+  // (un anneau doux collé au poil ou autour du nœud, au début de l'étape puis après un moment sans progrès)
+  const cues = bodyCues(own, sc);
+  const cueTime = cueClock();
+  function cueTargets(st) {
+    if (st === 'brush') return dust.filter((q) => q.dust > 0).map((q) => (q.leg ? { obj: q.mesh, r: q.r * 1.6, face: 'camera' } : { obj: q.mesh, r: q.r * 1.25 }));
+    if (st === 'comb') return knots.filter((q) => q.tangle > 0).map((q) => ({ obj: q.mesh, r: 0.09 * S, face: 'camera' }));
+    return [];
+  }
+  function updateCues(dt) {
+    const st = stage();
+    const targets = cueTargets(st);
+    const on = sc.ready && !ctx.done && pause <= 0 && targets.length > 0 && !ctx.pointer.down && cueTime.tick(value(), ctx.time);
+    cues.update(dt, ctx.time, targets, on);
+  }
+
   // ---------------------------------------------------------------- l'outil sous le doigt
   const tools = Object.fromEntries(['curry', 'brush', 'pick', 'comb'].map((k) => [k, groomTool(k, own)]));
   for (const tl of Object.values(tools)) {
@@ -292,6 +309,7 @@ export function pansage3dGame(ctx) {
 
   function startStage(i) {
     si = i;
+    cueTime.reset();
     over = 0;
     grace = 0;
     nextMark = 0;
@@ -681,7 +699,7 @@ export function pansage3dGame(ctx) {
       lastDir = null;
       grace = 0;
     },
-    key(code, isDown) { if (isDown && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) endStage(); },
+    key(code, isDown) { if (isDown && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) endStage(); },
     update(dt) {
       annoyed = Math.max(0, annoyed - dt);
       if (pause > 0) {
@@ -716,64 +734,20 @@ export function pansage3dGame(ctx) {
       // (pied levé : la caméra suit la sole, doucement au début du geste, puis de près)
       if (stage() === 'hoof' && pause <= 0) frameHoof(ctx.time - footAt < 1.2 ? 0.55 : 0.2);
       if (stage() === 'comb' && pause <= 0) frameComb();
-      // La pastille de l'étape et le cadran en haut, les quatre outils en bas : la scène se cadre entre les deux
-      // (en paysage, la tête passait sous le cadran et la croupe touchait le bord). La carte de fin, elle, a sa zone.
-      // (le cadran, en haut à droite, descend jusqu'à 88 unités du haut)
+      // La pastille de l'étape en haut, les quatre outils en bas : la scène se cadre entre les deux (en paysage, la
+      // tête passait sous le haut de l'image et la croupe touchait le bord). La carte de fin, elle, a sa zone.
+      // (on garde 88 unités en haut, la place qu'avait l'ancien cadran : le cadrage ne bouge pas)
       if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 54 * ctx.view.scale);
       if (!started && follow.on) follow.frame(true);
       started = true;
       follow.update(dt);
       showTool(dt);
+      updateCues(dt);
     },
     draw(g) {
       if (!sc.ready) return;
       const v = ctx.view;
       const st = stage();
-      const val = value();
-      // Flèches du sens du geste (étape brosse) au-dessus des taches qui restent.
-      if (st === 'brush' && pause <= 0) {
-        g.save();
-        g.globalAlpha = 0.5 + Math.sin(ctx.time * 3) * 0.2;
-        g.font = '900 20px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = '#ffffff';
-        g.strokeStyle = 'rgba(60,40,20,0.5)';
-        g.lineWidth = 3;
-        for (const q of dust) {
-          if (q.dust <= 0) continue;
-          place(q);
-          const s = q.leg ? '↓' : '‹‹';
-          g.strokeText(s, q.x, q.y - q.rr - 10);
-          g.fillText(s, q.x, q.y - q.rr - 10);
-        }
-        g.restore();
-      }
-      if (st === 'comb' && pause <= 0 && !ctx.done) {
-        // les nœuds qui restent : un rond qui pulse, et le sens du peigne
-        g.save();
-        g.lineWidth = 3;
-        g.setLineDash([5, 5]);
-        g.font = '900 18px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        for (const q of knots) {
-          if (q.tangle <= 0) continue;
-          place(q, 0.06 * S);
-          const r = q.rr + 6 + Math.sin(ctx.time * 5) * 2;
-          g.strokeStyle = 'rgba(255,255,255,0.85)';
-          g.beginPath();
-          g.arc(q.x, q.y, r, 0, Math.PI * 2);
-          g.stroke();
-          g.fillStyle = '#ffffff';
-          g.strokeStyle = 'rgba(60,40,20,0.5)';
-          g.setLineDash([]);
-          g.strokeText('↓', q.x + r + 10, q.y);
-          g.fillText('↓', q.x + r + 10, q.y);
-          g.setLineDash([5, 5]);
-        }
-        g.restore();
-      }
       if (st === 'hoof' && pause <= 0) {
         // talon → pince : la flèche du bon sens, à côté du pied
         const sole = hooves[foot]?.sole;
@@ -797,11 +771,10 @@ export function pansage3dGame(ctx) {
           g.restore();
         }
       }
-      // La pastille de l'étape en haut, le cadran de la jauge, les quatre outils en bas (comme le jeu dessiné).
+      // La pastille de l'étape en haut, les quatre outils en bas (comme le jeu dessiné ; la jauge, c'est celle du cadre).
       if (ctx.done) return;
       g.save();
       g.translate(0, v.y0 + 4);
-      if (rule && pause <= 0) rule.dial(g, val, Math.min(354, v.x1 - 32));
       drawStagePill(g, si, stageName(), st === 'hoof' && pause <= 0 ? foot : -1, t);
       g.restore();
       g.save();
@@ -811,6 +784,7 @@ export function pansage3dGame(ctx) {
     },
     destroy() {
       for (const tl of Object.values(tools)) tl.parent?.remove(tl);
+      cues.dispose();
       for (const q of [...mud, ...dust, ...knots]) q.mesh?.parent?.remove(q.mesh);
       for (const hf of hooves) hf.sole?.remove();
       for (const x of keep) x.dispose?.();

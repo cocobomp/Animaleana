@@ -672,7 +672,9 @@ describe('robes', () => {
       expect(c.r, b).toBeGreaterThan(c.b); // (brun chaud, pas gris bleuté)
       expect(P.sheen, b).toBe(1);
       const md = dog(b, { colorIndex: i });
-      expect(md.coatMesh.material.roughness, b).toBeLessThan(0.55);
+      // (un peu plus lustrées que les autres robes, sans le reflet serré d'un jouet en plastique : dogCoat.js)
+      expect(md.coatMesh.material.roughness, b).toBeLessThan(0.8);
+      expect(md.coatMesh.material.roughness, b).toBeGreaterThanOrEqual(0.7);
       md.dispose();
     }
   });

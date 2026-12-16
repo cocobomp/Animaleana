@@ -21,6 +21,7 @@ import { gfx } from '../gfx.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS } from './horseHair.js';
+import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
 
 export const REAL_HORSE_KEY = 'horse_real';
 /** Rotation x de repos de l'encolure (interface : look.neckAngle ; plus grand = encolure plus basse). */
@@ -2255,7 +2256,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
-    for (const g of [x.coatGeo, x.eyeGeo, x.hairGeo, x.hairLod, ...Object.values(x.lod ?? {})]) g?.dispose();
+    for (const g of [x.coatGeo, x.eyeGeo, x.hairGeo, x.hairLod, x.lashGeo, ...Object.values(x.lod ?? {})]) g?.dispose();
   }
 }
 
@@ -3937,6 +3938,9 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // Crinière, toupet et queue : cartes de crins de la race (partagées), à la couleur des crins de ce cheval.
   const mane = new HorseMesh(S.hairGeo, hairMaterial(look.mane ?? 0x1b1410, hairSway, hairDrag, look.coat ?? null), hb);
   const meshes = [coat, eyes, mane];
+  // Cils sur la paupière supérieure (géométrie de la race, gardée avec elle ; pas sans toile pour les peindre).
+  if (S.lashGeo === undefined) S.lashGeo = lashTexture() ? lashGeometry(S.coatGeo, S.eyeGeo) : null;
+  if (S.lashGeo) meshes.push(new HorseMesh(S.lashGeo, lashMaterial(look.mane ?? 0x1b1410, gfx.msaa), hb));
   // Brosse (Fjord, poulain) et fanons : cartes de crins à la couleur de chaque cheval.
   const extra = [];
   if (B.maneStyle === 'brush' || B.maneStyle === 'foal') extra.push(...brushCards(S, B, look));
@@ -3948,7 +3952,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   }
   for (const m of meshes) {
     m.bind(skeleton, new THREE.Matrix4());
-    m.castShadow = m !== eyes;
+    m.castShadow = m !== eyes && m.geometry !== S.lashGeo; // (ni les yeux ni les cils)
     m.receiveShadow = true;
     root.add(m);
     hb.meshes.push(m);

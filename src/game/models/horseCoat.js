@@ -162,6 +162,7 @@ hEarIn = 0.0;
 #endif
   float legI = vHInfo.y;
   vec2 hc = vec2(0.0);
+  float hCor = 0.0; // (hauteur de la couronne du sabot, cheval réaliste ; 0 : inconnue)
 #ifdef H_REAL
   // Cheval réaliste : la corne commence à la couronne, une hauteur nette (pas le bord d'un triangle) qui descend de
   // la pince vers les talons ; les glomes, au-dessus de la couronne des talons, restent de peau et de poil (ils
@@ -170,6 +171,7 @@ hEarIn = 0.0;
     float lh = isLeg + isHoof;
     hc = legI < 0.5 ? hHoofA.xy : legI < 1.5 ? hHoofA.zw : legI < 2.5 ? hHoofB.xy : hHoofB.zw;
     float cor = hHoofY * mix(0.55, 1.0, smoothstep(-0.045, 0.03, P.z - hc.y));
+    hCor = cor;
     isHoof = lh * (1.0 - smoothstep(cor - 0.003, cor + 0.003, P.y));
     isLeg = lh - isHoof;
   }
@@ -462,8 +464,20 @@ hEarIn = 0.0;
     float band = smoothstep(0.4, 0.6, hNoise(vec3(atan(P.x - hc.x, P.z - hc.y) * 4.5, P.y * 3.0, hSeed)));
     hoof = mix(hoof, mix(hHoof, hHoofLight, band), hHoofStripe);
   }
+  // Cheval réaliste : sous la couronne, le périople (bande de corne tendre, plus claire et mate) ; en bas, la corne
+  // usée et poussiéreuse au contact du sol ; des stries de pousse fines, du haut vers le bas.
+  float hPeri = 0.0;
+  if (hCor > 0.0) {
+    float fy = P.y / hCor;
+    hPeri = smoothstep(0.78, 0.9, fy);
+    float worn = 1.0 - smoothstep(0.0, 0.22, fy);
+    float ang = atan(P.x - hc.x, P.z - hc.y);
+    hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
+    hoof = mix(hoof, mix(hoof, vec3(0.42, 0.37, 0.31) * (0.6 + 0.4 * dot(hoof, vec3(1.2))), 0.55), worn);
+    hoof = mix(hoof, hoof * 0.75 + vec3(0.12, 0.11, 0.1), hPeri * 0.8);
+  }
   c = mix(c, hoof, isHoof);
-  hHoofV = isHoof;
+  hHoofV = isHoof * (1.0 - 0.7 * hPeri);
 
   // Grain du poil (fin, couché vers l'arrière) et occlusion ambiante cuite.
 #ifdef H_REAL

@@ -10,6 +10,7 @@ import { loft } from './models/shapes.js';
 import { rayHit, sdfNormal } from './models/sdf.js';
 import { SADDLE_STYLES, TACK_PARTS, flapOutline } from './models/tackModels.js';
 import { shellGeometry } from './models/ruminantGear.js';
+import { BUCKLE, buckleGeometry, keeperGeometry, strapFrame } from './models/tackHardware.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const mat = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -175,8 +176,9 @@ function strap(pts, halfWidth, thick, closed = false, side = [0, 0, 1]) {
   // (boucle fermée : le tour une fois, revenu au premier point, puis le dernier anneau soudé au premier. Avant, le tube
   // repassait sur ses deux premiers segments : deux tubes l'un dans l'autre, un peu tournés, un cran clair sur la têtière.)
   const list = closed ? [...pts, pts[0]] : pts;
+  // (section en rectangle aux bords arrondis, exp 3 : en ellipse, une sangle de cuir se lisait comme un tuyau)
   const geo = solid(loft(list.map((p) => ({ p: [p.x, p.y, p.z], rx: halfWidth, ry: thick })), {
-    radial: 6, sub: 2, side, capStart: !closed, capEnd: !closed,
+    radial: 6, sub: 2, side, exp: 3, capStart: !closed, capEnd: !closed,
   }));
   if (closed) {
     const W = 7;
@@ -292,6 +294,9 @@ export function buildGear(model, look, gear = {}) {
 }
 
 // ------------------------------------------------------------------ cheval
+
+/** Longueur d'une ligne brisée (points THREE.Vector3). */
+const lineLength = (pts) => pts.reduce((acc, p, i) => (i ? acc + p.distanceTo(pts[i - 1]) : 0), 0);
 
 /** Couleur (hex) d'un objet porté : sa couleur choisie, sinon la première du modèle. */
 function gearColor(entry, fallback) {
@@ -467,6 +472,7 @@ function buildHorseGear(model, look, gear, add) {
       }
       const reinPts = [];
       add.reins = { parent: model.head, points: reinPts, color };
+      const fittings = []; // (montants : boucle et passant posés dessus, après la boucle)
       for (const [c, s] of [[cR, 1], [cL, -1]]) {
         const m = skinPoint(head, [0, -hr * 0.42, snoutZ - hr * 0.8], [s, -0.1, 0], 0, hr * 3);
         const ring = m.clone().add(new THREE.Vector3(s * hr * 0.1, 0, 0));
@@ -480,7 +486,9 @@ function buildHorseGear(model, look, gear, add) {
           continue;
         }
         // (le montant s'attache en haut de l'anneau, à l'extérieur : il ne passe pas dans le coin de la bouche)
-        add(model.head, strap(cheek(c, ring.clone().add(new THREE.Vector3(s * 0.004, hr * 0.2, 0))), w * 0.9, th, false, [0, 1, 0]), strapMat);
+        const cl = cheek(c, ring.clone().add(new THREE.Vector3(s * 0.004, hr * 0.2, 0)));
+        add(model.head, strap(cl, w * 0.9, th, false, [0, 1, 0]), strapMat);
+        fittings.push(cl);
         add(model.head, new THREE.TorusGeometry(hr * (bid === 'doubleBridle' ? 0.18 : 0.24), hr * 0.035, 6, 16), P.steelMat(), ring.toArray(), [0, PI / 2, 0]);
         if (bid === 'bridleOlive') {
           // Mors à olives : la barrette en olive où passe l'anneau, debout dans l'anneau, côté extérieur
@@ -494,6 +502,14 @@ function buildHorseGear(model, look, gear, add) {
           add(model.head, new THREE.TorusGeometry(hr * 0.1, hr * 0.025, 6, 12), P.steelMat(), [ring.x + s * hr * 0.05, ring.y - hr * 0.68, ring.z + hr * 0.12], [0, PI / 2, 0]);
         }
       }
+      // Boucle et passant sur chaque montant, à la hauteur de l'œil : là où un vrai filet se règle.
+      const bits = pieceBatch(model.head, add);
+      const outOf = (p) => new THREE.Vector3(p.x, p.y - yc, 0).normalize();
+      for (const cl of fittings) {
+        bits.put(buckleGeometry(), metal, strapFrame(cl, 0.3, outOf, th + BUCKLE.wire * 0.5));
+        bits.put(keeperGeometry(w * 0.9, th), strapMat, strapFrame(cl, 0.3 + BUCKLE.h / Math.max(0.05, lineLength(cl)) * 1.4, outOf));
+      }
+      bits.flush();
     } else {
       for (const [c, n] of [[cR, nR], [cL, nL]]) {
         add(model.head, band(cheek(c, n), false, [0, 1, 0]), strapMat);

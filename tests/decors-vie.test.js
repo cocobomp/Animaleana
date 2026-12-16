@@ -15,6 +15,7 @@ import { extraModel, extraSize, extraRange, extrasClock, proxyGrid } from '../sr
 import { bag } from '../src/game/care/barnProps.js';
 import { fakeCtx as fakeCtxOf, fakeDocument } from './fixtures/careCtx.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
+import { LoadGauge } from './helpers/loadGauge.js';
 
 const random = Math.random;
 // (l'horloge du travail de chaque image arrêtée : tout se fait d'un coup, les parties sont les mêmes d'une machine à
@@ -299,10 +300,14 @@ function playAll(sc, ctx, game, steps, { head, offered, headRect = null }) {
 /**
  * Joue la partie (steps) à 60 images par seconde, sans rien vérifier (aucune copie figée en plus de celles du jeu) :
  * ce que la vie des gros plans a coûté — copies figées, rayons sur tous les triangles de l'animal, essais de pose —
- * et le temps de chacune de ses images.
+ * et le temps de chacune de ses images. r.load, r.noise : la charge de la machine pendant la mesure et la part des
+ * retards qui viennent d'elle (tests/helpers/loadGauge.js : un travail de référence passé toutes les GAUGE_EVERY images,
+ * entre deux images).
  */
+const GAUGE_EVERY = 4;
 function cost(sc, ctx, game, steps) {
   const X = sc.decor.extras;
+  const gauge = new LoadGauge();
   const r = { bake: 0, hit: 0, ms: [], t: 0 };
   let mine = false;
   const bake = sc.proxy.bake.bind(sc.proxy);
@@ -327,6 +332,7 @@ function cost(sc, ctx, game, steps) {
     }
   };
   const dt = 1 / 60;
+  let frames = 0;
   for (const [s, , fn] of steps) {
     for (let i = 0; i < s / dt; i++) {
       ctx.time += dt;
@@ -335,10 +341,13 @@ function cost(sc, ctx, game, steps) {
       sc.update(dt);
       // (comme le rendu : les os et les objets à jour à chaque image)
       sc.scene.updateMatrixWorld();
+      if (++frames % GAUGE_EVERY === 0) gauge.sample();
     }
     fn?.();
   }
   r.place = X.stats.place;
+  r.load = gauge.factor();
+  r.noise = gauge.noise();
   return r;
 }
 
@@ -537,11 +546,14 @@ describe('les gros plans du cheval : de la vie tout au long du jeu, jamais devan
         const r = horsePlay({ game, place, w, h, amb, day, measure: true });
         const per = (n) => n / r.t;
         const ms = [...r.ms].sort((x, y) => x - y);
-        if (process.env.DBG) console.log(game, place, w, amb, day, { bake: per(r.bake).toFixed(2), place: per(r.place).toFixed(2), hit: r.hit, msPerS: (r.ms.reduce((x, y) => x + y, 0) / r.t).toFixed(1), p99: ms[Math.floor(ms.length * 0.99)].toFixed(1), max: ms.at(-1).toFixed(1) });
+        if (process.env.DBG) console.log(game, place, w, amb, day, { load: r.load.toFixed(2), noise: r.noise.toFixed(3), bake: per(r.bake).toFixed(2), place: per(r.place).toFixed(2), hit: r.hit, msPerS: (r.ms.reduce((x, y) => x + y, 0) / r.t).toFixed(1), p99: ms[Math.floor(ms.length * 0.99)].toFixed(1), max: ms.at(-1).toFixed(1) });
         // (avant : 1,6 copie figée par seconde, une relance de toutes les places toutes les 0,6 à 2 s, chaque rayon
         // testait les 7 000 triangles du cheval, et 2 à 3 % des images duraient plus de 4 ms, jusqu'à 100 ms)
         expect(r.hit, 'rayons sur tous ses triangles').toBe(0);
-        expect(r.ms.filter((x) => x > 4).length / r.ms.length, 'images de plus de 4 ms').toBeLessThanOrEqual(0.01);
+        // (4 ms et 1 % sur une machine au calme ; machine chargée pendant la mesure : 4 ms plus larges d'autant (r.load),
+        // et 1 % plus la part des retards du travail de référence (r.noise), qui ne viennent pas du code mesuré)
+        const slow = 4 * r.load;
+        expect(r.ms.filter((x) => x > slow).length / r.ms.length, `images de plus de ${slow.toFixed(1)} ms`).toBeLessThanOrEqual(0.01 + r.noise);
         // (le cadrage qui bouge — la main qui tend la carotte, le sabot après l'autre — : au plus un essai et une copie
         // figée par seconde ; rien qui change dans l'image : presque rien)
         expect(per(r.place), 'essais de pose par seconde').toBeLessThanOrEqual(game ? 1 : 0.35);

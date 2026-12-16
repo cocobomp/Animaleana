@@ -181,6 +181,12 @@ function comparePages() {
 //   ios/ et android/) : ni service worker ni fichier « à emporter » (l'appli marche déjà sans réseau, ses mises à jour
 //   passent par l'App Store et Google Play). __NATIVE__ le dit au code (src/native/platform.js) ; dans le site, tout ce
 //   qui ne sert qu'à l'appli (les plugins Capacitor) disparaît du build.
+// Tests : ce qui n'en est pas (copies de travail, projets natifs), et les tests « lourds » (voir test.projects).
+const TEST_EXCLUDE = ['**/node_modules/**', '.claude/**', 'ios/**', 'android/**'];
+const HEAVY_TESTS = ['tests/decors-vie.test.js', 'tests/dogFinish.test.js'];
+const TEST_TIMEOUT_MS = 15000;
+const HEAVY_TIMEOUT_MS = 20000;
+
 export default defineConfig(({ mode }) => {
   const native = mode === 'native';
   return {
@@ -193,6 +199,30 @@ export default defineConfig(({ mode }) => {
     plugins: native ? [comparePages()] : [offlineServiceWorker(), portableFile(), comparePages()],
     build: { chunkSizeWarningLimit: 1200, ...(native ? { outDir: 'dist-native' } : {}) },
     // (setupFiles : l'appareil des tests parle français, quelle que soit la langue de l'ordinateur : voir le fichier)
-    test: { exclude: ['**/node_modules/**', '.claude/**', 'ios/**', 'android/**'], setupFiles: ['./tests/helpers/frenchDevice.js'] },
+    // Deux projets, lancés ensemble :
+    // - « rapides » : presque tout, en parallèle. 15 s par test au lieu de 5 : les tests qui construisent des modèles
+    //   complets (vache, cheval réaliste, lagotto…) prennent 5 à 7 s sur une machine chargée, sans rien de cassé ;
+    // - « lourds » (HEAVY_TESTS : modèles en série et mesures de temps) : tous dans un seul processus, l'un après
+    //   l'autre (ils ne se disputent plus la machine entre eux), 20 s par test ; leurs seuils de temps sont rapportés
+    //   à la charge mesurée pendant le test (tests/helpers/loadGauge.js).
+    // (Pas de sequence.groupOrder pour les faire passer après : une erreur interne de vitest dans le premier groupe —
+    // « Timeout calling onTaskUpdate » sur une machine saturée — empêchait alors le second de tourner du tout.)
+    test: {
+      exclude: TEST_EXCLUDE,
+      setupFiles: ['./tests/helpers/frenchDevice.js'],
+      projects: [
+        { extends: true, test: { name: 'rapides', exclude: [...TEST_EXCLUDE, ...HEAVY_TESTS], testTimeout: TEST_TIMEOUT_MS } },
+        {
+          extends: true,
+          test: {
+            name: 'lourds',
+            include: HEAVY_TESTS,
+            testTimeout: HEAVY_TIMEOUT_MS,
+            pool: 'forks',
+            poolOptions: { forks: { singleFork: true } },
+          },
+        },
+      ],
+    },
   };
 });

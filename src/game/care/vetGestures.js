@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { measureFor, slowmoFor, COUNT_SECONDS } from '../../sim/vetExam.js';
 import { t } from '../../i18n.js';
 import { gumBlanch } from './vetZones.js';
+import { attachAt } from './vetProps.js';
 import { WALK_GESTURES } from './vetWalk.js';
 import { reducedMotion } from '../../ui/dom.js';
 
@@ -24,6 +25,8 @@ const RETRY_AFTER = 1.6;
 const POP_TIME = 0.35;
 const LOOK_AT_TOOL = 0.45;
 const GUM_OUT = 0.06;
+const THERMO_SIDE = 0.4;
+const THERMO_TURN = 0.5;
 
 /** Le geste de chaque outil (et de la zone touchée). */
 export function startGesture(sc, tool, zone, p) {
@@ -175,11 +178,11 @@ const thermo = {
     const g = sc.g;
     const k = sc.time - g.t0;
     const s = sc.props.thermo.size;
-    // Il glisse sous la queue, en douceur.
+    // Il glisse sous la queue, en douceur, de notre côté (sinon la queue le cache), le corps tourné vers nous.
     const into = easeInOut(k / THERMO_SLIDE);
     const th = sc.props.thermo.group;
-    th.position.copy(g.at).add(new THREE.Vector3(-s * (0.5 - into * 0.45), 0, sc.bh * 0.05));
-    th.rotation.set(0, 0, 0.12);
+    th.position.copy(g.at).add(new THREE.Vector3(-s * (0.5 - into * 0.45), 0, sc.bh * THERMO_SIDE));
+    th.rotation.set(0, THERMO_TURN, 0.12);
     if (g.beeped) {
       if (k >= THERMO_TIME + CLOSE_AFTER) sc.idle();
       return;
@@ -223,8 +226,9 @@ const mouth = {
     sc.frameZone('mouth', 0.5);
     const gv = sc.props.gum;
     gv.group.visible = true;
-    gv.group.position.copy(sc.spot('mouth')).add(new THREE.Vector3(0, 0, sc.bh * GUM_OUT));
-    gv.group.rotation.set(0, 0, 0);
+    // (posée sur la tête : elle la suit quand il bouge)
+    attachAt(sc.sc.model.head ?? sc.sc.holder, gv.group, sc.spot('mouth').add(new THREE.Vector3(0, 0, sc.bh * GUM_OUT)));
+    sc.g.inv = gv.group.scale.x;
     gv.setBlanch(0);
     Object.assign(sc.g, { press: null, release: null, done: false });
     sc.measure('gums');
@@ -259,7 +263,7 @@ const mouth = {
     const g = sc.g;
     const gv = sc.props.gum;
     const pop = reducedMotion() ? 1 : popScale((sc.time - g.t0) / POP_TIME);
-    gv.group.scale.setScalar(Math.max(0.01, pop));
+    gv.group.scale.setScalar(g.inv * Math.max(0.01, pop));
     if (g.press !== null) gv.setBlanch(easeInOut((sc.time - g.press) / PRESS_FADE_IN));
     else if (g.release !== null) gv.setBlanch(gumBlanch(sc.time - g.release, sc.cs.crt));
   },

@@ -117,7 +117,7 @@ function drawCount(g, scene, o) {
   if (pulse > 0.4) {
     g.font = `900 ${15 + pulse * 6}px ${TEXT_FONT}`;
     g.fillStyle = '#c8463c';
-    g.fillText(t('vx_boum'), heart.x - 34, heart.y - 60);
+    g.fillText(t('vx_boum'), heart.x - 34, heart.y - 72);
   }
   const x0 = o.view.x0 + 12;
   const x1 = o.view.x1 - 12;

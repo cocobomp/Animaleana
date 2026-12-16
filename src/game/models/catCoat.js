@@ -19,6 +19,8 @@
 
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
+import { earGlowF } from './earGlow.js';
+import { eyeShineF } from './eyeShine.js';
 import { furShellMaterial } from './furShells.js';
 
 // Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
@@ -644,7 +646,7 @@ if (cOn > 0.5 && cRole > 0.5 && (cHair.y > 0.0 || cHair.w > 0.0)) {
 // lui) : disque de la couleur de la race (œil gauche cEyeL, droit cEyeR : yeux vairons), plus clair et doré près de la
 // pupille, fibres, cercle sombre au bord, ombre de la paupière en haut ; pupille ovale, noire. La texture d'origine
 // (chaton : yeux peints noirs ; adulte : iris jaune uni et fente noire) n'est plus lue. Les reflets sont ceux de la
-// lumière (EYE_LIGHT_F), tournés vers la caméra.
+// lumière (eyeShine.js), tournés vers la caméra.
 const EYE_F = /* glsl */ `
 {
   float side = vCmpPos.x > cMisc.x ? 1.0 : -1.0;
@@ -674,18 +676,6 @@ const EYE_F = /* glsl */ `
   vec3 col = mix(iris * 0.12, ic, inI);
   col = mix(col, vec3(0.008, 0.009, 0.014), pup * inI);
   diffuseColor.rgb = col;
-}`;
-
-// Reflets de l'œil : une fenêtre de lumière en haut, du côté de la caméra, et un petit point en bas, toujours là
-// (comme les deux reflets d'un œil filmé), en plus du reflet du soleil sur la cornée lisse.
-export const EYE_LIGHT_F = /* glsl */ `
-{
-  vec3 eV = normalize(vViewPosition);
-  vec3 eR = reflect(-eV, normal);
-  float g1 = smoothstep(0.962, 0.982, dot(eR, normalize(vec3(-0.36, 0.4, 0.84))));
-  float g2 = smoothstep(0.988, 0.995, dot(eR, normalize(vec3(0.34, -0.3, 0.89))));
-  float rim = pow(1.0 - clamp(dot(normal, eV), 0.0, 1.0), 3.0);
-  reflectedLight.directSpecular += vec3(1.6 * g1 + 0.9 * g2) + vec3(0.25, 0.28, 0.32) * rim;
 }`;
 
 const EYE_COMMON_F = /* glsl */ `
@@ -731,7 +721,7 @@ export function catCoatMaterial(src, shared, opts) {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>\n${EYE_COMMON_F}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${EYE_LIGHT_F}`);
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF()}`);
     };
     mat.customProgramCacheKey = () => 'cat-eye-v3';
     return mat;
@@ -761,9 +751,10 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <color_fragment>', `float cmpStubK = cStub * smoothstep(0.3, 0.8, vCmpPart.y);\n#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.5', 'cRole')}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v10';
+  mat.customProgramCacheKey = () => 'cat-coat-v11';
   return mat;
 }
 

@@ -1,0 +1,11 @@
+/* 🐔 La fiche du poulailler (src/ui/coop.js) : la poule de chaque carte d'achat, grande et ronde. */
+.hen-pic {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #fbf3df;
+  font-size: 2.2rem;
+}

@@ -27,6 +27,22 @@ const TOPICS = [
     title: { fr: 'Acheter un animal de la race de ton choix', en: 'Buy an animal of the breed you want' },
     keys: 'acheter animalerie race couleur buy pet shop breed colour',
     steps: { fr: ['Va à l\'animalerie (toit rouge, près de la maison).', 'Choisis l\'espèce, la race, la couleur, le sexe et l\'âge.', 'Appuie sur « Acheter » et choisis son nom.'], en: ['Go to the pet shop (red roof, near the house).', 'Choose species, breed, coat, sex and age.', 'Tap "Buy" and choose a name.'] } },
+  // 🐔 Le poulailler : poules, œufs, vente (src/sim/hens.js, src/ui/coop.js)
+  { id: 'hens', icon: '🐔', where: 'hud:hud_build',
+    title: { fr: 'Avoir des poules et vendre leurs œufs', en: 'Keep hens and sell their eggs' },
+    keys: 'poule poules coq poulailler œuf oeuf oeufs œufs pondre ponte ramasser panier grain vendre boîte marché client chicken hen hens rooster coop hen house egg eggs lay collect basket grain sell box market customer',
+    steps: {
+      fr: ['Construis un poulailler : 🏗️ Construire (en haut de l\'écran) → Bâtiments → Poulailler.',
+        'Va à la porte du poulailler et touche « Le poulailler ». Achète une poule rousse ou blanche (et un coq si tu veux).',
+        'Chaque jour : donne du grain 🌾, remplis l\'abreuvoir 💧 et mets de la paille propre 🧹. Des poules contentes pondent un œuf chaque matin !',
+        '🥚 Ramasser les œufs : garde le doigt sur la poule pour qu\'elle se lève doucement, ou frotte la paille. Puis pose chaque œuf tout doucement dans le panier : trop vite, il se casse !',
+        'Avec 6 œufs, tu as une boîte : vends-la au marché, ou garde-la pour le client du jour, qui paie mieux.'],
+      en: ['Build a hen house: 🏗️ Build (top of the screen) → Buildings → Hen house.',
+        'Go to the hen house door and tap "The hen house". Buy a red or white hen (and a rooster if you like).',
+        'Every day: give grain 🌾, fill the water 💧 and put in clean straw 🧹. Happy hens lay an egg every morning!',
+        '🥚 Collect the eggs: keep your finger on the hen so she gets up gently, or rub the straw. Then put each egg very gently in the basket: too fast and it breaks!',
+        'With 6 eggs you have a box: sell it at the market, or keep it for today\'s customer, who pays more.'],
+    } },
   // Quêtes principales (l'histoire de la ferme) et secondaires (src/sim/quests.js, src/ui/quests.js)
   { id: 'quests', icon: '⭐', where: 'hud:journal',
     title: { fr: 'Les quêtes : l\'histoire de la ferme et mes quêtes', en: 'Quests: the farm\'s story and my quests' },

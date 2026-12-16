@@ -52,6 +52,7 @@ import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni mise à jour du site ni mesures pour développeur
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
+import { coopShopCard } from './coop.js'; // 🐔 l'animalerie mène au poulailler
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
@@ -1038,6 +1039,7 @@ export function openShop(ui) {
     return [
       h('p', { class: 'note' }, g.isHome ? t('shopHelp') : t('breederHelp')),
       moreSoonNote(),
+      g.isHome ? h('div', { class: 'cards' }, coopShopCard(ui)) : null, // 🐔 des poules ? (src/ui/coop.js)
       h('h3', {}, t('species')),
       h('div', { class: 'row wrap' }, speciesList.map((sid) => chip(`${SPECIES[sid].emoji} ${L(SPECIES[sid].name)}`, st.species === sid, () => { st.species = sid; }))),
       // Aperçu toujours visible en haut (il suit la liste quand on la fait défiler).

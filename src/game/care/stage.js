@@ -22,7 +22,7 @@ import { buildAnimalModel, disposeModel } from '../models/animalModel.js';
 import { buildGltfAnimal } from '../models/gltfAnimal.js';
 import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
-import { gfx } from '../gfx.js';
+import { applyToneMapping, gfx } from '../gfx.js';
 
 // ---------------------------------------------------------------- logique pure (tests/care3d.test.js)
 
@@ -255,6 +255,8 @@ class PickProxy {
 // ---------------------------------------------------------------- la scène
 
 const FOV = 38;
+// Exposition des scènes de soin, un peu au-dessus de celle du jeu (src/game/gfx.js) : l'animal est vu de près.
+const CARE_EXPOSURE = 1.05;
 
 /**
  * La scène de soin. o : { game, a, entity, set(stage) → décor ({ group, anchors, update(dt, stage), dispose }),
@@ -293,8 +295,7 @@ export class CareStage {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.pixelRatio = o.pixelRatio ?? Math.min(dpr, 2, Math.max(1, gameRenderer?.getPixelRatio?.() ?? (this.high ? 2 : 1.5)));
     renderer.setPixelRatio(this.pixelRatio);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    applyToneMapping(renderer, CARE_EXPOSURE);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = this.high ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     // Contexte WebGL perdu (téléphone en arrière-plan, mémoire pleine) : le jeu attend (le cadre montre l'emoji) ;

@@ -10,6 +10,7 @@ import { SPECIES, offeredSpeciesIds } from '../sim/species.js';
 import { L } from '../i18n.js';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife } from '../game/models/avatarModel.js';
 import { disposeModel } from '../game/models/animalModel.js';
+import { applyToneMapping } from '../game/gfx.js';
 import { openExport, pickRestoreFile, openUnreadable, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
 import { cloudCard, syncMessage } from './cloudAccount.js'; // ☁️ compte Google (facultatif)
 import { onCloudChange, cloudState, partyLink, linkToAccount, linkNewParty, deleteKind, deleteParty } from '../cloud/account.js';
@@ -230,7 +231,7 @@ function getPreview() {
   if (preview) return preview;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  applyToneMapping(renderer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(PREVIEW_FOV, 1, 0.1, 50);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 1.6));

@@ -22,6 +22,22 @@ export const gfx = {
 };
 
 /**
+ * Tons de l'image, partagés par tous les rendus (jeu, scènes de soin, aperçu de l'avatar, vignettes) : Khronos PBR
+ * Neutral garde la teinte et la saturation des couleurs (ACES ternissait les robes rousses et l'herbe). three.js
+ * multiplie l'exposition d'ACES par 1/0,6, pas celle de Neutral : à exposition égale, Neutral rend les tons moyens
+ * plus sombres (gris 18 % : 0,14 contre 0,21). TONE_EXPOSURE rend au jeu sa luminosité d'avant (mesurée sur une scène
+ * de soin et sur la ferme), sans baisser les lumières.
+ */
+export const TONE_MAPPING = THREE.NeutralToneMapping;
+export const TONE_EXPOSURE = 1.25;
+
+/** Règle les tons d'un rendu (exposure : multiplie l'exposition commune). */
+export function applyToneMapping(renderer, exposure = 1) {
+  renderer.toneMapping = TONE_MAPPING;
+  renderer.toneMappingExposure = TONE_EXPOSURE * exposure;
+}
+
+/**
  * Fabrique pendant fn() avec des pelages peints plus petits (×s) : les vignettes 3D (≈ 200 px) n'ont pas
  * besoin de la finesse du jeu, et peindre un pelage est le plus long de la fabrication d'un chat ou d'un chien.
  */

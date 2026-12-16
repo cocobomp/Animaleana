@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { World } from './World.js';
-import { gfx } from './gfx.js';
+import { applyToneMapping, gfx } from './gfx.js';
 import { preloadModels, loadModel, MODELS } from './assets.js';
 import { REAL_HORSE_KEY, horseView, realHorseBase } from './models/horseReal.js'; // cheval réaliste : chargé à part
 import { REAL_DOG_KEYS, realDogBase } from './models/dogReal.js'; // chiens réalistes : chargés après le cheval
@@ -180,9 +180,8 @@ export class Game {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = this.quality === 'high' && setup.shadows !== false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // Tons filmiques : les hautes lumières (ciel, soleil) restent douces.
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    // Tons neutres (src/game/gfx.js) : les hautes lumières (ciel, soleil) restent douces, les couleurs restent justes.
+    applyToneMapping(renderer);
     container.prepend(renderer.domElement);
     this.renderer = renderer;
     // Contexte WebGL perdu : la partie est sauvegardée, la ferme s'arrête, « Un instant… », puis la page est rechargée

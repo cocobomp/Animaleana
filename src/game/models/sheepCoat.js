@@ -12,6 +12,8 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, defines, clé.
 
 import * as THREE from 'three';
+
+import { isHigh } from '../gfx.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -263,7 +265,12 @@ const COLOR_F = /* glsl */ `
   float cf = sClumpFade(p);
   if (cK > 0.001) {
     vec2 c1 = sClumps(p);
+#ifdef SHEEP_CLUMP_FINE
     vec2 c2 = sClumps(p * 2.4 + 3.1);
+#else
+    // (qualité basse : une seule taille de grappes)
+    vec2 c2 = c1;
+#endif
     // (fibres : un grain fin, étiré, sur chaque grappe)
     float fib = sNoise(p * vec3(380.0, 160.0, 380.0)) - 0.5;
     float crev = max(c1.y, c2.y * 0.45) * cf;
@@ -309,6 +316,9 @@ const COLOR_F = /* glsl */ `
       diffuseColor.rgb = mix(diffuseColor.rgb, iris, inEye * sTuft.y * headM);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.27, 0.25), rim * sTuft.y * headM * 0.8);
     }
+    // (œil humide : reflet du ciel, ruminantLook.js)
+    ruWet = max(ruWet, (1.0 - smoothstep(r * 0.85, r * 1.05, dE)) * headM);
+    ruBare = max(ruBare, ruWet);
     float glint = 1.0 - smoothstep(r * 0.1, r * 0.22, length(e - vec3(0.0, r * 0.35, r * 0.25)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), glint * headM * 0.85);
     totalEmissiveRadiance += vec3(0.35) * glint * headM;
@@ -360,6 +370,9 @@ export function sheepMaterial(src, uniforms) {
     side: THREE.DoubleSide,
   });
   if (src?.normalScale) mat.normalScale.copy(src.normalScale);
+  // (grappes de laine en deux tailles en qualité haute ; une seule sur téléphone)
+  const fine = isHigh();
+  if (fine) mat.defines = { SHEEP_CLUMP_FINE: '' };
   const vert = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
@@ -375,7 +388,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
   };
-  mat.customProgramCacheKey = () => 'sheep-wool-v6';
+  mat.customProgramCacheKey = () => `sheep-wool-v6${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

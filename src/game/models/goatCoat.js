@@ -218,7 +218,8 @@ const COLOR_F = /* glsl */ `
   diffuseColor.rgb = mix(col, c0, clamp(keep, 0.0, 1.0));
   // (modelé, ruminantLook.js : naseaux humides, cornes et onglons satinés, poil ras lustré)
   float nose = head * smoothstep(gHead.z - 0.03, gHead.z - 0.005, p.z) * (1.0 - beard);
-  ruWet = nose * 0.8;
+  // (œil : humide, il prend un reflet du ciel)
+  ruWet = max(nose * 0.8, clamp(keep, 0.0, 1.0));
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));

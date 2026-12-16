@@ -23,8 +23,8 @@ export const RUMINANT_LOOK = {
 };
 
 /** Albédo (luminance linéaire) au-delà duquel une robe claire est comprimée, et pente au-delà. */
-const ALBEDO_KNEE = 0.55;
-const ALBEDO_SLOPE = 0.45;
+const ALBEDO_KNEE = 0.58;
+const ALBEDO_SLOPE = 0.5;
 
 /** Rugosité du mufle humide, des cornes et des onglons. */
 const ROUGH = { wet: 0.3, horn: 0.42, hoof: 0.5 };
@@ -79,11 +79,15 @@ const FRAG_ALBEDO = /* glsl */ `
 {
   float ruL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   float ruT = ${ALBEDO_KNEE.toFixed(2)};
-  if (ruL > ruT) diffuseColor.rgb *= (ruT + (ruL - ruT) * ${ALBEDO_SLOPE.toFixed(2)}) / ruL;
+  if (ruL > ruT) {
+    diffuseColor.rgb *= (ruT + (ruL - ruT) * ${ALBEDO_SLOPE.toFixed(2)}) / ruL;
+    // (blanc un peu crème, comme un vrai poil blanc : en gris neutre, il bleuissait à l'ombre)
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.03, 1.0, 0.93), smoothstep(ruT, 0.85, ruL));
+  }
 }`;
 
 const FRAG_ROUGH = /* glsl */ `
-roughnessFactor = mix(roughnessFactor, ruRough.y + 0.22, ruGloss);
+roughnessFactor = mix(roughnessFactor, ruRough.y + 0.28, ruGloss);
 roughnessFactor = mix(roughnessFactor, ruRough.x, ruWet);
 roughnessFactor = mix(roughnessFactor, ruRough.y, ruHorn);
 roughnessFactor = mix(roughnessFactor, ruRough.z, ruHoof);`;
@@ -94,10 +98,15 @@ const FRAG_LIGHT = /* glsl */ `
   float ruAo = mix(1.0, vRuAO.x * mix(0.55, 1.0, vRuAO.y), ruLook.z);
   reflectedLight.indirectDiffuse *= ruAo;
   reflectedLight.indirectSpecular *= ruAo * ruAo;
+  // (reflet du ciel sur le poil : désaturé et retenu — le ciel n'est pas masqué par les ombres portées, un poil noir
+  // lustré virait au gris bleu sous l'abri)
+  float ruFurK = 1.0 - ruBare;
+  vec3 ruSpec = reflectedLight.indirectSpecular;
+  reflectedLight.indirectSpecular = mix(ruSpec, vec3(dot(ruSpec, vec3(0.2126, 0.7152, 0.0722))) * 0.75, ruFurK * 0.7);
   // (les creux restent un peu plus sombres même au soleil)
   reflectedLight.directDiffuse *= mix(1.0, vRuAO.x, 0.45 * ruLook.z);
   vec3 ruV = normalize(vViewPosition);
-  float ruFur = 1.0 - ruBare;
+  float ruFur = ruFurK;
 #if NUM_DIR_LIGHTS > 0
   vec3 ruL = directionalLights[0].direction;
   float ruNL = dot(normal, ruL);
@@ -109,9 +118,11 @@ const FRAG_LIGHT = /* glsl */ `
   float ruF = pow(1.0 - clamp(dot(normal, ruV), 0.0, 1.0), 3.0);
   float ruMax = max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.03));
   vec3 ruTint = mix(vec3(1.0), diffuseColor.rgb / ruMax, 0.6);
-  vec3 ruRimL = ruSkyRim * 0.8;
+  // (lumière du ciel à demi désaturée : un liseré bleu sur une robe noire faisait du métal)
+  vec3 ruSky = mix(vec3(dot(ruSkyRim, vec3(0.2126, 0.7152, 0.0722))), ruSkyRim, 0.45);
+  vec3 ruRimL = ruSky * 0.8;
 #if NUM_HEMI_LIGHTS > 0
-  ruRimL = ruSkyRim * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
+  ruRimL = ruSky * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
 #endif
 #if NUM_DIR_LIGHTS > 0
   float ruBack = clamp(dot(ruL, -ruV), 0.0, 1.0);

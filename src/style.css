@@ -806,7 +806,7 @@ kbd.kb-badge { display: none; }
 .gait-btn kbd { font-size: 0.72rem; font-weight: 800; background: #fff; color: #23302a; border-radius: 5px; padding: 1px 5px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2); }
 .gait-btn.on { background: var(--primary); border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
 .gait-btn.gallop { animation: gait-gallop 0.5s ease-in-out infinite alternate; }
-@keyframes gait-gallop { to { background: #e07a3a; } }
+@keyframes gait-gallop { to { background: #c2571c; } }
 @media (pointer: coarse) {
   .gait-btn kbd { display: none; }
   #gait-pad { left: auto; right: calc(14px + var(--safe-r)); bottom: calc(246px + var(--safe-b)); flex-direction: column; border-radius: 30px; }
@@ -976,7 +976,7 @@ kbd.kb-badge { display: none; }
 /* Bébés : pastille plus petite (la zone à toucher garde ses 44 px), groupée quand ils sont serrés (UI.updateLabels). */
 .animal-label.baby { padding: 2px 8px; font-size: 0.74rem; }
 .animal-label[hidden] { display: none; }
-/* 🫧 Sa bulle « il te demande » (un sprite 3D) se touche : un bouton transparent posé dessus (UI.wishHit). */
+/* 🧼 Sa bulle « il te demande » (un sprite 3D) se touche : un bouton transparent posé dessus (UI.wishHit). */
 .wish-hit { position: absolute; left: 0; top: 0; width: 60px; height: 56px; pointer-events: auto; background: none; border: 0; padding: 0; will-change: transform; transition: none; }
 .wish-hit[hidden] { display: none; }
 .big-action.wish { box-shadow: 0 0 0 3px #f2b824; } /* ce qu'il demande, en premier dans son menu */
@@ -3226,4 +3226,13 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
   .pulse, .cv-handle, .cv-handle.wiggle, .tuto-guide, .mg-end-emoji, .veh-step.next, #ev-banner.flash, #quest-tracker.bump { animation: none; }
   @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
   @keyframes slide { from { opacity: 0; } to { opacity: 1; } }
+}
+/* 🐢 (suite) Règle générale : plus aucune animation en boucle, quelle qu'elle soit (une seule fois, puis l'état fixe),
+   pas de défilement animé. Les états qui battaient restent lisibles, sans mouvement : un anneau ou une couleur fixe. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  #jump-btn.now { animation: none; box-shadow: 0 0 0 6px rgba(46, 158, 79, 0.45); }
+  .gait-btn.gallop { animation: none; background: #c2571c; }
+  #ev-banner.urgent .ev-left, #tuto-ring, .marker-edge, .tuto-finger { animation: none; }
+  #dt-walk .dt-reward.glow, .mg-controls .mg-btn.glow { animation: none; box-shadow: 0 0 0 4px rgba(63, 174, 98, 0.45); }
 }

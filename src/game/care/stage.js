@@ -23,6 +23,7 @@ import { buildGltfAnimal } from '../models/gltfAnimal.js';
 import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
 import { gfx } from '../gfx.js';
+import { reducedMotion } from '../../ui/dom.js'; // (moins d'animations : pas de secousse de la caméra)
 
 // ---------------------------------------------------------------- logique pure (tests/care3d.test.js)
 
@@ -552,6 +553,7 @@ export class CareStage {
     c.position.copy(this.camPos);
     // (respiration de la caméra : à peine, la scène n'est jamais figée)
     c.position.y += Math.sin(this.time * 0.6) * 0.004;
+    if (this.shake > 0 && reducedMotion()) this.shake = 0;
     if (this.shake > 0) {
       c.position.x += (Math.random() - 0.5) * this.shake * 0.02;
       c.position.y += (Math.random() - 0.5) * this.shake * 0.02;

@@ -240,7 +240,7 @@ export class OpenDay {
   }
 }
 
-const CLEAR = 0.7; // m libres autour d'une planche ou d'une décoration (pas dans un mur, ni dans l'eau)
+const CLEAR = 1; // m libres autour d'une planche ou d'une décoration (pas dans un mur, ni dans l'eau)
 const BOARD_GAP = 6; // m au moins entre deux planches abîmées
 const DECOR_GAP = 2.5;
 const DRIVE = { from: 14, to: 27, step: 1.25, sides: [2.2, -2.2, 3.2, -3.2] }; // l'allée d'arrivée (x), ses bords (z)

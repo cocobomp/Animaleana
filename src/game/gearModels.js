@@ -961,7 +961,8 @@ function horseSaddle(model, gear, add) {
   // (siège : coupes de centre y, de demi-largeur rx, le dessus ry au-dessus du centre, en superellipse d'exposant 2,6)
   add.saddle = { parent: body, seat: secs.map((sec) => ({ z: sec.p[2], y: sec.p[1], ry: sec.ry, rx: sec.rx })), stirrups: [] };
   add(body, solid(loft(secs, { radial: 14, sub: 2, exp: 2.6, round: [0.6, 0.5] })), leather); // (solid : siège plein, pas deux arcs)
-  const inner = secs.slice(1, 7).map((sec) => ({ ...sec, p: [0, sec.p[1] + 0.012, sec.p[2]], rx: sec.rx * 0.8, ry: 0.01, ryb: 0.01 }));
+  // (siège en daim posé 6 mm au-dessus du cuir : à 2 mm, les deux surfaces se mêlaient en plaques claires et foncées)
+  const inner = secs.slice(1, 7).map((sec) => ({ ...sec, p: [0, sec.p[1] + 0.016, sec.p[2]], rx: sec.rx * 0.8, ry: 0.01, ryb: 0.01 }));
   add(body, solid(loft(inner, { radial: 12, sub: 2, round: [0.3, 0.3] })), st.quilted ? P.quiltMat(0x2b2522) : P.suedeMat(color));
 
   // Quartiers (ou jupes western) posés sur le flanc : grille qui suit le corps sculpté.
@@ -1060,7 +1061,22 @@ function horseSaddle(model, gear, add) {
   // Sangle sous le ventre (sangle large en mohair pour la western), juste derrière les coudes.
   const girthMat = st.western ? P.clothMat(0x8a6a48, THREE.FrontSide) : P.leatherMat(0x3b2110);
   // (la sangle part sous le quartier et passe sous le ventre, un peu inclinée vers l'avant)
-  add(body, strap(loop(torso, [0, y0 - R * 0.2, model.dims.zGirth ?? zSeat + L * 0.13], 22, 0.014, deg(30), deg(-210), 0.3), st.western ? 0.045 : 0.03, 0.005), girthMat);
+  const girth = loop(torso, [0, y0 - R * 0.2, model.dims.zGirth ?? zSeat + L * 0.13], 22, 0.014, deg(30), deg(-210), 0.3);
+  add(body, strap(girth, st.western ? 0.045 : 0.03, 0.005), girthMat);
+  // Boucles de la sangle aux deux bouts (sous le quartier) : le bout de la sangle ne s'arrête plus net sur le flanc.
+  if (!st.western) {
+    const bits = pieceBatch(body, add);
+    const outOf = (p) => sdfNormal(torso, p, 0.004);
+    for (const at of [0.03, 0.97]) {
+      // (deux boucles côte à côte, une par contre-sanglon)
+      for (const dx of [-0.015, 0.015]) {
+        const f = strapFrame(girth, at, outOf, 0.007);
+        f.pos.add(new THREE.Vector3(dx, 0, 0).applyQuaternion(f.quat));
+        bits.put(buckleGeometry(), P.steelMat(), f);
+      }
+    }
+    bits.flush();
+  }
 }
 
 // ------------------------------------------------------------------ chien réaliste

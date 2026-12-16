@@ -64,6 +64,12 @@ function unknownCard(species, labelKey) {
     h('span', { class: 'fam-role' }, t(labelKey)));
 }
 
+/** Où il est parti : chez son acheteur (vendu), ou au ciel des animaux. */
+function goneLine(rec) {
+  if (rec.cause === 'sold') return rec.buyer ? t('fam_sold', { g: rec.sex, buyer: rec.buyer }) : t('fam_soldNoBuyer', { g: rec.sex });
+  return t('fam_gone', { g: rec.sex });
+}
+
 /** Une carte d'un animal connu : vignette, rôle, nom, race et robe ; touchée, sa famille à lui. */
 function knownCard(ui, rec, role, onPick, size = CARD_PIC, cls = '') {
   const coat = coatName(rec);
@@ -76,7 +82,7 @@ function knownCard(ui, rec, role, onPick, size = CARD_PIC, cls = '') {
   role ? h('span', { class: 'fam-role' }, role) : null,
   h('b', { class: 'fam-name' }, `${rec.name} ${sexIcon(rec)}`),
   h('small', { class: 'fam-breed' }, [breedName(rec), coat].filter(Boolean).join(' · ')),
-  rec.gone ? h('small', { class: 'fam-gone' }, t('fam_gone', { g: rec.sex })) : null);
+  rec.gone ? h('small', { class: 'fam-gone' }, goneLine(rec)) : null);
 }
 
 /** Une place de l'arbre : la carte de l'animal, ou « inconnu ». */

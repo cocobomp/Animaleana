@@ -18,9 +18,10 @@ export class HorseRoundup {
     this.active = null;
   }
 
-  /** Les chiens adultes de la ferme, ici. */
+  /** Les chiens adultes de la ferme, ici (ni chien de client ou de passage, ni chien du refuge). */
   dogs() {
-    return [...this.game.entities.values()].filter((e) => e.data.species === 'dog' && e.stage !== 'baby' && !e.ridden);
+    const ours = (d) => !d.client && !d.guest && !d.foster;
+    return [...this.game.entities.values()].filter((e) => e.data.species === 'dog' && ours(e.data) && e.stage !== 'baby' && !e.ridden);
   }
 
   /** Le chien qui peut le faire (entité), ou null. */

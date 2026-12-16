@@ -14,6 +14,7 @@ import { createAnimal, happiness } from './animal.js';
 import { SPECIES } from './species.js';
 import { earn, addStat } from './profile.js';
 import { pick } from './rng.js';
+import { forgetAnimal } from './sale.js';
 
 export const OPEN_DAY = {
   seasonDays: DAYS_PER_YEAR / 4, // une fois par saison du jeu (3 jours)
@@ -232,6 +233,7 @@ export function adoptFoster(profile, id, day) {
   const a = profile.animals.find((x) => x.id === id && isFoster(x));
   if (!a) return null;
   profile.animals = profile.animals.filter((x) => x.id !== id);
+  forgetAnimal(profile, id); // (plus d'aide qui s'en occupe en priorité, plus d'inscription aux concours)
   openDayState(profile).adopted.unshift({ name: a.name, breed: a.breed, sex: a.sex, day });
   earn(profile, FOSTER.reward);
   addStat(profile, 'fostersAdopted');

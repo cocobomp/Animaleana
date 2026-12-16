@@ -5,7 +5,7 @@
 import { h } from './dom.js';
 import { t } from '../i18n.js';
 import { isSandbox } from '../sim/profile.js';
-import { salePrice, saleFactors, saleBlock } from '../sim/sale.js';
+import { salePrice, saleFactors, saleBlock, notOurs, adoptedFree } from '../sim/sale.js';
 import { animalPic } from './animalPic.js';
 import { pickBuyer, sellWithGame } from '../game/sale.js';
 
@@ -37,6 +37,13 @@ function factorList(a) {
     h('span', {}, t(`sell_factor_${k}`)), h('b', { 'aria-label': `${Math.round(f[k] * 100)} %` }, stars(k, f[k])))));
 }
 
+/** Son prix, en une phrase (bac à sable : pas d'argent ; recueilli gratuitement : il part sans argent). */
+function priceLine(g, a, price) {
+  if (isSandbox(g.profile)) return t('sell_priceSandbox');
+  if (adoptedFree(a)) return t('sell_priceFree', named(a));
+  return t('sell_price', { price });
+}
+
 function sellModal(ui, a) {
   const g = ui.game;
   const buyer = pickBuyer();
@@ -50,7 +57,7 @@ function sellModal(ui, a) {
   ui.showModal([
     h('h2', { class: 'sell-title' }, t('sell_title', named(a))),
     h('div', { class: 'sell-pic' }, animalPic(g, a, 160, 120, 'sell-thumb')),
-    h('p', { class: 'sell-price' }, isSandbox(g.profile) ? t('sell_priceSandbox') : t('sell_price', { price })),
+    h('p', { class: 'sell-price' }, priceLine(g, a, price)),
     factorList(a),
     h('p', { class: 'note' }, t('sell_why')),
     h('p', { class: 'sell-leave' }, t('sell_leave', { ...named(a), buyer: buyer.name })),
@@ -60,9 +67,9 @@ function sellModal(ui, a) {
   ]);
 }
 
-/** Le bouton « 🤝 Vendre » de la fiche (null pour un animal de client ou de passage). */
+/** Le bouton « 🤝 Vendre » de la fiche (null pour un animal de client, de passage ou un chien du refuge). */
 export function sellButton(ui, a) {
-  if (a.client || a.guest) return null;
+  if (notOurs(a)) return null;
   return h('button', {
     class: 'act sell-btn',
     onClick: () => {

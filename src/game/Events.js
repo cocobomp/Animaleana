@@ -631,6 +631,7 @@ export class Events {
         s.name = name.trim().slice(0, 20) || s.name;
         s.location = g.profile.place;
         s.following = false;
+        s.paid = 0; // (recueilli gratuitement : il ne se revendra pas, src/sim/sale.js)
         g.profile.animals.push(s);
         addStat(g.profile, 'adopted');
         ev.data.choice = 'adopt';

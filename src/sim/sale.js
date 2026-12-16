@@ -6,6 +6,7 @@ import { shopPrice } from './adoption.js';
 import { lifeStage, ageYears } from './animal.js';
 import { earn, addStat } from './profile.js';
 import { competitionData } from './competitions.js';
+import { memorialEntry } from './pedigree.js';
 
 export const SALE = {
   resale: 0.7, // un animal se revend moins cher qu'il ne s'achète en animalerie
@@ -24,8 +25,14 @@ const TRICK_LEARNED = 100;
 const PERCENT = 100;
 const SHOP_STAGE = { baby: 'baby', young: 'young', adult: 'adult', senior: 'adult' };
 
-/** Les animaux qui sont à nous (ni client, ni de passage). */
-export const ownAnimals = (p) => (p.animals ?? []).filter((a) => !a.client && !a.guest);
+/** Pas à nous : animal de client, de passage, ou chien du refuge en attente d'une famille (src/sim/openDay.js). */
+export const notOurs = (a) => !!a.client || !!a.guest || !!a.foster;
+
+/** Les animaux qui sont à nous (ni client, ni de passage, ni chien du refuge). */
+export const ownAnimals = (p) => (p.animals ?? []).filter((a) => !notOurs(a));
+
+/** Recueilli gratuitement (refuge, animal perdu) : il part chez une famille, sans argent (sinon, adopter puis vendre rapporterait sans fin). */
+export const adoptedFree = (a) => a.paid === 0;
 
 function trainingFactor(a) {
   const skills = Object.values(a.skills ?? {});
@@ -55,8 +62,9 @@ export function saleFactors(a) {
   };
 }
 
-/** Le prix de vente, en pièces : un multiple de 5, jamais sous SALE.minPrice. */
+/** Le prix de vente, en pièces : un multiple de 5, jamais sous SALE.minPrice ; 0 pour un animal recueilli gratuitement. */
 export function salePrice(a) {
+  if (adoptedFree(a)) return 0;
   const f = saleFactors(a);
   const raw = f.base * f.resale * f.health * f.training * f.age;
   return Math.max(SALE.minPrice, Math.round(raw / SALE.roundTo) * SALE.roundTo);
@@ -64,14 +72,14 @@ export function salePrice(a) {
 
 /** Pourquoi on ne peut pas le vendre (null : c'est possible). 'client', 'away' (pas à la maison), 'last'. */
 export function saleBlock(p, a) {
-  if (a.client || a.guest) return 'client';
+  if (notOurs(a)) return 'client';
   if (p.place !== p.home || a.location !== p.home) return 'away';
   if (ownAnimals(p).length <= 1) return 'last';
   return null;
 }
 
 /** Il n'est plus là : les aides ne s'en occupent plus en priorité, ses inscriptions aux concours à venir partent. */
-function forgetAnimal(p, id) {
+export function forgetAnimal(p, id) {
   for (const h of p.helpers ?? []) if (h.priority === id) delete h.priority;
   const d = competitionData(p);
   for (const e of d.entries) if (!e.done && !e.missed) e.animalIds = e.animalIds.filter((x) => x !== id);
@@ -90,7 +98,8 @@ export function sellAnimal(p, a, { day, buyer = null } = {}) {
   forgetAnimal(p, a.id);
   earn(p, price);
   addStat(p, 'animalsSold');
-  const record = { name: a.name, g: a.sex, species: a.species, breed: a.breed, years: Math.floor(ageYears(a)), day, cause: 'sold', buyer, price };
+  // (avec sa fiche de famille : il reste dans l'arbre de ses parents et de ses petits, src/sim/pedigree.js)
+  const record = { ...memorialEntry(a, day, Math.floor(ageYears(a))), cause: 'sold', buyer, price };
   p.memorial.push(record);
   return { ok: true, price, record };
 }

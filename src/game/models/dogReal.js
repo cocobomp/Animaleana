@@ -17,7 +17,7 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
-import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail } from './dogCoat.js';
+import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -58,6 +58,20 @@ const _w = V();
 const _u = V();
 const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
+
+// Rugosité du pelage sec selon la robe (dogCoat.js : jamais sous COAT_ROUGH_DRY).
+const ROUGH_RINGLETS = 0.86;
+const ROUGH_DARK = COAT_ROUGH_DRY;
+const ROUGH_SHEEN = 0.74;
+const ROUGH_PLAIN = 0.82;
+
+/** Rugosité du pelage : bouclettes mates, robe noire un peu lustrée, brune ou bringée foncée à peine. */
+function coatRoughness(B, plan) {
+  if (B.ringlets) return ROUGH_RINGLETS;
+  if (plan.dark) return ROUGH_DARK;
+  if (plan.sheen) return ROUGH_SHEEN;
+  return ROUGH_PLAIN;
+}
 
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
 
@@ -2171,9 +2185,9 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const coatMat = coatMaterial(base.prims.coat.material, uniforms, {
     role: 'fur', means: base.means, detail: base.detail, contrast: base.cfg.grain, keep: { ...keepCfg, spheres },
   });
-  // (robe noire : du lustre, sinon le poil n'a plus de modelé ; brune ou bringée foncée : un peu)
-  // (laine bouclée : mate, même marron)
-  coatMat.roughness = B.ringlets ? 0.86 : plan.dark ? 0.48 : plan.sheen ? 0.66 : 0.82;
+  // (robe noire : un peu de lustre, sinon le poil n'a plus de modelé ; brune ou bringée foncée : un peu moins ; jamais
+  // sous COAT_ROUGH_DRY, le reflet serré d'un jouet en plastique) (laine bouclée : mate, même marron)
+  coatMat.roughness = coatRoughness(B, plan);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null };
   const coatMesh = new DogMesh(S.coatGeo, coatMat, hb);
   const meshes = [coatMesh];

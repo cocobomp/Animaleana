@@ -11,13 +11,16 @@
 // une Holstein. Repère : l'animal au milieu, de profil, la tête vers +x ; on se tient du côté +z (l'allée).
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { plateTexture } from '../models/interiorKit.js';
 import { cowBrushModel } from './stableChores.js';
 import { waterTap, avatarHand } from './props.js';
 import { canvasTex, strawFloorTexture, noiseTexture, rng } from './textures.js';
+import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { hayRack, waterTrough, strawBale, saltLick, pitchfork, lantern, barnWood, bag } from './barnProps.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
+
+// Reflets, dedans (ou dehors sans monde) : le bois et la paille de l'étable (environment.js).
+const BARN_TINT = new THREE.Color(1.0, 0.86, 0.66);
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -474,9 +477,10 @@ export function barnSet(stage, opts = {}) {
   g.add(motes.points);
   }
 
-  let env = stage.headless ? null : stage.track(() => roomEnvironment(stage.renderer, high));
+  // (dehors le ciel du monde, dedans une petite pièce chaude : environment.js)
+  let env = careEnvironment(stage, { outdoor: out, tint: BARN_TINT });
   stage.scene.environment = env?.texture ?? null;
-  stage.scene.environmentIntensity = out ? 0.5 : 0.4;
+  stage.scene.environmentIntensity = out ? OUTDOOR_ENV_INTENSITY : 0.4;
   stage.scene.background = new THREE.Color(out ? 0xbcd8ee : 0x2a1e14);
   stage.scene.fog = out ? new THREE.Fog(0xd9e6ee, 14, 36) : new THREE.Fog(0x2a1e14, 7, 17);
 
@@ -611,7 +615,7 @@ export function barnSet(stage, opts = {}) {
     restore(st) {
       if (st.headless) return;
       env?.dispose();
-      env = st.track(() => roomEnvironment(st.renderer, high));
+      env = careEnvironment(st, { outdoor: out, tint: BARN_TINT });
       st.scene.environment = env.texture;
     },
     update(dt, st) {
@@ -769,22 +773,6 @@ export function limeWallTexture(seed = 4) {
       c.fillRect(r() * S, r() * S, 1.5, 1.5);
     }
   }, { key: `lime2|${seed}` });
-}
-
-/** Environnement des reflets : une petite pièce chaude « photographiée » une fois. */
-export function roomEnvironment(renderer, high) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  room.traverse((o) => {
-    if (o.isMesh && o.material?.color) o.material.color.multiply(new THREE.Color(1.0, 0.86, 0.66));
-  });
-  const env = pmrem.fromScene(room, 0.04, 0.1, 100, { size: high ? 128 : 64 });
-  room.traverse((o) => {
-    o.geometry?.dispose?.();
-    o.material?.dispose?.();
-  });
-  pmrem.dispose();
-  return env;
 }
 
 /** Brins de paille posés sur la litière (un seul InstancedMesh, couleurs variées). */

@@ -21,6 +21,7 @@ import { initLife, carryHold, animateAvatarRide } from './avatarRig.js';
 // Le reste de l'animation (vie, gestes, cheval) est aussi disponible depuis ce module.
 export { updateAvatarLife, startAvatarGesture, stopAvatarGesture, avatarBusy, animateAvatarRide, armIK } from './avatarRig.js';
 export { careGestureFor, CARE_GESTURE_TIME } from './avatarMotion.js';
+export { addAvatarShadow, removeAvatarShadow } from './avatarShadow.js';
 
 const mat = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 

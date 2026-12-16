@@ -32,10 +32,15 @@ function offlineServiceWorker() {
       const sounds = fs.existsSync(soundDir)
         ? fs.readdirSync(soundDir).filter((f) => /\.mp3$/i.test(f)).map((f) => `./sounds/${f}`)
         : [];
+      // Les textures photographiées (public/textures/*.webp, voir src/game/textureAssets.js) : aussi hors ligne.
+      const textureDir = path.resolve('public/textures');
+      const textures = fs.existsSync(textureDir)
+        ? fs.readdirSync(textureDir).filter((f) => /\.webp$/i.test(f)).map((f) => `./textures/${f}`)
+        : [];
       // (et les pages de la politique de confidentialité, lues dans le coin des parents : aussi hors ligne)
       const files = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
         './icon-maskable-512.png', './apple-touch-icon.png', './confidentialite.html', './privacy.html',
-        ...Object.keys(bundle).map((f) => `./${f}`), ...models, ...sounds];
+        ...Object.keys(bundle).map((f) => `./${f}`), ...models, ...sounds, ...textures];
       const version = Date.now().toString(36);
       const source = `// Généré automatiquement au build.
 const CACHE = 'animaleana-${version}';
@@ -113,6 +118,13 @@ function portableFile() {
         const models = Object.fromEntries(fs.readdirSync(modelDir).filter((f) => /\.glb$/i.test(f))
           .map((f) => [f, `data:model/gltf-binary;base64,${fs.readFileSync(join(modelDir, f)).toString('base64')}`]));
         html = html.replace('<script type="module">', () => `<script>window.__ANIMADICHELLE_MODELS__ = ${JSON.stringify(models)};</script>\n<script type="module">`);
+      }
+      // Textures photographiées (public/textures) : incluses de même (src/game/textureAssets.js).
+      const textureDir = join(outDir, 'textures');
+      if (fs.existsSync(textureDir)) {
+        const textures = Object.fromEntries(fs.readdirSync(textureDir).filter((f) => /\.webp$/i.test(f))
+          .map((f) => [f, `data:image/webp;base64,${fs.readFileSync(join(textureDir, f)).toString('base64')}`]));
+        html = html.replace('<script type="module">', () => `<script>window.__ANIMADICHELLE_TEXTURES__ = ${JSON.stringify(textures)};</script>\n<script type="module">`);
       }
       writeFileSync(join(outDir, 'ferme-madichelle.html'), html);
     },

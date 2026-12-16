@@ -348,11 +348,12 @@ export function dressAway(stage, decor, look, amb = null) {
   const mats = (decor.ground ?? []).filter(Boolean);
   const main = mats.find((m) => m.userData?.main) ?? mats[0] ?? null;
   const tuft = mats.find((m) => m.userData?.tuft) ?? null;
-  const saved = [main, tuft].filter(Boolean).map((m) => ({ m, color: m.color.clone(), map: m.map }));
+  const saved = [main, tuft].filter(Boolean).map((m) => ({ m, color: m.color.clone(), map: m.map, normalMap: m.normalMap }));
   if (main && G.sand) {
     const st = keep(sandTexture(look === 'bush' ? 9 : 4));
     st.repeat.set(14, 14);
     main.map = st;
+    main.normalMap = null; // (pas le relief des brins d'herbe photographiés dans le sable : outdoor.js)
     main.color.set(G.sand);
     main.needsUpdate = true;
   } else if (main && G.tint) main.color.set(G.tint);
@@ -1667,8 +1668,9 @@ export function dressAway(stage, decor, look, amb = null) {
       }
       for (const s of saved) {
         s.m.color.copy(s.color);
-        if (s.m.map !== s.map) {
+        if (s.m.map !== s.map || s.m.normalMap !== s.normalMap) {
           s.m.map = s.map;
+          s.m.normalMap = s.normalMap;
           s.m.needsUpdate = true;
         }
       }

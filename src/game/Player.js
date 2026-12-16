@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import {
-  buildAvatar, animateAvatarWalk, poseAvatar, updateAvatarLife, startAvatarGesture, careGestureFor,
+  buildAvatar, animateAvatarWalk, poseAvatar, updateAvatarLife, startAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow,
   animateAvatarRide, avatarBusy, stopAvatarGesture,
 } from './models/avatarModel.js';
 import { gaitFromSpeed, gaitWeights, gestureHeight, clipGait, stirrupFor } from './models/avatarMotion.js';
@@ -163,11 +163,13 @@ export class Player {
       this.helmetStraps?.parent?.remove(this.helmetStraps);
       this.root.remove(this.avatar.root);
       disposeModel(this.avatar.root);
+      removeAvatarShadow(this.avatar);
     }
     // Avec la bombe, les mèches sont rentrées dessous (coiffure « sous un chapeau ») : les boucles ne
     // traversent plus la coque.
     this.avatar = buildAvatar(this.helmet ? { ...look, helmet: true } : look);
     this.root.add(this.avatar.root);
+    addAvatarShadow(this.avatar, this.root); // (au sol : le personnage ne flotte pas, même sans ombres portées)
     if (this.helmet) this.wearHelmet();
     if (this.mount) this.seat();
     if (this.carried) poseAvatar(this.avatar, 'carry', { size: this.carrySize });

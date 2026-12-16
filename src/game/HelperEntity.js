@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { HELPERS, helperTask } from '../sim/farm.js';
 import { helperLevel, helperSpeed, onBreak } from '../sim/helpers.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { gestureHeight } from './models/avatarMotion.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
@@ -52,6 +52,7 @@ export class HelperEntity {
     });
     this.root = new THREE.Group();
     this.root.add(this.avatar.root);
+    addAvatarShadow(this.avatar, this.root);
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(this.tagText()), depthTest: false, transparent: true }));
     this.tag.position.y = 2.05;
     this.tag.scale.set(1.6, 0.4, 1);
@@ -180,6 +181,7 @@ export class HelperEntity {
   dispose() {
     this.scene.remove(this.root);
     disposeModel(this.avatar.root);
+    removeAvatarShadow(this.avatar);
     this.tag.material.map.dispose();
     this.tag.material.dispose();
   }

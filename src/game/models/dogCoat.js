@@ -20,6 +20,13 @@ import * as THREE from 'three';
 const MAX_KEEP = 4;
 const MAX_UV = 3;
 
+// Pelage, jamais « plastique » : une rugosité d'au moins COAT_ROUGH_DRY (un reflet large et doux, même sur une robe
+// noire), COAT_ROUGH_WET quand il est trempé (il brille, sans devenir verni), et la couleur ×COAT_WET_ALBEDO mouillé.
+export const COAT_ROUGH_DRY = 0.7;
+export const COAT_ROUGH_WET = 0.55;
+export const COAT_WET_ALBEDO = 0.7;
+const glslFloat = (x) => x.toFixed(3);
+
 const lum = (c) => {
   const r = ((c >> 16) & 255) / 255;
   const g = ((c >> 8) & 255) / 255;
@@ -982,7 +989,7 @@ if (cOn > 0.5) {
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
   vec3 nc = min(coat * detail, vec3(1.0));
-  nc *= 1.0 - 0.35 * cWet;
+  nc *= mix(1.0, ${glslFloat(COAT_WET_ALBEDO)}, cWet);
   // (effacé de loin, comme le relief : sinon des pixels qui scintillent)
   float fwC = length(fwidth(vCmpPos));
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
@@ -1335,9 +1342,9 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.45, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v6';
+  mat.customProgramCacheKey = () => 'dog-coat-v7';
   return mat;
 }

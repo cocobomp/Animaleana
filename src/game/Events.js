@@ -8,7 +8,7 @@
 //   puis .end('success' | 'fail') pour voir l'écran de fin.
 
 import * as THREE from 'three';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
 import { emojiTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
@@ -696,6 +696,7 @@ export class Events {
     });
     const root = new THREE.Group();
     root.add(av.root);
+    addAvatarShadow(av, root); // (libérée avec le reste du décor : clearProps)
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(n.name, '#2f6b45', '#ffffff', '👋'), depthTest: false, transparent: true }));
     tag.position.y = 2.15;
     tag.scale.set(1.8, 0.45, 1);

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 
-const SNOW_RGB = [0.86, 0.89, 0.93]; // (linéaire : un blanc un peu bleuté, qui ne brûle pas au soleil)
+const SNOW_RGB = [0.8, 0.83, 0.88]; // (linéaire : un blanc un peu bleuté, qui ne brûle pas au soleil)
 
 /**
  * Blanchit le dessus de material. opts : threshold (0 à 1 : à partir de quelle pente la neige tient ; 0 = partout

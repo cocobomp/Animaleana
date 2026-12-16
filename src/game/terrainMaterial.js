@@ -193,7 +193,7 @@ col = mix(col, lT.rgb * 1.35, gLeafW);
 vec4 sT = texture2D(tSnow, vTUv * ${SCALE.snow.toFixed(3)});
 float snowBase = max(wSnow, snowCover * (1.0 - gPacked * 0.45) * (0.82 + dC.b * 0.3));
 gSnowW = clamp((snowBase - 0.5) * 3.0 + (sT.r - 0.55) * 0.8 - (hPacked * gPacked + gT.a * (1.0 - gPacked) - 0.5) * 0.6 + 0.5, 0.0, 1.0) * step(0.02, snowBase);
-col = mix(col, sT.rgb * vec3(1.06, 1.08, 1.12), gSnowW);
+col = mix(col, sT.rgb * vec3(0.97, 0.99, 1.04), gSnowW);
 #endif
 
 diffuseColor.rgb = col * ao;

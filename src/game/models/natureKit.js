@@ -230,7 +230,7 @@ function foliageTint(base, season, white) {
 }
 
 /** Maillages instanciés d'un modèle pour une liste de spots. */
-function instancesOf(key, spots, { tint, white, wind, kind }) {
+function instancesOf(key, spots, { tint, white, wind, kind, shadow = true }) {
   const model = kitModel(key);
   const g = new THREE.Group();
   if (!model || !spots.length) return g;
@@ -242,6 +242,7 @@ function instancesOf(key, spots, { tint, white, wind, kind }) {
     if (white) snowCap(mat, { threshold: part.leaf ? 0.35 : 0.45 });
     const im = new THREE.InstancedMesh(part.geo, mat, spots.length);
     placeInstances(im, spots, part.leaf && LEAF.test(part.src.name) ? tint : null);
+    im.castShadow = shadow;
     g.add(im);
   }
   return g;
@@ -262,7 +263,8 @@ export function kitForest(type, spots, season, white) {
     const near = mine.filter((p) => Math.hypot(p.x, p.z) < LOD_FROM);
     const far = mine.filter((p) => Math.hypot(p.x, p.z) >= LOD_FROM);
     g.add(instancesOf(key, near, { tint, white, wind: 0.1, kind: key }));
-    g.add(instancesOf(`${key}_lod`, far, { tint, white, wind: 0.1, kind: `${key}_lod` }));
+    // (les arbres lointains sont hors de la zone des ombres, qui suit le joueur : ils n'en projettent pas)
+    g.add(instancesOf(`${key}_lod`, far, { tint, white, wind: 0.1, kind: `${key}_lod`, shadow: false }));
   });
   return g;
 }

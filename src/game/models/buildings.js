@@ -424,7 +424,7 @@ export function paddock(w, d, ground = () => 0) {
     }
   }
   // Sable de carrière, piétiné (il épouse le terrain : voir sandGeometry).
-  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xc4aa84));
+  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xbba98c));
   sand.receiveShadow = true;
   g.add(sand);
   // Obstacle de saut (chandeliers et barres rayées), à côté du chemin de l'ouverture.

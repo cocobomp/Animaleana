@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planche des crins</title>
+<style>
+  html, body { margin: 0; background: #dfe9ef; font: 13px system-ui, sans-serif; color: #223; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script type="module">
+// Planche des crins du cheval réaliste (outil de mise au point, hors du jeu) : npx vite, puis
+// http://localhost:5173/tools/cheval/crins.html ; await window.crins.show({ breed, color, quality, gait, view, time })
+// rend le cheval de la race dans le box (scène de soin), à l'arrêt ou à une allure (walk, trot, canter, gallop),
+// cadré sur la tête (view: 'head'), l'encolure ('mane'), la queue ('tail') ou en entier ('full').
+import { gfx } from '/src/game/gfx.js';
+import { loadModel } from '/src/game/assets.js';
+import { REAL_HORSE_KEY } from '/src/game/models/horseReal.js';
+import { createAnimal } from '/src/sim/animal.js';
+import { CareStage } from '/src/game/care/stage.js';
+import { stallSet } from '/src/game/care/stall.js';
+import { fitView } from '/src/ui/minigames/frame.js';
+import * as THREE from 'three';
+
+/** Décor neutre (set: 'sky') : ciel, sol d'herbe, soleil avec ombres et lumière du ciel, sans murs devant la caméra. */
+function skySet(stage) {
+  const g = new THREE.Group();
+  stage.scene.background = new THREE.Color(0xa9c6dc);
+  g.add(new THREE.HemisphereLight(0xcfe3f5, 0x6b7a4a, 1.3));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 3);
+  sun.position.set(3, 5, 2.5);
+  sun.castShadow = !skySet.noShadow;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 15 });
+  g.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x7f8f5a, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  g.add(ground);
+  return { group: g };
+}
+
+const W = 420;
+const H = 420;
+let stage = null;
+
+async function show(o = {}) {
+  gfx.quality = o.quality ?? 'high';
+  gfx.msaa = gfx.quality === 'high';
+  if (stage) stage.dispose();
+  skySet.noShadow = !!o.noShadow;
+  const a = createAnimal({ species: 'horse', breed: o.breed ?? 'frison', colorIndex: o.color ?? 0, ageDays: o.age ?? 900, seed: o.seed ?? 31 });
+  if (o.braid) a.braids = true;
+  stage = new CareStage({ a, set: o.set === 'stall' ? stallSet : skySet, pixelRatio: o.pr ?? 2 });
+  document.body.innerHTML = '';
+  document.body.appendChild(stage.canvas);
+  stage.canvas.style.width = W + 'px';
+  stage.canvas.style.height = H + 'px';
+  stage.resize(W, H, fitView(W, H, 400, 400));
+  await stage.warm();
+  const md = stage.model;
+  if (o.spec != null) md.hairMesh.material.userData.hairSpec.value = o.spec;
+  if (o.hide) for (const n of o.hide) md.root.traverse((m) => { if (m.isMesh && m !== md.hairMesh && n === 'coat') m.visible = m === md.coatMesh ? false : m.visible; });
+  if (o.only) {
+    const g = md.hairMesh.geometry = md.hairMesh.geometry.clone();
+    const w = g.attributes.hairRoot;
+    const src = g.index.array;
+    const keep = [];
+    for (let t = 0; t < src.length; t += 3) if ((w.getW(src[t]) >= 7.5) === (o.only === 'mass')) keep.push(src[t], src[t + 1], src[t + 2]);
+    g.setIndex(keep);
+  }
+  if (o.hairBraid != null) md.hairMesh.material.userData.hairBraid.value = o.hairBraid;
+  const moving = !!o.gait;
+  const speed = { walk: 1.6, trot: 3.2, canter: 4.8, gallop: 8.5 }[o.gait] ?? 0;
+  stage.st.v = speed;
+  stage.st.moving = moving;
+  const dt = 1 / 30;
+  for (let k = 0; k < (o.time ?? 3) * 30; k++) {
+    gfx.time.value += dt;
+    stage.st.v = speed;
+    stage.st.moving = moving;
+    stage.update(dt);
+  }
+  const L = stage.marks;
+  const pts = {
+    head: [L.poll, L.muzzle, ...L.ears, L.withers],
+    mane: [L.poll, ...L.ears, L.withers, L.chest],
+    tail: [L.croup, L.tail, L.tailTip, ...L.hooves.slice(2)],
+    full: [L.muzzle, ...L.ears, L.tailTip, ...L.hooves],
+  }[o.view ?? 'full'];
+  stage.frame(pts, { dir: o.dir ?? [0.4, 0.2, 1], now: true, pad: o.pad ?? 1.1 });
+  stage.camHalf = o.frames ? 1e-4 : stage.camHalf;
+  stage.update(dt);
+  stage.scene.updateMatrixWorld();
+  stage.render();
+  // (o.frames : n images de suite, à 30 images/s, pour voir le mouvement des crins — data URL de chacune)
+  const frames = [];
+  for (let k = 0; k < (o.frames ?? 0); k++) {
+    gfx.time.value += dt;
+    stage.st.v = speed;
+    stage.st.moving = moving;
+    stage.update(dt);
+    stage.render();
+    frames.push(stage.canvas.toDataURL('image/jpeg', 0.85));
+  }
+  if (frames.length) return { frames };
+  return { tris: md.hairMesh?.geometry?.index?.count / 3, breed: a.breed };
+}
+
+window.crins = { show };
+await loadModel(REAL_HORSE_KEY);
+window.ready = true;
+</script>
+</body>
+</html>

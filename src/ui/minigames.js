@@ -30,6 +30,7 @@ import { bridleGame } from './minigames/bridle.js'; // brider son cheval : le mo
 import { drawFact, factIcon } from '../sim/horseFacts.js'; // « 💡 Le savais-tu ? » à la fin des mini-jeux avec un cheval (🃏 cartes)
 import { care3dWanted, care3dPossible, care3dSetting, chore3dWanted } from '../game/care/which.js'; // quels soins s'ouvrent en 3D
 import * as care3d from './minigames/care3d.js'; // le vrai animal en 3D dans son box (soins du cheval)
+import { holdEntity } from '../game/careLook.js'; // 🪞 l'animal attend à sa place pendant le soin
 
 export const MG_W = 400;
 export const MG_H = 360;
@@ -281,6 +282,8 @@ function openMinigame(ui, o) {
 
   return new Promise((resolve) => {
     const game = ui.game;
+    // 🪞 L'animal de la ferme attend à sa place, tourné du même côté, pendant le soin (src/game/careLook.js).
+    const hold = a ? holdEntity(game?.entities?.get?.(a.id) ?? null) : null;
     const prevInput = game?.input?.enabled ?? true;
     if (game?.input) game.input.enabled = false;
     // Le bouton du panneau garde le focus : on l'enlève pour qu'Espace / Entrée ne le reclique pas
@@ -870,6 +873,7 @@ function openMinigame(ui, o) {
       ui.minigameOpen = false;
       ui.minigame = null;
       if (game?.input) game.input.enabled = prevInput;
+      hold?.release();
       resolve(result);
       // Les fenêtres arrivées pendant la partie (« ⭐ niveau supérieur »…) attendaient la fin :
       // juste après (le temps que le soin s'applique), une par une (UI.flushModals).

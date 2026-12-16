@@ -202,6 +202,12 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Squelette complété, allures, robes recolorées par le jeu.', en: 'Skeleton completed, gaits, coats recoloured by the game.' },
   },
   {
+    id: 'leather', file: 'textures/leather037-nr.webp',
+    what: { fr: 'Cuir des selles et des filets', en: 'Saddle and bridle leather' },
+    title: 'Leather 037', author: 'ambientCG (Lennart Demes)', url: 'https://ambientcg.com/view?id=Leather037', license: CC0,
+    changes: { fr: 'Relief et rugosité réunis dans une image WebP de 512 px.', en: 'Normal and roughness packed in one 512 px WebP image.' },
+  },
+  {
     id: 'nature', file: 'tree_*.glb, rock_*.glb, bush.glb',
     what: { fr: 'Arbres, rochers, buissons', en: 'Trees, rocks, bushes' },
     title: 'Ultimate Nature Pack', author: 'Quaternius', url: 'https://quaternius.com', license: CC0,

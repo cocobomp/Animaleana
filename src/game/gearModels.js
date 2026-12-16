@@ -10,6 +10,7 @@ import { loft } from './models/shapes.js';
 import { rayHit, sdfNormal } from './models/sdf.js';
 import { SADDLE_STYLES, TACK_PARTS, flapOutline, sideHorns } from './models/tackModels.js';
 import { shellGeometry } from './models/ruminantGear.js';
+import { BUCKLE, buckleGeometry, keeperGeometry, strapFrame } from './models/tackHardware.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const mat = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -293,6 +294,9 @@ export function buildGear(model, look, gear = {}) {
 
 // ------------------------------------------------------------------ cheval
 
+/** Longueur d'une ligne brisée (points THREE.Vector3). */
+const lineLength = (pts) => pts.reduce((acc, p, i) => (i ? acc + p.distanceTo(pts[i - 1]) : 0), 0);
+
 /** Couleur (hex) d'un objet porté : sa couleur choisie, sinon la première du modèle. */
 function gearColor(entry, fallback) {
   const def = GEAR[entry?.item];
@@ -467,6 +471,7 @@ function buildHorseGear(model, look, gear, add) {
       }
       const reinPts = [];
       add.reins = { parent: model.head, points: reinPts, color };
+      const fittings = []; // (montants : boucle et passant posés dessus, après la boucle)
       for (const [c, s] of [[cR, 1], [cL, -1]]) {
         const m = skinPoint(head, [0, -hr * 0.42, snoutZ - hr * 0.8], [s, -0.1, 0], 0, hr * 3);
         const ring = m.clone().add(new THREE.Vector3(s * hr * 0.1, 0, 0));
@@ -480,7 +485,9 @@ function buildHorseGear(model, look, gear, add) {
           continue;
         }
         // (le montant s'attache en haut de l'anneau, à l'extérieur : il ne passe pas dans le coin de la bouche)
-        add(model.head, strap(cheek(c, ring.clone().add(new THREE.Vector3(s * 0.004, hr * 0.2, 0))), w * 0.9, th, false, [0, 1, 0]), strapMat);
+        const cl = cheek(c, ring.clone().add(new THREE.Vector3(s * 0.004, hr * 0.2, 0)));
+        add(model.head, strap(cl, w * 0.9, th, false, [0, 1, 0]), strapMat);
+        fittings.push(cl);
         add(model.head, new THREE.TorusGeometry(hr * (bid === 'doubleBridle' ? 0.18 : 0.24), hr * 0.035, 6, 16), P.steelMat(), ring.toArray(), [0, PI / 2, 0]);
         if (bid === 'bridleOlive') {
           // Mors à olives : la barrette en olive où passe l'anneau, debout dans l'anneau, côté extérieur
@@ -494,6 +501,16 @@ function buildHorseGear(model, look, gear, add) {
           add(model.head, new THREE.TorusGeometry(hr * 0.1, hr * 0.025, 6, 12), P.steelMat(), [ring.x + s * hr * 0.05, ring.y - hr * 0.68, ring.z + hr * 0.12], [0, PI / 2, 0]);
         }
       }
+      // Boucle et passant sur chaque montant, à la hauteur de l'œil : là où un vrai filet se règle.
+      const bits = pieceBatch(model.head, add);
+      const outOf = (p) => new THREE.Vector3(p.x, p.y - yc, 0).normalize();
+      for (const cl of fittings) {
+        // (décollés un peu plus que la sangle : posés à plat sur une joue bombée, leurs bords ne rentrent pas dedans)
+        bits.put(buckleGeometry(), metal, strapFrame(cl, 0.3, outOf, th + BUCKLE.wire * 0.5 + 0.0015));
+        bits.put(keeperGeometry(w * 0.9, th), strapMat, strapFrame(cl, 0.3 + BUCKLE.h / Math.max(0.05, lineLength(cl)) * 1.4, outOf, BUCKLE.keeperOut + 0.0025));
+      }
+      // (la scène où l'on bride refait les sangles une à une : elle laisse ces pièces de côté)
+      for (const m of bits.flush()) m.userData.fitting = true;
     } else {
       for (const [c, n] of [[cR, nR], [cL, nL]]) {
         add(model.head, band(cheek(c, n), false, [0, 1, 0]), strapMat);
@@ -609,6 +626,16 @@ export function fitStirrup(s, at = null, light = false) {
  * Tapis (ou amortisseur) sous la selle de style st : celui qu'on a mis, sinon un tapis blanc tout simple.
  * Aussi seul (sans selle). Renvoie son épaisseur (la selle se pose dessus).
  */
+/** Passepoil du tapis de selle sans tapis choisi (tapis blanc) : gris chaud. */
+const PAD_TRIM = 0xb9ae9c;
+
+/** Bord d'une nappe posée sur le dos (comme shell) : rangées de devant et de derrière, bas des deux côtés. */
+function padRim(sdf, yc, [z0, z1], [a0, a1], out, nz = 8, na = 14) {
+  const rows = [];
+  for (let i = 0; i < nz; i++) rows.push(loop(sdf, [0, yc, z0 + ((z1 - z0) * i) / (nz - 1)], na, out, a0, a1));
+  return [...rows[0], ...rows.slice(1, -1).map((r) => r[na - 1]), ...rows[nz - 1].slice().reverse(), ...rows.slice(1, -1).reverse().map((r) => r[0])];
+}
+
 function horsePad(model, gear, add, st) {
   // (tapis de voltige sous une selle : déjà posé par horseVaultPad, la selle se pose dessus)
   if (gear.pad?.item === 'vaultPad') return (model.skinGear ? 0.009 : 0.002) + 0.028;
@@ -621,15 +648,17 @@ function horsePad(model, gear, add, st) {
   const zSeat = -L * 0.05;
   const pad = gear.pad;
   const padColor = pad ? gearColor(pad, 0xe9e2d4) : st.western ? 0x9a3b2a : 0xe9e2d4;
-  const padMat = pad?.item === 'gelPad' ? P.rubberMat(padColor) : pad ? P.quiltMat(padColor) : P.clothMat(padColor);
+  // (tapis matelassé en losanges, même sans tapis choisi : un aplat blanc se lisait comme un papier collé)
+  const padMat = pad?.item === 'gelPad' ? P.rubberMat(padColor) : P.padQuiltMat(padColor);
   const padHalf = (st.western ? 0.3 : st.race ? 0.16 : 0.24) * k;
   const padDrop = st.western ? 15 : st.race ? 40 : 18;
   const padT = pad?.item === 'gelPad' ? 0.02 : st.western ? 0.016 : 0.01; // épaisseur : la selle se pose dessus
-  add(model.body, shell(torso, y0 - R * 0.2, zSeat - padHalf * 0.9, zSeat + padHalf, 8, deg(180 - padDrop), deg(padDrop), 14, padT), padMat);
-  if (pad) {
-    const trim = GEAR[pad.item]?.trim ?? (pad.item === 'gelPad' ? padColor : padColor === COLORS.white ? COLORS.navy : 0xf1ede4);
-    add(model.body, strap(loop(torso, [0, y0 - R * 0.2, zSeat + padHalf], 14, padT + 0.004, deg(180 - padDrop), deg(padDrop)), 0.008, 0.004), P.clothMat(trim));
-  }
+  const [pz0, pz1, a0, a1] = [zSeat - padHalf * 0.9, zSeat + padHalf, deg(180 - padDrop), deg(padDrop)];
+  add(model.body, shell(torso, y0 - R * 0.2, pz0, pz1, 8, a0, a1, 14, padT), padMat);
+  // Passepoil tout autour du tapis (devant, bas des deux côtés, derrière), d'une couleur qui le détache de la robe.
+  const trim = pad ? GEAR[pad.item]?.trim ?? (pad.item === 'gelPad' ? padColor : padColor === COLORS.white ? COLORS.navy : 0xf1ede4) : PAD_TRIM;
+  // (cordon rond : la bande plate d'avant se tournait sur la tranche le long des côtés, parallèles à sa largeur)
+  add(model.body, P.tube(padRim(torso, y0 - R * 0.2, [pz0, pz1], [a0, a1], padT + 0.003).map((p) => p.toArray()), 0.0055, true, 5), P.clothMat(trim));
   return padT;
 }
 
@@ -657,14 +686,16 @@ function pieceBatch(parent, add) {
       groups.get(key).list.push(g);
     },
     flush() {
+      const made = [];
       for (const { material, skin, list } of groups.values()) {
         const merged = list.length === 1 ? list[0] : mergeGeometries(list);
         if (list.length > 1) list.forEach((x) => x.dispose());
         if (!merged) continue;
         const mesh = add(parent, merged, material);
-        if (skin) add.skin(mesh);
+        made.push(skin ? add.skin(mesh) : mesh);
       }
       groups.clear();
+      return made;
     },
   };
 }
@@ -933,7 +964,8 @@ function horseSaddle(model, gear, add) {
   // (siège : coupes de centre y, de demi-largeur rx, le dessus ry au-dessus du centre, en superellipse d'exposant 2,6)
   add.saddle = { parent: body, seat: secs.map((sec) => ({ z: sec.p[2], y: sec.p[1], ry: sec.ry, rx: sec.rx })), stirrups: [] };
   add(body, solid(loft(secs, { radial: 14, sub: 2, exp: 2.6, round: [0.6, 0.5] })), leather); // (solid : siège plein, pas deux arcs)
-  const inner = secs.slice(1, 7).map((sec) => ({ ...sec, p: [0, sec.p[1] + 0.012, sec.p[2]], rx: sec.rx * 0.8, ry: 0.01, ryb: 0.01 }));
+  // (siège en daim posé 6 mm au-dessus du cuir : à 2 mm, les deux surfaces se mêlaient en plaques claires et foncées)
+  const inner = secs.slice(1, 7).map((sec) => ({ ...sec, p: [0, sec.p[1] + 0.016, sec.p[2]], rx: sec.rx * 0.8, ry: 0.01, ryb: 0.01 }));
   add(body, solid(loft(inner, { radial: 12, sub: 2, round: [0.3, 0.3] })), st.quilted ? P.quiltMat(0x2b2522) : P.suedeMat(color));
 
   // Quartiers (ou jupes western) posés sur le flanc : grille qui suit le corps sculpté.
@@ -954,6 +986,7 @@ function horseSaddle(model, gear, add) {
       const map = onFlank(side, padT + 0.01, zSeat - 0.02 * k, 0.42);
       add(body, P.plate(out, 0.3 * k, map, 8, 7), P.tooledMat(color));
       add(body, P.tube(P.plateEdge(out, 0.3 * k, map), 0.004, true, 4), edgeM);
+      add(body, P.stitchGeometry(P.plateStitchPath(out, 0.3 * k, onFlank(side, padT + 0.0112, zSeat - 0.02 * k, 0.42), 0.014)), P.stitchMat(color));
       // Fender (large étrivière) et étrier en bois.
       const fOut = (v) => [0.02 * k - 0.065 * k + v * 0.01 * k, 0.02 * k + 0.065 * k - v * 0.012 * k];
       const fMap = onFlank(side, padT + 0.024, zSeat - 0.02 * k, 0.42);
@@ -983,6 +1016,8 @@ function horseSaddle(model, gear, add) {
     const map = onFlank(side, padT + 0.006, zc);
     add(body, P.plate(outline, fl, map), P.leatherDS(color));
     add(body, P.tube(P.plateEdge(outline, fl, map), 0.0035, true, 4), edgeM);
+    // (surpiqûre à un centimètre du bord du quartier, fil posé sur le cuir)
+    add(body, P.stitchGeometry(P.plateStitchPath(outline, fl, onFlank(side, padT + 0.0072, zc))), P.stitchMat(color));
     const mapOut = onFlank(side, padT + 0.018, zc);
     if (st.knee) {
       const pts = [];
@@ -1035,7 +1070,23 @@ function horseSaddle(model, gear, add) {
   // Sangle sous le ventre (sangle large en mohair pour la western), juste derrière les coudes.
   const girthMat = st.western ? P.clothMat(0x8a6a48, THREE.FrontSide) : P.leatherMat(0x3b2110);
   // (la sangle part sous le quartier et passe sous le ventre, un peu inclinée vers l'avant)
-  add(body, strap(loop(torso, [0, y0 - R * 0.2, model.dims.zGirth ?? zSeat + L * 0.13], 22, 0.014, deg(30), deg(-210), 0.3), st.western ? 0.045 : 0.03, 0.005), girthMat);
+  const girth = loop(torso, [0, y0 - R * 0.2, model.dims.zGirth ?? zSeat + L * 0.13], 22, 0.014, deg(30), deg(-210), 0.3);
+  // Boucles de la sangle aux deux bouts (sous le quartier) : le bout de la sangle ne s'arrête plus net sur le flanc.
+  // (posées avant la sangle : elle reste la dernière pièce de la selle, que la scène de sellage refait sur la peau)
+  if (!st.western) {
+    const bits = pieceBatch(body, add);
+    const outOf = (p) => sdfNormal(torso, p, 0.004);
+    for (const at of [0.03, 0.97]) {
+      // (deux boucles côte à côte, une par contre-sanglon)
+      for (const dx of [-0.015, 0.015]) {
+        const f = strapFrame(girth, at, outOf, 0.007);
+        f.pos.add(new THREE.Vector3(dx, 0, 0).applyQuaternion(f.quat));
+        bits.put(buckleGeometry(), P.steelMat(), f);
+      }
+    }
+    for (const m of bits.flush()) m.userData.girthBuckle = true; // (la scène de sellage refait sangle et boucles)
+  }
+  add(body, strap(girth, st.western ? 0.045 : 0.03, 0.005), girthMat);
 }
 
 // ------------------------------------------------------------------ chien réaliste

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
+import { SATIN_VERTEX_PARS, SATIN_VERTEX, SATIN_DIRECT, HAIR_BUMP, FINE_AO_APPLY } from './horseCoatSatin.js';
 
 // Parties du maillage (attribut hPart) : le shader choisit la couleur selon la partie.
 export const PART = { body: 0, head: 1, leg0: 2, hoof: 6, skin: 7, ear: 8 };
@@ -59,6 +60,12 @@ export const COAT_LOOKS = {
 };
 
 const glf = (x) => Number(x).toFixed(4);
+/**
+ * Châtaignes (cheval réaliste) : hauteur du centre (hauteur relative au coude ou au grasset : 0 au sol, 1 au coude),
+ * devant (au-dessus du genou) et derrière (sous le jarret), demi-hauteur et demi-largeur (1 - cos de l'angle de la
+ * normale avec la face interne).
+ */
+export const CHESTNUT = { frontH: 0.62, hindH: 0.5, halfH: 0.045, halfW: 0.09 };
 /** Ombre du toupet sur le front (part de lumière en moins sous lui). */
 export const FORE_SHADE = 0.34;
 /** Ombre du toupet en plus (part de FORE_SHADE) quand des crins clairs sont sur une robe claire. */
@@ -161,6 +168,7 @@ hEarIn = 0.0;
 #endif
   float legI = vHInfo.y;
   vec2 hc = vec2(0.0);
+  float hCor = 0.0; // (hauteur de la couronne du sabot, cheval réaliste ; 0 : inconnue)
 #ifdef H_REAL
   // Cheval réaliste : la corne commence à la couronne, une hauteur nette (pas le bord d'un triangle) qui descend de
   // la pince vers les talons ; les glomes, au-dessus de la couronne des talons, restent de peau et de poil (ils
@@ -169,6 +177,7 @@ hEarIn = 0.0;
     float lh = isLeg + isHoof;
     hc = legI < 0.5 ? hHoofA.xy : legI < 1.5 ? hHoofA.zw : legI < 2.5 ? hHoofB.xy : hHoofB.zw;
     float cor = hHoofY * mix(0.55, 1.0, smoothstep(-0.045, 0.03, P.z - hc.y));
+    hCor = cor;
     isHoof = lh * (1.0 - smoothstep(cor - 0.003, cor + 0.003, P.y));
     isLeg = lh - isHoof;
   }
@@ -352,6 +361,7 @@ hEarIn = 0.0;
   // Balzanes : blanc en bas des membres (hauteur propre à chaque membre).
   float sockH = legI < 0.5 ? hSocks.x : legI < 1.5 ? hSocks.y : legI < 2.5 ? hSocks.z : hSocks.w;
   float sock = isLeg * step(0.01, sockH) * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07));
+  sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
   c = mix(c, hWhite, sock);
 
   // Marques en tête : étoile, liste, large liste, ladre (repère de la tête : z = 0 nuque, 1 bout du nez). Bords
@@ -372,6 +382,9 @@ hEarIn = 0.0;
     float snip = 1.0 - smoothstep(0.85, 1.05, length(vec2(hl.x / 0.05, (hl.z - 0.93) / 0.05)) + fn * 4.0);
     face = hFace < 1.5 ? star : hFace < 2.5 ? max(star * 0.9, stripe) : hFace < 3.5 ? max(star, blaze) : snip;
     face *= front;
+    // (bord en poils : des poils blancs et colorés mêlés sur quelques millimètres, couchés dans le sens du poil — un
+    // bord lisse se lisait en autocollant)
+    face = clamp(face + (hNoise(P * vec3(380.0, 380.0, 90.0)) - 0.5) * 1.6 * face * (1.0 - face) * (1.0 - aa), 0.0, 1.0);
     c = mix(c, hWhite, face);
   }
 
@@ -442,11 +455,25 @@ hEarIn = 0.0;
   c = mix(c, hSkin * 0.6, nos);
   float nosB = nos;
 #endif
+#ifdef H_REAL
+  // Châtaignes : plaques de corne sur la face interne des membres, au-dessus du genou devant, sous le jarret
+  // derrière (ovales, bord irrégulier, corne grise bosselée et mate).
+  float chest = 0.0;
+  {
+    float front = step(legI, 1.5);
+    float hC = mix(${glf(CHESTNUT.hindH)}, ${glf(CHESTNUT.frontH)}, front);
+    float inner = dot(normalize(vHNrm.xz + vec2(1e-4)), vec2(-sign(hc.x + 1e-4), 0.0));
+    float e = length(vec2((h - hC) / ${glf(CHESTNUT.halfH)}, (1.0 - inner) / ${glf(CHESTNUT.halfW)})) + (hNoise(P * 160.0) - 0.5) * 0.35;
+    chest = isLeg * (1.0 - smoothstep(0.75, 1.0, e)) * step(0.01, hHoofY);
+    vec3 horn = mix(vec3(0.075, 0.068, 0.062), vec3(0.2, 0.18, 0.16), hNoise(P * 420.0));
+    c = mix(c, horn, chest);
+  }
+#endif
   // Peau nue (intérieur des oreilles et des naseaux, paupières) et sabots.
   c = mix(c, hSkin, isSkin);
   hBare = max(isSkin, max(nosB, isHoof * 0.7));
 #ifdef H_REAL
-  hBare = max(hBare, lidD);
+  hBare = max(hBare, max(lidD, chest));
 #endif
   // Sabots : corne foncée, ou claire et propre sous une balzane, stries verticales de pousse bien marquées ;
   // appaloosa : corne rayée de bandes claires et foncées.
@@ -457,8 +484,20 @@ hEarIn = 0.0;
     float band = smoothstep(0.4, 0.6, hNoise(vec3(atan(P.x - hc.x, P.z - hc.y) * 4.5, P.y * 3.0, hSeed)));
     hoof = mix(hoof, mix(hHoof, hHoofLight, band), hHoofStripe);
   }
+  // Cheval réaliste : sous la couronne, le périople (bande de corne tendre, plus claire et mate) ; en bas, la corne
+  // usée et poussiéreuse au contact du sol ; des stries de pousse fines, du haut vers le bas.
+  float hPeri = 0.0;
+  if (hCor > 0.0) {
+    float fy = P.y / hCor;
+    hPeri = smoothstep(0.78, 0.9, fy);
+    float worn = 1.0 - smoothstep(0.0, 0.22, fy);
+    float ang = atan(P.x - hc.x, P.z - hc.y);
+    hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
+    hoof = mix(hoof, mix(hoof, vec3(0.42, 0.37, 0.31) * (0.6 + 0.4 * dot(hoof, vec3(1.2))), 0.55), worn);
+    hoof = mix(hoof, hoof * 0.75 + vec3(0.12, 0.11, 0.1), hPeri * 0.8);
+  }
   c = mix(c, hoof, isHoof);
-  hHoofV = isHoof;
+  hHoofV = isHoof * (1.0 - 0.7 * hPeri);
 
   // Grain du poil (fin, couché vers l'arrière) et occlusion ambiante cuite.
 #ifdef H_REAL
@@ -696,6 +735,8 @@ export function coatMaterial(look, build, breed = null, real = null) {
     // (robes dorées : satiné un peu plus fort, le reflet doré se voit aussi sur téléphone)
     hRim: { value: (high ? 0.75 : 1) * (1 + 0.3 * gold) },
     hRimTint: { value: rimTint },
+    // Reflet satiné dans le sens du poil (horseCoatSatin.js) : plus fort pansé, terne crotté (comme hRim).
+    hSatin: { value: coatL < 0.09 && !sheen ? 0.45 : 1 },
     // (terre sur la robe : 0 propre, 1 crotté — AnimalEntity.coatCare)
     hDirt: { value: 0 },
     // (chaussettes de boue : boue sur le bas des jambes, 0 à 1, et mouillée, 0 à 1 — AnimalEntity.coatCare)
@@ -761,7 +802,10 @@ varying vec3 vHPos;
 varying vec3 vHNrm;
 flat varying float vHPart; // pas d'interpolation entre deux parties (sinon : fausses balzanes aux bords)
 varying vec3 vHInfo;
-varying float vHAO;`)
+varying float vHAO;
+${SATIN_VERTEX_PARS}`)
+      .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
+${SATIN_VERTEX}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vHPos = position; vHNrm = normal; vHPart = hPart; vHInfo = hInfo; vHAO = hAO;
 #ifdef H_REAL
@@ -788,7 +832,9 @@ float hDarkV; // poil presque noir (bas des membres et crins d'un bai…) : pas 
 float hEarIn; // intérieur des oreilles (poils mats)
 ${NOISE}
 ${FORE_GLSL}`)
-      .replace('#include <map_fragment>', `${real ? 'vec4 hDetTex = texture2D( map, vMapUv );' : '#include <map_fragment>'}
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+${SATIN_DIRECT}`)
+      .replace('#include <map_fragment>', `${real ? 'vec4 hDetTex = texture2D( map, vMapUv );\nhAOt = hDetTex.g;' : '#include <map_fragment>\nhAOt = 1.0;'}
 ${COAT_FRAGMENT}`)
       // Sabots plus lisses et brillants que le poil (corne : 0,45 environ), bout du nez aussi (0,35 environ).
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -801,11 +847,13 @@ roughnessFactor = mix(roughnessFactor, 0.9, hEarIn);`)
 material.sheenColor = mix( material.sheenColor, vec3( 0.3, 0.28, 0.26 ), hDarkV * hGold ) * ( 1.0 - hBare );
 #endif`)
       .replace('#include <lights_fragment_end>', `${AMBIENT_FIX}
+${FINE_AO_APPLY}
 #include <lights_fragment_end>
 ${RIM_FRAGMENT}`);
-    if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', NORMAL_MAP_FIX);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `${real ? NORMAL_MAP_FIX : '#include <normal_fragment_maps>'}
+${HAIR_BUMP}`);
   };
-  m.customProgramCacheKey = () => `horsecoat${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat2${high ? 'p' : 's'}${real ? 'r' : ''}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

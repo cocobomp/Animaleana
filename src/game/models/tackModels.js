@@ -13,6 +13,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loft } from './shapes.js';
+import { leatherGrain } from './tackSurface.js';
+import { stitchGeometry, plateStitchPath } from './tackStitches.js';
 import { GEAR, COLORS } from '../../sim/gear.js';
 import { helmetFit, helmetStraps, STRAP_R } from './avatarHair.js'; // sangles de la bombe portée
 
@@ -24,7 +26,9 @@ function canvasTex(key, size, draw, repeat = 1) {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
-  draw(c.getContext('2d'), size);
+  // (sans toile 2D — tests hors navigateur — : une texture vide, la matière garde sa couleur)
+  const ctx = c.getContext?.('2d');
+  if (ctx) draw(ctx, size);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -94,6 +98,32 @@ const quiltTex = () => canvasTex('quilt', 128, (ctx, n) => {
   }
 }, 2);
 
+/**
+ * Tapis de selle matelassé : un losange par tuile (coutures sur les deux diagonales), bombé entre les coutures, fil en
+ * tirets. Blanc = dessus du rembourrage, gris = creux de la couture (couleur et relief).
+ */
+const padQuiltTex = () => canvasTex('padQuilt', 128, (ctx, n) => {
+  const img = ctx.createImageData?.(n, n);
+  if (!img?.data) return; // (toile factice des tests : rien à peindre)
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const u = (x + 0.5) / n;
+      const v = (y + 0.5) / n;
+      const d1 = Math.abs(u - v);
+      const d2 = Math.abs(u + v - 1);
+      const d = Math.min(d1, 1 - d1, d2) / Math.SQRT2; // (distance à la couture la plus proche, en tuiles)
+      const puff = Math.min(1, d / 0.16);
+      let g = 150 + 105 * Math.sqrt(puff);
+      const along = d1 < d2 ? (u + v) / 2 : (u - v + 1) / 2;
+      if (d < 0.012 && (along * 9) % 1 < 0.6) g = 120; // (le fil)
+      const i = (y * n + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = g;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+});
+
 /** Filet anti-mouches : petits trous (carte de transparence). */
 const meshAlphaTex = () => canvasTex('mesh', 64, (ctx, n) => {
   ctx.fillStyle = '#ffffff';
@@ -151,21 +181,25 @@ function cached(key, make) {
 
 export const hexOf = (key, fallback = 0x5a3418) => (typeof key === 'number' ? key : COLORS[key] ?? fallback);
 
-/** Cuir (selles, filets) : un peu brillant, grain léger. */
-export const leatherMat = (c) => cached(`leather:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
-  color: hexOf(c), roughness: 0.42, bumpMap: grainTex(), bumpScale: 0.35,
-}));
+/** Cuir (selles, filets) : satiné, grain photographié (tackSurface.js) ; avant son chargement, grain peint. */
+export const leatherMat = (c) => cached(`leather:${hexOf(c)}`, () => leatherGrain(new THREE.MeshStandardMaterial({
+  color: hexOf(c), roughness: 0.5, bumpMap: grainTex(), bumpScale: 0.35,
+})));
 /** Le même cuir, visible des deux côtés (quartiers, jupes : de fines plaques). */
-const leatherDS = (c) => cached(`leatherDS:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
-  color: hexOf(c), roughness: 0.42, bumpMap: grainTex(), bumpScale: 0.35, side: THREE.DoubleSide,
-}));
-/** Bordure / surpiqûre : le même cuir, plus foncé. */
-export const edgeMat = (c) => cached(`edge:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
-  color: new THREE.Color(hexOf(c)).multiplyScalar(0.62), roughness: 0.5,
-}));
-/** Siège en daim (un peu plus mat). */
-export const suedeMat = (c) => cached(`suede:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
+const leatherDS = (c) => cached(`leatherDS:${hexOf(c)}`, () => leatherGrain(new THREE.MeshStandardMaterial({
+  color: hexOf(c), roughness: 0.5, bumpMap: grainTex(), bumpScale: 0.35, side: THREE.DoubleSide,
+})));
+/** Bordure : le même cuir, plus foncé, tranche lissée (grain fin et peu marqué). */
+export const edgeMat = (c) => cached(`edge:${hexOf(c)}`, () => leatherGrain(new THREE.MeshStandardMaterial({
+  color: new THREE.Color(hexOf(c)).multiplyScalar(0.62), roughness: 0.45,
+}), { scale: 14, bump: 0.8 }));
+/** Siège en daim (plus mat, grain plus fin et plus doux). */
+export const suedeMat = (c) => cached(`suede:${hexOf(c)}`, () => leatherGrain(new THREE.MeshStandardMaterial({
   color: new THREE.Color(hexOf(c)).multiplyScalar(0.85), roughness: 0.85, bumpMap: grainTex(), bumpScale: 0.5,
+}), { scale: 16, bump: 1.0, rough: [0.95, 1.15] }));
+/** Surpiqûres : fil ciré, un peu plus clair que le cuir. */
+export const stitchMat = (c) => cached(`stitch:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
+  color: new THREE.Color(hexOf(c)).lerp(new THREE.Color(0xe9dcc0), 0.55), roughness: 0.6,
 }));
 export const clothMat = (c, side = THREE.DoubleSide) => cached(`cloth:${hexOf(c)}:${side}`, () => new THREE.MeshStandardMaterial({
   color: hexOf(c), roughness: 0.92, bumpMap: weaveTex(), bumpScale: 0.6, side,
@@ -173,6 +207,13 @@ export const clothMat = (c, side = THREE.DoubleSide) => cached(`cloth:${hexOf(c)
 const quiltMat = (c) => cached(`quilt:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
   color: hexOf(c), roughness: 0.9, map: quiltTex(), bumpMap: quiltTex(), bumpScale: 1.2, side: THREE.DoubleSide,
 }));
+/** Tapis de selle porté (nappe posée sur le dos, UV : angle × longueur) : losanges d'environ 9 cm. */
+export const padQuiltMat = (c, repeat = [10, 5]) => cached(`padQuilt:${hexOf(c)}:${repeat}`, () => {
+  const tex = padQuiltTex().clone();
+  tex.repeat.set(...repeat);
+  tex.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ color: hexOf(c), roughness: 0.95, map: tex, bumpMap: tex, bumpScale: 2.2, side: THREE.DoubleSide });
+});
 const nylonMat = (c) => cached(`nylon:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
   color: hexOf(c), roughness: 0.55, bumpMap: weaveTex(), bumpScale: 0.4,
 }));
@@ -404,6 +445,11 @@ function englishSaddle(g, st, color) {
     mesh(g, geo, leatherDS(color));
     const rim = shared(`flapRim:${L}:${W}:${fwd}:${st.seatW}:${side}`, () => tube(plateEdge(outline, L, map), 0.0035, true, 4));
     mesh(g, rim, edge);
+    // Surpiqûre à un centimètre du bord (pas sur les selles allégées des murs de la sellerie).
+    if (!LITE) {
+      const stOut = barrel(side, 0.3, top, st.seatW * 0.9, zc, 0.0012);
+      mesh(g, shared(`flapStitch:${L}:${W}:${fwd}:${st.seatW}:${side}`, () => stitchGeometry(plateStitchPath(outline, L, stOut))), stitchMat(color));
+    }
     const mapOut = barrel(side, 0.3, top, st.seatW * 0.9, zc, 0.012);
     // Boudin de genou devant, taquet de cuisse derrière (dressage).
     if (st.knee) {
@@ -1079,7 +1125,7 @@ export function flapOutline(st, k = 1) {
 
 /** Matériaux et formes partagés avec l'équipement porté par les animaux. */
 export const TACK_PARTS = {
-  plate, plateEdge, tube, flatStrap, stirrupIron, seatSections,
-  leatherMat, leatherDS, edgeMat, suedeMat, clothMat, quiltMat, nylonMat, rubberMat, steelMat, brassMat,
+  plate, plateEdge, tube, flatStrap, stirrupIron, seatSections, stitchGeometry, plateStitchPath,
+  leatherMat, leatherDS, edgeMat, suedeMat, stitchMat, clothMat, quiltMat, padQuiltMat, nylonMat, rubberMat, steelMat, brassMat,
   fleeceMat, woodMat, netMat, rainMat, tooledMat, shared,
 };

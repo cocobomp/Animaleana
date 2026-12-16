@@ -216,8 +216,10 @@ describe('boîte englobante du cheval réaliste (élimination hors du champ)', (
       frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       return skinned(md).map((m) => frustum.intersectsObject(m));
     };
-    expect(test(new THREE.Vector3(5, 1, -12))).toEqual([true, true, true]);
-    expect(test(new THREE.Vector3(-5, 1, 12))).toEqual([false, false, false]); // demi-tour
+    // (pelage, yeux, crins et cils : tous gardés, ou tous éliminés)
+    const all = (v) => skinned(md).map(() => v);
+    expect(test(new THREE.Vector3(5, 1, -12))).toEqual(all(true));
+    expect(test(new THREE.Vector3(-5, 1, 12))).toEqual(all(false)); // demi-tour
     // Juste au bord : le bout du nez (tête tendue au galop) dépasse dans le champ ; la boîte le voit.
     const nose = new THREE.Vector3(0, -0.12 * md.dims.snoutZ, md.dims.snoutZ).applyMatrix4(md.head.matrixWorld);
     const dir = nose.clone().sub(new THREE.Vector3(0, 1.6, 0)).normalize();

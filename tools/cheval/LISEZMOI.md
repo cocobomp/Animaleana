@@ -115,6 +115,17 @@ près (715 648 octets au lieu de 715 656 : 8 octets d'en-tête WebP de la carte 
    gardé par git : `git show 37911aa:public/models/horse_real.glb > horse_real.orig.glb` (715 656 octets) ; pas de
    copie dans `public/` (elle partirait avec le jeu et dans le cache hors ligne).
 
+8. **`relief.mjs`** (sharp ; `node relief.mjs horse_real.glb sortie.glb`  sur le fichier du jeu de l'étape 7  jamais
+   deux fois ; `--mesure` mesure sans écrire) : **muscles**. La carte de relief est presque plate sur le corps (côtes
+   retirées) : sous la lumière douce du box  la robe se lisait comme un ballon lisse. La bande moyenne de la carte de
+   modelé (flou de 6 moins flou de 48 texels  îlot par îlot : épaule  avant-bras  croupe  cuisse  joue) sert de
+   hauteur ; ses pentes sont ajoutées à celles de la source (mélange « UDN »)  le signe choisi d'après la carte de la
+   source (corrélation des pentes). Flanc (côtes) gardé à 55 %  tête à 25 % (le chanfrein se froissait). Pente ajoutée
+   moyenne 0 16. Le **vert** de la carte de modelé devient une **occlusion fine** (creux de la bande 10-64 texels 
+   plancher 0 45) que le shader de la robe applique à la lumière d'ambiance et aux reflets
+   (`src/game/models/horseCoatSatin.js`) ; rouge et bleu inchangés. Géométrie et allures identiques.
+   Fichier final : **669 592 octets**.
+
 Pour ne changer qu'une texture sans refaire les allures : relancer `lyndon_prep.py` et `prep2.py`, puis
 **`retex.mjs`** remplace l'image dans le GLB brut d'origine (`node retex.mjs horse_raw.glb horse_body_detail
 work/tex/horse_body_detail.png horse_raw_retex.glb`), `normfix.mjs` bouche les taches du relief (sortie
@@ -137,6 +148,16 @@ projette des UV sur le plan du regard ; `eyeTexture` peint l'iris (brun foncé, 
 grains de suie) sur une toile 256² partagée ; `eyeMaterial` ajoute dans le shader un reflet net du soleil là où
 la normale du globe est la bissectrice de la lumière et du regard, ramené dans l'ouverture quand ce point est
 caché, et réduit à un pixel assombri d'autant quand l'œil est petit à l'écran (ni œil blanc ni œil gris de loin).
+**Cils** (`horseLashes.js`) : pour chaque œil, la marge de la paupière supérieure est retrouvée sur le pelage de la
+race (dans chaque tranche le long de la fente, le sommet au-dessus du globe le plus proche de son centre) ; une frange
+de cartes (cils peints sur une toile 128 × 64, test alpha) en part vers le regard et retombe ; chaque colonne prend
+les os et poids de son sommet. Géométrie gardée avec la race, sans ombre portée.
+**Poil ras** (`horseCoatSatin.js`, dans le shader de la robe) : sens du poil par sommet (vers l'arrière et le bas sur
+le corps, vers le bas sur les membres, vers le nez sur la tête, tourné par le skinning) ; reflet satiné Kajiya-Kay à
+deux lobes sur chaque lumière directe (soleil, lampes du box, ombres comprises), plus fort pansé (`coatCare`) ;
+grain du poil en relief de près (qualité haute) ; occlusion fine lue dans le vert de la carte de modelé
+(`relief.mjs`). Châtaignes, périople et pince usée des sabots, bords en poils des marques blanches : peints dans
+`horseCoat.js`.
 ≈ 20 ms de plus à la préparation du GLB, quelques instructions sur les seuls pixels des yeux.
 
 **Appuis calés** (`lockedGaits`, une fois par gabarit, une allure à la fois : `model.lockGaitStep`) :

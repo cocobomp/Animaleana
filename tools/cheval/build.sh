@@ -48,4 +48,7 @@ if [ "$DEBUT" -le 6 ]; then
 fi
 # 7. Bord des îlots de la carte de relief refait depuis l'intérieur (plus de tirets clairs sous la gorge).
 cp "$HERE/bords.mjs" "$GT/bords.mjs"
-node "$GT/bords.mjs" "$WORK/horse_dilate.glb" "$HERE/../../public/models/horse_real.glb"
+node "$GT/bords.mjs" "$WORK/horse_dilate.glb" "$WORK/horse_bords.glb"
+# 8. Muscles : relief moyen tiré du modelé ajouté à la carte de relief, occlusion fine dans le vert du modelé.
+cp "$HERE/relief.mjs" "$GT/relief.mjs"
+node "$GT/relief.mjs" "$WORK/horse_bords.glb" "$HERE/../../public/models/horse_real.glb"

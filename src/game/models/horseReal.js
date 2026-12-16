@@ -22,6 +22,7 @@ import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS } from './horseHair.js';
+import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
 
 export const REAL_HORSE_KEY = 'horse_real';
 /** Rotation x de repos de l'encolure (interface : look.neckAngle ; plus grand = encolure plus basse). */
@@ -2256,7 +2257,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
-    for (const g of [x.coatGeo, x.eyeGeo, x.hairGeo, x.hairLod, ...Object.values(x.lod ?? {})]) g?.dispose();
+    for (const g of [x.coatGeo, x.eyeGeo, x.hairGeo, x.hairLod, x.lashGeo, ...Object.values(x.lod ?? {})]) g?.dispose();
   }
 }
 
@@ -3954,6 +3955,26 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     root.add(m);
     hb.meshes.push(m);
   }
+  // Cils sur la paupière supérieure : posés au premier rendu des yeux (rien à calculer pour un cheval jamais montré —
+  // essais, vignettes en attente) ; géométrie de la race, gardée avec elle ; matière par couleur, partagée ; pas sans
+  // toile pour les peindre. Cachés dans la version réduite (de loin, ils tiennent dans un pixel).
+  let lashes = null;
+  const addLashes = () => {
+    if (lashes !== null) return;
+    if (S.lashGeo === undefined) S.lashGeo = lashTexture() ? lashGeometry(S.coatGeo, S.eyeGeo) : null;
+    lashes = S.lashGeo ? new HorseMesh(S.lashGeo, lashMaterial(look.mane ?? 0x1b1410, gfx.msaa), hb) : false;
+    if (!lashes) return;
+    lashes.bind(skeleton, new THREE.Matrix4());
+    lashes.castShadow = false;
+    lashes.receiveShadow = true;
+    lashes.visible = !model.lodLevel;
+    root.add(lashes);
+    hb.meshes.push(lashes);
+  };
+  eyes.onBeforeRender = function eyesFirstRender(...args) {
+    HorseMesh.prototype.onBeforeRender.apply(this, args);
+    addLashes();
+  };
 
   const gx = S.D.scale.gx;
   const back = S.measure.backTop;
@@ -4076,6 +4097,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     coat.geometry = l ? S.lod.coat : S.coatGeo;
     eyes.geometry = l ? S.lod.eye : S.eyeGeo;
     mane.geometry = l ? S.hairLod : S.hairGeo;
+    if (lashes) lashes.visible = !l;
   };
   let disposed = false;
   model.dispose = () => {

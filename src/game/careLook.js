@@ -13,6 +13,10 @@ import { buildAccessories, removeAccessories } from './models/salon.js';
  */
 export const careDecor = { beauty: null, unbeauty: null };
 
+/** Reflet satiné du cheval pansé (×) et part éteinte par la saleté (src/game/models/horseCoatSatin.js). */
+const SATIN_GROOMED = 1.25;
+const SATIN_DIRT_DIM = 0.7;
+
 /** Pose l'état de la robe sur un modèle (uniformes du cheval réaliste, src/game/models/horseCoat.js). */
 export function applyCoatState(model, state) {
   const m = model?.coatMesh?.material;
@@ -23,6 +27,11 @@ export function applyCoatState(model, state) {
   if (u.hRim) {
     m.userData.rimBase ??= u.hRim.value;
     u.hRim.value = m.userData.rimBase * state.rim;
+  }
+  // (le reflet satiné dans le sens du poil : éclatant pansé, presque éteint crotté)
+  if (u.hSatin) {
+    m.userData.satinBase ??= u.hSatin.value;
+    u.hSatin.value = m.userData.satinBase * (state.rim > 1 ? SATIN_GROOMED : 1 - SATIN_DIRT_DIM * state.dirt);
   }
   if (u.hLegMud) {
     u.hLegMud.value = state.legMud;

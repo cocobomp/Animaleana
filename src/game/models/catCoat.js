@@ -27,6 +27,16 @@ const KITTEN_PUPIL = 0.4;
 const NOSE_MASK = ['0.45', '0.85', '1.3'];
 // Demi-angle de l'iris peint du chaton (rad, depuis l'axe du regard).
 const KITTEN_IRIS = 1.2;
+// Adulte : iris et pupille dessinés par le shader aussi (la texture de Claire : un iris jaune uni cerclé de noir, une
+// fente noire — un regard dur, de face comme de près). Pupille ovale assez ouverte (un chat détendu, à l'ombre), iris
+// jusqu'au bord de l'œil ouvert.
+const ADULT_IRIS = 1.12;
+const ADULT_PUPIL = 0.3;
+const ADULT_PUPIL_TALL = 1.55;
+const KITTEN_PUPIL_TALL = 1.35;
+// Axe du regard au repos (x vers l'extérieur, y en haut, z devant) : les yeux du chat divergent un peu.
+const KITTEN_GAZE = [0.3, 0.08, 0.95];
+const ADULT_GAZE = [0.22, 0.02, 0.975];
 
 const MAX_KEEP = 4;
 
@@ -144,6 +154,10 @@ export function makeCatLandUniforms(L) {
     // (pupille : 0,14 rad la réduisait à un point au fond du grand iris — regard vide ; celle d'un chaton est large)
     // (1,2 rad : les yeux agrandis du chaton, l'orbite ouverte, montrent le globe plus loin du centre que 1,02 rad)
     cIris: { value: new THREE.Vector4(L.paintIris ? 1 : 0, L.eyeR ?? 0.008, KITTEN_IRIS, KITTEN_PUPIL) },
+    // iris dessiné (adulte et chaton) : axe du regard (x vers l'extérieur), hauteur relative de la pupille ; demi-angle
+    // de l'iris et demi-largeur de la pupille de ce modèle (cIrisB)
+    cGaze: { value: new THREE.Vector4(...(L.paintIris ? KITTEN_GAZE : ADULT_GAZE), L.paintIris ? KITTEN_PUPIL_TALL : ADULT_PUPIL_TALL) },
+    cIrisB: { value: new THREE.Vector4(L.paintIris ? KITTEN_IRIS : ADULT_IRIS, L.paintIris ? KITTEN_PUPIL : ADULT_PUPIL, 0, 0) },
     // décalage de texture du dessous de chaque œil vers la joue (x > midX, puis l'autre) : relief prêté sous l'œil
     cEyeUv: { value: new THREE.Vector4(...(L.eyeUv ?? [0, 0, 0, 0])) },
   };
@@ -393,12 +407,14 @@ float catWhite(vec3 p, CatR r, float t, float n) {
 // « M » du front et lignes des joues (tigrés).
 float catFaceStripes(vec3 p, CatR r, float n2) {
   float headLen = cNose.w;
-  float fh = r.face * smoothstep(cEye.y + 0.05 * headLen, cEye.y + 0.2 * headLen, p.y) * (1.0 - smoothstep(0.45, 0.62, r.hz));
-  float m = sin(((p.x - cMisc.x) / max(0.004, cEye.x) * 2.6 + n2 * 0.4) * 3.1416) * 0.5 + 0.5;
+  float fh = r.face * smoothstep(cEye.y + 0.05 * headLen, cEye.y + 0.2 * headLen, p.y) * (1.0 - smoothstep(0.55, 0.75, r.hz));
+  float m = sin(((p.x - cMisc.x) / max(0.004, cEye.x) * 4.4 + n2 * 0.5) * 3.1416) * 0.5 + 0.5;
   float cheek = r.face * (1.0 - smoothstep(cEye.y - 0.05 * headLen, cEye.y + 0.05 * headLen, p.y)) * smoothstep(cEye.x * 0.9, cEye.x * 1.3, r.ax)
     * smoothstep(0.1, 0.25, r.hz) * (1.0 - smoothstep(0.4, 0.55, r.hz));
   float cl = smoothstep(0.55, 0.85, sin((p.y - cEye.y) / headLen * 22.0 + (p.z - cHead.z) / headLen * 5.0 + n2) * 0.5 + 0.5);
-  return max(fh * smoothstep(0.55, 0.85, m), cheek * cl);
+  // (« M » fin : quatre traits étroits qui s'estompent vers le crâne, pas une large tache sur le front)
+  fh *= 1.0 - 0.5 * smoothstep(cEye.y + 0.25 * headLen, cEye.y + 0.6 * headLen, p.y);
+  return max(fh * smoothstep(0.6, 0.86, m) * (0.75 + 0.25 * n2), cheek * cl);
 }
 // Couleur de la robe à un endroit du corps (repos).
 vec3 catCoat(vec3 p, vec4 part) {
@@ -433,7 +449,9 @@ vec3 catCoat(vec3 p, vec4 part) {
     s = mix(s, tring, r.tail);
     float stripe = smoothstep(0.25, 0.8, s + (n2 - 0.5) * 0.6) * (0.6 + 0.4 * n1);
     stripe *= (1.0 - r.under * 0.8) * (1.0 - r.muzzle) * (1.0 - r.chin);
-    stripe = max(stripe * (1.0 - r.face * (1.0 - smoothstep(0.55, 0.7, r.hz))), catFaceStripes(p, r, n2));
+    // (face : seulement le « M » et les lignes des joues ; les rayures du corps, prises le long du dos, y faisaient une
+    // large bande sombre en travers du front et des yeux)
+    stripe = max(stripe * (1.0 - r.face), catFaceStripes(p, r, n2));
     stripe = max(stripe, r.trunk * (1.0 - r.legs) * smoothstep(0.88, 0.98, r.h) * (1.0 - smoothstep(0.006, 0.014, r.ax)));
     stripe = max(stripe, r.tail * smoothstep(0.82, 0.95, r.tt));
     c = mix(cBase, cSec, stripe * 0.9);
@@ -622,40 +640,52 @@ if (cOn > 0.5 && cRole > 0.5 && (cHair.y > 0.0 || cHair.w > 0.0)) {
   normal = normalize(abs(det) * normal - grad);
 }`;
 
-// Yeux : l'iris prend la couleur de la race (œil gauche cEyeL, droit cEyeR : yeux vairons), la pupille (texels
-// sombres) et les reflets (très clairs, peu colorés) gardent la texture. Chaton (cIris.x) : ses yeux sont peints tout
-// noirs dans la texture de FainoDS ; l'iris y est dessiné autour du regard (disque de la couleur de la race, plus clair
-// vers la pupille, cercle sombre au bord, fibres), pupille ronde de chaton, reflet gardé.
+// Yeux : iris et pupille dessinés autour de l'axe du regard (cGaze), dans le repère de repos du globe (ils tournent avec
+// lui) : disque de la couleur de la race (œil gauche cEyeL, droit cEyeR : yeux vairons), plus clair et doré près de la
+// pupille, fibres, cercle sombre au bord, ombre de la paupière en haut ; pupille ovale, noire. La texture d'origine
+// (chaton : yeux peints noirs ; adulte : iris jaune uni et fente noire) n'est plus lue. Les reflets sont ceux de la
+// lumière (EYE_LIGHT_F), tournés vers la caméra.
 const EYE_F = /* glsl */ `
 {
-  vec3 c0 = diffuseColor.rgb;
-  float lum0 = dot(c0, vec3(0.2126, 0.7152, 0.0722));
-  vec3 hsv = cmpHsv(pow(clamp(c0, 0.0, 1.0), vec3(0.4545)));
-  float pupil = 1.0 - smoothstep(0.025, 0.06, lum0);
-  float glint = smoothstep(0.55, 0.8, lum0) * (1.0 - smoothstep(0.1, 0.3, hsv.y));
-  vec3 iris = (vCmpPos.x > cMisc.x ? cEyeL : cEyeR);
-  if (cIris.x > 0.5) {
-    float side = vCmpPos.x > cMisc.x ? 1.0 : -1.0;
-    vec3 C = vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z);
-    vec3 d = normalize(vCmpPos - C);
-    vec3 G = normalize(vec3(side * 0.3, 0.08, 0.95));
-    vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), G));
-    vec3 U = cross(G, R);
-    float ang = acos(clamp(dot(d, G), -1.0, 1.0));
-    float t = ang / cIris.z;
-    float inI = 1.0 - smoothstep(0.9, 1.0, t);
-    float px = dot(d, R);
-    float py = dot(d, U);
-    float fib = 0.86 + 0.14 * sin(atan(py, px) * 31.0 + sin(atan(py, px) * 7.0) * 2.0);
-    vec3 ic = iris * (0.7 + 0.55 * (1.0 - t)) * fib * (1.0 - 0.55 * smoothstep(0.72, 1.0, t));
-    float pup = 1.0 - smoothstep(0.8, 1.0, length(vec2(px / cIris.w, py / (cIris.w * 1.35))));
-    vec3 col = mix(c0, ic, inI);
-    col = mix(col, vec3(0.012, 0.01, 0.01), pup * inI);
-    diffuseColor.rgb = mix(col, c0, glint);
-  } else {
-    vec3 ic = iris * clamp(0.55 + 1.6 * lum0, 0.5, 1.45);
-    diffuseColor.rgb = mix(ic, c0, clamp(max(pupil, glint), 0.0, 1.0));
-  }
+  float side = vCmpPos.x > cMisc.x ? 1.0 : -1.0;
+  vec3 C = vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z);
+  vec3 d = normalize(vCmpPos - C);
+  vec3 G = normalize(vec3(side * cGaze.x, cGaze.y, cGaze.z));
+  vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), G));
+  vec3 U = cross(G, R);
+  float ang = acos(clamp(dot(d, G), -1.0, 1.0));
+  float t = ang / cIrisB.x;
+  float px = dot(d, R);
+  float py = dot(d, U);
+  float a = atan(py, px);
+  float inI = 1.0 - smoothstep(0.92, 1.02, t);
+  vec3 iris = side > 0.0 ? cEyeL : cEyeR;
+  // (chaton : les yeux encore bleutés du petit chat, la couleur de la race s'y devine)
+  if (cIris.x > 0.5) iris = mix(iris, vec3(0.36, 0.5, 0.64), 0.5);
+  float fib = 0.84 + 0.1 * sin(a * 41.0 + sin(a * 7.0) * 2.5) + 0.06 * sin(a * 17.0 + 1.3);
+  float pr = length(vec2(px / cIrisB.y, py / (cIrisB.y * cGaze.w)));
+  // (anneau clair et doré autour de la pupille, assombri vers le bord, cercle sombre au bord de l'iris)
+  vec3 ic = mix(vec3(dot(iris, vec3(0.3, 0.55, 0.15))), iris, 0.82) * (0.72 + 0.5 * (1.0 - smoothstep(0.0, 0.95, t))) * fib;
+  ic = mix(ic, iris * 1.35 + vec3(0.07, 0.05, 0.0), (1.0 - smoothstep(1.0, 1.9, pr)) * 0.5);
+  ic *= 1.0 - 0.65 * smoothstep(0.7, 0.98, t);
+  // (ombre de la paupière du haut : l'œil a de la profondeur)
+  ic *= 1.0 - 0.38 * smoothstep(-0.05, 0.75, py);
+  float pup = 1.0 - smoothstep(0.86, 1.0, pr);
+  vec3 col = mix(iris * 0.12, ic, inI);
+  col = mix(col, vec3(0.008, 0.009, 0.014), pup * inI);
+  diffuseColor.rgb = col;
+}`;
+
+// Reflets de l'œil : une fenêtre de lumière en haut, du côté de la caméra, et un petit point en bas, toujours là
+// (comme les deux reflets d'un œil filmé), en plus du reflet du soleil sur la cornée lisse.
+export const EYE_LIGHT_F = /* glsl */ `
+{
+  vec3 eV = normalize(vViewPosition);
+  vec3 eR = reflect(-eV, normal);
+  float g1 = smoothstep(0.962, 0.982, dot(eR, normalize(vec3(-0.36, 0.4, 0.84))));
+  float g2 = smoothstep(0.988, 0.995, dot(eR, normalize(vec3(0.34, -0.3, 0.89))));
+  float rim = pow(1.0 - clamp(dot(normal, eV), 0.0, 1.0), 3.0);
+  reflectedLight.directSpecular += vec3(1.6 * g1 + 0.9 * g2) + vec3(0.25, 0.28, 0.32) * rim;
 }`;
 
 const EYE_COMMON_F = /* glsl */ `
@@ -664,6 +694,8 @@ uniform vec3 cEyeR;
 uniform vec4 cMisc;
 uniform vec4 cEye;
 uniform vec4 cIris;
+uniform vec4 cGaze;
+uniform vec4 cIrisB;
 varying vec3 vCmpPos;
 vec3 cmpHsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -685,22 +717,23 @@ export function catCoatMaterial(src, shared, opts) {
     normalMap: role === 'fur' ? src?.normalMap ?? null : null,
     aoMap: role === 'fur' ? src?.aoMap ?? null : null,
     aoMapIntensity: 0.8,
-    roughness: role === 'eye' ? 0.12 : 0.85,
+    roughness: role === 'eye' ? 0.08 : 0.85,
     metalness: 0,
     name: role === 'eye' ? 'cat_eye' : 'cat_coat',
   });
   if (mat.normalMap) mat.normalScale.set(0.8, 0.8);
   if (role === 'eye') {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { cEyeL: shared.cEyeL, cEyeR: shared.cEyeR, cMisc: shared.cMisc, cEye: shared.cEye, cIris: shared.cIris });
+      Object.assign(sh.uniforms, { cEyeL: shared.cEyeL, cEyeR: shared.cEyeR, cMisc: shared.cMisc, cEye: shared.cEye, cIris: shared.cIris, cGaze: shared.cGaze, cIrisB: shared.cIrisB });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 cmpRest;\nvarying vec3 vCmpPos;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCmpPos = cmpRest;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>\n${EYE_COMMON_F}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`);
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${EYE_LIGHT_F}`);
     };
-    mat.customProgramCacheKey = () => 'cat-eye-v2';
+    mat.customProgramCacheKey = () => 'cat-eye-v3';
     return mat;
   }
   const keep = opts.keep ?? {};

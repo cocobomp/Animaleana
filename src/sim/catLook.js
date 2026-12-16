@@ -36,6 +36,9 @@ export const ONE = {
 // plus grands en proportion) ; jeune : un peu plus grands que l'adulte.
 const KITTEN_EYE_SIZE = 1.75;
 const YOUNG_EYE_SIZE = 1.06;
+// Adulte : des yeux un peu plus grands que ceux du chat de Claire (un regard plus doux, plus « mignon », sans en faire
+// un chaton).
+const ADULT_EYE_SIZE = 1.1;
 
 // Proportions par race (relatives au chat de Claire ; les chatons : au chaton de FainoDS, voir catBuild).
 export const CAT_BUILDS = {
@@ -151,7 +154,10 @@ export function catBuild(look = {}, stage = 'adult') {
     B.shells = Math.min(B.shells, 3);
     B.wrinkles *= 0.6;
     if (B.stub) B.tailLen = 0.3;
-  } else if (stage === 'young') {
+  } else {
+    B.eyeSize *= ADULT_EYE_SIZE;
+  }
+  if (!kitten && stage === 'young') {
     B.head *= 1.08;
     B.eyeSize *= YOUNG_EYE_SIZE;
     B.legs *= 0.96;

@@ -50,6 +50,7 @@ import {
 import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } from '../sim/time.js';
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
+import { RideCamera } from './rideCamera.js'; // 🎥
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
@@ -205,6 +206,7 @@ export class Game {
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
     this.rig = new CameraRig(this.camera);
+    this.rideCamera = new RideCamera(this); // 🎥 vues à cheval : derrière, entre les oreilles, de côté
     this.input = new Input(renderer.domElement, document.getElementById('joystick'));
     this.input.onKey = (code) => this.onKey(code);
     this.input.onTap = (x, y) => this.onTap(x, y);
@@ -692,6 +694,7 @@ export class Game {
     this.savedKey = null;
     this.otherCopy = null; // la copie de secours faite pendant cette partie (une seule, mise à jour ensuite)
     this.rig.mode = profile.settings.camera ?? 'third';
+    this.rideCamera.riding = false; // (la vue à cheval de cette partie, dès qu'on monte)
     this.player = this.player ?? new Player(this.scene, this.world, profile.avatar);
     this.player.setAvatar(profile.avatar);
     // Bruit des pas selon le sol (herbe, terre, plancher, pierre…), sabots à cheval.
@@ -1602,6 +1605,7 @@ export class Game {
       // (séance à cheval vers des repères — saut, leçon, dressage, balade : la caméra montre ce qui arrive devant)
       const ses = this.activities.session;
       this.rig.course = !!(ses?.mount && this.player.mount === ses.mount);
+      this.rideCamera.update();
       this.rig.update(dt, ctrl, this.player, this.world);
       this.fadeOccluders();
     }
@@ -2516,6 +2520,7 @@ export class Game {
   toggleCamera() {
     // (une activité qui mène la caméra a ses propres vues : 🎥 passe de l'une à l'autre — voltige)
     if (this.activities?.session?.cameraButton?.()) return;
+    if (this.rideCamera?.cycle()) return; // 🎥 en selle : derrière, entre les oreilles, de côté (src/game/rideCamera.js)
     this.rig.mode = this.rig.mode === 'third' ? 'first' : 'third';
     this.profile.settings.camera = this.rig.mode;
   }

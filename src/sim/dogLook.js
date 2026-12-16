@@ -177,7 +177,8 @@ export function dogBuild(look = {}, puppy = false) {
     B.tuck *= 0.3;
     B.chest *= 0.3;
     B.eyeOpen = Math.max(B.eyeOpen, 0.9);
-    B.eyeBig = PUPPY_EYES;
+    // (grands yeux : ceux du shiba, peints dans la peau ; le globe à part du jack grossit déjà avec la tête)
+    B.eyeBig = model === 'shiba' ? PUPPY_EYES : 0;
     // (front lisse, stop doux, ni babines ni bajoues, coins de la bouche à peine relevés : pas une tête de vieux chien)
     B.mouth = 0.45;
     B.cheek = Math.max(B.cheek, 0.4);

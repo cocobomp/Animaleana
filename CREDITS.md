@@ -42,12 +42,14 @@ modèle de repli si le fichier ne se charge pas.
   renommés, paupières attachées aux yeux, moustaches retirées, animations d'origine reprises (immobile, assis, patte,
   roulade) et animations ajoutées (pas, trot, galop, couché, endormi, renifler, manger, boire, révérence, saut,
   transitions), pieds recalés au sol, robe recolorée par shader, proportions des races par déformation, textures
-  WebP, compression meshopt, version allégée pour le lointain. Fichier : `dog_shiba.glb`, chiens moyens et grands.
+  WebP, compression meshopt, version allégée pour le lointain, carte de relief du poil tirée de sa texture
+  (`public/textures/dog_shiba_relief.webp`). Fichier : `dog_shiba.glb`, chiens moyens et grands.
 - « Jack Russell » par **FainoDS (doinspire)**, https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3,
   sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). **Modifié** : pièces du maillage réunies et
   soudées (trous et déchirures du museau refermés), squelette et poids refaits (oreilles, yeux), animations d'origine
   reprises et animations ajoutées (allures, positions, gestes), pieds recalés au sol, robe recolorée par shader,
-  proportions des races par déformation, textures WebP, compression meshopt, version allégée pour le lointain.
+  proportions des races par déformation, textures WebP, compression meshopt, version allégée pour le lointain, carte
+  de relief du poil tirée de sa texture (`public/textures/dog_jack_relief.webp`).
   Fichier : `dog_jack.glb`, petits chiens.
 
 Ces modifications sont faites par les scripts de `tools/chien/` (voir `tools/chien/LISEZMOI.md`) et, en jeu, par

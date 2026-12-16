@@ -49,8 +49,8 @@ export const MODEL_CREDITS = [
     url: 'https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474',
     license: CC_BY,
     changes: {
-      fr: 'Squelette simplifié et renommé, moustaches retirées, allures, positions et gestes ajoutés, robes recolorées par le jeu, proportions des races, textures WebP et compression meshopt.',
-      en: 'Skeleton simplified and renamed, whiskers removed, gaits, postures and gestures added, coats recoloured by the game, breed proportions, WebP textures and meshopt compression.',
+      fr: 'Squelette simplifié et renommé, moustaches retirées, allures, positions et gestes ajoutés, robes recolorées par le jeu, proportions des races, relief du poil tiré de la texture, textures WebP et compression meshopt.',
+      en: 'Skeleton simplified and renamed, whiskers removed, gaits, postures and gestures added, coats recoloured by the game, breed proportions, fur relief derived from the texture, WebP textures and meshopt compression.',
     },
   },
   {
@@ -60,8 +60,8 @@ export const MODEL_CREDITS = [
     url: 'https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3',
     license: CC_BY,
     changes: {
-      fr: 'Pièces du maillage réunies et trous refermés, squelette et poids refaits (oreilles, yeux), allures, positions et gestes ajoutés, robes recolorées par le jeu, proportions des races, textures WebP et compression meshopt.',
-      en: 'Mesh parts joined and holes closed, skeleton and weights redone (ears, eyes), gaits, postures and gestures added, coats recoloured by the game, breed proportions, WebP textures and meshopt compression.',
+      fr: 'Pièces du maillage réunies et trous refermés, squelette et poids refaits (oreilles, yeux), allures, positions et gestes ajoutés, robes recolorées par le jeu, proportions des races, relief du poil tiré de la texture, textures WebP et compression meshopt.',
+      en: 'Mesh parts joined and holes closed, skeleton and weights redone (ears, eyes), gaits, postures and gestures added, coats recoloured by the game, breed proportions, fur relief derived from the texture, WebP textures and meshopt compression.',
     },
   },
   {

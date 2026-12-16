@@ -48,6 +48,9 @@ export const MODELS = {
   hen_real: 'hen.glb',
   rooster_real: 'rooster.glb',
   sparrow_real: 'sparrow.glb',
+  // Corps des personnages (avatarBody.js) : « Superhero_Female » des Universal Base Characters de Quaternius (CC0),
+  // recalé sur le squelette du jeu et habillé par tools/personnage. S'il manque, le corps procédural reste.
+  avatar_body: 'avatar_body.glb',
   tree_common: 'tree_common.glb',
   tree_common2: 'tree_common2.glb',
   tree_birch: 'tree_birch.glb',

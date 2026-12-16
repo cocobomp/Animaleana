@@ -17,6 +17,7 @@ import { buildFace } from './avatarFace.js';
 import { gfx } from '../gfx.js';
 import { hairGeometry, tintHair, hatScale, HAT_SHAPE, prepareHair, BRAID_END } from './avatarHair.js';
 import { initLife, carryHold, animateAvatarRide } from './avatarRig.js';
+import { attachAvatarBody, hasAvatarBody, upgradeWhenReady } from './avatarBody.js';
 
 // Le reste de l'animation (vie, gestes, cheval) est aussi disponible depuis ce module.
 export { updateAvatarLife, startAvatarGesture, stopAvatarGesture, avatarBusy, animateAvatarRide, armIK } from './avatarRig.js';
@@ -154,6 +155,15 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   const bottom = cloth(look.bottom);
   const shoes = mat(look.shoes, 0.45);
   const sole = mat(0xe8e2d8, 0.7);
+  // Corps souple (avatarBody.js) dès que son GLB est chargé ; sinon le corps en formes lisses ci-dessous, remplacé
+  // sur place à l'arrivée du GLB. Les groupes (squelette du jeu) sont les mêmes dans les deux cas.
+  const soft = hasAvatarBody();
+  const addBody = (parent, geo, material, pos, rot, scale) => {
+    if (soft) return null;
+    const m = add(parent, geo, material, pos, rot, scale);
+    m.userData.avatarBody = true;
+    return m;
+  };
 
   // --- Jambes (pivot à la hanche, genou et cheville articulés)
   const legs = [];
@@ -164,22 +174,22 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
     hip.position.set(s * 0.095, HIP_Y, 0);
     root.add(hip);
     const thigh = shared(`thigh${R}`, () => limbGeo([[0.06, 0.082, 0.082], [0, 0.085, 0.088], [-0.18, 0.072, 0.077], [-0.36, 0.058, 0.062, 0.004], [-KNEE, 0.056, 0.06, 0.004]], R, [0, 0.9]));
-    add(hip, thigh, bottom);
+    addBody(hip, thigh, bottom);
     const knee = new THREE.Group();
     knee.position.set(0, -KNEE, 0);
     hip.add(knee);
     const shin = shared(`shin${R}`, () => limbGeo([[0, 0.056, 0.06, 0.004], [-0.05, 0.06, 0.064], [-0.2, 0.053, 0.056, -0.004], [-0.32, 0.043, 0.046], [-0.36, 0.045, 0.047]], R, [0.9, 0]));
-    add(knee, shin, bottom);
+    addBody(knee, shin, bottom);
     // Cheville : le pied peut rester à plat quand on s'accroupit, talons bas à cheval.
     const ankle = new THREE.Group();
     ankle.position.set(0, -ANKLE, 0);
     knee.add(ankle);
     // Chaussure : bout arrondi, semelle claire.
     const shoe = shared(`shoe${R}`, () => loft([[-0.07, 0.042, 0.036], [-0.03, 0.052, 0.052], [0.04, 0.054, 0.046], [0.1, 0.048, 0.036], [0.135, 0.032, 0.026]].map(([z, w, h]) => ({ p: [0, 0, z], rx: w, ry: h, ryb: 0.012 })), { radial: R, sub: 3, round: [0.4, 0.6] }));
-    add(ankle, shoe, shoes, [0, -0.775 + KNEE + ANKLE, 0.02]);
+    addBody(ankle, shoe, shoes, [0, -0.775 + KNEE + ANKLE, 0.02]);
     // Semelle qui suit le contour de la chaussure (une planche droite dépassait au talon, comme un ski).
     const soleGeo = shared(`sole${R}`, () => loft([[-0.084, 0.02], [-0.078, 0.036], [-0.068, 0.045], [-0.03, 0.055], [0.04, 0.057], [0.1, 0.051], [0.135, 0.037], [0.151, 0.022], [0.159, 0.008]].map(([z, w]) => ({ p: [0, 0, z], rx: w, ry: 0.0095 })), { radial: R, sub: 2, round: [0.4, 0.4] }));
-    add(ankle, soleGeo, sole, [0, -0.796 + KNEE + ANKLE, 0.02]);
+    addBody(ankle, soleGeo, sole, [0, -0.796 + KNEE + ANKLE, 0.02]);
     legs.push(hip);
     knees.push(knee);
     ankles.push(ankle);
@@ -196,13 +206,13 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   // Bassin : le bas est arrondi entre les cuisses, et le devant ne bombe plus devant le haut des
   // cuisses (coupé net et plus profond, il dessinait une sorte de culotte par-dessus le pantalon).
   const pelvis = shared(`pelvis${R}`, () => limbGeo([[0.74, 0.115, 0.08, -0.008], [0.8, 0.162, 0.098, -0.01], [0.9, 0.16, 0.103, -0.002], [0.96, 0.15, 0.1]], R + 4, [0.5, 0]));
-  add(body, pelvis, bottom);
+  addBody(body, pelvis, bottom);
   const chest = shared(`chest${R}`, () => limbGeo([[0.9, 0.158, 0.105], [1.02, 0.15, 0.1], [1.15, 0.162, 0.108, 0.005], [1.27, 0.19, 0.108], [1.34, 0.215, 0.1], [1.385, 0.17, 0.085], [1.42, 0.085, 0.065], [1.44, 0.06, 0.055]], R + 4));
-  add(body, chest, top);
+  addBody(body, chest, top);
   // Ourlet du tee-shirt et col.
   // (le tore est couché par la rotation : pour l'aplatir dans la profondeur du corps, c'est son axe Y local qu'on réduit)
-  add(body, new THREE.TorusGeometry(0.15, 0.008, 6, R + 4), top, [0, 0.925, 0.002], [Math.PI / 2, 0, 0], [1, 0.64, 1]);
-  add(body, new THREE.TorusGeometry(0.058, 0.014, 6, R), top, [0, 1.43, 0.005], [Math.PI / 2 - 0.15, 0, 0]);
+  if (!soft) addBody(body, new THREE.TorusGeometry(0.15, 0.008, 6, R + 4), top, [0, 0.925, 0.002], [Math.PI / 2, 0, 0], [1, 0.64, 1]);
+  if (!soft) addBody(body, new THREE.TorusGeometry(0.058, 0.014, 6, R), top, [0, 1.43, 0.005], [Math.PI / 2 - 0.15, 0, 0]);
 
   // --- Bras (pivot à l'épaule, coude articulé, manches courtes)
   const arms = [];
@@ -215,24 +225,24 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
     torso.add(shoulder);
     // Haut du bras nu (la manche courte le couvre jusqu'à mi-hauteur).
     const upper = shared(`upperArm${R}`, () => limbGeo([[0.015, 0.05, 0.05], [-0.01, 0.056, 0.057], [-0.14, 0.048, 0.051], [-ELBOW, 0.041, 0.043]], R - 2, [0, 0.9]));
-    add(shoulder, upper, skin);
+    addBody(shoulder, upper, skin);
     // Manche courte un peu évasée. Le haut est un dôme qui rentre dans l'épaule du buste : la manche
     // fait corps avec le tee-shirt (avant, son bord plat dépassait sous l'épaule comme une épaulette
     // posée à côté, et le bras restait bleu jusqu'au coude, comme une seconde manche détachée).
     const sleeve = shared(`sleeve${R}`, () => limbGeo([[0.05, 0.036, 0.038], [0.035, 0.054, 0.056], [0.005, 0.064, 0.065], [-0.05, 0.066, 0.067], [-0.105, 0.069, 0.07], [-0.12, 0.07, 0.071]], R - 2, [0.6, 0.25]));
-    add(shoulder, sleeve, top);
+    addBody(shoulder, sleeve, top);
     const elbow = new THREE.Group();
     elbow.position.set(0, -ELBOW, 0);
     shoulder.add(elbow);
     const fore = shared(`foreArm${R}`, () => limbGeo([[0, 0.041, 0.043], [-0.04, 0.042, 0.043], [-0.18, 0.035, 0.037], [-0.23, 0.034, 0.035]], R - 2, [0.9, 0]));
-    add(elbow, fore, skin);
+    addBody(elbow, fore, skin);
     // Main : paume, doigts serrés, pouce.
     const hand = new THREE.Group();
     hand.position.set(0, -0.26, 0.005);
     elbow.add(hand);
-    add(hand, new THREE.SphereGeometry(0.038, 12, 10), skin, [0, 0, 0], null, [0.64, 1.05, 1], false);
-    add(hand, new THREE.CapsuleGeometry(0.021, 0.03, 4, 8), skin, [0, -0.046, 0.004], null, [0.95, 1, 1.2], false);
-    add(hand, new THREE.CapsuleGeometry(0.011, 0.025, 4, 6), skin, [-s * 0.012, -0.012, 0.03], [0.5, 0, s * 0.3], null, false);
+    if (!soft) addBody(hand, new THREE.SphereGeometry(0.038, 12, 10), skin, [0, 0, 0], null, [0.64, 1.05, 1], false);
+    if (!soft) addBody(hand, new THREE.CapsuleGeometry(0.021, 0.03, 4, 8), skin, [0, -0.046, 0.004], null, [0.95, 1, 1.2], false);
+    if (!soft) addBody(hand, new THREE.CapsuleGeometry(0.011, 0.025, 4, 6), skin, [-s * 0.012, -0.012, 0.03], [0.5, 0, s * 0.3], null, false);
     arms.push(shoulder);
     elbows.push(elbow);
     hands.push(hand);
@@ -295,6 +305,8 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   const hat = look.hat ? { r: HAT_SHAPE.r * hatScale(style), c: HAT_SHAPE.c } : null;
   const a = { root, legs, knees, ankles, arms, elbows, hands, head, torso, chest: body, eyeBalls, lids, hairTail, carry: null, hairStyle: style, hairBulk, hat };
   initLife(a, seed);
+  if (soft) attachAvatarBody(a, look, bump);
+  else upgradeWhenReady(a, look, bump);
   return a;
 }
 

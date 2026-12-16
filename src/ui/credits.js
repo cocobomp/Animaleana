@@ -202,6 +202,16 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Squelette complété, allures, robes recolorées par le jeu.', en: 'Skeleton completed, gaits, coats recoloured by the game.' },
   },
   {
+    id: 'avatar_body', file: 'avatar_body.glb',
+    what: { fr: 'Corps des personnages (toi et les visiteurs)', en: 'Character bodies (you and the visitors)' },
+    title: 'Universal Base Characters (Superhero_Female)', author: 'Quaternius',
+    url: 'https://quaternius.com/packs/universalbasecharacters.html', license: CC0,
+    changes: {
+      fr: 'Tête retirée, proportions d\'enfant, bras le long du corps, tee-shirt, pantalon et bottines modelés sur le corps, couleurs choisies dans le jeu.',
+      en: 'Head removed, child proportions, arms down, T-shirt, trousers and boots shaped on the body, colours chosen in the game.',
+    },
+  },
+  {
     id: 'nature', file: 'tree_*.glb, rock_*.glb, bush.glb',
     what: { fr: 'Arbres, rochers, buissons', en: 'Trees, rocks, bushes' },
     title: 'Ultimate Nature Pack', author: 'Quaternius', url: 'https://quaternius.com', license: CC0,

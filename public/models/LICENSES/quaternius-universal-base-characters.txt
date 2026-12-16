@@ -1,0 +1,20 @@
+Universal Base Characters (version Standard, gratuite) — par Quaternius
+Fichier du jeu : avatar_body.glb (Superhero_Female_FullBody : tête retirée, recalé sur le squelette du jeu,
+                 proportions d'enfant, habits modelés sur le corps, deux niveaux de détail, compression meshopt,
+                 textures WebP ; voir tools/personnage/LISEZMOI.md)
+
+Source : https://quaternius.com/packs/universalbasecharacters.html
+         https://quaternius.itch.io/universal-base-characters (téléchargement gratuit, sans compte)
+
+Licence (License_Standard.txt fourni dans l'archive, extrait) :
+
+-------------------------------------------------------
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+------------------------------------------------------
+Models by @Quaternius
+Consider supporting me on Patreon!
+
+https://www.patreon.com/quaternius

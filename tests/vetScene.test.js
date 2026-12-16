@@ -118,6 +118,20 @@ describe('le cabinet et l\'animal en 3D', () => {
   }
 });
 
+describe('les signes de la maladie se voient sur l\'animal', () => {
+  it('puces sur le chat, nez qui coule et larme du rhume, oreille rouge ; rien sur un animal en bonne santé', () => {
+    const cases = [['fleas', ['fleas']], ['cold', ['drip', 'tear']], ['ear', ['ear']], [null, []]];
+    for (const [sick, want] of cases) {
+      const { sc } = makeExam({ species: 'cat', breed: 'europeen', sick });
+      run(sc, 0.5);
+      expect(Object.keys(sc.signs).sort(), String(sick)).toEqual([...want].sort());
+      // (la goutte reste près du nez, même quand il bouge la tête)
+      if (sc.signs.drip) expect(sc.signs.drip.getWorldPosition(sc.L.body.clone()).distanceTo(sc.spot('nose'))).toBeLessThan(sc.anchors.nose.r * 1.5);
+      sc.dispose();
+    }
+  }, 60000);
+});
+
 describe('les gestes du vétérinaire', () => {
   it('compter le cœur : un tap à chaque boum pendant 10 secondes, le carnet reçoit le compte', () => {
     const { sc, cs, log } = makeExam({ species: 'dog' });

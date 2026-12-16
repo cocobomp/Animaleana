@@ -8,6 +8,7 @@ import { measureFor, slowmoFor, COUNT_SECONDS } from '../../sim/vetExam.js';
 import { t } from '../../i18n.js';
 import { gumBlanch } from './vetZones.js';
 import { WALK_GESTURES } from './vetWalk.js';
+import { reducedMotion } from '../../ui/dom.js';
 
 const LISTEN_TIME = 2.6;
 const LISTEN_SOUND_EVERY = 1.1;
@@ -257,7 +258,7 @@ const mouth = {
   update(sc) {
     const g = sc.g;
     const gv = sc.props.gum;
-    const pop = popScale((sc.time - g.t0) / POP_TIME);
+    const pop = reducedMotion() ? 1 : popScale((sc.time - g.t0) / POP_TIME);
     gv.group.scale.setScalar(Math.max(0.01, pop));
     if (g.press !== null) gv.setBlanch(easeInOut((sc.time - g.press) / PRESS_FADE_IN));
     else if (g.release !== null) gv.setBlanch(gumBlanch(sc.time - g.release, sc.cs.crt));

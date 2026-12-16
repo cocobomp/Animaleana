@@ -406,6 +406,13 @@ le Galop 1 est aussi un chapitre de l'histoire. En bas du panneau, « 📔 Ton c
 galops, trots enlevés, troncs sautés, sans-faute, balades, appels, journées parfaites, voyages à cheval.
 
 ### Vétérinaire : mini-jeux
+- L'examen se fait en 3D, sur le vrai animal (même modèle que les soins) dans un cabinet clair : la table d'examen
+  (qui est aussi la balance) pour le chien, le chat et le lapin ; le plateau de la balance au sol, contre le travail,
+  pour le cheval, la vache, le mouton et la chèvre. Des ronds qui clignotent montrent où poser chaque outil ; les
+  outils sont en 3D (stéthoscope, thermomètre, lampe, gencive soulevée, notre main pour palper) et l'animal réagit
+  (il sursaute et couche les oreilles quand ça fait mal, éternue, secoue la tête ; on voit les puces, le nez qui coule,
+  l'oreille rouge). Pour la marche, le petit animal saute de la table ; la boiterie se voit (la tête qui plonge, la
+  hanche qui monte). Code : src/game/care/vetScene.js, vetGestures.js, vetWalk.js, clinic.js ; src/ui/vetStage.js.
 - Examen : trouver la zone qui fait mal.
 - Prendre la température.
 - Soigner : pansement, piqûre, médicament.

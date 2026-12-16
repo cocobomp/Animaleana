@@ -15,7 +15,8 @@ import { care3dPossible } from './which.js';
 import { RUMINANTS, RUMINANT_FIT } from './ruminant.js';
 import { clinicSet } from './clinic.js';
 import { handModel, avatarHand, aimHand } from './props.js';
-import { propKit, stethoscope, thermometer, penLight, gumView, fleas, droplet, redGlow, attachAt } from './vetProps.js';
+import { propKit, stethoscope, thermometer, penLight, gumView } from './vetProps.js';
+import { buildSigns, lifeSigns } from './vetSigns.js';
 import { zoneSpots, pickZone, HEAD_ZONES, MIN_ZONE_R } from './vetZones.js';
 import { GESTURES, startGesture } from './vetGestures.js';
 import { TOOL_ZONES } from '../../sim/vetExam.js';
@@ -28,9 +29,6 @@ const VIEW_DIR = [0.28, 0.2, 1];
 const WHOLE_PAD = 1.18;
 const CAMERA_HALF = 0.45;
 const CAMERA_HALF_REDUCED = 0.12;
-const SNEEZE_EVERY = 5.5;
-const HEADSHAKE_EVERY = 4.2;
-const TEAR_DRIP = 0.6;
 const HAND_REF = 0.3;
 const HAND_MIN = 0.45;
 const HAND_MAX = 1.2;
@@ -100,7 +98,7 @@ export class VetScene {
     }
     this.kit = propKit();
     this.buildTools();
-    this.buildSigns();
+    this.signs = buildSigns(this);
     this.frameWhole(true);
   }
 
@@ -115,32 +113,6 @@ export class VetScene {
     };
     for (const p of Object.values(this.props)) this.sc.scene.add(p.group);
     this.sc.pickable(this.props.gum.gum, 'gum');
-  }
-
-  /** Ce qu'on voit sur l'animal malade : puces, nez qui coule, larme, oreille rouge. */
-  buildSigns() {
-    const cs = this.cs;
-    const sc = this.sc;
-    const head = sc.model.head ?? sc.holder;
-    this.signs = {};
-    const v = (s) => new THREE.Vector3(s.x, s.y, s.z);
-    if (cs.coat === 'fleas') {
-      const f = fleas(this.kit, [this.spots.back, this.spots.gut, this.spots.lungs], this.bh);
-      attachAt(sc.holder, f.group, new THREE.Vector3());
-      this.signs.fleas = f;
-    }
-    // (la goutte sous la narine, la larme sous l'œil : un peu devant la peau, de notre côté)
-    const below = (s, down, out) => new THREE.Vector3(s.x, s.y - s.r * down, s.z + s.r * out);
-    if (cs.nose === 'runny') this.signs.drip = attachAt(head, droplet(this.kit, this.spots.nose.r * 0.22), below(this.spots.nose, 0.4, 0.5));
-    if (cs.eyes === 'watery') this.signs.tear = attachAt(head, droplet(this.kit, this.spots.eye.r * 0.2), below(this.spots.eye, 0.5, 0.4));
-    if (cs.ears === 'red') this.signs.ear = attachAt(head, redGlow(this.kit, this.spots.ear.r * 0.55), v(this.spots.ear));
-    for (const s of ['drip', 'tear']) {
-      const o = this.signs[s];
-      if (!o) continue;
-      // (sa place, le bas du monde dans le repère de l'os, et l'échelle qui annule celle de l'animal)
-      const w0 = o.parent.localToWorld(o.position.clone());
-      o.userData = { base: o.position.clone(), down: o.parent.worldToLocal(w0.add(new THREE.Vector3(0, -1, 0))).sub(o.position), inv: o.scale.x };
-    }
   }
 
   // ------------------------------------------------------------ zones
@@ -326,39 +298,10 @@ export class VetScene {
   update(dt) {
     this.time += dt;
     GESTURES[this.mode]?.update?.(this, dt);
-    this.lifeSigns(dt);
+    lifeSigns(this, dt);
     this.sc.update(dt);
     for (const f of this.fx) f.age += dt;
     if (this.fx.length) this.fx = this.fx.filter((f) => f.age < f.life);
-  }
-
-  /** L'animal malade le montre : il éternue, secoue la tête, a l'air fatigué ; les puces sautent, le nez coule. */
-  lifeSigns(dt) {
-    const cs = this.cs;
-    const m = this.sc.mood;
-    const tired = cs.look === 'tired' || cs.look === 'noEat';
-    m.sad = tired;
-    m.tired = tired;
-    this.sc.st.sad = tired;
-    const busy = this.mode === 'walk';
-    const tick = (every) => !busy && Math.floor(this.time / every) !== Math.floor((this.time - dt) / every);
-    if (cs.look === 'sneezes' && tick(SNEEZE_EVERY)) {
-      m.nod = 1;
-      this.addFx(this.spot('nose'), { text: t('vx_sneeze'), color: '#2f6fb0', size: 18, vy: -30, life: 1.2 });
-    }
-    if (cs.look === 'shakesHead' && tick(HEADSHAKE_EVERY)) m.annoyed = 0.7;
-    this.signs.fleas?.update(this.time);
-    this.drip(this.signs.drip, TEAR_DRIP);
-    this.drip(this.signs.tear, TEAR_DRIP * 0.5);
-  }
-
-  /** Une goutte qui grossit, glisse vers le bas, et recommence. */
-  drip(o, speed) {
-    if (!o) return;
-    const k = (this.time * speed) % 1;
-    const u = o.userData;
-    o.position.copy(u.base).addScaledVector(u.down, k * this.anchors.nose.r * 0.5);
-    o.scale.setScalar(u.inv * (0.6 + k * 0.6));
   }
 
   /** L'animal penche autour d'un pivot (x au sol) : ang > 0 lève l'avant. */

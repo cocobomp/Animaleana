@@ -31,6 +31,8 @@ import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
 import { RIDING_SCHOOL_FR, RIDING_SCHOOL_EN } from './ui/ridingSchoolTexts.js'; // 🧑‍🏫 cours d'équitation (rs_*), 🎥 vues à cheval (rv_*)
 import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses œufs
+import { FAMILY_FR, FAMILY_EN } from './ui/familyTexts.js'; // 🌳 carnet de famille (fam_*)
+import { OPEN_DAY_FR, OPEN_DAY_EN } from './ui/openDayTexts.js'; // 🎪 portes ouvertes, chiens du refuge (od_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5010,6 +5012,10 @@ Object.assign(fr, RIDING_SCHOOL_FR); // 🧑‍🏫 cours d'équitation, 🎥 vu
 Object.assign(en, RIDING_SCHOOL_EN);
 Object.assign(fr, HEN_FR); // 🐔 le poulailler et ses œufs (src/sim/hens.js)
 Object.assign(en, HEN_EN);
+Object.assign(fr, FAMILY_FR); // 🌳 carnet de famille (src/sim/pedigree.js)
+Object.assign(en, FAMILY_EN);
+Object.assign(fr, OPEN_DAY_FR); // 🎪 portes ouvertes (src/sim/openDay.js)
+Object.assign(en, OPEN_DAY_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

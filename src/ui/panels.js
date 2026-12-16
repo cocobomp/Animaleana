@@ -54,6 +54,9 @@ import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulemen
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni mise à jour du site ni mesures pour développeur
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 import { coopShopCard } from './coop.js'; // 🐔 l'animalerie mène au poulailler
+import { openFamilyBook, familyTab } from './familyBook.js'; // 🌳 carnet de famille
+import { openDayButton, fosterNote } from './openDay.js'; // 🎪 portes ouvertes, chiens du refuge
+import { isFoster } from '../sim/openDay.js';
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
@@ -276,6 +279,7 @@ function renderAnimal(ui, g, a) {
     a.sick ? h('p', { class: 'warn' }, `${isHurt(a) ? '🩹' : '🤒'} ${ta('r_sick', a)}`) : null,
     a.lame && !a.sick ? h('p', { class: 'warn' }, `🩹 ${t(a.lame.cause === 'shoe' ? 'lostShoeSheet' : 'r_lame', { name: a.name, g: a.sex })}`) : null, // (un caillou, un fer)
     clientInfo(a, g), // animal confié : propriétaire, jours restants, soin
+    isFoster(a) ? fosterNote(a) : null, // 🏡 chien du refuge, en attente d'une famille (src/ui/openDay.js)
     !here ? h('p', { class: 'note' }, t('isAt', { place: `${PLACES[a.location].flag} ${L(PLACES[a.location].name)}` })) : null,
   );
 
@@ -332,6 +336,7 @@ function renderAnimal(ui, g, a) {
   const vetLabel = isCareerPatient(g.profile, a) ? t('vx_examineDoctor') : `${t('act_vet')}${money(ui, g.vetCost(false))}`;
   acts.push(btn(`🩺 ${vetLabel}`, () => ui.openVet(a, false), { cls: a.sick ? 'primary' : '' }));
   if (hasTool(g.profile, 'firstAid')) acts.push(btn(`🧰 ${t('vetSelfTitle')}`, () => ui.openVet(a, 'self')));
+  if (!a.client && !isFoster(a)) acts.push(btn(t('fam_open'), () => openFamilyBook(ui, a.id))); // 🌳 carnet de famille
   if (!a.client) acts.push(btn(`✏️ ${t('rename')}`, async () => { // (pas pour un animal confié)
     const name = await ui.prompt(t('newName'), a.name, animalCard(a));
     if (name) {
@@ -383,6 +388,7 @@ function renderAnimal(ui, g, a) {
   if (!training) out.push(...dogTrainerSection(ui, a)); // éducateur canin : coaching de ses propres animaux
 
   if (a.client) return out; // animal confié : ni entraînement, ni tours, ni bébés (il repart bientôt)
+  if (isFoster(a)) return out; // 🏡 chien du refuge : il attend sa famille (pas d'entraînement ni de bébés ici)
   // (« Conduite de troupeau » et la jauge Troupeau : seulement quand un troupeau est possible, voir herdOn)
   out.push(h('h3', {}, t('training')), h('div', { class: 'grid' },
     sp.training.filter((x) => x !== 'herding' || herdOn).map((x) => btn(t(`tr_${x}`), () => g.train(a, x), { disabled: stage === 'baby' })),
@@ -588,6 +594,9 @@ export function openTravel(ui) {
 
 // ---------------------------------------------------------------- journal
 
+const JOURNAL_TABS = { quest: () => `🎯 ${t('quests')}`, clients: () => `🏷️ ${t('cl_tab')}`, achievement: () => `🏆 ${t('achievements')}`, family: () => t('fam_tab') };
+const journalTabLabel = (k) => JOURNAL_TABS[k]();
+
 export function openJournal(ui, tab = 'quest') {
   const g = ui.game;
   const state = { tab };
@@ -598,13 +607,15 @@ export function openJournal(ui, tab = 'quest') {
     render: () => {
       const p = g.profile;
       const tabs = h('div', { class: 'tabs' },
-        ['quest', 'achievement', 'clients'].map((k) => h('button', {
+        ['quest', 'achievement', 'clients', 'family'].map((k) => h('button', {
           class: state.tab === k ? 'active' : '',
           onClick: () => { state.tab = k; ui.renderPanel(); },
-        }, k === 'quest' ? `🎯 ${t('quests')}` : k === 'clients' ? `🏷️ ${t('cl_tab')}` : `🏆 ${t('achievements')}`)));
+        }, journalTabLabel(k))));
       if (state.tab === 'clients') return [tabs, ...clientsTab(ui)]; // clients (src/ui/clients.js)
+      if (state.tab === 'family') return [tabs, ...familyTab(ui)]; // 🌳 carnet de famille (src/ui/familyBook.js)
       // Quêtes : l'histoire de la ferme, mes quêtes, les autres quêtes par thème, les terminées (src/ui/quests.js).
-      if (state.tab === 'quest') return [tabs, journalCalendarButton(ui), ...questsTab(ui)]; // + calendrier des concours
+      // (+ 🎪 portes ouvertes, src/ui/openDay.js, et le calendrier des concours)
+      if (state.tab === 'quest') return [tabs, openDayButton(ui), journalCalendarButton(ui), ...questsTab(ui)];
       const list = OBJECTIVES.filter((o) => o.kind === state.tab && objectiveShown(p, o)).map((o) => {
         const done = p.completed.includes(o.id);
         const [cur, max] = o.progress(p);

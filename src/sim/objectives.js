@@ -16,7 +16,7 @@ const stat = (p, k) => p.stats[k] ?? 0;
  * ne relève pas le but à 3 espèces alors qu'aucun chat ne peut s'adopter.
  */
 function speciesProgress(p) {
-  const own = new Set(p.animals.filter((a) => !a.client && !a.guest).map((a) => a.species));
+  const own = new Set(p.animals.filter((a) => !a.client && !a.guest && !a.foster).map((a) => a.species)); // (🏡 chiens du refuge : pas à nous)
   const total = Math.min(4, SPECIES_IDS.filter((sid) => isOffered(sid) || own.has(sid)).length);
   return [Math.min(own.size, total), total];
 }

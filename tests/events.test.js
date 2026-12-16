@@ -58,6 +58,12 @@ describe('événements spéciaux', () => {
     expect(maybeStartEvent(p, w2.ctx, always)).toBeNull();
   });
 
+  it('🌅 pas d\'événement quand la nuit est déjà tombée (en hiver, dès 17 h)', () => {
+    const p = createProfile('A');
+    const w = world(p, [adult('horse')], { clock: START_CLOCK + 180, hour: 17.5 });
+    expect(maybeStartEvent(p, { ...w.ctx, night: true }, () => 0)).toBeNull();
+  });
+
   it('on ne tire au sort qu\'une fois par heure de jeu, avec une petite chance', () => {
     const p = createProfile('A');
     const w = world(p, [adult('dog')], { clock: 20 * 60 });

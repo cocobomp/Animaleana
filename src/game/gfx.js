@@ -15,6 +15,7 @@ export const gfx = {
   time: { value: 0 },
   wind: { value: 1 },
   wet: { value: 0 },
+  snow: { value: 0 }, // ❄️ neige tombée ou givre sur l'herbe (0 à 1, src/game/seasonGround.js)
   texScale: 1,
   msaa: false,
   skyRim: { value: [0.28, 0.36, 0.5] },

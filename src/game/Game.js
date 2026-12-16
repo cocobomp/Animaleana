@@ -48,6 +48,8 @@ import {
   namesInUse,
 } from '../sim/animal.js';
 import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } from '../sim/time.js';
+import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
+import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
@@ -775,7 +777,7 @@ export class Game {
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
-    try { this.world.updateSky(this.hour, this.weather, this.player.position); } catch (err) { console.warn('[warmUp] ciel', err); }
+    try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
     warmScene(this.renderer, this.scene, this.camera, {
       onProgress: (part) => cover.set(part),
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
@@ -876,6 +878,11 @@ export class Game {
 
   get season() {
     return placeSeason(this.profile?.place ?? 'maison', seasonOf(new Date()));
+  }
+
+  /** 🌅 Lever et coucher du soleil aujourd'hui, ici (src/sim/daylight.js) : nuit tôt en hiver, tard en été. */
+  get sun() {
+    return sunOfPlace(this.placeDef);
   }
 
   get isHome() {
@@ -1522,7 +1529,7 @@ export class Game {
     // Vitesse : réglage de la durée d'une journée × boutons pause / ×1 / ×2 / ×4.
     const mps = minutesPerSecond(p.settings.timeSpeed) * this.timeScale;
     p.clock += dt * mps;
-    const night = isNight(p.clock);
+    const night = isNight(p.clock, this.sun);
 
     const ctrl = this.input.poll();
     if (ctrl.look.dx || ctrl.look.dy || ctrl.zoom) this.ui.hideHelp?.();
@@ -1608,10 +1615,11 @@ export class Game {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
     }
 
-    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position);
+    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position, this.sun);
     this.dayLight = day; // 0 la nuit, 1 le jour (ambiance sonore)
     if (this.mgmt.active) this.mgmt.liftFog(); // vue d'en haut : le brouillard commence plus loin
     this.world.updateClouds(dt);
+    showSeasonGround(this, dt);
     this.player.torch.intensity = (1 - day) * 6;
     const flash = this.weather3d.update(dt, this.camera.position);
     if (flash) this.world.hemi.intensity += flash * 3;
@@ -1628,6 +1636,7 @@ export class Game {
       // Nappe sonore : oiseaux le jour, grillons la nuit, vent, pluie ; assourdie dans un bâtiment.
       audio.ambience({ weather: this.weather, night: (this.dayLight ?? 1) < 0.35, biome: this.placeDef.biome, indoors: !!this.interiors.inside });
       const weather = this.simWeather();
+      updateSeasonGround(this, hours); // ❄️ neige qui tient, givre du matin (src/game/seasonGround.js)
       // En pause, rien ne change (on peut quand même se promener).
       const here = hours > 0 ? this.animalsHere() : [];
       if (hours > 0) this.farmTick(here, hours);

@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
 import { mulberry32 } from '../sim/rng.js';
 import { t, L } from '../i18n.js';
@@ -792,6 +793,7 @@ void main() {
       sh.uniforms.terrainDetail = { value: detail };
       sh.uniforms.dirtColor = { value: dirt };
       sh.uniforms.gWet = gfx.wet;
+      sh.uniforms.gSnow = gfx.snow;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
 attribute vec4 splat;
@@ -805,6 +807,7 @@ vTUv = position.xz;`);
 uniform sampler2D terrainDetail;
 uniform vec3 dirtColor;
 uniform float gWet;
+uniform float gSnow;
 varying vec4 vSplat;
 varying vec2 vTUv;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -830,7 +833,10 @@ vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint, wGrass) * (1.0 + tone);
 float dTone = (dA.g - 0.5) * 0.5 + (dB.g - 0.5) * 0.35 + (dC.g - 0.5) * 0.25;
 vec3 dirtCol = dirtColor * (1.0 + dTone * 0.8) * mix(vec3(1.0), vec3(0.85, 0.9, 0.8), wSand);
 diffuseColor.rgb = mix(col, dirtCol, wDirt);
-diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - wSnow);`)
+diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - wSnow);
+// Neige tombée ou givre (gSnow, src/game/seasonGround.js) : par plaques d'abord, puis partout.
+float gs = clamp(gSnow * 1.35 - (dB.r - 0.5) * 0.6 - (dC.g - 0.5) * 0.3, 0.0, 1.0) * step(0.001, gSnow) * (1.0 - wSnow);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.97) * (1.0 + sTone * 0.6), gs);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.55, vSplat.w * 0.6);
 roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - vSplat.w) * (0.6 + 0.4 * (vSplat.x + vSplat.y)));`);
@@ -942,10 +948,12 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     return water;
   }
 
-  /** Met à jour le ciel et la lumière selon l'heure (0–24) et la météo. */
-  updateSky(hour, weather, focus) {
-    const elev = 72 * Math.sin(((hour - 6) / 12) * Math.PI);
-    const azim = ((hour - 6) / 12) * 180 + 90;
+  /**
+   * Met à jour le ciel et la lumière selon l'heure (0–24) et la météo. sun : lever et coucher du jour
+   * (src/sim/daylight.js : nuit tôt en hiver, tard en été) ; sans lui, un soleil de 6 h à 18 h.
+   */
+  updateSky(hour, weather, focus, sun = null) {
+    const { elev, azim } = sun ? sunAngles(hour, sun) : { elev: 72 * Math.sin(((hour - 6) / 12) * Math.PI), azim: ((hour - 6) / 12) * 180 + 90 };
     const phi = THREE.MathUtils.degToRad(90 - elev);
     const theta = THREE.MathUtils.degToRad(azim);
     this.sunDir.setFromSphericalCoords(1, phi, theta);

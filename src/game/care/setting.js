@@ -7,6 +7,7 @@
 import { enclosure, inside } from '../nav.js';
 import { STRUCTURES, footprintOf } from '../../sim/construction.js';
 import { PLACES } from '../../sim/places.js';
+import { careTimeOf } from '../../sim/daylight.js'; // 🌅 nuit tôt en hiver, tard en été
 
 /** Les lieux possibles d'un soin. */
 export const SETTINGS = ['box', 'pre', 'etable', 'maison', 'jardin', 'clapier', 'enclos', 'ailleurs'];
@@ -196,8 +197,9 @@ export function careSetting(game, a, action = null) {
 
 // ---------------------------------------------------------------- l'heure, la météo, la saison
 
-/** Le moment de la journée (heure du jeu, 0 à 24). */
-export function careTime(hour = 12) {
+/** Le moment de la journée (heure du jeu, 0 à 24 ; sun : lever et coucher du jour, src/sim/daylight.js). */
+export function careTime(hour = 12, sun = null) {
+  if (sun) return careTimeOf(hour, sun);
   const h = ((hour % 24) + 24) % 24;
   if (h < 6.5 || h >= 21) return 'nuit';
   if (h < 10.5) return 'matin';
@@ -212,8 +214,8 @@ const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
  * la force du soleil (0 à 1,1), sky celle du ciel (lumière douce), tint la couleur du soleil, skyTop / skyLow celles
  * du ciel (en haut, à l'horizon), lamp : une lampe est allumée (la nuit, ou le soir par gros temps).
  */
-export function careAmbience({ hour = 12, weather = 'clear', season = 'summer' } = {}) {
-  const time = careTime(hour);
+export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', sun = null } = {}) {
+  const time = careTime(hour, sun);
   const w = weather === 'heat' ? 'clear' : WEATHERS.includes(weather) ? weather : 'clear';
   const L = {
     matin: { sun: 0.85, sky: 0.85, tint: 0xffe2b8, skyTop: 0x8db8e6, skyLow: 0xffd9b0 },
@@ -259,16 +261,18 @@ export function gameAmbience(game) {
   let hour = 12;
   let weather = 'clear';
   let season = 'summer';
+  let sun = null;
   try {
     if (game) {
       hour = game.hour ?? 12;
       weather = game.weather ?? 'clear';
       season = game.season ?? 'summer';
+      sun = game.sun ?? null;
     }
   } catch {
     /* jeu incomplet (tests) */
   }
-  return careAmbience({ hour, weather, season });
+  return careAmbience({ hour, weather, season, sun });
 }
 
 // ---------------------------------------------------------------- les objets du jour

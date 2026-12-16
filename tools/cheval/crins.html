@@ -52,7 +52,6 @@ async function show(o = {}) {
   if (stage) stage.dispose();
   skySet.noShadow = !!o.noShadow;
   const a = createAnimal({ species: 'horse', breed: o.breed ?? 'frison', colorIndex: o.color ?? 0, ageDays: o.age ?? 900, seed: o.seed ?? 31 });
-  if (o.braid) a.braids = true;
   stage = new CareStage({ a, set: o.set === 'stall' ? stallSet : skySet, pixelRatio: o.pr ?? 2 });
   document.body.innerHTML = '';
   document.body.appendChild(stage.canvas);
@@ -71,7 +70,7 @@ async function show(o = {}) {
     for (let t = 0; t < src.length; t += 3) if ((w.getW(src[t]) >= 7.5) === (o.only === 'mass')) keep.push(src[t], src[t + 1], src[t + 2]);
     g.setIndex(keep);
   }
-  if (o.hairBraid != null) md.hairMesh.material.userData.hairBraid.value = o.hairBraid;
+  if (o.braid) md.setBraided(true);
   const moving = !!o.gait;
   const speed = { walk: 1.6, trot: 3.2, canter: 4.8, gallop: 8.5 }[o.gait] ?? 0;
   stage.st.v = speed;

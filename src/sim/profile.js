@@ -15,6 +15,7 @@ import { upgradeCatLook } from './catBreeds.js';
 import { defaultGroomerState } from './groomer.js'; // métier Toiletteur (salon de toilettage)
 import { defaultTrailGuide, tgState } from './trailGuide.js'; // métier guide de randonnée 🧭
 import { defaultQuests, migrateQuests } from './quests.js'; // quêtes principales et secondaires
+import { defaultHens, normalizeHens } from './hens.js'; // 🐔 le poulailler : poules, besoins, œufs
 
 const INDEX_KEY = 'animaleana.profiles';
 const PROFILE_PREFIX = 'animaleana.profile.';
@@ -109,6 +110,7 @@ export function createProfile(name, mode = 'sandbox', home = 'maison') {
     // 🐷 La tirelire (src/sim/piggyBank.js) : l'objectif d'épargne choisi (null : aucun) et la série des petits boulots.
     goal: null,
     jobStreak: { day: 0, n: 0 },
+    hens: defaultHens(), // 🐔 le poulailler : poules, grain, eau, litière, œufs (src/sim/hens.js)
   };
 }
 
@@ -185,6 +187,7 @@ export function migrate(p, hint = {}) {
     groomer: { ...defaultGroomerState(), ...(p.groomer ?? {}) }, // salon de toilettage (ajouté plus tard)
     // 🧭 Guide de randonnée (ajouté plus tard) : champs manquants complétés.
     trailGuide: { ...defaultTrailGuide(), ...(p.trailGuide ?? {}) },
+    hens: normalizeHens(p.hens), // 🐔 le poulailler (ajouté plus tard) : vide, ou réparé
   };
   // Chevaux d'avant le dressage : compétence de dressage de départ (src/sim/dressage.js).
   for (const a of out.animals ?? []) {

@@ -5,12 +5,16 @@
 // contre un mur) et sur les pans de mur qu'on voit (decor.hangAreas), choisies pour l'image — dans l'image, jamais
 // devant l'animal ni sur ce qu'on lui tend — et revues à chaque fois que le jeu recadre. Les gros plans ont en plus un
 // rouge-gorge, une souris, un escargot, des choses accrochées (pickLife). Tout est fait en code, léger (quelques
-// formes simples), et libéré à la fermeture.
+// formes simples), et libéré à la fermeture — sauf les oiseaux, de vrais modèles dès que leurs GLB sont chargés (la
+// poule et le coq : henReal.js ; l'oiseau perché, le rouge-gorge, le vol d'oiseaux, l'hirondelle : smallBirdReal.js),
+// les dessinés en attendant.
 
 import * as THREE from 'three';
 import { strawBale, pitchfork, bag, lumpy } from './barnProps.js';
 import { canvasTex } from './textures.js';
 import { EXTRAS, seeded, hashSeed } from './setting.js';
+import { createHen } from '../models/henReal.js';
+import { createSmallBird } from '../models/smallBirdReal.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** La verticale (les poules au loin tournent autour). */
@@ -796,8 +800,26 @@ function cowbell(keep) {
 
 // ---------------------------------------------------------------- au loin
 
-/** Un oiseau qui vole (corps, deux ailes qui battent) ; color : sombre, ou blanc pour une mouette. */
-function flyer(keep, color, span = 0.4) {
+/** Envergure du moineau du GLB, ailes déployées (m) : pour lui donner celle de l'oiseau dessiné qu'il remplace. */
+const SPARROW_SPAN = 0.26;
+/** L'oiseau du jour (GLB) : un peu plus petit qu'un vrai moineau, à la taille de l'oiseau dessiné d'avant. */
+const PERCHED_SCALE = 0.85;
+/** Le rouge-gorge derrière lui (GLB) : agrandi comme l'était le dessiné (on le voit de loin), sautille de peu. */
+const ROBIN_SCALE = 1.5;
+const ROBIN_HOP_RANGE = 0.03;
+/** L'hirondelle : le moineau du GLB teinté de bleu nuit. */
+const SWALLOW_TINT = 0x55607e;
+
+/**
+ * Un oiseau qui vole (corps, deux ailes qui battent) ; color : sombre, ou blanc pour une mouette. real : le moineau du
+ * GLB s'il est là (tint : sa teinte, null pour ses vraies couleurs), à l'envergure voulue.
+ */
+function flyer(keep, color, span = 0.4, { real = false, tint = null } = {}) {
+  const bird = real ? createSmallBird({ mode: 'fly', tint, keep }) : null;
+  if (bird) {
+    bird.scale.setScalar(span / SPARROW_SPAN);
+    return bird;
+  }
   const g = new THREE.Group();
   const m = std(keep, color, { roughness: 0.8, side: THREE.DoubleSide });
   const body = new THREE.Mesh(keep(new THREE.SphereGeometry(span * 0.09, 8, 6)), m);
@@ -830,11 +852,11 @@ function flyer(keep, color, span = 0.4) {
 }
 
 /** Un vol d'oiseaux (trois, en V), ou une hirondelle seule ; ils traversent l'image de temps en temps. */
-function flight(keep, { n = 3, color = 0x3a3a44, span = 0.45 } = {}) {
+function flight(keep, { n = 3, color = 0x3a3a44, span = 0.45, real = false, tint = null } = {}) {
   const g = new THREE.Group();
   const birds = [];
   for (let i = 0; i < n; i++) {
-    const b = flyer(keep, color, span * (i ? 0.9 : 1));
+    const b = flyer(keep, color, span * (i ? 0.9 : 1), { real, tint });
     const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
     b.userData.off = new THREE.Vector3(-Math.abs(k) * span * 1.6, Math.abs(k) * span * 0.4, k * span * 1.4);
     b.userData.ph = i * 1.7;
@@ -847,14 +869,22 @@ function flight(keep, { n = 3, color = 0x3a3a44, span = 0.45 } = {}) {
 /** Les deux poules au loin : [x, z, taille] dans leur groupe ; chacune va et vient de FAR_HEN_RANGE (le long de x). */
 const FAR_HENS = [[0, 0, 1.3], [0.8, 0.5, 1.2]];
 const FAR_HEN_RANGE = 0.5;
+/** Le coq au loin (GLB, 0,6 m) : à la même taille que la poule dessinée qu'il remplace, mise à l'échelle. */
+const REAL_ROOSTER_FAR = 0.8;
 
-/** Deux poules au loin, qui picorent (le poulailler n'est pas loin). */
-function farHens(keep) {
+/**
+ * Deux poules au loin, qui picorent (le poulailler n'est pas loin) : une poule et le coq quand les GLB sont là (taille
+ * réelle : le coq, plus grand, à l'échelle de la poule dessinée d'avant), sinon deux poules dessinées.
+ */
+function farHens(keep, seed = 1) {
   const g = new THREE.Group();
-  for (const [x, z, s] of FAR_HENS) {
-    const h = hen(keep, { far: true });
+  const r = seeded(seed + 11);
+  for (const [i, [x, z, s]] of FAR_HENS.entries()) {
+    const rooster = i === 1;
+    const real = createHen({ rooster, coat: r() < 0.5 ? 'rousse' : 'blanche', rand: r, keep });
+    const h = real ?? hen(keep, { far: true });
     h.position.set(x, 0, z);
-    h.scale.setScalar(s);
+    h.scale.setScalar(real && rooster ? s * REAL_ROOSTER_FAR : s);
     h.userData.range = FAR_HEN_RANGE;
     g.add(h);
   }
@@ -877,10 +907,19 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
       return shade(g);
     }
     case 'chat': return sittingCat(keep, [0xd88a3a, 0x7a7a80, 0x2a2420, 0xe8dccc][Math.floor(r() * 4)]);
-    case 'oiseau': return bird(keep);
+    case 'oiseau': {
+      const b = createSmallBird({ mode: 'perch', rand: r, keep });
+      if (!b) return bird(keep);
+      // (agrandi dans un groupe à lui : la scène fait grandir et rapetisser l'objet du jour à son arrivée)
+      const g = new THREE.Group();
+      b.scale.setScalar(PERCHED_SCALE);
+      g.add(b);
+      g.userData.step = (dt) => b.userData.step(dt);
+      return g;
+    }
     case 'fleurs': return flowers(keep, seed);
     case 'seau': return tippedBucket(keep);
-    case 'poule': return hen(keep);
+    case 'poule': return createHen({ coat: r() < 0.6 ? 'rousse' : 'blanche', rand: r, keep }) ?? hen(keep);
     case 'botte': return shade(strawBale(keep, { w: 0.9, h: 0.4, d: 0.48, seed: 4 + (seed % 5) }));
     case 'arrosoir': return wateringCan(keep);
     case 'balle': return ball(keep, [0xd8403a, 0x3a78d8, 0xf0b42a][Math.floor(r() * 3)]);
@@ -901,17 +940,18 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
     case 'carottes': return carrots(keep, seed);
     case 'souris': return mouse(keep);
     case 'escargot': return snail(keep);
-    case 'poulailler': return farHens(keep);
+    case 'poulailler': return farHens(keep, seed);
     case 'rougegorge': {
-      const b = bird(keep);
-      b.scale.setScalar(2.1);
+      const real = createSmallBird({ robin: true, range: ROBIN_HOP_RANGE, rand: r, keep });
+      const b = real ?? bird(keep);
+      b.scale.setScalar(real ? ROBIN_SCALE : 2.1);
       const g = new THREE.Group();
       g.add(b);
       g.userData.step = (dt) => b.userData.step?.(dt);
       return g;
     }
     case 'vol': {
-      const f = flight(keep, opts.gulls ? { color: 0xf4f4f0, span: 0.6 } : {});
+      const f = flight(keep, opts.gulls ? { color: 0xf4f4f0, span: 0.6 } : { real: true });
       f.g.userData.flight = f;
       return f.g;
     }
@@ -932,7 +972,7 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
       return g;
     }
     case 'hirondelle': {
-      const f = flight(keep, { n: 1, color: 0x22263a, span: 0.3 });
+      const f = flight(keep, { n: 1, color: 0x22263a, span: 0.3, real: true, tint: SWALLOW_TINT });
       f.g.userData.flight = f;
       return f.g;
     }
@@ -962,7 +1002,7 @@ export function animalBox(stage) {
 /**
  * La taille de chaque objet (rayon au sol, hauteur), pour le placer. Ce qui bouge compte toute sa course : la poule va
  * et vient de RANGE.poule de part et d'autre de sa place, plus son bec et sa queue (0,23 m) ; le papillon volette en
- * rond, plus ses ailes ; le crabe marche de côté ; le rouge-gorge (deux fois la taille de l'oiseau) sautille autour
+ * rond, plus ses ailes ; le crabe marche de côté ; le rouge-gorge (agrandi : ROBIN_SCALE) sautille autour
  * de sa place ; les deux poules au loin se promènent chacune d'un demi-mètre (farHens).
  */
 const SIZE = {

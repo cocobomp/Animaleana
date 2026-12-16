@@ -1,0 +1,220 @@
+// Les oiseaux réalistes : poule et coq de CDmir (CC0), moineau de Rocketbox (MIT) animé par le code, rouge-gorge et
+// poule blanche repeints (tools/oiseaux/, src/game/models/henReal.js, smallBirdReal.js, henCoat.js, robinCoat.js).
+// Les GLB sont chargés dans node sans leurs textures (comme le mouton : tests/fixtures/realSheepGltf.js).
+import { describe, it, expect, beforeAll } from 'vitest';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { glbJson, withoutTextures, loadRealSheepGltf } from './fixtures/realSheepGltf.js';
+import { MODELS } from '../src/game/assets.js';
+import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, ROOSTER_KEY, SPARROW_KEY } from '../src/game/models/henReal.js';
+import { createSmallBird } from '../src/game/models/smallBirdReal.js';
+import { whitenFeathers } from '../src/game/models/henCoat.js';
+import { robinize } from '../src/game/models/robinCoat.js';
+import { extraModel } from '../src/game/care/extras.js';
+import { bag } from '../src/game/care/barnProps.js';
+import { MODEL_CREDITS } from '../src/ui/credits.js';
+
+const file = (name) => new URL(`../public/models/${name}`, import.meta.url);
+const gltfs = {};
+
+/** Un GLB du jeu chargé dans node (sans textures). */
+function load(name) {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return new Promise((resolve, reject) => loader.parse(withoutTextures(fs.readFileSync(file(name))), '', resolve, reject));
+}
+
+/** Un tirage au sort rejouable. */
+function rng(seed = 1) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+beforeAll(async () => {
+  await loadRealSheepGltf(); // (pose le faux document de node)
+  gltfs.hen = await load('hen.glb');
+  gltfs.rooster = await load('rooster.glb');
+  gltfs.sparrow = await load('sparrow.glb');
+});
+
+describe('les GLB des oiseaux', () => {
+  it('rangés dans MODELS, légers, compressés, crédités', () => {
+    expect(BIRD_MODEL_KEYS).toEqual([HEN_KEY, ROOSTER_KEY, SPARROW_KEY]);
+    const max = { 'hen.glb': 220, 'rooster.glb': 260, 'sparrow.glb': 110 };
+    for (const k of BIRD_MODEL_KEYS) {
+      const name = MODELS[k];
+      expect(max[name], k).toBeTruthy();
+      const buf = fs.readFileSync(file(name));
+      expect(buf.length / 1024, name).toBeLessThan(max[name]);
+      const json = glbJson(buf);
+      expect(json.extensionsUsed, name).toContain('EXT_meshopt_compression');
+      for (const img of json.images ?? []) expect(img.mimeType, name).toBe('image/webp');
+      const credit = MODEL_CREDITS.find((c) => c.file === name);
+      expect(credit, name).toBeTruthy();
+    }
+    for (const lic of ['cdmir-poule-coq.txt', 'microsoft-rocketbox-moineau.txt']) {
+      expect(fs.existsSync(new URL(`../public/models/LICENSES/${lic}`, import.meta.url)), lic).toBe(true);
+    }
+    expect(fs.readFileSync(new URL('../public/models/LICENSES/microsoft-rocketbox-moineau.txt', import.meta.url), 'utf8')).toContain('Copyright (c) 2020 Microsoft');
+  });
+
+  it('la poule et le coq ont leurs clips ; le moineau n\'en a pas (le code l\'anime)', () => {
+    const names = (g) => g.animations.map((c) => c.name).sort();
+    const common = ['idle', 'look', 'peck1', 'peck2', 'peck3', 'peck_begin', 'peck_end', 'walk'];
+    expect(names(gltfs.hen)).toEqual([...common, 'eat'].sort());
+    expect(names(gltfs.rooster)).toEqual([...common, 'crow'].sort());
+    expect(gltfs.sparrow.animations).toEqual([]);
+    const bones = [];
+    gltfs.sparrow.scene.traverse((o) => o.isBone && bones.push(o.name));
+    for (const b of ['spine', 'neck', 'head', 'tail', 'armL', 'armR', 'forearmL', 'clavR', 'thighL', 'calfR']) expect(bones).toContain(b);
+  });
+});
+
+describe('createHen : une poule qui vit seule', () => {
+  it('sans GLB (chargement pas fini), rien : l\'appelant garde la poule dessinée', () => {
+    expect(createHen()).toBeNull();
+    expect(createSmallBird()).toBeNull();
+    const keep = bag();
+    const m = extraModel('poule', keep, 3);
+    expect(m.userData.real).toBeFalsy();
+    expect(typeof m.userData.step).toBe('function');
+    keep.dispose();
+  });
+
+  it('debout sur ses pattes, à la bonne taille, et sa boîte la contient vraiment (pour se placer)', () => {
+    for (const [g, rooster, h] of [[gltfs.hen, false, 0.46], [gltfs.rooster, true, 0.6]]) {
+      const hen = createHen({ gltf: g, rooster, rand: rng(3) });
+      hen.userData.step(1 / 30);
+      hen.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(hen);
+      expect(box.min.y, 'pieds au sol').toBeGreaterThan(-0.03);
+      expect(box.min.y).toBeLessThan(0.03);
+      expect(box.max.y, 'taille').toBeGreaterThan(h * 0.9);
+      expect(box.max.y).toBeLessThan(h * 1.4);
+    }
+  });
+
+  it('va et vient le long de sa place (± range), marche, picore, regarde ; le coq chante', () => {
+    for (const [g, rooster] of [[gltfs.hen, false], [gltfs.rooster, true]]) {
+      const hen = createHen({ gltf: g, rooster, rand: rng(rooster ? 11 : 7) });
+      hen.userData.range = 0.3;
+      const seen = new Set();
+      let far = 0;
+      let moved = 0;
+      const body = hen.children[0];
+      const last = body.position.clone();
+      for (let k = 0; k < 30 * 120; k++) {
+        hen.userData.step(1 / 30);
+        seen.add(henApi(hen).state);
+        far = Math.max(far, Math.abs(body.position.x), Math.abs(body.position.z) * 10);
+        moved += body.position.distanceTo(last);
+        last.copy(body.position);
+      }
+      expect(far, 'jamais au-delà de sa place').toBeLessThanOrEqual(0.3 + 1e-6);
+      expect(moved, 'elle se promène').toBeGreaterThan(0.5);
+      for (const s of ['walk', 'peck', 'idle']) expect(seen, `${rooster ? 'coq' : 'poule'} : ${s}`).toContain(s);
+      if (rooster) expect(seen).toContain('crow');
+    }
+  });
+
+  it('dans un rectangle (le futur poulailler) ; on peut l\'envoyer quelque part et la faire picorer', () => {
+    const area = { x0: -1, x1: 1, z0: -0.5, z1: 0.5 };
+    const hen = createHen({ gltf: gltfs.hen, area, rand: rng(5), calm: 0.2 });
+    const body = hen.children[0];
+    for (let k = 0; k < 30 * 60; k++) {
+      hen.userData.step(1 / 30);
+      expect(body.position.x).toBeGreaterThanOrEqual(area.x0 - 1e-6);
+      expect(body.position.x).toBeLessThanOrEqual(area.x1 + 1e-6);
+      expect(body.position.z).toBeGreaterThanOrEqual(area.z0 - 1e-6);
+      expect(body.position.z).toBeLessThanOrEqual(area.z1 + 1e-6);
+    }
+    henApi(hen).goTo(0.8, 0.4);
+    for (let k = 0; k < 30 * 30 && body.position.distanceTo(new THREE.Vector3(0.8, 0, 0.4)) > 0.03; k++) hen.userData.step(1 / 30);
+    expect(body.position.distanceTo(new THREE.Vector3(0.8, 0, 0.4))).toBeLessThan(0.03);
+    henApi(hen).peck(2);
+    expect(henApi(hen).state).toBe('peck_begin');
+  });
+});
+
+describe('createSmallBird : le moineau animé par le code', () => {
+  it('sautille autour de sa place, picore, tourne la tête, ouvre les ailes ; les pieds restent au sol hors des bonds', () => {
+    const b = createSmallBird({ gltf: gltfs.sparrow, range: 0.05, rand: rng(9) });
+    const body = b.children[0];
+    const head = b.getObjectByName('head');
+    const armL = b.getObjectByName('armL');
+    const rest = { head: head.quaternion.clone(), arm: armL.quaternion.clone() };
+    let turned = 0;
+    let opened = 0;
+    let far = 0;
+    let up = 0;
+    for (let k = 0; k < 30 * 60; k++) {
+      b.userData.step(1 / 30);
+      turned = Math.max(turned, head.quaternion.angleTo(rest.head));
+      opened = Math.max(opened, armL.quaternion.angleTo(rest.arm));
+      far = Math.max(far, Math.hypot(body.position.x, body.position.z));
+      up = Math.max(up, body.position.y);
+      expect(body.position.y).toBeGreaterThan(-0.01);
+    }
+    expect(turned, 'la tête tourne').toBeGreaterThan(0.3);
+    expect(opened, 'les ailes s\'ouvrent').toBeGreaterThan(0.3);
+    expect(up, 'il sautille').toBeGreaterThan(0.01);
+    expect(far, 'pas loin de sa place').toBeLessThan(0.05 + 0.04);
+  });
+
+  it('en vol : ailes déployées qui battent', () => {
+    const b = createSmallBird({ gltf: gltfs.sparrow, mode: 'fly' });
+    const armL = b.getObjectByName('armL');
+    b.userData.flap(Math.PI / 2);
+    const upQ = armL.quaternion.clone();
+    b.userData.flap(-Math.PI / 2);
+    expect(armL.quaternion.angleTo(upQ)).toBeGreaterThan(1);
+    b.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(b);
+    expect(box.max.z - box.min.z, 'envergure (de côté)').toBeGreaterThan(0.15);
+  });
+});
+
+describe('les robes repeintes', () => {
+  const px = (r, g, b) => new Uint8ClampedArray([r, g, b, 255]);
+
+  it('poule blanche : les plumes rousses blanchissent, la peau rose et les pattes restent', () => {
+    // (une image de 100 × 100 : un pixel brun dans le corps, un rose dans le visage, un clair dans la zone des pattes)
+    const w = 100;
+    const data = new Uint8ClampedArray(w * w * 4);
+    const put = (x, y, p) => data.set(p, (y * w + x) * 4);
+    put(30, 50, px(120, 60, 30));
+    put(2, 50, px(230, 140, 150));
+    put(80, 90, px(220, 200, 160));
+    put(80, 10, px(120, 60, 30)); // (le bec et la crête : pas des plumes)
+    whitenFeathers(data, w, w);
+    const at = (x, y) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
+    const [r, g, b] = at(30, 50);
+    expect(Math.min(r, g, b)).toBeGreaterThan(150);
+    expect(at(2, 50)).toEqual([230, 140, 150]);
+    expect(at(80, 90)).toEqual([220, 200, 160]);
+    expect(at(80, 10)).toEqual([120, 60, 30]);
+  });
+
+  it('rouge-gorge : plastron orange, dessus olive, pattes du moineau gardées', () => {
+    const w = 100;
+    const data = new Uint8ClampedArray(w * w * 4);
+    const put = (x, y, p) => data.set(p, (y * w + x) * 4);
+    put(50, 40, px(200, 195, 190)); // (le plastron gris clair du moineau)
+    put(20, 80, px(130, 80, 40)); // (l'aile rousse)
+    put(10, 40, px(210, 160, 150)); // (une patte)
+    robinize(data, w, w);
+    const at = (x, y) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
+    const [r, g, b] = at(50, 40);
+    expect(r).toBeGreaterThan(g * 1.5);
+    expect(g).toBeGreaterThan(b);
+    const [wr, wg, wb] = at(20, 80);
+    expect(wr - wb).toBeLessThan(130 - 40);
+    expect(wg).toBeGreaterThan(wb);
+    expect(at(10, 40)).toEqual([210, 160, 150]);
+  });
+});

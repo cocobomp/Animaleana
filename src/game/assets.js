@@ -41,6 +41,13 @@ export const MODELS = {
   // pour les mâles adultes. Clés à part (jamais « cow ») ; s'ils manquent, la vache procédurale reste.
   cow_real: 'cow.glb',
   bull_real: 'bull.glb',
+  // Poule et coq réalistes, animés (henReal.js) : « Chicken (animated) » et « Rooster (Animated) » de CDmir (Čestmír
+  // Dammer, CC0). Petits oiseaux (smallBirdReal.js) : le moineau « Bird_Sparrow_01 » de la Microsoft Rocketbox Avatar
+  // Library (MIT), animé par le code ; le rouge-gorge est ce moineau repeint dans le navigateur (robinCoat.js), en
+  // attendant un vrai modèle. Clés à part ; s'ils manquent, les oiseaux dessinés par le code (care/extras.js) restent.
+  hen_real: 'hen.glb',
+  rooster_real: 'rooster.glb',
+  sparrow_real: 'sparrow.glb',
   tree_common: 'tree_common.glb',
   tree_common2: 'tree_common2.glb',
   tree_birch: 'tree_birch.glb',
@@ -119,7 +126,11 @@ export const hasModel = (key) => !!getModel(key);
  * pour pouvoir recolorer chaque animal sans toucher aux autres.
  */
 export function instantiate(key) {
-  const gltf = getModel(key);
+  return instantiateGltf(getModel(key));
+}
+
+/** Comme instantiate, pour un GLB déjà chargé (gltf), ou null. */
+export function instantiateGltf(gltf) {
   if (!gltf) return null;
   const scene = cloneSkeleton(gltf.scene);
   const mats = new Map();

@@ -85,7 +85,7 @@ export function bridleGame(ctx) {
     // (ajouté à côté de ✅ ; ⏩ s'en va, retiré et pas caché : un 3e bouton ferait sauter la fenêtre, style.css)
     if (quickBtn) quickBtn.remove();
     rule = justRule(ctx, { lo: T.lo, hi: T.hi, max: T.max, slack: T.hi - T.lo });
-    ctx.button(`🪢 ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => { tightening = false; } });
+    ctx.button(`✊ ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => { tightening = false; } });
     ctx.progress(0);
   }
 

@@ -214,7 +214,7 @@ export function knotsGame(ctx) {
           g.setLineDash([]);
         }
       }
-      if (ctx.pointer.over) emoji(g, '🪮', ctx.pointer.x + 12, ctx.pointer.y - 12, 34, 0.4);
+      if (ctx.pointer.over) emoji(g, '🧽', ctx.pointer.x + 12, ctx.pointer.y - 12, 34, 0.4);
     },
   };
 }

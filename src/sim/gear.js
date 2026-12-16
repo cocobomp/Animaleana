@@ -59,7 +59,7 @@ export const GEAR = {
   saddlePony: { emoji: '🐴', price: 110, species: ['horse'], slot: 'saddle', type: 'saddle', discipline: 'ponyclub', sizes: ['pony'], colors: ['brown', 'black', 'pink', 'sky'], fx: { trailFatigue: 0.85, comfort: 1 } },
   saddleRace: { emoji: '🏁', price: 200, species: ['horse'], slot: 'saddle', type: 'saddle', discipline: 'racing', sizes: ['horse'], colors: ['black', 'brown', 'white'], fx: { speed: 1.12, trailFatigue: 1.3 } },
   // --- Filets et embouchures
-  bridle: { emoji: '🪢', price: 60, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'everyday', sizes: ALL, colors: ['brown', 'black'], fx: {} },
+  bridle: { emoji: '🐴', price: 60, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'everyday', sizes: ALL, colors: ['brown', 'black'], fx: {} },
   bridleOlive: { emoji: '🫒', price: 75, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'jumping', sizes: ALL, colors: ['brown', 'black', 'havana'], fx: { jump: 0.02, tricks: 0.01 } },
   hackamore: { emoji: '🌀', price: 70, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'gentle', sizes: ALL, colors: ['brown', 'black'], fx: { jump: -0.03, tricks: -0.02, comfort: 3 } },
   doubleBridle: { emoji: '👑', price: 140, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'dressage', sizes: HORSE_UP, colors: ['black', 'brown'], fx: { tricks: 0.05 }, minObedience: 50 },
@@ -82,7 +82,7 @@ export const GEAR = {
   // --- Licols et longes
   halter: { emoji: '🔗', price: 25, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'everyday', sizes: ALL, colors: ['red', 'navy', 'green', 'purple', 'pink', 'sky', 'black'], fx: {} },
   halterLeather: { emoji: '🟫', price: 45, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'show', sizes: ALL, colors: ['brown', 'havana', 'black'], fx: { tricks: 0.01, comfort: 1 } },
-  halterRope: { emoji: '🪢', price: 35, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'groundwork', sizes: ALL, colors: ['turquoise', 'black', 'red', 'purple', 'white'], fx: { tricks: 0.02 } },
+  halterRope: { emoji: '🐴', price: 35, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'groundwork', sizes: ALL, colors: ['turquoise', 'black', 'red', 'purple', 'white'], fx: { tricks: 0.02 } },
   // --- Bonnet anti-mouches
   flyMask: { emoji: '🕸️', price: 35, species: ['horse', 'cow'], slot: 'head', type: 'flyMask', discipline: 'weather', sizes: ALL, colors: ['white', 'sky', 'pink'], fx: {} },
   // --- Bombe du cavalier (portée par le joueur quand il monte)
@@ -97,7 +97,7 @@ export const GEAR = {
 /** Rayons de la sellerie (ordre d'affichage). */
 export const TACK_CATEGORIES = [
   { id: 'saddle', emoji: '🏇', items: ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace'] },
-  { id: 'bridle', emoji: '🪢', items: ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle'] },
+  { id: 'bridle', emoji: '🐴', items: ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle'] },
   { id: 'pad', emoji: '🟦', items: ['saddlePad', 'gelPad', 'padPumpkin'] },
   { id: 'vaulting', emoji: '🤸', items: ['surcingle', 'vaultPad'] }, // voltige
   { id: 'legs', emoji: '🧦', items: ['boots', 'bellBoots'] },

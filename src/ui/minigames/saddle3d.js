@@ -4,7 +4,7 @@
 //
 //   1. le tapis : on le prend sur le porte-selle et on le pose sur son dos, juste derrière le garrot ;
 //   2. la selle : on la pose sur le tapis, au même endroit (à côté du tapis : « mets-la sur le tapis ») ;
-//   3. la sangle : elle pend sous le ventre ; on la serre en gardant le doigt sur 🪢 (ou sur son ventre, ou Espace).
+//   3. la sangle : elle pend sous le ventre ; on la serre en gardant le doigt sur ✊ (ou sur son ventre, ou Espace).
 //      La première fois qu'on lâche, il gonfle le ventre (on voit ses côtes s'arrondir) et la sangle se relâche.
 //      Trop serrée, il couche les oreilles, tourne la tête vers la sangle et lève un postérieur.
 //
@@ -205,7 +205,7 @@ export function saddle3dGame(ctx) {
     const z = zoneOf(st);
     rule = justRule(ctx, { lo: z.lo, hi: z.hi, max: z.max, slack: st === 'girth' ? 0.2 : 0.12 });
     if (st === 'girth' && !holdBtn) {
-      holdBtn = ctx.button(`🪢 ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => release() });
+      holdBtn = ctx.button(`✊ ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => release() });
     }
     // (la sangle pend sous la selle posée ; sans selle, rien à sangler — le jeu dessiné ne la montrait pas non plus)
     if (st === 'girth' && items.saddle.placed) {

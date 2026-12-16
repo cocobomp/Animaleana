@@ -29,9 +29,9 @@ export const RANKS = ['apprenti', 'confirme', 'expert'].map((id, i) => ({ id, xp
  * species : les espèces concernées (toutes si absent). carnet : l'action du carnet (💼 Métiers) qu'elle coche.
  */
 export const STEPS = {
-  bath: { emoji: '🫧', game: 'wash', care: 'wash', rank: 0, species: ['dog', 'cat', 'rabbit', 'horse'], carnet: 'bath' },
+  bath: { emoji: '🧼', game: 'wash', care: 'wash', rank: 0, species: ['dog', 'cat', 'rabbit', 'horse'], carnet: 'bath' },
   dry: { emoji: '💨', game: 'gdry', rank: 0, species: ['dog', 'cat', 'rabbit', 'horse'], carnet: 'dry' },
-  brush: { emoji: '🪮', game: 'brush', care: 'brush', rank: 0, carnet: 'brush' },
+  brush: { emoji: '🧽', game: 'brush', care: 'brush', rank: 0, carnet: 'brush' },
   knots: { emoji: '🧶', game: 'gknots', rank: 0, carnet: 'brush' },
   nails: { emoji: '💅', game: 'nails', care: 'nails', rank: 0, species: ['dog', 'cat', 'rabbit'], carnet: 'nails' },
   // (pas le cheval : on ne nettoie pas l'intérieur de l'oreille d'un cheval, elle se protège seule avec ses poils)
@@ -88,7 +88,7 @@ export const ACCESSORIES = {
   bow: { slot: 'neck', emoji: '🎗️', price: 15 },
   bandana: { slot: 'neck', emoji: '🧣', price: 20 },
   bell: { slot: 'neck', emoji: '🔔', price: 25 },
-  tailBow: { slot: 'tail', emoji: '🪢', price: 12 },
+  tailBow: { slot: 'tail', emoji: '🎀', price: 12 },
 };
 export const ACC_SLOTS = ['head', 'neck', 'tail'];
 export const ACC_COLORS = {

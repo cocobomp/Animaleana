@@ -7,7 +7,7 @@
 //      ses dents, il relève la tête et couche les oreilles ;
 //   2. les oreilles : on touche une oreille, elle se plie vers l'avant et la têtière passe derrière elle ; puis
 //      l'autre ; le frontal se pose ;
-//   3. la sous-gorge : elle pend sous la gorge ; on la serre (🪢, ou le doigt sur sa gorge) en laissant un poing de
+//   3. la sous-gorge : elle pend sous la gorge ; on la serre (✊, ou le doigt sur sa gorge) en laissant un poing de
 //      place. Trop serrée : 💢, il couche les oreilles et secoue la tête (elle garde la couleur du cuir).
 //
 // Les lanières (têtière, sous-gorge, montants, muserolle, frontal) sont posées sur la VRAIE peau de la tête (rayons
@@ -573,7 +573,7 @@ export function bridle3dGame(ctx) {
     if (st !== 'throat') return ctx.progress(0);
     if (quickBtn) quickBtn.remove();
     rule = justRule(ctx, { lo: T.lo, hi: T.hi, max: T.max, slack: T.hi - T.lo });
-    ctx.button(`🪢 ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => { tightening = false; } });
+    ctx.button(`✊ ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => { tightening = false; } });
     ctx.progress(0);
   }
 

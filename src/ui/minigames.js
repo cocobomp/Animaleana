@@ -7,7 +7,8 @@
 // renvoie { update(dt), draw(g), down(p), move(p), up(p), key(code, pressed) }.
 // Le dessin se fait dans un espace virtuel de 400 × 360, agrandi pour remplir l'écran.
 
-import { h } from './dom.js';
+import { h, reducedMotion } from './dom.js';
+import { fixEmoji } from './emojiFallback.js'; // 🪙 → 💰 sur les vieux Android
 import { t } from '../i18n.js';
 import { SPECIES } from '../sim/species.js';
 import { EMOJI_FONT, TEXT_FONT, coatColors, makeRng, clamp } from './minigames/draw.js';
@@ -57,12 +58,12 @@ const GAMES = {
 };
 
 const ICONS = {
-  feed: '🍽️', water: '💧', brush: '🪮', wash: '🫧', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚',
+  feed: '🍽️', water: '💧', brush: '🧽', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚',
   treat: '🍪', play: '⚽', lunge: '🌀', liberty: '💛', shear: '🧶', milk: '🥛',
   braid: '🎀', shine: '✨', bow: '🎀', fluff: '🧶', // concours de beauté
   saddle: '🏇',
   deworm: '🪱',
-  bridle: '🪢',
+  bridle: '🐴',
 };
 
 /** Ajoute un mini-jeu (ex. séances d'éducation canine, src/ui/minigames/dogTraining.js). */
@@ -100,17 +101,32 @@ function drawWaiting(g, view, time, emoji = '🐴') {
   g.globalAlpha = 1;
 }
 
+/** Moins d'animations (prefers-reduced-motion) : des effets lents et peu nombreux, qui s'effacent en fondu. */
+const CALM_SPEED = 40; // px/s au plus
+const CALM_BURST = 3; // particules au plus dans une gerbe
+
 /** Effets : emoji qui s'envolent, petits textes, poussières… */
 class Fx {
-  constructor() { this.list = []; }
+  constructor({ calm = false } = {}) {
+    this.list = [];
+    this.calm = calm;
+  }
 
   add(p) {
-    this.list.push({ vx: 0, vy: 0, grav: 0, life: 1, size: 22, spin: 0, rot: 0, fade: true, ...p, age: 0 });
+    const fx = { vx: 0, vy: 0, grav: 0, life: 1, size: 22, spin: 0, rot: 0, fade: true, ...p, age: 0 };
+    if (fx.emoji) fx.emoji = fixEmoji(fx.emoji);
+    if (fx.text) fx.text = fixEmoji(fx.text);
+    if (this.calm) {
+      const cap = (v) => Math.max(-CALM_SPEED, Math.min(CALM_SPEED, v));
+      Object.assign(fx, { vx: cap(fx.vx), vy: cap(fx.vy), grav: 0, spin: 0, fade: true });
+    }
+    this.list.push(fx);
     if (this.list.length > 300) this.list.shift();
   }
 
   /** Plusieurs emoji en éventail. */
   burst(x, y, ch, n = 6, opts = {}) {
+    if (this.calm) n = Math.min(n, CALM_BURST);
     for (let i = 0; i < n; i++) {
       const ang = -Math.PI / 2 + (Math.random() - 0.5) * (opts.spread ?? 2.4);
       const sp = (opts.speed ?? 120) * (0.6 + Math.random() * 0.6);
@@ -390,7 +406,8 @@ function openMinigame(ui, o) {
       H: MG_H,
       view,
       col: a ? coatColors(a) : null,
-      fx: new Fx(),
+      reducedMotion: reducedMotion(), // (moins d'animations : pas de secousse ni de gerbe qui s'envole, des fondus)
+      fx: new Fx({ calm: reducedMotion() }),
       rng: makeRng((o.seed ?? 1) + Date.now()),
       time: 0,
       done: false,

@@ -22,7 +22,7 @@ export function cargoName(id) {
   return t(`tool_${id}`);
 }
 
-const STEP_ICON = { breastBar: '🛡️', rearBar: '🚧', tie: '🪢' };
+const STEP_ICON = { breastBar: '🛡️', rearBar: '🚧', tie: '🐴' };
 
 // ------------------------------------------------------------ menu du véhicule
 

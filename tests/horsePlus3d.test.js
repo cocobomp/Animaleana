@@ -130,7 +130,7 @@ describe('seller en 3D, chaque gabarit', () => {
       expect(ge.girthEnds.near.y, 'son bout est plus haut que le ventre').toBeGreaterThan(ge.girthEnds.low.y + sc.model.dims.R * 0.6);
       expect(Math.abs(ge.girthEnds.low.x), 'dessous, elle passe au milieu du ventre').toBeLessThan(0.06);
       // la sangle : on serre, il gonfle le ventre, on resserre dans le vert
-      const hold = btn(ctx, /🪢/);
+      const hold = btn(ctx, /✊/);
       hold.opts.onDown();
       while (game.peek().tension < 0.6) run(ctx, game, sc, 0.1);
       hold.opts.onUp();
@@ -203,7 +203,7 @@ describe('brider en 3D, chaque gabarit', () => {
       }
       run(ctx, game, sc, 1.2);
       expect(game.peek().step).toBe('throat');
-      const hold = btn(ctx, /🪢/);
+      const hold = btn(ctx, /✊/);
       hold.opts.onDown();
       while (game.peek().throat < 0.66) run(ctx, game, sc, 0.05);
       hold.opts.onUp();

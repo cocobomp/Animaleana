@@ -5,7 +5,7 @@ import { spend } from './profile.js';
 import { SPECIES, SPECIES_IDS, anyAvailable } from './species.js';
 
 export const TOOLS = {
-  brush: { emoji: '🪮', price: 10, actions: ['brush'] },
+  brush: { emoji: '🧽', price: 10, actions: ['brush'] },
   pitchfork: { emoji: '🧹', price: 15, actions: ['clean'] },
   ball: { emoji: '⚽', price: 5, actions: ['play'] },
   shampoo: { emoji: '🧴', price: 15, actions: ['wash'] },

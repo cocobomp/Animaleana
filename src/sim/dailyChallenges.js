@@ -25,7 +25,7 @@ import { seeded } from './rng.js';
 export const FARM_CHALLENGES = [
   { id: 'water3', icon: '💧', stat: 'water', n: 3, ready: (s) => (s.water ?? 0) >= 1, when: (c) => !!c.can?.has('water') },
   { id: 'feed2', icon: '🍽️', stat: 'feed', n: 2, ready: (s) => (s.feed ?? 0) >= 1, when: (c) => !!c.can?.has('feed') },
-  { id: 'brush2', icon: '🪮', stat: 'brush', n: 2, ready: (s) => (s.brush ?? 0) >= 1, when: (c) => !!c.can?.has('brush') },
+  { id: 'brush2', icon: '🧽', stat: 'brush', n: 2, ready: (s) => (s.brush ?? 0) >= 1, when: (c) => !!c.can?.has('brush') },
   { id: 'pet3', icon: '❤️', stat: 'pet', n: 3, ready: (s) => (s.pet ?? 0) >= 1, when: (c) => !!c.can?.has('pet') },
   // (5 soins : au moins 2 de tes animaux ici, pour ne pas tout faire au même)
   { id: 'care5', icon: '🧺', stat: 'cares', n: 5, ready: () => true, when: (c) => (c.mine ?? 0) >= 2 && !!c.can?.size },

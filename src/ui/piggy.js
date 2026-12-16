@@ -11,7 +11,7 @@
 //   Moins d'animations : le mot seul, sur place. Bac à sable : le mot, sans pièces.
 // - Le bouton « 🎯 Mon objectif » des boutiques (sellerie, outils, animalerie) et la carte de la tirelire.
 
-import { h } from './dom.js';
+import { h, reducedMotion } from './dom.js';
 import { t, L } from '../i18n.js';
 import { SPECIES } from '../sim/species.js';
 import { PLACES } from '../sim/places.js';
@@ -153,8 +153,7 @@ function watchTaps() {
   window.addEventListener('pointerdown', (e) => { lastTap = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { capture: true, passive: true });
 }
 
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const canAnimate = () => typeof Element !== 'undefined' && !!Element.prototype.animate && !reduced();
+const canAnimate = () => typeof Element !== 'undefined' && !!Element.prototype.animate && !reducedMotion();
 const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
 /** Combien de pièces dessiner pour un gain de n (3 à 8). */

@@ -51,7 +51,7 @@ function bitAndEars(g, ctx) {
   for (const e of g.peek().ears) tap(g, e);
   tick(g, ctx, 1.2);
 }
-/** Serrer la sous-gorge en gardant le doigt sur 🪢 pendant s secondes. */
+/** Serrer la sous-gorge en gardant le doigt sur ✊ pendant s secondes. */
 const tighten = (g, ctx, s) => {
   holdBtn(ctx).opts.onDown();
   tick(g, ctx, s);
@@ -147,7 +147,7 @@ describe('brider son cheval', () => {
     expect(holdBtn(ctx)).toBeUndefined();
   });
 
-  it('à la sous-gorge, ⏩ est retiré (pas caché) : ✅ et 🪢 Serrer restent sur une ligne', () => {
+  it('à la sous-gorge, ⏩ est retiré (pas caché) : ✅ et ✊ Serrer restent sur une ligne', () => {
     const ctx = fakeCtx(horse(), { quick: true });
     const g = br.bridleGame(ctx);
     bitAndEars(g, ctx);

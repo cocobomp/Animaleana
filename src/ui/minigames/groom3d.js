@@ -628,7 +628,7 @@ export function gfinish3dGame(ctx) {
         B.ribbonMat.color.setHex(ACC_COLORS[color] ?? ACC_COLORS.pink);
       }
       // à chaque pschitt, un tiers des tresses ; ce qu'on voit, c'est ce qu'on a choisi : 🎀 ruban, un ruban de la
-      // couleur choisie sur chaque tresse ; 🪢 nœud de queue, le nœud sur la queue (les tresses restent nues) ;
+      // couleur choisie sur chaque tresse ; 🐴 nœud de queue, le nœud sur la queue (les tresses restent nues) ;
       // rien, des tresses nues
       for (const k of B.knobs) {
         B.grow(k, k.sec < s.puffs, dt);

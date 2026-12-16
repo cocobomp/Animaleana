@@ -21,7 +21,7 @@ import { bar } from './dom.js';
 import { horseBoxItems } from './facilitiesPanel.js';
 import { activityRuns, openActivities } from './activities.js';
 import { isTrainingClient, nextProblem, canSession, PROBLEMS } from '../sim/dogTrainer.js'; // éducateur canin
-import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🫧 ce qu'il demande, en premier
+import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il demande, en premier
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
 const careLabel = (a, x) => (x === 'clean' || (x === 'brush' && a.species === 'horse') ? t(`act_${a.species}_${x}`) : t(`act_${x}`));
@@ -162,7 +162,7 @@ export function openAnimalActions(ui, a) {
   const g = ui.game;
   const sp = SPECIES[a.species];
   const icons = {
-    feed: '🍖', water: '💧', brush: '🪮', wash: '🫧', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚', treat: '🍪', play: '⚽', lunge: '🌀', liberty: '💛',
+    feed: '🍖', water: '💧', brush: '🧽', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚', treat: '🍪', play: '⚽', lunge: '🌀', liberty: '💛',
   };
   if (a.species === 'horse') icons.feed = '🌾'; // (le foin, comme sa bulle)
   const main = ['feed', 'water', 'pet', 'brush', 'play', 'wash', 'clean', 'treat'].filter((x) => sp.actions.includes(x));
@@ -197,7 +197,7 @@ export function openAnimalActions(ui, a) {
       });
     }
     // Sans selle, mais une selle libre à la sellerie : « Seller et monter » (le mini-jeu, puis en selle) ; pas pour un
-    // poulain trop jeune pour être monté (ni « 🪢 Seller » : sa selle restait au pré).
+    // poulain trop jeune pour être monté (ni « 🐴 Seller » : sa selle restait au pré).
     const saddled = !!a.gear?.saddle;
     const canSaddle = sp.rideable && !saddled && canRide(a).reason !== 'tooYoung' && !!freeSaddle(g.profile, a, { home: g.isHome });
     if (sp.rideable) {
@@ -228,7 +228,7 @@ export function openAnimalActions(ui, a) {
     }
     // Seller sans monter (pour un concours, une balade plus tard…), ou desseller après la balade.
     if (canSaddle) {
-      items.push({ icon: '🪢', label: t('act_saddle'), run: () => { ui.closePanel(); ui.saddleWithGame(a, false); } });
+      items.push({ icon: '🐴', label: t('act_saddle'), run: () => { ui.closePanel(); ui.saddleWithGame(a, false); } });
     } else if (sp.rideable && saddled && g.player.mount?.data !== a) {
       items.push({ act: 'unsaddle', icon: '🧰', label: t('act_unsaddle'), effect: ta('unsaddleHint', a), run: () => { g.unsaddle(a); ui.closePanel(); } });
     }
@@ -290,7 +290,7 @@ export function openAnimalActions(ui, a) {
       });
     }
     items.push({ icon: '📋', label: t('more'), free: true, run: () => ui.openAnimal(a) });
-    return wishFirst(items, WISH_ACTION[g.entities.get(a.id)?.wish?.id] ?? null); // (🫧 ce qu'il demande, cerclé d'or)
+    return wishFirst(items, WISH_ACTION[g.entities.get(a.id)?.wish?.id] ?? null); // (🧼 ce qu'il demande, cerclé d'or)
   }, () => h('div', { class: 'bars compact' },
     bar(t('happiness'), happiness(a), 'big'),
     NEEDS.map((n) => bar(`${needIcon(n, a)} ${t(`need_${n}`)}`, a.needs[n]))), true);

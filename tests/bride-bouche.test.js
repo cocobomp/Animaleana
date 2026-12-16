@@ -178,7 +178,7 @@ describe('brider : les vrais bouts des oreilles ne touchent jamais le haut de l\
         run(ctx, game, sc, 1, 1 / 30, watch('oreilles'));
         game.down(game.peek().ears[1]);
         run(ctx, game, sc, 3, 1 / 30, watch('sous-gorge'));
-        const hold = ctx.buttons.find((b) => /🪢/.test(b.text));
+        const hold = ctx.buttons.find((b) => /✊/.test(b.text));
         hold.opts.onDown();
         while (game.peek().throat < 0.67) run(ctx, game, sc, 0.05, 1 / 30, watch('sous-gorge'));
         hold.opts.onUp();

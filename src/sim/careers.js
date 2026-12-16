@@ -67,7 +67,7 @@ export const CAREERS = {
     actions: [
       { id: 'welcome', emoji: '👋', where: 'visitor' },
       { id: 'feed', emoji: '🍖', where: 'animal' },
-      { id: 'clean', emoji: '🫧', where: 'animal' },
+      { id: 'clean', emoji: '🧼', where: 'animal' },
       { id: 'play', emoji: '⚽', where: 'animal' },
       { id: 'return', emoji: '🎁', where: 'visitor' },
     ],
@@ -167,9 +167,9 @@ export const CAREERS = {
     ranks: [0, 300, 900],
     actions: [
       { id: 'welcome', emoji: '👋', where: 'salon' },
-      { id: 'bath', emoji: '🫧', where: 'salon' },
+      { id: 'bath', emoji: '🧼', where: 'salon' },
       { id: 'dry', emoji: '💨', where: 'salon' },
-      { id: 'brush', emoji: '🪮', where: 'salon' },
+      { id: 'brush', emoji: '🧽', where: 'salon' },
       { id: 'cut', emoji: '✂️', where: 'salon' },
       { id: 'nails', emoji: '💅', where: 'salon' },
       { id: 'finish', emoji: '🎀', where: 'salon' },

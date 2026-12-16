@@ -32,8 +32,8 @@ export const BOW_PATTERNS = ['plain', 'dots', 'stripes'];
  * existant (mini-jeu des soins) ou d'un nouveau mini-jeu de beauté, et son icône.
  */
 export const PREP_ITEMS = {
-  wash: { icon: '🫧', hours: 24, care: true },
-  brush: { icon: '🪮', hours: 24, care: true },
+  wash: { icon: '🧼', hours: 24, care: true },
+  brush: { icon: '🧽', hours: 24, care: true },
   nails: { icon: '✂️', hours: 72, care: true },
   shoe: { icon: '🔨', hours: 72, care: true },
   braid: { icon: '🎀', hours: 48, game: true, color: true },

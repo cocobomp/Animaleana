@@ -48,8 +48,8 @@ export const FACT_CARDS = [
 
 /** Où chercher une carte manquante (l'icône du soin ; any : n'importe quel soin). */
 export const FACT_WHERE = {
-  water: '💧', feed: '🌾', brush: '🪮', wash: '🫧', shoe: '🔨', clean: '🧹', pet: '🤚', treat: '🍎', lunge: '🌀',
-  liberty: '💛', saddle: '🏇', bridle: '🪢', deworm: '🪱', any: '⭐',
+  water: '💧', feed: '🌾', brush: '🧽', wash: '🧼', shoe: '🔨', clean: '🧹', pet: '🤚', treat: '🍎', lunge: '🌀',
+  liberty: '💛', saddle: '🏇', bridle: '🐴', deworm: '🪱', any: '⭐',
 };
 
 /** Pièces gagnées à la 9e et à la 18e carte (en gestion). */

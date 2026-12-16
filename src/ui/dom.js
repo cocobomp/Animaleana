@@ -48,6 +48,12 @@ export const isPhone = () => window.innerWidth <= 640 || window.innerHeight <= 4
  */
 export const isDesk = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine) and (hover: hover)').matches;
 
+/**
+ * « Moins d'animations » demandé dans les réglages du système (prefers-reduced-motion) : plus de rebonds, de secousses
+ * ni de mouvements en boucle, des fondus à la place. Même règle que le bloc @media de src/style.css.
+ */
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function bar(label, value, kind = '') {
   const v = Math.round(value);
   const level = v >= 60 ? 'good' : v >= 30 ? 'mid' : 'low';

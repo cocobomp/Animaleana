@@ -23,8 +23,8 @@ export const RUMINANT_LOOK = {
 };
 
 /** Albédo (luminance linéaire) au-delà duquel une robe claire est comprimée, et pente au-delà. */
-const ALBEDO_KNEE = 0.58;
-const ALBEDO_SLOPE = 0.5;
+const ALBEDO_KNEE = 0.62;
+const ALBEDO_SLOPE = 0.55;
 
 /** Rugosité du mufle humide, des cornes et des onglons. */
 const ROUGH = { wet: 0.3, horn: 0.42, hoof: 0.5 };
@@ -97,7 +97,10 @@ roughnessFactor = mix(roughnessFactor, ruRough.z, ruHoof);`;
 // Après aomap_fragment : toute la lumière est réunie dans reflectedLight.
 const FRAG_LIGHT = /* glsl */ `
 {
-  float ruAo = mix(1.0, vRuAO.x * mix(0.55, 1.0, vRuAO.y), ruLook.z);
+  // (rapportée à une surface dégagée — dos, flanc : environ 0,9 et 0,85 — : seuls les creux et le dessous foncent, la
+  // robe ne s'assombrit pas toute par temps couvert)
+  vec2 ruOpen = clamp(vRuAO / vec2(0.9, 0.85), 0.0, 1.0);
+  float ruAo = mix(1.0, ruOpen.x * mix(0.6, 1.0, ruOpen.y), ruLook.z);
   reflectedLight.indirectDiffuse *= ruAo;
   reflectedLight.indirectSpecular *= ruAo * ruAo;
   // (reflet du ciel sur le poil : désaturé et retenu — le ciel n'est pas masqué par les ombres portées, un poil noir
@@ -106,7 +109,7 @@ const FRAG_LIGHT = /* glsl */ `
   vec3 ruSpec = reflectedLight.indirectSpecular;
   reflectedLight.indirectSpecular = mix(ruSpec, vec3(dot(ruSpec, vec3(0.2126, 0.7152, 0.0722))) * 0.75, ruFurK * 0.7);
   // (les creux restent un peu plus sombres même au soleil)
-  reflectedLight.directDiffuse *= mix(1.0, vRuAO.x, 0.45 * ruLook.z);
+  reflectedLight.directDiffuse *= mix(1.0, ruOpen.x, 0.45 * ruLook.z);
   vec3 ruV = normalize(vViewPosition);
   float ruFur = ruFurK;
   // Lumière enveloppante (cumulée lampe par lampe, ombres portées comprises : RU_DIRECT) : le terminateur s'adoucit
@@ -123,7 +126,7 @@ const FRAG_LIGHT = /* glsl */ `
   ruRimL = ruSky * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
 #endif
   ruRimL += ruBackAcc;
-  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * ruLook.x * mix(0.6, 1.0, vRuAO.y);
+  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * ruLook.x * mix(0.6, 1.0, ruOpen.y);
 }`;
 
 // Après chaque lampe directe (directLight : couleur déjà atténuée par son ombre portée) : part enveloppante en plus du

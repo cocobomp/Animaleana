@@ -26,13 +26,14 @@ Dans le jeu, `vertexOcclusion` (`ruminantLook.js`) le range dans l'attribut `ruO
 
 ## Modelé (`ruminantLook.js`)
 
-- **Occlusion** : assombrit la lumière du ciel (diffuse et reflets), un peu celle du soleil dans les creux.
+- **Occlusion** : rapportée à une surface dégagée (dos, flanc), elle assombrit la lumière du ciel (diffuse et
+  reflets) dans les creux et sous le corps, un peu celle du soleil dans les creux.
 - **Lumière enveloppante** : cumulée lampe par lampe dans `lights_fragment_begin`, après l'ombre portée (un taureau
   sous l'abri ne s'éclaire plus) ; plus forte pour la laine (`RUMINANT_LOOK`).
 - **Liseré** : bord teinté par la robe, ciel à demi désaturé, soleil en contre-jour (ombre comprise).
 - **Rugosité par région** : mufle et yeux humides (`ruWet`), cornes et onglons satinés, poil foncé un peu lustré
   (`ruGloss`) ; reflets du ciel désaturés sur le poil (ils ne sont pas masqués par les ombres).
-- **Robes très claires** : albédo comprimé au-delà de 0,58 (laine et poil blanc saturaient à midi) et teinte crème.
+- **Robes très claires** : albédo comprimé au-delà de 0,62 (laine et poil blanc saturaient à midi) et teinte crème.
 
 ## Poil et laine
 

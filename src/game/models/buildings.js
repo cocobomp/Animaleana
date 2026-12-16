@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal } from '../textures.js';
 import { MeshBatch } from './shapes.js';
+import { facadeMaterial } from './facade.js';
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -102,7 +103,7 @@ export const windowMaterials = [];
 
 function windowMat() {
   // Vitre : un peu métallique et très lisse, elle reflète le ciel (éclairage par l'environnement).
-  const m = mat(0x8fa6b8, 0.08, { emissive: 0xffc66b, emissiveIntensity: 0, metalness: 0.7, envMapIntensity: 1.3 });
+  const m = mat(0x2f3d48, 0.08, { emissive: 0xffc66b, emissiveIntensity: 0, metalness: 0.8, envMapIntensity: 1.0 });
   windowMaterials.push(m);
   return m;
 }
@@ -123,24 +124,33 @@ function sign(parent, text, pos, bg, emoji, width = 3.2) {
   return m;
 }
 
-/** Matériaux d'un bâtiment (partagés par toutes ses pièces). */
+// Toits : la photo de chaque sorte de couverture (les bardeaux prennent les ardoises).
+const ROOF_PHOTO = { slate: 'slate', tiles: 'tiles', shingle: 'slate' };
+
+/**
+ * Matériaux d'un bâtiment (partagés par toutes ses pièces) : photos des façades (facade.js) quand elles sont chargées,
+ * textures peintes par le code sinon.
+ */
 function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColor }) {
-  const wallSurf = wallTex === 'planks' ? surface('planks', planksTexture(), 1, 1, 0, 0.8) : surface('plaster', plasterTexture(), 1, 1, 0, 0.55);
+  const planks = wallTex === 'planks';
+  const wallSurf = planks ? surface('planks', planksTexture(), 1, 1, 0, 0.8) : surface('plaster', plasterTexture(), 1, 1, 0, 0.55);
+  const photo = (kind, color, opts) => facadeMaterial(kind, color, opts);
   const M = {
-    wall: mat(wall, 0.9, wallSurf),
-    stone: mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
+    wall: photo(planks ? 'siding' : 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
+    stone: photo('stone', 0xb3aa9b) ?? mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
     trim: mat(trimColor, 0.7),
-    roof: mat(roof, 0.8, surface(`roof-${roofTex}`, roofTexture(roofTex), 0.5, 0.5, Math.PI / 2, 0.8)),
+    roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: 0.75 })
+      ?? mat(roof, 0.8, surface(`roof-${roofTex}`, roofTexture(roofTex), 0.5, 0.5, Math.PI / 2, 0.8)),
     ridge: mat(new THREE.Color(roof).multiplyScalar(0.8).getHex(), 0.7),
     zinc: mat(0x8e969c, 0.45, { metalness: 0.55 }),
-    door: mat(doorColor, 0.6, surface('planks', planksTexture(), 0.5, 0.5, 0, 0.6)),
+    door: photo('planks', doorColor, { rotate: true, roughness: 0.6 }) ?? mat(doorColor, 0.6, surface('planks', planksTexture(), 0.5, 0.5, 0, 0.6)),
     brass: mat(0xd2ab4e, 0.3, { metalness: 0.85 }),
     iron: mat(0x2c2c30, 0.6, { metalness: 0.4 }),
     glass: windowMat(),
     lamp: lampMat(),
     dark: mat(0x1c1612, 0.95),
   };
-  if (shutters) M.shutter = mat(shutters, 0.75, surface('planks', planksTexture(), 0.3, 0.5, 0, 0.5));
+  if (shutters) M.shutter = photo('planks', shutters, { rotate: true, roughness: 0.7 }) ?? mat(shutters, 0.75, surface('planks', planksTexture(), 0.3, 0.5, 0, 0.5));
   return M;
 }
 
@@ -367,6 +377,11 @@ export const SAND_OFFSET = { polygonOffset: true, polygonOffsetFactor: -1, polyg
  * tout le monde marche (world.heightAt) — posé 3 à 5 cm plus haut, il cachait l'ombre de contact des chevaux, et
  * sabots et pieds s'y enfonçaient. Maille fine (1,25 m) : il suit le relief de près.
  */
+/** Sable des carrières : la photo du chemin (facade.js), sinon une couleur unie ; décalé en profondeur (SAND_OFFSET). */
+export function sandMaterial(color) {
+  return facadeMaterial('sand', color, { roughness: 1, relief: 0.35, ...SAND_OFFSET }) ?? mat(color, 1, SAND_OFFSET);
+}
+
 export function sandGeometry(w, d, ground = () => 0) {
   const geo = new THREE.PlaneGeometry(w, d, Math.ceil(w / 1.25), Math.ceil(d / 1.25)).rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
@@ -378,7 +393,7 @@ export function sandGeometry(w, d, ground = () => 0) {
 export function paddock(w, d, ground = () => 0) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const wood = mat(0xe9dfcf, 0.75, surface('planks', planksTexture(), 0.15, 0.6));
+  const wood = facadeMaterial('planks', 0xe9e2d4, { roughness: 0.7, relief: 0.5 }) ?? mat(0xe9dfcf, 0.75, surface('planks', planksTexture(), 0.15, 0.6));
   const gap = 3;
   // Poteaux tous les 2,5 m environ, toujours aux coins et de chaque côté de l'ouverture.
   const path = [[gap / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [-gap / 2, d / 2]];
@@ -409,7 +424,7 @@ export function paddock(w, d, ground = () => 0) {
     }
   }
   // Sable de carrière, piétiné (il épouse le terrain : voir sandGeometry).
-  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), mat(0xc4ae86, 1, SAND_OFFSET));
+  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xbba98c));
   sand.receiveShadow = true;
   g.add(sand);
   // Obstacle de saut (chandeliers et barres rayées), à côté du chemin de l'ouverture.

@@ -10,6 +10,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Pack | Auteur | Licence | Fichiers dans `public/models/` |
 | --- | --- | --- | --- |
 | Ultimate Nature Pack | [Quaternius](https://quaternius.com) | CC0 1.0 | `tree_*.glb`, `rock_*.glb`, `bush.glb` |
+| Stylized Nature MegaKit (version gratuite) : arbres, sapins, buissons, fleurs, fougères, rochers | [Quaternius](https://quaternius.com/packs/stylizednaturemegakit.html) | CC0 1.0 | `nature.glb` |
 | Cheval réaliste : modèle et textures (*Realtime Ranchers 3D model pack*) | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Cheval réaliste : squelette (*Rigged horse*) | [ChadM](https://opengameart.org/content/rigged-horse), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Chiens moyens et grands : *Animated Dog Shiba Inu* | [quander](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb` |
@@ -217,6 +218,8 @@ dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) son
 | --- | --- | --- | --- |
 | Herbe des scènes de soin dehors : *Grass 004* | [ambientCG](https://ambientcg.com/view?id=Grass004) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `grass004-color.webp`, `grass004-normal.webp` |
 | Cuir des selles, des filets et des licols en cuir : *Leather 037* | [ambientCG](https://ambientcg.com/view?id=Leather037) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `leather037-nr.webp` |
+| Sol de la ferme : herbe *Grass 004*, chemin *Ground 079 S*, gravier *Gravel 022*, neige *Snow 006*, feuilles mortes *Scattered Leaves 009* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `ground-*.webp` |
+| Murs et toits des bâtiments : enduit *Plaster 003*, tuiles *Roofing Tiles 014 A*, ardoises *Roofing Tiles 013 A*, bardage *Wood Siding 008*, planches *Planks 037 A*, moellons *Bricks 089*, pavés *Paving Stones 070* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `bld-*.webp` |
 
 Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
 converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe
@@ -225,6 +228,10 @@ peinte par le code reste.
 *Leather 037* : version 1K JPG ; la normale (convention OpenGL, rouge et vert) et la rugosité (bleu) réunies dans une
 seule image de 512 px en WebP (sharp). Posée en projection triplanaire sur les pièces de sellerie
 (`src/game/models/tackSurface.js`) ; si elle manque, le petit grain peint par le code reste.
+Sol, murs et toits de la ferme : versions 1K JPG, préparées par `tools/decor/textures.mjs` (voir
+`tools/decor/LISEZMOI.md`) : occlusion ambiante multipliée dans la couleur, hauteur rangée dans l'alpha des couleurs du
+sol, reliefs (convention OpenGL) rangés par paires, 256 à 512 px, WebP. Chargés par `src/game/textureAssets.js` avant la
+construction de la ferme ; s'ils manquent, le sol et les murs peints par le code restent.
 
 ## Page « Choisis ton chat et ton lapin » (`chats-lapins.html`, hors du jeu)
 

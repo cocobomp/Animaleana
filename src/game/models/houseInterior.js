@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { mat, add, WallKit, gableRoof, gables, plankTexture, tileTexture, texturedMat, plateTexture } from './interiorKit.js';
-import { windowMaterials } from './buildings.js';
+import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 
 export const HOUSE_W = 10;
 export const HOUSE_D = 7;
@@ -41,7 +41,9 @@ export function houseModel(label) {
   add(g, new THREE.BoxGeometry(6.5, 0.02, 4), texturedMat(plankTexture('#c39663', false, 'parquet2'), 3.5, 2), [1.75, 0.13, 1.5], null, false);
   add(g, new THREE.BoxGeometry(6.5, 0.02, 3), texturedMat(tileTexture('#e8e3d6', '#c8d4dc', 4), 3, 1.5), [1.75, 0.13, -2], null, false);
 
-  const wallMat = mat(0xefe4cf, 0.9);
+  // Façade (exteriorKit.js) : enduit crème, soubassement en moellons, ardoises, volets bleu-vert.
+  const K = facadeKit({ wall: 0xf3e7d3, shutter: 0x4f8796, door: 0x7a4a2c, roof: 0x5d6670, roofKind: 'slate' });
+  const wallMat = K.wall;
   const innerMat = mat(0xf6efe0, 0.9);
   kit.segment('x', -D / 2, -W / 2, W / 2, wallMat);
   kit.segment('z', -W / 2, -D / 2, D / 2, wallMat);
@@ -49,43 +51,56 @@ export function houseModel(label) {
   kit.withGaps('x', D / 2, -W / 2, W / 2, [[0, 1.6, 2.2]], wallMat);
   kit.withGaps('z', -1.5, -D / 2, D / 2, [[1.25, 1.3, 2.1]], innerMat, { thick: 0.14 });
   kit.withGaps('x', -0.5, -1.5, W / 2, [[2.65, 1.3, 2.1]], innerMat, { thick: 0.14 });
-  // Bande de pierre en bas des murs.
-  const stone = mat(0x9a948c, 0.95);
+  // Soubassement en moellons en bas des murs, et chaînages d'angle en pierre.
+  const stone = K.stone;
   for (const [w, d, x, z] of [[W + 0.24, 0.24, 0, -D / 2], [0.24, D, -W / 2, 0], [0.24, D, W / 2, 0], [W / 2 - 0.8, 0.24, -(W / 4 + 0.4), D / 2], [W / 2 - 0.8, 0.24, W / 4 + 0.4, D / 2]]) {
-    add(lower, new THREE.BoxGeometry(w, 0.4, d), stone, [x, 0.2, z]);
+    add(lower, new THREE.BoxGeometry(w, 0.55, d), stone, [x, 0.27, z]);
+  }
+  for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
+    add(lower, new THREE.BoxGeometry(0.34, CUT - 0.55, 0.34), stone, [x, 0.55 + (CUT - 0.55) / 2, z]);
+    add(upper, new THREE.BoxGeometry(0.34, H - CUT, 0.34), stone, [x, CUT + (H - CUT) / 2, z]);
   }
 
   // Porte d'entrée (pivote), perron, panneau.
   const doorHinge = new THREE.Group();
   doorHinge.position.set(-0.8, 0, D / 2);
   g.add(doorHinge);
-  add(doorHinge, new THREE.BoxGeometry(1.56, 2.1, 0.07), mat(0x6a4126, 0.6), [0.78, 1.18, 0]);
+  add(doorHinge, new THREE.BoxGeometry(1.56, 2.1, 0.07), K.door, [0.78, 1.18, 0]);
+  for (const y of [0.55, 1.75]) add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), K.iron, [0.78, y, 0.05], null, false);
   add(doorHinge, new THREE.SphereGeometry(0.05, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.15, 0.06]);
-  add(g, new THREE.BoxGeometry(2.4, 0.25, 1.2), mat(0x9a948c), [0, 0.12, D / 2 + 0.6]);
+  add(g, new THREE.BoxGeometry(2.4, 0.25, 1.2), K.sill, [0, 0.12, D / 2 + 0.6]);
+  // Encadrement de la porte, avant-toit et lanterne.
+  add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [-0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
+  add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
+  doorCanopy(upper, K, { at: [0, 2.42, D / 2 + 0.05], w: 2.3 });
+  add(upper, new THREE.BoxGeometry(0.16, 0.24, 0.16), K.glass, [1.25, 2.0, D / 2 + 0.2], null, false);
+  add(upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [1.25, 2.14, D / 2 + 0.2], null, false);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: plateTexture(`🏠 ${label}`, '#5b4636', '#fff8e8'), roughness: 0.7 }));
   sign.position.set(0, 2.55, D / 2 + 0.12);
   upper.add(sign);
 
-  // Fenêtres (s'allument la nuit comme les autres bâtiments).
-  const glass = mat(0x9fc4d8, 0.2, { emissive: 0xffc66b, emissiveIntensity: 0 });
-  windowMaterials.push(glass);
-  const frame = mat(0xf2ede4, 0.6);
-  const win = (x, z, alongX) => {
-    add(upper, new THREE.BoxGeometry(alongX ? 1.1 : 0.26, 1.0, alongX ? 0.26 : 1.1), frame, [x, 1.85, z]);
-    add(upper, new THREE.BoxGeometry(alongX ? 0.9 : 0.28, 0.8, alongX ? 0.28 : 0.9), glass, [x, 1.85, z]);
+  // Fenêtres (s'allument la nuit comme les autres bâtiments) : croisée, volets, jardinières devant.
+  const win = (x, z, alongX, flowers = false) => {
+    const dir = alongX ? Math.sign(z) : Math.sign(x);
+    const at = alongX ? [x, 1.85, z + dir * 0.11] : [x + dir * 0.11, 1.85, z];
+    windowUnit(upper, K, { at, dir, alongX, w: 0.95, h: 1.0, flowers });
   };
-  win(-3.25, D / 2, true);
-  win(3, D / 2, true);
+  win(-3.25, D / 2, true, true);
+  win(3, D / 2, true, true);
   win(2, -D / 2, true);
   win(-3.25, -D / 2, true);
   win(W / 2, 1.5, false);
   win(-W / 2, -1, false);
 
-  // Toit et cheminée.
+  // Toit d'ardoises (faîtage, rives blanches) et cheminée en pierre.
   const roof = new THREE.Group();
-  roof.add(gableRoof(W, D, 2.2, mat(0x5a5f66, 0.7), 0.5));
+  roof.add(gableRoof(W, D, 2.2, K.roof, 0.5));
   roof.add(gables(W, D, 2.2, wallMat));
-  add(roof, new THREE.BoxGeometry(0.8, 2, 0.8), mat(0x8c6f5a), [2.5, 1.6, -1]);
+  roofTrim(roof, K, { w: W, d: D, h: 2.2, overhang: 0.5 });
+  add(roof, new THREE.BoxGeometry(0.85, 2.1, 0.85), K.stone, [2.5, 1.65, -1]);
+  add(roof, new THREE.BoxGeometry(1.0, 0.12, 1.0), K.sill, [2.5, 2.74, -1]);
+  add(roof, new THREE.CylinderGeometry(0.11, 0.11, 0.3, 10), mat(0x8a5a40, 0.8), [2.35, 2.92, -0.9]);
+  add(roof, new THREE.CylinderGeometry(0.11, 0.11, 0.24, 10), mat(0x8a5a40, 0.8), [2.65, 2.9, -1.1]);
   roof.position.y = H;
   upper.add(roof);
 

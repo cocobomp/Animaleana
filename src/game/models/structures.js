@@ -10,7 +10,7 @@ import { MeshBatch } from './shapes.js';
 import { STRUCTURES } from '../../sim/construction.js';
 import { salonModel } from './salon.js'; // salon de toilettage (métier Toiletteur)
 import { coopModel } from './coop.js'; // 🐔 le poulailler
-import { sandGeometry, SAND_OFFSET } from './buildings.js'; // sable des carrières au ras du terrain
+import { sandGeometry, sandMaterial } from './buildings.js'; // sable des carrières au ras du terrain
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 const FLAT = () => 0;
@@ -309,7 +309,7 @@ function arenaModel(def, label, ground) {
   const { w, d } = def;
   fenceRect(g, w, d, def.gate, ground, 'white');
   // (sable au ras du terrain, maille fine et décalage de profondeur, comme le paddock : buildings.js)
-  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), mat(0xd2bb8e, 1, SAND_OFFSET));
+  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xcbb28b));
   sand.receiveShadow = true;
   g.add(sand);
   const red = mat(0xc8463c, 0.6);

@@ -9,6 +9,7 @@ import { sheepfold, kennel, hutch, wireFence } from './models/equipment.js';
 import { PEN, FIELD } from './AnimalEntity.js';
 import { enclosure, fenceColliders } from './nav.js';
 import * as B from './models/buildings.js';
+import { facadeMaterial } from './models/facade.js';
 import { t } from '../i18n.js';
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
 import { tackRoomPos, petHousePos, PETHOUSE_SIZE } from '../sim/facilities.js';
@@ -44,7 +45,7 @@ function woodFence(world, group, e, gate) {
   const { x: cx, z: cz } = e;
   const W = e.hw * 2;
   const D = e.hd * 2;
-  const wood = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 });
+  const wood = facadeMaterial('planks', 0xa07a52, { roughness: 0.85, relief: 0.6 }) ?? new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 });
   const sides = [
     { x: cx, z: cz - D / 2, len: W, alongX: true },
     { x: cx - W / 2, z: cz, len: D, alongX: false },

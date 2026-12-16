@@ -48,6 +48,9 @@ export const MODELS = {
   hen_real: 'hen.glb',
   rooster_real: 'rooster.glb',
   sparrow_real: 'sparrow.glb',
+  // Végétation et rochers de la ferme : une partie du « Stylized Nature MegaKit » de Quaternius (CC0), un nœud par modèle
+  // (tools/nature/pack.mjs, natureKit.js). S'il manque, les arbres de l'« Ultimate Nature Pack » ci-dessous restent.
+  nature: 'nature.glb',
   tree_common: 'tree_common.glb',
   tree_common2: 'tree_common2.glb',
   tree_birch: 'tree_birch.glb',

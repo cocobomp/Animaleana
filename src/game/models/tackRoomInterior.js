@@ -13,7 +13,8 @@
 
 import * as THREE from 'three';
 import { mat as kitMat, add, WallKit, gableRoof, gables, plankTexture, texturedMat, plateTexture } from './interiorKit.js';
-import { windowMaterials } from './buildings.js';
+import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
+import { facadeMaterial } from './facade.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tackModel, padModel, saddleModel, bakeMeshes, withLite } from './tackModels.js';
 import { buildAvatar, poseAvatar } from './avatarModel.js';
@@ -145,8 +146,10 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   floor.receiveShadow = true;
 
   // Murs : planches foncées dehors, doublage en bois clair dedans.
-  const outer = texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1.6);
-  const outerUp = texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1);
+  // Bardage et toit de tuiles comme l'écurie (photos : facade.js), sinon les planches peintes.
+  const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles' });
+  const outer = facadeMaterial('siding', 0x8a5232, { rotate: true }) ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1.6);
+  const outerUp = facadeMaterial('siding', 0x8a5232, { rotate: true }) ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1);
   const lining = texturedMat(plankTexture('#c8a072', true, 'tackIn'), 3, 1);
   const liningUp = texturedMat(plankTexture('#c8a072', true, 'tackIn'), 3, 0.8);
   kit.segment('z', -W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
@@ -163,7 +166,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
     add(lower, new THREE.BoxGeometry(W / 2 - 1.0, CUT, 0.02), lining, [s * (W / 4 + 0.5), CUT / 2, D / 2 - 0.11], null, false);
   }
   // Soubassement en pierre dehors, coins et encadrements blancs.
-  const stone = mat(0x9a948c, 0.95);
+  const stone = K.stone;
   for (const [w, d, x, z] of [[W + 0.24, 0.24, 0, -D / 2], [0.24, D, -W / 2, 0], [0.24, D, W / 2, 0], [W / 2 - 0.8, 0.24, -(W / 4 + 0.4), D / 2], [W / 2 - 0.8, 0.24, W / 4 + 0.4, D / 2]]) {
     add(lower, new THREE.BoxGeometry(w, 0.36, d), stone, [x, 0.18, z]);
   }
@@ -197,8 +200,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   for (const x of [-0.85, 0.85]) add(upper, new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), mat(0x2b2b2b, 0.5, { metalness: 0.5 }), [x, 2.79, signZ - 0.03]); // tiges
 
   // Fenêtres (s'allument la nuit), lanterne de la porte.
-  const glass = mat(0x9fc4d8, 0.2, { emissive: 0xffc66b, emissiveIntensity: 0 });
-  windowMaterials.push(glass);
+  const glass = glassMaterial();
   const win = (parent, x, y, z, alongX) => {
     add(parent, new THREE.BoxGeometry(alongX ? 1.0 : 0.26, 0.85, alongX ? 0.26 : 1.0), trim, [x, y, z]);
     add(parent, new THREE.BoxGeometry(alongX ? 0.82 : 0.28, 0.68, alongX ? 0.28 : 0.82), glass, [x, y, z]);
@@ -229,8 +231,9 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
 
   // Toit en bardeaux.
   const roof = new THREE.Group();
-  roof.add(gableRoof(W, D, 1.7, mat(0x4f3d33, 0.85), 0.5));
+  roof.add(gableRoof(W, D, 1.7, K.roof, 0.5));
   roof.add(gables(W, D, 1.7, outerUp));
+  roofTrim(roof, K, { w: W, d: D, h: 1.7, overhang: 0.5 });
   roof.position.y = H;
   upper.add(roof);
 

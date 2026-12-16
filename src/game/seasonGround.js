@@ -14,6 +14,7 @@ export function updateSeasonGround(game, hours) {
   if (game.world?.snowy) {
     game.snowCover = 0;
     gfx.snow.value = 0;
+    gfx.snowTop.value = 1;
     return;
   }
   const temperature = game.temperature;
@@ -25,4 +26,8 @@ export function updateSeasonGround(game, hours) {
 export function showSeasonGround(game, dt) {
   const want = game.interiors?.inside ? gfx.snow.value : groundWhite(game.snowCover ?? 0, game.frost ?? 0);
   gfx.snow.value += (want - gfx.snow.value) * Math.min(1, dt * SHOW_RATE);
+  gfx.snowTop.value = snowTopOf(game.world?.snowy, gfx.snow.value);
 }
+
+/** La neige sur le dessus des choses : toujours là dans un lieu enneigé, sinon celle du sol (elle fond pareil). */
+export const snowTopOf = (snowyPlace, groundSnow) => (snowyPlace ? 1 : groundSnow);

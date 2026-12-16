@@ -208,6 +208,19 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Relief et rugosité réunis dans une image WebP de 512 px.', en: 'Normal and roughness packed in one 512 px WebP image.' },
   },
   {
+    id: 'ground', file: 'textures/ground-*.webp, textures/bld-*.webp',
+    what: { fr: 'Sol, murs et toits de la ferme', en: 'Farm ground, walls and roofs' },
+    title: 'Grass 004, Ground 079 S, Gravel 022, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',
+    author: 'ambientCG (Lennart Demes)', url: 'https://ambientcg.com', license: CC0,
+    changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
+  },
+  {
+    id: 'naturekit', file: 'nature.glb',
+    what: { fr: 'Arbres, buissons, fleurs et rochers de la ferme', en: 'Farm trees, bushes, flowers and rocks' },
+    title: 'Stylized Nature MegaKit', author: 'Quaternius', url: 'https://quaternius.com/packs/stylizednaturemegakit.html', license: CC0,
+    changes: { fr: 'Écorce simplifiée, versions lointaines, feuillages teints par saison.', en: 'Simplified bark, distant versions, foliage tinted by season.' },
+  },
+  {
     id: 'nature', file: 'tree_*.glb, rock_*.glb, bush.glb',
     what: { fr: 'Arbres, rochers, buissons', en: 'Trees, rocks, bushes' },
     title: 'Ultimate Nature Pack', author: 'Quaternius', url: 'https://quaternius.com', license: CC0,

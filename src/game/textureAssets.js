@@ -7,6 +7,37 @@ import * as THREE from 'three';
 /** L'herbe des scènes de soin dehors : « Grass 004 » d'ambientCG (CC0), couleur et relief, 512 px. */
 export const GRASS_PHOTO = { color: 'grass004-color.webp', normal: 'grass004-normal.webp' };
 
+/**
+ * Sol de la ferme (ambientCG, CC0 ; tools/decor/textures.mjs) : couleurs (alpha = hauteur, pour mélanger par le relief)
+ * et deux paires de reliefs (RG = première matière, BA = seconde). mean : couleur moyenne (linéaire) de chaque image,
+ * pour en faire un « détail » qui garde la teinte de la saison.
+ */
+export const GROUND_TEX = {
+  grass: { file: 'ground-grass.webp', srgb: true, mean: [0.0984, 0.125, 0.0275] },
+  path: { file: 'ground-path.webp', srgb: true, mean: [0.3858, 0.269, 0.1469] },
+  gravel: { file: 'ground-gravel.webp', srgb: true, mean: [0.1474, 0.1387, 0.1149] },
+  snow: { file: 'ground-snow.webp', srgb: true, mean: [0.5585, 0.5681, 0.5703] },
+  leaves: { file: 'ground-leaves.webp', srgb: true, mean: [0.196, 0.1102, 0.034] },
+  normalA: { file: 'ground-normal-a.webp' }, // herbe (RG) + chemin (BA)
+  normalB: { file: 'ground-normal-b.webp' }, // gravier (RG) + neige (BA)
+};
+
+/**
+ * Murs et toits des bâtiments (ambientCG, CC0 ; tools/decor/textures.mjs) : couleur (AO comprise), relief et couleur
+ * moyenne (linéaire) de la photo : les façades la divisent par cette moyenne et prennent la couleur voulue (facade.js).
+ */
+export const BUILDING_TEX = {
+  plaster: { color: 'bld-plaster.webp', normal: 'bld-plaster-n.webp', mean: [0.6837, 0.6607, 0.6366] },
+  tiles: { color: 'bld-tiles.webp', normal: 'bld-tiles-n.webp', mean: [0.1886, 0.0746, 0.041] },
+  slate: { color: 'bld-slate.webp', normal: 'bld-slate-n.webp', mean: [0.035, 0.034, 0.0402] },
+  siding: { color: 'bld-siding.webp', normal: 'bld-siding-n.webp', mean: [0.0937, 0.0611, 0.0402] },
+  planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', mean: [0.0945, 0.0562, 0.0317] },
+  stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
+  cobble: { color: 'bld-cobble.webp', normal: null, mean: [0.2597, 0.2519, 0.2307] },
+  // (le sable des carrières : la photo du chemin, déjà chargée pour le sol)
+  sand: { color: 'ground-path.webp', normal: null, mean: [0.3858, 0.269, 0.1469] },
+};
+
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;
 const loaded = new Map(); // fichier -> texture prête (ou null : indisponible)
 const pending = new Map(); // fichier -> Promise
@@ -42,9 +73,26 @@ export function loadTexture(file, { srgb = false } = {}) {
   return p;
 }
 
-/** Pré-charge les textures photographiques (au démarrage du jeu). */
+/** Pré-charge les textures photographiques des scènes de soin (au démarrage du jeu). */
 export function preloadTextures() {
   return Promise.all([loadTexture(GRASS_PHOTO.color, { srgb: true }), loadTexture(GRASS_PHOTO.normal)]);
+}
+
+/** Pré-charge les textures du décor de la ferme (sol, murs, toits) : la ferme les attend avant d'être construite. */
+export function preloadWorldTextures() {
+  const ground = Object.values(GROUND_TEX).map((d) => loadTexture(d.file, { srgb: !!d.srgb }));
+  const walls = Object.values(BUILDING_TEX).flatMap((d) => [
+    loadTexture(d.color, { srgb: true }),
+    d.normal ? loadTexture(d.normal) : null,
+  ]);
+  return Promise.all([...ground, ...walls]);
+}
+
+/** Texture déjà chargée, partagée par tous les décors (synchrone ; null sinon) : jamais libérée. */
+export function sharedTexture(file) {
+  const tex = loaded.get(file) ?? null;
+  if (tex) tex.userData.shared = true;
+  return tex;
 }
 
 /**
@@ -53,5 +101,8 @@ export function preloadTextures() {
  */
 export function textureCopy(file) {
   const tex = loaded.get(file);
-  return tex ? tex.clone() : null;
+  if (!tex) return null;
+  const copy = tex.clone();
+  copy.userData = {}; // (la copie appartient au décor qui la demande : il la libère)
+  return copy;
 }

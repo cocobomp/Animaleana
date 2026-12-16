@@ -126,6 +126,7 @@ export class Structures {
     w.colliders.push(...cols);
     if (hasResidents(s.type)) w.structureHomes.set(s.id, homeZone(s));
     if (s.type === 'salon') w.interactables.push({ kind: 'salon', ...doorOf(s), structure: s.id }); // métier Toiletteur
+    if (s.type === 'coop') this.game.henHouse?.attach(s, group); // 🐔 ses poules, la porte de l'enclos
   }
 
   /**

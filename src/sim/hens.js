@@ -202,9 +202,12 @@ export function tickHens(st, now, rand = Math.random) {
 
 // ---------------------------------------------------------------- soins
 
+/** La mangeoire, l'abreuvoir ou la litière ('grain' | 'water' | 'litter') est-elle déjà pleine ? */
+export const isFull = (st, key) => st[key] >= FULL_ENOUGH;
+
 /** Donner du grain : un sac (gratuit en bac à sable). Renvoie { ok } ou { ok: false, reason: 'full' | 'money' }. */
 export function giveGrain(profile, st) {
-  if (st.grain >= FULL_ENOUGH) return { ok: false, reason: 'full' };
+  if (isFull(st, 'grain')) return { ok: false, reason: 'full' };
   if (!spend(profile, GRAIN_PRICE)) return { ok: false, reason: 'money' };
   st.grain = FULL;
   return { ok: true, cost: isSandbox(profile) ? 0 : GRAIN_PRICE };
@@ -212,14 +215,14 @@ export function giveGrain(profile, st) {
 
 /** Remplir l'abreuvoir (l'eau est gratuite). */
 export function fillWater(st) {
-  if (st.water >= FULL_ENOUGH) return { ok: false, reason: 'full' };
+  if (isFull(st, 'water')) return { ok: false, reason: 'full' };
   st.water = FULL;
   return { ok: true };
 }
 
 /** Changer la litière (de la paille propre). */
 export function cleanLitter(st) {
-  if (st.litter >= FULL_ENOUGH) return { ok: false, reason: 'full' };
+  if (isFull(st, 'litter')) return { ok: false, reason: 'full' };
   st.litter = FULL;
   return { ok: true };
 }

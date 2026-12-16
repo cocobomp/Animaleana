@@ -66,6 +66,7 @@ export const UNLOCKS = {
   arena: 7,
   newStable: 8,
   salon: 3, // salon de toilettage (métier Toiletteur, src/sim/groomer.js)
+  coop: 2, // 🐔 le poulailler (src/sim/hens.js)
   ranch: 10,
 };
 

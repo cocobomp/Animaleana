@@ -28,6 +28,8 @@ export const STRUCTURES = {
   newStable: { cat: 'building', emoji: '🐴', w: 16, d: 7, price: 1200, species: ['horse'], capacity: 4, comfort: 12, g: 'f' },
   // Salon de toilettage (métier Toiletteur ✂️, src/sim/groomer.js) : pas d'habitants, on y reçoit des clients.
   salon: { cat: 'building', emoji: '✂️', w: 6, d: 5, price: 350, species: [], capacity: 0, comfort: 0, g: 'm' },
+  // 🐔 Le poulailler (src/sim/hens.js) : un seul ; ses poules ne sont pas des animaux de la liste, elles vivent dans son enclos.
+  coop: { cat: 'building', emoji: '🐔', w: 6, d: 5, price: 250, species: [], capacity: 0, comfort: 0, g: 'm', unique: true },
   // Le ranch : une grange, un grand paddock et un abri, pour les chevaux et le bétail.
   ranch: { cat: 'ranch', emoji: '🤠', w: 30, d: 24, price: 2500, species: ['horse', ...LIVESTOCK], capacity: 12, comfort: 10, gate: 5, g: 'm' },
   // Décorations (sans animaux).
@@ -462,7 +464,9 @@ export function structureAtPoint(profile, place, x, z, margin = 0.3) {
 export function structureShown(profile, type) {
   const def = STRUCTURES[type];
   if (!def) return false;
-  return anyAvailable(profile, def.species) || (profile.structures ?? []).some((s) => s.type === type);
+  const owned = (profile.structures ?? []).some((s) => s.type === type);
+  if (def.unique && owned) return false; // (un seul poulailler : il n'est plus au catalogue une fois construit)
+  return anyAvailable(profile, def.species) || owned;
 }
 
 /** Peut-on acheter ce type ? (au catalogue, niveau et argent) */

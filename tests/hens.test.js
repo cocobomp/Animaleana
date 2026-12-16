@@ -257,3 +257,16 @@ describe('poules : sauvegarde', () => {
     expect(normalizeHens(null)).toEqual(defaultHens());
   });
 });
+
+describe('poulailler : la construction', () => {
+  it('un seul poulailler : construit, il quitte le catalogue', async () => {
+    const { build, canBuild, structureShown } = await import('../src/sim/construction.js');
+    const p = createProfile('A', 'sandbox');
+    p.xp = 10000;
+    expect(structureShown(p, 'coop')).toBe(true);
+    expect(canBuild(p, 'coop').ok).toBe(true);
+    expect(build(p, 'coop', 'maison', 30, 30).ok).toBe(true);
+    expect(structureShown(p, 'coop')).toBe(false);
+    expect(canBuild(p, 'coop').ok).toBe(false);
+  });
+});

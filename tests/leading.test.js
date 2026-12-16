@@ -1,0 +1,86 @@
+import { describe, it, expect } from 'vitest';
+import {
+  LEAD, canLeadInHand, leadSlot, slotPoint, leadSpeed, leadCap, ropePoints, isLedInHand,
+} from '../src/sim/leading.js';
+
+const horse = (gear = {}) => ({ species: 'horse', name: 'Tempête', sex: 'f', gear, bond: 0 });
+const HALTER = { halter: { item: 'halter', color: 'red' } };
+
+describe('mener un cheval au licol', () => {
+  it('il faut un licol (ou un filet) pour le mener en main', () => {
+    expect(canLeadInHand(horse(), { led: 0 })).toEqual({ ok: false, reason: 'needHalter' });
+    expect(canLeadInHand(horse(HALTER), { led: 0 }).ok).toBe(true);
+    expect(canLeadInHand(horse({ bridle: { item: 'bridle' } }), { led: 0 }).ok).toBe(true);
+    expect(canLeadInHand({ species: 'dog', gear: {} }, { led: 0 })).toEqual({ ok: false, reason: 'notHorse' });
+  });
+
+  it('à pied on mène un cheval, à cheval on peut en mener deux de plus', () => {
+    expect(canLeadInHand(horse(HALTER), { led: LEAD.maxOnFoot })).toEqual({ ok: false, reason: 'tooMany' });
+    expect(canLeadInHand(horse(HALTER), { led: 1, mounted: true }).ok).toBe(true);
+    expect(canLeadInHand(horse(HALTER), { led: LEAD.maxMounted, mounted: true })).toEqual({ ok: false, reason: 'tooManyMounted' });
+  });
+
+  it('un cheval qui suit avec son licol est mené en main (la corde se voit) ; sans licol, il suit en liberté', () => {
+    expect(isLedInHand({ ...horse(HALTER), following: true })).toBe(true);
+    expect(isLedInHand({ ...horse(), following: true })).toBe(false);
+    expect(isLedInHand({ ...horse(HALTER), following: false })).toBe(false);
+  });
+
+  it('à pied, le cheval marche à droite de l\'enfant, l\'épaule à sa hauteur', () => {
+    const s = leadSlot(0, { mounted: false });
+    expect(s.side).toBe(1);
+    // face à +z (cap 0), la droite de l'enfant est vers -x
+    const p = slotPoint({ x: 0, z: 0, heading: 0 }, s, { halfWidth: 0.35, halfLength: 1.1 });
+    expect(p.x).toBeLessThan(-0.6);
+    expect(p.z).toBeLessThan(0); // le centre du cheval est un peu derrière son épaule
+    expect(p.z).toBeGreaterThan(-1.1);
+  });
+
+  it('à cheval, le premier mené va à droite, le deuxième à gauche, un peu en arrière', () => {
+    const a = leadSlot(0, { mounted: true });
+    const b = leadSlot(1, { mounted: true });
+    expect(a.side).toBe(1);
+    expect(b.side).toBe(-1);
+    const size = { halfWidth: 0.35, halfLength: 1.1 };
+    const pa = slotPoint({ x: 0, z: 0, heading: Math.PI / 2 }, a, size); // face à +x : sa droite est vers +z
+    expect(pa.z).toBeGreaterThan(1);
+    const pb = slotPoint({ x: 0, z: 0, heading: Math.PI / 2 }, b, size);
+    expect(pb.z).toBeLessThan(-1);
+    expect(pa.x).toBeLessThan(0);
+  });
+
+  it('il s\'arrête quand on s\'arrête, et suit à notre allure', () => {
+    expect(leadSpeed(0, 0.1, 5)).toBe(0);
+    expect(leadSpeed(1.6, 0, 5)).toBeCloseTo(1.6);
+    // en retard : il rattrape (un peu plus vite), sans dépasser son galop
+    expect(leadSpeed(1.6, 2, 5)).toBeGreaterThan(1.6);
+    expect(leadSpeed(4.5, 10, 5)).toBe(5);
+    // on vient de s'arrêter mais il est encore à 1 m de sa place : il fait ses derniers pas
+    expect(leadSpeed(0, 1, 5)).toBeGreaterThan(0);
+    expect(leadSpeed(0, 1, 5)).toBeLessThan(1.5);
+  });
+
+  it('à pied avec un cheval en main, l\'enfant marche au pas du cheval, et trotte à côté de lui en courant', () => {
+    expect(leadCap(false)).toBe(LEAD.walkCap);
+    expect(leadCap(true)).toBe(LEAD.trotCap);
+    expect(LEAD.walkCap).toBeLessThan(LEAD.trotCap);
+  });
+});
+
+describe('la longe qui pend entre la main et le licol', () => {
+  const hand = { x: 0, y: 1, z: 0 };
+  it('relie la main au licol, en pendant au milieu', () => {
+    const pts = ropePoints(hand, { x: 1, y: 1, z: 0 }, 2, 9);
+    expect(pts).toHaveLength(9);
+    expect(pts[0]).toEqual(hand);
+    expect(pts[8]).toMatchObject({ x: 1, y: 1, z: 0 });
+    expect(pts[4].y).toBeLessThan(0.75); // corde lâche : elle pend
+  });
+
+  it('tendue quand le cheval est au bout de la longe, sans passer sous le sol', () => {
+    const tight = ropePoints(hand, { x: 2.5, y: 1, z: 0 }, 2, 9);
+    expect(tight[4].y).toBeCloseTo(1, 1);
+    const long = ropePoints({ x: 0, y: 0.3, z: 0 }, { x: 0.2, y: 0.3, z: 0 }, 3, 9);
+    for (const p of long) expect(p.y).toBeGreaterThanOrEqual(LEAD.ropeFloor);
+  });
+});

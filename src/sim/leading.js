@@ -1,0 +1,101 @@
+// Mener un cheval en main, au licol : à pied (un cheval à la fois, à droite de l'enfant, l'épaule à sa hauteur),
+// ou à cheval (un ou deux chevaux de plus, à côté du cheval monté). Le cheval mené suit l'allure de celui qui le
+// mène et s'arrête quand il s'arrête. Logique pure (pas de three.js) : la place de chaque cheval mené, sa
+// vitesse, et la forme de la longe qui pend entre la main et l'anneau du licol (src/game/Leading.js la dessine).
+
+import { wears } from './gear.js';
+
+export const LEAD = {
+  maxOnFoot: 1, // à pied : un cheval en main
+  maxMounted: 2, // à cheval : deux chevaux menés en plus de celui qu'on monte
+  stopSpeed: 0.15, // (m/s) celui qui mène va moins vite : il est arrêté
+  settle: 0.35, // (m) le cheval est à sa place : il ne bouge plus
+  catchUp: 0.9, // (m/s par mètre de retard) il rattrape sa place
+  lastSteps: 1.2, // (m/s) au plus, pour ses derniers pas quand on vient de s'arrêter
+  sideGap: 0.55, // (m) entre l'épaule de l'enfant et le flanc du cheval
+  mountGap: 0.5, // (m) entre deux chevaux côte à côte
+  shoulder: 0.45, // le centre du cheval est derrière son épaule (part de sa demi-longueur)
+  mountedBack: 0.35, // à cheval, les menés ont la tête au niveau de l'épaule du cheval monté
+  walkCap: 1.9, // (m/s) l'enfant qui mène au pas
+  trotCap: 3.8, // (m/s) l'enfant qui court : le cheval trotte à côté
+  ropeLen: 1.6, // (m) longueur de longe entre la main et l'anneau du licol
+  ropeFloor: 0.03, // (m) la longe traîne au sol au plus bas
+};
+
+/** Le cheval est-il mené en main (il suit, licol ou filet sur la tête) ? Sans licol, il suit en liberté. */
+export const isLedInHand = (a) => !!a?.following && a.species === 'horse' && (wears(a, 'halter') || wears(a, 'bridle'));
+
+/**
+ * Peut-on prendre ce cheval en main ? led : nombre de chevaux déjà menés ; mounted : on est à cheval.
+ * Renvoie { ok } ou { ok: false, reason: 'notHorse' | 'needHalter' | 'tooMany' | 'tooManyMounted' }.
+ */
+export function canLeadInHand(a, { led = 0, mounted = false } = {}) {
+  if (a?.species !== 'horse') return { ok: false, reason: 'notHorse' };
+  if (!wears(a, 'halter') && !wears(a, 'bridle')) return { ok: false, reason: 'needHalter' };
+  if (!mounted && led >= LEAD.maxOnFoot) return { ok: false, reason: 'tooMany' };
+  if (mounted && led >= LEAD.maxMounted) return { ok: false, reason: 'tooManyMounted' };
+  return { ok: true };
+}
+
+/** Place du i-ème cheval mené : side 1 à droite de celui qui mène, -1 à gauche ; mounted : à côté d'un cheval. */
+export function leadSlot(i, { mounted = false } = {}) {
+  const side = i % 2 === 0 ? 1 : -1;
+  return { side, mounted, rank: Math.floor(i / 2) };
+}
+
+/**
+ * Où doit être le centre du cheval mené. leader : { x, z, heading } (cap : avant = (sin, cos)) ;
+ * size : { halfWidth, halfLength } du cheval mené ; leaderSize : celle du cheval monté (à cheval).
+ */
+export function slotPoint(leader, slot, size, leaderSize = size) {
+  const fx = Math.sin(leader.heading);
+  const fz = Math.cos(leader.heading);
+  const rx = -fz; // droite = avant × haut
+  const rz = fx;
+  const out = slot.mounted
+    ? leaderSize.halfWidth + LEAD.mountGap + size.halfWidth
+    : LEAD.sideGap + size.halfWidth;
+  const back = size.halfLength * LEAD.shoulder + (slot.mounted ? leaderSize.halfLength * LEAD.mountedBack : 0)
+    + slot.rank * size.halfLength * 2;
+  return {
+    x: leader.x + rx * out * slot.side - fx * back,
+    z: leader.z + rz * out * slot.side - fz * back,
+  };
+}
+
+/**
+ * Vitesse du cheval mené : celle de celui qui le mène, plus de quoi rattraper son retard (gap, m), jamais plus
+ * que max (son galop). Arrêté : il fait ses derniers pas jusqu'à sa place, puis il s'arrête.
+ */
+export function leadSpeed(leaderSpeed, gap, max) {
+  if (leaderSpeed < LEAD.stopSpeed) {
+    if (gap < LEAD.settle) return 0;
+    return Math.min(LEAD.lastSteps, gap * LEAD.catchUp);
+  }
+  return Math.min(max, leaderSpeed + Math.max(0, gap - LEAD.settle) * LEAD.catchUp);
+}
+
+/** Vitesse de l'enfant qui mène un cheval à pied : au pas du cheval, ou au trot en courant. */
+export const leadCap = (running) => (running ? LEAD.trotCap : LEAD.walkCap);
+
+/**
+ * La longe : n points de la main (hand) à l'anneau du licol (ring), qui pend d'autant plus qu'elle est lâche
+ * (len : sa longueur). Points { x, y, z }. Flèche d'une corde de longueur L entre deux points à d : ≈ √(3d(L−d)/8),
+ * ou presque la moitié du mou quand les deux bouts sont proches. Jamais sous le sol.
+ */
+export function ropePoints(hand, ring, len, n) {
+  const d = Math.hypot(ring.x - hand.x, ring.y - hand.y, ring.z - hand.z);
+  const slack = Math.max(0, len - d);
+  const sag = Math.max(Math.sqrt((3 * d * slack) / 8), slack * 0.42);
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const y = hand.y + (ring.y - hand.y) * t - 4 * sag * t * (1 - t);
+    pts.push({
+      x: hand.x + (ring.x - hand.x) * t,
+      y: i === 0 || i === n - 1 ? hand.y + (ring.y - hand.y) * t : Math.max(LEAD.ropeFloor, y),
+      z: hand.z + (ring.z - hand.z) * t,
+    });
+  }
+  return pts;
+}

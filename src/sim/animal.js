@@ -499,6 +499,8 @@ export const RIDE_MIN = { hunger: 25, thirst: 25, health: 35 };
 export function canRide(a) {
   const sp = SPECIES[a.species];
   if (!sp.rideable) return { ok: false, reason: 'notRideable' };
+  // Poney miniature (Falabella, Mini-Shetland) : trop petit pour porter un enfant, même adulte.
+  if (getBreed(a.species, a.breed)?.noRide) return { ok: false, reason: 'tooSmall' };
   if (ageYears(a) < sp.rideYears) return { ok: false, reason: 'tooYoung' };
   if (a.sick) return { ok: false, reason: 'sick' };
   if (a.pregnant) return { ok: false, reason: 'pregnant' };

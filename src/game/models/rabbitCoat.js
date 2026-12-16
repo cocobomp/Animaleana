@@ -312,6 +312,14 @@ if (cOn > 0.5) {
   // velours du rex : grain serré et doux (effacé de loin)
   float fwC = length(fwidth(vCmpPos));
   if (cHair.x > 0.0) nc *= mix(1.0, 0.93 + 0.12 * cmpNoise(CMP_ROT * vCmpPos * 900.0), cHair.x * (1.0 - smoothstep(0.25, 0.9, fwC * 600.0)));
+  // brins du poil, de près seulement (soins) : traits fins couchés le long du corps (vers la queue), du haut en bas sur
+  // les pattes — la photo d'origine, vue de près, faisait un crépi gris tacheté
+  float nearS = (1.0 - smoothstep(0.0006, 0.002, fwC)) * (1.0 - vCmpPart.x) * (1.0 - cHair.x);
+  if (nearS > 0.0) {
+    vec3 sp = vCmpPos * mix(vec3(1500.0, 1500.0, 380.0), vec3(1500.0, 380.0, 1500.0), vCmpPart.w);
+    float st = cmpNoise(sp) * 0.6 + cmpNoise(sp * 2.1 + 7.0) * 0.4;
+    nc *= mix(1.0, 0.84 + 0.3 * st, nearS * 0.85);
+  }
   nc *= 1.0 - 0.35 * cWet;
   keep = clamp(keep, 0.0, 1.0);
   vec3 kc = c0;
@@ -468,6 +476,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v10-a2c' : 'rabbit-card-v10') : 'rabbit-coat-v6');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v11-a2c' : 'rabbit-card-v11') : 'rabbit-coat-v7');
   return mat;
 }

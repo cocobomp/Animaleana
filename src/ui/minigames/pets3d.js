@@ -25,6 +25,7 @@ import { kibbleBag, kibbleRain, pitcher, FOODS, own, treatFor } from '../../game
 import { aimHand } from '../../game/care/props.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { audio } from '../../game/audio.js';
+import { bodyCues, cueClock } from './horse3dKit.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /**
@@ -578,7 +579,7 @@ export function petPet3dGame(ctx) {
 
   return {
     peek: () => ({ fav: favKey, prog, value: prog, lo, hi, fast, touching: touchAge < 0.2, region: touch?.region ?? null }),
-    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled) end(); },
+    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled && !ctx.stopWaits?.()) end(); },
     down(p) {
       last = p;
       lastT = ctx.time;
@@ -784,8 +785,11 @@ export function petBrush3dGame(ctx) {
   let touchT = 9;
   let shine = 0;
   let saidHappy = false;
-  let lastRub = 0;
   const pinkTex = keep(softDot('240,140,165'));
+  // ---- les taches qui restent : un anneau doux collé au poil, au départ puis après un moment sans brosser
+  // (brun sombre sur un poil clair, blanc sur un poil foncé : il se voit toujours)
+  const cues = bodyCues(keep, sc, { color: coatLum > 0.3 ? 0x4a2e18 : 0xffffff, lift: 0.003, renderOrder: 45 });
+  const cueTime = cueClock();
   // ---- la brosse, sous le doigt, sur son poil
   const brush = petBrush(keep, Math.max(0.6, Math.min(1.25, S.len / 0.7)));
   brush.visible = false;
@@ -860,7 +864,6 @@ export function petBrush3dGame(ctx) {
       }
     }
     if (touched) {
-      lastRub = ctx.time;
       if (withHair) good += d;
       else bad += d;
       grace = GRACE_PX();
@@ -911,10 +914,12 @@ export function petBrush3dGame(ctx) {
       last = null;
       grace = 0;
     },
-    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) stop(); },
+    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) {
       touchT += dt;
       if (ctx.done || clean() >= 0.999) shine += dt;
+      const cueOn = sc.ready && !ctx.done && clean() < 0.999 && !ctx.pointer.down && cueTime.tick(clean(), ctx.time);
+      cues.update(dt, ctx.time, patches.filter((q) => q.dirt > 0).map((q) => ({ obj: q.mesh, r: q.r * 1.25 })), cueOn);
       const st = rule.state();
       // Lui : détendu et content quand on le brosse bien ; trop : oreilles en arrière.
       m.happy = st === 'high' ? 0 : ctx.pointer.down ? 0.9 : 0.45;
@@ -938,40 +943,6 @@ export function petBrush3dGame(ctx) {
     draw(g) {
       if (!sc.ready) return;
       const st = rule.state();
-      // Sens du poil (tant qu'il reste des taches) : des flèches ‹‹ sur son flanc
-      if (!ctx.done && clean() < 0.999) {
-        g.save();
-        g.globalAlpha = 0.5 + Math.sin(ctx.time * 3) * 0.15;
-        g.font = '900 22px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        // (blanches sur un poil foncé, brun sombre sur un poil clair : elles se voient toujours)
-        g.fillStyle = coatLum > 0.3 ? '#4a2e18' : '#ffffff';
-        g.strokeStyle = coatLum > 0.3 ? 'rgba(255,250,240,0.8)' : 'rgba(50,32,18,0.6)';
-        g.lineWidth = 3.5;
-        for (const k of [0.25, 0.5, 0.75]) {
-          const c = sc.project(L.withers.clone().lerp(L.croup, k).lerp(L.belly, 0.35).add(v3(0, 0, S.w * 0.5)));
-          g.strokeText('‹‹', c.x, c.y);
-          g.fillText('‹‹', c.x, c.y);
-        }
-        g.restore();
-      }
-      // Les taches qui restent : un cercle pointillé qui palpite, si l'on n'en a pas frotté depuis un moment
-      if (!ctx.done && clean() < 0.999 && ctx.time - lastRub > 3.5 && !ctx.pointer.down) {
-        g.save();
-        g.globalAlpha = 0.55 + Math.sin(ctx.time * 5) * 0.3;
-        g.strokeStyle = coatLum > 0.3 ? '#4a2e18' : '#ffffff';
-        g.lineWidth = 3;
-        g.setLineDash([6, 5]);
-        for (const q of patches) {
-          if (q.dirt <= 0) continue;
-          const c = proj(q);
-          g.beginPath();
-          g.arc(c.x, c.y, Math.max(14, c.r * 1.25), 0, Math.PI * 2);
-          g.stroke();
-        }
-        g.restore();
-      }
       if (clean() >= 0.999 && st !== 'high') {
         for (let i = 0; i < 4; i++) {
           const c = sc.project(L.body.clone().add(v3(Math.cos(shine * 2 + i * 1.6) * S.len * 0.25, Math.sin(shine * 3 + i) * S.h * 0.15, S.w * 0.5)));
@@ -985,12 +956,11 @@ export function petBrush3dGame(ctx) {
           g.restore();
         }
       }
-      const hx = sc.project(L.head).x;
-      rule.dial(g, value(), hx > 200 ? ctx.view.x0 + 46 : ctx.view.x1 - 46, ctx.view.y0 + 50);
     },
     destroy() {
       for (const q of patches) q.mesh.parent?.remove(q.mesh);
       for (const mk of marks) mk.parent?.remove(mk);
+      cues.dispose();
       sc.scene.remove(brush);
       keep.dispose();
     },

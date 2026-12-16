@@ -114,13 +114,111 @@ export function afterLife(sc, fn) {
   };
 }
 
-/** Une petite cible qui pulse (anneau blanc posé face à la caméra), là où toucher. */
-export function pulseRing(own, { color = 0xffffff, r = 0.035 } = {}) {
-  const mat = own(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, toneMapped: false }));
+/**
+ * Une petite cible qui pulse (anneau blanc posé face à la caméra), là où toucher. onBody : l'anneau est collé au
+ * corps (caché derrière lui comme le reste de la scène, sans scintiller contre le poil), voir bodyCues.
+ */
+export function pulseRing(own, { color = 0xffffff, r = 0.035, onBody = false, renderOrder = 20 } = {}) {
+  const mat = own(new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.8, depthTest: onBody, depthWrite: false, toneMapped: false,
+    side: onBody ? THREE.DoubleSide : THREE.FrontSide,
+    polygonOffset: onBody, polygonOffsetFactor: onBody ? -6 : 0, polygonOffsetUnits: onBody ? -6 : 0,
+  }));
   const ring = new THREE.Mesh(own(new THREE.RingGeometry(r * 0.78, r, 40)), mat);
-  ring.renderOrder = 20;
+  ring.renderOrder = renderOrder;
   ring.userData.baseOpacity = 0.8;
   return ring;
+}
+
+/** Repères « frotte ici » : une pulsation lente (s), montrés au départ puis après CUE_IDLE s sans avancer. */
+export const CUE_PULSE = 1.2;
+export const CUE_IDLE = 4;
+const CUE_FADE = 0.3;
+const _cueN = new THREE.Vector3();
+const _cueQ = new THREE.Quaternion();
+
+/** L'enfant a demandé moins d'animations (réglage du système). */
+export const prefersReducedMotion = () => typeof matchMedia === 'function' && !!matchMedia('(prefers-reduced-motion: reduce)')?.matches;
+
+/**
+ * Quand montrer les repères : au départ, tant que rien n'a avancé, puis seulement après CUE_IDLE s sans progrès.
+ * tick(value, time) renvoie true s'il faut les montrer ; reset(time) repart « au départ » (nouvelle étape).
+ */
+export function cueClock() {
+  let best = -Infinity;
+  let at = 0;
+  let started = false;
+  return {
+    tick(value, time) {
+      if (value > best + 1e-4) {
+        if (best > -Infinity) started = true;
+        best = value;
+        at = time;
+      }
+      return !started || time - at >= CUE_IDLE;
+    },
+    reset() {
+      best = -Infinity;
+      at = 0;
+      started = false;
+    },
+  };
+}
+
+/**
+ * Les repères 3D collés au corps (remplacent les « ‹‹ » et les cercles en pointillés dessinés à plat sur l'écran) :
+ * un anneau doux par cible, posé à plat sur le poil (dans le plan de la tache) ou face à la caméra (nœud des crins,
+ * manchon de boue), qui pulse lentement (CUE_PULSE, ease in-out) et apparaît / disparaît en fondu.
+ * update(dt, time, targets, show) : targets = [{ obj, r, face? }] (obj : la tache ou le nœud dans la scène ; r : son
+ * rayon, en m ; face : 'camera' pour un anneau face à nous). Sans mouvement si l'enfant a réduit les animations.
+ */
+export function bodyCues(own, sc, { color = 0xffffff, lift = 0.004, renderOrder = 45 } = {}) {
+  const pool = [];
+  const still = prefersReducedMotion();
+  let fade = 0;
+  const ringAt = (i) => {
+    if (!pool[i]) {
+      const ring = pulseRing(own, { color, r: 1, onBody: true, renderOrder });
+      ring.visible = false;
+      sc.scene.add(ring);
+      pool[i] = ring;
+    }
+    return pool[i];
+  };
+  return {
+    update(dt, time, targets, show) {
+      fade = Math.max(0, Math.min(1, fade + (show ? dt : -dt) / CUE_FADE));
+      const k = still ? 0.5 : 0.5 - 0.5 * Math.cos((time / CUE_PULSE) * Math.PI * 2);
+      const alpha = smooth(fade) * (0.45 + 0.4 * k);
+      const list = fade > 0 ? targets : [];
+      for (let i = 0; i < Math.max(pool.length, list.length); i++) {
+        const tg = list[i];
+        if (!tg) {
+          if (pool[i]) pool[i].visible = false;
+          continue;
+        }
+        const ring = ringAt(i);
+        tg.obj.updateWorldMatrix(true, false);
+        tg.obj.getWorldPosition(ring.position);
+        if (tg.face === 'camera') {
+          ring.quaternion.copy(sc.camera.quaternion);
+          ring.position.addScaledVector(_cueN.set(0, 0, 1).applyQuaternion(sc.camera.quaternion), tg.r * 0.5);
+        } else {
+          // (la tache est un plan tourné vers sa normale : +Z du plan, comme l'anneau)
+          tg.obj.getWorldQuaternion(_cueQ);
+          ring.quaternion.copy(_cueQ);
+          ring.position.addScaledVector(_cueN.set(0, 0, 1).applyQuaternion(_cueQ), lift);
+        }
+        ring.scale.setScalar(tg.r * (1.1 + 0.18 * k));
+        ring.material.opacity = alpha;
+        ring.visible = true;
+      }
+    },
+    dispose() {
+      for (const ring of pool) ring.parent?.remove(ring);
+      pool.length = 0;
+    },
+  };
 }
 
 /** L'anneau regarde la caméra et pulse. */

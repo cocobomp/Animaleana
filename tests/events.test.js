@@ -388,6 +388,31 @@ describe('événements spéciaux', () => {
     expect(p.stats.ribbons).toBe(1);
   });
 
+  it('fête du village : elle attend l\'enfant pendant une vraie heure de jeu, puis elle se termine', async () => {
+    const { FAIR_REAL_SECONDS } = await import('../src/sim/events.js');
+    const { GAME_MINUTES_PER_REAL_SECOND } = await import('../src/sim/time.js');
+    const p = createProfile('A', 'manage');
+    const dog = adult('dog');
+    const w = world(p, [dog], { hour: 10, clock: 10 * 60 });
+    const ev = startEvent(p, 'fair', w.ctx);
+    const deadline = ev.deadline;
+    // 50 minutes réelles de préparation, par pas de 10 s : la fête ne recule pas son heure de fin
+    const stepHours = (10 * GAME_MINUTES_PER_REAL_SECOND) / 60;
+    let clock = w.ctx.clock;
+    for (let s = 0; s < 50 * 60; s += 10) {
+      clock += stepHours * 60;
+      eventProgress(ev, { ...w.ctx, clock }, stepHours);
+      expect(eventOutcome(ev, { ...w.ctx, clock }, { complete: false })).toBeNull();
+    }
+    expect(ev.deadline).toBeGreaterThan(deadline);
+    // après l'heure réelle, le temps de la fête reprend et elle finit par se terminer
+    for (let s = 0; s < FAIR_REAL_SECONDS + 4 * 3600; s += 10) {
+      clock += stepHours * 60;
+      eventProgress(ev, { ...w.ctx, clock }, stepHours);
+    }
+    expect(eventOutcome(ev, { ...w.ctx, clock }, { complete: false })).toBe('fail');
+  });
+
   it('quitter le lieu annule l\'événement sans punition', () => {
     const p = createProfile('A');
     const dog = adult('dog');

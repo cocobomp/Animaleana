@@ -16,7 +16,7 @@ import { SPECIES, isOffered, speciesAvailable, anyAvailable, LIVESTOCK_IDS } fro
 import { lifeStage, createAnimal, namesInUse } from './animal.js';
 import { PLACES } from './places.js';
 import { wears, canLead, keepsWarm } from './gear.js';
-import { DAYS_PER_YEAR } from './time.js';
+import { DAYS_PER_YEAR, GAME_MINUTES_PER_REAL_SECOND } from './time.js';
 import { earn, addStat } from './profile.js';
 import { pick, uid } from './rng.js';
 
@@ -50,6 +50,9 @@ export function isWarm(a, ctx) {
 
 export const THIRST_OK = 75;
 export const FAIR_OK = 70;
+// La fête du village ne presse pas l'enfant : tant qu'il n'a pas gagné, son heure de fin recule avec le temps du jeu,
+// pendant une vraie heure de jeu (le temps de préparer, panser et mener son cheval au stand), puis elle reprend.
+export const FAIR_REAL_SECONDS = 3600;
 /** Bien propre et bien brossé : prêt pour le concours de la fête du village. */
 export const fairReady = (a) => a.needs.grooming >= FAIR_OK && a.needs.hygiene >= FAIR_OK;
 const BIRTH_NEAR_HOURS = 0.75;
@@ -328,6 +331,7 @@ export function eventProgress(ev, ctx, hours = 0) {
         complete: ev.data.near >= BIRTH_NEAR_HOURS || !target, missing: [],
       };
     case 'fair': {
+      if (!ev.data.won) holdFair(ev, hours);
       if (!ev.data.won && ctx.playerDist !== undefined && ctx.playerDist < 4) {
         const star = ctx.animals.find((a) => a.following && fairReady(a));
         if (star) {
@@ -387,6 +391,13 @@ export function nextStep(ev, ctx, progress = eventProgress(ev, ctx)) {
     default:
       return null;
   }
+}
+
+/** La fête attend l'enfant : son heure de fin recule d'autant que le temps de jeu passé, pendant FAIR_REAL_SECONDS. */
+function holdFair(ev, hours) {
+  if (!(hours > 0)) return;
+  ev.data.realSpent = (ev.data.realSpent ?? 0) + (hours * 60) / GAME_MINUTES_PER_REAL_SECOND;
+  if (ev.data.realSpent <= FAIR_REAL_SECONDS) ev.deadline += hours * 60;
 }
 
 /** L'événement est-il fini ? 'success' | 'fail' | null. */

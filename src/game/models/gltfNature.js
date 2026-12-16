@@ -2,7 +2,7 @@
 // posés en instances comme la version procédurale (nature.js). Même signature que forest()/rocks().
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfx } from '../gfx.js';
 import { getModel, hasModel } from '../assets.js';
 import { addWind, FOLIAGE } from './nature.js';
@@ -11,6 +11,18 @@ import { addWind, FOLIAGE } from './nature.js';
 const HEIGHT = { tree_common: 7, tree_common2: 8, tree_birch: 8.5, tree_pine: 8, rock_a: 1.1, rock_b: 0.9, rock_moss: 1.0, bush: 1.1 };
 const LEAF_NAMES = /green|leaf|leaves|needle/i;
 const cache = new Map();
+// Arbres et buissons : normales lissées au chargement (couronnes rondes au lieu de facettes délavées) ; les rochers
+// gardent leurs arêtes. Les sommets à moins de WELD_TOLERANCE (m) l'un de l'autre sont soudés avant le calcul.
+const SMOOTH_KEYS = /^(tree_|bush)/;
+const WELD_TOLERANCE = 1e-3;
+
+/** Soude les sommets confondus et recalcule des normales lissées (renvoie une nouvelle géométrie, indexée). */
+export function weldSmooth(geo) {
+  geo.deleteAttribute('normal');
+  const welded = mergeVertices(geo, WELD_TOLERANCE);
+  welded.computeVertexNormals();
+  return welded;
+}
 
 /**
  * Fusionne les maillages d'un GLB en deux géométries : feuillage et reste (tronc, pierre…),
@@ -48,10 +60,11 @@ function parts(key) {
     }
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(norm, o.matrixWorld));
     geo.clearGroups();
+    const shaped = SMOOTH_KEYS.test(key) ? weldSmooth(geo) : geo;
     // Un maillage multi-matériaux a déjà été séparé par primitive par GLTFLoader : un seul matériau ici.
     const m = mats[0];
     const dst = LEAF_NAMES.test(m.name) ? leaf : rest;
-    dst.geos.push(geo);
+    dst.geos.push(shaped);
     dst.mats.push(m);
   });
   const merge = (p) => (p.geos.length ? { geo: mergeGeometries(p.geos, true), mats: p.mats } : null);

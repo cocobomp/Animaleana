@@ -62,6 +62,13 @@ const STEP_SAMPLES = {
   hoof: { family: 'step-hoof', gain: 0.45, rate: 1 },
 };
 
+// Notes (Hz) des sons de l'interface, et harmoniques d'une petite cloche [multiple, niveau].
+const NOTE = {
+  C5: 523.25, E5: 659.25, G5: 783.99, A5: 880, B5: 987.77,
+  C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, D7: 2349.32,
+};
+const BELL_PARTIALS = [[1, 1], [2, 0.35], [3.01, 0.12]];
+
 // Bruits des corvées : famille, volume, vitesse, intervalle minimal (s) entre deux.
 const CHORES = {
   sweep: { family: 'broom', gain: 0.5, rate: 1, every: 0.45 },
@@ -555,6 +562,18 @@ export class Audio {
 
   // ---------------------------------------------------------------- interface
 
+  /**
+   * Petite cloche (son de carillon) : une fondamentale et deux harmoniques qui s'éteignent doucement, plus chaleureux
+   * qu'un bip. o : { t, gain, decay (s), pan }.
+   */
+  bell(dest, f, o = {}) {
+    const decay = o.decay ?? 0.3;
+    const gain = o.gain ?? 0.1;
+    for (const [mul, level] of BELL_PARTIALS) {
+      this.tone(dest, { f: f * mul, dur: decay * (mul === 1 ? 1 : 0.6), gain: gain * level, t: o.t, attack: 0.004, release: decay * 0.9, pan: o.pan });
+    }
+  }
+
   ui(kind = 'tap') {
     const c = this.ready();
     if (!c) return false;
@@ -563,23 +582,24 @@ export class Audio {
     const t = c.currentTime;
     const d = this.sfx;
     switch (kind) {
-      case 'ok':
-        this.tone(d, { f: 660, dur: 0.09, gain: 0.13, t });
-        this.tone(d, { f: 990, dur: 0.16, gain: 0.13, t: t + 0.09 });
+      case 'ok': // deux notes qui montent (sol, do)
+        this.bell(d, NOTE.G5, { t, gain: 0.11, decay: 0.18 });
+        this.bell(d, NOTE.C6, { t: t + 0.08, gain: 0.12, decay: 0.32 });
         break;
-      case 'cancel':
-        this.tone(d, { f: 520, curve: [[0.14, 360]], dur: 0.16, gain: 0.11, t });
+      case 'cancel': // deux notes douces qui descendent
+        this.tone(d, { type: 'triangle', f: NOTE.E5, dur: 0.12, gain: 0.08, t, attack: 0.005, release: 0.1 });
+        this.tone(d, { type: 'triangle', f: NOTE.C5, dur: 0.2, gain: 0.08, t: t + 0.09, attack: 0.005, release: 0.18 });
         break;
-      case 'coin':
-        this.tone(d, { type: 'triangle', f: 1320, dur: 0.08, gain: 0.11, t });
-        this.tone(d, { type: 'triangle', f: 1760, dur: 0.22, gain: 0.11, t: t + 0.08, release: 0.15 });
+      case 'coin': // la pièce : si puis mi, brillant
+        this.bell(d, NOTE.B5, { t, gain: 0.09, decay: 0.12 });
+        this.bell(d, NOTE.E6, { t: t + 0.07, gain: 0.1, decay: 0.42 });
         break;
-      case 'levelUp':
-        [523, 659, 784, 1047].forEach((f, i) => this.tone(d, { f, dur: i === 3 ? 0.45 : 0.13, gain: 0.13, t: t + i * 0.11, release: i === 3 ? 0.3 : 0.05 }));
-        this.tone(d, { type: 'triangle', f: 2093, dur: 0.4, gain: 0.04, t: t + 0.4, release: 0.3 });
+      case 'levelUp': // arpège de do majeur, puis l'accord qui scintille
+        [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f, i) => this.bell(d, f, { t: t + i * 0.1, gain: 0.1, decay: 0.3 }));
+        [NOTE.C6, NOTE.E6, NOTE.G6].forEach((f) => this.bell(d, f, { t: t + 0.42, gain: 0.06, decay: 0.9 }));
         break;
       case 'toast':
-        this.tone(d, { f: 880, curve: [[0.06, 1175]], dur: 0.08, gain: 0.05, t });
+        this.bell(d, NOTE.A5, { t, gain: 0.045, decay: 0.22 });
         break;
       case 'skip':
         this.burst(d, { t, dur: 0.4, gain: 0.12, attack: 0.1, filter: { type: 'bandpass', f: 500, q: 1.2, to: 2600 } });
@@ -589,8 +609,9 @@ export class Audio {
         this.tone(d, { type: 'triangle', f: 1500, dur: 0.04, gain: 0.08, t, attack: 0.003 });
         this.tone(d, { type: 'triangle', f: 1900, dur: 0.05, gain: 0.08, t: t + 0.07, attack: 0.003 });
         break;
-      default: // tap
-        this.tone(d, { type: 'triangle', f: 1700, curve: [[0.035, 1300]], dur: 0.045, gain: 0.09, t, attack: 0.003, release: 0.02 });
+      default: // tap : un petit « toc » de bois, court et discret
+        this.tone(d, { type: 'sine', f: 900, curve: [[0.04, 620]], dur: 0.05, gain: 0.1, t, attack: 0.002, release: 0.045 });
+        this.burst(d, { t, dur: 0.02, gain: 0.03, filter: { type: 'highpass', f: 3000 }, decay: 'exp' });
     }
     return true;
   }
@@ -601,9 +622,15 @@ export class Audio {
     if (!this.gate(`mg:${kind}`, kind === 'done' ? 1 : 0.3)) return false;
     const t = c.currentTime;
     const d = this.sfx;
-    if (kind === 'good') this.tone(d, { f: 880, curve: [[0.1, 1320]], dur: 0.13, gain: 0.1, t, release: 0.06 });
-    else if (kind === 'bad') this.tone(d, { type: 'triangle', f: 300, curve: [[0.16, 210]], dur: 0.18, gain: 0.1, t, filter: { type: 'lowpass', f: 900 } });
-    else [784, 988, 1319].forEach((f, i) => this.tone(d, { f, dur: i === 2 ? 0.4 : 0.12, gain: 0.12, t: t + i * 0.1, release: i === 2 ? 0.25 : 0.05 }));
+    if (kind === 'good') { // une étincelle : deux notes aiguës qui montent
+      this.bell(d, NOTE.E6, { t, gain: 0.07, decay: 0.12 });
+      this.bell(d, NOTE.G6, { t: t + 0.06, gain: 0.08, decay: 0.28 });
+    } else if (kind === 'bad') { // un « bonk » sourd, jamais méchant
+      this.tone(d, { type: 'triangle', f: 260, curve: [[0.16, 190]], dur: 0.18, gain: 0.09, t, attack: 0.004, release: 0.16, filter: { type: 'lowpass', f: 800 } });
+    } else { // bravo : arpège de sol majeur et un scintillement
+      [NOTE.G5, NOTE.B5, NOTE.D6, NOTE.G6].forEach((f, i) => this.bell(d, f, { t: t + i * 0.09, gain: 0.1, decay: i === 3 ? 0.7 : 0.25 }));
+      this.bell(d, NOTE.D7, { t: t + 0.4, gain: 0.03, decay: 0.6 });
+    }
     return true;
   }
 

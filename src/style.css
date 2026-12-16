@@ -68,6 +68,12 @@ button.small { min-height: 36px; padding: 6px 12px; font-size: 0.9em; }
 /* Au doigt, même les petits boutons font 44 px de haut (taille minimale d'une cible tactile). */
 @media (pointer: coarse) { button.small { min-height: 44px; } }
 button.big { width: 100%; min-height: 54px; font-size: 1.1em; margin-top: 14px; }
+/* Au doigt (téléphone, tablette) : des cibles faites pour les petits doigts. Les grands boutons d'action font
+   64 px de haut, les autres 48 px (au lieu de 44). */
+@media (pointer: coarse) {
+  button.big { min-height: 64px; }
+  button:not(.small):not(.icon):not(.hud-btn):not(.time-btn):not(.swatch-btn) { min-height: 48px; }
+}
 button.icon { width: 48px; padding: 0; }
 
 input[type='text'], input[type='search'] {

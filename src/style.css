@@ -2055,7 +2055,7 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-progress-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #3fae62, #8fd36a); transition: width 0.25s var(--ease-out); }
 /* Jauge « en direct » (ciseaux des griffes, nœud…) : pas de transition, elle suit le jeu sans retard. */
 .mg-progress-fill.live { transition: none; }
-/* L'outil (🪮, 🫧…) au bout du remplissage ; un petit bond écrasé quand il entre dans la zone verte. */
+/* L'outil (🧽, 🧼…) au bout du remplissage ; un petit bond écrasé quand il entre dans la zone verte. */
 .mg-progress-tool {
   position: absolute;
   top: 50%;

@@ -17,7 +17,7 @@ export const GRASS_TINT = { spring: 0xe8f4cf, summer: 0xdfe8cf, autumn: 0xe0d8ae
 // L'herbe photographiée (textureAssets.js) : une dalle de PHOTO_TILE m, plus sombre et plus olive que l'herbe peinte
 // (sa teinte l'éclaircit et la ravive : PHOTO_BOOST multiplie la couleur de la saison), et le relief de ses brins.
 const PHOTO_TILE = 2.4;
-const PHOTO_BOOST = new THREE.Color(1.3, 1.5, 1.3);
+export const PHOTO_BOOST = new THREE.Color(1.3, 1.5, 1.3);
 const PHOTO_RELIEF = 0.8;
 /** Couleurs du feuillage selon la saison (l'hiver : des arbres nus, quelques sapins). */
 export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a34, 0x5d8a3c, 0x46702f], autumn: [0xc8782c, 0xd8a03a, 0x9a4a28], winter: [0x2f5a3a, 0x355f40, 0x2a5236] };

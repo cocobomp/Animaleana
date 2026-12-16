@@ -770,10 +770,12 @@ export class Game {
       this.warming = null;
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
     };
+    // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
+    try { this.world.updateSky(this.hour, this.weather, this.player.position); } catch (err) { console.warn('[warmUp] ciel', err); }
     warmScene(this.renderer, this.scene, this.camera, {
       onProgress: (part) => cover.set(part),
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
-    }).finally(done);
+    }).catch((err) => console.warn('[warmUp] préparation interrompue', err)).finally(done);
   }
 
   /**

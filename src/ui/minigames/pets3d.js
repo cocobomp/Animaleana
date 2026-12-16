@@ -98,7 +98,7 @@ function pour3d(ctx, water) {
   const VIEW = v3(1, 0.62, 0.62).normalize();
   const camRight = new THREE.Vector3().crossVectors(VIEW.clone().negate(), v3(0, 1, 0)).normalize();
   const srcAt = bowlW().add(v3(0, D.r * 0.9 + 0.05 * size, 0)).addScaledVector(camRight, D.r * 0.15);
-  const lift = SRC.h * size * 0.92;
+  const lift = SRC.h * size * 0.96; // (tenu un peu plus haut : le bas du sac reste toujours au-dessus du bord de la gamelle)
   src.group.position.copy(srcAt).add(v3(0, lift, 0));
   src.group.rotation.y = Math.atan2(-camRight.z, camRight.x);
   src.setTilt(0.1);

@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { canvasTex, rng, softDot } from './textures.js';
 import { bag, barnWood, lumpy } from './barnProps.js';
-import { stoneTexture } from './outdoor.js';
+import { PHOTO_BOOST, stoneTexture } from './outdoor.js';
 import { sandTexture } from './roundPen.js';
 import { animalBox } from './extras.js';
 import { AWAY_LOOKS, WHITE_WINTER } from './setting.js';
@@ -356,7 +356,10 @@ export function dressAway(stage, decor, look, amb = null) {
     main.normalMap = null; // (pas le relief des brins d'herbe photographiés dans le sable : outdoor.js)
     main.color.set(G.sand);
     main.needsUpdate = true;
-  } else if (main && G.tint) main.color.set(G.tint);
+  } else if (main && G.tint) {
+    main.color.set(G.tint);
+    if (main.normalMap) main.color.multiply(PHOTO_BOOST); // (l'herbe photographiée : même éclat qu'à la maison)
+  }
   if (tuft && G.tuft) tuft.color.set(G.tuft);
   if (G.grass === false || G.flowers === false) {
     decor.group.traverse((o) => {

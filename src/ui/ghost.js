@@ -28,7 +28,13 @@ function inertCopy(el) {
 
 function removeWhenDone(node) {
   const done = () => node.remove();
-  node.addEventListener('animationend', done, { once: true });
+  // (seulement la fin de son propre fondu : celle d'un enfant cloné remonte aussi jusqu'ici)
+  const onEnd = (e) => {
+    if (e && e.target !== node) return;
+    node.removeEventListener?.('animationend', onEnd);
+    done();
+  };
+  node.addEventListener('animationend', onEnd);
   setTimeout(done, GHOST_SAFETY_MS);
 }
 

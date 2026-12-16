@@ -88,7 +88,7 @@ export const ACCESSORIES = {
   bow: { slot: 'neck', emoji: '🎗️', price: 15 },
   bandana: { slot: 'neck', emoji: '🧣', price: 20 },
   bell: { slot: 'neck', emoji: '🔔', price: 25 },
-  tailBow: { slot: 'tail', emoji: '🎀', price: 12 },
+  tailBow: { slot: 'tail', emoji: '🏵️', price: 12 },
 };
 export const ACC_SLOTS = ['head', 'neck', 'tail'];
 export const ACC_COLORS = {

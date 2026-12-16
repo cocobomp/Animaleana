@@ -297,7 +297,7 @@ function openMinigame(ui, o) {
     // Bande verte « juste ce qu'il faut » sur la jauge, avec son petit repère ✓ (cachée tant
     // que le jeu n'appelle pas ctx.zone).
     const zoneEl = h('div', { class: 'mg-progress-zone', hidden: true, 'aria-hidden': 'true' }, h('span', { class: 'mg-progress-zone-mark' }, '✓'));
-    // L'outil du jeu (🪮, 🫧…) avance sur la jauge, au bout du remplissage : la seule jauge à regarder.
+    // L'outil du jeu (🧽, 🧼…) avance sur la jauge, au bout du remplissage : la seule jauge à regarder.
     const toolEl = h('span', { class: 'mg-progress-tool', 'aria-hidden': 'true' }, o.icon ?? '⭐');
     const progressEl = h('div', { class: 'mg-progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fillEl, zoneEl, toolEl, h('span', { class: 'mg-progress-goal' }, '🏁'));
     const canvas = h('canvas', { class: 'mg-canvas' });
@@ -383,8 +383,10 @@ function openMinigame(ui, o) {
       const waits = stopWaits(progress, zoneRange);
       for (const b of stopBtns) {
         if (b.mgLocked === waits) continue;
+        if (waits && b.mgOpened) continue; // (une fois ouvert, il le reste : pas de clignotement si la jauge redescend)
         const opened = b.mgLocked === true && !waits;
         b.mgLocked = waits;
+        if (!waits) b.mgOpened = true;
         b.classList.toggle('waiting', waits);
         b.setAttribute('aria-disabled', waits ? 'true' : 'false');
         if (opened && zoneRange && !ended) {

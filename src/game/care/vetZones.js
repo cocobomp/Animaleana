@@ -35,6 +35,7 @@ const EYE_DOWN = 0.06;
 const MOUTH_DOWN = 0.06;
 const HEAD_R = 0.18;
 const HEAD_HALF_WIDTH = 0.22;
+const EAR_IN = 0.35;
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const at = (x, y, z, r) => ({ x, y, z, r });
@@ -82,7 +83,8 @@ function headSpots(L) {
   const ear = (L.ears ?? []).reduce((best, p) => (!best || p.z > best.z ? p : best), null) ?? { x: poll.x, y: poll.y + len * 0.15, z: poll.z };
   return {
     eye: at(lerp(poll.x, nose.x, EYE_ALONG), lerp(poll.y, nose.y, EYE_ALONG) - len * EYE_DOWN, zs, r),
-    ear: at(ear.x, ear.y, ear.z, r * 1.1),
+    // (dans l'oreille, pas au bout : on y regarde, on la palpe)
+    ear: at(lerp(ear.x, poll.x, EAR_IN), lerp(ear.y, poll.y, EAR_IN), Math.max(ear.z, zs * 0.5), r * 1.1),
     nose: at(nose.x, nose.y, nose.z, r),
     mouth: at(lerp(L.muzzle.x, nose.x, -0.2), L.muzzle.y - len * MOUTH_DOWN, L.muzzle.z + len * HEAD_HALF_WIDTH * 0.6, r),
   };

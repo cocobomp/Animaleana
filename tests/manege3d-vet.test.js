@@ -1,19 +1,16 @@
 // Le cheval dessiné du vétérinaire (src/ui/vetHorse.js) à sa race et à son âge : gabarit (poney trapu, poulain aux
-// longues jambes et à la grosse tête), crinière longue, fanons, profil camus, pommelures en taches claires pleines ; et
-// les zones de l'examen (src/ui/vetStage.js zonePoints, horseLegZone) toujours sur le cheval dessiné.
+// longues jambes et à la grosse tête), crinière longue, fanons, profil camus, pommelures en taches claires pleines.
+// (Les zones de l'examen sont maintenant sur le vrai cheval en 3D : tests/vetScene.test.js.)
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createAnimal } from '../src/sim/animal.js';
 import { mulberry32 as makeRng } from '../src/sim/rng.js';
-import { SPECIES } from '../src/sim/species.js';
-import { animalShape, fitAnimal, horseGeom } from '../src/ui/minigames/draw.js';
+import { animalShape, horseGeom } from '../src/ui/minigames/draw.js';
 import { fakeDocument } from './fixtures/careCtx.js';
 
 let vet;
-let stage;
 beforeAll(async () => {
   fakeDocument();
   vet = await import('../src/ui/vetHorse.js');
-  stage = await import('../src/ui/vetStage.js');
 });
 
 const horse = (breed, ci = 0, foal = false) => createAnimal({ species: 'horse', breed, colorIndex: ci, ageDays: foal ? 7 : 72, rng: makeRng(5) });
@@ -101,39 +98,5 @@ describe('le cheval du vétérinaire à sa race et à son âge', () => {
     const arcs = calls.filter(([k, a]) => k === 'arc' && a[2] >= 3 && a[2] <= 7).length;
     expect(arcs).toBeLessThan(5);
     expect(vet.paletteOf(horse('arabe', 0)).dapples.length).toBe(0);
-  });
-
-  it('les zones de l\'examen tombent sur le cheval dessiné, pour chaque race et un poulain', () => {
-    const list = SPECIES.horse.breeds.map((b) => horse(b.id)).concat([horse('selle_francais', 0, true), horse('shetland', 1, true)]);
-    for (const a of list) {
-      const fit = fitAnimal(a, { cx: 196, groundY: 274, maxW: 344, maxH: 236 });
-      for (const f of [1, -1]) {
-        const sh = animalShape(a, { x: fit.x, y: 274, s: fit.s, f });
-        const z = stage.zonePoints(sh, a);
-        const m = vet.horseVetMarks(a);
-        const loc = (q) => ({ x: (q.x - sh.bx) / (f * sh.s), y: (q.y - sh.by) / sh.s });
-        const name = `${a.breed} ${a.ageDays}`;
-        // dans le corps : sous le dos, au-dessus du ventre, entre les fesses et le poitrail
-        for (const k of ['heart', 'lungs', 'gut', 'back', 'belly', 'rump']) {
-          const q = loc(z[k]);
-          expect(q.y, `${name} ${k}`).toBeGreaterThan(m.back);
-          expect(q.y, `${name} ${k}`).toBeLessThan(m.belly - 2);
-          expect(q.x, `${name} ${k}`).toBeGreaterThan(m.rumpX + 4);
-          expect(q.x, `${name} ${k}`).toBeLessThan(m.chestX - 4);
-        }
-        // les pattes : sous le ventre, au-dessus du sol (sur l'avant-bras et la jambe dessinés)
-        for (const k of ['legFront', 'legHind']) {
-          const q = loc(z[k]);
-          expect(q.y, `${name} ${k}`).toBeGreaterThan(m.belly + 4);
-          expect(q.y, `${name} ${k}`).toBeLessThan(m.build.feet - 25);
-        }
-        // l'œil et la bouche dessinés sur leurs zones (tête agrandie selon le gabarit)
-        const hd = { x: (sh.head.x - sh.bx) / (f * sh.s), y: (sh.head.y - sh.by) / sh.s };
-        const eye = loc(z.eye);
-        expect(Math.hypot(hd.x + m.eye[0] - eye.x, hd.y + m.eye[1] - eye.y), `${name} œil`).toBeLessThan(5);
-        const mouth = loc(z.mouth);
-        expect(Math.hypot(hd.x + m.mouth[0] - mouth.x, hd.y + m.mouth[1] - mouth.y), `${name} bouche`).toBeLessThan(z.mouth.r / sh.s);
-      }
-    }
   });
 });

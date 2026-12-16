@@ -1,4 +1,4 @@
-// Examen vétérinaire « comme un vrai véto » (simplifié) : l'animal en grand (src/ui/vetStage.js),
+// Examen vétérinaire « comme un vrai véto » (simplifié) : le vrai animal en 3D dans le cabinet (src/ui/vetStage.js),
 // la trousse d'outils (🩺 🌡️ 🔦 🦷 👆 ⚖️ 👣), le carnet où chaque mesure s'écrit (✅ normal /
 // ⚠️ anormal, avec la norme de l'espèce rappelée), puis le diagnostic (les maladies compatibles
 // avec les signes trouvés), le traitement et le suivi.
@@ -158,6 +158,7 @@ export function createExamView(ui, o) {
     },
     hint: setHint,
     doneOf: (m) => results.get(m)?.status ?? null,
+    game: ui.game, // (le vrai animal en 3D : sa taille dans le jeu, le budget du rendu)
   });
 
   const setTool = (id) => {

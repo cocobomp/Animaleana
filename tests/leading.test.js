@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  LEAD, canLeadInHand, leadSlot, slotPoint, leadSpeed, leadCap, ropePoints, isLedInHand,
+  LEAD, canLeadInHand, leadSlot, slotPoint, leadSpeed, leadCap, ropePoints, isLedInHand, leadAim, pullIn,
 } from '../src/sim/leading.js';
 
 const horse = (gear = {}) => ({ species: 'horse', name: 'Tempête', sex: 'f', gear, bond: 0 });
@@ -64,6 +64,9 @@ describe('mener un cheval au licol', () => {
     expect(leadCap(false)).toBe(LEAD.walkCap);
     expect(leadCap(true)).toBe(LEAD.trotCap);
     expect(LEAD.walkCap).toBeLessThan(LEAD.trotCap);
+    // un poney a de petites foulées : on ralentit pour lui, sans descendre sous un pas d'enfant
+    expect(leadCap(false, 0.8)).toBeLessThan(LEAD.walkCap);
+    expect(leadCap(false, 0.3)).toBe(LEAD.minCap);
   });
 });
 
@@ -82,5 +85,28 @@ describe('la longe qui pend entre la main et le licol', () => {
     expect(tight[4].y).toBeCloseTo(1, 1);
     const long = ropePoints({ x: 0, y: 0.3, z: 0 }, { x: 0.2, y: 0.3, z: 0 }, 3, 9);
     for (const p of long) expect(p.y).toBeGreaterThanOrEqual(LEAD.ropeFloor);
+  });
+});
+
+describe('le cheval mené garde sa place', () => {
+  const fwd = { x: 0, z: 1 };
+  it('en retard, il vise sa place et accélère', () => {
+    const a = leadAim({ x: 0, z: -2 }, { x: 0, z: 0 }, fwd, 1.6, 5);
+    expect(a).toMatchObject({ x: 0, z: 0 });
+    expect(a.speed).toBeGreaterThan(1.6);
+  });
+  it('en avance, il ralentit sans faire demi-tour', () => {
+    const a = leadAim({ x: 0, z: 1 }, { x: 0.3, z: 0 }, fwd, 1.6, 5);
+    expect(a.z).toBeGreaterThan(1); // il vise devant lui
+    expect(a.x).toBeCloseTo(0.3); // en glissant vers sa place
+    expect(a.speed).toBeLessThan(1.6);
+  });
+});
+
+describe('la longe ne s\'étire pas', () => {
+  it('un cheval trop loin de sa place y est ramené au bout de la longe', () => {
+    const p = pullIn({ x: 10, z: 0 }, { x: 0, z: 0 });
+    expect(p.x).toBeCloseTo(LEAD.maxGap);
+    expect(pullIn({ x: 1, z: 1 }, { x: 0, z: 0 })).toEqual({ x: 1, z: 1 });
   });
 });

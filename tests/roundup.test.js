@@ -45,3 +45,18 @@ describe('le chien de berger et les chevaux', () => {
     expect(pickHerdDog([{ id: 'e', species: 'dog', housed: true }])).toBeNull();
   });
 });
+
+describe('le chien dans les menus de l\'écurie et du paddock', async () => {
+  const { buildingActions } = await import('../src/sim/buildings.js');
+  const find = (list, id) => list.find((a) => a.id === id);
+  it('« Le chien rentre les chevaux » au paddock, s\'il y a un chien', () => {
+    const withDog = buildingActions('paddock', { hour: 18, count: { horse: 2, dog: 1 } });
+    expect(find(withDog, 'dogHorsesIn').enabled).toBe(true);
+    const noDog = buildingActions('paddock', { hour: 18, count: { horse: 2, dog: 0 } });
+    expect(find(noDog, 'dogHorsesIn')).toMatchObject({ enabled: false, reason: 'noDog' });
+  });
+  it('« Le chien sort les chevaux au pré » à l\'écurie, le jour', () => {
+    expect(find(buildingActions('stable', { hour: 10, count: { horse: 1, dog: 1 } }), 'dogHorsesOut').enabled).toBe(true);
+    expect(find(buildingActions('stable', { hour: 23, count: { horse: 1, dog: 1 } }), 'dogHorsesOut').enabled).toBe(false);
+  });
+});

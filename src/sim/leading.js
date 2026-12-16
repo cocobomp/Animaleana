@@ -16,10 +16,12 @@ export const LEAD = {
   mountGap: 0.5, // (m) entre deux chevaux côte à côte
   shoulder: 0.45, // le centre du cheval est derrière son épaule (part de sa demi-longueur)
   mountedBack: 0.35, // à cheval, les menés ont la tête au niveau de l'épaule du cheval monté
-  walkCap: 1.9, // (m/s) l'enfant qui mène au pas
-  trotCap: 3.8, // (m/s) l'enfant qui court : le cheval trotte à côté
+  walkCap: 1.9, // (m/s) l'enfant qui mène au pas (cheval de taille 1 ; un poney, à sa taille)
+  trotCap: 3.1, // (m/s) l'enfant qui court : le cheval trotte à côté (sans partir au galop)
+  minCap: 1.1, // (m/s) au plus lent, avec un tout petit poney
   ropeLen: 1.6, // (m) longueur de longe entre la main et l'anneau du licol
   ropeFloor: 0.03, // (m) la longe traîne au sol au plus bas
+  maxGap: 2.5, // (m) au plus, entre le cheval et sa place : la longe le tire (elle ne s'étire pas)
 };
 
 /** Le cheval est-il mené en main (il suit, licol ou filet sur la tête) ? Sans licol, il suit en liberté. */
@@ -75,8 +77,11 @@ export function leadSpeed(leaderSpeed, gap, max) {
   return Math.min(max, leaderSpeed + Math.max(0, gap - LEAD.settle) * LEAD.catchUp);
 }
 
-/** Vitesse de l'enfant qui mène un cheval à pied : au pas du cheval, ou au trot en courant. */
-export const leadCap = (running) => (running ? LEAD.trotCap : LEAD.walkCap);
+/**
+ * Vitesse de l'enfant qui mène un cheval à pied : au pas du cheval, ou au trot en courant. scale : taille du plus
+ * petit cheval mené (un poney a de petites foulées : on va moins vite pour qu'il ne galope pas).
+ */
+export const leadCap = (running, scale = 1) => Math.max(LEAD.minCap, (running ? LEAD.trotCap : LEAD.walkCap) * scale);
 
 /**
  * La longe : n points de la main (hand) à l'anneau du licol (ring), qui pend d'autant plus qu'elle est lâche
@@ -98,4 +103,38 @@ export function ropePoints(hand, ring, len, n) {
     });
   }
   return pts;
+}
+
+/** (m) on vise ce point devant le cheval quand il est en avance sur sa place (il ralentit sans faire demi-tour). */
+const AIM_AHEAD = 2;
+
+/**
+ * Où viser et à quelle vitesse, pour un cheval en pos qui doit rejoindre spot, celui qui mène allant vers fwd
+ * ({ x, z } unitaire) à leaderSpeed. En retard : il vise sa place et accélère. En avance : il continue tout droit
+ * en ralentissant (sans demi-tour), et glisse de côté vers sa place.
+ */
+export function leadAim(pos, spot, fwd, leaderSpeed, max) {
+  const dx = spot.x - pos.x;
+  const dz = spot.z - pos.z;
+  const along = dx * fwd.x + dz * fwd.z; // > 0 : sa place est devant lui
+  const gap = Math.hypot(dx, dz);
+  if (along >= 0 || leaderSpeed < LEAD.stopSpeed) return { x: spot.x, z: spot.z, speed: leadSpeed(leaderSpeed, gap, max) };
+  const side = { x: dx - along * fwd.x, z: dz - along * fwd.z };
+  return {
+    x: pos.x + fwd.x * AIM_AHEAD + side.x,
+    z: pos.z + fwd.z * AIM_AHEAD + side.z,
+    speed: Math.max(0, leaderSpeed + along * LEAD.catchUp),
+  };
+}
+
+/**
+ * La longe ne s'étire pas : un cheval à plus de maxGap de sa place (images lentes, coin de barrière) y est ramené à
+ * maxGap. Renvoie la nouvelle position { x, z } (la même s'il est assez près).
+ */
+export function pullIn(pos, spot, maxGap = LEAD.maxGap) {
+  const dx = pos.x - spot.x;
+  const dz = pos.z - spot.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= maxGap) return { x: pos.x, z: pos.z };
+  return { x: spot.x + (dx / d) * maxGap, z: spot.z + (dz / d) * maxGap };
 }

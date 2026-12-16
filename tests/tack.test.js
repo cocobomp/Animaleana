@@ -30,9 +30,9 @@ describe('catalogue de la sellerie', () => {
     for (const id of Object.keys(GEAR)) expect(listed, id).toContain(id);
   });
 
-  it('le catalogue propose les selles demandées (mixte, dressage, obstacle, randonnée, western, poney, course)', () => {
+  it('le catalogue propose les selles demandées (mixte, dressage, obstacle, randonnée, western, poney, course, amazone)', () => {
     const disciplines = TACK_CATEGORIES[0].items.map((id) => GEAR[id].discipline);
-    expect(disciplines).toEqual(['mixed', 'dressage', 'jumping', 'trail', 'western', 'ponyclub', 'racing']);
+    expect(disciplines).toEqual(['mixed', 'dressage', 'jumping', 'trail', 'western', 'ponyclub', 'racing', 'sidesaddle']);
     expect(Object.values(GEAR).filter((d) => d.type === 'bridle').length).toBe(4);
     expect(Object.values(GEAR).filter((d) => d.type === 'blanket').length).toBe(3);
   });

@@ -25,6 +25,7 @@ import { animateRealSheep } from './models/sheepReal.js'; // mouton réaliste (G
 import { sheepLookOf, sheepStage } from '../sim/sheepLook.js';
 import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GLB) : allures, dressée, traite, chevreau
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
+import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
 
@@ -1002,6 +1003,8 @@ export class AnimalEntity {
         this.targetSpeed = 0;
       } else if (d.following && d.species === 'dog') {
         this.followDog(dt, ctx, distPlayer);
+      } else if (d.following && this.leadSlot) {
+        leadStep(this, ctx, dt); // 🐴 mené en main, au licol (src/game/Leading.js)
       } else if (d.following) {
         this.target.copy(ctx.playerPos);
         const far = distPlayer > 7;

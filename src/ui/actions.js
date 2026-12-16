@@ -22,6 +22,7 @@ import { horseBoxItems } from './facilitiesPanel.js';
 import { activityRuns, openActivities } from './activities.js';
 import { isTrainingClient, nextProblem, canSession, PROBLEMS } from '../sim/dogTrainer.js'; // éducateur canin
 import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il demande, en premier
+import { leadItem, sideSaddleItem, rideLabel, miniNote, isMiniPony } from './leadActions.js'; // 🐴 licol, 👒 amazone, poneys miniatures
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
 const careLabel = (a, x) => (x === 'clean' || (x === 'brush' && a.species === 'horse') ? t(`act_${a.species}_${x}`) : t(`act_${x}`));
@@ -86,6 +87,8 @@ export function openBuilding(ui, kind) {
     milkAll: () => g.groupCollect('milk'),
     shearAll: () => g.groupCollect('shear'),
     horsesToPaddock: () => { g.sendHorses('paddock'); close(); },
+    dogHorsesIn: () => { close(); g.horseRoundup.start('in'); }, // 🐕 (src/game/HorseRoundup.js)
+    dogHorsesOut: () => { close(); g.horseRoundup.start('out'); },
     hayPaddock: () => ui.groupCareWithGame((a) => a.species === 'horse', 'feed'),
     cleanPaddock: () => { ui.toast(t('scoopedN', { n: g.cleanZone('paddock') })); ui.renderPanel(); },
     feedDogs: () => ui.groupCareWithGame((a) => a.species === 'dog', 'feed'),
@@ -166,7 +169,7 @@ export function openAnimalActions(ui, a) {
   };
   if (a.species === 'horse') icons.feed = '🌾'; // (le foin, comme sa bulle)
   const main = ['feed', 'water', 'pet', 'brush', 'play', 'wash', 'clean', 'treat'].filter((x) => sp.actions.includes(x));
-  sheet(ui, `${sp.emoji} ${a.name}`, `${speciesName(a)} · ${ta('mood_' + g.moodOf(a), a)}`, () => {
+  sheet(ui, `${sp.emoji} ${a.name}`, `${speciesName(a)} · ${ta('mood_' + g.moodOf(a), a)}${miniNote(a)}`, () => {
     const items = main.map((x) => {
       const allowed = g.animalActionAllowed(a, x);
       return {
@@ -199,14 +202,15 @@ export function openAnimalActions(ui, a) {
     // Sans selle, mais une selle libre à la sellerie : « Seller et monter » (le mini-jeu, puis en selle) ; pas pour un
     // poulain trop jeune pour être monté (ni « 🐴 Seller » : sa selle restait au pré).
     const saddled = !!a.gear?.saddle;
-    const canSaddle = sp.rideable && !saddled && canRide(a).reason !== 'tooYoung' && !!freeSaddle(g.profile, a, { home: g.isHome });
-    if (sp.rideable) {
+    const rideable = sp.rideable && !isMiniPony(a); // (poney miniature : pas de « Monter », le mot gentil est en haut)
+    const canSaddle = rideable && !saddled && canRide(a).reason !== 'tooYoung' && !!freeSaddle(g.profile, a, { home: g.isHome });
+    if (rideable) {
       const r = canRide(a);
       const asleep = g.entities.get(a.id)?.sleeping;
       items.push({
         act: 'ride',
         icon: '🏇',
-        label: t(canSaddle ? 'act_saddleRide' : 'act_ride'),
+        label: rideLabel(a, canSaddle ? 'act_saddleRide' : 'act_ride'),
         enabled: r.ok && !asleep,
         why: asleep ? ta('why_animalAsleep', a) : ta(`r_${r.reason}`, a),
         primary: true,
@@ -215,8 +219,11 @@ export function openAnimalActions(ui, a) {
           : () => { if (g.ride(a)) ui.closePanel(); },
       });
     }
+    // 👒 Avant de monter : seller en amazone (une selle d'amazone libre à la sellerie)
+    const side = rideable ? sideSaddleItem(ui, a, { canSaddle, rideOk: canRide(a) }) : null;
+    if (side) items.push(side);
     // À cru (sans selle) : après « Seller et monter », comme au club (à cru, pas d'étriers : pas de trot enlevé)
-    if (sp.rideable && (saddled || canSaddle)) {
+    if (rideable && (saddled || canSaddle)) {
       const r = canRide(a);
       items.push({
         icon: '🐎',
@@ -250,11 +257,14 @@ export function openAnimalActions(ui, a) {
         run: () => { g.toggleLeash(a); ui.closePanel(); },
       });
     }
-    items.push({
-      icon: a.following ? '✋' : '🐾',
-      label: a.following ? t('act_stay') : t('act_follow'),
-      run: () => { g.toggleFollow(a); ui.closePanel(); },
-    });
+    if (a.species === 'horse') items.push(leadItem(ui, a)); // 🐴 au licol (src/game/Leading.js)
+    else {
+      items.push({
+        icon: a.following ? '✋' : '🐾',
+        label: a.following ? t('act_stay') : t('act_follow'),
+        run: () => { g.toggleFollow(a); ui.closePanel(); },
+      });
+    }
     // 📣 L'appeler (src/sim/horseCall.js) : il vient vers toi au trot s'il te fait confiance.
     if (a.species === 'horse' && !a.client && !a.guest && a.location === g.profile.place && g.player.mount?.data !== a) {
       const e = g.entities.get(a.id);

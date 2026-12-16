@@ -16,6 +16,7 @@ import { careKey } from '../sim/wellDone.js'; // ⭐ la prime du travail bien fa
 import { nbsp } from './minigames/frame.js'; // typographie française des messages
 import { showProfiles, showAvatarEditor } from './screens.js';
 import { openBuilding, openAnimalActions } from './actions.js';
+import { isLedInHand } from '../sim/leading.js'; // 🐴 « Tu mènes Tempête »
 import { openHelp } from './help.js';
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
@@ -787,7 +788,8 @@ export class UI {
     // Pendant le chargement du véhicule, les voyageurs sont déjà dans le bandeau « Chargement » (moins de bandeaux sur téléphone).
     const loadingIds = g.tripFlow?.loading?.vehicle ? g.tripFlow.loading.ids : [];
     for (const a of g.animalsHere().filter((x) => x.following && !loadingIds.includes(x.id))) {
-      const label = a.leashed ? t('statusLeash', { name: a.name, g: a.sex }) : t('statusFollowing', { name: a.name, g: a.sex });
+      let label = a.leashed ? t('statusLeash', { name: a.name, g: a.sex }) : t('statusFollowing', { name: a.name, g: a.sex });
+      if (isLedInHand(a)) label = t('lead_status', { name: a.name, g: a.sex }); // 🐴 au licol
       chips.push(chip(`🦮 ${label}`, t('statusStop'), () => { if (a.leashed) g.toggleLeash(a); else g.toggleFollow(a); this.renderStatus(); }));
     }
     if (g.herding.active) {

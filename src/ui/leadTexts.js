@@ -36,11 +36,7 @@ export const LEAD_FR = {
   r_tooSmall_f: '{name} est une ponette miniature : trop petite pour te porter. Mais tu peux la mener, la panser et la mettre au pré !',
   mini_note: '🐴 Poney miniature : on ne le monte pas, mais il adore les câlins et les promenades au licol.',
   mini_note_f: '🐴 Ponette miniature : on ne la monte pas, mais elle adore les câlins et les promenades au licol.',
-  // Amazone
-  gear_saddleSide: 'Selle d\'amazone',
-  tk_d_saddleSide: 'Pour monter en amazone : les deux jambes du même côté, comme les cavalières d\'autrefois.',
-  geard_saddleSide: 'Tu montes en amazone. Plus confortable, un peu plus élégant aux figures.',
-  tk_disc_sidesaddle: 'Monte en amazone',
+  // Amazone (selle d'amazone : src/ui/tackTexts.js)
   ride_side: 'Monter en amazone',
   ride_sideOn: '👒 En amazone : tes deux jambes sont du côté gauche. Garde le dos bien droit !',
 };
@@ -73,10 +69,6 @@ export const LEAD_EN = {
   r_tooSmall_f: '{name} is a miniature pony: too small to carry you. But you can lead her, groom her and turn her out!',
   mini_note: '🐴 Miniature pony: not for riding, but he loves cuddles and walks on the halter.',
   mini_note_f: '🐴 Miniature pony: not for riding, but she loves cuddles and walks on the halter.',
-  gear_saddleSide: 'Side saddle',
-  tk_d_saddleSide: 'To ride side saddle: both legs on the same side, like riders long ago.',
-  geard_saddleSide: 'You ride side saddle. More comfortable, a bit more elegant for tricks.',
-  tk_disc_sidesaddle: 'Side saddle riding',
   ride_side: 'Ride side saddle',
   ride_sideOn: '👒 Side saddle: both your legs are on the left side. Sit up nice and straight!',
 };

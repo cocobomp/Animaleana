@@ -18,6 +18,9 @@ import { spookFactor } from '../sim/horseQuirks.js'; // (💪 plus peur de sa pe
 import { helmetModel, helmetStrapsModel } from './models/tackModels.js'; // bombe du cavalier et ses sangles
 import { helmetFit } from './models/avatarHair.js'; // la bombe à la taille de la coiffure
 import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './models/riderFit.js'; // cavalier sur le cheval réaliste
+import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
+import { seatStyle } from '../sim/sideSaddle.js';
+import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
 const TAU = Math.PI * 2; // (un tour de foulée)
 
 const WALK = 3.2;
@@ -234,6 +237,7 @@ export class Player {
     // (md.fat : embonpoint du cheval réaliste, son tronc s'élargit : les pieds restent contre le flanc)
     const R = (md.dims?.R ?? look.bodyR * (look.fluff ?? 1)) * sc * (md.fat ?? 1);
     const saddle = !this.bareback && !!e.data.gear?.saddle;
+    this.sideSaddle = seatStyle(e.data, !saddle) === 'side' ? R : 0; // 👒 (demi-largeur du cheval, pour la pose)
     const foot = stirrupFor(R, saddle, {});
     this.ride0 = {
       gait: 0, phase: 0, bob: 0, posting: saddle,
@@ -265,6 +269,7 @@ export class Player {
     }
     poseAvatar(a, 'ride', st);
     if (this.fit) fitRider(this.fit, a);
+    if (this.sideSaddle) sideSaddlePose(a, this.sideSaddle, !!this.fit);
   }
 
   /**
@@ -391,6 +396,7 @@ export class Player {
       if (this.fit.gear !== (this.mount.gearGroup ?? null)) this.seat();
       if (this.fit) fitRider(this.fit, this.avatar);
     }
+    if (this.mount && this.sideSaddle) sideSaddlePose(this.avatar, this.sideSaddle, !!this.fit);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
     if (this.mount && this.reins?.visible) this.updateReins(this.mount);
   }
@@ -747,6 +753,8 @@ export class Player {
     const mount = this.mount;
     if (this.carried) run = false;
     let max = run ? RUN : this.carried ? CARRY : WALK;
+    // 🐴 Un cheval en main (src/game/Leading.js) : on marche à son pas, on trotte à côté de lui en courant.
+    if (this.leading && !mount) max = Math.min(max, leadCap(run, this.leading));
     // Balade libre à cheval (pas pendant une activité, ni quand on se laisse guider) : l'allure choisie.
     const freeRide = !!mount && this.gaitEnabled !== false && !this.auto;
     // (une activité, un trajet, « aller vers » prend les rênes : il relève la tête, il ne broute plus)
@@ -1014,6 +1022,7 @@ export class Player {
     // (saut d'obstacle : position en suspension, réglée par la séance, src/game/Activities.js)
     st.jump = this.jumpPose ?? 0;
     animateAvatarRide(a, st);
+    if (this.sideSaddle) sideSaddlePose(a, this.sideSaddle, false);
     this.updateReins(m);
     const o = this.lifeOpts;
     o.riding = true;

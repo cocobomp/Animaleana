@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { BLANKET_COLORS, COLORS, GEAR } from '../sim/gear.js';
 import { loft } from './models/shapes.js';
 import { rayHit, sdfNormal } from './models/sdf.js';
-import { SADDLE_STYLES, TACK_PARTS, flapOutline } from './models/tackModels.js';
+import { SADDLE_STYLES, TACK_PARTS, flapOutline, sideHorns } from './models/tackModels.js';
 import { shellGeometry } from './models/ruminantGear.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -996,6 +996,7 @@ function horseSaddle(model, gear, add) {
       const pts = [0.05, 0.15, 0.25, 0.32].map((v) => mapOut(outline(v)[0] + 0.045 * k, v * fl));
       add(body, loft(pts.map((p) => ({ p, rx: 0.02 * k, ry: 0.014 * k })), { radial: 8, sub: 2, round: [0.8, 0.8] }), leather);
     }
+    if (st.side && side < 0) continue; // (amazone : un seul étrier, à gauche)
     // Étrivière le long du quartier, puis l'étrier qui pend.
     const sl = st.race ? 0.6 : 0.85;
     const sMap = onFlank(side, padT + 0.022, zc);
@@ -1016,6 +1017,11 @@ function horseSaddle(model, gear, add) {
       // (dessus de la grille de l'étrier, repère de l'étrier ; bout de l'étrivière, depuis l'étrier)
       tread: new THREE.Vector3(0, -0.012 * ironK, 0), hang: new THREE.Vector3(-side * 0.014, 0.055 * ironK, 0),
     });
+  }
+  // Amazone : les deux cornes, à gauche du pommeau (src/game/models/tackModels.js, sideHorns).
+  if (st.side) {
+    const zH = z1 - 0.03 * k;
+    sideHorns(body, (p, geo, mat, pos, rot) => add(p, geo, mat, pos, rot), leather, [0, model.backTop(zH) + 0.02 + (st.pommel - st.dip) * k, zH], k);
   }
   // Sacoches et paquetage (randonnée).
   if (st.bags) {

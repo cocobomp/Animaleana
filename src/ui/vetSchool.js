@@ -1,7 +1,7 @@
 // École vétérinaire : le panneau des leçons (✅, étoiles, diplôme) et chaque leçon en plein écran :
 // 📖 j'apprends (explication illustrée) → ✋ je m'entraîne (petit exercice) → ❓ 2 ou 3 questions.
 // La progression est dans src/sim/vetSchool.js ; les exercices « sur l'animal » réutilisent
-// l'examen (src/ui/vetExam.js, src/ui/vetStage.js) avec une trousse réduite.
+// l'examen en 3D (src/ui/vetExam.js, src/ui/vetStage.js) avec une trousse réduite.
 // On y vient depuis la clinique vétérinaire et depuis 💼 Métiers → Vétérinaire.
 
 import { h } from './dom.js';
@@ -228,8 +228,8 @@ function points(id, profile) {
 }
 
 /** Une scène fixe : l'animal avec les zones montrées et nommées. */
-function demoStage(st, a, zones) {
-  const stage = new VetStage(a, makeCase(a), { demo: zones });
+function demoStage(ui, st, a, zones) {
+  const stage = new VetStage(a, makeCase(a), { demo: zones, game: ui.game });
   st.cleanup.push(() => stage.destroy());
   return h('div', { class: 'vs-ill' }, stage.el);
 }
@@ -245,10 +245,10 @@ function learn(id, ui, st) {
         return h('tr', {}, h('td', {}, `${SPECIES[sp].emoji} ${L(SPECIES[sp].name)}`),
           h('td', {}, `${num(V.temp[0])}–${num(V.temp[1])}`), h('td', {}, `${V.heart[0]}–${V.heart[1]}`), h('td', {}, `${V.resp[0]}–${V.resp[1]}`));
       }))));
-  } else if (id === 'stetho') out.push(demoStage(st, schoolAnimal('dog', 'labrador', 'Biscuit', 'm'), ['heart', 'lungs', 'gut']));
-  else if (id === 'thermo') out.push(demoStage(st, patient('thermo'), ['rump']));
-  else if (id === 'look') out.push(demoStage(st, patient('look'), ['eye', 'ear', 'nose', 'mouth']));
-  else if (id === 'palpate') out.push(demoStage(st, schoolAnimal('dog', 'beagle', 'Caramel', 'f'), ['belly', 'legFront', 'legHind']));
+  } else if (id === 'stetho') out.push(demoStage(ui, st, schoolAnimal('dog', 'labrador', 'Biscuit', 'm'), ['heart', 'lungs', 'gut']));
+  else if (id === 'thermo') out.push(demoStage(ui, st, patient('thermo'), ['rump']));
+  else if (id === 'look') out.push(demoStage(ui, st, patient('look'), ['eye', 'ear', 'nose', 'mouth']));
+  else if (id === 'palpate') out.push(demoStage(ui, st, schoolAnimal('dog', 'beagle', 'Caramel', 'f'), ['belly', 'legFront', 'legHind']));
   else if (id === 'hooves') out.push(h('div', { class: 'vs-ill' }, hoofCanvas()));
   else if (id === 'illness') {
     out.push(h('div', { class: 'vs-list' }, ILLNESS_IDS.map((ill) => h('div', { class: 'vs-lesson' },

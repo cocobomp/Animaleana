@@ -198,8 +198,18 @@ export class VetScene {
   /** Tout l'animal (et extra : d'autres points à garder dans l'image). */
   frameWhole(now = false, extra = []) {
     const L = this.L;
-    const pts = [L.nose, L.tail, L.tailTip, L.rump, L.croup, L.poll ?? L.head, L.withers, L.belly, ...(L.ears ?? []), ...(L.hooves ?? []), ...extra].filter(Boolean);
+    const pts = [L.nose, L.tail, L.tailTip, L.rump, L.croup, L.poll ?? L.head, L.withers, L.belly, ...(L.ears ?? []), ...(L.hooves ?? []), ...this.boxEnds(), ...extra].filter(Boolean);
     this.sc.frame(pts, { dir: VIEW_DIR, pad: WHOLE_PAD, now, half: this.cameraHalf() });
+  }
+
+  /** Les bouts de l'animal (sa boîte, au repos) : la croupe ronde du lapin, la queue du cheval dépassent des repères. */
+  boxEnds() {
+    // (la vraie peau, os compris, une fois : la boîte du modèle au repos oublie le poil épais du lapin, du chat)
+    this.restBox ??= new THREE.Box3().setFromObject(this.sc.holder, true);
+    const b = this.restBox;
+    if (b.isEmpty()) return [];
+    const mid = b.getCenter(new THREE.Vector3());
+    return [new THREE.Vector3(b.min.x, mid.y, mid.z), new THREE.Vector3(b.max.x, mid.y, mid.z), new THREE.Vector3(mid.x, b.max.y, mid.z)];
   }
 
   /** Gros plan sur une zone ; span : la moitié de ce qu'on voit, en hauteurs de tronc. */

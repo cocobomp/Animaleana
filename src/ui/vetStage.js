@@ -127,13 +127,15 @@ export class VetStage {
   // ------------------------------------------------------------ cadre
 
   resize() {
-    const r = this.el.getBoundingClientRect();
-    if (!r.width || !r.height) return;
+    // (taille de mise en page : pendant l'animation d'ouverture de la fenêtre, getBoundingClientRect est plus petit)
+    const w = this.el.clientWidth;
+    const hh = this.el.clientHeight;
+    if (!w || !hh) return;
     this.dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-    this.canvas.width = Math.max(1, Math.round(r.width * this.dpr));
-    this.canvas.height = Math.max(1, Math.round(r.height * this.dpr));
-    this.view = fitView(r.width, r.height, SW, SH);
-    this.scene.resize(r.width, r.height, this.view);
+    this.canvas.width = Math.max(1, Math.round(w * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(hh * this.dpr));
+    this.view = fitView(w, hh, SW, SH);
+    this.scene.resize(w, hh, this.view);
   }
 
   toLocal(e) {

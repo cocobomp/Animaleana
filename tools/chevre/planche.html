@@ -86,6 +86,9 @@ function play(md, c, s) {
   if (!md.realGoat) return;
   const a = md.anim;
   if (c.lod) md.setLod(1);
+  // (closeUp : poil du gros plan des soins ; shells : couches de poil imposées, 0 : sans)
+  if (c.closeUp) md.setFurCloseUp?.(true);
+  if (c.shells !== undefined) md.shells?.setCount(c.shells);
   if (!c.clip) return;
   const moving = ['walk', 'trot', 'run', 'kid_play_run'].includes(c.clip);
   const posture = ['lie', 'ruminate', 'sleep'].includes(c.clip) ? (c.clip === 'sleep' ? 'sleep' : 'lie') : ['browse_up', 'rear'].includes(c.clip) ? 'rear' : 'stand';

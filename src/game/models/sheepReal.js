@@ -21,6 +21,8 @@ import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { makeSheepUniforms, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
+import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
 
 /** Clé du GLB (assets.js) : jamais « sheep » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_SHEEP_KEY = 'sheep_real';
@@ -709,7 +711,8 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   root.updateMatrixWorld(true);
 
   // Matière : la toison du GLB recolorée (uniformes propres à ce mouton).
-  const uniforms = makeSheepUniforms();
+  const furPlan = sheepFurPlan(B);
+  const uniforms = { ...makeSheepUniforms(), ...makeFurUniforms(furPlan) };
   setSheepCoat(uniforms, B);
   uniforms.sMeans.value.set(...base.means);
   uniforms.sLand.value.set(M.bellyY, M.topY, M.hipZ, M.shZ);
@@ -727,6 +730,17 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   mesh.morphTargetInfluences = [0];
   root.add(mesh);
   hb.meshes.push(mesh);
+  // Laine en couches (furShells.js : qualité haute ; gros plans des soins), sur la version réduite ; même toison
+  // (influence de la cible « shorn » partagée).
+  const shells = makeSheepShells({
+    geo: S.lodGeo ?? S.geo, coatMat: mat, uniforms, plan: furPlan, parent: root, hb,
+    make: (g, m) => {
+      const sm = new SheepMesh(g, m, hb);
+      sm.bind(skeleton, new THREE.Matrix4());
+      sm.morphTargetInfluences = mesh.morphTargetInfluences;
+      return sm;
+    },
+  });
   // Cornes (béliers, races cornues) : à la taille de la race, rigides sur la tête.
   let horns = null;
   if (base.horns && B.hornSize > 0) {
@@ -819,6 +833,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     bone,
     mesh,
     coatMesh: mesh,
+    shells,
     horns,
     locks,
     lockUniforms: lockU,
@@ -852,13 +867,19 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   model.steer = (diff, dist, v, want, dt, urgent) => model.anim.steer(diff, dist, v, want, dt, urgent);
   model.bounds = hb;
   model.lodLevel = 0;
-  model.setLod = (level) => {
+  model.setLod = (level, near = true) => {
     const l = S.lodGeo && level ? 1 : 0;
+    shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     mesh.geometry = l ? S.lodGeo : S.geo;
     if (horns) horns.visible = !l || B.hornSize > 0.7;
     if (locks) locks.visible = !l;
+  };
+  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de laine (furShells.js).
+  model.setFurCloseUp = (on) => {
+    shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+    for (const sm of shells.meshes) sm.morphTargetInfluences = mesh.morphTargetInfluences;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.photoPose = () => model.anim.staticPose('stand');
@@ -885,6 +906,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    shells.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
     horns?.customDepthMaterial?.dispose();
@@ -2672,7 +2694,7 @@ export function animateRealSheep(e, dt, sad) {
   if (horseView.on && md.setLod && !md.lodHold) {
     const far = gfx.quality === 'high' ? SHEEP_LOD_DIST.high : SHEEP_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / lodScale(scale);
-    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0);
+    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < FUR_SHELL_DIST);
   }
   // Toison de l'animal (pleine, tondue, qui repousse) : lue à chaque image, fondue en douceur.
   md.fleece = sheepFleece(d);

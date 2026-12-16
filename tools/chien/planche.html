@@ -50,9 +50,10 @@ window.planche = {
   breeds: breeds.map((b) => b.id),
   /**
    * cells : [{ breed, color (indice de robe), puppy, clip, t (s), view ('side' | 'three' | 'front' | 'head' | 'back'),
-   * label, lod, cut (coupe du salon : 'lagotto', 'caniche', 'court'…), v (vitesse des allures, m/s : queue relevée en
-   * action), happy, zoom, fov, with (autres chiens de la case, côte à côte : [{ breed, color, puppy, dx, dz }]), center
-   * ([x, z] : point visé décalé, pour cadrer un groupe) }] ; cols ; cw, ch (taille d'une case).
+   * label, lod, closeUp (poil du gros plan des soins), shells (couches de poil imposées, 0 : sans), cut (coupe du
+   * salon : 'lagotto', 'caniche', 'court'…), v (vitesse des allures, m/s : queue relevée en action), happy, zoom, fov,
+   * with (autres chiens de la case, côte à côte : [{ breed, color, puppy, dx, dz }]), center ([x, z] : point visé
+   * décalé, pour cadrer un groupe) }] ; cols ; cw, ch (taille d'une case).
    */
   async show({ cells, cols = 6, cw = 300, ch = 240 }) {
     await Promise.all(Object.values(REAL_DOG_KEYS).map((k) => loadModel(k)));
@@ -74,6 +75,9 @@ window.planche = {
       scene.add(sg);
       if (c.lod) md.setLod(1);
       if (c.cut !== undefined) md.setCut(c.cut);
+      if (c.closeUp) md.setFurCloseUp?.(true);
+      // (shells : nombre de couches de poil imposé — 0 : sans, pour comparer)
+      if (c.shells !== undefined) md.shells?.setCount(c.shells);
       // (côte à côte : d'autres races dans la même case, à leur taille, décalées sur le côté)
       const extra = (c.with ?? []).map((w, k) => {
         const lk = resolveLook('dog', w.breed, w.color ?? 0);

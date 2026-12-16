@@ -19,6 +19,8 @@ import { horseView } from './horseReal.js';
 import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
 import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
+import { dogFurPlan, makeDogShells } from './dogFur.js';
+import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_DOG_KEYS = { shiba: 'dog_shiba', jack: 'dog_jack' };
@@ -2149,7 +2151,8 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const bone = (nm) => bones[base.index.get(nm)] ?? null;
 
   // Matières : robe du chien (uniformes propres) ; yeux du jack.
-  const uniforms = { ...makeCoatUniforms(), ...base.landUniforms };
+  const furPlan = dogFurPlan(B);
+  const uniforms = { ...makeCoatUniforms(), ...base.landUniforms, ...makeFurUniforms(furPlan) };
   const plan = coatPlan(look, lk.breed);
   setCoat(uniforms, plan);
   // Poil frisé (caniche, labradoodle) ou soyeux et frangé (yorkshire, setter, cavalier) : relief dans le shader.
@@ -2204,6 +2207,15 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     root.add(m);
     hb.meshes.push(m);
   }
+  // Poil en couches (furShells.js : qualité haute ; gros plans des soins, voir setFurCloseUp), sur le pelage réduit.
+  const shells = makeDogShells({
+    geo: S.lodCoat ?? S.coatGeo, coatMat, uniforms, plan: furPlan, parent: root, hb,
+    make: (g, m) => {
+      const sm = new DogMesh(g, m, hb);
+      sm.bind(skeleton, new THREE.Matrix4());
+      return sm;
+    },
+  });
   const M = S.measure;
   const L = (M.shZ - M.hipZ) + 0.25;
   root.add(contactShadow(M.halfW + 0.03, L * 0.9));
@@ -2266,6 +2278,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     bone,
     coatMesh,
     eyeMesh,
+    shells,
     uniforms,
     coatPlan: plan,
     // (interface du modèle procédural : hauteurs en unités « taille 1 »)
@@ -2309,13 +2322,17 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   hb.anim = model.anim;
   model.bounds = hb;
   model.lodLevel = 0;
-  model.setLod = (level) => {
+  model.setLod = (level, near = true) => {
     const l = S.lodCoat && level ? 1 : 0;
+    shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
     if (eyeMesh) eyeMesh.geometry = l ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
   };
+  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil, et quelques-unes en qualité
+  // moyenne (furShells.js furShellCount).
+  model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, collerette du
@@ -2341,6 +2358,8 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     const ruffBefore = uniforms.cCut.value.y;
     uniforms.cCut.value.set(cut[0], cut[1], cut[2], cut[3]);
     uniforms.cCutLeg.value = cut[4] ?? 0;
+    // (poil des couches raccourci comme le tronc : coupe rase, couches presque à la peau)
+    uniforms.cShellCut.value = furShellCut(cut[0], f);
     uniforms.cPom.value = st === 'caniche' ? 1 : 0;
     model.cut = style ?? null;
     // (collerette changée : les accessoires du cou, posés sur elle — foulard, nœud —, sont refaits par qui les porte,
@@ -2354,6 +2373,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    shells.dispose();
     releaseShape(S);
   };
   model.anim.staticPose('stand');
@@ -4320,7 +4340,7 @@ export function animateRealDog(e, dt, sad) {
   if (horseView.on && md.setLod && !md.lodHold) {
     const far = gfx.quality === 'high' ? DOG_LOD_DIST.high : DOG_LOD_DIST.low;
     const d = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / Math.max(0.25, e.scale);
-    md.setLod(d > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0);
+    md.setLod(d > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, d < FUR_SHELL_DIST);
   }
   // Hors du champ et livré à lui-même : animé une image sur OFFSCREEN_STEP avec le temps cumulé.
   if (anim.frame !== horseView.frame) {

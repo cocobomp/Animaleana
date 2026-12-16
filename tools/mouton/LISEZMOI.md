@@ -208,3 +208,9 @@ dessus (pixels qu'une ouverture de 11 px enlève au contour, islandais couché) 
 pointes en brins séparés) plutôt qu'un réglage du repli.
 
 Planche (`planche.html`) : la pose figée donne la laine et les mèches tout de suite, comme en jeu.
+
+## Modelé et occlusion (après coup)
+
+Le GLB du jeu porte aussi une occlusion ambiante par sommet (attribut `_AO`), cuite par `tools/ruminants/bake-ao.mjs`
+après `pack.mjs` et `lod.mjs` ; le shader de la robe y ajoute le modelé commun des ruminants (`ruminantLook.js`). Voir
+`tools/ruminants/LISEZMOI.md`. **Si ce dossier refait le GLB, relancer `bake-ao.mjs` ensuite.**

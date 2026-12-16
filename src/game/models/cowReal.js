@@ -934,6 +934,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
     coatMesh: mesh,
     eyes,
     hair,
+    shells,
     lockUniforms: lockU,
     udderBone: udderB,
     udderPoint,

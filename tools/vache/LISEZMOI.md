@@ -268,3 +268,9 @@ Reste (critique) : vues de près, les mèches rabattues sur le flanc se lisent e
 dessus (pixels qu'une ouverture de 11 px enlève au contour, islandais couché) : 581 → 380 de près, 406 → 467 à 3 m,
 827 → 697 endormi — pas de vrai progrès, la frange reste ; il faudrait d'autres mèches (plusieurs cartes plus étroites,
 pointes en brins séparés) plutôt qu'un réglage du repli.
+
+## Modelé et occlusion (après coup)
+
+Le GLB du jeu porte aussi une occlusion ambiante par sommet (attribut `_AO`), cuite par `tools/ruminants/bake-ao.mjs`
+après `pack.mjs` et `lod.mjs` ; le shader de la robe y ajoute le modelé commun des ruminants (`ruminantLook.js`). Voir
+`tools/ruminants/LISEZMOI.md`. **Si ce dossier refait le GLB, relancer `bake-ao.mjs` ensuite.**

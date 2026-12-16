@@ -1092,6 +1092,10 @@ export const RIDER_TOP = 1.05;
  * (1 − taille) (la masse de crinière, tout près, couvrait l'écran, joystick et boutons compris) ; sur un écran en
  * largeur, le regard baisse de wide de plus (le bas de l'encolure passait sous « Descendre »).
  */
+/** 🎥 Vue de côté à cheval : la caméra au flanc droit (rad depuis l'arrière du cheval). */
+export const SIDE_RIDE_AZ = 1.45;
+/** 🎥 Vue entre les oreilles : après idle s sans toucher la vue, le regard revient vers l'avant du cheval (part/s). */
+export const FP_RIDE_FOLLOW = { idle: 1, rate: 3 };
 export const RIDE_FP = { eye: 0.85, ahead: -0.1, back: 0.6, down: -0.35, downMax: -0.72, wide: 0.1, fovTall: 80 };
 
 /** Place de l'œil en 1re personne à cheval : m devant la selle (négatif : derrière) pour un cheval de taille sc. */
@@ -1304,6 +1308,10 @@ export class CameraRig {
       // on le voyait de côté, l'obstacle hors de l'écran)
       this.yaw += diff * Math.min(1, dt * (0.8 + (COURSE_CAM.follow - 0.8) * (this.courseK ?? 0)));
     }
+    // 🎥 Entre les oreilles (src/game/rideCamera.js) : sans toucher à la vue, le regard revient dans l'axe du cheval.
+    if (this.mode === 'first' && mount && this.idleLook > FP_RIDE_FOLLOW.idle) {
+      this.yaw += wrapAngle(player.heading - this.yaw) * Math.min(1, dt * FP_RIDE_FOLLOW.rate);
+    }
     if (this.mode === 'third') {
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.dy * 0.004, 0.02, 1.25);
       this.dist = THREE.MathUtils.clamp(this.dist + zoom, 2.5, 18);
@@ -1355,7 +1363,9 @@ export class CameraRig {
       const lat = (follow.pair.x - p.x) * Math.cos(this.yaw) - (follow.pair.z - p.z) * Math.sin(this.yaw);
       if (Math.abs(lat) > 0.4) this.followSide = lat > 0 ? 1 : -1;
     }
-    const azWant = mount && this.mode === 'third' ? rideAzimuth(sc) : follow ? FOLLOW_CAM.az * (this.followSide ?? 1) : 0;
+    // (🎥 vue de côté à cheval, src/game/rideCamera.js : la caméra se met au flanc droit du cheval)
+    const rideAz = this.sideRide ? SIDE_RIDE_AZ : rideAzimuth(sc);
+    const azWant = mount && this.mode === 'third' ? rideAz : follow ? FOLLOW_CAM.az * (this.followSide ?? 1) : 0;
     this.azOff = (this.azOff ?? 0) + (azWant - (this.azOff ?? 0)) * Math.min(1, dt * (follow ? 1.5 : 3));
     let off = this.azOff;
     if (mount && azWant && this.idleLook > 1.5) {

@@ -1,0 +1,28 @@
+// ❄️ Le sol de la saison : la neige qui tombe tient sur l'herbe, fond quand il fait doux ; les matins de gel en hiver,
+// l'herbe est givrée. Écrit gfx.snow (0 à 1), lu par le sol et les touffes d'herbe (src/game/World.js,
+// src/game/models/nature.js). Logique : src/sim/snowCover.js. Appelé par Game.frame avec la simulation des besoins.
+
+import { gfx } from './gfx.js';
+import { snowStep, frostOf, groundWhite } from '../sim/snowCover.js';
+
+/** Lissage de l'affichage (par seconde réelle) : le sol blanchit et reverdit en douceur. */
+const SHOW_RATE = 0.5;
+
+/** Met à jour la neige au sol (hours : heures de jeu écoulées depuis la dernière fois). */
+export function updateSeasonGround(game, hours) {
+  // (lieux déjà enneigés l'hiver : leur sol est blanc d'origine, rien à ajouter)
+  if (game.world?.snowy) {
+    game.snowCover = 0;
+    gfx.snow.value = 0;
+    return;
+  }
+  const temperature = game.temperature;
+  game.snowCover = snowStep(game.snowCover ?? 0, { weather: game.weather, temperature, hours });
+  game.frost = frostOf({ season: game.season, temperature, hour: game.hour, sun: game.sun });
+}
+
+/** Rapproche l'affichage de la neige de sa valeur (dt : secondes réelles). */
+export function showSeasonGround(game, dt) {
+  const want = game.interiors?.inside ? gfx.snow.value : groundWhite(game.snowCover ?? 0, game.frost ?? 0);
+  gfx.snow.value += (want - gfx.snow.value) * Math.min(1, dt * SHOW_RATE);
+}

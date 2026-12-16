@@ -1,0 +1,43 @@
+/* 🧑‍🏫 Cours d'équitation (src/ui/ridingSchool.js) : gros boutons (au moins 64 px pour les enfants), un seul bouton
+   principal par étape, retour visuel net quand on choisit un cheval. */
+
+.rs-big {
+  min-height: 64px;
+  width: 100%;
+  font-size: 1.1rem;
+  font-weight: 800;
+  border-radius: 18px;
+  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease-out;
+}
+.rs-big:active { transform: scale(0.95); }
+.rs-start[aria-disabled='true'] { opacity: 0.55; }
+.rs-start.ready { animation: rs-ready 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
+@keyframes rs-ready {
+  0% { transform: scale(0.9); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.rs-why { font-weight: 700; color: var(--muted); }
+.rs-horse { min-height: 64px; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.rs-horse.chosen { border: 3px solid var(--primary, #237a52); box-shadow: 0 4px 14px rgba(35, 122, 82, 0.25); transform: scale(1.02); }
+.rs-horse.locked { opacity: 0.6; }
+.rs-prep { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.rs-done { display: grid; place-items: center; min-height: 64px; border-radius: 18px; background: #e8f6ee; font-weight: 800; }
+.rs-away { margin-top: 14px; min-height: 48px; width: 100%; }
+.rs-stars { color: #e0a800; letter-spacing: 1px; }
+.rs-list { padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.rs-say { font-size: 1.15rem; font-weight: 700; text-align: center; }
+
+/* Dans la carrière : les 4 consignes sur une ligne, bien grosses. */
+body.rs-teaching .actv-choice-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+/* La zone verte : du moment « bien » jusqu'à la fin ; le trait du milieu, c'est « parfait » (src/game/TeachSession.js). */
+body.rs-teaching .actv-progress { height: 18px; }
+body.rs-teaching .actv-progress-target::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #1e7a40; }
+body.rs-teaching .actv-choice { min-height: 80px; }
+body.rs-teaching .actv-choice .ico { font-size: 2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-big, .rs-horse { transition: none; }
+  .rs-start.ready { animation: none; }
+  .rs-horse.chosen { transform: none; }
+}

@@ -960,7 +960,7 @@ export class TripFlow {
       g.rig.update(dt, { look: { dx: 0, dy: 0 }, zoom: 0, keyLook: { x: 0, y: 0 } }, g.player, g.world);
     }
     const hour = hourOf(g.profile.clock + (j ? j.trip.elapsed * 60 : 0));
-    g.world.updateSky(hour, g.weather, focus);
+    g.world.updateSky(hour, g.weather, focus, g.sun);
     g.world.updateClouds(dt);
     g.weather3d.update(dt, g.camera.position);
     g.renderer.render(g.scene, g.camera);

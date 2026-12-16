@@ -590,7 +590,7 @@ export class Structures {
   tick(here, hours, skipped) {
     const g = this.game;
     applyComfort(this.profile, here, hours, (a, s) => {
-      if (skipped) return isNight(this.profile.clock);
+      if (skipped) return isNight(this.profile.clock, g.sun);
       const e = g.entities.get(a.id);
       if (!e?.sleeping) return false;
       const z = homeZone(s);

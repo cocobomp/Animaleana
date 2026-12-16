@@ -18,6 +18,8 @@ import { vaultBlock } from '../sim/vaulting.js'; // 🤸 voltige
 import { awayCalendar, venueBanner, trainingCard } from './competitions.js'; // concours à l'extérieur et dressage
 import { openBeauty, beautyPick, beautyAnimalButtons, beautyRuns } from './beauty.js'; // concours de beauté
 import { vaultingPick } from './vaulting.js'; // 🤸 voltige
+import { openRidingSchool } from './ridingSchool.js'; // 🧑‍🏫 cours d'équitation
+import { SCHOOL } from '../sim/ridingSchool.js';
 
 export const TYPE_ICON = { jumping: '🏇', lesson: '🎓', trail: '🧭', agility: '🐕', hop: '🐇', show: '🎪', flat: '🎠', figures: '🔤', dressage: '🎠', beauty: '🎀', vaulting: '🤸' };
 const TIER_ICON = { gold: '🏆', silver: '🥈', bronze: '🥉' };
@@ -75,6 +77,8 @@ function playTab(ui, state) {
       h('span', { class: 'card-side' }, n ? h('small', {}, t('actv_ready', { n })) : h('small', {}, '—')));
   });
   const next = competitionsAt(g.profile.place, g.isHome, g.day, 7)[0];
+  // 🧑‍🏫 Donner des cours d'équitation (src/ui/ridingSchool.js)
+  cards.push(ridingSchoolCard(ui));
   // 🧭 Guide de randonnée : le carnet du métier (src/ui/trailGuide.js)
   cards.push(h('button', { class: 'card actv-card tg-card', onClick: () => ui.openTrailGuide() },
     h('span', { class: 'card-emoji' }, '🧭'),
@@ -88,6 +92,15 @@ function playTab(ui, state) {
       h('span', { class: 'card-emoji' }, '📅'),
       h('span', { class: 'card-main' }, h('b', {}, compName(next)), h('small', {}, whenText(g, next)))) : null,
   ];
+}
+
+function ridingSchoolCard(ui) {
+  const g = ui.game;
+  const open = g.level >= SCHOOL.minPlayerLevel;
+  return h('button', { class: 'card actv-card rs-card', onClick: () => (open ? openRidingSchool(ui) : ui.toast(t('rs_locked', { n: SCHOOL.minPlayerLevel }))) },
+    h('span', { class: 'card-emoji' }, '🧑‍🏫'),
+    h('span', { class: 'card-main' }, h('b', {}, t('rs_title')), h('small', {}, t('rs_cardDesc'))),
+    h('span', { class: 'card-side' }, h('small', {}, open ? '📒' : `🔒 ${t('rs_locked', { n: SCHOOL.minPlayerLevel })}`)));
 }
 
 const compName = (c) => t('actv_compName', { type: t(`actv_type_${c.type}`), level: t(`actv_level_${c.levelId}`) });

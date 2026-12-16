@@ -50,6 +50,10 @@ import {
   namesInUse,
 } from '../sim/animal.js';
 import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } from '../sim/time.js';
+import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
+import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
+import { RideCamera } from './rideCamera.js'; // 🎥
+import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
@@ -92,6 +96,8 @@ import { doPraise, canPraise } from '../sim/praise.js'; // 🤚 « Bravo ! » / 
 import { matchyOf } from '../sim/matchy.js'; // 🎨 tout assorti : tapis, guêtres et bombe
 import { Beauty } from './Beauty.js'; // concours de beauté : préparation visible sur l'animal, présentation au juge
 import { TrailGuide } from './TrailGuide.js'; // 🧭 métier guide de randonnée : visiteurs, balades guidées
+import { RidingSchool } from './RidingSchool.js'; // 🧑‍🏫 cours d'équitation : élèves, cours dans la carrière
+import './TeachSession.js'; // (inscrit la séance « teach » dans SESSION_TYPES)
 import { t, ta, L, getLang, fmtHour } from '../i18n.js'; // (ta : « blessée » plutôt que « malade », src/i18n.js)
 // Vue d'ensemble (d'en haut) et constructions du joueur.
 import { Structures } from './Structures.js';
@@ -207,6 +213,7 @@ export class Game {
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
     this.rig = new CameraRig(this.camera);
+    this.rideCamera = new RideCamera(this); // 🎥 vues à cheval : derrière, entre les oreilles, de côté
     this.input = new Input(renderer.domElement, document.getElementById('joystick'));
     this.input.onKey = (code) => this.onKey(code);
     this.input.onTap = (x, y) => this.onTap(x, y);
@@ -239,6 +246,7 @@ export class Game {
     this.beauty = new Beauty(this); // concours de beauté (game.beauty)
     this.dogTrainer = new DogTrainer(this);
     this.trailGuide = new TrailGuide(this); // 🧭 guide de randonnée
+    this.ridingSchool = new RidingSchool(this); // 🧑‍🏫 cours d'équitation
     this.droppingMeshes = new Map();
     this.timeScale = 1; // 0 = pause
     this.profile = null;
@@ -696,6 +704,7 @@ export class Game {
     this.savedKey = null;
     this.otherCopy = null; // la copie de secours faite pendant cette partie (une seule, mise à jour ensuite)
     this.rig.mode = profile.settings.camera ?? 'third';
+    this.rideCamera.riding = false; // (la vue à cheval de cette partie, dès qu'on monte)
     this.player = this.player ?? new Player(this.scene, this.world, profile.avatar);
     this.player.setAvatar(profile.avatar);
     // Bruit des pas selon le sol (herbe, terre, plancher, pierre…), sabots à cheval.
@@ -781,7 +790,7 @@ export class Game {
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
-    try { this.world.updateSky(this.hour, this.weather, this.player.position); } catch (err) { console.warn('[warmUp] ciel', err); }
+    try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
     warmScene(this.renderer, this.scene, this.camera, {
       onProgress: (part) => cover.set(part),
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
@@ -884,6 +893,11 @@ export class Game {
 
   get season() {
     return placeSeason(this.profile?.place ?? 'maison', seasonOf(new Date()));
+  }
+
+  /** 🌅 Lever et coucher du soleil aujourd'hui, ici (src/sim/daylight.js) : nuit tôt en hiver, tard en été. */
+  get sun() {
+    return sunOfPlace(this.placeDef);
   }
 
   get isHome() {
@@ -1531,7 +1545,7 @@ export class Game {
     // Vitesse : réglage de la durée d'une journée × boutons pause / ×1 / ×2 / ×4.
     const mps = minutesPerSecond(p.settings.timeSpeed) * this.timeScale;
     p.clock += dt * mps;
-    const night = isNight(p.clock);
+    const night = isNight(p.clock, this.sun);
 
     const ctrl = this.input.poll();
     if (ctrl.look.dx || ctrl.look.dy || ctrl.zoom) this.ui.hideHelp?.();
@@ -1605,6 +1619,7 @@ export class Game {
       // (séance à cheval vers des repères — saut, leçon, dressage, balade : la caméra montre ce qui arrive devant)
       const ses = this.activities.session;
       this.rig.course = !!(ses?.mount && this.player.mount === ses.mount);
+      this.rideCamera.update();
       this.rig.update(dt, ctrl, this.player, this.world);
       this.fadeOccluders();
     }
@@ -1619,10 +1634,11 @@ export class Game {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
     }
 
-    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position);
+    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position, this.sun);
     this.dayLight = day; // 0 la nuit, 1 le jour (ambiance sonore)
     if (this.mgmt.active) this.mgmt.liftFog(); // vue d'en haut : le brouillard commence plus loin
     this.world.updateClouds(dt);
+    showSeasonGround(this, dt);
     this.player.torch.intensity = (1 - day) * 6;
     const flash = this.weather3d.update(dt, this.camera.position);
     if (flash) this.world.hemi.intensity += flash * 3;
@@ -1639,6 +1655,7 @@ export class Game {
       // Nappe sonore : oiseaux le jour, grillons la nuit, vent, pluie ; assourdie dans un bâtiment.
       audio.ambience({ weather: this.weather, night: (this.dayLight ?? 1) < 0.35, biome: this.placeDef.biome, indoors: !!this.interiors.inside });
       const weather = this.simWeather();
+      updateSeasonGround(this, hours); // ❄️ neige qui tient, givre du matin (src/game/seasonGround.js)
       // En pause, rien ne change (on peut quand même se promener).
       const here = hours > 0 ? this.animalsHere() : [];
       if (hours > 0) this.farmTick(here, hours);
@@ -1727,6 +1744,8 @@ export class Game {
     this.venue.update(dt); // concours à l'extérieur
     this.clients.update(dt); // clients et métiers
     this.trailGuide.update(dt); // 🧭 visiteurs qui demandent une balade
+    this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
+    this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     if (!this.ui.vxCover) this.renderer.render(this.scene, this.camera);
   }
@@ -1821,6 +1840,7 @@ export class Game {
     this.raycaster.setFromCamera(ndc, this.camera);
     if (this.tripFlow.onTap(this.raycaster)) return; // chargement du véhicule de voyage
     if (this.trailGuide.onTap(this.raycaster)) return; // 🧭 des visiteurs : on va leur parler
+    if (this.ridingSchool.onTap(this.raycaster)) return; // 🧑‍🏫 un élève : on va lui parler
     // Une aide : on va la voir et on discute (src/ui/helperChat.js).
     const hitH = this.raycaster.intersectObjects([...this.helpers.values()].map((x) => x.root), true)[0];
     if (hitH) {
@@ -2421,7 +2441,7 @@ export class Game {
     } else if (this.player.mount) {
       best = { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
         if (e.inside) continue; // rangé dans la maison des animaux
@@ -2511,6 +2531,7 @@ export class Game {
       case 'salon': this.groomer.open(); break; // salon de toilettage
       case 'client': this.clients.talk(); break; // parler au visiteur (src/game/Clients.js)
       case 'trailVisitor': this.trailGuide.talk(); break; // 🧭 parler aux visiteurs (src/game/TrailGuide.js)
+      case 'ridingStudent': openRidingSchool(this.ui); break; // 🧑‍🏫 parler à l'élève (src/ui/ridingSchool.js)
       default:
     }
   }
@@ -2518,6 +2539,7 @@ export class Game {
   toggleCamera() {
     // (une activité qui mène la caméra a ses propres vues : 🎥 passe de l'une à l'autre — voltige)
     if (this.activities?.session?.cameraButton?.()) return;
+    if (this.rideCamera?.cycle()) return; // 🎥 en selle : derrière, entre les oreilles, de côté (src/game/rideCamera.js)
     this.rig.mode = this.rig.mode === 'third' ? 'first' : 'third';
     this.profile.settings.camera = this.rig.mode;
   }

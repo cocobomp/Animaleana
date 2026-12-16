@@ -632,7 +632,7 @@ export class Interiors {
     }
 
     // Lumières la nuit : la maison est toujours éclairée, l'écurie seulement avec l'éclairage acheté.
-    const night = isNight(this.profile.clock);
+    const night = isNight(this.profile.clock, this.game.sun); // (🌅 selon la saison)
     const stableLit = night && hasUpgrade(this.f, 'stable', 'lights');
     st.model.lampMat.emissiveIntensity = stableLit ? 1.5 : 0;
     st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;

@@ -15,6 +15,7 @@ import { openVehicleMenu, openPackingModal, cargoSummary, cargoName } from './ve
 import { luggageHere, luggageEmoji } from '../sim/cargo.js';
 import { thumb } from '../game/thumbScenes.js'; // vignette 3D du véhicule du voyage
 import { keyLabel } from './keys.js'; // ⌨️ (« Z S ou ↑ ↓ » : les lettres de ce clavier)
+import { trailViewButton } from './rideViewButton.js'; // 🎥 vues à cheval en balade
 
 // ------------------------------------------------------------ outils
 
@@ -198,9 +199,10 @@ export function renderJourney(ui, flow) {
   // Vue 3D du trajet (game/RoadView.js) : de la cabine, de dehors, ou dans le van ; à cheval (game/TrailView.js) :
   // derrière le cavalier, en selle, ou autour.
   const rv = j.road ?? j.trail;
-  const cams = j.trail ? [['behind', '🎥', 'trail_camBehind'], ['rider', '🏇', 'trail_camRider'], ['side', '🔄', 'trail_camSide']]
-    : [['cab', '🚙', 'veh_camCab'], ['outside', '🎥', 'veh_camOutside'], ...(j.vehicle?.trailer ? [['trailer', '🐴', 'veh_camTrailer']] : [])];
-  const camList = rv ? cams
+  // (à cheval : un seul bouton 🎥 qui fait défiler derrière, entre les oreilles, de côté — la même vue qu'à la ferme,
+  // gardée dans la partie : src/ui/rideViewButton.js)
+  const cams = [['cab', '🚙', 'veh_camCab'], ['outside', '🎥', 'veh_camOutside'], ...(j.vehicle?.trailer ? [['trailer', '🐴', 'veh_camTrailer']] : [])];
+  const camList = j.trail ? [trailViewButton(ui, rv, () => renderJourney(ui, flow))] : rv ? cams
     .map(([mode, icon, key]) => h('button', { class: `small ${rv.cameraMode === mode ? 'active' : ''}`, onClick: () => { rv.setCameraMode(mode); renderJourney(ui, flow); } }, `${icon} ${t(key)}`)) : [];
   // On peut replier la fiche pour regarder la route : pendant qu'on roule, et aussi aux pauses sur un téléphone
   // (sur un grand écran, la fiche est rangée à droite : elle reste dépliée aux pauses).

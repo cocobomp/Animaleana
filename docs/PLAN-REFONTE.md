@@ -156,6 +156,11 @@ Pour l'enfant : en Facile, aucune mort et des besoins plus lents. En Hardcore, c
   - Couleurs de peau et de vêtements par uniformes, visage `avatarFace.js` réutilisé, LOD décimé à environ 4k triangles pour les visiteurs, contact shadow.
   - Fichiers : `avatarModel.js`, `avatarRig.js`, `avatarMotion.js`, `Clients.js`, `HelperEntity.js`, `TrailGuide.js`, `Events.js`.
   - Pour l'enfant : un vrai personnage souple à la place d'un mannequin.
+  - **Fait (corps)** : `public/models/avatar_body.glb` (Superhero_Female de la version gratuite, recalé et habillé par
+    `tools/personnage`), accroché au squelette du jeu par `avatarBody.js` ; l'animation procédurale (marche, vie,
+    gestes, cheval) est gardée, la tête, le visage et les coiffures aussi. Reste : clips de l'Universal Animation
+    Library (pas utilisés : l'animation du jeu couvre déjà tout), corps de garçon et d'adulte (la version gratuite n'a
+    que les deux « Superhero »), amazone.
 - **KTX2** (ETC1S pour les couleurs, UASTC pour les normales) dans `tools/*/build` et `KTX2Loader` dans `assets.js`, puis textures en 2048 pour les gros plans (M–L). Dépend du précalcul de `furLow`.
 - **Coques de poils** pour les chiens et les lapins en qualité haute, dans les soins (M).
 - **LOD des animaux** au-delà de 15 m et nettoyage des clips d'animation inutilisés dans les GLB (M).

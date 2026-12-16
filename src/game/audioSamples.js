@@ -34,6 +34,14 @@ export const SAMPLE_FAMILIES = {
   'amb-birds': 1,
   'amb-crickets': 1,
   'amb-rain': 1,
+  coin: 3,
+  click: 1,
+  chime: 2,
+  applause: 1,
+  'horse-eat': 1,
+  'hoof-walk': 1,
+  'hoof-trot': 1,
+  'hoof-gallop': 1,
 };
 
 const BASE = 'sounds/';

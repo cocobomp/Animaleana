@@ -62,6 +62,10 @@ const STEP_SAMPLES = {
   hoof: { family: 'step-hoof', gain: 0.45, rate: 1 },
 };
 
+// Sabots sous le cavalier : allure → boucle enregistrée ; volume.
+const HOOF_LOOPS = { walk: 'hoof-walk', trot: 'hoof-trot', canter: 'hoof-gallop', gallop: 'hoof-gallop' };
+const HOOF_GAIN = 0.45;
+
 // Notes (Hz) des sons de l'interface, et harmoniques d'une petite cloche [multiple, niveau].
 const NOTE = {
   C5: 523.25, E5: 659.25, G5: 783.99, A5: 880, B5: 987.77,
@@ -232,7 +236,19 @@ export class Audio {
     try {
       this.master = this.track(c.createGain());
       this.master.gain.value = 0;
-      this.master.connect(c.destination);
+      // Limiteur en sortie : plusieurs sons en même temps ne saturent jamais (pas de son « éclaté »).
+      if (typeof c.createDynamicsCompressor === 'function') {
+        const lim = this.track(c.createDynamicsCompressor());
+        lim.threshold.value = -12;
+        lim.knee.value = 10;
+        lim.ratio.value = 10;
+        lim.attack.value = 0.003;
+        lim.release.value = 0.25;
+        this.master.connect(lim);
+        lim.connect(c.destination);
+      } else {
+        this.master.connect(c.destination);
+      }
       this.sfx = this.track(c.createGain());
       this.sfx.gain.value = 1;
       this.sfx.connect(this.master);
@@ -582,19 +598,21 @@ export class Audio {
     const t = c.currentTime;
     const d = this.sfx;
     switch (kind) {
-      case 'ok': // deux notes qui montent (sol, do)
-        this.bell(d, NOTE.G5, { t, gain: 0.11, decay: 0.18 });
-        this.bell(d, NOTE.C6, { t: t + 0.08, gain: 0.12, decay: 0.32 });
+      case 'ok': // un vrai clic, puis une note claire
+        if (!this.sample(d, 'click', { t, gain: 0.35 })) this.bell(d, NOTE.G5, { t, gain: 0.11, decay: 0.18 });
+        this.bell(d, NOTE.C6, { t: t + 0.05, gain: 0.06, decay: 0.3 });
         break;
       case 'cancel': // deux notes douces qui descendent
         this.tone(d, { type: 'triangle', f: NOTE.E5, dur: 0.12, gain: 0.08, t, attack: 0.005, release: 0.1 });
         this.tone(d, { type: 'triangle', f: NOTE.C5, dur: 0.2, gain: 0.08, t: t + 0.09, attack: 0.005, release: 0.18 });
         break;
-      case 'coin': // la pièce : si puis mi, brillant
+      case 'coin': // une vraie pièce qui tombe dans un pot (sinon : si puis mi, brillant)
+        if (this.sample(d, 'coin', { t, gain: 0.45, rate: 0.95 + ((this.clock() * 5.1) % 1) * 0.1 })) break;
         this.bell(d, NOTE.B5, { t, gain: 0.09, decay: 0.12 });
         this.bell(d, NOTE.E6, { t: t + 0.07, gain: 0.1, decay: 0.42 });
         break;
-      case 'levelUp': // arpège de do majeur, puis l'accord qui scintille
+      case 'levelUp': // un vrai carillon, et l'arpège de do majeur qui monte
+        this.sample(d, 'chime', { t, gain: 0.4 });
         [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f, i) => this.bell(d, f, { t: t + i * 0.1, gain: 0.1, decay: 0.3 }));
         [NOTE.C6, NOTE.E6, NOTE.G6].forEach((f) => this.bell(d, f, { t: t + 0.42, gain: 0.06, decay: 0.9 }));
         break;
@@ -609,7 +627,8 @@ export class Audio {
         this.tone(d, { type: 'triangle', f: 1500, dur: 0.04, gain: 0.08, t, attack: 0.003 });
         this.tone(d, { type: 'triangle', f: 1900, dur: 0.05, gain: 0.08, t: t + 0.07, attack: 0.003 });
         break;
-      default: // tap : un petit « toc » de bois, court et discret
+      default: // tap : un vrai petit clic (sinon un « toc » de bois fabriqué)
+        if (this.sample(d, 'click', { t, gain: 0.28, rate: 0.95 + ((this.clock() * 3.3) % 1) * 0.1 })) break;
         this.tone(d, { type: 'sine', f: 900, curve: [[0.04, 620]], dur: 0.05, gain: 0.1, t, attack: 0.002, release: 0.045 });
         this.burst(d, { t, dur: 0.02, gain: 0.03, filter: { type: 'highpass', f: 3000 }, decay: 'exp' });
     }
@@ -627,11 +646,68 @@ export class Audio {
       this.bell(d, NOTE.G6, { t: t + 0.06, gain: 0.08, decay: 0.28 });
     } else if (kind === 'bad') { // un « bonk » sourd, jamais méchant
       this.tone(d, { type: 'triangle', f: 260, curve: [[0.16, 190]], dur: 0.18, gain: 0.09, t, attack: 0.004, release: 0.16, filter: { type: 'lowpass', f: 800 } });
-    } else { // bravo : arpège de sol majeur et un scintillement
+    } else { // bravo : applaudissements, carillon, arpège de sol majeur
+      this.sample(d, 'applause', { t: t + 0.25, gain: 0.35 });
+      this.sample(d, 'chime', { t, gain: 0.3 });
       [NOTE.G5, NOTE.B5, NOTE.D6, NOTE.G6].forEach((f, i) => this.bell(d, f, { t: t + i * 0.09, gain: 0.1, decay: i === 3 ? 0.7 : 0.25 }));
       this.bell(d, NOTE.D7, { t: t + 0.4, gain: 0.03, decay: 0.6 });
     }
     return true;
+  }
+
+  // ---------------------------------------------------------------- sabots sous le cavalier
+
+  /**
+   * À cheval : le vrai bruit des sabots au pas, au trot ou au galop, en boucle, tant que le cheval avance.
+   * gait : 'walk' | 'trot' | 'canter' | 'gallop' | 'halt' | null (pas à cheval). Appelé à chaque image : ne fait
+   * rien si l'allure ne change pas. Renvoie true si les sabots sont joués par l'enregistrement (les pas un à un se
+   * taisent alors).
+   */
+  ride(gait) {
+    const c = this.ready();
+    const family = c && gait ? HOOF_LOOPS[gait] ?? null : null;
+    const real = family && this.bank?.has(family) ? family : null;
+    if (real !== this.rideFamily) {
+      this.stopRide();
+      if (real) this.startRide(c, real);
+    }
+    this.riding = !!this.rideLayer;
+    return this.riding;
+  }
+
+  startRide(c, family) {
+    try {
+      const l = this.makeLoop(c, family, 1);
+      if (!l) return;
+      l.g.connect(this.sfx);
+      l.nodes.push(l.g);
+      l.g.gain.setValueAtTime(0, c.currentTime);
+      l.g.gain.linearRampToValueAtTime(HOOF_GAIN, c.currentTime + 0.15);
+      this.rideLayer = l;
+      this.rideFamily = family;
+    } catch {
+      this.rideLayer = null;
+      this.rideFamily = null;
+    }
+  }
+
+  stopRide() {
+    const l = this.rideLayer;
+    this.rideLayer = null;
+    this.rideFamily = null;
+    if (!l) return;
+    try {
+      const t = this.ctx.currentTime;
+      l.g.gain.cancelScheduledValues(t);
+      l.g.gain.setValueAtTime(l.g.gain.value, t);
+      l.g.gain.linearRampToValueAtTime(0, t + 0.2);
+    } catch { /* rien */ }
+    this.after(260, () => {
+      for (const n of l.nodes) {
+        try { n.stop?.(); } catch { /* rien */ }
+      }
+      this.untrack(l.nodes);
+    });
   }
 
   // ---------------------------------------------------------------- pas

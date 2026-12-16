@@ -72,12 +72,25 @@ CUTS = [
     ('bucket', '0543', 3.35, 0.4, 0.1),
     ('owl', '1764', 0.1, 0.85, 0.15),
     ('thunder', '3113', 0.95, 4.0, 1.2),
+    # sons de l'interface : vraies pièces, vrai clic, carillon, applaudissements ; le cheval qui croque
+    ('coin-1', '0339', 0, 0.7, 0.15),
+    ('coin-2', '0340', 0, 0.45, 0.1),
+    ('coin-3', '0341', 0, 0.75, 0.15),
+    ('click', '1742', 0, 0.12, 0.04),
+    ('chime-1', '2086', 0.1, 1.3, 0.5),
+    ('chime-2', '2087', 0.8, 1.2, 0.5),
+    ('applause', '2363', 0.3, 3.0, 1.2),
+    ('horse-eat', '1847', 3.3, 2.2, 0.3),
 ]
 LOOPS = [
     # nom, numéro, début, durée de la boucle, fondu croisé
     ('amb-birds', '0999', 40, 30, 2),
     ('amb-crickets', '1880', 60, 24, 2),
     ('amb-rain', '1289', 20, 20, 1.5),
+    # sabots sous le cavalier, un pas, un trot et un galop réguliers (fondu court : le rythme reste net)
+    ('hoof-walk', '1854', 40.8, 2.85, 0.05),
+    ('hoof-trot', '1852', 25.5, 4.4, 0.05),
+    ('hoof-gallop', '1850', 9.8, 5.3, 0.05),
 ]
 
 

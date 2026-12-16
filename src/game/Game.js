@@ -682,7 +682,10 @@ export class Game {
     this.player = this.player ?? new Player(this.scene, this.world, profile.avatar);
     this.player.setAvatar(profile.avatar);
     // Bruit des pas selon le sol (herbe, terre, plancher, pierre…), sabots à cheval.
-    this.player.onStep = (running, hoof) => audio.step(hoof ? 'hoof' : this.surfaceAt(), running);
+    this.player.onStep = (running, hoof) => {
+      if (hoof && audio.riding) return; // (à cheval, les sabots enregistrés jouent déjà en boucle)
+      audio.step(hoof ? 'hoof' : this.surfaceAt(), running);
+    };
     // Balade libre à cheval : le cheval trop fatigué pour galoper, ou qui fait un écart (src/sim/riding.js).
     this.player.onGait = (gait, why) => {
       const m = this.player.mount?.data;
@@ -1512,6 +1515,7 @@ export class Game {
       this.player.gaitEnabled = !this.activities.active; // (pendant une activité, c'est elle qui mène le cheval)
       this.player.postAuto = !!this.tripFlow?.active; // (voyage à cheval : trot enlevé sans le bouton)
       this.player.update(mgmt ? 0 : wdt, pctrl, this.rig.yaw, this.rig.mode === 'first');
+      audio.ride(this.player.mount && this.player.speed > 0.3 && !mgmt ? this.player.gaitNow : null);
       this.tickRide(mgmt ? 0 : wdt); // 🏇 ta balade
       for (const e of entities) e.update(wdt, ctx);
       this.player.lateUpdate?.(mgmt ? 0 : wdt); // le cavalier suit le cheval qu'on vient d'animer

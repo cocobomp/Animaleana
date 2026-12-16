@@ -1,11 +1,12 @@
 // Corps souple des personnages (avatar de l'enfant, visiteurs, aides, voisin…) : un seul maillage déformé par un
-// squelette (public/models/avatar_body.glb, fait par tools/personnage depuis « Universal Base Characters » de
+// squelette (public/models/avatar_body*.glb, faits par tools/personnage depuis « Universal Base Characters » de
 // Quaternius, CC0), habillé d'un tee-shirt, d'un pantalon et de bottines, avec de vraies mains à cinq doigts.
+// Trois corps (BODY_KEYS) : enfant, femme et homme, mêmes articulations, silhouettes différentes.
 // Il remplace les membres en tubes rigides du mannequin procédural (avatarModel.js), mais l'animation ne change pas :
 // les os du GLB sont accrochés aux groupes du squelette du jeu (hanches, genoux, chevilles, torse, épaules, coudes,
 // mains), qui restent animés par avatarModel.js, avatarRig.js et avatarMotion.js (marche, vie, gestes de soin, cheval,
 // cinématique inverse). La tête sculptée, le visage et les coiffures restent ceux du jeu.
-// Couleurs par matière : peau (texture de détail multipliée par la couleur choisie), haut, bas, chaussures.
+// Couleurs par matière : peau (couleur unie choisie), haut, bas, chaussures.
 // Deux niveaux de détail : le corps complet de près (≈ 16 k triangles), le corps allégé (≈ 5 k) au-delà de
 // LOD_DISTANCE, et toujours en qualité basse (téléphone).
 // Tant que le GLB n'est pas arrivé, le personnage garde le corps procédural ; il est changé sur place à l'arrivée
@@ -18,10 +19,18 @@ import { getModel, loadModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 
 export const AVATAR_BODY_KEY = 'avatar_body';
+/**
+ * Trois corps : l'enfant (l'avatar du joueur, les élèves et les enfants qui passent), la femme et l'homme (visiteurs
+ * adultes, aides, voisin, juge, entraîneuse, vendeur). look.body choisit ; sans précision, c'est l'enfant.
+ */
+export const BODY_KEYS = { child: AVATAR_BODY_KEY, woman: 'avatar_body_woman', man: 'avatar_body_man' };
+
+/** Corps d'un personnage d'après son apparence ('child', 'woman' ou 'man'). */
+export const bodyKind = (look) => (BODY_KEYS[look?.body] ? look.body : 'child');
 
 /** Au-delà (m de la caméra), le corps allégé. */
 const LOD_DISTANCE = 9;
-/** Moyenne de la texture de détail de la peau (0,8 en sRVB, soit ≈ 0,6 en linéaire) : on la compense. */
+/** Moyenne d'une éventuelle texture de détail de la peau (0,8 en sRVB, soit ≈ 0,6 en linéaire) : on la compense. */
 const SKIN_DETAIL_GAIN = 1 / 0.604;
 const CLOTH_ROUGHNESS = 0.88;
 const SHOE_ROUGHNESS = 0.5;
@@ -63,27 +72,29 @@ function boneDrivers(a) {
   return d;
 }
 
-/** Vrai si le corps souple est prêt (le GLB est chargé). */
-export const hasAvatarBody = () => !!getModel(AVATAR_BODY_KEY);
+/** Vrai si le corps souple de ce type est prêt (son GLB est chargé). */
+export const hasAvatarBody = (kind = 'child') => !!getModel(BODY_KEYS[kind] ?? AVATAR_BODY_KEY);
 
-const waiting = new Set();
-let requested = false;
+const waiting = new Map();
+const requested = new Set();
 
-/** Demande le GLB du corps (une fois) ; à son arrivée, les personnages en attente changent de corps. */
-export function requestAvatarBody() {
-  if (requested) return;
-  requested = true;
-  loadModel(AVATAR_BODY_KEY).then((gltf) => {
+/** Demande le GLB d'un corps (une fois) ; à son arrivée, les personnages qui l'attendent changent de corps. */
+export function requestAvatarBody(kind = 'child') {
+  if (requested.has(kind)) return;
+  requested.add(kind);
+  loadModel(BODY_KEYS[kind]).then((gltf) => {
     if (!gltf) return;
-    for (const { a, look, bump } of waiting) upgrade(a, look, bump);
-    waiting.clear();
+    for (const { a, look, bump } of waiting.get(kind) ?? []) upgrade(a, look, bump);
+    waiting.delete(kind);
   });
 }
 
 /** Personnage construit avant l'arrivée du GLB : il prendra le corps souple dès qu'il sera là. */
 export function upgradeWhenReady(a, look, bump = null) {
-  waiting.add({ a, look, bump });
-  requestAvatarBody();
+  const kind = bodyKind(look);
+  if (!waiting.has(kind)) waiting.set(kind, new Set());
+  waiting.get(kind).add({ a, look, bump });
+  requestAvatarBody(kind);
 }
 
 /** Remplace le corps procédural (meshes marqués userData.avatarBody) par le corps souple. */
@@ -103,8 +114,9 @@ function upgrade(a, look, bump) {
 function makeMaterials(src, look, bump) {
   const skinSrc = src.skin;
   for (const t of [skinSrc?.map, skinSrc?.normalMap]) if (t) t.userData.shared = true;
+  // Peau unie (corps actuels) ; une texture de détail, si un GLB en apporte une, est compensée.
   const skin = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(look.skin).multiplyScalar(SKIN_DETAIL_GAIN),
+    color: new THREE.Color(look.skin).multiplyScalar(skinSrc?.map ? SKIN_DETAIL_GAIN : 1),
     map: skinSrc?.map ?? null,
     normalMap: skinSrc?.normalMap ?? null,
     roughness: 0.6,
@@ -144,7 +156,7 @@ function relaxFingers(bones) {
  * Pose le corps souple sur le personnage a (buildAvatar, groupes au repos ou animés) ; renvoie false si le GLB n'est
  * pas encore chargé. bump : relief de tissu (qualité haute) ou null ; gltf : le GLB (celui du jeu par défaut).
  */
-export function attachAvatarBody(a, look, bump = null, gltf = getModel(AVATAR_BODY_KEY)) {
+export function attachAvatarBody(a, look, bump = null, gltf = getModel(BODY_KEYS[bodyKind(look)])) {
   if (!gltf) return false;
   const scene = cloneSkeleton(gltf.scene);
   scene.updateMatrixWorld(true);

@@ -3,27 +3,32 @@
 #   des habits sont droits ;
 # - chaque face reçoit une matière (peau, haut, bas) selon sa hauteur et ses poids (bras, jambes) ;
 # - la tête et le haut du cou sont retirés (le jeu garde sa tête sculptée, son visage et ses coiffures) ;
-# - les bords entre matières sont décousus : les habits sont lissés (plus de muscles ni de poitrine d'adulte),
-#   aplatis devant et derrière (silhouette d'enfant), gonflés un peu au-dessus de la peau, et leur bord replié
-#   vers l'intérieur fait un ourlet ;
+# - la silhouette vient de shape.py (enfant, femme ou homme) ;
+# - les bords entre matières sont décousus : les habits sont lissés, gonflés un peu au-dessus de la peau, et leur
+#   bord replié vers l'intérieur fait un ourlet ;
 # - les pieds sont remplacés par des bottines arrondies (enveloppe du pied, subdivisée et lissée), semelle à part.
 
 import bmesh
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
+import shape
+
 SKIN, TOP, BOTTOM, SHOES, SOLE = range(5)
 NAMES = ('skin', 'top', 'bottom', 'shoes', 'sole')
 
 CUT_Z = 1.425  # au-dessus : retiré (la tête du jeu prend la suite)
 NECK_Z = 1.365  # col du tee-shirt
-WAIST_Z = 0.93  # bas du tee-shirt (par-dessus la ceinture du pantalon)
-SLEEVE_Z = 1.17  # bout des manches courtes
+# Bas du tee-shirt (par-dessus la ceinture du pantalon) et bout des manches courtes, par corps : le tee-shirt de
+# l'enfant descend plus bas (jambes qui paraissent plus courtes).
+CUTS = {'child': (0.835, 1.15), 'woman': (0.92, 1.19), 'man': (0.9, 1.15)}
+WAIST_Z, SLEEVE_Z = CUTS['child']
 SHOE_Z = 0.115  # bas du pantalon
 BOOT_TOP = 0.14  # haut de la bottine (rentré dans le pantalon)
 SOLE_Z = 0.022
-OFFSET = {TOP: 0.016, BOTTOM: 0.009}
-SMOOTH = {TOP: 24, BOTTOM: 14}
+# Les sections de shape.py décrivent déjà l'extérieur des habits : ils ne sont gonflés que pour passer par-dessus la
+# peau (manches) et le tee-shirt par-dessus le pantalon.
+OFFSET = {TOP: 0.008, BOTTOM: 0.004}
 HEM = 0.004  # profondeur de l'ourlet sous la peau
 ARM_BONES = ('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
 LEG_BONES = ('thigh', 'calf', 'foot', 'ball')
@@ -67,8 +72,11 @@ def _cut_planes(bm):
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector((0, 0, z)), plane_no=Vector((0, 0, 1)), dist=1e-5)
 
 
-def dress(obj):
-    """Habille le corps (mode objet ; repère de l'objet = repère monde)."""
+def dress(obj, kind, axes):
+    """Habille le corps (mode objet ; repère de l'objet = repère monde) ; kind : 'child', 'woman' ou 'man' ;
+    axes : axe de chaque partie (voir shape.shape)."""
+    global WAIST_Z, SLEEVE_Z
+    WAIST_Z, SLEEVE_Z = CUTS[kind]
     names = {vg.index: vg.name for vg in obj.vertex_groups}
     bm = bmesh.new()
     bm.from_mesh(obj.data)
@@ -76,6 +84,7 @@ def dress(obj):
     # Le glTF dédouble les sommets le long des coutures des UV : on les recoud (sinon chaque couture devenait un bord,
     # avec un ourlet en plein milieu de l'épaule).
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    shape.shape(bm, dl, names, axes, kind)
     feet = _foot_sources(bm, dl, names)
     _cut_planes(bm)
     arm, leg = _part_weights(bm, dl, names)
@@ -131,32 +140,11 @@ def _inflate_and_hem(bm, region):
 
 
 def _shape_cloth(bm, region):
-    """Lissage des habits (bords fixes), silhouette d'enfant (poitrine et fesses aplaties)."""
-    for r in (TOP, BOTTOM):
-        vs = [v for v in bm.verts if region[v] == r and not v.is_boundary]
-        for _ in range(SMOOTH[r]):
-            bmesh.ops.smooth_vert(bm, verts=vs, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    cy = 0.005
-    for v in bm.verts:
-        r = region[v]
-        z = v.co.z
-        if r in (TOP, BOTTOM) and abs(v.co.x) < 0.2:
-            # Buste d'enfant : le devant (poitrine, ventre) revient vers l'axe, le dos se redresse un peu ; même
-            # réglage pour le tee-shirt et le haut du pantalon (le bas du tee-shirt reste par-dessus). Fondu vers
-            # les épaules et les manches (sans quoi un pli marquait le bord de la zone aplatie).
-            k = _ramp(z, 0.8, 1.02) * _ramp(-z, -1.36, -1.26) * _ramp(-abs(v.co.x), -0.2, -0.12)
-            front = v.co.y < cy
-            if front or r == TOP:
-                s = 0.4 if front else 0.85
-                v.co.y = cy + (v.co.y - cy) * (1 - k * (1 - s))
-        if r == BOTTOM and 0.62 < z < 0.98 and v.co.y > 0.0:
-            # Fesses : moins rebondies (pantalon d'enfant).
-            v.co.y *= 1 - _ramp(z, 0.62, 0.74) * _ramp(-z, -0.98, -0.88) * 0.3
-
-
-def _ramp(x, a, b):
-    """0 avant a, 1 après b, linéaire entre les deux."""
-    return min(1.0, max(0.0, (x - a) / (b - a)))
+    """Habits lissés (bords fixes) : les raccords des sections disparaissent, sans plis."""
+    bm.verts.index_update()
+    import numpy as np
+    mask = np.array([region[v] in (TOP, BOTTOM) and not v.is_boundary for v in bm.verts])
+    shape.taubin(bm, mask, 8)
 
 
 def _foot_sources(bm, dl, names):

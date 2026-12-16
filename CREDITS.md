@@ -10,7 +10,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Pack | Auteur | Licence | Fichiers dans `public/models/` |
 | --- | --- | --- | --- |
 | Ultimate Nature Pack | [Quaternius](https://quaternius.com) | CC0 1.0 | `tree_*.glb`, `rock_*.glb`, `bush.glb` |
-| Corps des personnages (avatar, visiteurs) : *Superhero_Female* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb` |
+| Corps des personnages (avatar, visiteurs, aides) : *Superhero_Female* et *Superhero_Male* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb`, `avatar_body_woman.glb`, `avatar_body_man.glb` |
 | Cheval réaliste : modèle et textures (*Realtime Ranchers 3D model pack*) | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Cheval réaliste : squelette (*Rigged horse*) | [ChadM](https://opengameart.org/content/rigged-horse), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Chiens moyens et grands : *Animated Dog Shiba Inu* | [quander](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb` |
@@ -31,8 +31,9 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 Conversion : FBX → glTF binaire avec three.js (FBXLoader + GLTFExporter), animations
 ré-échantillonnées à 12 images/s, compression `meshopt` via glTF-Transform. Tout le reste
 (bâtiments, têtes et coiffures des personnages, autres espèces) est pour l'instant dessiné par le code du jeu.
-Le corps des personnages est celui de Quaternius, recalé sur le squelette du jeu, aux proportions d'un enfant et habillé
-(tee-shirt, pantalon, bottines) par `tools/personnage` (voir son `LISEZMOI.md` et `src/game/models/avatarBody.js`).
+Les trois corps des personnages (enfant, femme, homme) viennent de ceux de Quaternius : recalés sur le squelette du
+jeu, lissés (plus de muscles), redessinés section par section et habillés (tee-shirt ample, pantalon droit, bottines)
+par `tools/personnage` (voir son `LISEZMOI.md` et `src/game/models/avatarBody.js`).
 Le cheval est le modèle réaliste de Lyndon Daniels (squelette de ChadM), complété et animé pour le jeu
 (allures, os de paturon, robe recolorée par shader, proportions des 33 races, bord des îlots de la carte de relief
 refait le long des coutures de la tête : voir `tools/cheval/LISEZMOI.md` et `src/game/models/horseReal.js`). Le cheval sculpté par le code (`src/game/models/horseModel.js`) reste le

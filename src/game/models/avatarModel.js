@@ -17,7 +17,7 @@ import { buildFace } from './avatarFace.js';
 import { gfx } from '../gfx.js';
 import { hairGeometry, tintHair, hatScale, HAT_SHAPE, prepareHair, BRAID_END } from './avatarHair.js';
 import { initLife, carryHold, animateAvatarRide } from './avatarRig.js';
-import { attachAvatarBody, hasAvatarBody, upgradeWhenReady } from './avatarBody.js';
+import { attachAvatarBody, bodyKind, hasAvatarBody, upgradeWhenReady } from './avatarBody.js';
 
 // Le reste de l'animation (vie, gestes, cheval) est aussi disponible depuis ce module.
 export { updateAvatarLife, startAvatarGesture, stopAvatarGesture, avatarBusy, animateAvatarRide, armIK } from './avatarRig.js';
@@ -137,9 +137,18 @@ const KNEE = 0.4;
 const ANKLE = 0.36; // genou → cheville
 const SHOULDER_Y = 1.33;
 const ELBOW = 0.27;
+/**
+ * Tête plus grosse pour un enfant que pour un adulte ; les adultes sont aussi un peu plus grands (sauf si l'appelant
+ * fixe lui-même la taille). Les articulations restent les mêmes : animation, cheval et mini-jeux inchangés.
+ */
+const HEAD_SCALE = { child: 1.22, woman: 0.95, man: 0.94 };
+/** Cou plus court pour l'enfant : la tête descend un peu (m). */
+const NECK_DROP = { child: 0.015, woman: 0, man: 0 };
+const ADULT_SCALE = 1.12;
 
 /**
- * Construit le personnage. look : { skin, hair, hairStyle, top, bottom, shoes, eyes?, hat, helmet? }
+ * Construit le personnage. look : { skin, hair, hairStyle, top, bottom, shoes, eyes?, hat, helmet?, body? }
+ * (body : 'child' par défaut, 'woman' ou 'man' pour un adulte)
  * (helmet : coiffure rentrée pour la bombe, posée ensuite par Player.setHelmet).
  * Renvoie { root, legs, knees, ankles, arms, elbows, hands, head, torso, chest, eyeBalls, lids,
  * hairTail, life } ; seed (facultatif) rend ses petits mouvements reproductibles.
@@ -157,7 +166,9 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   const sole = mat(0xe8e2d8, 0.7);
   // Corps souple (avatarBody.js) dès que son GLB est chargé ; sinon le corps en formes lisses ci-dessous, remplacé
   // sur place à l'arrivée du GLB. Les groupes (squelette du jeu) sont les mêmes dans les deux cas.
-  const soft = hasAvatarBody();
+  const kind = bodyKind(look);
+  if (kind !== 'child') root.scale.setScalar(ADULT_SCALE);
+  const soft = hasAvatarBody(kind);
   const addBody = (parent, geo, material, pos, rot, scale) => {
     if (soft) return null;
     const m = add(parent, geo, material, pos, rot, scale);
@@ -250,8 +261,8 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
 
   // --- Tête (un peu grosse : proportions d'enfant)
   const head = new THREE.Group();
-  head.position.set(0, 1.5 - HIP_Y, 0);
-  head.scale.setScalar(1.1);
+  head.position.set(0, 1.5 - HIP_Y - NECK_DROP[kind], 0);
+  head.scale.setScalar(HEAD_SCALE[kind]);
   torso.add(head);
   add(head, new THREE.CylinderGeometry(0.048, 0.056, 0.12, R), skin, [0, -0.07, 0]);
   const headGeo = shared(`head${high}`, () => sdfMesh(headSdf, [[-0.16, -0.12, -0.16], [0.16, 0.24, 0.17]], high ? 0.008 : 0.013));

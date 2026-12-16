@@ -532,9 +532,9 @@ class VaultingSession extends Session {
     this.props.add(table);
     // Trois juges assis (immobiles : fusionnés en peu de maillages).
     const looks = [
-      { skin: 0xe8b796, hair: 0x9a9a9a, hairStyle: 'short', top: 0x23395d, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: false },
-      { skin: 0xc68a63, hair: 0x2a1a10, hairStyle: 'bun', top: 0x7a2e3a, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: false },
-      { skin: 0x8d5a3b, hair: 0x1e1612, hairStyle: 'short', top: 0x2f6b45, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: true },
+      { skin: 0xe8b796, hair: 0x9a9a9a, hairStyle: 'short', top: 0x23395d, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: false, body: 'man' },
+      { skin: 0xc68a63, hair: 0x2a1a10, hairStyle: 'bun', top: 0x7a2e3a, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: false, body: 'woman' },
+      { skin: 0x8d5a3b, hair: 0x1e1612, hairStyle: 'short', top: 0x2f6b45, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: true, body: 'man' },
     ];
     const judges = new THREE.Group();
     looks.forEach((look, i) => {
@@ -551,7 +551,7 @@ class VaultingSession extends Session {
     this.judges = judges;
     // Le longeur, au centre, avec sa longe et sa chambrière ; ou l'entraîneur à côté du tonneau.
     // (veste bordeaux et pantalon beige : on ne le confond pas avec ton avatar)
-    const coach = buildAvatar({ skin: 0xd9a27e, hair: 0x3b2a20, hairStyle: 'ponytail', top: 0x7a2633, bottom: 0xcbb994, shoes: 0x3b2a1e, hat: true }, 57);
+    const coach = buildAvatar({ skin: 0xd9a27e, hair: 0x3b2a20, hairStyle: 'ponytail', top: 0x7a2633, bottom: 0xcbb994, shoes: 0x3b2a1e, hat: true, body: 'woman' }, 57);
     coach.root.scale.setScalar(1.14);
     g.scene.add(coach.root);
     this.coach = coach;

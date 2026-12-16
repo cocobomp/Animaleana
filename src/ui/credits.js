@@ -202,13 +202,13 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Squelette complété, allures, robes recolorées par le jeu.', en: 'Skeleton completed, gaits, coats recoloured by the game.' },
   },
   {
-    id: 'avatar_body', file: 'avatar_body.glb',
-    what: { fr: 'Corps des personnages (toi et les visiteurs)', en: 'Character bodies (you and the visitors)' },
-    title: 'Universal Base Characters (Superhero_Female)', author: 'Quaternius',
+    id: 'avatar_body', file: 'avatar_body.glb, avatar_body_woman.glb, avatar_body_man.glb',
+    what: { fr: 'Corps des personnages (toi, les visiteurs, les aides)', en: 'Character bodies (you, the visitors, the helpers)' },
+    title: 'Universal Base Characters (Superhero_Female, Superhero_Male)', author: 'Quaternius',
     url: 'https://quaternius.com/packs/universalbasecharacters.html', license: CC0,
     changes: {
-      fr: 'Tête retirée, proportions d\'enfant, bras le long du corps, tee-shirt, pantalon et bottines modelés sur le corps, couleurs choisies dans le jeu.',
-      en: 'Head removed, child proportions, arms down, T-shirt, trousers and boots shaped on the body, colours chosen in the game.',
+      fr: 'Tête retirée, corps lissés et redessinés (un enfant, une femme, un homme), bras le long du corps, tee-shirt ample, pantalon droit et bottines, couleurs choisies dans le jeu.',
+      en: 'Head removed, bodies smoothed and reshaped (a child, a woman, a man), arms down, loose T-shirt, straight trousers and boots, colours chosen in the game.',
     },
   },
   {

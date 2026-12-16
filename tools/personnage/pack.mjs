@@ -1,6 +1,6 @@
-// Compression du corps des personnages : node pack.mjs <brut.glb> <sortie.glb> [--tex 1024] [--quality 86]
-// - matières gardées par nom (skin, top, bottom, shoes, sole) ; seule la peau a des textures (détail et normales) ;
-// - textures en WebP, maillage quantifié et compressé (meshopt). Noms des os gardés (le jeu les relie à son squelette).
+// Compression d'un corps des personnages : node pack.mjs <brut.glb> <sortie.glb> [--tex 1024] [--quality 86]
+// - matières gardées par nom (skin, top, bottom, shoes, sole), sans texture (s'il en reste une, elle passe en WebP) ;
+// - maillage quantifié et compressé (meshopt). Noms des os gardés (le jeu les relie à son squelette).
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, textureCompress, meshopt } from '@gltf-transform/functions';

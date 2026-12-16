@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
 
 import { MODELS } from '../src/game/assets.js';
-import { attachAvatarBody, updateAvatarBody, AVATAR_BODY_KEY } from '../src/game/models/avatarBody.js';
+import { attachAvatarBody, updateAvatarBody, bodyKind, AVATAR_BODY_KEY, BODY_KEYS } from '../src/game/models/avatarBody.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
 
 const LOOK = { skin: 0xe8b796, hair: 0x3b2a20, hairStyle: 'short', top: 0x3f7cc4, bottom: 0x2b3550, shoes: 0x3b2a1e };
@@ -133,21 +133,42 @@ describe('corps souple des personnages', () => {
     expect(cl.quaternion.angleTo(rest)).toBeGreaterThan(0.2);
   });
 
-  it('les couleurs du personnage vont sur ses matières (peau compensée pour la texture de détail)', () => {
+  it('les couleurs du personnage vont sur ses matières (peau unie, compensée seulement avec une texture de détail)', () => {
     const a = mockAvatar();
     attachAvatarBody(a, LOOK, null, fakeGltf());
     expect(a.body.materials.top.color.getHex()).toBe(new THREE.Color(LOOK.top).getHex());
-    expect(a.body.materials.skin.color.r).toBeGreaterThan(new THREE.Color(LOOK.skin).r);
+    expect(a.body.materials.skin.color.getHex()).toBe(new THREE.Color(LOOK.skin).getHex());
+    const g = fakeGltf();
+    g.scene.traverse((o) => {
+      if (o.name === 'Body') o.material = Object.assign(new THREE.MeshStandardMaterial({ map: new THREE.Texture() }), { name: 'skin' });
+    });
+    const b = mockAvatar();
+    attachAvatarBody(b, LOOK, null, g);
+    expect(b.body.materials.skin.color.r).toBeGreaterThan(new THREE.Color(LOOK.skin).r);
   });
 
-  it('le GLB du corps est léger, dans la liste des modèles et crédité (CC0, Quaternius)', () => {
+  it("trois corps : l'enfant par défaut (l'avatar du joueur), la femme et l'homme pour les adultes", () => {
+    expect(bodyKind(LOOK)).toBe('child');
+    expect(bodyKind({ ...LOOK, body: 'woman' })).toBe('woman');
+    expect(bodyKind({ ...LOOK, body: 'man' })).toBe('man');
+    expect(bodyKind({ ...LOOK, body: 'robot' })).toBe('child');
+    expect(Object.keys(BODY_KEYS).sort()).toEqual(['child', 'man', 'woman']);
+  });
+
+  it('les GLB des corps sont légers, dans la liste des modèles et crédités (CC0, Quaternius)', () => {
     expect(MODELS[AVATAR_BODY_KEY]).toBe('avatar_body.glb');
-    const size = fs.statSync(new URL('../public/models/avatar_body.glb', import.meta.url)).size;
-    expect(size).toBeLessThan(450 * 1024);
     const c = MODEL_CREDITS.find((x) => x.id === 'avatar_body');
+    const credits = fs.readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8');
+    for (const key of Object.values(BODY_KEYS)) {
+      const file = MODELS[key];
+      expect(file).toBe(`${key}.glb`);
+      const size = fs.statSync(new URL(`../public/models/${file}`, import.meta.url)).size;
+      expect(size).toBeLessThan(300 * 1024);
+      expect(c.file).toContain(file);
+      expect(credits).toContain(file);
+    }
     expect(c.author).toBe('Quaternius');
     expect(c.license.name).toBe('CC0 1.0');
-    expect(fs.readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8')).toContain('avatar_body.glb');
     expect(fs.existsSync(new URL('../public/models/LICENSES/quaternius-universal-base-characters.txt', import.meta.url))).toBe(true);
   });
 });

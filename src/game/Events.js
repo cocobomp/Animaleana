@@ -695,6 +695,7 @@ export class Events {
       hair: female ? 0x8a5a2b : 0x5a5a5a,
       hairStyle: female ? 'ponytail' : 'short',
       top: 0xd9643a, bottom: 0x3b4a6b, shoes: 0x3b2a20, hat: !female,
+      body: female ? 'woman' : 'man',
     });
     const root = new THREE.Group();
     root.add(av.root);

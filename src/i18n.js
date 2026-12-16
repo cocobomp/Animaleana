@@ -28,6 +28,8 @@ import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 par
 import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
+import { FAMILY_FR, FAMILY_EN } from './ui/familyTexts.js'; // 🌳 carnet de famille (fam_*)
+import { OPEN_DAY_FR, OPEN_DAY_EN } from './ui/openDayTexts.js'; // 🎪 portes ouvertes, chiens du refuge (od_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5001,6 +5003,10 @@ Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.j
 Object.assign(en, SHELL_EN);
 Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
+Object.assign(fr, FAMILY_FR); // 🌳 carnet de famille (src/sim/pedigree.js)
+Object.assign(en, FAMILY_EN);
+Object.assign(fr, OPEN_DAY_FR); // 🎪 portes ouvertes (src/sim/openDay.js)
+Object.assign(en, OPEN_DAY_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

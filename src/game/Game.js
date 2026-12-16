@@ -77,6 +77,9 @@ import { Activities } from './Activities.js'; // activités : saut, balade, agil
 import { FreeJumps } from './FreeJumps.js'; // ⤴️ sauter des troncs en balade libre
 import { Halloween } from './Halloween.js'; // 🎃 la fête d'Halloween au poney-club (fin octobre)
 import { LuckyShoes } from './LuckyShoes.js'; // 🍀 le fer porte-bonheur du jour, sur le chemin de balade
+import { OpenDay } from './OpenDay.js'; // 🎪 portes ouvertes : planches, décorations, visiteurs, chiens du refuge
+import { memorialEntry } from '../sim/pedigree.js'; // 🌳 (les Souvenirs gardent la fiche de famille)
+import { isFoster } from '../sim/openDay.js'; // 🏡 chiens du refuge : pas de bébés
 import { inShowground } from '../sim/activities.js'; // (la carrière : du sable)
 import { WARMUP, WARM_FOR, warmSession, workedSession, dismountVerdict } from '../sim/warmup.js'; // 🐢 détente et retour au calme
 import { newRideLog, tickRideLog, rideReport, dayLeft } from '../sim/rideLog.js'; // 🏇 la carte « Ta balade »
@@ -230,6 +233,7 @@ export class Game {
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
     this.luckyShoes = new LuckyShoes(this); // 🍀 le fer du jour, puis sur la porte de son box
+    this.openDay = new OpenDay(this); // 🎪 portes ouvertes (src/game/OpenDay.js)
     this.beauty = new Beauty(this); // concours de beauté (game.beauty)
     this.dogTrainer = new DogTrainer(this);
     this.trailGuide = new TrailGuide(this); // 🧭 guide de randonnée
@@ -1473,7 +1477,7 @@ export class Game {
     const p = this.profile;
     p.animals = p.animals.filter((x) => x.id !== a.id);
     const y = Math.floor(ageYears(a));
-    p.memorial.push({ name: a.name, g: a.sex, species: a.species, breed: a.breed, years: y, day: this.day });
+    p.memorial.push(memorialEntry(a, this.day, y)); // (avec sa fiche de famille : src/sim/pedigree.js)
     const e = this.entities.get(a.id);
     if (e) {
       if (this.player.mount === e) this.player.dismount();
@@ -1604,6 +1608,7 @@ export class Game {
     this.interiors.update(dt);
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients
+    this.openDay.update(wdt); // 🎪 planches, décorations, visiteurs du jour J
     for (const q of this.equipment) {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
     }
@@ -1835,6 +1840,7 @@ export class Game {
       }
     }
     if (this.groomer.onTap(this.raycaster)) return; // un client du salon de toilettage et son animal
+    if (this.openDay.onTap(this.raycaster)) return; // 🎪 une planche abîmée, une décoration à poser
     const poops = [...this.droppingMeshes.values()].filter((m) => m.userData.dropping.kind === 'poop');
     const hitP = this.raycaster.intersectObjects(poops, true)[0];
     if (hitP && !this.player.mount) {
@@ -3103,8 +3109,8 @@ export class Game {
   }
 
   breedingPartners(a) {
-    if (a.client) return []; // animal confié : pas de bébés
-    return this.animalsHere().filter((b) => b.id !== a.id && !b.client && b.species === a.species && b.sex !== a.sex);
+    if (a.client || isFoster(a)) return []; // animal confié, chien du refuge : pas de bébés
+    return this.animalsHere().filter((b) => b.id !== a.id && !b.client && !isFoster(b) && b.species === a.species && b.sex !== a.sex);
   }
 
   canBreed(a, b) {

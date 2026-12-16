@@ -13,13 +13,17 @@ import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 
 /** Taille de la bande de crins (u le long des crins, v en travers) et nombre de mèches rangées en hauteur. */
-export const HAIR_TEX = { w: 512, h: 128, rows: 4, strands: 64 };
+// (256 px de haut, 120 crins par mèche : des crins deux fois plus fins sur la carte — à 128 px et 64 crins, chaque crin
+// faisait 1/30 de la largeur de la mèche, des coups de pinceau plutôt que des crins)
+export const HAIR_TEX = { w: 512, h: 256, rows: 4, strands: 120 };
 /**
  * Bande de la masse des crins (crinière, toupet et queue « en volume ») : sous la bande des cartes, même largeur,
  * 128 px de haut. La texture entière fait 512 × 256 : cartes en haut (v de 0 à HAIR_V), masse en bas. clumps :
  * mèches par bande ; root : u où commencent la queue et le toupet (après les pointes du bord gauche de la crinière).
  */
 export const HAIR_MASS = { h: 128, clumps: 9, root: 0.1 };
+/** Crins échappés par mèche de la bande des cartes (voir hairStrandPixels). */
+const STRAY = 10;
 /** Part de la hauteur de la texture prise par la bande des cartes (v des cartes × HAIR_V). */
 export const HAIR_V = HAIR_TEX.h / (HAIR_TEX.h + HAIR_MASS.h);
 /** Seuil de découpe des crins (et de couverture des niveaux réduits). */
@@ -31,6 +35,12 @@ export const HAIR_TOP = 0.6;
  * d'habitude ; moins : choisi d'après le travers des mèches, qui restent lisibles au loin).
  */
 export const HAIR_ALONG = 0.4;
+/** Force du reflet du ciel le long des crins (× force du reflet du soleil, hHairSpec, et lumière du ciel). */
+export const HAIR_SKY_SHEEN = 0.35;
+/** Part de la corde de la mèche (racine → point) dans la direction du reflet (0 : tangente propre de la carte). */
+export const HAIR_CHORD = 0.9;
+/** Écart des pointes par m/s² de rebond de l'allure (m, vers l'extérieur de la mèche). */
+export const HAIR_BOUNCE = 0.003;
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -52,7 +62,7 @@ const smooth = (a, b, x) => {
  * pente en travers, couverture. (Fonction à part : appelée 256 fois, le moteur JavaScript l'optimise vite ;
  * la texture est faite une seule fois, en code froid.)
  */
-function drawStrand(rgba, W, y0, y1, cy, o, cconv, conv, cw, len, hw, tone, shift, wf, wp, u0) {
+function drawStrand(rgba, W, y0, y1, cy, o, cconv, conv, cw, len, hw, tone, shift, wf, wp, u0, drift = 0) {
   const ylo = Math.floor(y0);
   const yhi = Math.ceil(y1) - 1;
   for (let x = Math.floor(u0 * W); x < W; x++) {
@@ -63,7 +73,8 @@ function drawStrand(rgba, W, y0, y1, cy, o, cconv, conv, cw, len, hw, tone, shif
     const fade = inner ? 1 : (1 - smooth(len - 0.14, len, u)) * smooth(u0, u0 + 0.015, u);
     const wt = inner ? hw : hw * (1 - 0.45 * smooth(len - 0.2, len, u));
     // (la petite mèche se resserre vers la pointe et ondule d'un bloc ; le crin, un peu, pour lui)
-    const vc = cy + o * (1 - cconv * conv[x]) + cw[x] + Math.sin(u * 6.28 * wf + wp) * 0.25;
+    // (drift : crin échappé de sa petite mèche, qui s'en écarte vers la pointe)
+    const vc = cy + o * (1 - cconv * conv[x]) + drift * conv[x] + cw[x] + Math.sin(u * 6.28 * wf + wp) * 0.25;
     const ya = Math.max(ylo, Math.floor(vc - wt - 1));
     const yb = Math.min(yhi, Math.ceil(vc + wt + 1));
     const iw = 1 / Math.max(0.6, wt);
@@ -99,6 +110,8 @@ function drawStrand(rgba, W, y0, y1, cy, o, cconv, conv, cw, len, hw, tone, shif
 export function hairStrandPixels() {
   const { w: W, h: Hh, rows: ROWS, strands: NS } = HAIR_TEX;
   const RH = Hh / ROWS;
+  // (ondulations dessinées pour des rangées de 32 px : à la même échelle sur la mèche)
+  const waveK = RH / 32;
   const rgba = new Float32Array(W * Hh * 4);
   const rng = mulberry(9157);
   // (ce qui ne dépend que de la colonne, calculé une fois : la texture est faite d'un coup, en code froid)
@@ -130,7 +143,7 @@ export function hairStrandPixels() {
       const cwp = rng() * 6.28;
       const cwa = 0.3 + rng() * 0.6;
       // (ondulation de la petite mèche, d'un bloc)
-      for (let x = 0; x < W; x++) cw[x] = Math.sin(((x + 0.5) / W) * 6.28 * cwf + cwp) * cwa * wave[x];
+      for (let x = 0; x < W; x++) cw[x] = Math.sin(((x + 0.5) / W) * 6.28 * cwf + cwp) * cwa * waveK * wave[x];
       const ns = Math.round(NS / nc);
       for (let s = 0; s < ns; s++) {
         // (crins plus serrés au cœur de la petite mèche)
@@ -146,6 +159,16 @@ export function hairStrandPixels() {
         const u0 = rng() * 0.05; // (racine : chaque crin sort à sa place, pas de bord droit)
         drawStrand(rgba, W, y0, y1, cy, o, cconv, conv, cw, len, hw, tone, shift, wf, wp, u0);
       }
+    }
+    // Crins échappés : quelques crins fins qui quittent leur petite mèche vers la pointe et passent entre deux mèches
+    // (une mèche réelle n'a jamais un bord net ; les jours entre petites mèches ne sont pas vides).
+    for (let s = 0; s < STRAY; s++) {
+      const cy = y0 + 2 + rng() * (y1 - y0 - 4);
+      const drift = (rng() - 0.5) * RH * 0.35;
+      const len = 0.7 + rng() * 0.3;
+      const sf = 0.6 + rng();
+      for (let x = 0; x < W; x++) cw[x] = Math.sin(((x + 0.5) / W) * 6.28 * sf + s) * waveK * 0.6 * wave[x];
+      drawStrand(rgba, W, y0, y1, cy, 0, 0, conv, cw, len, 0.45 + rng() * 0.2, 0.55 + 0.45 * rng(), rng(), 1 + rng() * 2, rng() * 6.28, 0.02 + rng() * 0.05, drift);
     }
     // Racines pleines, un peu plus sombres (le dessous de la mèche), qui commencent en dents irrégulières.
     // (décalage du reflet propre à chaque ligne de pixels, comme un crin : avec une valeur unique, toutes les
@@ -219,7 +242,7 @@ export function hairMassPixels() {
     acc += h;
     return {
       cy, hw: h * 0.62, tone: 0.62 + 0.38 * rng(), shift: rng(), u0: rng() * 0.06, end: 0.86 + 0.14 * rng(),
-      wf: 0.8 + rng() * 1.4, wp: rng() * 6.28, wa: 1.5 + rng() * 3, seed: Math.floor(rng() * 1e6),
+      wf: 0.8 + rng() * 1.4, wp: rng() * 6.28, wa: 0.6 + rng() * 1.4, seed: Math.floor(rng() * 1e6),
       // (deux jours plus sombres le long de la mèche, qui la divisent sur une partie de sa longueur)
       splits: [0, 1].map(() => ({ at: rng() * 1.6 - 0.8, u0: 0.1 + rng() * 0.5, u1: 0.55 + rng() * 0.45 })),
     };
@@ -275,7 +298,7 @@ export function hairMassPixels() {
             gap *= 1 - 0.4 * sp[j] * Math.max(0, 1 - Math.abs(e - q.at) * 7);
           });
           const tone = Math.min(1, C.tone * (0.8 + 0.2 * Math.cos(e * 1.3)) * (0.84 + 0.3 * hs) * gap);
-          const shift = Math.min(1, Math.max(0, C.shift + (hash(C.seed + sIdx * 977) - 0.5) * 0.35));
+          const shift = Math.min(1, Math.max(0, C.shift + (hash(C.seed + sIdx * 977) - 0.5) * 0.6));
           const i = (y * W + x) * 4;
           const a0 = rgba[i + 3];
           const a = cov + a0 * (1 - cov);
@@ -438,6 +461,8 @@ export function hairTexture() {
 const HAIR_LIGHT = /* glsl */ `
 vec3 hHairT;
 float hHairShift;
+float hHairGlint;
+float hHairFar;
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 L = directLight.direction;
   // (diffus un peu « enveloppant » : la lumière passe entre les crins ; pas de reflet GGX, qui faisait de la
@@ -454,7 +479,9 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
   // s'allume plus d'un bloc en gris)
   // (masse : bande plus large et plus douce — sur ses grandes surfaces, une bande étroite décalée crin par crin faisait
   // des zigzags de chrome ; la bande suit la courbe du rouleau, comme sur une vraie crinière)
-  vec3 spec = vec3( pow( max( 0.0, 1.0 - t1 * t1 ), mix( 96.0, 48.0, vHairM ) ) * hHairSpec * ( 0.35 + 0.65 * smoothstep( 0.0, 0.3, vHairF ) ) );
+  // (bande plus large mais cassée crin par crin, hHairGlint : des fils clairs dans une bande douce qui suit la courbe de la
+  // mèche — avec une bande étroite et pleine, chaque ondulation des cartes s'allumait en tache de chrome, crins « mouillés »)
+  vec3 spec = vec3( pow( max( 0.0, 1.0 - t1 * t1 ), mix( mix( 22.0, 16.0, vHairM ), 10.0, hHairFar ) ) * hHairSpec * 0.6 * ( 1.0 - 0.6 * hHairFar ) * hHairGlint * ( 0.35 + 0.65 * smoothstep( 0.0, 0.3, vHairF ) ) );
 #ifdef HAIR_HQ
   vec3 T2 = normalize( hHairT + geometryNormal * ( hHairShift * 0.5 + 0.15 ) );
   float t2 = dot( T2, H );
@@ -508,7 +535,7 @@ export function hairColor(hex) {
  * pas retournées au dos d'un ruban ; ondulation des pointes au vent, vers l'extérieur (jamais dans le cou).
  */
 /** Crins sans courbure (cartes sans ressorts : vignettes, autres modèles). */
-const NO_DRAG = { tail: { value: new THREE.Vector3() }, mane: { value: new THREE.Vector3() }, up: { value: new THREE.Vector3(0, 1, 0) } };
+const NO_DRAG = { tail: { value: new THREE.Vector3() }, mane: { value: new THREE.Vector3() }, up: { value: new THREE.Vector3(0, 1, 0) }, bounce: { value: new THREE.Vector2() } };
 
 export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   const high = gfx.quality === 'high';
@@ -548,10 +575,10 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   const back = { value: 1 - 0.85 * light };
   // (crins clairs : creux entre les mèches et tons des crins moins écartés — sur une crinière grise ou blanche,
   // les creux sombres de la texture se lisaient en rainures et en dents)
-  const contrast = { value: 1 - 0.55 * light };
+  const contrast = { value: 1 - 0.35 * light };
   // (la masse, grandes surfaces : moins encore — sur une crinière claire, ses mèches de tons écartés faisaient des
   // plaques grises)
-  const contrastM = { value: 1 - 0.75 * light };
+  const contrastM = { value: 1 - 0.5 * light };
   // (reflet du ciel : sur des normales « de volume », les 4 % d'un diélectrique faisaient de la crinière noire un
   // aplat gris satiné ; moins encore sur les crins foncés — le reflet des crins, c'est la bande de Kajiya-Kay)
   const sky = { value: 0.18 + 0.12 * light };
@@ -576,9 +603,10 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
     sh.uniforms.hairDragT = drag.tail;
     sh.uniforms.hairDragM = drag.mane;
     sh.uniforms.hairUpT = drag.up;
+    sh.uniforms.hairBounce = drag.bounce ?? NO_DRAG.bounce;
     sh.uniforms.hHairSpec = spec;
     sh.uniforms.hHairLift = lift;
-    const def = (high ? '#define HAIR_HQ\n' : '') + `#define HAIR_ALONG ${HAIR_ALONG.toFixed(3)}\n`;
+    const def = (high ? '#define HAIR_HQ\n' : '') + `#define HAIR_ALONG ${HAIR_ALONG.toFixed(3)}\n#define HAIR_SKY_SHEEN ${HAIR_SKY_SHEEN.toFixed(3)}\n#define HAIR_CHORD ${HAIR_CHORD.toFixed(3)}\n#define HAIR_BOUNCE ${HAIR_BOUNCE.toFixed(4)}\n#define HAIR_TEX_W ${HAIR_TEX.w.toFixed(1)}\n#define HAIR_TEX_H ${(HAIR_TEX.h + HAIR_MASS.h).toFixed(1)}\n`;
     sh.vertexShader = def + sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float hairG;
@@ -592,6 +620,7 @@ uniform float hairTuck;
 uniform vec3 hairDragT;
 uniform vec3 hairDragM;
 uniform vec3 hairUpT;
+uniform vec2 hairBounce;
 varying vec3 vHairT;
 varying float vHairF;
 varying float vHairK;
@@ -600,7 +629,13 @@ varying float vHairS;
 varying vec3 vHairP;`)
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
 {
-  vec3 hT = hairT;
+  // (direction du reflet : celle de la mèche lissée vers sa corde, de la racine au point — les cartes ondulent tous les
+  // quelques centimètres, et leur tangente propre allumait chaque ondulation en tache de chrome ; ici le reflet suit la
+  // chute de la mèche, cassé crin par crin par la texture)
+  vec3 hT = normalize( hairT );
+  vec3 hC = position - hairRoot.xyz;
+  float hCl = length( hC );
+  if ( hCl > 0.03 ) hT = normalize( mix( hT, hC / hCl, HAIR_CHORD * smoothstep( 0.03, 0.12, hCl ) ) );
 #ifdef USE_SKINNING
   hT = ( skinMatrix * vec4( hT, 0.0 ) ).xyz;
 #endif
@@ -635,6 +670,11 @@ if ( hK > 0.5 && hK < 1.5 ) transformed = mix( transformed, hairRoot.xyz + ( tra
   float fl = hairG * hairG * max( 0.0, hairSway - 0.6 ) * ( step( hK, 0.5 ) + step( 1.5, hK ) * step( hK, 2.5 ) ) * ( 1.0 - 0.6 * hM );
   float ph2 = hairTime * 8.5 + hairRoot.z * 9.0 + hairRoot.x * 5.0 - hairG * 3.0;
   transformed += normal * ( 0.5 + 0.5 * sin( ph2 ) ) * 0.012 * fl;
+  // (rebond de la foulée, RealHorseAnim.hairSprings : les mèches se soulèvent quand le corps retombe et retombent après lui,
+  // la pointe en retard sur la racine — crinière, toupet un peu, queue ; la masse et une crinière tressée moins ou pas)
+  float hbk = hK < 0.5 ? 1.0 - hairBraid : ( hK < 1.5 ? 0.35 * ( 1.0 - hairTuck ) : ( hK < 2.5 ? 0.6 : 0.0 ) );
+  float hb = mix( hairBounce.x, hairBounce.y, hairG ) * hairG * hairG * hbk * ( 1.0 - 0.6 * hM );
+  transformed += normal * clamp( hb, -3.0, 15.0 ) * HAIR_BOUNCE;
 }
 {
   // Courbure des mèches (horseReal.js, hairSprings) : queue (sorte 2) et crinière (0) traînées par la vitesse,
@@ -676,7 +716,22 @@ ${HAIR_LIGHT}`)
       // reflet d'un diélectrique faisaient de la crinière noire un aplat gris ; le reflet des crins, c'est
       // la bande de Kajiya-Kay)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-reflectedLight.indirectSpecular *= hHairSky;`)
+reflectedLight.indirectSpecular *= hHairSky;
+{
+  // Reflet du ciel le long des crins (Kajiya-Kay, lumière venue d'en haut) : sur des crins noirs à l'ombre (queue vue de
+  // derrière, crinière du côté du box), une bande bleutée qui suit les mèches au lieu d'une silhouette noire unie ; cassée
+  // crin par crin comme le reflet du soleil.
+  vec3 hUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+  vec3 hTs = normalize( hHairT + geometryNormal * ( hHairShift * 0.9 - 0.05 ) );
+  // (sur un crin, le reflet d'un regard fait un cône autour du crin ; on prend sa direction la plus haute : le ciel s'y
+  // voit d'autant plus qu'elle monte — crin vertical vu de côté : l'horizon, crin couché vers le regard : le ciel)
+  vec3 hVt = hTs * dot( hTs, geometryViewDir );
+  vec3 hUpP = hUp - hTs * dot( hTs, hUp );
+  vec3 hRup = - hVt + length( geometryViewDir - hVt ) * hUpP / max( length( hUpP ), 1e-3 );
+  float hSk = smoothstep( -0.5, 0.4, dot( hRup, hUp ) ) * smoothstep( -0.8, 0.3, dot( geometryNormal, hUp ) )
+    * ( 0.45 + 0.55 * smoothstep( 0.0, 0.4, vHairF ) );
+  reflectedLight.indirectSpecular += irradiance * hSk * hHairSpec * HAIR_SKY_SHEEN * hHairGlint * ( 1.0 - 0.6 * hHairFore() );
+}`)
       .replace('#include <map_fragment>', `
 #ifdef HAIR_HQ
 vec4 hTex = texture2D( map, vMapUv );
@@ -710,11 +765,23 @@ normal = normalize( vNormal );
 hHairT = normalize( vHairT - normal * dot( vHairT, normal ) );
 // (cartes : reflet décalé carte par carte — chaque mèche a sa bande claire à sa hauteur, on lit des mèches et non des
 // lamelles alignées ; la masse garde le décalage de sa texture, crin par crin)
-hHairShift = ( hTex.g - 0.5 ) * ( 1.0 - 0.65 * vHairM ) + ( vHairS - 0.5 ) * 0.55 * ( 1.0 - vHairM );
-// (et d'une hauteur à l'autre, tous les 12 à 15 cm : une carte droite, ou une masse lisse, ne s'allume plus d'un bloc
-// quand son angle est le bon — de biais ou de loin, la texture réduite n'a plus le décalage propre à chaque crin, et
-// des rectangles gris s'allumaient sur le couard ; ici des bandes claires coupées, comme sur des crins qui ondulent)
-hHairShift += 0.32 * sin( dot( vHairP, vec3( 11.0, 46.0, 19.0 ) ) + vHairS * 31.0 ) * ( 1.0 - 0.6 * vHairM );
+// (de loin — un pixel couvre plusieurs crins —, hFar : décalages d'une carte à l'autre adoucis, le reflet devient une
+// bande douce sur la mèche au lieu d'un semis de taches claires, crins « mouillés »)
+// (empreinte d'un pixel dans la texture, en texels : en travers des crins, et le long d'eux à moitié — le niveau réduit
+// choisi par la carte graphique dépend des deux)
+vec2 hFw = fwidth( vMapUv ) * vec2( HAIR_TEX_W, HAIR_TEX_H );
+float hFar = smoothstep( 0.6, 2.0, max( hFw.y, 0.5 * hFw.x ) );
+hHairFar = hFar;
+hHairShift = ( hTex.g - 0.5 ) * 0.8 * ( 1.0 - 0.65 * vHairM ) * ( 1.0 - 0.6 * hFar ) + ( vHairS - 0.5 ) * 0.3 * ( 1.0 - vHairM ) * ( 1.0 - 0.6 * hFar );
+{
+  // (éclat propre à chaque crin, tiré de son décalage : un crin sur trois environ brille, les autres à peine ; fondu vers
+  // la moyenne quand un pixel couvre plusieurs crins — pas de moiré au loin)
+  float hG = 0.4 + 1.2 * smoothstep( 0.35, 0.9, fract( hTex.g * 2.0 + vHairS * 3.0 ) );
+  hHairGlint = mix( hG, 0.75, 0.6 * hFar );
+}
+// (plus de décalage d'une hauteur à l'autre, d'après la place au repos : avec le reflet lissé le long de la mèche
+// (HAIR_CHORD) et la bande plus large, il ne faisait plus que des rides claires en travers des crins, une crinière
+// « ondulée au fer » ; les rectangles gris qu'il évitait sur le couard ne reviennent pas)
 #ifdef HAIR_HQ
 // (relief du crin en travers : un bord tourné vers la lumière, l'autre à l'ombre)
 normal = normalize( normal + cross( normal, hHairT ) * ( hTex.b - 0.5 ) * 0.7 );

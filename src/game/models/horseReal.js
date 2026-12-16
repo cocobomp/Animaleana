@@ -1002,7 +1002,7 @@ const MANE_LEN = 0.34;
 const MANE_MAX = 0.62;
 const MANE_STYLE = {
   normal: { len: 1, n: 1, lift: 0.3, other: 0 },
-  long: { len: 1.3, n: 1.1, lift: 0.22, other: 0.22 },
+  long: { len: 1.6, n: 1.1, lift: 0.22, other: 0.22 },
   thick: { len: 1.05, n: 1.2, lift: 0.3, other: 0.25 },
   short: { len: 0.42, n: 0.85, lift: 0.65, other: 0 },
 };
@@ -1024,6 +1024,8 @@ const FORELOCK = { normal: 0.46, long: 0.56, thick: 0.48, short: 0.26, brush: 0.
  * (part de la queue sous le tronçon) ; TAIL_RINGS × TAIL_AROUND : anneaux et points par anneau ; PLUME_WIDTH : largeur en
  * plus, de côté, d'une queue portée haut (× tailSet : panache de l'arabe).
  */
+/** Retard des pointes des crins sur le rebond de l'allure (1/s : plus petit, plus de retard). */
+const HAIR_BOUNCE_LAG = 7;
 const MANE_CARDS = 0.52;
 const MANE_LEFT = 0.2;
 const MANE_ROLL = 0.055;
@@ -3931,7 +3933,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   const eyes = new HorseMesh(S.eyeGeo, eyeMaterial(), hb);
   const hairSway = { value: 0 };
   // (courbure des crins par la vitesse et le fouet de la queue : RealHorseAnim.hairSprings)
-  const hairDrag = { tail: { value: V() }, mane: { value: V() }, up: { value: V(0, 1, 0) } };
+  const hairDrag = { tail: { value: V() }, mane: { value: V() }, up: { value: V(0, 1, 0) }, bounce: { value: new THREE.Vector2() } };
   // Crinière, toupet et queue : cartes de crins de la race (partagées), à la couleur des crins de ce cheval.
   const mane = new HorseMesh(S.hairGeo, hairMaterial(look.mane ?? 0x1b1410, hairSway, hairDrag, look.coat ?? null), hb);
   const meshes = [coat, eyes, mane];
@@ -5108,6 +5110,13 @@ class RealHorseAnim {
     drag.tail.value.copy(_w).applyQuaternion(_qs2);
     drag.up.value.set(0, 1, 0).applyQuaternion(_qs2);
     drag.mane.value.set(0, 0.3 * run * MANE_SPRING.bend, -run * MANE_SPRING.bend);
+    // (rebond de l'allure pour les crins eux-mêmes : à chaque foulée, les mèches se soulèvent puis retombent, la pointe
+    // en retard sur la racine — x : rebond du moment, y : rebond retardé, mêlés de la racine à la pointe dans le shader)
+    if (drag.bounce) {
+      const b = photo ? 0 : this.bounce;
+      this.bounceLag = photo ? 0 : (this.bounceLag ?? 0) + (b - (this.bounceLag ?? 0)) * (1 - Math.exp(-dt * HAIR_BOUNCE_LAG));
+      drag.bounce.value.set(b, this.bounceLag);
+    }
     // (boîte du cheval élargie d'autant du côté de la queue : la pointe d'une queue de 1 m s'écarte de la
     // courbure × 1 m)
     if (md.bounds) (md.bounds.tailShift ??= V()).copy(_w).multiplyScalar(md.tailLen ?? 1);

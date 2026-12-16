@@ -58,6 +58,8 @@ export const GEAR = {
   saddleWestern: { emoji: '🤠', price: 280, species: ['horse'], slot: 'saddle', type: 'saddle', discipline: 'western', sizes: ALL, colors: ['tan', 'brown', 'black'], fx: { trailFatigue: 0.8, longRide: true, comfort: 2 } },
   saddlePony: { emoji: '🐴', price: 110, species: ['horse'], slot: 'saddle', type: 'saddle', discipline: 'ponyclub', sizes: ['pony'], colors: ['brown', 'black', 'pink', 'sky'], fx: { trailFatigue: 0.85, comfort: 1 } },
   saddleRace: { emoji: '🏁', price: 200, species: ['horse'], slot: 'saddle', type: 'saddle', discipline: 'racing', sizes: ['horse'], colors: ['black', 'brown', 'white'], fx: { speed: 1.12, trailFatigue: 1.3 } },
+  // Selle d'amazone : les deux jambes du même côté (gauche), la droite accrochée au pommeau (src/sim/sideSaddle.js).
+  saddleSide: { emoji: '👒', price: 240, species: ['horse'], slot: 'saddle', type: 'saddle', discipline: 'sidesaddle', sizes: ['pony', 'horse'], colors: ['brown', 'black', 'havana'], fx: { comfort: 2, tricks: 0.02 } },
   // --- Filets et embouchures
   bridle: { emoji: '🐴', price: 60, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'everyday', sizes: ALL, colors: ['brown', 'black'], fx: {} },
   bridleOlive: { emoji: '🫒', price: 75, species: ['horse'], slot: 'bridle', type: 'bridle', discipline: 'jumping', sizes: ALL, colors: ['brown', 'black', 'havana'], fx: { jump: 0.02, tricks: 0.01 } },
@@ -96,7 +98,7 @@ export const GEAR = {
 
 /** Rayons de la sellerie (ordre d'affichage). */
 export const TACK_CATEGORIES = [
-  { id: 'saddle', emoji: '🏇', items: ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace'] },
+  { id: 'saddle', emoji: '🏇', items: ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace', 'saddleSide'] },
   { id: 'bridle', emoji: '🐴', items: ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle'] },
   { id: 'pad', emoji: '🟦', items: ['saddlePad', 'gelPad', 'padPumpkin'] },
   { id: 'vaulting', emoji: '🤸', items: ['surcingle', 'vaultPad'] }, // voltige

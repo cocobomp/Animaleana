@@ -26,6 +26,8 @@ import { Input, MENU_CODES } from './Input.js';
 import { HelperEntity } from './HelperEntity.js';
 import { DogTrainer } from './DogTrainer.js'; // métier éducateur canin : clients, séances, livraison
 import { Herding } from './Herding.js';
+import { Leading } from './Leading.js'; // 🐴 chevaux menés au licol (à pied, à cheval)
+import { HorseRoundup } from './HorseRoundup.js'; // 🐕 le chien rassemble les chevaux
 import { TaskQueue } from './TaskQueue.js';
 import { Interiors, setStableExt } from './Interiors.js'; // écurie et maison où l'on entre, box, corvées
 import { ensureFacilities, stableExt } from '../sim/facilities.js'; // taille de l'écurie
@@ -54,6 +56,8 @@ import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
 import { checkObjectives, objectiveParams } from '../sim/objectives.js';
 import { mainQuest, afterQuestsDone } from '../sim/quests.js'; // l'histoire de la ferme : fin d'un chapitre
 import { loadProfile, spend, earn, canAfford, addStat, isSandbox } from '../sim/profile.js';
+import { isLedInHand } from '../sim/leading.js';
+import { seatStyle } from '../sim/sideSaddle.js';
 import { deviceStore, saveGuarded } from '../sim/saveStore.js'; // sauvegarde qui n'écrase rien en silence
 import { buildingActions, animalActionAllowed } from '../sim/buildings.js';
 import { addHelperXp, tireHelper, restHelper, updateBreak, onBreak, startBreak } from '../sim/helpers.js'; // les aides progressent
@@ -221,6 +225,8 @@ export class Game {
     this.helpers = new Map();
     this.equipment = [];
     this.herding = new Herding(this);
+    this.leading = new Leading(this);
+    this.horseRoundup = new HorseRoundup(this);
     this.tasks = new TaskQueue(this);
     this.interiors = new Interiors(this);
     this.events = new Events(this);
@@ -824,6 +830,8 @@ export class Game {
     this.dogTrainer?.reset(); // éducateur canin : maîtres en visite, promenade-séance
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
+    this.horseRoundup?.stop(false);
+    this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     for (const h of this.helpers.values()) h.dispose();
@@ -902,6 +910,7 @@ export class Game {
     this.activities.abort();
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
+    this.horseRoundup?.stop(false);
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     this.horseBreath.clear();
@@ -1567,6 +1576,7 @@ export class Game {
       for (const h of this.helpers.values()) h.update(wdt, this);
       this.dogTrainer.update(wdt); // maîtres en visite, promenade-séance, démonstration
       this.herding.update(wdt);
+      this.horseRoundup.update(wdt); // 🐕 le chien et les chevaux
       this.tasks?.update();
       this.activities.update(wdt); // après les animaux : l'activité ajuste leur pose (sauts, tours)
       this.freeJumps.update(wdt); // ⤴️ en balade libre, le saut d'un tronc (même pose)
@@ -1601,6 +1611,7 @@ export class Game {
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)
     this.ui.updateLabels(entities.some((e) => e.waitingReal) ? entities.filter((e) => !e.waitingReal) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
+    this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients
@@ -2767,7 +2778,9 @@ export class Game {
       e.emit('✨', 2);
     }
     this.xp('ride');
-    this.ui.toast(t(gear.bareback ? 'ridingBareback' : 'ridingHint', { name: a.name, g: a.sex }));
+    // 👒 sur la selle d'amazone : les deux jambes du même côté (src/sim/sideSaddle.js)
+    const side = seatStyle(a, gear.bareback) === 'side';
+    this.ui.toast(side ? t('ride_sideOn') : t(gear.bareback ? 'ridingBareback' : 'ridingHint', { name: a.name, g: a.sex }));
     return r;
   }
 
@@ -2932,9 +2945,15 @@ export class Game {
     if (!a.following) {
       const lead = canLead(a);
       if (!lead.ok) return this.ui.toast(t('r_needHalter', { name: a.name, g: a.sex }), 5000);
+      const full = this.leading.refusal(a); // 🐴 un cheval en main à pied, deux de plus à cheval
+      if (full) return this.ui.toast(full, 5000);
     }
+    const wasLed = isLedInHand(a);
     a.following = !a.following;
-    this.ui.toast(t(a.following ? 'following' : 'staying', { name: a.name, g: a.sex }));
+    let said = t(a.following ? 'following' : 'staying', { name: a.name, g: a.sex });
+    if (isLedInHand(a)) said = this.leading.takenText(a);
+    else if (wasLed) said = t('lead_off', { name: a.name, g: a.sex });
+    this.ui.toast(said);
     if (a.following) addStat(this.profile, 'walks');
   }
 

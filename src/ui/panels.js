@@ -7,6 +7,7 @@ import { h, bar, hexColor, isDesk } from './dom.js';
 import { t, ta, L, getLang, setLang, fmtHour } from '../i18n.js';
 import { SPECIES, getBreed, allOffered, anyAvailable, LIVESTOCK_IDS } from '../sim/species.js';
 import { NEEDS, CARE, happiness, mood, lifeStage, ageYears, canRide, weightClass, bondStage, BOND_PERKS, isHurt } from '../sim/animal.js';
+import { isMiniPony } from './leadActions.js'; // 🐴 poneys miniatures
 import { DAYS_PER_YEAR } from '../sim/time.js';
 import { adoptionCandidates, adoptionPrice, shopPrice, shopBreeds, AGE_STAGES, stageAgeDays } from '../sim/adoption.js';
 import { createAnimal, freeName, namesInUse } from '../sim/animal.js';
@@ -315,7 +316,8 @@ function renderAnimal(ui, g, a) {
     // (il boite, trop fatigué… : le bouton dit pourquoi, sans jouer la selle et le filet pour rien ; un poulain trop
     // jeune : « 🏇 Monter » grisé, pas de selle à lui proposer)
     const canSaddle = r.reason !== 'tooYoung' && !a.gear?.saddle && !!freeSaddle(g.profile, a, { home: g.isHome });
-    acts.push(btn(`🏇 ${t(canSaddle ? 'act_saddleRide' : 'act_ride')}`, canSaddle && r.ok
+    // (poney miniature : pas de « Monter », src/ui/leadActions.js)
+    if (!isMiniPony(a)) acts.push(btn(`🏇 ${t(canSaddle ? 'act_saddleRide' : 'act_ride')}`, canSaddle && r.ok
       ? () => { ui.closePanel(); ui.saddleWithGame(a, true); }
       : () => { if (g.ride(a)) ui.closePanel(); }, { cls: 'primary', disabled: !r.ok && r.reason === 'tooYoung' }));
   }

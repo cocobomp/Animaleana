@@ -76,10 +76,13 @@ export function adoptionCandidates(placeId, day, adoptedKeys = [], isHome = fals
     // Les espèces (proposées) sont tirées à tour de rôle pour qu'il y ait toujours de tout.
     const sid = ids[i % ids.length];
     const choices = pool.filter((p) => p.species === sid);
-    const { breed } = choices.length ? pick(choices, rng) : pick(pool, rng);
+    let { breed } = choices.length ? pick(choices, rng) : pick(pool, rng);
     const species = choices.length ? sid : pool.find((p) => p.breed === breed).species;
     const sp = SPECIES[species];
     const firstHorse = isHome && species === 'horse' && !horse;
+    // (le premier cheval de la maison se monte : pas un poney miniature)
+    const rideable = pool.filter((p) => p.species === 'horse' && !p.breed.noRide);
+    if (firstHorse && breed.noRide && rideable.length) breed = pick(rideable, rng).breed;
     if (species === 'horse') horse = true;
     const young = rng() < 0.35 && !firstHorse;
     const ageDays = young

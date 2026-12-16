@@ -13,8 +13,15 @@ Deux modèles d'artistes servent aux 15 races de chats du jeu (`src/sim/catBreed
 
 Les fichiers d'origine viennent de l'instantané Objaverse de Sketchfab (licence vérifiée par l'API publique le
 20/10/2026, voir `public/compare-chats-lapins/LICENSES/`), comme pour la page « Choisis ton chat et ton lapin ».
+Les GLB d'origine (non compressés) se retrouvent sur le miroir Hugging Face d'Objaverse :
+`https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-035/7a0c1a65e18747799af9fe9481f1bdb2.glb`
+(à renommer `claire_cat.glb`) et `…/glbs/000-137/4ae3704cd65b423ab994545988d4db1a.glb` (`faino_kitten.glb`). Ceux de
+`public/compare-chats-lapins/` sont compressés (meshopt), Blender ne les lit pas.
 
-## Chaîne de fabrication (Blender 4.2 en mode `--background`, puis glTF-Transform)
+## Chaîne de fabrication (Blender 4.2 à 5.x en mode `--background`, puis glTF-Transform)
+
+(Blender 5 : les actions ont des emplacements, `act.fcurves` n'existe plus ; `cat_gait.fcurves` lit les courbes de l'un
+comme de l'autre. Les GLB du dépôt sont refaits avec Blender 5.2.)
 
 `build.sh` enchaîne tout, un modèle après l'autre (≈ 1 min chacun) :
 
@@ -26,7 +33,11 @@ GT=<dossier avec node_modules de @gltf-transform/core, extensions, functions, me
 
 1. **`cat_models.py`** : ce qui est propre à chaque modèle (fichier, réglages du squelette et des poses).
    **`catprep.py`** : pièces figées et orientées (le chat regarde +z), garrot à **0,25 m** (le chaton aussi : le jeu
-   le met à sa taille), coutures soudées.
+   le met à sa taille), coutures soudées. Chaton : 28 rustines de peau détachées du corps (coins de la bouche,
+   menton, nez, bords des oreilles, pieds, queue) bouchent des trous du maillage ; les 19 de la tête sont jointes au
+   corps puis soudées à 0,2 mm (`join_head_mats`, `weld`) : à part, elles s'ouvraient en éclats clairs sous le menton et
+   sur le front dès que la tête bougeait. Celles des pieds et de la queue restent à part (jointes, elles faussaient
+   les appuis du chaton assis).
 2. **`cat_autorig.py`** : squelette automatique aux noms du jeu (`root`, `pelvis`, `spine1…3`, `chest`,
    `neck1/neck2`, `head`, `eyeL/eyeR` (adulte), `ear1/ear2` par côté, `tail1…tail8`, membres
    `scap/humerus/radius/metacarpus/toes` et `femur/tibia/metatarsus/htoes`), poids par chaleur puis retouchés :
@@ -132,7 +143,18 @@ comparaisons), dans la même lumière et au même cadrage.
   peau des oreilles du chaton est réparée au chargement (`repairEarSkin`) : le dos du pavillon, la conque et une
   partie du bord suivaient la tête seule, les grandes oreilles (sphynx, siamois, devon rex) s'effilochaient en
   franges ; le pli du scottish fold garde les poids d'origine (`base.earRaw`). Iris du chaton peint par le shader
-  des yeux (bleu des points, cuivre, vert…).
+  des yeux (bleu des points, cuivre, vert…). **Yeux du chaton agrandis** (`eyeSize` du gabarit : 1,75 ; jeune 1,06) :
+  ses globes faisaient 0,14 de la largeur de la tête contre 0,33 chez l'adulte ; chaque globe grandit dans son orbite
+  (reculé de ce qu'il gagne : il ne sort pas de la tête), la peau autour s'écarte jusqu'au bord du globe agrandi
+  (`deformCat`, étape 5b), paupières à la même taille ; iris peint jusqu'à 1,2 rad du regard (l'orbite ouverte montre
+  le globe plus loin), pupille de 0,3 rad (avant 0,14 : un point). **Truffe** : masque géométrique lisse en triangle
+  (le seuil de luminance des texels laissait une tache rose déchiquetée sur les robes noires).
+- **Assis** : le métatarse du chaton, couché à plat, passait 8 mm sous le sol (sa peau est plus épaisse dessous que
+  la sole des doigts) : le clip était relevé d'autant et le jeu posait le chaton sur son jarret, pieds avant en l'air,
+  puis les tirait vers le sol en tordant le poignet (doigts avancés de 4 cm). Le clip relève maintenant le métatarse à
+  plat et tourne les doigts vers le sol (`sitHock` dans le rapport) ; dans le jeu, `reachSit` descend la patte avant
+  sans avancer le pied (pas 2 × 2, métacarpe gardé à son orientation) et `reachSitHind` pose au grasset les pieds
+  arrière des races aux pattes courtes (persan 28 → 3 mm au-dessus du sol, british 23 → 1, maine coon 11 → 0).
 - **British et chartreux** : british rond et trapu (crâne et joues larges, museau court, petites oreilles rondes,
   poil en peluche), chartreux plus long (museau, pattes), gris bleu aux yeux orange. **Persan** : face plate en
   rampe douce, la peau autour des yeux suit la tête d'un bloc et le poil n'y pousse pas (yeux dégagés, aussi chez

@@ -106,7 +106,13 @@ avec `node_modules/` de `@gltf-transform/core`, `extensions`, `functions`, `mesh
    yeux géants).
 5. **`lod.mjs`** : version allégée dans le même fichier (`extras.lod` : index simplifiés à 30 %) pour les chiens
    lointains (`DOG_LOD_DIST` dans `dogReal.js`).
-6. **`clips.mjs`** (à la main, après `build.sh`) : `node clips.mjs <jeu.glb> <refait.glb> <sortie.glb> clip1,clip2…`
+6. **`relief.mjs`** : carte de relief du poil de chaque modèle, `public/textures/dog_<modèle>_relief.webp` (R : hauteur
+   des mèches peintes — luminance de la texture moins sa moyenne locale, à deux échelles, contraste local égalisé,
+   seulement sur les îlots d'UV tracés depuis le maillage ; G : creux ombrés). Le shader de la robe (`dogCoat.js`,
+   `RELIEF_F`) en tire le relief (dérivées à l'écran, sans tangentes), l'ombre des creux et une rugosité qui suit les
+   mèches ; hauteur par race dans `src/game/models/dogRelief.js` (poil ras, moyen, long ; moindre chez le jack, dont la
+   texture peint aussi des bosses d'ombre).
+7. **`clips.mjs`** (à la main, après `build.sh`) : `node clips.mjs <jeu.glb> <refait.glb> <sortie.glb> clip1,clip2…`
    greffe des clips refaits sur le GLB du dépôt sans toucher à son maillage, à son squelette, à ses textures ni aux
    autres clips (données non re-quantifiées). Le shiba refait aujourd'hui avec les mêmes sources n'a pas le maillage
    du dépôt : même nombre de triangles mais pas les mêmes (simplification), 10 743 sommets au lieu de 10 795 — des

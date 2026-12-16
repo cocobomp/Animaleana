@@ -24,4 +24,9 @@ node "$GT/pack.mjs" "$WORK/dog_shiba_raw.glb" "$WORK/dog_shiba_packed.glb" --rep
 node "$GT/lod.mjs" "$WORK/dog_shiba_packed.glb" "$OUT/dog_shiba.glb" 0.3
 node "$GT/pack.mjs" "$WORK/dog_jack_raw.glb" "$WORK/dog_jack_packed.glb" --report "$WORK/jack_rapport.json" --tex 1024 --quality 84
 node "$GT/lod.mjs" "$WORK/dog_jack_packed.glb" "$OUT/dog_jack.glb" 0.3
+# 4. Relief du poil tiré des textures (public/textures/dog_<modèle>_relief.webp).
+cp "$HERE/relief.mjs" "$GT/"
+TEX="${TEX:-$OUT/../textures}"
+node "$GT/relief.mjs" "$OUT/dog_shiba.glb" "$TEX/dog_shiba_relief.webp"
+node "$GT/relief.mjs" "$OUT/dog_jack.glb" "$TEX/dog_jack_relief.webp"
 ls -l "$OUT/dog_shiba.glb" "$OUT/dog_jack.glb"

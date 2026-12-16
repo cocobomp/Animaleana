@@ -17,7 +17,9 @@
 // Planche des races et des robes des chiens réalistes (outil de mise au point, hors du jeu) :
 // npx vite, puis http://localhost:5173/tools/chien/planche.html ; window.planche.show({ ... }) (voir plus bas).
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadModel } from '/src/game/assets.js';
+import { loadTexture } from '/src/game/textureAssets.js';
 import { buildRealDogModel, REAL_DOG_KEYS } from '/src/game/models/dogReal.js';
 import { SPECIES } from '/src/sim/species.js';
 import { resolveLook } from '/src/sim/animal.js';
@@ -26,12 +28,16 @@ const grid = document.getElementById('grid');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setScissorTest(true);
 grid.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+// (reflets du ciel dans les yeux et la truffe, comme dans les soins)
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.6;
 scene.add(new THREE.HemisphereLight(0xdfefff, 0x6b7d4a, 1.25));
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
 sun.position.set(2.5, 5, 3.5);
@@ -49,7 +55,7 @@ const breeds = SPECIES.dog.breeds;
 window.planche = {
   breeds: breeds.map((b) => b.id),
   /**
-   * cells : [{ breed, color (indice de robe), puppy, clip, t (s), view ('side' | 'three' | 'front' | 'head' | 'back'),
+   * cells : [{ breed, color (indice de robe), puppy, clip, t (s), view ('side' | 'three' | 'front' | 'head' | 'face' | 'paws' | 'back'),
    * label, lod, closeUp (poil du gros plan des soins), shells (couches de poil imposées, 0 : sans), cut (coupe du
    * salon : 'lagotto', 'caniche', 'court'…), v (vitesse des allures, m/s : queue relevée en action), happy, zoom, fov,
    * with (autres chiens de la case, côte à côte : [{ breed, color, puppy, dx, dz }]), center ([x, z] : point visé
@@ -57,6 +63,8 @@ window.planche = {
    */
   async show({ cells, cols = 6, cw = 300, ch = 240 }) {
     await Promise.all(Object.values(REAL_DOG_KEYS).map((k) => loadModel(k)));
+    // (relief du poil : chargé avec le premier chien de chaque modèle, attendu ici pour la première case)
+    await Promise.all(Object.keys(REAL_DOG_KEYS).map((k) => loadTexture(`dog_${k}_relief.webp`)));
     const rows = Math.ceil(cells.length / cols);
     renderer.setSize(cols * cw, rows * ch);
     grid.querySelectorAll('.lab').forEach((e) => e.remove());
@@ -129,6 +137,15 @@ window.planche = {
         const hp = md.head.getWorldPosition(new THREE.Vector3());
         tgt.copy(hp).add(new THREE.Vector3(0, 0.02 * s, 0.06 * s));
         camera.position.copy(tgt).add(new THREE.Vector3(0.28 * s, 0.06 * s, 0.42 * s).multiplyScalar(c.zoom ?? 1));
+      } else if (view === 'paws') {
+        // (pieds avant de trois quarts, de près : doigts, griffes, coussinets)
+        tgt.set(0, 0.05 * s, 0.14 * s);
+        camera.position.copy(tgt).add(new THREE.Vector3(0.3 * s, 0.12 * s, 0.4 * s).multiplyScalar(c.zoom ?? 1));
+      } else if (view === 'face') {
+        // (face de trois quarts : yeux, truffe et babines dans le cadre)
+        const hp = md.head.getWorldPosition(new THREE.Vector3());
+        tgt.copy(hp).add(new THREE.Vector3(0, -0.01 * s, 0.11 * s));
+        camera.position.copy(tgt).add(new THREE.Vector3(0.22 * s, 0.08 * s, 0.5 * s).multiplyScalar(c.zoom ?? 1));
       } else camera.position.set(dist * 0.85, H * 0.85, dist * 0.6);
       if (c.center) {
         const off = new THREE.Vector3(c.center[0], 0, c.center[1]);

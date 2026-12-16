@@ -21,7 +21,7 @@ import { ensureFacilities, boxCount } from '../sim/facilities.js';
 import { droppingsAt } from '../sim/droppings.js';
 import { namesInUse } from '../sim/animal.js';
 import { isSandbox } from '../sim/profile.js';
-import { buildDecor, buildBoard, paintBoard } from './openDayModels.js';
+import { buildDecor, buildBoard, paintBoard, isSharedMaterial } from './openDayModels.js';
 import { OpenDayShow } from './openDayShow.js';
 
 CHORE_GAMES.fenceBoard = fenceBoardGame; // 🪵 (le mini-geste, dans le cadre des corvées)
@@ -93,10 +93,11 @@ export class OpenDay {
     this.items.push({ kind, id, root, mark, done, pop: 0, x: spot.x, z: spot.z });
   }
 
+  /** Retire les objets et libère ce qui n'est qu'à eux : formes, matières du toucher, emoji (pas les matières communes). */
   clearItems() {
     for (const it of this.items) {
       it.root.removeFromParent();
-      it.mark.material.dispose();
+      disposeItem(it.root);
     }
     this.items = [];
   }
@@ -279,4 +280,16 @@ function decorSpots(world) {
   const candidates = [];
   for (let x = DRIVE.from; x <= DRIVE.to; x += DRIVE.step) for (const dz of DRIVE.sides) candidates.push({ x, z: WAY.z + dz });
   return pickSpots(world, candidates, OPEN_DAY.decor, DECOR_GAP);
+}
+
+function disposeItem(root) {
+  const geos = new Set();
+  const own = new Set();
+  root.traverse((o) => {
+    if (o.geometry && !o.isSprite) geos.add(o.geometry); // (la forme des sprites est commune à three.js)
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list) if (m && !isSharedMaterial(m)) own.add(m);
+  });
+  for (const geo of geos) geo.dispose();
+  for (const m of own) m.dispose();
 }

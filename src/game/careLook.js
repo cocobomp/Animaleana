@@ -70,9 +70,12 @@ export function holdEntity(e) {
   if (!e || e.ridden) return { pose: null, release() {} };
   const pose = poseOf(e);
   e.careHold = true;
+  let released = false;
   return {
     pose,
     release() {
+      if (released) return; // (une seule fois : à la fin du jeu, et par sécurité si son ouverture échoue)
+      released = true;
       e.careHold = false;
       e.position.set(pose.x, pose.y, pose.z);
       e.heading = pose.heading;

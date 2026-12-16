@@ -26,6 +26,13 @@ function materials() {
   return mats;
 }
 
+/** Une matière commune à tous les objets (gardée pour les suivants) : ne pas la libérer. */
+export function isSharedMaterial(m) {
+  if (!mats) return false;
+  const { flags, balloons, ...one } = mats;
+  return Object.values(one).includes(m) || flags.includes(m) || balloons.includes(m);
+}
+
 /** Une planche (boîte) le long de la clôture : alongX, sa longueur suit x ; sinon z. */
 function plank(len, alongX, mat) {
   const geo = new THREE.BoxGeometry(alongX ? len : BOARD.d, BOARD.h, alongX ? BOARD.d : len);

@@ -95,9 +95,12 @@ export class RidingSchool {
     this.visitor = { npc, id: s.id };
   }
 
+  /** L'élève (et celui qui repartait) quitte la scène tout de suite : voyage, autre lieu, autre partie. */
   clear() {
     this.visitor?.npc.dispose();
     this.visitor = null;
+    this.leaving?.npc.dispose();
+    this.leaving = null;
   }
 
   /** L'élève repart (sans cours, ou après) : il marche jusqu'au portail. */

@@ -281,11 +281,11 @@ function openMinigame(ui, o) {
   if (ui.minigameOpen) return Promise.resolve(null);
   ui.minigameOpen = true;
 
-  return new Promise((resolve) => {
-    const game = ui.game;
-    // 🪞 L'animal de la ferme attend à sa place, tourné du même côté, pendant le soin (src/game/careLook.js).
-    const hold = a ? holdEntity(game?.entities?.get?.(a.id) ?? null) : null;
-    const prevInput = game?.input?.enabled ?? true;
+  const game = ui.game;
+  // 🪞 L'animal de la ferme attend à sa place, tourné du même côté, pendant le soin (src/game/careLook.js).
+  const hold = a ? holdEntity(game?.entities?.get?.(a.id) ?? null) : null;
+  const prevInput = game?.input?.enabled ?? true;
+  const opened = new Promise((resolve) => {
     if (game?.input) game.input.enabled = false;
     // Le bouton du panneau garde le focus : on l'enlève pour qu'Espace / Entrée ne le reclique pas
     // (il le retrouve à la fin de la partie, voir close).
@@ -890,4 +890,13 @@ function openMinigame(ui, o) {
       }, 0);
     }
   });
+  // Le jeu n'a pas pu s'ouvrir (erreur) : l'animal n'est pas figé pour la partie, la ferme reprend la main.
+  return opened.catch((err) => {
+    ui.root.querySelector?.('.mg-overlay')?.remove();
+    document.body?.classList?.remove('mg-open');
+    ui.minigameOpen = false;
+    ui.minigame = null;
+    if (game?.input) game.input.enabled = prevInput;
+    throw err;
+  }).finally(() => hold?.release());
 }

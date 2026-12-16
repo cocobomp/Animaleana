@@ -35,11 +35,13 @@ export function clinicSet(stage, opts = {}) {
     own.push(x);
     return x;
   };
+  // 📱 Seuls la table, le travail et ses barres (et l'animal) font de l'ombre : pas les murs, le sol ni les meubles.
+  let casts = false;
   const mesh = (geo, mat, pos, rot = null, into = g) => {
     const m = new THREE.Mesh(keep(geo), mat);
     m.position.set(...pos);
     if (rot) m.rotation.set(...rot);
-    m.castShadow = true;
+    m.castShadow = casts;
     m.receiveShadow = true;
     into.add(m);
     return m;
@@ -63,8 +65,10 @@ export function clinicSet(stage, opts = {}) {
   const room = { mesh, mat, keep, R };
   buildRoom(g, room, small);
   const steel = mat({ color: 0xdfe6ea, metalness: 0.85, roughness: 0.28 });
+  casts = true;
   const tableHalf = small ? buildTable(g, room, { len, width, steel }) : 0;
   if (!small) buildStocks(g, room, { len, width, steel });
+  casts = false;
 
   // L'écran de la balance, au mur du fond, au-dessus de l'animal.
   const screen = screenDisplay();

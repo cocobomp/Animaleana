@@ -35,7 +35,7 @@ export const BUILDING_TEX = {
   stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
   cobble: { color: 'bld-cobble.webp', normal: null, mean: [0.2597, 0.2519, 0.2307] },
   // (le sable des carrières : la photo du chemin, déjà chargée pour le sol)
-  sand: { color: 'ground-path.webp', normal: 'ground-normal-b.webp', mean: [0.3858, 0.269, 0.1469] },
+  sand: { color: 'ground-path.webp', normal: null, mean: [0.3858, 0.269, 0.1469] },
 };
 
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;

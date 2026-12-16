@@ -16,6 +16,7 @@ import { grassField } from './models/grassField.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
+import { addFarmProps } from './farmProps.js';
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
@@ -640,6 +641,7 @@ void main() {
     };
     // Bergerie, paddock, clapier et niche (déplaçables et agrandissables : farmLayout.js, coreLayout.js).
     buildFarm(this, g, isHome);
+    if (isHome) addFarmProps(this, g); // pots de fleurs, banc, tonneaux, foin et lanternes contre les murs
     const padE = enclosure('paddock');
     buildShowground(this, g); // activités : carrière, tribune et jury
     // Bâtiments fixes : la navigation ne choisit jamais un coin de contournement dans leurs murs.
@@ -991,9 +993,10 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const env = !!this.pmrem;
     const sunCol = sunlightColor(scratch.sun, elev, hour);
     this.sun.color.copy(sunCol);
-    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.3);
+    // (soleil bas : encore fort, la lumière dorée du soir porte loin)
+    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.12);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
-    const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.4 * clear);
+    const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
     this.hemi.color.copy(nightSkyCol).lerp(skyCol, day);
     const groundCol = scratch.ground.setHex(this.place ? GROUND[this.place.biome][this.season] : 0x6f9a44);

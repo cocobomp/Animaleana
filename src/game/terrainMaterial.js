@@ -14,6 +14,8 @@ const SCALE = { grass: 0.42, grassFar: 0.13, path: 0.34, gravel: 0.55, snow: 0.2
 const RELIEF_FAR = 38;
 // Le givre (gfx.snow faible) blanchit l'herbe au plus de cette part.
 const FROST_MAX = 0.6;
+// Teinte du sol tassé (carte du sol, canal A) : du plus sombre au plus clair.
+const PACKED_TONE = [0.7, 1.2];
 
 const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
 
@@ -184,6 +186,8 @@ gGravelW = clamp((gravelShare - 0.5) * 2.6 + (vT.a - pT.a) * 1.2 + 0.5, 0.0, 1.0
 vec3 pathCol = pT.rgb * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.45) * (1.0 + (dC.g - 0.5) * 0.3);
 vec3 gravelCol = vT.rgb * mix(vec3(1.18, 1.14, 1.06), dirtColor / ${vec3(GROUND_TEX.gravel.mean)} * 0.9, 0.15);
 vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
+// (teinte de la carte : terre sombre et humide par endroits, poussière claire ailleurs)
+packedCol *= mix(1.0, ${PACKED_TONE[0].toFixed(2)} + mk.a * ${(PACKED_TONE[1] - PACKED_TONE[0]).toFixed(2)}, inMask);
 float hPacked = mix(pT.a, vT.a, gGravelW);
 gPacked = clamp((packedBase - 0.5) * 2.2 + (hPacked - gT.a) * 0.9 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
 col = mix(col, packedCol, gPacked * (1.0 - wRock));
@@ -238,6 +242,7 @@ roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - gSnowW) * (0.6 + 0.4 
 export function terrainMaterial({ high, dirt, look }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const photos = look?.mask ? groundPhotos() : null;
+  mat.userData.photo = !!photos;
   if (photos) {
     const leaves = (look.leaves ?? 0) > 0;
     if (leaves) mat.defines = { ...mat.defines, GROUND_LEAVES: '' };

@@ -52,7 +52,7 @@ function wallDistance(world, x, z) {
 
 /**
  * Ce que le sol est en (x, z) : packed (0 à 1, déjà « vu » : bords irréguliers compris), gravel (part de gravier dans
- * le sol tassé, le reste est de la terre) et ao (1 : rien ne cache le ciel). Les parts viennent de world.groundParts.
+ * le sol tassé, le reste est de la terre), ao (1 : rien ne cache le ciel) et tone (0 à 1 : terre sombre ou claire). Les parts viennent de world.groundParts.
  */
 export function groundSample(world, x, z) {
   const { yard, apron, path } = world.groundParts(x, z);
@@ -60,19 +60,21 @@ export function groundSample(world, x, z) {
   // Bord irrégulier, plus fin que les sommets : des touffes d'herbe mordent sur le chemin.
   const edge = noise3(x * 0.9, z * 0.9, 2.3) * 0.55 + noise3(x * 0.23, z * 0.23, 6.1) * 0.45;
   let packed = smooth(0.12, 0.62, w * (0.5 + edge));
-  // Au milieu de la cour, des plaques d'herbe rase repoussent entre les passages.
-  const patch = noise3(x * 0.11 + 3, z * 0.11, 9.4);
-  packed *= 1 - smooth(0.62, 0.8, patch) * (1 - smooth(0.4, 0.9, Math.max(apron, path))) * 0.85;
+  // Dans la cour, des plaques d'herbe rase repoussent entre les passages (grandes et petites), sauf sur les chemins.
+  const patch = noise3(x * 0.11 + 3, z * 0.11, 9.4) * 0.7 + noise3(x * 0.37, z * 0.37 + 5, 4.2) * 0.3;
+  packed *= 1 - smooth(0.5, 0.64, patch) * (1 - smooth(0.4, 0.9, Math.max(apron, path))) * 0.9;
   // Terre battue : la cour et les chemins ; gravier : une bande au pied des murs, et quelques plaques dans la cour.
   const gravelSide = apron - Math.max(yard, path) * 0.8;
   const spots = noise3(x * 0.09, z * 0.09 + 11, 1.2);
   const gravel = Math.max(smooth(0.05, 0.3, gravelSide), smooth(0.66, 0.8, spots) * 0.8);
   const ao = AO_FLOOR + (1 - AO_FLOOR) * smooth(0, AO_REACH, wallDistance(world, x, z));
-  return { packed, gravel, ao };
+  // Teinte du sol tassé : terre plus sombre et humide par endroits, poussière claire ailleurs (pas d'aplat uniforme).
+  const tone = noise3(x * 0.06 + 7, z * 0.06, 3.3) * 0.65 + noise3(x * 0.21, z * 0.21 + 2, 5.7) * 0.35;
+  return { packed, gravel, ao, tone };
 }
 
 /**
- * La carte : texture RGBA (R : sol tassé, G : gravier, B : ombre de contact) et son rectangle dans le monde
+ * La carte : texture RGBA (R : sol tassé, G : gravier, B : ombre de contact, A : teinte du sol tassé) et son rectangle dans le monde
  * (rect : x0, z0, 1 / largeur, 1 / profondeur, pour le shader).
  */
 export function buildGroundMask(world, quality) {
@@ -90,7 +92,7 @@ export function buildGroundMask(world, quality) {
       data[k] = Math.round(s.packed * 255);
       data[k + 1] = Math.round(s.gravel * 255);
       data[k + 2] = Math.round(s.ao * 255);
-      data[k + 3] = 255;
+      data[k + 3] = Math.round(s.tone * 255);
     }
   }
   const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);

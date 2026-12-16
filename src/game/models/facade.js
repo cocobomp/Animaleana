@@ -11,6 +11,13 @@ import { BUILDING_TEX, sharedTexture } from '../textureAssets.js';
 // sur leurs rebords.
 const SNOW = { tiles: 0.3, slate: 0.3, sand: 2 };
 const SNOW_LEDGES = 0.78;
+// Teinte imposée (même clarté que la couleur demandée) : les ardoises en gris de schiste un peu chaud, que le ciel
+// bleu qui les éclaire d'en haut ne rend pas bleu roi.
+const GREY = { slate: { h: 0.08, s: 0.07 } };
+// Les ardoises restent mates : un schiste ne renvoie presque pas le bleu du ciel (rugosité au moins, reflets, relief au plus).
+const MATTE = { slate: { roughness: 0.92, envMapIntensity: 0.45, relief: 0.85 } };
+// Taches douces (bruit à deux échelles, 2,5 m et 0,6 m) : casse la répétition des tuiles et des ardoises.
+const PATCHES = { slate: 0.45, tiles: 0.3 };
 
 // Taille d'une répétition de chaque photo (m) : [largeur, hauteur].
 const TILE = {
@@ -25,7 +32,7 @@ export const hasFacades = () => !!sharedTexture(BUILDING_TEX.plaster.color);
  * Projection « en boîte » : la face prend les axes du monde les plus proches de son plan (le toit garde ses rangs de
  * tuiles à l'horizontale), et son relief suit ces mêmes axes.
  */
-function boxMapping(sh, { tile, rotate, mean }) {
+function boxMapping(sh, { tile, rotate, mean, patches = 0 }) {
   sh.uniforms.facadeTile = { value: new THREE.Vector2(1 / tile[0], 1 / tile[1]) };
   sh.uniforms.facadeMean = { value: new THREE.Vector3(...mean) };
   sh.vertexShader = sh.vertexShader
@@ -52,7 +59,14 @@ varying vec3 vFacadePos;
 varying vec3 vFacadeN;
 vec2 fUv;
 vec3 fT;
-vec3 fB;`)
+vec3 fB;
+float fHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x), mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`)
     .replace('#include <map_fragment>', `{
   vec3 an = abs(vFacadeN);
   if (an.y > an.x && an.y > an.z) {
@@ -69,6 +83,8 @@ vec3 fB;`)
   // (la photo divisée par sa couleur moyenne : la matière prend en moyenne la couleur demandée)
   vec4 fTex = texture2D(map, fUv);
   diffuseColor.rgb *= fTex.rgb / facadeMean;
+  ${patches > 0 ? `float fVar = fNoise(fUv * 0.8) * 0.6 + fNoise(fUv * 3.1 + 5.0) * 0.4;
+  diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * fVar, ${patches.toFixed(2)});` : ''}
 }`);
   if (sh.fragmentShader.includes('#include <normal_fragment_maps>') && sh.defines?.FACADE_RELIEF) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `{
@@ -92,7 +108,15 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   if (!map) return null;
   const high = gfx.quality === 'high';
   const normalMap = high && def.normal ? sharedTexture(def.normal) : null;
-  const m = new THREE.MeshStandardMaterial({ color, map, roughness, ...extra });
+  const matte = MATTE[kind];
+  if (matte) {
+    roughness = Math.max(roughness, matte.roughness);
+    relief = Math.min(relief, matte.relief);
+    extra.envMapIntensity ??= matte.envMapIntensity;
+  }
+  const c = new THREE.Color(color);
+  if (GREY[kind]) c.setHSL(GREY[kind].h, GREY[kind].s, c.getHSL({}).l);
+  const m = new THREE.MeshStandardMaterial({ color: c, map, roughness, ...extra });
   if (normalMap) {
     m.normalMap = normalMap;
     m.normalScale = new THREE.Vector2(relief, relief);
@@ -100,7 +124,8 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   }
   const tile = TILE[kind] ?? [2, 2];
   if ((SNOW[kind] ?? SNOW_LEDGES) <= 1) m.userData.snow = SNOW[kind] ?? SNOW_LEDGES;
-  m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean });
-  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}`;
+  const patches = PATCHES[kind] ?? 0;
+  m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean, patches });
+  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${patches}`;
   return m;
 }

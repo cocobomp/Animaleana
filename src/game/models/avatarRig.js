@@ -15,6 +15,7 @@ import {
   makeRandom, planBlink, blinkAmount, blinkDuration, planGaze, IDLE_GESTURES, pickIdleGesture,
   nextIdleDelay, nextShiftDelay, envelope, keyframes, squatPose, riderPose, stirrupFor, CARE_GESTURE_TIME, LEG,
 } from './avatarMotion.js';
+import { updateAvatarShadow } from './avatarShadow.js';
 
 /** Proportions du squelette (doivent correspondre à buildAvatar). */
 export const RIG = {
@@ -575,6 +576,7 @@ export function updateAvatarLife(a, dt, o = NONE) {
   }
   act(a, L, dt, riding);
   if (a.hairTail) swing(a, L, dt, speed);
+  updateAvatarShadow(a, riding);
 }
 
 /**

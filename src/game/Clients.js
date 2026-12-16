@@ -9,7 +9,7 @@
 //   .startCareer('vet'), puis .forcePickup() pour faire revenir les propriétaires.
 
 import * as THREE from 'three';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
 import { signTexture, emojiTexture } from './textures.js';
 import { navTarget } from './nav.js';
@@ -67,6 +67,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.root = new THREE.Group();
     this.root.userData.visitor = this;
     this.root.add(this.avatar.root);
+    addAvatarShadow(this.avatar, this.root);
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(owner.name, '#7a4b8f', '#ffffff', '👋'), depthTest: false, transparent: true }));
     this.tag.position.y = 2.15;
     this.tag.scale.set(1.8, 0.45, 1);
@@ -159,6 +160,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
   dispose() {
     this.game.scene.remove(this.root);
     disposeModel(this.avatar.root);
+    removeAvatarShadow(this.avatar);
     this.tag.material.map.dispose();
     this.tag.material.dispose();
     this.bubble.material.dispose();

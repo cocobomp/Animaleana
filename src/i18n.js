@@ -28,6 +28,7 @@ import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 par
 import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
+import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / 🔥 Hardcore (diff_*) et 🤝 vendre (sell_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5001,6 +5002,8 @@ Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.j
 Object.assign(en, SHELL_EN);
 Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
+Object.assign(fr, DIFF_FR); // 🌱 Facile / 🔥 Hardcore, 🤝 vendre un animal
+Object.assign(en, DIFF_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

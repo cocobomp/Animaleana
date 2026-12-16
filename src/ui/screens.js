@@ -18,6 +18,7 @@ import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni « à emporter », ni état du cache hors ligne
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
+import { difficultyCards } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x4e2f1e];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xe8d39a, 0xa63a1f, 0x9a9a9a, 0x5b4bb5, 0xe26fa6];
@@ -131,6 +132,7 @@ export function showProfiles(ui) {
 
 function newProfile(ui, back) {
   let mode = 'sandbox';
+  const diff = { difficulty: 'easy' }; // 🌱 Facile / 🔥 Hardcore (src/ui/difficulty.js)
   // Prénom de l'enfant : majuscule au début, pas de correction ni de suggestions ; Entrée = « Créer » (go).
   const name = h('input', {
     type: 'text', maxlength: 16, placeholder: t('profileName'),
@@ -143,6 +145,9 @@ function newProfile(ui, back) {
   }, h('b', {}, m === 'sandbox' ? `🏖️ ${t('modeSandbox')}` : `🪙 ${t('modeManage')}`),
   h('small', {}, t(m === 'sandbox' ? 'modeSandboxDesc' : 'modeManageDesc')))));
   drawModes();
+  const diffBox = h('div', {});
+  const drawDiff = () => diffBox.replaceChildren(difficultyCards(ui, diff, drawDiff) ?? '');
+  drawDiff();
   const create = () => {
     const n = name.value.trim();
     if (!n) {
@@ -150,7 +155,7 @@ function newProfile(ui, back) {
       return;
     }
     chooseHome(ui, (home) => {
-      const p = createProfile(n, mode, home);
+      const p = createProfile(n, mode, home, diff.difficulty);
       saveProfile(p);
       linkNewParty(p.id); // créée pendant qu'on est connecté : elle va dans ce compte
       showAvatarEditor(ui, p, () => ui.game.start(p));
@@ -171,6 +176,7 @@ function newProfile(ui, back) {
     h('h1', {}, t('newProfile')),
     h('label', { class: 'field' }, h('span', {}, t('profileName')), name),
     modes,
+    diffBox,
     h('div', { class: 'row end' },
       h('button', { 'data-escape': true, onClick: back }, t('cancel')), // (data-escape : 📱 le bouton retour, UI.back)
       h('button', { class: 'primary', onClick: create }, t('create')))));

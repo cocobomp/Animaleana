@@ -3352,3 +3352,33 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
   @keyframes sheet-out { to { opacity: 0; } }
   @keyframes panel-out { to { opacity: 0; } }
 }
+
+/* ---------- 🌱 Facile / 🔥 Hardcore (src/ui/difficulty.js) et 🤝 vendre un animal (src/ui/sellAnimal.js) */
+.difficulty h3 { margin: 14px 0 8px; }
+.diff-card { min-height: 96px; align-content: start; transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease-out; }
+.diff-card:active { transform: scale(0.97); }
+.diff-card.selected { transform: scale(1.02); box-shadow: 0 4px 14px rgba(35, 122, 82, 0.25); }
+.diff-hardcore.selected { border-color: var(--danger); background: #fdecea; box-shadow: 0 4px 14px rgba(192, 57, 43, 0.25); }
+.diff-parent { font-style: italic; }
+.chip.vital-weak { background: #fff4e0; color: #7a4a00; }
+.chip.vital-critical, .chip.vital-lastChance { background: var(--danger); color: #fff; animation: vital-pulse 900ms ease-in-out infinite alternate; }
+.chip.retired { background: #fff6d6; color: #6b4e00; }
+.card.card-critical { border: 2px solid var(--danger); background: #fdecea; }
+.vital-alert { font-size: 1.25em; font-weight: 700; line-height: 1.35; }
+.vital-heal, .sell-buttons button { min-height: 64px; min-width: 64px; font-size: 1.15em; }
+.sell-title { margin-top: 0; text-align: center; }
+.sell-pic { display: flex; justify-content: center; }
+.sell-pic .card-emoji { font-size: 72px; }
+.sell-price { font-size: 1.6em; font-weight: 800; text-align: center; margin: 8px 0; animation: sell-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.sell-factors { list-style: none; padding: 0; margin: 6px auto; max-width: 300px; display: grid; gap: 4px; }
+.sell-factors li { display: flex; justify-content: space-between; gap: 12px; }
+.sell-leave { font-weight: 600; }
+.sell-buttons { flex-wrap: wrap; gap: 10px; }
+.sell-buttons button { flex: 1 1 140px; margin-top: 6px; }
+.sell-yes:disabled { opacity: 0.55; }
+@keyframes vital-pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes sell-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .diff-card, .diff-card.selected, .diff-card:active { transition: none; transform: none; }
+  .chip.vital-critical, .chip.vital-lastChance, .sell-price { animation: none; }
+}

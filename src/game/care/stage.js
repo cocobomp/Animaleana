@@ -3,11 +3,12 @@
 // pour le cheval : src/game/care/stall.js), cadré selon le soin, et vivant (il respire, bouge les oreilles,
 // chasse les mouches avec la queue, tourne la tête vers ce qu'on lui apporte, mange vraiment).
 //
-// - UN rendu WebGL en plus, le temps du mini-jeu (sa propre toile, sous la toile 2D du cadre qui garde les
-//   effets et les petits dessins par-dessus) ; le rendu du jeu, caché derrière, est mis en pause (ui.vxCover) ;
-//   tout est libéré à la fermeture (dispose) : géométries et matières à nous, cibles de rendu, contexte WebGL,
-//   et les écouteurs « dispose » que ce rendu a posés sur les ressources partagées du jeu (géométries de la
-//   race, textures du GLB : voir trackListeners), sinon chaque ouverture laisserait un rendu mort en mémoire ;
+// - UN rendu WebGL en plus, gardé pour la session (src/game/care/careRenderer.js : prêté à l'ouverture, rendu à la
+//   fermeture ; sa toile passe sous la toile 2D du cadre qui garde les effets et les petits dessins par-dessus) ; le
+//   rendu du jeu, caché derrière, est mis en pause (ui.vxCover) ; à la fermeture (dispose), géométries et matières
+//   à nous et cibles de rendu sont libérées ; le contexte, ses programmes et les ressources du jeu déjà envoyées
+//   (géométries de la race, textures du GLB : voir trackListeners) restent pour le soin suivant. Un rendu à nous
+//   (celui des tests, ou un second quand le gardé est pris) est libéré en entier, écouteurs compris ;
 // - le doigt : lancer de rayon sur l'animal (pick) à travers une copie figée de sa pose (pickProxy, refaite
 //   quand il bouge), et sur les accessoires ; projection d'un point 3D dans l'espace 400 × 360 du cadre
 //   (project) pour poser un effet, une bulle, une cible au bon endroit ;
@@ -23,6 +24,7 @@ import { buildGltfAnimal } from '../models/gltfAnimal.js';
 import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
 import { gfx } from '../gfx.js';
+import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 
 // ---------------------------------------------------------------- logique pure (tests/care3d.test.js)
 
@@ -275,20 +277,24 @@ export class CareStage {
     this.disposables = [];
     this.high = gfx.quality === 'high';
     this.headless = !!o.renderer?.headless;
-    const canvas = o.renderer?.domElement ?? document.createElement('canvas');
-    canvas.className = 'mg-3d';
-    this.canvas = canvas;
-    let renderer = o.renderer ?? null;
     // Même budget que le rendu du jeu sur cet appareil (src/game/pixelBudget.js : définition, anticrénelage) : la
     // scène est plus petite que l'écran, elle coûte donc moins qu'une image du jeu.
     const gameRenderer = this.game?.renderer ?? null;
     const msaa = gameRenderer ? !!gfx.msaa || this.high : true;
-    if (!renderer) {
-      trackListeners(this.listeners, () => {
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: msaa, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-      });
+    const create = (c, list) => trackListeners(list, () => new THREE.WebGLRenderer({ canvas: c, antialias: msaa, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
+    // Le rendu des soins gardé pour la session (src/game/care/careRenderer.js) : prêté ici, rendu à la fermeture.
+    // (o.renderer : celui des tests, à nous ; rendu déjà prêté à une autre scène : un rendu à nous, comme avant)
+    this.lent = o.renderer ? null : takeCareRenderer(msaa, create);
+    if (this.lent) this.listeners = this.lent.listeners;
+    let renderer = o.renderer ?? this.lent?.renderer ?? null;
+    const canvas = renderer?.domElement ?? document.createElement('canvas');
+    canvas.className = 'mg-3d';
+    this.canvas = canvas;
+    if (!renderer) renderer = create(canvas, this.listeners);
+    if (!renderer.getContext()) {
+      releaseCareRenderer(this.lent);
+      throw new Error('webgl');
     }
-    if (!renderer.getContext()) throw new Error('webgl');
     this.renderer = renderer;
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.pixelRatio = o.pixelRatio ?? Math.min(dpr, 2, Math.max(1, gameRenderer?.getPixelRatio?.() ?? (this.high ? 2 : 1.5)));
@@ -397,7 +403,7 @@ export class CareStage {
   restore() {
     if (this.disposed) return;
     for (const [obj, fn] of this.listeners) obj.removeEventListener('dispose', fn);
-    this.listeners = [];
+    this.listeners.length = 0; // (vidée sur place : c'est peut-être celle du rendu gardé, careRenderer.js)
     this.decor?.restore?.(this);
     this.lost = false;
     this.lostFor = 0;
@@ -918,6 +924,15 @@ export class CareStage {
     this.scene?.traverse((o) => {
       if (o.isLight) o.dispose?.();
     });
+    this.canvas.removeEventListener?.('webglcontextlost', this.onLost);
+    this.canvas.removeEventListener?.('webglcontextrestored', this.onRestored);
+    this.canvas.remove();
+    // Rendu gardé pour la session : rendu tel quel (contexte, programmes et textures resservent au soin suivant ; ses
+    // écouteurs sur les ressources du jeu restent, voir careRenderer.js).
+    if (this.lent) {
+      releaseCareRenderer(this.lent);
+      return;
+    }
     this.renderer.renderLists.dispose();
     this.renderer.dispose();
     // (contexte déjà perdu : rien à rendre, et l'extension n'existe plus)
@@ -931,9 +946,6 @@ export class CareStage {
     // Les écouteurs posés par ce rendu sur les ressources partagées du jeu : retirés (voir trackListeners).
     for (const [obj, fn] of this.listeners) obj.removeEventListener('dispose', fn);
     this.listeners = [];
-    this.canvas.removeEventListener?.('webglcontextlost', this.onLost);
-    this.canvas.removeEventListener?.('webglcontextrestored', this.onRestored);
-    this.canvas.remove();
   }
 }
 

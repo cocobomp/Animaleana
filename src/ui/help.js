@@ -42,6 +42,22 @@ const TOPICS = [
         'Every day: give grain 🌾, fill the water 💧 and put in clean straw 🧹. Happy hens lay an egg every morning!',
         '🥚 Collect the eggs: keep your finger on the hen so she gets up gently, or rub the straw. Then put each egg very gently in the basket: too fast and it breaks!',
         'With 6 eggs you have a box: sell it at the market, or keep it for today\'s customer, who pays more.'],
+      } },
+  // 🤝 Vendre un animal (src/ui/sellAnimal.js)
+  { id: 'sell', icon: '🤝', where: 'hud:animals',
+    title: { fr: 'Vendre un de mes animaux', en: 'Sell one of my animals' },
+    keys: 'vendre vente prix argent acheteur sell sale price money buyer',
+    steps: {
+      fr: ['Touche 🐾 Animaux, puis l\'animal à vendre.', 'En bas de sa fiche, touche « 🤝 Vendre ».', 'Regarde son prix : il dépend de sa race, de son âge, de sa santé et de son dressage.', 'Touche « Oui, vendre » : il part avec un acheteur gentil. Tu ne peux pas vendre ton dernier animal, ni un animal de client.'],
+      en: ['Tap 🐾 Animals, then the animal to sell.', 'At the bottom of its card, tap "🤝 Sell".', 'Look at its price: it depends on breed, age, health and training.', 'Tap "Yes, sell": it leaves with a kind buyer. You cannot sell your last animal, or a client\'s animal.'],
+    } },
+  // 🌱 Facile / 🔥 Hardcore (src/sim/difficulty.js)
+  { id: 'difficulty', icon: '🌱', where: null,
+    title: { fr: 'Mode Facile ou Hardcore', en: 'Easy or Hardcore mode' },
+    keys: 'facile hardcore difficile mode mourir mort danger urgence vétérinaire easy hard die death emergency vet',
+    steps: {
+      fr: ['🌱 Facile : tes animaux ne meurent jamais. Très vieux, ils prennent leur retraite à la ferme.', '🔥 Hardcore : un animal oublié devient faible, puis va très mal. Tu es toujours prévenu plusieurs fois avant qu\'il meure.', '🆘 Quand un animal va très mal, touche « Le soigner » : le vétérinaire d\'urgence est gratuit.', 'Trop dur ? Dans ⚙️ Réglages, touche « 🌱 Passer en Facile ».'],
+      en: ['🌱 Easy: your animals never die. When very old, they retire on the farm.', '🔥 Hardcore: a forgotten animal gets weak, then very unwell. You are always warned several times before it dies.', '🆘 When an animal is very unwell, tap "Look after them": the emergency vet is free.', 'Too hard? In ⚙️ Settings, tap "🌱 Switch to Easy".'],
     } },
   // Quêtes principales (l'histoire de la ferme) et secondaires (src/sim/quests.js, src/ui/quests.js)
   { id: 'quests', icon: '⭐', where: 'hud:journal',

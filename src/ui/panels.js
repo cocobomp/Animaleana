@@ -57,6 +57,9 @@ import { coopShopCard } from './coop.js'; // 🐔 l'animalerie mène au poulaill
 import { openFamilyBook, familyTab } from './familyBook.js'; // 🌳 carnet de famille
 import { openDayButton, fosterNote } from './openDay.js'; // 🎪 portes ouvertes, chiens du refuge
 import { isFoster } from '../sim/openDay.js';
+import { difficultySettings, vitalChip, vitalBadge, criticalFirst, memorialLine } from './difficulty.js'; // 🌱/🔥
+import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
+import { emergencyVetFree } from '../game/vitals.js';
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
@@ -274,6 +277,7 @@ function renderAnimal(ui, g, a) {
       a.pregnant ? h('span', { class: 'chip' }, `🤰 ${t('pregnantChip')}`) : null,
       h('span', { class: `chip weight-${weightClass(a)}` }, `⚖️ ${t(`weight_${weightClass(a)}`, { g: a.sex })}`),
       h('span', { class: `chip mood-${m}` }, `${isHurt(a) ? '🩹' : MOOD_EMOJI[m]} ${ta(`mood_${m}`, a)}`), // (blessée, pas malade : ta)
+      vitalChip(a), // 🆘 va très mal (Hardcore), 👑 doyen à la retraite
       h('span', { class: `chip swatch${lightCoat(a.look.coat) ? ' light' : ''}`, style: { background: hexColor(a.look.coat) } }, coatName(a)),
     ),
     a.sick ? h('p', { class: 'warn' }, `${isHurt(a) ? '🩹' : '🤒'} ${ta('r_sick', a)}`) : null,
@@ -333,8 +337,9 @@ function renderAnimal(ui, g, a) {
   }
   acts.push(btn(`📍 ${t('callHere')}`, () => g.callHere(a)));
   // Animal confié en soins et métier de vétérinaire commencé : c'est toi le docteur, sans prix affiché (gratuit).
-  const vetLabel = isCareerPatient(g.profile, a) ? t('vx_examineDoctor') : `${t('act_vet')}${money(ui, g.vetCost(false))}`;
-  acts.push(btn(`🩺 ${vetLabel}`, () => ui.openVet(a, false), { cls: a.sick ? 'primary' : '' }));
+  const emergency = emergencyVetFree(g.profile, a); // 🆘 (Hardcore : gratuit)
+  const vetLabel = isCareerPatient(g.profile, a) ? t('vx_examineDoctor') : `${t('act_vet')}${money(ui, g.vetCost(false, a))}`;
+  acts.push(btn(emergency ? t('diff_vetFree') : `🩺 ${vetLabel}`, () => ui.openVet(a, false), { cls: a.sick || emergency ? 'primary' : '' }));
   if (hasTool(g.profile, 'firstAid')) acts.push(btn(`🧰 ${t('vetSelfTitle')}`, () => ui.openVet(a, 'self')));
   if (!a.client && !isFoster(a)) acts.push(btn(t('fam_open'), () => openFamilyBook(ui, a.id))); // 🌳 carnet de famille
   if (!a.client) acts.push(btn(`✏️ ${t('rename')}`, async () => { // (pas pour un animal confié)
@@ -344,6 +349,7 @@ function renderAnimal(ui, g, a) {
       ui.renderPanel();
     }
   }));
+  acts.push(sellButton(ui, a)); // 🤝 (pas pour un animal confié)
   out.push(h('h3', {}, t('activities')), h('div', { class: 'grid' }, acts));
 
   // Équipement
@@ -434,22 +440,22 @@ export function openAnimals(ui) {
     render: () => {
       const p = g.profile;
       if (!p.animals.length) return [h('p', { class: 'note' }, t('noAnimals'))];
-      const cards = p.animals.map((a) => {
+      const cards = criticalFirst(p.animals).map((a) => { // (🆘 ceux qui vont très mal d'abord)
         const m = mood(a);
         const here = a.location === p.place;
-        return h('button', { class: 'card', onClick: () => ui.openAnimal(a) },
+        return h('button', { class: vitalBadge(a) ? 'card card-critical' : 'card', onClick: () => ui.openAnimal(a) },
           listPic(g, a),
           h('span', { class: 'card-main' },
             h('b', {}, `${a.name} ${sexIcon(a)}`),
             h('small', {}, `${speciesName(a)} · ${breedName(a)} · ${ageText(a)}`),
             clientBadge(a, g) ?? trainingBadge(a), // 🏡 en pension / 🩺 en soins / 🐕 en éducation
             h('span', { class: 'mini-track' }, h('span', { class: 'mini-fill', style: { width: `${happiness(a)}%` } }))),
-          h('span', { class: 'card-side' }, isHurt(a) ? '🩹' : MOOD_EMOJI[m], h('small', {}, here ? '' : PLACES[a.location].flag)));
+          h('span', { class: 'card-side' }, vitalBadge(a) ?? (isHurt(a) ? '🩹' : MOOD_EMOJI[m]), h('small', {}, here ? '' : PLACES[a.location].flag)));
       });
       const out = [h('div', { class: 'cards' }, cards)];
       if (p.memorial.length) {
         out.push(h('h3', {}, `🌈 ${t('memorial')}`), h('ul', { class: 'memorial' },
-          p.memorial.map((x) => h('li', {}, `${SPECIES[x.species].emoji} ${x.name} — ${t('years', { n: x.years })}`))));
+          p.memorial.map((x) => h('li', {}, memorialLine(x))))); // (⭐ négligence, 🌈 vieillesse, 🤝 vendu)
       }
       return out;
     },
@@ -792,6 +798,7 @@ export function openSettings(ui) {
           onClick: () => { g.setQuality(q); location.reload(); },
         }, t(q === 'high' ? 'qualityHigh' : 'qualityLow')))),
         APP.native ? null : thumbsLine(g), // (mesures pour le développeur : seulement sur le site)
+        difficultySettings(ui), // 🌱/🔥 le mode de jeu, « Passer en Facile »
         h('h3', {}, t('timeSpeed')),
         h('div', { class: 'row wrap' }, ['slow', 'normal', 'fast'].map((sp) => h('button', {
           class: (g.profile.settings.timeSpeed ?? 'normal') === sp ? 'primary' : '',

@@ -5,6 +5,10 @@ import { SPECIES, getBreed, PERSONALITIES, NAMES } from './species.js';
 import { DAYS_PER_YEAR } from './time.js';
 import { pick, randRange, uid } from './rng.js';
 import { legMudTick, cleanLegs, LEG_MUD } from './legMud.js';
+import { NEGLECT_LIMIT, DEFAULT_HEALTH_FLOORS } from './vitalDefaults.js';
+import { vitalTick } from './difficulty.js'; // 🔥 Hardcore : avertissements, dernière chance
+
+export { NEGLECT_LIMIT };
 
 export const NEEDS = ['hunger', 'thirst', 'hygiene', 'energy', 'exercise', 'affection', 'grooming'];
 
@@ -30,8 +34,7 @@ const WEATHER_DECAY = {
   flies: { affection: 1.25, energy: 1.1 },
 };
 
-// Le sick-o-mètre : au-delà de NEGLECT_LIMIT heures de tristesse, l'animal tombe malade.
-export const NEGLECT_LIMIT = 18;
+// Le sick-o-mètre (NEGLECT_LIMIT, src/sim/vitalDefaults.js) : on devient triste sous SAD_THRESHOLD.
 const SAD_THRESHOLD = 35;
 
 export const ILLNESSES = {
@@ -306,9 +309,11 @@ export function tickAnimal(a, hours, ctx = {}) {
   const pers = PERSONALITY_DECAY[a.personality] ?? {};
   const weather = WEATHER_DECAY[ctx.weather] ?? {};
   const stage = lifeStage(a);
+  const rules = ctx.rules; // 🌱/🔥 le mode de jeu (src/sim/difficulty.js) ; sans règles, comme avant
+  const floors = rules?.healthFloors ?? DEFAULT_HEALTH_FLOORS;
 
   for (const n of NEEDS) {
-    let rate = BASE_DECAY[n] * (sp.decay[n] ?? 1) * (pers[n] ?? 1) * (weather[n] ?? 1);
+    let rate = BASE_DECAY[n] * (sp.decay[n] ?? 1) * (pers[n] ?? 1) * (weather[n] ?? 1) * (rules?.needDecay ?? 1);
     if (stage === 'baby' && (n === 'hunger' || n === 'affection')) rate *= 1.3;
     if (stage === 'senior' && n === 'energy') rate *= 1.2;
     // Un animal de troupeau seul s'ennuie (cheval, mouton, chèvre, vache).
@@ -364,7 +369,7 @@ export function tickAnimal(a, hours, ctx = {}) {
   else a.neglect = Math.max(0, a.neglect - 2 * hours);
 
   if (!a.sick) {
-    const neglected = a.neglect >= NEGLECT_LIMIT;
+    const neglected = a.neglect >= (rules?.neglectLimit ?? NEGLECT_LIMIT);
     // Un animal trop gros tombe plus souvent malade (mal de ventre).
     const overweight = a.weight > 80 && rng() < 0.01 * hours;
     if (overweight) {
@@ -379,14 +384,29 @@ export function tickAnimal(a, hours, ctx = {}) {
     }
   }
 
-  if ((a.weight ?? 50) > 80 || (a.weight ?? 50) < 20) a.health = clamp(a.health - 0.3 * hours, 40);
-  if (a.sick) a.health = clamp(a.health - 2 * hours, 15);
+  if ((a.weight ?? 50) > 80 || (a.weight ?? 50) < 20) a.health = clamp(a.health - 0.3 * hours, floors.weight);
+  if (a.sick) a.health = clamp(a.health - 2 * hours, floors.sick);
   else if (h > 50) a.health = clamp(a.health + 1.5 * hours);
-  else if (h < 25) a.health = clamp(a.health - 0.5 * hours, 30);
+  else if (h < 25) a.health = clamp(a.health - 0.5 * hours, floors.sad);
+  events.push(...vitalTick(a, hours, rules, ctx));
 
   a.ageDays += hours / 24;
-  if (ageYears(a) >= a.lifespanYears) events.push('died');
+  events.push(...oldAge(a, rules, ctx));
   return events;
+}
+
+/**
+ * Très vieil animal : sans règles (ou en Hardcore), il s'éteint doucement de vieillesse — jamais pendant un saut de
+ * temps en Hardcore ; en Facile, il devient « doyen à la retraite » (une seule fois).
+ */
+function oldAge(a, rules, ctx) {
+  if (ageYears(a) < a.lifespanYears) return [];
+  if (rules?.oldAge === 'retire') {
+    if (a.retired) return [];
+    a.retired = true;
+    return ['retired'];
+  }
+  return rules && ctx.skipped ? [] : ['died'];
 }
 
 export function availableActions(a) {
@@ -502,6 +522,7 @@ export function canRide(a) {
   // Poney miniature (Falabella, Mini-Shetland) : trop petit pour porter un enfant, même adulte.
   if (getBreed(a.species, a.breed)?.noRide) return { ok: false, reason: 'tooSmall' };
   if (ageYears(a) < sp.rideYears) return { ok: false, reason: 'tooYoung' };
+  if (a.retired) return { ok: false, reason: 'retired' }; // 👑 doyen à la retraite : il se repose
   if (a.sick) return { ok: false, reason: 'sick' };
   if (a.pregnant) return { ok: false, reason: 'pregnant' };
   if (a.lame) return { ok: false, reason: 'lame' };

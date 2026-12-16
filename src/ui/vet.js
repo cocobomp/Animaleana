@@ -112,7 +112,7 @@ export const isCareerPatient = (profile, a) => a?.client?.kind === 'vet' && isSt
 export function openVetClassic(ui, a, atClinic) {
   const g = ui.game;
   const self = atClinic === 'self' || isCareerPatient(g.profile, a); // métier : gratuit, comme la trousse
-  const cost = self ? 0 : g.vetCost(atClinic);
+  const cost = self ? 0 : g.vetCost(atClinic, a); // (🆘 urgence en Hardcore : gratuit)
   if (!canAfford(g.profile, cost)) {
     ui.toast(t('r_money'));
     return;

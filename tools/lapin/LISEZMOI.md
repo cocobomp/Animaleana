@@ -107,7 +107,7 @@ comparaisons), dans la même lumière et au même cadrage.
   l'albinos) — et reflets tournés vers la caméra (`eyeShine.js`, aussi sur les yeux peints du bélier) ; intérieur des
   oreilles rose sous un duvet clair, veines fines, face choisie par sa normale au repos (`earIn` : dressées, ouvertes
   devant ; tombantes, tournées vers la tête) ; lumière du soleil qui traverse l'oreille, surtout à contre-jour
-  (`earGlow.js`, aussi chez le chat) ; truffe de la couleur de la robe (rose, rose-brun, brun-gris), plus tachée de
+  (`furLight.js`, aussi chez le chat ; avec le lustre du pelage au bord de la silhouette) ; truffe de la couleur de la robe (rose, rose-brun, brun-gris), plus tachée de
   brun par la texture, sillon en « Y » des narines ; nez qui frémit par saccades même au repos (2,2 mm au plus,
   adouci si le système demande moins d'animations).
 - **Moustaches** : longues vibrisses claires de part et d'autre du nez (`addWhiskers`, `petReal.js`), liées à l'os de

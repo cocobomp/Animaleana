@@ -16,7 +16,7 @@
 
 import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
-import { earGlowF } from './earGlow.js';
+import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 
 const MAX_KEEP = 4;
@@ -456,7 +456,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
       .replace('#include <color_fragment>', card
         ? `#include <color_fragment>\nvec3 cardC0 = diffuseColor.rgb;\n${COLOR_F}\ndiffuseColor.rgb *= (0.93 + 0.26 * vCmpLow) * (0.76 + 0.3 * clamp(cardC0.r / max(cardC0.g, 0.05), 0.4, 1.0)) * (0.7 + 0.3 * (1.0 - pow(abs(vMapUv.x * 2.0 - 1.0), 2.0)));`
         : `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <lights_fragment_end>', card ? '#include <lights_fragment_end>' : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarIn.w')}\n${eyeShineF('cEyeIn')}`)
+      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarIn.w')}\n${furSheenF('1.0 - cEyeIn')}\n${eyeShineF('cEyeIn')}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor, 0.62, cHair.x), 0.45, cWet), 0.12, cEyeIn);');
     // (cartes : chaque mèche d'une teinte un peu à elle, ses bords un peu plus sombres que son milieu — une mèche ronde,
     // pas un ruban de papier d'une seule teinte vu de près)
@@ -468,6 +468,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v9-a2c' : 'rabbit-card-v9') : 'rabbit-coat-v5');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v10-a2c' : 'rabbit-card-v10') : 'rabbit-coat-v6');
   return mat;
 }

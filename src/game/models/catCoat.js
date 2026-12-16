@@ -19,7 +19,7 @@
 
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
-import { earGlowF } from './earGlow.js';
+import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { furShellMaterial } from './furShells.js';
 
@@ -752,9 +752,9 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.5', 'cRole')}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.5', 'cRole')}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v11';
+  mat.customProgramCacheKey = () => 'cat-coat-v12';
   return mat;
 }
 

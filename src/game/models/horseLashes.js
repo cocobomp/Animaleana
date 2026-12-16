@@ -8,11 +8,13 @@
 import * as THREE from 'three';
 
 /** Colonnes de la frange, longueur des cils (× rayon de l'œil), étendue le long de la fente (× rayon). */
-export const LASH = { cols: 12, len: 1.05, span: 1.05, lift: 0.003 };
+export const LASH = { cols: 12, len: 0.6, span: 0.85, lift: 0.003 };
 
 let lashTex = null;
+// Cils peints sur la toile : peu nombreux et fins (une frange légère, pas une brosse sombre).
+const LASH_STRANDS = 26;
 
-/** Cils peints : traits fins et foncés, de longueurs inégales, partant du bas (v = 0) ; fond transparent. */
+/** Cils peints : quelques traits très fins, de longueurs inégales, partant du bas (v = 0) ; fond transparent. */
 export function lashTexture() {
   if (lashTex) return lashTex;
   const W = 128;
@@ -29,12 +31,12 @@ export function lashTexture() {
   };
   ctx.clearRect(0, 0, W, H);
   ctx.lineCap = 'round';
-  for (let i = 0; i < 46; i++) {
-    const x = (i + rnd() * 0.8) * (W / 46);
-    const len = H * (0.55 + 0.45 * rnd());
+  for (let i = 0; i < LASH_STRANDS; i++) {
+    const x = (i + rnd() * 0.8) * (W / LASH_STRANDS);
+    const len = H * (0.45 + 0.55 * rnd());
     const bend = (rnd() - 0.3) * 10;
-    ctx.strokeStyle = `rgba(255,255,255,${0.75 + 0.25 * rnd()})`;
-    ctx.lineWidth = 1.1 + rnd() * 0.9;
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * rnd()})`;
+    ctx.lineWidth = 0.55 + rnd() * 0.45;
     ctx.beginPath();
     ctx.moveTo(x, H);
     ctx.quadraticCurveTo(x + bend * 0.4, H - len * 0.55, x + bend, H - len);
@@ -48,12 +50,12 @@ export function lashTexture() {
 
 const lashMats = new Map();
 
-/** Matière des cils (couleur foncée, tirée vers celle des crins) : une par couleur, partagée par les chevaux. */
+/** Matière des cils (brun, tiré vers la couleur des crins) : une par couleur, partagée par les chevaux. */
 export function lashMaterial(maneHex = 0x1b1410, msaa = false) {
   const key = `${maneHex}:${msaa}`;
   if (!lashMats.has(key)) {
     const m = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(maneHex).lerp(new THREE.Color(0x15100c), 0.6), map: lashTexture(), alphaTest: 0.35,
+      color: new THREE.Color(maneHex).lerp(new THREE.Color(0x3a2a1e), 0.5), map: lashTexture(), alphaTest: 0.5,
       alphaToCoverage: msaa, side: THREE.DoubleSide, roughness: 0.7,
     });
     m.userData.shared = true;

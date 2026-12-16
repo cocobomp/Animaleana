@@ -27,7 +27,7 @@ describe('cils du cheval réaliste', () => {
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 1.5) above++;
     expect(above / pos.count).toBeGreaterThan(0.8);
     g.computeBoundingBox();
-    expect(g.boundingBox.max.x).toBeGreaterThan(0.08 + r * 0.6); // (devant le globe, vers le regard)
+    expect(g.boundingBox.max.x).toBeGreaterThan(0.08 + r * 0.5); // (devant le globe, vers le regard : des cils courts et fins)
     expect(g.boundingBox.max.x - g.boundingBox.min.x).toBeLessThan(r * (1.2 + LASH.len));
     expect([...g.attributes.skinIndex.array].every((v) => v === 3)).toBe(true);
     expect(g.userData.shared).toBe(true);

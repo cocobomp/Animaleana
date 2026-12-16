@@ -15,13 +15,13 @@
 export const SATIN = {
   sharp: 48, // exposant du lobe fin
   broad: 8, // exposant du lobe large
-  sharpK: 0.07, // force du lobe fin (blanc chaud)
-  broadK: 0.06, // force du lobe large (teinté de la robe)
+  sharpK: 0.045, // force du lobe fin (blanc chaud) : discret, la robe reste du poil, pas de la cire
+  broadK: 0.04, // force du lobe large (teinté de la robe)
   shift: 0.12, // décalage des lobes le long de la normale (le poil est incliné sur la peau)
 };
 
 /** Grain du poil : fréquences (par mètre) en travers et le long du poil, relief (m) et distance de fondu. */
-export const HAIR_GRAIN = { across: 1400, along: 160, depth: 0.00022, fade: 600 };
+export const HAIR_GRAIN = { across: 1400, along: 160, depth: 0.00032, fade: 600 };
 
 /** Occlusion fine : part appliquée à la lumière d'ambiance et aux reflets. */
 export const FINE_AO = 0.9;

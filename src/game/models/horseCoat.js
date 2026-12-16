@@ -65,7 +65,7 @@ const glf = (x) => Number(x).toFixed(4);
  * devant (au-dessus du genou) et derrière (sous le jarret), demi-hauteur et demi-largeur (1 - cos de l'angle de la
  * normale avec la face interne).
  */
-export const CHESTNUT = { frontH: 0.62, hindH: 0.5, halfH: 0.045, halfW: 0.09 };
+export const CHESTNUT = { frontH: 0.62, hindH: 0.5, halfH: 0.026, halfW: 0.05 };
 /** Ombre du toupet sur le front (part de lumière en moins sous lui). */
 export const FORE_SHADE = 0.34;
 /** Ombre du toupet en plus (part de FORE_SHADE) quand des crins clairs sont sur une robe claire. */
@@ -456,17 +456,17 @@ hEarIn = 0.0;
   float nosB = nos;
 #endif
 #ifdef H_REAL
-  // Châtaignes : plaques de corne sur la face interne des membres, au-dessus du genou devant, sous le jarret
-  // derrière (ovales, bord irrégulier, corne grise bosselée et mate).
+  // Châtaignes : petites plaques de corne sur la face interne des membres, au-dessus du genou devant, sous le jarret
+  // derrière (ovales, bord irrégulier, corne mate de la couleur de la peau, à peine plus sombre que la robe).
   float chest = 0.0;
   {
     float front = step(legI, 1.5);
     float hC = mix(${glf(CHESTNUT.hindH)}, ${glf(CHESTNUT.frontH)}, front);
     float inner = dot(normalize(vHNrm.xz + vec2(1e-4)), vec2(-sign(hc.x + 1e-4), 0.0));
-    float e = length(vec2((h - hC) / ${glf(CHESTNUT.halfH)}, (1.0 - inner) / ${glf(CHESTNUT.halfW)})) + (hNoise(P * 160.0) - 0.5) * 0.35;
+    float e = length(vec2((h - hC) / ${glf(CHESTNUT.halfH)}, (1.0 - inner) / ${glf(CHESTNUT.halfW)})) + (hNoise(P * 160.0) - 0.5) * 0.15;
     chest = isLeg * (1.0 - smoothstep(0.75, 1.0, e)) * step(0.01, hHoofY);
-    vec3 horn = mix(vec3(0.075, 0.068, 0.062), vec3(0.2, 0.18, 0.16), hNoise(P * 420.0));
-    c = mix(c, horn, chest);
+    vec3 horn = mix(c, hSkin, 0.35) * mix(0.72, 0.9, hNoise(P * 420.0));
+    c = mix(c, horn, chest * 0.6);
   }
 #endif
   // Peau nue (intérieur des oreilles et des naseaux, paupières) et sabots.

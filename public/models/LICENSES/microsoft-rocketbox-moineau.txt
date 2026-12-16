@@ -1,0 +1,41 @@
+Petits oiseaux (moineau, rouge-gorge, oiseaux en vol) — « Bird_Sparrow_01 », Microsoft Rocketbox Avatar Library
+Fichier du jeu : sparrow.glb
+
+Source :
+  https://github.com/microsoft/Microsoft-Rocketbox
+  (Assets/Animals/Bird_Sparrow_01 : Export/Bird_Sparrow_01.fbx, Textures/sparrow_color.tga — même dépôt que le mouton,
+  la chèvre et le taureau)
+
+Licence : MIT (texte complet ci-dessous, celui du fichier LICENSE.md du dépôt).
+
+Modifications faites pour La ferme à Madichelle (scripts de tools/oiseaux/, voir tools/oiseaux/LISEZMOI.md) :
+  - os renommés (noms courts, sans espaces), une seule matière, taille réelle, tourné vers +Z, pattes à y = 0 ;
+  - texture WebP 512, compression meshopt ;
+  - le modèle n'a pas d'animation : le jeu tourne ses os lui-même (src/game/models/smallBirdReal.js : sautiller,
+    picorer, tourner la tête, ailes qui s'ouvrent, vol) ;
+  - le rouge-gorge (plastron orange, dessus olive) et l'hirondelle sont ce moineau repeint par le jeu
+    (src/game/models/robinCoat.js, teinte).
+
+-------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

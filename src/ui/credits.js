@@ -1,8 +1,9 @@
 // ℹ️ À propos : les crédits des modèles 3D, visibles dans le jeu (en bas de l'aide ❓).
 // Les chiens, les chats et les lapins sont sous licence CC-BY 4.0 : l'attribution (auteur, titre, lien, licence,
-// modifications) est obligatoire, ici comme dans CREDITS.md et public/models/LICENSES/. Le mouton, la chèvre et le taureau
-// (Microsoft Rocketbox) sont sous licence MIT : leur notice de copyright et le texte de la licence sont gardés ici et dans
-// les fichiers distribués. La vache (Lyndon Daniels) et le cheval sont sous CC0 (crédit recommandé, donné ici). Rien ici ne dépend du DOM (tests en node).
+// modifications) est obligatoire, ici comme dans CREDITS.md et public/models/LICENSES/. Le mouton, la chèvre, le taureau et
+// le moineau (Microsoft Rocketbox) sont sous licence MIT : leur notice de copyright et le texte de la licence sont gardés
+// ici et dans les fichiers distribués. La vache (Lyndon Daniels), le cheval, la poule et le coq (CDmir) sont sous CC0
+// (crédit recommandé, donné ici). Rien ici ne dépend du DOM (tests en node).
 // 📱 Dans l'appli des stores, un lien ne s'ouvre jamais directement : le toucher pose d'abord la question pour les
 // adultes (contrôle parental, src/ui/parentGate.js), puis ouvre la page dans le navigateur du système. Sur le site, les
 // liens restent de simples liens (nouvel onglet).
@@ -155,6 +156,41 @@ export const MODEL_CREDITS = [
     changes: {
       fr: 'Os renommés, os des cornes et du scrotum ajoutés, poids de la peau refaits, 14 animations ajoutées (allures, brouter, manger, se coucher et se relever, couché, ruminer, dormir, meugler, chasser une mouche, secouer la tête), robe changée en carte de grain et masque, races, robes et longues cornes faites par le jeu, textures WebP et compression meshopt.',
       en: 'Bones renamed, horn and scrotum bones added, skin weights redone, 14 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, chasing a fly, shaking the head), coat turned into a grain map and mask, breeds, coats and long horns made by the game, WebP textures and meshopt compression.',
+    },
+  },
+  {
+    id: 'hen_real', file: 'hen.glb',
+    what: { fr: 'Poules (rousses et blanches)', en: 'Hens (red and white)' },
+    title: 'Chicken (animated)', author: 'CDmir (Čestmír Dammer)',
+    url: 'https://opengameart.org/content/chicken-animated',
+    license: CC0,
+    changes: {
+      fr: 'Mise à l\'échelle, une seule matière, 9 animations gardées et renommées, robe blanche peinte par le jeu, textures WebP et compression meshopt. Texture d\'origine tirée de photos de Rick Hoppmann.',
+      en: 'Rescaled, a single material, 9 animations kept and renamed, white coat painted by the game, WebP textures and meshopt compression. Original texture made from photos by Rick Hoppmann.',
+    },
+  },
+  {
+    id: 'rooster_real', file: 'rooster.glb',
+    what: { fr: 'Coqs', en: 'Roosters' },
+    title: 'Rooster (Animated)', author: 'CDmir (Čestmír Dammer)',
+    url: 'https://opengameart.org/content/rooster-animated',
+    license: CC0,
+    changes: {
+      fr: 'Mise à l\'échelle, une seule matière, 9 animations gardées et renommées (dont le chant), textures WebP et compression meshopt.',
+      en: 'Rescaled, a single material, 9 animations kept and renamed (including crowing), WebP textures and meshopt compression.',
+    },
+  },
+  {
+    id: 'sparrow_real', file: 'sparrow.glb',
+    what: { fr: 'Petits oiseaux (moineau, rouge-gorge, oiseaux en vol)', en: 'Small birds (sparrow, robin, flying birds)' },
+    title: 'Bird_Sparrow_01 · Microsoft Rocketbox Avatar Library', author: 'Microsoft (Rocketbox Studios, Microsoft Research)',
+    url: 'https://github.com/microsoft/Microsoft-Rocketbox',
+    license: MIT,
+    notice: 'Copyright (c) 2020 Microsoft',
+    licenseText: ROCKETBOX_MIT,
+    changes: {
+      fr: 'Os renommés, animé par le jeu (sautiller, picorer, tourner la tête, ailes qui s\'ouvrent, vol), rouge-gorge et hirondelle repeints par le jeu, texture WebP et compression meshopt.',
+      en: 'Bones renamed, animated by the game (hopping, pecking, turning the head, opening wings, flight), robin and swallow repainted by the game, WebP texture and meshopt compression.',
     },
   },
   {

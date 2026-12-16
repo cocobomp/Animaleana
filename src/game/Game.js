@@ -16,6 +16,7 @@ import { createRenderer, readQuality, watchContext, POWER_PREFERENCE, QUALITY_KE
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores
 import { REAL_CAT_KEYS, realCatBase } from './models/catReal.js'; // chats réalistes : chargés après les chiens
 import { REAL_RABBIT_KEYS, realRabbitBase } from './models/rabbitReal.js'; // lapins réalistes : chargés après les chats
+import { BIRD_MODEL_KEYS } from './models/henReal.js'; // poules, coq, moineau : chargés après le cheval
 import { Weather3D } from './Weather3D.js';
 import { HorseBreath } from './HorseBreath.js'; // 🌬️ son souffle dans le froid
 import { renderForPhoto } from './wishBubble.js'; // (photo : sans les bulles « il te demande »)
@@ -285,8 +286,11 @@ export class Game {
     const rabbitKeys = Object.values(REAL_RABBIT_KEYS);
     const others = preloadModels(Object.keys(MODELS).filter((k) => k !== REAL_HORSE_KEY && k !== REAL_SHEEP_KEY && k !== REAL_GOAT_KEY
       && k !== REAL_COW_KEY && k !== REAL_BULL_KEY
-      && !dogKeys.includes(k) && !catKeys.includes(k) && !rabbitKeys.includes(k)));
+      && !dogKeys.includes(k) && !catKeys.includes(k) && !rabbitKeys.includes(k) && !BIRD_MODEL_KEYS.includes(k)));
     const horse = others.then(() => loadModel(REAL_HORSE_KEY));
+    // Oiseaux réalistes (poule ≈ 0,17 Mo, coq ≈ 0,21 Mo, moineau ≈ 0,08 Mo) : demandés après le cheval, jamais attendus ;
+    // les objets du jour des scènes de soin les prennent dès qu'ils sont là (care/extras.js), les dessinés en attendant.
+    this.realBirdsReady = horse.then(() => preloadModels(BIRD_MODEL_KEYS));
     // (les textures photographiées des scènes de soin, ≈ 150 Ko : textureAssets.js)
     others.then(() => preloadTextures());
     // Chiens réalistes (shiba ≈ 0,85 Mo, jack ≈ 0,5 Mo) : demandés après le cheval, jamais attendus à l'ouverture ;

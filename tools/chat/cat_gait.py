@@ -16,6 +16,21 @@ from mathutils import Vector, Matrix
 TAU = math.tau
 
 
+def fcurves(act, create=False):
+    """Courbes d'une action : act.fcurves jusqu'à Blender 4.x, sinon celles du sac de canaux de son premier
+    emplacement (actions à emplacements, Blender 4.4+ ; act.fcurves n'existe plus depuis 5.0)."""
+    if hasattr(act, 'fcurves'):
+        return act.fcurves
+    from bpy_extras import anim_utils
+    if not act.slots:
+        return [] if not create else None
+    slot = act.slots[0]
+    if create:
+        return anim_utils.action_ensure_channelbag_for_slot(act, slot).fcurves
+    cb = anim_utils.action_get_channelbag_for_slot(act, slot)
+    return cb.fcurves if cb else []
+
+
 def smooth(u):
     u = min(1.0, max(0.0, u))
     return u * u * (3 - 2 * u)
@@ -492,7 +507,7 @@ def bake(rig, action_name, gp, frames, extra=None, cyclic=True, pose_fn=None):
             pb.location = loc
             pb.keyframe_insert('location', frame=f, group=name)
             pb.scale = (1, 1, 1)
-    for fc in act.fcurves:
+    for fc in fcurves(act):
         for kp in fc.keyframe_points:
             kp.interpolation = 'LINEAR'
     act.frame_range = (0, frames)

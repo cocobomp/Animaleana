@@ -13,6 +13,7 @@ import { forest, rocks, groundCover, bushes, mountainRing, tintHSL } from './mod
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
 import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
+import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
@@ -672,7 +673,8 @@ void main() {
     g.add(this.makeTerrain(season, rng));
 
     // Montagnes au loin
-    const mountains = p.mountains ? mountainRing(16, 230, true, p.volcano ? 0x4a4644 : 0x77716b, rng) : mountainRing(10, 300, false, 0x6f8a6a, rng);
+    const hillLook = { snow: white, autumn: season === 'autumn' };
+    const mountains = p.mountains ? mountainRing(16, 230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(10, 300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
 
@@ -739,8 +741,22 @@ void main() {
 
     this.windowGlow = this.makeWindowGlow(g);
     if (this.windowGlow) g.add(this.windowGlow);
+    this.dressForSeason(g);
     this.scene.add(g);
     this.snowy = snowy;
+  }
+
+  /** Hiver blanc : la neige se pose sur les toits, les murets et les barrières (matières marquées userData.snow). */
+  dressForSeason(root) {
+    if (!(this.snowCover > 0)) return;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        if (m.userData?.snow === undefined || m.userData.snowed) continue;
+        m.userData.snowed = true;
+        snowCap(m, { threshold: m.userData.snow });
+      }
+    });
   }
 
   /**
@@ -850,7 +866,8 @@ void main() {
     geo.computeVertexNormals();
     // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
     const mask = buildGroundMask(this, this.quality);
-    const mat = terrainMaterial({ high, dirt, look: { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0 } });
+    const snowAny = (this.snowCover ?? 0) > 0 || !!p.mountains || snowyGround;
+    const mat = terrainMaterial({ high, dirt, look: { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, snowAny } });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.userData.maskTex = mask.texture;
@@ -961,7 +978,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     gfx.wet.value = Math.min(1, Math.max(0, gfx.wet.value + (rainy ? 0.004 : -0.0006)));
     const low = smooth(30, 0, elev) * smooth(-8, 2, elev);
     u.turbidity.value = 2 + overcast * 14 + low * 5;
-    u.rayleigh.value = 1.2 + overcast * 1.5 + low * 1.3;
+    u.rayleigh.value = 1.9 + overcast * 0.9 + low * 1.1; // (un ciel d'un bleu franc par beau temps)
     u.mieCoefficient.value = 0.004 + overcast * 0.02 + low * 0.005;
     u.mieDirectionalG.value = 0.8 + low * 0.08;
 
@@ -1033,7 +1050,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     this.moon.position.copy(focus).addScaledVector(this.moonDir, 1800);
     this.stars.position.set(focus.x, 0, focus.z);
     // (brouillard : les nuages sont noyés dans la brume, on ne les dessine pas)
-    const cloudVis = { clear: 0.35, cloudy: 0.9, rain: 1, storm: 1, snow: 1, fog: 0 }[weather] ?? 0.4;
+    const cloudVis = { clear: 0.55, cloudy: 0.9, rain: 1, storm: 1, snow: 1, fog: 0 }[weather] ?? 0.5;
     const cm = this.clouds.userData.mat;
     cm.uniforms.uOpacity.value = Math.min(1, cloudVis * 1.05);
     // Nuages : blancs au soleil, dorés le soir, gris sous un ciel couvert, bleu sombre la nuit.
@@ -1091,6 +1108,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
   /** Refait la bergerie, le paddock, le clapier et la niche après un déplacement ou un agrandissement. */
   rebuildCores() {
     rebuildCores(this);
+    if (this.coreGroup) this.dressForSeason(this.coreGroup);
   }
 
   /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra). */

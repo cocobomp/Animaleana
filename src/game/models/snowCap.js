@@ -1,6 +1,6 @@
 // Neige posée sur le dessus des choses en hiver (branches, rochers, toits, clôtures) : les faces tournées vers le ciel
 // blanchissent, d'autant plus qu'elles sont à plat. Se greffe sur le shader d'une MeshStandardMaterial (après son
-// relief), en gardant ce qu'un autre onBeforeCompile (vent…) y a déjà mis.
+// relief, avant l'éclairage), en gardant ce qu'un autre onBeforeCompile (vent, photo des façades…) y a déjà mis.
 
 import * as THREE from 'three';
 
@@ -15,7 +15,8 @@ export function snowCap(material, { threshold = 0.45, amount = 1 } = {}) {
   const beforeKey = material.customProgramCacheKey;
   material.onBeforeCompile = (sh, renderer) => {
     before?.call(material, sh, renderer);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    // (après le relief, quel qu'il soit, et avant l'éclairage)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
   // (normale du monde : la vue est une rotation, sa transposée la défait)
   vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);

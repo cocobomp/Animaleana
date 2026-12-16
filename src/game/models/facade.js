@@ -7,6 +7,11 @@ import * as THREE from 'three';
 import { gfx } from '../gfx.js';
 import { BUILDING_TEX, sharedTexture } from '../textureAssets.js';
 
+// Pente à partir de laquelle la neige tient l'hiver (World.dressForSeason) : les toits la gardent, les murs seulement
+// sur leurs rebords.
+const SNOW = { tiles: 0.3, slate: 0.3, sand: 2 };
+const SNOW_LEDGES = 0.78;
+
 // Taille d'une répétition de chaque photo (m) : [largeur, hauteur].
 const TILE = {
   plaster: [2.4, 2.4], tiles: [2.2, 2.2], slate: [2.0, 2.0], siding: [2.6, 2.6], planks: [1.6, 1.6],
@@ -94,6 +99,7 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
     m.defines = { ...(m.defines ?? {}), FACADE_RELIEF: '' };
   }
   const tile = TILE[kind] ?? [2, 2];
+  if ((SNOW[kind] ?? SNOW_LEDGES) <= 1) m.userData.snow = SNOW[kind] ?? SNOW_LEDGES;
   m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean });
   m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}`;
   return m;

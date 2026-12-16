@@ -544,9 +544,10 @@ export function groundCover(spots, grassColor, flowerColors) {
 
 /**
  * Chaîne de montagnes au loin : un anneau de relief (bruit « en crêtes »),
- * coloré selon l'altitude et la pente (herbe, roche, neige).
+ * coloré selon l'altitude et la pente (herbe, roche, neige). look : { snow : tout ce qui n'est pas à pic est enneigé
+ * (l'hiver), autumn : forêts rousses }.
  */
-export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Math.random) {
+export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Math.random, look = {}) {
   const high = gfx.quality === 'high';
   const seed = rng() * 100;
   const segA = high ? 220 : 120;
@@ -557,7 +558,7 @@ export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Ma
   const col = [];
   const rock = new THREE.Color(color);
   const grassC = new THREE.Color(snowLine ? 0x56703e : 0x5c7a48);
-  const forestC = new THREE.Color(0x3a5232);
+  const forestC = new THREE.Color(look.autumn ? 0x7a5a2c : 0x3a5232);
   const snowC = new THREE.Color(0xf4f7fa);
   const c = new THREE.Color();
   const ridged = (x, z) => {
@@ -607,10 +608,10 @@ export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Ma
   const nrm = geo.attributes.normal;
   for (let i = 0; i < nrm.count; i++) {
     const steep = 1 - nrm.getY(i);
-    if (steep > 0.35) {
-      c.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]).lerp(rock, Math.min(0.7, (steep - 0.35) * 1.6));
-      geo.attributes.color.setXYZ(i, c.r, c.g, c.b);
-    }
+    c.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
+    if (steep > 0.35) c.lerp(rock, Math.min(0.7, (steep - 0.35) * 1.6));
+    if (look.snow) c.lerp(snowC, Math.max(0, 0.9 - steep * 1.4));
+    geo.attributes.color.setXYZ(i, c.r, c.g, c.b);
   }
   void count;
   return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));

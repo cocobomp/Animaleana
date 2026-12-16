@@ -1,8 +1,13 @@
 // Modèles 3D des équipements de la ferme (mangeoires, abreuvoirs, brosse…) et de la bergerie.
 
 import * as THREE from 'three';
+import { facadeMaterial } from './facade.js';
 
 const mat = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+/** Bois (photo de planches, facade.js) ou couleur unie sans la photo. */
+const woodMat = (color, opts = {}) => facadeMaterial('planks', color, { roughness: 0.85, relief: 0.6, ...opts }) ?? mat(color);
+/** Toit (photo de tuiles ou d'ardoises) ou couleur unie. */
+const roofMat = (color, kind = 'tiles') => facadeMaterial(kind, color, { roughness: 0.75 }) ?? mat(color, 0.7);
 
 function add(parent, geo, material, pos, rot) {
   const m = new THREE.Mesh(geo, material);
@@ -88,15 +93,15 @@ export const EQUIPMENT_MODELS = {
 /** Abri ouvert de la bergerie : un toit sur des poteaux. */
 export function sheepfold() {
   const g = new THREE.Group();
-  const wood = mat(0x7a5236);
+  const wood = woodMat(0x7a5236, { rotate: true });
   const w = 8;
   const d = 4;
   for (const x of [-w / 2, 0, w / 2]) {
     add(g, new THREE.BoxGeometry(0.2, 2.6, 0.2), wood, [x, 1.3, d / 2]);
     add(g, new THREE.BoxGeometry(0.2, 2.2, 0.2), wood, [x, 1.1, -d / 2]);
   }
-  add(g, new THREE.BoxGeometry(w + 0.2, 2.2, 0.1), mat(0x8b6a4a), [0, 1.1, -d / 2]);
-  add(g, new THREE.BoxGeometry(w + 1, 0.12, d + 1), mat(0x5b4a3a), [0, 2.5, 0], [-0.1, 0, 0]);
+  add(g, new THREE.BoxGeometry(w + 0.2, 2.2, 0.1), woodMat(0x8b6a4a, { rotate: true }), [0, 1.1, -d / 2]);
+  add(g, new THREE.BoxGeometry(w + 1, 0.12, d + 1), roofMat(0x6a5a50, 'slate'), [0, 2.5, 0], [-0.1, 0, 0]);
   add(g, new THREE.BoxGeometry(w - 0.4, 0.06, d - 0.4), mat(HAY, 1), [0, 0.04, 0]);
   return g;
 }
@@ -104,10 +109,10 @@ export function sheepfold() {
 /** Niche pour les chiens. */
 export function kennel() {
   const g = new THREE.Group();
-  const wood = mat(0xa0683c);
+  const wood = woodMat(0xa0683c, { rotate: true });
   add(g, new THREE.BoxGeometry(1.4, 1, 1.6), wood, [0, 0.5, 0]);
-  const roofMat = mat(0xb5432f, 0.7);
-  for (const s of [1, -1]) add(g, new THREE.BoxGeometry(0.95, 0.08, 1.8), roofMat, [s * 0.36, 1.2, 0], [0, 0, -s * 0.62]);
+  const roof = roofMat(0xb5432f);
+  for (const s of [1, -1]) add(g, new THREE.BoxGeometry(0.95, 0.08, 1.8), roof, [s * 0.36, 1.2, 0], [0, 0, -s * 0.62]);
   add(g, new THREE.BoxGeometry(0.6, 0.65, 0.05), mat(0x2a1a10), [0, 0.38, 0.81]);
   add(g, new THREE.CylinderGeometry(0.2, 0.22, 0.08, 16), mat(0x3f7cc4, 0.4), [0.9, 0.04, 0.6]);
   return g;
@@ -116,11 +121,11 @@ export function kennel() {
 /** Clapier : petite maison surélevée pour les lapins. */
 export function hutch() {
   const g = new THREE.Group();
-  const wood = mat(0xc49a6c);
+  const wood = woodMat(0xc49a6c);
   for (const x of [-0.8, 0.8]) for (const z of [-0.35, 0.35]) add(g, new THREE.BoxGeometry(0.08, 0.5, 0.08), wood, [x, 0.25, z]);
   add(g, new THREE.BoxGeometry(1.8, 0.7, 0.9), wood, [0, 0.85, 0]);
   add(g, new THREE.BoxGeometry(0.8, 0.5, 0.02), mat(0xbfc7cc, 0.3, { transparent: true, opacity: 0.5 }), [-0.4, 0.85, 0.46]);
-  add(g, new THREE.BoxGeometry(2, 0.08, 1.1), mat(0x5b4a3a), [0, 1.24, 0], [0.12, 0, 0]);
+  add(g, new THREE.BoxGeometry(2, 0.08, 1.1), roofMat(0x6a5a50, 'slate'), [0, 1.24, 0], [0.12, 0, 0]);
   add(g, new THREE.BoxGeometry(0.5, 0.06, 0.6), wood, [0.6, 0.3, 0.6], [-0.5, 0, 0]);
   return g;
 }

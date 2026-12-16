@@ -98,8 +98,9 @@ roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - vSplat.w) * (0.6 + 0.
 }
 
 /**
- * Sol en photos. look : { dirt (couleur de la terre du lieu), mask ({ texture, rect } : groundMask.js), leaves (0 à 1 :
- * feuilles mortes d'automne), snow (0 à 1 : neige posée sur tout le pré en hiver) }.
+ * Sol en photos. look : { mask ({ texture, rect } : groundMask.js), leaves (0 à 1 : feuilles mortes d'automne), snow
+ * (0 à 1 : neige posée sur tout le pré en hiver), snowAny (de la neige quelque part : l'hiver ou les sommets) }. Les
+ * feuilles et la neige ne coûtent rien là où il n'y en a pas (le shader ne les lit pas).
  */
 function photoShader(sh, { high, dirt, photos, look }) {
   const u = sh.uniforms;
@@ -178,17 +179,22 @@ float hPacked = mix(pT.a, vT.a, gGravelW);
 gPacked = clamp((packedBase - 0.5) * 2.2 + (hPacked - gT.a) * 0.9 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
 col = mix(col, packedCol, gPacked * (1.0 - wRock));
 
+gLeafW = 0.0;
+gSnowW = 0.0;
+#ifdef GROUND_LEAVES
 // Feuilles mortes (automne) : par plaques, plus sur l'herbe que sur les chemins.
 vec4 lT = texture2D(tLeaves, vTUv * ${SCALE.leaves.toFixed(3)});
 gLeafW = leafCover * smoothstep(0.42, 0.62, dB.b * 0.55 + dC.g * 0.45 + (lT.a - 0.5) * 0.5) * (1.0 - gPacked * 0.75) * (1.0 - wSand);
 col = mix(col, lT.rgb * 1.35, gLeafW);
-
+#endif
+#ifdef GROUND_SNOW
 // Neige : celle du lieu (sommets) et celle de l'hiver (tout le pré) ; plus mince sur les chemins tassés, l'herbe et
 // les cailloux percent à ses bords.
 vec4 sT = texture2D(tSnow, vTUv * ${SCALE.snow.toFixed(3)});
 float snowBase = max(wSnow, snowCover * (1.0 - gPacked * 0.45) * (0.82 + dC.b * 0.3));
 gSnowW = clamp((snowBase - 0.5) * 3.0 + (sT.r - 0.55) * 0.8 - (hPacked * gPacked + gT.a * (1.0 - gPacked) - 0.5) * 0.6 + 0.5, 0.0, 1.0) * step(0.02, snowBase);
 col = mix(col, sT.rgb * vec3(1.06, 1.08, 1.12), gSnowW);
+#endif
 
 diffuseColor.rgb = col * ao;
 diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - gSnowW);`)
@@ -203,8 +209,11 @@ roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - gSnowW) * (0.6 + 0.4 
   vec2 nG = texture2D(tNormA, uvG).rg * 2.0 - 1.0;
   vec2 nP = texture2D(tNormA, vTUv * ${SCALE.path.toFixed(3)}).ba * 2.0 - 1.0;
   vec2 nV = texture2D(tNormB, vTUv * ${SCALE.gravel.toFixed(3)}).rg * 2.0 - 1.0;
+  vec2 slope = mix(nG * 0.7, mix(nP, nV, gGravelW), gPacked);
+  #ifdef GROUND_SNOW
   vec2 nS = texture2D(tNormB, vTUv * ${SCALE.snow.toFixed(3)}).ba * 2.0 - 1.0;
-  vec2 slope = mix(mix(nG * 0.7, mix(nP, nV, gGravelW), gPacked), nS * 0.6, gSnowW);
+  slope = mix(slope, nS * 0.6, gSnowW);
+  #endif
   float near = 1.0 - smoothstep(8.0, ${RELIEF_FAR.toFixed(1)}, length(vViewPosition));
   normal = groundRelief(normal, slope, 0.9 * near);
 }`);
@@ -218,8 +227,12 @@ export function terrainMaterial({ high, dirt, look }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const photos = look?.mask ? groundPhotos() : null;
   if (photos) {
+    const leaves = (look.leaves ?? 0) > 0;
+    const snow = !!look.snowAny || (look.snow ?? 0) > 0;
+    if (leaves) mat.defines = { ...mat.defines, GROUND_LEAVES: '' };
+    if (snow) mat.defines = { ...mat.defines, GROUND_SNOW: '' };
     mat.onBeforeCompile = (sh) => photoShader(sh, { high, dirt, photos, look });
-    mat.customProgramCacheKey = () => `terrain-photo-${high}`;
+    mat.customProgramCacheKey = () => `terrain-photo-${high}-${leaves}-${snow}`;
   } else {
     mat.onBeforeCompile = (sh) => paintedShader(sh, { high, dirt });
     mat.customProgramCacheKey = () => `terrain-${high}`;

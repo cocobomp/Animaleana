@@ -134,6 +134,13 @@ export class Leading {
     rope.update(_hand, ringOf(e));
   }
 
+  /** Retire tout de suite la longe de ce cheval (lâché au pré, mis au box) : elle ne reste pas une image de plus. */
+  dropRope(id) {
+    this.dropRopes(new Set([...this.ropes.keys()].filter((x) => x !== id)));
+    const e = this.game.entities.get(id);
+    if (e) e.leadSlot = null;
+  }
+
   dropRopes(keep) {
     for (const [id, rope] of this.ropes) {
       if (keep.has(id)) continue;
@@ -174,6 +181,7 @@ export class Leading {
     a.following = false;
     a.stalled = false;
     delete a.zone;
+    this.dropRope(a.id); // (la longe reste dans la main de l'enfant, pas entre lui et le cheval)
     g.unbridle(a, 'paddock'); // (au pré, jamais de filet ; il garde son licol)
     const e = g.entities.get(a.id);
     if (e) {
@@ -203,6 +211,7 @@ export class Leading {
   toBox(a) {
     const g = this.game;
     this.button.hide();
+    this.dropRope(a.id);
     if (g.interiors.stall(a, null, true)) g.ui.toast(t('lead_boxed', { name: a.name, g: a.sex }), 4000);
   }
 

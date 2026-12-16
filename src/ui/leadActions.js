@@ -7,7 +7,7 @@ import { isLedInHand } from '../sim/leading.js';
 import { SIDE_SADDLE_ITEM, seatStyle } from '../sim/sideSaddle.js';
 
 /** Poney miniature (Falabella, Mini-Shetland) : on ne le monte pas. */
-export const isMiniPony = (a) => !!getBreed(a.species, a.breed)?.noRide;
+export const isMiniPony = (a) => !!getBreed(a.species, a.breed)?.noRide && !a.legacyRide; // (legacyRide : encore monté)
 
 /** Le petit mot sous le nom d'un poney miniature, ou ''. */
 export const miniNote = (a) => (isMiniPony(a) ? ` · ${ta('mini_note', a)}` : '');

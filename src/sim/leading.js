@@ -140,15 +140,27 @@ export function pullIn(pos, spot, maxGap = LEAD.maxGap) {
   return { x: spot.x + (dx / d) * maxGap, z: spot.z + (dz / d) * maxGap };
 }
 
+const isMini = (a) => !!getBreed('horse', a.breed)?.noRide;
+
+/**
+ * Partie d'avant les poneys miniatures (une seule fois, src/sim/profile.js migrate) : si tous les chevaux de la ferme
+ * sont des poneys miniatures, ils restent montables (legacyRide) — sinon l'enfant ne pourrait plus monter du tout.
+ */
+export function keepLegacyRide(animals = []) {
+  const horses = animals.filter((a) => a?.species === 'horse' && !a.client && !a.guest && !a.foster);
+  if (!horses.length || !horses.every(isMini)) return;
+  for (const a of horses) a.legacyRide = true;
+}
+
 /**
  * Anciennes parties (src/sim/profile.js, migrate) : un poney miniature rend sa selle à la sellerie (on ne le monte
- * plus) ; la partie reprend à pied, avec un seul cheval en main (les autres restent où ils sont).
+ * plus, sauf legacyRide) ; la partie reprend à pied, avec un seul cheval en main (les autres restent où ils sont).
  */
 export function migrateLeading(animals = []) {
   let led = 0;
   for (const a of animals) {
     if (a?.species !== 'horse') continue;
-    if (getBreed('horse', a.breed)?.noRide && a.gear?.saddle) unsaddle(a);
+    if (isMini(a) && !a.legacyRide && a.gear?.saddle) unsaddle(a);
     if (!isLedInHand(a)) continue;
     led += 1;
     if (led > LEAD.maxOnFoot) a.following = false;

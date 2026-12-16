@@ -520,7 +520,8 @@ export function canRide(a) {
   const sp = SPECIES[a.species];
   if (!sp.rideable) return { ok: false, reason: 'notRideable' };
   // Poney miniature (Falabella, Mini-Shetland) : trop petit pour porter un enfant, même adulte.
-  if (getBreed(a.species, a.breed)?.noRide) return { ok: false, reason: 'tooSmall' };
+  // (sauf legacyRide : le seul cheval d'une partie d'avant cette règle, src/sim/leading.js keepLegacyRide)
+  if (getBreed(a.species, a.breed)?.noRide && !a.legacyRide) return { ok: false, reason: 'tooSmall' };
   if (ageYears(a) < sp.rideYears) return { ok: false, reason: 'tooYoung' };
   if (a.retired) return { ok: false, reason: 'retired' }; // 👑 doyen à la retraite : il se repose
   if (a.sick) return { ok: false, reason: 'sick' };

@@ -15,7 +15,7 @@ import { upgradeCatLook } from './catBreeds.js';
 import { defaultGroomerState } from './groomer.js'; // métier Toiletteur (salon de toilettage)
 import { defaultTrailGuide, tgState } from './trailGuide.js'; // métier guide de randonnée 🧭
 import { defaultQuests, migrateQuests } from './quests.js'; // quêtes principales et secondaires
-import { migrateLeading } from './leading.js'; // 🐴 chevaux au licol, poneys miniatures
+import { migrateLeading, keepLegacyRide } from './leading.js'; // 🐴 chevaux au licol, poneys miniatures
 import { defaultHens, normalizeHens } from './hens.js'; // 🐔 le poulailler : poules, besoins, œufs
 import { normalizeDifficulty } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 
@@ -69,6 +69,7 @@ export function createProfile(name, mode = 'sandbox', home = 'maison', difficult
     name,
     mode, // 'sandbox' (argent illimité) ou 'manage' (gestion)
     difficulty: normalizeDifficulty(difficulty), // 🌱 'easy' ou 🔥 'hardcore' (src/sim/difficulty.js)
+    leadingChecked: true, // (pas une partie d'avant les poneys miniatures : src/sim/leading.js keepLegacyRide)
     createdAt: Date.now(),
     // Date de la dernière modification (mise à jour à chaque sauvegarde) : pour savoir, entre deux copies
     // d'une même partie (téléphone, ordinateur, fichier, plus tard un compte), laquelle est la plus récente.
@@ -205,7 +206,10 @@ export function migrate(p, hint = {}) {
   }
   // 🧭 Guide de randonnée : l'ancienne réputation du guide passe dans le registre des métiers (src/sim/careers.js).
   tgState(out);
-  // 🐴 Poneys miniatures sans selle, un seul cheval en main à pied (src/sim/leading.js).
+  // 🐴 Poneys miniatures sans selle, un seul cheval en main à pied (src/sim/leading.js). Une partie d'avant eux dont
+  // le seul cheval est un poney miniature le garde montable (une seule fois : leadingChecked).
+  if (!p.leadingChecked) keepLegacyRide(out.animals ?? []);
+  out.leadingChecked = true;
   migrateLeading(out.animals);
   // Quêtes principales et secondaires (ajoutées plus tard) : rien de rejoint, sauf la quête qu'on suivait si
   // c'était une quête secondaire ; les chapitres déjà finis restent finis (src/sim/quests.js).

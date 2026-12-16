@@ -246,6 +246,7 @@ export function runMinigame(ui, a, action, opts = {}) {
  * kind : une corvée de CHORE_GAMES ; target : le n° du box pour 'muck' et 'straw'.
  * o.a : l'animal qui habite là (pour le décor seulement) ; o.subtitle : « Box de Pomme ».
  * o.wellDone : la prime du travail bien fait (Game.wellDoneFor ; seulement Interiors.chore la donne).
+ * o.endText(stars) : le mot de la carte de fin, à la place de celui des corvées (🐔 ramasser les œufs).
  * Les corvées sans mini-jeu renvoient tout de suite 1, comme avant.
  */
 export function runChoreGame(ui, kind, target = null, o = {}) {
@@ -263,7 +264,7 @@ export function runChoreGame(ui, kind, target = null, o = {}) {
     subtitle: o.subtitle ?? null,
     seed: 17 + (target ?? 0),
     endEmoji: icon,
-    endText: (stars) => t(`mg_chore_end${stars}`),
+    endText: o.endText ?? ((stars) => t(`mg_chore_end${stars}`)), // (🐔 les œufs ont leurs mots de fin)
     stillThere: (game) => !game || !!game.profile,
     wellDone: o.wellDone ?? null,
   });

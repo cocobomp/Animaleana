@@ -40,6 +40,7 @@ import { WISH, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 toucher sa bull
 import { KeyStrip, keycaps, relabelKeycaps, openKeysCard, modalMenuKey, maybeKeysCard } from './controls.js'; // ⌨️ bandeau et carte des touches
 import { keyLabel, controlsHelp, loadKeyLayout, onKeyLayout } from './keys.js'; // (la lettre écrite sur la touche)
 import { isTextEntry } from '../game/Input.js';
+import { leaveGhost } from './ghost.js'; // 👻 sortie en douceur de la fenêtre et du panneau
 
 const STATUS_MAX = 3; // pastilles d'état visibles en même temps (les autres derrière « ➕ N de plus »)
 const RIDE_TOASTS = 2; // à cheval sur un téléphone : messages à l'écran en même temps (les suivants attendent, UI.toast)
@@ -1258,6 +1259,8 @@ export class UI {
   hideModal() {
     this.modalOpen = false;
     this.modalClosedAt = performance.now();
+    // (elle part en douceur : une copie inerte s'efface à sa place, la vraie est cachée tout de suite)
+    if (!this.modal.hidden) leaveGhost(this.modal.querySelector('.modal-box'), 'modal');
     this.modal.hidden = true;
     document.body.classList.remove('modal-open');
     this.syncModalTop();
@@ -1276,7 +1279,7 @@ export class UI {
       // Le bouton a été redessiné pendant que la fenêtre était ouverte (bulle du guide, panneau vivant) :
       // on reprend son remplaçant, le bouton visible qui porte le même texte.
       const same = back && !visible(back) && back.textContent
-        ? [...document.querySelectorAll('button, a[href]')].find((el) => el.textContent === back.textContent && visible(el) && !this.modal.contains(el))
+        ? [...document.querySelectorAll('button, a[href]')].find((el) => el.textContent === back.textContent && visible(el) && !this.modal.contains(el) && !el.closest('.ui-ghosts'))
         : null;
       const target = visible(back) ? back : same;
       if (target) target.focus({ preventScroll: true });
@@ -1422,6 +1425,7 @@ export class UI {
   }
 
   closePanel() {
+    if (!this.panelEl.hidden) leaveGhost(this.panelEl, 'panel'); // (il glisse et s'efface : une copie, voir ghost.js)
     this.panel = null;
     this.panelBody = null;
     this.panelEl.hidden = true;

@@ -584,7 +584,7 @@ kbd.kb-badge { display: none; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slide 0.26s var(--ease-out);
+  animation: slide var(--dur-enter) var(--ease-spring);
 }
 #panel[hidden] { display: none; }
 @keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -728,19 +728,25 @@ kbd.kb-badge { display: none; }
 #modal {
   position: fixed;
   inset: var(--vv-top, 0px) 0 var(--vv-bottom, 0px);
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(18, 28, 22, 0.45);
   display: flex;
   z-index: 50;
   padding: max(16px, var(--safe-t), var(--modal-top, 0px)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l));
   overflow: hidden;
 }
 #modal[hidden] { display: none; }
+/* 🎬 Arrivée : le voile fonce en douceur, la boîte monte et se pose avec un petit rebond (ressort). Départ : une
+   copie inerte s'efface à sa place (src/ui/ghost.js, .ui-ghost plus bas) ; la file des fenêtres ne change pas. */
+#modal:not([hidden]) { animation: veil-in var(--dur-enter) var(--ease-out); }
+@keyframes veil-in { from { background-color: rgba(18, 28, 22, 0); } }
+@keyframes sheet-in { from { transform: translateY(16px) scale(0.94); opacity: 0; } }
 .modal-box {
   background: var(--bg);
   border-radius: var(--r-lg);
   padding: 18px 20px;
   width: min(420px, 100%);
   box-shadow: var(--shadow);
+  animation: sheet-in var(--dur-enter) var(--ease-spring);
   margin: auto;
   max-height: 100%;
   overflow-y: auto;
@@ -3278,4 +3284,29 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
   .gait-btn.gallop { animation: none; background: #c2571c; }
   #ev-banner.urgent .ev-left, #tuto-ring, .marker-edge, .tuto-finger { animation: none; }
   #dt-walk .dt-reward.glow, .mg-controls .mg-btn.glow { animation: none; box-shadow: 0 0 0 4px rgba(63, 174, 98, 0.45); }
+}
+
+/* 👻 Départ des fenêtres et du panneau (src/ui/ghost.js) : une copie inerte, posée exactement à la place de
+   l'original (déjà caché), part en 200 ms en accélérant (--ease-in), puis disparaît. Jamais touchable. */
+.ui-ghosts { position: fixed; inset: 0; z-index: 49; pointer-events: none; }
+.ui-ghost { position: fixed; margin: 0; max-height: none; pointer-events: none; animation-fill-mode: forwards; }
+.ui-ghost.veil-ghost { inset: var(--vv-top, 0px) 0 var(--vv-bottom, 0px); background: rgba(18, 28, 22, 0.45); animation: veil-out var(--dur-exit) var(--ease-in) forwards; }
+.ui-ghost.modal-ghost { animation: sheet-out var(--dur-exit) var(--ease-in) forwards; }
+.ui-ghost.panel-ghost {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); border-radius: 20px; box-shadow: var(--shadow);
+  animation: panel-out var(--dur-exit) var(--ease-in) forwards;
+}
+@keyframes veil-out { to { opacity: 0; } }
+@keyframes sheet-out { to { transform: translateY(8px) scale(0.97); opacity: 0; } }
+@keyframes panel-out { to { transform: translateX(24px); opacity: 0; } }
+@media (max-width: 640px) {
+  .ui-ghost.panel-ghost { border-radius: 20px 20px 0 0; }
+  @keyframes panel-out { to { transform: translateY(100%); } } /* (la feuille redescend) */
+}
+/* 🐢 Moins d'animations : les fenêtres et le panneau arrivent et partent en simple fondu. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes sheet-in { from { opacity: 0; } }
+  @keyframes sheet-out { to { opacity: 0; } }
+  @keyframes panel-out { to { opacity: 0; } }
 }

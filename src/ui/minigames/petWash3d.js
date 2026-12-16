@@ -272,7 +272,7 @@ export function petWash3dGame(ctx) {
     },
     key(code, down) {
       if (code !== 'Space' && code !== 'Enter' && code !== 'NumpadEnter') return;
-      if (phase === 'soap') { if (down) toRinse(); } else auto = down;
+      if (phase === 'soap') { if (down && !ctx.stopWaits?.()) toRinse(); } else auto = down;
     },
     update(dt) {
       if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 20 * ctx.view.scale);
@@ -370,14 +370,6 @@ export function petWash3dGame(ctx) {
         m.happy = 1;
       } else sc.holder.rotation.x = 0;
       showFoam();
-    },
-    draw(g) {
-      if (!sc.ready || ctx.done) return;
-      const v = ctx.view;
-      g.save();
-      g.translate(0, v.y0 + 4);
-      if (phase === 'soap') rule.dial(g, value(), Math.min(354, v.x1 - 32));
-      g.restore();
     },
     destroy() {
       for (const c of cells) {

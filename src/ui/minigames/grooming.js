@@ -160,6 +160,7 @@ export function justRule(ctx, { lo, hi, max, slack, msgs }) {
       }
       return state;
     },
+    /** Le cadran dans la scène : seulement pour les jeux dessinés (les jeux 3D n'ont que la jauge du cadre). */
     dial(g, value, x = 354, y = 50) { drawDial(g, x, y, value, lo, hi, max); },
     finish(value) {
       // Un cheveu hors de la zone (la note arrondie fait 1,00 : trois étoiles) compte comme
@@ -299,7 +300,7 @@ export function brushGame(ctx) {
     down(p) { last = p; grace = 0; },
     move(p, down) { if (down) rub(p); },
     up() { last = null; grace = 0; },
-    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) stop(); },
+    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) { if (ctx.done || clean() >= 0.999) shine += dt; },
     draw(g) {
       groomBackground(g, ctx, floorY);
@@ -480,7 +481,7 @@ export function washGame(ctx) {
     up() { last = null; grace = 0; },
     key(code, down) {
       if (code !== 'Space' && code !== 'Enter' && code !== 'NumpadEnter') return;
-      if (phase === 'soap') { if (down) toRinse(); } else auto = down;
+      if (phase === 'soap') { if (down && !ctx.stopWaits?.()) toRinse(); } else auto = down;
     },
     update(dt) {
       if (ctx.done) {
@@ -1158,7 +1159,7 @@ export function shearGame(ctx) {
     down(p) { last = p; },
     move(p, down) { if (down) cutAlong(p); },
     up() { last = null; for (const w of wool) w.away = true; },
-    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) stop(); },
+    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     draw(g) {
       sky(g, ctx.view, '#a9d8f2', '#e4f3fb', floorY, '#8cc268', '#6fa94f');
       // tas de laine (vide tant que rien n'est coupé : avant, une pelote y était dès le début)

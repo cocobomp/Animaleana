@@ -192,7 +192,7 @@ export function shear3dGame(ctx) {
       last = null;
       for (const w of tufts) w.away = true;
     },
-    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter')) stop(); },
+    key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) {
       showTool(dt);
       ouch = Math.max(0, ouch - dt);
@@ -217,7 +217,6 @@ export function shear3dGame(ctx) {
     },
     draw(g) {
       if (!sc.ready) return;
-      rule.dial(g, value(), ctx.view.x1 - 46, ctx.view.y0 + 46);
       const pp = ctx.pointer;
       if (!ctx.done && value() === 0 && !(pp.over || pp.down)) {
         // Rien de coupé encore : ↔ au-dessus du dos, pour montrer le geste.

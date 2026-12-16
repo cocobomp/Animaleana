@@ -234,7 +234,7 @@ export function wash3dGame(ctx) {
     },
     key(code, down) {
       if (code !== 'Space' && code !== 'Enter' && code !== 'NumpadEnter') return;
-      if (phase === 'soap') { if (down) toRinse(); } else auto = down;
+      if (phase === 'soap') { if (down && !ctx.stopWaits?.()) toRinse(); } else auto = down;
     },
     update(dt) {
       if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 20 * ctx.view.scale);
@@ -323,14 +323,6 @@ export function wash3dGame(ctx) {
         sc.holder.rotation.z = Math.sin(ctx.time * 30) * 0.02 * Math.max(0, shakeT);
       } else sc.holder.rotation.z = 0;
       showFoam();
-    },
-    draw(g) {
-      if (!sc.ready || ctx.done) return;
-      const v = ctx.view;
-      g.save();
-      g.translate(0, v.y0 + 4);
-      if (phase === 'soap') rule.dial(g, value(), Math.min(354, v.x1 - 32));
-      g.restore();
     },
     destroy() {
       for (const c of cells) {

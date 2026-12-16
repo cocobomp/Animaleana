@@ -481,6 +481,27 @@ export function bushes(spots, color = 0x4f8a34, snowy = false) {
   return g;
 }
 
+// ❄️ Sous la neige (gfx.snow, src/game/seasonGround.js), les touffes d'herbe se tassent et blanchissent.
+const SNOW_SQUASH = 0.8;
+const SNOW_TINT = 0.75;
+function snowOnGrass(mat) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, renderer) => {
+    before?.(sh, renderer);
+    sh.uniforms.gSnow = gfx.snow;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+uniform float gSnow;`)
+      .replace('#include <project_vertex>', `transformed.y *= 1.0 - gSnow * ${SNOW_SQUASH.toFixed(2)};
+#include <project_vertex>`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float gSnow;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.97), gSnow * ${SNOW_TINT.toFixed(2)});`);
+  };
+}
+
 /**
  * Touffes d'herbe (cartes croisées avec une texture de brins, ondulant au vent, qui
  * s'effacent au loin) et fleurs (petites cartes à plat).
@@ -505,6 +526,7 @@ export function groundCover(spots, grassColor, flowerColors) {
     color: grassColor, map: grassTuftTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9,
   });
   addWind(grassMat, 0.05, 0.4, 'grass', true, { fade: high ? [32, 65] : [24, 50] });
+  snowOnGrass(grassMat);
   const grass = new THREE.InstancedMesh(tuft, grassMat, spots.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();

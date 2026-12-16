@@ -312,7 +312,27 @@ export const SADDLE_STYLES = {
   saddleWestern: { len: 0.52, seatW: 0.16, dip: 0.05, pommel: 0.1, cantle: 0.13, western: true },
   saddlePony: { len: 0.38, seatW: 0.11, dip: 0.03, pommel: 0.06, cantle: 0.07, flap: [0.33, 0.25, 0.28], knee: 0.6 },
   saddleRace: { len: 0.3, seatW: 0.1, dip: 0.012, pommel: 0.04, cantle: 0.03, flap: [0.2, 0.2, 0.55], race: true },
+  // Amazone : siège plat et large, deux cornes à gauche (fourche fixe et fourche mobile), un seul étrier (gauche).
+  saddleSide: { len: 0.5, seatW: 0.15, dip: 0.015, pommel: 0.05, cantle: 0.06, flap: [0.46, 0.3, 0.15], side: true },
 };
+
+/**
+ * Les deux cornes de la selle d'amazone, côté gauche (+x) : la fourche fixe, presque droite, où passe la jambe droite,
+ * et la fourche mobile, plus bas, recourbée vers le bas, sur la cuisse gauche. parent, add(parent, geo, mat, pos, rot) ;
+ * top : [x, y, z] du haut du pommeau ; k : échelle de la selle.
+ */
+export const SIDE_HORNS = [
+  // [décalage x, y, z (× k), rayon haut, rayon bas, longueur (× k), rotation x, rotation z]
+  [0.035, 0.035, -0.01, 0.022, 0.03, 0.11, 0.25, -0.45],
+  [0.11, -0.06, -0.06, 0.018, 0.026, 0.12, 0.1, -1.25],
+];
+export function sideHorns(parent, add, mat, top, k) {
+  SIDE_HORNS.forEach(([dx, dy, dz, r1, r2, len, rx, rz], i) => {
+    const geo = shared(`sideHorn${i}`, () => new THREE.CylinderGeometry(r1, r2, len, 12));
+    const m = add(parent, geo, mat, [top[0] + dx * k, top[1] + dy * k, top[2] + dz * k], [rx, 0, rz]);
+    if (m?.scale) m.scale.setScalar(k);
+  });
+}
 
 /** Profil du siège : sections le long de z (du troussequin au pommeau). */
 function seatSections(st, y0) {
@@ -409,6 +429,7 @@ function englishSaddle(g, st, color) {
     const skirt = shared(`skirt:${st.seatW}:${side}:${L}`, () => plate((v) => [-0.05 - v * 0.01, 0.07 - v * 0.02], 0.08, skirtOut, 4, 4));
     mesh(g, skirt, leatherDS(color));
     // Étrivière (sur le quartier) et étrier.
+    if (st.side && side < 0) continue; // (amazone : un seul étrier, à gauche)
     const strapOut = barrel(side, 0.3, top, st.seatW * 0.9, zc, 0.016);
     const sl = st.race ? 0.6 : 0.82;
     const sGeo = shared(`leather:${L}:${W}:${fwd}:${side}`, () => {
@@ -521,6 +542,7 @@ export function saddleModel(id, color) {
   const c = color ?? GEAR[id]?.colors?.[0] ?? 'brown';
   if (st.western) westernSaddle(g, st, c);
   else englishSaddle(g, st, c);
+  if (st.side) sideHorns(g, (p, geo, mat, pos, rot) => mesh(p, geo, mat, pos, rot), leatherMat(c), [0, 0.05 + st.dip + st.pommel, st.len * 0.45 - 0.02], 1);
   return g;
 }
 

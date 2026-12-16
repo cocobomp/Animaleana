@@ -1,0 +1,42 @@
+/* 🎪 Portes ouvertes (src/ui/openDay.js) : bouton du Journal, liste des travaux, carte des résultats, adoption. */
+.od-journal { min-height: 72px; margin: 6px 0; border-width: 2px; }
+.od-journal.today { border-color: #e0a020; background: #fff6dd; animation: od-wiggle 0.6s var(--ease-spring) 1; }
+.od-journal-icon { font-size: 2rem; }
+@keyframes od-wiggle { 0% { transform: scale(0.96); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+
+.od-main { width: 100%; min-height: 64px; font-size: var(--fs-lg); margin: 8px 0; }
+.od-go { animation: od-beat 1.4s var(--ease-out) 3; }
+@keyframes od-beat { 0%, 100% { transform: none; } 40% { transform: scale(1.04); } }
+.od-sub { margin: 4px 0; color: var(--muted); font-size: var(--fs-sm); }
+.od-big-note { font-size: var(--fs-lg); text-align: center; }
+
+.od-tasks { display: flex; flex-direction: column; gap: 6px; }
+.od-task {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 10px; border-radius: var(--r-md);
+  background: var(--surface); border: 2px solid var(--line);
+}
+.od-task.done { border-color: #9fd3b0; background: #effaf2; }
+.od-task-icon { font-size: 1.8rem; width: 40px; text-align: center; }
+.od-task-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.od-task-count { font-weight: 700; color: var(--muted); }
+.od-show { min-height: 48px; white-space: nowrap; }
+
+.od-foster { min-height: 72px; }
+.od-foster.ready { border-color: #9fd3b0; }
+.od-foster-note { background: #fff6dd; border-radius: var(--r-sm); padding: 6px 8px; }
+
+.od-result-title { text-align: center; margin: 0 0 6px; }
+.od-stars { display: flex; justify-content: center; gap: 6px; font-size: 2.4rem; margin: 4px 0 8px; }
+.od-star { filter: grayscale(1) opacity(0.3); }
+.od-star.on { filter: none; animation: od-star-in 0.42s var(--ease-spring) both; animation-delay: calc(var(--i) * 160ms + 150ms); }
+@keyframes od-star-in { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.3) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+.od-quote { font-style: italic; text-align: center; font-size: var(--fs-md); }
+.od-money { font-weight: 700; color: #8a5a00; }
+.od-tips { background: var(--surface-2); border-radius: var(--r-sm); padding: 6px 10px; margin: 6px 0; }
+.od-tips ul { margin: 4px 0 0; padding-left: 18px; }
+.od-adopt-pic { display: flex; justify-content: center; margin: 6px 0; }
+.od-bye { min-height: 64px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .od-journal.today, .od-go, .od-star.on { animation: none; }
+}

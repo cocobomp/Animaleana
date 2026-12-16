@@ -29,6 +29,8 @@ const RULES = {
     { id: 'checkHorses', icon: '🔦', when: (c) => need(c.count.horse) },
     { id: 'storeHorses', icon: '🏠', when: (c) => need(c.count.horse) }, // au box, même le soir
     { id: 'outHorses', icon: '🌿', when: (c) => need(c.count.horse) ?? dayOnly(c, 6, 19) },
+    // 🐕 le chien de la ferme rassemble les chevaux (src/game/HorseRoundup.js)
+    { id: 'dogHorsesOut', icon: '🐕', when: (c) => need(c.count.horse) ?? needDog(c) ?? dayOnly(c, 6, 19) },
     { id: 'hayHorses', icon: '🌾', when: (c) => need(c.count.horse) },
     { id: 'waterHorses', icon: '💧', when: (c) => need(c.count.horse) },
     { id: 'brushHorses', icon: '🧽', when: (c) => need(c.count.horse) ?? sleeping(c, 6, 21) },
@@ -44,6 +46,7 @@ const RULES = {
   ],
   paddock: [
     { id: 'horsesToPaddock', icon: '🐴', when: (c) => need(c.count.horse) ?? dayOnly(c, 6, 22) },
+    { id: 'dogHorsesIn', icon: '🐕', when: (c) => need(c.count.horse) ?? needDog(c) },
     { id: 'hayPaddock', icon: '🌾', when: (c) => need(c.count.horse) },
     { id: 'waterHorses', icon: '💧', when: (c) => need(c.count.horse) },
     { id: 'cleanPaddock', icon: '🧹', when: (c) => (c.count.paddockDroppings > 0 ? null : { reason: 'alreadyClean' }) },
@@ -145,6 +148,9 @@ const RULES = {
 function need(n, reason = 'noAnimals') {
   return n > 0 ? null : { reason };
 }
+
+/** Un chien à la ferme pour rassembler les chevaux (ctx.count.dog). */
+const needDog = (c) => need(c.count.dog ?? 0, 'noDog');
 
 function open(c, from, to) {
   return inHours(c.hour, from, to) ? null : { reason: 'closed', params: { from: fmtHour(from), to: fmtHour(to) } };

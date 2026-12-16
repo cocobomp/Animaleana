@@ -7,6 +7,7 @@ import { h, bar, hexColor, isDesk } from './dom.js';
 import { t, ta, L, getLang, setLang, fmtHour } from '../i18n.js';
 import { SPECIES, getBreed, allOffered, anyAvailable, LIVESTOCK_IDS } from '../sim/species.js';
 import { NEEDS, CARE, happiness, mood, lifeStage, ageYears, canRide, weightClass, bondStage, BOND_PERKS, isHurt } from '../sim/animal.js';
+import { isMiniPony } from './leadActions.js'; // 🐴 poneys miniatures
 import { DAYS_PER_YEAR } from '../sim/time.js';
 import { adoptionCandidates, adoptionPrice, shopPrice, shopBreeds, AGE_STAGES, stageAgeDays } from '../sim/adoption.js';
 import { createAnimal, freeName, namesInUse } from '../sim/animal.js';
@@ -52,6 +53,13 @@ import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni mise à jour du site ni mesures pour développeur
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
+import { coopShopCard } from './coop.js'; // 🐔 l'animalerie mène au poulailler
+import { openFamilyBook, familyTab } from './familyBook.js'; // 🌳 carnet de famille
+import { openDayButton, fosterNote } from './openDay.js'; // 🎪 portes ouvertes, chiens du refuge
+import { isFoster } from '../sim/openDay.js';
+import { difficultySettings, vitalChip, vitalBadge, criticalFirst, memorialLine } from './difficulty.js'; // 🌱/🔥
+import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
+import { emergencyVetFree } from '../game/vitals.js';
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
@@ -269,11 +277,13 @@ function renderAnimal(ui, g, a) {
       a.pregnant ? h('span', { class: 'chip' }, `🤰 ${t('pregnantChip')}`) : null,
       h('span', { class: `chip weight-${weightClass(a)}` }, `⚖️ ${t(`weight_${weightClass(a)}`, { g: a.sex })}`),
       h('span', { class: `chip mood-${m}` }, `${isHurt(a) ? '🩹' : MOOD_EMOJI[m]} ${ta(`mood_${m}`, a)}`), // (blessée, pas malade : ta)
+      vitalChip(a), // 🆘 va très mal (Hardcore), 👑 doyen à la retraite
       h('span', { class: `chip swatch${lightCoat(a.look.coat) ? ' light' : ''}`, style: { background: hexColor(a.look.coat) } }, coatName(a)),
     ),
     a.sick ? h('p', { class: 'warn' }, `${isHurt(a) ? '🩹' : '🤒'} ${ta('r_sick', a)}`) : null,
     a.lame && !a.sick ? h('p', { class: 'warn' }, `🩹 ${t(a.lame.cause === 'shoe' ? 'lostShoeSheet' : 'r_lame', { name: a.name, g: a.sex })}`) : null, // (un caillou, un fer)
     clientInfo(a, g), // animal confié : propriétaire, jours restants, soin
+    isFoster(a) ? fosterNote(a) : null, // 🏡 chien du refuge, en attente d'une famille (src/ui/openDay.js)
     !here ? h('p', { class: 'note' }, t('isAt', { place: `${PLACES[a.location].flag} ${L(PLACES[a.location].name)}` })) : null,
   );
 
@@ -315,7 +325,8 @@ function renderAnimal(ui, g, a) {
     // (il boite, trop fatigué… : le bouton dit pourquoi, sans jouer la selle et le filet pour rien ; un poulain trop
     // jeune : « 🏇 Monter » grisé, pas de selle à lui proposer)
     const canSaddle = r.reason !== 'tooYoung' && !a.gear?.saddle && !!freeSaddle(g.profile, a, { home: g.isHome });
-    acts.push(btn(`🏇 ${t(canSaddle ? 'act_saddleRide' : 'act_ride')}`, canSaddle && r.ok
+    // (poney miniature : pas de « Monter », src/ui/leadActions.js)
+    if (!isMiniPony(a)) acts.push(btn(`🏇 ${t(canSaddle ? 'act_saddleRide' : 'act_ride')}`, canSaddle && r.ok
       ? () => { ui.closePanel(); ui.saddleWithGame(a, true); }
       : () => { if (g.ride(a)) ui.closePanel(); }, { cls: 'primary', disabled: !r.ok && r.reason === 'tooYoung' }));
   }
@@ -326,9 +337,11 @@ function renderAnimal(ui, g, a) {
   }
   acts.push(btn(`📍 ${t('callHere')}`, () => g.callHere(a)));
   // Animal confié en soins et métier de vétérinaire commencé : c'est toi le docteur, sans prix affiché (gratuit).
-  const vetLabel = isCareerPatient(g.profile, a) ? t('vx_examineDoctor') : `${t('act_vet')}${money(ui, g.vetCost(false))}`;
-  acts.push(btn(`🩺 ${vetLabel}`, () => ui.openVet(a, false), { cls: a.sick ? 'primary' : '' }));
+  const emergency = emergencyVetFree(g.profile, a); // 🆘 (Hardcore : gratuit)
+  const vetLabel = isCareerPatient(g.profile, a) ? t('vx_examineDoctor') : `${t('act_vet')}${money(ui, g.vetCost(false, a))}`;
+  acts.push(btn(emergency ? t('diff_vetFree') : `🩺 ${vetLabel}`, () => ui.openVet(a, false), { cls: a.sick || emergency ? 'primary' : '' }));
   if (hasTool(g.profile, 'firstAid')) acts.push(btn(`🧰 ${t('vetSelfTitle')}`, () => ui.openVet(a, 'self')));
+  if (!a.client && !isFoster(a)) acts.push(btn(t('fam_open'), () => openFamilyBook(ui, a.id))); // 🌳 carnet de famille
   if (!a.client) acts.push(btn(`✏️ ${t('rename')}`, async () => { // (pas pour un animal confié)
     const name = await ui.prompt(t('newName'), a.name, animalCard(a));
     if (name) {
@@ -336,6 +349,7 @@ function renderAnimal(ui, g, a) {
       ui.renderPanel();
     }
   }));
+  acts.push(sellButton(ui, a)); // 🤝 (pas pour un animal confié)
   out.push(h('h3', {}, t('activities')), h('div', { class: 'grid' }, acts));
 
   // Équipement
@@ -380,6 +394,7 @@ function renderAnimal(ui, g, a) {
   if (!training) out.push(...dogTrainerSection(ui, a)); // éducateur canin : coaching de ses propres animaux
 
   if (a.client) return out; // animal confié : ni entraînement, ni tours, ni bébés (il repart bientôt)
+  if (isFoster(a)) return out; // 🏡 chien du refuge : il attend sa famille (pas d'entraînement ni de bébés ici)
   // (« Conduite de troupeau » et la jauge Troupeau : seulement quand un troupeau est possible, voir herdOn)
   out.push(h('h3', {}, t('training')), h('div', { class: 'grid' },
     sp.training.filter((x) => x !== 'herding' || herdOn).map((x) => btn(t(`tr_${x}`), () => g.train(a, x), { disabled: stage === 'baby' })),
@@ -425,22 +440,22 @@ export function openAnimals(ui) {
     render: () => {
       const p = g.profile;
       if (!p.animals.length) return [h('p', { class: 'note' }, t('noAnimals'))];
-      const cards = p.animals.map((a) => {
+      const cards = criticalFirst(p.animals).map((a) => { // (🆘 ceux qui vont très mal d'abord)
         const m = mood(a);
         const here = a.location === p.place;
-        return h('button', { class: 'card', onClick: () => ui.openAnimal(a) },
+        return h('button', { class: vitalBadge(a) ? 'card card-critical' : 'card', onClick: () => ui.openAnimal(a) },
           listPic(g, a),
           h('span', { class: 'card-main' },
             h('b', {}, `${a.name} ${sexIcon(a)}`),
             h('small', {}, `${speciesName(a)} · ${breedName(a)} · ${ageText(a)}`),
             clientBadge(a, g) ?? trainingBadge(a), // 🏡 en pension / 🩺 en soins / 🐕 en éducation
             h('span', { class: 'mini-track' }, h('span', { class: 'mini-fill', style: { width: `${happiness(a)}%` } }))),
-          h('span', { class: 'card-side' }, isHurt(a) ? '🩹' : MOOD_EMOJI[m], h('small', {}, here ? '' : PLACES[a.location].flag)));
+          h('span', { class: 'card-side' }, vitalBadge(a) ?? (isHurt(a) ? '🩹' : MOOD_EMOJI[m]), h('small', {}, here ? '' : PLACES[a.location].flag)));
       });
       const out = [h('div', { class: 'cards' }, cards)];
       if (p.memorial.length) {
         out.push(h('h3', {}, `🌈 ${t('memorial')}`), h('ul', { class: 'memorial' },
-          p.memorial.map((x) => h('li', {}, `${SPECIES[x.species].emoji} ${x.name} — ${t('years', { n: x.years })}`))));
+          p.memorial.map((x) => h('li', {}, memorialLine(x))))); // (⭐ négligence, 🌈 vieillesse, 🤝 vendu)
       }
       return out;
     },
@@ -585,6 +600,9 @@ export function openTravel(ui) {
 
 // ---------------------------------------------------------------- journal
 
+const JOURNAL_TABS = { quest: () => `🎯 ${t('quests')}`, clients: () => `🏷️ ${t('cl_tab')}`, achievement: () => `🏆 ${t('achievements')}`, family: () => t('fam_tab') };
+const journalTabLabel = (k) => JOURNAL_TABS[k]();
+
 export function openJournal(ui, tab = 'quest') {
   const g = ui.game;
   const state = { tab };
@@ -595,13 +613,15 @@ export function openJournal(ui, tab = 'quest') {
     render: () => {
       const p = g.profile;
       const tabs = h('div', { class: 'tabs' },
-        ['quest', 'achievement', 'clients'].map((k) => h('button', {
+        ['quest', 'achievement', 'clients', 'family'].map((k) => h('button', {
           class: state.tab === k ? 'active' : '',
           onClick: () => { state.tab = k; ui.renderPanel(); },
-        }, k === 'quest' ? `🎯 ${t('quests')}` : k === 'clients' ? `🏷️ ${t('cl_tab')}` : `🏆 ${t('achievements')}`)));
+        }, journalTabLabel(k))));
       if (state.tab === 'clients') return [tabs, ...clientsTab(ui)]; // clients (src/ui/clients.js)
+      if (state.tab === 'family') return [tabs, ...familyTab(ui)]; // 🌳 carnet de famille (src/ui/familyBook.js)
       // Quêtes : l'histoire de la ferme, mes quêtes, les autres quêtes par thème, les terminées (src/ui/quests.js).
-      if (state.tab === 'quest') return [tabs, journalCalendarButton(ui), ...questsTab(ui)]; // + calendrier des concours
+      // (+ 🎪 portes ouvertes, src/ui/openDay.js, et le calendrier des concours)
+      if (state.tab === 'quest') return [tabs, openDayButton(ui), journalCalendarButton(ui), ...questsTab(ui)];
       const list = OBJECTIVES.filter((o) => o.kind === state.tab && objectiveShown(p, o)).map((o) => {
         const done = p.completed.includes(o.id);
         const [cur, max] = o.progress(p);
@@ -778,6 +798,7 @@ export function openSettings(ui) {
           onClick: () => { g.setQuality(q); location.reload(); },
         }, t(q === 'high' ? 'qualityHigh' : 'qualityLow')))),
         APP.native ? null : thumbsLine(g), // (mesures pour le développeur : seulement sur le site)
+        difficultySettings(ui), // 🌱/🔥 le mode de jeu, « Passer en Facile »
         h('h3', {}, t('timeSpeed')),
         h('div', { class: 'row wrap' }, ['slow', 'normal', 'fast'].map((sp) => h('button', {
           class: (g.profile.settings.timeSpeed ?? 'normal') === sp ? 'primary' : '',
@@ -1038,6 +1059,7 @@ export function openShop(ui) {
     return [
       h('p', { class: 'note' }, g.isHome ? t('shopHelp') : t('breederHelp')),
       moreSoonNote(),
+      g.isHome ? h('div', { class: 'cards' }, coopShopCard(ui)) : null, // 🐔 des poules ? (src/ui/coop.js)
       h('h3', {}, t('species')),
       h('div', { class: 'row wrap' }, speciesList.map((sid) => chip(`${SPECIES[sid].emoji} ${L(SPECIES[sid].name)}`, st.species === sid, () => { st.species = sid; }))),
       // Aperçu toujours visible en haut (il suit la liste quand on la fait défiler).

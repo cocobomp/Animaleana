@@ -30,6 +30,7 @@ import { bridleGame } from './minigames/bridle.js'; // brider son cheval : le mo
 import { drawFact, factIcon } from '../sim/horseFacts.js'; // « 💡 Le savais-tu ? » à la fin des mini-jeux avec un cheval (🃏 cartes)
 import { care3dWanted, care3dPossible, care3dSetting, chore3dWanted } from '../game/care/which.js'; // quels soins s'ouvrent en 3D
 import * as care3d from './minigames/care3d.js'; // le vrai animal en 3D dans son box (soins du cheval)
+import { holdEntity } from '../game/careLook.js'; // 🪞 l'animal attend à sa place pendant le soin
 
 export const MG_W = 400;
 export const MG_H = 360;
@@ -246,6 +247,7 @@ export function runMinigame(ui, a, action, opts = {}) {
  * kind : une corvée de CHORE_GAMES ; target : le n° du box pour 'muck' et 'straw'.
  * o.a : l'animal qui habite là (pour le décor seulement) ; o.subtitle : « Box de Pomme ».
  * o.wellDone : la prime du travail bien fait (Game.wellDoneFor ; seulement Interiors.chore la donne).
+ * o.endText(stars) : le mot de la carte de fin, à la place de celui des corvées (🐔 ramasser les œufs).
  * Les corvées sans mini-jeu renvoient tout de suite 1, comme avant.
  */
 export function runChoreGame(ui, kind, target = null, o = {}) {
@@ -263,7 +265,7 @@ export function runChoreGame(ui, kind, target = null, o = {}) {
     subtitle: o.subtitle ?? null,
     seed: 17 + (target ?? 0),
     endEmoji: icon,
-    endText: (stars) => t(`mg_chore_end${stars}`),
+    endText: o.endText ?? ((stars) => t(`mg_chore_end${stars}`)), // (🐔 les œufs ont leurs mots de fin)
     stillThere: (game) => !game || !!game.profile,
     wellDone: o.wellDone ?? null,
   });
@@ -279,9 +281,11 @@ function openMinigame(ui, o) {
   if (ui.minigameOpen) return Promise.resolve(null);
   ui.minigameOpen = true;
 
-  return new Promise((resolve) => {
-    const game = ui.game;
-    const prevInput = game?.input?.enabled ?? true;
+  const game = ui.game;
+  // 🪞 L'animal de la ferme attend à sa place, tourné du même côté, pendant le soin (src/game/careLook.js).
+  const hold = a ? holdEntity(game?.entities?.get?.(a.id) ?? null) : null;
+  const prevInput = game?.input?.enabled ?? true;
+  const opened = new Promise((resolve) => {
     if (game?.input) game.input.enabled = false;
     // Le bouton du panneau garde le focus : on l'enlève pour qu'Espace / Entrée ne le reclique pas
     // (il le retrouve à la fin de la partie, voir close).
@@ -870,6 +874,7 @@ function openMinigame(ui, o) {
       ui.minigameOpen = false;
       ui.minigame = null;
       if (game?.input) game.input.enabled = prevInput;
+      hold?.release();
       resolve(result);
       // Les fenêtres arrivées pendant la partie (« ⭐ niveau supérieur »…) attendaient la fin :
       // juste après (le temps que le soin s'applique), une par une (UI.flushModals).
@@ -885,4 +890,13 @@ function openMinigame(ui, o) {
       }, 0);
     }
   });
+  // Le jeu n'a pas pu s'ouvrir (erreur) : l'animal n'est pas figé pour la partie, la ferme reprend la main.
+  return opened.catch((err) => {
+    ui.root.querySelector?.('.mg-overlay')?.remove();
+    document.body?.classList?.remove('mg-open');
+    ui.minigameOpen = false;
+    ui.minigame = null;
+    if (game?.input) game.input.enabled = prevInput;
+    throw err;
+  }).finally(() => hold?.release());
 }

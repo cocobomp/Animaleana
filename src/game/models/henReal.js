@@ -130,6 +130,11 @@ export function createHen({ rooster = false, coat = 'rousse', area = null, rand 
   };
   g.userData.hen = brain.api;
   g.userData.real = true;
+  // (libère ses gestes : à appeler quand la poule quitte la scène pour de bon)
+  g.userData.dispose = () => {
+    mixer.stopAllAction();
+    mixer.uncacheRoot(inst.scene);
+  };
   return g;
 }
 

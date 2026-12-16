@@ -25,6 +25,7 @@ import { t, ta } from '../i18n.js';
 import { MENU_CODES } from './Input.js'; // (les touches des menus ne font pas bouger l'animal)
 import { shotPose } from './Player.js';
 import { renderForPhoto } from './wishBubble.js'; // (photo : sans les bulles « il te demande »)
+import { careDecor } from './careLook.js'; // 🪞 même décor dans les scènes de soin
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const fwd = (h) => new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
@@ -1289,5 +1290,8 @@ function ringMesh(r, color) {
 
 // La discipline 'beauty' est jouable par Activities.start('beauty', { animal, comp }).
 SESSION_TYPES.beauty = { cls: BeautySession, icon: '🎀', stat: 'actvBeauty' };
+// 🪞 (les scènes de soin posent le même décor sur leur double : src/game/careLook.js)
+careDecor.beauty = applyBeautyDecor;
+careDecor.unbeauty = removeBeautyDecor;
 
 export { BeautySession };

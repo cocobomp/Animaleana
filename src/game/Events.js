@@ -14,6 +14,7 @@ import { emojiTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
 import { PEN, FIELD, HOME } from './AnimalEntity.js';
 import { SPECIES } from '../sim/species.js';
+import { isNight } from '../sim/time.js'; // 🌅 (pas d'événement la nuit)
 import {
   EVENTS, EVENT_TYPES, eventState, startEvent, maybeStartEvent, eventProgress, eventOutcome, resolveEvent,
   eventWeather, nextStep, minutesLeft, shelterOf, stormShelters,
@@ -159,7 +160,7 @@ export class Events {
     const refuge = this.door('refuge');
     const se = this.strayEntity;
     return {
-      clock: p.clock, hour: g.hour, season: g.season, place: p.place, isHome: g.isHome, day: g.day,
+      clock: p.clock, hour: g.hour, season: g.season, place: p.place, isHome: g.isHome, day: g.day, night: isNight(p.clock, g.sun),
       weather: g.weather, temperature: g.temperature,
       // Les plus proches du joueur d'abord : la prochaine étape est celle qui est à côté.
       animals: g.animalsHere().map((a) => ({ a, d: this.distTo(a) })).sort((x, y) => x.d - y.d).map((x) => x.a),
@@ -630,6 +631,7 @@ export class Events {
         s.name = name.trim().slice(0, 20) || s.name;
         s.location = g.profile.place;
         s.following = false;
+        s.paid = 0; // (recueilli gratuitement : il ne se revendra pas, src/sim/sale.js)
         g.profile.animals.push(s);
         addStat(g.profile, 'adopted');
         ev.data.choice = 'adopt';

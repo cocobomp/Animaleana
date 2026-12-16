@@ -18,6 +18,9 @@ import { spookFactor } from '../sim/horseQuirks.js'; // (💪 plus peur de sa pe
 import { helmetModel, helmetStrapsModel } from './models/tackModels.js'; // bombe du cavalier et ses sangles
 import { helmetFit } from './models/avatarHair.js'; // la bombe à la taille de la coiffure
 import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './models/riderFit.js'; // cavalier sur le cheval réaliste
+import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
+import { seatStyle } from '../sim/sideSaddle.js';
+import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
 const TAU = Math.PI * 2; // (un tour de foulée)
 
 const WALK = 3.2;
@@ -234,6 +237,7 @@ export class Player {
     // (md.fat : embonpoint du cheval réaliste, son tronc s'élargit : les pieds restent contre le flanc)
     const R = (md.dims?.R ?? look.bodyR * (look.fluff ?? 1)) * sc * (md.fat ?? 1);
     const saddle = !this.bareback && !!e.data.gear?.saddle;
+    this.sideSaddle = seatStyle(e.data, !saddle) === 'side' ? R : 0; // 👒 (demi-largeur du cheval, pour la pose)
     const foot = stirrupFor(R, saddle, {});
     this.ride0 = {
       gait: 0, phase: 0, bob: 0, posting: saddle,
@@ -265,6 +269,7 @@ export class Player {
     }
     poseAvatar(a, 'ride', st);
     if (this.fit) fitRider(this.fit, a);
+    if (this.sideSaddle) sideSaddlePose(a, this.sideSaddle, !!this.fit);
   }
 
   /**
@@ -391,6 +396,7 @@ export class Player {
       if (this.fit.gear !== (this.mount.gearGroup ?? null)) this.seat();
       if (this.fit) fitRider(this.fit, this.avatar);
     }
+    if (this.mount && this.sideSaddle) sideSaddlePose(this.avatar, this.sideSaddle, !!this.fit);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
     if (this.mount && this.reins?.visible) this.updateReins(this.mount);
   }
@@ -747,6 +753,8 @@ export class Player {
     const mount = this.mount;
     if (this.carried) run = false;
     let max = run ? RUN : this.carried ? CARRY : WALK;
+    // 🐴 Un cheval en main (src/game/Leading.js) : on marche à son pas, on trotte à côté de lui en courant.
+    if (this.leading && !mount) max = Math.min(max, leadCap(run, this.leading));
     // Balade libre à cheval (pas pendant une activité, ni quand on se laisse guider) : l'allure choisie.
     const freeRide = !!mount && this.gaitEnabled !== false && !this.auto;
     // (une activité, un trajet, « aller vers » prend les rênes : il relève la tête, il ne broute plus)
@@ -1014,6 +1022,7 @@ export class Player {
     // (saut d'obstacle : position en suspension, réglée par la séance, src/game/Activities.js)
     st.jump = this.jumpPose ?? 0;
     animateAvatarRide(a, st);
+    if (this.sideSaddle) sideSaddlePose(a, this.sideSaddle, false);
     this.updateReins(m);
     const o = this.lifeOpts;
     o.riding = true;
@@ -1083,6 +1092,10 @@ export const RIDER_TOP = 1.05;
  * (1 − taille) (la masse de crinière, tout près, couvrait l'écran, joystick et boutons compris) ; sur un écran en
  * largeur, le regard baisse de wide de plus (le bas de l'encolure passait sous « Descendre »).
  */
+/** 🎥 Vue de côté à cheval : la caméra au flanc droit (rad depuis l'arrière du cheval). */
+export const SIDE_RIDE_AZ = 1.45;
+/** 🎥 Vue entre les oreilles : après idle s sans toucher la vue, le regard revient vers l'avant du cheval (part/s). */
+export const FP_RIDE_FOLLOW = { idle: 1, rate: 3 };
 export const RIDE_FP = { eye: 0.85, ahead: -0.1, back: 0.6, down: -0.35, downMax: -0.72, wide: 0.1, fovTall: 80 };
 
 /** Place de l'œil en 1re personne à cheval : m devant la selle (négatif : derrière) pour un cheval de taille sc. */
@@ -1295,6 +1308,10 @@ export class CameraRig {
       // on le voyait de côté, l'obstacle hors de l'écran)
       this.yaw += diff * Math.min(1, dt * (0.8 + (COURSE_CAM.follow - 0.8) * (this.courseK ?? 0)));
     }
+    // 🎥 Entre les oreilles (src/game/rideCamera.js) : sans toucher à la vue, le regard revient dans l'axe du cheval.
+    if (this.mode === 'first' && mount && this.idleLook > FP_RIDE_FOLLOW.idle) {
+      this.yaw += wrapAngle(player.heading - this.yaw) * Math.min(1, dt * FP_RIDE_FOLLOW.rate);
+    }
     if (this.mode === 'third') {
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.dy * 0.004, 0.02, 1.25);
       this.dist = THREE.MathUtils.clamp(this.dist + zoom, 2.5, 18);
@@ -1346,7 +1363,9 @@ export class CameraRig {
       const lat = (follow.pair.x - p.x) * Math.cos(this.yaw) - (follow.pair.z - p.z) * Math.sin(this.yaw);
       if (Math.abs(lat) > 0.4) this.followSide = lat > 0 ? 1 : -1;
     }
-    const azWant = mount && this.mode === 'third' ? rideAzimuth(sc) : follow ? FOLLOW_CAM.az * (this.followSide ?? 1) : 0;
+    // (🎥 vue de côté à cheval, src/game/rideCamera.js : la caméra se met au flanc droit du cheval)
+    const rideAz = this.sideRide ? SIDE_RIDE_AZ : rideAzimuth(sc);
+    const azWant = mount && this.mode === 'third' ? rideAz : follow ? FOLLOW_CAM.az * (this.followSide ?? 1) : 0;
     this.azOff = (this.azOff ?? 0) + (azWant - (this.azOff ?? 0)) * Math.min(1, dt * (follow ? 1.5 : 3));
     let off = this.azOff;
     if (mount && azWant && this.idleLook > 1.5) {

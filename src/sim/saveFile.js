@@ -8,6 +8,7 @@ import { createProfile, migrate, SAVE_VERSION } from './profile.js';
 import { SPECIES } from './species.js';
 import { PLACES } from './places.js';
 import { levelOf } from './progress.js';
+import { DIFFICULTIES } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 
 /**
  * Marque du fichier : on reconnaît une sauvegarde du jeu à coup sûr. Elle garde l'ancien nom du jeu
@@ -84,7 +85,7 @@ export function saveFileName(profiles, { now = Date.now(), manyLabel = (n) => `$
  * Renvoie le nom du premier champ abîmé, ou null si tout va bien.
  */
 /** Champs que migrate répare tout seul s'ils sont abîmés (l'état des quêtes : migrateQuests, src/sim/quests.js). */
-const REPAIRED = new Set(['quests']);
+const REPAIRED = new Set(['quests', 'hens']); // (🐔 le poulailler : normalizeHens le répare)
 
 export function profileProblem(p) {
   if (!isObj(p)) return 'profile';
@@ -101,6 +102,7 @@ export function profileProblem(p) {
     if (typeof ref === 'number' && !Number.isFinite(v)) return k;
   }
   if (p.mode !== undefined && p.mode !== 'sandbox' && p.mode !== 'manage') return 'mode';
+  if (p.difficulty !== undefined && !DIFFICULTIES.includes(p.difficulty)) return 'difficulty'; // 🌱/🔥
   for (const k of ['home', 'place']) if (p[k] !== undefined && !PLACES[p[k]]) return k;
   if (p.updatedAt !== undefined && !isNum(p.updatedAt)) return 'updatedAt';
   for (const a of p.animals ?? []) {

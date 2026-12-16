@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { CareStage } from '../../game/care/stage.js';
-import { care3dPossible, care3dSetting } from '../../game/care/which.js';
+import { care3dPossible, care3dSetting, CHORE3D_KINDS } from '../../game/care/which.js';
 import { boxFloorSet, bareBoxSet, aisleSet, AISLE, pushBroom, bigDustpan, rubberMatTexture } from '../../game/care/barn.js';
 import { sweepGame } from './chores.js';
 import { drawMiniGauge } from './clean.js';
@@ -20,9 +20,21 @@ import { audio } from '../../game/audio.js';
 /** Le décor de chaque corvée (pailler : le box curé, sol nu — pas de la paille sur de la paille). */
 const CHORE_SETS = { muck: boxFloorSet, straw: bareBoxSet, sweep: aisleSet };
 
+/** Corvées 3D ajoutées par d'autres modules : { [kind]: { open, game } } (🐔 les œufs : src/ui/minigames/eggs3d.js). */
+const EXTRA_CHORES = {};
+
+/**
+ * Ajoute une corvée 3D : open(ui, chore, host, above) → scène (ou null : le jeu dessiné), game(ctx) → le jeu.
+ * La corvée doit aussi avoir son jeu dessiné (CHORE_GAMES, src/ui/minigames/chores.js).
+ */
+export function registerChore3d(kind, { open, game }) {
+  EXTRA_CHORES[kind] = { open, game };
+  CHORE3D_KINDS.add(kind);
+}
+
 /** Le jeu 3D d'une corvée, ou undefined. */
 export function chore3dGameFor(kind) {
-  return { muck: muck3dGame, straw: straw3dGame, sweep: sweep3dGame }[kind];
+  return { muck: muck3dGame, straw: straw3dGame, sweep: sweep3dGame }[kind] ?? EXTRA_CHORES[kind]?.game;
 }
 
 /**
@@ -30,6 +42,7 @@ export function chore3dGameFor(kind) {
  * scène, ou null (WebGL absent, erreur) : le cadre garde alors le jeu dessiné.
  */
 export function openChoreScene(ui, chore, host, above) {
+  if (EXTRA_CHORES[chore?.kind]) return EXTRA_CHORES[chore.kind].open(ui, chore, host, above);
   const set = CHORE_SETS[chore?.kind];
   if (!set) return null;
   const game = ui.game ?? null;

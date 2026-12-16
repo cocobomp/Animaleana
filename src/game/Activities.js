@@ -3,6 +3,7 @@
 // La logique (notes, chances, classements) est dans src/sim/activities.js ; l'interface dans src/ui/activities.js.
 
 import * as THREE from 'three';
+import { sunAngles } from '../sim/daylight.js';
 import { tackEffects } from '../sim/gear.js'; // effets de la selle en balade
 import {
   SHOWGROUND, JUMP_COURSE, AGILITY_COURSE, AGILITY_LENGTH, TRAIL, toWorld, approach, alignment, takeoffQuality, TAKEOFF,
@@ -1655,7 +1656,7 @@ class ShowSession extends Session {
     this.updateCommon(dt);
     if (this.state === 'done') return;
     const g = this.game;
-    const night = 1 - Math.min(1, Math.max(0, (Math.sin(((g.hour - 6) / 12) * Math.PI) + 0.1) * 3));
+    const night = 1 - Math.min(1, Math.max(0, (Math.sin((sunAngles(g.hour, g.sun).elev * Math.PI) / 180) + 0.1) * 3)); // (🌅 selon la saison)
     for (const l of this.lights) l.intensity = 40 + night * 260;
     // Le présentateur reste à sa place.
     const pl = g.player;

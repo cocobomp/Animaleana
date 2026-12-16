@@ -9,6 +9,7 @@ import { signTexture, planksTexture, roofTexture, stoneTexture, strawTexture, bu
 import { MeshBatch } from './shapes.js';
 import { STRUCTURES } from '../../sim/construction.js';
 import { salonModel } from './salon.js'; // salon de toilettage (métier Toiletteur)
+import { coopModel } from './coop.js'; // 🐔 le poulailler
 import { sandGeometry, SAND_OFFSET } from './buildings.js'; // sable des carrières au ras du terrain
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -442,6 +443,7 @@ export function buildStructureModel(type, label = '', ground = FLAT, size = null
     case 'arena': return arenaModel(def, label, ground);
     case 'newStable': return stableModel(def, label);
     case 'salon': return salonModel(def, label);
+    case 'coop': return coopModel(def, label, ground);
     case 'ranch': return ranchModel(def, label, ground);
     case 'flowerBed': return flowerBed();
     case 'tree': return tree();

@@ -273,6 +273,7 @@ export function maybeStartEvent(profile, ctx, rng = Math.random) {
   st.lastRoll = hourIdx;
   if (st.active || ctx.clock < START_CLOCK || ctx.clock < st.nextAt) return null;
   if (!ctx.animals.length) return null;
+  if (ctx.night) return null; // 🌅 (tous les événements sont de jour ; la nuit tombe tôt en hiver : src/sim/daylight.js)
   if (rng() >= CHANCE_PER_HOUR) return null;
   const ready = EVENT_TYPES.filter((type) => (st.cooldowns[type] ?? 0) <= ctx.clock && EVENTS[type].can(ctx, false));
   if (!ready.length) return null;

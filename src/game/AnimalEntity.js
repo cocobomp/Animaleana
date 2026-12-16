@@ -11,6 +11,8 @@ import { buildGltfAnimal } from './models/gltfAnimal.js';
 import { emojiTexture } from './textures.js';
 import { enclosure, inside, navTarget } from './nav.js';
 import { buildGear, removeGear } from './gearModels.js';
+import { applyCoatState } from './careLook.js'; // 🪞 même robe qu'au soin
+import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
@@ -25,6 +27,7 @@ import { animateRealSheep } from './models/sheepReal.js'; // mouton réaliste (G
 import { sheepLookOf, sheepStage } from '../sim/sheepLook.js';
 import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GLB) : allures, dressée, traite, chevreau
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
+import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
 
@@ -602,20 +605,8 @@ export class AnimalEntity {
    * sueur après le galop, ou la pluie sans couverture) : le poil fonce par plaques (hSweat).
    */
   coatCare() {
-    const m = this.model?.coatMesh?.material;
-    const u = m?.userData?.horseUniforms;
-    if (!u?.hDirt) return;
-    const g = this.data.needs?.grooming ?? 80;
-    const dirt = this.data.muddy ? Math.max(0.85, (70 - g) / 50) : Math.max(0, Math.min(1, (55 - g) / 45));
-    u.hDirt.value = dirt;
-    if (u.hSweat) u.hSweat.value = Math.min(1, Math.max(this.data.sweat ?? 0, this.rainWet ?? 0)); // (sueur ou pluie)
-    const base = m.userData.rimBase ?? u.hRim.value;
-    u.hRim.value = base * (g >= 85 && !this.data.muddy ? 1.3 : 1 - 0.45 * dirt);
-    // 🧦 (ses chaussettes de boue, mouillées ou sèches : src/sim/legMud.js)
-    if (u.hLegMud) {
-      u.hLegMud.value = this.data.legMud ?? 0;
-      u.hLegWet.value = this.data.legMudWet ?? 0;
-    }
+    // 🪞 (le même état que le double des scènes de soin : src/sim/careLook.js ; sueur ou pluie, 🧦 chaussettes de boue)
+    applyCoatState(this.model, coatStateOf(this.data, this.rainWet ?? 0));
   }
 
   /** Tu l'as appelé, mais il reste là : il lève la tête et te regarde un moment (même de loin). */
@@ -902,6 +893,11 @@ export class AnimalEntity {
     const m = this.updateStatus(ctx);
     const sad = m === 'sad' || m === 'sick';
     const p = this.root.position;
+    // 🪞 Pendant un soin en mini-jeu, il attend à sa place, tourné du même côté (src/game/careLook.js holdEntity).
+    if (this.careHold) {
+      this.speed = 0;
+      return;
+    }
 
     // Le nom n'apparaît que lorsque le joueur est proche.
     const distPlayer = p.distanceTo(ctx.playerPos);
@@ -1002,6 +998,8 @@ export class AnimalEntity {
         this.targetSpeed = 0;
       } else if (d.following && d.species === 'dog') {
         this.followDog(dt, ctx, distPlayer);
+      } else if (d.following && this.leadSlot) {
+        leadStep(this, ctx, dt); // 🐴 mené en main, au licol (src/game/Leading.js)
       } else if (d.following) {
         this.target.copy(ctx.playerPos);
         const far = distPlayer > 7;

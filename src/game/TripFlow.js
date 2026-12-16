@@ -20,6 +20,7 @@ import { canLead } from '../sim/gear.js';
 import { hasTool } from '../sim/tools.js';
 import { canAfford, spend, addStat } from '../sim/profile.js';
 import { hourOf } from '../sim/time.js';
+import { simRules } from '../sim/difficulty.js'; // 🌱/🔥 (en voyage : jamais de mort)
 import {
   planTrip, tickTrip, runToEnd, finishTrip, vehicleFor, placeFor, needsTrailer, nightStopAhead, ridePace, setRideGait,
 } from '../sim/trip.js';
@@ -849,7 +850,7 @@ export class TripFlow {
       if (g.player.mount) g.dismount();
     }
     if (!watch || !animals.length) {
-      this.handleEvents(runToEnd(trip, animals));
+      this.handleEvents(runToEnd(trip, animals, this.simOpts()));
       this.finish();
       return;
     }
@@ -885,6 +886,11 @@ export class TripFlow {
     renderJourney(this.ui, this);
   }
 
+  /** Les règles du mode de jeu pour la simulation du voyage (src/sim/trip.js tickTrip, sleepAtStop). */
+  simOpts() {
+    return { rules: simRules(this.game.profile, this.game.day) };
+  }
+
   handleEvents(list) {
     for (const { a, events } of list ?? []) this.game.handleEvents(a, events);
   }
@@ -897,7 +903,7 @@ export class TripFlow {
     const trip = j.trip;
     if (trip.status === 'moving' && !j.report) {
       // (à cheval : le galop fait avancer le voyage plus vite, le pas moins vite — ridePace)
-      const out = tickTrip(trip, this.animals, dt * (j.trail ? TRAIL_HOURS_PER_SECOND : HOURS_PER_SECOND) * j.speed * ridePace(trip));
+      const out = tickTrip(trip, this.animals, dt * (j.trail ? TRAIL_HOURS_PER_SECOND : HOURS_PER_SECOND) * j.speed * ridePace(trip), this.simOpts());
       this.handleEvents(out.events);
       if (out.gaitChanged === 'tired') {
         const rider = this.animals.find((a) => a.id === trip.riderId);
@@ -960,7 +966,7 @@ export class TripFlow {
       g.rig.update(dt, { look: { dx: 0, dy: 0 }, zoom: 0, keyLook: { x: 0, y: 0 } }, g.player, g.world);
     }
     const hour = hourOf(g.profile.clock + (j ? j.trip.elapsed * 60 : 0));
-    g.world.updateSky(hour, g.weather, focus);
+    g.world.updateSky(hour, g.weather, focus, g.sun);
     g.world.updateClouds(dt);
     g.weather3d.update(dt, g.camera.position);
     g.renderer.render(g.scene, g.camera);

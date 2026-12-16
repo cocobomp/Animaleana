@@ -26,6 +26,10 @@ import { stageLook, growthScale } from '../../sim/animal.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { reducedMotion } from '../../ui/dom.js'; // (moins d'animations : pas de secousse de la caméra)
+import { dressDouble } from '../careLook.js'; // 🪞 la même apparence qu'à la ferme
+
+/** Espèces dont la scène pose elle-même les accessoires (src/game/care/petStage.js). */
+const OWN_ACCESSORIES = new Set(['dog', 'cat', 'rabbit']);
 
 // ---------------------------------------------------------------- logique pure (tests/care3d.test.js)
 
@@ -86,7 +90,7 @@ const AXIS_Y = new THREE.Vector3(0, 1, 0);
  * Un double de l'animal (comme photoDouble des vignettes, mais en pleine finesse) : même espèce, race, robe, âge,
  * taille et équipement que lui. Renvoie { holder, model, gear, scale, dispose }.
  */
-export function buildDouble(a, entity = null, built = null) {
+export function buildDouble(a, entity = null, built = null, { game = null } = {}) {
   const look = stageLook(a);
   // (built : modèle déjà construit, pour les tests sans navigateur)
   const model = built ?? buildGltfAnimal(a.species, look) ?? buildAnimalModel(a.species, look, a.breed);
@@ -110,12 +114,17 @@ export function buildDouble(a, entity = null, built = null) {
   } catch {
     gear = null; // (un équipement qui ne se pose pas : l'animal sans, plutôt qu'aucune scène)
   }
+  // 🪞 Comme à la ferme : robe (saleté, sueur, boue), accessoires, tresses (src/game/careLook.js). Les compagnons ont
+  // leurs accessoires posés par leur scène (src/game/care/petStage.js).
+  const dress = dressDouble({ model }, a, { entity, game, accessories: !OWN_ACCESSORIES.has(a.species) });
   return {
     holder,
     model,
     gear,
     scale,
+    dress,
     dispose() {
+      dress.dispose();
       if (gear) removeGear(gear);
       model.dispose?.();
       disposeModel(model.root);
@@ -128,7 +137,7 @@ function emptyDouble() {
   const root = new THREE.Group();
   const holder = new THREE.Group();
   holder.add(root);
-  return { holder, model: { root, noAnimal: true }, gear: null, scale: 1, dispose() {} };
+  return { holder, model: { root, noAnimal: true }, gear: null, scale: 1, dress: null, dispose() {} };
 }
 
 // ---------------------------------------------------------------- copie figée de la pose (lancer de rayon)
@@ -344,7 +353,7 @@ export class CareStage {
     const t0 = performance.now();
     // (o.noAnimal : pas d'animal — les corvées dans le box vide, l'allée : src/ui/minigames/chores3d.js)
     this.noAnimal = !!o.noAnimal;
-    this.double = this.noAnimal ? emptyDouble() : buildDouble(o.a, o.entity ?? null, o.model ?? null);
+    this.double = this.noAnimal ? emptyDouble() : buildDouble(o.a, o.entity ?? null, o.model ?? null, { game: o.game ?? null });
     this.timing.animal = Math.round(performance.now() - t0);
     this.model = this.double.model;
     this.holder = this.double.holder;
@@ -537,6 +546,11 @@ export class CareStage {
    * de la carte). null : toute la toile. Le centre de l'image glisse au milieu de cette zone (setViewOffset : le
    * doigt et la projection suivent, ils passent par la caméra).
    */
+  /** 🪞 Le pansage nettoie la robe peu à peu (k : 0 → 1), à partir de la saleté qu'il avait à la ferme. */
+  cleanCoat(k) {
+    this.double?.dress?.clean(k);
+  }
+
   setFocus(top, bottom) {
     const f = top === null || top === undefined ? null : { top: Math.max(0, top), bottom: Math.min(this.size.h, bottom) };
     if (f && f.bottom - f.top < 80) return;

@@ -743,6 +743,8 @@ export function pansage3dGame(ctx) {
       follow.update(dt);
       showTool(dt);
       updateCues(dt);
+      // 🪞 (la robe, aussi sale qu'à la ferme au départ, se nettoie avec l'étrille puis la brosse : src/game/careLook.js)
+      sc.cleanCoat?.(Math.min(1, (si + (si < 2 ? value() / MAX : 0)) / 2));
     },
     draw(g) {
       if (!sc.ready) return;

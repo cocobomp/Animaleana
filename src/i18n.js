@@ -20,6 +20,7 @@ import { LUCKY_FR, LUCKY_EN } from './ui/luckyShoesTexts.js'; // 🍀 le fer por
 import { RIDE_CARD_FR, RIDE_CARD_EN } from './ui/rideCardTexts.js'; // 🏇 la carte « Ta balade » (rc_*)
 import { PRAISE_FR, PRAISE_EN } from './ui/praiseTexts.js'; // 🤚 « Bravo ! » / « Rassure-le » en selle (pr_*)
 import { LEGMUD_FR, LEGMUD_EN } from './ui/legMudTexts.js'; // 🧦 ses chaussettes de boue (mg_pansage_legmud*)
+import { LEAD_FR, LEAD_EN } from './ui/leadTexts.js'; // 🐴 chevaux au licol et au pré, poneys miniatures, amazone
 import { PETS3D_FR, PETS3D_EN } from './ui/pets3dTexts.js'; // soins des compagnons en 3D (mg_*3d)
 import { KEYS_FR, KEYS_EN } from './ui/keysTexts.js'; // ⌨️ les touches sur ordinateur (key_*, ks_*, kc_*)
 import { VAULT_FR, VAULT_EN } from './ui/vaultingTexts.js'; // 🤸 la voltige (vt_*)
@@ -28,6 +29,11 @@ import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 par
 import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
+import { RIDING_SCHOOL_FR, RIDING_SCHOOL_EN } from './ui/ridingSchoolTexts.js'; // 🧑‍🏫 cours d'équitation (rs_*), 🎥 vues à cheval (rv_*)
+import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses œufs
+import { FAMILY_FR, FAMILY_EN } from './ui/familyTexts.js'; // 🌳 carnet de famille (fam_*)
+import { OPEN_DAY_FR, OPEN_DAY_EN } from './ui/openDayTexts.js'; // 🎪 portes ouvertes, chiens du refuge (od_*)
+import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / 🔥 Hardcore (diff_*) et 🤝 vendre (sell_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -362,6 +368,20 @@ const fr = {
   qk_found_treat: '🔍 Sa préférée : {what} !',
   qk_found_fear: '🔍 {name} a peur {what}.',
   mem_firstMatchy: 'Votre premier ensemble assorti',
+  news_hens: 'Des poules :',
+  news_hens_d: 'construis un poulailler (🏗️ Construire → Bâtiments). Donne-leur du grain, de l\'eau et de la paille, puis ramasse les œufs tout doucement et vends-les !',
+  news_lead: 'Mener au licol :',
+  news_lead_d: 'sur la fiche de ton cheval, touche « Mener au licol » et emmène-le au pré ou dans son box. Les poneys miniatures ne se montent pas, mais ils adorent les promenades. Et tu peux monter en amazone 👒 !',
+  news_lessons: 'Tu es le prof :',
+  news_lessons_d: 'dans les activités, donne des cours d\'équitation à des enfants. À cheval, le bouton 🎥 change de vue.',
+  news_seasons: 'Les saisons :',
+  news_seasons_d: 'en hiver, la nuit tombe tôt, il gèle le matin et parfois il neige ❄️. En été, les journées sont longues.',
+  news_vet3d: 'Chez le vétérinaire :',
+  news_vet3d_d: 'tu examines le vrai animal dans le cabinet, avec le stéthoscope, le thermomètre et les autres outils.',
+  news_family: 'Sa famille :',
+  news_family_d: 'sur la fiche d\'un animal, touche « 🌳 Sa famille » pour voir ses parents et ses petits. Et dans ton journal, prépare les 🎪 portes ouvertes : des chiens du refuge cherchent une famille !',
+  news_sell: 'Vendre :',
+  news_sell_d: 'sur la fiche d\'un animal, « 🤝 Vendre » : il part chez une famille gentille. Rien ne presse, tu peux toujours dire non.',
   news_money: 'Ta tirelire :',
   news_money_d: 'touche tes pièces 🪙 en haut et choisis un objectif. Un soin réussi avec ★★★ rapporte un « Bravo » de +5 🪙. Chaque jour, 2 défis : fais-les et un coffre surprise 🎁 s\'ouvre !',
   news_wishTap: 'Touche sa bulle :',
@@ -2894,6 +2914,20 @@ const en = {
   qk_found_treat: '🔍 Their favourite: {what}!',
   qk_found_fear: '🔍 {name} is scared of {what}.',
   mem_firstMatchy: 'Your first matching set',
+  news_hens: 'Hens:',
+  news_hens_d: 'build a hen house (🏗️ Build → Buildings). Give them grain, water and straw, then collect the eggs very gently and sell them!',
+  news_lead: 'Lead on the halter:',
+  news_lead_d: 'on your horse\'s card, tap "Lead on the halter" and take them to the field or their stall. Miniature ponies are not for riding, but they love walks. And you can ride side-saddle 👒!',
+  news_lessons: 'You are the teacher:',
+  news_lessons_d: 'in activities, give riding lessons to children. On horseback, the 🎥 button changes the view.',
+  news_seasons: 'Seasons:',
+  news_seasons_d: 'in winter, night falls early, there is frost in the morning and sometimes snow ❄️. In summer, the days are long.',
+  news_vet3d: 'At the vet:',
+  news_vet3d_d: 'you examine the real animal in the clinic, with the stethoscope, the thermometer and the other tools.',
+  news_family: 'Their family:',
+  news_family_d: 'on an animal\'s card, tap "🌳 Family" to see their parents and babies. And in your journal, get ready for the 🎪 open day: shelter dogs are looking for a family!',
+  news_sell: 'Selling:',
+  news_sell_d: 'on an animal\'s card, "🤝 Sell": they go to a kind family. No rush, you can always say no.',
   news_money: 'Your piggy bank:',
   news_money_d: 'tap your coins 🪙 at the top and pick a goal. A care done with ★★★ earns a "Well done" of +5 🪙. Every day, 2 challenges: do them and a surprise chest 🎁 opens!',
   news_wishTap: 'Tap their bubble:',
@@ -4981,6 +5015,8 @@ Object.assign(fr, LUCKY_FR); // 🍀 le fer porte-bonheur du jour (src/sim/lucky
 Object.assign(en, LUCKY_EN);
 Object.assign(fr, RIDE_CARD_FR); // 🏇 la carte « Ta balade » (src/sim/rideLog.js)
 Object.assign(en, RIDE_CARD_EN);
+Object.assign(fr, LEAD_FR); // 🐴 au licol, au pré, amazone (src/sim/leading.js)
+Object.assign(en, LEAD_EN);
 Object.assign(fr, PRAISE_FR); // 🤚 « Bravo ! » / « Rassure-le » en selle (src/sim/praise.js)
 Object.assign(en, PRAISE_EN);
 Object.assign(fr, LEGMUD_FR); // 🧦 ses chaussettes de boue (src/sim/legMud.js)
@@ -5001,6 +5037,16 @@ Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.j
 Object.assign(en, SHELL_EN);
 Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
+Object.assign(fr, RIDING_SCHOOL_FR); // 🧑‍🏫 cours d'équitation, 🎥 vues à cheval
+Object.assign(en, RIDING_SCHOOL_EN);
+Object.assign(fr, HEN_FR); // 🐔 le poulailler et ses œufs (src/sim/hens.js)
+Object.assign(en, HEN_EN);
+Object.assign(fr, FAMILY_FR); // 🌳 carnet de famille (src/sim/pedigree.js)
+Object.assign(en, FAMILY_EN);
+Object.assign(fr, OPEN_DAY_FR); // 🎪 portes ouvertes (src/sim/openDay.js)
+Object.assign(en, OPEN_DAY_EN);
+Object.assign(fr, DIFF_FR); // 🌱 Facile / 🔥 Hardcore, 🤝 vendre un animal
+Object.assign(en, DIFF_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

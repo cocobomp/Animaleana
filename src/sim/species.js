@@ -139,9 +139,13 @@ export const SPECIES = {
         build: { legs: 0.88, mane: 1.6, tail: 1.3, maneN: 1.6 },
         from: { flag: '🇮🇪', fr: 'Irlande', en: 'Ireland' }, temper: ['calm', 'cuddly'],
         pattern: 'patches', colors: [C('Pie noir', 'Piebald', 0x1a1615, 0xf4f1ea, { mane: 0x1a1615 }), C('Pie bai', 'Skewbald', 0x6e3c22, 0xf4f1ea, { mane: 0xeee8dc })] },
-      { id: 'falabella', name: { fr: 'Falabella', en: 'Falabella' }, origin: 'pampa', rarity: 3, scale: 0.5, type: 'mini', build: { legs: 0.95, bone: 0.95 }, priceMul: 1.2,
+      // Poneys miniatures (noRide : trop petits pour porter un enfant ; on les mène, on les panse, on les met au pré).
+      { id: 'falabella', name: { fr: 'Falabella', en: 'Falabella' }, origin: 'pampa', rarity: 3, scale: 0.5, type: 'mini', noRide: true, build: { legs: 0.95, bone: 0.95 }, priceMul: 1.2,
         from: { flag: '🇦🇷', fr: 'Argentine', en: 'Argentina' }, temper: ['cuddly', 'playful'],
         pattern: 'solid', colors: [C('Bai', 'Bay', 0x6a3a20, 0x6a3a20, { mane: 0x150f0b }), C('Noir', 'Black', 0x1b1716, 0x1b1716, { mane: 0x0c0a09 }), C('Pie', 'Pinto', 0x5a3320, 0xf2eee8, { mane: 0x2a1c14, pattern: 'patches' })] },
+      { id: 'mini_shetland', name: { fr: 'Mini-Shetland', en: 'Miniature Shetland' }, origin: 'angleterre', rarity: 2, scale: 0.52, legs: 0.85, fluff: 1.2, type: 'mini', noRide: true, maneStyle: 'thick', priceMul: 0.9,
+        from: { flag: '🇳🇱', fr: 'Pays-Bas (Shetland miniature)', en: 'Netherlands (miniature Shetland)' }, temper: ['cuddly', 'stubborn'],
+        pattern: 'solid', colors: [C('Alezan', 'Chestnut', 0xa45a2c, 0xa45a2c, { mane: 0xe9d6ad }), C('Pie', 'Skewbald', 0x6e3c22, 0xf2eee8, { mane: 0xeee8dc, pattern: 'patches' }), C('Noir', 'Black', 0x1d1816, 0x1d1816, { mane: 0x0c0a09 })] },
     ],
   },
   dog: {

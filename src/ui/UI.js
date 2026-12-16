@@ -7,6 +7,7 @@ import { formatClock } from '../sim/time.js';
 import { WEATHER_EMOJI } from '../sim/places.js';
 import * as panels from './panels.js';
 import { openTackItem } from './tack.js'; // sellerie : fiche d'un objet
+import { openCoop } from './coop.js'; // 🐔 le poulailler
 import { updateCoinChip, celebrate, resetCoins } from './piggy.js'; // 🐷 tirelire : compteur de pièces, objectif, pièces qui volent, mots de fête
 import { openVet } from './vet.js';
 import { openVetSchool } from './vetSchool.js'; // 🎓 école vétérinaire
@@ -16,6 +17,7 @@ import { careKey } from '../sim/wellDone.js'; // ⭐ la prime du travail bien fa
 import { nbsp } from './minigames/frame.js'; // typographie française des messages
 import { showProfiles, showAvatarEditor } from './screens.js';
 import { openBuilding, openAnimalActions } from './actions.js';
+import { isLedInHand } from '../sim/leading.js'; // 🐴 « Tu mènes Tempête »
 import { openHelp } from './help.js';
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
@@ -787,7 +789,8 @@ export class UI {
     // Pendant le chargement du véhicule, les voyageurs sont déjà dans le bandeau « Chargement » (moins de bandeaux sur téléphone).
     const loadingIds = g.tripFlow?.loading?.vehicle ? g.tripFlow.loading.ids : [];
     for (const a of g.animalsHere().filter((x) => x.following && !loadingIds.includes(x.id))) {
-      const label = a.leashed ? t('statusLeash', { name: a.name, g: a.sex }) : t('statusFollowing', { name: a.name, g: a.sex });
+      let label = a.leashed ? t('statusLeash', { name: a.name, g: a.sex }) : t('statusFollowing', { name: a.name, g: a.sex });
+      if (isLedInHand(a)) label = t('lead_status', { name: a.name, g: a.sex }); // 🐴 au licol
       chips.push(chip(`🦮 ${label}`, t('statusStop'), () => { if (a.leashed) g.toggleLeash(a); else g.toggleFollow(a); this.renderStatus(); }));
     }
     if (g.herding.active) {
@@ -886,7 +889,7 @@ export class UI {
       return;
     }
     // Coin de l'écurie ou de la maison (src/game/Interiors.js).
-    if (f.kind === 'spot') {
+    if (f.kind === 'spot' || f.kind === 'coop') { // (🐔 et la porte du poulailler : src/game/HenHouse.js)
       this.actionBtn.replaceChildren(h('span', {}, f.icon), ` ${f.label()}`, h('kbd', {}, 'E'));
       this.actionBtn.hidden = false;
       return;
@@ -928,8 +931,9 @@ export class UI {
       dismount: () => t('dismount'),
       client: () => t('cl_talk', { owner: f.name }), // visiteur (src/game/Clients.js)
       trailVisitor: () => t('tg_talk'), // 🧭 visiteurs (src/game/TrailGuide.js)
+      ridingStudent: () => t('rs_title'), // 🧑‍🏫 un élève (src/game/RidingSchool.js)
     };
-    const emoji = { animal: '🤲', helper: '💬', client: '💬', trailVisitor: '🧭', refuge: '🐾', vet: '🩺', house: '🏠', lodge: '🛏️', jobs: '📋', petshop: '🛒', tackroom: '🏇', pethouse: '🐾', stable: '🐴', paddock: '🌾', kennel: '🐶', hutch: '🐰', pen: '🐑', showground: '🏆', salon: '✂️', dismount: '⬇️' }[f.kind];
+    const emoji = { animal: '🤲', helper: '💬', client: '💬', trailVisitor: '🧭', ridingStudent: '🧑‍🏫', refuge: '🐾', vet: '🩺', house: '🏠', lodge: '🛏️', jobs: '📋', petshop: '🛒', tackroom: '🏇', pethouse: '🐾', stable: '🐴', paddock: '🌾', kennel: '🐶', hutch: '🐰', pen: '🐑', showground: '🏆', salon: '✂️', dismount: '⬇️' }[f.kind];
     this.actionBtn.replaceChildren(h('span', {}, emoji), ` ${labels[f.kind]()}`, h('kbd', {}, 'E'));
     this.actionBtn.hidden = false;
   }
@@ -1541,6 +1545,7 @@ export class UI {
   openTack(opts) { panels.openTack(this, opts); } // sellerie : catalogue (src/ui/tack.js)
   openTackItem(id) { openTackItem(this, id); } // fiche d'un objet de la sellerie
   openShop() { panels.openShop(this); }
+  openCoop() { openCoop(this); } // 🐔 le poulailler (src/ui/coop.js)
   openBuilding(kind) {
     if (kind === 'salon') return this.game?.groomer?.open(); // salon de toilettage (src/ui/groomer.js)
     openBuilding(this, kind);

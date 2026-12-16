@@ -26,6 +26,8 @@ import { Input, MENU_CODES } from './Input.js';
 import { HelperEntity } from './HelperEntity.js';
 import { DogTrainer } from './DogTrainer.js'; // métier éducateur canin : clients, séances, livraison
 import { Herding } from './Herding.js';
+import { Leading } from './Leading.js'; // 🐴 chevaux menés au licol (à pied, à cheval)
+import { HorseRoundup } from './HorseRoundup.js'; // 🐕 le chien rassemble les chevaux
 import { TaskQueue } from './TaskQueue.js';
 import { Interiors, setStableExt } from './Interiors.js'; // écurie et maison où l'on entre, box, corvées
 import { ensureFacilities, stableExt } from '../sim/facilities.js'; // taille de l'écurie
@@ -48,12 +50,18 @@ import {
   namesInUse,
 } from '../sim/animal.js';
 import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } from '../sim/time.js';
+import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
+import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
+import { RideCamera } from './rideCamera.js'; // 🎥
+import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
 import { checkObjectives, objectiveParams } from '../sim/objectives.js';
 import { mainQuest, afterQuestsDone } from '../sim/quests.js'; // l'histoire de la ferme : fin d'un chapitre
 import { loadProfile, spend, earn, canAfford, addStat, isSandbox } from '../sim/profile.js';
+import { isLedInHand } from '../sim/leading.js';
+import { seatStyle } from '../sim/sideSaddle.js';
 import { deviceStore, saveGuarded } from '../sim/saveStore.js'; // sauvegarde qui n'écrase rien en silence
 import { buildingActions, animalActionAllowed } from '../sim/buildings.js';
 import { addHelperXp, tireHelper, restHelper, updateBreak, onBreak, startBreak } from '../sim/helpers.js'; // les aides progressent
@@ -77,10 +85,15 @@ import { Activities } from './Activities.js'; // activités : saut, balade, agil
 import { FreeJumps } from './FreeJumps.js'; // ⤴️ sauter des troncs en balade libre
 import { Halloween } from './Halloween.js'; // 🎃 la fête d'Halloween au poney-club (fin octobre)
 import { LuckyShoes } from './LuckyShoes.js'; // 🍀 le fer porte-bonheur du jour, sur le chemin de balade
+import { OpenDay } from './OpenDay.js'; // 🎪 portes ouvertes : planches, décorations, visiteurs, chiens du refuge
+import { memorialEntry } from '../sim/pedigree.js'; // 🌳 (les Souvenirs gardent la fiche de famille)
+import { isFoster } from '../sim/openDay.js'; // 🏡 chiens du refuge : pas de bébés
 import { inShowground } from '../sim/activities.js'; // (la carrière : du sable)
 import { WARMUP, WARM_FOR, warmSession, workedSession, dismountVerdict } from '../sim/warmup.js'; // 🐢 détente et retour au calme
 import { newRideLog, tickRideLog, rideReport, dayLeft } from '../sim/rideLog.js'; // 🏇 la carte « Ta balade »
 import { showRideCard, closeRideCard } from '../ui/rideCard.js';
+import { simRules } from '../sim/difficulty.js'; // 🌱 Facile / 🔥 Hardcore
+import { vitalEvents, deathAllowed, deathNoted, skipBlocked, emergencyVetFree, emergencyVetDone } from './vitals.js';
 import { remember, anniversaryDue, togetherSince, BOND_MEMORIES, PHOTO_MEMORIES, PHOTO, attachPhoto } from '../sim/memories.js'; // 📸 les souvenirs de ton cheval
 import { collectFact } from '../sim/horseFacts.js'; // 🃏 les cartes « Le savais-tu ? »
 import { quirksOf, discoverQuirk, spookCause, noteFear, QUIRK_BOND, calmFear, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
@@ -88,6 +101,8 @@ import { doPraise, canPraise } from '../sim/praise.js'; // 🤚 « Bravo ! » / 
 import { matchyOf } from '../sim/matchy.js'; // 🎨 tout assorti : tapis, guêtres et bombe
 import { Beauty } from './Beauty.js'; // concours de beauté : préparation visible sur l'animal, présentation au juge
 import { TrailGuide } from './TrailGuide.js'; // 🧭 métier guide de randonnée : visiteurs, balades guidées
+import { RidingSchool } from './RidingSchool.js'; // 🧑‍🏫 cours d'équitation : élèves, cours dans la carrière
+import './TeachSession.js'; // (inscrit la séance « teach » dans SESSION_TYPES)
 import { t, ta, L, getLang, fmtHour } from '../i18n.js'; // (ta : « blessée » plutôt que « malade », src/i18n.js)
 // Vue d'ensemble (d'en haut) et constructions du joueur.
 import { Structures } from './Structures.js';
@@ -108,6 +123,7 @@ import { Arrivals } from './arrivals.js'; // les visiteurs des métiers arrivent
 import { Emitter } from './emitter.js'; // petit système d'événements (on / emit)
 import { audio } from './audio.js'; // sons synthétisés : voix, pas, ambiance, interface
 import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients et leurs animaux
+import { HenHouse } from './HenHouse.js'; // 🐔 le poulailler : ses poules, la ponte, leurs caquètements
 
 // Animaux qu'on range dans la maison des animaux.
 const PET_HOUSED = ['dog', 'cat', 'rabbit'];
@@ -203,6 +219,7 @@ export class Game {
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
     this.rig = new CameraRig(this.camera);
+    this.rideCamera = new RideCamera(this); // 🎥 vues à cheval : derrière, entre les oreilles, de côté
     this.input = new Input(renderer.domElement, document.getElementById('joystick'));
     this.input.onKey = (code) => this.onKey(code);
     this.input.onTap = (x, y) => this.onTap(x, y);
@@ -221,6 +238,8 @@ export class Game {
     this.helpers = new Map();
     this.equipment = [];
     this.herding = new Herding(this);
+    this.leading = new Leading(this);
+    this.horseRoundup = new HorseRoundup(this);
     this.tasks = new TaskQueue(this);
     this.interiors = new Interiors(this);
     this.events = new Events(this);
@@ -230,9 +249,11 @@ export class Game {
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
     this.luckyShoes = new LuckyShoes(this); // 🍀 le fer du jour, puis sur la porte de son box
+    this.openDay = new OpenDay(this); // 🎪 portes ouvertes (src/game/OpenDay.js)
     this.beauty = new Beauty(this); // concours de beauté (game.beauty)
     this.dogTrainer = new DogTrainer(this);
     this.trailGuide = new TrailGuide(this); // 🧭 guide de randonnée
+    this.ridingSchool = new RidingSchool(this); // 🧑‍🏫 cours d'équitation
     this.droppingMeshes = new Map();
     this.timeScale = 1; // 0 = pause
     this.profile = null;
@@ -254,6 +275,7 @@ export class Game {
     this.on('timeFast', () => audio.ui('fast'));
     this.venue = new CompetitionVenue(this); // concours à l'extérieur (site, épreuve, podium)
     this.groomer = new Groomer(this); // salon de toilettage (métier Toiletteur)
+    this.henHouse = new HenHouse(this); // 🐔 le poulailler
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -690,6 +712,7 @@ export class Game {
     this.savedKey = null;
     this.otherCopy = null; // la copie de secours faite pendant cette partie (une seule, mise à jour ensuite)
     this.rig.mode = profile.settings.camera ?? 'third';
+    this.rideCamera.riding = false; // (la vue à cheval de cette partie, dès qu'on monte)
     this.player = this.player ?? new Player(this.scene, this.world, profile.avatar);
     this.player.setAvatar(profile.avatar);
     // Bruit des pas selon le sol (herbe, terre, plancher, pierre…), sabots à cheval.
@@ -775,7 +798,7 @@ export class Game {
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
-    try { this.world.updateSky(this.hour, this.weather, this.player.position); } catch (err) { console.warn('[warmUp] ciel', err); }
+    try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
     warmScene(this.renderer, this.scene, this.camera, {
       onProgress: (part) => cover.set(part),
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
@@ -824,6 +847,9 @@ export class Game {
     this.dogTrainer?.reset(); // éducateur canin : maîtres en visite, promenade-séance
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
+    this.horseRoundup?.stop(false);
+    this.ridingSchool?.clear(); // 🧑‍🏫 (l'élève de cette partie ne reste pas dans la scène)
+    this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     for (const h of this.helpers.values()) h.dispose();
@@ -878,6 +904,11 @@ export class Game {
     return placeSeason(this.profile?.place ?? 'maison', seasonOf(new Date()));
   }
 
+  /** 🌅 Lever et coucher du soleil aujourd'hui, ici (src/sim/daylight.js) : nuit tôt en hiver, tard en été. */
+  get sun() {
+    return sunOfPlace(this.placeDef);
+  }
+
   get isHome() {
     return this.profile.place === this.profile.home;
   }
@@ -902,6 +933,8 @@ export class Game {
     this.activities.abort();
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
+    this.horseRoundup?.stop(false);
+    this.ridingSchool?.clear(); // 🧑‍🏫 (il revient tout seul s'il attend encore, RidingSchool.update)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     this.horseBreath.clear();
@@ -1039,8 +1072,9 @@ export class Game {
   advanceTime(hours, ctx = {}, decayFactor = 1) {
     this.profile.clock += hours * 60;
     const here = this.animalsHere();
+    const rules = simRules(this.profile, this.day);
     for (const a of here) {
-      const events = tickAnimal(a, hours * decayFactor, { ...ctx, weather: this.simWeather(), ...this.socialCtx(a, here), ...this.mudCtx(a, this.entities.get(a.id)) });
+      const events = tickAnimal(a, hours * decayFactor, { ...ctx, weather: this.simWeather(), ...this.socialCtx(a, here), ...this.mudCtx(a, this.entities.get(a.id)), rules, skipped: true });
       a.ageDays += (hours * (1 - decayFactor)) / 24;
       tickProduce(a, hours);
       this.handleEvents(a, events);
@@ -1466,14 +1500,17 @@ export class Game {
   handleEvents(a, events) {
     if (events.includes('sick')) this.ui.toast(t(a.lame?.cause === 'abscess' ? 'gotAbscess' : 'gotSick', { name: a.name, g: a.sex }), 6000);
     if (events.includes('lame')) this.ui.toast(t('gotLame', { name: a.name, g: a.sex }), 7000);
-    if (events.includes('died')) this.animalDied(a);
+    if (events.includes('died') && deathAllowed(this)) this.animalDied(a);
+    else vitalEvents(this, a, events); // 🌱/🔥 alertes, doyen à la retraite, mort en Hardcore (src/game/vitals.js)
   }
 
-  animalDied(a) {
+  /** cause : 'oldAge' (🌈) ou 'neglect' (⭐, en Hardcore seulement). */
+  animalDied(a, cause = 'oldAge') {
     const p = this.profile;
     p.animals = p.animals.filter((x) => x.id !== a.id);
     const y = Math.floor(ageYears(a));
-    p.memorial.push({ name: a.name, g: a.sex, species: a.species, breed: a.breed, years: y, day: this.day });
+    p.memorial.push({ ...memorialEntry(a, this.day, y), cause }); // (avec sa fiche de famille : src/sim/pedigree.js)
+    const farewell = deathNoted(this, a, cause);
     const e = this.entities.get(a.id);
     if (e) {
       if (this.player.mount === e) this.player.dismount();
@@ -1481,7 +1518,7 @@ export class Game {
       this.entities.delete(a.id);
     }
     this.ui.closePanelFor(a.id);
-    this.ui.alert(t('died', { name: a.name, g: a.sex, age: t('years', { n: y }) }));
+    this.ui.alert(farewell ?? t('died', { name: a.name, g: a.sex, age: t('years', { n: y }) }));
   }
 
   // ---------------------------------------------------------------- boucle
@@ -1522,7 +1559,7 @@ export class Game {
     // Vitesse : réglage de la durée d'une journée × boutons pause / ×1 / ×2 / ×4.
     const mps = minutesPerSecond(p.settings.timeSpeed) * this.timeScale;
     p.clock += dt * mps;
-    const night = isNight(p.clock);
+    const night = isNight(p.clock, this.sun);
 
     const ctrl = this.input.poll();
     if (ctrl.look.dx || ctrl.look.dy || ctrl.zoom) this.ui.hideHelp?.();
@@ -1567,6 +1604,7 @@ export class Game {
       for (const h of this.helpers.values()) h.update(wdt, this);
       this.dogTrainer.update(wdt); // maîtres en visite, promenade-séance, démonstration
       this.herding.update(wdt);
+      this.horseRoundup.update(wdt); // 🐕 le chien et les chevaux
       this.tasks?.update();
       this.activities.update(wdt); // après les animaux : l'activité ajuste leur pose (sauts, tours)
       this.freeJumps.update(wdt); // ⤴️ en balade libre, le saut d'un tronc (même pose)
@@ -1595,23 +1633,28 @@ export class Game {
       // (séance à cheval vers des repères — saut, leçon, dressage, balade : la caméra montre ce qui arrive devant)
       const ses = this.activities.session;
       this.rig.course = !!(ses?.mount && this.player.mount === ses.mount);
+      this.rideCamera.update();
       this.rig.update(dt, ctrl, this.player, this.world);
       this.fadeOccluders();
     }
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)
     this.ui.updateLabels(entities.some((e) => e.waitingReal) ? entities.filter((e) => !e.waitingReal) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
+    this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients
+    this.henHouse.update(wdt); // 🐔 les poules, la ponte du matin
+    this.openDay.update(wdt); // 🎪 planches, décorations, visiteurs du jour J
     for (const q of this.equipment) {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
     }
 
-    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position);
+    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position, this.sun);
     this.dayLight = day; // 0 la nuit, 1 le jour (ambiance sonore)
     if (this.mgmt.active) this.mgmt.liftFog(); // vue d'en haut : le brouillard commence plus loin
     this.world.updateClouds(dt);
+    showSeasonGround(this, dt);
     this.player.torch.intensity = (1 - day) * 6;
     const flash = this.weather3d.update(dt, this.camera.position);
     if (flash) this.world.hemi.intensity += flash * 3;
@@ -1628,11 +1671,16 @@ export class Game {
       // Nappe sonore : oiseaux le jour, grillons la nuit, vent, pluie ; assourdie dans un bâtiment.
       audio.ambience({ weather: this.weather, night: (this.dayLight ?? 1) < 0.35, biome: this.placeDef.biome, indoors: !!this.interiors.inside });
       const weather = this.simWeather();
+      updateSeasonGround(this, hours); // ❄️ neige qui tient, givre du matin (src/game/seasonGround.js)
       // En pause, rien ne change (on peut quand même se promener).
       const here = hours > 0 ? this.animalsHere() : [];
       if (hours > 0) this.farmTick(here, hours);
       if (hours > 0) this.checkBirths();
       this.removeDroppingMeshes(dryPuddles(this.profile, this.profile.clock));
+      // 🌱/🔥 les règles du mode, une fois par pas de simulation (src/sim/difficulty.js) ; pendant un soin, un
+      // mini-jeu ou un examen vétérinaire, comme un saut de temps : aucun animal ne s'éteint pendant qu'on le soigne.
+      const rules = simRules(this.profile, this.day);
+      const inCare = !!(this.ui.minigameOpen || this.ui.vxOpen > 0 || this.ui.vxCover);
       for (const a of here) {
         const e = this.entities.get(a.id);
         const before = mood(a);
@@ -1655,6 +1703,8 @@ export class Game {
           : (e ? dirtNear(this.profile, this.profile.place, e.position.x, e.position.z) : 0) + this.interiors.dirtFor(a);
         const events = tickAnimal(a, hours, {
           dirt,
+          rules,
+          skipped: inCare,
           weather: e?.inside ? 'clear' : this.interiors.feltWeather(a, feltWeather(a, weather, this.temperature, this.season)), sleeping: e?.sleeping, ridden: e?.ridden, moving: e && e.speed > 0.3, ...this.socialCtx(a, here),
           freeRide: !!e?.ridden && !this.mgmt.active && this.player.gaitEnabled !== false && !this.player.auto, // (sa sueur : Player.rideStep)
           ...this.mudCtx(a, e), // 🧦
@@ -1716,6 +1766,8 @@ export class Game {
     this.venue.update(dt); // concours à l'extérieur
     this.clients.update(dt); // clients et métiers
     this.trailGuide.update(dt); // 🧭 visiteurs qui demandent une balade
+    this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
+    this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     if (!this.ui.vxCover) this.renderer.render(this.scene, this.camera);
   }
@@ -1810,6 +1862,7 @@ export class Game {
     this.raycaster.setFromCamera(ndc, this.camera);
     if (this.tripFlow.onTap(this.raycaster)) return; // chargement du véhicule de voyage
     if (this.trailGuide.onTap(this.raycaster)) return; // 🧭 des visiteurs : on va leur parler
+    if (this.ridingSchool.onTap(this.raycaster)) return; // 🧑‍🏫 un élève : on va lui parler
     // Une aide : on va la voir et on discute (src/ui/helperChat.js).
     const hitH = this.raycaster.intersectObjects([...this.helpers.values()].map((x) => x.root), true)[0];
     if (hitH) {
@@ -1835,6 +1888,7 @@ export class Game {
       }
     }
     if (this.groomer.onTap(this.raycaster)) return; // un client du salon de toilettage et son animal
+    if (this.openDay.onTap(this.raycaster)) return; // 🎪 une planche abîmée, une décoration à poser
     const poops = [...this.droppingMeshes.values()].filter((m) => m.userData.dropping.kind === 'poop');
     const hitP = this.raycaster.intersectObjects(poops, true)[0];
     if (hitP && !this.player.mount) {
@@ -2102,6 +2156,7 @@ export class Game {
 
   /** Avance jusqu'à une heure précise (aujourd'hui ou demain). Les aides travaillent pendant ce temps. */
   skipTo(hour) {
+    if (skipBlocked(this)) return 0; // 🆘 un animal va très mal (Hardcore)
     const now = this.hour;
     let hours = hour - now;
     if (hours <= 0.05) hours += 24;
@@ -2117,6 +2172,10 @@ export class Game {
   }
 
   skipAhead(force = false) {
+    if (skipBlocked(this)) {
+      this.emit('skip', 0);
+      return 0;
+    }
     const now = this.needsAttention();
     if (now.length && !force) {
       const { a, what } = now[0];
@@ -2410,7 +2469,7 @@ export class Game {
     } else if (this.player.mount) {
       best = { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
         if (e.inside) continue; // rangé dans la maison des animaux
@@ -2500,6 +2559,8 @@ export class Game {
       case 'salon': this.groomer.open(); break; // salon de toilettage
       case 'client': this.clients.talk(); break; // parler au visiteur (src/game/Clients.js)
       case 'trailVisitor': this.trailGuide.talk(); break; // 🧭 parler aux visiteurs (src/game/TrailGuide.js)
+      case 'ridingStudent': openRidingSchool(this.ui); break; // 🧑‍🏫 parler à l'élève (src/ui/ridingSchool.js)
+      case 'coop': f.run(); break; // 🐔 la porte de l'enclos des poules (src/game/HenHouse.js)
       default:
     }
   }
@@ -2507,6 +2568,7 @@ export class Game {
   toggleCamera() {
     // (une activité qui mène la caméra a ses propres vues : 🎥 passe de l'une à l'autre — voltige)
     if (this.activities?.session?.cameraButton?.()) return;
+    if (this.rideCamera?.cycle()) return; // 🎥 en selle : derrière, entre les oreilles, de côté (src/game/rideCamera.js)
     this.rig.mode = this.rig.mode === 'third' ? 'first' : 'third';
     this.profile.settings.camera = this.rig.mode;
   }
@@ -2767,7 +2829,9 @@ export class Game {
       e.emit('✨', 2);
     }
     this.xp('ride');
-    this.ui.toast(t(gear.bareback ? 'ridingBareback' : 'ridingHint', { name: a.name, g: a.sex }));
+    // 👒 sur la selle d'amazone : les deux jambes du même côté (src/sim/sideSaddle.js)
+    const side = seatStyle(a, gear.bareback) === 'side';
+    this.ui.toast(side ? t('ride_sideOn') : t(gear.bareback ? 'ridingBareback' : 'ridingHint', { name: a.name, g: a.sex }));
     return r;
   }
 
@@ -2932,9 +2996,15 @@ export class Game {
     if (!a.following) {
       const lead = canLead(a);
       if (!lead.ok) return this.ui.toast(t('r_needHalter', { name: a.name, g: a.sex }), 5000);
+      const full = this.leading.refusal(a); // 🐴 un cheval en main à pied, deux de plus à cheval
+      if (full) return this.ui.toast(full, 5000);
     }
+    const wasLed = isLedInHand(a);
     a.following = !a.following;
-    this.ui.toast(t(a.following ? 'following' : 'staying', { name: a.name, g: a.sex }));
+    let said = t(a.following ? 'following' : 'staying', { name: a.name, g: a.sex });
+    if (isLedInHand(a)) said = this.leading.takenText(a);
+    else if (wasLed) said = t('lead_off', { name: a.name, g: a.sex });
+    this.ui.toast(said);
     if (a.following) addStat(this.profile, 'walks');
   }
 
@@ -3065,7 +3135,8 @@ export class Game {
 
   adopt(candidate, name, price = adoptionPrice(candidate), from = 'refuge') {
     if (!spend(this.profile, price)) return this.ui.toast(t('r_money'));
-    const a = { ...candidate, name: name?.trim() || candidate.name, location: this.profile.place };
+    // paid : ce qu'il a coûté (0 au refuge : il ne se revendra pas, src/sim/sale.js)
+    const a = { ...candidate, name: name?.trim() || candidate.name, location: this.profile.place, paid: price };
     if (candidate.adoptKey) this.profile.adoptedKeys.push(candidate.adoptKey);
     delete a.adoptKey;
     this.profile.animals.push(a);
@@ -3103,8 +3174,8 @@ export class Game {
   }
 
   breedingPartners(a) {
-    if (a.client) return []; // animal confié : pas de bébés
-    return this.animalsHere().filter((b) => b.id !== a.id && !b.client && b.species === a.species && b.sex !== a.sex);
+    if (a.client || isFoster(a)) return []; // animal confié, chien du refuge : pas de bébés
+    return this.animalsHere().filter((b) => b.id !== a.id && !b.client && !isFoster(b) && b.species === a.species && b.sex !== a.sex);
   }
 
   canBreed(a, b) {
@@ -3157,12 +3228,14 @@ export class Game {
     this.ui.refresh();
   }
 
-  vetCost(atClinic) {
+  /** a : l'animal soigné (🆘 en Hardcore, le vétérinaire d'urgence est gratuit). */
+  vetCost(atClinic, a = null) {
+    if (emergencyVetFree(this.profile, a)) return 0;
     return atClinic ? VET_COST.clinic : VET_COST.home;
   }
 
   vetDone(a, atClinic) {
-    spend(this.profile, this.vetCost(atClinic));
+    spend(this.profile, this.vetCost(atClinic, a));
     const wasSick = !!a.sick;
     if (wasSick) cure(a, this.day);
     else checkup(a, this.day);
@@ -3170,6 +3243,7 @@ export class Game {
     this.xp('vet');
     this.entities.get(a.id)?.emit('💚', 4);
     this.ui.toast(t(wasSick ? 'vetCured' : 'vetCheckupDone', { name: a.name, g: a.sex }));
+    emergencyVetDone(this, a); // 🆘
     this.remember(a, 'firstVet');
     // Le cheval : vaccins et dents contrôlés à chaque visite (carnet de santé).
     if (a.species === 'horse' && noteHealth(a, 'vaccine', this.day) && noteHealth(a, 'teeth', this.day)) {
@@ -3181,6 +3255,7 @@ export class Game {
   sleep() {
     const h = this.hour;
     if (h >= 7 && h < 19) return this.ui.toast(t('why_notTired', { h: fmtHour(19) })); // on dort de 19 h à 7 h
+    if (skipBlocked(this)) return; // 🆘
     const hours = h < 7 ? 7 - h : 31 - h;
     this.advanceTime(hours, { sleeping: true });
     for (const a of this.animalsHere()) a.needs.energy = Math.max(a.needs.energy, 90);
@@ -3192,6 +3267,7 @@ export class Game {
     // 🏡 Les voisins sont à la maison : en voyage, pas de petit boulot (le compteur 🪙 ouvre les boulots partout).
     // jobBlock ne change pas : c'est une garde en plus, avant lui.
     if (!this.isHome) return this.ui.toast(t('job_why_away'), 4000);
+    if (skipBlocked(this)) return; // 🆘 un animal va très mal (Hardcore)
     const why = jobBlock(this.profile, job, this.day, this.hour);
     if (why) return this.ui.toast(t(`job_why_${why}`, { from: fmtHour(JOB_HOURS.from), to: fmtHour(JOB_HOURS.to) }), 4000);
     const p = this.profile;
@@ -3404,14 +3480,15 @@ export class Game {
     // Pendant le voyage on fait des pauses : les besoins baissent moins vite.
     const hours = check.hours;
     if (!done) p.clock += hours * 60;
+    const rules = simRules(p, this.day);
     for (const a of travelers) {
-      const events = done ? [] : tickAnimal(a, hours * 0.25, { moving: true, ridden: mode === 'horse' && a === horse });
+      const events = done ? [] : tickAnimal(a, hours * 0.25, { moving: true, ridden: mode === 'horse' && a === horse, rules, skipped: true });
       if (!done) a.ageDays += (hours * 0.75) / 24;
       a.location = destId;
       a.following = true;
       delete a.pos;
-      if (events.includes('died')) this.animalDied(a);
-      else if (events.includes('sick')) this.ui.toast(t('gotSick', { name: a.name, g: a.sex }), 6000);
+      if (events.includes('died') && deathAllowed(this)) this.animalDied(a);
+      else if (!vitalEvents(this, a, events) && events.includes('sick')) this.ui.toast(t('gotSick', { name: a.name, g: a.sex }), 6000); // (🌱/🔥)
     }
     for (const a of travelers) if (a.species === 'horse') this.remember(a, 'firstTrip'); // 📸 (à cheval, en van…)
     p.place = destId;

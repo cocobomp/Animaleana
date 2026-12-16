@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
+import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS } from './horseHair.js';
 
@@ -5215,6 +5216,12 @@ class RealHorseAnim {
       e.rotateX(n1 * 0.04 * (1 - eb) + this.doze * 0.2 - 0.08 * alert * this.proud - 0.12 * fl + EAR_POSE.back.x * eb + EAR_POSE.fwd.x * ef);
       e.rotateZ(-s * (this.doze * 0.45 + Math.max(0, Math.sin(t * 0.9 + i * 1.7)) * 0.06 + 0.04 * fl + EAR_POSE.back.z * eb + EAR_POSE.fwd.z * ef));
       e.rotateY((s * Math.sin(t * 0.7 + i * 3) * 0.06 + both) * alert * (1 - eb - ef) + s * 0.38 * fl + s * (EAR_POSE.back.y * eb + EAR_POSE.fwd.y * ef));
+      // 👂 (monté : de temps en temps, une oreille pivote vers le cavalier pour l'écouter — vue entre les oreilles)
+      const lis = st.ridden && !photo ? riderListen(t, i, kid) * (1 - eb) : 0;
+      if (lis) {
+        e.rotateY(s * EAR_LISTEN.y * lis);
+        e.rotateX(EAR_LISTEN.x * lis);
+      }
     }
     // Port de queue de la race (arabe, saddlebred, welsh) : couard relevé, crins qui retombent en arc.
     const set = md.build.tailSet ?? 0;
@@ -5486,6 +5493,8 @@ function springLimit(S, target, axis, lo, hi) {
  * tourné vers l'avant et les deux oreilles rapprochées (y et z) — penchées en avant seulement, l'oreille lointaine partait
  * de côté comme une corne.
  */
+/** 👂 Oreille qui écoute le cavalier : pavillon tourné vers l'arrière (y), un peu couchée (x). */
+export const EAR_LISTEN = { y: 0.9, x: -0.25 };
 export const EAR_POSE = { back: { x: -1.2, y: 0.45, z: 0.2 }, fwd: { x: 0.3, y: -0.25, z: -0.18 } };
 
 export function earFlick(t, k = 0) {
@@ -5768,6 +5777,7 @@ export function animateRealHorse(e, dt, sad) {
   st.sleeping = e.sleeping;
   st.sad = sad;
   st.ears = e.earsPose ?? null; // (ses oreilles : src/sim/horseEars.js, AnimalEntity.update)
+  st.ridden = !!e.ridden; // (monté : il écoute son cavalier, src/sim/rideViews.js riderListen)
   st.near = (e.distPlayer ?? 99) < 9;
   st.graze = e.grazeAmt;
   st.feeder = e.feedAmt;

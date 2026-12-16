@@ -93,6 +93,8 @@ import { ManagementView } from './ManagementView.js';
 import { openStructure } from '../ui/construction.js';
 import { runMenuKey } from '../ui/controls.js'; // ⌨️ J le journal, P la pause, H les touches, Échap le menu
 import { isDesk } from '../ui/dom.js';
+import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépare… » pendant warmUp
+import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
 import { applyCoreLayout } from './coreLayout.js';
 import { TripFlow } from './TripFlow.js'; // voyages réalistes (véhicule, trajet, pauses)
@@ -123,6 +125,9 @@ const CARE_EMOJI = {
 const careEmoji = (action, a) => (action === 'feed' && a.species === 'horse' ? '🌾' : CARE_EMOJI[action] ?? '❤️');
 // (ce qu'il a pris seul à une mangeoire, un abreuvoir, une brosse : la faim d'un cheval, 🌾)
 const USE_EMOJI = { hunger: '🍖', thirst: '💧', grooming: '✨' };
+// Hors partie (écran des profils, avatar) : la ferme derrière est presque immobile, une image tous les 0,1 s suffit
+// (batterie, chaleur du téléphone).
+const IDLE_FRAME_S = 0.1;
 
 export const JOBS = [
   { id: 'walk', pay: 25, hours: 1 },
@@ -731,6 +736,7 @@ export class Game {
     this.loadPlace(profile.place);
     this.running = true;
     this.clock.getDelta();
+    this.warmUp?.(profile);
     this.ui.onStart(this);
     // Pendant le tutoriel guidé, c'est le guide qui explique quoi faire.
     if (profile.animals.length === 0 && profile.tutorial?.done !== false) this.ui.toast(t('welcome', { name: profile.name }), 7000);
@@ -743,6 +749,29 @@ export class Game {
     };
     setTimeout(welcome, 2500);
     this.emit('start', profile);
+  }
+
+  /**
+   * ⏳ Avant la première image de la partie : shaders compilés sans bloquer, textures et géométries envoyées à la
+   * carte graphique par petits lots (src/game/farmWarmup.js), derrière « La ferme se prépare… » et sa barre. Sans cela, la
+   * première image figeait l'écran 1,7 s (bien plus sur un téléphone). Pendant ce temps, frame() ne fait rien (ni temps
+   * de jeu ni image) ; une partie quittée entre-temps arrête la préparation.
+   */
+  warmUp(profile) {
+    if (!canWarm(this.renderer)) return;
+    const cover = openWarmCover();
+    const token = {};
+    this.warming = token;
+    const done = () => {
+      cover.close();
+      if (this.warming !== token) return;
+      this.warming = null;
+      this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
+    };
+    warmScene(this.renderer, this.scene, this.camera, {
+      onProgress: (part) => cover.set(part),
+      isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
+    }).finally(done);
   }
 
   /**
@@ -792,6 +821,7 @@ export class Game {
     for (const h of this.helpers.values()) h.dispose();
     this.helpers.clear();
     this.running = false;
+    this.warming = null; // (une préparation en cours s'arrête : warmUp)
     this.profile = null;
     // Prévenu seulement maintenant : la partie est vraiment arrêtée (la synchro du retour au menu ne doit plus
     // pouvoir sauvegarder un voyage à moitié fait, ni voir la partie comme ouverte).
@@ -1452,9 +1482,14 @@ export class Game {
     const dt = Math.min(0.1, this.clock.getDelta());
     horseView.frame++; // (une image : les chevaux dessinés à la précédente sont vus pour tous ses pas)
     if (!this.running) {
+      this.idleAcc = (this.idleAcc ?? IDLE_FRAME_S) + dt;
+      if (this.idleAcc < IDLE_FRAME_S) return;
+      this.idleAcc = 0;
       this.renderer.render(this.scene, this.camera);
       return;
     }
+    // ⏳ La ferme se prépare (warmUp) : ni temps de jeu ni image, le voile « La ferme se prépare… » est devant.
+    if (this.warming) return;
     // Premières secondes de jeu en qualité basse : trop lentes avec l'anticrénelage, on redescend.
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).

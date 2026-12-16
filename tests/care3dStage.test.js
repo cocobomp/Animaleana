@@ -2,7 +2,7 @@
 // cheval réaliste (GLB chargé dans node), son box, la caméra, le doigt et la projection. On y vérifie ce qui ne se
 // voit qu'avec le modèle : chaque pied levé reste dans l'image au cure-pied, le pansage complet (les gestes sur les
 // taches, les pieds, les nœuds), le décor d'un poulain, le retour du contexte WebGL, la libération.
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import * as THREE from 'three';
 import { fakeCtx as fakeCtxOf, fakeDocument } from './fixtures/careCtx.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
@@ -286,8 +286,8 @@ describe('le contexte WebGL perdu, puis rendu', () => {
     expect(sc.lost).toBe(false);
     expect(sc.ready).toBe(false); // (elle se prépare à nouveau, le cadre montre l'emoji)
     expect(restoredDecor).toBe(1);
-    await new Promise((ok) => setTimeout(ok, 200));
-    expect(sc.ready).toBe(true);
+    // (la préparation attend quelques images : sur une machine chargée, plus de 200 ms ; on attend qu'elle finisse)
+    await vi.waitFor(() => expect(sc.ready).toBe(true), { timeout: 5000, interval: 20 });
     shared.dispose();
     expect(stale).toBe(0); // (l'écouteur de l'ancien contexte n'est plus là)
     sc.render();

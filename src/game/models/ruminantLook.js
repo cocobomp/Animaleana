@@ -71,7 +71,9 @@ float ruWet = 0.0;
 float ruHorn = 0.0;
 float ruHoof = 0.0;
 float ruBare = 0.0;
-float ruGloss = 0.0;`;
+float ruGloss = 0.0;
+vec3 ruWrapAcc = vec3(0.0);
+vec3 ruBackAcc = vec3(0.0);`;
 
 // Albédo des robes très claires ramené dans le vrai (laine, poil blanc : 0,7 à 0,8 au plus, pas 0,9) : au soleil de
 // midi, le blanc saturait à l'écran et la laine perdait tout son relief.
@@ -107,13 +109,9 @@ const FRAG_LIGHT = /* glsl */ `
   reflectedLight.directDiffuse *= mix(1.0, vRuAO.x, 0.45 * ruLook.z);
   vec3 ruV = normalize(vViewPosition);
   float ruFur = ruFurK;
-#if NUM_DIR_LIGHTS > 0
-  vec3 ruL = directionalLights[0].direction;
-  float ruNL = dot(normal, ruL);
-  // Lumière enveloppante : le terminateur s'adoucit (poil, laine), sans éclaircir le côté au soleil.
-  float ruWrap = clamp((ruNL + ruLook.y) / (1.0 + ruLook.y), 0.0, 1.0) - clamp(ruNL, 0.0, 1.0);
-  reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * ruWrap * 0.5 * ruFur * ruAo;
-#endif
+  // Lumière enveloppante (cumulée lampe par lampe, ombres portées comprises : RU_DIRECT) : le terminateur s'adoucit
+  // (poil, laine), sans éclaircir le côté au soleil.
+  reflectedLight.directDiffuse += ruWrapAcc * BRDF_Lambert(diffuseColor.rgb) * ruFur * ruAo;
   // Liseré de bord teinté par la robe : ciel sur le dos et les flancs, soleil en contre-jour.
   float ruF = pow(1.0 - clamp(dot(normal, ruV), 0.0, 1.0), 3.0);
   float ruMax = max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.03));
@@ -124,12 +122,26 @@ const FRAG_LIGHT = /* glsl */ `
 #if NUM_HEMI_LIGHTS > 0
   ruRimL = ruSky * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
 #endif
-#if NUM_DIR_LIGHTS > 0
-  float ruBack = clamp(dot(ruL, -ruV), 0.0, 1.0);
-  ruRimL += directionalLights[0].color * clamp(ruNL * 0.6 + 0.4, 0.0, 1.0) * (0.05 + 0.3 * ruBack * ruBack);
-#endif
+  ruRimL += ruBackAcc;
   reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * ruLook.x * mix(0.6, 1.0, vRuAO.y);
 }`;
+
+// Après chaque lampe directe (directLight : couleur déjà atténuée par son ombre portée) : part enveloppante en plus du
+// N·L de three.js, et lumière de contre-jour du liseré.
+const RU_DIRECT = /* glsl */ `
+{
+  float ruNL = dot(geometryNormal, directLight.direction);
+  ruWrapAcc += directLight.color * (clamp((ruNL + ruLook.y) / (1.0 + ruLook.y), 0.0, 1.0) - clamp(ruNL, 0.0, 1.0));
+  float ruBack = clamp(dot(directLight.direction, -geometryViewDir), 0.0, 1.0);
+  ruBackAcc += directLight.color * clamp(ruNL * 0.6 + 0.4, 0.0, 1.0) * (0.05 + 0.3 * ruBack * ruBack);
+}`;
+
+const RE_DIRECT_CALL = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+
+/** lights_fragment_begin de three.js, RU_DIRECT après chaque lampe directe. */
+function lightsBegin() {
+  return THREE.ShaderChunk.lights_fragment_begin.split(RE_DIRECT_CALL).join(`${RE_DIRECT_CALL}\n${RU_DIRECT}`);
+}
 
 /**
  * Ajoute le modelé au shader d'une matière de robe (onBeforeCompile, après les remplacements de l'espèce : son
@@ -144,5 +156,6 @@ export function addRuminantLook(sh, uniforms) {
     .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
     .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${FRAG_ALBEDO}`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+    .replace('#include <lights_fragment_begin>', lightsBegin())
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAG_LIGHT}`);
 }

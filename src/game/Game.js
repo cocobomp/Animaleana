@@ -831,6 +831,7 @@ export class Game {
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
+    this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     for (const h of this.helpers.values()) h.dispose();

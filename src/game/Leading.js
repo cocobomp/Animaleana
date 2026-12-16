@@ -67,7 +67,8 @@ export class Leading {
     for (const a of g.profile?.animals ?? []) {
       if (!isLedInHand(a) || a.location !== g.profile.place) continue;
       const e = g.entities.get(a.id);
-      if (e && !e.ridden && !e.inside && g.player.mount !== e) out.push(e);
+      // (pas celui qu'on fait monter dans le van : Vehicle.js le mène lui-même, avec sa corde)
+      if (e && !e.ridden && !e.inside && !e.scripted && g.player.mount !== e) out.push(e);
     }
     return out;
   }

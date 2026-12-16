@@ -97,6 +97,27 @@ function sunlightColor(out, elev, hour) {
 // Demi-largeur de la zone d'ombre autour du joueur (mètres) : plus elle est petite, plus les ombres sont fines.
 const SHADOW_HALF = 30;
 
+/**
+ * Un PMREMGenerator qui recalcule l'éclairage du ciel dans la cible de la fois précédente (pmrem.reuse) quand elle a
+ * la bonne taille, au lieu d'en allouer une neuve à chaque changement de soleil ou de météo (allocations répétées
+ * dans la mémoire graphique, à-coups). three r180 n'offre pas cette option à fromScene : on intercepte l'allocation
+ * de sa cible (méthode interne ; absente dans une autre version de three, rien ne change).
+ */
+export function reusingPmrem(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.reuse = null;
+  const allocate = pmrem._allocateTargets;
+  if (typeof allocate !== 'function') return pmrem;
+  pmrem._allocateTargets = function allocateOrReuse() {
+    const rt = allocate.call(this);
+    const keep = this.reuse;
+    if (!keep || keep.width !== rt.width || keep.height !== rt.height) return rt;
+    rt.dispose(); // (jamais envoyée à la carte graphique : rien à libérer là-bas)
+    return keep;
+  };
+  return pmrem;
+}
+
 export class World {
   constructor(scene, quality) {
     this.scene = scene;
@@ -205,7 +226,7 @@ gl_FragColor = vec4( retColor, 1.0 );`);
   /** Donne au monde l'accès au moteur de rendu (pour l'éclairage par le ciel). */
   setRenderer(renderer) {
     this.renderer = renderer;
-    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.pmrem = reusingPmrem(renderer);
     this.stars.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
     this.scene.userData.pixelRatio = renderer.getPixelRatio();
   }
@@ -221,7 +242,11 @@ gl_FragColor = vec4( retColor, 1.0 );`);
     this.envKey = key;
     this.envTime = now;
     this.envGround.material.color.copy(groundColor).multiplyScalar(0.12 + 0.5 * day);
+    // (même taille qu'avant : la même cible, recalculée sur place ; sinon une neuve, et l'ancienne est libérée)
+    this.pmrem.reuse = this.envTarget;
     const rt = this.pmrem.fromScene(this.envScene, 0, 1, 1000, { size: high ? 128 : 64 });
+    this.pmrem.reuse = null;
+    if (rt === this.envTarget) return;
     this.scene.environment = rt.texture;
     if (this.envTarget) this.envTarget.dispose();
     this.envTarget = rt;

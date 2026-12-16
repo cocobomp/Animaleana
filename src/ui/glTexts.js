@@ -22,6 +22,8 @@ export const GL_FR = {
   // La 3D s'est arrêtée pendant le jeu
   gl_wait: 'Un instant…',
   gl_waitSub: 'La ferme se redessine.',
+  // La ferme se prépare avant sa première image (src/ui/warmCover.js)
+  gl_warm: 'La ferme se prépare…',
   gl_lostTitle: 'La 3D s\'est endormie.',
   gl_lostKid: 'Appuie sur « Réessayer » pour revenir à la ferme.',
   gl_lostWhy: 'La 3D du jeu s\'est arrêtée deux fois de suite sur cet appareil (mémoire pleine ou carte graphique réinitialisée).',
@@ -47,6 +49,8 @@ export const GL_EN = {
   // The 3D stopped during the game
   gl_wait: 'Just a moment…',
   gl_waitSub: 'The farm is drawing itself again.',
+  // The farm gets ready before its first picture (src/ui/warmCover.js)
+  gl_warm: 'Getting the farm ready…',
   gl_lostTitle: 'The 3D fell asleep.',
   gl_lostKid: 'Tap "Try again" to go back to the farm.',
   gl_lostWhy: 'The game\'s 3D stopped twice in a row on this device (memory full or graphics reset).',

@@ -31,7 +31,7 @@ const RULES = {
     { id: 'outHorses', icon: '🌿', when: (c) => need(c.count.horse) ?? dayOnly(c, 6, 19) },
     { id: 'hayHorses', icon: '🌾', when: (c) => need(c.count.horse) },
     { id: 'waterHorses', icon: '💧', when: (c) => need(c.count.horse) },
-    { id: 'brushHorses', icon: '🪮', when: (c) => need(c.count.horse) ?? sleeping(c, 6, 21) },
+    { id: 'brushHorses', icon: '🧽', when: (c) => need(c.count.horse) ?? sleeping(c, 6, 21) },
     { id: 'cleanStalls', icon: '🧹', when: (c) => (c.count.horse || c.count.paddockDroppings ? null : { reason: 'noAnimals' }) ?? sleeping(c, 6, 21) },
     { id: 'tack', icon: '🏇', when: () => null },
     { id: 'actvOpen', icon: '🏆', when: () => null }, // activités et concours
@@ -175,7 +175,7 @@ const CON_END = [
 ];
 const CON_CLEAN = { id: 'conClean', icon: '🧹', when: (c) => (c.count.droppings > 0 ? null : { reason: 'alreadyClean' }) };
 const CON_HOME = { id: 'conCallHome', icon: '🏠', when: hasResidents };
-const CON_FIELD = [...CON_CARE, { id: 'conBrush', icon: '🪮', when: (c) => hasResidents(c) ?? sleeping(c, 6, 21) }, CON_CLEAN, CON_HOME, ...CON_END];
+const CON_FIELD = [...CON_CARE, { id: 'conBrush', icon: '🧽', when: (c) => hasResidents(c) ?? sleeping(c, 6, 21) }, CON_CLEAN, CON_HOME, ...CON_END];
 Object.assign(RULES, {
   con_home: [...CON_CARE, { id: 'conPet', icon: '🤚', when: hasResidents }, CON_HOME, ...CON_END],
   con_enclosure: CON_FIELD,

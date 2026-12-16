@@ -1,4 +1,4 @@
-// 🫧 Toucher la bulle de ton cheval (src/ui/UI.js : wishHit, tapWish, doWish ; src/game/Game.js : interact) : tu vas
+// 🧼 Toucher la bulle de ton cheval (src/ui/UI.js : wishHit, tapWish, doWish ; src/game/Game.js : interact) : tu vas
 // vers lui et tu fais ce qu'il demande. Le bouton vert près de lui le dit (« 🌾 Pomme a faim ») et E le fait aussi.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as THREE from 'three';
@@ -118,7 +118,7 @@ function fakeUi(a, w, { paused = false } = {}) {
 }
 
 describe('ce qu\'il demande, en un geste (UI.doWish)', () => {
-  it('🌾 💧 🪮 ❤️ : le soin et son mini-jeu', () => {
+  it('🌾 💧 🧽 ❤️ : le soin et son mini-jeu', () => {
     for (const [id, act] of [['hay', 'feed'], ['water', 'water'], ['brush', 'brush'], ['pet', 'pet']]) {
       const { ui, calls } = fakeUi(horse(), wish(id));
       ui.doWish(ui.game.entities.values().next().value.data);

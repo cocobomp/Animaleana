@@ -36,7 +36,7 @@ import { openDogTrainerPanel } from './dogTrainer.js'; // métier éducateur can
 import { openCareers, careerChips } from './careers.js'; // 💼 métiers
 import { openTrailCarnet } from './trailGuide.js'; // 🧭 guide de randonnée
 import { BUBBLE_PX } from '../game/wishBubble.js'; // (la bulle « il te demande » pend sous le nom)
-import { WISH, WISH_ACTION } from '../sim/horseWish.js'; // 🫧 toucher sa bulle fait ce qu'il demande
+import { WISH, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 toucher sa bulle fait ce qu'il demande
 import { KeyStrip, keycaps, relabelKeycaps, openKeysCard, modalMenuKey, maybeKeysCard } from './controls.js'; // ⌨️ bandeau et carte des touches
 import { keyLabel, controlsHelp, loadKeyLayout, onKeyLayout } from './keys.js'; // (la lettre écrite sur la touche)
 import { isTextEntry } from '../game/Input.js';
@@ -49,10 +49,10 @@ export const LEVEL_UP_DELAY = 1200;
 // Ce qui peut prendre le focus au clavier (boutons, liens, champs).
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export const NEED_ICON = { hunger: '🍖', thirst: '💧', hygiene: '🫧', energy: '⚡', exercise: '🏃', affection: '❤️', grooming: '🪮' };
+export const NEED_ICON = { hunger: '🍖', thirst: '💧', hygiene: '🧼', energy: '⚡', exercise: '🏃', affection: '❤️', grooming: '🧽' };
 /** L'icône d'un besoin pour cet animal : la faim d'un cheval, c'est 🌾 (le foin, comme son bouton Nourrir et sa bulle). */
 export const needIcon = (n, a) => (n === 'hunger' && a?.species === 'horse' ? '🌾' : NEED_ICON[n]);
-// 🫧 Le bouton vert d'un vœu de sa routine (src/sim/horseWish.js, wish.task) ; la faim et la soif gardent « a faim ».
+// 🧼 Le bouton vert d'un vœu de sa routine (src/sim/horseWish.js, wish.task) ; la faim et la soif gardent « a faim ».
 const WISH_BTN_TASK = { feedAm: 'wish_btn_feedAm', feedPm: 'wish_btn_feedPm', water: 'wish_btn_dayWater' };
 
 /**
@@ -123,7 +123,7 @@ export class UI {
     this.t = t;
     this.labels = h('div', { id: 'labels' });
     this.labelEls = new Map();
-    this.wishEls = new Map(); // (🫧 sa bulle, qu'on touche : updateLabels)
+    this.wishEls = new Map(); // (🧼 sa bulle, qu'on touche : updateLabels)
     // À cheval, en balade libre : les allures (arrêt, pas, trot, galop). Les boutons sont créés une fois (seule leur
     // classe change : pas de bouton remplacé sous le doigt) ; leurs textes suivent la langue (updateGaitPad).
     this.gaitBtns = {};
@@ -661,7 +661,7 @@ export class UI {
   }
 
   /**
-   * 🫧 Sa bulle « il te demande » se touche : un bouton transparent posé dessus (elle pend BUBBLE_PX sous le point
+   * 🧼 Sa bulle « il te demande » se touche : un bouton transparent posé dessus (elle pend BUBBLE_PX sous le point
    * d'accroche de son nom, it.y : AnimalEntity.updateStatus). Créé la première fois qu'elle se montre. on : visible.
    */
   wishHit(it, on) {
@@ -694,7 +694,7 @@ export class UI {
   }
 
   /**
-   * 🫧 Ce qu'il te demande (sa bulle touchée, ou E près de lui) : le soin et son mini-jeu (🌾 💧 🪮 ❤️), monter (sellé
+   * 🧼 Ce qu'il te demande (sa bulle touchée, ou E près de lui) : le soin et son mini-jeu (🌾 💧 🧽 ❤️), monter (sellé
    * d'abord s'il le faut, comme « Seller et monter » de son menu), ou 🧰 desseller. Plus rien (il a bu seul en
    * chemin…) : son menu.
    */
@@ -894,7 +894,7 @@ export class UI {
       this.actionBtn.hidden = false;
       return;
     }
-    // 🫧 Ce qu'il te demande : « 🌾 Pomme a faim » ; E ou un toucher le fait (Game.interact → doWish).
+    // 🧼 Ce qu'il te demande : « 🌾 Pomme a faim » ; E ou un toucher le fait (Game.interact → doWish).
     const wish = f.kind === 'animal' ? f.entity.wish : null;
     if (wish) {
       const a = f.entity.data;

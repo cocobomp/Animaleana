@@ -9,7 +9,7 @@
 //
 // Règle « juste ce qu'il faut » (score.js) à chaque étape ; ✅ passe à la suivante. La note finale est la moyenne,
 // et le message de fin parle de l'étape la moins bien faite. On glisse le tapis et la selle avec le doigt (ou la
-// souris) ; la sangle se serre en gardant le doigt sur le bouton 🪢 (ou sur le ventre du cheval, ou Espace).
+// souris) ; la sangle se serre en gardant le doigt sur le bouton ✊ (ou sur le ventre du cheval, ou Espace).
 
 import { drawAnimal, animalShape, fitAnimal, rrect, ellipse, circle, label, clamp, lerp, dist } from './draw.js';
 import { groomBackground, justRule } from './grooming.js';
@@ -110,7 +110,7 @@ export function sellerGame(ctx) {
     rule = justRule(ctx, { lo: z.lo, hi: z.hi, max: z.max, slack: st === 'girth' ? 0.2 : 0.12 });
     if (st === 'girth' && !holdBtn) {
       // (ajouté à côté de ✅, rien n'est remplacé sous le doigt)
-      holdBtn = ctx.button(`🪢 ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => release() });
+      holdBtn = ctx.button(`✊ ${t('mg_seller_tighten')}`, { cls: 'primary', hold: true, onDown: () => { tightening = true; }, onUp: () => release() });
     }
     ctx.hint(t(`mg_seller_${st}_hint`, { name }));
     ctx.progress(value() / z.max);

@@ -15,8 +15,10 @@ import { APP } from './native/platform.js'; // 📱 l'appli des stores (Capacito
 import { restoreSaves } from './native/saveFiles.js';
 import { startShell } from './native/shell.js';
 import { showNoWebGL } from './ui/noWebGL.js';
+import { watchEmojiFallback } from './ui/emojiFallback.js'; // 🪙 → 💰 là où la pièce n'existe pas (Android 7 à 10)
 
 setLang(getLang());
+watchEmojiFallback(document.body);
 // 📱 Dans l'appli des stores : pas de sélection de texte ni de menu d'appui long (src/ui/parents.css).
 if (APP.native) document.documentElement.classList.add('app-native');
 

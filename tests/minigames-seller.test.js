@@ -80,7 +80,7 @@ const next = (game, ctx) => {
   press(ctx);
   tick(game, ctx, 1.2);
 };
-/** Serrer la sangle en gardant le doigt sur 🪢 pendant s secondes. */
+/** Serrer la sangle en gardant le doigt sur ✊ pendant s secondes. */
 const tighten = (game, ctx, s) => {
   holdBtn(ctx).opts.onDown();
   tick(game, ctx, s);

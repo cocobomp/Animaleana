@@ -4,6 +4,7 @@
 import { catTraits } from '../../sim/catBreeds.js'; // chats : poil long, masque colourpoint, gants blancs…
 import { horseBreedOf, horseBuild, foalBuild, horseCoatTraits, horseSocks, horseFaceMark } from '../../sim/horseLook.js'; // cheval vu de dessus
 import { lifeStage } from '../../sim/animal.js';
+import { fixEmoji } from '../emojiFallback.js'; // 🪙 → 💰 sur les vieux Android (carré vide sinon)
 
 export const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 export const TEXT_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -76,12 +77,13 @@ export function emoji(g, ch, x, y, size, rot = 0, alpha = 1) {
   g.font = `${size}px ${EMOJI_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(ch, 0, 0);
+  g.fillText(fixEmoji(ch), 0, 0);
   g.restore();
 }
 
 /** Texte arrondi bien lisible (contour blanc). */
 export function label(g, text, x, y, size = 18, color = '#23302a', align = 'center') {
+  text = fixEmoji(text);
   g.save();
   g.font = `800 ${size}px ${TEXT_FONT}`;
   g.textAlign = align;

@@ -116,7 +116,7 @@ const MENU_KEYS = new Set(MENU_CODES); // (J, P, H, Échap : Game.onKey)
 export const HORSE_GRACE_MS = 8000;
 
 const CARE_EMOJI = {
-  feed: '🍖', water: '💧', brush: '✨', wash: '🫧', clean: '🧹', nails: '✂️', shoe: '🔨',
+  feed: '🍖', water: '💧', brush: '✨', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨',
   pet: '❤️', treat: '🍪', play: '⚽', lunge: '⭐', liberty: '💛',
 };
 /** L'emoji qui monte après un soin : 🌾 le foin d'un cheval (comme son bouton Nourrir), 🍖 pour les autres. */
@@ -2265,7 +2265,7 @@ export class Game {
    */
   planAutoTasks(max, keys = new Set()) {
     if (max <= 0) return [];
-    const ICON = { feed: '🍖', water: '💧', brush: '🪮', clean: '🧹', pet: '🤚', play: '⚽' };
+    const ICON = { feed: '🍖', water: '💧', brush: '🧽', clean: '🧹', pet: '🤚', play: '⚽' };
     const NEED_ACTION = { hunger: 'feed', thirst: 'water', grooming: 'brush', hygiene: 'clean', affection: 'pet', exercise: 'play' };
     const out = [];
     for (const a of this.animalsHere()) {
@@ -2395,7 +2395,7 @@ export class Game {
         }
       }
     }
-    const key = best ? `${best.kind}-${best.entity?.data.id ?? best.id ?? best.key ?? ''}-${best.entity?.wish?.task ?? ''}` : ''; // (🫧 le bouton suit sa bulle, et sa tâche : le foin du matin, puis « a faim »)
+    const key = best ? `${best.kind}-${best.entity?.data.id ?? best.id ?? best.key ?? ''}-${best.entity?.wish?.task ?? ''}` : ''; // (🧼 le bouton suit sa bulle, et sa tâche : le foin du matin, puis « a faim »)
     if (key !== this.focusKey) {
       this.focusKey = key;
       this.focus = best;
@@ -2431,7 +2431,7 @@ export class Game {
     const f = this.focus;
     if (!f) return;
     switch (f.kind) {
-      case 'animal': f.entity.wish ? this.ui.doWish(f.entity.data) : this.ui.openAnimalActions(f.entity.data); break; // (🫧 ce qu'il demande)
+      case 'animal': f.entity.wish ? this.ui.doWish(f.entity.data) : this.ui.openAnimalActions(f.entity.data); break; // (🧼 ce qu'il demande)
       case 'helper': this.ui.openHelper(f.helper.data); break;
       case 'refuge':
       case 'petshop':

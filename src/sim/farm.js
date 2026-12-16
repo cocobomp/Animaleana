@@ -26,7 +26,7 @@ export const EQUIPMENT = {
   paddockTrough: { emoji: '💧', price: 90, serves: ['horse'], need: 'thirst', amount: 55, stock: null, slot: [-20, 17] },
   penFeeder: { emoji: '🌾', price: 150, serves: LIVESTOCK, need: 'hunger', amount: 45, stock: 40, refill: 35, slot: [20, 41] },
   penTrough: { emoji: '💧', price: 90, serves: LIVESTOCK, need: 'thirst', amount: 55, stock: null, slot: [8, 41] },
-  cowBrush: { emoji: '🪮', price: 200, serves: ['cow', 'horse', 'goat', 'sheep'], need: 'grooming', amount: 35, stock: null, slot: [9, 31] },
+  cowBrush: { emoji: '🧽', price: 200, serves: ['cow', 'horse', 'goat', 'sheep'], need: 'grooming', amount: 35, stock: null, slot: [9, 31] },
 };
 
 // Ce que fait chaque aide, son salaire par jour de jeu, et son point de départ.

@@ -29,7 +29,7 @@ import {
 import { hintText, blockText, shortBlockText, feedIcon } from './quests.js';
 import { NoticeQueue } from './questNotices.js'; // les petits mots du guide, qui attendent qu'aucune fenêtre ne soit ouverte
 import { ringSpot } from './ringSpot.js'; // où poser le cercle et le doigt
-import { WISH_ACTION } from '../sim/horseWish.js'; // 🫧 (le bouton vert fait ce que sa bulle demande)
+import { WISH_ACTION } from '../sim/horseWish.js'; // 🧼 (le bouton vert fait ce que sa bulle demande)
 import { rideCardShown } from './rideCard.js'; // 🏇 (descendu : la carte « Ta balade » d'abord, le petit mot après)
 import { keyLabel, moveKeys } from './keys.js'; // ⌨️ (« utilise les touches Z Q S D » : les lettres de ce clavier)
 import { keycaps } from './controls.js';
@@ -536,7 +536,7 @@ export class Tutorial {
     if (ui.panel) return { el: this.closeBtn(), why: 'close', world: e, key: `a-${a.id}` };
     const onEdgeTap = () => g.walkTo(e.position, e.radius + 1.2, () => ui.openAnimalActions(a), true);
     let el = null;
-    // (🫧 sa bulle : le bouton vert fait ce qu'elle demande, pas son menu ; son nom, lui, ouvre toujours le menu)
+    // (🧼 sa bulle : le bouton vert fait ce qu'elle demande, pas son menu ; son nom, lui, ouvre toujours le menu)
     const wished = !e.wish || (forAction && WISH_ACTION[e.wish.id] === spec.id);
     if (g.focus?.kind === 'animal' && g.focus.entity === e && !ui.actionBtn.hidden && wished) el = ui.actionBtn;
     else el = ui.labelEls.get(a.id) ?? null;

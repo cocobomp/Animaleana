@@ -1,4 +1,4 @@
-// 🫧 « Il te demande… » (src/sim/horseWish.js) : une seule chose à la fois, dans l'ordre de sa journée.
+// 🧼 « Il te demande… » (src/sim/horseWish.js) : une seule chose à la fois, dans l'ordre de sa journée.
 import { describe, it, expect } from 'vitest';
 import { createAnimal } from '../src/sim/animal.js';
 import { seeded } from '../src/sim/rng.js';

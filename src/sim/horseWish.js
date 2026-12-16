@@ -1,5 +1,5 @@
-// 🫧 « Il te demande… » : ce que ton cheval voudrait maintenant, une seule chose à la fois, dans une bulle au-dessus de
-// sa tête quand tu passes près de lui. 🌾 le foin (il a faim, ou le foin du matin manque avant 14 h), 💧 l'eau, 🪮 le
+// 🧼 « Il te demande… » : ce que ton cheval voudrait maintenant, une seule chose à la fois, dans une bulle au-dessus de
+// sa tête quand tu passes près de lui. 🌾 le foin (il a faim, ou le foin du matin manque avant 14 h), 💧 l'eau, 🧽 le
 // pansage, 🏇 le travail (de 8 h à 19 h, s'il peut être monté), 🌾 le foin du soir (dès 14 h, comme dans sa journée, mais
 // après le travail : sa ration du soir dépend de sa journée), ❤️ un câlin. Tout est fait : plus de bulle (« Journée
 // parfaite »). Rien la nuit, ni pour un cheval confié ; malade, boiteux ou endormi, son 🤒, son 🩹 ou son 💤 passent avant.
@@ -16,7 +16,7 @@ import { canRide, careFull } from './animal.js';
 
 /** À 10 m ; faim ou soif sous 45 ; le travail de 8 h à 19 h ; la nuit de 21 h à 6 h. */
 export const WISH = { near: 10, hungry: 45, thirsty: 45, workFrom: 8, workTo: 19, nightFrom: 21, nightTo: 6 };
-export const ICONS = { hay: '🌾', water: '💧', brush: '🪮', work: '🏇', pet: '❤️', untack: '🧰' };
+export const ICONS = { hay: '🌾', water: '💧', brush: '🧽', work: '🏇', pet: '❤️', untack: '🧰' };
 /** Le geste qui l'exauce : un soin (src/sim/animal.js, CARE), 'ride' (monter) ou 'unsaddle' (desseller). */
 export const WISH_ACTION = { hay: 'feed', water: 'water', brush: 'brush', work: 'ride', pet: 'pet', untack: 'unsaddle' };
 

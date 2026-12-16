@@ -1,4 +1,4 @@
-// 🫧 La bulle au-dessus de ton cheval (src/game/AnimalEntity.js, src/game/wishBubble.js) : à 10 m, une icône ; le
+// 🧼 La bulle au-dessus de ton cheval (src/game/AnimalEntity.js, src/game/wishBubble.js) : à 10 m, une icône ; le
 // soin fait, elle éclate en ✨ et la suivante vient une seconde après. Math.random est remplacé par une suite fixe.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import * as THREE from 'three';

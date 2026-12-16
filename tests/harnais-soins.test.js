@@ -261,7 +261,7 @@ describe('seller : la sangle, cadrée avec le nez et la croupe', () => {
       const yaw0 = Math.abs(sc.yaw);
       const flat = (p) => p.clone().setY(0);
       const look0 = flat(sc.live('muzzle')).sub(flat(sc.model.neck.getWorldPosition(new THREE.Vector3()))).normalize();
-      const hold = ctx.buttons.find((b) => /🪢/.test(b.text));
+      const hold = ctx.buttons.find((b) => /✊/.test(b.text));
       hold.opts.onDown();
       for (let i = 0; i < 200 && game.peek().tension <= 1.0; i++) run(ctx, game, sc, 0.05);
       run(ctx, game, sc, 2.5);

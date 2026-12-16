@@ -15,7 +15,7 @@ export const GALOPS = [
     id: 1, emoji: '🥉', coins: 60,
     practice: [
       { id: 'pet', icon: '❤️', stat: 'horse_pet', n: 3 },
-      { id: 'brush', icon: '🪮', stat: 'horse_brush', n: 2 },
+      { id: 'brush', icon: '🧽', stat: 'horse_brush', n: 2 },
       { id: 'feed', icon: '🌾', stat: 'horse_feed', n: 2 },
       { id: 'water', icon: '💧', stat: 'horse_water', n: 2 },
       { id: 'ride', icon: '🏇', stat: 'rides', n: 2 },
@@ -25,7 +25,7 @@ export const GALOPS = [
   {
     id: 2, emoji: '🥈', coins: 100,
     practice: [
-      { id: 'saddle', icon: '🪢', stat: 'horse_saddle', n: 2 },
+      { id: 'saddle', icon: '🐴', stat: 'horse_saddle', n: 2 },
       { id: 'canter', icon: '🐎', stat: 'rideCanter', n: 1 },
       { id: 'lesson', icon: '🎓', stat: 'actvLessons', n: 1 },
       { id: 'perfect', icon: '⭐', stat: 'perfectDays', n: 1 },

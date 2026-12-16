@@ -12,7 +12,7 @@
  */
 export const CHALLENGES = [
   { id: 'pet3', icon: '❤️', stat: 'horse_pet', n: 3, ready: () => true },
-  { id: 'brush1', icon: '🪮', stat: 'horse_brush', n: 1, ready: () => true },
+  { id: 'brush1', icon: '🧽', stat: 'horse_brush', n: 1, ready: () => true },
   { id: 'treat2', icon: '🍎', stat: 'horse_treat', n: 2, ready: () => true },
   { id: 'ride2', icon: '🏇', stat: 'rides', n: 2, ready: (s) => (s.rides ?? 0) >= 1, when: (c) => c.canRide !== false },
   { id: 'canter1', icon: '🐎', stat: 'rideCanter', n: 1, ready: (s) => (s.rides ?? 0) >= 1, when: (c) => c.canRide !== false },

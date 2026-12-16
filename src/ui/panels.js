@@ -55,7 +55,7 @@ import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
-  feed: '🍖', water: '💧', brush: '🪮', wash: '🫧', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚', treat: '🍪',
+  feed: '🍖', water: '💧', brush: '🧽', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚', treat: '🍪',
 };
 
 export function breedName(a) {

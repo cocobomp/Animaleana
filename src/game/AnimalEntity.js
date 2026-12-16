@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { SPECIES } from '../sim/species.js';
 import { growthScale, mood, lifeStage, stageLook, happiness, isHurt } from '../sim/animal.js';
 import { earsOf } from '../sim/horseEars.js'; // 👂 ce que disent ses oreilles
-import { wishOf, wishDone, WISH } from '../sim/horseWish.js'; // 🫧 ce qu'il te demande
+import { wishOf, wishDone, WISH } from '../sim/horseWish.js'; // 🧼 ce qu'il te demande
 import { bubbleTexture, bubbleScale } from './wishBubble.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
 import { buildGltfAnimal } from './models/gltfAnimal.js';
@@ -916,7 +916,7 @@ export class AnimalEntity {
       if (!this.sleeping && !this.inside && distPlayer < 28 && Math.random() < 0.6) this.speak(null, distPlayer);
     }
     if (d.species === 'horse') {
-      // 🫧 Ce qu'il te demandait est fait : la bulle éclate en étincelles, la suivante vient une seconde après.
+      // 🧼 Ce qu'il te demandait est fait : la bulle éclate en étincelles, la suivante vient une seconde après.
       if (this.wish && wishDone(d, this.wish, ctx.game?.day)) {
         this.wish = null;
         this.earsT = 1;
@@ -933,7 +933,7 @@ export class AnimalEntity {
         const rainy = felt === 'rain' || felt === 'storm';
         this.rainWet = Math.max(0, Math.min(0.8, (this.rainWet ?? 0) + (rainy ? 0.05 : -0.01)));
         this.coatCare();
-        // 🫧 Près de toi (10 m), tutoriel fini : sa bulle (src/sim/horseWish.js ; pas sur son dos, ni pendant une activité
+        // 🧼 Près de toi (10 m), tutoriel fini : sa bulle (src/sim/horseWish.js ; pas sur son dos, ni pendant une activité
         // ou un voyage — un cheval qui nous suit en balade aussi : la toucher la gâchait —, ni en vue d'ensemble ;
         // seulement tes chevaux : pas celui d'un visiteur, qui n'est pas dans game.entities)
         const can = gm?.profile && gm.profile.tutorial?.done !== false && distPlayer < WISH.near && !this.ridden && !this.scripted

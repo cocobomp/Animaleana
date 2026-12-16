@@ -1,5 +1,5 @@
 // La journée de ton cheval : la routine d'un vrai propriétaire, chaque jour de jeu. 🌅 le foin du matin (avant 14 h),
-// 🌇 le foin du soir (à partir de 14 h), 💧 l'eau, 🪮 le pansage, 🏇 le faire travailler (monter, longe, liberté, une
+// 🌇 le foin du soir (à partir de 14 h), 💧 l'eau, 🧽 le pansage, 🏇 le faire travailler (monter, longe, liberté, une
 // activité) et ❤️ un câlin. Tout coché : une journée parfaite (le lien et le bonheur montent, stat 'perfectDays').
 // Un poulain trop jeune pour être monté, ou une jument pleine, n'a pas de 🏇 à cocher (sa bulle ne le demande pas non
 // plus, src/sim/horseWish.js).
@@ -14,7 +14,7 @@ export const DAY_TASKS = [
   { id: 'feedAm', icon: '🌅', kinds: ['feed'], before: 14 },
   { id: 'feedPm', icon: '🌇', kinds: ['feed'], from: 14 },
   { id: 'water', icon: '💧', kinds: ['water'] },
-  { id: 'brush', icon: '🪮', kinds: ['brush'] },
+  { id: 'brush', icon: '🧽', kinds: ['brush'] },
   { id: 'work', icon: '🏇', kinds: ['ride', 'lunge', 'liberty', 'activity'] },
   { id: 'pet', icon: '❤️', kinds: ['pet'] },
 ];

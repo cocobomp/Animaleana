@@ -189,7 +189,7 @@ describe('brider en 3D : le filet posé sur la peau, la tête toujours belle', (
       for (const e of s.ears) expect(inView(e, v, 4), `la sous-gorge : les oreilles dans l'image ${JSON.stringify(e)}`).toBe(true);
       expect(inView(s.nose, v, 4) && inView(s.throatSpot, v, 4), `le nez et la gorge dans l'image ${JSON.stringify([s.nose, s.throatSpot, v])}`).toBe(true);
       // trop serrée : sur la peau, 6 à 8 mm de marge, jamais dedans
-      const hold = ctx.buttons.find((b) => /🪢/.test(b.text));
+      const hold = ctx.buttons.find((b) => /✊/.test(b.text));
       hold.opts.onDown();
       while (game.peek().throat < 0.99) run(ctx, game, sc, 0.05);
       hold.opts.onUp();

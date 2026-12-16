@@ -1,0 +1,226 @@
+// Matière du sol de la ferme : herbe, chemins de terre, gravier, sable, roche, neige et feuilles mortes, mélangés par
+// le relief de chaque matière (les touffes d'herbe mordent sur le chemin, le gravier perce la terre). Photos ambientCG
+// (CC0, textureAssets.js : GROUND_TEX) ; sans elles (fichiers absents, tests), le sol peint par le code (textures.js).
+// Attributs du terrain : color (herbe de la saison, sable, roche, neige), splat (tassé, sable, roche, neige).
+
+import * as THREE from 'three';
+import { gfx } from './gfx.js';
+import { terrainDetail } from './textures.js';
+import { GROUND_TEX, sharedTexture } from './textureAssets.js';
+
+// Échelles des photos (répétitions par mètre).
+const SCALE = { grass: 0.42, grassFar: 0.13, path: 0.34, gravel: 0.55, snow: 0.22, leaves: 0.3 };
+// Distance (m) où le relief des photos s'efface (au-delà, il ne fait que scintiller).
+const RELIEF_FAR = 38;
+
+const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
+
+/** Les photos du sol, si toutes sont chargées (sinon null : le sol peint). */
+export function groundPhotos() {
+  const out = {};
+  for (const [k, d] of Object.entries(GROUND_TEX)) {
+    const tex = sharedTexture(d.file);
+    if (!tex) return null;
+    out[k] = tex;
+  }
+  return out;
+}
+
+const VERTEX_HEAD = `#include <common>
+attribute vec4 splat;
+varying vec4 vSplat;
+varying vec2 vTUv;`;
+const VERTEX_BODY = `#include <begin_vertex>
+vSplat = splat;
+vTUv = position.xz;`;
+
+// Détail peint (3 échelles : 5 m, 14 m tournée de 30°, 53 m) : variations de teinte, bords irréguliers.
+const DETAIL = `
+vec4 dA = texture2D(terrainDetail, vTUv * 0.2);
+vec4 dB = texture2D(terrainDetail, vec2(vTUv.x * 0.866 - vTUv.y * 0.5, vTUv.x * 0.5 + vTUv.y * 0.866) * 0.071 + 0.37);
+vec4 dC = texture2D(terrainDetail, vTUv * 0.019 + 0.61);
+float wSand = vSplat.y;
+float wRock = vSplat.z;
+float wSnow = vSplat.w;`;
+
+/** Relief en espace vue à partir d'une pente (x, y) d'une carte de normales posée à plat (u le long de x, v de z). */
+const RELIEF = `
+vec3 groundRelief(vec3 n, vec2 slope, float k) {
+  vec3 t = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+  vec3 b = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+  return normalize(n + (t * slope.x + b * slope.y) * k);
+}`;
+
+/** Sol peint par le code (l'ancien sol, sans photo) : détail à trois échelles et relief tiré de sa hauteur (high). */
+function paintedShader(sh, { high, dirt }) {
+  sh.uniforms.terrainDetail = { value: terrainDetail() };
+  sh.uniforms.dirtColor = { value: dirt };
+  sh.uniforms.gWet = gfx.wet;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX_BODY);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform sampler2D terrainDetail;
+uniform vec3 dirtColor;
+uniform float gWet;
+varying vec4 vSplat;
+varying vec2 vTUv;`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+${DETAIL}
+float edgeN = dB.g * 0.55 + dC.r * 0.45;
+float wDirt = smoothstep(0.12, 0.62, vSplat.x * (0.5 + edgeN)) * (1.0 - wSnow);
+float wGrass = max(0.0, 1.0 - wDirt - wSand - wRock - wSnow);
+float gTone = (dA.r - 0.5) * 0.45 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.35;
+vec3 grassTint = mix(vec3(0.9, 1.0, 0.86), vec3(1.1, 1.03, 0.74), smoothstep(0.3, 0.7, dC.r * 0.6 + dB.r * 0.4));
+float sTone = (dA.b - 0.5) * 0.3 + (dB.b - 0.5) * 0.25;
+float tone = gTone * 0.5 * wGrass + sTone * (wSand + 0.5 * wSnow) + (dB.g - 0.5) * 0.4 * wRock;
+vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint, wGrass) * (1.0 + tone);
+float dTone = (dA.g - 0.5) * 0.5 + (dB.g - 0.5) * 0.35 + (dC.g - 0.5) * 0.25;
+vec3 dirtCol = dirtColor * (1.0 + dTone * 0.8) * mix(vec3(1.0), vec3(0.85, 0.9, 0.8), wSand);
+diffuseColor.rgb = mix(col, dirtCol, wDirt);
+diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - wSnow);`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = mix(roughnessFactor, 0.55, vSplat.w * 0.6);
+roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - vSplat.w) * (0.6 + 0.4 * (vSplat.x + vSplat.y)));`);
+  if (!high) return;
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  float tb = dA.a * (wGrass + wDirt * 0.9 + wSand * 0.35 + wSnow * 0.3 + wRock * 0.6) * (1.0 - smoothstep(6.0, 32.0, length(vViewPosition)));
+  vec3 dpx = dFdx(-vViewPosition);
+  vec3 dpy = dFdy(-vViewPosition);
+  float hx = dFdx(tb);
+  float hy = dFdy(tb);
+  vec3 r1 = cross(dpy, normal);
+  vec3 r2 = cross(normal, dpx);
+  float det = dot(dpx, r1);
+  vec3 grad = sign(det) * (hx * r1 + hy * r2);
+  normal = normalize(abs(det) * normal - grad * 0.12);
+}`);
+}
+
+/**
+ * Sol en photos. look : { dirt (couleur de la terre du lieu), mask ({ texture, rect } : groundMask.js), leaves (0 à 1 :
+ * feuilles mortes d'automne), snow (0 à 1 : neige posée sur tout le pré en hiver) }.
+ */
+function photoShader(sh, { high, dirt, photos, look }) {
+  const u = sh.uniforms;
+  u.terrainDetail = { value: terrainDetail() };
+  u.tGrass = { value: photos.grass };
+  u.tPath = { value: photos.path };
+  u.tGravel = { value: photos.gravel };
+  u.tSnow = { value: photos.snow };
+  u.tLeaves = { value: photos.leaves };
+  u.tNormA = { value: photos.normalA };
+  u.tNormB = { value: photos.normalB };
+  u.tMask = { value: look.mask.texture };
+  u.maskRect = { value: look.mask.rect };
+  u.dirtColor = { value: dirt };
+  u.leafCover = { value: look.leaves ?? 0 };
+  u.snowCover = { value: look.snow ?? 0 };
+  u.gWet = gfx.wet;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX_BODY);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform sampler2D terrainDetail;
+uniform sampler2D tGrass;
+uniform sampler2D tPath;
+uniform sampler2D tGravel;
+uniform sampler2D tSnow;
+uniform sampler2D tLeaves;
+uniform sampler2D tNormA;
+uniform sampler2D tNormB;
+uniform sampler2D tMask;
+uniform vec4 maskRect;
+uniform vec3 dirtColor;
+uniform float leafCover;
+uniform float snowCover;
+uniform float gWet;
+varying vec4 vSplat;
+varying vec2 vTUv;
+float gPacked;
+float gSnowW;
+float gGravelW;
+float gLeafW;
+vec2 gSlope;
+${RELIEF}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+${DETAIL}
+// Carte fine de la ferme (groundMask.js) ; au-delà, les sommets du terrain.
+vec2 mUv = (vTUv - maskRect.xy) * maskRect.zw;
+float inMask = step(0.0, mUv.x) * step(mUv.x, 1.0) * step(0.0, mUv.y) * step(mUv.y, 1.0);
+vec4 mk = texture2D(tMask, clamp(mUv, 0.0, 1.0));
+float packedBase = mix(smoothstep(0.12, 0.62, vSplat.x * (0.5 + dB.g * 0.55 + dC.r * 0.45)), mk.r, inMask);
+float gravelShare = mk.g * inMask;
+float ao = mix(1.0, mk.b, inMask);
+
+// Herbe : deux échelles (3 m et 8 m, tournée) mêlées par une tache de 14 m ; la photo n'est qu'un détail autour de
+// sa couleur moyenne : la teinte reste celle du lieu et de la saison.
+vec2 uvG = vTUv * ${SCALE.grass.toFixed(3)};
+vec4 g1 = texture2D(tGrass, uvG);
+${high ? `vec4 g2 = texture2D(tGrass, vec2(vTUv.x * 0.5 - vTUv.y * 0.866, vTUv.x * 0.866 + vTUv.y * 0.5) * ${SCALE.grassFar.toFixed(3)} + 0.31);
+vec4 gT = mix(g1, g2, smoothstep(0.3, 0.7, dB.r));` : 'vec4 gT = g1;'}
+vec3 gDetail = pow(gT.rgb / ${vec3(GROUND_TEX.grass.mean)}, vec3(1.15));
+float gTone = (dA.r - 0.5) * 0.35 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.45;
+// (plaques d'herbe grasse, bleutée, et d'herbe sèche, dorée)
+vec3 grassTint = mix(vec3(0.86, 1.0, 0.9), vec3(1.16, 1.05, 0.7), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
+float wGrass = max(0.0, 1.0 - wSand - wRock);
+vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint * gDetail, wGrass) * (1.0 + gTone * 0.5 * wGrass);
+
+// Sol tassé : terre battue (chemins) et gravier (cour, tour des bâtiments), mêlés par leur relief.
+vec4 pT = texture2D(tPath, vTUv * ${SCALE.path.toFixed(3)});
+vec4 vT = texture2D(tGravel, vTUv * ${SCALE.gravel.toFixed(3)});
+gGravelW = clamp((gravelShare - 0.5) * 2.6 + (vT.a - pT.a) * 1.2 + 0.5, 0.0, 1.0);
+vec3 pathCol = pT.rgb * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.45) * (1.0 + (dC.g - 0.5) * 0.3);
+vec3 gravelCol = vT.rgb * mix(vec3(1.18, 1.14, 1.06), dirtColor / ${vec3(GROUND_TEX.gravel.mean)} * 0.9, 0.15);
+vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
+float hPacked = mix(pT.a, vT.a, gGravelW);
+gPacked = clamp((packedBase - 0.5) * 2.2 + (hPacked - gT.a) * 0.9 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
+col = mix(col, packedCol, gPacked * (1.0 - wRock));
+
+// Feuilles mortes (automne) : par plaques, plus sur l'herbe que sur les chemins.
+vec4 lT = texture2D(tLeaves, vTUv * ${SCALE.leaves.toFixed(3)});
+gLeafW = leafCover * smoothstep(0.42, 0.62, dB.b * 0.55 + dC.g * 0.45 + (lT.a - 0.5) * 0.5) * (1.0 - gPacked * 0.75) * (1.0 - wSand);
+col = mix(col, lT.rgb * 1.35, gLeafW);
+
+// Neige : celle du lieu (sommets) et celle de l'hiver (tout le pré) ; plus mince sur les chemins tassés, l'herbe et
+// les cailloux percent à ses bords.
+vec4 sT = texture2D(tSnow, vTUv * ${SCALE.snow.toFixed(3)});
+float snowBase = max(wSnow, snowCover * (1.0 - gPacked * 0.45) * (0.82 + dC.b * 0.3));
+gSnowW = clamp((snowBase - 0.5) * 3.0 + (sT.r - 0.55) * 0.8 - (hPacked * gPacked + gT.a * (1.0 - gPacked) - 0.5) * 0.6 + 0.5, 0.0, 1.0) * step(0.02, snowBase);
+col = mix(col, sT.rgb * vec3(1.06, 1.08, 1.12), gSnowW);
+
+diffuseColor.rgb = col * ao;
+diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - gSnowW);`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = mix(roughnessFactor, mix(0.92, 0.8, gGravelW), gPacked);
+roughnessFactor = mix(roughnessFactor, 0.62, gSnowW);
+roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - gSnowW) * (0.6 + 0.4 * (gPacked + wSand)));`);
+  if (!high) return;
+  // Relief des photos (de près) : herbe, terre, gravier, neige, chacun à son échelle.
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  vec2 nG = texture2D(tNormA, uvG).rg * 2.0 - 1.0;
+  vec2 nP = texture2D(tNormA, vTUv * ${SCALE.path.toFixed(3)}).ba * 2.0 - 1.0;
+  vec2 nV = texture2D(tNormB, vTUv * ${SCALE.gravel.toFixed(3)}).rg * 2.0 - 1.0;
+  vec2 nS = texture2D(tNormB, vTUv * ${SCALE.snow.toFixed(3)}).ba * 2.0 - 1.0;
+  vec2 slope = mix(mix(nG * 0.7, mix(nP, nV, gGravelW), gPacked), nS * 0.6, gSnowW);
+  float near = 1.0 - smoothstep(8.0, ${RELIEF_FAR.toFixed(1)}, length(vViewPosition));
+  normal = groundRelief(normal, slope, 0.9 * near);
+}`);
+}
+
+/**
+ * Matière du terrain. opts : { high, dirt (THREE.Color), look ({ mask, leaves, snow }, voir photoShader) }.
+ * Sans les photos (ou sans carte du sol), le sol peint par le code.
+ */
+export function terrainMaterial({ high, dirt, look }) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  const photos = look?.mask ? groundPhotos() : null;
+  if (photos) {
+    mat.onBeforeCompile = (sh) => photoShader(sh, { high, dirt, photos, look });
+    mat.customProgramCacheKey = () => `terrain-photo-${high}`;
+  } else {
+    mat.onBeforeCompile = (sh) => paintedShader(sh, { high, dirt });
+    mat.customProgramCacheKey = () => `terrain-${high}`;
+  }
+  return mat;
+}

@@ -1,0 +1,104 @@
+// Carte fine du sol autour de la ferme (une texture de 256 à 512 px) : où le sol est tassé (cour, chemins, tour des
+// bâtiments), s'il est en gravier ou en terre, et l'ombre de contact au pied des murs. Les sommets du terrain sont
+// espacés de 2,5 m : trop peu pour un chemin net ou une ombre au ras d'un mur ; le shader du sol lit cette carte.
+
+import * as THREE from 'three';
+import { noise3 } from './models/shapes.js';
+
+// Marge autour des bâtiments et des chemins (m), taille de la carte (px) selon la qualité.
+const MARGIN = 8;
+const SIZE = { high: 512, low: 256 };
+// Ombre de contact : au pied du mur, la lumière du ciel tombe à AO_FLOOR ; elle revient à AO_REACH m du mur.
+const AO_FLOOR = 0.6;
+const AO_REACH = 2.2;
+
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Rectangle (x0, z0, x1, z1) qui couvre les bâtiments et les chemins, avec une marge. */
+function bounds(world) {
+  let x0 = -24;
+  let z0 = -24;
+  let x1 = 24;
+  let z1 = 24;
+  for (const f of world.footprints ?? []) {
+    x0 = Math.min(x0, f.x - f.hw);
+    x1 = Math.max(x1, f.x + f.hw);
+    z0 = Math.min(z0, f.z - f.hd);
+    z1 = Math.max(z1, f.z + f.hd);
+  }
+  for (const p of world.paths ?? []) {
+    x0 = Math.min(x0, p.x0, p.x1);
+    x1 = Math.max(x1, p.x0, p.x1);
+    z0 = Math.min(z0, p.z0, p.z1);
+    z1 = Math.max(z1, p.z0, p.z1);
+  }
+  return { x0: x0 - MARGIN, z0: z0 - MARGIN, x1: x1 + MARGIN, z1: z1 + MARGIN };
+}
+
+/** Distance (m) d'un point au plus proche rectangle de bâtiment (négative dedans). */
+function wallDistance(world, x, z) {
+  let d = Infinity;
+  for (const f of world.footprints ?? []) {
+    const dx = Math.abs(x - f.x) - f.hw;
+    const dz = Math.abs(z - f.z) - f.hd;
+    const out = Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
+    d = Math.min(d, out + Math.min(Math.max(dx, dz), 0));
+  }
+  return d;
+}
+
+/**
+ * Ce que le sol est en (x, z) : packed (0 à 1, déjà « vu » : bords irréguliers compris), gravel (part de gravier dans
+ * le sol tassé, le reste est de la terre) et ao (1 : rien ne cache le ciel). Les parts viennent de world.groundParts.
+ */
+export function groundSample(world, x, z) {
+  const { yard, apron, path } = world.groundParts(x, z);
+  const w = Math.max(yard, apron, path);
+  // Bord irrégulier, plus fin que les sommets : des touffes d'herbe mordent sur le chemin.
+  const edge = noise3(x * 0.9, z * 0.9, 2.3) * 0.55 + noise3(x * 0.23, z * 0.23, 6.1) * 0.45;
+  let packed = smooth(0.12, 0.62, w * (0.5 + edge));
+  // Au milieu de la cour, des plaques d'herbe rase repoussent entre les passages.
+  const patch = noise3(x * 0.11 + 3, z * 0.11, 9.4);
+  packed *= 1 - smooth(0.62, 0.8, patch) * (1 - smooth(0.4, 0.9, Math.max(apron, path))) * 0.85;
+  // Terre battue : la cour et les chemins ; gravier : une bande au pied des murs, et quelques plaques dans la cour.
+  const gravelSide = apron - Math.max(yard, path) * 0.8;
+  const spots = noise3(x * 0.09, z * 0.09 + 11, 1.2);
+  const gravel = Math.max(smooth(0.05, 0.3, gravelSide), smooth(0.66, 0.8, spots) * 0.8);
+  const ao = AO_FLOOR + (1 - AO_FLOOR) * smooth(0, AO_REACH, wallDistance(world, x, z));
+  return { packed, gravel, ao };
+}
+
+/**
+ * La carte : texture RGBA (R : sol tassé, G : gravier, B : ombre de contact) et son rectangle dans le monde
+ * (rect : x0, z0, 1 / largeur, 1 / profondeur, pour le shader).
+ */
+export function buildGroundMask(world, quality) {
+  const b = bounds(world);
+  const n = SIZE[quality] ?? SIZE.low;
+  const data = new Uint8Array(n * n * 4);
+  const sx = (b.x1 - b.x0) / (n - 1);
+  const sz = (b.z1 - b.z0) / (n - 1);
+  for (let j = 0; j < n; j++) {
+    const z = b.z0 + j * sz;
+    for (let i = 0; i < n; i++) {
+      const x = b.x0 + i * sx;
+      const s = groundSample(world, x, z);
+      const k = (j * n + i) * 4;
+      data[k] = Math.round(s.packed * 255);
+      data[k + 1] = Math.round(s.gravel * 255);
+      data[k + 2] = Math.round(s.ao * 255);
+      data[k + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  const rect = new THREE.Vector4(b.x0, b.z0, 1 / (b.x1 - b.x0), 1 / (b.z1 - b.z0));
+  return { texture: tex, rect };
+}

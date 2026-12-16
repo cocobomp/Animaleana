@@ -214,10 +214,17 @@ dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) son
 | Texture | Auteur | Licence | Fichiers dans `public/textures/` |
 | --- | --- | --- | --- |
 | Herbe des scènes de soin dehors : *Grass 004* | [ambientCG](https://ambientcg.com/view?id=Grass004) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `grass004-color.webp`, `grass004-normal.webp` |
+| Sol de la ferme : herbe *Grass 004*, chemin *Ground 079 S*, gravier *Gravel 022*, neige *Snow 006*, feuilles mortes *Scattered Leaves 009* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `ground-*.webp` |
+| Murs et toits des bâtiments : enduit *Plaster 003*, tuiles *Roofing Tiles 014 A*, ardoises *Roofing Tiles 013 A*, bardage *Wood Siding 008*, planches *Planks 037 A*, moellons *Bricks 089*, pavés *Paving Stones 070* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `bld-*.webp` |
 
 Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
 converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe
 peinte par le code reste.
+
+Sol, murs et toits de la ferme : versions 1K JPG, préparées par `tools/decor/textures.mjs` (voir
+`tools/decor/LISEZMOI.md`) : occlusion ambiante multipliée dans la couleur, hauteur rangée dans l'alpha des couleurs du
+sol, reliefs (convention OpenGL) rangés par paires, 256 à 512 px, WebP. Chargés par `src/game/textureAssets.js` avant la
+construction de la ferme ; s'ils manquent, le sol et les murs peints par le code restent.
 
 ## Page « Choisis ton chat et ton lapin » (`chats-lapins.html`, hors du jeu)
 

@@ -202,6 +202,13 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Squelette complété, allures, robes recolorées par le jeu.', en: 'Skeleton completed, gaits, coats recoloured by the game.' },
   },
   {
+    id: 'ground', file: 'textures/ground-*.webp, textures/bld-*.webp',
+    what: { fr: 'Sol, murs et toits de la ferme', en: 'Farm ground, walls and roofs' },
+    title: 'Grass 004, Ground 079 S, Gravel 022, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',
+    author: 'ambientCG (Lennart Demes)', url: 'https://ambientcg.com', license: CC0,
+    changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
+  },
+  {
     id: 'nature', file: 'tree_*.glb, rock_*.glb, bush.glb',
     what: { fr: 'Arbres, rochers, buissons', en: 'Trees, rocks, bushes' },
     title: 'Ultimate Nature Pack', author: 'Quaternius', url: 'https://quaternius.com', license: CC0,

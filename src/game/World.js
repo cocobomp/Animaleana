@@ -5,7 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { PLACES } from '../sim/places.js';
 import { mulberry32 } from '../sim/rng.js';
 import { t, L } from '../i18n.js';
-import { terrainDetail, waterNormalTexture, cloudTexture } from './textures.js';
+import { waterNormalTexture, cloudTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import * as B from './models/buildings.js';
@@ -17,6 +17,8 @@ import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildShowground } from './showground.js'; // activités : terrain de concours
 import { showgroundFlat } from '../sim/activities.js';
+import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
+import { terrainMaterial } from './terrainMaterial.js';
 
 const SIZE = 420;
 const SEGMENTS = 168;
@@ -38,6 +40,12 @@ const GROUND = {
   mediterranean: { spring: 0x93a656, summer: 0xbca462, autumn: 0xa39a5c, winter: 0x8d9c60 },
   outback: { spring: 0xa77a42, summer: 0xb26e3c, autumn: 0xa9763f, winter: 0x9c7c4a },
 };
+
+// Habits de la saison, rien que pour les yeux (la neige du jeu, qui change les pas et le pâturage, reste world.snowy) :
+// neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu.
+const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
+const WINTER_SNOW_COVER = 0.9;
+const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine: 0.15 };
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -70,7 +78,7 @@ function windowGlowTexture() {
 // Palette de la lumière (valeurs linéaires), partagée par toutes les images : rien n'est alloué par image.
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const PAL = {
-  sunNoon: C(1.0, 0.965, 0.92), sunGold: C(1.0, 0.76, 0.5), sunSet: C(1.0, 0.55, 0.3), sunMorning: C(0.9, 0.95, 1.0),
+  sunNoon: C(1.0, 0.95, 0.86), sunGold: C(1.0, 0.74, 0.46), sunSet: C(1.0, 0.55, 0.3), sunMorning: C(0.9, 0.95, 1.0),
   moon: C(0.55, 0.68, 1.0),
   skyClear: C(0.55, 0.72, 1.0), skyGrey: C(0.72, 0.74, 0.78), skyGold: C(1.0, 0.72, 0.5),
   nightClear: C(0.32, 0.42, 0.68), nightGrey: C(0.22, 0.24, 0.3),
@@ -93,6 +101,12 @@ function sunlightColor(out, elev, hour) {
   if (hour < 12) out.lerp(PAL.sunMorning, smooth(12, 8, hour) * (1 - low) * 0.35);
   return out;
 }
+
+// Brume de beau temps (m) : elle commence loin de la ferme et ne noie que les montagnes ; voile de l'horizon du ciel.
+const CLEAR_FOG = { near: 120, far: 720 };
+const CLEAR_HAZE = 0.3;
+// Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
+const SKY_LIGHT = 0.6;
 
 // Demi-largeur de la zone d'ombre autour du joueur (mètres) : plus elle est petite, plus les ombres sont fines.
 const SHADOW_HALF = 30;
@@ -557,6 +571,7 @@ void main() {
         if (o.isMesh || o.isInstancedMesh) {
           o.geometry.dispose();
           o.userData.depthTex?.dispose();
+          o.userData.maskTex?.dispose();
           // (les arbres GLB ont plusieurs matériaux par maillage)
           for (const m of [].concat(o.material)) {
             if (m.map && !m.map.userData?.shared) m.map.dispose?.();
@@ -579,6 +594,9 @@ void main() {
     this.waterLevel = p.sea || p.lake ? WATER_LEVEL : null;
     const rng = mulberry32(placeId.length * 977 + 13);
     const snowy = [0xeef2f6, 0xeef1f4, 0xf0f3f6].includes(GROUND[p.biome][season]);
+    this.snowCover = snowy ? 1 : season === 'winter' && WINTER_SNOW.has(p.biome) ? WINTER_SNOW_COVER : 0;
+    this.leafCover = season === 'autumn' ? LEAF_FALL[p.trees] ?? 0.3 : 0;
+    const white = snowy || this.snowCover > 0; // (arbres, buissons et toits blanchis)
 
     if (this.waterLevel !== null) g.add(this.makeWater(snowy && p.lake));
 
@@ -672,11 +690,11 @@ void main() {
     // Modèles GLB (Quaternius) s'ils sont chargés, sinon la végétation procédurale.
     const gl = hasGltfTrees();
     const woods = gl ? gltfForest : forest;
-    g.add(woods(p.trees, spots(treeCount, 30, 190, 0.8, 1.5), season, snowy));
-    if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * 0.15), 60, 190, 0.9, 1.4), season, snowy));
+    g.add(woods(p.trees, spots(treeCount, 30, 190, 0.8, 1.5), season, white));
+    if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * 0.15), 60, 190, 0.9, 1.4), season, white));
     g.add((gl ? gltfRocks : rocks)(spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6), p.biome === 'tundra' ? 0x403c3a : 0x8c8a86));
     // Buissons : le long des murs des bâtiments (jamais devant une porte) et dans la campagne.
-    const bushColor = tintHSL(new THREE.Color(snowy ? 0x4e7a3a : GROUND[p.biome][season]), 0.02, 0.0, -0.13).getHex();
+    const bushColor = tintHSL(new THREE.Color(white ? 0x4e7a3a : GROUND[p.biome][season]), 0.02, 0.0, -0.13).getHex();
     const bushSpots = [];
     for (const f of this.footprints) {
       const n = 3 + Math.floor(rng() * 3);
@@ -693,8 +711,8 @@ void main() {
       }
     }
     bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2));
-    g.add(bushes(bushSpots, bushColor, snowy));
-    if (!snowy) {
+    g.add(bushes(bushSpots, bushColor, white));
+    if (!white) {
       const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
       // Pas d'herbe haute dans la cour en terre battue, ni sur les chemins et le long des murs.
       const yard = (s) => this.dirtAt(s.x, s.z) < 0.3
@@ -710,26 +728,34 @@ void main() {
 
   /**
    * Terre battue en (x, z), de 0 à 1 : la cour, le tour des bâtiments et les chemins
-   * vers leurs portes, aux bords irréguliers. Sert au terrain et à l'herbe.
+   * vers leurs portes, aux bords irréguliers. Sert au terrain, à l'herbe et au bruit des pas.
    */
   dirtAt(x, z) {
+    const { yard, apron, path } = this.groundParts(x, z);
+    return Math.max(yard, apron, path);
+  }
+
+  /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins). */
+  groundParts(x, z) {
     const r = Math.hypot(x, z);
     const n = noise3(x * 0.15, z * 0.15, 8) - 0.5;
-    let w = (1 - smooth(13, 24, r + n * 8)) * (0.32 + 0.3 * (1 - smooth(3, 15, r)));
+    const yard = (1 - smooth(13, 24, r + n * 8)) * (0.32 + 0.3 * (1 - smooth(3, 15, r)));
+    let apron = 0;
     for (const f of this.footprints ?? []) {
       const dx = Math.max(0, Math.abs(x - f.x) - f.hw);
       const dz = Math.max(0, Math.abs(z - f.z) - f.hd);
-      w = Math.max(w, (1 - smooth(0.5, 2.8, Math.hypot(dx, dz) + n * 1.8)) * 0.92);
+      apron = Math.max(apron, (1 - smooth(0.5, 2.8, Math.hypot(dx, dz) + n * 1.8)) * 0.92);
     }
+    let path = 0;
     for (const pth of this.paths ?? []) {
       const vx = pth.x1 - pth.x0;
       const vz = pth.z1 - pth.z0;
       const l2 = vx * vx + vz * vz || 1;
       const t = Math.min(1, Math.max(0, ((x - pth.x0) * vx + (z - pth.z0) * vz) / l2));
       const d = Math.hypot(x - (pth.x0 + vx * t), z - (pth.z0 + vz * t));
-      w = Math.max(w, (1 - smooth(0.6, 2.1, d + n * 1.6)) * 0.8);
+      path = Math.max(path, (1 - smooth(0.6, 2.1, d + n * 1.6)) * 0.8);
     }
-    return w;
+    return { yard, apron, path };
   }
 
   makeTerrain(season, rng) {
@@ -784,76 +810,12 @@ void main() {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(splat, 4));
     geo.computeVertexNormals();
-    const detail = terrainDetail();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-    // Shader du sol : mélange de détails (herbe, terre, sable/neige, roche) à trois échelles,
-    // bords de terre irréguliers, léger relief (high) tiré de la hauteur du détail, qui s'efface au loin.
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.terrainDetail = { value: detail };
-      sh.uniforms.dirtColor = { value: dirt };
-      sh.uniforms.gWet = gfx.wet;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>
-attribute vec4 splat;
-varying vec4 vSplat;
-varying vec2 vTUv;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-vSplat = splat;
-vTUv = position.xz;`);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>
-uniform sampler2D terrainDetail;
-uniform vec3 dirtColor;
-uniform float gWet;
-varying vec4 vSplat;
-varying vec2 vTUv;`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-// Trois échelles (5 m, 14 m tournée de 30°, 53 m) : pas de motif répété visible.
-vec4 dA = texture2D(terrainDetail, vTUv * 0.2);
-vec4 dB = texture2D(terrainDetail, vec2(vTUv.x * 0.866 - vTUv.y * 0.5, vTUv.x * 0.5 + vTUv.y * 0.866) * 0.071 + 0.37);
-vec4 dC = texture2D(terrainDetail, vTUv * 0.019 + 0.61);
-float wSand = vSplat.y;
-float wRock = vSplat.z;
-float wSnow = vSplat.w;
-// Terre battue : bord irrégulier suivant la texture (touffes d'herbe qui mordent sur la terre).
-float edgeN = dB.g * 0.55 + dC.r * 0.45;
-float wDirt = smoothstep(0.12, 0.62, vSplat.x * (0.5 + edgeN)) * (1.0 - wSnow);
-float wGrass = max(0.0, 1.0 - wDirt - wSand - wRock - wSnow);
-// Herbe : plaques et touffes douces, teinte qui varie (sèche / grasse).
-float gTone = (dA.r - 0.5) * 0.45 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.35;
-vec3 grassTint = mix(vec3(0.9, 1.0, 0.86), vec3(1.1, 1.03, 0.74), smoothstep(0.3, 0.7, dC.r * 0.6 + dB.r * 0.4));
-// Sable / neige : grain fin ; roche : mottes.
-float sTone = (dA.b - 0.5) * 0.3 + (dB.b - 0.5) * 0.25;
-float tone = gTone * 0.5 * wGrass + sTone * (wSand + 0.5 * wSnow) + (dB.g - 0.5) * 0.4 * wRock;
-vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint, wGrass) * (1.0 + tone);
-// Terre : mottes et cailloux.
-float dTone = (dA.g - 0.5) * 0.5 + (dB.g - 0.5) * 0.35 + (dC.g - 0.5) * 0.25;
-vec3 dirtCol = dirtColor * (1.0 + dTone * 0.8) * mix(vec3(1.0), vec3(0.85, 0.9, 0.8), wSand);
-diffuseColor.rgb = mix(col, dirtCol, wDirt);
-diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - wSnow);`)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.55, vSplat.w * 0.6);
-roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - vSplat.w) * (0.6 + 0.4 * (vSplat.x + vSplat.y)));`);
-      if (high) {
-        // Relief : dérivées écran de la hauteur (lisse) du détail, sans texture supplémentaire.
-        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{
-  float tb = dA.a * (wGrass + wDirt * 0.9 + wSand * 0.35 + wSnow * 0.3 + wRock * 0.6) * (1.0 - smoothstep(6.0, 32.0, length(vViewPosition)));
-  vec3 dpx = dFdx(-vViewPosition);
-  vec3 dpy = dFdy(-vViewPosition);
-  float hx = dFdx(tb);
-  float hy = dFdy(tb);
-  vec3 r1 = cross(dpy, normal);
-  vec3 r2 = cross(normal, dpx);
-  float det = dot(dpx, r1);
-  vec3 grad = sign(det) * (hx * r1 + hy * r2);
-  normal = normalize(abs(det) * normal - grad * 0.12);
-}`);
-      }
-    };
-    mat.customProgramCacheKey = () => `terrain-${high}`;
+    // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
+    const mask = buildGroundMask(this, this.quality);
+    const mat = terrainMaterial({ high, dirt, look: { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0 } });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
+    mesh.userData.maskTex = mask.texture;
     return mesh;
   }
 
@@ -985,7 +947,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       ? 0.12 + 0.22 * day * (1 - overcast * 0.3) + 0.42 * night
       : 0.3 + 0.9 * day * (1 - overcast * 0.3) + 0.5 * night;
     this.updateEnvironment(day, overcast, groundCol);
-    this.scene.environmentIntensity = 0.45 + 0.4 * overcast;
+    this.scene.environmentIntensity = SKY_LIGHT + 0.35 * overcast;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;
@@ -1014,8 +976,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     // Perspective aérienne : les lointains (montagnes) se fondent doucement dans l'horizon ;
     // plus dense sous la pluie et la neige, épaisse par temps de brouillard.
     const foggy = weather === 'fog' ? 1 : weather === 'snow' ? 0.6 : weather === 'rain' || weather === 'storm' ? 0.5 : 0;
-    this.scene.fog.near = THREE.MathUtils.lerp(70 - overcast * 20, 8, foggy);
-    this.scene.fog.far = THREE.MathUtils.lerp(480 - overcast * 100, 80, foggy);
+    // (beau temps : rien de voilé dans la ferme, la brume ne prend que les lointains)
+    this.scene.fog.near = THREE.MathUtils.lerp(CLEAR_FOG.near - overcast * 50, 8, foggy);
+    this.scene.fog.far = THREE.MathUtils.lerp(CLEAR_FOG.far - overcast * 260, 80, foggy);
     this.foggy = foggy;
 
     // Ciel : lueur du crépuscule, fond de nuit bleu, horizon fondu dans la brume (toujours un peu,
@@ -1023,7 +986,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     u.duskGlow.value = twilight * clear * 0.9;
     u.nightSky.value.copy(PAL.nightSky).multiplyScalar(night * (1 - overcast * 0.6));
     u.hazeColor.value.copy(fogColor);
-    u.hazeAmount.value = Math.max(foggy, 0.45 + overcast * 0.4);
+    u.hazeAmount.value = Math.max(foggy, CLEAR_HAZE + overcast * 0.5);
     u.skyTint.value.setRGB(1, 1, 1).lerp(PAL.nightTint, night);
 
     this.stars.material.uniforms.uOpacity.value = smooth(-4, -12, elev) * clear;

@@ -290,7 +290,7 @@ export class Game {
     const horse = others.then(() => loadModel(REAL_HORSE_KEY));
     // Oiseaux réalistes (poule ≈ 0,17 Mo, coq ≈ 0,21 Mo, moineau ≈ 0,08 Mo) : demandés après le cheval, jamais attendus ;
     // les objets du jour des scènes de soin les prennent dès qu'ils sont là (care/extras.js), les dessinés en attendant.
-    this.realBirdsReady = horse.then(() => preloadModels(BIRD_MODEL_KEYS));
+    horse.then(() => preloadModels(BIRD_MODEL_KEYS));
     // (les textures photographiées des scènes de soin, ≈ 150 Ko : textureAssets.js)
     others.then(() => preloadTextures());
     // Chiens réalistes (shiba ≈ 0,85 Mo, jack ≈ 0,5 Mo) : demandés après le cheval, jamais attendus à l'ouverture ;

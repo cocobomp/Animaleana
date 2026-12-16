@@ -1,5 +1,5 @@
 // Fourrure en couches (« shells ») des animaux réalistes : chats (catReal.js), chiens (dogReal.js), lapins
-// (rabbitReal.js), moutons et chèvres (sheepReal.js, goatReal.js) et robe des chevaux (horseReal.js).
+// (rabbitReal.js), moutons et chèvres (sheepReal.js, goatReal.js). Les chevaux n'en ont pas (crins : horseHair.js).
 //
 // Chaque couche est une copie du pelage (même matière, même robe, même grain), poussée le long de la normale d'une
 // fraction k de la longueur du poil à cet endroit, et percée en brins ronds : un brin par cellule de la position de

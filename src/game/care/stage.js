@@ -95,7 +95,7 @@ export function buildDouble(a, entity = null, built = null) {
     if (o.isMesh && o.parent === model.root && o.material?.depthWrite === false) o.visible = false;
   });
   model.setLod?.(0);
-  // (gros plan : plus de couches de poil — chiens, lapins, moutons, chèvres, chevaux ; voir furShells.js)
+  // (gros plan : plus de couches de poil — chats, chiens, lapins, moutons, chèvres ; voir furShells.js)
   model.setFurCloseUp?.(true);
   // (les ombres des sabots peintes sous lui, en qualité basse : ici il y a de vraies ombres)
   const soles = model.root.getObjectByName?.('soleShadows');

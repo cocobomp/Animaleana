@@ -15,7 +15,7 @@ export function sheepFurPlan(B) {
   const young = B.stage === 'baby' || B.lamb;
   const wool = (young ? 0.005 : 0.0075) + long * 0.012;
   return {
-    n: long > 0 ? 5 : 4,
+    n: long > 0 ? 3 : 2,
     len: [wool, 0, 0, 0],
     cell: young ? 340 : 260,
     bend: [0, 0, 0, long > 0 ? 0.55 : 0.12],
@@ -26,7 +26,7 @@ export function sheepFurPlan(B) {
 /** Poil de la chèvre en couches d'après son gabarit (goatLook.js). Pure (testée en node). */
 export function goatFurPlan(B) {
   const long = B.long ?? 0;
-  if (long > 0) return { n: 4, len: [0.006 + long * 0.008, 0.012, 0, 0], cell: 430, bend: [0, -0.4, -0.5, 0.6], style: [0.14, 0.05, 0] };
+  if (long > 0) return { n: 3, len: [0.006 + long * 0.008, 0.012, 0, 0], cell: 430, bend: [0, -0.4, -0.5, 0.6], style: [0.14, 0.05, 0] };
   return { n: 2, len: [0.0028, 0.008, 0, 0], cell: 700, bend: [0, -0.4, -1.0, 0], style: [0.1, 0.08, 0] };
 }
 

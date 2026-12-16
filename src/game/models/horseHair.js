@@ -18,7 +18,7 @@ import { gfx, keepFrameAlpha } from '../gfx.js';
 export const HAIR_TEX = { w: 512, h: 256, rows: 4, strands: 120 };
 /**
  * Bande de la masse des crins (crinière, toupet et queue « en volume ») : sous la bande des cartes, même largeur,
- * 128 px de haut. La texture entière fait 512 × 256 : cartes en haut (v de 0 à HAIR_V), masse en bas. clumps :
+ * 128 px de haut. La texture entière fait 512 × 384 : cartes en haut (v de 0 à HAIR_V), masse en bas. clumps :
  * mèches par bande ; root : u où commencent la queue et le toupet (après les pointes du bord gauche de la crinière).
  */
 export const HAIR_MASS = { h: 128, clumps: 9, root: 0.1 };

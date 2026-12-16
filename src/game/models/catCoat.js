@@ -22,7 +22,7 @@ import { catTraits } from '../../sim/catBreeds.js';
 import { furShellMaterial } from './furShells.js';
 
 // Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
-const KITTEN_PUPIL = 0.3;
+const KITTEN_PUPIL = 0.4;
 // Truffe (sphère de la truffe, en rayons) : masque plein jusqu'à [0], nul à [1] ; rose de la texture oublié jusqu'à [2].
 const NOSE_MASK = ['0.45', '0.85', '1.3'];
 // Demi-angle de l'iris peint du chaton (rad, depuis l'axe du regard).

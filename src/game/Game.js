@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { World } from './World.js';
 import { applyToneMapping, gfx } from './gfx.js';
 import { preloadModels, loadModel, MODELS } from './assets.js';
+import { preloadTextures } from './textureAssets.js';
 import { REAL_HORSE_KEY, horseView, realHorseBase } from './models/horseReal.js'; // cheval réaliste : chargé à part
 import { REAL_DOG_KEYS, realDogBase } from './models/dogReal.js'; // chiens réalistes : chargés après le cheval
 import { REAL_SHEEP_KEY, realSheepBase } from './models/sheepReal.js'; // mouton réaliste : chargé après les chiens
@@ -281,6 +282,8 @@ export class Game {
       && k !== REAL_COW_KEY && k !== REAL_BULL_KEY
       && !dogKeys.includes(k) && !catKeys.includes(k) && !rabbitKeys.includes(k)));
     const horse = others.then(() => loadModel(REAL_HORSE_KEY));
+    // (les textures photographiées des scènes de soin, ≈ 150 Ko : textureAssets.js)
+    others.then(() => preloadTextures());
     // Chiens réalistes (shiba ≈ 0,85 Mo, jack ≈ 0,5 Mo) : demandés après le cheval, jamais attendus à l'ouverture ;
     // les chiens prennent le modèle réaliste dès qu'il arrive (onRealDogs), le procédural en attendant.
     this.realDogsReady = horse.then(() => Promise.all(dogKeys.map((k) => loadModel(k)))).then((list) => {

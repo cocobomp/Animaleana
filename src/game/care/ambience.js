@@ -235,7 +235,7 @@ export function applyAmbience(stage, decor, amb) {
   const WB0 = decor.weatherBox ?? null;
   // ---------------------------------------------------------------- le sol : mouillé, ou blanc de neige
   const grounds = (decor.ground ?? []).filter(Boolean);
-  const saved = grounds.map((m) => ({ m, color: m.color.clone(), rough: m.roughness, map: m.map }));
+  const saved = grounds.map((m) => ({ m, color: m.color.clone(), rough: m.roughness, map: m.map, normalMap: m.normalMap }));
   const hidden = [];
   if (amb.wet) {
     for (const m of grounds) {
@@ -247,6 +247,7 @@ export function applyAmbience(stage, decor, amb) {
     // (la neige recouvre l'herbe : le sol blanc, les touffes et les fleurs dessous)
     for (const m of grounds) {
       m.map = null;
+      m.normalMap = null; // (la neige lisse le relief des brins d'herbe : outdoor.js)
       m.color.set(0xe6ecf2);
       m.needsUpdate = true;
     }
@@ -467,8 +468,9 @@ export function applyAmbience(stage, decor, amb) {
       for (const s of saved) {
         s.m.color.copy(s.color);
         s.m.roughness = s.rough;
-        if (s.m.map !== s.map) {
+        if (s.m.map !== s.map || s.m.normalMap !== s.normalMap) {
           s.m.map = s.map;
+          s.m.normalMap = s.normalMap;
           s.m.needsUpdate = true;
         }
       }

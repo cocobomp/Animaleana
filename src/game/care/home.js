@@ -11,11 +11,11 @@
 // le mur de côté vers +x (le coin de la pièce derrière ses gamelles).
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { canvasTex, rng, noiseTexture } from './textures.js';
 import { parquetTexture, plasterTexture, wainscotTexture, fabricTexture, braidedRugTexture, terracottaTexture, leafTexture, gardenTexture, sunPatchTexture, paw } from './petTextures.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
+import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, stoneTexture } from './outdoor.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -526,10 +526,11 @@ export function homeSet(stage, opts = {}) {
   g.add(motes.points);
   }
 
-  // Environnement (reflets doux du poil, des gamelles, du parquet) : une pièce chaude « photographiée » une fois.
-  let env = stage.headless ? null : stage.track(() => roomEnvironment(stage.renderer, high));
+  // Environnement (reflets doux du poil, des gamelles, du parquet) : dehors le ciel du monde, dedans une pièce chaude
+  // (environment.js).
+  let env = careEnvironment(stage, { outdoor: out });
   stage.scene.environment = env?.texture ?? null;
-  stage.scene.environmentIntensity = out ? 0.5 : 0.45;
+  stage.scene.environmentIntensity = out ? OUTDOOR_ENV_INTENSITY : 0.45;
   stage.scene.background = new THREE.Color(out ? 0xbcd8ee : 0x3a2a1c);
   stage.scene.fog = out ? new THREE.Fog(0xd9e6ee, 12, 34) : new THREE.Fog(0x3a2a1c, 6, 14);
 
@@ -581,7 +582,7 @@ export function homeSet(stage, opts = {}) {
     restore(st) {
       if (st.headless) return;
       env?.dispose();
-      env = st.track(() => roomEnvironment(st.renderer, high));
+      env = careEnvironment(st, { outdoor: out });
       st.scene.environment = env.texture;
     },
     update(dt, st) {
@@ -728,22 +729,6 @@ function roundedPlate(w, h, r) {
   s.lineTo(-w / 2, -h / 2 + r);
   s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
   return new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: false, curveSegments: 6 });
-}
-
-/** Environnement des reflets : une pièce chaude « photographiée » une fois (PMREM). */
-export function roomEnvironment(renderer, high, tint = new THREE.Color(1.0, 0.88, 0.72)) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  room.traverse((o) => {
-    if (o.isMesh && o.material?.color) o.material.color.multiply(tint);
-  });
-  const env = pmrem.fromScene(room, 0.04, 0.1, 100, { size: high ? 128 : 64 });
-  room.traverse((o) => {
-    o.geometry?.dispose?.();
-    o.material?.dispose?.();
-  });
-  pmrem.dispose();
-  return env;
 }
 
 /** Rai de soleil : boîte allongée, lumière additive qui s'efface sur les bords et vers le sol. */

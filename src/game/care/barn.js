@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { stallSet, STALL } from './stall.js';
+import { careEnvironment } from './environment.js';
 import { canvasTex, rng, strawFloorTexture, noiseTexture, woodTexture } from './textures.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -656,6 +657,9 @@ export const bareBoxSet = (stage) => boxFloorSet(stage, { bare: true });
 // ---------------------------------------------------------------- l'allée de l'écurie
 
 export const AISLE = { x0: -3.2, x1: 3.2, zBoxes: -1.1, zWall: 2.4, roof: 3.1 };
+// Les reflets de l'allée : une pièce de bois chaud, discrète (la lumière du soir y reste la principale).
+const AISLE_TINT = new THREE.Color(1.0, 0.84, 0.64);
+const AISLE_ENV_INTENSITY = 0.4;
 
 /**
  * L'allée de l'écurie, à balayer : béton brossé, de l'autre côté les devants des box (planches en bas, barreaux noirs
@@ -786,17 +790,29 @@ export function aisleSet(stage) {
   }
   stage.scene.background = new THREE.Color(0x2a1e14);
   stage.scene.fog = new THREE.Fog(0x2a1e14, 7, 16);
-  stage.scene.environment = null;
+  // Reflets (le béton, les barreaux, le métal des lampes) : l'allée chaude « photographiée » une fois (environment.js),
+  // sans quoi tout y est plat.
+  let env = careEnvironment(stage, { tint: AISLE_TINT });
+  stage.scene.environment = env?.texture ?? null;
+  stage.scene.environmentIntensity = AISLE_ENV_INTENSITY;
   return {
     group: g,
     props: {},
     layout() {},
+    /** Le contexte WebGL est revenu : l'image de l'environnement est à refaire (l'ancienne est perdue). */
+    restore(st) {
+      if (st.headless) return;
+      env?.dispose();
+      env = careEnvironment(st, { tint: AISLE_TINT });
+      st.scene.environment = env.texture;
+    },
     update(dt, st) {
       const c = st.camera.position;
       roof.visible = c.y < A.roof - 0.05;
       back.visible = c.z < A.zWall - 0.05;
     },
     dispose() {
+      env?.dispose();
       for (const x of own) x.dispose?.();
       bars.dispose();
     },

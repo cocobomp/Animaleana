@@ -185,6 +185,16 @@ pluie, la chouette et le tonnerre sont de vrais enregistrements de [BigSoundBank
 coupés, nettoyés et allégés par `tools/sons/build.py`, qui liste le numéro BigSoundBank de chaque son, et rangés
 dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) sont fabriqués par le code.
 
+## Textures
+
+| Texture | Auteur | Licence | Fichiers dans `public/textures/` |
+| --- | --- | --- | --- |
+| Herbe des scènes de soin dehors : *Grass 004* | [ambientCG](https://ambientcg.com/view?id=Grass004) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `grass004-color.webp`, `grass004-normal.webp` |
+
+Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
+converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe
+peinte par le code reste.
+
 ## Page « Choisis ton chat et ton lapin » (`chats-lapins.html`, hors du jeu)
 
 Page de comparaison des chats et des lapins (`src/compare/chatsLapins.js`). Ses modèles sont dans

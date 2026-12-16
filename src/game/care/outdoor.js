@@ -8,11 +8,17 @@ import * as THREE from 'three';
 import { rng, canvasTex } from './textures.js';
 import { barnWood, lumpy } from './barnProps.js';
 import { grassTexture, tuftTexture } from './paddock.js';
+import { GRASS_PHOTO, textureCopy } from '../textureAssets.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Couleur de l'herbe selon la saison (multipliée par la texture). */
 export const GRASS_TINT = { spring: 0xe8f4cf, summer: 0xdfe8cf, autumn: 0xe0d8ae, winter: 0xcfd2bf };
+// L'herbe photographiée (textureAssets.js) : une dalle de PHOTO_TILE m, plus sombre et plus olive que l'herbe peinte
+// (sa teinte l'éclaircit et la ravive : PHOTO_BOOST multiplie la couleur de la saison), et le relief de ses brins.
+const PHOTO_TILE = 2.4;
+const PHOTO_BOOST = new THREE.Color(1.3, 1.5, 1.3);
+const PHOTO_RELIEF = 0.8;
 /** Couleurs du feuillage selon la saison (l'hiver : des arbres nus, quelques sapins). */
 export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a34, 0x5d8a3c, 0x46702f], autumn: [0xc8782c, 0xd8a03a, 0x9a4a28], winter: [0x2f5a3a, 0x355f40, 0x2a5236] };
 
@@ -24,9 +30,7 @@ export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a3
 export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = null, season = 'summer', high = true, seed = 12, flowers = 60, size = 60 } = {}) {
   const g = new THREE.Group();
   const r = rng(seed);
-  const tex = keep(grassTexture());
-  tex.repeat.set(size / 3.6, size / 3.6);
-  const groundMat = keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: GRASS_TINT[season] ?? GRASS_TINT.summer }));
+  const groundMat = keep(grassGround(keep, size, season));
   groundMat.userData.main = true; // (le sol lui-même : en voyage, il devient sable ou terre rouge, away.js)
   const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(size, size)), groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -84,6 +88,29 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
     }
   }
   return { group: g, mats: [groundMat, tuftMat], ground };
+}
+
+/**
+ * La matière du sol herbeux (size : son côté, en m) : l'herbe photographiée si elle est chargée (textureAssets.js),
+ * sinon l'herbe peinte.
+ */
+function grassGround(keep, size, season) {
+  const tint = new THREE.Color(GRASS_TINT[season] ?? GRASS_TINT.summer);
+  const photo = textureCopy(GRASS_PHOTO.color);
+  const relief = photo ? textureCopy(GRASS_PHOTO.normal) : null;
+  if (!photo || !relief) {
+    const tex = keep(grassTexture());
+    tex.repeat.set(size / 3.6, size / 3.6);
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: tint });
+  }
+  for (const tex of [keep(photo), keep(relief)]) tex.repeat.set(size / PHOTO_TILE, size / PHOTO_TILE);
+  return new THREE.MeshStandardMaterial({
+    map: photo,
+    normalMap: relief,
+    normalScale: new THREE.Vector2(PHOTO_RELIEF, PHOTO_RELIEF),
+    roughness: 1,
+    color: tint.multiply(PHOTO_BOOST),
+  });
 }
 
 /** Les matières du bois des clôtures (poteaux plus vieux, lisses plus claires). */

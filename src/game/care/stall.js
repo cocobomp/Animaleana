@@ -7,12 +7,15 @@
 // Repère : le cheval est au milieu, de profil, la tête vers +x ; on se tient du côté +z (la porte du box).
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { plateTexture } from '../models/interiorKit.js';
 import { hayNet, feeder, bucket, waterTap, BUCKET, FEEDER, NET_DEPTH, avatarHand } from './props.js';
 import { canvasTex, woodTexture, strawFloorTexture, noiseTexture } from './textures.js';
 import { waterTrough } from './barnProps.js';
+import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
+
+// Reflets, dedans (ou dehors sans monde) : le bois chaud du box (environment.js).
+const STALL_TINT = new THREE.Color(1.0, 0.86, 0.68);
 
 export const STALL = { halfW: 1.85, back: -1.45, front: 2.2, low: 1.3, high: 2.6, roof: 3.05 };
 
@@ -361,11 +364,11 @@ export function stallSet(stage, opts = {}) {
   g.add(motes.points);
   }
 
-  // Environnement (reflets doux du pelage, du seau, du métal) : un petit box chaud « photographié » une fois.
-  // (sans WebGL, dans les tests : pas d'environnement)
-  let env = stage.headless ? null : stage.track(() => roomEnvironment(stage.renderer, high));
+  // Environnement (reflets doux du pelage, du seau, du métal) : dehors le ciel du monde, dedans un petit box chaud
+  // (environment.js). (sans WebGL, dans les tests : pas d'environnement)
+  let env = careEnvironment(stage, { outdoor: out, tint: STALL_TINT });
   stage.scene.environment = env?.texture ?? null;
-  stage.scene.environmentIntensity = out ? 0.5 : 0.42;
+  stage.scene.environmentIntensity = out ? OUTDOOR_ENV_INTENSITY : 0.42;
   stage.scene.background = new THREE.Color(out ? 0xbcd8ee : 0x2a1e14);
   stage.scene.fog = out ? new THREE.Fog(0xd9e6ee, 14, 36) : new THREE.Fog(0x2a1e14, 7, 16);
 
@@ -459,7 +462,7 @@ export function stallSet(stage, opts = {}) {
     restore(st) {
       if (st.headless) return;
       env?.dispose();
-      env = st.track(() => roomEnvironment(st.renderer, high));
+      env = careEnvironment(st, { outdoor: out, tint: STALL_TINT });
       st.scene.environment = env.texture;
     },
     update(dt, st) {
@@ -521,22 +524,6 @@ function boxHangAreas(S, win, walls) {
     side(1, 0.25, S.low - 0.06),
     side(1, S.high + 0.07, S.roof - 0.2),
   ];
-}
-
-/** Environnement des reflets : un petit box chaud « photographié » une fois (PMREM). */
-function roomEnvironment(renderer, high) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  room.traverse((o) => {
-    if (o.isMesh && o.material?.color) o.material.color.multiply(new THREE.Color(1.0, 0.86, 0.68));
-  });
-  const env = pmrem.fromScene(room, 0.04, 0.1, 100, { size: high ? 128 : 64 });
-  room.traverse((o) => {
-    o.geometry?.dispose?.();
-    o.material?.dispose?.();
-  });
-  pmrem.dispose();
-  return env;
 }
 
 /** Brins de paille posés sur la litière (un seul InstancedMesh, couleurs variées). */

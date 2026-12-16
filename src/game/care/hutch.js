@@ -15,8 +15,12 @@ import { canvasTex, rng, strawFloorTexture, hayTexture, woodTexture, noiseTextur
 import { wireMeshTexture, gardenTexture } from './petTextures.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
-import { roomEnvironment, namePlateTexture, travelCrate } from './home.js';
+import { namePlateTexture, travelCrate } from './home.js';
+import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { grassField, skySphere } from './outdoor.js';
+
+// Reflets, dedans (ou dehors sans monde) : une pièce claire, un peu verte (environment.js).
+const HUTCH_TINT = new THREE.Color(0.95, 1.0, 0.92);
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -351,9 +355,10 @@ export function hutchSet(stage, opts = {}) {
   rim.position.set(R.side + 2, 2, R.back - 2);
   rim.target.position.set(L.body.x, H * 0.5, 0);
   g.add(rim, rim.target);
-  let env = stage.headless ? null : stage.track(() => roomEnvironment(stage.renderer, high, new THREE.Color(0.95, 1.0, 0.92)));
+  // (le clapier est dehors : le ciel du monde, ou à défaut une pièce claire un peu verte, environment.js)
+  let env = careEnvironment(stage, { outdoor: true, tint: HUTCH_TINT });
   stage.scene.environment = env?.texture ?? null;
-  stage.scene.environmentIntensity = 0.5;
+  stage.scene.environmentIntensity = OUTDOOR_ENV_INTENSITY;
   stage.scene.background = new THREE.Color(0xbfd8e8);
   stage.scene.fog = new THREE.Fog(0xcfe0e8, 5, 12);
 
@@ -389,7 +394,7 @@ export function hutchSet(stage, opts = {}) {
     restore(st) {
       if (st.headless) return;
       env?.dispose();
-      env = st.track(() => roomEnvironment(st.renderer, high, new THREE.Color(0.95, 1.0, 0.92)));
+      env = careEnvironment(st, { outdoor: true, tint: HUTCH_TINT });
       st.scene.environment = env.texture;
     },
     update(dt, st) {

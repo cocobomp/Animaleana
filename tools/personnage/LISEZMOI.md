@@ -34,7 +34,7 @@ WORK=<travail> GT=<dossier avec node_modules de @gltf-transform/core, extensions
    30 %) ; export GLB avec le squelette.
 4. **`pack.mjs`** : textures WebP 1024 (détail et normales de la peau seulement), compression meshopt.
 
-Résultat : `Body` ≈ 16 k triangles (de près, qualité haute), `BodyLow` ≈ 5 k (au-delà de 9 m, et toujours en
+Résultat : `Body` ≈ 15,6 k triangles (de près, qualité haute), `BodyLow` ≈ 5 k (au-delà de 9 m, et toujours en
 qualité basse sur téléphone) ; ≈ 325 Ko.
 
 ## Dans le jeu (`avatarBody.js`)

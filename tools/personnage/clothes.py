@@ -73,6 +73,9 @@ def dress(obj):
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     dl = bm.verts.layers.deform.verify()
+    # Le glTF dédouble les sommets le long des coutures des UV : on les recoud (sinon chaque couture devenait un bord,
+    # avec un ourlet en plein milieu de l'épaule).
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
     feet = _foot_sources(bm, dl, names)
     _cut_planes(bm)
     arm, leg = _part_weights(bm, dl, names)
@@ -139,8 +142,9 @@ def _shape_cloth(bm, region):
         z = v.co.z
         if r in (TOP, BOTTOM) and abs(v.co.x) < 0.2:
             # Buste d'enfant : le devant (poitrine, ventre) revient vers l'axe, le dos se redresse un peu ; même
-            # réglage pour le tee-shirt et le haut du pantalon (le bas du tee-shirt reste par-dessus).
-            k = _ramp(z, 0.8, 1.02) * _ramp(-z, -1.36, -1.26)
+            # réglage pour le tee-shirt et le haut du pantalon (le bas du tee-shirt reste par-dessus). Fondu vers
+            # les épaules et les manches (sans quoi un pli marquait le bord de la zone aplatie).
+            k = _ramp(z, 0.8, 1.02) * _ramp(-z, -1.36, -1.26) * _ramp(-abs(v.co.x), -0.2, -0.12)
             front = v.co.y < cy
             if front or r == TOP:
                 s = 0.4 if front else 0.85

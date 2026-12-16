@@ -83,11 +83,12 @@ Ces modifications sont faites par les scripts de `tools/chat/` (voir `tools/chat
   les pattes arrière, couché étalé, en boule, toilette, renifler, manger, binky, tapi, porté dans les bras,
   transitions), pattes jamais étirées (cinématique inverse bornée, aucune translation d'os sauf la racine), pieds posés
   tenus sur place, corps recalé au-dessus du sol, robe recolorée par shader, proportions et poils des races par
-  déformation et cartes de poils (angora, crinière du tête de lion), textures WebP, compression meshopt, version
-  allégée pour le lointain. Fichier : `rabbit.glb`, lapins de toutes les races sauf le bélier (et leurs lapereaux).
+  déformation et cartes de poils (angora, crinière du tête de lion), cartes de relief (normales) et de poil tirées de
+  la photo du pelage (`tools/lapin/fur_maps.mjs`), textures WebP, compression meshopt, version allégée pour le
+  lointain. Fichier : `rabbit.glb`, lapins de toutes les races sauf le bélier (et leurs lapereaux).
 - « Rabbit Rigged » par **FourthGreen**, https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5,
   sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). **Modifié** : mêmes traitements (os de bout
-  sans poids retirés, clip d'origine remplacé). Fichier : `rabbit_lop.glb`, lapins béliers (oreilles tombantes).
+  sans poids retirés, clip d'origine remplacé, texture du pelage agrandie à 512 px). Fichier : `rabbit_lop.glb`, lapins béliers (oreilles tombantes).
 - La course en bonds et le saut des deux lapins sont rejoués d'après les clips « Running » et « Jump » du lapin de
   **CDmir (Čestmír Dammer)**, « Rabbit », https://opengameart.org/content/rabbit-0 (CC0 1.0 : attribution non exigée,
   par courtoisie) ; gabarits relevés dans `tools/lapin/templates/`.
@@ -109,7 +110,9 @@ Ces modifications sont faites par les scripts de `tools/lapin/` (voir `tools/lap
   les agneaux.
 
 Ces modifications sont faites par les scripts de `tools/mouton/` (voir `tools/mouton/LISEZMOI.md`) et, en jeu, par
-`src/game/models/sheepReal.js` et `sheepCoat.js` (races, robes, toison qui suit la tonte, animations). Le mouton
+`src/game/models/sheepReal.js` et `sheepCoat.js` (races, robes, toison qui suit la tonte, animations).
+Une occlusion ambiante par sommet (attribut `_AO`) est cuite dans `sheep.glb`, `goat.glb`, `cow.glb` et `bull.glb` par
+`tools/ruminants/bake-ao.mjs` (voir `tools/ruminants/LISEZMOI.md`). Le mouton
 sculpté par le code reste le modèle de repli pendant le chargement ou si le fichier ne se charge pas.
 
 ### La chèvre (MIT)

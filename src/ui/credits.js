@@ -93,8 +93,8 @@ export const MODEL_CREDITS = [
     url: 'https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67',
     license: CC_BY,
     changes: {
-      fr: 'Mis à l\'échelle, allures (course et saut d\'après le lapin de CDmir, CC0), positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions et poils des races (angora, crinière du tête de lion), textures WebP et compression meshopt.',
-      en: 'Rescaled, gaits (run and jump after CDmir\'s rabbit, CC0), postures and gestures added, legs never stretched, coats recoloured by the game, breed proportions and fur (angora, lionhead mane), WebP textures and meshopt compression.',
+      fr: 'Mis à l\'échelle, allures (course et saut d\'après le lapin de CDmir, CC0), positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions et poils des races (angora, crinière du tête de lion), cartes de relief et de poil ajoutées, textures WebP et compression meshopt.',
+      en: 'Rescaled, gaits (run and jump after CDmir\'s rabbit, CC0), postures and gestures added, legs never stretched, coats recoloured by the game, breed proportions and fur (angora, lionhead mane), relief and fur maps added, WebP textures and meshopt compression.',
     },
   },
   {
@@ -104,8 +104,8 @@ export const MODEL_CREDITS = [
     url: 'https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5',
     license: CC_BY,
     changes: {
-      fr: 'Mis à l\'échelle, os de bout retirés, allures, positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions du bélier, textures WebP et compression meshopt.',
-      en: 'Rescaled, end bones removed, gaits, postures and gestures added, legs never stretched, coats recoloured by the game, lop proportions, WebP textures and meshopt compression.',
+      fr: 'Mis à l\'échelle, os de bout retirés, allures, positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions du bélier, cartes de relief et de poil ajoutées, texture agrandie à 512 px, textures WebP et compression meshopt.',
+      en: 'Rescaled, end bones removed, gaits, postures and gestures added, legs never stretched, coats recoloured by the game, lop proportions, relief and fur maps added, texture upscaled to 512 px, WebP textures and meshopt compression.',
     },
   },
   {
@@ -117,8 +117,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, poids de la peau refaits (poitrail, cuisse, encolure), toison tondue (cible de forme), cornes et 14 animations ajoutées (allures, brouter, couché, ruminer, dormir, bêler, gambade), races et robes peintes par le jeu, textures WebP et compression meshopt.',
-      en: 'Bones renamed, skin weights redone (chest, thigh, neck), shorn fleece (morph target), horns and 14 animations added (gaits, grazing, lying, ruminating, sleeping, bleating, lamb play), breeds and coats painted by the game, WebP textures and meshopt compression.',
+      fr: 'Os renommés, poids de la peau refaits (poitrail, cuisse, encolure), toison tondue (cible de forme), cornes et 14 animations ajoutées (allures, brouter, couché, ruminer, dormir, bêler, gambade), races et robes peintes par le jeu, occlusion ambiante cuite par sommet, textures WebP et compression meshopt.',
+      en: 'Bones renamed, skin weights redone (chest, thigh, neck), shorn fleece (morph target), horns and 14 animations added (gaits, grazing, lying, ruminating, sleeping, bleating, lamb play), breeds and coats painted by the game, per-vertex ambient occlusion baked, WebP textures and meshopt compression.',
     },
   },
   {
@@ -130,8 +130,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, os des cornes, de la barbe et de la mamelle ajoutés, cornes arquées de la chèvre brune en cible de forme, poids de la peau refaits (poitrail, bréchet, cuisse, mamelle), 20 animations ajoutées (allures, brouter au sol et dressée contre la barrière, couchée, ruminer, dormir, bêler, traite, coup de tête, saut, gambade du chevreau), races et robes peintes par le jeu, textures WebP et compression meshopt.',
-      en: 'Bones renamed, horn, beard and udder bones added, the brown goat’s curved horns as a morph target, skin weights redone (chest, brisket, thigh, udder), 20 animations added (gaits, grazing on the ground and reared up against the fence, lying, ruminating, sleeping, bleating, milking, headbutt, jump, kid play), breeds and coats painted by the game, WebP textures and meshopt compression.',
+      fr: 'Os renommés, os des cornes, de la barbe et de la mamelle ajoutés, cornes arquées de la chèvre brune en cible de forme, poids de la peau refaits (poitrail, bréchet, cuisse, mamelle), 20 animations ajoutées (allures, brouter au sol et dressée contre la barrière, couchée, ruminer, dormir, bêler, traite, coup de tête, saut, gambade du chevreau), races et robes peintes par le jeu, occlusion ambiante cuite par sommet, textures WebP et compression meshopt.',
+      en: 'Bones renamed, horn, beard and udder bones added, the brown goat’s curved horns as a morph target, skin weights redone (chest, brisket, thigh, udder), 20 animations added (gaits, grazing on the ground and reared up against the fence, lying, ruminating, sleeping, bleating, milking, headbutt, jump, kid play), breeds and coats painted by the game, per-vertex ambient occlusion baked, WebP textures and meshopt compression.',
     },
   },
   {
@@ -141,8 +141,8 @@ export const MODEL_CREDITS = [
     url: 'https://opengameart.org/content/realtime-ranchers-3d-model-pack',
     license: CC0,
     changes: {
-      fr: 'Squelette créé (os des cornes, de la mamelle, des oreilles et de la queue), 16 animations ajoutées (allures, brouter, manger, se coucher et se relever, couchée, ruminer, dormir, meugler, traite, queue qui chasse les mouches, gambade et tétée du veau), robe changée en carte de grain et masque, races peintes par le jeu, textures WebP et compression meshopt.',
-      en: 'Skeleton created (horn, udder, ear and tail bones), 16 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, milking, tail swishing at flies, calf play and suckling), coat turned into a grain map and mask, breeds painted by the game, WebP textures and meshopt compression.',
+      fr: 'Squelette créé (os des cornes, de la mamelle, des oreilles et de la queue), 16 animations ajoutées (allures, brouter, manger, se coucher et se relever, couchée, ruminer, dormir, meugler, traite, queue qui chasse les mouches, gambade et tétée du veau), robe changée en carte de grain et masque, races peintes par le jeu, occlusion ambiante cuite par sommet, textures WebP et compression meshopt.',
+      en: 'Skeleton created (horn, udder, ear and tail bones), 16 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, milking, tail swishing at flies, calf play and suckling), coat turned into a grain map and mask, breeds painted by the game, per-vertex ambient occlusion baked, WebP textures and meshopt compression.',
     },
   },
   {
@@ -154,8 +154,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, os des cornes et du scrotum ajoutés, poids de la peau refaits, 14 animations ajoutées (allures, brouter, manger, se coucher et se relever, couché, ruminer, dormir, meugler, chasser une mouche, secouer la tête), robe changée en carte de grain et masque, races, robes et longues cornes faites par le jeu, textures WebP et compression meshopt.',
-      en: 'Bones renamed, horn and scrotum bones added, skin weights redone, 14 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, chasing a fly, shaking the head), coat turned into a grain map and mask, breeds, coats and long horns made by the game, WebP textures and meshopt compression.',
+      fr: 'Os renommés, os des cornes et du scrotum ajoutés, poids de la peau refaits, 14 animations ajoutées (allures, brouter, manger, se coucher et se relever, couché, ruminer, dormir, meugler, chasser une mouche, secouer la tête), robe changée en carte de grain et masque, races, robes et longues cornes faites par le jeu, occlusion ambiante cuite par sommet, textures WebP et compression meshopt.',
+      en: 'Bones renamed, horn and scrotum bones added, skin weights redone, 14 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, chasing a fly, shaking the head), coat turned into a grain map and mask, breeds, coats and long horns made by the game, per-vertex ambient occlusion baked, WebP textures and meshopt compression.',
     },
   },
   {

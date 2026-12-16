@@ -115,10 +115,15 @@ const ONE = {
   ringlets: 0,
   // queue relevée haut en action (au trot, au galop, au jeu : le panache du toller), 0 → 1
   tailAction: 0,
+  // yeux gonflés (chiots : 0,2 → 20 % plus grands au centre)
+  eyeBig: 0,
 };
 
+/** Yeux des chiots : gonflés de 32 % au centre (dogReal.js eyeBulge). */
+const PUPPY_EYES = 0.32;
+
 /** Paramètres du gabarit mis dans la clé seulement s'ils ne sont pas nuls (tout nouveau paramètre va ici : voir dogBuild). */
-const KEY_IF_SET = new Set(['ringlets', 'tailAction']);
+const KEY_IF_SET = new Set(['ringlets', 'tailAction', 'eyeBig']);
 
 /** Effilement de la queue selon son port (rayon perdu à la pointe) : le panache et la loutre s'affinent au bout. */
 const TAPER = { plume: 0.55, otter: 0.6, sabre: 0.4, whip: 0.4, sickle: 0.3, carrot: 0.3, curl: 0, stub: 0.15, level: 0.5, flag: 0.6, flat: 0.3, screw: 0.2, brush: 0.5 };
@@ -172,6 +177,7 @@ export function dogBuild(look = {}, puppy = false) {
     B.tuck *= 0.3;
     B.chest *= 0.3;
     B.eyeOpen = Math.max(B.eyeOpen, 0.9);
+    B.eyeBig = PUPPY_EYES;
     // (front lisse, stop doux, ni babines ni bajoues, coins de la bouche à peine relevés : pas une tête de vieux chien)
     B.mouth = 0.45;
     B.cheek = Math.max(B.cheek, 0.4);

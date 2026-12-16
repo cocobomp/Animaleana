@@ -20,6 +20,8 @@ import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
 import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
 import { dogFurPlan, makeDogShells } from './dogFur.js';
+import { loadDogRelief, reliefParams } from './dogRelief.js';
+import { paintNose } from './dogNose.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -73,6 +75,25 @@ function coatRoughness(B, plan) {
   if (plan.dark) return ROUGH_DARK;
   if (plan.sheen) return ROUGH_SHEEN;
   return ROUGH_PLAIN;
+}
+
+/** Rayon de la zone gonflée autour de chaque œil, rapporté à la demi-distance entre les yeux. */
+const EYE_BULGE_R = 0.62;
+
+/** Gonfle les deux yeux de k (0,2 : 20 % au centre), en douceur jusqu'au bord de la zone (pts : points de la race). */
+function eyeBulge({ H, I, total, get, set, p }, k) {
+  const eyes = [H[I('eyeL')], H[I('eyeR')]].map((e) => e.clone());
+  const R = (eyes[0].distanceTo(eyes[1]) / 2) * EYE_BULGE_R;
+  for (let j = 0; j < total; j++) {
+    get(j, p);
+    for (const c of eyes) {
+      const dist = p.distanceTo(c);
+      if (dist >= R) continue;
+      const f = 1 - dist / R;
+      p.sub(c).multiplyScalar(1 + k * f * f * (3 - 2 * f)).add(c);
+    }
+    set(j, p);
+  }
 }
 
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
@@ -440,6 +461,7 @@ export function realDogBase(gltf, kind) {
     };
   }
   base.landUniforms = makeLandUniforms(land);
+  loadDogRelief(base.landUniforms, kind);
   // Les textures du GLB sont partagées par tous les chiens : jamais libérées avec l'un d'eux.
   for (const p of Object.values(prims)) if (p.material.map) p.material.map.userData.shared = true;
   gltf.userData.dogBase = base;
@@ -862,6 +884,9 @@ export function deformDog(base, B) {
       }
     }
   }
+  // 4b. Grands yeux (chiots) : l'œil, ses paupières et le tour de l'orbite gonflés autour du centre de l'œil, de moins
+  //     en moins loin de lui (le regard d'un chiot, pas un adulte en réduction aux petits yeux).
+  if (B.eyeBig > 0) eyeBulge({ H, I, total, get, set, p }, B.eyeBig);
   // 5. Museau plus court ou plus long, plus large ou plus fin, devant les yeux.
   if (B.snout !== 1 || B.muzzleW !== 1) {
     const HJ = H[headI].clone();
@@ -2163,6 +2188,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   // (touffu : des mèches aussi, celles du poil soyeux, plus légères — le panache et la collerette du spitz étaient lisses)
   uniforms.cCurl.value.set(B.curly ? 1 - B.ringlets : B.fluffy ? 0.12 * B.fluffy : 0, B.silky ? 1 : B.feather >= 0.8 ? 0.55 : B.fluffy ? 0.45 * B.fluffy : 0, B.ringlets);
   uniforms.cWrinkle.value = B.wrinkle ?? 0;
+  uniforms.cReliefK.value.set(...reliefParams(B));
   // Os de la langue (indices contigus du squelette) : rose dans le shader jusqu'au bout.
   const tongueI = [1, 2, 3, 4, 5, 6].map((k) => base.index.get('tongue' + k)).filter((i) => i !== undefined);
   if (tongueI.length && Math.max(...tongueI) - Math.min(...tongueI) === tongueI.length - 1) uniforms.cTongue.value.set(Math.min(...tongueI), Math.max(...tongueI));
@@ -2176,15 +2202,9 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const noseK = B.beard ? (B.ringlets ? 0.62 : 0.72) : 1;
   const spheres = keepCfg.nose ? [{ s: new THREE.Vector4(base.land.nose.x, base.land.nose.y + (1 - noseK) * keepCfg.nose[0] * 0.5, base.land.nose.z - keepCfg.nose[0] * 0.4, keepCfg.nose[0] * noseK), l: keepCfg.nose[1] * (B.beard ? 0.55 : 1) }] : [];
   void nose;
-  // (bouclettes serrées : truffe peinte, brune comme chez le lagotto — plus claire sur les robes orange —, au lieu de
-  // celle de la texture, une tache grise floue dans la barbe ; voir cNose dans dogCoat.js)
-  if (B.ringlets && spheres.length) {
-    const s0 = spheres[0].s;
-    uniforms.cNose.value.set(s0.x, s0.y, s0.z + keepCfg.nose[0] * 0.08, s0.w * 0.88);
-    const hsl = new THREE.Color(look.coat ?? 0xffffff).getHSL({}, THREE.SRGBColorSpace);
-    uniforms.cNoseC.value.setHex(hsl.s > 0.45 && hsl.l > 0.45 && hsl.l < 0.8 && hsl.h < 0.12 ? 0x523020 : 0x2b1b15);
-    spheres[0].l = 0;
-  }
+  // Truffe peinte pour toutes les races (dogNose.js) : bord net, narines, grain de cuir, humide ; celle de la texture
+  // était une tache grise floue, cernée de poil clair sur les robes sombres.
+  if (spheres.length) paintNose(uniforms, spheres[0], { keepNose: keepCfg.nose, ringlets: B.ringlets, coat: look.coat, snout: B.snout, puppy: B.puppy });
   const coatMat = coatMaterial(base.prims.coat.material, uniforms, {
     role: 'fur', means: base.means, detail: base.detail, contrast: base.cfg.grain, keep: { ...keepCfg, spheres },
   });

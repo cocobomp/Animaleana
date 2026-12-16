@@ -25,6 +25,8 @@ const MAX_UV = 3;
 export const COAT_ROUGH_DRY = 0.7;
 export const COAT_ROUGH_WET = 0.55;
 export const COAT_WET_ALBEDO = 0.7;
+/** Rugosité de la truffe (cuir humide). */
+const NOSE_ROUGH = 0.36;
 const glslFloat = (x) => x.toFixed(3);
 
 const lum = (c) => {
@@ -333,6 +335,9 @@ export function makeCoatUniforms() {
     // Truffe peinte (lagotto, dans sa barbe : centre xyz au repos, rayon w ; 0 : celle de la texture) et sa couleur.
     cNose: { value: new THREE.Vector4(0, 0, 0, 0) },
     cNoseC: { value: new THREE.Color(0x3a2419) },
+    // Relief des mèches peintes (cRelief, carte du modèle) : hauteur des mèches (m), creux ombrés (0 → 1), rugosité
+    // qui suit les mèches (écart), relief de la face (part du corps).
+    cReliefK: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
 }
 
@@ -384,6 +389,9 @@ export function makeLandUniforms(L) {
     cMisc: { value: new THREE.Vector4(L.midX, L.tailTipZ, L.neckZ, L.tailBaseZ) },
     // (hauteur de la truffe : le dessus du museau descend des yeux jusqu'à elle — la liste le suit)
     cNoseY: { value: L.nose?.y ?? L.eyeY - 0.03 },
+    // Carte de relief du poil du modèle (tools/chien/relief.mjs : R hauteur, G creux), chargée après coup (null : à
+    // plat).
+    cRelief: { value: null },
   };
 }
 
@@ -554,6 +562,8 @@ uniform float cKeepL[${MAX_KEEP}];
 uniform vec4 cKeepUv[${MAX_UV}];
 uniform vec4 cKeepOpt;
 uniform sampler2D cDetail;
+uniform sampler2D cRelief;
+uniform vec4 cReliefK;
 varying vec3 vCmpPos;
 varying vec4 vCmpPart;
 varying float vCmpLow;
@@ -681,6 +691,36 @@ float cmpSpots(vec3 p) {
     best = max(best, 1.0 - smoothstep(r - aa, r + aa, d));
   }
   return best;
+}
+// Truffe peinte (cNose) : masque (bord net), narines et grain de cuir (petits pavés bombés, ~1 mm), sur la position de
+// repos. Renvoie (masque, narines, hauteur du grain, 0).
+vec4 cmpNose(vec3 p) {
+  vec3 nq = p - cNose.xyz;
+  float w = cNose.w;
+  // (truffe vue de face : plus large que haute, le dessous un peu aplati)
+  float dn = length(nq * vec3(0.92, nq.y < 0.0 ? 1.45 : 1.2, 1.0)) + (cmpNoise(p * 260.0) - 0.5) * 0.0012;
+  float aa = fwidth(dn) + 1e-5;
+  float nm = 1.0 - smoothstep(w - aa, w + aa, dn);
+  if (nm <= 0.0) return vec4(0.0);
+  // narines : deux virgules sur le devant, ouvertes vers le bas et l'extérieur
+  vec2 q = vec2(abs(nq.x) - w * 0.34, nq.y + w * 0.1);
+  q = mat2(0.86, 0.5, -0.5, 0.86) * q;
+  float nl = length(q * vec2(1.0, 1.9));
+  float nost = (1.0 - smoothstep(w * 0.1, w * 0.17, nl)) * smoothstep(0.0, w * 0.45, nq.z);
+  // sillon du milieu (sous les narines, jusqu'à la lèvre)
+  float groove = (1.0 - smoothstep(w * 0.02, w * 0.06, abs(nq.x))) * (1.0 - smoothstep(-w * 0.2, w * 0.05, nq.y)) * smoothstep(0.0, w * 0.4, nq.z);
+  nost = max(nost, groove * 0.6);
+  // grain : pavés (distance au centre de la cellule la plus proche, 2 × 2 × 2 cellules)
+  vec3 c = p * 900.0;
+  vec3 b = floor(c - 0.5);
+  float f1 = 9.0;
+  for (int z = 0; z <= 1; z++) for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) {
+    vec3 cc = b + vec3(float(x), float(y), float(z));
+    vec3 o = cc + 0.5 + (vec3(cmpHash(cc), cmpHash(cc + 13.1), cmpHash(cc + 27.3)) - 0.5) * 0.6;
+    f1 = min(f1, length(c - o));
+  }
+  float grain = 1.0 - smoothstep(0.25, 0.75, f1);
+  return vec4(nm, nost, grain, 0.0);
 }
 vec3 cmpHsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -899,6 +939,8 @@ vec3 cmpCoat(vec3 p, vec4 part) {
 const COLOR_F = /* glsl */ `
 float cmpEyeK = 0.0;
 float cmpCatch = 0.0;
+// (truffe peinte : humide, sauf les narines)
+float cmpNoseK = 0.0;
 // (bouclettes serrées : calculées une fois, pour la couleur et pour le relief)
 float cmpCurlZ = 0.0;
 vec3 cmpCurlG = vec3(0.0);
@@ -990,6 +1032,10 @@ if (cOn > 0.5) {
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
   vec3 nc = min(coat * detail, vec3(1.0));
   nc *= mix(1.0, ${glslFloat(COAT_WET_ALBEDO)}, cWet);
+  // (creux entre les mèches peintes : un peu d'ombre, la robe recolorée garde le volume du poil)
+  #ifdef USE_MAP
+  if (cReliefK.y > 0.0) nc *= mix(1.0, texture2D(cRelief, vMapUv).g, cReliefK.y);
+  #endif
   // (effacé de loin, comme le relief : sinon des pixels qui scintillent)
   float fwC = length(fwidth(vCmpPos));
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
@@ -1050,14 +1096,14 @@ if (cOn > 0.5) {
   // sur des texels flous, faisait une tache grise étalée sans contour, et la lèvre sombre une bavure dessous. Une
   // truffe brune au bord net (adouci d'un pixel), deux narines plus sombres en avant.
   if (cNose.w > 0.0) {
-    vec3 nq = vCmpPos - cNose.xyz;
-    float dn = length(nq * vec3(1.0, 1.25, 1.0)) + (cmpNoise(vCmpPos * 260.0) - 0.5) * 0.0015;
-    float aa = fwidth(dn) + 1e-5;
-    float nm = 1.0 - smoothstep(cNose.w - aa, cNose.w + aa, dn);
-    float nost = (1.0 - smoothstep(0.0025, 0.0045, length(vec2(abs(nq.x) - cNose.w * 0.36, nq.y + cNose.w * 0.12)))) * smoothstep(0.0, cNose.w * 0.4, nq.z);
-    vec3 nc2 = cNoseC * (0.82 + 0.3 * cmpNoise(vCmpPos * 700.0)) * (1.0 - 0.55 * nost);
-    diffuseColor.rgb = mix(diffuseColor.rgb, nc2, nm);
-    cmpEyeK = max(cmpEyeK, nm * 0.35);
+    vec4 nz = cmpNose(vCmpPos);
+    // (grain effacé de loin : moins d'un pixel par pavé, il scintille)
+    float gk = 1.0 - smoothstep(0.3, 0.8, length(fwidth(vCmpPos)) * 900.0);
+    // (dessus de la truffe un peu plus clair et mat, narines presque noires)
+    vec3 nc2 = cNoseC * (0.9 + 0.22 * smoothstep(0.0, cNose.w, vCmpPos.y - cNose.y)) * (1.0 - 0.75 * nz.y);
+    nc2 *= mix(1.0, 0.82 + 0.3 * nz.z, gk);
+    diffuseColor.rgb = mix(diffuseColor.rgb, nc2, nz.x);
+    cmpNoseK = nz.x * (1.0 - nz.y);
   }
   // Blanc de l'œil du shiba : foncé (il se voyait autour de l'iris dès que la tête grandit : chiots aux yeux ronds)
   if (eyeK > 0.5) {
@@ -1094,6 +1140,37 @@ if (cOn > 0.5 && cRole > 0.5 && (cCurl.x > 0.0 || cCurl.y > 0.0 || cCurl.z > 0.0
   normal = normalize(abs(det) * normal - grad);
 }`;
 
+// Relief des mèches peintes (carte cRelief) : la normale penche selon la pente de la hauteur lue en trois points
+// (comme la bumpMap de three, sans tangentes) ; les mipmaps l'adoucissent de loin. Pas sur les yeux ni la truffe.
+const RELIEF_F = /* glsl */ `
+#ifdef USE_MAP
+if (cOn > 0.5 && cRole > 0.5 && cReliefK.x > 0.0) {
+  vec2 ruv = vMapUv;
+  float rh0 = texture2D(cRelief, ruv).r;
+  vec2 rdH = vec2(texture2D(cRelief, ruv + dFdx(ruv)).r - rh0, texture2D(cRelief, ruv + dFdy(ruv)).r - rh0);
+  rdH *= cReliefK.x * mix(1.0, cReliefK.w, vCmpPart.z) * (1.0 - cmpEyeK) * (1.0 - 0.6 * cWet);
+  vec3 rsx = dFdx(-vViewPosition);
+  vec3 rsy = dFdy(-vViewPosition);
+  vec3 rr1 = cross(rsy, normal);
+  vec3 rr2 = cross(normal, rsx);
+  float rdet = dot(rsx, rr1);
+  normal = normalize(abs(rdet) * normal - sign(rdet) * (rdH.x * rr1 + rdH.y * rr2));
+}
+#endif
+// (grain de cuir de la truffe : pavés bombés, narines en creux)
+if (cOn > 0.5 && cRole > 0.5 && cmpNoseK > 0.0) {
+  vec4 nz = cmpNose(vCmpPos);
+  float gk = 1.0 - smoothstep(0.3, 0.8, length(fwidth(vCmpPos)) * 900.0);
+  float nh = (nz.z * 0.00018 * gk - nz.y * 0.0015) * nz.x;
+  vec2 ndH = vec2(dFdx(nh), dFdy(nh));
+  vec3 nsx = dFdx(-vViewPosition);
+  vec3 nsy = dFdy(-vViewPosition);
+  vec3 nr1 = cross(nsy, normal);
+  vec3 nr2 = cross(normal, nsx);
+  float ndet = dot(nsx, nr1);
+  normal = normalize(abs(ndet) * normal - sign(ndet) * (ndH.x * nr1 + ndH.y * nr2));
+}`;
+
 // Lisière claire des robes sombres (lumière rasante sur le poil lustré : le modelé de la tête et du corps se lit) et
 // reflet de l'œil toujours visible.
 const SHEEN_F = /* glsl */ `
@@ -1102,6 +1179,13 @@ if (cOn > 0.5 && cRole > 0.5) {
   totalEmissiveRadiance += cSheen * vec3(0.075, 0.062, 0.052) * fr * (1.0 - cmpEyeK);
   totalEmissiveRadiance += vec3(0.55) * cmpCatch;
 }`;
+
+// Rugosité qui suit les mèches : le dessus des mèches luit un peu plus que les creux (le poil n'est pas une surface
+// unie), au-dessus du plancher du poil sec.
+const RELIEF_ROUGH_F = /* glsl */ `
+#ifdef USE_MAP
+if (cReliefK.z > 0.0) roughnessFactor += (0.5 - texture2D(cRelief, vMapUv).r) * cReliefK.z;
+#endif`;
 
 const _v = new THREE.Vector3();
 
@@ -1341,10 +1425,10 @@ export function coatMaterial(src, shared, opts) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v7';
+  mat.customProgramCacheKey = () => 'dog-coat-v9';
   return mat;
 }

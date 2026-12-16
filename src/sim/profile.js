@@ -15,6 +15,7 @@ import { upgradeCatLook } from './catBreeds.js';
 import { defaultGroomerState } from './groomer.js'; // métier Toiletteur (salon de toilettage)
 import { defaultTrailGuide, tgState } from './trailGuide.js'; // métier guide de randonnée 🧭
 import { defaultQuests, migrateQuests } from './quests.js'; // quêtes principales et secondaires
+import { migrateLeading } from './leading.js'; // 🐴 chevaux au licol, poneys miniatures
 
 const INDEX_KEY = 'animaleana.profiles';
 const PROFILE_PREFIX = 'animaleana.profile.';
@@ -196,6 +197,8 @@ export function migrate(p, hint = {}) {
   }
   // 🧭 Guide de randonnée : l'ancienne réputation du guide passe dans le registre des métiers (src/sim/careers.js).
   tgState(out);
+  // 🐴 Poneys miniatures sans selle, un seul cheval en main à pied (src/sim/leading.js).
+  migrateLeading(out.animals);
   // Quêtes principales et secondaires (ajoutées plus tard) : rien de rejoint, sauf la quête qu'on suivait si
   // c'était une quête secondaire ; les chapitres déjà finis restent finis (src/sim/quests.js).
   // (une copie : migrateQuests répare les listes sans toucher à l'objet qu'on nous a donné)

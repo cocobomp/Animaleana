@@ -3,7 +3,8 @@
 // mène et s'arrête quand il s'arrête. Logique pure (pas de three.js) : la place de chaque cheval mené, sa
 // vitesse, et la forme de la longe qui pend entre la main et l'anneau du licol (src/game/Leading.js la dessine).
 
-import { wears } from './gear.js';
+import { wears, unsaddle } from './gear.js';
+import { getBreed } from './species.js';
 
 export const LEAD = {
   maxOnFoot: 1, // à pied : un cheval en main
@@ -137,4 +138,19 @@ export function pullIn(pos, spot, maxGap = LEAD.maxGap) {
   const d = Math.hypot(dx, dz);
   if (d <= maxGap) return { x: pos.x, z: pos.z };
   return { x: spot.x + (dx / d) * maxGap, z: spot.z + (dz / d) * maxGap };
+}
+
+/**
+ * Anciennes parties (src/sim/profile.js, migrate) : un poney miniature rend sa selle à la sellerie (on ne le monte
+ * plus) ; la partie reprend à pied, avec un seul cheval en main (les autres restent où ils sont).
+ */
+export function migrateLeading(animals = []) {
+  let led = 0;
+  for (const a of animals) {
+    if (a?.species !== 'horse') continue;
+    if (getBreed('horse', a.breed)?.noRide && a.gear?.saddle) unsaddle(a);
+    if (!isLedInHand(a)) continue;
+    led += 1;
+    if (led > LEAD.maxOnFoot) a.following = false;
+  }
 }

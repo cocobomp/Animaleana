@@ -110,3 +110,20 @@ describe('la longe ne s\'étire pas', () => {
     expect(pullIn({ x: 1, z: 1 }, { x: 0, z: 0 })).toEqual({ x: 1, z: 1 });
   });
 });
+
+describe('anciennes parties', async () => {
+  const { migrate, createProfile } = await import('../src/sim/profile.js');
+  const { createAnimal } = await import('../src/sim/animal.js');
+  it('un poney miniature qui avait une selle la rend à la sellerie ; à pied, un seul cheval reste en main', () => {
+    const p = createProfile('Léa', 'sandbox');
+    const mk = (breed, name) => ({ ...createAnimal({ species: 'horse', breed, ageDays: 72, name, rng: () => 0.4 }), gear: { ...HALTER }, following: true });
+    const fala = mk('falabella', 'Pip');
+    fala.gear.saddle = { item: 'saddlePony', color: 'brown', size: 'pony' };
+    p.animals.push(fala, mk('selle_francais', 'A'), mk('haflinger', 'B'));
+    const out = migrate(JSON.parse(JSON.stringify(p)));
+    const by = (n) => out.animals.find((a) => a.name === n);
+    expect(by('Pip').gear.saddle).toBeUndefined();
+    expect(by('Pip').lastSaddle.item).toBe('saddlePony');
+    expect(out.animals.filter(isLedInHand)).toHaveLength(LEAD.maxOnFoot);
+  });
+});

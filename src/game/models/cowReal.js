@@ -35,6 +35,9 @@ import {
 } from './sheepReal.js';
 import { makeHeadAnchor, makeNeckAnchor, muzzleRing } from './goatReal.js';
 import { fitRuminantHead } from './ruminantGear.js';
+import { vertexOcclusion } from './ruminantLook.js';
+import { cowFurPlan, makeCowShells } from './ruminantFur.js';
+import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 
 /** Clés des GLB (assets.js) : jamais « cow » (gltfAnimal.js la prendrait pour un animal GLB générique). */
 export const REAL_COW_KEY = 'cow_real';
@@ -243,7 +246,7 @@ export function realCowBase(gltf) {
   const base = {
     names, index, parent, heads, rotW, nb,
     kind: ext.kind ?? (index.has('scrotum') ? 'bull' : 'cow'),
-    prim: { ...P, mask, part, aux, trunk, lodIndex, domBone },
+    prim: { ...P, mask, part, aux, trunk, lodIndex, domBone, occ: vertexOcclusion(master.geometry, n) },
     eye: eyeP,
     clips: cleanClips(gltf.animations),
     natural,
@@ -474,6 +477,7 @@ function shapeFor(base, B) {
     cowMask: new THREE.BufferAttribute(P.mask, 4),
     cowPart: new THREE.BufferAttribute(part, 4),
     cowAux: new THREE.BufferAttribute(P.aux, 4),
+    ruOcc: new THREE.BufferAttribute(P.occ, 2),
   };
   const morphP = P.morph ? new THREE.BufferAttribute(P.dPos, 3) : null;
   const morphN = P.morph ? new THREE.BufferAttribute(P.dNrm, 3) : null;
@@ -811,7 +815,8 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   root.updateMatrixWorld(true);
 
   // Matière : le grain du GLB peint par le shader (uniformes propres à cette vache).
-  const uniforms = makeCowUniforms();
+  const furPlan = cowFurPlan(B);
+  const uniforms = { ...makeCowUniforms(), ...makeFurUniforms(furPlan) };
   setCowCoat(uniforms, B, base.kind);
   uniforms.cLand.value.set(M.bellyY, M.topY, M.hipZ, M.shZ);
   // (haut du toupillon : le bas de la queue, ≈ 35 cm au-dessus du bout)
@@ -831,6 +836,16 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   if (base.prim.morph) mesh.morphTargetInfluences = [0];
   root.add(mesh);
   hb.meshes.push(mesh);
+  // Poil court en couches (furShells.js : qualité haute ; gros plans des soins), sur la version réduite.
+  const shells = makeCowShells({
+    geo: S.lodGeo ?? S.geo, coatMat: mat, uniforms, plan: furPlan, parent: root, hb,
+    make: (g, m) => {
+      const sm = new SheepMesh(g, m, hb);
+      sm.bind(skeleton, new THREE.Matrix4());
+      if (base.prim.morph) sm.morphTargetInfluences = mesh.morphTargetInfluences;
+      return sm;
+    },
+  });
   // Yeux de la vache (primitive à part, même squelette).
   let eyes = null;
   if (S.eyeGeo) {
@@ -959,14 +974,20 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   hb.anim = model.anim;
   model.bounds = hb;
   model.lodLevel = 0;
-  model.setLod = (level) => {
+  model.setLod = (level, near = true) => {
     const l = S.lodGeo && level ? 1 : 0;
+    shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     mesh.geometry = l ? S.lodGeo : S.geo;
     if (eyes && S.eyeLod) eyes.geometry = l ? S.eyeLod : S.eyeGeo;
     // (au loin, les mèches du poil long ne se voient plus : la robe gonflée suffit)
     if (hair) hair.visible = !l;
+  };
+  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil (furShells.js).
+  model.setFurCloseUp = (on) => {
+    shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+    if (base.prim.morph) for (const sm of shells.meshes) sm.morphTargetInfluences = mesh.morphTargetInfluences;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.photoPose = () => model.anim.staticPose('stand');
@@ -981,6 +1002,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    shells.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
   };
@@ -1476,7 +1498,7 @@ export function animateRealCow(e, dt, sad) {
   if (horseView.on && md.setLod && !md.lodHold) {
     const far = gfx.quality === 'high' ? COW_LOD_DIST.high : COW_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / lodScale(scale);
-    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0);
+    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < FUR_SHELL_DIST);
   }
   // Mamelle : le lait de l'animal (pleine quand il est prêt, vide juste après la traite).
   if (md.build.milker) md.udderFill = cowUdderFill(d);

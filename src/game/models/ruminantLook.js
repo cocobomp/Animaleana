@@ -1,0 +1,137 @@
+// Modelé commun des ruminants réalistes (vache et taureau : cowCoat.js ; mouton : sheepCoat.js ; chèvre : goatCoat.js).
+//
+// Leur robe est peinte par le shader de leur matière (MeshStandardMaterial) ; sans aide, elle restait « en plastique » :
+// éclairage d'ambiance égal partout (le dessous du ventre, l'aine et le creux des oreilles aussi clairs que le dos),
+// même rugosité du poil à la corne et au mufle, terminateur dur sur une laine qui diffuse la lumière, pas de liseré.
+// Ce module ajoute, en quelques instructions par pixel et sans texture :
+// - l'occlusion ambiante cuite par sommet (attribut _AO des GLB, tools/ruminants/bake-ao.mjs : R portée courte, creux ;
+//   G portée longue, dessous du corps) : elle assombrit la lumière du ciel et un peu celle du soleil ;
+// - une lumière enveloppante (le poil et surtout la laine diffusent : le terminateur s'adoucit) ;
+// - un liseré de bord (Fresnel) teinté par la robe, éclairé par le ciel (gfx.skyRim) et plus fort en contre-jour ;
+// - une rugosité par région : mufle humide et brillant, cornes et onglons satinés, poil foncé lustré (ruWet, ruHorn,
+//   ruHoof, ruGloss, posés par l'espèce dans son color_fragment), pas de liseré sur la peau nue (ruBare).
+// Réglages par espèce : ruminantLookUniforms({ rim, wrap, ao }) ; la matière garde son shader quand on la clone.
+
+import * as THREE from 'three';
+import { gfx } from '../gfx.js';
+
+/** Réglages par espèce : liseré (rim), lumière enveloppante (wrap, 0 à 1), force de l'occlusion (ao, 0 à 1). */
+export const RUMINANT_LOOK = {
+  cow: { rim: 0.55, wrap: 0.35, ao: 1 },
+  sheep: { rim: 0.7, wrap: 0.45, ao: 1 },
+  goat: { rim: 0.6, wrap: 0.35, ao: 1 },
+};
+
+/** Albédo (luminance linéaire) au-delà duquel une robe claire est comprimée, et pente au-delà. */
+const ALBEDO_KNEE = 0.55;
+const ALBEDO_SLOPE = 0.45;
+
+/** Rugosité du mufle humide, des cornes et des onglons. */
+const ROUGH = { wet: 0.3, horn: 0.42, hoof: 0.5 };
+
+/**
+ * Part occultée par sommet d'une géométrie de GLB (attribut _ao, octets normalisés : x portée courte, y longue ;
+ * occlusion = 1 − valeur), sur ses n premiers sommets : Float32Array(n × 2), des 0 si le fichier n'en a pas. Rangée
+ * en attribut ruOcc : une géométrie sans cet attribut lit (0, 0), donc aucune occlusion.
+ */
+export function vertexOcclusion(geometry, n = geometry.attributes.position.count) {
+  const out = new Float32Array(n * 2);
+  const a = geometry.attributes._ao;
+  if (!a || a.count < n) return out;
+  for (let i = 0; i < n; i++) {
+    out[i * 2] = 1 - a.getX(i);
+    out[i * 2 + 1] = 1 - a.getY(i);
+  }
+  return out;
+}
+
+/** Uniformes du modelé d'une espèce (partagés par toutes ses matières ; la lumière du ciel suit gfx.skyRim). */
+export function ruminantLookUniforms(species) {
+  const o = RUMINANT_LOOK[species] ?? RUMINANT_LOOK.cow;
+  return {
+    ruLook: { value: new THREE.Vector4(o.rim, o.wrap, o.ao, 0) },
+    ruRough: { value: new THREE.Vector3(ROUGH.wet, ROUGH.horn, ROUGH.hoof) },
+    ruSkyRim: gfx.skyRim,
+  };
+}
+
+const VERT_PARS = /* glsl */ `
+attribute vec2 ruOcc;
+varying vec2 vRuAO;`;
+
+const VERT_MAIN = /* glsl */ `
+vRuAO = 1.0 - ruOcc;`;
+
+const FRAG_PARS = /* glsl */ `
+uniform vec4 ruLook;
+uniform vec3 ruRough;
+uniform vec3 ruSkyRim;
+varying vec2 vRuAO;
+float ruWet = 0.0;
+float ruHorn = 0.0;
+float ruHoof = 0.0;
+float ruBare = 0.0;
+float ruGloss = 0.0;`;
+
+// Albédo des robes très claires ramené dans le vrai (laine, poil blanc : 0,7 à 0,8 au plus, pas 0,9) : au soleil de
+// midi, le blanc saturait à l'écran et la laine perdait tout son relief.
+const FRAG_ALBEDO = /* glsl */ `
+{
+  float ruL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float ruT = ${ALBEDO_KNEE.toFixed(2)};
+  if (ruL > ruT) diffuseColor.rgb *= (ruT + (ruL - ruT) * ${ALBEDO_SLOPE.toFixed(2)}) / ruL;
+}`;
+
+const FRAG_ROUGH = /* glsl */ `
+roughnessFactor = mix(roughnessFactor, ruRough.y + 0.22, ruGloss);
+roughnessFactor = mix(roughnessFactor, ruRough.x, ruWet);
+roughnessFactor = mix(roughnessFactor, ruRough.y, ruHorn);
+roughnessFactor = mix(roughnessFactor, ruRough.z, ruHoof);`;
+
+// Après aomap_fragment : toute la lumière est réunie dans reflectedLight.
+const FRAG_LIGHT = /* glsl */ `
+{
+  float ruAo = mix(1.0, vRuAO.x * mix(0.55, 1.0, vRuAO.y), ruLook.z);
+  reflectedLight.indirectDiffuse *= ruAo;
+  reflectedLight.indirectSpecular *= ruAo * ruAo;
+  // (les creux restent un peu plus sombres même au soleil)
+  reflectedLight.directDiffuse *= mix(1.0, vRuAO.x, 0.45 * ruLook.z);
+  vec3 ruV = normalize(vViewPosition);
+  float ruFur = 1.0 - ruBare;
+#if NUM_DIR_LIGHTS > 0
+  vec3 ruL = directionalLights[0].direction;
+  float ruNL = dot(normal, ruL);
+  // Lumière enveloppante : le terminateur s'adoucit (poil, laine), sans éclaircir le côté au soleil.
+  float ruWrap = clamp((ruNL + ruLook.y) / (1.0 + ruLook.y), 0.0, 1.0) - clamp(ruNL, 0.0, 1.0);
+  reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * ruWrap * 0.5 * ruFur * ruAo;
+#endif
+  // Liseré de bord teinté par la robe : ciel sur le dos et les flancs, soleil en contre-jour.
+  float ruF = pow(1.0 - clamp(dot(normal, ruV), 0.0, 1.0), 3.0);
+  float ruMax = max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.03));
+  vec3 ruTint = mix(vec3(1.0), diffuseColor.rgb / ruMax, 0.6);
+  vec3 ruRimL = ruSkyRim * 0.8;
+#if NUM_HEMI_LIGHTS > 0
+  ruRimL = ruSkyRim * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
+#endif
+#if NUM_DIR_LIGHTS > 0
+  float ruBack = clamp(dot(ruL, -ruV), 0.0, 1.0);
+  ruRimL += directionalLights[0].color * clamp(ruNL * 0.6 + 0.4, 0.0, 1.0) * (0.05 + 0.3 * ruBack * ruBack);
+#endif
+  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * ruLook.x * mix(0.6, 1.0, vRuAO.y);
+}`;
+
+/**
+ * Ajoute le modelé au shader d'une matière de robe (onBeforeCompile, après les remplacements de l'espèce : son
+ * color_fragment doit poser ruWet, ruHorn, ruHoof, ruGloss et ruBare s'il le faut). uniforms : ruminantLookUniforms(…).
+ */
+export function addRuminantLook(sh, uniforms) {
+  Object.assign(sh.uniforms, uniforms);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${FRAG_ALBEDO}`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+    .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAG_LIGHT}`);
+}

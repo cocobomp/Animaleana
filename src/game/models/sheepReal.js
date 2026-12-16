@@ -21,6 +21,7 @@ import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { makeSheepUniforms, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
+import { vertexOcclusion } from './ruminantLook.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
 
@@ -268,7 +269,7 @@ export function realSheepBase(gltf) {
   const puffW = puffWeights(pos, nrm, mask, trunk, n, 0.09);
   const base = {
     names, index, parent, heads, rotW, nb,
-    prim: { pos, nrm, dPos, dNrm, si, sw, uv, mask, trunk, ear, puffN, puffW, index: idx, lodIndex, count: n, material: master.material, domBone },
+    prim: { pos, nrm, dPos, dNrm, si, sw, uv, mask, trunk, ear, puffN, puffW, index: idx, lodIndex, count: n, material: master.material, domBone, occ: vertexOcclusion(g, n) },
     clips: cleanClips(gltf.animations),
     natural,
     legChains,
@@ -438,6 +439,7 @@ function shapeFor(base, B) {
     sheepPuffN: new THREE.BufferAttribute(P.puffN, 3),
     sheepPuffW: new THREE.BufferAttribute(P.puffW, 1),
     sheepEar: new THREE.BufferAttribute(P.ear, 1),
+    ruOcc: new THREE.BufferAttribute(P.occ, 2),
   };
   const morphP = new THREE.BufferAttribute(P.dPos, 3);
   const morphN = new THREE.BufferAttribute(P.dNrm, 3);

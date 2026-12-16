@@ -14,7 +14,11 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
+
+// (modelé commun des ruminants : occlusion cuite, lumière enveloppante, liseré, naseaux humides — ruminantLook.js)
+const GOAT_LOOK = ruminantLookUniforms('goat');
 
 export const PATTERNS = { white: 0, chamoisee: 1, poitevine: 2, colnoir: 3 };
 
@@ -179,6 +183,16 @@ const COLOR_F = /* glsl */ `
     float fr = max(smoothstep(edge - 0.015, edge + 0.015, p.z), head);
     col = mix(gLight, gDark, fr);
   }
+  // Poil ras : sens du poil (stries fines vers l'arrière et vers le bas), dos un peu plus foncé, bas des flancs plus
+  // clair et plus chaud (le soleil l'éclaircit moins, le ventre reflète l'herbe) — la robe unie faisait du plastique.
+  {
+    float coat = (1.0 - head) * (1.0 - leg) * (1.0 - udder) * (1.0 - horn) * (1.0 - hoof);
+    float fl = gNoise(p * vec3(150.0, 45.0, 22.0)) * 0.6 + gNoise(p * vec3(320.0, 90.0, 40.0)) * 0.4;
+    col *= mix(1.0, 0.9 + 0.2 * fl, coat * gFade(p * 0.5));
+    col *= mix(1.0, mix(1.06, 0.9, smoothstep(0.45, 1.0, hl)), coat);
+    float mott = gNoise(p * 6.0 + 2.0);
+    col *= 1.0 + (mott - 0.5) * 0.12 * coat;
+  }
   col = mix(col, gUdder, udder);
   col = mix(col, gHorn, horn);
   col = mix(col, gHoof, hoof * (1.0 - horn));
@@ -202,6 +216,13 @@ const COLOR_F = /* glsl */ `
   float eyeZone = (1.0 - smoothstep(0.025 * eyeK, 0.045 * eyeK, abs(p.z - gHead.x))) * (1.0 - smoothstep(0.03 * eyeK, 0.05 * eyeK, abs(p.y - gHead.y)));
   float keep = head * (1.0 - smoothstep(0.05, 0.11, lum0)) * eyeZone;
   diffuseColor.rgb = mix(col, c0, clamp(keep, 0.0, 1.0));
+  // (modelé, ruminantLook.js : naseaux humides, cornes et onglons satinés, poil ras lustré)
+  float nose = head * smoothstep(gHead.z - 0.03, gHead.z - 0.005, p.z) * (1.0 - beard);
+  ruWet = nose * 0.8;
+  ruHorn = horn;
+  ruHoof = hoof * (1.0 - horn);
+  ruBare = max(max(nose, udder), max(horn, ruHoof));
+  ruGloss = 0.35 * (1.0 - smoothstep(0.08, 0.4, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - smoothstep(0.0, 1.0, gStyle.y * 10.0));
 }`;
 
 // Relief des mèches du poil long, après la carte de normales de la matière (dérivées d'écran).
@@ -248,8 +269,9 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
+    addRuminantLook(sh, GOAT_LOOK);
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v2';
+  mat.customProgramCacheKey = () => 'goat-coat-v3';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

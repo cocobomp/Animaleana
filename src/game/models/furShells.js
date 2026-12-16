@@ -129,6 +129,7 @@ const shellDiscardF = (keepCode, pos) => /* glsl */ `
  * - keep : GLSL qui réduit float shCov au fragment ; uniforms : uniformes en plus (partagés entre les couches),
  *   déclarés au vertex shader par vertexHead ;
  * - keepNormalMap : garder la carte de normales du pelage (relief des mèches de la laine du mouton) ;
+ * - keepAoMap : garder la texture de l'emplacement d'occlusion (masque de la robe de la vache, cowCoat.js) ;
  * - pos : varying de la position de repos au fragment (vCmpPos : chats, chiens, lapins ; vSRest : mouton…) ;
  * - key : clé du programme (une par espèce : les couches d'un animal ne diffèrent que par leurs uniformes).
  * Couches dessinées après les objets opaques, dans l'ordre (renderOrder croissant, voir FurShells).
@@ -141,7 +142,8 @@ export function furShellMaterial(coatMat, opts) {
   const pos = opts.pos ?? 'vCmpPos';
   const mat = coatMat.clone();
   if (!opts.keepNormalMap) mat.normalMap = null;
-  mat.aoMap = null;
+  // (la vache lit le masque de sa robe dans l'emplacement d'occlusion : keepAoMap le garde)
+  if (!opts.keepAoMap) mat.aoMap = null;
   const coatCompile = coatMat.onBeforeCompile;
   const own = {
     ...uniforms,
@@ -250,11 +252,11 @@ export function makeFurUniforms(plan) {
  * shader), pos (varying de la position de repos), key, keepNormalMap. Renvoie FurShells, avec le nombre de couches
  * de la qualité (hors gros plan).
  */
-export function buildFurShells({ geo, coatMat, uniforms, plan, make, parent, hb, len, keep = '', head = '', pos, key, keepNormalMap = false }) {
+export function buildFurShells({ geo, coatMat, uniforms, plan, make, parent, hb, len, keep = '', head = '', pos, key, keepNormalMap = false, keepAoMap = false }) {
   const shells = new FurShells({
     geo, make, parent, hb,
     material: (k) => furShellMaterial(coatMat, {
-      k, cell: plan.cell, bend: plan.bend, style: plan.style, len, keep, pos, key, keepNormalMap,
+      k, cell: plan.cell, bend: plan.bend, style: plan.style, len, keep, pos, key, keepNormalMap, keepAoMap,
       uniforms: { cShellLen: uniforms.cShellLen, cShellCut: uniforms.cShellCut },
       vertexHead: `uniform vec4 cShellLen;\nuniform float cShellCut;\n${head}`,
     }),

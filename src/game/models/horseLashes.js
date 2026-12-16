@@ -46,14 +46,20 @@ export function lashTexture() {
   return lashTex;
 }
 
-/** Matière des cils (couleur foncée, tirée vers celle des crins). */
+const lashMats = new Map();
+
+/** Matière des cils (couleur foncée, tirée vers celle des crins) : une par couleur, partagée par les chevaux. */
 export function lashMaterial(maneHex = 0x1b1410, msaa = false) {
-  const color = new THREE.Color(maneHex).lerp(new THREE.Color(0x15100c), 0.6);
-  const map = lashTexture();
-  return new THREE.MeshStandardMaterial({
-    color, map, alphaTest: 0.35, alphaToCoverage: msaa,
-    side: THREE.DoubleSide, roughness: 0.7,
-  });
+  const key = `${maneHex}:${msaa}`;
+  if (!lashMats.has(key)) {
+    const m = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(maneHex).lerp(new THREE.Color(0x15100c), 0.6), map: lashTexture(), alphaTest: 0.35,
+      alphaToCoverage: msaa, side: THREE.DoubleSide, roughness: 0.7,
+    });
+    m.userData.shared = true;
+    lashMats.set(key, m);
+  }
+  return lashMats.get(key);
 }
 
 const _d = new THREE.Vector3();

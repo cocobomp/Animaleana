@@ -20,7 +20,7 @@ import { nbsp } from './frame.js';
 import { clamp } from './draw.js';
 import { SELLER_STAGES, SADDLE_SPOT, GIRTH } from './seller.js';
 import { freeSaddle } from '../../sim/gear.js';
-import { saddleStand, padClothTexture } from '../../game/care/tackProps.js';
+import { saddleStand } from '../../game/care/tackProps.js';
 import { STALL } from '../../game/care/stall.js';
 import { nicker, snort } from './feed3d.js';
 import { v3, owner, rigidGear, impatience, stagePill, afterLife, smooth, dist2 } from './horse3dKit.js';
@@ -75,37 +75,25 @@ export function saddle3dGame(ctx) {
     }
   }
   const gear = rigidGear(sc, { saddle: real.saddle, pad: real.pad ?? undefined });
-  const nPad = real.pad ? 2 : 1; // (horsePad : le tapis, et son liseré s'il y en a un)
+  const nPad = 2; // (horsePad : le tapis matelassé et son passepoil)
   const meshes = gear.meshes;
   const girth = meshes[meshes.length - 1];
   const padCarrier = new THREE.Group();
   const saddleCarrier = new THREE.Group();
   body.add(padCarrier, saddleCarrier);
   meshes.forEach((mesh, i) => (i < nPad ? padCarrier : saddleCarrier).add(mesh));
-  // Le tapis blanc tout simple (pas de tapis à soi) : le même, mais on voit son coton piqué et ses coins arrondis
-  // (sans cela, une feuille blanche toute plate sur son dos).
-  let padMat0 = null; // (la matière du jeu, remise avant de rendre l'équipement : removeGear la libère comme d'habitude)
-  if (!real.pad && meshes[0]?.isMesh) {
-    padMat0 = meshes[0].material;
-    const cloth = own(meshes[0].material.clone());
-    cloth.map = own(padClothTexture());
-    cloth.alphaTest = 0.5;
-    cloth.color.set(0xffffff);
-    cloth.roughness = 0.95;
-    cloth.userData = {};
-    meshes[0].material = cloth;
-  }
   sc.pickable(padCarrier, 'pad');
   sc.pickable(saddleCarrier, 'saddle');
   // La sangle : un tour sous le ventre ; lâche, elle pend (agrandie vers le bas autour de son point haut).
   const zG = dims.zGirth ?? zSeat + dims.L * 0.13;
   const girthC = v3(0, (md.y0 ?? 1) - dims.R * 0.2, zG);
   girth.visible = false;
+  for (const mesh of meshes) if (mesh.userData.girthBuckle) mesh.visible = false;
   // La sangle de la scène : celle du jeu est rigide ici (sans skinGear) et flottait sur le flanc, devant le quartier.
   // On la refait sur la peau du cheval (rayons sur la copie figée de sa pose) : elle sort de sous le quartier, côté
   // avant-bas, avec ses deux boucles, descend en biais jusqu'au passage de sangle derrière le coude, passe sous le
   // ventre et remonte de l'autre côté. Lâche, elle pend sous le ventre ; serrée, elle le touche.
-  const girthSet = girthOnSkin(sc, { body, girthMat: girth.material, carrier: saddleCarrier, skip: new Set([girth, ...meshes.slice(0, nPad)]), zG, R: dims.R, y0: md.y0 ?? 1, wide: real.saddle.item === 'saddleWestern', own });
+  const girthSet = girthOnSkin(sc, { body, girthMat: girth.material, carrier: saddleCarrier, skip: new Set([girth, ...meshes.slice(0, nPad), ...meshes.filter((x) => x.userData.girthBuckle)]), zG, R: dims.R, y0: md.y0 ?? 1, wide: real.saddle.item === 'saddleWestern', own });
   body.add(girthSet.group);
   girthSet.group.visible = false;
 
@@ -616,7 +604,6 @@ export function saddle3dGame(ctx) {
       for (const c of [padCarrier, saddleCarrier]) c.parent?.remove(c);
       body.remove(girthSet.group);
       girthSet.dispose();
-      if (padMat0) meshes[0].material = padMat0;
       gear.dispose();
       for (const mesh of hidden) mesh.visible = true;
       sc.scene.remove(stand.group);

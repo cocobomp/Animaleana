@@ -109,6 +109,11 @@ export function bridle3dGame(ctx) {
   const extras = [];
   for (const mesh of gear.meshes) {
     const geo = mesh.geometry;
+    // (boucles et passants des montants : ôtés, les sangles sont refaites ici — ni vus, ni dans le cadrage)
+    if (mesh.userData.fitting) {
+      mesh.removeFromParent();
+      continue;
+    }
     if (geo?.type === 'TorusGeometry') rings.push(mesh);
     else if (mesh.isMesh && !geo?.userData?.shared && geo?.type === 'BufferGeometry') straps.push(mesh);
     else if (geo?.type === 'SphereGeometry' && mesh.position.y > 0) gems.push(mesh);

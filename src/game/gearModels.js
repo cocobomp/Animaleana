@@ -176,9 +176,8 @@ function strap(pts, halfWidth, thick, closed = false, side = [0, 0, 1]) {
   // (boucle fermée : le tour une fois, revenu au premier point, puis le dernier anneau soudé au premier. Avant, le tube
   // repassait sur ses deux premiers segments : deux tubes l'un dans l'autre, un peu tournés, un cran clair sur la têtière.)
   const list = closed ? [...pts, pts[0]] : pts;
-  // (section en rectangle aux bords arrondis, exp 3 : en ellipse, une sangle de cuir se lisait comme un tuyau)
   const geo = solid(loft(list.map((p) => ({ p: [p.x, p.y, p.z], rx: halfWidth, ry: thick })), {
-    radial: 6, sub: 2, side, exp: 3, capStart: !closed, capEnd: !closed,
+    radial: 6, sub: 2, side, capStart: !closed, capEnd: !closed,
   }));
   if (closed) {
     const W = 7;
@@ -506,10 +505,12 @@ function buildHorseGear(model, look, gear, add) {
       const bits = pieceBatch(model.head, add);
       const outOf = (p) => new THREE.Vector3(p.x, p.y - yc, 0).normalize();
       for (const cl of fittings) {
-        bits.put(buckleGeometry(), metal, strapFrame(cl, 0.3, outOf, th + BUCKLE.wire * 0.5));
-        bits.put(keeperGeometry(w * 0.9, th), strapMat, strapFrame(cl, 0.3 + BUCKLE.h / Math.max(0.05, lineLength(cl)) * 1.4, outOf));
+        // (décollés un peu plus que la sangle : posés à plat sur une joue bombée, leurs bords ne rentrent pas dedans)
+        bits.put(buckleGeometry(), metal, strapFrame(cl, 0.3, outOf, th + BUCKLE.wire * 0.5 + 0.0015));
+        bits.put(keeperGeometry(w * 0.9, th), strapMat, strapFrame(cl, 0.3 + BUCKLE.h / Math.max(0.05, lineLength(cl)) * 1.4, outOf, BUCKLE.keeperOut + 0.0025));
       }
-      bits.flush();
+      // (la scène où l'on bride refait les sangles une à une : elle laisse ces pièces de côté)
+      for (const m of bits.flush()) m.userData.fitting = true;
     } else {
       for (const [c, n] of [[cR, nR], [cL, nL]]) {
         add(model.head, band(cheek(c, n), false, [0, 1, 0]), strapMat);
@@ -685,14 +686,16 @@ function pieceBatch(parent, add) {
       groups.get(key).list.push(g);
     },
     flush() {
+      const made = [];
       for (const { material, skin, list } of groups.values()) {
         const merged = list.length === 1 ? list[0] : mergeGeometries(list);
         if (list.length > 1) list.forEach((x) => x.dispose());
         if (!merged) continue;
         const mesh = add(parent, merged, material);
-        if (skin) add.skin(mesh);
+        made.push(skin ? add.skin(mesh) : mesh);
       }
       groups.clear();
+      return made;
     },
   };
 }
@@ -1062,8 +1065,8 @@ function horseSaddle(model, gear, add) {
   const girthMat = st.western ? P.clothMat(0x8a6a48, THREE.FrontSide) : P.leatherMat(0x3b2110);
   // (la sangle part sous le quartier et passe sous le ventre, un peu inclinée vers l'avant)
   const girth = loop(torso, [0, y0 - R * 0.2, model.dims.zGirth ?? zSeat + L * 0.13], 22, 0.014, deg(30), deg(-210), 0.3);
-  add(body, strap(girth, st.western ? 0.045 : 0.03, 0.005), girthMat);
   // Boucles de la sangle aux deux bouts (sous le quartier) : le bout de la sangle ne s'arrête plus net sur le flanc.
+  // (posées avant la sangle : elle reste la dernière pièce de la selle, que la scène de sellage refait sur la peau)
   if (!st.western) {
     const bits = pieceBatch(body, add);
     const outOf = (p) => sdfNormal(torso, p, 0.004);
@@ -1075,8 +1078,9 @@ function horseSaddle(model, gear, add) {
         bits.put(buckleGeometry(), P.steelMat(), f);
       }
     }
-    bits.flush();
+    for (const m of bits.flush()) m.userData.girthBuckle = true; // (la scène de sellage refait sangle et boucles)
   }
+  add(body, strap(girth, st.western ? 0.045 : 0.03, 0.005), girthMat);
 }
 
 // ------------------------------------------------------------------ chien réaliste

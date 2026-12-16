@@ -103,7 +103,8 @@ const quiltTex = () => canvasTex('quilt', 128, (ctx, n) => {
  * tirets. Blanc = dessus du rembourrage, gris = creux de la couture (couleur et relief).
  */
 const padQuiltTex = () => canvasTex('padQuilt', 128, (ctx, n) => {
-  const img = ctx.createImageData(n, n);
+  const img = ctx.createImageData?.(n, n);
+  if (!img?.data) return; // (toile factice des tests : rien à peindre)
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const u = (x + 0.5) / n;

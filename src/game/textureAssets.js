@@ -78,7 +78,13 @@ export function preloadTextures() {
   return Promise.all([loadTexture(GRASS_PHOTO.color, { srgb: true }), loadTexture(GRASS_PHOTO.normal)]);
 }
 
-/** Pré-charge les textures du décor de la ferme (sol, murs, toits) : la ferme les attend avant d'être construite. */
+/**
+ * Attente maximale (ms) des photos du décor avant de construire la ferme. Au-delà (réseau lent), la ferme s'ouvre avec
+ * le sol et les murs peints ; le sol passe aux photos dès qu'elles arrivent (World.refreshGroundPhotos).
+ */
+export const WORLD_TEX_WAIT_MS = 2500;
+
+/** Pré-charge les textures du décor de la ferme (sol, murs, toits) : la ferme les attend au plus WORLD_TEX_WAIT_MS. */
 export function preloadWorldTextures() {
   const ground = Object.values(GROUND_TEX).map((d) => loadTexture(d.file, { srgb: !!d.srgb }));
   const walls = Object.values(BUILDING_TEX).flatMap((d) => [

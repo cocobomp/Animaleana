@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { World } from './World.js';
 import { applyToneMapping, gfx } from './gfx.js';
 import { preloadModels, loadModel, MODELS } from './assets.js';
-import { preloadTextures, preloadWorldTextures } from './textureAssets.js';
+import { preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
 import { REAL_HORSE_KEY, horseView, realHorseBase } from './models/horseReal.js'; // cheval réaliste : chargé à part
 import { REAL_DOG_KEYS, realDogBase } from './models/dogReal.js'; // chiens réalistes : chargés après le cheval
 import { REAL_SHEEP_KEY, realSheepBase } from './models/sheepReal.js'; // mouton réaliste : chargé après les chiens
@@ -351,9 +351,15 @@ export class Game {
       if (list.some(Boolean)) this.onRealCows(list);
       return list.filter(Boolean).length;
     });
-    // Sol, murs et toits de la ferme (≈ 1,5 Mo de photos, textureAssets.js) : attendus avant de construire la ferme.
-    const worldTextures = preloadWorldTextures();
-    this.modelsReady = Promise.all([others, Promise.race([horse, grace]), worldTextures])
+    // Sol, murs et toits de la ferme (≈ 1,5 Mo de photos, textureAssets.js) : attendus au plus WORLD_TEX_WAIT_MS avant
+    // de construire la ferme ; plus tard (réseau lent), le sol peint passe aux photos dès qu'elles arrivent.
+    const texStart = performance.now();
+    const worldTextures = preloadWorldTextures().then(() => {
+      this.worldTexturesMs = Math.round(performance.now() - texStart); // (mesure : temps de chargement des photos)
+      this.world?.refreshGroundPhotos?.();
+    });
+    const worldTexturesOrLate = Promise.race([worldTextures, new Promise((r) => setTimeout(r, WORLD_TEX_WAIT_MS))]);
+    this.modelsReady = Promise.all([others, Promise.race([horse, grace]), worldTexturesOrLate])
       .then(([n]) => { this.modelsLoaded = true; return n; });
     this.realHorseReady = horse.then((gltf) => {
       if (gltf) this.onRealHorse(gltf);

@@ -872,11 +872,30 @@ void main() {
     geo.computeVertexNormals();
     // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
     const mask = buildGroundMask(this, this.quality);
-    const mat = terrainMaterial({ high, dirt, look: { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0 } });
+    const look = { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0 };
+    const mat = terrainMaterial({ high, dirt, look });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.userData.maskTex = mask.texture;
+    this.ground = { mesh, high, dirt, look };
     return mesh;
+  }
+
+  /**
+   * Les photos du sol arrivent après la construction de la ferme (réseau lent : Game ne les attend que
+   * WORLD_TEX_WAIT_MS) : le sol peint est remplacé par le sol en photos, sans rien reconstruire d'autre.
+   */
+  refreshGroundPhotos() {
+    const gr = this.ground;
+    if (!gr || gr.mesh.material.userData.photo) return false;
+    const mat = terrainMaterial({ high: gr.high, dirt: gr.dirt, look: gr.look });
+    if (!mat.userData.photo) {
+      mat.dispose();
+      return false;
+    }
+    gr.mesh.material.dispose();
+    gr.mesh.material = mat;
+    return true;
   }
 
   /**

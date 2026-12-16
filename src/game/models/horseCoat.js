@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
+import { SATIN_VERTEX_PARS, SATIN_VERTEX, SATIN_DIRECT, HAIR_BUMP, FINE_AO_APPLY } from './horseCoatSatin.js';
 
 // Parties du maillage (attribut hPart) : le shader choisit la couleur selon la partie.
 export const PART = { body: 0, head: 1, leg0: 2, hoof: 6, skin: 7, ear: 8 };
@@ -352,6 +353,7 @@ hEarIn = 0.0;
   // Balzanes : blanc en bas des membres (hauteur propre à chaque membre).
   float sockH = legI < 0.5 ? hSocks.x : legI < 1.5 ? hSocks.y : legI < 2.5 ? hSocks.z : hSocks.w;
   float sock = isLeg * step(0.01, sockH) * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07));
+  sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
   c = mix(c, hWhite, sock);
 
   // Marques en tête : étoile, liste, large liste, ladre (repère de la tête : z = 0 nuque, 1 bout du nez). Bords
@@ -372,6 +374,9 @@ hEarIn = 0.0;
     float snip = 1.0 - smoothstep(0.85, 1.05, length(vec2(hl.x / 0.05, (hl.z - 0.93) / 0.05)) + fn * 4.0);
     face = hFace < 1.5 ? star : hFace < 2.5 ? max(star * 0.9, stripe) : hFace < 3.5 ? max(star, blaze) : snip;
     face *= front;
+    // (bord en poils : des poils blancs et colorés mêlés sur quelques millimètres, couchés dans le sens du poil — un
+    // bord lisse se lisait en autocollant)
+    face = clamp(face + (hNoise(P * vec3(380.0, 380.0, 90.0)) - 0.5) * 1.6 * face * (1.0 - face) * (1.0 - aa), 0.0, 1.0);
     c = mix(c, hWhite, face);
   }
 
@@ -696,6 +701,8 @@ export function coatMaterial(look, build, breed = null, real = null) {
     // (robes dorées : satiné un peu plus fort, le reflet doré se voit aussi sur téléphone)
     hRim: { value: (high ? 0.75 : 1) * (1 + 0.3 * gold) },
     hRimTint: { value: rimTint },
+    // Reflet satiné dans le sens du poil (horseCoatSatin.js) : plus fort pansé, terne crotté (comme hRim).
+    hSatin: { value: coatL < 0.09 && !sheen ? 0.45 : 1 },
     // (terre sur la robe : 0 propre, 1 crotté — AnimalEntity.coatCare)
     hDirt: { value: 0 },
     // (chaussettes de boue : boue sur le bas des jambes, 0 à 1, et mouillée, 0 à 1 — AnimalEntity.coatCare)
@@ -761,7 +768,10 @@ varying vec3 vHPos;
 varying vec3 vHNrm;
 flat varying float vHPart; // pas d'interpolation entre deux parties (sinon : fausses balzanes aux bords)
 varying vec3 vHInfo;
-varying float vHAO;`)
+varying float vHAO;
+${SATIN_VERTEX_PARS}`)
+      .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
+${SATIN_VERTEX}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vHPos = position; vHNrm = normal; vHPart = hPart; vHInfo = hInfo; vHAO = hAO;
 #ifdef H_REAL
@@ -788,7 +798,9 @@ float hDarkV; // poil presque noir (bas des membres et crins d'un bai…) : pas 
 float hEarIn; // intérieur des oreilles (poils mats)
 ${NOISE}
 ${FORE_GLSL}`)
-      .replace('#include <map_fragment>', `${real ? 'vec4 hDetTex = texture2D( map, vMapUv );' : '#include <map_fragment>'}
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+${SATIN_DIRECT}`)
+      .replace('#include <map_fragment>', `${real ? 'vec4 hDetTex = texture2D( map, vMapUv );\nhAOt = hDetTex.g;' : '#include <map_fragment>\nhAOt = 1.0;'}
 ${COAT_FRAGMENT}`)
       // Sabots plus lisses et brillants que le poil (corne : 0,45 environ), bout du nez aussi (0,35 environ).
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -801,11 +813,13 @@ roughnessFactor = mix(roughnessFactor, 0.9, hEarIn);`)
 material.sheenColor = mix( material.sheenColor, vec3( 0.3, 0.28, 0.26 ), hDarkV * hGold ) * ( 1.0 - hBare );
 #endif`)
       .replace('#include <lights_fragment_end>', `${AMBIENT_FIX}
+${FINE_AO_APPLY}
 #include <lights_fragment_end>
 ${RIM_FRAGMENT}`);
-    if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', NORMAL_MAP_FIX);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `${real ? NORMAL_MAP_FIX : '#include <normal_fragment_maps>'}
+${HAIR_BUMP}`);
   };
-  m.customProgramCacheKey = () => `horsecoat${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat2${high ? 'p' : 's'}${real ? 'r' : ''}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

@@ -611,6 +611,11 @@ export class AnimalEntity {
     if (u.hSweat) u.hSweat.value = Math.min(1, Math.max(this.data.sweat ?? 0, this.rainWet ?? 0)); // (sueur ou pluie)
     const base = m.userData.rimBase ?? u.hRim.value;
     u.hRim.value = base * (g >= 85 && !this.data.muddy ? 1.3 : 1 - 0.45 * dirt);
+    // (le reflet satiné dans le sens du poil aussi : éclatant pansé, presque éteint crotté)
+    if (u.hSatin) {
+      m.userData.satinBase ??= u.hSatin.value;
+      u.hSatin.value = m.userData.satinBase * (g >= 85 && !this.data.muddy ? 1.25 : 1 - 0.7 * dirt);
+    }
     // 🧦 (ses chaussettes de boue, mouillées ou sèches : src/sim/legMud.js)
     if (u.hLegMud) {
       u.hLegMud.value = this.data.legMud ?? 0;

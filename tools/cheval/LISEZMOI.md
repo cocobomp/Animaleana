@@ -115,6 +115,17 @@ près (715 648 octets au lieu de 715 656 : 8 octets d'en-tête WebP de la carte 
    gardé par git : `git show 37911aa:public/models/horse_real.glb > horse_real.orig.glb` (715 656 octets) ; pas de
    copie dans `public/` (elle partirait avec le jeu et dans le cache hors ligne).
 
+8. **`relief.mjs`** (sharp ; `node relief.mjs horse_real.glb sortie.glb`  sur le fichier du jeu de l'étape 7  jamais
+   deux fois ; `--mesure` mesure sans écrire) : **muscles**. La carte de relief est presque plate sur le corps (côtes
+   retirées) : sous la lumière douce du box  la robe se lisait comme un ballon lisse. La bande moyenne de la carte de
+   modelé (flou de 6 moins flou de 48 texels  îlot par îlot : épaule  avant-bras  croupe  cuisse  joue) sert de
+   hauteur ; ses pentes sont ajoutées à celles de la source (mélange « UDN »)  le signe choisi d'après la carte de la
+   source (corrélation des pentes). Flanc (côtes) gardé à 55 %  tête à 25 % (le chanfrein se froissait). Pente ajoutée
+   moyenne 0 16. Le **vert** de la carte de modelé devient une **occlusion fine** (creux de la bande 10-64 texels 
+   plancher 0 45) que le shader de la robe applique à la lumière d'ambiance et aux reflets
+   (`src/game/models/horseCoatSatin.js`) ; rouge et bleu inchangés. Géométrie et allures identiques.
+   Fichier final : **669 592 octets**.
+
 Pour ne changer qu'une texture sans refaire les allures : relancer `lyndon_prep.py` et `prep2.py`, puis
 **`retex.mjs`** remplace l'image dans le GLB brut d'origine (`node retex.mjs horse_raw.glb horse_body_detail
 work/tex/horse_body_detail.png horse_raw_retex.glb`), `normfix.mjs` bouche les taches du relief (sortie

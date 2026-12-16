@@ -2001,10 +2001,27 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-hint.flash[data-kind='warn'] { animation: mg-warn 0.4s var(--ease-out); }
 @keyframes mg-good { 0% { transform: scale(0.92); } 45% { transform: scale(1.07); } 100% { transform: none; } }
 @keyframes mg-warn { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
-.mg-progress { position: relative; height: 18px; background: #e9e3d6; border-radius: 999px; overflow: visible; margin-right: 22px; }
-.mg-progress-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #3fae62, #8fd36a); transition: width 0.25s; }
+/* Une seule jauge par mini-jeu (pas de cadran en plus dans la scène) : bien épaisse, avec l'outil du jeu qui avance. */
+.mg-progress { position: relative; height: 26px; background: #e9e3d6; border-radius: 999px; overflow: visible; margin-right: 22px; }
+.mg-progress-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #3fae62, #8fd36a); transition: width 0.25s var(--ease-out); }
 /* Jauge « en direct » (ciseaux des griffes, nœud…) : pas de transition, elle suit le jeu sans retard. */
 .mg-progress-fill.live { transition: none; }
+/* L'outil (🪮, 🫧…) au bout du remplissage ; un petit bond écrasé quand il entre dans la zone verte. */
+.mg-progress-tool {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  font-size: 1.45rem;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+  transition: left 0.25s var(--ease-out);
+}
+.mg-progress-tool.live { transition: none; }
+.mg-progress-tool.hit { animation: mg-tool-hit 0.32s var(--ease-out); }
+@keyframes mg-tool-hit { 0% { scale: 1; } 35% { scale: 1.3 0.75; } 70% { scale: 0.9 1.12; } 100% { scale: 1; } }
 .mg-progress-goal { position: absolute; right: -24px; top: 50%; transform: translateY(-50%); font-size: 1.1rem; }
 /* Zone « juste ce qu'il faut » : bande verte translucide, bord foncé pour rester visible quand
    le remplissage passe dessous, et un petit ✓ au milieu. left / width sont posés par ctx.zone(). */
@@ -2051,6 +2068,13 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 /* Gros bouton « ✅ C'est bon ! » (ctx.stopButton) : on s'arrête là, juste ce qu'il faut. */
 .mg-btn.stop { min-height: 66px; font-size: 1.3rem; background: #2f8a5f; color: #fff; border-color: transparent; box-shadow: 0 5px 0 #1e5c3e; white-space: nowrap; text-overflow: ellipsis; }
 .mg-btn.stop:active:not(:disabled) { box-shadow: 0 1px 0 #1e5c3e; transform: translateY(4px); }
+/* Grisé tant que la jauge n'est pas dans la zone verte (le toucher dit « pas encore » d'un petit non de la tête) ;
+   en y entrant, il rebondit : 0,9 → 1,08 → 1 en 220 ms. */
+.mg-btn.stop.waiting { background: #c9d6ce; color: #4f5f56; box-shadow: 0 5px 0 #8fa196; cursor: default; }
+.mg-btn.stop.waiting:active:not(:disabled) { box-shadow: 0 5px 0 #8fa196; transform: none; }
+.mg-btn.stop.ready { animation: mg-stop-ready 0.22s var(--ease-out); }
+.mg-btn.stop.nope { animation: mg-warn 0.4s var(--ease-out); }
+@keyframes mg-stop-ready { 0% { scale: 0.9; } 55% { scale: 1.08; } 100% { scale: 1; } }
 /* Carte de fin : centrée sur la scène ; plus haute que la scène, elle défile (le bouton
    « Continuer » reste atteignable) au lieu d'être coupée en haut et en bas. */
 .mg-end {
@@ -3223,6 +3247,7 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
   button:active:not(:disabled) { transform: none; }
   #action:not([hidden]) { animation: mg-fade 0.2s ease-out; }
   .mg-hint.flash, .mg-hint.flash[data-kind='good'], .mg-hint.flash[data-kind='warn'] { animation: none; }
+  .mg-btn.stop.ready, .mg-btn.stop.nope, .mg-progress-tool.hit { animation: none; }
   .pulse, .cv-handle, .cv-handle.wiggle, .tuto-guide, .mg-end-emoji, .veh-step.next, #ev-banner.flash, #quest-tracker.bump { animation: none; }
   @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
   @keyframes slide { from { opacity: 0; } to { opacity: 1; } }

@@ -4,7 +4,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { justRight, verdict, zoneAround, JUST_FLOOR } from '../src/ui/minigames/score.js';
+import { justRight, verdict, zoneAround, JUST_FLOOR, stopWaits, STOP_MARGIN } from '../src/ui/minigames/score.js';
 
 describe('justRight : qualité « juste ce qu\'il faut »', () => {
   const lo = 0.6;
@@ -93,6 +93,31 @@ describe('verdict et zoneAround', () => {
     expect(z.hi).toBeCloseTo(0.84, 10);
     expect(justRight(0.75, z.lo, z.hi)).toBe(1);
     expect(zoneAround(0)).toEqual({ lo: 0, hi: 0 });
+  });
+});
+
+describe('stopWaits : le bouton « C\'est bon » grisé avant la zone verte', () => {
+  const zone = { lo: 0.6, hi: 0.8 };
+
+  it('attend tant que la jauge n\'est pas arrivée dans la zone', () => {
+    expect(stopWaits(0, zone)).toBe(true);
+    expect(stopWaits(0.5, zone)).toBe(true);
+    expect(stopWaits(0.6 - STOP_MARGIN * 2, zone)).toBe(true);
+  });
+
+  it('est prêt dans la zone, à un cheveu du bord, et au-delà (il faut pouvoir s\'arrêter)', () => {
+    expect(stopWaits(0.6, zone)).toBe(false);
+    expect(stopWaits(0.6 - STOP_MARGIN / 2, zone)).toBe(false);
+    expect(stopWaits(0.7, zone)).toBe(false);
+    expect(stopWaits(0.95, zone)).toBe(false);
+  });
+
+  it('est prêt tout de suite sans zone ou avec une zone qui part de 0, et tolère des entrées bizarres', () => {
+    expect(stopWaits(0, null)).toBe(false);
+    expect(stopWaits(0, undefined)).toBe(false);
+    expect(stopWaits(0, { lo: 0, hi: 0.3 })).toBe(false);
+    expect(stopWaits(NaN, zone)).toBe(true);
+    expect(stopWaits(0.2, { lo: NaN, hi: 0.5 })).toBe(false);
   });
 });
 

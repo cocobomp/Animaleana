@@ -18,7 +18,7 @@ import { petGame, playGame, milkGame } from './minigames/fun.js';
 import { lungeGame, libertyGame } from './minigames/horse.js';
 import { audio } from '../game/audio.js'; // petits sons : bien joué / raté / fini
 import { CHORE_GAMES, CHORE_ICONS } from './minigames/chores.js';
-import { justOutcome, starsFor } from './minigames/score.js'; // règle « juste ce qu'il faut »
+import { justOutcome, starsFor, stopWaits } from './minigames/score.js'; // règle « juste ce qu'il faut »
 import { fitView, toLocalPoint, nbsp } from './minigames/frame.js'; // échelle, doigt, typographie
 import { braidGame, shineGame, bowGame, fluffGame } from './minigames/beauty.js'; // concours de beauté
 import { pansageGame } from './minigames/pansage.js'; // le pansage complet du cheval
@@ -32,6 +32,8 @@ import * as care3d from './minigames/care3d.js'; // le vrai animal en 3D dans so
 
 export const MG_W = 400;
 export const MG_H = 360;
+/** Deux « bien joué » plus rapprochés que ça (ms) n'en font qu'un (la consigne et le bouton qui s'ouvre). */
+const GOOD_SOUND_GAP_MS = 300;
 
 const GAMES = {
   feed: feedGame,
@@ -279,7 +281,9 @@ function openMinigame(ui, o) {
     // Bande verte « juste ce qu'il faut » sur la jauge, avec son petit repère ✓ (cachée tant
     // que le jeu n'appelle pas ctx.zone).
     const zoneEl = h('div', { class: 'mg-progress-zone', hidden: true, 'aria-hidden': 'true' }, h('span', { class: 'mg-progress-zone-mark' }, '✓'));
-    const progressEl = h('div', { class: 'mg-progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fillEl, zoneEl, h('span', { class: 'mg-progress-goal' }, '🏁'));
+    // L'outil du jeu (🪮, 🫧…) avance sur la jauge, au bout du remplissage : la seule jauge à regarder.
+    const toolEl = h('span', { class: 'mg-progress-tool', 'aria-hidden': 'true' }, o.icon ?? '⭐');
+    const progressEl = h('div', { class: 'mg-progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fillEl, zoneEl, toolEl, h('span', { class: 'mg-progress-goal' }, '🏁'));
     const canvas = h('canvas', { class: 'mg-canvas' });
     const endEl = h('div', { class: 'mg-end', hidden: true });
     const stage = h('div', { class: 'mg-stage' }, canvas, endEl);
@@ -340,6 +344,40 @@ function openMinigame(ui, o) {
     let quality = null;
     let zoneRange = null; // { lo, hi } de la bande verte affichée, ou null
     let endVerdict = null; // 'just' | 'low' | 'high' : verdict de la fin (finishJust), pour les étoiles
+    const stopBtns = []; // les boutons « ✅ C'est bon » (stopButton) : grisés tant que la jauge n'est pas dans la zone
+    let goodAt = -Infinity;
+    /** Le petit son « bien joué », une seule fois même si la consigne et le bouton le demandent ensemble. */
+    const goodSound = () => {
+      const now = performance.now();
+      if (now - goodAt < GOOD_SOUND_GAP_MS) return;
+      goodAt = now;
+      audio.minigame('good');
+    };
+    /** Rejoue une animation CSS (la classe est retirée puis remise). */
+    const replay = (el, cls) => {
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+    };
+    /**
+     * Le bouton « C'est bon » attend (grisé) tant que la jauge n'est pas arrivée dans la zone verte ; en y entrant, il
+     * rebondit (0,9 → 1,08 → 1), l'outil de la jauge fait un petit bond et on entend « bien joué ».
+     */
+    const gateStops = () => {
+      const waits = stopWaits(progress, zoneRange);
+      for (const b of stopBtns) {
+        if (b.mgLocked === waits) continue;
+        const opened = b.mgLocked === true && !waits;
+        b.mgLocked = waits;
+        b.classList.toggle('waiting', waits);
+        b.setAttribute('aria-disabled', waits ? 'true' : 'false');
+        if (opened && zoneRange && !ended) {
+          replay(b, 'ready');
+          replay(toolEl, 'hit');
+          goodSound();
+        }
+      }
+    };
 
     // Pour une corvée, a / sp / col sont null (ou l'animal qui habite là, pour le décor).
     const ctx = {
@@ -378,7 +416,8 @@ function openMinigame(ui, o) {
           hintEl.classList.remove('flash');
           void hintEl.offsetWidth;
           hintEl.classList.add('flash');
-          if (kind === 'good' || kind === 'warn') audio.minigame(kind === 'good' ? 'good' : 'bad');
+          if (kind === 'good') goodSound();
+          else if (kind === 'warn') audio.minigame('bad');
         }
         hintEl.dataset.kind = kind;
       },
@@ -393,10 +432,16 @@ function openMinigame(ui, o) {
         const now = performance.now();
         const live = opts.live ?? now - progressAt < 150;
         progressAt = now;
-        if (fillEl.classList.contains('live') !== live) fillEl.classList.toggle('live', live);
+        if (fillEl.classList.contains('live') !== live) {
+          fillEl.classList.toggle('live', live);
+          toolEl.classList.toggle('live', live);
+        }
         progress = clamp(v);
-        fillEl.style.width = `${Math.round(progress * 1000) / 10}%`;
+        const pct = `${Math.round(progress * 1000) / 10}%`;
+        fillEl.style.width = pct;
+        toolEl.style.left = pct;
         progressEl.setAttribute('aria-valuenow', Math.round(progress * 100));
+        gateStops();
       },
       /** Ajoute un gros bouton sous le jeu. hold : appelle onDown / onUp (on garde appuyé). */
       button(text, opts = {}) {
@@ -430,7 +475,10 @@ function openMinigame(ui, o) {
         controls.append(b);
         return b;
       },
-      clearButtons() { controls.replaceChildren(); },
+      clearButtons() {
+        controls.replaceChildren();
+        stopBtns.length = 0;
+      },
       /**
        * Fin du mini-jeu : qualité 0 à 1 (au moins 0,4 car l'enfant a réussi). why : le verdict
        * « juste ce qu'il faut » s'il y en a un ('just' | 'low' | 'high', donné par finishJust) :
@@ -460,6 +508,7 @@ function openMinigame(ui, o) {
         if (lo === null || lo === undefined || hi === null || hi === undefined || !Number.isFinite(lo) || !Number.isFinite(hi)) {
           zoneRange = null;
           zoneEl.hidden = true;
+          gateStops();
           return null;
         }
         let l = clamp(lo);
@@ -469,6 +518,7 @@ function openMinigame(ui, o) {
         zoneEl.style.left = `${l * 100}%`;
         zoneEl.style.width = `${Math.max(1.5, (r - l) * 100)}%`;
         zoneEl.hidden = false;
+        gateStops();
         return zoneRange;
       },
       /**
@@ -489,11 +539,25 @@ function openMinigame(ui, o) {
         ctx.finish(q, msg, v);
         return { q, verdict: v };
       },
-      /** Gros bouton « ✅ C'est bon ! » pour s'arrêter là : raccourci vers button(). */
+      /**
+       * Gros bouton « ✅ C'est bon ! » pour s'arrêter là : raccourci vers button(). Grisé tant que la jauge n'est pas
+       * dans la zone verte (ctx.zone) : le toucher trop tôt ne finit pas le jeu, le bouton dit juste « pas encore ».
+       */
       stopButton(onStop, label = t('mg_stopHere')) {
         const text = label.includes('✅') ? label : `✅ ${label}`;
-        return ctx.button(text, { cls: 'stop primary', onTap: onStop });
+        const b = ctx.button(text, {
+          cls: 'stop primary',
+          onTap: () => {
+            if (b.mgLocked) replay(b, 'nope');
+            else onStop?.();
+          },
+        });
+        stopBtns.push(b);
+        gateStops();
+        return b;
       },
+      /** Le bouton « C'est bon » attend-il encore la zone verte ? (pour les jeux qui s'arrêtent aussi au clavier) */
+      stopWaits: () => stopWaits(progress, zoneRange),
     };
 
     ctx.scene = null; // (jeux 3D : la scène ; null pour les jeux dessinés)

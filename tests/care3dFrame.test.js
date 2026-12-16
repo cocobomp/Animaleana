@@ -270,3 +270,63 @@ function closeX(ui) {
   const x = find(ui.root);
   x.dispatch('click');
 }
+
+describe('le bouton « C\'est bon » et la jauge unique', () => {
+  /** Le premier élément (en profondeur) dont la classe contient cls. */
+  const findCls = (n, cls) => (n instanceof FakeEl ? (String(n.className).split(' ').includes(cls) ? n : n.children.map((c) => findCls(c, cls)).find(Boolean)) : null);
+
+  it('grisé avant la zone verte (le toucher ne finit pas), prêt avec un rebond en y entrant', async () => {
+    const { ui, a } = makeUi();
+    ctl.scene = (u) => fakeScene(u);
+    let stops = 0;
+    let ctx = null;
+    ctl.game3d = (c) => {
+      ctx = c;
+      c.zone(0.5, 0.8);
+      c.stopButton(() => { stops++; });
+      return { peek: () => ({}), update() {}, draw() {}, destroy() {} };
+    };
+    const done = runMinigame(ui, a, 'feed');
+    await frames(3);
+    const btn = findCls(ui.root, 'stop');
+    expect(btn.classList.contains('waiting')).toBe(true);
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    expect(ctx.stopWaits()).toBe(true);
+    btn.dispatch('pointerdown');
+    expect(stops).toBe(0);
+    expect(btn.classList.contains('nope')).toBe(true);
+    ctx.progress(0.3);
+    expect(btn.classList.contains('waiting')).toBe(true);
+    // dans la zone : prêt, il rebondit, l'outil de la jauge fait un bond
+    ctx.progress(0.55);
+    expect(btn.classList.contains('waiting')).toBe(false);
+    expect(btn.classList.contains('ready')).toBe(true);
+    expect(findCls(ui.root, 'mg-progress-tool').classList.contains('hit')).toBe(true);
+    expect(findCls(ui.root, 'mg-progress-tool').style.left).toBe('55%');
+    // au-delà de la zone : toujours prêt (il faut pouvoir s'arrêter)
+    ctx.progress(0.95);
+    expect(ctx.stopWaits()).toBe(false);
+    btn.dispatch('pointerdown');
+    expect(stops).toBe(1);
+    closeX(ui);
+    await done;
+  });
+
+  it('sans zone verte : prêt tout de suite', async () => {
+    const { ui, a } = makeUi();
+    ctl.scene = (u) => fakeScene(u);
+    let stops = 0;
+    ctl.game3d = (c) => {
+      c.stopButton(() => { stops++; });
+      return { peek: () => ({}), update() {}, draw() {}, destroy() {} };
+    };
+    const done = runMinigame(ui, a, 'feed');
+    await frames(3);
+    const btn = findCls(ui.root, 'stop');
+    expect(btn.classList.contains('waiting')).toBe(false);
+    btn.dispatch('pointerdown');
+    expect(stops).toBe(1);
+    closeX(ui);
+    await done;
+  });
+});

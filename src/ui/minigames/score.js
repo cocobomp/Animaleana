@@ -75,4 +75,19 @@ export function zoneAround(target, pct = 0.12) {
   return { lo: target - d, hi: target + d };
 }
 
+/** Marge (fraction de la jauge) sous le bord de la zone : à un cheveu, le bouton est déjà prêt. */
+export const STOP_MARGIN = 0.002;
+
+/**
+ * Le bouton « ✅ C'est bon » attend-il encore ? Oui tant que la jauge (0–1) n'est pas arrivée dans la zone verte
+ * zone = { lo, hi } (fractions 0–1 de la jauge) : il reste grisé, pour qu'un petit qui le tape tout de suite ne
+ * finisse pas à une étoile. Sans zone (ou une zone qui part de 0), il est prêt tout de suite. Au-delà de la zone
+ * (« un peu trop »), il reste prêt : il faut bien pouvoir s'arrêter.
+ */
+export function stopWaits(progress, zone) {
+  if (!zone || !Number.isFinite(zone.lo) || zone.lo <= 0) return false;
+  const p = Number.isFinite(progress) ? progress : 0;
+  return p < Math.min(zone.lo, zone.hi ?? zone.lo) - STOP_MARGIN;
+}
+
 const clamp01 = (v) => Math.max(0, Math.min(1, v));

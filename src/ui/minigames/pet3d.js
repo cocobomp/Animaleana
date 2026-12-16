@@ -195,7 +195,7 @@ export function pet3dGame(ctx) {
   let snortIn = 3;
   return {
     peek: () => ({ fav: favKey, spot: qk?.spot ?? null, lip, prog, value: prog, lo, hi, fast, touching: touchAge < 0.2, region: touch?.region ?? null }),
-    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled) end(); },
+    key(code, down) { if (down && (code === 'Enter' || code === 'NumpadEnter') && !stopBtn.disabled && !ctx.stopWaits?.()) end(); },
     down(p) {
       last = p;
       lastT = ctx.time;

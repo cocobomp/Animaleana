@@ -2,17 +2,42 @@
   --bg: #f7f3ea;
   --card: #ffffff;
   --ink: #23302a;
-  --muted: #66746c;
+  --muted: #55615a; /* (6,4:1 sur --surface : lisible même en petit) */
   --line: #e2dccd;
-  --primary: #2f8a5f;
+  --primary: #237a52; /* (blanc dessus : 5,3:1) */
+  --primary-hi: #34a06c; /* haut du dégradé des boutons verts */
+  --primary-edge: #17583a; /* le « pied » sous un bouton vert */
   --primary-ink: #ffffff;
-  --danger: #c8463c;
+  --danger: #c0392b;
+  --danger-edge: #8e2a20;
   --good: #3fae62;
   --mid: #e6b23a;
   --low: #e0574a;
   --glass: rgba(20, 28, 24, 0.55);
-  --radius: 14px;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  /* 🎨 Système v2 : surfaces, rayons, ombres douces, échelle de texte et durées (à reprendre partout). */
+  --surface: #fffdf8;
+  --surface-2: #f4efe4;
+  --btn-edge: #ddd5c2; /* le « pied » sous un bouton clair */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-pill: 999px;
+  --radius: var(--r-md);
+  --sh-1: 0 1px 2px rgba(20, 40, 30, 0.08), 0 2px 6px rgba(20, 40, 30, 0.08);
+  --sh-2: 0 4px 12px rgba(20, 40, 30, 0.1), 0 14px 32px rgba(20, 40, 30, 0.14);
+  --shadow: var(--sh-2);
+  --btn-depth: 4px; /* hauteur du pied : le bouton s'y enfonce à l'appui */
+  /* Texte : jamais sous --fs-xs (13 px), sauf les touches du clavier (ordinateur). */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.625rem;
+  --fs-2xl: 2.25rem;
+  --dur-press: 90ms;
+  --dur-micro: 180ms;
+  --dur-enter: 280ms;
+  --dur-exit: 200ms;
   /* Marges de l'encoche et des barres. 📱 L'appli Android pose --safe-area-inset-* (Capacitor, SystemBars « css ») :
      les vieux navigateurs intégrés y donnent des env() faux (bord à bord). Ailleurs (site, iPhone) : env(). */
   --safe-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -22,6 +47,7 @@
   /* 🎞️ Mouvements de l'interface : départ vif, arrivée douce (jamais linéaire) ; « ressort » = léger dépassement. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* (départ doux, sortie franche : pour ce qui s'en va) */
   --keys-b: 0px; /* ⌨️ la place du bandeau des touches, en bas (ordinateur : body.keys-strip, plus bas) */
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
@@ -56,14 +82,30 @@ button {
   cursor: pointer;
   touch-action: manipulation;
   /* Relâché : la touche revient avec un petit rebond (ressort) ; appuyé : elle s'enfonce tout de suite. */
-  transition: transform 0.22s var(--ease-spring), background 0.2s var(--ease-out), filter 0.15s var(--ease-out);
+  transition: transform 0.22s var(--ease-spring), background 0.2s var(--ease-out), filter 0.15s var(--ease-out), box-shadow 0.22s var(--ease-out);
 }
-button:active:not(:disabled) { transform: scale(0.94); transition-duration: 0.07s, 0.2s, 0.07s; filter: brightness(0.94); }
+button:active:not(:disabled) { transform: scale(0.94); transition-duration: var(--dur-press), 0.2s, var(--dur-press), var(--dur-press); filter: brightness(0.94); }
 /* À la souris : le bouton s'éclaire sous le pointeur (on voit qu'on peut cliquer). */
 @media (hover: hover) and (pointer: fine) { button:hover:not(:disabled) { filter: brightness(1.06); } }
 button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; font-weight: 600; }
-button.danger { background: var(--danger); color: #fff; border-color: transparent; }
+button.primary {
+  background: linear-gradient(180deg, var(--primary-hi), var(--primary));
+  color: var(--primary-ink); border-color: transparent; font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+  --btn-edge: var(--primary-edge);
+}
+button.danger { background: var(--danger); color: #fff; border-color: transparent; --btn-edge: var(--danger-edge); }
+/* 🧱 Boutons « chunky » (boutons simples, grands, verts et rouges) : un pied sous le bouton ; à l'appui, il s'y
+   enfonce et s'écrase un peu (squash), au relâchement il remonte avec le ressort. (:where : pas plus fort que
+   « button » ; les boutons des composants, HUD, allures, onglets…, gardent leur propre style.) */
+button:where(:not([class]), .big, .primary, .danger, .icon) {
+  border-radius: var(--r-md);
+  box-shadow: 0 var(--btn-depth) 0 var(--btn-edge), var(--sh-1);
+}
+button:where(:not([class]), .big, .primary, .danger, .icon):active:not(:disabled) {
+  transform: translateY(3px) scale(0.97, 0.95);
+  box-shadow: 0 1px 0 var(--btn-edge), var(--sh-1);
+}
 button.small { min-height: 36px; padding: 6px 12px; font-size: 0.9em; }
 /* Au doigt, même les petits boutons font 44 px de haut (taille minimale d'une cible tactile). */
 @media (pointer: coarse) { button.small { min-height: 44px; } }
@@ -602,7 +644,7 @@ kbd.kb-badge { display: none; }
 .card-main { flex: 1; display: grid; gap: 3px; min-width: 0; }
 .card-main small { color: var(--muted); }
 .card-side { display: grid; justify-items: end; font-size: 1.2rem; }
-.card-side small { font-size: 0.75rem; color: var(--muted); }
+.card-side small { font-size: var(--fs-xs); color: var(--muted); }
 .card.adopt button { flex-shrink: 0; }
 .swatch-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); flex-shrink: 0; }
 .mini-track { display: block; height: 6px; background: #e9e3d6; border-radius: 999px; overflow: hidden; }
@@ -695,7 +737,7 @@ kbd.kb-badge { display: none; }
 #modal[hidden] { display: none; }
 .modal-box {
   background: var(--bg);
-  border-radius: 18px;
+  border-radius: var(--r-lg);
   padding: 18px 20px;
   width: min(420px, 100%);
   box-shadow: var(--shadow);
@@ -746,12 +788,12 @@ kbd.kb-badge { display: none; }
   .action-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .big-action { gap: 8px; padding: 8px 10px; min-height: 60px; font-size: 0.95rem; }
   .big-action .ba-icon { font-size: 1.6rem; }
-  .big-action small { font-size: 0.74rem; }
+  .big-action small { font-size: var(--fs-xs); }
   .ba-wrap:has(.ba-queue) .big-action { padding-right: 40px; }
 }
-.big-action small { color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+.big-action small { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
 .big-action.primary small { color: rgba(255, 255, 255, 0.85); }
-.big-action.off { opacity: 0.55; background: #f1ede4; }
+.big-action.off { opacity: 0.55; background: #f1ede4; box-shadow: none; }
 /* (grisée, l'action principale garde un texte sombre : « 🏇 Monter » d'un poulain, blanc sur beige, ne se lisait pas) */
 .big-action.off.primary { color: var(--ink); }
 .big-action.off.primary small { color: var(--muted); }
@@ -811,7 +853,7 @@ kbd.kb-badge { display: none; }
   .gait-btn kbd { display: none; }
   #gait-pad { left: auto; right: calc(14px + var(--safe-r)); bottom: calc(246px + var(--safe-b)); flex-direction: column; border-radius: 30px; }
   .gait-btn { width: 56px; height: 56px; min-height: 56px; padding: 0; justify-content: center; flex-direction: column; gap: 0; }
-  .gait-btn .gait-name { font-size: 0.62rem; line-height: 1; }
+  .gait-btn .gait-name { font-size: var(--fs-xs); line-height: 1; }
   .gait-btn .gait-icon { font-size: 1.35rem; }
 }
 /* ⬆️ Trot enlevé (src/ui/UI.js updatePostBtn) : au-dessus des allures ; téléphone : à gauche de leur colonne. */
@@ -823,14 +865,15 @@ kbd.kb-badge { display: none; }
   width: 84px; height: 84px; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   border: 3px solid rgba(255, 255, 255, 0.85);
-  background: var(--glass); color: #fff; font-weight: 800; font-size: 0.72rem;
+  background: var(--glass); color: #fff; font-weight: 800; font-size: var(--fs-xs);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 #post-btn[hidden], #jump-btn[hidden], #praise-btn[hidden] { display: none; }
-#jump-btn { background: #e07a3a; }
-#praise-btn { background: #e0609a; } /* 🤚 « Bravo ! » / « Rassure-le » (src/sim/praise.js) */
+#jump-btn { background: #c2571c; } /* (blanc dessus : 4,5:1) */
+#praise-btn { background: #b8405c; } /* 🤚 « Bravo ! » / « Rassure-le » (src/sim/praise.js) */
 #praise-btn .post-name { white-space: nowrap; } /* (« Rassure-la » sur une ligne, pas coupé au trait d'union) */
-@media (pointer: coarse) and (max-height: 480px) { #praise-btn .post-name { font-size: 0.56rem; } } /* (bouton de 64 px) */
+/* (bouton de 64 px, au doigt en paysage : l'icône seule, le libellé reste dans aria-label ; jamais de texte sous 13 px) */
+@media (pointer: coarse) and (max-height: 480px) { :is(#post-btn, #jump-btn, #praise-btn) .post-name { display: none; } }
 /* (le bon moment : vert, et il bat) */
 #jump-btn.now { background: #2e9e4f; animation: jump-pulse 0.35s ease-in-out infinite alternate; }
 @keyframes jump-pulse { to { box-shadow: 0 0 0 10px rgba(46, 158, 79, 0.4); } }
@@ -860,8 +903,8 @@ kbd.kb-badge { display: none; }
 @media (pointer: coarse) and (max-height: 480px) {
   #gait-pad { right: calc(12px + var(--safe-r)); bottom: calc(166px + var(--safe-b)); flex-direction: row; gap: 6px; padding: 4px; }
   .gait-btn { width: 46px; height: 46px; min-height: 46px; }
-  .gait-btn .gait-icon { font-size: 1.15rem; }
-  .gait-btn .gait-name { font-size: 0.56rem; }
+  .gait-btn .gait-icon { font-size: 1.4rem; }
+  .gait-btn .gait-name { display: none; } /* (46 px : l'icône seule, le nom reste dans aria-label) */
 }
 #joystick { width: 150px; height: 150px; }
 #joystick .knob { width: 64px; height: 64px; }
@@ -1094,7 +1137,7 @@ kbd.kb-badge { display: none; }
 .fac-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
 .fac-box { display: grid; gap: 4px; text-align: left; min-height: 64px; padding: 8px 10px; border-radius: 14px; }
 .fac-box b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fac-box small { color: var(--muted); font-size: 0.78rem; }
+.fac-box small { color: var(--muted); font-size: var(--fs-xs); }
 .mini-fill.low { background: var(--low); }
 .fac-row button { min-height: 52px; }
 
@@ -1349,7 +1392,7 @@ body.construct #quest-tracker, body.construct #tuto-bubble, body.construct #tuto
 
 .trip-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 6px; }
 .trip-times > div { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; display: grid; }
-.trip-times small { color: var(--muted); font-size: 0.78rem; }
+.trip-times small { color: var(--muted); font-size: var(--fs-xs); }
 .trip-times b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .trip-phase { margin: 6px 0; font-weight: 600; }
 .trip-next { color: var(--muted); font-weight: 400; }
@@ -1378,7 +1421,7 @@ body.construct #quest-tracker, body.construct #tuto-bubble, body.construct #tuto
 .trip-acts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
 .trip-act { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; min-height: 58px; border-radius: 12px; }
 .trip-act-icon { font-size: 1.35rem; line-height: 1; }
-.trip-act small { font-size: 0.68rem; line-height: 1.1; text-align: center; }
+.trip-act small { font-size: var(--fs-xs); line-height: 1.1; overflow-wrap: anywhere; text-align: center; }
 .trip-act.off { opacity: 0.5; background: #f1ede4; }
 .trip-act.done { background: #e2f5e7; opacity: 1; }
 
@@ -1447,7 +1490,7 @@ body.trip-road #pause-banner, body.trip-road #quest-tracker, body.veh-view #ev-b
 .veh-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .veh-act { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; min-height: 66px; border-radius: 14px; }
 .veh-act-icon { font-size: 1.6rem; line-height: 1; }
-.veh-act small { font-size: 0.76rem; text-align: center; line-height: 1.15; }
+.veh-act small { font-size: var(--fs-xs); text-align: center; line-height: 1.15; }
 .veh-act.off { opacity: 0.55; }
 .veh-act.ghost { background: transparent; border-style: dashed; }
 .veh-stalls { display: grid; gap: 8px; margin-bottom: 6px; }
@@ -1457,7 +1500,7 @@ body.trip-road #pause-banner, body.trip-road #quest-tracker, body.veh-view #ev-b
 .veh-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .veh-step { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 58px; border-radius: 12px; }
 .veh-step span { font-size: 1.35rem; line-height: 1; }
-.veh-step small { font-size: 0.76rem; text-align: center; line-height: 1.1; }
+.veh-step small { font-size: var(--fs-xs); text-align: center; line-height: 1.1; }
 .veh-step.next { background: var(--primary); color: #fff; border-color: transparent; animation: veh-pulse 1.6s ease-in-out infinite; }
 .veh-step.done { background: #e2f5e7; }
 .veh-step.off { opacity: 0.55; background: #f1ede4; }
@@ -1480,7 +1523,7 @@ body.trip-road #pause-banner, body.trip-road #quest-tracker, body.veh-view #ev-b
 .veh-cargo-emoji { font-size: 1.4rem; text-align: center; }
 .veh-cargo-name { display: grid; min-width: 0; }
 .veh-cargo-name b { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.veh-cargo-name small { color: var(--muted); font-size: 0.75rem; }
+.veh-cargo-name small { color: var(--muted); font-size: var(--fs-xs); }
 .veh-cargo-name small.veh-fits { color: var(--primary); font-weight: 600; } /* la bonne taille pour ce voyageur */
 .veh-cargo-count { font-weight: 700; color: var(--primary); min-width: 24px; text-align: right; }
 .veh-cargo-row button { min-height: 42px; min-width: 42px; padding: 0; font-size: 1.2rem; }
@@ -2367,7 +2410,7 @@ body.actv-nomove #touch-pad { display: none !important; }
 .actv-shelf { display: grid; gap: 18px; margin: 12px 0; padding: 12px 10px 4px; background: linear-gradient(#f3e8d6, #e9dac2); border-radius: 16px; }
 .actv-plank { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; min-height: 92px; align-items: end; padding: 0 4px 8px; border-bottom: 12px solid #8a6342; border-radius: 0 0 4px 4px; box-shadow: 0 6px 6px -4px rgba(0, 0, 0, 0.3); }
 .actv-award { display: grid; justify-items: center; gap: 2px; text-align: center; }
-.actv-award small { font-size: 0.66rem; color: var(--muted); line-height: 1.15; }
+.actv-award small { font-size: var(--fs-xs); color: var(--muted); line-height: 1.15; }
 .actv-award .cup { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.25)); }
 .actv-award.big .cup { font-size: 4.2rem; }
 .rosette {
@@ -2405,7 +2448,7 @@ body.actv-nomove #touch-pad { display: none !important; }
 .actv-album figure { margin: 0; background: #fff; padding: 6px 6px 4px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); transform: rotate(-1deg); }
 .actv-album figure:nth-child(2n) { transform: rotate(1.2deg); }
 .actv-album img { display: block; width: 100%; border-radius: 4px; aspect-ratio: 8 / 5; object-fit: cover; }
-.actv-album figcaption { font-size: 0.72rem; color: var(--muted); text-align: center; margin-top: 3px; }
+.actv-album figcaption { font-size: var(--fs-xs); color: var(--muted); text-align: center; margin-top: 3px; }
 
 /* Résultats */
 .actv-result { text-align: center; max-height: 80vh; overflow-y: auto; }
@@ -2430,7 +2473,7 @@ body.actv-nomove #touch-pad { display: none !important; }
 .actv-stage-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
 .actv-stage { display: grid; justify-items: center; gap: 0; min-height: 56px; padding: 4px 6px; font-size: 0.85rem; font-weight: 700; border-radius: 12px; }
 .actv-stage .ico { font-size: 1.2rem; }
-.actv-stage small { font-weight: 400; color: var(--muted); font-size: 0.7rem; }
+.actv-stage small { font-weight: 400; color: var(--muted); font-size: var(--fs-xs); }
 .actv-stage.locked { opacity: 0.55; background: #f1ede4; }
 .actv-teach { margin-top: 6px; min-height: 44px; }
 .actv-warn { color: #8b5a00; font-weight: 600; }
@@ -2526,7 +2569,7 @@ body.actv-nomove #touch-pad { display: none !important; }
 .grm-shop-item { display: grid; gap: 4px; justify-items: stretch; }
 .grm-shop-item.on .grm-shop-btn { border-color: var(--primary); background: #eef9f1; }
 .grm-shop-btn { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; min-height: 64px; }
-.grm-shop-btn small { font-size: 0.72rem; color: var(--muted); text-align: center; }
+.grm-shop-btn small { font-size: var(--fs-xs); color: var(--muted); text-align: center; }
 .grm-shop-emoji { font-size: 1.6rem; }
 .grm-colors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
 .grm-colors .swatch-btn.on { box-shadow: 0 0 0 3px var(--primary); }
@@ -2664,7 +2707,7 @@ body.actv-nomove #touch-pad { display: none !important; }
 .cl-lines li.good { background: #fff3c4; }
 .cl-lines li.bad { background: #fde8e5; }
 .cl-modal.upset .cl-face { background: #fde8e5; }
-.cl-badge { display: inline-block; font-size: 0.75rem; font-weight: 700; background: #e9f6ee; color: #1f6b3a; border-radius: 10px; padding: 1px 8px; margin: 2px 0; }
+.cl-badge { display: inline-block; font-size: var(--fs-xs); font-weight: 700; background: #e9f6ee; color: #1f6b3a; border-radius: 10px; padding: 1px 8px; margin: 2px 0; }
 .cl-badge.vet { background: #e6f0fb; color: #244d86; }
 .cl-info { display: grid; gap: 4px; background: #e9f6ee; border-radius: 12px; padding: 8px 10px; margin: 6px 0; }
 .cl-info.vet { background: #e6f0fb; }
@@ -3028,7 +3071,7 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 
 /* 🃏 Mes cartes « Le savais-tu ? » (src/ui/galops.js openFactAlbum) : 3 colonnes, 5 sur un grand écran */
 .fact-album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
-.fc { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 96px; padding: 6px 4px; border-radius: 12px; text-align: center; font-size: 0.78rem; line-height: 1.25; }
+.fc { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 96px; padding: 6px 4px; border-radius: 12px; text-align: center; font-size: var(--fs-xs); line-height: 1.25; }
 .fc.found { background: #fff6d6; color: #5a4636; border: 2px solid #f2b824; font-weight: 600; }
 .fc.missing { justify-content: center; background: rgba(0, 0, 0, 0.04); border: 2px dashed var(--line); color: var(--muted); }
 .fc-icon { font-size: 1.6rem; line-height: 1.1; }

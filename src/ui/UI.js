@@ -430,6 +430,7 @@ export class UI {
       for (const [k, b] of Object.entries(this.gaitBtns)) {
         b.querySelector('.gait-name').textContent = t(`ride_gait_${k}`);
         b.title = `${t(`ride_gait_${k}`)} (${b.querySelector('kbd').textContent})`;
+        b.setAttribute('aria-label', t(`ride_gait_${k}`)); // (paysage au doigt : le nom est caché, style.css)
       }
     }
     for (const [k, b] of Object.entries(this.gaitBtns)) {

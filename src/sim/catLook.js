@@ -15,6 +15,7 @@ import { catTraits } from './catBreeds.js';
  * legs, legW : longueur et épaisseur des pattes ; back : longueur du dos ; girth : largeur du tronc ; belly : ventre
  * plus bas (sphynx) ; head, headW : taille et largeur du crâne ; snout, muzzleW : longueur et largeur du museau ;
  * flat : face plate (persan : le nez rentre entre les yeux, le front se bombe) ; neck : encolure ;
+ * eyeSize : taille des yeux (globe agrandi, orbite ouverte) ;
  * ears : 'up' (dressées) ou 'fold' (pliées vers l'avant : scottish) ; earSize, earW : taille et largeur des
  * oreilles ; earOut : oreilles plantées plus écartées (rad) ; earRound : bout arrondi ; tufts : pinceaux du lynx
  * (maine coon, norvégien) ; furnish : poils clairs dans l'oreille ;
@@ -26,14 +27,21 @@ import { catTraits } from './catBreeds.js';
  */
 export const ONE = {
   legs: 1, legW: 1, back: 1, girth: 1, belly: 0, head: 1, headW: 1, snout: 1, muzzleW: 1, flat: 0, neck: 1,
-  earSize: 1, earW: 1, earOut: 0, earRound: 0, tufts: 0, furnish: 0,
+  eyeSize: 1, earSize: 1, earW: 1, earOut: 0, earRound: 0, tufts: 0, furnish: 0,
   tailLen: 1, tailThick: 1, stub: 0,
   fur: 0, ruff: 0, breeches: 0, tailFur: 0, shells: 0, curly: 0, hairless: 0, wrinkles: 0, plush: 0,
 };
 
+// Yeux du chaton de FainoDS : globes de 0,14 de la largeur de la tête contre 0,33 chez l'adulte (un chaton a les yeux
+// plus grands en proportion) ; jeune : un peu plus grands que l'adulte.
+const KITTEN_EYE_SIZE = 1.75;
+const YOUNG_EYE_SIZE = 1.06;
+
 // Proportions par race (relatives au chat de Claire ; les chatons : au chaton de FainoDS, voir catBuild).
 export const CAT_BUILDS = {
-  europeen: {},
+  // Européen : le chat de Claire, la tête un peu élargie et le museau plus court et plus large (de trois quarts, sa
+  // tête étroite au museau fin et au petit menton faisait un visage de renard).
+  europeen: { headW: 1.06, snout: 0.94, muzzleW: 1.08 },
   // Ragdoll : grand et doux, poil mi-long (collerette, culottes, queue fournie), yeux bleus (robe).
   ragdoll: { legW: 1.1, back: 1.05, girth: 1.14, head: 1.05, headW: 1.06, snout: 0.88, earSize: 0.92, earRound: 0.4, fur: 0.011, ruff: 0.014, breeches: 0.7, tailFur: 1.2, shells: 3, furnish: 0.6 },
   // Maine coon : le géant (taille de la race : 1,32), museau carré, grandes oreilles à pinceaux, grosse collerette,
@@ -133,6 +141,7 @@ export function catBuild(look = {}, stage = 'adult') {
     soft('earW', 0.7);
     // (face à peine plate : le chaton persan gardait des yeux en fentes enfoncées sous un front bombé)
     B.flat *= 0.15;
+    B.eyeSize *= KITTEN_EYE_SIZE;
     B.belly *= 0.5;
     B.fur *= 0.65;
     B.ruff *= 0.45;
@@ -144,6 +153,7 @@ export function catBuild(look = {}, stage = 'adult') {
     if (B.stub) B.tailLen = 0.3;
   } else if (stage === 'young') {
     B.head *= 1.08;
+    B.eyeSize *= YOUNG_EYE_SIZE;
     B.legs *= 0.96;
     B.earSize *= 1.06;
     B.fur *= 0.8;

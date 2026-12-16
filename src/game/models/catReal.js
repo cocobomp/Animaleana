@@ -59,6 +59,10 @@ const _q3 = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _rt = V();
 const _rs = V();
+// Yeux agrandis (gabarit eyeSize, deformCat) : recul du globe dans l'orbite (part de ce que gagne son rayon : à 1,
+// l'avant du globe reste en place) et rayon d'ouverture de la peau autour (en rayons du globe).
+const EYE_SINK = 1.0;
+const EYE_OPEN_R = 2.8;
 
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
 
@@ -827,6 +831,44 @@ export function deformCat(base, B) {
       }
     }
   }
+  // 5b. Yeux plus grands (chaton : les globes de FainoDS faisaient 0,14 de la largeur de la tête, deux fois moins que
+  //     l'adulte — un chaton les a plus grands) : chaque globe grandit autour de son centre, reculé dans l'orbite
+  //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
+  //     centre jusqu'au bord du globe agrandi, en fondu jusqu'à EYE_OPEN_R rayons (l'orbite s'ouvre sans plisser la
+  //     face).
+  if (B.eyeSize && B.eyeSize !== 1 && ne) {
+    const k = B.eyeSize;
+    const HJ = H[headI];
+    for (let s = 0; s < 2; s++) {
+      const C = EC[s].clone();
+      const r = base.eyes[s].r * B.head;
+      const g = C.clone().sub(HJ);
+      g.y *= 0.3;
+      g.normalize();
+      const C2 = C.clone().addScaledVector(g, -(k - 1) * r * EYE_SINK);
+      const other = EC[1 - s];
+      for (let j = n + nbn; j < n + nbn + ne; j++) {
+        get(j, p);
+        if (p.distanceToSquared(C) > p.distanceToSquared(other)) continue;
+        p.sub(C).multiplyScalar(k).add(C2);
+        set(j, p);
+      }
+      // (bord de l'orbite au rayon du globe agrandi et reculé, vu au plan de l'ancien bord : la peau poussée plus loin
+      // laissait voir le fond noir du globe autour de l'iris)
+      const open = (Math.sqrt(k * k - ((k - 1) * EYE_SINK) ** 2) - 1) * r;
+      const R2 = EYE_OPEN_R * r;
+      for (let i = 0; i < n; i++) {
+        if (!(wHead(i) > 0)) continue;
+        get(i, p);
+        d.copy(p).sub(C);
+        const dd = d.length();
+        if (!(dd < R2) || dd < 1e-6) continue;
+        p.addScaledVector(d, (open * (1 - smooth(0.9 * r, R2, dd)) * wHead(i)) / dd);
+        set(i, p);
+      }
+      EC[s].copy(C2);
+    }
+  }
   // 6. Oreilles : taille et largeur (autour de leur base), écartées (rotation vers l'extérieur), bout arrondi, puis
   //    pliées vers l'avant (scottish : la partie au-delà du pli se rabat sur le crâne).
   for (let s = 0; s < 2; s++) {
@@ -1213,7 +1255,7 @@ function lidGeometry(base, D, B, bone0) {
       for (let u = 0; u <= NU; u++) {
         const ps = -PSI + (2 * PSI * u) / NU;
         const dir = V(Math.sin(ps), Math.cos(ps) * Math.cos(ph), Math.cos(ps) * Math.sin(ph)).applyQuaternion(q);
-        const P = C.clone().addScaledVector(dir, e0.r * B.head * k);
+        const P = C.clone().addScaledVector(dir, e0.r * B.head * (B.eyeSize ?? 1) * k);
         const R0 = e0.c.clone().addScaledVector(dir, e0.r * k);
         pos.push(P.x, P.y, P.z);
         rest.push(R0.x, R0.y, R0.z);

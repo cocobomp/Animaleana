@@ -1,0 +1,212 @@
+// 🐔 La fiche du poulailler : ramasser les œufs (le mini-jeu, la grosse action du haut), ce qu'il faut aux poules
+// (grain, eau, litière), le stock d'œufs et leur vente (au marché, ou au client du jour), les poules et le coq, et
+// l'achat de nouvelles poules. La logique est dans src/sim/hens.js ; les poules en 3D dans src/game/HenHouse.js.
+
+import { h, bar } from './dom.js';
+import { t } from '../i18n.js';
+import { isSandbox, canAfford, addStat } from '../sim/profile.js';
+import {
+  HEN_KINDS, HEN_KIND_IDS, COOP_CAPACITY, GRAIN_PRICE, MARKET_BOX_PRICE, buyHen, giveGrain, fillWater,
+  cleanLitter, collectEggs, sellBoxes, clientOrder, fillOrder, boxesInStock, wellBeing, henMood, layers, tickHens, isFull,
+} from '../sim/hens.js';
+import { runChoreGame } from './minigames.js';
+import { startEggSession, eggSession } from './minigames/eggRound.js';
+import { audio } from '../game/audio.js';
+import { cluck } from '../game/henVoice.js';
+import './minigames/eggs.js'; // (le mini-jeu s'inscrit : jeu dessiné et scène 3D)
+import './coop.css';
+
+/** Ouvre la fiche du poulailler. */
+export function openCoop(ui) {
+  const g = ui.game;
+  tickHens(g.profile.hens, g.profile.clock ?? 0); // (les œufs du matin, si on arrive juste après)
+  g.emit?.('building', 'coop');
+  ui.openPanel({ title: `🐔 ${t('hen_title')}`, kind: 'coop', render: () => renderCoop(ui) });
+}
+
+/** Un gros bouton d'action (icône, texte, petite ligne). */
+function bigAction({ icon, text, small = null, primary = false, off = false, onClick }) {
+  return h('button', { class: `big-action ${primary ? 'primary' : ''} ${off ? 'off' : ''}`, onClick },
+    h('span', { class: 'ba-icon' }, icon),
+    h('span', { class: 'ba-text' }, h('b', {}, text), small ? h('small', {}, small) : null));
+}
+
+const price = (p, n) => (isSandbox(p) ? t('hen_free') : `${n} 🪙`);
+
+function renderCoop(ui) {
+  const g = ui.game;
+  const p = g.profile;
+  const st = p.hens;
+  if (!g.henHouse?.hasCoop()) return [h('p', { class: 'note' }, t('hen_noCoop'))];
+  const out = [h('div', { class: 'chips' },
+    h('span', { class: 'chip' }, t('hen_flockChip', { n: st.flock.length, max: COOP_CAPACITY })),
+    h('span', { class: 'chip' }, t('hen_nestChip', { n: st.nest })),
+    h('span', { class: 'chip' }, t('hen_stockChip', { n: st.stock })))];
+  if (!st.flock.length) out.push(h('p', { class: 'note' }, t('hen_none')));
+  else out.push(...careBlock(ui));
+  out.push(...salesBlock(ui), ...flockBlock(ui));
+  return out;
+}
+
+/** Ramasser les œufs (la grosse action), puis les besoins et les soins. */
+function careBlock(ui) {
+  const p = ui.game.profile;
+  const st = p.hens;
+  const w = wellBeing(st);
+  const eggs = st.nest;
+  const collect = bigAction({
+    icon: '🥚',
+    text: t('hen_collect'),
+    small: eggs ? t('hen_collectN', { n: eggs }) : t('hen_collectNone'),
+    primary: eggs > 0,
+    off: !eggs,
+    onClick: () => (eggs ? collectWithGame(ui) : ui.toast(t('hen_collectNone'))),
+  });
+  const care = (key, fn, cost) => bigAction({
+    icon: { grain: '🌾', water: '💧', litter: '🧹' }[key],
+    text: t({ grain: 'hen_feed', water: 'hen_water', litter: 'hen_litter' }[key]),
+    small: cost,
+    off: isFull(st, key),
+    onClick: () => doCare(ui, key, fn),
+  });
+  return [
+    h('div', { class: 'action-sheet' }, collect),
+    h('h3', {}, t('hen_needs')),
+    bar(t('hen_need_grain'), st.grain),
+    bar(t('hen_need_water'), st.water),
+    bar(t('hen_need_litter'), st.litter),
+    h('p', { class: 'note' }, t(`hen_mood_${henMood(w)}`)),
+    h('div', { class: 'action-sheet' },
+      care('grain', () => giveGrain(p, st), price(p, GRAIN_PRICE)),
+      care('water', () => fillWater(st), t('hen_free')),
+      care('litter', () => cleanLitter(st), t('hen_free'))),
+  ];
+}
+
+/** Un soin du poulailler : le message, un petit « cot cot », la fiche redessinée. */
+function doCare(ui, key, fn) {
+  const r = fn();
+  if (!r.ok) return ui.toast(t(r.reason === 'money' ? 'r_money' : 'hen_already'));
+  ui.toast(t({ grain: 'hen_fed', water: 'hen_watered', litter: 'hen_littered' }[key]));
+  audio.ui('ok');
+  cluck('calm');
+  addStat(ui.game.profile, `hen_${key}`);
+  ui.game.save?.();
+  ui.renderPanel();
+  return null;
+}
+
+/** Le mini-jeu « Ramasser les œufs », puis les œufs posés vont au stock. */
+async function collectWithGame(ui) {
+  const g = ui.game;
+  const st = g.profile.hens;
+  const eggs = st.nest;
+  startEggSession({ eggs, hens: layers(st) });
+  const q = await runChoreGame(ui, 'eggs', null, { endText: (stars) => t(`eggs_end${stars}`) });
+  const res = eggSession()?.result;
+  if (q === null || q === undefined || !res) return;
+  const got = collectEggs(st, res);
+  addStat(g.profile, 'eggs', got.placed);
+  g.xp?.('collect');
+  if (got.placed) ui.toast(t('eggs_collected', { n: got.placed }));
+  g.emit?.('eggsCollected', got);
+  g.save?.();
+  ui.renderPanel();
+}
+
+/** Le stock, la vente au marché et le client du jour. */
+function salesBlock(ui) {
+  const g = ui.game;
+  const p = g.profile;
+  const st = p.hens;
+  const boxes = boxesInStock(st);
+  const out = [h('h3', {}, t('hen_eggs')), h('p', { class: 'note' }, t('hen_stock', { n: st.stock, boxes }))];
+  const sell = bigAction({
+    icon: '🧺',
+    text: t('hen_sell'),
+    small: t('hen_sellPrice', { price: MARKET_BOX_PRICE }),
+    off: boxes < 1,
+    onClick: () => {
+      const r = sellBoxes(p, st, 1);
+      if (!r.ok) return ui.toast(t('hen_notEnough'));
+      audio.ui('coin');
+      ui.toast(isSandbox(p) ? t('hen_soldSandbox') : t('hen_sold', { n: r.earned }));
+      g.save?.();
+      ui.renderPanel();
+      return null;
+    },
+  });
+  const o = clientOrder(st, g.day ?? 1);
+  const who = t(`hen_client_${o.who}`);
+  const order = o.done
+    ? h('p', { class: 'note' }, t('hen_orderDone', { who }))
+    : bigAction({
+      icon: '📦',
+      text: t('hen_order', { who, n: o.boxes }),
+      small: `${t('hen_orderGive')} · ${t('hen_orderPrice', { price: o.price })}`,
+      off: boxes < o.boxes,
+      onClick: () => {
+        const r = fillOrder(p, st, g.day ?? 1);
+        if (!r.ok) return ui.toast(t(r.reason === 'done' ? 'hen_orderDone' : 'hen_notEnough', { who }));
+        audio.ui('coin');
+        ui.toast(isSandbox(p) ? t('hen_orderThanksSandbox', { who }) : t('hen_orderThanks', { who, n: r.earned }));
+        g.save?.();
+        ui.renderPanel();
+        return null;
+      },
+    });
+  out.push(h('div', { class: 'action-sheet' }, sell, o.done ? null : order));
+  if (o.done) out.push(order);
+  return out;
+}
+
+/** Les poules du poulailler, puis celles qu'on peut acheter. */
+function flockBlock(ui) {
+  const g = ui.game;
+  const p = g.profile;
+  const st = p.hens;
+  const out = [];
+  if (st.flock.length) {
+    out.push(h('h3', {}, t('hen_flock')));
+    out.push(h('div', { class: 'chips' }, st.flock.map((hen) => h('span', { class: 'chip' }, `${HEN_KINDS[hen.kind].emoji} ${hen.name}`))));
+  }
+  out.push(h('h3', {}, t('hen_buyTitle')), h('p', { class: 'note' }, t('hen_buyHelp')));
+  out.push(h('div', { class: 'cards' }, HEN_KIND_IDS.map((kind) => buyCard(ui, kind))));
+  return out;
+}
+
+function buyCard(ui, kind) {
+  const g = ui.game;
+  const p = g.profile;
+  const def = HEN_KINDS[kind];
+  const afford = canAfford(p, def.price);
+  return h('div', { class: 'card' },
+    h('span', { class: 'hen-pic', 'aria-hidden': 'true' }, def.emoji),
+    h('span', { class: 'card-main' }, h('b', {}, t(`hen_kind_${kind}`)), h('small', {}, price(p, def.price))),
+    h('button', {
+      class: `primary ${afford ? '' : 'off'}`,
+      onClick: () => {
+        const r = buyHen(p, p.hens, kind, { hasCoop: g.henHouse?.hasCoop() });
+        if (!r.ok) return ui.toast(t(r.reason === 'money' ? 'r_money' : `hen_r_${r.reason}`));
+        audio.ui('coin');
+        cluck(def.rooster ? 'crow' : 'proud');
+        ui.toast(t('hen_bought', { name: r.hen.name }));
+        g.henHouse?.syncFlock();
+        g.emit?.('henBought', r.hen);
+        g.save?.();
+        ui.renderPanel();
+        return null;
+      },
+    }, t('hen_buy')));
+}
+
+/** Pour l'animalerie : une carte « Des poules ? » qui mène au poulailler (ou dit de le construire). */
+export function coopShopCard(ui) {
+  const g = ui.game;
+  const has = g.henHouse?.hasCoop();
+  return h('div', { class: 'card' },
+    h('span', { class: 'hen-pic', 'aria-hidden': 'true' }, '🐔'),
+    h('span', { class: 'card-main' }, h('b', {}, t('hen_shopCard')), h('small', {}, has ? t('hen_shopCardHelp') : t('hen_shopBuild'))),
+    has ? h('button', { class: 'primary', onClick: () => openCoop(ui) }, t('hen_shopGo')) : null);
+}
+

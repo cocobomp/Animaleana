@@ -24,5 +24,9 @@ describe('aide', () => {
     expect(searchHelp('faire de la voltige')[0].id).toBe('vaulting');
     expect(searchHelp('acheter un surfaix')[0].id).toBe('vaulting');
     expect(searchHelp('vaulting on the barrel')[0].id).toBe('vaulting');
+    // 🐔 Le poulailler
+    expect(searchHelp('comment avoir des poules')[0].id).toBe('hens');
+    expect(searchHelp('vendre des œufs')[0].id).toBe('hens');
+    expect(searchHelp('collect eggs')[0].id).toBe('hens');
   });
 });

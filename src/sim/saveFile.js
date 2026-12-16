@@ -84,7 +84,7 @@ export function saveFileName(profiles, { now = Date.now(), manyLabel = (n) => `$
  * Renvoie le nom du premier champ abîmé, ou null si tout va bien.
  */
 /** Champs que migrate répare tout seul s'ils sont abîmés (l'état des quêtes : migrateQuests, src/sim/quests.js). */
-const REPAIRED = new Set(['quests']);
+const REPAIRED = new Set(['quests', 'hens']); // (🐔 le poulailler : normalizeHens le répare)
 
 export function profileProblem(p) {
   if (!isObj(p)) return 'profile';

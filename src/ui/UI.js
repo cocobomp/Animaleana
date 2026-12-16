@@ -7,6 +7,7 @@ import { formatClock } from '../sim/time.js';
 import { WEATHER_EMOJI } from '../sim/places.js';
 import * as panels from './panels.js';
 import { openTackItem } from './tack.js'; // sellerie : fiche d'un objet
+import { openCoop } from './coop.js'; // 🐔 le poulailler
 import { updateCoinChip, celebrate, resetCoins } from './piggy.js'; // 🐷 tirelire : compteur de pièces, objectif, pièces qui volent, mots de fête
 import { openVet } from './vet.js';
 import { openVetSchool } from './vetSchool.js'; // 🎓 école vétérinaire
@@ -888,7 +889,7 @@ export class UI {
       return;
     }
     // Coin de l'écurie ou de la maison (src/game/Interiors.js).
-    if (f.kind === 'spot') {
+    if (f.kind === 'spot' || f.kind === 'coop') { // (🐔 et la porte du poulailler : src/game/HenHouse.js)
       this.actionBtn.replaceChildren(h('span', {}, f.icon), ` ${f.label()}`, h('kbd', {}, 'E'));
       this.actionBtn.hidden = false;
       return;
@@ -1544,6 +1545,7 @@ export class UI {
   openTack(opts) { panels.openTack(this, opts); } // sellerie : catalogue (src/ui/tack.js)
   openTackItem(id) { openTackItem(this, id); } // fiche d'un objet de la sellerie
   openShop() { panels.openShop(this); }
+  openCoop() { openCoop(this); } // 🐔 le poulailler (src/ui/coop.js)
   openBuilding(kind) {
     if (kind === 'salon') return this.game?.groomer?.open(); // salon de toilettage (src/ui/groomer.js)
     openBuilding(this, kind);

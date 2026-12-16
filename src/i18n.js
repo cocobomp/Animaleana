@@ -30,6 +30,7 @@ import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
 import { RIDING_SCHOOL_FR, RIDING_SCHOOL_EN } from './ui/ridingSchoolTexts.js'; // 🧑‍🏫 cours d'équitation (rs_*), 🎥 vues à cheval (rv_*)
+import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses œufs
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5007,6 +5008,8 @@ Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
 Object.assign(fr, RIDING_SCHOOL_FR); // 🧑‍🏫 cours d'équitation, 🎥 vues à cheval
 Object.assign(en, RIDING_SCHOOL_EN);
+Object.assign(fr, HEN_FR); // 🐔 le poulailler et ses œufs (src/sim/hens.js)
+Object.assign(en, HEN_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

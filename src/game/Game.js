@@ -118,6 +118,7 @@ import { Arrivals } from './arrivals.js'; // les visiteurs des métiers arrivent
 import { Emitter } from './emitter.js'; // petit système d'événements (on / emit)
 import { audio } from './audio.js'; // sons synthétisés : voix, pas, ambiance, interface
 import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients et leurs animaux
+import { HenHouse } from './HenHouse.js'; // 🐔 le poulailler : ses poules, la ponte, leurs caquètements
 
 // Animaux qu'on range dans la maison des animaux.
 const PET_HOUSED = ['dog', 'cat', 'rabbit'];
@@ -268,6 +269,7 @@ export class Game {
     this.on('timeFast', () => audio.ui('fast'));
     this.venue = new CompetitionVenue(this); // concours à l'extérieur (site, épreuve, podium)
     this.groomer = new Groomer(this); // salon de toilettage (métier Toiletteur)
+    this.henHouse = new HenHouse(this); // 🐔 le poulailler
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -1630,6 +1632,7 @@ export class Game {
     this.interiors.update(dt);
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients
+    this.henHouse.update(wdt); // 🐔 les poules, la ponte du matin
     for (const q of this.equipment) {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
     }
@@ -2532,6 +2535,7 @@ export class Game {
       case 'client': this.clients.talk(); break; // parler au visiteur (src/game/Clients.js)
       case 'trailVisitor': this.trailGuide.talk(); break; // 🧭 parler aux visiteurs (src/game/TrailGuide.js)
       case 'ridingStudent': openRidingSchool(this.ui); break; // 🧑‍🏫 parler à l'élève (src/ui/ridingSchool.js)
+      case 'coop': f.run(); break; // 🐔 la porte de l'enclos des poules (src/game/HenHouse.js)
       default:
     }
   }

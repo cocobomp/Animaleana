@@ -255,7 +255,7 @@ export function renderJourney(ui, flow) {
     const night = stop.kind === 'night' && !stop.slept;
     body.push(h('div', { class: 'trip-actions-main' },
       night
-        ? h('button', { class: 'primary big', onClick: () => { flow.handleEvents(sleepAtStop(trip, flow.animals).events); renderJourney(ui, flow); } }, t('trip_sleep'))
+        ? h('button', { class: 'primary big', onClick: () => { flow.handleEvents(sleepAtStop(trip, flow.animals, flow.simOpts()).events); renderJourney(ui, flow); } }, t('trip_sleep'))
         : h('button', { class: 'primary big', disabled: !canContinue(trip), onClick: () => { continueTrip(trip, flow.animals); renderJourney(ui, flow); } }, `${modeDef.emoji} ${t('trip_continue')}`),
       ['rest', 'night'].includes(stop.kind) && !stop.slept
         ? h('button', { class: 'trip-skip', onClick: () => { skipStop(trip, flow.animals); ui.toast(t('trip_skipped'), 4000); renderJourney(ui, flow); } }, night ? t('trip_skipNight') : t('trip_skipStop'))
@@ -328,7 +328,7 @@ function groupAction(ui, flow, act) {
 /** « Aller jusqu'à l'arrivée » : la fin du trajet se fait toute seule, avec les soins minimum. */
 function fastForward(ui, flow) {
   const j = flow.journey;
-  flow.handleEvents(runToEnd(j.trip, flow.animals));
+  flow.handleEvents(runToEnd(j.trip, flow.animals, flow.simOpts()));
   flow.finish();
 }
 

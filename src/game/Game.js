@@ -848,6 +848,7 @@ export class Game {
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
+    this.ridingSchool?.clear(); // 🧑‍🏫 (l'élève de cette partie ne reste pas dans la scène)
     this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
@@ -933,6 +934,7 @@ export class Game {
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
+    this.ridingSchool?.clear(); // 🧑‍🏫 (il revient tout seul s'il attend encore, RidingSchool.update)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     this.horseBreath.clear();
@@ -1070,8 +1072,9 @@ export class Game {
   advanceTime(hours, ctx = {}, decayFactor = 1) {
     this.profile.clock += hours * 60;
     const here = this.animalsHere();
+    const rules = simRules(this.profile, this.day);
     for (const a of here) {
-      const events = tickAnimal(a, hours * decayFactor, { ...ctx, weather: this.simWeather(), ...this.socialCtx(a, here), ...this.mudCtx(a, this.entities.get(a.id)), rules: simRules(this.profile, this.day), skipped: true });
+      const events = tickAnimal(a, hours * decayFactor, { ...ctx, weather: this.simWeather(), ...this.socialCtx(a, here), ...this.mudCtx(a, this.entities.get(a.id)), rules, skipped: true });
       a.ageDays += (hours * (1 - decayFactor)) / 24;
       tickProduce(a, hours);
       this.handleEvents(a, events);
@@ -1674,6 +1677,10 @@ export class Game {
       if (hours > 0) this.farmTick(here, hours);
       if (hours > 0) this.checkBirths();
       this.removeDroppingMeshes(dryPuddles(this.profile, this.profile.clock));
+      // 🌱/🔥 les règles du mode, une fois par pas de simulation (src/sim/difficulty.js) ; pendant un soin, un
+      // mini-jeu ou un examen vétérinaire, comme un saut de temps : aucun animal ne s'éteint pendant qu'on le soigne.
+      const rules = simRules(this.profile, this.day);
+      const inCare = !!(this.ui.minigameOpen || this.ui.vxOpen > 0 || this.ui.vxCover);
       for (const a of here) {
         const e = this.entities.get(a.id);
         const before = mood(a);
@@ -1696,7 +1703,8 @@ export class Game {
           : (e ? dirtNear(this.profile, this.profile.place, e.position.x, e.position.z) : 0) + this.interiors.dirtFor(a);
         const events = tickAnimal(a, hours, {
           dirt,
-          rules: simRules(this.profile, this.day), // 🌱/🔥 (src/sim/difficulty.js)
+          rules,
+          skipped: inCare,
           weather: e?.inside ? 'clear' : this.interiors.feltWeather(a, feltWeather(a, weather, this.temperature, this.season)), sleeping: e?.sleeping, ridden: e?.ridden, moving: e && e.speed > 0.3, ...this.socialCtx(a, here),
           freeRide: !!e?.ridden && !this.mgmt.active && this.player.gaitEnabled !== false && !this.player.auto, // (sa sueur : Player.rideStep)
           ...this.mudCtx(a, e), // 🧦
@@ -3127,7 +3135,8 @@ export class Game {
 
   adopt(candidate, name, price = adoptionPrice(candidate), from = 'refuge') {
     if (!spend(this.profile, price)) return this.ui.toast(t('r_money'));
-    const a = { ...candidate, name: name?.trim() || candidate.name, location: this.profile.place };
+    // paid : ce qu'il a coûté (0 au refuge : il ne se revendra pas, src/sim/sale.js)
+    const a = { ...candidate, name: name?.trim() || candidate.name, location: this.profile.place, paid: price };
     if (candidate.adoptKey) this.profile.adoptedKeys.push(candidate.adoptKey);
     delete a.adoptKey;
     this.profile.animals.push(a);
@@ -3471,8 +3480,9 @@ export class Game {
     // Pendant le voyage on fait des pauses : les besoins baissent moins vite.
     const hours = check.hours;
     if (!done) p.clock += hours * 60;
+    const rules = simRules(p, this.day);
     for (const a of travelers) {
-      const events = done ? [] : tickAnimal(a, hours * 0.25, { moving: true, ridden: mode === 'horse' && a === horse, rules: simRules(p, this.day), skipped: true });
+      const events = done ? [] : tickAnimal(a, hours * 0.25, { moving: true, ridden: mode === 'horse' && a === horse, rules, skipped: true });
       if (!done) a.ageDays += (hours * 0.75) / 24;
       a.location = destId;
       a.following = true;

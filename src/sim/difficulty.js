@@ -77,8 +77,8 @@ export const vitalStage = (a) => a?.vital?.stage ?? 'ok';
 export const isCritical = (a) => STAGES.indexOf(vitalStage(a)) >= STAGES.indexOf('critical');
 export const criticalAnimals = (profile) => (profile?.animals ?? []).filter(isCritical);
 
-/** Protégé : animal de client ou de passage, ou bébé tout juste né. Sa santé ne descend pas sous « critique ». */
-const isProtected = (a, rules) => !!a.client || !!a.guest || (a.ageDays ?? 0) < rules.babyDays;
+/** Protégé : animal de client ou de passage, chien du refuge, ou bébé tout juste né. Sa santé ne descend pas sous « critique ». */
+const isProtected = (a, rules) => !!a.client || !!a.guest || !!a.foster || (a.ageDays ?? 0) < rules.babyDays;
 
 function stageFromHealth(health, rules) {
   if (health <= rules.lastChanceAt) return 'lastChance';
@@ -103,7 +103,8 @@ function updateStage(v, a, rules) {
     Object.assign(v, { stage: 'ok', warnings: 0, lastChanceHours: 0, remindIn: 0 });
     return [];
   }
-  const next = stageFromHealth(a.health, rules);
+  // (entre « faible » et la guérison, un état « critique » ou « dernière chance » redescend à « faible »)
+  const next = stageFromHealth(a.health, rules) ?? (STAGES.indexOf(v.stage) > STAGES.indexOf('weak') ? 'weak' : null);
   if (!next) return [];
   const worse = STAGES.indexOf(next) > STAGES.indexOf(v.stage);
   if (next !== 'lastChance') v.lastChanceHours = 0;

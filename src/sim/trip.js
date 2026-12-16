@@ -233,8 +233,9 @@ export function stressRate(trip, a, phaseKind) {
 /**
  * Fait avancer le voyage de `hours` heures (sans dépasser le prochain arrêt).
  * Renvoie { reached: 'stop' | 'arrived' | null, events: [{ a, events }] }.
+ * rules : le mode de jeu (src/sim/difficulty.js simRules) ; le voyage compte comme un saut de temps (jamais de mort).
  */
-export function tickTrip(trip, animals, hours, { rng = Math.random } = {}) {
+export function tickTrip(trip, animals, hours, { rng = Math.random, rules } = {}) {
   const out = { reached: null, events: [] };
   if (trip.status !== 'moving' || hours <= 0) return out;
   const next = nextStop(trip);
@@ -250,6 +251,8 @@ export function tickTrip(trip, animals, hours, { rng = Math.random } = {}) {
       moving: trip.mode === 'horse' && !ridden,
       weather: trip.heat && phase.kind === 'road' && trip.mode !== 'horse' ? 'heat' : undefined,
       rng,
+      rules,
+      skipped: true,
     });
     // Le stress monte de plus en plus lentement quand il est déjà haut.
     const s = a.stress ?? 0;
@@ -380,13 +383,13 @@ export function diagnose(trip, a) {
   return 'ok';
 }
 
-/** Étape du soir : tout le monde dort à l'écurie ou au gîte (les animaux sortent du véhicule). */
-export function sleepAtStop(trip, animals, { rng = Math.random } = {}) {
+/** Étape du soir : tout le monde dort à l'écurie ou au gîte (les animaux sortent du véhicule). rules : comme tickTrip. */
+export function sleepAtStop(trip, animals, { rng = Math.random, rules } = {}) {
   const stop = currentStop(trip);
   if (!stop || stop.kind !== 'night' || stop.slept) return { ok: false };
   const events = [];
   for (const a of animals.filter((x) => trip.ids.includes(x.id))) {
-    const ev = tickAnimal(a, NIGHT_HOURS, { sleeping: true, travelling: true, rng });
+    const ev = tickAnimal(a, NIGHT_HOURS, { sleeping: true, travelling: true, rng, rules, skipped: true });
     a.needs.energy = Math.max(a.needs.energy, 90);
     a.stress = clamp((a.stress ?? 0) - 35);
     trip.comfort[a.id] = 90;
@@ -460,17 +463,17 @@ export function autoCare(trip, animals) {
 }
 
 /** « Passer le trajet » : tout se fait tout seul, avec les soins minimum. */
-export function runToEnd(trip, animals, { rng = Math.random } = {}) {
+export function runToEnd(trip, animals, { rng = Math.random, rules } = {}) {
   const events = [];
   let guard = 0;
   while (trip.status !== 'arrived' && guard++ < 1000) {
     if (trip.status === 'moving') {
-      events.push(...tickTrip(trip, animals, 1, { rng }).events);
+      events.push(...tickTrip(trip, animals, 1, { rng, rules }).events);
     } else if (trip.status === 'stop') {
       autoCare(trip, animals);
       const stop = currentStop(trip);
       if (stop.kind === 'night' && !stop.slept) {
-        events.push(...sleepAtStop(trip, animals, { rng }).events);
+        events.push(...sleepAtStop(trip, animals, { rng, rules }).events);
         autoCare(trip, animals);
       }
       continueTrip(trip, animals);

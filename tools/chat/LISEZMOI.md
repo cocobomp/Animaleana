@@ -149,6 +149,17 @@ comparaisons), dans la même lumière et au même cadrage.
   (`deformCat`, étape 5b), paupières à la même taille ; iris peint jusqu'à 1,2 rad du regard (l'orbite ouverte montre
   le globe plus loin), pupille de 0,3 rad (avant 0,14 : un point). **Truffe** : masque géométrique lisse en triangle
   (le seuil de luminance des texels laissait une tache rose déchiquetée sur les robes noires).
+- **Regard** (`catCoat.js`, `eyeShine.js`) : chez l'adulte aussi, l'iris et la pupille sont dessinés par le shader
+  (la texture de Claire : un iris jaune uni cerclé de noir et une fente noire, un regard dur de face comme de près) :
+  autour de l'axe du regard au repos (`cGaze` : les yeux divergent un peu), disque de la couleur de la race un peu
+  désaturé, anneau clair et doré autour de la pupille, fibres, cercle sombre au bord, ombre de la paupière du haut ;
+  pupille ovale assez ouverte (adulte 0,3 rad, 1,55 fois plus haute ; chaton 0,4 rad, 1,35), yeux du chaton bleutés.
+  Deux reflets tournés vers la caméra (une fenêtre en haut, un point en bas) et un liseré clair au bord de la cornée.
+  Yeux de l'adulte agrandis de 10 % (`eyeSize`). Front des tigrés : seulement le « M » (traits fins) et les lignes des
+  joues — les rayures du corps, prises le long du dos, y faisaient une large bande sombre en travers du front.
+- **Oreilles et pelage** (`furLight.js`) : le soleil traverse la peau des oreilles (rose orangé, surtout à
+  contre-jour) ; lustre du pelage au bord de la silhouette (ciel et soleil dans les pointes des poils, de la couleur de
+  la robe).
 - **Assis** : le métatarse du chaton, couché à plat, passait 8 mm sous le sol (sa peau est plus épaisse dessous que
   la sole des doigts) : le clip était relevé d'autant et le jeu posait le chaton sur son jarret, pieds avant en l'air,
   puis les tirait vers le sol en tordant le poignet (doigts avancés de 4 cm). Le clip relève maintenant le métatarse à

@@ -36,6 +36,8 @@ try {
   throw err;
 }
 ui.attach(game);
+// (développement seulement : le jeu dans la console et pour les scripts de captures)
+if (import.meta.env.DEV) window.__game = game;
 // Tutoriel guidé + objectif à l'écran (écoute les événements du jeu).
 ui.tutorial = new Tutorial(ui, game);
 if (APP.native) {

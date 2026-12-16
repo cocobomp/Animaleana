@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 export SRC
 mkdir -p "$WORK"
 OUT="$HERE/../../public/models"
-cp "$HERE/pack.mjs" "$HERE/lod.mjs" "$GT/"
+cp "$HERE/pack.mjs" "$HERE/lod.mjs" "$HERE/fur_maps.mjs" "$GT/"
 for id in ${*:-dakota fourthgreen}; do
   case $id in dakota) name=rabbit;; fourthgreen) name=rabbit_lop;; *) echo "modèle inconnu : $id"; exit 1;; esac
   if [ "${STEP:-all}" != pack ]; then
@@ -25,7 +25,10 @@ for id in ${*:-dakota fourthgreen}; do
   if [ "${STEP:-all}" != blender ]; then
     # 2. Compression (canaux inutiles, WebP, meshopt), puis version réduite (LOD) dans le même fichier.
     node "$GT/pack.mjs" "$WORK/${name}_raw.glb" "$WORK/${name}_packed.glb" --report "$WORK/$name.json" --tex 1024 --quality 84
-    node "$GT/lod.mjs" "$WORK/${name}_packed.glb" "$OUT/$name.glb" 0.35
+    node "$GT/lod.mjs" "$WORK/${name}_packed.glb" "$WORK/${name}_lod.glb" 0.35
+    # 3. Relief du poil (normales tirées de la photo du pelage) ; couleur du bélier agrandie de 256 à 512 px.
+    if [ "$name" = rabbit ]; then size=1024; else size=512; fi
+    node "$GT/fur_maps.mjs" "$WORK/${name}_lod.glb" "$OUT/$name.glb" --size $size --normal $size
   fi
 done
 ls -l "$OUT"/rabbit*.glb 2>/dev/null || true

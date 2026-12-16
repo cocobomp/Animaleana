@@ -225,7 +225,7 @@ describe('races reconnaissables (par les os, le poil et le shader)', () => {
     expect(rabbitCoatPlan(lookOf('belier', 1)).pattern).toBe('solid'); // chocolat
     const ang = rabbitCoatPlan(lookOf('angora', 0));
     expect(ang.eye).toBe(0xb03a48);
-    expect(ang.nose).toBe(0xd9a0a0);
+    expect(ang.nose).toBe(0xe2a4a6);
     expect(rabbitCoatPlan(lookOf('rex'), rabbitBuild(lookOf('rex'))).velvet).toBe(1);
     // couleurs mélangées d'un lapereau : n'importe quelle couleur convient
     const mix = rabbitCoatPlan({ coat: 0x7a5c41, secondary: 0xc8b49a, pattern: 'solid', seed: 3 });

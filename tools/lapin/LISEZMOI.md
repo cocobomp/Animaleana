@@ -61,7 +61,13 @@ GT=<dossier avec node_modules de @gltf-transform/core, extensions, functions, me
 5. **`lod.mjs`** : version allégée dans le même fichier (nœud `rabbit_lod`, index simplifiés à 35 % qui partagent
    les attributs de la version complète) pour les lapins lointains (`RABBIT_LOD_DIST` dans `rabbitReal.js`).
 
-Fichiers obtenus : `rabbit.glb` **0,60 Mo** (8 900 triangles, 2 920 au loin, 29 os, 21 clips), `rabbit_lop.glb`
+6. **`fur_maps.mjs`** : relief du poil. Les deux modèles n'ont qu'une photo de pelage (1024 px chez Dakota, 256 px
+   chez le bélier) : de près, ils paraissaient en plâtre. Une carte de normales est tirée de la luminance de la photo
+   (grain des mèches : luminance un peu lissée moins sa moyenne large, pentes de Sobel ; le relief est effacé au bord
+   des îlots de la texture, sinon un bourrelet suivait chaque couture), 1024 px pour le lapin gris, 512 px pour le
+   bélier, dont la couleur est aussi agrandie de 256 à 512 px (Lanczos, grain accentué). +100 Ko et +40 Ko.
+
+Fichiers obtenus (avant le relief du poil) : `rabbit.glb` **0,60 Mo** (8 900 triangles, 2 920 au loin, 29 os, 21 clips), `rabbit_lop.glb`
 **0,43 Mo** (2 580 triangles, 1 090 au loin, 31 os, 21 clips).
 
 **`planche.html`** (outil de mise au point, servi par `npx vite`) : `window.planche.show({ cells })` rend une planche
@@ -96,6 +102,14 @@ comparaisons), dans la même lumière et au même cadrage.
   plus de rubans de papier plats d'une seule teinte. Coût (tête de lion adulte, triangles des cartes) : haute
   2 452 → 5 164 (le lapin entier 9 428 → 12 140), basse 1 408 → 1 732 (pas de pli au téléphone, mèches un peu plus
   larges).
+- **Visage** (`rabbitCoat.js`) : yeux du lapin gris (globes sans texture) dessinés par le shader autour de l'axe du
+  regard — grand iris brun plus clair et chaud en bas, fibres, cercle sombre au bord, grande pupille (rouge sombre chez
+  l'albinos) — et reflets tournés vers la caméra (`eyeShine.js`, aussi sur les yeux peints du bélier) ; intérieur des
+  oreilles rose sous un duvet clair, veines fines, face choisie par sa normale au repos (`earIn` : dressées, ouvertes
+  devant ; tombantes, tournées vers la tête) ; lumière du soleil qui traverse l'oreille, surtout à contre-jour
+  (`furLight.js`, aussi chez le chat ; avec le lustre du pelage au bord de la silhouette) ; truffe de la couleur de la robe (rose, rose-brun, brun-gris), plus tachée de
+  brun par la texture, sillon en « Y » des narines ; nez qui frémit par saccades même au repos (2,2 mm au plus,
+  adouci si le système demande moins d'animations).
 - **Moustaches** : longues vibrisses claires de part et d'autre du nez (`addWhiskers`, `petReal.js`), liées à l'os de
   la tête, plus courtes chez le lapereau, cachées au loin.
 - **Lapereaux** (stade « bébé ») : grosse tête, pattes, museau et oreilles courts, poil encore court ; le jeune entre

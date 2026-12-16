@@ -43,15 +43,20 @@ const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR
 const LEG_BONES = { front: ['humerus', 'radius', 'metacarpus', 'toes'], hind: ['femur', 'tibia', 'metatarsus', 'htoes'] };
 
 // Ce qui garde sa couleur d'origine dans la texture (truffe, intérieur des oreilles ; yeux peints du bélier).
+// earIn : côté rose de l'oreille au repos (x vers l'extérieur, y en haut, z devant) — oreilles dressées ouvertes devant
+// et un peu en dehors, oreilles tombantes du bélier tournées vers la tête.
 const MODEL = {
-  up: { keep: { pink: true, nose: [0.012, 0.3] }, grain: 0.75 },
+  up: { keep: { pink: true, nose: [0.012, 0.3] }, grain: 0.75, earIn: [0.4, 0, 1] },
   // (bélier : yeux peints dans la texture de 256 px — trous sombres déchirés au bord, sans reflet —, repeints ronds par
   // la robe ; centres et rayon mesurés sur la texture, repère du GLB au repos : grappe des texels sombres de la tête)
   // (runFrom : course en bonds prise seulement au-delà de cette vitesse, m/s, lapin de taille 1 — la course du bélier,
   // à petits bonds, a sa cadence naturelle à 0,92 m/s : prise dès 0,78, elle était jouée 1,3 fois trop vite à 1,2 m/s, le
   // lapin presque toujours en l'air, les pattes avant effleurant le sol 9 % du temps et patinant chez les jeunes)
-  lop: { keep: { pink: true, dark: 0.05, nose: [0.012, 0.28] }, grain: 0.6, eyes: [[0.0319, 0.2809, 0.1035], [-0.0319, 0.2809, 0.1035]], eyeR: 0.0078, runFrom: 1.25 },
+  lop: { keep: { pink: true, dark: 0.05, nose: [0.012, 0.28] }, grain: 0.6, earIn: [-1, 0, 0.25], eyes: [[0.0319, 0.2809, 0.1035], [-0.0319, 0.2809, 0.1035]], eyeR: 0.0078, runFrom: 1.25 },
 };
+
+// Course du bout du nez qui frémit (m, vers le haut, au plus fort du reniflement).
+const NOSE_TWITCH = 0.0022;
 
 const _v = V();
 const _w = V();
@@ -1094,6 +1099,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   const spheres = keepCfg.nose ? [{ s: new THREE.Vector4(L0.nose.x, L0.nose.y, L0.nose.z - keepCfg.nose[0] * 0.3, keepCfg.nose[0]), l: keepCfg.nose[1] }] : [];
   const coatMat = rabbitCoatMaterial(base.prims.coat.material, uniforms, {
     role: 'fur', means: base.means, contrast: base.cfg.grain, keep: { ...keepCfg, spheres, eyeR: base.paint.eyes[0].painted ? base.paint.eyes[0].r : 0 },
+    earIn: base.cfg.earIn,
   });
   coatMat.roughness = plan.dark ? 0.66 : 0.88;
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null, margin: 0.02 + Math.max(0, B.fur) + B.cardLen * 0.6 };
@@ -1219,10 +1225,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
   model.staticPose = (kind = 'crouch') => model.anim.staticPose(kind);
   model.photoPose = () => model.anim.staticPose('crouch');
-  model.setCoat = (lk2) => {
-    setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
-    if (eyeMesh?.material.userData.eyeColor) eyeMesh.material.color.copy(uniforms.cEyeC.value);
-  };
+  model.setCoat = (lk2) => setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader (styles du lapin :
   // court, cœur, concours). null : poil de la race.
   model.setCut = (style) => {
@@ -2039,8 +2042,10 @@ class RealRabbitAnim {
     u.cBreath.value = Math.sin(t * (sleeping ? 4 : 9)) * (sleeping ? 0.0012 : 0.0008);
     u.cFat.value = Math.max(-0.004, Math.min(0.01, ((st.fat ?? 1) - 1) * 0.025));
     const sniffing = this.posture === 'sniff' || this.posture === 'eat' || (this.w.sniff ?? 0) > 0.3;
-    const nf = sleeping ? 0 : sniffing ? 1 : 0.45;
-    u.cSniff.value = nf * 0.0012 * Math.max(0, Math.sin(t * (sniffing ? 26 : 18))) * (0.6 + 0.4 * Math.sin(t * 1.7));
+    // (par saccades : le nez frémit une seconde ou deux, se pose, repart ; de près dans les soins, on le voit bouger)
+    const bursts = smooth(-0.2, 0.35, Math.sin(t * 0.9) + 0.6 * Math.sin(t * 2.3 + 1.1));
+    const nf = (sleeping ? 0 : sniffing ? 1 : 0.7 * bursts) * (gfx.calm ? 0.4 : 1);
+    u.cSniff.value = nf * NOSE_TWITCH * Math.max(0, Math.sin(t * (sniffing ? 26 : 20))) * (0.6 + 0.4 * Math.sin(t * 1.7));
     // Regard : vers ce qui l'intéresse (le joueur proche), sinon il regarde autour de lui ; peu en courant, pas en
     // dormant ni porté dans les bras.
     const moving = !!st.moving;

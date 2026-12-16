@@ -16,16 +16,19 @@ let missing = null;
  * couleur du texte : aucun pixel coloré. Sans canvas (tests, très vieux navigateur), on fait confiance au système.
  */
 export function emojiRenders(ch) {
-  if (typeof document === 'undefined') return true;
-  const g = document.createElement('canvas').getContext?.('2d', { willReadFrequently: true });
-  if (!g) return true;
-  g.canvas.width = PROBE_PX;
-  g.canvas.height = PROBE_PX;
+  if (typeof globalThis.document?.createElement !== 'function') return true;
+  const canvas = document.createElement('canvas');
+  if (!canvas) return true;
+  canvas.width = PROBE_PX;
+  canvas.height = PROBE_PX;
+  const g = canvas.getContext?.('2d', { willReadFrequently: true });
+  if (typeof g?.fillText !== 'function' || typeof g.getImageData !== 'function') return true;
   g.font = PROBE_FONT;
   g.textBaseline = 'top';
   g.fillStyle = '#000';
   g.fillText(ch, 0, 2);
-  const px = g.getImageData(0, 0, PROBE_PX, PROBE_PX).data;
+  const px = g.getImageData(0, 0, PROBE_PX, PROBE_PX)?.data;
+  if (!px) return true;
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] === 0) continue;
     const [r, gr, b] = [px[i], px[i + 1], px[i + 2]];

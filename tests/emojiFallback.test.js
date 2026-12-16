@@ -48,6 +48,13 @@ describe('🪙 repli des emoji absents', () => {
     expect(m.emojiRenders('🪙')).toBe(true);
     expect(m.watchEmojiFallback(undefined)).toBe(null);
   });
+
+  it('une page factice (tests) : pas d\'erreur, rien ne change', async () => {
+    let m = await freshModule({ documentElement: {} });
+    expect(m.fixEmoji('🪙 5')).toBe('🪙 5');
+    m = await freshModule({ createElement: () => ({ getContext: () => ({ fillText() {} }) }) });
+    expect(m.fixEmoji('🪙 5')).toBe('🪙 5');
+  });
 });
 
 describe('🧽 🧼 🐴 à la place des emoji récents', () => {

@@ -199,3 +199,27 @@ describe('Chiens du refuge', () => {
     expect(p.animals).toHaveLength(1);
   });
 });
+
+describe('Sauvegarde', () => {
+  it('une partie gardée puis rechargée (migrate) garde les portes ouvertes, les chiens du refuge et les fiches de famille', async () => {
+    const { migrate } = await import('../src/sim/profile.js');
+    const { memorialEntry } = await import('../src/sim/pedigree.js');
+    const p = createProfile('Test');
+    planOpenDay(p, 2);
+    fixBoard(p, 'b1');
+    welcomeFosters(p, 2, { rng: seeded(6) });
+    const old = dog(80);
+    p.memorial.push(memorialEntry(old, 9, 10));
+    const back = migrate(JSON.parse(JSON.stringify(p)));
+    expect(back.openDay).toMatchObject({ planned: 4, prep: { boards: ['b1'] } });
+    expect(fosterDogs(back)).toHaveLength(FOSTER.max);
+    expect(back.memorial[0]).toMatchObject({ id: old.id, name: old.name, years: 10 });
+  });
+
+  it('les chiens du refuge ne comptent pas comme nos espèces (objectifs)', async () => {
+    const { OBJECTIVES } = await import('../src/sim/objectives.js');
+    const p = createProfile('Test');
+    welcomeFosters(p, 1, { rng: seeded(8) });
+    expect(OBJECTIVES.find((o) => o.id === 'species4').progress(p)[0]).toBe(0);
+  });
+});

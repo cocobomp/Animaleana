@@ -51,6 +51,7 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
@@ -91,6 +92,8 @@ import { doPraise, canPraise } from '../sim/praise.js'; // 🤚 « Bravo ! » / 
 import { matchyOf } from '../sim/matchy.js'; // 🎨 tout assorti : tapis, guêtres et bombe
 import { Beauty } from './Beauty.js'; // concours de beauté : préparation visible sur l'animal, présentation au juge
 import { TrailGuide } from './TrailGuide.js'; // 🧭 métier guide de randonnée : visiteurs, balades guidées
+import { RidingSchool } from './RidingSchool.js'; // 🧑‍🏫 cours d'équitation : élèves, cours dans la carrière
+import './TeachSession.js'; // (inscrit la séance « teach » dans SESSION_TYPES)
 import { t, ta, L, getLang, fmtHour } from '../i18n.js'; // (ta : « blessée » plutôt que « malade », src/i18n.js)
 // Vue d'ensemble (d'en haut) et constructions du joueur.
 import { Structures } from './Structures.js';
@@ -237,6 +240,7 @@ export class Game {
     this.beauty = new Beauty(this); // concours de beauté (game.beauty)
     this.dogTrainer = new DogTrainer(this);
     this.trailGuide = new TrailGuide(this); // 🧭 guide de randonnée
+    this.ridingSchool = new RidingSchool(this); // 🧑‍🏫 cours d'équitation
     this.droppingMeshes = new Map();
     this.timeScale = 1; // 0 = pause
     this.profile = null;
@@ -1729,6 +1733,8 @@ export class Game {
     this.venue.update(dt); // concours à l'extérieur
     this.clients.update(dt); // clients et métiers
     this.trailGuide.update(dt); // 🧭 visiteurs qui demandent une balade
+    this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
+    this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     if (!this.ui.vxCover) this.renderer.render(this.scene, this.camera);
   }
@@ -1823,6 +1829,7 @@ export class Game {
     this.raycaster.setFromCamera(ndc, this.camera);
     if (this.tripFlow.onTap(this.raycaster)) return; // chargement du véhicule de voyage
     if (this.trailGuide.onTap(this.raycaster)) return; // 🧭 des visiteurs : on va leur parler
+    if (this.ridingSchool.onTap(this.raycaster)) return; // 🧑‍🏫 un élève : on va lui parler
     // Une aide : on va la voir et on discute (src/ui/helperChat.js).
     const hitH = this.raycaster.intersectObjects([...this.helpers.values()].map((x) => x.root), true)[0];
     if (hitH) {
@@ -2423,7 +2430,7 @@ export class Game {
     } else if (this.player.mount) {
       best = { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
         if (e.inside) continue; // rangé dans la maison des animaux
@@ -2513,6 +2520,7 @@ export class Game {
       case 'salon': this.groomer.open(); break; // salon de toilettage
       case 'client': this.clients.talk(); break; // parler au visiteur (src/game/Clients.js)
       case 'trailVisitor': this.trailGuide.talk(); break; // 🧭 parler aux visiteurs (src/game/TrailGuide.js)
+      case 'ridingStudent': openRidingSchool(this.ui); break; // 🧑‍🏫 parler à l'élève (src/ui/ridingSchool.js)
       default:
     }
   }

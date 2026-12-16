@@ -214,10 +214,15 @@ dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) son
 | Texture | Auteur | Licence | Fichiers dans `public/textures/` |
 | --- | --- | --- | --- |
 | Herbe des scènes de soin dehors : *Grass 004* | [ambientCG](https://ambientcg.com/view?id=Grass004) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `grass004-color.webp`, `grass004-normal.webp` |
+| Cuir des selles, des filets et des licols en cuir : *Leather 037* | [ambientCG](https://ambientcg.com/view?id=Leather037) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `leather037-nr.webp` |
 
 Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
 converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe
 peinte par le code reste.
+
+*Leather 037* : version 1K JPG ; la normale (convention OpenGL, rouge et vert) et la rugosité (bleu) réunies dans une
+seule image de 512 px en WebP (sharp). Posée en projection triplanaire sur les pièces de sellerie
+(`src/game/models/tackSurface.js`) ; si elle manque, le petit grain peint par le code reste.
 
 ## Page « Choisis ton chat et ton lapin » (`chats-lapins.html`, hors du jeu)
 

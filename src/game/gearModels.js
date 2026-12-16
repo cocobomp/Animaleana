@@ -609,6 +609,16 @@ export function fitStirrup(s, at = null, light = false) {
  * Tapis (ou amortisseur) sous la selle de style st : celui qu'on a mis, sinon un tapis blanc tout simple.
  * Aussi seul (sans selle). Renvoie son épaisseur (la selle se pose dessus).
  */
+/** Passepoil du tapis de selle sans tapis choisi (tapis blanc) : gris chaud. */
+const PAD_TRIM = 0xb9ae9c;
+
+/** Bord d'une nappe posée sur le dos (comme shell) : rangées de devant et de derrière, bas des deux côtés. */
+function padRim(sdf, yc, [z0, z1], [a0, a1], out, nz = 8, na = 14) {
+  const rows = [];
+  for (let i = 0; i < nz; i++) rows.push(loop(sdf, [0, yc, z0 + ((z1 - z0) * i) / (nz - 1)], na, out, a0, a1));
+  return [...rows[0], ...rows.slice(1, -1).map((r) => r[na - 1]), ...rows[nz - 1].slice().reverse(), ...rows.slice(1, -1).reverse().map((r) => r[0])];
+}
+
 function horsePad(model, gear, add, st) {
   // (tapis de voltige sous une selle : déjà posé par horseVaultPad, la selle se pose dessus)
   if (gear.pad?.item === 'vaultPad') return (model.skinGear ? 0.009 : 0.002) + 0.028;
@@ -621,15 +631,17 @@ function horsePad(model, gear, add, st) {
   const zSeat = -L * 0.05;
   const pad = gear.pad;
   const padColor = pad ? gearColor(pad, 0xe9e2d4) : st.western ? 0x9a3b2a : 0xe9e2d4;
-  const padMat = pad?.item === 'gelPad' ? P.rubberMat(padColor) : pad ? P.quiltMat(padColor) : P.clothMat(padColor);
+  // (tapis matelassé en losanges, même sans tapis choisi : un aplat blanc se lisait comme un papier collé)
+  const padMat = pad?.item === 'gelPad' ? P.rubberMat(padColor) : P.padQuiltMat(padColor);
   const padHalf = (st.western ? 0.3 : st.race ? 0.16 : 0.24) * k;
   const padDrop = st.western ? 15 : st.race ? 40 : 18;
   const padT = pad?.item === 'gelPad' ? 0.02 : st.western ? 0.016 : 0.01; // épaisseur : la selle se pose dessus
-  add(model.body, shell(torso, y0 - R * 0.2, zSeat - padHalf * 0.9, zSeat + padHalf, 8, deg(180 - padDrop), deg(padDrop), 14, padT), padMat);
-  if (pad) {
-    const trim = GEAR[pad.item]?.trim ?? (pad.item === 'gelPad' ? padColor : padColor === COLORS.white ? COLORS.navy : 0xf1ede4);
-    add(model.body, strap(loop(torso, [0, y0 - R * 0.2, zSeat + padHalf], 14, padT + 0.004, deg(180 - padDrop), deg(padDrop)), 0.008, 0.004), P.clothMat(trim));
-  }
+  const [pz0, pz1, a0, a1] = [zSeat - padHalf * 0.9, zSeat + padHalf, deg(180 - padDrop), deg(padDrop)];
+  add(model.body, shell(torso, y0 - R * 0.2, pz0, pz1, 8, a0, a1, 14, padT), padMat);
+  // Passepoil tout autour du tapis (devant, bas des deux côtés, derrière), d'une couleur qui le détache de la robe.
+  const trim = pad ? GEAR[pad.item]?.trim ?? (pad.item === 'gelPad' ? padColor : padColor === COLORS.white ? COLORS.navy : 0xf1ede4) : PAD_TRIM;
+  // (cordon rond : la bande plate d'avant se tournait sur la tranche le long des côtés, parallèles à sa largeur)
+  add(model.body, P.tube(padRim(torso, y0 - R * 0.2, [pz0, pz1], [a0, a1], padT + 0.003).map((p) => p.toArray()), 0.0055, true, 5), P.clothMat(trim));
   return padT;
 }
 
@@ -954,6 +966,7 @@ function horseSaddle(model, gear, add) {
       const map = onFlank(side, padT + 0.01, zSeat - 0.02 * k, 0.42);
       add(body, P.plate(out, 0.3 * k, map, 8, 7), P.tooledMat(color));
       add(body, P.tube(P.plateEdge(out, 0.3 * k, map), 0.004, true, 4), edgeM);
+      add(body, P.stitchGeometry(P.plateStitchPath(out, 0.3 * k, onFlank(side, padT + 0.0112, zSeat - 0.02 * k, 0.42), 0.014)), P.stitchMat(color));
       // Fender (large étrivière) et étrier en bois.
       const fOut = (v) => [0.02 * k - 0.065 * k + v * 0.01 * k, 0.02 * k + 0.065 * k - v * 0.012 * k];
       const fMap = onFlank(side, padT + 0.024, zSeat - 0.02 * k, 0.42);
@@ -983,6 +996,8 @@ function horseSaddle(model, gear, add) {
     const map = onFlank(side, padT + 0.006, zc);
     add(body, P.plate(outline, fl, map), P.leatherDS(color));
     add(body, P.tube(P.plateEdge(outline, fl, map), 0.0035, true, 4), edgeM);
+    // (surpiqûre à un centimètre du bord du quartier, fil posé sur le cuir)
+    add(body, P.stitchGeometry(P.plateStitchPath(outline, fl, onFlank(side, padT + 0.0072, zc))), P.stitchMat(color));
     const mapOut = onFlank(side, padT + 0.018, zc);
     if (st.knee) {
       const pts = [];

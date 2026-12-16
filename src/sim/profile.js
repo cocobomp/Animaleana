@@ -15,6 +15,7 @@ import { upgradeCatLook } from './catBreeds.js';
 import { defaultGroomerState } from './groomer.js'; // métier Toiletteur (salon de toilettage)
 import { defaultTrailGuide, tgState } from './trailGuide.js'; // métier guide de randonnée 🧭
 import { defaultQuests, migrateQuests } from './quests.js'; // quêtes principales et secondaires
+import { normalizeDifficulty } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 
 const INDEX_KEY = 'animaleana.profiles';
 const PROFILE_PREFIX = 'animaleana.profile.';
@@ -59,12 +60,13 @@ export const DEFAULT_AVATAR = {
   hat: false,
 };
 
-export function createProfile(name, mode = 'sandbox', home = 'maison') {
+export function createProfile(name, mode = 'sandbox', home = 'maison', difficulty = 'easy') {
   return {
     version: SAVE_VERSION,
     id: uid(),
     name,
     mode, // 'sandbox' (argent illimité) ou 'manage' (gestion)
+    difficulty: normalizeDifficulty(difficulty), // 🌱 'easy' ou 🔥 'hardcore' (src/sim/difficulty.js)
     createdAt: Date.now(),
     // Date de la dernière modification (mise à jour à chaque sauvegarde) : pour savoir, entre deux copies
     // d'une même partie (téléphone, ordinateur, fichier, plus tard un compte), laquelle est la plus récente.
@@ -185,7 +187,10 @@ export function migrate(p, hint = {}) {
     groomer: { ...defaultGroomerState(), ...(p.groomer ?? {}) }, // salon de toilettage (ajouté plus tard)
     // 🧭 Guide de randonnée (ajouté plus tard) : champs manquants complétés.
     trailGuide: { ...defaultTrailGuide(), ...(p.trailGuide ?? {}) },
+    // 🌱 Anciennes parties (d'avant le choix du mode) : Facile, au rythme d'avant (besoins ×1, src/sim/difficulty.js).
+    difficulty: normalizeDifficulty(p.difficulty),
   };
+  if (p.difficulty === undefined) out.legacyPace = true;
   // Chevaux d'avant le dressage : compétence de dressage de départ (src/sim/dressage.js).
   for (const a of out.animals ?? []) {
     if (a?.species === 'horse' && a.skills && a.skills.dressage === undefined) a.skills.dressage = 10;

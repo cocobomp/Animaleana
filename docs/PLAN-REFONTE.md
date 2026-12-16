@@ -101,6 +101,16 @@ Usage : l'herbe des scènes de soin (`care/outdoor.js`, grassField), qui est flo
 - Stylized Nature MegaKit (CC0, partie gratuite) à la place de `tree_*.glb`, `bush.glb` et `rock_*.glb`, avec feuillages en alphaTest.
 - Fichier : `gltfNature.js`.
 
+**Décor de la ferme : fait le 16/12/2026** (au-delà de la végétation prévue ci-dessus)
+- Sol en photos ambientCG (herbe, terre battue, gravier, neige, feuilles mortes) mêlées par leur relief, carte fine de
+  la cour (chemins, gravier au pied des murs, ombre de contact) : `src/game/terrainMaterial.js`, `src/game/groundMask.js`.
+- Arbres, buissons, fleurs et rochers du MegaKit (`public/models/nature.glb`, `tools/nature/`, `models/natureKit.js`),
+  vrais brins d'herbe instanciés (`models/grassField.js`).
+- Façades en photos posées à l'échelle réelle (`models/facade.js`), fenêtres à croisée et vitres qui reflètent le ciel,
+  volets, jardinières, avant-toit (`models/exteriorKit.js`), objets de la cour (`farmProps.js`).
+- Saisons pour les yeux : hiver enneigé (pré, toits, branches, collines), automne roux ; ciel plus bleu, brume au loin
+  seulement, soir plus doré (`World.js`).
+
 **HDRI meadow_2 pour les soins en extérieur** (S)
 - PMREM calculé une seule fois par session, en 256×128.
 - Seulement si le ciel de la vague 1 ne suffit pas.

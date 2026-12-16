@@ -81,6 +81,8 @@ import { inShowground } from '../sim/activities.js'; // (la carrière : du sable
 import { WARMUP, WARM_FOR, warmSession, workedSession, dismountVerdict } from '../sim/warmup.js'; // 🐢 détente et retour au calme
 import { newRideLog, tickRideLog, rideReport, dayLeft } from '../sim/rideLog.js'; // 🏇 la carte « Ta balade »
 import { showRideCard, closeRideCard } from '../ui/rideCard.js';
+import { simRules } from '../sim/difficulty.js'; // 🌱 Facile / 🔥 Hardcore
+import { vitalEvents, deathAllowed, deathNoted, skipBlocked, emergencyVetFree, emergencyVetDone } from './vitals.js';
 import { remember, anniversaryDue, togetherSince, BOND_MEMORIES, PHOTO_MEMORIES, PHOTO, attachPhoto } from '../sim/memories.js'; // 📸 les souvenirs de ton cheval
 import { collectFact } from '../sim/horseFacts.js'; // 🃏 les cartes « Le savais-tu ? »
 import { quirksOf, discoverQuirk, spookCause, noteFear, QUIRK_BOND, calmFear, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
@@ -1040,7 +1042,7 @@ export class Game {
     this.profile.clock += hours * 60;
     const here = this.animalsHere();
     for (const a of here) {
-      const events = tickAnimal(a, hours * decayFactor, { ...ctx, weather: this.simWeather(), ...this.socialCtx(a, here), ...this.mudCtx(a, this.entities.get(a.id)) });
+      const events = tickAnimal(a, hours * decayFactor, { ...ctx, weather: this.simWeather(), ...this.socialCtx(a, here), ...this.mudCtx(a, this.entities.get(a.id)), rules: simRules(this.profile, this.day), skipped: true });
       a.ageDays += (hours * (1 - decayFactor)) / 24;
       tickProduce(a, hours);
       this.handleEvents(a, events);
@@ -1466,14 +1468,17 @@ export class Game {
   handleEvents(a, events) {
     if (events.includes('sick')) this.ui.toast(t(a.lame?.cause === 'abscess' ? 'gotAbscess' : 'gotSick', { name: a.name, g: a.sex }), 6000);
     if (events.includes('lame')) this.ui.toast(t('gotLame', { name: a.name, g: a.sex }), 7000);
-    if (events.includes('died')) this.animalDied(a);
+    if (events.includes('died') && deathAllowed(this)) this.animalDied(a);
+    else vitalEvents(this, a, events); // 🌱/🔥 alertes, doyen à la retraite, mort en Hardcore (src/game/vitals.js)
   }
 
-  animalDied(a) {
+  /** cause : 'oldAge' (🌈) ou 'neglect' (⭐, en Hardcore seulement). */
+  animalDied(a, cause = 'oldAge') {
     const p = this.profile;
     p.animals = p.animals.filter((x) => x.id !== a.id);
     const y = Math.floor(ageYears(a));
-    p.memorial.push({ name: a.name, g: a.sex, species: a.species, breed: a.breed, years: y, day: this.day });
+    p.memorial.push({ name: a.name, g: a.sex, species: a.species, breed: a.breed, years: y, day: this.day, cause });
+    const farewell = deathNoted(this, a, cause);
     const e = this.entities.get(a.id);
     if (e) {
       if (this.player.mount === e) this.player.dismount();
@@ -1481,7 +1486,7 @@ export class Game {
       this.entities.delete(a.id);
     }
     this.ui.closePanelFor(a.id);
-    this.ui.alert(t('died', { name: a.name, g: a.sex, age: t('years', { n: y }) }));
+    this.ui.alert(farewell ?? t('died', { name: a.name, g: a.sex, age: t('years', { n: y }) }));
   }
 
   // ---------------------------------------------------------------- boucle
@@ -1655,6 +1660,7 @@ export class Game {
           : (e ? dirtNear(this.profile, this.profile.place, e.position.x, e.position.z) : 0) + this.interiors.dirtFor(a);
         const events = tickAnimal(a, hours, {
           dirt,
+          rules: simRules(this.profile, this.day), // 🌱/🔥 (src/sim/difficulty.js)
           weather: e?.inside ? 'clear' : this.interiors.feltWeather(a, feltWeather(a, weather, this.temperature, this.season)), sleeping: e?.sleeping, ridden: e?.ridden, moving: e && e.speed > 0.3, ...this.socialCtx(a, here),
           freeRide: !!e?.ridden && !this.mgmt.active && this.player.gaitEnabled !== false && !this.player.auto, // (sa sueur : Player.rideStep)
           ...this.mudCtx(a, e), // 🧦
@@ -2102,6 +2108,7 @@ export class Game {
 
   /** Avance jusqu'à une heure précise (aujourd'hui ou demain). Les aides travaillent pendant ce temps. */
   skipTo(hour) {
+    if (skipBlocked(this)) return 0; // 🆘 un animal va très mal (Hardcore)
     const now = this.hour;
     let hours = hour - now;
     if (hours <= 0.05) hours += 24;
@@ -2117,6 +2124,10 @@ export class Game {
   }
 
   skipAhead(force = false) {
+    if (skipBlocked(this)) {
+      this.emit('skip', 0);
+      return 0;
+    }
     const now = this.needsAttention();
     if (now.length && !force) {
       const { a, what } = now[0];
@@ -3157,12 +3168,14 @@ export class Game {
     this.ui.refresh();
   }
 
-  vetCost(atClinic) {
+  /** a : l'animal soigné (🆘 en Hardcore, le vétérinaire d'urgence est gratuit). */
+  vetCost(atClinic, a = null) {
+    if (emergencyVetFree(this.profile, a)) return 0;
     return atClinic ? VET_COST.clinic : VET_COST.home;
   }
 
   vetDone(a, atClinic) {
-    spend(this.profile, this.vetCost(atClinic));
+    spend(this.profile, this.vetCost(atClinic, a));
     const wasSick = !!a.sick;
     if (wasSick) cure(a, this.day);
     else checkup(a, this.day);
@@ -3170,6 +3183,7 @@ export class Game {
     this.xp('vet');
     this.entities.get(a.id)?.emit('💚', 4);
     this.ui.toast(t(wasSick ? 'vetCured' : 'vetCheckupDone', { name: a.name, g: a.sex }));
+    emergencyVetDone(this, a); // 🆘
     this.remember(a, 'firstVet');
     // Le cheval : vaccins et dents contrôlés à chaque visite (carnet de santé).
     if (a.species === 'horse' && noteHealth(a, 'vaccine', this.day) && noteHealth(a, 'teeth', this.day)) {
@@ -3181,6 +3195,7 @@ export class Game {
   sleep() {
     const h = this.hour;
     if (h >= 7 && h < 19) return this.ui.toast(t('why_notTired', { h: fmtHour(19) })); // on dort de 19 h à 7 h
+    if (skipBlocked(this)) return; // 🆘
     const hours = h < 7 ? 7 - h : 31 - h;
     this.advanceTime(hours, { sleeping: true });
     for (const a of this.animalsHere()) a.needs.energy = Math.max(a.needs.energy, 90);
@@ -3192,6 +3207,7 @@ export class Game {
     // 🏡 Les voisins sont à la maison : en voyage, pas de petit boulot (le compteur 🪙 ouvre les boulots partout).
     // jobBlock ne change pas : c'est une garde en plus, avant lui.
     if (!this.isHome) return this.ui.toast(t('job_why_away'), 4000);
+    if (skipBlocked(this)) return; // 🆘 un animal va très mal (Hardcore)
     const why = jobBlock(this.profile, job, this.day, this.hour);
     if (why) return this.ui.toast(t(`job_why_${why}`, { from: fmtHour(JOB_HOURS.from), to: fmtHour(JOB_HOURS.to) }), 4000);
     const p = this.profile;
@@ -3405,13 +3421,13 @@ export class Game {
     const hours = check.hours;
     if (!done) p.clock += hours * 60;
     for (const a of travelers) {
-      const events = done ? [] : tickAnimal(a, hours * 0.25, { moving: true, ridden: mode === 'horse' && a === horse });
+      const events = done ? [] : tickAnimal(a, hours * 0.25, { moving: true, ridden: mode === 'horse' && a === horse, rules: simRules(p, this.day), skipped: true });
       if (!done) a.ageDays += (hours * 0.75) / 24;
       a.location = destId;
       a.following = true;
       delete a.pos;
-      if (events.includes('died')) this.animalDied(a);
-      else if (events.includes('sick')) this.ui.toast(t('gotSick', { name: a.name, g: a.sex }), 6000);
+      if (events.includes('died') && deathAllowed(this)) this.animalDied(a);
+      else if (!vitalEvents(this, a, events) && events.includes('sick')) this.ui.toast(t('gotSick', { name: a.name, g: a.sex }), 6000); // (🌱/🔥)
     }
     for (const a of travelers) if (a.species === 'horse') this.remember(a, 'firstTrip'); // 📸 (à cheval, en van…)
     p.place = destId;

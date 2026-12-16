@@ -256,7 +256,7 @@ export function openVetExam(ui, a, mode = 'clinic') {
   const g = ui.game;
   const p = g.profile;
   const free = mode === 'self' || mode === 'career';
-  const cost = free ? 0 : g.vetCost(mode === 'clinic');
+  const cost = free ? 0 : g.vetCost(mode === 'clinic', a); // (🆘 urgence en Hardcore : gratuit)
   if (!canAfford(p, cost)) {
     ui.toast(t('r_money'));
     return null;

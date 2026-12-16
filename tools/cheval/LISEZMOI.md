@@ -148,6 +148,16 @@ projette des UV sur le plan du regard ; `eyeTexture` peint l'iris (brun foncé, 
 grains de suie) sur une toile 256² partagée ; `eyeMaterial` ajoute dans le shader un reflet net du soleil là où
 la normale du globe est la bissectrice de la lumière et du regard, ramené dans l'ouverture quand ce point est
 caché, et réduit à un pixel assombri d'autant quand l'œil est petit à l'écran (ni œil blanc ni œil gris de loin).
+**Cils** (`horseLashes.js`) : pour chaque œil, la marge de la paupière supérieure est retrouvée sur le pelage de la
+race (dans chaque tranche le long de la fente, le sommet au-dessus du globe le plus proche de son centre) ; une frange
+de cartes (cils peints sur une toile 128 × 64, test alpha) en part vers le regard et retombe ; chaque colonne prend
+les os et poids de son sommet. Géométrie gardée avec la race, sans ombre portée.
+**Poil ras** (`horseCoatSatin.js`, dans le shader de la robe) : sens du poil par sommet (vers l'arrière et le bas sur
+le corps, vers le bas sur les membres, vers le nez sur la tête, tourné par le skinning) ; reflet satiné Kajiya-Kay à
+deux lobes sur chaque lumière directe (soleil, lampes du box, ombres comprises), plus fort pansé (`coatCare`) ;
+grain du poil en relief de près (qualité haute) ; occlusion fine lue dans le vert de la carte de modelé
+(`relief.mjs`). Châtaignes, périople et pince usée des sabots, bords en poils des marques blanches : peints dans
+`horseCoat.js`.
 ≈ 20 ms de plus à la préparation du GLB, quelques instructions sur les seuls pixels des yeux.
 
 **Appuis calés** (`lockedGaits`, une fois par gabarit, une allure à la fois : `model.lockGaitStep`) :

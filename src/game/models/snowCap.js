@@ -2,8 +2,6 @@
 // blanchissent, d'autant plus qu'elles sont à plat. Se greffe sur le shader d'une MeshStandardMaterial (après son
 // relief, avant l'éclairage), en gardant ce qu'un autre onBeforeCompile (vent, photo des façades…) y a déjà mis.
 
-import * as THREE from 'three';
-
 const SNOW_RGB = [0.8, 0.83, 0.88]; // (linéaire : un blanc un peu bleuté, qui ne brûle pas au soleil)
 
 /**
@@ -28,4 +26,3 @@ export function snowCap(material, { threshold = 0.45, amount = 1 } = {}) {
   return material;
 }
 
-export const SNOW_COLOR = new THREE.Color().setRGB(...SNOW_RGB);

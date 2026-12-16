@@ -21,6 +21,8 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
+import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
@@ -1083,7 +1085,8 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   const bone = (nm) => bones[base.index.get(nm)] ?? null;
 
   // Matières : robe du lapin (uniformes propres), yeux, cartes de poils.
-  const uniforms = { ...makeRabbitCoatUniforms(), ...base.landUniforms };
+  const furPlan = rabbitFurPlan(B);
+  const uniforms = { ...makeRabbitCoatUniforms(), ...base.landUniforms, ...makeFurUniforms(furPlan) };
   const plan = rabbitCoatPlan(look, B);
   setRabbitCoat(uniforms, plan);
   const keepCfg = base.cfg.keep;
@@ -1116,6 +1119,15 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
     root.add(m);
     hb.meshes.push(m);
   }
+  // Poil en couches (furShells.js : qualité haute ; gros plans des soins, voir setFurCloseUp), sur le pelage réduit.
+  const shells = makeRabbitShells({
+    geo: S.lodCoat ?? S.coatGeo, coatMat, uniforms, plan: furPlan, parent: root, hb,
+    make: (g, m) => {
+      const sm = new PetMesh(g, m, hb);
+      sm.bind(skeleton, new THREE.Matrix4());
+      return sm;
+    },
+  });
   const M = S.measure;
   const Lt = Math.abs(M.shZ - M.hipZ) + 0.14;
   root.add(contactShadow(base.land.halfW * B.girth + 0.02, Lt * 0.95));
@@ -1167,6 +1179,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
     coatMesh,
     eyeMesh,
     cardMesh,
+    shells,
     uniforms,
     coatPlan: plan,
     // (interface du modèle procédural : hauteurs en unités « taille 1 », remesurées accroupi plus bas)
@@ -1192,14 +1205,18 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   hb.anim = model.anim;
   model.bounds = hb;
   model.lodLevel = 0;
-  model.setLod = (level) => {
+  model.setLod = (level, near = true) => {
     const l = S.lodCoat && level ? 1 : 0;
+    shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
     if (eyeMesh) eyeMesh.geometry = l ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
     whiskers.visible = !l;
   };
+  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil, et quelques-unes en qualité
+  // moyenne (furShells.js furShellCount).
+  model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
   model.staticPose = (kind = 'crouch') => model.anim.staticPose(kind);
   model.photoPose = () => model.anim.staticPose('crouch');
   model.setCoat = (lk2) => {
@@ -1215,6 +1232,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
       concours: [0.1 * f, 0.2 * f, 0, 0.003], tonte: [-0.8 * f, -0.8 * f, -0.5 * f, -0.5 * f],
     }[style] ?? [0, 0, 0, 0];
     uniforms.cCut.value.set(...cut);
+    uniforms.cShellCut.value = furShellCut(cut[0], f);
     if (cardMesh) cardMesh.visible = !(style === 'court' || style === 'tonte');
     model.cut = style ?? null;
   };
@@ -1223,6 +1241,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    shells.dispose();
     for (const m of [coatMat, eyeMesh?.material, cardMesh?.material, whiskers.material]) m?.dispose?.();
     whiskers.geometry.dispose();
     releaseShape(S);
@@ -2491,7 +2510,7 @@ export function animateRealRabbit(e, dt, sad) {
   if (horseView.on && md.setLod && !md.lodHold) {
     const far = gfx.quality === 'high' ? RABBIT_LOD_DIST.high : RABBIT_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / Math.max(0.15, e.scale);
-    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0);
+    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < FUR_SHELL_DIST);
   }
   if (anim.frame !== horseView.frame) {
     anim.frame = horseView.frame;

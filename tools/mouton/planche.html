@@ -58,7 +58,8 @@ window.planche = {
   /**
    * cells : [{ breed, color (indice de robe), stage ('baby' | 'young' | 'adult'), sex ('f' | 'm'), fleece (0 tondu à
    * 1 pleine), clip, t (fraction du clip), moving (allure : posée comme en jeu, sabots tenus), view ('side' | 'three' |
-   * 'front' | 'head' | 'back' | 'low'), zoom, fixed (cadrage absolu), label, lod, frames (images jouées avant la photo, clip en boucle) }] ;
+   * 'front' | 'head' | 'back' | 'low'), zoom, fixed (cadrage absolu), label, lod, frames (images jouées avant la photo,
+   * clip en boucle), closeUp (laine du gros plan des soins), shells (couches de laine imposées, 0 : sans) }] ;
    * cols ; cw, ch (taille d'une case).
    */
   async show({ cells, cols = 6, cw = 300, ch = 240 }) {
@@ -83,6 +84,8 @@ window.planche = {
       sg.updateMatrixWorld(true);
       if (md.realSheep) {
         if (c.lod) md.setLod(1);
+        if (c.closeUp) md.setFurCloseUp?.(true);
+        if (c.shells !== undefined) md.shells?.setCount(c.shells);
         if (c.cut) md.setCut(c.cut);
         if (c.long !== undefined) md.uniforms.sState.value.z = c.long;
         md.anim.applyFleece(1e9);

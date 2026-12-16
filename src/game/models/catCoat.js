@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
+import { furShellMaterial } from './furShells.js';
 
 // Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
 const KITTEN_PUPIL = 0.3;
@@ -758,78 +759,35 @@ export function catLidMaterial(coatMat) {
 
 // ------------------------------------------------------------------ couches de poil (poil long, haute qualité)
 
-const SHELL_F = /* glsl */ `
-uniform float cShellK;
-uniform float cShellCell;
-varying float vShellLen;
-float shHash(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}`;
+const PUSH_ANCHOR = 'if (push != 0.0) transformed += objectNormal * (push / max(1e-6, length(objectNormal)));';
 
-const SHELL_DISCARD_F = /* glsl */ `
-{
-  // brins ronds (un par cellule de 1,9 mm, centre au hasard), plus fins vers le bout, bord flou ; couches mélangées
-  // (transparence, de la peau vers le bout) et plus pâles vers le bout : un halo doux, pas une neige de points durs ;
-  // rien là où le poil est court
-  vec3 g = vCmpPos * cShellCell;
-  vec3 cell = floor(g);
-  vec3 f = fract(g) - 0.5 - (vec3(shHash(cell), shHash(cell + 7.1), shHash(cell + 3.3)) - 0.5) * 0.4;
-  float h = shHash(cell + 11.0);
-  float r = 0.52 * pow(max(0.0, 1.0 - cShellK), 0.5) * (0.6 + 0.4 * h);
-  float aa = max(0.12, length(fwidth(g)) * 0.9);
-  float cov = (1.0 - smoothstep(r - aa, r + aa, length(f))) * smoothstep(cShellK * 0.5 - 0.1, cShellK * 0.5 + 0.1, h);
-  cov *= smoothstep(0.0012, 0.003, vShellLen) * (0.95 - 0.45 * cShellK);
-  if (cov < 0.02) discard;
-  diffuseColor.a = cov;
-  diffuseColor.rgb *= 0.82 + 0.24 * cShellK;
-}`;
+// Longueur du poil (m) à chaque sommet : celle de la race (cFurMap.x), plus courte sur la face et au bas des pattes ;
+// collerette (cFurMap.y), culottes (z), queue (w).
+// (collier porté : le poil est couché sous sa bande et un peu au-delà, en fondu — sinon la collerette du maine coon ou
+// du persan l'engloutissait, seul un bout dépassait à la nuque)
+const CAT_LEN_V = /* glsl */ `
+  float L2 = max(0.05, cLand.y - cLand.x);
+  float u2 = (cmpRest.z - cLand.x) / L2;
+  float face2 = cmpPart.z * (1.0 - cmpPart.x);
+  float hz2 = (cmpRest.z - cHead.z) / max(0.02, cHead.w - cHead.z);
+  len = cFurMap.x * (1.0 - cmpPart.x) * (1.0 - face2 * smoothstep(0.1, 0.45, hz2));
+  len *= 1.0 - 0.8 * cmpPart.w * (1.0 - smoothstep(0.02, 0.08, cmpRest.y));
+  float ruff = (1.0 - cmpPart.w) * (1.0 - cmpPart.y) * smoothstep(0.75, 1.05, u2) * (1.0 - face2 * smoothstep(-0.2, 0.25, hz2));
+  float br = cmpPart.w * (1.0 - smoothstep(-0.1, 0.25, u2)) * smoothstep(0.03, 0.07, cmpRest.y);
+  len += cFurMap.y * ruff + cFurMap.z * br + cFurMap.w * cmpPart.y * max(cStub, smoothstep(0.05, 0.2, distance(cmpRest, cTailB.xyz) / cTailB.w));
+  len *= 1.0 - 0.92 * cCollarR.w * (1.0 - cmpCollar.w);`;
 
 /**
  * Matière d'une couche de poil (k de 0 à 1, de la peau au bout des poils) : celle du pelage (même robe, même grain),
- * poussée le long de la normale selon la longueur du poil à cet endroit (cFurMap), percée en brins.
+ * poussée le long de la normale selon la longueur du poil à cet endroit (cFurMap), percée en brins (furShells.js,
+ * commun aux chats, chiens et lapins).
  */
 export function catShellMaterial(coatMat, shared, k, furMap, cell = 520) {
-  const mat = coatMat.clone();
-  mat.normalMap = null;
-  mat.aoMap = null;
-  const coatCompile = coatMat.onBeforeCompile;
   // (cell : brins par mètre du repère de repos — 520, un brin par 1,9 mm ; le pompon du bobtail en prend de plus gros)
-  const own = { cShellK: { value: k }, cFurMap: { value: furMap }, cShellCell: { value: cell } };
-  mat.onBeforeCompile = (sh, r) => {
-    coatCompile(sh, r);
-    Object.assign(sh.uniforms, own);
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float cShellK;\nuniform vec4 cFurMap;\nvarying float vShellLen;`)
-      .replace('if (push != 0.0) transformed += objectNormal * (push / max(1e-6, length(objectNormal)));', `if (push != 0.0) transformed += objectNormal * (push / max(1e-6, length(objectNormal)));
-  {
-    float L2 = max(0.05, cLand.y - cLand.x);
-    float u2 = (cmpRest.z - cLand.x) / L2;
-    float face2 = cmpPart.z * (1.0 - cmpPart.x);
-    float hz2 = (cmpRest.z - cHead.z) / max(0.02, cHead.w - cHead.z);
-    float len = cFurMap.x * (1.0 - cmpPart.x) * (1.0 - face2 * smoothstep(0.1, 0.45, hz2));
-    len *= 1.0 - 0.8 * cmpPart.w * (1.0 - smoothstep(0.02, 0.08, cmpRest.y));
-    float ruff = (1.0 - cmpPart.w) * (1.0 - cmpPart.y) * smoothstep(0.75, 1.05, u2) * (1.0 - face2 * smoothstep(-0.2, 0.25, hz2));
-    float br = cmpPart.w * (1.0 - smoothstep(-0.1, 0.25, u2)) * smoothstep(0.03, 0.07, cmpRest.y);
-    len += cFurMap.y * ruff + cFurMap.z * br + cFurMap.w * cmpPart.y * max(cStub, smoothstep(0.05, 0.2, distance(cmpRest, cTailB.xyz) / cTailB.w));
-    // (collier porté : le poil est couché sous sa bande et un peu au-delà, en fondu — sinon la collerette du maine coon ou
-    // du persan l'engloutissait, seul un bout dépassait à la nuque)
-    len *= 1.0 - 0.92 * cCollarR.w * (1.0 - cmpCollar.w);
-    vShellLen = len;
-    transformed += objectNormal * (len * cShellK / max(1e-6, length(objectNormal)));
-    // (le poil long retombe un peu : les couches extérieures descendent)
-    transformed.y -= len * cShellK * cShellK * 0.35;
-  }`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SHELL_F}`)
-      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${SHELL_DISCARD_F}`);
-  };
-  mat.customProgramCacheKey = () => 'cat-shell-v10';
-  mat.side = THREE.FrontSide;
-  // (couches dessinées après les objets opaques, dans l'ordre : renderOrder croissant, voir catReal.js)
-  mat.transparent = true;
-  mat.depthWrite = false;
-  return mat;
+  return furShellMaterial(coatMat, {
+    k, cell, len: CAT_LEN_V, anchor: PUSH_ANCHOR, key: 'cat-shell-v11',
+    uniforms: { cFurMap: { value: furMap } },
+    vertexHead: 'uniform vec4 cFurMap;',
+  });
 }
 

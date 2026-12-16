@@ -115,7 +115,8 @@ window.planche = {
    * cells : [{ breed, color (indice de robe), stage ('adult' | 'baby' | 'young'), proc (lapin procédural), clip ('crouch',
    * 'hop', 'lope', 'run', 'jump', 'sit', 'rear', 'lie', 'sleep', 'groom', 'sniff', 'eat', 'binky', 'hide', 'held'), t
    * (fraction), view ('side' | 'three' | 'front' | 'head' | 'back' | 'top' | 'face'), label, lod, zoom, magenta (faces arrière), acc
-   * (buildAccessories), look (champs du look imposés), quality ('low' | 'high') }] ; cols ; cw, ch (taille d'une case).
+   * (buildAccessories), look (champs du look imposés), quality ('low' | 'high'), closeUp (poil du gros plan des soins),
+   * shells (couches de poil imposées, 0 : sans) }] ; cols ; cw, ch (taille d'une case).
    */
   async show({ cells, cols = 6, cw = 300, ch = 240 }) {
     await Promise.all(Object.values(REAL_RABBIT_KEYS).map((k) => loadModel(k)));
@@ -138,6 +139,9 @@ window.planche = {
       sg.add(md.root);
       scene.add(sg);
       if (c.lod && md.setLod) md.setLod(1);
+      if (c.closeUp) md.setFurCloseUp?.(true);
+      // (shells : nombre de couches de poil imposé — 0 : sans, pour comparer)
+      if (c.shells !== undefined) md.shells?.setCount(c.shells);
       // (mise au point : faces arrière en magenta — un trou ou une peau retournée se voient)
       if (c.magenta) {
         for (const m of [md.coatMesh, md.lidMesh, md.eyeMesh]) {

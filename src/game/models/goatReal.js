@@ -27,6 +27,8 @@ import { goatBuild, goatUdderFill, udderScale } from '../../sim/goatLook.js';
 import { makeGoatUniforms, setGoatCoat, goatMaterial } from './goatCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
+import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
 import {
   cleanClips, emptyBoneBoxes, growBoneBoxes, measureSheep, sheepJoints, contactShadow, SheepMesh, RealSheepAnim, pickSheepGait, lying,
   smoothNormals, nurseSideOf, lodScale,
@@ -518,7 +520,8 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   root.updateMatrixWorld(true);
 
   // Matière : la photo du GLB recolorée (uniformes propres à cette chèvre).
-  const uniforms = makeGoatUniforms();
+  const furPlan = goatFurPlan(B);
+  const uniforms = { ...makeGoatUniforms(), ...makeFurUniforms(furPlan) };
   setGoatCoat(uniforms, B);
   uniforms.gMeans.value.set(...base.means);
   uniforms.gLand.value.set(M.bellyY, M.topY, M.hipZ, M.shZ);
@@ -536,6 +539,17 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   mesh.morphTargetInfluences = [B.hornBack];
   root.add(mesh);
   hb.meshes.push(mesh);
+  // Poil en couches (furShells.js : qualité haute ; gros plans des soins), sur la version réduite ; mêmes cornes
+  // (influence de la cible de forme partagée).
+  const shells = makeGoatShells({
+    geo: S.lodGeo ?? S.geo, coatMat: mat, uniforms, plan: furPlan, parent: root, hb,
+    make: (g, m) => {
+      const sm = new SheepMesh(g, m, hb);
+      sm.bind(skeleton, new THREE.Matrix4());
+      sm.morphTargetInfluences = mesh.morphTargetInfluences;
+      return sm;
+    },
+  });
   // Poil long (poitevine, col noir) : mèches en cartes, liées au même squelette.
   let hair = null;
   const lockU = makeLockUniforms();
@@ -601,6 +615,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     bone,
     mesh,
     coatMesh: mesh,
+    shells,
     hair,
     lockUniforms: lockU,
     udderBone: udderB,
@@ -635,13 +650,19 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   hb.anim = model.anim;
   model.bounds = hb;
   model.lodLevel = 0;
-  model.setLod = (level) => {
+  model.setLod = (level, near = true) => {
     const l = S.lodGeo && level ? 1 : 0;
+    shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     mesh.geometry = l ? S.lodGeo : S.geo;
     // (au loin, les mèches du poil long ne se voient plus)
     if (hair) hair.visible = !l;
+  };
+  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil (furShells.js).
+  model.setFurCloseUp = (on) => {
+    shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+    for (const sm of shells.meshes) sm.morphTargetInfluences = mesh.morphTargetInfluences;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.photoPose = () => model.anim.staticPose('stand');
@@ -656,6 +677,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    shells.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
   };
@@ -1301,7 +1323,7 @@ export function animateRealGoat(e, dt, sad) {
   if (horseView.on && md.setLod && !md.lodHold) {
     const far = gfx.quality === 'high' ? GOAT_LOD_DIST.high : GOAT_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / lodScale(scale);
-    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0);
+    md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < FUR_SHELL_DIST);
   }
   // Mamelle : le lait de l'animal (pleine quand il est prêt, vide juste après la traite).
   if (md.build.milker) md.udderFill = goatUdderFill(d);

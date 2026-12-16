@@ -26,7 +26,7 @@ export const COAT_ROUGH_DRY = 0.7;
 export const COAT_ROUGH_WET = 0.55;
 export const COAT_WET_ALBEDO = 0.7;
 /** Rugosité de la truffe (cuir humide). */
-const NOSE_ROUGH = 0.36;
+const NOSE_ROUGH = 0.4;
 const glslFloat = (x) => x.toFixed(3);
 
 const lum = (c) => {
@@ -1197,7 +1197,7 @@ if (cOn > 0.5 && cRole > 0.5 && cReliefK.x > 0.0) {
 if (cOn > 0.5 && cRole > 0.5 && cmpNoseK > 0.0) {
   vec4 nz = cmpNose(vCmpPos);
   float gk = 1.0 - smoothstep(0.3, 0.8, length(fwidth(vCmpPos)) * 900.0);
-  float nh = (nz.z * 0.00018 * gk - nz.y * 0.0015) * nz.x;
+  float nh = (nz.z * 0.0001 * gk - nz.y * 0.0015) * nz.x;
   vec2 ndH = vec2(dFdx(nh), dFdy(nh));
   vec3 nsx = dFdx(-vViewPosition);
   vec3 nsy = dFdy(-vViewPosition);
@@ -1214,6 +1214,22 @@ if (cOn > 0.5 && cRole > 0.5) {
   float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
   totalEmissiveRadiance += cSheen * vec3(0.075, 0.062, 0.052) * fr * (1.0 - cmpEyeK);
   totalEmissiveRadiance += vec3(0.55) * cmpCatch;
+}`;
+
+// Blanc de l'œil (maillage des yeux du jack) assombri : texels clairs et peu saturés.
+const EYE_KEEP_F = /* glsl */ `
+{
+  vec3 ec = diffuseColor.rgb;
+  float el = dot(ec, vec3(0.2126, 0.7152, 0.0722));
+  float es = (max(ec.r, max(ec.g, ec.b)) - min(ec.r, min(ec.g, ec.b))) / max(1e-3, max(ec.r, max(ec.g, ec.b)));
+  float sclera = smoothstep(0.25, 0.5, el) * (1.0 - smoothstep(0.15, 0.35, es));
+  vec3 iris = cIris.w > 0.5 ? cIris.rgb : vec3(0.3, 0.15, 0.06);
+  float il = dot(iris, vec3(0.2126, 0.7152, 0.0722));
+  float irisK = smoothstep(0.015, 0.04, el) * (1.0 - sclera);
+  vec3 ir = clamp(iris * (el / max(il, 1e-3)) * 1.2, 0.0, 1.0);
+  // (pupille bleu nuit de la texture : noire)
+  vec3 pupil = vec3(0.012, 0.01, 0.01);
+  diffuseColor.rgb = mix(mix(mix(pupil, ec, smoothstep(0.008, 0.02, el)), ir, irisK), vec3(0.06, 0.045, 0.035), sclera);
 }`;
 
 // Rugosité qui suit les mèches : le dessus des mèches luit un peu plus que les creux (le poil n'est pas une surface
@@ -1451,7 +1467,19 @@ export function coatMaterial(src, shared, opts) {
     metalness: 0,
     name: opts.role === 'keep' ? 'dog_eye' : 'dog_coat',
   });
-  if (opts.role === 'keep') return mat;
+  if (opts.role === 'keep') {
+    // (yeux du jack, maillage à part : le blanc de l'œil peint tout autour de l'iris faisait des yeux de poupée
+    // écarquillés ; chez le chien il se voit à peine — assombri en brun, comme celui du shiba)
+    // (iris gris-bleu de la texture : brun chaud, ou la couleur d'yeux de la robe — husky bleu)
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.cIris = shared.cIris;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec4 cIris;')
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_KEEP_F}`);
+    };
+    mat.customProgramCacheKey = () => 'dog-eye-v2';
+    return mat;
+  }
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader

@@ -24,3 +24,6 @@ dossier `glTF/` sert.
 En jeu (`natureKit.js`) : cartes de feuilles agrandies autour de leur centre (couronnes plus fournies), normales
 tournées vers l'extérieur de la couronne et ombre peinte dans les sommets ; neige sur le dessus en hiver
 (`snowCap.js`).
+
+L'hiver, les feuillus nus ne viennent pas du kit (ses chênes sans feuilles ne gardent que trois grosses branches) :
+leur ramure est faite par le code (`src/game/models/bareTree.js`), avec un peu de neige sur le dessus des branches.

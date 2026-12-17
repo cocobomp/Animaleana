@@ -6,7 +6,7 @@ import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
 import { mulberry32 } from '../sim/rng.js';
 import { t, L } from '../i18n.js';
-import { waterNormalTexture, cloudTexture } from './textures.js';
+import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import * as B from './models/buildings.js';
@@ -18,6 +18,7 @@ import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmProps } from './farmProps.js';
+import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
@@ -36,7 +37,7 @@ const smooth = (a, b, x) => {
 };
 
 const GROUND = {
-  countryside: { spring: 0x63983c, summer: 0x6c9a3a, autumn: 0x7a9242, winter: 0x767946 },
+  countryside: { spring: 0x63983c, summer: 0x62823c, autumn: 0x7a9242, winter: 0x7d7b4b },
   beach: { spring: 0x6e9a44, summer: 0x7a9c45, autumn: 0x7f9246, winter: 0x7e8150 },
   mountain: { spring: 0x6f9e4a, summer: 0x6a9a44, autumn: 0x8a8f4a, winter: 0xeef2f6 },
   tundra: { spring: 0x6c8a52, summer: 0x6f9152, autumn: 0x8a7e4c, winter: 0xeef1f4 },
@@ -59,6 +60,20 @@ const DRY_GRASS = 0xb9a774;
 const WINTER_PINES = 0.4;
 // Part des touffes d'herbe sèches (paille) selon la saison : l'hiver, le pré jaunit.
 const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
+
+// Nuances du pré (décalages teinte, saturation, clarté en sRGB) : plaques d'herbe sèche (dry) et d'herbe grasse
+// (lush). L'hiver, des écarts plus francs (pré pâle et paille, creux encore verts) : un pré contrasté, pas un aplat
+// kaki ; l'été, l'herbe sèche perd de sa couleur (foin sur pied).
+const MEADOW_SHADES = {
+  winter: { dry: [0.02, -0.03, 0.13], lush: [0.03, 0.05, -0.1] },
+  summer: { dry: [0.04, -0.14, 0.09], lush: [0.015, 0.0, -0.1] },
+};
+// Zones sèches de l'été et de l'automne (part du pré la plus haute du bruit), qui tirent vers la paille.
+const DRY_ZONES = { summer: 0.7, autumn: 0.35 };
+const STRAW_ZONE = 0xa89c5e;
+// Fleurs des champs semées dans l'herbe (terrainMaterial.js) et bouquets de fleurs du kit, selon la saison.
+const FIELD_FLOWERS = { spring: 0.6, summer: 0.45 };
+const KIT_FLOWERS = { spring: { high: 140, low: 50 }, summer: { high: 160, low: 56 }, other: { high: 90, low: 36 } };
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -91,7 +106,7 @@ function windowGlowTexture() {
 // Palette de la lumière (valeurs linéaires), partagée par toutes les images : rien n'est alloué par image.
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const PAL = {
-  sunNoon: C(1.0, 0.95, 0.86), sunGold: C(1.0, 0.74, 0.46), sunSet: C(1.0, 0.55, 0.3), sunMorning: C(0.9, 0.95, 1.0),
+  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.78, 0.5), sunGold: C(1.0, 0.74, 0.46), sunSet: C(1.0, 0.55, 0.3), sunMorning: C(0.9, 0.95, 1.0),
   moon: C(0.55, 0.68, 1.0),
   skyClear: C(0.55, 0.72, 1.0), skyGrey: C(0.72, 0.74, 0.78), skyGold: C(1.0, 0.72, 0.5),
   nightClear: C(0.32, 0.42, 0.68), nightGrey: C(0.22, 0.24, 0.3),
@@ -126,6 +141,9 @@ const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.
 const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, snowKeepsBlue: 0.7 };
 // Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
 const SKY_LIGHT = 0.6;
+// Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
+// contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
+const WINTER_SUN = { gold: 0.4, boost: 0.22 };
 
 // Force des ombres : SHADOW_OVERCAST de moins par unité de ciel couvert, au plus SHADOW_LOW de moins quand le soleil
 // est bas, jamais moins de SHADOW_MIN.
@@ -316,8 +334,6 @@ gl_FragColor = vec4( retColor, 1.0 );`);
     this.envTime = 0;
     this.stars = this.makeStars();
     scene.add(this.stars);
-    this.clouds = this.makeClouds();
-    scene.add(this.clouds);
     this.windowGlow = null;
   }
 
@@ -471,91 +487,6 @@ void main() {
     const stars = new THREE.Points(geo, m);
     stars.frustumCulled = false;
     return stars;
-  }
-
-  makeClouds() {
-    // Nuages : des grappes de « bouffées » toujours tournées vers la caméra, claires en haut et
-    // ombrées en dessous. Toutes les bouffées tiennent dans un seul maillage instancié (un seul
-    // appel de rendu) ; leur dérive avec le vent se calcule dans le shader.
-    const rng = mulberry32(5);
-    const high = this.quality === 'high';
-    const count = high ? 34 : 20;
-    const puffs = [];
-    for (let i = 0; i < count; i++) {
-      const n = 5 + Math.floor(rng() * 6);
-      const w = 30 + rng() * 40;
-      const a = rng() * Math.PI * 2;
-      const d = 90 + rng() * 300;
-      const cx = Math.cos(a) * d;
-      const cy = 110 + rng() * 50;
-      const cz = Math.sin(a) * d;
-      for (let j = 0; j < n; j++) {
-        const t = j / (n - 1) - 0.5;
-        const s = (22 + rng() * 22) * (1 - Math.abs(t) * 0.8);
-        puffs.push({
-          x: cx + t * w + (rng() - 0.5) * 8, y: cy + Math.sin((t + 0.5) * Math.PI) * 6 + rng() * 3, z: cz + (rng() - 0.5) * 16,
-          sx: s * 1.6, sy: s, cx,
-        });
-      }
-    }
-    const geo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
-    geo.instanceCount = puffs.length;
-    const off = new Float32Array(puffs.length * 3);
-    const sc = new Float32Array(puffs.length * 3);
-    puffs.forEach((p, i) => {
-      off.set([p.x, p.y, p.z], i * 3);
-      sc.set([p.sx, p.sy, p.cx], i * 3);
-    });
-    geo.setAttribute('iOffset', new THREE.InstancedBufferAttribute(off, 3));
-    geo.setAttribute('iScale', new THREE.InstancedBufferAttribute(sc, 3));
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        map: { value: cloudTexture() }, uTime: gfx.time, uSpeed: { value: 1.5 },
-        uColor: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(0.6, 0.62, 0.68) },
-        uOpacity: { value: 0.9 },
-        uFogColor: { value: this.scene.fog.color }, uFogRange: { value: new THREE.Vector3(60, 400, 0.65) },
-      },
-      vertexShader: `
-attribute vec3 iOffset;
-attribute vec3 iScale;
-uniform float uTime;
-uniform float uSpeed;
-uniform vec3 uFogRange;
-varying vec2 vUv;
-varying float vFog;
-void main() {
-  vUv = uv;
-  // Dérive du nuage entier (toutes ses bouffées ensemble), en boucle sur 760 m.
-  float cx = mod(iScale.z + uTime * uSpeed + 380.0, 760.0) - 380.0;
-  vec3 center = vec3(cx + (iOffset.x - iScale.z), iOffset.y, iOffset.z);
-  vec4 mv = modelViewMatrix * vec4(center, 1.0);
-  mv.xy += position.xy * iScale.xy;
-  gl_Position = projectionMatrix * mv;
-  // Perspective aérienne : les nuages lointains se fondent dans la brume (à moitié par beau temps,
-  // entièrement par temps de brouillard : uFogRange.z).
-  vFog = smoothstep(uFogRange.x, uFogRange.y * 1.5, length(mv.xyz)) * uFogRange.z;
-}`,
-      fragmentShader: `
-uniform sampler2D map;
-uniform vec3 uColor;
-uniform vec3 uShade;
-uniform vec3 uFogColor;
-uniform float uOpacity;
-varying vec2 vUv;
-varying float vFog;
-void main() {
-  vec4 t = texture2D(map, vUv);
-  float l = smoothstep(0.55, 1.0, max(t.r, max(t.g, t.b)));
-  vec3 col = mix(mix(uShade, uColor, l), uFogColor, vFog);
-  gl_FragColor = vec4(col, t.a * uOpacity);
-}`,
-      transparent: true, depthWrite: false, fog: false,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    mesh.userData.mat = mat;
-    mesh.renderOrder = -1;
-    return mesh;
   }
 
   /**
@@ -818,13 +749,15 @@ void main() {
       const tufts = this.grassSpots(high ? (white ? 2500 : 12000) : (white ? 900 : 4000), high ? 64 : 46, padE).filter(grassy);
       const tuftColor = white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.04, -0.02).getHex();
       g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15 }));
-      if (!white) g.add(kitFlowers(spots(high ? 90 : 36, 8, 70, 0.7, 1.2).filter(grassy), season));
+      const bouquets = KIT_FLOWERS[season] ?? KIT_FLOWERS.other;
+      if (!white) g.add(kitFlowers(spots(high ? bouquets.high : bouquets.low, 8, 70, 0.7, 1.2).filter(grassy), season));
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
     }
 
     this.windowGlow = this.makeWindowGlow(g);
     if (this.windowGlow) g.add(this.windowGlow);
+    wiltPlants(g, season); // (fleurs des pots et des jardinières fanées l'hiver, avant la neige)
     this.dressForSeason(g);
     this.scene.add(g);
     this.snowy = snowy;
@@ -906,8 +839,12 @@ void main() {
     const splat = [];
     const base = new THREE.Color(GROUND[p.biome][season]);
     const snowyGround = base.getHSL({}).l > 0.85;
-    const dry = base.clone().offsetHSL(0.03, -0.05, 0.08);
-    const lush = base.clone().offsetHSL(0.015, 0.06, -0.07);
+    const shades = MEADOW_SHADES[season];
+    // (printemps, automne : les nuances d'origine, décalées en linéaire)
+    const dry = shades ? tintHSL(base.clone(), ...shades.dry) : base.clone().offsetHSL(0.03, -0.05, 0.08);
+    const lush = shades ? tintHSL(base.clone(), ...shades.lush) : base.clone().offsetHSL(0.015, 0.06, -0.07);
+    const straw = new THREE.Color(STRAW_ZONE);
+    const dryZones = DRY_ZONES[season] ?? 0;
     const sand = new THREE.Color(0xd8c495);
     const wetSand = new THREE.Color(0x9c8a66);
     const dirt = new THREE.Color(p.biome === 'outback' ? 0x8f5230 : p.biome === 'mountain' || p.biome === 'tundra' ? 0x6f6050 : 0x6f5339);
@@ -927,6 +864,8 @@ void main() {
         else c.lerp(lush, Math.min(1, (0.5 - n) * 2.2));
         // Douces nuances de teinte (pas de grain par sommet).
         c.offsetHSL((noise3(x * 0.05 + 7, z * 0.05, 2) - 0.5) * 0.02, (noise3(x * 0.07, z * 0.07 + 3, 5) - 0.5) * 0.08, 0);
+        // (zones sèches : coteaux où l'herbe a jauni)
+        if (dryZones) c.lerp(straw, smooth(0.5, 0.7, noise3(x * 0.018 + 3, z * 0.018, 6.1)) * dryZones);
       }
       let wSand = 0;
       let wRock = 0;
@@ -950,7 +889,7 @@ void main() {
     geo.computeVertexNormals();
     // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
     const mask = buildGroundMask(this, this.quality);
-    const look = { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0 };
+    const look = { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
     const mat = terrainMaterial({ high, dirt, look });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -1094,9 +1033,11 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const clear = 1 - overcast;
     const env = !!this.pmrem;
     const sunCol = sunlightColor(scratch.sun, elev, hour);
+    const winterSun = this.season === 'winter' && !this.snowy ? clear * day : 0;
+    sunCol.lerp(PAL.sunWinter, WINTER_SUN.gold * winterSun * (1 - 0.5 * gfx.snow.value));
     this.sun.color.copy(sunCol);
     // (soleil bas : encore fort, la lumière dorée du soir porte loin)
-    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.12);
+    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.12) * (1 + WINTER_SUN.boost * winterSun);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
@@ -1161,20 +1102,13 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     this.moon.material.opacity = night * (1 - overcast * 0.8);
     this.moon.position.copy(focus).addScaledVector(this.moonDir, 1800);
     this.stars.position.set(focus.x, 0, focus.z);
-    // (brouillard : les nuages sont noyés dans la brume, on ne les dessine pas)
-    const cloudVis = { clear: 0.55, cloudy: 0.9, rain: 1, storm: 1, snow: 1, fog: 0 }[weather] ?? 0.5;
-    const cm = this.clouds.userData.mat;
-    cm.uniforms.uOpacity.value = Math.min(1, cloudVis * 1.05);
-    // Nuages : blancs au soleil, dorés le soir, gris sous un ciel couvert, bleu sombre la nuit.
+    // Nuages (la couche peinte dans le ciel) : blancs au soleil, dorés le soir, gris sous un ciel couvert, bleu sombre
+    // la nuit.
     const lit = scratch.lit.copy(PAL.cloudLit).lerp(PAL.cloudGrey, overcast * 0.8).lerp(sunCol, golden * 0.6 * clear);
     const shade = scratch.shade.copy(PAL.cloudShade).lerp(PAL.cloudShadeGrey, overcast).lerp(PAL.cloudShadeGold, golden * 0.5 * clear);
-    cm.uniforms.uColor.value.copy(PAL.cloudNight).lerp(lit, day);
-    cm.uniforms.uShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
-    cm.uniforms.uSpeed.value = 1.2 + gfx.wind.value * 1.2;
     u.cloudCover.value = CLOUD_COVER[weather] ?? CLOUD_COVER.cloudy;
-    u.cloudLit.value.copy(cm.uniforms.uColor.value);
-    u.cloudShade.value.copy(cm.uniforms.uShade.value);
-    this.clouds.visible = cloudVis > 0.01;
+    u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, day);
+    u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
 
     for (const m of B.windowMaterials) m.emissiveIntensity = night * 1.4;
     if (this.windowGlow) {
@@ -1202,9 +1136,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
   }
 
   updateClouds(dt) {
-    gfx.time.value += dt;
-    // (après updateSky et l'éventuel recul du brouillard en vue d'ensemble)
-    this.clouds.userData.mat.uniforms.uFogRange.value.set(this.scene.fog.near, this.scene.fog.far, 0.65 + 0.35 * (this.foggy ?? 0));
+    gfx.time.value += dt; // (la couche de nuages du ciel dérive avec cette horloge)
   }
 
   /** Que représente ce point du sol ? (bâtiment, enclos, paddock…) */

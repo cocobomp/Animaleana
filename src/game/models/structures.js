@@ -179,7 +179,7 @@ function kennel(label) {
   const g = new THREE.Group();
   const wood = planks(0xb5793f, 0.6, 0.6);
   add(g, box(1.3, 0.9, 1.5, 1), wood, [0, 0.45, -0.1]);
-  add(g, gableGeo(1.5, 1.3, 0.55, 0.15), roofing(0xa83a2c), [0, 0.9, -0.1], [0, Math.PI / 2, 0]);
+  add(g, gableGeo(1.5, 1.3, 0.55, 0.15), roofing(0x9c5a44), [0, 0.9, -0.1], [0, Math.PI / 2, 0]);
   // Entrée arrondie et encadrement clair.
   const dark = mat(0x2a1d12, 1);
   const trim = mat(0xf2ede4, 0.7);

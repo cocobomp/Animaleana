@@ -14,6 +14,12 @@ export function glassMaterial() {
   return m;
 }
 
+/** Marque une matière de plante (fanée l'hiver : src/game/winterPlants.js). */
+function plant(m, kind) {
+  m.userData.plant = kind;
+  return m;
+}
+
 /** Matières d'une façade : enduit, pierre, bois peint (volets, porte), boiseries blanches, fleurs. */
 export function facadeKit({ wall = 0xf3e7d3, shutter = 0x4f8796, door = 0x7a4a2c, roof = 0x59616b, roofKind = 'slate', stone = 0xb3aa9b } = {}) {
   return {
@@ -26,9 +32,9 @@ export function facadeKit({ wall = 0xf3e7d3, shutter = 0x4f8796, door = 0x7a4a2c
     sill: facadeMaterial('stone', 0xd9d2c5, { relief: 0.4 }) ?? mat(0xd8d2c8, 0.9),
     glass: glassMaterial(),
     soil: mat(0x4a3424, 1),
-    leaf: mat(0x3f7a36, 0.8),
-    bloom: mat(0xd8343c, 0.6),
-    bloom2: mat(0xf2f0ea, 0.6),
+    leaf: plant(mat(0x3f7a36, 0.8), 'leaf'),
+    bloom: plant(mat(0xd8343c, 0.6), 'bloom'),
+    bloom2: plant(mat(0xf2f0ea, 0.6), 'bloom'),
     iron: mat(0x2c2c30, 0.5, { metalness: 0.5 }),
   };
 }

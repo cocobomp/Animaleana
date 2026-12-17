@@ -10,6 +10,12 @@ import { windowMaterials } from './models/buildings.js';
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
+/** Marque une matière de plante (fanée l'hiver : src/game/winterPlants.js). */
+function plant(m, kind) {
+  m.userData.plant = kind;
+  return m;
+}
+
 /** Point du monde à partir d'un point du repère d'un bâtiment (lx le long de la façade, lz vers la porte). */
 const toWorld = (b, lx, lz) => ({ x: b.x + lx * b.c + lz * b.s, z: b.z - lx * b.s + lz * b.c });
 
@@ -22,8 +28,8 @@ function materials() {
     iron: mat(0x2c2c30, 0.5, { metalness: 0.55 }),
     pot: mat(0xb8643c, 0.85),
     soil: mat(0x4a3424, 1),
-    leaf: mat(0x3f7a36, 0.8),
-    blooms: [mat(0xd8343c, 0.6), mat(0xf2d04a, 0.6), mat(0xe58ab0, 0.6), mat(0xf4f1ea, 0.6)],
+    leaf: plant(mat(0x3f7a36, 0.8), 'leaf'),
+    blooms: [0xd8343c, 0xf2d04a, 0xe58ab0, 0xf4f1ea].map((c) => plant(mat(c, 0.6), 'bloom')),
     straw: mat(0xd9b862, 1),
     lamp,
   };

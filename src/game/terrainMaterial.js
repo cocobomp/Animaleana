@@ -22,6 +22,12 @@ const GRASS_CHROMA = 0.3;
 // Netteté de la lisière herbe / sol tassé (pente du mélange).
 const EDGE_SHARP = 4.5;
 const LUMA_W = [0.2126, 0.7152, 0.0722];
+// Fleurs des champs semées dans l'herbe (look.flowers) : cellules par mètre (une fleur au plus par cellule), et
+// couleurs (linéaires) : marguerites, boutons d'or, trèfles et vesces.
+const FLOWER_CELLS = 1.7;
+const FLOWER_WHITE = [0.86, 0.84, 0.76];
+const FLOWER_YELLOW = [0.86, 0.6, 0.07];
+const FLOWER_PURPLE = [0.5, 0.26, 0.62];
 
 const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
 const luma = (a) => a.reduce((sum, v, i) => sum + v * LUMA_W[i], 0).toFixed(4);
@@ -114,7 +120,8 @@ roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - vSplat.w) * (0.6 + 0.
 }
 
 /**
- * Sol en photos. look : { mask ({ texture, rect } : groundMask.js), leaves (0 à 1 : feuilles mortes d'automne), snow
+ * Sol en photos. look : { mask ({ texture, rect } : groundMask.js), leaves (0 à 1 : feuilles mortes d'automne), flowers
+ * (0 à 1 : fleurs des champs dans l'herbe), snow
  * (1 : lieu enneigé, tout le pré blanc ; sinon 0 et la neige suit gfx.snow) }. Les feuilles et la neige ne coûtent
  * rien là où il n'y en a pas (le shader ne les lit pas).
  */
@@ -133,6 +140,7 @@ function photoShader(sh, { high, dirt, photos, look }) {
   u.dirtColor = { value: dirt };
   u.leafCover = { value: look.leaves ?? 0 };
   u.snowCover = { value: look.snow ?? 0 };
+  u.flowerCover = { value: look.flowers ?? 0 };
   u.gWet = gfx.wet;
   u.gSnow = gfx.snow;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX_BODY);
@@ -151,6 +159,7 @@ uniform vec4 maskRect;
 uniform vec3 dirtColor;
 uniform float leafCover;
 uniform float snowCover;
+uniform float flowerCover;
 uniform float gWet;
 uniform float gSnow;
 varying vec4 vSplat;
@@ -216,6 +225,25 @@ vec4 lT = texture2D(tLeaves, vTUv * ${SCALE.leaves.toFixed(3)});
 gLeafW = leafCover * smoothstep(0.42, 0.62, dB.b * 0.55 + dC.g * 0.45 + (lT.a - 0.5) * 0.5) * (1.0 - gPacked * 0.75) * (1.0 - wSand);
 col = mix(col, lT.rgb * 1.35, gLeafW);
 #endif
+#ifdef GROUND_FLOWERS
+// Fleurs des champs (printemps, été) : des points blancs, jaunes et mauves, serrés dans des plaques de prairie ; au
+// loin (une cellule plus petite qu'un pixel ou deux), la seule teinte moyenne de la plaque, sans scintillement.
+{
+  vec2 fc = vTUv * ${FLOWER_CELLS.toFixed(2)};
+  vec2 fi = floor(fc);
+  float fh = fract(sin(dot(fi, vec2(12.9898, 78.233))) * 43758.5453);
+  float fh2 = fract(fh * 17.31);
+  float meadow = smoothstep(0.42, 0.66, dC.b * 0.6 + dB.g * 0.4);
+  float here = step(1.0 - flowerCover * meadow, fh);
+  vec2 fo = vec2(fh2, fract(fh * 7.7)) - 0.5;
+  float dotM = 1.0 - smoothstep(0.1, 0.16, length(fract(fc) - 0.5 - fo * 0.5));
+  vec3 fCol = mix(${vec3(FLOWER_WHITE)}, ${vec3(FLOWER_YELLOW)}, step(0.45, fh2));
+  fCol = mix(fCol, ${vec3(FLOWER_PURPLE)}, step(0.82, fh2));
+  float sharp = 1.0 - smoothstep(0.2, 0.6, length(fwidth(fc)));
+  float fW = mix(flowerCover * meadow * 0.07, dotM * here, sharp) * wGrass * (1.0 - gPacked) * (1.0 - gLeafW);
+  col = mix(col, fCol, fW);
+}
+#endif
 // Neige : celle du lieu (sommets, lieu enneigé) et celle qui tombe et fond (gSnow : src/game/seasonGround.js), plus
 // mince sur les chemins tassés ; l'herbe et les cailloux percent à ses bords. Le givre (gSnow faible) ne fait que
 // blanchir l'herbe par plaques. Rien à lire là où il n'y a pas de neige.
@@ -261,9 +289,11 @@ export function terrainMaterial({ high, dirt, look }) {
   mat.userData.photo = !!photos;
   if (photos) {
     const leaves = (look.leaves ?? 0) > 0;
+    const flowers = (look.flowers ?? 0) > 0;
     if (leaves) mat.defines = { ...mat.defines, GROUND_LEAVES: '' };
+    if (flowers) mat.defines = { ...mat.defines, GROUND_FLOWERS: '' };
     mat.onBeforeCompile = (sh) => photoShader(sh, { high, dirt, photos, look });
-    mat.customProgramCacheKey = () => `terrain-photo-${high}-${leaves}`;
+    mat.customProgramCacheKey = () => `terrain-photo-${high}-${leaves}-${flowers}`;
   } else {
     mat.onBeforeCompile = (sh) => paintedShader(sh, { high, dirt });
     mat.customProgramCacheKey = () => `terrain-${high}`;

@@ -10,12 +10,21 @@ import { BUILDING_TEX, sharedTexture } from '../textureAssets.js';
 // Pente à partir de laquelle la neige tient l'hiver (World.dressForSeason) : les toits la gardent, les murs seulement
 // sur leurs rebords.
 const SNOW = { tiles: 0.3, slate: 0.3, sand: 2 };
+// Sols de sable (paddock, carrière) : la neige s'y pose comme sur l'herbe (gfx.snowTop), en plaques d'abord.
+const SNOW_GROUND = { sand: true };
+const SNOW_RGB = '0.8, 0.83, 0.88'; // (linéaire : le blanc un peu bleuté de snowCap.js)
 const SNOW_LEDGES = 0.78;
-// Teinte imposée (en sRGB, comme on la voit) : les ardoises en gris de schiste un peu chaud, assez clair (l : clarté au
-// moins) pour que le ciel bleu qui les éclaire d'en haut ne les rende pas bleu nuit.
-const GREY = { slate: { h: 0.08, s: 0.06, l: 0.36 } };
-// Les ardoises restent mates : un schiste ne renvoie presque pas le bleu du ciel (rugosité au moins, reflets, relief au plus).
-const MATTE = { slate: { roughness: 0.94, envMapIntensity: 0.3, relief: 0.85 } };
+// Palette des toits de la ferme (en sRGB, comme on la voit) : tous les toits d'une même sorte prennent la même famille
+// de couleur, quelle que soit celle demandée par le bâtiment. Ardoise : gris de schiste à peine bleuté (le ciel qui
+// l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; l : clarté au moins, jamais bleu nuit).
+// Tuiles : terre cuite patinée, moins vive qu'une tuile neuve (teinte gardée entre hMin et hMax, saturation au plus
+// s, clarté entre lMin et lMax).
+const GREY = { slate: { h: 0.6, s: 0.025, l: 0.4 } };
+const TERRACOTTA = { tiles: { hMin: 0.025, hMax: 0.055, s: 0.36, lMin: 0.36, lMax: 0.42 } };
+// Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets, relief au plus).
+const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } };
+// Patine (0 à 1) : taches plus sombres et plus grises (mousse, lichen, suie) qui vieillissent les tuiles.
+const PATINA = { tiles: 0.55 };
 // Rangs (« cours ») d'ardoises de la photo : rangs par répétition et position des joints (fraction d'un rang). Chaque
 // rang est décalé au hasard le long de la gouttière : plus de damier, et la photo ne se répète plus.
 const COURSES = { slate: { rows: 13, joint: 0.62 } };
@@ -28,6 +37,13 @@ const TILE = {
   stone: [2.2, 1.1], cobble: [1.6, 1.6], sand: [3, 3],
 };
 
+/** La couleur c ramenée dans la famille de la terre cuite patinée (bornes : TERRACOTTA). */
+function terracotta(c, { hMin, hMax, s, lMin, lMax }) {
+  const hsl = new THREE.Color(c).getHSL({}, THREE.SRGBColorSpace);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  return new THREE.Color().setHSL(clamp(hsl.h, hMin, hMax), Math.min(hsl.s, s), clamp(hsl.l, lMin, lMax), THREE.SRGBColorSpace);
+}
+
 /** Vrai si les photos des bâtiments sont chargées. */
 export const hasFacades = () => !!sharedTexture(BUILDING_TEX.plaster.color);
 
@@ -35,7 +51,8 @@ export const hasFacades = () => !!sharedTexture(BUILDING_TEX.plaster.color);
  * Projection « en boîte » : la face prend les axes du monde les plus proches de son plan (le toit garde ses rangs de
  * tuiles à l'horizontale), et son relief suit ces mêmes axes.
  */
-function boxMapping(sh, { tile, rotate, mean, patches = 0, courses = null }) {
+function boxMapping(sh, { tile, rotate, mean, patches = 0, courses = null, patina = 0, snowGround = false }) {
+  if (snowGround) sh.uniforms.gSnowTop = gfx.snowTop;
   sh.uniforms.facadeTile = { value: new THREE.Vector2(1 / tile[0], 1 / tile[1]) };
   sh.uniforms.facadeMean = { value: new THREE.Vector3(...mean) };
   sh.vertexShader = sh.vertexShader
@@ -58,6 +75,7 @@ varying vec3 vFacadeN;`)
     .replace('#include <common>', `#include <common>
 uniform vec2 facadeTile;
 uniform vec3 facadeMean;
+${snowGround ? 'uniform float gSnowTop;' : ''}
 varying vec3 vFacadePos;
 varying vec3 vFacadeN;
 vec2 fUv;
@@ -96,6 +114,15 @@ float fNoise(vec2 p) {
   diffuseColor.rgb *= fTex.rgb / facadeMean;
   ${patches > 0 ? `float fVar = fNoise(fUv * 0.8) * 0.6 + fNoise(fUv * 3.1 + 5.0) * 0.4;
   diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * fVar, ${patches.toFixed(2)});` : ''}
+  ${patina > 0 ? `// (patine : taches de mousse et de suie, à deux échelles)
+  float fAge = smoothstep(0.45, 0.85, fNoise(fUv * 0.45 + 11.0) * 0.7 + fNoise(fUv * 2.3) * 0.3);
+  vec3 fMoss = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(0.78, 0.8, 0.66);
+  diffuseColor.rgb = mix(diffuseColor.rgb, fMoss, fAge * ${patina.toFixed(2)});` : ''}
+  ${snowGround ? `// (neige : des plaques qui s'étendent avec la couche, puis tout le sable blanc)
+  // (le sable affleure encore çà et là, dans les traces ; la neige garde un léger grain)
+  float fSnowK = gSnowTop * 1.15 - (fNoise(fUv * 0.7 + 3.0) * 0.6 + fNoise(fUv * 3.3) * 0.25);
+  vec3 fSnowCol = mix(vec3(${SNOW_RGB}) * (0.9 + 0.12 * fNoise(fUv * 9.0)), diffuseColor.rgb, 0.12);
+  diffuseColor.rgb = mix(diffuseColor.rgb, fSnowCol, smoothstep(0.05, 0.45, fSnowK) * step(0.5, an.y));` : ''}
   ${courses ? `// (ardoises plus ou moins neuves : chaque bout de rang un peu plus clair ou plus sombre, un peu plus chaud ou plus froid)
   float fSl = fHash(vec2(floor(fUv.x * ${(courses.rows / 2).toFixed(1)}), fRow));
   diffuseColor.rgb *= (0.88 + 0.24 * fSl) * mix(vec3(1.0), vec3(1.04, 1.0, 0.94), fHash(vec2(fRow, fSl)));` : ''}
@@ -133,6 +160,7 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
     const { h, s, l = 0 } = GREY[kind];
     c.setHSL(h, s, Math.max(l, c.getHSL({}, THREE.SRGBColorSpace).l), THREE.SRGBColorSpace);
   }
+  if (TERRACOTTA[kind]) c.copy(terracotta(c, TERRACOTTA[kind]));
   const m = new THREE.MeshStandardMaterial({ color: c, map, roughness, ...extra });
   if (normalMap) {
     m.normalMap = normalMap;
@@ -143,7 +171,9 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   if ((SNOW[kind] ?? SNOW_LEDGES) <= 1) m.userData.snow = SNOW[kind] ?? SNOW_LEDGES;
   const patches = PATCHES[kind] ?? 0;
   const courses = COURSES[kind] ?? null;
-  m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean, patches, courses });
-  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${patches}-${!!courses}`;
+  const patina = PATINA[kind] ?? 0;
+  const snowGround = !!SNOW_GROUND[kind];
+  m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean, patches, courses, patina, snowGround });
+  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${patches}-${!!courses}-${patina}-${snowGround}`;
   return m;
 }

@@ -371,16 +371,20 @@ function idleGesture(a, L, g, w) {
       break;
     }
     case 'stretch': {
-      // Les bras au-dessus de la tête, le buste un peu en arrière, on regarde en l'air. Les mains
-      // s'écartent selon le volume de la coiffure (les avant-bras ne traversent pas les boucles).
-      a.torso.rotation.x -= 0.07 * gw;
-      a.head.rotation.x -= 0.2 * gw;
-      const wide = (a.hairBulk ?? 0.03) * 1.25;
+      // Les bras tendus en V au-dessus de la tête, mains bien au-dessus et un peu en arrière du crâne, le buste à
+      // peine cambré, le regard levé sans renverser la tête. Avec le corps souple (tête plus haute, cou), les
+      // mains visées juste au-dessus du crâne retombaient devant le front, et la tête très renversée en
+      // arrière semblait avoir une main collée au visage. Les mains s'écartent selon le volume de la coiffure.
+      a.torso.rotation.x -= 0.045 * gw;
+      a.head.rotation.x -= 0.1 * gw;
+      const wide = (a.hairBulk ?? 0.03) * 1.2;
       for (let i = 0; i < 2; i++) {
         const s = i === 0 ? 1 : -1;
-        _t0.set(s * (0.11 + wide), 1.0 - wide * 0.5, 0.03);
-        _pole0.set(s, 0.1, -0.2);
+        _t0.set(s * (0.27 + wide), 0.97, -0.06);
+        _pole0.set(s, 0, -0.4);
         armIK(a, i, _t0, _pole0, gw);
+        // Poignets dans l'axe des bras, doigts vers le ciel (pas repliés vers la tête).
+        a.hands[i].rotation.x += 0.25 * gw;
       }
       break;
     }

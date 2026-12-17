@@ -22,7 +22,8 @@ function mockAvatar() {
   const root = new THREE.Group();
   const torso = g(root, 0, 0.82, 0);
   const chest = g(torso, 0, -0.82, 0);
-  const a = { root, torso, chest, legs: [], knees: [], ankles: [], arms: [], elbows: [], hands: [] };
+  const head = g(torso, 0, 0.71, 0);
+  const a = { root, torso, chest, head, legs: [], knees: [], ankles: [], arms: [], elbows: [], hands: [] };
   for (const s of [1, -1]) {
     const hip = g(root, s * 0.095, 0.82, 0);
     const knee = g(hip, 0, -0.4, 0);
@@ -56,6 +57,8 @@ function fakeGltf() {
   const root = bone('root', null, 0, 0, 0);
   const pelvis = bone('pelvis', root, 0, 0.81, 0);
   const sp3 = bone('spine_03', pelvis, 0, 1.15, 0);
+  const neck = bone('neck_01', sp3, 0, 1.36, 0);
+  bone('Head', neck, 0, 1.46, 0);
   for (const [s, side] of [[1, 'l'], [-1, 'r']]) {
     const cl = bone(`clavicle_${side}`, sp3, s * 0.03, 1.3, 0);
     const ua = bone(`upperarm_${side}`, cl, s * 0.165, 1.3, 0);
@@ -119,6 +122,16 @@ describe('corps souple des personnages', () => {
     a.torso.rotation.x = 0.3;
     const elbowGroup = a.elbows[1].getWorldPosition(new THREE.Vector3());
     expect(bonePos(a, 'lowerarm_r').distanceTo(elbowGroup)).toBeLessThan(0.03);
+  });
+
+  it('le haut du cou suit la tête (elle tourne ou se penche, le cou se plie), sa base reste sur le buste', () => {
+    const a = mockAvatar();
+    attachAvatarBody(a, LOOK, null, fakeGltf());
+    const neck = bonePos(a, 'neck_01').clone();
+    const top = bonePos(a, 'Head').clone();
+    a.head.rotation.x = 0.5;
+    expect(bonePos(a, 'neck_01').distanceTo(neck)).toBeLessThan(1e-6);
+    expect(bonePos(a, 'Head').distanceTo(top)).toBeGreaterThan(0.02);
   });
 
   it("l'épaule monte avec le bras levé au-dessus de l'horizontale, pas le bras pendant", () => {

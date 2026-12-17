@@ -142,8 +142,11 @@ const ELBOW = 0.27;
  * fixe lui-même la taille). Les articulations restent les mêmes : animation, cheval et mini-jeux inchangés.
  */
 const HEAD_SCALE = { child: 1.22, woman: 0.95, man: 0.94 };
-/** Cou plus court pour l'enfant : la tête descend un peu (m). */
-const NECK_DROP = { child: 0.015, woman: 0, man: 0 };
+/**
+ * Hauteur du centre de la tête (m, avant l'échelle de l'adulte) : un cou se voit entre le col et le menton, plus court
+ * pour l'enfant. Le cou du corps souple (tools/personnage, NECK_LIFT) monte jusque dans la tête.
+ */
+const HEAD_Y = { child: 1.53, woman: 1.54, man: 1.54 };
 const ADULT_SCALE = 1.12;
 
 /**
@@ -261,10 +264,11 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
 
   // --- Tête (un peu grosse : proportions d'enfant)
   const head = new THREE.Group();
-  head.position.set(0, 1.5 - HIP_Y - NECK_DROP[kind], 0);
+  head.position.set(0, HEAD_Y[kind] - HIP_Y, 0);
   head.scale.setScalar(HEAD_SCALE[kind]);
   torso.add(head);
-  add(head, new THREE.CylinderGeometry(0.048, 0.056, 0.12, R), skin, [0, -0.07, 0]);
+  // Cou du corps en formes lisses (le corps souple a le sien, qui se plie avec la tête).
+  if (!soft) addBody(head, new THREE.CylinderGeometry(0.044, 0.05, 0.16, R), skin, [0, -0.09, -0.005]);
   const headGeo = shared(`head${high}`, () => sdfMesh(headSdf, [[-0.16, -0.12, -0.16], [0.16, 0.24, 0.17]], high ? 0.008 : 0.013));
   add(head, headGeo, skin, [0, 0.0, 0]);
   // Visage (avatarFace.js) : yeux, sourcils, bouche souriante et joues, posés sur la peau.

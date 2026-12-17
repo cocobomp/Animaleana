@@ -12,11 +12,14 @@ from mathutils import Vector  # noqa: E402
 
 # Mains à l'échelle du corps (celle de l'enfant est petite).
 HAND_SCALE = {'child': 0.7, 'woman': 0.8, 'man': 0.86}
+# Cou allongé (m), par corps : celui de l'enfant reste court, mais se voit entre le col et le menton.
+NECK_LIFT = {'child': 0.068, 'woman': 0.095, 'man': 0.095}
 
 args = sys.argv[sys.argv.index('--') + 1:]
 SRC, OUT, KIND = args[0], args[1], args[2]
 RENDERS = args[3] if len(args) > 3 else None
 retarget.HAND_SCALE = HAND_SCALE[KIND]
+retarget.NECK_LIFT = NECK_LIFT[KIND]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -28,6 +31,7 @@ body = next(o for o in bpy.data.objects if o.type == 'MESH')
 fr = retarget.bone_frames(arm)
 M = retarget.target_transforms(fr)
 pos = retarget.bake_vertices(body, M)
+retarget.stretch_neck(pos)
 inv = body.matrix_world.inverted()
 
 for v in body.data.vertices:

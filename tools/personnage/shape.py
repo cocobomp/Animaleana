@@ -15,20 +15,22 @@ TORSO = {
     'child': [
         (0.74, 0.146, 0.092, 0.098), (0.80, 0.152, 0.100, 0.104), (0.86, 0.156, 0.106, 0.102),
         (0.95, 0.158, 0.112, 0.098), (1.05, 0.158, 0.114, 0.096), (1.15, 0.160, 0.110, 0.094),
-        (1.24, 0.168, 0.100, 0.092), (1.30, 0.176, 0.090, 0.088), (1.34, 0.160, 0.078, 0.078),
-        (1.37, 0.125, 0.068, 0.068), (1.395, 0.080, 0.058, 0.058), (1.43, 0.058, 0.052, 0.052),
+        (1.24, 0.168, 0.100, 0.092), (1.30, 0.176, 0.090, 0.088), (1.34, 0.158, 0.078, 0.078),
+        (1.365, 0.118, 0.066, 0.066), (1.385, 0.074, 0.056, 0.058), (1.41, 0.056, 0.050, 0.054),
+        (1.46, 0.054, 0.048, 0.052),
     ],
     'woman': [
         (0.74, 0.164, 0.092, 0.108), (0.83, 0.178, 0.098, 0.118), (0.91, 0.160, 0.090, 0.098),
         (0.99, 0.130, 0.080, 0.082), (1.06, 0.132, 0.086, 0.080), (1.14, 0.146, 0.114, 0.086),
         (1.21, 0.154, 0.120, 0.088), (1.28, 0.172, 0.096, 0.088), (1.335, 0.188, 0.082, 0.082),
-        (1.37, 0.158, 0.066, 0.070), (1.40, 0.070, 0.050, 0.052), (1.43, 0.050, 0.045, 0.046),
+        (1.37, 0.150, 0.066, 0.070), (1.392, 0.072, 0.052, 0.054), (1.42, 0.050, 0.046, 0.048),
+        (1.48, 0.048, 0.044, 0.047),
     ],
     'man': [
         (0.74, 0.150, 0.090, 0.098), (0.82, 0.158, 0.098, 0.102), (0.90, 0.160, 0.102, 0.098),
         (0.98, 0.162, 0.104, 0.096), (1.08, 0.170, 0.108, 0.098), (1.18, 0.186, 0.112, 0.102),
         (1.26, 0.208, 0.108, 0.102), (1.32, 0.230, 0.098, 0.098), (1.365, 0.192, 0.080, 0.082),
-        (1.40, 0.082, 0.058, 0.060), (1.43, 0.058, 0.052, 0.054),
+        (1.392, 0.090, 0.062, 0.064), (1.42, 0.060, 0.054, 0.056), (1.48, 0.057, 0.052, 0.055),
     ],
 }
 # Jambes (pantalon) : (hauteur, rayon côté, rayon devant/derrière).
@@ -111,8 +113,9 @@ def taubin(bm, mask, iterations, lam=0.5, mu=-0.53):
         v.co = pts[v.index]
 
 
-def shape(bm, dl, names, axes, kind, smooth=24):
-    """Lissage puis sections dessinées. axes : {partie: ((x, y) en haut, (x, y) en bas, z haut, z bas)}."""
+def shape(bm, dl, names, axes, kind, smooth=24, limit=1.46):
+    """Lissage puis sections dessinées. axes : {partie: ((x, y) en haut, (x, y) en bas, z haut, z bas)} ; au-dessus de
+    limit (la tête d'origine, retirée ensuite), rien ne bouge."""
     bm.verts.ensure_lookup_table()
     bm.verts.index_update()
     part = []
@@ -127,10 +130,10 @@ def shape(bm, dl, names, axes, kind, smooth=24):
         best = max(acc, key=acc.get) if acc else 'other'
         part.append(best)
         purity.append(acc.get(best, 0.0) / tot if tot else 0.0)
-    movable = np.array([p != 'other' and v.co.z < 1.46 for p, v in zip(part, bm.verts)])
+    movable = np.array([p != 'other' and v.co.z < limit for p, v in zip(part, bm.verts)])
     taubin(bm, movable, smooth)
     for v, p, pu in zip(bm.verts, part, purity):
-        if p == 'other' or v.co.z > 1.46:
+        if p == 'other' or v.co.z > limit:
             continue
         kind_part = p.split('_')[0]
         top, bottom, z0, z1 = axes[p]

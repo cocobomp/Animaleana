@@ -17,7 +17,14 @@ const FROST_MAX = 0.6;
 // Teinte du sol tassé (carte du sol, canal A) : du plus sombre au plus clair.
 const PACKED_TONE = [0.7, 1.2];
 
+// Part de la couleur de la photo d'herbe gardée dans le détail (le reste : sa seule luminosité).
+const GRASS_CHROMA = 0.3;
+// Netteté de la lisière herbe / sol tassé (pente du mélange).
+const EDGE_SHARP = 4.5;
+const LUMA_W = [0.2126, 0.7152, 0.0722];
+
 const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
+const luma = (a) => a.reduce((sum, v, i) => sum + v * LUMA_W[i], 0).toFixed(4);
 
 /** Les photos du sol, si toutes sont chargées (sinon null : le sol peint). */
 export function groundPhotos() {
@@ -148,6 +155,7 @@ uniform float gWet;
 uniform float gSnow;
 varying vec4 vSplat;
 varying vec2 vTUv;
+const vec3 LUMA = ${vec3(LUMA_W)};
 float gPacked;
 float gSnowW;
 float gGravelW;
@@ -170,10 +178,14 @@ vec2 uvG = vTUv * ${SCALE.grass.toFixed(3)};
 vec4 g1 = texture2D(tGrass, uvG);
 ${high ? `vec4 g2 = texture2D(tGrass, vec2(vTUv.x * 0.5 - vTUv.y * 0.866, vTUv.x * 0.866 + vTUv.y * 0.5) * ${SCALE.grassFar.toFixed(3)} + 0.31);
 vec4 gT = mix(g1, g2, smoothstep(0.3, 0.7, dB.r));` : 'vec4 gT = g1;'}
-vec3 gDetail = pow(gT.rgb / ${vec3(GROUND_TEX.grass.mean)}, vec3(1.15));
+// (le relief de la photo par sa luminosité ; sa couleur n'est qu'un soupçon : divisé par la moyenne très verte de la
+// photo, le moindre brin gris virait au bleu givré)
+float gLum = dot(gT.rgb, LUMA) / ${luma(GROUND_TEX.grass.mean)};
+vec3 gChroma = clamp(gT.rgb / ${vec3(GROUND_TEX.grass.mean)} / max(gLum, 0.05), vec3(0.75), vec3(1.25));
+vec3 gDetail = pow(gLum, 1.15) * mix(vec3(1.0), gChroma, ${GRASS_CHROMA.toFixed(2)});
 float gTone = (dA.r - 0.5) * 0.35 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.45;
-// (plaques d'herbe grasse, bleutée, et d'herbe sèche, dorée)
-vec3 grassTint = mix(vec3(0.86, 1.0, 0.9), vec3(1.16, 1.05, 0.7), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
+// (plaques d'herbe grasse, plus verte, et d'herbe sèche, dorée)
+vec3 grassTint = mix(vec3(0.9, 1.0, 0.82), vec3(1.16, 1.05, 0.7), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
 float wGrass = max(0.0, 1.0 - wSand - wRock);
 vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint * gDetail, wGrass) * (1.0 + gTone * 0.5 * wGrass);
 // (un vert un peu moins cru : l'herbe d'un pré, pas d'un gazon de stade)
@@ -189,7 +201,11 @@ vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
 // (teinte de la carte : terre sombre et humide par endroits, poussière claire ailleurs)
 packedCol *= mix(1.0, ${PACKED_TONE[0].toFixed(2)} + mk.a * ${(PACKED_TONE[1] - PACKED_TONE[0]).toFixed(2)}, inMask);
 float hPacked = mix(pT.a, vT.a, gGravelW);
-gPacked = clamp((packedBase - 0.5) * 2.2 + (hPacked - gT.a) * 0.9 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
+// (lisière franche : l'herbe s'arrête net, découpée par le relief des deux photos, pas un voile vert sur la terre ;
+// juste au bord, l'herbe piétinée est plus sombre et plus terreuse)
+gPacked = clamp((packedBase - 0.5) * ${EDGE_SHARP.toFixed(1)} + (hPacked - gT.a) * 1.4 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
+float gRim = smoothstep(0.25, 0.5, packedBase) * (1.0 - gPacked);
+col = mix(col, col * vec3(0.8, 0.76, 0.66), gRim * 0.6);
 col = mix(col, packedCol, gPacked * (1.0 - wRock));
 
 gLeafW = 0.0;

@@ -36,12 +36,12 @@ const smooth = (a, b, x) => {
 };
 
 const GROUND = {
-  countryside: { spring: 0x63983c, summer: 0x6c9a3a, autumn: 0x7a9242, winter: 0x74866a },
-  beach: { spring: 0x6e9a44, summer: 0x7a9c45, autumn: 0x7f9246, winter: 0x728463 },
+  countryside: { spring: 0x63983c, summer: 0x6c9a3a, autumn: 0x7a9242, winter: 0x767946 },
+  beach: { spring: 0x6e9a44, summer: 0x7a9c45, autumn: 0x7f9246, winter: 0x7e8150 },
   mountain: { spring: 0x6f9e4a, summer: 0x6a9a44, autumn: 0x8a8f4a, winter: 0xeef2f6 },
   tundra: { spring: 0x6c8a52, summer: 0x6f9152, autumn: 0x8a7e4c, winter: 0xeef1f4 },
   forest: { spring: 0x5f8f3e, summer: 0x568a38, autumn: 0x7d8a3e, winter: 0xf0f3f6 },
-  garden: { spring: 0x7aa64c, summer: 0x6d9c42, autumn: 0x9a9446, winter: 0x8a9670 },
+  garden: { spring: 0x7aa64c, summer: 0x6d9c42, autumn: 0x9a9446, winter: 0x868b52 },
   prairie: { spring: 0x8fa653, summer: 0xb5a45c, autumn: 0xa8995a, winter: 0xeef2f6 },
   mediterranean: { spring: 0x93a656, summer: 0xbca462, autumn: 0xa39a5c, winter: 0x8d9c60 },
   outback: { spring: 0xa77a42, summer: 0xb26e3c, autumn: 0xa9763f, winter: 0x9c7c4a },
@@ -55,6 +55,10 @@ const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine
 // Tirage des touffes d'herbe ; brins secs qui percent la neige.
 const GRASS_SEED = 4242;
 const DRY_GRASS = 0xb9a774;
+// Conifères parmi les feuillus l'hiver (part du nombre d'arbres ; 0,15 le reste de l'année).
+const WINTER_PINES = 0.4;
+// Part des touffes d'herbe sèches (paille) selon la saison : l'hiver, le pré jaunit.
+const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -114,8 +118,24 @@ function sunlightColor(out, elev, hour) {
 // Brume de beau temps (m) : elle commence loin de la ferme et ne noie que les montagnes ; voile de l'horizon du ciel.
 const CLEAR_FOG = { near: 120, far: 720 };
 const CLEAR_HAZE = 0.3;
+// Part du ciel couverte par le voile de nuages peint dans le ciel, selon la météo (le brouillard le noie).
+const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.5 };
+// Gris du ciel couvert : le ciel vu (par unité de ciel couvert), la lumière du ciel (toujours un peu : un ciel bleu
+// éclaire l'herbe en bleu-vert, et en plus par temps couvert).
+const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1 };
 // Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
 const SKY_LIGHT = 0.6;
+
+// Force des ombres : SHADOW_OVERCAST de moins par unité de ciel couvert, au plus SHADOW_LOW de moins quand le soleil
+// est bas, jamais moins de SHADOW_MIN.
+const SHADOW_OVERCAST = 1.3;
+const SHADOW_LOW = 0.3;
+const SHADOW_MIN = 0.2;
+
+/** Force des ombres du soleil (0 à 1) selon le ciel couvert (0 à 1) et la bassesse du soleil (0 à 1). */
+export function shadowStrength(overcast, low) {
+  return Math.max(SHADOW_MIN, (1 - overcast * SHADOW_OVERCAST) * (1 - low * SHADOW_LOW));
+}
 
 // Demi-largeur de la zone d'ombre autour du joueur (mètres) : plus elle est petite, plus les ombres sont fines.
 const SHADOW_HALF = 30;
@@ -198,6 +218,17 @@ export class World {
     u.nightSky = { value: new THREE.Color(0, 0, 0) };
     u.hazeColor = { value: new THREE.Color(0, 0, 0) };
     u.hazeAmount = { value: 0 };
+    // Ciel couvert : le bleu du ciel pâlit vers le gris (skyGrey : le ciel qu'on voit ; envGrey : celui qui éclaire la
+    // scène, plus gris encore, sinon l'herbe et les murs blancs bleuissent sous les nuages).
+    u.skyGrey = { value: 0 };
+    u.envGrey = { value: 0 };
+    // Voile de nuages peint dans le ciel (bruit fractal projeté sur un plafond, qui dérive avec le vent) : quelques
+    // traînées par beau temps, un ciel pommelé quand c'est nuageux, couvert sous la pluie ; éclairé par le soleil
+    // (doré, rose au couchant), ombré dessous. cloudCover : part du ciel couverte (0 à 1).
+    u.cloudCover = { value: 0 };
+    u.cloudLit = { value: new THREE.Color(1, 1, 1) };
+    u.cloudShade = { value: new THREE.Color(0.6, 0.62, 0.68) };
+    u.cloudTime = gfx.time;
     const tint = (sh) => {
       sh.fragmentShader = sh.fragmentShader
         .replace('uniform vec3 up;', `uniform vec3 up;
@@ -205,7 +236,30 @@ uniform vec3 skyTint;
 uniform float duskGlow;
 uniform vec3 nightSky;
 uniform vec3 hazeColor;
-uniform float hazeAmount;`)
+uniform float hazeAmount;
+uniform float skyGrey;
+uniform float envGrey;
+uniform float cloudCover;
+uniform vec3 cloudLit;
+uniform vec3 cloudShade;
+uniform float cloudTime;
+float cloudHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cloudNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloudFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int o = 0; o < CLOUD_OCTAVES; o++) {
+    v += a * cloudNoise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1;
+    a *= 0.5;
+  }
+  return v;
+}`)
         .replace('gl_FragColor = vec4( retColor, 1.0 );', `
 float hz = pow(1.0 - clamp(direction.y, 0.0, 1.0), 4.0);
 vec3 sunH = normalize(vec3(vSunDirection.x, 0.0, vSunDirection.z) + vec3(1e-4, 0.0, 0.0));
@@ -214,6 +268,20 @@ float toward = dot(dirH, sunH) * 0.5 + 0.5;
 vec3 dusk = mix(vec3(0.22, 0.11, 0.28), vec3(1.0, 0.46, 0.16), toward * toward) * (duskGlow * hz * (0.22 + 0.78 * toward * toward));
 vec3 night = nightSky * (0.45 + 1.2 * hz);
 retColor = retColor * skyTint + dusk + night;
+retColor = mix(retColor, vec3(dot(retColor, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.0, 0.99, 0.96), skyGrey);
+if (cloudCover > 0.001 && direction.y > 0.0) {
+  // (le plafond de nuages : plus serré vers l'horizon, comme vu en perspective)
+  vec2 cUv = direction.xz / (direction.y + 0.1) * 0.55 + vec2(cloudTime * 0.006, cloudTime * 0.0022);
+  // (le bruit fractal reste près de 0,5 : étiré, il dessine des nuages nets et des trouées de ciel bleu)
+  float cN = clamp((cloudFbm(cUv) - 0.5) * 2.4 + 0.5, 0.0, 1.0);
+  float edge = 1.0 - cloudCover;
+  float cA = smoothstep(edge - 0.08, edge + 0.16, cN);
+  // (épaisseur : plus le bruit monte au-dessus du seuil, plus le dessous est sombre ; le côté du soleil s'éclaire)
+  float thick = smoothstep(edge, edge + 0.3, cN);
+  float toSun = pow(max(dot(direction, normalize(vSunDirection)), 0.0), 6.0);
+  vec3 cCol = mix(cloudLit, cloudShade * 0.8, thick) + cloudLit * toSun * (1.0 - thick) * 0.6;
+  retColor = mix(retColor, cCol, cA * smoothstep(0.0, 0.08, direction.y) * 0.92);
+}
 // Brume : l'horizon se fond dans la couleur du brouillard (un peu par beau temps, beaucoup par temps
 // couvert) ; tout en bas, le ciel prend exactement cette couleur : les lointains noyés de brume s'y
 // raccordent sans couture.
@@ -221,10 +289,13 @@ float hzBand = pow(1.0 - clamp(direction.y * 6.0, 0.0, 1.0), 3.0);
 retColor = mix(retColor, hazeColor, max(hazeAmount * pow(1.0 - clamp(direction.y, 0.0, 1.0), 2.5), hzBand));
 gl_FragColor = vec4( retColor, 1.0 );`);
     };
+    const octaves = quality === 'high' ? 5 : 3;
+    for (const m of [this.sky.material, envSkyMat]) m.defines = { ...m.defines, CLOUD_OCTAVES: octaves };
     this.sky.material.onBeforeCompile = tint;
     envSkyMat.onBeforeCompile = (sh) => {
       tint(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '');
+      sh.fragmentShader = sh.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '')
+        .replace('vec3(1.0, 0.99, 0.96), skyGrey);', 'vec3(1.0, 0.99, 0.96), envGrey);');
     };
     this.moon = this.makeMoon();
     scene.add(this.moon);
@@ -679,7 +750,7 @@ void main() {
     g.add(this.makeTerrain(season, rng));
 
     // Montagnes au loin
-    const hillLook = { snow: white || (season === 'winter' && capped && !!p.mountains), autumn: season === 'autumn' };
+    const hillLook = { snow: white || (season === 'winter' && capped && !!p.mountains), autumn: season === 'autumn', winter: season === 'winter' && !white };
     const mountains = p.mountains ? mountainRing(16, 230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(10, 300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
@@ -707,7 +778,9 @@ void main() {
     const gl = hasGltfTrees();
     const woods = kit ? kitForest : gl ? gltfForest : forest;
     g.add(woods(p.trees, spots(treeCount, 30, 190, 0.8, 1.5), season, white, capped));
-    if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * 0.15), 60, 190, 0.9, 1.4), season, white, capped));
+    // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
+    const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
+    if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
     const rockTint = p.biome === 'tundra' ? 0x403c3a : 0x8c8a86;
     g.add(kit ? kitRocks(rockSpots, rockTint, white, capped) : (gl ? gltfRocks : rocks)(rockSpots, rockTint));
@@ -739,7 +812,8 @@ void main() {
       // neige en hiver, bouquets de fleurs et fougères.
       const high = this.quality === 'high';
       const tufts = this.grassSpots(high ? (white ? 2500 : 12000) : (white ? 900 : 4000), high ? 64 : 46, padE).filter(grassy);
-      g.add(grassField(tufts, white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.1, -0.02).getHex()));
+      const tuftColor = white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.04, -0.02).getHex();
+      g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15 }));
       if (!white) g.add(kitFlowers(spots(high ? 90 : 36, 8, 70, 0.7, 1.2).filter(grassy), season));
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
@@ -1028,6 +1102,8 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     this.hemi.intensity = env
       ? 0.12 + 0.22 * day * (1 - overcast * 0.3) + 0.42 * night
       : 0.3 + 0.9 * day * (1 - overcast * 0.3) + 0.5 * night;
+    u.skyGrey.value = overcast * SKY_GREY.seen;
+    u.envGrey.value = Math.min(1, SKY_GREY.light + overcast * SKY_GREY.lightOvercast);
     this.updateEnvironment(day, overcast, groundCol);
     this.scene.environmentIntensity = SKY_LIGHT + 0.35 * overcast;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
@@ -1046,6 +1122,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       this.sun.color.copy(PAL.moon);
     }
     this.placeShadowLight(focus, lightDir);
+    // Ombres : franches au soleil, à peine marquées sous un ciel couvert (la lumière vient de tout le ciel) ; un
+    // soleil d'hiver bas les étire en longues bandes : elles pâlissent aussi.
+    this.sun.shadow.intensity = shadowStrength(overcast, low);
 
     // Brume de distance : sa couleur suit celle de l'horizon (bleutée, grise sous les nuages,
     // dorée le soir, violette au crépuscule, bleu nuit la nuit — jamais noire).
@@ -1086,6 +1165,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     cm.uniforms.uColor.value.copy(PAL.cloudNight).lerp(lit, day);
     cm.uniforms.uShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
     cm.uniforms.uSpeed.value = 1.2 + gfx.wind.value * 1.2;
+    u.cloudCover.value = CLOUD_COVER[weather] ?? CLOUD_COVER.cloudy;
+    u.cloudLit.value.copy(cm.uniforms.uColor.value);
+    u.cloudShade.value.copy(cm.uniforms.uShade.value);
     this.clouds.visible = cloudVis > 0.01;
 
     for (const m of B.windowMaterials) m.emissiveIntensity = night * 1.4;

@@ -567,7 +567,7 @@ export function groundCover(spots, grassColor, flowerColors) {
 /**
  * Chaîne de montagnes au loin : un anneau de relief (bruit « en crêtes »),
  * coloré selon l'altitude et la pente (herbe, roche, neige). look : { snow : tout ce qui n'est pas à pic est enneigé
- * (l'hiver), autumn : forêts rousses }.
+ * (l'hiver), autumn : forêts rousses, winter : prés jaunis de l'hiver sans neige }.
  */
 export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Math.random, look = {}) {
   const high = gfx.quality === 'high';
@@ -579,7 +579,8 @@ export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Ma
   const pos = [];
   const col = [];
   const rock = new THREE.Color(color);
-  const grassC = new THREE.Color(snowLine ? 0x56703e : 0x5c7a48);
+  // (l'hiver sans neige : prés jaunis, vert olive, pas le vert bleuté de l'été dans la brume)
+  const grassC = new THREE.Color(look.winter ? 0x6e6c42 : snowLine ? 0x56703e : 0x5c7a48);
   const forestC = new THREE.Color(look.autumn ? 0x7a5a2c : 0x3a5232);
   const snowC = new THREE.Color(0xf4f7fa);
   const c = new THREE.Color();

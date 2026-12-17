@@ -1749,6 +1749,9 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
       // (pas sur sa tête, même derrière lui : on la voit toujours en entier, avec un peu d'air autour — tout le
       // rectangle de l'objet, pas seulement ses bords)
       if (onHead(S, orect, mode === 'keep' ? 0.5 : 1)) return no('tête');
+      // (perché sur une lisse, un rebord : jamais dans l'image de l'animal, même loin derrière lui — le chat assis sur la
+      // lisse du fond tombait pile sur le garrot du cheval et semblait perché sur son dos ; il va sur les côtés du cadre)
+      if (s?.kind === 'perch' && orect && S.arect && overlap(orect, S.arect, mode === 'keep' ? 0 : 6)) return no('sur lui');
     }
     // (jamais devant l'animal : ni trop près de nous ; ni, dans sa moitié avant, sur lui dans l'image)
     if (box && p.z > box.max.z + 0.45 * (box.max.y - box.min.y) + 0.2) return no('trop près');

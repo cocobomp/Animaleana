@@ -94,6 +94,8 @@ export function stallSet(stage, opts = {}) {
   // ---------------------------------------------------------------- sol : terre battue et litière épaisse
   const win = { x: -0.55, y: 1.95, w: 1.05, h: 0.75 };
   let plateMesh = null;
+  // (dans le pré : la plaque glisse le long de la lisse du haut, entre x0 et x1, pour qu'on la lise — fitRailPlate)
+  let plateRail = null;
   let outside = null;
   if (!out) {
   mesh(new THREE.PlaneGeometry(12, 12), dirtMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
@@ -415,6 +417,7 @@ export function stallSet(stage, opts = {}) {
     plateMesh.position.set(win.x + win.w / 2 + 0.75, back.top - 0.08, backZ + 0.05);
     plateMesh.castShadow = true;
     walls.back.add(plateMesh);
+    plateRail = { x: plateMesh.position.x, x0: -3.2, x1: S.halfW - 0.45 };
     // Les places des objets du jour : au sol devant la clôture du fond, sur sa lisse du haut, contre un poteau.
     const spots = [];
     for (let x = -3.2; x <= S.halfW - 0.6; x += 0.4) {
@@ -439,6 +442,8 @@ export function stallSet(stage, opts = {}) {
     }
     return { sky, ground: [...field.mats, ...far.mats], spots };
   }
+
+  const fitPlate = plateRail ? railPlateFitter(plateMesh, plateRail) : null;
 
   return {
     group: g,
@@ -473,6 +478,8 @@ export function stallSet(stage, opts = {}) {
       walls.back.visible = c.z > S.back + 0.02;
       walls.roof.visible = c.y < S.roof - 0.02;
       walls.front.visible = c.z < S.front - 0.02;
+      // (dans le pré, la plaque à son nom : toujours lisible, caméra posée — fitRailPlate)
+      if (fitPlate && st.ready && st.settled?.(0.02)) fitPlate(st);
       motes?.update(dt);
       if (shaft) shaft.material.uniforms.uTime.value += dt;
       for (const p of Object.values(props)) p.update?.(dt, st);
@@ -637,4 +644,56 @@ function makeDot() {
   x.fillStyle = gr;
   x.fillRect(0, 0, 32, 32);
   return c;
+}
+
+/**
+ * Dans le pré, la plaque à son nom est vissée sur la lisse du haut de la clôture du fond, juste derrière l'encolure :
+ * la tête et le cou du cheval la cachaient (on lisait « nnerre »). Une fois la caméra posée (et à chaque nouveau
+ * cadrage), elle glisse le long de la lisse jusqu'à la place la plus proche où on la lit en entier : dans l'image,
+ * sous les réglettes du haut, et rien de l'animal devant elle. Renvoie fit(stage).
+ */
+function railPlateFitter(plate, rail) {
+  const lastCam = new THREE.Vector3(1e9, 0, 0);
+  let lastKey = '';
+  const ray = new THREE.Ray();
+  const c = new THREE.Vector3();
+  /** Ce qui gêne la lecture de la plaque centrée en x : 0 si on la lit en entier. */
+  const bad = (st, x) => {
+    const v = st.view;
+    const { y, z } = plate.position;
+    let n = 0;
+    for (const [dx, dy] of [[-0.31, -0.1], [0.31, -0.1], [-0.31, 0.1], [0.31, 0.1]]) {
+      const q = st.project(c.set(x + dx, y + dy, z + 0.02));
+      if (q.behind || q.x < v.x0 + 6 || q.x > v.x1 - 6 || q.y < v.y0 + 70 || q.y > v.y1 - 20) n += 2;
+    }
+    const cam = st.camera.position;
+    for (const dx of [-0.28, -0.14, 0, 0.14, 0.28]) {
+      for (const dy of [-0.05, 0.05]) {
+        c.set(x + dx, y + dy, z + 0.02);
+        const d = c.distanceTo(cam);
+        ray.set(cam, c.clone().sub(cam).normalize());
+        const h = st.proxy?.hit?.(ray, -9, 1e9);
+        if (h && h.point.distanceTo(cam) < d - 0.04) n++;
+      }
+    }
+    return n;
+  };
+  return (st) => {
+    if (!st.view || !st.proxy) return;
+    const key = `${Math.round(st.viewY ?? 0)}|${st.size?.w}|${st.size?.h}|${st.view?.y0}`;
+    if (st.camera.position.distanceToSquared(lastCam) < 1e-4 && key === lastKey) return;
+    lastCam.copy(st.camera.position);
+    lastKey = key;
+    plate.parent?.updateMatrixWorld(true);
+    // (la place la plus lisible, la plus proche de la sienne ; à défaut d'une place parfaite, la moins gênée)
+    let best = { x: plate.position.x, s: bad(st, plate.position.x) * 10 };
+    if (best.s === 0) return;
+    for (let x = rail.x0; x <= rail.x1; x += 0.1) {
+      const cost = Math.abs(x - rail.x) * 0.5;
+      if (cost >= best.s) continue;
+      const sc = bad(st, x) * 10 + cost;
+      if (sc < best.s) best = { x, s: sc };
+    }
+    plate.position.x = best.x;
+  };
 }

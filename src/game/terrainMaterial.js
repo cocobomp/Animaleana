@@ -254,6 +254,13 @@ if (snowBase > 0.02) {
   float frost = clamp(gSnow * 1.35 - (dB.r - 0.5) * 0.6 - (dC.g - 0.5) * 0.3, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * (1.0 - wSnow);
   gSnowW = max(gSnowW, frost);
   col = mix(col, sT.rgb * vec3(0.97, 0.99, 1.04), gSnowW);
+  // Sur les chemins et la cour, de la neige tassée : blanc cassé, où la terre des ornières et des traces perce un peu ;
+  // elle se fond dans la neige de l'herbe sur un bord doux (la terre restait une bande gris-beige, nue, à bord net).
+  float pkW = clamp(max(snowCover, gSnow) * 1.7 - 0.25 + (sT.r - 0.55) * 0.6, 0.0, 1.0) * smoothstep(0.1, 0.7, packedBase) * (1.0 - wSnow);
+  float rut = smoothstep(0.55, 0.85, hPacked + (dA.g - 0.5) * 0.5) * 0.5;
+  vec3 pkCol = mix(sT.rgb * vec3(0.9, 0.89, 0.86), packedCol, rut);
+  col = mix(col, pkCol, pkW * max(gPacked, 1.0 - gSnowW));
+  gSnowW = max(gSnowW, pkW * gPacked * (1.0 - rut));
 }
 
 diffuseColor.rgb = col * ao;

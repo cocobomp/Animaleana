@@ -1073,10 +1073,39 @@ function drawSock(x, W, H, base, wet, seed) {
   }
 }
 
+/** Finesse de la toile des taches (× le dessin). */
+const MUD_SUPERSAMPLE = 2;
+/** Fondu du bord de la tache de boue sur le poil : début et fin (× demi-largeur de la toile), aplatissement. */
+const MUD_EDGE = { from: 0.55, to: 0.98, flat: 0.62 };
+
+/**
+ * Bord de la tache adouci : tout ce qui est peint (poils collés, éclats, projections) s'efface vers le bord d'une
+ * ellipse allongée dans le sens du poil. Avant, les poils et les éclats peints jusque dans le bord transparent
+ * dessinaient un liseré dentelé, pixelisé de près.
+ */
+function fadeMudEdge(x, S) {
+  x.save();
+  x.globalCompositeOperation = 'destination-in';
+  x.translate(S / 2, S / 2);
+  x.scale(1, MUD_EDGE.flat);
+  const gr = x.createRadialGradient(0, 0, 0, 0, 0, S / 2);
+  gr.addColorStop(0, 'rgba(0,0,0,1)');
+  gr.addColorStop(MUD_EDGE.from, 'rgba(0,0,0,1)');
+  gr.addColorStop((MUD_EDGE.from + MUD_EDGE.to) / 2, 'rgba(0,0,0,0.55)');
+  gr.addColorStop(MUD_EDGE.to, 'rgba(0,0,0,0)');
+  x.fillStyle = gr;
+  x.fillRect(-S / 2, -S / MUD_EDGE.flat / 2, S, S / MUD_EDGE.flat);
+  x.restore();
+}
+
 /** Tache de boue séchée (craquelée, bords irréguliers), de poussière (poudre claire) ou de boue des jambes (traînées). */
 export function mudTexture(kind = 'mud', seed = 1) {
   const S = 128;
-  const c = paint(S, S, (x) => drawMud(x, S, kind, seed), `mud3|${kind}|${seed}`);
+  // (toile deux fois plus fine que le dessin : de près, le bord de la tache ne se lit plus en marches de pixels)
+  const c = paint(S * MUD_SUPERSAMPLE, S * MUD_SUPERSAMPLE, (x) => {
+    x.scale(MUD_SUPERSAMPLE, MUD_SUPERSAMPLE);
+    drawMud(x, S, kind, seed);
+  }, `mud4|${kind}|${seed}`);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -1168,6 +1197,7 @@ function drawMud(x, S, kind, seed) {
       const d = 40 + r() * 16;
       soft(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d * 0.6, 2 + r() * 3, 2 + r() * 2, '96,78,60', 0.85);
     }
+    fadeMudEdge(x, S);
     return;
   }
   {

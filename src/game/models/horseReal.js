@@ -343,12 +343,15 @@ function openEyelids(prims, chanfrein) {
   return eyes;
 }
 
+/** Fente des paupières : demi-axes (× écart type de la partie visible du globe) et fin du fondu (× demi-axe). */
+export const EYE_SLIT = { k: 2.1, soft: 1.3 };
 /**
  * Œil vivant (voir eyeMaterial) : pour chaque globe, la partie que les paupières laissent voir (sommets du côté
  * extérieur dont le rayon, le long de la normale, sort sans toucher le pelage), son centre (axe du regard) et
  * son étendue ; puis des UV projetées sur le plan du regard (iris peint centré sur l'ouverture, pupille
  * horizontale le long du chanfrein) et l'axe du regard par sommet (attribut eyeAxis : le reflet du soleil y
- * reste dans l'ouverture). Ajoute à chaque œil { axis, cap } (cap : angle de l'ouverture, rad).
+ * reste dans l'ouverture). Ajoute à chaque œil { axis, cap } (cap : angle de l'ouverture, rad), et au globe shut
+ * (par sommet, 0 dans la fente, 1 hors d'elle : voir eyeSlitInHead).
  */
 function mapEyes(prims, eyes, chanfrein) {
   const eye = prims.eye;
@@ -359,6 +362,7 @@ function mapEyes(prims, eyes, chanfrein) {
   if (up.y < 0) up.negate();
   const uv = new Float32Array(eye.count * 2);
   const axis = new Float32Array(eye.count * 3);
+  const shut = new Float32Array(eye.count);
   const P = coat.pos;
   const d = V();
   const e1 = V();
@@ -436,9 +440,21 @@ function mapEyes(prims, eyes, chanfrein) {
     const U = V().crossVectors(G, F);
     if (U.dot(up) < 0) U.negate();
     const R = Math.sin(Math.min(1.2, cap * 1.15));
+    // Étendue de la fente (écart type de la partie visible le long de la fente et en travers) : les sommets du globe
+    // hors d'elle (shut, 0 à 1) ; ceux dans la fente situent la paupière supérieure pour la robe (eyeSlitInHead).
+    let sF = 0;
+    let sU = 0;
+    for (const x of seen) {
+      sF += x.dot(F) ** 2;
+      sU += x.dot(U) ** 2;
+    }
+    const halfF = EYE_SLIT.k * Math.sqrt(sF / Math.max(1, seen.length)) || R;
+    const halfU = EYE_SLIT.k * Math.sqrt(sU / Math.max(1, seen.length)) || R;
     for (let i = 0; i < eye.count; i++) {
       if (Math.sign(eye.pos[i * 3]) !== E.side) continue;
       d.fromArray(eye.pos, i * 3).sub(E.c).normalize();
+      const slit = Math.hypot(d.dot(F) / halfF, d.dot(U) / halfU);
+      shut[i] = d.dot(G) < 0 ? 1 : smooth(1, EYE_SLIT.soft, slit);
       let x = d.dot(F) / R;
       let y = d.dot(U) / R;
       const l = Math.hypot(x, y);
@@ -454,6 +470,7 @@ function mapEyes(prims, eyes, chanfrein) {
   }
   eye.uv = uv;
   eye.axis = axis;
+  eye.shut = shut;
 }
 
 /** z du creux du dos (ligne du dessus entre garrot et hanches). */
@@ -2483,6 +2500,43 @@ function eyeInHead(de, base, toHead, rScale) {
   return [Math.abs(h.x), h.y, h.z, base.eyes[0].r * rScale];
 }
 
+/**
+ * Fente des paupières de l'œil gauche (x > 0), vue de côté dans le repère de la tête : [y, z] de son milieu par
+ * rapport au centre de l'œil (moyenne des sommets du globe dans la fente : eye.shut, mapEyes), puis [cos, sin] de sa
+ * direction dans le plan (y, z) (grand axe de ces sommets, tourné vers l'avant). [0, 0, 0, 1] sans œil.
+ */
+function eyeSlitInHead(de, base, toHead) {
+  const none = [0, 0, 0, 1];
+  const eye = base.prims.eye;
+  if (!eye?.shut) return none;
+  const c = V();
+  let n = 0;
+  const pts = [];
+  for (let i = 0; i < eye.count; i++) {
+    if (de.pos[i * 3] <= 0) continue;
+    _v.fromArray(de.pos, i * 3);
+    c.add(_v);
+    n++;
+    if (eye.shut[i] < 0.5) pts.push(toHead(_v));
+  }
+  if (!n || !pts.length) return none;
+  const h0 = toHead(c.multiplyScalar(1 / n));
+  const m = V();
+  for (const p of pts) m.add(p);
+  m.multiplyScalar(1 / pts.length);
+  let syy = 0;
+  let syz = 0;
+  let szz = 0;
+  for (const p of pts) {
+    syy += (p.y - m.y) ** 2;
+    syz += (p.y - m.y) * (p.z - m.z);
+    szz += (p.z - m.z) ** 2;
+  }
+  // (grand axe dans le plan (y, z) : angle depuis l'axe z, vers l'avant de la tête)
+  const th = 0.5 * Math.atan2(2 * syz, szz - syy);
+  return [m.y - h0.y, m.z - h0.z, Math.cos(th), Math.sin(th)];
+}
+
 /** Géométries (partagées) d'un gabarit : pelage, yeux, crins, avec les attributs du shader de la robe. */
 function shapeFor(base, B) {
   const key = JSON.stringify(B);
@@ -2575,6 +2629,7 @@ function shapeFor(base, B) {
   });
   // (centre de l'œil gauche dans le repère de la tête, |x|, et son rayon, en longueurs de tête)
   const eyeHL = eyeInHead(de, base, toHead, D.scale.head / headLen);
+  const eyeSlit = eyeSlitInHead(de, base, toHead);
   S = {
     B,
     D,
@@ -2593,6 +2648,7 @@ function shapeFor(base, B) {
     hoofY,
     hooves,
     eyeHL,
+    eyeSlit,
     nostril: [nostril.x, nostril.y, nostril.z, NOSTRIL.r],
     elbowY,
     headLen,
@@ -3925,7 +3981,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   const coatSrc = base.prims.coat.material;
   const coatMat = coatMaterial(look, B, breed, {
     detail: coatSrc.map, normalMap: coatSrc.normalMap, normalSign: Math.sign(coatSrc.normalScale?.y ?? 1), hoofY: S.hoofY,
-    hooves: S.hooves, eye: S.eyeHL, nostril: S.nostril, fore: S.foreShade, foreLocks: S.foreLocks,
+    hooves: S.hooves, eye: S.eyeHL, eyeSlit: S.eyeSlit, nostril: S.nostril, fore: S.foreShade, foreLocks: S.foreLocks,
   });
   // Boîte englobante du cheval, commune à ses maillages : recalculée sur la pose des os à chaque image où il
   // passe le test du champ de la caméra (voir HorseMesh, horseBounds). Les boîtes par os viennent de la race,

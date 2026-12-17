@@ -37,6 +37,13 @@ describe('relief du poil', () => {
     expect(h('jack_russell')).toBeLessThan(h('golden'));
   });
 
+  it('poil ras du labrador lisse : à peine de relief et de creux (pas une couette ondulée)', () => {
+    const [h, cavity] = reliefParams(dogBuild({ breed: 'labrador' }));
+    const [hGolden, cavityGolden] = reliefParams(dogBuild({ breed: 'golden' }));
+    expect(h).toBeLessThan(hGolden * 0.25);
+    expect(cavity).toBeLessThan(cavityGolden * 0.5);
+  });
+
   it('les chiots ont de grands yeux, les adultes non', () => {
     expect(dogBuild({ breed: 'labrador' }, true).eyeBig).toBeGreaterThan(0.2);
     expect(dogBuild({ breed: 'labrador' }).eyeBig).toBe(0);

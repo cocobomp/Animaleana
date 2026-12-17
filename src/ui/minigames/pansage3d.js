@@ -22,8 +22,9 @@ import { LEG_MUD } from '../../sim/legMud.js';
 import { PANSAGE_STAGES, PANSAGE_FEET, MAX, SLACK, STEP, PAUSE, HX, HY, makeHoof, drawStagePill, drawTray, legMudColor } from './pansage.js';
 import { groomTool, mudTexture, sockTexture } from '../../game/care/props.js';
 import { hoofSole } from '../../game/care/hoof.js';
+import { knotGeometry, knotMaterial } from '../../game/care/maneKnot.js';
+import { conformDecal, DECAL_GRID } from '../../game/care/decalFit.js';
 import { nicker, snort } from './feed3d.js';
-import { rng as seeded } from '../../game/care/textures.js';
 import { headShape, headFollow } from './headFrame.js';
 import { bodyCues, cueClock } from './horse3dKit.js';
 
@@ -57,12 +58,14 @@ export function pansage3dGame(ctx) {
   // ---------------------------------------------------------------- les taches, posées sur le modèle
   const mudTex = own(mudTexture('mud', 3));
   const dustTex = own(mudTexture('dust', 5));
-  const patchGeo = own(new THREE.PlaneGeometry(1, 1));
-  /** Une carte posée sur le poil au point p (normale n), liée à l'os bone (elle suit le corps). */
+  /**
+   * Une carte posée sur le poil au point p (normale n), liée à l'os bone (elle suit le corps) ; épousant la robe
+   * (decalFit.js : une carte plate s'enfonçait dans le corps bombé, coupée d'un trait net).
+   */
   function decal(p, n, bone, r, tex, color = 0xffffff, spin = true) {
     // (la même image en relief : la croûte accroche la lumière)
     const mat = own(new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 2.5, transparent: true, depthWrite: false, roughness: 1, color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    const mesh = new THREE.Mesh(patchGeo, mat);
+    const mesh = new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1, DECAL_GRID, DECAL_GRID)), mat);
     // (allongée dans le sens du poil, à peine penchée : une tache de boue suit le poil, ce n'est pas un rond)
     mesh.scale.set(r * 2.8, r * 1.8, 1);
     mesh.position.copy(p).addScaledVector(n, 0.006);
@@ -70,6 +73,7 @@ export function pansage3dGame(ctx) {
     if (spin) mesh.rotateZ((rng() - 0.5) * 0.5);
     mesh.renderOrder = 2;
     sc.scene.add(mesh);
+    conformDecal(mesh, n, sc.proxy, S);
     (bone ?? sc.holder).attach(mesh);
     return mesh;
   }
@@ -179,7 +183,7 @@ export function pansage3dGame(ctx) {
   const nKnots = 2 + Math.round(dirt * 4);
   const knots = [];
   const knotGeo = own(knotGeometry());
-  const knotMat = own(new THREE.MeshStandardMaterial({ color: new THREE.Color(a?.look?.mane ?? 0x2a1d14).multiplyScalar(0.85), roughness: 0.85 }));
+  const knotMat = own(knotMaterial(a?.look?.mane ?? 0x2a1d14));
   for (let i = 0; i < nKnots; i++) {
     const part = i % 2 === 0 ? 'mane' : 'tail';
     const slot = Math.floor(i / 2);
@@ -188,7 +192,8 @@ export function pansage3dGame(ctx) {
     const mesh = new THREE.Mesh(knotGeo, knotMat);
     mesh.scale.setScalar(0.06 * S);
     mesh.position.copy(spot.p);
-    mesh.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    // (les crins pendent : le nœud reste debout, tourné au hasard autour d'eux)
+    mesh.rotation.set((rng() - 0.5) * 0.4, rng() * Math.PI * 2, (rng() - 0.5) * 0.4);
     mesh.castShadow = true;
     sc.scene.add(mesh);
     spot.bone.attach(mesh);
@@ -826,17 +831,4 @@ function knotSpot(sc, part, k) {
   }
   const p = (part === 'mane' ? sc.marks.withers.clone().lerp(sc.marks.poll, k) : sc.marks.tail.clone()).add(v3(0, -0.1, 0.08));
   return { p, bone: sc.holder };
-}
-
-/** Un nœud de crins : une petite pelote bosselée et emmêlée. */
-function knotGeometry() {
-  const geo = new THREE.IcosahedronGeometry(1, 2);
-  const p = geo.attributes.position;
-  const r = seeded(4);
-  for (let i = 0; i < p.count; i++) {
-    const k = 0.75 + r() * 0.45;
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 1.3, p.getZ(i) * k * 0.8);
-  }
-  geo.computeVertexNormals();
-  return geo;
 }

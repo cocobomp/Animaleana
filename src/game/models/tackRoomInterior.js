@@ -293,7 +293,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   // garçon : elle ne se voyait que de dos), cils marqués et un peu de rouge à lèvres.
   const seller = buildAvatar({
     skin: 0xd9a37f, hair: 0x7a3f1d, hairStyle: 'long', top: 0x2f6b45, bottom: 0x3a3a4a, shoes: 0x5a3418, hat: false,
-    lashes: true, lips: 0xc8505a,
+    lashes: true, lips: 0xc8505a, body: 'woman',
   });
   poseAvatar(seller, 'stand');
   seller.root.position.set(3.35, 0.11, 1.6);

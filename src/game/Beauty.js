@@ -645,7 +645,7 @@ class BeautySession extends Session {
     }
     this.table = this.put(tbl, table.x, table.z);
     // Le juge : une vraie personne (veste bleu marine, chapeau) derrière la table, avec son nom.
-    this.judgeNpc = buildAvatar({ skin: 0xc68a63, hair: 0x9a9a9a, hairStyle: 'short', top: 0x23395d, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: true }, 77);
+    this.judgeNpc = buildAvatar({ skin: 0xc68a63, hair: 0x9a9a9a, hairStyle: 'short', top: 0x23395d, bottom: 0x2d3a4f, shoes: 0x2b2b2b, hat: true, body: 'man' }, 77);
     this.judgeNpc.root.position.set(seat.x, this.y(seat.x, seat.z), seat.z);
     this.judgeNpc.root.rotation.y = Math.PI / 2; // face à la carrière (+x)
     g.scene.add(this.judgeNpc.root);

@@ -21,7 +21,8 @@ const TOAST_MS = 5000;
 export function studentOwner(s) {
   let seed = 0;
   for (const ch of s.id) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
-  return { name: s.name, sex: s.sex, seed };
+  // Un petit élève est un enfant (corps d'enfant) ; les autres, des adultes.
+  return { name: s.name, sex: s.sex, seed, ...(s.height === 'small' ? { body: 'child' } : {}) };
 }
 
 export function studentScale(s) {

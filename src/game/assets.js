@@ -51,6 +51,12 @@ export const MODELS = {
   // Végétation et rochers de la ferme : une partie du « Stylized Nature MegaKit » de Quaternius (CC0), un nœud par modèle
   // (tools/nature/pack.mjs, natureKit.js). S'il manque, les arbres de l'« Ultimate Nature Pack » ci-dessous restent.
   nature: 'nature.glb',
+  // Corps des personnages (avatarBody.js) : enfant, femme et homme, faits par tools/personnage depuis les Universal
+  // Base Characters de Quaternius (CC0) : recalés sur le squelette du jeu, lissés, redessinés et habillés. S'il
+  // manque, le corps procédural reste.
+  avatar_body: 'avatar_body.glb',
+  avatar_body_woman: 'avatar_body_woman.glb',
+  avatar_body_man: 'avatar_body_man.glb',
   tree_common: 'tree_common.glb',
   tree_common2: 'tree_common2.glb',
   tree_birch: 'tree_birch.glb',

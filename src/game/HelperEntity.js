@@ -49,6 +49,7 @@ export class HelperEntity {
       bottom: female && seed % 2 ? 0x5a4a6a : 0x3a3f4a,
       shoes: 0x3b2a20,
       hat: data.type !== 'vet' && seed % 3 === 0,
+      body: female ? 'woman' : 'man',
     });
     this.root = new THREE.Group();
     this.root.add(this.avatar.root);

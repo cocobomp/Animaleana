@@ -221,6 +221,16 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Écorce simplifiée, versions lointaines, feuillages teints par saison.', en: 'Simplified bark, distant versions, foliage tinted by season.' },
   },
   {
+    id: 'avatar_body', file: 'avatar_body.glb, avatar_body_woman.glb, avatar_body_man.glb',
+    what: { fr: 'Corps des personnages (toi, les visiteurs, les aides)', en: 'Character bodies (you, the visitors, the helpers)' },
+    title: 'Universal Base Characters (Superhero_Female, Superhero_Male)', author: 'Quaternius',
+    url: 'https://quaternius.com/packs/universalbasecharacters.html', license: CC0,
+    changes: {
+      fr: 'Tête retirée, corps lissés et redessinés (un enfant, une femme, un homme), bras le long du corps, tee-shirt ample, pantalon droit et bottines, couleurs choisies dans le jeu.',
+      en: 'Head removed, bodies smoothed and reshaped (a child, a woman, a man), arms down, loose T-shirt, straight trousers and boots, colours chosen in the game.',
+    },
+  },
+  {
     id: 'nature', file: 'tree_*.glb, rock_*.glb, bush.glb',
     what: { fr: 'Arbres, rochers, buissons', en: 'Trees, rocks, bushes' },
     title: 'Ultimate Nature Pack', author: 'Quaternius', url: 'https://quaternius.com', license: CC0,

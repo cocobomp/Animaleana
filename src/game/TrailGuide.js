@@ -71,6 +71,7 @@ function riderLook(rider) {
     bottom: one([0x3a3f4a, 0x5a4a6a, 0x2f4f6f, 0x6b5a3a]),
     shoes: one([0x3b2a20, 0x222222, 0x6b4a2a]),
     hat: !senior && rnd() < 0.25,
+    body: rider.age === 'child' ? 'child' : female ? 'woman' : 'man',
   };
 }
 

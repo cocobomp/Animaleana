@@ -96,13 +96,13 @@ vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint, wGrass) * (1.0 + tone);
 float dTone = (dA.g - 0.5) * 0.5 + (dB.g - 0.5) * 0.35 + (dC.g - 0.5) * 0.25;
 vec3 dirtCol = dirtColor * (1.0 + dTone * 0.8) * mix(vec3(1.0), vec3(0.85, 0.9, 0.8), wSand);
 diffuseColor.rgb = mix(col, dirtCol, wDirt);
-diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - wSnow);
+diffuseColor.rgb *= 1.0 - gWet * 0.36 * (1.0 - wSnow);
 // Neige tombée ou givre (gSnow, src/game/seasonGround.js) : par plaques d'abord, puis partout.
 float gs = clamp(gSnow * 1.35 - (dB.r - 0.5) * 0.6 - (dC.g - 0.5) * 0.3, 0.0, 1.0) * step(0.001, gSnow) * (1.0 - wSnow);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.97) * (1.0 + sTone * 0.6), gs);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.55, vSplat.w * 0.6);
-roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - vSplat.w) * (0.6 + 0.4 * (vSplat.x + vSplat.y)));`);
+roughnessFactor = mix(roughnessFactor, 0.5, gWet * (1.0 - vSplat.w) * (0.6 + 0.4 * (vSplat.x + vSplat.y)));`);
   if (!high) return;
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
@@ -257,11 +257,12 @@ if (snowBase > 0.02) {
 }
 
 diffuseColor.rgb = col * ao;
-diffuseColor.rgb *= 1.0 - gWet * 0.28 * (1.0 - gSnowW);`)
+// (mouillé : plus sombre, satiné — à 0,32 de rugosité, il renvoyait le ciel comme une flaque au soleil)
+diffuseColor.rgb *= 1.0 - gWet * 0.36 * (1.0 - gSnowW);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, mix(0.92, 0.8, gGravelW), gPacked);
 roughnessFactor = mix(roughnessFactor, 0.62, gSnowW);
-roughnessFactor = mix(roughnessFactor, 0.32, gWet * (1.0 - gSnowW) * (0.6 + 0.4 * (gPacked + wSand)));`);
+roughnessFactor = mix(roughnessFactor, 0.5, gWet * (1.0 - gSnowW) * (0.6 + 0.4 * (gPacked + wSand)));`);
   if (!high) return;
   // Relief des photos (de près) : herbe, terre, gravier, neige, chacun à son échelle.
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

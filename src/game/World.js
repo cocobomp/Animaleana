@@ -150,6 +150,10 @@ const WINTER_SUN = { gold: 0.4, boost: 0.22 };
 const SHADOW_OVERCAST = 1.3;
 const SHADOW_LOW = 0.3;
 const SHADOW_MIN = 0.2;
+// Sous la pluie, l'orage ou dans le brouillard, la lumière ne vient plus que du ciel bouché : à peine une ombre douce
+// au pied des choses, un soleil voilé, moins de lumière du ciel (gris, sans éclat) ; la scène paraissait ensoleillée,
+// avec ses ombres nettes et le sol mouillé qui brillait comme sous le soleil.
+const DULL = { shadow: 0.07, sun: 0.45, sky: 0.3 };
 
 /** Force des ombres du soleil (0 à 1) selon le ciel couvert (0 à 1) et la bassesse du soleil (0 à 1). */
 export function shadowStrength(overcast, low) {
@@ -1018,6 +1022,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     gfx.wind.value += (wind - gfx.wind.value) * 0.02;
     // Le sol se mouille vite sous la pluie et sèche lentement.
     const rainy = weather === 'rain' || weather === 'storm';
+    const dull = rainy || weather === 'fog' ? 1 : 0;
     gfx.wet.value = Math.min(1, Math.max(0, gfx.wet.value + (rainy ? 0.004 : -0.0006)));
     const low = smooth(30, 0, elev) * smooth(-8, 2, elev);
     u.turbidity.value = 2 + overcast * 14 + low * 5;
@@ -1037,7 +1042,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     sunCol.lerp(PAL.sunWinter, WINTER_SUN.gold * winterSun * (1 - 0.5 * gfx.snow.value));
     this.sun.color.copy(sunCol);
     // (soleil bas : encore fort, la lumière dorée du soir porte loin)
-    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.12) * (1 + WINTER_SUN.boost * winterSun);
+    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.12) * (1 + WINTER_SUN.boost * winterSun) * (1 - DULL.sun * dull);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
@@ -1052,7 +1057,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
-    this.scene.environmentIntensity = SKY_LIGHT + 0.35 * overcast;
+    this.scene.environmentIntensity = SKY_LIGHT + 0.35 * overcast - DULL.sky * dull;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;
@@ -1071,7 +1076,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     this.placeShadowLight(focus, lightDir);
     // Ombres : franches au soleil, à peine marquées sous un ciel couvert (la lumière vient de tout le ciel) ; un
     // soleil d'hiver bas les étire en longues bandes : elles pâlissent aussi.
-    this.sun.shadow.intensity = shadowStrength(overcast, low);
+    this.sun.shadow.intensity = dull ? DULL.shadow : shadowStrength(overcast, low);
 
     // Brume de distance : sa couleur suit celle de l'horizon (bleutée, grise sous les nuages,
     // dorée le soir, violette au crépuscule, bleu nuit la nuit — jamais noire).

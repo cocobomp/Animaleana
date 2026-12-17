@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { gfx } from './gfx.js';
 
 const BOX = { x: 50, y: 30, z: 50 };
+// La pluie tombe dans une boîte plus petite autour de la caméra : les mêmes gouttes, trois fois plus serrées là où on
+// les voit (sur 50 m, elles étaient si clairsemées qu'on ne voyait presque pas qu'il pleuvait).
+const RAIN_BOX = { x: 30, y: 22, z: 30 };
 
 function snowflakeTexture() {
   const c = document.createElement('canvas');
@@ -54,10 +57,10 @@ export class Weather3D {
     const rainT = new Float32Array(count * 2);
     const rainLen = new Float32Array(count * 2);
     for (let i = 0; i < count; i++) {
-      const x = (Math.random() - 0.5) * BOX.x;
-      const y = Math.random() * BOX.y;
-      const z = (Math.random() - 0.5) * BOX.z;
-      const len = 0.7 + Math.random() * 0.9;
+      const x = (Math.random() - 0.5) * RAIN_BOX.x;
+      const y = Math.random() * RAIN_BOX.y;
+      const z = (Math.random() - 0.5) * RAIN_BOX.z;
+      const len = 0.9 + Math.random() * 1.0;
       rainPos.set([x, y, z, x, y, z], i * 6);
       rainT.set([0, 1], i * 2);
       rainLen.set([len, len], i * 2);
@@ -76,13 +79,13 @@ uniform float uLean;
 varying float vA;
 void main() {
   float speed = 17.0 + aLen * 5.0;
-  float head = mod(position.y - uTime * speed, ${BOX.y.toFixed(1)});
-  float x = mod(position.x + uTime * speed * uLean + ${(BOX.x / 2).toFixed(1)}, ${BOX.x.toFixed(1)}) - ${(BOX.x / 2).toFixed(1)};
+  float head = mod(position.y - uTime * speed, ${RAIN_BOX.y.toFixed(1)});
+  float x = mod(position.x + uTime * speed * uLean + ${(RAIN_BOX.x / 2).toFixed(1)}, ${RAIN_BOX.x.toFixed(1)}) - ${(RAIN_BOX.x / 2).toFixed(1)};
   vec3 p = vec3(x + aT * aLen * uLean, head + aT * aLen, position.z);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   // Tête nette, queue effacée ; les gouttes proches de la caméra sont plus visibles.
-  vA = (1.0 - aT * 0.9) * clamp(1.4 - (-mv.z) / 30.0, 0.25, 1.0);
+  vA = (1.0 - aT * 0.9) * clamp(1.4 - (-mv.z) / 24.0, 0.3, 1.0);
 }`,
       fragmentShader: `
 uniform vec3 uColor;
@@ -170,7 +173,7 @@ void main() {
     this.rain.visible = rain;
     this.splash.visible = rain;
     this.snow.visible = kind === 'snow';
-    this.rainMat.uniforms.uOpacity.value = kind === 'storm' ? 0.75 : 0.6;
+    this.rainMat.uniforms.uOpacity.value = kind === 'storm' ? 0.95 : 0.85;
     this.rainMat.uniforms.uLean.value = kind === 'storm' ? 0.3 : 0.16;
   }
 
@@ -179,7 +182,7 @@ void main() {
     this.time += dt;
     const world = this.scene.userData.world;
     if (this.rain.visible) {
-      this.rain.position.set(center.x, center.y - 8, center.z);
+      this.rain.position.set(center.x, center.y - RAIN_BOX.y * 0.45, center.z);
       if (world?.heightAt) this.updateSplashes(dt, center, world);
       else this.splash.visible = false;
     }

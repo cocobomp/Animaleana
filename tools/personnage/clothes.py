@@ -2,7 +2,8 @@
 # - le maillage est coupé par des plans horizontaux (bas du tee-shirt, manches, col, bas du pantalon) : les bords
 #   des habits sont droits ;
 # - chaque face reçoit une matière (peau, haut, bas) selon sa hauteur et ses poids (bras, jambes) ;
-# - la tête et le haut du cou sont retirés (le jeu garde sa tête sculptée, son visage et ses coiffures) ;
+# - la tête d'origine est retirée au-dessus du cou (le jeu garde sa tête sculptée, son visage et ses coiffures) ; le
+#   haut du cou, caché dans la tête du jeu, suit l'os Head (accroché à la tête dans le jeu) : le cou se plie avec elle ;
 # - la silhouette vient de shape.py (enfant, femme ou homme) ;
 # - les bords entre matières sont décousus : les habits sont lissés, gonflés un peu au-dessus de la peau, et leur
 #   bord replié vers l'intérieur fait un ourlet ;
@@ -17,11 +18,16 @@ import shape
 SKIN, TOP, BOTTOM, SHOES, SOLE = range(5)
 NAMES = ('skin', 'top', 'bottom', 'shoes', 'sole')
 
-CUT_Z = 1.425  # au-dessus : retiré (la tête du jeu prend la suite)
+# Haut du cou, par corps : au-dessus, retiré (la tête du jeu prend la suite). Juste sous la mâchoire d'origine,
+# montée avec le cou allongé (NECK_LIFT de make_body.py) ; assez haut pour finir dans la tête du jeu, même à l'arrière.
+CUTS_Z = {'child': 1.47, 'woman': 1.497, 'man': 1.497}
+CUT_Z = CUTS_Z['child']
 # Col du tee-shirt, par corps : (hauteur sur les côtés, pente). Le plan du col descend devant et remonte derrière
-# (z = hauteur + pente * y, y > 0 derrière) : un col rond, pas un col bateau qui découvrait les épaules.
-NECKS = {'child': (1.387, 0.3), 'woman': (1.392, 0.35), 'man': (1.39, 0.3)}
+# (z = hauteur + pente * y, y > 0 derrière) : un col rond, au ras du cou, pas un col bateau qui découvrait les épaules.
+NECKS = {'child': (1.382, 0.3), 'woman': (1.388, 0.35), 'man': (1.386, 0.3)}
 NECK_Z, NECK_SLOPE = NECKS['child']
+# Le cou se plie avec la tête : de la base du cou au haut, ses sommets passent de l'os du cou à celui de la tête.
+NECK_BASE = 1.375
 # Bas du tee-shirt (par-dessus la ceinture du pantalon) et bout des manches courtes, par corps : le tee-shirt de
 # l'enfant descend plus bas (jambes qui paraissent plus courtes).
 CUTS = {'child': (0.835, 1.15), 'woman': (0.92, 1.19), 'man': (0.9, 1.15)}
@@ -78,9 +84,10 @@ def _cut_planes(bm):
 def dress(obj, kind, axes):
     """Habille le corps (mode objet ; repère de l'objet = repère monde) ; kind : 'child', 'woman' ou 'man' ;
     axes : axe de chaque partie (voir shape.shape)."""
-    global WAIST_Z, SLEEVE_Z, NECK_Z, NECK_SLOPE
+    global WAIST_Z, SLEEVE_Z, NECK_Z, NECK_SLOPE, CUT_Z
     WAIST_Z, SLEEVE_Z = CUTS[kind]
     NECK_Z, NECK_SLOPE = NECKS[kind]
+    CUT_Z = CUTS_Z[kind]
     names = {vg.index: vg.name for vg in obj.vertex_groups}
     bm = bmesh.new()
     bm.from_mesh(obj.data)
@@ -88,7 +95,7 @@ def dress(obj, kind, axes):
     # Le glTF dédouble les sommets le long des coutures des UV : on les recoud (sinon chaque couture devenait un bord,
     # avec un ourlet en plein milieu de l'épaule).
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
-    shape.shape(bm, dl, names, axes, kind)
+    shape.shape(bm, dl, names, axes, kind, limit=CUT_Z + 0.01)
     feet = _foot_sources(bm, dl, names)
     _cut_planes(bm)
     arm, leg = _part_weights(bm, dl, names)
@@ -101,6 +108,7 @@ def dress(obj, kind, axes):
             f.material_index = k
     bmesh.ops.delete(bm, geom=doomed, context='FACES')
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    _neck_weights(bm, dl, names)
     seams = [e for e in bm.edges if len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index]
     bmesh.ops.split_edges(bm, edges=seams)
     region = {v: max(f.material_index for f in v.link_faces) for v in bm.verts}
@@ -116,6 +124,23 @@ def dress(obj, kind, axes):
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
+
+
+def _neck_weights(bm, dl, names):
+    """Le poids du cou (os neck_01 + Head) passe de l'os du cou, en bas, à celui de la tête, en haut."""
+    ids = {n: g for g, n in names.items()}
+    neck, head = ids['neck_01'], ids['Head']
+    for v in bm.verts:
+        if v.co.z <= NECK_BASE:
+            continue
+        w = v[dl]
+        total = w.get(neck, 0.0) + w.get(head, 0.0)
+        if total <= 0:
+            continue
+        k = min(1.0, (v.co.z - NECK_BASE) / (CUT_Z - NECK_BASE))
+        k = k * k * (3 - 2 * k)
+        w[neck] = total * (1 - k)
+        w[head] = total * k
 
 
 def _inflate_and_hem(bm, region):

@@ -19,6 +19,26 @@ UPPER = 0.27
 FORE = 0.225  # coude → poignet (le jeu met le milieu de la paume à 0,265 du coude)
 HAND_SCALE = 0.78
 FOOT_SCALE = 0.85
+# Cou allongé (m) : au-dessus de NECK_SPAN[1], tout monte de NECK_LIFT (tête d'origine comprise, retirée ensuite) ;
+# entre les deux hauteurs, le cou s'étire en douceur. Le cou d'origine, recalé, ne faisait que 6 cm : le menton de la
+# tête du jeu reposait sur le col. NECK_LIFT est fixé par make_body.py, par corps.
+NECK_LIFT = 0.06
+NECK_SPAN = (1.365, 1.41)
+
+# Main au repos (cuite dans la pose de repos) : doigts un peu repliés, de plus en plus vers l'auriculaire (rad, par
+# phalange), rapprochés vers le majeur (rad, à la base) et un peu épaissis en travers (les doigts d'origine, fins et
+# parallèles, laissaient des jours entre eux : une main en palette).
+FINGER_CURL = {
+    'index': (0.3, 0.45, 0.3),
+    'middle': (0.38, 0.52, 0.34),
+    'ring': (0.44, 0.58, 0.36),
+    'pinky': (0.5, 0.64, 0.4),
+}
+FINGER_ADDUCT = {'index': 0.1, 'middle': 0.0, 'ring': 0.08, 'pinky': 0.18}
+FINGER_GIRTH = 1.2
+# Pouce : rapproché de l'index (vers la paume), puis ses phalanges un peu repliées.
+THUMB_ADDUCT = 0.85
+THUMB_CURL = (0.0, 0.35, 0.4)
 
 # Épaisseurs (perpendiculaires à l'os) : hanches plus étroites (enfant), buste un peu plus large (le lissage des
 # habits l'amincit), membres un peu plus fins.
@@ -81,6 +101,7 @@ def target_transforms(fr):
         la = fr[f'lowerarm_{side}']
         rot = (la['tail'] - la['head']).normalized().rotation_difference(DOWN).to_matrix().to_4x4()
         M[f'hand_{side}'] = Matrix.Translation(wrist) @ rot @ Matrix.Scale(HAND_SCALE, 4) @ Matrix.Translation(-fr[f'hand_{side}']['head'])
+        M.update(_relaxed_fingers(fr, side, M[f'hand_{side}']))
         hip = Vector((s * HIP[0], HIP[1], HIP[2]))
         M[f'thigh_{side}'] = _driver(fr, f'thigh_{side}', hip, DOWN, (HIP[2] - KNEE_Z) / seg(f'thigh_{side}'), GIRTH['thigh'])
         knee = Vector((hip.x, 0.0, KNEE_Z))
@@ -108,6 +129,50 @@ def target_transforms(fr):
     return M
 
 
+def _about(point, rot3):
+    """Rotation rot3 autour d'un point."""
+    return Matrix.Translation(point) @ rot3.to_4x4() @ Matrix.Translation(-point)
+
+
+def _relaxed_fingers(fr, side, hand):
+    """Main au repos : transformation (repos d'origine → repos du jeu) des phalanges, à partir de celle de la main.
+    Dans le repos d'origine (bras en T), la paume regarde vers le bas (-z) : un doigt se replie vers -z."""
+    palm = Vector((0.0, 0.0, -1.0))
+    middle = fr[f'middle_01_{side}']['head']
+    out = {}
+    for finger, curls in FINGER_CURL.items():
+        chain = Matrix.Identity(4)
+        base = fr[f'{finger}_01_{side}']['head']
+        for i, curl in enumerate(curls):
+            b = fr[f'{finger}_0{i + 1}_{side}']
+            d = (b['tail'] - b['head']).normalized()
+            rot = Matrix.Rotation(curl, 3, d.cross(palm).normalized())
+            if i == 0:
+                toward = middle - base
+                toward -= d * toward.dot(d)
+                if toward.length > 1e-4 and FINGER_ADDUCT[finger]:
+                    rot = rot @ Matrix.Rotation(FINGER_ADDUCT[finger], 3, d.cross(toward).normalized())
+            chain = chain @ _about(b['head'], rot)
+            girth = _scale_in_frame(b['m'].to_3x3().normalized(), FINGER_GIRTH, 1.0)
+            out[f'{finger}_0{i + 1}_{side}'] = hand @ chain @ Matrix.Translation(b['head']) @ girth @ Matrix.Translation(-b['head'])
+        out[f'{finger}_04_leaf_{side}'] = hand @ chain
+    chain = Matrix.Identity(4)
+    index = fr[f'index_01_{side}']['head']
+    for i, curl in enumerate(THUMB_CURL):
+        b = fr[f'thumb_0{i + 1}_{side}']
+        d = (b['tail'] - b['head']).normalized()
+        if i == 0:
+            toward = index - b['head']
+            toward -= d * toward.dot(d)
+            rot = Matrix.Rotation(THUMB_ADDUCT, 3, d.cross(toward).normalized())
+        else:
+            rot = Matrix.Rotation(curl, 3, d.cross(palm).normalized())
+        chain = chain @ _about(b['head'], rot)
+        out[f'thumb_0{i + 1}_{side}'] = hand @ chain
+    out[f'thumb_04_leaf_{side}'] = hand @ chain
+    return out
+
+
 def bake_vertices(obj, M):
     """Skinning linéaire des sommets (repère monde) avec les transformations M ; renvoie les nouvelles positions."""
     me = obj.data
@@ -128,6 +193,22 @@ def bake_vertices(obj, M):
     return out
 
 
+def _smooth01(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def neck_lift(z):
+    """Montée (m) d'un point du tronc à la hauteur z (repos du jeu) : le cou s'allonge."""
+    return NECK_LIFT * _smooth01((z - NECK_SPAN[0]) / (NECK_SPAN[1] - NECK_SPAN[0]))
+
+
+def stretch_neck(pos):
+    """Allonge le cou des sommets recalés (tableau n × 3, repère monde), en place."""
+    for p in pos:
+        p[2] += neck_lift(p[2])
+
+
 def apply_rest(arm, fr, M):
     """Nouvelle position de repos des os (tête, queue, roulis) d'après M."""
     import bpy
@@ -141,6 +222,9 @@ def apply_rest(arm, fr, M):
         m = M[eb.name]
         head = m @ a['head']
         tail = m @ a['tail']
+        if eb.name in ('neck_01', 'Head'):
+            head.z += neck_lift(head.z)
+            tail.z += neck_lift(tail.z)
         z = (m.to_3x3() @ (a['m'].to_3x3() @ Vector((0, 0, 1)))).normalized()
         eb.head = inv @ head
         eb.tail = inv @ tail

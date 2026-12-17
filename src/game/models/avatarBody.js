@@ -4,7 +4,7 @@
 // Trois corps (BODY_KEYS) : enfant, femme et homme, mêmes articulations, silhouettes différentes.
 // Il remplace les membres en tubes rigides du mannequin procédural (avatarModel.js), mais l'animation ne change pas :
 // les os du GLB sont accrochés aux groupes du squelette du jeu (hanches, genoux, chevilles, torse, épaules, coudes,
-// mains), qui restent animés par avatarModel.js, avatarRig.js et avatarMotion.js (marche, vie, gestes de soin, cheval,
+// mains, tête), qui restent animés par avatarModel.js, avatarRig.js et avatarMotion.js (marche, vie, gestes de soin, cheval,
 // cinématique inverse). La tête sculptée, le visage et les coiffures restent ceux du jeu.
 // Couleurs par matière : peau (couleur unie choisie), haut, bas, chaussures.
 // Deux niveaux de détail : le corps complet de près (≈ 16 k triangles), le corps allégé (≈ 5 k) au-delà de
@@ -35,9 +35,6 @@ const SKIN_DETAIL_GAIN = 1 / 0.604;
 const CLOTH_ROUGHNESS = 0.88;
 const SHOE_ROUGHNESS = 0.5;
 const SOLE_COLOR = 0xe8e2d8;
-/** Doigts un peu repliés (rad par phalange) : une main au repos, pas une main tendue. */
-const FINGER_CURL = 0.22;
-const THUMB_CURL = 0.12;
 /** Sphère englobante large (repère du personnage) : le maillage déformé n'en sort pas, à cheval compris. */
 const BOUND_CENTER = new THREE.Vector3(0, 0.9, 0.1);
 const BOUND_RADIUS = 1.3;
@@ -59,7 +56,8 @@ function boneDrivers(a) {
     clavicle_l: a.chest,
     clavicle_r: a.chest,
     neck_01: a.torso,
-    Head: a.torso,
+    // Haut du cou (os de la tête d'origine) : il suit la tête du jeu, le cou se plie quand elle tourne ou se penche.
+    Head: a.head ?? a.torso,
   };
   ['l', 'r'].forEach((s, i) => {
     d[`thigh_${s}`] = a.legs[i];
@@ -143,15 +141,6 @@ function restMatrices(a, groups) {
   return out;
 }
 
-/** Plie un peu les doigts (os des phalanges, autour de leur axe x). */
-function relaxFingers(bones) {
-  for (const b of bones) {
-    const m = /^(index|middle|ring|pinky|thumb)_0([123])_[lr]$/.exec(b.name);
-    if (!m) continue;
-    b.rotateX(m[1] === 'thumb' ? THUMB_CURL : FINGER_CURL * (m[2] === '1' ? 0.7 : 1));
-  }
-}
-
 /**
  * Pose le corps souple sur le personnage a (buildAvatar, groupes au repos ou animés) ; renvoie false si le GLB n'est
  * pas encore chargé. bump : relief de tissu (qualité haute) ou null ; gltf : le GLB (celui du jeu par défaut).
@@ -175,7 +164,6 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(BODY_KEYS
   const rest = restMatrices(a, groups);
   // Repos de chaque os (repère du GLB = repère du personnage : +Y en haut, +Z devant), avant de les déplacer.
   const boneRest = new Map(skeleton.bones.map((b) => [b, b.matrixWorld.clone()]));
-  relaxFingers(skeleton.bones);
   const tmp = new THREE.Matrix4();
   for (const b of skeleton.bones) {
     const g = drivers[b.name];

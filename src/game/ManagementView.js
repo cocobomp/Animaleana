@@ -20,6 +20,12 @@ const BLD_ICON = { stable: '🐴', pen: '🐑', house: '🏠', lodge: '🛏️',
 const MIN_H = 16;
 const MAX_H = 150;
 const smoothstep = (x) => x * x * (3 - 2 * x);
+// Champ de vision de la vue d'en haut (°), plus serré que celui du jeu : la caméra recule d'autant (FOV_K), on voit la
+// même part de la ferme, mais la perspective écarte moins ce qui est haut. Avec 60°, les arbres de 8 m au bord de
+// l'image filaient en diagonale vers l'extérieur, tronc compris : vus d'en haut, ils semblaient couchés dans l'herbe.
+const OVERVIEW_FOV = 36;
+const GAME_FOV = 60;
+const FOV_K = Math.tan(THREE.MathUtils.degToRad(GAME_FOV / 2)) / Math.tan(THREE.MathUtils.degToRad(OVERVIEW_FOV / 2));
 
 /** Ce que l'interface pose sur la vue d'ensemble : pas d'étiquette dessous (labelBounds). */
 const LABEL_OBSTACLES = '#toasts > .toast:not(.out), #status-bar, #quest-tracker:not([hidden]), #task-list:not([hidden]), #cam-btn';
@@ -207,7 +213,7 @@ export class ManagementView {
     g.player.speed = 0;
     g.tapRing.visible = false;
     const cam = g.camera;
-    this.saved = { pos: cam.position.clone(), quat: cam.quaternion.clone() };
+    this.saved = { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov };
     this.focus.set(g.player.position.x, 0, g.player.position.z + 6);
     this.height = window.innerWidth < 640 ? 70 : 55; // sur téléphone, on voit un peu plus large
     this.trans = { t: 0, dur: 0.9, from: cam.position.clone(), fromQ: cam.quaternion.clone(), out: false };
@@ -239,6 +245,8 @@ export class ManagementView {
   /** Fin de la vue : le joueur reprend la main, la caméra est revenue à sa place. */
   finish() {
     this.construct.close();
+    // (le champ de vision du jeu revient, aussi quand la vue est quittée d'un coup : stop)
+    if (this.saved) this.setFov(this.saved.fov ?? GAME_FOV);
     this.active = false;
     this.leaving = false;
     this.trans = null;
@@ -259,6 +267,14 @@ export class ManagementView {
       this.game.camera.quaternion.copy(this.saved.quat);
     }
     this.finish();
+  }
+
+  /** Champ de vision de la caméra du jeu (°), seulement s'il change. */
+  setFov(fov) {
+    const cam = this.game.camera;
+    if (Math.abs(cam.fov - fov) < 1e-3) return;
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
   }
 
   zoomBy(f) {
@@ -282,7 +298,8 @@ export class ManagementView {
     const back = this.construct.active ? 0.16 : 0.5;
     this.lookAt = this.lookAt ?? new THREE.Vector3();
     this.lookAt.set(this.focus.x, y, this.focus.z);
-    this.dummy.position.set(this.focus.x, y + this.height, this.focus.z + this.height * back);
+    const d = this.height * FOV_K;
+    this.dummy.position.set(this.focus.x, y + d, this.focus.z + d * back);
     this.dummy.lookAt(this.lookAt);
     this.wanted = this.wanted ?? { pos: this.dummy.position, quat: this.dummy.quaternion };
     return this.wanted;
@@ -320,6 +337,8 @@ export class ManagementView {
       const to = tr.out ? { pos: this.saved.pos, quat: this.saved.quat } : this.desired();
       cam.position.lerpVectors(tr.from, to.pos, e);
       cam.quaternion.slerpQuaternions(tr.fromQ, to.quat, e);
+      const fov0 = this.saved.fov ?? GAME_FOV;
+      this.setFov(tr.out ? OVERVIEW_FOV + (fov0 - OVERVIEW_FOV) * e : fov0 + (OVERVIEW_FOV - fov0) * e);
       if (tr.t >= 1) {
         this.trans = null;
         if (tr.out) {
@@ -329,6 +348,7 @@ export class ManagementView {
       }
     } else {
       const d = this.desired();
+      this.setFov(OVERVIEW_FOV);
       cam.position.lerp(d.pos, Math.min(1, dt * 10));
       cam.quaternion.slerp(d.quat, Math.min(1, dt * 10));
     }

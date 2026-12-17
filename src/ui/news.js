@@ -8,8 +8,13 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval11';
+export const NEWS_ID = 'cheval12';
 export const NEWS = [
+  { icon: '🧒', key: 'people', since: 12 }, // corps des enfants, femmes et hommes
+  { icon: '❄️', key: 'snow', since: 12 }, // neige qui suit la météo, herbe d'hiver, ciel nuageux
+  { icon: '🏡', key: 'yard', since: 12 }, // chemins, herbe, arbres, ardoise, niche, clapier, sable
+  { icon: '🐴', key: 'horseLook', since: 12 }, // cils, sabots, yeux, robe mate, nœuds et boue du pansage
+  { icon: '🐰', key: 'petsLook', since: 12 }, // chiens, chats, lapins, vaches, moutons, chèvres
   { icon: '🐔', key: 'hens', since: 11 }, // 🐔 le poulailler et ses œufs
   { icon: '🐴', key: 'lead', since: 11 }, // licol, pré, poneys miniatures, amazone
   { icon: '🧑‍🏫', key: 'lessons', since: 11 }, // cours d'équitation, 🎥 vues à cheval

@@ -47,15 +47,15 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
+    const v12 = ['people', 'snow', 'yard', 'horseLook', 'petsLook'];
     const v11 = ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell'];
-    const v10 = ['money'];
-    expect(news.NEWS_ID).toBe('cheval11');
-    expect(keys('cheval10')).toEqual(v11);
-    expect(keys('cheval9')).toEqual([...v11, ...v10]);
+    expect(news.NEWS_ID).toBe('cheval12');
+    expect(keys('cheval11')).toEqual(v12);
+    expect(keys('cheval10')).toEqual([...v12, ...v11]);
     // (plus ancienne, ou jamais vue : au plus les deux dernières listes, pas un mur de texte)
-    expect(keys('cheval8')).toEqual([...v11, ...v10]);
-    expect(keys('cheval2')).toEqual([...v11, ...v10]);
-    expect(keys(undefined)).toEqual([...v11, ...v10]);
+    expect(keys('cheval9')).toEqual([...v12, ...v11]);
+    expect(keys('cheval2')).toEqual([...v12, ...v11]);
+    expect(keys(undefined)).toEqual([...v12, ...v11]);
     expect(keys(news.NEWS_ID)).toEqual([]);
   });
 
@@ -71,7 +71,7 @@ describe('quoi de neuf', () => {
     setLang('fr');
   });
 
-  it('une partie restée à « cheval9 » : la fenêtre s\'ouvre une fois, avec les huit nouveautés', () => {
+  it('une partie restée à « cheval10 » : la fenêtre s\'ouvre une fois, avec les douze nouveautés', () => {
     // (un tout petit DOM pour h() : src/ui/dom.js)
     class El {
       constructor(tag) { Object.assign(this, { tag, children: [], style: {}, className: '' }); }
@@ -83,19 +83,19 @@ describe('quoi de neuf', () => {
     Object.assign(globalThis.document, { createElement: (tag) => new El(tag), createTextNode: (data) => ({ data }) });
     const find = (els, cls) => els.flat(Infinity).map((e) => (e?.className === cls ? e : e?.children && find(e.children, cls))).find(Boolean);
     const shown = [];
-    const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval9' } }, showModal: (c) => shown.push(c), hideModal() {} };
+    const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval10' } }, showModal: (c) => shown.push(c), hideModal() {} };
     expect(news.maybeShowNews(ui)).toBe(true);
     expect(shown).toHaveLength(1);
-    expect(find(shown[0], 'news-list').children).toHaveLength(8); // (les 7 de « cheval11 » et celle de « cheval10 »)
+    expect(find(shown[0], 'news-list').children).toHaveLength(12); // (les 5 de « cheval12 » et les 7 de « cheval11 »)
     expect(ui.game.profile.newsSeen).toBe(news.NEWS_ID);
     expect(news.maybeShowNews(ui)).toBe(false);
   });
 
-  it('🐔 les nouveautés de « cheval11 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » et « cheval12 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell']) {
+      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

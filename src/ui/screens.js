@@ -225,6 +225,7 @@ let preview = null;
 // lui-même : on le voyait surtout de profil ou de dos.)
 const PREVIEW_YAW = 0.32;
 const PREVIEW_FOV = 30;
+const PREVIEW_GROUND_LIGHT = 0xeadfd2;
 // Ce qui doit tenir en entier (m) : du dessous des pieds au haut de la coiffure, et la largeur.
 const PREVIEW_BOTTOM = -0.02;
 const PREVIEW_H = 1.88;
@@ -240,13 +241,15 @@ function getPreview() {
   applyToneMapping(renderer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(PREVIEW_FOV, 1, 0.1, 50);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 1.6));
+  // Lumière du dessous claire et chaude : avec un sol brun foncé, le dessous de la mâchoire (la grosse tête de
+  // l'enfant) virait au brun, comme une ombre de barbe.
+  scene.add(new THREE.HemisphereLight(0xffffff, PREVIEW_GROUND_LIGHT, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   sun.position.set(2, 4, 3);
   scene.add(sun);
   // Petite lumière de face, douce : le visage n'est jamais dans l'ombre.
-  const fill = new THREE.DirectionalLight(0xfff4ea, 0.5);
-  fill.position.set(-1, 1.6, 4);
+  const fill = new THREE.DirectionalLight(0xfff4ea, 0.8);
+  fill.position.set(-0.8, 0.4, 4);
   scene.add(fill);
   const holder = new THREE.Group();
   scene.add(holder);

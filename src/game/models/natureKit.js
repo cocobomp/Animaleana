@@ -10,6 +10,7 @@ import { getModel } from '../assets.js';
 import { addWind, FOLIAGE, tintHSL } from './nature.js';
 import { noise3 } from './shapes.js';
 import { snowCap } from './snowCap.js';
+import { bareForest } from './bareTree.js';
 
 const KIT = 'nature';
 const VARIANTS = {
@@ -34,9 +35,11 @@ const LOD_FROM = 62;
 // Couleurs d'automne en plus de celle du lieu (un arbre sur deux) : roux, doré, rouge, encore vert.
 const AUTUMN = [0xd2742a, 0xe0a531, 0xb8432a, 0x9aa23e, 0xc95f26];
 const SNOW = new THREE.Color(0xf2f5f8);
-// Écorce des arbres nus de l'hiver : part de sa couleur gardée (le reste : sa luminosité, en gris un peu chaud).
-const BARE_BARK_SAT = 0.35;
 const LEAF = /^(Leaves|Leaf_)/;
+// Feuillage au loin : les niveaux réduits de l'image des feuilles moyennent leur transparence, et le seuil (alphaTest)
+// mange alors les cartes : une couronne lointaine fond jusqu'au tronc nu (un bâton vu d'en haut). L'alpha est
+// remonté de cette part par niveau réduit : la couronne garde sa masse à toute distance.
+const ALPHA_MIP_BOOST = 0.35;
 
 const cache = new Map();
 
@@ -190,7 +193,27 @@ function foliageMaterial(src, key, { wind = 0.1, h = 6 } = {}) {
     m.alphaToCoverage = true; // (bords des feuilles adoucis par l'anticrénelage)
     keepFrameAlpha(m);
   }
-  return addWind(m, high ? wind : 0, h, `kit-${key}`, true);
+  addWind(m, high ? wind : 0, h, `kit-${key}`, true);
+  keepCrownAtDistance(m);
+  return m;
+}
+
+/** Remonte l'alpha du feuillage selon le niveau réduit lu (ALPHA_MIP_BOOST), après le vent et l'éclairage des cartes. */
+function keepCrownAtDistance(m) {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    before.call(m, sh, renderer);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#ifdef USE_MAP
+{
+  vec2 mipUv = vMapUv * vec2(textureSize(map, 0));
+  vec2 mdx = dFdx(mipUv);
+  vec2 mdy = dFdy(mipUv);
+  float mip = max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy))));
+  diffuseColor.a *= 1.0 + mip * ${ALPHA_MIP_BOOST.toFixed(2)};
+}
+#endif
+#include <alphatest_fragment>`);
+  };
 }
 
 /** Matière opaque (écorce, rocher, fleur) avec son relief en qualité haute. */
@@ -203,15 +226,6 @@ function solidMaterial(src, extra = {}) {
     name: src.name,
     ...extra,
   });
-}
-
-/** L'écorce d'un arbre nu, ternie (bois gris-brun) : l'écorce photographiée est rousse, et une ramure rousse vue d'en haut ressemble à du corail. */
-function bareBark(mat) {
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.06, 1.0, 0.92), diffuseColor.rgb, ${BARE_BARK_SAT.toFixed(2)});`);
-  };
-  mat.customProgramCacheKey = () => 'kit-bare-bark';
 }
 
 /** Une instance par spot : matrice (position, lacet, échelle avec un peu d'étirement) et couleur. */
@@ -251,12 +265,9 @@ function instancesOf(key, spots, { tint, capped, wind, kind, shadow = true }) {
   const g = new THREE.Group();
   if (!model || !spots.length) return g;
   for (const part of model.parts) {
-    if (part.leaf && LEAF.test(part.src.name) && !tint) continue; // (arbre sans feuilles : l'hiver)
     let mat;
     if (part.leaf && LEAF.test(part.src.name)) mat = foliageMaterial(part.src, kind, { wind, h: model.height });
     else mat = solidMaterial(part.src, { vertexColors: !!part.geo.attributes.color, side: part.leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: part.leaf ? 0.5 : 0 });
-    // (arbre nu : l'écorce photographiée est rousse ; vue d'en haut, une ramure rousse ressemble à du corail : bois gris)
-    if (!tint && !part.leaf) bareBark(mat);
     if (capped) snowCap(mat, { threshold: part.leaf ? 0.35 : 0.45 });
     const im = new THREE.InstancedMesh(part.geo, mat, spots.length);
     placeInstances(im, spots, part.leaf && LEAF.test(part.src.name) ? tint : null);
@@ -278,7 +289,10 @@ export function kitForest(type, spots, season, white, capped = white, { lodFrom 
   const all = VARIANTS[type === 'pine' ? 'pine' : 'deciduous'];
   const keys = variants > 0 ? (LIGHTEST[type === 'pine' ? 'pine' : 'deciduous'] ?? all).slice(0, variants) : all;
   const base = (FOLIAGE[type] ?? FOLIAGE.deciduous)[season];
-  const tint = base === null || base === undefined ? null : foliageTint(base, season, white);
+  // (feuillus nus de l'hiver : une vraie ramure, bareTree.js ; les chênes du kit sans feuilles ne gardent que trois
+  // grosses branches, des bâtons morts vus d'en haut)
+  if (base === null || base === undefined) return bareForest(spots, capped);
+  const tint = foliageTint(base, season, white);
   keys.forEach((key, k) => {
     const mine = spots.filter((_, i) => i % keys.length === k);
     const near = mine.filter((p) => Math.hypot(p.x, p.z) < lodFrom);

@@ -1,0 +1,194 @@
+// Arbres nus de l'hiver (feuillus) : une vraie ramure, faite par le code. Un tronc droit qui se partage en charpentières
+// montant en coupe, puis en branches et en rameaux de plus en plus fins, tous tournés vers le ciel : de près, une
+// silhouette branchue gris-brun ; vue d'en haut, une couronne ronde et fine (pas un bâton couché). Trois formes,
+// posées en instances ; au loin et sur téléphone, les rameaux les plus fins sont retirés. La neige tient sur le dessus
+// des branches (snowCap.js).
+
+import * as THREE from 'three';
+import { mulberry32 } from '../../sim/rng.js';
+import { gfx } from '../gfx.js';
+import { snowCap } from './snowCap.js';
+
+// Hauteur (m) d'un arbre à l'échelle 1 du spot, comme les chênes du kit (natureKit.js HEIGHT).
+const TREE_HEIGHT = 8;
+// Niveaux de ramification : tronc (0), charpentières (1), branches (2), rameaux (3), brindilles (4).
+const LEVELS = { near: 4, far: 3, low: 3 };
+// Côtés des tubes par niveau (les brindilles : un prisme à trois faces) et tronçons le long de chaque branche.
+const SIDES = [7, 5, 4, 3, 3];
+const SEGMENTS = [4, 4, 3, 2, 2];
+// Branches filles par niveau, et rayon le plus fin (m) : en dessous, un rameau scintille de loin.
+const CHILDREN = [4, 3, 4, 5];
+const MIN_RADIUS = 0.02;
+// Longueur d'une fille par rapport à sa mère, par niveau de la mère (les brindilles : courtes).
+const TWIG_LENGTH = [0, 0.55, 0.5, 0.4];
+// Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net.
+const TIP_RADIUS = 0.15;
+// Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
+const BARK_BASE = new THREE.Color(0x6f6158);
+const BARK_TIP = new THREE.Color(0xa3978c);
+// Graines des trois formes.
+const SEEDS = [11, 29, 47];
+// Arbres au-delà de FAR_FROM (m) du centre de la ferme : version sans brindilles, sans ombre portée.
+const FAR_FROM = 62;
+
+const cache = new Map();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Tube effilé le long de points (rayons r), ajouté aux tableaux de out (couleur : t de 0 au pied à 1 au bout). */
+function tube(out, points, radii, sides, shade) {
+  const base = out.pos.length / 3;
+  const n = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const ref = new THREE.Vector3();
+  const c = new THREE.Color();
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    dir.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
+    ref.copy(Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP);
+    n.crossVectors(dir, ref).normalize();
+    b.crossVectors(dir, n).normalize();
+    c.copy(BARK_BASE).lerp(BARK_TIP, Math.min(1, shade[i]));
+    for (let s = 0; s < sides; s++) {
+      const a = (s / sides) * Math.PI * 2;
+      const nx = Math.cos(a) * n.x + Math.sin(a) * b.x;
+      const ny = Math.cos(a) * n.y + Math.sin(a) * b.y;
+      const nz = Math.cos(a) * n.z + Math.sin(a) * b.z;
+      out.pos.push(p.x + nx * radii[i], p.y + ny * radii[i], p.z + nz * radii[i]);
+      out.nor.push(nx, ny, nz);
+      out.col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let i = 0; i < points.length - 1; i++) {
+    for (let s = 0; s < sides; s++) {
+      const a = base + i * sides + s;
+      const bb = base + i * sides + ((s + 1) % sides);
+      out.idx.push(a, a + sides, bb, bb, a + sides, bb + sides);
+    }
+  }
+}
+
+/** Direction fille : la mère penchée de angle (rad) vers l'azimut az, puis redressée vers le ciel (rise). */
+function childDir(parent, angle, az, rise) {
+  const side = new THREE.Vector3().crossVectors(parent, Math.abs(parent.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : UP).normalize();
+  side.applyAxisAngle(parent, az);
+  const d = parent.clone().applyAxisAngle(side, angle);
+  return d.lerp(UP, rise).normalize();
+}
+
+/** Une branche (et ses filles) : start, dir, length, radius, level. */
+function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) {
+  const segs = SEGMENTS[level];
+  const points = [start.clone()];
+  const radii = [radius];
+  const shade = [age];
+  const d = dir.clone();
+  const p = start.clone();
+  const tip = level === 0 ? 0.55 : 0.35;
+  for (let i = 1; i <= segs; i++) {
+    // (un peu de tortuosité, et les branches basses qui s'arquent avant de remonter)
+    d.x += (rng() - 0.5) * 0.28;
+    d.z += (rng() - 0.5) * 0.28;
+    d.y += level ? 0.08 : 0.05;
+    d.normalize();
+    p.addScaledVector(d, length / segs);
+    points.push(p.clone());
+    // (le dernier anneau, plus fin que tout : la branche finit en pointe)
+    radii.push(i === segs ? radius * TIP_RADIUS : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
+    shade.push(age + (i / segs) * 0.22);
+  }
+  tube(out, points, radii, SIDES[level], shade);
+  if (level >= maxLevel) return;
+  const count = CHILDREN[level] + (rng() < 0.4 ? 1 : 0);
+  const az0 = rng() * Math.PI * 2;
+  for (let k = 0; k < count; k++) {
+    // (tronc : la fourche en haut du fût ; ailleurs, les filles réparties sur la moitié haute de la mère)
+    const t = level === 0 ? 0.62 + 0.38 * (k / count) : 0.35 + 0.65 * ((k + rng() * 0.6) / count);
+    const at = Math.min(segs, t * segs);
+    const i0 = Math.floor(at);
+    const i1 = Math.min(segs, i0 + 1);
+    const from = points[i0].clone().lerp(points[i1], at - i0);
+    const r = radii[i0] + (radii[i1] - radii[i0]) * (at - i0);
+    const parentDir = points[i1].clone().sub(points[Math.max(0, i1 - 1)]).normalize();
+    const angle = level === 0 ? 0.5 + rng() * 0.35 : 0.45 + rng() * 0.5;
+    const az = az0 + k * 2.4 + (rng() - 0.5) * 0.6;
+    branch(out, rng, maxLevel, {
+      start: from,
+      dir: childDir(parentDir, angle, az, level === 0 ? 0.12 : 0.22),
+      length: length * (level === 0 ? 0.62 + rng() * 0.18 : TWIG_LENGTH[level] + rng() * 0.2) * (1.15 - t * 0.35),
+      radius: Math.max(MIN_RADIUS, r * (level === 0 ? 0.62 : 0.6)),
+      level: level + 1,
+      age: Math.min(1, age + 0.25),
+    });
+  }
+}
+
+/** Géométrie d'une forme (variant 0 à 2) avec maxLevel niveaux, posée sur y = 0, TREE_HEIGHT m de haut. */
+export function bareTreeGeometry(variant, maxLevel) {
+  const key = `${variant}-${maxLevel}`;
+  if (cache.has(key)) return cache.get(key);
+  const rng = mulberry32(SEEDS[variant % SEEDS.length]);
+  const out = { pos: [], nor: [], col: [], idx: [] };
+  branch(out, rng, maxLevel, {
+    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.26, level: 0, age: 0,
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3));
+  // (couleurs données en sRGB : passées en linéaire, comme une couleur de matière)
+  const col = new Float32Array(out.col.length);
+  const c = new THREE.Color();
+  for (let i = 0; i < col.length; i += 3) {
+    c.setRGB(out.col[i], out.col[i + 1], out.col[i + 2], THREE.SRGBColorSpace);
+    col.set([c.r, c.g, c.b], i);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(out.idx);
+  geo.computeBoundingBox();
+  const s = TREE_HEIGHT / (geo.boundingBox.max.y - geo.boundingBox.min.y);
+  geo.scale(s, s, s);
+  geo.computeBoundingSphere();
+  cache.set(key, geo);
+  return geo;
+}
+
+/** Matière de l'écorce nue (couleurs des sommets), avec la neige sur le dessus des branches si capped. */
+function barkMaterial(capped) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  if (capped) snowCap(m, { threshold: 0.3 });
+  return m;
+}
+
+/** Instances d'une géométrie pour des spots (lacet, échelle, un arbre sur deux un peu plus élancé). */
+function instances(geo, mat, spots, shadow) {
+  const im = new THREE.InstancedMesh(geo, mat, spots.length);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  spots.forEach((p, i) => {
+    q.setFromAxisAngle(UP, p.r);
+    const slim = 0.88 + ((p.r * 13) % 0.24);
+    m4.compose(pos.set(p.x, p.y - 0.05, p.z), q, scale.set(p.s * slim, p.s, p.s * slim));
+    im.setMatrixAt(i, m4);
+  });
+  im.castShadow = shadow;
+  im.receiveShadow = true;
+  return im;
+}
+
+/** Feuillus nus de l'hiver : spots { x, y, z, s, r } ; capped : la neige peut tenir sur les branches. */
+export function bareForest(spots, capped) {
+  const g = new THREE.Group();
+  if (!spots.length) return g;
+  const high = gfx.quality === 'high';
+  const mat = barkMaterial(capped);
+  SEEDS.forEach((_, v) => {
+    const mine = spots.filter((_, i) => i % SEEDS.length === v);
+    const near = mine.filter((p) => Math.hypot(p.x, p.z) < FAR_FROM);
+    const far = mine.filter((p) => Math.hypot(p.x, p.z) >= FAR_FROM);
+    if (near.length) g.add(instances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
+    if (far.length) g.add(instances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
+  });
+  return g;
+}

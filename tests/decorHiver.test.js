@@ -76,16 +76,26 @@ describe("l'herbe de l'hiver", () => {
 });
 
 describe('les ardoises', () => {
-  it('gris de schiste (pas bleu nuit), rangs décalés au hasard', () => {
+  it('gris-bleu d\'ardoise naturelle (pas bleu nuit, pas brun), rangs décalés au hasard', () => {
     const m = facadeMaterial('slate', 0x3e4a52);
     const c = m.color.getHSL({}, THREE.SRGBColorSpace);
     expect(c.s).toBeLessThan(0.1);
+    expect(c.h).toBeGreaterThan(0.5);
+    expect(c.h).toBeLessThan(0.7);
     expect(c.l).toBeGreaterThanOrEqual(0.35);
     expect(compile(m).fragmentShader).toContain('fRow');
   });
 
   it('les autres matières ne sont pas décalées par rangs', () => {
     expect(compile(facadeMaterial('tiles', 0xaa5533)).fragmentShader).not.toContain('fRow');
+  });
+
+  it('les tuiles : une seule terre cuite patinée, moins vive qu\'une tuile neuve', () => {
+    const vivid = facadeMaterial('tiles', 0xb4553a).color.getHSL({}, THREE.SRGBColorSpace);
+    const dark = facadeMaterial('tiles', 0x9a4a32).color.getHSL({}, THREE.SRGBColorSpace);
+    expect(vivid.s).toBeLessThanOrEqual(0.361);
+    expect(Math.abs(vivid.l - dark.l)).toBeLessThan(0.06);
+    expect(compile(facadeMaterial('tiles', 0xb4553a)).fragmentShader).toContain('fMoss');
   });
 });
 

@@ -282,7 +282,10 @@ button.sv-card:hover { border-color: var(--primary); }
 
 .avatar-editor { max-width: 760px; }
 .avatar-layout { display: grid; grid-template-columns: minmax(180px, 1fr) 1.4fr; gap: 16px; }
-.avatar-preview { position: relative; background: radial-gradient(circle at 50% 40%, #fff, #e6efe6); border-radius: 18px; min-height: 320px; overflow: hidden; }
+/* L'aperçu garde une hauteur qui tient dans l'écran et reste en vue quand on fait défiler les choix (il s'étirait
+   à la hauteur de la colonne des options : le personnage, cadré dans ce long rectangle, avait les pieds sous le
+   bas de l'écran et le crâne collé au bord du haut). */
+.avatar-preview { position: sticky; top: 12px; align-self: start; height: min(560px, calc(100vh - 140px)); background: radial-gradient(circle at 50% 40%, #fff, #e6efe6); border-radius: 18px; min-height: 320px; overflow: hidden; }
 .avatar-preview canvas { display: block; width: 100%; height: 100%; }
 /* « Fais-le tourner du doigt » : discret, en bas de l'aperçu, ne gêne pas le glisser. */
 .avatar-spin { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 0.8rem; color: var(--muted); pointer-events: none; opacity: 0.85; }
@@ -291,7 +294,7 @@ button.sv-card:hover { border-color: var(--primary); }
 .swatch-btn.selected { box-shadow: 0 0 0 3px var(--primary); }
 @media (max-width: 600px) {
   .avatar-layout { grid-template-columns: 1fr; }
-  .avatar-preview { min-height: 280px; height: 280px; }
+  .avatar-preview { position: relative; top: auto; min-height: 280px; height: 280px; }
 }
 
 /* ---------- HUD */

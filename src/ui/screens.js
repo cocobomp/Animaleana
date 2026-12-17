@@ -223,15 +223,16 @@ let preview = null;
 // lumière), avec un très léger balancement. On le fait tourner du doigt (ou à la souris) pour voir
 // la coiffure de dos ; lâché, il revient doucement de face. (Avant, il tournait sans arrêt sur
 // lui-même : on le voyait surtout de profil ou de dos.)
-const PREVIEW_YAW = 0.32;
+const PREVIEW_YAW = 0.48;
 const PREVIEW_FOV = 30;
 const PREVIEW_GROUND_LIGHT = 0xeadfd2;
-// Ce qui doit tenir en entier (m) : du dessous des pieds au haut de la coiffure, et la largeur.
+// Ce qui doit tenir en entier (m) : du dessous des pieds au haut de la coiffure (les boucles, les plus hautes,
+// montent à 1,87 m avec le corps souple), et la largeur.
 const PREVIEW_BOTTOM = -0.02;
-const PREVIEW_H = 1.88;
+const PREVIEW_H = 1.92;
 const PREVIEW_W = 0.82;
-// Marges (px) : en bas, la place de l'indication « Fais-le tourner du doigt ».
-const PREVIEW_PAD_TOP = 8;
+// Marges (px) : en haut, un peu d'air au-dessus du crâne ; en bas, la place de l'indication « Fais-le tourner du doigt ».
+const PREVIEW_PAD_TOP = 22;
 const PREVIEW_PAD_BOTTOM = 30;
 
 function getPreview() {

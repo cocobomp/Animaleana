@@ -92,4 +92,33 @@ describe('vue construction : étiquettes qui s\'évitent', () => {
     expect(overlapAt(placed, 1, 100, 150, 80, 44)).toBeNull();
     expect(overlapAt(placed, 1, 200, 100, 80, 44)).toBeNull(); // à côté
   });
+
+  it('ni sous la bulle d\'aide ni sous la barre du bas : elles se poussent à côté ou au-dessus', () => {
+    // (« Animalerie » sous la bulle d'aide, « Caramel » coupé par la barre du bas, ordinateur 1280 × 720)
+    const bubble = { x: 640, top: 90, w: 560, h: 70 };
+    const cand = [
+      { name: 'Animalerie', x: 700, top: 110, w: 130, h: 44 },
+      { name: 'Caramel', x: 520, top: 650, w: 110, h: 36 },
+      { name: 'Paddock', x: 640, top: 360, w: 110, h: 44 },
+    ];
+    layoutLabels(cand, cand.length, 1280, 720, 60, [], { obstacles: [bubble], bottom: 640 });
+    const ani = cand.find((c) => c.name === 'Animalerie');
+    const car = cand.find((c) => c.name === 'Caramel');
+    expect(ani.hidden).toBe(false);
+    expect(overlaps({ x: ani.x, top: ani.y, w: ani.w, h: ani.h }, bubble)).toBe(false);
+    expect(car.hidden).toBe(false);
+    expect(car.y + car.h).toBeLessThanOrEqual(640);
+  });
+
+  it('deux étiquettes côte à côte gardent un vrai écart (« Mimi » et « Niche »)', () => {
+    const cand = [
+      { name: 'Niche', x: 400, top: 300, w: 100, h: 44 },
+      { name: 'Mimi', x: 480, top: 302, w: 70, h: 36 },
+    ];
+    layoutLabels(cand, 2, 1280, 720, 60);
+    const [a, b] = cand;
+    const gapX = Math.abs(a.x - b.x) - (a.w + b.w) / 2;
+    const gapY = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+    expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(6);
+  });
 });

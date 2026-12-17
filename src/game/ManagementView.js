@@ -21,8 +21,16 @@ const MIN_H = 16;
 const MAX_H = 150;
 const smoothstep = (x) => x * x * (3 - 2 * x);
 
-/** Écart minimum entre deux étiquettes (px). */
-const LABEL_GAP = 4;
+/** Ce que l'interface pose sur la vue d'ensemble : pas d'étiquette dessous (labelBounds). */
+const LABEL_OBSTACLES = '#toasts > .toast:not(.out), #status-bar, #quest-tracker:not([hidden]), #task-list:not([hidden]), #cam-btn';
+
+/** Écart minimum entre deux étiquettes (px) : à 4 px, « Mimi » et « Niche » semblaient collées. */
+const LABEL_GAP = 6;
+/** Décalages essayés de côté (en largeurs d'étiquette) quand la place voulue est prise, et en hauteur (demi-étiquettes). */
+const SPOT_DX = [0, -0.6, 0.6, -1.15, 1.15];
+const SPOT_DY = 8;
+/** Un pas de côté coûte un peu plus qu'un pas en hauteur : l'étiquette reste au-dessus de ce qu'elle nomme. */
+const SIDE_COST = 1.3;
 
 /**
  * L'étiquette déjà posée (parmi les n premières) que celle-ci (centre x, haut top ; largeur w, hauteur hh)
@@ -60,15 +68,45 @@ export function freeTop(placed, n, x, top, w, hh, minTop) {
 }
 
 /**
+ * La place libre la plus proche de (x, top) pour une étiquette w × hh, entre minTop et bottom (haut et bas permis), dans
+ * un écran de largeur W : au-dessus ou en dessous de ce qui gêne, ou un peu de côté. Écrit spot.x, spot.y ; renvoie
+ * false s'il n'y en a pas.
+ */
+export function freeSpot(placed, n, { x, top, w, hh, minTop, bottom, W }, spot) {
+  const step = (hh + LABEL_GAP) / 2;
+  let best = Infinity;
+  for (const kx of SPOT_DX) {
+    const cx = Math.min(Math.max(x + kx * w, w / 2 + 4), Math.max(w / 2 + 4, W - w / 2 - 4));
+    const side = Math.abs(cx - x) * SIDE_COST;
+    if (side >= best) continue;
+    for (let k = 0; k <= SPOT_DY * 2; k++) {
+      const y = top + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * step;
+      const cost = side + Math.abs(y - top);
+      if (cost >= best || y < minTop || y + hh > bottom) continue;
+      if (overlapAt(placed, n, cx, y, w, hh)) continue;
+      best = cost;
+      spot.x = cx;
+      spot.y = y;
+    }
+  }
+  return best < Infinity;
+}
+
+const _spot = { x: 0, y: 0 };
+const _ask = { x: 0, top: 0, w: 0, hh: 0, minTop: 0, bottom: 0, W: 0 };
+
+/**
  * Pose les m premières étiquettes de cand ({ x, top, w, h } : centre x et haut voulus, en px) dans un écran de
- * W × H, sous la barre du haut (minTop), sans chevauchement. Écrit c.y (haut posé) ou c.hidden. Le centre de
+ * W × H, sous la barre du haut (minTop), sans chevauchement. Écrit c.x, c.y (place posée) ou c.hidden. Le centre de
  * l'écran d'abord : ce que la caméra regarde (le paddock que montre le tutoriel) garde sa place, ce qui est au
  * bord se pousse (posées dans l'ordre de la liste, les dernières descendaient en cascade : en paysage sur
- * téléphone, « Paddock » sortait de l'écran et « Niche » prenait sa place sous la flèche du tutoriel). Une
- * étiquette tout en bas part du bas de l'écran (au lieu d'être coupée) ; sans place dans l'écran, elle est cachée
- * plutôt que poussée dehors. placed : cases réutilisées (renvoie leur nombre). Trie cand sur place.
+ * téléphone, « Paddock » sortait de l'écran et « Niche » prenait sa place sous la flèche du tutoriel). Une étiquette
+ * prise se décale au plus près, en hauteur ou de côté (freeSpot) ; sans place dans l'écran, elle est cachée plutôt
+ * que poussée dehors. opts.obstacles : ce que l'interface pose sur la vue ({ x, top, w, h } : la bulle d'aide, les
+ * panneaux) — aucune étiquette dessous ; opts.bottom : le bas permis (le haut de la barre du bas, où « Caramel »
+ * était coupé). placed : cases réutilisées (renvoie leur nombre). Trie cand sur place.
  */
-export function layoutLabels(cand, m, W, H, minTop, placed = []) {
+export function layoutLabels(cand, m, W, H, minTop, placed = [], { obstacles = [], bottom = H - 2 } = {}) {
   for (let i = 0; i < m; i++) cand[i].d = Math.hypot(cand[i].x - W / 2, cand[i].top + cand[i].h / 2 - H / 2);
   // (tri par insertion : une trentaine d'étiquettes au plus, et pas de nouvel objet à chaque image)
   for (let i = 1; i < m; i++) {
@@ -81,18 +119,30 @@ export function layoutLabels(cand, m, W, H, minTop, placed = []) {
     cand[j + 1] = c;
   }
   let n = 0;
+  const put = (x, top, w, h) => {
+    const slot = placed[n] ?? (placed[n] = { x: 0, top: 0, w: 0, h: 0 });
+    slot.x = x;
+    slot.top = top;
+    slot.w = w;
+    slot.h = h;
+    n++;
+  };
+  for (const o of obstacles) put(o.x, o.top, o.w, o.h);
+  const low = Math.min(bottom, H - 2);
   for (let i = 0; i < m; i++) {
     const c = cand[i];
-    const y = freeTop(placed, n, c.x, Math.min(c.top, H - c.h - LABEL_GAP), c.w, c.h, minTop);
-    c.hidden = y + c.h > H - 2;
+    _ask.x = c.x;
+    _ask.top = Math.min(c.top, low - c.h);
+    _ask.w = c.w;
+    _ask.hh = c.h;
+    _ask.minTop = minTop;
+    _ask.bottom = low;
+    _ask.W = W;
+    c.hidden = !freeSpot(placed, n, _ask, _spot);
     if (c.hidden) continue;
-    c.y = y;
-    const slot = placed[n] ?? (placed[n] = { x: 0, top: 0, w: 0, h: 0 });
-    slot.x = c.x;
-    slot.top = y;
-    slot.w = c.w;
-    slot.h = c.h;
-    n++;
+    c.x = _spot.x;
+    c.y = _spot.y;
+    put(c.x, c.y, c.w, c.h);
   }
   return n;
 }
@@ -498,6 +548,27 @@ export class ManagementView {
     }
   }
 
+  /**
+   * Ce que l'interface pose sur la vue, où ne pas mettre d'étiquette : la bulle d'aide et les messages, le panneau du
+   * joueur, la carte de la quête, le bouton de la caméra ; et le haut de la barre du bas. Relu deux fois par seconde
+   * (une bulle arrive, part) : pas de mesure de la page à chaque image.
+   */
+  labelBounds(H) {
+    const now = performance.now();
+    const B = this.bounds ?? (this.bounds = { at: -1e9, obstacles: [], bottom: H - 2 });
+    if (now - B.at < 500) return B;
+    B.at = now;
+    B.obstacles.length = 0;
+    B.bottom = H - 2;
+    const bar = this.bar?.getBoundingClientRect();
+    if (bar && bar.height > 0) B.bottom = Math.min(B.bottom, bar.top - 4);
+    for (const el of document.querySelectorAll(LABEL_OBSTACLES)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) B.obstacles.push({ x: (r.left + r.right) / 2, top: r.top, w: r.width, h: r.height });
+    }
+    return B;
+  }
+
   /** Place les étiquettes à l'écran (chaque image). */
   placeLabels() {
     const W = window.innerWidth;
@@ -537,7 +608,7 @@ export class ManagementView {
     }
     // Une étiquette déjà posée là : on monte juste au-dessus d'elle (sous la barre du haut : on descend à la place),
     // le centre de l'écran d'abord (layoutLabels).
-    layoutLabels(cand, m, W, H, minTop, placed);
+    layoutLabels(cand, m, W, H, minTop, placed, this.labelBounds(H));
     const op = dim ? '0.45' : '1';
     for (let i = 0; i < m; i++) {
       const { el, x, y, w, hidden } = cand[i];

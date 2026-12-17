@@ -47,7 +47,7 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const v12 = ['people', 'snow', 'yard', 'horseLook', 'petsLook'];
+    const v12 = ['people', 'snow', 'yard', 'careView', 'horseLook', 'petsLook'];
     const v11 = ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell'];
     expect(news.NEWS_ID).toBe('cheval12');
     expect(keys('cheval11')).toEqual(v12);
@@ -86,7 +86,7 @@ describe('quoi de neuf', () => {
     const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval10' } }, showModal: (c) => shown.push(c), hideModal() {} };
     expect(news.maybeShowNews(ui)).toBe(true);
     expect(shown).toHaveLength(1);
-    expect(find(shown[0], 'news-list').children).toHaveLength(12); // (les 5 de « cheval12 » et les 7 de « cheval11 »)
+    expect(find(shown[0], 'news-list').children).toHaveLength(13); // (les 6 de « cheval12 » et les 7 de « cheval11 »)
     expect(ui.game.profile.newsSeen).toBe(news.NEWS_ID);
     expect(news.maybeShowNews(ui)).toBe(false);
   });

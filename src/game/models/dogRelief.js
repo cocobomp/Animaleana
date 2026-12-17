@@ -19,6 +19,11 @@ const JACK_CAVITY = 0.25;
 /** Chiot : poil doux et clair, à peine de relief et presque pas d'ombre entre les mèches (la robe reste lumineuse). */
 const PUPPY = 0.55;
 const PUPPY_CAVITY = 0.3;
+/** Poil ras (labrador, dalmatien, boxer…) sur le modèle du shiba : les mèches de spitz peintes dans sa texture
+ * bosselaient la robe comme une couette ondulée ; un poil ras et lisse n'en garde qu'un soupçon, et presque pas de
+ * creux. */
+const SHORT_SMOOTH = 0.3;
+const SHORT_CAVITY = 0.4;
 /** Poil frisé ou bouclé : son propre relief domine, celui des mèches peintes est réduit. */
 const CURLY = 0.45;
 
@@ -42,6 +47,10 @@ export function reliefParams(B) {
   else if (fur >= 0.02) h = STRAND_LONG;
   if (B.curly || B.ringlets) h *= CURLY;
   let cavity = CAVITY;
+  if (fur < 0 && B.model !== 'jack') {
+    h *= SHORT_SMOOTH;
+    cavity *= SHORT_CAVITY;
+  }
   if (B.model === 'jack') {
     h *= JACK;
     cavity *= JACK_CAVITY;

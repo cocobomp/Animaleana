@@ -18,7 +18,10 @@ SKIN, TOP, BOTTOM, SHOES, SOLE = range(5)
 NAMES = ('skin', 'top', 'bottom', 'shoes', 'sole')
 
 CUT_Z = 1.425  # au-dessus : retiré (la tête du jeu prend la suite)
-NECK_Z = 1.365  # col du tee-shirt
+# Col du tee-shirt, par corps : (hauteur sur les côtés, pente). Le plan du col descend devant et remonte derrière
+# (z = hauteur + pente * y, y > 0 derrière) : un col rond, pas un col bateau qui découvrait les épaules.
+NECKS = {'child': (1.387, 0.3), 'woman': (1.392, 0.35), 'man': (1.39, 0.3)}
+NECK_Z, NECK_SLOPE = NECKS['child']
 # Bas du tee-shirt (par-dessus la ceinture du pantalon) et bout des manches courtes, par corps : le tee-shirt de
 # l'enfant descend plus bas (jambes qui paraissent plus courtes).
 CUTS = {'child': (0.835, 1.15), 'woman': (0.92, 1.19), 'man': (0.9, 1.15)}
@@ -61,22 +64,23 @@ def _classify(f, arm, leg):
         return TOP if c.z > SLEEVE_Z else SKIN
     if c.z < WAIST_Z:
         return BOTTOM
-    if c.z < NECK_Z:
+    if c.z - NECK_SLOPE * c.y < NECK_Z:
         return TOP
     return SKIN
 
 
 def _cut_planes(bm):
-    for z in (CUT_Z, NECK_Z, SLEEVE_Z, WAIST_Z, SHOE_Z):
+    for z, slope in ((CUT_Z, 0.0), (NECK_Z, NECK_SLOPE), (SLEEVE_Z, 0.0), (WAIST_Z, 0.0), (SHOE_Z, 0.0)):
         geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
-        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector((0, 0, z)), plane_no=Vector((0, 0, 1)), dist=1e-5)
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector((0, 0, z)), plane_no=Vector((0, -slope, 1)).normalized(), dist=1e-5)
 
 
 def dress(obj, kind, axes):
     """Habille le corps (mode objet ; repère de l'objet = repère monde) ; kind : 'child', 'woman' ou 'man' ;
     axes : axe de chaque partie (voir shape.shape)."""
-    global WAIST_Z, SLEEVE_Z
+    global WAIST_Z, SLEEVE_Z, NECK_Z, NECK_SLOPE
     WAIST_Z, SLEEVE_Z = CUTS[kind]
+    NECK_Z, NECK_SLOPE = NECKS[kind]
     names = {vg.index: vg.name for vg in obj.vertex_groups}
     bm = bmesh.new()
     bm.from_mesh(obj.data)

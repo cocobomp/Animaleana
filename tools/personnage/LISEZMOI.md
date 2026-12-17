@@ -37,11 +37,11 @@ WORK=<travail> GT=<dossier avec node_modules de @gltf-transform/core, extensions
    tibia 0,36, épaules à 1,30 m (écart 0,19, comme le groupe de l'épaule du jeu), bras 0,27, avant-bras 0,225 jusqu'au
    poignet, bras le long du corps. Main à l'échelle du corps (`HAND_SCALE` dans `make_body.py`).
 2. **`shape.py`** : lissage de Taubin (les muscles disparaissent sans que le corps rétrécisse), puis chaque partie
-   (tronc, bras, jambes) est ramenée, hauteur par hauteur, vers une section dessinée (super-ellipse) propre à chaque
-   corps (`TORSO`, `ARM`, `LEG`). Le tronc et les jambes décrivent l'extérieur des habits : tee-shirt ample et
+   (tronc, bras, jambes) est ramenée, hauteur par hauteur, vers une section dessinée (super-ellipse, plus ronde pour l'enfant :
+   `EXP`) propre à chaque corps (`TORSO`, `ARM`, `LEG`). Le tronc et les jambes décrivent l'extérieur des habits : tee-shirt ample et
    pantalon droit, lisses, sans plis. Près des jointures (aisselles, entrejambe), les sommets gardent une part de leur
    forme lissée, puis un dernier lissage fond les raccords.
-3. **`clothes.py`** : coupes horizontales (col 1,365 m, manches, bas du tee-shirt et bas du pantalon : `CUTS` par
+3. **`clothes.py`** : coupes (col rond par corps, `NECKS` : un plan qui descend devant et remonte derrière ; manches, bas du tee-shirt et bas du pantalon : `CUTS` par
    corps, le tee-shirt de l'enfant descend plus bas) ; matières par face (peau, haut, bas) selon la hauteur et les
    poids des bras et des jambes ; tête et haut du cou retirés (coupe à 1,425 m) ; habits lissés, à peine gonflés
    au-dessus de la peau, ourlets repliés vers l'intérieur ; pieds remplacés par des bottines (semelle à part).

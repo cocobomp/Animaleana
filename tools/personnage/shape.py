@@ -13,10 +13,10 @@ import numpy as np
 # Tronc : (hauteur, demi-largeur, demi-profondeur devant, demi-profondeur derrière). Arrondi des sections : EXP.
 TORSO = {
     'child': [
-        (0.74, 0.156, 0.094, 0.100), (0.80, 0.166, 0.102, 0.106), (0.86, 0.170, 0.108, 0.104),
-        (0.95, 0.168, 0.116, 0.098), (1.05, 0.166, 0.118, 0.096), (1.15, 0.166, 0.112, 0.094),
-        (1.24, 0.172, 0.102, 0.092), (1.31, 0.186, 0.092, 0.088), (1.355, 0.168, 0.076, 0.076),
-        (1.395, 0.085, 0.060, 0.060), (1.43, 0.058, 0.052, 0.052),
+        (0.74, 0.146, 0.092, 0.098), (0.80, 0.152, 0.100, 0.104), (0.86, 0.156, 0.106, 0.102),
+        (0.95, 0.158, 0.112, 0.098), (1.05, 0.158, 0.114, 0.096), (1.15, 0.160, 0.110, 0.094),
+        (1.24, 0.168, 0.100, 0.092), (1.30, 0.176, 0.090, 0.088), (1.34, 0.160, 0.078, 0.078),
+        (1.37, 0.125, 0.068, 0.068), (1.395, 0.080, 0.058, 0.058), (1.43, 0.058, 0.052, 0.052),
     ],
     'woman': [
         (0.74, 0.164, 0.092, 0.108), (0.83, 0.178, 0.098, 0.118), (0.91, 0.160, 0.090, 0.098),
@@ -43,7 +43,9 @@ ARM = {
     'woman': [(1.32, 0.048, 0.050), (1.22, 0.043, 0.045), (1.12, 0.039, 0.041), (1.03, 0.035, 0.037), (0.95, 0.035, 0.036), (0.86, 0.030, 0.028), (0.82, 0.027, 0.024)],
     'man': [(1.32, 0.056, 0.058), (1.22, 0.050, 0.052), (1.12, 0.045, 0.047), (1.03, 0.040, 0.042), (0.95, 0.042, 0.042), (0.86, 0.035, 0.032), (0.82, 0.031, 0.027)],
 }
-EXP = 2.4  # > 2 : sections un peu carrées (habit), 2 : ellipse
+# Arrondi des sections du tronc : > 2, un peu carrées (habit) ; 2, ellipse. L'enfant, plus rond : son tee-shirt
+# ne fait pas une boîte.
+EXP = {'child': 2.15, 'woman': 2.4, 'man': 2.4}
 PURE = (0.5, 0.85)  # part du poids de la partie : en dessous, forme lissée gardée ; au-dessus, section dessinée
 LIMB_TOP = {'arm': 1.24, 'leg': 0.78}  # au-dessus : fondu vers la forme lissée (épaule, entrejambe)
 
@@ -70,7 +72,7 @@ def _interp(table, z):
     return [float(np.interp(z, zs, c)) for c in cols]
 
 
-def _section_radius(theta, w, df, db, n=EXP):
+def _section_radius(theta, w, df, db, n=2.0):
     """Rayon d'une super-ellipse (demi-axes w en x, df devant (y < 0), db derrière) dans la direction theta."""
     c = math.cos(theta)
     s = math.sin(theta)
@@ -143,7 +145,7 @@ def shape(bm, dl, names, axes, kind, smooth=24):
         th = math.atan2(dy, dx)
         if kind_part == 'torso':
             w, df, db = _interp(TORSO[kind], v.co.z)
-            target = _section_radius(th, w, df, db)
+            target = _section_radius(th, w, df, db, EXP[kind])
             t = _smoothstep(pu, *PURE)
         else:
             table = LEG[kind] if kind_part == 'leg' else ARM[kind]

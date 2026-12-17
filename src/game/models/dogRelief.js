@@ -13,8 +13,12 @@ const ROUGH_SPREAD = 0.3;
 /** Relief de la face (poil court et serré) rapporté à celui du corps. */
 const FACE = 0.55;
 /** Relief du modèle du jack russell : sa texture peint aussi des bosses d'ombre (poil froissé, papier chiffonné
- * en relief) ; ses mèches comptent moins. */
-const JACK = 0.45;
+ * en relief) ; ses mèches comptent beaucoup moins, et leurs creux à peine. */
+const JACK = 0.08;
+const JACK_CAVITY = 0.25;
+/** Chiot : poil doux et clair, à peine de relief et presque pas d'ombre entre les mèches (la robe reste lumineuse). */
+const PUPPY = 0.55;
+const PUPPY_CAVITY = 0.3;
 /** Poil frisé ou bouclé : son propre relief domine, celui des mèches peintes est réduit. */
 const CURLY = 0.45;
 
@@ -37,6 +41,14 @@ export function reliefParams(B) {
   if (fur < 0) h = STRAND_SHORT;
   else if (fur >= 0.02) h = STRAND_LONG;
   if (B.curly || B.ringlets) h *= CURLY;
-  if (B.model === 'jack') h *= JACK;
-  return [h, CAVITY, ROUGH_SPREAD, FACE];
+  let cavity = CAVITY;
+  if (B.model === 'jack') {
+    h *= JACK;
+    cavity *= JACK_CAVITY;
+  }
+  if (B.puppy) {
+    h *= PUPPY;
+    cavity *= PUPPY_CAVITY;
+  }
+  return [h, cavity, ROUGH_SPREAD, FACE];
 }

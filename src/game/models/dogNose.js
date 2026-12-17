@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 /** Truffe noire et brune (sRGB). */
 const NOSE_BLACK = 0x1b1615;
-const NOSE_LIVER = 0x4a2b22;
+const NOSE_LIVER = 0x3a2219;
 /** Truffe brune du lagotto (robes orange : plus claire). */
 const NOSE_LAGOTTO = 0x2b1b15;
 const NOSE_LAGOTTO_ORANGE = 0x523020;
@@ -15,6 +15,8 @@ const RADIUS = 0.88;
  * gonflait sur les lèvres) ; chiot : truffe un peu plus petite (la tête grossie la grossissait aussi). */
 const SHORT_SNOUT = 0.72;
 const PUPPY = 0.84;
+/** Chiot : truffe bien sombre (tirée vers le noir de cette part, même sur une robe chocolat), comme une truffe neuve. */
+const PUPPY_DARK = 0.6;
 /** Avancée du centre (rapportée au rayon de la sphère de la texture). */
 const FORWARD = 0.08;
 
@@ -41,5 +43,6 @@ export function paintNose(uniforms, sphere, { keepNose, ringlets, coat, snout = 
   if (puppy) r *= PUPPY;
   uniforms.cNose.value.set(s0.x, s0.y, s0.z + keepNose[0] * FORWARD, r);
   uniforms.cNoseC.value.setHex(noseColor(coat, ringlets));
+  if (puppy) uniforms.cNoseC.value.lerp(new THREE.Color(NOSE_BLACK), PUPPY_DARK);
   sphere.l = 0;
 }

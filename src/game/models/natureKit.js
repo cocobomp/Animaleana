@@ -29,6 +29,8 @@ const LOD_FROM = 62;
 // Couleurs d'automne en plus de celle du lieu (un arbre sur deux) : roux, doré, rouge, encore vert.
 const AUTUMN = [0xd2742a, 0xe0a531, 0xb8432a, 0x9aa23e, 0xc95f26];
 const SNOW = new THREE.Color(0xf2f5f8);
+// Écorce des arbres nus de l'hiver : part de sa couleur gardée (le reste : sa luminosité, en gris un peu chaud).
+const BARE_BARK_SAT = 0.35;
 const LEAF = /^(Leaves|Leaf_)/;
 
 const cache = new Map();
@@ -198,6 +200,15 @@ function solidMaterial(src, extra = {}) {
   });
 }
 
+/** L'écorce d'un arbre nu, ternie (bois gris-brun) : l'écorce photographiée est rousse, et une ramure rousse vue d'en haut ressemble à du corail. */
+function bareBark(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.06, 1.0, 0.92), diffuseColor.rgb, ${BARE_BARK_SAT.toFixed(2)});`);
+  };
+  mat.customProgramCacheKey = () => 'kit-bare-bark';
+}
+
 /** Une instance par spot : matrice (position, lacet, échelle avec un peu d'étirement) et couleur. */
 function placeInstances(im, spots, colorOf, { sink = 0.08 } = {}) {
   const m4 = new THREE.Matrix4();
@@ -239,6 +250,8 @@ function instancesOf(key, spots, { tint, capped, wind, kind, shadow = true }) {
     let mat;
     if (part.leaf && LEAF.test(part.src.name)) mat = foliageMaterial(part.src, kind, { wind, h: model.height });
     else mat = solidMaterial(part.src, { vertexColors: !!part.geo.attributes.color, side: part.leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: part.leaf ? 0.5 : 0 });
+    // (arbre nu : l'écorce photographiée est rousse ; vue d'en haut, une ramure rousse ressemble à du corail : bois gris)
+    if (!tint && !part.leaf) bareBark(mat);
     if (capped) snowCap(mat, { threshold: part.leaf ? 0.35 : 0.45 });
     const im = new THREE.InstancedMesh(part.geo, mat, spots.length);
     placeInstances(im, spots, part.leaf && LEAF.test(part.src.name) ? tint : null);

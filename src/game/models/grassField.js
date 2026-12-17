@@ -9,41 +9,49 @@ import { mulberry32 } from '../../sim/rng.js';
 import { addWind, snowOnGrass, tintHSL } from './nature.js';
 
 // Brins par touffe et distances (m) où l'herbe s'efface, selon la qualité.
-const BLADES = { high: 9, low: 6 };
+const BLADES = { high: 14, low: 8 };
 const FADE = { high: [34, 62], low: [24, 44] };
 // Côté (m) des carrés du pré.
 const CELL = 16;
 // Ombre au pied des brins (0 : noir, 1 : rien) : l'herbe se fond dans le sol.
 const ROOT_SHADE = 0.42;
+// Couleur de la paille (brins et touffes sèches, sRGB) : la part de touffes sèches vient de la saison (opts.dry).
+const STRAW = 0xb4a46a;
 
-/** Une touffe : brins de 3 triangles (pied large, milieu courbé, pointe), normales vers le ciel. */
+/**
+ * Une touffe : brins fins de 3 triangles (pied, milieu courbé, pointe), normales vers le ciel. Des brins de toutes
+ * tailles, penchés en tous sens (quelques-uns couchés) : une touffe d'herbe, pas un éventail de feuilles d'aloès.
+ */
 function tuftGeometry(count, seed) {
   const rng = mulberry32(seed);
   const pos = [];
   const col = [];
   const idx = [];
   for (let b = 0; b < count; b++) {
-    const a = (b / count) * Math.PI * 2 + rng() * 0.8;
-    const h = 0.26 + rng() * 0.3;
-    const w = 0.022 + rng() * 0.014;
-    const lean = 0.06 + rng() * 0.12;
+    const a = (b / count) * Math.PI * 2 + rng() * 1.4;
+    const tall = rng();
+    const h = 0.12 + tall * tall * 0.4;
+    const w = 0.009 + rng() * 0.008;
+    const lean = 0.05 + rng() * 0.16 + (rng() < 0.18 ? 0.14 : 0);
     const dx = Math.cos(a);
     const dz = Math.sin(a);
     // (le brin est tourné de côté par rapport à sa direction de penchant)
     const sx = -dz * w;
     const sz = dx * w;
-    const ox = dx * 0.03 * rng();
-    const oz = dz * 0.03 * rng();
+    const spread = 0.025 + rng() * 0.05;
+    const ox = Math.cos(a * 1.7 + b) * spread;
+    const oz = Math.sin(a * 1.7 + b) * spread;
     const base = pos.length / 3;
-    const mid = [ox + dx * lean * 0.35, h * 0.55, oz + dz * lean * 0.35];
-    const tip = [ox + dx * lean, h, oz + dz * lean];
+    const mid = [ox + dx * lean * 0.3, h * 0.6, oz + dz * lean * 0.3];
+    const tip = [ox + dx * lean, h * (1 - lean * 0.6), oz + dz * lean];
     pos.push(ox - sx, 0, oz - sz, ox + sx, 0, oz + sz);
-    pos.push(mid[0] - sx * 0.65, mid[1], mid[2] - sz * 0.65, mid[0] + sx * 0.65, mid[1], mid[2] + sz * 0.65);
+    pos.push(mid[0] - sx * 0.7, mid[1], mid[2] - sz * 0.7, mid[0] + sx * 0.7, mid[1], mid[2] + sz * 0.7);
     pos.push(...tip);
-    const dry = rng() < 0.12 ? 0.82 : 1; // (quelques brins plus pâles)
+    // (quelques brins plus pâles, et les pointes qui sèchent : plus jaunes)
+    const dry = rng() < 0.2 ? 0.86 : 1;
     col.push(ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE);
-    col.push(0.78 * dry, 0.8 * dry, 0.74 * dry, 0.78 * dry, 0.8 * dry, 0.74 * dry);
-    col.push(1.18 * dry, 1.16 * dry, 0.9 * dry);
+    col.push(0.8 * dry, 0.82 * dry, 0.74 * dry, 0.8 * dry, 0.82 * dry, 0.74 * dry);
+    col.push(1.2 * dry, 1.16 * dry, 0.86 * dry);
     idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
   }
   const geo = new THREE.BufferGeometry();
@@ -58,9 +66,9 @@ function tuftGeometry(count, seed) {
 
 /**
  * Le pré : une touffe par spot ({ x, y, z, s, r }), de la couleur color (herbe du lieu et de la saison), chacune un peu
- * plus jaune ou plus verte.
+ * plus jaune ou plus verte. opts.dry (0 à 1) : part des touffes sèches, couleur paille (l'hiver, l'automne).
  */
-export function grassField(spots, color) {
+export function grassField(spots, color, { dry: dryShare = 0.15 } = {}) {
   const g = new THREE.Group();
   if (!spots.length) return g;
   const q = gfx.quality === 'high' ? 'high' : 'low';
@@ -80,14 +88,17 @@ export function grassField(spots, color) {
   const at = new THREE.Vector3();
   const size = new THREE.Vector3();
   const c = new THREE.Color();
+  const straw = new THREE.Color(STRAW);
   for (const list of cells.values()) {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       rot.setFromAxisAngle(up, p.r * 6);
       m4.compose(at.set(p.x, p.y - 0.02, p.z), rot, size.set(p.s, p.s * (0.7 + (p.r % 0.6)), p.s));
       im.setMatrixAt(i, m4);
-      const dry = (p.r * 100) % 1 < 0.15;
-      tintHSL(c.setHex(color), (((p.r * 5) % 0.04) - 0.02) + (dry ? -0.035 : 0), dry ? -0.12 : (((p.r * 3) % 0.1) - 0.02), ((p.r * 11) % 0.1) - 0.03 + (dry ? 0.06 : 0));
+      const dryness = (p.r * 100) % 1;
+      tintHSL(c.setHex(color), ((p.r * 5) % 0.04) - 0.02, ((p.r * 3) % 0.1) - 0.04, ((p.r * 11) % 0.1) - 0.04);
+      // (touffe sèche : paille plus ou moins mêlée de vert)
+      if (dryness < dryShare) c.lerp(straw, 0.55 + 0.45 * ((p.r * 37) % 1));
       im.setColorAt(i, c);
     });
     im.computeBoundingSphere();

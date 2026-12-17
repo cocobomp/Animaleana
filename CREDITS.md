@@ -10,7 +10,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Pack | Auteur | Licence | Fichiers dans `public/models/` |
 | --- | --- | --- | --- |
 | Ultimate Nature Pack | [Quaternius](https://quaternius.com) | CC0 1.0 | `tree_*.glb`, `rock_*.glb`, `bush.glb` |
-| Stylized Nature MegaKit (version gratuite) : arbres, sapins, buissons, fleurs, fougères, rochers | [Quaternius](https://quaternius.com/packs/stylizednaturemegakit.html) | CC0 1.0 | `nature.glb` |
+| Stylized Nature MegaKit (version gratuite) : arbres, sapins, buissons, fleurs, fougères, rochers (à la ferme et au fond des scènes de soin dehors : arbres, haies) | [Quaternius](https://quaternius.com/packs/stylizednaturemegakit.html) | CC0 1.0 | `nature.glb` |
 | Corps des personnages (avatar, visiteurs, aides) : *Superhero_Female* et *Superhero_Male* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb`, `avatar_body_woman.glb`, `avatar_body_man.glb` |
 | Cheval réaliste : modèle et textures (*Realtime Ranchers 3D model pack*) | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Cheval réaliste : squelette (*Rigged horse*) | [ChadM](https://opengameart.org/content/rigged-horse), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
@@ -226,7 +226,7 @@ dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) son
 | Herbe des scènes de soin dehors : *Grass 004* | [ambientCG](https://ambientcg.com/view?id=Grass004) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `grass004-color.webp`, `grass004-normal.webp` |
 | Cuir des selles, des filets et des licols en cuir : *Leather 037* | [ambientCG](https://ambientcg.com/view?id=Leather037) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `leather037-nr.webp` |
 | Sol de la ferme : herbe *Grass 004*, chemin *Ground 079 S*, gravier *Gravel 022*, neige *Snow 006*, feuilles mortes *Scattered Leaves 009* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `ground-*.webp` |
-| Murs et toits des bâtiments : enduit *Plaster 003*, tuiles *Roofing Tiles 014 A*, ardoises *Roofing Tiles 013 A*, bardage *Wood Siding 008*, planches *Planks 037 A*, moellons *Bricks 089*, pavés *Paving Stones 070* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `bld-*.webp` |
+| Murs et toits des bâtiments (et de la grange et du silo au fond des scènes de soin dehors) : enduit *Plaster 003*, tuiles *Roofing Tiles 014 A*, ardoises *Roofing Tiles 013 A*, bardage *Wood Siding 008*, planches *Planks 037 A*, moellons *Bricks 089*, pavés *Paving Stones 070* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `bld-*.webp` |
 
 Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
 converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe

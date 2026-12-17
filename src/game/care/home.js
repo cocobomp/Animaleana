@@ -17,6 +17,8 @@ import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, stoneTexture } from './outdoor.js';
+import { hedgeColor } from './backdrop.js';
+import { hasNatureKit, kitBushes } from '../models/natureKit.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -188,15 +190,25 @@ export function homeSet(stage, opts = {}) {
     // (en voyage, derrière lui : une clôture basse à deux lisses à la place de la façade ; la caméra penchée sur lui
     // voit le lieu par-dessus et entre les lisses)
     if (travel) backFence = fenceLine(keep, walls.back, fm, v3(R.left, 0, R.back), v3(R.side + 0.05, 0, R.back), { h: 0.6, rails: 2, seed: 11, postEvery: 1.2 });
-    const hedgeMat = keep(new THREE.MeshStandardMaterial({ color: opts.season === 'autumn' ? 0x6a7a34 : 0x3f6a32, roughness: 1, flatShading: true }));
-    const bush = keep(new THREE.IcosahedronGeometry(0.45, 1));
     const rh = rng(4);
-    for (let z = R.back - 0.2; z < (travel ? R.back - 0.2 : 2.6); z += 0.55) {
-      const b = new THREE.Mesh(bush, hedgeMat);
-      b.position.set(R.side + 0.65 + rh() * 0.1, 0.55 + rh() * 0.15, z);
-      b.scale.set(1, 1.3 + rh() * 0.3, 1.1);
-      b.castShadow = true;
-      walls.side.add(b);
+    const zEnd = travel ? R.back - 0.2 : 2.6;
+    if (hasNatureKit()) {
+      // (les arbustes du kit nature de la ferme, serrés en haie, de la couleur de la saison : backdrop.js)
+      const spots = [];
+      for (let z = R.back - 0.2; z < zEnd; z += 0.5) spots.push({ x: R.side + 0.7 + rh() * 0.1, y: 0, z, s: 1.05 + rh() * 0.25, r: rh() * 6.28 });
+      const hedge = kitBushes(spots, hedgeColor(opts.season ?? 'summer'), opts.season ?? 'summer', false, true);
+      hedge.traverse((o) => o.material && keep(o.material));
+      walls.side.add(hedge);
+    } else {
+      const hedgeMat = keep(new THREE.MeshStandardMaterial({ color: opts.season === 'autumn' ? 0x6a7a34 : 0x3f6a32, roughness: 1, flatShading: true }));
+      const bush = keep(new THREE.IcosahedronGeometry(0.45, 1));
+      for (let z = R.back - 0.2; z < zEnd; z += 0.55) {
+        const b = new THREE.Mesh(bush, hedgeMat);
+        b.position.set(R.side + 0.65 + rh() * 0.1, 0.55 + rh() * 0.15, z);
+        b.scale.set(1, 1.3 + rh() * 0.3, 1.1);
+        b.castShadow = true;
+        walls.side.add(b);
+      }
     }
   } else {
     const z0 = R.back;
@@ -220,7 +232,7 @@ export function homeSet(stage, opts = {}) {
   if (out) {
     sky = skySphere(keep);
     g.add(sky);
-    far = farAway(keep, { xC: R.side + 6, zFar: -1, season: opts.season ?? 'summer', n: 5 });
+    far = farAway(keep, { xC: R.side + 6, zFar: -1, season: opts.season ?? 'summer', n: 5, farm: false, center: { x: 0, z: 1.5 } });
     g.add(far.group);
   }
 

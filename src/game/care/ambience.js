@@ -189,13 +189,16 @@ export function applyAmbience(stage, decor, amb) {
   // decor.fogScale ; une fonction : relue à chaque image, la caméra recule ou avance)
   const fogK = typeof decor.fogScale === 'function' ? decor.fogScale : null;
   const fogAt = (st) => Math.max(1, (fogK ? fogK(st) : decor.fogScale) || 1);
-  const near0 = amb.foggy ? 3 : amb.snowy ? 8 : amb.wet ? 9 : 14;
-  const far0 = amb.foggy ? 16 : amb.snowy || amb.wet ? 26 : 36;
+  // (dehors, la campagne du fond va jusqu'à 45 m — backdrop.js : la brume ne la noie qu'au loin, sauf par brouillard)
+  const near0 = amb.foggy ? 3 : amb.snowy ? 9 : amb.wet ? 10 : 14;
+  const far0 = amb.foggy ? 18 : amb.snowy || amb.wet ? 42 : 56;
   let fog = null;
   if (out) {
     // (le ciel : decor.skyMesh, ou decor.sky quand c'est lui — le pré de la balle et le rond de longe ont une méthode sky)
     const skyM = decor.skyMesh ?? (decor.sky?.isMesh ? decor.sky : null);
     skyM?.setColors?.(skyTop, skyLow);
+    // (ses nuages : la part du ciel couverte selon la météo, leurs couleurs selon l'heure — skyClouds.js)
+    if (amb.clouds !== undefined) skyM?.setClouds?.(amb.clouds, amb.cloudLit, amb.cloudShade);
     sc.background = skyLow.clone();
     const fogCol = skyLow.clone().lerp(skyTop, 0.3);
     const k = fogAt(stage);

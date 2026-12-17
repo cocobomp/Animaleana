@@ -208,14 +208,25 @@ export function careTime(hour = 12, sun = null) {
 }
 
 const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
+// Part du ciel couverte par la couche de nuages, selon la météo (comme le ciel de la ferme, World.js).
+const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.5 };
+// Couleur des nuages, dessus (éclairés) et dessous (ombrés), selon l'heure.
+const CLOUD_LIGHT = {
+  matin: { lit: 0xfff0e0, shade: 0xaaa2a8 },
+  jour: { lit: 0xffffff, shade: 0x9ea6b2 },
+  soir: { lit: 0xffc8a0, shade: 0x86687a },
+  nuit: { lit: 0x2c3654, shade: 0x141a2e },
+};
 // Part du sol couverte de neige à la ferme (src/sim/snowCover.js) à partir de laquelle le décor du soin est blanc.
 const SNOW_GROUND_FROM = 0.5;
 
 /**
- * L'ambiance d'un soin : { time, weather, season, lamp, wet, snowy, snowGround, sun, sky, tint, skyTop, skyLow, fog }
+ * L'ambiance d'un soin : { time, weather, season, lamp, wet, snowy, snowGround, sun, sky, tint, skyTop, skyLow, fog,
+ * clouds, cloudLit, cloudShade }
  * où sun est la force du soleil (0 à 1,1), sky celle du ciel (lumière douce), tint la couleur du soleil, skyTop /
  * skyLow celles du ciel (en haut, à l'horizon), lamp : une lampe est allumée (la nuit, ou le soir par gros temps),
- * snowy : il neige, snowGround : le sol est blanc (il neige, ou la neige tombée tient encore : snowCover, 0 à 1).
+ * snowy : il neige, snowGround : le sol est blanc (il neige, ou la neige tombée tient encore : snowCover, 0 à 1) ;
+ * clouds : la part du ciel couverte de nuages (0 à 1), cloudLit / cloudShade : leurs couleurs dessus et dessous.
  */
 export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', sun = null, snowCover = 0 } = {}) {
   const time = careTime(hour, sun);
@@ -257,6 +268,9 @@ export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', 
     tint: mix(L.tint, 0xdde4ec, grey * 0.8),
     skyTop: mix(L.skyTop, greyOf, grey),
     skyLow: mix(L.skyLow, greyOf, grey),
+    clouds: CLOUD_COVER[w],
+    cloudLit: mix(CLOUD_LIGHT[time].lit, greyOf, grey * 0.5),
+    cloudShade: mix(CLOUD_LIGHT[time].shade, greyOf, grey * 0.4),
   };
 }
 

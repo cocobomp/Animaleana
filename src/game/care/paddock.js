@@ -351,7 +351,7 @@ export function paddockSet(stage, yard) {
 
   // ---------------------------------------------------------------- au loin : arbres et collines (de la saison), le ciel
   const far = farAway(keep, { xC, zFar: F.z0 - 6, season, seed: 12, n: 9, spread: 3.2 });
-  far.group.scale.set(1, 1.25, 1);
+  if (!far.kit) far.group.scale.set(1, 1.25, 1); // (les arbres peints, plus hauts ; ceux du kit ont leur vraie taille)
   g.add(far.group);
   const sky = skySphere(keep);
   g.add(sky);

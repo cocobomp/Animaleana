@@ -291,7 +291,7 @@ export function kitForest(type, spots, season, white, capped = white, { lodFrom 
   const base = (FOLIAGE[type] ?? FOLIAGE.deciduous)[season];
   // (feuillus nus de l'hiver : une vraie ramure, bareTree.js ; les chênes du kit sans feuilles ne gardent que trois
   // grosses branches, des bâtons morts vus d'en haut)
-  if (base === null || base === undefined) return bareForest(spots, capped);
+  if (base === null || base === undefined) return bareForest(spots, capped, lodFrom);
   const tint = foliageTint(base, season, white);
   keys.forEach((key, k) => {
     const mine = spots.filter((_, i) => i % keys.length === k);

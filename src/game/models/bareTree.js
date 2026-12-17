@@ -177,16 +177,16 @@ function instances(geo, mat, spots, shadow) {
   return im;
 }
 
-/** Feuillus nus de l'hiver : spots { x, y, z, s, r } ; capped : la neige peut tenir sur les branches. */
-export function bareForest(spots, capped) {
+/** Feuillus nus de l'hiver : spots { x, y, z, s, r } ; capped : la neige peut tenir sur les branches ; farFrom : distance (m) au-delà de laquelle les brindilles fines tombent. */
+export function bareForest(spots, capped, farFrom = FAR_FROM) {
   const g = new THREE.Group();
   if (!spots.length) return g;
   const high = gfx.quality === 'high';
   const mat = barkMaterial(capped);
   SEEDS.forEach((_, v) => {
     const mine = spots.filter((_, i) => i % SEEDS.length === v);
-    const near = mine.filter((p) => Math.hypot(p.x, p.z) < FAR_FROM);
-    const far = mine.filter((p) => Math.hypot(p.x, p.z) >= FAR_FROM);
+    const near = mine.filter((p) => Math.hypot(p.x, p.z) < farFrom);
+    const far = mine.filter((p) => Math.hypot(p.x, p.z) >= farFrom);
     if (near.length) g.add(instances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
     if (far.length) g.add(instances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
   });

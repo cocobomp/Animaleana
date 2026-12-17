@@ -16,6 +16,11 @@ const VARIANTS = {
   deciduous: ['oak_1', 'oak_2', 'oak_3', 'oak_4', 'oak_5'],
   pine: ['fir_1', 'fir_2', 'fir_3'],
 };
+// Les mêmes, des plus légers aux plus lourds (en version allégée : 1,1 à 2,7 mille triangles).
+const LIGHTEST = {
+  deciduous: ['oak_4', 'oak_5', 'oak_2', 'oak_3', 'oak_1'],
+  pine: ['fir_3', 'fir_2', 'fir_1'],
+};
 // Hauteur (m) de chaque modèle à l'échelle 1 du spot (le spot varie de 0,8 à 1,5).
 const HEIGHT = {
   oak_1: 7.5, oak_2: 7.8, oak_3: 9, oak_4: 9.2, oak_5: 7.2, fir_1: 8.5, fir_2: 9, fir_3: 9.5,
@@ -263,18 +268,21 @@ function instancesOf(key, spots, { tint, capped, wind, kind, shadow = true }) {
 
 /**
  * Forêt : type deciduous | maple | cherry | birch | pine (les feuillus prennent les chênes du kit). Les arbres proches
- * de la ferme sont entiers, les lointains allégés.
+ * de la ferme sont entiers, les lointains allégés (au-delà de lodFrom m de l'origine : LOD_FROM à la ferme ; le fond
+ * des scènes de soin les allège plus tôt, et tous en qualité basse). variants : combien de modèles différents (les
+ * plus légers d'abord quand on en prend moins : moins de shaders à préparer sur un téléphone).
  */
-export function kitForest(type, spots, season, white, capped = white) {
+export function kitForest(type, spots, season, white, capped = white, { lodFrom = LOD_FROM, variants = 0 } = {}) {
   const g = new THREE.Group();
   if (!spots.length) return g;
-  const keys = VARIANTS[type === 'pine' ? 'pine' : 'deciduous'];
+  const all = VARIANTS[type === 'pine' ? 'pine' : 'deciduous'];
+  const keys = variants > 0 ? (LIGHTEST[type === 'pine' ? 'pine' : 'deciduous'] ?? all).slice(0, variants) : all;
   const base = (FOLIAGE[type] ?? FOLIAGE.deciduous)[season];
   const tint = base === null || base === undefined ? null : foliageTint(base, season, white);
   keys.forEach((key, k) => {
     const mine = spots.filter((_, i) => i % keys.length === k);
-    const near = mine.filter((p) => Math.hypot(p.x, p.z) < LOD_FROM);
-    const far = mine.filter((p) => Math.hypot(p.x, p.z) >= LOD_FROM);
+    const near = mine.filter((p) => Math.hypot(p.x, p.z) < lodFrom);
+    const far = mine.filter((p) => Math.hypot(p.x, p.z) >= lodFrom);
     g.add(instancesOf(key, near, { tint, capped, wind: 0.1, kind: key }));
     // (les arbres lointains sont hors de la zone des ombres, qui suit le joueur : ils n'en projettent pas)
     g.add(instancesOf(`${key}_lod`, far, { tint, capped, wind: 0.1, kind: `${key}_lod`, shadow: false }));

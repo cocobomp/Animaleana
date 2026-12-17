@@ -9,6 +9,10 @@ import { rng, canvasTex } from './textures.js';
 import { barnWood, lumpy } from './barnProps.js';
 import { grassTexture, tuftTexture } from './paddock.js';
 import { GRASS_PHOTO, textureCopy } from '../textureAssets.js';
+import { strawGrass, GRASS_LUMA } from './winterGrass.js';
+import { kitBackdrop } from './backdrop.js';
+import { hasNatureKit } from '../models/natureKit.js';
+import { addSkyClouds } from './skyClouds.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -42,8 +46,10 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
   ground.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   ground.receiveShadow = true;
   g.add(ground);
-  const tuftMat = keep(new THREE.MeshStandardMaterial({ map: keep(tuftTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : season === 'winter' ? 0xe2d4a2 : 0xffffff }));
+  const tuftMat = keep(new THREE.MeshStandardMaterial({ map: keep(tuftTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : 0xffffff }));
   tuftMat.userData.tuft = true;
+  // (l'hiver, les touffes sèches : paille pâle, plus claires que le sol)
+  if (season === 'winter') strawGrass(tuftMat, { luma: GRASS_LUMA.tuft, gain: 1.25 });
   const tuftGeo = keep(new THREE.PlaneGeometry(1, 1));
   tuftGeo.translate(0, 0.5, 0);
   const nT = high ? 360 : 220;
@@ -100,22 +106,26 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
  * sinon l'herbe peinte.
  */
 function grassGround(keep, size, season) {
+  const winter = season === 'winter';
   const tint = new THREE.Color(GRASS_TINT[season] ?? GRASS_TINT.summer);
   const photo = textureCopy(GRASS_PHOTO.color);
   const relief = photo ? textureCopy(GRASS_PHOTO.normal) : null;
   if (!photo || !relief) {
     const tex = keep(grassTexture());
     tex.repeat.set(size / 3.6, size / 3.6);
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: tint });
+    const painted = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: winter ? 0xffffff : tint });
+    // (l'hiver : le pré jauni, paille et olive — winterGrass.js ; la couleur blanche laisse la paille seule décider)
+    return winter ? strawGrass(painted, { luma: GRASS_LUMA.painted }) : painted;
   }
   for (const tex of [keep(photo), keep(relief)]) tex.repeat.set(size / PHOTO_TILE, size / PHOTO_TILE);
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     map: photo,
     normalMap: relief,
     normalScale: new THREE.Vector2(PHOTO_RELIEF, PHOTO_RELIEF),
     roughness: 1,
-    color: tint.multiply(photoBoost(season)),
+    color: winter ? new THREE.Color(0xffffff) : tint.multiply(photoBoost(season)),
   });
+  return winter ? strawGrass(mat, { luma: GRASS_LUMA.photo }) : mat;
 }
 
 /** Les matières du bois des clôtures (poteaux plus vieux, lisses plus claires). */
@@ -168,8 +178,19 @@ export function fenceLine(keep, into, mats, a, b, { h = 1.2, rails = 3, seed = 3
   return { posts, rails: ys, top: ys[ys.length - 1] + 0.05 };
 }
 
-/** Au loin : des arbres (feuillage de la saison) et des collines. xC : le milieu ; zFar : la ligne des arbres. */
-export function farAway(keep, { xC = 0, zFar = -8, season = 'summer', seed = 7, n = 9, spread = 3.2 } = {}) {
+/**
+ * Au loin : des arbres (feuillage de la saison) et des collines. xC : le milieu ; zFar : la ligne des arbres. Avec le
+ * kit nature de la ferme (chargé avec le jeu), le vrai fond de campagne : arbres et buissons du kit, haies, collines en
+ * herbe, bâtiments au loin (backdrop.js ; o.farm : false dans le jardin) ; sinon (tests, fichier manquant), des arbres
+ * peints. Renvoie { group, mats } (mats : ce que la neige blanchit et la pluie mouille, avec le sol).
+ */
+export function farAway(keep, o = {}) {
+  if (hasNatureKit()) return kitBackdrop(keep, o);
+  return paintedFarAway(keep, o);
+}
+
+/** Les arbres peints du fond (sans le kit nature) : couronnes bosselées, sapins en cônes, collines en demi-sphères. */
+function paintedFarAway(keep, { xC = 0, zFar = -8, season = 'summer', seed = 7, n = 9, spread = 3.2 } = {}) {
   const g = new THREE.Group();
   g.userData.far = true; // (en voyage, le fond du lieu les remplace : away.js)
   const r = rng(seed);
@@ -225,7 +246,7 @@ export function farAway(keep, { xC = 0, zFar = -8, season = 'summer', seed = 7, 
 
 /**
  * Le ciel : une grande sphère vue de dedans, dégradé du haut vers l'horizon ; setColors(top, low) le repeint (l'heure,
- * la météo : ambience.js).
+ * la météo : ambience.js) ; setClouds(cover, lit, shade) règle sa couche de nuages (skyClouds.js).
  */
 export function skySphere(keep, r = 40) {
   const geo = keep(new THREE.SphereGeometry(r, 24, 12));
@@ -236,6 +257,8 @@ export function skySphere(keep, r = 40) {
   const m = new THREE.Mesh(geo, mat);
   m.renderOrder = -1;
   m.userData.sky = true;
+  const clouds = addSkyClouds(mat);
+  m.setClouds = clouds.set;
   const top = new THREE.Color();
   const low = new THREE.Color();
   const mid = new THREE.Color();

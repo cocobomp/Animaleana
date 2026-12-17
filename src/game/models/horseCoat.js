@@ -61,6 +61,26 @@ export const COAT_LOOKS = {
 
 const glf = (x) => Number(x).toFixed(4);
 /**
+ * Teinte vivante des robes : grandes zones un peu plus rouges ou plus jaunes (part ±), bas des membres plus sombre
+ * (part en moins) et plus terne (part de gris), dos un peu plus foncé, ventre plus terne (part de gris). Sans elle,
+ * l'haflinger était un orange uni de plastique.
+ */
+export const COAT_TINT = { shift: 0.05, shin: 0.18, shinDull: 0.25, top: 0.1, bellyDull: 0.3 };
+/**
+ * Brillance des robes (moins de satin qu'avant : le frison se lisait satiné, l'haflinger en plastique) : rugosité des
+ * robes et des robes presque noires, voile (sheen) du noir et part dorée, satiné du noir, liseré doré.
+ */
+export const COAT_SHINE = { rough: 0.62, blackRough: 0.5, blackSheen: 0.28, goldSheen: 0.1, blackSatin: 0.36, goldRim: 0.15 };
+/**
+ * Paupière supérieure (× rayon de l'œil), vue de côté autour d'un point à la hauteur de la fente (part slitY du chemin
+ * du centre de l'œil au milieu de la fente) et au droit du centre de l'œil le long d'elle (part slitZ : la zone couvre
+ * aussi le coin arrière de la paupière, le plus étiré), relevé de drop (le bord de la paupière déborde au-dessus de la
+ * fente : il reste dans la zone) : demi-axes de sa zone le long de
+ * la fente et au-dessus ; poil foncé (part upperDark) jusqu'à darkIn, fondu jusqu'à darkOut ; relief et modelé effacés
+ * jusqu'à full, fondus jusqu'à reach ; poil un peu plus sombre (shade) ; part de sa normale en dôme (LID_SMOOTH).
+ */
+export const LID = { slitY: 1, slitZ: 0, drop: 0.3, along: 1.5, above: 0.95, darkIn: 0.55, darkOut: 1.05, upperDark: 0.6, full: 0.9, reach: 1.4, shade: 0.25, dome: 0.85 };
+/**
  * Châtaignes (cheval réaliste) : hauteur du centre (hauteur relative au coude ou au grasset : 0 au sol, 1 au coude),
  * devant (au-dessus du genou) et derrière (sous le jarret), demi-hauteur et demi-largeur (1 - cos de l'angle de la
  * normale avec la face interne).
@@ -145,6 +165,8 @@ const { dapple: DAP, pinto: PIN, spots: SPOT, dun: DUN, roan: ROAN, blanket: BLA
 const COAT_FRAGMENT = /* glsl */ `
 hBare = 0.0;
 hMuz = 0.0;
+hLid = 0.0;
+hLidDome = 0.0;
 hHoofV = 0.0;
 hGrainV = 0.5;
 hDarkV = 0.0;
@@ -210,6 +232,14 @@ hEarIn = 0.0;
   // Reflets doux : zones un peu plus chaudes ou plus froides, jamais un aplat.
   float n1 = hFbm(P * 2.3 + hSeed);
   c *= 0.93 + n1 * 0.14;
+  // (teinte vivante, voir COAT_TINT : pas sur les gris, dont le fond reste gris acier)
+  float hTintK = 1.0 - min(1.0, hGrey * 2.0);
+  {
+    float n2 = hFbm(P * 0.9 + hSeed * 1.7 + 4.0);
+    vec3 warm = vec3(1.0 + ${glf(COAT_TINT.shift)}, 1.0 - ${glf(COAT_TINT.shift * 0.5)}, 1.0 - ${glf(COAT_TINT.shift * 1.6)});
+    vec3 cool = vec3(1.0 - ${glf(COAT_TINT.shift)}, 1.0 + ${glf(COAT_TINT.shift * 0.2)}, 1.0 + ${glf(COAT_TINT.shift)});
+    c *= mix(vec3(1.0), mix(warm, cool, smoothstep(0.25, 0.75, n2)), hTintK);
+  }
 
   // Gris pommelé : pommelures claires, rondes et floues, de tailles inégales (distance au centre de cellule le plus
   // proche, F1, rayon propre à chaque cellule), sur un fond gris plus foncé et large entre elles ; un peu déformées ;
@@ -259,7 +289,15 @@ hEarIn = 0.0;
   float belly = under * bodyL;
   float lift = 0.03 * clamp(dot(hCoat, vec3(0.2126, 0.7152, 0.0722)) * 8.0 + 0.3, 0.0, 1.0);
   c = mix(c, c * 1.38 + lift, clamp(under + inner * 0.55, 0.0, 1.0) * 0.62);
-  c *= 1.0 - smoothstep(0.55, 1.0, up) * 0.06 * bodyL;
+  c *= 1.0 - smoothstep(0.55, 1.0, up) * ${glf(COAT_TINT.top)} * bodyL;
+  // (ventre plus terne, bas des membres plus sombre et plus terne : poil plus court, poussière — sauf bai et isabelle,
+  // dont le bas des membres est déjà noir, et gris)
+  {
+    vec3 dull = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+    c = mix(c, dull, belly * ${glf(COAT_TINT.bellyDull)} * hTintK);
+    float shin = isLeg * (1.0 - smoothstep(0.15, 0.7, h + (hNoise(P * 18.0) - 0.5) * 0.12)) * (1.0 - hPoints) * hTintK;
+    c = mix(c, mix(c, dull, ${glf(COAT_TINT.shinDull)}) * (1.0 - ${glf(COAT_TINT.shin)}), shin);
+  }
   // Pangaré (Fjord, poneys) : ventre, tour des yeux et bout du nez plus clairs.
   float muzzleZone = isHead * smoothstep(0.82, 0.95, hl.z);
   c = mix(c, mix(c, vec3(0.94, 0.86, 0.72), 0.55), hMealy * clamp(belly * 1.4 + muzzleZone, 0.0, 1.0));
@@ -436,8 +474,31 @@ hEarIn = 0.0;
   }
   // (plus épais au-dessus : le bord de la paupière supérieure et ses cils)
   float lidR = hl.y > hEye.y ? 1.24 : 1.14;
-  float lidD = isHead * (1.0 - smoothstep(1.03, lidR, eyeD));
-  c = mix(c, hSkin * 0.5, lidD * 0.88);
+  // (quelques triangles du coin arrière de la paupière sont numérotés d'une autre partie, sans poids de tête : le
+  // repère de la tête vaut sur tous les sommets, la distance à l'œil suffit)
+  float headLid = max(max(isHead, headW), 1.0 - smoothstep(2.4, 3.0, eyeD));
+  // Paupière supérieure : la paupière ouverte est posée sur la sphère de l'œil, où la distance en 3D ne change presque
+  // pas — le bord foncé s'arrêtait net le long de son pli, laissant au-dessus un pan clair triangulaire à arête vive.
+  // Elle est repérée vue de côté (dans le plan de la joue, sur la face extérieure de la tête), au-dessus de la fente
+  // (hEyeSlit : le milieu de la partie visible du globe, plus bas et plus en avant que son centre), ce qui passe le pli
+  // sans à-coup : son poil fonce, un peu moins qu'au bord (une paupière brun sombre, pas un trou noir), son relief et
+  // son modelé peints s'effacent (normale en dôme, voir LID_SMOOTH ; modelé plus bas).
+  // (repère de la fente vu de côté : le long d'elle, vers l'avant, et en travers, vers le haut — la tête est penchée,
+  // la fente n'est pas parallèle au chanfrein)
+  vec2 lidQ = hl.yz - hEye.yz - vec2(${glf(LID.slitY)} * hEyeSlit.x, ${glf(LID.slitZ)} * hEyeSlit.y);
+  vec2 lidAlong = hEyeSlit.zw; // (cos, sin) : direction dans le plan (z, y)
+  float lidUpD = (lidAlong.x * lidQ.x - lidAlong.y * lidQ.y) / max(hEye.w, 1e-4) + ${glf(LID.drop)};
+  float lidAl = (lidAlong.x * lidQ.y + lidAlong.y * lidQ.x) / max(hEye.w, 1e-4);
+  float lidE = hEye.w > 0.0 ? length(vec2(lidAl / ${glf(LID.along)}, lidUpD / ${glf(LID.above)})) : 99.0;
+  float eyeOuter = smoothstep(hEye.x - 1.6 * hEye.w, hEye.x - 0.6 * hEye.w, abs(hl.x));
+  float lidUp = smoothstep(-0.2, 0.15, lidUpD);
+  float lidSide = headLid * eyeOuter * lidUp * (1.0 - smoothstep(${glf(LID.darkIn)}, ${glf(LID.darkOut)}, lidE));
+  float lidD = max(headLid * (1.0 - smoothstep(1.03, lidR, eyeD)), lidSide);
+  c = mix(c, hSkin * 0.5, lidD * mix(0.88, ${glf(LID.upperDark)}, lidUp));
+  hLid = headLid * eyeOuter * smoothstep(-0.4, -0.05, lidUpD) * (1.0 - smoothstep(${glf(LID.full)}, ${glf(LID.reach)}, lidE));
+  // (pas sur le bord même de la paupière, contre le globe : en dôme, il prenait le ciel en un liseré clair)
+  hLidDome = hLid * lidUp * smoothstep(1.05, 1.3, eyeD);
+  c *= 1.0 - ${glf(LID.shade)} * hLid * (1.0 - 0.5 * smoothstep(0.6, ${glf(LID.reach)}, lidE));
   // Intérieur des oreilles (face avant creusée, hors du bord) : peau foncée au fond, poils clairs vers les bords.
   {
     float inEar = isEar * clamp(vHInfo.z, 0.0, 1.0) * (1.0 - smoothstep(0.78, 0.98, abs(vHInfo.y))) * (1.0 - smoothstep(0.8, 0.95, h));
@@ -508,6 +569,10 @@ hEarIn = 0.0;
   // peinte de la balzane d'origine les coupait en deux) ; le relief reste porté par la carte de normales.
   float hDet = mix(hDetail, mix(0.55, 0.3, step(0.01, sockH)), isHoof);
   hDet = mix(hDet, 0.2, sock * (1.0 - isHoof));
+  // (paupière supérieure ouverte : le modelé peint est celui de la paupière mi-close d'origine — son reflet clair,
+  // étiré, faisait un pan triangulaire à arête vive ; pas de modelé peint sur elle — l'occlusion reste : sous l'œil,
+  // le creux du bord de la paupière inférieure sortait en croissant clair)
+  hDet *= 1.0 - hLid;
   c *= mix(1.0, hDetTex.r * 2.0, hDet);
 #else
   c *= 1.0 + (hNoise(P * vec3(320.0, 110.0, 70.0)) - 0.5) * 0.07 * (1.0 - aa) * (1.0 - isHoof);
@@ -616,6 +681,36 @@ const NORMAL_MAP_FIX = /* glsl */ `
 #include <normal_fragment_maps>
 #endif`;
 
+/**
+ * Paupière supérieure du cheval réaliste : ouverte en tournant ses sommets (openEyelids, horseReal.js), elle garde des
+ * triangles pliés dont la lumière dessinait un pan clair à arête vive. Sur elle, la normale devient celle d'un dôme
+ * centré sur le globe de l'œil (la paupière couvre l'œil) : le repère de la tête (vHHL) est porté dans celui de la vue
+ * par les dérivées écran des deux positions (rotation : deux directions et leur produit vectoriel).
+ */
+const LID_SMOOTH = /* glsl */ `
+#ifdef H_REAL
+if ( hLidDome > 0.001 ) {
+  vec3 hA1 = dFdx( vHHL.xyz );
+  vec3 hA2 = dFdy( vHHL.xyz );
+  vec3 hB1 = dFdx( - vViewPosition );
+  vec3 hB2 = dFdy( - vViewPosition );
+  float hOk = step( 1e-12, dot( hA1, hA1 ) ) * step( 1e-12, length( cross( hA1, hA2 ) ) );
+  if ( hOk > 0.5 ) {
+    vec3 a1 = normalize( hA1 );
+    vec3 a3 = normalize( cross( hA1, hA2 ) );
+    vec3 a2 = cross( a3, a1 );
+    vec3 b1 = normalize( hB1 );
+    vec3 b3 = normalize( cross( hB1, hB2 ) );
+    vec3 b2 = cross( b3, b1 );
+    vec3 hv = vHHL.xyz - vec3( sign( vHHL.x ) * hEye.x, hEye.y, hEye.z );
+    vec3 hDome = normalize( b1 * dot( hv, a1 ) + b2 * dot( hv, a2 ) + b3 * dot( hv, a3 ) );
+    // (dôme tourné vers l'extérieur, comme la surface)
+    hDome *= sign( dot( hDome, normal ) + 1e-4 );
+    normal = normalize( mix( normal, hDome, hLidDome * ${glf(LID.dome)} ) );
+  }
+}
+#endif`;
+
 /** Luminance (0-1) d'une couleur sRGB entière. */
 const srgbLum = (hex) => (((hex >> 16) & 255) * 0.2126 + ((hex >> 8) & 255) * 0.7152 + (hex & 255) * 0.0722) / 255;
 
@@ -712,6 +807,8 @@ export function coatMaterial(look, build, breed = null, real = null) {
     hHoofA: { value: new THREE.Vector4(...(real?.hooves?.slice(0, 2).flat() ?? [0, 0, 0, 0])) },
     hHoofB: { value: new THREE.Vector4(...(real?.hooves?.slice(2, 4).flat() ?? [0, 0, 0, 0])) },
     hEye: { value: new THREE.Vector4(...(real?.eye ?? [0, 0, 0, 0])) },
+    // (fente des paupières : milieu par rapport au centre de l'œil, y et z dans le repère de la tête, puis direction)
+    hEyeSlit: { value: new THREE.Vector4(...(real?.eyeSlit ?? [0, 0, 1, 0])) },
     hNos: { value: new THREE.Vector4(...(real?.nostril ?? [0, 0, 0, 0])) },
     // (toupet : racine et pointe le long du chanfrein, demi-largeur en haut — repère de la tête — et force de son ombre)
     // (crins clairs sur une robe claire : ombre plus marquée — c'est elle qui détache le toupet du front, plutôt que
@@ -733,10 +830,10 @@ export function coatMaterial(look, build, breed = null, real = null) {
     // Satiné et liseré (voir RIM_FRAGMENT) : force, teinte (dorée pour l'Akhal-Teké, brun chaud pour le noir),
     // lumière du ciel et appoint du soir (partagés, mis à jour par World.updateSky).
     // (robes dorées : satiné un peu plus fort, le reflet doré se voit aussi sur téléphone)
-    hRim: { value: (high ? 0.75 : 1) * (1 + 0.3 * gold) },
+    hRim: { value: (high ? 0.75 : 1) * (1 + COAT_SHINE.goldRim * gold) },
     hRimTint: { value: rimTint },
     // Reflet satiné dans le sens du poil (horseCoatSatin.js) : plus fort pansé, terne crotté (comme hRim).
-    hSatin: { value: coatL < 0.09 && !sheen ? 0.45 : 1 },
+    hSatin: { value: coatL < 0.09 && !sheen ? COAT_SHINE.blackSatin : 1 },
     // (terre sur la robe : 0 propre, 1 crotté — AnimalEntity.coatCare)
     hDirt: { value: 0 },
     // (chaussettes de boue : boue sur le bas des jambes, 0 à 1, et mouillée, 0 à 1 — AnimalEntity.coatCare)
@@ -756,7 +853,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
   const black = coatL < 0.09 && !sheen;
   const opts = {
     color: 0xffffff,
-    roughness: sheen ? (high ? 0.34 : 0.38) : black ? (high ? 0.46 : 0.48) : 0.56,
+    roughness: sheen ? (high ? 0.34 : 0.38) : black ? COAT_SHINE.blackRough : COAT_SHINE.rough,
     metalness: sheen ? 0.05 : 0.02,
   };
   // Ordinateur : reflet satiné du poil ras (sheen), très marqué et doré pour l'Akhal-Teké, brun chaud sur le noir.
@@ -768,7 +865,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
   const m = high
     ? new THREE.MeshPhysicalMaterial({
       ...opts,
-      sheen: black ? 0.36 : 0.32 + sheen * 0.6 + 0.18 * gold,
+      sheen: black ? COAT_SHINE.blackSheen : 0.32 + sheen * 0.6 + COAT_SHINE.goldSheen * gold,
       sheenRoughness: sheen ? 0.3 : 0.55,
       sheenColor,
       specularIntensity: black ? 0.6 : 1,
@@ -830,6 +927,8 @@ float hHoofV; // corne des sabots (plus lisse que le poil)
 float hGrainV; // grain du poil couché vers l'arrière (0-1, 0,5 de loin) : le reflet se casse au lieu d'un latex lisse
 float hDarkV; // poil presque noir (bas des membres et crins d'un bai…) : pas de reflet doré dessus
 float hEarIn; // intérieur des oreilles (poils mats)
+float hLid; // paupière supérieure (relief lissé, poil plus foncé et mat)
+float hLidDome; // part de la normale en dôme (paupière supérieure seulement : sous l'œil, le dôme prenait le soleil)
 ${NOISE}
 ${FORE_GLSL}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -841,7 +940,7 @@ ${COAT_FRAGMENT}`)
 roughnessFactor *= mix(1.0, 0.55, step(5.5, vHPart) * step(vHPart, 6.5));
 roughnessFactor *= mix(1.0, 0.8, hHoofV) * mix(1.0, 0.62, hMuz);
 roughnessFactor = clamp(roughnessFactor * (0.78 + 0.44 * hGrainV), 0.04, 1.0);
-roughnessFactor = mix(roughnessFactor, 0.9, hEarIn);`)
+roughnessFactor = mix(roughnessFactor, 0.9, max(hEarIn, hLid));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 #ifdef USE_SHEEN
 material.sheenColor = mix( material.sheenColor, vec3( 0.3, 0.28, 0.26 ), hDarkV * hGold ) * ( 1.0 - hBare );
@@ -851,6 +950,7 @@ ${FINE_AO_APPLY}
 #include <lights_fragment_end>
 ${RIM_FRAGMENT}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `${real ? NORMAL_MAP_FIX : '#include <normal_fragment_maps>'}
+${real ? LID_SMOOTH : ''}
 ${HAIR_BUMP}`);
   };
   m.customProgramCacheKey = () => `horsecoat2${high ? 'p' : 's'}${real ? 'r' : ''}`;

@@ -5,7 +5,7 @@
 // dépend du hasard (graines fixes).
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as THREE from 'three';
-import { coatMaterial, coatGold, COAT_LOOKS } from '../src/game/models/horseCoat.js';
+import { coatMaterial, coatGold, COAT_LOOKS, LID } from '../src/game/models/horseCoat.js';
 import { realHorseBase, buildRealHorseModel, EYE_SCALE, NOSTRIL, EAR_CUP, RIG_BONES } from '../src/game/models/horseReal.js';
 import { gfx } from '../src/game/gfx.js';
 import { createAnimal } from '../src/sim/animal.js';
@@ -232,6 +232,25 @@ describe('finitions de près (étape 9)', () => {
     expect(fs).toContain('c = mix(c, hSkin * 0.32, nos * 0.92)');
     // couronne : plus basse aux talons (0,55 de la hauteur de la pince) : les glomes ne sont plus peints en corne
     expect(fs).toContain('hHoofY * mix(0.55, 1.0,');
+  });
+
+  it('paupière supérieure lisse et sombre : fente repérée (sur le globe, direction unitaire), relief et modelé effacés, normale en dôme', () => {
+    for (const breed of ['haflinger', 'frison', 'selle_francais']) {
+      const md = horse(breed);
+      const u = md.coatMesh.material.userData.horseUniforms;
+      const [sy, sz, cs, sn] = u.hEyeSlit.value.toArray();
+      const er = u.hEye.value.w;
+      // (le milieu de la fente est sur le globe, à moins d'un rayon de son centre, vu de côté)
+      expect(Math.hypot(sy, sz)).toBeGreaterThan(0);
+      expect(Math.hypot(sy, sz)).toBeLessThan(er);
+      expect(Math.hypot(cs, sn)).toBeCloseTo(1, 5);
+      md.dispose();
+    }
+    const sh = compile(coatMaterial(look('haflinger'), horseBuild(null, look('haflinger')), null, realOpts));
+    expect(sh.fragmentShader).toContain('hDet *= 1.0 - hLid;');
+    expect(sh.fragmentShader).toContain('normalize( mix( normal, hDome, hLidDome');
+    expect(sh.fragmentShader).toContain('max(hEarIn, hLid)');
+    expect(LID.upperDark).toBeGreaterThan(0.4);
   });
 
   it('naseau ouvert : le sommet au centre du naseau est enfoncé par rapport à ses voisins (plus qu\'au repos)', () => {

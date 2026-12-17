@@ -208,13 +208,16 @@ export function careTime(hour = 12, sun = null) {
 }
 
 const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
+// Part du sol couverte de neige à la ferme (src/sim/snowCover.js) à partir de laquelle le décor du soin est blanc.
+const SNOW_GROUND_FROM = 0.5;
 
 /**
- * L'ambiance d'un soin : { time, weather, season, lamp, wet, snowy, sun, sky, tint, skyTop, skyLow, fog } où sun est
- * la force du soleil (0 à 1,1), sky celle du ciel (lumière douce), tint la couleur du soleil, skyTop / skyLow celles
- * du ciel (en haut, à l'horizon), lamp : une lampe est allumée (la nuit, ou le soir par gros temps).
+ * L'ambiance d'un soin : { time, weather, season, lamp, wet, snowy, snowGround, sun, sky, tint, skyTop, skyLow, fog }
+ * où sun est la force du soleil (0 à 1,1), sky celle du ciel (lumière douce), tint la couleur du soleil, skyTop /
+ * skyLow celles du ciel (en haut, à l'horizon), lamp : une lampe est allumée (la nuit, ou le soir par gros temps),
+ * snowy : il neige, snowGround : le sol est blanc (il neige, ou la neige tombée tient encore : snowCover, 0 à 1).
  */
-export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', sun = null } = {}) {
+export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', sun = null, snowCover = 0 } = {}) {
   const time = careTime(hour, sun);
   const w = weather === 'heat' ? 'clear' : WEATHERS.includes(weather) ? weather : 'clear';
   const L = {
@@ -247,6 +250,7 @@ export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', 
     lamp: night || (time === 'soir' && (hour % 24) >= 19 && w !== 'clear'),
     wet: w === 'rain' || w === 'storm',
     snowy: w === 'snow',
+    snowGround: w === 'snow' || snowCover >= SNOW_GROUND_FROM,
     foggy: w === 'fog',
     sun: +(L.sun * W.sun).toFixed(3),
     sky: +(L.sky * W.sky).toFixed(3),
@@ -262,17 +266,20 @@ export function gameAmbience(game) {
   let weather = 'clear';
   let season = 'summer';
   let sun = null;
+  let snowCover = 0;
   try {
     if (game) {
       hour = game.hour ?? 12;
       weather = game.weather ?? 'clear';
       season = game.season ?? 'summer';
       sun = game.sun ?? null;
+      // (lieu enneigé : blanc d'office ; ailleurs, la neige tombée qui tient encore au sol)
+      snowCover = game.world?.snowy ? 1 : game.snowCover ?? 0;
     }
   } catch {
     /* jeu incomplet (tests) */
   }
-  return careAmbience({ hour, weather, season, sun });
+  return careAmbience({ hour, weather, season, sun, snowCover });
 }
 
 // ---------------------------------------------------------------- les objets du jour

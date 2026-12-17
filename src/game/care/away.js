@@ -262,7 +262,7 @@ export function dressAway(stage, decor, look, amb = null) {
   const winter = season === 'winter';
   // (blanc : quand il neige ; l'hiver aussi en montagne, en Islande, dans les Rocheuses — ailleurs, un hiver sans neige
   // garde ses collines et ses toits de tous les jours)
-  const white = !!amb?.snowy || (winter && WHITE_WINTER.has(look));
+  const white = !!(amb?.snowGround ?? amb?.snowy) || (winter && WHITE_WINTER.has(look));
   // (au téléphone, en qualité basse : moitié moins d'arbres, moins de fumée, rien d'animé au loin)
   const high = !!stage?.high;
   const r = rng(look.length * 7 + 3);

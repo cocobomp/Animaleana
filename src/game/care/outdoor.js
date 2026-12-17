@@ -13,11 +13,16 @@ import { GRASS_PHOTO, textureCopy } from '../textureAssets.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Couleur de l'herbe selon la saison (multipliée par la texture). */
-export const GRASS_TINT = { spring: 0xe8f4cf, summer: 0xdfe8cf, autumn: 0xe0d8ae, winter: 0xcfd2bf };
+export const GRASS_TINT = { spring: 0xe8f4cf, summer: 0xdfe8cf, autumn: 0xe0d8ae, winter: 0xd8d0a4 };
 // L'herbe photographiée (textureAssets.js) : une dalle de PHOTO_TILE m, plus sombre et plus olive que l'herbe peinte
 // (sa teinte l'éclaircit et la ravive : PHOTO_BOOST multiplie la couleur de la saison), et le relief de ses brins.
 const PHOTO_TILE = 2.4;
 export const PHOTO_BOOST = new THREE.Color(1.3, 1.5, 1.3);
+// L'hiver, la photo (un gazon d'été bien vert) est ternie vers l'olive et la paille : moins de vert, plus de rouge et de
+// bleu (elle en a très peu : le jaune pâle de l'herbe sèche).
+const PHOTO_BOOST_WINTER = new THREE.Color(1.75, 1.38, 2.4);
+/** Ce qui ravive la photo de l'herbe selon la saison (multiplié à la couleur de la saison). */
+export const photoBoost = (season) => (season === 'winter' ? PHOTO_BOOST_WINTER : PHOTO_BOOST);
 const PHOTO_RELIEF = 0.8;
 /** Couleurs du feuillage selon la saison (l'hiver : des arbres nus, quelques sapins). */
 export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a34, 0x5d8a3c, 0x46702f], autumn: [0xc8782c, 0xd8a03a, 0x9a4a28], winter: [0x2f5a3a, 0x355f40, 0x2a5236] };
@@ -37,7 +42,7 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
   ground.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   ground.receiveShadow = true;
   g.add(ground);
-  const tuftMat = keep(new THREE.MeshStandardMaterial({ map: keep(tuftTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : season === 'winter' ? 0xd8d8c4 : 0xffffff }));
+  const tuftMat = keep(new THREE.MeshStandardMaterial({ map: keep(tuftTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : season === 'winter' ? 0xe2d4a2 : 0xffffff }));
   tuftMat.userData.tuft = true;
   const tuftGeo = keep(new THREE.PlaneGeometry(1, 1));
   tuftGeo.translate(0, 0.5, 0);
@@ -109,7 +114,7 @@ function grassGround(keep, size, season) {
     normalMap: relief,
     normalScale: new THREE.Vector2(PHOTO_RELIEF, PHOTO_RELIEF),
     roughness: 1,
-    color: tint.multiply(PHOTO_BOOST),
+    color: tint.multiply(photoBoost(season)),
   });
 }
 

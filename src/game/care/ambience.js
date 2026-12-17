@@ -243,7 +243,7 @@ export function applyAmbience(stage, decor, amb) {
       m.roughness = Math.min(m.roughness, 0.55);
     }
   }
-  if (amb.snowy) {
+  if (amb.snowGround ?? amb.snowy) {
     // (la neige recouvre l'herbe : le sol blanc, les touffes et les fleurs dessous)
     for (const m of grounds) {
       m.map = null;
@@ -271,7 +271,7 @@ export function applyAmbience(stage, decor, amb) {
     }
     if (night) m.color.multiplyScalar(0.6);
   }
-  if (out && amb.snowy) {
+  if (out && (amb.snowGround ?? amb.snowy)) {
     const st = keep(snowTexture());
     st.repeat.set(6, 6);
     const cs = WB0 ? Math.max(30, (WB0.x1 - WB0.x0) * 2, (WB0.z1 - WB0.z0) * 2) : 30;

@@ -122,7 +122,8 @@ const CLEAR_HAZE = 0.3;
 const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.5 };
 // Gris du ciel couvert : le ciel vu (par unité de ciel couvert), la lumière du ciel (toujours un peu : un ciel bleu
 // éclaire l'herbe en bleu-vert, et en plus par temps couvert).
-const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1 };
+// (jamais tout à fait gris : un soupçon de bleu garde la neige blanche, pas beige)
+const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, snowKeepsBlue: 0.7 };
 // Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
 const SKY_LIGHT = 0.6;
 
@@ -295,7 +296,10 @@ gl_FragColor = vec4( retColor, 1.0 );`);
     envSkyMat.onBeforeCompile = (sh) => {
       tint(sh);
       sh.fragmentShader = sh.fragmentShader.replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '')
-        .replace('vec3(1.0, 0.99, 0.96), skyGrey);', 'vec3(1.0, 0.99, 0.96), envGrey);');
+        .replace('vec3(1.0, 0.99, 0.96), skyGrey);', 'vec3(1.0), envGrey);')
+        // (pas de voile de nuages dans la lumière du ciel : ses dessous gris assombriraient toute la scène ; envGrey
+        // suffit à griser la lumière d'un ciel couvert)
+        .replace('if (cloudCover > 0.001 && direction.y > 0.0)', 'if (false)');
     };
     this.moon = this.makeMoon();
     scene.add(this.moon);
@@ -330,7 +334,7 @@ gl_FragColor = vec4( retColor, 1.0 );`);
     if (!this.pmrem) return;
     const high = this.quality === 'high';
     const step = high ? 0.025 : 0.06;
-    const key = `${Math.round(this.sunDir.x / step)}|${Math.round(this.sunDir.y / step)}|${Math.round(this.sunDir.z / step)}|${overcast.toFixed(2)}`;
+    const key = `${Math.round(this.sunDir.x / step)}|${Math.round(this.sunDir.y / step)}|${Math.round(this.sunDir.z / step)}|${overcast.toFixed(2)}|${gfx.snow.value.toFixed(1)}`;
     const now = performance.now();
     if (key === this.envKey || (this.envKey && now - this.envTime < (high ? 800 : 3000))) return;
     this.envKey = key;
@@ -1103,7 +1107,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       ? 0.12 + 0.22 * day * (1 - overcast * 0.3) + 0.42 * night
       : 0.3 + 0.9 * day * (1 - overcast * 0.3) + 0.5 * night;
     u.skyGrey.value = overcast * SKY_GREY.seen;
-    u.envGrey.value = Math.min(1, SKY_GREY.light + overcast * SKY_GREY.lightOvercast);
+    // (sur la neige, la lumière du ciel garde son bleu : une neige blanche aux ombres bleutées, pas beige)
+    const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
+    u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
     this.scene.environmentIntensity = SKY_LIGHT + 0.35 * overcast;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand

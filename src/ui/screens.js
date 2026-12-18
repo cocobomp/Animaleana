@@ -8,10 +8,11 @@ import { listProfiles, loadProfile, createProfile, saveProfile } from '../sim/pr
 import { PLACES, PLACE_IDS } from '../sim/places.js';
 import { SPECIES, offeredSpeciesIds } from '../sim/species.js';
 import { L } from '../i18n.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife } from '../game/models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, updateAvatarLife, removeAvatarShadow } from '../game/models/avatarModel.js';
 import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, characterOf } from '../game/models/avatarCharacters.js';
 import { disposeModel } from '../game/models/animalModel.js';
 import { applyToneMapping } from '../game/gfx.js';
+import { setupAvatarStudio } from './avatarStudio.js'; // lumière de l'aperçu de l'avatar
 import { openExport, pickRestoreFile, openUnreadable, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
 import { cloudCard, syncMessage } from './cloudAccount.js'; // ☁️ compte Google (facultatif)
 import { onCloudChange, cloudState, partyLink, linkToAccount, linkNewParty, deleteKind, deleteParty } from '../cloud/account.js';
@@ -226,7 +227,6 @@ let preview = null;
 // lui-même : on le voyait surtout de profil ou de dos.)
 const PREVIEW_YAW = 0.48;
 const PREVIEW_FOV = 30;
-const PREVIEW_GROUND_LIGHT = 0xeadfd2;
 // Ce qui doit tenir en entier (m) : du dessous des pieds au haut de la coiffure (les boucles, les plus hautes,
 // montent à 1,87 m avec le corps souple), et la largeur.
 const PREVIEW_BOTTOM = -0.02;
@@ -243,19 +243,11 @@ function getPreview() {
   applyToneMapping(renderer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(PREVIEW_FOV, 1, 0.1, 50);
-  // Lumière du dessous claire et chaude : avec un sol brun foncé, le dessous de la mâchoire (la grosse tête de
-  // l'enfant) virait au brun, comme une ombre de barbe.
-  scene.add(new THREE.HemisphereLight(0xffffff, PREVIEW_GROUND_LIGHT, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(2, 4, 3);
-  scene.add(sun);
-  // Petite lumière de face, douce : le visage n'est jamais dans l'ombre.
-  const fill = new THREE.DirectionalLight(0xfff4ea, 0.8);
-  fill.position.set(-0.8, 0.4, 4);
-  scene.add(fill);
+  // Lumière d'un dehors photographié, ombre douce au sol (avatarStudio.js).
+  const studio = setupAvatarStudio(renderer, scene);
   const holder = new THREE.Group();
   scene.add(holder);
-  preview = { renderer, scene, camera, holder, avatar: null, running: false, yaw: PREVIEW_YAW, drag: null, idle: 99 };
+  preview = { renderer, scene, camera, holder, studio, avatar: null, running: false, yaw: PREVIEW_YAW, drag: null, idle: 99 };
   // Tourner le personnage en le faisant glisser (le défilement vertical de la page reste possible).
   const el = renderer.domElement;
   el.style.touchAction = 'pan-y';
@@ -291,9 +283,11 @@ function disposePreview(pv) {
   if (preview === pv) preview = null;
   if (pv.avatar) {
     pv.holder.remove(pv.avatar.root);
+    removeAvatarShadow(pv.avatar);
     disposeModel(pv.avatar.root);
     pv.avatar = null;
   }
+  pv.studio.dispose();
   pv.renderer.dispose();
   try {
     pv.renderer.forceContextLoss();
@@ -331,10 +325,12 @@ export function showAvatarEditor(ui, profile, onDone) {
   const rebuild = () => {
     if (pv.avatar) {
       pv.holder.remove(pv.avatar.root);
+      removeAvatarShadow(pv.avatar);
       disposeModel(pv.avatar.root);
     }
     pv.avatar = buildAvatar(look);
     pv.holder.add(pv.avatar.root);
+    pv.studio.setAvatar(pv.avatar, pv.holder);
   };
   rebuild();
   pv.running = true;
@@ -360,6 +356,7 @@ export function showAvatarEditor(ui, profile, onDone) {
     if (pv.avatar) {
       animateAvatarWalk(pv.avatar, 0, 0);
       updateAvatarLife(pv.avatar, dt, life);
+      pv.studio.sync(pv.avatar);
     }
     const w = canvasBox.clientWidth || 240;
     const hh = canvasBox.clientHeight || 300;

@@ -35,7 +35,7 @@ function offlineServiceWorker() {
       // Les textures photographiées (public/textures/*.webp, voir src/game/textureAssets.js) : aussi hors ligne.
       const textureDir = path.resolve('public/textures');
       const textures = fs.existsSync(textureDir)
-        ? fs.readdirSync(textureDir).filter((f) => /\.webp$/i.test(f)).map((f) => `./textures/${f}`)
+        ? fs.readdirSync(textureDir).filter((f) => /\.(webp|hdr)$/i.test(f)).map((f) => `./textures/${f}`)
         : [];
       // (et les pages de la politique de confidentialité, lues dans le coin des parents : aussi hors ligne)
       const files = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
@@ -122,8 +122,9 @@ function portableFile() {
       // Textures photographiées (public/textures) : incluses de même (src/game/textureAssets.js).
       const textureDir = join(outDir, 'textures');
       if (fs.existsSync(textureDir)) {
-        const textures = Object.fromEntries(fs.readdirSync(textureDir).filter((f) => /\.webp$/i.test(f))
-          .map((f) => [f, `data:image/webp;base64,${fs.readFileSync(join(textureDir, f)).toString('base64')}`]));
+        // (et la photo du ciel, src/game/hdri.js : une image HDR, lue par HDRLoader)
+        const textures = Object.fromEntries(fs.readdirSync(textureDir).filter((f) => /\.(webp|hdr)$/i.test(f))
+          .map((f) => [f, `data:${/\.hdr$/i.test(f) ? 'application/octet-stream' : 'image/webp'};base64,${fs.readFileSync(join(textureDir, f)).toString('base64')}`]));
         html = html.replace('<script type="module">', () => `<script>window.__ANIMADICHELLE_TEXTURES__ = ${JSON.stringify(textures)};</script>\n<script type="module">`);
       }
       writeFileSync(join(outDir, 'ferme-madichelle.html'), html);

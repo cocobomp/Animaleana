@@ -11,7 +11,8 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | --- | --- | --- | --- |
 | Ultimate Nature Pack | [Quaternius](https://quaternius.com) | CC0 1.0 | `tree_*.glb`, `rock_*.glb`, `bush.glb` |
 | Stylized Nature MegaKit (version gratuite) : arbres, sapins, buissons, fleurs, fougères, rochers (à la ferme et au fond des scènes de soin dehors : arbres, haies) | [Quaternius](https://quaternius.com/packs/stylizednaturemegakit.html) | CC0 1.0 | `nature.glb` |
-| Corps des personnages (avatar, visiteurs, aides) : *Superhero_Female* et *Superhero_Male* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb`, `avatar_body_woman.glb`, `avatar_body_man.glb` |
+| Personnages réalistes (avatar, visiteurs, aides) : *Female_Child_01*, *Female_Child_02*, *Male_Child_01*, *Male_Child_02*, *Female_Adult_01*, *Female_Adult_02*, *Female_Adult_04*, *Male_Adult_01*, *Male_Adult_02*, *Male_Adult_05* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `human_fille1.glb`, `human_fille2.glb`, `human_garcon1.glb`, `human_garcon2.glb`, `human_femme1.glb`, `human_femme2.glb`, `human_femme3.glb`, `human_homme1.glb`, `human_homme2.glb`, `human_homme3.glb` |
+| Corps des personnages dessinés (avatar « Dessiné ») : *Superhero_Female* et *Superhero_Male* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb`, `avatar_body_woman.glb`, `avatar_body_man.glb` |
 | Cheval réaliste : modèle et textures (*Realtime Ranchers 3D model pack*) | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Cheval réaliste : squelette (*Rigged horse*) | [ChadM](https://opengameart.org/content/rigged-horse), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Chiens moyens et grands : *Animated Dog Shiba Inu* | [quander](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb` |
@@ -148,6 +149,18 @@ charge pas.
   de la robe changée en carte de grain et masque (plus de taches ni d'ombres de la photo : les robes des races sont
   peintes par le jeu), textures WebP, compression meshopt, version allégée pour le lointain. Fichier : `cow.glb`,
   vaches, génisses et veaux des 11 races.
+
+### Les personnages réalistes (MIT)
+
+- Humains de la **Microsoft Rocketbox Avatar Library**, https://github.com/microsoft/Microsoft-Rocketbox (commit
+  `0943055`), Copyright (c) 2020 Microsoft, licence MIT : enfants *Female_Child_01*, *Female_Child_02*,
+  *Male_Child_01*, *Male_Child_02* (l'avatar du joueur, au choix, et les enfants qui passent) ; adultes
+  *Female_Adult_01*, *Female_Adult_02*, *Female_Adult_04*, *Male_Adult_01*, *Male_Adult_02*, *Male_Adult_05*
+  (visiteurs, aides, voisins, juges). **Modifié** : os renommés, mis à l'échelle et recalés sur le squelette du jeu
+  (bras le long du corps), léger sourire, couleurs de sommets retirées, normales recalculées, cartes de normales
+  converties, textures réduites et passées en WebP, version allégée, compression meshopt. Fichiers :
+  `human_*.glb`. Scripts : `tools/personnage-reel/` (voir son `LISEZMOI.md`) ; en jeu : `src/game/models/avatarBody.js`
+  et `avatarCharacters.js`. Texte de licence : `public/models/LICENSES/microsoft-rocketbox-humains.txt`.
 
 ### Le taureau (MIT)
 

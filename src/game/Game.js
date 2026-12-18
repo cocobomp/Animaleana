@@ -308,7 +308,9 @@ export class Game {
     const rabbitKeys = Object.values(REAL_RABBIT_KEYS);
     const others = preloadModels(Object.keys(MODELS).filter((k) => k !== REAL_HORSE_KEY && k !== REAL_SHEEP_KEY && k !== REAL_GOAT_KEY
       && k !== REAL_COW_KEY && k !== REAL_BULL_KEY
-      && !dogKeys.includes(k) && !catKeys.includes(k) && !rabbitKeys.includes(k) && !BIRD_MODEL_KEYS.includes(k)));
+      && !dogKeys.includes(k) && !catKeys.includes(k) && !rabbitKeys.includes(k) && !BIRD_MODEL_KEYS.includes(k)
+      // (personnages réalistes, 0,4 à 0,75 Mo chacun : demandés par chaque personnage qui en a besoin, avatarBody.js)
+      && !k.startsWith('human_')));
     const horse = others.then(() => loadModel(REAL_HORSE_KEY));
     // Oiseaux réalistes (poule ≈ 0,17 Mo, coq ≈ 0,21 Mo, moineau ≈ 0,08 Mo) : demandés après le cheval, jamais attendus ;
     // les objets du jour des scènes de soin les prennent dès qu'ils sont là (care/extras.js), les dessinés en attendant.

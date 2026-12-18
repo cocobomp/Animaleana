@@ -1,0 +1,46 @@
+Personnages réalistes (ton avatar, les visiteurs, les aides) — humains de la Microsoft Rocketbox Avatar Library
+Fichiers du jeu : human_fille1.glb, human_fille2.glb, human_garcon1.glb, human_garcon2.glb, human_femme1.glb, human_femme2.glb, human_femme3.glb, human_homme1.glb, human_homme2.glb, human_homme3.glb
+
+Source :
+  https://github.com/microsoft/Microsoft-Rocketbox
+  (commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9 — même dépôt que le mouton, la chèvre, le taureau et le moineau)
+  - Assets/Avatars/Children/Female_Child_01 → human_fille1.glb
+  - Assets/Avatars/Children/Female_Child_02 → human_fille2.glb
+  - Assets/Avatars/Children/Male_Child_01 → human_garcon1.glb
+  - Assets/Avatars/Children/Male_Child_02 → human_garcon2.glb
+  - Assets/Avatars/Adults/Female_Adult_01, Female_Adult_02, Female_Adult_04 → human_femme1.glb, human_femme2.glb, human_femme3.glb
+  - Assets/Avatars/Adults/Male_Adult_01, Male_Adult_02, Male_Adult_05 → human_homme1.glb, human_homme2.glb, human_homme3.glb
+
+Licence : MIT (texte complet ci-dessous, celui du fichier LICENSE.md du dépôt).
+
+Modifications faites pour La ferme à Madichelle (scripts de tools/personnage-reel/, voir son LISEZMOI.md) :
+  - os du Biped renommés comme le corps des personnages du jeu ; mis à l'échelle et recalés sur les articulations du
+    jeu (hanches, genoux, chevilles, épaules, coudes), bras le long du corps ;
+  - léger sourire cuit dans la pose de repos ; couleurs de sommets retirées, normales lissées recalculées ;
+  - cartes de normales converties (vert inversé) ; textures réduites (1024 pour les enfants, 512 pour les adultes) et
+    passées en WebP ; cartes de brillance retirées ;
+  - version allégée pour les personnages lointains ; compression meshopt.
+
+-------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

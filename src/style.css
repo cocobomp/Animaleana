@@ -289,6 +289,8 @@ button.sv-card:hover { border-color: var(--primary); }
 .avatar-preview canvas { display: block; width: 100%; height: 100%; }
 /* « Fais-le tourner du doigt » : discret, en bas de l'aperçu, ne gêne pas le glisser. */
 .avatar-spin { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 0.8rem; color: var(--muted); pointer-events: none; opacity: 0.85; }
+/* Personnage réaliste choisi : une phrase douce à la place des couleurs (ses habits et ses cheveux sont les siens). */
+.avatar-hint { margin: 10px 0 0; color: var(--muted); font-size: 0.95rem; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); }
 .swatch-btn.selected { box-shadow: 0 0 0 3px var(--primary); }

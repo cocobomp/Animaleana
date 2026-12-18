@@ -11,12 +11,18 @@
 // LOD_DISTANCE, et toujours en qualité basse (téléphone).
 // Tant que le GLB n'est pas arrivé, le personnage garde le corps procédural ; il est changé sur place à l'arrivée
 // (upgradeWhenReady) sans toucher à son animation.
+// Personnages réalistes (avatarCharacters.js, public/models/human_*.glb, Microsoft Rocketbox, MIT) : même accroche
+// des os, mais tête, visage, yeux et cheveux viennent du GLB avec ses textures ; la tête sculptée n'est pas construite
+// (ou part avec le corps procédural à l'arrivée du GLB), les yeux du GLB suivent le regard et ses paupières le
+// clignement (fitRealHead, updateRealLids).
 
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 import { getModel, loadModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { characterKey, characterOf } from './avatarCharacters.js';
+import { LID_OPEN, LID_CLOSED } from './avatarRig.js';
 
 export const AVATAR_BODY_KEY = 'avatar_body';
 /**
@@ -70,32 +76,50 @@ function boneDrivers(a) {
   return d;
 }
 
-/** Vrai si le corps souple de ce type est prêt (son GLB est chargé). */
-export const hasAvatarBody = (kind = 'child') => !!getModel(BODY_KEYS[kind] ?? AVATAR_BODY_KEY);
+/**
+ * Clé du modèle d'un personnage : son personnage réaliste (avatarCharacters.js), sinon le corps dessiné de son type.
+ * lookOrKind : une apparence, ou directement 'child', 'woman' ou 'man' (corps dessiné).
+ */
+export function bodyModelKey(lookOrKind = 'child') {
+  if (typeof lookOrKind === 'string') return BODY_KEYS[lookOrKind] ?? AVATAR_BODY_KEY;
+  const kind = bodyKind(lookOrKind);
+  const id = characterOf(lookOrKind, kind);
+  return id ? characterKey(id) : BODY_KEYS[kind];
+}
+
+/** Personnage réaliste (tête, visage et cheveux dans le GLB) ? */
+export const isRealCharacter = (look) => !!characterOf(look, bodyKind(look));
+
+/** Vrai si le corps de ce personnage (ou de ce type) est prêt (son GLB est chargé). */
+export const hasAvatarBody = (lookOrKind = 'child') => !!getModel(bodyModelKey(lookOrKind));
 
 const waiting = new Map();
 const requested = new Set();
 
 /** Demande le GLB d'un corps (une fois) ; à son arrivée, les personnages qui l'attendent changent de corps. */
-export function requestAvatarBody(kind = 'child') {
-  if (requested.has(kind)) return;
-  requested.add(kind);
-  loadModel(BODY_KEYS[kind]).then((gltf) => {
+export function requestAvatarBody(lookOrKind = 'child') {
+  const key = bodyModelKey(lookOrKind);
+  if (requested.has(key)) return;
+  requested.add(key);
+  loadModel(key).then((gltf) => {
     if (!gltf) return;
-    for (const { a, look, bump } of waiting.get(kind) ?? []) upgrade(a, look, bump);
-    waiting.delete(kind);
+    for (const { a, look, bump } of waiting.get(key) ?? []) upgrade(a, look, bump);
+    waiting.delete(key);
   });
 }
 
 /** Personnage construit avant l'arrivée du GLB : il prendra le corps souple dès qu'il sera là. */
 export function upgradeWhenReady(a, look, bump = null) {
-  const kind = bodyKind(look);
-  if (!waiting.has(kind)) waiting.set(kind, new Set());
-  waiting.get(kind).add({ a, look, bump });
-  requestAvatarBody(kind);
+  const key = bodyModelKey(look);
+  if (!waiting.has(key)) waiting.set(key, new Set());
+  waiting.get(key).add({ a, look, bump });
+  requestAvatarBody(look);
 }
 
-/** Remplace le corps procédural (meshes marqués userData.avatarBody) par le corps souple. */
+/**
+ * Remplace le corps procédural (objets marqués userData.avatarBody : membres, et pour un personnage réaliste la tête
+ * sculptée, le visage et les cheveux) par le corps souple.
+ */
 function upgrade(a, look, bump) {
   const old = [];
   a.root.traverse((o) => {
@@ -103,7 +127,9 @@ function upgrade(a, look, bump) {
   });
   for (const o of old) {
     o.parent?.remove(o);
-    if (!o.geometry.userData.shared) o.geometry.dispose();
+    o.traverse((m) => {
+      if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
+    });
   }
   attachAvatarBody(a, look, bump);
 }
@@ -145,8 +171,9 @@ function restMatrices(a, groups) {
  * Pose le corps souple sur le personnage a (buildAvatar, groupes au repos ou animés) ; renvoie false si le GLB n'est
  * pas encore chargé. bump : relief de tissu (qualité haute) ou null ; gltf : le GLB (celui du jeu par défaut).
  */
-export function attachAvatarBody(a, look, bump = null, gltf = getModel(BODY_KEYS[bodyKind(look)])) {
+export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModelKey(look))) {
   if (!gltf) return false;
+  const real = realMarks(gltf);
   const scene = cloneSkeleton(gltf.scene);
   scene.updateMatrixWorld(true);
   const meshes = {};
@@ -160,6 +187,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(BODY_KEYS
   });
   if (!skeleton) return false;
   const drivers = boneDrivers(a);
+  if (real) fitRealHead(a, real, skeleton, drivers);
   const groups = [...new Set(Object.values(drivers))];
   const rest = restMatrices(a, groups);
   // Repos de chaque os (repère du GLB = repère du personnage : +Y en haut, +Z devant), avant de les déplacer.
@@ -173,7 +201,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(BODY_KEYS
     g.add(b);
     tmp.decompose(b.position, b.quaternion, b.scale);
   }
-  const mats = makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
+  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low)) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   const lod = new THREE.LOD();
   lod.name = 'avatarBody';
   const levels = gfx.quality === 'high' ? [['high', 0], ['low', LOD_DISTANCE]] : [['low', 0]];
@@ -197,8 +225,99 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(BODY_KEYS
     const bone = skeleton.getBoneByName(n);
     return bone ? { bone, rest: bone.quaternion.clone() } : null;
   });
-  a.body = { lod, skeleton, materials: mats, clavicles };
+  a.body = { lod, skeleton, materials: mats, clavicles, lids: real ? realLids(skeleton) : null };
   return true;
+}
+
+// ------------------------------------------------------------------ personnages réalistes (avatarCharacters.js)
+
+/**
+ * Tête du visage sculpté (repère de sa tête, avatarHead.js) : yeux à 6,4 cm au-dessus du centre et 11 cm devant, haut
+ * du crâne 14,6 cm au-dessus des yeux. La tête d'un personnage réaliste est placée et mise à l'échelle pour que ces
+ * repères tombent sur les siens : les gestes autour de la tête (se gratter, la bombe) restent à leur place.
+ */
+const SCULPT_EYE_Y = 0.064;
+const SCULPT_EYE_Z = 0.11;
+const SCULPT_EYE_TO_TOP = 0.146;
+/** Part de la hauteur des cheveux comptée dans la taille de la tête (les cheveux ne sont pas le crâne). */
+const HEAD_FIT = 0.9;
+/** Paupière fermée : la paupière du haut descend de cette part de l'écart avec celle du bas. */
+const LID_TRAVEL = 0.85;
+
+/** Repères d'un GLB de personnage réaliste (tools/personnage-reel : scene.extras.rbx), sinon null. */
+function realMarks(gltf) {
+  const raw = gltf.scene?.userData?.rbx ?? gltf.userData?.rbx;
+  if (!raw) return null;
+  try {
+    return typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Personnage réaliste : épaules à la place de celles du GLB (largeur, profondeur), tête du jeu sur la sienne, yeux
+ * accrochés à des groupes de la tête (le regard de avatarRig.js les tourne), paupières pilotées par le clignement.
+ * À faire avant la mesure des repos (les groupes y changent de place).
+ */
+function fitRealHead(a, real, skeleton, drivers) {
+  const [sx, , sz] = real.shoulder;
+  a.arms.forEach((arm, i) => arm.position.set((i === 0 ? 1 : -1) * sx, arm.position.y, sz));
+  const eyesY = real.eyes[1];
+  const hs = (HEAD_FIT * (real.top - eyesY)) / SCULPT_EYE_TO_TOP;
+  a.head.scale.setScalar(hs);
+  a.head.position.set(0, eyesY - SCULPT_EYE_Y * hs - a.torso.position.y, real.eyes[2] - SCULPT_EYE_Z * hs);
+  a.hairBulk = 0.012;
+  a.hat = null;
+  a.hairTail = null;
+  const headRest = restMatrices(a, [a.torso, a.head]).get(a.head).invert();
+  a.eyeBalls = ['eye_l', 'eye_r'].map((n) => {
+    const bone = skeleton.getBoneByName(n);
+    const g = new THREE.Group();
+    g.name = `realEye_${n}`;
+    if (bone) g.position.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(headRest);
+    a.head.add(g);
+    drivers[n] = g;
+    return g;
+  });
+  a.lids = [0, 1].map(() => {
+    const o = new THREE.Object3D();
+    o.rotation.x = LID_OPEN;
+    return o;
+  });
+}
+
+/** Paupières du haut d'un personnage réaliste : leur os, son repos et sa course jusqu'à la paupière du bas. */
+function realLids(skeleton) {
+  return ['l', 'r'].map((s) => {
+    const top = skeleton.getBoneByName(`lid_${s}`);
+    const low = skeleton.getBoneByName(`lidlow_${s}`);
+    if (!top || !low || top.parent !== low.parent) return null;
+    return { bone: top, rest: top.position.clone(), travel: low.position.clone().sub(top.position).multiplyScalar(LID_TRAVEL) };
+  });
+}
+
+/** Matières d'un personnage réaliste : celles du GLB (textures partagées, jamais libérées avec lui). */
+function realMaterials(src) {
+  const out = {};
+  for (const [k, m] of Object.entries(src)) {
+    const c = m.clone();
+    for (const t of [c.map, c.normalMap]) if (t) t.userData.shared = true;
+    c.metalness = 0;
+    out[k] = c;
+  }
+  out.skin ??= out.body;
+  return out;
+}
+
+const _lidK = (rot) => Math.max(-0.15, Math.min(1, (rot - LID_OPEN) / (LID_CLOSED - LID_OPEN)));
+
+/** Clignement d'un personnage réaliste : la paupière suit la rotation que avatarRig.js donne à a.lids. */
+function updateRealLids(a) {
+  a.body.lids.forEach((l, i) => {
+    if (!l) return;
+    l.bone.position.copy(l.rest).addScaledVector(l.travel, _lidK(a.lids[i].rotation.x));
+  });
 }
 
 const _arm = new THREE.Vector3();
@@ -210,6 +329,7 @@ const FORWARD = new THREE.Vector3(0, 0, 1);
  * (la clavicule tourne vers le haut) ; sans cela, le haut du bras s'enfonçait dans l'épaule.
  */
 export function updateAvatarBody(a) {
+  if (a.body?.lids) updateRealLids(a);
   const cl = a.body?.clavicles;
   if (!cl) return;
   for (let i = 0; i < 2; i++) {

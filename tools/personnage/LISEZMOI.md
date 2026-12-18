@@ -1,5 +1,8 @@
 # Corps des personnages : fabrication de `public/models/avatar_body*.glb`
 
+> Depuis le 2026-12-18, les personnages sont par défaut réalistes (`tools/personnage-reel`, Microsoft Rocketbox) ;
+> ces corps servent au personnage « Dessiné » (au choix dans l'écran de l'avatar) et de repli pendant le chargement.
+
 Trois corps souples, chacun un seul maillage déformé par un squelette, habillé d'un tee-shirt ample, d'un pantalon
 droit et de bottines, avec de vraies mains :
 

@@ -17,7 +17,7 @@ import { buildFace } from './avatarFace.js';
 import { gfx } from '../gfx.js';
 import { hairGeometry, tintHair, hatScale, HAT_SHAPE, prepareHair, BRAID_END } from './avatarHair.js';
 import { initLife, carryHold, animateAvatarRide } from './avatarRig.js';
-import { attachAvatarBody, bodyKind, hasAvatarBody, upgradeWhenReady } from './avatarBody.js';
+import { attachAvatarBody, bodyKind, hasAvatarBody, isRealCharacter, upgradeWhenReady } from './avatarBody.js';
 
 // Le reste de l'animation (vie, gestes, cheval) est aussi disponible depuis ce module.
 export { updateAvatarLife, startAvatarGesture, stopAvatarGesture, avatarBusy, animateAvatarRide, armIK } from './avatarRig.js';
@@ -171,7 +171,10 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   // sur place à l'arrivée du GLB. Les groupes (squelette du jeu) sont les mêmes dans les deux cas.
   const kind = bodyKind(look);
   if (kind !== 'child') root.scale.setScalar(ADULT_SCALE);
-  const soft = hasAvatarBody(kind);
+  const soft = hasAvatarBody(look);
+  // Personnage réaliste (avatarCharacters.js) : tête, visage et cheveux viennent de son GLB. En l'attendant, la tête
+  // sculptée, le visage et la coiffure sont là, marqués pour partir avec le corps procédural.
+  const real = isRealCharacter(look);
   const addBody = (parent, geo, material, pos, rot, scale) => {
     if (soft) return null;
     const m = add(parent, geo, material, pos, rot, scale);
@@ -267,6 +270,34 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   head.position.set(0, HEAD_Y[kind] - HIP_Y, 0);
   head.scale.setScalar(HEAD_SCALE[kind]);
   torso.add(head);
+  const sculpt = real && soft ? { eyeBalls: [], lids: [], hairTail: null } : sculptHead(head, look, { high, R, soft, style: look.hairStyle ?? 'short' });
+  if (real) for (const o of head.children) o.userData.avatarBody = true;
+  const { eyeBalls, lids, hairTail } = sculpt;
+  const style = look.hairStyle ?? 'short';
+
+  // Volume de la coiffure autour de la tête (et du chapeau) : les gestes (se gratter la tête,
+  // s'étirer) placent les mains autour, sans entrer dedans.
+  const hairBulk = look.hat ? Math.max(HAIR_BULK[style] ?? 0.03, HAT_SHAPE.r * hatScale(style) - 0.12) : HAIR_BULK[style] ?? 0.03;
+  const hat = look.hat ? { r: HAT_SHAPE.r * hatScale(style), c: HAT_SHAPE.c } : null;
+  const a = { root, legs, knees, ankles, arms, elbows, hands, head, torso, chest: body, eyeBalls, lids, hairTail, carry: null, hairStyle: style, hairBulk, hat };
+  initLife(a, seed);
+  if (soft) attachAvatarBody(a, look, bump);
+  else upgradeWhenReady(a, look, bump);
+  return a;
+}
+
+/**
+ * Tête sculptée, visage et coiffure (et casquette) du personnage dessiné, dans le groupe head. Renvoie { eyeBalls,
+ * lids, hairTail }.
+ */
+function sculptHead(head, look, { high, R, soft, style }) {
+  const skin = mat(look.skin, 0.55);
+  const addBody = (parent, geo, material, pos) => {
+    if (soft) return null;
+    const m = add(parent, geo, material, pos);
+    m.userData.avatarBody = true;
+    return m;
+  };
   // Cou du corps en formes lisses (le corps souple a le sien, qui se plie avec la tête).
   if (!soft) addBody(head, new THREE.CylinderGeometry(0.044, 0.05, 0.16, R), skin, [0, -0.09, -0.005]);
   const headGeo = shared(`head${high}`, () => sdfMesh(headSdf, [[-0.16, -0.12, -0.16], [0.16, 0.24, 0.17]], high ? 0.008 : 0.013));
@@ -275,7 +306,6 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   const { eyeBalls, lids } = buildFace(head, look, high);
 
   // --- Cheveux : une vraie masse qui suit le crâne (avatarHair.js), mèches et reflets doux.
-  const style = look.hairStyle ?? 'short';
   // look.helmet : la bombe du cavalier sera posée par-dessus (Player.setHelmet) : les mèches sont rentrées
   // dessous, comme sous un chapeau (sinon les boucles traversaient la coque).
   const hairShapes = hairGeometry(style, !!(look.hat || look.helmet), high, headSdf);
@@ -314,15 +344,7 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
     add(head, new THREE.SphereGeometry(0.012, 8, 6), capMat, [0, cy + (0.237 - cy) * hs, cz]);
   }
 
-  // Volume de la coiffure autour de la tête (et du chapeau) : les gestes (se gratter la tête,
-  // s'étirer) placent les mains autour, sans entrer dedans.
-  const hairBulk = look.hat ? Math.max(HAIR_BULK[style] ?? 0.03, HAT_SHAPE.r * hatScale(style) - 0.12) : HAIR_BULK[style] ?? 0.03;
-  const hat = look.hat ? { r: HAT_SHAPE.r * hatScale(style), c: HAT_SHAPE.c } : null;
-  const a = { root, legs, knees, ankles, arms, elbows, hands, head, torso, chest: body, eyeBalls, lids, hairTail, carry: null, hairStyle: style, hairBulk, hat };
-  initLife(a, seed);
-  if (soft) attachAvatarBody(a, look, bump);
-  else upgradeWhenReady(a, look, bump);
-  return a;
+  return { eyeBalls, lids, hairTail };
 }
 
 /**

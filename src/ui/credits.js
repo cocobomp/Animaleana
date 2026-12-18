@@ -1,8 +1,8 @@
 // ℹ️ À propos : les crédits des modèles 3D, visibles dans le jeu (en bas de l'aide ❓).
 // Les chiens, les chats et les lapins sont sous licence CC-BY 4.0 : l'attribution (auteur, titre, lien, licence,
-// modifications) est obligatoire, ici comme dans CREDITS.md et public/models/LICENSES/. Le mouton, la chèvre, le taureau et
-// le moineau (Microsoft Rocketbox) sont sous licence MIT : leur notice de copyright et le texte de la licence sont gardés
-// ici et dans les fichiers distribués. La vache (Lyndon Daniels), le cheval, la poule et le coq (CDmir) sont sous CC0
+// modifications) est obligatoire, ici comme dans CREDITS.md et public/models/LICENSES/. Les personnages réalistes, le
+// mouton, la chèvre, le taureau et le moineau (Microsoft Rocketbox) sont sous licence MIT : leur notice de copyright
+// et le texte de la licence sont gardés ici et dans les fichiers distribués. La vache (Lyndon Daniels), le cheval, la poule et le coq (CDmir) sont sous CC0
 // (crédit recommandé, donné ici). Rien ici ne dépend du DOM (tests en node).
 // 📱 Dans l'appli des stores, un lien ne s'ouvre jamais directement : le toucher pose d'abord la question pour les
 // adultes (contrôle parental, src/ui/parentGate.js), puis ouvre la page dans le navigateur du système. Sur le site, les
@@ -221,8 +221,22 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Écorce simplifiée, versions lointaines, feuillages teints par saison.', en: 'Simplified bark, distant versions, foliage tinted by season.' },
   },
   {
+    id: 'humans', file: 'human_fille1.glb, human_fille2.glb, human_garcon1.glb, human_garcon2.glb, human_femme1.glb, human_femme2.glb, human_femme3.glb, human_homme1.glb, human_homme2.glb, human_homme3.glb',
+    what: { fr: 'Personnages réalistes (toi, les visiteurs, les aides)', en: 'Realistic characters (you, the visitors, the helpers)' },
+    title: 'Female_Child_01, Female_Child_02, Male_Child_01, Male_Child_02, Female_Adult_01, Female_Adult_02, Female_Adult_04, Male_Adult_01, Male_Adult_02, Male_Adult_05 · Microsoft Rocketbox Avatar Library',
+    author: 'Microsoft (Rocketbox Studios, Microsoft Research)',
+    url: 'https://github.com/microsoft/Microsoft-Rocketbox',
+    license: MIT,
+    notice: 'Copyright (c) 2020 Microsoft',
+    licenseText: ROCKETBOX_MIT,
+    changes: {
+      fr: 'Os renommés, mis à l’échelle et recalés sur le squelette du jeu (bras le long du corps), léger sourire, couleurs de sommets retirées, normales recalculées, cartes de normales converties, textures réduites en WebP, version allégée et compression meshopt.',
+      en: 'Bones renamed, rescaled and fitted to the game’s skeleton (arms down), gentle smile, vertex colours removed, normals recomputed, normal maps converted, textures downsized to WebP, lighter version and meshopt compression.',
+    },
+  },
+  {
     id: 'avatar_body', file: 'avatar_body.glb, avatar_body_woman.glb, avatar_body_man.glb',
-    what: { fr: 'Corps des personnages (toi, les visiteurs, les aides)', en: 'Character bodies (you, the visitors, the helpers)' },
+    what: { fr: 'Corps des personnages dessinés', en: 'Drawn character bodies' },
     title: 'Universal Base Characters (Superhero_Female, Superhero_Male)', author: 'Quaternius',
     url: 'https://quaternius.com/packs/universalbasecharacters.html', license: CC0,
     changes: {

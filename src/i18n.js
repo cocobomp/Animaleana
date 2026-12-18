@@ -75,6 +75,11 @@ const fr = {
 
   avatarTitle: 'Ton avatar',
   avatarSpin: 'Fais-le tourner du doigt',
+  character: 'Personnage',
+  char_girl: 'Fille',
+  char_boy: 'Garçon',
+  char_drawn: 'Dessiné',
+  charRealHint: 'Ses habits et ses cheveux sont les siens. Pour tout choisir toi-même : « Dessiné ».',
   skin: 'Peau',
   hair: 'Cheveux',
   hairStyle: 'Coiffure',
@@ -2648,6 +2653,11 @@ const en = {
 
   avatarTitle: 'Your avatar',
   avatarSpin: 'Swipe to turn around',
+  character: 'Character',
+  char_girl: 'Girl',
+  char_boy: 'Boy',
+  char_drawn: 'Drawn',
+  charRealHint: 'Their clothes and hair are their own. To choose everything yourself: “Drawn”.',
   skin: 'Skin',
   hair: 'Hair',
   hairStyle: 'Hairstyle',

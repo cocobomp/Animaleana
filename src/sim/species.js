@@ -171,7 +171,7 @@ export const SPECIES = {
       { id: 'labrador', name: { fr: 'Labrador', en: 'Labrador' }, origin: null, rarity: 1, scale: 1,
         pattern: 'solid', colors: [C('Sable', 'Yellow', 0xd9b47a, 0xe8cfa3), C('Chocolat', 'Chocolate', 0x5a3621, 0x5a3621), C('Noir', 'Black', 0x1a1716, 0x1a1716), C('Crème', 'Cream', 0xeedcb8, 0xf3e6cc), C('Fox red', 'Fox red', 0xb8692e, 0xc98a4e)] },
       { id: 'berger_allemand', herder: true, name: { fr: 'Berger allemand', en: 'German shepherd' }, origin: null, rarity: 1, scale: 1.05, earType: 'pointed',
-        pattern: 'tan', colors: [C('Noir et feu', 'Black and tan', 0x1c1714, 0xb9773a), C('Noir', 'Black', 0x161312, 0x161312, { pattern: 'solid' }), C('Sable', 'Sable', 0x8a6a44, 0xc89a5e), C('Blanc', 'White', 0xf2efe8, 0xf2efe8, { pattern: 'solid' })] },
+        pattern: 'tan', colors: [C('Noir et feu', 'Black and tan', 0x1c1714, 0xb07a42), C('Noir', 'Black', 0x161312, 0x161312, { pattern: 'solid' }), C('Sable', 'Sable', 0x8a6a44, 0xc89a5e), C('Blanc', 'White', 0xf2efe8, 0xf2efe8, { pattern: 'solid' })] },
       { id: 'golden', name: { fr: 'Golden retriever', en: 'Golden retriever' }, origin: null, rarity: 1, scale: 1, fluff: 1.12,
         pattern: 'solid', colors: [C('Doré', 'Golden', 0xc98c43, 0xddb06f), C('Crème', 'Cream', 0xe9d2a6, 0xf1e2c4), C('Roux foncé', 'Dark red', 0xa9622c, 0xbf7a40)] },
       { id: 'beagle', name: { fr: 'Beagle', en: 'Beagle' }, origin: null, rarity: 1, scale: 0.7, legs: 0.85,

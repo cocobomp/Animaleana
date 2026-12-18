@@ -8,8 +8,10 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval12';
+export const NEWS_ID = 'cheval13';
 export const NEWS = [
+  { icon: '🧒', key: 'realAvatar', since: 13 }, // personnages réalistes (Rocketbox), choix fille / garçon / dessiné
+  { icon: '🐔', key: 'realAnimals', since: 13 }, // poules et coq réalistes, robe du cheval, chiens, moustaches
   { icon: '🧒', key: 'people', since: 12 }, // corps des enfants, femmes et hommes
   { icon: '❄️', key: 'snow', since: 12 }, // neige qui suit la météo, herbe d'hiver, ciel nuageux
   { icon: '🏡', key: 'yard', since: 12 }, // chemins, herbe, arbres, ardoise, niche, clapier, sable

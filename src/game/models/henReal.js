@@ -1,6 +1,7 @@
-// Poules et coqs réalistes : « Chicken (animated) » et « Rooster (Animated) » de CDmir (Čestmír Dammer, CC0,
-// OpenGameArt), exportés en GLB par tools/oiseaux/ (public/models/hen.glb, rooster.glb). Ils marchent, picorent,
-// regardent autour d'eux, mangent ; le coq chante.
+// Poules et coqs réalistes : « Bird_Chicken_Brown_01 », « Bird_Chicken_White_01 » et « Bird_Rooster_Brown_01 » de la
+// Microsoft Rocketbox Avatar Library (MIT), exportés en GLB par tools/oiseaux/ (public/models/hen.glb, hen_white.glb,
+// rooster.glb) avec des clips calculés pour le jeu. Ils marchent (en hochant la tête), picorent, regardent autour
+// d'eux, mangent ; le coq chante.
 //
 // createHen() fabrique une poule (ou un coq) qui vit toute seule dans une zone : elle choisit où aller, s'y tourne
 // (en arc, sans glisser : le pas suit sa vitesse), picore un moment, lève la tête, repart. C'est la même pour les
@@ -14,16 +15,16 @@
 import * as THREE from 'three';
 import { getModel, instantiate, instantiateGltf } from '../assets.js';
 import { isHigh } from '../gfx.js';
-import { whiteHenTexture } from './henCoat.js';
 
 export const HEN_KEY = 'hen_real';
+export const HEN_WHITE_KEY = 'hen_white_real';
 export const ROOSTER_KEY = 'rooster_real';
 export const SPARROW_KEY = 'sparrow_real';
 /** Tous les oiseaux GLB (Game.js les charge après le cheval, sans jamais les attendre). */
-export const BIRD_MODEL_KEYS = [HEN_KEY, ROOSTER_KEY, SPARROW_KEY];
+export const BIRD_MODEL_KEYS = [HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY];
 
-/** Vitesse au pas (m/s, taille du GLB) pour laquelle le clip « walk » ne fait pas glisser les pattes. */
-const WALK_SPEED = { hen: 0.12, rooster: 0.4 };
+/** Vitesse au pas (m/s, taille du GLB) pour laquelle le clip « walk » ne fait pas glisser les pattes (make_hen.py). */
+const WALK_SPEED = { hen: 0.234, rooster: 0.271 };
 /** Rotation la plus rapide autour de la verticale (rad/s). */
 const TURN_RATE = 3.2;
 /** Fondu entre deux clips (s). */
@@ -33,8 +34,14 @@ const NEAR = 0.025;
 /** Les becquées d'une séance (picore, picore, picore…). */
 const PECKS = ['peck1', 'peck2', 'peck3'];
 
+/** Le GLB d'une poule rousse ou blanche, ou d'un coq. */
+const keyOf = (rooster, coat) => {
+  if (rooster) return ROOSTER_KEY;
+  return coat === 'blanche' ? HEN_WHITE_KEY : HEN_KEY;
+};
+
 /** Vrai si le GLB de cette poule (ou de ce coq) est chargé. */
-export const hasRealHen = (rooster = false) => !!getModel(rooster ? ROOSTER_KEY : HEN_KEY);
+export const hasRealHen = (rooster = false, coat = 'rousse') => !!getModel(keyOf(rooster, coat));
 
 /** Les clips du GLB, par nom, prêts à jouer sur ce mixeur. */
 function actionsOf(mixer, clips) {
@@ -50,12 +57,18 @@ function actionsOf(mixer, clips) {
   return out;
 }
 
-/** Matières de cette copie : robe blanche (poule), sans carte de normales en qualité basse (téléphone). */
-function dress(scene, { coat, keep }) {
+/**
+ * Éclat des plumes : les textures de Rocketbox sont peintes pour une lumière plus forte que celle du jeu ; sous notre
+ * soleil, la poule blanche paraissait grise et sale, la rousse terne.
+ */
+const BRIGHT = { rousse: 1.12, blanche: 1.12, coq: 1.1 };
+
+/** Matières de cette copie : éclat de la robe, sans carte de normales en qualité basse (téléphone). */
+function dress(scene, { keep, bright }) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
-    if (coat === 'blanche') m.map = whiteHenTexture(m.map) ?? m.map;
+    m.color.multiplyScalar(bright);
     if (!isHigh()) m.normalMap = null;
     m.needsUpdate = true;
     keep?.(m);
@@ -109,10 +122,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
  * place de celui d'assets.js : tests).
  */
 export function createHen({ rooster = false, coat = 'rousse', area = null, rand = Math.random, keep = null, calm = 0.55, gltf = null } = {}) {
-  const inst = gltf ? instantiateGltf(gltf) : instantiate(rooster ? ROOSTER_KEY : HEN_KEY);
+  const inst = gltf ? instantiateGltf(gltf) : instantiate(keyOf(rooster, coat));
   if (!inst) return null;
   const kind = rooster ? 'rooster' : 'hen';
-  dress(inst.scene, { coat: rooster ? 'rousse' : coat, keep });
+  dress(inst.scene, { keep, bright: rooster ? BRIGHT.coq : BRIGHT[coat] ?? BRIGHT.rousse });
   fixBounds(inst.scene);
   const g = new THREE.Group();
   g.name = rooster ? 'coq' : 'poule';

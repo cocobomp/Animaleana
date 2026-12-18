@@ -1,5 +1,6 @@
-// Les oiseaux réalistes : poule et coq de CDmir (CC0), moineau de Rocketbox (MIT) animé par le code, rouge-gorge et
-// poule blanche repeints (tools/oiseaux/, src/game/models/henReal.js, smallBirdReal.js, henCoat.js, robinCoat.js).
+// Les oiseaux réalistes : poules rousse et blanche, coq et moineau de Rocketbox (MIT) ; clips des poules calculés par
+// tools/oiseaux/make_hen.py, moineau animé par le code, rouge-gorge repeint (tools/oiseaux/, src/game/models/henReal.js,
+// smallBirdReal.js, robinCoat.js).
 // Les GLB sont chargés dans node sans leurs textures (comme le mouton : tests/fixtures/realSheepGltf.js).
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
@@ -8,9 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { glbJson, withoutTextures, loadRealSheepGltf } from './fixtures/realSheepGltf.js';
 import { MODELS } from '../src/game/assets.js';
-import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, ROOSTER_KEY, SPARROW_KEY } from '../src/game/models/henReal.js';
+import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY } from '../src/game/models/henReal.js';
 import { createSmallBird } from '../src/game/models/smallBirdReal.js';
-import { whitenFeathers } from '../src/game/models/henCoat.js';
 import { robinize } from '../src/game/models/robinCoat.js';
 import { extraModel } from '../src/game/care/extras.js';
 import { bag } from '../src/game/care/barnProps.js';
@@ -38,14 +38,15 @@ function rng(seed = 1) {
 beforeAll(async () => {
   await loadRealSheepGltf(); // (pose le faux document de node)
   gltfs.hen = await load('hen.glb');
+  gltfs.white = await load('hen_white.glb');
   gltfs.rooster = await load('rooster.glb');
   gltfs.sparrow = await load('sparrow.glb');
 });
 
 describe('les GLB des oiseaux', () => {
   it('rangés dans MODELS, légers, compressés, crédités', () => {
-    expect(BIRD_MODEL_KEYS).toEqual([HEN_KEY, ROOSTER_KEY, SPARROW_KEY]);
-    const max = { 'hen.glb': 220, 'rooster.glb': 260, 'sparrow.glb': 110 };
+    expect(BIRD_MODEL_KEYS).toEqual([HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY]);
+    const max = { 'hen.glb': 160, 'hen_white.glb': 160, 'rooster.glb': 160, 'sparrow.glb': 110 };
     for (const k of BIRD_MODEL_KEYS) {
       const name = MODELS[k];
       expect(max[name], k).toBeTruthy();
@@ -57,16 +58,19 @@ describe('les GLB des oiseaux', () => {
       const credit = MODEL_CREDITS.find((c) => c.file === name);
       expect(credit, name).toBeTruthy();
     }
-    for (const lic of ['cdmir-poule-coq.txt', 'microsoft-rocketbox-moineau.txt']) {
+    for (const lic of ['microsoft-rocketbox-poules.txt', 'microsoft-rocketbox-moineau.txt']) {
       expect(fs.existsSync(new URL(`../public/models/LICENSES/${lic}`, import.meta.url)), lic).toBe(true);
     }
-    expect(fs.readFileSync(new URL('../public/models/LICENSES/microsoft-rocketbox-moineau.txt', import.meta.url), 'utf8')).toContain('Copyright (c) 2020 Microsoft');
+    for (const lic of ['microsoft-rocketbox-poules.txt', 'microsoft-rocketbox-moineau.txt']) {
+      expect(fs.readFileSync(new URL(`../public/models/LICENSES/${lic}`, import.meta.url), 'utf8')).toContain('Copyright (c) 2020 Microsoft');
+    }
   });
 
   it('la poule et le coq ont leurs clips ; le moineau n\'en a pas (le code l\'anime)', () => {
     const names = (g) => g.animations.map((c) => c.name).sort();
     const common = ['idle', 'look', 'peck1', 'peck2', 'peck3', 'peck_begin', 'peck_end', 'walk'];
     expect(names(gltfs.hen)).toEqual([...common, 'eat'].sort());
+    expect(names(gltfs.white)).toEqual([...common, 'eat'].sort());
     expect(names(gltfs.rooster)).toEqual([...common, 'crow'].sort());
     expect(gltfs.sparrow.animations).toEqual([]);
     const bones = [];
@@ -119,6 +123,34 @@ describe('createHen : une poule qui vit seule', () => {
       expect(moved, 'elle se promène').toBeGreaterThan(0.5);
       for (const s of ['walk', 'peck', 'idle']) expect(seen, `${rooster ? 'coq' : 'poule'} : ${s}`).toContain(s);
       if (rooster) expect(seen).toContain('crow');
+    }
+  });
+
+  it('becquée : le bout du bec descend au sol ; poule blanche : son propre GLB, mêmes gestes', () => {
+    // (la poule regarde vers +x ; debout : le plus en avant des sommets, le bout du bec ; en becquée : le plus bas des
+    // sommets bien devant les doigts)
+    const tip = (g, rooster, coat, clip, t, front = false) => {
+      const hen = createHen({ gltf: g, rooster, coat, rand: rng(2) });
+      const scene = hen.children[0].children[0];
+      const mixer = new THREE.AnimationMixer(scene);
+      mixer.clipAction(g.animations.find((c) => c.name === clip)).play();
+      mixer.setTime(t);
+      hen.updateMatrixWorld(true);
+      let best = null;
+      const v = new THREE.Vector3();
+      scene.traverse((m) => {
+        if (!m.isSkinnedMesh) return;
+        m.skeleton.update();
+        for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+          m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+          if (front ? !best || v.x > best.x : v.x > 0.12 && (!best || v.y < best.y)) best = v.clone();
+        }
+      });
+      return best ?? new THREE.Vector3(0, 1, 0);
+    };
+    for (const [g, rooster, coat] of [[gltfs.hen, false, 'rousse'], [gltfs.white, false, 'blanche'], [gltfs.rooster, true, 'rousse']]) {
+      expect(tip(g, rooster, coat, 'idle', 0, true).y, coat).toBeGreaterThan(rooster ? 0.45 : 0.35);
+      expect(tip(g, rooster, coat, 'peck1', 0.16).y, coat).toBeLessThan(0.03);
     }
   });
 
@@ -181,24 +213,6 @@ describe('createSmallBird : le moineau animé par le code', () => {
 
 describe('les robes repeintes', () => {
   const px = (r, g, b) => new Uint8ClampedArray([r, g, b, 255]);
-
-  it('poule blanche : les plumes rousses blanchissent, la peau rose et les pattes restent', () => {
-    // (une image de 100 × 100 : un pixel brun dans le corps, un rose dans le visage, un clair dans la zone des pattes)
-    const w = 100;
-    const data = new Uint8ClampedArray(w * w * 4);
-    const put = (x, y, p) => data.set(p, (y * w + x) * 4);
-    put(30, 50, px(120, 60, 30));
-    put(2, 50, px(230, 140, 150));
-    put(80, 90, px(220, 200, 160));
-    put(80, 10, px(120, 60, 30)); // (le bec et la crête : pas des plumes)
-    whitenFeathers(data, w, w);
-    const at = (x, y) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
-    const [r, g, b] = at(30, 50);
-    expect(Math.min(r, g, b)).toBeGreaterThan(150);
-    expect(at(2, 50)).toEqual([230, 140, 150]);
-    expect(at(80, 90)).toEqual([220, 200, 160]);
-    expect(at(80, 10)).toEqual([120, 60, 30]);
-  });
 
   it('rouge-gorge : plastron orange, dessus olive, pattes du moineau gardées', () => {
     const w = 100;

@@ -572,6 +572,29 @@ describe('corrections de la contre-vérification (beauté et jeu)', () => {
     sp.dispose();
   });
 
+  it('moustaches : une dizaine de poils par côté, en éventail, qui s\'effacent vers la pointe', () => {
+    const md = cat('europeen');
+    let w = null;
+    md.bone('head').traverse((o) => { if (o.userData?.whiskers) w = o; });
+    md.root.updateMatrixWorld(true);
+    const p = w.geometry.attributes.position;
+    const c = w.geometry.attributes.color;
+    expect(c.itemSize).toBe(4);
+    // (4 segments, donc 8 sommets, par poil)
+    const hairs = p.count / 8;
+    expect(hairs / 2).toBeGreaterThanOrEqual(8);
+    const slopes = [];
+    for (let h = 0; h < hairs; h++) {
+      const a = new THREE.Vector3().fromBufferAttribute(p, h * 8).applyMatrix4(w.matrixWorld);
+      const b = new THREE.Vector3().fromBufferAttribute(p, h * 8 + 7).applyMatrix4(w.matrixWorld);
+      slopes.push((b.y - a.y) / a.distanceTo(b));
+      expect(c.getW(h * 8 + 7), 'pointe').toBeLessThan(c.getW(h * 8) * 0.2);
+    }
+    // (de la plus montante à la plus tombante : un éventail, pas des poils parallèles)
+    expect(Math.max(...slopes) - Math.min(...slopes)).toBeGreaterThan(0.4);
+    md.dispose();
+  });
+
   it('british et chartreux différents : british rond et trapu (tête large, museau court), chartreux plus long ; robes et yeux', () => {
     const br = catBuild(lookOf('british'), 'adult');
     const ch = catBuild(lookOf('chartreux'), 'adult');

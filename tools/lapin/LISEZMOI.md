@@ -110,8 +110,9 @@ comparaisons), dans la même lumière et au même cadrage.
   (`furLight.js`, aussi chez le chat ; avec le lustre du pelage au bord de la silhouette) ; truffe de la couleur de la robe (rose, rose-brun, brun-gris), plus tachée de
   brun par la texture, sillon en « Y » des narines ; nez qui frémit par saccades même au repos (2,2 mm au plus,
   adouci si le système demande moins d'animations).
-- **Moustaches** : longues vibrisses claires de part et d'autre du nez (`addWhiskers`, `petReal.js`), liées à l'os de
-  la tête, plus courtes chez le lapereau, cachées au loin.
+- **Moustaches** : longues vibrisses claires de part et d'autre du nez (`addWhiskers`, `petReal.js`, comme le chat : une
+  dizaine par côté en rangées et en éventail, effacées vers la pointe), liées à l'os de la tête, plus courtes chez le
+  lapereau, cachées au loin.
 - **Lapereaux** (stade « bébé ») : grosse tête, pattes, museau et oreilles courts, poil encore court ; le jeune entre
   les deux ; le lapin change de gabarit quand il grandit (`AnimalEntity.applyScale`).
 - **Robes par shader** (`rabbitCoatPlan`) : la texture d'origine est ramenée à un gris neutre qui **garde son grain**,

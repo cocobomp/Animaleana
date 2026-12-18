@@ -463,35 +463,75 @@ export class WindowMin {
   }
 }
 
+/** Poils de moustache par côté pour un « count » donné : un vrai chat en a une douzaine, en quatre rangées. */
+const WHISKER_DENSITY = 2.5;
+/** Rangées de poils sur le coussinet (de haut en bas). */
+const WHISKER_ROWS = 4;
+/** Segments par poil (une courbe douce). */
+const WHISKER_SEGS = 4;
+/** Opacité du bout d'un poil, en part de celle de sa racine : le poil s'affine jusqu'à disparaître. */
+const WHISKER_TIP_ALPHA = 0.08;
+
+/** Un tirage rejouable dans [0, 1) pour le poil k (pas de hasard : la même tête a toujours les mêmes moustaches). */
+const whiskerJitter = (k, salt) => {
+  const x = Math.sin(k * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
 /**
- * Moustaches (vibrisses) : fines lignes claires courbées, de part et d'autre du museau, liées à l'os de la tête (comme
- * le chat sculpté par le code, catModel.js). o : { pad (coussinet de droite, repère de l'animal au repos, x > 0), head
- * (os de la tête, squelette au repos), len (longueur), count (par côté), spread (écart vertical entre deux poils),
- * curl (ondulation : poil frisé), droop (retombée), color, opacity }. Renvoie la ligne, déjà accrochée à l'os.
+ * Moustaches (vibrisses) : de part et d'autre du museau, une douzaine de poils clairs par côté plantés en rangées sur le
+ * coussinet, en éventail (ceux du haut vers l'avant et le haut, ceux du bas vers le bas), de longueurs inégales,
+ * courbés, et qui s'affinent jusqu'à disparaître (opacité par sommet), liés à l'os de la tête. Avant : quatre lignes
+ * presque parallèles d'un seul point, d'opacité égale, qui se lisaient comme un seul trait blanc. o : { pad (coussinet
+ * de droite, repère de l'animal au repos, x > 0), head (os de la tête, squelette au repos), len (longueur), count
+ * (rangs de poils par côté, × WHISKER_DENSITY), spread (écart vertical entre deux rangées), curl (ondulation : poil
+ * frisé), droop (retombée), color, opacity }. Renvoie les lignes (4 segments par poil), déjà accrochées à l'os.
  */
 export function addWhiskers(o) {
   const pts = [];
-  const count = o.count ?? 4;
+  const alphas = [];
+  const count = Math.max(1, Math.round((o.count ?? 4) * WHISKER_DENSITY));
   const midX = o.midX ?? 0;
+  const spread = o.spread ?? 0.002;
+  const opacity = o.opacity ?? 0.75;
   for (const s of [1, -1]) {
     for (let k = 0; k < count; k++) {
-      const start = V(midX + s * Math.abs(o.pad.x - midX), o.pad.y - k * (o.spread ?? 0.002), o.pad.z - k * 0.001);
-      const dir = V(s, -0.12 + k * 0.1, -0.32 + k * 0.08).normalize();
-      const len = o.len * (1 - k * 0.08);
-      let prev = start;
-      for (let q = 1; q <= 4; q++) {
-        const t = q / 4;
-        const wave = o.curl ? Math.sin(t * 9) * len * 0.05 : 0;
-        const pt = start.clone().addScaledVector(dir, len * t).add(V(0, -len * (o.droop ?? 0.2) * t * t + wave, 0));
-        pts.push(prev, pt);
-        prev = pt;
+      const row = k % WHISKER_ROWS;
+      const col = Math.floor(k / WHISKER_ROWS);
+      const rowT = WHISKER_ROWS > 1 ? row / (WHISKER_ROWS - 1) : 0;
+      const j1 = whiskerJitter(k, s);
+      const j2 = whiskerJitter(k, s + 7);
+      // (racine : rangées les unes sous les autres, colonnes de l'avant vers l'arrière du coussinet)
+      const start = V(midX + s * (Math.abs(o.pad.x - midX) - col * spread * 0.6), o.pad.y + (1 - row) * spread, o.pad.z - col * spread * 1.4);
+      // (éventail : vers le haut et l'avant en haut, vers le bas et l'arrière en bas, un peu au hasard)
+      const up = 0.22 - rowT * 0.55 + (j1 - 0.5) * 0.12;
+      const back = -0.18 - rowT * 0.28 - col * 0.08 + (j2 - 0.5) * 0.12;
+      const dir = V(s, up, back).normalize();
+      const len = o.len * (1.05 - Math.abs(rowT - 0.35) * 0.45 - col * 0.12) * (0.85 + j1 * 0.3);
+      const droop = (o.droop ?? 0.2) * (0.7 + rowT * 0.6);
+      const line = [];
+      for (let q = 0; q <= WHISKER_SEGS; q++) {
+        const t = q / WHISKER_SEGS;
+        const wave = o.curl ? Math.sin(t * 9 + k) * len * 0.05 : 0;
+        const pt = start.clone().addScaledVector(dir, len * t).add(V(0, -len * droop * t * t + wave, -len * 0.08 * t * t));
+        line.push([pt, opacity * (1 - (1 - WHISKER_TIP_ALPHA) * t * t)]);
+      }
+      for (let q = 0; q < WHISKER_SEGS; q++) {
+        for (const [pt, a] of [line[q], line[q + 1]]) {
+          pts.push(pt);
+          alphas.push(a);
+        }
       }
     }
   }
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const col = new THREE.Color(o.color ?? 0xf6f3ec);
+  const rgba = new Float32Array(pts.length * 4);
+  for (let i = 0; i < pts.length; i++) rgba.set([col.r, col.g, col.b, alphas[i]], i * 4);
+  geo.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
   o.head.updateMatrixWorld(true);
   geo.applyMatrix4(new THREE.Matrix4().copy(o.head.matrixWorld).invert());
-  const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: o.color ?? 0xf6f3ec, transparent: true, opacity: o.opacity ?? 0.75 }));
+  const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
   line.castShadow = false;
   line.frustumCulled = false;
   line.userData.whiskers = true;

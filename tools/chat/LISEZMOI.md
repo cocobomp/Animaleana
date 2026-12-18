@@ -154,7 +154,9 @@ comparaisons), dans la même lumière et au même cadrage.
   autour de l'axe du regard au repos (`cGaze` : les yeux divergent un peu), disque de la couleur de la race un peu
   désaturé, anneau clair et doré autour de la pupille, fibres, cercle sombre au bord, ombre de la paupière du haut ;
   pupille ovale assez ouverte (adulte 0,3 rad, 1,55 fois plus haute ; chaton 0,4 rad, 1,35), yeux du chaton bleutés.
-  Deux reflets tournés vers la caméra (une fenêtre en haut, un point en bas) et un liseré clair au bord de la cornée.
+  Deux reflets tournés vers la caméra (une fenêtre ovale à bord doux en haut, un petit point en bas), le ciel en voile
+  clair sur le haut de la cornée et un liseré clair à son bord (avant le 18/12/2026 : deux pastilles blanches nettes et
+  rondes, un regard de peluche).
   Yeux de l'adulte agrandis de 10 % (`eyeSize`). Front des tigrés : seulement le « M » (traits fins) et les lignes des
   joues — les rayures du corps, prises le long du dos, y faisaient une large bande sombre en travers du front.
 - **Oreilles et pelage** (`furLight.js`) : le soleil traverse la peau des oreilles (rose orangé, surtout à
@@ -170,8 +172,12 @@ comparaisons), dans la même lumière et au même cadrage.
   poil en peluche), chartreux plus long (museau, pattes), gris bleu aux yeux orange. **Persan** : face plate en
   rampe douce, la peau autour des yeux suit la tête d'un bloc et le poil n'y pousse pas (yeux dégagés, aussi chez
   le chaton). **Devon rex** : ondulations régulières de la couleur du pelage, presque rien sur la face.
-- **Moustaches** : vibrisses fines et claires (`addWhiskers`, `petReal.js`) liées à l'os de la tête, courtes et rares
-  chez le sphynx, ondulées chez le devon rex ; cachées au loin (version allégée).
+- **Moustaches** : vibrisses fines et claires (`addWhiskers`, `petReal.js`) liées à l'os de la tête : une dizaine par
+  côté plantées en quatre rangées sur le coussinet, en éventail (celles du haut vers l'avant et le haut, celles du bas
+  vers le bas), de longueurs inégales, courbées, et qui s'effacent vers la pointe (opacité par sommet) ; courtes et rares
+  chez le sphynx, ondulées chez le devon rex ; cachées au loin (version allégée). Avant le 18/12/2026 : quatre lignes
+  presque parallèles parties d'un même point, qui se lisaient comme un seul trait blanc. Coût : toujours un seul appel de
+  dessin, 160 sommets de lignes par chat au lieu de 64.
 - **Robes par shader** (`catCoatPlan`, `catTextures.js`/`catBreeds.js`) : la texture d'origine est ramenée à deux
   classes de luminance (fond et rayures) puis recolorée : le **grain du poil est gardé**. Motifs : uni, tigré
   (maquereau, marbré), rosettes (bengal), tiqueté (abyssin), points (siamois, sacré de Birmanie, ragdoll : masque,

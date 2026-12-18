@@ -26,8 +26,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Chèvres (4 races, chevreaux) : *Goat_White_01* et cornes de *Goat_Brown_01*, Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `goat.glb` |
 | Vaches (11 races, génisses, veaux) : la vache du *Realtime Rancher's 3D Model Pack* | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `cow.glb` |
 | Taureaux (11 races) : *Bull_Brown_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `bull.glb` |
-| Poules (rousses et blanches) : *Chicken (animated)* | [CDmir (Čestmír Dammer)](https://opengameart.org/content/chicken-animated), sur OpenGameArt | CC0 1.0 | `hen.glb` |
-| Coqs : *Rooster (Animated)* | [CDmir (Čestmír Dammer)](https://opengameart.org/content/rooster-animated), sur OpenGameArt | CC0 1.0 | `rooster.glb` |
+| Poules rousses et blanches, coqs : *Bird_Chicken_Brown_01*, *Bird_Chicken_White_01* et *Bird_Rooster_Brown_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `hen.glb`, `hen_white.glb`, `rooster.glb` |
 | Petits oiseaux (moineau, rouge-gorge, oiseaux en vol) : *Bird_Sparrow_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `sparrow.glb` |
 
 Conversion : FBX → glTF binaire avec three.js (FBXLoader + GLTFExporter), animations
@@ -177,14 +176,14 @@ Ces modifications sont faites par les scripts de `tools/vache/` (voir `tools/vac
 animations). La vache sculptée par le code reste le modèle de repli pendant le chargement ou si les fichiers ne se
 chargent pas.
 
-### Les poules et le coq (CC0 1.0)
+### Les poules et le coq (MIT)
 
-- « Chicken (animated) » et « Rooster (Animated) » par **CDmir (Čestmír Dammer)**, sur OpenGameArt
-  (https://opengameart.org/content/chicken-animated, https://opengameart.org/content/rooster-animated), CC0 1.0 (domaine
-  public, nous le remercions quand même). Les textures d'origine ont été tirées de photos de Rick Hoppmann (mention de
-  l'auteur). **Modifié** : mis à l'échelle (poule 0,46 m, coq 0,6 m), une seule matière (couleur et normales), 9
-  animations gardées et renommées (repos, regarder, marcher, picorer, manger ; le chant du coq), textures WebP 512,
-  compression meshopt ; la robe blanche des poules est repeinte par le jeu. Fichiers : `hen.glb`, `rooster.glb`.
+- « Bird_Chicken_Brown_01 », « Bird_Chicken_White_01 » et « Bird_Rooster_Brown_01 », **Microsoft Rocketbox Avatar
+  Library**, https://github.com/microsoft/Microsoft-Rocketbox (`Assets/Animals/`), Copyright (c) 2020 Microsoft, licence
+  MIT (texte : `public/models/LICENSES/microsoft-rocketbox-poules.txt`). **Modifié** : os renommés, mis à l'échelle
+  (poule 0,46 m, coq 0,6 m), une seule matière (couleur et normales), 9 animations ajoutées par `tools/oiseaux/make_hen.py`
+  (repos, regarder, marcher en hochant la tête, début, trois becquées et fin de la becquée, manger ; le chant du coq),
+  textures WebP, compression meshopt. Fichiers : `hen.glb`, `hen_white.glb`, `rooster.glb`.
 
 ### Les petits oiseaux (MIT)
 

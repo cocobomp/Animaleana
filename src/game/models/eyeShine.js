@@ -1,15 +1,23 @@
 // Reflets des yeux des animaux réalistes (chats, lapins) : une fenêtre de lumière en haut, du côté de la caméra, et un
-// petit point en bas, toujours là (comme les deux reflets d'un œil filmé), plus un liseré clair au bord de la cornée.
-// Ajoutés à la lumière réfléchie de la matière (après #include <lights_fragment_end>) ; k : force (expression GLSL,
-// 1.0 sur un globe, le masque de l'œil peint sur la peau).
+// petit point en bas, toujours là (comme les deux reflets d'un œil filmé), le ciel sur le haut de la cornée et un
+// liseré clair à son bord : un œil mouillé, bombé. Ajoutés à la lumière réfléchie de la matière (après
+// #include <lights_fragment_end>) ; k : force (expression GLSL, 1.0 sur un globe, le masque de l'œil peint sur la peau).
+// La fenêtre a un bord doux et une forme un peu allongée, le point est discret : avant, deux pastilles blanches nettes
+// et rondes (un œil de peluche) ; le ciel donne au reste de la cornée le voile brillant des photos.
 
 /** Bout de shader des reflets, de force k (expression GLSL). */
 export const eyeShineF = (k = '1.0') => /* glsl */ `
 {
   vec3 eV = normalize(vViewPosition);
   vec3 eR = reflect(-eV, normal);
-  float g1 = smoothstep(0.962, 0.982, dot(eR, normalize(vec3(-0.36, 0.4, 0.84))));
-  float g2 = smoothstep(0.988, 0.995, dot(eR, normalize(vec3(0.34, -0.3, 0.89))));
+  vec3 eW = normalize(vec3(-0.36, 0.4, 0.84));
+  vec3 eWx = normalize(cross(eW, vec3(0.0, 1.0, 0.0)));
+  vec3 eWy = cross(eWx, eW);
+  float wx = dot(eR, eWx) / 0.25;
+  float wy = dot(eR, eWy) / 0.19;
+  float g1 = (1.0 - smoothstep(0.4, 1.0, length(vec2(wx, wy)))) * step(0.0, dot(eR, eW));
+  float g2 = smoothstep(0.991, 0.997, dot(eR, normalize(vec3(0.34, -0.3, 0.89))));
+  float sky = smoothstep(-0.1, 0.7, eR.y);
   float rim = pow(1.0 - clamp(dot(normal, eV), 0.0, 1.0), 3.0);
-  reflectedLight.directSpecular += (vec3(1.6 * g1 + 0.9 * g2) + vec3(0.12) * rim) * (${k});
+  reflectedLight.directSpecular += (vec3(1.5 * g1 + 0.55 * g2) + vec3(0.62, 0.7, 0.8) * (0.1 * sky) + vec3(0.12) * rim) * (${k});
 }`;

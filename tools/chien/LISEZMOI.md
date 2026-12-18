@@ -425,3 +425,15 @@ salon (`cut`), une vitesse pour les allures (`v` : queue relevée en action) et 
   salon applique la coupe environ une seconde après les accessoires ; quand la collerette de la coupe change (`cCut.y`),
   les accessoires du cou sont refaits sur elle. Avant : le foulard restait posé sur la crinière d'avant, à moitié avalé
   par la collerette « lion » (planche téléphone `t3_tel_foulard_puis_coupe`).
+
+## Rocketbox évalué (décembre 2026), non retenu
+
+`Dog_Beagle_01` et `Dog_GermanShepard_01` de la Microsoft Rocketbox Avatar Library (MIT) ont été comparés au
+shiba et au jack sous la même lumière. En image fixe, leur texture photo et leurs proportions de chien de travail
+font plus « vrai », mais : 2 232 et 2 902 triangles (le shiba en a environ 17 000), aucune animation de chien,
+35 os sans oreilles mobiles ni langue, et une robe photo que le shader des robes (`dogCoat.js`) ne peut pas repeindre
+pour les 40 races. Les sources de `build.sh` (`quander_shiba.glb`, `faino_jack.glb`) ne sont plus sur la machine :
+un troisième modèle demanderait de les retélécharger pour refaire les poses reprises. On en a gardé les leçons :
+robe moins saturée (`COAT_CHROMA`), dos plus foncé et dessous plus clair (`COUNTER_SHADE`), selle noire du berger
+qui descend sur les flancs, et têtes d'adulte (tête moins grosse, museau plus long) pour le berger allemand, le
+labrador et le beagle (`dogLook.js`).

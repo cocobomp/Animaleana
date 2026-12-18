@@ -227,10 +227,15 @@ dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) son
 | Cuir des selles, des filets et des licols en cuir : *Leather 037* | [ambientCG](https://ambientcg.com/view?id=Leather037) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `leather037-nr.webp` |
 | Sol de la ferme : herbe *Grass 004*, chemin *Ground 079 S*, gravier *Gravel 022*, neige *Snow 006*, feuilles mortes *Scattered Leaves 009* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `ground-*.webp` |
 | Murs et toits des bâtiments (et de la grange et du silo au fond des scènes de soin dehors) : enduit *Plaster 003*, tuiles *Roofing Tiles 014 A*, ardoises *Roofing Tiles 013 A*, bardage *Wood Siding 008*, planches *Planks 037 A*, moellons *Bricks 089*, pavés *Paving Stones 070* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `bld-*.webp` |
+| Lumière de l'aperçu de l'avatar : photo HDR du ciel *Belfast Farmhouse* | [Poly Haven](https://polyhaven.com/a/belfast_farmhouse) (Dimitrios Savva, photo ; Jarod Guest, traitement) | [CC0 1.0](https://polyhaven.com/license) | `ciel-ferme.hdr` |
 
 Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
 converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe
 peinte par le code reste.
+
+*Belfast Farmhouse* : version 1K HDR, réduite à 256 × 128 px avec Blender (100 Ko), gardée en HDR (Radiance RGBE).
+Éclaire l'aperçu de l'avatar (`src/game/hdri.js`, `src/ui/avatarStudio.js`) ; si elle manque, les lampes d'avant
+restent seules.
 
 *Leather 037* : version 1K JPG ; la normale (convention OpenGL, rouge et vert) et la rugosité (bleu) réunies dans une
 seule image de 512 px en WebP (sharp). Posée en projection triplanaire sur les pièces de sellerie

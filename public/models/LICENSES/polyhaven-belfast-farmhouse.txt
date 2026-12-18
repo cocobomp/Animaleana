@@ -1,0 +1,17 @@
+Belfast Farmhouse (HDRI) — Poly Haven
+Photographie : Dimitrios Savva ; traitement : Jarod Guest
+Fichier du jeu : public/textures/ciel-ferme.hdr
+                 (version 1K HDR réduite à 256 × 128 px avec Blender, format Radiance RGBE)
+
+Source : https://polyhaven.com/a/belfast_farmhouse
+Licence : https://polyhaven.com/license
+
+Licence : CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Tous les assets de Poly Haven sont publiés sous CC0 : ils sont dans le domaine public,
+utilisables pour tout usage, commercial compris, sans attribution obligatoire.
+Nous remercions néanmoins leurs auteurs.
+
+Texte légal complet de la CC0 1.0 :
+https://creativecommons.org/publicdomain/zero/1.0/legalcode

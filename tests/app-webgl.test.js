@@ -34,7 +34,13 @@ vi.mock('three', async (importOriginal) => {
 // (le personnage de l'aperçu : un simple groupe, sans textures peintes sur un canevas)
 vi.mock('../src/game/models/avatarModel.js', async () => {
   const THREE = await import('three');
-  return { buildAvatar: () => ({ root: new THREE.Group() }), animateAvatarWalk: () => {}, updateAvatarLife: () => {} };
+  return {
+    buildAvatar: () => ({ root: new THREE.Group() }),
+    animateAvatarWalk: () => {},
+    updateAvatarLife: () => {},
+    addAvatarShadow: (a) => { a.shadow = true; },
+    removeAvatarShadow: (a) => { a.shadow = null; },
+  };
 });
 
 function fakeStorage(init = {}) {

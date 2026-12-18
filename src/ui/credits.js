@@ -208,6 +208,13 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Relief et rugosité réunis dans une image WebP de 512 px.', en: 'Normal and roughness packed in one 512 px WebP image.' },
   },
   {
+    id: 'skyphoto', file: 'textures/ciel-ferme.hdr',
+    what: { fr: 'Lumière de l\'aperçu de l\'avatar', en: 'Avatar preview lighting' },
+    title: 'Belfast Farmhouse (HDRI)', author: 'Poly Haven (Dimitrios Savva, Jarod Guest)',
+    url: 'https://polyhaven.com/a/belfast_farmhouse', license: CC0,
+    changes: { fr: 'Réduite à 256 × 128 px.', en: 'Downscaled to 256 × 128 px.' },
+  },
+  {
     id: 'ground', file: 'textures/ground-*.webp, textures/bld-*.webp',
     what: { fr: 'Sol, murs et toits de la ferme', en: 'Farm ground, walls and roofs' },
     title: 'Grass 004, Ground 079 S, Gravel 022, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',

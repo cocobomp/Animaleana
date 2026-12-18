@@ -25,6 +25,13 @@ const MAX_UV = 3;
 export const COAT_ROUGH_DRY = 0.7;
 export const COAT_ROUGH_WET = 0.55;
 export const COAT_WET_ALBEDO = 0.7;
+/**
+ * Saturation gardée par la robe peinte (1 : couleurs du jeu telles quelles), selon sa clarté : le feu et le fauve
+ * ressortaient orange vif ; les robes claires (doré, crème) gardent presque toute leur chaleur.
+ */
+export const COAT_CHROMA = { dark: 0.78, light: 0.9 };
+/** Nuance du tronc : dessous éclairci et dos assombri d'autant (fraction de la couleur). */
+export const COUNTER_SHADE = 0.1;
 /** Rugosité de la truffe (cuir humide). */
 const NOSE_ROUGH = 0.4;
 const glslFloat = (x) => x.toFixed(3);
@@ -106,7 +113,7 @@ export function coatPlan(look = {}, breedId = null) {
       P.base = sec;
       P.saddle = 1;
       P.saddleColor = coat;
-      P.saddleLevel = breed === 'yorkshire' ? 0.3 : 0.38;
+      P.saddleLevel = breed === 'yorkshire' ? 0.3 : 0.2;
       if (breed === 'berger_allemand') {
         if (/Sable/.test(name)) {
           P.saddle = 0;
@@ -960,6 +967,11 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     float lift = head * (1.0 - ear) * clamp(ring * 0.8 + bridge * 0.6, 0.0, 1.0) * cSheen;
     c = mix(c, c * 1.8 + vec3(0.012, 0.009, 0.007), lift * 0.6);
   }
+  // Pigment naturel : la mélanine du poil n'est jamais vive (feu, fauve, doré, roux rabattus vers leur gris), et la robe
+  // se nuance comme chez le vrai chien — dos un peu plus foncé, dessous et intérieur plus clairs.
+  float cl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(cl), c, mix(${glslFloat(COAT_CHROMA.dark)}, ${glslFloat(COAT_CHROMA.light)}, smoothstep(0.12, 0.4, cl)));
+  c *= 1.0 + trunk * (${glslFloat(COUNTER_SHADE)} * (1.0 - smoothstep(0.0, 0.4, h)) - ${glslFloat(COUNTER_SHADE)} * smoothstep(0.6, 1.0, h + edge));
   return c;
 }`;
 

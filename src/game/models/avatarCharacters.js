@@ -1,0 +1,59 @@
+// Personnages réalistes (public/models/human_*.glb, faits par tools/personnage-reel depuis la Microsoft Rocketbox
+// Avatar Library, MIT) : corps, visage, yeux, cheveux et habits avec de vraies textures, sur le squelette du jeu.
+// look.character choisit l'un d'eux ; 'drawn' garde le personnage dessiné d'avant (couleurs et coiffures au choix).
+// Sans choix (anciennes parties, visiteurs, aides), un personnage est pris d'après l'apparence : toujours le même pour
+// une même apparence.
+
+/** Personnage dessiné (corps lisse, tête sculptée, coiffures et couleurs au choix). */
+export const DRAWN = 'drawn';
+
+/** Identifiant → { body: 'child' | 'woman' | 'man', girl, emoji } ; le modèle est human_<id>.glb. */
+export const CHARACTERS = {
+  fille1: { body: 'child', girl: true, emoji: '👧🏼' },
+  fille2: { body: 'child', girl: true, emoji: '🧕🏽' },
+  garcon1: { body: 'child', girl: false, emoji: '👦🏻' },
+  garcon2: { body: 'child', girl: false, emoji: '👦🏿' },
+  femme1: { body: 'woman', girl: true, emoji: '👩🏼' },
+  femme2: { body: 'woman', girl: true, emoji: '👩🏻' },
+  femme3: { body: 'woman', girl: true, emoji: '👩🏼' },
+  homme1: { body: 'man', girl: false, emoji: '👨🏻' },
+  homme2: { body: 'man', girl: false, emoji: '👨🏻' },
+  homme3: { body: 'man', girl: false, emoji: '👨🏻‍🦳' },
+};
+
+/** Les enfants que le joueur peut choisir (écran de l'avatar), dans l'ordre. */
+export const PLAYER_CHARACTERS = ['fille1', 'fille2', 'garcon1', 'garcon2'];
+
+/** Clé du modèle (assets.js) d'un personnage réaliste. */
+export const characterKey = (id) => `human_${id}`;
+
+/** Coiffures « de fille » du personnage dessiné : une ancienne partie avec l'une d'elles devient une fille. */
+const GIRL_STYLES = new Set(['long', 'ponytail', 'braid', 'bun', 'curly']);
+/** Peau foncée (luminance 0 à 255) : l'enfant foncé de la bibliothèque. */
+const DARK_SKIN = 110;
+
+const luma = (hex) => 0.299 * ((hex >> 16) & 255) + 0.587 * ((hex >> 8) & 255) + 0.114 * (hex & 255);
+
+/** Petit mélange stable des couleurs de l'apparence (même apparence → même personnage). */
+function lookHash(look) {
+  let h = 2166136261;
+  for (const v of [look.skin, look.hair, look.top, look.bottom, look.shoes]) {
+    h ^= (v ?? 0) >>> 0;
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+/**
+ * Personnage réaliste d'une apparence (son identifiant), ou null pour le personnage dessiné. kind : 'child', 'woman'
+ * ou 'man' (avatarBody.bodyKind).
+ */
+export function characterOf(look, kind = 'child') {
+  if (!look || look.character === DRAWN) return null;
+  if (CHARACTERS[look.character]) return look.character;
+  const pool = Object.keys(CHARACTERS).filter((id) => CHARACTERS[id].body === kind);
+  if (kind !== 'child') return pool[lookHash(look) % pool.length];
+  const girl = GIRL_STYLES.has(look.hairStyle);
+  if (!girl && luma(look.skin ?? 0xffffff) < DARK_SKIN) return 'garcon2';
+  return girl ? 'fille1' : 'garcon1';
+}

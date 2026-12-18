@@ -9,6 +9,7 @@ import { PLACES, PLACE_IDS } from '../sim/places.js';
 import { SPECIES, offeredSpeciesIds } from '../sim/species.js';
 import { L } from '../i18n.js';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife } from '../game/models/avatarModel.js';
+import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, characterOf } from '../game/models/avatarCharacters.js';
 import { disposeModel } from '../game/models/animalModel.js';
 import { applyToneMapping } from '../game/gfx.js';
 import { openExport, pickRestoreFile, openUnreadable, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
@@ -408,6 +409,26 @@ export function showAvatarEditor(ui, profile, onDone) {
     onChange: (e) => { look.hat = e.target.checked; rebuild(); },
   }), ` 🧢 ${t('hat')}`);
 
+  // Personnage : un des enfants réalistes, ou le personnage dessiné (couleurs et coiffure au choix, en dessous).
+  if (!look.character) look.character = characterOf(look) ?? DRAWN;
+  const drawnOptions = h('div', { class: 'avatar-drawn' });
+  const realHint = h('p', { class: 'avatar-hint' }, t('charRealHint'));
+  const showDrawn = () => {
+    const drawn = look.character === DRAWN;
+    drawnOptions.style.display = drawn ? '' : 'none';
+    realHint.style.display = drawn ? 'none' : '';
+  };
+  const characters = h('div', { class: 'row wrap' }, [...PLAYER_CHARACTERS, DRAWN].map((id) => h('button', {
+    class: `small ${look.character === id ? 'primary' : ''}`,
+    onClick: (e) => {
+      look.character = id;
+      e.currentTarget.parentElement.querySelectorAll('.primary').forEach((x) => x.classList.remove('primary'));
+      e.currentTarget.classList.add('primary');
+      showDrawn();
+      rebuild();
+    },
+  }, id === DRAWN ? `🎨 ${t('char_drawn')}` : `${CHARACTERS[id].emoji} ${t(CHARACTERS[id].girl ? 'char_girl' : 'char_boy')}`)));
+
   const done = () => {
     disposePreview(pv);
     profile.avatar = look;
@@ -418,18 +439,22 @@ export function showAvatarEditor(ui, profile, onDone) {
     onDone?.();
   };
 
+  drawnOptions.append(
+    h('h3', {}, t('skin')), swatches('skin', SKINS),
+    h('h3', {}, t('hair')), swatches('hair', HAIRS),
+    h('h3', {}, t('hairStyle')), styles,
+    h('h3', {}, t('top')), swatches('top', CLOTHES),
+    h('h3', {}, t('bottom')), swatches('bottom', CLOTHES),
+    h('h3', {}, t('shoes')), swatches('shoes', CLOTHES),
+    hat);
+  showDrawn();
   ui.screen.replaceChildren(h('div', { class: 'menu avatar-editor' },
     h('h1', {}, `👕 ${t('avatarTitle')}`),
     h('div', { class: 'avatar-layout' },
       canvasBox,
       h('div', { class: 'avatar-options' },
-        h('h3', {}, t('skin')), swatches('skin', SKINS),
-        h('h3', {}, t('hair')), swatches('hair', HAIRS),
-        h('h3', {}, t('hairStyle')), styles,
-        h('h3', {}, t('top')), swatches('top', CLOTHES),
-        h('h3', {}, t('bottom')), swatches('bottom', CLOTHES),
-        h('h3', {}, t('shoes')), swatches('shoes', CLOTHES),
-        hat)),
+        h('h3', {}, t('character')), characters, realHint,
+        drawnOptions)),
     // (📱 le bouton retour fait « ✅ » : les choix sont gardés, UI.back)
     h('button', { class: 'primary big', 'data-escape': true, onClick: done }, `✅ ${t('done')}`)));
   showScreen(ui);

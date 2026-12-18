@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
 
 import { MODELS } from '../src/game/assets.js';
-import { attachAvatarBody, updateAvatarBody, bodyKind, AVATAR_BODY_KEY, BODY_KEYS } from '../src/game/models/avatarBody.js';
+import { attachAvatarBody, updateAvatarBody, bodyKind, bodyModelKey, AVATAR_BODY_KEY, BODY_KEYS } from '../src/game/models/avatarBody.js';
+import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, characterKey, characterOf } from '../src/game/models/avatarCharacters.js';
+import { LID_CLOSED } from '../src/game/models/avatarRig.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
 
 const LOOK = { skin: 0xe8b796, hair: 0x3b2a20, hairStyle: 'short', top: 0x3f7cc4, bottom: 0x2b3550, shoes: 0x3b2a1e };
@@ -183,5 +185,94 @@ describe('corps souple des personnages', () => {
     expect(c.author).toBe('Quaternius');
     expect(c.license.name).toBe('CC0 1.0');
     expect(fs.existsSync(new URL('../public/models/LICENSES/quaternius-universal-base-characters.txt', import.meta.url))).toBe(true);
+  });
+});
+
+/** GLB réaliste de test : celui de fakeGltf, avec les yeux, les paupières et les repères de tools/personnage-reel. */
+function fakeRealGltf() {
+  const g = fakeGltf();
+  const head = g.bones.Head;
+  const add = (name, x, y, z) => {
+    const b = new THREE.Bone();
+    b.name = name;
+    b.position.set(x, y - 1.46, z);
+    head.add(b);
+    return b;
+  };
+  add('eye_l', 0.03, 1.55, 0.06);
+  add('eye_r', -0.03, 1.55, 0.06);
+  add('lid_l', 0.03, 1.56, 0.07);
+  add('lid_r', -0.03, 1.56, 0.07);
+  add('lidlow_l', 0.03, 1.545, 0.07);
+  add('lidlow_r', -0.03, 1.545, 0.07);
+  g.scene.updateMatrixWorld(true);
+  const mesh = g.scene.getObjectByName('Body');
+  const bones = [...mesh.skeleton.bones, ...['eye_l', 'eye_r', 'lid_l', 'lid_r', 'lidlow_l', 'lidlow_r'].map((n) => head.getObjectByName(n))];
+  const skel = new THREE.Skeleton(bones);
+  mesh.bind(skel);
+  g.scene.getObjectByName('BodyLow').bind(skel);
+  mesh.material.name = 'body';
+  g.scene.userData.rbx = JSON.stringify({ shoulder: [0.15, 1.3, -0.05], head: [0, 1.42, -0.05], eyes: [0.03, 1.55, 0.06], top: 1.67, scale: 1.1 });
+  return g;
+}
+
+describe('personnages réalistes (Microsoft Rocketbox)', () => {
+  it("une apparence sans choix prend toujours le même personnage, de son âge ; « Dessiné » garde l'ancien", () => {
+    const girl = { ...LOOK, hairStyle: 'ponytail' };
+    expect(characterOf(girl)).toBe('fille1');
+    expect(characterOf(LOOK)).toBe('garcon1');
+    expect(characterOf({ ...LOOK, skin: 0x5a3a28 })).toBe('garcon2');
+    expect(characterOf({ ...LOOK, character: 'fille2' })).toBe('fille2');
+    expect(characterOf({ ...LOOK, character: DRAWN })).toBe(null);
+    const woman = { ...LOOK, body: 'woman' };
+    expect(CHARACTERS[characterOf(woman, 'woman')].body).toBe('woman');
+    expect(characterOf(woman, 'woman')).toBe(characterOf({ ...woman }, 'woman'));
+    expect(CHARACTERS[characterOf({ ...LOOK, body: 'man' }, 'man')].body).toBe('man');
+    expect(bodyModelKey(girl)).toBe('human_fille1');
+    expect(bodyModelKey({ ...LOOK, character: DRAWN })).toBe(AVATAR_BODY_KEY);
+    expect(bodyModelKey('woman')).toBe(BODY_KEYS.woman);
+    for (const id of PLAYER_CHARACTERS) expect(CHARACTERS[id].body).toBe('child');
+  });
+
+  it('sa tête remplace la tête sculptée : épaules à sa place, yeux qui regardent, paupières qui clignent', () => {
+    const a = mockAvatar();
+    expect(attachAvatarBody(a, LOOK, null, fakeRealGltf())).toBe(true);
+    expect(a.arms[0].position.x).toBeCloseTo(0.15);
+    expect(a.arms[1].position.z).toBeCloseTo(-0.05);
+    expect(a.head.scale.x).toBeGreaterThan(0.5);
+    expect(a.head.scale.x).toBeLessThan(1);
+    expect(a.hairTail).toBe(null);
+    // Au repos, l'œil reste où il était.
+    expect(bonePos(a, 'eye_l').distanceTo(new THREE.Vector3(0.03, 1.55, 0.06))).toBeLessThan(1e-6);
+    const before = bonePos(a, 'eye_l').clone();
+    a.eyeBalls[0].rotation.set(0.3, 0.3, 0);
+    a.root.updateMatrixWorld(true);
+    // (l'os tourne sur place : son centre ne bouge pas, son orientation si)
+    expect(bonePos(a, 'eye_l').distanceTo(before)).toBeLessThan(1e-6);
+    const lid = a.body.skeleton.getBoneByName('lid_l');
+    const open = lid.position.y;
+    a.lids.forEach((l) => { l.rotation.x = LID_CLOSED; });
+    updateAvatarBody(a);
+    expect(open - lid.position.y).toBeGreaterThan(0.01);
+    expect(a.body.materials.body.name).toBe('body');
+  });
+
+  it('les GLB des personnages réalistes sont dans la liste des modèles, assez légers et crédités (MIT, Microsoft)', () => {
+    const c = MODEL_CREDITS.find((x) => x.id === 'humans');
+    const credits = fs.readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8');
+    const lic = fs.readFileSync(new URL('../public/models/LICENSES/microsoft-rocketbox-humains.txt', import.meta.url), 'utf8');
+    for (const id of Object.keys(CHARACTERS)) {
+      const file = MODELS[characterKey(id)];
+      expect(file).toBe(`human_${id}.glb`);
+      const size = fs.statSync(new URL(`../public/models/${file}`, import.meta.url)).size;
+      expect(size).toBeLessThan(450 * 1024);
+      expect(c.file).toContain(file);
+      expect(credits).toContain(file);
+      expect(lic).toContain(file);
+    }
+    expect(c.license.name).toBe('MIT');
+    expect(c.notice).toContain('2020 Microsoft');
+    expect(c.licenseText).toContain('Permission is hereby granted, free of charge');
+    expect(lic).toContain('Permission is hereby granted, free of charge');
   });
 });

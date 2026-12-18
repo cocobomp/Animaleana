@@ -12,7 +12,8 @@
 - **Humains** : stylisés mais lisses et bien proportionnés : Quaternius **Universal Base Characters** + **Universal Animation Library** (CC0), avec la personnalisation par shader.
 - **Nature** : stylisée et texturée (Quaternius **Stylized Nature MegaKit**, CC0).
 - **Lumière** : NeutralToneMapping et environnement du ciel, partout.
-- **Écartés** : Rocketbox pour les humains (risque d'« uncanny valley », peu personnalisable), Quaternius Ultimate Animated Animals (non texturé), Kenney Mini Characters et Cube Pets (style cubique), Mixamo (redistribution des fichiers bruts interdite).
+- **Repris le 2026-12-18** : Rocketbox pour les humains, d'abord écarté (risque d'« uncanny valley », peu personnalisable) : Coco demande du réalisme. Quatre enfants au choix pour l'avatar et six adultes pour les visiteurs et les aides (`tools/personnage-reel`), le personnage dessiné reste au choix (« Dessiné »).
+- **Écartés** : Quaternius Ultimate Animated Animals (non texturé), Kenney Mini Characters et Cube Pets (style cubique), Mixamo (redistribution des fichiers bruts interdite).
 
 ## Contradictions tranchées
 - **Rugosité du chien** : 0.82 en base mais 0.48 sur les robes sombres (`dogReal.js:2176`), et 0.45 mouillé (`dogCoat.js:1338`). Décision : un plancher à 0.70 (sec) et 0.55 (mouillé), plus du sheen. La roughnessMap viendra en vague 2.

@@ -57,6 +57,19 @@ export const MODELS = {
   avatar_body: 'avatar_body.glb',
   avatar_body_woman: 'avatar_body_woman.glb',
   avatar_body_man: 'avatar_body_man.glb',
+  // Personnages réalistes (avatarCharacters.js, avatarBody.js) : enfants et adultes de la Microsoft Rocketbox Avatar
+  // Library (MIT), faits par tools/personnage-reel (recalés sur le squelette du jeu, textures WebP). S'il manque, le
+  // personnage dessiné reste.
+  human_fille1: 'human_fille1.glb',
+  human_fille2: 'human_fille2.glb',
+  human_garcon1: 'human_garcon1.glb',
+  human_garcon2: 'human_garcon2.glb',
+  human_femme1: 'human_femme1.glb',
+  human_femme2: 'human_femme2.glb',
+  human_femme3: 'human_femme3.glb',
+  human_homme1: 'human_homme1.glb',
+  human_homme2: 'human_homme2.glb',
+  human_homme3: 'human_homme3.glb',
   tree_common: 'tree_common.glb',
   tree_common2: 'tree_common2.glb',
   tree_birch: 'tree_birch.glb',

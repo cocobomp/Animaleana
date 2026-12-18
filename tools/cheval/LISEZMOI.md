@@ -848,3 +848,16 @@ le paddock est derrière la caméra au départ (« dos »), puis devant elle («
   au premier cheval) ; une nouvelle race 20 à 75 ms ; un cheval d'une race déjà construite 1 à 5 ms.
 - Fichier portable (`dist/ferme-madichelle.html`, GLB inclus en base64) : 4 376 066 → 4 059 116 octets
   (4,06 Mo, 3,87 Mio).
+
+**Relief de la robe sans facettes** (`shapeFor`) : la robe a ses tangentes par sommet (`computeTangents`, partagées
+par la version réduite). Sans elles, three.js tirait le repère de la carte de relief des dérivées écran, constant sur
+chaque triangle : de près, la carte dessinait les triangles du maillage (pans et arêtes en V sur la gorge, le poitrail,
+le coude, l'avant-bras ; vérifié : ils disparaissent sans la carte de relief, pas sans le modelé). Avec les tangentes,
+le vert de la carte reprend le sens du fichier glTF (le chargeur le retourne pour les dérivées : `normalSign`). Le
+reflet satiné dans le sens du poil (`horseCoatSatin.js`, `SATIN`) est un peu plus fort (lobe fin 0,045 → 0,1, large
+0,04 → 0,045) : au soleil, il dessine l'épaule, l'encolure, l'avant-bras et la cuisse comme sur un cheval pansé.
+Planche avant / après au même cadrage : `crins.html` rend la caméra de chaque vue (`cam`) et la reprend (`o.cam`).
+Essayé et écarté (2026-12) : robe coupée en quatre (Loop, 29 560 triangles) — gain à peine visible une fois les
+tangentes en place, pour quatre fois plus de triangles ; mèches de poil peintes dans le sens du poil — invisibles
+à la distance de la scène de soin ; le cheval Rocketbox (`Horse_Brown_01`, MIT) — 3 272 polygones, queue raide,
+crinière peinte, membres grêles : pas plus réaliste que celui-ci.

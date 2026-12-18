@@ -339,6 +339,30 @@ describe('finitions de près (étape 9)', () => {
     md.dispose();
   });
 
+  it('relief de la robe sans facettes : tangentes par sommet (partagées par la version réduite), vert de la carte dans le sens du fichier', () => {
+    const md = horse('selle_francais');
+    const g = md.coatMesh.geometry;
+    const t = g.attributes.tangent;
+    expect(t?.itemSize).toBe(4);
+    expect(t.count).toBe(g.attributes.position.count);
+    // (tangentes unitaires, couchées sur la peau : perpendiculaires à la normale)
+    const n = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    for (let i = 0; i < t.count; i += 37) {
+      v.fromBufferAttribute(t, i);
+      n.fromBufferAttribute(g.attributes.normal, i);
+      expect(v.length()).toBeCloseTo(1, 3);
+      expect(Math.abs(v.dot(n))).toBeLessThan(1e-3);
+    }
+    md.setLod(1);
+    expect(md.coatMesh.geometry.attributes.tangent).toBe(t);
+    md.setLod(0);
+    // (le chargeur glTF retourne le vert pour le repère tiré des dérivées écran : avec les tangentes, il reprend son sens)
+    const src = gltf.userData.horseBase.prims.coat.material.normalScale;
+    expect(Math.sign(md.coatMesh.material.normalScale.y)).toBe(-Math.sign(src.y));
+    md.dispose();
+  });
+
   it('finitions sans triangle de plus : pelage, yeux et crins comme avant (aucun cil en cartes)', () => {
     const md = horse('selle_francais');
     expect(md.coatMesh.geometry.index.count / 3).toBe(realHorseBase(gltf).prims.coat.index.length / 3);

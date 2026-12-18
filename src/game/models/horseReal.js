@@ -2657,6 +2657,10 @@ function shapeFor(base, B) {
   };
   growBoneBoxes(S.boneBox, dc.pos, coat.si, coat.sw, coat.count);
   growBoneBoxes(S.boneBox, de.pos, base.prims.eye.si, base.prims.eye.sw, base.prims.eye.count);
+  // Tangentes par sommet pour la carte de relief de la robe : sans elles, three.js tire le repère tangent des dérivées
+  // écran, constant sur chaque triangle — le relief dessinait les triangles du maillage en facettes (gorge, poitrail,
+  // coude, avant-bras), de près, au box comme au pré. Partagées par la version réduite (mêmes attributs).
+  S.coatGeo.computeTangents();
   // Version réduite (si le GLB en a une) : mêmes sommets, index simplifié.
   const lc = lodGeometry(S.coatGeo, coat.lodIndex);
   if (lc) {
@@ -3979,8 +3983,10 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   }
 
   const coatSrc = base.prims.coat.material;
+  // (normalSign : le chargeur glTF retourne le vert de la carte de relief pour le repère tiré des dérivées écran ; la robe
+  // a ses tangentes par sommet — shapeFor —, le vert reprend le sens du fichier)
   const coatMat = coatMaterial(look, B, breed, {
-    detail: coatSrc.map, normalMap: coatSrc.normalMap, normalSign: Math.sign(coatSrc.normalScale?.y ?? 1), hoofY: S.hoofY,
+    detail: coatSrc.map, normalMap: coatSrc.normalMap, normalSign: -Math.sign(coatSrc.normalScale?.y ?? 1), hoofY: S.hoofY,
     hooves: S.hooves, eye: S.eyeHL, eyeSlit: S.eyeSlit, nostril: S.nostril, fore: S.foreShade, foreLocks: S.foreLocks,
   });
   // Boîte englobante du cheval, commune à ses maillages : recalculée sur la pose des os à chaque image où il

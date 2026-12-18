@@ -15,8 +15,8 @@
 export const SATIN = {
   sharp: 48, // exposant du lobe fin
   broad: 8, // exposant du lobe large
-  sharpK: 0.045, // force du lobe fin (blanc chaud) : discret, la robe reste du poil, pas de la cire
-  broadK: 0.04, // force du lobe large (teinté de la robe)
+  sharpK: 0.1, // force du lobe fin (blanc chaud) : au soleil, il dessine l'épaule et l'encolure ; pas de la cire
+  broadK: 0.045, // force du lobe large (teinté de la robe)
   shift: 0.12, // décalage des lobes le long de la normale (le poil est incliné sur la peau)
 };
 

@@ -14,7 +14,8 @@
 // Planche des crins du cheval réaliste (outil de mise au point, hors du jeu) : npx vite, puis
 // http://localhost:5173/tools/cheval/crins.html ; await window.crins.show({ breed, color, quality, gait, view, time })
 // rend le cheval de la race dans le box (scène de soin), à l'arrêt ou à une allure (walk, trot, canter, gallop),
-// cadré sur la tête (view: 'head'), l'encolure ('mane'), la queue ('tail') ou en entier ('full').
+// cadré sur la tête (view: 'head'), l'encolure ('mane'), la queue ('tail') ou en entier ('full'). La réponse donne la
+// caméra (cam) : la repasser dans o.cam refait le même cadrage (planche avant / après une retouche).
 import { gfx } from '/src/game/gfx.js';
 import { loadModel } from '/src/game/assets.js';
 import { REAL_HORSE_KEY } from '/src/game/models/horseReal.js';
@@ -61,6 +62,12 @@ async function show(o = {}) {
   await stage.warm();
   const md = stage.model;
   if (o.spec != null) md.hairMesh.material.userData.hairSpec.value = o.spec;
+  // (mise au point de la robe : o.normalScale, relief de la carte de normales × ce nombre, 0 = lisse ; o.nflip, vert de
+  // la carte retourné ; o.flat, modelé peint retiré ; o.lod, version réduite)
+  if (o.normalScale != null) md.coatMesh.material.normalScale.multiplyScalar(o.normalScale);
+  if (o.nflip) md.coatMesh.material.normalScale.y *= -1;
+  if (o.flat) md.coatMesh.material.userData.horseUniforms.hDetail.value = 0;
+  if (o.lod) md.setLod(1);
   if (o.hide) for (const n of o.hide) md.root.traverse((m) => { if (m.isMesh && m !== md.hairMesh && n === 'coat') m.visible = m === md.coatMesh ? false : m.visible; });
   if (o.only) {
     const g = md.hairMesh.geometry = md.hairMesh.geometry.clone();
@@ -90,6 +97,11 @@ async function show(o = {}) {
     full: [L.muzzle, ...L.ears, L.tailTip, ...L.hooves],
   }[o.view ?? 'full'];
   stage.frame(pts, { dir: o.dir ?? [0.4, 0.2, 1], now: true, pad: o.pad ?? 1.1 });
+  // (o.cam : caméra imposée — même cadrage avant et après une retouche ; rendue dans la réponse)
+  if (o.cam) {
+    stage.camPos.fromArray(o.cam.pos);
+    stage.camTarget.fromArray(o.cam.target);
+  }
   stage.camHalf = o.frames ? 1e-4 : stage.camHalf;
   stage.update(dt);
   stage.scene.updateMatrixWorld();
@@ -105,7 +117,7 @@ async function show(o = {}) {
     frames.push(stage.canvas.toDataURL('image/jpeg', 0.85));
   }
   if (frames.length) return { frames };
-  return { tris: md.hairMesh?.geometry?.index?.count / 3, breed: a.breed };
+  return { tris: md.hairMesh?.geometry?.index?.count / 3, breed: a.breed, cam: { pos: stage.camPos.toArray(), target: stage.camTarget.toArray() } };
 }
 
 window.crins = { show };

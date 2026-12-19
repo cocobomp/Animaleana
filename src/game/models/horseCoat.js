@@ -168,6 +168,7 @@ hBare = 0.0;
 hMuz = 0.0;
 hLid = 0.0;
 hLidDome = 0.0;
+hReliefK = 1.0;
 hHoofV = 0.0;
 hGrainV = 0.5;
 hDarkV = 0.0;
@@ -479,7 +480,7 @@ ${NATURAL_MUZZLE}
   }
   // (plus épais au-dessus : le bord de la paupière supérieure et ses cils)
   // (dessous aussi : peau noire large et fondue, comme un trait de khôl ; le rebord clair de la paupière disparaît)
-  float lidR = mix(1.5, 1.24, smoothstep(-0.7, 0.4, (hl.y - hEye.y) / max(hEye.w, 1e-4)));
+  float lidR = mix(1.36, 1.24, smoothstep(-0.7, 0.4, (hl.y - hEye.y) / max(hEye.w, 1e-4)));
   // (quelques triangles du coin arrière de la paupière sont numérotés d'une autre partie, sans poids de tête : le
   // repère de la tête vaut sur tous les sommets, la distance à l'œil suffit)
   float headLid = max(max(isHead, headW), 1.0 - smoothstep(2.4, 3.0, eyeD));
@@ -589,6 +590,7 @@ ${NATURAL_MUZZLE}
   float stifle = isLeg * step(1.5, legI) * smoothstep(0.55, 0.75, h) * (1.0 - smoothstep(1.1, 1.35, h));
   hDet *= 1.0 - 0.75 * stifle;
   hAOt = mix(hAOt, 1.0, 0.75 * stifle);
+  hReliefK = 1.0 - 0.6 * max(stifle, isLeg * (1.0 - smoothstep(0.16, 0.3, h)));
   c *= mix(1.0, hDetTex.r * 2.0, hDet);
 #else
   c *= 1.0 + (hNoise(P * vec3(320.0, 110.0, 70.0)) - 0.5) * 0.07 * (1.0 - aa) * (1.0 - isHoof);
@@ -692,7 +694,7 @@ const NORMAL_MAP_FIX = /* glsl */ `
   float hCov = clamp( hNt.b / 0.9, 0.0, 1.0 );
   hNt = mix( hNt, hNt / max( hCov, 0.05 ), 1.0 - smoothstep( 0.55, 0.65, hNt.b ) );
   vec3 mapN = mix( vec3( 0.0, 0.0, 1.0 ), hNt * 2.0 - 1.0, smoothstep( 0.03, 0.15, hCov ) );
-  mapN.xy *= normalScale;
+  mapN.xy *= normalScale * hReliefK;
   normal = normalize( tbn * mapN );
 #else
 #include <normal_fragment_maps>
@@ -947,6 +949,7 @@ float hHoofV; // corne des sabots (plus lisse que le poil)
 float hGrainV; // grain du poil couché vers l'arrière (0-1, 0,5 de loin) : le reflet se casse au lieu d'un latex lisse
 float hDarkV; // poil presque noir (bas des membres et crins d'un bai…) : pas de reflet doré dessus
 float hEarIn; // intérieur des oreilles (poils mats)
+float hReliefK; // part gardée de la carte de relief (moins au paturon et au grasset, où elle faisait des plis et des anneaux)
 float hLid; // paupière supérieure (relief lissé, poil plus foncé et mat)
 float hLidDome; // part de la normale en dôme (paupière supérieure seulement : sous l'œil, le dôme prenait le soleil)
 ${NOISE}

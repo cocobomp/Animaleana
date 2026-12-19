@@ -861,3 +861,18 @@ Essayé et écarté (2026-12) : robe coupée en quatre (Loop, 29 560 triangles) 
 tangentes en place, pour quatre fois plus de triangles ; mèches de poil peintes dans le sens du poil — invisibles
 à la distance de la scène de soin ; le cheval Rocketbox (`Horse_Brown_01`, MIT) — 3 272 polygones, queue raide,
 crinière peinte, membres grêles : pas plus réaliste que celui-ci.
+
+## Contour arrondi, tête affinée et robes naturelles (décembre 2026)
+
+Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même poids à télécharger) :
+
+- **`src/game/models/horseFine.js`** : pelage fin (33 000 triangles environ au lieu de 7 390), fait par race à partir du
+  maillage déformé. Une arête dont les normales s'écartent reçoit un milieu posé sur leur courbe (triangles PN). Les
+  sommets d'origine restent en place et en tête : harnais, crins et mesures gardent leurs repères. Affiché en deçà de
+  `FINE_DIST` (10 m en haute, 5 m en basse) et dans les scènes de soin ; l'ombre portée garde les 7 390 triangles.
+- **`src/game/models/horseSculpt.js`** : tête plus étroite (ganaches, chanfrein, bout du nez), oreilles × 0,82. Appliqué
+  avant le profil de la race ; yeux, naseaux et harnais suivent.
+- **`src/game/models/horseCoatNatural.js`** : robes rousses moins saturées, dessus charbonné, dessous plus clair, bout du
+  nez foncé, dosés par la graine de chaque cheval. La robe enregistrée dans la partie ne change pas.
+
+`crins.html` accepte `gear` pour voir l'équipement : `{ saddle: 'saddle', pad: 'saddlePad', bridle: 'bridle' }`.

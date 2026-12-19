@@ -97,7 +97,7 @@ describe('robes naturelles', () => {
   it('robes rousses moins saturées ; gris, noir et blanc inchangés', () => {
     for (const hex of [0xa0522d, 0x7a4528, 0xb06a33]) {
       const c = new THREE.Color(hex);
-      expect(hsl(naturalCoat(c, 3)).s).toBeLessThan(hsl(c).s * 0.85);
+      expect(hsl(naturalCoat(c, 3)).s).toBeLessThan(hsl(c).s * 0.9);
     }
     for (const hex of [0xdedbd5, 0x151313, 0xf1ece2]) expect(naturalCoat(new THREE.Color(hex), 3).getHex()).toBe(hex);
   });

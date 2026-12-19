@@ -4204,7 +4204,10 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // (navigateur : une allure calée par temps mort, au plus tard 1 s après ; plus rien si le cheval est parti)
   if (!S.gaits && typeof requestIdleCallback === 'function') {
     const step = () => {
-      if (!disposed && !model.lockGaitStep()) requestIdleCallback(step, { timeout: 1000 });
+      if (disposed) return;
+      if (!model.lockGaitStep()) requestIdleCallback(step, { timeout: 1000 });
+      // (pelage fin préparé d'avance, dans le jeu seulement : pas d'à-coup quand on s'approche)
+      else if (horseView.on) requestIdleCallback(() => { if (!disposed) S.fineGeo ??= fineCoat(S.coatGeo); });
     };
     requestIdleCallback(step, { timeout: 1000 });
   }

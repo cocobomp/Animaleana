@@ -37,6 +37,10 @@ const SPOT_DX = [0, -0.6, 0.6, -1.15, 1.15];
 const SPOT_DY = 8;
 /** Un pas de côté coûte un peu plus qu'un pas en hauteur : l'étiquette reste au-dessus de ce qu'elle nomme. */
 const SIDE_COST = 1.3;
+/** Au-delà de cet écart (px) avec ce qu'elle nomme, une étiquette est cachée : on la croirait sur le bâtiment voisin. */
+const MAX_SHIFT = 92;
+/** À partir de cet écart (px) avec son bord, un fil la relie à ce qu'elle nomme. */
+const STEM_FROM = 16;
 
 /**
  * L'étiquette déjà posée (parmi les n premières) que celle-ci (centre x, haut top ; largeur w, hauteur hh)
@@ -108,7 +112,8 @@ const _ask = { x: 0, top: 0, w: 0, hh: 0, minTop: 0, bottom: 0, W: 0 };
  * bord se pousse (posées dans l'ordre de la liste, les dernières descendaient en cascade : en paysage sur
  * téléphone, « Paddock » sortait de l'écran et « Niche » prenait sa place sous la flèche du tutoriel). Une étiquette
  * prise se décale au plus près, en hauteur ou de côté (freeSpot) ; sans place dans l'écran, elle est cachée plutôt
- * que poussée dehors. opts.obstacles : ce que l'interface pose sur la vue ({ x, top, w, h } : la bulle d'aide, les
+ * que poussée dehors, ou loin de ce qu'elle nomme (MAX_SHIFT). c.rank : les bâtiments (0) se posent avant les animaux
+ * (1), qui se poussent. opts.obstacles : ce que l'interface pose sur la vue ({ x, top, w, h } : la bulle d'aide, les
  * panneaux) — aucune étiquette dessous ; opts.bottom : le bas permis (le haut de la barre du bas, où « Caramel »
  * était coupé). placed : cases réutilisées (renvoie leur nombre). Trie cand sur place.
  */
@@ -118,7 +123,7 @@ export function layoutLabels(cand, m, W, H, minTop, placed = [], { obstacles = [
   for (let i = 1; i < m; i++) {
     const c = cand[i];
     let j = i - 1;
-    while (j >= 0 && cand[j].d > c.d) {
+    while (j >= 0 && ((cand[j].rank ?? 0) - (c.rank ?? 0) || cand[j].d - c.d) > 0) {
       cand[j + 1] = cand[j];
       j--;
     }
@@ -144,7 +149,7 @@ export function layoutLabels(cand, m, W, H, minTop, placed = [], { obstacles = [
     _ask.minTop = minTop;
     _ask.bottom = low;
     _ask.W = W;
-    c.hidden = !freeSpot(placed, n, _ask, _spot);
+    c.hidden = !freeSpot(placed, n, _ask, _spot) || Math.hypot(_spot.x - c.x, _spot.y - c.top) > MAX_SHIFT;
     if (c.hidden) continue;
     c.x = _spot.x;
     c.y = _spot.y;
@@ -482,7 +487,7 @@ export class ManagementView {
       if (cv) {
         const e = enclosure(it.kind);
         items.push({
-          key: `b-${it.kind}`, x: pos.x, z: pos.z, y: 5, cls: 'mgmt-label building',
+          key: `b-${it.kind}`, x: pos.x, z: pos.z, y: 3, cls: 'mgmt-label building',
           text: `${BLD_ICON[it.kind] ?? '🏠'} ${name}${e && RESIZABLE_CORE.includes(it.kind) && !far ? size(e) : ''}`,
           tap: () => cv.tapLabel(it.kind),
         });
@@ -499,7 +504,7 @@ export class ManagementView {
         extra = sick.length ? ` · 🤒 ${sick.length} ⚠️` : '';
       }
       items.push({
-        key: `b-${it.kind}`, x: pos.x, z: pos.z, y: 5, cls: 'mgmt-label building',
+        key: `b-${it.kind}`, x: pos.x, z: pos.z, y: 3, cls: 'mgmt-label building',
         text: far ? `${BLD_ICON[it.kind] ?? '🏠'}${extra.replace(' · ', ' ')}` : `${BLD_ICON[it.kind] ?? '🏠'} ${name}${extra}`,
         tap: () => this.ui.openBuilding(it.kind),
       });
@@ -618,10 +623,13 @@ export class ManagementView {
       const hpx = el.labelH || 44;
       // (dans l'écran : « Maison », en haut à droite, dépassait du bord)
       const x = THREE.MathUtils.clamp(((v.x + 1) / 2) * W, wpx / 2 + 4, Math.max(wpx / 2 + 4, W - wpx / 2 - 4));
-      const c = cand[m] ?? (cand[m] = { el: null, x: 0, top: 0, w: 0, h: 0, y: 0, d: 0, hidden: false });
+      const c = cand[m] ?? (cand[m] = { el: null, ax: 0, ay: 0, rank: 0, x: 0, top: 0, w: 0, h: 0, y: 0, d: 0, hidden: false });
       c.el = el;
       c.x = x;
-      c.top = ((1 - v.y) / 2) * H - 20;
+      c.top = ((1 - v.y) / 2) * H - hpx / 2;
+      c.ax = ((v.x + 1) / 2) * W;
+      c.ay = ((1 - v.y) / 2) * H;
+      c.rank = it.entity ? 1 : 0;
       c.w = wpx;
       c.h = hpx;
       m++;
@@ -639,6 +647,22 @@ export class ManagementView {
       if (el.style.display) el.style.display = '';
       el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(y)}px)`;
       if (el.style.opacity !== op) el.style.opacity = op;
+      this.placeStem(cand[i]);
     }
+  }
+
+  /** Le fil entre une étiquette écartée et ce qu'elle nomme (CSS .mgmt-label::after). */
+  placeStem({ el, x, y, w, h: high, ax, ay }) {
+    const dx = ax - x;
+    const dy = ay - (y + high / 2);
+    const far = Math.hypot(dx, dy);
+    // (le fil part du bord de l'étiquette, pas de son texte)
+    const edge = far > 0 ? Math.min((w / 2) / (Math.abs(dx) / far || 1e-6), (high / 2) / (Math.abs(dy) / far || 1e-6)) : 0;
+    const stem = far - edge > STEM_FROM ? `${Math.round(far - edge)}px` : '0px';
+    if (el.stem === stem && stem === '0px') return;
+    el.stem = stem;
+    el.style.setProperty('--stem-o', `${Math.round(edge)}px`);
+    el.style.setProperty('--stem', stem);
+    el.style.setProperty('--stem-a', `${Math.round(THREE.MathUtils.radToDeg(Math.atan2(dy, dx)))}deg`);
   }
 }

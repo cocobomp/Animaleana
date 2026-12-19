@@ -61,7 +61,7 @@ body.vt-on #cam-btn { z-index: 16; }
 /* Les temps d'une figure (le moulin en quatre) : faits en vert, celui à faire en doré. */
 .vt-dots { display: inline-flex; gap: 6px; margin-left: 8px; }
 .vt-dots i { width: 12px; height: 12px; border-radius: 50%; background: #ece5d6; border: 2px solid #c9bfa9; }
-.vt-dots i.done { background: #4cbf6c; border-color: #1e7a40; }
+.vt-dots i.done { background: #4cbf6c; border-color: #24553f; }
 .vt-dots i.now { background: #ffd34d; border-color: #c98208; transform: scale(1.3); }
 .vt-card small { color: var(--muted); font-weight: 600; font-size: 0.86rem; }
 
@@ -81,7 +81,7 @@ body.vt-on #cam-btn { z-index: 16; }
 }
 .vt-balance-zone {
   position: absolute; top: 3px; bottom: 3px; border-radius: 999px; /* (left et width : GAUGE_ZONE, la vraie zone) */
-  background: rgba(63, 174, 98, 0.45); border: 2px solid #1e7a40;
+  background: rgba(63, 174, 98, 0.45); border: 2px solid #24553f;
 }
 .vt-bubble {
   position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin-left: -23px; margin-top: -23px; border-radius: 50%;
@@ -99,7 +99,7 @@ body.vt-on #cam-btn { z-index: 16; }
 .vt-marks.vt-in { animation: vt-in 0.35s ease-out; }
 @keyframes vt-in { from { transform: translateY(-12px) scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
 .vt-marks-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; gap: 8px; }
-.vt-marks-score { font-size: 1.6rem; color: #1e7a40; font-variant-numeric: tabular-nums; }
+.vt-marks-score { font-size: 1.6rem; color: #24553f; font-variant-numeric: tabular-nums; }
 .vt-marks-judges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
 .vt-judge { display: grid; justify-items: center; background: #f4efe4; border-radius: 10px; padding: 2px 0; }
 .vt-judge small { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
@@ -110,7 +110,7 @@ body.vt-on #cam-btn { z-index: 16; }
 .modal-box > .vt-res-btns { justify-content: center; }
 .modal-box > .vt-res-btns button { min-height: 52px; min-width: 130px; }
 .vt-total { text-align: center; margin: 2px 0 8px; }
-.vt-total b { font-size: 2.6rem; font-weight: 900; color: #1e7a40; font-variant-numeric: tabular-nums; }
+.vt-total b { font-size: 2.6rem; font-weight: 900; color: #24553f; font-variant-numeric: tabular-nums; }
 .vt-total small { font-weight: 800; color: var(--muted); }
 .vt-protocol { font-size: 0.92rem; }
 .vt-protocol th { font-size: 0.78rem; color: var(--muted); text-align: center; padding: 2px 4px; }

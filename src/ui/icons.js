@@ -1,0 +1,115 @@
+// Les icônes de l'interface : un seul jeu au trait (src/ui/iconShapes.js) à la place des emoji des textes.
+// - iconEl(nom) : une icône seule ; withIcons(texte) : le texte, ses emoji connus remplacés par leur icône.
+// - installIcons : h() (src/ui/dom.js) et les textes posés autrement (textContent) passent par withIcons. L'emoji reste
+//   dans la page, invisible : textContent, la recherche d'un bouton par son texte et les tests ne changent pas.
+// - Un emoji sans icône reste tel quel (drapeaux, objets d'un mini-jeu…). Sans installIcons (tests), rien ne change.
+
+import { setTextMaker } from './dom.js';
+import { ICON_SHAPES } from './iconShapes.js';
+
+/** Icône → les emoji qu'elle remplace. */
+const EMOJI_OF = {
+  coin: '🪙 💰', star: '⭐ 🌟', spark: '✨ 🎉 🎊', target: '🎯', trophy: '🏆', medal: '👑 🏅 🎖️ 🥇 🥈 🥉', gift: '🎁', flag: '🏁 🚩 🎈',
+  heart: '❤️ ❤️‍🩹 💚 💛 💞 💕 💖 💗 💙', flame: '🔥', bolt: '⚡',
+  horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', paw: '🐾 🐄', ribbon: '🎀 🏵️',
+  brush: '🧽 🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🤕 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
+  home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ ⚒️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
+  van: '🚐 🚗 🚙 🚚', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',
+  check: '✓ ✔️', checkbox: '✅', square: '⬜', alert: '⚠️ ❗ 🆘', info: 'ℹ️', help: '❓', lock: '🔒', close: '❌ ✖️ ✕', plus: '➕', minus: '➖',
+  right: '➡️ ➜', left: '⬅️', up: '⬆️ ⤴️', down: '⬇️', undo: '↩️ ↩', refresh: '🔄 🔁', turnL: '⟲', turnR: '⟳',
+  play: '▶️ ▶', pause: '⏸️ ⏸', forward: '⏩', skip: '⏭️ ⏭', stop: '⏹️ ⏹', menu: '⋯', book: '📖 📒 📚', list: '📋 📝', calendar: '📅 🗓️', clock: '🕐', timer: '⏱️ ⏳ ⌛',
+  briefcase: '💼', cap: '🎓', shirt: '👕', gear: '⚙️', user: '👤 🧑 🧒 🧍 🧑‍🌾 👩‍🌾 👨‍🌾 🧑‍🏫 👩‍🏫 🧑‍⚕️ 🤠', link: '🤝', strength: '💪', ear: '👂', apple: '🍎 🥕 🍪', egg: '🥚', letters: '🔤', image: '🖼️', trunk: '🪵', gait1: '🐢', users: '👥 👪 🏷️', chat: '💬', mail: '💌', hand: '✋ 🤚 🤲 👋', point: '👉 👆 👇', thumb: '👍',
+  eye: '👀 👁️', search: '🔍', camera: '📷 📸', video: '🎥 🎬', bulb: '💡 🔦', bell: '🔔', sound: '🔊 🔉 🔈 🎵', mute: '🔇', horn: '📣', save: '💾', folder: '📂 📁', box: '📦 🧺 🧳 🧻', trash: '🗑️',
+  cart: '🛒 🛍️', phone: '📱', offline: '📴', keyboard: '⌨️', mouse: '🖱️', robot: '🤖', scale: '⚖️', swap: '⇄', walk: '🚶', run: '🏃 🤸',
+  smile: '😄 😀 😊 😌 🙂 😋', neutral: '😮‍💨 😐 😕', sad: '😣 💢 😢 😟 😞 😨', sun: '☀️ 🏖️', sunset: '🌅 🌇', cloud: '☁️ ⛅', rain: '🌧️ 🌦️', storm: '⛈️ 🌩️', snow: '❄️ 🌨️', fog: '🌫️', moon: '🌙 💤', wind: '💨',
+};
+
+const NAME = new Map();
+for (const [name, list] of Object.entries(EMOJI_OF)) {
+  for (const e of list.split(' ')) {
+    NAME.set(e, name);
+    NAME.set(e.replace(/\uFE0F/g, ''), name); // (avec ou sans le sélecteur « en couleur »)
+  }
+}
+// Les plus longs d'abord (🐈‍⬛ avant 🐈). Un emoji suivi d'une liaison (🧑‍🏫, ❤️‍🩹) en est un autre : laissé tel quel.
+const PATTERN = new RegExp(`(?<!\\u200D)(?:${[...NAME.keys()].sort((a, b) => b.length - a.length).join('|')})(?![\\uFE0F\\u200D\\u{1F3FB}-\\u{1F3FF}])`, 'gu');
+const ELEMENT = 'i-ico';
+const GROUP = 'i-txt';
+
+/** Le nom de l'icône d'un emoji (null s'il n'en a pas). */
+export const iconName = (emoji) => NAME.get(emoji) ?? null;
+
+/** Le texte découpé : [{ text }, { emoji, name }…] ; null s'il n'a aucun emoji à remplacer. */
+export function splitIcons(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(PATTERN)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    out.push({ emoji: m[0], name: NAME.get(m[0]) });
+    at = m.index + m[0].length;
+  }
+  if (!out.length) return null;
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+
+/** Une icône (glyph : l'emoji gardé dans le texte, invisible ; sinon vide). */
+export function iconEl(name, glyph = '') {
+  const el = document.createElement(ELEMENT);
+  el.setAttribute('n', name);
+  el.setAttribute('aria-hidden', 'true');
+  if (glyph) el.append(document.createTextNode(glyph));
+  return el;
+}
+
+/** Un texte prêt à poser : un nœud (les emoji connus en icônes ; texte et icônes tenus ensemble dans un groupe). */
+export function withIcons(text) {
+  const parts = splitIcons(text);
+  if (!parts) return document.createTextNode(text);
+  const nodes = parts.map((p) => (p.name ? iconEl(p.name, p.emoji) : document.createTextNode(p.text)));
+  if (nodes.length === 1) return nodes[0];
+  const group = document.createElement(GROUP);
+  group.append(...nodes);
+  return group;
+}
+
+/** Les tracés d'une icône en SVG (masque : seule l'opacité compte). */
+export function iconSvg(name) {
+  const paths = ICON_SHAPES[name].map((d) => (d.startsWith('●') ? `<path fill="#000" stroke="none" d="${d.slice(1)}"/>` : `<path d="${d}"/>`)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+}
+
+/** La feuille de style : une règle par icône (son masque). */
+export const iconCss = () => Object.keys(ICON_SHAPES).map((n) => `${ELEMENT}[n="${n}"]{--ic:url("data:image/svg+xml,${encodeURIComponent(iconSvg(n))}")}`).join('\n');
+
+const SKIP = new Set(['I-ICO', 'SCRIPT', 'STYLE', 'TEXTAREA', 'OPTION', 'TITLE']);
+
+function swapText(node) {
+  const parent = node.parentNode;
+  if (!parent || SKIP.has(parent.nodeName) || !splitIcons(node.data)) return;
+  parent.replaceChild(withIcons(node.data), node);
+}
+
+function swapTree(root) {
+  if (root.nodeType === Node.TEXT_NODE) return swapText(root);
+  if (root.nodeType !== Node.ELEMENT_NODE || SKIP.has(root.nodeName)) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+  nodes.forEach(swapText);
+}
+
+/** À appeler une fois au démarrage, avant de construire l'interface (src/main.js). */
+export function installIcons(root = document.body) {
+  const style = document.createElement('style');
+  style.textContent = iconCss();
+  document.head.append(style);
+  setTextMaker(withIcons);
+  // Les textes posés sans h() (el.textContent = …) : remplacés avant l'affichage de l'image.
+  new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === 'characterData') swapText(r.target);
+      else r.addedNodes.forEach(swapTree);
+    }
+  }).observe(root, { childList: true, subtree: true, characterData: true });
+}

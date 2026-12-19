@@ -60,7 +60,7 @@ export const KEYS_FR = {
   kc_helpBtn: 'Les touches du clavier',
   // les petits mots, sur ordinateur (la touche en plus du bouton)
   fj_tip_desk: '⤴️ Un tronc devant ! Au galop, bien droit : appuie sur Espace quand le bouton « Sauter » devient vert.',
-  post_hint_desk: '⬆️ Au trot, appuie sur Espace en rythme, quand le cercle se referme : debout, assis, debout, assis… c\'est le trot enlevé, plus doux pour le dos de ton cheval !',
+  post_hint_desk: '⬆️ Trot enlevé : appuie sur Espace quand le cercle se referme, une foulée sur deux.',
   pausedNoAction_desk: '⏸ Le jeu est en pause : appuie sur P (ou ▶) pour reprendre.',
 };
 
@@ -119,6 +119,6 @@ export const KEYS_EN = {
   kc_menu: 'Menu',
   kc_helpBtn: 'Keyboard keys',
   fj_tip_desk: '⤴️ A log ahead! At canter, nice and straight: press Space when the "Jump" button turns green.',
-  post_hint_desk: '⬆️ At trot, press Space in rhythm when the circle closes: up, down, up, down… that is rising trot, gentler on your horse\'s back!',
+  post_hint_desk: '⬆️ Rising trot: press Space when the circle closes, every other stride.',
   pausedNoAction_desk: '⏸ The game is paused: press P (or ▶) to resume.',
 };

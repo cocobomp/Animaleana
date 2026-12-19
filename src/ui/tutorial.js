@@ -399,7 +399,7 @@ export class Tutorial {
 
   /** Bouton du haut (barre d'outils) ou de la barre du temps (⏸ ▶ ⏩), reconnu par la clé de son libellé (data-id). */
   hudButton(id) {
-    return this.ui.hud.querySelector(`.hud-btn[data-id="${id}"], .time-btn[data-id="${id}"]`);
+    return this.ui.hudTarget(id);
   }
 
   sheetButton(label) {
@@ -430,7 +430,8 @@ export class Tutorial {
     const ui = this.ui;
     const g = this.game;
     if (!spec) return {};
-    if (ui.modalOpen) return { el: ui.modal.querySelector('button.primary') };
+    // (le menu ouvert : la fonction cherchée y est rangée ; une autre fenêtre : son bouton principal)
+    if (ui.modalOpen) return { el: (spec.type === 'hud' && ui.modal.querySelector(`.more-sheet [data-id="${spec.id}"]`)) || ui.modal.querySelector('button.primary') };
     switch (spec.type) {
       case 'hud': {
         // Une fenêtre est ouverte : on la ferme d'abord (elle peut cacher les boutons du haut).
@@ -812,7 +813,9 @@ export class Tutorial {
       if (b && b.bottom + 8 > top) top = b.bottom + 8;
     } else {
       // Téléphone : à droite, sous les boutons du haut (en paysage, ils ne prennent que la droite de la barre).
-      top = (hud.querySelector('.hud-buttons')?.getBoundingClientRect().bottom || hud.getBoundingClientRect().bottom || 100) + 6;
+      // (à cheval en portrait, le menu est à côté de la carte d'infos, plus haute que lui : sous les deux)
+      const bar = window.innerWidth <= 640 ? null : hud.querySelector('.hud-buttons');
+      top = ((bar ?? hud).getBoundingClientRect().bottom || 100) + 6;
       const b = this.bubbleBox();
       const r = el.getBoundingClientRect();
       if (b && b.left < r.right && b.right > r.left && b.bottom + 6 > top) top = b.bottom + 6;

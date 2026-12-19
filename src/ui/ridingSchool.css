@@ -32,7 +32,7 @@
 body.rs-teaching .actv-choice-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
 /* La zone verte : du moment « bien » jusqu'à la fin ; le trait du milieu, c'est « parfait » (src/game/TeachSession.js). */
 body.rs-teaching .actv-progress { height: 18px; }
-body.rs-teaching .actv-progress-target::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #1e7a40; }
+body.rs-teaching .actv-progress-target::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #24553f; }
 body.rs-teaching .actv-choice { min-height: 80px; }
 body.rs-teaching .actv-choice .ico { font-size: 2rem; }
 

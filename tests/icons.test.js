@@ -1,0 +1,40 @@
+// Les icônes au trait à la place des emoji de l'interface (src/ui/icons.js).
+import { describe, it, expect } from 'vitest';
+
+import { splitIcons, iconName, iconCss, iconSvg } from '../src/ui/icons.js';
+import { ICON_SHAPES } from '../src/ui/iconShapes.js';
+
+describe('icônes de l\'interface', () => {
+  it('un emoji connu devient une icône, le texte autour reste', () => {
+    expect(splitIcons('🐴 Trot')).toEqual([{ emoji: '🐴', name: 'horse' }, { text: ' Trot' }]);
+    expect(splitIcons('Jour 3 · ☀️ 21 °C').map((x) => x.name ?? x.text)).toEqual(['Jour 3 · ', 'sun', ' 21 °C']);
+  });
+
+  it('avec ou sans le sélecteur « en couleur », c\'est la même icône', () => {
+    expect(iconName('⚙️')).toBe('gear');
+    expect(iconName('⚙')).toBe('gear');
+  });
+
+  it('un texte sans emoji, un drapeau ou un emoji inconnu : rien à remplacer', () => {
+    for (const s of ['Bonjour', '🇫🇷 Normandie', '🦷 Dents', '1 250', '🧑🏽']) expect(splitIcons(s), s).toBe(null);
+  });
+
+  it('un emoji composé n\'est jamais coupé en deux', () => {
+    expect(splitIcons('👩‍🚀 ici')).toBe(null);
+    expect(splitIcons('🧑‍🏫 cours')[0]).toEqual({ emoji: '🧑‍🏫', name: 'user' });
+  });
+
+  it('remis bout à bout, les morceaux redonnent le texte d\'origine (textContent ne change pas)', () => {
+    const s = '⭐ Niveau 4. Débloqué : 🐕 agility, 🧭 randonnée ➜ ok ✅';
+    expect(splitIcons(s).map((x) => x.emoji ?? x.text).join('')).toBe(s);
+  });
+
+  it('chaque icône a un dessin, et une règle dans la feuille de style', () => {
+    const css = iconCss();
+    for (const n of Object.keys(ICON_SHAPES)) {
+      expect(iconSvg(n), n).toMatch(/<path/);
+      expect(css).toContain(`[n="${n}"]`);
+    }
+    for (const e of ['🐴', '⏸', '🪙', '📖', '🧍', '🤝']) expect(ICON_SHAPES[iconName(e)], e).toBeDefined();
+  });
+});

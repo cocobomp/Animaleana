@@ -176,25 +176,29 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
   };
   const visible = (ui) => ui.toasts.children.filter((x) => !x.classList.contains('out')).map((x) => x.textContent);
 
-  it('à pied : tous à la fois, comme avant (quatre au plus)', () => {
+  it('à pied : deux à la fois, les autres à leur tour', () => {
     const ui = fakeUi();
-    for (let i = 1; i <= 5; i++) ui.toast(`m${i}`);
-    expect(visible(ui)).toEqual(['m2', 'm3', 'm4', 'm5']);
+    for (let i = 1; i <= 5; i++) ui.toast(`m${i}`, 3200);
+    expect(visible(ui)).toEqual(['m1', 'm2']);
+    vi.advanceTimersByTime(3200);
+    expect(visible(ui)).toEqual(['m3', 'm4']);
+    vi.advanceTimersByTime(3200);
+    expect(visible(ui)).toEqual(['m5']);
   });
 
-  it('à cheval sur un téléphone : deux à la fois, les suivants viennent quand un message s\'en va ; aucun perdu', () => {
+  it('à cheval : un seul à la fois, les suivants viennent quand un message s\'en va ; aucun perdu', () => {
     document.body.classList.add('riding');
     const ui = fakeUi();
     const seen = new Set();
     const look = () => visible(ui).forEach((x) => seen.add(x));
     for (let i = 1; i <= 5; i++) ui.toast(`m${i}`, 3200);
     look();
-    expect(visible(ui)).toEqual(['m1', 'm2']);
-    expect(ui.toastWait.length).toBe(3);
+    expect(visible(ui)).toEqual(['m1']);
+    expect(ui.toastWait.length).toBe(4);
     for (let k = 0; k < 6; k++) {
       vi.advanceTimersByTime(3200);
       look();
-      expect(visible(ui).length).toBeLessThanOrEqual(2);
+      expect(visible(ui).length).toBeLessThanOrEqual(1);
     }
     expect([...seen]).toEqual(['m1', 'm2', 'm3', 'm4', 'm5']);
     expect(ui.toastWait.length).toBe(0);
@@ -216,18 +220,18 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(ui.toastWait.map((x) => x[0])).toEqual(['m5', 'm6', 'm7', 'm8']);
   });
 
-  it('on descend : ceux qui attendaient viennent tout de suite', () => {
+  it('on descend : un de plus vient tout de suite', () => {
     document.body.classList.add('riding');
     const ui = fakeUi();
     for (let i = 1; i <= 4; i++) ui.toast(`m${i}`);
     document.body.classList.remove('riding');
     ui.nextToast();
-    expect(visible(ui)).toEqual(['m1', 'm2', 'm3', 'm4']);
+    expect(visible(ui)).toEqual(['m1', 'm2']);
   });
 
-  it('petit écran (667 px de haut) ou paysage : un seul à la fois (deux n\'y tiennent pas), les autres à leur tour', () => {
+  it('téléphone en portrait ou en paysage, ordinateur : un seul à la fois, les autres à leur tour', () => {
     document.body.classList.add('riding');
-    for (const [w, hgt] of [[375, 667], [390, 760], [844, 390], [667, 375]]) {
+    for (const [w, hgt] of [[375, 667], [390, 760], [844, 390], [667, 375], [1280, 720]]) {
       window.innerWidth = w;
       window.innerHeight = hgt;
       const ui = fakeUi();
@@ -240,27 +244,6 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
       }
       expect(seen).toEqual(['m1', 'm2', 'm3']);
     }
-    window.innerWidth = 390;
-    window.innerHeight = 761; // (juste plus haut : deux)
-    const ui = fakeUi();
-    for (let i = 1; i <= 3; i++) ui.toast(`m${i}`);
-    expect(visible(ui)).toEqual(['m1', 'm2']);
-  });
-
-  it('deux n\'y tiennent plus (fitToasts ôte le premier, ⤴️ Sauter arrive) : la file ne passe pas d\'un coup', () => {
-    document.body.classList.add('riding');
-    const ui = fakeUi();
-    const seen = new Set();
-    for (let i = 1; i <= 5; i++) ui.toast(`m${i}`, 3200);
-    ui.fitToasts = function () { while (this.toasts.children.length > 1) this.toasts.firstChild.remove(); };
-    vi.advanceTimersByTime(3200); // (m1 et m2 s'en vont ensemble ; m2, ôté par m3, ne fait pas venir m4)
-    expect(visible(ui)).toEqual(['m3']);
-    expect(ui.toastWait.map((x) => x[0])).toEqual(['m4', 'm5']);
-    for (let k = 0; k < 3; k++) {
-      visible(ui).forEach((x) => seen.add(x));
-      vi.advanceTimersByTime(3200);
-    }
-    expect([...seen]).toEqual(['m3', 'm4', 'm5']);
   });
 
   it('le conseil de ⤴️ Sauter (opts.now) n\'attend pas : le tronc serait passé ; le plus ancien message s\'efface', () => {
@@ -275,14 +258,6 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(ui.toastWait.map((x) => x[0])).toEqual(['quête']);
     vi.advanceTimersByTime(7000); // (le conseil s'en va : la quête vient à son tour)
     expect(visible(ui)).toEqual(['quête']);
-  });
-
-  it('à cheval sur un ordinateur : pas d\'attente (les messages sont loin des allures)', () => {
-    document.body.classList.add('riding');
-    window.innerWidth = 1280;
-    const ui = fakeUi();
-    for (let i = 1; i <= 3; i++) ui.toast(`m${i}`);
-    expect(visible(ui)).toEqual(['m1', 'm2', 'm3']);
   });
 
   it('CSS : au téléphone en selle, les messages se rangent à gauche des allures (portrait) ou de ⤴️ Sauter (paysage)', () => {

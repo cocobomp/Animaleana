@@ -8,8 +8,13 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval14';
+export const NEWS_ID = 'cheval15';
 export const NEWS = [
+  { icon: '🧭', key: 'newMenu', since: 15 }, // barre du haut à cinq boutons, menu en trois groupes, messages sur le côté
+  { icon: '⏱️', key: 'crossRace', since: 15 }, // élan, caméra, sabots et poussière ; cross au dixième, médailles, appels
+  { icon: '📷', key: 'photoMode', since: 15 }, // caméra libre, focale, heure, filtres et cadres
+  { icon: '🏆', key: 'stableProject', since: 15 }, // trois voies, réputation, tapis à gagner, panneau de l'écurie
+  { icon: '🌳', key: 'scenery', since: 15 }, // arbres, herbe, lumière du soir, brume, qualité graphique
   { icon: '🧢', key: 'teens', since: 14 }, // six ados, tenues, couleurs, bombe ajustée, écran du personnage refait
   { icon: '🐎', key: 'fineHorses', since: 14 }, // contour arrondi, tête affinée, robes naturelles
   { icon: '🐕', key: 'truerPets', since: 14 }, // chiens, chats, lapins, poules, coq, vrai rouge-gorge

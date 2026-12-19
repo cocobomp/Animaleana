@@ -109,7 +109,7 @@ const JACK_ORBIT = 2.8;
 const NOSE_SHRINK = { shiba: 0.25, jack: 0.24 };
 const NOSE_FADE = 2.3;
 
-/** Rétrécit les globes du jack adulte, leurs paupières et l'orbite d'un même geste (aucun jour autour du globe). */
+/** Rétrécit les globes du jack (chiots compris), leurs paupières et l'orbite d'un même geste (aucun jour autour du globe). */
 function globeShrink({ H, I, n, total, ne, get, set, p }) {
   for (const [name, other] of [['eyeL', 'eyeR'], ['eyeR', 'eyeL']]) {
     const c = H[I(name)].clone();
@@ -949,7 +949,7 @@ export function deformDog(base, B) {
   //     Adultes : un peu plus petits que ceux du modèle.
   const eyeK = B.eyeBig > 0 ? B.eyeBig : B.puppy ? 0 : ADULT_EYE[base.kind];
   if (eyeK) eyeBulge({ H, I, total, get, set, p }, eyeK);
-  if (ne && !B.puppy) globeShrink({ H, I, n, total, ne, get, set, p });
+  if (ne) globeShrink({ H, I, n, total, ne, get, set, p });
   // 5. Museau plus court ou plus long, plus large ou plus fin, devant les yeux.
   if (B.snout !== 1 || B.muzzleW !== 1) {
     const HJ = H[headI].clone();

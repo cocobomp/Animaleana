@@ -16,12 +16,14 @@ cp "$HERE/pack.mjs" "$GT/pack-human.mjs"
 while read -r ID DIR; do
   [ -n "$ONLY" ] && [ "$ONLY" != "$ID" ] && continue
   NAME=$(basename "$DIR")
+  case "$ID" in ado_*) TEEN="--ado $ID" ;; *) TEEN="" ;; esac
+  # shellcheck disable=SC2086
   [ -n "$PACK_ONLY" ] || "$BLENDER" -b --factory-startup --disable-autoexec --python "$HERE/make_rbx.py" -- \
-    "$SRC/$DIR/Export/$NAME.fbx" "$SRC/$DIR/Textures" "$WORK/$ID.glb" "$WORK/renders" > "$WORK/$ID.log" 2>&1
+    "$SRC/$DIR/Export/$NAME.fbx" "$SRC/$DIR/Textures" "$WORK/$ID.glb" "$WORK/renders" $TEEN > "$WORK/$ID.log" 2>&1
   grep -E "Traceback|Error" -A 8 "$WORK/$ID.log" | head -20 || true
   grep -E "SCALE|TRIS" "$WORK/$ID.log"
   # Adultes (visiteurs, aides : vus de plus loin) en 512 : deux fois moins lourds, quatre fois moins de mémoire.
-  case "$DIR" in Adults/*) SIZE="--tex 512 --normal 512" ;; *) SIZE="" ;; esac
+  case "$ID:$DIR" in ado_*) SIZE="--normal 512 --hair 512" ;; *:Adults/*) SIZE="--tex 512 --normal 512" ;; *) SIZE="" ;; esac
   # shellcheck disable=SC2086
   node "$GT/pack-human.mjs" "$WORK/$ID.glb" "$OUT/human_$ID.glb" $SIZE | tail -1
 done <<LIST
@@ -35,5 +37,11 @@ femme3 Adults/Female_Adult_04
 homme1 Adults/Male_Adult_01
 homme2 Adults/Male_Adult_02
 homme3 Adults/Male_Adult_05
+ado_fille1 Adults/Female_Adult_12
+ado_fille2 Adults/Female_Adult_08
+ado_fille3 Adults/Female_Adult_17
+ado_garcon1 Adults/Male_Adult_06
+ado_garcon2 Adults/Male_Adult_12
+ado_garcon3 Adults/Male_Adult_16
 LIST
 ls -l "$OUT"/human_*.glb

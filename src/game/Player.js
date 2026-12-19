@@ -16,6 +16,7 @@ import { newSession, sessionTick, effortFactor } from '../sim/warmup.js'; // �
 import { PRAISE, newPraise, openPraise, coolJustDone } from '../sim/praise.js'; // 🤚 « Bravo ! » / « Rassure-le »
 import { spookFactor } from '../sim/horseQuirks.js'; // (💪 plus peur de sa peur : moins d'écarts)
 import { helmetModel, helmetStrapsModel } from './models/tackModels.js'; // bombe du cavalier et ses sangles
+import { wearRealHelmet } from './models/avatarHelmet.js'; // la bombe sur un vrai visage
 import { helmetFit } from './models/avatarHair.js'; // la bombe à la taille de la coiffure
 import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './models/riderFit.js'; // cavalier sur le cheval réaliste
 import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
@@ -299,6 +300,10 @@ export class Player {
    * sourcils (plus basse, elle cachait les yeux vus de la caméra, au-dessus du personnage).
    */
   wearHelmet() {
+    this.avatar.onBody = () => this.helmet && this.wearHelmet(); // (personnage réaliste arrivé après coup)
+    this.helmetStraps?.parent?.remove(this.helmetStraps);
+    this.helmetStraps = wearRealHelmet(this.avatar, this.helmet);
+    if (this.helmetStraps) return;
     const style = this.look?.hairStyle ?? 'short';
     const f = helmetFit(style);
     this.helmet.position.set(0, f.y, f.z);
@@ -308,7 +313,6 @@ export class Player {
     // Sangles collées aux joues (devant et derrière l'oreille, jugulaire sous le menton), dans le repère
     // de la tête : le harnais de la bombe exposée (deux anneaux fixes) flottait à côté du visage.
     for (const m of this.helmet.userData.harness ?? []) m.visible = false;
-    this.helmetStraps?.parent?.remove(this.helmetStraps);
     this.helmetStraps = helmetStrapsModel(style, f);
     this.avatar.head.add(this.helmetStraps);
   }

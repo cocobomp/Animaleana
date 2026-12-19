@@ -280,24 +280,9 @@ button.sv-card:hover { border-color: var(--primary); }
 .mode-card small { color: var(--muted); }
 .mode-card.selected, .card.selected { border: 2px solid var(--primary); background: #e9f6ee; }
 
-.avatar-editor { max-width: 760px; }
-.avatar-layout { display: grid; grid-template-columns: minmax(180px, 1fr) 1.4fr; gap: 16px; }
-/* L'aperçu garde une hauteur qui tient dans l'écran et reste en vue quand on fait défiler les choix (il s'étirait
-   à la hauteur de la colonne des options : le personnage, cadré dans ce long rectangle, avait les pieds sous le
-   bas de l'écran et le crâne collé au bord du haut). */
-.avatar-preview { position: sticky; top: 12px; align-self: start; height: min(560px, calc(100vh - 140px)); background: radial-gradient(circle at 50% 40%, #fff, #e6efe6); border-radius: 18px; min-height: 320px; overflow: hidden; }
-.avatar-preview canvas { display: block; width: 100%; height: 100%; }
-/* « Fais-le tourner du doigt » : discret, en bas de l'aperçu, ne gêne pas le glisser. */
-.avatar-spin { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 0.8rem; color: var(--muted); pointer-events: none; opacity: 0.85; }
-/* Personnage réaliste choisi : une phrase douce à la place des couleurs (ses habits et ses cheveux sont les siens). */
-.avatar-hint { margin: 10px 0 0; color: var(--muted); font-size: 0.95rem; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); }
 .swatch-btn.selected { box-shadow: 0 0 0 3px var(--primary); }
-@media (max-width: 600px) {
-  .avatar-layout { grid-template-columns: 1fr; }
-  .avatar-preview { position: relative; top: auto; min-height: 280px; height: 280px; }
-}
 
 /* ---------- HUD */
 #hud {

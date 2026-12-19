@@ -1,0 +1,80 @@
+/* Écran du personnage (src/ui/avatarEditor.js) : grand aperçu à gauche (en haut sur téléphone), choix à côté, bouton
+   « Terminé » toujours visible. Palette « carnet d'écurie » (docs/DIRECTION-ADO.md). */
+.menu.avatar-editor {
+  --av-ink: #1b211e;
+  --av-soft: #56625c; /* sur le papier : 5,6:1 */
+  --av-paper: #f2eee6;
+  --av-line: #d9d3c6;
+  --av-fir: #2f6b4f;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(300px, 1.1fr) minmax(320px, 1fr);
+  grid-template-areas: 'stage title' 'stage side' 'stage done';
+  column-gap: 24px; row-gap: 12px; width: min(1040px, 100%); max-width: none; height: min(720px, calc(100dvh - 48px)); margin-block: auto;
+  padding: 16px; background: var(--av-paper); color: var(--av-ink); border-radius: 14px; overflow: hidden;
+}
+.avatar-editor h1 { grid-area: title; margin: 6px 0 0; text-align: left; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+.avatar-editor h3 { margin: 0 0 8px; font-size: 0.9375rem; font-weight: 600; color: var(--av-soft); }
+
+.av-stage {
+  grid-area: stage; position: relative; min-height: 0; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 34%, #f7f5ef 0%, #d5ddd3 58%, #a9b8ac 100%);
+}
+.av-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.av-turn { position: absolute; inset: auto 0 10px; text-align: center; font-size: 0.8125rem; color: #2c3a33; pointer-events: none; }
+
+.av-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.av-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #e2dccf; }
+.avatar-editor .av-tabs button {
+  flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  color: var(--av-soft); font-size: 0.9375rem; font-weight: 600; line-height: 1.15; transition: background 200ms var(--ease-out), color 200ms var(--ease-out);
+}
+.avatar-editor .av-tabs button.selected { background: #fffdf8; color: var(--av-ink); box-shadow: 0 1px 3px rgba(27, 33, 30, 0.18); }
+.av-panel { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 4px 6px 12px 4px; }
+.av-hint { margin: 10px 0 0; font-size: 0.875rem; color: var(--av-soft); }
+
+.av-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.av-cards-small { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.avatar-editor :is(.av-card, .av-outfit, .av-pill, .av-origin, .av-random) {
+  border: 0; box-shadow: inset 0 0 0 1px var(--av-line); background: #fffdf8; color: var(--av-ink);
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+.avatar-editor .av-card { min-height: 44px; padding: 0; border-radius: 10px; overflow: hidden; background: #dbe2d9; }
+.av-card img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.avatar-editor :is(.av-card, .av-outfit, .av-pill, .av-origin).selected { box-shadow: inset 0 0 0 1px var(--av-fir), 0 0 0 3px var(--av-fir); }
+.avatar-editor :is(.av-card, .av-outfit, .av-pill, .av-origin, .av-random, .av-swatch):active { transform: scale(0.96); }
+.avatar-editor button:focus-visible { outline: 3px solid #1b211e; outline-offset: 3px; }
+
+.av-outfits { display: grid; gap: 10px; }
+.avatar-editor .av-outfit { display: grid; gap: 4px; min-height: 72px; padding: 14px 16px; border-radius: 10px; text-align: left; }
+.av-outfit b { font-size: 1.0625rem; }
+.av-outfit small { font-size: 0.9375rem; color: var(--av-soft); font-weight: 400; }
+
+.av-swatches, .av-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.avatar-editor .av-swatch {
+  width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(27, 33, 30, 0.28); transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+.avatar-editor .av-swatch.selected { box-shadow: inset 0 0 0 1px rgba(27, 33, 30, 0.28), 0 0 0 3px var(--av-paper), 0 0 0 6px var(--av-fir); }
+.avatar-editor :is(.av-origin, .av-pill, .av-random) { min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 0.9375rem; font-weight: 600; }
+.avatar-editor .av-random { align-self: flex-start; }
+.avatar-editor .av-done { grid-area: done; width: 100%; min-height: 52px; margin: 0; border-radius: 10px; background: var(--av-fir); box-shadow: none; }
+
+@media (max-width: 760px) {
+  .menu.avatar-editor {
+    grid-template: auto minmax(220px, 46dvh) minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'title' 'stage' 'side' 'done';
+    height: calc(100dvh - 24px - var(--safe-t) - var(--safe-b)); padding: 10px; row-gap: 10px; border-radius: 10px;
+  }
+  .avatar-editor h1 { margin: 0; font-size: 1.25rem; }
+  .avatar-editor .av-tabs button { padding: 4px 5px; font-size: 0.8125rem; }
+}
+/* Téléphone couché : aperçu et choix côte à côte, serrés. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .menu.avatar-editor {
+    grid-template: minmax(0, 1fr) auto / minmax(200px, 0.8fr) minmax(0, 1.2fr); grid-template-areas: 'stage side' 'stage done';
+    height: calc(100dvh - 16px); padding: 8px;
+  }
+  .avatar-editor h1 { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-editor button { transition: none !important; }
+  .avatar-editor button:active { transform: none !important; }
+}

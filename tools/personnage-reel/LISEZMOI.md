@@ -1,14 +1,20 @@
 # Personnages réalistes : fabrication de `public/models/human_*.glb`
 
-Ton avatar (au choix parmi quatre enfants), les visiteurs, les aides, les voisins et les juges sont des humains de la
+Ton avatar (au choix parmi six ados personnalisables et quatre enfants), les visiteurs, les aides, les voisins et les juges sont des humains de la
 **Microsoft Rocketbox Avatar Library** (**MIT**, © 2020 Microsoft, notice gardée) : vrais visages, yeux, cheveux, peau
 et habits texturés, proportions humaines. Licence : `public/models/LICENSES/microsoft-rocketbox-humains.txt`,
 `CREDITS.md`, écran « À propos » (`src/ui/credits.js`). Le personnage dessiné d'avant (`tools/personnage`, corps de
-Quaternius, tête sculptée, couleurs au choix) reste disponible (« 🎨 Dessiné » dans l'écran de l'avatar) et sert de
+Quaternius, tête sculptée, couleurs au choix) reste disponible (« Dessiné » dans l'écran de l'avatar) et sert de
 repli tant que le GLB n'est pas chargé.
 
 | Jeu | Fichier | Rocketbox | Pour qui |
 | --- | --- | --- | --- |
+| `ado_fille1` | `human_ado_fille1.glb` | `Adults/Female_Adult_12` | avatar au choix, couleurs et tenues |
+| `ado_fille2` | `human_ado_fille2.glb` | `Adults/Female_Adult_08` | avatar au choix, couleurs et tenues |
+| `ado_fille3` | `human_ado_fille3.glb` | `Adults/Female_Adult_17` | avatar au choix, couleurs et tenues |
+| `ado_garcon1` | `human_ado_garcon1.glb` | `Adults/Male_Adult_06` | avatar au choix, couleurs et tenues |
+| `ado_garcon2` | `human_ado_garcon2.glb` | `Adults/Male_Adult_12` | avatar au choix, couleurs et tenues |
+| `ado_garcon3` | `human_ado_garcon3.glb` | `Adults/Male_Adult_16` | avatar au choix, couleurs et tenues |
 | `fille1` | `human_fille1.glb` | `Children/Female_Child_01` | avatar au choix ; anciennes parties avec une coiffure de fille |
 | `fille2` | `human_fille2.glb` | `Children/Female_Child_02` | avatar au choix |
 | `garcon1` | `human_garcon1.glb` | `Children/Male_Child_01` | avatar au choix ; anciennes parties (coiffure courte) |
@@ -60,3 +66,18 @@ dessiné, ≈ 38 k triangles de près). Les GLB ne sont pas préchargés : chaqu
   yeux du GLB accrochés à deux groupes que le regard (`avatarRig.js`) fait tourner ; paupières du haut descendues vers
   celles du bas au clignement (`updateRealLids`).
 - Matières du GLB copiées pour chaque personnage (textures partagées, jamais libérées avec lui).
+
+## Ados (`ado_*`)
+
+`make_rbx.py --ado <identifiant>` (passé par `build.sh`) ajoute les étapes de `ado.py`, réglées par personnage (`TEENS`) :
+- proportions : tête +6 %, épaules des garçons et bas du visage plus fins, yeux +7 %, buste adouci ; le bermuda de
+  `ado_fille1` devient un jean, son piercing est retiré ;
+- couleurs : chaque région (haut, bas, chaussures, peau, cheveux) est divisée par sa moyenne ; il reste un détail neutre
+  (× `GAIN`) et un masque par matière, rangé dans la texture d'occlusion (`pack.mjs`). Les moyennes sont dans
+  `scene.extras.rbx.tint` : le jeu retrouve l'original ou met la couleur choisie.
+
+Dans le jeu : `avatarTeen.js` (tenues, palettes), `avatarTint.js` (teinture dans le shader), `avatarOutfit.js` (bottes,
+doudoune, cheveux rentrés, bonnet, tour de cou : calculés une fois par personnage, aucun fichier en plus),
+`avatarHelmet.js` (bombe et sangles à la mesure du crâne, pour tous les personnages réalistes). Chaque ado pèse 450 à
+735 Ko et garde deux ou trois appels de dessin. Les portraits de l'écran (`src/ui/avatarPortraits.js`) sont des captures
+de ces modèles, à refaire s'ils changent.

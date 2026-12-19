@@ -103,6 +103,8 @@ export function initLife(a, seed = Math.random() * 1e9) {
     gesture: { kind: null, t: 0, dur: 0, k: 0 },
     gestureIn: 2 + rand() * 6,
     lastGesture: null,
+    headGaze: 0, // la tête suit doucement les coups d'œil (vrais visages)
+    face: 0, // vers qui regarde le personnage (o.face : la caméra de l'écran de l'avatar)
     lookYaw: 0, // regarder autour (geste) : orientation de la tête, suivie par les yeux
     ph: [rand() * TAU, rand() * TAU, rand() * TAU, rand() * TAU, rand() * TAU],
     breath: rand() * TAU,
@@ -213,7 +215,15 @@ function squat(a, depth, weight) {
 
 // ------------------------------------------------------------------ yeux
 
-function eyes(a, L, dt) {
+/** Vrai visage : des coups d'œil plus francs (petits sur un visage sculpté, ils se voyaient à peine : regard fixe). */
+const REAL_GAZE = 1.6;
+const REAL_GAZE_PITCH = 2;
+/** Part d'un coup d'œil que la tête suit, et part prise par la tête pour regarder quelqu'un (les yeux font le reste). */
+const HEAD_FOLLOW = 0.3;
+const FACE_HEAD = 0.55;
+const FACE_LIMIT = 0.6;
+
+function eyes(a, L, dt, o) {
   const rand = L.rand;
   // Clignement : planifié au hasard toutes les 2 à 6 s, parfois double.
   if (L.blinkT >= 0) {
@@ -232,14 +242,17 @@ function eyes(a, L, dt) {
   L.gazeIn -= dt;
   if (L.gazeIn <= 0) {
     const g = planGaze(rand);
-    L.gazeTY = g.yaw;
-    L.gazeTP = g.pitch;
+    L.gazeTY = g.yaw * (a.realEyes ? REAL_GAZE : 1);
+    L.gazeTP = g.pitch * (a.realEyes ? REAL_GAZE_PITCH : 1);
     L.gazeIn = g.delay;
   }
-  const ty = clamp(L.gazeTY + L.lookYaw * 0.55, -0.4, 0.4);
+  const towards = clamp(o.face ?? 0, -FACE_LIMIT, FACE_LIMIT);
+  L.face += (towards - L.face) * Math.min(1, dt * 5);
+  const ty = clamp(L.gazeTY + L.lookYaw * 0.55 + towards * (1 - FACE_HEAD), -0.4, 0.4);
   const k = Math.min(1, dt * 24);
   L.gazeYaw += (ty - L.gazeYaw) * k;
   L.gazePitch += (L.gazeTP - L.gazePitch) * k;
+  if (a.realEyes) L.headGaze += (L.gazeTY * HEAD_FOLLOW - L.headGaze) * Math.min(1, dt * 3.5);
   if (!a.eyeBalls) return;
   for (const b of a.eyeBalls) b.rotation.set(L.gazePitch, L.gazeYaw, 0);
   const close = L.blinkT >= 0 ? blinkAmount(L.blinkT, L.blinkDouble) : 0;
@@ -309,6 +322,9 @@ function idle(a, L, dt, o) {
     L.gestureIn -= dt;
     if (L.gestureIn <= 0) {
       g.kind = pickIdleGesture(L.rand, L.lastGesture);
+      // S'étirer passe par les bras en croix (le chemin le plus court vers le haut) : sur un vrai corps, on voyait une
+      // pose en T au milieu du geste. Il regarde autour de lui à la place.
+      if (g.kind === 'stretch' && a.realEyes) g.kind = 'look';
       g.t = 0;
       g.dur = IDLE_GESTURES[g.kind] * (0.9 + L.rand() * 0.25);
       g.k = 0;
@@ -572,7 +588,8 @@ export function updateAvatarLife(a, dt, o = NONE) {
   const still = !riding && speed < 0.25;
   L.idleW += ((still ? 1 : 0) - L.idleW) * Math.min(1, dt * (still ? 2.2 : 7));
   L.stillFor = still ? L.stillFor + dt : 0;
-  eyes(a, L, dt);
+  eyes(a, L, dt, o);
+  a.head.rotation.y += L.face * FACE_HEAD + L.headGaze;
   if (!riding) idle(a, L, dt, o);
   else {
     // À cheval, animateAvatarRide replace l'avatar lui-même : plus de décalage d'appui.

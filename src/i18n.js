@@ -3,6 +3,7 @@
 import { COMP_FR, COMP_EN } from './ui/competitionsTexts.js'; // dressage, concours à l'extérieur, métier de cavalière (dr_*, comp_*)
 import { CLIENTS_FR, CLIENTS_EN } from './ui/clientsTexts.js'; // clients et métiers (cl_*, ca_*, career_*)
 import { VET_FR, VET_EN } from './ui/vetTexts.js'; // examen et école vétérinaires (vx_*, vs_*)
+import { AVATAR_FR, AVATAR_EN } from './ui/avatarTexts.js'; // écran du personnage (av_*)
 import { TACK_FR, TACK_EN } from './ui/tackTexts.js'; // sellerie : catalogue d'équipement (gear_*, tk_*, col_*)
 import { VEHICLES_FR, VEHICLES_EN } from './ui/vehiclesTexts.js'; // véhicules du voyage (veh_*, cargo_*)
 import { SAVE_FR, SAVE_EN } from './ui/saveTexts.js'; // sauvegarde dans un fichier (sv_*)
@@ -5027,6 +5028,8 @@ Object.assign(en, VET_EN);
 // Sellerie : noms, phrases et effets de chaque selle, filet, couverture… (remplace les anciens noms courts).
 Object.assign(fr, TACK_FR);
 Object.assign(en, TACK_EN);
+Object.assign(fr, AVATAR_FR);
+Object.assign(en, AVATAR_EN);
 // Véhicules du voyage : monter dedans, faire entrer les animaux, coffre de transport.
 Object.assign(fr, VEHICLES_FR);
 Object.assign(en, VEHICLES_EN);

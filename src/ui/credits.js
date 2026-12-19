@@ -245,17 +245,17 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Écorce simplifiée, versions lointaines, feuillages teints par saison.', en: 'Simplified bark, distant versions, foliage tinted by season.' },
   },
   {
-    id: 'humans', file: 'human_fille1.glb, human_fille2.glb, human_garcon1.glb, human_garcon2.glb, human_femme1.glb, human_femme2.glb, human_femme3.glb, human_homme1.glb, human_homme2.glb, human_homme3.glb',
+    id: 'humans', file: 'human_ado_fille1.glb, human_ado_fille2.glb, human_ado_fille3.glb, human_ado_garcon1.glb, human_ado_garcon2.glb, human_ado_garcon3.glb, human_fille1.glb, human_fille2.glb, human_garcon1.glb, human_garcon2.glb, human_femme1.glb, human_femme2.glb, human_femme3.glb, human_homme1.glb, human_homme2.glb, human_homme3.glb',
     what: { fr: 'Personnages réalistes (toi, les visiteurs, les aides)', en: 'Realistic characters (you, the visitors, the helpers)' },
-    title: 'Female_Child_01, Female_Child_02, Male_Child_01, Male_Child_02, Female_Adult_01, Female_Adult_02, Female_Adult_04, Male_Adult_01, Male_Adult_02, Male_Adult_05 · Microsoft Rocketbox Avatar Library',
+    title: 'Female_Adult_12, Female_Adult_08, Female_Adult_17, Male_Adult_06, Male_Adult_12, Male_Adult_16, Female_Child_01, Female_Child_02, Male_Child_01, Male_Child_02, Female_Adult_01, Female_Adult_02, Female_Adult_04, Male_Adult_01, Male_Adult_02, Male_Adult_05 · Microsoft Rocketbox Avatar Library',
     author: 'Microsoft (Rocketbox Studios, Microsoft Research)',
     url: 'https://github.com/microsoft/Microsoft-Rocketbox',
     license: MIT,
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, mis à l’échelle et recalés sur le squelette du jeu (bras le long du corps), léger sourire, couleurs de sommets retirées, normales recalculées, cartes de normales converties, textures réduites en WebP, version allégée et compression meshopt.',
-      en: 'Bones renamed, rescaled and fitted to the game’s skeleton (arms down), gentle smile, vertex colours removed, normals recomputed, normal maps converted, textures downsized to WebP, lighter version and meshopt compression.',
+      fr: 'Os renommés, mis à l’échelle et recalés sur le squelette du jeu (bras le long du corps), léger sourire, couleurs de sommets retirées, normales recalculées, cartes de normales converties, textures réduites en WebP, version allégée et compression meshopt. Ados : proportions adoucies, habits et cheveux prêts à teindre, tenues ajoutées par le jeu.',
+      en: 'Bones renamed, rescaled and fitted to the game’s skeleton (arms down), gentle smile, vertex colours removed, normals recomputed, normal maps converted, textures downsized to WebP, lighter version and meshopt compression. Teens: softened proportions, clothes and hair ready to be dyed, outfits added by the game.',
     },
   },
   {

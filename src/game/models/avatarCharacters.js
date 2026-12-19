@@ -9,6 +9,14 @@ export const DRAWN = 'drawn';
 
 /** Identifiant → { body: 'child' | 'woman' | 'man', girl, emoji } ; le modèle est human_<id>.glb. */
 export const CHARACTERS = {
+  // Ados (couleurs et tenues au choix : avatarTeen.js), à la taille du squelette de l'enfant : hanches et épaules aux
+  // mêmes hauteurs, donc mêmes gestes et même assiette à cheval.
+  ado_fille1: { body: 'child', girl: true, teen: true, emoji: '👧🏻' },
+  ado_fille2: { body: 'child', girl: true, teen: true, emoji: '👧🏽' },
+  ado_fille3: { body: 'child', girl: true, teen: true, emoji: '👧🏼' },
+  ado_garcon1: { body: 'child', girl: false, teen: true, emoji: '👦🏼' },
+  ado_garcon2: { body: 'child', girl: false, teen: true, emoji: '👦🏿' },
+  ado_garcon3: { body: 'child', girl: false, teen: true, emoji: '👦🏻' },
   fille1: { body: 'child', girl: true, emoji: '👧🏼' },
   fille2: { body: 'child', girl: true, emoji: '🧕🏽' },
   garcon1: { body: 'child', girl: false, emoji: '👦🏻' },
@@ -21,8 +29,13 @@ export const CHARACTERS = {
   homme3: { body: 'man', girl: false, emoji: '👨🏻‍🦳' },
 };
 
-/** Les enfants que le joueur peut choisir (écran de l'avatar), dans l'ordre. */
+/** Les ados que le joueur peut choisir (écran de l'avatar), dans l'ordre ; les enfants viennent ensuite. */
+export const TEEN_CHARACTERS = ['ado_fille1', 'ado_garcon1', 'ado_fille2', 'ado_garcon2', 'ado_fille3', 'ado_garcon3'];
+/** Les enfants (choix des premières versions, toujours valables ; aussi les élèves des cours). */
 export const PLAYER_CHARACTERS = ['fille1', 'fille2', 'garcon1', 'garcon2'];
+
+/** Vrai pour un ado personnalisable (couleurs, tenues). */
+export const isTeen = (id) => !!CHARACTERS[id]?.teen;
 
 /** Clé du modèle (assets.js) d'un personnage réaliste. */
 export const characterKey = (id) => `human_${id}`;

@@ -109,7 +109,12 @@ function portableFile() {
       let html = read('index.html');
       // Script et feuille de style inclus dans la page ; les liens vers le manifeste et les icônes ne servent à rien ici.
       html = html.replace(/<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"><\/script>/, (_, f) => `<script type="module">\n${read(f).replace(/<\/script/gi, '<\\/script')}\n</script>`);
-      html = html.replace(/<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)">/, (_, f) => `<style>\n${read(f)}\n</style>`);
+      html = html.replace(/<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)">/, (_, f) => {
+        // (l'image de l'accueil, src/ui/hud.css : incluse aussi, le fichier est seul sur le disque)
+        const dir = path.dirname(join(outDir, f));
+        const css = read(f).replace(/url\(["']?\.\/([^"')]+\.webp)["']?\)/g, (__, img) => `url(data:image/webp;base64,${readFileSync(join(dir, img)).toString('base64')})`);
+        return `<style>\n${css}\n</style>`;
+      });
       html = html.replace(/\s*<link rel="manifest"[^>]*>/, '').replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '');
       html = html.replace(/<link rel="icon" href="\.\/icon\.svg"/, `<link rel="icon" href="data:image/svg+xml;base64,${Buffer.from(read('icon.svg')).toString('base64')}"`);
       // Modèles 3D (public/models) inclus en data: URI : la version à emporter a les mêmes graphismes.

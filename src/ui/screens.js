@@ -71,7 +71,7 @@ export function showProfiles(ui) {
     // Jouer d'abord ; la sauvegarde, le compte et les infos sont repliés dessous (ouverts s'il y a un compte connecté).
     const more = ui.screen.querySelector?.('.home-more');
     const moreOpen = more ? more.hasAttribute('open') : signedIn;
-    ui.screen.replaceChildren(h('div', { class: 'menu home' },
+    ui.screen.replaceChildren(h('div', { class: `menu home ${more ? '' : 'enter'}`.trim() },
       h('h1', {}, t('title')),
       h('p', { class: 'tagline' }, t('tagline')),
       profiles.length ? h('h2', {}, t('home_parties')) : null,
@@ -197,7 +197,8 @@ function showScreen(ui) {
 function chooseHome(ui, onChoose, back) {
   let selected = 'maison';
   const render = () => {
-    ui.screen.replaceChildren(h('div', { class: 'menu home-picker' },
+    const enter = ui.screen.querySelector('.home-picker') ? '' : 'enter'; // (pas rejouée à chaque choix)
+    ui.screen.replaceChildren(h('div', { class: `menu home-picker ${enter}`.trim() },
       h('h1', {}, t('chooseHome')),
       h('p', { class: 'tagline' }, t('chooseHomeHelp')),
       h('div', { class: 'cards' }, PLACE_IDS.map((id) => {

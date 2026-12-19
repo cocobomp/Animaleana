@@ -46,8 +46,9 @@ import { isTextEntry } from '../game/Input.js';
 import { leaveGhost } from './ghost.js'; // 👻 sortie en douceur de la fenêtre et du panneau
 
 const STATUS_MAX = 3; // pastilles d'état visibles en même temps (les autres derrière « ➕ N de plus »)
-const RIDE_TOASTS = 2; // à cheval sur un téléphone : messages à l'écran en même temps (les suivants attendent, UI.toast)
-const RIDE_SHORT = 760; // (un écran moins haut, et le paysage : un seul, deux n'y tiennent pas au-dessus des boutons)
+const FOOT_TOASTS = 2; // messages à l'écran en même temps, à pied (les suivants attendent leur tour, UI.toast)
+const RIDE_TOASTS = 1; // … et à cheval : un seul, la vue reste au cheval
+const HINT_LEVEL = 3; // jusqu'à ce niveau, la ligne « Touche le sol pour y aller » au début d'une partie
 // Le passage de niveau est annoncé ce temps (ms) après ce qui l'a fait gagner (UI.levelUp).
 export const LEVEL_UP_DELAY = 1200;
 // Ce qui peut prendre le focus au clavier (boutons, liens, champs).
@@ -304,7 +305,7 @@ export class UI {
       // Ordinateur : le bandeau des touches en bas de l'écran remplace la longue ligne d'aide (et la carte ⌨️ vient
       // toute seule, une fois : maybeKeysCard) ; sans bandeau (caché, joystick choisi, fenêtre étroite), la ligne revient
       // comme avant ; au doigt, « Touche le sol pour y aller ».
-      const strip = this.keyStrip.on;
+      const strip = this.keyStrip.on || game.hud().level > HINT_LEVEL; // (l'aide des débuts : plus après)
       const touch = matchMedia('(pointer: coarse)').matches;
       this.help.textContent = strip ? '' : touch ? t('tapHint') : `${t('tapHint')} · ${controlsHelp()}`;
       this.help.hidden = strip;
@@ -442,7 +443,8 @@ export class UI {
     // (body.riding : les messages se rangent à côté des allures, et attendent leur tour, voir toast)
     if (document.body.classList.contains('riding') !== show) {
       document.body.classList.toggle('riding', show);
-      if (!show) this.nextToast();
+      if (show) this.trimToasts();
+      else this.nextToast();
     }
     if (!show) return;
     const lang = getLang();
@@ -1005,8 +1007,8 @@ export class UI {
     const text = typeof msg === 'string' ? nbsp(msg) : msg;
     const group = opts?.group;
     const same = group && [...this.toasts.children].find((x) => x.dataset.group === group && !x.classList.contains('out'));
-    // À cheval sur un téléphone : RIDE_TOASTS messages au plus à la fois, les suivants attendent leur tour (nextToast)
-    // au lieu de s'empiler sur le cheval et ses boutons (cinq d'un coup au premier tronc) ; rien n'est perdu.
+    // Deux messages au plus à pied, un à cheval : les suivants attendent leur tour (nextToast) au lieu de s'empiler sur
+    // le jeu (cinq d'un coup au premier tronc) ; rien n'est perdu.
     // Pendant la voltige (body.vt-on), les messages du jeu attendent la fin de la séance : ils se posaient sur le cheval
     // au milieu du plan large (« Défi du jour », « Tu passes au niveau 2 »…) ; nextToast les montre ensuite.
     if (document.body.classList.contains('vt-on')) {
@@ -1054,15 +1056,20 @@ export class UI {
     el._rmT = setTimeout(() => el.remove(), ms + 400);
   }
 
-  /** À cheval sur un téléphone (body.riding, updateGaitPad), RIDE_TOASTS messages sont déjà à l'écran ? */
+  /** Assez de messages à l'écran (FOOT_TOASTS à pied, RIDE_TOASTS à cheval : body.riding, updateGaitPad) ? */
   toastsFull() {
-    if (!document.body.classList.contains('riding') || !isPhone()) return false;
     let n = 0;
     for (const x of this.toasts.children) if (!x.classList.contains('out')) n++;
-    return n >= (window.innerHeight <= RIDE_SHORT ? 1 : RIDE_TOASTS);
+    return n >= (document.body.classList.contains('riding') ? RIDE_TOASTS : FOOT_TOASTS);
   }
 
-  /** Les messages qui attendaient leur tour (toast) viennent dès qu'il y a de la place, ou tous quand on descend. */
+  /** En selle : il ne reste que le message le plus récent (RIDE_TOASTS). */
+  trimToasts() {
+    const shown = [...this.toasts.children].filter((x) => !x.classList.contains('out'));
+    shown.slice(0, -RIDE_TOASTS).forEach((x) => x.remove());
+  }
+
+  /** Les messages qui attendaient leur tour (toast) viennent dès qu'il y a de la place. */
   nextToast() {
     while (this.toastWait?.length && !this.toastsFull()) {
       this.toast(...this.toastWait.shift());

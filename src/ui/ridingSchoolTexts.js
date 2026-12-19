@@ -77,7 +77,7 @@ export const RIDING_SCHOOL_FR = {
   rs_tip: '+ {n} 🪙 de pourboire !',
   rs_levelUp: '🎉 {name} passe au niveau {n} !',
   rs_comeBack: '{name} reviendra pour un autre cours.',
-  rs_ok: 'Super !',
+  rs_ok: 'Continuer',
 };
 
 export const RIDING_SCHOOL_EN = {
@@ -146,5 +146,5 @@ export const RIDING_SCHOOL_EN = {
   rs_tip: '+ {n} 🪙 tip!',
   rs_levelUp: '🎉 {name} reaches level {n}!',
   rs_comeBack: '{name} will come back for another lesson.',
-  rs_ok: 'Great!',
+  rs_ok: 'Continue',
 };

@@ -39,7 +39,7 @@ const SPOT_DY = 8;
 const SIDE_COST = 1.3;
 /** Au-delà de cet écart (px) avec ce qu'elle nomme, une étiquette est cachée : on la croirait sur le bâtiment voisin. */
 const MAX_SHIFT = 92;
-/** À partir de cet écart (px), un fil la relie à ce qu'elle nomme. */
+/** À partir de cet écart (px) avec son bord, un fil la relie à ce qu'elle nomme. */
 const STEM_FROM = 16;
 
 /**
@@ -652,13 +652,16 @@ export class ManagementView {
   }
 
   /** Le fil entre une étiquette écartée et ce qu'elle nomme (CSS .mgmt-label::after). */
-  placeStem({ el, x, y, h: high, ax, ay }) {
+  placeStem({ el, x, y, w, h: high, ax, ay }) {
     const dx = ax - x;
     const dy = ay - (y + high / 2);
     const far = Math.hypot(dx, dy);
-    const stem = far > STEM_FROM ? `${Math.round(far)}px` : '0px';
+    // (le fil part du bord de l'étiquette, pas de son texte)
+    const edge = far > 0 ? Math.min((w / 2) / (Math.abs(dx) / far || 1e-6), (high / 2) / (Math.abs(dy) / far || 1e-6)) : 0;
+    const stem = far - edge > STEM_FROM ? `${Math.round(far - edge)}px` : '0px';
     if (el.stem === stem && stem === '0px') return;
     el.stem = stem;
+    el.style.setProperty('--stem-o', `${Math.round(edge)}px`);
     el.style.setProperty('--stem', stem);
     el.style.setProperty('--stem-a', `${Math.round(THREE.MathUtils.radToDeg(Math.atan2(dy, dx)))}deg`);
   }

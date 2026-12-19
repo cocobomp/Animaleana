@@ -813,7 +813,9 @@ export class Tutorial {
       if (b && b.bottom + 8 > top) top = b.bottom + 8;
     } else {
       // Téléphone : à droite, sous les boutons du haut (en paysage, ils ne prennent que la droite de la barre).
-      top = (hud.querySelector('.hud-buttons')?.getBoundingClientRect().bottom || hud.getBoundingClientRect().bottom || 100) + 6;
+      // (à cheval en portrait, le menu est à côté de la carte d'infos, plus haute que lui : sous les deux)
+      const bar = window.innerWidth <= 640 ? null : hud.querySelector('.hud-buttons');
+      top = ((bar ?? hud).getBoundingClientRect().bottom || 100) + 6;
       const b = this.bubbleBox();
       const r = el.getBoundingClientRect();
       if (b && b.left < r.right && b.right > r.left && b.bottom + 6 > top) top = b.bottom + 6;

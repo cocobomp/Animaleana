@@ -2,7 +2,7 @@
 // Object.assign.
 
 export const LUCKY_FR = {
-  ls_today: '🍀 Un fer porte-bonheur brille sur le chemin de balade !',
+  ls_today: '🍀 Un fer porte-bonheur est caché sur le chemin de balade.',
   ls_found: '🍀 Un fer porte-bonheur ! {what} {n}/{total}',
   ls_again: '🍀 Le fer du jour !',
   ls_complete: '🍀 Les 7 fers ! On dit qu\'un fer porte bonheur…',
@@ -19,7 +19,7 @@ export const LUCKY_FR = {
 };
 
 export const LUCKY_EN = {
-  ls_today: '🍀 A lucky horseshoe is shining on the trail!',
+  ls_today: '🍀 A lucky horseshoe is hidden on the trail.',
   ls_found: '🍀 A lucky horseshoe! {what} {n}/{total}',
   ls_again: '🍀 Today\'s horseshoe!',
   ls_complete: '🍀 All 7 horseshoes! They say a horseshoe brings luck…',

@@ -9,19 +9,19 @@ import { ICON_SHAPES } from './iconShapes.js';
 
 /** Icône → les emoji qu'elle remplace. */
 const EMOJI_OF = {
-  coin: '🪙 💰', star: '⭐ 🌟', spark: '✨ 🎉 🎊', target: '🎯', trophy: '🏆', medal: '🏅 🎖️ 🥇 🥈 🥉', gift: '🎁', flag: '🏁 🚩',
-  heart: '❤️ 💚 💛 💞 💕 💖 💗 💙', flame: '🔥', bolt: '⚡',
-  horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', paw: '🐾', ribbon: '🎀 🏵️',
-  brush: '🧽 🪮', broom: '🧹', drop: '💧 💦 🚿', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🤕 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
-  home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
+  coin: '🪙 💰', star: '⭐ 🌟', spark: '✨ 🎉 🎊', target: '🎯', trophy: '🏆', medal: '👑 🏅 🎖️ 🥇 🥈 🥉', gift: '🎁', flag: '🏁 🚩 🎈',
+  heart: '❤️ ❤️‍🩹 💚 💛 💞 💕 💖 💗 💙', flame: '🔥', bolt: '⚡',
+  horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', paw: '🐾 🐄', ribbon: '🎀 🏵️',
+  brush: '🧽 🪮 🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🤕 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
+  home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ ⚒️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
   van: '🚐 🚗 🚙 🚚', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',
   check: '✓ ✔️', checkbox: '✅', square: '⬜', alert: '⚠️ ❗ 🆘', info: 'ℹ️', help: '❓', lock: '🔒', close: '❌ ✖️ ✕', plus: '➕', minus: '➖',
   right: '➡️ ➜', left: '⬅️', up: '⬆️ ⤴️', down: '⬇️', undo: '↩️ ↩', refresh: '🔄 🔁', turnL: '⟲', turnR: '⟳',
   play: '▶️ ▶', pause: '⏸️ ⏸', forward: '⏩', skip: '⏭️ ⏭', stop: '⏹️ ⏹', menu: '⋯', book: '📖 📒 📚', list: '📋 📝', calendar: '📅 🗓️', clock: '🕐', timer: '⏱️ ⏳ ⌛',
-  briefcase: '💼', cap: '🎓', shirt: '👕', gear: '⚙️', user: '👤 🧑 🧒', users: '👥 👪', chat: '💬', mail: '💌', hand: '✋ 🤚 🤲 👋', point: '👉', thumb: '👍',
-  eye: '👀 👁️', search: '🔍', camera: '📷 📸', video: '🎥 🎬', bulb: '💡', bell: '🔔', sound: '🔊 🔉 🔈 🎵', mute: '🔇', horn: '📣', save: '💾', folder: '📂 📁', box: '📦', trash: '🗑️',
-  cart: '🛒 🛍️', phone: '📱', offline: '📴', keyboard: '⌨️', mouse: '🖱️', robot: '🤖', scale: '⚖️', swap: '⇄', walk: '🚶', run: '🏃',
-  smile: '😄 😀 😊 😌 🙂 😋', neutral: '😐 😕', sad: '😢 😟 😞 😨', sun: '☀️ 🏖️', sunset: '🌅 🌇', cloud: '☁️ ⛅', rain: '🌧️ 🌦️', storm: '⛈️ 🌩️', snow: '❄️ 🌨️', fog: '🌫️', moon: '🌙 💤', wind: '💨',
+  briefcase: '💼', cap: '🎓', shirt: '👕', gear: '⚙️', user: '👤 🧑 🧒 🧍 🧑‍🌾 👩‍🌾 👨‍🌾 🧑‍🏫 👩‍🏫 🧑‍⚕️ 🤠', link: '🤝', strength: '💪', ear: '👂', apple: '🍎 🥕 🍪', egg: '🥚', letters: '🔤', image: '🖼️', trunk: '🪵', gait1: '🐢', users: '👥 👪', chat: '💬', mail: '💌', hand: '✋ 🤚 🤲 👋', point: '👉 👆 👇', thumb: '👍',
+  eye: '👀 👁️', search: '🔍', camera: '📷 📸', video: '🎥 🎬', bulb: '💡 🔦', bell: '🔔', sound: '🔊 🔉 🔈 🎵', mute: '🔇', horn: '📣', save: '💾', folder: '📂 📁', box: '📦 🧺 🧳 🧻', trash: '🗑️',
+  cart: '🛒 🛍️', phone: '📱', offline: '📴', keyboard: '⌨️', mouse: '🖱️', robot: '🤖', scale: '⚖️', swap: '⇄', walk: '🚶', run: '🏃 🤸',
+  smile: '😄 😀 😊 😌 🙂 😋', neutral: '😮‍💨 😐 😕', sad: '😣 💢 😢 😟 😞 😨', sun: '☀️ 🏖️', sunset: '🌅 🌇', cloud: '☁️ ⛅', rain: '🌧️ 🌦️', storm: '⛈️ 🌩️', snow: '❄️ 🌨️', fog: '🌫️', moon: '🌙 💤', wind: '💨',
 };
 
 const NAME = new Map();

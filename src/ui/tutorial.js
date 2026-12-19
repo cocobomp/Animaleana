@@ -34,6 +34,8 @@ import { rideCardShown } from './rideCard.js'; // 🏇 (descendu : la carte « T
 import { keyLabel, moveKeys } from './keys.js'; // ⌨️ (« utilise les touches Z Q S D » : les lettres de ce clavier)
 import { keycaps } from './controls.js';
 import { readHand } from './handedness.js'; // 🤚 où est le joystick
+import { offeredSpeciesIds } from '../sim/species.js'; // (ferme sans chevaux : le premier animal n'est pas un cheval)
+import { farmTextKey } from './farmKindsTexts.js';
 import { hudMoreBox } from './phoneHud.js'; // 📱 le détail du temps déplié sous la barre du haut
 
 const GUIDE = '🐶';
@@ -78,6 +80,9 @@ function writeFold(on) {
     /* pas de stockage (navigation privée…) : le réglage dure jusqu'au rechargement */
   }
 }
+
+/** Les textes du tutoriel qui parlent du premier cheval ont leur version pour une ferme sans chevaux. */
+const tutoKey = (key) => farmTextKey(key, offeredSpeciesIds());
 
 export class Tutorial {
   constructor(ui, game) {
@@ -178,7 +183,7 @@ export class Tutorial {
     this.bubble.hidden = true;
     this.highlight = null;
     this.releaseMarker();
-    this.ui.toast(t('tuto_skipped'), 5000);
+    this.ui.toast(t(tutoKey('tuto_skipped')), 5000);
     this.tick();
   }
 
@@ -323,7 +328,7 @@ export class Tutorial {
     const params = { name: this.profile.name, animal: a?.name ?? '', g: a?.sex, icon: a?.species === 'horse' ? '🌾' : '🍖' }; // (icon : son bouton Nourrir)
     // (sur ordinateur, marcher : « utilise les touches Z Q S D », les lettres de ce clavier)
     if (step.id === 'move') return t(isTouch() ? touchMoveKey(this.ui) : 'tuto_move', { ...params, keys: moveKeys() });
-    return t(`tuto_${step.id}`, params);
+    return t(tutoKey(`tuto_${step.id}`), params);
   }
 
   /** Une étape de quête suivie (« Touche 🌾 Nourrir » : le bouton de l'animal qu'on vient de toucher, comme stepText). */
@@ -340,11 +345,11 @@ export class Tutorial {
     if (this.ui.modalOpen && this.ui.modal.querySelector('.more-sheet')) return '';
     if (this.ui.modalOpen) return t(this.ui.modal.querySelector('input') ? 'tuto_hint_modal' : 'tuto_hint_modalOk');
     if (why) return t(`tuto_hint_${why}`, params);
-    if (step.id === 'end' && this.profile.mode === 'manage') return t('tuto_end_money', params);
+    if (step.id === 'end' && this.profile.mode === 'manage') return t(tutoKey('tuto_end_money'), params);
     // 📱 Téléphone : une seule phrase dans la bulle ; il ne reste que l'aide qui débloque (plus haut) et le mot de la fin.
     if (short && step.id !== 'end') return '';
     if (step.id === 'move') return isTouch() ? t('tuto_move_touch_hint') : t('tuto_move_hint', { shift: keyLabel('ShiftLeft') });
-    const key = `tuto_${step.id}_hint`;
+    const key = tutoKey(`tuto_${step.id}_hint`);
     return t(key, params) === key ? '' : t(key, params);
   }
 

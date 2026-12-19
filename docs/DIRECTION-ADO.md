@@ -71,6 +71,11 @@ Un vrai lieu, une vraie progression de cavalier, une interface discrète qui s'e
    Animaux, Journal et Menu en portrait (Ferme et Voyager dans le Menu), la bulle du guide en une phrase avec « ⋯ », un
    message à la fois. Joystick à droite par défaut, « à gauche » dans les Réglages (`src/ui/handedness.js`, `handedness.css`).
 5. **Accueil** : jouer d'abord ; compte, sauvegarde et notes plus bas ou repliés. Une vraie image du jeu en fond. `src/ui/screens.js`.
+   Nouvelle partie : après le lieu, l'écran « Ta ferme » (`src/ui/farmPicker.js`) : on coche ce qu'on veut élever (chevaux
+   d'avance, « Un peu de tout » en raccourci). La ferme arrive avec les bâtiments de ces élevages seulement, le refuge et
+   l'animalerie ne proposent que leurs animaux, et les quêtes des autres sont cachées (`src/sim/farmKinds.js`,
+   `coreShown` et `setFarmSpecies` de `src/sim/species.js`). « Ajouter un élevage » : Menu Ferme, onglet Bâtiments, ou en
+   bas du refuge et de l'animalerie. Une partie sans `farmKinds` (les anciennes) a tout, comme avant.
 6. **Textes** les plus vus, FR et EN : tutoriel, soins, quêtes, défis. `src/i18n.js`, `src/ui/*Texts.js`, `tutorial.js`.
 7. **Avatar** : proposer aussi les jeunes adultes déjà dans le jeu (`femme*`, `homme*`), en vérifiant l'assiette en selle et
    la bombe ; l'enfant reste au choix. `src/game/models/avatarCharacters.js`, `src/ui/screens.js`.

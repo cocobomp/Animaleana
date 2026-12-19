@@ -62,6 +62,8 @@ import { isFoster } from '../sim/openDay.js';
 import { difficultySettings, vitalChip, vitalBadge, criticalFirst, memorialLine } from './difficulty.js'; // 🌱/🔥
 import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
 import { emergencyVetFree } from '../game/vitals.js';
+import { addFarmKindButton } from './farmKindsPanel.js'; // ➕ ajouter un élevage (src/sim/farmKinds.js)
+import { hasFarmKind } from '../sim/farmKinds.js';
 
 const MOOD_EMOJI = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CARE_ICONS = {
@@ -497,7 +499,8 @@ export function openAdoption(ui) {
         }, isPhone() ? t('adopt') : `${t('adopt')} · ${t('free')}`)); // (téléphone : le texte du haut dit déjà « gratuitement »)
     }))];
   };
-  ui.openPanel({ title: `🐾 ${t('refuge')}`, render: () => [h('p', { class: 'note' }, t('refugeHelp')), moreSoonNote(), ...render()] });
+  // (en bas : « Ajouter un élevage », tant que la ferme ne les a pas tous — src/ui/farmKindsPanel.js)
+  ui.openPanel({ title: `🐾 ${t('refuge')}`, render: () => [h('p', { class: 'note' }, t('refugeHelp')), moreSoonNote(), ...render(), home ? addFarmKindButton(ui) : null] });
 }
 
 // ---------------------------------------------------------------- vétérinaire
@@ -980,7 +983,8 @@ export function openFarm(ui) {
         })));
       }
 
-      if (state.tab === 'buildings') out.push(...facilitiesTab(ui));
+      // ➕ Ajouter un élevage : avec les bâtiments, à la maison (les nouveaux arrivent tout de suite).
+      if (state.tab === 'buildings') out.push(...facilitiesTab(ui), g.isHome ? addFarmKindButton(ui) : null);
 
       if (state.tab === 'herd') {
         const flock = g.animalsHere().filter((a) => SPECIES[a.species].livestock);
@@ -1040,7 +1044,11 @@ export function openShop(ui) {
   const speciesList = [...new Set(pool.map((p) => p.species))];
   // seed : la graine de l'animal qu'on achètera (marques blanches, taches) — la même dans l'aperçu 3D.
   const st = { species: speciesList[0], breed: null, colorIndex: 0, sex: 'f', stage: 'young', seed: Math.floor(Math.random() * 1e6) };
+  // 🐔 les poules (src/ui/coop.js), dans une ferme qui en élève
+  const hensCard = () => (g.isHome && hasFarmKind(g.profile, 'hens') ? h('div', { class: 'cards' }, coopShopCard(ui)) : null);
   const render = () => {
+    // (une ferme qui n'élève que des poules : pas d'animal à vendre, mais les poules et « Ajouter un élevage »)
+    if (!speciesList.length) return [hensCard(), g.isHome ? addFarmKindButton(ui) : null];
     const breeds = pool.filter((p) => p.species === st.species).map((p) => p.breed);
     if (!breeds.find((b) => b.id === st.breed)) {
       st.breed = breeds[0].id;
@@ -1062,7 +1070,7 @@ export function openShop(ui) {
     return [
       h('p', { class: 'note' }, g.isHome ? t('shopHelp') : t('breederHelp')),
       moreSoonNote(),
-      g.isHome ? h('div', { class: 'cards' }, coopShopCard(ui)) : null, // 🐔 des poules ? (src/ui/coop.js)
+      hensCard(),
       h('h3', {}, t('species')),
       h('div', { class: 'row wrap' }, speciesList.map((sid) => chip(`${SPECIES[sid].emoji} ${L(SPECIES[sid].name)}`, st.species === sid, () => { st.species = sid; }))),
       // Aperçu toujours visible en haut (il suit la liste quand on la fait défiler).
@@ -1106,6 +1114,7 @@ export function openShop(ui) {
       !canAfford(g.profile, price) ? h('p', { class: 'note goal-short' }, t('tk_missing', { n: price - (g.profile.money ?? 0) })) : null,
       // (à l'élevage d'un voyage, l'objectif garde le lieu : la tirelire dira où revenir l'acheter)
       !canAfford(g.profile, price) ? goalButton(ui, { kind: 'animal', species: st.species, breed: st.breed, stage: st.stage, place: g.isHome ? undefined : g.profile.place }, { cls: 'big-goal' }) : null,
+      g.isHome ? addFarmKindButton(ui) : null, // ➕ d'autres animaux ? (src/ui/farmKindsPanel.js)
     ];
   };
   ui.openPanel({ title: `🛒 ${g.isHome ? t('bld_petshop') : t('breeder')}`, render });

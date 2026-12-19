@@ -137,6 +137,7 @@ function toggle(ui, key, label) {
 function storySection(ui) {
   const p = ui.game.profile;
   const s = storyView(p);
+  if (s.hidden) return null; // (ferme sans chevaux : pas d'histoire du premier cheval)
   const out = [h('h3', { class: 'qj-h' }, t('qj_storyTitle'),
     s.current ? h('small', {}, ` · ${t('qj_chapter', { n: s.chapter, total: s.total })}`) : null)];
   if (s.current) {

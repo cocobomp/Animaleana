@@ -17,23 +17,23 @@ import { snowCap } from './snowCap.js';
 
 // Détail d'un feuillu : niveaux de branches (bareTree.js), nombre de rameaux et leur taille (m).
 const LEAFY = {
-  near: { level: 3, cards: 210, size: 1.55 },
-  far: { level: 2, cards: 72, size: 2.5 },
+  near: { level: 3, cards: 230, size: 1.6 },
+  far: { level: 2, cards: 80, size: 2.6 },
 };
 // Les rameaux pendent sous leur branche, jusqu'à DROOP m : la couronne descend autour du fût.
-const DROOP = 2.2;
+const DROOP = 3.1;
 // Sapin : hauteur et rayon (m), étages et palmes par étage.
-const FIR = { height: 9.2, radius: 2.3, near: { rows: 18, fronds: 9 }, far: { rows: 13, fronds: 7 } };
+const FIR = { height: 9.2, radius: 2.3, near: { rows: 22, fronds: 8 }, far: { rows: 17, fronds: 6 } };
 const FIR_SHAPES = 2;
 // Arbuste : rameaux en dôme (m).
 const SHRUB = { height: 1.15, cards: 34, size: 0.72 };
 // Ombre au cœur du feuillage (0 : noir).
-const CORE_SHADE = 0.3;
+const CORE_SHADE = 0.42;
 // Lumière du soleil qui traverse les feuilles quand on regarde vers lui.
 const TRANSLUCENCY = 0.16;
-// Écorce d'un arbre en feuilles, à l'ombre de sa couronne.
-const BARK_SHADE = 0.8;
 const SNOW_LEAF = 0.35;
+// (le sapin enneigé laisse voir son vert sous la neige)
+const SNOW_ON_FIR = { threshold: 0.62, amount: 0.8 };
 
 const cache = new Map();
 
@@ -127,8 +127,8 @@ function firGeometry(variant, detail) {
   const cards = new Cards();
   for (let j = 0; j < rows; j++) {
     const t = j / (rows - 1);
-    const y = 0.7 + (H - 1.35) * Math.pow(t, 0.92);
-    const reach = Math.max(0.42, R * Math.pow(1 - t, 0.85)) * (0.9 + rng() * 0.2);
+    const y = 0.7 + (H - 1.35) * Math.pow(t, 0.8);
+    const reach = Math.max(0.5, R * Math.pow(1 - t, 0.85)) * (0.9 + rng() * 0.2);
     const n = Math.max(4, Math.round(fronds * (1 - t * 0.4)));
     const turn = rng() * Math.PI * 2;
     for (let k = 0; k < n; k++) {
@@ -138,7 +138,7 @@ function firGeometry(variant, detail) {
       const dir = new THREE.Vector3(Math.cos(a), -droop, Math.sin(a)).normalize();
       const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
       const root = new THREE.Vector3(0, y, 0);
-      const wide = len * 0.6 + 0.16;
+      const wide = len * 0.7 + 0.2;
       const shadeOf = (p) => (0.34 + 0.66 * Math.min(1, Math.hypot(p.x, p.z) / (reach + 0.2))) * (0.78 + 0.3 * t);
       for (const s of [-1, 1]) {
         const wing = side.clone().multiplyScalar(s * wide).add(new THREE.Vector3(0, -wide * 0.62, 0));
@@ -159,7 +159,7 @@ function firTrunk() {
   if (cache.has('fir-trunk')) return cache.get('fir-trunk');
   const geo = new THREE.CylinderGeometry(0.03, 0.2, FIR.height, 7, 1, true).translate(0, FIR.height / 2 - 0.2, 0);
   const n = geo.attributes.position.count;
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).map((_, i) => [0.16, 0.12, 0.09][i % 3]), 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).map((_, i) => [0.05, 0.05, 0.03][i % 3]), 3));
   cache.set('fir-trunk', geo);
   return geo;
 }
@@ -210,8 +210,8 @@ function foliageMaterial(kind, { wind, height, capped }) {
   }
   addWind(m, gfx.quality === 'high' ? wind : 0, height, `leafy-${kind}-${height}`, true);
   keepCrownAtDistance(m);
-  letSunThrough(m);
-  if (capped) snowCap(m, { threshold: SNOW_LEAF });
+  if (kind !== 'fir') letSunThrough(m);
+  if (capped) snowCap(m, kind === 'fir' ? SNOW_ON_FIR : { threshold: SNOW_LEAF });
   return m;
 }
 
@@ -234,7 +234,6 @@ export function leafyForest(spots, { tint, capped, lodFrom, variants = 0 }) {
   const g = new THREE.Group();
   const shapes = variants > 0 ? Math.min(variants, TREE_SHAPES) : TREE_SHAPES;
   const bark = barkMaterial(capped);
-  bark.color.setScalar(BARK_SHADE);
   const leaves = foliageMaterial('broad', { wind: 0.1, height: 8, capped });
   for (let v = 0; v < shapes; v++) {
     for (const [detail, list] of byDistance(spots.filter((_, i) => i % shapes === v), lodFrom)) {

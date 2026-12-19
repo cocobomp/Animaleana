@@ -77,7 +77,7 @@ uniform float uOpacity;
 varying float vA;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
-  float a = ${glow ? 'smoothstep(0.35, 0.0, r) + smoothstep(1.0, 0.0, r) * 0.35' : 'smoothstep(1.0, 0.1, r)'};
+  float a = ${glow ? '(1.0 - smoothstep(0.0, 0.35, r)) + (1.0 - smoothstep(0.0, 1.0, r)) * 0.35' : '1.0 - smoothstep(0.1, 1.0, r)'};
   gl_FragColor = vec4(uColor, a * vA * uOpacity);
 }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -200,7 +200,7 @@ varying vec2 vUvM;
 varying float vAngle;
 void main() {
   float top = 0.62 + 0.2 * sin(vAngle * 5.0 + uTime * 0.02) + 0.14 * sin(vAngle * 13.0 - uTime * 0.03);
-  float a = smoothstep(top, 0.0, vUvM.y);
+  float a = 1.0 - smoothstep(0.0, top, vUvM.y);
   gl_FragColor = vec4(uColor, a * a * (3.0 - 2.0 * a) * uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

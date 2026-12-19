@@ -66,7 +66,7 @@ function tube(out, points, radii, sides, shade) {
     for (let s = 0; s < sides; s++) {
       const a = base + i * sides + s;
       const bb = base + i * sides + ((s + 1) % sides);
-      out.idx.push(a, a + sides, bb, bb, a + sides, bb + sides);
+      out.idx.push(a, bb, a + sides, bb, bb + sides, a + sides);
     }
   }
 }
@@ -182,7 +182,7 @@ float barkNoise(vec3 p) {
   float close = 1.0 - smoothstep(10.0, 34.0, length(vViewPosition));
   float ridge = abs(barkNoise(vBark * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
   diffuseColor.rgb *= mix(0.86, 0.5 + 0.85 * smoothstep(0.02, 0.5, ridge), close);
-  float moss = smoothstep(0.52, 0.75, barkNoise(vBark * 2.1 + 4.0)) * smoothstep(3.2, 0.4, vBark.y);
+  float moss = smoothstep(0.52, 0.75, barkNoise(vBark * 2.1 + 4.0)) * (1.0 - smoothstep(0.4, 3.2, vBark.y));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.045), moss * 0.55);
 }`);
 }

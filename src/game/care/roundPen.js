@@ -111,7 +111,7 @@ function trackTexture(seed = 6) {
 function grassTexture(seed = 11) {
   return canvasTex(256, 256, (c) => {
     const r = rng(seed);
-    c.fillStyle = '#7aa456';
+    c.fillStyle = '#6f8f4c';
     c.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 24; i++) {
       c.fillStyle = `rgba(${140 + r() * 50},${150 + r() * 40},${70 + r() * 20},0.15)`;
@@ -120,8 +120,9 @@ function grassTexture(seed = 11) {
       c.fill();
     }
     for (let i = 0; i < 6000; i++) {
-      const gg = 95 + r() * 85;
-      c.strokeStyle = `rgba(${40 + r() * 60},${gg},${30 + r() * 40},${0.45 + r() * 0.5})`;
+      // (le vert du pré de la ferme, pas celui d'un gazon de stade)
+      const gg = 78 + r() * 64;
+      c.strokeStyle = `rgba(${46 + r() * 52},${gg},${28 + r() * 30},${0.45 + r() * 0.5})`;
       c.lineWidth = 0.8 + r() * 0.8;
       const x = r() * 256;
       const y = r() * 256;

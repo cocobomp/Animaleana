@@ -94,7 +94,7 @@ const FLOWERS = {
 };
 
 // Halo d'une fenêtre ou d'une lampe allumée : diamètre et avancée devant la façade (m).
-const HALO = { size: 2.1, ahead: 0.3 };
+const HALO = { size: 2.7, ahead: 0.3 };
 
 let glowTex = null;
 /** Tache de lumière douce (plus forte contre la façade, en haut de l'image) pour les fenêtres allumées. */
@@ -1191,8 +1191,8 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     // (sur la neige, l'ombre de contact n'est plus qu'un creux pâle)
     if (this.contacts) this.contacts.material.opacity = CONTACT_OPACITY * (1 - 0.6 * Math.max(gfx.snow.value, this.snowCover));
     if (this.halos) {
-      this.halos.visible = night > 0.03;
-      this.halos.material.uniforms.uOpacity.value = night * 0.5;
+      this.halos.visible = night > 0.03 && !this.cutaway; // (bâtiment vu en coupe : ses fenêtres sont cachées)
+      this.halos.material.uniforms.uOpacity.value = night * 0.6;
     }
     const sinceRise = sun ? hour - sun.sunrise : hour - 6;
     const morning = smooth(-1.5, 0, sinceRise) * smooth(MORNING_MIST_H, 0.8, sinceRise);

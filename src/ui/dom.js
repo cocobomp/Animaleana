@@ -1,5 +1,10 @@
 // Petit utilitaire pour fabriquer l'interface en HTML sans bibliothèque.
 
+let makeText = (text) => document.createTextNode(text);
+
+/** Ce que h() fait d'un texte (par défaut un simple nœud de texte ; src/ui/icons.js y met les icônes). */
+export const setTextMaker = (fn) => { makeText = fn; };
+
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props ?? {})) {
@@ -12,7 +17,7 @@ export function h(tag, props = {}, ...children) {
   }
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    el.append(c instanceof Node ? c : makeText(String(c)));
   }
   return el;
 }

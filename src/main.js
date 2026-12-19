@@ -16,9 +16,12 @@ import { restoreSaves } from './native/saveFiles.js';
 import { startShell } from './native/shell.js';
 import { showNoWebGL } from './ui/noWebGL.js';
 import { watchEmojiFallback } from './ui/emojiFallback.js'; // 🪙 → 💰 là où la pièce n'existe pas (Android 7 à 10)
+import './ui/hud.css'; // barre du haut, menu, messages, accueil (après les feuilles des autres écrans)
+import { installIcons } from './ui/icons.js'; // les icônes au trait à la place des emoji de l'interface
 
 setLang(getLang());
 watchEmojiFallback(document.body);
+installIcons(document.body);
 // 📱 Dans l'appli des stores : pas de sélection de texte ni de menu d'appui long (src/ui/parents.css).
 if (APP.native) document.documentElement.classList.add('app-native');
 

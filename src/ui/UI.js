@@ -1,6 +1,7 @@
 // Interface : barre du haut, bouton d'action, notifications, fenêtres.
 
 import { h, isPhone, isDesk, safeInsets } from './dom.js';
+import { iconEl } from './icons.js'; // les icônes au trait
 import { watchViewport, focusField } from './viewport.js'; // clavier à l'écran
 import { t, ta, L, fmtHour, getLang } from '../i18n.js';
 import { formatClock } from '../sim/time.js';
@@ -133,7 +134,7 @@ export class UI {
     this.gaitPad = h('div', { id: 'gait-pad', hidden: true, role: 'group' },
       ['halt', 'walk', 'trot', 'canter'].map((g) => {
         const b = h('button', { class: `gait-btn ${g}`, onClick: () => this.game?.setRideGait(g) },
-          h('span', { class: 'gait-icon', 'aria-hidden': 'true' }, { halt: '✋', walk: '🐢', trot: '🐴', canter: '💨' }[g]),
+          h('span', { class: 'gait-icon', 'aria-hidden': 'true' }, iconEl({ halt: 'halt', walk: 'gait1', trot: 'gait2', canter: 'gait3' }[g])),
           h('span', { class: 'gait-name' }), h('kbd', {}, { halt: '0', walk: '1', trot: '2', canter: '3' }[g]));
         this.gaitBtns[g] = b;
         return b;
@@ -330,10 +331,10 @@ export class UI {
     // Le tutoriel et l'aide retrouvent chaque bouton par son data-id (la clé de son libellé) ; sur ordinateur, son
     // info-bulle dit aussi sa touche (« Journal (J) ») et une petite touche est dessinée dans son coin.
     const desk = isDesk();
-    const btn = (emoji, id, fn, cls = '', code = null) => h('button', {
-      class: `hud-btn ${cls}`, onClick: fn, 'data-id': id,
+    const btn = (icon, id, fn, cls = '', code = null) => h('button', {
+      class: `hud-btn ${cls}`.trim(), onClick: fn, 'data-id': id,
       title: code && desk ? `${t(id)} (${keyLabel(code)})` : t(id), 'aria-keyshortcuts': code ? keyLabel(code) : null,
-    }, h('span', {}, emoji), h('small', {}, t(id)), code ? keycaps([code], 'kb-badge') : null);
+    }, iconEl(icon), h('small', {}, t(id)), code ? keycaps([code], 'kb-badge') : null);
     this.camBtn.title = desk ? `${t('camera')} (${keyLabel('KeyC')})` : t('camera');
     relabelKeycaps(); // (la langue a pu changer : « Maj » / « Shift », « Espace » / « Space »)
     // Refait avec l'interface : il garde ainsi la langue choisie dans les réglages.
@@ -347,66 +348,84 @@ export class UI {
       onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openJobs(); } } });
     this.hudLevel = h('span', { class: 'hud-lv' });
     this.xpFill = h('span', { class: 'xp-fill' });
-    this.hudClock = h('div', { class: 'hud-line clock' });
+    // Jour, heure et météo : un bouton qui déplie les commandes du temps, le prénom et le lieu (toggleTime).
+    this.hudClock = h('span', { class: 'clock-text' });
     this.hudPlace = h('div', { class: 'hud-line place' });
     this.hudWeather = h('div', { class: 'hud-line weather' });
     this.timeBar = this.timeControls();
+    this.clockBtn = h('button', { class: 'hud-clock', title: t('hud2_time'), 'aria-label': t('hud2_time'), onClick: () => this.toggleTime() },
+      iconEl('clock'), this.hudClock, h('span', { class: 'clock-chev', 'aria-hidden': 'true' }, '›'));
     this.hudInfo = h('div', { class: 'hud-info' },
-      h('div', { class: 'hud-line strong' }, this.hudName, this.hudCoin),
-      h('div', { class: 'hud-line level' }, this.hudLevel, h('span', { class: 'xp-track' }, this.xpFill)),
-      this.hudClock,
-      this.timeBar,
-      this.hudPlace,
-      this.hudWeather);
+      h('div', { class: 'hud-line strong' }, this.hudCoin,
+        h('span', { class: 'hud-line level' }, this.hudLevel, h('span', { class: 'xp-track' }, this.xpFill))),
+      this.clockBtn,
+      h('div', { class: 'hud-more' }, this.timeBar, this.hudName, this.hudPlace, this.hudWeather));
+    this.toggleTime(false);
+    // Quatre raccourcis et le menu (openMore) : le reste y est rangé, sur téléphone comme sur ordinateur.
     this.hud.replaceChildren(
       this.hudInfo,
       h('nav', { class: 'hud-buttons' },
-        btn('🐾', 'animals', () => this.openAnimals()),
-        btn('🚜', 'farm', () => this.openFarm()),
-        // Vue d'ensemble : dans « ⋯ Plus » sur téléphone (sept boutons d'au moins 44 px tiennent sur la rangée, pas huit).
-        btn('🗺️', 'mgmt_btn', () => this.game.mgmt.toggle(), 'secondary'),
-        // Vue construction : grille, agrandir le paddock et les enclos, construire (src/game/ConstructionView.js).
-        btn('🏗️', 'hud_build', () => this.game.mgmt.openBuild(), 'build'),
-        btn('💼', 'careers', () => this.openCareers()), // métiers (src/ui/careers.js)
-        btn('🧭', 'travel', () => this.openTravel()),
-        btn('📖', 'journal', () => this.openJournal(), '', 'KeyJ'),
-        // Sur téléphone (une seule rangée), ceux-là passent dans « ⋯ Plus » ; sur ordinateur ils restent visibles.
-        btn('🏆', 'actv_hud', () => this.openActivities(), 'secondary'),
-        btn('👕', 'avatar', () => this.showAvatarEditor(this.game.profile, () => this.clearScreen()), 'secondary'),
-        btn('❓', 'help', () => openHelp(this), 'secondary'),
-        btn('⚙️', 'settings', () => this.openSettings(), 'secondary'),
-        btn('⋯', 'hud_more', () => this.openMore(), 'more')),
+        btn('horse', 'animals', () => this.openAnimals()),
+        btn('tractor', 'farm', () => this.openFarm()),
+        btn('compass', 'travel', () => this.openTravel()),
+        btn('book', 'journal', () => this.openJournal(), '', 'KeyJ'),
+        btn('menu', 'kc_menu', () => this.openMore(), 'more')),
     );
   }
 
+  /** Déplie ou replie les commandes du temps sous l'heure (on : l'état voulu ; sans lui, l'inverse). */
+  toggleTime(on = !this.timeOpen) {
+    this.timeOpen = on;
+    this.hudInfo.classList.toggle('open', on);
+    this.clockBtn.setAttribute('aria-expanded', String(on));
+    this.syncHudVars();
+    this.tutorial?.layoutTop?.();
+  }
+
   /**
-   * « ⋯ Plus » (téléphone) : Vue d'ensemble, Activités, Avatar, Aide, Réglages et 💌 Ton avis dans une petite feuille. Sur
-   * ordinateur, c'est le menu d'Échap (src/ui/controls.js) : en plus, ⌨️ les touches, 📖 le journal et ⏸ la pause, avec leur
-   * touche.
+   * Le bouton d'une fonction (tutoriel, quêtes, aide « Montre-moi ») : dans la barre, parmi les commandes du temps (elles
+   * se déplient), dans le menu ouvert, ou sinon le bouton du menu où elle est rangée.
+   */
+  hudTarget(id) {
+    const inMenu = this.modalOpen ? this.modal.querySelector(`.more-sheet [data-id="${id}"]`) : null;
+    if (inMenu) return inMenu;
+    const time = this.hud.querySelector(`.time-btn[data-id="${id}"]`);
+    if (time && !this.timeOpen) this.toggleTime(true);
+    return time ?? this.hud.querySelector(`.hud-btn[data-id="${id}"]`) ?? this.hud.querySelector('.hud-btn.more');
+  }
+
+  /**
+   * Le menu (bouton ☰, et Échap sur ordinateur) : ce qui n'est pas dans la barre, en trois groupes. Sur ordinateur, en
+   * plus : les touches, le journal et la pause, avec leur touche (J, P et H les choisissent, src/ui/controls.js).
    */
   openMore() {
     const g = this.game;
     const desk = isDesk();
-    // (data-key : J, P et H choisissent aussi ces trois-là au clavier, src/ui/controls.js modalMenuKey)
-    const item = (emoji, label, fn, code = null) => h('button', {
-      class: 'big-action', title: code && desk ? `${label} (${keyLabel(code)})` : null, 'data-key': desk ? code : null,
+    const item = (icon, label, fn, { code = null, id = null } = {}) => h('button', {
+      class: 'big-action', title: code && desk ? `${label} (${keyLabel(code)})` : null, 'data-key': desk ? code : null, 'data-id': id,
       onClick: () => { this.hideModal(); fn(); },
-    }, h('span', { class: 'ba-icon' }, emoji), h('span', { class: 'ba-text' }, h('b', {}, label)), code && desk ? keycaps([code], 'kb-badge') : null);
+    }, h('span', { class: 'ba-icon' }, icon), h('span', { class: 'ba-text' }, h('b', {}, label)), code && desk ? keycaps([code], 'kb-badge') : null);
+    const group = (title, ...items) => [h('h4', { class: 'more-title' }, t(title)), ...items];
     this.showModal([
-      desk ? h('h3', {}, `⋯ ${t('kc_menu')}`) : null,
+      h('h3', { class: 'more-head' }, t('kc_menu')),
       h('div', { class: `action-sheet more-sheet ${desk ? 'desk' : ''}`.trim() },
-        desk ? item('⌨️', t('kc_btn'), () => openKeysCard(this), 'KeyH') : null,
-        desk ? item('📖', t('journal'), () => this.openJournal(), 'KeyJ') : null,
-        desk ? (g.paused ? item('▶', t('resume'), () => g.setTimeScale(1), 'KeyP') : item('⏸', t('pause'), () => g.setTimeScale(0), 'KeyP')) : null,
-        item('🗺️', t('mgmt_btn'), () => g.mgmt.toggle()),
-        item('🏆', t('actv_hud'), () => this.openActivities()),
-        item('👕', t('avatar'), () => this.showAvatarEditor(g.profile, () => this.clearScreen())),
-        item('❓', t('help'), () => openHelp(this)),
-        item('⚙️', t('settings'), () => this.openSettings()),
-        // (pas dans la version « à emporter » : le message n'en partirait jamais)
-        feedbackShown() ? item('💌', t('fb_btn'), () => openFeedback(this)) : null),
+        group('hud2_farm',
+          item('🏗️', t('hud_build'), () => g.mgmt.openBuild(), { id: 'hud_build' }),
+          item('🗺️', t('hud2_overview'), () => g.mgmt.toggle(), { id: 'mgmt_btn' })),
+        group('hud2_rider',
+          item('🏆', t('actv_hud'), () => this.openActivities(), { id: 'actv_hud' }),
+          item('💼', t('careers'), () => this.openCareers(), { id: 'careers' }),
+          item('👕', t('avatar'), () => this.showAvatarEditor(g.profile, () => this.clearScreen()), { id: 'avatar' })),
+        group('hud2_game',
+          item('⚙️', t('settings'), () => this.openSettings(), { id: 'settings' }),
+          item('❓', t('help'), () => openHelp(this), { id: 'help' }),
+          desk ? item('⌨️', t('kc_btn'), () => openKeysCard(this), { code: 'KeyH' }) : null,
+          desk ? item('📖', t('journal'), () => this.openJournal(), { code: 'KeyJ' }) : null,
+          desk ? item(g.paused ? '▶' : '⏸', t(g.paused ? 'resume' : 'pause'), () => g.setTimeScale(g.paused ? 1 : 0), { code: 'KeyP' }) : null,
+          // (pas dans la version « à emporter » : le message n'en partirait jamais)
+          feedbackShown() ? item('💌', t('fb_btn'), () => openFeedback(this)) : null)),
       // (data-escape : Échap ferme le menu, comme il l'a ouvert)
-      h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: () => this.hideModal() }, t('cancel'))),
+      h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: () => this.hideModal() }, t('close'))),
     ]);
   }
 
@@ -533,25 +552,18 @@ export class UI {
     this.updateGaitPad();
     const s = g.hud();
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-    const narrow = isPhone(); // téléphone : carte sur deux lignes + barre du temps
-    set(this.hudName, `👤 ${s.name}`);
+    set(this.hudName, s.name);
     updateCoinChip(this, s); // 🪙 pièces, tirelire, pièces qui volent quand on en gagne
-    set(this.hudLevel, `⭐ ${t(narrow ? 'levelShort' : 'level', { n: s.level })}`);
+    set(this.hudLevel, t('levelShort', { n: s.level }));
     const xp = `${Math.round(s.levelProgress * 100)}%`;
     if (this.xpFill.style.width !== xp) this.xpFill.style.width = xp;
-    const placeIcon = s.isHome ? '🏠' : s.place.flag;
     const weather = `${WEATHER_EMOJI[s.weather]} ${t('weatherNow', { w: t(`w_${s.weather}`), t: s.temperature })}`;
-    const clock = `📅 ${t('day', { n: s.day })} · 🕐 ${formatClock(s.clock)}`;
-    // Téléphone : date, heure et météo sur une ligne (le drapeau du pays quand on voyage) ; le détail en info-bulle.
-    set(this.hudClock, narrow
-      ? `${clock} · ${s.isHome ? '' : `${s.place.flag} `}${WEATHER_EMOJI[s.weather]} ${s.temperature} °C${g.timeScale === 0 ? ' · ⏸' : ''}`
-      : `${clock}${g.timeScale === 0 ? ` · ⏸ ${t('paused')}` : ''}`);
-    set(this.hudPlace, `${placeIcon} ${L(s.place.name)}`);
+    const place = `${s.isHome ? '🏠' : s.place.flag} ${L(s.place.name)}`;
+    // Une ligne : jour, heure, météo (le drapeau du pays en voyage) ; le détail se déplie dessous.
+    const speed = g.timeScale === 0 ? ' · ⏸' : g.timeScale > 1 ? ' · ⏩' : '';
+    set(this.hudClock, `${t('day', { n: s.day })} · ${formatClock(s.clock)} · ${s.isHome ? '' : `${s.place.flag} `}${WEATHER_EMOJI[s.weather]} ${s.temperature} °C${speed}`);
+    set(this.hudPlace, place);
     set(this.hudWeather, `${weather} · ${t(`season_${s.season}`)}`);
-    this.hudPlace.hidden = narrow;
-    this.hudWeather.hidden = narrow;
-    const tip = narrow ? `${placeIcon} ${L(s.place.name)} · ${weather} · ${t(`season_${s.season}`)}` : '';
-    if (this.hudInfo.title !== tip) this.hudInfo.title = tip;
     this.updateTimeBar();
     if (this.panel?.live && !this.holding) this.refreshPanel();
     // Une nouvelle heure : les panneaux qui en dépendent (refuge, animalerie ou vétérinaire qui ouvrent, petits

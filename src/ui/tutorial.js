@@ -399,7 +399,7 @@ export class Tutorial {
 
   /** Bouton du haut (barre d'outils) ou de la barre du temps (⏸ ▶ ⏩), reconnu par la clé de son libellé (data-id). */
   hudButton(id) {
-    return this.ui.hud.querySelector(`.hud-btn[data-id="${id}"], .time-btn[data-id="${id}"]`);
+    return this.ui.hudTarget(id);
   }
 
   sheetButton(label) {
@@ -430,7 +430,8 @@ export class Tutorial {
     const ui = this.ui;
     const g = this.game;
     if (!spec) return {};
-    if (ui.modalOpen) return { el: ui.modal.querySelector('button.primary') };
+    // (le menu ouvert : la fonction cherchée y est rangée ; une autre fenêtre : son bouton principal)
+    if (ui.modalOpen) return { el: (spec.type === 'hud' && ui.modal.querySelector(`.more-sheet [data-id="${spec.id}"]`)) || ui.modal.querySelector('button.primary') };
     switch (spec.type) {
       case 'hud': {
         // Une fenêtre est ouverte : on la ferme d'abord (elle peut cacher les boutons du haut).

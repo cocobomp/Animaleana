@@ -152,6 +152,7 @@ export function modalMenuKey(ui, code) {
 // ------------------------------------------------------------ le bandeau des touches
 
 const STRIP_KEY = 'animaleana.keystrip';
+const STRIP_READ_MS = 20000; // (le bandeau lu s'efface ; il revient quand ce qu'on peut faire change)
 
 /** Le bandeau est voulu sur cet appareil (Réglages : « Montrer » / « Cacher » ; montré tant qu'on n'a rien choisi). */
 export function stripWanted() {
@@ -222,6 +223,9 @@ export class KeyStrip {
     const key = `${ride}|${space}|${getLang()}|${moveKeys()}`;
     if (key === this.key) return;
     this.key = key;
+    this.el.classList?.remove('quiet');
+    clearTimeout(this.quietTimer);
+    this.quietTimer = setTimeout(() => this.el.classList?.add('quiet'), STRIP_READ_MS);
     if (!this.actText) this.act.textContent = t('ks_act');
     const item = (keys, label, cls = '') => h('span', { class: `ks-item ${cls}`.trim() }, keys, h('span', {}, label));
     const help = h('button', {

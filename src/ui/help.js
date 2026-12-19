@@ -305,9 +305,10 @@ function showMe(ui, where) {
   const g = ui.game;
   ui.closePanel();
   if (where?.startsWith('hud:')) {
-    // Le bouton est reconnu par la clé de son libellé (data-id, comme dans src/ui/tutorial.js), pas par sa position.
-    const el = where === 'hud:time' ? document.querySelector('.time-bar')
-      : document.querySelector(`.hud-buttons .hud-btn[data-id="${where.slice(4)}"]`);
+    // Le bouton est reconnu par la clé de son libellé (data-id, UI.hudTarget) ; rangé dans le menu : on l'ouvre.
+    const id = where === 'hud:time' ? 'timeFast' : where.slice(4);
+    if (ui.hudTarget(id)?.classList.contains('more')) ui.openMore();
+    const el = ui.hudTarget(id);
     el?.classList.add('pulse');
     setTimeout(() => el?.classList.remove('pulse'), 5000);
     return;

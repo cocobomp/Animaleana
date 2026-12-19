@@ -1,11 +1,11 @@
 // Écrans plein écran : choix du profil et création de l'avatar.
 
 import { h } from './dom.js';
+import { iconEl } from './icons.js';
 import { focusField } from './viewport.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { listProfiles, loadProfile, createProfile, saveProfile } from '../sim/profile.js';
 import { PLACES, PLACE_IDS } from '../sim/places.js';
-import { SPECIES, offeredSpeciesIds } from '../sim/species.js';
 import { L } from '../i18n.js';
 import { showAvatarEditor } from './avatarEditor.js'; // l'écran du personnage
 import { openExport, pickRestoreFile, openUnreadable, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
@@ -41,7 +41,8 @@ export function showProfiles(ui) {
         }, h('b', {}, link === 'mine' ? h('span', { class: 'cloud-mark', title: t('cloud_inAccount'), 'aria-label': t('cloud_inAccount') }, '☁️ ') : null, p.name),
         h('small', {}, `${p.mode === 'sandbox' ? t('modeSandbox') : t('modeManage')} · ${t('animalsCount', { n: p.animals })}`),
         // Copie gardée avant qu'une partie restaurée la remplace (src/sim/saveStore.js) : on peut y rejouer ou la supprimer.
-        p.backup ? h('small', { class: 'sv-badge' }, t('sv_backupBadge')) : null),
+        p.backup ? h('small', { class: 'sv-badge' }, t('sv_backupBadge')) : null,
+        iconEl('play')),
         // Liée à un autre compte (peut-être supprimé depuis) : on peut aussi la mettre dans le sien, après confirmation.
         link === 'device' || link === 'other' ? h('button', {
           class: 'small cloud-link',
@@ -67,44 +68,49 @@ export function showProfiles(ui) {
         }, '🗑️'));
     });
 
-    ui.screen.replaceChildren(h('div', { class: 'menu' },
-      h('div', { class: 'logo' }, offeredSpeciesIds().slice(0, 4).map((sid) => SPECIES[sid].emoji).join('')), // (les animaux proposés)
+    // Jouer d'abord ; la sauvegarde, le compte et les infos sont repliés dessous (ouverts s'il y a un compte connecté).
+    const more = ui.screen.querySelector?.('.home-more');
+    const moreOpen = more ? more.hasAttribute('open') : signedIn;
+    ui.screen.replaceChildren(h('div', { class: 'menu home' },
       h('h1', {}, t('title')),
       h('p', { class: 'tagline' }, t('tagline')),
-      h('div', { class: 'lang' }, [['fr', '🇫🇷 Français'], ['en', '🇬🇧 English']].map(([l, label]) => h('button', {
-        class: getLang() === l ? 'primary small' : 'small',
-        onClick: () => { setLang(l); render(); },
-      }, label))),
-      profiles.length ? h('h2', {}, t('profiles')) : null,
+      profiles.length ? h('h2', {}, t('home_parties')) : null,
       h('div', { class: 'profiles' }, list),
-      h('button', { class: 'primary big', onClick: () => newProfile(ui, render) }, `➕ ${t('newProfile')}`),
-      // Compte Google facultatif : sans compte on joue en invité (parties sur l'appareil).
-      cloudCard(ui),
-      // La partie dans un fichier : pour changer d'appareil ou d'adresse du jeu (src/ui/saveGame.js).
-      h('div', { class: 'save-tools' },
-        profiles.length ? h('button', {
-          onClick: () => openExport(ui, { ids: profiles.map((p) => p.id), checked: profiles.filter((p) => !p.backup).map((p) => p.id) }),
-        }, `💾 ${t(profiles.length > 1 ? 'sv_saveMany' : 'sv_save')}`) : null,
-        h('button', { onClick: () => pickRestoreFile(ui) }, `📂 ${t('sv_restore')}`)),
-      h('p', { class: 'note save-why' }, saveWhy()),
-      // 💌 Ton avis : un petit message pour le développeur (src/ui/feedbackWindow.js ; pas dans la version « à emporter »,
-      // comme le compte Google : le message n'en partirait jamais).
-      feedbackShown() ? h('button', { class: 'fb-open', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,
-      // État du cache hors ligne (src/main.js) : prêt, en préparation, ou impossible en http. Pas dans l'appli des
-      // stores (elle a tout le jeu en elle : rien à installer ni à préparer).
-      APP.native ? null : h('p', { class: 'offline' }, window.offlineState
-        ? `${{ ready: '✅', preparing: '⏳', unavailable: 'ℹ️', file: '📁' }[window.offlineState]} ${t({ ready: 'offlineReady', preparing: 'offlinePreparing', unavailable: 'offlineUnavailable', file: 'offlineFile' }[window.offlineState])}`
-        : `📴 ${t('offline')}`),
-      // Version du jeu (injectée au build par vite.config.js) : pratique pour savoir ce qu'on teste.
-      h('p', { class: 'version' }, versionLine()),
-      // Depuis le site : un fichier unique à télécharger puis à passer par AirDrop, clé USB ou mail
-      // à un ordinateur sans internet (il s'ouvre en double-cliquant). Pas proposé quand on y joue déjà, ni dans
-      // l'appli des stores (sur Android, elle tourne pourtant à https://localhost).
-      !APP.native && location.protocol.startsWith('http') && typeof __APP_VERSION__ !== 'undefined'
-        ? h('p', { class: 'portable' }, h('a', { href: './ferme-madichelle.html', download: 'La ferme à Madichelle.html' }, `📦 ${t('portableLink')}`), h('small', {}, t('portableHelp')))
-        : null,
-      // 👪 Coin des parents (src/ui/parentsCorner.js) : les données, les parties, la politique de confidentialité.
-      parentsButton(ui, 'small')));
+      h('button', { class: profiles.length ? 'big' : 'primary big', onClick: () => newProfile(ui, render) }, `➕ ${t('newProfile')}`),
+      h('details', { class: 'home-more', open: moreOpen },
+        h('summary', {}, t('home_more')),
+        // Compte Google facultatif : sans compte on joue en invité (parties sur l'appareil).
+        cloudCard(ui),
+        // La partie dans un fichier : pour changer d'appareil ou d'adresse du jeu (src/ui/saveGame.js).
+        h('div', { class: 'save-tools' },
+          profiles.length ? h('button', {
+            onClick: () => openExport(ui, { ids: profiles.map((p) => p.id), checked: profiles.filter((p) => !p.backup).map((p) => p.id) }),
+          }, `💾 ${t(profiles.length > 1 ? 'sv_saveMany' : 'sv_save')}`) : null,
+          h('button', { onClick: () => pickRestoreFile(ui) }, `📂 ${t('sv_restore')}`)),
+        h('p', { class: 'note save-why' }, saveWhy()),
+        // État du cache hors ligne (src/main.js) : prêt, en préparation, ou impossible en http. Pas dans l'appli des
+        // stores (elle a tout le jeu en elle : rien à installer ni à préparer).
+        APP.native ? null : h('p', { class: 'offline' }, window.offlineState
+          ? `${{ ready: '✅', preparing: '⏳', unavailable: 'ℹ️', file: '📁' }[window.offlineState]} ${t({ ready: 'offlineReady', preparing: 'offlinePreparing', unavailable: 'offlineUnavailable', file: 'offlineFile' }[window.offlineState])}`
+          : `📴 ${t('offline')}`),
+        // Version du jeu (injectée au build par vite.config.js) : pratique pour savoir ce qu'on teste.
+        h('p', { class: 'version' }, versionLine()),
+        // Depuis le site : un fichier unique à télécharger puis à passer par AirDrop, clé USB ou mail
+        // à un ordinateur sans internet (il s'ouvre en double-cliquant). Pas proposé quand on y joue déjà, ni dans
+        // l'appli des stores (sur Android, elle tourne pourtant à https://localhost).
+        !APP.native && location.protocol.startsWith('http') && typeof __APP_VERSION__ !== 'undefined'
+          ? h('p', { class: 'portable' }, h('a', { href: './ferme-madichelle.html', download: 'La ferme à Madichelle.html' }, `📦 ${t('portableLink')}`), h('small', {}, t('portableHelp')))
+          : null),
+      h('div', { class: 'home-foot' },
+        h('div', { class: 'lang', role: 'group', 'aria-label': t('home_langs') }, [['fr', 'Français'], ['en', 'English']].map(([l, label]) => h('button', {
+          'aria-pressed': String(getLang() === l), lang: l,
+          onClick: () => { setLang(l); render(); },
+        }, label))),
+        // 💌 Ton avis : un petit message pour le développeur (src/ui/feedbackWindow.js ; pas dans la version « à
+        // emporter », comme le compte Google : le message n'en partirait jamais).
+        feedbackShown() ? h('button', { class: 'fb-open', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,
+        // 👪 Coin des parents (src/ui/parentsCorner.js) : les données, les parties, la politique de confidentialité.
+        parentsButton(ui, 'small'))));
     ui.screen.hidden = false;
   };
   render();
@@ -192,7 +198,7 @@ function chooseHome(ui, onChoose, back) {
   let selected = 'maison';
   const render = () => {
     ui.screen.replaceChildren(h('div', { class: 'menu home-picker' },
-      h('h1', {}, `🏡 ${t('chooseHome')}`),
+      h('h1', {}, t('chooseHome')),
       h('p', { class: 'tagline' }, t('chooseHomeHelp')),
       h('div', { class: 'cards' }, PLACE_IDS.map((id) => {
         const pl = PLACES[id];

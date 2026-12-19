@@ -6,7 +6,8 @@
 // une dizaine d'appels de rendu par bâtiment au lieu d'une centaine.
 
 import * as THREE from 'three';
-import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal } from '../textures.js';
+import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal, waterNormalTexture } from '../textures.js';
+import { gfx } from '../gfx.js';
 import { MeshBatch } from './shapes.js';
 import { facadeMaterial } from './facade.js';
 
@@ -456,14 +457,39 @@ export function hayBale() {
   return g;
 }
 
+/** Eau d'un abreuvoir : sombre au fond, des rides qui glissent, le ciel dedans. */
+function troughWater() {
+  const ripples = tiled(waterNormalTexture(), 0.9, 0.35);
+  const m = mat(0x20424a, 0.06, { envMapIntensity: 1.5, normalMap: ripples, normalScale: new THREE.Vector2(0.16, 0.16) });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.gTime = gfx.time;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float gTime;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvNormalMapUv += vec2(gTime * 0.02, gTime * 0.013);');
+  };
+  m.customProgramCacheKey = () => 'trough-water';
+  return m;
+}
+
+/** Abreuvoir en tôle galvanisée : une cuve creuse (parois, rebord roulé, pieds) et son eau à fleur de bord. */
 export function trough() {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const metal = mat(0x8a969e, 0.35, { metalness: 0.6 });
-  b.add(new THREE.BoxGeometry(1.8, 0.6, 0.7), metal, [0, 0.3, 0]);
-  b.add(new THREE.BoxGeometry(1.86, 0.06, 0.76), metal, [0, 0.6, 0]);
+  const metal = mat(0x8f999f, 0.5, { metalness: 0.55 });
+  const [W, H, D, T] = [1.8, 0.6, 0.7, 0.04];
+  b.add(new THREE.BoxGeometry(W, 0.05, D), metal, [0, 0.1, 0]);
+  for (const s of [-1, 1]) {
+    b.add(new THREE.BoxGeometry(W, H - 0.08, T), metal, [0, H / 2 + 0.04, s * (D / 2 - T / 2)]);
+    b.add(new THREE.BoxGeometry(T, H - 0.08, D), metal, [s * (W / 2 - T / 2), H / 2 + 0.04, 0]);
+    tube(b, metal, [-W / 2, H, s * D / 2], [W / 2, H, s * D / 2], 0.028);
+    tube(b, metal, [s * W / 2, H, -D / 2], [s * W / 2, H, D / 2], 0.028);
+    b.add(new THREE.BoxGeometry(0.1, 0.1, D), metal, [s * 0.7, 0.05, 0]);
+  }
   b.build(g);
-  add(g, new THREE.BoxGeometry(1.6, 0.05, 0.5), mat(0x2f5e70, 0.05, { transparent: true, opacity: 0.85, metalness: 0.3 }), [0, 0.55, 0]);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(W - T * 2, D - T * 2).rotateX(-Math.PI / 2), troughWater());
+  water.position.y = H - 0.07;
+  water.receiveShadow = true;
+  g.add(water);
   return g;
 }
 

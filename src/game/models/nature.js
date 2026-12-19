@@ -596,8 +596,11 @@ export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Ma
     }
     return h;
   };
+  // (campagne : des collines rondes et boisées ; montagne : des crêtes)
+  const rolling = (x, z) => (noise3(x * 0.0055 + seed, z * 0.0055, 3.1) * 0.7 + noise3(x * 0.014 + seed, z * 0.014, 8.4) * 0.3) * 1.35;
+  const relief = snowLine ? ridged : rolling;
   const base = snowLine ? 18 : -4;
-  const peak = snowLine ? 95 : 55;
+  const peak = snowLine ? 95 : 62;
   for (let j = 0; j <= segR; j++) {
     const t = j / segR;
     const r = r0 + (r1 - r0) * t * t;
@@ -606,7 +609,7 @@ export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Ma
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       const env = Math.min(1, t * 2.2) * (1 - Math.max(0, t - 0.75) * 2.5);
-      const h = base + ridged(x, z) * peak * env * (0.55 + noise3(x * 0.004, z * 0.004, seed) * 0.8);
+      const h = base + relief(x, z) * peak * env * (0.55 + noise3(x * 0.004, z * 0.004, seed) * 0.8);
       pos.push(x, h, z);
       const rel = (h - base) / peak;
       c.copy(grassC).lerp(forestC, Math.min(1, rel * 3) * 0.6).lerp(rock, Math.min(1, Math.max(0, (rel - 0.18) * 3)));
@@ -637,5 +640,51 @@ export function mountainRing(count, radius, snowLine, color = 0x6f6a66, rng = Ma
     geo.attributes.color.setXYZ(i, c.r, c.g, c.b);
   }
   void count;
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  dressHills(mat, { fields: !snowLine, snowy: !!look.snowable });
+  return new THREE.Mesh(geo, mat);
+}
+
+/**
+ * Habille les lointains : des bois (masses sombres, cimes en points), et en campagne (fields) un bocage de prés et de
+ * champs séparés par des haies. La neige du sol les blanchit (snowy), les bois moins que les prés.
+ */
+function dressHills(mat, { fields, snowy }) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.gSnowTop = gfx.snowTop;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHill;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHill = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float gSnowTop;
+varying vec3 vHill;
+float hillHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hillNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hillHash(i), hillHash(i + vec2(1.0, 0.0)), f.x), mix(hillHash(i + vec2(0.0, 1.0)), hillHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 p = vHill.xz;
+  float wood = smoothstep(0.47, 0.56, hillNoise(p * 0.017) * 0.6 + hillNoise(p * 0.05 + 7.0) * 0.3 + clamp(vHill.y / 260.0, 0.0, 0.16));
+  vec3 col = diffuseColor.rgb;
+  ${fields ? `// (parcelles de travers, aux bords ondulés ; une haie entre deux)
+  vec2 q = mat2(0.86, 0.5, -0.5, 0.86) * p + vec2(hillNoise(p * 0.03) * 22.0, hillNoise(p * 0.03 + 9.0) * 22.0);
+  vec2 cell = q / vec2(46.0, 31.0);
+  cell.x += floor(cell.y) * 0.43;
+  float plot = hillHash(floor(cell));
+  col *= mix(vec3(0.82, 0.95, 0.74), vec3(1.5, 1.32, 0.86), smoothstep(0.35, 1.0, plot));
+  vec2 rim = min(fract(cell), 1.0 - fract(cell)) * vec2(46.0, 31.0);
+  wood = max(wood, (1.0 - smoothstep(1.2, 3.2, min(rim.x, rim.y))) * 0.8);` : ''}
+  float crowns = hillNoise(p * 0.42) * 0.6 + hillNoise(p * 0.9 + 3.0) * 0.4;
+  vec3 trees = diffuseColor.rgb * vec3(0.5, 0.56, 0.46) * (0.55 + 0.9 * crowns);
+  col = mix(col, trees, wood);
+  ${snowy ? 'col = mix(col, vec3(0.8, 0.84, 0.9), gSnowTop * (0.88 - wood * 0.5));' : ''}
+  diffuseColor.rgb = col;
+}`);
+  };
+  mat.customProgramCacheKey = () => `hills-${fields}-${snowy}`;
 }

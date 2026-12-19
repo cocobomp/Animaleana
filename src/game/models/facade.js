@@ -19,7 +19,7 @@ const SNOW_LEDGES = 0.78;
 // l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; l : clarté au moins, jamais bleu nuit).
 // Tuiles : terre cuite patinée, moins vive qu'une tuile neuve (teinte gardée entre hMin et hMax, saturation au plus
 // s, clarté entre lMin et lMax).
-const GREY = { slate: { h: 0.6, s: 0.025, l: 0.4 } };
+const GREY = { slate: { h: 0.6, s: 0.02, l: 0.5 } };
 const TERRACOTTA = { tiles: { hMin: 0.025, hMax: 0.055, s: 0.36, lMin: 0.36, lMax: 0.42 } };
 // Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets, relief au plus).
 const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } };

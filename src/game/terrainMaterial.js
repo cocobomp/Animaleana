@@ -24,7 +24,7 @@ const EDGE_SHARP = 4.5;
 const LUMA_W = [0.2126, 0.7152, 0.0722];
 // Fleurs des champs semées dans l'herbe (look.flowers) : cellules par mètre (une fleur au plus par cellule), et
 // couleurs (linéaires) : marguerites, boutons d'or, trèfles et vesces.
-const FLOWER_CELLS = 1.7;
+const FLOWER_CELLS = 3.2;
 const FLOWER_WHITE = [0.86, 0.84, 0.76];
 const FLOWER_YELLOW = [0.86, 0.6, 0.07];
 const FLOWER_PURPLE = [0.5, 0.26, 0.62];
@@ -194,7 +194,7 @@ vec3 gChroma = clamp(gT.rgb / ${vec3(GROUND_TEX.grass.mean)} / max(gLum, 0.05), 
 vec3 gDetail = pow(gLum, 1.15) * mix(vec3(1.0), gChroma, ${GRASS_CHROMA.toFixed(2)});
 float gTone = (dA.r - 0.5) * 0.35 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.45;
 // (plaques d'herbe grasse, plus verte, et d'herbe sèche, dorée)
-vec3 grassTint = mix(vec3(0.9, 1.0, 0.82), vec3(1.16, 1.05, 0.7), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
+vec3 grassTint = mix(vec3(0.6, 0.72, 0.5), vec3(0.82, 0.8, 0.5), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
 float wGrass = max(0.0, 1.0 - wSand - wRock);
 vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint * gDetail, wGrass) * (1.0 + gTone * 0.5 * wGrass);
 // (un vert un peu moins cru : l'herbe d'un pré, pas d'un gazon de stade)
@@ -236,7 +236,7 @@ col = mix(col, lT.rgb * 1.35, gLeafW);
   float meadow = smoothstep(0.42, 0.66, dC.b * 0.6 + dB.g * 0.4);
   float here = step(1.0 - flowerCover * meadow, fh);
   vec2 fo = vec2(fh2, fract(fh * 7.7)) - 0.5;
-  float dotM = 1.0 - smoothstep(0.1, 0.16, length(fract(fc) - 0.5 - fo * 0.5));
+  float dotM = 1.0 - smoothstep(0.05, 0.11, length(fract(fc) - 0.5 - fo * 0.5));
   vec3 fCol = mix(${vec3(FLOWER_WHITE)}, ${vec3(FLOWER_YELLOW)}, step(0.45, fh2));
   fCol = mix(fCol, ${vec3(FLOWER_PURPLE)}, step(0.82, fh2));
   float sharp = 1.0 - smoothstep(0.2, 0.6, length(fwidth(fc)));

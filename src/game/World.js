@@ -26,6 +26,11 @@ import { buildShowground } from './showground.js'; // activités : terrain de co
 import { showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
+import { nearGrass } from './models/nearGrass.js';
+import { contactShadows } from './contactShadows.js';
+import { AmbientLife, lampHalos } from './ambientLife.js';
+import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
+import { isQualityAuto } from './webgl.js';
 
 const SIZE = 420;
 const SEGMENTS = 168;
@@ -75,12 +80,21 @@ const STRAW_ZONE = 0xa89c5e;
 const FIELD_FLOWERS = { spring: 0.6, summer: 0.45 };
 const KIT_FLOWERS = { spring: { high: 140, low: 50 }, summer: { high: 160, low: 56 }, other: { high: 90, low: 36 } };
 
+// Ombre de contact au pied des arbres, des arbustes et des rochers : rayon (m à l'échelle 1), jusqu'à CONTACT_REACH m.
+const TREE_CONTACT = 1.7;
+const BUSH_CONTACT = 1.15;
+const ROCK_CONTACT = 1.5;
+const CONTACT_REACH = 120;
+
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
   summer: [0xf5e663, 0xffffff, 0xe85a4a],
   autumn: [],
   winter: [],
 };
+
+// Halo d'une fenêtre ou d'une lampe allumée : diamètre et avancée devant la façade (m).
+const HALO = { size: 2.1, ahead: 0.3 };
 
 let glowTex = null;
 /** Tache de lumière douce (plus forte contre la façade, en haut de l'image) pour les fenêtres allumées. */
@@ -106,11 +120,11 @@ function windowGlowTexture() {
 // Palette de la lumière (valeurs linéaires), partagée par toutes les images : rien n'est alloué par image.
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const PAL = {
-  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.78, 0.5), sunGold: C(1.0, 0.74, 0.46), sunSet: C(1.0, 0.55, 0.3), sunMorning: C(0.9, 0.95, 1.0),
+  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.78, 0.5), sunGold: C(1.0, 0.66, 0.34), sunSet: C(1.0, 0.45, 0.2), sunMorning: C(0.9, 0.95, 1.0),
   moon: C(0.55, 0.68, 1.0),
   skyClear: C(0.55, 0.72, 1.0), skyGrey: C(0.72, 0.74, 0.78), skyGold: C(1.0, 0.72, 0.5),
   nightClear: C(0.32, 0.42, 0.68), nightGrey: C(0.22, 0.24, 0.3),
-  fogDay: C(0.73, 0.82, 0.93), fogGrey: C(0.69, 0.72, 0.76), fogGold: C(0.96, 0.7, 0.46), fogDusk: C(0.32, 0.18, 0.3),
+  fogDay: C(0.66, 0.78, 0.94), fogGrey: C(0.69, 0.72, 0.76), fogGold: C(1.0, 0.66, 0.4), fogDusk: C(0.32, 0.18, 0.3),
   fogNight: C(0.012, 0.018, 0.04), fogNightGrey: C(0.01, 0.011, 0.016),
   nightSky: C(0.012, 0.022, 0.055), nightTint: C(0.6, 0.75, 1.3),
   cloudLit: C(1, 1, 1), cloudGrey: C(0.72, 0.73, 0.75), cloudShade: C(0.66, 0.7, 0.78), cloudShadeGrey: C(0.42, 0.44, 0.48),
@@ -120,10 +134,10 @@ const scratch = { sun: C(0, 0, 0), sky: C(0, 0, 0), night: C(0, 0, 0), ground: C
 
 /** Couleur de la lumière du soleil selon sa hauteur (degrés) et le moment de la journée. */
 function sunlightColor(out, elev, hour) {
-  const low = smooth(32, 0, elev); // 1 à l'horizon, 0 au-dessus de 32°
+  const low = smooth(42, 2, elev); // 1 à l'horizon, 0 au-dessus de 42°
   const veryLow = smooth(9, -2, elev);
   out.copy(PAL.sunNoon); // plein jour : blanc à peine chaud
-  out.lerp(PAL.sunGold, low * low * 0.85); // soleil bas : doré
+  out.lerp(PAL.sunGold, low * 0.95); // soleil bas : doré
   out.lerp(PAL.sunSet, veryLow * 0.7); // lever / coucher : orangé
   // Matin : lumière un peu plus fraîche qu'en fin de journée.
   if (hour < 12) out.lerp(PAL.sunMorning, smooth(12, 8, hour) * (1 - low) * 0.35);
@@ -131,7 +145,7 @@ function sunlightColor(out, elev, hour) {
 }
 
 // Brume de beau temps (m) : elle commence loin de la ferme et ne noie que les montagnes ; voile de l'horizon du ciel.
-const CLEAR_FOG = { near: 120, far: 720 };
+const CLEAR_FOG = { near: 75, far: 560 };
 const CLEAR_HAZE = 0.3;
 // Part du ciel couverte par le voile de nuages peint dans le ciel, selon la météo (le brouillard le noie).
 const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.5 };
@@ -144,6 +158,13 @@ const SKY_LIGHT = 0.6;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
 // contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
 const WINTER_SUN = { gold: 0.4, boost: 0.22 };
+
+// Heure dorée : hauteurs du soleil (°) où elle est pleine et où elle s'efface ; le ciel éclaire alors moins les ombres,
+// qui se creusent et bleuissent à côté du soleil chaud.
+const GOLDEN = { full: 6, none: 36, dimSky: 0.25, boost: 0.25 };
+// Brume couchée au pied des lointains : pleine au lever du soleil, partie MORNING_MIST_H heures après ; un peu le soir.
+const MORNING_MIST_H = 3;
+const EVENING_MIST = 0.45;
 
 // Force des ombres : SHADOW_OVERCAST de moins par unité de ciel couvert, au plus SHADOW_LOW de moins quand le soleil
 // est bas, jamais moins de SHADOW_MIN.
@@ -339,6 +360,9 @@ gl_FragColor = vec4( retColor, 1.0 );`);
     this.stars = this.makeStars();
     scene.add(this.stars);
     this.windowGlow = null;
+    this.life = new AmbientLife(scene, quality);
+    this.detail = new SceneryDetail({ level: quality === 'high' ? DETAIL_LEVELS.length - 1 : 1, isAuto: isQualityAuto() });
+    this.life.setDetail(this.detail.share);
   }
 
   /** Donne au monde l'accès au moteur de rendu (pour l'éclairage par le ciel). */
@@ -510,9 +534,11 @@ void main() {
       n.y = 0;
       if (n.lengthSq() < 0.5) return;
       n.normalize();
-      spots.push({ x: p.x, z: p.z, h: p.y - this.heightAt(p.x, p.z), nx: n.x, nz: n.z });
+      spots.push({ x: p.x, y: p.y, z: p.z, h: p.y - this.heightAt(p.x, p.z), nx: n.x, nz: n.z });
     });
     if (!spots.length) return null;
+    this.halos = lampHalos(spots.map((w) => ({ x: w.x + w.nx * HALO.ahead, y: w.y, z: w.z + w.nz * HALO.ahead, size: HALO.size })));
+    g.add(this.halos);
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
       map: windowGlowTexture(), color: 0xffb870, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
@@ -600,6 +626,9 @@ void main() {
         }
       });
     }
+    this.carpet?.dispose();
+    this.carpet = null;
+    this.halos = null;
     B.windowMaterials.length = 0;
     this.place = PLACES[placeId];
     this.season = season;
@@ -689,7 +718,7 @@ void main() {
     g.add(this.makeTerrain(season, rng));
 
     // Montagnes au loin
-    const hillLook = { snow: white || (season === 'winter' && capped && !!p.mountains), autumn: season === 'autumn', winter: season === 'winter' && !white };
+    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), autumn: season === 'autumn', winter: season === 'winter' && !white };
     const mountains = p.mountains ? mountainRing(16, 230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(10, 300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
@@ -716,7 +745,8 @@ void main() {
     const kit = hasNatureKit();
     const gl = hasGltfTrees();
     const woods = kit ? kitForest : gl ? gltfForest : forest;
-    g.add(woods(p.trees, spots(treeCount, 30, 190, 0.8, 1.5), season, white, capped));
+    const trees = spots(treeCount, 30, 190, 0.8, 1.5);
+    g.add(woods(p.trees, trees, season, white, capped));
     // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
     if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));
@@ -743,6 +773,12 @@ void main() {
     bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2));
     g.add(kit ? kitBushes(bushSpots, bushColor, season, white, capped) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
+    const grounded = [
+      ...trees.map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
+      ...bushSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * BUSH_CONTACT })),
+      ...rockSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * ROCK_CONTACT })),
+    ].filter((s) => Math.hypot(s.x, s.z) < CONTACT_REACH);
+    g.add(contactShadows(grounded, (x, z) => this.heightAt(x, z)));
     const grassy = (s) => (kit ? groundSample(this, s.x, s.z).packed < 0.12 : this.dirtAt(s.x, s.z) < 0.3)
       && !(p.sea && s.x > 38) && (this.waterLevel === null || s.y > this.waterLevel + 1);
     const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
@@ -750,9 +786,15 @@ void main() {
       // Vrais brins d'herbe partout où il y a de l'herbe (prés et enclos compris), quelques brins secs qui percent la
       // neige en hiver, bouquets de fleurs et fougères.
       const high = this.quality === 'high';
-      const tufts = this.grassSpots(high ? (white ? 2500 : 12000) : (white ? 900 : 4000), high ? 64 : 46, padE).filter(grassy);
+      const tufts = this.grassSpots(high ? (white ? 2500 : 8000) : (white ? 900 : 3000), high ? 64 : 46, padE).filter(grassy);
       const tuftColor = white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.04, -0.02).getHex();
       g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15 }));
+      if (!white) {
+        this.carpet = nearGrass(this, this.quality);
+        this.carpet.setDetail(this.detail.share);
+        this.builtOn = this.colliders.length;
+        g.add(this.carpet.mesh);
+      }
       const bouquets = KIT_FLOWERS[season] ?? KIT_FLOWERS.other;
       if (!white) g.add(kitFlowers(spots(high ? bouquets.high : bouquets.low, 8, 70, 0.7, 1.2).filter(grassy), season));
     } else if (!white) {
@@ -801,6 +843,20 @@ void main() {
     return out;
   }
 
+  /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
+  grassShare(x, z) {
+    if (this.isWater(x, z) || (this.place.sea && x > 38)) return 0;
+    if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
+    return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
+  }
+
+  /** Vrai si quelque chose est posé en (x, z) : bâtiment, construction, sable du paddock ou de la carrière. */
+  isBuiltOn(x, z) {
+    if (inside(enclosure('paddock'), x, z, 0.1) || inShowground(x, z, 0.6)) return true;
+    const within = (c, m) => Math.abs(x - c.x) < c.hw + m && Math.abs(z - c.z) < c.hd + m;
+    return (this.footprints ?? []).some((f) => within(f, 0.1)) || this.colliders.some((c) => !c.fence && within(c, 0));
+  }
+
   /**
    * Terre battue en (x, z), de 0 à 1 : la cour, le tour des bâtiments et les chemins
    * vers leurs portes, aux bords irréguliers. Sert au terrain, à l'herbe et au bruit des pas.
@@ -833,6 +889,31 @@ void main() {
     return { yard, apron, path };
   }
 
+  /** La couleur du pré du lieu en cette saison : (x, z, c) écrit c et renvoie le bruit (0 à 1) des plaques. */
+  makeMeadowColor(season) {
+    const base = new THREE.Color(GROUND[this.place.biome][season]);
+    const snowyGround = base.getHSL({}).l > 0.85;
+    const shades = MEADOW_SHADES[season];
+    // (printemps, automne : les nuances d'origine, décalées en linéaire)
+    const dry = shades ? tintHSL(base.clone(), ...shades.dry) : base.clone().offsetHSL(0.03, -0.05, 0.08);
+    const lush = shades ? tintHSL(base.clone(), ...shades.lush) : base.clone().offsetHSL(0.015, 0.06, -0.07);
+    const straw = new THREE.Color(STRAW_ZONE);
+    const dryZones = DRY_ZONES[season] ?? 0;
+    return (x, z, c) => {
+      // Variations de grande taille : plaques d'herbe sèche et d'herbe grasse.
+      const n = noise3(x * 0.03, z * 0.03, 1.7) * 0.65 + noise3(x * 0.11, z * 0.11, 4.2) * 0.35;
+      c.copy(base);
+      if (snowyGround) return n;
+      if (n > 0.5) c.lerp(dry, Math.min(1, (n - 0.5) * 2.2));
+      else c.lerp(lush, Math.min(1, (0.5 - n) * 2.2));
+      // Douces nuances de teinte (pas de grain par sommet).
+      c.offsetHSL((noise3(x * 0.05 + 7, z * 0.05, 2) - 0.5) * 0.02, (noise3(x * 0.07, z * 0.07 + 3, 5) - 0.5) * 0.08, 0);
+      // (zones sèches : coteaux où l'herbe a jauni)
+      if (dryZones) c.lerp(straw, smooth(0.5, 0.7, noise3(x * 0.018 + 3, z * 0.018, 6.1)) * dryZones);
+      return n;
+    };
+  }
+
   makeTerrain(season, rng) {
     const p = this.place;
     const high = this.quality === 'high';
@@ -841,14 +922,8 @@ void main() {
     const pos = geo.attributes.position;
     const colors = [];
     const splat = [];
-    const base = new THREE.Color(GROUND[p.biome][season]);
-    const snowyGround = base.getHSL({}).l > 0.85;
-    const shades = MEADOW_SHADES[season];
-    // (printemps, automne : les nuances d'origine, décalées en linéaire)
-    const dry = shades ? tintHSL(base.clone(), ...shades.dry) : base.clone().offsetHSL(0.03, -0.05, 0.08);
-    const lush = shades ? tintHSL(base.clone(), ...shades.lush) : base.clone().offsetHSL(0.015, 0.06, -0.07);
-    const straw = new THREE.Color(STRAW_ZONE);
-    const dryZones = DRY_ZONES[season] ?? 0;
+    const snowyGround = new THREE.Color(GROUND[p.biome][season]).getHSL({}).l > 0.85;
+    this.meadowColor = this.makeMeadowColor(season);
     const sand = new THREE.Color(0xd8c495);
     const wetSand = new THREE.Color(0x9c8a66);
     const dirt = new THREE.Color(p.biome === 'outback' ? 0x8f5230 : p.biome === 'mountain' || p.biome === 'tundra' ? 0x6f6050 : 0x6f5339);
@@ -860,17 +935,7 @@ void main() {
       const z = pos.getZ(i);
       const y = this.heightAt(x, z);
       pos.setY(i, y);
-      // Variations de grande taille : plaques d'herbe sèche et d'herbe grasse.
-      const n = noise3(x * 0.03, z * 0.03, 1.7) * 0.65 + noise3(x * 0.11, z * 0.11, 4.2) * 0.35;
-      c.copy(base);
-      if (!snowyGround) {
-        if (n > 0.5) c.lerp(dry, Math.min(1, (n - 0.5) * 2.2));
-        else c.lerp(lush, Math.min(1, (0.5 - n) * 2.2));
-        // Douces nuances de teinte (pas de grain par sommet).
-        c.offsetHSL((noise3(x * 0.05 + 7, z * 0.05, 2) - 0.5) * 0.02, (noise3(x * 0.07, z * 0.07 + 3, 5) - 0.5) * 0.08, 0);
-        // (zones sèches : coteaux où l'herbe a jauni)
-        if (dryZones) c.lerp(straw, smooth(0.5, 0.7, noise3(x * 0.018 + 3, z * 0.018, 6.1)) * dryZones);
-      }
+      const n = this.meadowColor(x, z, c);
       let wSand = 0;
       let wRock = 0;
       let wSnow = snowyGround ? 1 : 0;
@@ -1031,7 +1096,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     u.mieDirectionalG.value = 0.8 + low * 0.08;
 
     const day = smooth(-6, 10, elev);
-    const golden = smooth(25, 2, elev) * day;
+    const golden = smooth(GOLDEN.none, GOLDEN.full, elev) * day;
     // Crépuscule : entre -16° et +6°, l'horizon s'embrase côté soleil puis vire au violet.
     const twilight = smooth(-16, -4, elev) * smooth(12, 4, elev);
     const night = 1 - day;
@@ -1042,7 +1107,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     sunCol.lerp(PAL.sunWinter, WINTER_SUN.gold * winterSun * (1 - 0.5 * gfx.snow.value));
     this.sun.color.copy(sunCol);
     // (soleil bas : encore fort, la lumière dorée du soir porte loin)
-    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 - low * 0.12) * (1 + WINTER_SUN.boost * winterSun) * (1 - DULL.sun * dull);
+    this.sun.intensity = (env ? 3.5 : 2.8) * day * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun) * (1 - DULL.sun * dull);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
@@ -1057,7 +1122,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
-    this.scene.environmentIntensity = SKY_LIGHT + 0.35 * overcast - DULL.sky * dull;
+    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * clear) + 0.35 * overcast - DULL.sky * dull;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;
@@ -1083,7 +1148,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const fogDay = scratch.fogDay.copy(PAL.fogDay).lerp(PAL.fogGrey, overcast);
     const fogNight = scratch.fogNight.copy(PAL.fogNight).lerp(PAL.fogNightGrey, overcast * 0.7);
     const fogColor = this.fogColor.copy(fogNight).lerp(fogDay, day)
-      .lerp(PAL.fogGold, golden * 0.45 * clear)
+      .lerp(PAL.fogGold, golden * 0.62 * clear)
       .lerp(PAL.fogDusk, twilight * night * 0.5 * clear);
     this.scene.fog.color.copy(fogColor);
     // Perspective aérienne : les lointains (montagnes) se fondent doucement dans l'horizon ;
@@ -1120,6 +1185,17 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       this.windowGlow.visible = night > 0.03;
       this.windowGlow.material.opacity = night * 0.85;
     }
+    if (this.halos) {
+      this.halos.visible = night > 0.03;
+      this.halos.material.uniforms.uOpacity.value = night * 0.5;
+    }
+    const sinceRise = sun ? hour - sun.sunrise : hour - 6;
+    const morning = smooth(-1.5, 0, sinceRise) * smooth(MORNING_MIST_H, 0.8, sinceRise);
+    this.life.update({
+      day, golden, clear, season: this.season, rain: rainy || weather === 'snow', focus,
+      mist: Math.max(morning, golden * EVENING_MIST) * clear,
+      sunDir: this.sunDir, sunColor: this.sun.color, fogColor, ground: this.heightAt(focus.x, focus.z),
+    });
     return { day, elev };
   }
 
@@ -1142,6 +1218,15 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
 
   updateClouds(dt) {
     gfx.time.value += dt; // (la couche de nuages du ciel dérive avec cette horloge)
+    if (this.detail.frame(dt)) {
+      this.carpet?.setDetail(this.detail.share);
+      this.life.setDetail(this.detail.share);
+    }
+    // (une construction posée ou retirée : le tapis d'herbe s'arrête autour)
+    if (this.carpet && this.builtOn !== this.colliders.length) {
+      this.builtOn = this.colliders.length;
+      this.carpet.refresh();
+    }
   }
 
   /** Que représente ce point du sol ? (bâtiment, enclos, paddock…) */
@@ -1161,6 +1246,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
   rebuildCores() {
     rebuildCores(this);
     if (this.coreGroup) this.dressForSeason(this.coreGroup);
+    this.carpet?.refresh();
   }
 
   /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra). */

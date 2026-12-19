@@ -88,9 +88,9 @@ function paintFir(ctx, rng) {
     const t = i / ROWS;
     const y = SIZE * (0.97 - t * 0.88);
     const w = SIZE * 0.45 * (1 - t * 0.82) * (0.8 + rng() * 0.25) * Math.min(1, 0.55 + t * 3);
-    for (const s of [-1, 1]) needles(c, y, c + s * w, y - w * 0.62, 17);
+    for (const s of [-1, 1]) needles(c, y, c + s * w, y - w * 0.62, 24);
   }
-  needles(c, SIZE, c, 10, 17);
+  needles(c, SIZE, c, 10, 26);
 }
 
 const PAINT = { broad: paintBroad, fir: paintFir };

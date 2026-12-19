@@ -135,7 +135,7 @@ export function bareTreeGeometry(variant, maxLevel) {
   const rng = mulberry32(SEEDS[variant % SEEDS.length]);
   const out = { pos: [], nor: [], col: [], idx: [], tips: [] };
   branch(out, rng, maxLevel, {
-    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.26, level: 0, age: 0,
+    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.2, level: 0, age: 0,
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
@@ -158,12 +158,43 @@ export function bareTreeGeometry(variant, maxLevel) {
   return geo;
 }
 
+/** Écorce crevassée : des sillons le long du bois et des plaques de mousse et de lichen, dans le repère de l'arbre. */
+function grooves(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vBark;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+varying vec3 vBark;
+float barkHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float barkNoise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 a = vec4(barkHash(i), barkHash(i + vec3(1, 0, 0)), barkHash(i + vec3(0, 1, 0)), barkHash(i + vec3(1, 1, 0)));
+  vec4 b = vec4(barkHash(i + vec3(0, 0, 1)), barkHash(i + vec3(1, 0, 1)), barkHash(i + vec3(0, 1, 1)), barkHash(i + vec3(1, 1, 1)));
+  vec4 m = mix(a, b, f.z);
+  return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y);
+}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  // (au loin, les sillons se fondent en leur moyenne : pas de scintillement)
+  float close = 1.0 - smoothstep(10.0, 34.0, length(vViewPosition));
+  float ridge = abs(barkNoise(vBark * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
+  diffuseColor.rgb *= mix(0.86, 0.5 + 0.85 * smoothstep(0.02, 0.5, ridge), close);
+  float moss = smoothstep(0.52, 0.75, barkNoise(vBark * 2.1 + 4.0)) * smoothstep(3.2, 0.4, vBark.y);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.045), moss * 0.55);
+}`);
+}
+
 /** Les trois formes d'arbres (été et hiver : la même ramure, avec ou sans feuilles). */
 export const TREE_SHAPES = SEEDS.length;
 
 /** Matière de l'écorce nue (couleurs des sommets), avec la neige sur le dessus des branches si capped. */
 export function barkMaterial(capped) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  m.onBeforeCompile = grooves;
+  m.customProgramCacheKey = () => 'bark';
   if (capped) snowCap(m, { threshold: 0.3 });
   return m;
 }

@@ -17,11 +17,13 @@ import { snowCap } from './snowCap.js';
 
 // Détail d'un feuillu : niveaux de branches (bareTree.js), nombre de rameaux et leur taille (m).
 const LEAFY = {
-  near: { level: 3, cards: 190, size: 1.55 },
-  far: { level: 2, cards: 64, size: 2.5 },
+  near: { level: 3, cards: 210, size: 1.55 },
+  far: { level: 2, cards: 72, size: 2.5 },
 };
+// Les rameaux pendent sous leur branche, jusqu'à DROOP m : la couronne descend autour du fût.
+const DROOP = 2.2;
 // Sapin : hauteur et rayon (m), étages et palmes par étage.
-const FIR = { height: 9.2, radius: 2.3, near: { rows: 15, fronds: 8 }, far: { rows: 9, fronds: 6 } };
+const FIR = { height: 9.2, radius: 2.3, near: { rows: 18, fronds: 9 }, far: { rows: 13, fronds: 7 } };
 const FIR_SHAPES = 2;
 // Arbuste : rameaux en dôme (m).
 const SHRUB = { height: 1.15, cards: 34, size: 0.72 };
@@ -30,7 +32,7 @@ const CORE_SHADE = 0.3;
 // Lumière du soleil qui traverse les feuilles quand on regarde vers lui.
 const TRANSLUCENCY = 0.16;
 // Écorce d'un arbre en feuilles, à l'ombre de sa couronne.
-const BARK_SHADE = 0.62;
+const BARK_SHADE = 0.8;
 const SNOW_LEAF = 0.35;
 
 const cache = new Map();
@@ -106,7 +108,7 @@ function crownGeometry(variant, detail) {
   const cards = new Cards();
   for (let i = 0; i < count; i++) {
     const tip = tips[Math.floor(((i + rng()) / count) * tips.length) % tips.length];
-    const at = tip.clone().add(new THREE.Vector3(rng() - 0.5, (rng() - 0.35) * 0.7, rng() - 0.5).multiplyScalar(0.9));
+    const at = tip.clone().add(new THREE.Vector3((rng() - 0.5) * 1.1, 0.35 - Math.pow(rng(), 1.6) * DROOP, (rng() - 0.5) * 1.1));
     clump(cards, rng, { at, dir: normalOf(at), size, normalOf, shadeOf });
   }
   const geo = cards.build();
@@ -136,7 +138,7 @@ function firGeometry(variant, detail) {
       const dir = new THREE.Vector3(Math.cos(a), -droop, Math.sin(a)).normalize();
       const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
       const root = new THREE.Vector3(0, y, 0);
-      const wide = len * 0.52 + 0.1;
+      const wide = len * 0.6 + 0.16;
       const shadeOf = (p) => (0.34 + 0.66 * Math.min(1, Math.hypot(p.x, p.z) / (reach + 0.2))) * (0.78 + 0.3 * t);
       for (const s of [-1, 1]) {
         const wing = side.clone().multiplyScalar(s * wide).add(new THREE.Vector3(0, -wide * 0.62, 0));

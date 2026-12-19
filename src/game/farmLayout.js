@@ -10,6 +10,7 @@ import { PEN, FIELD } from './AnimalEntity.js';
 import { enclosure, fenceColliders } from './nav.js';
 import * as B from './models/buildings.js';
 import { facadeMaterial } from './models/facade.js';
+import { MeshBatch } from './models/shapes.js';
 import { t } from '../i18n.js';
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
 import { tackRoomPos, petHousePos, PETHOUSE_SIZE } from '../sim/facilities.js';
@@ -45,7 +46,11 @@ function woodFence(world, group, e, gate) {
   const { x: cx, z: cz } = e;
   const W = e.hw * 2;
   const D = e.hd * 2;
-  const wood = facadeMaterial('planks', 0xa07a52, { roughness: 0.85, relief: 0.6 }) ?? new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 });
+  const plain = { color: 0x8d7355, roughness: 0.9 };
+  const rail = facadeMaterial('planks', 0x8d7355, { roughness: 0.88, relief: 0.6 }) ?? new THREE.MeshStandardMaterial(plain);
+  // (le fil du bois monte le long des poteaux)
+  const post = facadeMaterial('planks', 0x7b6550, { roughness: 0.9, relief: 0.6, rotate: true }) ?? rail;
+  const b = new MeshBatch();
   const sides = [
     { x: cx, z: cz - D / 2, len: W, alongX: true },
     { x: cx - W / 2, z: cz, len: D, alongX: false },
@@ -56,22 +61,21 @@ function woodFence(world, group, e, gate) {
   for (const s of sides) {
     const y = world.heightAt(s.x, s.z);
     for (const h of [0.45, 0.9]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(s.alongX ? s.len : 0.08, 0.1, s.alongX ? 0.08 : s.len), wood);
-      rail.position.set(s.x, y + h, s.z);
-      rail.castShadow = true;
-      group.add(rail);
+      b.add(new THREE.BoxGeometry(s.alongX ? s.len : 0.06, 0.12, s.alongX ? 0.06 : s.len), rail, [s.x, y + h, s.z]);
     }
     const n = Math.max(2, Math.round(s.len / 2.5) + 1);
     for (let i = 0; i < n; i++) {
       const k = i / (n - 1) - 0.5;
       const px = s.alongX ? s.x + k * s.len : s.x;
       const pz = s.alongX ? s.z : s.z + k * s.len;
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 0.14), wood);
-      post.position.set(px, world.heightAt(px, pz) + 0.55, pz);
-      post.castShadow = true;
-      group.add(post);
+      const py = world.heightAt(px, pz);
+      // (poteaux ronds, taillés en pointe douce, jamais tout à fait de la même hauteur)
+      const tall = 1.12 + ((px * 7.3 + pz * 3.1) % 1) * 0.06;
+      b.add(new THREE.CylinderGeometry(0.07, 0.08, tall, 8), post, [px, py + tall / 2 - 0.04, pz]);
+      b.add(new THREE.ConeGeometry(0.07, 0.05, 8), post, [px, py + tall - 0.015, pz]);
     }
   }
+  b.build(group);
 }
 
 /**

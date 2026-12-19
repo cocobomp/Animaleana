@@ -394,7 +394,8 @@ export function sandGeometry(w, d, ground = () => 0) {
 export function paddock(w, d, ground = () => 0) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const wood = facadeMaterial('planks', 0xe9e2d4, { roughness: 0.7, relief: 0.5 }) ?? mat(0xe9dfcf, 0.75, surface('planks', planksTexture(), 0.15, 0.6));
+  // (bois peint en blanc : les petites taches de l'enduit, sans les joints de la photo des planches)
+  const wood = facadeMaterial('plaster', 0xe4ded2, { roughness: 0.65, relief: 0.35 }) ?? mat(0xe9dfcf, 0.75, surface('planks', planksTexture(), 0.15, 0.6));
   const gap = 3;
   // Poteaux tous les 2,5 m environ, toujours aux coins et de chaque côté de l'ouverture.
   const path = [[gap / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [-gap / 2, d / 2]];

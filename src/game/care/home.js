@@ -18,9 +18,14 @@ import { avatarHand } from './props.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, stoneTexture } from './outdoor.js';
 import { hedgeColor } from './backdrop.js';
+import { BUILDING_TEX, textureCopy } from '../textureAssets.js';
 import { hasNatureKit, kitBushes } from '../models/natureKit.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+// Le soubassement de la façade : largeur (m) d'une répétition de l'image, et taille (m) de la photo des moellons.
+const WALL_UV = 0.42;
+const MASONRY = { w: 1.5, h: 0.75, lighten: new THREE.Color(1.5, 1.45, 1.5) };
 
 /** Couleurs des gamelles et du panier, selon l'espèce. */
 const STYLE = {
@@ -120,8 +125,13 @@ export function homeSet(stage, opts = {}) {
   const wainMat = keep(new THREE.MeshStandardMaterial({ map: wains, roughness: 0.6 }));
   if (out) {
     // (dehors : un soubassement en pierre et un crépi clair)
-    wainMat.map = keep(stoneTexture('#a89c8a', 5));
-    wainMat.map.repeat.set(1, 1);
+    const masonry = textureCopy(BUILDING_TEX.stone.color);
+    wainMat.map = keep(masonry ?? stoneTexture('#a89c8a', 5));
+    // (la photo des moellons de la ferme ; un pan de mur compte WALL_UV m par répétition)
+    if (masonry) {
+      wainMat.map.repeat.set(WALL_UV / MASONRY.w, wainH / MASONRY.h);
+      wainMat.color.set(MASONRY.lighten);
+    } else wainMat.map.repeat.set(1, 1);
     wainMat.roughness = 0.95;
     wallMat.color.set(0xf4e6cc);
   }
@@ -136,7 +146,7 @@ export function homeSet(stage, opts = {}) {
   };
   // fond : de part et d'autre de la porte-fenêtre ; au-dessus d'elle
   for (const [a, b] of [[W0, wx0], [wx1, W1]]) {
-    wallPiece(a, b, 0, wainH, wainMat, R.back + 0.012, 0.03, [0.42, wainH]);
+    wallPiece(a, b, 0, wainH, wainMat, R.back + 0.012, 0.03, [WALL_UV, wainH]);
     wallPiece(a, b, wainH, R.roof, wallMat, R.back, 0.04, [1.4, 1.4]);
     // cimaise et plinthe
     mesh(new THREE.BoxGeometry(b - a, 0.035, 0.03), white, [(a + b) / 2, wainH, R.back + 0.02]);

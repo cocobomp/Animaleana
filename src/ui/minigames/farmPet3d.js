@@ -81,8 +81,10 @@ export function farmPet3dGame(ctx) {
   let touchAge = 9;
   let called = false;
 
-  // (la tête, l'encolure, le poitrail et le dos : vu de trois quarts avant)
-  sc.frame([L.muzzle, L.poll, ...L.ears, L.withers, L.chest, L.chest.clone().add(v3(0, -0.2 * u, 0)), L.back, L.withers.clone().add(v3(-0.35 * u, 0, 0))], { dir: [0.5, 0.12, 1], pad: 1.06, now: true });
+  // (la tête, l'encolure, le poitrail et le dos : vu de trois quarts avant ; le mouton et la chèvre en entier, la laine
+  // déborde des repères)
+  const isSmall = a.species !== 'cow';
+  sc.frame([...(isSmall ? [...L.hooves, L.croup] : []), L.muzzle, L.poll, ...L.ears, L.withers, L.chest, L.chest.clone().add(v3(0, -0.2 * u, 0)), L.back, L.withers.clone().add(v3(-0.35 * u, 0, 0))], { dir: [0.5, 0.12, 1], pad: isSmall ? 1.14 : 1.06, now: true });
   const m = sc.mood;
   m.ears = 'forward';
 

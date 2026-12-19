@@ -23,6 +23,7 @@ import { GEAR, freeSaddle } from '../sim/gear.js';
 import { openTackShop, animalGearSection } from './tack.js'; // sellerie : catalogue, fiches, équipement
 import { hasTool } from '../sim/tools.js';
 import { audio } from '../game/audio.js'; // réglage des sons
+import { qualitySettings } from './qualitySettings.js'; // qualité graphique
 import { facilitiesTab } from './facilitiesPanel.js'; // onglet « Bâtiments »
 import { homeSection } from './construction.js'; // rubrique « Maison » (constructions)
 import { groomingSection } from './groomer.js'; // métier Toiletteur : coupe et accessoires
@@ -782,9 +783,6 @@ export function openSettings(ui) {
     title: () => `⚙️ ${t('settings')}`, // (une fonction : le titre suit la langue choisie dans le panneau)
     kind: 'settings', // (💌 ton avis : « panel:settings »)
     render: () => {
-      const quality = (() => {
-        try { return localStorage.getItem('animaleana.quality') ?? g.quality; } catch { return g.quality; }
-      })();
       const snd = sound();
       return [
         h('h3', {}, t('camera')),
@@ -792,11 +790,7 @@ export function openSettings(ui) {
           class: g.rig.mode === m ? 'primary' : '',
           onClick: () => { if (g.rig.mode !== m) g.toggleCamera(); ui.renderPanel(); },
         }, t(m === 'third' ? 'cameraThird' : 'cameraFirst')))),
-        h('h3', {}, t('quality')),
-        h('div', { class: 'row wrap' }, ['high', 'low'].map((q) => h('button', {
-          class: quality === q ? 'primary' : '',
-          onClick: () => { g.setQuality(q); location.reload(); },
-        }, t(q === 'high' ? 'qualityHigh' : 'qualityLow')))),
+        qualitySettings(g), // automatique, haute, économie
         APP.native ? null : thumbsLine(g), // (mesures pour le développeur : seulement sur le site)
         difficultySettings(ui), // 🌱/🔥 le mode de jeu, « Passer en Facile »
         h('h3', {}, t('timeSpeed')),

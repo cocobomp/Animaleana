@@ -194,7 +194,7 @@ vec3 gChroma = clamp(gT.rgb / ${vec3(GROUND_TEX.grass.mean)} / max(gLum, 0.05), 
 vec3 gDetail = pow(gLum, 1.15) * mix(vec3(1.0), gChroma, ${GRASS_CHROMA.toFixed(2)});
 float gTone = (dA.r - 0.5) * 0.35 + (dB.r - 0.5) * 0.5 + (dC.r - 0.5) * 0.45;
 // (plaques d'herbe grasse, plus verte, et d'herbe sèche, dorée)
-vec3 grassTint = mix(vec3(0.6, 0.72, 0.5), vec3(0.82, 0.8, 0.5), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
+vec3 grassTint = mix(vec3(0.68, 0.74, 0.42), vec3(0.84, 0.8, 0.46), smoothstep(0.25, 0.75, dC.r * 0.6 + dB.r * 0.4));
 float wGrass = max(0.0, 1.0 - wSand - wRock);
 vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint * gDetail, wGrass) * (1.0 + gTone * 0.5 * wGrass);
 // (un vert un peu moins cru : l'herbe d'un pré, pas d'un gazon de stade)

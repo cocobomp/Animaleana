@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 
 const SIZE = 64;
-const OPACITY = 0.5;
+/** Force des taches sur un sol sans neige. */
+export const CONTACT_OPACITY = 0.5;
 const LIFT = 0.035;
 const STEP = 0.6;
 
@@ -31,7 +32,7 @@ function blobTexture() {
 /** Les taches : spots { x, z, radius } ; heightAt(x, z) : le sol. */
 export function contactShadows(spots, heightAt) {
   const mat = new THREE.MeshBasicMaterial({
-    color: 0x0d120a, map: blobTexture(), transparent: true, opacity: OPACITY, depthWrite: false,
+    color: 0x0d120a, map: blobTexture(), transparent: true, opacity: CONTACT_OPACITY, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   });
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat, spots.length);

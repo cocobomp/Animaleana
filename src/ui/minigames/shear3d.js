@@ -85,7 +85,7 @@ export function shear3dGame(ctx) {
   const fall = fleeceFall(sc.scene, { color: woolCol, size: 0.045 * u, floor: 0.06 });
 
   // Tout le mouton de profil, grand dans l'image.
-  sc.frame([L.muzzle, L.poll, ...L.ears, L.withers, L.croup, L.tailTip, ...L.hooves, L.chest, L.belly], { dir: [0.08, 0.16, 1], pad: 1.04, now: true });
+  sc.frame([L.muzzle, L.poll, ...L.ears, L.withers, L.croup, L.tailTip, ...L.hooves, L.chest, L.belly], { dir: [0.08, 0.16, 1], pad: 1.2, now: true });
 
   let last = null;
   let rot = 0;

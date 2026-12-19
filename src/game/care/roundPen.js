@@ -20,6 +20,8 @@ import { bag, barnWood, strawBale, lumpy } from './barnProps.js';
 import { skySphere, GRASS_TINT, LEAVES } from './outdoor.js';
 import { daisies } from './paddock.js';
 import { fogFromCamera } from './ambience.js';
+import { hedgeColor } from './backdrop.js';
+import { hasNatureKit, kitBushes, kitForest } from '../models/natureKit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -184,6 +186,90 @@ export function penSize({ L, ss = 1, scale = 1 }) {
   const R = Math.max(1.4, 1.5 * L, (4.25 * ss * scale) / 1.25);
   const F = R + Math.max(1.1, 0.7 * L);
   return { R, F };
+}
+
+/** Les arbres de la ferme autour du rond (natureKit.js) : des feuillus, un sapin sur quatre, une haie à leurs pieds. */
+function kitTrees(keep, spots, { season, high }) {
+  const g = new THREE.Group();
+  const at = spots.map((t, i) => ({ x: t.x, y: 0, z: t.z, s: t.sc * 0.42, r: i * 2.4 }));
+  const detail = { lodFrom: 0, variants: high ? 0 : 2 };
+  const isFir = (_, i) => i % 4 === 1;
+  const bushes = at.map((t) => ({ ...t, x: t.x * 0.94 + 0.8, z: t.z * 0.94 - 0.6, s: 0.8 + t.s * 0.5 }));
+  g.add(
+    kitForest('deciduous', at.filter((t, i) => !isFir(t, i)), season, false, true, detail),
+    kitForest('pine', at.filter(isFir), season, false, true, detail),
+    kitBushes(bushes, hedgeColor(season), season, false, true),
+  );
+  g.traverse((o) => {
+    o.castShadow = false;
+    if (o.material) keep(o.material);
+  });
+  return g;
+}
+
+/** Sans le kit (fichier manquant, tests) : des arbres peints, en instances. */
+function paintedTrees(keep, spots, { season, r }) {
+  const g = new THREE.Group();
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const s = V();
+  const trunkMat = keep(new THREE.MeshStandardMaterial({ color: 0x5b4330, roughness: 1 }));
+  const trunkGeo = keep(new THREE.CylinderGeometry(0.12, 0.18, 1.8, 8));
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
+  spots.forEach((t, i) => {
+    m4.compose(V(t.x, 0.9 * t.sc, t.z), q.identity(), s.setScalar(t.sc));
+    trunks.setMatrixAt(i, m4);
+  });
+  g.add(trunks);
+  if (season === 'winter') {
+    // (l'hiver : un sapin sur trois, les autres nus, trois branches chacun : comme farAway, outdoor.js ; les branches
+    // tournées au hasard, la caméra fait le tour)
+    const firMat = keep(new THREE.MeshStandardMaterial({ color: LEAVES.winter[0], roughness: 1, flatShading: true }));
+    const cone = keep(new THREE.ConeGeometry(1, 2.6, 9));
+    const branchGeo = keep(new THREE.CylinderGeometry(0.03, 0.06, 1.3, 5));
+    const nFir = Math.ceil(spots.length / 3);
+    const firs = new THREE.InstancedMesh(cone, firMat, nFir);
+    const branches = new THREE.InstancedMesh(branchGeo, trunkMat, (spots.length - nFir) * 3);
+    let nf = 0;
+    let nb = 0;
+    const eb = new THREE.Euler(0, 0, 0, 'YXZ');
+    spots.forEach((t, i) => {
+      if (i % 3 === 0) {
+        m4.compose(V(t.x, 2.9 * t.sc, t.z), q.identity(), s.setScalar(t.sc * 0.9));
+        firs.setMatrixAt(nf++, m4);
+        return;
+      }
+      const turn = r() * Math.PI;
+      for (let j = 0; j < 3; j++) {
+        const off = (j - 1) * 0.25 * t.sc;
+        q.setFromEuler(eb.set(0, turn, (j - 1) * 0.7));
+        m4.compose(V(t.x + Math.cos(turn) * off, 2.1 * t.sc, t.z - Math.sin(turn) * off), q, s.setScalar(t.sc));
+        branches.setMatrixAt(nb++, m4);
+      }
+    });
+    firs.count = nf;
+    branches.count = nb;
+    g.add(firs, branches);
+  } else {
+    // (trois couronnes par arbre, de trois verts — ou roux, l'automne —, une instance par couleur)
+    const leafMats = (LEAVES[season] ?? LEAVES.summer).map((c) => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true })));
+    const crown = keep(lumpy(new THREE.IcosahedronGeometry(1, 2), 0.16, 4, 2.4));
+    const crowns = leafMats.map((m) => new THREE.InstancedMesh(crown, m, spots.length));
+    const nC = [0, 0, 0];
+    spots.forEach((t, i) => {
+      for (let j = 0; j < 3; j++) {
+        const c = (i + j) % 3;
+        const k2 = (0.95 + r() * 0.5) * t.sc;
+        m4.compose(V(t.x + (r() - 0.5) * 1.2 * t.sc, (2.2 + r() * 0.9) * t.sc, t.z + (r() - 0.5) * 0.8), q.identity(), s.setScalar(k2));
+        crowns[c].setMatrixAt(nC[c]++, m4);
+      }
+    });
+    crowns.forEach((c, j) => {
+      c.count = nC[j];
+    });
+    g.add(...crowns);
+  }
+  return g;
 }
 
 /**
@@ -403,8 +489,6 @@ export function roundPenSet(stage, pen) {
     stable.rotation.y = 0.45;
     g.add(stable);
   }
-  const trunkMat = keep(new THREE.MeshStandardMaterial({ color: 0x5b4330, roughness: 1 }));
-  const trunkGeo = keep(new THREE.CylinderGeometry(0.12, 0.18, 1.8, 8));
   // (tout autour du rond : la caméra suit le cheval et fait le tour, il y a des arbres de tous les côtés ; en instances,
   // un appel de dessin par sorte de pièce)
   const spots = [];
@@ -417,60 +501,7 @@ export function roundPenSet(stage, pen) {
     if (Math.hypot(x - stableAt.x, z - stableAt.z) < 6) continue;
     spots.push({ x, z, sc: 1.1 + r() * 0.9 });
   }
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
-  spots.forEach((t, i) => {
-    m4.compose(V(t.x, 0.9 * t.sc, t.z), q.identity(), s.setScalar(t.sc));
-    trunks.setMatrixAt(i, m4);
-  });
-  g.add(trunks);
-  if (season === 'winter') {
-    // (l'hiver : un sapin sur trois, les autres nus, trois branches chacun : comme farAway, outdoor.js ; les branches
-    // tournées au hasard, la caméra fait le tour)
-    const firMat = keep(new THREE.MeshStandardMaterial({ color: LEAVES.winter[0], roughness: 1, flatShading: true }));
-    const cone = keep(new THREE.ConeGeometry(1, 2.6, 9));
-    const branchGeo = keep(new THREE.CylinderGeometry(0.03, 0.06, 1.3, 5));
-    const nFir = Math.ceil(spots.length / 3);
-    const firs = new THREE.InstancedMesh(cone, firMat, nFir);
-    const branches = new THREE.InstancedMesh(branchGeo, trunkMat, (spots.length - nFir) * 3);
-    let nf = 0;
-    let nb = 0;
-    const eb = new THREE.Euler(0, 0, 0, 'YXZ');
-    spots.forEach((t, i) => {
-      if (i % 3 === 0) {
-        m4.compose(V(t.x, 2.9 * t.sc, t.z), q.identity(), s.setScalar(t.sc * 0.9));
-        firs.setMatrixAt(nf++, m4);
-        return;
-      }
-      const turn = r() * Math.PI;
-      for (let j = 0; j < 3; j++) {
-        const off = (j - 1) * 0.25 * t.sc;
-        q.setFromEuler(eb.set(0, turn, (j - 1) * 0.7));
-        m4.compose(V(t.x + Math.cos(turn) * off, 2.1 * t.sc, t.z - Math.sin(turn) * off), q, s.setScalar(t.sc));
-        branches.setMatrixAt(nb++, m4);
-      }
-    });
-    firs.count = nf;
-    branches.count = nb;
-    g.add(firs, branches);
-  } else {
-    // (trois couronnes par arbre, de trois verts — ou roux, l'automne —, une instance par couleur)
-    const leafMats = (LEAVES[season] ?? LEAVES.summer).map((c) => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true })));
-    const crown = keep(lumpy(new THREE.IcosahedronGeometry(1, 2), 0.16, 4, 2.4));
-    const crowns = leafMats.map((m) => new THREE.InstancedMesh(crown, m, spots.length));
-    const nC = [0, 0, 0];
-    spots.forEach((t, i) => {
-      for (let j = 0; j < 3; j++) {
-        const c = (i + j) % 3;
-        const k2 = (0.95 + r() * 0.5) * t.sc;
-        m4.compose(V(t.x + (r() - 0.5) * 1.2 * t.sc, (2.2 + r() * 0.9) * t.sc, t.z + (r() - 0.5) * 0.8), q.identity(), s.setScalar(k2));
-        crowns[c].setMatrixAt(nC[c]++, m4);
-      }
-    });
-    crowns.forEach((c, j) => {
-      c.count = nC[j];
-    });
-    g.add(...crowns);
-  }
+  g.add(hasNatureKit() ? kitTrees(keep, spots, { season, high }) : paintedTrees(keep, spots, { season, r }));
   const hillMat = keep(new THREE.MeshStandardMaterial({ color: season === 'autumn' ? 0x9a9a5c : season === 'winter' ? 0x8c9a80 : 0x7c9f5c, roughness: 1 }));
   const hillGeo = keep(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2));
   const nH = 12;

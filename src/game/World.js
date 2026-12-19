@@ -27,7 +27,7 @@ import { showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
-import { contactShadows } from './contactShadows.js';
+import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
 import { AmbientLife, lampHalos } from './ambientLife.js';
 import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
 import { isQualityAuto } from './webgl.js';
@@ -42,7 +42,7 @@ const smooth = (a, b, x) => {
 };
 
 const GROUND = {
-  countryside: { spring: 0x63983c, summer: 0x62823c, autumn: 0x7a9242, winter: 0x7d7b4b },
+  countryside: { spring: 0x74953c, summer: 0x62823c, autumn: 0x7a9242, winter: 0x7d7b4b },
   beach: { spring: 0x6e9a44, summer: 0x7a9c45, autumn: 0x7f9246, winter: 0x7e8150 },
   mountain: { spring: 0x6f9e4a, summer: 0x6a9a44, autumn: 0x8a8f4a, winter: 0xeef2f6 },
   tundra: { spring: 0x6c8a52, summer: 0x6f9152, autumn: 0x8a7e4c, winter: 0xeef1f4 },
@@ -162,6 +162,8 @@ const WINTER_SUN = { gold: 0.4, boost: 0.22 };
 // Heure dorée : hauteurs du soleil (°) où elle est pleine et où elle s'efface ; le ciel éclaire alors moins les ombres,
 // qui se creusent et bleuissent à côté du soleil chaud.
 const GOLDEN = { full: 6, none: 36, dimSky: 0.25, boost: 0.25 };
+// Soleil sur l'horizon : le ciel encore clair éclaire la ferme (part de lumière du ciel en plus).
+const TWILIGHT_SKY = 0.55;
 // Brume couchée au pied des lointains : pleine au lever du soleil, partie MORNING_MIST_H heures après ; un peu le soir.
 const MORNING_MIST_H = 3;
 const EVENING_MIST = 0.45;
@@ -778,7 +780,8 @@ void main() {
       ...bushSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * BUSH_CONTACT })),
       ...rockSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * ROCK_CONTACT })),
     ].filter((s) => Math.hypot(s.x, s.z) < CONTACT_REACH);
-    g.add(contactShadows(grounded, (x, z) => this.heightAt(x, z)));
+    this.contacts = contactShadows(grounded, (x, z) => this.heightAt(x, z));
+    g.add(this.contacts);
     const grassy = (s) => (kit ? groundSample(this, s.x, s.z).packed < 0.12 : this.dirtAt(s.x, s.z) < 0.3)
       && !(p.sea && s.x > 38) && (this.waterLevel === null || s.y > this.waterLevel + 1);
     const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
@@ -1098,7 +1101,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const day = smooth(-6, 10, elev);
     const golden = smooth(GOLDEN.none, GOLDEN.full, elev) * day;
     // Crépuscule : entre -16° et +6°, l'horizon s'embrase côté soleil puis vire au violet.
-    const twilight = smooth(-16, -4, elev) * smooth(12, 4, elev);
+    const twilight = smooth(-16, -4, elev) * smooth(18, 3, elev);
     const night = 1 - day;
     const clear = 1 - overcast;
     const env = !!this.pmrem;
@@ -1122,7 +1125,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
-    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * clear) + 0.35 * overcast - DULL.sky * dull;
+    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;
@@ -1185,6 +1188,8 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       this.windowGlow.visible = night > 0.03;
       this.windowGlow.material.opacity = night * 0.85;
     }
+    // (sur la neige, l'ombre de contact n'est plus qu'un creux pâle)
+    if (this.contacts) this.contacts.material.opacity = CONTACT_OPACITY * (1 - 0.6 * Math.max(gfx.snow.value, this.snowCover));
     if (this.halos) {
       this.halos.visible = night > 0.03;
       this.halos.material.uniforms.uOpacity.value = night * 0.5;

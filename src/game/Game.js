@@ -40,7 +40,9 @@ import {
   passiveEquipment, hireHelper, fireHelper, payHelpers, doHelperTask, tickProduce, collectProduct,
   socialMoment, graze, companionsOf, hasStock, helperTask as helperTaskFn, HELPERS, equipmentShown, helperShown,
 } from '../sim/farm.js';
-import { SPECIES, isOffered, coreShown, anyAvailable } from '../sim/species.js';
+import { SPECIES, isOffered, coreShown, anyAvailable, setFarmSpecies, offeredSpeciesIds } from '../sim/species.js';
+import { farmSpeciesOf, addFarmKind, COOP_SPOTS } from '../sim/farmKinds.js'; // les élevages de la ferme (« Ta ferme »)
+import { farmTextKey } from '../ui/farmKindsTexts.js';
 import { jobPayout, recordJob, goalBought, jobCheer, returnBonus } from '../sim/piggyBank.js'; // 🐷 tirelire : série des boulots, objectif d'épargne, mot de fête, bon retour
 import { wellDonePreview, recordWellDone } from '../sim/wellDone.js'; // ⭐ la prime du travail bien fait
 import { todayDaily, dailyJustDone, DAILY, chestGolden } from '../sim/dailyChallenges.js'; // 🎯 les défis du jour de la ferme et le coffre
@@ -116,7 +118,7 @@ import { isDesk } from '../ui/dom.js';
 import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépare… » pendant warmUp
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
-import { applyCoreLayout } from './coreLayout.js';
+import { applyCoreLayout, setCorePresence } from './coreLayout.js';
 import { TripFlow } from './TripFlow.js'; // voyages réalistes (véhicule, trajet, pauses)
 import { CompetitionVenue } from './CompetitionVenue.js'; // concours à l'extérieur : site, épreuve, podium
 import './Dressage.js'; // séances de dressage (s'enregistrent dans Activities)
@@ -724,6 +726,7 @@ export class Game {
     }
     this.opening = null;
     this.profile = profile;
+    setFarmSpecies(farmSpeciesOf(profile)); // les élevages de cette ferme : espèces proposées, bâtiments (src/sim/farmKinds.js)
     // Version de départ sur l'appareil : Game.save ne l'écrasera pas en silence si quelqu'un d'autre l'a changée.
     this.savedAt = profile.updatedAt;
     this.savedKey = null;
@@ -782,7 +785,7 @@ export class Game {
     this.warmUp?.(profile);
     this.ui.onStart(this);
     // Pendant le tutoriel guidé, c'est le guide qui explique quoi faire.
-    if (profile.animals.length === 0 && profile.tutorial?.done !== false) this.ui.toast(t('welcome', { name: profile.name }), 7000);
+    if (profile.animals.length === 0 && profile.tutorial?.done !== false) this.ui.toast(t(farmTextKey('welcome', offeredSpeciesIds()), { name: profile.name }), 7000);
     // ☀️ Bon retour (un nouveau jour du calendrier) : un peu après l'ouverture, une fois fermée la fenêtre « Quoi de
     // neuf ? » (1,2 s) ou une autre (on réessaie chaque seconde, une minute au plus) : le message se voit, et la fête part.
     const welcome = (tries = 60) => {
@@ -871,6 +874,7 @@ export class Game {
     this.running = false;
     this.warming = null; // (une préparation en cours s'arrête : warmUp)
     this.profile = null;
+    setFarmSpecies(null); // (écran des parties : plus de ferme en cours)
     // Prévenu seulement maintenant : la partie est vraiment arrêtée (la synchro du retour au menu ne doit plus
     // pouvoir sauvegarder un voyage à moitié fait, ni voir la partie comme ouverte).
     this.emit('stop');
@@ -955,6 +959,7 @@ export class Game {
     for (const h of this.helpers.values()) h.dispose();
     this.helpers.clear();
     this.dogTrainer.onPlaceLoaded(); // éducateur canin : les maîtres en visite repartent
+    setCorePresence((id) => coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
     applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
     setStableExt(stableExt(ensureFacilities(this.profile))); // écurie rallongée (8, 12 ou 16 box)
     this.world.build(placeId, this.season, placeId === this.profile.home);
@@ -1990,8 +1995,8 @@ export class Game {
         tackDirty: this.day - (this.profile.tackCleanedDay ?? -99) >= 2 ? 1 : 0,
         penDroppings: this.zoneDroppings('pen'),
       },
-      // Le clapier et la bergerie de la ferme ne servent que si leurs espèces comptent pour la partie
-      // (proposées ou déjà là : src/sim/species.js) ; sinon ils restent au décor, sans leurs menus.
+      // Le clapier et la bergerie de la ferme ne sont là que si leurs espèces comptent pour la partie
+      // (proposées ou déjà là : src/sim/species.js).
       shown: { hutch: coreShown(this.profile, 'hutch'), pen: coreShown(this.profile, 'pen') },
     };
   }
@@ -3331,6 +3336,23 @@ export class Game {
   socialMoment(entity, kind) {
     socialMoment(entity.data, kind);
     entity.emit({ play: '⚽', groom: '💕', nurse: '🍼' }[kind], 1);
+  }
+
+  /**
+   * Ajoute un élevage à la ferme (src/sim/farmKinds.js) : ses animaux sont proposés, ses bâtiments arrivent
+   * (le lieu est reconstruit, sans bouger le joueur). Rien n'est perdu.
+   */
+  addFarmKind(id) {
+    // (le poulailler offert avec les poules : à la première place libre de la maison)
+    const coopSpot = this.isHome ? COOP_SPOTS.find((c) => this.structures.validate('coop', c.x, c.z, c.rot).ok) : null;
+    const r = addFarmKind(this.profile, id, { coopSpot });
+    if (!r.ok) return r;
+    setFarmSpecies(farmSpeciesOf(this.profile));
+    this.structures.reloadPlace();
+    this.ui.toast(t('fk_added', { name: t(`fk_${id}`) }), 5000);
+    this.ui.buildHud();
+    this.ui.refresh();
+    return r;
   }
 
   buyEquipment(type) {

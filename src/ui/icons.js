@@ -11,7 +11,7 @@ import { ICON_SHAPES } from './iconShapes.js';
 const EMOJI_OF = {
   coin: '🪙 💰', star: '⭐ 🌟', spark: '✨ 🎉 🎊', target: '🎯', trophy: '🏆', medal: '👑 🏅 🎖️ 🥇 🥈 🥉', gift: '🎁', flag: '🏁 🚩 🎈',
   heart: '❤️ ❤️‍🩹 💚 💛 💞 💕 💖 💗 💙', flame: '🔥', bolt: '⚡',
-  horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', paw: '🐾 🐄', ribbon: '🎀 🏵️',
+  horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', cow: '🐄 🐮', paw: '🐾', ribbon: '🎀 🏵️',
   brush: '🧽 🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🤕 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
   home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ ⚒️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
   van: '🚐 🚗 🚙 🚚', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',

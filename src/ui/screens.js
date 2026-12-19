@@ -17,6 +17,8 @@ import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulemen
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni « à emporter », ni état du cache hors ligne
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 import { difficultyCards } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
+import { chooseFarm } from './farmPicker.js'; // « Ta ferme » : les élevages
+import { startFarm } from '../sim/farmKinds.js';
 
 export { showAvatarEditor };
 
@@ -155,13 +157,17 @@ function newProfile(ui, back) {
       name.focus();
       return;
     }
-    chooseHome(ui, (home) => {
-      const p = createProfile(n, mode, home, diff.difficulty);
-      p.clock = firstHour(sunOfPlace(PLACES[home])) * 60; // (en hiver, à 8 h, on découvrait la ferme dans le noir)
-      saveProfile(p);
-      linkNewParty(p.id); // créée pendant qu'on est connecté : elle va dans ce compte
-      showAvatarEditor(ui, p, () => ui.game.start(p));
+    const pickHome = () => chooseHome(ui, (home) => {
+      // « Ta ferme » : ce qu'on veut élever (src/ui/farmPicker.js) ; Annuler revient au choix du lieu.
+      chooseFarm(ui, (kinds) => {
+        const p = startFarm(createProfile(n, mode, home, diff.difficulty), kinds);
+        p.clock = firstHour(sunOfPlace(PLACES[home])) * 60; // (en hiver, à 8 h, on découvrait la ferme dans le noir)
+        saveProfile(p);
+        linkNewParty(p.id); // créée pendant qu'on est connecté : elle va dans ce compte
+        showAvatarEditor(ui, p, () => ui.game.start(p));
+      }, pickHome);
     }, () => newProfile(ui, back));
+    pickHome();
   };
   // Entrée = « Créer », Échap = « Annuler » (comme dans la fenêtre du nom d'un animal).
   name.addEventListener('keydown', (e) => {

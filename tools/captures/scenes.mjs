@@ -56,6 +56,11 @@ async function accueil({ page, capture, garderPartie }) {
   await page.locator('.home-picker').waitFor();
   await capture('creation-lieu');
   await page.locator('.home-picker .row.end button.primary').click();
+  // « Ta ferme » : un peu de tout (les groupes suivants ajoutent des animaux de toutes les espèces).
+  await page.locator('.farm-picker').waitFor();
+  await capture('creation-ferme');
+  await page.locator('.farm-picker .fk-all').click();
+  await page.locator('.farm-picker .fk-go').click();
   await page.locator('.avatar-editor').waitFor();
   await page.waitForLoadState('networkidle', { timeout: ATTENTE });
   await images(page, 90);

@@ -75,6 +75,11 @@ const QUESTS = new Map(OBJECTIVES.filter((o) => o.kind === 'quest').map((o) => [
 
 const isDone = (p, id) => (p.completed ?? []).includes(id);
 const shown = (p, id) => QUESTS.has(id) && objectiveShown(p, QUESTS.get(id));
+/**
+ * L'histoire du premier cheval a-t-elle lieu ? Non dans une ferme sans chevaux (src/sim/farmKinds.js) : son premier
+ * chapitre est caché, et ses chapitres pour tous les animaux (le vétérinaire, le concours) sont des quêtes secondaires.
+ */
+const storyOn = (p) => shown(p, STORY[0]);
 /** Faisable tout de suite (0), faisable avec le suivi qui commence par le refuge (1), pas encore possible (2). */
 const readiness = (p, id) => (!questBlock(id, p) ? 0 : !followBlock(id, p) ? 1 : 2);
 const rank = (id) => {
@@ -164,26 +169,30 @@ export function tidyFollow(p) {
 /** Le chapitre en cours : le premier de l'histoire ni fini ni passé (null : tout est fini ou passé). */
 export function mainQuest(p) {
   const { skipped } = questState(p);
+  if (!storyOn(p)) return null;
   return STORY.find((id) => !isDone(p, id) && !skipped.includes(id) && shown(p, id)) ?? null;
 }
 
 /**
  * Ce que montre le journal : { current, chapter (numéro du chapitre en cours, 1…), total, done: [ids finis],
  * skipped: [ids passés, pas finis, et pas dans « Mes quêtes »], upcoming (nombre de chapitres à venir après
- * celui-ci), finished }.
+ * celui-ci), finished, hidden (pas d'histoire dans cette partie : voir storyOn) }.
  */
 export function storyView(p) {
   const { skipped, joined } = questState(p);
   const current = mainQuest(p);
-  const at = current ? STORY.indexOf(current) : STORY.length;
+  // (les chapitres cachés ne comptent pas : ceux du cheval dans une ferme sans chevaux, src/sim/farmKinds.js)
+  const story = STORY.filter((id) => shown(p, id));
+  const at = current ? story.indexOf(current) : story.length;
   return {
     current,
     chapter: current ? at + 1 : null,
-    total: STORY.length,
-    done: STORY.filter((id) => isDone(p, id)),
-    skipped: STORY.filter((id) => skipped.includes(id) && !isDone(p, id) && !joined.includes(id)),
-    upcoming: STORY.filter((id, i) => i > at && !isDone(p, id) && !skipped.includes(id)).length,
-    finished: STORY.every((id) => isDone(p, id)),
+    total: story.length,
+    done: story.filter((id) => isDone(p, id)),
+    skipped: story.filter((id) => skipped.includes(id) && !isDone(p, id) && !joined.includes(id)),
+    upcoming: story.filter((id, i) => i > at && !isDone(p, id) && !skipped.includes(id)).length,
+    finished: story.every((id) => isDone(p, id)),
+    hidden: !storyOn(p),
   };
 }
 
@@ -241,7 +250,7 @@ export function resumeChapter(p, id) {
 /** Est-ce une quête secondaire ? Toutes les quêtes hors de l'histoire, et les chapitres passés. */
 export function isSideQuest(p, id) {
   if (!QUESTS.has(id)) return false;
-  return !STORY.includes(id) || questState(p).skipped.includes(id);
+  return !STORY.includes(id) || !storyOn(p) || questState(p).skipped.includes(id);
 }
 
 /** Les quêtes rejointes encore à faire, dans l'ordre où on les a rejointes. */
@@ -334,7 +343,8 @@ export function otherQuests(p) {
   return THEMES.map((th) => {
     const aside = questState(p).aside ?? [];
     // (les quêtes mises de côté sont dans « Mes quêtes », sous « ⏭️ Mises de côté » : une seule fois dans le journal)
-    const quests = th.quests.filter((id) => shown(p, id) && !isDone(p, id) && !joined.includes(id) && !STORY.includes(id) && !aside.includes(id));
+    const inStory = (id) => storyOn(p) && STORY.includes(id);
+    const quests = th.quests.filter((id) => shown(p, id) && !isDone(p, id) && !joined.includes(id) && !inStory(id) && !aside.includes(id));
     // Celles qu'on peut faire tout de suite d'abord, puis celles où le suivi passe par le refuge, puis les autres
     // (chacune dans l'ordre du plus facile).
     quests.sort((a, b) => readiness(p, a) - readiness(p, b) || rank(a) - rank(b));

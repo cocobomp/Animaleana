@@ -8,10 +8,24 @@ import { ENCLOSURES } from './nav.js';
 import { PEN, HOME } from './AnimalEntity.js';
 import { CORE_IDS, coreOffset, coreRect } from '../sim/construction.js';
 
+/** Les installations qui dépendent des élevages de la ferme. */
+const PRESENCE_IDS = [...CORE_IDS, 'stable', 'pethouse'];
 const OFF = Object.fromEntries(CORE_IDS.map((id) => [id, { dx: 0, dz: 0 }]));
 const RECT = Object.fromEntries(CORE_IDS.map((id) => [id, coreRect(null, id)]));
+// Les installations absentes de cette ferme (élevage pas choisi : src/sim/farmKinds.js, coreShown de src/sim/species.js).
+const ABSENT = new Set();
 // Où se tiennent les chiens par rapport à la niche.
 const DOG_FROM_KENNEL = { x: 1, z: 2 };
+
+/**
+ * Quelles installations sont là (écurie, paddock, niche, maison des animaux, clapier, bergerie) : isShown(id).
+ * Appelé par Game.loadPlace avant applyCoreLayout et World.build. Un enclos absent garde sa place (réservée : il
+ * arrive avec son élevage) mais ne compte plus pour la navigation.
+ */
+export function setCorePresence(isShown) {
+  ABSENT.clear();
+  for (const id of PRESENCE_IDS) if (!isShown(id)) ABSENT.add(id);
+}
 
 /** Applique les places et tailles choisies pour ce lieu (layout : profile.coreLayout[lieu]). */
 export function applyCoreLayout(layout) {
@@ -22,6 +36,7 @@ export function applyCoreLayout(layout) {
   for (const e of ENCLOSURES) {
     const r = RECT[e.id];
     if (!r || e.built || e.interior) continue;
+    e.absent = ABSENT.has(e.id);
     e.x = r.x;
     e.z = r.z;
     e.hw = r.hw;
@@ -44,6 +59,9 @@ export function applyCoreLayout(layout) {
   HOME.dog.x = k.x + DOG_FROM_KENNEL.x;
   HOME.dog.z = k.z + DOG_FROM_KENNEL.z;
 }
+
+/** L'installation est-elle construite dans cette ferme ? */
+export const corePresent = (id) => !ABSENT.has(id);
 
 /** Position d'origine (x, z) d'un élément de l'installation id → position actuelle [x, z] (même décalage). */
 export function coreAt(id, x, z) {

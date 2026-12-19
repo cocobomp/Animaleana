@@ -20,7 +20,7 @@ import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
-import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
+import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildShowground } from './showground.js'; // activités : terrain de concours
 import { showgroundFlat, inShowground } from '../sim/activities.js';
@@ -579,9 +579,9 @@ void main() {
     const pd = enclosure('paddock');
     const pe = enclosure('pen');
     const spots = [];
-    if (pd && pe) spots.push({ x: (pd.x + pd.hw + pe.x - pe.hw) / 2, z: 30, rot: Math.PI / 2 });
+    if (pd && pe && !pd.absent && !pe.absent) spots.push({ x: (pd.x + pd.hw + pe.x - pe.hw) / 2, z: 30, rot: Math.PI / 2 });
     spots.push({ x: 0, z: 30, rot: 0 }, { x: -1.5, z: 50, rot: Math.PI / 2 }, { x: 30, z: 52, rot: 0 });
-    const fenced = ENCLOSURES.filter((e) => !e.interior && !e.built); // (les enclos du joueur ne sont pas encore là)
+    const fenced = ENCLOSURES.filter((e) => !e.interior && !e.built && !e.absent); // (les enclos du joueur ne sont pas encore là)
     return spots.find((sp) => {
       const r = { x: sp.x, z: sp.z, hw: sp.rot ? 0.6 : 3.6, hd: sp.rot ? 3.6 : 0.6 };
       const hit = (c, m) => Math.abs(r.x - c.x) < r.hw + c.hw + m && Math.abs(r.z - c.z) < r.hd + c.hd + m;
@@ -743,7 +743,7 @@ void main() {
         const z = Math.sin(a) * r;
         if (this.isWater(x, z)) continue;
         if (this.colliders.some((c) => Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2)) continue;
-        if (inside(padE, x, z, -2)) continue; // paddock
+        if (Math.abs(x - padE.x) < padE.hw + 2 && Math.abs(z - padE.z) < padE.hd + 2) continue; // paddock (même absent : sa place est gardée)
         if (this.clearZones.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // bergerie et pré
         out.push({ x, y: this.heightAt(x, z), z, s: sMin + rng() * (sMax - sMin), r: rng() * Math.PI * 2 });
       }
@@ -1251,7 +1251,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const [kx, kz] = coreAt('kennel', -9, -7);
     if (inside(enclosure('paddock'), x, z, -1)) return 'paddock';
     if (inside(enclosure('hutch'), x, z, -0.4)) return 'hutch';
-    if (Math.abs(x - kx) < 1.5 && Math.abs(z - kz) < 1.5) return 'kennel';
+    if (corePresent('kennel') && Math.abs(x - kx) < 1.5 && Math.abs(z - kz) < 1.5) return 'kennel';
     if (inside(enclosure('pen'), x, z, -0.5)) return 'pen';
     return (this.camVolumes ?? []).find((v) => Math.abs(x - v.x) < v.hw && Math.abs(z - v.z) < v.hd)?.id ?? null; // (bâtiments où l'on entre)
   }

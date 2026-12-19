@@ -6,7 +6,7 @@ import { objectiveShown } from './objectives.js'; // quêtes cachées tant que l
 import { levelOf } from './progress.js';
 import { PLACES, PLACE_IDS, TRAVEL_MODES, checkTravel } from './places.js'; // le voyage le moins cher (quête du voyage)
 import { POOPS_PER_DAY } from './droppings.js'; // qui fait des crottins (quête « ramasser »)
-import { SPECIES } from './species.js';
+import { SPECIES, offeredSpeciesIds } from './species.js';
 import { ageYears, BOND_FOR_TRICKS } from './animal.js'; // monter un cheval adulte ; le lien qu'il faut pour un tour
 import { wears, hasFreeHeadgear } from './gear.js'; // filet ou licol pour monter
 import { STRUCTURES } from './construction.js'; // prix du salon de toilettage
@@ -21,24 +21,27 @@ const stat = (p, k) => p.stats?.[k] ?? 0;
  * - manual : l'étape se termine avec le bouton « OK » de la bulle
  * c = { profile, tuto, base, seen, flags, moved, refugeOpen, animals, full }
  */
+/** Rien à adopter (une ferme qui n'élève que des poules, src/sim/farmKinds.js) : on ne va pas au refuge. */
+const noAdoption = () => !offeredSpeciesIds().length;
+
 export const TUTORIAL_STEPS = [
   { id: 'welcome', emoji: '👋', manual: true },
   { id: 'move', emoji: '👣', done: (c) => c.moved >= 3 },
   {
     id: 'refuge', emoji: '🐾', target: { type: 'building', id: 'refuge' },
-    skip: (c) => c.animals > 0,
+    skip: (c) => c.animals > 0 || noAdoption(),
     done: (c) => c.seen.has('building:refuge') || c.seen.has('panel:adoption'),
   },
   {
     // Le refuge ouvre à 9 h : on apprend le bouton ⏩ pour attendre.
     id: 'wait', emoji: '⏩', target: { type: 'hud', id: 'timeFast' },
-    skip: (c) => c.animals > 0 || c.refugeOpen,
+    skip: (c) => c.animals > 0 || c.refugeOpen || noAdoption(),
     done: (c) => c.refugeOpen,
   },
   {
     // (le premier cheval de l'histoire : la carte d'un cheval d'abord, src/ui/tutorial.js)
     id: 'adopt', emoji: '🐴', target: { type: 'adopt', species: 'horse' },
-    skip: (c) => (c.base.animals ?? 0) > 0, // déjà des animaux (tutoriel rejoué)
+    skip: (c) => (c.base.animals ?? 0) > 0 || noAdoption(), // déjà des animaux (tutoriel rejoué)
     done: (c) => stat(c.profile, 'adopted') > (c.base.adopted ?? 0),
   },
   {

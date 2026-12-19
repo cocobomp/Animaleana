@@ -70,6 +70,7 @@ export function adoptionCandidates(placeId, day, adoptedKeys = [], isHome = fals
   const count = isHome ? 9 : 5;
   const ids = offeredSpeciesIds();
   const out = [];
+  if (!ids.length) return out; // (une ferme qui n'élève que des poules : personne à adopter, src/sim/farmKinds.js)
   let horse = false;
   for (let i = 0; i < count; i++) {
     const key = `${placeId}-${day}-${i}`;

@@ -11,7 +11,7 @@ import { enclosure, fenceColliders } from './nav.js';
 import * as B from './models/buildings.js';
 import { facadeMaterial } from './models/facade.js';
 import { MeshBatch } from './models/shapes.js';
-import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
+import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { tackRoomPos, petHousePos } from '../sim/facilities.js';
 import { buildHutchToys } from './showground.js'; // jouets des lapins (activités)
 
@@ -77,29 +77,19 @@ function woodFence(world, group, e, gate) {
   b.build(group);
 }
 
-/**
- * Les installations de base (dans un groupe à part, world.coreGroup). Leurs colliders, barrières et
- * portes portent core: id, pour que rebuildCores() les retrouve.
- */
-export function buildCores(world, parent) {
-  const group = new THREE.Group();
-  group.userData.cores = true;
-  parent.add(group);
-  world.coreGroup = group;
-  const tag = (id, list) => list.map((c) => ({ ...c, core: id }));
-  const deco = (obj, x, z, ry = 0) => {
-    obj.position.set(x, world.heightAt(x, z), z);
-    obj.rotation.y = ry;
-    group.add(obj);
-  };
-
-  // Bergerie : barrière, abri au fond.
+/** Bergerie : barrière en bois, abri au fond ; on ne passe que par l'ouverture. */
+function buildPen({ world, group, deco, tag }) {
   const pe = enclosure('pen');
   woodFence(world, group, pe, GATE);
-  const fold = sheepfold();
-  deco(fold, pe.x, pe.z - pe.hd + 2.6);
+  deco(sheepfold(), pe.x, pe.z - pe.hd + 2.6);
+  const fences = tag('pen', fenceColliders(pe));
+  world.colliders.push(...fences);
+  world.fences.push(...fences);
+  world.interactables.push({ kind: 'pen', x: PEN.gate.x, z: PEN.gate.z - 1, core: 'pen' });
+}
 
-  // Paddock : barrière blanche, sable et barre de saut ; abreuvoir et bottes de foin dans les coins.
+/** Paddock : barrière blanche, sable et barre de saut ; abreuvoir et bottes de foin dans les coins. */
+function buildPaddock({ world, group, deco, tag }) {
   const pd = enclosure('paddock');
   const base = world.heightAt(pd.x, pd.z);
   // Le modèle est tourné d'un quart de tour (son ouverture regarde vers +x) : (lx, lz) → (x + lz, z - lx).
@@ -113,11 +103,9 @@ export function buildCores(world, parent) {
   deco(B.trough(), x0 + 1.5, z0 + 4, Math.PI / 2);
   deco(B.hayBale(), x0 + 1.5, z1 - 4);
   deco(B.hayBale(), x0 + 2, z0 + 1.5, 0.4);
-
-  // Barrières de la bergerie et du paddock : on ne passe que par l'ouverture.
-  const fences = [...tag('pen', fenceColliders(pe)), ...tag('paddock', fenceColliders(pd))];
-  world.colliders.push(...fences, ...tag('hutch', fenceColliders(enclosure('hutch'))));
-  world.fences = [...(world.fences ?? []), ...fences];
+  const fences = tag('paddock', fenceColliders(pd));
+  world.colliders.push(...fences);
+  world.fences.push(...fences);
   // Obstacles solides : bottes de foin, abreuvoir, barre de saut (franchissable à cheval).
   world.colliders.push(...tag('paddock', [
     { x: x0 + 1.5, z: z1 - 4, hw: 0.7, hd: 0.7, small: true },
@@ -125,17 +113,21 @@ export function buildCores(world, parent) {
     { x: x0 + 1.5, z: z0 + 4, hw: 0.45, hd: 1, small: true },
     { x: pd.x, z: pd.z - B.jumpOffset(pd.hd * 2), hw: 0.15, hd: 1.7, jump: true }, // (décalée : pas sur le chemin de la porte)
   ]));
+  world.interactables.push({ kind: 'paddock', x: pd.x + pd.hw + 1.4, z: pd.z, core: 'paddock' });
+}
 
-  // Niche des chiens
-  const k = kennel();
+/** Niche des chiens. */
+function buildKennel({ world, deco }) {
   const [kx, kz] = coreAt('kennel', -9, -7);
-  deco(k, kx, kz);
+  deco(kennel(), kx, kz);
   world.colliders.push({ x: kx, z: kz, hw: 0.8, hd: 0.9, small: true, core: 'kennel' });
+  world.interactables.push({ kind: 'kennel', x: kx, z: kz + 1.6, core: 'kennel' });
+}
 
-  // Clapier (au fond) et son enclos grillagé
+/** Clapier (au fond) et son enclos grillagé, avec les jouets des lapins. */
+function buildHutch({ world, group, deco, tag }) {
   const hu = enclosure('hutch');
-  const hb = hutch();
-  deco(hb, hu.x, hu.z - hu.hd + 0.8);
+  deco(hutch(), hu.x, hu.z - hu.hd + 0.8);
   for (const s of [
     { x: hu.x, z: hu.z - hu.hd, len: hu.hw * 2, alongX: true },
     { x: hu.x - hu.hw, z: hu.z, len: hu.hd * 2, alongX: false },
@@ -148,18 +140,42 @@ export function buildCores(world, parent) {
     group.add(f);
   }
   buildHutchToys(world, group);
+  world.colliders.push(...tag('hutch', fenceColliders(hu)));
+  world.interactables.push({ kind: 'hutch', x: hu.x, z: hu.z + hu.hd + 1, core: 'hutch' });
+}
 
-  // Où l'on se tient pour s'en occuper (devant l'entrée).
-  world.interactables.push(
-    { kind: 'kennel', x: kx, z: kz + 1.6, core: 'kennel' },
-    { kind: 'hutch', x: hu.x, z: hu.z + hu.hd + 1, core: 'hutch' },
-    { kind: 'paddock', x: pd.x + pd.hw + 1.4, z: pd.z, core: 'paddock' },
-    { kind: 'pen', x: PEN.gate.x, z: PEN.gate.z - 1, core: 'pen' },
-  );
-  world.clearZones.push(
-    { x: hu.x, z: hu.z, r: Math.hypot(hu.hw, hu.hd) + 1 }, { x: kx, z: kz, r: 2.5 },
-    { x: pe.x, z: pe.z, r: Math.hypot(pe.hw, pe.hd) + 1 }, { x: PEN.gate.x, z: PEN.gate.z + 6, r: 6 },
-  );
+const CORE_BUILDERS = { pen: buildPen, paddock: buildPaddock, kennel: buildKennel, hutch: buildHutch };
+
+/**
+ * Les installations de base (dans un groupe à part, world.coreGroup) : seulement celles des élevages de la ferme
+ * (corePresent, src/game/coreLayout.js). Leurs colliders, barrières et portes portent core: id, pour que
+ * rebuildCores() les retrouve.
+ */
+export function buildCores(world, parent) {
+  const group = new THREE.Group();
+  group.userData.cores = true;
+  parent.add(group);
+  world.coreGroup = group;
+  world.fences = world.fences ?? [];
+  world.hutchToys = {};
+  const tools = {
+    world,
+    group,
+    tag: (id, list) => list.map((c) => ({ ...c, core: id })),
+    deco: (obj, x, z, ry = 0) => {
+      obj.position.set(x, world.heightAt(x, z), z);
+      obj.rotation.y = ry;
+      group.add(obj);
+    },
+  };
+  for (const [id, build] of Object.entries(CORE_BUILDERS)) if (corePresent(id)) build(tools);
+  // Ni arbre ni rocher à leur place, même absentes : elle leur est gardée (elles arrivent avec leur élevage).
+  const [kx, kz] = coreAt('kennel', -9, -7);
+  world.clearZones.push({ x: kx, z: kz, r: 2.5 }, { x: PEN.gate.x, z: PEN.gate.z + 6, r: 6 });
+  for (const id of ['hutch', 'pen']) {
+    const e = enclosure(id);
+    world.clearZones.push({ x: e.x, z: e.z, r: Math.hypot(e.hw, e.hd) + 1 });
+  }
 }
 
 /** Refait les installations de base (déplacées ou agrandies) sans reconstruire le reste du lieu. */
@@ -182,8 +198,8 @@ export function buildFarm(world, group, isHome = false) {
   // Leurs portes restent ici, à leur place.
   if (isHome) {
     world.interactables.push({ kind: 'petshop', x: 18 - 4.9, z: -20 });
-    world.interactables.push({ kind: 'pethouse', ...PETHOUSE.door });
-    world.petHouse = PETHOUSE;
+    world.petHouse = corePresent('pethouse') ? PETHOUSE : null;
+    if (world.petHouse) world.interactables.push({ kind: 'pethouse', ...PETHOUSE.door });
     world.clearZones.push({ x: TACKROOM.x, z: TACKROOM.z, r: 6 }, { x: PETHOUSE.x, z: PETHOUSE.z, r: 5.5 });
   } else {
     world.petHouse = null;

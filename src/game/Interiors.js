@@ -14,6 +14,7 @@ import { GEAR, gearPrice, ownedVariant, wornBy, defaultSize } from '../sim/gear.
 import { isSandbox } from '../sim/profile.js';
 import { emojiTexture } from './textures.js';
 import { ENCLOSURES, NAV_HOOKS, pathBlocked } from './nav.js';
+import { corePresent } from './coreLayout.js'; // écurie et maison des animaux : seulement avec leur élevage
 import { HOME } from './AnimalEntity.js'; // paddock (déplaçable en vue d'ensemble)
 import {
   ensureFacilities, boxCount, boxOccupants, assignBox, canChore, doChore, tickFacilities, applyStallEffects,
@@ -92,7 +93,7 @@ export function interiorNav(pos, goal) {
     return way(b, doorPoint(rg, inCorridor(p, rg)));
   }
   // Dehors, vers l'intérieur : on fait le tour du bâtiment jusqu'à sa façade (sauf depuis un enclos).
-  if (ENCLOSURES.some((e) => !e.interior && Math.abs(pos.x - e.x) < e.hw && Math.abs(pos.z - e.z) < e.hd)) return null;
+  if (ENCLOSURES.some((e) => !e.interior && !e.absent && Math.abs(pos.x - e.x) < e.hw && Math.abs(pos.z - e.z) < e.hd)) return null;
   for (const b of active) {
     const q = toLocal(b, goal.x, goal.z);
     if (!inRect(b.box, q)) continue;
@@ -171,6 +172,7 @@ export function buildInteriors(world, group, isHome) {
   for (let i = ENCLOSURES.length - 1; i >= 0; i--) if (ENCLOSURES[i].interior) ENCLOSURES.splice(i, 1);
   if (!isHome) return;
   for (const [id, def] of Object.entries(DEFS)) {
+    if (!corePresent(id)) continue; // (ferme sans chevaux : pas d'écurie ; sans chien, chat ni lapin : pas de maison des animaux)
     const model = MODELS[id]();
     const b = {
       id,
@@ -300,7 +302,12 @@ export class Interiors {
   }
 
   get here() {
-    return !!this.world.interiors?.stable;
+    return !!this.world.interiors?.house;
+  }
+
+  /** L'écurie de la maison (null ailleurs, et dans une ferme sans chevaux). */
+  get stable() {
+    return this.world.interiors?.stable ?? null;
   }
 
   /** Chevaux de la maison (où qu'ils soient : un cheval en voyage garde son box). */
@@ -320,7 +327,7 @@ export class Interiors {
     const f = this.f;
     const g = this.game;
     const ui = g.ui;
-    const st = w.interiors.stable;
+    const st = this.stable;
     const hs = w.interiors.house;
     const spot = (b, id, obj, lx, lz, icon, label, run, radius = 1) => {
       const p = toWorld(b, lx, lz);
@@ -330,14 +337,7 @@ export class Interiors {
       this.spots.push(s);
       return s;
     };
-    st.model.boxes.forEach((box) => {
-      spot(st, `box${box.i}`, box.group, box.inner.lx, box.inner.lz, '🐴', () => this.boxLabel(box.i), () => ui.openBox(box.i), 0.8);
-    });
-    const S = st.model.spots;
-    spot(st, 'tack', S.tack.obj, S.tack.lx, S.tack.lz, '🏇', () => t('fac_spot_tack'), () => ui.openTack());
-    spot(st, 'hay', S.hay.obj, S.hay.lx, S.hay.lz, '🌾', () => t('fac_spot_hay'), () => ui.groupCareWithGame((a) => a.species === 'horse', 'feed'));
-    spot(st, 'water', S.water.obj, S.water.lx, S.water.lz, '💧', () => t('fac_spot_water'), () => ui.groupCareWithGame((a) => a.species === 'horse', 'water'));
-    spot(st, 'broom', S.broom.obj, S.broom.lx, S.broom.lz, '🧹', () => t('fac_spot_sweep'), () => this.chore('sweep'));
+    if (st) this.stableSpots(st, spot);
     const H = hs.model.spots;
     spot(hs, 'living', H.living.obj, H.living.lx, H.living.lz, '🧽', () => t('fac_spot_living'), () => this.chore('living'));
     spot(hs, 'bowls', H.bowls.obj, H.bowls.lx, H.bowls.lz, '🥣', () => t('do_feedPets'), () => ui.groupCareWithGame((a) => ['dog', 'cat', 'rabbit'].includes(a.species), 'feed'));
@@ -369,6 +369,19 @@ export class Interiors {
     this.refreshVisuals();
   }
 
+  /** Les coins de l'écurie : chaque box, la sellerie, le foin, l'eau et le balai. */
+  stableSpots(st, spot) {
+    const ui = this.game.ui;
+    st.model.boxes.forEach((box) => {
+      spot(st, `box${box.i}`, box.group, box.inner.lx, box.inner.lz, '🐴', () => this.boxLabel(box.i), () => ui.openBox(box.i), 0.8);
+    });
+    const S = st.model.spots;
+    spot(st, 'tack', S.tack.obj, S.tack.lx, S.tack.lz, '🏇', () => t('fac_spot_tack'), () => ui.openTack());
+    spot(st, 'hay', S.hay.obj, S.hay.lx, S.hay.lz, '🌾', () => t('fac_spot_hay'), () => ui.groupCareWithGame((a) => a.species === 'horse', 'feed'));
+    spot(st, 'water', S.water.obj, S.water.lx, S.water.lz, '💧', () => t('fac_spot_water'), () => ui.groupCareWithGame((a) => a.species === 'horse', 'water'));
+    spot(st, 'broom', S.broom.obj, S.broom.lx, S.broom.lz, '🧹', () => t('fac_spot_sweep'), () => this.chore('sweep'));
+  }
+
   boxLabel(i) {
     if (i >= boxCount(this.f)) return t('fac_boxLocked');
     const a = this.boxOccupant(i);
@@ -382,8 +395,8 @@ export class Interiors {
 
   /** Zone de vie d'un cheval rentré : son box (null s'il n'est pas rentré). */
   stallOf(a) {
-    if (!a.stalled || !Number.isInteger(a.box) || a.location !== this.profile?.home || !this.here) return null;
-    const st = this.world.interiors.stable;
+    const st = this.stable;
+    if (!a.stalled || !Number.isInteger(a.box) || a.location !== this.profile?.home || !st) return null;
     const box = st.model.boxes[a.box];
     if (!box) return null;
     const p = toWorld(st, box.center.lx, box.center.lz);
@@ -428,7 +441,7 @@ export class Interiors {
   /** « Rentrer les chevaux » : chacun va dans son box. */
   stallAll() {
     const horses = this.game.animalsHere().filter((a) => a.species === 'horse');
-    if (!this.here || !horses.length) return this.game.ui.toast(t('nobody'));
+    if (!this.stable || !horses.length) return this.game.ui.toast(t('nobody'));
     const full = [];
     let n = 0;
     for (const a of horses) {
@@ -483,8 +496,8 @@ export class Interiors {
       return r;
     }
     // On enlève aussi les crottins qui traînent là où on nettoie.
-    if (kind === 'muck' || kind === 'sweep') {
-      const st = this.world.interiors.stable;
+    const st = this.stable;
+    if (st && (kind === 'muck' || kind === 'sweep')) {
       const rects = kind === 'muck' ? [st.rooms[target]] : [st.hall, st.rooms.find((x) => x.id === 'passage')];
       const ids = droppingsAt(g.profile, g.profile.place).filter((d) => {
         const p = toLocal(st, d.x, d.z);
@@ -552,6 +565,7 @@ export class Interiors {
       pets: here.filter((a) => a.species === 'dog' || a.species === 'cat').length,
       livestock: here.filter((a) => SPECIES[a.species].livestock).length,
       helpers: { stable: helper('groom'), house: helper('petsitter'), pen: helper('shepherd') },
+      present: { stable: corePresent('stable'), pen: corePresent('pen') }, // (pas d'usure pour un bâtiment absent)
     });
     const cold = this.game.temperature < 5;
     for (const a of stalledHorses) applyStallEffects(f, a, hours, { cold });
@@ -657,8 +671,8 @@ export class Interiors {
       this.doorHold.set(key, left);
       return left > 0;
     };
-    const st = this.world.interiors.stable;
-    for (const box of st.model.boxes) {
+    const st = this.stable;
+    for (const box of st?.model.boxes ?? []) {
       const open = box.i < boxCount(this.f) && hold(`box${box.i}`, wants(st, box.door.lx, box.door.lz, 1.9));
       const want = open ? -box.sign * 1.75 : 0;
       box.hinge.rotation.y += (want - box.hinge.rotation.y) * Math.min(1, dt * 5);
@@ -718,9 +732,11 @@ export class Interiors {
     const w = this.world;
     const night = isNight(this.profile.clock, this.game.sun); // (🌅 selon la saison)
     const stableLit = night && hasUpgrade(this.f, 'stable', 'lights');
-    const st = w.interiors.stable;
-    st.model.lampMat.emissiveIntensity = stableLit ? 1.5 : 0;
-    st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
+    const st = this.stable;
+    if (st) {
+      st.model.lampMat.emissiveIntensity = stableLit ? 1.5 : 0;
+      st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
+    }
     for (const b of active) if (b.id !== 'stable') b.model.lampMat.emissiveIntensity = night ? 1.5 : 0.2;
     const lamp = inside ? LIGHTS[inside] : null;
     const lit = !!lamp && night && (inside !== 'stable' || stableLit);
@@ -741,11 +757,8 @@ export class Interiors {
     b.model.upper.visible = !hidden;
   }
 
-  /** Met à jour ce qu'on voit : paille, saleté, plaques des box, améliorations. */
-  refreshVisuals() {
-    if (!this.here || !this.profile) return;
-    const f = this.f;
-    const st = this.world.interiors.stable;
+  /** L'écurie : paille, saleté, plaques et flots des box, allée. */
+  refreshStable(st, f) {
     const n = boxCount(f);
     const occ = boxOccupants(f, this.homeHorses());
     const waterers = hasUpgrade(f, 'stable', 'waterers');
@@ -783,6 +796,13 @@ export class Interiors {
     }
     const aisle = f.stable.rooms.aisle;
     for (const m of st.model.spots.aisle.obj.children) m.visible = 100 - aisle > m.userData.threshold;
+  }
+
+  /** Met à jour ce qu'on voit : paille, saleté, plaques des box, améliorations. */
+  refreshVisuals() {
+    if (!this.here || !this.profile) return;
+    const f = this.f;
+    if (this.stable) this.refreshStable(this.stable, f);
 
     const hs = this.world.interiors.house.model;
     for (const [room, grp] of Object.entries(hs.dirt)) {

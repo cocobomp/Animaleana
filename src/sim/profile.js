@@ -19,6 +19,7 @@ import { migrateLeading, keepLegacyRide } from './leading.js'; // 🐴 chevaux a
 import { defaultHens, normalizeHens } from './hens.js'; // 🐔 le poulailler : poules, besoins, œufs
 import { modernAvatar } from '../game/models/avatarCharacters.js'; // l'ancien personnage dessiné devient un ado
 import { normalizeDifficulty } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
+import { normalizeFarmKinds } from './farmKinds.js'; // les élevages choisis (« Ta ferme »)
 
 const INDEX_KEY = 'animaleana.profiles';
 const PROFILE_PREFIX = 'animaleana.profile.';
@@ -198,6 +199,10 @@ export function migrate(p, hint = {}) {
     difficulty: normalizeDifficulty(p.difficulty),
   };
   if (p.difficulty === undefined) out.legacyPace = true;
+  // Élevages choisis (« Ta ferme ») : liste rangée ; absente ou abîmée (anciennes parties) = tous, comme avant.
+  const kinds = normalizeFarmKinds(p.farmKinds);
+  if (kinds) out.farmKinds = kinds;
+  else delete out.farmKinds;
   // Chevaux d'avant le dressage : compétence de dressage de départ (src/sim/dressage.js).
   for (const a of out.animals ?? []) {
     if (a?.species === 'horse' && a.skills && a.skills.dressage === undefined) a.skills.dressage = 10;

@@ -19,6 +19,7 @@ export const HOUSE_W = 10;
 export const HOUSE_D = 7;
 const H = 2.8;
 const CUT = 1.3;
+const BOOK_ROWS = [0.55, 0.92, 1.29]; // hauteur des rayons de la bibliothèque (m)
 
 export function houseRooms() {
   return [
@@ -130,6 +131,17 @@ export function houseModel(label) {
     { key: 'plant', at: [4.55, 0.14, -0.1], scale: 3.2 },
     { key: 'plant', at: [-1.15, 0.14, 3.1], scale: 2.6, rot: 1.2 },
   ]));
+  // Livres sur les rayons de la bibliothèque (une rangée par rayon).
+  const bookColors = [0xc23b2b, 0x2f6f9a, 0xe0b040, 0x3f8a4a, 0x7a3f8a, 0xe8e0d0];
+  const books = new THREE.Group();
+  living.add(books);
+  BOOK_ROWS.forEach((y, r) => {
+    for (let k = 0; k < 7; k++) {
+      const hh = 0.24 + ((k + r) % 3) * 0.03;
+      add(books, new THREE.BoxGeometry(0.1, hh, 0.2), mat(bookColors[(k + r * 2) % 6], 0.8), [-0.05 + k * 0.13 - (r % 2) * 0.1, y + hh / 2, -0.15], [0, 0, k === 6 ? 0.25 : 0], false);
+    }
+  });
+  bakeMeshes(books);
   // Lampadaire.
   add(living, new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), mat(0x333333, 0.4, { metalness: 0.6 }), [4.5, 0.88, 3.1]);
   const lampMat = mat(0xfff3d0, 0.4, { emissive: 0xffd27a, emissiveIntensity: 0 });

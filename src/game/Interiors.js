@@ -232,7 +232,7 @@ const TALL_SCREEN = 0.8; // (largeur / hauteur) : en dessous, écran de téléph
 const DOOR_SWING = 1.5; // ouverture des portes d'entrée (rad)
 const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on approche d'une porte
 const DETAIL_NEAR = 3; // (m de la porte) : le mobilier se dessine juste avant d'entrer
-const TACK_NEAR = 16; // (la sellerie : ses objets exposés se voient par la porte ouverte)
+const TACK_NEAR = 16;
 
 // 🎖️ Un flot : une cocarde plissée de la couleur de la place, un cœur crème, deux rubans qui pendent.
 const ROSETTE_COLORS = { gold: 0xd8b24a, silver: 0xc4cad1, bronze: 0xb0703c, green: 0x3f8a4a, white: 0xf2efe6, pink: 0xe07aa5 };
@@ -680,7 +680,8 @@ export class Interiors {
       const toDoor = Math.hypot(pp.x - door.x, pp.z - door.z);
       if (toDoor < FURNITURE_REACH) requestFurniture();
       const m = b.model;
-      const near = inside === b.id || toDoor < (b.id === 'tackroom' ? TACK_NEAR : DETAIL_NEAR);
+      // (la sellerie : à 16 m de son centre, ses objets exposés se voient par la porte ouverte)
+      const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);
       if (m.setDetail) m.setDetail(near);
       else if (m.detail) m.detail.visible = near;
       if (near && m.update) m.update(reducedMotion() ? 0 : now);

@@ -51,15 +51,16 @@ export const PLACE_SPOTS = [
 
 /**
  * Vue en entrant : direction du regard (repère du bâtiment), distance et hauteur de la caméra. Sur un écran en
- * hauteur, on recule et on monte un peu plus (la pièce est étroite à l'écran).
+ * hauteur, on recule et on regarde plus d'en haut (la pièce est étroite à l'écran : on la voit en plan). La maison
+ * en profite aussi.
  */
 export const PLACE_VIEWS = {
-  petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.62, tall: { dist: 6.4, pitch: 0.78 } },
-  refuge: { dir: [0, -1], dist: 5.2, pitch: 0.62, tall: { dist: 6.4, pitch: 0.8 } },
-  vet: { dir: [-0.35, -1], dist: 5.2, pitch: 0.62, tall: { dist: 6.4, pitch: 0.8 } },
-  pethouse: { dir: [0, -1], dist: 4.4, pitch: 0.7, tall: { dist: 5.6, pitch: 0.86 } },
+  petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.62, tall: { dist: 8.5, pitch: 1.0 } },
+  refuge: { dir: [0, -1], dist: 5.2, pitch: 0.62, tall: { dist: 8.5, pitch: 1.0 } },
+  vet: { dir: [-0.35, -1], dist: 5.2, pitch: 0.62, tall: { dist: 8.5, pitch: 1.0 } },
+  pethouse: { dir: [0, -1], dist: 4.6, pitch: 0.72, tall: { dist: 7, pitch: 1.0 } },
+  house: { dir: [0.15, -1], dist: 5.6, pitch: 0.66, tall: { dist: 8.5, pitch: 1.0 } },
 };
-
 /** Lumière de la pièce : où (repère du bâtiment), hauteur, et intensité le jour (la nuit : celle de la maison). */
 export const PLACE_LIGHTS = {
   petshop: { at: [0, 0], y: 2.7, day: 3.2 },

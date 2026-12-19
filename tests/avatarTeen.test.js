@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
 
-import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, TEEN_CHARACTERS, characterOf, isTeen } from '../src/game/models/avatarCharacters.js';
+import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, TEEN_CHARACTERS, characterOf, isTeen, modernAvatar } from '../src/game/models/avatarCharacters.js';
 import { wearRealHelmet } from '../src/game/models/avatarHelmet.js';
 import { fitBeanie, fitHelmet, outfitGeometry } from '../src/game/models/avatarOutfit.js';
 import { OUTFITS, TEEN_COLORS, teenStyle } from '../src/game/models/avatarTeen.js';
@@ -56,7 +56,7 @@ describe('réglages d\'un ado', () => {
   });
 
   it('portraits et textes : tous là, en français et en anglais', () => {
-    for (const id of [...TEEN_CHARACTERS, ...PLAYER_CHARACTERS, DRAWN]) expect(PORTRAITS[id]).toMatch(/^data:image\/webp;base64,/);
+    for (const id of [...TEEN_CHARACTERS, ...PLAYER_CHARACTERS]) expect(PORTRAITS[id]).toMatch(/^data:image\/webp;base64,/);
     expect(Object.keys(AVATAR_EN)).toEqual(Object.keys(AVATAR_FR));
     for (const id of OUTFITS) expect(AVATAR_FR[`av_outfit_${id}`]).toBeTruthy();
   });
@@ -132,5 +132,17 @@ describe('tenues et bombe', () => {
     expect(helmet.position.y).toBeCloseTo(0.2);
     expect(helmet.scale.x).toBeCloseTo(1.6);
     expect(helmet.parent).toBe(a.head);
+  });
+});
+
+describe('l\'ancien personnage dessiné', () => {
+  it('devient l\'ado qui lui ressemble, avec ses couleurs ; les autres ne changent pas', () => {
+    const old = { character: DRAWN, skin: 0xf5d3b8, hair: 0x8a5a2b, hairStyle: 'ponytail', top: 0x3f9b5b, bottom: 0x2d3a4f, shoes: 0x2b2b2b };
+    expect(modernAvatar(old)).toMatchObject({ character: 'ado_fille1', teen: { top: 0x3f9b5b, bottom: 0x2d3a4f, hair: 0x8a5a2b } });
+    expect(modernAvatar({ ...old, hairStyle: 'short' }).character).toBe('ado_garcon1');
+    expect(modernAvatar({ ...old, hairStyle: 'short', skin: 0x4e2f1e }).character).toBe('ado_garcon2');
+    const teen = { character: 'ado_fille2', teen: { top: 1 } };
+    expect(modernAvatar(teen)).toBe(teen);
+    expect(modernAvatar({ character: 'garcon1' }).character).toBe('garcon1');
   });
 });

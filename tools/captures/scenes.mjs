@@ -29,6 +29,8 @@ async function ouvrirPartie(page) {
   await page.waitForFunction(() => globalThis.animaleana?.game, null, { timeout: ATTENTE });
   await page.locator('.profile-play').first().click();
   await fermePrete(page);
+  // (une proposition de métier peut s'ouvrir à l'arrivée : elle cacherait la scène)
+  await page.evaluate(() => globalThis.animaleana.ui.hideModal());
 }
 
 /** Ferme tout ce qui est ouvert (soin, fenêtre, panneau) sans rien appliquer. */
@@ -127,6 +129,32 @@ async function ferme({ page, capture }) {
   await page.keyboard.up('ArrowUp');
 }
 
+/** Les vues de la cour : [nom, joueur x, z, cap (radians, 0 = vers +z), distance de la caméra]. */
+const VUES_COUR = [
+  ['cour-maison', 0, -5, Math.PI, 6.5],
+  ['cour-ecurie', -3, -3, -Math.PI / 2, 7],
+  ['cour-entree', 4, -5, Math.PI / 2, 7],
+  ['cour-arrivee', 11, 0, -Math.PI * 0.62, 7],
+];
+
+async function cour({ page, capture }) {
+  await ouvrirPartie(page);
+  for (const [nom, x, z, cap, dist] of VUES_COUR) {
+    await page.evaluate(([px, pz, h, d]) => {
+      const { game, ui } = globalThis.animaleana;
+      ui.hideModal();
+      game.player.position.set(px, 0, pz);
+      game.player.heading = h;
+      game.rig.yaw = h;
+      game.rig.dist = d;
+    }, [x, z, cap, dist]);
+    await images(page, 90);
+    await page.evaluate(() => globalThis.animaleana.ui.hideModal());
+    await images(page, 5);
+    await capture(nom);
+  }
+}
+
 async function soins({ page, capture }) {
   await ouvrirPartie(page);
   for (const [nom, espece] of [['soin-cheval', 'horse'], ['soin-chien', 'dog'], ['soin-chat', 'cat']]) {
@@ -166,4 +194,4 @@ async function menus({ page, capture }) {
   }
 }
 
-export const GROUPES = { accueil, ferme, soins, menus };
+export const GROUPES = { accueil, ferme, cour, soins, menus };

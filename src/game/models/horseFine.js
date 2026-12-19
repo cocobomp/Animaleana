@@ -22,7 +22,7 @@ const WELD = 2e4; // (sommets confondus à 0,05 mm près : les deux bords d'une 
 const BONES = 4;
 
 /** Normale commune aux sommets confondus (les deux bords d'une couture se divisent alors au même endroit). */
-function weldedNormals(pos, nrm, count) {
+export function weldedNormals(pos, nrm, count) {
   const sums = new Map();
   const keys = new Array(count);
   for (let i = 0; i < count; i++) {
@@ -63,7 +63,7 @@ function blendSkin(si, sw, a, b) {
 }
 
 /** Une passe : divise les arêtes courbes de index ; complète les tableaux de M. Renvoie le nouvel index. */
-function splitOnce(M, index, { angle, minLen }) {
+export function splitOnce(M, index, { angle, minLen }) {
   const minCos = Math.cos(angle);
   const { pos, smooth, attrs, part } = M;
   const mids = new Map();

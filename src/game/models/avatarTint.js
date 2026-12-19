@@ -1,12 +1,14 @@
 // Teinture des ados (avatarTeen.js) : chaque pixel du GLB est un détail neutre (plis, mailles, mèches) et un masque dit
 // de quelle région il vient (tools/personnage-reel/ado.py) ; la couleur choisie multiplie ce détail. Rien n'est
 // recalculé sur le processeur : changer une couleur ne change que des uniformes, et une seule texture sert à tout.
-// Masque (rangé dans la texture d'occlusion du GLB) : corps R haut, V bas, B chaussures ; tête et mèches R cheveux ;
+// Masque (rangé dans la texture d'occlusion du GLB) : corps R haut, V bas, B chaussures ; tête et mèches R cheveux, V
+// brillance (tête : avatarSkin.js) ;
 // rien : peau ; R et B ensemble : inchangé (yeux, dents, tee-shirt blanc sous une veste).
 // aZone (avatarOutfit.js) : x bras et poitrine (ce que couvre un manteau), y jambe, z main (sur la tête : écart au milieu), w hauteur au repos / ZONE_HEIGHT.
 import * as THREE from 'three';
 
 import { RIDING, WINTER } from './avatarTeen.js';
+import { SKIN_FINISH, SKIN_HEAD, SKIN_ROUGHNESS, SKIN_NORMAL, skinLights } from './avatarSkin.js';
 
 /** Hauteur (m) qui vaut 1 dans aZone.w. */
 export const ZONE_HEIGHT = 2;
@@ -14,7 +16,7 @@ export const ZONE_HEIGHT = 2;
 export const BOOT_TOP = 0.385;
 
 const WHITE = new THREE.Color(1, 1, 1);
-const SKIN_RELIEF = 0.45;
+const SKIN_RELIEF = 0.75;
 // Peau choisie plus claire que celle d'origine : les reflets peints d'une peau foncée, multipliés, devenaient blancs.
 const SKIN_SOFT = 0.75;
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -34,7 +36,7 @@ uniform float tintSkinSoft; // peau éclaircie : contrastes de la texture d'orig
 varying vec4 vZone;
 float tintLeather = 0.0;
 float tintQuilt = 0.0;
-`;
+${SKIN_HEAD}`;
 
 const FRAGMENT_COLOR = /* glsl */ `
 {
@@ -42,7 +44,7 @@ const FRAGMENT_COLOR = /* glsl */ `
   float keep = min(m.r, m.b);
   float r = m.r - keep;
   float b = m.b - keep;
-  float g = m.g;
+  float g = m.g * (1.0 - skinHead);
   float s = max(0.0, 1.0 - r - g - b - keep);
   float y = vZone.w * ${ZONE_HEIGHT.toFixed(1)};
   float sleeve = tintSwitch.x * step(0.5, vZone.x) * (s + keep);
@@ -71,6 +73,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     tintQuilt = cloth * (k - 0.5) * 2.0;
   }
   diffuseColor.rgb = detail * tint;
+${SKIN_FINISH}
 }
 `;
 
@@ -82,12 +85,13 @@ function patch(material, uniforms) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}`)
+      .replace('#include <lights_physical_pars_fragment>', skinLights())
       .replace('#include <map_fragment>', `#include <map_fragment>${FRAGMENT_COLOR}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, tintLeather);\nroughnessFactor = mix(roughnessFactor, 0.6, abs(tintQuilt));')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, tintLeather);\nroughnessFactor = mix(roughnessFactor, 0.6, abs(tintQuilt));${SKIN_ROUGHNESS}`)
       // Boudins : la normale s'incline vers le haut en haut du boudin, vers le bas en bas.
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * tintQuilt * 0.55);');
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * tintQuilt * 0.55);${SKIN_NORMAL}`);
   };
-  material.customProgramCacheKey = () => 'avatarTint';
+  material.customProgramCacheKey = () => 'avatarTint-skin';
 }
 
 const chosen = (hex) => new THREE.Color(hex).multiplyScalar(CHOSEN);
@@ -102,7 +106,7 @@ export function tintMaterial(source, part, tint) {
   // Peau d'ado : le grain et les rides de la carte d'origine, adoucis.
   if (part === 'head') m.normalScale.multiplyScalar(SKIN_RELIEF);
   for (const t of [m.map, m.normalMap, mask]) if (t) t.userData.shared = true;
-  const uniforms = { tintMask: { value: mask }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const uniforms = { tintMask: { value: mask }, skinHead: { value: part === 'head' ? 1 : 0 }, skinHair: { value: part === 'hair' ? 1 : 0 }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
   for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove', 'tintCloth']) uniforms[k] = { value: new THREE.Color() };
   patch(m, uniforms);
   m.userData.tint = { uniforms, part };

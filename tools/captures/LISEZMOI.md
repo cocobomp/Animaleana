@@ -14,7 +14,7 @@ node tools/captures/capturer.mjs --sortie /chemin/neige --saison hiver --meteo n
 | `--sortie` | dossier des images (`captures`) : donne un dossier hors du dépôt |
 | `--port` | `5391` ; prends un port à toi si un autre agent travaille |
 | `--url` | un jeu déjà servi (sinon l'outil démarre Vite et l'arrête à la fin) |
-| `--groupes` | `accueil,ferme,soins,menus` |
+| `--groupes` | `accueil,ferme,cour,soins,menus` |
 | `--formats` | `ordinateur` (1280x720), `mobile` (390x844, tactile) |
 | `--saison` | `ete`, `printemps`, `automne`, `hiver` |
 | `--meteo` | `soleil`, `nuages`, `pluie`, `orage`, `neige` |

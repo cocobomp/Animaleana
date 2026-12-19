@@ -265,8 +265,8 @@ describe('personnages réalistes (Microsoft Rocketbox)', () => {
       const file = MODELS[characterKey(id)];
       expect(file).toBe(`human_${id}.glb`);
       const size = fs.statSync(new URL(`../public/models/${file}`, import.meta.url)).size;
-      // (les ados : masques et mèches en plus)
-      expect(size).toBeLessThan((CHARACTERS[id].teen ? 750 : 450) * 1024);
+      // (les ados : masques, mèches et visage en 2048 ; seul le personnage choisi est chargé)
+      expect(size).toBeLessThan((CHARACTERS[id].teen ? 1200 : 450) * 1024);
       expect(c.file).toContain(file);
       expect(credits).toContain(file);
       expect(lic).toContain(file);

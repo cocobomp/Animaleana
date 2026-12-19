@@ -70,3 +70,18 @@ export function characterOf(look, kind = 'child') {
   if (!girl && luma(look.skin ?? 0xffffff) < DARK_SKIN) return 'garcon2';
   return girl ? 'fille1' : 'garcon1';
 }
+
+/**
+ * Avatar du joueur resté au personnage dessiné (retiré du choix) : l'ado qui lui ressemble, avec ses couleurs
+ * d'habits et de cheveux. Les autres apparences sont rendues telles quelles.
+ */
+export function modernAvatar(look) {
+  if (look?.character !== DRAWN) return look;
+  const isGirl = GIRL_STYLES.has(look.hairStyle);
+  const isDark = luma(look.skin ?? 0xffffff) < DARK_SKIN;
+  const character = isGirl ? 'ado_fille1' : isDark ? 'ado_garcon2' : 'ado_garcon1';
+  const teen = {};
+  for (const key of ['top', 'bottom', 'shoes', 'hair']) if (Number.isInteger(look[key])) teen[key] = look[key];
+  if (look.hairStyle === 'bald') delete teen.hair;
+  return { ...look, character, teen: { ...teen, ...look.teen } };
+}

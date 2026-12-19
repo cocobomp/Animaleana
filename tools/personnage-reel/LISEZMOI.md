@@ -4,8 +4,8 @@ Ton avatar (au choix parmi six ados personnalisables et quatre enfants), les vis
 **Microsoft Rocketbox Avatar Library** (**MIT**, © 2020 Microsoft, notice gardée) : vrais visages, yeux, cheveux, peau
 et habits texturés, proportions humaines. Licence : `public/models/LICENSES/microsoft-rocketbox-humains.txt`,
 `CREDITS.md`, écran « À propos » (`src/ui/credits.js`). Le personnage dessiné d'avant (`tools/personnage`, corps de
-Quaternius, tête sculptée, couleurs au choix) reste disponible (« Dessiné » dans l'écran de l'avatar) et sert de
-repli tant que le GLB n'est pas chargé.
+Quaternius, tête sculptée) n'est plus proposé au joueur (une partie qui l'avait passe à un ado : `modernAvatar`) ; il
+sert de repli tant que le GLB n'est pas chargé.
 
 | Jeu | Fichier | Rocketbox | Pour qui |
 | --- | --- | --- | --- |
@@ -81,3 +81,7 @@ doudoune, cheveux rentrés, bonnet, tour de cou : calculés une fois par personn
 `avatarHelmet.js` (bombe et sangles à la mesure du crâne, pour tous les personnages réalistes). Chaque ado pèse 450 à
 735 Ko et garde deux ou trois appels de dessin. Les portraits de l'écran (`src/ui/avatarPortraits.js`) sont des captures
 de ces modèles, à refaire s'ils changent.
+
+Visage des ados : couleur de la tête en 2048 (le visage n'en occupe qu'un quart), masque de tête en 1024 dont le vert
+porte la brillance (carte spéculaire de Rocketbox). Dans le jeu : `avatarSkin.js` (peau, yeux), `avatarFine.js` (contour
+arrondi de près), `avatarHands.js` (doigts détendus).

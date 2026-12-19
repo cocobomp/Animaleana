@@ -1,8 +1,8 @@
 // Écran du personnage : grand aperçu, onglets (personnage, tenue, couleurs, cheveux et peau), pastilles de couleur.
 // Les ados se teignent sans être reconstruits (avatarBody.tintAvatar) ; une tenue, elle, change la forme.
-// Enfants et personnage dessiné (choix des premières versions) restent disponibles plus bas.
+// Les enfants (choix des premières versions) restent disponibles plus bas.
 import { tintAvatar } from '../game/models/avatarBody.js';
-import { DRAWN, PLAYER_CHARACTERS, TEEN_CHARACTERS, characterOf, isTeen } from '../game/models/avatarCharacters.js';
+import { PLAYER_CHARACTERS, TEEN_CHARACTERS, characterOf, isTeen, modernAvatar } from '../game/models/avatarCharacters.js';
 import { OUTFITS, RIDING, TEEN_COLORS, teenStyle } from '../game/models/avatarTeen.js';
 import { t } from '../i18n.js';
 import { riderHelmet } from '../sim/gear.js';
@@ -12,11 +12,6 @@ import { openAvatarStage } from './avatarStage.js';
 import { h, hexColor } from './dom.js';
 import './avatarEditor.css';
 
-// Personnage dessiné : couleurs et coiffures des premières versions (gardées telles quelles).
-const DRAWN_SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x4e2f1e];
-const DRAWN_HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xe8d39a, 0xa63a1f, 0x9a9a9a, 0x5b4bb5, 0xe26fa6];
-const DRAWN_CLOTHES = [0x3f7cc4, 0xd94848, 0x3f9b5b, 0xf0c33c, 0x8b5ac7, 0xf28fb3, 0xf2f2f2, 0x2b2b2b, 0x2d3a4f, 0x7b5a3c];
-const STYLES = ['short', 'long', 'ponytail', 'curly', 'bun', 'braid', 'bald'];
 const DEFAULT_HELMET = { item: 'helmet', color: 'black' };
 
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -66,7 +61,7 @@ function whoPanel(ed) {
     ed.refresh();
   };
   const current = ed.look.character;
-  const others = [...PLAYER_CHARACTERS.map((id, i) => card(id, t('av_child', { n: i + 1 }))), card(DRAWN, t('av_drawn'))];
+  const others = PLAYER_CHARACTERS.map((id, i) => card(id, t('av_child', { n: i + 1 })));
   return [
     choices('av-cards', TEEN_CHARACTERS.map((id, i) => card(id, t('av_pick', { n: i + 1 }))), current, pick),
     h('section', { class: 'av-field' },
@@ -91,10 +86,6 @@ function teenRow(ed, key, label, colors = TEEN_COLORS[key]) {
   return swatchRow({ label, colors, value: teenStyle(ed.look)[key], origin: true, onPick: (c) => { ed.setTeen(key, c); ed.tint(); } });
 }
 
-function drawnRow(ed, key, label, colors) {
-  return swatchRow({ label, colors, value: ed.look[key], onPick: (c) => { ed.look[key] = c; ed.rebuild(); } });
-}
-
 function colorsPanel(ed) {
   if (isTeen(ed.look.character)) {
     const riding = teenStyle(ed.look).outfit === 'riding';
@@ -109,35 +100,18 @@ function colorsPanel(ed) {
       } }, t('av_random')),
     ];
   }
-  return [
-    drawnRow(ed, 'top', t('top'), DRAWN_CLOTHES),
-    drawnRow(ed, 'bottom', t('bottom'), DRAWN_CLOTHES),
-    drawnRow(ed, 'shoes', t('shoes'), DRAWN_CLOTHES),
-    h('label', { class: 'check av-check' }, h('input', {
-      type: 'checkbox', checked: ed.look.hat, onChange: (e) => { ed.look.hat = e.target.checked; ed.rebuild(); },
-    }), ` ${t('hat')}`),
-  ];
+  return [];
 }
 
 function facePanel(ed) {
   if (isTeen(ed.look.character)) return [teenRow(ed, 'hair', t('hair')), teenRow(ed, 'skin', t('skin'))];
-  const styles = STYLES.map((id) => ({ id, props: { class: 'av-pill' }, content: [t(`hs_${id}`)] }));
-  return [
-    h('section', { class: 'av-field' }, h('h3', {}, t('hairStyle')), choices('av-pills', styles, ed.look.hairStyle, (id) => {
-      ed.look.hairStyle = id;
-      ed.rebuild();
-      ed.refresh();
-    })),
-    drawnRow(ed, 'hair', t('hair'), DRAWN_HAIRS),
-    drawnRow(ed, 'skin', t('skin'), DRAWN_SKINS),
-  ];
+  return [];
 }
 
 const PANELS = { who: whoPanel, outfit: outfitPanel, colors: colorsPanel, face: facePanel };
 
 function tabsOf(character) {
-  if (isTeen(character)) return ['who', 'outfit', 'colors', 'face'];
-  return character === DRAWN ? ['who', 'colors', 'face'] : ['who'];
+  return isTeen(character) ? ['who', 'outfit', 'colors', 'face'] : ['who'];
 }
 
 function saveLook(ui, profile, look) {
@@ -149,8 +123,8 @@ function saveLook(ui, profile, look) {
 }
 
 export function showAvatarEditor(ui, profile, onDone) {
-  const look = { ...profile.avatar };
-  if (!look.character) look.character = characterOf(look) ?? DRAWN;
+  const look = modernAvatar({ ...profile.avatar });
+  if (!look.character) look.character = characterOf(look) ?? TEEN_CHARACTERS[0];
   const box = h('div', { class: 'av-stage' });
   const stage = openAvatarStage(box);
   box.append(stage.canvas, h('span', { class: 'av-turn' }, t('av_turn')));
@@ -169,8 +143,7 @@ export function showAvatarEditor(ui, profile, onDone) {
     },
     tint() { if (!tintAvatar(stage.avatar, look)) ed.rebuild(); },
     frame() {
-      const whole = look.character === DRAWN ? 'tall' : 'body';
-      stage.shot(tab === 'face' ? 'face' : whole);
+      stage.shot(tab === 'face' ? 'face' : 'body');
     },
     refresh() {
       const ids = tabsOf(look.character);

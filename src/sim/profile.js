@@ -17,6 +17,7 @@ import { defaultTrailGuide, tgState } from './trailGuide.js'; // métier guide d
 import { defaultQuests, migrateQuests } from './quests.js'; // quêtes principales et secondaires
 import { migrateLeading, keepLegacyRide } from './leading.js'; // 🐴 chevaux au licol, poneys miniatures
 import { defaultHens, normalizeHens } from './hens.js'; // 🐔 le poulailler : poules, besoins, œufs
+import { modernAvatar } from '../game/models/avatarCharacters.js'; // l'ancien personnage dessiné devient un ado
 import { normalizeDifficulty } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 
 const INDEX_KEY = 'animaleana.profiles';
@@ -220,6 +221,7 @@ export function migrate(p, hint = {}) {
     ? { ...q, joined: Array.isArray(q.joined) ? [...q.joined] : q.joined, skipped: Array.isArray(q.skipped) ? [...q.skipped] : q.skipped }
     : q;
   migrateQuests(out);
+  if (out.avatar) out.avatar = modernAvatar(out.avatar);
   // Paddock, bergerie et enclos des lapins plus grands : on agrandit sans casser les déplacements enregistrés.
   return migrateCoreSizes(out);
 }

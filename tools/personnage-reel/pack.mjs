@@ -38,6 +38,8 @@ for (const m of root.listMaterials()) {
   const image = await sharp(file).removeAlpha().webp({ quality: MASK_QUALITY, effort: 6 }).toBuffer();
   m.setOcclusionTexture(doc.createTexture(`mask_${m.getName()}`).setImage(image).setMimeType('image/webp'));
 }
+// Couleur de la tête à part (--head 2048) : le visage n'occupe qu'un quart de la texture.
+const H = Number(opt.head ?? 0);
 const S = Number(opt.tex ?? 1024);
 const N = Number(opt.normal ?? 512);
 const Q = Number(opt.quality ?? 84);
@@ -49,7 +51,8 @@ await doc.transform(
   textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^body_normal$/, quality: Q, effort: 100, resize: [N, N] }),
   // Mèches des ados : 512 suffit (cartes étroites), deux fois moins lourd.
   ...(opt.hair ? [textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /_opacity_color$/, quality: Q, effort: 100, resize: [Number(opt.hair), Number(opt.hair)] })] : []),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(baseColor|normal)/, quality: Q, effort: 100, resize: [S, S] }),
+  ...(H ? [textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /_head_color$/, quality: Q, effort: 100, resize: [H, H] })] : []),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: H ? /^(?!.*_head_color$)/ : undefined, slots: /^(baseColor|normal)/, quality: Q, effort: 100, resize: [S, S] }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizationVolume: 'scene' }),
 );
 for (const t of root.listTextures()) console.log('texture', t.getName(), t.getMimeType(), t.getSize(), (t.getImage()?.byteLength / 1024).toFixed(1) + ' Ko');

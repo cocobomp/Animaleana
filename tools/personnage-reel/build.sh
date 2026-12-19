@@ -23,7 +23,7 @@ while read -r ID DIR; do
   grep -E "Traceback|Error" -A 8 "$WORK/$ID.log" | head -20 || true
   grep -E "SCALE|TRIS" "$WORK/$ID.log"
   # Adultes (visiteurs, aides : vus de plus loin) en 512 : deux fois moins lourds, quatre fois moins de mémoire.
-  case "$ID:$DIR" in ado_*) SIZE="--normal 512 --hair 512" ;; *:Adults/*) SIZE="--tex 512 --normal 512" ;; *) SIZE="" ;; esac
+  case "$ID:$DIR" in ado_*) SIZE="--normal 1024 --hair 1024 --head 2048 --quality 80" ;; *:Adults/*) SIZE="--tex 512 --normal 512" ;; *) SIZE="" ;; esac
   # shellcheck disable=SC2086
   node "$GT/pack-human.mjs" "$WORK/$ID.glb" "$OUT/human_$ID.glb" $SIZE | tail -1
 done <<LIST

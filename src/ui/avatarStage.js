@@ -14,10 +14,10 @@ const REST_YAW = 0.42;
 const DRAG_SPEED = 0.012; // rad par pixel
 const RETURN_AFTER = 1.6; // s
 const FOV = 26;
+const FEET_OUT = 0.14; // pointes des pieds un peu vers l'extérieur (rad)
 /** Cadrages (m) : milieu et hauteur vue ; largeur à garder visible. */
 const SHOTS = {
   body: { mid: 0.79, height: 1.96, width: 0.86 },
-  tall: { mid: 0.9, height: 2.14, width: 0.86 }, // personnage dessiné (coiffures volumineuses)
   face: { mid: 1.5, height: 0.52, width: 0.46 },
 };
 const SHOT_SPEED = 9; // (≈ 300 ms)
@@ -110,6 +110,7 @@ function drawFrame(state, box) {
     // (de dos, il ne se tord pas le cou)
     if (Math.abs(state.life.face) > 1.4) state.life.face = 0;
     updateAvatarLife(avatar, dt, state.life);
+    avatar.legs?.forEach((leg, i) => { leg.rotation.y = (i === 0 ? 1 : -1) * FEET_OUT; });
     state.studio.sync(avatar);
   }
   const w = box.clientWidth || 240;
@@ -156,7 +157,7 @@ export function openAvatarStage(box) {
     /** Reconstruit le personnage. helmet : { item, color } à poser sur sa tête, ou null. */
     show(look, helmet = null) {
       dropAvatar(state);
-      const avatar = buildAvatar(helmet ? { ...look, helmet: true } : look);
+      const avatar = buildAvatar({ ...look, closeUp: true, ...(helmet ? { helmet: true } : {}) });
       state.avatar = avatar;
       state.holder.add(avatar.root);
       state.studio.setAvatar(avatar, state.holder);

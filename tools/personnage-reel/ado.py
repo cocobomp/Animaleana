@@ -3,11 +3,13 @@
 # - split_texture : chaque région (haut, bas, chaussures, peau, cheveux) est ramenée à un détail neutre (couleur du
 #   pixel divisée par la moyenne de sa région, × GAIN en linéaire) et un masque dit à quelle région il appartient.
 #   Le jeu (avatarTint.js) multiplie ce détail par la couleur choisie ; la moyenne d'origine redonne l'original.
-# Masque, corps : R haut, V bas, B chaussures ; tête et mèches : R cheveux. Rien : peau. R et B ensemble : neutre (inchangé).
+# Masque, corps : R haut, V bas, B chaussures ; tête et mèches : R cheveux, V brillance
+# (racine de la carte spéculaire, tête seulement). Rien : peau. R et B ensemble : neutre (inchangé).
 import numpy as np
 
 GAIN = 0.4
 MASK = 512
+HEAD_MASK = 1024
 HEAD_SCALE = 1.06
 # Par personnage : épaules (facteur), zones sûres de peau et de cheveux sur la texture de tête, retouches.
 # drop_body : rectangles de la texture du corps dont les faces sont retirées (doublure).

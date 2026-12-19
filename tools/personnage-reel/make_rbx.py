@@ -30,6 +30,8 @@ SMILE_CORNER = (0.0025, 0.0045)  # (écart, montée)
 SMILE_CHEEK = 0.0015
 # Textures du jeu (px) : couleur et relief, avant compression (pack.mjs les passe en WebP).
 TEX = 1024
+# Tête des ados : le visage n'occupe qu'un quart de la texture ; en 1024 il était flou dans l'écran du personnage.
+TEEN_HEAD_TEX = 2048
 LOW_RATIO = 0.45
 
 args = sys.argv[sys.argv.index('--') + 1:]
@@ -218,10 +220,27 @@ def smile():
 smile()
 
 
+def tex_size(part, normal=False):
+    return TEEN_HEAD_TEX if TEEN and part == 'head' and not normal else TEX
+
+
+def head_gloss(n):
+    """Brillance de la peau, des lèvres et des yeux (carte spéculaire de Rocketbox), n × n, ligne du haut d'abord."""
+    img = bpy.data.images.load(os.path.join(TEXDIR, f'{PREFIX}_head_specular.tga'))
+    img.colorspace_settings.name = 'Non-Color'
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    k = w // n
+    spec = px.reshape(h, w, 4)[::-1, :, :3].max(-1).reshape(n, k, n, k).mean((1, 3))
+    # (racine : les valeurs sont basses, on garde leurs nuances)
+    return np.sqrt(np.clip(spec, 0, 1))
+
+
 def teen_split(px, w, part):
     """Texture de couleur d'un ado : détail à teindre, masque des régions (PNG à côté du GLB, ajouté par pack.mjs)."""
     top_down = px.reshape(w, w, 4)[::-1]
-    step = max(1, w // TEX)
+    step = max(1, w // tex_size(part))
     small = top_down[:w - w % step, :w - w % step].reshape(w // step, step, w // step, step, 4).mean((1, 3))
     lin = ado.to_linear(small[..., :3].astype(np.float64))
     if part == 'body':
@@ -244,8 +263,11 @@ def teen_split(px, w, part):
     out, means = ado.split_texture(lin, W)
     MEANS[part] = means
     mask = ado.mask_image(W)
-    k = mask.shape[0] // ado.MASK
-    mask = mask.reshape(ado.MASK, k, ado.MASK, k, 3).mean((1, 3))
+    size = ado.HEAD_MASK if part == 'head' else ado.MASK
+    k = mask.shape[0] // size
+    mask = mask.reshape(size, k, size, k, 3).mean((1, 3))
+    if part == 'head':
+        mask[..., 1] = head_gloss(size)
     save_png(np.concatenate([mask, np.ones(mask.shape[:2] + (1,))], -1), OUT[:-4] + f'-mask-{part}.png', 'Non-Color')
     rgba = np.concatenate([ado.to_srgb(out), small[..., 3:]], -1)
     return rgba[::-1].astype(np.float32)
@@ -305,7 +327,8 @@ def load_tex(name, dest, normal=False, alpha=False):
     new = bpy.data.images.new(dest, w, h, alpha=alpha)
     new.colorspace_settings.name = img.colorspace_settings.name
     new.pixels.foreach_set(px)
-    new.scale(TEX, TEX)
+    size = tex_size(dest.rsplit('_', 2)[-2], normal)
+    new.scale(size, size)
     new.filepath_raw = os.path.join(os.path.dirname(OUT), dest + '.png')
     new.file_format = 'PNG'
     new.save()

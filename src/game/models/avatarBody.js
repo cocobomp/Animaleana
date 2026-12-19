@@ -22,6 +22,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { getModel, loadModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { characterKey, characterOf } from './avatarCharacters.js';
+import { fineGeometry } from './avatarFine.js';
+import { curlFingers } from './avatarHands.js';
 import { beanieModel, fitBeanie, fitHelmet, helmetStrapShapes, outfitGeometry, scarfModel } from './avatarOutfit.js';
 import { teenStyle } from './avatarTeen.js';
 import { applyTint, tintMaterial } from './avatarTint.js';
@@ -39,6 +41,8 @@ export const bodyKind = (look) => (BODY_KEYS[look?.body] ? look.body : 'child');
 
 /** Au-delà (m de la caméra), le corps allégé. */
 const LOD_DISTANCE = 9;
+/** En qualité basse, le corps complet reste de près : sur un téléphone aussi, le visage est vu de tout près. */
+const LOD_DISTANCE_LOW = 5;
 /** Moyenne d'une éventuelle texture de détail de la peau (0,8 en sRVB, soit ≈ 0,6 en linéaire) : on la compense. */
 const SKIN_DETAIL_GAIN = 1 / 0.604;
 const CLOTH_ROUGHNESS = 0.88;
@@ -159,6 +163,13 @@ function makeMaterials(src, look, bump) {
   };
 }
 
+/** Niveaux de détail [maillage, distance]. look.closeUp : écran du personnage (toujours le corps complet). */
+function levelsFor(look, isReal) {
+  if (look.closeUp) return [['high', 0]];
+  if (gfx.quality === 'high') return [['high', 0], ['low', LOD_DISTANCE]];
+  return isReal ? [['high', 0], ['low', LOD_DISTANCE_LOW]] : [['low', 0]];
+}
+
 /** Matrice de chaque groupe du jeu au repos (rotations nulles), dans le repère de a.root. */
 function restMatrices(a, groups) {
   const saved = groups.map((g) => g.quaternion.clone());
@@ -192,6 +203,8 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   if (!skeleton) return false;
   const drivers = boneDrivers(a);
   if (real) fitRealHead(a, real, skeleton, drivers);
+  const isFine = !!real?.tint && (look.closeUp || gfx.quality === 'high');
+  if (isFine) for (const m of meshes.high ?? []) m.geometry = fineGeometry(m);
   // (variantes du maillage, bombe, bonnet : mesurés au repos, avant de déplacer les os)
   const dress = real ? dressUp(a, look, real, meshes) : null;
   const groups = [...new Set(Object.values(drivers))];
@@ -207,10 +220,11 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     g.add(b);
     tmp.decompose(b.position, b.quaternion, b.scale);
   }
-  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
+  if (real) curlFingers(skeleton, boneRest);
+  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp || gfx.msaa) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   const lod = new THREE.LOD();
   lod.name = 'avatarBody';
-  const levels = gfx.quality === 'high' ? [['high', 0], ['low', LOD_DISTANCE]] : [['low', 0]];
+  const levels = levelsFor(look, !!real);
   for (const [key, dist] of levels) {
     const parts = meshes[key] ?? meshes.high;
     const level = new THREE.Group();
@@ -342,7 +356,7 @@ function realLids(skeleton) {
 }
 
 /** Matières d'un personnage réaliste : celles du GLB (textures partagées, jamais libérées avec lui). */
-function realMaterials(src, tint) {
+function realMaterials(src, tint, isSmooth) {
   const out = {};
   for (const [k, m] of Object.entries(src)) {
     if (tint) {
@@ -354,12 +368,14 @@ function realMaterials(src, tint) {
     c.metalness = 0;
     out[k] = c;
   }
+  // Mèches : bords fondus par l'anticrénelage, au lieu de marches d'escalier.
+  if (out.hair) out.hair.alphaToCoverage = isSmooth;
   out.skin ??= out.body;
   return out;
 }
 
 /** Yeux d'ado au repos : paupières un peu détendues (grand ouverts, ils fixaient). */
-const TEEN_LID_REST = 0.16;
+const TEEN_LID_REST = 0.07;
 const _lidK = (rot) => Math.max(-0.15, Math.min(1, (rot - LID_OPEN) / (LID_CLOSED - LID_OPEN)));
 
 /** Clignement d'un personnage réaliste : la paupière suit la rotation que avatarRig.js donne à a.lids. */

@@ -9,6 +9,7 @@
 import { h } from './dom.js';
 import { t, getLang } from '../i18n.js';
 import { APP, appPlatform } from '../native/platform.js';
+import { audienceAvailable, audienceOn, setAudience } from '../cloud/audience.js';
 import { CONTACT_EMAIL, mailtoUrl } from '../native/contact.js';
 import { openOutside } from './parentGate.js';
 
@@ -66,6 +67,13 @@ const storeKey = (key) => {
 /** Remplace le contenu (listes aplaties ; rien pour null, que replaceChildren écrirait « null »). */
 const fill = (root, ...nodes) => root.replaceChildren(...nodes.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false));
 
+/** 📈 Ce que le site compte, et la case pour le couper (src/cloud/audience.js). */
+function audienceChoice() {
+  const box = h('input', { type: 'checkbox', onChange: () => { box.checked = setAudience(box.checked) ? box.checked : audienceOn(); } });
+  box.checked = audienceOn();
+  return [h('p', { class: 'note' }, t('par_audience')), h('label', { class: 'par-audience' }, box, ` ${t('par_audienceOn')}`)];
+}
+
 /**
  * Ouvre le coin des parents (une fenêtre). opts : view ('home' ou 'policy'), email (l'adresse de contact :
  * CONTACT_EMAIL, null tant qu'elle n'est pas choisie), outside (le contrôle parental puis l'ouverture : tests).
@@ -94,6 +102,7 @@ export function openParentsCorner(ui, { view = 'home', email = CONTACT_EMAIL, ou
       h('p', { class: 'note par-intro' }, t('par_intro')),
       h('h3', {}, `🔒 ${t('par_dataTitle')}`),
       h('p', { class: 'par-data' }, t(APP.native ? 'par_dataApp' : 'par_dataWeb')),
+      audienceAvailable() ? audienceChoice() : null,
       APP.native ? h('p', { class: 'note par-links' }, t('par_linksGated')) : null,
       h('h3', {}, `💾 ${t('par_savesTitle')}`),
       h('p', { class: 'par-saves' }, APP.native ? t('par_savesApp', { backup: t(storeKey('par_backup')) }) : t('par_savesWeb')),

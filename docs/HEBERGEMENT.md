@@ -219,6 +219,18 @@ ajouter App Check.
 **Version « à emporter » (fichier)** : « 💌 Ton avis » n'y est pas proposé (comme le compte Google) : elle ne se
 connecte jamais à Internet et son stockage n'est pas celui du site, un avis n'en partirait jamais.
 
+## 📈 Les retours des joueurs
+
+`src/cloud/audience.js` : sur le site, une fois par jour de jeu au plus, un document anonyme dans la collection
+`visits` (Zurich). Champs : `since` (jours depuis la première partie, 60 au plus), `days` (jours joués, 30 au plus),
+`device`, `lang`, `version`. Aucun identifiant. Les appareils qui avaient déjà une partie avant la mesure ne comptent pas.
+
+Lire les chiffres : `node tools/retours.mjs` (gcloud connecté au compte propriétaire).
+
+Limites : jouer sans réseau, changer de navigateur ou vider ses données fausse un peu le compte ; n'importe qui peut
+écrire de fausses visites (bornées par `firestore.rules`). Comme pour les avis, supprimer chaque mois les documents de
+plus de 11 mois : la politique de confidentialité promet 12 mois au plus.
+
 ## 📧 Recevoir un mail à chaque avis
 
 Plutôt que d'aller voir la console : un petit script Google, collé **une fois** dans ton compte Google, regarde toutes

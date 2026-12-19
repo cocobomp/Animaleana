@@ -877,11 +877,11 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
     expect(count(en, 'ADRESSE DE CONTACT')).toBe(1);
   });
 
-  it('le contenu : en vigueur le 1er décembre 2026, l\'appli ne collecte rien, le site, les avis effacés après 12 mois', () => {
+  it('le contenu : en vigueur le 19 décembre 2026, l\'appli ne collecte rien, le site, les avis effacés après 12 mois', () => {
     const f = visible(fr);
     const e = visible(en);
-    expect(f).toContain('en vigueur depuis le 1 er décembre 2026');
-    expect(e).toContain('effective December 1, 2026');
+    expect(f).toContain('en vigueur depuis le 19 décembre 2026');
+    expect(e).toContain('effective December 19, 2026');
     for (const s of ['ne collecte aucune donnée', 'particulier', 'Ce n\'est pas une entreprise', 'Zurich', 'Firebase Authentication',
       'au plus tard 12 mois après leur arrivée', 'Supprimer mon compte', 'iCloud', 'RGPD', 'nLPD', 'PFPDT', 'Family Link', 'pas de publicité']) {
       expect(f, s).toContain(s);

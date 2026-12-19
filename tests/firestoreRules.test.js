@@ -177,6 +177,17 @@ describe.skipIf(!HOST)('firestore.rules (émulateur)', () => {
     }
   });
 
+  it('📈 visites : anonymes, exactement les champs prévus, jamais relues ni changées', async () => {
+    const col = fs.collection(anon, 'visits');
+    const visit = { since: 7, days: 2, device: 'phone', lang: 'fr', version: '1.0.0+abc1234' };
+    const made = await fs.addDoc(col, visit);
+    const bad = [{ uid: 'u1' }, { since: -1 }, { since: 61 }, { since: 1.5 }, { days: 0 }, { days: 31 }, { device: 'fridge' }, { lang: 'de' }, { version: '' }];
+    for (const b of bad) expect(await denied(fs.addDoc(col, { ...visit, ...b })), JSON.stringify(b)).toBe(true);
+    expect(await denied(fs.getDocs(col))).toBe(true);
+    expect(await denied(fs.setDoc(fs.doc(anon, 'visits', made.id), visit))).toBe(true);
+    expect(await denied(fs.deleteDoc(fs.doc(anon, 'visits', made.id)))).toBe(true);
+  });
+
   it('le propriétaire peut tout effacer (« effacer mes parties en ligne »)', async () => {
     expect(await ok(fs.deleteDoc(ref(lea, 'lea', 'a')))).toBe(true);
     expect(await ok(fs.deleteDoc(ref(lea, 'lea', 'old')))).toBe(true);

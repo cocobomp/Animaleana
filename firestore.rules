@@ -4,6 +4,7 @@ rules_version = '2';
 // Chaque compte Google ne peut lire et écrire QUE ses propres parties :
 //   users/{uid}/saves/{profileId}  (une partie = un document)
 // 💌 Les avis des joueurs : feedback/{id}, écrits sans compte, jamais relus depuis le jeu.
+// 📈 Les retours des joueurs : visits/{id}, anonymes, jamais relus depuis le jeu.
 // Tout le reste est fermé. Mise en ligne : npx firebase-tools deploy --only firestore:rules --project lafermeamadichelle
 // Tests : tests/firestoreRules.test.js (avec l'émulateur, voir docs/HEBERGEMENT.md).
 service cloud.firestore {
@@ -78,6 +79,24 @@ service cloud.firestore {
     // modifier ni les effacer depuis le jeu : le développeur les lit dans la console Firebase.
     match /feedback/{id} {
       allow create: if validFeedback();
+      allow read, update, delete: if false;
+    }
+
+    // 📈 Les retours des joueurs (src/cloud/audience.js) : une visite anonyme, sans identifiant ni compte. Écrite par le
+    // site, jamais relue depuis le jeu ; l'heure est celle de la création du document.
+    function validVisit() {
+      let d = request.resource.data;
+      let fields = ['since', 'days', 'device', 'lang', 'version'];
+      return d.keys().hasAll(fields) && d.keys().hasOnly(fields)
+        && d.since is int && d.since >= 0 && d.since <= 60
+        && d.days is int && d.days >= 1 && d.days <= 30
+        && d.device in ['phone', 'tablet', 'computer']
+        && d.lang in ['fr', 'en']
+        && d.version is string && d.version.size() >= 1 && d.version.size() <= 40;
+    }
+
+    match /visits/{id} {
+      allow create: if validVisit();
       allow read, update, delete: if false;
     }
 

@@ -10,6 +10,7 @@ import { initUpdates } from './ui/updates.js'; // bandeau « nouvelle version pr
 import { startCloud, syncNow, onCloudChange } from './cloud/account.js'; // compte Google facultatif (src/cloud/)
 import { chooseClaims } from './ui/cloudAccount.js';
 import { markOpen, markClosed, openElsewhere, newTabId, BEAT_MS } from './sim/openGames.js'; // parties ouvertes (onglets)
+import { startAudience } from './cloud/audience.js'; // 📈 les retours des joueurs, comptés sans identifiant
 import { startFeedback } from './cloud/feedback.js'; // 💌 les avis gardés sur l'appareil repartent
 import { APP } from './native/platform.js'; // 📱 l'appli des stores (Capacitor) ou le site
 import { restoreSaves } from './native/saveFiles.js';
@@ -88,6 +89,7 @@ startCloud({
 // 💌 Les avis gardés sur l'appareil (hors ligne, règles pas encore publiées…) repartent un peu après le démarrage et
 // quand le réseau revient (src/cloud/feedback.js). Rien n'est chargé s'il n'y en a pas.
 startFeedback();
+startAudience(game, { getLang });
 // Retour au menu : la partie est vraiment arrêtée (Game.stop prévient en dernier), puis on synchronise.
 game.on('stop', () => {
   markClosed(tab);

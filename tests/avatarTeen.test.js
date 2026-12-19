@@ -7,7 +7,7 @@ import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, TEEN_CHARACTERS, characterOf, isT
 import { wearRealHelmet } from '../src/game/models/avatarHelmet.js';
 import { fitBeanie, fitHelmet, outfitGeometry } from '../src/game/models/avatarOutfit.js';
 import { OUTFITS, TEEN_COLORS, teenStyle } from '../src/game/models/avatarTeen.js';
-import { applyTint, tintMaterial } from '../src/game/models/avatarTint.js';
+import { applyTint, skinSoftness, tintMaterial } from '../src/game/models/avatarTint.js';
 import { createProfile } from '../src/sim/profile.js';
 import { PORTRAITS } from '../src/ui/avatarPortraits.js';
 import { AVATAR_EN, AVATAR_FR } from '../src/ui/avatarTexts.js';
@@ -91,6 +91,14 @@ describe('tenues et bombe', () => {
   const EYES = [0.03, 1.5, 0.08];
   // Un crâne sommaire : tempes, front et nuque à hauteur de la bombe, une queue de cheval haute, une joue.
   const head = () => mesh('head', [[0.075, 1.55, 0], [-0.075, 1.55, 0], [0, 1.55, 0.09], [0, 1.55, -0.1], [0, 1.6, -0.2], [0.06, 1.44, 0.05]]);
+
+  it('une peau choisie plus claire que l\'origine estompe les contrastes peints ; d\'origine ou plus foncée : rien', () => {
+    const dark = new THREE.Color(0x593827);
+    expect(skinSoftness(null, dark)).toBe(0);
+    expect(skinSoftness(0x4c2e1f, dark)).toBe(0);
+    expect(skinSoftness(0xe0b08e, dark)).toBeGreaterThan(0.4);
+    expect(skinSoftness(0xe0b08e, dark)).toBeLessThan(1);
+  });
 
   it('la bombe est posée au-dessus des sourcils, les cheveux qui dépassent sont rentrés, la joue ne bouge pas', () => {
     const m = head();

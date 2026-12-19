@@ -15,6 +15,9 @@ export const BOOT_TOP = 0.385;
 
 const WHITE = new THREE.Color(1, 1, 1);
 const SKIN_RELIEF = 0.45;
+// Peau choisie plus claire que celle d'origine : les reflets peints d'une peau foncée, multipliés, devenaient blancs.
+const SKIN_SOFT = 0.75;
+const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // Une couleur choisie est un peu assombrie : au soleil, le vêtement retrouve ainsi la couleur de sa pastille.
 const CHOSEN = 0.72;
 const QUILT = 0.062; // hauteur d'un boudin de la doudoune (m)
@@ -27,6 +30,7 @@ uniform float tintGain;
 uniform vec3 tintCloth; // couleur du haut, pour l'encolure (la poitrine est dans la matière de la tête)
 uniform float tintNeck;
 uniform float tintSoft; // pantalon lisse (culotte) : délavures et plis du jean estompés
+uniform float tintSkinSoft; // peau éclaircie : contrastes de la texture d'origine estompés
 varying vec4 vZone;
 float tintLeather = 0.0;
 float tintQuilt = 0.0;
@@ -53,7 +57,7 @@ const FRAGMENT_COLOR = /* glsl */ `
   float neck = tintNeck + 2.2 * vZone.z * vZone.z;
   float collar = step(0.5, tintNeck) * step(1.19, y) * step(0.5, vZone.x) * s * smoothstep(neck + 0.002, neck - 0.002, y);
   tint = mix(tint, tintCloth, collar);
-  detail = mix(detail, vec3(1.0), max(0.75 * max(max(boot, sleeve), collar), tintSoft * g));
+  detail = mix(detail, vec3(1.0), max(0.75 * max(max(boot, sleeve), collar), max(tintSoft * g, tintSkinSoft * s)));
   detail *= 1.0 - 0.25 * collar * smoothstep(0.0025, 0.0, abs(y - neck + 0.012));
   // Revers de la botte : une couture sombre sous le bord.
   detail *= 1.0 - 0.45 * boot * smoothstep(0.004, 0.0, abs(y - ${(BOOT_TOP - 0.022).toFixed(3)}));
@@ -98,7 +102,7 @@ export function tintMaterial(source, part, tint) {
   // Peau d'ado : le grain et les rides de la carte d'origine, adoucis.
   if (part === 'head') m.normalScale.multiplyScalar(SKIN_RELIEF);
   for (const t of [m.map, m.normalMap, mask]) if (t) t.userData.shared = true;
-  const uniforms = { tintMask: { value: mask }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const uniforms = { tintMask: { value: mask }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
   for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove', 'tintCloth']) uniforms[k] = { value: new THREE.Color() };
   patch(m, uniforms);
   m.userData.tint = { uniforms, part };
@@ -109,6 +113,12 @@ export function tintMaterial(source, part, tint) {
 function softness(style, isRiding) {
   if (isRiding) return 0.75;
   return style.bottom === null ? 0 : 0.4;
+}
+
+/** Part des contrastes de la peau à estomper (0 : peau d'origine, ou choisie plus foncée). */
+export function skinSoftness(hex, origin) {
+  if (hex === null) return 0;
+  return SKIN_SOFT * Math.max(0, 1 - luminance(origin) / luminance(chosen(hex)));
 }
 
 /** Applique les couleurs et la tenue (teenStyle) aux matières d'un ado ; sans recompiler ni recharger quoi que ce soit. */
@@ -131,6 +141,7 @@ export function applyTint(materials, style, tint) {
       return c.setRGB((c.r * t.r) / ref.r, (c.g * t.g) / ref.g, (c.b * t.b) / ref.b, THREE.LinearSRGBColorSpace);
     };
     u.tintNeck.value = style.neckline;
+    u.tintSkinSoft.value = skinSoftness(style.skin, headSkin);
     u.tintCloth.value.copy(style.top === null ? mean(tint.body.top) : chosen(style.top));
     if (info.part === 'body') {
       u.tintR.value.copy(pick(style.top, 'top'));

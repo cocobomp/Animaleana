@@ -164,6 +164,8 @@ void main() {
   vec3 ahead = vec3(-sin(a), 0.0, cos(a));
   vec3 side = vec3(cos(a), 0.22, sin(a));
   gl_Position = projectionMatrix * viewMatrix * vec4(c + ahead * p.z + side * p.x + vec3(0.0, p.y, 0.0), 1.0);
+  // (vue d'ensemble, au-dessus d'eux : des losanges gris posés sur l'herbe ; on les sort de l'image)
+  if (cameraPosition.y > ${(BIRDS.height - 8).toFixed(1)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`,
     fragmentShader: `
 uniform vec3 uColor;

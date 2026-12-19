@@ -67,6 +67,9 @@ Un vrai lieu, une vraie progression de cavalier, une interface discrète qui s'e
 3. **Icônes SVG** du HUD, des menus et des allures. Nouveau `src/ui/icons.js` ; `src/ui/UI.js`, `panels.js`, `careers.js`,
    `activities.js`, `trip.js`, `rideCard.js`.
 4. **HUD allégé**, surtout sur téléphone : commandes du temps repliées, menus regroupés. `src/ui/UI.js`, `controls.js`.
+   Sur téléphone (`src/ui/phone.css`, `phoneHud.js`) : le haut sur une ligne (pièces, niveau, heure ; le détail au toucher),
+   Animaux, Journal et Menu en portrait (Ferme et Voyager dans le Menu), la bulle du guide en une phrase avec « ⋯ », un
+   message à la fois. Joystick à droite par défaut, « à gauche » dans les Réglages (`src/ui/handedness.js`, `handedness.css`).
 5. **Accueil** : jouer d'abord ; compte, sauvegarde et notes plus bas ou repliés. Une vraie image du jeu en fond. `src/ui/screens.js`.
 6. **Textes** les plus vus, FR et EN : tutoriel, soins, quêtes, défis. `src/i18n.js`, `src/ui/*Texts.js`, `tutorial.js`.
 7. **Avatar** : proposer aussi les jeunes adultes déjà dans le jeu (`femme*`, `homme*`), en vérifiant l'assiette en selle et

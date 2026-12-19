@@ -1,7 +1,8 @@
 // Petits objets qui font vivre la cour, collés aux murs des bâtiments où l'on entre (maison, écurie, sellerie) :
 // pots de fleurs et banc devant la maison, tonneaux et bottes de foin devant l'écurie, lanternes sur poteau à côté des
 // portes (elles s'allument la nuit). Tout est à moins de 0,7 m d'un mur, là où le joueur et les animaux ne
-// passent jamais (le collider du bâtiment les repousse avant) : aucun obstacle de plus, rien à contourner.
+// passent jamais (le collider du bâtiment les repousse avant). Au milieu de la cour : un arbre dans sa bordure de pierres,
+// un abreuvoir en pierre et une barre d'attache, hors des passages, avec leurs petits obstacles (yardColliders).
 
 import * as THREE from 'three';
 import { MeshBatch } from './models/shapes.js';
@@ -31,6 +32,11 @@ function materials() {
     leaf: plant(mat(0x3f7a36, 0.8), 'leaf'),
     blooms: [0xd8343c, 0xf2d04a, 0xe58ab0, 0xf4f1ea].map((c) => plant(mat(c, 0.6), 'bloom')),
     straw: mat(0xd9b862, 1),
+    stone: mat(0x77736a, 0.97),
+    water: mat(0x3f6f7d, 0.08, { metalness: 0.2 }),
+    bucketA: mat(0x2f5f8a, 0.55, { side: THREE.DoubleSide }),
+    bucketB: mat(0x7a2633, 0.55, { side: THREE.DoubleSide }),
+    barrow: mat(0x3f6a4a, 0.6, { metalness: 0.3 }),
     lamp,
   };
 }
@@ -86,6 +92,77 @@ function lampPost(b, M, group, [x, z, y]) {
   group.add(glass);
 }
 
+/** L'arbre de la cour (World.build le plante), l'abreuvoir en pierre et la barre d'attache : au large des passages. */
+export const YARD_TREE = { x: -4.6, z: 1.2, scale: 1.3, rot: 1.1 };
+const YARD_TROUGH = { x: -11.2, z: 3.6, rot: 0.25 };
+const HITCH = { lx: 5.4, out: 1.25, len: 2.6 }; // (repère de l'écurie : le long de sa façade, loin de la porte)
+const CURB_RADIUS = 1.15;
+const CURB_STONES = 14;
+
+/** Bordure de pierres et terre au pied de l'arbre, avec un banc rond en bois. */
+function treeRing(b, M, x, z, y) {
+  b.add(new THREE.CylinderGeometry(CURB_RADIUS - 0.08, CURB_RADIUS - 0.08, 0.16, 20), M.soil, [x, y + 0.07, z]);
+  for (let i = 0; i < CURB_STONES; i++) {
+    const a = (i / CURB_STONES) * Math.PI * 2;
+    const size = 0.17 + ((i * 7) % 5) * 0.012;
+    b.add(new THREE.DodecahedronGeometry(size, 0), M.stone, [x + Math.cos(a) * CURB_RADIUS, y + 0.1, z + Math.sin(a) * CURB_RADIUS], [0, a, 0], [1.3, 0.62, 0.9]);
+  }
+  for (const [dx, dz, k] of [[0.55, 0.35, 0], [-0.5, 0.45, 1], [0.1, -0.7, 3]]) {
+    b.add(new THREE.IcosahedronGeometry(0.2, 1), M.leaf, [x + dx, y + 0.24, z + dz], null, [1.3, 0.8, 1.3]);
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.6 + k;
+      b.add(new THREE.IcosahedronGeometry(0.05, 1), M.blooms[(k + i) % M.blooms.length], [x + dx + Math.cos(a) * 0.16, y + 0.36, z + dz + Math.sin(a) * 0.16]);
+    }
+  }
+}
+
+/** Abreuvoir taillé dans la pierre, plein d'eau, avec sa pompe à bras en fonte. */
+function stoneTrough(b, M, x, z, y, rot) {
+  b.local([x, y, z], rot, () => {
+    b.add(new THREE.BoxGeometry(1.9, 0.5, 0.8), M.stone, [0, 0.25, 0]);
+    b.add(new THREE.BoxGeometry(1.66, 0.02, 0.56), M.water, [0, 0.47, 0]);
+    for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.3, 0.14, 0.9), M.stone, [s * 0.7, 0.07, 0]);
+    b.add(new THREE.CylinderGeometry(0.07, 0.09, 1.15, 10), M.iron, [-1.15, 0.575, 0]);
+    b.add(new THREE.SphereGeometry(0.09, 10, 8), M.iron, [-1.15, 1.17, 0]);
+    b.add(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), M.iron, [-0.98, 0.95, 0], [0, 0, Math.PI / 2 - 0.25]);
+    b.add(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), M.iron, [-1.38, 1.02, 0], [0, 0, -0.75]);
+  });
+}
+
+/** Barre d'attache en bois (deux poteaux, une lisse), deux seaux et une brouette à côté. */
+function hitchRail(b, M, len) {
+  for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.07, 0.08, 1.2, 8), M.wood, [s * len / 2, 0.6, 0]);
+  b.add(new THREE.CylinderGeometry(0.055, 0.055, len + 0.3, 8), M.wood, [0, 1.08, 0], [0, 0, Math.PI / 2]);
+  for (const [x, c] of [[-0.5, M.bucketA], [-0.05, M.bucketB]]) {
+    b.add(new THREE.CylinderGeometry(0.16, 0.12, 0.28, 12, 1, true), c, [x, 0.14, 0.42]);
+    b.add(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12), c, [x, 0.01, 0.42]);
+  }
+  // Brouette : caisse évasée, roue, deux bras.
+  b.local([len / 2 + 1.0, 0, 0.3], 0.5, () => {
+    b.add(new THREE.BoxGeometry(0.62, 0.26, 0.8), M.barrow, [0, 0.47, 0], [0.12, 0, 0]);
+    b.add(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 14), M.iron, [0, 0.19, 0.55], [0, 0, Math.PI / 2]);
+    for (const s of [-1, 1]) {
+      b.add(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), M.wood, [s * 0.27, 0.36, -0.15], [Math.PI / 2 - 0.16, 0, 0]);
+      b.add(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), M.iron, [s * 0.27, 0.17, -0.42]);
+    }
+  });
+}
+
+/** Les obstacles de la cour (petits : on les contourne), à ajouter aux colliders du monde. */
+export function yardColliders(world) {
+  const out = [
+    { x: YARD_TREE.x, z: YARD_TREE.z, hw: CURB_RADIUS + 0.15, hd: CURB_RADIUS + 0.15, small: true },
+    { x: YARD_TROUGH.x - 0.2, z: YARD_TROUGH.z, hw: 1.25, hd: 0.6, small: true },
+  ];
+  const stable = world.interiors?.stable;
+  if (stable) {
+    const p = toWorld(stable, HITCH.lx + 0.4, stable.d / 2 + HITCH.out + 0.15);
+    const isTurned = Math.abs(stable.s) > 0.5;
+    out.push({ x: p.x, z: p.z, hw: isTurned ? 0.55 : HITCH.len / 2 + 0.9, hd: isTurned ? HITCH.len / 2 + 0.9 : 0.55, small: true });
+  }
+  return out;
+}
+
 /**
  * Ajoute les petits objets de la cour à group (à la maison seulement : les bâtiments où l'on entre en ont besoin).
  * world : pour la hauteur du sol (heightAt), les bâtiments (interiors) et les chemins (paths).
@@ -130,6 +207,13 @@ export function addFarmProps(world, group) {
   // Lanternes à côté des portes de l'écurie et de la sellerie (la maison a la sienne, au mur).
   for (const bld of [stable, tackroom].filter(Boolean)) {
     lampPost(b, M, group, at(bld, bld.door / 2 + 0.55, bld.d / 2 + 0.35));
+  }
+  // Le cœur de la cour : l'arbre et sa bordure, l'abreuvoir en pierre, la barre d'attache devant l'écurie.
+  treeRing(b, M, YARD_TREE.x, YARD_TREE.z, world.heightAt(YARD_TREE.x, YARD_TREE.z));
+  stoneTrough(b, M, YARD_TROUGH.x, YARD_TROUGH.z, world.heightAt(YARD_TROUGH.x, YARD_TROUGH.z), YARD_TROUGH.rot);
+  if (stable) {
+    const [x, z, y] = at(stable, HITCH.lx, stable.d / 2 + HITCH.out);
+    b.local([x, y, z], stable.rot, () => hitchRail(b, M, HITCH.len));
   }
   b.build(group);
 }

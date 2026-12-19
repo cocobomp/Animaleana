@@ -17,7 +17,7 @@ import { grassField } from './models/grassField.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
-import { addFarmProps } from './farmProps.js';
+import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
@@ -686,7 +686,10 @@ void main() {
     };
     // Bergerie, paddock, clapier et niche (déplaçables et agrandissables : farmLayout.js, coreLayout.js).
     buildFarm(this, g, isHome);
-    if (isHome) addFarmProps(this, g); // pots de fleurs, banc, tonneaux, foin et lanternes contre les murs
+    if (isHome) {
+      addFarmProps(this, g); // pots de fleurs, banc, tonneaux, foin, lanternes ; arbre, abreuvoir et barre d'attache
+      this.colliders.push(...yardColliders(this));
+    }
     const padE = enclosure('paddock');
     buildShowground(this, g); // activités : carrière, tribune et jury
     // Bâtiments fixes : la navigation ne choisit jamais un coin de contournement dans leurs murs.
@@ -748,6 +751,8 @@ void main() {
     const gl = hasGltfTrees();
     const woods = kit ? kitForest : gl ? gltfForest : forest;
     const trees = spots(treeCount, 30, 190, 0.8, 1.5);
+    // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
+    if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
     g.add(woods(p.trees, trees, season, white, capped));
     // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;

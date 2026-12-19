@@ -1,5 +1,5 @@
 // Les oiseaux réalistes : poules rousse et blanche, coq et moineau de Rocketbox (MIT) ; clips des poules calculés par
-// tools/oiseaux/make_hen.py, moineau animé par le code, rouge-gorge repeint (tools/oiseaux/, src/game/models/henReal.js,
+// tools/oiseaux/make_hen.py, moineau et rouge-gorge animés par le code (tools/oiseaux/, src/game/models/henReal.js,
 // smallBirdReal.js, robinCoat.js).
 // Les GLB sont chargés dans node sans leurs textures (comme le mouton : tests/fixtures/realSheepGltf.js).
 import { describe, it, expect, beforeAll } from 'vitest';

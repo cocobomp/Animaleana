@@ -24,8 +24,8 @@ const TWIG_LENGTH = [0, 0.55, 0.5, 0.4];
 // Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net.
 const TIP_RADIUS = 0.15;
 // Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
-const BARK_BASE = new THREE.Color(0x6f6158);
-const BARK_TIP = new THREE.Color(0xa3978c);
+const BARK_BASE = new THREE.Color(0x94857a);
+const BARK_TIP = new THREE.Color(0xb3a698);
 // Graines des trois formes.
 const SEEDS = [11, 29, 47];
 // Arbres au-delà de FAR_FROM (m) du centre de la ferme : version sans brindilles, sans ombre portée.
@@ -181,7 +181,7 @@ float barkNoise(vec3 p) {
   // (au loin, les sillons se fondent en leur moyenne : pas de scintillement)
   float close = 1.0 - smoothstep(10.0, 34.0, length(vViewPosition));
   float ridge = abs(barkNoise(vBark * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
-  diffuseColor.rgb *= mix(0.86, 0.5 + 0.85 * smoothstep(0.02, 0.5, ridge), close);
+  diffuseColor.rgb *= mix(0.95, 0.62 + 0.6 * smoothstep(0.02, 0.5, ridge), close);
   float moss = smoothstep(0.52, 0.75, barkNoise(vBark * 2.1 + 4.0)) * (1.0 - smoothstep(0.4, 3.2, vBark.y));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.045), moss * 0.55);
 }`);

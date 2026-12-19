@@ -161,9 +161,9 @@ const WINTER_SUN = { gold: 0.4, boost: 0.22 };
 
 // Heure dorée : hauteurs du soleil (°) où elle est pleine et où elle s'efface ; le ciel éclaire alors moins les ombres,
 // qui se creusent et bleuissent à côté du soleil chaud.
-const GOLDEN = { full: 6, none: 36, dimSky: 0.25, boost: 0.25 };
+const GOLDEN = { full: 6, none: 36, dimSky: 0.1, boost: 0.3 };
 // Soleil sur l'horizon : le ciel encore clair éclaire la ferme (part de lumière du ciel en plus).
-const TWILIGHT_SKY = 0.55;
+const TWILIGHT_SKY = 0.8;
 // Brume couchée au pied des lointains : pleine au lever du soleil, partie MORNING_MIST_H heures après ; un peu le soir.
 const MORNING_MIST_H = 3;
 const EVENING_MIST = 0.45;

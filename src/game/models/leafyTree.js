@@ -31,6 +31,8 @@ const SHRUB = { height: 1.15, cards: 34, size: 0.72 };
 const CORE_SHADE = 0.42;
 // Lumière du soleil qui traverse les feuilles quand on regarde vers lui.
 const TRANSLUCENCY = 0.16;
+// L'image des feuilles est un peu sombre (ombres entre les feuilles) : la teinte de la saison est relevée d'autant.
+const LEAF_LIGHT = new THREE.Color(1.45, 1.4, 1.3);
 const SNOW_LEAF = 0.35;
 // (le sapin enneigé laisse voir son vert sous la neige)
 const SNOW_ON_FIR = { threshold: 0.62, amount: 0.8 };
@@ -202,7 +204,7 @@ function letSunThrough(m) {
 /** Matière d'un feuillage : kind ('broad' ou 'fir'), vent en qualité haute, neige dessus si capped. */
 function foliageMaterial(kind, { wind, height, capped }) {
   const m = new THREE.MeshStandardMaterial({
-    map: foliageTexture(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.88, envMapIntensity: 0.85,
+    color: LEAF_LIGHT, map: foliageTexture(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.88, envMapIntensity: 0.85,
   });
   if (gfx.msaa) {
     m.alphaToCoverage = true;

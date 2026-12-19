@@ -682,7 +682,7 @@ export class Interiors {
     for (const b of active) {
       const door = toWorld(b, 0, b.d / 2);
       const toDoor = Math.hypot(pp.x - door.x, pp.z - door.z);
-      if (toDoor < FURNITURE_REACH && this.sinceLoad > FURNITURE_DELAY) requestFurniture();
+      if (inside === b.id || (toDoor < FURNITURE_REACH && this.sinceLoad > FURNITURE_DELAY)) requestFurniture(); // (dedans : tout de suite)
       const m = b.model;
       // (la sellerie : à 16 m de son centre, ses objets exposés se voient par la porte ouverte)
       const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);

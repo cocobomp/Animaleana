@@ -62,9 +62,11 @@ const STEP_SAMPLES = {
   hoof: { family: 'step-hoof', gain: 0.45, rate: 1 },
 };
 
-// Sabots sous le cavalier : allure → boucle enregistrée ; volume.
-const HOOF_LOOPS = { walk: 'hoof-walk', trot: 'hoof-trot', canter: 'hoof-gallop', gallop: 'hoof-gallop' };
-const HOOF_GAIN = 0.45;
+// Sabots sous le cavalier : volume selon l'allure ; part du choc du sabot et coupure des aigus (Hz) selon le sol.
+const HOOF_GAIN = { walk: 0.55, trot: 0.8, gallop: 1 };
+const HOOF_LANDING = 1.4;
+const HOOF_HARD = { grass: 0.55, dirt: 0.8, sand: 0.5, snow: 0.35, stone: 1, wood: 1 };
+const HOOF_TONE = { grass: 1500, dirt: 3200, sand: 1100, snow: 900 };
 
 // Notes (Hz) des sons de l'interface, et harmoniques d'une petite cloche [multiple, niveau].
 const NOTE = {
@@ -658,56 +660,28 @@ export class Audio {
   // ---------------------------------------------------------------- sabots sous le cavalier
 
   /**
-   * À cheval : le vrai bruit des sabots au pas, au trot ou au galop, en boucle, tant que le cheval avance.
-   * gait : 'walk' | 'trot' | 'canter' | 'gallop' | 'halt' | null (pas à cheval). Appelé à chaque image : ne fait
-   * rien si l'allure ne change pas. Renvoie true si les sabots sont joués par l'enregistrement (les pas un à un se
-   * taisent alors).
+   * Un sabot du cheval monté qui se pose (src/game/rideFeel.js), au moment où on le voit toucher le sol : le choc du
+   * sabot et le bruit du sol. front : un antérieur (plus clair) ; scale : taille du cheval (un poney, plus aigu) ;
+   * landing : la réception d'un saut, plus lourde.
    */
-  ride(gait) {
+  hoof({ surface = 'grass', gait = 'walk', front = true, scale = 1, landing = false } = {}) {
     const c = this.ready();
-    const family = c && gait ? HOOF_LOOPS[gait] ?? null : null;
-    const real = family && this.bank?.has(family) ? family : null;
-    if (real !== this.rideFamily) {
-      this.stopRide();
-      if (real) this.startRide(c, real);
+    if (!c) return false;
+    const t = c.currentTime;
+    const vary = 0.9 + ((this.clock() * 13.7) % 1) * 0.2;
+    const level = (HOOF_GAIN[gait] ?? HOOF_GAIN.walk) * vary * (landing ? HOOF_LANDING : 1) * (front ? 1 : 0.8);
+    const rate = (vary * (front ? 1.06 : 0.94) * (landing ? 0.82 : 1)) / Math.sqrt(Math.max(0.4, scale));
+    const ground = STEP_SAMPLES[surface] ?? STEP_SAMPLES.grass;
+    const hard = HOOF_HARD[surface] ?? HOOF_HARD.grass;
+    const knock = STEP_SAMPLES.hoof;
+    const played = this.sample(this.sfx, knock.family, { t, gain: knock.gain * level * hard, rate, lowpass: HOOF_TONE[surface] });
+    if (!played) {
+      const s = STEPS.hoof;
+      this.burst(this.sfx, { t, dur: s.dur, gain: s.gain * level, filter: { type: s.type, f: s.f * rate, q: s.q }, decay: 'exp' });
+      return true;
     }
-    this.riding = !!this.rideLayer;
-    return this.riding;
-  }
-
-  startRide(c, family) {
-    try {
-      const l = this.makeLoop(c, family, 1);
-      if (!l) return;
-      l.g.connect(this.sfx);
-      l.nodes.push(l.g);
-      l.g.gain.setValueAtTime(0, c.currentTime);
-      l.g.gain.linearRampToValueAtTime(HOOF_GAIN, c.currentTime + 0.15);
-      this.rideLayer = l;
-      this.rideFamily = family;
-    } catch {
-      this.rideLayer = null;
-      this.rideFamily = null;
-    }
-  }
-
-  stopRide() {
-    const l = this.rideLayer;
-    this.rideLayer = null;
-    this.rideFamily = null;
-    if (!l) return;
-    try {
-      const t = this.ctx.currentTime;
-      l.g.gain.cancelScheduledValues(t);
-      l.g.gain.setValueAtTime(l.g.gain.value, t);
-      l.g.gain.linearRampToValueAtTime(0, t + 0.2);
-    } catch { /* rien */ }
-    this.after(260, () => {
-      for (const n of l.nodes) {
-        try { n.stop?.(); } catch { /* rien */ }
-      }
-      this.untrack(l.nodes);
-    });
+    this.sample(this.sfx, ground.family, { t, gain: ground.gain * level, rate: ground.rate * rate, lowpass: ground.lowpass });
+    return true;
   }
 
   // ---------------------------------------------------------------- pas

@@ -88,9 +88,6 @@ LOOPS = [
     ('amb-crickets', '1880', 60, 24, 2),
     ('amb-rain', '1289', 20, 20, 1.5),
     # sabots sous le cavalier, un pas, un trot et un galop réguliers (fondu court : le rythme reste net)
-    ('hoof-walk', '1854', 40.8, 2.85, 0.05),
-    ('hoof-trot', '1852', 25.5, 4.4, 0.05),
-    ('hoof-gallop', '1850', 9.8, 5.3, 0.05),
 ]
 
 

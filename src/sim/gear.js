@@ -70,6 +70,10 @@ export const GEAR = {
   gelPad: { emoji: '🧽', price: 55, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'comfort', sizes: ALL, colors: ['white', 'black', 'grey'], fx: { comfort: 5, trailFatigue: 0.9 } },
   // (reward : ne se vend pas, se gagne — la chasse aux citrouilles d'Halloween, src/sim/halloween.js ; trim : son liseré)
   padPumpkin: { emoji: '🎃', price: 40, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'party', sizes: ALL, colors: ['orange'], fx: { comfort: 3 }, reward: 'halloween', trim: 0x1e1b19 },
+  // (gagnés avec le projet d'écurie, src/sim/stableProjects.js)
+  padCross: { emoji: '🟦', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'jumping', sizes: ALL, colors: ['navy'], fx: { comfort: 3 }, reward: 'project', trim: 0xe8731c },
+  padDressage: { emoji: '⬛', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'dressage', sizes: ALL, colors: ['black'], fx: { comfort: 3 }, reward: 'project', trim: 0xc9a227 },
+  padTrail: { emoji: '🟩', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'trail', sizes: ALL, colors: ['green'], fx: { comfort: 3 }, reward: 'project', trim: 0xb8793e },
   // --- Voltige (src/sim/vaulting.js) : le surfaix à deux poignées (avec ses enrênements), sur un tapis épais.
   // Le surfaix prend la place de la selle (on ne met pas les deux) ; le tapis de voltige est un tapis (emplacement pad).
   surcingle: { emoji: '🤸', price: 130, species: ['horse'], slot: 'surcingle', type: 'surcingle', discipline: 'vaulting', sizes: ALL, colors: ['black', 'brown', 'havana'], fx: {} },
@@ -100,7 +104,7 @@ export const GEAR = {
 export const TACK_CATEGORIES = [
   { id: 'saddle', emoji: '🏇', items: ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace', 'saddleSide'] },
   { id: 'bridle', emoji: '🐴', items: ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle'] },
-  { id: 'pad', emoji: '🟦', items: ['saddlePad', 'gelPad', 'padPumpkin'] },
+  { id: 'pad', emoji: '🟦', items: ['saddlePad', 'gelPad', 'padPumpkin', 'padCross', 'padDressage', 'padTrail'] },
   { id: 'vaulting', emoji: '🤸', items: ['surcingle', 'vaultPad'] }, // voltige
   { id: 'legs', emoji: '🧦', items: ['boots', 'bellBoots'] },
   { id: 'blanket', emoji: '🧣', items: ['blanketSummer', 'blanketRain', 'blanket', 'flyMask'] },

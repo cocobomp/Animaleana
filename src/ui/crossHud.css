@@ -1,0 +1,39 @@
+/* Le chrono du cross et la qualité des appels (src/ui/crossHud.js). */
+.cross-hud {
+  position: fixed;
+  top: calc(72px + var(--safe-t));
+  left: 50%;
+  translate: -50% 0;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  color: #f2eee6;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.cross-hud [hidden] { display: none; }
+.cx-bar, .cx-note { padding: 8px 16px; border-radius: 10px; background: rgba(23, 28, 26, 0.84); }
+.cx-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 16px; }
+.cx-time { font-size: 1.5rem; }
+.cx-gap { font-weight: 700; color: #f0a391; }
+.cx-gap.ahead { color: #9ed8b5; }
+.cx-target { color: #c3cfc8; font-size: 0.875rem; }
+.cx-note { font-weight: 600; text-align: center; white-space: pre-line; animation: cx-in 200ms ease-out; }
+.cx-note.good, .cx-note.gold { box-shadow: inset 0 -3px 0 #d6a93f; }
+.cx-note.silver { box-shadow: inset 0 -3px 0 #c3cad0; }
+.cx-note.bronze { box-shadow: inset 0 -3px 0 #b8793e; }
+@keyframes cx-in { from { opacity: 0; transform: translateY(-8px); } }
+/* Le chrono est ici : la pastille « Tu montes… » ne le répète pas sur téléphone, et l'objectif suivi laisse la place. */
+body:has(.cross-hud > :not([hidden])) #quest-tracker { visibility: hidden; }
+/* (les messages passent dessous) */
+@media (min-width: 1001px) and (max-width: 1199px) { body:has(.cx-bar:not([hidden])) #toasts { top: calc(176px + var(--safe-t)) !important; } }
+@media (pointer: coarse), (max-width: 640px) {
+  #status-bar .ride-chip.timing { display: none; }
+}
+@media (max-width: 1000px) { .cross-hud { top: calc(var(--hud-bottom, 150px) + 8px); } }
+@media (max-height: 480px) { .cross-hud { top: calc(var(--hud-tools-bottom, 60px) + 6px); } }
+body.mgmt .cross-hud, body.modal-open .cross-hud { display: none; }
+@media (prefers-reduced-motion: reduce) { .cx-note { animation: none; } }

@@ -1,0 +1,21 @@
+/* Le projet d'écurie (src/ui/projects.js) : palette de docs/DIRECTION-ADO.md. */
+.pj-rep { display: grid; gap: 2px; padding: 14px 16px; border-radius: 14px; background: #23352d; color: #f2eee6; }
+.pj-rep b { font-size: 1.4rem; }
+.pj-rep small, .pj-rep span { color: #c3cfc8; }
+.pj-icon { display: grid; place-items: center; color: #2f6b4f; }
+.pj-path { margin-top: 12px; padding: 14px 16px; border: 1px solid rgba(27, 33, 30, 0.14); border-radius: 14px; }
+.pj-path.active { border-color: #2f6b4f; box-shadow: inset 3px 0 0 #2f6b4f; }
+.pj-path header { display: flex; align-items: center; gap: 12px; }
+.pj-path header h3 { margin: 0; text-transform: none; letter-spacing: 0; font-size: 1.1rem; color: inherit; }
+.pj-path > p { margin: 8px 0 12px; }
+.pj-path > button { min-height: 44px; }
+.pj-steps { display: flex; gap: 4px; margin-left: auto; }
+.pj-steps i { width: 16px; height: 6px; border-radius: 3px; background: rgba(27, 33, 30, 0.16); }
+.pj-steps i.on { background: #b8793e; }
+.pj-stage { display: grid; gap: 8px; }
+.pj-option { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-variant-numeric: tabular-nums; }
+.pj-track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgba(27, 33, 30, 0.12); overflow: hidden; }
+.pj-track i { display: block; height: 100%; background: #2f6b4f; transition: width 300ms ease-out; }
+.pj-or { justify-self: center; color: #55615a; font-size: 0.875rem; }
+.pj-reward { margin: 6px 0 0; color: #7a4c20; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .pj-track i { transition: none; } }

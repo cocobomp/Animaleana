@@ -212,7 +212,7 @@ function renderItem(ui, id) {
       own ? h('span', { class: 'chip tk-own' }, ownedText(p, own))
         : h('span', { class: 'chip' }, atHomeCount(p, id) > 0 ? t('gearAtHome') : t('tk_ownedNone'))),
     h('p', { class: 'tk-desc' }, t(`tk_d_${id}`)),
-    def.reward && !own ? h('p', { class: 'note tk-reward' }, t('tk_rewardOnly')) : null,
+    def.reward && !own ? h('p', { class: 'note tk-reward' }, t(def.reward === 'project' ? 'tk_rewardProject' : 'tk_rewardOnly')) : null,
     h('p', { class: 'tk-fx' }, h('b', {}, `🎮 ${t('tk_effect')} : `), t(`geard_${id}`)),
     def.minObedience ? h('p', { class: 'note' }, `🎓 ${t('tk_reqObedience', { n: def.minObedience })}`) : null,
   ];

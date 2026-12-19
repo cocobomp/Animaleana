@@ -31,7 +31,7 @@ export function keysCardGroups() {
     { id: 'walk', icon: '🚶', title: t('kc_walk'), rows: [row(MOVE_CODES, t('kc_walkKeys')), row(ARROW_CODES, t('kc_walkArrows')), mouse(t('kc_walkClick'))] },
     { id: 'run', icon: '🏃', title: t('kc_run'), rows: [row(['ShiftLeft'], t('kc_runHold'))] },
     { id: 'act', icon: '🤲', title: t('kc_act'), rows: [row(['KeyE'], t('kc_actE')), mouse(t('kc_actClick'))] },
-    { id: 'look', icon: '👀', title: t('kc_look'), rows: [mouse(t('kc_lookDrag')), row(['KeyC'], t('kc_lookCam')), row(['Numpad4', 'Numpad6', 'Numpad8', 'Numpad2'], t('kc_lookPad'))] },
+    { id: 'look', icon: '👀', title: t('kc_look'), rows: [mouse(t('kc_lookDrag')), row(['KeyC'], t('kc_lookCam')), row(['Numpad4', 'Numpad6', 'Numpad8', 'Numpad2'], t('kc_lookPad')), row(['KeyF'], t('ph_title'))] },
     { id: 'ride', icon: '🏇', title: t('kc_ride'), rows: [
       row(MOVE_CODES, t('kc_rideSteer')), row(['Digit1', 'Digit2', 'Digit3'], t('kc_rideGaits')), row(['Digit0'], t('kc_rideHalt')),
       row(['ShiftLeft'], t('kc_rideGallop')), row(['Space'], t('kc_rideSpace')), row(['KeyE'], t('kc_rideOff'))] },

@@ -3,13 +3,20 @@
 // le cavalier en suspension). Mis à jour après les activités (Game.frame).
 
 import * as THREE from 'three';
-import { t } from '../i18n.js';
+import { getLang, t } from '../i18n.js';
+import { crossTargets, finishCross, MEDALS, splitGap } from '../sim/crossCourse.js';
 import { addStat } from '../sim/profile.js';
-import { LOG, logSpots, logView, jumpAhead, jumpNow, logRefusal, crossJump, crossTick, fmtCross } from '../sim/freeJumps.js';
+import { LOG, logSpots, logView, jumpAhead, jumpNow, logRefusal, crossJump, crossTick } from '../sim/freeJumps.js';
+import { CrossHud } from '../ui/crossHud.js';
 import { poseJump, resetPose } from './Activities.js';
 
 const BARK = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.95 });
 const WOOD = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.8 });
+const GREAT = 0.7; // (qualité de l'appel : au-dessus, il est juste)
+const KEEP = { good: 1, ok: 0.88, auto: 0.72 }; // (part de l'élan gardée à la réception)
+const SWEET_SPOT = 1.8; // (m avant le tronc : l'appel idéal)
+/** « 1,8 » en français, « 1.8 » en anglais. */
+const meters = (u) => Math.abs(u).toFixed(1).replace('.', getLang() === 'fr' ? ',' : '.');
 const fwd = (h) => new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -79,6 +86,8 @@ export class FreeJumps {
     this.time = 0;
     this.ahead = null; // (le tronc devant, au galop : le bouton « Sauter »)
     this.cross = null; // ⏱️ le cross en cours : { next, t }
+    this.run = null; // (ce cross-ci : { splits, clean })
+    this.hud = game.ui?.root && typeof document !== 'undefined' ? new CrossHud(game.ui.root) : null;
   }
 
   /**
@@ -88,6 +97,7 @@ export class FreeJumps {
   pointNext() {
     const g = this.game;
     const o = this.cross ? this.logs[this.cross.next] : null;
+    if (!this.cross) this.hud?.stop();
     if (o) {
       this.shown = new THREE.Vector3(o.x, 0, o.z);
       g.marker?.show(this.shown, { hideNear: 3 });
@@ -175,7 +185,7 @@ export class FreeJumps {
       if (!this.cross) {
         g.ui.toast(t('cross_timeout'), 5000);
         this.pointNext();
-      }
+      } else this.hud?.tick(this.cross.t, this.cross.next, this.logs.length);
     }
     this.ahead = null;
     // (descendu, une activité, un voyage, un autre lieu : le cross et sa flèche s'arrêtent ; toucher le sol pour y
@@ -215,7 +225,7 @@ export class FreeJumps {
       if (r) {
         // (pas encore habitué à sauter : il pile devant le tronc)
         if (r.what !== 'step' && logRefusal(pl.mount.data.skills?.jump ?? 10, r.timing)) this.refuse(o, view.o.heading);
-        else this.start(o, view.o.heading, r);
+        else this.start(o, view.o.heading, { ...r, u: view.u });
         return;
       }
     }
@@ -227,6 +237,8 @@ export class FreeJumps {
     const pl = g.player;
     const e = pl.mount;
     pl.speed = 0;
+    pl.accel = 0;
+    if (this.run) this.run.clean = false;
     pl.root.position.addScaledVector(fwd(heading), -2.4);
     pl.root.position.y = g.world.heightAt(pl.root.position.x, pl.root.position.z);
     e.position.copy(pl.root.position);
@@ -245,7 +257,7 @@ export class FreeJumps {
     this.ahead = null;
     pl.spookIn = Math.max(pl.spookIn ?? 0, 6); // (pas d'écart en plein saut)
     this.jump = {
-      o, t: 0, dur, timing: r.timing, auto: r.what === 'auto', step,
+      o, t: 0, dur, u: r.u, timing: r.timing, auto: r.what === 'auto', step,
       from: pl.root.position.clone(), heading, h0: pl.heading,
       dist: step ? Math.max(1.6, speed * dur) : Math.max(3.6, speed * dur),
       height: step ? o.height * 0.8 : o.height * 1.1 + 0.3 * (0.6 + 0.4 * r.timing), speed,
@@ -279,30 +291,42 @@ export class FreeJumps {
     resetPose(e);
     pl.avatar.root.rotation.x = 0;
     pl.jumpPose = 0;
-    pl.onStep?.(true, true); // (les sabots retombent)
+    g.rideFeel?.landed(); // (les sabots frappent, la poussière vole)
     for (const o of this.logs) o.prev = null;
     if (j.step) return; // (enjambé au trot : rien à fêter)
-    const crossNews = this.crossLanded(j.o);
     const a = e.data;
-    const great = !j.auto && j.timing > 0.7;
+    const great = !j.auto && j.timing > GREAT;
+    pl.speed *= KEEP[j.auto ? 'auto' : great ? 'good' : 'ok']; // (un appel juste garde l'élan : le chrono s'en ressent)
+    if (j.auto && this.run) this.run.clean = false;
     a.skills.jump = Math.min(100, (a.skills.jump ?? 10) + (great ? 0.4 : 0.2)); // (il s'habitue à sauter)
     addStat(g.profile, 'freeJumps');
+    if (great) addStat(g.profile, 'jumpPerfect'); // (projet d'écurie)
     g.remember?.(a, 'firstLog');
     e.emit(great ? '⭐' : '💨', 1.5);
     if (great) pl.openPraise?.('jump'); // (🤚 « Bravo ! » quelques secondes : src/sim/praise.js)
-    const p = { name: a.name, g: a.sex };
-    if (crossNews) g.ui.toast(crossNews, 5000); // (le cross dit déjà « hop »)
+    this.sayTakeoff(j, great);
+    const news = this.crossLanded(j);
+    if (news) g.ui.toast(news, 5000);
     else if (!g.profile.freeJumpHint) {
       g.profile.freeJumpHint = true;
-      g.ui.toast(t('fj_first', p), 6000);
-    } else g.ui.toast(t(great ? 'fj_great' : j.auto ? 'fj_auto' : 'fj_ok', p), 2500);
+      g.ui.toast(t('fj_first', { name: a.name, g: a.sex }), 6000);
+    }
   }
 
-  /** ⏱️ Un tronc sauté pendant (ou au début d'un) cross : le texte à dire, ou null. */
-  crossLanded(o) {
+  /** La qualité de l'appel, en une ligne : juste, un peu loin, un peu près, ou laissé au cheval. */
+  sayTakeoff(j, great) {
+    if (j.auto) this.hud?.say(t('cx_auto'), { ms: 2600 });
+    else {
+      const key = great ? 'cx_good' : -j.u > SWEET_SPOT ? 'cx_early' : 'cx_late';
+      this.hud?.say(t(key, { m: meters(j.u) }), { tone: great ? 'good' : '' });
+    }
+  }
+
+  /** ⏱️ Un tronc sauté pendant (ou au début d'un) cross : le texte à dire en message, ou null. */
+  crossLanded(j) {
     const g = this.game;
     const n = this.logs.length;
-    const i = this.logs.indexOf(o);
+    const i = this.logs.indexOf(j.o);
     const r = crossJump(this.cross, i, n);
     if (!r.what) {
       // (pas de cross en cours, et pas le n° 1 : comment le lancer, une fois)
@@ -315,17 +339,38 @@ export class FreeJumps {
     const was = this.cross;
     this.cross = r.cross;
     this.pointNext();
-    if (r.what === 'start') return t('cross_start', { n });
-    if (r.what === 'next') return t('cross_next', { i: this.cross.next, n, time: fmtCross(this.cross.t) });
+    if (r.what === 'start') {
+      this.run = { splits: [0], clean: !j.auto };
+      this.hud?.start(crossTargets(g.player.mount.scale));
+      // (comment ça marche : tant qu'on n'en a pas fini un)
+      return g.profile.stats.crossDone ? null : t('cross_start', { n });
+    }
     if (r.what === 'wrong') return t('cross_wrong', { i: was.next + 1 });
-    // fini : le temps, et le record
+    const time = r.what === 'done' ? r.time : this.cross.t;
+    this.hud?.split(splitGap(g.profile.cross, this.run.splits.length, time));
+    this.run.splits.push(time);
+    if (r.what === 'done') this.crossFinished(time);
+    return null;
+  }
+
+  /** L'arrivée : le temps, la médaille de ce cheval, le record et le sans-faute. */
+  crossFinished(time) {
+    const g = this.game;
+    const { data, scale } = g.player.mount;
+    const { splits, clean } = this.run;
+    this.run = null;
+    const { medal, record, gap } = finishCross(g.profile, { time, splits, scale, horse: { id: data.id, name: data.name } });
     const s = g.profile.stats;
-    const best = s.crossBest ?? null;
-    const record = best === null || r.time < best;
-    if (record) s.crossBest = Math.round(r.time);
+    s.crossBest = Math.min(s.crossBest ?? Infinity, Math.round(time));
     addStat(g.profile, 'crossDone');
-    g.remember?.(g.player.mount?.data, 'firstCross');
-    return t(record ? 'cross_record' : 'cross_done', { time: fmtCross(r.time), best: fmtCross(best ?? r.time) });
+    if (clean) addStat(g.profile, 'crossClean');
+    if (medal === 'silver' || medal === 'gold') addStat(g.profile, 'crossSilver');
+    if (medal === 'gold') addStat(g.profile, 'crossGold');
+    g.remember?.(data, 'firstCross');
+    const next = MEDALS[MEDALS.indexOf(medal) + 1];
+    const missing = next ? { medal: next, seconds: time - crossTargets(scale)[next] } : null;
+    this.hud?.finish({ time, medal, gap, record, clean, missing });
+    g.audio?.ui?.('ok');
   }
 
   /** On descend, on change de lieu… : le cheval se remet droit (et le cross s'arrête). */

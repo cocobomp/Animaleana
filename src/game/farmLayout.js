@@ -11,9 +11,8 @@ import { enclosure, fenceColliders } from './nav.js';
 import * as B from './models/buildings.js';
 import { facadeMaterial } from './models/facade.js';
 import { MeshBatch } from './models/shapes.js';
-import { t } from '../i18n.js';
 import { coreAt } from './coreLayout.js'; // installations déplaçables (vue d'ensemble)
-import { tackRoomPos, petHousePos, PETHOUSE_SIZE } from '../sim/facilities.js';
+import { tackRoomPos, petHousePos } from '../sim/facilities.js';
 import { buildHutchToys } from './showground.js'; // jouets des lapins (activités)
 
 const GATE = 4;
@@ -178,22 +177,11 @@ export function rebuildCores(world) {
 export function buildFarm(world, group, isHome = false) {
   buildCores(world, group);
 
-  // Animalerie (à la maison) : on y choisit et on y achète son animal.
+  // Animalerie (à la maison) : on y choisit et on y achète son animal. Elle, la sellerie et la maison des animaux
+  // (on y range chiens, chats et lapins pour la nuit) sont des bâtiments où l'on entre : src/game/Interiors.js.
+  // Leurs portes restent ici, à leur place.
   if (isHome) {
-    const shop = B.refuge(t('bld_petshop'), true);
-    shop.group.position.set(18, world.heightAt(18, -20), -20);
-    shop.group.rotation.y = -Math.PI / 2;
-    group.add(shop.group);
-    world.colliders.push({ x: 18, z: -20, hw: 3.8, hd: 4.8, kind: 'petshop' });
     world.interactables.push({ kind: 'petshop', x: 18 - 4.9, z: -20 });
-
-    // (La sellerie, à côté de l'écurie, est un bâtiment où l'on entre : voir src/game/Interiors.js.)
-
-    // Maison des animaux : on y range chiens, chats et lapins pour la nuit.
-    const ph = B.petHouse(t('bld_pethouse'));
-    ph.group.position.set(PETHOUSE.x, world.heightAt(PETHOUSE.x, PETHOUSE.z), PETHOUSE.z);
-    group.add(ph.group);
-    world.colliders.push({ x: PETHOUSE.x, z: PETHOUSE.z, ...PETHOUSE_SIZE, kind: 'pethouse' });
     world.interactables.push({ kind: 'pethouse', ...PETHOUSE.door });
     world.petHouse = PETHOUSE;
     world.clearZones.push({ x: TACKROOM.x, z: TACKROOM.z, r: 6 }, { x: PETHOUSE.x, z: PETHOUSE.z, r: 5.5 });

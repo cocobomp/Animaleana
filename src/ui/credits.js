@@ -250,6 +250,23 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
   },
   {
+    id: 'interiors', file: 'interieurs.glb',
+    what: { fr: 'Meubles de la maison, de l\'animalerie, du refuge, de la clinique et de la maison des animaux', en: 'Furniture of the house, pet shop, shelter, clinic and pet house' },
+    title: 'Steel Frame Shelves 01 (James Ray Cock), Wooden Display Shelves 01 (James Ray Cock), Cash Register 01 (Joe Seabuhr), Cardboard Box 01 (Rahul Chaudhary), Wicker Basket 02 (Kuutti Siitonen), Potted Plant 04 (James Ray Cock), Plastic Crate 02 (Fabi_G), Metal Office Desk (Ulan Cabanilla), Medical Box (Ulan Cabanilla), Painted Wooden Bench (Kirill Sannikov), School Chair 01 (Ethan Place), Wooden Crate 02 (James Ray Cock, Jurita Burger), Wooden Bucket 01 (James Ray Cock), Painted Wooden Cabinet (Kirill Sannikov), Throw Pillows 01 (Serhii Khromov), Painted Wooden Shelves (Kirill Sannikov), Wooden Bowl 02 (Kuutti Siitonen), Sofa 01 (Kirill Sannikov), Arm Chair 01 (Kirill Sannikov), Coffee Table Round 01 (Ulan Cabanilla), Painted Wooden Chair 02 (Kirill Sannikov), Painted Wooden Table (Kirill Sannikov), Wooden Bookshelf Worn (Ulan Cabanilla), Classic Nightstand 01 (Kirill Sannikov), Painted Wooden Cabinet 02 (Kirill Sannikov), Wooden Broom (Balen), Wooden Lantern 01 (James Ray Cock)',
+    author: 'Poly Haven', url: 'https://polyhaven.com/models', license: CC0,
+    changes: {
+      fr: 'Ombres des creux ajoutées à la couleur, textures réduites en WebP, maillages simplifiés et compressés, réunis dans un fichier ; mis à leur taille réelle.',
+      en: 'Crevice shading baked into the colour, textures downsized to WebP, meshes simplified and compressed, packed in one file; set to real-world size.',
+    },
+  },
+  {
+    id: 'interiorFloors', file: 'textures/int-*.webp',
+    what: { fr: 'Sols et lambris des bâtiments où l\'on entre', en: 'Floors and wainscoting of the buildings you can enter' },
+    title: 'Wood Floor 051, Wood Floor 043, Tiles 107, Tiles 040, Painted Wood 007 C',
+    author: 'ambientCG (Lennart Demes)', url: 'https://ambientcg.com', license: CC0,
+    changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
+  },
+  {
     id: 'naturekit', file: 'nature.glb',
     what: { fr: 'Fleurs, fougères et rochers de la ferme', en: 'Farm flowers, ferns and rocks' },
     title: 'Stylized Nature MegaKit', author: 'Quaternius', url: 'https://quaternius.com/packs/stylizednaturemegakit.html', license: CC0,

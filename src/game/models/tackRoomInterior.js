@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { mat as kitMat, add, WallKit, gableRoof, gables, plankTexture, texturedMat, plateTexture } from './interiorKit.js';
 import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
+import { surfaceMaterial } from './furnitureKit.js';
 import { facadeMaterial } from './facade.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tackModel, padModel, saddleModel, bakeMeshes, withLite } from './tackModels.js';
@@ -142,7 +143,8 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
 
   // Sol en planches.
   add(g, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), mat(0x8a8178), [0, 0.05, 0], null, false);
-  const floor = add(g, new THREE.BoxGeometry(W - 0.2, 0.02, D - 0.2), texturedMat(plankTexture('#a87a4c', false, 'tackFloor'), 3, 2.5), [0, 0.11, 0], null, false);
+  // (vieux plancher photographié : furnitureKit.js ; couleur unie tant qu'il n'est pas chargé)
+  const floor = add(g, new THREE.BoxGeometry(W - 0.2, 0.02, D - 0.2), surfaceMaterial('planches', W / 1.6, D / 1.6, { tint: 0xe6c8a8 }), [0, 0.11, 0], null, false);
   floor.receiveShadow = true;
 
   // Murs : planches foncées dehors, doublage en bois clair dedans.

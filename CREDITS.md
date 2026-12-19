@@ -237,6 +237,46 @@ pluie, la chouette et le tonnerre sont de vrais enregistrements de [BigSoundBank
 coupés, nettoyés et allégés par `tools/sons/build.py`, qui liste le numéro BigSoundBank de chaque son, et rangés
 dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) sont fabriqués par le code.
 
+
+## Meubles des intérieurs
+
+Les meubles de la maison et des bâtiments des animaux (animalerie, refuge, clinique, maison des animaux) sont des
+modèles de [Poly Haven](https://polyhaven.com), sous licence [CC0 1.0](https://polyhaven.com/license) (domaine public,
+aucune attribution exigée : merci à leurs auteurs). Ils sont réunis et allégés dans `public/models/interieurs.glb` par
+`tools/interieurs/pack.mjs` (occlusion dans la couleur, WebP 256 à 512 px, maillages simplifiés et compressés) ; le
+détail est dans `public/models/LICENSES/polyhaven-meubles-interieurs.txt`. Chargés seulement quand on approche d'une
+porte (`src/game/models/furnitureKit.js`) ; en attendant, ou s'ils manquent, des formes simples les remplacent.
+
+| Modèle | Auteurs | Dans le jeu |
+| --- | --- | --- |
+| [*Steel Frame Shelves 01*](https://polyhaven.com/a/steel_frame_shelves_01) | James Ray Cock | rayons de l'animalerie et de la clinique |
+| [*Wooden Display Shelves 01*](https://polyhaven.com/a/wooden_display_shelves_01) | James Ray Cock | présentoirs de l'animalerie |
+| [*Cash Register 01*](https://polyhaven.com/a/CashRegister_01) | Joe Seabuhr | caisses de l'animalerie et de la clinique |
+| [*Cardboard Box 01*](https://polyhaven.com/a/cardboard_box_01) | Rahul Chaudhary | cartons |
+| [*Wicker Basket 02*](https://polyhaven.com/a/wicker_basket_02) | Kuutti Siitonen | paniers des chiens et des chats |
+| [*Potted Plant 04*](https://polyhaven.com/a/potted_plant_04) | James Ray Cock | plantes vertes |
+| [*Plastic Crate 02*](https://polyhaven.com/a/plastic_crate_02) | Fabi_G | caisse de la clinique |
+| [*Metal Office Desk*](https://polyhaven.com/a/metal_office_desk) | Ulan Cabanilla | bureaux du refuge et de la clinique |
+| [*Medical Box*](https://polyhaven.com/a/medical_box) | Ulan Cabanilla | trousses de soins |
+| [*Painted Wooden Bench*](https://polyhaven.com/a/painted_wooden_bench) | Kirill Sannikov | bancs d'attente |
+| [*School Chair 01*](https://polyhaven.com/a/SchoolChair_01) | Ethan Place | chaises |
+| [*Wooden Crate 02*](https://polyhaven.com/a/wooden_crate_02) | James Ray Cock, Jurita Burger | caisse en bois du refuge |
+| [*Wooden Bucket 01*](https://polyhaven.com/a/wooden_bucket_01) | James Ray Cock | seau de la maison des animaux |
+| [*Painted Wooden Cabinet*](https://polyhaven.com/a/painted_wooden_cabinet) | Kirill Sannikov | buffets |
+| [*Throw Pillows 01*](https://polyhaven.com/a/throw_pillows_01) | Serhii Khromov | coussins |
+| [*Painted Wooden Shelves*](https://polyhaven.com/a/painted_wooden_shelves) | Kirill Sannikov | étagère de la maison des animaux |
+| [*Wooden Bowl 02*](https://polyhaven.com/a/wooden_bowl_02) | Kuutti Siitonen | gamelles |
+| [*Sofa 01*](https://polyhaven.com/a/Sofa_01) | Kirill Sannikov | canapé de la maison |
+| [*Arm Chair 01*](https://polyhaven.com/a/ArmChair_01) | Kirill Sannikov | fauteuil de la maison |
+| [*Coffee Table Round 01*](https://polyhaven.com/a/coffee_table_round_01) | Ulan Cabanilla | table basse |
+| [*Painted Wooden Chair 02*](https://polyhaven.com/a/painted_wooden_chair_02) | Kirill Sannikov | chaises de la cuisine |
+| [*Painted Wooden Table*](https://polyhaven.com/a/painted_wooden_table) | Kirill Sannikov | table de la cuisine |
+| [*Wooden Bookshelf Worn*](https://polyhaven.com/a/wooden_bookshelf_worn) | Ulan Cabanilla | bibliothèque |
+| [*Classic Nightstand 01*](https://polyhaven.com/a/ClassicNightstand_01) | Kirill Sannikov | table de chevet |
+| [*Painted Wooden Cabinet 02*](https://polyhaven.com/a/painted_wooden_cabinet_02) | Kirill Sannikov | armoire de la chambre |
+| [*Wooden Broom*](https://polyhaven.com/a/wooden_broom) | Balen | balai |
+| [*Wooden Lantern 01*](https://polyhaven.com/a/wooden_lantern_01) | James Ray Cock | lanterne du refuge |
+
 ## Textures
 
 | Texture | Auteur | Licence | Fichiers dans `public/textures/` |
@@ -246,6 +286,7 @@ dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) son
 | Sol de la ferme : herbe *Grass 004*, chemin *Ground 079 S*, gravier *Gravel 022*, neige *Snow 006*, feuilles mortes *Scattered Leaves 009* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `ground-*.webp` |
 | Murs et toits des bâtiments (et de la grange et du silo au fond des scènes de soin dehors) : enduit *Plaster 003*, tuiles *Roofing Tiles 014 A*, ardoises *Roofing Tiles 013 A*, bardage *Wood Siding 008*, planches *Planks 037 A*, moellons *Bricks 089*, pavés *Paving Stones 070* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `bld-*.webp` |
 | Lumière de l'aperçu de l'avatar : photo HDR du ciel *Belfast Farmhouse* | [Poly Haven](https://polyhaven.com/a/belfast_farmhouse) (Dimitrios Savva, photo ; Jarod Guest, traitement) | [CC0 1.0](https://polyhaven.com/license) | `ciel-ferme.hdr` |
+| Sols et lambris des bâtiments où l'on entre : parquet *Wood Floor 051*, vieux plancher *Wood Floor 043*, carrelage *Tiles 107*, dalles *Tiles 040*, lambris *Painted Wood 007 C* | [ambientCG](https://ambientcg.com) (Lennart Demes) | [CC0 1.0](https://docs.ambientcg.com/license/) | `int-*.webp` |
 
 Version 1K JPG, dont seules la couleur et la normale (convention OpenGL) sont gardées, réduites à 512 px et
 converties en WebP (ImageMagick et `cwebp`). Chargées par `src/game/textureAssets.js` ; si elles manquent, l'herbe

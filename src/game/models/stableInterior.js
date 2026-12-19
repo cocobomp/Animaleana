@@ -12,7 +12,8 @@
 //   z = 5   └────┴────┴ ⇧⇧⇧ ┴────┴────┘
 
 import * as THREE from 'three';
-import { mat, add, WallKit, gableRoof, gables, plankTexture, tileTexture, texturedMat, plateTexture, bale } from './interiorKit.js';
+import { mat, add, WallKit, gableRoof, gables, plankTexture, texturedMat, plateTexture, bale } from './interiorKit.js';
+import { surfaceMaterial } from './furnitureKit.js';
 import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
 import { facadeMaterial } from './facade.js';
 
@@ -74,8 +75,9 @@ export function stableModel(label, ext = 0) {
   // Sol : dalles dans l'allée, terre battue ailleurs.
   const floor = add(g, new THREE.BoxGeometry(W, 0.06, D), mat(0x7d6a52, 1), [0, 0.03, 0], null, false);
   floor.receiveShadow = true;
-  add(g, new THREE.BoxGeometry(W - 0.2, 0.02, AISLE * 2), texturedMat(tileTexture('#9c958a', '#8e877c', 4), W / 2, 1.4), [0, 0.07, 0], null, false);
-  add(g, new THREE.BoxGeometry(3.2, 0.02, 5 - AISLE), texturedMat(tileTexture('#9c958a', '#8e877c', 4), 1.6, 1.8), [0, 0.07, (5 + AISLE) / 2], null, false);
+  // (dalles photographiées : furnitureKit.js ; couleur unie tant qu'elles ne sont pas chargées)
+  add(g, new THREE.BoxGeometry(W - 0.2, 0.02, AISLE * 2), surfaceMaterial('dalles', W / 1.3, 2.2, { tint: 0xb4aca0 }), [0, 0.07, 0], null, false);
+  add(g, new THREE.BoxGeometry(3.2, 0.02, 5 - AISLE), surfaceMaterial('dalles', 2.5, 2.8, { tint: 0xb4aca0 }), [0, 0.07, (5 + AISLE) / 2], null, false);
 
   // Murs extérieurs (bois foncé) et cloisons des box (bois clair).
   // Bardage brun-rouge et toit de tuiles (photos : facade.js), sinon les planches peintes.

@@ -1,0 +1,164 @@
+// Coquille d'un petit bâtiment où l'on entre (animalerie, refuge, vétérinaire, maison des animaux) : façade comme les
+// anciens bâtiments fermés (enduit, soubassement en pierre, fenêtres, porte, enseigne, toit à deux pans), murs coupés
+// à hauteur d'appui (le haut et le toit disparaissent quand on est dedans), doublage intérieur (lambris en bas,
+// peinture au-dessus), sols photographiés et cloisons. Repère local : la porte d'entrée regarde vers +Z.
+
+import * as THREE from 'three';
+
+import { signTexture } from '../textures.js';
+import { doorCanopy, facadeKit, roofTrim, windowUnit } from './exteriorKit.js';
+import { surfaceMaterial } from './furnitureKit.js';
+import { add, gableRoof, gables, mat, WallKit } from './interiorKit.js';
+import { bakeMeshes } from './tackModels.js';
+
+const CUT = 1.3;
+const LAMBRIS_H = 0.95;
+const LINING = 0.03;
+const DOOR_H = 2.2;
+
+/**
+ * Doublage d'un mur, vu de dedans : lambris en bas, peinture jusqu'à la coupe (au-dessus, on ne le voit jamais : de
+ * dehors, le mur le cache ; dedans, le haut des murs est caché). Dans s.inner, dessiné seulement près du bâtiment.
+ * s : { inner, thick (épaisseur du mur), lambris, paint, rail } ; inward : +1 / -1, côté du mur où l'on pose.
+ */
+export function wallLining(s, axis, fixed, a, b, inward, gaps = []) {
+  const runs = [];
+  let cur = a;
+  for (const [c, w] of [...gaps].sort((g1, g2) => g1[0] - g2[0])) {
+    runs.push([cur, c - w / 2]);
+    cur = c + w / 2;
+  }
+  runs.push([cur, b]);
+  const at = fixed + inward * (s.thick / 2 + LINING / 2 + 0.002);
+  for (const [r0, r1] of runs) {
+    const len = r1 - r0;
+    if (len < 0.05) continue;
+    const mid = (r0 + r1) / 2;
+    const box = (hh, y, m, parent) => {
+      const geo = axis === 'x' ? new THREE.BoxGeometry(len, hh, LINING) : new THREE.BoxGeometry(LINING, hh, len);
+      add(parent, geo, m, axis === 'x' ? [mid, y, at] : [at, y, mid], null, false);
+    };
+    box(LAMBRIS_H, LAMBRIS_H / 2 + 0.12, s.lambris, s.inner);
+    box(CUT - LAMBRIS_H - 0.12, (CUT + LAMBRIS_H + 0.12) / 2, s.paint, s.inner);
+    // (cimaise : la baguette en bois qui coiffe le lambris)
+    const rail = axis === 'x' ? new THREE.BoxGeometry(len, 0.05, 0.04) : new THREE.BoxGeometry(0.04, 0.05, len);
+    add(s.inner, rail, s.rail, axis === 'x' ? [mid, LAMBRIS_H + 0.12, at + inward * 0.015] : [at + inward * 0.015, LAMBRIS_H + 0.12, mid], null, false);
+  }
+}
+
+/** Façade : soubassement, chaînages d'angle, porte qui pivote, avant-toit, lanterne, enseigne et fenêtres. */
+function facade(s, o) {
+  const { w, d, h, K } = s;
+  for (const [sw, sd, x, z] of [[w + 0.24, 0.24, 0, -d / 2], [0.24, d, -w / 2, 0], [0.24, d, w / 2, 0],
+    [w / 2 - o.doorW / 2 - 0.1, 0.24, -(w / 4 + o.doorW / 4 + 0.05), d / 2], [w / 2 - o.doorW / 2 - 0.1, 0.24, w / 4 + o.doorW / 4 + 0.05, d / 2]]) {
+    add(s.lower, new THREE.BoxGeometry(sw, 0.5, sd), K.stone, [x, 0.25, z]);
+  }
+  for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) {
+    add(s.lower, new THREE.BoxGeometry(0.3, CUT - 0.5, 0.3), K.trim, [x, 0.5 + (CUT - 0.5) / 2, z]);
+    add(s.upper, new THREE.BoxGeometry(0.3, h - CUT, 0.3), K.trim, [x, CUT + (h - CUT) / 2, z]);
+  }
+  // Porte (pivote vers l'intérieur), seuil, encadrement.
+  const hinge = new THREE.Group();
+  hinge.position.set(-o.doorW / 2, 0, d / 2);
+  s.group.add(hinge);
+  add(hinge, new THREE.BoxGeometry(o.doorW - 0.04, DOOR_H - 0.06, 0.07), K.door, [o.doorW / 2, DOOR_H / 2 + 0.06, 0]);
+  for (const y of [0.55, 1.7]) add(hinge, new THREE.BoxGeometry(o.doorW - 0.2, 0.07, 0.03), K.iron, [o.doorW / 2, y, 0.05], null, false);
+  add(hinge, new THREE.SphereGeometry(0.045, 8, 6), K.iron, [o.doorW - 0.18, 1.1, 0.07], null, false);
+  bakeMeshes(hinge);
+  add(s.group, new THREE.BoxGeometry(o.doorW + 0.8, 0.14, 0.9), K.sill, [0, 0.07, d / 2 + 0.45]);
+  for (const sx of [-1, 1]) {
+    add(s.lower, new THREE.BoxGeometry(0.12, CUT, 0.26), K.trim, [sx * (o.doorW / 2 + 0.06), CUT / 2, d / 2]);
+    add(s.upper, new THREE.BoxGeometry(0.12, DOOR_H - CUT, 0.26), K.trim, [sx * (o.doorW / 2 + 0.06), (DOOR_H + CUT) / 2, d / 2]);
+  }
+  add(s.upper, new THREE.BoxGeometry(o.doorW + 0.36, 0.12, 0.26), K.trim, [0, DOOR_H + 0.06, d / 2]);
+  doorCanopy(s.upper, K, { at: [0, DOOR_H + 0.3, d / 2 + 0.05], w: o.doorW + 0.9 });
+  s.lampMat = mat(0xfff0c8, 0.3, { emissive: 0xffc66b, emissiveIntensity: 0 });
+  add(s.upper, new THREE.BoxGeometry(0.16, 0.22, 0.16), s.lampMat, [o.doorW / 2 + 0.45, 2.0, d / 2 + 0.2], null, false);
+  add(s.upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [o.doorW / 2 + 0.45, 2.13, d / 2 + 0.2], null, false);
+  const [text, bg, emoji] = o.sign;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(text, bg, '#fff8e8', emoji), roughness: 0.7 }));
+  sign.position.set(0, h - 0.42, d / 2 + 0.13);
+  s.upper.add(sign);
+  for (const [x, z, alongX] of o.windows) {
+    const dir = alongX ? Math.sign(z) : Math.sign(x);
+    windowUnit(s.upper, K, { at: alongX ? [x, 1.95, z + dir * 0.11] : [x + dir * 0.11, 1.95, z], dir, alongX, w: 0.9, h: 0.95, shutters: !!o.shutters, flowers: alongX && z > 0 });
+  }
+  return hinge;
+}
+
+/** Toit à deux pans, pignons, rives et cheminée éventuelle (dans le haut, caché dedans). */
+function roof(s, o) {
+  const r = new THREE.Group();
+  r.add(gableRoof(s.w, s.d, o.roofH, s.K.roof, 0.5));
+  r.add(gables(s.w, s.d, o.roofH, s.K.wall));
+  roofTrim(r, s.K, { w: s.w, d: s.d, h: o.roofH, overhang: 0.5 });
+  if (o.chimney) {
+    const [cx, cz] = o.chimney;
+    add(r, new THREE.BoxGeometry(0.75, o.roofH + 0.4, 0.75), s.K.stone, [cx, (o.roofH + 0.4) / 2 + 0.4, cz]);
+    add(r, new THREE.BoxGeometry(0.9, 0.1, 0.9), s.K.sill, [cx, o.roofH + 0.85, cz]);
+  }
+  r.position.y = s.h;
+  s.upper.add(r);
+}
+
+/**
+ * Construit la coquille. o : { w, d, h, wall, roof, roofKind, roofH, shutters, door, chimney, doorW,
+ * sign: [texte, fond, emoji], windows: [[x, z, alongX]], floors: [{ name, x0, x1, z0, z1, tile, tint }],
+ * paint, partitions: [{ axis, fixed, a, b, gaps: [[centre, largeur]] }] }.
+ * Renvoie { group, lower, upper, detail, rects, doorHinge, lampMat } ; detail reçoit le mobilier (caché de loin).
+ */
+export function roomShell(o) {
+  const g = new THREE.Group();
+  const lower = new THREE.Group();
+  const upper = new THREE.Group();
+  const detail = new THREE.Group();
+  const inner = new THREE.Group(); // doublage et sols : seulement près du bâtiment (de loin, les murs les cachent)
+  detail.add(inner);
+  g.add(lower, upper, detail);
+  const K = facadeKit({ wall: o.wall, shutter: o.shutters ?? 0x4f8796, door: o.door, roof: o.roof, roofKind: o.roofKind });
+  const s = {
+    group: g, lower, upper, inner, w: o.w, d: o.d, h: o.h, K, thick: 0.2,
+    lambris: surfaceMaterial('lambris', o.w / 2, 0.6, { tint: o.lambrisTint ?? 0xffffff }),
+    paint: mat(o.paint ?? 0xf3ede2, 0.92),
+    rail: mat(0x8a6a48, 0.7),
+  };
+  const kit = new WallKit(lower, upper, { h: o.h, cut: CUT });
+  const W = o.w / 2;
+  const D = o.d / 2;
+  const doorW = o.doorW ?? 1.6;
+  kit.segment('x', -D, -W, W, K.wall);
+  kit.segment('z', -W, -D, D, K.wall);
+  kit.segment('z', W, -D, D, K.wall);
+  kit.withGaps('x', D, -W, W, [[0, doorW, DOOR_H]], K.wall);
+  wallLining(s, 'x', -D, -W + 0.12, W - 0.12, 1);
+  wallLining(s, 'z', -W, -D + 0.12, D - 0.12, 1);
+  wallLining(s, 'z', W, -D + 0.12, D - 0.12, -1);
+  wallLining(s, 'x', D, -W + 0.12, W - 0.12, -1, [[0, doorW + 0.1]]);
+  for (const p of o.partitions ?? []) {
+    kit.withGaps(p.axis, p.fixed, p.a, p.b, p.gaps.map(([c, w]) => [c, w, DOOR_H]), s.paint, { thick: 0.12 });
+    for (const side of [-1, 1]) {
+      wallLining({ ...s, thick: 0.12 }, p.axis, p.fixed, p.a + 0.03, p.b - 0.03, side, p.gaps);
+    }
+  }
+  // Sols : dalle de fondation, puis les sols photographiés de chaque pièce.
+  add(g, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
+  for (const f of o.floors) {
+    const fw = f.x1 - f.x0;
+    const fd = f.z1 - f.z0;
+    const floor = add(inner, new THREE.BoxGeometry(fw, 0.02, fd), surfaceMaterial(f.name, fw / f.tile, fd / f.tile, { tint: f.tint }), [(f.x0 + f.x1) / 2, 0.13, (f.z0 + f.z1) / 2], null, false);
+    floor.receiveShadow = true;
+  }
+  bakeMeshes(inner);
+  const doorHinge = facade(s, { ...o, doorW });
+  roof(s, o);
+  return { group: g, lower, upper, detail, rects: kit.rects, doorHinge, lampMat: s.lampMat, floorY: 0.14 };
+}
+
+/**
+ * Murs, toit et fenêtres fusionnés par matière (une dizaine d'appels de dessin par bâtiment) ; ils s'effacent quand
+ * ils cachent le joueur. À appeler une fois tout ajouté à lower et upper.
+ */
+export function bakeShell(shell) {
+  bakeMeshes(shell.lower, null, { occluder: true });
+  bakeMeshes(shell.upper, null, { occluder: true });
+}

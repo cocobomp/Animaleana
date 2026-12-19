@@ -1,0 +1,58 @@
+Meubles des bâtiments où l'on entre — modèles de Poly Haven (https://polyhaven.com)
+Fichier du jeu : public/models/interieurs.glb (fait par tools/interieurs/pack.mjs, voir tools/interieurs/LISEZMOI.md)
+
+Licence :
+  CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+  https://creativecommons.org/publicdomain/zero/1.0/
+  https://polyhaven.com/license
+
+Tous les assets de Poly Haven sont publiés sous CC0 : ils sont dans le domaine public, utilisables pour tout usage,
+commercial compris, sans attribution obligatoire. Nous remercions néanmoins leurs auteurs.
+
+Modèles (titre, auteurs, page, usage dans le jeu) :
+  - Steel Frame Shelves 01 — James Ray Cock — https://polyhaven.com/a/steel_frame_shelves_01 — rayons de l'animalerie et de la clinique
+  - Wooden Display Shelves 01 — James Ray Cock — https://polyhaven.com/a/wooden_display_shelves_01 — présentoirs de l'animalerie
+  - Cash Register 01 — Joe Seabuhr — https://polyhaven.com/a/CashRegister_01 — caisses de l'animalerie et de la clinique
+  - Cardboard Box 01 — Rahul Chaudhary — https://polyhaven.com/a/cardboard_box_01 — cartons
+  - Wicker Basket 02 — Kuutti Siitonen — https://polyhaven.com/a/wicker_basket_02 — paniers des chiens et des chats
+  - Potted Plant 04 — James Ray Cock — https://polyhaven.com/a/potted_plant_04 — plantes vertes
+  - Plastic Crate 02 — Fabi_G — https://polyhaven.com/a/plastic_crate_02 — caisse de la clinique
+  - Metal Office Desk — Ulan Cabanilla — https://polyhaven.com/a/metal_office_desk — bureaux du refuge et de la clinique
+  - Medical Box — Ulan Cabanilla — https://polyhaven.com/a/medical_box — trousses de soins
+  - Painted Wooden Bench — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_bench — bancs d'attente
+  - School Chair 01 — Ethan Place — https://polyhaven.com/a/SchoolChair_01 — chaises
+  - Wooden Crate 02 — James Ray Cock, Jurita Burger — https://polyhaven.com/a/wooden_crate_02 — caisse en bois du refuge
+  - Wooden Bucket 01 — James Ray Cock — https://polyhaven.com/a/wooden_bucket_01 — seau de la maison des animaux
+  - Painted Wooden Cabinet — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_cabinet — buffets
+  - Throw Pillows 01 — Serhii Khromov — https://polyhaven.com/a/throw_pillows_01 — coussins
+  - Painted Wooden Shelves — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_shelves — étagère de la maison des animaux
+  - Wooden Bowl 02 — Kuutti Siitonen — https://polyhaven.com/a/wooden_bowl_02 — gamelles
+  - Sofa 01 — Kirill Sannikov — https://polyhaven.com/a/Sofa_01 — canapé de la maison
+  - Arm Chair 01 — Kirill Sannikov — https://polyhaven.com/a/ArmChair_01 — fauteuil de la maison
+  - Coffee Table Round 01 — Ulan Cabanilla — https://polyhaven.com/a/coffee_table_round_01 — table basse
+  - Painted Wooden Chair 02 — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_chair_02 — chaises de la cuisine
+  - Painted Wooden Table — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_table — table de la cuisine
+  - Wooden Bookshelf Worn — Ulan Cabanilla — https://polyhaven.com/a/wooden_bookshelf_worn — bibliothèque
+  - Classic Nightstand 01 — Kirill Sannikov — https://polyhaven.com/a/ClassicNightstand_01 — table de chevet
+  - Painted Wooden Cabinet 02 — Kirill Sannikov — https://polyhaven.com/a/painted_wooden_cabinet_02 — armoire de la chambre
+  - Wooden Broom — Balen — https://polyhaven.com/a/wooden_broom — balai
+  - Wooden Lantern 01 — James Ray Cock — https://polyhaven.com/a/wooden_lantern_01 — lanterne du refuge
+
+Modifications faites pour La ferme à Madichelle :
+  - version 1k ; occlusion ambiante multipliée dans la couleur, cartes de relief et de rugosité retirées (rugosité
+    et métal moyens), vitres sans transmission ;
+  - couleurs réduites à 256 ou 512 px en WebP, maillages simplifiés (meshoptimizer), quantifiés et compressés
+    (meshopt), un nœud par meuble ;
+  - dans le jeu : mis à leur taille réelle, parfois étirés (paniers aplatis en lits pour chiens et chats).
+
+Sols et lambris (public/textures/int-*.webp, fait par tools/interieurs/textures.mjs) — ambientCG
+(https://ambientcg.com, Lennart Demes), licence CC0 1.0 (https://docs.ambientcg.com/license/) :
+  - int-parquet.webp : Wood Floor 051 — https://ambientcg.com/view?id=WoodFloor051
+  - int-planches.webp : Wood Floor 043 — https://ambientcg.com/view?id=WoodFloor043
+  - int-carrelage.webp : Tiles 107 — https://ambientcg.com/view?id=Tiles107
+  - int-dalles.webp : Tiles 040 — https://ambientcg.com/view?id=Tiles040
+  - int-lambris.webp : Painted Wood 007 C — https://ambientcg.com/view?id=PaintedWood007C
+  Version 1K JPG : couleur × occlusion ambiante, réduite à 512 px, WebP.
+
+Texte légal complet de la CC0 1.0 :
+https://creativecommons.org/publicdomain/zero/1.0/legalcode

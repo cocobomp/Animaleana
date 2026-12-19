@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { glbJson, withoutTextures, loadRealSheepGltf } from './fixtures/realSheepGltf.js';
 import { MODELS } from '../src/game/assets.js';
-import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY } from '../src/game/models/henReal.js';
+import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY, ROBIN_KEY } from '../src/game/models/henReal.js';
 import { createSmallBird } from '../src/game/models/smallBirdReal.js';
 import { robinize } from '../src/game/models/robinCoat.js';
 import { extraModel } from '../src/game/care/extras.js';
@@ -41,12 +41,13 @@ beforeAll(async () => {
   gltfs.white = await load('hen_white.glb');
   gltfs.rooster = await load('rooster.glb');
   gltfs.sparrow = await load('sparrow.glb');
+  gltfs.robin = await load('robin.glb');
 });
 
 describe('les GLB des oiseaux', () => {
   it('rangés dans MODELS, légers, compressés, crédités', () => {
-    expect(BIRD_MODEL_KEYS).toEqual([HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY]);
-    const max = { 'hen.glb': 160, 'hen_white.glb': 160, 'rooster.glb': 160, 'sparrow.glb': 110 };
+    expect(BIRD_MODEL_KEYS).toEqual([HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY, ROBIN_KEY]);
+    const max = { 'hen.glb': 160, 'hen_white.glb': 160, 'rooster.glb': 160, 'sparrow.glb': 110, 'robin.glb': 180 };
     for (const k of BIRD_MODEL_KEYS) {
       const name = MODELS[k];
       expect(max[name], k).toBeTruthy();
@@ -208,6 +209,33 @@ describe('createSmallBird : le moineau animé par le code', () => {
     b.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(b);
     expect(box.max.z - box.min.z, 'envergure (de côté)').toBeGreaterThan(0.15);
+  });
+});
+
+describe('le vrai rouge-gorge', () => {
+  it('a les os que le code anime, pieds au sol, taille d\'un petit oiseau ; il sautille et picore sans s\'enfoncer', () => {
+    const bones = [];
+    gltfs.robin.scene.traverse((o) => o.isBone && bones.push(o.name));
+    for (const b of ['spine', 'neck', 'head', 'tail', 'armL', 'armR', 'clavL', 'thighL', 'thighR']) expect(bones).toContain(b);
+    const b = createSmallBird({ gltf: gltfs.robin, rand: rng(4) });
+    const box = new THREE.Box3();
+    b.updateMatrixWorld(true);
+    box.setFromObject(b, true);
+    expect(box.min.y).toBeGreaterThan(-0.004);
+    expect(box.max.y).toBeGreaterThan(0.09);
+    expect(box.max.y).toBeLessThan(0.13);
+    for (let k = 0; k < 30 * 20; k++) {
+      b.userData.step(1 / 30);
+      expect(b.children[0].position.y).toBeGreaterThan(-0.01);
+    }
+  });
+
+  it('crédité (auteur, licence CC BY, modifications) dans le jeu, CREDITS.md et LICENSES', () => {
+    const c = MODEL_CREDITS.find((x) => x.file === 'robin.glb');
+    expect(c.author).toContain('SDPM');
+    expect(c.license.name).toBe('CC BY 4.0');
+    expect(fs.readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8')).toContain(c.url);
+    expect(fs.readFileSync(new URL('../public/models/LICENSES/sdpm-robin.txt', import.meta.url), 'utf8')).toContain(c.url);
   });
 });
 

@@ -2,7 +2,8 @@
 // public/models/sparrow.glb, tools/oiseaux/), animé par le code — le GLB n'a pas de clips. Au sol ou perché, il
 // sautille (accroupi, bond, ailes entrouvertes, atterrissage), picore, tourne la tête par à-coups comme les vrais
 // oiseaux, penche la tête, hoche la queue, ouvre les ailes et les secoue ; en vol, ailes déployées qui battent, pattes
-// repliées. Le rouge-gorge est ce moineau repeint (robinCoat.js) en attendant un vrai modèle de rouge-gorge.
+// repliées. Le rouge-gorge est celui de SDPM Esare (CC BY 4.0, public/models/robin.glb), avec les mêmes noms d'os ; ses
+// ailes repliées sont d'une pièce : il les entrouvre à peine. S'il n'est pas chargé : le moineau repeint (robinCoat.js).
 //
 // Repère : regard vers +x, origine au sol sous ses pattes (comme les objets du jour, care/extras.js). Taille réelle
 // (≈ 12 cm de haut) ; l'appelant l'agrandit s'il le faut. createSmallBird() rend null si le GLB n'est pas là :
@@ -11,7 +12,7 @@
 import * as THREE from 'three';
 import { getModel, instantiate, instantiateGltf } from '../assets.js';
 import { makeBirdRig, AXIS } from './birdRig.js';
-import { fixBounds, SPARROW_KEY } from './henReal.js';
+import { fixBounds, ROBIN_KEY, SPARROW_KEY } from './henReal.js';
 import { robinTexture } from './robinCoat.js';
 
 /** Ailes déployées (vol) : rotations des os de l'aile gauche (l'aile droite en miroir). */
@@ -25,6 +26,10 @@ const HOP = { t: 0.26, h: 0.022, len: 0.035 };
 /** Le bond : part du geste où il touche le sol (le reste : l'atterrissage amorti), et de combien le corps s'abaisse (m). */
 const LAND = 0.8;
 const SQUASH = 0.004;
+/** Le rouge-gorge : ses ailes, d'une seule pièce, s'écartent du corps de cette part seulement. */
+const ROBIN_WINGS = 0.3;
+/** Sa texture, peinte sombre, éclaircie pour la lumière du jeu. */
+const ROBIN_BRIGHT = 1.35;
 /** Une becquée : descente et remontée (s). */
 const PECK_T = 0.22;
 
@@ -36,7 +41,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 const bump = (t) => (t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t));
 
 /** Pose du moineau à partir de ses gestes du moment (repos à 0). */
-function pose(rig, p) {
+function pose(rig, p, wingPart = 1) {
   rig.reset();
   // (picorer : tout le corps bascule vers l'avant autour des hanches, les pattes restent droites)
   rig.turn('spine', AXIS.pitch, p.bow);
@@ -48,8 +53,8 @@ function pose(rig, p) {
   rig.turn('head', AXIS.roll, p.tilt);
   rig.turn('tail', AXIS.pitch, p.tail);
   for (const [s, m] of [['L', 1], ['R', -1]]) {
-    const w = p.wings;
-    rig.turn(`arm${s}`, AXIS.roll, m * (SPREAD.arm * w + p.flap));
+    const w = p.wings * wingPart;
+    rig.turn(`arm${s}`, AXIS.roll, m * (SPREAD.arm * w + p.flap * wingPart));
     rig.turn(`forearm${s}`, AXIS.pitch, SPREAD.forearmPitch * w);
     rig.turn(`forearm${s}`, AXIS.roll, m * SPREAD.forearmRoll * w);
     rig.turn(`thigh${s}`, AXIS.pitch, TUCK.thigh * p.tuck);
@@ -65,11 +70,15 @@ function pose(rig, p) {
  * déjà chargé à la place de celui d'assets.js : tests).
  */
 export function createSmallBird({ robin = false, mode = 'ground', range = 0.05, tint = null, rand = Math.random, keep = null, gltf = null } = {}) {
-  const inst = gltf ? instantiateGltf(gltf) : instantiate(SPARROW_KEY);
+  // (le vrai rouge-gorge ne vole pas : ailes repliées)
+  const ownRobin = robin && mode !== 'fly' && !gltf ? instantiate(ROBIN_KEY) : null;
+  const inst = ownRobin ?? (gltf ? instantiateGltf(gltf) : instantiate(SPARROW_KEY));
   if (!inst) return null;
+  const wingPart = ownRobin ? ROBIN_WINGS : 1;
   inst.scene.traverse((o) => {
     if (!o.isMesh) return;
-    if (robin) o.material.map = robinTexture(o.material.map) ?? o.material.map;
+    if (robin && !ownRobin) o.material.map = robinTexture(o.material.map) ?? o.material.map;
+    if (ownRobin) o.material.color.multiplyScalar(ROBIN_BRIGHT);
     if (tint != null) o.material.color.set(tint);
     o.material.needsUpdate = true;
     keep?.(o.material);
@@ -99,9 +108,9 @@ export function createSmallBird({ robin = false, mode = 'ground', range = 0.05, 
   const life = makeLife({ body, p, mode, range, rand });
   g.userData.step = (dt) => {
     life(dt);
-    pose(rig, p);
+    pose(rig, p, wingPart);
   };
-  pose(rig, p);
+  pose(rig, p, wingPart);
   fixBounds(inst.scene, 0.3);
   g.userData.real = true;
   return g;

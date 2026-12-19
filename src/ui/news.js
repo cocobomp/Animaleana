@@ -8,8 +8,9 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval15';
+export const NEWS_ID = 'cheval16';
 export const NEWS = [
+  { icon: '🏮', key: 'valley', since: 16 }, // histoire en cinq chapitres, trois courses, le vallon
   { icon: '🧭', key: 'newMenu', since: 15 }, // barre du haut à cinq boutons, menu en trois groupes, messages sur le côté
   { icon: '⏱️', key: 'crossRace', since: 15 }, // élan, caméra, sabots et poussière ; cross au dixième, médailles, appels
   { icon: '📷', key: 'photoMode', since: 15 }, // caméra libre, focale, heure, filtres et cadres

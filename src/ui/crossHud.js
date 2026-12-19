@@ -35,9 +35,9 @@ export class CrossHud {
     this.bar.hidden = false;
   }
 
-  tick(time, next, total) {
+  tick(time, next, total, stepKey = 'cx_step') {
     this.time.textContent = fmtChrono(time);
-    const step = t('cx_step', { n: next + 1, total });
+    const step = t(stepKey, { n: next + 1, total });
     if (this.step.textContent !== step) this.step.textContent = step;
   }
 
@@ -61,10 +61,10 @@ export class CrossHud {
   }
 
   /** L'arrivée : le temps, la médaille, l'écart avec le record, et ce qu'il reste à gagner. */
-  finish({ time, medal, gap, record, clean, missing }) {
+  finish({ time, medal, gap, record, clean, missing, finishedKey = 'cx_finished' }) {
     this.stop();
     const lines = [
-      t(medal ? `cx_medal_${medal}` : 'cx_finished', { time: fmtChrono(time) }),
+      t(medal ? `cx_medal_${medal}` : finishedKey, { time: fmtChrono(time) }),
       record && gap !== null ? t('cx_record', { gap: fmtGap(gap, getLang()) }) : null,
       !record ? t('cx_behind', { gap: fmtGap(gap, getLang()) }) : null,
       clean ? t('cx_clean') : null,

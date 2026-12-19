@@ -8,6 +8,7 @@ import { choosePath, projectsView, reputation } from '../sim/stableProjects.js';
 import { fmtDist } from '../sim/rideLog.js';
 import { h } from './dom.js';
 import { lineIcon } from './lineIcons.js';
+import { valleyCard } from './valley.js';
 
 const icon = (name) => h('span', { class: 'pj-icon', html: lineIcon(name) });
 const amount = (key, n) => (key === 'rideMeters' ? fmtDist(n, getLang()) : String(n));
@@ -61,13 +62,14 @@ function choose(ui, id) {
   ui.renderPanel();
 }
 
-/** Les deux cartes en haut des activités : le projet d'écurie et le mode photo. */
+/** Les cartes en haut des activités : la vallée, le projet d'écurie et le mode photo. */
 export function teenCards(ui) {
   const p = ui.game.profile;
   const active = projectsView(p).find((x) => x.active && x.reward);
   const card = (pic, title, text, onClick) => h('button', { class: 'card actv-card pj-card', onClick },
     h('span', { class: 'card-emoji' }, icon(pic)), h('span', { class: 'card-main' }, h('b', {}, title), h('small', {}, text)));
   return [
+    valleyCard(ui),
     card(active?.id ?? 'cross', t('pj_title'), active ? `${t(`pj_path_${active.id}`)} · ${t('pj_stage', { n: active.stage + 1, total: active.total })}` : t('pj_cardDesc'), () => openProjects(ui)),
     card('aperture', t('ph_title'), t('ph_cardDesc'), () => ui.game.photoMode.enter()),
   ];

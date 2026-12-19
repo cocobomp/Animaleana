@@ -87,6 +87,7 @@ import {
 } from '../sim/gear.js';
 import { PEN, FIELD } from './AnimalEntity.js';
 import { Activities } from './Activities.js'; // activités : saut, balade, agility, spectacles, concours
+import { Valley } from './Valley.js'; // 🏮 la vallée autour de la ferme
 import { FreeJumps } from './FreeJumps.js'; // ⤴️ sauter des troncs en balade libre
 import { Halloween } from './Halloween.js'; // 🎃 la fête d'Halloween au poney-club (fin octobre)
 import { LuckyShoes } from './LuckyShoes.js'; // 🍀 le fer porte-bonheur du jour, sur le chemin de balade
@@ -252,6 +253,7 @@ export class Game {
     this.clients = new Clients(this); // visiteurs, animaux confiés, métiers
     this.activities = new Activities(this);
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
+    this.valley = new Valley(this); // 🏮 la vallée : histoire, courses, vallon
     this.photoMode = new PhotoMode(this);
     this.stableProjects = new StableProjects(this);
     this.rideFeel = new RideFeel(this); // 🐎 sabots, poussière, caméra qui respire
@@ -852,6 +854,7 @@ export class Game {
 
   stop() {
     this.freeJumps?.cancel(); // (cross en cours : arrêté, sa flèche retirée)
+    this.valley?.clear(); // 🏮 (personnages et course de la vallée)
     this.tasks.clear();
     this.mgmt.stop();
     this.activities.abort();
@@ -1628,6 +1631,7 @@ export class Game {
       this.activities.update(wdt); // après les animaux : l'activité ajuste leur pose (sauts, tours)
       this.freeJumps.update(wdt); // ⤴️ en balade libre, le saut d'un tronc (même pose)
       if (!mgmt) this.rideFeel.update(); // 🐎 les sabots qui se posent
+      this.valley.update(wdt); // 🏮 (personnages, courses, grille)
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
     }
@@ -2490,9 +2494,9 @@ export class Game {
     if (this.tripFlow.view) {
       best = null; // dans le véhicule de voyage : le panneau du bas remplace le bouton d'action
     } else if (this.player.mount) {
-      best = { kind: 'dismount' };
+      best = this.valley.focusNear(pp) ?? { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
         if (e.inside) continue; // rangé dans la maison des animaux

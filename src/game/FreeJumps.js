@@ -174,7 +174,7 @@ export class FreeJumps {
     const g = this.game;
     const pl = g.player;
     // (pendant une activité ou une balade guidée, qui ont leur propre chemin : pas de troncs)
-    const hide = !!(g.activities.active || g.trailGuide?.session);
+    const hide = !!(g.activities.active || g.trailGuide?.session || g.valley?.run);
     if (hide !== !!this.hidden) {
       this.hidden = hide;
       for (const o of this.logs) o.model.visible = !hide;

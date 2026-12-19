@@ -563,6 +563,16 @@ galops, trots enlevés, troncs sautés, sans-faute, balades, appels, journées p
   fêtée par le guide dès qu'aucune fenêtre n'est ouverte (le petit mot attend : src/ui/questNotices.js) ; en selle, un message dit tout de suite la suite et la bulle attend qu'on descende.
 - Succès à débloquer.
 
+### La vallée (`src/sim/valley.js`, `src/game/Valley.js`, `src/ui/valley.js`)
+Le pays autour de la ferme se parcourt à cheval, sans chargement. **« Les lanternes du vallon »** : cinq chapitres avec
+Odile (au lavoir) et Maël (près des pierres levées). On rassemble un carnet, on finit une course, puis on allume trois
+lanternes dans l'ordre que donne le carnet (une énigme : pas de flèche, une erreur éteint tout). La grille du vallon
+s'ouvre alors, avec son relais et la dernière lanterne.
+- **Trois courses** entre des fanions : les collines (chapitre 3), la crête du moulin (chapitre 4), le tour du vallon (à la
+  fin). Record du joueur, et médaille par cheval selon sa taille. Elles restent ouvertes après l'histoire.
+- L'entrée : Activités → La vallée (chapitre en cours, « Me guider », carnet, courses). Solo, sans achat.
+- Le décor est posé par `World.build` à la ferme (`valleyModels.js`) ; rien n'existe dans les autres lieux.
+
 ## 11. Technique
 - **Three.js** + **Vite**, JavaScript.
 - PWA : `manifest` + service worker qui met tout le jeu en cache, puis fonctionne

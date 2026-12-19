@@ -1,0 +1,25 @@
+/* La vallée (src/ui/valley.js) : palette de docs/DIRECTION-ADO.md. */
+/* Une conversation : en bas de l'écran, la scène reste visible. */
+#modal:has(.va-talk) { align-items: end; background: linear-gradient(transparent 45%, rgba(23, 28, 26, 0.55)); backdrop-filter: none; }
+.modal-box:has(> .va-talk) { width: min(620px, 100%); margin-bottom: calc(12px + var(--safe-b, 0px)); background: rgba(23, 28, 26, 0.94); color: #f2eee6; animation: va-up 240ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.va-name { color: #d69a5c; }
+.va-talk .va-line { min-height: 4.2em; margin: 6px 0 10px; font-size: 1.1rem; line-height: 1.4; }
+.va-talk button { min-height: 48px; min-width: 120px; }
+@keyframes va-up { from { opacity: 0; transform: translateY(24px); } }
+.va-story { display: grid; gap: 2px; padding: 14px 16px; border-radius: 14px; background: #23352d; color: #f2eee6; }
+.va-story b { font-size: 1.4rem; }
+.va-story small, .va-story span { color: #c3cfc8; }
+.va-steps { display: flex; gap: 4px; margin-top: 6px; }
+.va-steps i { width: 24px; height: 6px; border-radius: 3px; background: #3d5147; }
+.va-steps i.on { background: #d69a5c; }
+.va-now { margin: 14px 0; font-size: 1.05rem; line-height: 1.4; }
+.va-poem { display: grid; gap: 4px; margin: 14px 0; padding: 12px 16px; border-left: 3px solid #b8793e; background: #f5ebdd; color: #1b211e; font-style: italic; line-height: 1.45; }
+.va-poem small { font-style: normal; font-weight: 600; color: #7a4c20; }
+.va-race { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(27, 33, 30, 0.14); font-variant-numeric: tabular-nums; }
+.va-race > div { display: grid; gap: 2px; }
+.va-race small { color: #55615a; }
+.va-race.locked b { color: #55615a; }
+.va-medal { text-transform: capitalize; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 0.875rem; color: #1b211e; background: #c3cad0; }
+.va-medal.gold { background: #e2b94f; }
+.va-medal.bronze { background: #d69a5c; }
+@media (prefers-reduced-motion: reduce) { .modal-box:has(> .va-talk) { animation: none; } }

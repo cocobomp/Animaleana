@@ -22,6 +22,7 @@ import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
+import { buildValley, GREAT_OAK } from './valleyModels.js'; // 🏮 la vallée
 import { buildShowground } from './showground.js'; // activités : terrain de concours
 import { showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
@@ -644,6 +645,7 @@ void main() {
     this.interactables = [];
     this.clearZones = [];
     this.fences = [];
+    this.valley = null;
     this.waterLevel = p.sea || p.lake ? WATER_LEVEL : null;
     const rng = mulberry32(placeId.length * 977 + 13);
     const snowy = [0xeef2f6, 0xeef1f4, 0xf0f3f6].includes(GROUND[p.biome][season]);
@@ -695,6 +697,7 @@ void main() {
       this.colliders.push(...yardColliders(this));
     }
     const padE = enclosure('paddock');
+    const valleyShrubs = isHome ? buildValley(this, g) : []; // 🏮 la vallée autour de la ferme (src/game/valleyModels.js)
     buildShowground(this, g); // activités : carrière, tribune et jury
     // Bâtiments fixes : la navigation ne choisit jamais un coin de contournement dans leurs murs.
     setNavBlockers(this.colliders.filter((c) => c.kind && c.kind !== 'jobs' && !c.core)); // (le panneau des petits boulots est petit : on le frôle)
@@ -757,6 +760,7 @@ void main() {
     const trees = spots(treeCount, 30, 190, 0.8, 1.5);
     // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
+    if (isHome) trees.push({ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot });
     g.add(woods(p.trees, trees, season, white, capped));
     // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
@@ -781,7 +785,7 @@ void main() {
         bushSpots.push({ x, y: this.heightAt(x, z), z, s: 0.5 + rng() * 0.4, r: rng() * Math.PI * 2 });
       }
     }
-    bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2));
+    bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), ...valleyShrubs);
     g.add(kit ? kitBushes(bushSpots, bushColor, season, white, capped) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [

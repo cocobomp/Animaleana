@@ -1,6 +1,7 @@
 // Icônes au trait (24 px, trait 1,75, couleur du texte) du mode photo et du projet d'écurie. Dessinées pour le jeu.
 
 const PATHS = {
+  lantern: '<path d="M9 3h6M12 3v3M7 9l2-3h6l2 3M7 9h10v9H7zM6 21h12M12 12c1.2 1.3 1.2 2.6 0 3.6-1.2-1-1.2-2.3 0-3.6"/>',
   aperture: '<circle cx="12" cy="12" r="9"/><path d="M14.3 8 20 17.5M9.7 8h11M7.4 12l5.7-9.6M9.7 16 4 6.5M14.3 16h-11M16.6 12l-5.7 9.6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   filter: '<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="15" r="5.5"/>',

@@ -230,7 +230,8 @@ const LIGHTS = {
 const VIEWS = { tackroom: { dir: [-1, -0.12], dist: 4.3, pitch: 0.48, closer: true }, ...PLACE_VIEWS };
 const TALL_SCREEN = 0.8; // (largeur / hauteur) : en dessous, écran de téléphone en hauteur
 const DOOR_SWING = 1.5; // ouverture des portes d'entrée (rad)
-const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on approche d'une porte
+const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on approche d'une porte…
+const FURNITURE_DELAY = 6; // (s) …une fois la ferme ouverte et ses animaux arrivés (jamais pendant le chargement)
 const DETAIL_NEAR = 3; // (m de la porte) : le mobilier se dessine juste avant d'entrer
 const TACK_NEAR = 16;
 
@@ -282,6 +283,7 @@ export class Interiors {
     this.spots = [];
     this.fx = [];
     this.visAcc = 0;
+    this.sinceLoad = 0; // (s) depuis l'arrivée dans le lieu
     this.tmpV = new THREE.Vector3();
   }
 
@@ -313,6 +315,7 @@ export class Interiors {
     this.spots = [];
     this.inside = null;
     this.plates = new Map();
+    this.sinceLoad = 0;
     if (!this.here) return;
     const f = this.f;
     const g = this.game;
@@ -675,10 +678,11 @@ export class Interiors {
    */
   updateRooms(inside, pp, dt) {
     const now = performance.now() / 1000;
+    this.sinceLoad += dt;
     for (const b of active) {
       const door = toWorld(b, 0, b.d / 2);
       const toDoor = Math.hypot(pp.x - door.x, pp.z - door.z);
-      if (toDoor < FURNITURE_REACH) requestFurniture();
+      if (toDoor < FURNITURE_REACH && this.sinceLoad > FURNITURE_DELAY) requestFurniture();
       const m = b.model;
       // (la sellerie : à 16 m de son centre, ses objets exposés se voient par la porte ouverte)
       const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);

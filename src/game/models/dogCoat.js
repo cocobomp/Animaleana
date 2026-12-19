@@ -33,7 +33,7 @@ export const COAT_CHROMA = { dark: 0.78, light: 0.9 };
 /** Nuance du tronc : dessous éclairci et dos assombri d'autant (fraction de la couleur). */
 export const COUNTER_SHADE = 0.1;
 /** Rugosité de la truffe (cuir humide). */
-const NOSE_ROUGH = 0.4;
+const NOSE_ROUGH = 0.6;
 const glslFloat = (x) => x.toFixed(3);
 
 const lum = (c) => {
@@ -848,7 +848,8 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     // (mèches : stries de poil fines qui brouillent le bord des bandes ; effacées de loin)
     float hair = mix(0.75 + 0.5 * cmpNoise(sp * vec3(90.0, 220.0, 90.0)), 1.0, smoothstep(0.6, 1.4, fw));
     float stripe = clamp(st * brk * hair, 0.0, 1.0) * (1.0 - 0.6 * head);
-    c = mix(c, cBrindleC, cBrindle * stripe * 0.65);
+    // (des stries larges et nettes faisaient des côtes de squelette sur les lévriers)
+    c = mix(c, cBrindleC, cBrindle * stripe * 0.42);
   }
   // ---- charbonné / sable : pointes sombres sur le dessus, la tête, les oreilles, le bout de la queue
   if (cSable > 0.0) {
@@ -1079,6 +1080,16 @@ if (cOn > 0.5) {
   #endif
   // (effacé de loin, comme le relief : sinon des pixels qui scintillent)
   float fwC = length(fwidth(vCmpPos));
+  // Mèches de la robe : des touffes couchées le long du corps (et du membre), les unes un peu plus claires, les autres
+  // plus sombres ; d'autant plus marquées que le poil est long (cReliefK.x). Une teinte unie faisait une peluche.
+  if (cReliefK.x > 0.0 && cCurl.x + cCurl.y + cCurl.z < 0.01) {
+    float longK = mix(0.35, 1.0, smoothstep(0.002, 0.008, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.35, vCmpPart.z);
+    vec3 lay = vCmpPos * mix(vec3(1.0, 1.0, 0.3), vec3(1.0, 0.3, 1.0), vCmpPart.w);
+    lay.y += lay.z * 0.8 * (1.0 - vCmpPart.w); // (couchées vers l'arrière et le bas)
+    float lock = cmpNoise(lay * 62.0) * 0.6 + cmpNoise(lay * 150.0 + 5.3) * 0.4;
+    float strand = cmpNoise(lay * 430.0 + 1.7) * (1.0 - smoothstep(0.3, 1.0, fwC * 430.0));
+    nc *= 1.0 + longK * (0.52 * (lock - 0.5) + 0.22 * (strand - 0.5) * step(0.0001, strand));
+  }
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));
   // (soyeux : les mèches sur le corps, pas sur la face au poil court, où elles faisaient des stries)
@@ -1163,7 +1174,9 @@ if (cOn > 0.5) {
     float side = sign(vCmpPos.x - cMisc.x);
     vec3 eo = vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z);
     vec3 cp = eo + vec3(side * 0.004, 0.0085, 0.0175);
-    cmpCatch = 1.0 - smoothstep(0.0018, 0.0032, distance(vCmpPos, cp));
+    // (ombre de la paupière sur le haut du globe : l'iris a de la profondeur, il ne luit plus comme une bille)
+    diffuseColor.rgb *= 0.86 * (1.0 - 0.6 * smoothstep(-0.002, 0.009, vCmpPos.y - cEye.y));
+    cmpCatch = 0.75 * (1.0 - smoothstep(0.0009, 0.0024, distance(vCmpPos, cp)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), cmpCatch);
     cmpEyeK = 1.0;
   }
@@ -1238,7 +1251,7 @@ const EYE_KEEP_F = /* glsl */ `
   vec3 iris = cIris.w > 0.5 ? cIris.rgb : vec3(0.3, 0.15, 0.06);
   float il = dot(iris, vec3(0.2126, 0.7152, 0.0722));
   float irisK = smoothstep(0.015, 0.04, el) * (1.0 - sclera);
-  vec3 ir = clamp(iris * (el / max(il, 1e-3)) * 1.2, 0.0, 1.0);
+  vec3 ir = clamp(iris * (el / max(il, 1e-3)) * 0.8, 0.0, 1.0);
   // (pupille bleu nuit de la texture : noire)
   vec3 pupil = vec3(0.012, 0.01, 0.01);
   diffuseColor.rgb = mix(mix(mix(pupil, ec, smoothstep(0.008, 0.02, el)), ir, irisK), vec3(0.06, 0.045, 0.035), sclera);
@@ -1489,7 +1502,7 @@ export function coatMaterial(src, shared, opts) {
         .replace('#include <common>', '#include <common>\nuniform vec4 cIris;')
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_KEEP_F}`);
     };
-    mat.customProgramCacheKey = () => 'dog-eye-v2';
+    mat.customProgramCacheKey = () => 'dog-eye-v3';
     return mat;
   }
   mat.onBeforeCompile = (sh) => {
@@ -1505,6 +1518,6 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpToeK);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v10';
+  mat.customProgramCacheKey = () => 'dog-coat-v11';
   return mat;
 }

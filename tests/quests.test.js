@@ -124,6 +124,17 @@ describe('l\'histoire de la ferme', () => {
     expect(checkObjectives(p).map((o) => o.id)).not.toContain('horsePet3');
   });
 
+  it('une partie avancée ne redemande pas les premiers pas ; une partie récente, si', () => {
+    const p = createProfile('Lou');
+    p.animals.push(grown('horse'));
+    finish(p, 'horse1');
+    migrateQuests(p);
+    expect(mainQuest(p)).toBe('horsePet3');
+    p.xp = 100000;
+    migrateQuests(p);
+    expect(mainQuest(p)).toBe('ride1');
+  });
+
   it('histoire finie : plus de chapitre, et c\'est dit', () => {
     const p = createProfile('Lou');
     finish(p, ...STORY);

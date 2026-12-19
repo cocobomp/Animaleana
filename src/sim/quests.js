@@ -25,6 +25,7 @@
 // dehors de l'histoire) est fini.
 
 import { OBJECTIVES, objectiveShown } from './objectives.js';
+import { levelOf } from './progress.js';
 import { QUEST_ORDER, questBlock, followBlock } from './tutorial.js';
 
 /** Quêtes secondaires rejointes en même temps, au plus. */
@@ -46,6 +47,9 @@ export const STORY = ['horse1', 'horsePet3', 'horseFeed3', 'horseWater2', 'horse
   'beautyBraid1', 'drTrain3', 'drReprise1', 'actvCompete1',
   // 📖 Partie 2, « Ton cheval et toi, vers le Galop 3 » (après le premier concours ; STORY_PART2 : son premier chapitre)
   'horseCall1', 'horsePost1', 'horsePerfect3', 'galop2', 'horseLogs3', 'horseCross1', 'galop3'];
+/** Les premiers pas avec son cheval : à ce niveau, une ancienne partie ne les redemande plus (skipFirstSteps). */
+const FIRST_STEPS = ['horsePet3', 'horseFeed3', 'horseWater2', 'horseBrush1'];
+const FIRST_STEPS_MAX_LEVEL = 5;
 /** Le premier chapitre de la partie 2 (une carte l'annonce : src/ui/tutorial.js chapterDone). */
 export const STORY_PART2 = 'horseCall1';
 
@@ -111,11 +115,22 @@ export function questState(p) {
 }
 
 /**
+ * Une partie avancée, commencée avant ces chapitres, demandait encore « caresse ton cheval 3 fois » au niveau 13 :
+ * au-delà de FIRST_STEPS_MAX_LEVEL et avec un cheval, les premiers pas comptent comme faits (sans récompense).
+ */
+function skipFirstSteps(p) {
+  const hasHorse = (p.animals ?? []).some((a) => a.species === 'horse' && !a.client && !a.guest);
+  if (!hasHorse || levelOf(p.xp ?? 0) <= FIRST_STEPS_MAX_LEVEL) return;
+  p.completed = [...new Set([...(p.completed ?? []), ...FIRST_STEPS])];
+}
+
+/**
  * Ancienne sauvegarde (avant les quêtes principales et secondaires) : rien de rejoint, sauf la quête qu'on
  * suivait (🧭) si c'était une quête secondaire ; les chapitres déjà finis restent finis (profile.completed).
  * Une sauvegarde récente est seulement nettoyée (ids inconnus, doublons, quêtes finies).
  */
 export function migrateQuests(p) {
+  skipFirstSteps(p);
   if (!p.quests || typeof p.quests !== 'object' || Array.isArray(p.quests)) {
     const follow = p.questFollow?.id;
     const joined = follow && QUESTS.has(follow) && !STORY.includes(follow) && !isDone(p, follow) ? [follow] : [];

@@ -251,9 +251,9 @@ export const MODEL_CREDITS = [
   },
   {
     id: 'naturekit', file: 'nature.glb',
-    what: { fr: 'Arbres, buissons, fleurs et rochers de la ferme', en: 'Farm trees, bushes, flowers and rocks' },
+    what: { fr: 'Fleurs, fougères et rochers de la ferme', en: 'Farm flowers, ferns and rocks' },
     title: 'Stylized Nature MegaKit', author: 'Quaternius', url: 'https://quaternius.com/packs/stylizednaturemegakit.html', license: CC0,
-    changes: { fr: 'Écorce simplifiée, versions lointaines, feuillages teints par saison.', en: 'Simplified bark, distant versions, foliage tinted by season.' },
+    changes: { fr: 'Sept modèles gardés, maillages compressés, textures réduites.', en: 'Seven models kept, compressed meshes, downscaled textures.' },
   },
   {
     id: 'humans', file: 'human_ado_fille1.glb, human_ado_fille2.glb, human_ado_fille3.glb, human_ado_garcon1.glb, human_ado_garcon2.glb, human_ado_garcon3.glb, human_fille1.glb, human_fille2.glb, human_garcon1.glb, human_garcon2.glb, human_femme1.glb, human_femme2.glb, human_femme3.glb, human_homme1.glb, human_homme2.glb, human_homme3.glb',

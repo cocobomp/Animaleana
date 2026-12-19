@@ -21,9 +21,12 @@ dossier `glTF/` sert.
 - Feuillages : images blanches (le jeu les teint par saison et par arbre) ; couleurs de sommets blanches retirées.
 - Textures WebP (256 à 512 px), maillages quantifiés et compressés (meshopt).
 
-En jeu (`natureKit.js`) : cartes de feuilles agrandies autour de leur centre (couronnes plus fournies), normales
-tournées vers l'extérieur de la couronne et ombre peinte dans les sommets ; neige sur le dessus en hiver
-(`snowCap.js`).
+## Alléger
 
-L'hiver, les feuillus nus ne viennent pas du kit (ses chênes sans feuilles ne gardent que trois grosses branches) :
-leur ramure est faite par le code (`src/game/models/bareTree.js`), avec un peu de neige sur le dessus des branches.
+Le jeu ne se sert plus des arbres, sapins, arbustes, herbes et cailloux du kit. `prune.mjs` ne garde que les modèles
+utiles (758 Ko → 230 Ko), sans rien installer :
+
+    node tools/nature/prune.mjs public/models/nature.glb fern clover flowers_a flowers_b stone_1 stone_2 stone_3
+
+Les arbres sont faits par le code : ramure (`src/game/models/bareTree.js`), feuillages, sapins et arbustes
+(`leafyTree.js`), images des feuilles peintes au démarrage (`foliageTextures.js`) ; neige sur le dessus (`snowCap.js`).

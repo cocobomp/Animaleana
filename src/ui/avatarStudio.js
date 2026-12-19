@@ -12,10 +12,11 @@ import { addAvatarShadow } from '../game/models/avatarModel.js';
 // Sans la photo (pas encore chargée, ou absente) : la lumière d'avant, à peine moins forte que le soleil.
 const SKY_ALONE = 1.6;
 // Avec la photo : la lumière du ciel vient surtout d'elle, l'hémisphère ne fait plus que déboucher le dessous.
-const SKY_WITH_PHOTO = 0.45;
-const PHOTO_INTENSITY = 0.7;
-const SUN_INTENSITY = 2.2;
-const FILL_INTENSITY = 0.55;
+const SKY_WITH_PHOTO = 0.3;
+// (assez douces pour qu'un vêtement ait la couleur de sa pastille : plus fortes, un vert sapin virait au menthe)
+const PHOTO_INTENSITY = 0.45;
+const SUN_INTENSITY = 1.25;
+const FILL_INTENSITY = 0.35;
 const GROUND_LIGHT = 0xeadfd2;
 // L'ombre du soleil sur le sol : assez légère pour un fond clair, floue comme par temps voilé.
 const FLOOR_SHADOW_OPACITY = 0.18;

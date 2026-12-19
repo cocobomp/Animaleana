@@ -1,6 +1,6 @@
 # Personnage réaliste du jeu à partir d'un humain de la Microsoft Rocketbox Avatar Library (MIT) : voir LISEZMOI.md.
 # blender -b --factory-startup --disable-autoexec --python make_rbx.py -- <perso.fbx> <dossier Textures> <sortie.glb> \
-#     [dossier de rendus]
+#     [dossier de rendus] [--ado ado_fille1]
 # Repère Blender : z vers le haut, le personnage regarde -y ; x > 0 est sa gauche (indice 0 du jeu, suffixe _l).
 import bpy
 import json
@@ -14,6 +14,8 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'personnage'))
 import retarget  # noqa: E402
+sys.path.insert(0, HERE)
+import ado  # noqa: E402
 
 # Articulations du jeu (avatarModel.js, repère de l'enfant ; les adultes y sont agrandis par le jeu).
 HIP = (0.095, 0.82)  # écart, hauteur de la hanche
@@ -31,6 +33,12 @@ TEX = 1024
 LOW_RATIO = 0.45
 
 args = sys.argv[sys.argv.index('--') + 1:]
+TEEN = None
+if '--ado' in args:
+    at = args.index('--ado')
+    TEEN = ado.TEENS[args[at + 1]]
+    del args[at:at + 2]
+MEANS = {}
 FBX, TEXDIR, OUT = args[:3]
 PREFIX = next(f for f in sorted(os.listdir(TEXDIR)) if f.endswith('_body_color.tga'))[:-len('_body_color.tga')]
 RENDERS = args[3] if len(args) > 3 else None
@@ -127,11 +135,14 @@ seg = lambda n: (fr[n]['tail'] - fr[n]['head']).length
 for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'):
     h = fr[n]['head']
     M[n] = Matrix.Translation(scaled_at(h)) @ Matrix.Scale(S, 4) @ Matrix.Translation(-h)
+if TEEN:
+    h = fr['Head']['head']
+    M['Head'] = Matrix.Translation(scaled_at(h)) @ Matrix.Scale(S * ado.HEAD_SCALE, 4) @ Matrix.Translation(-h)
 shoulders = {}
 for side, s in (('l', 1), ('r', -1)):
     cl = f'clavicle_{side}'
     nat = fr[f'upperarm_{side}']['head'] * S
-    sh = Vector((nat.x, nat.y, SHOULDER_Z))
+    sh = Vector((nat.x * (TEEN['shoulder'] if TEEN else 1), nat.y, SHOULDER_Z))
     shoulders[side] = sh
     cl_head = scaled_at(fr[cl]['head'].copy())
     M[cl] = retarget._driver(fr, cl, cl_head, (sh - cl_head).normalized(), (sh - cl_head).length / seg(cl), S)
@@ -171,6 +182,12 @@ for n in visit_order():
         M[n] = M[p] if p else Matrix.Scale(S, 4)
 
 pos = retarget.bake_vertices(body, M)
+if TEEN:
+    names = {vg.index: vg.name for vg in body.vertex_groups}
+    part = lambda *p: np.array([sum(g.weight for g in v.groups if names.get(g.group, '').startswith(p)) for v in body.data.vertices])
+    eyes = [tuple(M[f'eye_{s}'] @ fr[f'eye_{s}']['head']) for s in 'lr']
+    pos = ado.teen_shape(np.array([tuple(p) for p in pos]), eyes, TEEN, part('spine'), part('calf', 'thigh'),
+                         np.array([tuple(e.vertices) for e in body.data.edges]))
 inv = body.matrix_world.inverted()
 for v in body.data.vertices:
     v.co = inv @ Vector(pos[v.index])
@@ -201,6 +218,78 @@ def smile():
 smile()
 
 
+def teen_split(px, w, part):
+    """Texture de couleur d'un ado : détail à teindre, masque des régions (PNG à côté du GLB, ajouté par pack.mjs)."""
+    top_down = px.reshape(w, w, 4)[::-1]
+    step = max(1, w // TEX)
+    small = top_down[:w - w % step, :w - w % step].reshape(w // step, step, w // step, step, 4).mean((1, 3))
+    lin = ado.to_linear(small[..., :3].astype(np.float64))
+    if part == 'body':
+        lin = ado.retouch(lin, {k: v for k, v in TEEN.items() if k == 'patch'})
+        names = {vg.index: vg.name for vg in body.vertex_groups}
+        weights = [[(names[g.group], g.weight) for g in v.groups if g.weight > 0.05] for v in body.data.vertices]
+        slot = next(i for i, n in enumerate(SLOTS) if n == 'body')
+        W = ado.body_regions(lin, body.data, slot, weights, TEEN)
+    elif part == 'head':
+        lin = ado.retouch(lin, {k: v for k, v in TEEN.items() if k == 'mirror'})
+        W = ado.head_regions(lin, TEEN)
+    else:
+        n = lin.shape[0]
+        Y, X = np.mgrid[0:n, 0:n] / n
+        lash = ((X < .42) & (Y > .66) & (lin.max(-1) < .2)).astype(float) if LASHES else np.zeros((n, n))
+        W = {'hair': 1 - lash, 'neutral': lash, 'skin': np.zeros((n, n))}
+        # Moyenne des cheveux : seulement les mèches visibles.
+        seen = small[..., 3] > 0.5
+        lin = np.where(seen[..., None], lin, lin[seen].mean(0))
+    out, means = ado.split_texture(lin, W)
+    MEANS[part] = means
+    mask = ado.mask_image(W)
+    k = mask.shape[0] // ado.MASK
+    mask = mask.reshape(ado.MASK, k, ado.MASK, k, 3).mean((1, 3))
+    save_png(np.concatenate([mask, np.ones(mask.shape[:2] + (1,))], -1), OUT[:-4] + f'-mask-{part}.png', 'Non-Color')
+    rgba = np.concatenate([ado.to_srgb(out), small[..., 3:]], -1)
+    return rgba[::-1].astype(np.float32)
+
+
+def save_png(top_down, path, space):
+    h, w = top_down.shape[:2]
+    img = bpy.data.images.new(os.path.basename(path), w, h, alpha=True)
+    img.colorspace_settings.name = space
+    img.pixels.foreach_set(top_down[::-1].astype(np.float32).ravel())
+    img.filepath_raw = path
+    img.file_format = 'PNG'
+    img.save()
+
+
+def drop_faces(part, is_gone):
+    """Retire les faces d'une matière (« head », « body ») dont le centre (u, v vers le bas) répond à is_gone."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    uv = bm.loops.layers.uv.active
+    slot = next(i for i, m in enumerate(body.data.materials) if m.name.endswith(f'_{part}'))
+    gone = []
+    for f in bm.faces:
+        if f.material_index != slot:
+            continue
+        us = [lo[uv].uv for lo in f.loops]
+        if is_gone(sum(u.x for u in us) / len(us), 1 - sum(u.y for u in us) / len(us)):
+            gone.append(f)
+    print('DROP', part, len(gone))
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bm.to_mesh(body.data)
+    bm.free()
+
+
+if TEEN and 'drop' in TEEN:
+    dropX, dropY, dropR = TEEN['drop']
+    drop_faces('head', lambda x, y: math.hypot(x - dropX, y - dropY) < dropR)
+if TEEN and 'drop_body' in TEEN:
+    drop_faces('body', lambda x, y: any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1 in TEEN['drop_body']))
+SLOTS = [m.name.rsplit('_', 1)[-1] for m in body.data.materials]
+LASHES = TEEN is not None and TEEN['bust'] < 1
+
+
 def load_tex(name, dest, normal=False, alpha=False):
     img = bpy.data.images.load(os.path.join(TEXDIR, name))
     img.colorspace_settings.name = 'Non-Color' if normal else 'sRGB'
@@ -209,6 +298,10 @@ def load_tex(name, dest, normal=False, alpha=False):
     img.pixels.foreach_get(px)
     if normal:
         px[1::4] = 1.0 - px[1::4]  # normales de 3ds Max (« DirectX ») → glTF (« OpenGL »)
+    if TEEN and not normal:
+        px = teen_split(px, w, dest.rsplit('_', 2)[-2])
+        w = h = px.shape[0]
+        px = px.ravel()
     new = bpy.data.images.new(dest, w, h, alpha=alpha)
     new.colorspace_settings.name = img.colorspace_settings.name
     new.pixels.foreach_set(px)
@@ -289,6 +382,8 @@ extras = {
     'top': round(top, 4),
     'scale': round(S, 4),
 }
+if TEEN:
+    extras['tint'] = {'gain': ado.GAIN, **MEANS}
 bpy.context.scene['rbx'] = json.dumps(extras)
 print('EXTRAS', json.dumps(extras))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_skins=True, export_animations=False,

@@ -214,11 +214,11 @@ export const padQuiltMat = (c, repeat = [10, 5]) => cached(`padQuilt:${hexOf(c)}
   tex.needsUpdate = true;
   return new THREE.MeshStandardMaterial({ color: hexOf(c), roughness: 0.95, map: tex, bumpMap: tex, bumpScale: 2.2, side: THREE.DoubleSide });
 });
-const nylonMat = (c) => cached(`nylon:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
+export const nylonMat = (c) => cached(`nylon:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
   color: hexOf(c), roughness: 0.55, bumpMap: weaveTex(), bumpScale: 0.4,
 }));
 const rubberMat = (c) => cached(`rubber:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({ color: hexOf(c), roughness: 0.6, side: THREE.DoubleSide }));
-const steelMat = () => cached('steel', () => new THREE.MeshStandardMaterial({ color: 0xd2d5da, roughness: 0.22, metalness: 0.9 }));
+export const steelMat = () => cached('steel', () => new THREE.MeshStandardMaterial({ color: 0xd2d5da, roughness: 0.22, metalness: 0.9 }));
 const brassMat = () => cached('brass', () => new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.28, metalness: 0.85 }));
 const fleeceMat = (c) => cached(`fleece:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({ color: hexOf(c), roughness: 1, bumpMap: grainTex(), bumpScale: 1.4 }));
 const woodMat = () => cached('stirrupWood', () => new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.6 }));
@@ -931,7 +931,7 @@ export function helmetModel(id, color) {
   mesh(g, shared('helmPeak', () => {
     const geo = new THREE.CylinderGeometry(0.118, 0.13, 0.012, 24, 1, false, -0.85, 1.7);
     return geo;
-  }), shell, [0, -0.004, 0.012], [0.12, 0, 0], [1, 1, 1.12]);
+  }), shell, [0, -0.003, 0.012], [0.05, 0, 0], [1, 1, 1.12]);
   // Liseré, aérations et harnais.
   mesh(g, shared('helmRim', () => new THREE.TorusGeometry(0.115, 0.006, 6, 30)), velvetMat(0x1a1a1a), [0, -0.003, 0], [Math.PI / 2, 0, 0], [1, 1.12, 1]);
   if (id === 'helmetSparkle') {

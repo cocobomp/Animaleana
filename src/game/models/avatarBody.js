@@ -22,6 +22,9 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { getModel, loadModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { characterKey, characterOf } from './avatarCharacters.js';
+import { beanieModel, fitBeanie, fitHelmet, helmetStrapShapes, outfitGeometry, scarfModel } from './avatarOutfit.js';
+import { teenStyle } from './avatarTeen.js';
+import { applyTint, tintMaterial } from './avatarTint.js';
 import { LID_OPEN, LID_CLOSED } from './avatarRig.js';
 
 export const AVATAR_BODY_KEY = 'avatar_body';
@@ -132,6 +135,7 @@ function upgrade(a, look, bump) {
     });
   }
   attachAvatarBody(a, look, bump);
+  a.onBody?.(); // (la bombe déjà sur la tête s'ajuste au vrai crâne)
 }
 
 /** Matières d'un personnage (les textures du GLB sont partagées : jamais libérées avec lui). */
@@ -188,6 +192,8 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   if (!skeleton) return false;
   const drivers = boneDrivers(a);
   if (real) fitRealHead(a, real, skeleton, drivers);
+  // (variantes du maillage, bombe, bonnet : mesurés au repos, avant de déplacer les os)
+  const dress = real ? dressUp(a, look, real, meshes) : null;
   const groups = [...new Set(Object.values(drivers))];
   const rest = restMatrices(a, groups);
   // Repos de chaque os (repère du GLB = repère du personnage : +Y en haut, +Z devant), avant de les déplacer.
@@ -201,7 +207,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     g.add(b);
     tmp.decompose(b.position, b.quaternion, b.scale);
   }
-  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low)) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
+  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   const lod = new THREE.LOD();
   lod.name = 'avatarBody';
   const levels = gfx.quality === 'high' ? [['high', 0], ['low', LOD_DISTANCE]] : [['low', 0]];
@@ -221,11 +227,17 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     lod.addLevel(level, dist);
   }
   a.root.add(lod);
+  for (const [part, group] of dress?.parts ?? []) {
+    part.applyMatrix4(rest.get(group).clone().invert());
+    group.add(part);
+  }
   const clavicles = ['clavicle_l', 'clavicle_r'].map((n) => {
     const bone = skeleton.getBoneByName(n);
     return bone ? { bone, rest: bone.quaternion.clone() } : null;
   });
-  a.body = { lod, skeleton, materials: mats, clavicles, lids: real ? realLids(skeleton) : null };
+  a.body = { lod, skeleton, materials: mats, clavicles, lids: real ? realLids(skeleton) : null, tint: real?.tint ?? null };
+  a.realHead = dress?.helmet ? { helmet: dress.helmet, straps: dress.straps, rest: rest.get(a.head) } : null;
+  if (real?.tint) applyTint(mats, teenStyle(look), real.tint);
   return true;
 }
 
@@ -270,6 +282,7 @@ function fitRealHead(a, real, skeleton, drivers) {
   a.hairBulk = 0.012;
   a.hat = null;
   a.hairTail = null;
+  a.realEyes = true;
   const headRest = restMatrices(a, [a.torso, a.head]).get(a.head).invert();
   a.eyeBalls = ['eye_l', 'eye_r'].map((n) => {
     const bone = skeleton.getBoneByName(n);
@@ -287,6 +300,37 @@ function fitRealHead(a, real, skeleton, drivers) {
   });
 }
 
+/**
+ * Tenue et coiffe d'un personnage réaliste : variantes de maillage (bottes, doudoune, cheveux rentrés), bonnet et
+ * écharpe. Renvoie { helmet (coiffe ajustée), straps (sangles, avec la bombe seulement), parts }.
+ */
+function dressUp(a, look, real, meshes) {
+  const style = teenStyle(look);
+  const all = meshes.high ?? meshes.low;
+  const helmet = fitHelmet(all, real.eyes);
+  const isWinter = !!real.tint && style.outfit === 'winter';
+  const beanie = isWinter && !style.helmet && !style.bareHead ? fitBeanie(helmet) : null;
+  const hat = style.helmet ? helmet : beanie;
+  const outfit = real.tint ? style.outfit : 'stable';
+  // (les mesures se font sur les formes d'origine)
+  const measured = helmet && style.helmet ? helmetStrapShapes(all, real.eyes, helmet) : null;
+  for (const m of [...(meshes.high ?? []), ...(meshes.low ?? [])]) {
+    const isBody = m.material.name.startsWith('body');
+    if (real.tint || hat) m.geometry = outfitGeometry(m, { outfit: isBody ? outfit : 'stable', hat: isBody ? null : hat, zones: !!real.tint });
+  }
+  const parts = [];
+  if (isWinter) parts.push([scarfModel(real.shoulder[2]), a.torso]);
+  if (beanie) parts.push([beanieModel(beanie), a.head]);
+  return { helmet, straps: measured, parts };
+}
+
+/** Change les couleurs d'un ado sans le reconstruire ; false si ce personnage ne se teint pas (ou pas encore chargé). */
+export function tintAvatar(a, look) {
+  if (!a.body?.tint) return false;
+  applyTint(a.body.materials, teenStyle(look), a.body.tint);
+  return true;
+}
+
 /** Paupières du haut d'un personnage réaliste : leur os, son repos et sa course jusqu'à la paupière du bas. */
 function realLids(skeleton) {
   return ['l', 'r'].map((s) => {
@@ -298,9 +342,13 @@ function realLids(skeleton) {
 }
 
 /** Matières d'un personnage réaliste : celles du GLB (textures partagées, jamais libérées avec lui). */
-function realMaterials(src) {
+function realMaterials(src, tint) {
   const out = {};
   for (const [k, m] of Object.entries(src)) {
+    if (tint) {
+      out[k] = tintMaterial(m, k, tint);
+      continue;
+    }
     const c = m.clone();
     for (const t of [c.map, c.normalMap]) if (t) t.userData.shared = true;
     c.metalness = 0;
@@ -310,13 +358,16 @@ function realMaterials(src) {
   return out;
 }
 
+/** Yeux d'ado au repos : paupières un peu détendues (grand ouverts, ils fixaient). */
+const TEEN_LID_REST = 0.16;
 const _lidK = (rot) => Math.max(-0.15, Math.min(1, (rot - LID_OPEN) / (LID_CLOSED - LID_OPEN)));
 
 /** Clignement d'un personnage réaliste : la paupière suit la rotation que avatarRig.js donne à a.lids. */
 function updateRealLids(a) {
+  const rest = a.body.tint ? TEEN_LID_REST : 0;
   a.body.lids.forEach((l, i) => {
     if (!l) return;
-    l.bone.position.copy(l.rest).addScaledVector(l.travel, _lidK(a.lids[i].rotation.x));
+    l.bone.position.copy(l.rest).addScaledVector(l.travel, rest + (1 - rest) * _lidK(a.lids[i].rotation.x));
   });
 }
 

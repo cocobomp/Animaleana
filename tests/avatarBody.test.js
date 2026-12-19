@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 
 import { MODELS } from '../src/game/assets.js';
 import { attachAvatarBody, updateAvatarBody, bodyKind, bodyModelKey, AVATAR_BODY_KEY, BODY_KEYS } from '../src/game/models/avatarBody.js';
-import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, characterKey, characterOf } from '../src/game/models/avatarCharacters.js';
+import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, TEEN_CHARACTERS, characterKey, characterOf } from '../src/game/models/avatarCharacters.js';
 import { LID_CLOSED } from '../src/game/models/avatarRig.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
 
@@ -231,7 +231,7 @@ describe('personnages réalistes (Microsoft Rocketbox)', () => {
     expect(bodyModelKey(girl)).toBe('human_fille1');
     expect(bodyModelKey({ ...LOOK, character: DRAWN })).toBe(AVATAR_BODY_KEY);
     expect(bodyModelKey('woman')).toBe(BODY_KEYS.woman);
-    for (const id of PLAYER_CHARACTERS) expect(CHARACTERS[id].body).toBe('child');
+    for (const id of [...TEEN_CHARACTERS, ...PLAYER_CHARACTERS]) expect(CHARACTERS[id].body).toBe('child');
   });
 
   it('sa tête remplace la tête sculptée : épaules à sa place, yeux qui regardent, paupières qui clignent', () => {
@@ -265,7 +265,8 @@ describe('personnages réalistes (Microsoft Rocketbox)', () => {
       const file = MODELS[characterKey(id)];
       expect(file).toBe(`human_${id}.glb`);
       const size = fs.statSync(new URL(`../public/models/${file}`, import.meta.url)).size;
-      expect(size).toBeLessThan(450 * 1024);
+      // (les ados : masques et mèches en plus)
+      expect(size).toBeLessThan((CHARACTERS[id].teen ? 750 : 450) * 1024);
       expect(c.file).toContain(file);
       expect(credits).toContain(file);
       expect(lic).toContain(file);

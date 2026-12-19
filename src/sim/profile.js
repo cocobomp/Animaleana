@@ -78,7 +78,8 @@ export function createProfile(name, mode = 'sandbox', home = 'maison', difficult
     xp: 0,
     items: { ...STARTER_ITEMS },
     tools: [...STARTER_TOOLS], // matériel possédé (brosse, tondeuse…) // objets achetés (selles, couvertures…)
-    avatar: { ...DEFAULT_AVATAR },
+    // (une nouvelle partie commence avec un ado ; les anciennes, sans choix, gardent leur enfant : avatarCharacters.js)
+    avatar: { ...DEFAULT_AVATAR, character: 'ado_fille1' },
     animals: [],
     memorial: [],
     home, // le lieu où l'on habite (choisi au début)

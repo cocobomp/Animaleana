@@ -1,18 +1,13 @@
 // Écrans plein écran : choix du profil et création de l'avatar.
 
-import * as THREE from 'three';
-import { h, hexColor } from './dom.js';
+import { h } from './dom.js';
 import { focusField } from './viewport.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { listProfiles, loadProfile, createProfile, saveProfile } from '../sim/profile.js';
 import { PLACES, PLACE_IDS } from '../sim/places.js';
 import { SPECIES, offeredSpeciesIds } from '../sim/species.js';
 import { L } from '../i18n.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife, removeAvatarShadow } from '../game/models/avatarModel.js';
-import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, characterOf } from '../game/models/avatarCharacters.js';
-import { disposeModel } from '../game/models/animalModel.js';
-import { applyToneMapping } from '../game/gfx.js';
-import { setupAvatarStudio } from './avatarStudio.js'; // lumière de l'aperçu de l'avatar
+import { showAvatarEditor } from './avatarEditor.js'; // l'écran du personnage
 import { openExport, pickRestoreFile, openUnreadable, saveWhy } from './saveGame.js'; // 💾 sauvegarder / 📂 restaurer une partie (fichier)
 import { cloudCard, syncMessage } from './cloudAccount.js'; // ☁️ compte Google (facultatif)
 import { onCloudChange, cloudState, partyLink, linkToAccount, linkNewParty, deleteKind, deleteParty } from '../cloud/account.js';
@@ -22,10 +17,7 @@ import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni « 
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 import { difficultyCards } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 
-const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x4e2f1e];
-const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xe8d39a, 0xa63a1f, 0x9a9a9a, 0x5b4bb5, 0xe26fa6];
-const CLOTHES = [0x3f7cc4, 0xd94848, 0x3f9b5b, 0xf0c33c, 0x8b5ac7, 0xf28fb3, 0xf2f2f2, 0x2b2b2b, 0x2d3a4f, 0x7b5a3c];
-const STYLES = ['short', 'long', 'ponytail', 'curly', 'bun', 'braid', 'bald'];
+export { showAvatarEditor };
 
 let stopCloudWatch = null; // un seul abonnement aux changements du compte, même si l'écran est rouvert
 let lastReport = null; // dernier résultat de synchro déjà annoncé (pas répété quand l'écran est rouvert)
@@ -215,246 +207,6 @@ function chooseHome(ui, onChoose, back) {
   };
   render();
   ui.screen.scrollTop = 0; // (redessiné à chaque choix en gardant le défilement ; en haut seulement à l'arrivée)
-}
-
-// ---------------------------------------------------------------- avatar
-
-let preview = null;
-
-// Aperçu de l'avatar : le personnage regarde la caméra, à peine de trois quarts (tourné vers la
-// lumière), avec un très léger balancement. On le fait tourner du doigt (ou à la souris) pour voir
-// la coiffure de dos ; lâché, il revient doucement de face. (Avant, il tournait sans arrêt sur
-// lui-même : on le voyait surtout de profil ou de dos.)
-const PREVIEW_YAW = 0.48;
-const PREVIEW_FOV = 30;
-// Ce qui doit tenir en entier (m) : du dessous des pieds au haut de la coiffure (les boucles, les plus hautes,
-// montent à 1,87 m avec le corps souple), et la largeur.
-const PREVIEW_BOTTOM = -0.02;
-const PREVIEW_H = 1.92;
-const PREVIEW_W = 0.82;
-// Marges (px) : en haut, un peu d'air au-dessus du crâne ; en bas, la place de l'indication « Fais-le tourner du doigt ».
-const PREVIEW_PAD_TOP = 22;
-const PREVIEW_PAD_BOTTOM = 30;
-
-function getPreview() {
-  if (preview) return preview;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  applyToneMapping(renderer);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(PREVIEW_FOV, 1, 0.1, 50);
-  // Lumière d'un dehors photographié, ombre douce au sol (avatarStudio.js).
-  const studio = setupAvatarStudio(renderer, scene);
-  const holder = new THREE.Group();
-  scene.add(holder);
-  preview = { renderer, scene, camera, holder, studio, avatar: null, running: false, yaw: PREVIEW_YAW, drag: null, idle: 99 };
-  // Tourner le personnage en le faisant glisser (le défilement vertical de la page reste possible).
-  const el = renderer.domElement;
-  el.style.touchAction = 'pan-y';
-  el.style.cursor = 'grab';
-  el.addEventListener('pointerdown', (e) => {
-    preview.drag = { x: e.clientX, yaw: preview.yaw, id: e.pointerId };
-    el.setPointerCapture?.(e.pointerId);
-    el.style.cursor = 'grabbing';
-  });
-  el.addEventListener('pointermove', (e) => {
-    const d = preview.drag;
-    if (!d || d.id !== e.pointerId) return;
-    preview.yaw = d.yaw + (e.clientX - d.x) * 0.012;
-    preview.idle = 0;
-  });
-  const release = () => {
-    preview.drag = null;
-    preview.idle = 0;
-    el.style.cursor = 'grab';
-  };
-  el.addEventListener('pointerup', release);
-  el.addEventListener('pointercancel', release);
-  return preview;
-}
-
-/**
- * L'aperçu rend son contexte WebGL (un deuxième, à côté de celui du jeu) dès qu'on quitte l'éditeur : sur une
- * tablette modeste, la mémoire graphique est comptée. Un nouveau est créé à la prochaine ouverture.
- */
-function disposePreview(pv) {
-  if (!pv) return;
-  pv.running = false;
-  if (preview === pv) preview = null;
-  if (pv.avatar) {
-    pv.holder.remove(pv.avatar.root);
-    removeAvatarShadow(pv.avatar);
-    disposeModel(pv.avatar.root);
-    pv.avatar = null;
-  }
-  pv.studio.dispose();
-  pv.renderer.dispose();
-  try {
-    pv.renderer.forceContextLoss();
-  } catch {
-    /* déjà perdu */
-  }
-  pv.renderer.domElement.remove();
-}
-
-/**
- * Recule la caméra pour que le personnage tienne en entier, quelle que soit la forme de l'aperçu
- * (large sur téléphone, haut et étroit sur ordinateur), au-dessus de l'indication du bas.
- */
-function framePreview(camera, w, h) {
-  const t = Math.tan((PREVIEW_FOV / 2) * (Math.PI / 180));
-  const pads = PREVIEW_PAD_TOP + PREVIEW_PAD_BOTTOM;
-  // Hauteur vue à la distance du personnage : il faut y loger sa hauteur et les marges, et sa largeur.
-  const view = Math.max((PREVIEW_H * h) / Math.max(1, h - pads), (PREVIEW_W * h) / w);
-  const k = view / h; // mètres par pixel
-  const spare = view - PREVIEW_H - pads * k; // place en trop : partagée entre le haut et le bas
-  const mid = PREVIEW_BOTTOM - (PREVIEW_PAD_BOTTOM * k + spare / 2) + view / 2;
-  camera.aspect = w / h;
-  camera.position.set(0, mid + 0.22, view / 2 / t);
-  camera.lookAt(0, mid, 0);
-  camera.updateProjectionMatrix();
-}
-
-/** Angle équivalent à a (à un tour près) le plus proche de target : pour revenir de face sans faire un tour. */
-const nearAngle = (a, target) => target + ((((a - target) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-
-export function showAvatarEditor(ui, profile, onDone) {
-  const look = { ...profile.avatar };
-  const pv = getPreview();
-  const canvasBox = h('div', { class: 'avatar-preview' }, pv.renderer.domElement, h('span', { class: 'avatar-spin' }, `↔ ${t('avatarSpin')}`));
-  const rebuild = () => {
-    if (pv.avatar) {
-      pv.holder.remove(pv.avatar.root);
-      removeAvatarShadow(pv.avatar);
-      disposeModel(pv.avatar.root);
-    }
-    pv.avatar = buildAvatar(look);
-    pv.holder.add(pv.avatar.root);
-    pv.studio.setAvatar(pv.avatar, pv.holder);
-  };
-  rebuild();
-  pv.running = true;
-  pv.yaw = PREVIEW_YAW;
-  pv.idle = 99;
-  pv.drag = null;
-  let last = performance.now();
-  let time = 0;
-  // Le personnage est vivant dans l'aperçu : il respire, cligne des yeux, regarde un peu autour de
-  // lui, mais sans geste d'attente (se gratter la tête, s'étirer…) : rien ne cache le visage.
-  const life = { speed: 0, noGestures: true };
-  const loop = () => {
-    if (!pv.running) return;
-    // (l'éditeur a été quitté sans « Terminé » : l'écran a été remplacé)
-    if (!pv.renderer.domElement.isConnected) {
-      disposePreview(pv);
-      return;
-    }
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    time += dt;
-    if (pv.avatar) {
-      animateAvatarWalk(pv.avatar, 0, 0);
-      updateAvatarLife(pv.avatar, dt, life);
-      pv.studio.sync(pv.avatar);
-    }
-    const w = canvasBox.clientWidth || 240;
-    const hh = canvasBox.clientHeight || 300;
-    const px = pv.renderer.getPixelRatio();
-    if (pv.renderer.domElement.width !== Math.floor(w * px) || pv.renderer.domElement.height !== Math.floor(hh * px)) {
-      pv.renderer.setSize(w, hh, false);
-      framePreview(pv.camera, w, hh);
-    }
-    // Lâché depuis un moment : il revient de face (par le plus court chemin), puis se balance à peine.
-    if (!pv.drag) {
-      pv.idle += dt;
-      if (pv.idle > 1.6) {
-        const target = nearAngle(PREVIEW_YAW, pv.yaw);
-        pv.yaw += (target - pv.yaw) * Math.min(1, dt * 2.2);
-      }
-    }
-    const sway = Math.min(1, Math.max(0, pv.idle - 2.5));
-    pv.holder.rotation.y = pv.yaw + 0.07 * Math.sin(time * 0.5) * sway;
-    pv.renderer.render(pv.scene, pv.camera);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
-
-  const swatches = (key, colors) => h('div', { class: 'swatches' }, colors.map((c) => h('button', {
-    class: `swatch-btn ${look[key] === c ? 'selected' : ''}`,
-    style: { background: hexColor(c) },
-    'aria-label': hexColor(c),
-    onClick: (e) => {
-      look[key] = c;
-      e.currentTarget.parentElement.querySelectorAll('.selected').forEach((x) => x.classList.remove('selected'));
-      e.currentTarget.classList.add('selected');
-      rebuild();
-    },
-  })));
-  const styles = h('div', { class: 'row wrap' }, STYLES.map((s) => h('button', {
-    class: `small ${look.hairStyle === s ? 'primary' : ''}`,
-    onClick: (e) => {
-      look.hairStyle = s;
-      e.currentTarget.parentElement.querySelectorAll('.primary').forEach((x) => x.classList.remove('primary'));
-      e.currentTarget.classList.add('primary');
-      rebuild();
-    },
-  }, t(`hs_${s}`))));
-  const hat = h('label', { class: 'check' }, h('input', {
-    type: 'checkbox',
-    checked: look.hat,
-    onChange: (e) => { look.hat = e.target.checked; rebuild(); },
-  }), ` 🧢 ${t('hat')}`);
-
-  // Personnage : un des enfants réalistes, ou le personnage dessiné (couleurs et coiffure au choix, en dessous).
-  if (!look.character) look.character = characterOf(look) ?? DRAWN;
-  const drawnOptions = h('div', { class: 'avatar-drawn' });
-  const realHint = h('p', { class: 'avatar-hint' }, t('charRealHint'));
-  const showDrawn = () => {
-    const drawn = look.character === DRAWN;
-    drawnOptions.style.display = drawn ? '' : 'none';
-    realHint.style.display = drawn ? 'none' : '';
-  };
-  const characters = h('div', { class: 'row wrap' }, [...PLAYER_CHARACTERS, DRAWN].map((id) => h('button', {
-    class: `small ${look.character === id ? 'primary' : ''}`,
-    onClick: (e) => {
-      look.character = id;
-      e.currentTarget.parentElement.querySelectorAll('.primary').forEach((x) => x.classList.remove('primary'));
-      e.currentTarget.classList.add('primary');
-      showDrawn();
-      rebuild();
-    },
-  }, id === DRAWN ? `🎨 ${t('char_drawn')}` : `${CHARACTERS[id].emoji} ${t(CHARACTERS[id].girl ? 'char_girl' : 'char_boy')}`)));
-
-  const done = () => {
-    disposePreview(pv);
-    profile.avatar = look;
-    // Partie en cours : c'est elle qui sauvegarde (elle sait quelle version est la sienne sur l'appareil).
-    if (ui.game?.running && ui.game.profile === profile) ui.game.save();
-    else saveProfile(profile);
-    ui.game?.player?.setAvatar(look);
-    onDone?.();
-  };
-
-  drawnOptions.append(
-    h('h3', {}, t('skin')), swatches('skin', SKINS),
-    h('h3', {}, t('hair')), swatches('hair', HAIRS),
-    h('h3', {}, t('hairStyle')), styles,
-    h('h3', {}, t('top')), swatches('top', CLOTHES),
-    h('h3', {}, t('bottom')), swatches('bottom', CLOTHES),
-    h('h3', {}, t('shoes')), swatches('shoes', CLOTHES),
-    hat);
-  showDrawn();
-  ui.screen.replaceChildren(h('div', { class: 'menu avatar-editor' },
-    h('h1', {}, `👕 ${t('avatarTitle')}`),
-    h('div', { class: 'avatar-layout' },
-      canvasBox,
-      h('div', { class: 'avatar-options' },
-        h('h3', {}, t('character')), characters, realHint,
-        drawnOptions)),
-    // (📱 le bouton retour fait « ✅ » : les choix sont gardés, UI.back)
-    h('button', { class: 'primary big', 'data-escape': true, onClick: done }, `✅ ${t('done')}`)));
-  showScreen(ui);
 }
 
 /**

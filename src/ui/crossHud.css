@@ -26,14 +26,25 @@
 .cx-note.silver { box-shadow: inset 0 -3px 0 #c3cad0; }
 .cx-note.bronze { box-shadow: inset 0 -3px 0 #b8793e; }
 @keyframes cx-in { from { opacity: 0; transform: translateY(-8px); } }
-/* Le chrono est ici : la pastille « Tu montes… » ne le répète pas sur téléphone, et l'objectif suivi laisse la place. */
+/* Le chrono est ici : la pastille « 0:01 · 1/4 troncs » ne le répète pas, et l'objectif suivi laisse la place. */
 body:has(.cross-hud > :not([hidden])) #quest-tracker { visibility: hidden; }
+#status-bar .ride-chip.timing { display: none; }
 /* (les messages passent dessous) */
 @media (min-width: 1001px) and (max-width: 1199px) { body:has(.cx-bar:not([hidden])) #toasts { top: calc(176px + var(--safe-t)) !important; } }
-@media (pointer: coarse), (max-width: 640px) {
-  #status-bar .ride-chip.timing { display: none; }
+/* (téléphone : pendant le cross, les pastilles attendent, et les messages passent sous le chrono et la qualité de l'appel) */
+@media (max-width: 640px) {
+  body:has(.cross-hud > :not([hidden])) #status-bar { visibility: hidden; }
+  body:has(.cx-bar:not([hidden])) #toasts { top: calc(var(--hud-bottom, 90px) + 118px) !important; }
 }
 @media (max-width: 1000px) { .cross-hud { top: calc(var(--hud-bottom, 150px) + 8px); } }
-@media (max-height: 480px) { .cross-hud { top: calc(var(--hud-tools-bottom, 60px) + 6px); } }
+/* (téléphone en paysage : entre la carte d'infos et le bouton du menu) */
+@media (max-height: 480px) {
+  .cross-hud {
+    top: calc(10px + var(--safe-t)); left: calc(var(--hud-info-right, 282px) + 8px); translate: none;
+    width: calc(100vw - var(--hud-info-right, 282px) - 98px - var(--safe-r)); max-width: none;
+  }
+  body:has(.cross-hud > :not([hidden])) #status-bar { visibility: hidden; }
+  body:has(.cx-bar:not([hidden])) #toasts { top: calc(98px + var(--safe-t)) !important; }
+}
 body.mgmt .cross-hud, body.modal-open .cross-hud { display: none; }
 @media (prefers-reduced-motion: reduce) { .cx-note { animation: none; } }

@@ -14,7 +14,7 @@ const FADE = { high: [34, 62], low: [24, 44] };
 // Côté (m) des carrés du pré.
 const CELL = 16;
 // Ombre au pied des brins (0 : noir, 1 : rien) : l'herbe se fond dans le sol.
-const ROOT_SHADE = 0.42;
+const ROOT_SHADE = 0.5;
 // Couleur de la paille (brins et touffes sèches, sRGB) : la part de touffes sèches vient de la saison (opts.dry).
 const STRAW = 0xb4a46a;
 
@@ -30,8 +30,8 @@ function tuftGeometry(count, seed) {
   for (let b = 0; b < count; b++) {
     const a = (b / count) * Math.PI * 2 + rng() * 1.4;
     const tall = rng();
-    const h = 0.12 + tall * tall * 0.4;
-    const w = 0.009 + rng() * 0.008;
+    const h = 0.1 + tall * tall * 0.3;
+    const w = 0.005 + rng() * 0.005;
     const lean = 0.05 + rng() * 0.16 + (rng() < 0.18 ? 0.14 : 0);
     const dx = Math.cos(a);
     const dz = Math.sin(a);

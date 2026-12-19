@@ -88,6 +88,18 @@ export function pickQuality({ stored = null, platform = 'web', coarse = false, m
   return coarse && minScreen < 700 ? 'low' : 'high';
 }
 
+/** Choix « Automatique » dans ⚙️ Réglages : comme si rien n'avait été choisi. */
+export const QUALITY_AUTO = 'auto';
+
+/** Vrai si la qualité suit l'appareil : rien de choisi, ou « Automatique » (voir sceneryDetail.js). */
+export function isQualityAuto() {
+  try {
+    return (localStorage.getItem(QUALITY_KEY) ?? QUALITY_AUTO) === QUALITY_AUTO;
+  } catch {
+    return true; // (pas de stockage : rien n'a pu être choisi)
+  }
+}
+
 /** Qualité de départ de cet appareil (voir pickQuality). */
 export function readQuality() {
   let stored = null;
@@ -96,7 +108,7 @@ export function readQuality() {
   } catch {
     /* rien */
   }
-  if (stored) return stored;
+  if (stored && stored !== QUALITY_AUTO) return stored;
   const nav = globalThis.navigator ?? {};
   return pickQuality({
     platform: appPlatform(),

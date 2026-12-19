@@ -19,7 +19,7 @@ const SNOW_LEDGES = 0.78;
 // l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; l : clarté au moins, jamais bleu nuit).
 // Tuiles : terre cuite patinée, moins vive qu'une tuile neuve (teinte gardée entre hMin et hMax, saturation au plus
 // s, clarté entre lMin et lMax).
-const GREY = { slate: { h: 0.6, s: 0.025, l: 0.4 } };
+const GREY = { slate: { h: 0.6, s: 0.02, l: 0.5 } };
 const TERRACOTTA = { tiles: { hMin: 0.025, hMax: 0.055, s: 0.36, lMin: 0.36, lMax: 0.42 } };
 // Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets, relief au plus).
 const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } };
@@ -30,6 +30,10 @@ const PATINA = { tiles: 0.55 };
 const COURSES = { slate: { rows: 13, joint: 0.62 } };
 // Taches douces (bruit à deux échelles, 2,5 m et 0,6 m) : casse la répétition des tuiles, des ardoises et du sable.
 const PATCHES = { slate: 0.45, tiles: 0.3, sand: 0.4 };
+
+// Part de la couleur propre de la photo gardée (le reste : sa clarté seule) : peint ou teinté, un bois n'a plus les
+// planches bleutées et orangées de la photo.
+const CHROMA = { planks: 0.35 };
 
 // Taille d'une répétition de chaque photo (m) : [largeur, hauteur].
 const TILE = {
@@ -51,7 +55,7 @@ export const hasFacades = () => !!sharedTexture(BUILDING_TEX.plaster.color);
  * Projection « en boîte » : la face prend les axes du monde les plus proches de son plan (le toit garde ses rangs de
  * tuiles à l'horizontale), et son relief suit ces mêmes axes.
  */
-function boxMapping(sh, { tile, rotate, mean, patches = 0, courses = null, patina = 0, snowGround = false }) {
+function boxMapping(sh, { tile, rotate, mean, patches = 0, courses = null, patina = 0, snowGround = false, chroma = 1 }) {
   if (snowGround) sh.uniforms.gSnowTop = gfx.snowTop;
   sh.uniforms.facadeTile = { value: new THREE.Vector2(1 / tile[0], 1 / tile[1]) };
   sh.uniforms.facadeMean = { value: new THREE.Vector3(...mean) };
@@ -111,7 +115,8 @@ float fNoise(vec2 p) {
   fUv.x += fRowSeed * 3.7;` : ''}
   // (la photo divisée par sa couleur moyenne : la matière prend en moyenne la couleur demandée)
   vec4 fTex = textureGrad(map, fUv, fGx, fGy);
-  diffuseColor.rgb *= fTex.rgb / facadeMean;
+  ${chroma < 1 ? `diffuseColor.rgb *= mix(vec3(dot(fTex.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(facadeMean, vec3(0.2126, 0.7152, 0.0722))), fTex.rgb / facadeMean, ${chroma.toFixed(2)});`
+    : 'diffuseColor.rgb *= fTex.rgb / facadeMean;'}
   ${patches > 0 ? `float fVar = fNoise(fUv * 0.8) * 0.6 + fNoise(fUv * 3.1 + 5.0) * 0.4;
   diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * fVar, ${patches.toFixed(2)});` : ''}
   ${patina > 0 ? `// (patine : taches de mousse et de suie, à deux échelles)
@@ -173,7 +178,7 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   const courses = COURSES[kind] ?? null;
   const patina = PATINA[kind] ?? 0;
   const snowGround = !!SNOW_GROUND[kind];
-  m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean, patches, courses, patina, snowGround });
+  m.onBeforeCompile = (sh) => boxMapping(sh, { tile, rotate, mean: def.mean, patches, courses, patina, snowGround, chroma: CHROMA[kind] ?? 1 });
   m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${patches}-${!!courses}-${patina}-${snowGround}`;
   return m;
 }

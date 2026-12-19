@@ -24,12 +24,15 @@ const TWIG_LENGTH = [0, 0.55, 0.5, 0.4];
 // Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net.
 const TIP_RADIUS = 0.15;
 // Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
-const BARK_BASE = new THREE.Color(0x6f6158);
-const BARK_TIP = new THREE.Color(0xa3978c);
+const BARK_BASE = new THREE.Color(0x94857a);
+const BARK_TIP = new THREE.Color(0xb3a698);
 // Graines des trois formes.
 const SEEDS = [11, 29, 47];
 // Arbres au-delà de FAR_FROM (m) du centre de la ferme : version sans brindilles, sans ombre portée.
 const FAR_FROM = 62;
+
+// Les feuilles poussent à partir de ce niveau de branches.
+const LEAF_LEVEL = 2;
 
 const cache = new Map();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -63,7 +66,7 @@ function tube(out, points, radii, sides, shade) {
     for (let s = 0; s < sides; s++) {
       const a = base + i * sides + s;
       const bb = base + i * sides + ((s + 1) % sides);
-      out.idx.push(a, a + sides, bb, bb, a + sides, bb + sides);
+      out.idx.push(a, bb, a + sides, bb, bb + sides, a + sides);
     }
   }
 }
@@ -98,6 +101,8 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
     shade.push(age + (i / segs) * 0.22);
   }
   tube(out, points, radii, SIDES[level], shade);
+  // (où poussent les feuilles : le bout et le milieu des branches fines ; voir leafyTree.js)
+  if (level >= LEAF_LEVEL) out.tips.push(points[segs].clone(), points[Math.ceil(segs / 2)].clone());
   if (level >= maxLevel) return;
   const count = CHILDREN[level] + (rng() < 0.4 ? 1 : 0);
   const az0 = rng() * Math.PI * 2;
@@ -128,9 +133,9 @@ export function bareTreeGeometry(variant, maxLevel) {
   const key = `${variant}-${maxLevel}`;
   if (cache.has(key)) return cache.get(key);
   const rng = mulberry32(SEEDS[variant % SEEDS.length]);
-  const out = { pos: [], nor: [], col: [], idx: [] };
+  const out = { pos: [], nor: [], col: [], idx: [], tips: [] };
   branch(out, rng, maxLevel, {
-    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.26, level: 0, age: 0,
+    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.2, level: 0, age: 0,
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
@@ -148,19 +153,54 @@ export function bareTreeGeometry(variant, maxLevel) {
   const s = TREE_HEIGHT / (geo.boundingBox.max.y - geo.boundingBox.min.y);
   geo.scale(s, s, s);
   geo.computeBoundingSphere();
+  geo.userData.tips = out.tips.map((p) => p.multiplyScalar(s));
   cache.set(key, geo);
   return geo;
 }
 
+/** Écorce crevassée : des sillons le long du bois et des plaques de mousse et de lichen, dans le repère de l'arbre. */
+function grooves(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vBark;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = position;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+varying vec3 vBark;
+float barkHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float barkNoise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 a = vec4(barkHash(i), barkHash(i + vec3(1, 0, 0)), barkHash(i + vec3(0, 1, 0)), barkHash(i + vec3(1, 1, 0)));
+  vec4 b = vec4(barkHash(i + vec3(0, 0, 1)), barkHash(i + vec3(1, 0, 1)), barkHash(i + vec3(0, 1, 1)), barkHash(i + vec3(1, 1, 1)));
+  vec4 m = mix(a, b, f.z);
+  return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y);
+}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  // (au loin, les sillons se fondent en leur moyenne : pas de scintillement)
+  float close = 1.0 - smoothstep(10.0, 34.0, length(vViewPosition));
+  float ridge = abs(barkNoise(vBark * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
+  diffuseColor.rgb *= mix(0.95, 0.62 + 0.6 * smoothstep(0.02, 0.5, ridge), close);
+  float moss = smoothstep(0.52, 0.75, barkNoise(vBark * 2.1 + 4.0)) * (1.0 - smoothstep(0.4, 3.2, vBark.y));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.045), moss * 0.55);
+}`);
+}
+
+/** Les trois formes d'arbres (été et hiver : la même ramure, avec ou sans feuilles). */
+export const TREE_SHAPES = SEEDS.length;
+
 /** Matière de l'écorce nue (couleurs des sommets), avec la neige sur le dessus des branches si capped. */
-function barkMaterial(capped) {
+export function barkMaterial(capped) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  m.onBeforeCompile = grooves;
+  m.customProgramCacheKey = () => 'bark';
   if (capped) snowCap(m, { threshold: 0.3 });
   return m;
 }
 
 /** Instances d'une géométrie pour des spots (lacet, échelle, un arbre sur deux un peu plus élancé). */
-function instances(geo, mat, spots, shadow) {
+export function treeInstances(geo, mat, spots, shadow) {
   const im = new THREE.InstancedMesh(geo, mat, spots.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -187,8 +227,8 @@ export function bareForest(spots, capped, farFrom = FAR_FROM) {
     const mine = spots.filter((_, i) => i % SEEDS.length === v);
     const near = mine.filter((p) => Math.hypot(p.x, p.z) < farFrom);
     const far = mine.filter((p) => Math.hypot(p.x, p.z) >= farFrom);
-    if (near.length) g.add(instances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
-    if (far.length) g.add(instances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
+    if (near.length) g.add(treeInstances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
+    if (far.length) g.add(treeInstances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
   });
   return g;
 }

@@ -12,10 +12,10 @@ export const EAR_SIZE = 0.82;
  * modèle. Fine entre les yeux et les naseaux, plus large aux naseaux ; presque inchangée autour des yeux (z = 0,22).
  */
 export const HEAD_WIDTH = [
-  [-0.1, 1, 1], [0.1, 0.97, 0.88], [0.22, 0.95, 0.8], [0.36, 0.9, 0.78], [0.5, 0.82, 0.82], [0.66, 0.78, 0.8], [0.78, 0.8, 0.78], [0.88, 0.86, 0.78], [1, 0.86, 0.8],
+  [-0.1, 1, 1], [0.1, 0.97, 0.88], [0.22, 0.95, 0.82], [0.36, 0.89, 0.84], [0.5, 0.81, 0.84], [0.66, 0.77, 0.81], [0.78, 0.8, 0.79], [0.88, 0.86, 0.78], [1, 0.86, 0.8],
 ];
-/** Reliefs : [z, y, demi-longueur, demi-hauteur, saillie vers l'extérieur] : arcade, salière, crête faciale. */
-const RELIEF = [[0.17, 0.15, 0.07, 0.035, 0.009], [0.07, 0.12, 0.05, 0.035, -0.008], [0.42, 0.03, 0.13, 0.022, 0.007]];
+/** Reliefs : [z, y, demi-longueur, demi-hauteur, saillie vers l'extérieur] : arcade, salière, creux sous la crête faciale comblé. */
+const RELIEF = [[0.17, 0.15, 0.07, 0.035, 0.009], [0.07, 0.12, 0.05, 0.035, -0.008], [0.42, -0.03, 0.15, 0.05, 0.007]];
 /** Dessous de la tête remonté entre les ganaches et le menton (auge, barbe) : de z0 à z1, part de la hauteur. */
 const JAW_LIFT = { z0: 0.5, z1: 0.84, amount: 0.1 };
 

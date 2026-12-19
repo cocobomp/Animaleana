@@ -384,8 +384,8 @@ ${NATURAL_BODY}
       float onBody = smoothstep(1.02, 1.22, h + (hFbm(P * 4.0 + 5.0) - 0.5) * 0.25) * (bodyS + isLeg);
       float bl = smoothstep(-0.04, 0.04, edge) * onBody;
       float frost = (1.0 - smoothstep(0.0, 0.12, abs(edge + 0.06))) * mix(step(0.5, hNoise(P * 150.0)), 0.5, aa) * onBody;
-      vec3 inside = mix(hSec, hCoat, spot);
-      inside = mix(inside, mix(hSec, hCoat, 0.3), halo * 0.5);
+      vec3 inside = mix(hSec, hNatCoat, spot);
+      inside = mix(inside, mix(hSec, hNatCoat, 0.3), halo * 0.5);
       // (quelques taches blanches détachées devant le bord, sur la robe foncée : des flocons, pas une ligne)
       float flake = (1.0 - smoothstep(r * 0.55 - 0.02, r * 0.55 + 0.02, dd)) * step(0.55, fract(cl.z * 7.3))
         * smoothstep(-0.3, -0.08, edge) * (1.0 - bl) * onBody;
@@ -478,7 +478,8 @@ ${NATURAL_MUZZLE}
     c *= 1.0 - ${glf(FORE_SHADE)} * fsh * hFore.w;
   }
   // (plus épais au-dessus : le bord de la paupière supérieure et ses cils)
-  float lidR = hl.y > hEye.y ? 1.24 : 1.14;
+  // (dessous aussi : peau noire large et fondue, comme un trait de khôl ; le rebord clair de la paupière disparaît)
+  float lidR = mix(1.5, 1.24, smoothstep(-0.7, 0.4, (hl.y - hEye.y) / max(hEye.w, 1e-4)));
   // (quelques triangles du coin arrière de la paupière sont numérotés d'une autre partie, sans poids de tête : le
   // repère de la tête vaut sur tous les sommets, la distance à l'œil suffit)
   float headLid = max(max(isHead, headW), 1.0 - smoothstep(2.4, 3.0, eyeD));
@@ -578,8 +579,16 @@ ${NATURAL_MUZZLE}
   // étiré, faisait un pan triangulaire à arête vive ; pas de modelé peint sur elle — l'occlusion reste : sous l'œil,
   // le creux du bord de la paupière inférieure sortait en croissant clair)
   hDet *= 1.0 - hLid;
-  // (membres noirs : le modelé peint y faisait des anneaux clairs au paturon et au canon)
-  hDet *= 1.0 - 0.7 * pts * hNatS.w;
+  // (coin arrière de l'œil : une tache grise du modelé peint)
+  float nearEye = headLid * ( 1.0 - smoothstep( 1.5, 2.6, eyeD ) );
+  hDet *= 1.0 - nearEye;
+  hAOt = mix( hAOt, 1.0, nearEye );
+  // (membres noirs, paturons : le modelé peint y faisait des anneaux clairs)
+  hDet *= 1.0 - 0.7 * max(pts * hNatS.w, isLeg * (1.0 - smoothstep(0.16, 0.3, h)));
+  // (grasset : le pli peint et creusé d'origine barrait la cuisse d'une bande sombre)
+  float stifle = isLeg * step(1.5, legI) * smoothstep(0.55, 0.75, h) * (1.0 - smoothstep(1.1, 1.35, h));
+  hDet *= 1.0 - 0.75 * stifle;
+  hAOt = mix(hAOt, 1.0, 0.75 * stifle);
   c *= mix(1.0, hDetTex.r * 2.0, hDet);
 #else
   c *= 1.0 + (hNoise(P * vec3(320.0, 110.0, 70.0)) - 0.5) * 0.07 * (1.0 - aa) * (1.0 - isHoof);
@@ -878,7 +887,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
       sheen: black ? COAT_SHINE.blackSheen : sheen ? 0.32 + sheen * 0.6 : 0.2 + COAT_SHINE.goldSheen * gold,
       sheenRoughness: sheen ? 0.3 : 0.55,
       sheenColor,
-      specularIntensity: sheen ? 1 : 0.55, // (poil mat : à 1, des plages blanches de plastique sur l'épaule et les joues)
+      specularIntensity: sheen ? 1 : black ? 0.45 : 0.55, // (poil mat : à 1, des plages blanches de plastique sur l'épaule et les joues)
     })
     : new THREE.MeshStandardMaterial(opts);
   // Cheval réaliste (horseReal.js) : modelé peint (gris) et relief du modèle, sabots à hauteur fixe.
@@ -901,6 +910,7 @@ attribute vec3 hInfo;
 attribute float hAO;
 #ifdef H_REAL
 attribute float hHead;
+attribute float hLeg;
 varying float vHHead;
 attribute vec4 hHL;
 varying vec4 vHHL;

@@ -135,7 +135,7 @@ export function hairStrandPixels() {
       const chw = step * (0.55 + 0.2 * rng());
       const e = Math.abs(cy - yc) / half; // 0 au milieu de la rangée, 1 au bord
       // (petites mèches de tons et de reflets différents : elles restent lisibles une fois les crins fondus)
-      const ctone = 0.6 + 0.4 * rng();
+      const ctone = 0.7 + 0.3 * rng();
       const cshift = rng();
       const clen = Math.min(1, (0.8 + 0.2 * rng()) * (1 - 0.12 * e * e));
       const cconv = 0.18 + 0.17 * rng();
@@ -524,6 +524,11 @@ export function hairColor(hex) {
   c.multiplyScalar(1.15 - 0.3 * smooth(0.15, 0.5, l));
   const top = Math.max(c.r, c.g, c.b);
   if (top > HAIR_TOP) c.multiplyScalar(HAIR_TOP / top);
+  // (crins lavés, crème : le plafond et le ciel bleu les grisaient ; un peu plus chauds)
+  if (l > 0.5 && c.b < c.r * 0.85) {
+    c.g *= 0.95;
+    c.b *= 0.9;
+  }
   return c;
 }
 

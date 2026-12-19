@@ -19,7 +19,7 @@ export function naturalCoat(base, seed = 1) {
   const c = base.clone();
   const hsl = c.getHSL({}, THREE.SRGBColorSpace);
   const hue = hsl.h * 360;
-  const red = ramp(4, 12, hue) * ramp(54, 44, hue) * ramp(0.2, 0.42, hsl.s);
+  const red = ramp(4, 12, hue) * ramp(54, 44, hue) * ramp(0.2, 0.42, hsl.s) * ramp(0.84, 0.74, hsl.l);
   if (red <= 0) return c;
   // (palomino et isabelle, déjà clairs : la clarté reste, seule la saturation baisse)
   const dark = NATURAL.light + (1 - NATURAL.light) * ramp(0.45, 0.62, hsl.l);

@@ -115,7 +115,9 @@ describe('robes crédibles (étape 8)', () => {
     expect(m.specularIntensity).toBeLessThan(1);
     expect(m.sheenColor.r).toBeGreaterThan(m.sheenColor.b);
     const bay = material('selle_francais', 0);
-    expect(bay.specularIntensity).toBe(1);
+    // (toutes les robes sont mates ; le noir encore un peu plus)
+    expect(m.specularIntensity).toBeLessThan(bay.specularIntensity);
+    expect(bay.specularIntensity).toBeLessThan(1);
     expect(compile(m).fragmentShader).toContain('0.78 + 0.44 * hGrainV');
   });
 

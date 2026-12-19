@@ -14,7 +14,8 @@ import * as THREE from 'three';
 /** Arête divisée, passe par passe, si ses normales s'écartent de plus de angle (rad) et si elle dépasse minLen (m). */
 export const FINE_PASSES = [{ angle: 0.16, minLen: 0.013 }, { angle: 0.2, minLen: 0.018 }];
 /** Saillie la plus grande d'un milieu d'arête (part de la longueur de l'arête). */
-const MAX_BULGE = 0.22;
+// (au-delà, la peau perçait la crinière à la nuque)
+const MAX_BULGE = 0.09;
 /** Part gardée de la courbe dans les creux. */
 const HOLLOW = 0.3;
 const WELD = 2e4; // (sommets confondus à 0,05 mm près : les deux bords d'une couture d'UV)
@@ -143,7 +144,7 @@ export function fineCoat(coarse) {
   const A = coarse.attributes;
   const count = A.position.count;
   const pos = Array.from(A.position.array);
-  const attrs = ['uv', 'hInfo', 'hAO', 'hHead', 'hHL'].map((name) => ({ name, size: A[name].itemSize, data: Array.from(A[name].array) }));
+  const attrs = ['uv', 'hInfo', 'hAO', 'hHead', 'hLeg', 'hHL'].map((name) => ({ name, size: A[name].itemSize, data: Array.from(A[name].array) }));
   const M = {
     pos,
     smooth: weldedNormals(A.position.array, A.normal.array, count),

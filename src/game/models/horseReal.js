@@ -1029,7 +1029,7 @@ export const TAIL_CLEAR = 0.1;
  * tête. (34 cm : une crinière de cheval de selle qui tombe sur l'encolure ; à 24 cm, recourbée par la pesanteur,
  * elle ne pendait que de 10 cm et se lisait comme une crête de lamelles.) MANE_MAX : borne de la plus longue.
  */
-const MANE_LEN = 0.34;
+const MANE_LEN = 0.365;
 const MANE_MAX = 0.62;
 const MANE_STYLE = {
   normal: { len: 1, n: 1, lift: 0.3, other: 0 },
@@ -1037,7 +1037,7 @@ const MANE_STYLE = {
   thick: { len: 1.05, n: 1.2, lift: 0.3, other: 0.25 },
   short: { len: 0.42, n: 0.85, lift: 0.65, other: 0 },
 };
-const FORELOCK = { normal: 0.46, long: 0.56, thick: 0.48, short: 0.26, brush: 0.26, foal: 0.18 };
+const FORELOCK = { normal: 0.52, long: 0.6, thick: 0.54, short: 0.26, brush: 0.26, foal: 0.18 };
 /**
  * Crins « en volume » (masse + cartes) : une masse lissée liée au squelette (rouleau de la crinière, mèche du toupet,
  * fuseau de la queue) donne le volume et la silhouette, peinte en crins (bande du bas de la texture) ; les cartes,
@@ -1065,7 +1065,7 @@ const LEFT_VSPAN = 0.5;
 const LEFT_STEP = 0.05;
 const MANE_MASS_LEN = 0.8;
 const FORE_CARDS = 0.6;
-const FORE_THICK = 0.011;
+const FORE_THICK = 0.008;
 const FORE_LOCKS = 3;
 const FORE_LOCK_BUMP = 0.005;
 const FORE_CORE = 0.3;
@@ -1821,7 +1821,7 @@ function forelockCards(S, B, body, base) {
   hd.grad = gradOf(hd, V(0, 1, 0).applyQuaternion(q));
   // (racines au milieu de celles d'avant : plus en arrière, sur la pente de la nuque, les mèches glissaient vers
   // l'encolure ; 8 à 9 cm de large en haut, entre les oreilles sans les toucher)
-  const z0 = ez0 + 0.032;
+  const z0 = ez0 + 0.028;
   const halfM = Math.abs(eL.x - eR.x) * 0.44;
   // Largeur (demi, repère de la tête) le long du toupet : pleine en haut, un peu évasée sous les oreilles, resserrée en
   // pointe à 80 % de sa longueur, une pointe fine au bout.
@@ -2612,6 +2612,9 @@ function shapeFor(base, B) {
     for (let k = 0; k < 4; k++) if (hb.includes(coat.si[i * 4 + k])) headW[i] += coat.sw[i * 4 + k];
   }
   smoothOnMesh(headW, coat.index, 3);
+  // (part « membre », continue : sens du poil, horseCoatSatin.js)
+  const legW = part.map((x) => (x >= PART.leg0 && x <= PART.hoof ? 1 : 0));
+  smoothOnMesh(legW, coat.index, 3);
   // Finitions de près (étape 9) : oreilles creusées (et leur face avant repérée pour le shader : poils clairs à
   // l'intérieur), naseau ouvert, œil et sabots repérés pour le shader de la robe.
   const earScale = D.scale.head ** 0.6 * (B.ears ?? 1) * EAR_SIZE;
@@ -2651,6 +2654,7 @@ function shapeFor(base, B) {
       hInfo: new THREE.BufferAttribute(info, 3),
       hAO: new THREE.BufferAttribute(ao, 1),
       hHead: new THREE.BufferAttribute(headW, 1),
+      hLeg: new THREE.BufferAttribute(legW, 1),
       hHL: new THREE.BufferAttribute(hhl, 4),
     }),
     // (axe du regard par sommet : le reflet reste dans l'ouverture des paupières, eyeMaterial)
@@ -3618,6 +3622,7 @@ function featherCards(S, B, look) {
     // des membres roux)
     const legC = white ? new THREE.Color(0xf1ede6) : traits.points ? new THREE.Color(look.maneCore ?? look.mane ?? look.coat)
       : traits.roan > 0 ? roanBase(look.coat ?? 0x9c8a80) : new THREE.Color(look.coat);
+    if (!(traits.roan > 0)) legC.copy(naturalCoat(legC, look.seed ?? 1));
     if (!white && !traits.points) legC.multiplyScalar(1.2).lerp(new THREE.Color(0xd9c3a5), 0.1);
     legC.copy(hairColor(legC));
     // (rubans fins et nombreux : des poils, pas des bottes pleines)

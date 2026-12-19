@@ -279,7 +279,7 @@ export class FreeJumps {
     resetPose(e);
     pl.avatar.root.rotation.x = 0;
     pl.jumpPose = 0;
-    pl.onStep?.(true, true); // (les sabots retombent)
+    g.rideFeel?.landed(); // (les sabots frappent, la poussière vole)
     for (const o of this.logs) o.prev = null;
     if (j.step) return; // (enjambé au trot : rien à fêter)
     const crossNews = this.crossLanded(j.o);

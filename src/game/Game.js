@@ -53,6 +53,7 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
@@ -247,6 +248,8 @@ export class Game {
     this.clients = new Clients(this); // visiteurs, animaux confiés, métiers
     this.activities = new Activities(this);
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
+    this.rideFeel = new RideFeel(this); // 🐎 sabots, poussière, caméra qui respire
+    this.rig.feel = (dt, first) => this.rideFeel.camera(dt, first);
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
     this.luckyShoes = new LuckyShoes(this); // 🍀 le fer du jour, puis sur la porte de son box
     this.openDay = new OpenDay(this); // 🎪 portes ouvertes (src/game/OpenDay.js)
@@ -725,11 +728,8 @@ export class Game {
     this.rideCamera.riding = false; // (la vue à cheval de cette partie, dès qu'on monte)
     this.player = this.player ?? new Player(this.scene, this.world, profile.avatar);
     this.player.setAvatar(profile.avatar);
-    // Bruit des pas selon le sol (herbe, terre, plancher, pierre…), sabots à cheval.
-    this.player.onStep = (running, hoof) => {
-      if (hoof && audio.riding) return; // (à cheval, les sabots enregistrés jouent déjà en boucle)
-      audio.step(hoof ? 'hoof' : this.surfaceAt(), running);
-    };
+    // Bruit des pas selon le sol (herbe, terre, plancher, pierre…) ; à cheval, les sabots : src/game/rideFeel.js.
+    this.player.onStep = (running) => audio.step(this.surfaceAt(), running);
     // Balade libre à cheval : le cheval trop fatigué pour galoper, ou qui fait un écart (src/sim/riding.js).
     this.player.onGait = (gait, why) => {
       const m = this.player.mount?.data;
@@ -1605,7 +1605,6 @@ export class Game {
       this.player.gaitEnabled = !this.activities.active; // (pendant une activité, c'est elle qui mène le cheval)
       this.player.postAuto = !!this.tripFlow?.active; // (voyage à cheval : trot enlevé sans le bouton)
       this.player.update(mgmt ? 0 : wdt, pctrl, this.rig.yaw, this.rig.mode === 'first');
-      audio.ride(this.player.mount && this.player.speed > 0.3 && !mgmt ? this.player.gaitNow : null);
       this.tickRide(mgmt ? 0 : wdt); // 🏇 ta balade
       for (const e of entities) e.update(wdt, ctx);
       this.player.lateUpdate?.(mgmt ? 0 : wdt); // le cavalier suit le cheval qu'on vient d'animer
@@ -1618,6 +1617,7 @@ export class Game {
       this.tasks?.update();
       this.activities.update(wdt); // après les animaux : l'activité ajuste leur pose (sauts, tours)
       this.freeJumps.update(wdt); // ⤴️ en balade libre, le saut d'un tronc (même pose)
+      if (!mgmt) this.rideFeel.update(); // 🐎 les sabots qui se posent
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
     }
@@ -1652,6 +1652,7 @@ export class Game {
     this.updateLeashes(entities);
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
+    this.rideFeel.draw(wdt); // 🐎 la poussière des sabots
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients
     this.henHouse.update(wdt); // 🐔 les poules, la ponte du matin

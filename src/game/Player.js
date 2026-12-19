@@ -10,6 +10,7 @@ import { rootToTorso, armIK } from './models/avatarRig.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
 import { tackEffects } from '../sim/gear.js';
+import { rideInertia, rideTurn } from '../sim/rideFeel.js'; // 🐎 l'élan, les virages larges au galop
 import { rideSpeed, allowedGait, rideEffort, nextSpookIn, nextGrazeIn, SPOOKY, responsiveness } from '../sim/riding.js'; // allures en balade libre
 import { newPosting, postTick, isPosting, POST } from '../sim/posting.js'; // ⬆️ trot enlevé
 import { newSession, sessionTick, effortFactor } from '../sim/warmup.js'; // 🐢 détente et retour au calme
@@ -139,6 +140,9 @@ function mouthOf(entity, out) {
   else out.set(0, -0.25 * (look.headR ?? 0.1), 0.72 * hl);
   return md.head.localToWorld(out);
 }
+
+/** Les allures de rideGait (0, 1, 2) : src/sim/horseGait.js. */
+const STRIDE_GAITS = ['walk', 'trot', 'gallop'];
 
 export class Player {
   constructor(scene, world, look) {
@@ -801,14 +805,24 @@ export class Player {
       if (mount.data.needs.energy < 10) max = 2;
     }
     const target = amount > 0.05 ? max * Math.min(1, amount) : 0;
-    this.speed += (target - this.speed) * Math.min(1, dt * (!mount ? 8 : freeRide ? 2.5 * responsiveness(mount.data) : 2.5)); // (⭐ dressage : plus à l'écoute)
+    if (freeRide) {
+      // 🐎 l'élan (src/sim/rideFeel.js) ; ⭐ dressage : plus à l'écoute
+      const go = rideInertia({ speed: this.speed, accel: this.accel ?? 0 }, target, dt, responsiveness(mount.data));
+      this.speed = go.speed;
+      this.accel = go.accel;
+    } else {
+      this.speed += (target - this.speed) * Math.min(1, dt * (mount ? 2.5 : 8));
+      this.accel = 0;
+    }
 
     if (amount > 0.05) {
       const want = firstPerson && !mount && !this.auto ? camYaw : Math.atan2(dir.x, dir.z);
       let diff = want - this.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      const turn = mount ? 3 : 10;
-      this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * turn);
+      if (freeRide) {
+        this.turn = rideTurn(this.turn ?? 0, diff, this.speed, mount.scale, dt); // (au galop, il tourne large)
+        this.heading += this.turn * dt;
+      } else this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * (mount ? 3 : 10));
       if (!this.auto?.slow) this.faceTo = null;
     } else if (this.faceTo && !mount) {
       // Pendant un geste de soin : on se tourne vers l'animal (vers sa bouche pour une friandise).
@@ -820,6 +834,7 @@ export class Player {
       this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 6);
       if (!avatarBusy(this.avatar) && !this.auto) this.faceTo = null;
     }
+    if (!freeRide || amount <= 0.05) this.turn = 0;
 
     const p = this.root.position;
     if (freeRide) this.rideStep(dt, mount, p);
@@ -848,12 +863,6 @@ export class Player {
       mount.position.copy(p);
       mount.heading = this.heading;
       mount.speed = this.speed;
-      // Sabots : un bruit à chaque demi-foulée du cheval (phase du cavalier pour un modèle GLB).
-      const k = Math.floor((this.ridePh ?? mount.phase) / Math.PI);
-      if (k !== this.hoofK) {
-        if (this.hoofK !== undefined && this.speed > 0.6) this.onStep?.(this.speed > 6, true);
-        this.hoofK = k;
-      }
       // La pose du cavalier suit le cheval : voir lateUpdate (après l'animation des animaux).
     } else {
       this.animateWalk(dt);
@@ -1002,6 +1011,7 @@ export class Player {
     if (this.stridePh !== undefined && ph < this.stridePh - Math.PI) this.strideK = (this.strideK ?? 0) + 1;
     this.stridePh = ph;
     this.stride = (this.strideK ?? 0) + ph / TAU;
+    this.strideGait = STRIDE_GAITS[Math.round(clamp(this.rideGait, 0, 2))]; // (l'allure qu'on voit : src/game/rideFeel.js)
     // Rebond du dos : la position de l'os du corps (GLB) ou du corps procédural. Cheval réaliste : le bassin
     // suit le siège de la selle (posée sur le tronc) à chaque image.
     let bob = 0;
@@ -1276,6 +1286,19 @@ export function restorePhotoCamera(cam, saved) {
   cam.updateMatrixWorld(true);
 }
 
+const NO_FEEL = { fov: 0, pull: 0, lift: 0, aim: 0, lean: 0 };
+const NEAR = { close: 0.1, ride: 1.5, margin: 0.7 };
+
+/**
+ * La distance (m) sous laquelle la caméra montée ne dessine rien : assez pour effacer un poteau devant l'objectif, jamais
+ * assez pour trouer le sol au bas de l'image. height : hauteur de la caméra au-dessus du sol ; pitch : son angle vers le bas.
+ */
+export function rideNear(height, pitch, fov) {
+  const half = THREE.MathUtils.degToRad(fov) / 2;
+  const ground = (Math.max(0, height) * Math.cos(half)) / Math.sin(Math.max(0.1, Math.min(Math.PI / 2, pitch + half)));
+  return Math.min(NEAR.ride, ground * NEAR.margin);
+}
+
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -1327,7 +1350,9 @@ export class CameraRig {
     const eye = new THREE.Vector3(p.x, p.y + player.eyeHeight, p.z);
     const cam = this.camera;
     // Champ de vision : 60°, sauf dans la vue de la selle sur un écran en hauteur (RIDE_FP.fovTall).
-    const fov = this.mode === 'first' && mount && cam.aspect < 0.8 ? RIDE_FP.fovTall : 60;
+    // (au galop, il s'ouvre ; la caméra respire avec la foulée : src/game/rideFeel.js, branché par Game)
+    const feel = this.feel?.(dt, this.mode === 'first') ?? NO_FEEL;
+    const fov = (this.mode === 'first' && mount && cam.aspect < 0.8 ? RIDE_FP.fovTall : 60) + feel.fov;
     if (cam.fov !== fov && (this.fovSet || fov !== 60)) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
@@ -1338,13 +1363,15 @@ export class CameraRig {
       if (mount) {
         // Vue de la selle : l'œil de la cavalière assise (RIDE_FP), le regard baissé vers les oreilles (réglable).
         const y = p.y + seatOf(player) + RIDE_FP.eye;
-        cam.position.set(p.x + Math.sin(player.heading) * rideEyeAhead(sc), y, p.z + Math.cos(player.heading) * rideEyeAhead(sc));
+        cam.position.set(p.x + Math.sin(player.heading) * rideEyeAhead(sc), y + feel.lift, p.z + Math.cos(player.heading) * rideEyeAhead(sc));
       } else {
         cam.position.copy(eye).add(_rv.set(Math.sin(player.heading), 0, Math.cos(player.heading)).multiplyScalar(0.12));
       }
       const fp = THREE.MathUtils.clamp(this.fpPitch + (mount ? rideLookDown(sc, cam.aspect) : 0), -1.35, 1.2);
       const dir = _rv.set(Math.sin(this.yaw) * Math.cos(fp), Math.sin(fp), Math.cos(this.yaw) * Math.cos(fp));
       cam.lookAt(_lv.copy(cam.position).add(dir));
+      cam.rotateZ(feel.lean);
+      this.setNear(NEAR.close);
       return;
     }
     player.avatar.root.visible = true;
@@ -1385,7 +1412,7 @@ export class CameraRig {
     // pincer et glisser, s'y ajoute).
     const ridePitch = THREE.MathUtils.clamp(RIDE_CAM.pitch + this.pitch - 0.35, 0.02, 1.1);
     const basePitch = this.pitch + (ridePitch - this.pitch) * ride;
-    const rideDist = rideDistance(sc, this.camera.aspect) + (this.dist - 7) * 0.6;
+    const rideDist = rideDistance(sc, this.camera.aspect) + (this.dist - 7) * 0.6 + feel.pull;
     // Si un mur se trouve entre la caméra et le joueur, la caméra monte pour regarder
     // par-dessus (au lieu de se coller au mur) ; en dernier recours, elle se rapproche.
     let dist = this.dist + (Math.max(1.5, rideDist) - this.dist) * ride;
@@ -1505,7 +1532,19 @@ export class CameraRig {
     }
     this.pos.lerp(want, this.pos.lengthSq() === 0 ? 1 : Math.min(1, dt * 10));
     cam.position.copy(this.pos);
-    cam.lookAt(aim);
+    cam.position.y += feel.lift;
+    cam.lookAt(_rv.copy(aim).setY(aim.y + feel.aim));
+    cam.rotateZ(feel.lean);
+    this.setNear(mount && this.mode === 'third' ? rideNear(cam.position.y - world.heightAt(cam.position.x, cam.position.z), this.curPitch, cam.fov) * ride : NEAR.close);
+  }
+
+  /** À cheval, un poteau ou une lice collés à l'objectif sont coupés au lieu de boucher l'écran (rideNear). */
+  setNear(near) {
+    const cam = this.camera;
+    const want = Math.max(NEAR.close, near);
+    if (Math.abs(cam.near - want) < 0.02) return;
+    cam.near = want;
+    cam.updateProjectionMatrix();
   }
 
   /** Après un voyage : la caméra se replace sans glisser à travers la carte. */

@@ -625,7 +625,14 @@ describe('à cheval, le petit mot de fin de chapitre attend qu\'on descende (Tut
     Tutorial.prototype.chapterDone.call(self, 'ride1', { chapter: 'ride1', next: 'rideCanter1', storyDone: false, skippedLeft: 0 });
     expect(toasts).toHaveLength(1);
     expect(toasts[0]).toContain('Chapitre réussi');
-    expect(toasts[0]).toContain(t('qj_nextChapter', { name: t('o_rideCanter1') }));
+    // (📱 téléphone, 390 px : la suite n'est que dans le suivi de quête ; sur un grand écran, le message la dit aussi)
+    expect(toasts[0]).not.toContain('Prochain chapitre');
+    const wide = { ...self, notices: new NoticeQueue(25000) };
+    for (const k of ['busy', 'riding', 'notice']) wide[k] = Tutorial.prototype[k].bind(wide);
+    Object.assign(window, { innerWidth: 1280, innerHeight: 720 });
+    Tutorial.prototype.chapterDone.call(wide, 'ride1', { chapter: 'ride1', next: 'rideCanter1', storyDone: false, skippedLeft: 0 });
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+    expect(toasts.pop()).toContain(t('qj_nextChapter', { name: t('o_rideCanter1') }));
     expect(hold()).toBeNull(); // (pas de bulle sur ⤴️ / 🤚 / ⬆️ ni sur le cheval devant)
     expect(self.notices.size).toBe(1);
     // au galop pendant la même balade : rideCanter1 fini ; le mot de ride1 ne dit plus rien

@@ -183,7 +183,7 @@ describe('🎮 Game.dailyTick', () => {
     g.dailyTick();
     expect(p.daily.ids).toHaveLength(2);
     expect(log).toHaveLength(1);
-    expect(log[0][2]).toEqual({ group: 'daily' });
+    expect(log[0][2]).toEqual({ group: 'daily', quiet: 'jobs' }); // (téléphone : une pastille sur les pièces, tests/telephone.test.js)
     expect(log[0][1]).toContain(i18n.t(`dc_${p.daily.ids[0]}`));
     g.dailyTick(); // (pas deux annonces)
     expect(log).toHaveLength(1);
@@ -234,7 +234,7 @@ describe('🎮 Game.dailyTick', () => {
       g.dailyTick();
       const toasts = log.filter(([k]) => k === 'toast');
       expect(toasts).toHaveLength(2);
-      for (const [, , o] of toasts) expect(o).toEqual({ group: 'daily' }); // (UI.toast les met dans la même bulle)
+      for (const [, , o] of toasts) expect(o).toEqual({ group: 'daily', quiet: 'jobs' }); // (UI.toast les met dans la même bulle)
       const horse = HC.challengeDef(p.challenge.id);
       for (const id of p.daily.ids) expect([D.dailyDef(id).stat, `horse_${D.dailyDef(id).stat}`]).not.toContain(horse.stat);
       expect(HC.CHALLENGE_REWARD.coins).toBe(30); // (le défi du cheval reste à part, inchangé)

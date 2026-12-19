@@ -1,0 +1,41 @@
+/* Main droite (body.hand-right, src/ui/handedness.js) : au doigt, le joystick passe en bas à droite, sous le pouce, et
+   ce qu'on touche en même temps que lui (tourner, courir, la caméra, les allures, sauter) passe à gauche. Le gros
+   bouton vert reste à droite, juste au-dessus du joystick : on s'arrête, puis on le touche du même pouce.
+   Sans la classe : l'ancienne disposition (main gauche). Chargée après src/style.css et src/ui/hud.css. */
+@media (pointer: coarse) {
+  body.hand-right #joystick { left: auto; right: calc(20px + var(--safe-r)); }
+  body.hand-right #touch-pad { right: auto; left: calc(16px + var(--safe-l)); }
+  body.hand-right #cam-btn { right: auto; left: calc(14px + var(--safe-l)); }
+  body.hand-right #action { bottom: calc(190px + var(--safe-b)); }
+  body.hand-right #gait-pad { right: auto; left: calc(14px + var(--safe-l)); }
+  body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { right: auto; left: calc(92px + var(--safe-l)); }
+  body.hand-right.actv-running:not(.actv-nomove) .actv-controls { right: auto; left: calc(12px + var(--safe-l)); justify-items: start; }
+}
+/* À cheval en portrait : les messages à droite de la colonne des allures (elle est passée à gauche). */
+@media (pointer: coarse) and (max-width: 640px) {
+  body.hand-right.riding #toasts { left: auto; right: calc(12px + var(--safe-r)); }
+}
+/* Paysage : la colonne du milieu (bulle, messages, pastilles d'état) ne bouge pas : elle laisse 182 px à gauche, où
+   tiennent les boutons de vue un peu resserrés et la rangée des allures, et 224 px à droite, au joystick. ⤴️ Sauter et
+   ⬆️ Enlever montent au-dessus des allures, sous la carte d'infos : le milieu reste au cheval et aux messages. */
+@media (pointer: coarse) and (max-height: 480px) {
+  body.hand-right #action { bottom: calc(20px + var(--safe-b)); }
+  body.hand-right #touch-pad { left: calc(12px + var(--safe-l)); gap: 6px; }
+  body.hand-right .pad-btn { width: 54px; height: 54px; font-size: 1.4rem; }
+  body.hand-right #gait-pad { left: calc(8px + var(--safe-l)); gap: 0; }
+  body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { left: calc(12px + var(--safe-l)); bottom: calc(228px + var(--safe-b)); }
+}
+@media (pointer: coarse) and (max-height: 480px) and (min-width: 641px) {
+  /* (à cheval : les messages gardent la colonne du milieu, ⤴️ Sauter n'est plus à sa droite) */
+  body.hand-right.riding #toasts {
+    left: calc(var(--safe-l) + 182px + (100vw - var(--safe-l) - var(--safe-r) - 406px - var(--col-w)) / 2);
+    right: auto; width: var(--col-w);
+  }
+  /* Fenêtre ouverte : la bulle et les messages passent à gauche, sous la carte d'infos ; les boutons de vue, qui y
+     sont maintenant, s'effacent (comme le joystick dans l'ancienne disposition). */
+  body.hand-right.panel-open :is(#touch-pad, #cam-btn) { display: none; }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  body.hand-right.vt-on #actv-hud .actv-controls { right: auto; left: calc(92px + var(--safe-l)); justify-items: start; }
+  body.hand-right.vt-on .vt-controls { justify-items: start; }
+}

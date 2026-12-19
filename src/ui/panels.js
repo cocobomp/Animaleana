@@ -3,7 +3,7 @@
 import { checkForUpdate } from './updates.js';
 import { dogTrainerSection, trainingBadge } from './dogTrainer.js'; // éducateur canin : séances dans la fiche, badge
 import { isTrainingClient } from '../sim/dogTrainer.js';
-import { h, bar, hexColor, isDesk } from './dom.js';
+import { h, bar, hexColor, isDesk, isPhone } from './dom.js';
 import { t, ta, L, getLang, setLang, fmtHour } from '../i18n.js';
 import { SPECIES, getBreed, allOffered, anyAvailable, LIVESTOCK_IDS } from '../sim/species.js';
 import { NEEDS, CARE, happiness, mood, lifeStage, ageYears, canRide, weightClass, bondStage, BOND_PERKS, isHurt } from '../sim/animal.js';
@@ -47,6 +47,7 @@ import { wellDoneToday, WELL_DONE } from '../sim/wellDone.js'; // ⭐ la prime d
 import { huntView } from '../sim/halloween.js'; // 🎃 la chasse aux citrouilles
 import { keycaps, openKeysCard, stripWanted, setStripWanted } from './controls.js'; // ⌨️ les touches sur ordinateur
 import { controlsHelp } from './keys.js';
+import { HANDS, readHand, setHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { memoriesOf } from '../sim/memories.js'; // 📸 ses souvenirs
 import { quirksOf, knows, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
 import { starsView, starHowKey, starPerk } from '../sim/horseStars.js'; // ⭐ ses étoiles
@@ -493,7 +494,7 @@ export function openAdoption(ui) {
             g.adopt(a, name);
             ui.renderPanel();
           },
-        }, `${t('adopt')} · ${t('free')}`));
+        }, isPhone() ? t('adopt') : `${t('adopt')} · ${t('free')}`)); // (téléphone : le texte du haut dit déjà « gratuitement »)
     }))];
   };
   ui.openPanel({ title: `🐾 ${t('refuge')}`, render: () => [h('p', { class: 'note' }, t('refugeHelp')), moreSoonNote(), ...render()] });
@@ -813,6 +814,14 @@ export function openSettings(ui) {
           class: ui.onScreenControls() === on ? 'primary' : '',
           onClick: () => { ui.setOnScreenControls(on); ui.renderPanel(); },
         }, t(key)))),
+        // 🤚 Le joystick sous le pouce droit (par défaut) ou gauche : seulement quand il est affiché, au doigt.
+        ui.onScreenControls() && !isDesk() ? [
+          h('h3', {}, t('hand_title')),
+          h('div', { class: 'row wrap' }, HANDS.map((hand) => h('button', {
+            class: readHand() === hand ? 'primary' : '',
+            onClick: () => { setHand(hand); ui.renderPanel(); },
+          }, t(`hand_${hand}`)))),
+        ] : null,
         // ⌨️ Ordinateur : toutes les touches (comme H), et le bandeau des touches en bas de l'écran.
         isDesk() ? [
           h('h3', {}, `⌨️ ${t('kc_settings')}`),

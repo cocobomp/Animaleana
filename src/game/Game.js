@@ -832,7 +832,7 @@ export class Game {
     earn(p, r.coins);
     addStat(p, 'returns');
     if (r.coins) audio.ui('coin');
-    this.ui.toast(r.coins ? t('back_gift', { n: r.coins }) : t('back_hello'), 6000);
+    this.ui.toast(r.coins ? t('back_gift', { n: r.coins }) : t('back_hello'), 6000, { quiet: 'word' }); // (téléphone : le mot de fête suffit)
     this.ui.celebrate?.({ word: t('cel_back') });
     this.save?.();
     return r;
@@ -1199,7 +1199,7 @@ export class Game {
     const horse = (mounted && mine.includes(mounted) ? mounted : null)
       ?? mine.find((a) => a.id === this.lastHorseId) ?? here[0] ?? mine[0];
     // (une seule bulle le matin : les défis de la ferme, dailyTick, s'y ajoutent)
-    if (c.fresh && p.tutorial?.done !== false) this.ui.toast(t('ch_new', { what: t(`ch_${c.def.id}`) }), 8000, { group: 'daily' });
+    if (c.fresh && p.tutorial?.done !== false) this.ui.toast(t('ch_new', { what: t(`ch_${c.def.id}`) }), 8000, { group: 'daily', quiet: 'jobs' });
     if (!challengeJustDone(p, this.day)) return;
     earn(p, CHALLENGE_REWARD.coins);
     const s0 = bondStage(horse);
@@ -1242,7 +1242,7 @@ export class Game {
     if (!d) return;
     if (d.fresh) {
       const list = d.list.map((x) => `${x.def.icon} ${t(`dc_${x.def.id}`)}`).join(' · ');
-      this.ui.toast(t(d.list.length > 1 ? 'dc_new' : 'dc_newOne', { list }), 8000, { group: 'daily' });
+      this.ui.toast(t(d.list.length > 1 ? 'dc_new' : 'dc_newOne', { list }), 8000, { group: 'daily', quiet: 'jobs' });
     }
     const r = dailyJustDone(p, this.day);
     if (!r.ids.length && r.chest === null) return;

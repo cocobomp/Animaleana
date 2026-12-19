@@ -1,0 +1,129 @@
+/* 📱 Téléphone : l'écran reste à la scène. Le haut tient sur une ligne (pièces, niveau, heure ; le jour, la météo et la
+   vitesse du temps se déplient au toucher), la bulle du guide dit une phrase et montre un bouton, le suivi de quête
+   tient sur une ligne. Chargée après src/style.css, src/ui/hud.css et src/ui/handedness.css ; l'ordinateur et la
+   tablette ne changent pas. Les données viennent de src/ui/UI.js (buildHud) et src/ui/tutorial.js. */
+
+/* (ordinateur, tablette : l'heure seule, le jour déplié et les raccourcis de la bulle n'existent pas) */
+.clock-time, .hud-line.day, .tuto-count, .tuto-more, .tuto-menu { display: none; }
+
+/* 🎯 Une annonce discrète attend (les défis du jour) : une pastille sur les pièces, qui ouvrent les petits boulots. */
+.hud-info .coin.has-dot::after {
+  content: ''; position: absolute; top: -4px; left: 0; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--leather); box-shadow: 0 0 0 2px var(--night); animation: dot-in 0.22s var(--ease-spring);
+}
+@keyframes dot-in { from { transform: scale(0); } }
+
+@media (max-width: 640px), (max-height: 480px) {
+  /* ---------- le haut : une ligne */
+  #hud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .hud-info {
+    position: relative; display: flex; flex-wrap: nowrap; align-items: center; column-gap: 6px; row-gap: 0;
+    flex: 0 1 auto; min-width: 0; max-width: none; min-height: 48px; padding: 0 2px 0 10px; font-size: 0.8125rem; line-height: 1.2;
+  }
+  .hud-line.strong { flex: 0 1 auto; min-width: 0; padding: 0; gap: 8px; }
+  .hud-line.level { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* (la progression du niveau : un trait fin au bas de la carte) */
+  .hud-info .xp-track { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; min-width: 0; }
+  .hud-clock { flex: 0 0 auto; width: auto; min-height: 48px; padding: 0 8px; gap: 0; border-radius: var(--r-md); }
+  .hud-clock > i-ico, .hud-clock > .clock-text, .hud-clock > .clock-chev { display: none; }
+  .hud-clock > .clock-time { display: inline; font-weight: 600; }
+  .hud-info.open .hud-clock { background: rgba(242, 238, 230, 0.14); }
+  /* Le détail (commandes du temps, prénom, jour, lieu, météo) : une carte posée sous la barre, par-dessus la scène ;
+     tutorial.layoutTop pose la bulle du guide dessous (src/ui/phoneHud.js hudMoreBox). */
+  .hud-info .hud-more {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 2;
+    width: min(330px, calc(100vw - 16px - var(--safe-l) - var(--safe-r)));
+    padding: 8px 10px 10px; border-radius: var(--r-lg); background: rgba(23, 28, 26, 0.94); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    pointer-events: auto;
+  }
+  .hud-info.open .hud-more .hud-line.day { display: block; }
+  .hud-more .time-bar { margin: 0 0 4px; }
+  .hud-buttons { flex: 0 0 auto; width: auto; }
+
+  /* ---------- la bulle du guide : une phrase, « 1/12 » en petit, « ⋯ » pour Lire et Passer, un bouton */
+  #tuto-bubble:not(.quest-bubble) { align-items: center; padding: 6px 6px 6px 10px; gap: 8px; }
+  #tuto-bubble:not(.quest-bubble) .tuto-guide { width: 36px; height: 36px; font-size: 1.5rem; align-self: flex-start; margin-top: 4px; }
+  #tuto-bubble:not(.quest-bubble, .cheer) .tuto-main { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 6px; align-items: center; }
+  #tuto-bubble:not(.quest-bubble) .tuto-top { grid-column: 2; grid-row: 1; align-self: start; gap: 0; }
+  #tuto-bubble:not(.quest-bubble) .tuto-top > :is(.tuto-emoji, .tuto-dots, .tuto-icon, .tuto-skip) { display: none; }
+  #tuto-bubble:not(.quest-bubble) .tuto-text { grid-column: 1; grid-row: 1; font-size: 1rem; line-height: 1.3; }
+  #tuto-bubble:not(.quest-bubble) :is(.tuto-hint, .tuto-ok, .tuto-menu) { grid-column: 1 / -1; }
+  #tuto-bubble:not(.quest-bubble) .tuto-ok { min-height: 48px; margin: 0 4px 2px 0; }
+  .tuto-count { display: inline; font-size: 0.75rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tuto-more {
+    display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: var(--muted); transition: background var(--dur-micro) var(--ease-out);
+  }
+  #tuto-bubble.menu-open .tuto-more { background: rgba(27, 33, 30, 0.1); color: var(--ink); }
+  #tuto-bubble.menu-open .tuto-menu { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 2px 0; animation: fold-in var(--dur-micro) var(--ease-out); }
+  .tuto-menu-btn { flex: 1 1 auto; min-height: 44px; padding: 0 10px; font-size: 0.8125rem; white-space: nowrap; }
+  /* (trois points dessinés : « ⋯ » deviendrait l'icône du menu, déjà dans la barre) */
+  .tuto-more-dots { width: 4px; height: 4px; border-radius: 50%; background: currentColor; box-shadow: -7px 0 0 currentColor, 7px 0 0 currentColor; }
+  /* Le petit mot d'encouragement : l'étoile à côté du mot, sur une ligne. */
+  #tuto-bubble.cheer .tuto-main { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  #tuto-bubble.cheer .tuto-emoji.big { font-size: 1.5rem; }
+  #tuto-bubble.cheer .tuto-guide { align-self: center; margin-top: 0; }
+
+  /* ---------- le suivi de quête : pas de petits points sous ⇄ ; sans guidage en cours, le nom et « 0/1 » seulement
+     (où aller : on touche le nom, la bulle de la quête le dit) */
+  .qt-switch-dots { display: none; }
+  #quest-tracker.side-right:not(.step-only, .blocked, .folded) .qt-where { display: none; }
+}
+
+/* Portrait : Animaux, Journal et Menu en icônes ; Ferme et Voyager sont dans le Menu (UI.openMore). */
+@media (max-width: 640px) {
+  .hud-btn[data-id='farm'], .hud-btn[data-id='travel'] { display: none; }
+  .hud-btn, .hud-btn.more { flex: 0 0 auto; width: 48px; min-width: 48px; min-height: 40px; padding: 0; }
+  .hud-btn small { display: none; }
+  body.riding .hud-btn.more { min-width: 48px; }
+  /* Suivi de quête, sans guidage en cours : le nom (deux lignes au plus) et « 0/1 » à côté ; où aller : on touche le nom. */
+  #quest-tracker.compact:not(.step-only, .blocked, .folded) .qt-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  #quest-tracker.compact:not(.step-only, .blocked, .folded) .qt-sub { flex: 0 0 auto; }
+  /* Pastilles d'état : jamais plus larges que l'écran (le bouton « Parler aux visiteurs » sortait à droite). */
+  #status-bar { max-width: calc(100vw - 20px - var(--safe-l) - var(--safe-r)); }
+  #status-bar > .status-chip { max-width: 100%; min-width: 0; gap: 6px; }
+  #status-bar > .status-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status-bar > .status-chip > button { flex-shrink: 0; white-space: nowrap; }
+}
+/* En selle : les pastilles d'état déjà pâlies devant le cheval (UI.updateLabels, .ahead) s'effacent ; le chrono du
+   cross reste. Les messages se posent ainsi plus haut, pas sur le cheval. */
+@media (max-width: 640px), (max-height: 480px) {
+  body.riding #status-bar.ahead:not(.under) > .status-chip:not(.timing) { display: none; }
+}
+/* Les débuts (body.early, jusqu'au niveau 3) : pas encore de 📝 « Ma liste » sur chaque soin. */
+@media (max-width: 640px), (max-height: 480px) {
+  body.early .ba-queue { display: none; }
+  body.early .ba-wrap:has(.ba-queue) .big-action { padding-right: 12px; }
+}
+/* Refuge : la vignette montre déjà la robe ; la pastille de couleur rend sa place au texte. */
+@media (max-width: 640px) {
+  .card.adopt .swatch-dot { display: none; }
+  .card.adopt > button.primary { flex-shrink: 0; padding-inline: 14px; }
+}
+/* Écrans de 360 à 380 px : des boutons de 44 px, la carte d'infos garde sa place. */
+@media (max-width: 380px) {
+  .hud-btn, .hud-btn.more { width: 44px; min-width: 44px; }
+  .hud-info { padding-left: 8px; column-gap: 4px; }
+  .hud-clock { padding: 0 6px; }
+}
+/* Paysage : les cinq boutons gardent leur nom, à droite de la carte d'infos ; le détail du temps tient à gauche de
+   la colonne du milieu (🤖 sans son nom), la bulle du guide reste donc en haut. */
+@media (max-height: 480px) and (min-width: 641px) {
+  .hud-info { flex: 0 1 auto; }
+}
+@media (max-height: 480px) {
+  .hud-info .hud-more { width: 192px; padding: 6px 6px 8px; }
+  .hud-more .time-bar { gap: 1px; }
+  .hud-more .time-btn { min-width: 44px; padding: 2px; }
+  .hud-more .time-btn.auto { font-size: 0; }
+  .hud-more .time-btn.auto i-ico { font-size: 1rem; }
+}
+/* Petit téléphone couché (640 x 360 et moins : encore les règles du portrait) : la bulle du guide à droite du détail du
+   temps, en haut, au lieu de descendre sur le joystick. */
+@media (max-height: 480px) and (max-width: 640px) {
+  #tuto-bubble { left: calc(208px + var(--safe-l)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-info .coin.has-dot::after, #tuto-bubble.menu-open .tuto-menu { animation: none; }
+}

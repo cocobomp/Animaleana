@@ -424,7 +424,8 @@ describe('⬅️ le bouton retour d\'Android fait comme Échap (UI.back)', () =>
   it('l\'écouteur du clavier de l\'UI passe par escape (le même chemin que le bouton retour)', () => {
     const src = read('src/ui/UI.js');
     expect(src).toMatch(/if \(e\.code === 'Escape' && !e\.defaultPrevented\) return this\.escape\(e\);/);
-    expect(read('src/ui/screens.js').match(/'data-escape': true/g)?.length).toBe(3); // Annuler ×2, ✅ de l'avatar
+    expect(read('src/ui/screens.js').match(/'data-escape': true/g)?.length).toBe(2); // Annuler ×2
+    expect(read('src/ui/avatarEditor.js').match(/'data-escape': true/g)?.length).toBe(1); // « Terminé » de l'avatar
   });
 });
 

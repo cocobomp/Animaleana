@@ -31,6 +31,9 @@ const SEEDS = [11, 29, 47];
 // Arbres au-delà de FAR_FROM (m) du centre de la ferme : version sans brindilles, sans ombre portée.
 const FAR_FROM = 62;
 
+// Les feuilles poussent à partir de ce niveau de branches.
+const LEAF_LEVEL = 2;
+
 const cache = new Map();
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -98,6 +101,8 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
     shade.push(age + (i / segs) * 0.22);
   }
   tube(out, points, radii, SIDES[level], shade);
+  // (où poussent les feuilles : le bout et le milieu des branches fines ; voir leafyTree.js)
+  if (level >= LEAF_LEVEL) out.tips.push(points[segs].clone(), points[Math.ceil(segs / 2)].clone());
   if (level >= maxLevel) return;
   const count = CHILDREN[level] + (rng() < 0.4 ? 1 : 0);
   const az0 = rng() * Math.PI * 2;
@@ -128,7 +133,7 @@ export function bareTreeGeometry(variant, maxLevel) {
   const key = `${variant}-${maxLevel}`;
   if (cache.has(key)) return cache.get(key);
   const rng = mulberry32(SEEDS[variant % SEEDS.length]);
-  const out = { pos: [], nor: [], col: [], idx: [] };
+  const out = { pos: [], nor: [], col: [], idx: [], tips: [] };
   branch(out, rng, maxLevel, {
     start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.26, level: 0, age: 0,
   });
@@ -148,19 +153,23 @@ export function bareTreeGeometry(variant, maxLevel) {
   const s = TREE_HEIGHT / (geo.boundingBox.max.y - geo.boundingBox.min.y);
   geo.scale(s, s, s);
   geo.computeBoundingSphere();
+  geo.userData.tips = out.tips.map((p) => p.multiplyScalar(s));
   cache.set(key, geo);
   return geo;
 }
 
+/** Les trois formes d'arbres (été et hiver : la même ramure, avec ou sans feuilles). */
+export const TREE_SHAPES = SEEDS.length;
+
 /** Matière de l'écorce nue (couleurs des sommets), avec la neige sur le dessus des branches si capped. */
-function barkMaterial(capped) {
+export function barkMaterial(capped) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   if (capped) snowCap(m, { threshold: 0.3 });
   return m;
 }
 
 /** Instances d'une géométrie pour des spots (lacet, échelle, un arbre sur deux un peu plus élancé). */
-function instances(geo, mat, spots, shadow) {
+export function treeInstances(geo, mat, spots, shadow) {
   const im = new THREE.InstancedMesh(geo, mat, spots.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -187,8 +196,8 @@ export function bareForest(spots, capped, farFrom = FAR_FROM) {
     const mine = spots.filter((_, i) => i % SEEDS.length === v);
     const near = mine.filter((p) => Math.hypot(p.x, p.z) < farFrom);
     const far = mine.filter((p) => Math.hypot(p.x, p.z) >= farFrom);
-    if (near.length) g.add(instances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
-    if (far.length) g.add(instances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
+    if (near.length) g.add(treeInstances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
+    if (far.length) g.add(treeInstances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
   });
   return g;
 }

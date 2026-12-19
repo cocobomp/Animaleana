@@ -7,6 +7,10 @@ i-ico {
   overflow: hidden; line-height: 1; text-indent: 200%; white-space: nowrap; user-select: none;
   background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
 }
+i-ico[n='pointUp'] { transform: rotate(-90deg); }
+i-ico[n='pointDown'] { transform: rotate(90deg); }
+i-ico[n='pointLeft'] { transform: scaleX(-1); }
+.tuto-finger { color: #c98f4e; }
 i-txt { font: inherit; }
 i-ico[n='checkbox'] { background: var(--good); }
 i-ico[n='star'], i-ico[n='coin'], i-ico[n='medal'], i-ico[n='trophy'] { background: var(--leather-ink, #a3662b); }
@@ -146,6 +150,9 @@ body.panel-open #toasts { right: calc(460px + var(--safe-r)); }
 @media (max-height: 480px) and (min-width: 641px) {
   #toasts, body.panel-open #toasts { right: auto; left: calc(292px + var(--safe-l)); width: calc(100vw - 590px); }
 }
+
+/* (téléphone, tutoriel et panneau ouverts : plus de place entre les deux, les messages dépassaient derrière la bulle) */
+@media (max-width: 640px) { body.panel-open:has(#tuto-bubble:not([hidden])) #toasts { visibility: hidden; } }
 
 /* (les pièces et les mots de fête volent au-dessus de tout : cachés tant qu'une fenêtre est ouverte, ils la couvraient) */
 body.modal-open :is(.coin-word, .coin-fly, .coin-plus, .coin-spark) { visibility: hidden; }

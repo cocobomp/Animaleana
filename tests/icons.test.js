@@ -24,6 +24,10 @@ describe('icônes de l\'interface', () => {
     expect(splitIcons('🧑‍🏫 cours')[0]).toEqual({ emoji: '🧑‍🏫', name: 'user' });
   });
 
+  it('les mains gardent leur direction (le doigt du tutoriel montre le bouton)', () => {
+    expect(['👉', '👆', '👇', '👈'].map(iconName)).toEqual(['point', 'pointUp', 'pointDown', 'pointLeft']);
+  });
+
   it('remis bout à bout, les morceaux redonnent le texte d\'origine (textContent ne change pas)', () => {
     const s = '⭐ Niveau 4. Débloqué : 🐕 agility, 🧭 randonnée ➜ ok ✅';
     expect(splitIcons(s).map((x) => x.emoji ?? x.text).join('')).toBe(s);

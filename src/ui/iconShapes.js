@@ -6,6 +6,8 @@ const dot = (x, y, r = 1.1) => `●${circle(x, y, r)}`;
 const CLOUD = 'M7 17.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 10.6 3.5 3.5 0 0 0 7 17.5z';
 const CLOUD_UP = 'M7 14.5h10a3.8 3.8 0 0 0 .6-7.55A6 6 0 0 0 6.2 7.8 3.4 3.4 0 0 0 7 14.5z';
 
+const POINTING_HAND = ['M4 10.5h3v8H4zM7 11.5l3.5-2.5h9a1.5 1.5 0 0 1 0 3H14M16.5 12a1.4 1.4 0 0 1 0 2.8h-1a1.4 1.4 0 0 1-.5 2.7h-1c0 .8-.6 1.3-1.5 1.3-2 0-4-.3-5.5-.8'];
+
 export const ICON_SHAPES = {
   // --- jeu
   coin: [circle(12, 12, 8.5), 'M14.8 9.2a3.6 3.6 0 1 0 0 5.6'],
@@ -96,7 +98,7 @@ export const ICON_SHAPES = {
   chat: ['M4 5h16v11.5h-8.5L7 20.5v-4H4z', 'M8 9.2h8M8 12.5h5'],
   mail: ['M3.5 6h17v12.5h-17z', 'M3.5 7l8.5 6.5L20.5 7'],
   hand: ['M8 13V6.2a1.4 1.4 0 0 1 2.8 0V11 4.7a1.4 1.4 0 0 1 2.8 0V11 6a1.4 1.4 0 0 1 2.7 0v6.5V9a1.3 1.3 0 0 1 2.7 0v5.5c0 4-2.3 6-5.5 6-3 0-4.3-1.2-6-4L5 12.8c-.7-1.5 1-2.5 2-1.3z'],
-  point: ['M4 10.5h3v8H4zM7 11.5l3.5-2.5h9a1.5 1.5 0 0 1 0 3H14M16.5 12a1.4 1.4 0 0 1 0 2.8h-1a1.4 1.4 0 0 1-.5 2.7h-1c0 .8-.6 1.3-1.5 1.3-2 0-4-.3-5.5-.8'],
+  point: POINTING_HAND, pointUp: POINTING_HAND, pointDown: POINTING_HAND, pointLeft: POINTING_HAND, // (tournées dans src/ui/hud.css)
   thumb: ['M4 11h3.5v8.5H4zM7.5 11.5L11 4c2 0 2.6 1.2 2.3 3l-.5 3h5.4c1.3 0 2 1 1.7 2.2l-1.5 5.8c-.3 1-1 1.5-2 1.5H7.5'],
   eye: ['M2.5 12C5 7.5 8 5.5 12 5.5s7 2 9.5 6.5C19 16.5 16 18.5 12 18.5S5 16.5 2.5 12z', circle(12, 12, 3)],
   search: [circle(10.5, 10.5, 6), 'M15 15l5.5 5.5'],

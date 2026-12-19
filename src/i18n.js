@@ -20,6 +20,7 @@ import { HALLOWEEN_FR, HALLOWEEN_EN } from './ui/halloweenTexts.js'; // 🎃 Hal
 import { LUCKY_FR, LUCKY_EN } from './ui/luckyShoesTexts.js'; // 🍀 le fer porte-bonheur du jour (ls_*)
 import { RIDE_CARD_FR, RIDE_CARD_EN } from './ui/rideCardTexts.js'; // 🏇 la carte « Ta balade » (rc_*)
 import { SCENERY_FR, SCENERY_EN } from './ui/sceneryTexts.js'; // qualité graphique (gq_*)
+import { INTERIOR_FR, INTERIOR_EN } from './ui/interiorTexts.js'; // coins des bâtiments où l'on entre (int_*)
 import { PRAISE_FR, PRAISE_EN } from './ui/praiseTexts.js'; // 🤚 « Bravo ! » / « Rassure-le » en selle (pr_*)
 import { LEGMUD_FR, LEGMUD_EN } from './ui/legMudTexts.js'; // 🧦 ses chaussettes de boue (mg_pansage_legmud*)
 import { LEAD_FR, LEAD_EN } from './ui/leadTexts.js'; // 🐴 chevaux au licol et au pré, poneys miniatures, amazone
@@ -5099,6 +5100,8 @@ Object.assign(fr, LEAD_FR); // 🐴 au licol, au pré, amazone (src/sim/leading.
 Object.assign(en, LEAD_EN);
 Object.assign(fr, SCENERY_FR); // qualité graphique (src/ui/qualitySettings.js)
 Object.assign(en, SCENERY_EN);
+Object.assign(fr, INTERIOR_FR); // animalerie, refuge, clinique, maison des animaux (src/game/interiorPlaces.js)
+Object.assign(en, INTERIOR_EN);
 Object.assign(fr, PRAISE_FR); // 🤚 « Bravo ! » / « Rassure-le » en selle (src/sim/praise.js)
 Object.assign(en, PRAISE_EN);
 Object.assign(fr, LEGMUD_FR); // 🧦 ses chaussettes de boue (src/sim/legMud.js)

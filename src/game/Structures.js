@@ -25,6 +25,8 @@ import { buildStructureModel, ranchBarn } from './models/structures.js';
 import { applyCoreLayout } from './coreLayout.js';
 import { t } from '../i18n.js';
 
+// Bâtiments où l'on entre qui gardent la place des anciens bâtiments fermés : on ne construit pas dedans.
+const ENTERED = new Set(['tackroom', 'petshop', 'refuge', 'vet', 'pethouse']);
 const insideRect = (r, x, z, m = 0) => Math.abs(x - r.x) < r.hw + m && Math.abs(z - r.z) < r.hd + m;
 
 /** Rectangle local (lx, lz, hw, hd) d'une structure → rectangle du monde (rotation en quarts de tour). */
@@ -219,8 +221,9 @@ export class Structures {
       colliders: w.colliders.filter((c) => !c.structure),
       blocked: [
         ...w.interactables.filter((d) => d.kind !== 'spot' && !(ignore && d.structure === ignore)).map((d) => ({ x: d.x, z: d.z, hw: 1.6, hd: 1.6, core: d.core, kind: d.kind })),
-        // La sellerie où l'on entre (src/game/Interiors.js) : on ne construit pas dedans, comme sur l'ancienne sellerie fermée.
-        ...(w.camVolumes ?? []).filter((v) => v.id === 'tackroom').map((v) => ({ x: v.x, z: v.z, hw: v.hw, hd: v.hd, kind: 'tackroom' })),
+        // La sellerie et les bâtiments des animaux où l'on entre (src/game/Interiors.js) : on ne construit pas dedans,
+        // comme sur les anciens bâtiments fermés.
+        ...(w.camVolumes ?? []).filter((v) => ENTERED.has(v.id)).map((v) => ({ x: v.x, z: v.z, hw: v.hw, hd: v.hd, kind: v.id })),
       ],
       isWater: (x, z) => w.isWater(x, z),
       heightAt: (x, z) => w.heightAt(x, z),

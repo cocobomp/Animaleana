@@ -1288,6 +1288,7 @@ export function restorePhotoCamera(cam, saved) {
 
 const NO_FEEL = { fov: 0, pull: 0, lift: 0, aim: 0, lean: 0 };
 const NEAR = { close: 0.1, ride: 1.5, margin: 0.7 };
+const CAM_CLOSEST = 0.7; // (m) la caméra la plus proche du personnage quand un bâtiment est juste derrière
 
 /**
  * La distance (m) sous laquelle la caméra montée ne dessine rien : assez pour effacer un poteau devant l'objectif, jamais
@@ -1456,12 +1457,15 @@ export class CameraRig {
         this.autoPitch = pitch;
       } else {
         this.autoPitch = basePitch;
+        // (jamais dans le bâtiment : tout près du personnage s'il le faut — dos à une porte, le mur est à 1 m)
+        let free = CAM_CLOSEST;
         for (let i = 12; i >= 1; i--) {
           if (!blocked(basePitch, (dist * i) / 12)) {
-            dist = Math.max(2.2, (dist * i) / 12);
+            free = (dist * i) / 12;
             break;
           }
         }
+        dist = free;
       }
     } else {
       this.autoPitch = basePitch;

@@ -16,6 +16,9 @@ const fmtHour = (h) => Math.floor(h);
  */
 const coreOn = (c, kind) => c.shown?.[kind]
   ?? (kind === 'hutch' ? c.count.rabbit > 0 || isOffered('rabbit') : c.count.livestock > 0 || LIVESTOCK_IDS.some(isOffered));
+/** Entrer dans l'animalerie, le refuge, la clinique ou la maison des animaux (src/game/interiorPlaces.js) : à la maison. */
+const ENTER_AT_HOME = { id: 'facEnter', icon: '🚪', when: (c) => (c.home ? null : { reason: 'notHere' }) };
+
 /** La règle d'une action dédiée au clapier ou à la bergerie : cachée (notHere) quand le bâtiment ne sert pas. */
 const onlyIf = (kind, when) => (c) => (coreOn(c, kind) ? when(c) : { reason: 'notHere' });
 
@@ -105,9 +108,11 @@ const RULES = {
     // À la maison : refuge (gratuit). En voyage : élevage local (payant, on choisit).
     { id: 'adopt', icon: '🐾', when: (c) => (c.home ? open(c, 9, 18) : { reason: 'notHere' }) },
     { id: 'shop', icon: '🛒', when: (c) => (c.home ? { reason: 'notHere' } : open(c, 9, 19)) },
+    ENTER_AT_HOME, // entrer (à la maison ; l'élevage d'un autre lieu reste fermé)
   ],
   petshop: [
     { id: 'shop', icon: '🛒', when: (c) => open(c, 9, 19) },
+    ENTER_AT_HOME,
   ],
   // Sellerie : on y achète et range le matériel, et on entretient le cuir.
   tackroom: [
@@ -121,6 +126,7 @@ const RULES = {
     { id: 'outPets', icon: '🌿', when: (c) => (c.count.housed ? null : { reason: 'noneHoused' }) },
     { id: 'feedPets', icon: '🥣', when: (c) => need(c.count.pets, 'noPets') },
     { id: 'cleanPetHouse', icon: '🧹', when: (c) => (c.count.petHouseDirt ? null : { reason: 'alreadyClean' }) },
+    ENTER_AT_HOME,
   ],
   // Terrain de concours (activités) : on monte de jour, les spectacles se jouent aussi le soir.
   showground: [
@@ -139,6 +145,7 @@ const RULES = {
   vet: [
     { id: 'vet', icon: '🩺', when: (c) => (inHours(c.hour, 8, 19) || c.count.sick > 0 ? null : { reason: 'vetClosed', params: { h: fmtHour(8) } }) },
     { id: 'vetSchool', icon: '🎓', when: () => null }, // apprendre le métier (src/ui/vetSchool.js), à toute heure
+    ENTER_AT_HOME,
   ],
   jobs: [
     { id: 'jobs', icon: '📋', when: (c) => open(c, 8, 18) },

@@ -26,6 +26,12 @@ import { SPECIES } from '../sim/species.js';
 import { isNight } from '../sim/time.js';
 import { rosettesOf } from '../sim/competitions.js'; // 🎖️ les flots gagnés, sur la porte du box
 import { t, L } from '../i18n.js';
+import { reducedMotion } from '../ui/dom.js';
+// Animalerie, refuge, clinique et maison des animaux où l'on entre (src/game/interiorPlaces.js) ; meubles tout faits.
+import {
+  PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse, placeHousedPets,
+} from './interiorPlaces.js';
+import { requestFurniture } from './models/furnitureKit.js';
 
 // ---------------------------------------------------------------- repères
 
@@ -59,6 +65,7 @@ function inCorridor(p, room) {
 }
 
 const navOut = new THREE.Vector3();
+const DOOR_INNER = 0.8; // (m) point de passage juste avant la porte d'entrée, côté intérieur
 
 /** Étape suivante pour aller de pos à goal en passant par les portes des pièces (ou null : tout droit). */
 export function interiorNav(pos, goal) {
@@ -78,7 +85,8 @@ export function interiorNav(pos, goal) {
     if (rp === rg) {
       if (goalIn) return null;
       const front = { axis: 'z', wall: b.d / 2, at: 0, gap: b.door - 0.4 };
-      return way(b, inCorridor(p, { door: front }) ? { lx: 0, lz: b.d / 2 + 1.3 } : { lx: 0, lz: b.d / 2 - 1.1 });
+      // (le point d'avant la porte est dans son couloir : arrivé là, on sort, au lieu de s'arrêter devant)
+      return way(b, inCorridor(p, { door: front }) ? { lx: 0, lz: b.d / 2 + 1.3 } : { lx: 0, lz: b.d / 2 - DOOR_INNER });
     }
     if (rp) return way(b, doorPoint(rp, !inCorridor(p, rp)));
     return way(b, doorPoint(rg, inCorridor(p, rg)));
@@ -126,15 +134,17 @@ const DEFS = {
   house: { kind: 'house', x: 0, z: -16, rot: 0, w: HOUSE_W, d: HOUSE_D, top: 5.2, door: 1.6 },
   // Sellerie : à côté de l'écurie, la porte regarde vers la cour.
   tackroom: { kind: 'tackroom', x: TACKROOM.x, z: TACKROOM.z, rot: Math.PI / 2, w: TACK_W, d: TACK_D, top: 4.8, door: 1.6 },
+  ...PLACE_DEFS,
 };
 let stableExtNow = 0;
 const MODELS = {
   stable: () => stableModel(L({ fr: 'Écurie', en: 'Stable' }), stableExtNow),
   house: () => houseModel(t('title')),
   tackroom: () => tackRoomModel(t('bld_tackroom'), t('tk_board')),
+  ...PLACE_MODELS,
 };
-const ROOMS = { stable: () => stableRooms(stableExtNow), house: houseRooms, tackroom: () => [] };
-const HALLS = { stable: () => stableHall(stableExtNow), house: () => HOUSE_HALL, tackroom: () => TACK_HALL };
+const ROOMS = { stable: () => stableRooms(stableExtNow), house: houseRooms, tackroom: () => [], ...PLACE_ROOMS };
+const HALLS = { stable: () => stableHall(stableExtNow), house: () => HOUSE_HALL, tackroom: () => TACK_HALL, ...PLACE_HALLS };
 
 /**
  * Taille de l'écurie (0 : 8 box, 1 : 12, 2 : 16) : son bout nord reste contre le paddock, elle s'allonge
@@ -146,6 +156,7 @@ export function setStableExt(ext) {
   Object.assign(DEFS.stable, { x: r.x, z: r.z, w: stableWidth(ext) });
   placeTackRoom(ext);
   Object.assign(DEFS.tackroom, { x: TACKROOM.x, z: TACKROOM.z }); // la sellerie où l'on entre recule aussi
+  followPetHouse(); // (et la maison des animaux, en face)
 }
 
 /**
@@ -189,9 +200,14 @@ export function buildInteriors(world, group, isHome) {
       id, interior: true, x: def.x, z: def.z, hw: (swap ? def.d : def.w) / 2, hd: (swap ? def.w : def.d) / 2,
       gate: { side, at: side.endsWith('x') ? def.z : def.x, width: def.door },
     });
-    world.camVolumes.push({ id, x: def.x, z: def.z, hw: (swap ? def.d : def.w) / 2 + 0.3, hd: (swap ? def.w : def.d) / 2 + 0.3, top: y + def.top });
-    const door = toWorld(b, 0, def.d / 2 + 1.4);
-    world.interactables.push({ kind: def.kind, x: door.x, z: door.z });
+    world.camVolumes.push({ id, x: def.x, z: def.z, hw: (swap ? def.d : def.w) / 2 + 0.3, hd: (swap ? def.w : def.d) / 2 + 0.3, top: y + def.top, floor: y });
+    // (la porte du dehors des bâtiments des animaux est posée par World.js et farmLayout.js, à sa place d'avant)
+    if (def.extDoor !== false) {
+      const door = toWorld(b, 0, def.d / 2 + 1.4);
+      world.interactables.push({ kind: def.kind, x: door.x, z: door.z });
+    }
+    // (bâtiments des animaux : ni arbre ni rocher dedans ni contre les murs, comme autour des anciens bâtiments fermés)
+    if (def.extDoor === false) world.clearZones?.push({ x: def.x, z: def.z, r: Math.hypot(def.w, def.d) / 2 + 2 });
     world.interiors[id] = b;
     active.push(b);
   }
@@ -201,10 +217,23 @@ export function buildInteriors(world, group, isHome) {
 
 const STRAW_FRESH = new THREE.Color(0xe6c86e);
 const STRAW_OLD = new THREE.Color(0x8c7448);
-const LIGHT_POS = { stable: [0, 0], house: [1.5, 0.5], tackroom: [0, -0.4] };
-// De jour, la sellerie n'est éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage
-// de la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
-const TACK_DAY_LIGHT = { pos: [1.7, 1.1], y: 2.5, intensity: 3.2 };
+// Lampe de chaque pièce (repère du bâtiment) ; day : intensité de la petite lampe de jour (dayAt : sa place).
+// De jour, la sellerie n'était éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage de
+// la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
+const LIGHTS = {
+  stable: { at: [0, 0] },
+  house: { at: [1.5, 0.5] },
+  tackroom: { at: [0, -0.4], dayAt: [1.7, 1.1], y: 2.5, day: 3.2 },
+  ...PLACE_LIGHTS,
+};
+// Vue en entrant (faceRoom) : la sellerie montre son mur des selles, de près.
+const VIEWS = { tackroom: { dir: [-1, -0.12], dist: 4.3, pitch: 0.48, closer: true }, ...PLACE_VIEWS };
+const TALL_SCREEN = 0.8; // (largeur / hauteur) : en dessous, écran de téléphone en hauteur
+const DOOR_SWING = 1.5; // ouverture des portes d'entrée (rad)
+const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on approche d'une porte…
+const FURNITURE_DELAY = 6; // (s) …une fois la ferme ouverte et ses animaux arrivés (jamais pendant le chargement)
+const DETAIL_NEAR = 3; // (m de la porte) : le mobilier se dessine juste avant d'entrer
+const TACK_NEAR = 16;
 
 // 🎖️ Un flot : une cocarde plissée de la couleur de la place, un cœur crème, deux rubans qui pendent.
 const ROSETTE_COLORS = { gold: 0xd8b24a, silver: 0xc4cad1, bronze: 0xb0703c, green: 0x3f8a4a, white: 0xf2efe6, pink: 0xe07aa5 };
@@ -254,6 +283,7 @@ export class Interiors {
     this.spots = [];
     this.fx = [];
     this.visAcc = 0;
+    this.sinceLoad = 0; // (s) depuis l'arrivée dans le lieu
     this.tmpV = new THREE.Vector3();
   }
 
@@ -285,6 +315,7 @@ export class Interiors {
     this.spots = [];
     this.inside = null;
     this.plates = new Map();
+    this.sinceLoad = 0;
     if (!this.here) return;
     const f = this.f;
     const g = this.game;
@@ -326,6 +357,12 @@ export class Interiors {
       spot(tk, 'tk_counter', T.counter.obj, T.counter.lx, T.counter.lz, '🛒', () => t('tk_spot_counter'), () => ui.openTack(), 0.7);
       spot(tk, 'tk_chest', T.chest.obj, T.chest.lx, T.chest.lz, '🧰', () => t('tk_spot_chest'), () => ui.openTack({ tab: 'mine' }), 0.7);
       spot(tk, 'tk_clean', T.clean.obj, T.clean.lx, T.clean.lz, '🧽', () => t('tk_spot_clean'), () => this.cleanTack(), 0.7);
+    }
+    // Animalerie, refuge, clinique, maison des animaux : le comptoir, le bureau ou la table ouvrent le menu de la porte.
+    for (const [id, key, icon, label, kind, radius] of PLACE_SPOTS) {
+      const b = w.interiors[id];
+      const sp = b?.model.spots[key];
+      if (sp) spot(b, `${id}_${key}`, sp.obj, sp.lx, sp.lz, icon, () => t(label), () => ui.openBuilding(kind), radius);
     }
     // Les chevaux sans box en reçoivent un (s'il en reste).
     for (const a of this.homeHorses()) assignBox(f, this.homeHorses(), a);
@@ -539,17 +576,7 @@ export class Interiors {
   // ------------------------------------------------------------ rendu
 
   update(dt) {
-    for (let i = this.fx.length - 1; i >= 0; i--) {
-      const s = this.fx[i];
-      s.userData.life -= dt;
-      s.position.y += dt * 0.8;
-      s.material.opacity = Math.min(1, s.userData.life);
-      if (s.userData.life <= 0) {
-        this.game.scene.remove(s);
-        s.material.dispose();
-        this.fx.splice(i, 1);
-      }
-    }
+    this.updateFx(dt);
     if (!this.here || !this.profile) {
       this.light.intensity = 0;
       return;
@@ -563,7 +590,7 @@ export class Interiors {
     if (inside !== this.inside) {
       // Le bouton d'action ne propose que les coins du bâtiment où l'on est.
       w.interactables = w.interactables.filter((i) => i.kind !== 'spot').concat(this.spots.filter((s) => s.building === inside));
-      if (inside === 'tackroom') this.faceTackWall(); // comme dans un magasin : on voit tout de suite les selles
+      if (inside) this.faceRoom(inside); // comme dans un magasin : on voit tout de suite la pièce
     }
     this.inside = inside;
     this.turnCamera(dt);
@@ -574,12 +601,45 @@ export class Interiors {
       if (cut) this.setUpperHidden(w.interiors[cut], true);
       w.cutaway = cut;
     }
+    this.updateDoors(dt, pp);
+    this.updateRooms(inside, pp, dt);
+    // Robot aspirateur.
+    const hs = w.interiors.house;
+    if (hs.model.robot.visible) {
+      const tt = performance.now() / 4000;
+      hs.model.robot.position.set(1.8 + Math.cos(tt) * 1.6, 0.18, 1.5 + Math.sin(tt * 1.3) * 1.2);
+    }
+    this.updateLights(inside);
+    this.visAcc += dt;
+    if (this.visAcc > 1) {
+      this.visAcc = 0;
+      this.refreshVisuals();
+    }
+  }
 
-    // Portes : elles ne s'ouvrent que si quelqu'un essaie vraiment de passer
-    // (il avance vers la porte, ou il est en train de la franchir), puis se referment.
+  /** Les petites étincelles d'une corvée finie montent et s'effacent. */
+  updateFx(dt) {
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const s = this.fx[i];
+      s.userData.life -= dt;
+      s.position.y += dt * 0.8;
+      s.material.opacity = Math.min(1, s.userData.life);
+      if (s.userData.life <= 0) {
+        this.game.scene.remove(s);
+        s.material.dispose();
+        this.fx.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Portes : elles ne s'ouvrent que si quelqu'un essaie vraiment de passer (il avance vers la porte, ou il est en
+   * train de la franchir), puis se referment. Portes des box de l'écurie, et porte d'entrée de chaque bâtiment.
+   */
+  updateDoors(dt, pp) {
     const pl = this.game.player;
     const movers = [{ p: pp, heading: pl.heading, speed: pl.speed },
-      ...[...this.game.entities.values()].filter((e) => !e.sleeping).map((e) => ({ p: e.position, heading: e.heading, speed: e.speed }))];
+      ...[...this.game.entities.values()].filter((e) => !e.sleeping && !e.inside).map((e) => ({ p: e.position, heading: e.heading, speed: e.speed }))];
     const wants = (b, lx, lz, r) => {
       const d = toWorld(b, lx, lz);
       return movers.some((m) => {
@@ -597,61 +657,80 @@ export class Interiors {
       this.doorHold.set(key, left);
       return left > 0;
     };
-    const st = w.interiors.stable;
+    const st = this.world.interiors.stable;
     for (const box of st.model.boxes) {
       const open = box.i < boxCount(this.f) && hold(`box${box.i}`, wants(st, box.door.lx, box.door.lz, 1.9));
       const want = open ? -box.sign * 1.75 : 0;
       box.hinge.rotation.y += (want - box.hinge.rotation.y) * Math.min(1, dt * 5);
     }
-    const hs = w.interiors.house;
-    const hd = hs.model.doorHinge;
-    const wantH = hold('house', wants(hs, 0, HOUSE_D / 2, 2.2)) ? 1.5 : 0;
-    hd.rotation.y += (wantH - hd.rotation.y) * Math.min(1, dt * 5);
-    // Sellerie : porte, la sellière qui regarde le joueur quand il entre.
-    const tk = w.interiors.tackroom;
-    if (tk) {
-      // Mobilier et objets exposés : seulement dedans ou près de la porte (budget de triangles).
-      const near = inside === 'tackroom' || Math.hypot(pp.x - tk.x, pp.z - tk.z) < 16;
-      tk.model.setDetail(near);
-      const td = tk.model.doorHinge;
-      const wantT = hold('tackroom', wants(tk, 0, TACK_D / 2, 2.2)) ? 1.45 : 0;
-      td.rotation.y += (wantT - td.rotation.y) * Math.min(1, dt * 5);
-      const sl = tk.model.seller;
-      let look = 0;
-      if (inside === 'tackroom') {
-        const q = sl.root.worldToLocal(this.tmpV.set(pp.x, pp.y + 1.4, pp.z));
-        look = Math.max(-0.9, Math.min(0.9, Math.atan2(q.x, q.z)));
-      }
-      sl.head.rotation.y += (look - sl.head.rotation.y) * Math.min(1, dt * 3);
-      sl.torso.rotation.x = Math.sin(performance.now() / 900) * 0.012;
+    for (const b of active) {
+      const hinge = b.model.doorHinge;
+      if (!hinge) continue;
+      const want = hold(b.id, wants(b, 0, b.d / 2, 2.2)) ? DOOR_SWING : 0;
+      hinge.rotation.y += (want - hinge.rotation.y) * Math.min(1, dt * 5);
     }
-    // Robot aspirateur.
-    if (hs.model.robot.visible) {
-      const tt = performance.now() / 4000;
-      hs.model.robot.position.set(1.8 + Math.cos(tt) * 1.6, 0.18, 1.5 + Math.sin(tt * 1.3) * 1.2);
-    }
+  }
 
-    // Lumières la nuit : la maison est toujours éclairée, l'écurie seulement avec l'éclairage acheté.
+  /**
+   * Mobilier : dessiné seulement dedans ou tout près de la porte (de dehors, murs et toit le cachent). Les vrais
+   * meubles se chargent quand on approche d'une porte ; les vendeurs regardent le joueur qui entre ; les poissons
+   * nagent ; les animaux rangés dorment dans leur panier.
+   */
+  updateRooms(inside, pp, dt) {
+    const now = performance.now() / 1000;
+    this.sinceLoad += dt;
+    for (const b of active) {
+      const door = toWorld(b, 0, b.d / 2);
+      const toDoor = Math.hypot(pp.x - door.x, pp.z - door.z);
+      if (inside === b.id || (toDoor < FURNITURE_REACH && this.sinceLoad > FURNITURE_DELAY)) requestFurniture(); // (dedans : tout de suite)
+      const m = b.model;
+      // (la sellerie : à 16 m de son centre, ses objets exposés se voient par la porte ouverte)
+      const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);
+      if (m.setDetail) m.setDetail(near);
+      else if (m.detail) m.detail.visible = near;
+      if (near && m.update) m.update(reducedMotion() ? 0 : now);
+      if (m.seller) this.sellerLooks(b, inside === b.id, pp, dt);
+    }
+    const ph = this.world.interiors.pethouse;
+    if (ph) {
+      const floorY = this.world.heightAt(ph.x, ph.z) + ph.model.floorY;
+      placeHousedPets(this.game.entities.values(), ph, (lx, lz) => toWorld(ph, lx, lz), floorY, inside === 'pethouse');
+    }
+  }
+
+  /** Le vendeur (sellerie, animalerie) tourne la tête vers le joueur qui entre, et respire. */
+  sellerLooks(b, here, pp, dt) {
+    const sl = b.model.seller;
+    let look = 0;
+    if (here) {
+      const q = sl.root.worldToLocal(this.tmpV.set(pp.x, pp.y + 1.4, pp.z));
+      look = Math.max(-0.9, Math.min(0.9, Math.atan2(q.x, q.z)));
+    }
+    sl.head.rotation.y += (look - sl.head.rotation.y) * Math.min(1, dt * 3);
+    sl.torso.rotation.x = reducedMotion() ? 0 : Math.sin(performance.now() / 900) * 0.012;
+  }
+
+  /**
+   * Lumières la nuit : maison, sellerie et bâtiments des animaux toujours éclairés, l'écurie seulement avec
+   * l'éclairage acheté. De jour, une petite lampe douce dans les boutiques (le soleil ne passe pas le toit).
+   */
+  updateLights(inside) {
+    const w = this.world;
     const night = isNight(this.profile.clock, this.game.sun); // (🌅 selon la saison)
     const stableLit = night && hasUpgrade(this.f, 'stable', 'lights');
+    const st = w.interiors.stable;
     st.model.lampMat.emissiveIntensity = stableLit ? 1.5 : 0;
     st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
-    hs.model.lampMat.emissiveIntensity = night ? 1.5 : 0.2;
-    if (tk) tk.model.lampMat.emissiveIntensity = night ? 1.6 : 0.25;
-    const lit = inside && night && (inside === 'house' || inside === 'tackroom' || stableLit);
-    const dayLit = inside === 'tackroom' && !night && !!tk; // petite lumière de jour (TACK_DAY_LIGHT)
-    this.light.intensity = lit ? 9 : dayLit ? TACK_DAY_LIGHT.intensity : 0;
-    if (lit || dayLit) {
+    for (const b of active) if (b.id !== 'stable') b.model.lampMat.emissiveIntensity = night ? 1.5 : 0.2;
+    const lamp = inside ? LIGHTS[inside] : null;
+    const lit = !!lamp && night && (inside !== 'stable' || stableLit);
+    const day = !!lamp && !night ? lamp.day ?? 0 : 0;
+    this.light.intensity = lit ? 9 : day;
+    if (lit || day) {
       const b = w.interiors[inside];
-      const [lx, lz] = dayLit ? TACK_DAY_LIGHT.pos : LIGHT_POS[inside];
+      const [lx, lz] = lit ? lamp.at : lamp.dayAt ?? lamp.at;
       const p = toWorld(b, lx, lz);
-      this.light.position.set(p.x, w.heightAt(p.x, p.z) + (dayLit ? TACK_DAY_LIGHT.y : 2.6), p.z);
-    }
-
-    this.visAcc += dt;
-    if (this.visAcc > 1) {
-      this.visAcc = 0;
-      this.refreshVisuals();
+      this.light.position.set(p.x, w.heightAt(p.x, p.z) + (lit ? 2.6 : lamp.y), p.z);
     }
   }
 
@@ -761,19 +840,20 @@ export class Interiors {
   }
 
   /**
-   * En entrant dans la sellerie : la caméra se tourne doucement vers le mur des selles (vers -X local,
-   * un peu vers les filets) et se rapproche. snap : tout de suite (arrivée par « Entrer »).
+   * En entrant : la caméra se tourne doucement vers ce qu'il faut voir (VIEWS : le mur des selles dans la sellerie,
+   * le fond de la pièce ailleurs), d'assez haut, plus haut sur un écran en hauteur. snap : tout de suite (« Entrer »).
    */
-  faceTackWall(snap = false) {
-    const b = this.world.interiors?.tackroom;
+  faceRoom(id, snap = false) {
+    const b = this.world.interiors?.[id];
+    const v = VIEWS[id];
     const rig = this.game.rig;
-    if (!b || rig.mode !== 'third') return;
-    const lx = -1;
-    const lz = -0.12;
+    if (!b || !v || rig.mode !== 'third') return;
+    const [lx, lz] = v.dir;
     const yaw = Math.atan2(lx * b.c + lz * b.s, -lx * b.s + lz * b.c); // direction (lx, lz) du bâtiment, dans le monde
-    this.camTurn = { yaw, dist: Math.min(rig.dist, 4.3), pitch: 0.48, t: snap ? 0 : 1.2 };
+    const fit = this.game.camera.aspect < TALL_SCREEN && v.tall ? v.tall : v;
+    this.camTurn = { yaw, dist: v.closer ? Math.min(rig.dist, fit.dist) : fit.dist, pitch: fit.pitch, t: snap ? 0 : 1.2 };
     if (snap) {
-      this.game.player.heading = yaw; // le personnage regarde les selles, lui aussi
+      this.game.player.heading = yaw; // le personnage regarde par là, lui aussi
       this.turnCamera(1);
     }
   }
@@ -837,10 +917,10 @@ export class Interiors {
   enter(kind) {
     const b = this.world.interiors?.[kind];
     if (!b) return;
-    const lx = (b.hall.x0 + b.hall.x1) / 2;
-    const lz = (b.hall.z0 + b.hall.z1) / 2;
-    // (sellerie : on s'arrête au milieu, face au mur des selles)
-    const p = toWorld(b, kind === 'house' ? lx : kind === 'tackroom' ? -0.5 : 0, kind === 'tackroom' ? -0.3 : lz);
-    this.game.walkTo(new THREE.Vector3(p.x, 0, p.z), 0.6, kind === 'tackroom' ? () => this.faceTackWall(true) : undefined);
+    // (bâtiments des animaux : un coin libre de l'accueil ; ailleurs, le milieu de l'allée ou du salon)
+    const [lx, lz] = b.model.stands?.hall ?? [(b.hall.x0 + b.hall.x1) / 2, (b.hall.z0 + b.hall.z1) / 2];
+    // (sellerie : on s'arrête au milieu, face au mur des selles ; écurie : au milieu de l'allée)
+    const p = toWorld(b, kind === 'stable' ? 0 : kind === 'tackroom' ? -0.5 : lx, kind === 'tackroom' ? -0.3 : lz);
+    this.game.walkTo(new THREE.Vector3(p.x, 0, p.z), 0.6, VIEWS[kind] ? () => this.faceRoom(kind, true) : undefined);
   }
 }

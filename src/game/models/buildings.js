@@ -542,20 +542,3 @@ export function tackRoom(label) {
   sign(s.g, label, [0, 2.7, 2.6], '#4a2c18', '🏇', 2.0);
   return finish(s, [7, 5]);
 }
-
-/** Maison des animaux : chaque chien, chat ou lapin y a son coin, son panier et sa gamelle. */
-export function petHouse(label) {
-  const s = building({ w: 8, d: 5, h: 2.8, wall: 0xf3d9a4, roof: 0xb4553a, roofH: 1.5, windows: 2, doorColor: 0x3d7a8c, wallTex: 'plaster', roofTex: 'tiles', shutters: 0x3d7a8c });
-  const { b, M } = s;
-  // Petites chatières et trappes pour chiens, de chaque côté de la porte.
-  for (const [x, r] of [[-2.4, 0.32], [-1.5, 0.22], [1.5, 0.22], [2.4, 0.42]]) {
-    b.add(new THREE.CircleGeometry(r + 0.06, 18, 0, Math.PI), M.trim, [x, 0.55, 2.52]);
-    b.add(new THREE.CircleGeometry(r, 18, 0, Math.PI), M.dark, [x, 0.56, 2.53]);
-    b.add(new THREE.PlaneGeometry(r * 2 + 0.12, 0.55), M.trim, [x, 0.28, 2.52]);
-    b.add(new THREE.PlaneGeometry(r * 2, 0.55), M.dark, [x, 0.29, 2.53]);
-  }
-  // Gamelles devant la porte.
-  for (const [x, c] of [[-0.9, 0xd94f4f], [0.9, 0x3f8fd9]]) b.add(new THREE.CylinderGeometry(0.17, 0.13, 0.09, 14), mat(c, 0.4), [x, 0.05, 3.1]);
-  sign(s.g, label, [0, 2.52, 2.7], '#3d7a8c', '🐾', 2.0);
-  return finish(s, [8, 5]);
-}

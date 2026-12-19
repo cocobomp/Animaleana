@@ -887,6 +887,14 @@ export class AnimalEntity {
     if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
   }
 
+  /** Tourne le modèle vers son cap et joue sa pose du moment (marche, sommeil, roulade). */
+  pose(dt, sad) {
+    this.root.rotation.y = this.heading;
+    this.animate(dt, sad);
+    if (this.state === 'roll') this.rollPose();
+    else if (this.lieK > 0 || this.liePosed) this.sleepPose();
+  }
+
   update(dt, ctx) {
     this.time += dt;
     const d = this.data;
@@ -945,8 +953,10 @@ export class AnimalEntity {
     const den = d.housed ? this.world.petHouse : null;
     if (!den && this.inside) this.leaveHouse();
     if (den && this.inside) {
-      this.sleeping = ctx.night || d.needs.energy < 90;
+      // (montré dans son panier quand on est dans la maison des animaux, src/game/interiorPlaces.js : il y dort, couché)
+      this.sleeping = ctx.night || d.needs.energy < 90 || this.root.visible;
       this.speed = 0;
+      if (this.root.visible) this.pose(dt, sad);
       return;
     }
     if (den) {
@@ -1227,10 +1237,7 @@ export class AnimalEntity {
       this.snap(dt);
     }
 
-    this.root.rotation.y = this.heading;
-    this.animate(dt, sad);
-    if (this.state === 'roll') this.rollPose();
-    else if (this.lieK > 0 || this.liePosed) this.sleepPose();
+    this.pose(dt, sad);
 
     // Petites particules (cœurs, étoiles…)
     for (let i = this.particles.length - 1; i >= 0; i--) {

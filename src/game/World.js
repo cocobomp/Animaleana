@@ -34,6 +34,9 @@ import { isQualityAuto } from './webgl.js';
 
 const SIZE = 420;
 const SEGMENTS = 168;
+// Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
+const CUT_WALL = 1.5;
+const CUT_WALL_BAND = 0.75;
 export const WATER_LEVEL = -1.1;
 
 const smooth = (a, b, x) => {
@@ -674,9 +677,10 @@ void main() {
       place(B.lodge(L({ fr: 'Gîte', en: 'Lodge' }), p.biome), 0, -16, 0, 'lodge');
       this.interactables.push({ kind: 'lodge', ...doorOf(0, -16, 7) });
     }
-    place(B.refuge(isHome ? t('refuge') : t('breeder'), !isHome), 18, -6, -Math.PI / 2, 'refuge');
+    // (à la maison, le refuge et la clinique sont des bâtiments où l'on entre : src/game/interiorPlaces.js)
+    if (!isHome) place(B.refuge(t('breeder'), true), 18, -6, -Math.PI / 2, 'refuge');
     this.interactables.push({ kind: 'refuge', ...doorOf(18, -6, 7, -Math.PI / 2) });
-    place(B.vetClinic(L({ fr: 'Vétérinaire', en: 'Vet' })), 18, 9, -Math.PI / 2, 'vet');
+    if (!isHome) place(B.vetClinic(L({ fr: 'Vétérinaire', en: 'Vet' })), 18, 9, -Math.PI / 2, 'vet');
     this.interactables.push({ kind: 'vet', ...doorOf(18, 9, 7, -Math.PI / 2) });
 
     const deco = (obj, x, z, ry = 0) => {
@@ -1249,7 +1253,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     if (inside(enclosure('hutch'), x, z, -0.4)) return 'hutch';
     if (Math.abs(x - kx) < 1.5 && Math.abs(z - kz) < 1.5) return 'kennel';
     if (inside(enclosure('pen'), x, z, -0.5)) return 'pen';
-    return null;
+    return (this.camVolumes ?? []).find((v) => Math.abs(x - v.x) < v.hw && Math.abs(z - v.z) < v.hd)?.id ?? null; // (bâtiments où l'on entre)
   }
 
   /** Refait la bergerie, le paddock, le clapier et la niche après un déplacement ou un agrandissement. */
@@ -1261,8 +1265,16 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
 
   /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra). */
   insideBuilding(x, y, z) {
-    // Bâtiments où l'on entre : leur volume compte, sauf celui où l'on est (vue en coupe).
-    if ((this.camVolumes ?? []).some((v) => v.id !== this.cutaway && Math.abs(x - v.x) < v.hw && Math.abs(z - v.z) < v.hd && y < v.top)) return true;
+    // Bâtiments où l'on entre : leur volume compte. Celui où l'on est (vue en coupe) : seulement le bas des murs, qui
+    // reste là (la caméra ne se met jamais dedans, ni derrière lui au ras du sol).
+    for (const v of this.camVolumes ?? []) {
+      const dx = Math.abs(x - v.x);
+      const dz = Math.abs(z - v.z);
+      if (dx >= v.hw || dz >= v.hd) continue;
+      if (v.id !== this.cutaway) {
+        if (y < v.top) return true;
+      } else if (y < (v.floor ?? 0) + CUT_WALL && (dx > v.hw - CUT_WALL_BAND || dz > v.hd - CUT_WALL_BAND)) return true;
+    }
     return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + 7);
   }
 

@@ -8,8 +8,11 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval13';
+export const NEWS_ID = 'cheval14';
 export const NEWS = [
+  { icon: '🧢', key: 'teens', since: 14 }, // six ados, tenues, couleurs, bombe ajustée, écran du personnage refait
+  { icon: '🐎', key: 'fineHorses', since: 14 }, // contour arrondi, tête affinée, robes naturelles
+  { icon: '🐕', key: 'truerPets', since: 14 }, // chiens, chats, lapins, poules, coq, vrai rouge-gorge
   { icon: '🧒', key: 'realAvatar', since: 13 }, // personnages réalistes (Rocketbox), choix fille / garçon / dessiné
   { icon: '🐔', key: 'realAnimals', since: 13 }, // poules et coq réalistes, robe du cheval, chiens, moustaches
   { icon: '🧒', key: 'people', since: 12 }, // corps des enfants, femmes et hommes

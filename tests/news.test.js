@@ -47,15 +47,15 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
+    const v14 = ['teens', 'fineHorses', 'truerPets'];
     const v13 = ['realAvatar', 'realAnimals'];
-    const v12 = ['people', 'snow', 'yard', 'careView', 'horseLook', 'petsLook'];
-    expect(news.NEWS_ID).toBe('cheval13');
-    expect(keys('cheval12')).toEqual(v13);
-    expect(keys('cheval11')).toEqual([...v13, ...v12]);
+    expect(news.NEWS_ID).toBe('cheval14');
+    expect(keys('cheval13')).toEqual(v14);
+    expect(keys('cheval12')).toEqual([...v14, ...v13]);
     // (plus ancienne, ou jamais vue : au plus les deux dernières listes, pas un mur de texte)
-    expect(keys('cheval10')).toEqual([...v13, ...v12]);
-    expect(keys('cheval2')).toEqual([...v13, ...v12]);
-    expect(keys(undefined)).toEqual([...v13, ...v12]);
+    expect(keys('cheval10')).toEqual([...v14, ...v13]);
+    expect(keys('cheval2')).toEqual([...v14, ...v13]);
+    expect(keys(undefined)).toEqual([...v14, ...v13]);
     expect(keys(news.NEWS_ID)).toEqual([]);
   });
 
@@ -71,7 +71,7 @@ describe('quoi de neuf', () => {
     setLang('fr');
   });
 
-  it('une partie restée à « cheval11 » : la fenêtre s\'ouvre une fois, avec les huit nouveautés', () => {
+  it('une partie restée à « cheval11 » : la fenêtre s\'ouvre une fois, avec les cinq dernières nouveautés', () => {
     // (un tout petit DOM pour h() : src/ui/dom.js)
     class El {
       constructor(tag) { Object.assign(this, { tag, children: [], style: {}, className: '' }); }
@@ -86,16 +86,16 @@ describe('quoi de neuf', () => {
     const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval11' } }, showModal: (c) => shown.push(c), hideModal() {} };
     expect(news.maybeShowNews(ui)).toBe(true);
     expect(shown).toHaveLength(1);
-    expect(find(shown[0], 'news-list').children).toHaveLength(8); // (les 2 de « cheval13 » et les 6 de « cheval12 »)
+    expect(find(shown[0], 'news-list').children).toHaveLength(5); // (les 3 de « cheval14 » et les 2 de « cheval13 »)
     expect(ui.game.profile.newsSeen).toBe(news.NEWS_ID);
     expect(news.maybeShowNews(ui)).toBe(false);
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval13 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval14 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals']) {
+      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

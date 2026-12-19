@@ -311,6 +311,17 @@ if (cOn > 0.5) {
   vec3 nc = min(coat * detail, vec3(1.0));
   // velours du rex : grain serré et doux (effacé de loin)
   float fwC = length(fwidth(vCmpPos));
+  // agouti : poils annelés, pointes noires mêlées de clair (le pelage sauvage du lapin gris ; la couleur de la race,
+  // posée unie, lui faisait une peau de peluche beige) ; plumetis sur le dos et les flancs, en touffes de 1 à 3 cm
+  if (cPat > 0.5 && cPat < 1.5 && cHair.x < 0.5) {
+    vec3 ap = CMP_ROT * vCmpPos;
+    float tuft = cmpNoise(ap * 130.0) * 0.5 + cmpNoise(ap * 290.0 + 3.7) * 0.5;
+    float tick = cmpNoise(vCmpPos * vec3(760.0, 760.0, 260.0)) * (1.0 - smoothstep(0.3, 1.0, fwC * 500.0));
+    // (robe fauve de la tête de lion : unie, à peine ombrée)
+    float gris = 1.0 - 0.75 * smoothstep(0.25, 0.5, cBase.r - cBase.b);
+    float back = clamp(1.0 - distance(coat, cBase) / max(0.05, distance(cSec, cBase)), 0.0, 1.0) * (1.0 - 0.75 * vCmpPart.x);
+    nc *= mix(1.0, 0.62 + 0.48 * smoothstep(0.2, 0.8, tuft) + 0.45 * (tick - 0.5), back * gris * mix(0.8, 0.45, vCmpPart.z));
+  }
   if (cHair.x > 0.0) nc *= mix(1.0, 0.93 + 0.12 * cmpNoise(CMP_ROT * vCmpPos * 900.0), cHair.x * (1.0 - smoothstep(0.25, 0.9, fwC * 600.0)));
   // brins du poil, de près seulement (soins) : traits fins couchés le long du corps (vers la queue), du haut en bas sur
   // les pattes — la photo d'origine, vue de près, faisait un crépi gris tacheté
@@ -476,6 +487,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v11-a2c' : 'rabbit-card-v11') : 'rabbit-coat-v7');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v11-a2c' : 'rabbit-card-v11') : 'rabbit-coat-v8');
   return mat;
 }

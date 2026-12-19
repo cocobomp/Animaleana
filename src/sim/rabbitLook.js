@@ -30,7 +30,7 @@ export const ONE = {
 // Proportions par race (relatives au lapin de Dakota ; le bélier : au bélier de FourthGreen).
 export const RABBIT_BUILDS = {
   // Nain (néerlandais) : tout rond, grosse tête ronde et courte, toutes petites oreilles, pattes courtes, gros yeux.
-  nain: { legs: 0.8, back: 0.76, girth: 1.14, head: 1.4, headW: 1.26, snout: 0.66, muzzleW: 1.08, neck: 0.62, eyes: 1.18, earLen: 0.38, earW: 1.02, earOut: 0.16, tail: 0.85 },
+  nain: { legs: 0.8, back: 0.76, girth: 1.14, head: 1.4, headW: 1.26, snout: 0.66, muzzleW: 1.08, neck: 0.62, eyes: 1.02, earLen: 0.38, earW: 1.02, earOut: 0.16, tail: 0.85 },
   // Bélier : le modèle de FourthGreen a déjà les oreilles tombantes ; tête large et forte, corps trapu.
   belier: { head: 1.06, headW: 1.1, girth: 1.06, snout: 0.92, muzzleW: 1.08, neck: 0.9, earLen: 1.04, earW: 1.06 },
   // Angora : une boule de poils longs (corps, pattes, joues), pinceaux au bout des oreilles.
@@ -40,7 +40,7 @@ export const RABBIT_BUILDS = {
   // Géant des Flandres (taille de la race : 1,6) : long dos, grosses pattes, grandes oreilles larges.
   geant_flandres: { legs: 1.05, legW: 1.14, back: 1.24, girth: 1.08, head: 1.0, headW: 1.05, snout: 1.08, earLen: 1.2, earW: 1.18 },
   // Tête de lion : petit et rond, crinière autour de la tête et du cou, jupe sur les flancs, oreilles courtes.
-  tete_de_lion: { back: 0.9, girth: 1.06, head: 1.12, headW: 1.06, snout: 0.85, neck: 0.78, eyes: 1.06, earLen: 0.6, earW: 0.95, mane: 0.03, maneCards: 1, cardLen: 0.045, skirt: 0.45, fur: 0.004 },
+  tete_de_lion: { back: 0.9, girth: 1.06, head: 1.12, headW: 1.06, snout: 0.85, neck: 0.78, eyes: 0.98, earLen: 0.6, earW: 0.95, mane: 0.03, maneCards: 1, cardLen: 0.045, skirt: 0.45, fur: 0.004 },
 };
 
 const breedById = (id) => SPECIES.rabbit.breeds.find((b) => b.id === id) ?? null;

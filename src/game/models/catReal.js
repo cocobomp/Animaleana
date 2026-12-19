@@ -810,7 +810,8 @@ export function deformCat(base, B) {
       if (t <= 0) continue;
       // (la peau juste devant l'œil reste où elle est : sinon le globe passe à travers la paupière)
       // Face plate : passage long et doux (une rampe courte faisait une arête sous les yeux et un plateau).
-      const ramp = B.flat ? 0.6 : 0.25;
+      // Museau court et large sans face plate (british, scottish) : passage long aussi, sinon une étagère sous les joues.
+      const ramp = B.flat ? 0.6 : 0.25 + 0.45 * smooth(0.95, 0.65, B.snout);
       const on = smooth(eyeR * 0.8, eyeR * 0.8 + ramp * flen, t);
       const lat = d.dot(side);
       p.addScaledVector(f, w * (t - eyeR * 0.8) * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on);

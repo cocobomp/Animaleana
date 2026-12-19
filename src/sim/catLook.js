@@ -34,11 +34,12 @@ export const ONE = {
 
 // Yeux du chaton de FainoDS : globes de 0,14 de la largeur de la tête contre 0,33 chez l'adulte (un chaton a les yeux
 // plus grands en proportion) ; jeune : un peu plus grands que l'adulte.
-const KITTEN_EYE_SIZE = 1.75;
+const KITTEN_EYE_SIZE = 1.52;
+// (sa tête, très grosse pour un chaton de trois mois, faisait une peluche)
+const KITTEN_HEAD = 0.93;
 const YOUNG_EYE_SIZE = 1.06;
-// Adulte : des yeux un peu plus grands que ceux du chat de Claire (un regard plus doux, plus « mignon », sans en faire
-// un chaton).
-const ADULT_EYE_SIZE = 1.1;
+// Adulte : des yeux à peine plus petits que ceux du chat de Claire (agrandis, ils lui faisaient un regard de peluche).
+const ADULT_EYE_SIZE = 0.96;
 
 // Proportions par race (relatives au chat de Claire ; les chatons : au chaton de FainoDS, voir catBuild).
 export const CAT_BUILDS = {
@@ -60,7 +61,7 @@ export const CAT_BUILDS = {
   bengal: { legs: 1.05, legW: 1.08, back: 1.06, head: 0.95, snout: 1.05, muzzleW: 1.05, earSize: 0.84, earRound: 0.3, tailThick: 1.05, fur: -0.002 },
   // British : tout rond et trapu, grosses joues, museau court et large, petites oreilles écartées, pattes courtes et
   // fortes, poil dense en peluche.
-  british: { legs: 0.84, legW: 1.22, back: 0.92, girth: 1.28, head: 1.24, headW: 1.38, snout: 0.5, muzzleW: 1.38, neck: 0.78, earSize: 0.66, earOut: 0.34, earRound: 0.65, tailLen: 0.82, tailThick: 1.3, fur: 0.006, plush: 1 },
+  british: { legs: 0.84, legW: 1.22, back: 0.92, girth: 1.28, head: 1.2, headW: 1.3, snout: 0.62, muzzleW: 1.14, neck: 0.78, earSize: 0.66, earOut: 0.34, earRound: 0.65, tailLen: 0.82, tailThick: 1.3, fur: 0.006, plush: 1 },
   // Chartreux : solide mais plus haut et allongé que le british, museau fin et plus long (son « sourire »), oreilles
   // moyennes, poil laineux (gris bleu argenté et yeux cuivre : robe).
   chartreux: { legs: 1.04, legW: 1.08, back: 1.08, girth: 1.08, head: 1.02, headW: 1.0, snout: 1.06, muzzleW: 0.9, neck: 1.0, earSize: 1.02, earRound: 0.2, tailThick: 1.1, fur: 0.004, plush: 0.55 },
@@ -145,6 +146,7 @@ export function catBuild(look = {}, stage = 'adult') {
     // (face à peine plate : le chaton persan gardait des yeux en fentes enfoncées sous un front bombé)
     B.flat *= 0.15;
     B.eyeSize *= KITTEN_EYE_SIZE;
+    B.head *= KITTEN_HEAD;
     B.belly *= 0.5;
     B.fur *= 0.65;
     B.ruff *= 0.45;

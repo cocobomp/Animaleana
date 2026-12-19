@@ -17,7 +17,7 @@ const CLEARINGS = [
   { x: HOLLOW.x, z: HOLLOW.z, r: HOLLOW.r + 3 }, { ...SPOTS.gate, r: 9 },
 ];
 const GATE_CLEARING = 5;
-/** Le grand chêne, pris dans la forêt du lieu (World.build l'ajoute à ses arbres). */
+/** Le grand chêne (planté par World.build avec la forêt). */
 export const GREAT_OAK = { x: SPOTS.oak.x, z: SPOTS.oak.z, scale: 2.5, rot: 0.8 };
 
 const flat = (color, roughness = 0.9, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });

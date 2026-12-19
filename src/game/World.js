@@ -39,6 +39,9 @@ const SEGMENTS = 168;
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
 export const WATER_LEVEL = -1.1;
+const VALLEY_HILLS = 1.3;
+const VALLEY_DRY = -0.4; // m : au-dessus de l'eau
+const VALLEY_MOUNTAINS = [176, 212]; // m : après la dernière course
 
 const smooth = (a, b, x) => {
   const t2 = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -595,14 +598,18 @@ void main() {
     const p = this.place;
     if (!p) return 0;
     const r = Math.hypot(x, z);
-    let h = p.hills * (
+    // 🏮 À la ferme, la vallée (src/sim/valley.js) se parcourt partout : collines douces, montagnes repoussées au bord.
+    const hills = this.hasValley ? Math.min(p.hills, VALLEY_HILLS) : p.hills;
+    let h = hills * (
       Math.sin(x * 0.045) * Math.cos(z * 0.05) * 1.6
       + Math.sin(x * 0.017 + 1.3) * Math.sin(z * 0.021 + 0.7) * 4
       + Math.sin((x + z) * 0.09) * 0.4
     );
     h *= smooth(34, 75, r);
     h *= 1 - showgroundFlat(x, z); // activités : terrain de concours bien plat
-    if (p.mountains) h += smooth(100, 190, r) * (30 + 14 * Math.sin(Math.atan2(z, x) * 5));
+    if (this.hasValley && p.sea) h = Math.max(h, VALLEY_DRY); // (pas d'étangs dans les creux)
+    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : [100, 190];
+    if (p.mountains) h += smooth(from, to, r) * (30 + 14 * Math.sin(Math.atan2(z, x) * 5));
     if (p.sea) h -= smooth(42, 80, x) * 7;
     if (p.lake) {
       const d = Math.hypot(x + 62, z + 48);
@@ -637,6 +644,7 @@ void main() {
     this.halos = null;
     B.windowMaterials.length = 0;
     this.place = PLACES[placeId];
+    this.hasValley = isHome;
     this.season = season;
     const p = this.place;
     const g = new THREE.Group();
@@ -760,8 +768,9 @@ void main() {
     const trees = spots(treeCount, 30, 190, 0.8, 1.5);
     // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
-    if (isHome) trees.push({ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot });
     g.add(woods(p.trees, trees, season, white, capped));
+    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
+    if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], season, white, capped));
     // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
     if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));

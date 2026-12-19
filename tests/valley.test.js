@@ -1,6 +1,8 @@
 // 🏮 La vallée (src/sim/valley.js) : l'histoire d'un bout à l'autre, l'énigme des lanternes, les courses, et les textes.
 import { describe, expect, it } from 'vitest';
 
+import { WATER_LEVEL, World } from '../src/game/World.js';
+import { PLACES } from '../src/sim/places.js';
 import { createProfile } from '../src/sim/profile.js';
 import * as V from '../src/sim/valley.js';
 import { VALLEY_EN, VALLEY_FR, VALLEY_TALK } from '../src/ui/valleyTexts.js';
@@ -82,6 +84,22 @@ describe('🏮 la vallée', () => {
     }
     for (const p of open) expect(toHollow(p)).toBeGreaterThan(V.HOLLOW.r + 4);
     for (const p of hollow) expect(toHollow(p)).toBeLessThan(V.HOLLOW.r - 4);
+  });
+
+  it.each(Object.keys(PLACES))('%s : la vallée est au sec et praticable à cheval, où que soit la ferme', (id) => {
+    const world = Object.assign(Object.create(World.prototype), { place: PLACES[id], hasValley: true });
+    const height = (x, z) => world.heightAt(x, z);
+    const spots = [V.SPOTS, V.PAGES, V.LANTERNS, V.PEOPLE].flatMap((group) => Object.values(group));
+    // (les courses : tout le tracé, mètre par mètre)
+    const tracks = V.RACES.flatMap(({ points }) => points.slice(1).flatMap((b, i) => {
+      const a = points[i];
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
+      return Array.from({ length: n }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n }));
+    }));
+    for (const { x, z } of [...spots, ...tracks]) {
+      if (PLACES[id].sea || PLACES[id].lake) expect(height(x, z), `${x}, ${z}`).toBeGreaterThan(WATER_LEVEL + 0.15);
+      expect(Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4, `${x}, ${z}`).toBeLessThan(0.4);
+    }
   });
 
   it('textes : mêmes clés en FR et EN, une réplique pour chaque étape parlée', () => {

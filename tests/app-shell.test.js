@@ -812,7 +812,7 @@ describe('🤖 projet Android', () => {
     expect(strings).toMatch(/<string name="app_name">Madichelle<\/string>/);
     expect(strings).toMatch(/<string name="title_activity_main">Madichelle<\/string>/);
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toMatch(/versionCode 2\n/);
+    expect(gradle).toMatch(/versionCode 4\n/);
     expect(gradle).toMatch(/versionName "1\.0\.0"/);
     expect(read('android/variables.gradle')).toMatch(/targetSdkVersion = 36/);
   });
@@ -880,7 +880,7 @@ describe('🍎 projet iOS', () => {
     const group = pbx.match(/\/\* App \*\/ = \{\s*isa = PBXGroup;[\s\S]*?\);/)[0];
     expect(group).toContain(`${ref} /* PrivacyInfo.xcprivacy */`);
     expect(pbx.match(/MARKETING_VERSION = ([^;]+);/g)).toEqual(['MARKETING_VERSION = 1.0.0;', 'MARKETING_VERSION = 1.0.0;']);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 2;', 'CURRENT_PROJECT_VERSION = 2;']);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 4;', 'CURRENT_PROJECT_VERSION = 4;']);
     expect(new Set(pbx.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g))).toEqual(new Set(['IPHONEOS_DEPLOYMENT_TARGET = 15.0;']));
     expect(read('node_modules/@capacitor/ios/Capacitor.podspec')).toMatch(/deployment_target = '15\.0'/);
     const ids = [...pbx.matchAll(/^\t\t([0-9A-F]{24}) .*?= \{/gm)].map((m) => m[1]);

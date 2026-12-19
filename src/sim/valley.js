@@ -7,11 +7,11 @@
 
 import { MEDALS } from './crossCourse.js';
 
-/** Les lieux (m, coordonnées de la ferme). turn : vers où l'objet regarde (radians, 0 = +z). */
+/** Les lieux (m, coordonnées de la ferme ; jamais à l'est de x = 38 : en Bretagne, c'est la mer). turn : vers où l'objet regarde (radians, 0 = +z). */
 export const SPOTS = {
   washhouse: { x: 10, z: 94, turn: Math.PI },
-  oak: { x: 96, z: 58, turn: 0 },
-  mill: { x: 112, z: -66, turn: -1 },
+  oak: { x: 24, z: -100, turn: 0 },
+  mill: { x: -18, z: -140, turn: 0 },
   stones: { x: -122, z: 58, turn: 1.2 },
   gate: { x: -77, z: -77, turn: Math.PI / 4 },
   relay: { x: -105, z: -105, turn: Math.PI / 4 },
@@ -28,8 +28,8 @@ export const PEOPLE = {
 
 /** Les pages du carnet, une par lieu. */
 export const PAGES = {
-  oak: { x: 93.5, z: 55.5 },
-  mill: { x: 107, z: -61 },
+  oak: { x: 21.5, z: -97 },
+  mill: { x: -23, z: -134.5 },
   stones: { x: -117.5, z: 55 },
 };
 
@@ -37,7 +37,7 @@ export const PAGES = {
 export const LANTERNS = {
   stones: { x: -114.5, z: 62.5 },
   washhouse: { x: 5, z: 89 },
-  mill: { x: 104.5, z: -66 },
+  mill: { x: -25.5, z: -140 },
 };
 export const LANTERN_ORDER = ['washhouse', 'mill', 'stones'];
 export const GREAT_LANTERN = { x: -97, z: -103.5 };
@@ -49,8 +49,8 @@ const ring = (count, r, from) => Array.from({ length: count }, (_, i) => {
 
 /** Les courses : un départ, puis des portes à passer dans l'ordre (la dernière est l'arrivée). after : étape finie requise. */
 export const RACES = [
-  { id: 'hills', after: 4, points: [{ x: -98, z: 41 }, { x: -108, z: 84 }, { x: -78, z: 116 }, { x: -34, z: 128 }, { x: 12, z: 120 }, { x: 52, z: 102 }] },
-  { id: 'ridge', after: 6, points: [{ x: 100, z: -52 }, { x: 132, z: -22 }, { x: 142, z: 22 }, { x: 124, z: 62 }, { x: 104, z: 88 }, { x: 78, z: 62 }, { x: 92, z: 16 }, { x: 94, z: -30 }] },
+  { id: 'hills', after: 4, points: [{ x: -98, z: 41 }, { x: -108, z: 84 }, { x: -78, z: 116 }, { x: -34, z: 128 }, { x: 12, z: 120 }, { x: 34, z: 104 }] },
+  { id: 'ridge', after: 6, points: [{ x: -6, z: -126 }, { x: 20, z: -150 }, { x: 36, z: -124 }, { x: 34, z: -92 }, { x: 8, z: -84 }, { x: -22, z: -94 }, { x: -46, z: -118 }, { x: -42, z: -150 }] },
   { id: 'hollow', after: 10, points: [...ring(7, 27, Math.PI / 4), ...ring(1, 27, Math.PI / 4)] },
 ];
 export const raceById = (id) => RACES.find((r) => r.id === id) ?? null;

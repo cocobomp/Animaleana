@@ -19,7 +19,10 @@
   background: radial-gradient(ellipse at 50% 34%, #f7f5ef 0%, #d5ddd3 58%, #a9b8ac 100%);
 }
 .av-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.av-turn { position: absolute; inset: auto 0 10px; text-align: center; font-size: 0.8125rem; color: #2c3a33; pointer-events: none; }
+.av-turn {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 14px; white-space: nowrap;
+  background: rgba(255, 253, 248, 0.78); font-size: 0.8125rem; color: #2c3a33; pointer-events: none;
+}
 
 .av-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .av-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #e2dccf; }

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { treatGame, drawCountZone } from './food.js';
 import { withLogic } from './care3d.js';
 import { treatModel, handModel, aimHand } from '../../game/care/props.js';
+import { visibleLook } from '../../game/models/avatarTeen.js';
 import { nicker, snort } from './feed3d.js';
 import { headShape, headFollow } from './headFrame.js';
 
@@ -53,7 +54,7 @@ export function treat3dGame(ctx) {
     keep.push(x);
     return x;
   };
-  const avatar = ctx.opts?.avatar ?? sc.game?.profile?.avatar ?? {};
+  const avatar = visibleLook(ctx.opts?.avatar ?? sc.game?.profile?.avatar);
   const hand = handModel(own, { skin: colorOf(avatar.skin, 0xf0c29a), sleeve: colorOf(avatar.top ?? avatar.shirt, 0x3f7fd0) });
   hand.scale.setScalar(1.15);
   hand.userData.hand = true;

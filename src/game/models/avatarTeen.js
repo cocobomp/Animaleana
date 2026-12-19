@@ -19,11 +19,24 @@ export const TEEN_COLORS = {
 export const RIDING = { bottom: 0xd9cdb4, boots: 0x1c1917, gloves: 0x23211f };
 export const WINTER = { wool: 0xd8d0c0, gloves: 0x2c2f33 };
 
+/** Peau et haut d'origine de chaque ado (moyennes de ses textures), pour la main qu'on voit pendant les soins. */
+const ORIGINAL = {
+  ado_fille1: { skin: 0xb28367, top: 0x21241f },
+  ado_fille2: { skin: 0xb88665, top: 0x7c7b74 },
+  ado_fille3: { skin: 0xc79372, top: 0x679a78 },
+  ado_garcon1: { skin: 0xb98567, top: 0x9e2d2b },
+  ado_garcon2: { skin: 0x593827, top: 0x3b424a },
+  ado_garcon3: { skin: 0xcc997a, top: 0x415771 },
+};
+
+/** Encolure remontée (m, au repos) : l'échancrure d'origine devient un col rond. */
+const NECKLINE = { ado_fille3: 1.3 };
+
 const color = (v) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : null);
 
 /**
  * Réglages complets d'un ado (une sauvegarde abîmée ou partielle retombe sur l'origine). helmet : la bombe est sur la
- * tête (pas de bonnet dessous).
+ * tête (pas de bonnet dessous) ; bareHead : tête nue, pour choisir la couleur des cheveux.
  */
 export function teenStyle(look) {
   const s = look?.teen ?? {};
@@ -35,5 +48,15 @@ export function teenStyle(look) {
     hair: color(s.hair),
     skin: color(s.skin),
     helmet: !!look?.helmet,
+    neckline: NECKLINE[look?.character] ?? 0,
+    bareHead: !!look?.bareHead,
   };
+}
+
+/** Apparence dont skin et top sont ceux qu'on voit (la main des soins) ; inchangée pour les autres personnages. */
+export function visibleLook(look) {
+  const origin = ORIGINAL[look?.character];
+  if (!origin) return look ?? {};
+  const s = teenStyle(look);
+  return { ...look, skin: s.skin ?? origin.skin, top: s.top ?? origin.top };
 }

@@ -162,8 +162,9 @@ export function showAvatarEditor(ui, profile, onDone) {
     look,
     setTeen(key, value) { look.teen = { ...look.teen, [key]: value }; },
     rebuild() {
-      const riding = isTeen(look.character) && teenStyle(look).outfit === 'riding';
-      stage.show(look, riding ? riderHelmet(profile) ?? DEFAULT_HELMET : null);
+      // (onglet des cheveux : tête nue, sinon la bombe ou le bonnet les cacherait)
+      const riding = tab !== 'face' && isTeen(look.character) && teenStyle(look).outfit === 'riding';
+      stage.show(tab === 'face' ? { ...look, bareHead: true } : look, riding ? riderHelmet(profile) ?? DEFAULT_HELMET : null);
       ed.frame();
     },
     tint() { if (!tintAvatar(stage.avatar, look)) ed.rebuild(); },
@@ -176,7 +177,14 @@ export function showAvatarEditor(ui, profile, onDone) {
       if (!ids.includes(tab)) tab = 'who';
       tabs.replaceChildren(...ids.map((id) => h('button', {
         type: 'button', role: 'tab', 'aria-selected': String(id === tab), class: id === tab ? 'selected' : '',
-        onClick: () => { tab = id; ed.refresh(); panel.scrollTop = 0; },
+        onClick: () => {
+          const hasHat = isTeen(look.character) && teenStyle(look).outfit !== 'stable';
+          const isSwitchingHat = hasHat && (tab === 'face') !== (id === 'face');
+          tab = id;
+          if (isSwitchingHat) ed.rebuild();
+          ed.refresh();
+          panel.scrollTop = 0;
+        },
       }, t(`av_tab_${id}`))));
       panel.replaceChildren(...PANELS[tab](ed));
       ed.frame();

@@ -133,10 +133,11 @@ export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = fa
   const w = {};
   const toSource = src.userData.restInverse;
   const normals = src.attributes.normal;
+  const isHead = mesh.material.name.startsWith('head');
   for (let i = 0; i < count; i++) {
     v.fromArray(rest, i * 3);
     weightsOf(mesh, i, w);
-    if (zone) zone.set([w.arm + w.chest, w.leg, w.hand, v.y / ZONE_HEIGHT], i * 4);
+    if (zone) zone.set([w.arm + w.chest, w.leg, isHead ? Math.abs(v.x) : w.hand, v.y / ZONE_HEIGHT], i * 4);
     if (outfit === 'riding' && w.leg > 0.5 && (w.calf > 0.3 || v.y > 0.13)) tuckBoot(v);
     if (outfit === 'winter' && normals && w.torso + w.arm > 0.5) {
       n.fromBufferAttribute(normals, i).normalize();

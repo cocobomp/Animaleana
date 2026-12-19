@@ -3,7 +3,7 @@
 // recalculé sur le processeur : changer une couleur ne change que des uniformes, et une seule texture sert à tout.
 // Masque (rangé dans la texture d'occlusion du GLB) : corps R haut, V bas, B chaussures ; tête et mèches R cheveux ;
 // rien : peau ; R et B ensemble : inchangé (yeux, dents, tee-shirt blanc sous une veste).
-// aZone (avatarOutfit.js) : x bras et poitrine (ce que couvre un manteau), y jambe, z main, w hauteur au repos / ZONE_HEIGHT.
+// aZone (avatarOutfit.js) : x bras et poitrine (ce que couvre un manteau), y jambe, z main (sur la tête : écart au milieu), w hauteur au repos / ZONE_HEIGHT.
 import * as THREE from 'three';
 
 import { RIDING, WINTER } from './avatarTeen.js';
@@ -24,6 +24,8 @@ uniform sampler2D tintMask;
 uniform vec3 tintR, tintG, tintB, tintSkin, tintBoot, tintGlove;
 uniform vec4 tintSwitch; // x manches longues, y bottes, z gants, w doudoune
 uniform float tintGain;
+uniform vec3 tintCloth; // couleur du haut, pour l'encolure (la poitrine est dans la matière de la tête)
+uniform float tintNeck;
 uniform float tintSoft; // pantalon lisse (culotte) : délavures et plis du jean estompés
 varying vec4 vZone;
 float tintLeather = 0.0;
@@ -47,7 +49,12 @@ const FRAGMENT_COLOR = /* glsl */ `
   tint = mix(tint, tintR, sleeve);
   tint = mix(tint, tintGlove, glove);
   tint = mix(tint, tintBoot, boot);
-  detail = mix(detail, vec3(1.0), max(0.75 * max(boot, sleeve), tintSoft * g));
+  // Encolure ronde : plus haute sur les côtés.
+  float neck = tintNeck + 2.2 * vZone.z * vZone.z;
+  float collar = step(0.5, tintNeck) * step(1.19, y) * step(0.5, vZone.x) * s * smoothstep(neck + 0.002, neck - 0.002, y);
+  tint = mix(tint, tintCloth, collar);
+  detail = mix(detail, vec3(1.0), max(0.75 * max(max(boot, sleeve), collar), tintSoft * g));
+  detail *= 1.0 - 0.25 * collar * smoothstep(0.0025, 0.0, abs(y - neck + 0.012));
   // Revers de la botte : une couture sombre sous le bord.
   detail *= 1.0 - 0.45 * boot * smoothstep(0.004, 0.0, abs(y - ${(BOOT_TOP - 0.022).toFixed(3)}));
   tintLeather = boot;
@@ -91,8 +98,8 @@ export function tintMaterial(source, part, tint) {
   // Peau d'ado : le grain et les rides de la carte d'origine, adoucis.
   if (part === 'head') m.normalScale.multiplyScalar(SKIN_RELIEF);
   for (const t of [m.map, m.normalMap, mask]) if (t) t.userData.shared = true;
-  const uniforms = { tintMask: { value: mask }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
-  for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove']) uniforms[k] = { value: new THREE.Color() };
+  const uniforms = { tintMask: { value: mask }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove', 'tintCloth']) uniforms[k] = { value: new THREE.Color() };
   patch(m, uniforms);
   m.userData.tint = { uniforms, part };
   return m;
@@ -123,6 +130,8 @@ export function applyTint(materials, style, tint) {
       const t = chosen(hex);
       return c.setRGB((c.r * t.r) / ref.r, (c.g * t.g) / ref.g, (c.b * t.b) / ref.b, THREE.LinearSRGBColorSpace);
     };
+    u.tintNeck.value = style.neckline;
+    u.tintCloth.value.copy(style.top === null ? mean(tint.body.top) : chosen(style.top));
     if (info.part === 'body') {
       u.tintR.value.copy(pick(style.top, 'top'));
       u.tintG.value.copy(riding && style.bottom === null ? chosen(RIDING.bottom) : pick(style.bottom, 'bottom'));

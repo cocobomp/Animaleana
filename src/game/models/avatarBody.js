@@ -309,7 +309,7 @@ function dressUp(a, look, real, meshes) {
   const all = meshes.high ?? meshes.low;
   const helmet = fitHelmet(all, real.eyes);
   const isWinter = !!real.tint && style.outfit === 'winter';
-  const beanie = isWinter && !style.helmet ? fitBeanie(helmet) : null;
+  const beanie = isWinter && !style.helmet && !style.bareHead ? fitBeanie(helmet) : null;
   const hat = style.helmet ? helmet : beanie;
   const outfit = real.tint ? style.outfit : 'stable';
   // (les mesures se font sur les formes d'origine)

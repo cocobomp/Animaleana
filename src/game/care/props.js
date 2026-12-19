@@ -3,6 +3,7 @@
 // fabrique renvoie { group, …, update(dt), dispose() } ; ce qu'elle crée est à elle (libéré par dispose).
 
 import * as THREE from 'three';
+import { visibleLook } from '../models/avatarTeen.js';
 import { hayTexture, hayStrandTexture, netTexture, pelletTexture, rippleNormal, noiseTexture, softDot, rng, paint } from './textures.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -904,7 +905,7 @@ export function handModel(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0 }
 
 /** Couleurs de notre main (celles de l'avatar : peau, haut), pour les mains des soins. */
 export function avatarHand(profile) {
-  const av = profile?.avatar ?? {};
+  const av = visibleLook(profile?.avatar);
   const col = (c, fallback) => (typeof c === 'number' ? c : typeof c === 'string' && /^#?[0-9a-f]{6}$/i.test(c) ? parseInt(c.replace('#', ''), 16) : fallback);
   return { skin: col(av.skin, 0xf0c29a), sleeve: col(av.top ?? av.shirt, 0x3f7fd0) };
 }

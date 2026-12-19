@@ -16,9 +16,9 @@ const RETURN_AFTER = 1.6; // s
 const FOV = 26;
 /** Cadrages (m) : milieu et hauteur vue ; largeur à garder visible. */
 const SHOTS = {
-  body: { mid: 0.83, height: 1.78, width: 0.86 },
-  tall: { mid: 0.94, height: 1.98, width: 0.86 }, // personnage dessiné (coiffures volumineuses)
-  face: { mid: 1.5, height: 0.6, width: 0.5 },
+  body: { mid: 0.79, height: 1.96, width: 0.86 },
+  tall: { mid: 0.9, height: 2.14, width: 0.86 }, // personnage dessiné (coiffures volumineuses)
+  face: { mid: 1.5, height: 0.52, width: 0.46 },
 };
 const SHOT_SPEED = 9; // (≈ 300 ms)
 const MAX_PIXEL_RATIO = 2;

@@ -35,6 +35,7 @@ import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses 
 import { FAMILY_FR, FAMILY_EN } from './ui/familyTexts.js'; // 🌳 carnet de famille (fam_*)
 import { OPEN_DAY_FR, OPEN_DAY_EN } from './ui/openDayTexts.js'; // 🎪 portes ouvertes, chiens du refuge (od_*)
 import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / 🔥 Hardcore (diff_*) et 🤝 vendre (sell_*)
+import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5104,6 +5105,8 @@ Object.assign(fr, OPEN_DAY_FR); // 🎪 portes ouvertes (src/sim/openDay.js)
 Object.assign(en, OPEN_DAY_EN);
 Object.assign(fr, DIFF_FR); // 🌱 Facile / 🔥 Hardcore, 🤝 vendre un animal
 Object.assign(en, DIFF_EN);
+Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
+Object.assign(en, TEEN_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

@@ -20,6 +20,7 @@ import { openBeauty, beautyPick, beautyAnimalButtons, beautyRuns } from './beaut
 import { vaultingPick } from './vaulting.js'; // 🤸 voltige
 import { openRidingSchool } from './ridingSchool.js'; // 🧑‍🏫 cours d'équitation
 import { SCHOOL } from '../sim/ridingSchool.js';
+import { teenCards } from './projects.js'; // projet d'écurie et mode photo
 
 export const TYPE_ICON = { jumping: '🏇', lesson: '🎓', trail: '🧭', agility: '🐕', hop: '🐇', show: '🎪', flat: '🎠', figures: '🔤', dressage: '🎠', beauty: '🎀', vaulting: '🤸' };
 const TIER_ICON = { gold: '🏆', silver: '🥈', bronze: '🥉' };
@@ -87,7 +88,7 @@ function playTab(ui, state) {
   return [
     ...venueBanner(ui), // concours du jour sur place (src/ui/competitions.js)
     h('p', { class: 'note' }, t('actv_intro')),
-    h('div', { class: 'cards' }, cards),
+    h('div', { class: 'cards' }, teenCards(ui), cards),
     next ? h('button', { class: 'card actv-next', onClick: () => { state.tab = 'calendar'; ui.renderPanel(); } },
       h('span', { class: 'card-emoji' }, '📅'),
       h('span', { class: 'card-main' }, h('b', {}, compName(next)), h('small', {}, whenText(g, next)))) : null,

@@ -53,6 +53,8 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
+import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
@@ -248,6 +250,8 @@ export class Game {
     this.clients = new Clients(this); // visiteurs, animaux confiés, métiers
     this.activities = new Activities(this);
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
+    this.photoMode = new PhotoMode(this);
+    this.stableProjects = new StableProjects(this);
     this.rideFeel = new RideFeel(this); // 🐎 sabots, poussière, caméra qui respire
     this.rig.feel = (dt, first) => this.rideFeel.camera(dt, first);
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
@@ -1563,6 +1567,7 @@ export class Game {
       }
       if (this.pixelBudget.done) this.pixelBudget = null;
     }
+    if (this.photoMode.frame(dt)) return; // (mode photo : tout s'arrête, seule la caméra bouge)
     // Pendant le trajet (écran du voyage), la ferme est en pause : TripFlow fait avancer le voyage et dessine la 3D.
     if (this.tripFlow.frame(dt)) return;
     const p = this.profile;
@@ -1744,6 +1749,7 @@ export class Game {
       this.challengeTick();
       this.dailyTick(); // (après le défi du cheval : jamais sur la même chose que lui)
       this.starsTick();
+      this.stableProjects.tick();
       // Toute quête finie est récompensée, rejointe ou non ; une quête rejointe et finie quitte « Mes quêtes », et
       // la fin du chapitre en cours de l'histoire est fêtée par le guide, qui annonce le suivant (src/sim/quests.js).
       const chapterBefore = mainQuest(p);
@@ -1862,6 +1868,7 @@ export class Game {
 
   /** Toucher le sol : on y va. Toucher un animal ou un bâtiment : on y va puis on choisit quoi faire. */
   onTap(sx, sy) {
+    if (this.photoMode.onTap()) return;
     if (!this.running || this.ui.isBlocking()) return;
     if (this.mgmt.active) {
       this.mgmt.onTap(sx, sy);
@@ -2522,6 +2529,7 @@ export class Game {
 
   onKey(code) {
     if (!this.running || this.ui.isBlocking()) return;
+    if (this.photoMode.onKey(code)) return;
     // ⌨️ J le journal, P la pause, H les touches, Échap le menu (src/ui/controls.js) ; dans le véhicule, Échap n'ouvre
     // pas le menu : on en sort, juste dessous.
     if (MENU_KEYS.has(code) && runMenuKey(this.ui, code)) return;
@@ -2880,6 +2888,7 @@ export class Game {
     const e = this.player.mount;
     const log = this.rideLog; // 🏇 ta balade
     this.rideLog = null;
+    if (log) addStat(this.profile, 'rideMeters', Math.round(log.dist)); // (projet d'écurie)
     const worked = !!this.player.cantered; // (il a galopé : de retour au pré, il ira se rouler)
     // 🐢 Le retour au calme (src/sim/warmup.js) : il a galopé, puis marché un moment au pas avant qu'on descende ?
     const calm = e && this.player.gaitEnabled !== false && !this.tripFlow?.active ? dismountVerdict(this.player.session) : null;

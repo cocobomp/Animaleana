@@ -721,7 +721,7 @@ export function padModel(id, color) {
   }
   // Tapis matelassé plié en deux, avec son galon de couleur.
   mesh(g, shared('padFold', () => new RoundedBoxGeometry(0.34, 0.035, 0.5, q(3, 1), 0.015)), quiltMat(c), [0, 0.018, 0]);
-  const trim = c === 'white' ? 0x23395d : 0xf1ede4;
+  const trim = GEAR[id]?.trim ?? (c === 'white' ? 0x23395d : 0xf1ede4);
   mesh(g, shared('padTrim', () => new RoundedBoxGeometry(0.352, 0.012, 0.512, q(2, 1), 0.005)), clothMat(trim), [0, 0.012, 0]);
   mesh(g, shared('padLogo', () => new THREE.CircleGeometry(0.03, 14)), clothMat(trim), [0.09, 0.0365, 0.15], [-Math.PI / 2, 0, 0]);
   return g;

@@ -8,10 +8,11 @@ import { cameraBreath, cameraLean, dustPuffs, galloping, hoofFalls, landingSprin
 import { reducedMotion } from '../ui/dom.js';
 
 const MAX_PUFFS = 90;
-const DUST_COLOR = { sand: 0xcdb892, dirt: 0xa98d68, snow: 0xf4f7fa, grass: 0x8d8a5c };
-const DUST_ALPHA = { sand: 0.34, dirt: 0.34, snow: 0.5, grass: 0.22 };
+const DUST_COLOR = { sand: 0xf3e9d3, dirt: 0xc2a884, snow: 0xf4f7fa, grass: 0x8d8a5c };
+const DUST_ALPHA = { sand: 0.75, dirt: 0.65, snow: 0.6, grass: 0.3 };
 const HOOF_SIDE = 0.2; // (place d'un sabot, pour un cheval de taille 1)
 const HOOF_FRONT = 0.62;
+const DUST_CARRY = 0.5; // (part de la vitesse du cheval que la poussière emporte : elle reste autour des jambes)
 const LANDING_PUFFS = 12;
 const LANDING_KICK = -2.1; // (m/s donnés au ressort de la caméra)
 const MOVING = 0.4; // (m/s : en dessous, il piétine sans bruit)
@@ -60,21 +61,21 @@ class DustCloud {
     });
     this.points = new THREE.Points(geometry, material);
     this.points.frustumCulled = false;
-    this.points.visible = false;
+    // (visible tant que rien n'a bougé : src/game/farmWarmup.js prépare son shader, pas d'à-coup au premier galop)
     scene.add(this.points);
     this.color = new THREE.Color();
   }
 
-  add({ x, y, z, heading, surface, force }) {
+  add({ x, y, z, heading, surface, force, speed }) {
     if (this.puffs.length >= MAX_PUFFS) this.puffs.shift();
     const side = (Math.random() - 0.5) * 0.9;
-    const back = -(0.3 + Math.random() * 0.8) * force;
+    const along = speed * DUST_CARRY * (0.6 + Math.random() * 0.8) - force * 0.5;
     this.puffs.push({
       x: x + side * 0.15, y: y + 0.06, z,
-      vx: Math.sin(heading) * back + Math.cos(heading) * side,
+      vx: Math.sin(heading) * along + Math.cos(heading) * side,
       vy: 0.35 + Math.random() * 0.5 * force,
-      vz: Math.cos(heading) * back - Math.sin(heading) * side,
-      age: 0, life: 0.6 + Math.random() * 0.55, size: (0.22 + Math.random() * 0.2) * force, surface,
+      vz: Math.cos(heading) * along - Math.sin(heading) * side,
+      age: 0, life: 0.6 + Math.random() * 0.55, size: (0.3 + Math.random() * 0.25) * force, surface,
     });
   }
 
@@ -83,7 +84,7 @@ class DustCloud {
     if (!this.puffs.length) return;
     const { position, aSize, aColor } = this.points.geometry.attributes;
     this.puffs = this.puffs.filter((p) => (p.age += dt) < p.life);
-    const drag = Math.exp(-2.6 * dt);
+    const drag = Math.exp(-1.8 * dt);
     this.puffs.forEach((p, i) => {
       p.vx *= drag;
       p.vy *= drag;
@@ -141,7 +142,7 @@ export class RideFeel {
     const h = player.heading;
     const x = player.position.x + Math.sin(h) * along + Math.cos(h) * side;
     const z = player.position.z + Math.cos(h) * along - Math.sin(h) * side;
-    this.dust.add({ x, y: world.heightAt(x, z), z, heading: h, surface, force: force * Math.max(0.6, s) });
+    this.dust.add({ x, y: world.heightAt(x, z), z, heading: h, surface, force: force * Math.max(0.6, s), speed: player.speed });
   }
 
   /** Réception d'un saut : les quatre sabots frappent, la poussière vole, la caméra encaisse. */

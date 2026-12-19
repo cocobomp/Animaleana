@@ -9,8 +9,8 @@ import { TRAIL } from './activities.js';
 import { logSpots } from './freeJumps.js';
 
 export const MEDALS = ['bronze', 'silver', 'gold'];
-/** Vitesse moyenne à tenir (m/s) pour un cheval de taille 1 : trot et galop, galop tenu, grand galop presque partout. */
-const PACE = { bronze: 3.6, silver: 4.7, gold: 5.8 };
+/** Vitesse moyenne à tenir (m/s) pour un cheval de taille 1 : petit galop, galop soutenu, grand galop sans rien perdre. */
+const PACE = { bronze: 4.3, silver: 5.8, gold: 7.2 };
 const MIN_SCALE = 0.5;
 
 /** Longueur (m) du tracé, du premier au dernier obstacle, en suivant le chemin. */

@@ -52,18 +52,22 @@ export function bubbleTexture(icon) {
 }
 
 /**
- * Le rendu d'une photo (souvenir, balade, podium) : sans les bulles, qui sont une aide à l'écran, pas une partie de la
- * scène. Remises tout de suite : la toile garde l'image jusqu'au prochain rendu (on la copie dans la même tâche).
+ * Le rendu d'une photo (souvenir, balade, podium, mode photo) : sans les bulles, les petits emojis qui s'envolent ni la
+ * flèche du repère, qui sont une aide à l'écran, pas une partie de la scène. Remises tout de suite : la toile garde l'image jusqu'au prochain rendu (on la copie dans la même tâche).
  */
 export function renderForPhoto(g) {
   const hidden = [];
+  const hide = (o) => {
+    if (!o?.visible) return;
+    o.visible = false;
+    hidden.push(o);
+  };
+  hide(g.marker?.group);
+  hide(g.tapRing);
   for (const e of g.entities?.values?.() ?? []) {
-    const st = e.status;
-    if (st?.visible && st.renderOrder === 10) {
-      st.visible = false;
-      hidden.push(st);
-    }
+    if (e.status?.renderOrder === 10) hide(e.status);
+    for (const s of e.particles ?? []) hide(s);
   }
   g.renderer.render(g.scene, g.camera);
-  for (const st of hidden) st.visible = true;
+  for (const o of hidden) o.visible = true;
 }

@@ -400,6 +400,7 @@ export class UI {
         desk ? (g.paused ? item('▶', t('resume'), () => g.setTimeScale(1), 'KeyP') : item('⏸', t('pause'), () => g.setTimeScale(0), 'KeyP')) : null,
         item('🗺️', t('mgmt_btn'), () => g.mgmt.toggle()),
         item('🏆', t('actv_hud'), () => this.openActivities()),
+        item('📷', t('ph_title'), () => g.photoMode.enter()),
         item('👕', t('avatar'), () => this.showAvatarEditor(g.profile, () => this.clearScreen())),
         item('❓', t('help'), () => openHelp(this)),
         item('⚙️', t('settings'), () => this.openSettings()),

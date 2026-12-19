@@ -58,7 +58,7 @@ export function cameraBreath(gait, stride) {
   return b ? b.amp * Math.sin(stride * b.beats * Math.PI * 2) : 0;
 }
 
-export const LENS = { from: 4.2, to: 7.6, fov: 9, pull: 0.7, lean: 0.05 };
+export const LENS = { from: 4.2, to: 7.6, fov: 9, pull: 0.35, lean: 0.05 };
 
 /** 0 jusqu'au petit galop, 1 au grand galop lancé : le champ qui s'ouvre, la caméra qui se laisse distancer. */
 export const galloping = (speed, scale = 1) => smooth(speed / Math.max(0.3, scale), LENS.from, LENS.to);

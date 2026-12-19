@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
+import { naturalCoat, naturalShades, NATURAL_BODY, NATURAL_MUZZLE } from './horseCoatNatural.js';
 import { SATIN_VERTEX_PARS, SATIN_VERTEX, SATIN_DIRECT, HAIR_BUMP, FINE_AO_APPLY } from './horseCoatSatin.js';
 
 // Parties du maillage (attribut hPart) : le shader choisit la couleur selon la partie.
@@ -70,7 +71,7 @@ export const COAT_TINT = { shift: 0.05, shin: 0.18, shinDull: 0.25, top: 0.1, be
  * Brillance des robes (moins de satin qu'avant : le frison se lisait satiné, l'haflinger en plastique) : rugosité des
  * robes et des robes presque noires, voile (sheen) du noir et part dorée, satiné du noir, liseré doré.
  */
-export const COAT_SHINE = { rough: 0.62, blackRough: 0.5, blackSheen: 0.28, goldSheen: 0.1, blackSatin: 0.36, goldRim: 0.15 };
+export const COAT_SHINE = { rough: 0.72, blackRough: 0.5, blackSheen: 0.2, goldSheen: 0.1, blackSatin: 0.36, goldRim: 0.15 };
 /**
  * Paupière supérieure (× rayon de l'œil), vue de côté autour d'un point à la hauteur de la fente (part slitY du chemin
  * du centre de l'œil au milieu de la fente) et au droit du centre de l'œil le long d'elle (part slitZ : la zone couvre
@@ -225,7 +226,7 @@ hEarIn = 0.0;
   float aa = clamp(length(fwidth(P)) * 140.0, 0.0, 1.0); // atténue les détails fins au loin (pas de scintillement)
   // (motifs larges — pommelures, taches — fondus en leur moyenne seulement quand un pixel couvre plusieurs cm)
   float aaW = clamp(length(fwidth(P)) * 22.0 - 0.15, 0.0, 1.0);
-  vec3 c = hCoat * 0.9;
+  vec3 c = hNatCoat * 0.9;
 
   // (grain du poil, en traînées le long du corps : casse le reflet)
   hGrainV = mix(hNoise(P * vec3(240.0, 120.0, 45.0)), 0.5, aa);
@@ -301,6 +302,8 @@ hEarIn = 0.0;
   // Pangaré (Fjord, poneys) : ventre, tour des yeux et bout du nez plus clairs.
   float muzzleZone = isHead * smoothstep(0.82, 0.95, hl.z);
   c = mix(c, mix(c, vec3(0.94, 0.86, 0.72), 0.55), hMealy * clamp(belly * 1.4 + muzzleZone, 0.0, 1.0));
+
+${NATURAL_BODY}
 
   // Bai, isabelle : crins noirs et bas des membres noirs ; pointes des oreilles noires.
   float pts = isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1));
@@ -432,6 +435,8 @@ hEarIn = 0.0;
 #ifndef H_REAL
   c = mix(c, skin * 0.8, isHead * (1.0 - smoothstep(0.004, 0.012, abs(hl.y + 0.148 - (hl.z - 0.8) * 0.12))) * smoothstep(0.76, 0.8, hl.z) * smoothstep(0.03, 0.08, abs(hl.x)));
 #endif
+
+${NATURAL_MUZZLE}
 
   // Naseaux en virgule (peints aussi : ils restent nets même quand le maillage est grossier).
 #ifdef H_REAL
@@ -573,6 +578,8 @@ hEarIn = 0.0;
   // étiré, faisait un pan triangulaire à arête vive ; pas de modelé peint sur elle — l'occlusion reste : sous l'œil,
   // le creux du bord de la paupière inférieure sortait en croissant clair)
   hDet *= 1.0 - hLid;
+  // (membres noirs : le modelé peint y faisait des anneaux clairs au paturon et au canon)
+  hDet *= 1.0 - 0.7 * pts * hNatS.w;
   c *= mix(1.0, hDetTex.r * 2.0, hDet);
 #else
   c *= 1.0 + (hNoise(P * vec3(320.0, 110.0, 70.0)) - 0.5) * 0.07 * (1.0 - aa) * (1.0 - isHoof);
@@ -658,7 +665,8 @@ const RIM_FRAGMENT = /* glsl */ `
   float hWrap = saturate( dot( normal, hL ) * 0.6 + 0.4 );
   hRimL += directionalLights[ 0 ].color * hWrap * ( 0.04 + 0.24 * hBack * hBack );
 #endif
-  reflectedLight.indirectSpecular += hRimL * hTint * hF * ( 1.0 - hBare ) * hRim;
+  // (membres noirs d'un bai : presque pas de liseré, il les grisait)
+  reflectedLight.indirectSpecular += hRimL * hTint * hF * ( 1.0 - hBare ) * hRim * ( 1.0 - 0.7 * hDarkV * hGold );
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hSkyRim * hFill;
 }`;
 
@@ -783,6 +791,8 @@ export function coatMaterial(look, build, breed = null, real = null) {
   const spots = tr.leopard > 0 || tr.blanket > 0;
   const u = {
     hCoat: { value: black0 ? coat.clone().lerp(BLACK_FLOOR, 0.5) : coat },
+    hNatCoat: { value: naturalCoat(black0 ? coat.clone().lerp(BLACK_FLOOR, 0.5) : coat, look.seed ?? 1) },
+    hNatS: { value: naturalShades(tr, coatL, look.seed ?? 1) },
     hSec: { value: col(look.secondary ?? look.coat) },
     hPointC: { value: col(look.maneCore ?? look.mane ?? 0x1b1410) },
     hWhite: { value: col(0xf4f1ec) },
@@ -865,18 +875,18 @@ export function coatMaterial(look, build, breed = null, real = null) {
   const m = high
     ? new THREE.MeshPhysicalMaterial({
       ...opts,
-      sheen: black ? COAT_SHINE.blackSheen : 0.32 + sheen * 0.6 + COAT_SHINE.goldSheen * gold,
+      sheen: black ? COAT_SHINE.blackSheen : sheen ? 0.32 + sheen * 0.6 : 0.2 + COAT_SHINE.goldSheen * gold,
       sheenRoughness: sheen ? 0.3 : 0.55,
       sheenColor,
-      specularIntensity: black ? 0.6 : 1,
+      specularIntensity: sheen ? 1 : 0.55, // (poil mat : à 1, des plages blanches de plastique sur l'épaule et les joues)
     })
     : new THREE.MeshStandardMaterial(opts);
   // Cheval réaliste (horseReal.js) : modelé peint (gris) et relief du modèle, sabots à hauteur fixe.
   if (real) {
     m.map = real.detail;
     m.normalMap = real.normalMap ?? null;
-    // (relief un peu moins creusé qu'avant, 0,7 au lieu de 0,9 : les côtes se voyaient encore de profil)
-    m.normalScale.set(0.7, 0.7 * (real.normalSign ?? 1));
+    // (relief encore un peu moins creusé, 0,55 au lieu de 0,7 : il marquait un pli sombre en travers du grasset)
+    m.normalScale.set(0.55, 0.55 * (real.normalSign ?? 1));
   }
   // H_REAL écrit dans le shader lui-même, pas dans m.defines : une copie de la matière (robe lustrée du
   // concours de beauté, Beauty.js) garde son onBeforeCompile mais material.copy() remet defines à zéro,
@@ -943,7 +953,7 @@ roughnessFactor = clamp(roughnessFactor * (0.78 + 0.44 * hGrainV), 0.04, 1.0);
 roughnessFactor = mix(roughnessFactor, 0.9, max(hEarIn, hLid));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 #ifdef USE_SHEEN
-material.sheenColor = mix( material.sheenColor, vec3( 0.3, 0.28, 0.26 ), hDarkV * hGold ) * ( 1.0 - hBare );
+material.sheenColor = mix( material.sheenColor, vec3( 0.06, 0.055, 0.05 ), hDarkV * hGold ) * ( 1.0 - hBare );
 #endif`)
       .replace('#include <lights_fragment_end>', `${AMBIENT_FIX}
 ${FINE_AO_APPLY}
@@ -953,7 +963,7 @@ ${RIM_FRAGMENT}`);
 ${real ? LID_SMOOTH : ''}
 ${HAIR_BUMP}`);
   };
-  m.customProgramCacheKey = () => `horsecoat2${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat3${high ? 'p' : 's'}${real ? 'r' : ''}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

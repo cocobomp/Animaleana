@@ -118,7 +118,7 @@ describe('le lapin tête de lion ne se redresse pas (la barbe de sa crinière pe
 });
 
 describe('le bain du chien', () => {
-  for (const gab of [{ species: 'dog', breed: 'chihuahua' }, { species: 'dog', breed: 'bouvier_bernois' }]) {
+  for (const gab of ['chihuahua', 'bouvier_bernois', 'golden', 'husky', 'border_collie'].map((breed) => ({ species: 'dog', breed }))) {
     it(`${label(gab)} : debout dans la bassine, l'éponge partout, la douchette, il s'ébroue ; juste`, () => {
       const { a, sc } = makePetStage(gab);
       const ctx = ctxFor(a, sc);

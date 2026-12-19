@@ -27,6 +27,8 @@ const SOAP_MAX = 1.5;
 const MAX = 1.5;
 const LO = 0.85;
 const OVER_RATE = 0.00025;
+/** Hauteur (unités du cadre) rincée par un passage de la douchette : un peu moins que la portée du jet (110). */
+const RINSE_ROW = 100;
 const relLum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 export function petWash3dGame(ctx) {
@@ -243,7 +245,10 @@ export function petWash3dGame(ctx) {
     const ys = ps.map((c) => c.y);
     const top = Math.min(...ys) - 20;
     const bottom = Math.max(...ys);
-    return { x0: Math.min(...xs) - 10, x1: Math.max(...xs) + 10, ys: bottom - top > 120 ? [top, top + 100] : [top] };
+    // (assez de passages pour atteindre le bas : un chien un peu plus haut que la portée du jet n'en avait qu'un, la
+    // mousse de son ventre ne partait jamais)
+    const passes = Math.max(1, Math.ceil((bottom - top) / RINSE_ROW));
+    return { x0: Math.min(...xs) - 10, x1: Math.max(...xs) + 10, ys: Array.from({ length: passes }, (_, i) => top + i * RINSE_ROW) };
   }
   /** Il s'ébroue : des gouttes partent de son dos et de ses flancs. */
   function droplets(n) {

@@ -62,7 +62,8 @@ describe('les quêtes sont rangées', () => {
     expect(STORY[0]).toBe('horse1');
     for (const id of STORY) {
       const o = OBJECTIVES.find((x) => x.id === id);
-      expect(o.needs, id).toBeUndefined();
+      // (au plus le cheval : caché seulement dans une ferme sans chevaux, tests/farmKinds.test.js)
+      expect(o.needs ?? ['horse'], id).toEqual(['horse']);
       expect(objectiveShown(p, o), id).toBe(true);
       // un cheval adulte et son filet (offerts avec le premier cheval) : ni lapin, ni deux animaux, ni crottin,
       // ni argent pour voyager, ni niveau

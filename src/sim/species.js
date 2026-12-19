@@ -453,14 +453,23 @@ export const LIVESTOCK_IDS = SPECIES_IDS.filter((sid) => SPECIES[sid].livestock)
 // (anciennes parties) continuent de tout faire (soins, laine et lait, petits, bâtiments, objets, véto).
 export const OFFERED_SPECIES = new Set(['horse', 'dog', 'cat', 'rabbit', 'sheep', 'goat', 'cow']);
 
-/** Cette espèce est-elle proposée comme nouvel animal ? */
-export const isOffered = (id) => OFFERED_SPECIES.has(id);
+// Les espèces des élevages de la partie en cours (« Ta ferme », src/sim/farmKinds.js) ; null : toutes. Posé par le jeu
+// quand une partie démarre ou gagne un élevage, retiré quand on la quitte (src/game/Game.js).
+let farmSpecies = null;
+
+/** list : les espèces des élevages de la partie (farmSpeciesOf), ou null pour ne rien filtrer. */
+export function setFarmSpecies(list) {
+  farmSpecies = list ? new Set(list) : null;
+}
+
+/** Cette espèce est-elle proposée comme nouvel animal ? (au catalogue, et dans un élevage de la partie) */
+export const isOffered = (id) => OFFERED_SPECIES.has(id) && (!farmSpecies || farmSpecies.has(id));
 
 /** Les espèces proposées, dans l'ordre de SPECIES (relu à chaque appel : la liste peut changer). */
 export const offeredSpeciesIds = () => SPECIES_IDS.filter(isOffered);
 
-/** Toutes les espèces sont-elles proposées ? (sinon : « D'autres animaux arrivent bientôt ! ») */
-export const allOffered = () => SPECIES_IDS.every(isOffered);
+/** Tout le catalogue est-il sorti ? (sinon : « D'autres animaux arrivent bientôt ! » ; les élevages n'y changent rien) */
+export const allOffered = () => SPECIES_IDS.every((id) => OFFERED_SPECIES.has(id));
 
 /** L'espèce compte pour cette partie : elle est proposée, ou la joueuse a déjà un animal de cette espèce. */
 export const speciesAvailable = (profile, sid) => isOffered(sid) || (profile?.animals ?? []).some((a) => a.species === sid);
@@ -472,13 +481,16 @@ export const speciesAvailable = (profile, sid) => isOffered(sid) || (profile?.an
 export const anyAvailable = (profile, list) => !list?.length || list.some((sid) => speciesAvailable(profile, sid));
 
 /**
- * Installations de base de la ferme réservées à des espèces : le clapier (lapins) et la bergerie (moutons,
- * chèvres, vaches). Tant que ces espèces ne comptent pas pour la partie (ni proposées, ni à la ferme), le
- * bâtiment reste dans le décor mais sans ses menus, ses améliorations ni son agrandissement (coreShown).
+ * Installations de la ferme réservées à des espèces : l'écurie et le paddock (chevaux), la niche (chiens), la
+ * maison des animaux (chiens, chats, lapins), le clapier (lapins) et la bergerie (moutons, chèvres, vaches). Tant
+ * que ces espèces ne comptent pas pour la partie (ni proposées, ni à la ferme), le bâtiment n'est pas construit
+ * (coreShown) : il arrive avec l'élevage (src/sim/farmKinds.js). Un animal à la ferme garde toujours le sien.
  */
-export const CORE_SPECIES = { hutch: ['rabbit'], pen: LIVESTOCK_IDS };
+export const CORE_SPECIES = {
+  stable: ['horse'], paddock: ['horse'], kennel: ['dog'], pethouse: ['dog', 'cat', 'rabbit'], hutch: ['rabbit'], pen: LIVESTOCK_IDS,
+};
 
-/** L'installation de base sert-elle dans cette partie ? (toujours oui pour l'écurie, le paddock, la niche…) */
+/** L'installation est-elle là dans cette partie ? (toujours oui pour la maison, la sellerie, le refuge…) */
 export const coreShown = (profile, kind) => anyAvailable(profile, CORE_SPECIES[kind]);
 
 /** Pour un figurant (concurrent, image) : l'espèce si elle est proposée, sinon une espèce proposée. */

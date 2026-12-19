@@ -301,7 +301,8 @@ describe('ce qu\'on ne propose plus dans une nouvelle partie', () => {
     }
     // Il ne reste que les quêtes du lapin : rien à montrer, rien à rejoindre.
     const p = createProfile('A');
-    for (const o of OBJECTIVES) if (o.kind === 'quest' && !o.needs) p.completed.push(o.id);
+    // (les quêtes du cheval demandent le cheval, proposé ici : seules celles du lapin restent cachées)
+    for (const o of OBJECTIVES) if (o.kind === 'quest' && !o.needs?.includes('rabbit')) p.completed.push(o.id);
     expect(trackerQuest(p)).toBeNull();
     expect(otherQuests(p)).toEqual([]);
     expect(joinQuest(p, 'actvHop1')).toEqual({ ok: false, reason: 'unknown' });

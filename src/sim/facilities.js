@@ -171,15 +171,18 @@ export const condition = (f, kind) => Math.round(f[kind].wear);
 
 /**
  * Le temps passe pour les bâtiments.
- * ctx : { stalled: [index des box occupés], horses, pets, livestock, helpers: { stable, house, pen } }
+ * ctx : { stalled: [index des box occupés], horses, pets, livestock, helpers: { stable, house, pen },
+ *         present: { stable, pen } } (present : un bâtiment absent de la ferme — élevage pas choisi,
+ *         src/sim/farmKinds.js — ne se salit pas et ne s'use pas ; par défaut ils sont là)
  */
 export function tickFacilities(f, hours, ctx = {}) {
   const stalled = new Set(ctx.stalled ?? []);
   const mats = hasUpgrade(f, 'stable', 'mats') ? 0.6 : 1;
   const n = boxCount(f);
   const helped = ctx.helpers ?? {};
+  const present = { stable: true, pen: true, ...(ctx.present ?? {}) };
   f.boxes.forEach((box, i) => {
-    if (i >= n) return;
+    if (i >= n || !present.stable) return;
     if (stalled.has(i)) {
       box.clean = clamp(box.clean - 5 * mats * hours);
       box.straw = clamp(box.straw - 2.5 * hours);
@@ -197,20 +200,20 @@ export function tickFacilities(f, hours, ctx = {}) {
     b.rooms[room] = clamp(b.rooms[room] - rate * hours);
     if (help) b.rooms[room] = clamp(Math.min(Math.max(b.rooms[room], 75), b.rooms[room] + 6 * hours));
   };
-  r('stable', 'aisle', 0.6 + 0.3 * (ctx.horses ?? 0), helped.stable);
+  if (present.stable) r('stable', 'aisle', 0.6 + 0.3 * (ctx.horses ?? 0), helped.stable);
   r('house', 'living', 0.8 + 0.6 * (ctx.pets ?? 0), helped.house || hasUpgrade(f, 'house', 'vacuum'));
   r('house', 'kitchen', 1, helped.house);
   r('house', 'bedroom', 0.6, false);
-  r('pen', 'fold', 0.5 + 0.5 * (ctx.livestock ?? 0), helped.pen);
+  if (present.pen) r('pen', 'fold', 0.5 + 0.5 * (ctx.livestock ?? 0), helped.pen);
 
   // Usure : un bâtiment sale ou très occupé s'abîme plus vite.
   const wear = (kind, rate) => {
     const dirty = cleanliness(f, kind) < 30 ? 1.5 : 1;
     f[kind].wear = clamp(f[kind].wear - rate * dirty * hours);
   };
-  wear('stable', 0.04 + 0.01 * (ctx.horses ?? 0));
+  if (present.stable) wear('stable', 0.04 + 0.01 * (ctx.horses ?? 0));
   wear('house', 0.03);
-  wear('pen', 0.03 + 0.005 * (ctx.livestock ?? 0));
+  if (present.pen) wear('pen', 0.03 + 0.005 * (ctx.livestock ?? 0));
 }
 
 /**

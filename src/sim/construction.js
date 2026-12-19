@@ -7,6 +7,7 @@ import { spend, earn } from './profile.js';
 import { isUnlocked, UNLOCKS } from './progress.js';
 import { EQUIPMENT } from './farm.js';
 import { anyAvailable } from './species.js';
+import { hasFarmKind } from './farmKinds.js'; // (le poulailler arrive avec l'élevage de poules)
 
 const LIVESTOCK = ['sheep', 'goat', 'cow'];
 
@@ -466,6 +467,7 @@ export function structureShown(profile, type) {
   if (!def) return false;
   const owned = (profile.structures ?? []).some((s) => s.type === type);
   if (def.unique && owned) return false; // (un seul poulailler : il n'est plus au catalogue une fois construit)
+  if (type === 'coop' && !hasFarmKind(profile, 'hens')) return false; // (pas dans une ferme sans poules)
   return anyAvailable(profile, def.species) || owned;
 }
 

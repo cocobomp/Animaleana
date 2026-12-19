@@ -97,6 +97,58 @@ function eyeBulge({ H, I, total, get, set, p }, k) {
   }
 }
 
+/**
+ * Yeux des adultes, rapportés à ceux du modèle (part en moins au centre) : ceux du jack, un globe à part, lui
+ * faisaient un regard de peluche.
+ */
+const ADULT_EYE = { shiba: -0.06, jack: 0 };
+/** Globe du jack et orbite autour de lui : taille gardée, puis fondu jusqu'à tant de rayons du globe. */
+const JACK_GLOBE = 0.8;
+const JACK_ORBIT = 2.8;
+/** Truffe des deux modèles trop grosse (6 cm de large pour un chien de 57 cm) : part en moins, et rayon du fondu. */
+const NOSE_SHRINK = { shiba: 0.25, jack: 0.24 };
+const NOSE_FADE = 2.3;
+
+/** Rétrécit les globes du jack (chiots compris), leurs paupières et l'orbite d'un même geste (aucun jour autour du globe). */
+function globeShrink({ H, I, n, total, ne, get, set, p }) {
+  for (const [name, other] of [['eyeL', 'eyeR'], ['eyeR', 'eyeL']]) {
+    const c = H[I(name)].clone();
+    const far = H[I(other)];
+    let r = 0;
+    for (let j = total - ne; j < total; j++) {
+      get(j, p);
+      if (p.distanceToSquared(c) < p.distanceToSquared(far)) r = Math.max(r, p.distanceTo(c));
+    }
+    const R = Math.min(r * JACK_ORBIT, c.distanceTo(far) * 0.95);
+    for (let j = 0; j < total; j++) {
+      if (j >= n && j < total - ne) continue;
+      get(j, p);
+      const dist = p.distanceTo(c);
+      if (dist >= R) continue;
+      p.sub(c).multiplyScalar(1 - (1 - JACK_GLOBE) * (1 - smooth(r * 1.1, R, dist))).add(c);
+      set(j, p);
+    }
+  }
+}
+
+/** Rétrécit la truffe et le bout du museau autour d'elle (pts : points du modèle au repos, avant toute déformation). */
+function noseShrink(base, B, { n, get, set, p }) {
+  const [r] = base.cfg.keep.nose;
+  const keepLips = base.kind === 'jack' || B.beard > 0;
+  const c = base.land.nose.clone();
+  c.z -= r * 0.4;
+  for (let j = 0; j < n; j++) {
+    get(j, p);
+    const dist = p.distanceTo(c);
+    if (dist >= r * NOSE_FADE) continue;
+    // (jack et barbus : les lèvres, sous la truffe, restent où elles sont — tirées vers elle, elles ouvraient la bouche ;
+    // les autres races du shiba : elles suivent, sinon les dents du boxer se voyaient)
+    const above = keepLips ? smooth(c.y - r * 1.4, c.y - r * 0.5, p.y) : 1;
+    p.sub(c).multiplyScalar(1 - NOSE_SHRINK[base.kind] * above * (1 - smooth(r * 0.9, r * NOSE_FADE, dist))).add(c);
+    set(j, p);
+  }
+}
+
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
 
 /**
@@ -745,6 +797,7 @@ export function deformDog(base, B) {
   const legTop = LEG_KEYS.map(([, s, front]) => I((front ? 'humerus' : 'femur') + s));
   const legEnd = LEG_KEYS.map(([, s, front]) => I((front ? 'metacarpus' : 'metatarsus') + s));
   const T0 = legTop.map((i) => H[i].clone());
+  noseShrink(base, B, { n, get, set, p });
 
   // 0. Oreilles dressées du jack : le lambeau replié d'origine (remplacé par des coques) est d'abord caché sous la
   //    peau du crâne ; il suit ensuite toute la déformation comme le crâne. (Réduit au quart et à peine rentré, il
@@ -893,7 +946,10 @@ export function deformDog(base, B) {
   }
   // 4b. Grands yeux (chiots) : l'œil, ses paupières et le tour de l'orbite gonflés autour du centre de l'œil, de moins
   //     en moins loin de lui (le regard d'un chiot, pas un adulte en réduction aux petits yeux).
-  if (B.eyeBig > 0) eyeBulge({ H, I, total, get, set, p }, B.eyeBig);
+  //     Adultes : un peu plus petits que ceux du modèle.
+  const eyeK = B.eyeBig > 0 ? B.eyeBig : B.puppy ? 0 : ADULT_EYE[base.kind];
+  if (eyeK) eyeBulge({ H, I, total, get, set, p }, eyeK);
+  if (ne) globeShrink({ H, I, n, total, ne, get, set, p });
   // 5. Museau plus court ou plus long, plus large ou plus fin, devant les yeux.
   if (B.snout !== 1 || B.muzzleW !== 1) {
     const HJ = H[headI].clone();
@@ -1402,7 +1458,8 @@ function earPlan(base, B, H) {
         op.shift = V(-side * 0.008, -0.022, -0.012).multiplyScalar(B.head);
         if (want === 'long') op.size *= 1.25;
       } else if (want === 'semi') {
-        op.fold = axisRot(V(1, 0, 0), 1.6);
+        // (seul le bout retombe vers l'avant : plié davantage, l'oreille n'était plus qu'une boule)
+        op.fold = axisRot(V(1, 0, 0), 1.0);
       } else if (want === 'rose' || want === 'button') {
         op.turn = qTo(V(side * 0.9, 0.25, -0.6));
         op.fold = axisRot(V(1, 0, 0), want === 'rose' ? -1.2 : 1.4);

@@ -37,12 +37,21 @@ if [ -z "$STEP" ] || [ "$STEP" = blender ]; then
   # (la texture TGA du moineau, en PNG pour l'export)
   tga "$SRC/Bird_Sparrow_01/Textures/sparrow_color.tga" "$WORK/sparrow_color.png"
   $B --python "$HERE/make_sparrow.py" -- "$SRC/Bird_Sparrow_01/Export/Bird_Sparrow_01.fbx" "$WORK/sparrow_color.png" "$WORK/sparrow_raw.glb"
+  # (rouge-gorge : autre source, SRC_ROBIN = le GLB de SDPM Esare ; sauté s'il n'est pas donné)
+  if [ -n "$SRC_ROBIN" ]; then $B --python "$HERE/make_robin.py" -- "$SRC_ROBIN" "$WORK/robin_raw.glb"; fi
 fi
 # 2. Compression (canaux inutiles, WebP, meshopt).
 if [ -z "$STEP" ] || [ "$STEP" = pack ]; then
   cp "$HERE/pack.mjs" "$GT/"
-  for n in hen hen_white rooster sparrow; do
-    node "$GT/pack.mjs" "$WORK/${n}_raw.glb" "$OUT/$n.glb"
+  cp "$HERE/robes.mjs" "$GT/"
+  for n in hen hen_white rooster; do
+    node "$GT/pack.mjs" "$WORK/${n}_raw.glb" "$WORK/$n.glb"
   done
+  node "$GT/pack.mjs" "$WORK/sparrow_raw.glb" "$OUT/sparrow.glb"
+  # (couleurs retouchées : poule blanche, coq, crêtes)
+  node "$GT/robes.mjs" rousse "$WORK/hen.glb" "$OUT/hen.glb"
+  node "$GT/robes.mjs" blanche "$WORK/hen_white.glb" "$OUT/hen_white.glb"
+  node "$GT/robes.mjs" coq "$WORK/rooster.glb" "$OUT/rooster.glb"
+  if [ -f "$WORK/robin_raw.glb" ]; then node "$GT/pack.mjs" "$WORK/robin_raw.glb" "$OUT/robin.glb" --tex 1024 --quality 80; fi
   ls -l "$OUT/hen.glb" "$OUT/hen_white.glb" "$OUT/rooster.glb" "$OUT/sparrow.glb"
 fi

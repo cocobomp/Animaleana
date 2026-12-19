@@ -1,0 +1,19 @@
+Rouge-gorge — « High-Per Realistic Europen Robin » par SDPM Esare (sdpm) (Sketchfab)
+Fichier du jeu : robin.glb
+
+Source :
+  https://sketchfab.com/3d-models/49bf02ce59e04bfa858b56502b8a05a1
+  (fichier obtenu par l'instantané Objaverse de Sketchfab ; auteur, titre et licence lus dans les métadonnées du
+  fichier GLB d'origine)
+
+Licence :
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Attribution : « High-Per Realistic Europen Robin » by SDPM Esare, licensed under CC BY 4.0.
+
+Modifications faites pour La ferme à Madichelle (scripts de tools/oiseaux/, voir tools/oiseaux/LISEZMOI.md) :
+  - socle retiré, maillage allégé (32 700 triangles ramenés à 6 587), mis à l'échelle ;
+  - squelette et poids faits pour le jeu, animé par le code (src/game/models/smallBirdReal.js) ;
+  - une seule texture (couleur, WebP), compression meshopt.
+Le modèle d'origine n'est pas cautionné par son auteur pour cet usage ; aucune garantie.

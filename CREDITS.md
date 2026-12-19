@@ -27,7 +27,8 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Vaches (11 races, génisses, veaux) : la vache du *Realtime Rancher's 3D Model Pack* | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `cow.glb` |
 | Taureaux (11 races) : *Bull_Brown_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `bull.glb` |
 | Poules rousses et blanches, coqs : *Bird_Chicken_Brown_01*, *Bird_Chicken_White_01* et *Bird_Rooster_Brown_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `hen.glb`, `hen_white.glb`, `rooster.glb` |
-| Petits oiseaux (moineau, rouge-gorge, oiseaux en vol) : *Bird_Sparrow_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `sparrow.glb` |
+| Petits oiseaux (moineau, hirondelle, oiseaux en vol) : *Bird_Sparrow_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `sparrow.glb` |
+| Rouge-gorge : *High-Per Realistic Europen Robin* | [SDPM Esare (sdpm)](https://sketchfab.com/3d-models/49bf02ce59e04bfa858b56502b8a05a1), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `robin.glb` |
 
 Conversion : FBX → glTF binaire avec three.js (FBXLoader + GLTFExporter), animations
 ré-échantillonnées à 12 images/s, compression `meshopt` via glTF-Transform. Tout le reste
@@ -183,15 +184,20 @@ chargent pas.
   MIT (texte : `public/models/LICENSES/microsoft-rocketbox-poules.txt`). **Modifié** : os renommés, mis à l'échelle
   (poule 0,46 m, coq 0,6 m), une seule matière (couleur et normales), 9 animations ajoutées par `tools/oiseaux/make_hen.py`
   (repos, regarder, marcher en hochant la tête, début, trois becquées et fin de la becquée, manger ; le chant du coq),
-  textures WebP, compression meshopt. Fichiers : `hen.glb`, `hen_white.glb`, `rooster.glb`.
+  couleurs retouchées (`tools/oiseaux/robes.mjs` : poule blanchie, queue du coq noire, crêtes rouges), textures WebP,
+  compression meshopt. Fichiers : `hen.glb`, `hen_white.glb`, `rooster.glb`.
 
-### Les petits oiseaux (MIT)
+### Les petits oiseaux (MIT et CC BY 4.0)
 
 - « Bird_Sparrow_01 », **Microsoft Rocketbox Avatar Library**, https://github.com/microsoft/Microsoft-Rocketbox
   (`Assets/Animals/Bird_Sparrow_01`), Copyright (c) 2020 Microsoft, licence MIT. **Modifié** : os renommés, une seule
   matière, texture WebP 512, compression meshopt ; animé par le jeu (le modèle n'a pas d'animation : sautiller,
-  picorer, tourner la tête, ailes qui s'ouvrent, vol) ; le rouge-gorge (plastron orange) et l'hirondelle sont ce
-  moineau repeint par le jeu. Fichier : `sparrow.glb`.
+  picorer, tourner la tête, ailes qui s'ouvrent, vol) ; l'hirondelle est ce moineau
+  teinté par le jeu. Fichier : `sparrow.glb`.
+- « High-Per Realistic Europen Robin » par **SDPM Esare (sdpm)**,
+  https://sketchfab.com/3d-models/49bf02ce59e04bfa858b56502b8a05a1, licence CC BY 4.0 (texte :
+  `public/models/LICENSES/sdpm-robin.txt`). **Modifié** : socle retiré, maillage allégé, squelette et poids faits pour
+  le jeu, animé par le jeu, texture WebP, compression meshopt. Fichier : `robin.glb`.
 
 Ces modifications sont faites par les scripts de `tools/oiseaux/` (voir `tools/oiseaux/LISEZMOI.md`) et, en jeu, par
 `src/game/models/henReal.js`, `smallBirdReal.js`, `henCoat.js` et `robinCoat.js`. Les oiseaux dessinés par le code

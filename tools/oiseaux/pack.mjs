@@ -56,6 +56,7 @@ for (const anim of root.listAnimations()) {
 console.log(`canaux : ${kept} gardés, ${removed} retirés`);
 for (const m of root.listMaterials()) {
   if (m.getMetallicRoughnessTexture()) m.setMetallicRoughnessTexture(null);
+  if (m.getOcclusionTexture()) m.setOcclusionTexture(null); // (rouge-gorge : la même carte que la rugosité)
   m.setMetallicFactor(0);
   m.setRoughnessFactor(0.9);
 }

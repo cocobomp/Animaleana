@@ -199,7 +199,7 @@ export const MODEL_CREDITS = [
   },
   {
     id: 'sparrow_real', file: 'sparrow.glb',
-    what: { fr: 'Petits oiseaux (moineau, rouge-gorge, oiseaux en vol)', en: 'Small birds (sparrow, robin, flying birds)' },
+    what: { fr: 'Petits oiseaux (moineau, hirondelle, oiseaux en vol)', en: 'Small birds (sparrow, swallow, flying birds)' },
     title: 'Bird_Sparrow_01 · Microsoft Rocketbox Avatar Library', author: 'Microsoft (Rocketbox Studios, Microsoft Research)',
     url: 'https://github.com/microsoft/Microsoft-Rocketbox',
     license: MIT,
@@ -208,6 +208,17 @@ export const MODEL_CREDITS = [
     changes: {
       fr: 'Os renommés, animé par le jeu (sautiller, picorer, tourner la tête, ailes qui s\'ouvrent, vol), rouge-gorge et hirondelle repeints par le jeu, texture WebP et compression meshopt.',
       en: 'Bones renamed, animated by the game (hopping, pecking, turning the head, opening wings, flight), robin and swallow repainted by the game, WebP texture and meshopt compression.',
+    },
+  },
+  {
+    id: 'robin_real', file: 'robin.glb',
+    what: { fr: 'Rouge-gorge', en: 'Robin' },
+    title: 'High-Per Realistic Europen Robin', author: 'SDPM Esare (sdpm)',
+    url: 'https://sketchfab.com/3d-models/49bf02ce59e04bfa858b56502b8a05a1',
+    license: CC_BY,
+    changes: {
+      fr: 'Socle retiré, maillage allégé, squelette et poids faits pour le jeu, animé par le jeu (sautiller, picorer, tourner la tête), texture WebP et compression meshopt.',
+      en: 'Base removed, mesh simplified, skeleton and weights made for the game, animated by the game (hopping, pecking, turning the head), WebP texture and meshopt compression.',
     },
   },
   {

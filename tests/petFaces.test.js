@@ -58,7 +58,7 @@ describe('yeux des chats', () => {
   });
 
   it('adulte : yeux un peu plus grands que ceux du modèle d\'origine, chaton bien plus', () => {
-    expect(catBuild(catLook('europeen'), 'adult').eyeSize).toBeGreaterThan(1.05);
+    expect(catBuild(catLook('europeen'), 'adult').eyeSize, 'adulte : pas des yeux de peluche').toBeLessThan(1.02);
     expect(catBuild(catLook('europeen'), 'baby').eyeSize).toBeGreaterThan(catBuild(catLook('europeen'), 'adult').eyeSize);
   });
 

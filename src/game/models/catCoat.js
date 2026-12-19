@@ -24,7 +24,7 @@ import { eyeShineF } from './eyeShine.js';
 import { furShellMaterial } from './furShells.js';
 
 // Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
-const KITTEN_PUPIL = 0.4;
+const KITTEN_PUPIL = 0.5;
 // Truffe (sphère de la truffe, en rayons) : masque plein jusqu'à [0], nul à [1] ; rose de la texture oublié jusqu'à [2].
 const NOSE_MASK = ['0.45', '0.85', '1.3'];
 // Demi-angle de l'iris peint du chaton (rad, depuis l'axe du regard).
@@ -663,15 +663,17 @@ const EYE_F = /* glsl */ `
   float inI = 1.0 - smoothstep(0.92, 1.02, t);
   vec3 iris = side > 0.0 ? cEyeL : cEyeR;
   // (chaton : les yeux encore bleutés du petit chat, la couleur de la race s'y devine)
-  if (cIris.x > 0.5) iris = mix(iris, vec3(0.36, 0.5, 0.64), 0.5);
+  if (cIris.x > 0.5) iris = mix(iris, vec3(0.2, 0.3, 0.4), 0.4);
+  // (bleu : celui d'un siamois, clair et un peu gris, pas un bleu de bille)
+  iris = mix(iris, vec3(0.16, 0.34, 0.6), 0.65 * smoothstep(0.1, 0.3, iris.b - iris.r));
   float fib = 0.84 + 0.1 * sin(a * 41.0 + sin(a * 7.0) * 2.5) + 0.06 * sin(a * 17.0 + 1.3);
   float pr = length(vec2(px / cIrisB.y, py / (cIrisB.y * cGaze.w)));
   // (anneau clair et doré autour de la pupille, assombri vers le bord, cercle sombre au bord de l'iris)
-  vec3 ic = mix(vec3(dot(iris, vec3(0.3, 0.55, 0.15))), iris, 0.82) * (0.72 + 0.5 * (1.0 - smoothstep(0.0, 0.95, t))) * fib;
+  vec3 ic = mix(vec3(dot(iris, vec3(0.3, 0.55, 0.15))), iris, 0.68) * (0.5 + 0.42 * (1.0 - smoothstep(0.1, 0.95, t))) * fib;
   ic = mix(ic, iris * 1.35 + vec3(0.07, 0.05, 0.0), (1.0 - smoothstep(1.0, 1.9, pr)) * 0.5);
-  ic *= 1.0 - 0.65 * smoothstep(0.7, 0.98, t);
+  ic *= 1.0 - 0.8 * smoothstep(0.6, 0.98, t);
   // (ombre de la paupière du haut : l'œil a de la profondeur)
-  ic *= 1.0 - 0.38 * smoothstep(-0.05, 0.75, py);
+  ic *= 1.0 - 0.6 * smoothstep(-0.1, 0.6, py);
   float pup = 1.0 - smoothstep(0.86, 1.0, pr);
   vec3 col = mix(iris * 0.12, ic, inI);
   col = mix(col, vec3(0.008, 0.009, 0.014), pup * inI);
@@ -723,7 +725,7 @@ export function catCoatMaterial(src, shared, opts) {
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF()}`);
     };
-    mat.customProgramCacheKey = () => 'cat-eye-v3';
+    mat.customProgramCacheKey = () => 'cat-eye-v4';
     return mat;
   }
   const keep = opts.keep ?? {};

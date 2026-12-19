@@ -20,8 +20,9 @@ export const HEN_KEY = 'hen_real';
 export const HEN_WHITE_KEY = 'hen_white_real';
 export const ROOSTER_KEY = 'rooster_real';
 export const SPARROW_KEY = 'sparrow_real';
+export const ROBIN_KEY = 'robin_real';
 /** Tous les oiseaux GLB (Game.js les charge après le cheval, sans jamais les attendre). */
-export const BIRD_MODEL_KEYS = [HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY];
+export const BIRD_MODEL_KEYS = [HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY, ROBIN_KEY];
 
 /** Vitesse au pas (m/s, taille du GLB) pour laquelle le clip « walk » ne fait pas glisser les pattes (make_hen.py). */
 const WALK_SPEED = { hen: 0.234, rooster: 0.271 };
@@ -58,10 +59,10 @@ function actionsOf(mixer, clips) {
 }
 
 /**
- * Éclat des plumes : les textures de Rocketbox sont peintes pour une lumière plus forte que celle du jeu ; sous notre
- * soleil, la poule blanche paraissait grise et sale, la rousse terne.
+ * Éclat des plumes : les textures de Rocketbox sont peintes pour une lumière plus forte que celle du jeu. La poule
+ * blanche et le coq sont repeints dans leur fichier (tools/oiseaux/robes.mjs : blanc vrai, queue noire, crête vive).
  */
-const BRIGHT = { rousse: 1.12, blanche: 1.12, coq: 1.1 };
+const BRIGHT = { rousse: 1.12, blanche: 1.04, coq: 1.1 };
 
 /** Matières de cette copie : éclat de la robe, sans carte de normales en qualité basse (téléphone). */
 function dress(scene, { keep, bright }) {

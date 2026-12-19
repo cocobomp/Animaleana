@@ -9,7 +9,8 @@ pondoirs (`eggs3d.js`) sont de vrais modèles :
 | `hen.glb` (≈ 125 Ko) | « Bird_Chicken_Brown_01 », Microsoft Rocketbox Avatar Library | MIT, © 2020 Microsoft | poules rousses |
 | `hen_white.glb` (≈ 126 Ko) | « Bird_Chicken_White_01 », Microsoft Rocketbox Avatar Library | MIT, © 2020 Microsoft | poules blanches |
 | `rooster.glb` (≈ 123 Ko) | « Bird_Rooster_Brown_01 », Microsoft Rocketbox Avatar Library | MIT, © 2020 Microsoft | le coq |
-| `sparrow.glb` (≈ 80 Ko) | « Bird_Sparrow_01 », Microsoft Rocketbox Avatar Library | MIT, © 2020 Microsoft | oiseau perché, rouge-gorge, vol, hirondelle |
+| `sparrow.glb` (≈ 80 Ko) | « Bird_Sparrow_01 », Microsoft Rocketbox Avatar Library | MIT, © 2020 Microsoft | oiseau perché, vol, hirondelle |
+| `robin.glb` (≈ 165 Ko) | « High-Per Realistic Europen Robin », SDPM Esare (Sketchfab `49bf02ce59e04bfa858b56502b8a05a1`) | CC BY 4.0 | le rouge-gorge |
 
 Crédits : `CREDITS.md`, écran « À propos » (`src/ui/credits.js`), `public/models/LICENSES/microsoft-rocketbox-poules.txt`
 et `microsoft-rocketbox-moineau.txt`. (Avant le 18/12/2026, les poules et le coq étaient ceux de CDmir, CC0,
@@ -39,6 +40,8 @@ Testé avec Blender 5.2 LTS.
 |---|---|---|
 | blender | `make_hen.py` | Poule ou coq : scène du FBX nettoyée, transformations appliquées, os renommés (`pelvis spine neck neck1 neck2 head beak tail clavL armL… thighL calfL footL toeAL toeBL`, et `…R`), une matière (couleur + normales), mise à l'échelle (poule 0,46 m, coq 0,6 m, crête comprise). Le FBX n'a aucune animation : les clips sont calculés image par image (30 images/s), une piste NLA chacun (voir plus bas). |
 | blender | `make_sparrow.py` | Moineau : scène du FBX nettoyée, os renommés (`pelvis spine chest neck head beak clavL armL forearmL handL fingerL thighL calfL shankL footL toe*L tail`, et `…R`), une matière, taille réelle (≈ 15 cm). Pas de clip. |
+| blender | `make_robin.py` | Rouge-gorge (`$SRC_ROBIN` : le GLB d'origine) : socle retiré, maillage allégé, squelette et poids posés par le script, aux noms d'os du moineau. Ailes et queue sont des pièces à part, portées d'un bloc par leur os. Pas de clip. |
+| robes | `robes.mjs` | Couleurs retouchées dans la texture du GLB compressé : poule blanche vraiment blanche (taches et ombres peintes aplanies), coq à queue noire et camail doré, crêtes rouges. Une seule fois par fichier : relancé sur sa propre sortie, il forcerait les couleurs. |
 | pack | `pack.mjs` | Canaux d'animation inutiles retirés, clés ré-échantillonnées, textures WebP (couleur 512, normales 256), géométrie meshopt. |
 
 ### Clips
@@ -71,8 +74,8 @@ Testé avec Blender 5.2 LTS.
   entrouvertes, atterrissage amorti), picore (tout le corps bascule, les pattes restent droites), tourne la tête par
   à-coups, la penche, hoche la queue, ouvre et secoue les ailes ; en vol (`mode: 'fly'`), ailes déployées qui battent,
   pattes repliées.
-- Le rouge-gorge est le moineau repeint dans le navigateur (`robinCoat.js` : visage et plastron orange bordés de
-  gris-bleu, dessus brun olive), en attendant un vrai modèle (voir plus bas). L'hirondelle est le moineau teinté.
+- Le rouge-gorge est `robin.glb`, animé par le même code que le moineau (ailes à peine entrouvertes : elles sont d'une
+  pièce ; il ne vole pas). Tant qu'il n'est pas chargé : le moineau repeint dans le navigateur (`robinCoat.js`). L'hirondelle est le moineau teinté.
 - Qualité basse (téléphone) : pas de carte de normales sur les poules. Les boîtes des maillages animés sont fixées à
   la pose de repos (`fixBounds`) : les objets du jour s'en servent pour se placer.
 
@@ -82,12 +85,3 @@ planches d'objets du jour : `window.planche.show({ cells: [{ kind, t, view, dist
 `poule_rousse`, `poule_blanche`, `en_vol` avec `phase`, `labo` avec `ops : [os, 'pitch'|'yaw'|'roll', angle]`).
 Attention : `vite.config.js` ignore les changements sous `.claude/` (les worktrees) : relancer vite après une
 modification.
-
-## Le vrai rouge-gorge (à faire)
-
-« Eurasian Robin (Free download) » de Nestaeric (CC BY 4.0, 12 animations,
-https://sketchfab.com/3d-models/eurasian-robin-free-download-1fe1c2ba2c854eaca7703cce3c296b57) demande un compte
-Sketchfab pour le télécharger. Une fois le fichier là : l'exporter en GLB (réduit, textures 512), l'ajouter à `MODELS`
-(`robin_real`), en faire un `createRobin()` sur le modèle de `createHen()` (clips du fichier), le préférer au moineau
-repeint dans `extraModel('rougegorge')`, et le créditer (CC BY : auteur, titre, lien, licence, modifications) dans
-`CREDITS.md`, `src/ui/credits.js` et `public/models/LICENSES/`.

@@ -53,6 +53,8 @@ async function show(o = {}) {
   if (stage) stage.dispose();
   skySet.noShadow = !!o.noShadow;
   const a = createAnimal({ species: 'horse', breed: o.breed ?? 'frison', colorIndex: o.color ?? 0, ageDays: o.age ?? 900, seed: o.seed ?? 31 });
+  // (o.gear : équipement porté, par emplacement — { saddle: 'saddle', pad: 'saddlePad', bridle: 'bridle' })
+  a.gear = Object.fromEntries(Object.entries(o.gear ?? {}).map(([slot, item]) => [slot, { item }]));
   stage = new CareStage({ a, set: o.set === 'stall' ? stallSet : skySet, pixelRatio: o.pr ?? 2 });
   document.body.innerHTML = '';
   document.body.appendChild(stage.canvas);

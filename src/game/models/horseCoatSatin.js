@@ -21,7 +21,7 @@ export const SATIN = {
 };
 
 /** Grain du poil : fréquences (par mètre) en travers et le long du poil, relief (m) et distance de fondu. */
-export const HAIR_GRAIN = { across: 1400, along: 160, depth: 0.00032, fade: 600 };
+export const HAIR_GRAIN = { across: 1400, along: 160, depth: 0.0001, fade: 600 };
 
 /** Occlusion fine : part appliquée à la lumière d'ambiance et aux reflets. */
 export const FINE_AO = 0.9;
@@ -36,7 +36,12 @@ varying vec3 vHFlowR;`;
 export const SATIN_VERTEX = /* glsl */ `
 {
   vec3 hFl = normalize( vec3( 0.0, -0.35, -1.0 ) );
+#ifdef H_REAL
+  // (continu d'un sommet à l'autre : avec le numéro de partie, le reflet se coupait en marches à la hanche et au coude)
+  float hLegV = hLeg;
+#else
   float hLegV = step( 1.5, hPart ) * step( hPart, 6.5 );
+#endif
   hFl = normalize( mix( hFl, vec3( 0.0, -1.0, -0.08 ), hLegV ) );
 #ifdef H_REAL
   hFl = normalize( mix( hFl, normalize( vec3( 0.0, -0.45, 1.0 ) ), hHead ) );

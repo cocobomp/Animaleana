@@ -99,6 +99,7 @@ export function buildDouble(a, entity = null, built = null, { game = null } = {}
     if (o.isMesh && o.parent === model.root && o.material?.depthWrite === false) o.visible = false;
   });
   model.setLod?.(0);
+  model.setFine?.(true); // (cheval : contour arrondi, on le regarde de près)
   // (gros plan : plus de couches de poil — chats, chiens, lapins, moutons, chèvres ; voir furShells.js)
   model.setFurCloseUp?.(true);
   // (les ombres des sabots peintes sous lui, en qualité basse : ici il y a de vraies ombres)
@@ -394,6 +395,7 @@ export class CareStage {
       this.model.setLod(0);
     }
     this.proxy = new PickProxy(this.model.coatMesh ? [this.model.coatMesh] : collectMeshes(this.model.root), lodIndex ? () => lodIndex : null);
+    if (this.model.pickIndex) this.proxy.index = () => this.model.pickIndex; // (cheval : le maillage d'origine suffit)
     this.raycaster = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
     this.size = { w: 1, h: 1 };

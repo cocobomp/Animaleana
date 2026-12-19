@@ -20,6 +20,9 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
+import { fineCoat } from './horseFine.js';
+import { EAR_SIZE, headSculpt } from './horseSculpt.js';
+import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS } from './horseHair.js';
 import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
@@ -65,6 +68,8 @@ const LOCK_FROM = { gallopX: ['gallop', GALLOP_REACH] };
  * réduite, crinière en dents de peigne. Un poney à cette distance, plus petit à l'écran, reste en version réduite.)
  */
 export const LOD_DIST = { low: 15, high: 22 };
+/** Contour arrondi (horseFine.js) en deçà de cette distance (m, divisée par la taille du cheval), même hystérésis. */
+export const FINE_DIST = { low: 5, high: 10 };
 /** Cheval hors du champ (ni dessiné ni dans l'ombre) : animé une image sur OFFSCREEN_STEP, avec le temps cumulé. */
 export const OFFSCREEN_STEP = 3;
 /**
@@ -875,13 +880,20 @@ export function deformer(base, B) {
   const prof = headProfile(base, B.profile);
   // (poulain : chanfrein court, front bombé, petit bout du nez — après le profil de la race)
   const foal = B.foalHead ? headProfile(base, 'foal') : null;
+  const tmpS = V();
   const tmpP = V();
   const tmpF = V();
-  maps[BONE_INDEX.Head] = prof && foal ? (p, o) => headLin(foal(prof(p, tmpP), tmpF), o)
-    : prof || foal ? (p, o) => headLin((prof || foal)(p, tmpP), o) : headLin;
+  // (tête affinée d'abord, la même pour toutes les races : horseSculpt.js)
+  const fineHead = base.snout ? headSculpt({ poll, length: base.snout.distanceTo(poll), tilt: base.headTilt }) : (p) => p;
+  maps[BONE_INDEX.Head] = (p, o) => {
+    let q = fineHead(p, tmpS);
+    if (prof) q = prof(q, tmpP);
+    if (foal) q = foal(q, tmpF);
+    return headLin(q, o);
+  };
   // Oreilles : un peu plus petites chez les poneys (B.ears ; Shetland : de petites oreilles dans un gros toupet,
   // pas les oreilles d'un cheval sur une tête de poney)
-  const re = rh ** 0.6 * (B.ears ?? 1);
+  const re = rh ** 0.6 * (B.ears ?? 1) * EAR_SIZE;
   for (const e of ['EarL', 'EarR']) {
     const h = J(e);
     const h2 = maps[BONE_INDEX.Head](h, V());
@@ -1017,7 +1029,7 @@ export const TAIL_CLEAR = 0.1;
  * tête. (34 cm : une crinière de cheval de selle qui tombe sur l'encolure ; à 24 cm, recourbée par la pesanteur,
  * elle ne pendait que de 10 cm et se lisait comme une crête de lamelles.) MANE_MAX : borne de la plus longue.
  */
-const MANE_LEN = 0.34;
+const MANE_LEN = 0.365;
 const MANE_MAX = 0.62;
 const MANE_STYLE = {
   normal: { len: 1, n: 1, lift: 0.3, other: 0 },
@@ -1025,7 +1037,7 @@ const MANE_STYLE = {
   thick: { len: 1.05, n: 1.2, lift: 0.3, other: 0.25 },
   short: { len: 0.42, n: 0.85, lift: 0.65, other: 0 },
 };
-const FORELOCK = { normal: 0.46, long: 0.56, thick: 0.48, short: 0.26, brush: 0.26, foal: 0.18 };
+const FORELOCK = { normal: 0.52, long: 0.6, thick: 0.54, short: 0.26, brush: 0.26, foal: 0.18 };
 /**
  * Crins « en volume » (masse + cartes) : une masse lissée liée au squelette (rouleau de la crinière, mèche du toupet,
  * fuseau de la queue) donne le volume et la silhouette, peinte en crins (bande du bas de la texture) ; les cartes,
@@ -1053,7 +1065,7 @@ const LEFT_VSPAN = 0.5;
 const LEFT_STEP = 0.05;
 const MANE_MASS_LEN = 0.8;
 const FORE_CARDS = 0.6;
-const FORE_THICK = 0.011;
+const FORE_THICK = 0.008;
 const FORE_LOCKS = 3;
 const FORE_LOCK_BUMP = 0.005;
 const FORE_CORE = 0.3;
@@ -1809,7 +1821,7 @@ function forelockCards(S, B, body, base) {
   hd.grad = gradOf(hd, V(0, 1, 0).applyQuaternion(q));
   // (racines au milieu de celles d'avant : plus en arrière, sur la pente de la nuque, les mèches glissaient vers
   // l'encolure ; 8 à 9 cm de large en haut, entre les oreilles sans les toucher)
-  const z0 = ez0 + 0.032;
+  const z0 = ez0 + 0.028;
   const halfM = Math.abs(eL.x - eR.x) * 0.44;
   // Largeur (demi, repère de la tête) le long du toupet : pleine en haut, un peu évasée sous les oreilles, resserrée en
   // pointe à 80 % de sa longueur, une pointe fine au bout.
@@ -2274,7 +2286,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
-    for (const g of [x.coatGeo, x.eyeGeo, x.hairGeo, x.hairLod, x.lashGeo, ...Object.values(x.lod ?? {})]) g?.dispose();
+    for (const g of [x.coatGeo, x.fineGeo, x.eyeGeo, x.hairGeo, x.hairLod, x.lashGeo, ...Object.values(x.lod ?? {})]) g?.dispose();
   }
 }
 
@@ -2600,9 +2612,12 @@ function shapeFor(base, B) {
     for (let k = 0; k < 4; k++) if (hb.includes(coat.si[i * 4 + k])) headW[i] += coat.sw[i * 4 + k];
   }
   smoothOnMesh(headW, coat.index, 3);
+  // (part « membre », continue : sens du poil, horseCoatSatin.js)
+  const legW = part.map((x) => (x >= PART.leg0 && x <= PART.hoof ? 1 : 0));
+  smoothOnMesh(legW, coat.index, 3);
   // Finitions de près (étape 9) : oreilles creusées (et leur face avant repérée pour le shader : poils clairs à
   // l'intérieur), naseau ouvert, œil et sabots repérés pour le shader de la robe.
-  const earScale = D.scale.head ** 0.6 * (B.ears ?? 1);
+  const earScale = D.scale.head ** 0.6 * (B.ears ?? 1) * EAR_SIZE;
   for (const e of ['EarL', 'EarR']) earCup(dc, coat, BONE_INDEX[e], heads[BONE_INDEX[e]], earScale, info);
   const toHead = (p) => p.clone().sub(poll).applyQuaternion(headQ).multiplyScalar(1 / headLen);
   const nostril = nostrilAt(base, D, toHead);
@@ -2639,6 +2654,7 @@ function shapeFor(base, B) {
       hInfo: new THREE.BufferAttribute(info, 3),
       hAO: new THREE.BufferAttribute(ao, 1),
       hHead: new THREE.BufferAttribute(headW, 1),
+      hLeg: new THREE.BufferAttribute(legW, 1),
       hHL: new THREE.BufferAttribute(hhl, 4),
     }),
     // (axe du regard par sommet : le reflet reste dans l'ouverture des paupières, eyeMaterial)
@@ -3606,6 +3622,7 @@ function featherCards(S, B, look) {
     // des membres roux)
     const legC = white ? new THREE.Color(0xf1ede6) : traits.points ? new THREE.Color(look.maneCore ?? look.mane ?? look.coat)
       : traits.roan > 0 ? roanBase(look.coat ?? 0x9c8a80) : new THREE.Color(look.coat);
+    if (!(traits.roan > 0)) legC.copy(naturalCoat(legC, look.seed ?? 1));
     if (!white && !traits.points) legC.multiplyScalar(1.2).lerp(new THREE.Color(0xd9c3a5), 0.1);
     legC.copy(hairColor(legC));
     // (rubans fins et nombreux : des poils, pas des bottes pleines)
@@ -3999,7 +4016,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // (courbure des crins par la vitesse et le fouet de la queue : RealHorseAnim.hairSprings)
   const hairDrag = { tail: { value: V() }, mane: { value: V() }, up: { value: V(0, 1, 0) }, bounce: { value: new THREE.Vector2() } };
   // Crinière, toupet et queue : cartes de crins de la race (partagées), à la couleur des crins de ce cheval.
-  const mane = new HorseMesh(S.hairGeo, hairMaterial(look.mane ?? 0x1b1410, hairSway, hairDrag, look.coat ?? null), hb);
+  const mane = new HorseMesh(S.hairGeo, hairMaterial(naturalCoat(new THREE.Color(look.mane ?? 0x1b1410), look.seed ?? 1), hairSway, hairDrag, look.coat ?? null), hb);
   const meshes = [coat, eyes, mane];
   // Brosse (Fjord, poulain) et fanons : cartes de crins à la couleur de chaque cheval.
   const extra = [];
@@ -4152,11 +4169,27 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // Version réduite (LOD) : 0 complète, 1 réduite (index simplifié du GLB, ≈ 6 300 triangles au lieu de
   // 15 000). Choisie d'après la distance à la caméra du jeu (animateRealHorse) ; les photos la remettent à 0.
   model.lodLevel = 0;
+  // Version fine (contour arrondi, horseFine.js) : de près seulement, jamais avec la version réduite. Faite à la première
+  // demande, gardée avec la race. (Pas pendant qu'une bouche s'ouvre : horseMouth.js pose alors sa propre géométrie.)
+  model.pickIndex = S.coatGeo.index;
+  const ownCoat = () => [S.coatGeo, S.fineGeo, S.lod?.coat].includes(coat.geometry);
+  let isFine = false;
+  const showCoat = () => {
+    if (!ownCoat()) return;
+    if (model.lodLevel) coat.geometry = S.lod.coat;
+    else coat.geometry = isFine ? (S.fineGeo ??= fineCoat(S.coatGeo)) : S.coatGeo;
+  };
+  Object.defineProperty(model, 'isFine', { get: () => isFine });
+  model.setFine = (on) => {
+    if (!!on === isFine) return;
+    isFine = !!on;
+    showCoat();
+  };
   model.setLod = (level) => {
     const l = S.lod && level ? 1 : 0;
     if (l === model.lodLevel) return;
     model.lodLevel = l;
-    coat.geometry = l ? S.lod.coat : S.coatGeo;
+    showCoat();
     eyes.geometry = l ? S.lod.eye : S.eyeGeo;
     mane.geometry = l ? S.hairLod : S.hairGeo;
     if (lashes) lashes.visible = !l;
@@ -4171,7 +4204,10 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // (navigateur : une allure calée par temps mort, au plus tard 1 s après ; plus rien si le cheval est parti)
   if (!S.gaits && typeof requestIdleCallback === 'function') {
     const step = () => {
-      if (!disposed && !model.lockGaitStep()) requestIdleCallback(step, { timeout: 1000 });
+      if (disposed) return;
+      if (!model.lockGaitStep()) requestIdleCallback(step, { timeout: 1000 });
+      // (pelage fin préparé d'avance, dans le jeu seulement : pas d'à-coup quand on s'approche)
+      else if (horseView.on) requestIdleCallback(() => { if (!disposed) S.fineGeo ??= fineCoat(S.coatGeo); });
     };
     requestIdleCallback(step, { timeout: 1000 });
   }
@@ -4491,10 +4527,15 @@ class HorseMesh extends THREE.SkinnedMesh {
 
   onBeforeRender() {
     if (this.horse?.anim) this.horse.anim.seen = true;
+    const { fineCount } = this.geometry.userData;
+    if (fineCount) this.geometry.setDrawRange(0, fineCount);
   }
 
+  // (pelage fin : son ombre est celle du maillage d'origine, rangé à la suite dans l'index — horseFine.js)
   onBeforeShadow() {
     if (this.horse?.anim) this.horse.anim.seen = true;
+    const { fineCount, coarseCount } = this.geometry.userData;
+    if (fineCount) this.geometry.setDrawRange(fineCount, coarseCount);
   }
 }
 
@@ -5816,6 +5857,8 @@ export function animateRealHorse(e, dt, sad) {
     const far = gfx.quality === 'high' ? LOD_DIST.high : LOD_DIST.low;
     const d = _w.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / Math.max(0.3, e.scale);
     md.setLod(d > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0);
+    const near = gfx.quality === 'high' ? FINE_DIST.high : FINE_DIST.low;
+    md.setFine?.(d < near * (md.isFine ? 1.1 : 1));
   }
   // Hors du champ (ni dessiné ni dans l'ombre à la dernière image) et livré à lui-même : animé une image sur
   // OFFSCREEN_STEP avec le temps cumulé (allure, broutage, sabots au sol identiques ; on ne le voit pas).

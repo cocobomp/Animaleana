@@ -5,6 +5,7 @@ import { iconEl } from './icons.js';
 import { focusField } from './viewport.js';
 import { t, getLang, setLang } from '../i18n.js';
 import { listProfiles, loadProfile, createProfile, saveProfile } from '../sim/profile.js';
+import { firstHour, sunOfPlace } from '../sim/daylight.js';
 import { PLACES, PLACE_IDS } from '../sim/places.js';
 import { L } from '../i18n.js';
 import { showAvatarEditor } from './avatarEditor.js'; // l'écran du personnage
@@ -156,6 +157,7 @@ function newProfile(ui, back) {
     }
     chooseHome(ui, (home) => {
       const p = createProfile(n, mode, home, diff.difficulty);
+      p.clock = firstHour(sunOfPlace(PLACES[home])) * 60; // (en hiver, à 8 h, on découvrait la ferme dans le noir)
       saveProfile(p);
       linkNewParty(p.id); // créée pendant qu'on est connecté : elle va dans ce compte
       showAvatarEditor(ui, p, () => ui.game.start(p));

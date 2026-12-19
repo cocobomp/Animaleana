@@ -76,6 +76,14 @@ export function sunAngles(hour, sun) {
   return { elev: SUN.nightDepth * Math.sin(phase), azim: 90 + (phase / Math.PI) * 180 };
 }
 
+const FIRST_DAY = { earliest: 8, afterSunrise: 1.5, step: 0.5 }; // (heures)
+
+/** L'heure où commence une nouvelle partie : 8 h, ou plus tard en hiver, une fois le soleil levé (à la demi-heure). */
+export function firstHour(sun) {
+  const lit = Math.round((sun.sunrise + FIRST_DAY.afterSunrise) / FIRST_DAY.step) * FIRST_DAY.step;
+  return Math.max(FIRST_DAY.earliest, lit);
+}
+
 /** Le moment de la journée des soins ('nuit', 'matin', 'jour', 'soir'), selon la saison. */
 export function careTimeOf(hour, sun) {
   const h = ((hour % 24) + 24) % 24;

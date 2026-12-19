@@ -1,6 +1,6 @@
 // Durée du jour selon la saison (src/sim/daylight.js) : nuit tôt en hiver, longues soirées d'été.
 import { describe, it, expect } from 'vitest';
-import { dayOfYear, seasonSwing, sunTimes, isNightAt, sunAngles, careTimeOf, SUN } from '../src/sim/daylight.js';
+import { dayOfYear, seasonSwing, sunTimes, isNightAt, sunAngles, careTimeOf, firstHour, SUN } from '../src/sim/daylight.js';
 
 const NORMANDY = 49.2;
 const winter = new Date(2026, 11, 21);
@@ -110,5 +110,20 @@ describe('le moment de la journée des soins', () => {
     expect(careTimeOf(19, sunTimes(summer, NORMANDY))).toBe('soir');
     expect(careTimeOf(9, sunTimes(summer, NORMANDY))).toBe('matin');
     expect(careTimeOf(13, sunTimes(winter, NORMANDY))).toBe('jour');
+  });
+});
+
+describe('la première heure d\'une nouvelle partie', () => {
+  it('8 h en été ; en hiver, une fois le soleil levé, partout et toute l\'année', () => {
+    expect(firstHour(sunTimes(summer, NORMANDY))).toBe(8);
+    expect(firstHour(sunTimes(winter, NORMANDY))).toBe(10);
+    for (const lat of [NORMANDY, 65, 35, -25]) {
+      for (let month = 0; month < 12; month++) {
+        const sun = sunTimes(new Date(2026, month, 21), lat);
+        const hour = firstHour(sun);
+        expect(hour).toBeGreaterThanOrEqual(sun.sunrise + 1.25);
+        expect(hour).toBeLessThanOrEqual(11);
+      }
+    }
   });
 });

@@ -176,7 +176,9 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
   };
   const visible = (ui) => ui.toasts.children.filter((x) => !x.classList.contains('out')).map((x) => x.textContent);
 
-  it('à pied : deux à la fois, les autres à leur tour', () => {
+  it('à pied, sur un grand écran : deux à la fois, les autres à leur tour (téléphone : un seul, tests/telephone.test.js)', () => {
+    window.innerWidth = 1280;
+    window.innerHeight = 720;
     const ui = fakeUi();
     for (let i = 1; i <= 5; i++) ui.toast(`m${i}`, 3200);
     expect(visible(ui)).toEqual(['m1', 'm2']);
@@ -224,6 +226,8 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     document.body.classList.add('riding');
     const ui = fakeUi();
     for (let i = 1; i <= 4; i++) ui.toast(`m${i}`);
+    window.innerWidth = 1280; // (grand écran : deux à pied ; sur téléphone, un seul)
+    window.innerHeight = 720;
     document.body.classList.remove('riding');
     ui.nextToast();
     expect(visible(ui)).toEqual(['m1', 'm2']);

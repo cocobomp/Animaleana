@@ -43,10 +43,11 @@ import { WISH, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 toucher sa bull
 import { KeyStrip, keycaps, relabelKeycaps, openKeysCard, modalMenuKey, maybeKeysCard } from './controls.js'; // ⌨️ bandeau et carte des touches
 import { keyLabel, controlsHelp, loadKeyLayout, onKeyLayout } from './keys.js'; // (la lettre écrite sur la touche)
 import { isTextEntry } from '../game/Input.js';
+import { footToasts, shortClock, isShown, quietNote, setCoinDot } from './phoneHud.js'; // 📱 haut d'écran court, messages un par un
+import { applyHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { leaveGhost } from './ghost.js'; // 👻 sortie en douceur de la fenêtre et du panneau
 
 const STATUS_MAX = 3; // pastilles d'état visibles en même temps (les autres derrière « ➕ N de plus »)
-const FOOT_TOASTS = 2; // messages à l'écran en même temps, à pied (les suivants attendent leur tour, UI.toast)
 const RIDE_TOASTS = 1; // … et à cheval : un seul, la vue reste au cheval
 const HINT_LEVEL = 3; // jusqu'à ce niveau, la ligne « Touche le sol pour y aller » au début d'une partie
 // Le passage de niveau est annoncé ce temps (ms) après ce qui l'a fait gagner (UI.levelUp).
@@ -216,6 +217,11 @@ export class UI {
       }).observe(this.modal, { childList: true, subtree: true });
     }
 
+    // 📱 Téléphone : le détail du temps, déplié par-dessus la scène, se replie dès qu'on touche ailleurs.
+    // (au clic, pas au doigt qui se pose : replier déplace la bulle et le panneau, le toucher en cours tombait à côté)
+    document.addEventListener('click', (e) => {
+      if (this.timeOpen && isPhone() && !this.hudInfo?.contains(e.target)) this.toggleTime(false);
+    });
     // Clavier à l'écran (iPhone) : fenêtres et panneaux restent dans la partie visible (src/ui/viewport.js).
     watchViewport();
     // Hauteur de la barre du haut, pour le CSS (#panel commence sous la barre d'outils en paysage et sur ordinateur).
@@ -351,16 +357,19 @@ export class UI {
     this.xpFill = h('span', { class: 'xp-fill' });
     // Jour, heure et météo : un bouton qui déplie les commandes du temps, le prénom et le lieu (toggleTime).
     this.hudClock = h('span', { class: 'clock-text' });
+    // (téléphone : l'heure seule dans la barre, le jour avec le détail déplié — src/ui/phone.css)
+    this.hudTime = h('span', { class: 'clock-time' });
+    this.hudDay = h('div', { class: 'hud-line day' });
     this.hudPlace = h('div', { class: 'hud-line place' });
     this.hudWeather = h('div', { class: 'hud-line weather' });
     this.timeBar = this.timeControls();
     this.clockBtn = h('button', { class: 'hud-clock', title: t('hud2_time'), 'aria-label': t('hud2_time'), onClick: () => this.toggleTime() },
-      iconEl('clock'), this.hudClock, h('span', { class: 'clock-chev', 'aria-hidden': 'true' }, '›'));
+      iconEl('clock'), this.hudClock, this.hudTime, h('span', { class: 'clock-chev', 'aria-hidden': 'true' }, '›'));
     this.hudInfo = h('div', { class: 'hud-info' },
       h('div', { class: 'hud-line strong' }, this.hudCoin,
         h('span', { class: 'hud-line level' }, this.hudLevel, h('span', { class: 'xp-track' }, this.xpFill))),
       this.clockBtn,
-      h('div', { class: 'hud-more' }, this.timeBar, this.hudName, this.hudPlace, this.hudWeather));
+      h('div', { class: 'hud-more' }, this.timeBar, this.hudName, this.hudDay, this.hudPlace, this.hudWeather));
     this.toggleTime(false);
     // Quatre raccourcis et le menu (openMore) : le reste y est rangé, sur téléphone comme sur ordinateur.
     this.hud.replaceChildren(
@@ -372,6 +381,7 @@ export class UI {
         btn('book', 'journal', () => this.openJournal(), '', 'KeyJ'),
         btn('menu', 'kc_menu', () => this.openMore(), 'more')),
     );
+    setCoinDot(this, this.coinDot); // (la pastille des annonces discrètes survit à un changement de langue)
   }
 
   /** Déplie ou replie les commandes du temps sous l'heure (on : l'état voulu ; sans lui, l'inverse). */
@@ -392,7 +402,9 @@ export class UI {
     if (inMenu) return inMenu;
     const time = this.hud.querySelector(`.time-btn[data-id="${id}"]`);
     if (time && !this.timeOpen) this.toggleTime(true);
-    return time ?? this.hud.querySelector(`.hud-btn[data-id="${id}"]`) ?? this.hud.querySelector('.hud-btn.more');
+    // (téléphone en portrait : Ferme et Voyager sont rangés dans le menu, leur bouton de la barre est caché)
+    const inBar = this.hud.querySelector(`.hud-btn[data-id="${id}"]`);
+    return time ?? (isShown(inBar) ? inBar : null) ?? this.hud.querySelector('.hud-btn.more');
   }
 
   /**
@@ -407,10 +419,17 @@ export class UI {
       onClick: () => { this.hideModal(); fn(); },
     }, h('span', { class: 'ba-icon' }, icon), h('span', { class: 'ba-text' }, h('b', {}, label)), code && desk ? keycaps([code], 'kb-badge') : null);
     const group = (title, ...items) => [h('h4', { class: 'more-title' }, t(title)), ...items];
+    const barHides = (id) => {
+      const inBar = this.hud?.querySelector(`.hud-btn[data-id="${id}"]`);
+      return !!inBar && !isShown(inBar);
+    };
     this.showModal([
       h('h3', { class: 'more-head' }, t('kc_menu')),
       h('div', { class: `action-sheet more-sheet ${desk ? 'desk' : ''}`.trim() },
         group('hud2_farm',
+          // (téléphone en portrait : la barre ne garde que Animaux, Journal et Menu)
+          barHides('farm') ? item('🚜', t('farm'), () => this.openFarm(), { id: 'farm' }) : null,
+          barHides('travel') ? item('🧭', t('travel'), () => this.openTravel(), { id: 'travel' }) : null,
           item('🏗️', t('hud_build'), () => g.mgmt.openBuild(), { id: 'hud_build' }),
           item('🗺️', t('hud2_overview'), () => g.mgmt.toggle(), { id: 'mgmt_btn' })),
         group('hud2_rider',
@@ -419,8 +438,8 @@ export class UI {
           item('👕', t('avatar'), () => this.showAvatarEditor(g.profile, () => this.clearScreen()), { id: 'avatar' }),
           item('📷', t('ph_title'), () => g.photoMode.enter(), { id: 'photo' })),
         group('hud2_game',
-          item('⚙️', t('settings'), () => this.openSettings(), { id: 'settings' }),
           item('❓', t('help'), () => openHelp(this), { id: 'help' }),
+          item('⚙️', t('settings'), () => this.openSettings(), { id: 'settings' }),
           desk ? item('⌨️', t('kc_btn'), () => openKeysCard(this), { code: 'KeyH' }) : null,
           desk ? item('📖', t('journal'), () => this.openJournal(), { code: 'KeyJ' }) : null,
           desk ? item(g.paused ? '▶' : '⏸', t(g.paused ? 'resume' : 'pause'), () => g.setTimeScale(g.paused ? 1 : 0), { code: 'KeyP' }) : null,
@@ -565,6 +584,9 @@ export class UI {
     // Une ligne : jour, heure, météo (le drapeau du pays en voyage) ; le détail se déplie dessous.
     const speed = g.timeScale === 0 ? ' · ⏸' : g.timeScale > 1 ? ' · ⏩' : '';
     set(this.hudClock, `${t('day', { n: s.day })} · ${formatClock(s.clock)} · ${s.isHome ? '' : `${s.place.flag} `}${WEATHER_EMOJI[s.weather]} ${s.temperature} °C${speed}`);
+    document.body.classList.toggle('early', s.level <= HINT_LEVEL); // 📱 les débuts : moins de boutons (phone.css)
+    set(this.hudTime, shortClock(s.clock, g.timeScale));
+    set(this.hudDay, t('day', { n: s.day }));
     set(this.hudPlace, place);
     set(this.hudWeather, `${weather} · ${t(`season_${s.season}`)}`);
     this.updateTimeBar();
@@ -1005,6 +1027,7 @@ export class UI {
    */
   toast(msg, ms = 3200, opts = null) {
     // (typographie française : « balade / ! Lis leur demande » se coupait avant le point d'exclamation)
+    if (quietNote(this, opts)) return null; // 📱 « Bon retour », défis du jour : une pastille sur les pièces
     const text = typeof msg === 'string' ? nbsp(msg) : msg;
     const group = opts?.group;
     const same = group && [...this.toasts.children].find((x) => x.dataset.group === group && !x.classList.contains('out'));
@@ -1057,11 +1080,11 @@ export class UI {
     el._rmT = setTimeout(() => el.remove(), ms + 400);
   }
 
-  /** Assez de messages à l'écran (FOOT_TOASTS à pied, RIDE_TOASTS à cheval : body.riding, updateGaitPad) ? */
+  /** Assez de messages à l'écran (footToasts() à pied : deux, un seul sur téléphone ; RIDE_TOASTS à cheval : body.riding, updateGaitPad) ? */
   toastsFull() {
     let n = 0;
     for (const x of this.toasts.children) if (!x.classList.contains('out')) n++;
-    return n >= (document.body.classList.contains('riding') ? RIDE_TOASTS : FOOT_TOASTS);
+    return n >= (document.body.classList.contains('riding') ? RIDE_TOASTS : footToasts());
   }
 
   /** En selle : il ne reste que le message le plus récent (RIDE_TOASTS). */
@@ -1553,7 +1576,7 @@ export class UI {
   openTravel() { panels.openTravel(this); this.game?.emit('panel', 'travel'); }
   openJournal(tab) { panels.openJournal(this, tab); this.game?.emit('panel', 'journal'); }
   openCareers() { openCareers(this); } // 💼 métiers (src/ui/careers.js)
-  openJobs() { panels.openJobs(this); }
+  openJobs() { setCoinDot(this, false); panels.openJobs(this); }
 
   /**
    * 🎉 Un moment fêté (src/ui/piggy.js celebrate) : opts { word, big, from }. Le mot part de l'endroit touché et
@@ -1640,6 +1663,7 @@ export class UI {
 
   applyControls() {
     const on = this.onScreenControls();
+    applyHand(); // 🤚 joystick à droite (par défaut) ou à gauche
     document.getElementById('joystick').hidden = !on;
     this.touchPad.hidden = !on;
     this.keyStrip.update(); // (le joystick à l'écran prend la place du bandeau des touches)

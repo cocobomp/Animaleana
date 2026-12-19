@@ -33,6 +33,8 @@ import { WISH_ACTION } from '../sim/horseWish.js'; // 🧼 (le bouton vert fait 
 import { rideCardShown } from './rideCard.js'; // 🏇 (descendu : la carte « Ta balade » d'abord, le petit mot après)
 import { keyLabel, moveKeys } from './keys.js'; // ⌨️ (« utilise les touches Z Q S D » : les lettres de ce clavier)
 import { keycaps } from './controls.js';
+import { readHand } from './handedness.js'; // 🤚 où est le joystick
+import { hudMoreBox } from './phoneHud.js'; // 📱 le détail du temps déplié sous la barre du haut
 
 const GUIDE = '🐶';
 /** Nom d'une quête (« Adopte {n} espèces… » : le total suit les espèces proposées). */
@@ -48,6 +50,14 @@ const keepLast = (s) => s.replace(/\s+(\S+)\s*$/u, '\u00a0$1');
 // Texte de la bulle : en plus, « » ! ? : ; restent collés à leur mot (« touche « / Adopter » ! » se coupait
 // après le guillemet ouvrant, sur téléphone).
 const bubbleText = (s) => keepLast(nbsp(s));
+
+/** Au doigt : « pousse le joystick, en bas à droite » (ou à gauche, src/ui/handedness.js) ; joystick caché : le sol. */
+function touchMoveKey(ui) {
+  if (!ui.onScreenControls?.()) return 'tuto_move_touch';
+  return readHand() === 'left' ? 'tuto_move_joyLeft' : 'tuto_move_joyRight';
+}
+// (📱 une seule phrase dans la bulle : sur un écran de téléphone seulement)
+const isShortBubble = () => typeof window !== 'undefined' && isNarrow();
 
 /** Combien de temps la bulle de la quête reste ouverte si on n'y touche pas. */
 const QUEST_BUBBLE_MS = 25000;
@@ -312,7 +322,7 @@ export class Tutorial {
     const a = this.animal();
     const params = { name: this.profile.name, animal: a?.name ?? '', g: a?.sex, icon: a?.species === 'horse' ? '🌾' : '🍖' }; // (icon : son bouton Nourrir)
     // (sur ordinateur, marcher : « utilise les touches Z Q S D », les lettres de ce clavier)
-    if (step.id === 'move') return t(isTouch() ? 'tuto_move_touch' : 'tuto_move', { ...params, keys: moveKeys() });
+    if (step.id === 'move') return t(isTouch() ? touchMoveKey(this.ui) : 'tuto_move', { ...params, keys: moveKeys() });
     return t(`tuto_${step.id}`, params);
   }
 
@@ -322,13 +332,17 @@ export class Tutorial {
   }
 
   /** Petite aide qui change selon la situation (« Ferme d'abord la fenêtre ✕ »…). */
-  subHint(step) {
+  subHint(step, short = isShortBubble()) {
     const a = this.animal();
     const params = { animal: a?.name ?? '', g: a?.sex, money: TUTORIAL_REWARD.money };
     const why = this.targetWhy;
+    // (le menu ouvert n'est pas un message à lire : le cercle y montre le bouton)
+    if (this.ui.modalOpen && this.ui.modal.querySelector('.more-sheet')) return '';
     if (this.ui.modalOpen) return t(this.ui.modal.querySelector('input') ? 'tuto_hint_modal' : 'tuto_hint_modalOk');
     if (why) return t(`tuto_hint_${why}`, params);
     if (step.id === 'end' && this.profile.mode === 'manage') return t('tuto_end_money', params);
+    // 📱 Téléphone : une seule phrase dans la bulle ; il ne reste que l'aide qui débloque (plus haut) et le mot de la fin.
+    if (short && step.id !== 'end') return '';
     if (step.id === 'move') return isTouch() ? t('tuto_move_touch_hint') : t('tuto_move_hint', { shift: keyLabel('ShiftLeft') });
     const key = `tuto_${step.id}_hint`;
     return t(key, params) === key ? '' : t(key, params);
@@ -354,7 +368,14 @@ export class Tutorial {
           (sel ? this.bubble.querySelector(`button${sel}`) : null)?.focus({ preventScroll: true });
         });
       }
-      this.bubble.classList.remove('quest-bubble'); // (la bulle servait peut-être à une quête)
+      this.bubble.classList.remove('quest-bubble', 'menu-open'); // (la bulle servait peut-être à une quête)
+      const read = () => this.speak(`${text} ${hint}`);
+      const skipLabel = step.id === 'welcome' ? t('tuto_skipAll') : t('tuto_skip');
+      // 📱 Téléphone (src/ui/phone.css) : « 1/12 » en petit et « ⋯ », qui déplie Lire et Passer ; plus de rangée de tirets.
+      const more = h('button', {
+        class: 'tuto-more', title: t('tuto_more'), 'aria-label': t('tuto_more'), 'aria-expanded': 'false',
+        onClick: () => more.setAttribute('aria-expanded', String(this.bubble.classList.toggle('menu-open'))),
+      }, h('span', { class: 'tuto-more-dots', 'aria-hidden': 'true' }));
       this.qbKey = '';
       this.bubble.replaceChildren(
         h('div', { class: 'tuto-guide', 'aria-hidden': 'true' }, GUIDE),
@@ -363,13 +384,16 @@ export class Tutorial {
             h('span', { class: 'tuto-emoji' }, step.emoji),
             h('span', { class: 'tuto-dots', 'aria-label': `${n}/${total}` },
               Array.from({ length: total }, (_, i) => h('i', { class: i < n - 1 ? 'on' : i === n - 1 ? 'now' : '' }))),
-            h('button', { class: 'tuto-icon', title: t('tuto_read'), 'aria-label': t('tuto_read'), onClick: () => this.speak(`${text} ${hint}`) }, '🔊'),
-            step.id !== 'end'
-              ? h('button', { class: 'tuto-skip', onClick: () => this.askSkip() }, step.id === 'welcome' ? t('tuto_skipAll') : t('tuto_skip'))
-              : null),
+            h('span', { class: 'tuto-count', 'aria-hidden': 'true' }, `${n}/${total}`),
+            h('button', { class: 'tuto-icon', title: t('tuto_read'), 'aria-label': t('tuto_read'), onClick: read }, '🔊'),
+            step.id !== 'end' ? h('button', { class: 'tuto-skip', onClick: () => this.askSkip() }, skipLabel) : null,
+            more),
           h('p', { class: 'tuto-text' }, bubbleText(text)),
           hint ? h('p', { class: 'tuto-hint' }, bubbleText(hint)) : null,
-          step.manual ? h('button', { class: 'primary tuto-ok', onClick: () => this.event('next') }, okLabel) : null),
+          step.manual ? h('button', { class: 'primary tuto-ok', onClick: () => this.event('next') }, okLabel) : null,
+          h('div', { class: 'tuto-menu' },
+            h('button', { class: 'tuto-menu-btn', 'aria-label': t('tuto_read'), onClick: read }, `🔊 ${t('tuto_readShort')}`),
+            step.id !== 'end' ? h('button', { class: 'tuto-menu-btn', onClick: () => this.askSkip() }, `⏭️ ${skipLabel}`) : null)),
       );
     }
     this.bubble.hidden = false;
@@ -818,6 +842,8 @@ export class Tutorial {
       top = ((bar ?? hud).getBoundingClientRect().bottom || 100) + 6;
       const b = this.bubbleBox();
       const r = el.getBoundingClientRect();
+      const more = hudMoreBox(hud); // (le détail du temps déplié, s'il est dans la même colonne)
+      if (more && more.left < r.right && more.right > r.left && more.bottom + 6 > top) top = more.bottom + 6;
       if (b && b.left < r.right && b.right > r.left && b.bottom + 6 > top) top = b.bottom + 6;
     }
     const px = `${Math.round(top)}px`;
@@ -875,10 +901,13 @@ export class Tutorial {
     }
     let y = hud.getBoundingClientRect().bottom + 6;
     let side = null;
+    const more = hudMoreBox(hud); // 📱 le détail du temps, déplié par-dessus la scène
     const place = (el, gap = 6) => {
       if (!el || el.hidden) return;
-      // Dans la colonne du suivi de quête : on commence juste sous lui.
-      if (besideSide(side, el.getBoundingClientRect()) && y < side.bottom + gap) y = side.bottom + gap;
+      // Dans la colonne du suivi de quête, ou du détail du temps déplié : on commence juste dessous.
+      for (const box of [side, more]) {
+        if (besideSide(box, el.getBoundingClientRect()) && y < box.bottom + gap) y = box.bottom + gap;
+      }
       const top = `${Math.round(y)}px`;
       if (el.style.top !== top) el.style.top = top;
       // Posé par le haut seulement : un `bottom` venu du CSS l'étirerait jusqu'en bas de l'écran.
@@ -1199,7 +1228,9 @@ export class Tutorial {
   notice(n) {
     if (!this.profile) return;
     if (this.active || (n.now && (this.busy() || this.riding()))) { // (en selle : la réponse tout de suite, en message)
-      this.ui.toast(`${n.emoji} ${n.text}${n.hint ? ` ${n.hint}` : ''}`, 6000);
+      // (📱 téléphone : la suite — « Prochain chapitre… » — est déjà dans le suivi de quête ; une réponse reste entière)
+      const tail = n.hint && (n.now || !isNarrow()) ? ` ${n.hint}` : '';
+      this.ui.toast(`${n.emoji} ${n.text}${tail}`, 6000);
       return;
     }
     if (n.now) {
@@ -1232,7 +1263,7 @@ export class Tutorial {
     else n = { emoji: '⭐', text, hint: t('qj_skippedLeft', { n: end.n }), journal: true };
     // (le petit mot pas encore vu qui annonçait ce chapitre-ci : fini pendant la balade, il ne dit plus rien)
     this.notices.drop((x) => x.follow === id);
-    if (!this.active && this.riding()) this.ui.toast(`${n.emoji} ${text} ${n.hint}`, 8000);
+    if (!this.active && this.riding()) this.ui.toast(isNarrow() ? `${n.emoji} ${text}` : `${n.emoji} ${text} ${n.hint}`, 8000);
     else if (!this.active && this.busy()) this.ui.toast(`⭐ ${text}`, 5000);
     this.notice(n);
   }

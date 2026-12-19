@@ -17,6 +17,8 @@ import { startShell } from './native/shell.js';
 import { showNoWebGL } from './ui/noWebGL.js';
 import { watchEmojiFallback } from './ui/emojiFallback.js'; // 🪙 → 💰 là où la pièce n'existe pas (Android 7 à 10)
 import './ui/hud.css'; // barre du haut, menu, messages, accueil (après les feuilles des autres écrans)
+import './ui/handedness.css'; // 🤚 joystick à droite ou à gauche (src/ui/handedness.js)
+import './ui/phone.css'; // 📱 téléphone : haut d'écran sur une ligne, bulle du guide et suivi courts
 import { installIcons } from './ui/icons.js'; // les icônes au trait à la place des emoji de l'interface
 
 setLang(getLang());

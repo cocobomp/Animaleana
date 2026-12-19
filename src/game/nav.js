@@ -43,7 +43,9 @@ export function setBuiltEnclosures(list, obstacles = []) {
   OBSTACLES.push(...obstacles);
 }
 
+/** Dans l'enclos ? (jamais dans un enclos absent de la ferme : coreLayout.js) */
 export function inside(e, x, z, margin = 0) {
+  if (e.absent) return false;
   return Math.abs(x - e.x) < e.hw - margin && Math.abs(z - e.z) < e.hd - margin;
 }
 
@@ -75,7 +77,8 @@ export function navTarget(pos, goal, small = false) {
     if (w) return w;
   }
   // Les petits animaux passent sous les barrières en bois (pas sous le grillage, ni à travers les murs).
-  const list = small ? ENCLOSURES.filter((e) => e.mesh || e.interior) : ENCLOSURES;
+  const there = ENCLOSURES.filter((e) => !e.absent); // (un enclos absent de la ferme ne barre rien : coreLayout.js)
+  const list = small ? there.filter((e) => e.mesh || e.interior) : there;
   return detour(pos, gateStep(pos, goal, list), 0, small ? list : [...list, ...OBSTACLES]);
 }
 
@@ -110,7 +113,7 @@ function crosses(a, b, r, m) {
  * ou un bâtiment construit ? margin : marge autour (rayon de l'animal et un peu d'air).
  */
 export function pathBlocked(a, b, margin = 0.8) {
-  for (const e of ENCLOSURES) if (!e.interior && crosses(a, b, e, margin)) return true;
+  for (const e of ENCLOSURES) if (!e.interior && !e.absent && crosses(a, b, e, margin)) return true;
   for (const o of OBSTACLES) if (crosses(a, b, o, margin)) return true;
   return false;
 }

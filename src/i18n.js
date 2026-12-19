@@ -13,6 +13,7 @@ import { DOG_TRAINER_FR, DOG_TRAINER_EN } from './ui/dogTrainerTexts.js'; // mé
 import { GROOMER_FR, GROOMER_EN } from './ui/groomerTexts.js'; // métier Toiletteur (grm_*, mg_g*, ca_groomer_*)
 import { TRAIL_FR, TRAIL_EN } from './ui/trailGuideTexts.js'; // 🧭 métier guide de randonnée (tg_*, career_trailGuide)
 import { STARS_FR, STARS_EN } from './ui/horseStarsTexts.js'; // ⭐ ses étoiles (st_*)
+import { FARM_KINDS_TXT_FR, FARM_KINDS_TXT_EN } from './ui/farmKindsTexts.js'; // « Ta ferme » : les élevages choisis
 import { SPECIES_TXT_FR, SPECIES_TXT_EN } from './ui/speciesTexts.js'; // espèces proposées (« D'autres animaux arrivent bientôt ! »)
 import { QUESTS_FR, QUESTS_EN } from './ui/questsTexts.js'; // quêtes principales et secondaires (qj_*, qneed_*)
 import { GALOPS_FR, GALOPS_EN } from './ui/galopsTexts.js'; // 🎓 les Galops (galop_*, gp_*, gq_*)
@@ -5094,6 +5095,8 @@ Object.assign(fr, STARS_FR); // ⭐ ses étoiles (src/sim/horseStars.js)
 Object.assign(en, STARS_EN);
 Object.assign(fr, SPECIES_TXT_FR); // espèces proposées (OFFERED_SPECIES)
 Object.assign(en, SPECIES_TXT_EN);
+Object.assign(fr, FARM_KINDS_TXT_FR); // « Ta ferme » : les élevages (src/sim/farmKinds.js)
+Object.assign(en, FARM_KINDS_TXT_EN);
 Object.assign(fr, QUESTS_FR); // quêtes principales et secondaires (src/sim/quests.js)
 Object.assign(en, QUESTS_EN);
 Object.assign(fr, GALOPS_FR); // 🎓 les Galops (src/sim/galops.js)

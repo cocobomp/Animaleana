@@ -18,6 +18,7 @@ import {
 import { canResize, worldLimits, dragRect, edgesOf, sameRect, resizeCost, localSize, capacityFor, HANDLES } from '../sim/resize.js';
 import { stableRect, stableExt, ensureFacilities, canExtendStable, STABLE_SIZES } from '../sim/facilities.js';
 import { ENCLOSURES } from './nav.js';
+import { corePresent } from './coreLayout.js'; // (une installation absente de la ferme ne se choisit pas)
 import { structureName, confirmDemolish } from '../ui/construction.js';
 import { SPECIES, speciesAvailable, coreShown } from '../sim/species.js';
 
@@ -133,7 +134,7 @@ export class ConstructionView {
     this.view.refreshLabels();
     this.view.refreshBar();
     this.game.emit?.('panel', 'build'); // pour les quêtes guidées (ex. construire le salon de toilettage)
-    if (!this.profile.tips?.build) {
+    if (!this.profile.tips?.build && corePresent('paddock')) {
       // La première fois : le paddock bien en vue (dans la partie libre de l'écran), avec la bulle « touche le paddock ».
       this.showTip('start');
       this.focusOn(coreRect(this.st.layout, 'paddock'), 1.25);
@@ -526,7 +527,7 @@ export class ConstructionView {
     if (!p) return null;
     const inside = (r, m = 0) => Math.abs(p.x - r.x) <= r.hw + m && Math.abs(p.z - r.z) <= r.hd + m;
     for (const id of ['hutch', 'kennel', 'pen', 'paddock']) {
-      if (inside(coreRect(this.st.layout, id), id === 'kennel' ? 0.8 : 0.3)) return this.pick({ kind: 'core', id });
+      if (corePresent(id) && inside(coreRect(this.st.layout, id), id === 'kennel' ? 0.8 : 0.3)) return this.pick({ kind: 'core', id });
     }
     if (g.world.interiors?.stable && inside(stableRect(stableExt(ensureFacilities(this.profile))))) return this.pick({ kind: 'stable' });
     const kind = g.world.kindAt(p.x, p.z) ?? (g.world.camVolumes ?? []).find((v) => inside(v))?.id;
@@ -546,7 +547,7 @@ export class ConstructionView {
 
   /** Toucher l'étiquette d'un bâtiment (ou le bâtiment) dans la vue construction. */
   tapLabel(kind) {
-    if (['paddock', 'pen', 'hutch', 'kennel'].includes(kind)) return this.pick({ kind: 'core', id: kind });
+    if (['paddock', 'pen', 'hutch', 'kennel'].includes(kind) && corePresent(kind)) return this.pick({ kind: 'core', id: kind });
     if (kind === 'stable' && this.game.world.interiors?.stable) return this.pick({ kind: 'stable' });
     this.ui.toast(t('cv_fixed', { name: t(`bld_${kind}`) }));
     return null;

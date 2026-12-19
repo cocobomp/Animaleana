@@ -1043,6 +1043,9 @@ const HANG_Y = { fer: [0.6, 2.7], licol: [0.9, 2.3], cloche: [0.6, 2.5], nichoir
 
 /** Le temps que la vie des gros plans peut prendre à chaque image (ms) : le reste attend l'image suivante. */
 const BUDGET = 1.5;
+/** Entre deux essais de pose (s) : plus rien à voir ou un tout autre cadrage ; sinon, il reste un objet à voir. */
+const RETRY_EMPTY = 1;
+const RETRY_SOME = 8;
 let clockFn = null;
 const msNow = () => clockFn?.() ?? globalThis.performance?.now?.() ?? Date.now();
 
@@ -2324,7 +2327,11 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
     // beaucoup bougé depuis le dernier essai, toutes les 2 s au plus)
     const hd = headAt && st.live?.('head');
     const stirred = !!hd && box && hd.distanceTo(headAt) > 0.08 * (box.max.y - box.min.y);
-    if (clock - lastTry < 1 || (!big && !dirty && clock < next && !(stirred && clock - lastTry >= 2))) return;
+    // (il reste un objet à voir : rien ne presse ; sinon, au repos, la tête qui va et vient en chassait un à chaque
+    // mouvement, et une place était cherchée chaque seconde)
+    const sinceTry = clock - lastTry;
+    if (sinceTry < (big || !live ? RETRY_EMPTY : RETRY_SOME)) return;
+    if (!big && !dirty && clock < next && !(stirred && sinceTry >= 2)) return;
     if (fresh) placedFor = goal;
     if (big) wait = 2;
     dirty = false;

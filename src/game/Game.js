@@ -5,6 +5,7 @@ import { World } from './World.js';
 import { applyFarmTones, gfx } from './gfx.js';
 import { StillShadows } from './farmShadows.js'; // ombres du décor sur téléphone
 import { drawWithoutNearAnimals } from './nearAnimals.js';
+import { CastBlobs } from './castBlobs.js'; // silhouettes au sol de ce qui bouge, sur téléphone
 import { ImageFinish } from './imageFinish.js'; // occlusion ambiante et halo (qualité haute)
 import { preloadModels, loadModel, MODELS } from './assets.js';
 import { preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
@@ -228,6 +229,7 @@ export class Game {
     this.world.setRenderer(renderer);
     // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)
     this.stillShadows = this.quality === 'low' && setup.msaa ? new StillShadows(renderer, this.world) : null;
+    this.castBlobs = this.stillShadows ? new CastBlobs(this.scene, this.world) : null;
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
     this.rig = new CameraRig(this.camera);
@@ -1574,6 +1576,8 @@ export class Game {
         this.renderer.setPixelRatio(r);
         this.stillShadows?.stop();
         this.stillShadows = null;
+        this.castBlobs?.dispose();
+        this.castBlobs = null;
         // (retenu : aux parties suivantes, l'ancien réglage, 1,25 sans anticrénelage)
         try {
           localStorage.setItem(SLOW_KEY, '1');
@@ -1808,7 +1812,10 @@ export class Game {
 
   /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */
   draw() {
-    if (this.player) this.stillShadows?.update(this.mgmt?.active ? this.mgmt.focus : this.player.position);
+    if (this.player) {
+      this.stillShadows?.update(this.mgmt?.active ? this.mgmt.focus : this.player.position);
+      this.castBlobs?.update(this);
+    }
     drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene());
   }
 

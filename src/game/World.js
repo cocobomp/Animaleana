@@ -171,7 +171,7 @@ const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, 
 // Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
 const SKY_LIGHT = 0.54;
 // Le sol enneigé renvoie la lumière : ciel plus clair partout (par unité de neige).
-const SNOW_BOUNCE = 0.32;
+const SNOW_BOUNCE = 0.42;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
 // contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
 const WINTER_SUN = { gold: 0.45, boost: 0.25 };

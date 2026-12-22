@@ -87,6 +87,6 @@ describe('la neige du décor suit la météo', () => {
     const mat = snowCap(new THREE.MeshStandardMaterial(), { threshold: 0.5 });
     const sh = compile(mat);
     expect(sh.uniforms.gSnowTop).toBe(gfx.snowTop);
-    expect(sh.fragmentShader).toContain('* gSnowTop');
+    expect(sh.fragmentShader).toContain('min(gSnowTop');
   });
 });

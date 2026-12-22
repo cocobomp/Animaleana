@@ -19,4 +19,11 @@ outils), puis :
 - Couleurs : AO multipliée dans la couleur ; pour le sol, la hauteur (Displacement) dans l'alpha (mélange par le
   relief dans `src/game/terrainMaterial.js`).
 - Reliefs du sol rangés par paires (`ground-normal-a` : herbe + chemin, `ground-normal-b` : gravier + neige).
+- Terre, gravier, sable des carrières et écorce : `sols.mjs`, à lancer APRÈS `textures.mjs` (il remplace le chemin et
+  le gravier, et leurs reliefs dans `ground-normal-a` et `ground-normal-b`), à partir de matières
+  [Poly Haven](https://polyhaven.com/textures) (CC0) en 1K-JPG, un dossier par matière (`diff.jpg`, `nor.jpg` OpenGL,
+  `disp.jpg`, `ao.jpg`) : `park_sand`, `sandy_gravel`, `dirt`, `stadium_limestone_gravel_floor`, `bark_brown_01`.
+
+      cp tools/decor/sols.mjs "$GT/" && node "$GT/sols.mjs" <dossier des sources> public/textures
+
 - Si une image change, recopier sa couleur moyenne (linéaire) dans `GROUND_TEX` (`src/game/textureAssets.js`).

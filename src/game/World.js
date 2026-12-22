@@ -12,6 +12,7 @@ import { gfx } from './gfx.js';
 import * as B from './models/buildings.js';
 import { forest, rocks, groundCover, bushes, tintHSL } from './models/nature.js';
 import { mountainRing } from './models/farHills.js';
+import { strawLitter } from './models/strawLitter.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
 import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
@@ -93,6 +94,9 @@ const TREE_CONTACT = 1.7;
 const BUSH_CONTACT = 1.15;
 const ROCK_CONTACT = 1.5;
 const CONTACT_REACH = 120;
+
+// Paille éparpillée devant la porte de l'écurie : rayon (m).
+const STRAW_SPREAD = 3.6;
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -738,8 +742,11 @@ void main() {
       });
     g.add(this.makeTerrain(season, rng));
 
+    const stable = isHome && this.interactables.find((i) => i.kind === 'stable');
+    if (stable) g.add(strawLitter(stable, STRAW_SPREAD, { heightAt: (x, z) => this.heightAt(x, z), isFree: (x, z) => !this.isBuiltOn(x, z) }));
+
     // Montagnes au loin
-    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white };
+    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);

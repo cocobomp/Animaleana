@@ -32,9 +32,22 @@ describe('la carte fine du sol', () => {
     expect(groundSample(fakeWorld(), 30, 30).packed).toBe(0);
   });
 
+  it('les roues creusent deux ornières le long du chemin, plus sombres que son milieu', () => {
+    const w = fakeWorld({ path: 0.8 });
+    // (loin de la boucle de la cour ; moyenne sur la longueur : elles s'effacent par endroits)
+    w.paths = [{ x0: 60, z0: 0, x1: 60, z1: 60 }];
+    const toneAt = (dx) => {
+      let sum = 0;
+      for (let z = 5; z < 55; z++) sum += groundSample(w, 60 + dx, z).tone;
+      return sum;
+    };
+    const tones = [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4].map(toneAt);
+    expect(Math.min(...tones)).toBeLessThan(Math.max(...tones) * 0.8);
+  });
+
   it('la carte couvre les bâtiments et les chemins, et se lit dans le repère du monde', () => {
     const { texture, rect } = buildGroundMask(fakeWorld({ yard: 0.5 }), 'low');
-    expect(texture.image.width).toBe(256);
+    expect(texture.image.width).toBe(320);
     expect(rect.x).toBeLessThanOrEqual(-5.3);
     expect(rect.y).toBeLessThanOrEqual(-19.8);
     // (1 / largeur, 1 / profondeur : le shader passe du monde à la carte)

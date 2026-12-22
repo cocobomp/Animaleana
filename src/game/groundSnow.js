@@ -3,7 +3,7 @@
 // blanc avec l'herbe qui perce ; à 1 tout est couvert. Les passages (cour, chemins, ornières) se dégagent d'abord.
 
 /** Blanc de la neige (linéaire), à peine bleuté : la lumière du ciel fait le reste. */
-export const SNOW_WHITE = 'vec3(0.8, 0.83, 0.88)';
+export const SNOW_WHITE = 'vec3(0.73, 0.76, 0.81)';
 
 /**
  * GLSL : snowField(couverture, détail 14 m, détail 53 m) dit de combien la neige dépasse le sol nu (négatif : pas de

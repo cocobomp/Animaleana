@@ -213,7 +213,7 @@ vec4 vT = texture2D(tGravel, vTUv * ${SCALE.gravel.toFixed(3)});
 gGravelW = clamp((gravelShare - 0.5) * 2.6 + (vT.a - pT.a) * 1.2 + 0.5, 0.0, 1.0);
 float pWide = dot(pW.rgb, LUMA) / ${luma(GROUND_TEX.path.mean)};
 vec3 pathCol = pT.rgb * mix(1.0, pWide, 0.6) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.3) * ${PATH_GAIN.toFixed(2)};
-vec3 gravelCol = vT.rgb * mix(1.0, pWide, 0.3) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.gravel.mean)}, 0.2) * ${GRAVEL_GAIN.toFixed(2)};
+vec3 gravelCol = vT.rgb * mix(1.0, pWide, 0.3) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.gravel.mean)}, 0.32) * ${GRAVEL_GAIN.toFixed(2)};
 vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
 // (teinte de la carte : terre sombre et humide par endroits, poussière claire ailleurs)
 packedCol *= mix(1.0, ${PACKED_TONE[0].toFixed(2)} + mk.a * ${(PACKED_TONE[1] - PACKED_TONE[0]).toFixed(2)}, inMask);
@@ -266,7 +266,7 @@ if (max(cover, wSnow) > 0.02) {
   float field = snowField(cover, dB, dC) - trod + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
   gSnowW = max(smoothstep(-0.06, 0.14, field), wSnow);
   // Givre et neige poudreuse : la pointe des brins et les creux du gravier, entre les plaques.
-  float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.35, gPacked);
+  float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.15, gPacked);
   // Au bord d'une plaque, le sol boit la neige qui fond : plus sombre.
   float melt = smoothstep(-0.4, -0.02, field) * (1.0 - wSnow);
   // (terre froide et humide : moins rousse que l'été)

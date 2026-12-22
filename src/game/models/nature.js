@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfx } from '../gfx.js';
+import { SNOW_WHITE } from '../groundSnow.js';
 import { noise3 } from './shapes.js';
 import { barkTexture, leafTexture, grassTuftTexture, flowerTexture } from '../textures.js';
 import { mulberry32 } from '../../sim/rng.js';
@@ -502,7 +503,7 @@ transformed.y *= 1.0 - gSnow * gSnow * ${SNOW_SQUASH.toFixed(2)};
 uniform float gSnow;
 varying float vTip;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.83, 0.88), gSnow * mix(gSnow, 1.0, vTip) * ${SNOW_TINT.toFixed(2)});`);
+diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE}, gSnow * mix(gSnow, 1.0, vTip) * ${SNOW_TINT.toFixed(2)});`);
   };
 }
 

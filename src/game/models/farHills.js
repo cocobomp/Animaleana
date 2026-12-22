@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
+import { SNOW_WHITE } from '../groundSnow.js';
 import { farTreeTexture } from './farTreeTextures.js';
 import { keepCrownAtDistance } from './foliageAlpha.js';
 import { noise3 } from './shapes.js';
@@ -31,6 +32,8 @@ const TREES = { high: 5200, low: 2300 };
 const TREES_REACH = { high: 180, low: 110 };
 const TREE_SIZE = [8, 14];
 const TREE_TRIES = 14;
+// En montagne, plus d'arbres au-dessus de cette hauteur (m).
+const TREE_LINE = 62;
 // Part des sapins dans un bois.
 const FIR_SHARE = 0.45;
 const FIR = 0x5f7a5a;
@@ -39,6 +42,9 @@ const LEAFY = { spring: 0x8fb257, summer: 0x618a3f, autumn: 0xd08a44, winter: 0x
 const UNDERWOOD = { spring: 0x40552c, summer: 0x2f4524, autumn: 0x57401f, winter: 0x4f463e };
 // Couleur des prés (sRGB) selon la saison ; la montagne garde les siens.
 const MEADOW = { winter: 0x85845a, other: 0x5c7a48, mountain: 0x56703e, mountainWinter: 0x6e6c42 };
+
+// Part de la couleur du pré du lieu dans celle des collines.
+const LOCAL_MEADOW = 0.6;
 
 /** Bois (0 à 1) en (x, z) : grandes masses, plus denses en hauteur (h : 0 au pied, 1 au sommet). */
 function woodAt(x, z, h, seed) {
@@ -105,15 +111,21 @@ float hillNoise(vec2 p) {
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hillHash(i), hillHash(i + vec2(1.0, 0.0)), f.x), mix(hillHash(i + vec2(0.0, 1.0)), hillHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float hillVolume(vec3 p) {
+  float layer = floor(p.y);
+  float t = fract(p.y);
+  return mix(hillNoise(p.xz + layer * 17.3), hillNoise(p.xz + (layer + 1.0) * 17.3), t * t * (3.0 - 2.0 * t));
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec2 p = vHill.xz;
   vec4 land = texture2D(tLand, p / ${(reach * 2).toFixed(1)} + 0.5);
-  // (sur une pente raide, le motif suit aussi la hauteur : pas de traînées)
-  vec2 lay = p + vHill.y * vec2(0.9, -0.7);
-  float crowns = hillNoise(lay * 0.3) * 0.6 + hillNoise(lay * 0.8 + 3.0) * 0.4;
+  // (un bruit de volume : pas de traînées sur les pentes raides)
+  float crowns = hillVolume(vHill * 0.32) * 0.6 + hillVolume(vHill * 0.85 + 3.0) * 0.4;
   float wood = smoothstep(0.4, 0.6, land.r + (crowns - 0.5) * 0.35);
+  ${fields ? '' : `// (montagne : la forêt s'arrête à la roche, clairsemée)
+  wood *= 0.75 * (1.0 - smoothstep(${(TREE_LINE * 0.6).toFixed(1)}, ${TREE_LINE.toFixed(1)}, vHill.y));`}
   vec3 col = diffuseColor.rgb;
   ${fields ? `// (prés gras, prés secs, labours bruns)
   col *= mix(vec3(0.72, 0.9, 0.62), vec3(1.45, 1.3, 0.92), smoothstep(0.1, 0.75, land.g));
@@ -122,8 +134,8 @@ float hillNoise(vec2 p) {
   vec3 trees = uWood * (0.5 + 0.9 * crowns);
   ${snowy ? `// (les champs blancs, l'herbe qui perce encore ; les bois à peine poudrés)
   float lies = smoothstep(-0.08, 0.2, gSnowTop * 1.5 - 0.42 + (hillNoise(p * 0.05) - 0.5) * 0.9 + (land.g - 0.5) * 0.3) * step(0.01, gSnowTop);
-  col = mix(col, vec3(0.8, 0.83, 0.88) * (0.88 + 0.12 * land.g), lies * 0.94);
-  trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * 0.32 * crowns);` : ''}
+  col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94);
+  trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * ${fields ? '0.32' : '0.8'} * crowns);` : ''}
   diffuseColor.rgb = mix(col, trees, wood);
 }`);
   };
@@ -157,8 +169,10 @@ function farWoods({ r0, seed, heightAt, relief, fields, season, snowy, quality }
       const z = Math.sin(a) * r;
       const isHedge = fields && fieldAt(x, z, seed).hedge > 0.5;
       if (!isHedge && woodAt(x, z, relief(x, z), seed) < 0.5) continue;
+      const y = heightAt(x, z);
+      if (!fields && y > TREE_LINE) continue;
       const size = TREE_SIZE[0] + rng() * (TREE_SIZE[1] - TREE_SIZE[0]);
-      lists[!isHedge && rng() < FIR_SHARE ? 1 : 0].push({ x, z, y: heightAt(x, z), s: isHedge ? size * 0.6 : size, r: rng() * 6.283, t: rng() });
+      lists[!isHedge && rng() < FIR_SHARE ? 1 : 0].push({ x, z, y, s: isHedge ? size * 0.6 : size, r: rng() * 6.283, t: rng() });
       break;
     }
   }
@@ -227,7 +241,7 @@ function reliefOf(isMountain, seed) {
 /**
  * L'anneau des lointains, de rayon radius (m). isMountain : crêtes rocheuses enneigées en haut ; sinon collines et
  * bocage. rockColor : la roche. look : { snowable (la neige peut y tenir), snow (enneigé d'office), season, winter
- * (hiver sans neige d'office : prés jaunis) }.
+ * (hiver sans neige d'office : prés jaunis), meadow (couleur du pré du lieu, sRGB) }.
  */
 export function mountainRing(radius, isMountain, rockColor, rng, look = {}) {
   const quality = gfx.quality === 'high' ? 'high' : 'low';
@@ -247,6 +261,8 @@ export function mountainRing(radius, isMountain, rockColor, rng, look = {}) {
   let meadow = isMountain ? MEADOW.mountain : MEADOW.other;
   if (look.winter) meadow = isMountain ? MEADOW.mountainWinter : MEADOW.winter;
   const grass = new THREE.Color(meadow);
+  // (en campagne, les prés du lieu : dorés en Andalousie, rouges dans l'outback)
+  if (!isMountain && !look.winter && look.meadow) grass.lerp(new THREE.Color(look.meadow), LOCAL_MEADOW);
   const snow = new THREE.Color(0xf4f7fa);
   const c = new THREE.Color();
   const pos = [];

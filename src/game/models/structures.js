@@ -309,7 +309,7 @@ function arenaModel(def, label, ground) {
   const { w, d } = def;
   fenceRect(g, w, d, def.gate, ground, 'white');
   // (sable au ras du terrain, maille fine et décalage de profondeur, comme le paddock : buildings.js)
-  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xcbb28b));
+  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xcbb28b, { w: w - 0.3, d: d - 0.3, raked: 0.6 }));
   sand.receiveShadow = true;
   g.add(sand);
   const red = mat(0xc8463c, 0.6);

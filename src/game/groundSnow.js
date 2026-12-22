@@ -1,0 +1,16 @@
+// ❄️ La neige au sol, la même règle pour tout ce qui la porte (terrain, sable des carrières, brins d'herbe) : des
+// plaques aux bords nets qui s'étendent avec gfx.snow. À 0,3 il ne reste que de vieilles plaques ; vers 0,55 le pré est
+// blanc avec l'herbe qui perce ; à 1 tout est couvert. Les passages (cour, chemins, ornières) se dégagent d'abord.
+
+/** Blanc de la neige (linéaire), à peine bleuté : la lumière du ciel fait le reste. */
+export const SNOW_WHITE = 'vec3(0.8, 0.83, 0.88)';
+
+/**
+ * GLSL : snowField(couverture, détail 14 m, détail 53 m) dit de combien la neige dépasse le sol nu (négatif : pas de
+ * neige). Les deux lectures de terrainDetail sont celles du terrain (snowDetailUv).
+ */
+export const SNOW_FIELD = `
+vec2 snowDetailUv(vec2 p) { return vec2(p.x * 0.866 - p.y * 0.5, p.x * 0.5 + p.y * 0.866) * 0.071 + 0.37; }
+float snowField(float cover, vec4 mid, vec4 wide) {
+  return cover * 1.55 - 0.74 + (mid.r - 0.5) * 1.25 + (wide.g - 0.5) * 0.8;
+}`;

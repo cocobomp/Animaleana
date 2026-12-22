@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal, waterNormalTexture } from '../textures.js';
 import { gfx } from '../gfx.js';
 import { MeshBatch } from './shapes.js';
+import { arenaSandMaterial } from './arenaSand.js';
 import { facadeMaterial } from './facade.js';
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -378,9 +379,9 @@ export const SAND_OFFSET = { polygonOffset: true, polygonOffsetFactor: -1, polyg
  * tout le monde marche (world.heightAt) — posé 3 à 5 cm plus haut, il cachait l'ombre de contact des chevaux, et
  * sabots et pieds s'y enfonçaient. Maille fine (1,25 m) : il suit le relief de près.
  */
-/** Sable des carrières : la photo du chemin (facade.js), sinon une couleur unie ; décalé en profondeur (SAND_OFFSET). */
-export function sandMaterial(color) {
-  return facadeMaterial('sand', color, { roughness: 1, relief: 0.35, ...SAND_OFFSET }) ?? mat(color, 1, SAND_OFFSET);
+/** Sable d'une carrière de w × d m (arenaSand.js ; raked : part ratissée), sinon une couleur unie ; décalé en profondeur (SAND_OFFSET). */
+export function sandMaterial(color, { w, d, raked }) {
+  return arenaSandMaterial(color, { w, d, raked, ...SAND_OFFSET }) ?? mat(color, 1, SAND_OFFSET);
 }
 
 export function sandGeometry(w, d, ground = () => 0) {
@@ -426,7 +427,7 @@ export function paddock(w, d, ground = () => 0) {
     }
   }
   // Sable de carrière, piétiné (il épouse le terrain : voir sandGeometry).
-  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xab9a7e));
+  const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xb7a283, { w: w - 0.3, d: d - 0.3, raked: 0.35 }));
   sand.receiveShadow = true;
   g.add(sand);
   // Obstacle de saut (chandeliers et barres rayées), à côté du chemin de l'ouverture.

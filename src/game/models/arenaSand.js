@@ -16,7 +16,7 @@ const TILE_WIDE = 6.7;
 // La piste des chevaux longe la barrière : distance (m) de son milieu, demi-largeur.
 const TRACK = { at: 1.5, half: 1.0 };
 // Écart entre deux dents de la herse (m).
-const RAKE_STEP = 0.16;
+const RAKE_STEP = 0.13;
 
 const f = (v) => v.toFixed(4);
 
@@ -71,8 +71,8 @@ ${SNOW_FIELD}`)
   float seen = 1.0 - smoothstep(5.0, 15.0, far);
   float depth = mix(1.0, 0.4, calm) * (1.0 + track * 0.25);
   float l = mix(1.0, s.r / ${f(mean)}, clamp(depth, 0.0, 1.2));
-  l *= 1.0 + tooth * 0.09 * calm * seen;
-  slope = slope * depth + vec2(0.0, cos((vAt.y + (mid.r - 0.5) * 0.5) * ${f((Math.PI * 2) / RAKE_STEP)}) * 0.22 * calm * seen);
+  l *= 1.0 + tooth * 0.045 * calm * seen;
+  slope = slope * depth + vec2(0.0, cos((vAt.y + (mid.r - 0.5) * 0.5) * ${f((Math.PI * 2) / RAKE_STEP)}) * 0.12 * calm * seen);
   // Teinte : sable sec et clair, plus brun là où il est remué ; taches larges.
   float tone = 1.0 + (wide.g - 0.5) * 0.5 + (mid.r - 0.5) * 0.35;
   vec3 col = diffuseColor.rgb * l * tone;
@@ -100,7 +100,7 @@ roughnessFactor = mix(roughnessFactor, 0.08, aPool * (1.0 - aSnow));`)
   float near = 1.0 - smoothstep(10.0, 45.0, length(vViewPosition));
   vec3 t = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
   vec3 b = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-  normal = normalize(normal + (t * aSlope.x + b * aSlope.y) * 1.15 * near);
+  normal = normalize(normal + (t * aSlope.x + b * aSlope.y) * 0.9 * near);
 }`);
 }
 

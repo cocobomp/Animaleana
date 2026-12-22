@@ -481,9 +481,10 @@ export function bushes(spots, color = 0x4f8a34, snowy = false) {
   return g;
 }
 
-// ❄️ Sous la neige (gfx.snow, src/game/seasonGround.js), les touffes d'herbe se tassent et blanchissent.
-const SNOW_SQUASH = 0.8;
-const SNOW_TINT = 0.75;
+// ❄️ Sous la neige (gfx.snow, src/game/seasonGround.js), les touffes d'herbe se tassent et leurs pointes blanchissent :
+// le pied garde sa couleur de paille, il perce la neige.
+const SNOW_SQUASH = 0.6;
+const SNOW_TINT = 0.85;
 export function snowOnGrass(mat) {
   const before = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, renderer) => {
@@ -491,14 +492,17 @@ export function snowOnGrass(mat) {
     sh.uniforms.gSnow = gfx.snow;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-uniform float gSnow;`)
-      .replace('#include <project_vertex>', `transformed.y *= 1.0 - gSnow * ${SNOW_SQUASH.toFixed(2)};
+uniform float gSnow;
+varying float vTip;`)
+      .replace('#include <project_vertex>', `vTip = smoothstep(0.08, 0.32, position.y);
+transformed.y *= 1.0 - gSnow * gSnow * ${SNOW_SQUASH.toFixed(2)};
 #include <project_vertex>`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float gSnow;`)
+uniform float gSnow;
+varying float vTip;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.97), gSnow * ${SNOW_TINT.toFixed(2)});`);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.83, 0.88), gSnow * mix(gSnow, 1.0, vTip) * ${SNOW_TINT.toFixed(2)});`);
   };
 }
 
@@ -678,7 +682,8 @@ float hillNoise(vec2 p) {
   float plot = hillHash(floor(cell));
   col *= mix(vec3(0.82, 0.95, 0.74), vec3(1.5, 1.32, 0.86), smoothstep(0.35, 1.0, plot));
   vec2 rim = min(fract(cell), 1.0 - fract(cell)) * vec2(46.0, 31.0);
-  wood = max(wood, (1.0 - smoothstep(1.2, 3.2, min(rim.x, rim.y))) * 0.8);` : ''}
+  float hedge = 1.0 - smoothstep(0.7, 2.0, min(rim.x, rim.y) + (hillNoise(p * 0.35) - 0.4) * 3.0);
+  wood = max(wood, hedge * 0.85 * step(0.25, hillHash(floor(cell) + 3.0)));` : ''}
   float crowns = hillNoise(p * 0.42) * 0.6 + hillNoise(p * 0.9 + 3.0) * 0.4;
   vec3 trees = diffuseColor.rgb * vec3(0.5, 0.56, 0.46) * (0.55 + 0.9 * crowns);
   col = mix(col, trees, wood);

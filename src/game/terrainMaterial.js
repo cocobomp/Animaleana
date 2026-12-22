@@ -266,12 +266,14 @@ if (max(cover, wSnow) > 0.02) {
   float field = snowField(cover, dB, dC) - trod + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
   gSnowW = max(smoothstep(-0.06, 0.14, field), wSnow);
   // Givre et neige poudreuse : la pointe des brins et les creux du gravier, entre les plaques.
-  float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.6, 0.25, hPacked) * 0.6, gPacked);
+  float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.35, gPacked);
   // Au bord d'une plaque, le sol boit la neige qui fond : plus sombre.
   float melt = smoothstep(-0.4, -0.02, field) * (1.0 - wSnow);
   col *= mix(1.0, 0.7, melt);
-  col = mix(col, vec3(0.62, 0.66, 0.72), frost * (1.0 - melt * 0.5));
-  vec3 snowCol = ${SNOW_WHITE} * mix(1.0, sLum, 0.8) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
+  col = mix(col, vec3(0.64, 0.66, 0.68), frost * (1.0 - melt * 0.5));
+  // (la nappe ondule : bosses claires, creux bleutés)
+  float drift = clamp(0.5 + (dA.r - 0.5) * 0.9 + (dA.g - 0.5) * 0.6 + (dB.b - 0.5) * 1.2, 0.0, 1.0);
+  vec3 snowCol = ${SNOW_WHITE} * mix(vec3(0.74, 0.8, 0.9), vec3(1.0), drift) * mix(1.0, sLum, 1.1) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
   // (neige tassée des chemins : un peu de terre dedans)
   snowCol = mix(snowCol, snowCol * vec3(0.86, 0.82, 0.76), gPacked * smoothstep(0.45, 0.7, hPacked) * 0.8);
   col = mix(col, snowCol, gSnowW);

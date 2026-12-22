@@ -35,7 +35,7 @@ const TRANSLUCENCY = 0.16;
 const LEAF_LIGHT = new THREE.Color(1.45, 1.4, 1.3);
 const SNOW_LEAF = 0.35;
 // (le sapin enneigé laisse voir son vert sous la neige)
-const SNOW_ON_FIR = { threshold: 0.62, amount: 0.8 };
+const SNOW_ON_FIR = { threshold: 0.55, amount: 0.85, grain: 2.4 };
 
 const cache = new Map();
 
@@ -213,7 +213,7 @@ function foliageMaterial(kind, { wind, height, capped }) {
   addWind(m, gfx.quality === 'high' ? wind : 0, height, `leafy-${kind}-${height}`, true);
   keepCrownAtDistance(m);
   if (kind !== 'fir') letSunThrough(m);
-  if (capped) snowCap(m, kind === 'fir' ? SNOW_ON_FIR : { threshold: SNOW_LEAF });
+  if (capped) snowCap(m, kind === 'fir' ? SNOW_ON_FIR : { threshold: SNOW_LEAF, grain: 3 });
   return m;
 }
 

@@ -9,7 +9,9 @@ import { mulberry32 } from '../../sim/rng.js';
 import { addWind, snowOnGrass, tintHSL } from './nature.js';
 
 // Brins par touffe et distances (m) où l'herbe s'efface, selon la qualité.
+// (téléphone : moins de brins, plus larges, pour la même surface d'herbe à l'écran)
 const BLADES = { high: 14, low: 8 };
+const BLADE_WIDTH = { high: 1.15, low: 1.9 };
 const FADE = { high: [34, 62], low: [24, 44] };
 // Côté (m) des carrés du pré.
 const CELL = 16;
@@ -22,7 +24,7 @@ const STRAW = 0xb4a46a;
  * Une touffe : brins fins de 3 triangles (pied, milieu courbé, pointe), normales vers le ciel. Des brins de toutes
  * tailles, penchés en tous sens (quelques-uns couchés) : une touffe d'herbe, pas un éventail de feuilles d'aloès.
  */
-function tuftGeometry(count, seed) {
+function tuftGeometry(count, seed, wide) {
   const rng = mulberry32(seed);
   const pos = [];
   const col = [];
@@ -31,7 +33,7 @@ function tuftGeometry(count, seed) {
     const a = (b / count) * Math.PI * 2 + rng() * 1.4;
     const tall = rng();
     const h = 0.1 + tall * tall * 0.3;
-    const w = 0.005 + rng() * 0.005;
+    const w = (0.005 + rng() * 0.005) * wide;
     const lean = 0.05 + rng() * 0.16 + (rng() < 0.18 ? 0.14 : 0);
     const dx = Math.cos(a);
     const dz = Math.sin(a);
@@ -75,7 +77,7 @@ export function grassField(spots, color, { dry: dryShare = 0.15 } = {}) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
   addWind(mat, 0.05, 0.4, 'blades', true, { fade: FADE[q] });
   snowOnGrass(mat); // ❄️ (tassée et blanchie sous la neige qui tombe : gfx.snow)
-  const geo = tuftGeometry(BLADES[q], 17);
+  const geo = tuftGeometry(BLADES[q], 17, BLADE_WIDTH[q]);
   const cells = new Map();
   for (const p of spots) {
     const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`;

@@ -2,23 +2,25 @@
 // une carte d'ombre refaite seulement quand il le faut (le joueur s'est éloigné, le soleil a tourné, le décor a changé).
 // Entre-temps elles ne coûtent qu'une lecture de texture : presque aucun appel de dessin en plus. Les animaux et les
 // personnages, qui bougent sans cesse, gardent leur tache douce au sol (petReal.js, avatarShadow.js).
-// Lissage : quatre lectures pondérées (l'ombre sans filtre de three.js est en escalier), et un fondu au bord de la carte.
+// Lissage : neuf lectures pondérées (l'ombre sans filtre de three.js est en escalier), et un fondu au bord de la carte.
 
 import * as THREE from 'three';
 
 const REFRESH = { move: 7, turn: Math.cos(THREE.MathUtils.degToRad(1.5)), minMs: 700, maxMs: 20000 };
-const BIAS = { bias: -0.0008, normalBias: 0.09 }; // (mailles de la carte deux fois plus grosses qu'en qualité haute)
+const MAP_SIZE = 2048; // (fine : elle n'est dessinée qu'une fois de temps en temps)
+const BIAS = { bias: -0.0005, normalBias: 0.06 };
 const EDGE_FADE = 0.06; // (part de la carte)
 
 const HARD = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );';
-const SMOOTH = `vec2 hsTexel = vec2( 1.0 ) / shadowMapSize;
-      vec2 hsUv = shadowCoord.xy - 0.5 * hsTexel;
-      vec2 hsF = fract( hsUv * shadowMapSize );
-      hsUv = ( floor( hsUv * shadowMapSize ) + 0.5 ) * hsTexel;
-      shadow = mix(
-        mix( texture2DCompare( shadowMap, hsUv, shadowCoord.z ), texture2DCompare( shadowMap, hsUv + vec2( hsTexel.x, 0.0 ), shadowCoord.z ), hsF.x ),
-        mix( texture2DCompare( shadowMap, hsUv + vec2( 0.0, hsTexel.y ), shadowCoord.z ), texture2DCompare( shadowMap, hsUv + hsTexel, shadowCoord.z ), hsF.x ),
-        hsF.y );
+const SMOOTH = `vec2 hsAt = shadowCoord.xy * shadowMapSize - 0.5;
+      vec2 hsBase = floor( hsAt + 0.5 );
+      vec2 hsF = hsAt - hsBase + 0.5;
+      vec3 hsX = vec3( 1.0 - hsF.x, 1.0, hsF.x ) * 0.5;
+      vec3 hsY = vec3( 1.0 - hsF.y, 1.0, hsF.y ) * 0.5;
+      shadow = 0.0;
+      for ( int hsI = 0; hsI < 3; hsI ++ ) for ( int hsJ = 0; hsJ < 3; hsJ ++ ) {
+        shadow += hsX[ hsI ] * hsY[ hsJ ] * texture2DCompare( shadowMap, ( hsBase + vec2( float( hsI ), float( hsJ ) ) - 0.5 ) / shadowMapSize, shadowCoord.z );
+      }
       vec2 hsEdge = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
       shadow = mix( 1.0, shadow, smoothstep( 0.0, ${EDGE_FADE.toFixed(2)}, min( hsEdge.x, hsEdge.y ) ) );`;
 
@@ -44,6 +46,7 @@ export class StillShadows {
     map.autoUpdate = false;
     world.sun.castShadow = true;
     Object.assign(world.sun.shadow, BIAS);
+    world.sun.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
     // (le rendu des ombres cache un instant tout ce qui bouge : sa silhouette resterait figée au sol)
     const draw = map.render;
     map.render = (lights, scene, camera) => {

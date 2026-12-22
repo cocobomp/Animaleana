@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { World } from './World.js';
 import { applyFarmTones, gfx } from './gfx.js';
 import { StillShadows } from './farmShadows.js'; // ombres du décor sur téléphone
+import { drawWithoutNearAnimals } from './nearAnimals.js';
 import { ImageFinish } from './imageFinish.js'; // occlusion ambiante et halo (qualité haute)
 import { preloadModels, loadModel, MODELS } from './assets.js';
 import { preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
@@ -1557,7 +1558,7 @@ export class Game {
       this.idleAcc = (this.idleAcc ?? IDLE_FRAME_S) + dt;
       if (this.idleAcc < IDLE_FRAME_S) return;
       this.idleAcc = 0;
-      this.draw();
+      this.renderer.render(this.scene, this.camera);
       return;
     }
     // ⏳ La ferme se prépare (warmUp) : ni temps de jeu ni image, le voile « La ferme se prépare… » est devant.
@@ -1808,6 +1809,10 @@ export class Game {
   /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */
   draw() {
     if (this.player) this.stillShadows?.update(this.mgmt?.active ? this.mgmt.focus : this.player.position);
+    drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene());
+  }
+
+  drawScene() {
     if (this.finish) {
       try {
         this.finish.render(this.scene, this.camera, this.dayLight ?? 1);

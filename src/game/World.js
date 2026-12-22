@@ -10,6 +10,8 @@ import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import { paintSky } from './skyShader.js';
+import { groundFacades } from './models/facade.js';
+import { glassLight } from './models/windowGlass.js';
 import * as B from './models/buildings.js';
 import { forest, rocks, groundCover, bushes, mountainRing, tintHSL } from './models/nature.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
@@ -172,7 +174,7 @@ const SKY_LIGHT = 0.54;
 const SNOW_BOUNCE = 0.32;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
 // contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
-const WINTER_SUN = { gold: 0.5, boost: 0.5 };
+const WINTER_SUN = { gold: 0.45, boost: 0.25 };
 // Force du soleil (avec l'éclairage par le ciel, et sans).
 const SUN_POWER = { env: 4.1, plain: 3.1 };
 
@@ -749,6 +751,7 @@ void main() {
     this.windowGlow = this.makeWindowGlow(g);
     if (this.windowGlow) g.add(this.windowGlow);
     wiltPlants(g, season); // (fleurs des pots et des jardinières fanées l'hiver, avant la neige)
+    groundFacades(g);
     this.dressForSeason(g);
     this.scene.add(g);
     this.snowy = snowy;
@@ -1131,6 +1134,10 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, day);
     u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
 
+    glassLight.top.value.copy(u.skyTop.value).multiplyScalar(day * 0.9);
+    glassLight.low.value.copy(fogColor).lerp(u.skyLow.value, day * 0.7).multiplyScalar(0.35 + 0.5 * day);
+    glassLight.ground.value.copy(groundCol).lerp(PAL.cloudLit, gfx.snow.value * 0.6).multiplyScalar(0.06 + 0.3 * day);
+    glassLight.day.value = day;
     for (const m of B.windowMaterials) m.emissiveIntensity = night * 1.9;
     if (this.windowGlow) {
       this.windowGlow.visible = night > 0.03;

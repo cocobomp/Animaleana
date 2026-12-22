@@ -10,6 +10,7 @@ import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, 
 import { gfx } from '../gfx.js';
 import { MeshBatch } from './shapes.js';
 import { facadeMaterial } from './facade.js';
+import { windowGlass } from './windowGlass.js';
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -60,11 +61,11 @@ function box(w, h, d, tile = 2) {
   return g;
 }
 
-/** Géométrie d'un toit à deux pans (faîte le long de x), épaisseur 0,12 m. */
+/** Géométrie d'un toit à deux pans (faîte le long de x), épaisseur 0,18 m. */
 function gableRoofGeo(w, d, h, overhang = 0.5) {
   const shape = new THREE.Shape();
-  shape.moveTo(-d / 2 - overhang, -0.12);
-  shape.lineTo(d / 2 + overhang, -0.12);
+  shape.moveTo(-d / 2 - overhang, -0.18);
+  shape.lineTo(d / 2 + overhang, -0.18);
   shape.lineTo(d / 2 + overhang, 0);
   shape.lineTo(0, h);
   shape.lineTo(-d / 2 - overhang, 0);
@@ -103,8 +104,7 @@ function tube(b, material, a, c, r, seg = 8) {
 export const windowMaterials = [];
 
 function windowMat() {
-  // Vitre : un peu métallique et très lisse, elle reflète le ciel (éclairage par l'environnement).
-  const m = mat(0x2f3d48, 0.08, { emissive: 0xffc66b, emissiveIntensity: 0, metalness: 0.8, envMapIntensity: 1.0 });
+  const m = windowGlass();
   windowMaterials.push(m);
   return m;
 }

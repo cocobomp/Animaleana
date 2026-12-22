@@ -1,11 +1,12 @@
 // Sols de la cour et du sable de la ferme, à partir de matières Poly Haven (CC0) en 1K-JPG :
 //   node sols.mjs <dossier des sources> <public/textures>
-// Un sous-dossier par matière (park_sand/, sandy_gravel/, dirt/, stadium_limestone_gravel_floor/), avec
+// Un sous-dossier par matière (park_sand/, sandy_gravel/, dirt/, stadium_limestone_gravel_floor/, bark_brown_01/), avec
 // diff.jpg, nor.jpg (OpenGL), disp.jpg et ao.jpg. Voir LISEZMOI.md.
 // - Sable de carrière : le relief piétiné de Park Sand, où l'on imprime des sabots (fers en U, bourrelet autour),
 //   et le grain de Sandy Gravel. Couleur = clarté seule (la teinte vient du jeu), creux déjà assombris : le relief se
 //   lit aussi en qualité basse. Alpha = hauteur.
 // - Cour : terre battue (Dirt) et gravier fin (Stadium Limestone Gravel Floor), couleur × AO, alpha = hauteur.
+// - Écorce des arbres (Bark Brown 01) : clarté et relief dans une même image.
 // - Reliefs par paires (RG et BA) : ground-normal-a garde l'herbe et ground-normal-b la neige des images en place.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -198,7 +199,25 @@ async function swapNormal(name, id, isFirst, size = 512) {
   console.log(name, id);
 }
 
+/** Écorce : clarté sans ses grandes taches (R, moyenne 0,5) et pentes de son relief (G, B), dans une seule image. */
+async function bark(id, name, size = 512) {
+  const n = size * size;
+  const luma = Float32Array.from(await load(id, 'diff', size, 1), (v) => v / 255);
+  const ao = await load(id, 'ao', size, 1);
+  const nor = await load(id, 'nor', size, 3);
+  const wide = blur(luma, size, 40);
+  const buf = Buffer.alloc(n * 3);
+  for (let i = 0; i < n; i++) {
+    buf[i * 3] = Math.round(clamp((luma[i] / wide[i]) * 0.5 * (0.4 + 0.6 * (ao[i] / 255)) * 1.12, 0, 1) * 255);
+    buf[i * 3 + 1] = nor[i * 3];
+    buf[i * 3 + 2] = nor[i * 3 + 1];
+  }
+  await sharp(buf, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 80, effort: 6, smartSubsample: true }).toFile(path.join(out, `${name}.webp`));
+  console.log(name);
+}
+
 await arenaSand();
+await bark('bark_brown_01', 'bark-lnr');
 await ground('dirt', 'ground-path', { contrast: 1.25 });
 await ground('stadium_limestone_gravel_floor', 'ground-gravel', { contrast: 1.35 });
 await swapNormal('ground-normal-a', 'dirt', false);

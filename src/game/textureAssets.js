@@ -39,6 +39,9 @@ export const BUILDING_TEX = {
 /** Sable piétiné des carrières (tools/decor/sols.mjs) : clarté (alpha = hauteur), relief et clarté moyenne (linéaire). */
 export const ARENA_TEX = { color: 'sand-arena.webp', normal: 'sand-arena-n.webp', mean: 0.3061 };
 
+/** Écorce des arbres (tools/decor/sols.mjs) : R clarté (moyenne 0,5), G et B pentes du relief. */
+export const BARK_TEX = 'bark-lnr.webp';
+
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;
 const loaded = new Map(); // fichier -> texture prête (ou null : indisponible)
 const pending = new Map(); // fichier -> Promise
@@ -92,7 +95,7 @@ export function preloadWorldTextures() {
     loadTexture(d.color, { srgb: true }),
     d.normal ? loadTexture(d.normal) : null,
   ]);
-  const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal)];
+  const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
   return Promise.all([...ground, ...walls, ...arena]);
 }
 

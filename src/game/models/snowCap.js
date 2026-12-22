@@ -11,9 +11,9 @@ const SNOW_RGB = [0.8, 0.83, 0.88]; // (linéaire : un blanc un peu bleuté, qui
 /**
  * Blanchit le dessus de material. opts : threshold (0 à 1 : à partir de quelle pente la neige tient ; 0 = partout
  * sauf les faces verticales), amount (0 à 1) grain (trouées par mètre) et wear (0 à 1 : facilité
- * à se trouer).
+ * à se trouer) et most (couche au plus : en dessous de 1, il reste toujours des trouées).
  */
-export function snowCap(material, { threshold = 0.45, amount = 1, grain = 0.7, wear = 0.88 } = {}) {
+export function snowCap(material, { threshold = 0.45, amount = 1, grain = 0.7, wear = 0.88, most = 1 } = {}) {
   const before = material.onBeforeCompile;
   const beforeKey = material.customProgramCacheKey;
   material.onBeforeCompile = (sh, renderer) => {
@@ -42,12 +42,12 @@ float capNoise(vec3 p) {
     vec3 hP = wP * vec3(${grain.toFixed(2)}, ${(grain * 0.5).toFixed(2)}, ${grain.toFixed(2)});
     float hole = capNoise(hP) * 0.5 + capNoise(hP * 3.7) * 0.3 + capNoise(hP * 11.0) * 0.2;
     float lies = smoothstep(${threshold.toFixed(3)}, ${Math.min(1, threshold + 0.25).toFixed(3)}, wN.y);
-    float snowK = smoothstep(-0.035, 0.035, gSnowTop * 1.05 - hole * ${wear.toFixed(2)}) * lies * ${amount.toFixed(3)};
+    float snowK = smoothstep(-0.035, 0.035, min(gSnowTop, ${most.toFixed(2)}) * 1.05 - hole * ${wear.toFixed(2)}) * lies * ${amount.toFixed(3)};
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SNOW_RGB.join(', ')}) * (0.88 + 0.16 * hole), snowK);
   }
 }`);
   };
-  material.customProgramCacheKey = () => `${beforeKey.call(material)}-snow${threshold}-${amount}-${grain}-${wear}`;
+  material.customProgramCacheKey = () => `${beforeKey.call(material)}-snow${threshold}-${amount}-${grain}-${wear}-${most}`;
   return material;
 }
 

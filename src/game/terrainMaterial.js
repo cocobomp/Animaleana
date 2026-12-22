@@ -275,7 +275,7 @@ if (max(cover, wSnow) > 0.02) {
   col = mix(col, vec3(0.64, 0.66, 0.68), frost * (1.0 - melt * 0.5));
   // (la nappe ondule : bosses claires, creux bleutés)
   float drift = clamp(0.5 + (dA.r - 0.5) * 0.9 + (dA.g - 0.5) * 0.6 + (dB.b - 0.5) * 1.2, 0.0, 1.0);
-  vec3 snowCol = ${SNOW_WHITE} * mix(vec3(0.74, 0.8, 0.9), vec3(1.0), drift) * mix(1.0, sLum, 1.1) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
+  vec3 snowCol = ${SNOW_WHITE} * mix(vec3(0.8, 0.84, 0.91), vec3(1.0), drift) * mix(1.0, sLum, 1.1) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
   // (neige tassée des chemins : un peu de terre dedans)
   snowCol = mix(snowCol, snowCol * vec3(0.86, 0.82, 0.76), gPacked * smoothstep(0.45, 0.7, hPacked) * 0.8);
   col = mix(col, snowCol, gSnowW);

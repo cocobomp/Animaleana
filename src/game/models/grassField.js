@@ -11,7 +11,7 @@ import { addWind, snowOnGrass, tintHSL } from './nature.js';
 // Brins par touffe et distances (m) où l'herbe s'efface, selon la qualité.
 // (téléphone : moins de brins, plus larges, pour la même surface d'herbe à l'écran)
 const BLADES = { high: 14, low: 8 };
-const BLADE_WIDTH = { high: 1.15, low: 1.9 };
+const BLADE_WIDTH = { high: 1.15, low: 1.6 };
 const FADE = { high: [34, 62], low: [24, 44] };
 // Côté (m) des carrés du pré.
 const CELL = 16;

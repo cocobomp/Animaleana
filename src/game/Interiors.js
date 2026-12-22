@@ -305,6 +305,28 @@ export class Interiors {
     return !!this.world.interiors?.house;
   }
 
+  /** Point du monde d'un point (lx, lz) du repère du bâtiment b. */
+  toWorld(b, lx, lz) {
+    return toWorld(b, lx, lz);
+  }
+
+  /**
+   * Un coin de plus, posé après coup (un pensionnaire du refuge : src/game/ShelterPets.js). s : { id, building, x, z,
+   * icon, label, run, radius } ; obj : ce qu'on touche pour y aller. Le bouton d'action le propose tout de suite.
+   */
+  addSpot(s, obj) {
+    const spot = { kind: 'spot', ...s };
+    obj.traverse((o) => { o.userData.spot = spot; });
+    this.spots.push(spot);
+    if (this.inside === spot.building) this.world.interactables.push(spot);
+    return spot;
+  }
+
+  removeSpot(spot) {
+    this.spots = this.spots.filter((s) => s !== spot);
+    this.world.interactables = this.world.interactables.filter((i) => i !== spot);
+  }
+
   /** L'écurie de la maison (null ailleurs, et dans une ferme sans chevaux). */
   get stable() {
     return this.world.interiors?.stable ?? null;
@@ -623,6 +645,7 @@ export class Interiors {
       const tt = performance.now() / 4000;
       hs.model.robot.position.set(1.8 + Math.cos(tt) * 1.6, 0.18, 1.5 + Math.sin(tt * 1.3) * 1.2);
     }
+    this.game.shelterPets.update(dt, inside); // les animaux à adopter, dans les box du refuge
     this.updateLights(inside);
     this.visAcc += dt;
     if (this.visAcc > 1) {

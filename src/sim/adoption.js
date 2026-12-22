@@ -3,7 +3,7 @@
 import { SPECIES, SPECIES_IDS, isOffered, offeredSpeciesIds } from './species.js';
 import { createAnimal } from './animal.js';
 import { DAYS_PER_YEAR } from './time.js';
-import { seeded, pick } from './rng.js';
+import { seeded, pick, hashString } from './rng.js';
 
 /**
  * Races proposées : à la maison, les races courantes + celles de la région ; en voyage, les races locales.
@@ -29,6 +29,7 @@ export function adoptionPrice() {
 }
 
 export const AGE_STAGES = ['baby', 'young', 'adult'];
+const SEED_RANGE = 1e6; // (les graines de robe vont de 0 à un million : src/sim/animal.js)
 
 /** Âge (en jours de jeu) pour chaque choix d'âge à l'animalerie. */
 export function stageAgeDays(speciesId, stage) {
@@ -89,7 +90,9 @@ export function adoptionCandidates(placeId, day, adoptedKeys = [], isHome = fals
     const ageDays = young
       ? sp.adultYears * DAYS_PER_YEAR * (0.2 + rng() * 0.6)
       : sp.adultYears * DAYS_PER_YEAR + rng() * sp.lifespanYears * 0.45 * DAYS_PER_YEAR;
-    const animal = createAnimal({ species, breed: breed.id, ageDays, rng, location: placeId, day });
+    // (seed : les marques de sa robe, les mêmes chaque fois qu'on relit la liste : l'animal vu dans son box du refuge,
+    // sa vignette et l'animal adopté sont le même)
+    const animal = createAnimal({ species, breed: breed.id, ageDays, rng, location: placeId, day, seed: hashString(key) % SEED_RANGE });
     animal.adoptKey = key;
     if (!adoptedKeys.includes(key)) out.push(animal);
   }

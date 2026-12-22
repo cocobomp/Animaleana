@@ -1062,7 +1062,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const groundCol = scratch.ground.setHex(this.place ? GROUND[this.place.biome][this.season] : 0x6f9a44);
     this.hemi.groundColor.copy(groundCol).multiplyScalar(0.25 + 0.35 * day);
     this.hemi.intensity = env
-      ? 0.1 + 0.16 * day * (1 - overcast * 0.3) + 0.42 * night
+      ? 0.1 + 0.16 * day * (1 - overcast * 0.3) + 0.32 * night
       : 0.3 + 0.9 * day * (1 - overcast * 0.3) + 0.5 * night;
     u.skyGrey.value = overcast * SKY_GREY.seen;
     // (sur la neige, la lumière du ciel garde son bleu : une neige blanche aux ombres bleutées, pas beige)
@@ -1082,7 +1082,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const lightDir = elev > 0 ? this.sunDir : this.moonDir;
     if (elev <= 0) {
       // Clair de lune bleuté, plus faible sous les nuages.
-      this.sun.intensity = 0.7 * (1 - overcast * 0.7) * smooth(0, -4, elev);
+      this.sun.intensity = 0.55 * (1 - overcast * 0.7) * smooth(0, -4, elev);
       this.sun.color.copy(PAL.moon);
     }
     this.placeShadowLight(focus, lightDir);
@@ -1131,7 +1131,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, day);
     u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
 
-    for (const m of B.windowMaterials) m.emissiveIntensity = night * 1.4;
+    for (const m of B.windowMaterials) m.emissiveIntensity = night * 1.9;
     if (this.windowGlow) {
       this.windowGlow.visible = night > 0.03;
       this.windowGlow.material.opacity = night * 0.85;

@@ -1,0 +1,143 @@
+// Finition de l'image de la ferme, en qualité haute : occlusion ambiante (les coins, les pieds des murs, sous les
+// clôtures et les animaux s'assombrissent) et halo léger des zones très claires (fenêtres la nuit, neige au soleil).
+//
+// La ferme est dessinée dans une image intermédiaire à la définition de l'écran, avec le même anticrénelage (MSAA × 4),
+// déjà en couleurs finales : isXRRenderTarget fait garder à three.js les tons et le sRGB de l'écran (mêmes programmes
+// de shaders que le dessin direct, et des bords aussi lisses). L'occlusion se calcule à demi-définition depuis la
+// profondeur, se lisse sans déborder des contours, puis tout est assemblé sur l'écran.
+// Sans WebGL 2, en qualité basse ou après une erreur : draw() dessine directement, comme avant.
+
+import * as THREE from 'three';
+
+import { AO_FRAGMENT, BLOOM_FRAGMENT, BLUR_FRAGMENT, COMPOSE_FRAGMENT, QUAD_VERTEX } from './imageFinishShaders.js';
+
+const MSAA_SAMPLES = 4;
+const BLOOM_DIVIDER = 6;
+// Occlusion : rayon (m), force, et distance (m) où elle s'efface.
+const AO = { radius: 0.75, strength: 0.85, fadeFrom: 28, fadeTo: 60 };
+// Halo : force le jour et la nuit, et clarté à partir de laquelle il naît.
+const BLOOM = { day: 0.1, night: 0.42, from: 0.8 };
+
+const material = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
+  vertexShader: QUAD_VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
+});
+const value = (v = null) => ({ value: v });
+
+export class ImageFinish {
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.size = new THREE.Vector2();
+    this.targets = null;
+  }
+
+  /** Les images intermédiaires, à la taille de l'écran (refaites quand elle change). */
+  prepare() {
+    const { x: w, y: h } = this.renderer.getDrawingBufferSize(this.size);
+    if (this.targets?.w === w && this.targets.h === h) return;
+    this.release();
+    const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    const scene = new THREE.WebGLRenderTarget(w, h, { samples: MSAA_SAMPLES, depthTexture, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
+    scene.isXRRenderTarget = true;
+    const [hw, hh] = [Math.ceil(w / 2), Math.ceil(h / 2)];
+    const ao = { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };
+    const [bw, bh] = [Math.ceil(w / BLOOM_DIVIDER), Math.ceil(h / BLOOM_DIVIDER)];
+    const target = (tw, th, o) => new THREE.WebGLRenderTarget(tw, th, o);
+    this.targets = {
+      w, h, scene,
+      ao: target(hw, hh, ao), aoSwap: target(hw, hh, ao),
+      bloom: target(bw, bh, { depthBuffer: false }), bloomSwap: target(bw, bh, { depthBuffer: false }),
+    };
+  }
+
+  /** Les quatre passes (fabriquées à la première image). */
+  passes() {
+    if (this.quad) return;
+    this.unproject = value(new THREE.Vector4());
+    this.ao = material(AO_FRAGMENT, { tDepth: value(), uUnproject: this.unproject, uTexel: value(new THREE.Vector2()), uRadius: value(AO.radius), uFade: value(new THREE.Vector2(AO.fadeFrom, AO.fadeTo)) });
+    this.blur = material(BLUR_FRAGMENT, { tAo: value(), uStep: value(new THREE.Vector2()) });
+    this.bloom = material(BLOOM_FRAGMENT, { tImage: value(), uStep: value(new THREE.Vector2()), uFrom: value(0) });
+    this.compose = material(COMPOSE_FRAGMENT, {
+      tImage: value(), tAo: value(), tBloom: value(), tDepth: value(), uUnproject: this.unproject, uHalf: value(new THREE.Vector2()),
+      uAo: value(AO.strength), uBloom: value(BLOOM.day),
+    });
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blur);
+    this.quad.frustumCulled = false;
+  }
+
+  pass(mat, target) {
+    this.quad.material = mat;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.quad, this.camera);
+  }
+
+  /** Dessine scene vue par camera sur l'écran. day : 0 la nuit, 1 le jour. */
+  render(scene, camera, day = 1) {
+    const { renderer } = this;
+    const autoUpdate = renderer.shadowMap.autoUpdate;
+    try {
+      this.prepare();
+      this.passes();
+      const T = this.targets;
+      renderer.setRenderTarget(T.scene);
+      renderer.render(scene, camera);
+      renderer.shadowMap.autoUpdate = false;
+      this.occlusion(T, camera);
+      this.glow(T);
+      const u = this.compose.uniforms;
+      u.tImage.value = T.scene.texture;
+      u.tDepth.value = T.scene.depthTexture;
+      u.tAo.value = T.ao.texture;
+      u.tBloom.value = T.bloom.texture;
+      u.uHalf.value.set(T.ao.width, T.ao.height);
+      u.uBloom.value = THREE.MathUtils.lerp(BLOOM.night, BLOOM.day, day);
+      this.pass(this.compose, null);
+    } finally {
+      renderer.shadowMap.autoUpdate = autoUpdate;
+      renderer.setRenderTarget(null);
+    }
+  }
+
+  occlusion(T, camera) {
+    const p = camera.projectionMatrix.elements;
+    // (profondeur → position dans la vue : z = w / (depth × 2 - 1 + z), x et y par la focale)
+    this.unproject.value.set(1 / p[0], 1 / p[5], p[10], p[14]);
+    this.ao.uniforms.tDepth.value = T.scene.depthTexture;
+    this.ao.uniforms.uTexel.value.set(1 / T.w, 1 / T.h);
+    this.pass(this.ao, T.ao);
+    const u = this.blur.uniforms;
+    u.tAo.value = T.ao.texture;
+    u.uStep.value.set(1 / T.ao.width, 0);
+    this.pass(this.blur, T.aoSwap);
+    u.tAo.value = T.aoSwap.texture;
+    u.uStep.value.set(0, 1 / T.ao.height);
+    this.pass(this.blur, T.ao);
+  }
+
+  glow(T) {
+    const u = this.bloom.uniforms;
+    u.tImage.value = T.scene.texture;
+    u.uFrom.value = BLOOM.from;
+    u.uStep.value.set(1 / T.bloom.width, 0);
+    this.pass(this.bloom, T.bloomSwap);
+    u.tImage.value = T.bloomSwap.texture;
+    u.uFrom.value = 0;
+    u.uStep.value.set(0, 1 / T.bloom.height);
+    this.pass(this.bloom, T.bloom);
+  }
+
+  release() {
+    if (!this.targets) return;
+    const { scene, ao, aoSwap, bloom, bloomSwap } = this.targets;
+    scene.depthTexture.dispose();
+    for (const t of [scene, ao, aoSwap, bloom, bloomSwap]) t.dispose();
+    this.targets = null;
+  }
+
+  dispose() {
+    this.release();
+    for (const m of [this.ao, this.blur, this.bloom, this.compose]) m?.dispose();
+    this.quad?.geometry.dispose();
+    this.quad = null;
+  }
+}

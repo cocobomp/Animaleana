@@ -68,6 +68,7 @@ export function renderForPhoto(g) {
     if (e.status?.renderOrder === 10) hide(e.status);
     for (const s of e.particles ?? []) hide(s);
   }
-  g.renderer.render(g.scene, g.camera);
+  if (g.draw) g.draw();
+  else g.renderer.render(g.scene, g.camera);
   for (const o of hidden) o.visible = true;
 }

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { World } from './World.js';
 import { applyFarmTones, gfx } from './gfx.js';
+import { ImageFinish } from './imageFinish.js'; // occlusion ambiante et halo (qualité haute)
 import { preloadModels, loadModel, MODELS } from './assets.js';
 import { preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
 import { REAL_HORSE_KEY, horseView, realHorseBase } from './models/horseReal.js'; // cheval réaliste : chargé à part
@@ -213,6 +214,7 @@ export class Game {
     applyFarmTones(renderer);
     container.prepend(renderer.domElement);
     this.renderer = renderer;
+    this.finish = renderer.shadowMap.enabled ? new ImageFinish(renderer) : null;
     // Contexte WebGL perdu : la partie est sauvegardée, la ferme s'arrête, « Un instant… », puis la page est rechargée
     // (src/game/webgl.js).
     this.glWatch = this.watchGl(renderer.domElement);
@@ -1552,7 +1554,7 @@ export class Game {
       this.idleAcc = (this.idleAcc ?? IDLE_FRAME_S) + dt;
       if (this.idleAcc < IDLE_FRAME_S) return;
       this.idleAcc = 0;
-      this.renderer.render(this.scene, this.camera);
+      this.draw();
       return;
     }
     // ⏳ La ferme se prépare (warmUp) : ni temps de jeu ni image, le voile « La ferme se prépare… » est devant.
@@ -1795,7 +1797,22 @@ export class Game {
     this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
     this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
-    if (!this.ui.vxCover) this.renderer.render(this.scene, this.camera);
+    if (!this.ui.vxCover) this.draw();
+  }
+
+  /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */
+  draw() {
+    if (this.finish) {
+      try {
+        this.finish.render(this.scene, this.camera, this.dayLight ?? 1);
+        return;
+      } catch (err) {
+        console.warn("[draw] finition d'image coupée", err);
+        this.finish.dispose();
+        this.finish = null;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   /**
@@ -2641,6 +2658,8 @@ export class Game {
   lightenHigh(ratio) {
     if (ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.shadowMap.enabled = false;
+    this.finish?.dispose();
+    this.finish = null;
     if (this.world?.sun) this.world.sun.castShadow = false;
   }
 

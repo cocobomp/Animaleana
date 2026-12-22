@@ -2,7 +2,7 @@
 // une recherche (« acheter une laisse ») et un bouton « Montre-moi » qui guide l'enfant.
 
 import { h, isDesk } from './dom.js';
-import { t, L, getLang } from '../i18n.js';
+import { t, L, getLang, textVariant } from '../i18n.js';
 import { creditsBlock } from './credits.js'; // ℹ️ À propos : crédits des modèles 3D (CC-BY des chiens)
 import { anyAvailable, LIVESTOCK_IDS as LIVESTOCK } from '../sim/species.js';
 import { newsList } from './news.js'; // 🐴 quoi de neuf ?
@@ -11,6 +11,7 @@ import { keycaps, openKeysCard } from './controls.js';
 import { cloudSupported } from '../cloud/firebase.js'; // (fiches web : seulement dans le jeu en ligne)
 import { feedbackShown } from '../cloud/feedback.js'; // (la fiche 💌 : seulement quand le bouton est là)
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents (en bas de l'aide)
+import { farmWording } from './farmWords.js'; // « à l'étable » dans une ferme de vaches
 
 // where : bâtiment ('refuge', 'petshop', 'stable', 'tackroom', 'pen', 'paddock', 'kennel', 'hutch', 'vet', 'house', 'jobs')
 //         ou bouton de l'écran ('hud:farm', 'hud:travel', 'hud:journal', 'hud:animals', 'hud:time')
@@ -274,7 +275,7 @@ export function topicSteps(topic, profile = null) {
   const steps = [...(topic.steps[lang] ?? topic.steps.fr)];
   const more = topic.more ? [topic.more].flat() : [];
   for (const m of more) if (!profile || anyAvailable(profile, m.needs)) steps.push(m[lang] ?? m.fr);
-  return steps.map((s) => s.replace('{move}', moveKeys()));
+  return steps.map((s) => farmWording(s, lang, textVariant()).replace('{move}', moveKeys()));
 }
 
 /** profile : seulement les fiches de cette partie (pas celles des espèces pas encore proposées). */

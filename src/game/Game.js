@@ -40,8 +40,8 @@ import {
   passiveEquipment, hireHelper, fireHelper, payHelpers, doHelperTask, tickProduce, collectProduct,
   socialMoment, graze, companionsOf, hasStock, helperTask as helperTaskFn, HELPERS, equipmentShown, helperShown,
 } from '../sim/farm.js';
-import { SPECIES, isOffered, coreShown, anyAvailable, setFarmSpecies, offeredSpeciesIds } from '../sim/species.js';
-import { farmSpeciesOf, addFarmKind, COOP_SPOTS } from '../sim/farmKinds.js'; // les élevages de la ferme (« Ta ferme »)
+import { SPECIES, isOffered, coreShown, anyAvailable, hasHorses, setFarmSpecies, offeredSpeciesIds } from '../sim/species.js';
+import { farmSpeciesOf, addFarmKind, penWord, COOP_SPOTS } from '../sim/farmKinds.js'; // les élevages de la ferme (« Ta ferme »)
 import { farmTextKey } from '../ui/farmKindsTexts.js';
 import { jobPayout, recordJob, goalBought, jobCheer, returnBonus } from '../sim/piggyBank.js'; // 🐷 tirelire : série des boulots, objectif d'épargne, mot de fête, bon retour
 import { wellDonePreview, recordWellDone } from '../sim/wellDone.js'; // ⭐ la prime du travail bien fait
@@ -109,7 +109,7 @@ import { Beauty } from './Beauty.js'; // concours de beauté : préparation visi
 import { TrailGuide } from './TrailGuide.js'; // 🧭 métier guide de randonnée : visiteurs, balades guidées
 import { RidingSchool } from './RidingSchool.js'; // 🧑‍🏫 cours d'équitation : élèves, cours dans la carrière
 import './TeachSession.js'; // (inscrit la séance « teach » dans SESSION_TYPES)
-import { t, ta, L, getLang, fmtHour } from '../i18n.js'; // (ta : « blessée » plutôt que « malade », src/i18n.js)
+import { t, ta, L, getLang, fmtHour, setTextVariant } from '../i18n.js'; // (ta : « blessée » plutôt que « malade », src/i18n.js)
 // Vue d'ensemble (d'en haut) et constructions du joueur.
 import { Structures } from './Structures.js';
 import { ManagementView } from './ManagementView.js';
@@ -728,7 +728,7 @@ export class Game {
     }
     this.opening = null;
     this.profile = profile;
-    setFarmSpecies(farmSpeciesOf(profile)); // les élevages de cette ferme : espèces proposées, bâtiments (src/sim/farmKinds.js)
+    this.syncFarmKinds(profile); // les élevages de cette ferme : espèces proposées, bâtiments, mots (src/sim/farmKinds.js)
     // Version de départ sur l'appareil : Game.save ne l'écrasera pas en silence si quelqu'un d'autre l'a changée.
     this.savedAt = profile.updatedAt;
     this.savedKey = null;
@@ -877,7 +877,7 @@ export class Game {
     this.running = false;
     this.warming = null; // (une préparation en cours s'arrête : warmUp)
     this.profile = null;
-    setFarmSpecies(null); // (écran des parties : plus de ferme en cours)
+    this.syncFarmKinds(null); // (écran des parties : plus de ferme en cours)
     // Prévenu seulement maintenant : la partie est vraiment arrêtée (la synchro du retour au menu ne doit plus
     // pouvoir sauvegarder un voyage à moitié fait, ni voir la partie comme ouverte).
     this.emit('stop');
@@ -3347,11 +3347,17 @@ export class Game {
    * (le lieu est reconstruit, sans bouger le joueur). Rien n'est perdu.
    */
   addFarmKind(id) {
+  /** Les élevages de la partie pour tout le jeu : les espèces proposées et les mots de la ferme (« Étable »…). */
+  syncFarmKinds(profile) {
+    setFarmSpecies(profile ? farmSpeciesOf(profile) : null);
+    setTextVariant(profile ? penWord(profile) : null);
+  }
+
     // (le poulailler offert avec les poules : à la première place libre de la maison)
     const coopSpot = this.isHome ? COOP_SPOTS.find((c) => this.structures.validate('coop', c.x, c.z, c.rot).ok) : null;
     const r = addFarmKind(this.profile, id, { coopSpot });
     if (!r.ok) return r;
-    setFarmSpecies(farmSpeciesOf(this.profile));
+    this.syncFarmKinds(this.profile);
     this.structures.reloadPlace();
     this.ui.toast(t('fk_added', { name: t(`fk_${id}`) }), 5000);
     this.ui.buildHud();

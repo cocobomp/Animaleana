@@ -14,6 +14,7 @@ import { GROOMER_FR, GROOMER_EN } from './ui/groomerTexts.js'; // métier Toilet
 import { TRAIL_FR, TRAIL_EN } from './ui/trailGuideTexts.js'; // 🧭 métier guide de randonnée (tg_*, career_trailGuide)
 import { STARS_FR, STARS_EN } from './ui/horseStarsTexts.js'; // ⭐ ses étoiles (st_*)
 import { FARM_KINDS_TXT_FR, FARM_KINDS_TXT_EN } from './ui/farmKindsTexts.js'; // « Ta ferme » : les élevages choisis
+import { FARM_WORDS_FR, FARM_WORDS_EN } from './ui/farmWords.js'; // « Étable » ou « Bergerie » selon la ferme
 import { SPECIES_TXT_FR, SPECIES_TXT_EN } from './ui/speciesTexts.js'; // espèces proposées (« D'autres animaux arrivent bientôt ! »)
 import { QUESTS_FR, QUESTS_EN } from './ui/questsTexts.js'; // quêtes principales et secondaires (qj_*, qneed_*)
 import { GALOPS_FR, GALOPS_EN } from './ui/galopsTexts.js'; // 🎓 les Galops (galop_*, gp_*, gq_*)
@@ -5104,6 +5105,8 @@ Object.assign(fr, GALOPS_FR); // 🎓 les Galops (src/sim/galops.js)
 Object.assign(en, GALOPS_EN);
 Object.assign(fr, HALLOWEEN_FR); // 🎃 Halloween au poney-club (src/sim/halloween.js)
 Object.assign(en, HALLOWEEN_EN);
+Object.assign(fr, FARM_WORDS_FR); // les mots qui changent selon la ferme (clés « _cowshed », voir setTextVariant)
+Object.assign(en, FARM_WORDS_EN);
 Object.assign(fr, LUCKY_FR); // 🍀 le fer porte-bonheur du jour (src/sim/luckyShoes.js)
 Object.assign(en, LUCKY_EN);
 Object.assign(fr, RIDE_CARD_FR); // 🏇 la carte « Ta balade » (src/sim/rideLog.js)
@@ -5199,8 +5202,18 @@ export function setLang(l) {
  */
 export function t(key, params = {}) {
   const dict = DICTS[lang];
-  let k = key;
-  if (params.n === 1 && dict[`${key}_one`]) k = `${key}_one`; // singulier seulement s'il existe dans cette langue
+// Les mots de la ferme en cours (src/ui/farmWords.js) : avec la variante « cowshed », t('bld_pen') lit « bld_pen_cowshed ».
+let variant = null;
+
+/** v : la variante des textes de cette ferme (penWord, src/sim/farmKinds.js), ou null pour les textes de toujours. */
+export function setTextVariant(v) {
+  variant = v || null;
+}
+
+export const textVariant = () => variant;
+
+  let k = variant && fr[`${key}_${variant}`] !== undefined ? `${key}_${variant}` : key;
+  if (params.n === 1 && dict[`${k}_one`]) k = `${k}_one`; // singulier seulement s'il existe dans cette langue
   if (params.g === 'f' && (dict[`${k}_f`] ?? (lang === 'fr' ? fr[`${k}_f`] : undefined))) k = `${k}_f`;
   const s = dict[k] ?? fr[k] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? `{${k}}`));

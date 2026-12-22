@@ -195,7 +195,7 @@ const SHADOW_MIN = 0.2;
 // Sous la pluie, l'orage ou dans le brouillard, la lumière ne vient plus que du ciel bouché : à peine une ombre douce
 // au pied des choses, un soleil voilé, moins de lumière du ciel (gris, sans éclat) ; la scène paraissait ensoleillée,
 // avec ses ombres nettes et le sol mouillé qui brillait comme sous le soleil.
-const DULL = { shadow: 0.07, sun: 0.45, sky: 0.3 };
+const DULL = { shadow: 0.07, sun: 0.75, sky: 0.3 };
 
 /** Force des ombres du soleil (0 à 1) selon le ciel couvert (0 à 1) et la bassesse du soleil (0 à 1). */
 export function shadowStrength(overcast, low) {

@@ -49,7 +49,12 @@ float toward = dot(dirH, sunH) * 0.5 + 0.5;
 // (le dégradé : la vue du jeu ne montre que le bas du ciel, il bleuit donc vite au-dessus de l'horizon)
 vec3 painted = mix(skyLow, skyTop, 1.0 - exp(-h * 3.4));
 painted += skyLow * vec3(1.0, 0.86, 0.62) * pow(max(dot(direction, vSunDirection), 0.0), 8.0) * 0.35;
-retColor = mix(retColor, max(painted, retColor * step(0.9998, dot(direction, vSunDirection))), skyPaint);
+retColor = mix(retColor, painted, skyPaint);
+#ifdef SUN_DISC
+// (le soleil : un disque qui éblouit dans un halo, pas une pastille)
+float atSun = max(dot(direction, vSunDirection), 0.0);
+retColor += (vec3(6.0, 5.4, 4.2) * smoothstep(0.99955, 0.9999, atSun) + vec3(1.0, 0.86, 0.62) * (pow(atSun, 900.0) * 1.1 + pow(atSun, 90.0) * 0.3)) * skyPaint * (1.0 - skyGrey);
+#endif
 vec3 dusk = mix(vec3(0.22, 0.11, 0.28), vec3(1.0, 0.46, 0.16), toward * toward) * (duskGlow * hz * (0.22 + 0.78 * toward * toward));
 vec3 night = nightSky * (0.45 + 1.2 * hz);
 retColor = retColor * skyTint + dusk + night;
@@ -100,6 +105,7 @@ export function paintSky(material, quality) {
   const env = material.clone();
   env.uniforms = material.uniforms;
   for (const m of [material, env]) m.defines = { ...m.defines, CLOUD_OCTAVES: OCTAVES[quality] ?? OCTAVES.low };
+  material.defines.SUN_DISC = '';
   material.onBeforeCompile = paint;
   env.onBeforeCompile = (sh) => {
     paint(sh);

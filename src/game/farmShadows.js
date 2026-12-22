@@ -2,7 +2,7 @@
 // une carte d'ombre refaite seulement quand il le faut (le joueur s'est éloigné, le soleil a tourné, le décor a changé).
 // Entre-temps elles ne coûtent qu'une lecture de texture : presque aucun appel de dessin en plus. Les animaux et les
 // personnages, qui bougent sans cesse, gardent leur tache douce au sol (petReal.js, avatarShadow.js).
-// Lissage : neuf lectures pondérées (l'ombre sans filtre de three.js est en escalier), et un fondu au bord de la carte.
+// Lissage : quatre lectures, neuf au bord des ombres (l'ombre sans filtre de three.js est en escalier), et un fondu au bord de la carte.
 
 import * as THREE from 'three';
 
@@ -17,9 +17,15 @@ const SMOOTH = `vec2 hsAt = shadowCoord.xy * shadowMapSize - 0.5;
       vec2 hsF = hsAt - hsBase + 0.5;
       vec3 hsX = vec3( 1.0 - hsF.x, 1.0, hsF.x ) * 0.5;
       vec3 hsY = vec3( 1.0 - hsF.y, 1.0, hsF.y ) * 0.5;
-      shadow = 0.0;
-      for ( int hsI = 0; hsI < 3; hsI ++ ) for ( int hsJ = 0; hsJ < 3; hsJ ++ ) {
-        shadow += hsX[ hsI ] * hsY[ hsJ ] * texture2DCompare( shadowMap, ( hsBase + vec2( float( hsI ), float( hsJ ) ) - 0.5 ) / shadowMapSize, shadowCoord.z );
+      #define HS_TAP( i, j ) texture2DCompare( shadowMap, ( hsBase + vec2( i, j ) + 0.5 ) / shadowMapSize, shadowCoord.z )
+      vec4 hsCorners = vec4( HS_TAP( -1.0, -1.0 ), HS_TAP( 1.0, -1.0 ), HS_TAP( -1.0, 1.0 ), HS_TAP( 1.0, 1.0 ) );
+      float hsSum = dot( hsCorners, vec4( 1.0 ) );
+      shadow = hsSum * 0.25;
+      // (en plein soleil ou en pleine ombre, quatre lectures suffisent ; les cinq autres, au bord seulement)
+      if ( hsSum > 0.0 && hsSum < 4.0 ) {
+        shadow = hsX.x * hsY.x * hsCorners.x + hsX.z * hsY.x * hsCorners.y + hsX.x * hsY.z * hsCorners.z + hsX.z * hsY.z * hsCorners.w
+          + hsX.y * ( hsY.x * HS_TAP( 0.0, -1.0 ) + hsY.y * HS_TAP( 0.0, 0.0 ) + hsY.z * HS_TAP( 0.0, 1.0 ) )
+          + hsY.y * ( hsX.x * HS_TAP( -1.0, 0.0 ) + hsX.z * HS_TAP( 1.0, 0.0 ) );
       }
       vec2 hsEdge = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
       shadow = mix( 1.0, shadow, smoothstep( 0.0, ${EDGE_FADE.toFixed(2)}, min( hsEdge.x, hsEdge.y ) ) );`;

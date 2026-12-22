@@ -33,11 +33,11 @@ export function rabbitFurPlan(B) {
 }
 
 // Longueur du poil à chaque sommet (m) : corps (cShellLen.x) plus court au museau, autour des yeux, sur les oreilles
-// et au bout des pattes ; part de la poussée du poil long de la race (y, attribut cmpFur) ; pompon (z) ; coupe du salon.
+// (rien sur le globe : des brins clairs dépassaient dans l'œil) et au bout des pattes ; part de la poussée du poil long de la race (y, attribut cmpFur) ; pompon (z) ; coupe du salon.
 const RABBIT_LEN_V = /* glsl */ `
   float shNose = distance(cmpRest, cNose.xyz) / max(0.01, cNose.w);
   float shEye = length(vec3(abs(cmpRest.x - cMisc.x) - cEye.x, cmpRest.y - cEye.y, cmpRest.z - cEye.z));
-  len = cShellLen.x * (1.0 - 0.6 * cmpPart.x) * smoothstep(0.25, 0.85, shNose) * smoothstep(0.005, 0.012, shEye);
+  len = cShellLen.x * (1.0 - 0.6 * cmpPart.x) * smoothstep(0.25, 0.85, shNose) * smoothstep(0.0105, 0.019, shEye);
   len += cShellLen.y * max(cmpFur, 0.0) + cShellLen.z * cmpPart.y;
   len *= cShellCut * smoothstep(0.004, 0.012, cmpRest.y);`;
 

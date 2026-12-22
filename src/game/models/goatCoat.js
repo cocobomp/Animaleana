@@ -14,6 +14,7 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { naturalCoat } from './horseCoatNatural.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -48,7 +49,8 @@ export function makeGoatUniforms() {
 /** Couleurs et réglages d'une race (goatBuild, src/sim/goatLook.js) dans les uniformes. */
 export function setGoatCoat(u, B) {
   const c = B.colors;
-  u.gBase.value.setHex(c.base);
+  // (roux moins orangé, comme les chevaux : au soleil, l'alpine se lisait en plastique orange)
+  u.gBase.value.copy(naturalCoat(new THREE.Color(c.base)));
   u.gDark.value.setHex(c.dark);
   u.gLight.value.setHex(c.light);
   u.gLeg.value.setHex(c.leg);
@@ -187,8 +189,10 @@ const COLOR_F = /* glsl */ `
   // clair et plus chaud (le soleil l'éclaircit moins, le ventre reflète l'herbe) — la robe unie faisait du plastique.
   {
     float coat = (1.0 - head) * (1.0 - leg) * (1.0 - udder) * (1.0 - horn) * (1.0 - hoof);
-    float fl = gNoise(p * vec3(150.0, 45.0, 22.0)) * 0.6 + gNoise(p * vec3(320.0, 90.0, 40.0)) * 0.4;
-    col *= mix(1.0, 0.9 + 0.2 * fl, coat * gFade(p * 0.5));
+    // (dans le sens du poil : vers l'arrière et un peu vers le bas)
+    vec3 fq = vec3(p.x, p.y + p.z * 0.4, (p.z - p.y * 0.4) * 0.09);
+    float fl = gNoise(fq * 130.0) * 0.5 + gNoise(fq * 420.0 + 4.0) * 0.5;
+    col *= mix(1.0, 0.78 + 0.44 * fl, (1.0 - horn) * (1.0 - hoof) * (1.0 - udder) * mix(1.0, 0.5, head) * gFade(p));
     col *= mix(1.0, mix(1.06, 0.9, smoothstep(0.45, 1.0, hl)), coat);
     float mott = gNoise(p * 6.0 + 2.0);
     col *= 1.0 + (mott - 0.5) * 0.12 * coat;

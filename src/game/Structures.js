@@ -22,7 +22,7 @@ import { trainSkill, NEEDS } from '../sim/animal.js';
 import { isNight } from '../sim/time.js';
 import { fenceColliders, setBuiltEnclosures } from './nav.js';
 import { buildStructureModel, ranchBarn } from './models/structures.js';
-import { applyCoreLayout } from './coreLayout.js';
+import { applyCoreLayout, corePresent } from './coreLayout.js';
 import { t } from '../i18n.js';
 
 // Bâtiments où l'on entre qui gardent la place des anciens bâtiments fermés : on ne construit pas dedans.
@@ -149,7 +149,8 @@ export class Structures {
       f: footprintOf(s),
       floor: !['enclosure', 'ranch'].includes(STRUCTURES[s.type].cat) || STRUCTURES[s.type].arena,
     }));
-    for (const id of RESIZABLE_CORE) list.push({ f: coreRect(this.layout, id), floor: id === 'paddock' });
+    // (un enclos absent de la ferme ne cache rien : à la place du paddock, le verger et l'herbe du pré)
+    for (const id of RESIZABLE_CORE) if (corePresent(id)) list.push({ f: coreRect(this.layout, id), floor: id === 'paddock' });
     const meshes = [];
     for (const child of w.group.children) {
       if (child.userData.structure || child.userData.cores) continue;

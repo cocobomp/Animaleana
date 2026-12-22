@@ -41,6 +41,7 @@ import {
   socialMoment, graze, companionsOf, hasStock, helperTask as helperTaskFn, HELPERS, equipmentShown, helperShown,
 } from '../sim/farm.js';
 import { SPECIES, isOffered, coreShown, anyAvailable, hasHorses, setFarmSpecies, offeredSpeciesIds } from '../sim/species.js';
+import { farmDecor } from '../sim/farmDecor.js'; // verger et potager d'une ferme sans écurie, chemin du poulailler
 import { farmSpeciesOf, addFarmKind, penWord, COOP_SPOTS } from '../sim/farmKinds.js'; // les élevages de la ferme (« Ta ferme »)
 import { farmTextKey } from '../ui/farmKindsTexts.js';
 import { jobPayout, recordJob, goalBought, jobCheer, returnBonus } from '../sim/piggyBank.js'; // 🐷 tirelire : série des boulots, objectif d'épargne, mot de fête, bon retour
@@ -969,7 +970,7 @@ export class Game {
     setCorePresence((id) => coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
     applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
     setStableExt(stableExt(ensureFacilities(this.profile))); // écurie rallongée (8, 12 ou 16 box)
-    this.world.build(placeId, this.season, placeId === this.profile.home);
+    this.world.build(placeId, this.season, placeId === this.profile.home, farmDecor(this.profile, placeId));
     this.interiors.onPlaceLoaded(); // coins de corvées, box des chevaux
     this.equipment = [];
     for (const eq of equipmentAt(this.profile, placeId)) this.spawnEquipment(eq);

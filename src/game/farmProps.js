@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { MeshBatch } from './models/shapes.js';
 import { facadeMaterial } from './models/facade.js';
 import { windowMaterials } from './models/buildings.js';
+import { addWestDecor } from './westDecor.js'; // verger et potager d'une ferme sans écurie
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -166,8 +167,9 @@ export function yardColliders(world) {
 /**
  * Ajoute les petits objets de la cour à group (à la maison seulement : les bâtiments où l'on entre en ont besoin).
  * world : pour la hauteur du sol (heightAt), les bâtiments (interiors) et les chemins (paths).
+ * west : le plan du verger et du potager de l'ouest (src/sim/farmDecor.js), ou null.
  */
-export function addFarmProps(world, group) {
+export function addFarmProps(world, group, west = null) {
   const { house, stable, tackroom } = world.interiors ?? {};
   if (!house) return;
   const M = materials();
@@ -215,5 +217,6 @@ export function addFarmProps(world, group) {
     const [x, z, y] = at(stable, HITCH.lx, stable.d / 2 + HITCH.out);
     b.local([x, y, z], stable.rot, () => hitchRail(b, M, HITCH.len));
   }
+  if (west) addWestDecor(b, M, world, west);
   b.build(group);
 }

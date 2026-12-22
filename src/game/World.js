@@ -19,6 +19,7 @@ import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
+import { trackToYard } from '../sim/farmDecor.js'; // chemin de terre du poulailler
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
@@ -622,7 +623,7 @@ void main() {
     return this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 0.15;
   }
 
-  build(placeId, season, isHome = false) {
+  build(placeId, season, isHome = false, decor = null) {
     if (this.group) {
       this.scene.remove(this.group);
       this.group.traverse((o) => {
@@ -700,9 +701,11 @@ void main() {
     };
     // Bergerie, paddock, clapier et niche (déplaçables et agrandissables : farmLayout.js, coreLayout.js).
     buildFarm(this, g, isHome);
+    // (ferme sans écurie ni paddock : un verger et un potager à leur place, src/sim/farmDecor.js)
+    const west = isHome ? decor?.west ?? null : null;
     if (isHome) {
-      addFarmProps(this, g); // pots de fleurs, banc, tonneaux, foin, lanternes ; arbre, abreuvoir et barre d'attache
-      this.colliders.push(...yardColliders(this));
+      addFarmProps(this, g, west); // pots de fleurs, banc, tonneaux, foin, lanternes ; arbre, abreuvoir et barre d'attache
+      this.colliders.push(...yardColliders(this), ...(west?.colliders ?? []));
     }
     const padE = enclosure('paddock');
     const valleyShrubs = isHome ? buildValley(this, g) : []; // 🏮 la vallée autour de la ferme (src/game/valleyModels.js)
@@ -735,6 +738,8 @@ void main() {
         const k = 11 / d;
         return { x0: i.x, z0: i.z, x1: i.x * k, z1: i.z * k };
       });
+    // (chemins de terre du décor : le verger, le potager, et le poulailler offert, qui contourne les bâtiments)
+    this.paths.push(...(west?.lanes ?? []), ...(decor?.doors ?? []).flatMap((door) => trackToYard(door, this.footprints)));
     g.add(this.makeTerrain(season, rng));
 
     // Montagnes au loin
@@ -760,6 +765,7 @@ void main() {
       }
       return out;
     };
+    const grounded3 = (s) => ({ ...s, y: this.heightAt(s.x, s.z) }); // (un point du plan du décor, posé au sol)
     const treeCount = this.quality === 'high' ? p.treeCount : Math.round(p.treeCount * 0.6);
     // Le MegaKit de Quaternius s'il est chargé, sinon l'ancien pack GLB, sinon la végétation procédurale.
     const kit = hasNatureKit();
@@ -770,6 +776,9 @@ void main() {
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
     g.add(woods(p.trees, trees, season, white, capped));
     // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
+    // (le verger : des cerisiers, roses au printemps, nus l'hiver comme les autres feuillus)
+    const orchard = (west?.trees ?? []).map(grounded3);
+    if (orchard.length) g.add(woods('cherry', orchard, season, white, capped, { variants: 1 }));
     if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], season, white, capped));
     // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
@@ -794,11 +803,11 @@ void main() {
         bushSpots.push({ x, y: this.heightAt(x, z), z, s: 0.5 + rng() * 0.4, r: rng() * Math.PI * 2 });
       }
     }
-    bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), ...valleyShrubs);
+    bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
     g.add(kit ? kitBushes(bushSpots, bushColor, season, white, capped) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [
-      ...trees.map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
+      ...[...trees, ...orchard].map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
       ...bushSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * BUSH_CONTACT })),
       ...rockSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * ROCK_CONTACT })),
     ].filter((s) => Math.hypot(s.x, s.z) < CONTACT_REACH);
@@ -861,7 +870,7 @@ void main() {
       const z = Math.sin(a) * r;
       const s = 0.75 + rng() * 0.55;
       const rot = rng() * Math.PI * 2;
-      if (this.isWater(x, z) || inside(padE, x, z, 0.3) || inShowground(x, z, 1)) continue;
+      if (this.isWater(x, z) || (!padE.absent && inside(padE, x, z, 0.3)) || inShowground(x, z, 1)) continue; // (pas de sable sans paddock)
       if ((this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4)) continue;
       out.push({ x, y: this.heightAt(x, z), z, s, r: rot });
     }
@@ -877,7 +886,8 @@ void main() {
 
   /** Vrai si quelque chose est posé en (x, z) : bâtiment, construction, sable du paddock ou de la carrière. */
   isBuiltOn(x, z) {
-    if (inside(enclosure('paddock'), x, z, 0.1) || inShowground(x, z, 0.6)) return true;
+    const pad = enclosure('paddock');
+    if ((!pad.absent && inside(pad, x, z, 0.1)) || inShowground(x, z, 0.6)) return true;
     const within = (c, m) => Math.abs(x - c.x) < c.hw + m && Math.abs(z - c.z) < c.hd + m;
     return (this.footprints ?? []).some((f) => within(f, 0.1)) || this.colliders.some((c) => !c.fence && within(c, 0));
   }

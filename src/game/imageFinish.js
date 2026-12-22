@@ -1,7 +1,7 @@
 // Finition de l'image de la ferme, en qualité haute : occlusion ambiante (les coins, les pieds des murs, sous les
 // clôtures et les animaux s'assombrissent) et halo léger des zones très claires (fenêtres la nuit, neige au soleil).
 //
-// La ferme est dessinée dans une image intermédiaire à la définition de l'écran, avec le même anticrénelage (MSAA × 4),
+// La ferme est dessinée dans une image intermédiaire à la définition de l'écran, avec un vrai anticrénelage (MSAA),
 // déjà en couleurs finales : isXRRenderTarget fait garder à three.js les tons et le sRGB de l'écran (mêmes programmes
 // de shaders que le dessin direct, et des bords aussi lisses). L'occlusion se calcule à demi-définition depuis la
 // profondeur, se lisse sans déborder des contours, puis tout est assemblé sur l'écran.
@@ -11,7 +11,10 @@ import * as THREE from 'three';
 
 import { AO_FRAGMENT, BLOOM_FRAGMENT, BLUR_FRAGMENT, COMPOSE_FRAGMENT, QUAD_VERTEX } from './imageFinishShaders.js';
 
+// Anticrénelage : quatre échantillons ; deux sur un écran très fin (au-delà de SHARP_PIXELS), où ils suffisent à l'œil.
 const MSAA_SAMPLES = 4;
+const SHARP_PIXELS = 3.2e6;
+const SHARP_SAMPLES = 2;
 const BLOOM_DIVIDER = 6;
 // Occlusion : rayon (m), force, et distance (m) où elle s'efface.
 const AO = { radius: 0.75, strength: 0.85, fadeFrom: 28, fadeTo: 60 };
@@ -36,7 +39,7 @@ export class ImageFinish {
     if (this.targets?.w === w && this.targets.h === h) return;
     this.release();
     const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    const scene = new THREE.WebGLRenderTarget(w, h, { samples: MSAA_SAMPLES, depthTexture, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
+    const scene = new THREE.WebGLRenderTarget(w, h, { samples: w * h > SHARP_PIXELS ? SHARP_SAMPLES : MSAA_SAMPLES, depthTexture, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
     scene.isXRRenderTarget = true;
     const [hw, hh] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     const ao = { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };

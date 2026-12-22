@@ -67,12 +67,17 @@ export class StillShadows {
     };
   }
 
+  /** Ce qui, dans le décor, change les ombres : le lieu, les constructions, le bâtiment vu en coupe. */
+  get decor() {
+    const { group, colliders, cutaway } = this.world;
+    return `${group?.id}|${colliders.length}|${cutaway ?? ''}`;
+  }
+
   /** Faut-il refaire la carte ? focus : le joueur ; lightDir : vers le soleil (ou la lune). */
   isStale(focus, lightDir, now) {
     const since = now - this.at;
     if (since < REFRESH.minMs) return false;
-    const built = `${this.world.group?.id}|${this.world.colliders.length}`;
-    return since > REFRESH.maxMs || built !== this.built
+    return since > REFRESH.maxMs || this.decor !== this.built
       || this.center.distanceTo(focus) > REFRESH.move || this.light.dot(lightDir) < REFRESH.turn;
   }
 
@@ -83,7 +88,7 @@ export class StillShadows {
     if (!this.isStale(focus, lightDir, now)) return;
     this.center.copy(focus);
     this.light.copy(lightDir);
-    this.built = `${this.world.group?.id}|${this.world.colliders.length}`;
+    this.built = this.decor;
     this.at = now;
     this.renderer.shadowMap.needsUpdate = true;
   }

@@ -193,6 +193,9 @@ export const VET_COST = { clinic: 30, home: 50 };
 
 const _occScale = new THREE.Vector3();
 
+// Part du détail du décor (sceneryDetail.js) en dessous de laquelle la finition d'image se coupe.
+const FINISH_FROM_SHARE = 0.6;
+
 export class Game {
   constructor(container, ui) {
     this.ui = ui;
@@ -1820,7 +1823,8 @@ export class Game {
   }
 
   drawScene() {
-    if (this.finish) {
+    // (l'ordinateur peine malgré moins d'herbe — sceneryDetail.js — : sans la finition, le jeu respire)
+    if (this.finish && this.world.detail.share >= FINISH_FROM_SHARE) {
       try {
         this.finish.render(this.scene, this.camera, this.dayLight ?? 1);
         return;

@@ -157,7 +157,7 @@ const IDLE_FRAME_S = 0.1;
 export const JOBS = [
   { id: 'walk', pay: 25, hours: 1 },
   { id: 'catsit', pay: 30, hours: 1.5, needs: ['cat'] }, // (affiché quand les chats sont proposés : anyAvailable)
-  { id: 'stable', pay: 40, hours: 2 },
+  { id: 'stable', pay: 40, hours: 2, needs: ['horse'] }, // (aider à l'écurie du voisin : une ferme qui a des chevaux)
   { id: 'hay', pay: 35, hours: 2 },
 ];
 /** Les voisins n'ont besoin de nous qu'en journée (de 8 h à 18 h, fini avant le soir), une fois par jour chacun. */
@@ -2006,7 +2006,7 @@ export class Game {
       },
       // Le clapier et la bergerie de la ferme ne sont là que si leurs espèces comptent pour la partie
       // (proposées ou déjà là : src/sim/species.js).
-      shown: { hutch: coreShown(this.profile, 'hutch'), pen: coreShown(this.profile, 'pen') },
+      shown: { hutch: coreShown(this.profile, 'hutch'), pen: coreShown(this.profile, 'pen'), horse: hasHorses(this.profile) },
     };
   }
 
@@ -3347,17 +3347,17 @@ export class Game {
     entity.emit({ play: '⚽', groom: '💕', nurse: '🍼' }[kind], 1);
   }
 
-  /**
-   * Ajoute un élevage à la ferme (src/sim/farmKinds.js) : ses animaux sont proposés, ses bâtiments arrivent
-   * (le lieu est reconstruit, sans bouger le joueur). Rien n'est perdu.
-   */
-  addFarmKind(id) {
   /** Les élevages de la partie pour tout le jeu : les espèces proposées et les mots de la ferme (« Étable »…). */
   syncFarmKinds(profile) {
     setFarmSpecies(profile ? farmSpeciesOf(profile) : null);
     setTextVariant(profile ? penWord(profile) : null);
   }
 
+  /**
+   * Ajoute un élevage à la ferme (src/sim/farmKinds.js) : ses animaux sont proposés, ses bâtiments arrivent
+   * (le lieu est reconstruit, sans bouger le joueur). Rien n'est perdu.
+   */
+  addFarmKind(id) {
     // (le poulailler offert avec les poules : à la première place libre de la maison)
     const coopSpot = this.isHome ? COOP_SPOTS.find((c) => this.structures.validate('coop', c.x, c.z, c.rot).ok) : null;
     const r = addFarmKind(this.profile, id, { coopSpot });

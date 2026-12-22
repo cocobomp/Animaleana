@@ -475,6 +475,13 @@ export const allOffered = () => SPECIES_IDS.every((id) => OFFERED_SPECIES.has(id
 export const speciesAvailable = (profile, sid) => isOffered(sid) || (profile?.animals ?? []).some((a) => a.species === sid);
 
 /**
+ * Cette ferme a-t-elle des chevaux ? (l'élevage est choisi, ou un cheval est déjà là.) Sinon les menus du cheval sont
+ * cachés : activités montées, Galops, métiers et petits boulots du cheval, élèves et randonneurs en visite, courses
+ * de la vallée, aides. Ils reviennent dès qu'on ajoute l'élevage (src/sim/farmKinds.js).
+ */
+export const hasHorses = (profile) => speciesAvailable(profile, 'horse');
+
+/**
  * Un bâtiment, un objet, une aide ou une quête réservé à ces espèces est-il montré ?
  * Oui si la liste est vide (pour tout le monde) ou si l'une d'elles compte pour la partie.
  */

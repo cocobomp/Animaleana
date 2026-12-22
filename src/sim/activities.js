@@ -2,7 +2,7 @@
 // Logique pure (parcours, chances de réussite, notes, classements, calendrier, récompenses),
 // sans 3D : testée dans tests/activities.test.js. La partie 3D est dans src/game/Activities.js.
 
-import { SPECIES, offeredOr } from './species.js';
+import { SPECIES, offeredOr, speciesAvailable, hasHorses } from './species.js';
 import { happiness, lifeStage, canRide } from './animal.js';
 import { wears, rideGear, tackEffects } from './gear.js';
 import { seeded, pick, hashString } from './rng.js';
@@ -12,6 +12,12 @@ import { rivalBeautyPoints } from './beauty.js'; // concours de beauté
 const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 
 // ---------------------------------------------------------------- terrain de concours
+
+/** Les activités qui se montent : cachées dans une ferme sans chevaux (hasHorses, src/sim/species.js). */
+export const HORSE_TYPES = ['lesson', 'jumping', 'flat', 'figures', 'dressage', 'vaulting'];
+
+/** L'activité est-elle proposée dans cette partie ? (lapin-hop : avec des lapins ; activités montées : avec des chevaux) */
+export const typeShown = (profile, type) => (type === 'hop' ? speciesAvailable(profile, 'rabbit') : !HORSE_TYPES.includes(type) || hasHorses(profile));
 
 /**
  * Terrain de concours (carrière de compétition) présent dans chaque lieu, à côté du paddock.

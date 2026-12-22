@@ -5,13 +5,16 @@ import { h, isDesk } from './dom.js';
 import { t, L, getLang, textVariant } from '../i18n.js';
 import { creditsBlock } from './credits.js'; // ℹ️ À propos : crédits des modèles 3D (CC-BY des chiens)
 import { anyAvailable, LIVESTOCK_IDS as LIVESTOCK } from '../sim/species.js';
+
+/** Les fiches du cheval : cachées dans une ferme sans chevaux. */
+const HORSE = ['horse'];
 import { newsList } from './news.js'; // 🐴 quoi de neuf ?
 import { moveKeys } from './keys.js'; // ⌨️ ({move} : Z Q S D sur un clavier français, W A S D ailleurs)
 import { keycaps, openKeysCard } from './controls.js';
+import { farmWording } from './farmWords.js'; // « à l'étable » dans une ferme de vaches
 import { cloudSupported } from '../cloud/firebase.js'; // (fiches web : seulement dans le jeu en ligne)
 import { feedbackShown } from '../cloud/feedback.js'; // (la fiche 💌 : seulement quand le bouton est là)
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents (en bas de l'aide)
-import { farmWording } from './farmWords.js'; // « à l'étable » dans une ferme de vaches
 
 // where : bâtiment ('refuge', 'petshop', 'stable', 'tackroom', 'pen', 'paddock', 'kennel', 'hutch', 'vet', 'house', 'jobs')
 //         ou bouton de l'écran ('hud:farm', 'hud:travel', 'hud:journal', 'hud:animals', 'hud:time')
@@ -112,31 +115,31 @@ const TOPICS = [
     title: { fr: 'Acheter une laisse et promener son chien', en: 'Buy a leash and walk your dog' },
     keys: 'laisse collier promener promenade chien acheter leash collar walk dog',
     steps: { fr: ['Entre dans la sellerie (à côté de l\'écurie) : collier et laisse sont sur le comptoir.', 'Achète un collier et une laisse.', 'Touche ton chien → « Plus… » → Équipement → Mettre.', 'Touche ton chien → « Promener en laisse ».'], en: ['Go into the tack room (next to the stable): collars and leashes are on the counter.', 'Buy a collar and a leash.', 'Tap your dog → "More…" → Equipment → Put on.', 'Tap your dog → "Walk on a leash".'] } },
-  { id: 'tack', icon: '🏇', where: 'tackroom',
+  { id: 'tack', icon: '🏇', where: 'tackroom', needs: HORSE,
     title: { fr: 'Choisir une selle, un filet, une couverture', en: 'Choose a saddle, a bridle, a blanket' },
     keys: 'sellerie selle filet mors hackamore bride tapis guêtres cloches couverture licol bombe casque acheter essayer taille poney trait western dressage obstacle randonnée tack saddle bridle bit pad boots blanket halter helmet buy try size pony draft',
     steps: { fr: ['Entre dans la sellerie, à côté de l\'écurie.', 'Touche une selle, un filet ou une couverture : sa fiche dit à quoi il sert.', '« Essayer sur… » pour le voir sur ton cheval, puis « Acheter » à la bonne taille (poney, cheval ou trait).', '« Équiper… » et choisis ton cheval.'], en: ['Go into the tack room, next to the stable.', 'Tap a saddle, bridle or blanket: its card tells you what it is for.', '"Try it on…" to see it on your horse, then "Buy" in the right size (pony, horse or draft).', '"Put it on…" and choose your horse.'] } },
-  { id: 'ride', icon: '🏇', where: 'paddock',
+  { id: 'ride', icon: '🏇', where: 'paddock', needs: HORSE,
     title: { fr: 'Monter à cheval', en: 'Ride a horse' },
     keys: 'monter cheval équitation selle filet licol cru galoper ride horse saddle bridle gallop',
     steps: { fr: ['Ton cheval doit porter un licol ou un filet (fiche → Équipement).', 'Touche le cheval → « Monter » (ou « Monter à cru »).', 'Avance avec le joystick, ou au clavier avec {move} (garde appuyé) ; 🏃 ou Maj pour le grand galop.', 'Touche « Descendre » pour mettre pied à terre.'], en: ['Your horse needs a halter or bridle (card → Equipment).', 'Tap the horse → "Ride" (or "Ride bareback").', 'Move with the joystick, or on the keyboard with {move} (hold it down); 🏃 or Shift to gallop.', 'Tap "Get off" to dismount.'] } },
   // 🐴 Chevaux au licol et au pré (src/game/Leading.js, src/game/HorseRoundup.js)
-  { id: 'lead', icon: '🐴', where: 'paddock',
+  { id: 'lead', icon: '🐴', where: 'paddock', needs: HORSE,
     title: { fr: 'Mener un cheval au licol, au pré, au box', en: 'Lead a horse on the halter, to the field or the stall' },
     keys: 'mener licol longe pré paddock box rentrer sortir chien rassembler mini falabella poney lead halter rope field stall bring in turn out dog gather miniature pony',
     steps: { fr: ['Mets un licol à ton cheval (fiche → Équipement).', 'Touche-le → « Mener au licol » : il marche à ta droite. Marche : il va au pas. Cours : il trotte.', 'Au paddock, le gros bouton « Lâcher au pré » : il broute, se roule et joue. Dans l\'écurie : « Mettre au box ».', 'À cheval, tu peux en mener deux de plus. Ou demande au chien : paddock → « Le chien rentre les chevaux ».', 'Les poneys miniatures (Falabella, Mini-Shetland) ne se montent pas, mais ils adorent être menés.'],
       en: ['Put a halter on your horse (card → Equipment).', 'Tap it → "Lead on the halter": it walks on your right. Walk: it walks. Run: it trots.', 'In the paddock, the big "Turn out" button: it grazes, rolls and plays. In the stable: "Put in the stall".', 'On horseback you can lead two more. Or ask the dog: paddock → "The dog brings the horses in".', 'Miniature ponies (Falabella, Mini Shetland) are not ridden, but they love being led.'] } },
-  { id: 'sidesaddle', icon: '👒', where: 'tackroom',
+  { id: 'sidesaddle', icon: '👒', where: 'tackroom', needs: HORSE,
     title: { fr: 'Monter en amazone', en: 'Ride side saddle' },
     keys: 'amazone selle d\'amazone jambes côté monter side saddle sidesaddle ride legs',
     steps: { fr: ['À la sellerie, achète une « Selle d\'amazone » (rayon des selles).', 'Touche ton cheval → « Seller et monter · Monter en amazone ».', 'Tes deux jambes sont du côté gauche : la droite passe par-dessus le pommeau.'],
       en: ['At the tack room, buy a "Side saddle" (saddles shelf).', 'Tap your horse → "Tack up and ride · Ride side saddle".', 'Both your legs are on the left side: the right one goes over the pommel.'] } },
-  { id: 'dressage', icon: '🎠', where: 'showground',
+  { id: 'dressage', icon: '🎠', where: 'showground', needs: HORSE,
     title: { fr: 'Faire du dressage (plat, figures, reprise)', en: 'Do dressage (flat work, figures, test)' },
     keys: 'dressage reprise plat figures allure pas trot galop juge note lettres rectangle arrêt reculer dressage test flat figures gait walk trot canter judge mark letters halt rein back',
     steps: { fr: ['Ton cheval doit porter un filet (et une selle pour les concours).', 'Va au terrain de concours, puis 🏆 Activités → 🎠 Séance de plat, 🔤 Figures ou 🎠 Reprise.', 'Change d\'allure avec le gros bouton (ou 1, 2, 3) et suis les pastilles jusqu\'à la lettre.', 'Le juge à C note chaque figure sur 10 : son petit mot te dit quoi améliorer.'], en: ['Your horse needs a bridle (and a saddle for shows).', 'Go to the showground, then 🏆 Activities → 🎠 Flat work, 🔤 Figures or 🎠 Dressage test.', 'Change gait with the big button (or 1, 2, 3) and follow the discs to the letter.', 'The judge at C marks each figure out of 10: their comment tells you what to improve.'] } },
   // 🤸 La voltige (src/sim/vaulting.js, src/game/Vaulting.js)
-  { id: 'vaulting', icon: '🤸', where: 'showground',
+  { id: 'vaulting', icon: '🤸', where: 'showground', needs: HORSE,
     title: { fr: 'Faire de la voltige (gymnastique à cheval)', en: 'Go vaulting (gymnastics on horseback)' },
     keys: 'voltige voltiger gymnastique acrobatie surfaix poignées tapis longe longeur chambrière cercle tonneau cheval de bois drapeau moulin ciseaux debout flanc assise rythme équilibre juges petit poney shetland vaulting gymnastics acrobatics surcingle handles pad lunge lunger whip circle barrel wooden horse flag mill scissors stand flank seat rhythm balance judges small pony',
     steps: {
@@ -177,18 +180,18 @@ const TOPICS = [
     title: { fr: 'Avoir des bébés', en: 'Have babies' },
     keys: 'bébé bébés naissance portée poulain chiot reproduction baby babies birth foal puppy',
     steps: { fr: ['Il faut un mâle et une femelle adultes de la même espèce.', 'Touche l\'un d\'eux → « Plus… » → Avoir des bébés.', 'Remplis toutes les conditions ✅ (santé, bonheur, vétérinaire…).', 'Après quelques jours, les bébés naissent !'], en: ['You need an adult male and female of the same species.', 'Tap one → "More…" → Have babies.', 'Fulfil every condition ✅ (health, happiness, vet…).', 'After a few days, the babies are born!'] } },
-  { id: 'trailGuide', icon: '🧭', where: 'stable',
+  { id: 'trailGuide', icon: '🧭', where: 'stable', needs: HORSE,
     title: { fr: 'Devenir guide de randonnée', en: 'Become a trail guide' },
     keys: 'guide randonnée balade guidée visiteurs cavaliers débutant métier trousse trail guide guided ride visitors riders beginner career',
     steps: { fr: ['Dès le niveau 4, des visiteurs arrivent près de l\'écurie (entre 9 h et 17 h) : va leur parler.', 'Accepte, puis prépare : un cheval calme pour chaque cavalier, un poney pour les enfants, « Seller » (à leur taille), gourde, goûter et trousse de soins.', 'Guide la balade : suis les balises, attends ceux qui traînent, rassure le cheval qui a peur, soigne le cavalier qui tombe, photo et pause boisson.', 'Au retour : étoiles, paiement, réputation et carnet du métier (💼 Métiers).'], en: ['From level 4, visitors arrive near the stable (9 am – 5 pm): go and talk to them.', 'Accept, then prepare: a calm horse for each rider, a pony for children, "Tack up" (in their size), water, a snack and the first-aid kit.', 'Guide the ride: follow the markers, wait for stragglers, reassure the scared horse, patch up the rider who falls, photo and drink break.', 'Back home: stars, payment, reputation and the career notebook (💼 Careers).'] } },
   // 🧑‍🏫 Donner des cours d'équitation (src/ui/ridingSchool.js)
-  { id: 'ridingSchool', icon: '🧑‍🏫', where: 'showground',
+  { id: 'ridingSchool', icon: '🧑‍🏫', where: 'showground', needs: HORSE,
     title: { fr: 'Donner des cours d\'équitation', en: 'Give riding lessons' },
     keys: 'cours leçon élève moniteur monitrice prof apprendre enfant poney carrière consigne pas trot lesson pupil teacher instructor teach child pony arena walk trot',
     steps: { fr: ['Des élèves viennent le jour (9 h à 17 h) et attendent devant la carrière. Touche l\'élève, ou 🎪 Activités → 🧑‍🏫 Cours d\'équitation.', 'Choisis un cheval calme : un poney pour les petits.', 'Panse-le 🧽 et selle-le 🏇.', 'Dans la carrière, regarde le repère qui brille : quand le cheval arrive dessus, appuie sur la bonne consigne (au pas, au trot, stop, tourne).', 'L\'élève paie, progresse de niveau, et revient !'],
       en: ['Pupils come in the daytime (9 am to 5 pm) and wait by the arena. Tap the pupil, or 🎪 Activities → 🧑‍🏫 Riding lessons.', 'Pick a calm horse: a pony for small children.', 'Groom it 🧽 and saddle it 🏇.', 'In the arena, watch the shining marker: when the horse reaches it, press the right order (walk, trot, stop, turn).', 'The pupil pays, levels up, and comes back!'] } },
   // 🎥 Les vues à cheval (src/game/rideCamera.js)
-  { id: 'rideViews', icon: '🎥', where: null,
+  { id: 'rideViews', icon: '🎥', where: null, needs: HORSE,
     title: { fr: 'Changer de vue à cheval', en: 'Change the view on horseback' },
     keys: 'vue caméra oreilles côté derrière cheval selle première personne view camera ears side behind horse saddle first person',
     steps: { fr: ['En selle, appuie sur 🎥 (ou la touche C).', 'Chaque appui passe à la vue suivante : derrière le cheval, entre ses oreilles, de côté.', 'Ta vue préférée est gardée, à la ferme comme en balade.'],
@@ -354,7 +357,7 @@ export function openHelp(ui) {
     input.blur();
   });
   // 🐴 Quoi de neuf ? (src/ui/news.js) : repliable, en bas de l'aide.
-  const news = h('details', { class: 'help-news' }, h('summary', {}, `🐴 ${t('news_title')}`), newsList());
+  const news = h('details', { class: 'help-news' }, h('summary', {}, `🐴 ${t('news_title')}`), newsList(false, null, ui.game?.profile));
   ui.openPanel({
     title: `❓ ${t('help')}`,
     render: () => {

@@ -4,6 +4,7 @@
 import './projects.css';
 
 import { getLang, t } from '../i18n.js';
+import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas de projet d'écurie)
 import { choosePath, projectsView, reputation } from '../sim/stableProjects.js';
 import { fmtDist } from '../sim/rideLog.js';
 import { h } from './dom.js';
@@ -62,7 +63,7 @@ function choose(ui, id) {
   ui.renderPanel();
 }
 
-/** Les cartes en haut des activités : la vallée, le projet d'écurie et le mode photo. */
+/** Les cartes en haut des activités : la vallée, le projet d'écurie (avec des chevaux) et le mode photo. */
 export function teenCards(ui) {
   const p = ui.game.profile;
   const active = projectsView(p).find((x) => x.active && x.reward);
@@ -70,7 +71,7 @@ export function teenCards(ui) {
     h('span', { class: 'card-emoji' }, icon(pic)), h('span', { class: 'card-main' }, h('b', {}, title), h('small', {}, text)));
   return [
     valleyCard(ui),
-    card(active?.id ?? 'cross', t('pj_title'), active ? `${t(`pj_path_${active.id}`)} · ${t('pj_stage', { n: active.stage + 1, total: active.total })}` : t('pj_cardDesc'), () => openProjects(ui)),
+    hasHorses(p) ? card(active?.id ?? 'cross', t('pj_title'), active ? `${t(`pj_path_${active.id}`)} · ${t('pj_stage', { n: active.stage + 1, total: active.total })}` : t('pj_cardDesc'), () => openProjects(ui)) : null,
     card('aperture', t('ph_title'), t('ph_cardDesc'), () => ui.game.photoMode.enter()),
   ];
 }

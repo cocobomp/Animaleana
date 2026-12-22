@@ -14,7 +14,7 @@ import { terrainDetail } from '../textures.js';
 // (sur téléphone : moins de touffes, mais des brins plus larges et plus hauts, sinon rien ne se voit)
 const CARPET = {
   high: { size: 25, tufts: 17000, blades: 6, wide: 1.25, tall: 1.1 },
-  low: { size: 14, tufts: 3300, blades: 5, wide: 2.3, tall: 1.35 },
+  low: { size: 14, tufts: 2700, blades: 5, wide: 2.3, tall: 1.35 },
 };
 const SEED = 90210;
 // Carte du pré : côté (m) et pixels par côté.

@@ -69,10 +69,10 @@ ${SNOW_FIELD}`)
   float calm = smoothstep(0.38, 0.6, 0.5 + (wide.r - 0.5) * 1.4 + (mid.b - 0.5) * 0.8 + uRaked * 0.25 - track * 0.3) * uRaked;
   float tooth = sin((vAt.y + (mid.r - 0.5) * 0.5) * ${f((Math.PI * 2) / RAKE_STEP)});
   float seen = 1.0 - smoothstep(5.0, 15.0, far);
-  float depth = mix(1.0, 0.4, calm) * (1.0 + track * 0.25);
+  float depth = mix(0.8, 0.4, calm) * (1.0 + track * 0.25);
   float l = mix(1.0, s.r / ${f(mean)}, clamp(depth, 0.0, 1.2));
-  l *= 1.0 + tooth * 0.045 * calm * seen;
-  slope = slope * depth + vec2(0.0, cos((vAt.y + (mid.r - 0.5) * 0.5) * ${f((Math.PI * 2) / RAKE_STEP)}) * 0.12 * calm * seen);
+  l *= 1.0 + tooth * 0.03 * calm * seen;
+  slope = slope * depth + vec2(0.0, cos((vAt.y + (mid.r - 0.5) * 0.5) * ${f((Math.PI * 2) / RAKE_STEP)}) * 0.09 * calm * seen);
   // Teinte : sable sec et clair, plus brun là où il est remué ; taches larges.
   float tone = 1.0 + (wide.g - 0.5) * 0.5 + (mid.r - 0.5) * 0.35;
   vec3 col = diffuseColor.rgb * l * tone;

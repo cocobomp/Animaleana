@@ -456,7 +456,7 @@ export function showgroundModel(hw, hd, label) {
   // passer devant le terrain. (À 3,5 cm, il cachait l'ombre de contact des chevaux et les sabots s'y enfonçaient.)
   // (le sable du paddock, ratissé pour le concours)
   const [sandW, sandD] = [hw * 2 - 0.2, hd * 2 - 0.2];
-  const sand = new THREE.Mesh(new THREE.PlaneGeometry(sandW, sandD), sandMaterial(0xc9b48c, { w: sandW, d: sandD, raked: 1 }));
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(sandW, sandD), sandMaterial(0xb39d76, { w: sandW, d: sandD, raked: 1 }));
   sand.rotation.x = -Math.PI / 2;
   sand.position.y = 0.004;
   sand.receiveShadow = true;

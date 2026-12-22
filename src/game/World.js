@@ -10,7 +10,8 @@ import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import * as B from './models/buildings.js';
-import { forest, rocks, groundCover, bushes, mountainRing, tintHSL } from './models/nature.js';
+import { forest, rocks, groundCover, bushes, tintHSL } from './models/nature.js';
+import { mountainRing } from './models/farHills.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
 import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
@@ -738,8 +739,8 @@ void main() {
     g.add(this.makeTerrain(season, rng));
 
     // Montagnes au loin
-    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), autumn: season === 'autumn', winter: season === 'winter' && !white };
-    const mountains = p.mountains ? mountainRing(16, 230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(10, 300, false, 0x6f8a6a, rng, hillLook);
+    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white };
+    const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
 

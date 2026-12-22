@@ -269,6 +269,8 @@ if (max(cover, wSnow) > 0.02) {
   float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.35, gPacked);
   // Au bord d'une plaque, le sol boit la neige qui fond : plus sombre.
   float melt = smoothstep(-0.4, -0.02, field) * (1.0 - wSnow);
+  // (terre froide et humide : moins rousse que l'été)
+  col = mix(col, vec3(dot(col, LUMA)) * vec3(1.04, 1.0, 0.95), gPacked * 0.4 * min(1.0, cover * 2.0));
   col *= mix(1.0, 0.7, melt);
   col = mix(col, vec3(0.64, 0.66, 0.68), frost * (1.0 - melt * 0.5));
   // (la nappe ondule : bosses claires, creux bleutés)

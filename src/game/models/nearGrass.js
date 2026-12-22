@@ -24,7 +24,7 @@ const MAP_SIZE = { high: 256, low: 160 };
 const MAX_CAMERA_HEIGHT = 12;
 
 /** Une touffe : quelques brins effilés et courbés, écartés les uns des autres. aTip : 0 au pied, 1 à la pointe. */
-function tuftGeometry({ blades, wide, tall }) {
+export function bladeTuft({ blades, wide, tall }) {
   const rng = mulberry32(SEED);
   const pos = [];
   const idx = [];
@@ -160,7 +160,7 @@ export function nearGrass(world, quality) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: 0.9 });
   mat.onBeforeCompile = (sh) => carpetShader(sh, { map, size, center, fade });
   mat.customProgramCacheKey = () => `near-grass-${size}`;
-  const mesh = new THREE.InstancedMesh(tuftGeometry(shape), mat, tufts);
+  const mesh = new THREE.InstancedMesh(bladeTuft(shape), mat, tufts);
   const rng = mulberry32(SEED + 1);
   const m4 = new THREE.Matrix4();
   const turn = new THREE.Quaternion();

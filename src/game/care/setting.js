@@ -218,7 +218,8 @@ const CLOUD_LIGHT = {
   nuit: { lit: 0x2c3654, shade: 0x141a2e },
 };
 // Part du sol couverte de neige à la ferme (src/sim/snowCover.js) à partir de laquelle le décor du soin est blanc.
-const SNOW_GROUND_FROM = 0.5;
+// (en dessous, l'herbe du soin garde des plaques de neige : winterGrass.js)
+const SNOW_GROUND_FROM = 0.75;
 
 /**
  * L'ambiance d'un soin : { time, weather, season, lamp, wet, snowy, snowGround, sun, sky, tint, skyTop, skyLow, fog,

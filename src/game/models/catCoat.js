@@ -606,7 +606,21 @@ if (cOn > 0.5) {
     float grainP = exp((cmpNoise(CMP_ROT * vCmpPos * 650.0) - 0.5) * 0.55 * cMeans.z + (cmpNoise(CMP_ROT * vCmpPos * 160.0 + 3.1) - 0.5) * 0.35 - 0.04);
     detail = mix(detail, grainP, cmpStubK);
   }
-  vec3 coat = catCoat(vCmpPos, vCmpPart);
+  // Rayures et taches en poils : la robe est lue un peu plus loin dans le sens du poil, une distance propre à chaque
+  // touffe et à chaque poil (bords fondus en mèches, pas des traits de pinceau) ; le grain peint d'origine, très contrasté,
+  // laisse la place à des poils fins couchés dans ce sens.
+  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.15), vCmpPart.w));
+  vec3 hairQ = vCmpPos - hairDir * dot(vCmpPos, hairDir) * 0.88;
+  float hairFw = length(fwidth(vCmpPos));
+  float tuftN = cmpNoise(CMP_ROT * hairQ * 210.0) - 0.5;
+  float hairN = (cmpNoise(CMP_ROT * hairQ * 800.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 800.0));
+  float hairK = (1.0 - cHair.x) * (1.0 - 0.7 * cHair.y);
+  // (deux lectures : au bord d'une rayure, poils clairs et foncés mêlés)
+  float hairReach = mix(0.011, 0.004, vCmpPart.z) * hairK;
+  float hairOff = (tuftN * 0.55 + hairN * 1.6) * hairReach;
+  vec3 coat = 0.5 * (catCoat(vCmpPos - hairDir * (hairOff + 0.32 * hairReach), vCmpPart) + catCoat(vCmpPos - hairDir * (hairOff - 0.32 * hairReach), vCmpPart));
+  detail = mix(detail, 1.0 + (detail - 1.0) * 0.45, hairK);
+  detail *= 1.0 + hairK * (0.42 * hairN + 0.16 * tuftN);
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
   vec3 nc = min(coat * detail, vec3(1.0));

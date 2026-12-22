@@ -49,7 +49,8 @@ export function dogFurPlan(B) {
   if (fur <= SMOOTH_FUR) cell = 720;
   else if (body > 0.008) cell = 430;
   if (curly) cell = 380;
-  let bend = [0, -0.35, -0.6, 0.3];
+  // (couché vers l'arrière : dressé, il faisait un duvet de peluche)
+  let bend = [0, -0.55, -1.4, 0.25];
   if (curly) bend = [0, 0, 0, 0.05];
   else if (silky) bend = [0, -0.5, -0.6, 0.7];
   else if (fur <= SMOOTH_FUR) bend = [0, -0.4, -1.2, 0];

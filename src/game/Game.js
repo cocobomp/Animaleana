@@ -155,6 +155,12 @@ const USE_EMOJI = { hunger: '🍖', thirst: '💧', grooming: '✨' };
 // (batterie, chaleur du téléphone).
 const IDLE_FRAME_S = 0.1;
 
+/** Les élevages de la partie pour tout le jeu : les espèces proposées et les mots de la ferme (« Étable »…). */
+function syncFarmKinds(profile) {
+  setFarmSpecies(profile ? farmSpeciesOf(profile) : null);
+  setTextVariant(profile ? penWord(profile) : null);
+}
+
 export const JOBS = [
   { id: 'walk', pay: 25, hours: 1 },
   { id: 'catsit', pay: 30, hours: 1.5, needs: ['cat'] }, // (affiché quand les chats sont proposés : anyAvailable)
@@ -731,7 +737,7 @@ export class Game {
     }
     this.opening = null;
     this.profile = profile;
-    this.syncFarmKinds(profile); // les élevages de cette ferme : espèces proposées, bâtiments, mots (src/sim/farmKinds.js)
+    syncFarmKinds(profile); // les élevages de cette ferme : espèces proposées, bâtiments, mots (src/sim/farmKinds.js)
     // Version de départ sur l'appareil : Game.save ne l'écrasera pas en silence si quelqu'un d'autre l'a changée.
     this.savedAt = profile.updatedAt;
     this.savedKey = null;
@@ -858,7 +864,7 @@ export class Game {
   stop() {
     this.freeJumps?.cancel(); // (cross en cours : arrêté, sa flèche retirée)
     this.valley?.clear(); // 🏮 (personnages et course de la vallée)
-    this.shelterPets.clear();
+    this.shelterPets?.clear(); // (les pensionnaires du refuge)
     this.tasks.clear();
     this.mgmt.stop();
     this.activities.abort();
@@ -881,7 +887,7 @@ export class Game {
     this.running = false;
     this.warming = null; // (une préparation en cours s'arrête : warmUp)
     this.profile = null;
-    this.syncFarmKinds(null); // (écran des parties : plus de ferme en cours)
+    syncFarmKinds(null); // (écran des parties : plus de ferme en cours)
     // Prévenu seulement maintenant : la partie est vraiment arrêtée (la synchro du retour au menu ne doit plus
     // pouvoir sauvegarder un voyage à moitié fait, ni voir la partie comme ouverte).
     this.emit('stop');
@@ -3348,12 +3354,6 @@ export class Game {
     entity.emit({ play: '⚽', groom: '💕', nurse: '🍼' }[kind], 1);
   }
 
-  /** Les élevages de la partie pour tout le jeu : les espèces proposées et les mots de la ferme (« Étable »…). */
-  syncFarmKinds(profile) {
-    setFarmSpecies(profile ? farmSpeciesOf(profile) : null);
-    setTextVariant(profile ? penWord(profile) : null);
-  }
-
   /**
    * Ajoute un élevage à la ferme (src/sim/farmKinds.js) : ses animaux sont proposés, ses bâtiments arrivent
    * (le lieu est reconstruit, sans bouger le joueur). Rien n'est perdu.
@@ -3363,7 +3363,7 @@ export class Game {
     const coopSpot = this.isHome ? COOP_SPOTS.find((c) => this.structures.validate('coop', c.x, c.z, c.rot).ok) : null;
     const r = addFarmKind(this.profile, id, { coopSpot });
     if (!r.ok) return r;
-    this.syncFarmKinds(this.profile);
+    syncFarmKinds(this.profile);
     this.structures.reloadPlace();
     this.ui.toast(t('fk_added', { name: t(`fk_${id}`) }), 5000);
     this.ui.buildHud();

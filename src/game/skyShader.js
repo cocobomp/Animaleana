@@ -1,0 +1,113 @@
+// Le ciel de la ferme, peint par-dessus le ciel physique de three.js (Sky) : un vrai dégradé (bleu franc en haut, clair
+// et chaud à l'horizon côté soleil), de grands nuages éclairés d'un côté et ombrés dessous, la lueur du crépuscule, la
+// nuit bleue et la brume de l'horizon, raccordée à celle de la scène. World.updateSky règle les couleurs.
+// La copie rendue par paintSky éclaire la scène (PMREM) : même ciel, sans disque solaire ni nuages.
+
+import * as THREE from 'three';
+import { gfx } from './gfx.js';
+
+const OCTAVES = { high: 5, low: 4 };
+
+const HEAD = `uniform vec3 up;
+uniform vec3 skyTint;
+uniform vec3 skyTop;
+uniform vec3 skyLow;
+uniform float skyPaint;
+uniform float duskGlow;
+uniform vec3 nightSky;
+uniform vec3 hazeColor;
+uniform float hazeAmount;
+uniform float skyGrey;
+uniform float cloudCover;
+uniform vec3 cloudLit;
+uniform vec3 cloudShade;
+uniform float cloudTime;
+float cloudHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cloudNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloudFbm(vec2 p, int octaves) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int o = 0; o < octaves; o++) {
+    v += a * cloudNoise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1;
+    a *= 0.5;
+  }
+  return v;
+}`;
+
+const BODY = `
+float h = clamp(direction.y, 0.0, 1.0);
+float hz = pow(1.0 - h, 4.0);
+vec3 sunH = normalize(vec3(vSunDirection.x, 0.0, vSunDirection.z) + vec3(1e-4, 0.0, 0.0));
+vec3 dirH = normalize(vec3(direction.x, 0.0, direction.z) + vec3(1e-4, 0.0, 0.0));
+float toward = dot(dirH, sunH) * 0.5 + 0.5;
+// (le dégradé : la vue du jeu ne montre que le bas du ciel, il bleuit donc vite au-dessus de l'horizon)
+vec3 painted = mix(skyLow, skyTop, 1.0 - exp(-h * 3.4));
+painted += skyLow * vec3(1.0, 0.86, 0.62) * pow(max(dot(direction, vSunDirection), 0.0), 8.0) * 0.35;
+retColor = mix(retColor, max(painted, retColor * step(0.9998, dot(direction, vSunDirection))), skyPaint);
+vec3 dusk = mix(vec3(0.22, 0.11, 0.28), vec3(1.0, 0.46, 0.16), toward * toward) * (duskGlow * hz * (0.22 + 0.78 * toward * toward));
+vec3 night = nightSky * (0.45 + 1.2 * hz);
+retColor = retColor * skyTint + dusk + night;
+retColor = mix(retColor, vec3(dot(retColor, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.98, 1.0, 1.03), skyGrey);
+if (cloudCover > 0.001 && direction.y > 0.0) {
+  // (un plafond de nuages bombé : gros et joufflus même près de l'horizon, là où on les voit)
+  vec2 cUv = direction.xz / (direction.y + 0.32) * 1.55 + vec2(cloudTime * 0.006, cloudTime * 0.0022);
+  float cN = (cloudFbm(cUv, CLOUD_OCTAVES) - 0.5) * 2.4 + 0.5;
+  float edge = 1.0 - cloudCover;
+  float cA = smoothstep(edge - 0.06, edge + 0.14, cN);
+  // (relief : la densité un peu plus loin vers le soleil dit quel côté est éclairé ; le dessous reste gris bleuté)
+  float cS = (cloudFbm(cUv + sunH.xz * 0.16 + dirH.xz * 0.1, 3) - 0.5) * 2.4 + 0.5;
+  float light = clamp(0.62 + (cN - cS) * 1.5 - smoothstep(edge + 0.1, edge + 0.6, cN) * 0.35, 0.0, 1.0);
+  float toSun = pow(max(dot(direction, vSunDirection), 0.0), 6.0);
+  vec3 cCol = mix(cloudShade, cloudLit, light) + cloudLit * toSun * (1.0 - cA * 0.6) * 0.5;
+  retColor = mix(retColor, cCol, cA * smoothstep(0.0, 0.07, direction.y) * 0.95);
+}
+// Brume : tout en bas, le ciel prend exactement la couleur du brouillard, les lointains s'y raccordent sans couture.
+float hzBand = pow(1.0 - clamp(direction.y * 9.0, 0.0, 1.0), 2.0);
+retColor = mix(retColor, hazeColor, max(hazeAmount * pow(1.0 - h, 3.0), hzBand));
+gl_FragColor = vec4( retColor, 1.0 );`;
+
+const paint = (sh) => {
+  sh.fragmentShader = sh.fragmentShader
+    .replace('uniform vec3 up;', HEAD)
+    .replace('gl_FragColor = vec4( retColor, 1.0 );', BODY);
+};
+
+/** Peint le ciel material (Sky) et renvoie sa copie qui éclaire la scène (mêmes réglages, gris à part : envGrey). */
+export function paintSky(material, quality) {
+  const color = (r, g, b) => ({ value: new THREE.Color(r, g, b) });
+  Object.assign(material.uniforms, {
+    skyTint: color(1, 1, 1),
+    skyTop: color(0.1, 0.27, 0.62),
+    skyLow: color(0.6, 0.76, 0.92),
+    skyPaint: { value: 0 }, // part du dégradé peint (0 : le ciel physique seul, la nuit)
+    duskGlow: { value: 0 },
+    nightSky: color(0, 0, 0),
+    hazeColor: color(0, 0, 0),
+    hazeAmount: { value: 0 },
+    skyGrey: { value: 0 }, // ciel couvert : le ciel qu'on voit pâlit vers le gris…
+    envGrey: { value: 0 }, // … et celui qui éclaire, plus encore (sinon l'herbe et les murs blancs bleuissent)
+    cloudCover: { value: 0 }, // part du ciel couverte (0 à 1)
+    cloudLit: color(1, 1, 1),
+    cloudShade: color(0.6, 0.62, 0.68),
+    cloudTime: gfx.time,
+  });
+  const env = material.clone();
+  env.uniforms = material.uniforms;
+  for (const m of [material, env]) m.defines = { ...m.defines, CLOUD_OCTAVES: OCTAVES[quality] ?? OCTAVES.low };
+  material.onBeforeCompile = paint;
+  env.onBeforeCompile = (sh) => {
+    paint(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '')
+      .replaceAll('skyGrey', 'envGrey')
+      // (pas de nuages dans la lumière du ciel : leurs dessous gris assombriraient toute la scène)
+      .replace('if (cloudCover > 0.001 && direction.y > 0.0)', 'if (false)');
+  };
+  return env;
+}

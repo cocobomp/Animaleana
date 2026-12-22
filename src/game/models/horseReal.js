@@ -18,6 +18,8 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { horseFurPlan, makeHorseShells } from './horseFur.js';
+import { furShellCount, makeFurUniforms } from './furShells.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { fineCoat } from './horseFine.js';
@@ -1029,7 +1031,7 @@ export const TAIL_CLEAR = 0.1;
  * tête. (34 cm : une crinière de cheval de selle qui tombe sur l'encolure ; à 24 cm, recourbée par la pesanteur,
  * elle ne pendait que de 10 cm et se lisait comme une crête de lamelles.) MANE_MAX : borne de la plus longue.
  */
-const MANE_LEN = 0.365;
+const MANE_LEN = 0.42;
 const MANE_MAX = 0.62;
 const MANE_STYLE = {
   normal: { len: 1, n: 1, lift: 0.3, other: 0 },
@@ -1037,7 +1039,7 @@ const MANE_STYLE = {
   thick: { len: 1.05, n: 1.2, lift: 0.3, other: 0.25 },
   short: { len: 0.42, n: 0.85, lift: 0.65, other: 0 },
 };
-const FORELOCK = { normal: 0.52, long: 0.6, thick: 0.54, short: 0.26, brush: 0.26, foal: 0.18 };
+const FORELOCK = { normal: 0.6, long: 0.72, thick: 0.62, short: 0.26, brush: 0.26, foal: 0.18 };
 /**
  * Crins « en volume » (masse + cartes) : une masse lissée liée au squelette (rouleau de la crinière, mèche du toupet,
  * fuseau de la queue) donne le volume et la silhouette, peinte en crins (bande du bas de la texture) ; les cartes,
@@ -1057,24 +1059,29 @@ const FORELOCK = { normal: 0.52, long: 0.6, thick: 0.54, short: 0.26, brush: 0.2
  */
 /** Retard des pointes des crins sur le rebond de l'allure (1/s : plus petit, plus de retard). */
 const HAIR_BOUNCE_LAG = 7;
-const MANE_CARDS = 0.52;
+const MANE_CARDS = 1.15;
+/** Cartes par mèche de la crinière (côté droit) et points le long de chacune. */
+const LOCK_CARDS = 7;
+const LOCK_POINTS = 7;
 const MANE_LEFT = 0.2;
 const MANE_ROLL = 0.055;
 const LEFT_TAPER = 0.25;
 const LEFT_VSPAN = 0.5;
 const LEFT_STEP = 0.05;
-const MANE_MASS_LEN = 0.8;
-const FORE_CARDS = 0.6;
+const MANE_MASS_LEN = 0.66;
+const FORE_CARDS = 1.5;
 const FORE_THICK = 0.008;
 const FORE_LOCKS = 3;
 const FORE_LOCK_BUMP = 0.005;
 const FORE_CORE = 0.3;
-const TAIL_CARDS = 0.62;
+const TAIL_CARDS = 1.05;
+/** Cartes par mèche de la queue. */
+const TAIL_LOCK = 6;
 const TAIL_DEPTH = 0.8;
-const TAIL_WIDTH = 0.13;
+const TAIL_WIDTH = 0.118;
 const PLUME_WIDTH = 0.45;
-const TAIL_MASS_LEN = 0.95;
-const TAIL_RINGS = 18;
+const TAIL_MASS_LEN = 0.8;
+const TAIL_RINGS = 20;
 const TAIL_AROUND = 20;
 /** Rangées de la texture des crins (une mèche différente par quart de la hauteur) : [v du milieu, demi-hauteur]. */
 const HAIR_ROWS = [0, 1, 2, 3].map((k) => [(k + 0.5) / 4, 0.117]);
@@ -1397,7 +1404,7 @@ function maneCards(S, B, body, pos, coat) {
   const ct = [];
   for (let k = 0; k < NT; k++) ct.push(frameAt(k / (NT - 1)));
   // (le rouleau s'amincit au garrot et vers la nuque : sous la têtière, il ne monte plus entre les oreilles)
-  const env = (t) => smooth(0.0, 0.07, t) * (1 - smooth(0.8, 0.95, t));
+  const env = (t) => smooth(0.0, 0.07, t) * (1 - 0.75 * smooth(0.8, 0.93, t)) * (1 - smooth(0.92, 0.97, t));
   const fr = { t: 0, c: V(), up: V(), dir: V() };
   const fa = V();
   const fb = V();
@@ -1673,23 +1680,38 @@ function maneCards(S, B, body, pos, coat) {
   };
   const main = [];
   const fill = [];
+  // Mèches de la crinière : les cartes de droite vont par LOCK_CARDS dans une même mèche — racines étalées le long de la
+  // crête, pointes rapprochées —, chaque mèche avec sa longueur, son ton, son ondulation et son balancement : le bas de la
+  // crinière finit en mèches inégales, avec du jour entre elles, et non en frange coupée droit.
+  const nLocks = Math.max(8, Math.round(n / LOCK_CARDS));
+  const lockHalf = 0.62 / nLocks;
+  const crng = mulberry(4153);
+  const manes = [];
+  for (let k = 0; k < nLocks; k++) {
+    // (la première au ras du garrot)
+    const t = 0.03 + (k ? (k + 0.5 + (crng() - 0.5) * 0.5) / nLocks : 0) * 0.9;
+    manes.push({ t, len: (0.84 + 0.42 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t)), tone: 0.86 + 0.2 * crng(), ph: crng() * 6.28, swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)), pull: 0.5 + 0.3 * crng(), h: 0.003 + 0.007 * crng(), axis: null });
+  }
   for (let i = 0; i < n; i++) {
     const primary = i % 2 === 0;
-    // (jusqu'un peu avant la nuque : derrière les oreilles passe la têtière, les dernières mèches s'y retournaient)
-    const t = 0.03 + ((i + rng() * 0.9) / n) * 0.87;
+    const lk = manes[i % nLocks];
+    // (la première carte de chaque mèche en est l'axe ; les autres s'étalent de part et d'autre)
+    const turn = Math.floor(i / nLocks);
+    const o = turn ? (turn % 2 ? 1 : -1) * (0.35 + 0.65 * rng()) : 0;
+    const t = Math.min(0.915, Math.max(0.02, lk.t + o * lockHalf));
     const { c, dir, up } = frameAt(t);
     // (quelques cartes courtes passent à gauche, plus pour une crinière longue ou épaisse, à côté des mèches de
     // gauche de la masse)
     const ll = leftLock(t);
-    const sx = rng() < Math.max(st.other * 0.5, MANE_LEFT * (1 - ll)) ? 1 : -1;
+    const sx = turn && rng() < Math.max(st.other * 0.5, MANE_LEFT * (1 - ll)) ? 1 : -1;
     const across = -sx * (0.002 + rng() * 0.008);
     const root = c.clone().addScaledVector(up, -0.005).add(V(across, 0, 0));
-    const jit = 0.86 + 0.28 * rng();
+    const jit = lk.len * (1 - 0.22 * Math.abs(o) * rng());
     const L = len0 * prof(t) * jit;
     // (vers la nuque, les mèches ne se soulèvent plus : elles passent sous la têtière)
     const lift = st.lift * (1 - 0.8 * smooth(0.75, 0.9, t));
     const d0 = up.clone().multiplyScalar(lift).add(V(sx * (1 - lift * 0.4), 0, 0)).addScaledVector(dir, (rng() - 0.5) * 0.2);
-    const h = 0.002 + rng() * (primary ? 0.004 : 0.007);
+    const h = sx > 0 ? 0.002 + rng() * 0.004 : lk.h + rng() * 0.004;
     let pts;
     if (sx > 0) {
       // (celles de gauche, courtes : sur le flanc du rouleau puis des pointes qui dépassent de 3 à 9 cm sous son bord,
@@ -1705,11 +1727,24 @@ function maneCards(S, B, body, pos, coat) {
       for (let k = NL - 1; k < k0; k++) used += rowAt(t, k).distanceTo(rowAt(t, k + 1));
       const start = a.clone().addScaledVector(body.grad(a, V()), h);
       const Lr = Math.max(0.06, L - used);
-      pts = drape(mbody, start, b.sub(a).add(d0.clone().multiplyScalar(0.02)), Lr, { h, bend: 0.055 + rng() * 0.025, np: Lr > 0.24 ? 6 : 5, steps: 14, stick: 0.02, grav: gravAt(dir) });
+      pts = drape(mbody, start, b.sub(a).add(d0.clone().multiplyScalar(0.02)), Lr, { h, bend: 0.055 + rng() * 0.025, np: LOCK_POINTS, steps: 14, stick: 0.02, grav: gravAt(dir) });
+      // (vers la pointe, la carte rejoint l'axe de sa mèche ; toute la mèche se balance et ondule d'un bloc)
+      if (!lk.axis) lk.axis = pts.map((p) => p.clone());
+      pts.forEach((p, k) => {
+        const f = k / (LOCK_POINTS - 1);
+        const w = smooth(0.15, 0.95, f);
+        if (turn) p.lerp(lk.axis[k], lk.pull * w);
+        p.addScaledVector(dir, lk.swing * w + 0.009 * Math.sin(f * 8 + lk.ph) * smooth(0.1, 0.5, f));
+        const d = mbody(p);
+        if (d < h) p.addScaledVector(mbody.grad(p, gq, d), h - d);
+      });
     }
     // (normales de la peau, pas du champ « corps − épaisseur » : là où l'épaisseur décroît vers le bas, sa pente les
     // tournait vers le sol — sur une crinière grise, des taches vert sombre, la lumière du sol, sur les mèches)
-    const normals = pts.map((p) => body.grad(p, V()));
+    // (tournées un peu vers le bord de la mèche : chacune prend la lumière comme un volume arrondi)
+    const normals = pts.map((p) => body.grad(p, V()).addScaledVector(dir, sx > 0 ? 0 : 0.45 * o).normalize());
+    // (jamais vers le sol : sa lumière verte tachait les crins clairs)
+    for (const nn of normals) if (nn.y < -0.35) nn.setY(-0.35).normalize();
     if (style === 'long') {
       // Rideau ondulé : la mèche ondule en s'écartant de l'encolure (jamais vers elle) et un peu d'avant en arrière.
       const ph = rng() * 6.28;
@@ -1723,8 +1758,8 @@ function maneCards(S, B, body, pos, coat) {
     const m = Math.floor(pts.length / 2);
     const side = cardSide(normals[m], alongAt(pts, m), (rng() - 0.5) * 0.3);
     // (étroites, posées sur la masse : des pointes de mèches, pas des lames ; celles de gauche plus encore)
-    const w0 = (primary ? 0.07 + rng() * 0.018 : 0.052 + rng() * 0.014) * (sx > 0 ? 0.5 : 0.65);
-    const w1 = (primary ? 0.046 : 0.034) * (sx > 0 ? 0.4 : 0.65);
+    const w0 = (primary ? 0.07 + rng() * 0.018 : 0.052 + rng() * 0.014) * (sx > 0 ? 0.5 : 0.52);
+    const w1 = (primary ? 0.046 : 0.034) * (sx > 0 ? 0.4 : 0.42);
     // (bords compris : une carte peignée en arrière est de biais sur la crête, son bord haut dépassait du rouleau en
     // aileron — vue de gauche, une rangée de dents sur la crinière)
     cap(pts, side, (f) => ((w0 + (w1 - w0) * f) / 2) * (0.3 + 0.7 * smooth(0, 0.3, f)));
@@ -1733,7 +1768,7 @@ function maneCards(S, B, body, pos, coat) {
       // (racine sur la peau de la crête : tressée, la mèche s'y replie, sous le bouton ; partie du flanc du rouleau,
       // la carte en sort en pointe)
       root, rootTaper: 0.3,
-      color: grey(0.93 + rng() * 0.14), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 0,
+      color: grey((sx > 0 ? 1 : lk.tone) * (0.95 + rng() * 0.1)), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 0,
       // (celles de gauche moins traînées par le vent de la course : au galop, elles se dressaient en touffes)
       sway: sx > 0 ? 0.55 : 1,
       weights: (() => {
@@ -1945,8 +1980,9 @@ function forelockCards(S, B, body, base) {
     const primary = i % 2 === 0;
     const lk = i % NL;
     const len = lockLen[lk];
-    const e = (rng() - 0.5) * 0.9;
-    const fmax = Math.min(1.04, len * (0.94 + 0.12 * rng()));
+    // (quelques-unes débordent de leur mèche et s'arrêtent plus tôt ou plus tard : un bord de crins, pas un contour)
+    const e = (rng() - 0.5) * 2;
+    const fmax = Math.min(1.04, len * (0.72 + 0.4 * rng()));
     const h = 0.002 + rng() * 0.004;
     const zTop = -0.01 + rng() * 0.03;
     const pts = [];
@@ -1954,13 +1990,13 @@ function forelockCards(S, B, body, base) {
     for (let k = 0; k < 5; k++) {
       const f = (fmax * k) / 4;
       const fl = Math.min(f, len);
-      const x = lockX(lk, fl, e * (1 - 0.3 * f));
+      const x = lockX(lk, fl, e * (1 + 0.5 * f)) + 0.006 * Math.sin(f * 5 + i) * f;
       // (racine dans la peau, 4 mm sous elle : rentrée sous un bonnet, la mèche se replie sous le voile)
       pts.push(surfX(x, f, k ? thick(x, Math.min(1, f)) + h : -0.004, zTop));
       const [, hw] = foreLock(fl, len, lk, NL);
       // (plus fines qu'avant et plus nombreuses : des crins, pas des rubans plats ; le bout pas en épine — la texture le
       // finit en crins inégaux)
-      widths.push(Math.min((primary ? 0.019 : 0.015) * (1 - (0.6 * k) / 4) + 0.002, 1.1 * hw * halfM + 0.001));
+      widths.push(Math.min((primary ? 0.017 : 0.012) * (1 - (0.6 * k) / 4) + 0.002, 1.1 * hw * halfM + 0.001));
     }
     const normals = pts.map((p) => hd.grad(p, V()));
     const m = 2;
@@ -2144,7 +2180,8 @@ function tailCards(S, B, body, pos, coat, base) {
   // le bas de la queue finit en pointes de longueurs différentes, pas coupé droit à sa hauteur limite.
   const NA = TAIL_AROUND;
   const P = [];
-  const sOf = (k) => (Lm * k) / (NR - 1);
+  // (anneaux plus serrés sur le tronçon : la queue sort de la croupe en arrondi, sans arêtes)
+  const sOf = (k) => Lm * (k / (NR - 1)) ** 1.35;
   const colPh = rng() * 6.28;
   const colLen = (phi) => Math.min(1, 0.95 + 0.05 * Math.cos(phi) + 0.025 * Math.sin(3 * phi + colPh) + 0.02 * Math.cos(5 * phi));
   const sCol = (s, phi) => (s <= dockLen ? s : dockLen + (s - dockLen) * colLen(phi));
@@ -2192,10 +2229,10 @@ function tailCards(S, B, body, pos, coat, base) {
   let clump = null;
   for (let i = 0; i < n; i++) {
     const primary = i % 2 === 0;
-    if (i % 4 === 0) {
+    if (i % TAIL_LOCK === 0) {
       // (groupes en treillis de Fibonacci sur le tronçon : du haut vers le bas, chacun tourné du nombre d'or autour —
       // ni trou ni paquet d'un côté, vue de dos la queue est pleine et d'aplomb)
-      const k = i / 4;
+      const k = i / TAIL_LOCK;
       const sv = ((k * 0.618034 + 0.31) % 1) * 2 - 1;
       clump = {
         // (chaque groupe ondule en S autour de la queue — 2 à 3 cm de côté, une période et demie sur sa longueur — et
@@ -2203,18 +2240,19 @@ function tailCards(S, B, body, pos, coat, base) {
         // direction des crins, se casse en bandes au lieu d'allumer d'un bloc une carte droite)
         phi: Math.sign(sv) * Math.abs(sv) ** 1.15 * Math.PI * 0.92, ph: crng() * 6.28, amp: 0.2 + crng() * 0.14, fr: 6.5 + crng() * 2.5,
         // (queue en panache : les groupes s'écartent plus de la masse — du volume et des jours entre les mèches)
-        lift: (0.006 + crng() * 0.016) * (1 + 0.7 * plume), len: 0.88 + crng() * 0.22, u: (k + 0.5) / Math.ceil(n / 4),
+        lift: (0.008 + crng() * 0.026) * (1 + 0.7 * plume), len: 0.82 + crng() * 0.3, u: (k + 0.5) / Math.ceil(n / TAIL_LOCK), pull: 0.45 + 0.35 * crng(), tone: 0.84 + 0.24 * crng(),
       };
     }
     const u = Math.min(1, Math.max(0, clump.u + (rng() - 0.5) * 0.25)) ** 1.3;
-    const phi = clump.phi + (rng() - 0.5) * 0.35;
+    const dphi = (rng() - 0.5) * 0.6;
+    const phi = clump.phi + dphi;
     const cw = Math.max(0, Math.cos(phi));
     const s0 = u * dockLen;
     // (longueurs inégales, par mèche et par groupe : la queue finit en pointe irrégulière, pas coupée net)
     // (jamais plus de 6 % plus bas que la masse : au-delà, des pointes isolées pendaient sous la queue et, de loin au
     // téléphone, se lisaient en une pluie de points — à 10 %, il en restait deux ou trois)
-    const Ls = Math.min(Lm * 1.06 - s0, (Lt + dockLen * (1 - u)) * (0.8 + 0.2 * cw) * (0.86 + 0.26 * rng()) * clump.len);
-    const NPc = 10;
+    const Ls = Math.min((dockLen + Lh) * 1.02 - s0, (Lt + dockLen * (1 - u)) * (0.8 + 0.2 * cw) * (0.86 + 0.26 * rng()) * clump.len);
+    const NPc = 12;
     const h = 0.003 + rng() * 0.004;
     const pts = [];
     const normals = [];
@@ -2222,12 +2260,13 @@ function tailCards(S, B, body, pos, coat, base) {
       const f = k / (NPc - 1);
       const s = s0 + Ls * f;
       // (au-delà de la masse, la mèche rejoint l'axe : la pointe de la queue)
-      const beyond = smooth(Lm * 0.92, Lm * 1.25, s);
+      const beyond = smooth(Lm * 0.6, Lm * 1.45, s);
       const wf = smooth(0.12, 0.6, f);
       const off = (h + clump.lift * smooth(0.2, 0.8, f) * (0.65 + 0.35 * Math.sin(f * clump.fr + clump.ph + 1.6))) * (1 - beyond);
-      const pw = phi + clump.amp * Math.sin(f * clump.fr + clump.ph) * wf;
+      // (les cartes d'une mèche se rapprochent vers la pointe)
+      const pw = phi - dphi * clump.pull * smooth(0.2, 1, f) + clump.amp * Math.sin(f * clump.fr + clump.ph) * wf;
       const { p, F } = surface(s, pw, off, sCol(s, pw));
-      if (beyond > 0) p.lerp(F.p, beyond * 0.4);
+      if (beyond > 0) p.lerp(F.p, beyond * 0.55);
       // (au-dessus de la hauteur limite de la demi-largeur du ruban au moins : ses bords ne passent pas dessous)
       if (p.y < clear + 0.02) p.y = clear + 0.02;
       pts.push(p);
@@ -2237,11 +2276,11 @@ function tailCards(S, B, body, pos, coat, base) {
     const side = cardSide(normals[m], alongAt(pts, m), (rng() - 0.5) * 0.5);
     const root = pts[0].clone();
     const wR = dockW(dockAt(u)[0]);
-    const tone = 0.93 + rng() * 0.14;
+    const tone = clump.tone * (0.95 + rng() * 0.1);
     const [v, dv] = HAIR_ROWS[Math.floor(rng() * 4)];
     const card = {
       // (racine étroite : la mèche sort du tronçon en pointe, pas une plaque large posée sur le couard)
-      pts, normals, side, w0: primary ? 0.07 : 0.052, w1: primary ? 0.04 : 0.03, rootTaper: 0.22,
+      pts, normals, side, w0: primary ? 0.052 : 0.04, w1: primary ? 0.028 : 0.02, rootTaper: 0.22,
       // (texture jusqu'à 0,92 : ses crins les plus fins, tout au bout, laissés de côté — réduits au loin, des points)
       color: new THREE.Color(tone, tone, tone), uv: [0, 0.92, v, dv], kind: 2,
       // (du tronçon vers Tail2 sur la première moitié : une queue portée haut (arabe) retombe en arc)
@@ -2759,7 +2798,7 @@ function measureBraids(S, hair, cpos, base) {
   let tMane = 0.14;
   if (S.crest.length > 1) {
     for (let t = 0; t <= 0.5; t += 0.01) {
-      if (rootsAt(crestAt(t), 0.02) >= 2) {
+      if (rootsAt(crestAt(t), 0.02) >= LOCK_CARDS / 2) {
         tMane = Math.min(0.4, t + (0.4 * knobR) / Math.max(0.2, neckLen));
         break;
       }
@@ -4194,10 +4233,28 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     mane.geometry = l ? S.hairLod : S.hairGeo;
     if (lashes) lashes.visible = !l;
   };
+  // Poil en couches (horseFur.js) : gros plans des soins seulement, sur le pelage d'origine.
+  let shells = null;
+  model.setFurCloseUp = (on) => {
+    const plan = horseFurPlan(B, gfx.winterCoat.value);
+    const n = on ? furShellCount(plan.n, { closeUp: true }) : 0;
+    if (n && !shells) {
+      shells = makeHorseShells({
+        geo: S.coatGeo, coatMat, uniforms: makeFurUniforms(plan), plan, parent: root, hb,
+        make: (g, m) => {
+          const layer = new HorseMesh(g, m, hb);
+          layer.bind(skeleton, new THREE.Matrix4());
+          return layer;
+        },
+      });
+    }
+    shells?.setCount(n);
+  };
   let disposed = false;
   model.dispose = () => {
     if (disposed) return;
     disposed = true;
+    shells?.dispose();
     model.anim.dispose();
     releaseShape(S);
   };

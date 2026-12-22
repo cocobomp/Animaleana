@@ -163,6 +163,27 @@ export function lightManeOnLight(look) {
 }
 const { dapple: DAP, pinto: PIN, spots: SPOT, dun: DUN, roan: ROAN, blanket: BLANKET } = COAT_LOOKS;
 
+/**
+ * Bord d'une marque en poils : hHairTuft (−0,5 à 0,5), touffes et poils étirés dans le sens du poil, ajoutées au
+ * champ d'une marque (pie, balzanes, liste) — le poil d'une couleur passe par-dessus l'autre en mèches de 1 à 2 cm, au
+ * lieu d'un contour découpé. Les poils les plus fins s'effacent quand un pixel en couvre plusieurs.
+ */
+const HAIR_EDGE = /* glsl */ `
+vec3 hHairQ; // place dans le repère du poil : deux directions en travers, une le long
+float hHairSet; // 1 : sens du poil stable ; 0 : il tourne (haut des membres), les touffes s'y croiseraient
+void hHairFrame(vec3 P) {
+  vec3 f = normalize(vHFlowR);
+  vec3 a1 = normalize(cross(f, vec3(1.0, 0.0, 0.0)));
+  hHairQ = vec3(dot(P, a1), P.x, dot(P, f));
+  hHairSet = 1.0 - smoothstep(0.45, 0.62, -f.y) * (1.0 - smoothstep(0.85, 0.97, -f.y));
+}
+float hHairTuft(float aa) {
+  vec3 q = hHairQ;
+  float tuft = hNoise(q * vec3(170.0, 170.0, 38.0)) - 0.5;
+  float hair = hNoise(q * vec3(640.0, 640.0, 90.0) + 5.1) - 0.5;
+  return (tuft * 0.9 + hair * 0.9 * (1.0 - aa)) * hHairSet;
+}`;
+
 const COAT_FRAGMENT = /* glsl */ `
 hBare = 0.0;
 hMuz = 0.0;
@@ -228,6 +249,16 @@ hEarIn = 0.0;
   // (motifs larges — pommelures, taches — fondus en leur moyenne seulement quand un pixel couvre plusieurs cm)
   float aaW = clamp(length(fwidth(P)) * 22.0 - 0.15, 0.0, 1.0);
   vec3 c = hNatCoat * 0.9;
+
+  // Poil couché : traînées fines dans le sens du poil (et mèches un peu plus larges, lisibles à quelques mètres), sur la
+  // couleur et surtout sur le reflet satiné (hStreak) — il se casse en poils au lieu d'une plage lisse de plastique.
+  hHairFrame(P);
+  {
+    float fine = mix(hNoise(hHairQ * vec3(520.0, 520.0, 34.0)), 0.5, clamp(aa * 1.6, 0.0, 1.0));
+    float wide = mix(hNoise(hHairQ * vec3(110.0, 110.0, 9.0) + hSeed), 0.5, aaW);
+    hStreak = mix(0.0, (fine - 0.5) * 1.2 + (wide - 0.5) * 0.22, hHairSet * (1.0 - 0.75 * headW) * (1.0 - isHoof));
+    c *= 1.0 + hStreak * 0.16;
+  }
 
   // (grain du poil, en traînées le long du corps : casse le reflet)
   hGrainV = mix(hNoise(P * vec3(240.0, 120.0, 45.0)), 0.5, aa);
@@ -325,7 +356,11 @@ ${NATURAL_BODY}
     float jag = (hNoise(P * 20.0 + hSeed) - 0.5) * ${glf(PIN.jag)} * (1.0 - 0.67 * isHead);
     float back = bodyS * smoothstep(0.35, 0.9, up) * smoothstep(-0.6, -0.2, -abs(P.z + 0.1));
     float t = pn + jag + isLeg * (1.0 - smoothstep(0.1, 0.7, h)) * 0.45 - headW * 0.5 + back * 0.12;
-    float wdt = max(fwidth(t) * 0.75, 0.002);
+    // (contour cassé à deux échelles, puis en poils : ni courbes lisses de dessin, ni bord net)
+    t += (hNoise(P * 13.0 + hSeed + 6.0) - 0.5) * 0.09 * (1.0 - 0.6 * isHead);
+    // (touffes de même longueur partout : décalage en mètres × pente du champ)
+    t += hHairTuft(aa) * 0.03 * min(1.6, length(fwidth(t)) / max(length(fwidth(P)), 1e-6));
+    float wdt = max(fwidth(t) * 0.75, 0.012);
     c = mix(c, hSec, smoothstep(0.5 - wdt, 0.5 + wdt, t) * hPinto * (1.0 - isHoof - isSkin));
   }
 
@@ -402,7 +437,7 @@ ${NATURAL_BODY}
 
   // Balzanes : blanc en bas des membres (hauteur propre à chaque membre).
   float sockH = legI < 0.5 ? hSocks.x : legI < 1.5 ? hSocks.y : legI < 2.5 ? hSocks.z : hSocks.w;
-  float sock = isLeg * step(0.01, sockH) * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07));
+  float sock = isLeg * step(0.01, sockH) * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07 + hHairTuft(aa) * 0.045));
   sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
   c = mix(c, hWhite, sock);
 
@@ -413,7 +448,7 @@ ${NATURAL_BODY}
   if (hFace > 0.5 && isHead > 0.5) {
     // (dentelure du bord divisée par 2,5 : à ± 3 cm sur une liste de 5 cm de demi-largeur, elle faisait des dents de
     // scie et des gouttes blanches détachées ; le bord reste irrégulier par wob, mais net)
-    float fn = (hNoise(P * 40.0) - 0.5) * 0.024;
+    float fn = (hNoise(P * 40.0) - 0.5) * 0.024 + hHairTuft(aa) * 0.012;
     float wob = (hNoise(vec3(hl.z * 9.0, hSeed, 1.7)) - 0.5) * 0.024 + (hNoise(vec3(hl.z * 31.0, hl.x * 18.0, hSeed)) - 0.5) * 0.01
       + (hNoise(vec3(hl.z * 6.0 + sign(hl.x) * 3.1, hSeed, 4.2)) - 0.5) * 0.014;
     float ax = abs(hl.x) + wob;
@@ -948,6 +983,7 @@ float hMuz; // bout du nez : poil ras et clairsemé, plus lisse
 float hHoofV; // corne des sabots (plus lisse que le poil)
 float hGrainV; // grain du poil couché vers l'arrière (0-1, 0,5 de loin) : le reflet se casse au lieu d'un latex lisse
 float hDarkV; // poil presque noir (bas des membres et crins d'un bai…) : pas de reflet doré dessus
+float hStreak; // traînées du poil couché (autour de 0)
 float hEarIn; // intérieur des oreilles (poils mats)
 float hReliefK; // part gardée de la carte de relief (moins au paturon et au grasset, où elle faisait des plis et des anneaux)
 float hLid; // paupière supérieure (relief lissé, poil plus foncé et mat)
@@ -955,14 +991,15 @@ float hLidDome; // part de la normale en dôme (paupière supérieure seulement 
 ${NOISE}
 ${FORE_GLSL}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-${SATIN_DIRECT}`)
+${SATIN_DIRECT}
+${HAIR_EDGE}`)
       .replace('#include <map_fragment>', `${real ? 'vec4 hDetTex = texture2D( map, vMapUv );\nhAOt = hDetTex.g;' : '#include <map_fragment>\nhAOt = 1.0;'}
 ${COAT_FRAGMENT}`)
       // Sabots plus lisses et brillants que le poil (corne : 0,45 environ), bout du nez aussi (0,35 environ).
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor *= mix(1.0, 0.55, step(5.5, vHPart) * step(vHPart, 6.5));
 roughnessFactor *= mix(1.0, 0.8, hHoofV) * mix(1.0, 0.62, hMuz);
-roughnessFactor = clamp(roughnessFactor * (0.78 + 0.44 * hGrainV), 0.04, 1.0);
+roughnessFactor = clamp(roughnessFactor * (0.78 + 0.44 * hGrainV) * (1.0 - 0.25 * hStreak), 0.04, 1.0);
 roughnessFactor = mix(roughnessFactor, 0.9, max(hEarIn, hLid));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 #ifdef USE_SHEEN

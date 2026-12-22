@@ -17,6 +17,7 @@ export const gfx = {
   wet: { value: 0 },
   snow: { value: 0 }, // ❄️ neige tombée ou givre sur l'herbe (0 à 1, src/game/seasonGround.js)
   snowTop: { value: 0 }, // ❄️ neige sur les toits, branches et rochers (snowCap.js) : gfx.snow, ou 1 dans un lieu enneigé
+  winterCoat: { value: 0 }, // poil d'hiver des animaux (0 à 1) : plus long et plus mat, fixé par World.build selon la saison
   texScale: 1,
   msaa: false,
   skyRim: { value: [0.28, 0.36, 0.5] },

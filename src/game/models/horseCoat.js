@@ -290,7 +290,7 @@ hEarIn = 0.0;
       float spot = 1.0 - smoothstep(r - ${glf(DAP.soft)}, r + 0.05, d1);
 #ifdef H_HQ
       vec3 cs = hCell(Pd * ${glf(DAP.cell * 1.9)} + hSeed * 1.3 + 5.0);
-      spot = max(spot, (1.0 - smoothstep(r - ${glf(DAP.soft)}, r + 0.05, cs.x)) * step(0.5, cl.z));
+      spot = max(spot, (1.0 - smoothstep(0.0, r + 0.05, cs.x)) * 0.7 * step(0.5, cl.z));
 #endif
       spot = mix(spot, ${glf(DAP.mean)}, aaW);
       float zone = min(1.0, (bodyS + isLeg * smoothstep(0.55, 0.9, h)) * smoothstep(-0.7, 0.1, up) * (0.6 + 0.55 * hFbm(P * 1.3 + 3.0)));
@@ -405,7 +405,8 @@ ${NATURAL_BODY}
     vec3 cl = hCell(P * vec3(8.5, 8.5, 7.5) + hSeed);
     float small = clamp(headW + isLeg * (1.0 - smoothstep(0.3, 0.85, h)), 0.0, 1.0);
     float r = mix(${glf(SPOT.rMin)}, ${glf(SPOT.rMax)}, fract(cl.z * 3.7)) * mix(1.15, 0.7, small);
-    float dd = cl.x + (hNoise(P * 45.0) - 0.5) * 0.06;
+    // (contour en poils, un peu irrégulier : pas un rond peint)
+    float dd = cl.x + (hNoise(P * 45.0) - 0.5) * 0.08 + (hNoise(P * 17.0 + hSeed) - 0.5) * 0.09 + hHairTuft(aa) * 0.11;
     float rear = smoothstep(0.35, -0.55, P.z);
     // (les taches d'avant — step(0,22, id) — toutes gardées, et quelques-unes de plus vers l'arrière)
     float present = max(step(0.22, cl.z), step(mix(0.22, 0.04, rear) - hBlanket * 0.08, cl.z));

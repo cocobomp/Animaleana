@@ -1717,7 +1717,7 @@ function maneCards(S, B, body, pos, coat) {
       // (celles de gauche, courtes : sur le flanc du rouleau puis des pointes qui dépassent de 3 à 9 cm sous son bord,
       // pas un second rideau)
       // (parties du milieu du flanc : plus haut, leur bord dépassait de la silhouette du rouleau en dents de scie)
-      pts = resample(leftPath(t, (0.03 + 0.06 * rng()) * Math.min(1.4, 0.8 + len0), 1, h * 0.5).pts.slice(2 + Math.floor(rng() * 2)), 5);
+      pts = resample(leftPath(t, (0.035 + 0.035 * rng()) * Math.min(1.4, 0.8 + len0), 1, h * 0.5).pts.slice(2 + Math.floor(rng() * 2)), 5);
     } else {
       // (celles de droite : de la nappe, une ou deux colonnes après la crête, dans le sens de la nappe)
       const k0 = NL + Math.floor(rng() * 2);
@@ -3664,8 +3664,10 @@ function featherCards(S, B, look) {
     if (!(traits.roan > 0)) legC.copy(naturalCoat(legC, look.seed ?? 1));
     if (!white && !traits.points) legC.multiplyScalar(1.2).lerp(new THREE.Color(0xd9c3a5), 0.1);
     legC.copy(hairColor(legC));
+    // (blancs comme la balzane d'où ils sortent, pas gris)
+    if (white) legC.multiplyScalar(1.3);
     // (rubans fins et nombreux : des poils, pas des bottes pleines)
-    const n = Math.round(18 + 22 * B.feathers);
+    const n = Math.round(24 + 30 * B.feathers);
     const b3 = BONE_INDEX[k + '3'];
     const b4 = BONE_INDEX[k + '4'];
     const fy = F.y;
@@ -3676,16 +3678,22 @@ function featherCards(S, B, look) {
       const d = V(Math.sin(a) * sx * 0.95, 0, -Math.cos(a));
       const fan = d.clone().add(V(0, 0, -0.45)).normalize();
       // (sur l'axe du canon, un peu au-dessus du boulet, plus haut derrière)
-      const y0 = fy + (0.05 + 0.13 * B.feathers * (0.55 + 0.45 * Math.cos(a))) * (0.9 + rng() * 0.2);
+      const y0 = fy + (0.05 + 0.13 * B.feathers * (0.55 + 0.45 * Math.cos(a))) * (0.6 + rng() * 0.75);
       const u = (K.y - y0) / Math.max(0.01, K.y - fy);
       const axisP = K.clone().lerp(F, Math.min(1.2, Math.max(0, u)));
-      const p0 = V(axisP.x, y0, axisP.z).addScaledVector(d, r);
-      const end = V(p0.x, 0.012, sole.z + (p0.z - F.z) * 0.7).addScaledVector(fan, 0.06 + rng() * 0.04);
-      const pts = [0, 0.33, 0.66, 1].map((f) => p0.clone().lerp(end, f).addScaledVector(fan, 0.016 * Math.sin(f * Math.PI)));
+      // (racine contre le canon, plus fin que le boulet)
+      const p0 = V(axisP.x, y0, axisP.z).addScaledVector(d, r * 0.62);
+      // (les poils gonflent au boulet puis retombent sur le sabot, chacun à sa longueur : droits et évasés jusqu'au sol,
+      // ils se lisaient en balai)
+      const end = V(p0.x, 0.012 + 0.045 * rng() ** 2, sole.z + (p0.z - F.z) * 0.7).addScaledVector(fan, 0.035 + rng() * 0.035);
+      const puff = 0.022 + 0.014 * rng();
+      const curl = (rng() - 0.5) * 0.02;
+      const pts = [0, 0.25, 0.5, 0.75, 1].map((f) => p0.clone().lerp(end, f).addScaledVector(fan, puff * Math.sin(f * Math.PI) ** 0.8)
+        .add(V(-d.z, 0, d.x).multiplyScalar(curl * f * f)));
       cards.push({
         // (racine étroite : pas de bord horizontal net en haut ; pointes des mèches au bas, effilées)
-        pts, w0: 0.012, w1: 0.03, side: V(-d.z, 0, d.x), normal: fan.clone(), color: legC.clone().multiplyScalar(0.92 + rng() * 0.16),
-        uv: [0.3 + rng() * 0.05, 1, HAIR_ROWS[j % 4][0] + (rng() - 0.5) * 0.08, 0.07], sway: 0.35, kind: 3,
+        pts, w0: 0.014, w1: 0.022, side: V(-d.z, 0, d.x), normal: fan.clone().add(V(0, 0.35, 0)).normalize(), color: legC.clone().multiplyScalar(0.92 + rng() * 0.16),
+        rootTaper: 0.3, uv: [0.02 + rng() * 0.05, 1, HAIR_ROWS[j % 4][0] + (rng() - 0.5) * 0.08, 0.07], sway: 0.35, kind: 3,
         weights: (p) => {
           const w = smooth(fy + 0.03, fy - 0.03, p.y);
           return [[b3, 1 - w], [b4, w]].filter(([, x]) => x > 0.001);

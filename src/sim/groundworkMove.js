@@ -21,6 +21,7 @@ export const MOVE = {
   hipTime: 3.2, // (s) un pied après l'autre
   fore: 0.5, // (m, taille 1) ses antérieurs, devant son milieu : le pivot des hanches
   off: 0.72, // (m, taille 1) il ne te marche pas dessus
+  aside: 1, // (m/s) il s'écarte de toi : moins fort que les barrières ne le retiennent (src/game/groundwork/place.js)
   neck: { to: 1.35, off: 0.42 }, // (m, taille 1) son encolure, plus fine : elle ne passe pas sur toi non plus
 };
 const FAR_ROPE = 1; // (m) au bout de la corde, il presse le pas pour te suivre
@@ -174,7 +175,7 @@ function stepHips(m, env, dt, out) {
 }
 
 /** Il ne te marche jamais dessus : son corps, et son encolure, s'écartent de toi. */
-function keepOff(m, env) {
+function keepOff(m, env, dt) {
   const s = Math.sin(m.heading);
   const c = Math.cos(m.heading);
   const half = MOVE.off * env.scale;
@@ -185,8 +186,9 @@ function keepOff(m, env) {
   const d = Math.hypot(dx, dz);
   const need = t > half ? MOVE.neck.off * env.scale : half + 0.1;
   if (d >= need || d < 1e-4) return;
-  m.x += (dx / d) * (need - d) * 0.2;
-  m.z += (dz / d) * (need - d) * 0.2;
+  const by = Math.min((need - d) * 0.2, MOVE.aside * dt);
+  m.x += (dx / d) * by;
+  m.z += (dz / d) * by;
 }
 
 const STEPS = { circle: stepCircle, change: stepChange, come: stepCome, near: stepNear, back: stepBack, hips: stepHips, join: stepJoin };
@@ -204,7 +206,7 @@ export function stepMove(m, env, dt) {
   m.heading += m.turn * dt;
   m.x += Math.sin(m.heading) * m.speed * dt;
   m.z += Math.cos(m.heading) * m.speed * dt;
-  keepOff(m, env);
+  keepOff(m, env, dt);
   const after = Math.atan2(m.x - env.circle.x, m.z - env.circle.z);
   m.arc = m.mode === 'circle' ? wrapAngle(after - before) * m.dir : 0;
   return out;

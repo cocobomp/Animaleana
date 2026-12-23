@@ -9,8 +9,11 @@ import { bodyGap } from '../../sim/herdSpace.js';
 const BODY = 0.5; // (m) sa demi-largeur et un peu d'air ; en tournant, son nez et sa croupe débordent : BODY_TURN × taille
 const BODY_TURN = 0.36;
 const ENDS = 0.6; // (m, taille 1) son poitrail devant son milieu, sa croupe derrière
+const BODY_POINTS = [0, 0.33, 0.67, 1, -0.33, -0.67, -1]; // (part de ENDS) du milieu vers la tête, puis vers la croupe
+const PUSH = { steps: 1.6, least: 1.8 }; // (part de sa vitesse ; m/s)
 const ENDS_R = 0.36;
 const FLANK = 0.12;
+const SIDE = 0.4; // (m, taille 1) son flanc, et ton épaule
 const WATCH = 1.3; // (m) il regarde au moins jusque-là devant lui, plus loin s'il va vite
 const WATCH_TIME = 0.95; // (s)
 const STOP_GAP = 0.3; // (m) plus près d'un autre, il s'arrête
@@ -34,20 +37,43 @@ export function freeAround(world, at, reach, scale = 1) {
 }
 
 /**
- * Barrières, bâtiments : son poitrail et sa croupe n'y entrent pas. isRound : sur le cercle, la place est déjà vérifiée, on
- * garde juste ses flancs. Renvoie de combien il a été repoussé (m).
+ * Barrières, bâtiments : il n'y entre pas, du poitrail à la croupe. De son milieu vers ses bouts : il reste du côté où est
+ * son milieu. isRound : sur le cercle, la place est déjà vérifiée, on garde juste ses flancs. Jamais d'un coup : il s'écarte
+ * à la vitesse où il marche. Renvoie de combien il a été repoussé (m).
  */
-export function keepOut(world, m, scale, isRound = false) {
-  let pushed = 0;
-  for (const along of [ENDS, -ENDS]) {
-    const at = { x: m.x + Math.sin(m.heading) * along * scale, z: m.z + Math.cos(m.heading) * along * scale };
-    const { x, z } = at;
+export function keepOut(world, m, { scale, isRound, dt }) {
+  let dx = 0;
+  let dz = 0;
+  for (const share of BODY_POINTS) {
+    const along = share * ENDS * scale;
+    const x = m.x + dx + Math.sin(m.heading) * along;
+    const z = m.z + dz + Math.cos(m.heading) * along;
+    const at = { x, z };
     world.resolveCollisions(at, (isRound ? FLANK : ENDS_R) * scale);
-    m.x += at.x - x;
-    m.z += at.z - z;
-    pushed += Math.hypot(at.x - x, at.z - z);
+    dx += at.x - x;
+    dz += at.z - z;
   }
-  return pushed;
+  const far = Math.hypot(dx, dz);
+  if (far < 1e-6) return 0;
+  const k = Math.min(1, (PUSH.steps * Math.abs(m.speed) + PUSH.least) * dt / far);
+  m.x += dx * k;
+  m.z += dz * k;
+  return far * k;
+}
+
+/** Et toi, tu ne marches pas à travers lui : tu t'arrêtes contre son flanc. at : ta place (elle change). */
+export function keepBeside(at, m, scale) {
+  const s = Math.sin(m.heading);
+  const c = Math.cos(m.heading);
+  const half = ENDS * scale;
+  const t = Math.max(-half, Math.min(half, (at.x - m.x) * s + (at.z - m.z) * c));
+  const dx = at.x - m.x - s * t;
+  const dz = at.z - m.z - c * t;
+  const d = Math.hypot(dx, dz);
+  const need = SIDE * scale + 0.1;
+  if (d >= need || d < 1e-4) return;
+  at.x += (dx / d) * (need - d);
+  at.z += (dz / d) * (need - d);
 }
 
 /** La voie devant lui, de 0 (quelqu'un est là : il s'arrête) à 1 (libre). others : les autres animaux. */

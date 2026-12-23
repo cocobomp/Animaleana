@@ -106,6 +106,50 @@ describe('près des barrières', () => {
   });
 });
 
+describe('n\'importe quel ordre, n\'importe où', () => {
+  const box = (x, z, hw, hd) => ({ x, z, hw, hd });
+  const pen = (w, d) => [box(0, d, w, 0.1), box(0, -d, w, 0.1), box(w, 0, 0.1, d), box(-w, 0, 0.1, d)];
+  const LANDS = { 'petit enclos': pen(4.5, 4.5), couloir: pen(20, 2.5), 'coin de bâtiment': [box(6, 6, 4, 3), box(-7, 2, 2, 6), box(0, -9, 12, 0.1)] };
+  const ORDERS = ['faster', 'faster', 'slower', 'change', 'come', 'back', 'hips', 'free', 'join'];
+
+  it('il ne traverse jamais rien, et il ne saute jamais d\'une place à l\'autre', () => {
+    let seed = 1;
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648));
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    for (const [name, colliders] of Object.entries(LANDS)) {
+      for (const [k, breed] of ['selle_francais', 'shetland', 'percheron', 'selle_francais'].entries()) {
+        seed = 1000 + k * 77;
+        const g = stage({ breed, colliders });
+        let last = { x: g.S.move.x, z: g.S.move.z };
+        let orderT = 0;
+        let walkT = 0;
+        let speed = 0;
+        g.play(40, (dt) => {
+          orderT -= dt;
+          walkT -= dt;
+          if (orderT <= 0) {
+            orderT = 1 + Math.random() * 5;
+            g.S.orders.give(pick(ORDERS));
+          }
+          if (walkT <= 0) {
+            walkT = 1.5 + Math.random() * 6;
+            speed = pick([0, 0, 1.2]);
+            if (speed) g.player.heading = Math.random() * 6.28;
+          }
+          g.walk(speed)(dt);
+          const { move } = g.S;
+          expect(intoFences(move, g.e.scale, colliders), `${name}, ${breed}, ${move.mode}`).toBeLessThan(0.02);
+          expect(Math.hypot(move.x - last.x, move.z - last.z), `${name}, ${breed}, ${move.mode}`).toBeLessThan(0.25);
+          last = { x: move.x, z: move.z };
+        });
+        expect([last.x, last.z, g.S.move.heading, g.S.move.speed].every(Number.isFinite)).toBe(true);
+        g.S.dispose();
+      }
+    }
+    random.mockRestore();
+  });
+});
+
 describe('le matériel', () => {
   it('stick, longue longe, plots et barres : posés, tenus, puis tout est rendu', () => {
     const freed = new Set();

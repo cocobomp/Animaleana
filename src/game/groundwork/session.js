@@ -19,7 +19,7 @@ import { Lesson } from './lesson.js';
 import { LungeLine } from './lungeLine.js';
 import { Manners } from './manners.js';
 import { Orders, ROUND } from './orders.js';
-import { Room, freeAround, keepOut } from './place.js';
+import { Room, freeAround, keepBeside, keepOut } from './place.js';
 import { Props } from './props.js';
 import { StickInHand } from './stickInHand.js';
 import { say } from './voice.js';
@@ -124,8 +124,9 @@ export class Session {
       push: this.hop.push, isAir: !!this.hop.air, leader, ...this.around(leader),
     }, dt);
     // (contre une barrière, il s'arrête : il ne marche pas sur place)
-    const pushed = keepOut(this.game.world, move, this.e.scale ?? 1, this.isTurning);
+    const pushed = keepOut(this.game.world, move, { scale: this.e.scale ?? 1, isRound: this.isTurning, dt });
     if (!this.isTurning && pushed > Math.abs(move.speed) * dt * STUCK) move.speed *= Math.exp(-dt * STUCK_EASE);
+    if (leader.speed > JOIN.stop) keepBeside(position, move, this.e.scale ?? 1);
     this.body.place(move, this.hop.height);
     return events;
   }

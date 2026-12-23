@@ -81,9 +81,11 @@ function entityOf(a, scene, { x, z }) {
 }
 
 /** Une séance prête. at : où tu es ; tools : le matériel acheté. Renvoie aussi play(s, chaque image) et said (les messages). */
-export function stage({ at = { x: 0, z: 0 }, breed = 'selle_francais', gear = { halter: { item: 'halter', color: 'red' } }, tools = [] } = {}) {
+export function stage({
+  at = { x: 0, z: 0 }, breed = 'selle_francais', gear = { halter: { item: 'halter', color: 'red' } }, tools = [], colliders = FENCES,
+} = {}) {
   const scene = new THREE.Scene();
-  const world = { colliders: FENCES, heightAt: () => 0, isWater: () => false, dirtAt: () => 0, resolveCollisions: M.World.prototype.resolveCollisions };
+  const world = { colliders, heightAt: () => 0, isWater: () => false, dirtAt: () => 0, resolveCollisions: M.World.prototype.resolveCollisions };
   const profile = M.createProfile({ name: 'Léa' });
   profile.coins = 1e6;
   for (const id of tools) M.buyGear(profile, id);
@@ -129,12 +131,12 @@ export function stage({ at = { x: 0, z: 0 }, breed = 'selle_francais', gear = { 
 }
 
 /** De combien il entre dans une barrière (m), du poitrail à la croupe ; 0 : pas du tout. */
-export function intoFences(m, scale) {
+export function intoFences(m, scale, colliders = FENCES) {
   let deep = 0;
   for (const k of [0.6, 0.3, 0, -0.3, -0.6]) {
     const x = m.x + Math.sin(m.heading) * k * scale;
     const z = m.z + Math.cos(m.heading) * k * scale;
-    for (const c of FENCES) deep = Math.max(deep, Math.min(c.hw - Math.abs(x - c.x), c.hd - Math.abs(z - c.z)));
+    for (const c of colliders) deep = Math.max(deep, Math.min(c.hw - Math.abs(x - c.x), c.hd - Math.abs(z - c.z)));
   }
   return deep;
 }

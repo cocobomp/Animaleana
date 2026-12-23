@@ -9,12 +9,12 @@ const smooth = (a, b, x) => {
 
 // Sens de l'oreille gauche (x vers l'extérieur) au sommet de l'arche puis pendante, et côté de sa conque : vers le bas
 // dans l'arche, vers la joue ensuite.
-const ARCH = { along: [0.94, -0.08, -0.1], open: [0.1, -1, 0.2] };
-const HANG = { along: [0.2, -0.97, 0.1], open: [-1, -0.18, 0.3] };
+const ARCH = { along: [0.86, -0.42, 0], open: [-0.4, -0.86, 0.25] };
+const HANG = { along: [0.04, -0.97, 0.18], open: [-1, -0.18, 0.3] };
 // Côté ouvert de l'oreille dressée du modèle.
 const OPEN_UP = [0.4, 0, 1];
 // Parts de la longueur où l'oreille atteint l'arche, puis pend.
-const BEND = [0, 0.24, 0.5];
+const BEND = [0, 0.2, 0.46];
 const STEPS = 48;
 
 /** Direction de l'oreille pendante (side : 1 gauche, -1 droite), repère du lapin. */
@@ -22,6 +22,8 @@ export const earHangDir = (side) => V(HANG.along[0] * side, HANG.along[1], HANG.
 
 /** Côté de la face rose d'une oreille tombante (x vers l'extérieur) : tourné vers la joue. */
 export const LOP_EAR_IN = HANG.open;
+/** Lumière qui traverse l'oreille pendante : elle est couchée contre la joue, le contre-jour ne la rosit presque pas. */
+export const LOP_EAR_GLOW = 0.1;
 
 function frame(along, open) {
   const t = along.clone().normalize();

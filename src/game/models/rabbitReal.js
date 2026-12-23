@@ -20,7 +20,7 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
-import { LOP_EAR_IN, earDrop, earHangDir } from './rabbitEars.js';
+import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir } from './rabbitEars.js';
 import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 import {
@@ -1154,7 +1154,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   const spheres = keepCfg.nose ? [{ s: new THREE.Vector4(L0.nose.x, L0.nose.y, L0.nose.z - keepCfg.nose[0] * 0.3, keepCfg.nose[0]), l: keepCfg.nose[1] }] : [];
   const coatMat = rabbitCoatMaterial(base.prims.coat.material, uniforms, {
     role: 'fur', means: base.means, contrast: base.cfg.grain, keep: { ...keepCfg, spheres },
-    earIn: B.earDrop ? LOP_EAR_IN : base.cfg.earIn,
+    earIn: B.earDrop ? LOP_EAR_IN : base.cfg.earIn, earGlow: B.earDrop ? LOP_EAR_GLOW : undefined,
   });
   coatMat.roughness = plan.dark ? 0.66 : 0.88;
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null, margin: 0.02 + Math.max(0, B.fur) + B.cardLen * 0.6 };

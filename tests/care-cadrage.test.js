@@ -8,6 +8,7 @@ import { ctxFor, loadPets, makePetStage, run } from './fixtures/petStage.js';
 const PHONE = { w: 362, h: 616 };
 const MIN_WIDTH = 0.85;
 const FINGER = 44; // px
+const IDLE_PHASE = 52.78; // s
 
 let games;
 beforeAll(async () => {
@@ -33,6 +34,9 @@ describe('gros plans des soins au téléphone', () => {
       const { a, sc } = makePetStage({ species, breed, ...PHONE });
       const ctx = ctxFor(a, sc, PHONE.w, PHONE.h);
       const game = games[species].brush(ctx);
+      // (la respiration et les gestes partent d'un numéro d'objet : sans phase fixe, un fichier de moins à charger
+      // changeait la pose mesurée)
+      sc.model.anim.t = IDLE_PHASE;
       run(ctx, game, sc, 1);
       expect(widthOf(sc)).toBeGreaterThan(MIN_WIDTH);
       const { view } = ctx;

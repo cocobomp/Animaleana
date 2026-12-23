@@ -101,6 +101,9 @@ export function makeRabbitLandUniforms(L, paws) {
   };
 }
 
+// Lumière qui traverse l'oreille dressée à contre-jour (part de earGlowF : à pleine force, elle était orange fluo).
+const EAR_GLOW = 0.55;
+
 const COMMON_V = /* glsl */ `
 attribute vec3 cmpRest;
 attribute vec4 cmpPart;
@@ -186,6 +189,7 @@ uniform vec4 cKeepOpt;
 uniform float cEyeR;
 uniform vec4 cPaw[2];
 uniform vec4 cEarIn;
+uniform float cEarGlow;
 varying vec3 vCmpPos;
 varying vec4 vCmpPart;
 varying float vCmpLow;
@@ -466,6 +470,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
     cKeepOpt: { value: new THREE.Vector4(0, keep.pink && !card ? 1 : 0, 0, 0) },
     // intérieur des oreilles : côté de la face rose (x vers l'extérieur, y en haut, z devant), force (0 : sans)
     cEarIn: { value: new THREE.Vector4(...(opts.earIn ?? [0, 0, 1]), opts.earIn && !card ? 1 : 0) },
+    cEarGlow: { value: opts.earIn && !card ? (opts.earGlow ?? EAR_GLOW) : 0 },
   };
   const uniforms = { ...shared, ...own };
   mat.onBeforeCompile = (sh) => {
@@ -479,7 +484,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
       .replace('#include <color_fragment>', card
         ? `#include <color_fragment>\nvec3 cardC0 = diffuseColor.rgb;\n${COLOR_F}\ndiffuseColor.rgb *= (0.93 + 0.26 * vCmpLow) * (0.76 + 0.3 * clamp(cardC0.r / max(cardC0.g, 0.05), 0.4, 1.0)) * (0.7 + 0.3 * (1.0 - pow(abs(vMapUv.x * 2.0 - 1.0), 2.0)));`
         : `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarIn.w')}\n${furSheenF('1.0')}`)
+      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('1.0')}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.62, cHair.x), 0.45, cWet);');
     // (cartes : chaque mèche d'une teinte un peu à elle, ses bords un peu plus sombres que son milieu — une mèche ronde,
     // pas un ruban de papier d'une seule teinte vu de près)
@@ -491,6 +496,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v10');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v11');
   return mat;
 }

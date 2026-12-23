@@ -36,6 +36,7 @@ import {
 import { makeHeadAnchor, makeNeckAnchor, muzzleRing } from './goatReal.js';
 import { fitRuminantHead } from './ruminantGear.js';
 import { vertexOcclusion } from './ruminantLook.js';
+import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { cowFurPlan, makeCowShells } from './ruminantFur.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 
@@ -1534,7 +1535,7 @@ export function animateRealCow(e, dt, sad) {
   anim.skipDt = 0;
   anim.skipN = 0;
   const st = (e.cowSt ??= {});
-  e.restSeed ??= ((d.id?.charCodeAt?.(0) ?? 7) + (d.id?.charCodeAt?.(1) ?? 3)) * 1.37;
+  e.restSeed ??= restSeedOf(d.id);
   const t = e.time ?? 0;
   const calf = md.calf;
   st.v = e.speed / Math.max(0.15, scale);
@@ -1561,9 +1562,10 @@ export function animateRealCow(e, dt, sad) {
   // (une vache dont le veau tète reste debout : nursedFor, compté par le veau)
   if (e.nursedFor > 0) e.nursedFor -= dt;
   const restLie = idle && !(anim.milkT > 0) && !(e.nursedFor > 0) && Math.sin(t * 0.04 + e.restSeed) > 0.62;
+  const rising = risingToGo(anim, dt);
   let posture = 'stand';
   if (e.sleeping) posture = 'sleep';
-  else if (!st.moving && !e.scripted && !e.herdCtrl && !(anim.milkT > 0) && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
+  else if (!st.moving && !e.scripted && !e.herdCtrl && !(anim.milkT > 0) && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
   st.posture = posture;
   st.ruminate = posture === 'lie' && Math.sin(t * 0.12 + e.restSeed * 0.7) > -0.25;
   // Gestes : traite, manger à l'auge ou se frotter à la brosse, téter (veau près de sa mère), toilettage, gambader,

@@ -28,6 +28,7 @@ import { makeGoatUniforms, setGoatCoat, goatMaterial } from './goatCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
 import { vertexOcclusion } from './ruminantLook.js';
+import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
 import {
@@ -1118,7 +1119,7 @@ function browseFence(e, dt, anim, scale) {
     return null;
   }
   if (!b) {
-    if (e.state !== 'idle' || e.speed > 0.05 || anim.posture !== 'stand' || e.model.kid || e.stage === 'baby') return null;
+    if (e.state !== 'idle' || e.speed > 0.05 || anim.posture !== 'stand' || anim.trans || e.model.kid || e.stage === 'baby') return null;
     anim.browseCheck = (anim.browseCheck ?? 2 + Math.random() * 6) - dt;
     if (anim.browseCheck > 0) return null;
     anim.browseCheck = 6 + Math.random() * 10;
@@ -1362,7 +1363,7 @@ export function animateRealGoat(e, dt, sad) {
   anim.skipDt = 0;
   anim.skipN = 0;
   const st = (e.goatSt ??= {});
-  e.restSeed ??= ((d.id?.charCodeAt?.(0) ?? 7) + (d.id?.charCodeAt?.(1) ?? 3)) * 1.37;
+  e.restSeed ??= restSeedOf(d.id);
   const t = e.time ?? 0;
   const kid = md.kid;
   // Se dresser contre la barrière de la bergerie (jamais sans barrière).
@@ -1395,10 +1396,11 @@ export function animateRealGoat(e, dt, sad) {
   // (une chèvre dont le chevreau tète reste debout : nursedFor, compté par le chevreau — elle se couchait sous lui)
   if (e.nursedFor > 0) e.nursedFor -= dt;
   const restLie = idle && !br && !(anim.milkT > 0) && !(e.nursedFor > 0) && Math.sin(t * 0.045 + e.restSeed) > 0.66;
+  const rising = risingToGo(anim, dt);
   let posture = 'stand';
   if (e.sleeping) posture = 'sleep';
   else if (br && (br.phase === 'up' || br.phase === 'off')) posture = 'rear';
-  else if (!st.moving && !e.scripted && !e.herdCtrl && !br && !(anim.milkT > 0) && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
+  else if (!st.moving && !e.scripted && !e.herdCtrl && !br && !(anim.milkT > 0) && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
   st.posture = posture;
   st.ruminate = posture === 'lie' && Math.sin(t * 0.13 + e.restSeed * 0.7) > -0.2;
   // Gestes : traite, manger au râtelier, téter (chevreau près de sa mère), coup de tête avec une copine, gambader,

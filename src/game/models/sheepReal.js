@@ -22,6 +22,7 @@ import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { makeSheepUniforms, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { vertexOcclusion } from './ruminantLook.js';
+import { GO_HOLD, restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
 
@@ -1421,6 +1422,9 @@ export class RealSheepAnim {
    * au trot, comme avant, la vache traînait un postérieur posé jusqu'à 54 cm.
    */
   steer(diff, dist, speed, want, dt, urgent = 0) {
+    // (couché ou en train de se relever : il ne tourne ni n'avance, ses sabots seraient traînés — risingToGo)
+    if (want > 0) this.goFor = GO_HOLD;
+    if (want > 0 && (this.trans || this.posture !== 'stand')) return { turn: 0, speed: 0, pz: 0 };
     const ad = Math.abs(diff);
     this.hurry = urgent ? 1 : 0;
     const md = this.model;
@@ -2727,7 +2731,7 @@ export function animateRealSheep(e, dt, sad) {
   st.sad = sad;
   st.quick = !!e.posing;
   st.herd = !!e.herdCtrl;
-  e.restSeed ??= ((d.id?.charCodeAt?.(0) ?? 7) + (d.id?.charCodeAt?.(1) ?? 3)) * 1.37;
+  e.restSeed ??= restSeedOf(d.id);
   const t = e.time ?? 0;
   const lamb = md.lamb;
   const idle = e.state === 'idle' && !e.herdCtrl && !e.scripted && !d.following && !st.moving;
@@ -2738,9 +2742,10 @@ export function animateRealSheep(e, dt, sad) {
   // (une brebis dont l'agneau tète reste debout : nursedFor, compté par l'agneau)
   if (e.nursedFor > 0) e.nursedFor -= dt;
   const restLie = idle && !(e.nursedFor > 0) && Math.sin(t * 0.045 + e.restSeed) > 0.62;
+  const rising = risingToGo(anim, dt);
   let posture = 'stand';
   if (e.sleeping) posture = 'sleep';
-  else if (!st.moving && !e.scripted && !e.herdCtrl && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
+  else if (!st.moving && !e.scripted && !e.herdCtrl && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
   st.posture = posture;
   st.ruminate = posture === 'lie' && Math.sin(t * 0.13 + e.restSeed * 0.7) > -0.2;
   // Gestes : manger à la mangeoire, brouter au repos (au pré et dans l'enclos), téter (agneau près de sa mère), gambader.

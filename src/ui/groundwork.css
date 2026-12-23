@@ -99,6 +99,7 @@ body.gw-on .gw-start { display: none; }
 @media (max-width: 1000px) { .gw-top { top: calc(var(--hud-bottom, 150px) + 8px); } }
 /* (les messages passent sous le but) */
 body.gw-on #toasts { top: calc(var(--hud-bottom, 72px) + 72px) !important; }
+body.gw-list #toasts { visibility: hidden; } /* (la grille des exercices est à leur place) */
 @media (pointer: coarse) {
   body.hand-right :is(.gw-pad, .gw-start) { right: auto; left: calc(14px + var(--safe-l)); }
   body.hand-right .gw-start { bottom: calc(256px + var(--safe-b)); } /* (au-dessus du gros bouton vert) */

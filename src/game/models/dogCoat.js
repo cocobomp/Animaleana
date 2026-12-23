@@ -1073,7 +1073,8 @@ if (cOn > 0.5) {
     float strand = hairN;
     nc *= 1.0 + longK * (0.62 * (lock - 0.5) + 0.55 * strand + 0.24 * sheet);
     cmpStrand = clamp((lock - 0.5) * 1.1 + strand * 0.8, -0.6, 0.6);
-    cmpStrandH = longK * 0.0016 * (1.0 - smoothstep(0.25, 0.8, fwC * 95.0));
+    // (face : poil court et serré, presque sans relief — il y faisait une peau d'orange)
+    cmpStrandH = longK * mix(0.0016, 0.0003, vCmpPart.z) * (1.0 - smoothstep(0.25, 0.8, fwC * 95.0));
   }
 #endif
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
@@ -1232,7 +1233,7 @@ if (cOn > 0.5 && cRole > 0.5 && cmpNoseK > 0.0) {
 const SHEEN_F = /* glsl */ `
 if (cOn > 0.5 && cRole > 0.5) {
   float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
-  totalEmissiveRadiance += cSheen * vec3(0.075, 0.062, 0.052) * fr * (1.0 - cmpEyeK);
+  totalEmissiveRadiance += cSheen * vec3(0.058, 0.055, 0.053) * fr * (1.0 - cmpEyeK);
   totalEmissiveRadiance += vec3(0.55) * cmpCatch;
 }`;
 
@@ -1526,6 +1527,6 @@ export function coatMaterial(src, shared, opts) {
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v18';
+  mat.customProgramCacheKey = () => 'dog-coat-v20';
   return mat;
 }

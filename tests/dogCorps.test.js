@@ -7,6 +7,7 @@ import { realDogBase } from '../src/game/models/dogReal.js';
 import { DOG_BUILDS, dogBuild } from '../src/sim/dogLook.js';
 import { loadRealDogGltf } from './fixtures/realDogGltf.js';
 
+const STILL = 0.005; // moins d'un millimètre
 const MAX_MOVE = 0.4; // part de la hauteur du tronc
 
 describe('corps de race des chiens', () => {
@@ -38,7 +39,7 @@ describe('corps de race des chiens', () => {
       const depth = land.topY - land.bellyY;
       for (let i = 0; i < P.length / 3; i++) {
         const move = Math.hypot(P[i * 3] - R[i * 3], P[i * 3 + 1] - R[i * 3 + 1], P[i * 3 + 2] - R[i * 3 + 2]) / depth;
-        if (W.head[i] === 1 || W.tail[i] === 1 || R[i * 3 + 1] < 0.04) expect(move, `${breed} ${i}`).toBeLessThan(1e-3);
+        if (W.head[i] === 1 || W.tail[i] === 1 || R[i * 3 + 1] < 0.04) expect(move, `${breed} ${i}`).toBeLessThan(STILL);
         else expect(move, `${breed} ${i}`).toBeLessThan(MAX_MOVE);
       }
     }

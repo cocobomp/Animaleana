@@ -30,7 +30,7 @@ vec3 cmpNature(vec3 c, vec3 p, vec4 part, float h, float edge, float hz) {
   float ax = abs(p.x - cMisc.x);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   // (vers un gris brun chaud, pas un gris neutre : les roux viraient au rose)
-  c = mix(l * vec3(1.16, 0.98, 0.74), c, mix(${glslFloat(COAT_CHROMA.dark)}, ${glslFloat(COAT_CHROMA.light)}, smoothstep(0.12, 0.4, l)));
+  c = mix(l * mix(vec3(1.03, 1.0, 0.95), vec3(1.16, 0.98, 0.74), smoothstep(0.015, 0.08, l)), c, mix(${glslFloat(COAT_CHROMA.dark)}, ${glslFloat(COAT_CHROMA.light)}, smoothstep(0.12, 0.4, l)));
   float soft = edge * 1.6;
   // ---- plages claires : ventre, gorge et poitrail, arrière des cuisses, intérieur et bas des pattes, joues, babines
   float belly = trunk * (1.0 - smoothstep(0.02, 0.5, h + soft));
@@ -73,7 +73,7 @@ if (cOn > 0.5 && cRole > 0.5) {
   vec3 k2 = cross(normal, kx);
   float kd = dot(kx, k1);
   normal = normalize(abs(kd) * normal - sign(kd) * hairK * (sd.x * k1 + sd.y * k2));
-  diffuseColor.rgb += (diffuseColor.rgb * 0.8 + 0.035) * graze * graze * hairK * ${glslFloat(EDGE_FUZZ)};
+  diffuseColor.rgb += (diffuseColor.rgb * 0.8 + 0.018) * graze * graze * hairK * ${glslFloat(EDGE_FUZZ)};
   cmpHairK = hairK;
 }`;
 
@@ -97,6 +97,8 @@ if (cmpHairK > 0.0) {
   vec3 H = normalize(directionalLights[0].direction + normalize(vViewPosition));
   float th = dot(T, H);
   float band = pow(max(0.0, 1.0 - th * th), 14.0);
+  // (poil frisé : pas de sens commun, à peine de bande ; robe blanche : elle brûlerait)
+  band *= (1.0 - 0.85 * max(cCurl.x, cCurl.z)) * (1.0 - 0.6 * smoothstep(0.4, 0.8, diffuseColor.g));
   // (éclairée et ombrée comme la robe, dont elle prend la couleur, un peu blanchie)
   vec3 lit = reflectedLight.directDiffuse;
   reflectedLight.directDiffuse += (lit * 0.7 + dot(lit, vec3(0.333)) * 0.3) * band * (0.7 + cmpStrand * 1.6) * cmpHairK * ${glslFloat(HAIR_GLOSS)};

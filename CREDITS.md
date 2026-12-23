@@ -18,6 +18,9 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Cheval réaliste : forme et relief de la peau (*FREE Horse 3D model*) | [DinoReplicas](https://sketchfab.com/3d-models/free-horse-3d-model-e4ebd72418bb4256b04d0adca6324cdd), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `horse_real.glb` |
 | Chiens moyens et grands : *Animated Dog Shiba Inu* | [quander](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb` |
 | Petits chiens : *Jack Russell* | [FainoDS (doinspire)](https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_jack.glb` |
+| Têtes de race des chiens (forme seule) : *Retriever* et *Bulldog Puppy* | [FainoDS (doinspire)](https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb) et [même auteur](https://sketchfab.com/3d-models/bulldog-puppy-7081c9c27df244bf84774361888f58a2), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb`, `dog_jack.glb` |
+| Têtes de race des chiens (forme seule) : *Rosalita* | [eric3dee](https://sketchfab.com/3d-models/rosalita-d7176802cbe74b7eb64043e360766e80), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_jack.glb` |
+| Têtes de race des chiens (forme seule) : *Dog_GermanShepard_01* et *Dog_Beagle_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `dog_shiba.glb`, `dog_jack.glb` |
 | Chats et chatons : *Cat game asset* | [Claire (claireanne3d)](https://sketchfab.com/3d-models/cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
 | Chats : forme et relief de la tête, d'après *Imagine cat* | [nonlly](https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
 | Lapins : *Rabbit* | [Dakota.Hinkle](https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `rabbit.glb` |
@@ -59,6 +62,15 @@ modèle de repli si le fichier ne se charge pas.
   proportions des races par déformation, textures WebP, compression meshopt, version allégée pour le lointain, carte
   de relief du poil tirée de sa texture (`public/textures/dog_jack_relief.webp`).
   Fichier : `dog_jack.glb`, petits chiens.
+- **Têtes de race** : la tête des deux modèles ci-dessus a été ajustée dans Blender sur cinq chiens de référence, dont
+  seule la **forme** est reprise (écarts de sommets rangés dans les deux GLB ; ni leur maillage, ni leurs textures) :
+  « Retriever » (https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb)
+  et « Bulldog Puppy » (https://sketchfab.com/3d-models/bulldog-puppy-7081c9c27df244bf84774361888f58a2)
+  par **FainoDS (doinspire)**, « Rosalita » par **eric3dee** (https://sketchfab.com/3d-models/rosalita-d7176802cbe74b7eb64043e360766e80),
+  tous trois sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; « Dog_GermanShepard_01 » et
+  « Dog_Beagle_01 » de la **Microsoft Rocketbox Avatar Library** (https://github.com/microsoft/Microsoft-Rocketbox,
+  Copyright (c) 2020 Microsoft, licence MIT). **Modifié** : formes mélangées et mises aux proportions de chaque race.
+  Textes : `public/models/LICENSES/tetes-de-race-chiens.txt`.
 
 Ces modifications sont faites par les scripts de `tools/chien/` (voir `tools/chien/LISEZMOI.md`) et, en jeu, par
 `src/game/models/dogReal.js` (races, robes, animations). Le chien sculpté par le code reste le modèle de repli

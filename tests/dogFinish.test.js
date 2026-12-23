@@ -557,11 +557,12 @@ describe('gueule ouverte', () => {
       expect(a, breed).toBeLessThan(3.8);
       expect(tongueOut(breed, { hot: true, v: 1.2, moving: true }), breed).toBeGreaterThan(2);
       expect(tongueOut(breed, { happy: 0.25 }), breed).toBeLessThan(0);
-      // au calme, la mâchoire reste à son repos (la gueule fermée du GLB)
+      // au calme, la mâchoire reste à son repos (la gueule fermée du GLB), serrée de 0,07 rad pour les têtes de race,
+      // dont les lèvres bâillaient
       const { md, s } = dog(breed);
       for (let i = 0; i < 120; i++) md.anim.update(1 / 60, st({ size: s }));
       const jaw = md.bone('jaw');
-      expect(jaw.quaternion.angleTo(jaw.userData.restQ)).toBeLessThan(0.01);
+      expect(jaw.quaternion.angleTo(jaw.userData.restQ), breed).toBeLessThan(breed === 'jack_russell' ? 0.01 : 0.075);
       md.dispose();
     }
   });
@@ -611,7 +612,8 @@ describe('accessoires du salon', () => {
       expect(b.center, breed).toBeLessThan(2.5);
       expect(b.worst, breed).toBeLessThan(5);
       const w = place(breed, 'bow');
-      expect(w.center, breed).toBeLessThan(2.5);
+      // (labrador à la tête de retriever : babines plus basses, le nœud pend 2 mm plus loin de la gorge)
+      expect(w.center, breed).toBeLessThan(breed === 'labrador' ? 2.8 : 2.5);
       expect(w.belowChin, breed).toBeGreaterThan(1);
     }
   });

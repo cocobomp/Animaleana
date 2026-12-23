@@ -34,13 +34,13 @@ export function noseColor(coat, ringlets) {
 /**
  * Peint la truffe : sphere est la sphère gardée de la texture ({ s : centre et rayon, l : seuil de luminance }), mise
  * à zéro (la texture n'y est plus gardée) ; opts : { keepNose (réglage du modèle : [rayon, seuil]), ringlets, coat,
- * snout (longueur du museau de la race), puppy }.
+ * snout (longueur du museau de la race), puppy, shaped (tête remodelée, dogForme.js : la truffe y a déjà sa taille) }.
  */
-export function paintNose(uniforms, sphere, { keepNose, ringlets, coat, snout = 1, puppy = false }) {
+export function paintNose(uniforms, sphere, { keepNose, ringlets, coat, snout = 1, puppy = false, shaped = false }) {
   const s0 = sphere.s;
   let r = s0.w * RADIUS;
   if (snout < 1) r *= SHORT_SNOUT + (1 - SHORT_SNOUT) * Math.max(0, (snout - 0.25) / 0.75);
-  if (puppy) r *= PUPPY;
+  if (puppy && !shaped) r *= PUPPY;
   uniforms.cNose.value.set(s0.x, s0.y, s0.z + keepNose[0] * FORWARD, r);
   uniforms.cNoseC.value.setHex(noseColor(coat, ringlets));
   if (puppy) uniforms.cNoseC.value.lerp(new THREE.Color(NOSE_BLACK), PUPPY_DARK);

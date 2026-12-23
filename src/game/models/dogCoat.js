@@ -1085,7 +1085,7 @@ if (cOn > 0.5) {
 #else
   float hairN = (cmpNoise(CMP_ROT * hairQ * 330.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.4, 1.2, hairFw * 330.0));
 #endif
-  float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.007, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
+  float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.003, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
   vec3 coat = cmpCoat(vCmpPos - hairDir * (tuftN * 1.3 + hairN) * hairReach, vCmpPart);
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
@@ -1145,10 +1145,10 @@ if (cOn > 0.5) {
     vec3 nR = normalize(cross(dFdx(vCmpPos), dFdy(vCmpPos)));
     float dy = vCmpPos.y - yM;
     float gum = vCmpPart.z * smoothstep(cEye.z + 0.005, cEye.z + 0.025, vCmpPos.z)
-      * smoothstep(-0.026, -0.016, dy) * (1.0 - smoothstep(0.004, 0.01, dy)) * smoothstep(0.3, 0.65, abs(nR.y)) * (1.0 - vCmpTongue)
+      * smoothstep(-0.012, -0.006, dy) * (1.0 - smoothstep(-0.002, 0.004, dy)) * smoothstep(0.3, 0.65, abs(nR.y)) * (1.0 - vCmpTongue)
       * smoothstep(0.12, 0.3, dot(nc, LUM));
     keep = keep * (1.0 - gum);
-    nc = mix(nc, vec3(0.2, 0.08, 0.08) * (0.6 + 0.4 * smoothstep(cEye.z + 0.01, cHead.w, vCmpPos.z)), gum);
+    nc = mix(nc, vec3(0.09, 0.045, 0.043) * (0.6 + 0.4 * smoothstep(cEye.z + 0.01, cHead.w, vCmpPos.z)), gum);
   }
   // Langue (poids de ses os) : rose là où la texture ne l'est pas (son bout pâle).
   // (jack, lèvres brun-noir — cKeepOpt.z — : la texture n'est pas gardée sur sa langue modelée, posée sur un texel rouge
@@ -1180,6 +1180,8 @@ if (cOn > 0.5) {
 #endif
   // Lèvres : trait de peau noire le long de la gueule fermée.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.017, 0.016), 0.88 * smoothstep(0.3, 0.65, vCmpLip) * (1.0 - tng));
+  // Creux des oreilles dressées modelées (lèvre négative, dogReal.js erectEars) : peau rose brun, ombrée au fond.
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.36, 0.17, 0.14), diffuseColor.rgb, 0.35) * (1.0 + 0.45 * vCmpLip), 0.85 * smoothstep(0.05, 0.6, -vCmpLip));
   // Bord des paupières : peau noire, un trait autour de l'œil — le regard se lit, sur une robe claire comme sur une noire.
   {
     float sideL = sign(vCmpPos.x - cMisc.x);
@@ -1391,14 +1393,17 @@ export function furLow(img, uv, rest, index, count, opts = {}) {
   return { low, lo, hi };
 }
 
+/** Demi-largeur du bord entre deux plaques de la texture (texels d'une image de 512). */
+const BORDER_R = 4;
+
 /**
  * Grain du poil d'une texture peinte à grandes plaques (jack russell : blanc et feu), sans ses plaques : chaque texel
  * est rapporté à la moyenne locale de SA couleur (feu ou blanc, séparés par la saturation : moyennes floues masquées,
- * rayon R texels). Rapportée à une moyenne commune, ou à une moyenne par sommet interpolée, la limite des plaques
+ * rayon radius texels). Rapportée à une moyenne commune, ou à une moyenne par sommet interpolée, la limite des plaques
  * d'origine restait visible sur les robes unies (contours dentelés, clairs et foncés). Renvoie une texture (rouge :
  * log du rapport, de -0,9 à 0,45, sur 0 à 1) ou null.
  */
-export function furDetail(img, R = 10) {
+export function furDetail(img, radius = 10) {
   if (!img || typeof document === 'undefined') return null;
   const S = 512;
   const cv = document.createElement('canvas');
@@ -1432,7 +1437,7 @@ export function furDetail(img, R = 10) {
     Mv[i] = L[i] > 0.01 ? 1 : 0;
   }
   // moyennes floues (boîte séparable) de l·m, m, l·(1-m), (1-m), pour les texels utiles
-  const blur = (src) => {
+  const blur = (src, R = radius) => {
     const tmp = new Float32Array(N);
     const out = new Float32Array(N);
     for (let y = 0; y < S; y++) {
@@ -1467,13 +1472,19 @@ export function furDetail(img, R = 10) {
   const b2 = blur(a2);
   const b3 = blur(a3);
   const b4 = blur(a4);
+  // (bord entre deux plaques : ses texels de passage ne sont d'aucune des deux couleurs, et le rapport à leur moyenne y
+  // traçait un liseré clair en relief, comme une couture sur l'épaule et la cuisse — pas de grain là)
+  const share = blur(Mt, BORDER_R);
+  const full = (2 * BORDER_R + 1) ** 2;
   const data = new Uint8Array(N * 4);
   for (let i = 0; i < N; i++) {
+    const border = share[i] / full;
+    const inside = 1 - sm(0.12, 0.5, 4 * border * (1 - border));
     const mt = b2[i] > 1e-3 ? b1[i] / b2[i] : 0;
     const mw = b4[i] > 1e-3 ? b3[i] / b4[i] : 0;
     const m = Mt[i];
     const mean = m * (mt || mw) + (1 - m) * (mw || mt);
-    const d = mean > 1e-4 && Mv[i] ? Math.log(Math.max(1e-4, L[i]) / mean) : 0;
+    const d = mean > 1e-4 && Mv[i] ? inside * Math.log(Math.max(1e-4, L[i]) / mean) : 0;
     const v = Math.round(((Math.min(0.45, Math.max(-0.9, d)) + 0.9) / 1.35) * 255);
     data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v;
     data[i * 4 + 3] = 255;
@@ -1547,6 +1558,6 @@ export function coatMaterial(src, shared, opts) {
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v12';
+  mat.customProgramCacheKey = () => 'dog-coat-v14';
   return mat;
 }

@@ -17,6 +17,7 @@ import { waterTap, avatarHand } from './props.js';
 import { canvasTex, strawApron, strawFloorTexture, noiseTexture, rng } from './textures.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { hayRack, waterTrough, strawBale, saltLick, pitchfork, lantern, barnWood, bag } from './barnProps.js';
+import { railPlateFitter } from './railPlate.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
 
 // Reflets, dedans (ou dehors sans monde) : le bois et la paille de l'étable (environment.js).
@@ -132,6 +133,7 @@ export function barnSet(stage, opts = {}) {
   const win = { x: -S.halfW * 0.38, y: Math.min(S.eave - 0.55, Math.max(1.55, u * 1.55)), w: 0.75, h: 0.55 };
   let plateG = null;
   let plateMesh = null;
+  let fitRail = null; // (au pré : la plaque glisse le long de la lisse)
   let plateX = 0;
   let plateY = 1;
   let cowBrush = null;
@@ -361,6 +363,7 @@ export function barnSet(stage, opts = {}) {
     plateMesh.position.z = 0.013;
     plateMesh.castShadow = true;
     plateG.add(plateMesh);
+    fitRail = railPlateFitter(plateG, { x: plateX, x0: -S.halfW - 1.5, x1: S.halfW - 0.5 });
     const spots = [];
     for (let x = -S.halfW - 1.5; x <= S.halfW - 0.6; x += 0.4) {
       spots.push({ kind: 'floor', p: [x, 0, backZ + 0.45] });
@@ -629,7 +632,7 @@ export function barnSet(stage, opts = {}) {
       walls.front.visible = c.z < S.front - 0.02;
       // (la plaque à son nom : toujours lisible — refait seulement quand le cadrage a changé, et après avoir caché les
       // murs entre la caméra et l'animal, voir fitPlate)
-      if (st.ready && st.settled?.(0.02)) fitPlate(st);
+      if (st.ready && st.settled?.(0.02)) (fitRail ?? fitPlate)(st);
       motes?.update(dt);
       cowBrush?.spin(dt);
       if (shaft) shaft.material.uniforms.uTime.value += dt;

@@ -310,7 +310,7 @@ export function pansage3dGame(ctx) {
     if (combOn === part) return;
     combOn = part;
     const pts = knots.filter((q) => q.part === part).map((q) => q.mesh.getWorldPosition(v3()));
-    if (part === 'mane') sc.frame([...pts, L.withers, ...shape.points(0), L.neck.clone().add(v3(0, -0.25 * S, 0))], { dir: [0.15, 0.2, 1], turn: 0.6, pad: 1.24 });
+    if (part === 'mane') sc.frame([...pts, L.withers, ...shape.points(0), ...shape.rest(0), L.neck.clone().add(v3(0, -0.25 * S, 0))], { dir: [0.15, 0.2, 1], turn: 0.6, pad: 1.24 });
     else sc.frame([...pts, L.tail, L.croup, L.tailTip, L.tailTip.clone().add(v3(0, -0.1, 0))], { dir: [-0.25, 0.15, 1], pad: 1.25 });
   }
 
@@ -644,7 +644,8 @@ export function pansage3dGame(ctx) {
     const pp = ctx.pointer;
     for (const [k, tl] of Object.entries(tools)) if (k !== key) tl.visible = false;
     const tl = tools[key];
-    if (!tl || ctx.done || pause > 0 || !(pp.down || pp.over)) {
+    const isWaiting = st === 'hoof' && !footReady(); // (la caméra va vers le pied : l'outil passerait devant elle)
+    if (!tl || ctx.done || isWaiting || pause > 0 || !(pp.down || pp.over)) {
       if (tl) tl.visible = false;
       return;
     }

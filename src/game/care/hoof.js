@@ -27,6 +27,7 @@ export function hoofOutline(n = 28) {
 
 // Une motte de terre tassée sous le pied : aplatie, pas une boule.
 const DIRT_FLAT = 0.36;
+const LOWEST_VIEW = 0.28;
 
 /** Le triangle de la fourchette (repère de la sole, rayon 1) : base aux talons, pointe vers la pince. */
 export const FROG = [[-0.86, -0.34], [-0.86, 0.34], [0.32, 0]];
@@ -135,7 +136,9 @@ export function hoofSole(sc, leg, blobs, own, { radius = null } = {}) {
       // le ventre ; la sole, tournée vers le haut, se voit bien)
       const side = leg.side === 1 ? -1 : 1;
       const dir = n.clone().add(v3(0, 0.35, side * 0.9)).normalize();
-      return { points: pts, dir: dir.toArray() };
+      // (au début du geste, la sole regarde encore le sol : la caméra passait dessous)
+      dir.y = Math.max(dir.y, LOWEST_VIEW);
+      return { points: pts, dir: dir.normalize().toArray() };
     },
     center() { return P(W(0, 0.1, 0)); },
     /** (mesures : où est la sole, vers où elle regarde) */

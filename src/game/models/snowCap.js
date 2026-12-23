@@ -13,7 +13,7 @@ const ROOF_BLANKET = `
     float up = uRoofSpan.y > uRoofSpan.x ? clamp((wP.y - uRoofSpan.x) / (uRoofSpan.y - uRoofSpan.x), 0.0, 1.0) : 0.5;
     float hole = capNoise(wP * vec3(0.62, 0.5, 0.62)) * 0.72 + capNoise(wP * 2.1 + 7.0) * 0.23 + capNoise(wP * 7.0) * 0.05;
     float keeps = smoothstep(0.34, 0.04, up) * 0.3 + smoothstep(0.74, 0.96, up) * 0.24;
-    float deep = gSnowTop * 1.12 - hole * 0.9 + keeps;
+    float deep = gSnowTop * 1.2 - hole * 0.9 + keeps;
     float snowK = smoothstep(-0.012, 0.012, deep) * lies;
     diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(-0.13, -0.01, deep) * lies * (1.0 - snowK);
     // (au bord des trouées, il reste de la neige entre les tuiles)

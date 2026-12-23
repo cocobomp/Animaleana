@@ -68,8 +68,8 @@ export function windowUnit(parent, K, { at, dir = 1, alongX = true, w = 0.95, h 
   add(g, new THREE.BoxGeometry(w, 0.045, 0.06), K.trim, [0, h * 0.12, 0.0], null, false);
   // Appui en pierre qui dépasse.
   add(g, new THREE.BoxGeometry(w + 0.34, 0.07, 0.2), K.sill, [0, -h / 2 - fw - 0.03, 0.08]);
-  // Linteau en pierre, plus large que la fenêtre, qui jette une ombre sur l'encadrement ; l'hiver, la neige coiffe tout.
-  add(g, new THREE.BoxGeometry(w + 0.36, 0.13, 0.15), K.sill, [0, h / 2 + fw + 0.065, 0.04]);
+  // Linteau peint, plus large que la fenêtre, qui jette une ombre sur l'encadrement ; l'hiver, la neige coiffe tout.
+  add(g, new THREE.BoxGeometry(w + 0.36, 0.13, 0.15), K.trim, [0, h / 2 + fw + 0.065, 0.04]);
   const [edge, sillY] = [w / 2 + 0.17, -h / 2 - fw + 0.01];
   const topY = h / 2 + fw + 0.135;
   const ledges = [snowLedge([-edge, sillY, 0.12], [edge, sillY, 0.12], 0.05, at[0] + at[2]), snowLedge([-edge, topY, 0.07], [edge, topY, 0.07], 0.04, at[0] - at[2])];

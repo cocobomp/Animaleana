@@ -39,7 +39,7 @@ export const TONE_EXPOSURE = 1.25;
 // un peu de contraste, des ombres à peine froides et des lumières chaudes ; les couleurs déjà très vives sont retenues
 // (les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les scènes de soin, les
 // vignettes et l'aperçu de l'avatar gardent la courbe neutre.
-const GRADE = { contrast: 0.14, saturation: 1.06, tame: 0.3, blue: 0.2, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
+const GRADE = { contrast: 0.14, saturation: 1.12, tame: 0.3, blue: 0.2, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
 const FARM_EXPOSURE = 1.1;
 const glsl3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(', ')})`;
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(

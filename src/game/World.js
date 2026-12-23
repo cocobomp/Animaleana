@@ -180,6 +180,8 @@ const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, 
 const SKY_LIGHT = 0.74;
 // Le sol enneigé renvoie la lumière : ciel plus clair partout (par unité de neige).
 const SNOW_BOUNCE = 0.34;
+// Sans neige, le sol est sombre : un soleil et un ciel un peu plus forts gardent un été lumineux, même à l'ombre des murs.
+const BARE_GROUND = { sun: 0.12, sky: 0.36 };
 // Heure dorée : tout le ciel luit, les ombres restent lisibles et chaudes (part de lumière du ciel en plus).
 const GOLDEN_GLOW = 0.3;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
@@ -1105,8 +1107,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const winterSun = this.season === 'winter' && !this.snowy ? clear * day : 0;
     sunCol.lerp(PAL.sunWinter, WINTER_SUN.gold * winterSun * (1 - 0.85 * gfx.snow.value));
     this.sun.color.copy(sunCol);
+    const bare = day * (1 - Math.max(gfx.snow.value, this.snowCover ?? 0));
     // (soleil bas : à peine plus fort ; il frappe les façades de face et les brûlait. Neige : elle renvoie déjà beaucoup)
-    this.sun.intensity = (env ? SUN_POWER.env : SUN_POWER.plain) * day * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun * (1 - 0.7 * gfx.snow.value)) * (1 - DULL.sun * dull);
+    this.sun.intensity = (env ? SUN_POWER.env : SUN_POWER.plain) * day * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun * (1 - 0.7 * gfx.snow.value)) * (1 - DULL.sun * dull) * (1 + BARE_GROUND.sun * bare);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
@@ -1121,7 +1124,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
-    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull + GOLDEN_GLOW * goldenSky * clear + SNOW_BOUNCE * day * Math.max(gfx.snow.value, this.snowCover ?? 0);
+    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull + GOLDEN_GLOW * goldenSky * clear + SNOW_BOUNCE * day * Math.max(gfx.snow.value, this.snowCover ?? 0) + BARE_GROUND.sky * bare * clear;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;

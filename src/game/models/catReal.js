@@ -30,7 +30,7 @@ import {
 import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
 import { furShellCount } from './furShells.js';
 
-/** Clés des deux GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
+/** Clé du GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_CAT_KEYS = { adult: 'cat_adult' };
 /** Version réduite au-delà de cette distance à la caméra (m, divisée par la taille du chat) ; hystérésis 10 %. */
 export const CAT_LOD_DIST = { low: 5, high: 12 };
@@ -297,7 +297,6 @@ export function realCatBase(gltf, kind) {
     kind, names, index, parent, heads, rotW, prims, W, part, boneW, land, earTip, tailTip, tailBones, eyes, clips,
     natural: { ...NATURAL_SPEED, ...(ext.naturalSpeeds ?? {}) },
     cfg: MODEL[kind],
-    // (poids d'oreille du GLB avant repairEarSkin, null s'il n'a rien repris)
   };
   // Attributs communs à toutes les races (robe) : position de repos d'origine, appartenance, grain du poil.
   const low = furLow(coat.material.map?.image, coat.uv, coat.pos, coat.index, n);

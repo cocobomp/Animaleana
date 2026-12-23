@@ -47,6 +47,7 @@ import { footToasts, shortClock, isShown, quietNote, setCoinDot } from './phoneH
 import { applyHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { leaveGhost } from './ghost.js'; // 👻 sortie en douceur de la fenêtre et du panneau
 
+const RING_GROWS = 0.45; // ⬆️ de combien le cercle du trot enlevé dépasse, au plus loin du temps fort
 const STATUS_MAX = 3; // pastilles d'état visibles en même temps (les autres derrière « ➕ N de plus »)
 const RIDE_TOASTS = 1; // … et à cheval : un seul, la vue reste au cheval
 const HINT_LEVEL = 3; // jusqu'à ce niveau, la ligne « Touche le sol pour y aller » au début d'une partie
@@ -551,7 +552,7 @@ export class UI {
     if (!show) return;
     const pl = g.player;
     const ring = beatRing(pl.stride ?? 0);
-    this.postRing.style.transform = `scale(${(1 + ring * 0.75).toFixed(3)})`;
+    this.postRing.style.transform = `scale(${(1 + ring * RING_GROWS).toFixed(3)})`;
     this.postRing.style.opacity = (0.3 + 0.7 * (1 - ring)).toFixed(3);
     const n = pl.posting?.streak ?? 0;
     const txt = n ? `×${n}` : '';

@@ -156,7 +156,7 @@ async function arenaSand() {
     nrm[k * 3 + 1] = Math.round((ny[k] * 0.5 + 0.5) * 255);
     nrm[k * 3 + 2] = 255;
   }
-  await sharp(rgba, { raw: { width: n, height: n, channels: 4 } }).webp({ quality: 74, alphaQuality: 60, effort: 6 }).toFile(path.join(out, 'sand-arena.webp'));
+  await sharp(rgba, { raw: { width: n, height: n, channels: 4 } }).webp({ quality: 74, alphaQuality: 88, effort: 6 }).toFile(path.join(out, 'sand-arena.webp'));
   await sharp(nrm, { raw: { width: n, height: n, channels: 3 } }).webp({ quality: 74, effort: 6, smartSubsample: true }).toFile(path.join(out, 'sand-arena-n.webp'));
   console.log('sand-arena, moyenne linéaire', (mean / (n * n)).toFixed(4));
 }

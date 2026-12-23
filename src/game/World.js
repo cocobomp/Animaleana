@@ -42,6 +42,7 @@ import { isQualityAuto } from './webgl.js';
 
 const SIZE = 420;
 const SEGMENTS = 168;
+const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
@@ -55,7 +56,7 @@ const smooth = (a, b, x) => {
   return t2 * t2 * (3 - 2 * t2);
 };
 
-const GROUND = {
+export const GROUND = {
   countryside: { spring: 0x74953c, summer: 0x62823c, autumn: 0x7a9242, winter: 0x8b8c58 },
   beach: { spring: 0x6e9a44, summer: 0x7a9c45, autumn: 0x7f9246, winter: 0x7e8150 },
   mountain: { spring: 0x6f9e4a, summer: 0x6a9a44, autumn: 0x8a8f4a, winter: 0xeef2f6 },
@@ -69,7 +70,7 @@ const GROUND = {
 
 // Habits de la saison, rien que pour les yeux (la neige du jeu, qui change les pas et le pâturage, reste world.snowy) :
 // neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu.
-const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
+export const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
 const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine: 0.15 };
 
 // Tirage des touffes d'herbe ; brins secs qui percent la neige.
@@ -933,6 +934,7 @@ void main() {
     const pos = geo.attributes.position;
     const colors = [];
     const splat = [];
+    const pad = enclosure('paddock');
     const snowyGround = new THREE.Color(GROUND[p.biome][season]).getHSL({}).l > 0.85;
     this.meadowColor = this.makeMeadowColor(season);
     const sand = new THREE.Color(0xd8c495);
@@ -945,7 +947,8 @@ void main() {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const y = this.heightAt(x, z);
-      pos.setY(i, y);
+      // (sous le sable du paddock, plus fin que le terrain : à peine plus bas, sinon il le perçait par plaques)
+      pos.setY(i, !pad.absent && Math.abs(x - pad.x) < pad.hw + 0.3 && Math.abs(z - pad.z) < pad.hd + 0.3 ? y - UNDER_SAND : y);
       const n = this.meadowColor(x, z, c);
       let wSand = 0;
       let wRock = 0;

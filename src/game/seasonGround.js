@@ -19,11 +19,13 @@ export function updateSeasonGround(game, hours) {
     return;
   }
   const temperature = game.temperature;
+  // (au bord de la mer, au sud : pas de vieille neige ; les arbres et les collines y restent verts aussi)
+  const settled = game.world?.snowable === false ? 0 : settledSnow(game);
   game.snowCover = snowStep(game.snowCover ?? 0, { weather: game.weather, temperature, hours });
   game.frost = frostOf({ season: game.season, temperature, hour: game.hour, sun: game.sun });
   // (à l'arrivée, le sol a tout de suite son blanc : il ne blanchit pas sous les yeux)
-  if (game.settledSnow === undefined) gfx.snow.value = groundWhite(game.snowCover, game.frost, settledSnow(game));
-  game.settledSnow = settledSnow(game);
+  if (game.settledSnow === undefined) gfx.snow.value = groundWhite(game.snowCover, game.frost, settled);
+  game.settledSnow = settled;
 }
 
 /** Rapproche l'affichage de la neige de sa valeur (dt : secondes réelles). */

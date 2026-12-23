@@ -1849,12 +1849,12 @@ export class Game {
     drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene(), gfx.msaa ? this.renderer.getContext() : null);
   }
 
-  drawScene() {
+  drawScene(scene = this.scene, camera = this.camera) {
     // (l'ordinateur peine — sceneryDetail.js — : une finition plus légère, puis aucune, et le jeu respire)
     const { share } = this.world.detail;
     if (this.finish?.fadeTo(share >= FINISH_FROM_SHARE.light, share < FINISH_FROM_SHARE.full)) {
       try {
-        this.finish.render(this.scene, this.camera, this.dayLight ?? 1);
+        this.finish.render(scene, camera, this.dayLight ?? 1);
         return;
       } catch (err) {
         console.warn("[draw] finition d'image coupée", err);
@@ -1862,7 +1862,7 @@ export class Game {
         this.finish = null;
       }
     }
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(scene, camera);
   }
 
   /**

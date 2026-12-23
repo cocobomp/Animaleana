@@ -102,15 +102,6 @@ describe('🐴 à cheval, la tête de son cheval à côté de la cavalière', ()
           // la tête à droite de la cavalière à l'écran
           const helmet = V(0, h.seat + 1.05, 0).project(cam);
           expect(nose.clone().project(cam).x).toBeGreaterThan(helmet.x);
-          // au pas (au trot, la tête est un peu plus haute) : oreilles et œil hors du bouton « ⬆️ Debout » du trot
-          // enlevé (src/style.css #post-btn : au milieu à droite, de 84 px en hauteur, de 64 px en largeur)
-          if (gait === 'walk') {
-            for (const q of [earL, earR, eye]) {
-              const s = q.clone().project(cam);
-              const inBtn = aspect < 1 ? s.x > 0.08 && s.x < 0.56 && s.y < -0.06 && s.y > -0.29 : s.x > 0.28 && s.x < 0.47 && s.y < 0.2 && s.y > -0.17;
-              expect(inBtn, `${gait} bouton`).toBe(false);
-            }
-          }
         }
         // queue, croupe, sabots, poitrail, casque : à l'écran, au-dessus du joystick et sous le bandeau du haut
         for (const q of [...h.body, [0, h.seat + 1.05, 0]]) {

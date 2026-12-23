@@ -14,6 +14,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { strawTexture, emojiTexture } from '../textures.js';
 import { isHigh } from '../gfx.js';
+import { alloyWheel, carCurve, carPaint, mirrorMaterial, roofLining, shapeBody, trailerCurve, underShadow } from './vehicleBody.js';
 
 const V2 = THREE.Vector2;
 const V3 = THREE.Vector3;
@@ -25,22 +26,25 @@ const std = (color, roughness = 0.6, metalness = 0, extra = {}) => new THREE.Mes
 /** Matériaux d'un véhicule (créés pour lui, libérés avec lui par disposeVehicle). */
 function palette(color, accent) {
   return {
-    paint: std(color, 0.28, 0.35),
+    paint: carPaint(color),
     accent: std(accent, 0.35, 0.25),
     black: std(0x1c1d20, 0.6, 0.1),
     plastic: std(0x2b2c30, 0.85),
     rubber: std(0x141414, 0.95),
-    chrome: std(0xe2e5ea, 0.12, 1),
-    alu: std(0xbcc2c8, 0.32, 0.85),
+    chrome: std(0xd5d9de, 0.2, 0.7),
+    alu: std(0xb4babf, 0.4, 0.5),
+    alloy: std(0xa9afb5, 0.34, 0.45),
     glass: new THREE.MeshStandardMaterial({ color: 0x17262f, roughness: 0.03, metalness: 0.65, transparent: true, opacity: 0.52, depthWrite: false }),
     lamp: std(0xfff7e0, 0.12, 0.1, { emissive: 0xfff0c0, emissiveIntensity: 0.35 }),
     amber: std(0xf2a33a, 0.25, 0, { emissive: 0x6a3a00, emissiveIntensity: 0.4 }),
     tail: std(0xc4221b, 0.25, 0, { emissive: 0x5a0000, emissiveIntensity: 0.5 }),
     seat: std(0x3a3c42, 0.92),
     seatLight: std(0x8a7f70, 0.9),
-    dash: std(0x3a3d43, 0.75),
+    dash: std(0x2e3035, 0.82),
+    trim: std(0x575a60, 0.8),
     carpet: std(0x2a2a2c, 1),
     lining: std(0xe6e3dc, 0.85),
+    headliner: roofLining(), // (le ciel de toit)
     kick: std(0x4a4d52, 0.9),
     mat: std(0x2f3133, 0.95, 0, { map: rubberTexture() }),
     pad: std(0x2a3a52, 0.75),
@@ -48,7 +52,7 @@ function palette(color, accent) {
     leather: std(0x6b3d1f, 0.55),
     leatherDark: std(0x2a1a10, 0.6),
     hay: std(0xd8b65a, 0.95, 0, { map: strawTexture() }),
-    mirror: std(0xdfe6ee, 0.04, 1),
+    mirror: mirrorMaterial(),
     plate: std(0xffffff, 0.4, 0, { map: plateTexture() }),
     gauges: new THREE.MeshBasicMaterial({ map: gaugeTexture(), toneMapped: false }),
     screen: new THREE.MeshBasicMaterial({ map: screenTexture(), toneMapped: false }),
@@ -263,28 +267,9 @@ function beam(a, b, r, mat, radial = 8) {
   return m;
 }
 
-/** Roue : pneu arrondi, jante à rayons et moyeu. side : +1 à gauche (+x), -1 à droite. */
+/** Roue posée en (x, z), de rayon r et de largeur w. side : +1 à gauche (+x), -1 à droite. */
 function wheel(P, r, w, x, z, side) {
-  const g = new THREE.Group();
-  const ri = r * 0.62;
-  const hw = w / 2;
-  const pts = [
-    new V2(ri, -hw * 0.92), new V2(r * 0.86, -hw), new V2(r * 0.97, -hw * 0.82), new V2(r, -hw * 0.4),
-    new V2(r, hw * 0.4), new V2(r * 0.97, hw * 0.82), new V2(r * 0.86, hw), new V2(ri, hw * 0.92),
-  ];
-  const tyre = mesh(new THREE.LatheGeometry(pts, isHigh() ? 24 : 16).rotateZ(Math.PI / 2), P.rubber, 0, 0, 0, true);
-  g.add(tyre);
-  const rim = mesh(new THREE.CylinderGeometry(ri * 1.01, ri * 1.01, w * 0.78, 18).rotateZ(Math.PI / 2), P.alu);
-  g.add(rim);
-  const face = side * w * 0.4;
-  g.add(mesh(new THREE.CylinderGeometry(ri * 0.28, ri * 0.3, 0.05, 12).rotateZ(Math.PI / 2), P.chrome, face, 0, 0));
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const s = mesh(box(0.03, ri * 0.72, ri * 0.2), P.chrome, face * 0.95, Math.cos(a) * ri * 0.5, Math.sin(a) * ri * 0.5);
-    s.rotation.x = -a;
-    g.add(s);
-  }
-  // Écrous.
+  const g = alloyWheel(P, r, w, side);
   g.position.set(x, r, z);
   g.userData.wheel = r;
   return g;
@@ -297,6 +282,13 @@ function fender(P, r, w, x, z, y) {
   const m = mesh(g, P.black, x, y, z);
   m.material.side = THREE.DoubleSide;
   return m;
+}
+
+/** Le fond d'un passage de roue : une voûte et sa paroi, noires (on ne voit pas l'habitacle derrière la roue). */
+function wheelWell(P, r, x, z, y) {
+  const side = Math.sign(x);
+  const wall = new THREE.CircleGeometry(r, 16, 0, Math.PI).rotateY((side * Math.PI) / 2);
+  return [fender(P, r, 0.34, x, z, y), mesh(wall, P.black, x - side * 0.17, y, z), mesh(box(0.02, y - 0.2, r * 2), P.black, x - side * 0.17, y / 2 + 0.1, z)];
 }
 
 /**
@@ -357,9 +349,28 @@ function band(path, thick, width, mat, samples = 40, side = 1) {
     const t = new V2(b.x - a.x, b.y - a.y).normalize();
     return new V2(p.x + t.y * thick * side, p.y - t.x * thick * side);
   });
-  const geo = new THREE.ExtrudeGeometry(new THREE.Shape([...outer, ...inner.reverse()]), { depth: width, bevelEnabled: false, curveSegments: 4 });
-  geo.rotateY(-Math.PI / 2);
-  geo.translate(width / 2, 0, 0);
+  // Deux nappes régulières (dehors, dedans) : assez de colonnes pour que le galbe reste lisse (vehicleBody.js).
+  const cols = isHigh() ? 16 : 10;
+  const pos = [];
+  const idx = [];
+  for (const [k, line] of [outer, inner].entries()) {
+    const base = pos.length / 3;
+    for (const p of line) for (let i = 0; i <= cols; i++) pos.push((i / cols - 0.5) * width, p.y, p.x);
+    for (let j = 0; j < line.length - 1; j++) {
+      for (let i = 0; i < cols; i++) {
+        const a = base + j * (cols + 1) + i;
+        const c = a + cols + 1;
+        if ((side < 0) !== (k === 0)) idx.push(a, c, a + 1, a + 1, c, c + 1);
+        else idx.push(a, a + 1, c, a + 1, c + 1, c);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.userData.isGrid = true;
   return mesh(geo, mat, 0, 0, 0, true);
 }
 
@@ -395,13 +406,33 @@ function cabin(P, o) {
   const dz = o.dashZ;
   const dy = o.dashY;
   const dash = profile((s) => {
-    s.moveTo(dz + 0.42, dy - 0.38);
-    s.lineTo(dz + 0.42, dy + 0.02);
-    s.quadraticCurveTo(dz + 0.2, dy + 0.12, dz - 0.02, dy + 0.05);
+    const deep = dz + o.dashDeep;
+    s.moveTo(deep, dy - 0.38);
+    s.lineTo(deep, dy - 0.02);
+    s.quadraticCurveTo(dz + o.dashDeep * 0.5, dy + 0.1, dz - 0.02, dy + 0.05);
     s.lineTo(dz - 0.08, dy - 0.1);
     s.lineTo(dz + 0.04, dy - 0.38);
   }, o.W - 0.24, P.dash, { bevel: 0.025, segs: 2, shadow: false });
   g.add(dash);
+  // Garnitures : bas de planche plus clair, filet d'aluminium, boîte à gants, contre-portes et leur accoudoir, plafond.
+  g.add(mesh(rbox(o.W - 0.26, 0.17, 0.05, 0.02), P.trim, 0, dy - 0.24, dz - 0.03));
+  g.add(mesh(box(o.W - 0.3, 0.012, 0.02), P.alloy, 0, dy - 0.045, dz - 0.085));
+  g.add(mesh(rbox(0.42, 0.13, 0.03, 0.02), P.dash, -dx, dy - 0.24, dz - 0.06));
+  g.add(mesh(rbox(0.08, 0.018, 0.02, 0.006), P.black, -dx, dy - 0.2, dz - 0.08));
+  for (const x of [-1, 1]) {
+    const len = o.dashZ + 1.5;
+    const mid = o.dashZ - len / 2 + 0.1;
+    g.add(mesh(rbox(0.03, dy - o.floorY - 0.02, len, 0.012), P.dash, x * (o.W / 2 - 0.085), (dy + o.floorY) / 2, mid));
+    g.add(mesh(rbox(0.03, 0.2, len - 0.3, 0.012), P.trim, x * (o.W / 2 - 0.1), dy - 0.22, mid));
+    g.add(mesh(rbox(0.08, 0.05, 0.62, 0.02), P.black, x * (o.W / 2 - 0.12), dy - 0.3, o.seatZ + 0.25));
+  }
+  g.add(mesh(box(o.W - 0.34, 0.012, 2.1), P.headliner, 0, o.roofY - 0.025, o.roofFrontZ - 1.15));
+  g.add(mesh(rbox(o.W - 0.3, 0.05, 0.07, 0.02), P.headliner, 0, o.roofY - 0.04, o.roofFrontZ - 0.05));
+  // Console du milieu : aérateurs, autoradio, trois boutons.
+  g.add(mesh(rbox(0.3, 0.3, 0.06, 0.025), P.black, 0, dy - 0.17, dz - 0.07));
+  for (const x of [-0.075, 0.075]) for (let i = 0; i < 4; i++) g.add(mesh(box(0.12, 0.006, 0.012), P.trim, x, dy - 0.05 - i * 0.016, dz - 0.105));
+  g.add(mesh(rbox(0.24, 0.06, 0.02, 0.008), P.trim, 0, dy - 0.17, dz - 0.1));
+  for (const x of [-0.09, 0, 0.09]) g.add(mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.03, 14).rotateX(Math.PI / 2), P.alloy, x, dy - 0.255, dz - 0.11));
   // Compteurs sous leur casquette, devant le conducteur.
   g.add(mesh(rbox(0.38, 0.08, 0.16, 0.03), P.dash, dx, dy + 0.1, dz + 0.02));
   const gauges = mesh(new THREE.PlaneGeometry(0.34, 0.145), P.gauges, dx, dy + 0.025, dz - 0.04);
@@ -419,15 +450,19 @@ function cabin(P, o) {
   mon.add(mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.09, 8), P.black, 0, -0.11, -0.024));
   g.add(mon);
   // Aérateurs et boutons.
-  for (const x of [-0.62, -0.2, 0.2, 0.62]) g.add(mesh(rbox(0.1, 0.05, 0.03, 0.01), P.black, x * (o.W / 1.9), dy - 0.12, dz - 0.05));
+  for (const x of [-0.72, 0.72]) g.add(mesh(rbox(0.1, 0.05, 0.03, 0.01), P.black, x * (o.W / 1.9), dy - 0.12, dz - 0.05));
   // Volant.
   const wheelG = new THREE.Group();
   wheelG.position.set(dx, dy - 0.04, dz - 0.3);
   wheelG.rotation.x = 0.42;
-  wheelG.add(mesh(new THREE.TorusGeometry(0.17, 0.02, 8, isHigh() ? 28 : 18), P.black));
-  wheelG.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 14).rotateX(Math.PI / 2), P.plastic));
-  for (const a of [Math.PI / 2 + 0.2, Math.PI / 2 - 0.2, -Math.PI / 2]) {
-    const sp = mesh(box(0.018, 0.13, 0.025), P.black, Math.cos(a) * 0.11, Math.sin(a) * 0.11, 0);
+  wheelG.add(mesh(new THREE.TorusGeometry(0.18, 0.016, 10, isHigh() ? 40 : 24), P.black));
+  const pad = mesh(new THREE.SphereGeometry(0.075, 16, 10), P.plastic);
+  pad.scale.set(1.15, 0.95, 0.4);
+  wheelG.add(pad);
+  wheelG.add(mesh(new THREE.TorusGeometry(0.022, 0.003, 6, 18), P.alloy, 0, 0, -0.031));
+  for (const x of [-1, 1]) wheelG.add(mesh(rbox(0.13, 0.014, 0.012, 0.005), P.black, x * 0.16, 0.04, 0.07)); // (commodos)
+  for (const a of [0.12, Math.PI - 0.12, -Math.PI / 2]) {
+    const sp = mesh(rbox(0.034, 0.12, 0.02, 0.008), P.plastic, Math.cos(a) * 0.11, Math.sin(a) * 0.11, 0);
     sp.rotation.z = a - Math.PI / 2;
     wheelG.add(sp);
   }
@@ -464,7 +499,7 @@ function cabin(P, o) {
   g.add(mirror);
   // Pare-soleil.
   for (const x of [dx, -dx]) {
-    const v = mesh(rbox(0.36, 0.015, 0.16, 0.006), P.seatLight, x, o.roofY - 0.05, o.roofFrontZ - 0.12);
+    const v = mesh(rbox(0.36, 0.015, 0.16, 0.006), P.headliner, x, o.roofY - 0.05, o.roofFrontZ - 0.12);
     v.rotation.x = 0.15;
     g.add(v);
   }
@@ -474,7 +509,7 @@ function cabin(P, o) {
 // ---------------------------------------------------------------- 4x4 (tracteur du van)
 
 /** Le 4x4 qui tire le van. Renvoie { group, length, width, hitchZ, door, eye, screen, mirror }. */
-export function towCar(color = 0x2f5d4e, accent = 0xd8d2c0) {
+export function towCar(color = 0x1f4a3a, accent = 0xd8d2c0) {
   const P = palette(color, accent);
   const g = new THREE.Group();
   const W = 1.92;
@@ -518,9 +553,9 @@ export function towCar(color = 0x2f5d4e, accent = 0xd8d2c0) {
   g.add(mesh(rbox(W - 0.1, 0.09, 2.66, 0.04), P.paint, 0, 1.885, -0.84, true));
   for (const x of [-1, 1]) {
     g.add(mesh(rbox(0.05, 0.05, 2.3, 0.02), P.alu, x * 0.72, 1.96, -0.88)); // barres de toit
-    const ap = beam(new V3(x * 0.87, 1.17, 1.12), new V3(x * 0.87, 1.82, 0.42), 0.04, P.paint, 6);
+    const ap = beam(new V3(x * 0.87, 1.17, 1.12), new V3(x * 0.87, 1.82, 0.42), 0.034, P.black, 8);
     g.add(ap);
-    for (const z of [-0.26, -1.26, -2.17]) g.add(mesh(box(0.07, 0.64, z < -2 ? 0.1 : 0.12), P.paint, x * 0.87, 1.5, z));
+    for (const z of [-0.26, -1.26, -2.17]) g.add(mesh(box(0.06, 0.64, z < -2 ? 0.1 : 0.12), z < -2 ? P.paint : P.black, x * 0.87, 1.5, z));
   }
   // Calandre, phares ronds, pare-chocs, plaque.
   g.add(mesh(rbox(1.18, 0.3, 0.08, 0.03), P.black, 0, 0.83, 2.3));
@@ -539,14 +574,17 @@ export function towCar(color = 0x2f5d4e, accent = 0xd8d2c0) {
     g.add(mg);
     g.add(mesh(rbox(0.14, 0.05, 1.5, 0.02), P.black, x * 0.98, 0.36, -0.2));
     g.add(mesh(box(0.03, 0.025, 3.3), P.black, x * 0.945, 1.2, -0.56)); // joint au bas des vitres
-    for (const z of [-1.42, 1.45]) g.add(fender(P, 0.56, 0.09, x * 0.985, z, 0.44));
+    for (const z of [-1.42, 1.45]) {
+      g.add(fender(P, 0.56, 0.09, x * 0.985, z, 0.44));
+      g.add(...wheelWell(P, 0.535, x * 0.77, z, 0.42));
+    }
     // Poignées et lignes des portières.
     for (const z of [-0.28, -1.0]) g.add(mesh(box(0.012, 0.7, 0.012), P.black, x * 0.995, 0.81, z));
     for (const z of [0.12, -0.7]) g.add(mesh(rbox(0.03, 0.03, 0.14, 0.01), P.chrome, x * 1.0, 1.05, z));
   }
   g.add(mesh(rbox(W + 0.06, 0.2, 0.24, 0.05), P.black, 0, 0.47, 2.28, true));
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.black, 0, 0.47, -2.28, true));
-  g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.48, 2.405));
+  g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.48, 2.44));
   const rp = mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.62, -2.385);
   rp.rotation.y = Math.PI;
   g.add(rp);
@@ -569,18 +607,20 @@ export function towCar(color = 0x2f5d4e, accent = 0xd8d2c0) {
   // Portière du conducteur (s'ouvre quand on monte).
   const door = pivot(W / 2 + 0.01, 0, 0.93);
   door.add(mesh(rbox(0.05, 0.7, 1.16, 0.025), P.paint, 0, 0.82, -0.6, true));
-  door.add(mesh(box(0.04, 0.05, 1.08), P.paint, 0, 1.75, -0.62));
-  door.add(mesh(box(0.04, 0.6, 0.05), P.paint, 0, 1.46, -1.16));
+  door.add(mesh(box(0.03, 0.05, 0.7), P.black, -0.06, 1.75, -0.82));
+  door.add(mesh(box(0.03, 0.6, 0.05), P.black, -0.06, 1.46, -1.16));
   door.add(mesh(rbox(0.06, 0.4, 0.95, 0.02), P.seat, -0.04, 0.85, -0.6));
   door.add(mesh(rbox(0.03, 0.03, 0.14, 0.01), P.chrome, 0.03, 1.05, -0.95));
   g.add(door);
   // Intérieur.
   const inside = cabin(P, {
-    W, driverX: 0.43, floorY: 0.5, floorZ: -0.5, floorLen: 3.4, dashZ: 0.86, dashY: 1.12, seatY: 0.66, seatZ: -0.1,
+    W, driverX: 0.43, floorY: 0.5, floorZ: -0.5, floorLen: 3.4, dashZ: 0.86, dashY: 1.12, dashDeep: 0.24, seatY: 0.66, seatZ: -0.1,
     rear: -1.15, roofY: 1.84, roofFrontZ: 0.5,
   });
   g.add(inside.group);
+  shapeBody(g, carCurve({ half: W / 2, belt: 1.19, roof: 1.93, front: 2.36, rear: -2.36, lean: 0.12 }), (m) => m === P.paint || m === P.glass || m === P.accent);
   mergeStatic(g);
+  g.add(underShadow(W, L));
   return {
     group: g, length: L, width: W, hitchZ: -2.64, door, rearDoor, P,
     // Caisses des petits animaux : dans le coffre, puis sur la banquette (attachées par la ceinture).
@@ -617,7 +657,7 @@ export function horseTrailer(rows = 1, color = 0xf4f1ea, accent = 0x2f6b4f) {
   const zr = zRearBar(rows - 1) - 0.36; // arrière
   const zf = 1.62; // début du nez (sellerie avant)
   const nose = (s) => {
-    s.bezierCurveTo(2.0, 0.34, 2.14, 0.85, 2.14, 1.35);
+    s.bezierCurveTo(2.1, 0.34, 2.17, 0.62, 2.14, 1.35);
     s.bezierCurveTo(2.14, 2.1, 1.96, 2.62, 1.46, roofY);
   };
   // Parois latérales, avec les fenêtres (et la porte de la sellerie à gauche).
@@ -788,7 +828,11 @@ export function horseTrailer(rows = 1, color = 0xf4f1ea, accent = 0x2f6b4f) {
   };
   for (const p of cargo.rack) g.add(mesh(rbox(0.36, 0.05, 0.16, 0.02), P.alu, p.x, p.y - 0.05, p.z));
   for (const net of hayNets) for (const c of net.children) c.userData.keep = true; // garnis ou vides
+  shapeBody(g, trailerCurve({ half: W / 2, nose: zf, front: 2.14, roof: roofY }), (m) => m === P.paint || m === P.glass || m === P.accent);
   mergeStatic(g);
+  const under = underShadow(W, zf - zr);
+  under.position.z = (zf + zr) / 2;
+  g.add(under);
   for (const c of g.children) if (c.userData.cut) cut.push(c);
   return {
     group: g, P, length: hitchZ - zr, bodyLength: zf + 0.5 - zr, width: W, frontZ: 2.14, rearZ: zr, hitchZ, floorY, roofY, rampLength: RL,
@@ -808,7 +852,7 @@ export function horseTrailer(rows = 1, color = 0xf4f1ea, accent = 0x2f6b4f) {
 // ---------------------------------------------------------------- voiture break
 
 /** Voiture break : hayon, banquette, caisses dans le coffre, coffre de toit. */
-export function car(color = 0x3d5f7c, accent = 0x1d1d1f) {
+export function car(color = 0x2b527c, accent = 0x1d1d1f) {
   const P = palette(color, accent);
   const g = new THREE.Group();
   const W = 1.84;
@@ -844,8 +888,8 @@ export function car(color = 0x3d5f7c, accent = 0x1d1d1f) {
   }, W - 0.18, P.glass, { bevel: 0.02, segs: 1, shadow: false }));
   g.add(mesh(rbox(W - 0.12, 0.07, 2.12, 0.035), P.paint, 0, 1.47, -0.82, true));
   for (const x of [-1, 1]) {
-    g.add(beam(new V3(x * 0.86, 0.98, 1.0), new V3(x * 0.86, 1.43, 0.2), 0.035, P.paint, 6));
-    for (const z of [-0.45, -1.35]) g.add(mesh(box(0.06, 0.46, 0.1), P.paint, x * 0.86, 1.2, z));
+    g.add(beam(new V3(x * 0.86, 0.98, 1.0), new V3(x * 0.86, 1.43, 0.2), 0.03, P.black, 8));
+    for (const z of [-0.45, -1.35]) g.add(mesh(box(0.055, 0.46, 0.1), P.black, x * 0.86, 1.2, z));
     g.add(mesh(rbox(0.04, 0.04, 1.9, 0.015), P.alu, x * 0.7, 1.52, -0.85)); // barres de toit
     g.add(mesh(rbox(0.13, 0.11, 0.2, 0.03), P.paint, x * 1.02, 1.04, 0.86)); // rétroviseurs
     const mg = mesh(new THREE.PlaneGeometry(0.17, 0.09), P.mirror, x * 1.02, 1.04, 0.755);
@@ -853,13 +897,14 @@ export function car(color = 0x3d5f7c, accent = 0x1d1d1f) {
     g.add(mg);
     g.add(mesh(rbox(0.3, 0.08, 0.05, 0.02), P.lamp, x * 0.62, 0.74, 2.25));
     g.add(mesh(rbox(0.1, 0.04, 0.04, 0.01), P.amber, x * 0.82, 0.66, 2.24));
+    for (const z of [-1.4, 1.44]) g.add(...wheelWell(P, 0.455, x * 0.73, z, 0.36));
     for (const z of [-0.45, 0.4]) g.add(mesh(rbox(0.03, 0.025, 0.13, 0.01), P.chrome, x * 0.965, 0.9, z));
     for (const z of [0.95, -0.44, -1.3]) g.add(mesh(box(0.01, 0.55, 0.01), P.black, x * 0.97, 0.7, z));
   }
   g.add(mesh(rbox(0.9, 0.16, 0.06, 0.03), P.black, 0, 0.55, 2.27));
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.accent, 0, 0.42, 2.22, true));
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.accent, 0, 0.42, -2.12, true));
-  g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.42, 2.325));
+  g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.42, 2.36));
   for (const [x, z] of [[-0.84, 1.44], [0.84, 1.44], [-0.84, -1.4], [0.84, -1.4]]) g.add(wheel(P, 0.35, 0.24, x, z, Math.sign(x)));
   // Hayon : charnière en haut, à l'arrière du toit ; il se soulève pour ouvrir le coffre.
   const tailgate = pivot(0, 1.44, -1.9);
@@ -896,12 +941,14 @@ export function car(color = 0x3d5f7c, accent = 0x1d1d1f) {
   g.add(roofBox);
   // Intérieur.
   const inside = cabin(P, {
-    W, driverX: 0.42, floorY: 0.42, floorZ: -0.3, floorLen: 3.4, dashZ: 0.82, dashY: 0.98, seatY: 0.56, seatZ: -0.15,
+    W, driverX: 0.42, floorY: 0.42, floorZ: -0.3, floorLen: 3.4, dashZ: 0.82, dashY: 0.98, dashDeep: 0.16, seatY: 0.56, seatZ: -0.15,
     rear: -1.05, roofY: 1.43, roofFrontZ: 0.25,
   });
   g.add(inside.group);
   g.add(mesh(box(W - 0.24, 0.04, 0.95), P.carpet, 0, 0.62, -1.62)); // plancher du coffre
+  shapeBody(g, carCurve({ half: W / 2, belt: 1.0, roof: 1.505, front: 2.33, rear: -2.2, lean: 0.14 }), (m) => m === P.paint || m === P.glass || m === P.accent);
   mergeStatic(g);
+  g.add(underShadow(W, L));
   // Caisses : deux dans le coffre, deux sur la banquette (attachées par la ceinture), puis empilées.
   const crateSlots = [
     new V3(-0.4, 0.64, -1.62), new V3(0.4, 0.64, -1.62),

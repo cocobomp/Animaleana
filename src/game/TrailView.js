@@ -24,7 +24,6 @@ const FLAT = {
   petHouse: null,
 };
 
-const SIDE = -1; // l'aire de pause est à droite du chemin (comme sur la route)
 const portrait = () => window.innerWidth < window.innerHeight;
 
 export class TrailView extends RoadView {
@@ -149,42 +148,6 @@ export class TrailView extends RoadView {
     if (next !== order[i]) flow?.setGait?.(next);
   }
 
-  /** L'aire de pause du chemin : un abreuvoir, une barre d'attache, un arbre ; l'écurie d'étape le soir. */
-  buildRestArea() {
-    const g = new THREE.Group();
-    const m = (c, extra = {}) => this.track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...extra }));
-    const add = (geo, mat, x, y, z, parent = g) => {
-      const o = new THREE.Mesh(this.track(geo), mat);
-      o.position.set(x * SIDE, y, z);
-      parent.add(o);
-      return o;
-    };
-    const wood = m(0x8a6a44);
-    // Un coin d'herbe tassée, l'abreuvoir en pierre et son eau.
-    add(new THREE.CircleGeometry(7, 20).rotateX(-Math.PI / 2), m(0x8f8a5a, { roughness: 1 }), 7.5, 0.012, 1);
-    add(new THREE.BoxGeometry(0.7, 0.55, 2.2), m(0x9a978e), 4.2, 0.28, 2);
-    add(new THREE.PlaneGeometry(0.5, 2).rotateX(-Math.PI / 2), m(0x5a8fb0, { roughness: 0.15, metalness: 0.1 }), 4.2, 0.56, 2);
-    // La barre d'attache (deux poteaux, une barre).
-    for (const z of [-3.5, -1]) add(new THREE.CylinderGeometry(0.07, 0.08, 1.2, 8), wood, 3.4, 0.6, z);
-    const bar = add(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 8), wood, 3.4, 1.05, -2.25);
-    bar.rotation.x = Math.PI / 2;
-    // Un grand arbre pour l'ombre, une botte de foin.
-    add(new THREE.CylinderGeometry(0.22, 0.32, 3.2, 7), m(0x6b4a2f), 9, 1.6, -1);
-    add(new THREE.IcosahedronGeometry(2.6, 0), m(0x3f6f2e, { flatShading: true }), 9, 4.4, -1);
-    add(new THREE.BoxGeometry(1, 0.55, 0.6), m(0xd8b860, { roughness: 1 }), 6, 0.28, 4.2);
-    // L'écurie d'étape (le soir).
-    const stable = new THREE.Group();
-    add(new THREE.BoxGeometry(8, 3, 5), m(0xc9a77a), 14, 1.5, 0, stable);
-    const roof = add(new THREE.ConeGeometry(5.6, 2, 4, 1).rotateY(Math.PI / 4), m(0x8a3a2a), 14, 4, 0, stable);
-    roof.scale.set(1.05, 1, 0.68);
-    add(new THREE.BoxGeometry(0.1, 0.4, 0.3), m(0xffe2a0, { emissive: 0xffc860, emissiveIntensity: 1.5 }), 9.95, 2.4, 0, stable);
-    for (const z of [-1.4, 1.4]) add(new THREE.BoxGeometry(0.08, 2, 1.2), m(0x5a3a22), 9.97, 1, z, stable);
-    g.add(stable);
-    g.userData.stable = stable;
-    g.visible = false;
-    return g;
-  }
-
   /**
    * Caméra : derrière le cavalier (un peu de côté et au-dessus : on voit le cheval, le chemin et ceux qui suivent),
    * en selle (entre les oreilles du cheval, on tourne la tête en faisant glisser), ou autour (elle tourne doucement).
@@ -229,6 +192,8 @@ export class TrailView extends RoadView {
       this.lookAt.set(0, 0.9, 2 - tail * 0.45);
       cam.fov = tall ? 62 : 55;
     }
+    cam.near = 0.12;
+    this.focus.set(0, 0, 1);
     this.finishCamera(dt);
   }
 

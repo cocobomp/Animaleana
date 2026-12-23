@@ -264,7 +264,7 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(visible(ui)).toEqual(['quête']);
   });
 
-  it('CSS : au téléphone en selle, les messages se rangent à gauche des allures (portrait) ou de ⤴️ Sauter (paysage)', () => {
+  it('CSS : au téléphone en selle, les messages se rangent à gauche des allures (portrait), au milieu (paysage)', () => {
     expect(css).toMatch(/@media \(pointer: coarse\) and \(max-width: 640px\) \{\s*body\.riding #toasts \{ left: calc\(12px \+ var\(--safe-l\)\); transform: none; width: calc\(100vw - 104px/);
     expect(css).toMatch(/@media \(pointer: coarse\) and \(max-height: 480px\) and \(min-width: 641px\) \{\s*body\.riding #toasts \{ left: calc\(182px \+ var\(--safe-l\)\); right: calc\(304px \+ var\(--safe-r\)\); width: auto; \}/);
     // (les allures : 56 px + 6 px de chaque côté, à 14 px du bord → 104 px laissent 10 px d'écart)
@@ -272,21 +272,26 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(css).toMatch(/\.gait-btn \{ width: 56px; height: 56px;/);
   });
 
-  it('CSS : moins de 760 px de haut, la colonne passe à gauche de ⤴️ Sauter / ⬆️ Enlever (10 px d\'écart)', () => {
-    const w = +css.match(/@media \(pointer: coarse\) and \(max-width: 640px\) and \(max-height: 760px\) \{\s*body\.riding #toasts \{ width: calc\(100vw - (\d+)px - var\(--safe-l\) - var\(--safe-r\)\); \}/)[1];
-    const right = +css.match(/#post-btn, #jump-btn, #praise-btn \{ left: auto; right: calc\((\d+)px \+ var\(--safe-r\)\); bottom: calc\(306px/)[1];
-    const size = +css.match(/#post-btn, #jump-btn, #praise-btn \{\s*position: fixed;[^}]*width: (\d+)px; height: \1px;/)[1];
-    expect(w - 12 - right - size).toBe(10); // (la colonne commence à 12 px du bord gauche)
+  it('CSS : ⤴️ Sauter / ⬆️ Debout en bas, entre 🎥 et le joystick : rien sur le cheval, à droite comme à gauche', () => {
+    const [, side, size] = css.match(/#jump-btn, #praise-btn \{ left: auto; right: calc\((\d+)px \+ var\(--safe-r\)\); bottom: calc\(12px[^}]*width: (\d+)px;/).map(Number);
+    const pad = +css.match(/#touch-pad \{[^}]*bottom: calc\((\d+)px/)[1];
+    expect(12 + size).toBeLessThan(pad); // (sous les boutons de vue)
+    expect(size).toBeGreaterThanOrEqual(64);
+    expect(side).toBeGreaterThan(14 + 54 + 8); // (🎥 : 54 px à 14 px du bord)
+    const narrow = 360 - 20 - 130; // (le joystick des téléphones étroits)
+    expect(side + size).toBeLessThan(narrow);
+    const hand = readFileSync(new URL('../src/ui/handedness.css', import.meta.url), 'utf8');
+    expect(hand).toContain(`:is(#post-btn, #jump-btn, #praise-btn) { right: auto; left: calc(${side}px + var(--safe-l)); }`);
     // (colonnes étroites, petit écran et paysage : texte un peu plus petit, « Tu montes… » ne descend plus sur ⬇️ Descendre)
     for (const q of ['\\(max-width: 640px\\) and \\(max-height: 760px\\)', '\\(max-height: 480px\\) and \\(min-width: 641px\\)']) {
-      expect(css).toMatch(new RegExp(`@media \\(pointer: coarse\\) and ${q} \\{[^}]*\\}\\s*body\\.riding #toasts \\.toast \\{ font-size: 0\\.85rem;`));
+      expect(css).toMatch(new RegExp(`@media \\(pointer: coarse\\) and ${q} \\{(?:\\s*body\\.riding #toasts \\{[^}]*\\})?\\s*body\\.riding #toasts \\.toast \\{ font-size: 0\\.85rem;`));
     }
   });
 
   it('CSS paysage (test de jeu 4) : ⤴️ / 🤚 / ⬆️ par-dessus les pastilles d\'état ; « Ta balade » jamais sur le bouton vert, 🧰 jamais coupé', () => {
     const z = (re) => +css.match(re)[1];
     const bar = z(/#status-bar \{[^}]*z-index: (\d+);/);
-    const ride = z(/@media \(pointer: coarse\) and \(max-height: 480px\) \{[^}]*#post-btn, #jump-btn, #praise-btn \{ right: calc\(232px[^}]*z-index: (\d+); \}/);
+    const ride = z(/@media \(pointer: coarse\) and \(max-height: 480px\) \{[^}]*#post-btn, #jump-btn, #praise-btn \{ right: calc\(84px[^}]*z-index: (\d+); \}/);
     expect(ride).toBeGreaterThan(bar);
     expect(ride).toBeLessThan(z(/#tuto-bubble \{[^}]*z-index: (\d+);/)); // (la bulle du guide, une fenêtre, restent dessus)
     // (la carte : en haut, 104 px ; le bouton vert : 20 px du bas + 49 px ; 8 px d'écart → 104 + 69 + 8 = 181 au moins)

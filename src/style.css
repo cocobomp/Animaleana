@@ -536,13 +536,11 @@ kbd.kb-badge { display: none; }
 @media (pointer: coarse) and (max-width: 640px) {
   body.riding #toasts { left: calc(12px + var(--safe-l)); transform: none; width: calc(100vw - 104px - var(--safe-l) - var(--safe-r)); }
 }
-/* (moins de 760 px de haut : ⤴️ Sauter / ⬆️ Enlever, 84 px à 92 px du bord, arrivent à la hauteur des messages ; ils
-   passent à leur gauche, 10 px d'écart, un seul à la fois ; colonne étroite, texte un peu plus petit : moins haut) */
+/* (moins de 760 px de haut : texte un peu plus petit, moins haut, un seul message à la fois) */
 @media (pointer: coarse) and (max-width: 640px) and (max-height: 760px) {
-  body.riding #toasts { width: calc(100vw - 198px - var(--safe-l) - var(--safe-r)); }
   body.riding #toasts .toast { font-size: 0.85rem; padding: 6px 10px; }
 }
-/* (paysage : entre le joystick et ⤴️ Sauter / ⬆️ Enlever, posés à 232 px du bord droit ; la colonne du milieu passait dessus) */
+/* (paysage : entre le joystick et la colonne de droite) */
 @media (pointer: coarse) and (max-height: 480px) and (min-width: 641px) {
   body.riding #toasts { left: calc(182px + var(--safe-l)); right: calc(304px + var(--safe-r)); width: auto; }
   body.riding #toasts .toast { font-size: 0.85rem; padding: 6px 10px; } /* (« Tu montes… » descendait sur « ⬇️ Descendre ») */
@@ -856,7 +854,7 @@ kbd.kb-badge { display: none; }
   .gait-btn .gait-name { font-size: var(--fs-xs); line-height: 1; }
   .gait-btn .gait-icon { font-size: 1.35rem; }
 }
-/* ⬆️ Trot enlevé (src/ui/UI.js updatePostBtn) : au-dessus des allures ; téléphone : à gauche de leur colonne. */
+/* ⬆️ Trot enlevé (src/ui/UI.js updatePostBtn) : au-dessus des allures ; téléphone : en bas, à côté de 🎥. */
 #post-btn, #jump-btn, #praise-btn {
   position: fixed;
   left: calc(22px + var(--safe-l));
@@ -890,14 +888,12 @@ kbd.kb-badge { display: none; }
 @keyframes post-bad { 30% { transform: translateX(-5px); background: #c0503c; } 70% { transform: translateX(5px); } }
 @media (pointer: coarse) {
   #post-btn kbd, #jump-btn kbd, #praise-btn kbd { display: none; }
-  /* (assez haut pour qu'un toucher en rythme ne tombe jamais sur « ⬇️ Descendre », juste en dessous) */
-  #post-btn, #jump-btn, #praise-btn { left: auto; right: calc(92px + var(--safe-r)); bottom: calc(306px + var(--safe-b)); }
+  /* (en bas, à côté de 🎥, sous les boutons de vue : le pouce libre bat le rythme sans rien cacher du cheval) */
+  #post-btn, #jump-btn, #praise-btn { left: auto; right: calc(96px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); width: 68px; height: 68px; }
 }
 @media (pointer: coarse) and (max-height: 480px) {
-  /* (à gauche de la rangée des allures : au-dessus, le suivi de quête le cachait ; par-dessus les pastilles d'état (11) :
-     la 2e pastille, « 🧭 Des visiteurs t'attendent », descendait sur eux et prenait le doigt — « Parler aux visiteurs »
-     au lieu de sauter) */
-  #post-btn, #jump-btn, #praise-btn { right: calc(232px + var(--safe-r)); bottom: calc(166px + var(--safe-b)); width: 64px; height: 64px; z-index: 12; }
+  /* (par-dessus les pastilles d'état (11) : elles ne prennent jamais le doigt à la place) */
+  #post-btn, #jump-btn, #praise-btn { right: calc(84px + var(--safe-r)); width: 64px; height: 64px; z-index: 12; }
 }
 /* Paysage : une rangée à droite, juste au-dessus des boutons de vue (le milieu de l'écran reste au cheval). */
 @media (pointer: coarse) and (max-height: 480px) {

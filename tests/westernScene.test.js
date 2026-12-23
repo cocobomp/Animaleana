@@ -17,7 +17,7 @@ beforeAll(async () => {
   };
   globalThis.matchMedia ??= () => ({ matches: true });
   const load = (name) => import(`../src/game/western/${name}.js`);
-  const names = ['arenaModel', 'WesternArena', 'calfPen', 'countryProps', 'lassoRope', 'guidePath', 'spinRing', 'aimRing', 'barrelModel', 'cowboyHat', 'countryAssist'];
+  const names = ['arenaModel', 'WesternArena', 'calfPen', 'countryProps', 'lassoRope', 'guidePath', 'spinRing', 'aimRing', 'barrelModel', 'cowboyHat', 'countryAssist', 'ghostRider'];
   m = Object.assign({}, ...(await Promise.all(names.map(load))));
 }, 60000);
 
@@ -36,6 +36,59 @@ const meshes = (o) => {
   o.traverse((x) => { if (x.isMesh) list.push(x); });
   return list;
 };
+
+/** Un cheval d'un seul os, à sa place dans le monde, et la peau qui le suit. */
+function boneHorse(x, z, heading) {
+  const root = new THREE.Group();
+  root.position.set(x, 0.4, z);
+  root.rotation.y = heading;
+  const bone = new THREE.Bone();
+  bone.position.y = 1;
+  const geometry = new THREE.BoxGeometry(0.4, 0.4, 2);
+  const { count } = geometry.attributes.position;
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  const coatMesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+  coatMesh.add(bone);
+  root.add(coatMesh);
+  root.updateMatrixWorld(true);
+  coatMesh.bind(new THREE.Skeleton([bone]));
+  return { root, model: { coatMesh } };
+}
+
+describe('le fantôme des tonneaux', () => {
+  it('la même silhouette, à la place du meilleur passage ; effacée tout près, et rien ne reste ensuite', () => {
+    const scene = new THREE.Scene();
+    const mount = boneHorse(3, -2, 0.7);
+    const player = { mount, root: mount.root, avatar: null };
+    const track = [10, 5, 1.6, 11, 5, 1.6, 12, 5, 1.6];
+    const ghost = new m.GhostRider({ scene, player }, track, ({ x, z }) => ({ x: x - 1, z: z + 1 }));
+    const [twin] = ghost.twins;
+    expect(twin.visible).toBe(false);
+    ghost.at(0.2);
+    expect(twin.visible).toBe(true);
+    expect(ghost.material.uniforms.uAlpha.value).toBe(1);
+    scene.updateMatrixWorld(true);
+    twin.onBeforeRender();
+    const seen = new THREE.Vector3();
+    const middle = new THREE.Vector3();
+    const { count } = twin.geometry.attributes.position;
+    for (let i = 0; i < count; i++) middle.addScaledVector(twin.getVertexPosition(i, seen).applyMatrix4(twin.matrixWorld), 1 / count);
+    expect(middle.x).toBeCloseTo(10, 3); // (11 dans l'arène)
+    expect(middle.z).toBeCloseTo(6, 3);
+    expect(middle.y).toBeCloseTo(0.4, 3);
+    const nose = twin.getVertexPosition(0, seen).applyMatrix4(twin.matrixWorld).clone().sub(middle).setY(0).normalize();
+    const own = mount.model.coatMesh.getVertexPosition(0, new THREE.Vector3()).applyMatrix4(mount.model.coatMesh.matrixWorld).sub(mount.root.position).setY(0).normalize();
+    expect(own.applyAxisAngle(new THREE.Vector3(0, 1, 0), 1.6 - 0.7).distanceTo(nose)).toBeLessThan(0.001);
+    mount.root.position.set(10.2, 0.4, 6);
+    ghost.at(0.2);
+    expect(ghost.material.uniforms.uAlpha.value).toBe(0);
+    ghost.at(9);
+    expect(twin.visible).toBe(false);
+    ghost.dispose();
+    expect(scene.children.length).toBe(0);
+  });
+});
 
 describe('l\'arène', () => {
   it('des rondins posés au sol, autour de la piste, en peu de morceaux', () => {

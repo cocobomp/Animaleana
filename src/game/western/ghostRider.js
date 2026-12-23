@@ -1,57 +1,109 @@
-// Le fantôme de son meilleur passage : un ruban de poussière dorée qui file sur le sable, exactement là où le cheval
-// était à ce moment-là. On le suit, on le double.
+// Le fantôme de son meilleur passage : la silhouette bleue de son cheval et de sa cavalière refait ce passage sur le
+// sable, à la même allure. Elle emprunte leur peau et leurs os du moment (trois dessins au plus, aucune géométrie en
+// plus) ; tout près d'eux elle s'efface, pour ne pas gêner.
 import * as THREE from 'three';
 
 import { ghostAt } from '../../sim/barrelRace.js';
 
-const TAIL = 16; // (points de la traîne)
-const TAIL_STEP = 0.055; // (s entre deux points)
-const HEIGHT = 0.55;
+const NEAR = [1.3, 3.2]; // (m : effacé tout près, entier au-delà)
+const FADE = 0.45; // (s)
+const RIDER_PARTS = 2; // (ses plus grandes pièces suffisent à la silhouette)
+const _at = new THREE.Vector3();
 
 const VERTEX = `
-  attribute float aAge;
-  varying float vAge;
-  uniform float uScale;
+  #include <common>
+  #include <skinning_pars_vertex>
+  varying vec3 vSide;
+  varying vec3 vEye;
   void main() {
-    vAge = aAge;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * mv;
-    gl_PointSize = min(uScale * (0.62 - 0.42 * aAge) / max(0.5, -mv.z), 120.0);
+    #include <beginnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <defaultnormal_vertex>
+    #include <begin_vertex>
+    #include <skinning_vertex>
+    #include <project_vertex>
+    vSide = transformedNormal;
+    vEye = -mvPosition.xyz;
   }`;
 const FRAGMENT = `
-  varying float vAge;
+  uniform float uAlpha;
+  varying vec3 vSide;
+  varying vec3 vEye;
   void main() {
-    float d = length(gl_PointCoord - 0.5) * 2.0;
-    float soft = smoothstep(1.0, 0.0, d);
-    gl_FragColor = vec4(vec3(1.0, 0.8, 0.42), soft * soft * (1.0 - vAge) * 0.75);
-    if (gl_FragColor.a < 0.01) discard;
+    float rim = 1.0 - abs(dot(normalize(vSide), normalize(vEye)));
+    vec3 color = mix(vec3(0.05, 0.36, 0.95), vec3(0.55, 0.9, 1.0), rim * rim);
+    gl_FragColor = vec4(color, (0.4 + 0.55 * rim * rim) * uAlpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
 
+/** Les plus grandes peaux de ce modèle (count au plus). */
+function skinsOf(root, count) {
+  const skins = [];
+  root?.traverse((o) => { if (o.isSkinnedMesh && o.visible) skins.push(o); });
+  return skins.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count).slice(0, count);
+}
+
 export class GhostRider {
-  constructor(parent, track) {
-    this.track = track;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TAIL * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('aAge', new THREE.BufferAttribute(Float32Array.from({ length: TAIL }, (_, i) => i / TAIL), 1));
-    this.points = new THREE.Points(geo, new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, uniforms: { uScale: { value: 900 } },
-    }));
-    this.points.frustumCulled = false;
-    this.points.visible = false;
-    parent.add(this.points);
+  /** track : la trace gardée (barrelRace.js) ; toWorld : du repère de l'arène au monde. */
+  constructor(game, track, toWorld) {
+    Object.assign(this, { game, track, toWorld });
+    this.move = new THREE.Matrix4(); // (du vrai cheval au fantôme)
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, uniforms: { uAlpha: { value: 0 } },
+    });
+    const { mount, avatar } = game.player;
+    const coat = mount?.model.coatMesh;
+    const skins = coat?.isSkinnedMesh ? [coat, ...skinsOf(avatar?.root, RIDER_PARTS)] : [];
+    this.twins = skins.map((skin) => this.twinOf(skin));
+    game.scene.add(...this.twins);
+  }
+
+  /** La même peau, les mêmes os, ailleurs : sa place est refaite au moment du dessin, quand le cheval a fini de bouger. */
+  twinOf(skin) {
+    const twin = new THREE.SkinnedMesh(skin.geometry, this.material);
+    twin.bind(skin.skeleton, skin.bindMatrix);
+    twin.bindMode = THREE.DetachedBindMode;
+    twin.matrixAutoUpdate = false;
+    twin.matrixWorldAutoUpdate = false;
+    twin.frustumCulled = false;
+    twin.visible = false;
+    twin.raycast = () => {};
+    twin.onBeforeRender = () => {
+      this.follow();
+      twin.matrixWorld.multiplyMatrices(this.move, skin.bindMatrix);
+    };
+    return twin;
+  }
+
+  follow() {
+    const { position, rotation } = this.game.player.mount?.root ?? this.game.player.root;
+    this.move.makeRotationY(this.place.heading - rotation.y);
+    _at.set(position.x, 0, position.z).applyMatrix4(this.move);
+    this.move.setPosition(this.place.x - _at.x, 0, this.place.z - _at.z);
   }
 
   /** Le fantôme à t secondes de course. */
   at(t) {
-    const { position } = this.points.geometry.attributes;
-    this.points.visible = !!ghostAt(this.track, t);
-    if (!this.points.visible) return;
-    for (let i = 0; i < TAIL; i++) {
-      const p = ghostAt(this.track, Math.max(0, t - i * TAIL_STEP));
-      if (p) position.setXYZ(i, p.x, HEIGHT + 0.08 * Math.sin(t * 9 - i * 0.7), p.z);
-    }
-    position.needsUpdate = true;
+    const p = ghostAt(this.track, t);
+    for (const twin of this.twins) twin.visible = !!p;
+    if (!p) return;
+    const { x, z } = this.toWorld(p);
+    this.place = { x, z, heading: p.heading };
+    const { position } = this.game.player.root;
+    this.material.uniforms.uAlpha.value = THREE.MathUtils.smoothstep(Math.hypot(x - position.x, z - position.z), ...NEAR);
+  }
+
+  /** L'arrivée passée, il s'évapore. */
+  fade(dt) {
+    const { uAlpha } = this.material.uniforms;
+    uAlpha.value = Math.max(0, uAlpha.value - dt / FADE);
+  }
+
+  /** (La peau et les os restent au cheval et à la cavalière.) */
+  dispose() {
+    this.game.scene.remove(...this.twins);
+    this.material.dispose();
   }
 }

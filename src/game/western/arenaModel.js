@@ -122,8 +122,15 @@ function townFront(label, mats) {
 }
 
 const materials = () => ({
-  post: wood(WOOD.dark, { rotate: true }), rail: wood(WOOD.mid), plank: wood(WOOD.mid, { rotate: true }), plank2: wood(WOOD.grey, { rotate: true }),
-  iron: iron(), hay: hay(), roof: roofing(0x5b4a3c, 'slate', { scale: 0.8 }), door: painted(PAINT.oxblood), glass: plain(0x2a3338, 0.15, { envMapIntensity: 1.3, emissive: 0xffa94f, emissiveIntensity: 0 }), // (allumées le soir)
+  post: wood(WOOD.dark, { rotate: true }),
+  rail: wood(WOOD.mid),
+  plank: wood(WOOD.mid, { rotate: true }),
+  plank2: wood(WOOD.grey, { rotate: true }),
+  iron: iron(),
+  hay: hay(),
+  roof: roofing(0x5b4a3c, 'slate', { scale: 0.8 }),
+  door: painted(PAINT.oxblood),
+  glass: plain(0x2a3338, 0.15, { envMapIntensity: 1.3, emissive: 0xffa94f, emissiveIntensity: 0 }), // (allumées le soir)
 });
 
 /** Les deux battants de l'entrée, fermés : trois rondins, une écharpe et un loquet chacun. */

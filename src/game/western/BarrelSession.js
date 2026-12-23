@@ -19,6 +19,7 @@ import { WesternSession } from './WesternSession.js';
 const ARROW_Y = 1.35;
 const LINE_HALF = 6.5; // (la ligne de départ, d'une botte de paille à l'autre)
 const CLOSE_EVERY = 1.8; // (s entre deux « Ouf ! »)
+const GHOST_TIP_MS = 6000;
 
 export class BarrelSession extends WesternSession {
   setup() {
@@ -33,6 +34,7 @@ export class BarrelSession extends WesternSession {
     this.last = { x: h.x, z: h.z };
     this.showGoal();
     this.tip('we_tipBarrels');
+    if (this.ghost && this.record.runs === 1) this.hud.hint(t('we_tipGhost'), GHOST_TIP_MS);
   }
 
   buildCourse() {
@@ -43,7 +45,7 @@ export class BarrelSession extends WesternSession {
     for (const b of this.barrels) this.arena.add(b.root);
     this.arrow = this.arena.add(guideArrow());
     this.arrow.scale.setScalar(0.62);
-    this.ghost = this.record.ghost ? new GhostRider(this.arena.root, this.record.ghost) : null;
+    this.ghost = this.record.ghost ? new GhostRider(this.game, this.record.ghost, (p) => this.toWorld(p)) : null;
   }
 
   /** Le temps à battre : le record s'il existe, sinon la prochaine médaille. */
@@ -68,7 +70,7 @@ export class BarrelSession extends WesternSession {
       const news = barrelTick(this.run, this.last, h, dt);
       if (news) this.tell(news);
       if (this.run.phase === 'run') this.racing(h);
-    }
+    } else this.ghost?.fade(dt);
     this.last = { x: h.x, z: h.z };
     this.touchBarrels(h);
     for (const b of this.barrels) if (b.update(dt) === 'land') drumLands(this.game.audio);
@@ -166,6 +168,7 @@ export class BarrelSession extends WesternSession {
 
   leave() {
     this.stop?.cancel();
+    this.ghost?.dispose();
     this.panel?.remove();
   }
 }

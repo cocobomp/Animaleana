@@ -9,6 +9,8 @@
 // de la robe vient de look (coat, secondary) mais le motif vient de la race : la poitevine reste noire au ventre clair
 // même si species.js la dit « brune et blanche ». Rien ici ne dépend de three.js (tests en node).
 
+import { crossSig } from './crossBreed.js';
+import { crossSheet } from './crossSheets.js';
 import { SPECIES } from './species.js';
 import { lifeStage } from './animal.js';
 
@@ -71,7 +73,7 @@ export function goatBreedOfLook(look) {
  */
 export function goatBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' } = {}) {
   const id = [look.breed, breed].find((b) => b && b !== 'mix' && GOAT_BUILDS[b]) ?? goatBreedOfLook(look) ?? 'alpine';
-  const B = { ...ONE, ...GOAT_BUILDS[id], breed: id };
+  const B = { ...ONE, ...(crossSheet('goat', look, { table: GOAT_BUILDS, one: ONE }) ?? GOAT_BUILDS[id]), breed: id };
   const k = stage === 'baby' ? 1 : stage === 'young' ? YOUNG : 0;
   B.stage = stage === 'baby' || stage === 'young' ? stage : 'adult';
   B.kid = stage === 'baby';
@@ -131,7 +133,7 @@ export function goatBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' 
   // Mamelle de repos : petite pour le bouc et le chevreau ; la chèvre adulte : selon le lait (goatUdder).
   B.udder = B.buck || B.stage !== 'adult' ? UDDER.small : UDDER.empty;
   B.milker = !B.buck && B.stage === 'adult';
-  B.key = [id, B.stage, B.legs.toFixed(3)].join('|');
+  B.key = [id + crossSig(look), B.stage, B.legs.toFixed(3)].join('|');
   return B;
 }
 

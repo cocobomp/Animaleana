@@ -9,6 +9,8 @@
 
 import { SPECIES } from './species.js';
 import { catTraits } from './catBreeds.js';
+import { isCross } from './crossBreed.js';
+import { crossSheet } from './crossSheets.js';
 
 /**
  * Champs (absents = valeur de ONE) :
@@ -122,7 +124,8 @@ export function catBuild(look = {}, stage = 'adult') {
   const id = look.breed && CAT_BUILDS[look.breed] ? look.breed : null;
   const breed = id ? breedById(id) : null;
   const tr = catTraits(look, breed);
-  const B = { ...ONE, model: 'adult', ears: 'up', ...(id ? CAT_BUILDS[id] : {}) };
+  const sheet = crossSheet('cat', look, { table: CAT_BUILDS, one: { ears: 'up', ...ONE } }) ?? (id ? CAT_BUILDS[id] : {});
+  const B = { ...ONE, model: 'adult', ears: 'up', ...sheet };
   if (!id) {
     // Race sans gabarit : d'après les traits du look (poil, oreilles, queue).
     if (tr.hair === 'long') Object.assign(B, { fur: 0.016, ruff: 0.018, breeches: 0.8, tailFur: 1.4, shells: 4 });
@@ -135,7 +138,7 @@ export function catBuild(look = {}, stage = 'adult') {
     if (tr.earType === 'cat_small') B.earSize = 0.7;
     if (tr.earType === 'cat_lynx') Object.assign(B, { earSize: 1.2, tufts: 1 });
   }
-  if (tr.stubTail && !B.stub) Object.assign(B, { stub: 1, tailLen: 0.24 });
+  if (tr.stubTail && !B.stub && !isCross(look)) Object.assign(B, { stub: 1, tailLen: 0.24 });
   B.kitten = kitten;
   if (kitten) {
     // Traits de race plus doux que chez l'adulte (poil encore court, face moins plate, oreilles

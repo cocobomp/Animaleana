@@ -8,6 +8,7 @@
 // d'origine (1 : comme lui ; le lapin de Dakota est un lapin commun rond à poil court). Rien ici ne dépend de three.js
 // (tests en node).
 
+import { crossSheet } from './crossSheets.js';
 import { SPECIES } from './species.js';
 
 /**
@@ -88,11 +89,12 @@ export function rabbitBuild(look = {}, stage = 'adult') {
   // (lapereau croisé : un bélier né d'un parent aux oreilles dressées garde son look ; il a les proportions de sa race,
   // oreilles tombantes ou dressées selon son look)
   const builds = lop && id !== 'belier' ? { ...RABBIT_BUILDS[id], earLen: 1, earW: 1.1, earOut: 0, earDrop: 1 } : !lop && id === 'belier' ? {} : RABBIT_BUILDS[id];
-  const B = { ...ONE, model: 'up', ...builds };
+  const crossed = crossSheet('rabbit', look, { table: RABBIT_BUILDS, one: ONE });
+  const B = { ...ONE, model: 'up', ...(crossed ?? builds) };
   // Poil plus long ou plus court que la race (look.fluff : lapereau d'un angora et d'un rex…).
   const fluff = look.fluff ?? breedById(id)?.fluff ?? 1;
   const own = breedById(id)?.fluff ?? 1;
-  if (Math.abs(fluff - own) > 0.05 && !(B.cards > 0)) {
+  if (!crossed && Math.abs(fluff - own) > 0.05 && !(B.cards > 0)) {
     const k = Math.max(0, fluff - 1) / 0.45;
     B.fur = Math.max(B.fur, 0.03 * k);
     if (k > 0.5) Object.assign(B, { cards: Math.min(1, k), cardLen: 0.05 * k });

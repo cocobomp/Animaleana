@@ -7,6 +7,9 @@ import { pick, randRange, uid } from './rng.js';
 import { legMudTick, cleanLegs, LEG_MUD } from './legMud.js';
 import { NEGLECT_LIMIT, DEFAULT_HEALTH_FLOORS } from './vitalDefaults.js';
 import { vitalTick } from './difficulty.js'; // 🔥 Hardcore : avertissements, dernière chance
+import { resolveLook } from './baseLook.js';
+import { isTooSmall } from './crossBreed.js';
+import { childCrossLook } from './crossLook.js';
 
 export { NEGLECT_LIMIT };
 
@@ -110,43 +113,7 @@ export const TRAINING = {
 
 const clamp = (v, min = 0, max = 100) => Math.max(min, Math.min(max, v));
 
-export function resolveLook(speciesId, breedId, colorIndex = 0) {
-  const sp = SPECIES[speciesId];
-  const breed = getBreed(speciesId, breedId);
-  const color = breed.colors[colorIndex % breed.colors.length];
-  return {
-    ...sp.model,
-    earType: breed.earType ?? sp.model.earType,
-    horns: breed.horns ?? sp.model.horns,
-    wool: breed.wool ?? sp.model.wool,
-    beard: breed.beard ?? sp.model.beard,
-    udder: breed.udder ?? sp.model.udder,
-    tailType: breed.tailType ?? sp.model.tailType,
-    scale: breed.scale ?? 1,
-    fluff: breed.fluff ?? 1,
-    legs: breed.legs ?? 1,
-    snout: breed.snout ?? sp.model.snout,
-    pattern: color.pattern ?? breed.pattern,
-    coat: color.coat,
-    secondary: color.secondary,
-    third: color.third ?? color.secondary,
-    mane: color.mane ?? color.secondary,
-    eye: color.eye ?? 0x2a1a10,
-    colorName: color.name,
-    // Chats : poil, tête, silhouette, yeux (breed.look), taches blanches et yeux vairons (catBreeds.js).
-    ...(breed.look ?? {}),
-    ...(color.white ? { white: color.white } : {}),
-    ...(color.eye2 ? { eye2: color.eye2 } : {}),
-    seed: Math.floor(Math.random() * 1e6),
-    // Chevaux (vague 3) : la race est gardée dans la robe (gabarit du modèle 3D, même pour un poulain
-    // croisé) avec les détails de robe : raie de mulet, crins noirs, crinière bicolore du Fjord…
-    breed: breed.id,
-    ...Object.fromEntries(COAT_FLAGS.filter((k) => color[k] !== undefined).map((k) => [k, color[k]])),
-  };
-}
-
-/** Détails de robe facultatifs recopiés de la race vers l'animal (voir src/sim/horseLook.js). */
-const COAT_FLAGS = ['dun', 'points', 'roan', 'grey', 'dapple', 'mealy', 'maneCore', 'flea']; // flea : gris truité
+export { resolveLook };
 
 /** Caractère d'un nouvel animal : souvent l'un des tempéraments typiques de la race (un seul tirage). */
 function pickPersonality(breedDef, rng) {
@@ -187,21 +154,24 @@ export function namesInUse(profile) {
   return out;
 }
 
-/** avoidNames : prénoms déjà pris (namesInUse) ; le prénom tiré au hasard en sera un autre. */
+/**
+ * avoidNames : prénoms déjà pris (namesInUse) ; le prénom tiré au hasard en sera un autre.
+ * cross : apparence d'un croisé (crossLook.js), à la place d'une race et d'une robe du catalogue.
+ */
 export function createAnimal({
   species, breed, sex, ageDays, name, colorIndex, personality, location = 'maison', rng = Math.random, day = 1, seed,
-  avoidNames,
+  avoidNames, cross = null,
 }) {
   const sp = SPECIES[species];
-  const breedDef = getBreed(species, breed) ?? sp.breeds[0];
-  const look = resolveLook(species, breedDef.id, colorIndex ?? Math.floor(rng() * breedDef.colors.length));
+  const breedDef = getBreed(species, cross?.breed ?? breed) ?? sp.breeds[0];
+  const look = cross ? { ...cross } : resolveLook(species, breedDef.id, colorIndex ?? Math.floor(rng() * breedDef.colors.length));
   // seed : graine de la robe choisie d'avance (animalerie : l'animal acheté a les marques de son aperçu 3D).
   if (Number.isFinite(seed)) look.seed = seed;
   return {
     id: uid(),
     name: name ?? freeName(avoidNames, rng),
     species,
-    breed: breedDef.id,
+    breed: cross ? 'mix' : breedDef.id,
     sex: sex ?? (rng() < 0.5 ? 'f' : 'm'),
     ageDays: ageDays ?? randRange(sp.adultYears * DAYS_PER_YEAR, sp.lifespanYears * 0.4 * DAYS_PER_YEAR, rng),
     lifespanYears: sp.lifespanYears * randRange(0.85, 1.15, rng),
@@ -521,7 +491,7 @@ export function canRide(a) {
   if (!sp.rideable) return { ok: false, reason: 'notRideable' };
   // Poney miniature (Falabella, Mini-Shetland) : trop petit pour porter un enfant, même adulte.
   // (sauf legacyRide : le seul cheval d'une partie d'avant cette règle, src/sim/leading.js keepLegacyRide)
-  if (getBreed(a.species, a.breed)?.noRide && !a.legacyRide) return { ok: false, reason: 'tooSmall' };
+  if (isTooSmall(a) && !a.legacyRide) return { ok: false, reason: 'tooSmall' };
   if (ageYears(a) < sp.rideYears) return { ok: false, reason: 'tooYoung' };
   if (a.retired) return { ok: false, reason: 'retired' }; // 👑 doyen à la retraite : il se repose
   if (a.sick) return { ok: false, reason: 'sick' };
@@ -605,6 +575,23 @@ const mixColor = (c1, c2, t) => {
   return (r << 16) | (g << 8) | b;
 };
 
+/** Apparence du petit de deux parents de la même race : la robe de l'un, un peu de la couleur de l'autre. */
+function sameBreedLook(a, b, rng) {
+  const main = rng() < 0.5 ? a : b;
+  const other = main === a ? b : a;
+  const t = rng() * 0.35;
+  return {
+    ...main.look,
+    scale: (a.look.scale + b.look.scale) / 2,
+    fluff: (a.look.fluff + b.look.fluff) / 2,
+    legs: (a.look.legs + b.look.legs) / 2,
+    snout: (a.look.snout + b.look.snout) / 2,
+    coat: mixColor(main.look.coat, other.look.coat, t),
+    secondary: mixColor(main.look.secondary, other.look.secondary, t),
+    seed: Math.floor(rng() * 1e6),
+  };
+}
+
 /**
  * Fait naître une portée. Renvoie les bébés (il faut les ajouter au profil).
  * avoidNames : prénoms déjà pris (namesInUse du profil) ; chaque bébé en reçoit un autre, différent aussi de
@@ -618,20 +605,9 @@ export function breed(a, b, day, rng = Math.random, avoidNames = []) {
   const babies = [];
   const taken = [...avoidNames, a.name, b.name];
   for (let i = 0; i < count; i++) {
-    const main = rng() < 0.5 ? a : b;
-    const other = main === a ? b : a;
-    const t = rng() * 0.35;
-    const look = {
-      ...main.look,
-      scale: (a.look.scale + b.look.scale) / 2,
-      fluff: (a.look.fluff + b.look.fluff) / 2,
-      legs: (a.look.legs + b.look.legs) / 2,
-      snout: (a.look.snout + b.look.snout) / 2,
-      coat: mixColor(main.look.coat, other.look.coat, t),
-      secondary: mixColor(main.look.secondary, other.look.secondary, t),
-      seed: Math.floor(rng() * 1e6),
-    };
-    const baby = createAnimal({ species: a.species, breed: main.breed, ageDays: 0, location: mother.location, rng, day, avoidNames: taken });
+    // Deux races : un vrai croisé (crossLook.js), différent de ses frères et sœurs. Même race : la robe de ses parents.
+    const look = childCrossLook(a, b, rng) ?? sameBreedLook(a, b, rng);
+    const baby = createAnimal({ species: a.species, breed: look.breed ?? a.breed, ageDays: 0, location: mother.location, rng, day, avoidNames: taken });
     taken.push(baby.name);
     babies.push({
       ...baby,

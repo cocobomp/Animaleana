@@ -5,10 +5,12 @@
 // ses os (longueur des membres, du dos, de l'encolure, du museau, taille de la tête, oreilles, queue, poil) ; les
 // valeurs sont relatives au modèle d'origine (1 : comme lui). Rien ici ne dépend de three.js (tests en node).
 
+import { isCross } from './crossBreed.js';
+import { crossSheet } from './crossSheets.js';
+import { NATIVE, SMALL_DOG, dogModelFor } from './dogModels.js';
 import { getBreed } from './species.js';
 
-/** En dessous de cette taille de race (look.scale : 1 = labrador), le chien prend le modèle du jack russell. */
-export const SMALL_DOG = 0.65;
+export { SMALL_DOG };
 
 /**
  * Oreilles : 'pointed' (droites), 'bat' (droites, grandes, écartées : chihuahua, bouledogue), 'semi' (droites, bout
@@ -22,11 +24,6 @@ export const SMALL_DOG = 0.65;
  * poitrail) ; feather : franges (arrière des membres, ventre, oreilles, queue) ; curly : poil frisé (caniche) ;
  * ringlets : bouclettes serrées (lagotto).
  */
-const NATIVE = {
-  shiba: { ears: 'pointed', tail: 'curl' },
-  jack: { ears: 'button', tail: 'carrot' },
-};
-
 // Proportions par race (absentes = 1). Petits chiens : relatives au jack russell ; les autres : au shiba.
 export const DOG_BUILDS = {
   // ---- petits (jack russell)
@@ -141,8 +138,9 @@ const ROUND = { plume: 0.6, otter: 0.8, sabre: 0.5, whip: 1, flag: 0.4, brush: 0
 
 /** Modèle 3D d'un chien : 'jack' pour les petits, 'shiba' pour les autres (d'après la taille de sa race). */
 export function dogModelOf(look) {
-  const breedScale = getBreed('dog', look?.breed)?.scale ?? look?.scale ?? 1;
-  return breedScale <= SMALL_DOG + 1e-6 ? 'jack' : 'shiba';
+  // (croisé : sa propre taille, entre celles de ses deux races)
+  const own = isCross(look) ? null : getBreed('dog', look?.breed)?.scale;
+  return dogModelFor(own ?? look?.scale);
 }
 
 /** Les oreilles et la queue traduites des types du modèle procédural (species.js) pour une race sans gabarit. */
@@ -158,9 +156,10 @@ const TAIL_OF = { dog: 'sabre', curl: 'curl', stub: 'stub' };
 export function dogBuild(look = {}, puppy = false) {
   const model = dogModelOf(look);
   const breed = look.breed && DOG_BUILDS[look.breed] ? look.breed : null;
-  const B = { ...ONE, model, ears: NATIVE[model].ears, tail: NATIVE[model].tail, ...(breed ? DOG_BUILDS[breed] : {}) };
-  if (!breed) {
-    // Race sans gabarit (croisé) : proportions du modèle procédural.
+  const sheet = crossSheet('dog', look, { table: DOG_BUILDS, one: ONE }) ?? DOG_BUILDS[breed];
+  const B = { ...ONE, model, ears: NATIVE[model].ears, tail: NATIVE[model].tail, ...sheet };
+  if (!sheet) {
+    // Race sans gabarit (ancien croisé) : proportions du modèle procédural.
     B.legs = look.legs ?? 1;
     B.snout = look.snout ?? 1;
     B.fur = Math.max(0, ((look.fluff ?? 1) - 1) * 0.12);
@@ -168,7 +167,7 @@ export function dogBuild(look = {}, puppy = false) {
     B.tail = TAIL_OF[look.tailType] ?? B.tail;
   }
   // Queue écourtée : courte, sauf longueur donnée par la race.
-  if (B.tail === 'stub' && !(breed && DOG_BUILDS[breed].tailLen)) B.tailLen = 0.28;
+  if (B.tail === 'stub' && !sheet?.tailLen) B.tailLen = 0.28;
   if (B.tailTaper < 0) B.tailTaper = TAPER[B.tail] ?? 0;
   if (B.tailRound < 0) B.tailRound = ROUND[B.tail] ?? 0;
   B.puppy = !!puppy;

@@ -2,7 +2,7 @@
 // L'animal part chez un acheteur gentil ; un souvenir 🤝 reste dans la liste « Ils sont partis ».
 // Ce fichier ne dépend pas de la 3D : tests/sale.test.js. La mise en scène : src/game/sale.js, src/ui/sellAnimal.js.
 
-import { shopPrice } from './adoption.js';
+import { animalPrice } from './adoption.js';
 import { lifeStage, ageYears } from './animal.js';
 import { earn, addStat } from './profile.js';
 import { competitionData } from './competitions.js';
@@ -54,7 +54,7 @@ function healthFactor(a) {
 /** Ce qui fait son prix (pour l'écran de confirmation) : prix de base de l'espèce et de la race, puis les facteurs. */
 export function saleFactors(a) {
   return {
-    base: shopPrice(a.species, a.breed, SHOP_STAGE[lifeStage(a)]),
+    base: animalPrice(a, SHOP_STAGE[lifeStage(a)]),
     resale: SALE.resale,
     health: healthFactor(a),
     training: trainingFactor(a),

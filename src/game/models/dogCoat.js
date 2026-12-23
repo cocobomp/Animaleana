@@ -16,6 +16,8 @@
 // Le même shader pousse la peau le long de la normale pour l'embonpoint (ventre et flancs) et la respiration.
 
 import * as THREE from 'three';
+import { isCross } from '../../sim/crossBreed.js';
+import { crossDogPlan } from '../../sim/crossDogCoat.js';
 import { coatFeatures, trimCoat } from './dogFeatures.js';
 import { NOISE_F, noiseTexture } from './dogNoise.js';
 import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
@@ -45,11 +47,21 @@ const mixHex = (a, b, t) => {
 };
 const scaleHex = (a, k) => new THREE.Color(a).multiplyScalar(k).getHex();
 
+/** Robe d'un croisé : les masques de ses deux races, mélangés (src/sim/crossDogCoat.js). */
+function crossPlan(look) {
+  const plans = look.mix.map((id, i) => coatPlan({ ...look.robes[i], breed: id, seed: look.seed }, id));
+  const P = crossDogPlan(plans, look.genes, plans[0].seed);
+  P.dark = lum(P.base) < 0.16;
+  P.sheen = P.dark ? 1 : 0;
+  return P;
+}
+
 /**
  * Masques de la robe d'un chien, d'après sa robe du jeu (look : pattern, coat, secondary, third, colorName, seed)
  * et sa race. Renvoie { base, ...forces et couleurs } (voir COLOR_F).
  */
 export function coatPlan(look = {}, breedId = null) {
+  if (isCross(look) && look.robes) return crossPlan(look);
   const coat = look.coat ?? 0xc98c43;
   const sec = look.secondary ?? coat;
   const third = look.third ?? sec;

@@ -13,6 +13,7 @@
 
 import { spend } from './profile.js';
 import { getBreed } from './species.js';
+import { crossBreeds } from './crossBreed.js';
 import { canRide } from './animal.js';
 
 /** Couleurs des couvertures, licols et colliers (les anciennes sauvegardes utilisent ces clés). */
@@ -126,15 +127,28 @@ export const STARTER_ITEMS = { halter: 1, bridle: 1, saddle: 1, collar: 1, leash
 
 // ---------------------------------------------------------------- tailles
 
+/** Un cheval de cette taille ou plus petit porte de l'équipement de poney. */
+const PONY_SCALE = 0.86;
+
+/** Gabarit d'un croisé : celui de ses deux races s'il est le même, sinon d'après sa taille à lui. */
+function crossSize(pair, scale) {
+  const [a, b] = pair.map((x) => sizeOf({ species: 'horse', breed: x.id }));
+  if (a === b) return a;
+  if (scale <= PONY_SCALE) return 'pony';
+  return a === 'draft' || b === 'draft' ? 'draft' : 'horse';
+}
+
 /** Gabarit d'un cheval : 'pony', 'horse' ou 'draft' (trait). null pour les autres animaux. */
 export function sizeOf(a) {
   if (a?.species !== 'horse') return null;
+  const pair = crossBreeds('horse', a.look);
+  if (pair.length) return crossSize(pair, a.look.scale ?? 1);
   const b = getBreed('horse', a.breed);
   if (b?.size) return b.size;
   if (b?.type === 'mini' || b?.type === 'pony') return 'pony';
   if (b?.type === 'draft') return 'draft';
   const s = b?.scale ?? 1;
-  if (s <= 0.86) return 'pony';
+  if (s <= PONY_SCALE) return 'pony';
   if (s >= 1.06 && (b?.fluff ?? 1) >= 1.12) return 'draft';
   return 'horse';
 }

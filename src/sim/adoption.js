@@ -2,6 +2,7 @@
 
 import { SPECIES, SPECIES_IDS, isOffered, offeredSpeciesIds } from './species.js';
 import { createAnimal } from './animal.js';
+import { crossPrice, isCross } from './crossBreed.js';
 import { DAYS_PER_YEAR } from './time.js';
 import { seeded, pick, hashString } from './rng.js';
 
@@ -54,6 +55,12 @@ export function shopPrice(speciesId, breedId, stage = 'young') {
   const ageFactor = { baby: big ? 0.75 : 1.2, young: 1, adult: big ? 1.3 : 0.85 }[stage];
   // Une race peut avoir son propre prix de base (chats : catBreeds.js).
   return Math.round(((breed?.price ?? sp.price * breedFactor) * ageFactor) / 5) * 5;
+}
+
+/** Prix d'un animal de cet âge : celui de sa race, ou de ses deux races (croisé). */
+export function animalPrice({ species, breed, look }, stage = 'young') {
+  if (!isCross(look)) return shopPrice(species, breed, stage);
+  return crossPrice(...look.mix.map((id) => shopPrice(species, id, stage)));
 }
 
 /** Races vendues : à l'animalerie de la maison, les races courantes et locales ; en voyage, celles de l'élevage local. */

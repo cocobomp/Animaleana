@@ -2,6 +2,7 @@
 // Le modèle 3D (src/game/models/horseModel.js) lit ces nombres : épaisseur du tronc, longueur et
 // os des membres, encolure, tête, volume des crins, fanons, port de queue, reflet de la robe.
 
+import { crossSheet } from './crossSheets.js';
 import { SPECIES, getBreed } from './species.js';
 
 // Types de chevaux. Toutes les valeurs sont relatives au cheval de selle (warmblood = 1).
@@ -33,11 +34,16 @@ export function horseBreedOf(look = {}, breedId = null) {
     && (!look.colorName || c.name?.fr === look.colorName.fr))) ?? null;
 }
 
+/** Gabarit d'une race, toutes ses valeurs écrites (pour mélanger deux races : crossSheets.js). */
+const fullBuild = (id) => (getBreed('horse', id) ? { depth: 1, ears: 1, ...horseBuild(getBreed('horse', id)) } : null);
+
 /**
  * Gabarit complet d'un cheval. Sans race connue (poulain croisé), on part du cheval de selle et des
  * réglages gardés dans la robe (fluff = plus épais, legs = membres plus longs).
  */
 export function horseBuild(breed, look = {}) {
+  const crossed = crossSheet('horse', look, { sheetOf: fullBuild });
+  if (crossed) return crossed;
   const base = HORSE_TYPES[breed?.type] ?? HORSE_TYPES.warmblood;
   const b = { ...base, ...(breed?.build ?? {}) };
   if (!breed) {

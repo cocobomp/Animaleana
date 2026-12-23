@@ -7,6 +7,8 @@
 // shader (couleurs de la laine, de la tête, des pattes et des onglons, laine bouclée, laine longue). Valeurs
 // relatives au modèle d'origine (1 : comme lui). Rien ici ne dépend de three.js (tests en node).
 
+import { crossSig } from './crossBreed.js';
+import { crossSheet } from './crossSheets.js';
 import { SPECIES } from './species.js';
 import { lifeStage } from './animal.js';
 
@@ -73,7 +75,7 @@ export function sheepBreedOfLook(look) {
  */
 export function sheepBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' } = {}) {
   const id = [look.breed, breed].find((b) => b && b !== 'mix' && SHEEP_BUILDS[b]) ?? sheepBreedOfLook(look) ?? 'merinos';
-  const B = { ...ONE, ...SHEEP_BUILDS[id], breed: id };
+  const B = { ...ONE, ...(crossSheet('sheep', look, { table: SHEEP_BUILDS, one: ONE }) ?? SHEEP_BUILDS[id]), breed: id };
   const k = stage === 'baby' ? 1 : stage === 'young' ? YOUNG : 0;
   B.lamb = stage === 'baby';
   B.stage = stage === 'baby' || stage === 'young' ? stage : 'adult';
@@ -102,7 +104,7 @@ export function sheepBuild(look = {}, { breed = null, stage = 'adult', sex = 'f'
   // Cornes : béliers seulement ou les deux (brebis : plus petites) ; agneau sans, jeune à demi.
   const hornSex = B.horns === 'both' ? (sex === 'm' ? 1 : 0.55) : B.horns === 'ram' && sex === 'm' ? 1 : 0;
   B.hornSize = hornSex * B.hornK * (stage === 'baby' ? 0 : stage === 'young' ? 0.5 : 1);
-  B.key = [id, B.stage, B.legs.toFixed(3)].join('|');
+  B.key = [id + crossSig(look), B.stage, B.legs.toFixed(3)].join('|');
   return B;
 }
 

@@ -67,6 +67,8 @@ const PUSH_STIRRUP = 0.15;
 /** Échelle du cheval sous laquelle le cavalier s'assoit par le milieu de son bassin (Falabella : 0,5). */
 const SMALL_PONY = 0.55;
 const PUSH_BARE = 0.3;
+/** Dans une matrice (elements), ce qui mêle le côté (x) au reste. */
+const SIDEWAYS = [1, 2, 4, 8, 12];
 
 /** Os qui porte le plus le sommet i du pelage. */
 function dominant(geo, i) {
@@ -371,6 +373,16 @@ function widthAt(fit, y, z) {
 }
 
 /**
+ * Du cavalier au tronc, le cheval bien droit : sans roulis, ni lacet, ni décalage de côté (la moyenne de la matrice et de
+ * son image dans un miroir). Un cheval qui repose une hanche ou qui sort d'un virage penche son tronc : un pied se
+ * retrouvait 10 à 17 cm plus loin que l'autre, pour toute la balade.
+ */
+function upright(m) {
+  for (const i of SIDEWAYS) m.elements[i] = 0;
+  return m;
+}
+
+/**
  * À la mise en selle : où vont les pieds (repère de body). Genou plié de BEND, pied un peu en avant de la hanche,
  * contre le flanc (la plus grande largeur du cheval sur 25 cm au-dessus du pied, plus la demi-largeur de la
  * chaussure). L'étrier y est mis (gearModels.fitStirrup : étrivière rallongée ou raccourcie ; western, fender
@@ -380,7 +392,7 @@ function placeFeet(fit, a) {
   const { md, sc } = fit;
   const body = md.body;
   const inv = fit.inv.copy(body.matrixWorld).invert();
-  const toBody = _m.multiplyMatrices(inv, a.root.matrixWorld);
+  const toBody = upright(_m.multiplyMatrices(inv, a.root.matrixWorld));
   const fat = body.scale.x || 1;
   for (let i = 0; i < 2; i++) {
     const side = i === 0 ? 1 : -1; // (jambe 0 : gauche de l'avatar, côté +x, comme la gauche du cheval)

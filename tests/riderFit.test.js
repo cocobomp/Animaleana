@@ -347,6 +347,20 @@ describe('cavalier sur le cheval réaliste', () => {
     md.dispose();
   }, 120000);
 
+  it('en selle sur un cheval qui penche (hanche au repos, sortie de virage) : un pied aussi loin du flanc que l\'autre', () => {
+    for (const saddle of ['saddle', 'saddleWestern']) {
+      const { md, e, pl } = mounted('selle_francais', saddle);
+      const [left, right] = pl.fit.feet.map((f) => f.x);
+      expect(left, `${saddle}, bien droit`).toBeCloseTo(-right, 2);
+      md.body.rotation.z += 0.07;
+      md.body.position.x += 0.03;
+      pl.ride(e);
+      expect(pl.fit.feet[0].x, `${saddle}, penché`).toBeCloseTo(-pl.fit.feet[1].x, 2);
+      expect(pl.fit.feet[0].x, `${saddle}, penché : comme bien droit`).toBeCloseTo(left, 1);
+      md.dispose();
+    }
+  }, 60000);
+
   it('selle changée en selle (sellerie) : selle, étriers et cartes refaits ; pied à terre, étrivières remises', () => {
     const random = Math.random;
     let s = 99;

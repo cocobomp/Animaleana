@@ -7,7 +7,8 @@ l'attribution est obligatoire, voir `CREDITS.md`, `public/models/LICENSES/` et, 
 
 Le bélier avait son propre modèle (« Rabbit Rigged » de FourthGreen, 2 580 triangles, yeux peints dans une texture de
 256 px) : de près, une tête d'œuf à facettes. Il a maintenant le corps, les yeux et le pelage du lapin gris ; ses
-oreilles sont celles du modèle, pliées en arche à la base puis pendantes contre la joue (`src/game/models/rabbitEars.js`).
+oreilles sont celles du modèle, pliées en arche à la base puis pendantes contre la joue, et son
+crâne est arrondi entre elles (`src/game/models/rabbitEars.js`).
 
 La course en bonds et le saut sont rejoués d'après les clips « Running » et « Jump » du lapin de **CDmir (Čestmír
 Dammer)**, « Rabbit », <https://opengameart.org/content/rabbit-0> (CC0 1.0 : attribution non exigée, citée par

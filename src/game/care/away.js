@@ -1609,7 +1609,7 @@ export function dressAway(stage, decor, look, amb = null) {
       let got = null;
       // (d'abord à côté de lui, tout entière ; sinon derrière lui ou sa gamelle, qui la cachent un peu — moins sûr : il
       // se lève, tourne la tête : d'abord là où elle se verra encore quand il aura relevé la tête)
-      for (const way of [{ behind: false, lift: 0 }, { behind: true, lift: 0.3 }, { behind: true, lift: 0 }]) {
+      for (const way of [{ behind: false, lift: 0 }, { behind: true, lift: 0.45 }, { behind: true, lift: 0.3 }, { behind: true, lift: 0 }]) {
         for (const { p } of cands) {
           // (la caméra est tout près : dans l'image, pas plus du cinquième de sa hauteur ni du quart de sa largeur ;
           // plus petite encore s'il le faut pour tenir dans la place libre)

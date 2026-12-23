@@ -129,14 +129,14 @@ export class Newborn {
       model.head?.rotateX(FOAL_NURSE.head * this.nursing * (1 - lying));
     } else holder.position.y = 0;
     const hop = this.glide ? Math.sin(this.glide.k * Math.PI) * 0.22 : 0;
-    this.restOnStraw((this.isHorse ? lying : 1), 1 - Math.min(1, this.held + hop));
+    this.restOnStraw((this.isHorse ? lying : 1), lying * (1 - Math.min(1, this.held + hop)));
     holder.position.y += (this.held * HOP + hop) * this.len;
     // (sur ses pattes toutes neuves, il tangue)
     const wobble = Math.sin(this.time * 5.2) * STAND.wobble * Math.sin(Math.PI * (1 - this.lie));
     holder.rotation.z = Math.sin(sc.time * SHIVER.rate) * SHIVER.amount * this.wet + wobble;
   }
 
-  /** Couché sur la paille, il en suit la pente : ses pieds ne traversent pas le bord du nid. (k : combien il y pose) */
+  /** Couché sur la paille (flat), il en suit la pente : ses pieds ne traversent pas le bord du nid. k : combien il y pose. */
   restOnStraw(k, flat) {
     const { position: p, rotation } = this.unit.holder;
     const reach = BODY * this.len;

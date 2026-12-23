@@ -8,6 +8,7 @@ import { gfx } from './gfx.js';
 import { snowMap, SNOW_FIELD, SNOW_WHITE } from './groundSnow.js';
 import { terrainDetail } from './textures.js';
 import { ARENA_TEX, GROUND_TEX, sharedTexture } from './textureAssets.js';
+import { calmWetGlare } from './wetGlare.js';
 
 // Échelles des photos (répétitions par mètre).
 const SCALE = { grass: 0.42, grassFar: 0.13, path: 0.42, pathFar: 0.11, gravel: 0.46, snow: 0.22, leaves: 0.3 };
@@ -338,10 +339,16 @@ export function terrainMaterial({ high, dirt, look }) {
     const flowers = (look.flowers ?? 0) > 0;
     if (leaves) mat.defines = { ...mat.defines, GROUND_LEAVES: '' };
     if (flowers) mat.defines = { ...mat.defines, GROUND_FLOWERS: '' };
-    mat.onBeforeCompile = (sh) => photoShader(sh, { high, dirt, photos, look });
+    mat.onBeforeCompile = (sh) => {
+      photoShader(sh, { high, dirt, photos, look });
+      calmWetGlare(sh, 'gPool');
+    };
     mat.customProgramCacheKey = () => `terrain-photo-${high}-${leaves}-${flowers}`;
   } else {
-    mat.onBeforeCompile = (sh) => paintedShader(sh, { high, dirt });
+    mat.onBeforeCompile = (sh) => {
+      paintedShader(sh, { high, dirt });
+      calmWetGlare(sh);
+    };
     mat.customProgramCacheKey = () => `terrain-${high}`;
   }
   return mat;

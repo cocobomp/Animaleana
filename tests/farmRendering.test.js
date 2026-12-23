@@ -30,9 +30,15 @@ describe('tons de la ferme', () => {
     const r = {};
     gfxMod.applyFarmTones(r);
     expect(r.toneMapping).toBe(THREE.CustomToneMapping);
-    expect(THREE.ShaderChunk.tonemapping_pars_fragment).toMatch(/vec3 CustomToneMapping\( vec3 color \) \{\s+color = NeutralToneMapping/);
     gfxMod.applyToneMapping(r);
     expect(r.toneMapping).toBe(THREE.NeutralToneMapping);
+  });
+
+  it('elle retient les clairs bien avant le blanc : un cheval blanc en plein soleil garde du relief', () => {
+    const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
+    const farm = chunk.slice(chunk.indexOf('vec3 CustomToneMapping'));
+    expect(farm).toContain('color *= toneMappingExposure;');
+    expect(Number(farm.match(/gPeak > ([\d.]+)/)[1])).toBeLessThan(0.6);
   });
 });
 

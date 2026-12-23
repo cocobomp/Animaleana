@@ -10,11 +10,11 @@
 import * as THREE from 'three';
 
 import { FUR_ATLAS, loadTexture, sharedTexture } from '../textureAssets.js';
-import { cardMaterial, cardPaint } from './furCardShader.js';
+import { OWN_TINT, cardMaterial, cardPaint } from './furCardShader.js';
 import { TINT_WIDTH, cardGeometry, sowCards } from './furSow.js';
 import { furTier } from './furShells.js';
 
-/** Grain des brins, clarté au fond du pelage, bande de lumière, relief. */
+/** Grain des brins, clarté au fond du pelage, bande de lumière, relief (et, en option, écart de clarté d'une mèche à l'autre). */
 const LOOK = [1, 0.7, 0.5, 0.7];
 
 /** L'appareil peut-il montrer les mèches ? (Leur découpe est faite par l'anticrénelage.) */
@@ -53,7 +53,7 @@ export class FurCards {
   constructor({ shape, coat, make, parent, hb = null, look = LOOK, plain, watch = () => 0 }) {
     Object.assign(this, { shape, coat, hb, watch });
     this.tint = new THREE.WebGLRenderTarget(TINT_WIDTH, shape.rows, { depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
-    this.uniforms = { cardTint: { value: this.tint.texture }, cardAtlas: { value: sharedTexture(FUR_ATLAS) }, cardLook: { value: new THREE.Vector4(...look) } };
+    this.uniforms = { cardTint: { value: this.tint.texture }, cardAtlas: { value: sharedTexture(FUR_ATLAS) }, cardLook: { value: new THREE.Vector4(...look) }, cardOwn: { value: look[4] ?? OWN_TINT } };
     this.material = cardMaterial(coat, this.uniforms);
     this.paint = cardPaint(coat, plain);
     this.bench = new THREE.Scene();

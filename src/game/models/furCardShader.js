@@ -5,8 +5,8 @@ import * as THREE from 'three';
 
 import { CARD_KINDS } from './furSow.js';
 
-/** Écart de clarté d'une mèche à l'autre. */
-const OWN_TINT = 0.16;
+/** Écart de clarté d'une mèche à l'autre, sauf avis contraire de l'espèce (furCards.js, look). */
+export const OWN_TINT = 0.16;
 /** Finesse à laquelle la texture du pelage est lue en un point (niveau de réduction). */
 const PAINT_LOD = 4;
 /** Clarté moyenne d'une mèche de l'atlas (CLARTE dans tools/poil/meches.mjs). */
@@ -73,6 +73,7 @@ vCardS = normalize(cross(normalize(vNormal), vCardT));`;
 const HEAD_F = /* glsl */ `
 uniform sampler2D cardAtlas;
 uniform vec4 cardLook;
+uniform float cardOwn;
 ${VARYINGS}`;
 
 // La mèche : sa découpe (nette même petite à l'écran), sa couleur, plus sombre au fond du pelage quand le poil est long.
@@ -86,7 +87,7 @@ if (cardA < 0.08) discard;
 diffuseColor.a = cardA;
 float cardTip = smoothstep(0.0, 0.75, vCardOwn.x);
 diffuseColor.rgb = vCardTint.rgb * vCardTint.rgb;
-diffuseColor.rgb *= mix(1.0, hair.r * ${glsl(1 / ATLAS_LIGHT)}, cardLook.x) * mix(mix(1.0, cardLook.y, vCardOwn.y), 1.06, cardTip) * (1.0 + ${glsl(OWN_TINT)} * vCardOwn.z);`;
+diffuseColor.rgb *= mix(1.0, hair.r * ${glsl(1 / ATLAS_LIGHT)}, cardLook.x) * mix(mix(1.0, cardLook.y, vCardOwn.y), 1.06, cardTip) * (1.0 + cardOwn * vCardOwn.z);`;
 
 // Lumière : une bande claire en travers des poils, dans la couleur de la robe ; le fond du pelage reste à l'ombre.
 const LIGHT_F = /* glsl */ `
@@ -104,10 +105,10 @@ reflectedLight.indirectDiffuse *= mix(mix(1.0, 0.62, vCardOwn.y), 1.05, cardTip)
 
 /**
  * Matière des mèches : les sommets du pelage, une matière ordinaire peu coûteuse, et la découpe par l'anticrénelage
- * (alpha to coverage) : elles écrivent leur profondeur, aucun tri. uniforms : { cardTint, cardAtlas, cardLook }.
+ * (alpha to coverage) : elles écrivent leur profondeur, aucun tri. uniforms : { cardTint, cardAtlas, cardLook, cardOwn }.
  */
 export function cardMaterial(coat, uniforms) {
-  const m = derive(coat, 'card-worn-v4', (sh) => {
+  const m = derive(coat, 'card-worn-v5', (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${HEAD_V}`)

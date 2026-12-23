@@ -23,6 +23,7 @@ import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { makeDogCards } from './dogCards.js';
 import { freeCardShapes } from './furCards.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
+import { lidShape, markLids } from './dogEyes.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
 import { applyCorps } from './dogCorps.js';
@@ -109,6 +110,8 @@ function eyeBulge({ H, I, total, get, set, p }, k) {
  * faisaient un regard de peluche.
  */
 const ADULT_EYE = { shiba: -0.06, jack: 0 };
+/** Paupières closes : rotation (rad) depuis l'œil grand ouvert (dogEyes.js) ; au-delà, elles rentrent dans le globe. */
+const LID_SHUT = { upper: 1.05, lower: -0.5 };
 /** Globe du jack et orbite autour de lui : taille gardée, puis fondu jusqu'à tant de rayons du globe. */
 const JACK_GLOBE = 0.8;
 const JACK_ORBIT = 2.8;
@@ -117,8 +120,8 @@ const NOSE_SHRINK = { shiba: 0.25, jack: 0.24 };
 const NOSE_FADE = 2.3;
 const NOSE_FORME = { shiba: 0.12, jack: 0 };
 const NOSE_PUPPY = 0.1;
-/** Texel des vibrisses des sourcils du shiba (u0, v0, u1, v1). */
-const SHIBA_WHISKERS = [0.404, 0.0195, 0.4075, 0.0595];
+/** Texel des vibrisses et des cils du shiba (u0, v0, u1, v1) : un trait clair au-dessus de l'œil. */
+const SHIBA_WHISKERS = [0.4035, 0.0195, 0.408, 0.09];
 /** Part de l'élargissement du museau que garde la truffe (labrador : un museau large, pas une truffe d'ours). */
 const NOSE_WIDEN = 0.2;
 
@@ -1033,6 +1036,7 @@ export function deformDog(base, B) {
   }
   // 5b. Visage (modèle du shiba) : joues, bouche neutre, babines, crâne, stop, museau carré, paupières (dogParts.js).
   faceShape(base, B, P);
+  lidShape(base, B, P);
   sculptDogHead(base, B, P);
   // 6. Oreilles : taille, puis port (dressées, pliées, tombantes) par rotation autour de la base et du pli.
   const earOps = pendantEars(B) ? [null, null] : earPlan(base, B, H);
@@ -1924,6 +1928,7 @@ function withLips(low, base) {
     for (const j of down) best = Math.min(best, (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 1] - pos[j * 3 + 1]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2);
     out[i * 2 + 1] = 1 - smooth(near, far, Math.sqrt(best));
   }
+  markLids(base, out);
   return out;
 }
 
@@ -2409,10 +2414,11 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   });
   // Mèches (furCards.js) : poil mi-long et long, dans les gros plans des soins ; elles remplacent les couches.
   let isCloseUp = false;
+  const grain = { contrast: coatMat.grain.z, relief: uniforms.cReliefK.value.clone() };
   const dressFur = () => {
     model.cards?.dispose();
     model.cards = isCloseUp ? makeDogCards({
-      B, uniforms, store: S.cards, bare: base.cfg.keep.uv, geo: S.coatGeo, coat: coatMat, parent: root, hb,
+      B, uniforms, store: S.cards, bare: base.cfg.keep.uv, geo: S.coatGeo, ears: S.earGeo, coat: coatMat, parent: root, hb,
       make: (g, m) => {
         const cm = new DogMesh(g, m, hb);
         cm.bind(skeleton, new THREE.Matrix4());
@@ -2420,6 +2426,12 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
       },
     }) : null;
     shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: isCloseUp }));
+    // (sous des mèches courtes, une peau presque unie : les taches et les bosses peintes dans la texture se lisaient
+    // entre elles en mouchetures)
+    const kept = model.cards?.grain ?? 1;
+    uniforms.cWorn.value = model.cards ? 1 : 0;
+    coatMat.grain.z = grain.contrast * kept;
+    uniforms.cReliefK.value.copy(grain.relief).multiplyScalar(kept);
   };
   const M = S.measure;
   const L = (M.shZ - M.hipZ) + 0.25;
@@ -2573,10 +2585,10 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     uniforms.cCut.value.set(cut[0], cut[1], cut[2], cut[3]);
     uniforms.cCutLeg.value = cut[4] ?? 0;
     // (poil des couches raccourci comme le tronc : coupe rase, couches presque à la peau)
-    const trimBefore = uniforms.cShellCut.value;
+    const before = [uniforms.cShellCut.value, uniforms.cPom.value];
     uniforms.cShellCut.value = furShellCut(cut[0], f);
-    if (model.cards && Math.abs(trimBefore - uniforms.cShellCut.value) > 1e-3) dressFur();
     uniforms.cPom.value = st === 'caniche' ? 1 : 0;
+    if (model.cards && (Math.abs(before[0] - uniforms.cShellCut.value) > 1e-3 || before[1] !== uniforms.cPom.value)) dressFur();
     model.cut = style ?? null;
     // (collerette changée : les accessoires du cou, posés sur elle — foulard, nœud —, sont refaits par qui les porte,
     // voir AnimalEntity.applyGear ; posés avant la coupe — le salon l'applique une seconde après eux —, le foulard
@@ -3625,7 +3637,7 @@ class RealDogAnim {
       if (!x) continue;
       const [b] = x;
       const up = b.name.startsWith('lidU');
-      this.turn(b, AX, (up ? 0.55 : -0.25) * closed);
+      this.turn(b, AX, (up ? LID_SHUT.upper : LID_SHUT.lower) * closed);
     }
     if (md.kind === 'jack') for (const e of this.eyes) e.scale.set(1, 1 - 0.85 * closed, 1);
     // Oreilles : elles bougent vers ce qu'il écoute, se couchent quand il est triste ou endormi, se dressent au jeu.

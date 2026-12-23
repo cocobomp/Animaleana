@@ -34,6 +34,9 @@ export const BUILDING_TEX = {
   planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', mean: [0.0945, 0.0562, 0.0317] },
   stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
   cobble: { color: 'bld-cobble.webp', normal: null, mean: [0.2597, 0.2519, 0.2307] },
+  // (foin pressé et tôle galvanisée : calculés par tools/decor/objets.mjs)
+  hay: { color: 'bld-hay.webp', normal: 'bld-hay-n.webp', mean: [0.3835, 0.2756, 0.0943] },
+  metal: { color: 'bld-metal.webp', normal: 'bld-metal-n.webp', mean: [0.3353, 0.3478, 0.3592] },
 };
 
 /** Sable piétiné des carrières (tools/decor/sols.mjs) : clarté (alpha = hauteur), relief et clarté moyenne (linéaire). */

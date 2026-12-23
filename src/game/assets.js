@@ -53,6 +53,9 @@ export const MODELS = {
   // Végétation et rochers de la ferme : une partie du « Stylized Nature MegaKit » de Quaternius (CC0), un nœud par modèle
   // (tools/nature/pack.mjs, natureKit.js). S'il manque, les arbres de l'« Ultimate Nature Pack » ci-dessous restent.
   nature: 'nature.glb',
+  // Objets de la cour (yardKit.js) : tonneau, seau, pots, bancs, bottes, plantes… de Poly Haven (CC0), réunis par
+  // tools/decor/objets.mjs. S'il manque, les formes simples de farmProps.js restent.
+  cour: 'cour.glb',
   // Corps des personnages (avatarBody.js) : enfant, femme et homme, faits par tools/personnage depuis les Universal
   // Base Characters de Quaternius (CC0) : recalés sur le squelette du jeu, lissés, redessinés et habillés. S'il
   // manque, le corps procédural reste.

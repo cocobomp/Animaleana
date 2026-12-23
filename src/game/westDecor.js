@@ -6,6 +6,9 @@
 
 import * as THREE from 'three';
 
+import { beam, hayPatch, roundBale } from './models/propKit.js';
+import { wheelbarrow } from './yardProps.js';
+
 const BED_HEIGHT = 0.2;
 const PLANK = 0.06;
 const SCARECROW_HEIGHT = 1.9;
@@ -16,9 +19,10 @@ const ROUND_BALE = { r: 0.6, len: 1.15 };
 function gardenBed(b, M, bed, y) {
   const { x, z, hw, hd } = bed;
   b.add(new THREE.BoxGeometry(hw * 2 - PLANK, BED_HEIGHT - 0.03, hd * 2 - PLANK), M.soil, [x, y + (BED_HEIGHT - 0.03) / 2, z]);
+  b.add(hayPatch(hw * 2, hd * 2, 0.07, x), M.soil, [x, y + BED_HEIGHT - 0.04, z]); // (terre bêchée : pas un plateau)
   for (const s of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(PLANK, BED_HEIGHT, hd * 2), M.wood, [x + s * hw, y + BED_HEIGHT / 2, z]);
-    b.add(new THREE.BoxGeometry(hw * 2, BED_HEIGHT, PLANK), M.bench, [x, y + BED_HEIGHT / 2, z + s * hd]);
+    b.add(beam(PLANK, BED_HEIGHT, hd * 2), M.wood, [x + s * hw, y + BED_HEIGHT / 2, z]);
+    b.add(beam(hw * 2, BED_HEIGHT, PLANK), M.bench, [x, y + BED_HEIGHT / 2, z + s * hd]);
   }
   const top = y + BED_HEIGHT - 0.03;
   const rows = Math.floor((hd * 2 - 0.5) / 0.62);
@@ -31,7 +35,12 @@ function gardenBed(b, M, bed, y) {
 /** Un plant : chou (boule de feuilles), fanes de carottes, ou pied de tomates sur son tuteur. */
 function crop(b, M, kind, x, y, z, i) {
   if (kind === 'cabbage') {
-    b.add(new THREE.IcosahedronGeometry(0.17, 1), M.leaf, [x, y + 0.1, z], [0, i, 0], [1.15, 0.75, 1.15]);
+    // (un cœur serré, cinq grandes feuilles ouvertes autour)
+    b.add(new THREE.IcosahedronGeometry(0.1, 1), M.leaf, [x, y + 0.11, z], [0, i, 0]);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.257 + i;
+      b.add(new THREE.SphereGeometry(0.13, 6, 3, 0, Math.PI, 0.5, 1.6), M.leaf, [x + Math.cos(a) * 0.05, y + 0.08, z + Math.sin(a) * 0.05], [-0.5, -a + Math.PI / 2, 0], [1, 1, 0.5]);
+    }
     return;
   }
   if (kind === 'carrot') {
@@ -40,7 +49,7 @@ function crop(b, M, kind, x, y, z, i) {
   }
   b.add(new THREE.CylinderGeometry(0.015, 0.015, 0.95, 5), M.wood, [x, y + 0.47, z]);
   b.add(new THREE.IcosahedronGeometry(0.19, 1), M.leaf, [x, y + 0.45, z], [0, i, 0], [0.9, 1.5, 0.9]);
-  for (const [dx, dy, dz] of [[0.14, 0.38, 0.06], [-0.1, 0.55, 0.12], [0.03, 0.26, -0.15]]) b.add(new THREE.IcosahedronGeometry(0.05, 1), M.blooms[0], [x + dx, y + dy, z + dz]);
+  for (const [dx, dy, dz] of [[0.14, 0.38, 0.06], [-0.1, 0.55, 0.12], [0.03, 0.26, -0.15]]) b.add(new THREE.IcosahedronGeometry(0.05, 1), M.apples[0], [x + dx, y + dy, z + dz]);
 }
 
 /** Épouvantail : deux bâtons en croix, une chemise, une tête de paille et un vieux chapeau. */
@@ -48,8 +57,8 @@ function scarecrow(b, M, { x, z, rot }, y) {
   b.local([x, y, z], rot, () => {
     b.add(new THREE.CylinderGeometry(0.035, 0.045, SCARECROW_HEIGHT, 6), M.wood, [0, SCARECROW_HEIGHT / 2, 0]);
     b.add(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), M.wood, [0, 1.38, 0], [0, 0, Math.PI / 2]);
-    b.add(new THREE.CylinderGeometry(0.2, 0.27, 0.62, 8, 1, true), M.bucketA, [0, 1.12, 0]);
-    for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 6, 1, true), M.bucketA, [s * 0.42, 1.38, 0], [0, 0, Math.PI / 2]);
+    b.add(new THREE.CylinderGeometry(0.2, 0.27, 0.62, 8, 1, true), M.cloth, [0, 1.12, 0]);
+    for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 6, 1, true), M.cloth, [s * 0.42, 1.38, 0], [0, 0, Math.PI / 2]);
     for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.07, 0.2, 6), M.straw, [s * 0.76, 1.38, 0], [0, 0, -s * Math.PI / 2]);
     b.add(new THREE.SphereGeometry(0.17, 10, 8), M.straw, [0, 1.62, 0]);
     b.add(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 12), M.wood, [0, 1.74, 0], [0.12, 0, 0]);
@@ -74,8 +83,7 @@ function logPile(b, M, { x, z, rot }, y) {
 function baleStack(b, M, { x, z, rot }, y) {
   b.local([x, y, z], rot, () => {
     for (const [lx, ly] of [[-ROUND_BALE.r * 1.02, ROUND_BALE.r], [ROUND_BALE.r * 1.02, ROUND_BALE.r], [0, ROUND_BALE.r * 2.72]]) {
-      b.add(new THREE.CylinderGeometry(ROUND_BALE.r, ROUND_BALE.r, ROUND_BALE.len, 16), M.straw, [lx, ly, 0], [Math.PI / 2, 0, 0]);
-      for (const s of [-0.3, 0.3]) b.add(new THREE.CylinderGeometry(ROUND_BALE.r + 0.01, ROUND_BALE.r + 0.01, 0.03, 16, 1, true), M.iron, [lx, ly, s], [Math.PI / 2, 0, 0]);
+      b.add(roundBale(ROUND_BALE.r, ROUND_BALE.len, lx + ly), M.straw, [lx, ly - ROUND_BALE.r, 0], [0, Math.PI / 2, 0]);
     }
   });
 }
@@ -84,7 +92,7 @@ function baleStack(b, M, { x, z, rot }, y) {
 function ladder(b, M, { x, z, rot }, y) {
   b.local([x, y, z], rot, () => {
     const lean = 0.3;
-    for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.05, 2.5, 0.04), M.wood, [s * 0.22, 1.19, -0.37], [lean, 0, 0]);
+    for (const s of [-1, 1]) b.add(beam(0.05, 2.5, 0.04, 0.008), M.wood, [s * 0.22, 1.19, -0.37], [lean, 0, 0]);
     for (let i = 0; i < 7; i++) {
       const h = 0.3 + i * 0.32;
       b.add(new THREE.BoxGeometry(0.44, 0.035, 0.035), M.bench, [0, h * Math.cos(lean), -h * Math.sin(lean)]);
@@ -102,7 +110,7 @@ function appleCrates(b, M, { x, z, rot }, y) {
           b.add(new THREE.BoxGeometry(0.6, 0.26, 0.03), M.bench, [0, 0.15, s * 0.21]);
           b.add(new THREE.BoxGeometry(0.03, 0.26, 0.42), M.wood, [s * 0.3, 0.15, 0]);
         }
-        for (let i = 0; i < 8; i++) b.add(new THREE.IcosahedronGeometry(0.065, 1), M.blooms[i % 3 === 2 ? 1 : 0], [-0.2 + (i % 4) * 0.135, 0.27, -0.08 + Math.floor(i / 4) * 0.16]);
+        for (let i = 0; i < 8; i++) b.add(new THREE.IcosahedronGeometry(0.065, 1), M.apples[i % 3 === 2 ? 1 : 0], [-0.2 + (i % 4) * 0.135, 0.27, -0.08 + Math.floor(i / 4) * 0.16]);
       });
     }
   });
@@ -110,15 +118,7 @@ function appleCrates(b, M, { x, z, rot }, y) {
 
 /** Brouette de jardin (la même que celle de l'écurie), avec un peu de terre. */
 function barrow(b, M, { x, z, rot }, y) {
-  b.local([x, y, z], rot, () => {
-    b.add(new THREE.BoxGeometry(0.62, 0.26, 0.8), M.barrow, [0, 0.47, 0], [0.12, 0, 0]);
-    b.add(new THREE.BoxGeometry(0.54, 0.04, 0.7), M.soil, [0, 0.6, 0], [0.12, 0, 0]);
-    b.add(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 14), M.iron, [0, 0.19, 0.55], [0, 0, Math.PI / 2]);
-    for (const s of [-1, 1]) {
-      b.add(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), M.wood, [s * 0.27, 0.36, -0.15], [Math.PI / 2 - 0.16, 0, 0]);
-      b.add(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), M.iron, [s * 0.27, 0.17, -0.42]);
-    }
-  });
+  b.local([x, y, z], rot, () => wheelbarrow(b, M, M.soil));
 }
 
 /**

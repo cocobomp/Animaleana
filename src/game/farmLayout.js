@@ -5,7 +5,7 @@
 // Leur place et leur taille viennent de coreLayout.js (enclosure('pen'), enclosure('paddock')…).
 
 import * as THREE from 'three';
-import { sheepfold, kennel, hutch, wireFence } from './models/equipment.js';
+import { sheepfold, kennel, hutch, wireFences } from './models/equipment.js';
 import { PEN, FIELD } from './AnimalEntity.js';
 import { enclosure, fenceColliders } from './nav.js';
 import * as B from './models/buildings.js';
@@ -46,9 +46,9 @@ function woodFence(world, group, e, gate) {
   const W = e.hw * 2;
   const D = e.hd * 2;
   const plain = { color: 0x8d7355, roughness: 0.9 };
-  const rail = facadeMaterial('planks', 0x8d7355, { roughness: 0.88, relief: 0.6 }) ?? new THREE.MeshStandardMaterial(plain);
+  const rail = facadeMaterial('planks', 0x8d8068, { roughness: 0.88, relief: 0.6 }) ?? new THREE.MeshStandardMaterial(plain);
   // (le fil du bois monte le long des poteaux)
-  const post = facadeMaterial('planks', 0x7b6550, { roughness: 0.9, relief: 0.6, rotate: true }) ?? rail;
+  const post = facadeMaterial('planks', 0x7a6b58, { roughness: 0.9, relief: 0.6, rotate: true }) ?? rail;
   const b = new MeshBatch();
   const sides = [
     { x: cx, z: cz - D / 2, len: W, alongX: true },
@@ -128,17 +128,13 @@ function buildKennel({ world, deco }) {
 function buildHutch({ world, group, deco, tag }) {
   const hu = enclosure('hutch');
   deco(hutch(), hu.x, hu.z - hu.hd + 0.8);
-  for (const s of [
+  group.add(wireFences([
     { x: hu.x, z: hu.z - hu.hd, len: hu.hw * 2, alongX: true },
     { x: hu.x - hu.hw, z: hu.z, len: hu.hd * 2, alongX: false },
     { x: hu.x + hu.hw, z: hu.z, len: hu.hd * 2, alongX: false },
     { x: hu.x - (hu.hw + 0.6) / 2, z: hu.z + hu.hd, len: hu.hw - 0.6, alongX: true },
     { x: hu.x + (hu.hw + 0.6) / 2, z: hu.z + hu.hd, len: hu.hw - 0.6, alongX: true },
-  ]) {
-    const f = wireFence(s.len, s.alongX);
-    f.position.set(s.x, world.heightAt(s.x, s.z), s.z);
-    group.add(f);
-  }
+  ], (x, z) => world.heightAt(x, z)));
   buildHutchToys(world, group);
   world.colliders.push(...tag('hutch', fenceColliders(hu)));
   world.interactables.push({ kind: 'hutch', x: hu.x, z: hu.z + hu.hd + 1, core: 'hutch' });

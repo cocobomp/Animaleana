@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 
-const SAMPLES = { high: 4, low: 2 };
+const SAMPLES = 4; // (2 sur téléphone laissait des marches le long de l'animal, vu de tout près)
 const TAPS = { high: 28, low: 16 };
 const MAX_BLUR = 0.0125; // rayon du flou le plus fort, en part de la hauteur de l'image
 const GOLDEN = 2.39996;
@@ -34,7 +34,12 @@ float blurOf(float d) {
   return uBlur * t * (2.0 - t);
 }
 void main() {
+  // Au bord de l'animal, le point garde sa couleur anticrénelée : flouté avec le seul décor, le contour faisait des marches.
   float own = blurOf(distanceAt(vUv));
+  own = min(own, blurOf(distanceAt(vUv + vec2(uPixel.x, 0.0))));
+  own = min(own, blurOf(distanceAt(vUv - vec2(uPixel.x, 0.0))));
+  own = min(own, blurOf(distanceAt(vUv + vec2(0.0, uPixel.y))));
+  own = min(own, blurOf(distanceAt(vUv - vec2(0.0, uPixel.y))));
   vec3 sum = texture2D(tColor, vUv).rgb;
   float total = 1.0;
   if (own > 0.6) {
@@ -59,7 +64,7 @@ export class CareLens {
     const type = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
     this.isSupported = renderer.capabilities.isWebGL2 !== false && type === THREE.HalfFloatType;
     if (!this.isSupported) return;
-    this.target = new THREE.WebGLRenderTarget(4, 4, { type, samples: high ? SAMPLES.high : SAMPLES.low, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { type, samples: SAMPLES, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: fragment(high ? TAPS.high : TAPS.low), depthTest: false, depthWrite: false,
       uniforms: {

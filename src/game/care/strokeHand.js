@@ -2,6 +2,8 @@
 // plat, et dit combien de chemin elle a fait. Hors de l'animal, elle flotte juste devant, prête.
 
 import * as THREE from 'three';
+
+import { drawOver } from './drawOver.js';
 import { petHand, shoulderFor } from './petHand.js';
 import { aimHand, avatarHand } from './props.js';
 import { own } from './petProps.js';
@@ -12,25 +14,32 @@ const LIFT = { palm: 0.016, fur: 0.022 }; // (au-dessus de la peau : la paume, e
 const TILT = { min: 0.16, max: 0.42 }; // (le bras se relève au-dessus du poil : ni couché dedans, ni planté)
 const FINGERS = 0.05; // (ce sont les doigts qui caressent : la paume est un peu en arrière)
 const HAND = { small: 0.45, grow: 1.05, big: 0.25, most: 1.35 };
-/** La manche est retroussée (m d'avant-bras nu), puis s'efface en douceur : un bras de trois mètres barrait l'image. */
+/** La manche est retroussée (m d'avant-bras nu), puis s'efface au loin : un bras de trois mètres barrait l'image. */
 const FOREARM = 0.15;
-const FADE = { from: 0.08, to: 0.46 };
+const FADE = { from: 0.3, to: 0.66 }; // (dès le poignet, on voyait l'intérieur de la manche)
 
 /** Une main d'enfant de 12 cm ; plus petite sur un lapin (elle le cacherait tout entier), à peine plus grande sur un cheval. */
 const handSize = (len) => (len < 1 ? Math.max(HAND.small, 1 - (1 - len) * HAND.grow) : Math.min(HAND.most, 1 + (len - 1) * HAND.big));
 
-/** La manche se fond dans l'image, du poignet vers nous. */
-function fadeSleeve(mat) {
-  mat.transparent = true;
+/** La manche se fond dans l'image, du coude vers nous. */
+function fadeSleeve(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying float vArm;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm = -position.x;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vArm;')
+    .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 - smoothstep(${FADE.from.toFixed(2)}, ${FADE.to.toFixed(2)}, vArm);\n#include <alphatest_fragment>`);
+}
+
+/** Les matières de la main : dessinées par-dessus ce qu'elle tient (over), la manche en fondu. */
+function dress(mat, over) {
+  const isSkin = mat.isMeshPhysicalMaterial || mat.roughness < 0.5; // (la peau, les ongles)
+  mat.transparent = !isSkin;
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vArm;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm = -position.x;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vArm;')
-      .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 - smoothstep(${FADE.from.toFixed(2)}, ${FADE.to.toFixed(2)}, vArm);\n#include <alphatest_fragment>`);
+    drawOver(sh, over);
+    if (!isSkin) fadeSleeve(sh);
   };
-  mat.customProgramCacheKey = () => 'sleeve-fade-v1';
+  mat.customProgramCacheKey = () => `stroke-hand-v2${isSkin ? '-skin' : '-sleeve'}`;
 }
 
 export class StrokeHand {
@@ -41,11 +50,14 @@ export class StrokeHand {
     this.lift = LIFT.palm * this.size + LIFT.fur * Math.min(1, len);
     this.hand = petHand(this.keep, { ...avatarHand(stage.game?.profile), size: this.size, forearm: FOREARM });
     this.hand.userData.pose({ curl: 0.1, thumb: 0.1, spread: 0.15 });
+    this.over = { value: 0 }; // (m : la serviette qu'elle tient se dessine par-dessus le petit, et elle par-dessus)
+    const mats = new Set();
     this.hand.traverse((m) => {
-      if (!m.isMesh || m.material.isMeshPhysicalMaterial || m.material.roughness < 0.5) return; // (la peau, les ongles)
-      m.castShadow = false;
-      if (!m.material.transparent) fadeSleeve(m.material);
+      if (!m.isMesh) return;
+      mats.add(m.material);
+      if (!m.material.isMeshPhysicalMaterial && m.material.roughness >= 0.5) m.castShadow = false;
     });
+    for (const mat of mats) dress(mat, this.over);
     this.hand.visible = false;
     this.pos = V();
     this.normal = new THREE.Vector3(0, 1, 0);

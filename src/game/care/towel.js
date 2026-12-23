@@ -2,12 +2,16 @@
 // avec un temps de retard, comme un vrai tissu.
 
 import * as THREE from 'three';
+
+import { drawOver } from './drawOver.js';
 import { fabricTexture } from './petTextures.js';
 
 const SHAPE = { wide: 0.66, deep: 0.52, cols: 14, rows: 10 };
 /** De combien elle retombe : à peine le long du dos, davantage de chaque côté. */
 const DRAPE = { along: 0.2, across: 0.9 };
 const OFF = 0.02; // (posée juste au-dessus du poil, part de sa taille)
+/** Une truffe ou une oreille jusque-là devant elle reste dessous (part de sa taille) ; la main, encore devant. */
+const OVER = { towel: 0.34, hand: 0.42 };
 const LAG = 9;
 
 const _x = new THREE.Vector3();
@@ -31,7 +35,11 @@ export class Towel {
     }
     this.geo.computeVertexNormals();
     this.map = fabricTexture('plaid', ['#fdfaf2', '#a9d3e6', '#f3b9a5'], 12);
-    this.mesh = new THREE.Mesh(this.geo, new THREE.MeshStandardMaterial({ map: this.map, roughness: 1, side: THREE.DoubleSide }));
+    this.over = { towel: { value: size * OVER.towel }, hand: size * OVER.hand };
+    const mat = new THREE.MeshStandardMaterial({ map: this.map, roughness: 1, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => drawOver(sh, this.over.towel);
+    mat.customProgramCacheKey = () => 'towel-v1';
+    this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.visible = false;
@@ -42,6 +50,8 @@ export class Towel {
   follow(hand, dt) {
     const isFirst = !this.mesh.visible;
     this.mesh.visible = hand.hand.visible;
+    this.hand = hand;
+    hand.over.value = this.mesh.visible ? this.over.hand : 0;
     if (!this.mesh.visible) return;
     const n = hand.normal;
     _x.setFromMatrixColumn(this.stage.camera.matrixWorld, 0);
@@ -54,9 +64,11 @@ export class Towel {
 
   hide() {
     this.mesh.visible = false;
+    if (this.hand) this.hand.over.value = 0;
   }
 
   dispose() {
+    this.hide();
     this.stage.scene.remove(this.mesh);
     this.geo.dispose();
     this.mesh.material.dispose();

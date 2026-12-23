@@ -32,6 +32,8 @@ const TREES = { high: 5200, low: 2800 };
 const TREES_REACH = { high: 180, low: 110 };
 const TREE_SIZE = [8, 14];
 const TREE_TRIES = 14;
+// Lisière : des arbres débordent du bois de quelques mètres (m), et son sol ondule d'autant (pas de bord au cordeau).
+const EDGE_SPILL = 11;
 // En montagne, plus d'arbres au-dessus de cette hauteur (m).
 const TREE_LINE = 62;
 // Part des sapins dans un bois (en montagne : presque que des sapins).
@@ -128,7 +130,10 @@ float hillVolume(vec3 p) {
       .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec2 p = vHill.xz;
+  // (la lisière ondule : sans cela, un bord droit monte le long de la pente)
+  vec2 edge = (vec2(hillVolume(vHill * 0.09), hillVolume(vHill * 0.09 + 31.0)) - 0.5) * ${(EDGE_SPILL * 2).toFixed(1)};
   vec4 land = texture2D(tLand, p / ${(reach * 2).toFixed(1)} + 0.5);
+  land.r = texture2D(tLand, (p + edge) / ${(reach * 2).toFixed(1)} + 0.5).r;
   // (un bruit de volume : pas de traînées sur les pentes raides)
   float crowns = hillVolume(vHill * 0.55) * 0.55 + hillVolume(vHill * 1.5 + 3.0) * 0.45;
   float wood = smoothstep(0.4, 0.6, land.r + (crowns - 0.5) * 0.35);
@@ -153,11 +158,13 @@ float hillVolume(vec3 p) {
   col *= mix(vec3(0.72, 0.9, 0.62), vec3(1.45, 1.3, 0.92), smoothstep(0.1, 0.75, land.g));
   col = mix(col, vec3(0.16, 0.11, 0.07), smoothstep(0.8, 0.84, land.g) * 0.75);
   col *= 0.9 + 0.2 * hillNoise(p * 0.12);` : ''}
-  vec3 trees = uWood * (0.25 + 1.3 * crowns);
+  // (entre les arbres, au loin : des troncs serrés, pas un voile gris)
+  float trunks = hillNoise(vec2(atan(p.y, p.x) * 260.0, vHill.y * 0.14)) * 0.6 + hillNoise(vec2(atan(p.y, p.x) * 90.0, vHill.y * 0.3)) * 0.4;
+  vec3 trees = uWood * (0.25 + 1.3 * crowns) * (0.45 + trunks);
   ${snowy ? `// (les champs blancs, l'herbe qui perce encore ; les bois à peine poudrés)
   float lies = smoothstep(-0.08, 0.2, gSnowTop * 1.5 - 0.42 + (hillNoise(p * 0.05) - 0.5) * 0.9 + (land.g - 0.5) * 0.3) * step(0.01, gSnowTop);
   col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94 * (1.0 - cliff * 0.9));
-  trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * ${fields ? '0.32' : '0.4'} * crowns);` : ''}
+  trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * ${fields ? '0.2' : '0.3'} * crowns * trunks);` : ''}
   diffuseColor.rgb = mix(col, trees, wood);
 }`);
   };
@@ -191,7 +198,9 @@ function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quali
       const r = r0 + 1 + rng() ** 1.8 * TREES_REACH[quality];
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const k = (Math.floor((z / (2 * reach) + 0.5) * n) * n + Math.floor((x / (2 * reach) + 0.5) * n)) * 4;
+      const sx = x + (rng() - 0.5) * 2 * EDGE_SPILL * rng();
+      const sz = z + (rng() - 0.5) * 2 * EDGE_SPILL * rng();
+      const k = (Math.floor((sz / (2 * reach) + 0.5) * n) * n + Math.floor((sx / (2 * reach) + 0.5) * n)) * 4;
       if (data[k] < 127) continue;
       const isHedge = data[k + 2] > 127;
       const y = heightAt(x, z);

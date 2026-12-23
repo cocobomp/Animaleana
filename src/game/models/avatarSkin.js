@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { HAIR_LIGHT_PARS, HAIR_TANGENT } from './avatarHairCards.js';
 
 /** Jusqu'où la lumière contourne la peau, par couleur (rouge, vert, bleu). */
-const SCATTER = 'vec3(0.34, 0.14, 0.08)';
+const SCATTER = 'vec3(0.26, 0.15, 0.11)';
 const PORES = 620; // grains par largeur de texture
 
 export const SKIN_HEAD = /* glsl */ `

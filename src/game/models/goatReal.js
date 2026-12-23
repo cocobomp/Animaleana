@@ -395,7 +395,7 @@ function hairCards(base, S, B) {
     if (body || thigh) cand.push({ i, hl, thigh });
   }
   // (mèches étroites et serrées, semées aussi entre les sommets : isolées et larges, elles se lisaient en écailles)
-  const picks = spreadLocks(cand, pos, isHigh ? 0.0225 : 0.027, 400).map(({ i, hl, thigh }) => {
+  const picks = spreadLocks(cand, pos, isHigh ? 0.0225 : 0.031, 400).map(({ i, hl, thigh }) => {
     const z = pos[i * 3 + 2];
     // (plus courtes en approchant des épaules)
     const shoulder = 1 - 0.4 * Math.min(1, Math.max(0, (z - (M.shZ - 0.16)) / 0.14));

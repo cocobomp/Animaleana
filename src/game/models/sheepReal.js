@@ -50,7 +50,7 @@ export const FAR_STEP = 2;
 export const NATURAL_SPEED = { walk: 0.77, trot: 2.12, run: 5.0 };
 
 /** Mèches longues : un point de peau par sow² (m), écart entre deux mèches, largeur, nombre (qualité haute, basse). */
-const LONG_LOCKS = { sow: 0.02, gap: 0.021, width: 0.044, max: 900, maxLow: 440 };
+const LONG_LOCKS = { sow: 0.02, gap: 0.021, width: 0.044, max: 900, maxLow: 360 };
 const LOCK_LOOK = ruminantLookUniforms('sheep');
 const MOVING = ['walk', 'trot', 'run'];
 const ONCE = ['bleat', 'lie_down', 'get_up', 'jump'];

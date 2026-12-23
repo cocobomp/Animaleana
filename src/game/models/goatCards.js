@@ -37,6 +37,8 @@ const HANGS = [0.045, 0.075];
 const THICK = 0.15;
 /** Pas de poil à moins de tant de rayons du centre de l'œil, ni dans les derniers centimètres du nez. */
 const BARE = { eye: 2.0, nose: 0.02 };
+/** Mèches des oreilles, fines (m) : plus larges, elles débordaient du bord en pointillé. */
+const EAR = { width: 0.0042, dense: 0.6 };
 /** Poil court autour de la mamelle : rayon, et longueur au bord (m). */
 const UDDER = { near: 0.05, far: 0.16, len: 0.02 };
 /** Poil relevé le temps d'un soin sous le ventre (traite, parage) : il s'arrête au ventre, ou à cette longueur (m). */
@@ -131,6 +133,7 @@ export function goatHairAt(plan, land) {
     else bodyHair(hair, plan, land, p);
     settle(hair, -normal[1]);
     if (beard > 0.3) hair.dense = 2.5;
+    if (head > 0.5 && ear > 0.3) Object.assign(hair, EAR);
     hairTrim[0] = head > 0.5 ? 1 : Math.min(1, Math.max(TRIM, y - trimLine(land, p)) / hair.len);
     return hair;
   };

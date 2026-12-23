@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 import { armIK, avatarBusy, rootToTorso } from './avatarRig.js';
+import { hugNeck, neckSide } from './neckSide.js';
 import { rayHit } from './sdf.js';
 
 const _l = new THREE.Vector3();
@@ -15,8 +16,10 @@ export const REIN_HAND = 0;
 const HOLD = { x: 0.012, y: 0.045, z: 0.015 };
 /** La main libre sur la cuisse : à mi-chemin du genou, au-dessus du jean (m). */
 const THIGH = { at: 0.52, up: 0.105, out: 0.012 };
-/** Longueur du bout libre qui pend, et son écart à l'épaule (m, cheval de 1,5 m de corps). */
-const TAIL = { ahead: 0.3, drop: 0.36, out: 0.018 };
+/** Où tombe le bout libre (m, cheval de 1,5 m de corps) ; inside : sa cible est dans l'épaule, le poil l'en écarte. */
+const TAIL = { ahead: 0.3, drop: 0.36, inside: 0.6 };
+/** On suit le pelage un peu plus loin que ces bouts (m). */
+const AROUND = 0.12;
 
 /** Les bras, après la pose de l'allure : à refaire à chaque image. */
 export function holdWithOneHand(a) {
@@ -35,15 +38,28 @@ export function holdWithOneHand(a) {
   armIK(a, 1, rootToTorso(a, _t), _pole.set(-0.8, -0.7, -0.6), 1);
 }
 
-/** Où pendent les deux bouts libres (repère du corps) : à gauche et à droite du garrot, au ras du poil. */
-export function reinTails(model) {
+/** Où pendent les deux bouts libres (repère du corps) : à gauche et à droite du garrot, dans l'épaule (le poil les repousse). */
+function reinTails(model) {
   const { torso } = model.sdf;
   const k = model.dims.L / 1.5;
   const z = -model.dims.L * 0.05 + TAIL.ahead * k;
   const y = model.backTop(z) - TAIL.drop * k;
   return [1, -1].map((side) => {
     const p = rayHit(torso, [0, y, z], [side, 0, 0], 1.2);
-    p.x += side * TAIL.out;
+    p.x *= TAIL.inside;
     return p;
   });
+}
+
+/**
+ * Une fois par image, avant de tendre les rênes tenues à une main : bend(side, free) écarte une rêne de ce côté de
+ * l'encolure (free : un bout qui pend).
+ */
+export function alongNeck(model, reins) {
+  reins.tails ??= reinTails(model);
+  const [tail] = reins.tails;
+  if (reins.neck === undefined) reins.neck = neckSide(model, { back: tail.z - AROUND, low: tail.y - AROUND });
+  const { neck } = reins;
+  neck?.read();
+  return (side, free = false) => (neck ? (points) => hugNeck(neck, model.body, { side, points, free }) : null);
 }

@@ -8,7 +8,7 @@ import {
 import { gaitFromSpeed, gaitWeights, gestureHeight, clipGait, stirrupFor } from './models/avatarMotion.js';
 import { rootToTorso, armIK } from './models/avatarRig.js';
 import { layRein, reinMesh, showReins } from './models/reinRibbons.js';
-import { REIN_HAND, holdWithOneHand, reinTails } from './models/splitReins.js';
+import { REIN_HAND, alongNeck, holdWithOneHand } from './models/splitReins.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
 import { ridesInNeckRope, tackEffects } from '../sim/gear.js';
@@ -362,6 +362,7 @@ export class Player {
     }
     if (!this.reins) this.scene.add((this.reins = reinMesh()));
     R.parent.updateWorldMatrix(true, false);
+    const bend = R.oneHand ? alongNeck(m.model, R) : null;
     for (let r = 0; r < 2; r++) {
       _rA.copy(R.points[r]).applyMatrix4(R.parent.matrixWorld);
       // (main du même côté que l'anneau : anneau droit -> main droite ; en western, tout dans la main gauche)
@@ -369,19 +370,18 @@ export class Player {
       this.avatar.hands[R.oneHand ? REIN_HAND : side].getWorldPosition(_rB);
       _rC.lerpVectors(_rA, _rB, 0.5);
       _rC.y -= Math.min(0.12, _rA.distanceTo(_rB) * 0.18);
-      layRein(this.reins, r, _rA, _rC, _rB);
+      layRein(this.reins, r, { from: _rA, mid: _rC, to: _rB, bend: bend?.(side ? -1 : 1) });
     }
-    if (R.oneHand) this.hangTails(m, R);
+    if (bend) this.hangTails(m, R, bend);
     showReins(this.reins, R.oneHand ? 4 : 2, R.color);
   }
 
   /** Rênes western : leurs deux bouts libres retombent de la main (en _rB) sur les épaules du cheval. */
-  hangTails(m, R) {
-    R.tails ??= reinTails(m.model);
+  hangTails(m, R, bend) {
     for (const [i, spot] of R.tails.entries()) {
       _rA.copy(spot).applyMatrix4(m.model.body.matrixWorld);
       _rC.lerpVectors(_rB, _rA, 0.45).setY(_rB.y - 0.05);
-      layRein(this.reins, 2 + i, _rB, _rC, _rA);
+      layRein(this.reins, 2 + i, { from: _rB, mid: _rC, to: _rA, bend: bend(i ? -1 : 1, true) });
     }
   }
 

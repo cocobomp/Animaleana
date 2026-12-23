@@ -615,9 +615,9 @@ function stirrupLeather(pts, k) {
 /**
  * Étrier (userData.saddle.stirrups) mis à la longueur de jambe du cavalier : l'étrier (son origine, repère de
  * body) va en `at`. Selle anglaise : l'étrivière suit le quartier puis descend jusqu'à lui ; western : le
- * fender, refait le long du flanc, s'arrête juste au-dessus de lui. Sans `at`, l'étrier et l'étrivière (ou le
+ * fender quitte peu à peu le flanc jusqu'à lui (fenderFit.js). Sans `at`, l'étrier et l'étrivière (ou le
  * fender) reviennent à leur place d'origine. light : l'étrier suit le pied d'une image à l'autre, le fender
- * n'est pas refait (l'étrivière, elle, l'est : peu de sommets).
+ * se plie sans être retaillé (l'étrivière est refaite : peu de sommets).
  */
 export function fitStirrup(s, at = null, light = false) {
   s.home ??= { pos: s.iron.position.clone(), geo: s.leather.geometry };
@@ -631,18 +631,10 @@ export function fitStirrup(s, at = null, light = false) {
     return;
   }
   s.iron.position.copy(at);
-  if (light && s.fender) return;
   let geo;
   if (s.fender) {
-    // (la longueur dont le bas touche le haut de l'étrier, s.lift au-dessus de son centre : le flanc descend avec elle)
-    let lo = 0.3 * s.flen;
-    let hi = 1.6 * s.flen;
-    for (let it = 0; it < 14; it++) {
-      const m = (lo + hi) / 2;
-      if (s.fenderEnd(m).y - s.lift > at.y) lo = m;
-      else hi = m;
-    }
-    geo = s.fender((lo + hi) / 2);
+    geo = s.fender(at, light);
+    if (geo === s.leather.geometry) return;
   } else {
     const end = at.clone().add(s.hang);
     // (le long du quartier tant qu'il est au-dessus du bout, puis droit jusqu'à lui)

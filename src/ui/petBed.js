@@ -1,5 +1,5 @@
 // 🧺 « Son panier » (fiche d'un chien ou d'un chat, menu de la maison des animaux, rayon « Chiens et chats » de la
-// sellerie) : son panier en grand avec lui dedans, six modèles, huit couleurs, un bouton. Règles : src/sim/petBeds.js.
+// sellerie) : son panier en grand avec lui dedans, six modèles, sept couleurs, un bouton. Règles : src/sim/petBeds.js.
 
 import { t, ta } from '../i18n.js';
 import { BED_COLORS, BED_MODELS, BED_SPECIES, bedAction, bedOf, buyPetBed, ownsBed } from '../sim/petBeds.js';

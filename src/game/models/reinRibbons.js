@@ -10,7 +10,8 @@ const STRANDS = 4;
 /** Indices d'un brin : deux rubans de N − 1 carrés. */
 const PER_STRAND = 2 * (N - 1) * 6;
 
-const _p = new THREE.Vector3();
+/** Les points du brin qu'on tend. */
+const _path = Array.from({ length: N }, () => new THREE.Vector3());
 
 /** Le maillage des rênes, vide. */
 export function reinMesh() {
@@ -31,17 +32,21 @@ export function reinMesh() {
   return mesh;
 }
 
-/** Un brin de from à to, par la courbe de Bézier de milieu mid (repère du monde). */
-export function layRein(mesh, strand, from, mid, to) {
+/** Un brin de from à to, par la courbe de Bézier de milieu mid (repère du monde) ; bend (facultatif) en déplace les points. */
+export function layRein(mesh, strand, { from, mid, to, bend }) {
   const pos = mesh.geometry.attributes.position;
-  for (let i = 0; i < N; i++) {
+  _path.forEach((p, i) => {
     const t = i / (N - 1);
-    _p.copy(from).multiplyScalar((1 - t) * (1 - t)).addScaledVector(mid, 2 * t * (1 - t)).addScaledVector(to, t * t);
+    p.copy(from).multiplyScalar((1 - t) * (1 - t)).addScaledVector(mid, 2 * t * (1 - t)).addScaledVector(to, t * t);
+  });
+  bend?.(_path);
+  for (let i = 0; i < N; i++) {
+    const p = _path[i];
     const o = (strand * 2 * N + i) * 2;
-    pos.setXYZ(o, _p.x, _p.y + HALF, _p.z);
-    pos.setXYZ(o + 1, _p.x, _p.y - HALF, _p.z);
-    pos.setXYZ(o + N * 2, _p.x + HALF, _p.y, _p.z);
-    pos.setXYZ(o + N * 2 + 1, _p.x - HALF, _p.y, _p.z);
+    pos.setXYZ(o, p.x, p.y + HALF, p.z);
+    pos.setXYZ(o + 1, p.x, p.y - HALF, p.z);
+    pos.setXYZ(o + N * 2, p.x + HALF, p.y, p.z);
+    pos.setXYZ(o + N * 2 + 1, p.x - HALF, p.y, p.z);
   }
 }
 

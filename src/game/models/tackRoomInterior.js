@@ -56,9 +56,13 @@ export function displaySlots() {
   return out;
 }
 
+/** Les selles western, plus grandes que les autres : leurs étriers cachaient l'étiquette. */
+const WIDE_SADDLES = ['saddleWestern', 'saddleBarrel', 'saddleShow'];
+const WIDE_SCALE = 0.86;
+
 /** Comment un objet se tient sur son support : place, sens, taille. */
 function holdOf(mount, id) {
-  if (mount === 'rack') return { pos: [0.36, 0.07, 0], rotY: Math.PI / 2, scale: 1 }; // (le pommeau vers la pièce)
+  if (mount === 'rack') return { pos: [0.36, 0.07, 0], rotY: Math.PI / 2, scale: WIDE_SADDLES.includes(id) ? WIDE_SCALE : 1 }; // (le pommeau vers la pièce)
   if (mount === 'hook') return { pos: [0, -0.02, 0.06], rotY: 0, scale: 1 };
   if (mount === 'bar') return { pos: [-0.02, 0.02, 0], rotY: -Math.PI / 2, scale: 0.9 };
   if (mount === 'counter') return { pos: [0, 0, 0], rotY: -Math.PI / 2, scale: id === 'dogCoat' ? 0.9 : 1 };

@@ -28,17 +28,24 @@ function paintFir(ctx, rng) {
 function paintLeafy(ctx, rng) {
   ctx.fillStyle = 'rgb(70,64,58)';
   ctx.fillRect(SIZE * 0.47, SIZE * 0.6, SIZE * 0.06, SIZE * 0.4);
-  for (let k = 0; k < 330; k++) {
-    // (du bas à l'ombre vers le haut au soleil)
-    const t = k / 330;
+  // (des bouquets irréguliers, chacun clair dessus et sombre dessous, peints de l'arrière vers l'avant)
+  const BUNCHES = 15;
+  for (let b = 0; b < BUNCHES; b++) {
     const a = rng() * Math.PI * 2;
-    const r = Math.sqrt(rng()) * (0.8 + 0.2 * Math.sin(a * 5 + 1));
-    const y = 0.46 - 0.18 * t + Math.sin(a) * r * 0.35;
-    const v = 75 + t * 95 + (0.6 - y) * 90 + rng() * 30;
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.beginPath();
-    ctx.ellipse(SIZE * (0.5 + Math.cos(a) * r * 0.43), SIZE * y, 4 + rng() * 5, 3 + rng() * 4, rng() * 3, 0, Math.PI * 2);
-    ctx.fill();
+    const r = Math.sqrt(rng()) * 0.29;
+    const bx = 0.5 + Math.cos(a) * r;
+    const by = 0.4 + Math.sin(a) * r * 1.05;
+    const size = 0.09 + rng() * 0.075;
+    for (let k = 0; k < 85; k++) {
+      const t = rng() * Math.PI * 2;
+      const d = Math.sqrt(rng()) * size * (0.8 + rng() * 0.45);
+      const y = Math.sin(t) * d;
+      const v = 105 - (y / size) * 48 + (0.45 - by) * 90 + rng() * 45;
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.beginPath();
+      ctx.ellipse(SIZE * (bx + Math.cos(t) * d), SIZE * (by + y), 1.2 + rng() * 1.8, 0.9 + rng() * 1.2, rng() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 

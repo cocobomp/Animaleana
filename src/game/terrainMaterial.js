@@ -214,7 +214,7 @@ gGravelW = clamp((gravelShare - 0.5) * 2.6 + (vT.a - pT.a) * 1.2 + 0.5, 0.0, 1.0
 float pWide = dot(pW.rgb, LUMA) / ${luma(GROUND_TEX.path.mean)};
 vec3 pathCol = pT.rgb * mix(1.0, pWide, 0.6) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.18) * ${PATH_GAIN.toFixed(2)};
 // (terre de cour : un brun gris, pas rouille)
-pathCol = mix(vec3(dot(pathCol, LUMA)), pathCol, 0.76);
+pathCol = mix(vec3(dot(pathCol, LUMA)), pathCol, 0.88);
 vec3 gravelCol = vT.rgb * mix(1.0, pWide, 0.3) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.gravel.mean)}, 0.32) * ${GRAVEL_GAIN.toFixed(2)};
 vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
 // (teinte de la carte : terre sombre et humide par endroits, poussière claire ailleurs)

@@ -10,7 +10,7 @@ import { newCrossLook } from '../sim/crossLook.js';
 import { canAfford, isSandbox } from '../sim/profile.js';
 import { SPECIES, getBreed } from '../sim/species.js';
 import { thumb } from '../game/thumbScenes.js';
-import { crossThumbSpec } from './animalPic.js';
+import { lookThumbSpec } from './animalPic.js';
 import { breedInText, crossNameOf } from './crossName.js';
 import './crossPicker.css';
 
@@ -35,7 +35,7 @@ export function crossStrip(ui, species) {
   if (!ideas.length) return null;
   const card = (label, pic, onClick, hint = null) => h('button', { class: `cross-card ${hint ? 'cross-card-own' : ''}`, onClick },
     pic, h('b', {}, label), hint ? h('small', {}, hint) : null);
-  const picOf = (idea) => thumb(g, crossThumbSpec({ species, look: ideaLook(species, idea), sex: 'f', stage: 'adult' }),
+  const picOf = (idea) => thumb(g, lookThumbSpec({ species, look: ideaLook(species, idea), sex: 'f', stage: 'adult' }),
     { w: 132, h: 99, emoji: SPECIES[species].emoji, cls: 'cross-card-pic', alt: '' });
   return h('div', { class: 'cross-strip' },
     card(t('cross_card'), h('span', { class: 'cross-card-pic cross-card-dice', 'aria-hidden': 'true' }, '🎲'), () => openCrossPicker(ui, { species, asked: true }), t('cross_cardHint')),
@@ -76,7 +76,7 @@ const reroll = (st) => { st.look = newCrossLook(st.species, st.mix); };
 /** L'animal que ça donne, son nom et le dé. */
 function resultStage(ui, st) {
   const name = crossNameOf(pairOf(st.species, st.mix), st.sex);
-  const pic = thumb(ui.game, crossThumbSpec(st), {
+  const pic = thumb(ui.game, lookThumbSpec(st), {
     w: 320, h: 240, emoji: SPECIES[st.species].emoji, cls: 'cross-pic', urgent: true, alt: name, hold: `cross:${st.species}:${st.mix.join('+')}`,
   });
   const dice = h('button', {
@@ -103,7 +103,7 @@ function adoptButton(ui, st) {
   const price = animalPrice(st, st.stage);
   const canPay = canAfford(g.profile, price);
   const adopt = async () => {
-    const pic = thumb(g, crossThumbSpec(st), { w: 160, h: 120, emoji: SPECIES[st.species].emoji, cls: 'cross-confirm', urgent: true, alt: '' });
+    const pic = thumb(g, lookThumbSpec(st), { w: 160, h: 120, emoji: SPECIES[st.species].emoji, cls: 'cross-confirm', urgent: true, alt: '' });
     const name = await ui.prompt(t('chooseName'), freeName(namesInUse(g.profile)), pic);
     if (name === null) return;
     if (g.buyAnimal({ species: st.species, cross: st.look, sex: st.sex, stage: st.stage }, name)) ui.closePanel();

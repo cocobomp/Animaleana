@@ -3294,6 +3294,16 @@ export class Game {
     return out;
   }
 
+  /** 📷 L'animal du joueur, fait d'après sa photo (src/ui/photoPet.js) : il est à lui, il vient gratuitement. */
+  welcomePet({ species, look, sex, stage }, name) {
+    if (!isOffered(species)) return null;
+    const a = createAnimal({
+      species, cross: look, sex, ageDays: stageAgeDays(species, stage), location: this.profile.place, day: this.day,
+      avoidNames: namesInUse(this.profile),
+    });
+    return this.adopt(a, name, 0, 'petshop');
+  }
+
   breedingPartners(a) {
     if (a.client || isFoster(a)) return []; // animal confié, chien du refuge : pas de bébés
     return this.animalsHere().filter((b) => b.id !== a.id && !b.client && !isFoster(b) && b.species === a.species && b.sex !== a.sex);

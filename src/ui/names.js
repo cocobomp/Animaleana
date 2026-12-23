@@ -46,6 +46,7 @@ export function coatLabel(color, sex) {
 export function coatName(a) {
   const name = a.look?.colorName;
   if (!name) return '';
+  if (a.look.isOwnCoat) return t('pp_ownCoat'); // (ses vraies teintes, lues sur sa photo : src/sim/photoPet.js)
   if (a.sex !== 'm' || getLang() !== 'fr') return L(name);
   // La robe de sa race, sinon celle d'une autre race de l'espèce (croisé : race « mix »).
   const breeds = SPECIES[a.species]?.breeds ?? [];

@@ -63,6 +63,7 @@ import { difficultySettings, vitalChip, vitalBadge, criticalFirst, memorialLine 
 import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
 import { breedLabel } from './crossName.js'; // 🐾 croisés
 import { crossStrip } from './crossPicker.js';
+import { photoPetCard } from './photoPet.js'; // 📷 son animal d'après une photo
 import { emergencyVetFree } from '../game/vitals.js';
 import { addFarmKindButton } from './farmKindsPanel.js'; // ➕ ajouter un élevage (src/sim/farmKinds.js)
 import { hasFarmKind } from '../sim/farmKinds.js';
@@ -1086,6 +1087,7 @@ export function openShop(ui, choice = null) {
     const coat = coatLabel(breed.colors[st.colorIndex % breed.colors.length], st.sex);
     return [
       h('p', { class: 'note' }, g.isHome ? t('shopHelp') : t('breederHelp')),
+      g.isHome ? photoPetCard(ui) : null,
       moreSoonNote(),
       hensCard(),
       h('h3', {}, t('species')),

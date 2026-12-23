@@ -23,3 +23,20 @@ export function isWhiteCoat(c) {
   const rgb = channels(c);
   return luminance(c) > PALE && (Math.max(...rgb) - Math.min(...rgb)) / 255 < TINTED;
 }
+
+/** Écart entre deux couleurs (0 : la même ; environ 440 : noir et blanc). */
+export function colourGap(a, b) {
+  const B = channels(b);
+  return Math.hypot(...channels(a).map((x, i) => x - B[i]));
+}
+
+/** Un poil n'est jamais noir pur, blanc pur ni d'une couleur vive : bornes de clarté et de vivacité. */
+const FUR = { darkest: 0x14, lightest: 0xf4, vivid: 0.72 };
+
+/** Couleur lue sur une photo, ramenée à celle d'un vrai pelage. */
+export function toFurColour(c) {
+  const rgb = channels(c).map((x) => Math.min(FUR.lightest, Math.max(FUR.darkest, x)));
+  const floor = Math.max(...rgb) * (1 - FUR.vivid);
+  const [r, g, b] = rgb.map((x) => Math.round(Math.max(x, floor)));
+  return (r << 16) | (g << 8) | b;
+}

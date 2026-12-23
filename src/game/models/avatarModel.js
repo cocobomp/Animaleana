@@ -16,12 +16,14 @@ import { headSdf } from './avatarHead.js';
 import { buildFace } from './avatarFace.js';
 import { gfx } from '../gfx.js';
 import { hairGeometry, tintHair, hatScale, HAT_SHAPE, prepareHair, BRAID_END } from './avatarHair.js';
-import { initLife, carryHold, animateAvatarRide } from './avatarRig.js';
+import { animateGait } from './avatarGait.js';
+import { initLife, animateAvatarRide } from './avatarRig.js';
 import { attachAvatarBody, bodyKind, hasAvatarBody, isRealCharacter, upgradeWhenReady } from './avatarBody.js';
 
 // Le reste de l'animation (vie, gestes, cheval) est aussi disponible depuis ce module.
 export { updateAvatarLife, startAvatarGesture, stopAvatarGesture, avatarBusy, animateAvatarRide, armIK } from './avatarRig.js';
 export { careGestureFor, CARE_GESTURE_TIME } from './avatarMotion.js';
+export { stridePhase } from '../../sim/humanGait.js';
 export { addAvatarShadow, removeAvatarShadow } from './avatarShadow.js';
 
 const mat = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -348,48 +350,11 @@ function sculptHead(head, look, { high, R, soft, style }) {
 }
 
 /**
- * Cycle de marche / course articulé. phase avance avec la distance parcourue ; speed en m/s.
- * Marche : petits pas, bras ballants. Course : foulée plus ample mais pas en grand écart, genoux
- * hauts, coudes à 90°, buste penché en avant depuis les hanches, tête qui reste droite.
- * À l'arrêt : jambes droites (la vie à l'arrêt est ajoutée ensuite par updateAvatarLife).
- * Caisse portée (poseAvatar(a, 'carry', { size })) : pas plus courts et plus lourds, genoux un peu
- * pliés, buste en arrière, la caisse tenue devant à deux mains.
+ * Cycle de marche / course articulé : phase avance de stridePhase(vitesse, dt) (src/sim/humanGait.js) ; speed en m/s.
+ * Les pieds posés ne glissent pas, le talon se pose puis le pied se déroule (avatarGait.js). Caisse portée
+ * (poseAvatar(a, 'carry', { size })) : buste en arrière, la caisse tenue devant à deux mains.
  */
-export function animateAvatarWalk(a, phase, speed) {
-  const carry = a.carry;
-  const go = Math.min(1, speed / 1.2); // 0 à l'arrêt, 1 dès qu'on avance franchement
-  const run = carry ? 0 : Math.min(1, Math.max(0, (speed - 3.6) / 2.6));
-  const amp = Math.min(0.52, speed * 0.13) * (carry ? 0.78 : 1); // demi-amplitude des hanches (rad)
-  for (let i = 0; i < 2; i++) {
-    const ph = phase + i * Math.PI;
-    const swing = Math.sin(ph); // > 0 : jambe en arrière
-    // La hanche fléchit plus vers l'avant qu'elle ne s'étend vers l'arrière.
-    a.legs[i].rotation.set(swing * amp - amp * 0.25 - (carry ? 0.05 * go : 0), 0, carry ? (i === 0 ? 0.03 : -0.03) : 0);
-    // Le genou se plie pendant le retour de la jambe (haut en courant), presque droit à la pose du pied.
-    const lift = Math.max(0, -Math.cos(ph));
-    if (a.knees) a.knees[i].rotation.set(0.06 * go + run * 0.22 + lift * lift * (amp * 1.7 + run * 0.7) + (carry ? 0.1 * go + 0.04 : 0), 0, 0);
-    if (a.ankles) a.ankles[i].rotation.set(0, 0, 0);
-    // Bras opposé à la jambe ; coudes de plus en plus pliés quand on court.
-    const arm = -swing * amp * 0.8;
-    a.arms[i].rotation.set(arm, 0, (i === 0 ? 1 : -1) * (0.08 + run * 0.06));
-    if (a.elbows) a.elbows[i].rotation.set(-(0.2 + run * 1.1) - Math.max(0, -arm) * 0.5, 0, 0);
-    if (a.hands) a.hands[i].rotation.set(0, 0, 0);
-  }
-  if (carry) {
-    // Charge devant soi : buste en arrière pour l'équilibre, roulis d'un pied sur l'autre.
-    a.torso.rotation.set(-0.11, Math.sin(phase) * 0.02 * go, Math.sin(phase) * 0.045 * go);
-    a.head.rotation.set(0.1, 0, -Math.sin(phase) * 0.03 * go);
-    a.root.position.y = Math.abs(Math.sin(phase)) * 0.034 * go - 0.012;
-    carryHold(a, carry.size, carry.pos);
-  } else {
-    // Buste penché depuis les hanches quand on court, léger roulis des épaules ; la tête compense.
-    a.torso.rotation.set(0.03 * go + run * 0.26, Math.sin(phase) * 0.06 * amp, Math.sin(phase) * 0.015 * go);
-    a.head.rotation.set(-(0.02 * go + run * 0.2), 0, 0);
-    // Rebond : deux appuis par cycle, plus marqué en courant (petite phase de vol).
-    a.root.position.y = Math.abs(Math.sin(phase)) * (0.025 + run * 0.045) * go;
-  }
-  if (a.chest) a.chest.scale.set(1, 1, 1);
-}
+export const animateAvatarWalk = animateGait;
 
 // Réglages par défaut d'une pose à cheval sans cheval connu (aperçus) : pieds dans les étriers
 // d'un cheval moyen (voir stirrupFor).

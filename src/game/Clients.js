@@ -9,7 +9,7 @@
 //   .startCareer('vet'), puis .forcePickup() pour faire revenir les propriétaires.
 
 import * as THREE from 'three';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
 import { nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
@@ -144,7 +144,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     p.y = this.game.world.heightAt(p.x, p.z);
     this.root.rotation.y = this.heading;
     // Marche articulée, puis la vie (respiration, regard, gestes d'attente, chacun à son rythme).
-    this.phase += dt * this.speed * 2.2;
+    this.phase += stridePhase(this.speed, dt);
     const wave = this.waving && this.speed < 0.3;
     animateAvatarWalk(this.avatar, this.phase, this.speed);
     const o = this.lifeOpts;

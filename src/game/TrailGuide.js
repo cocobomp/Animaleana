@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { ActivitySession, fmtActivityTime } from './Activities.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife, poseAvatar, animateAvatarRide } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, poseAvatar, animateAvatarRide } from './models/avatarModel.js';
 import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étriers (comme le joueur, src/game/Player.js)
 import { disposeModel } from './models/animalModel.js';
 import { trailMarker, sightModel, guideArrow } from './models/course.js';
@@ -142,7 +142,7 @@ class Visitor {
     this.root.rotation.y = this.heading;
     this.time += dt;
     // Marche articulée, puis la vie (respiration, regard) ; on fait coucou au joueur qui approche.
-    this.phase += dt * this.speed * 2.2;
+    this.phase += stridePhase(this.speed, dt);
     const a = this.avatar;
     const near = playerPos && Math.hypot(playerPos.x - p.x, playerPos.z - p.z) < 9;
     const wave = near && this.speed < 0.3 && this.waves;

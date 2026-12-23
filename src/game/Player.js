@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import {
-  buildAvatar, animateAvatarWalk, poseAvatar, updateAvatarLife, startAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow,
+  buildAvatar, animateAvatarWalk, stridePhase, poseAvatar, updateAvatarLife, startAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow,
   animateAvatarRide, avatarBusy, stopAvatarGesture,
 } from './models/avatarModel.js';
 import { gaitFromSpeed, gaitWeights, gestureHeight, clipGait, stirrupFor } from './models/avatarMotion.js';
@@ -1066,7 +1066,7 @@ export class Player {
   }
 
   animateWalk(dt) {
-    this.phase += dt * this.speed * 2.2;
+    this.phase += stridePhase(this.speed, dt);
     animateAvatarWalk(this.avatar, this.phase, this.speed);
     const o = this.lifeOpts;
     o.riding = false;

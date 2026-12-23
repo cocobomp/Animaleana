@@ -595,6 +595,7 @@ export function updateAvatarLife(a, dt, o = NONE) {
     // À cheval, animateAvatarRide replace l'avatar lui-même : plus de décalage d'appui.
     L.lookYaw = 0;
     L.dx = 0;
+    if (a.gait) a.gait.dx = 0;
   }
   act(a, L, dt, riding);
   if (a.hairTail) swing(a, L, dt, speed);

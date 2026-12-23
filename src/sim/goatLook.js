@@ -9,7 +9,7 @@
 // de la robe vient de look (coat, secondary) mais le motif vient de la race : la poitevine reste noire au ventre clair
 // même si species.js la dit « brune et blanche ». Rien ici ne dépend de three.js (tests en node).
 
-import { crossSig } from './crossBreed.js';
+import { crossSig, isCross } from './crossBreed.js';
 import { crossSheet } from './crossSheets.js';
 import { SPECIES } from './species.js';
 import { lifeStage } from './animal.js';
@@ -74,6 +74,7 @@ export function goatBreedOfLook(look) {
 export function goatBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' } = {}) {
   const id = [look.breed, breed].find((b) => b && b !== 'mix' && GOAT_BUILDS[b]) ?? goatBreedOfLook(look) ?? 'alpine';
   const B = { ...ONE, ...(crossSheet('goat', look, { table: GOAT_BUILDS, one: ONE }) ?? GOAT_BUILDS[id]), breed: id };
+  if (isCross(look)) B.cross = look;
   const k = stage === 'baby' ? 1 : stage === 'young' ? YOUNG : 0;
   B.stage = stage === 'baby' || stage === 'young' ? stage : 'adult';
   B.kid = stage === 'baby';

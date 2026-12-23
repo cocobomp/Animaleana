@@ -7,7 +7,7 @@
 // shader (couleurs de la laine, de la tête, des pattes et des onglons, laine bouclée, laine longue). Valeurs
 // relatives au modèle d'origine (1 : comme lui). Rien ici ne dépend de three.js (tests en node).
 
-import { crossSig } from './crossBreed.js';
+import { crossSig, isCross } from './crossBreed.js';
 import { crossSheet } from './crossSheets.js';
 import { SPECIES } from './species.js';
 import { lifeStage } from './animal.js';
@@ -76,6 +76,7 @@ export function sheepBreedOfLook(look) {
 export function sheepBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' } = {}) {
   const id = [look.breed, breed].find((b) => b && b !== 'mix' && SHEEP_BUILDS[b]) ?? sheepBreedOfLook(look) ?? 'merinos';
   const B = { ...ONE, ...(crossSheet('sheep', look, { table: SHEEP_BUILDS, one: ONE }) ?? SHEEP_BUILDS[id]), breed: id };
+  if (isCross(look)) B.cross = look;
   const k = stage === 'baby' ? 1 : stage === 'young' ? YOUNG : 0;
   B.lamb = stage === 'baby';
   B.stage = stage === 'baby' || stage === 'young' ? stage : 'adult';

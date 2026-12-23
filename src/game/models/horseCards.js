@@ -17,6 +17,8 @@ const SHAGGY = { shetland: true, mini_shetland: true, islandais: false, falabell
  * seules des pointes dépassaient de la robe, en mouchetures sombres (d'où aucune mèche l'été, au poil ras).
  */
 const FUR = { pony: 0.065, foal: 0.06 };
+/** Poil d'hiver d'un croisé dont un seul parent en a un (part de celui de ce parent). */
+const HALF_SHAGGY = 0.85;
 /** Taille d'un poulain rapportée à celle de l'adulte. */
 const FOAL_SIZE = 0.6;
 /** Poil d'hiver à partir de cette saison (gfx.winterCoat). */
@@ -39,17 +41,18 @@ const mix = THREE.MathUtils.lerp;
 
 /**
  * Longueurs du poil (dans le repère du modèle : longueur voulue ÷ taille de la race), nombre de mèches d'un cheval, et s'il
- * en a sur la face. breed : sa race ; build : son gabarit (horseBuild) ; scale : sa taille ; winter : poil d'hiver (0 à 1).
- * null : poil ras.
+ * en a sur la face. breed : sa race (mix : les deux races d'un croisé) ; build : son gabarit (horseBuild) ; scale : sa
+ * taille ; winter : poil d'hiver (0 à 1). null : poil ras.
  */
-export function horseCardPlan({ breed, build, scale = 1, winter = 0 }) {
+export function horseCardPlan({ breed, mix: races = [breed], build, scale = 1, winter = 0 }) {
   const size = scale * (build.foal ? FOAL_SIZE : 1);
-  const isPony = breed in SHAGGY;
+  const ponies = races.filter((id) => id in SHAGGY).length;
+  const isPony = ponies > 0;
   const isShaggy = winter >= WINTER && (isPony || !!build.foal);
   const feather = build.feathers ?? 0;
   if (!isShaggy && feather <= MIN_FEATHER) return null;
-  const body = isShaggy ? FUR[isPony ? 'pony' : 'foal'] : 0;
-  const face = isShaggy && SHAGGY[breed] === true;
+  const body = isShaggy ? FUR[isPony ? 'pony' : 'foal'] * (isPony && ponies < races.length ? HALF_SHAGGY : 1) : 0;
+  const face = isShaggy && races.every((id) => SHAGGY[id] === true);
   let count = Math.round(mix(...COUNT.feather, feather));
   if (isShaggy) count = face ? COUNT.face : COUNT.body;
   return {
@@ -156,15 +159,15 @@ const landmarks = (S, withersZ) => ({ eye: S.eyeHL, hoofY: S.hoofY, withersZ, mi
 
 /**
  * Mèches d'un cheval, ou null (appareil trop lent). S : sa forme (horseReal.js), où les mèches restent gardées ; B : son
- * gabarit ; breed, scale : sa race et sa taille ; withersZ : place du garrot ; le reste : voir FurCards.
+ * gabarit ; breed (mix : ses deux races), scale : sa race et sa taille ; withersZ : place du garrot ; le reste : voir FurCards.
  */
-export function makeHorseCards({ B, S, breed, scale, withersZ, coat, ...rest }) {
+export function makeHorseCards({ B, S, breed, mix: races, scale, withersZ, coat, ...rest }) {
   if (!hasFurCards()) return null;
   const winter = gfx.winterCoat.value;
-  const plan = horseCardPlan({ breed, build: B, scale, winter });
+  const plan = horseCardPlan({ breed, mix: races, build: B, scale, winter });
   if (!plan) return null;
   S.cards ??= new Map();
-  const shape = cardShape(S.cards, `${breed}|${winter}`, { geo: S.coatGeo, count: plan.count, seed: 23, at: horseHairAt(plan, landmarks(S, withersZ)) });
+  const shape = cardShape(S.cards, `${races ?? breed}|${winter}`, { geo: S.coatGeo, count: plan.count, seed: 23, at: horseHairAt(plan, landmarks(S, withersZ)) });
   const u = coat.userData.horseUniforms;
   const state = () => [u.hDirt, u.hLegMud, u.hLegWet, u.hSweat].map((x) => x.value.toFixed(2)).join('|');
   const cards = shape && new FurCards({ shape, coat, look: LOOK, plain, watch: state, ...rest });

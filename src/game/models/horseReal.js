@@ -4437,7 +4437,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     model.cards?.dispose();
     coatMat.userData.horseUniforms.hUnder.value = 0;
     model.cards = on ? makeHorseCards({
-      B, S, breed: breed?.id, scale: breed?.scale ?? 1, withersZ: heads[BONE_INDEX.Neck].z, coat: coatMat, parent: root, hb,
+      B, S, breed: breed?.id, mix: look.mix, scale: (look.mix ? look.scale : breed?.scale) ?? 1, withersZ: heads[BONE_INDEX.Neck].z, coat: coatMat, parent: root, hb,
       make: (geo, mat) => {
         const m = new HorseMesh(geo, mat, hb);
         m.bind(skeleton, new THREE.Matrix4());

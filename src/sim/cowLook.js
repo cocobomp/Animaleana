@@ -13,7 +13,7 @@
 
 import { crossSig, isCross } from './crossBreed.js';
 import { crossSheet } from './crossSheets.js';
-import { SPECIES } from './species.js';
+import { SPECIES, getBreed } from './species.js';
 import { lifeStage } from './animal.js';
 
 /**
@@ -92,6 +92,13 @@ const FORCED = {
   retinta: 0x603626,
 };
 
+/** Couleur vraie d'une robe : FORCED ; un croisé l'a aussi quand il porte la robe de cette race telle quelle. */
+function trueCoat(look, id) {
+  if (!isCross(look)) return FORCED[id] ?? look.coat;
+  const from = look.mix.find((m) => FORCED[m] && getBreed('cow', m)?.colors.some((c) => c.coat === look.coat));
+  return FORCED[from] ?? look.coat;
+}
+
 const lum = (hex) => {
   const r = ((hex >> 16) & 255) / 255;
   const g = ((hex >> 8) & 255) / 255;
@@ -128,6 +135,7 @@ export const cowModelKind = (look = {}) => (look.sex === 'm' && !look.calf && !l
 export function cowBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' } = {}) {
   const id = cowBreedOf(look, breed);
   const B = { ...ONE, ...(crossSheet('cow', look, { table: COW_BUILDS, one: ONE }) ?? COW_BUILDS[id]), breed: id };
+  if (isCross(look)) B.cross = look;
   const k = stage === 'baby' ? 1 : stage === 'young' ? YOUNG : 0;
   B.stage = stage === 'baby' || stage === 'young' ? stage : 'adult';
   B.calf = stage === 'baby';
@@ -150,7 +158,7 @@ export function cowBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' }
     B.size *= BULL.size;
   }
   // Couleurs : celles de l'animal (look.coat, look.secondary : mélangées chez un veau croisé), arrangées selon le motif.
-  const coat = (isCross(look) ? null : FORCED[id]) ?? look.coat ?? 0x6b3f25;
+  const coat = trueCoat(look, id) ?? 0x6b3f25;
   const second = look.secondary ?? coat;
   let base = coat;
   let white = 0xf2eee6;

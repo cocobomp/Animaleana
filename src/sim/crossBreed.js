@@ -80,6 +80,22 @@ export function crossSig(look) {
   return `${look.mix.join('+')}:${Object.values(look.genes ?? {}).join(',')}`;
 }
 
+/**
+ * Ligne d'une table par race (longueurs du poil en mèches…) pour un gabarit : celle de sa race, ou, pour un croisé
+ * (B.cross : son apparence), les nombres de ses deux races mélangés au poids du gène. rest : ligne d'une race sans la sienne.
+ */
+export function breedRow(table, B, { rest, gene = 'fur' }) {
+  const row = (id) => table[id] ?? rest;
+  if (!B.cross) return row(B.breed);
+  const [a, b] = B.cross.mix.map(row);
+  const w = B.cross.genes?.[gene] ?? 0.5;
+  if (typeof a === 'number') return blend(a, b, w);
+  return Object.fromEntries(Object.keys(a).map((k) => [k, blend(a[k], b[k], w)]));
+}
+
+/** Clé d'une race ou d'un croisé pour ce qu'un gabarit garde en mémoire. */
+export const breedKey = (B) => `${B.breed}${crossSig(B.cross)}`;
+
 /** Prix d'un croisé d'après les prix de ses deux races (au même âge). */
 export const crossPrice = (priceA, priceB) => Math.round(((priceA + priceB) / 2) * CROSS_PRICE / 5) * 5;
 

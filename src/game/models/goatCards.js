@@ -4,6 +4,7 @@
 // flancs et des cuisses (ses « guenilles ») ; la col noir porte un manteau qui tombe de tout son corps jusqu'aux genoux.
 import * as THREE from 'three';
 
+import { breedKey, breedRow } from '../../sim/crossBreed.js';
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
 import { CARD_KIND, CARD_VARIANTS } from './furSow.js';
 import { SKIN_UNDER_HAIR } from './goatCoat.js';
@@ -59,7 +60,7 @@ const mix = THREE.MathUtils.lerp;
 
 /** Longueurs du poil (m) d'un gabarit (goatBuild). */
 export function goatCardPlan(B) {
-  const plan = { ...(HAIR[B.breed] ?? HAIR.alpine), hasBeard: B.beardSize > 0 };
+  const plan = { ...breedRow(HAIR, B, { rest: HAIR.alpine }), hasBeard: B.beardSize > 0 };
   if (B.buck && B.stage === 'adult') for (const zone of ['neck', 'brow']) plan[zone] *= BUCK;
   if (B.stage === 'adult') return plan;
   const k = B.stage === 'baby' ? 1 : 0.5;
@@ -200,7 +201,7 @@ export function makeGoatCards({ B, shape: S, ...rest }) {
   S.cards ??= new Map();
   const plan = goatCardPlan(B);
   const at = goatHairAt(plan, hairLand(S));
-  const shape = cardShape(S.cards, [B.breed, B.stage, B.buck].join('|'), { geo: hairSkin(S), count: COUNT, seed: 31, keep: KEEP, at });
+  const shape = cardShape(S.cards, [breedKey(B), B.stage, B.buck].join('|'), { geo: hairSkin(S), count: COUNT, seed: 31, keep: KEEP, at });
   if (!shape) return null;
   // (poil ras : des racines effilochées, un relief léger)
   const isSleek = plan.side < HANGS[0];

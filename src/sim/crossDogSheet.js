@@ -7,7 +7,7 @@ import { getBreed } from './species.js';
 const GROUPS = [
   {
     gene: 'head', recipe: ['forme'],
-    mix: ['head', 'headW', 'snout', 'muzzleW', 'cheek', 'mouth', 'flews', 'jowl', 'skullFlat', 'stop', 'square', 'eyeOpen', 'underbite', 'wrinkle', 'pear'],
+    mix: ['head', 'headW', 'snout', 'muzzleW', 'cheek', 'mouth', 'flews', 'jowl', 'skullFlat', 'stop', 'square', 'eyeOpen', 'eyeBig', 'underbite', 'wrinkle', 'pear'],
   },
   { gene: 'body', recipe: ['corps'], mix: ['back', 'girth', 'tuck', 'chest', 'slope', 'neck', 'neckSlim'] },
   { gene: 'legs', mix: ['legs', 'legW'] },
@@ -90,6 +90,12 @@ function settleCurls(S, a, b, w) {
   if (!S.curly) Object.assign(S, { fluffy: Math.max(S.fluffy, 0.5), feather: Math.max(S.feather, 0.8) });
 }
 
+/** Poil soyeux en rideau (yorkshire) : celui du parent dominant, jamais à demi ; sinon un poil un peu long, en franges. */
+function settleSilk(S) {
+  if (!S.silky || S.silky >= 0.5) return;
+  Object.assign(S, { silky: 0, feather: Math.max(S.feather, 0.8), fluffy: Math.max(S.fluffy, 0.4) });
+}
+
 /** Fiche d'un chien croisé : table et one sont DOG_BUILDS et ONE (dogLook.js). */
 export function crossDogSheet(look, table, one) {
   if (!look.mix.every((id) => table[id])) return null;
@@ -97,5 +103,6 @@ export function crossDogSheet(look, table, one) {
   const [a, b] = look.mix.map((id) => sheetFor(id, model, table, one));
   const S = mixSheets(a, b, look.genes, GROUPS);
   settleCurls(S, a, b, look.genes?.fur ?? 0.5);
+  settleSilk(S);
   return S;
 }

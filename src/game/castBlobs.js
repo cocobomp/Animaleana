@@ -23,10 +23,11 @@ const silhouette = (sh) => {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vBlob;')
     .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );', `
-  float side = abs(vBlob.x - 0.5) * 2.0;
+  // (épaules puis tête : la silhouette s'affine au bout, ce n'est pas une planche)
+  float side = abs(vBlob.x - 0.5) * 2.0 / mix(1.0, 0.55, smoothstep(0.55, 1.0, vBlob.y));
   // (nette aux pieds, de plus en plus floue vers la tête)
-  float soft = mix(0.35, 0.8, vBlob.y);
-  float shape = (1.0 - smoothstep(1.0 - soft, 1.0, side)) * smoothstep(0.0, 0.08, vBlob.y) * (1.0 - smoothstep(0.55, 1.0, vBlob.y));
+  float soft = mix(0.45, 0.95, vBlob.y);
+  float shape = (1.0 - smoothstep(1.0 - soft, 1.0, side)) * smoothstep(0.0, 0.08, vBlob.y) * (1.0 - smoothstep(0.3, 1.0, vBlob.y));
   float open = 1.0;
   #if NUM_DIR_LIGHT_SHADOWS > 0
     float shade = directionalLightShadows[ 0 ].shadowIntensity;
@@ -48,7 +49,7 @@ export function castShape(body, sun) {
 export class CastBlobs {
   constructor(scene, world) {
     this.world = world;
-    const material = new THREE.ShadowMaterial({ color: 0x10264a, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const material = new THREE.ShadowMaterial({ color: 0x1c2738, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     material.onBeforeCompile = silhouette;
     // (pied de la silhouette à l'origine, tête vers +z)
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).scale(1, 1, -1).translate(0, 0, 0.5), material, MAX);
@@ -67,7 +68,7 @@ export class CastBlobs {
     scene.add(this.mesh);
   }
 
-  /** Tout ce qui projette une silhouette : animaux dehors, joueur à pied, aides. */
+  /** Tout ce qui projette une silhouette : animaux dehors, joueur à pied, aides, visiteurs (userData.visitor). */
   bodies(game) {
     const out = [];
     const person = (o) => out.push({ position: o.position, heading: o.heading ?? 0, ...PERSON });
@@ -78,6 +79,7 @@ export class CastBlobs {
     }
     if (!game.player.mount && game.player.root?.visible !== false) person(game.player);
     for (const h of game.helpers.values()) if (h.root.visible) person(h);
+    for (const o of game.scene.children) if (o.userData.visitor && o.visible) person({ position: o.position, heading: o.rotation.y });
     return out;
   }
 

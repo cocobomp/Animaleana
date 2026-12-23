@@ -174,23 +174,23 @@ const CLOUD_COVER = { clear: 0.36, cloudy: 0.56, rain: 0.88, storm: 0.95, snow: 
 const OVERCAST = { clear: 0, cloudy: 0.24, rain: 0.8, storm: 0.95, snow: 0.62, fog: 0.7 };
 // Gris du ciel couvert : le ciel vu (par unité de ciel couvert), la lumière du ciel (toujours un peu : un ciel bleu
 // éclaire l'herbe en bleu-vert, et en plus par temps couvert).
-// (jamais tout à fait gris : un soupçon de bleu garde la neige blanche, pas beige)
-const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, snowKeepsBlue: 0.7 };
+// (jamais tout à fait gris : un soupçon de bleu garde la neige blanche, pas beige ; davantage, ses ombres viraient au violet)
+const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, snowKeepsBlue: 0.3 };
 // Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
 const SKY_LIGHT = 0.74;
 // Le sol enneigé renvoie la lumière : ciel plus clair partout (par unité de neige).
-const SNOW_BOUNCE = 0.26;
+const SNOW_BOUNCE = 0.34;
 // Heure dorée : tout le ciel luit, les ombres restent lisibles et chaudes (part de lumière du ciel en plus).
 const GOLDEN_GLOW = 0.3;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
-// contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
+// contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, presque plus de doré : elle virait au rose.
 const WINTER_SUN = { gold: 0.45, boost: 0.25 };
 // Force du soleil (avec l'éclairage par le ciel, et sans).
 const SUN_POWER = { env: 4.1, plain: 3.1 };
 
 // Heure dorée : hauteurs du soleil (°) où elle est pleine et où elle s'efface ; le ciel éclaire alors moins les ombres,
 // qui se creusent et bleuissent à côté du soleil chaud.
-const GOLDEN = { full: 6, none: 36, skyNone: 19, dimSky: 0.1, boost: 0.3 };
+const GOLDEN = { full: 6, none: 36, skyNone: 19, dimSky: 0.1, boost: 0.06 };
 // Soleil sur l'horizon : le ciel encore clair éclaire la ferme (part de lumière du ciel en plus).
 const TWILIGHT_SKY = 0.8;
 // Brume couchée au pied des lointains : pleine au lever du soleil, partie MORNING_MIST_H heures après ; un peu le soir.
@@ -214,6 +214,16 @@ export function shadowStrength(overcast, low) {
 
 // Demi-largeur de la zone d'ombre autour du joueur (mètres) : plus elle est petite, plus les ombres sont fines.
 const SHADOW_HALF = 30;
+// Soleil bas : vue du soleil, la zone n'est plus qu'une bande (le sol écrasé, plus la hauteur des toits et des arbres,
+// SHADOW_RISE m). La carte s'y resserre, par paliers de SHADOW_STEP m : sinon les bords des ombres longues ont des dents.
+const SHADOW_RISE = 9;
+const SHADOW_STEP = 3;
+
+/** Demi-hauteur (m) de la zone d'ombre vue du soleil, selon sa hauteur (y de sa direction). */
+export function shadowBand(sunY) {
+  const need = SHADOW_HALF * Math.max(0, sunY) + SHADOW_RISE;
+  return Math.min(SHADOW_HALF, Math.ceil(need / SHADOW_STEP) * SHADOW_STEP);
+}
 
 /**
  * Un PMREMGenerator qui recalcule l'éclairage du ciel dans la cible de la fois précédente (pmrem.reuse) quand elle a
@@ -784,15 +794,23 @@ void main() {
 
   /** La neige se pose sur les toits, les murets et les barrières (matières marquées userData.snow), selon gfx.snowTop. */
   dressForSeason(root) {
-    if (!this.snowable) return;
+    const thick = [];
     root.traverse((o) => {
-      if (!o.isMesh) return;
+      if (o.isMesh && o.material.userData?.snowEdge) thick.push(o);
+      if (!o.isMesh || !this.snowable) return;
       for (const m of [].concat(o.material)) {
         if (m.userData?.snow === undefined || m.userData.snowed) continue;
         m.userData.snowed = true;
-        snowCap(m, { threshold: m.userData.snow });
+        snowCap(m, { threshold: m.userData.snow, roof: m.userData.roofSpan });
       }
     });
+    // (bourrelets de neige, snowEdges.js : seulement où il peut neiger, sans ombre à eux)
+    for (const o of thick) {
+      o.castShadow = false;
+      if (this.snowable && this.season === 'winter') continue;
+      o.removeFromParent();
+      o.geometry.dispose();
+    }
   }
 
   /**
@@ -1085,21 +1103,21 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const env = !!this.pmrem;
     const sunCol = sunlightColor(scratch.sun, elev, hour);
     const winterSun = this.season === 'winter' && !this.snowy ? clear * day : 0;
-    sunCol.lerp(PAL.sunWinter, WINTER_SUN.gold * winterSun * (1 - 0.4 * gfx.snow.value));
+    sunCol.lerp(PAL.sunWinter, WINTER_SUN.gold * winterSun * (1 - 0.85 * gfx.snow.value));
     this.sun.color.copy(sunCol);
-    // (soleil bas : encore fort, la lumière dorée du soir porte loin)
-    this.sun.intensity = (env ? SUN_POWER.env : SUN_POWER.plain) * day * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun) * (1 - DULL.sun * dull);
+    // (soleil bas : à peine plus fort ; il frappe les façades de face et les brûlait. Neige : elle renvoie déjà beaucoup)
+    this.sun.intensity = (env ? SUN_POWER.env : SUN_POWER.plain) * day * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun * (1 - 0.7 * gfx.snow.value)) * (1 - DULL.sun * dull);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
     this.hemi.color.copy(nightSkyCol).lerp(skyCol, day);
     const groundCol = scratch.ground.setHex(this.place ? GROUND[this.place.biome][this.season] : 0x6f9a44);
-    this.hemi.groundColor.copy(groundCol).multiplyScalar(0.25 + 0.35 * day);
+    this.hemi.groundColor.copy(groundCol).multiplyScalar(0.25 + 0.6 * day); // (la cour au soleil éclaire les murs à l'ombre)
     this.hemi.intensity = env
-      ? 0.1 + 0.22 * day * (1 - overcast * 0.3) + 0.32 * night
+      ? 0.1 + 0.42 * day * (1 - overcast * 0.3) + 0.32 * night
       : 0.3 + 0.9 * day * (1 - overcast * 0.3) + 0.5 * night;
     u.skyGrey.value = overcast * SKY_GREY.seen;
-    // (sur la neige, la lumière du ciel garde son bleu : une neige blanche aux ombres bleutées, pas beige)
+    // (sur la neige, la lumière du ciel garde un peu de son bleu : des ombres gris-bleu, pas beiges)
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
@@ -1198,10 +1216,18 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const sun = this.sun;
     const basis = this._shadowBasis.lookAt(lightDir, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0));
     const inv = this._shadowInv.copy(basis).transpose();
-    const texel = (SHADOW_HALF * 2) / sun.shadow.mapSize.x;
+    const { camera, mapSize } = sun.shadow;
+    const band = shadowBand(lightDir.y);
+    if (camera.top !== band) {
+      camera.top = band;
+      camera.bottom = -band;
+      camera.updateProjectionMatrix();
+    }
+    const texel = (SHADOW_HALF * 2) / mapSize.x;
+    const texelUp = (band * 2) / mapSize.y;
     const f = this._tmpV.copy(focus).applyMatrix4(inv);
     f.x = Math.round(f.x / texel) * texel;
-    f.y = Math.round(f.y / texel) * texel;
+    f.y = Math.round(f.y / texelUp) * texelUp;
     f.applyMatrix4(basis);
     sun.target.position.copy(f);
     sun.position.copy(f).addScaledVector(lightDir, 100);
@@ -1236,7 +1262,10 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
   /** Refait la bergerie, le paddock, le clapier et la niche après un déplacement ou un agrandissement. */
   rebuildCores() {
     rebuildCores(this);
-    if (this.coreGroup) this.dressForSeason(this.coreGroup);
+    if (this.coreGroup) {
+      groundFacades(this.coreGroup);
+      this.dressForSeason(this.coreGroup);
+    }
     this.carpet?.refresh();
   }
 

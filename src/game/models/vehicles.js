@@ -851,8 +851,28 @@ export function horseTrailer(rows = 1, color = 0xf4f1ea, accent = 0x2f6b4f) {
 
 // ---------------------------------------------------------------- voiture break
 
-/** Voiture break : hayon, banquette, caisses dans le coffre, coffre de toit. */
-export function car(color = 0x2b527c, accent = 0x1d1d1f) {
+/** Coffre de toit (s'ouvre sur le côté gauche) : le matériel du voyage. Rend son couvercle. */
+function roofCase(g, P) {
+  const roofBox = new THREE.Group();
+  roofBox.position.set(0, 1.56, -0.9);
+  // Un bac creux (fond et bords) : quand le couvercle est ouvert, on voit le matériel rangé dedans.
+  roofBox.add(mesh(rbox(0.86, 0.05, 1.7, 0.02), P.black, 0, 0.025, 0, true));
+  for (const x of [-1, 1]) roofBox.add(mesh(rbox(0.04, 0.2, 1.66, 0.015), P.black, x * 0.41, 0.1, 0, true));
+  for (const z of [-1, 1]) roofBox.add(mesh(rbox(0.82, 0.2, 0.04, 0.015), P.black, 0, 0.1, z * 0.83, true));
+  roofBox.add(mesh(box(0.78, 0.01, 1.58), P.carpet, 0, 0.052, 0));
+  const lid = pivot(-0.43, 0.2, 0);
+  lid.add(mesh(rbox(0.88, 0.14, 1.72, 0.09), P.black, 0.44, 0.04, 0, true));
+  lid.add(mesh(box(0.5, 0.01, 1.2), P.plastic, 0.44, 0.115, 0));
+  roofBox.add(lid);
+  g.add(roofBox);
+  return lid;
+}
+
+/**
+ * Voiture break : hayon, banquette, caisses dans le coffre, coffre de toit. isPlain : la voiture de tous les jours (sans
+ * coffre de toit, la banquette rabattue pour ses animaux : src/game/town/TownCar.js).
+ */
+export function car(color = 0x2b527c, accent = 0x1d1d1f, { isPlain = false } = {}) {
   const P = palette(color, accent);
   const g = new THREE.Group();
   const W = 1.84;
@@ -926,26 +946,15 @@ export function car(color = 0x2b527c, accent = 0x1d1d1f) {
   tp.rotation.y = Math.PI;
   tailgate.add(tp);
   g.add(tailgate);
-  // Coffre de toit (s'ouvre sur le côté gauche) : le matériel du voyage.
-  const roofBox = new THREE.Group();
-  roofBox.position.set(0, 1.56, -0.9);
-  // Un bac creux (fond et bords) : quand le couvercle est ouvert, on voit le matériel rangé dedans.
-  roofBox.add(mesh(rbox(0.86, 0.05, 1.7, 0.02), P.black, 0, 0.025, 0, true));
-  for (const x of [-1, 1]) roofBox.add(mesh(rbox(0.04, 0.2, 1.66, 0.015), P.black, x * 0.41, 0.1, 0, true));
-  for (const z of [-1, 1]) roofBox.add(mesh(rbox(0.82, 0.2, 0.04, 0.015), P.black, 0, 0.1, z * 0.83, true));
-  roofBox.add(mesh(box(0.78, 0.01, 1.58), P.carpet, 0, 0.052, 0));
-  const lid = pivot(-0.43, 0.2, 0);
-  lid.add(mesh(rbox(0.88, 0.14, 1.72, 0.09), P.black, 0.44, 0.04, 0, true));
-  lid.add(mesh(box(0.5, 0.01, 1.2), P.plastic, 0.44, 0.115, 0));
-  roofBox.add(lid);
-  g.add(roofBox);
+  const lid = isPlain ? null : roofCase(g, P);
   // Intérieur.
   const inside = cabin(P, {
     W, driverX: 0.42, floorY: 0.42, floorZ: -0.3, floorLen: 3.4, dashZ: 0.82, dashY: 0.98, dashDeep: 0.16, seatY: 0.56, seatZ: -0.15,
-    rear: -1.05, roofY: 1.43, roofFrontZ: 0.25,
+    rear: isPlain ? undefined : -1.05, roofY: 1.43, roofFrontZ: 0.25,
   });
   g.add(inside.group);
-  g.add(mesh(box(W - 0.24, 0.04, 0.95), P.carpet, 0, 0.62, -1.62)); // plancher du coffre
+  const boot = isPlain ? { len: 1.52, z: -1.34 } : { len: 0.95, z: -1.62 };
+  g.add(mesh(box(W - 0.24, 0.04, boot.len), P.carpet, 0, 0.62, boot.z)); // plancher du coffre
   shapeBody(g, carCurve({ half: W / 2, belt: 1.0, roof: 1.505, front: 2.33, rear: -2.2, lean: 0.14 }), (m) => m === P.paint || m === P.glass || m === P.accent);
   mergeStatic(g);
   g.add(underShadow(W, L));

@@ -6,10 +6,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { mat } from '../models/interiorKit.js';
 import { facadeMaterial } from '../models/facade.js';
-import { PARKING_LOT, PAVED } from './townPlaces.js';
+import { PARKING_LOT, PAVED, ROAD_IN } from './townPlaces.js';
 
 const LIFT = 0.004; // (m)
 const GROUND_ORDER = 1; // (dessiné après ce qui le cache, comme le terrain)
+const COBBLE = 0x857e73;
+const GRAVEL = 0x7f7c76;
 
 /** Un rectangle du sol. */
 function slab({ x0, x1, z0, z1 }) {
@@ -27,6 +29,6 @@ function lay(g, geos, material) {
 }
 
 export function townGround(world, g) {
-  lay(g, PAVED.map(slab), facadeMaterial('cobble', 0x9a948a, { roughness: 0.92 }) ?? mat(0x9a948a, 0.95));
-  lay(g, [slab(PARKING_LOT)], facadeMaterial('plaster', 0x8d8a84, { roughness: 0.96, scale: 2.2 }) ?? mat(0x8d8a84, 0.97));
+  lay(g, PAVED.map(slab), facadeMaterial('cobble', COBBLE, { roughness: 0.92 }) ?? mat(COBBLE, 0.95));
+  lay(g, [PARKING_LOT, ROAD_IN].map(slab), facadeMaterial('plaster', GRAVEL, { roughness: 0.96, scale: 2.2 }) ?? mat(GRAVEL, 0.97));
 }

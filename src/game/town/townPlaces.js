@@ -27,13 +27,47 @@ export const TOWN_VIEWS = {
 };
 export const TOWN_LIGHTS = { petmarket: { at: [0, 0], y: 2.7, day: 3.2 } };
 
-/** Les pavés, en rectangles { x0, x1, z0, z1 } : la place, la rue, et le parking (gravier) avant elle. */
+/** Les pavés, en rectangles { x0, x1, z0, z1 } : la place, le tour de l'animalerie, la rue ; et le parking avant eux. */
 export const PAVED = [
   { x0: -8, x1: 17, z0: 3, z1: 27 },
+  { x0: 1.5, x1: 17, z0: -8.6, z1: 3 },
   { x0: -8, x1: 1.5, z0: -47, z1: 3 },
 ];
 export const PARKING_LOT = { x0: -10, x1: 17, z0: 27, z1: 42 };
+/** La route par où l'on arrive au parking. */
+export const ROAD_IN = { x0: -2.6, x1: 3, z0: 42, z1: 84 };
+/** Les voitures des autres. */
+export const PARKED = [
+  { x: 12.4, z: 33.7, heading: Math.PI, color: 0xb23b34 },
+  { x: -5.5, z: 33.4, heading: Math.PI, color: 0xe9e7e1 },
+  { x: -8.1, z: 33.8, heading: 0, color: 0x3d5b86 },
+];
+
+// Ce qui meuble la place et la rue (townStreet.js) : les lieux où l'on s'arrête et où l'on s'assoit sont ici aussi pour
+// les passants (townFolk.js).
+export const FOUNTAIN_AT = { x: 2.6, z: 16.5 };
+export const GATE_AT = { x: -3.2, z: -50.5 };
+export const STALLS = [
+  { kind: 'flowers', x: -5.6, z: 21.4, rot: Math.PI / 2 },
+  { kind: 'cheese', x: -5.6, z: 17.4, rot: Math.PI / 2 },
+  { kind: 'bread', x: -5.6, z: 13.4, rot: Math.PI / 2 },
+];
+/** Les arbres de la place, chacun dans son banc rond. */
+export const BENCH_TREES = [{ x: 10.2, z: 21.6 }, { x: 11.4, z: 10.6 }, { x: -3.2, z: 5.4 }];
+export const LAMPS = [{ x: -2.6, z: 25.6 }, { x: 7, z: 25.6 }, { x: 14.6, z: 15.6 }, { x: -7.2, z: 2.4 }, { x: 0.9, z: -9.6 }, { x: -7.2, z: -15.4 }, { x: 0.9, z: -22.6 }, { x: -7.2, z: -30 }, { x: 0.9, z: -38.4 }];
+export const STREET_BENCHES = [{ x: 0.8, z: -17.6, rot: -Math.PI / 2 }, { x: -7.3, z: -25.4, rot: Math.PI / 2 }, { x: 6.6, z: 22.8, rot: Math.PI }];
+/** Les tables du café, sur la place. */
+export const CAFE = [{ x: 14.4, z: 24.4 }, { x: 14.6, z: 21.4 }, { x: 14.3, z: 18.6 }];
+
+/** Les bords de la ville (murets et haies du parking, fond de la place) : on n'en sort pas à pied. */
+export const EDGES = [
+  { x: 3.5, z: 42.4, hw: 14.5, hd: 0.4 },
+  { x: -10.4, z: 34.7, hw: 0.4, hd: 8 },
+  { x: 17.4, z: 34.7, hw: 0.4, hd: 8 },
+  { x: -9.2, z: 27, hw: 1.6, hd: 0.4 },
+  { x: 16.4, z: 2.6, hw: 1.6, hd: 0.4 },
+];
 
 const within = (r, x, z, m) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
 /** Le sol est-il pavé (ou en gravier) ici ? m : marge autour (m). */
-export const onPaving = (x, z, m = 0) => PAVED.some((r) => within(r, x, z, m)) || within(PARKING_LOT, x, z, m);
+export const onPaving = (x, z, m = 0) => [...PAVED, PARKING_LOT, ROAD_IN].some((r) => within(r, x, z, m));

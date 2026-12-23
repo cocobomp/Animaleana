@@ -22,7 +22,7 @@ const BRAKE = 4.2; // (m/s²)
 const CLEARING = 14; // (m) : ni haie ni clôture autour de l'événement
 const LANE_X = -1.9;
 // Dehors : derrière à gauche, au-dessus du toit ; [x, y, z] autour de la voiture.
-const OUTSIDE = { tall: { pos: [2.3, 2.5, -5.5], look: [-0.45, 0.95, 4.5], fov: 66 }, wide: { pos: [2.6, 2.1, -5.4], look: [0.4, 0.95, 4], fov: 50 } };
+const OUTSIDE = { tall: { pos: [2.1, 2.55, -6.2], look: [-0.05, 0.9, 4.5], fov: 67 }, wide: { pos: [2.6, 2.1, -5.4], look: [0.4, 0.95, 4], fov: 50 } };
 const GLIDE = 1.6; // (par seconde) : la caméra va doucement
 const ARRIVE_AT = 0.985; // (part du chemin)
 const BARK_NEAR = 26; // (m)

@@ -224,7 +224,7 @@ export class Structures {
       size: s && (s.w !== undefined || s.d !== undefined) ? sizeOf(s) : undefined, // enclos agrandi qu'on déplace
       core: this.layout,
       structures: this.here(),
-      colliders: w.colliders.filter((c) => !c.structure),
+      colliders: w.colliders.filter((c) => !c.structure && !c.vehicle), // (la voiture se gare ailleurs : src/game/town/FarmCar.js)
       blocked: [
         ...w.interactables.filter((d) => d.kind !== 'spot' && !(ignore && d.structure === ignore)).map((d) => ({ x: d.x, z: d.z, hw: 1.6, hd: 1.6, core: d.core, kind: d.kind })),
         // La sellerie et les bâtiments des animaux où l'on entre (src/game/Interiors.js) : on ne construit pas dedans,

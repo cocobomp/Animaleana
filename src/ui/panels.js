@@ -27,6 +27,7 @@ import { qualitySettings } from './qualitySettings.js'; // qualité graphique
 import { facilitiesTab } from './facilitiesPanel.js'; // onglet « Bâtiments »
 import { homeSection } from './construction.js'; // rubrique « Maison » (constructions)
 import { groomingSection } from './groomer.js'; // métier Toiletteur : coupe et accessoires
+import { townHomeCard, townTravelCard } from './town.js'; // 🚗 en ville avec ses chiens et ses chats
 import { travelAdvice } from './trip.js'; // voyages réalistes
 import { questsTab } from './quests.js'; // onglet Quêtes : histoire de la ferme, mes quêtes, autres quêtes, terminées
 import { animalActivitySection } from './activities.js';
@@ -556,6 +557,7 @@ export function openTravel(ui) {
   const state = { dest: null, mode: null, bring: new Set(g.animalsHere().filter((a) => !a.client).map((a) => a.id)) };
   const render = () => {
     const p = g.profile;
+    if (g.town?.active) return [townHomeCard(ui)]; // (🚗 en ville : on rentre d'abord)
     const from = PLACES[p.place];
     const places = PLACE_IDS.map((id) => {
       const pl = PLACES[id];
@@ -569,7 +571,7 @@ export function openTravel(ui) {
       h('span', { class: 'card-main' }, h('b', {}, `${id === p.home ? '🏠 ' : ''}${L(pl.name)}`), h('small', {}, L(pl.region))),
       h('span', { class: 'card-side' }, current ? h('small', {}, t('currentPlace')) : h('small', {}, t('km', { n: distanceKm(from, pl) }))));
     });
-    const out = [h('div', { class: 'cards' }, places)];
+    const out = [g.isHome ? townTravelCard(ui) : null, h('div', { class: 'cards' }, places)]; // (🚗 la ville, tout près, d'abord)
     if (!state.dest) return out;
 
     const here = g.animalsHere().filter((a) => !a.client); // (les animaux confiés restent à la maison)

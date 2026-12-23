@@ -41,11 +41,14 @@ function townMaterials() {
   };
 }
 
+/** Des matières simples, sans photo : ce qu'on croise sur la route (tracteur, train, canards). */
+export const plainMaterials = () => ({ paint: plain(0.7), gloss: plain(0.32, { metalness: 0.15 }), iron: plain(0.45, { metalness: 0.6 }) });
+
 /** Un lot de pièces peintes : put(matière, forme, couleur, place, rotation, échelle). */
 export class TownBatch extends MeshBatch {
-  constructor() {
+  constructor(materials = townMaterials()) {
     super();
-    this.M = townMaterials();
+    this.M = materials;
     this.tint = new THREE.Color();
   }
 

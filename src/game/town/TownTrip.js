@@ -1,0 +1,215 @@
+// 🚗 Aller en ville et en revenir (game.townTrip) : l'embarquement dans la cour, la route, l'arrivée au parking ; puis le
+// retour, tout court. Entre deux scènes, un voile se ferme et se rouvre.
+
+import { planRoad, ROAD_MINUTES } from '../../sim/town.js';
+import { showBoarding, showRoad } from '../../ui/townRide.js';
+import { h } from '../../ui/dom.js';
+import { Boarding } from './Boarding.js';
+import { PetScript } from './petScript.js';
+import { TownCar } from './TownCar.js';
+import { TownRoad } from './TownRoad.js';
+import { doorThunk } from './townSounds.js';
+
+const VEIL_S = 0.34; // (s) : le voile se ferme
+const FALLBACK = { x: 7.5, z: -13, heading: Math.PI }; // (aucune place dans la cour : la voiture passe la prendre)
+
+export class TownTrip {
+  constructor(game) {
+    this.game = game;
+    this.phase = null; // 'board', 'road', 'home'
+    this.veil = null;
+    this.next = null;
+  }
+
+  get active() {
+    return !!this.phase;
+  }
+
+  /** On y va, avec ces animaux (ids). */
+  start(ids) {
+    const g = this.game;
+    if (this.active || !g.isHome) return false;
+    const plan = planRoad(g.profile, ids);
+    this.ids = plan.pets;
+    this.event = plan.event;
+    this.phase = 'board';
+    this.fromHome = g.profile.place;
+    if (g.player.mount) g.dismount();
+    g.ui.closePanel();
+    this.curtain(() => this.board());
+    return true;
+  }
+
+  /** Le voile se ferme, then() change la scène, il se rouvre. */
+  curtain(then) {
+    this.takeScreen(true);
+    this.veil ??= document.body.appendChild(h('div', { class: 'tw-veil', 'aria-hidden': 'true' }));
+    this.veil.getBoundingClientRect(); // (le navigateur note le départ de la transition)
+    this.veil.classList.add('is-shut');
+    this.next = then;
+    this.wait = VEIL_S;
+  }
+
+  tick(dt) {
+    if (!this.next) return;
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    const { next } = this;
+    this.next = null;
+    next();
+    this.veil?.classList.remove('is-shut');
+  }
+
+  /** L'écran est à la scène : ni boutons ni joystick de la ferme. */
+  takeScreen(on) {
+    document.body.classList.toggle('town-ride', on);
+    this.game.ui.tripBlocking = on;
+  }
+
+  pets() {
+    return this.ids.map((id) => this.game.entities.get(id)).filter(Boolean);
+  }
+
+  // ---------------------------------------------------------------- l'embarquement
+
+  board() {
+    const g = this.game;
+    this.pets().filter((e) => e.inside).forEach((e) => e.leaveHouse());
+    g.farmCar.hide(true);
+    this.car = new TownCar(g, g.farmCar.spot ?? FALLBACK);
+    this.boarding = new Boarding(g, this.car, this.pets());
+    this.panel = showBoarding(() => this.leaveYard());
+  }
+
+  leaveYard() {
+    if (this.next) return;
+    this.curtain(() => this.startRoad());
+  }
+
+  // ---------------------------------------------------------------- la route
+
+  startRoad() {
+    const g = this.game;
+    this.panel?.remove();
+    this.boarding = null;
+    this.car.release();
+    this.car.seatAll(this.pets());
+    this.phase = 'road';
+    this.road = new TownRoad(g, this.car, { from: g.profile.place, to: 'ville', kind: this.event });
+    this.panel = showRoad(this.road, () => this.arrive());
+  }
+
+  /** On y est (ou « Arriver »). */
+  arrive() {
+    if (this.next) return;
+    this.curtain(() => this.reachTown());
+  }
+
+  reachTown() {
+    const g = this.game;
+    this.panel?.remove();
+    this.panel = null;
+    this.road.dispose();
+    this.road = null;
+    this.car.dispose();
+    this.car = null;
+    g.player.scripted = false;
+    g.farmCar.hide(false);
+    g.advanceTime(ROAD_MINUTES / 60);
+    g.town.arrive(this.ids);
+    this.end();
+  }
+
+  end() {
+    this.phase = null;
+    this.takeScreen(false);
+  }
+
+  // ---------------------------------------------------------------- le retour
+
+  goHome() {
+    const g = this.game;
+    if (this.active || !g.town.active) return;
+    this.phase = 'home';
+    [0, 180, 420].forEach((ms) => setTimeout(() => doorThunk(0.24), ms));
+    this.curtain(() => this.reachYard());
+  }
+
+  /** Dans la cour : tout le monde descend, content. */
+  reachYard() {
+    const g = this.game;
+    const ids = g.animalsHere().map((a) => a.id);
+    g.advanceTime(ROAD_MINUTES / 60);
+    g.town.leave();
+    doorThunk(0.26);
+    this.end();
+    this.greet(ids);
+  }
+
+  /** Ils sautent de la voiture et viennent autour d'elle. */
+  greet(ids) {
+    const g = this.game;
+    this.scripts = ids.map((id) => g.entities.get(id)).filter(Boolean).map((e, i) => {
+      const goal = { x: e.position.x, z: e.position.z };
+      const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? 1 : -1), -3) : goal;
+      e.scripted = true;
+      e.position.set(out.x, g.world.heightAt(out.x, out.z), out.z);
+      return new PetScript(e, (x, z) => g.world.heightAt(x, z))
+        .wait(0.25 + i * 0.3)
+        .walk(goal, e.data.species === 'dog' ? 3.4 : 2)
+        .run(() => {
+          e.scripted = false;
+          e.happyFor = 4;
+          e.emit('💕', 3);
+          e.speak('happy', 2);
+        });
+    });
+  }
+
+  /** On quitte la partie en route : tout est rangé (elle est encore à la ferme dans la partie enregistrée). */
+  reset() {
+    this.panel?.remove();
+    this.panel = null;
+    this.road?.dispose();
+    this.road = null;
+    this.car?.dispose();
+    this.car = null;
+    this.boarding = null;
+    this.scripts = null;
+    this.next = null;
+    this.veil?.classList.remove('is-shut');
+    if (this.active) this.end();
+    this.game.farmCar.hide(false);
+    if (this.game.player) this.game.player.scripted = false;
+    this.game.town.clear();
+    document.body.classList.remove('in-town');
+  }
+
+  // ---------------------------------------------------------------- chaque image
+
+  /** Vrai pendant la route : c'est elle que l'on dessine, la ferme attend. */
+  frame(dt) {
+    this.tick(dt);
+    if (!this.road) return false;
+    const { input, ui } = this.game;
+    this.road.drive(dt, input.poll(), this.panel?.pad ?? { x: 0, y: 0 });
+    if (this.road.isArrived) this.arrive();
+    if (this.road && !ui.vxCover) this.road.render();
+    return !!this.road;
+  }
+
+  /** L'embarquement et l'arrivée dans la cour, après les animaux. */
+  update(dt) {
+    this.boarding?.update(dt);
+    if (this.boarding?.isDone) this.leaveYard();
+    if (!this.scripts) return;
+    for (const s of this.scripts) s.update(dt);
+    if (this.scripts.every((s) => s.isDone)) this.scripts = null;
+  }
+
+  viewCamera(dt) {
+    if (!this.boarding) return false;
+    this.boarding.viewCamera(dt);
+    return true;
+  }
+}

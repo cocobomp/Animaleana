@@ -1,0 +1,102 @@
+// 💬 Un passant t'aborde de temps en temps, gentiment : une bulle, une réponse, et ton animal est tout content. Jamais deux
+// à la fois ; si tu t'éloignes, il continue son chemin. Règles : TALK et pickTalk (src/sim/town.js).
+
+import * as THREE from 'three';
+
+import { pickTalk, pleasePet, TALK } from '../../sim/town.js';
+import { sayBubble } from '../../ui/townTalk.js';
+
+const HEAD = { adult: 1.95, child: 1.62 }; // (m) : au-dessus de la tête
+const BYE_S = 2.4; // (s)
+const HAPPY_S = 5;
+
+export class TownTalk {
+  constructor(game, people) {
+    this.game = game;
+    this.people = people;
+    this.wait = TALK.first;
+    this.last = null;
+    this.hasShownWay = false; // (« l'animalerie, c'est là-bas » : une seule fois)
+    this.now = null; // { who, id, pet, left, bubble, isBye }
+    this.at = new THREE.Vector3();
+  }
+
+  update(dt) {
+    if (this.now) this.follow(dt);
+    else if ((this.wait -= dt) <= 0) this.seek();
+  }
+
+  /** Quelqu'un tout près, debout, et elle ne court pas : il lui parle. */
+  seek() {
+    const g = this.game;
+    if (g.ui.isBlocking() || g.ui.panel || g.interiors.inside) return;
+    const p = g.player.position;
+    const near = this.people.filter((w) => !w.seat && !w.isHeld && w.position.distanceTo(p) < TALK.near);
+    if (near.length) this.open(near.sort((a, b) => a.position.distanceTo(p) - b.position.distanceTo(p))[0]);
+  }
+
+  open(who) {
+    const g = this.game;
+    const { id, pet } = pickTalk({ pets: g.animalsHere(), last: this.last, isLost: g.town.isFirstVisit && !this.hasShownWay });
+    this.last = id;
+    this.hasShownWay = true;
+    who.isHeld = true;
+    who.wave(1.6);
+    this.now = { who, id, pet, left: TALK.shown, bubble: sayBubble({ id, pet, onAnswer: () => this.answer() }) };
+  }
+
+  /** Elle a répondu : son animal frétille, le passant dit au revoir. */
+  answer() {
+    const { pet, bubble, id } = this.now;
+    this.now.left = BYE_S;
+    bubble.bye(id, pet);
+    if (!pet) return;
+    pleasePet(pet);
+    const e = this.game.entities.get(pet.id);
+    if (!e) return;
+    e.happyFor = HAPPY_S;
+    e.emit('💕', 3);
+    e.speak('happy', 2);
+  }
+
+  follow(dt) {
+    const { who, bubble } = this.now;
+    const g = this.game;
+    this.now.left -= dt;
+    who.face(g.player.position, dt);
+    const isFar = who.position.distanceTo(g.player.position) > TALK.leave;
+    if (this.now.left <= 0 || isFar || g.interiors.inside) {
+      this.close();
+      return;
+    }
+    this.at.copy(who.position);
+    this.at.y += who.isAdult ? HEAD.adult : HEAD.child;
+    this.at.project(g.camera);
+    bubble.place(((this.at.x + 1) / 2) * window.innerWidth, ((1 - this.at.y) / 2) * window.innerHeight, this.at.z < 1 && !g.ui.isBlocking() && !g.ui.panel);
+  }
+
+  close() {
+    this.now.who.isHeld = false;
+    this.now.bubble.close();
+    this.now = null;
+    this.wait = TALK.every;
+  }
+
+  /** Touché du doigt : il répond tout de suite. */
+  onTap(raycaster) {
+    if (this.now) return false;
+    const who = this.people.find((w) => raycaster.intersectObject(w.root, true).length);
+    if (!who) return false;
+    if (who.seat) {
+      who.wave(2);
+      return true;
+    }
+    this.game.walkTo(who.position, TALK.beside, () => { if (!this.now) this.open(who); }, true);
+    return true;
+  }
+
+  dispose() {
+    this.now?.bubble.close();
+    this.now = null;
+  }
+}

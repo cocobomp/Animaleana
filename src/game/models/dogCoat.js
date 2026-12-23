@@ -1078,7 +1078,7 @@ if (cOn > 0.5) {
     float strand = hairN;
     // (de loin ou en petite définition — soins sur téléphone —, les poils se fondent : les mèches portent seules la matière)
     float far = smoothstep(0.08, 0.28, fwC * 95.0);
-    nc *= 1.0 + longK * ((0.62 + 0.3 * far) * (lock - 0.5) + 0.55 * strand + (0.24 + 0.4 * far) * sheet);
+    nc *= 1.0 + longK * ((0.62 + 0.3 * far) * (lock - 0.5) + 0.55 * strand + (0.24 + 0.12 * far) * sheet);
     cmpStrand = clamp((lock - 0.5) * 1.1 + strand * 0.8, -0.6, 0.6);
     // (face : poil court et serré, presque sans relief — il y faisait une peau d'orange)
     cmpStrandH = longK * mix(0.0016, 0.0003, vCmpPart.z) * (1.0 - smoothstep(0.08, 0.28, fwC * 95.0));
@@ -1539,6 +1539,6 @@ export function coatMaterial(src, shared, opts) {
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v23';
+  mat.customProgramCacheKey = () => 'dog-coat-v24';
   return mat;
 }

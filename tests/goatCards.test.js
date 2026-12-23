@@ -26,11 +26,11 @@ afterEach(() => Object.assign(gfx, before));
 /** Repères d'une chèvre adulte de taille 1 (m). */
 const LAND = { bellyY: 0.3, topY: 0.763, hipZ: -0.55, shZ: 0.134, noseZ: 0.663, kneeY: 0.2, hockY: 0.273, midZ: -0.21, eyeX: 0.055, eyeY: 0.691, eyeZ: 0.56, eyeR: 0.015, udderY: 0.36, udderZ: -0.46, udderHalf: 0.07, udderFront: -0.38, udderBack: -0.59, udderTop: 0.44 };
 const plan = (breed, options = {}) => goatCardPlan(goatBuild({ breed }, options));
-/** Le poil en un point de la peau, ou null ; keep : ce qu'il en reste pendant un soin sous le ventre. */
+/** Le poil en un point de la peau, ou null ; keep, held : ce qu'il en reste sous le ventre relevé, tenu court partout. */
 function hairAt(breed, position, region = {}, options = {}) {
   const hairTrim = [0, 0];
   const hair = goatHairAt(plan(breed, options), LAND)({ position, normal: [1, 0, 0], goatMask: [1, 0, 0, 0], goatPart: [0, 0, 0, 1], goatEar: [0], hairTrim, ...region });
-  return hair ? { ...hair, dir: hair.dir.clone().normalize(), keep: hairTrim[0] } : null;
+  return hair ? { ...hair, dir: hair.dir.clone().normalize(), keep: hairTrim[0], held: hairTrim[1] } : null;
 }
 const HEAD = { goatMask: [0, 1, 0, 0] };
 const FLANK = [0.16, 0.5, -0.1];
@@ -86,6 +86,15 @@ describe('poil de chaque race', () => {
     expect(hairAt('col_noir', [0.14, 0.6, -0.62]).keep).toBe(1);
     expect(hairAt('alpine', FLANK).keep).toBe(1);
   });
+
+  it('pied levé pour le parage : le poil qui pend est tenu court partout, le poil ras et la tête restent', () => {
+    for (const breed of ['poitevine', 'col_noir']) for (const position of [FLANK, THIGH, SPINE]) {
+      const { len, held } = hairAt(breed, position);
+      expect(len * held, breed).toBeLessThan(0.015);
+    }
+    expect(hairAt('alpine', FLANK).held).toBe(1);
+    expect(hairAt('col_noir', [0.03, 0.75, 0.53], HEAD).held).toBe(1);
+  });
 });
 
 describe('chèvre vue de près', () => {
@@ -134,12 +143,15 @@ describe('chèvre vue de près', () => {
     const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
     const sh = { uniforms: {}, vertexShader, fragmentShader };
     model.cards.material.onBeforeCompile(sh, {});
-    for (const part of ['vHairKeep = mix(1.0, hairTrim.x, hairLifted);']) expect(sh.vertexShader).toContain(part);
-    for (const part of ['vCardOwn.x > min(vHairKeep, hairEnd)', 'ruWrap += directLight.color']) expect(sh.fragmentShader).toContain(part);
+    expect(sh.vertexShader).toContain('mix(vec2(1.0), hairTrim, hairLifted)');
+    for (const part of ['vCardOwn.x > vHairKeep * hairEnd', 'ruWrap += directLight.color']) expect(sh.fragmentShader).toContain(part);
     const drop = liftLongHair(model);
-    expect(sh.uniforms.hairLifted.value).toBe(1);
+    expect(sh.uniforms.hairLifted.value.toArray()).toEqual([1, 0]);
+    model.cards.shorten(1);
+    expect(sh.uniforms.hairLifted.value.toArray()).toEqual([1, 1]);
+    model.cards.shorten(0);
     drop();
-    expect(sh.uniforms.hairLifted.value).toBe(0);
+    expect(sh.uniforms.hairLifted.value.toArray()).toEqual([0, 0]);
     // (le poil de loin reste caché : ce sont les mèches qui le remplacent)
     expect(model.hair.visible).toBe(false);
     model.dispose();

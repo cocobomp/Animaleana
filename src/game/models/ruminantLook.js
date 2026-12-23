@@ -9,7 +9,8 @@
 // - une lumière enveloppante (le poil et surtout la laine diffusent : le terminateur s'adoucit) ;
 // - un liseré de bord (Fresnel) teinté par la robe, éclairé par le ciel (gfx.skyRim) et plus fort en contre-jour ;
 // - une rugosité par région : mufle humide et brillant, cornes et onglons satinés, poil foncé lustré (ruWet, ruHorn,
-//   ruHoof, ruGloss, posés par l'espèce dans son color_fragment), pas de liseré sur la peau nue (ruBare).
+//   ruHoof, ruGloss, posés par l'espèce dans son color_fragment), pas de liseré sur la peau nue (ruBare) ni sur celle que
+//   couvrent des mèches (ruUnder, furCards.js).
 // Réglages par espèce : ruminantLookUniforms({ rim, wrap, ao }) ; la matière garde son shader quand on la clone.
 
 import * as THREE from 'three';
@@ -78,6 +79,7 @@ float ruWet = 0.0;
 float ruHorn = 0.0;
 float ruHoof = 0.0;
 float ruBare = 0.0;
+float ruUnder = 0.0;
 float ruGloss = 0.0;
 vec3 ruWrapAcc = vec3(0.0);
 vec3 ruBackAcc = vec3(0.0);`;
@@ -133,7 +135,7 @@ const FRAG_LIGHT = /* glsl */ `
   ruRimL = ruSky * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
 #endif
   ruRimL += ruBackAcc;
-  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * ruLook.x * mix(0.6, 1.0, ruOpen.y);
+  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * (1.0 - ruUnder) * ruLook.x * mix(0.6, 1.0, ruOpen.y);
 }`;
 
 // Après chaque lampe directe (directLight : couleur déjà atténuée par son ombre portée) : part enveloppante en plus du

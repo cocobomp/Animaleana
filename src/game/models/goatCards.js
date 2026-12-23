@@ -13,6 +13,10 @@ import { addCardLook } from './ruminantLook.js';
 const COUNT = 12500;
 /** Largeur d'une mèche : part de sa longueur (poil ras, poil long), bornes en m. */
 const WIDTH = { short: 0.5, long: 0.13, min: 0.006, max: 0.022 };
+/** Poil ras : deux touffes fines côte à côte sur une mèche, peu creusées et presque du même ton : couché, il est lisse. */
+const SLEEK = { cells: 2, deep: 0.25, tone: 0.4, bulge: 0.35 };
+/** Poil qui pend : une touffe par mèche, creusée d'après sa longueur (furLay.js). */
+const SHAGGY = { cells: 1, deep: undefined, tone: undefined, bulge: undefined };
 /** Attribut lu par le programme de sommets des mèches (hangTrim). */
 const KEEP = ['hairTrim'];
 /**
@@ -25,8 +29,8 @@ const HAIR = {
   poitevine: { side: 0.085, low: 0.13, spine: 0.07, neck: 0.075, rump: 0.16, brow: 0.05, leg: 0.03, beard: 0.075 },
   col_noir: { side: 0.17, low: 0.2, spine: 0.14, neck: 0.15, rump: 0.21, brow: 0.085, leg: 0.045, beard: 0.09 },
 };
-/** Poil ras (m) : face, oreilles, bas des pattes. */
-const SHORT = { face: 0.012, ear: 0.009, leg: 0.016 };
+/** Poil ras (m) : face, bas des pattes. */
+const SHORT = { face: 0.012, leg: 0.016 };
 /** Chevreau : duvet (part du poil de l'adulte, au moins et au plus, m) ; le jeune est à mi-chemin. */
 const KID = { share: 0.35, min: 0.018, max: 0.045 };
 /** Bouc : poil plus long à l'encolure et au toupet. */
@@ -37,12 +41,12 @@ const HANGS = [0.045, 0.075];
 const THICK = 0.15;
 /** Pas de poil à moins de tant de rayons du centre de l'œil, ni dans les derniers centimètres du nez. */
 const BARE = { eye: 2.0, nose: 0.02 };
-/** Mèches des oreilles, fines (m) : plus larges, elles débordaient du bord en pointillé. */
-const EAR = { width: 0.0042, dense: 0.6 };
 /** Poil court autour de la mamelle : rayon, et longueur au bord (m). */
 const UDDER = { near: 0.05, far: 0.16, len: 0.02 };
 /** Poil relevé le temps d'un soin sous le ventre (traite, parage) : il s'arrête au ventre, ou à cette longueur (m). */
 const TRIM = 0.03;
+/** Poil qui pend, tenu court partout pendant qu'on pare un onglon (m) : la caméra est au ras du flanc. */
+const HELD = 0.01;
 /** Pendant un soin, le poil s'arrête au-dessus de la mamelle à moins de tant de ses bords (m), au ventre ailleurs. */
 const CLEAR = 0.04;
 /** Le poil né derrière la mamelle (la queue) s'arrête plus haut encore : on le voit devant elle, de plus près. */
@@ -77,15 +81,10 @@ function bodyHair(hair, plan, land, { x, y, z, out }) {
   hair.len = Math.min(hair.len, mix(UDDER.len, 1, smooth(udder, UDDER.near, UDDER.far) ** 2));
 }
 
-/** Tête : poil ras du front vers le nez, toupet, oreilles, barbiche. false : nu (œil, nez). */
+/** Tête : poil ras du front vers le nez, toupet, barbiche. false : sans mèches (œil, nez ; oreilles, dont elles débordaient en pointillé). */
 function headHair(hair, plan, land, { x, y, z, out, ear }) {
   const eyeAway = Math.hypot(Math.abs(x) - land.eyeX, y - land.eyeY, z - land.eyeZ) / land.eyeR;
-  if (z > land.noseZ - BARE.nose || (ear < 0.3 && eyeAway < BARE.eye)) return false;
-  if (ear > 0.3) {
-    hair.dir.set(out, -0.3, -0.05);
-    hair.len = SHORT.ear;
-    return true;
-  }
+  if (z > land.noseZ - BARE.nose || eyeAway < BARE.eye || ear > 0.3) return false;
   const brow = smooth(y, land.eyeY + 0.035, land.eyeY + 0.075) * (1 - smooth(Math.abs(x), 0.035, 0.06));
   const nape = smooth(land.eyeZ - z + 0.3 * (land.eyeY - y), 0.08, 0.12);
   hair.len = Math.max(mix(SHORT.face, plan.brow, brow), mix(SHORT.face, plan.neck, nape));
@@ -104,11 +103,12 @@ function legHair(hair, plan, land, { y, z }) {
 /** Façon de tenir d'un poil selon sa longueur : ras, couché et serré ; long, il pend en mèches (down : sous le ventre). */
 function settle(hair, down) {
   const hangs = smooth(hair.len, ...HANGS);
+  const isSleek = hangs <= 0.5;
   const ratio = mix(WIDTH.short, WIDTH.long, hangs);
-  Object.assign(hair, {
+  Object.assign(hair, isSleek ? SLEEK : SHAGGY, {
     width: Math.min(WIDTH.max, Math.max(WIDTH.min, hair.len * ratio)),
     lift: mix(0.1, mix(0.42, 1.2, smooth(down, 0.3, 0.9)), hangs), droop: mix(0.05, 0.6, hangs), spread: mix(0.16, 0.28, hangs),
-    dense: hair.len < 0.016 ? 0.55 : 1, kind: hangs > 0.5 ? CARD_KIND.long : CARD_KIND.short,
+    dense: hair.len < 0.016 ? 0.55 : 1, kind: isSleek ? CARD_KIND.short : CARD_KIND.long,
   });
 }
 
@@ -136,8 +136,8 @@ export function goatHairAt(plan, land) {
     else bodyHair(hair, plan, land, p);
     settle(hair, -normal[1]);
     if (beard > 0.3) hair.dense = 2.5;
-    if (head > 0.5 && ear > 0.3) Object.assign(hair, EAR);
     hairTrim[0] = head > 0.5 ? 1 : Math.min(1, Math.max(TRIM, y - trimLine(land, p)) / hair.len);
+    hairTrim[1] = head > 0.5 || hair.kind === CARD_KIND.short ? 1 : HELD / hair.len;
     return hair;
   };
 }
@@ -170,9 +170,9 @@ const plain = (uniforms) => {
 // Chaque poil d'une mèche finit à sa longueur, net : trop fins, les derniers se rompaient en points isolés.
 const ENDS_F = /* glsl */ `
 float hairEnd = 0.76 + 0.2 * fract(sin(floor(vCardUv.x * ${CARD_VARIANTS * 20}.0) * 12.9898 + vCardOwn.z * 78.233) * 43758.5453);
-if (vCardOwn.x > min(vHairKeep, hairEnd)) discard;`;
+if (vCardOwn.x > vHairKeep * hairEnd) discard;`;
 
-/** Le modelé des ruminants, et le poil qu'on relève sous le ventre pendant un soin ; lifted : { value } (0 ou 1). */
+/** Le modelé des ruminants, et le poil qu'on relève pendant un soin ; lifted : { value } (0 à 1 : au ventre, partout). */
 function hangTrim(material, lifted) {
   const worn = material.onBeforeCompile;
   const key = material.customProgramCacheKey;
@@ -180,20 +180,20 @@ function hangTrim(material, lifted) {
     worn(sh, renderer);
     sh.uniforms.hairLifted = lifted;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 hairTrim;\nuniform float hairLifted;\nvarying float vHairKeep;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHairKeep = mix(1.0, hairTrim.x, hairLifted);');
+      .replace('#include <common>', '#include <common>\nattribute vec2 hairTrim;\nuniform vec2 hairLifted;\nvarying float vHairKeep;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec2 keep = mix(vec2(1.0), hairTrim, hairLifted);\nvHairKeep = min(keep.x, keep.y);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vHairKeep;')
       .replace('vec4 hair = texture2D(cardAtlas, vCardUv);', `${ENDS_F}\nvec4 hair = texture2D(cardAtlas, vCardUv);`);
     addCardLook(sh, { wrap: WRAP });
   };
-  material.customProgramCacheKey = () => `${key()}|goat-v2`;
+  material.customProgramCacheKey = () => `${key()}|goat-v3`;
 }
 
 /**
  * Mèches d'une chèvre, ou null (appareil trop lent). shape : son gabarit, qui les garde ; le reste : voir FurCards.
- * lift(on) : relève le poil qui pend sous le ventre (traite, parage : src/game/care/locks.js) ; thick : son épaisseur sur
- * la peau (m).
+ * lift(on) : relève le poil qui pend sous le ventre (traite, parage : src/game/care/locks.js) ; shorten(k) : le tient
+ * court partout, de 0 à 1 (parage : hoofTrim3d.js) ; thick : son épaisseur sur la peau (m).
  */
 export function makeGoatCards({ B, shape: S, ...rest }) {
   if (!hasFurCards()) return null;
@@ -202,10 +202,13 @@ export function makeGoatCards({ B, shape: S, ...rest }) {
   const at = goatHairAt(plan, hairLand(S));
   const shape = cardShape(S.cards, [B.breed, B.stage, B.buck].join('|'), { geo: hairSkin(S), count: COUNT, seed: 31, keep: KEEP, at });
   if (!shape) return null;
-  const cards = new FurCards({ shape, plain, look: [1, 0.68, 0.3, 0.7], ...rest });
-  const lifted = { value: 0 };
+  // (poil ras : des racines effilochées, un relief léger)
+  const isSleek = plan.side < HANGS[0];
+  const cards = new FurCards({ shape, plain, look: isSleek ? [0.7, 0.85, 0.3, 0.35] : [1, 0.68, 0.3, 0.7], fray: isSleek ? 1 : 0, ...rest });
+  const lifted = { value: new THREE.Vector2() };
   hangTrim(cards.material, lifted);
   cards.thick = plan.side * THICK;
-  cards.lift = (on) => { lifted.value = on ? 1 : 0; };
+  cards.lift = (on) => { lifted.value.x = on ? 1 : 0; };
+  cards.shorten = (k) => { lifted.value.y = k; };
   return cards;
 }

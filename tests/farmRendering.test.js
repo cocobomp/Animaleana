@@ -91,7 +91,7 @@ describe('ombres fixes du téléphone', () => {
     renderer.shadowMap.render([], scene, null);
     expect(drawn).toEqual([['decor']]);
     expect(horse.visible).toBe(true);
-    expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('hsTotal');
+    expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('hsCorners');
   });
 });
 

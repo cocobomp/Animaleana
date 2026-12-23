@@ -218,6 +218,7 @@ export function shadowStrength(overcast, low) {
 const SHADOW_HALF = 30;
 // Soleil bas : vue du soleil, la zone n'est plus qu'une bande (le sol écrasé, plus la hauteur des toits et des arbres,
 // SHADOW_RISE m). La carte s'y resserre, par paliers de SHADOW_STEP m : sinon les bords des ombres longues ont des dents.
+const ORIGIN = new THREE.Vector3();
 const SHADOW_RISE = 9;
 const SHADOW_STEP = 3;
 
@@ -1217,10 +1218,14 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
    */
   placeShadowLight(focus, lightDir) {
     const sun = this.sun;
-    const basis = this._shadowBasis.lookAt(lightDir, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0));
-    const inv = this._shadowInv.copy(basis).transpose();
     const { camera, mapSize } = sun.shadow;
     const band = shadowBand(lightDir.y);
+    // (soleil haut : la carte s'aligne sur les bâtiments, tous posés d'équerre ; l'ombre des toits sur les murs n'a plus
+    // de marches. Soleil bas : elle s'aligne sur l'horizon, pour se resserrer)
+    const isHigh = band === SHADOW_HALF;
+    camera.up.set(isHigh ? 1 : 0, isHigh ? 0 : 1, 0);
+    const basis = this._shadowBasis.lookAt(lightDir, ORIGIN, camera.up);
+    const inv = this._shadowInv.copy(basis).transpose();
     if (camera.top !== band) {
       camera.top = band;
       camera.bottom = -band;

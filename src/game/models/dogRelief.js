@@ -4,11 +4,13 @@
 import { loadTexture } from '../textureAssets.js';
 
 /** Hauteur des mèches (m pour une hauteur de carte de 1) : poil ras, poil moyen, poil long (fur ≥ 0,02). */
-const STRAND_SHORT = 0.005;
-const STRAND_MID = 0.008;
-const STRAND_LONG = 0.012;
+// (bien moins qu'avant — 5, 8 et 12 mm — : de près, la robe se lisait en peau d'orange, une peluche ; ce sont les
+// traînées de poils du shader, dogCoat.js, et les couches de brins qui font la matière)
+const STRAND_SHORT = 0.0012;
+const STRAND_MID = 0.0022;
+const STRAND_LONG = 0.004;
 /** Ombre des creux entre les mèches (0 → 1) et écart de rugosité entre le dessus et le creux des mèches. */
-const CAVITY = 0.3;
+const CAVITY = 0.16;
 const ROUGH_SPREAD = 0.3;
 /** Relief de la face (poil court et serré) rapporté à celui du corps. */
 const FACE = 0.55;

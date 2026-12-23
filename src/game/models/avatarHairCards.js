@@ -1,0 +1,74 @@
+// Mèches des ados (cartes transparentes du GLB) : bords fondus et reflet le long des cheveux.
+// - Deux passes : le cœur des mèches, opaque (il écrit la profondeur) ; puis leur frange, mêlée à ce qu'il y a derrière.
+//   Un seuil seul découpait les mèches en marches d'escalier ; mêlées sans profondeur, les cartes se traversaient.
+// - Reflet : une bande claire en travers des cheveux (Kajiya-Kay), qui tourne avec la tête et se casse en mèches, au lieu
+//   de la plaque grise d'une surface lisse.
+import * as THREE from 'three';
+
+/** Couverture à partir de laquelle un pixel est dans le cœur opaque de la mèche. */
+const CORE = 0.5;
+/** Couverture en dessous de laquelle rien n'est dessiné. */
+const FAINT = 0.03;
+
+/** Couleurs et éclairage : tangente des cheveux (posée après la normale) et reflet, dans l'éclairage direct. */
+export const HAIR_LIGHT_PARS = /* glsl */ `
+vec3 hairTangent = vec3(0.0);
+float hairStrand = 1.0; // clarté du cheveu dans sa mèche : le reflet suit les cheveux peints
+vec3 hairShine(vec3 n, vec3 v, vec3 l, vec3 base) {
+  vec3 h = normalize(l + v);
+  float t1 = dot(normalize(hairTangent + n * 0.12), h);
+  float t2 = dot(normalize(hairTangent - n * 0.1), h);
+  float fine = pow(max(0.0, 1.0 - t1 * t1), 60.0);
+  float wide = pow(max(0.0, 1.0 - t2 * t2), 9.0);
+  float lit = smoothstep(-0.1, 0.5, dot(n, l));
+  return (vec3(0.03) * fine + base * 0.2 * wide) * lit * hairStrand;
+}
+`;
+
+/** Après la normale : les cheveux tombent — du sommet du crâne vers l'arrière, puis vers le bas. */
+export const HAIR_TANGENT = /* glsl */ `
+if (skinHairK > 0.01) {
+  vec3 hairDown = (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
+  vec3 along = hairDown - normal * dot(hairDown, normal);
+  hairTangent = normalize(along + vec3(1e-4));
+}`;
+
+/**
+ * Prépare la matière des mèches (cœur opaque) et renvoie celle de leur frange, à dessiner sur la même géométrie. Les
+ * uniformes de teinte sont communs : changer de couleur change les deux.
+ */
+export function softHairEdge(hair) {
+  hair.alphaTest = CORE;
+  hair.alphaToCoverage = false;
+  const edge = hair.clone();
+  edge.userData = {};
+  edge.alphaTest = FAINT;
+  edge.transparent = true;
+  edge.depthWrite = false;
+  edge.depthFunc = THREE.LessDepth; // (rien là où le cœur est déjà dessiné)
+  const compile = hair.onBeforeCompile;
+  edge.onBeforeCompile = (shader, renderer) => {
+    compile.call(hair, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+  diffuseColor.a = smoothstep(0.0, ${CORE.toFixed(2)}, diffuseColor.a);`);
+  };
+  edge.customProgramCacheKey = () => `${hair.customProgramCacheKey()}-edge`;
+  return edge;
+}
+
+/** Frange des mèches de mesh : même géométrie, mêmes os. */
+export function hairEdgeMesh(mesh, material) {
+  const edge = new THREE.SkinnedMesh(mesh.geometry, material);
+  edge.name = `${mesh.name}Edge`;
+  edge.bindMode = mesh.bindMode;
+  edge.bind(mesh.skeleton, mesh.bindMatrix);
+  edge.castShadow = false;
+  edge.receiveShadow = true;
+  edge.frustumCulled = false;
+  edge.boundingSphere = mesh.boundingSphere;
+  edge.renderOrder = 1;
+  edge.position.copy(mesh.position);
+  edge.quaternion.copy(mesh.quaternion);
+  edge.scale.copy(mesh.scale);
+  return edge;
+}

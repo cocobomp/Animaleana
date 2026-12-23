@@ -26,6 +26,7 @@ import { fineGeometry } from './avatarFine.js';
 import { curlFingers } from './avatarHands.js';
 import { beanieModel, fitBeanie, fitHelmet, helmetStrapShapes, outfitGeometry, scarfModel } from './avatarOutfit.js';
 import { teenStyle } from './avatarTeen.js';
+import { hairEdgeMesh, softHairEdge } from './avatarHairCards.js';
 import { applyTint, tintMaterial } from './avatarTint.js';
 import { LID_OPEN, LID_CLOSED } from './avatarRig.js';
 
@@ -222,6 +223,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   }
   if (real) curlFingers(skeleton, boneRest);
   const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp || gfx.msaa) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
+  const hairEdge = real?.tint && mats.hair ? softHairEdge(mats.hair) : null;
   const lod = new THREE.LOD();
   lod.name = 'avatarBody';
   const levels = levelsFor(look, !!real);
@@ -237,6 +239,8 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
       m.boundingSphere = new THREE.Sphere(BOUND_CENTER.clone(), BOUND_RADIUS);
       level.add(m);
       world.decompose(m.position, m.quaternion, m.scale);
+      // (de près seulement : au loin, le cœur des mèches suffit)
+      if (hairEdge && m.material === mats.hair && dist === 0) level.add(hairEdgeMesh(m, hairEdge));
     }
     lod.addLevel(level, dist);
   }

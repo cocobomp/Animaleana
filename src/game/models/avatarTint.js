@@ -42,8 +42,10 @@ const FRAGMENT_COLOR = /* glsl */ `
 {
   vec3 m = texture2D(tintMask, vMapUv).rgb;
   float keep = min(m.r, m.b);
-  float r = m.r - keep;
-  float b = m.b - keep;
+  // (mèches : au bord de la zone gardée — les cils —, le masque à moitié mêlé laissait un trait blanc)
+  keep *= mix(1.0, step(0.95, keep), skinHair);
+  float r = mix(m.r - keep, 1.0 - keep, skinHair);
+  float b = (m.b - keep) * (1.0 - skinHair);
   float g = m.g * (1.0 - skinHead);
   float s = max(0.0, 1.0 - r - g - b - keep);
   float y = vZone.w * ${ZONE_HEIGHT.toFixed(1)};

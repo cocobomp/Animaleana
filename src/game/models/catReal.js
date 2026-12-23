@@ -27,6 +27,7 @@ import { catCoatPlan, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catC
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
+import { furShellCount } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_CAT_KEYS = { adult: 'cat_adult', kitten: 'cat_kitten' };
@@ -34,6 +35,9 @@ export const REAL_CAT_KEYS = { adult: 'cat_adult', kitten: 'cat_kitten' };
 export const CAT_LOD_DIST = { low: 5, high: 12 };
 /** Couches de poil (poil long, haute qualité) jusqu'à cette distance (m, divisée par la taille du chat). */
 export const CAT_SHELL_DIST = 6;
+/** Gros plan des soins : couches et longueur du poil court (m). */
+const CLOSE_LAYERS = 2;
+const SHORT_FUR = 0.0026;
 /** Chat hors du champ : animé une image sur OFFSCREEN_STEP, avec le temps cumulé (comme le cheval et le chien). */
 export const OFFSCREEN_STEP = 3;
 /** Chat au loin (version réduite) : animé une image sur FAR_STEP. */
@@ -1552,15 +1556,10 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   }
   // Couches de poil (poil long) : haute qualité seulement, copies de la version réduite du pelage.
   const shells = [];
-  // (pompon du bobtail : couches sur ses seuls triangles, aussi en qualité basse — lisse au contour net et facetté sur
-  // le téléphone, il n'était touffu qu'en qualité haute ; quelques centaines de triangles)
-  if ((gfx.quality === 'high' || S.pomGeo) && B.shells > 0) {
-    const sg = S.pomGeo ?? S.lodCoat ?? S.coatGeo;
-    // (poil ras du bobtail : aucune couche sur le corps, seulement sur le pompon)
-    const furMap = new THREE.Vector4(B.fur > 0 ? Math.max(0.003, B.fur * 0.45) : 0, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004 * (S.pomGeo ? POM_LEN : 1));
-    const nSh = S.pomGeo ? POM_SHELLS : B.shells;
-    for (let k = 1; k <= nSh; k++) {
-      const sm = new PetMesh(sg, catShellMaterial(coatMat, uniforms, k / nSh, furMap, S.pomGeo ? POM_CELL : 520), hb);
+  // (tip : place de la dernière couche sur la longueur du poil — à 1, ses brins, réduits à une pointe, ne se voient pas)
+  const addShells = (sg, n, furMap, cell, tip = 1) => {
+    for (let k = 1; k <= n; k++) {
+      const sm = new PetMesh(sg, catShellMaterial(coatMat, uniforms, (k / n) * tip, furMap, cell), hb);
       sm.bind(skeleton, new THREE.Matrix4());
       sm.castShadow = false;
       sm.receiveShadow = true;
@@ -1569,6 +1568,15 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
       hb.meshes.push(sm);
       shells.push(sm);
     }
+  };
+  // (pompon du bobtail : couches sur ses seuls triangles, aussi en qualité basse — lisse au contour net et facetté sur
+  // le téléphone, il n'était touffu qu'en qualité haute ; quelques centaines de triangles)
+  if ((gfx.quality === 'high' || S.pomGeo) && B.shells > 0) {
+    const sg = S.pomGeo ?? S.lodCoat ?? S.coatGeo;
+    // (poil ras du bobtail : aucune couche sur le corps, seulement sur le pompon)
+    const furMap = new THREE.Vector4(B.fur > 0 ? Math.max(0.003, B.fur * 0.45) : 0, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004 * (S.pomGeo ? POM_LEN : 1));
+    const nSh = S.pomGeo ? POM_SHELLS : B.shells;
+    addShells(sg, nSh, furMap, S.pomGeo ? POM_CELL : 520);
   }
   const M = S.measure;
   const Lt = (M.shZ - M.hipZ) + 0.12;
@@ -1646,6 +1654,14 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     lidMesh,
     tuftMesh,
     shells,
+    // (gros plan des soins : un velours de poils sur les chats à poil court, sur ordinateur ; les couches du poil long sur
+    // téléphone)
+    setFurCloseUp(on) {
+      if (!on || shells.length || B.hairless || B.curly || (!B.shells && gfx.quality !== 'high')) return;
+      const layers = furShellCount(CLOSE_LAYERS, { closeUp: gfx.quality !== 'high' });
+      const length = Math.max(SHORT_FUR, B.fur * 0.45);
+      addShells(S.lodCoat ?? S.coatGeo, layers, new THREE.Vector4(length, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004), B.shells ? 520 : 760, 0.8);
+    },
     uniforms,
     coatPlan: plan,
     // (interface du modèle procédural : hauteurs en unités « taille 1 »)

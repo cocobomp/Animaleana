@@ -571,6 +571,7 @@ void main() {
     this.place = PLACES[placeId];
     this.hasValley = isHome;
     this.season = season;
+    gfx.winterCoat.value = season === 'winter' ? 1 : 0;
     const p = this.place;
     const g = new THREE.Group();
     this.group = g;

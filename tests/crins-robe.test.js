@@ -25,7 +25,7 @@ describe('liste blanche des pies : bords nets', () => {
   it('dentelure du bord des marques de tête divisée par 2,5, celle des plaques pies par 3 sur la tête', () => {
     const md = horse('shetland');
     const fs = compile(md.coatMesh.material);
-    expect(fs).toContain('float fn = (hNoise(P * 40.0) - 0.5) * 0.024;');
+    expect(fs).toContain('float fn = (hNoise(P * 40.0) - 0.5) * 0.024 + hHairTuft(aa) * 0.012;');
     expect(fs).toContain('* (1.0 - 0.67 * isHead);');
     md.dispose();
   }, 60000);

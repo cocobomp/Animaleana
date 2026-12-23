@@ -210,6 +210,12 @@ const COLOR_F = /* glsl */ `
     + (n2 - 0.5) * 0.04 - hl - leg * 0.8 - head * 2.0 - tail * 2.0;
   float bellyW = smoothstep(-0.012, 0.012, wb) * (1.0 - udder);
   float tuft = tail * (1.0 - smoothstep(cKnee.w - 0.04, cKnee.w + 0.08, p.y));
+  // Poil couché vers l'arrière et le bas (vers le bas sur les membres) : bord des taches en touffes, traînées fines.
+  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.1), leg));
+  vec3 hairQ = p - hairDir * dot(p, hairDir) * 0.88;
+  float hairFw = length(fwidth(p));
+  float hairN = (cNoise(hairQ * 300.0 + 2.0) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 300.0));
+  float hairEdge = ((cNoise(hairQ * 85.0) - 0.5) * 0.9 + hairN) * (1.0 - smoothstep(1.0, 2.4, hairFw * 85.0));
   vec3 col = cBase;
   float pat = cStyle.x;
   float lun = 0.0;
@@ -228,6 +234,7 @@ const COLOR_F = /* glsl */ `
       f -= bellyW * 0.6 + head * (1.0 - smoothstep(0.03, 0.07, abs(p.x))) * smoothstep(cHead.x - 0.05, cHead.x + 0.05, p.z) * 0.8;
       f = max(f, ear);
     }
+    f += hairEdge * 0.045 * (1.0 - 0.5 * head);
     float spot = smoothstep(cPie.x - 0.025, cPie.x + 0.025, f);
     // (Prim'Holstein : bas des pattes, ventre et toupillon blancs)
     spot *= 1.0 - cPie.w * max(lowLeg, max(tuft, bellyW));
@@ -282,6 +289,7 @@ const COLOR_F = /* glsl */ `
   col = mix(col, cUdder, udder);
   col = mix(col, mix(cHorn, cHornTip, smoothstep(0.5, 1.0, vCAux.z)), horn);
   col = mix(col, cHoof, hoof * (1.0 - horn));
+  col *= 1.0 + 0.34 * hairN * (1.0 - horn) * (1.0 - hoof) * (1.0 - udder) * (1.0 - skin);
   // Poil long : mèches sur le tronc, plus marquées vers le bas ; reflets un peu plus clairs au bout.
   if (cStyle.y > 0.0) {
     float tr = smoothstep(0.3, 0.85, vCPart.w) * (1.0 - head) * (1.0 - leg) * (1.0 - udder);

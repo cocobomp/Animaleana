@@ -1,15 +1,20 @@
-# Chats réalistes : fabrication de `public/models/cat_adult.glb` et `cat_kitten.glb`
+# Chats réalistes : fabrication de `public/models/cat_adult.glb`
 
-Deux modèles d'artistes servent aux 15 races de chats du jeu (`src/sim/catBreeds.js`), tous deux sous licence
-**Creative Commons Attribution 4.0** (CC BY 4.0 : l'attribution est obligatoire, voir `CREDITS.md`,
-`public/models/LICENSES/` et, dans le jeu, ❓ Aide → ℹ️ À propos) :
+Un seul modèle sert aux 15 races (`src/sim/catBreeds.js`) et à tous les âges. Deux œuvres sous licence **Creative
+Commons Attribution 4.0** (CC BY 4.0 : l'attribution est obligatoire, voir `CREDITS.md`, `public/models/LICENSES/` et,
+dans le jeu, ❓ Aide → ℹ️ À propos) :
 
-- **chats adultes et jeunes** (toutes les races) : « Cat game asset » par **Claire (claireanne3d)**
+- **le chat** (corps, texture, yeux) : « Cat game asset » par **Claire (claireanne3d)**
   <https://sketchfab.com/3d-models/cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2> (chat tigré gris, maillage
   seul, yeux séparés, textures couleur, normales et occlusion 1024) ;
-- **chatons** (stade « bébé ») : « Kitten » par **FainoDS (doinspire)**
-  <https://sketchfab.com/3d-models/kitten-4ae3704cd65b423ab994545988d4db1a> (chaton tigré gris à grosse tête, yeux
-  peints dans la texture).
+- **la forme et le relief de la tête** : « Imagine cat » par **nonlly**
+  <https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f> (sculpture, 168 626 faces ; son
+  maillage n'est pas dans le jeu).
+
+**Chatons** : depuis le 23/12/2026, le même chat aux proportions d'un petit (`KITTEN_SHAPE` dans `src/sim/catLook.js`,
+passe 5a de `deformCat`, pupilles larges). Le modèle « Kitten » de FainoDS (`cat_kitten.glb`, 0,73 Mo, yeux peints, museau
+de peluche) n'est plus dans le jeu ; ce qui en parle plus bas décrit sa fabrication (`build.sh kitten`), dont la boule sur
+le flanc est encore issue (`hd/boule.mjs`).
 
 Les fichiers d'origine viennent de l'instantané Objaverse de Sketchfab (licence vérifiée par l'API publique le
 20/10/2026, voir `public/compare-chats-lapins/LICENSES/`), comme pour la page « Choisis ton chat et ton lapin ».
@@ -108,6 +113,22 @@ Fichiers obtenus : `cat_adult.glb` **0,93 Mo** (19 990 triangles, 5 920 au loin,
 **`planche.html`** (outil de mise au point, servi par `npx vite`) : `window.planche.show({ cells })` rend une planche de
 races, robes, chatons, poses et équipements, avec le chat procédural en regard (`proc: true`, l'AVANT des
 comparaisons), dans la même lumière et au même cadrage.
+
+## Tête réaliste (`hd/`, le 23/12/2026)
+
+`hd/hd.sh` part du `cat_adult.glb` sorti de `build.sh` et garde squelette, clips, UV, nombre de triangles et robes :
+
+1. `lire.mjs`, `reference.py` : le chat et la sculpture en tableaux, dans le même repère ;
+2. `ajuster.py` : plaque mince par repères (coins des yeux, truffe, lèvres, menton, joues), puis les sommets glissent sur
+   la sculpture, à l'identique des deux côtés ; poil des joues et du crâne aplati, mâchoire resserrée, raccord lissé au cou ;
+3. `cuire.py`, `cartes.mjs` : normales et creux de la sculpture reportés dans les cartes du chat (1024 et 512, mêmes tailles
+   qu'avant) ;
+4. `appliquer.mjs` : positions, normales, cartes, et os des oreilles et des yeux déplacés avec la forme ;
+5. `boule.mjs` : clips `sleep_side` et `curl_up_side` (le chaton dort sur le flanc) reportés sur ce squelette depuis l'ancien
+   chaton (`git show ab3f51e:public/models/cat_kitten.glb`).
+
+`cat_adult.glb` sans la tête réaliste (entrée `CHAT`) : `git show ab3f51e:public/models/cat_adult.glb`. Fichier obtenu :
+0,98 Mo.
 
 ## Dans le jeu (`src/game/models/catReal.js`, `catCoat.js`, `petReal.js`, `src/sim/catLook.js`)
 

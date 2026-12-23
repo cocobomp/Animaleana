@@ -27,6 +27,8 @@ const WOOL = { ...WISP, tone: 0.12, ratio: 0.13, deep: 0.2 };
 const PLUSH = { ...FINE, slice: 0.5, tone: 0.2, ratio: 0.3, deep: 0.1 };
 /** Finesse des ondulations du poil (par mètre) : des touffes de deux à trois centimètres. */
 const WAVE = 42;
+/** Poil au pied d'une oreille tombante (m). */
+const LOP_CROWN = 0.015;
 /** Attributs du pelage lus par son programme de sommets (rabbitCoat.js, PUSH_V). */
 const KEEP = ['cmpRest', 'cmpPart'];
 /** Grain des brins, clarté au fond du pelage, bande de lumière, relief : un poil doux, et une laine en nuage. */
@@ -44,7 +46,7 @@ export function rabbitCardPlan(B) {
   const wool = smooth(B.fur ?? 0, 0.008, 0.024);
   const mane = smooth(B.mane ?? 0, 0.004, 0.022);
   const plan = {
-    body: mix(0.0175, 0.038, wool), chest: mix(0.022, 0.042, wool), cheek: mix(0.016, 0.032, wool), crown: mix(0.012, 0.024, wool),
+    body: mix(0.0175, 0.043, wool), chest: mix(0.022, 0.046, wool), cheek: mix(0.016, 0.04, wool), crown: mix(0.012, 0.032, wool),
     face: 0.0072, ear: 0.0075, rim: mix(0.0085, 0.013, wool), tip: 0.034 * (B.tassels ?? 0), tail: mix(0.022, 0.05, wool),
     leg: mix(0.0145, 0.036, wool), foot: mix(0.0085, 0.013, wool), belly: mix(0.032, 0.042, wool), mane: 0.052 * mane, skirt: 0.036 * mane,
     lift: mix(0.24, 0.9, wool), spread: mix(0.18, 0.4, wool), wave: mix(0.25, 1, wool), wool, style: FINE,
@@ -65,6 +67,8 @@ function earHair(hair, plan, land, p) {
   else hair.dir.copy(p.out > 0 ? land.earAxisL : land.earAxisR);
   Object.assign(hair, { len: mix(mix(plan.ear, plan.rim, rim), 0.0058, inside), lift: mix(mix(0.16, 0.38, rim), 0.12, inside), spread: 0.2 }, plan.velvet ? PLUSH : FINE, { deep: 0.1, tone: 0.3 });
   if (plan.tip > 0) hair.len = mix(hair.len, plan.tip, smooth(t, 0.55, 0.95));
+  // (bélier : la couronne de poil au pied de l'oreille en cache le pli)
+  if (land.isLop) hair.len = mix(LOP_CROWN, hair.len, smooth(t, 0.08, 0.3));
 }
 
 /** Crinière (tête de lion) : une collerette de longs poils fins qui rayonnent autour de la face, un toupet entre les oreilles. */
@@ -100,7 +104,7 @@ function headHair(hair, plan, land, p) {
   hair.dir.z += ez / land.eyeR * near * 0.9;
   const cheek = low * smooth(nose, 0.9, 1.7);
   const len = mix(plan.face, mix(plan.crown, plan.cheek, low), Math.max(back, cheek));
-  Object.assign(hair, { len: mix(len, 0.0055, near) * mix(0.62, 1, smooth(nose, 0.3, 1.1)), lift: mix(0.24, 0.36, Math.max(back, cheek)), spread: 0.22 });
+  Object.assign(hair, { len: mix(len, 0.0055, near) * mix(0.62, 1, smooth(nose, 0.3, 1.1)), lift: mix(0.24, mix(0.36, 0.8, plan.wool), Math.max(back, cheek)), spread: 0.22 });
   if (back < 0.6 && !plan.velvet) Object.assign(hair, FINE);
   maneHair(hair, plan, land, p, Math.max(back, cheek * fall(p.z, land.eyeZ - 0.004, land.eyeZ + 0.02)) * (1 - near));
   return true;

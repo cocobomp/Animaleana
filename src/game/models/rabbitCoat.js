@@ -365,6 +365,8 @@ if (cOn > 0.5) {
     nc *= 1.0 - 0.5 * vCmpPart.w * (1.0 - smoothstep(0.03, 0.16, groove)) * smoothstep(-0.05, 0.1, back) * (1.0 - smoothstep(0.55, 1.0, back)) * (1.0 - smoothstep(0.75, 0.95, abs(tx)));
   }
   nc *= 1.0 - 0.35 * cWet;
+  // (sous les mèches, la peau est dans leur ombre)
+  nc *= 1.0 - 0.2 * (cPlain - isLock) * (1.0 - vCmpPart.x);
   // (mèches : la robe seule, ni le rose de la bouche ni la truffe)
   keep = clamp(keep, 0.0, 1.0) * (1.0 - isLock);
   vec3 kc = c0;
@@ -397,10 +399,10 @@ if (cOn > 0.5) {
     float vn = cmpNoise(vCmpPos * vec3(170.0, 60.0, 60.0)) + 0.4 * cmpNoise(vCmpPos * vec3(380.0, 150.0, 150.0) + 9.1);
     float vein = 1.0 - smoothstep(0.0, 0.07, abs(vn - 0.7));
     vec3 skin = mix(vec3(0.86, 0.64, 0.58), vec3(0.74, 0.44, 0.42), vein * 0.35 * (1.0 - cPlain));
-    skin = mix(skin, vec3(1.0, 0.84, 0.78), isLock); // (duvet du creux : clair)
-    diffuseColor.rgb = mix(diffuseColor.rgb, skin * mix(vec3(1.0), diffuseColor.rgb, 0.3), inner * 0.75);
+    skin = mix(skin, vec3(0.95, 0.76, 0.7), isLock); // (duvet du creux : clair)
+    diffuseColor.rgb = mix(diffuseColor.rgb, skin * mix(vec3(1.0), diffuseColor.rgb, 0.2), inner * 0.8);
     // (l'oreille, mince, laisse passer le jour : son duvet n'est jamais noir)
-    diffuseColor.rgb *= 1.0 + 0.45 * isLock * inner;
+    diffuseColor.rgb *= 1.0 + 0.15 * isLock * inner;
     cEarInK = inner;
   }
   // Bord des paupières : liseré sombre et humide au ras du globe, fondu dans le cercle clair du poil.
@@ -481,9 +483,10 @@ export function rabbitCoatMaterial(src, shared, opts) {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 cEyeC;\nuniform vec4 cEye;\nuniform vec4 cMisc;\nvarying vec3 vCmpPos;')
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF()}`);
+        // (le ciel de l'étable voilait de gris le haut d'un œil sombre)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 0.35;\n${eyeShineF()}`);
     };
-    mat.customProgramCacheKey = () => 'rabbit-eye-v5';
+    mat.customProgramCacheKey = () => 'rabbit-eye-v6';
     return mat;
   }
   if (role === 'eye') return mat; // (globes texturés : gardés tels quels, brillants)

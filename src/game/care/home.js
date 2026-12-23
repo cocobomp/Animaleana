@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { canvasTex, rng, woodTexture } from './textures.js';
 import { parquetTexture, plasterTexture, wainscotTexture, fabricTexture, braidedRugTexture, terracottaTexture, leafTexture, gardenTexture, sunPatchTexture, paw } from './petTextures.js';
+import { fuseStill } from './fuseStill.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
@@ -94,6 +95,8 @@ export function homeSet(stage, opts = {}) {
 
   // ---------------------------------------------------------------- sol
   let field = null;
+  const terrace = new THREE.Group();
+  g.add(terrace);
   if (out) {
     // (en voyage, le sol va jusqu'au fond du lieu, loin derrière)
     field = grassField(keep, { x0: -4, x1: R.side + 2.5, z0: R.back - 4, z1: 3, season: opts.season ?? 'summer', high, flowers: 40, size: travel ? 60 : 30, bladesFrom: R.back + 1.28, keepOut: { x0: L.tail.x - 0.2, x1: R.side, z0: R.back, z1: 0.6 } });
@@ -101,12 +104,14 @@ export function homeSet(stage, opts = {}) {
     // (des dalles devant la façade : on y pose les gamelles ; en voyage, ni façade ni dalles)
     const slab = keep(new THREE.MeshStandardMaterial({ map: keep(slabTexture()), color: new THREE.Color(1.22, 1.2, 1.16), roughness: 0.92 }));
     const rs = rng(8);
+    into = terrace;
     for (let x = R.left + 0.4; x < (travel ? R.left : R.side); x += 0.62) {
       for (const z of [R.back + 0.32, R.back + 0.95]) {
         const m = mesh(slabGeometry(0.57 + rs() * 0.03, 0.57, rs), slab, [x + rs() * 0.02, 0.006, z + rs() * 0.02], [0, (rs() - 0.5) * 0.05, 0], false);
         m.receiveShadow = true;
       }
     }
+    into = g;
   } else {
   const floor = mesh(new THREE.PlaneGeometry(10, 10), floorMat, [0, 0, 0], [-Math.PI / 2, 0, 0], false);
   floor.receiveShadow = true;
@@ -278,8 +283,9 @@ export function homeSet(stage, opts = {}) {
   g.add(bed);
   // Dehors : son panier (et l'arbre à chat) restent dans la maison ; le chien a sa niche.
   bed.visible = !out;
+  let niche = null;
   if (out && sp === 'dog' && !travel) {
-    const niche = kennelModel(keep, Math.max(0.5, bedR * 2.4));
+    niche = kennelModel(keep, Math.max(0.5, bedR * 2.4));
     niche.position.set(bedX - bedR * 0.4, 0, R.back + Math.max(0.5, bedR * 2.4) * 0.55 + 0.05);
     g.add(niche);
   }
@@ -597,6 +603,9 @@ export function homeSet(stage, opts = {}) {
   const hangAreas = backFence ? [] : [backArea(0.11, wainH - 0.03, R.back + 0.012), backArea(wainH + 0.05, R.roof - 0.15, R.back)];
   if (!out) hangAreas.push(sideArea(0.11, wainH - 0.03, R.side - 0.012), sideArea(wainH + 0.05, R.roof - 0.15, R.side));
 
+  // (dalles, façade, clôture, niche : un appel de dessin par matière)
+  for (const part of [terrace, walls.back, walls.side, niche]) if (part) fuseStill(part, keep, [plateMesh]);
+
   return {
     group: g,
     props,
@@ -613,6 +622,9 @@ export function homeSet(stage, opts = {}) {
     blocks,
     area: { x0: R.left + 0.4, x1: R.side - 0.25, z0: R.back + 0.25, z1: 1.8, y: out ? 0.02 : 0 },
     anchors: { eat, drink },
+    // (au jardin, la nuit : le réverbère près de la clôture, sa lumière devant l'animal ; derrière lui, elle le laissait
+    // en contre-jour)
+    ...(out && !travel ? { lampSpot: v3(R.side - 0.3, 0, R.back + 0.2), lampLight: v3(L.body.x - 0.6, H + 1.1, 1.6) } : {}),
     layout,
     restore(st) {
       if (st.headless) return;

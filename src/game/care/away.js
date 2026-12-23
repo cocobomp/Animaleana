@@ -13,6 +13,7 @@
 // que les abords de l'animal), allégé en qualité basse, et tout est libéré par dispose() (le sol retrouve sa couleur).
 
 import * as THREE from 'three';
+import { PIECES_LAYER } from './fuseStill.js';
 import { canvasTex, rng, softDot } from './textures.js';
 import { bag, barnWood, lumpy } from './barnProps.js';
 import { PHOTO_BOOST, stoneTexture } from './outdoor.js';
@@ -1505,7 +1506,7 @@ export function dressAway(stage, decor, look, amb = null) {
       for (const c of decor.group.children) {
         if (c === g || c === decor.extras?.group) continue;
         c.traverse((o) => {
-          if (o.isMesh && !o.isInstancedMesh && !o.userData?.grass && !o.userData?.sky && !o.material?.transparent) walls.push(o);
+          if (o.isMesh && !o.isInstancedMesh && !o.userData?.grass && !o.userData?.sky && !o.userData?.fused && !o.material?.transparent) walls.push(o);
         });
       }
     }
@@ -1513,6 +1514,7 @@ export function dressAway(stage, decor, look, amb = null) {
     const dir = q.clone().sub(cam);
     const d = dir.length();
     const rc = new THREE.Raycaster(cam.clone(), dir.normalize(), 0.05, d - 0.05);
+    rc.layers.enable(PIECES_LAYER);
     for (const o of walls) {
       let shown = true;
       for (let p = o; p && shown; p = p.parent) shown = p.visible;

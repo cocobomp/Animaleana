@@ -390,6 +390,9 @@ export function hutchSet(stage, opts = {}) {
     blocks,
     area: { x0: R.left + 0.3, x1: R.side - 0.25, z0: R.back + 0.2, z1: 1.4, y: 0.02 },
     anchors: { eat },
+    // (la nuit : le réverbère à l'écart, sa lumière devant lui ; derrière, elle n'éclairait que les planches)
+    lampSpot: v3(L.tail.x - 0.6 - len, 0, R.back + 0.25),
+    lampLight: v3(L.body.x - 0.5, H + 1.0, 1.3),
     layout,
     restore(st) {
       if (st.headless) return;

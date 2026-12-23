@@ -1,6 +1,6 @@
 // Le décor des trajets (src/game/road/) : le sol de la route et du chemin, les tronçons de paysage qui reviennent devant
-// et se replantent quand on change de pays, et les pays enneigés (RoadView.landOf). Sans page : ni panneau ni photo.
-import { describe, expect, it } from 'vitest';
+// et se replantent quand on change de pays, et les pays enneigés (RoadView.landOf). Sans photo : un canvas factice.
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
 import { landOf } from '../src/game/RoadView.js';
@@ -8,6 +8,10 @@ import { CHUNK, Roadside } from '../src/game/road/roadside.js';
 import { ROAD_HALF, roadsideHeight } from '../src/game/road/roadGround.js';
 import { carCurve } from '../src/game/models/vehicleBody.js';
 import { PLACES } from '../src/sim/places.js';
+import { fakeDocument } from './fixtures/careCtx.js';
+
+beforeAll(() => fakeDocument());
+afterAll(() => vi.unstubAllGlobals());
 
 describe('le sol', () => {
   it('reste sous la chaussée, et creuse un fossé de chaque côté', () => {

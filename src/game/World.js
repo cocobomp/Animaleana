@@ -181,7 +181,7 @@ const SKY_LIGHT = 0.74;
 // Le sol enneigé renvoie la lumière : ciel plus clair partout (par unité de neige).
 const SNOW_BOUNCE = 0.34;
 // Sans neige, le sol est sombre : un soleil et un ciel un peu plus forts gardent un été lumineux, même à l'ombre des murs.
-const BARE_GROUND = { sun: 0.12, sky: 0.36 };
+const BARE_GROUND = { sun: 0.03, sky: 0.27 };
 // Heure dorée : tout le ciel luit, les ombres restent lisibles et chaudes (part de lumière du ciel en plus).
 const GOLDEN_GLOW = 0.3;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et

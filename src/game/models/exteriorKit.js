@@ -28,23 +28,23 @@ function plant(m, kind) {
 
 /** Matières d'une façade : enduit, pierre, bois peint (volets, porte), boiseries blanches, fleurs. */
 export function facadeKit({ wall = 0xf3e7d3, shutter = 0x4f8796, door = 0x7a4a2c, roof = 0x59616b, roofKind = 'slate', stone = 0xb3aa9b } = {}) {
-  const iron = mat(0x2c2c30, 0.5, { metalness: 0.5 });
+  const trim = mat(0xf4efe6, 0.6);
   return {
     wall: facadeMaterial('plaster', wall) ?? mat(wall, 0.9),
     stone: facadeMaterial('stone', stone) ?? mat(stone, 0.95),
     roof: facadeMaterial(roofKind, roof, { relief: 1.1, roughness: 0.75 }) ?? mat(roof, 0.75),
     shutter: facadeMaterial('planks', shutter, { rotate: true, roughness: 0.7 }) ?? mat(shutter, 0.7),
     door: facadeMaterial('planks', door, { rotate: true, roughness: 0.65 }) ?? mat(door, 0.6),
-    trim: mat(0xf4efe6, 0.6),
+    trim,
     sill: facadeMaterial('stone', 0xd9d2c5, { relief: 0.4 }) ?? mat(0xd8d2c8, 0.9),
     glass: glassMaterial(),
     soil: mat(0x4a3424, 1),
     leaf: plant(mat(0x3f7a36, 0.8), 'leaf'),
     bloom: plant(mat(0xd8343c, 0.6), 'bloom'),
     bloom2: plant(mat(0xf2f0ea, 0.6), 'bloom'),
-    iron,
-    // (gouttières : sur téléphone, le fer du bâtiment, sans appel de dessin de plus)
-    zinc: gfx.quality === 'high' ? mat(0x8e969c, 0.5, { metalness: 0.45 }) : iron,
+    iron: mat(0x2c2c30, 0.5, { metalness: 0.5 }),
+    // (gouttières : sur téléphone, la peinture des boiseries, sans appel de dessin de plus)
+    zinc: gfx.quality === 'high' ? mat(0x8e969c, 0.5, { metalness: 0.45 }) : trim,
     snow: snowEdgeMaterial(),
   };
 }
@@ -188,8 +188,8 @@ export function roofTrim(parent, K, { w, d, h, wallH, overhang = 0.5 }) {
   add(parent, roofSnowEdges({ half: w / 2 + overhang, reach, low: 0.1 - drop, high: h + 0.12 }), K.snow, [0, 0, 0], null, false);
   const zinc = [];
   for (const s of [-1, 1]) {
-    // (gouttière pendue sous le bord, et sa descente collée au coin du mur)
-    const [half, y, z] = [w / 2 + overhang, -drop - 0.03, s * (reach + 0.05)];
+    // (gouttière collée au bord, sans jour entre les deux, et sa descente collée au coin du mur)
+    const [half, y, z] = [w / 2 + overhang, -drop + 0.02, s * (reach + 0.02)];
     zinc.push(pipeBetween([-half, y, z], [half, y, z], 0.065));
     const pipe = [[s * (w / 2 + 0.2), -drop - 0.06, s * reach], [s * (w / 2 + 0.2), -drop - 0.3, s * (d / 2 + 0.2)], [s * (w / 2 + 0.2), 0.1 - wallH, s * (d / 2 + 0.2)]];
     for (let i = 0; i < 2; i++) zinc.push(pipeBetween(pipe[i], pipe[i + 1]));

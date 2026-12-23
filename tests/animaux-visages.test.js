@@ -108,17 +108,21 @@ describe('face du chat', () => {
 });
 
 describe('gueule du chien', () => {
-  it('lèvre noire le long de la gueule seulement, des deux côtés', () => {
+  it('peau noire le long de la gueule, des deux côtés, et au bord des paupières ; nulle part ailleurs', () => {
     const base = realDogBase(dogGltf, 'shiba');
     const a = base.attrs.cmpLow;
     const pos = base.prims.coat.pos;
+    const { midX, eyeX, eyeY, eyeZ } = base.land;
+    /** Tour de l'œil (m, depuis son centre) : les paupières (dogEyes.js). */
+    const LIDS = 0.042;
+    const isLid = (i) => Math.hypot(Math.abs(pos[i * 3] - midX) - eyeX, pos[i * 3 + 1] - eyeY, pos[i * 3 + 2] - eyeZ) < LIDS;
     expect(a.itemSize).toBe(2);
     let left = 0;
     let right = 0;
     for (let i = 0; i < a.count; i++) {
-      if (a.getY(i) < 0.5) continue;
-      expect(pos[i * 3 + 1]).toBeLessThan(base.land.eyeY);
-      if (pos[i * 3] > base.land.midX) left++;
+      if (a.getY(i) < 0.5 || isLid(i)) continue;
+      expect(pos[i * 3 + 1]).toBeLessThan(eyeY);
+      if (pos[i * 3] > midX) left++;
       else right++;
     }
     expect(left).toBeGreaterThan(20);

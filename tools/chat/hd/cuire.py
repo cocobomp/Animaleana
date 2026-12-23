@@ -11,9 +11,15 @@ from outils import mesh_of  # noqa: E402
 
 SIZE = 1024
 CAGE = 0.0035
+FADE = 14
 bpy.ops.wm.read_factory_settings(use_empty=True)
 z = np.load("cuire.npz")
 F, T, uv, n, hold, RV, rt = [z[k] for k in ("F", "T", "uv", "n", "hold", "RV", "rt")]
+# joue droite en miroir : la sculpture a un pli de mâchoire à gauche seulement
+half = rt[RV[rt][:, :, 0].min(1) < 0]
+side = np.minimum(RV, [0, np.inf, np.inf])
+rt = np.concatenate([half, half[:, ::-1] + len(RV)])
+RV = np.concatenate([side, side * [-1, 1, 1]])
 B = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
 keep = hold[T].max(1) > 0
 Th = T[keep]
@@ -61,6 +67,8 @@ def bake(kind, s):
 
 O = bake("NORMAL", 4) * 2 - 1
 A = bake("AO", 48)[:, :, 0]
+# rayons perdus (sculpture trop loin : sommet du crâne, tempes) : ni relief ni ombre, en fondu depuis le bord
+hit = np.abs(np.linalg.norm(O, axis=2) - 1) < 0.2
 O = np.stack([O[:, :, 0], O[:, :, 2], -O[:, :, 1]], 2)
 # reperes tangents (dP/du, dP/dv), comme les derivees de three.js
 e1 = F[Th[:, 1]] - F[Th[:, 0]]
@@ -93,7 +101,7 @@ for i, t in enumerate(Th):
     nn = w @ n[t]
     nn /= np.linalg.norm(nn, axis=1)[:, None]
     o = O[y, x]
-    g = np.linalg.norm(o, axis=1) > 0.5
+    g = hit[y, x]
     a = tu[i] - nn * (nn @ tu[i])[:, None]
     b = tv[i] - nn * (nn @ tv[i])[:, None]
     a /= np.linalg.norm(a, axis=1)[:, None]
@@ -106,5 +114,11 @@ for i, t in enumerate(Th):
     S[y, x] = s[g]
     K[y, x] = (w @ hold[t])[g]
     cnt[y, x] += 1
+ring = hit.astype(float)
+for _ in range(FADE):
+    p = np.pad(ring, 1, mode="edge")
+    ring = np.minimum(ring, (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4)
+K *= ring**2
+A[~hit] = 1
 print("texels", (cnt > 0).sum(), "superposes", (cnt > 3).sum(), "pente", np.abs(S[cnt > 0]).mean().round(3))
 np.concatenate([S, K[:, :, None], A[:, :, None]], 2).astype("<f4").tofile("relief.f32")

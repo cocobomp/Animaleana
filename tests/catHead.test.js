@@ -40,6 +40,22 @@ describe('tête du chat adulte', () => {
     expect(left.y).toBeGreaterThan(base.eyes[0].c.y + 0.04);
   });
 
+  it('crâne bombé entre les oreilles, pas plat : le milieu dépasse les côtés', () => {
+    const { pos } = deformCat(base, catBuild({ breed: 'europeen' }, 'adult'));
+    const rest = base.prims.coat.pos;
+    const { eyeX, eyeY, eyeZ } = base.land;
+    const topAt = (from, to) => {
+      let top = -Infinity;
+      for (let i = 0; i < pos.length / 3; i++) {
+        const side = Math.abs(rest[i * 3]) / eyeX;
+        const isSkull = base.W.head[i] > 0.9 && base.W.ear[i * 2] + base.W.ear[i * 2 + 1] < 0.01 && rest[i * 3 + 1] > eyeY && rest[i * 3 + 2] > eyeZ - 3 * eyeX;
+        if (isSkull && side >= from && side < to) top = Math.max(top, pos[i * 3 + 1]);
+      }
+      return top;
+    };
+    expect(topAt(0, 0.4) - topAt(1, 1.4)).toBeGreaterThan(0.1 * eyeX);
+  });
+
   it('toutes les races gardent une peau finie et le nez entre les yeux et le sol', () => {
     for (const breed of Object.keys(CAT_BUILDS)) {
       const D = deformCat(base, catBuild({ breed }, 'adult'));

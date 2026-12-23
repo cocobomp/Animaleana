@@ -67,10 +67,12 @@ const _rs = V();
 // l'avant du globe reste en place) et rayon d'ouverture de la peau autour (en rayons du globe).
 const EYE_SINK = 1.0;
 const EYE_OPEN_R = 2.8;
-/** Visage du chaton (deformCat, 5a) : front bombé, menton remonté (demi-écarts des yeux), mâchoire resserrée. */
+/** Visage du chaton (deformCat, 5b) : front bombé, menton remonté (demi-écarts des yeux), mâchoire resserrée. */
 const BABY_BROW = 0.34;
 const BABY_CHIN = 0.2;
 const BABY_JAW = 0.14;
+/** Sommet du crâne bombé entre les oreilles (demi-écarts des yeux) : plat, il faisait une tête en boîte. */
+const CROWN = { adult: 0.34, kitten: 0.2 };
 /** Passes de lissage sur la peau (deformCat) : raccord de la tête au cou, oreilles, épaisseur du poil long. */
 const NECK_SMOOTH = 30;
 const EAR_SMOOTH = 5;
@@ -804,7 +806,18 @@ export function deformCat(base, B) {
       }
     }
   }
-  // 5a. Visage de bébé (chaton) : front haut et bombé, mâchoire et joues menues.
+  // 5a. Crâne bombé entre les oreilles.
+  const dome = (B.kitten ? CROWN.kitten : CROWN.adult) * L.eyeX * B.head;
+  for (let j = 0; j < total; j++) {
+    const wh = wHead(j) * (1 - Math.min(1, wEar(j, 0) + wEar(j, 1)));
+    if (!(wh > 0) || isEye(j)) continue;
+    get(j, p);
+    const u = L.eyeX * B.head;
+    const side = 1 - smooth(0.1, 1.7, Math.abs(p.x - E.x) / u);
+    p.y += wh * dome * side * smooth(0.8, 1.8, (p.y - E.y) / u) * (1 - smooth(3, 5, (E.z - p.z) / u));
+    set(j, p);
+  }
+  // 5b. Visage de bébé (chaton) : front haut et bombé, mâchoire et joues menues.
   if (B.kitten) {
     const u = L.eyeX * B.head;
     for (let j = 0; j < total; j++) {
@@ -821,7 +834,7 @@ export function deformCat(base, B) {
       set(j, p);
     }
   }
-  // 5b. Yeux plus grands : chaque globe grandit autour de son centre, reculé dans l'orbite
+  // 5c. Yeux plus grands : chaque globe grandit autour de son centre, reculé dans l'orbite
   //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
   //     centre jusqu'au bord du globe agrandi, en fondu jusqu'à EYE_OPEN_R rayons (l'orbite s'ouvre sans plisser la
   //     face).
@@ -858,7 +871,7 @@ export function deformCat(base, B) {
       EC[s].copy(C2);
     }
   }
-  // 5c. Raccord de la tête au cou : la tête change de taille d'un bloc, le cou d'une autre ; leur déplacement est lissé
+  // 5d. Raccord de la tête au cou : la tête change de taille d'un bloc, le cou d'une autre ; leur déplacement est lissé
   //     sur la gorge et la nuque (sinon un cran sous la mâchoire du british et du scottish).
   blendShift(coat, P, coat.pos, NECK_SMOOTH, (i) => {
     const ear = Math.min(1, W.ear[i * 2] + W.ear[i * 2 + 1]);

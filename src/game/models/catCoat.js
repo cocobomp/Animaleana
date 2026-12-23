@@ -530,7 +530,7 @@ vec3 catCoat(vec3 p, vec4 part) {
     w = max(w, r.trunk * (1.0 - smoothstep(0.1, 0.62, r.h - 0.16 * smoothstep(0.6, 1.05, r.u))));
     float blot = cmpNoise(r.q * 2.3 + vec3(3.0, 1.0, 7.0) + sd) + 0.4 * cmpNoise(r.q * 5.5);
     vec3 patchC = mix(cSec, cThird, smoothstep(0.66, 0.74, blot));
-    c = mix(patchC, cBase, smoothstep(0.44, 0.56, w + edge));
+    c = mix(patchC, cBase, smoothstep(0.34, 0.66, w + edge));
   } else if (cPat < 7.5) {
     // écaille de tortue : noir et roux mêlés en marbrures fines, liste rousse possible sur le nez
     float m = cmpNoise(r.q * 6.0 + sd) * 0.6 + cmpNoise(r.q * 15.0 + 2.0) * 0.4;
@@ -832,7 +832,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v20';
+  mat.customProgramCacheKey = () => 'cat-coat-v21';
   return mat;
 }
 

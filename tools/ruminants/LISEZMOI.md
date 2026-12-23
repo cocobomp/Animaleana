@@ -33,16 +33,33 @@ Dans le jeu, `vertexOcclusion` (`ruminantLook.js`) le range dans l'attribut `ruO
 - **Liseré** : bord teinté par la robe, ciel à demi désaturé, soleil en contre-jour (ombre comprise).
 - **Rugosité par région** : mufle et yeux humides (`ruWet`), cornes et onglons satinés, poil foncé un peu lustré
   (`ruGloss`) ; reflets du ciel désaturés sur le poil (ils ne sont pas masqués par les ombres).
-- **Robes très claires** : albédo comprimé au-delà de 0,62 (laine et poil blanc saturaient à midi) et teinte crème.
+- **Robes très claires** : albédo comprimé au-delà de 0,26 (laine et poil blanc : environ 0,45) ; plus clairs, ils
+  saturaient à l'écran du téléphone en plein soleil et la toison y perdait tout son relief.
 
 ## Poil et laine
 
 - **Vache et taureau** : poil court en couches (`cowFurPlan`, `makeCowShells` dans `ruminantFur.js`), comme la chèvre ;
   pas sur le mufle, les cornes, les onglons ni la mamelle ; le masque de la robe (taches) est gardé dans les couches
   (`keepAoMap`). Qualité haute et gros plans des soins seulement.
-- **Mouton** : laine en grappes serrées (cellules de Worley, deux tailles en qualité haute, une sur téléphone), creux
-  plus sombres et plus chauds, fibres fines ; le grain froissé de la photo et sa carte de normales s'effacent sous les
-  grappes. Réglages par race dans `sheepLook.js` (`clump`, `clumpFreq`).
+- **Mouton** : boucles d'une tuile calculée une fois (`woolTile.js`, 512 px, partagée par tous les moutons : pente,
+  hauteur, creux), une lecture sur téléphone, deux en qualité haute ; le grain froissé de la photo et sa carte de
+  normales s'effacent dessous. Bien moins coûteux que les cellules de Worley d'avant, calculées à chaque pixel. Réglages par race dans `sheepLook.js` (`clump`, `clumpFreq`).
 - **Chèvre** : sens du poil (stries fines), dos plus foncé, bas des flancs plus clair, couches un peu plus longues.
+
+- **Poil long** (islandais, col noir, poitevine, Highland) : cartes couchées sur la peau, qui suivent sa pente puis
+  pendent, semées aussi entre les sommets (`sowSkin`, `densifyLocks`).
+
+## Têtes du mouton et de la chèvre (`tete/`)
+
+Les gabarits Rocketbox ont une tête à facettes et des yeux peints. `sortir.mjs` sort le maillage du GLB, `affiner.py`
+(Blender en ligne de commande) subdivise la tête, creuse les orbites et les naseaux, `appliquer.mjs` réécrit le GLB
+(os, masques et cibles de forme repris, repères `eyeBall` et `nostril` en extras). Les yeux sont de vrais globes à
+pupille horizontale, faits par le code (`ruminantEyes.js`). Puis `lod.mjs` de l'espèce et `bake-ao.mjs`.
+
+```sh
+node tools/ruminants/tete/sortir.mjs <entrée.glb> <dossier>
+Blender -b --factory-startup --python tools/ruminants/tete/affiner.py -- sheep <dossier>
+node tools/ruminants/tete/appliquer.mjs <entrée.glb> <dossier> <sortie.glb>
+```
 
 Tests : `tests/ruminantLook.test.js`.

@@ -386,7 +386,8 @@ describe('la tonte en 3D', () => {
       // la laine coupée : la plupart des sommets de laine ont leur coupe
       const cut = geo.attributes.careCut.array;
       const nCut = [...cut].filter((x) => x > 0.4).length;
-      expect(nCut).toBeGreaterThan(cut.length * 0.3);
+      // (0,28 : la tête, sans laine, a plus de sommets depuis qu'elle est arrondie)
+      expect(nCut).toBeGreaterThan(cut.length * 0.28);
       // pas de voile : AUCUN sommet que la toison déplace (masque de laine, volume lissé au-delà du masque — la lisière
       // du garrot et de l'encolure) ne garde sa laine pleine
       const mask = geo.attributes.sheepMask;
@@ -413,7 +414,7 @@ describe('la tonte en 3D', () => {
       if (c.breed === 'islandais_mouton') expect(sh.vertexShader).toContain('(1.0 - max(sState.x, careCutS))');
       expect(sh.fragmentShader).toContain('float sh = max(sState.x, min(1.0, vCareCut * 2.0)) * wool;');
       expect(sh.fragmentShader).toContain('float cutL = smoothstep(0.05, 0.45, vCareCut) * wool;');
-      expect(sh.fragmentShader).toContain('(1.0 - max(sState.x, min(1.0, vCareCut * 2.0))) * sFade(vSRest)');
+      expect(sh.fragmentShader).toContain('* wool * (1.0 - 0.75 * sh);'); // (le relief des boucles suit la coupe)
       const dsh = { vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader, uniforms: {}, defines: {} };
       sc.model.mesh.customDepthMaterial.onBeforeCompile(dsh, sc.renderer);
       expect(dsh.vertexShader).toContain('float pm = sheepPuffW * (1.0 - careCutS);');
@@ -443,8 +444,11 @@ describe('la traite en 3D', () => {
       if (c.species === 'goat') {
         // (vue de derrière : les deux trayons bien l'un à côté de l'autre, pas l'un derrière l'autre)
         expect(s0.teats.R.x - s0.teats.L.x).toBeGreaterThan(40);
-        // (la mamelle sombre de l'alpine éclaircie le temps de la traite)
-        if (c.breed === 'alpine') expect(sc.model.uniforms.gUdder.value.getHSL({}).l).toBeGreaterThan(udder0.getHSL({}).l + 0.08);
+        // (la mamelle de l'alpine éclaircie le temps de la traite ; sa robe de base est déjà moins sombre)
+        if (c.breed === 'alpine') {
+          expect(sc.model.uniforms.gUdder.value.getHSL({}).l).toBeGreaterThan(udder0.getHSL({}).l);
+          expect(sc.model.uniforms.gUdder.value.getHSL({}).l).toBeGreaterThan(0.2);
+        }
       }
       const full = sc.model.udderFill;
       const left = ctx.buttons.find((b) => b.text.includes('👈')).opts;

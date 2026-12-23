@@ -20,8 +20,10 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { makeSheepUniforms, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
-import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
-import { vertexOcclusion } from './ruminantLook.js';
+import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
+import { hoofCenters } from './ruminantHooves.js';
+import { addRuminantEyes } from './ruminantEyes.js';
+import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { GO_HOLD, restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
@@ -47,6 +49,9 @@ export const FAR_STEP = 2;
 /** Vitesses « naturelles » des allures (m/s, mouton de taille 1) si le GLB ne les donne pas. */
 export const NATURAL_SPEED = { walk: 0.77, trot: 2.12, run: 5.0 };
 
+/** Mèches longues : un point de peau par sow² (m), écart entre deux mèches, largeur, nombre (qualité haute, basse). */
+const LONG_LOCKS = { sow: 0.02, gap: 0.021, width: 0.044, max: 900, maxLow: 360 };
+const LOCK_LOOK = ruminantLookUniforms('sheep');
 const MOVING = ['walk', 'trot', 'run'];
 const ONCE = ['bleat', 'lie_down', 'get_up', 'jump'];
 const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR', 'R', false]];
@@ -516,30 +521,16 @@ export function measureSheep(base, pos, H) {
     if (pos[i * 3 + 1] > skull.y) skull.set(0, pos[i * 3 + 1], z);
   }
   if (!Number.isFinite(skull.y)) skull.set(0, headY, hh.z);
-  // yeux : les sommets portés par l'os « eyes » (sinon à mi-chemin entre la tête et le nez) ; l'œil gauche (x > 0) :
-  // centre et rayon (œil dessiné sur les faces sombres, sheepCoat.js)
+  // yeux : le globe noté dans le GLB (mouton, chèvre), sinon à mi-chemin entre la tête et le nez ; œil gauche (x > 0) :
+  // centre et rayon
   const eye = V(0, (skull.y + nose.y) / 2 + 0.01, hh.z + (nose.z - hh.z) * 0.38);
   const eyeL = { c: V(0.06, eye.y, eye.z), r: 0.009 };
-  const eyesB = bi('eyes');
-  if (eyesB >= 0) {
-    let n0 = 0;
-    const acc = V();
-    const accL = V();
-    const ptsL = [];
-    for (let i = 0; i < n; i++) {
-      if (dom[i] !== eyesB) continue;
-      acc.add(_v.set(0, pos[i * 3 + 1], pos[i * 3 + 2]));
-      n0++;
-      if (pos[i * 3] > 0) {
-        ptsL.push(V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
-        accL.add(ptsL[ptsL.length - 1]);
-      }
-    }
-    if (n0 > 3) eye.copy(acc.multiplyScalar(1 / n0));
-    if (ptsL.length > 1) {
-      eyeL.c.copy(accL.multiplyScalar(1 / ptsL.length));
-      eyeL.r = Math.max(0.006, Math.min(0.014, Math.max(...ptsL.map((q) => q.distanceTo(eyeL.c)))));
-    }
+  const ball = base.extras?.eyeBall;
+  if (ball) {
+    const rise = hh.y - base.heads[headB].y;
+    eye.set(0, ball[1] + rise, ball[2]);
+    eyeL.c.set(ball[0], ball[1] + rise, ball[2]);
+    eyeL.r = ball[6];
   }
   // soles : sommets des onglons de chaque membre, les plus bas, et le bout des onglons (le plus en avant)
   const soles = base.legChains.map((c) => {
@@ -600,30 +591,32 @@ export function measureSheep(base, pos, H) {
  */
 function sheepLocks(base, S, B) {
   if (!(B.long > 0.005)) return null;
-  const key = B.long.toFixed(3);
+  const isHigh = gfx.quality === 'high';
+  const key = `${B.long.toFixed(3)}|${isHigh}`;
   S.locks ??= new Map();
   if (S.locks.has(key)) return S.locks.get(key);
   const P = base.prim;
-  const n = P.count;
-  const pos = S.pos;
   const M = S.measure;
   const Hh = Math.max(0.05, M.topY - M.bellyY);
+  // (dPos : la racine rentre avec la cible « shorn » du corps, toison à moitié tondue)
+  const skin = sowSkin({ pos: S.pos, nrm: P.puffN, si: P.si, sw: P.sw, dPos: P.dPos }, P.index, LONG_LOCKS.sow);
+  const { pos } = skin;
   const cand = [];
-  for (let i = 0; i < n; i++) {
-    if (P.mask[i * 4] < 0.6 || P.mask[i * 4 + 1] > 0.2 || P.mask[i * 4 + 2] > 0.2 || P.trunk[i] < 0.75) continue;
+  for (let i = 0; i < skin.count; i++) {
+    const v = skin.of[i];
+    if (P.mask[v * 4] < 0.6 || P.mask[v * 4 + 1] > 0.2 || P.mask[v * 4 + 2] > 0.2 || P.trunk[v] < 0.75) continue;
     const hl = (pos[i * 3 + 1] - M.bellyY) / Hh;
-    if (hl < -0.25 || P.nrm[i * 3 + 1] < -0.55) continue;
+    if (hl < -0.25 || skin.nrm[i * 3 + 1] < -0.55) continue;
     cand.push({ i, hl });
   }
-  const picks = spreadLocks(cand, pos, 0.032, 560).map(({ i, hl }) => ({
+  const picks = spreadLocks(cand, pos, LONG_LOCKS.gap, isHigh ? LONG_LOCKS.max : LONG_LOCKS.maxLow).map(({ i, hl }) => ({
     i,
-    len: B.long * (0.75 + 0.55 * (1 - Math.min(1, Math.max(0, hl)))) * (0.85 + 0.3 * lockHash(i + 5)),
-    w: 0.075 + 0.025 * lockHash(i + 9),
+    len: B.long * (0.75 + 0.55 * (1 - Math.min(1, Math.max(0, hl)))) * (0.8 + 0.4 * lockHash(i + 5)),
+    w: LONG_LOCKS.width * (0.8 + 0.4 * lockHash(i + 9)),
     back: pos[i * 3 + 2] < M.hipZ + 0.05 ? 0.4 : 0.1,
-    side: 0,
+    side: lockHash(i + 31) < 0.5 ? 0 : 1,
   }));
-  // (dPos : la racine rentre avec la cible « shorn » du corps, toison à moitié tondue)
-  const geo = lockCards(picks, { pos, nrm: P.puffN, si: P.si, sw: P.sw, dPos: P.dPos }, 0.006);
+  const geo = lockCards(picks, skin, 0.006);
   S.locks.set(key, geo);
   return geo;
 }
@@ -722,6 +715,8 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   uniforms.sKnee.value.set(M.kneeY[0], M.kneeY[1], M.kneeY[2], (M.hipZ + M.shZ) / 2);
   uniforms.sHead.value.set(M.eye.z, M.eye.y, M.noseZ, M.skull.y);
   uniforms.sEye.value.set(M.eyeL.c.x, M.eyeL.c.y, M.eyeL.c.z, M.eyeL.r);
+  uniforms.sClaw.value.set(...hoofCenters({ pos: S.pos, mask: base.prim.mask, count: base.prim.count, middle: uniforms.sKnee.value.w }));
+  if (base.extras.nostril) uniforms.sNostril.value.fromArray(base.extras.nostril).y += S.rise;
   const { mat, depth } = sheepMaterial(base.prim.material, uniforms);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox, skeleton, meshes: [], anim: null,
     margin: WOOL_MARGIN + (B.puff ?? 0) * (1 + (B.lumps ?? 0)) + (B.folds ?? 0) + (B.long ?? 0) };
@@ -743,6 +738,9 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
       sm.morphTargetInfluences = mesh.morphTargetInfluences;
       return sm;
     },
+  });
+  const eyes = addRuminantEyes({
+    eyeBall: base.extras.eyeBall, shape: S, headBone: headB, headInverse: skeleton.boneInverses[base.index.get('head')], coat: B.colors.face,
   });
   // Cornes (béliers, races cornues) : à la taille de la race, rigides sur la tête.
   let horns = null;
@@ -771,7 +769,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   const lockGeo = sheepLocks(base, S, B);
   if (lockGeo) {
     const w = new THREE.Color(B.colors.wool);
-    locks = new SheepMesh(lockGeo, lockMaterial(lockU, w, w.clone().multiplyScalar(1.06), 'sheep_locks'), hb);
+    locks = new SheepMesh(lockGeo, lockMaterial(lockU, w, w.clone().multiplyScalar(0.9), 'sheep_locks', 'fine', LOCK_LOOK), hb);
     locks.name = 'sheep_locks';
     locks.bind(skeleton, new THREE.Matrix4());
     locks.castShadow = false;
@@ -837,6 +835,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     mesh,
     coatMesh: mesh,
     shells,
+    eyes,
     horns,
     locks,
     lockUniforms: lockU,

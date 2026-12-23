@@ -59,7 +59,6 @@ const FRAGMENT_PATCH = [
   ['#include <common>', '#include <common>\nvarying float vCareCut;'],
   ['float sh = sState.x * wool;', 'float sh = max(sState.x, min(1.0, vCareCut * 2.0)) * wool;'],
   ['vec3 col = mix(skin, wc, wool);', `vec3 col = mix(skin, wc, wool);\n${CUT_F}`],
-  ['(1.0 - sState.x) * sFade(vSRest)', '(1.0 - max(sState.x, min(1.0, vCareCut * 2.0))) * sFade(vSRest)'],
 ];
 let warned = false;
 function apply(sh, key, list) {

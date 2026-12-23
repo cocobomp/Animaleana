@@ -947,8 +947,8 @@ describe('van : deux moutons ou chèvres dans une place sans se traverser', () =
         expect(Math.max(...ks) * 0.02 + 0.02).toBeLessThan(stall.zFront + 0.22);
         expect(Math.min(...ks) * 0.02).toBeGreaterThan(stall.zRear - 0.28);
         const xs = [...S.values()];
-        expect(Math.min(...xs.map((q) => q[0]))).toBeGreaterThan(0.025);
-        expect(Math.max(...xs.map((q) => q[1]))).toBeLessThan(0.88);
+        expect(Math.min(...xs.map((q) => q[0])), `${breed} ${sex}`).toBeGreaterThan(0.02); // (oreilles du bouc arrondies : 3 mm de plus de chaque côté)
+        expect(Math.max(...xs.map((q) => q[1])), `${breed} ${sex}`).toBeLessThan(0.885);
       }
       // seule dans sa place : au milieu
       const v1 = await vehicleWith([[a.id]], ents);

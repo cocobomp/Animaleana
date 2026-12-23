@@ -276,13 +276,29 @@ const COLOR_F = /* glsl */ `
     float ring = head * (1.0 - ear) * smoothstep(0.55, 0.72, hz + (n2 - 0.5) * 0.08);
     col = mix(col, cTan, ring * cMark.x);
   }
+  // Robe foncée ou rousse : jamais unie — dos, cou et bas des membres plus soutenus, flancs et ventre plus clairs, plages
+  // roussies par le soleil sur le poil noir. Le blanc n'y touche pas (il paraîtrait sale).
+  {
+    float tone = 1.0 - smoothstep(0.25, 0.5, dot(col, LUM));
+    float plage = cNoise(p * vec3(3.4, 2.6, 2.6) + 11.0) * 0.65 + n2 * 0.35 - 0.5;
+    float body = (1.0 - head) * (1.0 - leg) * (1.0 - tail);
+    float shade = mix(0.18, -0.2, smoothstep(0.1, 0.95, hl)) * body - 0.16 * lowLeg - 0.06 * head;
+    col *= 1.0 + (shade + plage * 0.45) * tone;
+    float black = 1.0 - smoothstep(0.02, 0.09, dot(col, LUM));
+    col += vec3(0.02, 0.0105, 0.005) * black * body * smoothstep(-0.12, 0.28, plage + hairN * 0.25);
+  }
   // Peau : nez (couleur de la race) et intérieur des oreilles (rosé, assombri sur une robe sombre).
   float lc = dot(col, LUM);
   vec3 earSkin = mix(col * 1.25 + vec3(0.03, 0.01, 0.01), vec3(0.78, 0.52, 0.48), smoothstep(0.1, 0.5, lc));
   // (paupières des lunettes de la Normande : foncées comme le tour des yeux, pas roses)
   col = mix(col, mix(mix(cNose, cTan, lun), earSkin, ear), skin);
   col = mix(col, cUdder, udder);
-  col = mix(col, mix(cHorn, cHornTip, smoothstep(0.5, 1.0, vCAux.z)), horn);
+  // (base de la corne : le poil remonte dessus en touffes, puis un bourrelet plus sombre et des anneaux — nette, la
+  // corne semblait plantée)
+  float along = vCAux.z + hairEdge * 0.05 + (n2 - 0.5) * 0.05;
+  float bare = smoothstep(0.05, 0.1, along);
+  float rings = 1.0 - (1.0 - smoothstep(0.12, 0.4, along)) * (0.3 + 0.18 * sin(vCAux.z * 170.0));
+  col = mix(col, mix(cHorn, cHornTip, smoothstep(0.5, 1.0, vCAux.z)) * rings, horn * bare);
   col = mix(col, cHoof, hoof * (1.0 - horn));
   col *= 1.0 + 0.34 * hairN * (1.0 - horn) * (1.0 - hoof) * (1.0 - udder) * (1.0 - skin);
   // Poil long : mèches sur le tronc, plus marquées vers le bas ; reflets un peu plus clairs au bout.
@@ -374,7 +390,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, COW_LOOK);
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v5';
+  mat.customProgramCacheKey = () => 'cow-coat-v6';
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

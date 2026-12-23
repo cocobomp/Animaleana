@@ -18,7 +18,6 @@
 // Le même shader pousse la peau le long de la normale : embonpoint, respiration, queue gonflée de peur, coupe du salon.
 
 import * as THREE from 'three';
-import { isHigh } from '../gfx.js';
 import { catTraits } from '../../sim/catBreeds.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
@@ -290,6 +289,7 @@ float catCurlMask(vec3 p, vec4 part) {
 // Relief fin du museau (repère de repos, unité : demi-écart des yeux, origine au bout du nez) : truffe en saillie, narines
 // creusées, sillon, fente de la bouche qui passe sous les coussinets et remonte vers la joue. x : hauteur, y : creux (0 à 1).
 vec2 catFaceRelief(vec3 F) {
+  if (F.z < -1.35) return vec2(0.0);
   float ax = abs(F.x);
   float fore = smoothstep(-1.35, -0.8, F.z);
   float wide = mix(0.5, 1.15, smoothstep(-0.2, 0.12, F.y));
@@ -535,6 +535,10 @@ const COLOR_F = /* glsl */ `
 const float NOSE_IN = ${NOSE_MASK[0]};
 const float NOSE_OUT = ${NOSE_MASK[1]};
 const float NOSE_PINK = ${NOSE_MASK[2]};
+// (relief du museau : lu ici une fois, pour les creux de la couleur et pour la normale, BUMP_F)
+vec3 cmpF = (vCmpPos - vec3(cMisc.x, cKeepS[0].yz)) / cEye.x;
+vec2 cmpRelief = cKeepS[0].w > 0.0 && vCmpPart.z > 0.5 ? catFaceRelief(cmpF) : vec2(0.0);
+float cmpReliefK = 1.0 - smoothstep(0.08, 0.2, length(fwidth(cmpF)));
 if (cOn > 0.5) {
   vec3 c0 = diffuseColor.rgb;
   vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
@@ -634,16 +638,9 @@ if (cOn > 0.5) {
   float tuftN = cmpNoise(CMP_ROT * hairQ * 210.0) - 0.5;
   float hairN = (cmpNoise(CMP_ROT * hairQ * 800.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 800.0));
   float hairK = (1.0 - cHair.x) * (1.0 - 0.7 * cHair.y);
-  // (deux lectures : au bord d'une rayure, poils clairs et foncés mêlés)
   float hairReach = mix(0.011, 0.004, vCmpPart.z) * hairK;
-  float hairOff = (tuftN * 0.55 + hairN * 1.6) * hairReach;
-  // (qualité haute, de près ; au téléphone, au loin et sur les brins des couches, une seule)
-#if defined( CAT_SHELL ) || ! defined( CAT_HQ )
-  vec3 coat = catCoat(vCmpPos - hairDir * hairOff, vCmpPart);
-#else
-  vec3 coat = catCoat(vCmpPos - hairDir * (hairOff + 0.32 * hairReach), vCmpPart);
-  if (hairFw < 0.0016 && hairReach > 0.0) coat = 0.5 * (coat + catCoat(vCmpPos - hairDir * (hairOff - 0.32 * hairReach), vCmpPart));
-#endif
+  // (une seule lecture : une deuxième, pour mêler les poils au bord des rayures, coûtait un tiers de l'image en gros plan)
+  vec3 coat = catCoat(vCmpPos - hairDir * (tuftN * 0.55 + hairN * 1.6) * hairReach, vCmpPart);
   detail = mix(detail, 1.0 + (detail - 1.0) * 0.45, hairK);
   detail *= 1.0 + hairK * (0.42 * hairN + 0.16 * tuftN);
   float l = dot(coat, LUM);
@@ -685,12 +682,11 @@ if (cOn > 0.5) {
     diffuseColor.rgb = mix(diffuseColor.rgb, pale, rest * wild * max(muz * 0.8, halo * 0.42));
     diffuseColor.rgb *= 1.0 - 0.7 * (1.0 - smoothstep(1.0, 1.24, eR));
     // (creux du museau : assombris comme une ombre, sans trait ; fondus au loin)
-    float px = length(fwidth(F));
-    float near = 1.0 - smoothstep(0.08, 0.2, px);
+    float near = cmpReliefK;
     vec2 g = vec2((ax - 0.24) / 0.1, (F.y + 0.16 + ax * 0.05) / 0.085);
     vec2 gi = floor(g);
     float dots = (1.0 - smoothstep(0.1, 0.3, length(g - gi - 0.5))) * step(0.0, gi.x) * step(gi.x, 3.0) * step(-2.0, gi.y) * step(gi.y, 0.0) * smoothstep(-0.9, -0.5, F.z);
-    float dip = catFaceRelief(F).y;
+    float dip = cmpRelief.y;
     diffuseColor.rgb *= 1.0 - near * max(dip * dip * dip * 0.7, dots * 0.22) * (1.0 - cHair.x * 0.4);
   }
 }`;
@@ -699,11 +695,7 @@ if (cOn > 0.5) {
 const BUMP_F = /* glsl */ `
 if (cOn > 0.5 && cRole > 0.5 && (cHair.y > 0.0 || cHair.w > 0.0 || cKeepS[0].w > 0.0)) {
   float fade = 1.0 - smoothstep(0.25, 0.9, length(fwidth(vCmpPos)) * 150.0);
-  float hh = 0.0;
-  if (cKeepS[0].w > 0.0) {
-    vec3 F = (vCmpPos - vec3(cMisc.x, cKeepS[0].yz)) / cEye.x;
-    hh = step(0.5, vCmpPart.z) * catFaceRelief(F).x * cEye.x * (1.0 - smoothstep(0.08, 0.2, length(fwidth(F))));
-  }
+  float hh = cmpRelief.x * cEye.x * cmpReliefK;
   hh += (cHair.y * 0.0007 * catCurlH(vCmpPos) * catCurlMask(vCmpPos, vCmpPart) + cHair.w * 0.0012 * catWrinkleH(vCmpPos, vCmpPart)) * fade;
   vec2 dH = vec2(dFdx(hh), dFdy(hh));
   vec3 sx = dFdx(-vViewPosition);
@@ -801,7 +793,6 @@ export function catCoatMaterial(src, shared, opts) {
     mat.customProgramCacheKey = () => 'cat-eye-v5';
     return mat;
   }
-  const high = isHigh();
   const keep = opts.keep ?? {};
   const spheres = [...(keep.spheres ?? [])];
   while (spheres.length < MAX_KEEP) spheres.push({ s: new THREE.Vector4(0, 0, 0, 0), l: 0 });
@@ -822,7 +813,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}`);
     // (pompon du bobtail, cmpStubK : ni relief ni occlusion de la texture — tous deux convergent en étoile au bout de la
     // longue queue d'origine, d'où viennent ses coordonnées : des plis en tourbillon au bout de la boule)
-    sh.fragmentShader = (high ? '#define CAT_HQ\n' : '') + sh.fragmentShader
+    sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `float cmpStubK = cStub * smoothstep(0.3, 0.8, vCmpPart.y);\n#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
@@ -830,7 +821,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', 'cRole')}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => `cat-coat-v15${high ? 'h' : 'l'}`;
+  mat.customProgramCacheKey = () => 'cat-coat-v18';
   return mat;
 }
 
@@ -853,7 +844,7 @@ export function catLidMaterial(coatMat) {
       .replace('#include <common>', '#include <common>\nvarying float vLidRim;')
       .replace('#include <alphamap_fragment>', 'diffuseColor.rgb *= mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>');
   };
-  mat.customProgramCacheKey = () => 'cat-lid-v6';
+  mat.customProgramCacheKey = () => 'cat-lid-v7';
   return mat;
 }
 

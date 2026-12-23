@@ -1,6 +1,6 @@
 // Gabarit des chats réalistes (src/game/models/catReal.js) : les proportions de chaque chat.
 //
-// Un seul modèle sert aux 15 races (src/sim/catBreeds.js) et à tous les âges : le chat de Claire (claireanne3d,
+// Un seul modèle sert aux 19 races (src/sim/catBreeds.js) et à tous les âges : le chat de Claire (claireanne3d,
 // CC-BY 4.0), chaton compris (proportions d'un petit : KITTEN_SHAPE). Chaque race est obtenue
 // en déformant le modèle par ses os (pattes, dos, tronc, encolure, tête, museau, oreilles, queue) et en poussant la
 // peau pour le poil (poil long, collerette, culottes, panache de la queue) ; le shader de la robe fait le reste (poil
@@ -9,6 +9,8 @@
 
 import { SPECIES } from './species.js';
 import { catTraits } from './catBreeds.js';
+import { isCross } from './crossBreed.js';
+import { crossSheet } from './crossSheets.js';
 
 /**
  * Champs (absents = valeur de ONE) :
@@ -81,6 +83,14 @@ export const CAT_BUILDS = {
   // Bobtail japonais : fin, grandes oreilles, queue courte en pompon.
   // (poil ras, mais pompon touffu : couches de poil sur le pompon seulement — tailFur —, en haute qualité et de près)
   bobtail: { legs: 1.04, legW: 0.92, girth: 0.92, head: 0.98, snout: 1.1, earSize: 1.25, earW: 1.05, tailLen: 0.24, stub: 1, tailFur: 2.2, shells: 3 },
+  // (races de moreBreeds.js) exotic : le persan au poil court et dense, tête ronde et face plate.
+  exotic: { legs: 0.8, legW: 1.16, back: 0.92, girth: 1.2, head: 1.17, headW: 1.16, snout: 0.58, muzzleW: 1.12, flat: 0.7, neck: 0.74, earSize: 0.76, earOut: 0.16, earRound: 0.6, tailLen: 0.84, tailThick: 1.2, fur: 0.007, plush: 0.9 },
+  // Somali : l'abyssin au poil mi-long — collerette, culottes et queue de renard.
+  somali: { legs: 1.08, legW: 0.9, back: 1.05, girth: 0.92, head: 0.95, headW: 0.93, snout: 1.15, neck: 1.05, earSize: 1.32, earW: 1.14, tufts: 0.5, furnish: 0.7, tailLen: 1.05, fur: 0.009, ruff: 0.015, breeches: 0.9, tailFur: 1.9, shells: 3 },
+  // Angora turc : long, fin et haut sur pattes, petite tête en coin, grandes oreilles rapprochées, queue en plumeau.
+  angora_turc: { legs: 1.1, legW: 0.86, back: 1.07, girth: 0.86, head: 0.9, headW: 0.87, snout: 1.2, muzzleW: 0.86, neck: 1.12, earSize: 1.3, earW: 1.06, tufts: 0.3, furnish: 0.7, tailLen: 1.1, fur: 0.009, ruff: 0.015, breeches: 0.9, tailFur: 1.8, shells: 3 },
+  // Bleu russe : élégant et musclé, tête en coin au front plat, grandes oreilles larges à la base, poil double en velours.
+  bleu_russe: { legs: 1.09, legW: 0.92, back: 1.06, girth: 0.9, head: 0.93, headW: 0.9, snout: 1.16, muzzleW: 0.94, neck: 1.1, earSize: 1.36, earW: 1.18, earOut: 0.08, tailLen: 1.05, fur: 0.002, plush: 0.7 },
 };
 
 /**
@@ -124,7 +134,8 @@ export function catBuild(look = {}, stage = 'adult') {
   const id = look.breed && CAT_BUILDS[look.breed] ? look.breed : null;
   const breed = id ? breedById(id) : null;
   const tr = catTraits(look, breed);
-  const B = { ...ONE, model: 'adult', ears: 'up', ...(id ? CAT_BUILDS[id] : {}) };
+  const sheet = crossSheet('cat', look, { table: CAT_BUILDS, one: { ears: 'up', ...ONE } }) ?? (id ? CAT_BUILDS[id] : {});
+  const B = { ...ONE, model: 'adult', ears: 'up', ...sheet };
   if (!id) {
     // Race sans gabarit : d'après les traits du look (poil, oreilles, queue).
     if (tr.hair === 'long') Object.assign(B, { fur: 0.016, ruff: 0.018, breeches: 0.8, tailFur: 1.4, shells: 4 });
@@ -137,7 +148,7 @@ export function catBuild(look = {}, stage = 'adult') {
     if (tr.earType === 'cat_small') B.earSize = 0.7;
     if (tr.earType === 'cat_lynx') Object.assign(B, { earSize: 1.2, tufts: 1 });
   }
-  if (tr.stubTail && !B.stub) Object.assign(B, { stub: 1, tailLen: 0.24 });
+  if (tr.stubTail && !B.stub && !isCross(look)) Object.assign(B, { stub: 1, tailLen: 0.24 });
   B.kitten = kitten;
   if (kitten) {
     // Traits de race plus doux que chez l'adulte (poil encore court, face moins plate, oreilles

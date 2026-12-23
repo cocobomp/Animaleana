@@ -722,7 +722,7 @@ describe('👪 le coin des parents', () => {
     const ui = fakeUi();
     C.openParentsCorner(ui, { email: null });
     const text = ui.box.textContent;
-    expect(text).toContain('Deux choses facultatives envoient des données');
+    expect(text).toContain('Trois choses facultatives envoient des données');
     expect(text).not.toContain('passent d\'abord par une question');
     // Pas de « page du jeu sur l'App Store ou Google Play » : les applis n'y sont pas encore, et le site est pour tous.
     expect(text).not.toMatch(/App Store|Google Play|Nous contacter|Écrivez-nous/);
@@ -877,17 +877,19 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
     expect(count(en, 'ADRESSE DE CONTACT')).toBe(1);
   });
 
-  it('le contenu : en vigueur le 19 décembre 2026, l\'appli ne collecte rien, le site, les avis effacés après 12 mois', () => {
+  it('le contenu : en vigueur le 23 décembre 2026, l\'appli ne collecte rien, le site, les avis effacés après 12 mois', () => {
     const f = visible(fr);
     const e = visible(en);
-    expect(f).toContain('en vigueur depuis le 19 décembre 2026');
-    expect(e).toContain('effective December 19, 2026');
+    expect(f).toContain('en vigueur depuis le 23 décembre 2026');
+    expect(e).toContain('effective December 23, 2026');
     for (const s of ['ne collecte aucune donnée', 'particulier', 'Ce n\'est pas une entreprise', 'Zurich', 'Firebase Authentication',
-      'au plus tard 12 mois après leur arrivée', 'Supprimer mon compte', 'iCloud', 'RGPD', 'nLPD', 'PFPDT', 'Family Link', 'pas de publicité']) {
+      'au plus tard 12 mois après leur arrivée', 'Supprimer mon compte', 'iCloud', 'RGPD', 'nLPD', 'PFPDT', 'Family Link', 'pas de publicité',
+      '« 📷 Mon vrai animal »', 'La photo n\'est pas gardée', 'Cloudflare']) {
       expect(f, s).toContain(s);
     }
     for (const s of ['collects no data', 'private individual', 'It is not a company', 'Zurich', 'Firebase Authentication',
-      'at the latest 12 months after they arrive', 'Delete my account', 'iCloud', 'GDPR', 'nFADP', 'FDPIC', 'Family Link', 'no ads']) {
+      'at the latest 12 months after they arrive', 'Delete my account', 'iCloud', 'GDPR', 'nFADP', 'FDPIC', 'Family Link', 'no ads',
+      '“📷 My real pet”', 'The photo is not kept', 'Cloudflare']) {
       expect(e, s).toContain(s);
     }
     // (les deux versions ont les mêmes parties)

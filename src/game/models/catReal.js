@@ -1,4 +1,4 @@
-// Chats réalistes : un modèle d'artiste pour les 15 races et tous les âges (src/sim/catLook.js), le chat de Claire
+// Chats réalistes : un modèle d'artiste pour les 19 races et tous les âges (src/sim/catLook.js), le chat de Claire
 // (claireanne3d, Sketchfab, « Cat game asset », CC-BY 4.0), la tête ajustée sur une sculpture réaliste (nonlly,
 // Sketchfab, « Imagine cat », CC-BY 4.0 ; tools/chat/hd), préparé et animé pour le jeu (public/models/cat_adult.glb,
 // tools/chat/). Le chaton est ce chat aux proportions d'un petit.

@@ -7,6 +7,7 @@ import { t } from '../i18n.js';
 import { isSandbox } from '../sim/profile.js';
 import { salePrice, saleFactors, saleBlock, notOurs, adoptedFree } from '../sim/sale.js';
 import { animalPic } from './animalPic.js';
+import { breedLabel } from './crossName.js';
 import { pickBuyer, sellWithGame } from '../game/sale.js';
 
 const ARM_MS = 900; // « Oui, vendre » s'allume après ce délai
@@ -57,6 +58,7 @@ function sellModal(ui, a) {
   ui.showModal([
     h('h2', { class: 'sell-title' }, t('sell_title', named(a))),
     h('div', { class: 'sell-pic' }, animalPic(g, a, 160, 120, 'sell-thumb')),
+    h('small', { class: 'sell-breed' }, breedLabel(a)),
     h('p', { class: 'sell-price' }, priceLine(g, a, price)),
     factorList(a),
     h('p', { class: 'note' }, t('sell_why')),

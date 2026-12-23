@@ -3,13 +3,14 @@
 // famille de cet animal-là. S'ouvre depuis la fiche de l'animal (🌳 Sa famille) et le 📖 Journal (onglet Familles).
 
 import { h } from './dom.js';
-import { t, L } from '../i18n.js';
+import { t } from '../i18n.js';
 import { SPECIES, getBreed } from '../sim/species.js';
 import { DAYS_PER_YEAR } from '../sim/time.js';
 import { pedigree, familySize } from '../sim/pedigree.js';
 import { isFoster } from '../sim/openDay.js';
 import { lifeStage } from '../sim/animal.js';
 import { animalPic, animalThumbSpec } from './animalPic.js';
+import { breedLabel } from './crossName.js';
 import { thumb } from '../game/thumbScenes.js';
 import { coatName } from './names.js';
 import './familyBook.css';
@@ -19,9 +20,6 @@ const SELF_PIC = { w: 160, h: 120 };
 
 const sexIcon = (rec) => (rec.sex === 'f' ? '♀' : '♂');
 const MONTHS_PER_YEAR = 12;
-
-/** La race (« Croisé » pour un mélange). (Comme panels.js breedName, sans l'importer : pas de boucle d'imports.) */
-const breedName = (rec) => (rec.breed === 'mix' ? t('mixBreed') : L(getBreed(rec.species, rec.breed)?.name));
 
 /** L'âge : « 3 mois », « 2 ans ». */
 function ageText(a) {
@@ -81,7 +79,7 @@ function knownCard(ui, rec, role, onPick, size = CARD_PIC, cls = '') {
   familyPic(ui.game, rec, size, 'fam-pic'),
   role ? h('span', { class: 'fam-role' }, role) : null,
   h('b', { class: 'fam-name' }, `${rec.name} ${sexIcon(rec)}`),
-  h('small', { class: 'fam-breed' }, [breedName(rec), coat].filter(Boolean).join(' · ')),
+  h('small', { class: 'fam-breed' }, [breedLabel(rec), coat].filter(Boolean).join(' · ')),
   rec.gone ? h('small', { class: 'fam-gone' }, goneLine(rec)) : null);
 }
 
@@ -161,7 +159,7 @@ export function familyTab(ui) {
       familyPic(ui.game, a, LIST_PIC, 'list-thumb'),
       h('span', { class: 'card-main' },
         h('b', {}, `${a.name} ${sexIcon(a)}`),
-        h('small', {}, `${breedName(a)} · ${ageText(a)}`),
+        h('small', {}, `${breedLabel(a)} · ${ageText(a)}`),
         h('small', {}, n ? t('fam_size', { n }) : t('fam_size0'))),
       h('span', { class: 'fam-go', 'aria-hidden': 'true' }, '🌳'));
   }))];

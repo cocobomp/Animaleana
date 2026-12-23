@@ -4,6 +4,7 @@
 // du front aux sabots ; la toison du mérinos, serrée, se dresse et gagne le front ; la face et le bas des pattes sont ras.
 import * as THREE from 'three';
 
+import { breedKey, breedRow } from '../../sim/crossBreed.js';
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
 import { CARD_KIND } from './furSow.js';
 import { cardShears, fleeceShape, wearFleece } from './sheepFleeceCards.js';
@@ -36,6 +37,8 @@ const LAMB = { share: 0.55, max: 0.029, lift: 1.1 };
 const HAIR = { face: 0.013, ear: 0.015, leg: 0.017 };
 /** Mèches en plus sur la laine de la tête et des pattes, en moins sur le poil ras (part de la surface couverte). */
 const DENSE = { head: 1.8, leg: 1.4, short: 0.5 };
+/** Pattes d'un croisé : laineuses à partir de cette longueur (m). */
+const WOOLLY_LEG = 0.02;
 /** Épaisseur de la laine en mèches au-dessus de la peau (part de sa longueur, dressée tout droit). */
 const THICK = 0.45;
 /** Pas de poil à moins de tant de rayons du centre de l'œil, ni dans les derniers centimètres du nez. */
@@ -44,9 +47,16 @@ const BARE = { eye: 2.1, nose: 0.02 };
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
+/** Laine du front et des joues d'un croisé : celle du parent dont il a la tête ; pattes : laineuses ou rases, pas à demi. */
+function settleWool(plan, { cross: { mix: races, genes } }) {
+  const head = FLEECE[races[genes.head >= 0.5 ? 1 : 0]] ?? FLEECE.merinos;
+  Object.assign(plan, { cap: head.cap, cheek: head.cheek, leg: plan.leg < WOOLLY_LEG ? 0 : plan.leg });
+}
+
 /** Longueurs de la laine (m) d'un gabarit (sheepBuild). */
 export function sheepCardPlan(B) {
-  const plan = { ...(FLEECE[B.breed] ?? FLEECE.merinos) };
+  const plan = { ...breedRow(FLEECE, B, { rest: FLEECE.merinos }) };
+  if (B.cross) settleWool(plan, B);
   if (B.stage === 'adult') return plan;
   const k = B.stage === 'baby' ? 1 : 0.5;
   for (const zone of ['body', 'low', 'neck', 'cap', 'cheek', 'leg']) plan[zone] = mix(plan[zone], Math.min(LAMB.max, plan[zone] * LAMB.share), k);
@@ -163,7 +173,7 @@ export function makeSheepCards({ B, prim, shape: S, uniforms, bare, ...rest }) {
   S.cards ??= new Map();
   const plan = sheepCardPlan(B);
   const at = sheepHairAt(plan, woolLand(S.measure, B));
-  const shape = cardShape(S.cards, `${B.breed}|${B.stage}`, { geo: fleeceShape(prim, S, B), count: COUNT, seed: 23, keep: KEEP, at });
+  const shape = cardShape(S.cards, `${breedKey(B)}|${B.stage}`, { geo: fleeceShape(prim, S, B), count: COUNT, seed: 23, keep: KEEP, at });
   if (!shape) return null;
   const cards = new FurCards({ shape, plain, look: [1, 0.72, 0.12, 0.7], watch: () => `${uniforms.sState.value.x.toFixed(2)}|${wetStamp(uniforms)}`, ...rest });
   cards.thick = plan.body * plan.lift * THICK;

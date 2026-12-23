@@ -4,7 +4,7 @@
 // vitesse, et la forme de la longe qui pend entre la main et l'anneau du licol (src/game/Leading.js la dessine).
 
 import { wears, unsaddle } from './gear.js';
-import { getBreed } from './species.js';
+import { isTooSmall } from './crossBreed.js';
 
 export const LEAD = {
   maxOnFoot: 1, // à pied : un cheval en main
@@ -146,15 +146,13 @@ export function pullIn(pos, spot, maxGap = LEAD.maxGap) {
   return { x: spot.x + (dx / d) * maxGap, z: spot.z + (dz / d) * maxGap };
 }
 
-const isMini = (a) => !!getBreed('horse', a.breed)?.noRide;
-
 /**
  * Partie d'avant les poneys miniatures (une seule fois, src/sim/profile.js migrate) : si tous les chevaux de la ferme
  * sont des poneys miniatures, ils restent montables (legacyRide) — sinon l'enfant ne pourrait plus monter du tout.
  */
 export function keepLegacyRide(animals = []) {
   const horses = animals.filter((a) => a?.species === 'horse' && !a.client && !a.guest && !a.foster);
-  if (!horses.length || !horses.every(isMini)) return;
+  if (!horses.length || !horses.every(isTooSmall)) return;
   for (const a of horses) a.legacyRide = true;
 }
 
@@ -166,7 +164,7 @@ export function migrateLeading(animals = []) {
   let led = 0;
   for (const a of animals) {
     if (a?.species !== 'horse') continue;
-    if (isMini(a) && !a.legacyRide && a.gear?.saddle) unsaddle(a);
+    if (isTooSmall(a) && !a.legacyRide && a.gear?.saddle) unsaddle(a);
     if (!isLedInHand(a)) continue;
     led += 1;
     if (led > LEAD.maxOnFoot) a.following = false;

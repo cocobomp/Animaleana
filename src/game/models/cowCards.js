@@ -6,6 +6,7 @@
 // la queue. Highland : un manteau de 10 à 30 cm, partagé sur le dos, qui pend de partout, et le toupet sur les yeux.
 import * as THREE from 'three';
 
+import { breedKey, breedRow } from '../../sim/crossBreed.js';
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
 import { CARD_KIND } from './furSow.js';
 
@@ -36,7 +37,7 @@ const _to = new THREE.Vector3();
 /** Longueurs du poil (m, vache au repos) d'une race et d'un âge (gabarit cowBuild). */
 export function cowCardPlan(B) {
   const calf = B.calf ? 1 : B.stage === 'young' ? 0.4 : 0;
-  const curl = Math.min(1, (CURLS[B.breed] ?? 0) + 0.15 * calf);
+  const curl = Math.min(1, breedRow(CURLS, B, { rest: 0, gene: 'head' }) + 0.15 * calf);
   if (B.hair > 0.005) {
     const k = B.hair / 0.17;
     return {
@@ -217,6 +218,6 @@ const plainFor = (hollow) => (uniforms) => {
 export function makeCowCards({ B, S, kind, ...rest }) {
   if (!hasFurCards()) return null;
   const plan = cowCardPlan(B);
-  const shape = cardShape(store, `${kind}|${B.breed}|${B.stage}|${S.key}`, { geo: S.geo, count: plan.count, seed: 23, at: cowHairAt(plan, cowLand(S, kind)) });
+  const shape = cardShape(store, `${kind}|${breedKey(B)}|${B.stage}|${S.key}`, { geo: S.geo, count: plan.count, seed: 23, at: cowHairAt(plan, cowLand(S, kind)) });
   return shape && new FurCards({ shape, plain: plainFor(plan.isShaggy ? 0.45 : 0.75), look: plan.isShaggy ? [1, 0.5, 0.6, 0.8] : [0.55, 1, 0.35, 0.3], fray: plan.isShaggy ? 0 : 1, gloss: 0.012, ...rest });
 }

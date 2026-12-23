@@ -42,6 +42,7 @@ import { vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { cowFurPlan, makeCowShells } from './ruminantFur.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { holdShape, releaseShape } from './shapeCache.js';
 
 /** Clés des GLB (assets.js) : jamais « cow » (gltfAnimal.js la prendrait pour un animal GLB générique). */
 export const REAL_COW_KEY = 'cow_real';
@@ -805,7 +806,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   const base = realCowBase(src);
   const stage = look.calf ? 'baby' : look.young ? 'young' : 'adult';
   const B = cowBuild(look, { breed: breedId, stage, sex: look.sex ?? 'f' });
-  const S = shapeFor(base, B);
+  const S = holdShape(shapeFor(base, B));
   const H = S.heads;
   const names = base.names;
   const nb = names.length;
@@ -1089,6 +1090,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
     model.anim.dispose();
     shells.dispose();
     model.cards?.dispose();
+    releaseShape(base.shapes, S);
     shadow.geometry.dispose();
     shadow.material.dispose();
   };

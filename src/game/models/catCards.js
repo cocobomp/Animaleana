@@ -130,7 +130,10 @@ function headHair(hair, plan, land, { x, y, z, out }) {
   // (poil long : tout l'arrière de la tête s'allonge et se fond dans la collerette, comme chez le persan)
   const mane = plan.long * (1 - smooth(Z, -3.4, -1.7)) * smooth(X, 0.5, 1.5);
   const side = mix(mix(face, plan.cheek * 0.55, mane), plan.cheek, clamp(cheek, 0, 1));
-  const len = mix(mix(side, plan.body * 0.8, nape * (1 - low)), plan.chest * 0.6, throat);
+  // (et le bas de la joue retombe sur la collerette : il en cache les racines)
+  const jowl = plan.long * (1 - smooth(Y, -1.5, -0.7)) * smooth(X, 0.4, 1.2) * (1 - throat);
+  hair.dir.normalize().lerp(_down, jowl * 0.6);
+  const len = mix(mix(mix(side, plan.body * 0.8, nape * (1 - low)), plan.chest * 0.6, throat), plan.cheek * 0.8, jowl);
   const lift = mix(mix(0.26, plan.lift * 0.7, clamp(cheek + nape + mane, 0, 1)), 0.2 + 0.5 * plan.plush, throat);
   return Object.assign(hair, { len, lift, spread: 0.16, dense: 1.3 + throat });
 }
@@ -152,7 +155,7 @@ function trunkHair(hair, plan, land, { y, z, out, nz, ny }) {
   const len = mix(mix(plan.body, plan.breech, Math.max(under * 0.6, rump)), plan.chest, chest);
   // (sous la gorge, plus court et plus couché : dressé, il faisait une fraise de fils sous le menton du persan)
   const throat = smooth(u, 1.05, 1.25) * front;
-  return Object.assign(hair, { len: len * (1 - 0.25 * throat), lift: plan.lift * (1 - 0.45 * throat * plan.long), droop: (0.12 + 0.2 * plan.long) * Math.max(under, chest), dense: 1 + 0.8 * throat });
+  return Object.assign(hair, { len: len * (1 - 0.25 * throat), lift: plan.lift * (1 - 0.65 * throat * plan.long), droop: (0.12 + 0.2 * plan.long) * Math.max(under, chest), dense: 1 + 0.8 * throat });
 }
 
 /** Patte : vers le bas ; ras devant et au pied, culottes derrière la cuisse ; touffes entre les doigts des poils longs. */

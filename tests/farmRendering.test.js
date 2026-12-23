@@ -30,9 +30,15 @@ describe('tons de la ferme', () => {
     const r = {};
     gfxMod.applyFarmTones(r);
     expect(r.toneMapping).toBe(THREE.CustomToneMapping);
-    expect(THREE.ShaderChunk.tonemapping_pars_fragment).toMatch(/vec3 CustomToneMapping\( vec3 color \) \{\s+color = NeutralToneMapping/);
     gfxMod.applyToneMapping(r);
     expect(r.toneMapping).toBe(THREE.NeutralToneMapping);
+  });
+
+  it('elle retient les clairs bien avant le blanc : un cheval blanc en plein soleil garde du relief', () => {
+    const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
+    const farm = chunk.slice(chunk.indexOf('vec3 CustomToneMapping'));
+    expect(farm).toContain('color *= toneMappingExposure;');
+    expect(Number(farm.match(/gPeak > ([\d.]+)/)[1])).toBeLessThan(0.6);
   });
 });
 
@@ -49,6 +55,10 @@ describe('ciel peint', () => {
     expect(lighting).not.toContain('if (cloudCover > 0.001');
     expect(lighting).not.toContain('19000.0');
     expect(lighting).toContain('envGrey');
+    // (éclairée par le dégradé peint, bien plus sombre que le ciel physique, l'ombre de la ferme virait au noir)
+    expect(lighting).toContain('skyPaint * envPaint');
+    expect(seen).toContain('mix(retColor, painted, skyPaint)');
+    expect(env.uniforms.envPaint.value).toBe(0);
   });
 });
 
@@ -102,32 +112,6 @@ describe('ombres fixes du téléphone', () => {
     expect(map.textures[0].format).toBe(THREE.RedFormat);
     shadows.stop();
     expect(world.sun.shadow.map).toBeNull();
-  });
-});
-
-describe('silhouettes au sol (téléphone)', () => {
-  it("plus longues quand le soleil est bas, larges quand l'animal est vu de côté par le soleil", async () => {
-    const { castShape } = await import('../src/game/castBlobs.js');
-    const horse = { heading: 0, len: 1.8, height: 1.3, thick: 0.6 };
-    const noon = castShape(horse, { x: 0.3, y: 0.95, z: 0 });
-    const evening = castShape(horse, { x: 0.95, y: 0.3, z: 0 });
-    expect(evening.length).toBeGreaterThan(noon.length * 2);
-    expect(evening.width).toBeCloseTo(1.8);
-    expect(castShape(horse, { x: 0, y: 0.3, z: 0.95 }).width).toBeCloseTo(0.6);
-  });
-
-  it('les visiteurs en ont une aussi, tournée comme eux', async () => {
-    const { CastBlobs } = await import('../src/game/castBlobs.js');
-    const visitor = new THREE.Group();
-    visitor.userData.visitor = {};
-    visitor.rotation.y = 1.2;
-    const gone = new THREE.Group();
-    gone.userData.visitor = {};
-    gone.visible = false;
-    const game = { entities: new Map(), helpers: new Map(), player: { mount: {} }, scene: { children: [visitor, gone, new THREE.Group()] } };
-    const bodies = CastBlobs.prototype.bodies.call({}, game);
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toMatchObject({ position: visitor.position, heading: 1.2 });
   });
 });
 

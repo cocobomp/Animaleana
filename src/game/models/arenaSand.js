@@ -9,6 +9,7 @@ import { gfx } from '../gfx.js';
 import { snowMap, SNOW_FIELD, SNOW_WHITE } from '../groundSnow.js';
 import { ARENA_TEX, sharedTexture } from '../textureAssets.js';
 import { terrainDetail } from '../textures.js';
+import { calmWetGlare } from '../wetGlare.js';
 
 // Taille d'un carreau de la photo (m), et de sa seconde lecture, tournée.
 const TILE = 3;
@@ -119,7 +120,10 @@ export function arenaSandMaterial(color, { w, d, raked = 0.3, ...extra }) {
   const textures = { color: sharedTexture(ARENA_TEX.color), normal: sharedTexture(ARENA_TEX.normal) };
   if (!textures.color || !textures.normal) return null;
   const m = new THREE.MeshStandardMaterial({ color, roughness: 1, ...extra });
-  m.onBeforeCompile = (sh) => arenaShader(sh, { size: new THREE.Vector2(w, d), raked, mean: ARENA_TEX.mean, textures });
+  m.onBeforeCompile = (sh) => {
+    arenaShader(sh, { size: new THREE.Vector2(w, d), raked, mean: ARENA_TEX.mean, textures });
+    calmWetGlare(sh, 'aPool');
+  };
   m.customProgramCacheKey = () => 'arena-sand';
   return m;
 }

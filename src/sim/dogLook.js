@@ -37,7 +37,7 @@ export const DOG_BUILDS = {
   // (yorkshire : coupe de compagnie — robe soyeuse mi-longue, qui tombe sur les flancs —, moustache et toupet, petite
   // queue ; la jupe d'exposition, en rubans, se lisait en lanières de papier)
   yorkshire: { legs: 0.85, back: 0.9, girth: 0.86, head: 1.05, snout: 0.75, muzzleW: 0.9, ears: 'pointed', earSize: 0.85, tail: 'carrot', tailLen: 0.6, tailThick: 0.5, tailFur: 0.1, fur: 0.03, feather: 1.2, silky: 1, beard: 0.3, topknot: 1, forme: 'berger:0.4 retriever:0.4', corps: 'sport:0.4' },
-  carlin: { legs: 0.74, legW: 1.2, back: 0.74, girth: 1.45, head: 1.15, snout: 0.8, neck: 0.8, ears: 'button', earSize: 0.6, tail: 'screw', tailLen: 0.85, tailThick: 1.2, wrinkle: 1, forme: 'bouledogue:1', corps: 'trapu:0.9' },
+  carlin: { legs: 0.74, legW: 1.2, back: 0.74, girth: 1.45, head: 1.15, snout: 0.8, neck: 0.8, ears: 'drop', earLen: 0.78, earW: 0.95, tail: 'screw', tailLen: 0.85, tailThick: 1.2, wrinkle: 1, forme: 'bouledogue:1', corps: 'trapu:0.9' },
   jack_russell: { tail: 'carrot', tailLen: 0.85, corps: 'sport:0.5' },
   corgi: { legs: 0.55, legW: 1.15, back: 1.25, girth: 1.18, head: 1.08, snout: 0.95, ears: 'pointed', earSize: 1.35, tail: 'stub', fur: 0.007, forme: 'berger:0.9', corps: 'bas:0.9' },
   cavalier: { legs: 0.9, back: 0.95, girth: 1.05, head: 1.05, snout: 0.72, ears: 'long', earSize: 1.45, tail: 'plume', fur: 0.011, feather: 1, earW: 1.3, forme: 'retriever:0.8', corps: 'sport:0.6' },
@@ -73,7 +73,7 @@ export const DOG_BUILDS = {
   // (caniche : silhouette carrée — pattes longues, dos court, cou haut —, tête longue et fine, longues oreilles frisées,
   // queue portée haut et droite ; coupe « caniche » par défaut : pompons, toupet)
   caniche: { legs: 1.15, legW: 0.9, back: 0.86, girth: 0.92, headW: 0.84, head: 0.95, snout: 1.1, muzzleW: 0.85, neck: 1.25, ears: 'long', earSize: 1.1, tail: 'carrot', tailLen: 0.5, tailThick: 0.7, fur: 0.018, curly: 1, earLen: 1.1, pompons: 1, forme: 'courant:0.5 berger:0.4' },
-  boxer: { legs: 1.06, legW: 1.25, back: 0.92, girth: 1.08, head: 1.1, snout: 0.48, muzzleW: 1.2, ears: 'drop', tail: 'stub', tailThick: 0.5, fur: -0.016, square: 0.8, underbite: 1, earLen: 0.8, earW: 0.85, neckSlim: 1, forme: 'courant:0.55 retriever:0.25', flews: 0.5, corps: 'muscle:1.1' },
+  boxer: { legs: 1.06, legW: 1.25, back: 0.92, girth: 1.08, head: 1.1, snout: 0.48, muzzleW: 1.2, ears: 'drop', tail: 'stub', tailThick: 0.5, fur: -0.016, square: 0.8, underbite: 1, earLen: 1.05, earW: 0.95, neckSlim: 1, forme: 'courant:0.55 retriever:0.25', flews: 0.5, corps: 'muscle:1.1' },
   rottweiler: { legs: 0.98, legW: 1.28, back: 1.0, girth: 1.22, headW: 1.12, head: 1.1, snout: 0.9, muzzleW: 1.1, ears: 'floppy', earSize: 0.85, tail: 'sabre', tailThick: 0.55, fur: -0.012, earLen: 0.65, earSet: 0.012, neckSlim: 0.8, forme: 'retriever:0.5 courant:0.5', corps: 'muscle:0.9 molosse:0.4' },
   malinois: { legs: 1.02, back: 1.0, girth: 0.95, headW: 0.95, head: 0.98, snout: 0.96, ears: 'pointed', earSize: 1.15, tail: 'sabre', tailThick: 0.75, fur: -0.008, neckSlim: 0.6, forme: 'berger:1', corps: 'berger:0.7' },
   samoyede: { legs: 1.03, back: 1.0, girth: 1.05, head: 0.98, headW: 0.96, snout: 1.1, cheek: 0.3, mouth: 0.4, ears: 'pointed', earSize: 0.9, tail: 'curl', fur: 0.028, ruff: 1, feather: 0.6 },

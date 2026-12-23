@@ -746,8 +746,8 @@ vec3 cmpCoat(vec3 p, vec4 part) {
   float hz = (p.z - cHead.z) / headLen; // 0 : os de la tête, 1 : bout du nez
   float elbowY = cEye.w;
   vec3 sp = p + vec3(cSeed, cSeed * 0.37, cSeed * 0.71);
-  float n1 = cmpNoise(sp * 14.0);
-  float n2 = cmpNoise(sp * 33.0 + 5.0);
+  float n1 = cmpMark(sp * 14.0);
+  float n2 = cmpMark(sp * 33.0 + 5.0);
   float edge = (n1 - 0.5) * 0.14 + (n2 - 0.5) * 0.05;
   float body = (1.0 - head) * (1.0 - tail);
   float trunk = body * (1.0 - legs);
@@ -1034,10 +1034,12 @@ if (cOn > 0.5) {
   // (deux sens de poil fixes — couché vers l'arrière sur le tronc, vers le bas sur les membres — dont les bruits se
   // fondent : tourner le sens lui-même d'un point à l'autre comprimait le bruit en pointillés à l'épaule et à la cuisse)
   // (couches de brins : un seul sens, le plus proche — dessinées plusieurs fois l'une sur l'autre, elles comptent)
+  // (oreilles : vers le bas aussi — couchées vers l'arrière, leurs mèches les rayaient en travers)
+  float hairDown = max(vCmpPart.w, vCmpPart.x);
 #ifdef DOG_SHELL
-  float hairLeg = step(0.5, vCmpPart.w);
+  float hairLeg = step(0.5, hairDown);
 #else
-  float hairLeg = smoothstep(0.4, 0.6, vCmpPart.w);
+  float hairLeg = smoothstep(0.4, 0.6, hairDown);
 #endif
   float hairFw = length(fwidth(vCmpPos));
   vec4 hairN4 = vec4(0.0);
@@ -1081,7 +1083,7 @@ if (cOn > 0.5) {
   }
 #else
   // (brins des couches : les mêmes touffes, en clair et en foncé — sinon la fourrure lissait la robe dessous)
-  nc *= 1.0 + 0.9 * whiteK * tuftN * (1.0 - max(cCurl.x, cCurl.z)) * (1.0 - 0.5 * vCmpPart.z);
+  nc *= 1.0 + 0.9 * whiteK * tuftN * (1.0 - max(cCurl.x, cCurl.z)) * (1.0 - 0.5 * vCmpPart.z) * (1.0 - 0.7 * vCmpPart.x);
 #endif
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));
@@ -1211,6 +1213,8 @@ if (cOn > 0.5 && cRole > 0.5 && cReliefK.x > 0.0) {
   float rh0 = texture2D(cRelief, ruv).r;
   vec2 rdH = vec2(texture2D(cRelief, ruv + dFdx(ruv)).r - rh0, texture2D(cRelief, ruv + dFdy(ruv)).r - rh0);
   rdH *= cReliefK.x * mix(1.0, cReliefK.w, vCmpPart.z) * (1.0 - cmpEyeK) * (1.0 - 0.6 * cWet);
+  // (oreille modelée : un tout petit bout de la carte étiré sur toute sa longueur, des vagues en travers)
+  rdH *= 1.0 - 0.85 * vCmpPart.x;
   // (en petite définition, ce relief se lisait en cuir froissé)
   rdH *= 1.0 - 0.75 * smoothstep(0.0008, 0.003, length(fwidth(vCmpPos)));
   vec3 rsx = dFdx(-vViewPosition);
@@ -1537,6 +1541,6 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v29|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v30|${coatFeatures(uniforms)}`;
   return mat;
 }

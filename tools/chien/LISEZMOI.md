@@ -454,11 +454,19 @@ graphique.
 - **Lumière** : le relief des brins, la lisière et le reflet du poil (`HAIR_LIGHT_F`, `HAIR_SPECULAR_F`, `HAIR_GLOSS_F`) ne
   sont calculés que sur la peau : sur les couches de brins (`DOG_SHELL`), dessinées l'une sur l'autre, ils coûtaient cher
   sur téléphone.
+- **Coût sur téléphone** : chaque chien compile sa robe sans les détails qu'il n'a pas (`dogFeatures.js` : bouclettes,
+  taches, merle, bringé…). Même jamais exécuté, ce code ralentissait chaque pixel de peau et de poil. Un nouveau détail
+  rare et coûteux s'ajoute à `FEATURES`.
+- **Bruit** (`dogNoise.js`) : `cmpNoise` lit une texture de 128 Ko partagée par tous les chiens ; `cmpMark` garde le
+  tirage calculé pour tout ce qui place une marque (plaques, bords, merle, bringé, mouchetures) — avec la texture, un
+  chien déjà adopté changerait de taches.
+- **Oreilles** : mèches vers le bas ; couchées vers l'arrière comme sur le dos, elles rayaient l'oreille en travers.
 - **Corps** (`dogCorps.js`) : sept masses (`muscle`, `trapu`, `berger`, `sport`, `levrier`, `molosse`, `bas`) ajoutées à la
   peau au repos, dosées par race dans `dogLook.js` (`corps: 'muscle:0.9 molosse:0.4'`). Aucune articulation ne bouge :
   squelette et animations inchangés, aucun fichier ni triangle en plus. Chiots : 35 % de la dose.
 - **Ce qui reste faible** : les robes noires brunissent sous la lumière chaude du soir (lumière du décor) ; petit repli
-  sous le coude du bouledogue ; bord des taches merle un peu net.
+  sous le coude du bouledogue ; bord des taches merle un peu net ;
+  grain en pointillés sur les oreilles longues vues de très près (cocker).
 
 ## Rocketbox évalué (décembre 2026) : modèles non retenus, formes de tête reprises depuis
 

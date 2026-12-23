@@ -18,8 +18,10 @@ const FEATURES = [
   ['mouchetures', 'cTick', (u) => u.cTick.value],
   ['griffes', 'cFeetK', (u) => u.cFeetK?.value],
 ];
-// (le nom seul, ni sa déclaration « uniform float cTick; » ni un nom plus long comme cTickC)
-const PATTERNS = FEATURES.map(([, code]) => new RegExp(`\\b${code.replace('.', '\\.')}\\b(?!;)`, 'g'));
+// (le nom seul : ni un nom plus long comme cTickC, ni la déclaration « uniform float cTick; »)
+const PATTERNS = FEATURES.map(([, code]) => (code.includes('.')
+  ? new RegExp(`\\b${code.replace('.', '\\.')}\\b`, 'g')
+  : new RegExp(`(?<!uniform float )\\b${code}\\b`, 'g')));
 
 /** Clé des détails portés par un chien : deux chiens de même clé partagent leur programme. */
 export function coatFeatures(u) {

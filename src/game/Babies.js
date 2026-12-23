@@ -2,7 +2,6 @@
 // nid et ATTEND la joueuse (message avec un son, bouton « J'y vais », pastille qui reste), et l'arrivée des petits.
 // Les règles : src/sim/babies.js. Les scènes en 3D : src/ui/babiesMeet.js et src/ui/babiesBirth.js. Le nid : nest.js.
 
-import { t } from '../i18n.js';
 import {
   bellyOf, drawLitter, expectBabies, meetBlock, realMinutes, settleWait, waitView, welcomeLitter,
 } from '../sim/babies.js';
@@ -63,7 +62,6 @@ export class Babies {
     if (!done || meetBlock(a, b, { profile: g.profile, clock: this.clock })) return null;
     const mother = expectBabies(a, b, this.clock);
     for (const x of [a, b]) g.entities.get(x.id)?.emit('💕', HEARTS);
-    g.ui.toast(t('bb_expects', { name: mother.name, n: this.wait(mother).minutes }), 6000);
     g.save();
     g.emit('expecting', mother);
     return mother;

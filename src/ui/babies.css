@@ -35,6 +35,12 @@
 #babies-pill small { color: #8a4f1d; font-weight: 700; }
 .panel-open #babies-pill, .modal-open #babies-pill, .mg-open #babies-pill, .vt-on #babies-pill { display: none; }
 
+/* La rencontre et la naissance : « Passer » discret, la carte de fin. */
+.mg-controls .mg-btn.bb-skip { flex: 0 0 auto; margin-left: auto; min-width: 116px; padding-inline: 14px; background: rgba(255, 255, 255, 0.72); border-color: transparent; box-shadow: none; color: #5b4a3a; font-size: 1rem; font-weight: 700; }
+.mg-box .mg-end-card.bb-end { text-align: center; }
+.mg-box .mg-end-card.bb-end h2 { grid-column: 1 / -1; margin: 2px 0; }
+.mg-box .mg-end-card.bb-end p { line-height: 1.35; }
+
 .bb-name { display: grid; gap: 12px; width: min(100%, 360px); }
 .bb-name-row { display: flex; gap: 8px; }
 .bb-name-row input { flex: 1; min-width: 0; min-height: 52px; font-size: 1.25rem; font-weight: 700; text-align: center; }

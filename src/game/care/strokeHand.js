@@ -1,0 +1,79 @@
+// 🤚 Notre main qui caresse un animal d'une scène (la rencontre, la naissance) : elle suit le doigt sur le poil, paume à
+// plat, et dit combien de chemin elle a fait. Hors de l'animal, elle flotte juste devant, prête.
+
+import * as THREE from 'three';
+import { petHand, shoulderFor } from './petHand.js';
+import { aimHand, avatarHand } from './props.js';
+import { own } from './petProps.js';
+
+const V = () => new THREE.Vector3();
+const FOLLOW = 16; // (elle rattrape le doigt vite, sans sauter)
+const LIFT = { palm: 0.016, fur: 0.022 }; // (au-dessus de la peau : la paume, et le poil d'un animal d'un mètre)
+const TILT = { min: 0.16, max: 0.42 }; // (le bras se relève au-dessus du poil : ni couché dedans, ni planté)
+const FINGERS = 0.05; // (ce sont les doigts qui caressent : la paume est un peu en arrière)
+const HAND = { small: 0.45, grow: 1.05, big: 0.25, most: 1.35 };
+/** La manche est retroussée (m d'avant-bras nu), puis s'efface en douceur : un bras de trois mètres barrait l'image. */
+const FOREARM = 0.15;
+const FADE = { from: 0.08, to: 0.46 };
+
+/** Une main d'enfant de 12 cm ; plus petite sur un lapin (elle le cacherait tout entier), à peine plus grande sur un cheval. */
+const handSize = (len) => (len < 1 ? Math.max(HAND.small, 1 - (1 - len) * HAND.grow) : Math.min(HAND.most, 1 + (len - 1) * HAND.big));
+
+/** La manche se fond dans l'image, du poignet vers nous. */
+function fadeSleeve(mat) {
+  mat.transparent = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vArm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm = -position.x;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vArm;')
+      .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 - smoothstep(${FADE.from.toFixed(2)}, ${FADE.to.toFixed(2)}, vArm);\n#include <alphatest_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'sleeve-fade-v1';
+}
+
+export class StrokeHand {
+  constructor(stage, len = 1) {
+    this.stage = stage;
+    this.keep = own();
+    this.size = handSize(len);
+    this.lift = LIFT.palm * this.size + LIFT.fur * Math.min(1, len);
+    this.hand = petHand(this.keep, { ...avatarHand(stage.game?.profile), size: this.size, forearm: FOREARM });
+    this.hand.userData.pose({ curl: 0.1, thumb: 0.1, spread: 0.15 });
+    this.hand.traverse((m) => {
+      if (!m.isMesh || m.material.isMeshPhysicalMaterial || m.material.roughness < 0.5) return; // (la peau, les ongles)
+      m.castShadow = false;
+      if (!m.material.transparent) fadeSleeve(m.material);
+    });
+    this.hand.visible = false;
+    this.pos = V();
+    this.normal = new THREE.Vector3(0, 1, 0);
+    this.path = 0;
+    stage.scene.add(this.hand);
+  }
+
+  show(on) {
+    this.hand.visible = on;
+  }
+
+  /** Posée en at (monde) sur une peau tournée vers normal. now : sans glisser. */
+  put(at, normal = null, dt = 1, now = false) {
+    const goal = at.clone().addScaledVector(normal ?? this.normal, this.lift);
+    if (now || !this.hand.visible) this.pos.copy(goal);
+    else this.pos.lerp(goal, Math.min(1, dt * FOLLOW));
+    if (normal) this.normal.lerp(normal, now ? 1 : Math.min(1, dt * 9)).normalize();
+    this.hand.visible = true;
+    const n = this.normal;
+    const arm = shoulderFor(this.stage, this.pos).sub(this.pos).normalize();
+    const up = Math.max(TILT.min, Math.min(TILT.max, arm.dot(n)));
+    arm.addScaledVector(n, -arm.dot(n)).normalize().multiplyScalar(Math.sqrt(1 - up * up)).addScaledVector(n, up);
+    this.hand.position.copy(this.pos).addScaledVector(arm, FINGERS * this.size);
+    aimHand(this.hand, this.hand.position, this.pos, false, this.normal);
+  }
+
+  dispose() {
+    this.stage.scene.remove(this.hand);
+    this.keep.dispose();
+  }
+}

@@ -41,6 +41,7 @@ import { isQualityAuto } from './webgl.js';
 
 const SIZE = 420;
 const SEGMENTS = 168;
+const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
@@ -923,6 +924,7 @@ void main() {
     const pos = geo.attributes.position;
     const colors = [];
     const splat = [];
+    const pad = enclosure('paddock');
     const snowyGround = new THREE.Color(GROUND[p.biome][season]).getHSL({}).l > 0.85;
     this.meadowColor = this.makeMeadowColor(season);
     const sand = new THREE.Color(0xd8c495);
@@ -935,7 +937,8 @@ void main() {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const y = this.heightAt(x, z);
-      pos.setY(i, y);
+      // (sous le sable du paddock, plus fin que le terrain : à peine plus bas, sinon il le perçait par plaques)
+      pos.setY(i, !pad.absent && Math.abs(x - pad.x) < pad.hw + 0.3 && Math.abs(z - pad.z) < pad.hd + 0.3 ? y - UNDER_SAND : y);
       const n = this.meadowColor(x, z, c);
       let wSand = 0;
       let wRock = 0;

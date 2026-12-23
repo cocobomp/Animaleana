@@ -20,11 +20,15 @@ export class RoadSky {
     this.snow = { ground: gfx.snow.value, top: gfx.snowTop.value };
   }
 
-  /** hour : l'heure du trajet ; focus : où regarde l'ombre ; white (0 à 1) : part de pays enneigé traversé. */
-  update(dt, { hour, focus, white, camera }) {
+  /**
+   * hour : l'heure du trajet ; focus : où regarde l'ombre ; white (0 à 1) : part de pays
+   * enneigé traversé ; holds (0 à 1) : ce qui reste de la neige du départ.
+   */
+  update(dt, { hour, focus, white, holds, camera }) {
     const g = this.game;
-    gfx.snow.value = this.snow.ground + (FULL_SNOW - this.snow.ground) * white;
-    gfx.snowTop.value = this.snow.top + (FULL_SNOW - this.snow.top) * white;
+    const base = this.snow.ground * holds;
+    gfx.snow.value = base + (FULL_SNOW - base) * white;
+    gfx.snowTop.value = gfx.snow.value;
     const { day } = g.world.updateSky(hour, g.weather, focus, g.sun);
     g.world.updateClouds(dt);
     g.weather3d?.update(dt, camera.position);

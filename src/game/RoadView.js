@@ -11,7 +11,7 @@ import { mulberry32 } from '../sim/rng.js';
 import { PLACES } from '../sim/places.js';
 import { hourOf } from '../sim/time.js';
 import { currentStop, phaseAt, progress } from '../sim/trip.js';
-import { gfx, isHigh } from './gfx.js';
+import { isHigh } from './gfx.js';
 import { mountainRing } from './models/farHills.js';
 import { Crossing } from './road/crossing.js';
 import { restArea } from './road/restArea.js';
@@ -72,10 +72,9 @@ export class RoadView {
     this.season = game.season ?? 'summer';
     this.landA = landOf(from, this.season);
     this.landB = landOf(PLACES[trip.to] ?? from, this.season);
-    // (parti sous la neige : elle tient aussi sur les collines d'en face)
-    if (gfx.snow.value > 0.05) this.landB.snowable = true;
     this.land = this.landA;
     this.white = this.landA.white ? 1 : 0;
+    this.holds = this.landA.snowable ? 1 : 0; // (part de la neige du départ qui tient encore ici)
     this.focus = new THREE.Vector3();
     this.lookAt = new THREE.Vector3();
     this.v1 = new THREE.Vector3();
@@ -144,6 +143,7 @@ export class RoadView {
     // (l'herbe et la neige changent peu à peu, pas d'un coup)
     const k = Math.min(1, dt * 0.35);
     this.white += ((land.white ? 1 : 0) - this.white) * k;
+    this.holds += ((land.snowable ? 1 : 0) - this.holds) * k;
     this.ground.tint(this.meadow.lerp(this.tone.set(land.meadow), k));
   }
 
@@ -174,7 +174,7 @@ export class RoadView {
   /** Le ciel et la lumière à l'heure du trajet ; la nuit, les phares et les feux s'allument. */
   light(dt) {
     const hour = hourOf(this.game.profile.clock + this.trip.elapsed * 60);
-    const day = this.sky.update(dt, { hour, focus: this.focus, white: this.white, camera: this.camera });
+    const day = this.sky.update(dt, { hour, focus: this.focus, white: this.white, holds: this.holds, camera: this.camera });
     if (!this.vehicle || this.crossing) return;
     const night = Math.max(0, 1 - day * 1.4);
     this.ground.beam.value.set(LANE_X, 2.3, night * BEAM);

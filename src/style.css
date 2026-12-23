@@ -2217,6 +2217,14 @@ body.mg-open #tuto-ring { display: none !important; }
 @media (max-width: 640px) {
   .mg-box.care3d { height: 100%; }
   .mg-box.care3d .mg-stage { flex: 1 1 auto; aspect-ratio: auto; max-height: none; min-height: 220px; }
+  /* Tout ce qui entoure l'animal se fait petit : l'image y gagne une cinquantaine de points. */
+  .mg-box.care3d { gap: 6px; padding: 6px 8px 8px; }
+  .mg-box.care3d .mg-close { width: 44px; height: 44px; }
+  .mg-box.care3d .mg-hint { padding: 5px 10px; min-height: calc(2.5em + 10px); font-size: 0.95rem; line-height: 1.25; text-wrap: balance; }
+  .mg-box.care3d .mg-progress { height: 18px; }
+  .mg-box.care3d .mg-controls { min-height: 56px; }
+  .mg-box.care3d .mg-btn { min-height: 52px; }
+  .mg-box.care3d .mg-btn.stop { min-height: 52px; margin-bottom: 4px; }
 }
 /* Téléphone en portrait : avec deux boutons d'action en plus (Gauche / Droite, Doucement / Allez !),
    « C'est bon ! » passe sur sa propre ligne, en entier, sous les deux autres. */

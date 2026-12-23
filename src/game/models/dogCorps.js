@@ -18,7 +18,7 @@ export const CORPS = {
     { at: [0, 0, 0.25], r: [1.6, 0.6, 0.4], d: [0, 0.2, 0] },
     { at: [0, 1.0, 0.25], r: [1.5, 0.5, 0.5], d: [0, 0.1, 0] },
     { at: [1, 0.5, 0.42], r: [0.8, 0.6, 0.3], d: [-0.09, 0, 0] },
-    { at: [1, 0.3, -0.05], r: [0.9, 0.7, 0.38], d: [0.16, 0, -0.13] },
+    { at: [1, 0.3, -0.05], r: [0.9, 0.7, 0.38], d: [0.12, 0, -0.1] },
   ],
   // bouledogue, carlin : poitrail très large, encolure courte et forte, rein un peu voûté, croupe légère
   trapu: [
@@ -35,7 +35,7 @@ export const CORPS = {
     { at: [0, 0.4, 1.3], r: [1.1, 0.6, 0.4], d: [0, -0.04, 0.18] },
     { at: [0, 1.0, 0], r: [1.3, 0.5, 0.45], d: [0, -0.05, 0] },
     { at: [0, 0, 0.25], r: [1.6, 0.6, 0.4], d: [0, 0.16, 0] },
-    { at: [0.9, 0.2, -0.1], r: [1.0, 0.7, 0.4], d: [0.09, 0, -0.18] },
+    { at: [0.9, 0.2, -0.1], r: [1.0, 0.7, 0.4], d: [0.05, 0, -0.1] },
   ],
   // retrievers, chiens courants : côtes rondes, poitrine descendue, rein droit et plein, bonnes cuisses
   sport: [
@@ -43,7 +43,7 @@ export const CORPS = {
     { at: [1, 0.5, 0.65], r: [0.9, 0.7, 0.4], d: [0.09, 0, 0] },
     { at: [0, 1.0, 0.3], r: [1.5, 0.6, 0.6], d: [0, 0.13, 0] },
     { at: [0, 0, 0.2], r: [1.6, 0.6, 0.35], d: [0, 0.09, 0] },
-    { at: [1, 0.3, -0.05], r: [0.9, 0.7, 0.38], d: [0.11, 0, -0.11] },
+    { at: [1, 0.3, -0.05], r: [0.9, 0.7, 0.38], d: [0.05, 0, -0.05] },
   ],
   // lévriers : rein voussé, cuisses longues et sèches, encolure fine
   levrier: [
@@ -57,7 +57,7 @@ export const CORPS = {
     { at: [1, 0.45, 0.6], r: [1.0, 0.8, 0.6], d: [0.14, 0, 0] },
     { at: [0, 0.2, 0.95], r: [1.1, 0.8, 0.55], d: [0, -0.08, 0.06] },
     { at: [0, 1.0, 0.3], r: [1.5, 0.6, 0.6], d: [0, 0.15, 0] },
-    { at: [1, 0.3, -0.05], r: [0.9, 0.7, 0.4], d: [0.14, 0, -0.09] },
+    { at: [1, 0.3, -0.05], r: [0.9, 0.7, 0.4], d: [0.08, 0, -0.05] },
   ],
   // teckel, corgi : bréchet en avant, dos droit (il creusait derrière le garrot), ventre légèrement relevé
   bas: [

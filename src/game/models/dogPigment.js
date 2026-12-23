@@ -54,7 +54,11 @@ vec3 cmpNature(vec3 c, vec3 p, vec4 part, float h, float edge, float hz) {
   c *= 1.0 - dark * tint * ${glslFloat(COUNTER_SHADE.dark)} * vec3(0.8, 1.0, 1.15);
   // ---- plages de teinte : quelques centimètres, plus rousses ici, plus grises là
   vec3 q = CMP_ROT * (p + cSeed) * vec3(9.0, 9.0, 5.0);
-  float v = cmpNoise(q) * 0.65 + cmpNoise(q * 2.7 + 4.0) * 0.35 - 0.5;
+#ifdef DOG_SHELL
+  float v = edge * 0.8;
+#else
+  float v = (cmpNoise(q) - 0.5) * 0.8 + edge * 0.4;
+#endif
   c *= 1.0 + v * mix(vec3(0.1), vec3(0.3, 0.38, 0.46), tint);
   return c;
 }`;
@@ -81,7 +85,7 @@ export const HAIR_SPECULAR_F = /* glsl */ `
 material.specularColor *= mix(1.0, ${glslFloat(DRY_SPECULAR)}, cmpHairK);`;
 
 export const HAIR_GLOSS_F = /* glsl */ `
-#if NUM_DIR_LIGHTS > 0
+#if NUM_DIR_LIGHTS > 0 && !defined(DOG_SHELL)
 if (cmpHairK > 0.0) {
   // (tangente : pas d'écran a, b qui avancent le long du poil sur la position de repos, reportés dans la vue)
   vec3 px = dFdx(vCmpPos);

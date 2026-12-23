@@ -1039,7 +1039,12 @@ if (cOn > 0.5) {
   // touffe et à chaque poil — le noir passe par-dessus le blanc en mèches, au lieu d'une découpe au ciseau.
   // (deux sens de poil fixes — couché vers l'arrière sur le tronc, vers le bas sur les membres — dont les bruits se
   // fondent : tourner le sens lui-même d'un point à l'autre comprimait le bruit en pointillés à l'épaule et à la cuisse)
-  float hairLeg = smoothstep(0.3, 0.7, vCmpPart.w);
+  // (couches de brins : un seul sens, le plus proche — dessinées plusieurs fois l'une sur l'autre, elles comptent)
+#ifdef DOG_SHELL
+  float hairLeg = step(0.5, vCmpPart.w);
+#else
+  float hairLeg = smoothstep(0.4, 0.6, vCmpPart.w);
+#endif
   float hairFw = length(fwidth(vCmpPos));
   vec4 hairN4 = vec4(0.0);
   if (hairLeg < 1.0) hairN4 += (1.0 - hairLeg) * cmpHairs(vCmpPos, HAIR_BODY, hairFw);
@@ -1071,11 +1076,16 @@ if (cOn > 0.5) {
     float lock = hairN4.z * 0.5 + tuftN * 0.3 + 0.5;
     float sheet = hairN4.w;
     float strand = hairN;
-    nc *= 1.0 + longK * (0.62 * (lock - 0.5) + 0.55 * strand + 0.24 * sheet);
+    // (de loin ou en petite définition — soins sur téléphone —, les poils se fondent : les mèches portent seules la matière)
+    float far = smoothstep(0.08, 0.28, fwC * 95.0);
+    nc *= 1.0 + longK * ((0.62 + 0.3 * far) * (lock - 0.5) + 0.55 * strand + (0.24 + 0.4 * far) * sheet);
     cmpStrand = clamp((lock - 0.5) * 1.1 + strand * 0.8, -0.6, 0.6);
     // (face : poil court et serré, presque sans relief — il y faisait une peau d'orange)
-    cmpStrandH = longK * mix(0.0016, 0.0003, vCmpPart.z) * (1.0 - smoothstep(0.25, 0.8, fwC * 95.0));
+    cmpStrandH = longK * mix(0.0016, 0.0003, vCmpPart.z) * (1.0 - smoothstep(0.08, 0.28, fwC * 95.0));
   }
+#else
+  // (brins des couches : les mêmes touffes, en clair et en foncé — sinon la fourrure lissait la robe dessous)
+  nc *= 1.0 + 0.9 * tuftN * (1.0 - max(cCurl.x, cCurl.z)) * (1.0 - 0.5 * vCmpPart.z);
 #endif
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));
@@ -1205,6 +1215,8 @@ if (cOn > 0.5 && cRole > 0.5 && cReliefK.x > 0.0) {
   float rh0 = texture2D(cRelief, ruv).r;
   vec2 rdH = vec2(texture2D(cRelief, ruv + dFdx(ruv)).r - rh0, texture2D(cRelief, ruv + dFdy(ruv)).r - rh0);
   rdH *= cReliefK.x * mix(1.0, cReliefK.w, vCmpPart.z) * (1.0 - cmpEyeK) * (1.0 - 0.6 * cWet);
+  // (en petite définition, ce relief se lisait en cuir froissé)
+  rdH *= 1.0 - 0.75 * smoothstep(0.0008, 0.003, length(fwidth(vCmpPos)));
   vec3 rsx = dFdx(-vViewPosition);
   vec3 rsy = dFdy(-vViewPosition);
   vec3 rr1 = cross(rsy, normal);
@@ -1520,13 +1532,13 @@ export function coatMaterial(src, shared, opts) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}\n${HAIR_LIGHT_F}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}\n#ifndef DOG_SHELL\n${HAIR_LIGHT_F}\n#endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${HAIR_SPECULAR_F}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpToeK);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`)
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v20';
+  mat.customProgramCacheKey = () => 'dog-coat-v23';
   return mat;
 }

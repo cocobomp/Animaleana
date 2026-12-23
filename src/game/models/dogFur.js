@@ -103,5 +103,5 @@ const DOG_KEEP_F = /* glsl */ `
  * makeFurUniforms(plan)), plan (dogFurPlan), make (maillage lié au squelette), parent, hb.
  */
 export function makeDogShells(o) {
-  return buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell-v3', define: 'DOG_SHELL' });
+  return buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell-v4', define: 'DOG_SHELL' });
 }

@@ -2,9 +2,9 @@
 // paupière. Le maillage est trop large pour les porter ; ils accrochent la lumière comme un vrai relief (horseCoat.js).
 
 /** Hauteurs (m) : veine, rebord du naseau, crête sous l'œil, pli au-dessus de la paupière. */
-const RISE = { vein: 0.0011, nostril: 0.0021, crest: 0.0018, fold: 0.0005 };
+const RISE = { vein: 0.0012, nostril: 0.0021, crest: 0.0009, fold: 0.0005 };
 /** Demi-largeur d'une veine, en longueurs de tête. */
-const VEIN_WIDTH = 0.0075;
+const VEIN_WIDTH = 0.011;
 /** Tracé des veines, vu de côté (z vers le nez, y vers le chanfrein) : de la crête faciale à la ganache, et vers le naseau. */
 const VEINS = [
   [[0.5, 0.0], [0.56, 0.045], [0.66, 0.075]], [[0.5, 0.0], [0.45, -0.05], [0.4, -0.125]], [[0.56, 0.045], [0.6, 0.0], [0.68, -0.015]],

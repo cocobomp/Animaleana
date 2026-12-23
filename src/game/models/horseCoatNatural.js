@@ -9,6 +9,8 @@ import * as THREE from 'three';
  * la lumière étalonnée du soleil d'hiver : à 0,82 et 0,92, un bai y paraissait orange clair.)
  */
 export const NATURAL = { sat: 0.76, light: 0.84, hue: 0.008, vary: 0.07 };
+/** Robes jaunes (isabelle, palomino, doré) : moins saturées, et plus chaudes (tour de teinte) — l'herbe et le ciel les tiraient vers le kaki. */
+const YELLOW = { sat: 0.8, hue: -0.016 };
 
 const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 /** Nombre de 0 à 1 propre à ce cheval et à ce réglage. */
@@ -26,10 +28,11 @@ export function naturalCoat(base, seed = 1) {
   if (red <= 0) return c;
   // (palomino et isabelle, déjà clairs : la clarté reste, seule la saturation baisse)
   const dark = NATURAL.light + (1 - NATURAL.light) * ramp(0.45, 0.62, hsl.l);
+  const yellow = ramp(26, 38, hue);
   const vary = 1 + (own(seed, 1) - 0.5) * 2 * NATURAL.vary;
   return c.setHSL(
-    hsl.h + NATURAL.hue * (own(seed, 2) - 0.2) * red,
-    hsl.s * (1 + (NATURAL.sat - 1) * red),
+    hsl.h + (NATURAL.hue * (own(seed, 2) - 0.2) + YELLOW.hue * yellow) * red,
+    hsl.s * (1 + (NATURAL.sat * (1 + (YELLOW.sat - 1) * yellow) - 1) * red),
     Math.min(0.9, hsl.l * (1 + (dark * vary - 1) * red)),
     THREE.SRGBColorSpace,
   );
@@ -70,5 +73,5 @@ export const NATURAL_MUZZLE = /* glsl */ `
     // (velours gris-brun, teinté de la robe : pas un bout de nez noir verni)
     // (robe presque noire : il reste noir)
     float grey = min(1.0, 0.2 + 8.0 * dot(hNatCoat, vec3(0.2126, 0.7152, 0.0722)));
-    c = mix(c, hSkin * 0.8 + c * 0.12 + vec3(0.05, 0.044, 0.042) * grey, mz * hNatS.z * (1.0 - clamp(face, 0.0, 1.0)));
+    c = mix(c, hSkin * 0.8 + c * 0.12 + vec3(0.075, 0.067, 0.064) * grey, mz * hNatS.z * (1.0 - clamp(face, 0.0, 1.0)));
   }`;

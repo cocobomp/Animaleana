@@ -2642,8 +2642,21 @@ function openNostrils(d, coat, nos, toHead, headLen) {
   if (moved.size) recomputeNormals(d, coat, moved);
 }
 
+/** Globes un peu plus petits, autour de leur centre : à pleine taille, ils perçaient la paupière des poneys (un coin de ciel au-dessus de l'œil). */
+const GLOBE_TUCK = 0.955;
+function tuckGlobes(d) {
+  for (const side of [1, -1]) {
+    const ids = [];
+    const c = V();
+    for (let i = 0; i < d.pos.length / 3; i++) if (d.pos[i * 3] * side > 0) ids.push(i);
+    for (const i of ids) c.add(_v.fromArray(d.pos, i * 3));
+    c.multiplyScalar(1 / Math.max(1, ids.length));
+    for (const i of ids) _v.fromArray(d.pos, i * 3).sub(c).multiplyScalar(GLOBE_TUCK).add(c).toArray(d.pos, i * 3);
+  }
+}
+
 /** Pli sous la commissure des lèvres (repère de la tête, en longueurs de tête) : centre et demi-axes, z et y. */
-const MOUTH_FOLD = { z: 0.71, y: -0.115, rz: 0.1, ry: 0.066, out: 0.03, passes: 6 };
+const MOUTH_FOLD = { z: 0.71, y: -0.115, rz: 0.1, ry: 0.066, out: 0.03, passes: 4 };
 
 /**
  * Commissure des lèvres et ganache devant elle : le modèle source y replie sa peau, normales à l'envers — de petits
@@ -2734,6 +2747,7 @@ function shapeFor(base, B) {
   const coat = base.prims.coat;
   const dc = deformPrim(coat, D);
   const de = deformPrim(base.prims.eye, D);
+  tuckGlobes(de);
   const heads = D.heads;
   const elbowY = (heads[BONE_INDEX.FL2].y + heads[BONE_INDEX.FR2].y) / 2;
   // Attributs du shader de la robe (horseCoat.js) : partie du corps, repère de la tête, hauteur sur le membre.
@@ -3993,7 +4007,7 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
   reflectedLight.directSpecular += glint;
   // Œil humide : le ciel en haut du globe, une bande sombre à l'horizon (haies, bâtiments), le sol clair dessous ; fondus,
   // sinon des montagnes peintes. L'ombre de la paupière et des cils sur le haut du globe l'enfonce sous elle.
-  float eyeLid = smoothstep( 0.62, 0.9, vMapUv.y );
+  float eyeLid = smoothstep( 0.6, 0.82, vMapUv.y );
   #if NUM_HEMI_LIGHTS > 0
     vec3 eyeR = reflect( - eyeV, normal );
     float eyeH = dot( eyeR, hemisphereLights[ 0 ].direction );
@@ -4001,7 +4015,7 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     vec3 eyeLow = mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, 0.3 ) * 0.4;
     vec3 eyeSky = mix( eyeLow, hemisphereLights[ 0 ].skyColor * ( 0.8 + 0.7 * saturate( eyeH ) ), smoothstep( -0.05, 0.55, eyeH ) );
     eyeSky *= 1.0 - 0.6 * exp( - pow( ( eyeH - 0.04 ) / 0.16, 2.0 ) );
-    reflectedLight.indirectSpecular += eyeSky * eyeFr * ( 1.0 - 0.8 * eyeLid );
+    reflectedLight.indirectSpecular += eyeSky * eyeFr * ( 1.0 - eyeLid );
   #endif
   reflectedLight.directDiffuse *= 1.0 - 0.7 * eyeLid;
   reflectedLight.indirectDiffuse *= 1.0 - 0.7 * eyeLid;

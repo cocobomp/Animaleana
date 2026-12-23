@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const SIZE = 256;
 /** Brins posés, passe par passe : touffes larges et pâles, puis brins fins : [nombre, demi-largeur, longueur, force] (points). */
-const STROKES = [[260, 5.5, 120, 0.2], [900, 2.4, 70, 0.22], [3200, 0.9, 34, 0.3]];
+const STROKES = [[260, 5, 80, 0.12], [1000, 2.2, 52, 0.19], [3400, 0.9, 30, 0.32]];
 /** Répétitions de la texture par mètre : le long du poil et en travers ; sur la tête et les oreilles, poil plus ras (× head) et plus lisse. */
 export const GRAIN_REPEAT = { along: 3.4, across: 5.2, head: 2.1, headK: 0.42 };
 

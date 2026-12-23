@@ -31,6 +31,7 @@ import { coreAt, corePresent } from './coreLayout.js'; // installations déplaç
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildValley, GREAT_OAK } from './valleyModels.js'; // 🏮 la vallée
 import { buildShowground } from './showground.js'; // activités : terrain de concours
+import { buildTown } from './town/townWorld.js'; // 🏘️ la petite ville
 import { SHOWGROUND, showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
@@ -54,6 +55,9 @@ export const WATER_LEVEL = -1.1;
 const VALLEY_HILLS = 1.3;
 const VALLEY_DRY = -0.4; // m : au-dessus de l'eau
 const VALLEY_MOUNTAINS = [176, 212]; // m : après la dernière course
+// Autour de la cour : jusqu'où le sol est plat et où les collines ont toute leur hauteur ; d'où montent les montagnes (m).
+const FLAT_YARD = [34, 75];
+const PEAKS = [100, 190];
 
 const smooth = (a, b, x) => {
   const t2 = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -109,6 +113,8 @@ const CONTACT_REACH = 120;
 const FARM_REACH = 75;
 // Paille éparpillée devant la porte de l'écurie : rayon (m).
 const STRAW_SPREAD = 3.6;
+// Sol sans cour ni chemin de terre (la ville : ses pavés sont posés dessus).
+const NO_PATH = { yard: 0, apron: 0, path: 0 };
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -559,10 +565,10 @@ void main() {
       + Math.sin(x * 0.017 + 1.3) * Math.sin(z * 0.021 + 0.7) * 4
       + Math.sin((x + z) * 0.09) * 0.4
     );
-    h *= smooth(34, 75, r);
+    h *= smooth(...(p.flat ?? FLAT_YARD), r);
     h *= 1 - showgroundFlat(x, z); // activités : terrain de concours bien plat
     if (this.hasValley && p.sea) h = Math.max(h, VALLEY_DRY); // (pas d'étangs dans les creux)
-    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : [100, 190];
+    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : p.peaks ?? PEAKS;
     if (p.mountains) h += smooth(from, to, r) * (30 + 14 * Math.sin(Math.atan2(z, x) * 5));
     if (p.sea) h -= smooth(42, 80, x) * 7;
     if (p.lake) {
@@ -620,6 +626,12 @@ void main() {
     this.leafCover = season === 'autumn' ? LEAF_FALL[p.trees] ?? 0.3 : 0;
     const white = snowy; // (arbres et buissons blanchis d'office)
     const capped = this.snowable; // (neige possible sur le dessus des arbres, rochers et toits)
+
+    this.snowy = snowy;
+    this.paved = null;
+    // 🏘️ La petite ville : ni ferme, ni carrière, ni refuge (src/game/town/townWorld.js).
+    enclosure('showground').absent = !!p.near;
+    if (p.near) return buildTown(this, g, { season, rng });
 
     if (this.waterLevel !== null) g.add(this.makeWater(snowy && p.lake));
 
@@ -807,7 +819,6 @@ void main() {
     groundFacades(g);
     this.dressForSeason(g);
     this.scene.add(g);
-    this.snowy = snowy;
   }
 
   /** La neige se pose sur les toits, les murets et les barrières (matières marquées userData.snow), selon gfx.snowTop. */
@@ -883,6 +894,7 @@ void main() {
 
   /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins). */
   groundParts(x, z) {
+    if (this.place.near) return NO_PATH; // (🏘️ en ville : des pavés, et de l'herbe autour)
     const r = Math.hypot(x, z);
     const n = noise3(x * 0.15, z * 0.15, 8) - 0.5;
     const yard = (1 - smooth(13, 24, r + n * 8)) * (0.32 + 0.3 * (1 - smooth(3, 15, r)));
@@ -956,7 +968,8 @@ void main() {
       const z = pos.getZ(i);
       const y = this.heightAt(x, z);
       // (sous le sable du paddock, plus fin que le terrain : à peine plus bas, sinon il le perçait par plaques)
-      pos.setY(i, !pad.absent && Math.abs(x - pad.x) < pad.hw + 0.3 && Math.abs(z - pad.z) < pad.hd + 0.3 ? y - UNDER_SAND : y);
+      const isUnder = (!pad.absent && Math.abs(x - pad.x) < pad.hw + 0.3 && Math.abs(z - pad.z) < pad.hd + 0.3) || this.paved?.(x, z);
+      pos.setY(i, isUnder ? y - UNDER_SAND : y);
       const n = this.meadowColor(x, z, c);
       let wSand = 0;
       let wRock = 0;

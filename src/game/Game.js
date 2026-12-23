@@ -140,6 +140,7 @@ import { Emitter } from './emitter.js'; // petit système d'événements (on / e
 import { audio } from './audio.js'; // sons synthétisés : voix, pas, ambiance, interface
 import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients et leurs animaux
 import { HenHouse } from './HenHouse.js'; // 🐔 le poulailler : ses poules, la ponte, leurs caquètements
+import { Town } from './town/Town.js'; // 🏘️ la petite ville, en voiture avec ses chiens et ses chats
 
 // Animaux qu'on range dans la maison des animaux.
 const PET_HOUSED = ['dog', 'cat', 'rabbit'];
@@ -317,6 +318,7 @@ export class Game {
     this.venue = new CompetitionVenue(this); // concours à l'extérieur (site, épreuve, podium)
     this.groomer = new Groomer(this); // salon de toilettage (métier Toiletteur)
     this.henHouse = new HenHouse(this); // 🐔 le poulailler
+    this.town = new Town(this); // 🏘️ la petite ville
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -959,13 +961,18 @@ export class Game {
     return hourOf(this.profile.clock);
   }
 
+  /** Le lieu qui donne la saison, le soleil et la météo : ici ; dans la petite ville, ceux de la ferme. */
+  get skyPlace() {
+    return this.town?.active ? this.profile.home : this.profile?.place ?? 'maison';
+  }
+
   get season() {
-    return placeSeason(this.profile?.place ?? 'maison', seasonOf(new Date()));
+    return placeSeason(this.skyPlace, seasonOf(new Date()));
   }
 
   /** 🌅 Lever et coucher du soleil aujourd'hui, ici (src/sim/daylight.js) : nuit tôt en hiver, tard en été. */
   get sun() {
-    return sunOfPlace(this.placeDef);
+    return sunOfPlace(PLACES[this.skyPlace]);
   }
 
   get isHome() {
@@ -978,6 +985,7 @@ export class Game {
     if (inside) return inside === 'house' || inside === 'tackroom' ? 'wood' : 'stone'; // sellerie : plancher
     const w = this.world;
     const p = this.player.position;
+    if (this.town.active) return this.town.surface(p); // 🏘️ les pavés
     if (w.snowy) return 'snow';
     if (w.waterLevel !== null && w.waterLevel !== undefined && w.heightAt(p.x, p.z) < w.waterLevel + 0.9) return 'sand';
     if (inShowground(p.x, p.z)) return 'sand'; // (la carrière : le cheval n'y broute pas, les pas sonnent sur le sable)
@@ -1003,7 +1011,7 @@ export class Game {
     this.dogTrainer.onPlaceLoaded(); // éducateur canin : les maîtres en visite repartent
     this.shopPets.clear();
     this.shelterPets.clear(); // (les box du refuge se remplissent quand on y entre)
-    setCorePresence((id) => coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
+    setCorePresence((id) => !this.town?.active && coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
     applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
     setStableExt(stableExt(ensureFacilities(this.profile))); // écurie rallongée (8, 12 ou 16 box)
     this.world.build(placeId, this.season, placeId === this.profile.home, farmDecor(this.profile, placeId));
@@ -1117,12 +1125,12 @@ export class Game {
     const key = `${this.day}-${Math.floor(this.hour / 6)}${forced ? `-${forced.weather}` : ''}`;
     if (key === this.weatherKey) return;
     this.weatherKey = key;
-    this.weather = forced?.weather ?? rollWeather(this.profile.place, this.season, key);
+    this.weather = forced?.weather ?? rollWeather(this.skyPlace, this.season, key);
     this.weather3d.set(this.weather);
   }
 
   get temperature() {
-    return temperature(this.profile.place, this.season, this.hour, this.weather) + (this.events?.weatherOverride()?.tempDelta ?? 0);
+    return temperature(this.skyPlace, this.season, this.hour, this.weather) + (this.events?.weatherOverride()?.tempDelta ?? 0);
   }
 
   simWeather() {
@@ -2677,7 +2685,8 @@ export class Game {
       case 'client': this.clients.talk(); break; // parler au visiteur (src/game/Clients.js)
       case 'trailVisitor': this.trailGuide.talk(); break; // 🧭 parler aux visiteurs (src/game/TrailGuide.js)
       case 'ridingStudent': openRidingSchool(this.ui); break; // 🧑‍🏫 parler à l'élève (src/ui/ridingSchool.js)
-      case 'coop': f.run(); break; // 🐔 la porte de l'enclos des poules (src/game/HenHouse.js)
+      case 'coop': // 🐔 la porte de l'enclos des poules (src/game/HenHouse.js)
+      case 'act': f.run(); break; // 🏘️ la voiture, les portes de la ville (src/game/town/)
       default:
     }
   }
@@ -3655,6 +3664,15 @@ export class Game {
     this.ui.toast(t('arrived', { flag: def.flag, place: L(def.name) }), 5000);
     this.save();
     return check;
+  }
+
+  /** 🏘️ En ville avec ces animaux, et retour à la ferme (src/game/town/Town.js). */
+  goToTown(ids) {
+    this.town.arrive(ids);
+  }
+
+  leaveTown() {
+    this.town.leave();
   }
 
   hud() {

@@ -6,6 +6,7 @@
 import { listProfiles, loadProfile, saveProfile, deleteProfile, dropBackupMark } from './profile.js';
 import { uid } from './rng.js';
 import { uniqueName, sameContent } from './saveFile.js';
+import { townHomeCopy } from './town.js'; // 🏘️ une partie enregistrée n'est jamais en ville
 
 /** Les parties de cet appareil (index des profils + un profil par clé « animaleana.profile.<id> »). */
 export function deviceStore() {
@@ -35,7 +36,7 @@ export function memoryStore(profiles = [], { failOn = null } = {}) {
       if (failOn?.(p)) return false;
       if (touch || typeof p.updatedAt !== 'number') p.updatedAt = Date.now();
       if (touch) dropBackupMark(p); // comme saveProfile : une copie de secours sur laquelle on joue redevient une partie
-      data.set(p.id, clone(p));
+      data.set(p.id, clone(townHomeCopy(p)));
       index = index.filter((e) => e.id !== p.id);
       const entry = { id: p.id, name: p.name, mode: p.mode, animals: p.animals.length, savedAt: Date.now(), updatedAt: p.updatedAt };
       if (p.backupOf) entry.backup = true;
@@ -187,12 +188,13 @@ export function saveGuarded(store, p, { lastAt, lastKey = null, backupName, now 
   const stored = store.list().find((e) => e.id === p.id);
   const storedAt = stored ? stored.updatedAt ?? stored.savedAt : undefined;
   const changedElsewhere = stored && lastAt !== undefined && storedAt !== lastAt;
-  const key = JSON.stringify({ ...p, updatedAt: 0 });
+  const written = townHomeCopy(p); // (🏘️ en ville, ce qui est écrit est à la ferme)
+  const key = JSON.stringify({ ...written, updatedAt: 0 });
   if (!changedElsewhere && stored && key === lastKey) return { ok: true, at: storedAt, key, backup: null };
   let backup = null;
   if (changedElsewhere) {
     const other = store.load(p.id);
-    if (other && !sameContent(other, p)) {
+    if (other && !sameContent(other, written)) {
       backup = keepBackup(store, other, { ...(backupName ? { backupName } : {}), now, reuse });
       if (!backup) return { ok: false, at: lastAt, key: lastKey, backup: null };
     }

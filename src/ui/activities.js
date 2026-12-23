@@ -6,7 +6,7 @@ import { t, ta, L } from '../i18n.js';
 import { SPECIES, SPECIES_IDS, speciesAvailable, hasHorses } from '../sim/species.js';
 import { speciesList } from './names.js';
 import { listPic } from './animalPic.js'; // vignette du vrai animal dans les cartes
-import { PLACES } from '../sim/places.js';
+import { PLACES, PLACE_IDS } from '../sim/places.js';
 import { isSandbox } from '../sim/profile.js';
 import { owned, inUse } from '../sim/gear.js';
 import { CAREERS } from '../sim/careers.js'; // 🧭 niveau du métier de guide
@@ -303,7 +303,7 @@ function calendarTab(ui, state) {
   })));
   out.push(...awayCalendar(ui)); // concours à l'extérieur : inscriptions et calendrier (src/ui/competitions.js)
   // Les concours ailleurs dans le monde (pour donner envie de voyager).
-  const away = Object.keys(PLACES).filter((id) => id !== p.place).map((id) => {
+  const away = PLACE_IDS.filter((id) => id !== p.place).map((id) => {
     const c = competitionsAt(id, id === p.home, g.day, 6)[0];
     return c ? h('li', {}, `${PLACES[id].flag} ${L(PLACES[id].name)} — ${t('day', { n: c.day })} : ${TYPE_ICON[c.type]} ${compName(c)}`) : null;
   });

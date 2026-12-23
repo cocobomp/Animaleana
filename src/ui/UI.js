@@ -927,7 +927,7 @@ export class UI {
       return;
     }
     // Coin de l'écurie ou de la maison (src/game/Interiors.js).
-    if (f.kind === 'spot' || f.kind === 'coop') { // (🐔 et la porte du poulailler : src/game/HenHouse.js)
+    if (f.kind === 'spot' || f.kind === 'coop' || f.kind === 'act') { // (🐔 la porte du poulailler : HenHouse.js ; 🏘️ la voiture, les boutiques : town/)
       this.actionBtn.replaceChildren(h('span', {}, f.icon), ` ${f.label()}`, h('kbd', {}, 'E'));
       this.actionBtn.hidden = false;
       return;

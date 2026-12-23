@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 
+import { gfx } from '../gfx.js';
 import { facadeMaterial } from './facade.js';
 import { noise3 } from './shapes.js';
 
@@ -45,8 +46,9 @@ export const canvasCloth = (color) => snowy(plain(color, 0.92, { side: THREE.Dou
 
 // ---------------------------------------------------------------- formes
 
-/** Planche ou poutre aux arêtes abattues de r (m) : l'arête prend la lumière au lieu de couper net. 44 triangles. */
+/** Planche ou poutre aux arêtes abattues de r (m) : l'arête prend la lumière au lieu de couper net. 44 triangles ; en qualité basse, une simple boîte. */
 export function beam(w, h, d, r = 0.012) {
+  if (gfx.quality !== 'high') return new THREE.BoxGeometry(w, h, d);
   const c = Math.min(r, w * 0.3, h * 0.3, d * 0.3);
   const half = [w / 2, h / 2, d / 2];
   const at = (axis, s) => {

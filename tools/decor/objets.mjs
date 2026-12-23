@@ -22,23 +22,23 @@ const CELL = ATLAS / GRID;
 const GUTTER = 3;
 const AO_STRENGTH = 0.85;
 
-// clé -> { id, nodes (motif des nœuds gardés), tris (au plus), cells : [matière (motif), colonne, ligne, taille en cases], plant }
+// clé -> { id, nodes (motif des nœuds gardés), tris (au plus), error (écart permis en simplifiant), cells : [matière (motif), colonne, ligne, taille en cases], plant }
 const PIECES = {
-  barrel: { id: 'wine_barrel_01', tris: 900, cells: [[/./, 0, 0, 1]] },
+  barrel: { id: 'wine_barrel_01', tris: 640, error: 0.2, cells: [[/./, 0, 0, 1]] },
   bucket: { id: 'wooden_bucket_01', tris: 700, cells: [[/./, 1, 0, 1]] },
   pot: { id: 'planter_pot_clay', tris: 420, cells: [[/./, 2, 0, 1]] },
   planter: { id: 'planter_box_02', tris: 700, cells: [[/./, 3, 0, 1]] },
   can: { id: 'watering_can_metal_01', tris: 900, cells: [[/./, 0, 1, 1]] },
   crate: { id: 'wooden_crate_01', tris: 700, cells: [[/./, 1, 1, 1]] },
   stone: { id: 'moon_rock_02', tris: 150, cells: [[/./, 2, 1, 1]] },
-  boots: { id: 'rubber_boots', nodes: /dirt/, tris: 1000, cells: [[/./, 3, 1, 0.5]] },
+  boots: { id: 'rubber_boots', nodes: /dirt/, tris: 640, cells: [[/./, 3, 1, 0.5]] },
   spade: { id: 'rusted_spade_01', tris: 450, cells: [[/./, 3.5, 1, 0.5]] },
   tyre: { id: 'old_tyre', tris: 500, cells: [[/./, 3, 1.5, 0.5]] },
-  sorrel: { id: 'shrub_sorrel_01', nodes: /_[be]$/, tris: 1e9, cells: [[/./, 0, 2, 1]], plant: true },
-  fern: { id: 'fern_02', nodes: /_a$/, tris: 1e9, cells: [[/./, 1, 2, 1]], plant: true },
-  gazania: { id: 'flower_gazania', nodes: /_c_/, tris: 1e9, cells: [[/./, 2, 2, 1]], plant: true },
+  sorrel: { id: 'shrub_sorrel_01', nodes: /_e$/, tris: 320, cells: [[/./, 0, 2, 1]], plant: true },
+  fern: { id: 'fern_02', nodes: /_a$/, tris: 420, cells: [[/./, 1, 2, 1]], plant: true },
+  gazania: { id: 'flower_gazania', nodes: /_d_/, tris: 640, cells: [[/./, 2, 2, 1]], plant: true },
   bench: {
-    id: 'modular_street_seating', nodes: /^(crossbar|legs_double|legs_single|back_support_[rl]|arm_rest_0[12]|seat|seat_back)$/, tris: 1500,
+    id: 'modular_street_seating', nodes: /^(crossbar|legs_double|legs_single|back_support_[rl]|arm_rest_0[12]|seat|seat_back)$/, tris: 1000, error: 0.1,
     cells: [[/timber/, 3, 2, 1], [/armrests/, 0, 3, 0.5], [/supports/, 0.5, 3, 0.5]],
   },
   picnic: { id: 'wooden_picnic_table', tris: 1300, cells: [[/table_table|top/, 1, 3, 1], [/bottom/, 0, 3.5, 0.5]] },
@@ -100,7 +100,7 @@ async function addPiece(key, def) {
   const count = () => nodes.reduce((s, n) => s + n.getMesh().listPrimitives().reduce((k, p) => k + p.getIndices().getCount() / 3, 0), 0);
   const before = count();
   await part.transform(weld());
-  if (before > def.tris) await part.transform(simplify({ simplifier: MeshoptSimplifier, ratio: def.tris / before, error: 0.03, lockBorder: false }));
+  if (before > def.tris) await part.transform(simplify({ simplifier: MeshoptSimplifier, ratio: def.tris / before, error: def.error ?? (def.plant ? 0.12 : 0.03), lockBorder: false }));
   const after = count();
   const P = [];
   const N = [];

@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 
+import { gfx } from '../gfx.js';
 import { beam, hay, hayPatch, plain, rod, wood, WOOD } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 
@@ -38,7 +39,8 @@ function tunnel(b) {
   const weave = plain(WICKER, 0.9);
   const dark = plain(0x7a5b38, 0.9);
   b.add(new THREE.CylinderGeometry(0.19, 0.19, 1.16, 18, 1, true), plain(0x6f5535, 1, { side: THREE.DoubleSide }), [0, 0.2, 0], [0, 0, Math.PI / 2]);
-  for (let i = 0; i < 15; i++) b.add(new THREE.TorusGeometry(0.2, 0.017, 5, 18), i % 2 ? weave : dark, [-0.56 + i * 0.08, 0.2, 0], [0, Math.PI / 2, 0]);
+  const hoops = gfx.quality === 'high' ? 15 : 7;
+  for (let i = 0; i < hoops; i++) b.add(new THREE.TorusGeometry(0.2, 0.017, 4, 16), i % 2 ? weave : dark, [-0.56 + (i * 1.12) / (hoops - 1), 0.2, 0], [0, Math.PI / 2, 0]);
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
     rod(b, i % 2 ? dark : weave, [-0.6, 0.2 + Math.sin(a) * 0.207, Math.cos(a) * 0.207], [0.6, 0.2 + Math.sin(a) * 0.207, Math.cos(a) * 0.207], 0.012, 4);

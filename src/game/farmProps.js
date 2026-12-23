@@ -55,7 +55,7 @@ export function addFarmProps(world, group, west = null) {
     const [x, z, y] = at(house, -3.3, hd + 0.42);
     bench(b, M, x, z, y, house.rot);
   }
-  if (M.put) {
+  if (M.put && world.quality === 'high') {
     // (les bottes à côté de la porte, l'arrosoir près du pot, une jardinière sous la fenêtre de droite)
     const [x, z, y] = at(house, 2.02, hd + 0.3);
     M.put('boots', [x, y, z], house.rot + 0.3, 0.95);
@@ -93,5 +93,8 @@ export function addFarmProps(world, group, west = null) {
     b.local([x, y, z], stable.rot, () => hitchRail(b, M, HITCH.len));
   }
   if (west) addWestDecor(b, M, world, west);
-  b.build(group);
+  for (const mesh of b.build(group)) {
+    // (téléphone : les petites plantes ne portent pas d'ombre)
+    if (mesh.material.userData.plant && world.quality !== 'high') mesh.castShadow = false;
+  }
 }

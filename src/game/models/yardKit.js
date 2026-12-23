@@ -10,7 +10,7 @@ import { gfx } from '../gfx.js';
 const MODEL = 'cour';
 const PLANTS = new Set(['sorrel', 'fern', 'gazania']);
 // Pente à partir de laquelle la neige tient sur les objets et sur les plantes (snowCap.js).
-const SNOW = { solid: 0.62, plant: 0.35 };
+const SNOW = { solid: 0.62, plant: 0.8 };
 const shapes = new Map(); // clé -> géométrie à plat (jamais donnée : on en pose des copies)
 
 /** Vrai si les vrais objets sont chargés (sinon : les formes simples). */
@@ -52,17 +52,16 @@ function atlasMaterial(isPlant) {
   if (gfx.quality === 'high') Object.assign(m, { normalMap, roughnessMap, metalnessMap: roughnessMap, roughness: 1, metalness: 0.8 });
   if (isPlant) Object.assign(m, { alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0 });
   m.userData.snow = isPlant ? SNOW.plant : SNOW.solid;
-  if (isPlant) m.userData.plant = 'leaf'; // (fanées l'hiver : winterPlants.js)
+  if (isPlant) m.userData.plant = 'tuft'; // (fanées l'hiver : winterPlants.js)
   return m;
 }
 
 /**
  * Pose des objets dans le lot b. Rend put(clé, [x, y, z], lacet, échelle), avec échelle un nombre ou [x, y, z] et lacet
- * un nombre ou [x, y, z] ; null sans les vrais modèles.
+ * un nombre ou [x, y, z] ; null sans les vrais modèles. mats : les matières déjà faites, à partager entre plusieurs lots.
  */
-export function yardKit(b) {
+export function yardKit(b, mats = {}) {
   if (!hasYardKit()) return null;
-  const mats = {};
   return (key, at, rot = 0, scale = 1) => {
     const kind = PLANTS.has(key) ? 'plant' : 'solid';
     mats[kind] ??= atlasMaterial(kind === 'plant');

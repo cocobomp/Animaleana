@@ -471,7 +471,7 @@ export function hayBale() {
   const b = new MeshBatch();
   b.add(roundBale(0.62, 1.15), hay());
   const twine = plain(0xb39b70, 0.9);
-  for (const x of [-0.36, -0.12, 0.12, 0.36]) b.add(new THREE.TorusGeometry(0.622, 0.006, 4, 30), twine, [x, 0.575, 0], [0, Math.PI / 2, 0]);
+  for (const x of [-0.36, -0.12, 0.12, 0.36]) b.add(new THREE.TorusGeometry(0.622, 0.006, 3, 20), twine, [x, 0.575, 0], [0, Math.PI / 2, 0]);
   b.build(g);
   return g;
 }

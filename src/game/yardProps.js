@@ -53,10 +53,10 @@ function tuft(b, M, [x, y, z], k, scale = 1) {
     b.add(new THREE.IcosahedronGeometry(0.2 * scale, 1), M.leaf, [x, y + 0.08, z], null, [1.2, 0.8, 1.2]);
     return;
   }
-  if (k % 3 === 2) M.put('fern', [x, y - 0.02, z], k * 1.7, 0.85 * scale);
+  if (k % 3 === 2) M.put('fern', [x, y - 0.02, z], k * 1.7, 1.05 * scale);
   else {
-    M.put('gazania', [x, y, z], k * 2.1, 2.1 * scale);
-    if (gfx.quality === 'high') M.put('sorrel', [x + 0.1 * scale, y, z + 0.06], k, 2.4 * scale);
+    M.put('gazania', [x, y, z], k * 2.1, 3.3 * scale);
+    if (gfx.quality === 'high') M.put('sorrel', [x + 0.1 * scale, y, z + 0.06], k, 4 * scale);
   }
 }
 
@@ -184,7 +184,7 @@ export function wheelbarrow(b, M, load = null) {
     b.add(tray, M.barrow, [0, 0.5, 0.02], [0.1, 0, 0], [0.92, 1, 1.22]);
     b.add(new THREE.PlaneGeometry(0.43, 0.57).rotateX(-Math.PI / 2), M.barrow, [0, 0.362, 0.02], [0.1, 0, 0]);
     for (const [dx, dz, w, d] of [[0, 0.455, 0.67, 0.03], [0, -0.41, 0.67, 0.03], [0.325, 0.02, 0.03, 0.87], [-0.325, 0.02, 0.03, 0.87]]) b.add(beam(w, 0.025, d, 0.008), M.barrow, [dx, 0.64 - dz * 0.1, dz]);
-    if (load) b.add(hayPatch(0.5, 0.72, 0.2, 2), load, [0, 0.54, 0.02], [0.1, 0, 0]);
+    if (load) b.add(hayPatch(0.44, 0.62, 0.2, 2), load, [0, 0.55, 0.0], [0.1, 0, 0]);
     if (M.put) M.put('tyre', [0, 0, 0.66], [0, Math.PI / 2, 0], [0.62, 0.62, 0.55]);
     else b.add(new THREE.TorusGeometry(0.15, 0.04, 8, 16), M.iron, [0, 0.19, 0.66], [0, Math.PI / 2, 0]);
     b.add(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 12), M.zinc, [0, 0.19, 0.66], [0, 0, Math.PI / 2]);

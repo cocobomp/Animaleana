@@ -68,6 +68,7 @@ function run(ctx, game, sc, s, dt = 1 / 30) {
   }
 }
 const inView = (q, v, pad = 0) => q && !q.behind && q.x > v.x0 + pad && q.x < v.x1 - pad && q.y > v.y0 + pad && q.y < v.y1 - pad;
+const HEAD_HALF = 0.12; // (m) demi-largeur de la plus grosse tête
 /** Distance signée à la peau (négative dans le cheval) : le triangle le plus proche et le côté de sa face. */
 function skinDistance(sc) {
   kit.bakeSkin(sc);
@@ -89,7 +90,10 @@ function skinDistance(sc) {
         sg = Math.sign(nn.dot(p.clone().sub(cp))) || 1;
       }
     }
-    return sg * Math.sqrt(best);
+    // (dans un pli, au coin des lèvres, le sommet le plus proche a des faces qui regardent des deux côtés : leur signe
+    // ne dit rien. Aucun point de la tête n'est à plus de HEAD_HALF de sa peau : au-delà, on est dehors.)
+    const d = Math.sqrt(best);
+    return d > HEAD_HALF ? d : sg * d;
   };
 }
 

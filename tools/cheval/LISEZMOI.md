@@ -914,3 +914,27 @@ Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même po
 hauteur (`MANE_STACK`) : elles ne se coupent plus en ligne droite. La nappe elle-même n'est qu'un fond, `MANE_UNDER` plus
 bas. À gauche, la première couche est une frange continue (`baseAt`). L'ombre du soleil est lue 4 cm au-dessus des crins
 (`HAIR_SHADOW_OUT`) : plus de plaques d'une mèche sur l'autre.
+
+## Meilleure anatomie posée dans Blender (`hd/`, 23 décembre 2026)
+
+`GT=<dossier de glTF-Transform> sh tools/cheval/hd/hd.sh` (Blender 5.2, moins d'une minute, aucune fenêtre) refait
+`public/models/horse_real.glb` à partir de la sortie d'`anatomie.mjs` (prise dans git) et du cheval libre de DinoReplicas
+(« FREE Horse 3D model », CC BY 4.0, téléchargé et vérifié par son empreinte). `--apercu` rend des images en argile.
+
+1. **`sortir.mjs`** : robe et yeux du GLB dans un fichier plat.
+2. **`ajuster.py`** : la référence est déformée (plaque mince) pour prendre l'attitude et les longueurs de notre cheval
+   (`reperes.py` : points correspondants) ; nos 4 034 sommets glissent sur sa peau ; ses normales et son occlusion (large et
+   fine) sont cuites par Cycles (`cuisson.py`) dans nos UV. Os, poids, UV, index, version réduite et allures : inchangés.
+3. **`appliquer.mjs`** : normales ramenées dans le repère tangent de three.js, modelé sans les traits peints de l'ancienne
+   photo, occlusion dans le vert ; mêmes tailles d'image (1024²). Sur le tronc et l'encolure, les muscles et le poil de
+   l'ancienne robe sont remis par-dessus (`BODY`) : la référence y est lisse, le corps se lisait en plastique.
+
+Endroits tenus au maillage d'origine, parce que le code du jeu y pose quelque chose au millimètre : paupières, queue,
+crête et front (crinière, toupet et son ombre), ligne du dessus (selle, cavalier, taille des races), nuque (têtière),
+passage de sangle (sous-ventrière), bord des lèvres ; sous la gorge et au coin des lèvres, le glissement est adouci. En
+changeant leurs poids, relancer `npx vitest run tests/horse tests/crins-licol tests/harnais tests/riderFit` : quelques millimètres suffisent à faire échouer la crinière du comtois ou la
+sangle du shetland. `NOSTRIL` (`horseReal.js`) est mesuré sur ce maillage : à refaire si `NOSTRIL_TO` bouge.
+
+Essayé d'abord : le même cheval subdivisé (1 million de sommets), muscles, tendons, veines, naseaux et sabots sculptés par
+script, puis cuits. Gain faible : sans fenêtre, « sculpter » dans Blender revient à écrire des formules, comme
+`anatomie.mjs`, et la silhouette molle du modèle reste. C'est la forme de départ qui change tout, pas l'outil.

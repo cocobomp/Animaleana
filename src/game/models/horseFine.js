@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 
 /** Arête divisée, passe par passe, si ses normales s'écartent de plus de angle (rad) et si elle dépasse minLen (m). */
-export const FINE_PASSES = [{ angle: 0.16, minLen: 0.013 }, { angle: 0.2, minLen: 0.018 }];
+export const FINE_PASSES = [{ angle: 0.17, minLen: 0.013 }, { angle: 0.215, minLen: 0.018 }];
 /** Téléphone : une seule passe, sur les angles francs (contour arrondi, deux fois moins de triangles). */
 export const FINE_PASSES_LOW = [{ angle: 0.24, minLen: 0.02 }];
 /** Saillie la plus grande d'un milieu d'arête (part de la longueur de l'arête). */

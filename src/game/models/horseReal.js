@@ -208,7 +208,7 @@ export function realHorseBase(gltf) {
   // (Player.seat, gearModels.js). Le GLB est centré sur sa boîte, qui comprend la tête et la queue.
   const rest = restW.map((m) => V().setFromMatrixPosition(m));
   const rot = restW.map((m) => new THREE.Quaternion().setFromRotationMatrix(m));
-  const seatZ = backSeatZ(prims.coat, rest);
+  const seatZ = rest[BONE_INDEX.Spine].z + SEAT_FROM_SPINE;
   const zShift = -0.075 - seatZ;
   for (const p of Object.values(prims)) for (let i = 2; i < p.pos.length; i += 3) p.pos[i] += zShift;
   for (const r of rest) r.z += zShift;
@@ -482,29 +482,11 @@ function mapEyes(prims, eyes, chanfrein) {
   eye.shut = shut;
 }
 
-/** z du creux du dos (ligne du dessus entre garrot et hanches). */
-function backSeatZ(coat, rest) {
-  const zW = rest[BONE_INDEX.Neck].z;
-  const zH = rest[BONE_INDEX.Spine].z;
-  const bins = new Map();
-  for (let i = 0; i < coat.count; i++) {
-    const x = coat.pos[i * 3];
-    const y = coat.pos[i * 3 + 1];
-    const z = coat.pos[i * 3 + 2];
-    if (Math.abs(x) > 0.1 || z > zW || z < zH) continue;
-    const k = Math.round(z / 0.04);
-    bins.set(k, Math.max(bins.get(k) ?? -1, y));
-  }
-  let best = null;
-  for (const [k, y] of bins) {
-    // (moyenne glissante sur trois cases : un sommet isolé ne fait pas le creux)
-    const m = ((bins.get(k - 1) ?? y) + y + (bins.get(k + 1) ?? y)) / 3;
-    if (!best || m < best[1]) best = [k * 0.04, m];
-  }
-  // Le creux est plat : on prend le milieu de la zone à moins de 1 cm du plus bas.
-  const low = [...bins].filter(([k, y]) => y < best[1] + 0.012).map(([k]) => k * 0.04);
-  return low.length ? (Math.min(...low) + Math.max(...low)) / 2 : best[0];
-}
+/**
+ * Creux du dos (place de la selle) : distance devant l'os Spine (m), prise au squelette et non au maillage. Mesurée sur
+ * les sommets, elle dépendait d'un sommet du ventre près du plan médian : la selle glissait de 23 cm dès qu'il bougeait.
+ */
+const SEAT_FROM_SPINE = 0.5469;
 
 /** Bout du nez (sommet de la tête le plus loin de la nuque, dans l'axe de l'os de la tête). */
 function muzzleTip(coat, poll) {
@@ -2579,11 +2561,11 @@ function recomputeNormals(d, coat, set) {
 }
 
 /**
- * Naseau du modèle (une fente, mesurée sur la photo d'origine : x ±0,072, y 0,112, z 0,882 dans le repère de la
+ * Naseau du modèle (mesuré sur le maillage : x ±0,072, y 0,110, z 0,855 dans le repère de la
  * tête du GLB, en longueurs de tête ; r : taille de la virgule peinte) ; nostrilAt le replace sur la tête de la
  * race (profil busqué ou camus, tête de poulain). NOSTRIL.depth : creux du naseau ouvert (m, cheval de taille 1).
  */
-export const NOSTRIL = { x: 0.072, y: 0.112, z: 0.882, r: 0.03, depth: 0.009 };
+export const NOSTRIL = { x: 0.072, y: 0.11, z: 0.855, r: 0.038, depth: 0.009 };
 function nostrilAt(base, D, toHead) {
   const poll = base.rest[BONE_INDEX.Head];
   const L = base.snout.distanceTo(poll);

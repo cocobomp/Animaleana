@@ -12,10 +12,11 @@
 //   z = 5   └────┴────┴ ⇧⇧⇧ ┴────┴────┘
 
 import * as THREE from 'three';
-import { mat, add, WallKit, gableRoof, gables, plankTexture, texturedMat, plateTexture, bale } from './interiorKit.js';
+import { mat, add, WallKit, gableRoof, gables, plankTexture, strawMaterial, texturedMat, plateTexture, bale } from './interiorKit.js';
 import { surfaceMaterial } from './furnitureKit.js';
 import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
 import { facadeMaterial } from './facade.js';
+import { bakeMeshes } from './tackModels.js';
 
 export const STABLE_W = 16;
 export const STABLE_D = 10;
@@ -63,8 +64,10 @@ export function stableModel(label, ext = 0) {
   const g = new THREE.Group();
   const lower = new THREE.Group();
   const upper = new THREE.Group(); // caché quand le joueur est dedans
-  g.add(lower, upper);
+  const half = new THREE.Group(); // cloisons des box : elles restent en coupe
+  g.add(lower, half, upper);
   const kit = new WallKit(lower, upper, { h: H, cut: CUT });
+  const low = new WallKit(half, upper, { h: CUT, cut: CUT });
   const W = stableWidth(ext);
   const D = STABLE_D;
   const X0 = -W / 2; // bout de la sellerie
@@ -84,7 +87,7 @@ export function stableModel(label, ext = 0) {
   const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles', door: 0x6b3d22 });
   const outer = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1.6);
   const outerUp = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1);
-  const inner = texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
+  const inner = facadeMaterial('planks', 0xa47a50, { roughness: 0.8 }) ?? texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
   kit.segment('x', -D / 2, -W / 2, W / 2, outer, { upperMat: outerUp });
   kit.segment('z', -W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
   kit.segment('z', W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
@@ -92,36 +95,35 @@ export function stableModel(label, ext = 0) {
 
   // Cloisons : bas plein, haut en barreaux (les barreaux sont dans le haut, cachés quand on est dedans).
   const backGaps = slots.filter((b) => b.row < 0).map((b) => [b.cx, DOOR_GAP, 0]).sort((a, b) => a[0] - b[0]);
-  kit.withGaps('x', -AISLE, -W / 2, W / 2, backGaps, inner, { h: CUT });
+  low.withGaps('x', -AISLE, -W / 2, W / 2, backGaps, inner);
   // Devant : la porte de la sellerie (premier bout), puis celles des box.
   const frontGaps = [[X0 + BOX_W / 2, 1.3, 0], ...slots.filter((b) => b.row > 0).map((b) => [b.cx, DOOR_GAP, 0])].sort((a, b) => a[0] - b[0]);
-  kit.withGaps('x', AISLE, -W / 2, -1.6, frontGaps.filter(([c]) => c < 0), inner, { h: CUT });
-  kit.withGaps('x', AISLE, 1.6, W / 2, frontGaps.filter(([c]) => c > 0), inner, { h: CUT });
+  low.withGaps('x', AISLE, -W / 2, -1.6, frontGaps.filter(([c]) => c < 0), inner);
+  low.withGaps('x', AISLE, 1.6, W / 2, frontGaps.filter(([c]) => c > 0), inner);
   for (const x of walls) {
-    kit.segment('z', x, -D / 2, -AISLE, inner, { h: CUT });
-    kit.segment('z', x, AISLE, D / 2, inner, { h: CUT });
+    low.segment('z', x, -D / 2, -AISLE, inner);
+    low.segment('z', x, AISLE, D / 2, inner);
   }
-  // Barreaux au-dessus des cloisons (un seul InstancedMesh).
+  const wallCount = kit.rects.length + low.rects.length;
+  kit.rects.push(...low.rects);
+  boxCaps(half, { slots, walls, X0 });
+  // Barreaux au-dessus des cloisons : ceux du fond restent en coupe, ceux de devant partent avec le haut.
   const barGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.85, 6);
   const barMat = mat(0x2f2f33, 0.4, { metalness: 0.6 });
-  const bars = [];
-  const barRow = (axis, fixed, a, b) => {
-    for (let v = a + 0.15; v < b - 0.1; v += 0.22) bars.push(axis === 'x' ? [v, fixed] : [fixed, v]);
-  };
-  for (const x of walls) {
-    barRow('z', x, -D / 2, -AISLE);
-    barRow('z', x, AISLE, D / 2);
-  }
-  const inst = new THREE.InstancedMesh(barGeo, barMat, bars.length);
   const m4 = new THREE.Matrix4();
-  bars.forEach(([x, z], i) => inst.setMatrixAt(i, m4.makeTranslation(x, CUT + 0.43, z)));
-  inst.castShadow = true;
-  upper.add(inst);
-  // Lisses en bois au-dessus des barreaux.
-  for (const x of walls) {
-    add(upper, new THREE.BoxGeometry(0.12, 0.08, D / 2 - AISLE), mat(0x6e4a2c), [x, CUT + 0.88, -(D / 2 + AISLE) / 2]);
-    add(upper, new THREE.BoxGeometry(0.12, 0.08, D / 2 - AISLE), mat(0x6e4a2c), [x, CUT + 0.88, (D / 2 + AISLE) / 2]);
-  }
+  const barRow = (parent, a, b) => {
+    const at = [];
+    for (const x of walls) for (let z = a + 0.15; z < b - 0.1; z += 0.22) at.push([x, z]);
+    const inst = new THREE.InstancedMesh(barGeo, barMat, at.length);
+    at.forEach(([x, z], i) => inst.setMatrixAt(i, m4.makeTranslation(x, CUT + 0.43, z)));
+    inst.castShadow = true;
+    parent.add(inst);
+    // (la lisse en bois au-dessus)
+    for (const x of walls) add(parent, new THREE.BoxGeometry(0.12, 0.08, b - a), railMat, [x, CUT + 0.88, (a + b) / 2]);
+  };
+  const railMat = mat(0x5f3f26, 0.8);
+  barRow(half, -D / 2, -AISLE);
+  barRow(upper, AISLE, D / 2);
 
   // Soubassement en moellons dehors (sauf devant la grande porte).
   for (const [w, d, x, z] of [[W + 0.26, 0.26, 0, -D / 2], [0.26, D, -W / 2, 0], [0.26, D, W / 2, 0], [W / 2 - 1.6, 0.26, -(W / 4 + 0.8), D / 2], [W / 2 - 1.6, 0.26, W / 4 + 0.8, D / 2]]) {
@@ -166,7 +168,8 @@ export function stableModel(label, ext = 0) {
   for (let i = 0; i < lamps; i++) add(upper, new THREE.SphereGeometry(0.16, 10, 8), lampMat, [(i / (lamps - 1) - 0.5) * (W - 6), H - 0.25, 0], null, false);
 
   // ------------------------------------------------ contenu des box
-  const boxes = slots.map((b, i) => buildBox(g, b, i));
+  const kitBox = boxMaterials();
+  const boxes = slots.map((b, i) => buildBox(g, b, i, kitBox));
 
   // Sellerie : selles sur leurs porte-selles, filets aux crochets, coffre.
   const tack = new THREE.Group();
@@ -194,6 +197,7 @@ export function stableModel(label, ext = 0) {
   for (const [z, y] of [[2.0, 0.24], [2.55, 0.24], [3.1, 0.24], [3.65, 0.24], [2.3, 0.66], [2.85, 0.66], [3.4, 0.66], [2.6, 1.08]]) {
     bale(hay, [-1.27, y, z], 0xd2b05e, Math.PI / 2);
   }
+  bakeMeshes(hay);
   const water = new THREE.Group();
   g.add(water);
   add(water, new THREE.CylinderGeometry(0.03, 0.03, 1.1, 8), mat(0x888888, 0.4, { metalness: 0.7 }), [1.48, 0.8, 3.6]);
@@ -235,9 +239,14 @@ export function stableModel(label, ext = 0) {
   // Le foin et la brouette gênent le passage.
   kit.rects.push({ lx: -1.27, lz: 2.8, hx: 0.28, hz: 1.3 }, { lx: 1.2, lz: 4.4, hx: 0.33, hz: 0.5 });
 
+  bakeMeshes(tack);
+  bakeMeshes(half);
   return {
     group: g,
     upper,
+    outer: [lower],
+    walls: wallCount,
+    inside: stableInside({ W, D, slots, walls, X0 }),
     lampMat,
     glass,
     boxes,
@@ -252,8 +261,92 @@ export function stableModel(label, ext = 0) {
   };
 }
 
+/** Les matières communes à tous les box (une par rôle : les box se dessinent en moins d'appels). */
+function boxMaterials() {
+  return {
+    door: facadeMaterial('planks', 0x7d4d2c, { rotate: true, roughness: 0.7 }) ?? texturedMat(plankTexture('#7a4a28', true, 'boxdoor'), 1, 1),
+    brace: mat(0x5a3a22, 0.75),
+    iron: mat(0x2b2a2c, 0.45, { metalness: 0.6 }),
+    hay: strawMaterial(0xa8a860),
+    bucket: mat(0x2f5f86, 0.5),
+    water: mat(0x5aa0c8, 0.1),
+    crate: mat(0x6b4c30, 0.85),
+    straps: [0x9a3030, 0x2f5a86, 0x3f6f4a, 0x7a4a24, 0x5a3f7a].map((c) => mat(c, 0.8)),
+    rope: mat(0xd8cdb4, 0.95),
+  };
+}
+
+/** Râtelier mural : des barreaux de fer inclinés, le foin qui déborde. dir : vers l'intérieur du box. */
+function hayRack(parent, M, [x, back], dir) {
+  const w = 0.78;
+  for (const [y, z] of [[0.95, 0.02], [1.42, 0.34]]) add(parent, new THREE.CylinderGeometry(0.018, 0.018, w, 6), M.iron, [x, y, back + dir * z], [0, 0, Math.PI / 2]);
+  for (let k = 0; k < 7; k++) add(parent, new THREE.CylinderGeometry(0.011, 0.011, 0.58, 5), M.iron, [x - w / 2 + 0.03 + (k * (w - 0.06)) / 6, 1.185, back + dir * 0.18], [dir * 0.6, 0, 0], false);
+  for (let k = 0; k < 5; k++) {
+    const m = add(parent, new THREE.IcosahedronGeometry(0.17, 1), M.hay, [x - 0.28 + k * 0.14, 1.25 + (k % 2) * 0.07, back + dir * (0.13 + (k % 3) * 0.03)], [k, k * 2, 0], false);
+    m.scale.set(1.05, 0.85, 0.75);
+  }
+}
+
+/** Ferrures et écharpe d'une demi-porte, côté allée (face : +1 ou -1). */
+function doorFittings(hinge, M, face) {
+  const mid = DOOR_GAP / 2;
+  for (const y of [0.18, 1.2]) add(hinge, new THREE.BoxGeometry(DOOR_GAP - 0.06, 0.1, 0.03), M.brace, [mid, y, face * 0.045]);
+  add(hinge, new THREE.BoxGeometry(DOOR_GAP * 0.98, 0.1, 0.028), M.brace, [mid, 0.62, face * 0.044], [0, 0, 0.44]);
+  for (const y of [0.18, 1.2]) add(hinge, new THREE.BoxGeometry(0.5, 0.045, 0.014), M.iron, [0.27, y, face * 0.067], null, false);
+  add(hinge, new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6), M.iron, [DOOR_GAP - 0.1, 0.92, face * 0.075], [0, 0, Math.PI / 2], false);
+}
+
+/** Licol et longe accrochés près de la porte du box (une couleur par box). */
+function halter(parent, M, { x, z, i }) {
+  const h = new THREE.Group();
+  h.position.set(x, 1.05, z);
+  parent.add(h);
+  const strap = M.straps[i % M.straps.length];
+  add(h, new THREE.CylinderGeometry(0.012, 0.012, 0.1, 6), M.iron, [0, 0.13, 0], [Math.PI / 2, 0, 0], false);
+  const loop = (r, y, sx) => {
+    const m = add(h, new THREE.TorusGeometry(r, 0.014, 5, 16), strap, [0, y, 0], null, false);
+    m.scale.set(sx, 1, 1);
+  };
+  loop(0.15, -0.02, 0.7);
+  loop(0.1, -0.24, 0.9);
+  const rope = add(h, new THREE.TorusGeometry(0.17, 0.013, 5, 18), M.rope, [0.03, -0.17, 0.012], null, false);
+  rope.scale.set(0.45, 1.5, 1);
+  bakeMeshes(h);
+}
+
+/** Lisses de bois qui coiffent les cloisons des box, poteaux aux angles. */
+function boxCaps(parent, { slots, walls, X0 }) {
+  const wood = facadeMaterial('planks', 0x7a5232, { roughness: 0.75 }) ?? mat(0x7a5232, 0.8);
+  const depth = STABLE_D / 2 - AISLE;
+  for (const x of walls) for (const s of [-1, 1]) add(parent, new THREE.BoxGeometry(0.24, 0.06, depth), wood, [x, CUT + 0.03, s * (AISLE + depth / 2)]);
+  const side = (BOX_W - DOOR_GAP) / 2; // (de part et d'autre de chaque porte)
+  for (const b of slots) {
+    for (const s of [-1, 1]) add(parent, new THREE.BoxGeometry(side, 0.06, 0.26), wood, [b.cx + s * (DOOR_GAP / 2 + side / 2), CUT + 0.03, b.row * AISLE]);
+  }
+  for (const s of [-1, 1]) add(parent, new THREE.BoxGeometry(0.95, 0.06, 0.26), wood, [X0 + BOX_W / 2 + s * (0.65 + 0.475), CUT + 0.03, AISLE]);
+}
+
+/** L'écurie vue de dedans (insideShell.js) : planches, poteaux et entrait devant les box du fond, une fenêtre par box. */
+function stableInside({ W, D, slots, walls, X0 }) {
+  const back = slots.filter((b) => b.row < 0).map((b) => [b.cx, -D / 2]);
+  const postZ = D / 2 - AISLE - 0.1; // (du mur du fond à l'allée)
+  return {
+    w: W, d: D, h: H + 0.1, floorY: 0.08, doorW: 3.2, doorH: 2.7, planks: true, paint: 0x9c7348, panel: null, wood: 0x5f3f26, trim: 0xd9ccb4, windowY: 2.35,
+    windows: { back, front: slots.filter((b) => b.row > 0).map((b) => [b.cx, D / 2]), left: [], right: [] },
+    sconces: { back: walls.map((x) => [x, 0, 2.45]), left: [[0, 0, 2.3]], right: [[0, 0, 2.3]] },
+    dress(g, M, name) {
+      if (name !== 'back') return;
+      for (const x of [X0 + 0.12, ...walls, -X0 - 0.12]) {
+        add(g, new THREE.BoxGeometry(0.17, H, 0.17), M.wood, [x, H / 2, postZ]);
+        for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.1, 0.8, 0.1), M.wood, [x + s * 0.27, H - 0.36, postZ], [0, 0, -s * 0.75]);
+      }
+      add(g, new THREE.BoxGeometry(W - 0.2, 0.2, 0.2), M.wood, [0, H, postZ]);
+    },
+  };
+}
+
 /** Un box : paille au sol, râtelier, seau, demi-porte avec plaque, et réserve tant qu'il est fermé. */
-function buildBox(parent, slot, i) {
+function buildBox(parent, slot, i, M) {
   const g = new THREE.Group();
   parent.add(g);
   const [z0, z1] = rowRange(slot.row);
@@ -261,11 +354,11 @@ function buildBox(parent, slot, i) {
   const inW = BOX_W - 0.3;
   const inD = z1 - z0 - 0.3;
   const back = slot.row < 0 ? z0 + 0.25 : z1 - 0.25; // mur du fond du box
-  const strawMat = mat(0xe0c46e, 1);
+  const strawMat = strawMaterial(0xe0c46e);
   const straw = add(g, new THREE.BoxGeometry(inW, 0.06, inD), strawMat, [slot.cx, 0.07, cz], null, false);
   straw.userData.box = i;
   // Petites touffes pour donner du volume à la litière.
-  const tuftMat = mat(0xd8b860, 1);
+  const tuftMat = strawMaterial(0xd8b860);
   for (let k = 0; k < 7; k++) {
     const t = add(g, new THREE.SphereGeometry(0.28, 7, 5), tuftMat, [slot.cx + Math.sin(k * 2.3 + i) * 1.1, 0.07, cz + Math.cos(k * 1.7 + i) * 1.2], null, false);
     t.scale.set(1.3, 0.25, 1);
@@ -283,11 +376,11 @@ function buildBox(parent, slot, i) {
   const rack = new THREE.Group();
   g.add(rack);
   const rackX = slot.cx - BOX_W / 2 + 0.5;
-  add(rack, new THREE.BoxGeometry(0.7, 0.4, 0.35), mat(0x6e4a2c, 0.8), [rackX, 1.0, back + (slot.row < 0 ? 0.1 : -0.1)]);
-  const hay = add(rack, new THREE.BoxGeometry(0.6, 0.25, 0.28), mat(0xc8b060, 1), [rackX, 1.2, back + (slot.row < 0 ? 0.1 : -0.1)]);
+  hayRack(rack, M, [rackX, back], slot.row < 0 ? 1 : -1);
   const bucketX = slot.cx + BOX_W / 2 - 0.45;
-  add(rack, new THREE.CylinderGeometry(0.19, 0.15, 0.3, 12), mat(0x2f6f9a, 0.5), [bucketX, 0.25, back + (slot.row < 0 ? 0.15 : -0.15)]);
-  const waterTop = add(rack, new THREE.CircleGeometry(0.17, 12), mat(0x5aa0c8, 0.1), [bucketX, 0.38, back + (slot.row < 0 ? 0.15 : -0.15)], [-Math.PI / 2, 0, 0], false);
+  add(rack, new THREE.CylinderGeometry(0.19, 0.15, 0.3, 12), M.bucket, [bucketX, 0.25, back + (slot.row < 0 ? 0.15 : -0.15)]);
+  add(rack, new THREE.CircleGeometry(0.17, 12), M.water, [bucketX, 0.38, back + (slot.row < 0 ? 0.15 : -0.15)], [-Math.PI / 2, 0, 0], false);
+  bakeMeshes(rack);
   // Abreuvoir automatique (amélioration).
   const waterer = add(g, new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x9aa3ab, 0.3, { metalness: 0.7 }), [slot.cx, 0.9, back + (slot.row < 0 ? 0.12 : -0.12)], [Math.PI, 0, 0]);
   waterer.visible = false;
@@ -297,9 +390,11 @@ function buildBox(parent, slot, i) {
   const hinge = new THREE.Group();
   hinge.position.set(slot.cx - DOOR_GAP / 2, 0, doorZ);
   g.add(hinge);
-  const doorMat = texturedMat(plankTexture('#7a4a28', true, 'boxdoor'), 1, 1);
-  add(hinge, new THREE.BoxGeometry(DOOR_GAP - 0.04, 1.2, 0.07), doorMat, [DOOR_GAP / 2, 0.68, 0]);
-  add(hinge, new THREE.BoxGeometry(DOOR_GAP * 1.05, 0.07, 0.03), mat(0xeee6d6, 0.7), [DOOR_GAP / 2, 0.68, slot.row < 0 ? 0.05 : -0.05], [0, 0, 0.6]);
+  const face = slot.row < 0 ? 1 : -1; // (côté de l'allée)
+  add(hinge, new THREE.BoxGeometry(DOOR_GAP - 0.04, 1.2, 0.07), M.door, [DOOR_GAP / 2, 0.68, 0]);
+  doorFittings(hinge, M, face);
+  bakeMeshes(hinge);
+  halter(g, M, { x: slot.cx + DOOR_GAP / 2 + 0.33, z: doorZ + face * 0.13, i });
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), new THREE.MeshStandardMaterial({ map: plateTexture('—'), roughness: 0.6 }));
   plate.position.set(DOOR_GAP / 2, 1.12, slot.row < 0 ? 0.045 : -0.045);
   if (slot.row > 0) plate.rotation.y = Math.PI;
@@ -308,7 +403,8 @@ function buildBox(parent, slot, i) {
   const storage = new THREE.Group();
   g.add(storage);
   for (let k = 0; k < 6; k++) bale(storage, [slot.cx - 0.6 + (k % 3) * 0.6, 0.3 + Math.floor(k / 3) * 0.42, cz + (slot.row < 0 ? -0.3 : 0.3)], 0xc9a85a, Math.PI / 2);
-  add(storage, new THREE.BoxGeometry(0.8, 0.5, 0.5), mat(0x6a6a70, 0.6), [slot.cx + 0.9, 0.25, cz + (slot.row < 0 ? 0.8 : -0.8)]);
+  add(storage, new THREE.BoxGeometry(0.8, 0.5, 0.5), M.crate, [slot.cx + 0.9, 0.25, cz + (slot.row < 0 ? 0.8 : -0.8)]);
+  bakeMeshes(storage);
 
   return {
     i,
@@ -318,8 +414,7 @@ function buildBox(parent, slot, i) {
     strawMat,
     tuftMat,
     stains,
-    hay,
-    waterTop,
+    hay: rack.children[0],
     waterer,
     hinge,
     plate,

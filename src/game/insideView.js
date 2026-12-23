@@ -1,0 +1,168 @@
+// Dans un bâtiment, vu en coupe (3ᵉ personne) : on ne dessine plus que la pièce et ce qui s'y trouve. Le dehors, le
+// toit et les murs de la façade disparaissent ; l'intérieur (models/insideShell.js) les remplace : ses murs du fond
+// et des côtés montent jusqu'au plafond, ceux qui sont entre la caméra et la pièce s'effacent. La lumière devient
+// celle d'une pièce : une clé douce qui donne les ombres, un plafond chaud, le jour (ou la nuit) aux fenêtres.
+//
+// Comment : la caméra ne regarde qu'un calque (INSIDE_LAYER), où l'on inscrit le bâtiment, le joueur, les animaux et
+// les gens qui y sont, et toutes les lumières (three.js refait ses programmes si leur nombre change).
+
+import * as THREE from 'three';
+
+import { gfx } from './gfx.js';
+import { insideShell } from './models/insideShell.js';
+
+export const INSIDE_LAYER = 2;
+const HIDDEN_LAYER = 1; // ni dessiné, ni touché par le doigt
+const REFRESH = 0.5; // (s) : les meubles arrivent, des objets s'ajoutent : on réinscrit le bâtiment
+const REACH = 0.5; // (m) autour du bâtiment : ce qui passe la porte se voit encore
+const SIDE_SLACK = 0.05;
+
+// La clé (elle porte les ombres) : direction dans le repère du bâtiment, de l'épaule de la caméra vers le fond.
+const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.15, night: 0.35, shadow: 0.62 };
+const DAY = { key: new THREE.Color(0xfff0dc), sky: new THREE.Color(0xfff3e2), ground: new THREE.Color(0x9a7a5c), window: new THREE.Color(0xf4f8fb) };
+const NIGHT = { key: new THREE.Color(0xffd2a0), sky: new THREE.Color(0xffd9b0), ground: new THREE.Color(0x4a3426), window: new THREE.Color(0x1a2740) };
+const HEMI = { day: 0.95, night: 0.6 };
+const SKY_LIGHT = { day: 0.34, night: 0.12 };
+const SUN_PATCH = { base: 0.2, clear: 0.55 };
+const SHAFT = { base: 0.05, clear: 0.15 };
+const GLOW = { day: 0.13, night: 0.42 };
+const LAMP = { day: 0.75, night: 1.9 };
+const FOG_FREE = { near: 60, far: 400 };
+
+const inscribe = (root) => root.traverse((o) => o.layers.enable(INSIDE_LAYER));
+
+export class InsideView {
+  constructor(game) {
+    this.game = game;
+    this.building = null;
+    this.guests = new Set(); // ce qui est dans la pièce sans être du bâtiment : animaux, gens, étiquettes
+    this.wait = 0;
+    this.tmp = new THREE.Vector3();
+    this.up = new THREE.Vector3(0, 1, 0);
+  }
+
+  /** Passe à l'intérieur du bâtiment b (null : on ressort, tout redevient comme avant). */
+  show(b) {
+    if (b === this.building) return;
+    this.leave();
+    this.building = b;
+    if (!b) return;
+    if (!b.shell && b.model.inside) {
+      const furniture = b.model.rects.slice(b.model.walls);
+      b.shell = insideShell({ furniture, ...b.model.inside });
+      b.model.group.add(b.shell.group);
+    }
+    if (b.shell) b.shell.group.visible = true;
+    this.hideOuter(b, true);
+    this.wait = 0;
+  }
+
+  leave() {
+    const b = this.building;
+    for (const o of this.guests) o.traverse((m) => m.layers.disable(INSIDE_LAYER));
+    this.guests.clear();
+    this.game.camera.layers.set(0);
+    this.building = null;
+    if (!b) return;
+    if (b.shell) b.shell.group.visible = false;
+    if (b.model.doorHinge) b.model.doorHinge.visible = true;
+    this.hideOuter(b, false);
+  }
+
+  /** Le toit, les murs de la façade et leur doublage : ni dessinés, ni touchés quand on est dedans. */
+  hideOuter(b, hidden) {
+    for (const part of [b.model.upper, ...(b.model.outer ?? [])]) {
+      part.traverse((o) => o.layers.set(hidden ? HIDDEN_LAYER : 0));
+      part.visible = !hidden;
+    }
+  }
+
+  /** Vrai pour ce qui se tient dans la pièce (point du monde). */
+  isIn(b, p) {
+    const dx = p.x - b.x;
+    const dz = p.z - b.z;
+    return Math.abs(dx * b.c - dz * b.s) < b.w / 2 + REACH && Math.abs(dx * b.s + dz * b.c) < b.d / 2 + REACH;
+  }
+
+  /**
+   * Juste avant de dessiner l'image, après le ciel et la lumière du dehors : le calque, les murs à cacher, la lumière.
+   * day : 0 la nuit, 1 le jour ; clear : 1 au soleil, 0 sous les nuages.
+   */
+  frame(dt, { day, clear }) {
+    const b = this.building;
+    const { game } = this;
+    const isOn = !!b && !game.mgmt.active; // (vue d'en haut : tout le lieu)
+    game.camera.layers.set(isOn ? INSIDE_LAYER : 0);
+    if (!isOn) return;
+    this.wait -= dt;
+    if (this.wait <= 0) {
+      this.wait = REFRESH;
+      this.inscribeInside(b, b.model.group);
+    }
+    this.gather(b);
+    this.faceCamera(b);
+    this.light(b, day, clear);
+  }
+
+  /** Tout le bâtiment, sauf ce que l'intérieur remplace (hideOuter). */
+  inscribeInside(b, root) {
+    if (root === b.model.upper || b.model.outer?.includes(root)) return;
+    root.layers.enable(INSIDE_LAYER);
+    for (const c of root.children) this.inscribeInside(b, c);
+  }
+
+  /** Lumières, joueur, et tout ce qui est posé dans la scène à l'intérieur de la pièce. */
+  gather(b) {
+    const { game } = this;
+    const { scene, world } = game;
+    for (const o of scene.children) {
+      if (o.isLight) {
+        o.layers.enable(INSIDE_LAYER);
+        continue;
+      }
+      if (o === world.group || !(o.isGroup || o.isSprite || o === game.tapRing)) continue;
+      const here = o === game.player.root || ((o.position.x || o.position.z) && this.isIn(b, o.position));
+      if (here) {
+        inscribe(o);
+        this.guests.add(o);
+      } else if (this.guests.delete(o)) o.traverse((m) => m.layers.disable(INSIDE_LAYER));
+    }
+  }
+
+  /** Les côtés entre la caméra et la pièce s'effacent (et la porte avec la façade). */
+  faceCamera(b) {
+    const { camera } = this.game;
+    const dx = camera.position.x - b.x;
+    const dz = camera.position.z - b.z;
+    const lx = dx * b.c - dz * b.s;
+    const lz = dx * b.s + dz * b.c;
+    const seen = {
+      back: lz > -b.d / 2 + SIDE_SLACK, front: lz < b.d / 2 - SIDE_SLACK, left: lx > -b.w / 2 + SIDE_SLACK, right: lx < b.w / 2 - SIDE_SLACK,
+    };
+    if (b.shell) for (const [name, side] of Object.entries(b.shell.sides)) side.visible = seen[name];
+    if (b.model.doorHinge) b.model.doorHinge.visible = seen.front;
+  }
+
+  light(b, day, clear) {
+    const { scene, world, player } = this.game;
+    const { sun, hemi } = world;
+    const mix = THREE.MathUtils.lerp;
+    const low = gfx.quality === 'low' ? 1.12 : 1; // (téléphone : pas d'ombres portées, un peu plus d'ambiance)
+    sun.color.copy(NIGHT.key).lerp(DAY.key, day);
+    sun.intensity = mix(KEY.night, KEY.day, day);
+    sun.shadow.intensity = KEY.shadow;
+    world.placeShadowLight(player.position, this.tmp.copy(KEY.dir).applyAxisAngle(this.up, b.rot));
+    hemi.color.copy(NIGHT.sky).lerp(DAY.sky, day);
+    hemi.groundColor.copy(NIGHT.ground).lerp(DAY.ground, day);
+    hemi.intensity = mix(HEMI.night, HEMI.day, day) * low;
+    scene.environmentIntensity = mix(SKY_LIGHT.night, SKY_LIGHT.day, day);
+    Object.assign(scene.fog, FOG_FREE);
+    const M = b.shell?.M;
+    if (!M) return;
+    M.outdoor.color.copy(NIGHT.window).lerp(DAY.window, day).multiplyScalar(mix(0.9, 1.15, clear * day));
+    M.sun.opacity = day * (SUN_PATCH.base + SUN_PATCH.clear * clear);
+    M.shaft.opacity = day * (SHAFT.base + SHAFT.clear * clear);
+    M.glow.opacity = mix(GLOW.night, GLOW.day, day);
+    M.lamp.emissiveIntensity = mix(LAMP.night, LAMP.day, day);
+  }
+}

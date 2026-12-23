@@ -143,6 +143,8 @@ const MENU_KEYS = new Set(MENU_CODES); // (J, P, H, Échap : Game.onKey)
 // (1,5 s avant : sur un réseau moyen, on voyait l'ancien cheval, et on le gardait tant qu'on était monté dessus.)
 export const HORSE_GRACE_MS = 8000;
 
+// Dans un bâtiment : la force du soleil par les fenêtres selon le temps qu'il fait (src/game/insideView.js).
+const ROOM_SUN = { clear: 1, cloudy: 0.4, rain: 0.1, storm: 0, snow: 0.3, fog: 0.15 };
 const CARE_EMOJI = {
   feed: '🍖', water: '💧', brush: '✨', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨',
   pet: '❤️', treat: '🍪', play: '⚽', lunge: '⭐', liberty: '💛',
@@ -1806,6 +1808,7 @@ export class Game {
     this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
     this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
+    this.interiors.view.frame(dt, { day, clear: ROOM_SUN[this.weather] ?? ROOM_SUN.cloudy }); // dans un bâtiment : la pièce seule, sa lumière
     if (!this.ui.vxCover) this.renderer.render(this.scene, this.camera);
   }
 

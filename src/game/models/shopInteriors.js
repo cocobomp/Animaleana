@@ -28,7 +28,8 @@ export function petshopModel(label) {
   const { w, d } = PETSHOP;
   const s = roomShell({
     ...PETSHOP, wall: 0xe2cda6, roof: 0x9a4a32, roofKind: 'tiles', roofH: 2.2, shutters: 0x7a3b2a, door: 0x2f5a46,
-    chimney: [-2.8, -1.2], sign: [label, '#7a3b2a', '🏡'], paint: 0xf4ead8,
+    chimney: [-2.8, -1.2], sign: [label, '#7a3b2a', '🏡'], paint: 0xf0dcb8, lambrisTint: 0x9fbca8,
+    inside: { sconces: { back: [[1.2, 0], [4.05, 0]], left: [[0, 1.6]], right: [[0, 0.1]] }, pictures: { back: [{ x: 0.35, y: 1.95, size: 0.62, kind: 'dog' }], left: [{ z: 2.4, y: 2.0, size: 0.5, kind: 'paw' }], right: [{ z: -2.75, y: 1.95, size: 0.5, kind: 'heart' }] } },
     windows: [[-2.7, d / 2, true], [2.7, d / 2, true], [w / 2, -1.75, false], [w / 2, 1.75, false]],
     floors: [{ name: 'parquet', x0: -4.38, x1: 4.38, z0: -3.38, z1: 3.38, tile: 1.6 }],
   });
@@ -101,7 +102,8 @@ export function petHouseModel(label) {
   const { w, d } = PETHOUSE_ROOM;
   const s = roomShell({
     ...PETHOUSE_ROOM, wall: 0xf3d9a4, roof: 0xb4553a, roofKind: 'tiles', roofH: 1.5, shutters: 0x3d7a8c, door: 0x3d7a8c,
-    sign: [label, '#3d7a8c', '🐾'], paint: 0xf6efe0, doorW: 1.4,
+    sign: [label, '#3d7a8c', '🐾'], paint: 0xf3dfb8, lambrisTint: 0x8fb4be, doorW: 1.4,
+    inside: { curtains: 0xc8694e, windowY: 1.85, sconces: { back: [[-2.55, 0], [0, 0], [2.4, 0]] }, pictures: { back: [{ x: -1.3, y: 1.8, size: 0.5, kind: 'paw' }, { x: 1.2, y: 1.8, size: 0.5, kind: 'heart' }], left: [{ z: -1.5, y: 1.8, size: 0.42, kind: 'dog' }] } },
     windows: [[-2.4, d / 2, true], [2.4, d / 2, true], [w / 2, 0, false], [-w / 2, 0, false]],
     floors: [{ name: 'parquet', x0: -3.88, x1: 3.88, z0: -2.38, z1: 2.38, tile: 1.6 }],
   });

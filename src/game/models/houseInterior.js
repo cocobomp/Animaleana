@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mat, add, WallKit, gableRoof, gables, plateTexture } from './interiorKit.js';
 import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 import { furnish, surfaceMaterial } from './furnitureKit.js';
-import { wallLining } from './roomShell.js';
+import { partitionCaps, windowsBySide, wallLining } from './roomShell.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
@@ -37,8 +37,10 @@ export function houseModel(label) {
   // Tout l'intérieur (sols, doublage, mobilier) : dessiné seulement dedans ou près de la porte (Interiors.js).
   const detail = new THREE.Group();
   const inner = new THREE.Group();
-  detail.add(inner);
-  g.add(lower, upper, detail);
+  const lining = new THREE.Group(); // doublage des murs : caché en coupe (insideShell.js a les siens)
+  const half = new THREE.Group(); // cloisons basses : elles restent en coupe
+  detail.add(inner, lining);
+  g.add(lower, half, upper, detail);
   const kit = new WallKit(lower, upper, { h: H, cut: CUT });
   const W = HOUSE_W;
   const D = HOUSE_D;
@@ -57,10 +59,13 @@ export function houseModel(label) {
   kit.segment('z', -W / 2, -D / 2, D / 2, wallMat);
   kit.segment('z', W / 2, -D / 2, D / 2, wallMat);
   kit.withGaps('x', D / 2, -W / 2, W / 2, [[0, 1.6, 2.2]], wallMat);
-  kit.withGaps('z', -1.5, -D / 2, D / 2, [[1.25, 1.3, 2.1]], innerMat, { thick: 0.14 });
-  kit.withGaps('x', -0.5, -1.5, W / 2, [[2.65, 1.3, 2.1]], innerMat, { thick: 0.14 });
+  const walls = kit.rects.length + 4; // (murs et cloisons ; la suite de rects : les meubles)
+  const low = new WallKit(half, upper, { h: H, cut: CUT });
+  low.withGaps('z', -1.5, -D / 2, D / 2, [[1.25, 1.3, 2.1]], innerMat, { thick: 0.14 });
+  low.withGaps('x', -0.5, -1.5, W / 2, [[2.65, 1.3, 2.1]], innerMat, { thick: 0.14 });
+  kit.rects.push(...low.rects);
   // Doublage dedans : lambris en bas des murs, peinture crème au-dessus (roomShell.js).
-  const lin = { inner, thick: 0.2, lambris: surfaceMaterial('lambris', 3, 0.6), paint: innerMat, rail: mat(0x8a6a48, 0.7) };
+  const lin = { inner: lining, thick: 0.2, lambris: mat(0xe9e2d2, 0.65), paint: innerMat, rail: mat(0x8a6a48, 0.7) };
   wallLining(lin, 'x', -D / 2, -W / 2 + 0.12, W / 2 - 0.12, 1);
   wallLining(lin, 'z', -W / 2, -D / 2 + 0.12, D / 2 - 0.12, 1);
   wallLining(lin, 'z', W / 2, -D / 2 + 0.12, D / 2 - 0.12, -1);
@@ -99,12 +104,8 @@ export function houseModel(label) {
     const at = alongX ? [x, 1.85, z + dir * 0.11] : [x + dir * 0.11, 1.85, z];
     windowUnit(upper, K, { at, dir, alongX, w: 0.95, h: 1.0, flowers });
   };
-  win(-3.25, D / 2, true, true);
-  win(3, D / 2, true, true);
-  win(2, -D / 2, true);
-  win(-3.25, -D / 2, true);
-  win(W / 2, 1.5, false);
-  win(-W / 2, -1, false);
+  const windows = [[-3.25, D / 2, true, true], [3, D / 2, true, true], [2, -D / 2, true], [-3.25, -D / 2, true], [W / 2, 1.5, false], [-W / 2, -1, false]];
+  for (const w of windows) win(...w);
 
   // Toit d'ardoises (faîtage, rives blanches) et cheminée en pierre.
   const roof = new THREE.Group();
@@ -252,9 +253,26 @@ export function houseModel(label) {
   );
 
   bakeMeshes(inner);
+  bakeMeshes(lining);
+  bakeMeshes(half);
+  const partitions = [
+    { axis: 'z', fixed: -1.5, a: -D / 2 + 0.1, b: D / 2 - 0.1, gaps: [[1.25, 1.3]] },
+    { axis: 'x', fixed: -0.5, a: -1.43, b: W / 2 - 0.1, gaps: [[2.65, 1.3]] },
+  ];
   return {
     group: g,
     upper,
+    outer: [lower, lining],
+    walls,
+    inside: {
+      w: W, d: D, h: H, floorY: 0.14, doorW: 1.6, paint: 0xf0e2c6, panel: 0xe9e2d2, curtains: 0x7f9db0, windowY: 1.85,
+      windows: windowsBySide(windows, D), caps: partitionCaps(partitions),
+      sconces: { back: [[0.55, 0, 1.95], [3.9, 0, 1.95]], left: [[0, 0.6, 1.95]], right: [[0, 0.1, 1.95], [0, 2.9, 1.95]] },
+      pictures: {
+        back: [{ x: -0.95, y: 2.35, size: 0.34, kind: 'clock' }, { x: -4.4, y: 1.9, size: 0.5, kind: 'horse' }],
+        right: [{ z: -1.6, y: 1.85, size: 0.5, kind: 'hills' }], left: [{ z: 1.6, y: 1.85, size: 0.55, kind: 'hills' }],
+      },
+    },
     detail,
     lampMat,
     doorHinge,

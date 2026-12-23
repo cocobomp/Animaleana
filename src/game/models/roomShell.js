@@ -9,12 +9,14 @@ import { signTexture } from '../textures.js';
 import { doorCanopy, facadeKit, roofTrim, windowUnit } from './exteriorKit.js';
 import { surfaceMaterial } from './furnitureKit.js';
 import { add, gableRoof, gables, mat, WallKit } from './interiorKit.js';
+import { panelTexture } from './insideTextures.js';
 import { bakeMeshes } from './tackModels.js';
 
 const CUT = 1.3;
 const LAMBRIS_H = 0.95;
 const LINING = 0.03;
 const DOOR_H = 2.2;
+const FLOOR_Y = 0.14;
 
 /**
  * Doublage d'un mur, vu de dedans : lambris en bas, peinture jusqu'à la coupe (au-dessus, on ne le voit jamais : de
@@ -44,6 +46,39 @@ export function wallLining(s, axis, fixed, a, b, inward, gaps = []) {
     const rail = axis === 'x' ? new THREE.BoxGeometry(len, 0.05, 0.04) : new THREE.BoxGeometry(0.04, 0.05, len);
     add(s.inner, rail, s.rail, axis === 'x' ? [mid, LAMBRIS_H + 0.12, at + inward * 0.015] : [at + inward * 0.015, LAMBRIS_H + 0.12, mid], null, false);
   }
+}
+
+/** Lambris peint, lames verticales : largeur d'une répétition 1,1 m (sur la longueur len d'un mur). */
+const panelMaterial = (tint = 0xffffff, len = 8) => {
+  const map = panelTexture().clone();
+  map.userData = {};
+  map.repeat.set(len / 1.1, 1);
+  return new THREE.MeshStandardMaterial({ map, color: tint, roughness: 0.62 });
+};
+
+/** Les fenêtres de la façade, rangées par côté (insideShell.js). */
+export function windowsBySide(windows, d) {
+  const out = { back: [], front: [], left: [], right: [] };
+  const sideOf = (x, z, alongX) => {
+    if (alongX) return z < -d / 4 ? 'back' : 'front';
+    return x < 0 ? 'left' : 'right';
+  };
+  for (const [x, z, alongX] of windows) out[sideOf(x, z, alongX)].push([x, z]);
+  return out;
+}
+
+/** Le chaperon de bois de chaque pan de cloison (les portes restent libres). */
+export function partitionCaps(partitions = []) {
+  return partitions.flatMap(({ axis, fixed, a, b, gaps }) => {
+    const caps = [];
+    let cur = a;
+    for (const [c, w] of [...gaps].sort((g1, g2) => g1[0] - g2[0])) {
+      caps.push({ axis, fixed, a: cur, b: c - w / 2, y: CUT });
+      cur = c + w / 2;
+    }
+    caps.push({ axis, fixed, a: cur, b, y: CUT });
+    return caps;
+  });
 }
 
 /** Façade : soubassement, chaînages d'angle, porte qui pivote, avant-toit, lanterne, enseigne et fenêtres. */
@@ -104,8 +139,10 @@ function roof(s, o) {
 /**
  * Construit la coquille. o : { w, d, h, wall, roof, roofKind, roofH, shutters, door, chimney, doorW,
  * sign: [texte, fond, emoji], windows: [[x, z, alongX]], floors: [{ name, x0, x1, z0, z1, tile, tint }],
- * paint, partitions: [{ axis, fixed, a, b, gaps: [[centre, largeur]] }] }.
- * Renvoie { group, lower, upper, detail, rects, doorHinge, lampMat } ; detail reçoit le mobilier (caché de loin).
+ * paint, partitions: [{ axis, fixed, a, b, gaps: [[centre, largeur]] }],
+ * inside (réglages de l'intérieur vu en coupe : insideShell.js) }.
+ * Renvoie { group, lower, half, upper, detail, rects, walls (nombre de murs dans rects), doorHinge, lampMat, outer,
+ * inside } ; detail reçoit le mobilier (caché de loin) ; outer : ce que l'intérieur vu en coupe remplace.
  */
 export function roomShell(o) {
   const g = new THREE.Group();
@@ -113,12 +150,14 @@ export function roomShell(o) {
   const upper = new THREE.Group();
   const detail = new THREE.Group();
   const inner = new THREE.Group(); // doublage et sols : seulement près du bâtiment (de loin, les murs les cachent)
-  detail.add(inner);
-  g.add(lower, upper, detail);
+  const lining = new THREE.Group(); // doublage des murs du tour : caché en coupe (insideShell.js a les siens)
+  const half = new THREE.Group(); // cloisons basses : elles restent en coupe
+  detail.add(inner, lining);
+  g.add(lower, half, upper, detail);
   const K = facadeKit({ wall: o.wall, shutter: o.shutters ?? 0x4f8796, door: o.door, roof: o.roof, roofKind: o.roofKind });
   const s = {
-    group: g, lower, upper, inner, w: o.w, d: o.d, h: o.h, K, thick: 0.2,
-    lambris: surfaceMaterial('lambris', o.w / 2, 0.6, { tint: o.lambrisTint ?? 0xffffff }),
+    group: g, lower, upper, inner: lining, w: o.w, d: o.d, h: o.h, K, thick: 0.2,
+    lambris: panelMaterial(o.lambrisTint, o.w),
     paint: mat(o.paint ?? 0xf3ede2, 0.92),
     rail: mat(0x8a6a48, 0.7),
   };
@@ -134,10 +173,11 @@ export function roomShell(o) {
   wallLining(s, 'z', -W, -D + 0.12, D - 0.12, 1);
   wallLining(s, 'z', W, -D + 0.12, D - 0.12, -1);
   wallLining(s, 'x', D, -W + 0.12, W - 0.12, -1, [[0, doorW + 0.1]]);
+  const low = new WallKit(half, upper, { h: o.h, cut: CUT });
   for (const p of o.partitions ?? []) {
-    kit.withGaps(p.axis, p.fixed, p.a, p.b, p.gaps.map(([c, w]) => [c, w, DOOR_H]), s.paint, { thick: 0.12 });
+    low.withGaps(p.axis, p.fixed, p.a, p.b, p.gaps.map(([c, w]) => [c, w, DOOR_H]), s.paint, { thick: 0.12 });
     for (const side of [-1, 1]) {
-      wallLining({ ...s, thick: 0.12 }, p.axis, p.fixed, p.a + 0.03, p.b - 0.03, side, p.gaps);
+      wallLining({ ...s, inner, thick: 0.12 }, p.axis, p.fixed, p.a + 0.03, p.b - 0.03, side, p.gaps);
     }
   }
   // Sols : dalle de fondation, puis les sols photographiés de chaque pièce.
@@ -149,9 +189,18 @@ export function roomShell(o) {
     floor.receiveShadow = true;
   }
   bakeMeshes(inner);
+  bakeMeshes(lining);
   const doorHinge = facade(s, { ...o, doorW });
   roof(s, o);
-  return { group: g, lower, upper, detail, rects: kit.rects, doorHinge, lampMat: s.lampMat, floorY: 0.14 };
+  const walls = [...kit.rects, ...low.rects];
+  return {
+    group: g, lower, half, upper, detail, rects: [...walls], walls: walls.length, doorHinge, lampMat: s.lampMat, floorY: FLOOR_Y,
+    outer: [lower, lining],
+    inside: {
+      w: o.w, d: o.d, h: o.h, floorY: FLOOR_Y, doorW, paint: o.paint, panel: o.lambrisTint,
+      windows: windowsBySide(o.windows, o.d), caps: partitionCaps(o.partitions), ...o.inside,
+    },
+  };
 }
 
 /**
@@ -160,5 +209,6 @@ export function roomShell(o) {
  */
 export function bakeShell(shell) {
   bakeMeshes(shell.lower, null, { occluder: true });
+  bakeMeshes(shell.half);
   bakeMeshes(shell.upper, null, { occluder: true });
 }

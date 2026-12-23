@@ -1,0 +1,219 @@
+// L'intérieur d'un bâtiment vu en coupe, quand le joueur est dedans (src/game/insideView.js) : de vrais murs jusqu'au
+// plafond, avec lambris, enduit, corniche, solives, fenêtres pleines de jour, appliques et cadres ; au sol, le jour des
+// fenêtres, l'ombre des meubles et celle des coins ; tout autour, le noir. Quatre côtés séparés : insideView.js cache
+// ceux qui sont entre la caméra et la pièce. Construit à la première entrée. Repère du bâtiment : la porte vers +Z.
+
+import * as THREE from 'three';
+
+import { facadeMaterial } from './facade.js';
+import { add, mat } from './interiorKit.js';
+import {
+  PICTURES, blotTexture, edgeTexture, glowTexture, outdoorTexture, panelTexture, pictureTexture, shaftTexture, sunPatchTexture,
+} from './insideTextures.js';
+import { bakeMeshes } from './tackModels.js';
+
+const PANEL_H = 1.05; // hauteur du lambris (m)
+const PANEL_TILE = 1.1; // largeur d'une répétition du lambris (m)
+const JOIST_STEP = 1.05;
+const WINDOW = { w: 0.95, h: 1.0, y: 1.95 };
+const BACKDROP = 0x14100d;
+const OUT = 0.35; // (m) le jour, derrière une porte ouverte
+/** Les côtés : place du mur, et de combien il tourne pour que +z regarde la pièce. */
+const SIDES = {
+  back: { rot: 0, len: (o) => o.w, at: (o) => [0, 0, -o.d / 2 + o.inset], along: (x) => x },
+  front: { rot: Math.PI, len: (o) => o.w, at: (o) => [0, 0, o.d / 2 - o.inset], along: (x) => -x },
+  left: { rot: Math.PI / 2, len: (o) => o.d, at: (o) => [-o.w / 2 + o.inset, 0, 0], along: (x, z) => -z },
+  right: { rot: -Math.PI / 2, len: (o) => o.d, at: (o) => [o.w / 2 - o.inset, 0, 0], along: (x, z) => z },
+};
+
+const decal = (map, extra) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, ...extra });
+const additive = (map, color) => decal(map, { color, blending: THREE.AdditiveBlending });
+
+/** Les matières d'un intérieur (une par rôle : chaque côté se dessine en peu d'appels). */
+function shellMaterials(o) {
+  const wood = o.wood ?? 0x7a5636;
+  return {
+    wall: (o.planks ? facadeMaterial('planks', o.paint, { rotate: true, relief: 0.8, roughness: 0.85 }) : facadeMaterial('plaster', o.paint, { relief: 0.35, roughness: 0.95 })) ?? mat(o.paint, 0.95),
+    panel: new THREE.MeshStandardMaterial({ map: panelTexture(), color: o.panel ?? 0xffffff, roughness: 0.62 }),
+    wood: facadeMaterial('planks', wood, { relief: 0.7, roughness: 0.75 }) ?? mat(wood, 0.75),
+    trim: mat(o.trim ?? 0xf1eadc, 0.55),
+    outdoor: new THREE.MeshBasicMaterial({ map: outdoorTexture(), fog: false }),
+    edge: decal(edgeTexture(), { color: 0x120c08, opacity: 0.5 }),
+    blot: decal(blotTexture(), { color: 0x0e0906, opacity: 0.62 }),
+    sun: additive(sunPatchTexture(), 0xffe2b4),
+    shaft: additive(shaftTexture(), 0xffe2b4),
+    glow: additive(glowTexture(), 0xffb766),
+    lamp: mat(0xfff0d0, 0.4, { emissive: 0xffc67a, emissiveIntensity: 1.2 }),
+    brass: mat(0xa8823e, 0.4, { metalness: 0.7 }),
+    picture: new THREE.MeshStandardMaterial({ map: pictureTexture(), roughness: 0.8 }),
+  };
+}
+
+/** Rectangle plein de la face d'un mur (u de a à b, y de y0 à y1), avec des UV en mètres si tile est donné. */
+function face(g, m, [a, b, y0, y1], z, tile = null) {
+  if (b - a < 0.02 || y1 - y0 < 0.02) return null;
+  const geo = new THREE.PlaneGeometry(b - a, y1 - y0);
+  if (tile) {
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) ? b : a) / tile, uv.getY(i));
+  }
+  return add(g, geo, m, [(a + b) / 2, (y0 + y1) / 2, z], null, false);
+}
+
+/** Fenêtre vue de dedans : le jour dans son ébrasement, encadrement, petits bois, tablette, rideaux. */
+function innerWindow(g, M, u, o) {
+  const { w, h, y } = { ...WINDOW, y: o.windowY ?? WINDOW.y };
+  face(g, M.outdoor, [u - w / 2, u + w / 2, y - h / 2, y + h / 2], 0.012);
+  const bar = (bw, bh, x, by, depth = 0.07) => add(g, new THREE.BoxGeometry(bw, bh, depth), M.trim, [u + x, by, depth / 2], null, false);
+  for (const s of [-1, 1]) {
+    bar(0.09, h + 0.18, s * (w / 2 + 0.045), y);
+    bar(w, 0.09, 0, y + s * (h / 2 + 0.045));
+  }
+  bar(0.045, h, 0, y, 0.04);
+  bar(w, 0.045, 0, y + h * 0.12, 0.04);
+  bar(w + 0.34, 0.05, 0, y - h / 2 - 0.11, 0.2);
+  if (!o.curtains) return;
+  add(g, new THREE.CylinderGeometry(0.014, 0.014, w + 0.9, 8), M.brass, [u, y + h / 2 + 0.2, 0.12], [0, 0, Math.PI / 2], false);
+  for (const s of [-1, 1]) {
+    // (un rideau froncé : une bande ondulée)
+    const geo = new THREE.PlaneGeometry(0.34, h + 0.5, 14, 1);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / 0.34) * Math.PI * 7) * 0.035);
+    geo.computeVertexNormals();
+    add(g, geo, M.curtain, [u + s * (w / 2 + 0.2), y - 0.05, 0.12], null, false);
+  }
+}
+
+/** Le jour d'une fenêtre dans la pièce : une tache au sol, et le rai qui y descend. */
+function daylight(g, M, u, o) {
+  const w = WINDOW.w;
+  const y = o.windowY ?? WINDOW.y;
+  const [near, far, lean] = [0.5, 2.5, 0.55];
+  const quad = (pts, m) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+    geo.setIndex([0, 3, 2, 0, 2, 1]);
+    geo.computeVertexNormals();
+    add(g, geo, m, [0, 0, 0], null, false);
+  };
+  const f = o.floorY + 0.018;
+  quad([[u - w / 2 + near * lean, f, near], [u + w / 2 + near * lean, f, near], [u + w / 2 + far * lean, f, far], [u - w / 2 + far * lean, f, far]], M.sun);
+  if (o.shafts === false) return;
+  const top = y + WINDOW.h / 2;
+  quad([[u - w / 2, top, 0.05], [u + w / 2, top, 0.05], [u + w / 2 + far * lean, f, far], [u - w / 2 + far * lean, f, far]], M.shaft);
+}
+
+/** Applique : une coupelle de laiton, l'ampoule et son halo chaud sur le mur. */
+function sconce(g, M, u, y) {
+  add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), M.brass, [u, y - 0.1, 0.02], [Math.PI / 2, 0, 0], false);
+  add(g, new THREE.CylinderGeometry(0.07, 0.03, 0.05, 12), M.brass, [u, y - 0.07, 0.1], null, false);
+  add(g, new THREE.CylinderGeometry(0.1, 0.075, 0.17, 14), M.lamp, [u, y + 0.03, 0.1], null, false);
+  add(g, new THREE.PlaneGeometry(2.7, 2.7), M.glow, [u, y, 0.05], null, false);
+}
+
+/** Cadre accroché : une image de PICTURES dans un cadre de bois. */
+function framed(g, M, { u, y, size = 0.5, kind }) {
+  const [cx, cy] = PICTURES[kind];
+  add(g, new THREE.BoxGeometry(size + 0.08, size + 0.08, 0.035), M.wood, [u, y, 0.02], null, false);
+  const geo = new THREE.PlaneGeometry(size, size);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + uv.getX(i)) / 4, 1 - (cy + 1 - uv.getY(i)) / 2);
+  add(g, geo, M.picture, [u, y, 0.042], null, false);
+}
+
+/** Les pans d'un mur de part et d'autre de sa porte (ou le mur entier). */
+function wallRuns(L, door) {
+  if (!door) return [[-L / 2, L / 2]];
+  return [[-L / 2, door.at - door.w / 2], [door.at + door.w / 2, L / 2]];
+}
+
+/** Un côté entier : enduit, lambris, plinthe, corniche, solives, fenêtres, décor. */
+function wallSide(o, M, name) {
+  const def = SIDES[name];
+  const L = def.len(o) - o.inset * 2;
+  const g = new THREE.Group();
+  g.position.set(...def.at(o));
+  g.rotation.y = def.rot;
+  const door = name === 'front' ? { at: 0, w: o.doorW, h: o.doorH ?? 2.2 } : null;
+  const [f, top] = [o.floorY, o.h];
+  for (const [a, b] of wallRuns(L, door)) {
+    face(g, M.wall, [a, b, f, top], 0);
+    if (o.panel !== null) {
+      face(g, M.panel, [a, b, f, f + PANEL_H], 0.03, PANEL_TILE);
+      add(g, new THREE.BoxGeometry(b - a, 0.055, 0.075), M.wood, [(a + b) / 2, f + PANEL_H, 0.035], null, false);
+    }
+    add(g, new THREE.BoxGeometry(b - a, 0.13, 0.05), o.panel === null ? M.wood : M.trim, [(a + b) / 2, f + 0.065, 0.035], null, false);
+  }
+  if (door) {
+    face(g, M.wall, [-door.w / 2, door.w / 2, door.h, top], 0);
+    for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.11, door.h, 0.09), M.trim, [s * (door.w / 2 + 0.05), door.h / 2, 0.04], null, false);
+    add(g, new THREE.BoxGeometry(door.w + 0.32, 0.13, 0.1), M.trim, [0, door.h + 0.06, 0.045], null, false);
+    face(g, M.outdoor, [-door.w / 2 - 0.3, door.w / 2 + 0.3, 0, door.h + 0.1], -OUT);
+  }
+  face(g, M.edge, [-L / 2, L / 2, f, top], 0.034);
+  // Sablière et solives : le plafond commence là.
+  add(g, new THREE.BoxGeometry(L + 0.12, 0.2, 0.2), M.wood, [0, top - 0.02, 0.06]);
+  const n = Math.round(L / JOIST_STEP);
+  for (let k = 0; k <= n; k++) add(g, new THREE.BoxGeometry(0.13, 0.17, 0.62), M.wood, [-L / 2 + 0.08 + (k * (L - 0.16)) / n, top - 0.03, 0.31]);
+  for (const [x, z] of o.windows[name] ?? []) {
+    const u = def.along(x, z);
+    innerWindow(g, M, u, o);
+    daylight(g, M, u, o);
+  }
+  for (const [x, z, y] of o.sconces?.[name] ?? []) sconce(g, M, def.along(x, z), y ?? 2.15);
+  for (const p of o.pictures?.[name] ?? []) framed(g, M, { ...p, u: def.along(p.x ?? 0, p.z ?? 0) });
+  o.dress?.(g, M, name, (x, z) => def.along(x, z));
+  bakeMeshes(g);
+  return g;
+}
+
+/** Au sol : l'ombre des coins, celle des meubles, un tapis de lumière chaude ; et le chaperon des cloisons basses. */
+function groundWork(o, M) {
+  const g = new THREE.Group();
+  const flat = (m, x, z, w, d, y) => add(g, new THREE.PlaneGeometry(w, d), m, [x, o.floorY + y, z], [-Math.PI / 2, 0, 0], false);
+  flat(M.edge, 0, 0, o.w - o.inset * 2, o.d - o.inset * 2, 0.012);
+  for (const r of o.furniture ?? []) flat(M.blot, r.lx, r.lz, r.hx * 2 + 0.5, r.hz * 2 + 0.5, 0.015);
+  for (const c of o.caps ?? []) {
+    const len = c.b - c.a;
+    const size = c.axis === 'x' ? [len, 0.07, 0.24] : [0.24, 0.07, len];
+    add(g, new THREE.BoxGeometry(...size), M.wood, c.axis === 'x' ? [(c.a + c.b) / 2, c.y, c.fixed] : [c.fixed, c.y, (c.a + c.b) / 2], null, false);
+  }
+  bakeMeshes(g);
+  return g;
+}
+
+/** Le noir autour de la pièce : une grande bulle, un peu plus claire vers le haut. */
+function backdrop(o) {
+  const geo = new THREE.SphereGeometry(Math.hypot(o.w, o.d) / 2 + 22, 24, 12);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: BACKDROP, side: THREE.BackSide, fog: false, depthWrite: false }));
+  m.renderOrder = -20;
+  return m;
+}
+
+/**
+ * Construit l'intérieur. o : { w, d, h (haut des murs), inset (du bord du bâtiment à la face intérieure du mur), floorY,
+ * paint, panel (teinte du lambris ; null : pas de lambris), planks (murs en planches), wood, trim, doorW, doorH,
+ * windows: { back|front|left|right: [[x, z]] }, windowY, curtains (couleur), sconces: { côté: [[x, z, y]] },
+ * pictures: { côté: [{ x|z, y, size, kind }] }, furniture: [{ lx, lz, hx, hz }],
+ * caps: [{ axis, fixed, a, b, y }] (chaperon des cloisons), dress(g, M, côté, along) }.
+ * Renvoie { group, sides: { back, front, left, right }, M }.
+ */
+export function insideShell(options) {
+  const o = { inset: 0.1, floorY: 0.14, windows: {}, ...options };
+  const M = shellMaterials(o);
+  if (o.curtains) M.curtain = mat(o.curtains, 0.95, { side: THREE.DoubleSide });
+  const group = new THREE.Group();
+  const sides = {};
+  for (const name of Object.keys(SIDES)) {
+    sides[name] = wallSide(o, M, name);
+    group.add(sides[name]);
+  }
+  group.add(groundWork(o, M), backdrop(o));
+  // (un décor : il ne porte pas d'ombre, et le doigt passe au travers, vers le sol et les meubles)
+  group.traverse((m) => {
+    m.castShadow = false;
+    m.raycast = () => {};
+  });
+  return { group, sides, M };
+}

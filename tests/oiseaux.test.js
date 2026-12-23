@@ -12,6 +12,7 @@ import { MODELS } from '../src/game/assets.js';
 import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY, ROBIN_KEY } from '../src/game/models/henReal.js';
 import { createSmallBird } from '../src/game/models/smallBirdReal.js';
 import { robinize } from '../src/game/models/robinCoat.js';
+import { RUN, litterY } from '../src/game/models/coop.js';
 import { extraModel } from '../src/game/care/extras.js';
 import { bag } from '../src/game/care/barnProps.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
@@ -101,6 +102,33 @@ describe('createHen : une poule qui vit seule', () => {
       expect(box.min.y).toBeLessThan(0.03);
       expect(box.max.y, 'taille').toBeGreaterThan(h * 0.9);
       expect(box.max.y).toBeLessThan(h * 1.4);
+    }
+  });
+
+  it('poules : queue ouverte en éventail (pas une lame), crête debout au-dessus de la tête', () => {
+    for (const gltf of [gltfs.hen, gltfs.white]) {
+      const g = createHen({ gltf, rand: rng(4) });
+      g.updateMatrixWorld(true);
+      const mesh = g.getObjectByProperty('isSkinnedMesh', true);
+      const inv = g.children[0].children[0].matrixWorld.clone().invert();
+      const v = new THREE.Vector3();
+      const tail = new THREE.Box3();
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).applyMatrix4(inv);
+        if (v.z < -0.17 && v.y > 0.25) tail.expandByPoint(v);
+      }
+      expect(tail.max.x - tail.min.x, 'largeur de la queue').toBeGreaterThan(0.06);
+      expect(new THREE.Box3().setFromObject(g, true).max.y, 'crête').toBeGreaterThan(0.475);
+    }
+  });
+
+  it('au poulailler, elles marchent sur la litière, pas dedans', () => {
+    const middle = litterY(0, (RUN.z0 + RUN.z1) / 2);
+    expect(middle).toBeGreaterThan(0.045);
+    expect(middle).toBeLessThan(0.075);
+    for (const x of [RUN.x0, RUN.x1]) for (const z of [RUN.z0, RUN.z1]) {
+      expect(litterY(x, z)).toBeGreaterThanOrEqual(0);
+      expect(litterY(x, z)).toBeLessThan(middle);
     }
   });
 

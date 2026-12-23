@@ -42,6 +42,7 @@ export class WesternArena {
     this.buildLights();
     this.colliders = [];
     this.block({ x: S.hw, z: 0, hd: GATE }); // (la porte est fermée derrière lui)
+    this.root.userData.standsStill = true; // (sur téléphone, ses barrières font de l'ombre comme le décor : farmShadows.js)
     game.scene.add(this.root);
     this.hideShowground();
     this.time = 0;

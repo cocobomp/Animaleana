@@ -64,6 +64,32 @@ describe('les petits mots à l\'écran', () => {
   });
 });
 
+describe('les ombres sur téléphone', () => {
+  it("l'arène en porte avec le décor de la ferme, sans ce qui bouge", async () => {
+    const { StillShadows } = await import('../src/game/farmShadows.js');
+    const [farm, arena, horse] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+    arena.userData.standsStill = true;
+    const scene = new THREE.Scene().add(farm, arena, horse);
+    let drawn = [];
+    const shadowMap = { render: () => { drawn = [farm, arena, horse].map((o) => o.visible); } };
+    new StillShadows({ shadowMap }, { group: farm, sun: { shadow: { mapSize: new THREE.Vector2() } } });
+    shadowMap.needsUpdate = true;
+    shadowMap.render([], scene, null);
+    expect(drawn).toEqual([true, true, false]);
+    expect(horse.visible).toBe(true);
+  });
+
+  it('les veaux prêtés font de l\'ombre comme les animaux de la ferme', async () => {
+    const { CastBlobs } = await import('../src/game/castBlobs.js');
+    const { LassoSession } = await import('../src/game/western/LassoSession.js');
+    const calf = { root: new THREE.Group(), position: new THREE.Vector3(), heading: 0, scale: 0.6, data: { species: 'cow', look: { bodyLen: 1.6 } } };
+    const session = Object.assign(Object.create(LassoSession.prototype), { herd: { calves: [{ e: calf }] } });
+    const player = { root: new THREE.Group(), position: new THREE.Vector3() };
+    const game = { entities: new Map(), helpers: new Map(), player, scene: new THREE.Scene(), activities: { session } };
+    expect(CastBlobs.prototype.bodies.call({}, game).map((b) => b.kind)).toEqual(['cow', 'person']);
+  });
+});
+
 describe('le fantôme des tonneaux', () => {
   it('la même silhouette, à la place du meilleur passage ; effacée tout près, et rien ne reste ensuite', () => {
     const scene = new THREE.Scene();

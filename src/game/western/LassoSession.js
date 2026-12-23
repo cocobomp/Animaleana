@@ -29,6 +29,11 @@ export class LassoSession extends WesternSession {
     return suggestedLevel(westernRecord(this.game.profile, 'lasso').levels);
   }
 
+  /** Les veaux : leur ombre au sol sur téléphone (castBlobs.js). */
+  get lentAnimals() {
+    return this.herd?.calves.map((c) => c.e) ?? [];
+  }
+
   startSpot() {
     return { x: SHOWGROUND.hw - 4, z: 1.5, heading: -Math.PI / 2 };
   }

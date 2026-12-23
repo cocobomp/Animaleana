@@ -58,7 +58,7 @@ class DepthMap extends THREE.WebGLRenderTarget {
 }
 
 export class StillShadows {
-  /** renderer : celui de la ferme ; world : World (seul son décor, world.group, porte une ombre). */
+  /** renderer : celui de la ferme ; world : World. Portent une ombre : son décor, et ce qu'on y monte (standsStill). */
   constructor(renderer, world) {
     this.renderer = renderer;
     this.world = world;
@@ -85,7 +85,7 @@ export class StillShadows {
     const draw = map.render;
     map.render = (lights, scene, camera) => {
       if (!map.needsUpdate) return;
-      const hidden = scene.children.filter((o) => o.visible && !o.isLight && o !== world.group);
+      const hidden = scene.children.filter((o) => o.visible && !o.isLight && o !== world.group && !o.userData.standsStill);
       for (const o of hidden) o.visible = false;
       target.isDrawing = true;
       try {

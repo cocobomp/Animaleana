@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refait public/models/horse_real.glb à partir des sources (voir LISEZMOI.md), étapes 1 à 7.
+# Refait public/models/horse_real.glb à partir des sources (voir LISEZMOI.md), étapes 1 à 9.
 # Variables : BLENDER (exécutable Blender 4.2), SRC (dossier des sources téléchargées), WORK (dossier de travail),
 # GT (dossier où @gltf-transform, meshoptimizer et sharp sont installés : node_modules/ ; par exemple
 # « npx @gltf-transform/cli » en laisse un dans le cache de npm), DEBUT (étape où commencer, 1 par défaut : les
@@ -53,4 +53,6 @@ node "$GT/bords.mjs" "$WORK/horse_dilate.glb" "$WORK/horse_bords.glb"
 cp "$HERE/relief.mjs" "$GT/relief.mjs"
 node "$GT/relief.mjs" "$WORK/horse_bords.glb" "$WORK/horse_relief.glb"
 cp "$HERE/anatomie.mjs" "$GT/anatomie.mjs"
-node "$GT/anatomie.mjs" "$WORK/horse_relief.glb" "$HERE/../../public/models/horse_real.glb"
+node "$GT/anatomie.mjs" "$WORK/horse_relief.glb" "$WORK/horse_anatomie.glb"
+# 9. Anatomie d'un meilleur cheval : sommets reposés, relief et occlusion cuits dans Blender (hd/hd.sh).
+GT="$GT" ENTREE="$WORK/horse_anatomie.glb" WORK="$WORK/hd" sh "$HERE/hd/hd.sh"

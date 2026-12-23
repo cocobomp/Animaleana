@@ -1,4 +1,4 @@
-"""Aperçu en argile du cheval haute définition (sculpter.py --apercu) : tête, corps, membres, rendus par Cycles."""
+"""Aperçu en argile (ajuster.py --apercu) : référence ajustée et maillage du jeu : tête, corps, membres, rendus par Cycles."""
 import bpy
 from mathutils import Matrix, Vector
 

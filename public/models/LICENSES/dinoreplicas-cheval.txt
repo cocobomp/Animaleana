@@ -1,0 +1,18 @@
+Cheval réaliste (forme et relief de la peau) — « FREE Horse 3D model » par DinoReplicas (Sketchfab)
+Fichier du jeu : horse_real.glb (os, poids, UV, allures et crins : voir lyndon-daniels-chadm-cheval.txt)
+
+Source :
+  https://sketchfab.com/3d-models/free-horse-3d-model-e4ebd72418bb4256b04d0adca6324cdd
+  (fichier obtenu par l'instantané Objaverse de Sketchfab ; auteur, titre et licence lus sur la fiche Sketchfab)
+
+Licence :
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Attribution : « FREE Horse 3D model » by DinoReplicas, licensed under CC BY 4.0.
+
+Modifications faites pour La ferme à Madichelle (scripts de tools/cheval/hd/, voir tools/cheval/LISEZMOI.md) :
+  - déformé pour prendre l'attitude et les longueurs du cheval du jeu, fourreau effacé ;
+  - les sommets du cheval du jeu sont posés sur sa peau (4 034 sommets, mêmes os et mêmes UV) ;
+  - ses normales et son occlusion sont cuites dans les textures du jeu (1024 × 1024, WebP).
+Le modèle d'origine n'est pas cautionné par son auteur pour cet usage ; aucune garantie.

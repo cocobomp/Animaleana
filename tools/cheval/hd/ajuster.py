@@ -1,7 +1,7 @@
 """Pose le maillage du jeu sur l'anatomie d'un meilleur cheval, puis cuit sa peau dans les UV du jeu.
 
 blender -b -t 6 --factory-startup --python ajuster.py -- <dossier de travail> <reference.glb> [--apercu]
-Lit base.json (sortir.mjs) ; écrit sommets.json, normale-objet.f32, occlusion.f32, cavite.f32 (lus par appliquer.mjs).
+Source : « FREE Horse 3D model », DinoReplicas (Sketchfab), CC BY 4.0. Lit base.json (sortir.mjs) ; écrit sommets.json, normale-objet.f32, occlusion.f32, cavite.f32 (lus par appliquer.mjs).
 
 1. La référence est déformée (plaque mince, reperes.py) pour prendre la place, l'attitude et les longueurs du cheval du
    jeu : le squelette, les poids et les allures restent valables.

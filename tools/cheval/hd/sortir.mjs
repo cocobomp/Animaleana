@@ -1,4 +1,4 @@
-// Modèle du jeu → fichier plat lu par Blender (sculpter.py) : robe et yeux au repos, sans compression.
+// Modèle du jeu → fichier plat lu par Blender (ajuster.py) : robe et yeux au repos, sans compression.
 // node sortir.mjs <entrée.glb> <dossier>
 //
 // Repère d'anatomie.mjs : x en travers (gauche du cheval : +), y de 0 (sol) à 2 (bout des oreilles), z vers la tête.
@@ -6,7 +6,6 @@ import { writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import sharp from 'sharp';
 
 const [inp, dir] = process.argv.slice(2);
 await MeshoptDecoder.ready;
@@ -41,8 +40,4 @@ writeFileSync(`${dir}/base.json`, JSON.stringify({
   eyePos: read(eye, 'POSITION').map(place),
   eyeIndex: Array.from(eye.getIndices().getArray()),
 }));
-const mat = coat.getMaterial();
-const png = (tex, name) => sharp(Buffer.from(tex.getImage())).removeAlpha().png().toFile(`${dir}/${name}.png`);
-await png(mat.getBaseColorTexture(), 'modele-avant');
-await png(mat.getNormalTexture(), 'relief-avant');
 console.log(`robe : ${raw.length} sommets`);

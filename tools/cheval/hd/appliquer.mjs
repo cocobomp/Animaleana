@@ -1,4 +1,4 @@
-// Cuisson de Blender (sculpter.py) → modèle du jeu : sommets redessinés, carte de relief et carte de modelé refaites.
+// Cuisson de Blender (ajuster.py) → modèle du jeu : sommets redessinés, carte de relief et carte de modelé refaites.
 // node appliquer.mjs <entrée.glb> <dossier de travail> <sortie.glb>
 //
 // Os, poids, UV, index, version réduite et allures ne changent pas : seuls bougent les sommets de la robe et leurs
@@ -117,7 +117,7 @@ for (let i = 0; i < base.index.length; i += 3) {
       const o = [0, 1, 2].map((k) => objN[p * 3 + k] * 2 - 1);
       if (Math.hypot(...o) < 0.5) continue;
       const eye = w.reduce((s, c, k) => s + c * made.keep[v[k]], 0);
-      nose[p] = made.nose ? w.reduce((s, c, k) => s + c * made.nose[v[k]], 0) : 0;
+      nose[p] = w.reduce((s, c, k) => s + c * made.nose[v[k]], 0);
       const z = Math.max(0.12, dot(o, n));
       let sx = dot(o, t) / z / GAME_SCALE;
       let sy = dot(o, b) / z / GAME_SCALE;

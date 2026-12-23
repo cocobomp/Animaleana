@@ -65,6 +65,7 @@ import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
 import { GroundTracks } from './groundTracks.js';
+import { updateTread } from './models/treadGrass.js';
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
@@ -1713,6 +1714,7 @@ export class Game {
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
     this.tracks.update(wdt, entities);
+    updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
     this.rideFeel.draw(wdt); // 🐎 la poussière des sabots
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients

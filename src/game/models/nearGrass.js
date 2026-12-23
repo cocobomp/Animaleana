@@ -9,6 +9,7 @@ import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
 import { snowMap, SNOW_FIELD } from '../groundSnow.js';
 import { terrainDetail } from '../textures.js';
+import { TREAD_GLSL, tread } from './treadGrass.js';
 
 // Côté du tapis (m), touffes et brins par touffe, selon la qualité.
 // (sur téléphone : moins de touffes, mais des brins plus larges et plus hauts, sinon rien ne se voit)
@@ -110,7 +111,7 @@ class MeadowMap {
 /** Branche le placement, le vent, la neige et la couleur du pré sur une MeshStandardMaterial. */
 function carpetShader(sh, { map, size, center, fade }) {
   Object.assign(sh.uniforms, {
-    gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, uCenter: center, uFade: fade, tMeadow: { value: map.look }, tGroundY: { value: map.height }, terrainDetail: { value: terrainDetail() }, tSnowMap: { value: snowMap() },
+    uTread: tread, gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, uCenter: center, uFade: fade, tMeadow: { value: map.look }, tGroundY: { value: map.height }, terrainDetail: { value: terrainDetail() }, tSnowMap: { value: snowMap() },
   });
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>
@@ -123,6 +124,7 @@ uniform sampler2D tMeadow;
 uniform sampler2D tGroundY;
 uniform sampler2D terrainDetail;
 ${SNOW_FIELD}
+${TREAD_GLSL}
 varying vec3 vBlade;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
@@ -143,9 +145,12 @@ varying vec3 vBlade;`)
   transformed *= grow;
   float ph = gTime * 1.9 + at.x * 0.35 + at.y * 0.28;
   float sway = (sin(ph) * 0.6 + sin(ph * 2.3 + at.y) * 0.4) * tip * tip * 0.035 * gWind * grow;
+  // (sous les pas, elle s'écarte et se couche : treadGrass.js)
+  vec3 trod = treadPush(at);
+  transformed.y *= 1.0 - 0.7 * min(1.0, trod.z);
   // (instanceMatrix déplace déjà la touffe de seat : on n'ajoute que le reste)
   mat2 turn = mat2(instanceMatrix[0].xz, instanceMatrix[2].xz);
-  vec2 moved = (at - seat + vec2(sway, sway * 0.4)) * turn / max(dot(instanceMatrix[0].xz, instanceMatrix[0].xz), 1e-4);
+  vec2 moved = (at - seat + vec2(sway, sway * 0.4) + trod.xy * tip * grow) * turn / max(dot(instanceMatrix[0].xz, instanceMatrix[0].xz), 1e-4);
   transformed.xz += moved;
   transformed.y += textureLod(tGroundY, mUv, 0.0).r / length(instanceMatrix[1].xyz) - 0.01;
   vec3 dry = vec3(dot(meadow.rgb, vec3(0.4, 0.5, 0.1))) * vec3(1.35, 1.15, 0.6);

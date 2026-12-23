@@ -18,6 +18,7 @@ const KINDS = 3;
 const LIFT = 0.012; // (m au-dessus du sol)
 const NEAR = 30; // (m : plus loin, une trace ne se voit pas)
 const PAW_NEAR = 14;
+const UP = 0.25; // (m au-dessus du terrain : il n'y pose pas les pieds)
 const SURFACE_ID = { snow: 0, sand: 1, dirt: 2 };
 
 const ellipse = (x, y, cx, cy, rx, ry) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry);
@@ -217,14 +218,17 @@ export class GroundTracks {
     for (const e of entities) {
       if (e.inside || !e.root.visible) continue;
       const steps = e.model?.steps;
+      // (en plein saut, dans le van, sur une estrade : pas de trace sous lui)
+      const isUp = (e === mount && game.player.jumpPose > 0) || e.root.position.y - game.world.heightAt(e.position.x, e.position.z) > UP;
       if (steps) {
+        if (isUp) steps.landed.length = 0;
         // (monté : ses nuages de poussière viennent déjà de rideFeel.js, au rythme de la foulée)
         for (const i of steps.landed) {
           const s = steps.legs[i];
           this.add('hoof', s.x, s.z, s.yaw, e.scale, e === mount ? 0 : e.speed);
         }
         steps.landed.length = 0;
-      } else if (e.model?.realDog || e.model?.realCat) this.paws(e);
+      } else if (!isUp && (e.model?.realDog || e.model?.realCat)) this.paws(e);
     }
     this.mesh.visible = this.time - this.lastBorn < TRACKS.life.snow || this.used === 0;
     const u = this.material.uniforms;

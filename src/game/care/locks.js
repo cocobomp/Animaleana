@@ -14,8 +14,8 @@ import * as THREE from 'three';
 const NAMES = new Set(['sheep_locks', 'goat_hair', 'cow_hair']);
 // (largeur gardée : la laine de l'islandais en mèches serrées ; le poil long, en mèches fines)
 const NARROW = { sheep_locks: 0.72, goat_hair: 0.7, cow_hair: 0.75 };
-// (le poil de la Highland a déjà sa carte en croix, cowReal.js)
-const CROSSED = new Set(['cow_hair']);
+// (le poil de la Highland est semé deux fois plus serré, cowReal.js : sans deuxième carte)
+const DENSE = new Set(['cow_hair']);
 // (rangées d'une mèche refaite : une courbe, plus une ligne brisée)
 const ROWS = 9;
 
@@ -37,14 +37,14 @@ const SHADE_F = /* glsl */ `
 
 /**
  * Copie de la géométrie des mèches : chaque carte (4 rangées : une ligne brisée, pliée comme du papier) est refaite en
- * ROWS rangées le long d'une courbe lisse qui passe par les mêmes points, rétrécie (k), et reçoit (sauf cross : elle
+ * ROWS rangées le long d'une courbe lisse qui passe par les mêmes points, rétrécie (k), et reçoit (sauf isDense : elle
  * l'a déjà) une deuxième carte en croix, tournée d'un quart de tour autour de la mèche.
  */
-export function refineLockGeometry(src, k, cross = false, minY = -Infinity) {
+export function refineLockGeometry(src, k, isDense = false, minY = -Infinity) {
   const nq0 = src.userData.cards ?? src.attributes.position.count / 8;
   const per0 = src.attributes.position.count / nq0; // (sommets par carte : (SEGS + 1) × 2)
   const rows0 = per0 / 2;
-  const planes = cross ? 1 : 2;
+  const planes = isDense ? 1 : 2;
   const nq = nq0 * planes;
   const per = ROWS * 2;
   const names = Object.keys(src.attributes);
@@ -146,7 +146,7 @@ export function refineLocks(md) {
     if (!o.isMesh || !NAMES.has(o.name) || o.userData.careLocks) return;
     const src = o.geometry;
     const floor = o.name === 'goat_hair' && md.legTop ? md.legTop / (md.root.scale.x || 1) + 0.035 : -Infinity;
-    const geo = refineLockGeometry(src, NARROW[o.name] ?? 0.6, CROSSED.has(o.name), floor);
+    const geo = refineLockGeometry(src, NARROW[o.name] ?? 0.6, DENSE.has(o.name), floor);
     o.geometry = geo;
     o.userData.careLocks = true;
     const mat = o.material;

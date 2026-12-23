@@ -630,7 +630,7 @@ function shapeFor(base, B) {
  * fusionnés (les 4 os les plus lourds). Ajoute les candidats à cand et fringe (indices après les sommets) et renvoie les
  * tableaux étendus { pos, nrm, si, sw }.
  */
-function densifyLocks(P, src, kindOf, hlOf, thighOf, cand, fringe) {
+function densifyLocks(P, src, kindOf, hlOf, thighOf, cand, fringe, isCoarse) {
   const n = P.count;
   const idx = P.index;
   const pts = [];
@@ -650,6 +650,8 @@ function densifyLocks(P, src, kindOf, hlOf, thighOf, cand, fringe) {
     const k = kindOf[a];
     if (!k || kindOf[b] !== k || kindOf[c] !== k) continue;
     add([a, b, c]);
+    // (taureau : triangles plus grands que ceux de la vache, trois points de plus dans chacun)
+    if (isCoarse) for (const ids of [[a, a, b, c], [a, b, b, c], [a, b, c, c]]) add(ids);
     add([a, b]);
     add([b, c]);
     add([c, a]);
@@ -758,23 +760,23 @@ function hairCards(base, S, B) {
   // (les mèches, semées sur les sommets, restaient clairsemées — le taureau : 1 900 sommets, la vache : 3 500, à 4 ou 5 cm
   // les uns des autres — et la frange en quelques lanières ; on sème aussi au milieu des arêtes et des triangles dont les
   // sommets sont tous candidats)
-  const src = densifyLocks(P, { pos, nrm: P.smoothN, si: P.si, sw: P.sw }, kindOf, hlOf, thighOf, cand, fringe);
+  const src = densifyLocks(P, { pos, nrm: P.smoothN, si: P.si, sw: P.sw }, kindOf, hlOf, thighOf, cand, fringe, base.kind === 'bull');
   // (mèches étroites et longues, serrées, en deux cartes croisées, sur une toile de poils fins à jours : larges de 6 à
   // 9 cm et semées tous les 5 cm, elles faisaient des feuilles plates clairsemées, la robe marbrée visible entre elles)
-  const picks = spreadLocks(cand, src.pos, base.kind === 'bull' ? 0.028 : 0.034, 1020).map(({ i, hl, thigh }) => ({
+  const picks = spreadLocks(cand, src.pos, 0.022, 2100).map(({ i, hl, thigh }) => ({
     i,
     // (plus longues en bas des flancs — la jupe — et à la culotte ; le dos garde un poil plus court)
     len: B.hair * (thigh ? 1.25 : 0.75 + 0.7 * (1 - clamp(hl, 0, 1))) * (0.8 + 0.4 * lockHash(i + 5)),
-    w: 0.038 + 0.022 * lockHash(i + 9),
+    w: 0.036 + 0.016 * lockHash(i + 9),
     back: thigh ? 0.45 : 0.08,
     side: lockHash(i + 31) > 0.7 ? 1 : 0,
   }));
   // (frange : mèches fines et serrées du toupet qui tombent en avant, sur les yeux — larges de 2 à 4 cm, semées tous
   // les 1,4 cm, elles faisaient des lanières plates, le front lisse visible entre elles)
-  for (const f of spreadLocks(fringe, src.pos, 0.009, 320)) {
+  for (const f of spreadLocks(fringe, src.pos, 0.007, 520)) {
     picks.push({ i: f.i, len: B.fringe * (0.75 + 0.6 * lockHash(f.i + 3)), w: 0.016 + 0.01 * lockHash(f.i + 7), back: -0.4, side: lockHash(f.i + 11) > 0.5 ? 1 : 0 });
   }
-  const geo = picks.length ? lockCards(picks, src, 0.012, { cross: true }) : null;
+  const geo = picks.length ? lockCards(picks, src, 0.012, { lift: 0.8 }) : null;
   S.hair.set(key, geo);
   return geo;
 }
@@ -924,7 +926,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   const hairGeo = hairCards(base, S, B);
   if (hairGeo) {
     const c = new THREE.Color(B.colors.base);
-    const hmat = lockMaterial(lockU, c, c.clone().lerp(new THREE.Color(0xe0a060), 0.14), 'cow_locks', 'fine');
+    const hmat = lockMaterial(lockU, c.clone().multiplyScalar(1.2), c.clone().lerp(new THREE.Color(0xe0a060), 0.2), 'cow_locks', 'fine');
     hair = new SheepMesh(hairGeo, hmat, hb);
     hair.name = 'cow_hair';
     hair.bind(skeleton, new THREE.Matrix4());

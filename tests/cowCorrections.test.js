@@ -114,13 +114,12 @@ describe('sans cornes : un chignon, plus de pyramides', () => {
 });
 
 describe('poil long de la Highland', () => {
-  it('mèches serrées en cartes croisées, étroites ; frange dense ; veau poilu (70 % de la longueur, toute la densité)', () => {
+  it('mèches serrées, étroites ; frange dense ; veau poilu (70 % de la longueur, toute la densité)', () => {
     const f = cow('highland');
     const calf = cow('highland', { calf: true });
     const g = f.hair.geometry;
-    // (plus de 2 000 cartes : 1 100 mèches sur le corps, la frange, deux cartes croisées par mèche — il y en avait 920)
+    // (plus de 2 000 mèches, une carte chacune, semées deux fois plus serré que les anciennes cartes croisées)
     expect(g.userData.cards).toBeGreaterThan(2000);
-    expect(g.userData.cards % 2).toBe(0);
     // (cartes étroites : 4,8 cm au plus à leur plus large, au lieu de 7,2 cm — feuilles plates)
     const pos = g.attributes.position.array;
     const uv = g.attributes.uv.array;

@@ -54,7 +54,8 @@ Dans le jeu, `vertexOcclusion` (`ruminantLook.js`) le range dans l'attribut `ruO
 Les gabarits Rocketbox ont une tête à facettes et des yeux peints. `sortir.mjs` sort le maillage du GLB, `affiner.py`
 (Blender en ligne de commande) subdivise la tête, creuse les orbites et les naseaux, `appliquer.mjs` réécrit le GLB
 (os, masques et cibles de forme repris, repères `eyeBall` et `nostril` en extras). Les yeux sont de vrais globes à
-pupille horizontale, faits par le code (`ruminantEyes.js`). Puis `lod.mjs` de l'espèce et `bake-ao.mjs`.
+pupille horizontale, faits par le code (`ruminantEyes.js`). Pour la chèvre, `corps.py` (appelé par `affiner.py`)
+retouche aussi le corps : garrot, hanches, croupe, flanc, ventre, gorge, genoux, jarrets, et deux trayons au lieu de quatre. Puis `lod.mjs` de l'espèce et `bake-ao.mjs`.
 
 ```sh
 node tools/ruminants/tete/sortir.mjs <entrée.glb> <dossier>

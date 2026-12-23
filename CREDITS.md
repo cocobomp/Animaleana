@@ -139,7 +139,7 @@ sculpté par le code reste le modèle de repli pendant le chargement ou si le fi
 - « Goat_White_01 » et « Goat_Brown_01 », **Microsoft Rocketbox Avatar Library**, https://github.com/microsoft/Microsoft-Rocketbox
   (`Assets/Animals/Goat_White_01` et `Goat_Brown_01`, commit `0943055`), Copyright (c) 2020 Microsoft, licence MIT.
   **Modifié** : os renommés (racine ajoutée, omoplates rattachées au poitrail), os des cornes, de la barbe et de la
-  mamelle ajoutés, tête arrondie et yeux refaits, crâne refermé sous les cornes (chèvres sans cornes), cornes arquées de la chèvre brune en cible de
+  mamelle ajoutés, tête arrondie et yeux refaits, corps retouché, crâne refermé sous les cornes (chèvres sans cornes), cornes arquées de la chèvre brune en cible de
   forme, poids de la peau refaits autour du coude, du bréchet, du grasset et de la mamelle, carte de normales
   convertie, 20 animations créées (le modèle n'en avait aucune : allures, brouter au sol et en hauteur contre une
   barrière, manger, bêler, traite, se coucher et se relever en ruminant, couchée, ruminer, dormir, coup de tête,

@@ -14,8 +14,8 @@ const COUNT = { short: 14000, long: 13000 };
 const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0043 };
 /** Mèches qui roulent sur le côté (le poil du chat est lisse et couché : peu). */
 const LOOSE = 0.08;
-/** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux ; ras (siamois, abyssin), lisse et brillant. */
-const LOOK = { soft: [0.65, 0.82, 0.45, 0.3], sleek: [0.42, 0.9, 0.75, 0.18] };
+/** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux ; ras (siamois, abyssin), lisse et brillant ; en peluche (british), uni comme du velours. */
+const LOOK = { soft: [0.65, 0.82, 0.45, 0.3], sleek: [0.42, 0.9, 0.75, 0.18], plush: [0.45, 0.9, 0.35, 0.2] };
 /** Part d'une mèche qui suit la peau (furSow.js, skinAlong) : rayures fines mais finies en poils, gorge couverte. */
 const SKIN_FLOW = 0.8;
 /** Attributs du pelage lus par son programme de sommets (catCoat.js, PUSH_V). */
@@ -28,6 +28,11 @@ const TRIM = { min: 0.2, max: 1.3 };
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 const clamp = THREE.MathUtils.clamp;
+
+const lookOf = (plush, isSleek) => {
+  if (plush > 0) return 'plush';
+  return isSleek ? 'sleek' : 'soft';
+};
 
 /** Longueurs du poil (m) d'une race (gabarit catBuild), chat de taille 1 ; null : peau nue (sphynx). */
 export function catCardPlan(B) {
@@ -50,7 +55,7 @@ export function catCardPlan(B) {
     tuft: 0.026 * B.tufts,
     lift: mix(isSleek ? 0.18 : 0.26, 0.4, long) + 0.85 * plush,
     kind: B.curly ? CARD_KIND.wool : CARD_KIND.short,
-    look: isSleek && !B.curly ? LOOK.sleek : LOOK.soft,
+    look: LOOK[lookOf(plush, isSleek && !B.curly)],
     isFolded: B.ears === 'fold',
     isStub: !!B.stub,
   };

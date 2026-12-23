@@ -14,12 +14,24 @@ const BIG = 1.5; // (m : une jument, une vache se caresse au garrot, tout près 
 const ENDS = { big: [0.16, -0.1], small: [0.1, -0.24], baby: [0.2, -0.26] };
 const LIFT = { path: 105, tap: 0.22, open: 0.94, demo: 0.24 };
 const DEMO = { after: 1.1, time: 1.8, rest: 0.6 };
+const BIG_TOWEL = 0.6; // (un poulain est plus long que sa serviette)
+const OVER = 0.98; // (le cœur de son souffle, au-dessus d'elle : part de sa hauteur debout)
 const NEAR = 0.35; // (part de sa longueur : assez près de sa place, il s'y pose)
 const FRONT = new Vector3(0, 0.75, 0.66);
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
 const smooth = (k) => k * k * (3 - 2 * k);
+
+function drawHeart(g, p, size, alpha) {
+  g.save();
+  g.globalAlpha = alpha;
+  g.font = `${size}px ${EMOJI}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('💗', p.x, p.y);
+  g.restore();
+}
 
 export class Gestures {
   /** game : la naissance (birth3d.js), qui reçoit calmed, lifted, dried, dropped. */
@@ -44,7 +56,7 @@ export class Gestures {
     if (kind !== 'dry') return;
     const { baby } = this.game;
     this.rub = new Stroke(this.ctx, { unit: baby.unit, shape: baby.shape, ends: ENDS.baby, onStroke: (part, p) => this.game.dried(Math.min(part / DRY_STROKES, MOST), p) });
-    this.towel = new Towel(this.sc, baby.len);
+    this.towel = new Towel(this.sc, baby.len * (this.game.isBig ? BIG_TOWEL : 1));
   }
 
   dropTowel() {
@@ -128,8 +140,9 @@ export class Gestures {
     const at = this.sc.rayAt(p.x, p.y).intersectPlane(this.ground, new Vector3());
     if (!at) return;
     const reach = this.game.mum.shape.len * 0.6;
-    const x = Math.max(-reach, Math.min(reach, at.x));
-    const z = Math.max(goal.z, Math.min(reach * 1.3, at.z));
+    const { mum } = this.game;
+    const x = mum.x + Math.max(-reach, Math.min(reach, at.x - mum.x));
+    const z = Math.max(goal.z, Math.min(mum.z + reach * 1.3, at.z));
     const turn = Math.atan2(Math.sin(goal.heading - baby.walk.heading), Math.cos(goal.heading - baby.walk.heading));
     baby.walk.place(baby.x + (x - baby.x) * 0.5, baby.z + (z - baby.z) * 0.5, baby.walk.heading + turn * 0.12);
     if (Math.hypot(baby.x - goal.x, baby.z - goal.z) < baby.len * NEAR) this.game.dropped();
@@ -159,20 +172,17 @@ export class Gestures {
   goal2d() {
     const { mum, places, born } = this.game;
     const { x, z } = places[born];
-    return this.sc.project(new Vector3(x, mum.nest.heightAt(x, z), z));
+    return this.sc.project(new Vector3(x, mum.ground(x, z), z));
   }
 
-  /** Sa place contre sa maman : un cœur qui bat. */
+  /** Le rythme de son souffle au-dessus d'elle ; puis la place du petit contre sa maman : un cœur qui bat. */
   draw(g) {
-    if (this.kind !== 'carry') return;
-    const p = this.goal2d();
-    g.save();
-    g.globalAlpha = 0.9;
-    g.font = `${30 + 5 * Math.sin(this.ctx.time * 5)}px ${EMOJI}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('💗', p.x, p.y);
-    g.restore();
+    const { mum } = this.game;
+    if (this.kind === 'stroke') {
+      const { h } = mum.shape;
+      drawHeart(g, this.sc.project(new Vector3(mum.x, h * OVER, mum.z)), 24 + 20 * mum.breath, 0.55 + 0.45 * mum.breath);
+    }
+    if (this.kind === 'carry') drawHeart(g, this.goal2d(), 30 + 5 * Math.sin(this.ctx.time * 5), 0.9);
   }
 
   dispose() {

@@ -6,7 +6,8 @@
 //
 // Dans la maman (sauvegardé) : pregnant = { father, due (le jour, lu par les anciennes versions), from, at (minutes de
 // l'horloge du jeu), told (le message a déjà sonné), litter (les petits, tirés au début de la naissance), born (combien
-// sont déjà séchés et nommés) } ; restUntil : la fin de son jour de repos après une naissance (minutes de l'horloge).
+// sont déjà séchés et nommés), isDry (le poulain, le veau : séché et nommé, il lui reste à se lever) } ; restUntil : la
+// fin de son jour de repos après une naissance (minutes de l'horloge).
 
 import { breed, lifeStage, namesInUse } from './animal.js';
 import { STRUCTURES, capacityOf, structuresAt } from './construction.js';
@@ -21,6 +22,8 @@ export const WAIT_MINUTES = DAY_MINUTES;
 export const REST_MINUTES = DAY_MINUTES;
 /** Au plus autant d'animaux dans un lieu (au-delà, un téléphone ne suit plus). */
 export const FARM_MAX = 40;
+/** Juste après la naissance, la famille reste blottie dans le nid (minutes de jeu : trois minutes réelles). */
+const CUDDLE_MINUTES = 144;
 /** Fin d'attente : elle prépare son nid et marche plus lentement (part de l'attente). */
 export const NESTING_FROM = 0.75;
 
@@ -117,6 +120,9 @@ export function waitView(mother, clock) {
   const k = Math.max(0, Math.min(1, 1 - left / WAIT_MINUTES));
   return { k, left, ready: left <= 0, nesting: k >= NESTING_FROM };
 }
+
+/** Elle vient d'avoir ses petits : ils restent blottis dans le nid. */
+export const isCuddling = (a, clock) => !a.pregnant && (a.restUntil ?? 0) - clock > REST_MINUTES - CUDDLE_MINUTES;
 
 /** De vraies minutes pour ces minutes de jeu (au moins 1), au rythme choisi dans les réglages. */
 export const realMinutes = (gameMinutes, speed = 'normal') => Math.max(1, Math.ceil(gameMinutes / minutesPerSecond(speed) / 60));

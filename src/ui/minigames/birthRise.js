@@ -16,7 +16,7 @@ export const RISE_STEPS = {
     this.tries ??= 0;
     this.isTrying = false;
     this.ctx.hint(t('bbb_stand', { g: this.baby.baby.sex }));
-    this.frameBaby({ side: 0.72, top: 1.15, dir: VIEW });
+    this.frameBaby({ side: 0.5, top: 0.95, dir: VIEW });
     this.ctx.button(t('bbb_standBtn'), { cls: 'primary', onTap: () => this.cheer() });
     this.fill(PART);
   },

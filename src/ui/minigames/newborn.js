@@ -6,7 +6,7 @@ import { addActor } from '../../game/care/duo.js';
 import { Walker } from '../../game/care/walker.js';
 import { realLegPose } from '../../game/models/horseReal.js';
 import { setSoaked } from '../../game/models/wetCoat.js';
-import { shapeOf } from './castShape.js';
+import { shapeOf, trueBox } from './castShape.js';
 import { settle } from './nestingMother.js';
 
 const SHIVER = { rate: 31, amount: 0.014 };
@@ -21,14 +21,14 @@ const smooth = (k) => k * k * (3 - 2 * k);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Newborn {
-  /** nest : le nid où il est (nest.js) ; model : déjà construit (les tests). */
-  constructor(sc, baby, { nest, model = null }) {
+  /** ground(x, z) : la hauteur du nid où il est ; model : déjà construit (les tests). */
+  constructor(sc, baby, { ground, model = null }) {
     this.sc = sc;
     this.baby = baby;
-    this.nest = nest;
+    this.ground = ground;
     this.isHorse = baby.species === 'horse';
     this.unit = addActor(sc, baby, { model });
-    this.shape = shapeOf(this.unit);
+    this.shape = shapeOf(this.unit, this.isHorse ? trueBox(this.unit) : this.unit.box);
     this.walk = new Walker(this.unit);
     Object.assign(this, { wet: 0, lie: 1, lieWant: 1, held: 0, heldWant: 0, nursing: 0, isNursing: false, time: 0, glide: null });
     const { mood } = this.unit;
@@ -127,7 +127,7 @@ export class Newborn {
       model.head?.rotateX(FOAL_NURSE.head * this.nursing * (1 - lying));
     } else holder.position.y = 0;
     const hop = this.glide ? Math.sin(this.glide.k * Math.PI) * 0.22 : 0;
-    const ground = this.nest.heightAt(holder.position.x, holder.position.z) * (this.isHorse ? lying : 1);
+    const ground = this.ground(holder.position.x, holder.position.z) * (this.isHorse ? lying : 1);
     holder.position.y += ground + (this.held * HOP + hop) * this.len;
     // (sur ses pattes toutes neuves, il tangue)
     const wobble = Math.sin(this.time * 5.2) * STAND.wobble * Math.sin(Math.PI * (1 - this.lie));

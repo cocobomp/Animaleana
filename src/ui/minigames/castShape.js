@@ -5,8 +5,22 @@ import * as THREE from 'three';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function shapeOf(unit) {
-  const { min, max } = unit.box;
+const STRIDE = 5;
+
+/** Sa boîte, prise sur ses sommets (celle du cheval, tirée de sphères, est bien trop large). */
+export function trueBox(unit) {
+  const box = new THREE.Box3();
+  const v = V(0, 0, 0);
+  unit.holder.updateMatrixWorld(true);
+  unit.holder.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.visible || o.userData.shells) return;
+    for (let i = 0; i < o.geometry.attributes.position.count; i += STRIDE) box.expandByPoint(o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld));
+  });
+  return box.isEmpty() ? unit.box : box;
+}
+
+export function shapeOf(unit, box = unit.box) {
+  const { min, max } = box;
   const { x, z } = unit.holder.position;
   return {
     nose: unit.marks.muzzle.x - x,

@@ -2,14 +2,15 @@
 // calme. Ça bouge sous la couverture (la paille) : on la soulève, un petit est là, tout mouillé ; on le sèche avec une
 // serviette, on le pose contre elle, il tète, on lui donne son prénom. Les suivants vont plus vite. Le poulain et le veau
 // se lèvent : on les encourage. À la fin, toute la famille, et une photo. Tendre, jamais médical.
-// La maman : nestingMother.js ; les petits : newborn.js ; leurs places : birthPlaces.js ; les gestes : birthGestures.js ; le
-// poulain et le veau debout : birthRise.js ; la famille, les voix, les petits cœurs : birthFamily.js.
+// La maman : nestingMother.js ; les petits : newborn.js ; leurs places : birthPlaces.js ; les gestes : birthGestures.js ;
+// sécher, poser, téter : birthCare.js ; le poulain et le veau debout : birthRise.js ; la famille : birthFamily.js.
 
 import { Vector3 } from 'three';
 import { audio } from '../../game/audio.js';
 import { buildCover } from '../../game/care/cover.js';
 import { t } from '../../i18n.js';
 import { namePanel } from '../babiesName.js';
+import { CARE_STEPS } from './birthCare.js';
 import { FAMILY_STEPS } from './birthFamily.js';
 import { Gestures } from './birthGestures.js';
 import { around, arrival, nursePlaces } from './birthPlaces.js';
@@ -21,9 +22,9 @@ const BIG = new Set(['horse', 'cow']);
 const COVER = { dog: 'blanket', cat: 'blanket' };
 /** Les vues : d'un peu plus haut que les soins, pour voir dans le nid. */
 const VIEW = { mum: [0.22, 0.62, 1], baby: [0.28, 0.62, 1], nurse: [0.42, 0.72, 1] };
-const TIME = { calmed: 1, here: 1.7, dried: 1.1, nurse: 2.2, rustle: 0.8 };
+const TIME = { calmed: 1, here: 1.7, rustle: 0.8 };
 /** La part de la jauge pour chaque moment d'un petit. */
-const PART = { moves: 0.08, here: 0.2, dry: 0.3, put: 0.65, nurse: 0.8, name: 0.9 };
+const PART = { moves: 0.08, here: 0.2, name: 0.9 };
 const FIRST = 0.12; // (la jauge après les caresses)
 const PEEK = 0.3; // (la couverture assez levée pour le voir dessous)
 
@@ -47,11 +48,13 @@ class Birth {
     this.mum.setRound(this.left);
     this.mum.belly = this.left;
     this.gestures = new Gestures(ctx, this);
+    if (mother.pregnant.isDry) this.skipDrying();
     this.enter(this.firstStep());
   }
 
   firstStep() {
     if (this.born >= this.litter.length) return 'family';
+    if (this.mother.pregnant.isDry) return 'stand';
     return this.born ? 'moves' : 'breathe';
   }
 
@@ -84,7 +87,7 @@ class Birth {
   // ---------------------------------------------------------------- les petits
 
   makeBaby(i) {
-    const baby = new Newborn(this.sc, this.litter[i], { nest: this.mum.nest, model: this.models(this.litter[i]) });
+    const baby = new Newborn(this.sc, this.litter[i], { ground: (x, z) => this.mum.ground(x, z), model: this.models(this.litter[i]) });
     this.babies[i] = baby;
     this.places ??= nursePlaces(this.mum, this.litter.length, baby.len, baby.shape.nose);
     return baby;
@@ -99,26 +102,34 @@ class Birth {
     baby.nurse(true);
   }
 
+  /** Le poulain, le veau : déjà séché et nommé (on revient), il ne lui reste qu'à se lever. */
+  skipDrying() {
+    this.mum.calm = 1;
+    this.mum.setRound(0);
+    this.baby.soak(0);
+    this.cover.away();
+  }
+
   /** Le suivant attend sous sa couverture, tout mouillé. */
   prepare() {
-    const baby = this.makeBaby(this.born);
+    const baby = this.babies[this.born] ?? this.makeBaby(this.born);
     const at = arrival(this.mum, baby.len, this.isBig);
     baby.place(at.x, at.z, at.heading);
     baby.soak(1);
     const kind = COVER[this.mother.species] ?? 'straw';
     this.cover ??= buildCover(this.sc, kind, { r: baby.len * 0.74, h: Math.max(baby.shape.h * 0.62, baby.len * 0.36), seed: 5 });
-    this.cover.place(at.x, this.mum.nest.heightAt(at.x, at.z), at.z);
+    this.cover.place(at.x, this.mum.ground(at.x, at.z), at.z);
     this.cover.reset();
     this.at = at;
   }
 
   frameBaby(o = {}) {
     const { x, z, len } = this.baby;
-    this.sc.frame(around([{ x, z, len, y: this.mum.nest.heightAt(x, z) }], { side: 0.38, top: 0.5, ...o }), { dir: VIEW.baby, pad: 1.02, half: 0.5, ...o });
+    this.sc.frame(around([{ x, z, len, y: this.mum.ground(x, z) }], { side: 0.38, top: 0.5, ...o }), { dir: VIEW.baby, pad: 1.02, half: 0.5, ...o });
   }
 
   frameNurse(o = {}) {
-    const y = this.mum.nest.heightAt(0, 0);
+    const y = this.mum.nest.floor;
     this.sc.frame([...this.mum.points(0.35), ...around(this.babies.filter(Boolean).map((b) => ({ x: b.x, z: b.z, len: b.len, y })), { side: 0.45, top: 0.5 })], { dir: VIEW.nurse, pad: 1.02, half: 0.6, ...o });
   }
 
@@ -201,71 +212,6 @@ class Birth {
     return this.born ? 0.6 : 1;
   }
 
-  // ---------------------------------------------------------------- la serviette
-
-  on_dry() {
-    this.ctx.hint(t('bbb_dry', { g: this.baby.baby.sex }));
-    this.gestures.use('dry');
-  }
-
-  dried(part, p) {
-    const { baby } = this;
-    if (baby.wet <= 0) return;
-    baby.soak(Math.max(0, baby.wet - part));
-    audio.chore('scrub');
-    this.fill(PART.dry + (PART.put - PART.dry) * (1 - baby.wet));
-    if (Math.random() < 0.12 * (0.3 + baby.wet)) this.ctx.fx.float(p.x, p.y, '💧', 15);
-    if (baby.wet > 0) return;
-    this.t = 0;
-    this.gestures.use(null);
-    this.ctx.hint(t('bbb_dried', { g: baby.baby.sex }), 'good');
-    this.ctx.fx.burst(p.x, p.y, '✨', 8);
-    baby.unit.mood.nod = 0.8;
-    this.voice();
-  }
-
-  do_dry() {
-    if (this.baby.wet <= 0 && this.t > TIME.dried * this.pace) this.enter(this.isBig ? 'name' : 'put');
-  }
-
-  // ---------------------------------------------------------------- contre sa maman, il tète
-
-  on_put() {
-    this.ctx.hint(t('bbb_put', { g: this.baby.baby.sex }));
-    const { x, z } = this.places[this.born];
-    const { len } = this.baby;
-    const y = this.mum.nest.heightAt(x, z);
-    this.sc.frame(around([{ x, z, len, y }, { x: this.baby.x, z: this.baby.z, len, y }], { side: 0.5, top: 0.6 }), { dir: VIEW.nurse, pad: 1.02, half: 0.45 });
-    this.gestures.use('carry');
-  }
-
-  /** Lâché : il glisse jusqu'à sa place. */
-  dropped() {
-    this.gestures.use(null);
-    this.baby.glideTo(this.places[this.born]);
-    this.isLaid = true;
-  }
-
-  do_put() {
-    if (!this.isLaid || this.baby.isGliding) return;
-    this.isLaid = false;
-    this.enter('nurse');
-  }
-
-  on_nurse() {
-    const { baby } = this;
-    this.ctx.hint(t('bbb_nurse', { g: baby.baby.sex }), 'good');
-    baby.nurse(true, this.isBig ? this.mum.shape.h * 0.42 : null);
-    this.mum.look(baby.unit.holder.position, { nuzzle: 0.4 });
-    if (!this.isBig) this.frameNurse();
-    this.fill(PART.nurse);
-  }
-
-  do_nurse() {
-    this.puff(0.5);
-    if (this.t > TIME.nurse * this.pace) this.enter(this.isBig ? 'family' : 'name');
-  }
-
   // ---------------------------------------------------------------- son prénom
 
   on_name() {
@@ -275,12 +221,22 @@ class Birth {
     this.fill(PART.name);
   }
 
+  /** Pendant qu'on choisit, le suivant se construit : pas d'à-coup au moment de l'accueillir. */
+  do_name() {
+    const next = this.born + 1;
+    if (this.t > 0.4 && next < this.litter.length && !this.babies[next]) this.makeBaby(next).show(false);
+  }
+
   named(name) {
     this.baby.baby.name = name;
     audio.minigame('good');
     const p = this.sc.project(this.baby.head());
-    this.ctx.fx.float(p.x, p.y - 26, name, 24);
-    if (this.isBig) return this.enter('stand');
+    this.ctx.fx.add({ x: p.x, y: p.y - 26, text: name, color: '#2f8a5f', vy: -34, life: 1.6, size: 26 });
+    if (this.isBig) {
+      this.mother.pregnant.isDry = true;
+      this.onBaby();
+      return this.enter('stand');
+    }
     this.countBorn();
     return this.enter(this.baby ? 'moves' : 'family');
   }
@@ -336,4 +292,4 @@ class Birth {
   }
 }
 
-Object.assign(Birth.prototype, RISE_STEPS, FAMILY_STEPS);
+Object.assign(Birth.prototype, CARE_STEPS, RISE_STEPS, FAMILY_STEPS);

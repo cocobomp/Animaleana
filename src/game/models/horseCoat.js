@@ -14,6 +14,7 @@ import { GRAIN_GLSL, grainTexture } from './horseGrain.js';
 import { HEAD_BUMP, HEAD_RELIEF_GLSL, headVeins } from './horseHeadRelief.js';
 import { SATIN_VERTEX_PARS, SATIN_VERTEX, SATIN_DIRECT, HAIR_BUMP, FINE_AO_APPLY } from './horseCoatSatin.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
+import { addWet, wetUniforms } from './wetCoat.js';
 
 // Parties du maillage (attribut hPart) : le shader choisit la couleur selon la partie.
 export const PART = { body: 0, head: 1, leg0: 2, hoof: 6, skin: 7, ear: 8 };
@@ -891,6 +892,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
   const spots = tr.leopard > 0 || tr.blanket > 0;
   const u = {
     ...bellyUniforms(), // (ventre d'une jument qui attend un poulain, roundBelly.js)
+    ...wetUniforms(), // (un poulain qui vient de naître, wetCoat.js)
     hCoat: { value: black0 ? coat.clone().lerp(BLACK_FLOOR, 0.5) : coat },
     hNatCoat: { value: naturalCoat(black0 ? coat.clone().lerp(BLACK_FLOOR, 0.5) : coat, look.seed ?? 1) },
     hNatS: { value: naturalShades(tr, coatL, look.seed ?? 1) },
@@ -1027,6 +1029,7 @@ vHHead = hHead;
 vHHL = hHL;
 #endif`);
     addBelly(sh);
+    addWet(sh, { isDeclared: true });
     sh.fragmentShader = def + sh.fragmentShader
       .replace('#include <common>', `#include <common>
 ${Object.keys(u).map((k) => `uniform ${u[k].value.isVector4 ? 'vec4' : u[k].value.isColor || Array.isArray(u[k].value) ? 'vec3' : 'float'} ${k};`).join('\n')}

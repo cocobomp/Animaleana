@@ -362,7 +362,7 @@ export class AnimalEntity {
     // Hauteur de la barre du haut quand le chat est perché dessus.
     const want = this.perch?.phase === 'on' ? 0.97 : 0;
     this.perchY = (this.perchY ?? 0) + (want - (this.perchY ?? 0)) * Math.min(1, dt * 10);
-    p.y = this.world.heightAt(p.x, p.z) + this.perchY;
+    p.y = this.world.heightAt(p.x, p.z) + this.perchY + (this.nest?.up ?? 0); // (nest : couchée sur la paille, le coussin)
   }
 
   /**

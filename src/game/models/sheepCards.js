@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
 import { CARD_KIND } from './furSow.js';
 import { cardShears, fleeceShape, wearFleece } from './sheepFleeceCards.js';
+import { wetStamp } from './wetCoat.js';
 
 /** Mèches semées sur un mouton. */
 const COUNT = 11000;
@@ -164,7 +165,7 @@ export function makeSheepCards({ B, prim, shape: S, uniforms, bare, ...rest }) {
   const at = sheepHairAt(plan, woolLand(S.measure, B));
   const shape = cardShape(S.cards, `${B.breed}|${B.stage}`, { geo: fleeceShape(prim, S, B), count: COUNT, seed: 23, keep: KEEP, at });
   if (!shape) return null;
-  const cards = new FurCards({ shape, plain, look: [1, 0.72, 0.12, 0.7], watch: () => uniforms.sState.value.x.toFixed(2), ...rest });
+  const cards = new FurCards({ shape, plain, look: [1, 0.72, 0.12, 0.7], watch: () => `${uniforms.sState.value.x.toFixed(2)}|${wetStamp(uniforms)}`, ...rest });
   cards.thick = plan.body * plan.lift * THICK;
   cards.shears = () => cardShears(cards, fleeceShape(prim, S, B).attributes.position);
   return wearFleece(cards, { bare, long: plan.body });

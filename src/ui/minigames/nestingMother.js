@@ -5,7 +5,7 @@
 import { Ray, Vector3 } from 'three';
 import { realLegPose } from '../../game/models/horseReal.js';
 import { buildNest } from '../../game/nest.js';
-import { shapeOf } from './castShape.js';
+import { shapeOf, trueBox } from './castShape.js';
 
 /** Son souffle : la durée d'une respiration (s), inquiète puis calme, et de combien son ventre se soulève. */
 const BREATH = { quick: 1.25, calm: 2.7, belly: 0.14, most: 1 };
@@ -13,6 +13,7 @@ const RISE = 1.9; // (s pour se lever)
 const LYING_H = 0.55; // (couchée, part de sa hauteur debout)
 const BELLY_EASE = 1.4;
 const NO_NUZZLE = 0;
+const HALF = 0.13; // (sa demi-largeur, part de sa longueur)
 
 const smooth = (k) => k * k * (3 - 2 * k);
 
@@ -25,9 +26,13 @@ export class NestingMother {
   constructor(sc) {
     this.sc = sc;
     this.a = sc.a;
-    this.shape = shapeOf(sc);
     this.isHorse = sc.a.species === 'horse';
+    this.shape = shapeOf(sc, this.isHorse ? trueBox(sc) : sc.box);
+    // (dans son décor, elle n'est pas toujours au milieu)
+    this.x = sc.holder.position.x;
+    this.z = sc.holder.position.z;
     this.nest = buildNest(sc.a.species, this.shape.len, { seed: ((sc.a.look?.seed ?? 3) % 97) + 1 });
+    this.nest.group.position.set(this.x, 0, this.z);
     sc.scene.add(this.nest.group);
     Object.assign(this, { lie: 1, isUp: false, phase: 0, calm: 0, round: 1, belly: 1 });
     if (this.isHorse) sc.mood.square = true;
@@ -78,20 +83,26 @@ export class NestingMother {
     Object.assign(this.sc.mood, { look: at?.clone() ?? null, lookAmt: at ? amount : 0, nuzzle });
   }
 
-  /** Le bord de son flanc de notre côté, à cette abscisse (monde) : là où un petit pose le nez. */
+  /** La hauteur du nid en ce point (monde). */
+  ground(x, z) {
+    return this.nest.heightAt(x - this.x, z - this.z);
+  }
+
+  /** Le bord de son flanc de notre côté (z, monde), à cette abscisse (monde) : là où un petit pose le nez. */
   flank(x) {
     const y = this.nest.floor + this.shape.h * LYING_H * 0.3;
     const ray = new Ray(new Vector3(x, y, this.shape.len * 2), new Vector3(0, 0, -1));
-    return this.sc.proxy.hit(ray, this.sc.time, 0)?.point.z ?? this.shape.w * 0.8;
+    return this.sc.proxy.hit(ray, this.sc.time, 0)?.point.z ?? this.z + this.shape.len * HALF;
   }
 
   /** Les points à garder dans l'image : elle, couchée, et le bord du nid devant elle. */
   points(front = 0.55) {
     const { front: nose, tail, h, len } = this.shape;
     const top = h * (this.isUp ? 1.05 : LYING_H * 1.25);
+    const at = (x, y, z) => new Vector3(this.x + x, y, this.z + z);
     return [
-      new Vector3(nose, top, 0), new Vector3(-tail, top * 0.8, 0), new Vector3(nose, 0, len * 0.2), new Vector3(-tail, 0, len * 0.2),
-      new Vector3(nose * 0.6, 0, len * front), new Vector3(-tail * 0.6, 0, len * front),
+      at(nose, top, 0), at(-tail, top * 0.8, 0), at(nose, 0, len * 0.2), at(-tail, 0, len * 0.2),
+      at(nose * 0.6, 0, len * front), at(-tail * 0.6, 0, len * front),
     ];
   }
 

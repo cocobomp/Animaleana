@@ -6,7 +6,11 @@ import * as THREE from 'three';
 import { loadPets, makePetStage, buildPetModel, ctxFor, run } from './fixtures/petStage.js';
 import { loadFarm, farmStage } from './fixtures/farmStage.js';
 
+// (la carte du prénom est du HTML : ici, on donne le prénom directement)
+vi.mock('../src/ui/babiesName.js', () => ({ namePanel: () => ({}) }));
+
 let birth3dGame;
+let flatBirthGame;
 let createAnimal;
 let farm;
 beforeAll(async () => {
@@ -14,15 +18,16 @@ beforeAll(async () => {
   ({ createAnimal } = pets.animal);
   farm = await loadFarm();
   ({ birth3dGame } = await import('../src/ui/minigames/birth3d.js'));
+  ({ flatBirthGame } = await import('../src/ui/minigames/babiesFlat.js'));
 }, 120000);
 afterEach(() => new Promise((resolve) => setImmediate(resolve)));
 
 /** Une portée toute neuve de cette race. */
 const litterOf = (species, breed, n) => Array.from({ length: n }, (_, i) => createAnimal({ species, breed, colorIndex: 0, ageDays: 0, seed: 40 + i, sex: i % 2 ? 'm' : 'f', name: `Petit ${i + 1}` }));
 
-function open({ species, breed, n, born = 0 }) {
+function open({ species, breed, n, born = 0, isDry = false }) {
   const { a, sc } = species === 'cow' ? farmStage({ species, breed }) : makePetStage({ species, breed });
-  a.pregnant = { at: 0, father: 'x', litter: litterOf(species, a.breed, n), born };
+  a.pregnant = { at: 0, father: 'x', litter: litterOf(species, a.breed, n), born, isDry };
   const ctx = Object.assign(ctxFor(a, sc), { panels: [], panel(el) { this.panels.push(el); } });
   const saved = [];
   const models = (baby) => (species === 'cow' ? farm.ruminant.buildRuminantModel(baby, farm.gltf.cow) : buildPetModel(baby));
@@ -92,6 +97,27 @@ describe('la naissance en 3D', () => {
     expect(m.game.babies).toHaveLength(3);
     expect(m.game.babies.slice(0, 2).every((b) => b.isNursing && b.wet === 0)).toBe(true);
     m.game.destroy();
+    m.sc.dispose();
+  }, 60000);
+
+  it('le poulain ou le veau déjà séché et nommé : en revenant, il ne reste qu\'à le faire lever', () => {
+    const m = open({ species: 'cow', breed: undefined, n: 1, isDry: true });
+    expect(step(m)).toBe('stand');
+    expect(m.game.peek().wet).toBe(0);
+    m.game.destroy();
+    m.sc.dispose();
+  }, 60000);
+
+  it('sans 3D (dessin) : chaque petit sèche sous le doigt, et la portée est complète', () => {
+    const m = open({ species: 'cat', breed: 'europeen', n: 2 });
+    m.game.destroy();
+    const onBaby = vi.fn();
+    const flat = flatBirthGame(m.ctx, { mother: m.a, onBaby });
+    flat.down({ x: 100, y: 200 });
+    for (let i = 1; i < 60 && !m.ctx.finished; i++) flat.move({ x: 100 + (i % 2) * 90, y: 200 }, true);
+    expect(onBaby).toHaveBeenCalledTimes(2);
+    expect(m.a.pregnant.born).toBe(2);
+    expect(m.ctx.finished?.q).toBe(1);
     m.sc.dispose();
   }, 60000);
 

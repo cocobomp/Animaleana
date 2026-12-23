@@ -243,6 +243,8 @@ export function nestStep(e, dt) {
     n.waited = 0;
   }
   e.targetSpeed = 0;
+  n.up = (n.up ?? 0) + (n.floor - (n.up ?? 0)) * Math.min(1, dt * 2);
+  if (n.heading !== undefined) e.heading += Math.atan2(Math.sin(n.heading - e.heading), Math.cos(n.heading - e.heading)) * Math.min(1, dt * 3);
   // (glisser doucement au milieu du nid, puis se coucher : les compagnons par leur pose, le bétail comme après la sieste)
   p.x += (n.x - p.x) * Math.min(1, dt * 2);
   p.z += (n.z - p.z) * Math.min(1, dt * 2);

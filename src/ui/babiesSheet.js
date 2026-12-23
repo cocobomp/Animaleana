@@ -48,6 +48,13 @@ export function babiesWaitCard(ui, a) {
     h('span', { class: 'mini-track bb-track' }, h('span', { class: 'mini-fill bb-fill', style: { width: pct(w.k) } })));
 }
 
+/** Quand on touche la maman dans son nid : « J'y vais », avant tous les soins (null si ce n'est pas l'heure). */
+export function birthItem(ui, a) {
+  const g = ui.game;
+  if (!a.pregnant || !g.babies?.wait(a)?.ready || a.location !== g.profile.place) return null;
+  return { icon: '🍼', label: t('bb_go'), effect: readyText(a), primary: true, run: () => g.babies.go(a) };
+}
+
 /** Dans la liste des animaux : « 🍼 Attend des petits · encore 12 min » et sa petite barre. */
 export function babiesBadge(a, g) {
   const w = a.pregnant ? g.babies?.wait(a) : null;

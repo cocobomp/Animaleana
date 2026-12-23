@@ -3,7 +3,7 @@
 // Les règles : src/sim/babies.js. Les scènes en 3D : src/ui/babiesMeet.js et src/ui/babiesBirth.js. Le nid : nest.js.
 
 import {
-  bellyOf, drawLitter, expectBabies, meetBlock, realMinutes, settleWait, waitView, welcomeLitter,
+  bellyOf, drawLitter, expectBabies, isCuddling, meetBlock, realMinutes, settleWait, waitView, welcomeLitter,
 } from '../sim/babies.js';
 import { isFoster } from '../sim/openDay.js';
 import { SPECIES } from '../sim/species.js';
@@ -13,6 +13,7 @@ import { runBirth } from '../ui/babiesBirth.js';
 import { runMeeting } from '../ui/babiesMeet.js';
 import { audio } from './audio.js';
 import { layNest } from './nest.js';
+import { liesWithBabies, snuggleUp, wakeUp } from './snuggle.js';
 
 const HEARTS = 4;
 const NEAR_MUM = 0.5; // (m : les nouveau-nés arrivent contre leur mère)
@@ -78,8 +79,10 @@ export class Babies {
     for (const a of g.profile.animals) if (a.pregnant) settleWait(a, this.clock);
     for (const e of g.entities.values()) this.roundUp(e);
     const ready = this.waiting();
-    for (const a of ready) this.toNest(a);
-    for (const id of [...this.nests.keys()]) if (!ready.some((a) => a.id === id)) this.leaveNest(id);
+    const cuddling = g.animalsHere().filter((a) => liesWithBabies(a.species) && isCuddling(a, this.clock));
+    for (const a of [...ready, ...cuddling]) this.toNest(a);
+    for (const id of [...this.nests.keys()]) if (![...ready, ...cuddling].some((a) => a.id === id)) this.leaveNest(id);
+    for (const a of cuddling) this.cuddle(a);
     this.call ??= new BabiesCall(g.ui, { go: (a) => this.go(a) });
     this.call.update(this.isFree() ? ready : []);
   }
@@ -105,7 +108,15 @@ export class Babies {
     this.nests.set(a.id, layNest(this.game, e));
   }
 
+  /** Ses petits de la portée dorment contre elle. */
+  cuddle(mother) {
+    const { entities } = this.game;
+    const babies = [...entities.values()].filter((e) => e.stage === 'baby' && e.data.parents?.includes(mother.id));
+    snuggleUp(entities.get(mother.id), babies);
+  }
+
   leaveNest(id) {
+    wakeUp(this.game.entities.values(), id);
     this.nests.get(id)?.dispose();
     this.nests.delete(id);
   }

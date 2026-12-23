@@ -4,8 +4,10 @@
 import * as THREE from 'three';
 import { fabricTexture } from './petTextures.js';
 
-const SHAPE = { wide: 1.05, deep: 0.8, cols: 16, rows: 12 };
-const DRAPE = 1.15; // (de combien elle retombe sur les bords)
+const SHAPE = { wide: 0.66, deep: 0.52, cols: 14, rows: 10 };
+/** De combien elle retombe : à peine le long du dos, davantage de chaque côté. */
+const DRAPE = { along: 0.2, across: 0.9 };
+const OFF = 0.02; // (posée juste au-dessus du poil, part de sa taille)
 const LAG = 9;
 
 const _x = new THREE.Vector3();
@@ -13,10 +15,11 @@ const _y = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 
-/** size : la longueur du petit à sécher (m). */
+/** size : sa taille (m) ; celle du petit à sécher, moins pour un poulain ou un veau. */
 export class Towel {
   constructor(stage, size) {
     this.stage = stage;
+    this.off = size * OFF;
     const { wide, deep, cols, rows } = SHAPE;
     this.geo = new THREE.PlaneGeometry(size * wide, size * deep, cols, rows);
     const p = this.geo.attributes.position;
@@ -24,7 +27,7 @@ export class Towel {
       const x = p.getX(i) / size;
       const y = p.getY(i) / size;
       const fold = 0.018 * Math.sin(x * 17 + y * 9) + 0.013 * Math.cos(y * 21 - x * 6);
-      p.setZ(i, size * (fold - DRAPE * (x * x * 0.55 + y * y)));
+      p.setZ(i, size * (fold - DRAPE.along * x * x - DRAPE.across * y * y));
     }
     this.geo.computeVertexNormals();
     this.map = fabricTexture('plaid', ['#fdfaf2', '#a9d3e6', '#f3b9a5'], 12);
@@ -46,7 +49,7 @@ export class Towel {
     _y.crossVectors(n, _x);
     _q.setFromRotationMatrix(_m.makeBasis(_x, _y, n));
     this.mesh.quaternion.slerp(_q, isFirst ? 1 : Math.min(1, dt * LAG));
-    this.mesh.position.copy(hand.pos).addScaledVector(n, -hand.lift * 0.35);
+    this.mesh.position.copy(hand.pos).addScaledVector(n, this.off - hand.lift * 0.35);
   }
 
   hide() {

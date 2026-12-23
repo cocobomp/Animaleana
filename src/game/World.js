@@ -579,6 +579,7 @@ void main() {
       this.group.traverse((o) => {
         if (o.isMesh || o.isInstancedMesh) {
           o.geometry.dispose();
+          o.skeleton?.dispose(); // (poules, oiseaux : la petite image de leurs os)
           o.userData.depthTex?.dispose();
           o.userData.maskTex?.dispose();
           // (les arbres GLB ont plusieurs matériaux par maillage)

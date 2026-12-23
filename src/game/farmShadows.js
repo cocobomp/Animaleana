@@ -127,5 +127,7 @@ export class StillShadows {
   stop() {
     this.renderer.shadowMap.enabled = false;
     this.world.sun.castShadow = false;
+    this.world.sun.shadow.map?.dispose();
+    this.world.sun.shadow.map = null;
   }
 }

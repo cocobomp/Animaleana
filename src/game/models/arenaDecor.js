@@ -11,6 +11,7 @@ import { MeshBatch } from './shapes.js';
 /** Couleurs des fanions et des drapeaux : trois tons du lieu, pas un arc-en-ciel. */
 export const FLAG_COLORS = [PAINT.fir, PAINT.cream, PAINT.oxblood];
 const GATE = 2.2; // demi-largeur de l'ouverture
+const GATE_TOP = 4.9; // hauteur des mâts du portique
 const ROWS = 3;
 const ROW = { rise: 0.45, depth: 0.8 };
 
@@ -101,26 +102,28 @@ function rails(b, hw, hd, white) {
   for (const s of [-1, 1]) rail(hd - GATE, hw, (s * (hd + GATE)) / 2, false);
 }
 
-/** Portique d'entrée : deux mâts de bois, une traverse sous son petit toit, l'enseigne suspendue. */
+/** Portique d'entrée : deux mâts de bois, une traverse sous son petit toit, l'enseigne suspendue, assez haut
+ * pour que la caméra voie la cavalière dessous au départ d'une reprise. */
 function gateway(g, b, x, label) {
   const frame = wood(WOOD.dark, { rotate: true });
   const metal = iron();
   const base = wood(WOOD.grey);
+  const top = GATE_TOP;
   for (const s of [-1, 1]) {
     const z = s * (GATE + 0.3);
-    b.add(beam(0.2, 3.7, 0.2, 0.025), frame, [x, 1.85, z]);
+    b.add(beam(0.2, top, 0.2, 0.025), frame, [x, top / 2, z]);
     b.add(beam(0.34, 0.3, 0.34, 0.03), base, [x, 0.12, z]);
-    rod(b, frame, [x, 3.0, z], [x, 3.62, z - s * 0.62], 0.05, 6);
+    rod(b, frame, [x, top - 0.7, z], [x, top - 0.08, z - s * 0.62], 0.05, 6);
   }
-  b.add(beam(0.18, 0.2, GATE * 2 + 1.5, 0.02), frame, [x, 3.72, 0]);
-  b.add(beam(0.62, 0.04, GATE * 2 + 1.8), roofing(0x50575a), [x - 0.02, 3.9, 0], [0, 0, 0.12]);
-  for (const s of [-1, 1]) rod(b, metal, [x, 3.64, s * 1.7], [x, 3.4, s * 1.7], 0.012, 5);
-  b.add(beam(0.07, 0.86, 4.1, 0.015), wood(WOOD.mid), [x, 2.98, 0]);
+  b.add(beam(0.18, 0.2, GATE * 2 + 1.5, 0.02), frame, [x, top + 0.02, 0]);
+  b.add(beam(0.62, 0.04, GATE * 2 + 1.8), roofing(0x50575a), [x - 0.02, top + 0.2, 0], [0, 0, 0.12]);
+  for (const s of [-1, 1]) rod(b, metal, [x, top - 0.06, s * 1.7], [x, top - 0.3, s * 1.7], 0.012, 5);
+  b.add(beam(0.07, 0.86, 4.1, 0.015), wood(WOOD.mid), [x, top - 0.72, 0]);
   // (deux faces dos à dos : l'enseigne se lit à l'endroit des deux côtés)
   const face = new THREE.MeshStandardMaterial({ map: signTexture(label, '#2a4a3b'), roughness: 0.7 });
   for (const s of [-1, 1]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(3.96, 0.72), face);
-    m.position.set(x + s * 0.041, 2.98, 0);
+    m.position.set(x + s * 0.041, top - 0.72, 0);
     m.rotation.y = (s * Math.PI) / 2;
     g.add(m);
   }

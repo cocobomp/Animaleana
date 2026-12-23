@@ -1,6 +1,6 @@
 // Le public des concours et des spectacles, assis dans les tribunes : de vraies silhouettes (épaules, bras posés sur les
 // genoux, jambes pliées, cheveux) aux habits sobres. Trois instances pour tout le monde — le haut, la peau, le sombre
-// (pantalon, chaussures et cheveux) — et environ 300 triangles par personne : on les voit de loin.
+// (pantalon, chaussures et cheveux) — et environ 400 triangles par personne : on les voit de loin.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,7 +22,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 function limb(a, b, r, sides = 5) {
   const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
   const axis = to.clone().sub(from);
-  const g = new THREE.CylinderGeometry(r * 0.85, r, axis.length() + r, sides, 1);
+  const g = new THREE.CylinderGeometry(r * 0.85, r, axis.length() + r, sides, 1, true); // (bouts cachés dans le voisin)
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, axis.normalize()));
   return g.translate(...from.add(to).multiplyScalar(0.5).toArray());
 }
@@ -39,8 +39,8 @@ function seatedPerson() {
   const torso = new THREE.LatheGeometry(TORSO.map(([r, y]) => new THREE.Vector2(r, y)), 8).scale(1, 1, FLAT);
   const top = merge([torso, ...both((s) => limb([s * 0.2, 0.42, 0], [s * 0.21, 0.22, 0.06], 0.05)), ...both((s) => limb([s * 0.21, 0.22, 0.06], [s * 0.1, 0.27, 0.27], 0.042))]);
   const skin = merge([
-    new THREE.SphereGeometry(0.105, 8, 7).scale(0.9, 1.15, 1).translate(0, 0.68, 0.01),
-    new THREE.CylinderGeometry(0.045, 0.05, 0.12, 6).translate(0, 0.55, 0),
+    new THREE.SphereGeometry(0.105, 7, 6).scale(0.9, 1.15, 1).translate(0, 0.68, 0.01),
+    new THREE.CylinderGeometry(0.045, 0.05, 0.12, 6, 1, true).translate(0, 0.55, 0),
     ...both((s) => new THREE.SphereGeometry(0.042, 5, 4).translate(s * 0.08, 0.28, 0.3)),
   ]);
   const dark = merge([

@@ -1925,6 +1925,11 @@ export class Game {
     this.occluderHits[isHips ? 1 : 0] = this.raycaster.intersectObjects(isHips ? this.roofs : this.occluders, false).map((h) => h.object);
     this.raycaster.far = Infinity;
     const hits = new Set(this.occluderHits.flat());
+    // (un toit touché s'efface en entier : ses rives, son faîtage et sa neige restaient en travers de l'image)
+    for (const o of [...hits]) {
+      if (o.userData.noOccluder !== false) continue;
+      for (const part of o.parent.children) if (part.userData.noOccluder === false) hits.add(part);
+    }
     for (const o of hits) {
       if (this.faded.has(o)) continue;
       if (!o.userData.fadeMat) {

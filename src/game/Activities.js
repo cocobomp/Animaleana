@@ -17,8 +17,9 @@ import { SPECIES } from '../sim/species.js';
 import { addStat, earn, spend, isSandbox } from '../sim/profile.js';
 import { mulberry32 } from '../sim/rng.js';
 import {
-  jumpObstacle, flagPair, agilityObstacle, spectators, showStage, trailMarker, sightModel, guideArrow,
+  jumpObstacle, flagPair, agilityObstacle, showStage, trailMarker, sightModel, guideArrow,
 } from './models/course.js';
+import { spectators } from './models/spectators.js';
 import { enclosure, navTarget } from './nav.js';
 import { emojiTexture } from './textures.js';
 import { realLegPose } from './models/horseReal.js'; // poses des membres du cheval réaliste (sauts, tours)

@@ -110,6 +110,7 @@ function getLoader() {
 // pour chaque image de 1024 px). Le visage et les cheveux des ados (le joueur) restent fins : on les voit de près.
 const PHONE_CHARACTER = 512;
 const PHONE_YARD = 768;
+const PHONE_RELIEF_ONLY = new Set(['cat_adult', 'cat_kitten', 'rabbit_up']); // (leur robe reste fine : ils se brossent de près)
 const CHARACTER_MAPS = ['normalMap', 'map'];
 
 /** Réduit une image de texture à size px de côté, si elle est plus grande. */
@@ -124,7 +125,7 @@ async function shrinkTexture(tex, size) {
   img.close?.();
 }
 
-/** Sur téléphone : personnages et objets de la cour avec des images plus petites. */
+/** Sur téléphone : personnages, relief des chats et des lapins, objets de la cour avec des images plus petites. */
 async function lightenModel(key, gltf) {
   const isTeen = key.startsWith('human_ado');
   const jobs = new Map();
@@ -135,7 +136,7 @@ async function lightenModel(key, gltf) {
         continue;
       }
       for (const k of CHARACTER_MAPS) {
-        const isSeenClose = isTeen && k === 'map' && !/body/.test(m.map?.name);
+        const isSeenClose = k === 'map' && (PHONE_RELIEF_ONLY.has(key) || (isTeen && !/body/.test(m.map?.name)));
         if (m[k] && !isSeenClose) jobs.set(m[k], PHONE_CHARACTER);
       }
     }
@@ -165,7 +166,7 @@ export function loadModel(key) {
   const embedded = window.__ANIMADICHELLE_MODELS__?.[file];
   const p = getLoader().loadAsync(embedded ?? BASE + file)
     .then(async (gltf) => {
-      if (gfx.quality === 'low' && (key === 'cour' || key.startsWith('human_'))) {
+      if (gfx.quality === 'low' && (key === 'cour' || key.startsWith('human_') || PHONE_RELIEF_ONLY.has(key))) {
         await lightenModel(key, gltf).catch((err) => console.warn(`Images de ${key} non réduites.`, err?.message ?? err));
       }
       loaded.set(key, prepare(gltf));

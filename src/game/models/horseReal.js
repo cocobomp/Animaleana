@@ -2656,11 +2656,11 @@ function tuckGlobes(d) {
 }
 
 /** Pli sous la commissure des lèvres (repère de la tête, en longueurs de tête) : centre et demi-axes, z et y. */
-const MOUTH_FOLD = { z: 0.71, y: -0.115, rz: 0.1, ry: 0.066, out: 0.03, passes: 4 };
+const MOUTH_FOLD = { z: 0.71, y: -0.115, rz: 0.1, ry: 0.066, out: 0.03 };
 
 /**
  * Commissure des lèvres et ganache devant elle : le modèle source y replie sa peau, normales à l'envers — de petits
- * triangles s'y allumaient au soleil. Peau détendue, normales refaites sur sa surface.
+ * triangles s'y allumaient au soleil. Normales refaites sur sa surface ; la peau ne bouge pas (le licol et le mors y sont posés).
  */
 function smoothMouthCorner(d, coat, headAt) {
   const F = MOUTH_FOLD;
@@ -2668,7 +2668,7 @@ function smoothMouthCorner(d, coat, headAt) {
     if (Math.abs(headAt[i * 4]) < F.out || dominant(coat, i) !== BONE_INDEX.Head) return 0;
     return 1 - smooth(0.6, 1, Math.hypot((headAt[i * 4 + 2] - F.z) / F.rz, (headAt[i * 4 + 1] - F.y) / F.ry));
   };
-  const w = relaxSkin({ pos: d.pos, index: coat.index, weight, passes: F.passes });
+  const w = Float32Array.from({ length: coat.count }, (_, i) => weight(i));
   surfaceNormals({ pos: d.pos, nrm: d.nrm, index: coat.index, w });
   // (le dedans de la lèvre, replié, regarde encore vers l'intérieur : éclairé comme la joue qui le touche)
   const N = V();

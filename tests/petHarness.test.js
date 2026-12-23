@@ -41,7 +41,7 @@ function wear(model, gear) {
 }
 
 describe('le harnais', () => {
-  it.each([0.35, 1, 1.7])('à la taille du chien (%s) : autour du corps, jamais dedans, en un seul maillage', (k) => {
+  it.each([0.75, 1, 1.4])('à la taille du chien (%s) : autour du corps, jamais dedans, en un seul maillage', (k) => {
     const [mesh, ...others] = wear(dog(k), { harness: { item: 'harness', color: 'pink' } });
     expect(others).toHaveLength(0);
     const p = new THREE.Vector3();

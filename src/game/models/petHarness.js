@@ -3,6 +3,7 @@
 // debout tout seul. Un seul maillage peint.
 
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { BLANKET_COLORS } from '../../sim/gear.js';
 import { PaintedSet } from './paintedSet.js';
@@ -16,11 +17,12 @@ const CHEST_ANGLE = 1.74; // (rad depuis le dos : la bande part un peu sous le m
 const WIDTH = { k: 0.045, min: 0.006, max: 0.0125 }; // (demi-largeur des sangles, part de la longueur du tronc ; m)
 const THICK = 0.0032;
 const SLICE = 0.02; // (m) : épaisseur de la coupe mesurée devant le poitrail
-const OVER_COAT = 0.012; // (m) : par-dessus son manteau
+const GAP = 0.009; // (m) : le poil dessous
+const OVER_COAT = 0.01; // (m) : par-dessus son manteau
 
 /** Une sangle plate le long de pts ; side : le sens de sa largeur. */
 function band(pts, halfWidth, thick, side) {
-  const geo = solid(loft(pts.map((p) => ({ p, rx: halfWidth, ry: thick })), { radial: 6, sub: 2, side, capStart: true, capEnd: true }));
+  const geo = solid(loft(pts.map((p) => ({ p, rx: halfWidth, ry: thick })), { radial: 6, sub: 1, side, capStart: true, capEnd: true }));
   geo.deleteAttribute('furUv');
   return geo;
 }
@@ -115,9 +117,11 @@ function fitted(set, model, { color, gap }) {
 export function wearHarness(model, gear, add) {
   if (!model.dogFit.rings?.length || !model.coatMesh) return;
   const set = new PaintedSet();
-  fitted(set, model, { color: BLANKET_COLORS[gear.harness.color] ?? BLANKET_COLORS.red, gap: 0.005 + (gear.blanket ? OVER_COAT : 0) });
+  fitted(set, model, { color: BLANKET_COLORS[gear.harness.color] ?? BLANKET_COLORS.red, gap: GAP + (gear.blanket ? OVER_COAT : 0) });
   const { geometry, material } = set.build({ roughness: 0.75 });
-  add.skin(add(model.root, geometry, material));
+  // (chaque point cherche son os sur la peau : les points confondus une seule fois)
+  add.skin(add(model.root, mergeVertices(geometry), material));
+  geometry.dispose();
 }
 
 const stands = new Map();

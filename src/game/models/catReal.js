@@ -28,6 +28,7 @@ import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
 import { furShellCount } from './furShells.js';
+import { almondOf, almondRim, sculptCatHead } from './catSculpt.js';
 
 /** Clés des deux GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_CAT_KEYS = { adult: 'cat_adult', kitten: 'cat_kitten' };
@@ -67,6 +68,8 @@ const _rs = V();
 // l'avant du globe reste en place) et rayon d'ouverture de la peau autour (en rayons du globe).
 const EYE_SINK = 1.0;
 const EYE_OPEN_R = 2.8;
+/** Passes de l'ajustement d'une sphère au globe (il converge vite). */
+const SPHERE_PASSES = 200;
 
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
 
@@ -304,9 +307,12 @@ export function realCatBase(gltf, kind) {
     }
     if (cnt) c.multiplyScalar(1 / cnt);
     else c.copy(heads[B('head')]).add(V(side * 0.012, 0.01, 0.025));
-    let r = 0;
-    if (e) for (let i = 0; i < e.count; i++) if (Math.sign(e.pos[i * 3] - midX) === side) r += _v.fromArray(e.pos, i * 3).distanceTo(c);
-    return { c, r: cnt ? r / cnt : 0.008 };
+    if (!cnt) return { c, r: 0.008 };
+    // (sphère ajustée : l'œil droit de Claire a plus de sommets devant ; la moyenne avançait son centre de 9 mm et
+    // rétrécissait son rayon d'un quart)
+    const pts = [];
+    for (let i = 0; i < e.count; i++) if (Math.sign(e.pos[i * 3] - midX) === side) pts.push(V().fromArray(e.pos, i * 3));
+    return fitSphere(pts, c);
   });
   const tb0 = tailBones.length ? heads[tailBones[0]] : V(0, topY, hipZ - 0.05);
   const tailTip = (() => {
@@ -648,44 +654,31 @@ function tailShape(base, B, P, H, n, wTail) {
 
 /** Part gardée d'un museau plus long que celui du modèle, déjà long. */
 const LONG_SNOUT = 0.2;
-/** Face du chat, en demi-écarts des yeux : remontée du nez (part de sa hauteur sous les yeux), saillies du coussinet et du menton. */
-const CAT_FACE = { lift: 0.2, pad: 0.085, chin: 0.075 };
+/** Sphère qui passe au plus près des points (moindres carrés) ; from : premier centre. */
+function fitSphere(pts, from) {
+  const c = from.clone();
+  let r = 0;
+  for (let pass = 0; pass < SPHERE_PASSES; pass++) {
+    r = pts.reduce((sum, p) => sum + p.distanceTo(c), 0) / pts.length;
+    const step = V();
+    for (const p of pts) step.addScaledVector(_u.copy(p).sub(c), 1 - r / Math.max(1e-6, p.distanceTo(c)));
+    c.addScaledVector(step, 1 / pts.length);
+  }
+  return { c, r };
+}
 
-/** Sculpte la face (étape 5a de deformCat). */
-function sculptCatFace({ base, get, set, wNose, n, total, eyes, k }) {
-  let tip = 0;
-  let bd = Infinity;
-  for (let i = 0; i < n; i++) {
-    const dd = _u.fromArray(base.prims.coat.pos, i * 3).distanceToSquared(base.land.nose);
-    if (dd < bd) {
-      bd = dd;
-      tip = i;
-    }
+/** Sommet du bout du nez (une fois par modèle). */
+function noseVertex(base) {
+  if (base.noseVertex >= 0) return base.noseVertex;
+  const { pos, count } = base.prims.coat;
+  let best = Infinity;
+  for (let i = 0; i < count; i++) {
+    const d = _u.fromArray(pos, i * 3).distanceToSquared(base.land.nose);
+    if (d >= best) continue;
+    best = d;
+    base.noseVertex = i;
   }
-  const nose = get(tip, V());
-  const u = Math.abs(eyes[0].x - eyes[1].x) / 2;
-  const eyeY = (eyes[0].y + eyes[1].y) / 2;
-  const drop = Math.max(0, eyeY - nose.y);
-  const p = V();
-  for (let j = 0; j < total; j++) {
-    const w = wNose(j) * k;
-    if (!(w > 0)) continue;
-    get(j, p);
-    const x = (p.x - nose.x) / u;
-    const y = (p.y - nose.y) / u;
-    const z = (p.z - nose.z) / u;
-    const front = smooth(-1.5, -0.5, z);
-    if (front <= 0) continue;
-    const s = Math.sign(x);
-    const blob = (cx, cy, cz, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (r * r));
-    const pad = blob(s * 0.4, -0.28, -0.25, 0.3);
-    const chin = blob(0, -0.78, -0.35, 0.3);
-    const lift = smooth(drop / u - 0.15, 0.1, y) * (1 - smooth(0.2, 0.75, -y));
-    p.y += w * front * CAT_FACE.lift * drop * lift - w * CAT_FACE.chin * 0.6 * u * chin;
-    p.x += w * s * CAT_FACE.pad * u * pad;
-    p.z += w * u * (CAT_FACE.pad * 0.7 * pad + CAT_FACE.chin * chin);
-    set(j, p);
-  }
+  return base.noseVertex;
 }
 
 /** Poids d'oreille adoucis d'un sommet à l'autre (au bord interne de la base, 0 et 1 se touchaient : agrandie, une marche). */
@@ -912,9 +905,12 @@ export function deformCat(base, B) {
       }
     }
   }
-  // 5a. Face de chat : le nez remonté vers les yeux (le modèle a un long museau tombant, presque un renard), coussinets
-  //     des moustaches bombés de part et d'autre de la lèvre, menton marqué. Moitié chez le chaton, rien sur une face plate.
-  if (!B.flat) sculptCatFace({ base, get, set, wNose, n, total, eyes: EC, k: B.kitten ? 0.5 : 1 });
+  // 5a. Vraie tête de chat (catSculpt.js) : crâne arrondi, stop, arête du nez, coussinets, menton, pommettes. Un peu moins sur
+  //     une face plate ; le chaton de FainoDS est déjà sculpté, bouche ouverte comprise.
+  if (!B.kitten) sculptCatHead({
+    get, set, wHead, wNose, isEye, eyes: EC, tip: get(noseVertex(base), V()), clear: (j) => (j < n ? nearEye[j] * 0.8 : 0), total,
+    k: 1 - 0.5 * (B.flat ?? 0),
+  });
   // 5b. Yeux plus grands (chaton : les globes de FainoDS faisaient 0,14 de la largeur de la tête, deux fois moins que
   //     l'adulte — un chaton les a plus grands) : chaque globe grandit autour de son centre, reculé dans l'orbite
   //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
@@ -1292,6 +1288,8 @@ function measureCat(base, D, B) {
 const LID_YAW = 0.32;
 export const LID_OPEN = -0.8;
 export const LID_SHUT = 1.0;
+/** Où la paupière lit la robe (rayons du globe) : au-delà du cerne sombre qui borde l'œil. */
+const LID_COAT = 1.4;
 
 /**
  * Paupières : pour chaque œil, un bandeau de peau (une portion de sphère un peu plus grande que le globe) qui descend
@@ -1334,32 +1332,35 @@ function lidGeometry(base, D, B, bone0) {
     const C = D.eyeCenters[s];
     q.setFromAxisAngle(AXIS_Y, side * LID_YAW);
     const start = pos.length / 3;
+    const add = (dir, k, coatK, bone, dark) => {
+      const P = C.clone().addScaledVector(dir, e0.r * B.head * (B.eyeSize ?? 1) * k);
+      const R0 = e0.c.clone().addScaledVector(dir, e0.r * coatK);
+      pos.push(P.x, P.y, P.z);
+      rest.push(R0.x, R0.y, R0.z);
+      nrm.push(dir.x, dir.y, dir.z);
+      let best = -1;
+      let bd = Infinity;
+      for (const i of near[s]) {
+        const d2 = _w.fromArray(coat.pos, i * 3).distanceToSquared(R0);
+        if (d2 < bd) {
+          bd = d2;
+          best = i;
+        }
+      }
+      uvs.push(best >= 0 ? coat.uv[best * 2] : 0.5, best >= 0 ? coat.uv[best * 2 + 1] : 0.5);
+      lows.push(best >= 0 ? lowA[best] : 0);
+      si.push(bone, 0, 0, 0);
+      sw.push(1, 0, 0, 0);
+      rim.push(dark);
+    };
     for (let v = 0; v < PH.length; v++) {
       const ph = PH[v];
-      // (le bord serre le globe ; le reste du bandeau en est un peu décollé, épaisseur de la peau)
-      const k = v === PH.length - 1 ? 1.03 : 1.09;
+      // (tout contre le globe : elle glisse sous la paupière immobile, almondRim)
+      const k = (v === PH.length - 1 ? 1.02 : 1.035) + (B.kitten ? 0.03 : 0);
       for (let u = 0; u <= NU; u++) {
         const ps = -PSI + (2 * PSI * u) / NU;
         const dir = V(Math.sin(ps), Math.cos(ps) * Math.cos(ph), Math.cos(ps) * Math.sin(ph)).applyQuaternion(q);
-        const P = C.clone().addScaledVector(dir, e0.r * B.head * (B.eyeSize ?? 1) * k);
-        const R0 = e0.c.clone().addScaledVector(dir, e0.r * k);
-        pos.push(P.x, P.y, P.z);
-        rest.push(R0.x, R0.y, R0.z);
-        nrm.push(dir.x, dir.y, dir.z);
-        let best = -1;
-        let bd = Infinity;
-        for (const i of near[s]) {
-          const d2 = _w.fromArray(coat.pos, i * 3).distanceToSquared(R0);
-          if (d2 < bd) {
-            bd = d2;
-            best = i;
-          }
-        }
-        uvs.push(best >= 0 ? coat.uv[best * 2] : 0.5, best >= 0 ? coat.uv[best * 2 + 1] : 0.5);
-        lows.push(best >= 0 ? lowA[best] : 0);
-        si.push(bone0 + s, 0, 0, 0);
-        sw.push(1, 0, 0, 0);
-        rim.push(RIM[v]);
+        add(dir, k, LID_COAT, bone0 + s, RIM[v]);
       }
     }
     const row = NU + 1;
@@ -1370,6 +1371,11 @@ function lidGeometry(base, D, B, bone0) {
         idx.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
       }
     }
+    // Paupières immobiles, en amande, portées par la tête.
+    const first = pos.length / 3;
+    const head = base.index.get('head');
+    const tris = B.kitten ? [] : almondRim({ side, yaw: LID_YAW, sharp: almondOf(B), push: (dir, k, coatK, dark) => add(dir, k, coatK, head, dark) });
+    for (const i of tris) idx.push(first + i);
   }
   const n = pos.length / 3;
   const part = new Float32Array(n * 4);
@@ -1389,6 +1395,10 @@ function lidGeometry(base, D, B, bone0) {
   g.userData.shared = true;
   return g;
 }
+
+/** Mèches de poils par oreille (les races à poil court n'ont que des poils peints : catCoat.js, earHair). */
+const EAR_LOCKS = 7;
+const EAR_HAIR_NORMAL = [0, 0.7, 0.714];
 
 /**
  * Pinceaux du lynx au bout des oreilles (maine coon, norvégien) et poils clairs dans l'oreille (poil long) : cartes de
@@ -1442,14 +1452,13 @@ function earTuftGeometry(base, D, B) {
       }
     }
     if (B.furnish > 0.05) {
-      // poils dans l'oreille : cartes claires qui sortent de la conque vers l'avant et le haut
-      for (const k of [-0.5, 0.5]) {
-        const a = bp.clone().addScaledVector(ax, elen * 0.15).add(V(sd * k * elen * 0.12, 0, elen * 0.06));
-        const up = ax.clone().add(V(-sd * 0.15 * k, 0, 0.35)).normalize();
-        // (étroites, au plus la moitié de leur longueur : chez le chaton, aux poils courts, la carte large se lisait en
-        // étiquette)
-        const h = elen * 0.5 * B.furnish;
-        quad(a, up, V(1, 0, 0), Math.min(elen * 0.15, h * 0.5), h, b1, [1, 1, 1]);
+      // poils dans l'oreille : un éventail de mèches claires, du bord interne vers le dehors et le haut
+      for (let k = 0; k < EAR_LOCKS; k++) {
+        const f = k / (EAR_LOCKS - 1);
+        const a = bp.clone().addScaledVector(ax, elen * (0.3 - 0.22 * f)).add(V(sd * elen * (0.34 * f - 0.17), 0, elen * (0.1 + 0.03 * (k % 2))));
+        const up = ax.clone().add(V(sd * (0.55 - 0.75 * f), 0, 0.22)).normalize();
+        const h = elen * (0.42 + 0.1 * Math.sin(f * Math.PI)) * (0.6 + 0.4 * B.furnish);
+        quad(a, up, V(1, 0, 0).addScaledVector(up, -up.x).normalize(), h * 0.36, h, b1, [1, 1, 1]);
       }
     }
   }
@@ -1460,7 +1469,8 @@ function earTuftGeometry(base, D, B) {
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  // (tournées vers l'avant et le ciel : la normale des cartes, vers le sol, les noircissait)
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => EAR_HAIR_NORMAL[k % 3]), 3));
   g.computeBoundingSphere();
   g.userData.shared = true;
   return g;
@@ -1619,7 +1629,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     const tm = new THREE.MeshStandardMaterial({ map: tuftTexture() ?? hairTexture(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
     tm.onBeforeCompile = (sh) => {
       sh.uniforms.cTuft = { value: tc };
-      sh.uniforms.cFurn = { value: new THREE.Color(0xf0ebe2) };
+      sh.uniforms.cFurn = { value: new THREE.Color(0xb8ab9a) };
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 cTuft;\nuniform vec3 cFurn;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(cTuft, cFurn, vColor.r) * (0.7 + 0.3 * diffuseColor.r);');

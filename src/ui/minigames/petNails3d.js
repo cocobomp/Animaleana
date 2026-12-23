@@ -32,8 +32,7 @@ const TOE_HALF = 0.5;
 const TOE_TIP = 0.06;
 const TOE_SINK = 0.12;
 // Le lapin serré contre lui : ce qui est devant sa patte (l'autre patte, le poitrail) n'est pas dessiné (× sa largeur).
-const RABBIT_CLEAR = 1.1;
-const LEG_FOLD = 0.02;
+const RABBIT_CLEAR = 0.6;
 
 /** Une griffe (pointe vers +y, base à l'origine, longueur 1) : un croc courbe vers -z (le dessous du doigt). */
 function clawGeometry(thick = 0.15) {
@@ -196,11 +195,8 @@ export function petNails3dGame(ctx) {
       wrist.quaternion.copy(w0q.slerp(wrist.quaternion, w));
     }
   };
-  // (le bélier, ramassé : son autre patte passe juste devant celle qu'il donne ; on la replie le temps du soin)
-  const folded = md.build?.model === 'lop' ? front.filter((l) => l !== leg).map((l) => l.knee ?? l.paw) : [];
   m.pose = (dt) => {
     clip();
-    for (const e of folded) e.scale.setScalar(LEG_FOLD);
     present(dt);
   };
   // (la patte prend sa place tout de suite)
@@ -492,7 +488,6 @@ export function petNails3dGame(ctx) {
     },
     destroy() {
       m.pose = null;
-      for (const e of folded) e.scale.setScalar(1);
       sc.clearFront = 0;
       sc.closeUp?.(1);
       for (const c of claws) c.g.parent?.remove(c.g);

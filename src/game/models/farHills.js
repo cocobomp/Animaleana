@@ -32,6 +32,8 @@ const TREES = { high: 5200, low: 2800 };
 const TREES_REACH = { high: 180, low: 110 };
 const TREE_SIZE = [8, 14];
 const TREE_TRIES = 14;
+// Bois découpés en secteurs autour de la ferme : ceux qui sont derrière la caméra ne sont pas dessinés.
+const SECTORS = 6;
 // Lisière : des arbres débordent du bois de quelques mètres (m), et son sol ondule d'autant (pas de bord au cordeau).
 const EDGE_SPILL = 11;
 // En montagne, plus d'arbres au-dessus de cette hauteur (m).
@@ -190,7 +192,7 @@ function farTree() {
 function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quality }) {
   const rng = mulberry32(Math.floor(seed * 1000) + 5);
   const { data, width: n } = map.image;
-  const lists = [[], []];
+  const lists = Array.from({ length: SECTORS * 2 }, () => []);
   for (let k = 0; k < TREES[quality]; k++) {
     for (let guard = 0; guard < TREE_TRIES; guard++) {
       const a = rng() * Math.PI * 2;
@@ -206,7 +208,8 @@ function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quali
       const y = heightAt(x, z);
       if (!fields && y > TREE_LINE) continue;
       const size = TREE_SIZE[0] + rng() * (TREE_SIZE[1] - TREE_SIZE[0]);
-      lists[!isHedge && rng() < (fields ? FIR_SHARE : FIR_SHARE_HIGH) ? 1 : 0].push({ x, z, y, s: isHedge ? size * 0.6 : size, r: rng() * 6.283, t: rng() });
+      const isFir = !isHedge && rng() < (fields ? FIR_SHARE : FIR_SHARE_HIGH);
+      lists[Math.floor((a / (Math.PI * 2)) * SECTORS) * 2 + (isFir ? 1 : 0)].push({ x, z, y, s: isHedge ? size * 0.6 : size, r: rng() * 6.283, t: rng() });
       break;
     }
   }
@@ -218,11 +221,16 @@ function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quali
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const c = new THREE.Color();
-  lists.forEach((list, isFir) => {
-    if (!list.length) return;
-    const mat = new THREE.MeshStandardMaterial({ map: farTreeTexture(kinds[isFir]), alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 1 });
+  const mats = kinds.map((kind, isFir) => {
+    const mat = new THREE.MeshStandardMaterial({ map: farTreeTexture(kind), alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 1 });
     dressFarTrees(mat, snowy);
     if (isFir || season !== 'winter') keepCrownAtDistance(mat);
+    return mat;
+  });
+  lists.forEach((list, i) => {
+    if (!list.length) return;
+    const isFir = i % 2;
+    const mat = mats[isFir];
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       const wide = p.s * (0.85 + p.t * 0.4);

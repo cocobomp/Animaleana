@@ -17,6 +17,8 @@ const LEVELS = { near: 4, far: 3, low: 3 };
 // Côtés des tubes par niveau (les brindilles : un prisme à trois faces) et tronçons le long de chaque branche.
 const SIDES = [9, 5, 4, 3, 3];
 const SEGMENTS = [4, 4, 3, 2, 2];
+// Au loin sur téléphone (quelques points d'écran de large) : moitié moins de triangles, même ramure.
+const LIGHT = { sides: [6, 4, 3, 3, 3], segments: [3, 3, 2, 1, 1] };
 // Branches filles par niveau, et rayon le plus fin (m) : en dessous, un rameau scintille de loin.
 const CHILDREN = [4, 3, 4, 5];
 const MIN_RADIUS = 0.02;
@@ -87,7 +89,8 @@ function childDir(parent, angle, az, rise) {
 
 /** Une branche (et ses filles) : start, dir, length, radius, level. */
 function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) {
-  const segs = SEGMENTS[level];
+  const sides = (out.isLight ? LIGHT.sides : SIDES)[level];
+  const segs = (out.isLight ? LIGHT.segments : SEGMENTS)[level];
   const points = [start.clone()];
   const radii = [radius];
   const shade = [age];
@@ -110,9 +113,9 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
     // (deux anneaux de plus, serrés au pied : les racines évasent le tronc)
     const foot = points[0].clone().lerp(points[1], FLARE.height / points[0].distanceTo(points[1]));
     const mid = points[0].clone().lerp(foot, 0.4);
-    tube(out, [points[0], mid, foot, ...points.slice(1)], [radius * (1 + FLARE.wider), radius * (1 + FLARE.wider * 0.32), radius, ...radii.slice(1)], SIDES[level], [age, age, ...shade]);
+    tube(out, [points[0], mid, foot, ...points.slice(1)], [radius * (1 + FLARE.wider), radius * (1 + FLARE.wider * 0.32), radius, ...radii.slice(1)], sides, [age, age, ...shade]);
   } else {
-    tube(out, points, radii, SIDES[level], shade);
+    tube(out, points, radii, sides, shade);
   }
   // (où poussent les feuilles : le bout et le milieu des branches fines ; voir leafyTree.js)
   if (level >= LEAF_LEVEL) out.tips.push(points[segs].clone(), points[Math.ceil(segs / 2)].clone());
@@ -141,12 +144,12 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
   }
 }
 
-/** Géométrie d'une forme (variant 0 à 2) avec maxLevel niveaux, posée sur y = 0, TREE_HEIGHT m de haut. */
-export function bareTreeGeometry(variant, maxLevel) {
-  const key = `${variant}-${maxLevel}`;
+/** Géométrie d'une forme (variant 0 à 2) avec maxLevel niveaux (isLight : LIGHT), posée sur y = 0, TREE_HEIGHT m de haut. */
+export function bareTreeGeometry(variant, maxLevel, isLight = false) {
+  const key = `${variant}-${maxLevel}-${isLight}`;
   if (cache.has(key)) return cache.get(key);
   const rng = mulberry32(SEEDS[variant % SEEDS.length]);
-  const out = { pos: [], nor: [], col: [], idx: [], tips: [] };
+  const out = { pos: [], nor: [], col: [], idx: [], tips: [], isLight };
   branch(out, rng, maxLevel, {
     start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.2, level: 0, age: 0,
   });
@@ -262,7 +265,7 @@ export function bareForest(spots, capped, farFrom = FAR_FROM) {
     const near = mine.filter((p) => Math.hypot(p.x, p.z) < farFrom);
     const far = mine.filter((p) => Math.hypot(p.x, p.z) >= farFrom);
     if (near.length) g.add(treeInstances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
-    if (far.length) g.add(treeInstances(bareTreeGeometry(v, LEVELS.far), mat, far, false));
+    if (far.length) g.add(treeInstances(bareTreeGeometry(v, LEVELS.far, !high), mat, far, false));
   });
   return g;
 }

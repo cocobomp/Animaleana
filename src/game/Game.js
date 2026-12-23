@@ -3075,6 +3075,7 @@ export class Game {
     const seen = new Set();
     for (const e of entities) {
       if (!(e.data.following && e.data.leashed && canLeash(e.data))) continue;
+      if (e.careHold) continue; // (🛍️ il essaie un panier ou un jouet : détaché un moment)
       seen.add(e.data.id);
       let leash = this.leashLines.get(e.data.id);
       if (!leash) this.leashLines.set(e.data.id, leash = new SoftLeash(this.scene));

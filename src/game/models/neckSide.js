@@ -46,16 +46,18 @@ function pickPoints({ geometry }, { back, low }) {
 
 /** Pour cette monture : read() relit le pelage (une fois par image), room(side, q) dit jusqu'où il va en q. */
 export function neckSide(model, zone) {
-  const { coatMesh: coat, body } = model;
-  if (!coat?.isSkinnedMesh) return null;
-  const sides = pickPoints(coat, zone);
+  if (!model.coatMesh?.isSkinnedMesh) return null;
+  let picked = { geometry: null, sides: null };
   return {
     read() {
+      const { coatMesh: coat, body } = model;
+      // (vu de plus loin, le pelage fin laisse la place à un autre, qui a moins de sommets)
+      if (picked.geometry !== coat.geometry) picked = { geometry: coat.geometry, sides: pickPoints(coat, zone) };
       _inv.copy(body.matrixWorld).invert();
-      for (const { ids, at } of Object.values(sides)) ids.forEach((v, i) => coatPoint(coat, v).toArray(at, i * 3));
+      for (const { ids, at } of Object.values(picked.sides)) ids.forEach((v, i) => coatPoint(coat, v).toArray(at, i * 3));
     },
     room(side, q) {
-      const { at } = sides[side];
+      const { at } = picked.sides[side];
       let out = -Infinity;
       for (let i = 0; i < at.length; i += 3) {
         const far = (at[i + 1] - q.y) ** 2 + (at[i + 2] - q.z) ** 2;

@@ -21,6 +21,7 @@ import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
 import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
+import { restClip } from './rabbitRest.js';
 import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 import {
@@ -321,6 +322,7 @@ export function realRabbitBase(gltf, kind) {
 
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = c;
+  clips.idle = restClip(clips);
   const ext = gltf.scene.userData?.rabbit ?? {};
   Object.assign(base, {
     land, paint, earTip, eyes: land.eyes, clips,
@@ -2147,12 +2149,7 @@ class RealRabbitAnim {
         e.quaternion.copy(e.userData.restQ);
         const sw = Math.sin(t * 2.2 + i) * 0.04 + (moving ? Math.sin(t * 11) * 0.06 : 0);
         this.turn(e, AZ, s * sw);
-        // Pesanteur : l'oreille tombante pend vers le sol quand la tête se baisse ou se relève (renifler, manger,
-        // debout) ; sinon elle suivait la tête et pointait devant le nez comme une corne.
-        if (this.earHang) {
-          const d = this.earPitch(i) - this.earHang[i];
-          this.turn(e, AX, clamp(d, -1.6, 1.6) * (moving ? 0.5 : 0.85));
-        }
+        this.hangEar(i, moving ? 0.5 : 0.85);
         continue;
       }
       // pivot de la conque (vers le côté qui écoute), puis vers l'arrière
@@ -2178,6 +2175,15 @@ class RealRabbitAnim {
     // Toilette : pattes avant ramenées devant le museau.
     const wg = this.w.groom ?? 0;
     if (wg > 0.02) this.groomArms(wg);
+  }
+
+  /**
+   * Pesanteur : l'oreille tombante pend vers le sol quand la tête se baisse ou se relève (renifler, manger, debout) ;
+   * sinon elle suivait la tête et pointait devant le nez comme une corne. part : 0 (elle suit la tête) à 1 (à plomb).
+   */
+  hangEar(i, part) {
+    if (!this.earHang) return;
+    this.turn(this.model.ears[i], AX, clamp(this.earPitch(i) - this.earHang[i], -1.6, 1.6) * part);
   }
 
   /**
@@ -2280,6 +2286,8 @@ class RealRabbitAnim {
     const lieW = (this.w.lie ?? 0) + (this.w.sleep ?? 0) + (this.w.lie_down ?? 0) + (this.w.get_up ?? 0) + (this.w.stand ?? 0) + (this.w.rear_up ?? 0) + (this.w.rear_down ?? 0);
     if (sitW > 0.3) this.settleSit();
     else if (sitW < 0.1 && lieW < 0.1) this.settleStand();
+    // (le corps remis d'aplomb a emporté les oreilles du bélier : elles s'écartaient de la joue)
+    if (this.earHang && (this.w.groom ?? 0) < 0.02) for (let i = 0; i < md.ears.length; i++) this.hangEar(i, 1);
     // Tête : jamais sous le sol (races aux pattes courtes qui mangent ou reniflent) — l'encolure la relève.
     if (this.headPts.length && md.neck) {
       for (let pass = 0; pass < 2; pass++) {
@@ -2606,6 +2614,8 @@ export function animateRealRabbit(e, dt, sad) {
   // Jeu du clapier (Activities.updatePlays) : ce que fait le lapin avec le jouet (consommé à chaque image).
   const act = e.petAction ?? null;
   e.petAction = null;
+  // (assis, le bélier a les pattes avant hautes et raides d'un chiot : au repos, il reste ramassé)
+  const upright = md.build.earDrop ? 'crouch' : 'sit';
   let posture = 'crouch';
   if (asleep) posture = 'sleep';
   else if (e.carried) posture = 'held';
@@ -2624,7 +2634,7 @@ export function animateRealRabbit(e, dt, sad) {
       rs.idle = next.pose;
       rs.idleT = next.duration;
     }
-    posture = rs.idle;
+    posture = rs.idle === 'sit' ? upright : rs.idle;
     // binky de joie de temps en temps (lapin heureux, éveillé, qui ne fait rien)
     rs.binkyT -= dt;
     if (rs.binkyT <= 0 && anim.actions.binky && !sad && (d.needs?.happiness ?? d.needs?.affection ?? 70) > 60 && posture === 'crouch') {
@@ -2632,7 +2642,7 @@ export function animateRealRabbit(e, dt, sad) {
       anim.oneShotAge = 0;
       rs.binkyT = 15 + Math.random() * 25;
     }
-  } else posture = rs.still > 4 ? 'sit' : 'crouch';
+  } else posture = rs.still > 4 ? upright : 'crouch';
   // Pose imposée (spectacle, captures, vignettes) : posture ou geste.
   const ov = e.rabbitPoseOverride;
   if (ov) {

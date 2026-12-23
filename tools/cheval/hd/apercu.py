@@ -6,11 +6,11 @@ from mathutils import Matrix, Vector
 VIEWS = [
     ('tete', (0.05, 1.6, 1.25), (1, 0.05, 0.05), 0.9), ('tete-34', (0.03, 1.58, 1.28), (0.75, 0.1, 0.75), 0.95),
     ('face', (0.0, 1.6, 1.3), (0.0, 0.3, 1), 0.9), ('corps', (0.0, 1.0, 0.1), (1, 0.12, 0.2), 3.0),
-    ('poitrail', (0.0, 1.1, 0.4), (0.5, 0.1, 1), 1.5), ('pieds', (0.25, 0.3, 0.17), (1, 0.2, 0.6), 0.85),
+    ('poitrail', (0.0, 1.1, 0.4), (0.5, 0.1, 1), 1.5), ('oreille', (0.14, 1.91, 1.24), (0.3, 0.15, 1), 0.3), ('oreille-cote', (0.14, 1.91, 1.24), (1, 0.15, 0.2), 0.3), ('pieds', (0.25, 0.3, 0.17), (1, 0.2, 0.6), 0.85),
 ]
 
 
-def render(high, base, work, args):
+def render(high, base, work, prefix):
     sc = bpy.context.scene
     clay = bpy.data.materials.new('argile')
     b = clay.node_tree.nodes['Principled BSDF']
@@ -45,5 +45,5 @@ def render(high, base, work, args):
         m.translation = Vector(at) + z * 5
         cam.matrix_world = m
         cam.data.ortho_scale = size
-        sc.render.filepath = str(work / f'apercu-{name}.png')
+        sc.render.filepath = str(work / f'{prefix}-{name}.png')
         bpy.ops.render.render(write_still=True)

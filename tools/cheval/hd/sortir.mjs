@@ -37,7 +37,7 @@ writeFileSync(`${dir}/base.json`, JSON.stringify({
   uv: read(coat, 'TEXCOORD_0'),
   index: Array.from(coat.getIndices().getArray()),
   ear: share((n) => n.startsWith('Ear')),
-  head: share((n) => n === 'Head'),
+  tail: share((n) => n.startsWith('Tail')),
   eyePos: read(eye, 'POSITION').map(place),
   eyeIndex: Array.from(eye.getIndices().getArray()),
 }));

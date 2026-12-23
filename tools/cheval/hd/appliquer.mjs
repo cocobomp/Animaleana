@@ -13,13 +13,15 @@ import sharp from 'sharp';
 const [inp, dir, out] = process.argv.slice(2);
 /** normalScale de la robe (horseCoat.js) : les pentes cuites sont divisées d'autant pour ressortir justes à l'écran. */
 const GAME_SCALE = 0.55;
+/** Part du relief cuit gardée (à 1, les sillons deviennent des traits noirs au soleil rasant). */
+const RELIEF = 0.75;
 /** Pente la plus raide gardée, et part du relief laissée autour de l'œil (le jeu y ouvre les paupières). */
-const MAX_SLOPE = 1.5;
-const EYE_KEEP = 0.4;
+const MAX_SLOPE = 1.35;
+const EYE_KEEP = 0.15;
 /** Occlusion (vert du modelé) : force des creux larges et fins, plancher. */
-const AO = { wide: 0.8, fine: 0.7, floor: 0.3 };
-/** Modelé (rouge) : flou qui efface les traits peints, part gardée de l'ancien, ombre des creux fins. */
-const TONE = { blur: 26, keep: 0.55, grain: 2, cavity: 0.55 };
+const AO = { wide: 0.65, fine: 0.6, floor: 0.3 };
+/** Modelé (rouge) : flou qui efface les traits peints, part gardée de l'ancien, ombre des creux fins, occlusion du fond du naseau. */
+const TONE = { blur: 26, keep: 0.55, grain: 2, cavity: 0.4, hole: [0.4, 0.85] };
 const WEBP = { normal: 82, detail: 82 };
 
 await MeshoptEncoder.ready;
@@ -81,10 +83,17 @@ const baked = (name) => {
   return new Float32Array(b.buffer, b.byteOffset, N * 3);
 };
 
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const wide = baked('occlusion');
+const nose = new Float32Array(N); // (1 autour des naseaux)
+/** 0 au fond du naseau, 1 ailleurs : sombre et sans relief (peu de texels, sommets serrés). */
+const openAt = (i) => 1 - nose[i] * (1 - clamp((wide[i * 3] - TONE.hole[0]) / (TONE.hole[1] - TONE.hole[0]), 0, 1));
+
 // Repère tangent, normale et poids de l'œil portés de chaque triangle à ses texels.
 const nor = made.nor.map(unit);
 const tan = tangents(made.pos, nor, base.uv, base.index);
 const mask = new Uint8Array(N);
+const away = new Float32Array(N).fill(1); // (0 sur les paupières)
 const slopes = new Float32Array(N * 2);
 const objN = baked('normale-objet');
 for (let i = 0; i < base.index.length; i += 3) {
@@ -108,14 +117,16 @@ for (let i = 0; i < base.index.length; i += 3) {
       const o = [0, 1, 2].map((k) => objN[p * 3 + k] * 2 - 1);
       if (Math.hypot(...o) < 0.5) continue;
       const eye = w.reduce((s, c, k) => s + c * made.keep[v[k]], 0);
+      nose[p] = made.nose ? w.reduce((s, c, k) => s + c * made.nose[v[k]], 0) : 0;
       const z = Math.max(0.12, dot(o, n));
       let sx = dot(o, t) / z / GAME_SCALE;
       let sy = dot(o, b) / z / GAME_SCALE;
-      const k = (EYE_KEEP + (1 - EYE_KEEP) * eye) * Math.min(1, MAX_SLOPE / Math.max(1e-6, Math.hypot(sx, sy)));
+      const k = RELIEF * openAt(p) * (EYE_KEEP + (1 - EYE_KEEP) * eye) * Math.min(1, MAX_SLOPE / Math.max(1e-6, Math.hypot(sx, sy)));
       sx *= k;
       sy *= k;
       slopes.set([sx, sy], p * 2);
       mask[p] = 1;
+      away[p] = eye;
     }
   }
 }
@@ -143,22 +154,25 @@ function islandBlur(src, r) {
   return a.map((x, i) => (b[i] > 1e-3 ? x / b[i] : 0));
 }
 
-const wide = baked('occlusion');
 const fine = baked('cavite');
 const L = Float32Array.from({ length: N }, (_, i) => det.data[i * 3] / 255);
 const broad = islandBlur(L, TONE.blur);
 const near = islandBlur(L, TONE.grain);
 const mean = L.reduce((s, x, i) => s + x * mask[i], 0) / mask.reduce((s, x) => s + x, 0);
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// (pentes à peine adoucies : pas d'escalier d'un texel au bord des sillons)
+const slopeX = islandBlur(slopes.filter((_, i) => i % 2 === 0), 1);
+const slopeY = islandBlur(slopes.filter((_, i) => i % 2 === 1), 1);
 const nOut = Buffer.alloc(N * 3);
 const dOut = Buffer.alloc(N * 3);
 for (let i = 0; i < N; i++) {
   if (!mask[i]) continue;
-  const n = unit([slopes[i * 2], slopes[i * 2 + 1], 1]);
+  const n = unit([slopeX[i], slopeY[i], 1]);
   for (let k = 0; k < 3; k++) nOut[i * 3 + k] = Math.round((n[k] + 1) * 127.5);
-  const cav = clamp(fine[i * 3], 0, 1);
-  const tone = (mean * (broad[i] / mean) ** TONE.keep * L[i]) / Math.max(0.02, near[i]) * (1 - TONE.cavity * (1 - cav));
-  const ao = clamp((1 - AO.wide * (1 - clamp(wide[i * 3], 0, 1))) * (1 - AO.fine * (1 - cav)), AO.floor, 1);
+  const cav = 1 - (1 - clamp(fine[i * 3], 0, 1)) * away[i];
+  // (fond d'un trou — naseau, conque de l'oreille : presque noir)
+  const hole = 1 - 0.88 * (1 - openAt(i)) * away[i];
+  const tone = (mean * (broad[i] / mean) ** TONE.keep * L[i]) / Math.max(0.02, near[i]) * (1 - TONE.cavity * (1 - cav)) * hole;
+  const ao = clamp((1 - AO.wide * (1 - clamp(wide[i * 3], 0, 1)) * away[i]) * (1 - AO.fine * (1 - cav)), AO.floor, 1);
   dOut[i * 3] = dOut[i * 3 + 2] = Math.round(clamp(tone, 0, 1) * 255);
   dOut[i * 3 + 1] = Math.round(ao * 255);
 }

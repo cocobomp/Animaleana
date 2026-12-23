@@ -239,6 +239,7 @@ describe('crinière, toupet et queue en cartes de crins', () => {
       const md = horse(breed);
       const g = md.hairMesh.geometry.attributes;
       const coat = md.coatMesh.geometry.attributes.position;
+      const index = md.coatMesh.geometry.index.array;
       const M = massVerts(md)[8];
       // Haut de la masse par tranches de 2 cm le long de l'encolure (z).
       const z0 = Math.min(...M.map((p) => p.z));
@@ -272,7 +273,16 @@ describe('crinière, toupet et queue en cartes de crins', () => {
         if (k > kMax * 0.85) continue;
         const z = z0 + k * 0.02;
         let topC = -Infinity;
-        for (let i = 0; i < coat.count; i++) if (Math.abs(coat.getX(i)) < 0.05 && Math.abs(coat.getZ(i) - z - 0.01) < 0.02) topC = Math.max(topC, coat.getY(i));
+        // (sommets et milieux d'arêtes : une tranche sans sommet sur la crête ne voyait que le côté de l'encolure)
+        for (let e = 0; e < index.length; e++) {
+          const i = index[e];
+          const j = index[e % 3 === 2 ? e - 2 : e + 1];
+          for (const f of [0, 0.25, 0.5, 0.75]) {
+            const x = coat.getX(i) * (1 - f) + coat.getX(j) * f;
+            const zc = coat.getZ(i) * (1 - f) + coat.getZ(j) * f;
+            if (Math.abs(x) < 0.05 && Math.abs(zc - z - 0.01) < 0.02) topC = Math.max(topC, coat.getY(i) * (1 - f) + coat.getY(j) * f);
+          }
+        }
         if (topC > mTop - 0.2) expect(mTop - topC, `${breed} z = ${z.toFixed(2)}`).toBeLessThan(0.13);
       }
       md.dispose();

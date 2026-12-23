@@ -299,7 +299,7 @@ describe('finitions de près (étape 9)', () => {
     md.dispose();
   });
 
-  it('oreilles creusées : le milieu de la face avant est en retrait de ses bords ; face avant repérée pour le shader', () => {
+  it('oreilles creusées : la face avant est concave ; face avant repérée pour le shader', () => {
     expect(EAR_CUP).toBeGreaterThan(0.004);
     const md = horse('selle_francais');
     const g = md.coatMesh.geometry;
@@ -310,9 +310,7 @@ describe('finitions de près (étape 9)', () => {
     let front = 0;
     let back = 0;
     let n = 0;
-    const mid = [];
-    const rim = [];
-    const nf = new THREE.Vector3();
+    const face = new Set(); // (avant, partie libre de l'oreille gauche)
     for (let i = 0; i < P.count; i++) {
       if (part.getX(i) !== 8 || P.getX(i) < 0) continue;
       const z = info.getZ(i);
@@ -323,21 +321,27 @@ describe('finitions de près (étape 9)', () => {
       n++;
       if (z >= 0) front++;
       else back++;
-      // face avant de la partie libre de l'oreille gauche
-      if (z < 0.99) continue;
-      nf.add(new THREE.Vector3().fromBufferAttribute(Nr, i));
-      if (Math.abs(w) < 0.3) mid.push(new THREE.Vector3().fromBufferAttribute(P, i));
-      else if (Math.abs(w) > 0.8) rim.push(new THREE.Vector3().fromBufferAttribute(P, i));
+      if (z >= 0.99) face.add(i);
     }
     expect(front).toBeGreaterThan(n * 0.2);
     expect(back).toBeGreaterThan(n * 0.2);
-    expect(mid.length).toBeGreaterThan(3);
-    expect(rim.length).toBeGreaterThan(3);
-    // (le long de la normale moyenne de la face avant : le milieu est derrière les bords, de quelques mm)
-    nf.normalize();
-    const dm = mid.reduce((s, v) => s + v.dot(nf), 0) / mid.length;
-    const dr = rim.reduce((s, v) => s + v.dot(nf), 0) / rim.length;
-    expect(dr - dm).toBeGreaterThan(0.002);
+    // (dans un creux, un rayon parti de la peau le long de sa normale retombe sur l'autre bord ; jamais sur une bosse)
+    const at = (attr, i) => new THREE.Vector3().fromBufferAttribute(attr, i);
+    const index = g.index.array;
+    const hit = new THREE.Vector3();
+    let facing = 0;
+    for (const i of face) {
+      const ray = new THREE.Ray(at(P, i), at(Nr, i).normalize());
+      ray.origin.addScaledVector(ray.direction, 1e-3);
+      for (let t = 0; t < index.length; t += 3) {
+        const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+        if (part.getX(a) !== 8 || !ray.intersectTriangle(at(P, a), at(P, b), at(P, c), false, hit)) continue;
+        if (hit.distanceTo(ray.origin) > 0.06) continue;
+        facing++;
+        break;
+      }
+    }
+    expect(facing / face.size).toBeGreaterThan(0.06);
     md.dispose();
   });
 

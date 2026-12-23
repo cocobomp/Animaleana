@@ -2579,11 +2579,11 @@ function recomputeNormals(d, coat, set) {
 }
 
 /**
- * Naseau du modèle (une fente, mesurée sur la photo d'origine : x ±0,072, y 0,112, z 0,882 dans le repère de la
+ * Naseau du modèle (mesuré sur le maillage : x ±0,072, y 0,110, z 0,855 dans le repère de la
  * tête du GLB, en longueurs de tête ; r : taille de la virgule peinte) ; nostrilAt le replace sur la tête de la
  * race (profil busqué ou camus, tête de poulain). NOSTRIL.depth : creux du naseau ouvert (m, cheval de taille 1).
  */
-export const NOSTRIL = { x: 0.072, y: 0.112, z: 0.882, r: 0.03, depth: 0.009 };
+export const NOSTRIL = { x: 0.072, y: 0.11, z: 0.855, r: 0.038, depth: 0.009 };
 function nostrilAt(base, D, toHead) {
   const poll = base.rest[BONE_INDEX.Head];
   const L = base.snout.distanceTo(poll);

@@ -150,9 +150,9 @@ export function dressOther(stage, d, dress, place = 'pre', { anywhere = false } 
 }
 
 /** Scène de chaque espèce (celle du cheval par défaut ; chien, chat, lapin : PetStage, leurs repères et leur vie). */
-export const STAGES = { dog: PetStage, cat: PetStage, rabbit: PetStage };
+const STAGES = { dog: PetStage, cat: PetStage, rabbit: PetStage };
 /** Adaptation de la scène aux espèces dont le modèle n'est pas celui du cheval (CareStage, o.fit). */
-export const FITS = { sheep: RUMINANT_FIT, goat: RUMINANT_FIT, cow: RUMINANT_FIT };
+const FITS = { sheep: RUMINANT_FIT, goat: RUMINANT_FIT, cow: RUMINANT_FIT };
 
 /**
  * Ouvre la scène 3D dans la scène du cadre (host), sous la toile 2D (above). Renvoie la scène, ou null (WebGL

@@ -76,12 +76,18 @@ export class Babies {
   tick() {
     const g = this.game;
     for (const a of g.profile.animals) if (a.pregnant) settleWait(a, this.clock);
-    for (const [id, e] of g.entities) e.belly = e.data?.pregnant ? bellyOf(e.data, this.clock) : 0;
+    for (const e of g.entities.values()) this.roundUp(e);
     const ready = this.waiting();
     for (const a of ready) this.toNest(a);
     for (const id of [...this.nests.keys()]) if (!ready.some((a) => a.id === id)) this.leaveNest(id);
     this.call ??= new BabiesCall(g.ui, { go: (a) => this.go(a) });
     this.call.update(this.isFree() ? ready : []);
+  }
+
+  /** Le ventre d'une maman dans la ferme ; couchée dans son nid, il s'étale. */
+  roundUp(e) {
+    e.belly = e.data?.pregnant ? bellyOf(e.data, this.clock) : 0;
+    e.model?.setBelly?.(e.belly, !!e.nest?.there);
   }
 
   /** Ni soin, ni fenêtre, ni activité, ni voyage : on peut l'appeler. */

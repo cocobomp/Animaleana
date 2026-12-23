@@ -24,6 +24,7 @@ import { catBuild } from '../../sim/catLook.js';
 import { SPECIES } from '../../sim/species.js';
 import { pickIdlePose } from '../../sim/catPoses.js';
 import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
+import { giveBelly } from './roundBelly.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
@@ -1819,6 +1820,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     r.set(Math.min(...all.map((x) => x.rx)), Math.min(...all.map((x) => x.ry)), Math.max(...all.map((x) => x.w)), 1);
   };
   model.anim.staticPose('stand');
+  giveBelly(model, uniforms, 'cat');
   return model;
 }
 

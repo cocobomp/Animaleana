@@ -31,6 +31,7 @@ import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GL
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
 import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
 import { nestStep } from './nest.js'; // 🍼 la maman couchée dans son nid
+import { heavyPace } from '../sim/babies.js';
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
 
@@ -1299,6 +1300,7 @@ export class AnimalEntity {
       } else if (!this.turning) this.turnRate = 0;
       this.turning = false; // (turnTo : il se tourne sur place)
       if (d.lame) this.targetSpeed = Math.min(this.targetSpeed, this.sp.walkSpeed * 0.55); // (il boite : il marche doucement)
+      if (this.belly) this.targetSpeed = Math.min(this.targetSpeed, this.sp.walkSpeed * heavyPace(this.belly)); // 🍼 (le ventre rond : elle ne court plus)
       if (this.perch?.phase !== 'on') this.speed += (this.targetSpeed - this.speed) * Math.min(1, dt * 3);
       // (l'animal se relève avant de partir : le modèle demande d'attendre — catReal.js, chat couché ou en boule)
       if (this.holdMove > 0) {

@@ -21,6 +21,7 @@ import { NOISE_F, noiseTexture } from './dogNoise.js';
 import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
 import { EYE_PAINT_F, EYE_WET_F, eyeGlowF, eyeNormalF } from './dogEyes.js';
 import { eyeShineF } from './eyeShine.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
 const MAX_UV = 3;
@@ -306,6 +307,7 @@ export function makeCoatUniforms() {
     cTickC: { value: new THREE.Color() },
     cLight: { value: new THREE.Vector2() }, // franges et dessous de la queue plus clairs, blanc au poitrail seulement
     cLightC: { value: new THREE.Color() },
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     cFat: { value: 0 }, // poussée du ventre et des flancs (m, repère du modèle)
     cBreath: { value: 0 }, // poussée de la cage thoracique (m)
     cWet: { value: 0 }, // poil mouillé (plus sombre, plus brillant)
@@ -1523,6 +1525,7 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${REST_V}`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}`);
+    addBelly(sh);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)

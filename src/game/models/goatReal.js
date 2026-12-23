@@ -26,6 +26,7 @@ import { horseView } from './horseReal.js';
 import { goatBuild, goatUdderFill, udderScale } from '../../sim/goatLook.js';
 import { makeGoatCards } from './goatCards.js';
 import { LONG_SKIRT, SKIN_UNDER_HAIR, makeGoatUniforms, setGoatCoat, goatMaterial, goatEyeCoat } from './goatCoat.js';
+import { giveBelly } from './roundBelly.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
 import { addRuminantEyes } from './ruminantEyes.js';
@@ -704,6 +705,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   };
   model.anim.applyFleece(1e9);
   model.anim.staticPose('stand');
+  giveBelly(model, uniforms, 'goat');
   return model;
 }
 

@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
 
@@ -71,6 +72,7 @@ export function makeRabbitCoatUniforms() {
     cNoseC: { value: new THREE.Color() },
     cHair: { value: new THREE.Vector4(0, 0, 0, 0) }, // velours, peluche, crinière
     cSeed: { value: 0 },
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     cFat: { value: 0 }, // poussée du ventre et des flancs (m)
     cBreath: { value: 0 }, // poussée de la cage thoracique (m)
     cSniff: { value: 0 }, // nez qui frémit (m, vers le haut)
@@ -511,6 +513,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${REST_V}`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}\n${card ? GROUND_CARD_V : GROUND_V}`);
+    addBelly(sh);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', card

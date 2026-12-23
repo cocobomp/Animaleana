@@ -23,6 +23,7 @@ import { buildAnimalModel, disposeModel } from '../models/animalModel.js';
 import { buildGltfAnimal } from '../models/gltfAnimal.js';
 import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
+import { bellyOf } from '../../sim/babies.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { CareLens } from './lens.js'; // la profondeur de champ
@@ -106,6 +107,7 @@ export function buildDouble(a, entity = null, built = null, { game = null } = {}
   model.setFine?.(true); // (cheval : contour arrondi, on le regarde de près)
   // (gros plan : plus de couches de poil — chats, chiens, lapins, moutons, chèvres ; voir furShells.js)
   model.setFurCloseUp?.(true);
+  model.setBelly?.(game?.profile ? bellyOf(a, game.profile.clock) : 0);
   const holder = new THREE.Group();
   holder.add(model.root);
   const scale = entity?.scale ?? (a.look?.scale ?? 1) * growthScale(a);
@@ -217,12 +219,10 @@ export class PickProxy {
     if (!this.parts) this.prepare();
     let o = 0;
     for (const { m, list } of this.parts) {
-      const p = m.geometry.attributes.position;
       m.updateWorldMatrix(true, false);
       for (const v of list) {
-        _v.fromBufferAttribute(p, v);
-        if (m.isSkinnedMesh) m.applyBoneTransform(v, _v);
-        _v.applyMatrix4(m.matrixWorld);
+        // (getVertexPosition : le squelette, et le ventre rond d'une maman — roundBelly.js)
+        m.getVertexPosition(v, _v).applyMatrix4(m.matrixWorld);
         this.pos[o++] = _v.x;
         this.pos[o++] = _v.y;
         this.pos[o++] = _v.z;

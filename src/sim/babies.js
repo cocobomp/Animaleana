@@ -122,12 +122,20 @@ export function waitView(mother, clock) {
 export const realMinutes = (gameMinutes, speed = 'normal') => Math.max(1, Math.ceil(gameMinutes / minutesPerSecond(speed) / 60));
 
 const FIRST_BUMP = 0.12; // (on devine quelque chose dès le début)
+/** Le pas d'une maman : au début de l'attente (un bon pas), et tout à la fin. */
+const PACE = { from: 0.5, early: 1.6, late: 0.62 };
 /** La rondeur du ventre (0 à 1) : on la voit dès le premier quart, toute ronde à la fin. */
 export function bellyOf(a, clock) {
   const w = waitView(a, clock);
   if (!w) return 0;
   const k = w.k * w.k * (3 - 2 * w.k) * 0.45 + w.k * 0.55; // (elle grossit tout du long, un peu plus vite au milieu)
   return FIRST_BUMP + (1 - FIRST_BUMP) * k;
+}
+
+/** Son pas avec ce ventre (part de son pas habituel) : plus de galop ; de plus en plus lent vers la fin. */
+export function heavyPace(belly) {
+  const late = Math.max(0, belly - PACE.from) / (1 - PACE.from);
+  return PACE.early + (PACE.late - PACE.early) * late;
 }
 
 // ---------------------------------------------------------------- la portée

@@ -18,6 +18,7 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
 import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
+import { giveBelly } from './roundBelly.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
 import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { makeDogCards } from './dogCards.js';
@@ -2606,6 +2607,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     releaseShape(S);
   };
   model.anim.staticPose('stand');
+  giveBelly(model, uniforms, 'dog');
   return model;
 }
 

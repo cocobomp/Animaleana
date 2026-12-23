@@ -20,6 +20,7 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { LONG_SKIRT, makeSheepUniforms, puffAt, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
+import { giveBelly } from './roundBelly.js';
 import { makeSheepCards } from './sheepCards.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { hoofCenters } from './ruminantHooves.js';
@@ -935,6 +936,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   };
   model.anim.applyFleece(1e9);
   model.anim.staticPose('stand');
+  giveBelly(model, uniforms, 'sheep');
   return model;
 }
 

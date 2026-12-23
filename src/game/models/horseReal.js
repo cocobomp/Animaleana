@@ -26,6 +26,7 @@ import { HorseIdle } from './horseIdle.js'; // il te regarde, s'ébroue, se grat
 import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol dans les virages
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
+import { giveBelly } from './roundBelly.js';
 import { freeHorseCards, makeHorseCards } from './horseCards.js';
 import { relaxSkin, softenNormals, surfaceNormals } from './horseNormals.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS, HAIR_ROWS } from './horseHair.js';
@@ -4463,6 +4464,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     };
     requestIdleCallback(step, { timeout: 1000 });
   }
+  giveBelly(model, coatMat.userData.horseUniforms, 'horse');
   return model;
 }
 

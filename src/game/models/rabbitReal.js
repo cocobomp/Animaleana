@@ -20,6 +20,7 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { PLAIN, rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { giveBelly } from './roundBelly.js';
 import { freeCardShapes } from './furCards.js';
 import { makeRabbitCards } from './rabbitCards.js';
 import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
@@ -1462,6 +1463,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   };
   model.anim.staticPose('crouch');
   fitBody(model, base, S);
+  giveBelly(model, uniforms, 'rabbit');
   return model;
 }
 

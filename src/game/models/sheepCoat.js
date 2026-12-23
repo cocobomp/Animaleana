@@ -15,6 +15,7 @@ import * as THREE from 'three';
 
 import { isHigh } from '../gfx.js';
 import { HOOF_CLEFT } from './ruminantHooves.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 import { woolTile } from './woolTile.js';
@@ -25,6 +26,7 @@ const SHEEP_LOOK = ruminantLookUniforms('sheep');
 /** Uniformes d'un mouton (partagés par sa matière, son ombre et leurs clones). */
 export function makeSheepUniforms() {
   return {
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     sWool: { value: new THREE.Color(0xeee6d6) },
     sFace: { value: new THREE.Color(0xe8dccb) },
     sLeg: { value: new THREE.Color(0xe2d6c4) },
@@ -378,6 +380,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEGIN_V}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\n${LONG_V}`);
+    addBelly(sh);
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);

@@ -12,6 +12,9 @@ from outils import mesh_of  # noqa: E402
 SIZE = 1024
 CAGE = 0.0035
 FADE = 14
+# yeux et truffe de la tête ajustée (m) : plis du poil des joues et du menton adoucis, relief gardé autour des yeux et de la bouche
+EYE_X, EYE_Y, NOSE_Y = 0.0196, 0.2403, 0.2252
+CHEEK, CHIN = 0.35, 0.3
 bpy.ops.wm.read_factory_settings(use_empty=True)
 z = np.load("cuire.npz")
 F, T, uv, n, hold, RV, rt = [z[k] for k in ("F", "T", "uv", "n", "hold", "RV", "rt")]
@@ -43,6 +46,11 @@ sc.render.threads_mode = "FIXED"
 sc.render.threads = 4
 sc.world = bpy.data.worlds.new("w")
 sc.world.light_settings.distance = 0.018
+
+
+def step(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def bake(kind, s):
@@ -110,6 +118,10 @@ for i, t in enumerate(Th):
     s = np.stack([(o * a).sum(1) / zc, (o * b).sum(1) / zc], 1)
     l = np.linalg.norm(s, axis=1)
     s *= np.minimum(1, 1.3 / np.maximum(l, 1e-6))[:, None]
+    at = w @ F[t]
+    side, up = np.abs(at[:, 0]) / EYE_X, (at[:, 1] - NOSE_Y) / EYE_X
+    cheek = step(1.0, 1.6, side) * (1 - step(0.6, 1.2, up))
+    s *= ((1 - (1 - CHEEK) * cheek) * (1 - (1 - CHIN) * step(-0.62, -0.85, up)))[:, None]
     y, x = y[g], x[g]
     S[y, x] = s[g]
     K[y, x] = (w @ hold[t])[g]

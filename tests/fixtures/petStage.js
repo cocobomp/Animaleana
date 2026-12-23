@@ -13,7 +13,7 @@ export async function loadPets() {
   const G = {
     shiba: await loadRealDogGltf('shiba'), jack: await loadRealDogGltf('jack'),
     adult: await loadRealCatGltf('adult'),
-    up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop'),
+    up: await loadRealRabbitGltf('up'),
   };
   M = {
     G,

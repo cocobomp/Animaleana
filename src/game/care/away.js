@@ -1559,9 +1559,10 @@ export function dressAway(stage, decor, look, amb = null) {
     const extras = (decor.extras?.items ?? []).filter((it) => it.at && !it.path).map((it) => it.at);
     /**
      * Posée en p, à l'échelle k (r0, h0 : son rayon et sa hauteur à l'échelle 1) : { q, rad, h, k }, ou null. behind :
-     * elle peut être derrière lui ou sa gamelle dans l'image (sinon, à côté d'eux, tout entière).
+     * elle peut être derrière lui ou sa gamelle dans l'image (sinon, à côté d'eux, tout entière) ; lift : vue encore
+     * s'il se relève d'autant (part de sa hauteur).
      */
-    const fit = (p, k, r0, h0, behind) => {
+    const fit = (p, k, r0, h0, { behind, lift }) => {
       const rad = r0 * k;
       const h = h0 * k;
       // (autour de lui, dans le décor : ni à cheval sur la clôture, ni trop près de nous — comme les objets du jour —,
@@ -1581,7 +1582,8 @@ export function dressAway(stage, decor, look, amb = null) {
       // (et on la voit : le haut de son milieu n'est caché ni par lui, ni par ce qu'on lui tend, ni par sa caisse)
       const mx = (q.x0 + q.x1) / 2;
       const my = q.y0 + (q.y1 - q.y0) * 0.3;
-      if (covers({ x0: mx - 2, x1: mx + 2, y0: my - 2, y1: my + 2 }, avoid) || !seenAt(st, V(p.x, A.y + h * 0.6, p.z))) return no('cachée');
+      const up = lift && st.project(_lo.copy(p).setY(A.y)).y - st.project(_hi.copy(p).setY(A.y + lift * hgt)).y;
+      if (covers({ x0: mx - 2, x1: mx + 2, y0: my - 2, y1: my + 2 + up }, avoid) || !seenAt(st, V(p.x, A.y + h * 0.6, p.z))) return no('cachée');
       return { q, rad, h, k };
     };
     // (les places : sous des points de l'image, au sol, essayées dans un ordre fixe pour ce lieu ; une grille fine —
@@ -1606,8 +1608,8 @@ export function dressAway(stage, decor, look, amb = null) {
       const k0 = Math.min(1, (0.55 * hgt) / h0, (0.3 * len) / r0);
       let got = null;
       // (d'abord à côté de lui, tout entière ; sinon derrière lui ou sa gamelle, qui la cachent un peu — moins sûr : il
-      // se lève, tourne la tête)
-      for (const behind of [false, true]) {
+      // se lève, tourne la tête : d'abord là où elle se verra encore quand il aura relevé la tête)
+      for (const way of [{ behind: false, lift: 0 }, { behind: true, lift: 0.45 }, { behind: true, lift: 0.3 }, { behind: true, lift: 0 }]) {
         for (const { p } of cands) {
           // (la caméra est tout près : dans l'image, pas plus du cinquième de sa hauteur ni du quart de sa largeur ;
           // plus petite encore s'il le faut pour tenir dans la place libre)
@@ -1615,7 +1617,7 @@ export function dressAway(stage, decor, look, amb = null) {
           if (!q0) continue;
           const kMax = k0 * Math.min(1, (0.2 * H) / (q0.y1 - q0.y0), (0.25 * W) / (q0.x1 - q0.x0));
           for (const s of [1, 0.6]) {
-            got = fit(p, kMax * s, r0, h0, behind);
+            got = fit(p, kMax * s, r0, h0, way);
             if (got) break;
           }
           if (got) {

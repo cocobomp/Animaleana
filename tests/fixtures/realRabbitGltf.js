@@ -7,7 +7,6 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const RABBIT_FILES = {
   up: new URL('../../public/models/rabbit.glb', import.meta.url),
-  lop: new URL('../../public/models/rabbit_lop.glb', import.meta.url),
 };
 
 /** Le JSON d'un GLB (premier bloc). */
@@ -50,7 +49,7 @@ function withoutTextures(buf) {
 
 const cached = {};
 
-/** Le GLB d'un des deux lapins ('up' : Dakota.Hinkle, 'lop' : bélier de FourthGreen), chargé une fois. */
+/** Le GLB du lapin ('up' : Dakota.Hinkle, toutes les races), chargé une fois. */
 export function loadRealRabbitGltf(kind) {
   if (!globalThis.document) {
     // (toile 2D muette : toute méthode existe et ne fait rien ; les dégradés acceptent leurs couleurs)

@@ -19,7 +19,7 @@ import { buildRealDogModel } from './dogReal.js'; // chiens réalistes (shiba et
 import { buildCatModel } from './catModel.js'; // chats : modèle dédié (races, poils, poses) — repli du chat réaliste
 import { buildRealCatModel } from './catReal.js'; // chats réalistes (Claire pour les adultes, FainoDS pour les chatons, GLB)
 import { catLookWithBreed } from '../../sim/catLook.js';
-import { buildRealRabbitModel } from './rabbitReal.js'; // lapins réalistes (Dakota.Hinkle, bélier de FourthGreen, GLB)
+import { buildRealRabbitModel } from './rabbitReal.js'; // lapins réalistes (Dakota.Hinkle, GLB)
 import { rabbitLookWithBreed } from '../../sim/rabbitLook.js';
 import { buildRealSheepModel } from './sheepReal.js'; // mouton réaliste (Rocketbox, GLB)
 import { buildRealGoatModel } from './goatReal.js'; // chèvre réaliste (Rocketbox, GLB)
@@ -432,7 +432,7 @@ export function buildAnimalModel(speciesId, look, breedOfAnimal = null, stage = 
     const st = stage ?? (look.kitten ? 'baby' : look.young ? 'young' : 'adult');
     return buildRealCatModel(catLookWithBreed(look, breedOfAnimal), st) ?? buildCatModel(look);
   }
-  // Lapin réaliste (GLB : bélier de FourthGreen aux oreilles tombantes, lapin de Dakota.Hinkle pour les autres races) ;
+  // Lapin réaliste (GLB de Dakota.Hinkle, toutes les races) ;
   // s'il n'est pas encore chargé (ou dans les tests), le lapin procédural ci-dessous. (Race : look.breed, sinon celle de
   // l'animal — anciennes sauvegardes, jamais « mix » —, sinon devinée par la robe ; stade : look.kit pour le lapereau,
   // look.young pour le jeune, voir AnimalEntity.build ; opts.procedural : le lapin sculpté, planches AVANT/APRÈS.)

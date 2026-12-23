@@ -26,11 +26,9 @@ export const MODELS = {
   // Chats réalistes (catReal.js) : le chat de Claire (claireanne3d, CC-BY 4.0), tête d'après nonlly
   // (CC-BY 4.0), à tous les âges. Clé à part (pas « cat ») ; s'il manque, le chat procédural reste.
   cat_adult: 'cat_adult.glb',
-  // Lapins réalistes (rabbitReal.js) : le lapin gris de Dakota.Hinkle (CC-BY 4.0) pour toutes les races sauf le bélier,
-  // le bélier fauve de FourthGreen (CC-BY 4.0) pour le bélier. Clés à part (pas « rabbit ») ; s'ils manquent, le lapin
-  // procédural reste.
+  // Lapins réalistes (rabbitReal.js) : le lapin gris de Dakota.Hinkle (CC-BY 4.0) pour toutes les races. Clé à part (pas
+  // « rabbit ») ; s'il manque, le lapin procédural reste.
   rabbit_up: 'rabbit.glb',
-  rabbit_lop: 'rabbit_lop.glb',
   // Mouton réaliste (sheepReal.js) : « Sheep_White_01 » de la Microsoft Rocketbox Avatar Library (MIT), pour les 7 races
   // et les agneaux. Clé à part (pas « sheep ») ; s'il manque, le mouton procédural reste.
   sheep_real: 'sheep.glb',

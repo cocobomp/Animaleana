@@ -1,4 +1,4 @@
-// Lapins réalistes (lapin gris de Dakota.Hinkle pour toutes les races sauf le bélier, bélier de FourthGreen ; GLB chargés
+// Lapins réalistes (lapin gris de Dakota.Hinkle pour toutes les races ; GLB chargés
 // dans node sans textures) : fichiers (os jamais étirés, aucune translation d'os sauf la racine, pieds jamais sous le
 // sol), races reconnaissables, robes, lapereaux, pieds posés sans glissement aux allures, postures et passages, poses
 // imposées des activités, équipement, crédits CC-BY. Tout est déterministe (graines fixes, pas de temps fixe, aucun
@@ -26,7 +26,7 @@ vi.setConfig({ testTimeout: 180000 });
 const BREEDS = SPECIES.rabbit.breeds.map((b) => b.id);
 let G;
 beforeAll(async () => {
-  G = { up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop') };
+  G = { up: await loadRealRabbitGltf('up') };
 }, 180000);
 
 const lookOf = (breed, colorIndex = 0) => rabbitLookWithBreed({ ...resolveLook('rabbit', breed, colorIndex), seed: 4242 }, breed);
@@ -66,7 +66,7 @@ function earLength(md) {
 }
 
 describe('fichiers des lapins réalistes', () => {
-  it.each([['up', 29], ['lop', 31]])('%s : os, clips, compression, vitesses naturelles, version allégée', (kind, joints) => {
+  it.each([['up', 29]])('%s : os, clips, compression, vitesses naturelles, version allégée', (kind, joints) => {
     const buf = fs.readFileSync(RABBIT_FILES[kind]);
     expect(buf.length).toBeLessThan(800_000);
     const json = glbJson(buf);
@@ -76,7 +76,7 @@ describe('fichiers des lapins réalistes', () => {
     for (const c of ['idle', 'hop', 'lope', 'run', 'jump', 'sit', 'stand', 'lie', 'sleep', 'groom', 'sniff', 'eat', 'binky', 'hide', 'held',
       'sit_down', 'stand_up', 'rear_up', 'rear_down', 'lie_down', 'get_up']) expect(clips, c).toContain(c);
     // aucune échelle animée, aucune translation ailleurs qu'à la racine (les os ne s'étirent jamais)
-    const root = kind === 'up' ? 'root' : 'pelvis';
+    const root = 'root';
     for (const a of json.animations) {
       for (const ch of a.channels) {
         expect(ch.target.path).not.toBe('scale');
@@ -84,7 +84,7 @@ describe('fichiers des lapins réalistes', () => {
       }
     }
     const ex = json.scenes[json.scene ?? 0].extras?.rabbit;
-    expect(ex.earRest).toBe(kind === 'lop' ? 'lop' : 'up');
+    expect(ex.earRest).toBe('up');
     expect(ex.naturalSpeeds.hop).toBeGreaterThan(0.2);
     expect(ex.naturalSpeeds.lope).toBeGreaterThan(ex.naturalSpeeds.hop);
     expect(ex.naturalSpeeds.run).toBeGreaterThan(ex.naturalSpeeds.lope);
@@ -98,10 +98,10 @@ describe('fichiers des lapins réalistes', () => {
     expect(tris(lod)).toBeLessThan(full.reduce((s, m) => s + tris(m), 0) * 0.45);
   });
 
-  it('les clés des modèles sont rabbit_up et rabbit_lop (jamais « rabbit » : le lapin procédural reste le repli)', () => {
-    expect(REAL_RABBIT_KEYS).toEqual({ up: 'rabbit_up', lop: 'rabbit_lop' });
+  it('la clé du modèle est rabbit_up (jamais « rabbit » : le lapin procédural reste le repli)', () => {
+    expect(REAL_RABBIT_KEYS).toEqual({ up: 'rabbit_up' });
     expect(MODELS.rabbit_up).toBe('rabbit.glb');
-    expect(MODELS.rabbit_lop).toBe('rabbit_lop.glb');
+    expect(MODELS.rabbit_lop).toBeUndefined();
     expect(MODELS.rabbit).toBeUndefined();
   });
 
@@ -113,7 +113,7 @@ describe('fichiers des lapins réalistes', () => {
     expect(md.legs.length).toBe(4);
   });
 
-  it.each(['up', 'lop'])('%s : dans chaque clip, aucun os ne s\'étire (distance à son parent constante à 0,5 mm près)', (kind) => {
+  it.each(['up'])('%s : dans chaque clip, aucun os ne s\'étire (distance à son parent constante à 0,5 mm près)', (kind) => {
     const gltf = G[kind];
     const scene = gltf.scene;
     const bones = [];
@@ -146,9 +146,9 @@ describe('fichiers des lapins réalistes', () => {
 });
 
 describe('races reconnaissables (par les os, le poil et le shader)', () => {
-  it('6 races, chacune son gabarit ; le bélier seul prend le modèle aux oreilles tombantes', () => {
+  it('6 races, chacune son gabarit ; le bélier seul a les oreilles tombantes', () => {
     expect(Object.keys(RABBIT_BUILDS).sort()).toEqual([...BREEDS].sort());
-    for (const b of BREEDS) expect(rabbitBuild(lookOf(b)).model, b).toBe(b === 'belier' ? 'lop' : 'up');
+    for (const b of BREEDS) expect(rabbitBuild(lookOf(b)).earDrop, b).toBe(b === 'belier' ? 1 : 0);
   });
 
   it('gabarits : nain rond à grosse tête et petites oreilles, géant long aux grandes oreilles, angora tout en poils, rex velouté, tête de lion à crinière', () => {
@@ -185,10 +185,10 @@ describe('races reconnaissables (par les os, le poil et le shader)', () => {
     const skull = lop.head.localToWorld(lop.skull.clone());
     const m = lop.coatMesh;
     const si = m.geometry.attributes.skinIndex;
-    const ear3 = lop.bones.indexOf(lop.bone('ear3L'));
+    const ear = lop.bones.indexOf(lop.bone('ear1L'));
     let low = Infinity;
     for (let i = 0; i < si.count; i++) {
-      if (si.getX(i) !== ear3) continue;
+      if (si.getX(i) !== ear) continue;
       m.getVertexPosition(i, _v).applyMatrix4(m.matrixWorld);
       low = Math.min(low, _v.y);
     }
@@ -240,9 +240,9 @@ describe('races reconnaissables (par les os, le poil et le shader)', () => {
     expect(rabbitLookWithBreed(lk, 'mix').breed).toBe('angora'); // (robe de l'angora blanc)
     expect(rabbitBreedGuess({ earType: 'lop' }).id).toBe('belier');
     expect(rabbitLookWithBreed({ coat: 1, secondary: 2 }, 'mix').breed).toBe('rex');
-    // lapereau d'un bélier et d'un rex : le look d'un parent (oreilles tombantes ou non) décide du modèle
-    expect(rabbitBuild({ ...resolveLook('rabbit', 'rex', 0), earType: 'lop' }).model).toBe('lop');
-    expect(rabbitBuild({ ...resolveLook('rabbit', 'belier', 0), earType: 'rabbit' }).model).toBe('up');
+    // lapereau d'un bélier et d'un rex : le look d'un parent (oreilles tombantes ou non) décide des oreilles
+    expect(rabbitBuild({ ...resolveLook('rabbit', 'rex', 0), earType: 'lop' }).earDrop).toBe(1);
+    expect(rabbitBuild({ ...resolveLook('rabbit', 'belier', 0), earType: 'rabbit' }).earDrop).toBe(0);
   });
 });
 
@@ -346,7 +346,7 @@ describe('allures, postures et gestes', () => {
     expect(tired.has('rear')).toBe(false);
   });
 
-  it.each([['rex', 'hop', 0.29], ['rex', 'lope', 0.9], ['rex', 'run', 1.8], ['belier', 'hop', 0.3], ['belier', 'lope', 0.7], ['belier', 'lope', 1.2], ['belier', 'run', 1.6]])(
+  it.each([['rex', 'hop', 0.29], ['rex', 'lope', 0.9], ['rex', 'run', 1.8], ['belier', 'hop', 0.3], ['belier', 'lope', 0.7], ['belier', 'lope', 1.0], ['belier', 'run', 1.6]])(
     '%s, %s à %f m/s : les pieds posés ne glissent pas (sole suivie dans le repère du sol)', (breed, gait, v) => {
       const md = rabbit(breed);
       const a = md.anim;
@@ -487,17 +487,14 @@ describe('équipement et salon', () => {
 });
 
 describe('crédits CC-BY', () => {
-  it('Dakota.Hinkle et FourthGreen crédités (jeu, CREDITS.md, textes de licence) ; CDmir par courtoisie', () => {
+  it('Dakota.Hinkle crédité (jeu, CREDITS.md, textes de licence) ; CDmir par courtoisie', () => {
     const up = MODEL_CREDITS.find((c) => c.id === 'rabbit_up');
-    const lop = MODEL_CREDITS.find((c) => c.id === 'rabbit_lop');
     expect(up.author).toBe('Dakota.Hinkle');
     expect(up.license.name).toBe('CC BY 4.0');
     expect(up.url).toContain('sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67');
-    expect(lop.author).toBe('FourthGreen');
-    expect(lop.url).toContain('rabbit-rigged-e7213589744d436b9d96e2dbb31198a5');
     const credits = fs.readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8');
-    for (const s of ['Dakota.Hinkle', 'FourthGreen', 'rabbit.glb', 'rabbit_lop.glb', 'CDmir']) expect(credits).toContain(s);
-    for (const f of ['dakota-hinkle-rabbit.txt', 'fourthgreen-rabbit-rigged.txt']) {
+    for (const s of ['Dakota.Hinkle', 'rabbit.glb', 'CDmir']) expect(credits).toContain(s);
+    for (const f of ['dakota-hinkle-rabbit.txt']) {
       const txt = fs.readFileSync(new URL(`../public/models/LICENSES/${f}`, import.meta.url), 'utf8');
       expect(txt).toContain('CC BY 4.0');
     }

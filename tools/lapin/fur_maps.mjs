@@ -1,9 +1,8 @@
 // Relief du poil des lapins : node fur_maps.mjs <lapin.glb> <sortie.glb> [--size 1024] [--normal 512] [--quality 84]
 //
-// Les deux modèles d'origine n'ont qu'une texture de couleur (photo de pelage : 1024 px pour le lapin de Dakota, 256 px
-// pour le bélier de FourthGreen) : vus de près dans les soins, ils paraissaient en plâtre, sans le relief des mèches.
-// - Couleur : agrandie à --size (Lanczos), puis le grain fin des poils y est rendu (accentuation douce) — le bélier passe
-//   de 256 à 512 px, sa texture ne bave plus en taches floues de près.
+// Le modèle d'origine n'a qu'une texture de couleur (photo de pelage de 1024 px) : vu de près dans les soins, il
+// paraissait en plâtre, sans le relief des mèches.
+// - Couleur : ramenée à --size (Lanczos), puis le grain fin des poils y est rendu (accentuation douce).
 // - Normales : tirées de la luminance de la photo (le poil clair est en relief, le creux entre les mèches sombre) :
 //   hauteur = luminance un peu lissée moins sa moyenne large (seul le grain des mèches reste, pas les taches de la robe),
 //   pentes de Sobel, normale de tangente (convention glTF, +Y vers le haut de la texture), --normal px.

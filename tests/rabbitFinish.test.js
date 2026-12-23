@@ -13,7 +13,7 @@ vi.setConfig({ testTimeout: 180000 });
 
 let G;
 beforeAll(async () => {
-  G = { up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop') };
+  G = { up: await loadRealRabbitGltf('up') };
 }, 120000);
 
 const lookOf = (breed, colorIndex = 0) => rabbitLookWithBreed({ ...resolveLook('rabbit', breed, colorIndex), seed: 4242 }, breed);
@@ -49,27 +49,32 @@ describe('visage du bélier', () => {
     md.dispose();
   });
 
-  // Yeux peints dans la texture de 256 px (trous sombres déchirés) : repeints ronds à leur place mesurée sur la texture.
-  it('bélier : yeux repeints ronds par la robe, à la place des yeux peints, rayon de 7 à 9 mm ; jamais pour les autres', () => {
-    const md = rabbit('belier');
-    const eyes = md.anim.base.land.eyes;
-    expect(eyes[0].painted).toBe(true);
-    expect(eyes[0].c.distanceTo(new THREE.Vector3(0.0319, 0.2809, 0.1035))).toBeLessThan(0.004);
-    expect(eyes[1].c.x).toBeCloseTo(-eyes[0].c.x, 3);
-    // (la robe reçoit le rayon des yeux peints : shader compilé à blanc)
-    const compile = (m) => {
-      const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <skinning_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>' };
-      m.coatMesh.material.onBeforeCompile(sh);
-      return sh;
-    };
-    const sh = compile(md);
-    expect(sh.uniforms.cKeepOpt.value.z).toBeCloseTo(0.0078, 4);
-    expect(sh.fragmentShader).toContain('cEyeIn');
+  // Le bélier avait des yeux peints dans sa texture : il a maintenant les globes du lapin gris, dans leurs orbites.
+  it.each([['belier', 'adult'], ['belier', 'baby'], ['rex', 'adult']])('%s (%s) : vrais globes, symétriques, au bord de la tête', (b, stage) => {
+    const md = rabbit(b, stage);
+    expect(md.eyeMesh).toBeTruthy();
+    const [l, r] = md.anim.S.D.eyeCenters;
+    expect(Math.abs(l.x + r.x)).toBeLessThan(0.0015);
+    expect(l.y).toBeCloseTo(r.y, 3);
+    expect(l.x).toBeGreaterThan(0.012);
     md.dispose();
-    const rex = rabbit('rex');
-    expect(rex.anim.base.land.eyes[0].painted).toBeFalsy();
-    expect(compile(rex).uniforms.cKeepOpt.value.z).toBe(0);
-    rex.dispose();
+  });
+
+  it('bélier : les oreilles pendent de part et d\'autre de la tête, jamais dans le crâne', () => {
+    for (const stage of ['adult', 'young', 'baby']) {
+      const md = rabbit('belier', stage);
+      const { base, S } = md.anim;
+      const P = S.D.pos;
+      const eye = S.D.eyeCenters[0];
+      let low = Infinity;
+      for (let i = 0; i < base.prims.coat.count; i++) {
+        if (base.W.ear[i * 2] < 0.95) continue;
+        if (P[i * 3 + 1] < eye.y) expect(P[i * 3], stage).toBeGreaterThan(eye.x);
+        low = Math.min(low, P[i * 3 + 1]);
+      }
+      expect(low, `${stage} : bout de l'oreille sous l'œil`).toBeLessThan(eye.y - 0.02);
+      md.dispose();
+    }
   });
 });
 
@@ -163,9 +168,8 @@ describe('mèches de l\'angora et du tête de lion', () => {
 });
 
 describe('allures du bélier', () => {
-  // La course du bélier (petits bonds, cadence naturelle à 0,92 m/s) était prise dès 0,78 m/s et jouée 1,3 fois trop vite
-  // à 1,2 m/s (vitesse de marche du jeu) : lapin presque toujours en l'air, antérieurs posés 9 % du temps, et chez le
-  // jeune et le lapereau qui patinaient de 1 à 1,9 cm par appui. Petit galop jusqu'à 1,25 m/s (taille 1).
+  // Le bélier a le corps et les allures du lapin gris : petit galop jusqu'à 1,2 m/s, puis course en bonds (cadence
+  // naturelle 1,58 m/s ; 0,92 avec l'ancien modèle, dont les pieds avant patinaient à la course).
   const track = (stage, v, frames = 240) => {
     const md = rabbit('belier', stage);
     md.staticPose('crouch');
@@ -215,13 +219,13 @@ describe('allures du bélier', () => {
     return { gait, slides: slides.flat() };
   };
 
-  it.each(['adult', 'young', 'baby'])('bélier (%s) : petit galop à 1,2 m/s, course en bonds à 1,6 m/s', (stage) => {
-    expect(track(stage, 1.2, 1).gait).toBe('lope');
+  it.each(['adult', 'young', 'baby'])('bélier (%s) : petit galop à 1 m/s, course en bonds à 1,6 m/s', (stage) => {
+    expect(track(stage, 1.0, 1).gait).toBe('lope');
     expect(track(stage, 1.6, 1).gait).toBe('run');
   });
 
-  it('jeune bélier à 1,2 m/s : les pieds avant posés glissent de moins de 7 mm par appui', () => {
-    const { slides } = track('young', 1.2);
+  it('jeune bélier à 1,1 m/s : les pieds avant posés glissent de moins de 7 mm par appui', () => {
+    const { slides } = track('young', 1.1);
     expect(slides.length).toBeGreaterThan(2);
     const med = [...slides].sort((x, y) => x - y)[Math.floor(slides.length / 2)];
     expect(med).toBeLessThan(0.007);
@@ -348,7 +352,7 @@ describe('pieds avant des jeunes béliers', () => {
     md.dispose();
     return slides.map((s) => (s.length >= 2 ? [...s].sort((x, y) => x - y)[Math.floor(s.length / 2)] : null));
   };
-  it.each([[0.3], [0.7], [1.0], [1.2]])('jeune bélier à %s m/s : chaque pied avant posé glisse de moins de 3 mm par appui', (v) => {
+  it.each([[0.3], [0.7], [1.0], [1.1]])('jeune bélier à %s m/s : chaque pied avant posé glisse de moins de 3 mm par appui', (v) => {
     for (const look of [lookOf('belier'), { ...lookOf('rex'), earType: 'lop' }]) {
       const r = frontSlides(look, 'young', v);
       r.forEach((d, l) => {

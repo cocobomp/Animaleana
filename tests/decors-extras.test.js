@@ -138,6 +138,8 @@ describe('les objets du jour dans la scène', () => {
       // (l'animal bouge au hasard, et cache parfois une place : le même hasard les deux fois)
       vi.spyOn(Math, 'random').mockReturnValue(0.5);
       const { sc, ctx } = farmStage({ species: 'sheep', set: decorFor('sheep', 'pre', { amb, kinds: ['botte', 'fleurs', 'seau'], seed: 4 }) });
+      // (la respiration part d'un numéro d'objet, différent à chaque scène : la même phase les deux fois)
+      sc.model.anim.t = 0;
       const game = farmBrush(ctx);
       run(ctx, game, sc, 1.5);
       at.push(sc.decor.extras.items.map((i) => i.at?.toArray().map((x) => x.toFixed(1)).join(',') ?? '-').join('|'));

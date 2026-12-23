@@ -73,6 +73,11 @@ const BABY_CHIN = 0.2;
 const BABY_JAW = 0.14;
 /** Sommet du crâne bombé entre les oreilles (demi-écarts des yeux) : plat, il faisait une tête en boîte. */
 const CROWN = { adult: 0.34, kitten: 0.2 };
+/** Épaisseur ajoutée à chaque face des oreilles (deformCat, 6), m. */
+const EAR_THICK = 0.0012;
+/** Menton (deformCat, 5b) : arrondi sous la bouche (passes ; hauteurs sous la truffe, en demi-écarts des yeux). */
+const CHIN_SMOOTH = 16;
+const CHIN_UNDER = [-0.5, -0.85];
 /** Passes de lissage sur la peau (deformCat) : raccord de la tête au cou, oreilles, épaisseur du poil long. */
 const NECK_SMOOTH = 30;
 const EAR_SMOOTH = 5;
@@ -834,6 +839,13 @@ export function deformCat(base, B) {
       set(j, p);
     }
   }
+  // (menton arrondi : élargi avec la tête, il faisait un boudin sous la bouche du persan et du scottish fold)
+  const round = smoothOnMesh(P, 3, { weld: coat.weld, net: coat.net, passes: CHIN_SMOOTH });
+  for (let i = 0; i < n; i++) {
+    const under = (coat.pos[i * 3 + 1] - L.nose.y) / L.eyeX;
+    const a = W.head[i] * smooth(CHIN_UNDER[0], CHIN_UNDER[1], under) * smooth(2.2, 1.4, Math.abs(coat.pos[i * 3]) / L.eyeX);
+    if (a > 0) for (let k = i * 3; k < i * 3 + 3; k++) P[k] += (round[k] - P[k]) * a;
+  }
   // 5c. Yeux plus grands : chaque globe grandit autour de son centre, reculé dans l'orbite
   //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
   //     centre jusqu'au bord du globe agrandi, en fondu jusqu'à EYE_OPEN_R rayons (l'orbite s'ouvre sans plisser la
@@ -942,6 +954,12 @@ export function deformCat(base, B) {
   // (déplacement des oreilles lissé : réduites et arrondies, celles du british et du persan se froissaient à la base)
   if (B.ears !== 'fold') {
     blendShift(coat, P, beforeEars, EAR_SMOOTH, (i) => (W.head[i] > 0 ? 1 - nearEye[i] : 0));
+  }
+  // (pavillon épaissi : ses deux faces se touchaient presque et se faisaient de l'ombre, stries et filet clair au bord)
+  const earN = weldedNormals(P, coat.index, coat.weld, n);
+  for (let k = 0; k < n * 3; k++) {
+    const i = (k / 3) | 0;
+    P[k] += earN[k] * EAR_THICK * Math.min(1, W.ear[i * 2] + W.ear[i * 2 + 1]);
   }
   // 7. Queue : longueur, épaisseur, panache, pompon.
   const tailR = base.tailBones.length ? tailShape(base, B, P, H, n, wTail) : null;

@@ -124,13 +124,24 @@ export function makeCatCoatUniforms() {
   };
 }
 
+/** Roux et dorés d'un vrai pelage : au-delà de cette saturation (HSL), seule une part du surplus est gardée. */
+const WARM_SAT = 0.4;
+const WARM_KEEP = 0.45;
+const WARM_HUE = 0.14;
+const hsl = {};
+function naturalWarm(color) {
+  color.getHSL(hsl, THREE.SRGBColorSpace);
+  if (hsl.h < WARM_HUE && hsl.s > WARM_SAT) color.setHSL(hsl.h, WARM_SAT + (hsl.s - WARM_SAT) * WARM_KEEP, hsl.l, THREE.SRGBColorSpace);
+  return color;
+}
+
 /** Applique une robe (catCoatPlan) aux uniformes. */
 export function setCatCoat(u, P) {
   u.cPat.value = CAT_PATTERN_ID[P.pattern] ?? 0;
   u.cWhiteT.value = CAT_WHITE_ID[P.white] ?? 0;
-  u.cBase.value.setHex(P.base);
-  u.cSec.value.setHex(P.sec);
-  u.cThird.value.setHex(P.third);
+  naturalWarm(u.cBase.value.setHex(P.base));
+  naturalWarm(u.cSec.value.setHex(P.sec));
+  naturalWarm(u.cThird.value.setHex(P.third));
   u.cWhiteC.value.setHex(P.whiteC);
   u.cNoseC.value.setHex(P.nose);
   u.cPoint.value.set(P.points, P.maskScale);
@@ -324,7 +335,7 @@ vec2 catSpots(vec3 p, float r0, float rv) {
     vec3 o = vec3(cmpHash(c), cmpHash(c + 17.31), cmpHash(c + 41.7));
     float r = r0 + rv * cmpHash(c + 7.7);
     float d = length(g + o - f) + (cmpNoise(p * 3.0 + c) - 0.5) * 0.12;
-    float inside = 1.0 - smoothstep(r - 0.04, r + 0.02, d);
+    float inside = 1.0 - smoothstep(r - 0.09, r + 0.04, d);
     float ring = inside * smoothstep(r * 0.42, r * 0.62, d);
     best = max(best, vec2(inside, ring));
   }
@@ -432,16 +443,18 @@ float catFaceStripes(vec3 p, CatR r, float n2) {
   // « M » : quatre traits, deux au-dessus du nez, deux au-dessus des yeux, qui s'écartent et s'affinent vers le crâne ;
   // un trait plus court de chaque côté. Des barres à écart égal d'une oreille à l'autre faisaient un code-barres.
   float a = r.ax / max(0.004, cEye.x) / (0.82 + 0.16 * up) + (n2 - 0.5) * 0.3;
+  // (bords en poils : chaque mèche, couchée vers l'arrière, déborde ou s'arrête)
+  a += (cmpNoise(p * vec3(1100.0, 170.0, 170.0)) - 0.5) * 0.2 + (cmpNoise(p * vec3(420.0, 90.0, 90.0)) - 0.5) * 0.14;
   float w = 0.13 * (1.0 - 0.45 * smoothstep(1.0, 3.0, up)) * (0.7 + 0.6 * n2);
-  float m = max(1.0 - smoothstep(w * 0.5, w * 1.5, abs(a - 0.3)), 1.0 - smoothstep(w * 0.6, w * 1.7, abs(a - 0.95)));
-  m = max(m, 0.7 * (1.0 - smoothstep(w * 0.5, w * 1.5, abs(a - 1.6))) * smoothstep(0.9, 1.4, up));
+  float m = max(1.0 - smoothstep(w * 0.25, w * 1.75, abs(a - 0.3)), 1.0 - smoothstep(w * 0.25, w * 1.9, abs(a - 0.95)));
+  m = max(m, 0.7 * (1.0 - smoothstep(w * 0.1, w * 2.0, abs(a - 1.6))) * smoothstep(0.9, 1.4, up));
   // (pied du « M » : les deux traits se rejoignent au-dessus de l'œil)
   float foot = (1.0 - smoothstep(0.1, 0.24, abs(up - 0.95 - 0.35 * abs(a - 0.62)))) * smoothstep(0.25, 0.4, a) * (1.0 - smoothstep(0.9, 1.05, a));
   float fh = r.face * smoothstep(0.75, 1.0, up) * (1.0 - smoothstep(3.0, 4.2, up));
   float cheek = r.face * (1.0 - smoothstep(cEye.y - 0.05 * headLen, cEye.y + 0.05 * headLen, p.y)) * smoothstep(cEye.x * 0.9, cEye.x * 1.3, r.ax)
     * smoothstep(-0.05, 0.2, r.hz) * (1.0 - smoothstep(0.4, 0.55, r.hz));
   float cl = smoothstep(0.55, 0.9, sin((p.y - cEye.y) / headLen * 19.0 + (p.z - cHead.z) / headLen * 5.0 + n2 * 1.6) * 0.5 + 0.5);
-  return max(fh * max(m, foot * 0.8) * (0.65 + 0.35 * n2), cheek * cl * 0.7);
+  return max(fh * max(m, foot * 0.7) * (0.55 + 0.35 * n2), cheek * cl * 0.7);
 }
 // Couleur de la robe à un endroit du corps (repos).
 vec3 catCoat(vec3 p, vec4 part) {
@@ -483,7 +496,7 @@ vec3 catCoat(vec3 p, vec4 part) {
     stripe *= (1.0 - r.under * 0.8) * (1.0 - r.muzzle) * (1.0 - r.chin);
     // (face : seulement le « M » et les lignes des joues ; les rayures du corps, prises le long du dos, y faisaient une
     // large bande sombre en travers du front et des yeux)
-    stripe = max(stripe * (1.0 - r.face), catFaceStripes(p, r, n2));
+    stripe = max(stripe * (1.0 - r.face) * (1.0 - r.ear), catFaceStripes(p, r, n2));
     stripe = max(stripe, r.trunk * (1.0 - r.legs) * smoothstep(0.88, 0.98, r.h) * (1.0 - smoothstep(0.006, 0.014, r.ax)));
     stripe = max(stripe, r.tail * smoothstep(0.82, 0.95, r.tt));
     c = mix(cBase, cSec, stripe * 0.82);
@@ -501,9 +514,11 @@ vec3 catCoat(vec3 p, vec4 part) {
     vec3 core = mix(cBase, cSec, 0.4);
     c = mix(ground, core, sp.x * (1.0 - small) * (1.0 - r.tail));
     float dark = max(sp.y * (1.0 - small), sp.x * small * (1.0 - r.muzzle) * (1.0 - r.face * smoothstep(0.35, 0.55, r.hz)));
+    // (dos des oreilles uni : des taches y faisaient des éclats au bord)
+    dark *= 1.0 - r.ear;
     dark = mix(dark, max(tring, smoothstep(0.85, 0.97, r.tt)), r.tail);
     dark = max(dark, catFaceStripes(p, r, n2) * 0.8);
-    c = mix(c, cSec, dark * 0.92);
+    c = mix(c, cSec, dark * 0.84);
   } else if (cPat < 4.5) {
     // tiqueté (abyssin) : chaque poil rayé (grain fin), raie du dos, barres légères aux pattes, bout de queue foncé
     float tick = cmpNoise(CMP_ROT * p * 380.0 + sd) * 0.65 + cmpNoise(CMP_ROT * p * 900.0) * 0.35;
@@ -675,7 +690,7 @@ if (cOn > 0.5) {
   kc = mix(kc, cNoseC * (0.55 + 0.9 * min(lum0, 0.45)), noseK * 0.9);
   // intérieur des oreilles : peau rosée et mate, assombrie au fond de la conque, et poils clairs couchés vers le haut
   float earHair = smoothstep(0.42, 0.7, cmpNoise(vCmpPos * vec3(1500.0, 170.0, 700.0))) * (1.0 - cHair.x);
-  vec3 earSkin = mix(vec3(0.5, 0.29, 0.24), coat, 0.25) * (0.45 + 1.1 * min(lum0, 0.6));
+  vec3 earSkin = mix(vec3(0.5, 0.29, 0.24), coat, mix(0.25, 0.75, cHair.x)) * mix(0.45 + 1.1 * min(lum0, 0.6), 0.85, cHair.x);
   kc = mix(kc, mix(earSkin, mix(coat, vec3(0.8, 0.74, 0.66), 0.5), earHair * 0.55), pinkK * (1.0 - noseK));
   diffuseColor.rgb = mix(nc, kc, keep);
   // Face peinte (repère de repos, unité : demi-écart des yeux) : bord des paupières noir et cerne clair des robes à
@@ -832,7 +847,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v21';
+  mat.customProgramCacheKey = () => 'cat-coat-v23';
   return mat;
 }
 

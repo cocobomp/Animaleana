@@ -1,7 +1,6 @@
-// Lapins réalistes : deux modèles d'artistes pour les 6 races (src/sim/rabbitLook.js) — le lapin gris de Dakota.Hinkle
-// (Sketchfab, « Rabbit », CC-BY 4.0) pour toutes les races sauf le bélier, le bélier fauve de FourthGreen (Sketchfab,
-// « Rabbit Rigged », CC-BY 4.0) pour le bélier —, préparés et animés pour le jeu (public/models/rabbit.glb,
-// rabbit_lop.glb ; tools/lapin/).
+// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 6 races
+// (src/sim/rabbitLook.js) et tous les âges, préparé et animé pour le jeu (public/models/rabbit.glb, tools/lapin/). Le
+// bélier a le même corps, ses oreilles pliées et pendantes (rabbitEars.js).
 //
 // Comme les chats (catReal.js) et les chiens (dogReal.js), le GLB n'est qu'une source : à son arrivée on en tire une
 // fois pour toutes la géométrie de repos, le squelette, les clips et les repères du corps. Chaque race a sa géométrie,
@@ -21,14 +20,15 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
 import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
 
-/** Clés des deux GLB (assets.js) : jamais « rabbit » (gltfAnimal.js le prendrait pour un animal GLB générique). */
-export const REAL_RABBIT_KEYS = { up: 'rabbit_up', lop: 'rabbit_lop' };
+/** Clé du GLB (assets.js) : jamais « rabbit » (gltfAnimal.js le prendrait pour un animal GLB générique). */
+export const REAL_RABBIT_KEYS = { up: 'rabbit_up' };
 /** Version réduite au-delà de cette distance à la caméra (m, divisée par la taille du lapin) ; hystérésis 10 %. */
 export const RABBIT_LOD_DIST = { low: 4.5, high: 10 };
 /** Lapin hors du champ : animé une image sur OFFSCREEN_STEP, avec le temps cumulé (comme les autres animaux). */
@@ -42,18 +42,24 @@ const MOVING = ['hop', 'lope', 'run'];
 const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR', 'R', false]];
 const LEG_BONES = { front: ['humerus', 'radius', 'metacarpus', 'toes'], hind: ['femur', 'tibia', 'metatarsus', 'htoes'] };
 
-// Ce qui garde sa couleur d'origine dans la texture (truffe, intérieur des oreilles ; yeux peints du bélier).
-// earIn : côté rose de l'oreille au repos (x vers l'extérieur, y en haut, z devant) — oreilles dressées ouvertes devant
-// et un peu en dehors, oreilles tombantes du bélier tournées vers la tête.
+// Ce qui garde sa couleur d'origine dans la texture (truffe, intérieur des oreilles) ; earIn : côté rose de l'oreille
+// au repos (x vers l'extérieur, y en haut, z devant) — oreilles dressées ouvertes devant et un peu en dehors.
 const MODEL = {
   up: { keep: { pink: true, nose: [0.012, 0.3] }, grain: 0.75, earIn: [0.4, 0, 1] },
-  // (bélier : yeux peints dans la texture de 256 px — trous sombres déchirés au bord, sans reflet —, repeints ronds par
-  // la robe ; centres et rayon mesurés sur la texture, repère du GLB au repos : grappe des texels sombres de la tête)
-  // (runFrom : course en bonds prise seulement au-delà de cette vitesse, m/s, lapin de taille 1 — la course du bélier,
-  // à petits bonds, a sa cadence naturelle à 0,92 m/s : prise dès 0,78, elle était jouée 1,3 fois trop vite à 1,2 m/s, le
-  // lapin presque toujours en l'air, les pattes avant effleurant le sol 9 % du temps et patinant chez les jeunes)
-  lop: { keep: { pink: true, dark: 0.05, nose: [0.012, 0.28] }, grain: 0.6, earIn: [-1, 0, 0.25], eyes: [[0.0319, 0.2809, 0.1035], [-0.0319, 0.2809, 0.1035]], eyeR: 0.0078, runFrom: 1.25 },
 };
+
+// Longueur des doigts, du bout de la patte vers le poignet (m).
+const TOE_LEN = 0.016;
+
+// Passes de lissage du poids de la tête (raccord avec le cou des grosses têtes).
+const HEAD_SOFT = 14;
+
+// Élargissement du bout des oreilles (celles du modèle finissent en pointe).
+const EAR_ROUND = 0.45;
+const EAR_BLUNT = 0.05; // (et raccourci au bout, en part de la longueur)
+
+// Axe de la tête et du cou, sous la ligne des yeux (m).
+const AXIS_DROP = 0.012;
 
 // Course du bout du nez qui frémit (m, vers le haut, au plus fort du reniflement).
 const NOSE_TWITCH = 0.0022;
@@ -69,8 +75,7 @@ const _rs = V();
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
 
 /**
- * Positions de la peau dans une pose d'un clip (repère de l'animal) : la robe est peinte d'après la pose accroupie (le
- * bélier de FourthGreen est lié à demi assis : ses repères ventre, dos, poitrail seraient penchés).
+ * Positions de la peau dans une pose d'un clip (repère de l'animal) : la robe est peinte d'après la pose accroupie.
  */
 function clipPositions(gltf, clipName, R, prim) {
   const clip = gltf.animations.find((c) => c.name === clipName);
@@ -189,26 +194,6 @@ function landmarks(base, pos, eyePos) {
       }
     }
     if (cnt) c.multiplyScalar(1 / cnt);
-    const known = !cnt && (MODEL[base.kind] ?? MODEL.up).eyes;
-    if (known) {
-      // (yeux peints du bélier, place connue au repos : suivis dans la pose par les sommets de la peau voisins)
-      const e0 = V(...known[side === 1 ? 0 : 1]);
-      const rest = coat.pos;
-      let ws = 0;
-      for (let i = 0; i < n; i++) {
-        if (W.head[i] < 0.5) continue;
-        const d = _v.fromArray(rest, i * 3).distanceTo(e0);
-        if (d > 0.015) continue;
-        const w = 1 - d / 0.015;
-        c.x += w * (pos[i * 3] + e0.x - rest[i * 3]);
-        c.y += w * (pos[i * 3 + 1] + e0.y - rest[i * 3 + 1]);
-        c.z += w * (pos[i * 3 + 2] + e0.z - rest[i * 3 + 2]);
-        ws += w;
-      }
-      if (ws > 0) c.multiplyScalar(1 / ws);
-      else c.copy(e0);
-      return { c, r: (MODEL[base.kind] ?? MODEL.up).eyeR ?? 0.008, painted: true };
-    }
     if (!cnt) c.set(midX + side * headMaxX * 0.78, hc.y + 0.25 * (nose.y - hc.y) + 0.012, hc.z + 0.45 * (noseZ - hc.z));
     let r = 0;
     if (cnt) for (let i = 0; i < e.count; i++) if (Math.sign(eyePos[i * 3] - midX) === side) r += _v.fromArray(eyePos, i * 3).distanceTo(c);
@@ -332,6 +317,7 @@ export function realRabbitBase(gltf, kind) {
   });
   coat.weld = weldGroups(coat.pos, n);
   coat.nrmCalc = weldedNormals(coat.pos, coat.index, coat.weld, n);
+  W.skull = softWeights(W.head, coat, HEAD_SOFT);
 
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = c;
@@ -339,7 +325,7 @@ export function realRabbitBase(gltf, kind) {
   Object.assign(base, {
     land, paint, earTip, eyes: land.eyes, clips,
     natural: { ...NATURAL_SPEED, ...(ext.naturalSpeeds ?? {}) },
-    earRest: ext.earRest ?? (kind === 'lop' ? 'lop' : 'up'),
+    earRest: ext.earRest ?? 'up',
     cfg: MODEL[kind] ?? MODEL.up,
   });
   // Attributs communs à toutes les races (robe) : position dans la pose accroupie du modèle d'origine, appartenance,
@@ -361,12 +347,43 @@ export function realRabbitBase(gltf, kind) {
       cmpLow: new THREE.BufferAttribute(new Float32Array(ne), 1),
     };
   }
-  base.landUniforms = makeRabbitLandUniforms(paint);
+  base.landUniforms = makeRabbitLandUniforms(paint, [pawFront(W, crouch, 0, paint.midX), pawFront(W, crouch, 2, paint.midX)]);
   for (const p of Object.values(prims)) {
     for (const m of p.materials ?? [p.material]) for (const k of ['map', 'normalMap', 'aoMap']) if (m?.[k]) m[k].userData.shared = true;
   }
   gltf.userData.rabbitBase = base;
   return base;
+}
+
+/** Avant d'une patte posée (doigts) : écart au milieu du corps, bout (z), demi-largeur. leg : 0 avant, 2 arrière (gauche). */
+function pawFront(W, pos, leg, midX) {
+  const pts = [];
+  for (let i = 0; i < W.paw.length; i++) if (W.leg[i * 4 + leg] > 0.5 && W.paw[i] > 0.5) pts.push([pos[i * 3], pos[i * 3 + 2]]);
+  const z = Math.max(...pts.map((p) => p[1]));
+  const xs = pts.filter((p) => p[1] > z - TOE_LEN).map((p) => p[0]);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  return new THREE.Vector4(Math.abs((x0 + x1) / 2 - midX), z, (x1 - x0) / 2, TOE_LEN);
+}
+
+/** Poids lissés le long de la peau : moyenne de chaque sommet (soudé) et de ses voisins, passes fois. */
+function softWeights(w, coat, passes) {
+  const { index, weld, count } = coat;
+  let cur = Float32Array.from(w);
+  for (let k = 0; k < passes; k++) {
+    const sum = new Float32Array(count);
+    const cnt = new Float32Array(count);
+    for (let t = 0; t < index.length; t += 3) {
+      const tri = [index[t], index[t + 1], index[t + 2]];
+      const m = (cur[tri[0]] + cur[tri[1]] + cur[tri[2]]) / 3;
+      for (const i of tri) {
+        sum[weld[i]] += m;
+        cnt[weld[i]]++;
+      }
+    }
+    cur = cur.map((v, i) => (cnt[weld[i]] ? sum[weld[i]] / cnt[weld[i]] : v));
+  }
+  return cur;
 }
 
 // ------------------------------------------------------------------ géométrie d'une race (par ses os)
@@ -487,11 +504,13 @@ export function deformRabbit(base, B) {
   if (B.head !== 1 || B.headW !== 1) {
     const HJ = H[headI].clone();
     for (let j = 0; j < total; j++) {
-      const wh = wHead(j);
+      // (fondu dans le cou : sinon la mâchoire d'une grosse tête finit en bord de masque)
+      const wh = j < n ? W.skull[j] : wHead(j);
       if (!(wh > 0)) continue;
       get(j, p);
       p.sub(HJ).multiplyScalar(1 + wh * (B.head - 1));
-      p.x *= 1 + wh * (B.headW - 1) * (isEye(j) ? 0.6 : 1);
+      // (crâne et orbites ; les bajoues s'élargissent moins : le nain avait une mâchoire de masque)
+      p.x *= 1 + wh * (B.headW - 1) * (0.55 + 0.45 * smooth(-0.036, -0.008, p.y / B.head));
       p.add(HJ);
       set(j, p);
     }
@@ -537,6 +556,7 @@ export function deformRabbit(base, B) {
     const bp = H[b1].clone();
     const tip = base.earTip[s].clone().sub(base.heads[b1]).multiplyScalar(B.head).add(bp);
     const ax = tip.clone().sub(bp);
+    const earL = ax.length();
     ax.normalize();
     const lat = V(1, 0, 0).addScaledVector(ax, -ax.x).normalize();
     const out = B.earOut ? new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -sd * B.earOut) : null;
@@ -548,14 +568,34 @@ export function deformRabbit(base, B) {
       const al = d.dot(ax);
       const lw = d.dot(lat);
       // (la base reste où elle est : seule la partie au-delà de 15 % de la longueur s'allonge)
-      const along = Math.max(0, al) * (B.earLen - 1);
-      p.addScaledVector(ax, we * along).addScaledVector(lat, we * lw * (B.earW - 1));
+      const along = Math.max(0, al) * (B.earLen - 1) - EAR_BLUNT * earL * B.earLen * smooth(0.82, 1, al / earL);
+      // (bout arrondi : élargi avant la pointe)
+      const round = EAR_ROUND * smooth(0.55, 0.9, al / earL);
+      p.addScaledVector(ax, we * along).addScaledVector(lat, we * lw * (B.earW * (1 + round) - 1));
       if (out) rot(p, _q.identity().slerp(out, we), bp);
       set(j, p);
       if (j < n && out) {
         _w.fromArray(N, j * 3).applyQuaternion(_q.identity().slerp(out, we));
         N.set([_w.x, _w.y, _w.z], j * 3);
       }
+    }
+    if (B.earDrop) {
+      const drop = earDrop({ base: bp, axis: ax, length: earL * B.earLen, side: sd });
+      for (let j = 0; j < n; j++) {
+        const we = wEar(j, s);
+        if (!(we > 0)) continue;
+        drop(get(j, p), smooth(0, 0.6, we));
+        set(j, p);
+      }
+    }
+  }
+  if (B.earDrop && I('ear1L') >= 0) {
+    const crown = lopCrown({ base: H[I('ear1L')], midX: H[headI].x });
+    for (let j = 0; j < n; j++) {
+      const w = Math.min(1, W.skull[j] + wEar(j, 0) + wEar(j, 1));
+      if (!(w > 0)) continue;
+      crown(get(j, p), N[j * 3 + 1], w);
+      set(j, p);
     }
   }
   // 8. Pompon plus gros ou plus petit, autour de la base de la queue.
@@ -617,8 +657,10 @@ export function deformRabbit(base, B) {
       _w.fromArray(nr, i * 3);
       const k = furWeights(base, i, r0);
       const nz = B.fur > 0.004 ? 0.8 + 0.4 * fbm(p.x * 120, p.y * 120, p.z * 120) : 1;
-      let push = B.fur * k.body * nz + B.mane * k.mane * (0.75 + 0.5 * nz) + B.skirt * 0.03 * k.skirt * nz;
+      let push = B.fur * k.body * nz + B.mane * k.mane * (1 - W.head[i] * (0.5 + 0.5 * smooth(-0.35, 0.25, k.fz))) * (0.75 + 0.5 * nz) + B.skirt * 0.03 * k.skirt * nz;
       if (B.fur < 0) push = B.fur * k.body;
+      // (pli de la nuque derrière les oreilles : poussée, sa lèvre faisait un capuchon sombre)
+      else push *= smooth(0, 0.6, outward(base, i, nr));
       furW[i] = push;
       p.addScaledVector(_w, push);
       P.set([p.x, p.y, p.z], i * 3);
@@ -627,10 +669,30 @@ export function deformRabbit(base, B) {
   // Normales : celles du modèle, tournées comme la surface.
   const nDef = weldedNormals(P, coat.index, coat.weld, n);
   for (let i = 0; i < n; i++) {
+    // (oreille pliée : la normale de la surface, l'ancienne a tourné de plus d'un demi-tour)
+    if (B.earDrop && W.ear[i * 2] + W.ear[i * 2 + 1] > 0) {
+      N.set(nDef.subarray(i * 3, i * 3 + 3), i * 3);
+      continue;
+    }
     _w.fromArray(N, i * 3).add(_v.fromArray(nDef, i * 3)).sub(_u.fromArray(coat.nrmCalc, i * 3)).normalize();
     N.set([_w.x, _w.y, _w.z], i * 3);
   }
   return { pos: P, nrm: N, heads: H, eyePos: EP, eyeNrm: EN, eyeCenters: EC, furW, nDef };
+}
+
+/**
+ * La peau de la tête et du cou regarde-t-elle vers l'extérieur ? 1 : oui, en s'éloignant de l'axe du corps ; négatif :
+ * fond d'un pli. 1 partout ailleurs. nr : normales.
+ */
+function outward(base, i, nr) {
+  const { W, land: L } = base;
+  if (W.head[i] + W.neck[i] < 0.05) return 1;
+  const P = base.prims.coat.pos;
+  const dx = P[i * 3] - L.midX;
+  const dy = P[i * 3 + 1] - L.eyeY + AXIS_DROP;
+  if (dy < 0) return 1;
+  const n = Math.hypot(nr[i * 3], nr[i * 3 + 1], nr[i * 3 + 2]);
+  return (nr[i * 3] * dx + nr[i * 3 + 1] * dy) / Math.max(1e-9, n * Math.hypot(dx, dy));
 }
 
 /**
@@ -809,6 +871,8 @@ function cardGeometry(base, D, B, density = 1) {
     const k = furWeights(base, i, r0);
     const ear = W.ear[i * 2] + W.ear[i * 2 + 1];
     if (ear > 0.3) continue;
+    // (ni dans le pli de la nuque, sous la base des oreilles : la peau y est retournée, les mèches y sont noires)
+    if (outward(base, i, N) < -0.1) continue;
     // (jamais près des yeux ni sur la face : museau, front entre les yeux)
     if (k.eye < 0.008) continue;
     const head = k.head > 0.5;
@@ -821,7 +885,7 @@ function cardGeometry(base, D, B, density = 1) {
     const more = 1 + 0.6 * lowZ;
     const sideN = Math.abs(N[i * 3]) / Math.max(1e-6, Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]));
     // joues : sous les yeux et sur les côtés de la tête
-    const cheek = head && k.below > 0.5 && k.fz > -0.6 && sideN > 0.45;
+    const cheek = head && k.below > 0.5 && k.fz > -0.6 && k.fz < 0.3 && sideN > 0.45;
     if (cards > 0.05 && (k.body > 0.3 || cheek) && hash(i * 2.3) < cards * more) {
       // angora : une toison de mèches étroites et serrées autour du corps, couchées vers l'arrière et vers le bas comme
       // un poil long qui retombe, plus courtes sur les joues, la tête et les pattes ; une sur deux doublée d'une autre
@@ -938,7 +1002,7 @@ function cardTexture() {
   ctx.globalCompositeOperation = 'lighten';
   // (cœur de la mèche : quelques brins moyens, puis des brins fins de longueurs inégales qui s'écartent sur les bords et
   // laissent passer le jour entre eux ; serrée et pleine, la mèche se lisait en feuille de papier découpée)
-  for (let i = 0; i < 14; i++) strand(w * (0.34 + 0.32 * r()), w * (0.2 + 0.6 * r()), h * (0.65 + 0.35 * r()), 7 + r() * 4, 185 + r() * 70);
+  for (let i = 0; i < 20; i++) strand(w * (0.34 + 0.32 * r()), w * (0.12 + 0.76 * r()), h * (0.65 + 0.35 * r()), 5 + r() * 2.5, 185 + r() * 70);
   for (let i = 0; i < 70; i++) strand(w * (0.26 + 0.48 * r()), w * (0.03 + 0.94 * r()), h * (0.4 + 0.55 * r()), 3 + r() * 3, 120 + r() * 135, 190 + r() * 65);
   cardTex = new THREE.CanvasTexture(c);
   cardTex.flipY = true;
@@ -1098,8 +1162,8 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   const L0 = base.paint;
   const spheres = keepCfg.nose ? [{ s: new THREE.Vector4(L0.nose.x, L0.nose.y, L0.nose.z - keepCfg.nose[0] * 0.3, keepCfg.nose[0]), l: keepCfg.nose[1] }] : [];
   const coatMat = rabbitCoatMaterial(base.prims.coat.material, uniforms, {
-    role: 'fur', means: base.means, contrast: base.cfg.grain, keep: { ...keepCfg, spheres, eyeR: base.paint.eyes[0].painted ? base.paint.eyes[0].r : 0 },
-    earIn: base.cfg.earIn,
+    role: 'fur', means: base.means, contrast: base.cfg.grain, keep: { ...keepCfg, spheres },
+    earIn: B.earDrop ? LOP_EAR_IN : base.cfg.earIn, earGlow: B.earDrop ? LOP_EAR_GLOW : undefined,
   });
   coatMat.roughness = plan.dark ? 0.66 : 0.88;
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null, margin: 0.02 + Math.max(0, B.fur) + B.cardLen * 0.6 };
@@ -1152,7 +1216,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   ears.forEach((e, i) => {
     e.userData.side = i === 0 ? 1 : -1;
     e.userData.rest = e.rotation.clone();
-    // (os suivants de l'oreille : le bélier en a trois, qui pendent)
+    // (os suivants de l'oreille, si le modèle en a)
     e.userData.chain = [];
     for (let k = 2; bone(`ear${k}${i === 0 ? 'L' : 'R'}`); k++) e.userData.chain.push(bone(`ear${k}${i === 0 ? 'L' : 'R'}`));
   });
@@ -1361,15 +1425,14 @@ function fitBody(model, base, S) {
 /**
  * Allure d'après la vitesse (m/s, ramenée à la taille du lapin), avec hystérésis : sautillement lent, petit galop,
  * course en bonds. prev : allure de l'image précédente ('idle', 'hop', 'lope', 'run') ; nat : vitesses naturelles des
- * allures de ce lapin (le bélier de FourthGreen court à 0,92 m/s, le lapin gris à 1,58) : on passe d'une allure à la
+ * allures de ce lapin : on passe d'une allure à la
  * suivante à mi-chemin (moyenne géométrique) de leurs vitesses naturelles, ± 8 % : chaque clip reste près de sa cadence.
  */
 const GAIT_HYST = 1.08;
-export function pickRabbitGait(prev, u, nat = NATURAL_SPEED, runFrom = 0) {
+export function pickRabbitGait(prev, u, nat = NATURAL_SPEED) {
   if (!(u >= 0.04)) return 'idle';
   const hl = Math.sqrt((nat.hop ?? NATURAL_SPEED.hop) * (nat.lope ?? NATURAL_SPEED.lope));
-  // (runFrom : vitesse sous laquelle la course n'est pas prise, voir MODEL.lop)
-  const lr = Math.max(runFrom, Math.sqrt((nat.lope ?? NATURAL_SPEED.lope) * (nat.run ?? NATURAL_SPEED.run)));
+  const lr = Math.sqrt((nat.lope ?? NATURAL_SPEED.lope) * (nat.run ?? NATURAL_SPEED.run));
   let g = prev === 'idle' || !prev ? 'hop' : prev;
   for (let k = 0; k < 3; k++) {
     if (g === 'hop' && u > hl * GAIT_HYST) g = 'lope';
@@ -1473,7 +1536,6 @@ class RealRabbitAnim {
     }
     const k = 0.35 + 0.65 * B.legs;
     this.natural = Object.fromEntries(MOVING.map((g) => [g, (base.natural[g] ?? NATURAL_SPEED[g]) * k]));
-    this.runFrom = (base.cfg.runFrom ?? 0) * k;
     this.speedScale = 1;
     this.gait = 'idle';
     this.posture = 'crouch';
@@ -1495,14 +1557,14 @@ class RealRabbitAnim {
     this.earAxes = model.ears.map((e) => {
       // axe de l'oreille au repos (de sa base à son bout), dans le repère de son parent : pivoter l'oreille sur elle-même
       const s = e.userData.side > 0 ? 0 : 1;
-      const tip = base.earTip[s].clone().sub(base.heads[base.index.get(e.name)]).normalize();
+      const tip = B.earDrop ? earHangDir(e.userData.side) : base.earTip[s].clone().sub(base.heads[base.index.get(e.name)]).normalize();
       return tip.applyQuaternion(this.pinv.get(e)).normalize();
     });
     // Bout de chaque oreille (sommet le plus loin de sa base, peau de la race) dans le repère de l'os de l'oreille :
     // borne des oreilles couchées (earLow).
     this.earTip = null;
     this.earLen = [];
-    if (model.build.model !== 'lop' && model.ears.length) {
+    if (!model.build.earDrop && model.ears.length) {
       model.root.updateMatrixWorld(true);
       const W = base.W;
       const P = S.D.pos;
@@ -1579,16 +1641,15 @@ class RealRabbitAnim {
     this.measureNatural();
     // Oreilles tombantes (bélier) : leur direction au repos (accroupi), repère du lapin, pour la pesanteur (overlay).
     this.earHang = null;
-    if (model.build.model === 'lop' && model.ears.length && this.actions.idle) {
-      this.clipPose('idle', 0, false);
-      model.root.updateMatrixWorld(true);
-      this.earHang = model.ears.map((_, i) => this.earPitch(i));
-      this.restorePose();
+    if (model.build.earDrop && model.ears.length) {
+      this.earHang = model.ears.map((e) => {
+        const d = earHangDir(e.userData.side);
+        return Math.atan2(d.z, -d.y);
+      });
     }
-    // Pose assise des pattes avant (rotations locales), pour la toilette du lapin gris (voir groomArms ; celle du bélier
-    // garde les pattes près du museau sans voile de peau).
+    // Pose assise des pattes avant (rotations locales), pour la toilette du lapin gris (voir groomArms).
     this.groomArmQ = null;
-    if (this.actions.sit && this.actions.groom && model.build.model !== 'lop') {
+    if (this.actions.sit && this.actions.groom) {
       this.clipPose('sit', 0, false);
       this.groomArmQ = [];
       for (const leg of model.legs) {
@@ -1931,7 +1992,7 @@ class RealRabbitAnim {
     this.restorePose();
     this.t += dt;
     const u = st.moving ? st.v : 0;
-    const g = pickRabbitGait(this.gait, u, this.natural, this.runFrom);
+    const g = pickRabbitGait(this.gait, u, this.natural);
     this.gait = g;
     // Posture voulue (accroupi dès qu'il bouge) ; passages joués une fois, par le plus court chemin.
     const want = st.moving ? 'crouch' : st.posture ?? 'crouch';
@@ -2072,7 +2133,7 @@ class RealRabbitAnim {
     if (st.sad && !moving && !sleeping) this.turn(neck, AX, 0.15);
     // Oreilles : elles pivotent vers ce qu'il écoute, se couchent sur le dos quand il a peur, court ou dort ; celles du
     // bélier se balancent un peu.
-    const lop = md.build.model === 'lop';
+    const lop = !!md.build.earDrop;
     const run = moving && this.gait === 'run';
     this.earBack += (((st.fear ? 1 : 0) + (st.sad ? 0.35 : 0) + (sleeping ? 0.25 : 0) + (run ? 0.3 : 0)) - this.earBack) * (still ? 1 : Math.min(1, dt * 5));
     const ears = md.ears;
@@ -2082,14 +2143,15 @@ class RealRabbitAnim {
       const n1 = Math.sin(t * 1.1 + i * 2.1) + Math.sin(t * 0.43 + i);
       const flick = Math.max(0, Math.sin(t * 1.5 + i * 2.6) - 0.95) * 14;
       if (lop) {
+        // (les clips couchent ou dressent l'oreille du lapin gris : celle du bélier suit la tête, puis la pesanteur)
+        e.quaternion.copy(e.userData.restQ);
         const sw = Math.sin(t * 2.2 + i) * 0.04 + (moving ? Math.sin(t * 11) * 0.06 : 0);
         this.turn(e, AZ, s * sw);
         // Pesanteur : l'oreille tombante pend vers le sol quand la tête se baisse ou se relève (renifler, manger,
         // debout) ; sinon elle suivait la tête et pointait devant le nez comme une corne.
         if (this.earHang) {
           const d = this.earPitch(i) - this.earHang[i];
-          // (pas pendant la toilette : les pattes tirent alors l'oreille pour la laver)
-          this.turn(e, AX, clamp(d, -1.1, 1.1) * (moving ? 0.5 : 0.85) * (1 - Math.min(1, this.w.groom ?? 0)));
+          this.turn(e, AX, clamp(d, -1.6, 1.6) * (moving ? 0.5 : 0.85));
         }
         continue;
       }
@@ -2133,6 +2195,8 @@ class RealRabbitAnim {
     const lick = Math.sin(this.t * 9) * 0.06;
     this.turn(md.neck, AX, (0.4 + lick) * k);
     this.turn(md.head, AX, (0.3 + lick) * k);
+    // (oreilles du bélier : elles restent pendantes quand la tête descend)
+    if (this.earHang) for (const e of md.ears) this.turn(e, AX, -0.7 * k);
     md.root.updateMatrixWorld(true);
   }
 

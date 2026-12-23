@@ -18,7 +18,7 @@ let G;
 beforeAll(async () => {
   G = {
     adult: await loadRealCatGltf('adult'),
-    up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop'),
+    up: await loadRealRabbitGltf('up'),
   };
 }, 120000);
 
@@ -77,7 +77,7 @@ describe('visage des lapins', () => {
     const md = rabbit('nain');
     const sh = compile(md.eyeMesh.material);
     expect(sh.vertexShader).toContain('vCmpPos = cmpRest;');
-    expect(sh.fragmentShader).toContain('float pup = 1.0 - smoothstep(0.42, 0.5, t);');
+    expect(sh.fragmentShader).toContain('float pup = 1.0 - smoothstep(0.4, 0.52, t);');
     expect(sh.fragmentShader).toContain('reflectedLight.directSpecular +=');
     expect(sh.uniforms.cEyeC).toBe(md.uniforms.cEyeC);
     md.dispose();
@@ -101,7 +101,7 @@ describe('visage des lapins', () => {
     expect(rabbitCoatPlan({ coat: 0x0f0d0c }).nose).toBe(0x4a3a38);
   });
 
-  it.each(['up', 'lop'])('%s : le GLB a une carte de normales de poil', (k) => {
+  it.each(['up'])('%s : le GLB a une carte de normales de poil', (k) => {
     const json = glbJson(fs.readFileSync(RABBIT_FILES[k]));
     const coat = json.materials.find((m) => m.name === 'rabbit_coat');
     expect(coat.normalTexture).toBeDefined();

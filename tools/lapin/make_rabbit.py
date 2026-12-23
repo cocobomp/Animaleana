@@ -1,4 +1,4 @@
-# Prépare un lapin du jeu (dakota : rabbit.glb ; fourthgreen : rabbit_lop.glb) : nettoyage, noms d'os communs,
+# Prépare un lapin du jeu (dakota : rabbit.glb) : nettoyage, noms d'os communs,
 # orientation, échelle (nez-croupe 0,35 m), allures et poses générées (rabbit_anim.py + rabbit_clips.py), corps relevé
 # image par image (jamais sous le sol), vérifications sur le maillage déformé (pieds, glissement des appuis, os
 # étirés), export GLB brut (compressé ensuite par pack.mjs, version réduite par lod.mjs).

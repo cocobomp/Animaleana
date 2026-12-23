@@ -1,4 +1,4 @@
-Lapins (toutes les races sauf le bélier) — « Rabbit » par Dakota.Hinkle (Sketchfab, 2022)
+Lapins (toutes les races) — « Rabbit » par Dakota.Hinkle (Sketchfab, 2022)
 Fichier du jeu : rabbit.glb
 
 Source :
@@ -21,5 +21,5 @@ Modifications faites pour La ferme à Madichelle (scripts de tools/lapin/, voir 
     sauf la racine), pieds posés tenus sur place, corps recalé au-dessus du sol sur chaque image ;
   - textures WebP, compression meshopt, version allégée (moins de triangles) pour les lapins lointains ;
   - en jeu : robes recolorées par shader en gardant le grain du pelage, proportions et pelages des races par
-    déformation, poil long et crinière en cartes de poils (src/game/models/rabbitReal.js, rabbitCoat.js).
+    déformation (oreilles du bélier pliées et pendantes), poil long et crinière en cartes de poils (src/game/models/rabbitReal.js, rabbitCoat.js).
 Le modèle d'origine n'est pas cautionné par son auteur pour cet usage ; aucune garantie.

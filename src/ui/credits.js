@@ -138,19 +138,8 @@ export const MODEL_CREDITS = [
     url: 'https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67',
     license: CC_BY,
     changes: {
-      fr: 'Mis à l\'échelle, allures (course et saut d\'après le lapin de CDmir, CC0), positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions et poils des races (angora, crinière du tête de lion), cartes de relief et de poil ajoutées, textures WebP et compression meshopt.',
-      en: 'Rescaled, gaits (run and jump after CDmir\'s rabbit, CC0), postures and gestures added, legs never stretched, coats recoloured by the game, breed proportions and fur (angora, lionhead mane), relief and fur maps added, WebP textures and meshopt compression.',
-    },
-  },
-  {
-    id: 'rabbit_lop', file: 'rabbit_lop.glb',
-    what: { fr: 'Lapins béliers', en: 'Lop rabbits' },
-    title: 'Rabbit Rigged', author: 'FourthGreen',
-    url: 'https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5',
-    license: CC_BY,
-    changes: {
-      fr: 'Mis à l\'échelle, os de bout retirés, allures, positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions du bélier, cartes de relief et de poil ajoutées, texture agrandie à 512 px, textures WebP et compression meshopt.',
-      en: 'Rescaled, end bones removed, gaits, postures and gestures added, legs never stretched, coats recoloured by the game, lop proportions, relief and fur maps added, texture upscaled to 512 px, WebP textures and meshopt compression.',
+      fr: 'Mis à l\'échelle, allures (course et saut d\'après le lapin de CDmir, CC0), positions et gestes ajoutés, pattes jamais étirées, robes recolorées par le jeu, proportions et poils des races (angora, crinière du tête de lion, oreilles tombantes du bélier), cartes de relief et de poil ajoutées, textures WebP et compression meshopt.',
+      en: 'Rescaled, gaits (run and jump after CDmir\'s rabbit, CC0), postures and gestures added, legs never stretched, coats recoloured by the game, breed proportions and fur (angora, lionhead mane, drooping lop ears), relief and fur maps added, WebP textures and meshopt compression.',
     },
   },
   {

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TREAD_GLSL, tread } from './treadGrass.js';
 import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { noise3 } from './shapes.js';
@@ -42,6 +43,15 @@ export function addWind(material, amp, h, key, noFlip = false, opts = {}) {
   float fade = 1.0 - smoothstep(${opts.fade[0].toFixed(1)}, ${opts.fade[1].toFixed(1)}, dcam);
   transformed.xz *= fade;
   transformed.y *= fade;` : '';
+  // (l'herbe, les fleurs : elles s'écartent sous les pas, treadGrass.js)
+  const trod = opts.fade ? `
+  #ifdef USE_INSTANCING
+    vec3 trod = treadPush(wo.xz) * min(1.0, wh);
+    vec3 side = vec3(trod.x, 0.0, trod.y);
+    float grown = max(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), 1e-4);
+    transformed.y *= 1.0 - 0.65 * min(1.0, trod.z);
+    transformed.xz += 1.6 * vec2(dot(instanceMatrix[0].xyz, side), dot(instanceMatrix[2].xyz, side)) / grown;
+  #endif` : '';
   material.onBeforeCompile = (sh) => {
     // Feuilles et brins : même éclairage des deux côtés (les normales sont déjà « vers l'extérieur »).
     // Le chunk n'est pas encore développé ici : on remplace l'include par son texte modifié.
@@ -51,10 +61,11 @@ export function addWind(material, amp, h, key, noFlip = false, opts = {}) {
     }
     sh.uniforms.gTime = gfx.time;
     sh.uniforms.gWind = gfx.wind;
+    if (trod) sh.uniforms.uTread = tread;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 uniform float gTime;
-uniform float gWind;`)
+uniform float gWind;${trod ? TREAD_GLSL : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
   vec3 wo = vec3(0.0);
@@ -65,7 +76,7 @@ uniform float gWind;`)
   float ph = gTime * 1.7 + wo.x * 0.23 + wo.z * 0.19;
   float sway = sin(ph) * 0.65 + sin(ph * 2.7 + wo.z) * 0.25 + sin(ph * 5.3 + position.x * 3.0) * 0.1;
   transformed.x += sway * wh * wh * ${amp.toFixed(3)} * gWind;
-  transformed.z += cos(ph * 0.83 + 1.3) * wh * wh * ${(amp * 0.6).toFixed(3)} * gWind;${fade}
+  transformed.z += cos(ph * 0.83 + 1.3) * wh * wh * ${(amp * 0.6).toFixed(3)} * gWind;${trod}${fade}
 }`);
   };
   material.customProgramCacheKey = () => `wind-${key}-${opts.fade ? 'fade' : ''}`;

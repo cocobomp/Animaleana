@@ -64,6 +64,8 @@ import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adop
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
+import { GroundTracks } from './groundTracks.js';
+import { updateTread } from './models/treadGrass.js';
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
@@ -283,6 +285,7 @@ export class Game {
     this.shelterPets = new ShelterPets(this); // les animaux à adopter, visibles dans les box du refuge
     this.photoMode = new PhotoMode(this);
     this.stableProjects = new StableProjects(this);
+    this.tracks = new GroundTracks(this); // 👣 traces dans la neige et le sable
     this.rideFeel = new RideFeel(this); // 🐎 sabots, poussière, caméra qui respire
     this.rig.feel = (dt, first) => this.rideFeel.camera(dt, first);
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
@@ -994,6 +997,7 @@ export class Game {
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     this.horseBreath.clear();
+    this.tracks.clear();
     for (const h of this.helpers.values()) h.dispose();
     this.helpers.clear();
     this.dogTrainer.onPlaceLoaded(); // éducateur canin : les maîtres en visite repartent
@@ -1709,6 +1713,8 @@ export class Game {
     this.updateLeashes(entities);
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
+    this.tracks.update(wdt, entities);
+    updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
     this.rideFeel.draw(wdt); // 🐎 la poussière des sabots
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients

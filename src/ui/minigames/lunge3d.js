@@ -24,7 +24,7 @@ import { withLogic, bubble, dressOther, travelLook } from './care3d.js';
 import { label, emoji, clamp, rrect } from './draw.js';
 import { roundPenSet, penSize } from '../../game/care/roundPen.js';
 import { ease } from '../../game/care/stage.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife, armIK } from '../../game/models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, armIK } from '../../game/models/avatarModel.js';
 import { rootToTorso } from '../../game/models/avatarRig.js';
 import { disposeModel } from '../../game/models/animalModel.js';
 import { lungeWhip, ribbon, sagPoints } from '../../game/models/vaultingProps.js';
@@ -416,7 +416,7 @@ function penRig(ctx, kind) {
     kid.root.rotation.y = kidHeading;
     // (ses pas : la part de son déplacement qui va vers l'avant)
     const along = sp * Math.max(0.35, Math.cos(wrap(Math.atan2(d.x, d.z) - kidHeading)));
-    kidPhase += dt * along * 2.4;
+    kidPhase += stridePhase(along, dt);
     animateAvatarWalk(kid, kidPhase, sp > 0.05 ? along : 0);
     kidLife.speed = sp;
     updateAvatarLife(kid, dt, kidLife);

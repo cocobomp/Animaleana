@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HELPERS, helperTask } from '../sim/farm.js';
 import { helperLevel, helperSpeed, onBreak } from '../sim/helpers.js';
 import { nameTagTexture } from './textures.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { gestureHeight } from './models/avatarMotion.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
@@ -32,6 +32,7 @@ export class HelperEntity {
       hat: data.type !== 'vet' && seed % 3 === 0,
       body: female ? 'woman' : 'man',
     });
+    this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.root = new THREE.Group();
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root);
@@ -139,7 +140,7 @@ export class HelperEntity {
     this.tag.visible = p.distanceTo(game.player.position) < 14;
 
     // Marche, puis la vie par-dessus (respiration, regard, gestes d'attente ou geste du travail).
-    this.phase += dt * this.speed * 2.2;
+    this.phase += stridePhase(this.speed, dt);
     animateAvatarWalk(this.avatar, this.phase, this.speed);
     const o = this.lifeOpts;
     o.speed = this.speed;

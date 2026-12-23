@@ -17,7 +17,7 @@ import {
   recordVault, vaultHorseEffect, barrelReward,
 } from '../sim/vaulting.js';
 import { NATURAL_SPEED } from './models/horseReal.js';
-import { buildAvatar, animateAvatarWalk, updateAvatarLife } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife } from './models/avatarModel.js';
 import { legReach, footTo, armIK, rootToTorso, RIG } from './models/avatarRig.js';
 import { disposeModel } from './models/animalModel.js';
 import { bakeMeshes } from './models/tackModels.js';
@@ -984,7 +984,7 @@ class VaultingSession extends Session {
     pl.root.rotation.set(0, gr.h, 0);
     pl.heading = gr.h;
     pl.speed = 0;
-    gr.phase += dt * gr.speed * 2.2;
+    gr.phase += stridePhase(gr.speed, dt);
     animateAvatarWalk(this.av, gr.phase, gr.speed);
   }
 
@@ -1101,7 +1101,7 @@ class VaultingSession extends Session {
       target = s;
     }
     c.root.rotation.y = face ?? Math.atan2(target.x - c.root.position.x, target.z - c.root.position.z);
-    this.coachPhase += dt * speed * 2.2;
+    this.coachPhase += stridePhase(speed, dt);
     animateAvatarWalk(c, this.coachPhase, speed);
     this.coachLife.speed = speed;
     updateAvatarLife(c, dt, this.coachLife);

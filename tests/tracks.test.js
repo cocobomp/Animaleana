@@ -1,0 +1,83 @@
+// Traces de pas : où elles se marquent, et jamais plus que prévu, en nombre comme en mémoire.
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { GroundTracks } from '../src/game/groundTracks.js';
+import { gfx } from '../src/game/gfx.js';
+import { kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
+
+const BYTES_MAX = 60_000;
+
+function fakeGame() {
+  const dust = [];
+  return {
+    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), dayLight: 1, player: {}, interiors: {},
+    world: { snowy: true, heightAt: () => 0, dirtAt: () => 0, sunDir: new THREE.Vector3(0.5, 0.5, 0) },
+    rideFeel: { dust: { add: (p) => dust.push(p) } }, dust,
+  };
+}
+
+afterEach(() => { delete globalThis.matchMedia; });
+
+describe('le sol garde les traces', () => {
+  it('neige, sable, terre un peu ; herbe et neige trop mince, non', () => {
+    expect(printOn({ snow: 1, isSand: false, dirt: 0 }).surface).toBe('snow');
+    expect(printOn({ snow: 0, isSand: true, dirt: 0 }).surface).toBe('sand');
+    expect(printOn({ snow: 0, isSand: false, dirt: 1 }).strength).toBeLessThan(0.5);
+    expect(printOn({ snow: 0.1, isSand: false, dirt: 0.2 }).surface).toBeNull();
+    expect(snowDepth(1, 0)).toBe(1);
+    expect(snowDepth(0.2, 0)).toBe(0);
+  });
+
+  it('rien de soulevé au pas ; plus au galop qu’au trot', () => {
+    expect(kickUp('hoof', 'snow', 1.5)).toBe(0);
+    expect(kickUp('hoof', 'snow', 8)).toBeGreaterThan(kickUp('hoof', 'snow', 3));
+    expect(kickUp('paw', 'snow', 8)).toBe(0);
+  });
+});
+
+describe('GroundTracks', () => {
+  for (const quality of ['low', 'high']) {
+    it(`${quality} : un seul objet, un nombre fixe de traces et de mémoire`, () => {
+      const was = gfx.quality;
+      gfx.quality = quality;
+      const game = fakeGame();
+      const t = new GroundTracks(game);
+      gfx.quality = was;
+      const { attributes } = t.mesh.geometry;
+      const sizes = () => Object.values(attributes).reduce((s, a) => s + a.array.byteLength, 0);
+      const before = sizes();
+      for (let i = 0; i < 3000; i++) t.add('hoof', Math.sin(i) * 5, Math.cos(i) * 5, i, 1, 0);
+      expect(t.mesh.geometry.instanceCount).toBe(TRACKS[quality]);
+      expect(sizes()).toBe(before);
+      expect(before + t.material.uniforms.tShape.value.image.data.byteLength).toBeLessThan(BYTES_MAX);
+      expect(game.scene.children).toHaveLength(1);
+      t.clear();
+      expect(t.mesh.geometry.instanceCount).toBe(1);
+      expect(Math.max(...attributes.aGround.array)).toBe(0);
+    });
+  }
+
+  it('rien au loin, rien sur l’herbe nue', () => {
+    const game = fakeGame();
+    const t = new GroundTracks(game);
+    t.add('hoof', 80, 0, 0, 1);
+    game.world.snowy = false;
+    const snow = gfx.snow.value;
+    gfx.snow.value = 0;
+    t.add('hoof', 1, 60, 0, 1);
+    gfx.snow.value = snow;
+    expect(t.used).toBe(0);
+  });
+
+  it('« Moins d’animations » : la trace reste, la neige soulevée non', () => {
+    const game = fakeGame();
+    const t = new GroundTracks(game);
+    t.add('hoof', 1, 1, 0, 1, 7);
+    const flying = game.dust.length;
+    expect(flying).toBeGreaterThan(0);
+    globalThis.matchMedia = () => ({ matches: true });
+    t.add('hoof', 1, 2, 0, 1, 7);
+    expect(game.dust).toHaveLength(flying);
+    expect(t.used).toBe(2);
+  });
+});

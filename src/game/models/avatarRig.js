@@ -595,6 +595,7 @@ export function updateAvatarLife(a, dt, o = NONE) {
     // À cheval, animateAvatarRide replace l'avatar lui-même : plus de décalage d'appui.
     L.lookYaw = 0;
     L.dx = 0;
+    if (a.gait) a.gait.dx = 0;
   }
   act(a, L, dt, riding);
   if (a.hairTail) swing(a, L, dt, speed);
@@ -656,6 +657,7 @@ const _stir = {};
  * st = { gait (0 pas, 1 trot, 2 galop), phase, posting (trot enlevé), seatY, seatZ, bob,
  *        footX, footY, footZ (cheville dans l'étrier, repère de l'avatar assis, voir stirrupFor),
  *        kneeOut (genou vers l'extérieur, rad), reinsY, reinsZ (mains, repère de l'avatar),
+ *        turn (virage, rad/s), lean (inclinaison du cheval, rad),
  *        jump (0-1 : position en suspension au saut d'obstacle) }.
  * Sans footX/footY/footZ, les pieds vont dans les étriers d'un cheval moyen.
  */
@@ -689,8 +691,11 @@ export function animateAvatarRide(a, st) {
     footTo(a, i, _qf.setFromEuler(_foot));
   }
   // Buste : suit l'allure ; la tête reste droite et regarde devant.
-  a.torso.rotation.set(P.lean + P.pitch, 0, P.sway);
-  a.head.rotation.set(-(P.lean + P.pitch) * 0.85, 0, -P.sway * 0.7);
+  // Dans un virage, les épaules s'ouvrent vers l'intérieur et le regard y va déjà (st.turn, rad/s) ; il reste droit malgré
+  // l'inclinaison du cheval (st.lean).
+  const turn = clamp(st.turn ?? 0, -2, 2);
+  a.torso.rotation.set(P.lean + P.pitch, turn * 0.09, P.sway - (st.lean ?? 0) * 0.3);
+  a.head.rotation.set(-(P.lean + P.pitch) * 0.85, turn * 0.17, -P.sway * 0.7 - (st.lean ?? 0) * 0.5);
   if (a.chest) a.chest.scale.set(1, 1, 1);
   // Mains aux rênes : devant, à hauteur du garrot, coudes pliés. Elles suivent l'encolure.
   for (let i = 0; i < 2; i++) {

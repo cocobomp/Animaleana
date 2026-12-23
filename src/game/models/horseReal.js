@@ -22,6 +22,8 @@ import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
+import { HorseIdle } from './horseIdle.js'; // il te regarde, s'ébroue, se gratte
+import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol dans les virages
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS } from './horseHair.js';
@@ -5333,11 +5335,19 @@ class RealHorseAnim {
       target.rest = (1 - graze) * r;
       target.idle = (1 - graze) * (1 - r);
     } else {
-      target[g === 'canter' ? this.lead : g] = 1;
+      // (tout doucement — départ, arrêt, demi-tour — : des pas plus courts plutôt que de grands pas au ralenti)
+      const slow = g === 'walk' ? 0.45 + 0.55 * smooth(0.1, 0.7, u / (this.natural?.walk ?? NATURAL_SPEED.walk)) : 1;
+      target[g === 'canter' ? this.lead : g] = slow;
+      target.idle = 1 - slow;
     }
     const k = 1 - Math.exp(-dt * (still ? 3 : 5));
     let lead = null;
     let leadW = 0;
+    // Part des allures dans la pose : au départ et à l'arrêt, fondues avec la pose debout, elles font des pas plus courts
+    // (la cadence monte d'autant, les sabots reculent toujours à la vitesse du corps).
+    let share = 0;
+    for (let j = 0; j < RIDER_KEYS.length; j++) share += this.w[RIDER_KEYS[j]] ?? 0;
+    share = Math.max(0.4, Math.min(1, share));
     for (let j = 0; j < this.list.length; j++) {
       const name = this.names[j];
       const a = this.list[j];
@@ -5353,7 +5363,7 @@ class RealHorseAnim {
       if (NATURAL_SPEED[name]) {
         // (vitesse naturelle de CE cheval : mesurée sur ses sabots, ses membres n'ont pas la longueur du modèle)
         const nat = this.natural?.[name] ?? NATURAL_SPEED[name] * md.speedScale;
-        a.timeScale = Math.min(1.8, Math.max(0.3, (st.moving ? st.v : nat) / nat));
+        a.timeScale = Math.min(1.8, Math.max(0.2, (st.moving ? st.v : 0) / (nat * share)));
         if (w > leadW) {
           lead = name;
           leadW = w;
@@ -6145,7 +6155,15 @@ export function animateRealHorse(e, dt, sad) {
   e.gait = o.gait;
   e.phase = o.phase;
   e.headDown = Math.max(e.grazeAmt, e.feedAmt);
-  groundTilt(e, dt);
+  groundTilt(e, dt, moving ? leanInTurn(e.speed, turn) : 0);
+  const free = !moving && !e.ridden && !e.scripted && !e.sleeping && !e.posing && !e.herdCtrl && e.state !== 'eat' && e.state !== 'roll' && !(e.lieK > 0);
+  const pl = e.playerAt;
+  const toPlayer = pl ? Math.atan2(pl.x - e.root.position.x, pl.z - e.root.position.z) - heading : null;
+  (md.idleLife ??= new HorseIdle(md)).update(dt, { free, graze: e.grazeAmt, to: toPlayer === null ? null : Math.atan2(Math.sin(toPlayer), Math.cos(toPlayer)), dist: e.distPlayer });
+  // Sabots tenus à leur place au sol (virage, départ, arrêt, demi-tour) ; pas couché, ni quand une activité pose ses membres.
+  const steps = (md.steps ??= new HorseSteps(md));
+  if (e.lieK > 0 || e.liePosed || e.state === 'roll' || e.posing) steps.release();
+  else steps.update(dt, st, horseView.on ? _w.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) : 0, e.tilt?.lean ?? 0);
 }
 
 /**
@@ -6158,7 +6176,7 @@ export function animateRealHorse(e, dt, sad) {
  * l'ombre de contact, plate, tranchée par le terrain. 4 hauteurs du terrain par cheval animé et par image.
  */
 export const TILT_MAX = { pitch: 0.36, roll: 0.22 };
-export function groundTilt(e, dt) {
+export function groundTilt(e, dt, lean = 0) {
   const world = e.world;
   const root = e.root;
   const feet = e.model?.feet;
@@ -6193,13 +6211,16 @@ export function groundTilt(e, dt) {
   const k = Math.min(1, dt * 8);
   st.pitch += (tp - st.pitch) * k;
   st.roll += (tr - st.roll) * k;
+  // (couché dans le virage : lent à venir, pour suivre la courbe et pas chaque coup de joystick)
+  st.lean = (st.lean ?? 0) + (lean - (st.lean ?? 0)) * Math.min(1, dt * 4);
+  if (Math.abs(st.lean) < 1e-4 && !lean) st.lean = 0;
   if (Math.abs(st.pitch) < 1e-4 && Math.abs(st.roll) < 1e-4 && !tp && !tr) {
     st.pitch = 0;
     st.roll = 0;
   }
   root.rotation.order = 'YXZ';
   root.rotation.x = st.pitch;
-  root.rotation.z = st.roll;
+  root.rotation.z = st.roll + st.lean;
   if (onGround) {
     st.dy += (dy - st.dy) * k;
     p.y = h0 + st.dy;

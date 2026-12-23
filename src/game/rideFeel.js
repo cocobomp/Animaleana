@@ -1,6 +1,6 @@
 // La sensation à cheval, dans le jeu (règles : src/sim/rideFeel.js) : à chaque sabot qui se pose, son bruit et sa
 // poussière ; la caméra qui respire avec la foulée, s'ouvre au galop, penche dans les virages et encaisse les réceptions.
-// « Moins d'animations » (prefers-reduced-motion) : la caméra reste fixe, les sabots et la poussière restent.
+// « Moins d'animations » (prefers-reduced-motion) : la caméra reste fixe, pas de poussière ; le bruit des sabots reste.
 
 import * as THREE from 'three';
 
@@ -18,6 +18,7 @@ const LANDING_KICK = -2.1; // (m/s donnés au ressort de la caméra)
 const MOVING = 0.4; // (m/s : en dessous, il piétine sans bruit)
 const STRIDE_JUMP = 1.5; // (foulées en une image : on vient de monter, ou de changer de cheval)
 const FOV_RATE = 2.2;
+const BREATH_RATE = 14;
 const AIM_FOLLOW = 0.6; // (la visée suit une partie du rebond : le cheval ne tremble pas à l'écran)
 const FIRST_PERSON = 0.5;
 
@@ -110,6 +111,7 @@ export class RideFeel {
     this.dust = new DustCloud(game.scene);
     this.spring = { x: 0, v: 0 };
     this.open = 0;
+    this.breath = 0;
     this.lastStride = null;
   }
 
@@ -135,6 +137,7 @@ export class RideFeel {
   }
 
   puff(leg, surface, force) {
+    if (reducedMotion()) return;
     const { player, world } = this.game;
     const s = player.mount.scale;
     const along = (leg < 2 ? HOOF_FRONT : -HOOF_FRONT) * s;
@@ -175,7 +178,9 @@ export class RideFeel {
     if (calm) return { fov: this.open * LENS.fov, pull: this.open * LENS.pull, lift: 0, aim: 0, lean: 0 };
     const k = firstPerson ? FIRST_PERSON : 1;
     const breath = player.speed > MOVING ? cameraBreath(player.gaitNow, player.stride ?? 0) * mount.scale : 0;
-    const lift = (breath + this.spring.x) * k;
+    // (lissé : quand l'allure change, la foulée saute d'un cran et la caméra faisait un petit à-coup)
+    this.breath += (breath - this.breath) * (1 - Math.exp(-BREATH_RATE * dt));
+    const lift = (this.breath + this.spring.x) * k;
     return {
       fov: this.open * LENS.fov * k, pull: this.open * LENS.pull, lift, aim: lift * AIM_FOLLOW,
       lean: cameraLean(player.turn ?? 0, player.speed, mount.scale) * k,

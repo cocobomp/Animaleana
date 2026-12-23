@@ -33,6 +33,7 @@ import {
   PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse, placeHousedPets,
 } from './interiorPlaces.js';
 import { requestFurniture } from './models/furnitureKit.js';
+import { InsideView } from './insideView.js';
 
 // ---------------------------------------------------------------- repères
 
@@ -217,8 +218,8 @@ export function buildInteriors(world, group, isHome) {
 
 // ---------------------------------------------------------------- en jeu
 
-const STRAW_FRESH = new THREE.Color(0xe6c86e);
-const STRAW_OLD = new THREE.Color(0x8c7448);
+const STRAW_FRESH = new THREE.Color(0xffe6a8); // (teintes multipliées à la photo de paille)
+const STRAW_OLD = new THREE.Color(0x9a8058);
 // Lampe de chaque pièce (repère du bâtiment) ; day : intensité de la petite lampe de jour (dayAt : sa place).
 // De jour, la sellerie n'était éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage de
 // la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
@@ -279,6 +280,7 @@ function rosetteRow(list) {
 export class Interiors {
   constructor(game) {
     this.game = game;
+    this.view = new InsideView(game); // la pièce vue en coupe, sa lumière
     this.light = new THREE.PointLight(0xffdcaa, 0, 14, 1.4);
     game.scene.add(this.light);
     this.inside = null;
@@ -615,6 +617,7 @@ export class Interiors {
     this.updateFx(dt);
     if (!this.here || !this.profile) {
       this.light.intensity = 0;
+      this.view.show(null);
       return;
     }
     const w = this.world;
@@ -630,11 +633,10 @@ export class Interiors {
     }
     this.inside = inside;
     this.turnCamera(dt);
-    // Vue en coupe : sans toit ni haut des murs quand on est dedans (en 3ᵉ personne).
-    const cut = inside && this.game.rig.mode === 'third' ? inside : null;
+    // Vue en coupe : la pièce seule quand on est dedans (insideView.js ; à la première personne, avec son plafond).
+    const cut = inside;
     if (cut !== w.cutaway) {
-      if (w.cutaway) this.setUpperHidden(w.interiors[w.cutaway], false);
-      if (cut) this.setUpperHidden(w.interiors[cut], true);
+      this.view.show(cut ? w.interiors[cut] : null);
       w.cutaway = cut;
     }
     this.updateDoors(dt, pp);
@@ -645,6 +647,7 @@ export class Interiors {
       const tt = performance.now() / 4000;
       hs.model.robot.position.set(1.8 + Math.cos(tt) * 1.6, 0.18, 1.5 + Math.sin(tt * 1.3) * 1.2);
     }
+    this.game.shopPets.update(dt, inside); // les petits à vendre, dans l'enclos de l'animalerie
     this.game.shelterPets.update(dt, inside); // les animaux à adopter, dans les box du refuge
     this.updateLights(inside);
     this.visAcc += dt;
@@ -761,6 +764,7 @@ export class Interiors {
       st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
     }
     for (const b of active) if (b.id !== 'stable') b.model.lampMat.emissiveIntensity = night ? 1.5 : 0.2;
+    this.view.isLit = inside !== 'stable' || stableLit || !night;
     const lamp = inside ? LIGHTS[inside] : null;
     const lit = !!lamp && night && (inside !== 'stable' || stableLit);
     const day = !!lamp && !night ? lamp.day ?? 0 : 0;
@@ -771,13 +775,6 @@ export class Interiors {
       const p = toWorld(b, lx, lz);
       this.light.position.set(p.x, w.heightAt(p.x, p.z) + (lit ? 2.6 : lamp.y), p.z);
     }
-  }
-
-  setUpperHidden(b, hidden) {
-    b.model.upper.traverse((o) => {
-      o.layers.set(hidden ? 1 : 0); // calque 1 : ni dessiné, ni touché par le rayon du doigt
-    });
-    b.model.upper.visible = !hidden;
   }
 
   /** L'écurie : paille, saleté, plaques et flots des box, allée. */

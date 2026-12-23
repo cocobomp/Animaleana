@@ -136,13 +136,14 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   const g = new THREE.Group();
   const lower = new THREE.Group();
   const upper = new THREE.Group(); // caché quand le joueur est dedans
-  g.add(lower, upper);
+  const board = new THREE.Group(); // ce qui est accroché au mur du fond : reste en coupe
+  g.add(lower, upper, board);
   const kit = new WallKit(lower, upper, { h: H, cut: CUT });
   const W = TACK_W;
   const D = TACK_D;
 
   // Sol en planches.
-  add(g, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), mat(0x8a8178), [0, 0.05, 0], null, false);
+  add(lower, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), mat(0x8a8178), [0, 0.05, 0], null, false);
   // (vieux plancher photographié : furnitureKit.js ; couleur unie tant qu'il n'est pas chargé)
   const floor = add(g, new THREE.BoxGeometry(W - 0.2, 0.02, D - 0.2), surfaceMaterial('planches', W / 1.6, D / 1.6, { tint: 0xe6c8a8 }), [0, 0.11, 0], null, false);
   floor.receiveShadow = true;
@@ -161,6 +162,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   add(lower, new THREE.BoxGeometry(W, H, 0.2), outer, [0, H / 2, -D / 2]);
   kit.rects.push({ lx: 0, lz: -D / 2, hx: W / 2, hz: 0.12 });
   add(lower, new THREE.BoxGeometry(W - 0.4, H - 0.05, 0.02), liningUp, [0, H / 2, -D / 2 + 0.11], null, false);
+  const walls = kit.rects.length; // (la suite de rects : les meubles)
   // Doublage des autres murs (bas toujours visible, haut caché avec le toit).
   for (const s of [-1, 1]) {
     add(lower, new THREE.BoxGeometry(0.02, CUT, D - 0.4), lining, [s * (W / 2 - 0.11), CUT / 2, 0], null, false);
@@ -189,7 +191,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   add(doorHinge, new THREE.BoxGeometry(1.56, 2.15, 0.07), doorMat, [0.78, 1.18, 0]);
   add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), trim, [0.78, 1.18, 0.05], [0, 0, 0.9]);
   add(doorHinge, new THREE.SphereGeometry(0.045, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.1, 0.07]);
-  add(g, new THREE.BoxGeometry(2.0, 0.12, 0.9), stone, [0, 0.06, D / 2 + 0.45], null, false);
+  add(lower, new THREE.BoxGeometry(2.0, 0.12, 0.9), stone, [0, 0.06, D / 2 + 0.45], null, false);
   const shoe = add(doorHinge, new THREE.TorusGeometry(0.09, 0.02, 6, 18, Math.PI * 1.35), mat(0x9aa0a6, 0.35, { metalness: 0.8 }), [0.78, 1.82, 0.05]);
   shoe.rotation.z = -Math.PI * 0.175 - Math.PI / 2 + Math.PI;
   // Enseigne suspendue juste devant l'avant-toit : le toit déborde de 0,5 m et descend jusqu'à 2,72 m,
@@ -245,10 +247,10 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   const metal = mat(0x3a3a3e, 0.45, { metalness: 0.6 });
 
   // Porte-filets : planche le long du mur du fond, grande enseigne peinte.
-  add(lower, new THREE.BoxGeometry(3.4, 0.16, 0.03), lightWood, [-1.55, 1.64, -D / 2 + 0.135]);
+  add(board, new THREE.BoxGeometry(3.4, 0.16, 0.03), lightWood, [-1.55, 1.64, -D / 2 + 0.135]);
   const boardSign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.36), new THREE.MeshStandardMaterial({ map: plateTexture(boardLabel, '#5a3418', '#fff3d6'), roughness: 0.7 }));
   boardSign.position.set(-1.6, 2.1, -D / 2 + 0.13);
-  lower.add(boardSign);
+  board.add(boardSign);
 
   // Étagères (mur du fond, à droite) : montants, tablettes, décor (coupes et flots).
   const shelf = new THREE.Group();
@@ -343,8 +345,8 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
 
   // Appliques au mur du fond (allumées la nuit).
   for (const x of [-3.25, 3.95 - 0.2]) {
-    add(lower, new THREE.BoxGeometry(0.08, 0.12, 0.08), metal, [x, 2.45, -D / 2 + 0.16]);
-    add(lower, new THREE.SphereGeometry(0.1, 12, 8), lampMat, [x, 2.32, -D / 2 + 0.22], null, false);
+    add(board, new THREE.BoxGeometry(0.08, 0.12, 0.08), metal, [x, 2.45, -D / 2 + 0.16]);
+    add(board, new THREE.SphereGeometry(0.1, 12, 8), lampMat, [x, 2.32, -D / 2 + 0.22], null, false);
   }
 
   // ------------------------------------------------ supports et objets exposés
@@ -495,6 +497,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   );
 
   // Murs, toit, fenêtres : fusionnés par matériau (le haut reste à part pour la vue en coupe).
+  bakeMeshes(board);
   bakeMeshes(lower, null, { occluder: true });
   bakeMeshes(upper, null, { occluder: true });
 
@@ -511,6 +514,14 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   return {
     group: g,
     upper,
+    outer: [lower],
+    walls,
+    inside: {
+      w: W, d: D, h: H, floorY: 0.12, doorW: 1.6, doorH: 2.25, planks: true, paint: 0xb98a5a, panel: null, wood: 0x6a4527, trim: 0xe6dac4, windowY: 2.1,
+      windows: { back: [[0.05, -D / 2]], left: [[-W / 2, -0.6]], right: [[W / 2, 1.2]], front: [[-2.4, D / 2], [2.4, D / 2]] },
+      sconces: { back: [[-3.25, 0, 2.32], [3.6, 0, 2.32]], left: [[0, -2.1, 2.15], [0, 1.1, 2.15]], right: [[0, -0.3, 2.3]] },
+      pictures: { left: [{ z: 2.3, y: 2.0, size: 0.55, kind: 'horse' }] },
+    },
     setDetail,
     lampMat,
     glass,

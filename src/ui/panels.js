@@ -1052,13 +1052,16 @@ function breedNote(b) {
   return parts.length ? h('small', { class: 'breed-note' }, parts.join(' · ')) : null;
 }
 
-/** Animalerie : on choisit l'espèce, la race, la couleur, le sexe et l'âge. C'est payant. */
-export function openShop(ui) {
+/**
+ * Animalerie : on choisit l'espèce, la race, la couleur, le sexe et l'âge. C'est payant. choice : les réglages d'un
+ * animal vu dans le magasin (src/sim/shelter.js, shopResidents) : le menu s'ouvre sur lui.
+ */
+export function openShop(ui, choice = null) {
   const g = ui.game;
   const pool = shopBreeds(g.profile.place, g.isHome);
   const speciesList = [...new Set(pool.map((p) => p.species))];
   // seed : la graine de l'animal qu'on achètera (marques blanches, taches) — la même dans l'aperçu 3D.
-  const st = { species: speciesList[0], breed: null, colorIndex: 0, sex: 'f', stage: 'young', seed: Math.floor(Math.random() * 1e6) };
+  const st = { species: speciesList[0], breed: null, colorIndex: 0, sex: 'f', stage: 'young', seed: Math.floor(Math.random() * 1e6), ...choice };
   // 🐔 les poules (src/ui/coop.js), dans une ferme qui en élève
   const hensCard = () => (g.isHome && hasFarmKind(g.profile, 'hens') ? h('div', { class: 'cards' }, coopShopCard(ui)) : null);
   const render = () => {

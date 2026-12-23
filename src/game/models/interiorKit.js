@@ -4,6 +4,9 @@
 
 import * as THREE from 'three';
 
+import { facadeMaterial } from './facade.js';
+import { strawTexture } from './insideTextures.js';
+
 export const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
 export function add(parent, geo, material, pos, rot = null, shadow = true) {
@@ -207,8 +210,24 @@ export function gables(w, d, h, material) {
   return g;
 }
 
-/** Botte de paille / foin. */
+/** Matière photographique de façade (facade.js) pour un mur ou un bois du dedans : la neige ne s'y pose pas l'hiver. */
+export function indoorMaterial(kind, color, options) {
+  const m = facadeMaterial(kind, color, options);
+  if (m) delete m.userData.snow;
+  return m;
+}
+
+/** Matière de paille ou de foin (color : sa teinte). */
+export const strawMaterial = (color) => mat(color, 1, { map: strawTexture() });
+
+const baleMats = new Map();
+let twine = null;
+
+/** Botte de paille / foin, serrée par deux ficelles. */
 export function bale(parent, pos, color = 0xd8b765, rotY = 0) {
-  const m = add(parent, new THREE.BoxGeometry(0.9, 0.42, 0.5), mat(color, 1), pos, [0, rotY, 0]);
+  if (!baleMats.has(color)) baleMats.set(color, strawMaterial(color));
+  twine ??= mat(0x6a5230, 0.9);
+  const m = add(parent, new THREE.BoxGeometry(0.88, 0.4, 0.48), baleMats.get(color), pos, [(pos[0] * 7) % 0.05, rotY + ((pos[1] * 13 + pos[2] * 5) % 0.1) - 0.05, 0]);
+  for (const x of [-0.22, 0.22]) add(m, new THREE.BoxGeometry(0.014, 0.408, 0.488), twine, [x, 0, 0], null, false);
   return m;
 }

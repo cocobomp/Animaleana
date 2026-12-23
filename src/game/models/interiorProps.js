@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 
-import { add, mat } from './interiorKit.js';
+import { add, indoorMaterial, mat, strawMaterial } from './interiorKit.js';
+import { packTexture } from './insideTextures.js';
 
 const STEEL = () => mat(0xc4c9cc, 0.35, { metalness: 0.7 });
 
@@ -21,16 +22,23 @@ export function counter(parent, { at, len = 2, wood = 0x9a6a40, top = 0x4a3220 }
   return g;
 }
 
+// Couleurs des emballages (passées, comme de vrais cartons) ; une matière par couleur pour tout le magasin.
+const PACK_COLORS = [0xa84438, 0x3f6c8c, 0xc79a48, 0x55805a, 0x7b5478, 0xbd7446, 0xd8cfbf];
+let packs = null;
+const packMaterial = (k) => {
+  packs ??= PACK_COLORS.map((c) => mat(c, 0.7, { map: packTexture() }));
+  return packs[k % PACK_COLORS.length];
+};
+
 /** Sacs de croquettes et paquets posés en rangée (x de a à b, à la hauteur y, profondeur z). */
 export function kibbleRow(parent, { a, b, y, z, rotY = 0, seed = 1 }) {
-  const colors = [0xc23b2b, 0x2f6f9a, 0xe0b040, 0x3f8a4a, 0x7a3f8a, 0xe07a3a, 0xf2efe6];
   let x = a;
   let k = Math.abs(seed);
   while (x < b - 0.12) {
     const big = k % 3 === 0;
     const w = big ? 0.26 : 0.14;
     const h = big ? 0.36 : 0.22;
-    const m = add(parent, new THREE.BoxGeometry(w, h, big ? 0.14 : 0.08), mat(colors[k % colors.length], 0.75), [x + w / 2, y + h / 2, z], [0, rotY + (k % 2 ? 0.06 : -0.04), 0], false);
+    const m = add(parent, new THREE.BoxGeometry(w, h, big ? 0.14 : 0.08), packMaterial(k), [x + w / 2, y + h / 2, z], [0, rotY + (k % 2 ? 0.06 : -0.04), 0], false);
     if (big) m.scale.set(1, 1, 1.4);
     x += w + 0.03;
     k += 1;
@@ -41,11 +49,10 @@ export function kibbleRow(parent, { a, b, y, z, rotY = 0, seed = 1 }) {
  * Articles dans les casiers d'un présentoir (casiers 2 × 4, le long de z, ouverts vers +x) : boîtes, jouets, balles.
  */
 export function cubbyGoods(parent, { x, z, seed = 0 }) {
-  const colors = [0xc23b2b, 0x2f6f9a, 0xe0b040, 0x3f8a4a, 0xe07aa5, 0xf2efe6, 0x7a3f8a];
   let k = Math.abs(seed);
   for (const y of CUBBY_Y) {
     for (const dz of [-0.26, 0.26]) {
-      const c = mat(colors[k % colors.length], 0.7);
+      const c = packMaterial(k);
       if (k % 3 === 2) {
         for (const o of [-0.07, 0.07]) add(parent, new THREE.SphereGeometry(0.065, 12, 8), c, [x + 0.02, y + 0.065, z + dz + o], null, false);
       } else {
@@ -146,6 +153,25 @@ export function catTree(parent, { at, rotY = 0 }) {
 export function cushion(parent, { at, r = 0.32, color = 0x8fb3cf }) {
   const m = add(parent, new THREE.CylinderGeometry(r, r * 0.95, 0.09, 18), mat(color, 1), at, null, false);
   return m;
+}
+
+/** Enclos bas où l'on voit de petits animaux : socle de bois, paille, poteaux et lisses. at : le milieu, au sol. */
+export function displayPen(parent, { at, w, d }) {
+  const [x, y, z] = at;
+  const wood = indoorMaterial('planks', 0x8a6038, { roughness: 0.7 }) ?? mat(0x8a6038, 0.75);
+  const light = mat(0xe8dcc4, 0.7);
+  const top = y + 0.24;
+  add(parent, new THREE.BoxGeometry(w, 0.24, d), wood, [x, y + 0.12, z]);
+  const straw = add(parent, new THREE.PlaneGeometry(w - 0.08, d - 0.08), strawMaterial(0xffe9b8), [x, top + 0.015, z], [-Math.PI / 2, 0, 0], false);
+  const uv = straw.geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.8, uv.getY(i) * 1.2);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) add(parent, new THREE.BoxGeometry(0.07, 0.42, 0.07), light, [x + sx * (w / 2 - 0.035), top + 0.2, z + sz * (d / 2 - 0.035)]);
+    for (const h of [0.14, 0.34]) {
+      add(parent, new THREE.BoxGeometry(0.03, 0.05, d), light, [x + sx * (w / 2 - 0.035), top + h, z]);
+      add(parent, new THREE.BoxGeometry(w, 0.05, 0.03), light, [x, top + h, z + sx * (d / 2 - 0.035)]);
+    }
+  }
 }
 
 /** Table d'examen en inox sur pied, avec tapis et balance. */

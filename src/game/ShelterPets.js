@@ -4,14 +4,19 @@
 // ni déplacements. On en touche un : sa fiche d'adoption s'ouvre, comme au bureau ; adopté, il quitte son box. Les
 // grands attendent dehors : un panneau le dit dans l'accueil. Rien n'est construit, dessiné ni animé tant qu'on n'est
 // pas dans le refuge.
+// L'animalerie s'en sert aussi (ShopPets) : quelques petits vraiment à vendre, dans l'enclos au milieu du magasin ; on
+// en touche un : le menu du comptoir s'ouvre, déjà réglé sur lui.
 
 import * as THREE from 'three';
 
-import { t } from '../i18n.js';
+import { L, t } from '../i18n.js';
 import { growthScale, stageLook } from '../sim/animal.js';
-import { KENNEL_BOXES, shelterResidents } from '../sim/shelter.js';
+import { KENNEL_BOXES, shelterResidents, shopResidents } from '../sim/shelter.js';
+import { SPECIES } from '../sim/species.js';
 import { reducedMotion } from '../ui/dom.js';
+import { gfx } from './gfx.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
+import { SHOP_PEN } from './models/shopInteriors.js';
 import { signTexture } from './textures.js';
 
 const REFUGE = 'refuge';
@@ -32,8 +37,9 @@ const PLAYER_HEAD = 1.3; // m : la hauteur du visage qu'il regarde
 const boxCenter = (box) => KENNEL.x0 + ((box + 0.5) * (KENNEL.x1 - KENNEL.x0)) / KENNEL_BOXES;
 
 export class ShelterPets {
-  constructor(game) {
+  constructor(game, place = REFUGE) {
     this.game = game;
+    this.place = place; // le bâtiment où ils sont
     this.group = null;
     this.pets = new Map(); // adoptKey → { animal, model, holder, spot, pose, seed, state }
     this.sign = null;
@@ -54,7 +60,7 @@ export class ShelterPets {
 
   /** Le refuge de ce lieu (à la maison seulement : ailleurs, l'élevage reste fermé). */
   get building() {
-    return this.game.world.interiors?.[REFUGE] ?? null;
+    return this.game.world.interiors?.[this.place] ?? null;
   }
 
   /** Les animaux visibles dans les box (pour les tests et les captures). */
@@ -78,7 +84,7 @@ export class ShelterPets {
   /** Une image : seulement dans le refuge. inside : le bâtiment où est le joueur (Interiors.inside). */
   update(dt, inside) {
     const b = this.building;
-    const isIn = !!b && inside === REFUGE;
+    const isIn = !!b && inside === this.place;
     if (this.group) this.group.visible = isIn;
     if (!isIn) return;
     if (!this.group) {
@@ -96,9 +102,9 @@ export class ShelterPets {
   sync(b) {
     const g = this.game;
     const p = g.profile;
-    const key = `${p.place}|${g.day}|${p.adoptedKeys.length}|${p.farmKinds?.join() ?? ''}`;
+    const key = `${p.place}|${g.day}|${p.adoptedKeys.length}|${p.animals.length}|${p.farmKinds?.join() ?? ''}`;
     if (key === this.key) return;
-    const { pets, outside } = shelterResidents({ placeId: p.place, day: g.day, adoptedKeys: p.adoptedKeys, isHome: g.isHome });
+    const { pets, outside } = this.residents(p);
     const wanted = new Map(pets.map((x) => [x.animal.adoptKey, x]));
     for (const k of [...this.pets.keys()]) if (!wanted.has(k)) this.remove(k);
     this.setSign(outside.length > 0, b);
@@ -107,23 +113,38 @@ export class ShelterPets {
     else this.key = key; // (tout le monde est là)
   }
 
-  add(b, { animal, box, slot, pose, turn }) {
+  /** Qui est là aujourd'hui : { pets, outside (les grands, qui attendent dehors) }. */
+  residents(p) {
+    return shelterResidents({ placeId: p.place, day: this.game.day, adoptedKeys: p.adoptedKeys, isHome: this.game.isHome });
+  }
+
+  /** Où il se tient (repère du bâtiment), d'où on le regarde, et ce qu'on fait en le touchant. */
+  spotOf({ animal, box, slot }) {
+    const at = SLOT_AT[slot];
+    const x = boxCenter(box);
+    return {
+      at: [x + at.dx, KENNEL.floor + at.y, at.z], stand: [x, KENNEL.aisle], id: `shelter_${animal.adoptKey}`, icon: '🐾',
+      label: () => t('sh_adopt', { name: animal.name }), run: () => this.game.ui.openAdoptionCard(animal),
+    };
+  }
+
+  add(b, resident) {
+    const { animal, pose, turn } = resident;
     const model = buildAnimalModel(animal.species, stageLook(animal), animal.breed);
     model.staticPose?.(pose);
+    // (sans les couches de poil des gros plans : quatre petits de près coûtaient plus cher que toute la pièce)
+    model.lodHold = true;
+    model.setLod?.(gfx.quality === 'high' ? 0 : 1, false);
     const holder = new THREE.Group();
     holder.add(model.root);
     holder.scale.setScalar(animal.look.scale * growthScale(animal));
-    const at = SLOT_AT[slot];
-    const x = boxCenter(box);
-    holder.position.set(x + at.dx, KENNEL.floor + at.y, at.z);
+    const { at, stand, ...what } = this.spotOf(resident);
+    holder.position.set(...at);
     holder.rotation.y = turn; // (0 : il regarde le couloir)
     this.group.add(holder);
-    const stand = this.game.interiors.toWorld(b, x, KENNEL.aisle);
-    const spot = this.game.interiors.addSpot({
-      id: `shelter_${animal.adoptKey}`, building: REFUGE, x: stand.x, z: stand.z, icon: '🐾', radius: 0.9,
-      label: () => t('sh_adopt', { name: animal.name }), run: () => this.game.ui.openAdoptionCard(animal),
-    }, holder);
-    this.pets.set(animal.adoptKey, { animal, model, holder, spot, pose, seed: (box * 2 + slot) * 1.7, state: {} });
+    const p = this.game.interiors.toWorld(b, ...stand);
+    const spot = this.game.interiors.addSpot({ ...what, building: this.place, x: p.x, z: p.z, radius: 0.9 }, holder);
+    this.pets.set(animal.adoptKey, { animal, model, holder, spot, pose, seed: (at[0] + at[2]) * 1.7, state: {} });
   }
 
   remove(key) {
@@ -173,5 +194,25 @@ export class ShelterPets {
       look: near ? pet.holder.worldToLocal(this.tmp.copy(head)) : null, // (dans son repère : devant lui, z > 0)
     });
     anim.update(dt, st);
+  }
+}
+
+/** Les petits à vendre, dans l'enclos de l'animalerie : ceux du jour (shopResidents), avec leur race, leur robe et leur âge. */
+export class ShopPets extends ShelterPets {
+  constructor(game) {
+    super(game, 'petshop');
+  }
+
+  residents(p) {
+    return { pets: shopResidents({ placeId: p.place, day: this.game.day, owned: p.animals, isHome: this.game.isHome }), outside: [] };
+  }
+
+  spotOf({ animal, choice, place }) {
+    const at = SHOP_PEN.places[place];
+    return {
+      at, stand: [at[0], SHOP_PEN.stand], id: `shop_${animal.adoptKey}`, icon: '🛒',
+      label: () => t('int_spot_shopPet', { breed: L(SPECIES[choice.species].breeds.find((b) => b.id === choice.breed).name) }),
+      run: () => this.game.ui.openShop(choice),
+    };
   }
 }

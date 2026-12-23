@@ -12,13 +12,15 @@ import * as THREE from 'three';
 import { mat, add, WallKit, gableRoof, gables, plateTexture } from './interiorKit.js';
 import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 import { furnish, surfaceMaterial } from './furnitureKit.js';
-import { wallLining } from './roomShell.js';
+import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
+import { rugTexture } from './insideTextures.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
 export const HOUSE_D = 7;
 const H = 2.8;
 const CUT = 1.3;
+const PANEL = 0xc9d3c4; // lambris peint, vert tilleul
 const BOOK_ROWS = [0.55, 0.92, 1.29]; // hauteur des rayons de la bibliothèque (m)
 
 export function houseRooms() {
@@ -37,14 +39,16 @@ export function houseModel(label) {
   // Tout l'intérieur (sols, doublage, mobilier) : dessiné seulement dedans ou près de la porte (Interiors.js).
   const detail = new THREE.Group();
   const inner = new THREE.Group();
-  detail.add(inner);
-  g.add(lower, upper, detail);
+  const lining = new THREE.Group(); // doublage des murs : caché en coupe (insideShell.js a les siens)
+  const half = new THREE.Group(); // cloisons basses : elles restent en coupe
+  detail.add(inner, lining);
+  g.add(lower, half, upper, detail);
   const kit = new WallKit(lower, upper, { h: H, cut: CUT });
   const W = HOUSE_W;
   const D = HOUSE_D;
 
   // Sols photographiés : parquet dans le salon et la chambre, carrelage dans la cuisine (furnitureKit.js).
-  add(g, new THREE.BoxGeometry(W + 0.3, 0.12, D + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
+  add(lower, new THREE.BoxGeometry(W + 0.3, 0.12, D + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
   add(inner, new THREE.BoxGeometry(3.5, 0.02, 7), surfaceMaterial('parquet', 2.2, 4.4, { tint: 0xe8d2b8 }), [-3.25, 0.13, 0], null, false);
   add(inner, new THREE.BoxGeometry(6.5, 0.02, 4), surfaceMaterial('parquet', 4, 2.5), [1.75, 0.13, 1.5], null, false);
   add(inner, new THREE.BoxGeometry(6.5, 0.02, 3), surfaceMaterial('carrelage', 6, 2.8, { tint: 0xd9d5cb, roughness: 0.45 }), [1.75, 0.13, -2], null, false);
@@ -57,14 +61,22 @@ export function houseModel(label) {
   kit.segment('z', -W / 2, -D / 2, D / 2, wallMat);
   kit.segment('z', W / 2, -D / 2, D / 2, wallMat);
   kit.withGaps('x', D / 2, -W / 2, W / 2, [[0, 1.6, 2.2]], wallMat);
-  kit.withGaps('z', -1.5, -D / 2, D / 2, [[1.25, 1.3, 2.1]], innerMat, { thick: 0.14 });
-  kit.withGaps('x', -0.5, -1.5, W / 2, [[2.65, 1.3, 2.1]], innerMat, { thick: 0.14 });
+  const walls = kit.rects.length + 4; // (murs et cloisons ; la suite de rects : les meubles)
+  const low = new WallKit(half, upper, { h: H, cut: CUT });
+  low.withGaps('z', -1.5, -D / 2, D / 2, [[1.25, 1.3, 2.1]], innerMat, { thick: 0.14 });
+  low.withGaps('x', -0.5, -1.5, W / 2, [[2.65, 1.3, 2.1]], innerMat, { thick: 0.14 });
+  kit.rects.push(...low.rects);
   // Doublage dedans : lambris en bas des murs, peinture crème au-dessus (roomShell.js).
-  const lin = { inner, thick: 0.2, lambris: surfaceMaterial('lambris', 3, 0.6), paint: innerMat, rail: mat(0x8a6a48, 0.7) };
+  const lin = { inner: lining, thick: 0.2, lambris: panelMaterial(PANEL, 8), paint: innerMat, rail: mat(0x8a6a48, 0.7) };
   wallLining(lin, 'x', -D / 2, -W / 2 + 0.12, W / 2 - 0.12, 1);
   wallLining(lin, 'z', -W / 2, -D / 2 + 0.12, D / 2 - 0.12, 1);
   wallLining(lin, 'z', W / 2, -D / 2 + 0.12, D / 2 - 0.12, -1);
   wallLining(lin, 'x', D / 2, -W / 2 + 0.12, W / 2 - 0.12, -1, [[0, 1.7]]);
+  // (et des deux côtés de chaque cloison)
+  for (const side of [-1, 1]) {
+    wallLining({ ...lin, inner, thick: 0.14 }, 'z', -1.5, -D / 2 + 0.12, D / 2 - 0.12, side, [[1.25, 1.3]]);
+    wallLining({ ...lin, inner, thick: 0.14 }, 'x', -0.5, -1.4, W / 2 - 0.12, side, [[2.65, 1.3]]);
+  }
   // Soubassement en moellons en bas des murs, et chaînages d'angle en pierre.
   const stone = K.stone;
   for (const [w, d, x, z] of [[W + 0.24, 0.24, 0, -D / 2], [0.24, D, -W / 2, 0], [0.24, D, W / 2, 0], [W / 2 - 0.8, 0.24, -(W / 4 + 0.4), D / 2], [W / 2 - 0.8, 0.24, W / 4 + 0.4, D / 2]]) {
@@ -82,7 +94,7 @@ export function houseModel(label) {
   add(doorHinge, new THREE.BoxGeometry(1.56, 2.1, 0.07), K.door, [0.78, 1.18, 0]);
   for (const y of [0.55, 1.75]) add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), K.iron, [0.78, y, 0.05], null, false);
   add(doorHinge, new THREE.SphereGeometry(0.05, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.15, 0.06]);
-  add(g, new THREE.BoxGeometry(2.4, 0.25, 1.2), K.sill, [0, 0.12, D / 2 + 0.6]);
+  add(lower, new THREE.BoxGeometry(2.4, 0.25, 1.2), K.sill, [0, 0.12, D / 2 + 0.6]);
   // Encadrement de la porte, avant-toit et lanterne.
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [-0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
@@ -99,12 +111,8 @@ export function houseModel(label) {
     const at = alongX ? [x, 1.85, z + dir * 0.11] : [x + dir * 0.11, 1.85, z];
     windowUnit(upper, K, { at, dir, alongX, w: 0.95, h: 1.0, flowers });
   };
-  win(-3.25, D / 2, true, true);
-  win(3, D / 2, true, true);
-  win(2, -D / 2, true);
-  win(-3.25, -D / 2, true);
-  win(W / 2, 1.5, false);
-  win(-W / 2, -1, false);
+  const windows = [[-3.25, D / 2, true, true], [3, D / 2, true, true], [2, -D / 2, true], [-3.25, -D / 2, true], [W / 2, 1.5, false], [-W / 2, -1, false]];
+  for (const w of windows) win(...w);
 
   // Toit d'ardoises (faîtage, rives blanches) et cheminée en pierre.
   const roof = new THREE.Group();
@@ -121,7 +129,7 @@ export function houseModel(label) {
   // ------------------------------------------------ salon
   const living = new THREE.Group();
   detail.add(living);
-  add(living, new THREE.BoxGeometry(2.4, 0.02, 1.8), mat(0x9b4a3a, 1), [2.6, 0.15, 1.5], null, false); // tapis
+  add(living, new THREE.BoxGeometry(2.4, 0.02, 1.8), mat(0xa85c4a, 1, { map: rugTexture() }), [2.6, 0.15, 1.5], null, false); // tapis
   // Canapé, fauteuil, table basse, bibliothèque et plantes : vrais meubles (Poly Haven), formes simples en attendant.
   living.add(furnish(new THREE.Group(), [
     { key: 'sofa', at: [4.5, 0.14, 1.5], rot: -Math.PI / 2, scale: 1.2 },
@@ -132,7 +140,7 @@ export function houseModel(label) {
     { key: 'plant', at: [-1.15, 0.14, 3.1], scale: 2.6, rot: 1.2 },
   ]));
   // Livres sur les rayons de la bibliothèque (une rangée par rayon).
-  const bookColors = [0xc23b2b, 0x2f6f9a, 0xe0b040, 0x3f8a4a, 0x7a3f8a, 0xe8e0d0];
+  const bookColors = [0x8f3f34, 0x3d5f7a, 0xb08a42, 0x4f6f4c, 0x67486a, 0xcfc4ae];
   const books = new THREE.Group();
   living.add(books);
   BOOK_ROWS.forEach((y, r) => {
@@ -178,12 +186,25 @@ export function houseModel(label) {
   const kitchen = new THREE.Group();
   detail.add(kitchen);
   add(kitchen, new THREE.BoxGeometry(4.5, 0.9, 0.62), mat(0xe9e4da, 0.6), [2.45, 0.58, -3.12]);
+  // Façades des placards : une porte tous les 56 cm, sa moulure et son bouton ; crédence de carreaux.
+  const doorMat = mat(0xb9c6b8, 0.6);
+  const panelMat = mat(0xc9d3c6, 0.6);
+  const knobMat = mat(0xa8823e, 0.35, { metalness: 0.7 });
+  for (let k = 0; k < 8; k++) {
+    const x = 0.48 + k * 0.563;
+    add(kitchen, new THREE.BoxGeometry(0.53, 0.76, 0.03), doorMat, [x, 0.6, -2.8], null, false);
+    add(kitchen, new THREE.BoxGeometry(0.4, 0.6, 0.02), panelMat, [x, 0.6, -2.782], null, false);
+    add(kitchen, new THREE.SphereGeometry(0.018, 8, 6), knobMat, [x + (k % 2 ? -0.21 : 0.21), 0.86, -2.77], null, false);
+  }
+  add(kitchen, new THREE.BoxGeometry(4.6, 0.34, 0.02), surfaceMaterial('carrelage', 6, 0.45, { tint: 0xc9d6d2, roughness: 0.3 }), [2.45, 1.25, -3.36], null, false);
+  for (const y of [1.0, 1.75]) add(kitchen, new THREE.BoxGeometry(0.03, 0.3, 0.03), knobMat, [-0.64, y, -2.68], null, false); // poignées du frigo
   add(kitchen, new THREE.BoxGeometry(4.6, 0.06, 0.68), mat(0x6e5a48, 0.5), [2.45, 1.05, -3.12]);
   add(kitchen, new THREE.BoxGeometry(0.7, 0.05, 0.45), mat(0xb8c0c6, 0.2, { metalness: 0.8 }), [1.6, 1.07, -3.1], null, false); // évier
   add(kitchen, new THREE.CylinderGeometry(0.02, 0.02, 0.35, 8), mat(0xb8c0c6, 0.2, { metalness: 0.8 }), [1.6, 1.25, -3.35]);
   add(kitchen, new THREE.BoxGeometry(0.75, 0.04, 0.55), mat(0x222222, 0.4), [3.6, 1.09, -3.1], null, false); // plaques
   for (const x of [3.42, 3.78]) add(kitchen, new THREE.CylinderGeometry(0.12, 0.12, 0.01, 14), mat(0x444444, 0.5), [x, 1.12, -3.1], null, false);
   add(kitchen, new THREE.BoxGeometry(0.8, 1.9, 0.7), mat(0xf4f4f1, 0.4), [-0.95, 1.08, -3.05]); // frigo
+  bakeMeshes(kitchen);
   const dining = furnish(new THREE.Group(), [
     { key: 'table', at: [0.6, 0.14, -1.8], rot: Math.PI / 2, scale: [0.42, 0.75, 0.82] },
     { key: 'chair', at: [0.6, 0.14, -1.12], rot: Math.PI, scale: 0.82 },
@@ -220,7 +241,7 @@ export function houseModel(label) {
   const wardrobe = new THREE.Group();
   bedroom.add(wardrobe);
   furnish(wardrobe, [{ key: 'wardrobe', at: [-4.55, 0.14, 2.4], rot: Math.PI / 2, scale: [1.25, 0.8, 0.85] }]);
-  add(bedroom, new THREE.BoxGeometry(1.6, 0.02, 1.2), mat(0x6a8f5a, 1), [-3.3, 0.15, 0.2], null, false); // tapis
+  add(bedroom, new THREE.BoxGeometry(1.6, 0.02, 1.2), mat(0x8a9f7c, 1, { map: rugTexture() }), [-3.3, 0.15, 0.2], null, false); // tapis
   const bedroomDirt = new THREE.Group();
   detail.add(bedroomDirt);
   const clothes = [mat(0xc23b2b, 1), mat(0x2d3a4f, 1), mat(0xe0b040, 1)];
@@ -252,9 +273,26 @@ export function houseModel(label) {
   );
 
   bakeMeshes(inner);
+  bakeMeshes(lining);
+  bakeMeshes(half);
+  const partitions = [
+    { axis: 'z', fixed: -1.5, a: -D / 2 + 0.1, b: D / 2 - 0.1, gaps: [[1.25, 1.3]] },
+    { axis: 'x', fixed: -0.5, a: -1.43, b: W / 2 - 0.1, gaps: [[2.65, 1.3]] },
+  ];
   return {
     group: g,
     upper,
+    outer: [lower, lining],
+    walls,
+    inside: {
+      w: W, d: D, h: H, floorY: 0.14, doorW: 1.6, paint: 0xf0e2c6, panel: PANEL, curtains: 0x7f9db0, windowY: 1.85,
+      windows: windowsBySide(windows, D), caps: partitionCaps(partitions),
+      sconces: { back: [[0.55, 0, 1.95], [3.9, 0, 1.95]], left: [[0, 0.6, 1.95]], right: [[0, 0.1, 1.95], [0, 2.9, 1.95]] },
+      pictures: {
+        back: [{ x: -0.95, y: 2.35, size: 0.34, kind: 'clock' }, { x: -4.4, y: 1.9, size: 0.5, kind: 'horse' }],
+        right: [{ z: -1.6, y: 1.85, size: 0.5, kind: 'hills' }], left: [{ z: 1.6, y: 1.85, size: 0.55, kind: 'hills' }],
+      },
+    },
     detail,
     lampMat,
     doorHinge,

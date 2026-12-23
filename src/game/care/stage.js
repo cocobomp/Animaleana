@@ -25,6 +25,7 @@ import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
+import { CareLens } from './lens.js'; // la profondeur de champ
 import { reducedMotion } from '../../ui/dom.js'; // (moins d'animations : pas de secousse de la caméra)
 import { dressDouble } from '../careLook.js'; // 🪞 la même apparence qu'à la ferme
 
@@ -270,6 +271,10 @@ class PickProxy {
 // ---------------------------------------------------------------- la scène
 
 const FOV = 38;
+// Profondeur de champ : jusqu'où l'animal est net (part de sa distance), la marge, et la distance où le flou est au plus
+// fort (part de la mise au point ; minRange en mètres).
+const FOCUS = { reach: 1.35, margin: 0.02, fall: 0.6, minRange: 0.35 };
+const _corner = new THREE.Vector3();
 // Exposition des scènes de soin, un peu au-dessus de celle du jeu (src/game/gfx.js) : l'animal est vu de près.
 const CARE_EXPOSURE = 1.05;
 
@@ -419,6 +424,8 @@ export class CareStage {
     if (this.disposed) return;
     for (const [obj, fn] of this.listeners) obj.removeEventListener('dispose', fn);
     this.listeners.length = 0; // (vidée sur place : c'est peut-être celle du rendu gardé, careRenderer.js)
+    this.lens?.dispose(); // (sa cible aussi est morte)
+    this.lens = null;
     this.decor?.restore?.(this);
     this.lost = false;
     this.lostFor = 0;
@@ -828,6 +835,9 @@ export class CareStage {
   async warm() {
     this.updateCamera(0);
     this.unify();
+    this.track(() => this.makeLens());
+    // (les programmes dépendent de la cible : on les prépare pour celle où la scène se peint)
+    this.renderer.setRenderTarget?.(this.lens?.target ?? null);
     const t0 = performance.now();
     const frame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
     // Les shaders : demandés tous ensemble, puis on attend qu'ils soient prêts (en parallèle si le navigateur sait).
@@ -890,6 +900,7 @@ export class CareStage {
       }
       this.timing.shadows += Math.round(performance.now() - t2);
     }
+    r.setRenderTarget?.(null);
     await frame();
     this.ready = true;
   }
@@ -914,8 +925,35 @@ export class CareStage {
       sm.needsUpdate = (this.frames = (this.frames ?? 0) + 1) % 2 === 1;
     }
     const t0 = this.timing.first === undefined ? performance.now() : 0;
-    trackListeners(this.listeners, () => this.renderer.render(this.scene, this.camera));
+    trackListeners(this.listeners, () => this.paint());
     if (t0) this.timing.first = Math.round(performance.now() - t0);
+  }
+
+  /** Peint l'image : l'animal net, le décor derrière lui de plus en plus doux (lens.js). */
+  paint() {
+    if (!this.lens) this.renderer.render(this.scene, this.camera);
+    else this.lens.render(this.scene, this.camera, this.focusRange());
+  }
+
+  /** La mise au point : nette jusqu'au flanc le plus loin de l'animal, au plus floue un peu derrière lui. */
+  focusRange() {
+    const { box, camera } = this;
+    camera.updateMatrixWorld();
+    let far = 0;
+    for (let i = 0; i < 8; i++) {
+      _corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(camera.matrixWorldInverse);
+      far = Math.max(far, -_corner.z);
+    }
+    const near = camera.position.distanceTo(this.camTarget);
+    const focus = Math.max(near, Math.min(far, near * FOCUS.reach)) + FOCUS.margin * near;
+    return { focus, range: Math.max(FOCUS.minRange, focus * FOCUS.fall) };
+  }
+
+  /** La profondeur de champ (sauf sans animal : les corvées se jouent dans tout le décor). */
+  makeLens() {
+    if (this.headless || this.noAnimal || this.lens) return;
+    const lens = new CareLens(this.renderer, this.high);
+    if (lens.isSupported) this.lens = lens;
   }
 
   /** Mesure pour les planches (mémoire de ce rendu). */
@@ -935,6 +973,7 @@ export class CareStage {
       });
     }
     this.fx = [];
+    this.lens?.dispose();
     this.decor?.dispose?.();
     this.proxy?.dispose();
     if (this.holder) this.scene?.remove(this.holder);

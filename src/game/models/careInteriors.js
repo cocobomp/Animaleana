@@ -35,8 +35,9 @@ export function refugeModel(label) {
   const { w, d } = CARE_SIZE;
   const s = roomShell({
     ...CARE_SIZE, wall: 0xc8dcc8, roof: 0x4b6e5c, roofKind: 'slate', roofH: 2.2, door: 0x2f5a46,
-    sign: [label, '#2f5a46', '🐾'], paint: 0xeef2ea, lambrisTint: 0xd6e6d2,
-    windows: [[-2.7, d / 2, true], [2.7, d / 2, true], [w / 2, -1.75, false], [w / 2, 1.75, false]],
+    sign: [label, '#2f5a46', '🐾'], paint: 0xf1e8d0, lambrisTint: 0x9dbf9f,
+    inside: { sconces: { back: [[-2.2, 0], [0, 0], [2.2, 0]], left: [[0, 0.6]], right: [[0, 0.4]] }, pictures: { left: [{ z: 1.3, y: 1.85, size: 0.46, kind: 'dog' }, { z: 1.95, y: 1.85, size: 0.46, kind: 'heart' }, { z: 2.6, y: 1.85, size: 0.46, kind: 'paw' }], right: [{ z: 2.8, y: 1.85, size: 0.5, kind: 'hills' }] } },
+    windows: [[-3.29, -d / 2, true], [3.29, -d / 2, true], [-2.7, d / 2, true], [2.7, d / 2, true], [w / 2, -1.75, false], [w / 2, 1.75, false]],
     floors: [
       { name: 'parquet', x0: -4.38, x1: 4.38, z0: KENNEL_WALL, z1: 3.38, tile: 1.6 },
       { name: 'dalles', x0: -4.38, x1: 4.38, z0: -3.38, z1: KENNEL_WALL, tile: 1.2, tint: 0xc4bfb4 },
@@ -90,8 +91,9 @@ export function vetModel(label) {
   const { w, d } = CARE_SIZE;
   const s = roomShell({
     ...CARE_SIZE, wall: 0xf6f6f3, roof: 0x5b6d7a, roofKind: 'slate', roofH: 2.2, door: 0x2e7d5b,
-    sign: [label, '#2e7d5b', '🩺'], paint: 0xf4f6f4, lambrisTint: 0xcfe3da,
-    windows: [[-2.7, d / 2, true], [2.7, d / 2, true], [w / 2, -1.75, false], [w / 2, 1.75, false], [-w / 2, -1.2, false]],
+    sign: [label, '#2e7d5b', '🩺'], paint: 0xe6eee8, lambrisTint: 0x8fbdb0,
+    inside: { sconces: { back: [[-0.9, 0], [3.4, 0]], right: [[0, 0]], left: [[0, 0.6]] }, pictures: { back: [{ x: 0.55, y: 1.95, size: 0.6, kind: 'cross' }], right: [{ z: 0.75, y: 1.95, size: 0.5, kind: 'dog' }], left: [{ z: 1.8, y: 1.9, size: 0.6, kind: 'chart' }] } },
+    windows: [[2.1, -d / 2, true], [-2.7, d / 2, true], [2.7, d / 2, true], [w / 2, -1.75, false], [w / 2, 1.75, false], [-w / 2, -1.2, false]],
     floors: [
       { name: 'carrelage', x0: -4.38, x1: EXAM_WALL, z0: -3.38, z1: 3.38, tile: 0.9, tint: 0xb9c6c8 },
       { name: 'dalles', x0: EXAM_WALL, x1: 4.38, z0: -3.38, z1: 3.38, tile: 1.4, tint: 0xb8b2a6 },

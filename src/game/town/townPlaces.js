@@ -5,27 +5,24 @@
 // TOWN_DEFS a la même forme que PLACE_DEFS (src/game/interiorPlaces.js) : Interiors.js construit ces bâtiments-là quand
 // le lieu est la ville. rot 0 : la porte regarde vers +z.
 
-import { petshopModel, PETSHOP, PETSHOP_HALL } from '../models/shopInteriors.js';
 import { t } from '../../i18n.js';
+import { PET_MARKET, PET_MARKET_HALL, PET_MARKET_LIGHT, PET_MARKET_VIEW, petMarketModel } from './petMarketModel.js';
+import { SINK } from './petMarketPlan.js';
 
 /** Où la voiture se gare, où la joueuse descend, et ce qu'elle regarde en arrivant. */
 export const TOWN_CAR = { x: 4.6, z: 33.5, heading: Math.PI };
 export const TOWN_START = { x: 1.4, z: 29.5, look: { x: 4.4, z: 0 } };
 
 export const TOWN_DEFS = {
-  petmarket: { kind: 'petmarket', town: true, x: 8.2, z: -1.5, rot: 0, w: PETSHOP.w, d: PETSHOP.d, top: 6, door: 1.6, extDoor: false },
+  petmarket: { kind: 'petmarket', town: true, x: 8.2, z: -3, rot: 0, w: PET_MARKET.w, d: PET_MARKET.d, top: 6.4, sink: SINK, door: 1.8, extDoor: false },
 };
-export const TOWN_MODELS = { petmarket: () => petshopModel(t('town_petmarket')) };
+export const TOWN_MODELS = { petmarket: () => petMarketModel(t('town_petmarket')) };
 export const TOWN_ROOMS = { petmarket: () => [] };
-export const TOWN_HALLS = { petmarket: () => PETSHOP_HALL };
+export const TOWN_HALLS = { petmarket: () => PET_MARKET_HALL };
 /** Coins où l'on agit dedans : [bâtiment, coin du modèle, icône, clé du texte, rayon, run(game)]. */
-export const TOWN_SPOTS = [
-  ['petmarket', 'counter', '🛒', 'int_spot_shop', 0.8, (game) => game.ui.openBuilding('petshop')],
-];
-export const TOWN_VIEWS = {
-  petmarket: { dir: [0.25, -1], dist: 5.2, pitch: 0.46, tall: { dir: [-0.3, -1], dist: 6.2, pitch: 0.58 } },
-};
-export const TOWN_LIGHTS = { petmarket: { at: [0, 0], y: 2.7, day: 3.2 } };
+export const TOWN_SPOTS = []; // (les rayons de l'animalerie : PetMarket.js)
+export const TOWN_VIEWS = { petmarket: PET_MARKET_VIEW };
+export const TOWN_LIGHTS = { petmarket: PET_MARKET_LIGHT };
 
 /** Les pavés, en rectangles { x0, x1, z0, z1 } : la place, la rue, et le parking (gravier) avant elle. */
 export const PAVED = [

@@ -1,0 +1,87 @@
+// La grande animalerie, bâtie sans rendu : tous les rayons, les jouets, les gamelles ; rien ne dépasse des murs.
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+
+import { BOWL_MODELS } from '../src/sim/petBowls.js';
+import { SHELF_IDS, SHELVES } from '../src/sim/petMarket.js';
+import { PET_TOYS } from '../src/sim/petToys.js';
+
+vi.setConfig({ testTimeout: 60000 });
+
+let market;
+let toys;
+let bowls;
+let plan;
+
+beforeAll(async () => {
+  const ctx2d = new Proxy({}, {
+    get: (_, k) => {
+      if (k === 'measureText') return () => ({ width: 40 });
+      if (k === 'getImageData' || k === 'createImageData') return (x, y, w = 1, h = 1) => ({ data: new Uint8ClampedArray((w | 0 || 1) * (h | 0 || 1) * 4), width: w, height: h });
+      return () => ctx2d;
+    },
+  });
+  globalThis.document ??= {
+    addEventListener() {}, hidden: false, documentElement: { lang: 'fr' }, body: { classList: { add() {}, remove() {} } },
+    getElementById: () => null, createElement: () => ({ getContext: () => ctx2d, style: {}, width: 0, height: 0 }),
+  };
+  globalThis.window ??= { addEventListener() {}, devicePixelRatio: 1, innerWidth: 390, innerHeight: 844 };
+  toys = await import('../src/game/models/petToyModels.js');
+  bowls = await import('../src/game/models/petBowlModels.js');
+  plan = await import('../src/game/town/petMarketPlan.js');
+  market = await import('../src/game/town/petMarketModel.js');
+}, 60000);
+
+const boxOf = (object) => new THREE.Box3().setFromObject(object);
+
+describe('les jouets et les gamelles', () => {
+  it.each(Object.keys(PET_TOYS))('%s : posé au sol, à sa vraie taille', (id) => {
+    for (const color of PET_TOYS[id].colors) {
+      const mesh = toys.petToyModel(id, color);
+      const box = boxOf(mesh);
+      const size = box.getSize(new THREE.Vector3());
+      expect(Math.abs(box.min.y)).toBeLessThan(0.012);
+      expect(size.y).toBeGreaterThan(toys.TOY_SIZE[id].h * 0.7);
+      expect(size.y).toBeLessThan(toys.TOY_SIZE[id].h * 1.35);
+      expect(Math.max(size.x, size.z) / 2).toBeLessThan(toys.TOY_SIZE[id].r * 1.35);
+      toys.disposeToy(mesh);
+    }
+  });
+
+  it.each(Object.keys(BOWL_MODELS))('gamelle %s : à son nom', (model) => {
+    const group = bowls.petBowlModel({ model, color: 'sky', name: 'Rosie' });
+    expect(group.children).toHaveLength(2);
+    expect(boxOf(group).max.y).toBeLessThan(0.13);
+    bowls.disposeBowl(group);
+  });
+});
+
+describe('le magasin', () => {
+  it('se construit, tient dans ses murs et reste léger', () => {
+    const m = market.petMarketModel('Animalerie');
+    const { w, d } = market.PET_MARKET;
+    let meshes = 0;
+    m.detail.traverse((o) => { if (o.isMesh) meshes += 1; });
+    expect(meshes).toBeLessThan(60);
+    const inside = m.rects.slice(m.walls);
+    for (const r of inside) {
+      expect(Math.abs(r.lx) + r.hx).toBeLessThanOrEqual(w / 2);
+      expect(Math.abs(r.lz) + r.hz).toBeLessThanOrEqual(d / 2);
+    }
+    expect(m.seller.root).toBeTruthy();
+    m.update(1);
+  });
+
+  it('chaque rayon a sa place, et on s’y tient sans rien traverser', () => {
+    const m = market.petMarketModel('Animalerie');
+    const inside = m.rects.slice(m.walls);
+    for (const id of SHELF_IDS) {
+      const p = plan.SHELF_PLAN[id];
+      expect(SHELVES[id].items.length).toBeGreaterThan(2);
+      for (const r of inside) {
+        const isOn = Math.abs(p.stand[0] - r.lx) < r.hx + 0.25 && Math.abs(p.stand[1] - r.lz) < r.hz + 0.25;
+        expect(isOn, `${id} : la joueuse est dans un meuble`).toBe(false);
+      }
+    }
+  });
+});

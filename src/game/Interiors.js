@@ -196,7 +196,7 @@ export function buildInteriors(world, group, isHome) {
       hall: HALLS[id](),
     };
     b.entry = id === 'stable' ? b.rooms.find((r) => r.id === 'passage') : null;
-    const y = world.heightAt(def.x, def.z);
+    const y = world.heightAt(def.x, def.z) - (def.sink ?? 0); // (sink : un magasin de plain-pied avec la rue)
     model.group.position.set(def.x, y, def.z);
     model.group.rotation.y = def.rot;
     model.group.userData.building = id;

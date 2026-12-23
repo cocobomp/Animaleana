@@ -21,6 +21,7 @@ const NEXT_AFTER = 0.9; // (s : le temps de lire la note)
 const REACH_TIME = 0.75; // (s : la main au loquet)
 const BACK_SPEED = 1.15; // (m/s, taille 1)
 const GOOD = 7.5;
+const ALMOST = 5; // (en dessous : « Presque ! »)
 const HALF = 0.75; // (m : du milieu du cheval à ses pieds, taille 1)
 const BY_KEYS = ['back', 'spin']; // (au clavier, l'aide parle de touches et pas du joystick)
 const VIEWS = { back: { back: 1.2, pitch: 0.2 }, spin: { back: 1.4, pitch: 0.24 }, bridge: { az: 0.35, back: 0.4, pitch: 0.05 }, gate: { az: 0.2, back: 0.2, pitch: 0.06 } };
@@ -167,6 +168,12 @@ export class CountrySession extends WesternSession {
 
   // ---------------------------------------------------------------- les notes
 
+  /** Sa note, avec un encouragement quand elle est petite. */
+  wordFor(mark, passed) {
+    if (passed) return t('we_passed');
+    return t(mark < ALMOST ? 'we_almost' : 'we_mark', { mark: mark.toLocaleString(getLang(), { maximumFractionDigits: 1 }) });
+  }
+
   marked({ id, mark, passed, last }) {
     const { audio, player } = this.game;
     const isGood = mark >= GOOD;
@@ -177,7 +184,7 @@ export class CountrySession extends WesternSession {
     this.openButton = false;
     Object.assign(this.handling, { limit: Infinity, canBack: false, canSpin: false });
     this.showSteps();
-    this.panel.say(passed ? t('we_passed') : t('we_mark', { mark: mark.toLocaleString(getLang(), { maximumFractionDigits: 1 }) }), isGood ? 'good' : '', 1700);
+    this.panel.say(this.wordFor(mark, passed), isGood ? 'good' : '', 1700);
     audio?.ui?.(isGood ? 'ok' : 'tap');
     if (isGood) this.burst('⭐', player.root.position.clone().setY(player.root.position.y + 2.3 * this.scale + 0.3), 3, 0.9);
     this.applause(mark / 12);

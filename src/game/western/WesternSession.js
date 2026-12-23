@@ -135,7 +135,7 @@ export class WesternSession extends ActivitySession {
     this.outfit.update();
     this.handling.update(dt);
     if (this.state !== 'done') this.play(dt);
-    this.spray.update(dt);
+    this.spray.update(dt, this.arena.glow);
     this.runWaits(dt);
   }
 

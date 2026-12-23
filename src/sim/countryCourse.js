@@ -12,7 +12,8 @@ const WEST = -Math.PI / 2;
 const EAST = Math.PI / 2;
 const NORTH = 0;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-export const mark = (v) => Math.round(clamp(v, 0, 10) * 2) / 2;
+const MARK_MIN = 2; // (essayer compte toujours)
+export const mark = (v) => Math.round(clamp(v, MARK_MIN, 10) * 2) / 2;
 
 export const GATE = { x: 9, z: -8, width: 3, latch: -9.5, reach: 2.4, slow: 1.9 }; // (le loquet : à main droite)
 export const BRIDGE = { x: -1, z: -8, length: 4.4, width: 1.9, height: 0.13, ramp: 0.6 };
@@ -148,7 +149,6 @@ const stop = {
 export const FIGURES = [gate, bridge, slalom, back, circle, spin, stop];
 export const FIGURE_IDS = FIGURES.map((f) => f.id);
 export const FIGURE_MAX_TIME = 40; // (s : après, on passe à la suivante avec une petite note)
-const PASSED_MARK = 2;
 
 export const newCountryRun = () => ({ i: 0, state: FIGURES[0].begin(), marks: [], t: 0, total: 0 });
 export const figureNow = (run) => FIGURES[run.i] ?? null;
@@ -160,7 +160,7 @@ export function countryTick(run, horse, dt) {
   run.t += dt;
   run.total += dt;
   const passed = run.t > FIGURE_MAX_TIME;
-  const m = passed ? PASSED_MARK : f.tick(run.state, horse, dt);
+  const m = passed ? MARK_MIN : f.tick(run.state, horse, dt);
   if (m === null) return null;
   run.marks.push({ id: f.id, mark: m });
   run.i += 1;

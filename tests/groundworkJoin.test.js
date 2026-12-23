@@ -10,6 +10,7 @@ import { newMove, order, stepMove } from '../src/sim/groundworkMove.js';
 
 const DT = 1 / 60;
 const SIZE = { halfWidth: 0.36, halfLength: 0.75 };
+const NOSE = 1.5; // (m) de son milieu à ses naseaux
 const free = () => true;
 
 /** Toi et lui ; go(t, speed, heading) : tu marches (ou pas) t secondes. */
@@ -24,7 +25,7 @@ function pair({ x = -0.9, z = -0.35, heading = 0 } = {}) {
       you.x += Math.sin(to) * speed * DT;
       you.z += Math.cos(to) * speed * DT;
       const lag = speed < JOIN.stop ? 0 : stopLength(m.speed);
-      const env = { at: you, circle: { x: 0, z: 0, r: 4 }, scale: 1, stride: 1, nose: 1.5, leader: you, spot: followSpot(you, [], { size: SIZE, free, lag }) };
+      const env = { at: you, circle: { x: 0, z: 0, r: 4 }, scale: 1, stride: 1, nose: NOSE, leader: you, spot: followSpot(you, [], { size: SIZE, free, lag }) };
       seen.push(...stepMove(m, env, DT).map((e) => e.type));
       each?.();
     }
@@ -96,6 +97,29 @@ describe('le join-up', () => {
     expect(near).toBeGreaterThan(0.45);
     expect(p.seen().far).toBeLessThan(2.4);
     expect(p.m.speed).toBeGreaterThan(PACE.walk * 0.7);
+  });
+
+  it.each([['à gauche', 1.57], ['à droite', -1.57], ['de l\'autre côté', 2.8]])('tu te tournes d\'un coup %s, encore et encore : sa tête ne te balaie jamais', (_, turn) => {
+    const p = pair();
+    let near = 99;
+    let spun = 0;
+    let last = p.m.heading;
+    const watch = () => {
+      near = Math.min(near, Math.hypot(p.m.x + Math.sin(p.m.heading) * NOSE - p.you.x, p.m.z + Math.cos(p.m.heading) * NOSE - p.you.z));
+      spun += Math.abs(wrapAngle(p.m.heading - last));
+      last = p.m.heading;
+    };
+    p.go(4, 1.3);
+    for (let k = 1; k <= 6; k++) {
+      p.go(3, 0, k * turn, watch);
+      p.go(3, 1.3, k * turn, watch);
+    }
+    p.go(5, 1.3, 6 * turn, watch);
+    expect(Math.abs(wrapAngle(p.m.heading - p.you.heading))).toBeLessThan(0.2);
+    expect(p.seen().right).toBeGreaterThan(0.6);
+    expect(near).toBeGreaterThan(0.4);
+    expect(spun).toBeLessThan(6 * 2 * Math.PI);
+    expect(p.m.follow.stops).toBeGreaterThanOrEqual(5);
   });
 
   it('il n\'arrive pas à sa place : il n\'essaie pas sans fin', () => {

@@ -357,6 +357,8 @@ if (cOn > 0.5) {
     float disc = 1.0 - smoothstep(0.25, 0.75, length(nq * vec2(0.9, 1.1)));
     noseK = vCmpPart.z * (1.0 - vCmpPart.x) * smoothstep(0.0, 0.3, 1.0 - abs(vCmpPos.z - cKeepS[0].z) / (1.6 * cKeepS[0].w)) * max(line * 0.6, disc * 0.55);
   }
+  // (l'intérieur de la bouche, rouge vif sur la photo, dessinait un trait de rouge à lèvres : un pli sombre à peine rosé)
+  kc = mix(kc, vec3(0.2, 0.12, 0.11), smoothstep(0.12, 0.3, kc.r - kc.g));
   diffuseColor.rgb = mix(nc, kc, keep);
   diffuseColor.rgb = mix(diffuseColor.rgb, noseC * mix(vec3(1.0), min(coat * 1.3 + 0.1, vec3(1.0)), 0.6), noseK);
   // Intérieur des oreilles : peau rose sous un duvet clair (face tournée selon cEarIn, côté de l'oreille), veines fines.
@@ -496,6 +498,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v12');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v13');
   return mat;
 }

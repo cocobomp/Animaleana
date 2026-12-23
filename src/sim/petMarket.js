@@ -27,7 +27,7 @@ export const SHELVES = {
   beds: { emoji: '🧺', items: list('bed', ['cushion', 'donut', 'crate', 'tent', 'sofa', 'wicker']) },
   toys: { emoji: '🎾', items: list('toy', Object.keys(PET_TOYS).filter((id) => !CAT_CORNER.includes(id))) },
   bowls: { emoji: '🥣', items: list('bowl', Object.keys(BOWL_MODELS)) },
-  wear: { emoji: '🧥', items: list('gear', ['collar', 'dogCoat', 'leash']) },
+  wear: { emoji: '🧥', items: list('gear', ['collar', 'harness', 'dogCoat', 'leash']) },
   treats: { emoji: '🍪', items: list('treat', Object.keys(TREATS)) },
   cats: { emoji: '🐱', items: list('toy', CAT_CORNER) },
 };

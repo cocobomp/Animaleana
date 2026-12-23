@@ -21,7 +21,8 @@ const STOCKED = {
   toys: (u, y) => (u < 0 ? ['plushDuck', 'frisbee', 'squeakyBall', 'chewBone'] : ['plushDuck', 'knotRope', 'treatToy', 'wickerBall'])[row(y)],
   bowls: (u, y) => ['steel', 'duo', 'steel', 'ceramic'][row(y)],
   wear: (u, y) => {
-    if (u > 0 || y < 0.7) return 'dogCoat';
+    if (u > 0) return 'dogCoat';
+    if (y < 0.98) return 'harness';
     return y > 1.25 ? 'collar' : 'leash';
   },
   treats: (u) => ['biscuit', 'chicken', 'salmon', 'sausage', 'cream'][Math.min(4, Math.max(0, Math.floor((u + 1.3) / 0.52)))],

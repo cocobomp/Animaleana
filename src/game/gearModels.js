@@ -15,6 +15,7 @@ import { breastplate } from './models/breastplates.js';
 import { colorStirrup, fleeceCloth, gemLine, girthLine, glitterCloth, innerBraid, shineBrow, softLining } from './models/classicWorn.js';
 import { earNet } from './models/earNet.js';
 import { poloWrap, westernBell, westernBoot } from './models/legWear.js';
+import { wearHarness } from './models/petHarness.js';
 import { westernHeadstall } from './models/westernHead.js';
 import { westernPad, westernSaddleWorn } from './models/westernWorn.js';
 import { BUCKLE, buckleGeometry, keeperGeometry, strapFrame } from './models/tackHardware.js';
@@ -1216,6 +1217,7 @@ function buildDogGear(model, gear, add) {
       add.skin(add(model.root, strap(pts, 0.008, 0.003), belt));
     }
   }
+  if (gear.harness) wearHarness(model, gear, add); // 🎽 (petHarness.js)
 }
 
 // ------------------------------------------------------------------ autres animaux

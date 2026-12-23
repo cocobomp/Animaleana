@@ -11,6 +11,7 @@ import { BLANKET_COLORS } from '../../sim/gear.js';
 import { TREATS } from '../../sim/petMarket.js';
 import { PET_TOYS } from '../../sim/petToys.js';
 import { addBowl, addJar } from '../models/petBowlModels.js';
+import { standing } from '../models/petHarness.js';
 import { addToy } from '../models/petToyModels.js';
 import { ball, placed, shade } from '../models/petToyShapes.js';
 import { DISC, FLOOR, NICHE_Y, SHELF_PLAN } from './petMarketPlan.js';
@@ -105,7 +106,7 @@ const STOCK = {
     along(...left, 0.26, (u, i) => leashOnHook(set, colors[(i * 2 + 1) % colors.length], [u, 1.12, 0.05]));
     const right = [NICHE.w / 2, half];
     for (const [k, y] of ROWS.entries()) along(...right, k ? 0.46 : 0.62, (u, i) => coatOnBust(set, colors[(i + k * 2) % colors.length], { at: [u, y, 0.23], scale: k ? 0.82 : 1.05, turn: Math.PI / 2 - 0.5 }));
-    along(...left, 0.46, (u, i) => coatOnBust(set, colors[(i + 3) % colors.length], { at: [u, ROWS[0], 0.23], scale: 0.82, turn: Math.PI / 2 - 0.5 }));
+    for (const y of [ROWS[0], ROWS[1]]) along(...left, 0.34, (u, i) => harnessOnBust(set, colors[(i + (y > ROWS[0] ? 3 : 1)) % colors.length], { at: [u, y, 0.21], scale: 1.05, turn: 0.45 }));
   },
 };
 
@@ -155,6 +156,15 @@ function coatOnBust(set, color, where) {
     s.add(new THREE.CylinderGeometry(0.083, 0.08, 0.235, 16, 1, true, -Math.PI * 0.64, Math.PI * 1.28), color, [0, 0.224, -0.01], along90);
     s.add(new THREE.TorusGeometry(0.0565, 0.0105, 5, 16), shade(color, 1.45), [0, 0.268, 0.118], [0.75, 0, 0]);
     for (const z of [-0.085, 0.055]) s.add(new THREE.TorusGeometry(0.081, 0.006, 4, 16), 0x3a3330, [0, 0.221, z], [0, 0, 0], [0.97, 1.02, 1.4]);
+  });
+}
+
+/** Un harnais sur son petit support de bois. */
+function harnessOnBust(set, color, where) {
+  placed(set, where, (s) => {
+    s.add(ball(0.074, true), PALE, [0, 0.112, 0], [0, 0, 0], [1, 1.28, 1.35]);
+    s.add(new THREE.CylinderGeometry(0.07, 0.076, 0.014, 16), 0xc79a63, [0, 0.007, -0.02]);
+    standing(s, color);
   });
 }
 

@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { COLORS } from '../../sim/gear.js';
 import { colorStirrup, fleeceCloth, gemGeometry, gemMat, glitterCloth } from './classicWorn.js';
 import { poloWrap, westernBell, westernBoot } from './legWear.js';
+import { harnessModel } from './petHarness.js';
 import { TACK_PARTS as P, bridleModel, halterModel, isLite, padModel } from './tackModels.js';
 import { conchoGeometry, silverMat } from './westernLeather.js';
 import { wovenMat } from './wovenPattern.js';
@@ -270,6 +271,7 @@ const MODELS = {
   earNet: earNetModel,
   girthSheep: hungGirth,
   stirrupsColor: hungStirrups,
+  harness: harnessModel,
 };
 
 /** Le modèle posé de cet objet, ou null s'il est fait par tackModels.js. */

@@ -109,6 +109,7 @@ export const GEAR = {
   // --- Chiens et chats
   dogCoat: { emoji: '🧥', price: 40, species: ['dog'], slot: 'blanket', type: 'dogCoat', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {}, weather: { rain: true, snow: true, hotAt: 18 } },
   collar: { emoji: '📿', price: 15, species: ['dog', 'cat'], slot: 'neck', type: 'collar', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {} },
+  harness: { emoji: '🎽', price: 28, species: ['dog'], slot: 'harness', type: 'harness', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {} },
   leash: { emoji: '🦮', price: 15, species: ['dog'], slot: 'leash', type: 'leash', discipline: 'pets', fx: {} },
   // --- Le western complet, et ce qui manquait au classique (un fichier chacun)
   ...WESTERN_GEAR,
@@ -129,7 +130,7 @@ export const TACK_CATEGORIES = [
   { id: 'blanket', emoji: '🧣', items: withMore('blanket', ['blanketSummer', 'blanketRain', 'blanket', 'flyMask']) },
   { id: 'halter', emoji: '🔗', items: withMore('halter', ['halter', 'halterLeather', 'halterRope', 'neckRope']) },
   { id: 'helmet', emoji: '⛑️', items: withMore('helmet', ['helmet', 'helmetSparkle']) },
-  { id: 'pets', emoji: '🐶', items: ['collar', 'leash', 'dogCoat'] },
+  { id: 'pets', emoji: '🐶', items: ['collar', 'leash', 'dogCoat', 'harness'] },
 ];
 
 const TYPES = new Set(Object.values(GEAR).map((d) => d.type));

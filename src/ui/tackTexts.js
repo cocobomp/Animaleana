@@ -120,6 +120,9 @@ export const TACK_FR = {
   gear_collar: 'Collier',
   tk_d_collar: 'Joli et pratique, avec sa petite médaille.',
   geard_collar: 'Avec la laisse, pour promener ton chien.',
+  gear_harness: 'Harnais',
+  tk_d_harness: 'Tout doux devant, il ne serre jamais son cou.',
+  geard_harness: 'Confortable en promenade, avec une poignée sur le dos.',
   gear_leash: 'Laisse',
   tk_d_leash: 'Pour promener ton chien en toute sécurité.',
   geard_leash: 'Promenade en laisse (avec le collier).',
@@ -184,6 +187,7 @@ export const TACK_FR = {
   tk_slot_neckRope: 'Cordelette',
   tk_slot_head: 'Bonnet',
   tk_slot_neck: 'Collier',
+  tk_slot_harness: 'Harnais',
   tk_slot_leash: 'Laisse',
 
   // --- Écrans
@@ -336,6 +340,9 @@ export const TACK_EN = {
   gear_collar: 'Collar',
   tk_d_collar: 'Pretty and handy, with a little name tag.',
   geard_collar: 'With the leash, to walk your dog.',
+  gear_harness: 'Harness',
+  tk_d_harness: 'Soft in front, it never squeezes the neck.',
+  geard_harness: 'Comfy on walks, with a handle on the back.',
   gear_leash: 'Leash',
   tk_d_leash: 'To walk your dog safely.',
   geard_leash: 'Walks on a leash (with the collar).',
@@ -396,6 +403,7 @@ export const TACK_EN = {
   tk_slot_neckRope: 'Neck rope',
   tk_slot_head: 'Fly mask',
   tk_slot_neck: 'Collar',
+  tk_slot_harness: 'Harness',
   tk_slot_leash: 'Leash',
 
   tk_title: 'Tack room',

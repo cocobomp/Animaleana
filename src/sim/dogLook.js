@@ -48,7 +48,7 @@ export const DOG_BUILDS = {
   // ---- moyens et grands (shiba) ; fur < 0 : le double poil du shiba est raccourci (races à poil ras)
   // (labrador, beagle : tête un peu moins grosse, museau plus long, pattes et encolure un peu plus longues — d'après les
   // chiens de Rocketbox et des photos : ils avaient encore une tête de chiot)
-  labrador: { legs: 1.02, legW: 1.08, back: 1.08, girth: 1.16, headW: 0.88, head: 1.0, snout: 1.22, muzzleW: 1.15, neck: 1.05, ears: 'floppy', earSize: 1.1, tail: 'otter', tailThick: 0.95, fur: -0.012, earLen: 1.0, cheek: 1, mouth: 1, flews: 0.7, skullFlat: 0.6, stop: 0.7, square: 0.6, eyeOpen: 0.7, neckSlim: 1 },
+  labrador: { legs: 1.02, legW: 1.08, back: 1.08, girth: 1.16, headW: 0.88, head: 1.0, snout: 1.2, muzzleW: 1.0, neck: 1.05, ears: 'floppy', earSize: 1.1, tail: 'otter', tailThick: 0.95, fur: -0.012, earLen: 1.0, cheek: 1, mouth: 1, flews: 0.7, skullFlat: 0.6, stop: 0.9, square: 0.4, eyeOpen: 0.7, neckSlim: 1 },
   // (berger : comparé au berger allemand de Rocketbox — un vrai chien de travail —, pattes et encolure plus longues, tête
   // moins grosse, museau plus long : la tête de shiba agrandie lui faisait une bouille de chiot)
   berger_allemand: { legs: 1.08, back: 1.12, girth: 1.0, headW: 0.86, head: 0.98, snout: 1.48, neck: 1.1, ears: 'pointed', earSize: 1.25, tail: 'sabre', tailLen: 1.15, fur: 0.004, slope: 1, cheek: 0.6, mouth: 0.6, eyeOpen: 0.3 },

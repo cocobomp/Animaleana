@@ -14,7 +14,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { strawTexture, emojiTexture } from '../textures.js';
 import { isHigh } from '../gfx.js';
-import { alloyWheel, carCurve, carPaint, mirrorMaterial, shapeBody, trailerCurve, underShadow } from './vehicleBody.js';
+import { alloyWheel, carCurve, carPaint, mirrorMaterial, roofLining, shapeBody, trailerCurve, underShadow } from './vehicleBody.js';
 
 const V2 = THREE.Vector2;
 const V3 = THREE.Vector3;
@@ -44,7 +44,7 @@ function palette(color, accent) {
     trim: std(0x575a60, 0.8),
     carpet: std(0x2a2a2c, 1),
     lining: std(0xe6e3dc, 0.85),
-    headliner: std(0x8c8d90, 0.95, 0, { envMapIntensity: 0.3, emissive: 0x2c2e32 }), // (le ciel de toit ne voit que l'habitacle)
+    headliner: roofLining(), // (le ciel de toit)
     kick: std(0x4a4d52, 0.9),
     mat: std(0x2f3133, 0.95, 0, { map: rubberTexture() }),
     pad: std(0x2a3a52, 0.75),

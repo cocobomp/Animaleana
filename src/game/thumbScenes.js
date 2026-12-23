@@ -241,6 +241,7 @@ const WORN_VIEW = {
   // (filets : cadrés sur le mors et la muserolle, sur un alezan — sauf le havane, trop proche : sur le gris)
   bridle: { dir: [1, 0.12, 0.62], grow: 1.08, min: 0.15, shadow: false, mouth: [0.4, 0.5], tone: (c) => (c === 'havana' ? 'light' : 'mid') },
   halter: { dir: [1, 0.16, 0.7], grow: 1.1, min: 0.26, shadow: false, mouth: [0.8, 0.82] },
+  neckRope: { dir: [1, 0.16, 0.95], grow: 1.16, min: 0.6, shadow: false },
   head: { dir: [1, 0.2, 0.8], grow: 1.15, min: 0.32, shadow: false },
   legs: { dir: [1, 0.3, 0.8], grow: 1.12, min: 0.5 },
   bells: { dir: [1, 0.3, 0.75], grow: 1.25, min: 0.3, front: true },

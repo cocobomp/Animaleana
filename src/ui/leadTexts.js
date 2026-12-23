@@ -5,12 +5,13 @@
 export const LEAD_FR = {
   // Mener au licol
   lead_take: 'Mener au licol',
+  lead_takeRope: 'Mener à la cordelette',
   lead_drop: 'Lâcher la longe',
   lead_takeHint: 'Il marche à ta droite. Il s\'arrête quand tu t\'arrêtes, il trotte si tu cours.',
   lead_takeHint_f: 'Elle marche à ta droite. Elle s\'arrête quand tu t\'arrêtes, elle trotte si tu cours.',
-  lead_on: '🐴 Tu mènes {name} au licol. Marche : il te suit au pas. Cours : il trotte !',
-  lead_on_f: '🐴 Tu mènes {name} au licol. Marche : elle te suit au pas. Cours : elle trotte !',
-  lead_onMounted: '🐴 {name} marche à côté de ton cheval, au licol.',
+  lead_on: '🐴 Tu mènes {name}. Marche : il te suit au pas. Cours : il trotte !',
+  lead_on_f: '🐴 Tu mènes {name}. Marche : elle te suit au pas. Cours : elle trotte !',
+  lead_onMounted: '🐴 {name} marche à côté de ton cheval.',
   lead_off: '✋ Tu as lâché la longe : {name} reste ici.',
   lead_status: 'Tu mènes {name}',
   r_tooMany: 'Tu tiens déjà un cheval en main. Lâche-le d\'abord (ou monte à cheval pour en mener deux).',
@@ -43,12 +44,13 @@ export const LEAD_FR = {
 
 export const LEAD_EN = {
   lead_take: 'Lead on the halter',
+  lead_takeRope: 'Lead with the neck rope',
   lead_drop: 'Let go of the rope',
   lead_takeHint: 'He walks on your right. He stops when you stop, and trots if you run.',
   lead_takeHint_f: 'She walks on your right. She stops when you stop, and trots if you run.',
   lead_on: '🐴 You are leading {name}. Walk: he walks with you. Run: he trots!',
   lead_on_f: '🐴 You are leading {name}. Walk: she walks with you. Run: she trots!',
-  lead_onMounted: '🐴 {name} walks beside your horse, on the halter.',
+  lead_onMounted: '🐴 {name} walks beside your horse.',
   lead_off: '✋ You let go of the rope: {name} stays here.',
   lead_status: 'Leading {name}',
   r_tooMany: 'You are already leading a horse. Let go first (or ride to lead two).',

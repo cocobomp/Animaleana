@@ -5,7 +5,7 @@
 import { h } from './dom.js';
 import { t } from '../i18n.js';
 import {
-  GEAR, TACK_CATEGORIES, COLORS, SIZES, gearPrice, sizeOf, fitReason, stockOf, ownedVariant, freeStock,
+  GEAR, TACK_CATEGORIES, COLORS, SECOND_COLORS, SIZES, gearPrice, sizeOf, fitReason, stockOf, ownedVariant, freeStock,
   wornBy, defaultSize, riderHelmet, sizeFor, swapSize, isAway, atHomeCount, tooYoungForTack,
 } from '../sim/gear.js';
 import { TOOLS, hasTool, toolShown } from '../sim/tools.js';
@@ -18,7 +18,13 @@ import { thumb, thumbsFor, photoDouble } from '../game/thumbScenes.js'; // vigne
 import { aboveGround } from '../game/thumbs.js';
 import * as THREE from 'three';
 
-const hex = (key) => `#${(COLORS[key] ?? 0x888888).toString(16).padStart(6, '0')}`;
+const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
+/** Fond d'une pastille de couleur (deux couleurs : en rayures). */
+function swatch(key) {
+  const first = css(COLORS[key] ?? 0x888888);
+  const second = SECOND_COLORS[key];
+  return second === undefined ? first : `repeating-linear-gradient(135deg, ${first} 0 7px, ${css(second)} 7px 14px)`;
+}
 const name = (id) => t(`gear_${id}`);
 const catOf = (id) => TACK_CATEGORIES.find((c) => c.items.includes(id))?.id ?? 'saddle';
 
@@ -230,7 +236,7 @@ function renderItem(ui, id) {
   if (def.colors?.length > 1) {
     out.push(head(`${t('tk_colors')} : ${t(`col_${color}`)}`), h('div', { class: 'swatches' }, def.colors.map((c) => h('button', {
       class: `swatch-btn ${c === color ? 'selected' : ''}`,
-      style: { background: hex(c) },
+      style: { background: swatch(c) },
       'aria-label': t(`col_${c}`),
       title: t(`col_${c}`),
       onClick: () => { shop.color[id] = c; p.tackColors = { ...(p.tackColors ?? {}), [id]: c }; ui.renderPanel(); },
@@ -360,6 +366,7 @@ const TRY_VIEW = {
   blanket: { dir: [1, 0.32, 0.58], whole: true, grow: 1.04 },
   bridle: { dir: [1, 0.2, 0.62], grow: 1.55, min: 0.6 },
   halter: { dir: [1, 0.2, 0.62], grow: 1.55, min: 0.6 },
+  neckRope: { dir: [1, 0.2, 0.9], grow: 1.5, min: 0.8 },
   head: { dir: [1, 0.22, 0.62], grow: 1.5, min: 0.6 },
   legs: { dir: [1, 0.25, 0.7], whole: true, grow: 1.04 },
   bells: { dir: [1, 0.25, 0.7], grow: 1.15, min: 0.7 },
@@ -427,7 +434,7 @@ function equipOn(ui, id, a, color) {
 
 // ---------------------------------------------------------------- dans la fiche d'un animal
 
-const SLOT_ORDER = ['saddle', 'surcingle', 'pad', 'bridle', 'halter', 'blanket', 'legs', 'bells', 'head', 'neck', 'leash'];
+const SLOT_ORDER = ['saddle', 'surcingle', 'pad', 'bridle', 'halter', 'neckRope', 'blanket', 'legs', 'bells', 'head', 'neck', 'leash'];
 
 /** Équipement d'un animal : ce qu'il porte, par emplacement, et ce qu'on a de rangé qui lui va. */
 export function animalGearSection(ui, a) {
@@ -453,7 +460,7 @@ export function animalGearSection(ui, a) {
     rows.length ? rows.map(({ slot, worn, spare, home }) => h('div', { class: 'gear-row' },
       h('span', { class: 'gear-name' }, h('small', { class: 'tk-slot' }, t(`tk_slot_${slot}`)), ' ',
         worn ? h('b', {}, `${GEAR[worn.item].emoji} ${name(worn.item)}`) : h('span', { class: 'note' }, t('tk_none')),
-        worn?.color ? h('span', { class: 'swatch-dot tk-dot', style: { background: hex(worn.color) } }) : null),
+        worn?.color ? h('span', { class: 'swatch-dot tk-dot', style: { background: swatch(worn.color) } }) : null),
       worn ? h('button', { class: 'small', onClick: () => { g.unequip(a, slot); ui.renderPanel(); } }, t('gearRemove')) : null,
       ...spare.slice(0, 3).map((id) => h('button', { class: 'small primary', onClick: () => { g.equip(a, id, colorOf(p, id), { exact: true }); ui.renderPanel(); } }, `${GEAR[id].emoji} ${name(id)}`)),
       // (toucher : le message explique qu'il est resté à la maison, pas dans le coffre)
@@ -493,7 +500,7 @@ function matchyLine(ui, a) {
   return h('div', { class: 'mx-line' },
     h('span', { class: 'mx-dots' }, h('b', {}, t('mx_title')), m.pieces.map((x) => h('span', {
       class: `mx-dot ${x.ok ? 'ok' : ''}`,
-      style: x.ok ? { background: hex(x.color) } : null,
+      style: x.ok ? { background: swatch(x.color) } : null,
       title: title(x),
       role: 'img',
       'aria-label': title(x),

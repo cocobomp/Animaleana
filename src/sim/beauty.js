@@ -233,7 +233,7 @@ export const isReady = (a, now) => checklist(a, now).filter((l) => l.required).e
 // ---------------------------------------------------------------- accessoires assortis (sellerie)
 
 /** Famille de couleur d'un objet de la sellerie (src/sim/gear.js, COLORS) → couleur de ruban. */
-const COLOR_FAMILY = { red: 'red', pink: 'pink', navy: 'blue', sky: 'blue', turquoise: 'blue', green: 'green', purple: 'purple', white: 'white', gold: 'yellow', silver: 'white' };
+const COLOR_FAMILY = { red: 'red', pink: 'pink', navy: 'blue', blue: 'blue', sky: 'blue', turquoise: 'blue', green: 'green', purple: 'purple', white: 'white', gold: 'yellow', silver: 'white' };
 /** L'accessoire de présentation de chaque espèce : le licol (gros animaux) ou le collier. */
 const ACCESSORY_SLOT = { horse: 'halter', cow: 'halter', goat: 'halter', dog: 'neck', cat: 'neck' };
 

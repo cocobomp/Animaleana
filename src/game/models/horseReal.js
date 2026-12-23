@@ -4387,6 +4387,7 @@ function tailLength(geo) {
  * body) changée en maillage lié au squelette : chaque sommet prend les poids de la peau la plus proche
  * (tronc, épaules, hanches, côtes). Elle suit alors les hanches, les épaules et la respiration au lieu
  * de rester rigide sur le dos (le pelage la traversait sur la croupe et les flancs).
+ * Une pièce qui a déjà ses os (la cordelette, neckRope.js) est seulement liée au squelette.
  * Renvoie le nouveau maillage (à la place de l'ancien, retiré de son parent).
  */
 /** Écart en plus (m) de l'équipement lié à la peau là où la peau voisine suit la cuisse (× son poids). */
@@ -4394,6 +4395,7 @@ const GEAR_LEG_GAP = 0.024;
 /** Portée en z (m) au-delà de la tranche mesurée où la peau de la cuisse compte (elle avance avec le membre). */
 const LEG_REACH = 0.08;
 function skinGear(model, S, mesh, hb) {
+  if (mesh.geometry.attributes.skinIndex) return bindGear(model, mesh, hb);
   const coat = S.coatGeo;
   const cp = coat.attributes.position;
   const csi = coat.attributes.skinIndex;
@@ -4558,9 +4560,16 @@ function skinGear(model, S, mesh, hb) {
   }
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  return bindGear(model, mesh, hb);
+}
+
+/** Le maillage mesh, dont chaque sommet a déjà ses os, lié au squelette du cheval (à la place de mesh). */
+function bindGear(model, mesh, hb) {
+  const geo = mesh.geometry;
+  const { position, skinIndex, skinWeight } = geo.attributes;
   // (la boîte du cheval la contient : elle est éliminée hors champ avec lui ; une pièce retirée laisse sa
   // trace dans les boîtes des os, un peu plus larges, jamais trop petites)
-  growBoneBoxes(hb.boneBox, pos, si, sw, n);
+  growBoneBoxes(hb.boneBox, position, skinIndex.array, skinWeight.array, position.count);
   const sk = new HorseMesh(geo, mesh.material, hb);
   sk.castShadow = mesh.castShadow;
   sk.receiveShadow = true;

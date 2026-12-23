@@ -28,7 +28,7 @@ import { openActivities } from './activities.js';
 import { TOOLS, toolAtHome } from '../sim/tools.js';
 import { isSandbox, canAfford } from '../sim/profile.js';
 import { WORMER_COST } from '../sim/horseHealth.js'; // le prix du vermifuge
-import { wears, freeBridle, freeSaddle } from '../sim/gear.js'; // brider après la selle
+import { wears, freeBridle, freeSaddle, ridesInNeckRope } from '../sim/gear.js'; // brider après la selle
 import { beatRing } from '../sim/posting.js'; // ⬆️ trot enlevé
 import { fmtCross } from '../sim/freeJumps.js'; // ⏱️ le chrono du cross
 import { maybeShowNews } from './news.js'; // 🐴 quoi de neuf ?
@@ -1540,7 +1540,8 @@ export class UI {
     const quality = await runMinigame(this, a, 'saddle');
     if (quality === null) return null;
     if (!g.saddle(a)) return null;
-    if (!wears(a, 'bridle') && freeBridle(g.profile, a, { home: g.isHome })) {
+    // (avec sa cordelette, on le monte sans filet)
+    if (!wears(a, 'bridle') && !ridesInNeckRope(a) && freeBridle(g.profile, a, { home: g.isHome })) {
       const q = await runMinigame(this, a, 'bridle', { quick: (g.profile.stats?.horse_bridle ?? 0) >= 3 });
       if (q === null) return null;
       g.bridle(a);

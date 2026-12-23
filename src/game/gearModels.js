@@ -9,6 +9,7 @@ import { BLANKET_COLORS, COLORS, GEAR } from '../sim/gear.js';
 import { loft } from './models/shapes.js';
 import { rayHit, sdfNormal } from './models/sdf.js';
 import { SADDLE_STYLES, TACK_PARTS, flapOutline, sideHorns } from './models/tackModels.js';
+import { neckRopeGeometry } from './models/neckRope.js';
 import { shellGeometry } from './models/ruminantGear.js';
 import { BUCKLE, buckleGeometry, keeperGeometry, strapFrame } from './models/tackHardware.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -288,6 +289,8 @@ export function buildGear(model, look, gear = {}) {
   // jusqu'aux mains du cavalier. { parent, points (repère du parent), color }.
   if (add.reins) group.userData.reins = add.reins;
   if (add.saddle) group.userData.saddle = add.saddle;
+  // Cordelette : son dessus passe par les mains du cavalier s'il monte sans filet (Player, HeldRope).
+  if (add.neckRope) group.userData.neckRope = add.neckRope;
   if (add.surcingle) group.userData.surcingle = add.surcingle; // voltige : poignées et anneaux (src/game/Vaulting.js)
   return group;
 }
@@ -297,12 +300,14 @@ export function buildGear(model, look, gear = {}) {
 /** Longueur d'une ligne brisée (points THREE.Vector3). */
 const lineLength = (pts) => pts.reduce((acc, p, i) => (i ? acc + p.distanceTo(pts[i - 1]) : 0), 0);
 
-/** Couleur (hex) d'un objet porté : sa couleur choisie, sinon la première du modèle. */
-function gearColor(entry, fallback) {
+/** Couleur (clé) d'un objet porté : la sienne, sinon la première du modèle. */
+function gearColorKey(entry) {
   const def = GEAR[entry?.item];
-  const key = def?.colors?.includes(entry?.color) ? entry.color : def?.colors?.[0];
-  return COLORS[key] ?? BLANKET_COLORS[entry?.color] ?? fallback;
+  return def?.colors?.includes(entry?.color) ? entry.color : def?.colors?.[0];
 }
+
+/** Couleur (hex) d'un objet porté : sa couleur choisie, sinon la première du modèle. */
+const gearColor = (entry, fallback) => COLORS[gearColorKey(entry)] ?? BLANKET_COLORS[entry?.color] ?? fallback;
 
 function buildHorseGear(model, look, gear, add) {
   const { torso, head } = model.sdf;
@@ -351,6 +356,11 @@ function buildHorseGear(model, look, gear, add) {
   if (gear.saddle) horseSaddle(model, gear, add);
   else if (gear.pad && !vaultPadT) horsePad(model, gear, add, SADDLE_STYLES.saddle); // tapis seul (sans selle) : il se voit
   if (gear.surcingle && !gear.saddle) horseSurcingle(model, gear, add, vaultPadT);
+
+  if (gear.neckRope) {
+    const { geometry, ...parts } = neckRopeGeometry(model);
+    add.neckRope = { mesh: add.skin(add(body, geometry, P.ropeMat(gearColorKey(gear.neckRope)))), ...parts };
+  }
 
   const bridle = gear.bridle;
   const halter = gear.halter && !bridle;

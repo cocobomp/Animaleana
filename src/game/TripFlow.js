@@ -102,7 +102,7 @@ export class TripFlow {
       // À cheval : pas de véhicule. On monte le cheval, les autres suivent ; le matériel va dans les sacoches.
       const others = travellers.filter((a) => a !== horse);
       const noLead = others.find((a) => !canLead(a, { strict: true }).ok);
-      if (noLead) return this.ui.toast(ta('r_needHalter', noLead), 5000);
+      if (noLead) return this.ui.toast(ta('actv_why_needHalter', noLead), 5000);
       this.loading = { ...base, ids: travellers.map((a) => a.id), vehicle: null, riderId: horse.id };
       showDepartChoice(this.ui, this);
       return true;

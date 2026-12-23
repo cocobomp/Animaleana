@@ -3,7 +3,7 @@
 import { t, ta } from '../i18n.js';
 import { getBreed } from '../sim/species.js';
 import { freeStock, sizeFor, fitReason } from '../sim/gear.js';
-import { isLedInHand } from '../sim/leading.js';
+import { isLedInHand, leadHold } from '../sim/leading.js';
 import { SIDE_SADDLE_ITEM, seatStyle } from '../sim/sideSaddle.js';
 
 /** Poney miniature (Falabella, Mini-Shetland) : on ne le monte pas. */
@@ -12,12 +12,12 @@ export const isMiniPony = (a) => !!getBreed(a.species, a.breed)?.noRide && !a.le
 /** Le petit mot sous le nom d'un poney miniature, ou ''. */
 export const miniNote = (a) => (isMiniPony(a) ? ` · ${ta('mini_note', a)}` : '');
 
-/** « 🐴 Mener au licol » / « ✋ Lâcher la longe » (le cheval suit sans longe en liberté : texte habituel). */
+/** « 🐴 Mener au licol » (ou à la cordelette) / « ✋ Lâcher la longe » (le cheval suit sans longe en liberté : texte habituel). */
 export function leadItem(ui, a) {
   const g = ui.game;
   const led = isLedInHand(a);
   const free = a.following && !led; // (en liberté, sans licol)
-  let label = t('lead_take');
+  let label = t(leadHold(a) === 'neckRope' ? 'lead_takeRope' : 'lead_take');
   if (led) label = t('lead_drop');
   else if (free) label = t('act_stay');
   return {

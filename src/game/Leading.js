@@ -5,9 +5,10 @@ import * as THREE from 'three';
 
 import { t } from '../i18n.js';
 import { COLORS } from '../sim/gear.js';
-import { canLeadInHand, isLedInHand, leadSlot } from '../sim/leading.js';
+import { canLeadInHand, isLedInHand, leadHold, leadSlot } from '../sim/leading.js';
 import { armIK } from './models/avatarRig.js';
 import { createLeadRope } from './models/leadRope.js';
+import { ropePoint } from './models/neckRope.js';
 import { horseSize } from './leadStep.js';
 import { enclosure, inside } from './nav.js';
 import { LeadButton } from '../ui/leadButton.js';
@@ -26,9 +27,14 @@ const LEFT_HAND = 0;
 const _hand = new THREE.Vector3();
 const _ring = new THREE.Vector3();
 
-/** L'anneau du licol (ou du filet) sous la tête ; sinon un point sous le menton. Mis en cache par harnachement. */
+/**
+ * L'anneau du licol (ou du filet) sous la tête ; le nœud de la cordelette ; sinon un point sous le menton. Mis en cache
+ * par harnachement.
+ */
 function ringOf(e) {
   const md = e.model;
+  const neckRope = e.gearGroup?.userData?.neckRope;
+  if (neckRope && leadHold(e.data) === 'neckRope') return ropePoint(neckRope.mesh, neckRope.knot, _ring);
   if (e.leadRingGear !== e.gearGroup) {
     e.leadRingGear = e.gearGroup;
     e.leadRing = null;
@@ -46,9 +52,9 @@ function ringOf(e) {
   return _ring.copy(e.position).setY(e.position.y + 1.2 * (e.scale ?? 1));
 }
 
-/** Couleur de la longe : celle du licol. */
+/** Couleur de la longe : celle du licol, ou de la cordelette. */
 function ropeColor(a) {
-  const c = a.gear?.halter?.color;
+  const c = (a.gear?.halter ?? a.gear?.neckRope)?.color;
   return (c && COLORS[c]) ?? DEFAULT_ROPE;
 }
 

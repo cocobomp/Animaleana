@@ -1,4 +1,4 @@
-// Mener un cheval en main, au licol : à pied (un cheval à la fois, à droite de l'enfant, l'épaule à sa hauteur),
+// Mener un cheval en main, au licol (ou à la cordelette) : à pied (un cheval à la fois, à droite de l'enfant, l'épaule à sa hauteur),
 // ou à cheval (un ou deux chevaux de plus, à côté du cheval monté). Le cheval mené suit l'allure de celui qui le
 // mène et s'arrête quand il s'arrête. Logique pure (pas de three.js) : la place de chaque cheval mené, sa
 // vitesse, et la forme de la longe qui pend entre la main et l'anneau du licol (src/game/Leading.js la dessine).
@@ -25,8 +25,14 @@ export const LEAD = {
   maxGap: 2.5, // (m) au plus, entre le cheval et sa place : la longe le tire (elle ne s'étire pas)
 };
 
-/** Le cheval est-il mené en main (il suit, licol ou filet sur la tête) ? Sans licol, il suit en liberté. */
-export const isLedInHand = (a) => !!a?.following && a.species === 'horse' && (wears(a, 'halter') || wears(a, 'bridle'));
+/** Par quoi on le tient en main : 'halter' (licol ou filet), sinon 'neckRope' (sa cordelette), sinon null. */
+export function leadHold(a) {
+  if (wears(a, 'halter') || wears(a, 'bridle')) return 'halter';
+  return wears(a, 'neckRope') ? 'neckRope' : null;
+}
+
+/** Le cheval est-il mené en main (il suit, avec un licol, un filet ou sa cordelette) ? Sans rien, il suit en liberté. */
+export const isLedInHand = (a) => !!a?.following && a.species === 'horse' && leadHold(a) !== null;
 
 /**
  * Peut-on prendre ce cheval en main ? led : nombre de chevaux déjà menés ; mounted : on est à cheval.
@@ -34,7 +40,7 @@ export const isLedInHand = (a) => !!a?.following && a.species === 'horse' && (we
  */
 export function canLeadInHand(a, { led = 0, mounted = false } = {}) {
   if (a?.species !== 'horse') return { ok: false, reason: 'notHorse' };
-  if (!wears(a, 'halter') && !wears(a, 'bridle')) return { ok: false, reason: 'needHalter' };
+  if (leadHold(a) === null) return { ok: false, reason: 'needHalter' };
   if (!mounted && led >= LEAD.maxOnFoot) return { ok: false, reason: 'tooMany' };
   if (mounted && led >= LEAD.maxMounted) return { ok: false, reason: 'tooManyMounted' };
   return { ok: true };

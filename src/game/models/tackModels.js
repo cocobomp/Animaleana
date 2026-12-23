@@ -15,7 +15,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loft } from './shapes.js';
 import { leatherGrain } from './tackSurface.js';
 import { stitchGeometry, plateStitchPath } from './tackStitches.js';
-import { GEAR, COLORS } from '../../sim/gear.js';
+import { paintRopeColor, paintRopeRelief, ropeKnot, ropeTube } from './rope.js';
+import { GEAR, COLORS, SECOND_COLORS } from '../../sim/gear.js';
 import { helmetFit, helmetStraps, STRAP_R } from './avatarHair.js'; // sangles de la bombe portée
 
 // ---------------------------------------------------------------- textures et matériaux
@@ -217,6 +218,14 @@ export const padQuiltMat = (c, repeat = [10, 5]) => cached(`padQuilt:${hexOf(c)}
 export const nylonMat = (c) => cached(`nylon:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
   color: hexOf(c), roughness: 0.55, bumpMap: weaveTex(), bumpScale: 0.4,
 }));
+/** Corde torsadée (cordelette) : les brins sont dans la texture, à la couleur demandée (key : unie ou bicolore). */
+export const ropeMat = (key) => cached(`rope:${key}`, () => {
+  const second = SECOND_COLORS[key] ?? null;
+  const map = canvasTex(`rope:${key}`, 128, (ctx, n) => paintRopeColor(ctx, n, hexOf(key), second));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const relief = canvasTex(second === null ? 'ropeRelief' : 'ropeRelief2', 128, (ctx, n) => paintRopeRelief(ctx, n, second));
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.88, bumpMap: relief, bumpScale: 1.6 });
+});
 const rubberMat = (c) => cached(`rubber:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({ color: hexOf(c), roughness: 0.6, side: THREE.DoubleSide }));
 export const steelMat = () => cached('steel', () => new THREE.MeshStandardMaterial({ color: 0xd2d5da, roughness: 0.22, metalness: 0.9 }));
 const brassMat = () => cached('brass', () => new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.28, metalness: 0.85 }));
@@ -698,6 +707,28 @@ export function halterModel(id, color) {
   return g;
 }
 
+/** Cordelette pendue à son crochet : la boucle en deux tours, son nœud et ses deux bouts. */
+export function neckRopeModel(color) {
+  const g = new THREE.Group();
+  const m = ropeMat(color ?? GEAR.neckRope.colors[0]);
+  const r = 0.0085;
+  mesh(g, shared('neckRopeCoil', () => {
+    const n = q(72, 36);
+    const pts = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 4;
+      const wide = 0.085 + 0.012 * Math.cos(a / 2);
+      return new THREE.Vector3(Math.sin(a) * wide, -0.2 + Math.cos(a) * (0.21 + 0.012 * Math.sin(a / 2)), 0.012 * Math.sin(a / 2) + 0.006);
+    });
+    return ropeTube(pts, { r, radial: q(8, 5), closed: true });
+  }), m);
+  mesh(g, shared('neckRopeKnot', () => ropeKnot(r)), m, [0.02, -0.41, 0.02]);
+  mesh(g, shared('neckRopeEnds', () => mergeGeometries([[0.012, 0.12], [-0.02, 0.095]].map(([dx, long]) => ropeTube(
+    [0, 0.3, 0.65, 1].map((f) => new THREE.Vector3(0.02 + dx * f * 1.6, -0.415 - long * f, 0.024)),
+    { r: r * 0.86, radial: q(7, 4) },
+  )))), m);
+  return g;
+}
+
 // ---------------------------------------------------------------- tapis, guêtres, cloches
 
 /** Tapis de selle plié (posé à plat). */
@@ -1027,6 +1058,7 @@ export function tackModel(id, color, opts = {}) {
     case 'saddle': return saddleModel(id, c);
     case 'bridle': return bridleModel(id, c);
     case 'halter': return halterModel(id, c);
+    case 'neckRope': return neckRopeModel(c);
     case 'pad': return padModel(id, c);
     case 'surcingle': return surcingleModel(c); // voltige
     case 'boots': return bootsModel(c);
@@ -1045,7 +1077,7 @@ export function tackModel(id, color, opts = {}) {
 export function tackMount(id) {
   const t = GEAR[id]?.type;
   if (t === 'saddle') return 'rack';
-  if (t === 'bridle' || t === 'halter') return 'hook';
+  if (t === 'bridle' || t === 'halter' || t === 'neckRope') return 'hook';
   if (t === 'blanket') return 'bar';
   return 'shelf';
 }
@@ -1127,5 +1159,5 @@ export function flapOutline(st, k = 1) {
 export const TACK_PARTS = {
   plate, plateEdge, tube, flatStrap, stirrupIron, seatSections, stitchGeometry, plateStitchPath,
   leatherMat, leatherDS, edgeMat, suedeMat, stitchMat, clothMat, quiltMat, padQuiltMat, nylonMat, rubberMat, steelMat, brassMat,
-  fleeceMat, woodMat, netMat, rainMat, tooledMat, shared,
+  fleeceMat, woodMat, netMat, rainMat, tooledMat, ropeMat, shared,
 };

@@ -32,7 +32,11 @@ export const COLORS = {
   gold: 0xc9a227,
   silver: 0xbfc5cc,
   orange: 0xe8731c, // (le tapis citrouille d'Halloween)
+  blue: 0x2f62b8,
+  brownWhite: 0x5e3a20,
 };
+/** Deuxième couleur des objets bicolores (la cordelette brune et blanche). */
+export const SECOND_COLORS = { brownWhite: 0xf3ead9 };
 
 /** Longueur de la laisse d'un chien (m) : retenue du chien (AnimalEntity) et mou du trait dessiné (Game). */
 export const LEASH_LEN = 1.6;
@@ -89,6 +93,8 @@ export const GEAR = {
   halter: { emoji: '🔗', price: 25, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'everyday', sizes: ALL, colors: ['red', 'navy', 'green', 'purple', 'pink', 'sky', 'black'], fx: {} },
   halterLeather: { emoji: '🟫', price: 45, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'show', sizes: ALL, colors: ['brown', 'havana', 'black'], fx: { tricks: 0.01, comfort: 1 } },
   halterRope: { emoji: '🐴', price: 35, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'groundwork', sizes: ALL, colors: ['turquoise', 'black', 'red', 'purple', 'white'], fx: { tricks: 0.02 } },
+  // --- Cordelette : autour de l'encolure, pour monter sans filet (une seule taille : elle se règle au nœud)
+  neckRope: { emoji: '🪢', price: 20, species: ['horse'], slot: 'neckRope', type: 'neckRope', discipline: 'gentle', colors: ['brown', 'brownWhite', 'green', 'blue'], fx: { comfort: 2 } },
   // --- Bonnet anti-mouches
   flyMask: { emoji: '🕸️', price: 35, species: ['horse', 'cow'], slot: 'head', type: 'flyMask', discipline: 'weather', sizes: ALL, colors: ['white', 'sky', 'pink'], fx: {} },
   // --- Bombe du cavalier (portée par le joueur quand il monte)
@@ -108,7 +114,7 @@ export const TACK_CATEGORIES = [
   { id: 'vaulting', emoji: '🤸', items: ['surcingle', 'vaultPad'] }, // voltige
   { id: 'legs', emoji: '🧦', items: ['boots', 'bellBoots'] },
   { id: 'blanket', emoji: '🧣', items: ['blanketSummer', 'blanketRain', 'blanket', 'flyMask'] },
-  { id: 'halter', emoji: '🔗', items: ['halter', 'halterLeather', 'halterRope'] },
+  { id: 'halter', emoji: '🔗', items: ['halter', 'halterLeather', 'halterRope', 'neckRope'] },
   { id: 'helmet', emoji: '⛑️', items: ['helmet', 'helmetSparkle'] },
   { id: 'pets', emoji: '🐶', items: ['collar', 'leash', 'dogCoat'] },
 ];
@@ -155,8 +161,8 @@ export function gearPrice(id, size = defaultSize(id)) {
   return Math.round((base * k) / 5) * 5;
 }
 
-/** Ce qui sert à monter : la selle, son tapis, le filet. */
-export const RIDE_SLOTS = ['saddle', 'pad', 'bridle'];
+/** Ce qui sert à monter : la selle, son tapis, le filet, la cordelette. */
+export const RIDE_SLOTS = ['saddle', 'pad', 'bridle', 'neckRope'];
 
 /**
  * Un poulain trop jeune pour être monté : pas de selle, de tapis ni de filet à lui mettre (sa fiche, son menu, la
@@ -467,12 +473,15 @@ export function tackEffects(a) {
   return fx;
 }
 
+/** Il porte sa cordelette, sans filet : on le monte avec elle, et on ne lui met pas de filet d'office. */
+export const ridesInNeckRope = (a) => wears(a, 'neckRope') && !wears(a, 'bridle');
+
 /**
- * Pour monter il faut au moins un filet ou un licol (avec les rênes).
+ * Pour monter il faut au moins un filet, un licol (avec les rênes) ou une cordelette.
  * Sans selle, ou si on le choisit, on monte « à cru » : un peu moins vite.
  */
 export function rideGear(a, wantBareback = false) {
-  if (!wears(a, 'bridle') && !wears(a, 'halter')) return { ok: false, reason: 'needBridle' };
+  if (!['bridle', 'halter', 'neckRope'].some((k) => wears(a, k))) return { ok: false, reason: 'needBridle' };
   return { ok: true, bareback: wantBareback || !wears(a, 'saddle') };
 }
 
@@ -573,11 +582,11 @@ export const hasFreeHeadgear = (profile) => ['bridle', 'halter'].some((k) => own
  * s'il a son licol ; sans filet libre, on monte avec le licol, et sans licol non plus, on lui met celui qui reste
  * (comme le bouton « Seller » des activités). Avant, « 🏇 Monter » disait seulement « Il faut mettre un filet ou un
  * licol » et l'enfant restait coincée. home : à la maison, la sellière échange la taille gratuitement (un licol
- * cheval devient un licol poney).
+ * cheval devient un licol poney). Avec sa cordelette, on ne lui met rien : c'est elle qu'on a choisie.
  * Renvoie { ok: true, item } (item : ce qu'on vient de lui mettre, null s'il en portait déjà un) ou { ok: false, reason }.
  */
 export function tackUpForRide(profile, a, { home = true } = {}) {
-  if (wears(a, 'bridle')) return { ok: true, item: null };
+  if (wears(a, 'bridle') || ridesInNeckRope(a)) return { ok: true, item: null };
   if (freeBridle(profile, a, { home })) {
     const r = bridleUp(profile, a, { home });
     if (r.ok) return { ok: true, item: r.item, swapped: r.swapped ?? null };
@@ -622,9 +631,10 @@ export function heelSkill(a) {
 /** Lien « meilleurs amis » (src/sim/animal.js BOND_PERKS) : il te suit en liberté, sans licol. */
 export const LIBERTY_BOND = 75;
 
-/** strict : un concours de présentation, un voyage en van… il faut le licol, même en liberté. */
+/** strict : un concours de présentation, un voyage en van… il faut le licol, même en liberté ou avec sa cordelette. */
 export function canLead(a, { strict = false } = {}) {
   if (a.species !== 'horse') return { ok: true };
+  if (!strict && wears(a, 'neckRope')) return { ok: true };
   if (!strict && (a.bond ?? 0) >= LIBERTY_BOND && !(wears(a, 'halter') || wears(a, 'bridle'))) return { ok: true, liberty: true };
   return wears(a, 'halter') || wears(a, 'bridle') ? { ok: true } : { ok: false, reason: 'needHalter' };
 }

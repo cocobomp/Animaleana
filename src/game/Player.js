@@ -9,7 +9,7 @@ import { gaitFromSpeed, gaitWeights, gestureHeight, clipGait, stirrupFor } from 
 import { rootToTorso, armIK } from './models/avatarRig.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
-import { tackEffects } from '../sim/gear.js';
+import { ridesInNeckRope, tackEffects } from '../sim/gear.js';
 import { rideInertia, rideTurn } from '../sim/rideFeel.js'; // 🐎 l'élan, les virages larges au galop
 import { rideSpeed, allowedGait, rideEffort, nextSpookIn, nextGrazeIn, SPOOKY, responsiveness } from '../sim/riding.js'; // allures en balade libre
 import { newPosting, postTick, isPosting, POST } from '../sim/posting.js'; // ⬆️ trot enlevé
@@ -17,6 +17,7 @@ import { newSession, sessionTick, effortFactor } from '../sim/warmup.js'; // �
 import { PRAISE, newPraise, openPraise, coolJustDone } from '../sim/praise.js'; // 🤚 « Bravo ! » / « Rassure-le »
 import { spookFactor } from '../sim/horseQuirks.js'; // (💪 plus peur de sa peur : moins d'écarts)
 import { helmetModel, helmetStrapsModel } from './models/tackModels.js'; // bombe du cavalier et ses sangles
+import { HeldRope } from './models/heldRope.js'; // 🪢 la cordelette dans ses mains
 import { wearRealHelmet } from './models/avatarHelmet.js'; // la bombe sur un vrai visage
 import { helmetFit } from './models/avatarHair.js'; // la bombe à la taille de la coiffure
 import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './models/riderFit.js'; // cavalier sur le cheval réaliste
@@ -348,7 +349,10 @@ export class Player {
    * et basculer le cheval et le cavalier (saut d'obstacle, src/game/Activities.js).
    */
   updateReins(m) {
-    const R = m.gearGroup?.userData.reins;
+    const { reins, neckRope } = m.gearGroup?.userData ?? {};
+    const inRope = ridesInNeckRope(m.data);
+    const R = inRope ? null : reins;
+    this.holdNeckRope(inRope ? neckRope : null);
     if (!R) {
       if (this.reins) this.reins.visible = false;
       return;
@@ -414,6 +418,13 @@ export class Player {
     mesh.geometry.computeVertexNormals();
   }
 
+  /** Sans filet, avec sa cordelette : le dessus de la boucle passe par les deux mains (src/game/models/neckRope.js). */
+  holdNeckRope(rope) {
+    if (!rope) return this.heldRope?.release();
+    this.heldRope ??= new HeldRope(this.scene);
+    return this.heldRope.hold(rope, this.avatar.hands);
+  }
+
   /**
    * Après les séances de l'image (Game.frame) : les rênes suivent la dernière place du cheval et du
    * cavalier. (Pas dans onBeforeRender : three.js envoie les sommets à la carte graphique avant cet
@@ -427,7 +438,7 @@ export class Player {
     }
     if (this.mount && this.sideSaddle) sideSaddlePose(this.avatar, this.sideSaddle, !!this.fit);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
-    if (this.mount && this.reins?.visible) this.updateReins(this.mount);
+    if (this.mount && (this.reins?.visible || this.heldRope?.visible)) this.updateReins(this.mount);
   }
 
   /**
@@ -516,6 +527,7 @@ export class Player {
     if (!e) return null;
     this.stopGrazing();
     if (this.reins) this.reins.visible = false;
+    this.heldRope?.release();
     releaseRiderFit(this.fit); // (étriers remis à leur longueur)
     this.fit = null;
     e.ridden = false;

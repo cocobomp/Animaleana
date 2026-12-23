@@ -236,12 +236,12 @@ describe('acheter et équiper', () => {
 });
 
 describe('un poulain trop jeune pour être monté (fiche, menu, « Équiper » de la sellerie)', () => {
-  it('ni selle, ni tapis, ni filet ; son licol, sa couverture, oui ; adulte : tout', async () => {
+  it('ni selle, ni tapis, ni filet, ni cordelette ; son licol, sa couverture, oui ; adulte : tout', async () => {
     const { DAYS_PER_YEAR } = await import('../src/sim/time.js');
     const { SPECIES } = await import('../src/sim/species.js');
     const foal = horse('shetland', { ageDays: 1.5 * DAYS_PER_YEAR }); // (Noisette, 1 an et demi)
     const grown = horse('shetland', { ageDays: (SPECIES.horse.rideYears + 0.1) * DAYS_PER_YEAR });
-    expect(RIDE_SLOTS).toEqual(['saddle', 'pad', 'bridle']);
+    expect(RIDE_SLOTS).toEqual(['saddle', 'pad', 'bridle', 'neckRope']);
     for (const id of Object.keys(GEAR).filter((x) => GEAR[x].species.includes('horse'))) {
       const riding = RIDE_SLOTS.includes(GEAR[id].slot);
       expect(tooYoungForTack(id, foal), id).toBe(riding);

@@ -29,7 +29,7 @@ export const TACK_HALL = { x0: -3.6, x1: 3.6, z0: -2.4, z1: 2.6 };
 
 /** Où chaque objet du catalogue est exposé : support, position (et repère « où se tenir » pour le toucher). */
 const SADDLES = ['saddleRace', 'saddlePony', 'saddle', 'saddleJump', 'saddleDressage', 'saddleTrail', 'saddleWestern'];
-const HOOKS = ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle', 'halter', 'halterLeather', 'halterRope'];
+const HOOKS = ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle', 'halter', 'halterLeather', 'halterRope', 'neckRope'];
 const BLANKETS = ['blanketSummer', 'blanketRain', 'blanket'];
 const SHELF_Y = [0.42, 0.9, 1.38, 1.84];
 const SHELVES = [
@@ -40,10 +40,13 @@ const SHELVES = [
 ];
 const COUNTER = [{ id: 'collar', z: 0.95 }, { id: 'leash', z: 1.38 }, { id: 'dogCoat', z: 1.85 }];
 
+/** Crochets serrés le long du mur du fond, jusqu'aux étagères (les filets d'abord, puis les licols un peu à part). */
+const hookX = (i) => -2.9 + i * 0.385 + (i >= 4 ? 0.06 : 0);
+
 export function displaySlots() {
   const out = [];
   SADDLES.forEach((id, i) => out.push({ id, mount: 'rack', pos: [-3.9, 1.0, -2.5 + i * 0.73], rotY: -0.32, stand: [-2.75, -2.3 + i * 0.73] }));
-  HOOKS.forEach((id, i) => out.push({ id, mount: 'hook', row: i % 2, pos: [-2.9 + i * 0.43 + (i >= 4 ? 0.1 : 0), 1.64, -2.86], stand: [-2.9 + i * 0.43, -2.05] }));
+  HOOKS.forEach((id, i) => out.push({ id, mount: 'hook', row: i % 2, pos: [hookX(i), 1.64, -2.86], stand: [hookX(i), -2.05] }));
   BLANKETS.forEach((id, i) => out.push({ id, mount: 'bar', pos: [3.76, 1.28, -2.05 + i * 0.97], stand: [2.85, -2.05 + i * 0.97] }));
   for (const s of SHELVES) out.push({ id: s.id, mount: 'shelf', pos: [s.x, SHELF_Y[s.row] + 0.025, -2.68], stand: [s.x, -2.05] });
   for (const c of COUNTER) out.push({ id: c.id, mount: 'counter', pos: [2.72, 0.97, c.z], stand: [1.75, c.z] });
@@ -517,7 +520,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
     outer: [lower],
     walls,
     inside: {
-      w: W, d: D, h: H, floorY: 0.12, doorW: 1.6, doorH: 2.25, planks: true, paint: 0xb98a5a, panel: null, wood: 0x6a4527, trim: 0xe6dac4, windowY: 2.1,
+      w: W, d: D, h: H, floorY: 0.12, doorW: 1.6, doorH: 2.25, planks: true, paint: 0xb98a5a, panel: null, wood: 0x6a4527, trim: 0xe6dac4, windowY: 2.34,
       windows: { back: [[0.05, -D / 2]], left: [[-W / 2, -0.6]], right: [[W / 2, 1.2]], front: [[-2.4, D / 2], [2.4, D / 2]] },
       sconces: { back: [[-3.25, 0, 2.32], [3.6, 0, 2.32]], left: [[0, -2.1, 2.15], [0, 1.1, 2.15]], right: [[0, -0.3, 2.3]] },
       pictures: { left: [{ z: 2.3, y: 2.0, size: 0.55, kind: 'horse' }] },

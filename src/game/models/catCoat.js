@@ -31,12 +31,12 @@ const NOSE_MASK = ['0.45', '0.85', '1.3'];
 // fente noire — un regard dur, de face comme de près). Pupille ovale assez ouverte (un chat détendu, à l'ombre), iris
 // jusqu'au bord de l'œil ouvert.
 const ADULT_IRIS = 1.12;
-const ADULT_PUPIL = 0.42;
-const ADULT_PUPIL_TALL = 1.42;
+const ADULT_PUPIL = 0.5;
+const ADULT_PUPIL_TALL = 1.28;
 const KITTEN_PUPIL_TALL = 1.35;
 // Reflets de l'œil : une fenêtre vive, peu de ciel (à pleine force, un voile gris bleu sur la pupille : un œil malade).
-const EYE_SHINE = '0.72';
-const EYE_SKY = 0.35;
+const EYE_SHINE = '(0.2 + 0.7 * smoothstep(0.93, 0.98, dot(reflect(-normalize(vViewPosition), normal), normalize(vec3(-0.36, 0.4, 0.84)))))';
+const EYE_SKY = 0.12;
 const KITTEN_BLUE = 0.3;
 // Lumière qui traverse l'oreille (GLSL) : moins sous un poil foncé ; pleine, à contre-jour, des oreilles saumon fluo.
 const EAR_GLOW = 'cRole * (0.08 + 0.34 * sqrt(clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0)))';
@@ -505,8 +505,8 @@ vec3 catCoat(vec3 p, vec4 part) {
       s = mix(max(bull, max(spine, fly)), ring, r.legs);
     }
     s = mix(s, tring, r.tail);
-    // (sur les mèches, cPlain : traits plus larges et plus sombres — les poils voisins qui s'y couchent les éclaircissent)
-    float stripe = smoothstep(0.25, 0.8, s + (n2 - 0.5) * 0.6 + 0.3 * cPlain) * (0.68 + 0.32 * max(n1, cPlain));
+    // (sur les mèches, cPlain : traits plus larges, plus sombres et au bord fondu — un bord net se casserait en tirets)
+    float stripe = smoothstep(mix(0.25, -0.35, cPlain), mix(0.8, 0.85, cPlain), s + (n2 - 0.5) * 0.6 * (1.0 - 0.6 * cPlain)) * (0.68 + 0.32 * max(n1, cPlain));
     stripe *= (1.0 - r.under * 0.8) * (1.0 - r.muzzle) * (1.0 - r.chin);
     // (face : seulement le « M » et les lignes des joues ; les rayures du corps, prises le long du dos, y faisaient une
     // large bande sombre en travers du front et des yeux)

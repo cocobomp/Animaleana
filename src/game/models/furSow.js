@@ -23,9 +23,11 @@ const ROOT = { sink: 0.06, max: 0.004, over: 0.0012 };
 /** Marge dans la case de l'atlas (ses voisines ne débordent pas quand l'image est réduite). */
 const CELL_MARGIN = 0.015;
 
-/** Recherche de la mèche dont on lit la couleur (tintAlong) : maille (m), et accord des normales (même côté de la peau). */
-const TINT_CELL = 0.006;
+/** Recherche de la peau que longe une mèche (skinAlong) : maille (m), et accord des normales (même côté de la peau). */
+const SKIN_CELL = 0.006;
 const SAME_SIDE = 0.3;
+/** La mèche bouge avec la peau qu'elle longe si celle-ci tient aux mêmes os (part commune) : sinon elle s'étirerait. */
+const SHARED_BONES = 0.55;
 
 /** Hasard fixe : le même pelage à chaque construction. */
 function random(seed) {
@@ -152,6 +154,7 @@ const _n = new THREE.Vector3();
 const _t = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _p = new THREE.Vector3();
+const _up = new THREE.Vector3();
 const _m = new THREE.Vector3();
 
 /** Repère de la mèche r : _n (normale de la peau), _t (sens du poil, le long de la peau), _s (en travers). */
@@ -169,11 +172,11 @@ function frameCard(r) {
 function rootFinder(roots) {
   const box = new THREE.Box3();
   for (const r of roots) box.expandByPoint(_p.fromArray(r.skin.position));
-  const size = box.getSize(new THREE.Vector3()).divideScalar(TINT_CELL).floor().addScalar(1);
+  const size = box.getSize(new THREE.Vector3()).divideScalar(SKIN_CELL).floor().addScalar(1);
   const cellOf = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= size.x || y >= size.y || z >= size.z ? -1 : x + size.x * (y + size.y * z));
   const first = new Int32Array(size.x * size.y * size.z).fill(-1);
   const next = new Int32Array(roots.length);
-  const spot = (p) => _m.copy(p).sub(box.min).divideScalar(TINT_CELL).floor();
+  const spot = (p) => _m.copy(p).sub(box.min).divideScalar(SKIN_CELL).floor();
   roots.forEach((r, i) => {
     const { x, y, z } = spot(_p.fromArray(r.skin.position));
     next[i] = first[cellOf(x, y, z)];
@@ -198,11 +201,12 @@ function rootFinder(roots) {
 }
 
 /**
- * Couleur le long de chaque mèche : la racine a la sienne, la suite celle des mèches plantées là où elle passe (flow :
- * part de la longueur ainsi suivie). Sans cela, les rayures fines se cassent en tirets. Renvoie (i, v) → mèche à lire,
- * pour la mèche i que layCard est en train de poser (son sens, _t, est celui de frameCard).
+ * La peau que longe chaque mèche (flow : part de sa longueur où elle la suit) : elle en prend la couleur, les os et le
+ * relief. Sans cela, les rayures fines se cassent en tirets et la mèche s'enfonce dans la peau d'après (gorge levée,
+ * creux du cou). Renvoie (i, v) → la mèche plantée là où passe le point v de la mèche i, que layCard est en train de
+ * poser (son sens, _t, est celui de frameCard).
  */
-function tintAlong(roots, flow) {
+function skinAlong(roots, flow) {
   if (!(flow > 0)) return (i) => i;
   const near = rootFinder(roots);
   return (i, v) => {
@@ -214,9 +218,24 @@ function tintAlong(roots, flow) {
   };
 }
 
-/** Pose les sommets de la mèche r à partir du sommet first (dst : les attributs ; tint(v) : où lire sa couleur). */
-function layCard(dst, r, { first, rows, tint }) {
+/** Relève le point p s'il passe à moins de rise (m) au-dessus de la peau où pousse la mèche on ; up : l'élan gardé d'un rang à l'autre (sinon la mèche se casse). */
+function clearSkin(p, on, { rise, up }) {
+  const [a, n] = [on.skin.position, on.skin.normal];
+  p.add(up);
+  const height = (p.x - a[0]) * n[0] + (p.y - a[1]) * n[1] + (p.z - a[2]) * n[2];
+  if (height >= rise) return;
+  _m.fromArray(n).multiplyScalar(rise - height);
+  p.add(_m);
+  up.add(_m);
+}
+
+/** Part des os que deux mèches ont en commun (0 à 1). */
+const sharedBones = (a, b) => a.bones.reduce((t, bone, c) => t + (a.weights[c] ? Math.min(a.weights[c], b.weights[b.bones.indexOf(bone)] ?? 0) : 0), 0) / 255;
+
+/** Pose les sommets de la mèche r à partir du sommet first (dst : les attributs ; under(v) : la mèche plantée sous ce point, et où lire sa couleur). */
+function layCard(dst, r, { first, rows, under }) {
   frameCard(r);
+  _up.set(0, 0, 0);
   const len = r.len * (0.65 + 0.7 * r.rnd[3]);
   const width = r.width * (0.8 + 0.4 * r.rnd[4]);
   const lift = (r.lift ?? 0.3) * (0.5 + r.rnd[2]);
@@ -225,11 +244,14 @@ function layCard(dst, r, { first, rows, tint }) {
   const isFlipped = (r.rnd[1] * 10) % 1 < 0.5;
   for (let q = 0; q < rows; q++) {
     const v = q / (rows - 1);
-    const at = tint(v);
+    const { on, at } = under(v);
+    const rise = len * lift * (v - 0.55 * v * v) + ROOT.over * v;
     _p.fromArray(r.skin.position)
       .addScaledVector(_t, len * (v - 0.06))
-      .addScaledVector(_n, len * lift * (v - 0.55 * v * v) + ROOT.over * v - Math.min(ROOT.max, len * ROOT.sink) * (1 - v));
+      .addScaledVector(_n, rise - Math.min(ROOT.max, len * ROOT.sink) * (1 - v));
     _p.y -= len * (r.droop ?? 0) * v * v;
+    if (on !== r) clearSkin(_p, on, { rise, up: _up });
+    const held = on === r || sharedBones(r, on) > SHARED_BONES ? on : r;
     const half = width * 0.5 * (1 - 0.5 * v * v);
     for (let e = 0; e < 2; e++) {
       const o = first + q * 2 + e;
@@ -241,9 +263,9 @@ function layCard(dst, r, { first, rows, tint }) {
       const across = CELL_MARGIN + (isFlipped ? 1 - e : e) * (1 - 2 * CELL_MARGIN);
       dst.uv.setXY(o, (cell + across) / VARIANTS, 1 - (r.kind + 0.006 + v * 0.985) / CARD_KINDS);
       dst.cardAt.setXYZW(o, at[0], at[1], deep, r.rnd[5]);
-      dst.skinIndex.setXYZW(o, ...r.bones);
-      dst.skinWeight.array.set(r.weights, o * 4);
-      for (const [name, attr] of dst.kept) attr.array.set(r.skin[name].map(THREE.DataUtils.toHalfFloat), o * attr.itemSize);
+      dst.skinIndex.setXYZW(o, ...held.bones);
+      dst.skinWeight.array.set(held.weights, o * 4);
+      for (const [name, attr] of dst.kept) attr.array.set(held.skin[name].map(THREE.DataUtils.toHalfFloat), o * attr.itemSize);
     }
   }
 }
@@ -258,7 +280,7 @@ function rootPoints(roots, places) {
 
 /**
  * Géométrie des mèches semées. keep : attributs du pelage que lit son programme de sommets (embonpoint, souffle,
- * coupe), recopiés de la racine ; flow : voir tintAlong. Renvoie { geo, points, count, rows (hauteur de l'image des
+ * coupe), recopiés de la racine ; flow : voir skinAlong. Renvoie { geo, points, count, rows (hauteur de l'image des
  * couleurs) }.
  */
 export function cardGeometry(roots, keep = [], flow = 0) {
@@ -278,10 +300,14 @@ export function cardGeometry(roots, keep = [], flow = 0) {
   };
   const index = [];
   const places = roots.map((_, i) => [((i % TINT_WIDTH) + 0.5) / TINT_WIDTH, (Math.floor(i / TINT_WIDTH) + 0.5) / rows]);
-  const tintOf = tintAlong(roots, flow);
+  const along = skinAlong(roots, flow);
   let first = 0;
   roots.forEach((r, i) => {
-    layCard(dst, r, { first, rows: rowsOf[i], tint: (v) => places[tintOf(i, v)] });
+    const under = (v) => {
+      const k = along(i, v);
+      return { on: roots[k], at: places[k] };
+    };
+    layCard(dst, r, { first, rows: rowsOf[i], under });
     for (let q = 0; q < rowsOf[i] - 1; q++) {
       const o = first + q * 2;
       index.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);

@@ -8,16 +8,16 @@ import * as THREE from 'three';
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
 import { CARD_KIND } from './furSow.js';
 
-/** Mèches semées sur un chat à poil court ; à poil long, plus grandes, il en faut moins. */
-const COUNT = { short: 14000, long: 10500 };
+/** Mèches semées sur un chat à poil court ; à poil long, plus grandes, il en faut un peu moins. */
+const COUNT = { short: 14000, long: 13000 };
 /** Largeur d'une mèche rapportée à sa longueur, et ses bornes (m). */
-const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0105 };
+const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0058 };
 /** Mèches qui roulent sur le côté (le poil du chat est lisse et couché : peu). */
 const LOOSE = 0.08;
 /** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux. */
-const CAT_LOOK = [0.65, 0.74, 0.45, 0.35];
-/** Part d'une mèche où sa couleur suit la robe (furSow.js, tintAlong) : rayures fines, mais finies en poils. */
-const TINT_FLOW = 0.8;
+const CAT_LOOK = [0.65, 0.82, 0.45, 0.3];
+/** Part d'une mèche qui suit la peau (furSow.js, skinAlong) : rayures fines mais finies en poils, gorge couverte. */
+const SKIN_FLOW = 0.8;
 /** Attributs du pelage lus par son programme de sommets (catCoat.js, PUSH_V). */
 const KEEP = ['cmpRest', 'cmpPart', 'cmpCollar'];
 /** Au-delà de cette longueur (m), le poil est peint en longues mèches ondulées. */
@@ -45,7 +45,7 @@ export function catCardPlan(B) {
     breech: mix(body * 1.15, 0.05, long * Math.min(1, 0.4 + B.breeches)),
     tail: mix(isSleek ? 0.0105 : 0.0165, 0.048 + 0.01 * B.tailFur, long),
     leg: mix(isSleek ? 0.0075 : 0.0095, 0.014, long),
-    toe: long * clamp(B.fur / 0.012, 0, 1) * 0.02,
+    toe: long * clamp(B.fur / 0.012, 0, 1) * 0.012,
     ear: Math.max(0.017 * (isSleek ? 0.75 : 1), 0.031 * Math.max(long, B.furnish)),
     tuft: 0.026 * B.tufts,
     lift: mix(isSleek ? 0.18 : 0.26, 0.45, long) + 1.0 * plush,
@@ -77,7 +77,7 @@ function earHair(hair, plan, land, { x, y, out, isInner }) {
   const across = clamp((Math.abs(x - land.midX) - edge) / (land.tipX * EAR_EDGE.outer - edge), 0, 1);
   if (across > 0.75 || up > 0.88) return null;
   hair.dir.set(out * mix(0.9, 0.2, across), mix(0.7, 1, across), 0.35);
-  return Object.assign(hair, { len: plan.ear * mix(1, 0.5, up) * mix(1, 0.6, across), lift: 0.75, spread: 0.45, width: plan.ear * 0.15 });
+  return Object.assign(hair, { len: plan.ear * mix(1, 0.5, up) * mix(1, 0.6, across), lift: 0.7, spread: 0.4, width: plan.ear * 0.1 });
 }
 
 /** Queue : vers le bout, en panache chez les poils longs ; pompon du bobtail : dressé tout autour. */
@@ -121,8 +121,11 @@ function headHair(hair, plan, land, { x, y, z, out }) {
   const face = mix(0.0066, 0.004, front) * (1 - 0.3 * ring);
   // (gorge : la peau s'y étire quand la tête se lève, il y faut plus de mèches)
   const throat = low * (1 - smooth(Z, -3, -1.9));
-  const len = mix(mix(mix(face, plan.cheek, clamp(cheek, 0, 1)), plan.body * 0.8, nape * (1 - low)), plan.chest * 0.8, throat);
-  return Object.assign(hair, { len, lift: mix(0.26, plan.lift * 0.7, clamp(cheek + nape, 0, 1)), spread: 0.16, dense: 1.3 + 1.7 * throat });
+  // (poil long : tout l'arrière de la tête s'allonge et se fond dans la collerette, comme chez le persan)
+  const mane = plan.long * (1 - smooth(Z, -3.4, -1.7)) * smooth(X, 0.5, 1.5);
+  const side = mix(mix(face, plan.cheek * 0.55, mane), plan.cheek, clamp(cheek, 0, 1));
+  const len = mix(mix(side, plan.body * 0.8, nape * (1 - low)), plan.chest * 0.8, throat);
+  return Object.assign(hair, { len, lift: mix(0.26, plan.lift * 0.7, clamp(cheek + nape + mane, 0, 1)), spread: 0.16, dense: 1.3 + 1.7 * throat });
 }
 
 const _down = new THREE.Vector3(0, -1, -0.35);
@@ -229,6 +232,6 @@ export function makeCatCards({ B, store, geo, restNormal, uniforms, land, trim =
   if (!plan) return null;
   const key = Object.values(trim).map((x) => x.toFixed(2)).join('|');
   const count = Math.round(mix(COUNT.short, COUNT.long, plan.long));
-  const shape = cardShape(store, key, { geo: sownCoat(geo, restNormal), count, seed: 23, keep: KEEP, flow: TINT_FLOW, at: catHairAt(plan, land, { trim }) });
+  const shape = cardShape(store, key, { geo: sownCoat(geo, restNormal), count, seed: 23, keep: KEEP, flow: SKIN_FLOW, at: catHairAt(plan, land, { trim }) });
   return shape && new FurCards({ shape, plain, look: CAT_LOOK, watch: () => uniforms.cWet.value.toFixed(2), ...rest });
 }

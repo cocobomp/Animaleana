@@ -276,8 +276,10 @@ float catCurlH(vec3 p) {
   // ondulations régulières (vagues du poil frisé du devon rex), un peu déformées ; du bruit seul donnait une peau
   // grumeleuse, tachée
   vec3 q = CMP_ROT * p;
-  float w = sin(q.y * 520.0 + sin(q.z * 190.0 + q.x * 110.0) * 1.8 + cmpNoise(q * 90.0) * 1.4);
-  return 0.5 + 0.5 * w;
+  float n = cmpNoise(q * 60.0);
+  float w = sin(q.y * 640.0 + n * 9.0 + sin(q.z * 170.0 + q.x * 110.0) * 0.8);
+  // (vagues courtes, effacées par endroits : d'une pièce, elles faisaient des zigzags de tricot)
+  return 0.5 + 0.5 * w * smoothstep(0.25, 0.6, cmpNoise(q * 130.0 + 7.0));
 }
 // Où les vagues se voient : pas sur les pattes ; à peine sur la tête et le haut du cou (repérés par l'os, part.z, et par la
 // distance au centre de la tête).
@@ -417,8 +419,8 @@ float catWhite(vec3 p, CatR r, float t, float n, float n1) {
   // smoking (bicolore noir et blanc) : plastron, ventre, chaussettes, museau et menton
   float socks = r.legs * (1.0 - smoothstep(cEye.w * 0.35, cEye.w * 0.5, p.y + (n - 0.5) * 0.01));
   // (ligne du blanc : haute au poitrail, basse au ventre, sinueuse ; bornée par les os, elle avait des coins droits)
-  float line = mix(0.02, 0.5, smoothstep(0.55, 1.05, r.u)) + (n1 - 0.5) * 0.5 + (n - 0.5) * 0.12;
-  float under = max(r.trunk * (1.0 - smoothstep(0.4, 0.7, r.legs * (1.0 - front))) * (1.0 - smoothstep(-0.03, 0.03, r.h - line)), r.throat);
+  float line = mix(-0.1, 0.5, smoothstep(0.5, 1.05, r.u)) + ((n1 - 0.5) * 0.4 + (n - 0.5) * 0.1) * smoothstep(0.3, 0.7, r.u);
+  float under = max(r.trunk * smoothstep(0.24, 0.36, r.u) * (1.0 - smoothstep(0.4, 0.7, r.legs * (1.0 - front))) * (1.0 - smoothstep(-0.03, 0.03, r.h - line)), r.throat);
   return clamp(max(max(socks, under), max(r.muzzle * 0.9, r.chin)), 0.0, 1.0);
 }
 // « M » du front et lignes des joues (tigrés).
@@ -659,7 +661,7 @@ if (cOn > 0.5) {
   // poil frisé : bouclettes (effacées de loin, sinon des pixels qui scintillent)
   // (de la couleur du pelage : à peine plus clair sur la vague, jamais de creux sombres)
   // (tête : poil ras, à peine ondulé — des vagues sur la face faisaient des rayures de zèbre)
-  if (cHair.y > 0.0) nc *= mix(1.0, 0.95 + 0.08 * catCurlH(vCmpPos), cHair.y * catCurlMask(vCmpPos, vCmpPart) * (1.0 - smoothstep(0.25, 0.9, fwC * 160.0)));
+  if (cHair.y > 0.0) nc *= mix(1.0, 0.965 + 0.05 * catCurlH(vCmpPos), cHair.y * catCurlMask(vCmpPos, vCmpPart) * (1.0 - smoothstep(0.25, 0.9, fwC * 160.0)));
   // peau nue : plis plus sombres au fond, peau un peu rosée
   if (cHair.w > 0.0) nc *= mix(1.0, 0.8 + 0.25 * catWrinkleH(vCmpPos, vCmpPart), cHair.w * (1.0 - smoothstep(0.25, 0.9, fwC * 200.0)));
   // poil en peluche : pointes plus claires, grain doux et serré

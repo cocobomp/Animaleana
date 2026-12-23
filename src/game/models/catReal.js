@@ -2308,12 +2308,6 @@ const _q2v = V();
 // Enfoncement admis de la tête posée sur le sol (m, chat de taille 1).
 const HEAD_SINK = 0.001;
 
-/** Clips d'un chat : le chaton dort roulé en boule sur le flanc (sleep_side), l'adulte ramassé sur ses pattes. */
-function clipsFor(clips, isKitten) {
-  const { sleep_side: sleep, curl_up_side: curlUp, ...own } = clips;
-  return isKitten && sleep && curlUp ? { ...own, sleep, curl_up: curlUp } : own;
-}
-
 class RealCatAnim {
   constructor(model, base, S) {
     this.model = model;
@@ -2325,7 +2319,7 @@ class RealCatAnim {
     this.w = {};
     this.names = [];
     this.list = [];
-    for (const [name, clip] of Object.entries(clipsFor(base.clips, B.kitten))) {
+    for (const [name, clip] of Object.entries(base.clips)) {
       if (name === 'tail_up' || name === 'ears') continue; // (calques : voir tailUpQ, oreilles procédurales)
       const a = this.mixer.clipAction(clip);
       if (ONCE.includes(name)) {

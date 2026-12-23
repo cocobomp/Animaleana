@@ -48,7 +48,7 @@ const accessor = (type, array) => doc.createAccessor().setType(type).setArray(ne
 const order = [...J.keys()].sort((a, b) => depth(J.get(a)) - depth(J.get(b)));
 function depth(n) { let d = 0; for (let p = n.getParentNode(); p; p = p.getParentNode()) d++; return d; }
 
-for (const [name, to] of [['sleep', 'sleep_side'], ['curl_up', 'curl_up_side']]) {
+for (const name of ['sleep', 'curl_up']) {
   const src = kit.getRoot().listAnimations().find((a) => a.getName() === name);
   const chan = new Map(src.listChannels().map((c) => [`${c.getTargetNode().getName()}.${c.getTargetPath()}`, c]));
   const end = Math.max(...src.listSamplers().map((s) => s.getInput().getMax([])[0]));
@@ -82,8 +82,11 @@ for (const [name, to] of [['sleep', 'sleep_side'], ['curl_up', 'curl_up_side']])
     const v = c ? sample(c, t) : rest;
     move.push(...J.get('root').getTranslation().map((x, i) => x + (v[i] - rest[i]) * scale));
   }
-  doc.getRoot().listAnimations().filter((a) => a.getName() === to).forEach((a) => a.dispose());
-  const anim = doc.createAnimation(to);
+  doc.getRoot().listAnimations().filter((a) => a.getName() === name).forEach((a) => {
+    a.listSamplers().forEach((x) => x.dispose());
+    a.dispose();
+  });
+  const anim = doc.createAnimation(name);
   const input = accessor('SCALAR', times);
   const add = (node, path, type, values) => {
     const s = doc.createAnimationSampler().setInput(input).setOutput(accessor(type, values)).setInterpolation('LINEAR');
@@ -95,7 +98,8 @@ for (const [name, to] of [['sleep', 'sleep_side'], ['curl_up', 'curl_up_side']])
     if (!still) add(J.get(n), 'rotation', 'VEC4', q.flat());
   }
   add(J.get('root'), 'translation', 'VEC3', move);
-  console.log(to, times.length, 'images', anim.listChannels().length, 'canaux');
+  console.log(name, times.length, 'images', anim.listChannels().length, 'canaux');
 }
+for (const a of doc.getRoot().listAccessors()) if (a.listParents().every((p) => p === doc.getRoot())) a.dispose();
 await io.write(out, doc);
 console.log(fs.statSync(catFile).size, '->', fs.statSync(out).size);

@@ -124,8 +124,8 @@ comparaisons), dans la même lumière et au même cadrage.
 3. `cuire.py`, `cartes.mjs` : normales et creux de la sculpture reportés dans les cartes du chat (1024 et 512, mêmes tailles
    qu'avant) ;
 4. `appliquer.mjs` : positions, normales, cartes, et os des oreilles et des yeux déplacés avec la forme ;
-5. `boule.mjs` : clips `sleep_side` et `curl_up_side` (le chaton dort sur le flanc) reportés sur ce squelette depuis l'ancien
-   chaton (`git show ab3f51e:public/models/cat_kitten.glb`).
+5. `boule.mjs` : clips `sleep` et `curl_up` (le chat dort roulé en boule sur le flanc, à tous les âges) reportés sur ce squelette
+   depuis l'ancien chaton (`git show ab3f51e:public/models/cat_kitten.glb`).
 
 `cat_adult.glb` sans la tête réaliste (entrée `CHAT`) : `git show ab3f51e:public/models/cat_adult.glb`. Fichier obtenu :
 0,98 Mo.

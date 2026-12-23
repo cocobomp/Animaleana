@@ -13,6 +13,8 @@
 // white : taches blanches par-dessus le motif : 'gloves' (gants), 'mitted', 'bicolor', 'chest', 'van'.
 // eye / eye2 : couleur des yeux (eye2 : l'autre œil, pour les yeux vairons).
 
+import { MORE_CATS } from './moreCats.js';
+
 const C = (fr, en, coat, secondary, extra = {}) => ({ name: { fr, en }, coat, secondary, ...extra });
 
 // Couleurs d'yeux.
@@ -245,6 +247,7 @@ export const CAT_BREEDS = [
       C('Noir et blanc', 'Black and white', 0x1b1818, 0xf3f0ea, { pattern: 'bicolor', eye: GOLD }),
     ],
   },
+  ...MORE_CATS, // Exotic shorthair, Somali, Angora turc, Bleu russe (moreCats.js)
 ];
 
 /** Poil déduit d'un ancien « look » (avant les champs propres aux chats). */

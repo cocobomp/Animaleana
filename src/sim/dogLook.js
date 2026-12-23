@@ -88,6 +88,21 @@ export const DOG_BUILDS = {
   // plus court que le crâne, large ; tout en boucles serrées et laineuses jusque sur la tête, les oreilles et la queue,
   // avec sourcils, moustache et barbe frisés ; oreilles moyennes, triangulaires, bouclées ; queue en faucille)
   lagotto: { legs: 1.06, legW: 1.1, back: 0.85, girth: 1.08, head: 1.06, snout: 0.88, muzzleW: 1.1, neck: 0.92, ears: 'floppy', earSize: 1.0, tail: 'sickle', tailLen: 0.82, tailThick: 0.8, tailFur: 1.15, fur: 0.026, ruff: 0.7, curly: 1, ringlets: 1, earLen: 0.88, earW: 1.12, cheek: 0.2, mouth: 0.4, beard: 0.75, forme: 'retriever:0.7' },
+  // ---- races de moreBreeds.js
+  // (shih tzu : tête ronde au nez court, poil long partout, barbe, oreilles tombantes noyées dans le poil, panache relevé)
+  shih_tzu: { legs: 0.7, legW: 1.2, back: 0.95, girth: 1.2, head: 1.18, snout: 0.62, neck: 0.8, ears: 'long', earSize: 1.3, earW: 1.3, tail: 'flat', tailLen: 0.9, tailThick: 1.1, tailFur: 1.6, fur: 0.026, feather: 1.2, beard: 0.7, forme: 'bouledogue:0.45 retriever:0.35', corps: 'trapu:0.4' },
+  // (berger des Shetland : le colley en petit — tête en coin longue et fine, oreilles au bout replié, énorme collerette)
+  sheltie: { legs: 0.98, legW: 0.95, back: 1.06, girth: 0.98, head: 0.92, headW: 0.86, snout: 1.14, muzzleW: 0.86, neck: 1.05, ears: 'semi', earSize: 0.9, tail: 'plume', tailLen: 1.05, tailThick: 0.95, tailFur: 1.5, fur: 0.026, ruff: 1.15, feather: 1, forme: 'berger:0.6 courant:0.3', corps: 'berger:0.3' },
+  // (dobermann : carré et sec, encolure longue, poitrine profonde, ventre relevé, tête en coin allongée)
+  dobermann: { legs: 1.1, legW: 1.02, back: 1.0, girth: 0.95, headW: 0.86, head: 0.95, snout: 1.16, muzzleW: 0.9, neck: 1.1, ears: 'floppy', earSize: 0.9, tail: 'sabre', tailLen: 1.05, tailThick: 0.42, fur: -0.018, tuck: 0.15, earLen: 0.78, earSet: 0.008, neckSlim: 1, forme: 'courant:0.6 berger:0.35', corps: 'sport:0.5 muscle:0.5' },
+  // (dogue allemand : le géant élégant — très haut, encolure longue, tête longue et carrée aux babines nettes)
+  dogue_allemand: { legs: 1.12, legW: 1.12, back: 1.02, girth: 1.02, headW: 0.9, head: 1.04, snout: 1.08, muzzleW: 1.12, neck: 1.12, ears: 'floppy', earSize: 0.9, tail: 'sabre', tailLen: 1.1, tailThick: 0.48, fur: -0.018, square: 0.5, flews: 0.5, earLen: 0.75, neckSlim: 1, forme: 'courant:0.85', corps: 'sport:0.5 muscle:0.5' },
+  // (basset hound : très bas et long, os lourds, tête longue aux babines pendantes, oreilles qui touchent presque le sol)
+  basset: { legs: 0.5, legW: 1.35, back: 1.28, girth: 1.2, head: 1.18, headW: 0.94, snout: 1.08, muzzleW: 1.02, neck: 1.05, ears: 'long', earSize: 1.6, tail: 'sickle', tailLen: 1.1, tailThick: 0.55, fur: -0.014, earLen: 1.6, earW: 1.25, jowl: 0.6, flews: 0.7, neckSlim: 0.8, forme: 'courant:1', corps: 'bas:0.8 molosse:0.3' },
+  // (braque de Weimar : grand, sec et sportif, tête longue et noble, longues oreilles souples)
+  braque_weimar: { legs: 1.09, legW: 1.0, back: 1.05, girth: 0.97, headW: 0.88, head: 0.97, snout: 1.12, muzzleW: 0.96, neck: 1.08, ears: 'long', earSize: 1.1, tail: 'sabre', tailLen: 0.95, tailThick: 0.42, fur: -0.018, earLen: 1.05, neckSlim: 1, forme: 'courant:0.75 retriever:0.2', corps: 'sport:0.9' },
+  // (chow-chow : crinière de lion, tête énorme et large au museau court et carré, petits yeux, petites oreilles, pattes droites)
+  chow_chow: { legs: 0.94, legW: 1.25, back: 0.88, girth: 1.24, head: 1.12, headW: 1.0, snout: 0.94, muzzleW: 1.12, neck: 0.85, ears: 'pointed', earSize: 0.66, tail: 'curl', tailThick: 1.2, tailFur: 1.3, fur: 0.034, ruff: 1.6, feather: 0.8, mane: 1, earTilt: 0.35, cheek: 0.1, mouth: 2, square: 1, skullFlat: 0.6, stop: 0.3, eyeOpen: -0.8, fluffy: 0.5, corps: 'molosse:0.5' },
 };
 
 const ONE = {

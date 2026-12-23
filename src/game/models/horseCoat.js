@@ -522,6 +522,14 @@ ${NATURAL_MUZZLE}
   // Yeux : bord des paupières foncé (l'œil se lit plus grand, même de loin) ; gris et appaloosas : peau noire
   // marbrée (de rose chez l'appaloosa) autour des yeux et au bout du nez, sous un poil clair et ras.
   float eyeD = hEye.w > 0.0 ? length(vec3(abs(hl.x) - hEye.x, hl.y - hEye.y, hl.z - hEye.z)) / hEye.w : 99.0;
+  // (Exmoor, très pangaré : le bout du nez et le tour des yeux chamois, comme trempés dans la farine ; naseaux sombres)
+  float flour = isHead * smoothstep(0.5, 0.6, hMealy) * (1.0 - nos) * (1.0 - lip);
+  if (flour > 0.0) {
+    float dust = (hNoise(P * 60.0) - 0.5) * 0.08;
+    float snoutF = smoothstep(0.7, 0.86, hl.z + dust) * mix(1.0, 0.45, nosRim);
+    float ringF = smoothstep(1.05, 1.2, eyeD) * (1.0 - smoothstep(1.3, 1.95, eyeD + dust * 4.0));
+    c = mix(c, vec3(0.6, 0.43, 0.27), flour * max(snoutF * 0.86, ringF * 0.55));
+  }
   // (marbrures petites et serrées, rose foncé et gris — pas des plaques blanches, qui se lisaient comme une maladie
   // de peau —, seulement au bord des naseaux, sur les lèvres et en un fin cercle autour de l'œil)
   if (hSkinMot > 0.0) {

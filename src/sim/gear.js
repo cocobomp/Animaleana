@@ -94,7 +94,7 @@ export const GEAR = {
   halterLeather: { emoji: '🟫', price: 45, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'show', sizes: ALL, colors: ['brown', 'havana', 'black'], fx: { tricks: 0.01, comfort: 1 } },
   halterRope: { emoji: '🐴', price: 35, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'groundwork', sizes: ALL, colors: ['turquoise', 'black', 'red', 'purple', 'white'], fx: { tricks: 0.02 } },
   // --- Cordelette : autour de l'encolure, pour monter sans filet (une seule taille : elle se règle au nœud)
-  neckRope: { emoji: '🪢', price: 20, species: ['horse'], slot: 'neckRope', type: 'neckRope', discipline: 'gentle', colors: ['brown', 'brownWhite', 'green', 'blue'], fx: { comfort: 2 } },
+  neckRope: { emoji: '➰', price: 20, species: ['horse'], slot: 'neckRope', type: 'neckRope', discipline: 'gentle', colors: ['brown', 'brownWhite', 'green', 'blue'], fx: { comfort: 2 } },
   // --- Bonnet anti-mouches
   flyMask: { emoji: '🕸️', price: 35, species: ['horse', 'cow'], slot: 'head', type: 'flyMask', discipline: 'weather', sizes: ALL, colors: ['white', 'sky', 'pink'], fx: {} },
   // --- Bombe du cavalier (portée par le joueur quand il monte)

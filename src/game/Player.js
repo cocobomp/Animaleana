@@ -17,7 +17,7 @@ import { newSession, sessionTick, effortFactor } from '../sim/warmup.js'; // �
 import { PRAISE, newPraise, openPraise, coolJustDone } from '../sim/praise.js'; // 🤚 « Bravo ! » / « Rassure-le »
 import { spookFactor } from '../sim/horseQuirks.js'; // (💪 plus peur de sa peur : moins d'écarts)
 import { helmetModel, helmetStrapsModel } from './models/tackModels.js'; // bombe du cavalier et ses sangles
-import { HeldRope } from './models/heldRope.js'; // 🪢 la cordelette dans ses mains
+import { HeldRope } from './models/heldRope.js'; // la cordelette dans ses mains
 import { wearRealHelmet } from './models/avatarHelmet.js'; // la bombe sur un vrai visage
 import { helmetFit } from './models/avatarHair.js'; // la bombe à la taille de la coiffure
 import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './models/riderFit.js'; // cavalier sur le cheval réaliste

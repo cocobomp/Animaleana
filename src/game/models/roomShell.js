@@ -82,7 +82,8 @@ export function partitionCaps(partitions = []) {
 }
 
 // L'enseigne : sa hauteur par rapport au haut des murs et son avancée devant la façade (m), juste devant la gouttière.
-const SIGN = { rise: -0.06, out: 0.68 };
+// (glow : ses lettres se lisent encore la nuit)
+const SIGN = { rise: -0.06, out: 0.68, glow: 0.22 };
 
 /** Façade : soubassement, chaînages d'angle, porte qui pivote, avant-toit, lanterne, enseigne et fenêtres. */
 function facade(s, o) {
@@ -116,7 +117,8 @@ function facade(s, o) {
   // (l'enseigne devant l'avant-toit, comme celle de la sellerie : posée au mur dessous, le toit et l'auvent de la porte
   // coupaient ses lettres dès qu'on la regardait d'un peu haut)
   const [text, bg] = o.sign;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshStandardMaterial({ map: signTexture(text, bg), roughness: 0.7 }));
+  const signMap = signTexture(text, bg);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshStandardMaterial({ map: signMap, emissiveMap: signMap, emissive: 0xffffff, emissiveIntensity: SIGN.glow, roughness: 0.7 }));
   sign.position.set(0, h + SIGN.rise, d / 2 + SIGN.out);
   s.upper.add(sign);
   add(s.upper, new THREE.BoxGeometry(2.7, 0.73, 0.05), K.door, [0, h + SIGN.rise, d / 2 + SIGN.out - 0.03]);

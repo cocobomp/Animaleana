@@ -9,7 +9,9 @@ import { milkGame } from './fun.js';
 import { withLogic, sideGauge } from './care3d.js';
 import { emojiOpaque as emoji } from './food.js';
 import { circle } from './draw.js';
-import { handModel, aimHand, avatarHand } from '../../game/care/props.js';
+import { liftLongHair } from '../../game/care/locks.js';
+import { milkHands } from '../../game/care/milkHands.js';
+import { avatarHand } from '../../game/care/props.js';
 import { milkPail, milkStool } from '../../game/care/barnProps.js';
 import { callOut } from './farm3d.js';
 
@@ -40,12 +42,21 @@ export function findTeats(sc) {
   }
   const udder = bones.find((b) => b.name === 'udder');
   const len = (quarters ? 0.06 : 0.045) * (sc.model.size ?? 1) * sc.double.scale;
+  // Où la main serre : le milieu de la peau du trayon à mi-hauteur (il est penché, son bout n'est pas à l'aplomb), et sa
+  // grosseur.
+  const gripOf = (tip) => {
+    const ring = pts.filter((p) => Math.abs(p.y - tip.y - len * 0.6) < len * 0.4 && Math.hypot(p.x - tip.x, p.z - tip.z) < len * 0.75);
+    const at = ring.length > 2 ? ring.reduce((s, p) => s.add(p), v3()).multiplyScalar(1 / ring.length) : tip.clone().add(v3(0, len * 0.6, 0));
+    const r = ring.length > 2 ? ring.reduce((s, p) => s + Math.hypot(p.x - at.x, p.z - at.z), 0) / ring.length : len * 0.25;
+    return { offset: at.sub(tip), r };
+  };
   return [...groups.entries()].map(([key, tip]) => {
     const mk = new THREE.Object3D();
     mk.position.copy(tip);
     sc.scene.add(mk);
     udder?.attach(mk);
-    return { key, side: key[0], front: key[1] === 'F', mk, len, tip: () => mk.getWorldPosition(v3()), top: () => mk.getWorldPosition(v3()).add(v3(0, len, 0)) };
+    const { offset, r } = gripOf(tip);
+    return { key, r, grip: () => mk.getWorldPosition(v3()).add(offset), side: key[0], front: key[1] === 'F', mk, len, tip: () => mk.getWorldPosition(v3()), top: () => mk.getWorldPosition(v3()).add(v3(0, len, 0)) };
   });
 }
 
@@ -71,12 +82,8 @@ export function milk3dGame(ctx) {
   const udderCol = ugu ? ugu.value.clone() : null;
   if (ugu && ugu.value.getHSL({}).l < 0.3) ugu.value.lerp(new THREE.Color(0x9a7d72), 0.55);
   md.setUdder?.(udder0);
-  // (Highland : son long poil pendait devant la mamelle et nos mains ; relevé le temps de la traite)
-  const longHair = [];
-  md.root.traverse((o) => {
-    if (o.name === 'cow_hair' && o.visible) longHair.push(o);
-  });
-  for (const o of longHair) o.visible = false;
+  // (Highland, poitevine, col noir : le long poil pendait devant la mamelle et nos mains ; relevé le temps de la traite)
+  const dropHair = liftLongHair(md);
   sc.measure();
   // Les deux trayons qu'on trait : de notre côté (vache : l'arrière et l'avant), ou les deux de la chèvre.
   const all = findTeats(sc);
@@ -111,27 +118,15 @@ export function milk3dGame(ctx) {
   const ub = L.udder.clone();
   sc.frame([...tipPts, ub.clone().add(v3(0.24 * u, 0.16 * u, 0)), ub.clone().add(v3(-0.22 * u, 0.16 * u, 0)),
     pail.group.position.clone().add(v3(0, -pail.size.depth * 0.45, 0)), pail.group.position.clone().add(v3(pail.size.r, 0, pail.size.r)), pail.group.position.clone().add(v3(-pail.size.r, 0, -pail.size.r))],
-  { dir: camDir, pad: 1.12, now: true });
+  { dir: camDir, pad: cow ? 1.12 : 1.42, now: true }); // (chèvre : du recul, le pis remplissait l'image et cachait nos bras)
   // Gauche, droite : comme on les voit à l'écran.
   sc.updateCamera(0);
   pair.sort((a, b) => sc.project(a.tip()).x - sc.project(b.tip()).x);
   const teat = { L: pair[0], R: pair[1] ?? pair[0] };
 
   // Nos deux mains, fermées sur les trayons.
-  const cols = avatarHand(sc.game?.profile);
-  // (des mains à la taille des trayons : elles tiennent le haut du trayon, le bout reste visible, d'où sort le lait)
-  const HS = cow ? 0.8 : 0.62;
-  const hands = {};
-  for (const s of ['L', 'R']) {
-    const h = handModel(own, { ...cols, grip: 0.82 });
-    h.scale.setScalar(HS);
-    // (sans la manche : le bras vient de nous, hors de l'image ; de côté, on ne voyait que le rond bleu de la manche)
-    h.traverse((o) => {
-      if (o.geometry?.parameters?.height === 0.34 || o.geometry?.type === 'TorusGeometry') o.visible = false;
-    });
-    sc.scene.add(h);
-    hands[s] = h;
-  }
+  const { hands, place } = milkHands(own, { colors: avatarHand(sc.game?.profile), held: Math.max(teat.L.r, teat.R.r) });
+  sc.scene.add(hands.L, hands.R);
   // Les jets de lait : un tube blanc courbe, du bout du trayon au lait du seau.
   const jetMat = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, transparent: true, opacity: 0.92, emissive: 0x222222 }));
   const jets = { L: null, R: null };
@@ -180,28 +175,8 @@ export function milk3dGame(ctx) {
         // la main : fermée en haut du trayon ; elle presse en descendant le long du trayon (le lait sort en bas)
         const q = teat[side];
         const k = squirt[side] > 0 ? Math.sin(Math.min(1, 1 - squirt[side] / 0.45) * Math.PI) : 0;
-        const top = q.top();
-        const tip = q.tip();
-        // (la chèvre : le haut du repère du trayon est dans la mamelle — la main prend le milieu du trayon visible)
-        const at = top.clone().lerp(tip, cow ? 0.12 + 0.3 * k : 0.5 + 0.22 * k);
-        const out = sc.camera.position.clone().sub(at).setY(0).normalize();
-        const h = hands[side];
-        if (!cow) {
-          // (la chèvre, vue de derrière : chaque main vient de son côté, la paume derrière le trayon, les doigts
-          // repliés devant lui, vers nous — on voit les doigts serrer le trayon)
-          const right = v3(1, 0, 0).applyQuaternion(sc.camera.quaternion).setY(0).normalize();
-          const toCam = v3(0, 0, 1).applyQuaternion(sc.camera.quaternion).setY(0).normalize();
-          const x = right.clone().multiplyScalar(side === 'L' ? 1 : -1);
-          const y = toCam;
-          h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-          h.position.copy(at).addScaledVector(x, -0.062 * HS).addScaledVector(y, -0.02 * HS);
-        } else {
-          h.position.copy(at).addScaledVector(out, 0.014 * HS);
-          // (les doigts autour du trayon, depuis notre côté ; le pouce en haut)
-          aimHand(h, at.clone().addScaledVector(out, 0.3).add(v3(0, -0.05, 0)), at.clone().addScaledVector(out, -0.1), false);
-          h.rotateX(side === 'L' ? -0.6 : 0.6);
-        }
-        h.scale.setScalar(HS * (1 - 0.06 * k));
+        const at = q.grip().add(v3(0, -0.2 * q.len * k, 0));
+        place(side, at, { camera: sc.camera, press: k });
       }
       // Elle : tranquille, elle mâche ; la queue chasse les mouches (vache) ; un meuglement, un bêlement doux.
       m.milk = true;
@@ -244,7 +219,9 @@ export function milk3dGame(ctx) {
         const b = sc.project(pail.group.localToWorld(v3(0, -pail.size.depth, pail.size.r)));
         const t = sc.project(pail.group.localToWorld(v3(0, 0, pail.size.r)));
         const pr = sc.projectRadius(pail.group.position, pail.size.r);
-        sideGauge(g, Math.min(v.x1 - 24, Math.max(b.x, t.x) + pr + 26), Math.min(b.y, v.y1 - 12), Math.max(70, Math.min(140, b.y - t.y)), s.level, s.lo, s.hi, { icon: '🥛', time: ctx.time });
+        // (image en largeur : au bord, sinon elle cachait notre main droite)
+        const isWide = v.x1 - v.x0 > v.y1 - v.y0;
+        sideGauge(g, isWide ? v.x1 - 24 : Math.min(v.x1 - 24, Math.max(b.x, t.x) + pr + 26), Math.min(b.y, v.y1 - 12), Math.max(70, Math.min(140, b.y - t.y)), s.level, s.lo, s.hi, { icon: '🥛', time: ctx.time });
       }
     },
     destroy() {
@@ -261,7 +238,7 @@ export function milk3dGame(ctx) {
       m.milk = false;
       m.still = false;
       if (ugu && udderCol) ugu.value.copy(udderCol);
-      for (const o of longHair) o.visible = true;
+      dropHair();
       for (const x of keep) x.dispose?.();
     },
   };

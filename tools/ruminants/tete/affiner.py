@@ -10,6 +10,7 @@ Le modèle d'origine a une tête en facettes et des yeux peints. Ici, sans touch
 Sortie affine.json : parents des sommets ajoutés (appliquer.mjs en déduit tous leurs attributs), positions, normales, index.
 """
 import json
+import os
 import sys
 
 import numpy as np
@@ -22,6 +23,7 @@ SPEC = {
     'sheep': {'eye': (0.0588, 0.7575, 0.3885), 'look': (0.87, 0.02, 0.44), 'r': 0.0148, 'nostril': (0.0125, 0.6735, 0.5045), 'angle': 11, 'long': 0.03},
     'goat': {'eye': (0.0636, 0.6908, 0.5646), 'look': (0.85, 0.02, 0.5), 'r': 0.0152, 'nostril': (0.0175, 0.5765, 0.654), 'angle': 11, 'long': 0.034},
 }[KIND]
+TRUNK_EDGE = 0.085  # (chèvre : arêtes du tronc plus longues coupées en deux, m)
 SOCKET, BROW, DENT, WING = 0.3, 0.0035, 0.0055, 0.0022
 
 base = json.load(open(f'{WORK}/base.json'))
@@ -54,16 +56,17 @@ def smoothNormals(ids):
     return acc / np.maximum(1e-9, np.linalg.norm(acc, axis=1))[:, None]
 
 
-def split(wanted):
+def split(wanted, zone=None):
     """Coupe en deux les arêtes voulues ; les faces voisines sont redécoupées sans trou."""
     global faces
+    zone = isHead if zone is None else zone
     ids = weld()
     N = smoothNormals(ids)
     marked = set()
     for f in faces:
         for k in range(3):
             i, j = f[k], f[(k + 1) % 3]
-            if isHead[i] and isHead[j] and wanted(pos[i], pos[j], N[ids[i]], N[ids[j]]):
+            if zone[i] and zone[j] and wanted(pos[i], pos[j], N[ids[i]], N[ids[j]]):
                 marked.add(frozenset((ids[i], ids[j])))
     mids = {}
 
@@ -79,7 +82,9 @@ def split(wanted):
             pos.append(m + pull * PHONG)
             n = nor[i] + nor[j]
             nor.append(n / (np.linalg.norm(n) or 1))
-            isHead.append(True)
+            isHead.append(isHead[i] and isHead[j])
+            if zone is not isHead:
+                zone.append(zone[i] and zone[j])
         return mids[key]
 
     out = []
@@ -141,6 +146,22 @@ near = lambda a: min(np.linalg.norm(a - nose), np.linalg.norm(a - nose * [-1, 1,
 split(lambda a, b, na, nb: np.linalg.norm(a - b) > 0.007 and (near(a) or near(b)))
 report('naseaux')
 sculpt()
+moved = []
+if KIND == 'goat':
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from corps import sculptBody
+    share = lambda i, bones: float((skin[i] * np.isin(np.arange(len(names)), [names.index(b) for b in bones])).sum())
+    skin = [np.bincount(joints[i], weights[i] / weights[i].sum(), len(names)) for i in range(len(joints))]
+    skin += [None] * len(parents)
+    grow = lambda: [skin.__setitem__(len(joints) + k, (skin[i] + skin[j]) / 2) for k, (i, j) in enumerate(parents)]
+    grow()
+    LIMBS = [n for n in names if n[:-1] in ('tibia', 'metatarsus', 'htoes', 'radius', 'metacarpus', 'toes')]
+    zone = [not isHead[i] and share(i, [*LIMBS, 'udder', 'tail1', 'beard']) < 0.4 for i in range(len(pos))]
+    split(lambda a, b, na, nb: np.linalg.norm(a - b) > TRUNK_EDGE, zone)
+    report('tronc')
+    skin += [None] * (len(pos) - len(skin))
+    grow()
+    moved = sculptBody(pos, share)
 ids = weld()
 N = smoothNormals(ids)
 border = {i for f in faces if not all(isHead[k] for k in f) for i in f}
@@ -148,6 +169,8 @@ borderIds = {ids[i] for i in border}
 for i in range(len(pos)):
     if isHead[i] and ids[i] not in borderIds:
         nor[i] = N[ids[i]]
+for i in moved:
+    nor[i] = N[ids[i]]
 look = np.array(SPEC['look']) / np.linalg.norm(SPEC['look'])
 json.dump({
     'parents': parents, 'pos': [p.tolist() for p in pos], 'nor': [n.tolist() for n in nor], 'index': [int(i) for f in faces for i in f],

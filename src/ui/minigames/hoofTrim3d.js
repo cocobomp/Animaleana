@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { nailsGame } from './grooming.js';
 import { withLogic } from './care3d.js';
 import { goatHoofModel, hoofTrimmer } from '../../game/care/goatHoof.js';
+import { liftLongHair } from '../../game/care/locks.js';
 import { handModel, aimHand, avatarHand } from '../../game/care/props.js';
 import { callOut } from './farm3d.js';
 
@@ -21,6 +22,7 @@ export function hoofTrim3dGame(ctx) {
   const sc = ctx.scene;
   sc.decor.layout('rest');
   const md = sc.model;
+  const dropHair = liftLongHair(md); // (le long poil des cuisses pendait devant l'onglon à parer)
   const L = sc.marks;
   const u = L.u;
   const m = sc.mood;
@@ -335,6 +337,7 @@ export function hoofTrim3dGame(ctx) {
       }
     },
     destroy() {
+      dropHair();
       m.lift = null;
       hoof?.dispose();
       sc.scene.remove(hand);

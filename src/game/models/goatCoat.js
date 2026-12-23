@@ -223,6 +223,24 @@ const COLOR_F = /* glsl */ `
     float black = 1.0 - smoothstep(0.02, 0.12, dot(col, LUM));
     col += vec3(0.016, 0.0095, 0.0055) * black * coat * smoothstep(0.35, 0.75, gNoise(p * vec3(9.0, 5.0, 4.0) + 7.0) * 0.6 + 0.4 * hl * fl);
   }
+  // Tête noire : poil couché du front au museau, reflets bruns autour de l'œil, sur la joue et au bord des lèvres (toute
+  // unie, elle faisait un masque de velours).
+  {
+    float black = head * (1.0 - smoothstep(0.02, 0.12, dot(col, LUM))) * (1.0 - horn) * (1.0 - beard) * (1.0 - smoothstep(0.07, 0.09, abs(p.x)));
+    float across = p.y * 0.64 + p.z * 0.77;
+    float along = p.z * 0.64 - p.y * 0.77;
+    float hairs = gNoise(vec3(p.x * 420.0, across * 420.0, along * 70.0)) * 0.7 + gNoise(vec3(p.x * 160.0, across * 160.0, along * 40.0)) * 0.3;
+    float warm = max(smoothstep(4.6, 2.2, dEye), 0.8 * smoothstep(0.42, 0.72, gNoise(p * 26.0 + 3.0)));
+    warm = max(warm, 0.7 * smoothstep(gHead.z - 0.045, gHead.z - 0.02, p.z) * smoothstep(0.012, 0.03, abs(p.x)));
+    col += vec3(0.042, 0.027, 0.018) * black * (0.25 + 0.75 * warm) * mix(0.4, 1.0, smoothstep(0.2, 0.85, hairs)) * mix(0.5, 1.0, gFade(p));
+  }
+  // Barbiche : des mèches de longueurs inégales, à jour vers le bas (pleine, c'était une lame).
+  if (beard > 0.5) {
+    float strand = gNoise(vec3(p.x * 210.0, p.y * 9.0, p.z * 210.0));
+    float drop = clamp((0.55 - p.y) / 0.1, 0.0, 1.0);
+    if (strand < drop * 0.62 - 0.1) discard;
+    col = col * (0.65 + 0.7 * strand) + vec3(0.022, 0.014, 0.009) * strand * (1.0 - smoothstep(0.02, 0.12, dot(col, LUM)));
+  }
   col = mix(col, gUdder, udder);
   col = mix(col, gHorn, horn);
   col = mix(col, gHoof, hoof * (1.0 - horn));
@@ -302,7 +320,7 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v5';
+  mat.customProgramCacheKey = () => 'goat-coat-v6';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

@@ -169,3 +169,15 @@ export function refineLocks(md) {
   });
   return n;
 }
+
+/** Relève le long poil (mèches de la vache ou de la chèvre) le temps d'un soin ; renvoie de quoi le laisser retomber. */
+export function liftLongHair(md) {
+  const lifted = [];
+  md.root.traverse((o) => {
+    if ((o.name === 'cow_hair' || o.name === 'goat_hair') && o.visible) lifted.push(o);
+  });
+  for (const o of lifted) o.visible = false;
+  return () => {
+    for (const o of lifted) o.visible = true;
+  };
+}

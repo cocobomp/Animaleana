@@ -159,7 +159,7 @@ const LONG_V = /* glsl */ `
   float isWool = step(0.01, woolMove.w);
   vWoolWaves = woolMove.w;
   vWoolKeep = mix(1.0, woolStub * (1.0 - smoothstep(0.55, 0.9, cut)), max(0.0, bare) * isWool);
-  vWoolTone = mix(vec3(1.0), mix(vec3(0.92, 0.89, 0.81), vec3(1.05, 1.03, 0.98), smoothstep(0.05, 0.45, cut)), woolWorn * isWool);
+  vWoolTone = mix(vec3(1.0), mix(vec3(0.99, 0.97, 0.9), vec3(1.05, 1.03, 0.98), smoothstep(0.05, 0.45, cut)), woolWorn * isWool);
 }
 #else
 if (sState.z > 0.0) {

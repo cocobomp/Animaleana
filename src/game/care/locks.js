@@ -10,6 +10,7 @@
 //   bords s'effilochent en brins séparés (la découpe mord davantage sur les bords), sa racine est dans l'ombre du poil.
 
 import * as THREE from 'three';
+import { hasFurCards } from '../models/furCards.js';
 
 const NAMES = new Set(['sheep_locks', 'goat_hair', 'cow_hair']);
 // (largeur gardée : la laine de l'islandais en mèches serrées ; le poil long, en mèches fines)
@@ -139,9 +140,11 @@ export function refineLockGeometry(src, k, isDense = false, minY = -Infinity) {
 
 /**
  * Affine les mèches du double (s'il en a) : nouvelle géométrie (à lui, libérée avec lui) et ombrage de la matière (une
- * autre clé de programme : les mèches du jeu gardent la leur). Renvoie le nombre de maillages affinés.
+ * autre clé de programme : les mèches du jeu gardent la leur). Renvoie le nombre de maillages affinés. Rien à faire pour
+ * un mouton ou une chèvre que ses mèches plantées couvriront (src/game/models/sheepCards.js, goatCards.js).
  */
 export function refineLocks(md) {
+  if ((md.realSheep || md.realGoat) && hasFurCards()) return 0;
   let n = 0;
   md.root.traverse((o) => {
     if (!o.isMesh || !NAMES.has(o.name) || o.userData.careLocks) return;

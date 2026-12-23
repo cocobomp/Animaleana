@@ -9,8 +9,8 @@ import { CARD_VARIANTS, TINT_WIDTH } from './furSow.js';
 import { addCardLook } from './ruminantLook.js';
 import { neckFold, puffAt, tuftAt } from './sheepCoat.js';
 
-/** Ce qui reste d'une mèche tondue (part de sa longueur). */
-const STUBBLE = 0.2;
+/** Laine qui reste après la tondeuse (m). */
+const STUBBLE = 0.012;
 /** Boucles : place laissée autour de la mèche dans sa bande, balancement (part de la bande), clair et sombre d'un tour. */
 const CURL = { room: 1.75, sway: 0.2, shade: 0.2, tilt: 0.55 };
 /** Lumière enveloppante de la laine. */
@@ -37,7 +37,8 @@ function woolPlace(prim, S, B, { i, f, out }) {
 
 /**
  * Le pelage à semer d'un gabarit : la peau, toison pleine, et le chemin de chaque sommet jusqu'à la toison tondue
- * (woolMove : xyz ; w : tours de la mèche, écrits au semis par sheepCards.js ; 0 : poil ras). Normales adoucies sur la laine. Jamais dessiné : il ne sert qu'au semis.
+ * (woolMove : xyz ; w : tours de la mèche, écrits au semis par sheepCards.js ; 0 : poil ras). Normales adoucies sur la
+ * laine. Jamais dessiné : il ne sert qu'au semis.
  */
 export function fleeceShape(prim, S, B) {
   const n = prim.count;
@@ -78,10 +79,14 @@ float woolU = (fract(woolX) - 0.5) * mix(1.0, ${CURL.room.toFixed(2)}, step(0.01
 vec4 hair = texture2D(cardAtlas, vec2((floor(woolX) + clamp(woolU, 0.0, 1.0)) / ${CARD_VARIANTS}.0, vCardUv.y));
 if (vCardOwn.x > vWoolKeep || woolU < 0.0 || woolU > 1.0) discard;`;
 
+const DEPTH_V = 'vCardT = normalize(normalMatrix * cardDir);';
 const NORMAL_F = 'vec3 normal = normalize(vNormal + vCardS * (hair.g - 0.5) * cardLook.w';
 
-/** Branche les mèches (FurCards) sur la tonte ; bare : { value }, la toison du mouton (0 pleine, 1 tondue). */
-export function wearFleece(cards, bare) {
+/**
+ * Branche les mèches (FurCards) sur la tonte ; bare : { value }, la toison du mouton (0 pleine, 1 tondue) ; long : la
+ * longueur de sa laine (m).
+ */
+export function wearFleece(cards, { bare, long }) {
   const { material } = cards;
   const worn = material.onBeforeCompile;
   const key = material.customProgramCacheKey;
@@ -90,7 +95,9 @@ export function wearFleece(cards, bare) {
   material.defines = { ...material.defines, WOOL_CARDS: '' };
   material.onBeforeCompile = (sh, renderer) => {
     worn(sh, renderer);
-    Object.assign(sh.uniforms, { woolBare: bare, woolCut: cards.woolCut, woolWorn: cards.woolWorn, woolStub: { value: STUBBLE } });
+    Object.assign(sh.uniforms, { woolBare: bare, woolCut: cards.woolCut, woolWorn: cards.woolWorn, woolStub: { value: Math.min(1, STUBBLE / long) } });
+    // (tondue, la mèche n'a plus de fond à l'ombre : sa racine est à l'air, de la couleur de la peau)
+    sh.vertexShader = sh.vertexShader.replace(DEPTH_V, `${DEPTH_V}\nif (vWoolKeep < 1.0) vCardOwn.y = 0.0;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vWoolKeep;\nvarying float vWoolWaves;\nvarying vec3 vWoolTone;')
       .replace('vec4 hair = texture2D(cardAtlas, vCardUv);', CURL_F)
@@ -98,32 +105,40 @@ export function wearFleece(cards, bare) {
       .replace('#include <alphamap_fragment>', `diffuseColor.rgb *= vWoolTone * (1.0 + ${CURL.shade.toFixed(2)} * cos(woolTurn) * woolCurl);\n#include <alphamap_fragment>`);
     addCardLook(sh, { wrap: WRAP });
   };
-  material.customProgramCacheKey = () => `${key()}|fleece-v1`;
+  material.customProgramCacheKey = () => `${key()}|fleece-v2`;
   return cards;
 }
 
-/** Sommet de la peau (fleeceShape) le plus proche de chaque mèche : c'est sa coupe qu'elle suit. */
-function nearestVertices(points, S) {
+/** Case de la grille où tombe une coordonnée (m), et son numéro. */
+const cellOf = (v) => Math.floor(v / CELL) + 64;
+const cellKey = (a, b, c) => (a * 128 + b) * 128 + c;
+
+/** Les points rangés par case : { numéro : [indices] }. */
+function gridOf(points) {
   const cells = new Map();
-  const place = (x, y, z) => [x, y, z].map((v) => Math.floor(v / CELL));
-  const { count } = S.position;
-  for (let i = 0; i < count; i++) {
-    const k = place(S.position.getX(i), S.position.getY(i), S.position.getZ(i)).join('|');
+  for (let i = 0; i < points.count; i++) {
+    const k = cellKey(cellOf(points.getX(i)), cellOf(points.getY(i)), cellOf(points.getZ(i)));
     if (!cells.has(k)) cells.set(k, []);
     cells.get(k).push(i);
   }
+  return cells;
+}
+
+/** Sommet de la peau (skin) le plus proche de chaque mèche : c'est sa coupe qu'elle suit. */
+function nearestVertices(points, skin) {
+  const cells = gridOf(skin);
   const near = new Uint16Array(points.count);
-  for (let c = 0; c < points.count; c++) {
-    const [x, y, z] = [points.getX(c), points.getY(c), points.getZ(c)];
-    const [a, b, d] = place(x, y, z);
+  for (let i = 0; i < points.count; i++) {
+    const [x, y, z] = [points.getX(i), points.getY(i), points.getZ(i)];
+    const [a, b, c] = [cellOf(x), cellOf(y), cellOf(z)];
     let best = Infinity;
-    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (let k = d - 1; k <= d + 1; k++) {
-      for (const v of cells.get(`${i}|${j}|${k}`) ?? []) {
-        const far = (S.position.getX(v) - x) ** 2 + (S.position.getY(v) - y) ** 2 + (S.position.getZ(v) - z) ** 2;
-        if (far < best) {
-          best = far;
-          near[c] = v;
-        }
+    for (let n = 0; n < 27; n++) {
+      const key = cellKey(a + (n % 3) - 1, b + (Math.floor(n / 3) % 3) - 1, c + Math.floor(n / 9) - 1);
+      for (const v of cells.get(key) ?? []) {
+        const far = (skin.getX(v) - x) ** 2 + (skin.getY(v) - y) ** 2 + (skin.getZ(v) - z) ** 2;
+        if (far >= best) continue;
+        best = far;
+        near[i] = v;
       }
     }
   }
@@ -131,7 +146,7 @@ function nearestVertices(points, S) {
 }
 
 /**
- * Tond les mèches une à une. skin : { position }, la peau du semis. Renvoie { cut(values) } (coupe de chaque sommet de la
+ * Tond les mèches une à une. skin : places de la peau du semis (fleeceShape). Renvoie { cut(values) } (coupe de chaque sommet de la
  * peau : 0 pleine, 0,5 tondue, 1 rasée) et { dispose } (la toison redevient entière).
  */
 export function cardShears(cards, skin) {

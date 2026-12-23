@@ -17,8 +17,8 @@ const KEEP = ['woolMove'];
 /**
  * Toison de chaque race (m, mouton de taille 1) : body le dos et les flancs, low le bas des flancs, neck l'encolure, cap le
  * front, cheek les joues, leg les pattes (0 : poil ras) ; lift : elle se dresse ; droop : elle retombe ; spread : désordre
- * (rad) ; ratio : largeur
- * d'une mèche sur sa longueur ; curl : longueur d'un tour de boucle (m) ; wavy : part des mèches ondulées plutôt que frisées.
+ * (rad) ; ratio : largeur d'une mèche sur sa longueur ; curl : longueur d'un tour de boucle (m) ; wavy : part des mèches
+ * ondulées plutôt que frisées.
  */
 const FLEECE = {
   merinos: { body: 0.034, low: 0.036, neck: 0.042, cap: 0.034, cheek: 0.028, leg: 0.028, lift: 1.5, droop: 0.25, spread: 1.4, ratio: 0.7, curl: 0.017, wavy: 0 },
@@ -27,7 +27,7 @@ const FLEECE = {
   cheviot: { body: 0.032, low: 0.034, neck: 0.044, cap: 0, cheek: 0, leg: 0, lift: 1.3, droop: 0.25, spread: 1.2, ratio: 0.7, curl: 0.018, wavy: 0 },
   ouessant: { body: 0.07, low: 0.085, neck: 0.075, cap: 0, cheek: 0, leg: 0, lift: 0.8, droop: 0.4, spread: 0.5, ratio: 0.28, curl: 0.034, wavy: 0.5 },
   nez_noir: { body: 0.08, low: 0.095, neck: 0.085, cap: 0.06, cheek: 0.06, leg: 0.06, lift: 0.8, droop: 0.4, spread: 0.5, ratio: 0.27, curl: 0.027, wavy: 0 },
-  islandais_mouton: { body: 0.13, low: 0.17, neck: 0.12, cap: 0, cheek: 0, leg: 0, lift: 0.5, droop: 0.5, spread: 0.35, ratio: 0.14, curl: 0.045, wavy: 0.6 },
+  islandais_mouton: { body: 0.13, low: 0.17, neck: 0.12, cap: 0, cheek: 0, leg: 0, lift: 0.5, droop: 0.5, spread: 0.35, ratio: 0.17, curl: 0.042, wavy: 0.35 },
 };
 /** Agneau : laine courte et frisée (part de la longueur de l'adulte, au plus m) ; le jeune est à mi-chemin. */
 const LAMB = { share: 0.55, max: 0.029, lift: 1.1 };
@@ -35,6 +35,8 @@ const LAMB = { share: 0.55, max: 0.029, lift: 1.1 };
 const HAIR = { face: 0.013, ear: 0.015, leg: 0.017 };
 /** Mèches en plus sur la laine de la tête et des pattes, en moins sur le poil ras (part de la surface couverte). */
 const DENSE = { head: 1.8, leg: 1.4, short: 0.5 };
+/** Épaisseur de la laine en mèches au-dessus de la peau (part de sa longueur, dressée tout droit). */
+const THICK = 0.45;
 /** Pas de poil à moins de tant de rayons du centre de l'œil, ni dans les derniers centimètres du nez. */
 const BARE = { eye: 2.1, nose: 0.02 };
 
@@ -153,15 +155,17 @@ const plain = (uniforms) => {
 /**
  * Mèches d'un mouton, ou null (appareil trop lent). prim : son GLB (realSheepBase) ; shape : son gabarit, qui les garde ;
  * uniforms : ceux de sa robe ; bare : { value } sa toison (0 pleine, 1 tondue) ; le reste : voir FurCards. shears() : la
- * tondeuse qui coupe ces mèches (cardShears).
+ * tondeuse qui coupe ces mèches (cardShears) ; thick : leur épaisseur sur la peau (m).
  */
 export function makeSheepCards({ B, prim, shape: S, uniforms, bare, ...rest }) {
   if (!hasFurCards()) return null;
   S.cards ??= new Map();
-  const at = sheepHairAt(sheepCardPlan(B), woolLand(S.measure, B));
+  const plan = sheepCardPlan(B);
+  const at = sheepHairAt(plan, woolLand(S.measure, B));
   const shape = cardShape(S.cards, `${B.breed}|${B.stage}`, { geo: fleeceShape(prim, S, B), count: COUNT, seed: 23, keep: KEEP, at });
   if (!shape) return null;
   const cards = new FurCards({ shape, plain, look: [1, 0.72, 0.12, 0.7], watch: () => uniforms.sState.value.x.toFixed(2), ...rest });
-  cards.shears = () => cardShears(cards, fleeceShape(prim, S, B).attributes);
-  return wearFleece(cards, bare);
+  cards.thick = plan.body * plan.lift * THICK;
+  cards.shears = () => cardShears(cards, fleeceShape(prim, S, B).attributes.position);
+  return wearFleece(cards, { bare, long: plan.body });
 }

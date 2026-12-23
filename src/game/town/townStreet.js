@@ -4,6 +4,7 @@
 import { mulberry32 } from '../../sim/rng.js';
 import { townHouse } from './townHouse.js';
 import { bench, cafeTable, fountain, FOUNTAIN, planter, roundBench, streetLamp } from './townProps.js';
+import { townPark } from './townPark.js';
 import { townParking } from './townParking.js';
 import { dressSeason } from './townSeason.js';
 import { marketStall, STALL_HALF } from './townStalls.js';
@@ -108,6 +109,7 @@ export function buildStreet(b, world, season) {
     block(world, x, z, isTurned ? 0.28 : w / 2, isTurned ? w / 2 : 0.28);
   }
   townParking(b, world);
+  townPark(b, world);
   dressSeason(b, world, season, rng);
   return { lamps, tack };
 }

@@ -19,12 +19,14 @@ export const MOVE = {
   inward: 1.3, // (rad/s) le demi-tour vers toi
   faceTime: 0.45, // (s) il te regarde, au milieu du demi-tour
   faceNear: 0.3, // (rad) il est face à toi
-  stopGap: 0.42, // (m) entre ses naseaux et toi quand il est venu
+  stopGap: 0.45, // (m) entre ses naseaux et toi quand il est venu
+  tooNear: 0.14, // (m) plus près que ça, il te laisse la place : un petit pas en arrière
+  giveWay: 0.4, // (m/s)
   again: 1.4, // (m) tu t'éloignes : il revient vers toi
   backDist: 1.45, // (m) trois pas en arrière
   backPace: 0.52,
-  hipAngle: 1.3, // (rad) les hanches s'écartent
-  hipTime: 1.9, // (s)
+  hipAngle: 1.2, // (rad) les hanches s'écartent
+  hipTime: 3.2, // (s) un pied après l'autre
   fore: 0.5, // (m, taille 1) ses antérieurs, devant son milieu : le pivot des hanches
   off: 0.72, // (m, taille 1) il ne te marche pas dessus
 };
@@ -146,13 +148,16 @@ function rest(m, env) {
 
 /** Devant toi : immobile ; si tu bouges, il te suit des yeux, puis il revient vers toi. */
 function stepNear(m, env, dt) {
-  pace(m, 0, env.stride, dt);
   m.rest ??= { x: env.at.x, z: env.at.z };
   const moved = Math.hypot(env.at.x - m.rest.x, env.at.z - m.rest.z);
   const off = wrapAngle(toYou(m, env.at) - m.heading);
+  // (nez à nez, trop près : il recule d'un pas)
+  const gap = gapTo(m, env);
+  m.isYielding = Math.abs(off) < 0.7 && gap < (m.isYielding ? 0 : -MOVE.tooNear);
+  pace(m, m.isYielding ? -MOVE.giveWay * env.stride : 0, env.stride, dt);
   m.look = moved > 0.5 && Math.abs(off) > (m.look ? 0.12 : 0.5);
   spin(m, m.look ? off * 2 : 0, dt);
-  if (moved < MOVE.again || gapTo(m, env) < MOVE.again) return;
+  if (moved < MOVE.again || gap < MOVE.again) return;
   m.mode = 'come';
   m.phase = 'in';
 }
@@ -282,6 +287,9 @@ export function order(m, cmd) {
   ORDERS[cmd](m);
   return true;
 }
+
+/** « Fini » : d'où qu'il soit, il rejoint ton épaule. */
+export const sendBeside = (m) => start(m, 'join');
 
 /** Plus près de toi que cela (m), le cercle n'est pas encore rejoint : rien à mesurer. */
 export const isOnCircle = (m, circle) => m.mode === 'circle' && Math.abs(onCircle(m, circle, m.dir).d - m.r) < 0.6 && m.r > CIRCLE.min - 0.3;

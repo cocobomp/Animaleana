@@ -161,12 +161,12 @@ describe('les ordres', () => {
     const [x0, z0] = fore();
     const h0 = m.heading;
     order(m, 'hips');
-    expect(play(m, 2.5)).toContain('yielded');
+    expect(play(m, 3.6)).toContain('yielded');
     const [x1, z1] = fore();
     expect(Math.hypot(x1 - x0, z1 - z0)).toBeLessThan(0.12);
     expect(Math.abs(m.heading - h0)).toBeGreaterThan(1.1);
     order(m, 'hips');
-    play(m, 2.5);
+    play(m, 3.6);
     expect(Math.abs(m.heading - h0)).toBeLessThan(0.1);
   });
 

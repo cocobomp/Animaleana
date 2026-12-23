@@ -1,0 +1,102 @@
+/* Le travail à pied (src/ui/groundworkPad.js) : le but en haut, quatre gros boutons sous le pouce libre. */
+.gw-start {
+  position: fixed; z-index: 12;
+  right: calc(14px + var(--safe-r)); bottom: calc(174px + var(--safe-b) + var(--keys-b));
+  width: 84px; padding: 0; border: 0; background: none; color: #fff;
+  display: grid; justify-items: center; gap: 5px;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer;
+  animation: gw-pop 280ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.gw-start-ico {
+  width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; font-size: 2.1rem;
+  background: linear-gradient(180deg, var(--primary-hi, #34a06c), var(--primary, #237a52));
+  border: 2px solid rgba(255, 255, 255, .85); box-shadow: 0 4px 0 var(--primary-edge, #17583a), 0 8px 18px rgba(0, 0, 0, .28);
+  transition: transform 140ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 140ms ease-out;
+}
+.gw-start:active .gw-start-ico { transform: translateY(4px) scale(.95); box-shadow: 0 0 0 var(--primary-edge, #17583a), 0 3px 8px rgba(0, 0, 0, .28); }
+.gw-start-name {
+  font-weight: 700; font-size: var(--fs-xs); line-height: 1.15; text-align: center; padding: 3px 8px; border-radius: 10px;
+  background: rgba(23, 28, 26, .78);
+}
+.gw-start:focus-visible .gw-start-ico, .gw-btn:focus-visible, .gw-exit:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+@keyframes gw-pop { from { transform: scale(.5); opacity: 0; } }
+
+/* Le but, en une ligne */
+.gw-top {
+  position: fixed; z-index: 30; left: 50%; translate: -50% 0; top: calc(72px + var(--safe-t));
+  width: min(420px, calc(100vw - 24px)); display: grid; justify-items: center; gap: 8px; pointer-events: none;
+}
+.gw-goal {
+  width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 16px; border-radius: 26px;
+  background: rgba(23, 28, 26, .84); color: #f2eee6; pointer-events: auto;
+}
+.gw-goal-text { flex: 1; font-weight: 700; font-size: 1rem; line-height: 1.2; }
+.gw-dots { display: flex; gap: 5px; }
+.gw-dots i {
+  --p: 0; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5);
+  background: conic-gradient(#ffd45c calc(var(--p) * 360deg), rgba(255, 255, 255, .12) 0);
+}
+.gw-exit {
+  width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 1.15rem;
+  background: rgba(255, 255, 255, .14); color: #fff; touch-action: manipulation; transition: transform 140ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.gw-exit:active { transform: scale(.9); }
+.gw-note {
+  padding: 8px 16px; border-radius: 16px; background: rgba(23, 28, 26, .84); color: #f2eee6; font-weight: 600; text-align: center;
+  animation: gw-drop 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.gw-note[hidden] { display: none; }
+.gw-note.win { display: grid; justify-items: center; gap: 2px; padding: 12px 26px 14px; border-radius: 22px; background: #fff9ea; color: #3b2a10; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
+.gw-note.win b { font-size: 1.45rem; }
+.gw-stars { display: flex; gap: 6px; font-size: 2rem; }
+.gw-stars i { color: rgba(120, 95, 50, .22); font-style: normal; display: grid; }
+.gw-stars i.on { color: #e9a51d; animation: gw-star 420ms cubic-bezier(.34, 1.7, .5, 1) backwards; }
+@keyframes gw-drop { from { opacity: 0; transform: translateY(-10px) scale(.96); } }
+@keyframes gw-star { from { transform: scale(0) rotate(-50deg); } }
+
+/* Lui parler */
+.gw-pad {
+  position: fixed; z-index: 12; right: calc(14px + var(--safe-r)); bottom: calc(20px + var(--safe-b) + var(--keys-b));
+  display: grid; grid-template-columns: repeat(2, 80px); gap: 8px;
+}
+.gw-btn {
+  height: 72px; padding: 4px 2px 5px; border-radius: 20px; border: 2px solid rgba(255, 255, 255, .55); background: rgba(24, 38, 31, .72); color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer;
+  transition: transform 140ms cubic-bezier(.34, 1.56, .64, 1), background 160ms ease-out; animation: gw-pop 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.gw-ico { font-size: 1.6rem; line-height: 1; display: grid; }
+.gw-name { font-size: var(--fs-xs); line-height: 1.05; text-align: center; }
+.gw-faster { background: var(--primary); border-color: #fff; }
+.gw-come { background: #a83a55; border-color: rgba(255, 255, 255, .8); }
+.gw-btn:active { transform: scale(.9); }
+.gw-btn.hot { animation: gw-hot 1.5s ease-in-out infinite; }
+@keyframes gw-hot { 50% { box-shadow: 0 0 0 7px rgba(255, 212, 92, .5); border-color: #ffd45c; } }
+
+/* Pendant le travail, l'écran est au cheval : ni quête, ni pastilles, ni boutons de vue. */
+body.gw-on :is(#quest-tracker, #status-bar, #touch-pad, #cam-btn, #action, .lead-btn) { display: none !important; }
+body.gw-on .gw-start { display: none; }
+:is(body.modal-open, body.panel-open, body.mgmt, body.actv-running) :is(.gw, .gw-start) { display: none; }
+@media (max-width: 1000px) { .gw-top { top: calc(var(--hud-bottom, 150px) + 8px); } }
+/* (les messages passent sous le but) */
+body.gw-on #toasts { top: calc(var(--hud-bottom, 72px) + 72px) !important; }
+@media (pointer: coarse) {
+  body.hand-right :is(.gw-pad, .gw-start) { right: auto; left: calc(14px + var(--safe-l)); }
+}
+@media (max-width: 359px) { .gw-pad { grid-template-columns: repeat(2, 72px); } }
+/* Paysage au téléphone : une rangée, le milieu de l'écran reste au cheval. */
+@media (max-height: 480px) {
+  .gw-top {
+    top: calc(10px + var(--safe-t)); left: calc(var(--hud-info-right, 282px) + 8px); translate: none;
+    width: calc(100vw - var(--hud-info-right, 282px) - 98px - var(--safe-r));
+  }
+  body.gw-on #toasts { top: calc(70px + var(--safe-t)) !important; }
+  .gw-pad { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 72px; bottom: calc(12px + var(--safe-b)); }
+  .gw-btn { height: 64px; }
+  .gw-start { bottom: calc(150px + var(--safe-b)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gw-start, .gw-btn, .gw-note, .gw-stars i.on { animation: none; }
+  .gw-btn.hot { animation: none; box-shadow: 0 0 0 5px rgba(255, 212, 92, .6); }
+  .gw-btn, .gw-exit, .gw-start-ico { transition: none; }
+}

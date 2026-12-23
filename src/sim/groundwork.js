@@ -63,6 +63,11 @@ export const isOpen = (a, id) => {
 };
 /** Le prochain exercice à découvrir, ou null (il sait tout). */
 export const nextExercise = (a) => EXERCISES.find((e) => !starsFor(a, e.id))?.id ?? null;
+/** Il sait tout faire : l'exercice où il lui manque encore des étoiles, ou null. */
+export function weakestExercise(a) {
+  const low = [...EXERCISES].sort((x, y) => starsFor(a, x.id) - starsFor(a, y.id))[0];
+  return starsFor(a, low.id) < 3 ? low.id : null;
+}
 /** Son badge ('listens', 'partner', 'joined'), ou null. */
 export function badgeOf(a) {
   const n = doneCount(a);

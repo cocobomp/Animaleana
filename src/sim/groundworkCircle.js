@@ -10,12 +10,13 @@ export const RADIUS = {
 export const CIRCLE = {
   min: 3, // (m) plus petit, un grand cheval ne tourne plus rond
   small: 0.62, // (part du rayon gardée par un tout petit poney : ses foulées sont courtes)
-  shift: 2, // (m) au plus, le cercle se décale de toi pour s'éloigner d'une barrière
+  shift: 4, // (m) au plus, le cercle se décale pour s'éloigner d'une barrière (tu vas te remettre au milieu)
+  shiftWalking: 1.4, // (m) pendant que tu marches : pas plus, il passerait sur toi
   rays: 28,
   step: 0.3, // (m) pas de la recherche le long d'un rayon
   from: 1.2, // (m) plus près de toi, rien à chercher
   settle: 1.5, // (m) écart au cercle qui le fait piquer à 45° vers lui
-  tries: 4,
+  tries: 6,
 };
 
 const TAU = Math.PI * 2;
@@ -62,9 +63,9 @@ function away(open, want) {
 
 /**
  * Le cercle possible ici : { x, z, r, ok }. D'abord centré sur toi, plus petit s'il le faut ; trop petit, il se décale
- * (CIRCLE.shift au plus) ; ok: false s'il n'y a vraiment pas la place de tourner.
+ * (shift au plus) ; ok: false s'il n'y a vraiment pas la place de tourner.
  */
-export function planCircle(at, want, free) {
+export function planCircle(at, want, free, shift = CIRCLE.shift) {
   let best = null;
   const spot = { x: at.x, z: at.z };
   const enough = Math.max(CIRCLE.min, want * 0.8);
@@ -77,7 +78,7 @@ export function planCircle(at, want, free) {
     if (!move) break;
     const dx = spot.x + move.x - at.x;
     const dz = spot.z + move.z - at.z;
-    const k = Math.min(1, CIRCLE.shift / Math.max(1e-6, Math.hypot(dx, dz)));
+    const k = Math.min(1, shift / Math.max(1e-6, Math.hypot(dx, dz)));
     spot.x = at.x + dx * k;
     spot.z = at.z + dz * k;
   }

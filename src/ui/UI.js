@@ -1011,7 +1011,7 @@ export class UI {
     // Une fenêtre est ouverte (résultats d'un concours…), une activité est en cours (reprise de dressage,
     // parcours : la fenêtre cachait la carrière et mettait les résultats en attente) ou un panneau est ouvert
     // (on est retourné à l'animalerie juste après un achat : la fenêtre arrivait par-dessus) : en bulle.
-    const quiet = this.modalOpen || !!this.panel || !!this.game.activities?.active;
+    const quiet = this.modalOpen || !!this.panel || !!this.game.activities?.active || !!this.game.groundwork?.active;
     for (const msg of list) {
       if (quiet) this.toast(msg, 8000); // (le texte commence déjà par ⭐)
       else this.alert(msg); // (la deuxième attend que l'on ferme la première, voir showModal)

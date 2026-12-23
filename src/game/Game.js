@@ -30,6 +30,7 @@ import { Input, MENU_CODES } from './Input.js';
 import { HelperEntity } from './HelperEntity.js';
 import { DogTrainer } from './DogTrainer.js'; // métier éducateur canin : clients, séances, livraison
 import { Herding } from './Herding.js';
+import { Groundwork } from './Groundwork.js'; // 🐴 travail à pied : il tourne autour de toi
 import { Leading } from './Leading.js'; // 🐴 chevaux menés au licol (à pied, à cheval)
 import { HorseRoundup } from './HorseRoundup.js'; // 🐕 le chien rassemble les chevaux
 import { TaskQueue } from './TaskQueue.js';
@@ -272,6 +273,7 @@ export class Game {
     this.equipment = [];
     this.herding = new Herding(this);
     this.leading = new Leading(this);
+    this.groundwork = new Groundwork(this);
     this.horseRoundup = new HorseRoundup(this);
     this.tasks = new TaskQueue(this);
     this.interiors = new Interiors(this);
@@ -907,6 +909,7 @@ export class Game {
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
     this.ridingSchool?.clear(); // 🧑‍🏫 (l'élève de cette partie ne reste pas dans la scène)
+    this.groundwork?.dispose();
     this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
@@ -990,6 +993,7 @@ export class Game {
 
   loadPlace(placeId, opts = {}) {
     this.activities.abort();
+    this.groundwork?.stop();
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
@@ -1663,6 +1667,7 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       this.player.gaitEnabled = !this.activities.active; // (pendant une activité, c'est elle qui mène le cheval)
       this.player.postAuto = !!this.tripFlow?.active; // (voyage à cheval : trot enlevé sans le bouton)
+      this.groundwork.step(mgmt ? 0 : wdt, pctrl); // 🐴 travail à pied : sa place, et toi qui pivotes avec lui
       this.player.update(mgmt ? 0 : wdt, pctrl, this.rig.yaw, this.rig.mode === 'first');
       this.tickRide(mgmt ? 0 : wdt); // 🏇 ta balade
       for (const e of entities) e.update(wdt, ctx);
@@ -1712,6 +1717,7 @@ export class Game {
     this.ui.updateLabels(entities.some(isUnseen) ? entities.filter((e) => !isUnseen(e)) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
+    this.groundwork.update(dt); // 🐴 (tes bras, sa longe, le bruit de ses sabots)
     this.interiors.update(dt);
     this.tracks.update(wdt, entities);
     updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
@@ -2639,6 +2645,7 @@ export class Game {
       // l'active) au lieu de rester derrière, dans la barre du haut.
       if (this.ui.panel && this.ui.panel !== before) this.ui.focusPanel();
     }
+    if (this.groundwork.onKey(code)) return; // 🐴 travail à pied : 0 à 3, X, V… (src/ui/controls.js)
     if (code === 'KeyC') this.toggleCamera();
     if (code === 'KeyN') this.ui.tutorial?.cycleQuest(1); // ⇄ la quête suivante dans le suivi à l'écran
     // À cheval, en balade libre : 0 arrêt, 1 pas, 2 trot, 3 galop.

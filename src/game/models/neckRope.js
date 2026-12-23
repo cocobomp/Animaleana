@@ -250,6 +250,10 @@ export function neckRopeGeometry(model) {
 /** Milieu d'un anneau de la corde (ends, knot) dans le monde, dans la pose du moment. */
 export function ropePoint(mesh, { vertex, point }, out) {
   out.copy(point);
-  if (mesh.isSkinnedMesh) mesh.applyBoneTransform(vertex, out);
+  if (mesh.isSkinnedMesh) {
+    // (updateWorldMatrix ne refait pas cette matrice : au trot, la longe traînait d'une image derrière le nœud)
+    mesh.bindMatrixInverse.copy(mesh.matrixWorld).invert();
+    mesh.applyBoneTransform(vertex, out);
+  }
   return out.applyMatrix4(mesh.matrixWorld);
 }

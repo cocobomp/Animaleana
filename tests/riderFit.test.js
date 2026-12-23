@@ -174,7 +174,10 @@ describe('cavalier sur le cheval réaliste', () => {
   it.each([['shetland', 'saddle', 0.002], ['selle_francais', 'saddle', 0.002], ['frison', 'saddle', 0.002], ['percheron', 'saddle', 0.002], ['falabella', 'saddlePony', 0.005], ['shetland', 'saddleWestern', 0.002],
     // (Falabella en selle de cheval : le bassin, plus long que le siège, portait sur le pommeau et le troussequin, 3 à
     // 5,5 cm au-dessus du siège)
-    ['falabella', 'saddleWestern', 0.005], ['falabella', 'saddle', 0.005], ['falabella', 'saddleDressage', 0.005]])('%s (%s) : bassin sur la selle, jambes hors des flancs, pieds aux étriers (arrêt, pas, trot, galop, saut)', (breed, saddle, tol) => {
+    ['falabella', 'saddleWestern', 0.005], ['falabella', 'saddle', 0.005], ['falabella', 'saddleDressage', 0.005],
+    // (les trois selles western, du poney au trait : haute fourche et corne du barrel, grandes jupes du spectacle)
+    ['selle_francais', 'saddleWestern', 0.002], ['percheron', 'saddleWestern', 0.002], ['selle_francais', 'saddleBarrel', 0.002], ['shetland', 'saddleBarrel', 0.002],
+    ['selle_francais', 'saddleShow', 0.002], ['percheron', 'saddleShow', 0.002], ['shetland', 'saddleShow', 0.002]])('%s (%s) : bassin sur la selle, jambes hors des flancs, pieds aux étriers (arrêt, pas, trot, galop, saut)', (breed, saddle, tol) => {
     const random = Math.random;
     let s = 4242;
     Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);

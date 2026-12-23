@@ -19,7 +19,7 @@ import { justOutcome } from './score.js';
 import { nbsp } from './frame.js';
 import { clamp } from './draw.js';
 import { SELLER_STAGES, SADDLE_SPOT, GIRTH } from './seller.js';
-import { freeSaddle } from '../../sim/gear.js';
+import { GEAR, freeSaddle } from '../../sim/gear.js';
 import { saddleStand } from '../../game/care/tackProps.js';
 import { STALL } from '../../game/care/stall.js';
 import { nicker, snort } from './feed3d.js';
@@ -93,7 +93,7 @@ export function saddle3dGame(ctx) {
   // On la refait sur la peau du cheval (rayons sur la copie figée de sa pose) : elle sort de sous le quartier, côté
   // avant-bas, avec ses deux boucles, descend en biais jusqu'au passage de sangle derrière le coude, passe sous le
   // ventre et remonte de l'autre côté. Lâche, elle pend sous le ventre ; serrée, elle le touche.
-  const girthSet = girthOnSkin(sc, { body, girthMat: girth.material, carrier: saddleCarrier, skip: new Set([girth, ...meshes.slice(0, nPad), ...meshes.filter((x) => x.userData.girthBuckle)]), zG, R: dims.R, y0: md.y0 ?? 1, wide: real.saddle.item === 'saddleWestern', own });
+  const girthSet = girthOnSkin(sc, { body, girthMat: girth.material, carrier: saddleCarrier, skip: new Set([girth, ...meshes.slice(0, nPad), ...meshes.filter((x) => x.userData.girthBuckle)]), zG, R: dims.R, y0: md.y0 ?? 1, wide: GEAR[real.saddle.item]?.discipline === 'western', own });
   body.add(girthSet.group);
   girthSet.group.visible = false;
 

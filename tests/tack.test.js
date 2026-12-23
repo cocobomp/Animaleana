@@ -5,6 +5,7 @@ import {
   GEAR, TACK_CATEGORIES, COLORS, SIZES, sizeOf, defaultSize, stockKey, parseKey, gearPrice, fitReason,
   ensureTack, owned, inUse, ownedStock, freeStock, stockOf, buyGear, equip, swapSize, wears, tackEffects,
   feltWeather, riderHelmet, equipHelmet, rideGear, keepsWarm, tooYoungForTack, RIDE_SLOTS,
+  WITH_SADDLE, saddleUp, unsaddle,
 } from '../src/sim/gear.js';
 import { isWarm } from '../src/sim/events.js';
 import { jumpChance, horseJumpStats, trickWindow, trailResult, activitySkillGain } from '../src/sim/activities.js';
@@ -31,11 +32,37 @@ describe('catalogue de la sellerie', () => {
     for (const id of Object.keys(GEAR)) expect(listed, id).toContain(id);
   });
 
-  it('le catalogue propose les selles demandées (mixte, dressage, obstacle, randonnée, western, poney, course, amazone)', () => {
+  it('le catalogue propose les selles demandées (mixte, dressage, obstacle, randonnée, poney, course, amazone, et trois western)', () => {
     const disciplines = TACK_CATEGORIES[0].items.map((id) => GEAR[id].discipline);
-    expect(disciplines).toEqual(['mixed', 'dressage', 'jumping', 'trail', 'western', 'ponyclub', 'racing', 'sidesaddle']);
-    expect(Object.values(GEAR).filter((d) => d.type === 'bridle').length).toBe(4);
-    expect(Object.values(GEAR).filter((d) => d.type === 'blanket').length).toBe(3);
+    expect(disciplines).toEqual(['mixed', 'dressage', 'jumping', 'trail', 'western', 'ponyclub', 'racing', 'sidesaddle', 'western', 'western']);
+    expect(Object.values(GEAR).filter((d) => d.type === 'bridle').length).toBe(7);
+    expect(Object.values(GEAR).filter((d) => d.type === 'blanket').length).toBe(4);
+  });
+
+  it('le western est complet : selles, brides, tapis tissé, collier, jambes, chapeaux et un vrai casque', () => {
+    const west = Object.entries(GEAR).filter(([, d]) => d.discipline === 'western');
+    for (const slot of ['saddle', 'bridle', 'pad', 'chest', 'legs', 'bells', 'helmet']) {
+      expect(west.some(([, d]) => d.slot === slot), slot).toBe(true);
+    }
+    expect(GEAR.padWestern.colors.length).toBe(5);
+    expect(west.some(([, d]) => d.slot === 'helmet' && !d.hat)).toBe(true);
+    for (const id of ['bridleWestern', 'bridleOneEar']) expect(GEAR[id].oneHand, id).toBe(true);
+  });
+
+  it('collier, sangle et étriers s\'ôtent avec la selle, et reviennent avec elle', () => {
+    const p = createProfile('A', 'sandbox');
+    const a = horse();
+    p.animals.push(a);
+    for (const id of ['saddle', 'padWestern', 'breastHunt', 'girthSheep', 'stirrupsColor']) {
+      buyGear(p, id);
+      expect(equip(p, a, id, undefined, { exact: true }).ok, id).toBe(true);
+    }
+    unsaddle(a);
+    expect(['saddle', 'pad', ...WITH_SADDLE].filter((slot) => a.gear[slot])).toEqual([]);
+    expect(freeStock(p, 'breastHunt')).toBe(1);
+    saddleUp(p, a);
+    expect(a.gear.pad.item).toBe('padWestern');
+    expect(WITH_SADDLE.map((slot) => a.gear[slot]?.item)).toEqual(['breastHunt', 'girthSheep', 'stirrupsColor']);
   });
 
   it('chaque objet a un nom, une phrase pour enfant et un effet, en français et en anglais', () => {
@@ -242,7 +269,7 @@ describe('un poulain trop jeune pour être monté (fiche, menu, « Équiper » d
     const { SPECIES } = await import('../src/sim/species.js');
     const foal = horse('shetland', { ageDays: 1.5 * DAYS_PER_YEAR }); // (Noisette, 1 an et demi)
     const grown = horse('shetland', { ageDays: (SPECIES.horse.rideYears + 0.1) * DAYS_PER_YEAR });
-    expect(RIDE_SLOTS).toEqual(['saddle', 'pad', 'bridle', 'neckRope']);
+    expect(RIDE_SLOTS).toEqual(['saddle', 'pad', 'bridle', 'neckRope', 'chest', 'girth', 'stirrups']);
     for (const id of Object.keys(GEAR).filter((x) => GEAR[x].species.includes('horse'))) {
       const riding = RIDE_SLOTS.includes(GEAR[id].slot);
       expect(tooYoungForTack(id, foal), id).toBe(riding);

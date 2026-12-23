@@ -3,10 +3,12 @@
 //   gear_<id> : nom ; tk_d_<id> : une phrase pour un enfant ; geard_<id> : son effet en jeu.
 // (Les noms des anciens objets — gear_saddle, gear_bridle… — sont précisés ici : « Selle mixte »…)
 
+import { TACK_MORE_EN, TACK_MORE_FR } from './tackMoreTexts.js';
 import { TACK_SHOP_EN, TACK_SHOP_FR } from './tackShopTexts.js';
 
 export const TACK_FR = {
   ...TACK_SHOP_FR,
+  ...TACK_MORE_FR,
   // --- Selles
   gear_saddle: 'Selle mixte',
   tk_d_saddle: 'Pour tout faire un peu : balades, petits sauts et dressage.',
@@ -230,6 +232,7 @@ export const TACK_FR = {
 
 export const TACK_EN = {
   ...TACK_SHOP_EN,
+  ...TACK_MORE_EN,
   gear_saddle: 'All-purpose saddle',
   tk_d_saddle: 'A bit of everything: rides, small jumps and dressage.',
   geard_saddle: 'The basic, all-round saddle.',

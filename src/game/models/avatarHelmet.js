@@ -42,7 +42,7 @@ export function wearRealHelmet(a, helmet) {
   for (const m of helmet.userData.harness ?? []) m.visible = false;
   const straps = new THREE.Group();
   straps.name = 'helmetStraps';
-  if (head.straps) {
+  if (head.straps && !helmet.userData.noStraps) {
     const { strapGeo, buckleGeo } = strapShapes(head.straps);
     const strap = new THREE.Mesh(strapGeo, nylonMat(0x1a1a1a));
     strap.receiveShadow = true;

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 
-import { GEAR, sizeFor } from '../sim/gear.js';
+import { GEAR, WITH_SADDLE, saddleToShow, sizeFor } from '../sim/gear.js';
 import { aboveGround, samplePoints } from './thumbs.js';
 import { lookSig, photoDouble, thumb, thumbsFor } from './thumbScenes.js';
 
@@ -52,8 +52,8 @@ export function tryGear(a, id, color) {
   const { slot } = GEAR[id];
   const gear = { ...(a.gear ?? {}), [slot]: { item: id, color, size: sizeFor(id, a) } };
   for (const other of TAKE_OFF[slot] ?? []) delete gear[other];
-  // (une sangle ou des étriers se voient sur une selle : la sienne, sinon une selle mixte)
-  if ((slot === 'girth' || slot === 'stirrups') && !gear.saddle) gear.saddle = { item: 'saddle', color: 'brown', size: sizeFor('saddle', a) };
+  // (un collier, une sangle ou des étriers se voient sur une selle : la sienne, sinon une selle de présentation)
+  if (WITH_SADDLE.includes(slot) && !gear.saddle) gear.saddle = { ...saddleToShow(id), size: sizeFor('saddle', a) };
   return gear;
 }
 

@@ -365,7 +365,7 @@ vec4 hTex = textureGrad( map, vMapUv, dFdx( vMapUv ) * vec2( HAIR_ALONG, 1.0 ), 
 #endif
 // (toupet : ses crins gardent leurs tons, même clairs et sur sa masse — sur un front blanc, un toupet clair sans
 // contraste se lisait en triangle gris lisse)
-hTex.r = min( 1.2, hTex.r * 1.28 );
+hTex.r = min( 1.2, hTex.r * 1.36 );
 hTex.r = mix( 0.82, hTex.r, mix( mix( hHairContrast, hHairContrastM, vHairM ), max( hHairContrast, mix( 0.6, 0.85, vHairM ) ), hHairFore() ) );
 diffuseColor.rgb = diffuseColor.rgb * hTex.r + hHairLift * ( 1.0 - 0.6 * hHairFore() ) * max( 0.0, hTex.r - 0.62 );
 // (masse : seulement au ras de la peau, le dessus du rouleau prend la lumière)

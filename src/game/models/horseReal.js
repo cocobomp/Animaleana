@@ -3668,7 +3668,7 @@ function brushCards(S, B, look) {
   // serrés, coupés presque droit en haut comme une brosse taillée)
   const tipUV = () => {
     const [v] = HAIR_ROWS[Math.floor(rng() * 4)];
-    return [0.12 + rng() * 0.06, 0.8 + rng() * 0.1, v + (rng() - 0.5) * 0.1, 0.05];
+    return [HAIR_TEX.root + rng() * 0.04, 0.78 + rng() * 0.1, v + (rng() - 0.5) * 0.07, 0.036];
   };
   // Bords crème (ou toute la brosse du poulain) : rubans debout, le long de la crête ou en travers.
   for (let i = 0; i < n; i++) {
@@ -3703,7 +3703,7 @@ function brushCards(S, B, look) {
       const [v] = HAIR_ROWS[Math.floor(rng() * 4)];
       cards.push({
         pts: [p0, p0.clone().lerp(tip, 0.5), tip], w0: 0.05, w1: 0.042, side: dir.clone(), color: tint(maneC, 0.05),
-        uv: [0.08, 0.62 + rng() * 0.1, v, 0.1], weights: weights(t), sway: 0.2,
+        uv: [HAIR_TEX.root, 0.58 + rng() * 0.08, v, 0.07], weights: weights(t), sway: 0.2,
         normal: up.clone().multiplyScalar(0.45).add(V(lane, 0, 0)).normalize(),
       });
     }
@@ -3723,7 +3723,7 @@ function brushCards(S, B, look) {
     const [v] = HAIR_ROWS[Math.floor(rng() * 4)];
     cards.push({
       pts: [c, c.clone().lerp(tip, 0.5), tip], w0: 0.06, w1: 0.05, side: dir.clone().applyAxisAngle(up, (rng() - 0.5) * 0.25),
-      color: tint(coreC.clone().lerp(maneC, 0.02), 0.08), uv: [0.1, 0.84 + rng() * 0.08, v, 0.12], weights: weights(t), sway: 0.22,
+      color: tint(coreC.clone().lerp(maneC, 0.02), 0.08), uv: [HAIR_TEX.root, 0.78 + rng() * 0.08, v, 0.075], weights: weights(t), sway: 0.22,
       normal: up.clone(),
     });
   }
@@ -3798,7 +3798,7 @@ function featherCards(S, B, look) {
       cards.push({
         // (racine étroite : pas de bord horizontal net en haut ; pointes des mèches au bas, effilées)
         pts, w0: 0.014, w1: 0.022, side: V(-d.z, 0, d.x), normal: fan.clone().add(V(0, 0.35, 0)).normalize(), color: legC.clone().multiplyScalar(0.92 + rng() * 0.16),
-        rootTaper: 0.3, uv: [0.02 + rng() * 0.05, 1, HAIR_ROWS[j % 4][0] + (rng() - 0.5) * 0.08, 0.07], sway: 0.35, kind: 3,
+        rootTaper: 0.3, uv: [0.02 + rng() * 0.05, 1, HAIR_ROWS[j % 4][0] + (rng() - 0.5) * 0.05, 0.05], sway: 0.35, kind: 3,
         weights: (p) => {
           const w = smooth(fy + 0.03, fy - 0.03, p.y);
           return [[b3, 1 - w], [b4, w]].filter(([, x]) => x > 0.001);

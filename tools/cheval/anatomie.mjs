@@ -174,6 +174,7 @@ const side = new Float32Array(N);
 const texel = new Float32Array(N * 2);
 const mask = new Uint8Array(N);
 const flat = new Float32Array(N);
+const shade = new Float32Array(N); // (occlusion : pas sur le bas des membres, où elle faisait des taches au genou)
 const index = prim.getIndices().getArray();
 for (let t = 0; t < index.length; t += 3) {
   const v = [index[t], index[t + 1], index[t + 2]];
@@ -203,6 +204,7 @@ for (let t = 0; t < index.length; t += 3) {
       mask[i] = 1;
       h[i] = anatomy(at(P, 2), at(P, 1));
       for (const [cz, cy, r] of FLAT) flat[i] = Math.max(flat[i], 1 - smooth(0.6 * r, r, Math.hypot(at(P, 2) - cz, at(P, 1) - cy)));
+      shade[i] = smooth(0.5, 1, at(P, 1));
       side[i] = smooth(0.12, 0.5, Math.abs(nx)) * inner;
       texel[i * 2] = du;
       texel[i * 2 + 1] = dv;
@@ -257,7 +259,7 @@ for (let y = 1; y < H - 1; y++) {
       const l = Math.hypot(...s);
       for (let k = 0; k < 3; k++) nOut[i * 3 + k] = Math.round((s[k] / l + 1) * 127.5);
     }
-    const ao = Math.max(AO.floor, Math.min(1, 1 + AO.gain * Math.min(0, h[i] - mean[i]) * side[i]));
+    const ao = Math.max(AO.floor, Math.min(1, 1 + AO.gain * Math.min(0, h[i] - mean[i]) * side[i] * shade[i]));
     dOut[i * 3 + 1] = Math.round((det.data[i * 3 + 1] + (255 - det.data[i * 3 + 1]) * flat[i]) * ao);
     sum += Math.hypot(ax, ay);
     count++;

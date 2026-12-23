@@ -99,7 +99,6 @@ const VERTEX = `
 const FRAGMENT = `
   uniform sampler2D tShape;
   uniform vec3 uSun;
-  uniform float uLight;
   varying vec2 vUv;
   varying vec2 vDir;
   varying float vKind;
@@ -117,16 +116,14 @@ const FRAGMENT = `
     vec2 g = vec2(depthAt(vUv + vec2(e, 0.0)) - depthAt(vUv - vec2(e, 0.0)), depthAt(vUv + vec2(0.0, e)) - depthAt(vUv - vec2(0.0, e)));
     vec2 slope = vec2(g.y * vDir.x + g.x * vDir.y, g.y * vDir.y - g.x * vDir.x);
     float lit = dot(slope, normalize(uSun.xz + 1e-4)) * max(0.0, uSun.y);
-    vec3 dark = vGround < 0.5 ? mix(vec3(0.24, 0.27, 0.33), vec3(0.09, 0.10, 0.125), d) : vGround < 1.5 ? vec3(0.15, 0.10, 0.06) : vec3(0.05, 0.04, 0.03);
-    vec3 bright = vGround < 0.5 ? vec3(0.95, 0.94, 0.92) : vGround < 1.5 ? vec3(0.62, 0.48, 0.33) : vec3(0.25, 0.2, 0.15);
-    float shade = clamp(d * 0.95 + max(0.0, lit) * 0.9, 0.0, 0.95);
-    float shine = clamp(-lit * 1.3, 0.0, 0.85);
-    float a = max(shade, shine) * vFade;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(mix(dark, bright, shine / (shade + shine + 1e-4)) * uLight, a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
+    float shade = clamp(d * 0.8 + lit * 0.7, 0.0, 1.0) * vFade;
+    #ifdef USE_FOG
+      shade *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
+    #endif
+    if (shade < 0.01) discard;
+    // La trace assombrit le sol qu'elle marque (il est multiplié) : juste au soleil, à l'ombre et la nuit.
+    vec3 tint = vGround < 0.5 ? vec3(0.22, 0.26, 0.36) : vGround < 1.5 ? vec3(0.50, 0.42, 0.35) : vec3(0.55, 0.5, 0.46);
+    gl_FragColor = vec4(mix(vec3(1.0), tint, shade), 1.0);
   }`;
 
 const _print = {};
@@ -152,9 +149,10 @@ export class GroundTracks {
     geo.instanceCount = 1; // (une trace vide : le shader est prêt avant le premier pas, farmWarmup.js)
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-        tShape: { value: null }, uTime: { value: 0 }, uLight: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
+        tShape: { value: null }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
         uLife: { value: new THREE.Vector3(TRACKS.life.snow, TRACKS.life.sand, TRACKS.life.dirt) },
       }]),
     });
@@ -233,7 +231,6 @@ export class GroundTracks {
     this.mesh.visible = this.time - this.lastBorn < TRACKS.life.snow || this.used === 0;
     const u = this.material.uniforms;
     u.uTime.value = this.time;
-    u.uLight.value = 0.12 + 0.88 * (game.dayLight ?? 1);
     if (game.world.sunDir) u.uSun.value.copy(game.world.sunDir);
   }
 

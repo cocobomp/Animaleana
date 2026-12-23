@@ -12,8 +12,9 @@
 
 import * as THREE from 'three';
 import { canvasTex, rng, woodTexture } from './textures.js';
-import { parquetTexture, plasterTexture, wainscotTexture, fabricTexture, braidedRugTexture, terracottaTexture, leafTexture, gardenTexture, sunPatchTexture, paw } from './petTextures.js';
+import { parquetTexture, plasterTexture, wainscotTexture, fabricTexture, braidedRugTexture, terracottaTexture, leafTexture, sunPatchTexture, paw } from './petTextures.js';
 import { fuseStill } from './fuseStill.js';
+import { gardenView } from './gardenView.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
@@ -167,10 +168,11 @@ export function homeSet(stage, opts = {}) {
   }
   wallPiece(wx0, wx1, winH + 0.06, R.roof, wallMat, R.back, 0.04, [1.4, 1.4]);
   // la porte-fenêtre : encadrement blanc, croisillons, le jardin derrière (très lumineux)
-  const garden = keep(gardenTexture());
+  const garden = keep(gardenView());
   const glass = mesh(new THREE.PlaneGeometry(winW, winH), keep(new THREE.MeshBasicMaterial({ map: garden, color: 0xffffff, toneMapped: false })), [winX, winH / 2 + 0.03, R.back - 0.03], null, false);
   glass.material.color.setScalar(1.05);
   glass.userData.window = { w: winW, h: winH, bright: 1.05 }; // (le jardin dehors : l'heure, la météo, ambience.js)
+  glass.userData.view = out ? null : gardenView;
   if (out) {
     // (vue du jardin : la pièce derrière la vitre, sombre le jour, allumée le soir : ambience.js)
     glass.material.map = keep(roomBehindGlass());

@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { gfx } from '../gfx.js';
+import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 
 /** Réglages par espèce : liseré (rim), lumière enveloppante (wrap, 0 à 1), force de l'occlusion (ao, 0 à 1). */
 export const RUMINANT_LOOK = {
@@ -80,9 +81,17 @@ float ruHorn = 0.0;
 float ruHoof = 0.0;
 float ruBare = 0.0;
 float ruUnder = 0.0;
+float ruSkin = 0.0;
+float ruDark = 0.0;
 float ruGloss = 0.0;
 vec3 ruWrapAcc = vec3(0.0);
-vec3 ruBackAcc = vec3(0.0);`;
+vec3 ruBackAcc = vec3(0.0);
+${DARK_FUR_F}`;
+
+// Robe presque noire : relevée, et ses reflets préparés (darkFur.js).
+const DARK_F = /* glsl */ `
+ruDark = furDark(diffuseColor.rgb) * (1.0 - max(ruSkin, ruWet));
+diffuseColor.rgb = furLift(diffuseColor.rgb, ruDark);`;
 
 // Albédo des robes très claires ramené dans le vrai (laine, poil blanc : environ 0,45) : dans le jeu, au
 // soleil, un blanc plus clair saturait à l'écran — aplat crème, la laine sans aucun relief au téléphone.
@@ -136,6 +145,7 @@ const FRAG_LIGHT = /* glsl */ `
 #endif
   ruRimL += ruBackAcc;
   reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * (1.0 - ruUnder) * ruLook.x * mix(0.6, 1.0, ruOpen.y);
+  ${darkGlossF({ dark: 'ruDark', shade: 'ruAo * ruAo' })}
 }`;
 
 // Après chaque lampe directe (directLight : couleur déjà atténuée par son ombre portée) : part enveloppante en plus du
@@ -185,7 +195,7 @@ export function addRuminantLook(sh, uniforms) {
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${ALBEDO_F}`)
+    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${ALBEDO_F}\n${DARK_F}`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
     .replace('#include <lights_fragment_begin>', lightsBegin())
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAG_LIGHT}`);

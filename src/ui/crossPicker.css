@@ -45,6 +45,25 @@
 .cross-back { margin-top: 22px; }
 .cross-confirm { display: flex; width: 160px; height: 120px; margin: 0 auto; --thumb-bg: #e4ede7; }
 
+/* Petit téléphone : l'image se réduit et le dé se range à côté d'elle, pour que tout se voie au-dessus de « L'adopter ». */
+@media (max-height: 740px) {
+  .cross-stage { position: relative; }
+  .cross-pic { max-width: 204px; }
+  .cross-dice { position: absolute; top: 0; right: 0; justify-content: center; width: 56px; min-height: 56px; padding: 0; border-radius: 50%; }
+  .cross-dice-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Téléphone couché : l'animal à gauche ; à droite son nom, le dé, les choix et « L'adopter ». */
+@media (max-height: 500px) and (min-width: 600px) {
+  .cross-result { display: grid; grid-template-columns: 204px minmax(0, 1fr); align-items: center; gap: 6px 14px; margin-top: 8px; }
+  .cross-stage { display: contents; }
+  .cross-pic { grid-row: 1 / span 3; }
+  .cross-name { grid-area: 1 / 2; }
+  .cross-dice { grid-area: 2 / 2; position: static; justify-self: start; }
+  .cross-options { grid-area: 2 / 2; justify-self: end; margin: 0; }
+  .cross-foot { grid-area: 3 / 2; position: static; margin: 0; padding: 0; background: none; }
+}
+
 @keyframes cross-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* (petit élan, puis il se pose) */
 @keyframes cross-born { from { transform: scale(0.9, 0.86) translateY(8px); opacity: 0; } 60% { transform: scale(1.03, 1.04); opacity: 1; } to { transform: none; } }

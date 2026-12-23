@@ -12,6 +12,7 @@ import { DAYS_PER_YEAR } from './time.js'; // (1 an = 12 jours de jeu)
 /** Les souvenirs possibles, dans l'ordre de l'histoire (pour les textes et les tests). */
 export const MEMORIES = [
   { id: 'arrived', icon: '🏠' },
+  { id: 'born', icon: '🍼' }, // (un poulain né à la ferme : src/game/Babies.js)
   { id: 'firstRide', icon: '🏇' },
   { id: 'firstCanter', icon: '🐎' },
   { id: 'firstCall', icon: '📣' },

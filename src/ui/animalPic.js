@@ -19,7 +19,13 @@ export function lookThumbSpec({ species, look, sex, stage }) {
   return { kind: 'animal', species, breed, sex, stage: stage === 'senior' ? 'adult' : stage, seed: look.seed, sig: lookSig(look), look };
 }
 
-/** Demande de vignette d'un animal du jeu. null si on ne connaît pas sa race (vieux croisé) : on garde alors l'emoji. */
+/** Une apparence entière ? (une vieille fiche du carnet de famille n'a gardé que la robe : src/sim/pedigree.js) */
+const isWholeLook = (look) => Number.isFinite(look.scale);
+
+/**
+ * Demande de vignette d'un animal du jeu. null si on ne connaît pas sa race (vieux croisé) ou toute son apparence : on garde
+ * alors l'emoji.
+ */
 export function animalThumbSpec(a) {
   if (isCross(a.look)) return lookThumbSpec({ ...a, stage: lifeStage(a) });
   const breed = getBreed(a.species, a.breed);
@@ -27,7 +33,7 @@ export function animalThumbSpec(a) {
   const same = (c) => c.coat === a.look.coat && (c.pattern ?? breed.pattern) === a.look.pattern;
   let ci = breed.colors.findIndex((c) => same(c) && (c.secondary ?? null) === (a.look.secondary ?? null));
   if (ci < 0) ci = breed.colors.findIndex(same);
-  if (ci < 0) return a.look.breed === breed.id ? lookThumbSpec({ ...a, stage: lifeStage(a) }) : null;
+  if (ci < 0) return a.look.breed === breed.id && isWholeLook(a.look) ? lookThumbSpec({ ...a, stage: lifeStage(a) }) : null;
   const st = lifeStage(a);
   return { kind: 'animal', species: a.species, breed: breed.id, colorIndex: ci, sex: a.sex, stage: st === 'senior' ? 'adult' : st, seed: a.look.seed };
 }

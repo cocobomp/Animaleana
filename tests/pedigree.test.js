@@ -76,6 +76,15 @@ describe('Carnet de famille', () => {
     expect(tree.father.look.coat).toBe(dad.look.coat);
   });
 
+  it('robe hors du catalogue (petit de deux robes) : sa fiche garde toute son apparence, même après son départ', () => {
+    const mum = createAnimal({ species: 'horse', breed: 'arabe', colorIndex: 0, sex: 'f', ageDays: 900 });
+    const dad = createAnimal({ species: 'horse', breed: 'arabe', colorIndex: 1, sex: 'm', ageDays: 900 });
+    const foal = breed(mum, dad, 3, seeded(2)).find((x) => ![mum, dad].some((parent) => parent.look.coat === x.look.coat));
+    expect(memorialEntry(foal, 30, 1).look).toEqual(foal.look);
+    // (robe du catalogue : la fiche reste courte, la vignette se refait d'après la race)
+    expect(memorialEntry(mum, 30, 9).look.scale).toBeUndefined();
+  });
+
   it('une ligne des Souvenirs garde ses anciens champs (nom, espèce, années)', () => {
     const { dad } = family();
     const m = memorialEntry(dad, 30, 9);

@@ -78,8 +78,9 @@ export function labelsUnder(box, placed, margin = 0) {
   });
 }
 
+const hasMode = (c) => !!document.body.classList?.contains?.(c);
 /** Une séance garde les messages pour sa fin : la voltige, une épreuve western. */
-const toastsHeld = () => ['vt-on', 'we-on'].some((c) => document.body.classList?.contains?.(c));
+const toastsHeld = () => hasMode('vt-on') || hasMode('we-on');
 
 export class UI {
   constructor(root) {
@@ -618,8 +619,8 @@ export class UI {
    */
   updateLabels(entities, camera, playerPos) {
     // Plan rapproché (tour du spectacle, photo du podium : CameraRig.focus) : pas d'étiquettes, elles flotteraient
-    // loin au-dessus de l'animal filmé de près.
-    if ((this.game?.rig?.shotK ?? 0) > 0.3) {
+    // loin au-dessus de l'animal filmé de près. Ni pendant une épreuve western : les noms des voisins gêneraient.
+    if ((this.game?.rig?.shotK ?? 0) > 0.3 || hasMode('we-on')) {
       this.clearLabels();
       return;
     }

@@ -117,6 +117,15 @@ describe('l’essai des paniers', () => {
   });
 });
 
+/** La caméra de l'essai, sur un téléphone tenu debout. shot : ce que donne ToyTrial.shot(). */
+function phoneCamera({ at, heading, dist, pitch }) {
+  const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 60);
+  cam.position.copy(at).add(new THREE.Vector3(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch)).multiplyScalar(dist));
+  cam.lookAt(at);
+  cam.updateMatrixWorld(true);
+  return cam;
+}
+
 describe('les jouets', () => {
   it.each(Object.keys(PET_TOYS))('%s : chacun y joue à sa façon, jusqu’au bout', (id) => {
     const { game } = shop();
@@ -182,17 +191,31 @@ describe('les jouets', () => {
     const { game } = shop();
     for (const shelf of ['toys', 'cats']) {
       const trial = new m.ToyTrial({ game, entity: pet('dog', 900, 1), shelf, id: 'plushDuck', play: 'fetch', color: 'cream', onDone() {} });
-      const { at, heading, dist, pitch } = trial.shot();
-      const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 60);
-      cam.position.copy(at).add(new THREE.Vector3(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch)).multiplyScalar(dist));
-      cam.lookAt(at);
-      cam.updateMatrixWorld(true);
+      const cam = phoneCamera(trial.shot());
       for (const y of [0, 0.8, 1.6]) {
         const p = game.player.position.clone().setY(y).project(cam);
         expect(Math.abs(p.x) > 1.5 || p.z > 1).toBe(true);
       }
       trial.stop();
     }
+  });
+
+  it('avant le lancer, il se plante devant nous, tout entier dans l’image', () => {
+    const { game } = shop();
+    const entity = pet('dog', 900, 1);
+    entity.root.position.copy(game.world.interiors.petmarket.model.group.localToWorld(new THREE.Vector3(-3.2, 0, 1.6)));
+    const trial = new m.ToyTrial({ game, entity, shelf: 'toys', id: 'plushDuck', play: 'fetch', color: 'cream', onDone() {} });
+    trial.update(STEP);
+    const held = trial.toy.position.clone();
+    for (let t = 0; trial.toy.position.distanceTo(held) < 0.01 && t < LONGEST; t += STEP) trial.update(STEP);
+    const { heading } = entity;
+    const cam = phoneCamera(trial.shot());
+    for (const along of [-0.5, 0.52]) {
+      const end = entity.root.position.clone().add(new THREE.Vector3(Math.sin(heading) * along, 0.6, Math.cos(heading) * along)).project(cam);
+      expect(Math.abs(end.x)).toBeLessThan(0.9);
+    }
+    expect(Math.cos(heading - trial.turn)).toBeGreaterThan(0.9);
+    trial.stop();
   });
 
   it('il suit des yeux le jouet qui bouge, dans son repère à lui', () => {

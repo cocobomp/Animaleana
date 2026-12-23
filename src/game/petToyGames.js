@@ -23,7 +23,8 @@ function fetch(p) {
     const there = t > 0.22 && p.actor.go(isClumsy ? past : far, p.actor.trot * 1.5, dt, p.actor.reach);
     return flown && there;
   };
-  const list = isSolo ? p.take() : [once(() => p.put(start, HAND)), p.goTo(p.at(0.55, 0.3)), ...p.wait(0.4, 'wag')];
+  // (avec elle : il vient se planter devant nous et remue la queue, les yeux sur le jouet)
+  const list = isSolo ? p.take() : [once(() => p.put(start, HAND)), p.goTo(p.at(0.3, 0.1)), (dt) => p.actor.face(p.stage.turn - 0.25, dt), ...p.wait(0.5, 'wag')];
   list.push(run);
   if (isClumsy) list.push(...p.wait(0.55, 'sit'));
   list.push(...p.take(0.8), p.goTo(p.at(NEAR, 0), 1, true), p.faceUs(), during(0.3, () => p.carry()), p.drop());

@@ -20,6 +20,8 @@ Modifications faites pour La ferme à Madichelle (scripts de tools/vache/taureau
   - photo de la robe remplacée par une carte de grain fin (robe sans ses ombres ni ses plaques) et un masque (mufle,
     bouche et iris des yeux peints gardés) ; la robe de chaque race est peinte par le jeu (src/game/models/cowCoat.js) ;
   - textures WebP, compression meshopt, version allégée pour les taureaux lointains.
+  - depuis le 23.12.2026, la forme et le relief de la peau sont ajustés sur « Cow Skin » de GSCreations (CC BY 4.0, voir
+    gscreations-vache.txt) ; le squelette, la carrure et les animations restent ceux décrits ici.
 
 -------------------------------------------------------------------------------
 

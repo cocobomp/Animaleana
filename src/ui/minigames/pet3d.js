@@ -75,7 +75,7 @@ export function pet3dGame(ctx) {
   // (et la place où va son nez : tendu vers nous quand on le gratte à son coin, détourné quand il en a assez)
   const Sc = sc.double.scale;
   const body = [L.withers, L.chest, L.chest.clone().add(v3(0, -0.2, 0)), L.withers.clone().add(v3(-0.3, 0, 0)), L.muzzle.clone().add(v3(0.18, 0, -0.12).multiplyScalar(Sc)), L.muzzle.clone().add(v3(0.1, -0.06, 0.18).multiplyScalar(Sc))];
-  const follow = headFollow(sc, shape, () => body, { dir: PET3D.dir, pad: PET3D.pad, turn: PET3D.turn, half: 0.5, reach: 0.2 });
+  const follow = headFollow(sc, shape, () => body, { dir: PET3D.dir, pad: PET3D.pad, turn: PET3D.turn, half: 0.5, reach: 0.2, air: 0.03 * Sc });
   follow.frame(true);
   let started = false;
   const m = sc.mood;

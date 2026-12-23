@@ -108,6 +108,8 @@ export class Tutorial {
       this.resizeWatch = new ResizeObserver(() => { if (this.profile) this.layoutTop(); });
       this.resizeWatch.observe(this.bubble);
       if (ui.hud) this.resizeWatch.observe(ui.hud);
+      // (les pastilles d'état effacées à cheval, puis revenues : sans cela, elles restaient sous le suivi de quête)
+      if (ui.statusBar) this.resizeWatch.observe(ui.statusBar);
     }
 
     game.on('start', () => this.begin());

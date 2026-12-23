@@ -2305,11 +2305,12 @@ body.actv-nomove #touch-pad { display: none !important; }
 .actv-stat { background: rgba(255, 255, 255, 0.16); border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
 .actv-hint {
   position: absolute;
-  top: calc(104px + var(--safe-t));
+  top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
   width: min(520px, calc(100vw - 32px));
   background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
   border-radius: var(--r-md);
   padding: 8px 14px;
   font-weight: 600;
@@ -2502,7 +2503,7 @@ body.actv-nomove #touch-pad { display: none !important; }
 .actv-teach { margin-top: 6px; min-height: 44px; }
 .actv-warn { color: #7a4a1c; font-weight: 600; }
 @media (max-width: 640px) {
-  .actv-hint { top: calc(150px + var(--safe-t)); font-size: 0.9rem; }
+  .actv-hint { font-size: 0.9rem; }
 }
 
 /* ==========================================================================

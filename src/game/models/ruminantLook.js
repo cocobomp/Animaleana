@@ -82,7 +82,7 @@ float ruGloss = 0.0;
 vec3 ruWrapAcc = vec3(0.0);
 vec3 ruBackAcc = vec3(0.0);`;
 
-// Albédo des robes très claires ramené dans le vrai (laine, poil blanc : 0,45 à 0,5) : dans le jeu, au
+// Albédo des robes très claires ramené dans le vrai (laine, poil blanc : environ 0,45) : dans le jeu, au
 // soleil, un blanc plus clair saturait à l'écran — aplat crème, la laine sans aucun relief au téléphone.
 const FRAG_ALBEDO = /* glsl */ `
 {

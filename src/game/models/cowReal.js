@@ -766,7 +766,7 @@ function hairCards(base, S, B) {
   const picks = spreadLocks(cand, src.pos, 0.022, 2100).map(({ i, hl, thigh }) => ({
     i,
     // (plus longues en bas des flancs — la jupe — et à la culotte ; le dos garde un poil plus court)
-    len: B.hair * (thigh ? 1.25 : 0.75 + 0.7 * (1 - clamp(hl, 0, 1))) * (0.8 + 0.4 * lockHash(i + 5)),
+    len: 1.4 * B.hair * (thigh ? 1.25 : 0.75 + 0.7 * (1 - clamp(hl, 0, 1))) * (0.8 + 0.4 * lockHash(i + 5)),
     w: 0.036 + 0.016 * lockHash(i + 9),
     back: thigh ? 0.45 : 0.08,
     side: lockHash(i + 31) > 0.7 ? 1 : 0,
@@ -774,7 +774,7 @@ function hairCards(base, S, B) {
   // (frange : mèches fines et serrées du toupet qui tombent en avant, sur les yeux — larges de 2 à 4 cm, semées tous
   // les 1,4 cm, elles faisaient des lanières plates, le front lisse visible entre elles)
   for (const f of spreadLocks(fringe, src.pos, 0.007, 520)) {
-    picks.push({ i: f.i, len: B.fringe * (0.75 + 0.6 * lockHash(f.i + 3)), w: 0.016 + 0.01 * lockHash(f.i + 7), back: -0.4, side: lockHash(f.i + 11) > 0.5 ? 1 : 0 });
+    picks.push({ i: f.i, len: 1.6 * B.fringe * (0.7 + 0.6 * lockHash(f.i + 3)), w: 0.016 + 0.01 * lockHash(f.i + 7), back: -0.4, side: lockHash(f.i + 11) > 0.5 ? 1 : 0 });
   }
   const geo = picks.length ? lockCards(picks, src, 0.012, { lift: 0.8 }) : null;
   S.hair.set(key, geo);

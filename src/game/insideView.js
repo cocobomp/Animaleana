@@ -14,6 +14,7 @@ import { insideShell } from './models/insideShell.js';
 export const INSIDE_LAYER = 2;
 const HIDDEN_LAYER = 1; // ni dessiné, ni touché par le doigt
 const REFRESH = 0.5; // (s) : les meubles arrivent, des objets s'ajoutent : on réinscrit le bâtiment
+const SHADOW_REFRESHES = 6;
 const REACH = 0.5; // (m) autour du bâtiment : ce qui passe la porte se voit encore
 const SIDE_SLACK = 0.8; // (m) : un mur à côté de la caméra s'efface avant qu'elle ne soit dans ses solives
 
@@ -56,6 +57,7 @@ export class InsideView {
     if (b.shell) b.shell.group.visible = true;
     this.hideOuter(b, true);
     this.wait = 0;
+    this.freshShadows = SHADOW_REFRESHES;
   }
 
   leave() {
@@ -65,6 +67,7 @@ export class InsideView {
     this.game.camera.layers.set(0);
     this.building = null;
     if (!b) return;
+    this.redrawShadows();
     if (b.shell) b.shell.group.visible = false;
     if (b.model.doorHinge) b.model.doorHinge.visible = true;
     b.model.group.traverse((m) => m.layers.disable(INSIDE_LAYER));
@@ -74,6 +77,12 @@ export class InsideView {
   /** Vrai si e (un animal, quelqu'un) n'est pas dessiné : il est dehors et on est dedans (pas d'étiquette non plus). */
   hides(e) {
     return !!this.building && !this.guests.has(e.root);
+  }
+
+  /** Refait la carte d'ombre à la prochaine image (elle l'est toujours en qualité haute). */
+  redrawShadows() {
+    this.freshShadows -= 1;
+    if (this.game.renderer?.shadowMap) this.game.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Le toit, les murs de la façade et leur doublage : ni dessinés, ni touchés quand on est dedans. */
@@ -105,6 +114,8 @@ export class InsideView {
     if (this.wait <= 0) {
       this.wait = REFRESH;
       this.inscribeInside(b, b.model.group);
+      // (téléphone : la carte d'ombre est refaite à la demande, farmShadows.js ; ici, le temps que les meubles arrivent)
+      if (this.freshShadows > 0) this.redrawShadows();
     }
     this.gather(b);
     this.faceCamera(b);

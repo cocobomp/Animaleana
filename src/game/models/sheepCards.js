@@ -91,7 +91,8 @@ function overEye(land, { x, y, z }) {
 /** Longueur de la laine (m) en un point de la tête (mêmes limites que sa couleur : sheepCoat.js, COLOR_F). */
 function headWool(plan, land, { x, y, z }, eyeAway) {
   const [back, under] = [land.eyeZ - z, land.eyeY - y];
-  const nape = Math.max(smooth(back + 0.35 * under, 0.06, 0.08), smooth(0.75 * back + under - 0.063, 0.01, 0.03)) * plan.neck;
+  // (nuque ; gorge, un peu plus courte)
+  const nape = Math.max(smooth(back + 0.35 * under, 0.06, 0.08), 0.65 * smooth(0.75 * back + under - 0.063, 0.01, 0.03)) * plan.neck;
   if (land.isBlackKneed) {
     const isBlack = 0.25 * under - back - Math.max(0, under - 0.1) > 0.035 || eyeAway < 2.7;
     return isBlack ? 0 : Math.max(nape, y > land.eyeY ? plan.cap : plan.cheek);
@@ -122,7 +123,7 @@ function shortHair(hair, len) {
  */
 export function sheepHairAt(plan, land) {
   const hair = { dir: new THREE.Vector3() };
-  return ({ position: [x, y, z], sheepMask: [, head, leg, hoof], sheepEar: [ear], woolMove }) => {
+  return ({ position: [x, y, z], normal, sheepMask: [, head, leg, hoof], sheepEar: [ear], woolMove }) => {
     if (hoof > 0.3) return null;
     const p = { x, y, z, ear, out: x < 0 ? -1 : 1 };
     const isWavy = chance(x, y, z) < plan.wavy;
@@ -131,6 +132,8 @@ export function sheepHairAt(plan, land) {
       if (!headHair(hair, plan, land, p)) return null;
     } else if (leg > 0.5) legHair(hair, plan, land, p);
     else fleeceHair(hair, plan, land, p);
+    // (sous le ventre, elle pend)
+    if (!hair.isShort) hair.lift = Math.max(hair.lift, smooth(-normal[1], 0.3, 0.9));
     woolMove[3] = hair.isShort ? 0 : hair.len / plan.curl;
     hair.width = Math.min(WIDTH.max, Math.max(WIDTH.min, hair.len * (hair.isShort ? 0.45 : plan.ratio)));
     return hair;

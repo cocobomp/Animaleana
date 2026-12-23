@@ -177,7 +177,9 @@ export function liftLongHair(md) {
     if ((o.name === 'cow_hair' || o.name === 'goat_hair') && o.visible) lifted.push(o);
   });
   for (const o of lifted) o.visible = false;
+  md.cards?.lift?.(true);
   return () => {
     for (const o of lifted) o.visible = true;
+    md.cards?.lift?.(false);
   };
 }

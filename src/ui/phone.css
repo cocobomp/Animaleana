@@ -85,10 +85,10 @@
   #status-bar > .status-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status-bar > .status-chip > button { flex-shrink: 0; white-space: nowrap; }
 }
-/* En selle : les pastilles d'état déjà pâlies devant le cheval (UI.updateLabels, .ahead) s'effacent ; le chrono du
-   cross reste. Les messages se posent ainsi plus haut, pas sur le cheval. */
+/* En selle : les pastilles d'état s'effacent (elles passaient sous le suivi de quête et devant le cheval) et reviennent
+   dès qu'on descend ; le chrono du cross reste. Les messages se posent ainsi plus haut, pas sur le cheval. */
 @media (max-width: 640px), (max-height: 480px) {
-  body.riding #status-bar.ahead:not(.under) > .status-chip:not(.timing) { display: none; }
+  body.riding #status-bar > .status-chip:not(.timing) { display: none; }
 }
 /* Les débuts (body.early, jusqu'au niveau 3) : pas encore de 📝 « Ma liste » sur chaque soin. */
 @media (max-width: 640px), (max-height: 480px) {

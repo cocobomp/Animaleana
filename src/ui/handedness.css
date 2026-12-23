@@ -8,7 +8,7 @@
   body.hand-right #cam-btn { right: auto; left: calc(14px + var(--safe-l)); }
   body.hand-right #action { bottom: calc(190px + var(--safe-b)); }
   body.hand-right #gait-pad { right: auto; left: calc(14px + var(--safe-l)); }
-  body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { right: auto; left: calc(92px + var(--safe-l)); }
+  body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { right: auto; left: calc(96px + var(--safe-l)); }
   body.hand-right.actv-running:not(.actv-nomove) .actv-controls { right: auto; left: calc(12px + var(--safe-l)); justify-items: start; }
 }
 /* À cheval en portrait : les messages à droite de la colonne des allures (elle est passée à gauche). */
@@ -16,14 +16,14 @@
   body.hand-right.riding #toasts { left: auto; right: calc(12px + var(--safe-r)); }
 }
 /* Paysage : la colonne du milieu (bulle, messages, pastilles d'état) ne bouge pas : elle laisse 182 px à gauche, où
-   tiennent les boutons de vue un peu resserrés et la rangée des allures, et 224 px à droite, au joystick. ⤴️ Sauter et
-   ⬆️ Enlever montent au-dessus des allures, sous la carte d'infos : le milieu reste au cheval et aux messages. */
+   tiennent les boutons de vue un peu resserrés et la rangée des allures, et 224 px à droite, au joystick : le milieu
+   reste au cheval et aux messages. */
 @media (pointer: coarse) and (max-height: 480px) {
   body.hand-right #action { bottom: calc(20px + var(--safe-b)); }
   body.hand-right #touch-pad { left: calc(12px + var(--safe-l)); gap: 6px; }
   body.hand-right .pad-btn { width: 54px; height: 54px; font-size: 1.4rem; }
   body.hand-right #gait-pad { left: calc(8px + var(--safe-l)); gap: 0; }
-  body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { left: calc(12px + var(--safe-l)); bottom: calc(228px + var(--safe-b)); }
+  body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { left: calc(84px + var(--safe-l)); }
 }
 @media (pointer: coarse) and (max-height: 480px) and (min-width: 641px) {
   /* (à cheval : les messages gardent la colonne du milieu, ⤴️ Sauter n'est plus à sa droite) */

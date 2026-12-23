@@ -11,10 +11,10 @@ import { ARENA_TEX, sharedTexture } from '../textureAssets.js';
 import { terrainDetail } from '../textures.js';
 
 // Taille d'un carreau de la photo (m), et de sa seconde lecture, tournée.
-const TILE = 4;
-const TILE_WIDE = 6.7;
+const TILE = 3;
+const TILE_WIDE = 4.9;
 // La piste des chevaux longe la barrière : distance (m) de son milieu, demi-largeur.
-const TRACK = { at: 1.5, half: 1.0 };
+const TRACK = { at: 1.5, half: 1.35 };
 // Écart entre deux dents de la herse (m).
 const RAKE_STEP = 0.13;
 
@@ -61,7 +61,12 @@ ${SNOW_FIELD}`)
   vec2 slope = mix(nA, vec2(nB.x * 0.8 + nB.y * 0.6, -nB.x * 0.6 + nB.y * 0.8), pick);
   // Distance à la barrière : une piste plus creusée et plus sombre, puis le sable tassé et humide du bord.
   vec2 rim = uArena * 0.5 - abs(vIn);
-  float edge = min(rim.x, rim.y) + (mid.r - 0.5) * 1.6;
+  // (le bord de la piste ondule et s'effrange : tout droit, il coupait la neige au couteau)
+  vec4 fray = texture2D(terrainDetail, vAt.yx * 0.21 + 0.13);
+  // (arrondi dans les coins)
+  float bend = max(3.0 - abs(rim.x - rim.y), 0.0) / 3.0;
+  float edge = min(rim.x, rim.y) - bend * bend * 0.75 * smoothstep(0.3, 1.5, min(rim.x, rim.y));
+  edge += ((mid.r - 0.5) * 2.2 + (wide.g - 0.5) * 1.8 + (fray.r - 0.5) * 1.5) * smoothstep(0.2, 1.4, edge);
   float track = 1.0 - smoothstep(0.0, ${f(TRACK.half)}, abs(edge - ${f(TRACK.at)}));
   float damp = 1.0 - smoothstep(0.05, 0.75, edge);
   // Zones calmes : le passage de la herse y est resté.
@@ -86,7 +91,7 @@ ${SNOW_FIELD}`)
   col *= 1.0 - gWet * 0.42;
   col = mix(col, col * 0.55, aPool);
   // Neige : des plaques, piétinées au milieu et sur la piste ; le sable remonte dans les empreintes.
-  float field = snowField(gSnow, mid, wide, texture2D(tSnowMap, snowMapUv(vAt))) - 0.2 - track * 0.22 + damp * 0.25 + (s.a - 0.5) * 0.75;
+  float field = snowField(gSnow, mid, wide, texture2D(tSnowMap, snowMapUv(vAt))) - 0.2 - track * 0.2 + damp * 0.25 + (s.a - 0.5) * 0.75 + (fray.g - 0.5) * 0.35;
   aSnow = smoothstep(-0.05, 0.12, field) * step(0.02, gSnow);
   float melt = smoothstep(-0.3, 0.0, field) * step(0.02, gSnow);
   col = mix(col, col * 0.74, melt);

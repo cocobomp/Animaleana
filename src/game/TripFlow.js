@@ -856,9 +856,8 @@ export class TripFlow {
     }
     this.ui.tripBlocking = true;
     g.input.enabled = true; // on peut regarder autour de soi dans la cabine
-    // Par la route (voiture, van) : on suit le trajet depuis la cabine. En avion ou en bateau, le véhicule
-    // ne fait que le trajet jusqu'au port ou à l'aéroport : on le voit partir, comme avant.
-    if (vehicle && (l.mode === 'car' || l.mode === 'van')) {
+    // Avec un véhicule : on suit le trajet depuis la cabine ; en avion ou en bateau, la traversée entre les deux routes.
+    if (vehicle) {
       this.journey.road = new RoadView(g, vehicle, trip);
       document.body.classList.add('trip-road'); // on cache le reste de l'interface : on regarde la route
     }
@@ -895,6 +894,12 @@ export class TripFlow {
     for (const { a, events } of list ?? []) this.game.handleEvents(a, events);
   }
 
+  /** Heures de voyage par seconde réelle, à la vitesse choisie. */
+  hoursPerSecond() {
+    const j = this.journey;
+    return (j.trail ? TRAIL_HOURS_PER_SECOND : HOURS_PER_SECOND) * j.speed * ridePace(j.trip);
+  }
+
   /** Une image : chargement (le véhicule s'anime) ou trajet. Renvoie true si le trajet est en cours (la ferme est en pause). */
   frame(dt) {
     if (this.loading) this.updateLoading(dt);
@@ -903,7 +908,7 @@ export class TripFlow {
     const trip = j.trip;
     if (trip.status === 'moving' && !j.report) {
       // (à cheval : le galop fait avancer le voyage plus vite, le pas moins vite — ridePace)
-      const out = tickTrip(trip, this.animals, dt * (j.trail ? TRAIL_HOURS_PER_SECOND : HOURS_PER_SECOND) * j.speed * ridePace(trip), this.simOpts());
+      const out = tickTrip(trip, this.animals, dt * this.hoursPerSecond(), this.simOpts());
       this.handleEvents(out.events);
       if (out.gaitChanged === 'tired') {
         const rider = this.animals.find((a) => a.id === trip.riderId);
@@ -1065,6 +1070,7 @@ export class TripFlow {
     if (this.loading) this.cancel(true);
     if (this.journey) {
       this.journey.road?.dispose();
+      this.journey.trail?.dispose();
       this.journey.vehicle?.dispose();
       this.game.player.root.visible = true;
       this.journey = null;

@@ -130,7 +130,7 @@ function windowGlowTexture() {
 // Palette de la lumière (valeurs linéaires), partagée par toutes les images : rien n'est alloué par image.
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const PAL = {
-  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.78, 0.5), sunGold: C(1.0, 0.66, 0.34), sunSet: C(1.0, 0.45, 0.2), sunMorning: C(0.9, 0.95, 1.0),
+  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.83, 0.56), sunGold: C(1.0, 0.66, 0.34), sunSet: C(1.0, 0.45, 0.2), sunMorning: C(0.9, 0.95, 1.0),
   moon: C(0.55, 0.68, 1.0),
   skyClear: C(0.55, 0.72, 1.0), skyGrey: C(0.72, 0.74, 0.78), skyGold: C(1.0, 0.72, 0.5),
   nightClear: C(0.32, 0.42, 0.68), nightGrey: C(0.22, 0.24, 0.3),
@@ -172,6 +172,8 @@ const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, 
 const SKY_LIGHT = 0.54;
 // Le sol enneigé renvoie la lumière : ciel plus clair partout (par unité de neige).
 const SNOW_BOUNCE = 0.42;
+// Heure dorée : tout le ciel luit, les ombres restent lisibles et chaudes (part de lumière du ciel en plus).
+const GOLDEN_GLOW = 0.4;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
 // contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
 const WINTER_SUN = { gold: 0.45, boost: 0.25 };
@@ -1072,7 +1074,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
     this.updateEnvironment(day, overcast, groundCol);
-    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull + SNOW_BOUNCE * day * Math.max(gfx.snow.value, this.snowCover ?? 0);
+    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull + GOLDEN_GLOW * goldenSky * clear + SNOW_BOUNCE * day * Math.max(gfx.snow.value, this.snowCover ?? 0);
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;

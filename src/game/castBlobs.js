@@ -12,7 +12,8 @@ const LONGEST = 3.2; // (en hauteurs de l'animal)
 const STRENGTH = 0.62;
 const PERSON = { height: 1.65, len: 0.42, thick: 0.42 };
 // Un animal, en parts de sa longueur : hauteur du dos et épaisseur.
-const ANIMAL = { height: 0.72, thick: 0.34 };
+const TRUNK_TO_BODY = 1.35; // (longueur de l'animal, tête comprise, pour un tronc de 1)
+const ANIMAL = { height: 0.72, thick: 0.3 };
 const LOWEST_SUN = 0.06;
 
 const silhouette = (sh) => {
@@ -72,7 +73,7 @@ export class CastBlobs {
     const person = (o) => out.push({ position: o.position, heading: o.heading ?? 0, ...PERSON });
     for (const e of game.entities.values()) {
       if (e.inside || !e.root.visible) continue;
-      const len = e.radius * 2;
+      const len = e.data.look.bodyLen * e.scale * TRUNK_TO_BODY;
       out.push({ position: e.position, heading: e.heading, len, height: len * ANIMAL.height + (e.ridden ? 0.8 : 0), thick: len * ANIMAL.thick });
     }
     if (!game.player.mount && game.player.root?.visible !== false) person(game.player);

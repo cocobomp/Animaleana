@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 
 import { drawWithoutNearAnimals, gapToAnimal } from '../src/game/nearAnimals.js';
 
-const horse = (extra = {}) => ({ root: { visible: true }, position: { x: 0, y: 0, z: 0 }, heading: 0, radius: 0.9, ...extra });
+const horse = (extra = {}) => ({ root: { visible: true }, position: { x: 0, y: 0, z: 0 }, heading: 0, scale: 1.1, data: { look: { bodyLen: 1.5 } }, ...extra });
 const seenFrom = (e, camera) => {
   let seen = null;
   drawWithoutNearAnimals([e], camera, () => { seen = e.root.visible; });

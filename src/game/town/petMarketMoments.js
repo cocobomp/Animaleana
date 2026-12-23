@@ -253,6 +253,7 @@ export class PetMoment {
   }
 }
 
+const FAR = 1.9; // (m) : plus loin, il arrive tout de suite par le bord de l'image
 const PLAY_SHOT = { fetch: 2.7, tug: 2.3, chew: 2.1, nudge: 2.3, chase: 2.7, wand: 2.5, tunnel: 3.5, tree: 3.7 };
 
 /** Il essaie un jouet devant le rayon. */
@@ -271,6 +272,14 @@ export class ToyTrial {
     if (play === 'tree') this.toy.rotation.y = this.turn - 0.35;
     this.scale = entity.scale;
     this.play = new ToyPlay({ entity, toy: this.toy, id, stage: { x: c.x, z: c.z, turn: this.turn }, heightAt: () => FLOOR_UP, isClumsy: lifeStage(entity.data) === 'baby', onDone });
+    this.bring(entity);
+  }
+
+  bring({ root, data }) {
+    if (Math.hypot(root.position.x - this.center.x, root.position.z - this.center.z) <= FAR) return;
+    const from = this.play.at(0.7, data.species === 'cat' ? -0.8 : -1);
+    root.position.set(from.x, 0, from.z);
+    this.play.actor.e.heading = this.turn + Math.PI * 0.6;
   }
 
   shot() {

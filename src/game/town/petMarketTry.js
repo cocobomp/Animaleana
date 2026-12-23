@@ -94,7 +94,7 @@ export class BedTrial {
       once(() => sigh()),
       during(isLoved ? 0.35 : 0.9),
     ];
-    return [...steps, ...(isLoved ? this.sleep() : [once(() => { actor.e.happyFor = 3; })]), once(() => this.onDone(isLoved)), () => false];
+    return [...steps, ...(isLoved ? this.sleep(bed) : [once(() => { actor.e.happyFor = 3; })]), once(() => this.onDone(isLoved)), () => false];
   }
 
   /** Deux tours ; le chiot s'assoit par surprise au milieu, puis reprend. */
@@ -139,8 +139,9 @@ export class BedTrial {
     e.scaleGroup?.scale.setScalar(e.scale * k);
   }
 
-  sleep() {
+  sleep(bed) {
     const { actor } = this;
+    const isBall = actor.species === 'cat'; // (en boule, il est rond autour de ses hanches)
     return [
       once(() => {
         actor.pose = 'sleep';
@@ -149,7 +150,7 @@ export class BedTrial {
         this.floats.push(floatUp(this.root, '❤️', at, { size: 0.24 }), floatUp(this.root, '💤', at.clone().add(new THREE.Vector3(0.12, -0.04, 0)), { size: 0.12, delay: 1.2 }));
         audio.minigame('done');
       }),
-      during(0.9),
+      during(0.9, (k) => isBall && this.settle(bed, 1 - smooth(k))),
     ];
   }
 

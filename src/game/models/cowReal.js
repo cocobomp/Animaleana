@@ -468,8 +468,8 @@ const smoothK = (a, b, x) => {
 /** Cornes refaites le long d'une courbe : longues (lyre) ou propres à la race sur la vache (cowHorn : la lutteuse). */
 const curvedHorns = (base, B) => B.hornSize > 1e-3 && (B.hornLong > 0 || (base.kind !== 'bull' && !!B.cowHorn));
 
-/** Rayon du globe de l'œil de la vache (m, tools/vache/hd/appliquer.mjs). */
-const EYE_RADIUS = 0.0377;
+/** Rayon du globe de l'œil (m, tools/vache/hd : appliquer.mjs, taureau.py). */
+const EYE_RADIUS = { cow: 0.0377, bull: 0.0415 };
 
 /** Veau : face courte, le bout du museau ramené vers les yeux. */
 const CALF_FACE = { dir: [0, -0.42, 0.91], from: [0, 1.2, 0.93], cut: 0.2 };
@@ -494,9 +494,8 @@ function foremostHeadVertex(P, pos) {
 function shapeFor(base, B) {
   const lyre = curvedHorns(base, B);
   const cv = hornCurve(base, B);
-  // (sans cornes — races sans cornes, veaux — : chignon, sur la vache de Lyndon Daniels ; le taureau, dont la corne est
-  // portée tout entière par son os, la rentre sans pyramide)
-  const poll = !(B.hornSize > 1e-3) && base.kind !== 'bull' ? (B.calf ? POLL_CAP.calf : POLL_CAP.adult) : 0;
+  // (sans cornes — races sans cornes, veaux — : chignon)
+  const poll = !(B.hornSize > 1e-3) ? (B.calf ? POLL_CAP.calf : POLL_CAP.adult) : 0;
   const key = `${B.legs.toFixed(3)}|${(B.girth ?? 1).toFixed(3)}|${(B.depth ?? 1).toFixed(3)}${lyre ? `|lyre${[...cv.t0, ...cv.t1, cv.reach, cv.thick].map((x) => x.toFixed(2)).join(',')}` : ''}${poll ? `|poll${poll}` : ''}${B.calf ? '|veau' : ''}`;
   let S = base.shapes.get(key);
   if (S) return S;
@@ -577,7 +576,7 @@ function shapeFor(base, B) {
   if (noseTip >= 0) measure.nose.fromArray(pos, noseTip * 3);
   // (dans le plan du milieu : pris sur un naseau, il penchait le licol)
   measure.nose.x = 0;
-  // (yeux : les sommets de la primitive des yeux, sinon ceux notés par tools/vache/tex.mjs — taureau, yeux peints)
+  // (yeux : les sommets de la primitive des yeux, sinon ceux notés dans le fichier)
   if (eyePos) {
     const acc = V();
     const accL = V();
@@ -585,7 +584,7 @@ function shapeFor(base, B) {
     const c = base.eye.count;
     for (let i = 0; i < c; i++) {
       // (centre du globe, retrouvé depuis sa surface : l'œil n'en est que la calotte visible)
-      const at = _v.fromArray(eyePos, i * 3).addScaledVector(_w.fromArray(base.eye.nrm, i * 3), -EYE_RADIUS);
+      const at = _v.fromArray(eyePos, i * 3).addScaledVector(_w.fromArray(base.eye.nrm, i * 3), -EYE_RADIUS[base.kind]);
       if (eyePos[i * 3] > 0) {
         accL.add(at);
         nL++;

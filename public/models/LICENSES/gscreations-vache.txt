@@ -1,5 +1,6 @@
-Vache réaliste (forme et relief de la peau) — « Cow Skin » par GSCreations (Sketchfab)
-Fichier du jeu : cow.glb (squelette, animations, yeux et taches : voir lyndon-daniels-vache.txt)
+Vache et taureau réalistes (forme et relief de la peau) — « Cow Skin » par GSCreations (Sketchfab)
+Fichiers du jeu : cow.glb (squelette, animations, yeux et taches : voir lyndon-daniels-vache.txt)
+                  bull.glb (squelette, carrure et animations : voir microsoft-rocketbox-taureau.txt)
 
 Source :
   https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b
@@ -14,7 +15,7 @@ Attribution : « Cow Skin » by GSCreations, licensed under CC BY 4.0.
 
 Modifications faites pour La ferme à Madichelle (scripts de tools/vache/hd/, voir tools/vache/LISEZMOI.md) :
   - déformée pour prendre l'attitude et les longueurs de la vache du jeu ; coude, chignon, toupillon, œil, mufle et
-    mamelle retouchés ; poids de la peau repris de la vache du jeu ;
-  - allégée (6 200 triangles, version réduite pour le lointain) ;
+    mamelle retouchés (bourses pour le taureau) ; poids de la peau repris de la vache et du taureau du jeu ;
+  - allégée (6 200 et 3 104 triangles, version réduite pour le lointain) ;
   - relief, grain et masque repeints dans ses UV (1024 × 1024 et 512 × 512, WebP) ; ses textures ne sont pas utilisées.
 Le modèle d'origine n'est pas cautionné par son auteur pour cet usage ; aucune garantie.

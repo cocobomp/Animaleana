@@ -295,3 +295,12 @@ En jeu, `cowReal.js` raccourcit la face du veau (`CALF_FACE`), enfonce le bourre
 (`POLL_SINK`) et plante les cornes en lyre dans le crâne. Après un changement de forme, relancer
 `npx vitest run tests/ruminant tests/cow tests/care3d` : la place du veau qui tète (`NURSE_ANGLE`), le licol
 (`ruminantGear.js`) et le ventre couché en dépendent au centimètre. Le taureau (`bull.glb`) n'est pas passé par cette étape.
+
+### Le taureau (`hd/taureau.py`)
+
+`hd.sh` refait ensuite `bull.glb` : la même peau et les mêmes cartes, allégées à 3 104 triangles (3 092 avant) et posées sur
+le squelette du taureau. Garrot, crête de l'encolure, poitrail, ventre et flancs sont relevés par rayons sur son ancienne
+peau tous les 10 cm ; tête et membres suivent des repères écrits à la main. La mamelle devient les bourses, les talons sont
+arrondis et le ventre baissé de 3 mm (tests « se coucher et se relever »). Les yeux peints sont remplacés par ceux de la
+vache (image réduite à 256 × 256). Moins de triangles aux pieds et aux cornes que sur la vache : l'épaule, trop pauvre,
+faisait un pli noir quand il broute.

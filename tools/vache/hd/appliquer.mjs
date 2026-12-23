@@ -12,8 +12,9 @@ import sharp from 'sharp';
 const [inp, dir, out] = process.argv.slice(2);
 const SIZE = 1024;
 const MASK_SIZE = 512;
+const EYE_IMAGE = 256; // (œil ajouté au taureau)
 /** Globe (m) : centre et rayon de celui de la référence, élargi comme les paupières ; regard ; iris dans l'image. */
-const EYE = { at: [0.0957, 1.2452, 0.9042], r: 0.0377, look: [0.77, -0.02, 0.64], rings: 7, turns: 14, open: 1.45, iris: 0.86, uv: [0.392, 0.484], uvR: 0.322, uvMax: 0.37 };
+const COW_EYE = { at: [0.0957, 1.2452, 0.9042], r: 0.0377, look: [0.77, -0.02, 0.64], rings: 7, turns: 14, open: 1.45, iris: 0.86, uv: [0.392, 0.484], uvR: 0.322, uvMax: 0.37 };
 const MAX_SLOPE = 1.6;
 const WEBP = { normal: 84, grain: 82, mask: 88 };
 
@@ -25,6 +26,8 @@ const root = doc.getRoot();
 const buffer = root.listBuffers()[0];
 const base = JSON.parse(readFileSync(`${dir}/base.json`));
 const made = JSON.parse(readFileSync(`${dir}/basse.json`));
+/** (taureau : taureau.py donne ses yeux ; leur image vient de la vache) */
+const EYE = { ...COW_EYE, ...made.eye };
 const N = SIZE * SIZE;
 const floats = (name) => {
   const b = readFileSync(`${dir}/${name}.f32`);
@@ -44,7 +47,8 @@ const mix = (w, a) => [0, 1, 2].map((k) => w[0] * a[0][k] + w[1] * a[1][k] + w[2
  */
 function tangentMap(object) {
   const map = new Float32Array(N * 3);
-  const { pos, nor, uv, index } = made;
+  const { uv, index } = made;
+  const { pos, nor } = made.from ?? made;
   for (let i = 0; i < index.length; i += 3) {
     const v = index.slice(i, i + 3);
     const [a, b, c] = v.map((k) => pos[k]);
@@ -168,7 +172,15 @@ function eyeCap(side, first) {
   cap.pos = cap.nor.map((n) => n.map((x, a) => EYE.at[a] * (a ? 1 : side) + x * EYE.r));
   return cap;
 }
-const eyePrim = primOf('cow_eye');
+async function newEyePrim() {
+  const picture = await sharp(readFileSync(`${dir}/oeil.webp`)).resize(EYE_IMAGE, EYE_IMAGE).webp({ quality: 88 }).toBuffer();
+  const texture = doc.createTexture('cowEye').setImage(new Uint8Array(picture)).setMimeType('image/webp');
+  const prim = doc.createPrimitive().setMaterial(doc.createMaterial('cow_eye').setBaseColorTexture(texture).setMetallicFactor(0));
+  node.getMesh().addPrimitive(prim);
+  root.listScenes()[0].getExtras().cow.eyes = [1, -1].map((side) => [EYE.at[0] * side, EYE.at[1], EYE.at[2]]);
+  return prim;
+}
+const eyePrim = primOf('cow_eye') ?? (await newEyePrim());
 const left = eyeCap(1, 0);
 const right = eyeCap(-1, left.pos.length);
 const both = (k) => [...left[k], ...right[k]];
@@ -180,12 +192,9 @@ const eyeData = {
   JOINTS_0: accessor('eye_joints', 'VEC4', Uint8Array.from(headOnly.flat())),
   WEIGHTS_0: accessor('eye_weights', 'VEC4', Uint8Array.from(headOnly.flatMap(() => [255, 0, 0, 0])), true),
 };
-for (const name of eyePrim.listSemantics()) {
-  const old = eyePrim.getAttribute(name);
-  eyePrim.setAttribute(name, eyeData[name] ?? null);
-  old.dispose();
-}
-eyePrim.getIndices().dispose();
+for (const name of eyePrim.listSemantics()) eyePrim.getAttribute(name).dispose();
+for (const [name, data] of Object.entries(eyeData)) eyePrim.setAttribute(name, data);
+eyePrim.getIndices()?.dispose();
 eyePrim.setIndices(accessor('eye_index', 'SCALAR', Uint16Array.from(both('index'))));
 
 // Base des cornes : os et matrice de liaison déplacés ensemble.

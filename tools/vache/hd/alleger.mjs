@@ -1,4 +1,4 @@
-// Vache ajustée (haute.json, 93 000 triangles) → maillage du jeu : node alleger.mjs <dossier de travail> [triangles]
+// Vache ajustée (haute.json, 93 000 triangles) → maillage du jeu : node alleger.mjs <dossier de travail> [triangles] [cornes] [pieds]
 //
 // Fusion d'arêtes de meshoptimizer : il ne garde que des sommets de la référence, avec leurs UV, normales et poids. Les
 // zones regardées de près (tête, naseaux, paupières, cornes, oreilles, pieds) sont agrandies pendant le calcul : l'écart
@@ -6,17 +6,19 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
-const [dir, budget = '6200'] = process.argv.slice(2);
+// (taureau : moitié moins de triangles ; pieds et cornes y prennent une part moins grande, le corps en garde assez)
+const [dir, budget = '6200', hornBudget = '400', feet = '1.35'] = process.argv.slice(2);
+const FEET_ZOOM = Number(feet);
 /** Agrandissement autour d'un centre (x en valeur absolue) : fort jusqu'à r0, nul après r1. */
 const ZONES = [
   { c: [0, 1.17, 0.95], r0: 0.2, r1: 0.42, k: 1.45 },
   { c: [0.1, 1.245, 0.905], r0: 0.035, r1: 0.075, k: 2.6 },
   { c: [0.04, 1.0, 1.13], r0: 0.05, r1: 0.12, k: 1.35 },
   { c: [0.24, 1.32, 0.76], r0: 0.1, r1: 0.16, k: 1.15 },
-  { c: [0.25, 0.05, 0.34], r0: 0.1, r1: 0.2, k: 1.35 },
-  { c: [0.155, 0.05, -0.9], r0: 0.1, r1: 0.2, k: 1.35 },
+  { c: [0.25, 0.05, 0.34], r0: 0.1, r1: 0.2, k: FEET_ZOOM },
+  { c: [0.155, 0.05, -0.9], r0: 0.1, r1: 0.2, k: FEET_ZOOM },
 ];
-const HORN_TRIANGLES = 400;
+const HORN_TRIANGLES = Number(hornBudget);
 const INNER = 0.45; // (intérieur de la bouche : à peine vu)
 const NORMAL_WEIGHT = 0.35;
 const UV_WEIGHT = 0.4;

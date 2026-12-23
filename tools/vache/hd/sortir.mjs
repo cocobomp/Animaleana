@@ -39,7 +39,10 @@ writeFileSync(`${dir}/base.json`, JSON.stringify({
   eye: eye ? part(eye) : null,
 }));
 // (masque de l'ancienne robe : taches, peau nue ; relu par peindre.py)
-const mask = root.listTextures().find((t) => t.getName() === 'cow_mask');
-if (!mask) throw new Error(`texture cow_mask absente de ${inp}`);
+const mask = root.listTextures().find((t) => /^(cow|bull)_mask$/.test(t.getName()));
+if (!mask) throw new Error(`texture du masque absente de ${inp}`);
 await sharp(mask.getImage()).png().toFile(`${dir}/masque-avant.png`);
+// (image de l'œil de la vache : le taureau la prend aussi)
+const iris = root.listTextures().find((t) => t.getName() === 'cowEye');
+if (iris) writeFileSync(`${dir}/oeil.webp`, iris.getImage());
 console.log(`robe : ${primOf('cow_coat').getAttribute('POSITION').getCount()} sommets ; mise à l'échelle ${toMetres.map((x) => x.toFixed(4)).join(' ')}`);

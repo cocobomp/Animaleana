@@ -16,6 +16,8 @@ import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
+import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
+import { angleTo, steerStep, TURNING } from '../sim/turning.js';
 import { t } from '../i18n.js'; // (le cheval qui a faim t'appelle)
 import { legRig, gaitStride, gaitFrame, makeGaitFrame } from '../sim/horseGait.js'; // allures du cheval réaliste
 import { animateCat } from './catAnim.js'; // chats : assis, toilette, en boule, queue levée
@@ -103,6 +105,9 @@ function calfApproach(e, mother, out) {
 
 const MOOD_EMOJI = { sick: '🤒', sad: '😢' };
 const HERD = ['horse', 'sheep', 'goat', 'cow'];
+const HORSE_BODY = { half: 0.72, r: 0.42, room: 1.5 }; // (m, cheval de taille 1 : demi-axe, demi-largeur, place pour passer)
+const _gap = {};
+const _around = {};
 const smoothstep = (a, b, x) => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -680,7 +685,9 @@ export class AnimalEntity {
     if (eq) {
       this.state = 'goTo';
       this.goal = eq;
-      this.target.set(eq.pos.x + (Math.random() - 0.5) * 1.2, 0, eq.pos.z + 1 + Math.random() * 0.6);
+      // (chacun sa place devant : ceux qui y sont déjà gardent la leur)
+      const taken = ctx.entities.filter((o) => o !== this && o.goal === eq && (o.state === 'goTo' || o.state === 'eat')).length;
+      this.target.set(eq.pos.x + feederSpot(taken) * Math.max(0.5, this.scale) + (Math.random() - 0.5) * 0.4, 0, eq.pos.z + 1 + Math.random() * 0.6);
       this.timer = 25;
       return;
     }
@@ -854,6 +861,7 @@ export class AnimalEntity {
     if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on') return;
     const p = this.root.position;
     let moved = false;
+    const isHorse = this.data.species === 'horse';
     for (const o of ctx.entities) {
       if (o === this || o.inside || o.ridden || o.data.stalled) continue;
       // (le chevreau qui tète se glisse sous le ventre de sa mère : ils ne s'écartent pas l'un de l'autre)
@@ -865,6 +873,10 @@ export class AnimalEntity {
       if (calfOf(o, this)) continue;
       if (calfOf(this, o)) {
         if (this.calfOutOfMother(o)) moved = true;
+        continue;
+      }
+      if (isHorse && o.data.species === 'horse') {
+        if (this.keepClear(o, dt)) moved = true;
         continue;
       }
       const minD = (this.radius + o.radius) * 0.85;
@@ -885,6 +897,61 @@ export class AnimalEntity {
       moved = true;
     }
     if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
+  }
+
+  /** Arrêté par une barrière ou un voisin (moved : m parcourus à cette image), il ralentit au lieu de marcher sur place. */
+  feelBlocked(moved, dt) {
+    if (this.perch?.phase === 'on' || dt <= 0) return;
+    const real = moved / dt;
+    if (real < this.speed * 0.7) this.speed += (real - this.speed) * Math.min(1, dt * 10);
+  }
+
+  /** Son corps vu d'en haut : son axe et sa demi-largeur (src/sim/herdSpace.js). */
+  bodyShape() {
+    const b = (this.shape ??= {});
+    b.x = this.root.position.x;
+    b.z = this.root.position.z;
+    b.heading = this.heading;
+    b.half = HORSE_BODY.half * this.scale;
+    b.r = HORSE_BODY.r * this.scale;
+    return b;
+  }
+
+  /** Deux chevaux ne se traversent pas : leurs corps (pas des ronds) gardent un peu d'air entre eux. */
+  keepClear(o, dt) {
+    const g = bodyGap(this.bodyShape(), o.bodyShape(), _gap);
+    if (g.gap >= 0) return false;
+    // (celui qui marche cède plus que celui qui broute)
+    const share = this.speed > 0.2 && o.speed < 0.2 ? 0.8 : this.speed < 0.2 && o.speed > 0.2 ? 0.2 : 0.5;
+    const push = Math.min(0.9 * dt, -g.gap * share);
+    this.root.position.x += g.nx * push;
+    this.root.position.z += g.nz * push;
+    return true;
+  }
+
+  /** En marchant, il contourne les chevaux qu'il a devant lui : { turn, slow } (avoidAhead), le plus gênant. */
+  goAround(ctx) {
+    let best = null;
+    const s = Math.sin(this.heading);
+    const c = Math.cos(this.heading);
+    for (const o of ctx.entities) {
+      if (o === this || o === this.partner || o.inside || o.data.species !== 'horse') continue;
+      const dx = o.position.x - this.root.position.x;
+      const dz = o.position.z - this.root.position.z;
+      const a = avoidAhead(dx * c - dz * s, dx * s + dz * c, HORSE_BODY.room * (this.scale + o.scale) * 0.5, _around);
+      if (a.turn && (!best || Math.abs(a.turn) > Math.abs(best.turn))) best = { turn: a.turn, slow: a.slow };
+    }
+    return best;
+  }
+
+  /** Se tourne sur place vers un cap, à son rythme. */
+  turnTo(want, dt) {
+    this.turning = true;
+    const T = TURNING[this.data.species] ?? TURNING.other;
+    const diff = angleTo(this.heading, want);
+    const goal = Math.max(-T.still, Math.min(T.still, diff * 3));
+    this.turnRate = (this.turnRate ?? 0) + (goal - (this.turnRate ?? 0)) * Math.min(1, dt * T.ease);
+    this.heading += Math.abs(diff) < 0.01 ? diff : this.turnRate * dt;
   }
 
   /** Tourne le modèle vers son cap et joue sa pose du moment (marche, sommeil, roulade). */
@@ -1071,7 +1138,7 @@ export class AnimalEntity {
               this.target.copy(partner.position);
               this.targetSpeed = this.sp.walkSpeed;
             } else {
-              this.heading = Math.atan2(partner.position.x - p.x, partner.position.z - p.z);
+              this.turnTo(Math.atan2(partner.position.x - p.x, partner.position.z - p.z), dt);
             }
             if (this.timer <= 0) {
               ctx.game.socialMoment(this, 'groom');
@@ -1097,7 +1164,9 @@ export class AnimalEntity {
             } else if (pc.phase === 'on') {
               // En équilibre : on avance doucement le long de la barre.
               this.targetSpeed = 0;
-              const step = this.sp.walkSpeed * 0.45 * dt * pc.dir;
+              const facing = angleTo(this.heading, pc.alongX ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI));
+              const along = Math.abs(facing) < 0.5 ? 1 : 0;
+              const step = this.sp.walkSpeed * 0.45 * dt * pc.dir * along;
               if (pc.alongX) {
                 p.x += step;
                 if (Math.abs(p.x - f.x) > f.hw - 0.4) pc.dir *= -1;
@@ -1105,8 +1174,9 @@ export class AnimalEntity {
                 p.z += step;
                 if (Math.abs(p.z - f.z) > f.hd - 0.4) pc.dir *= -1;
               }
-              this.heading = pc.alongX ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI);
-              this.speed = this.sp.walkSpeed * 0.45;
+              // (au bout de la barre, il se retourne avant de repartir)
+              this.turnTo(pc.alongX ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI), dt);
+              this.speed = this.sp.walkSpeed * 0.45 * along;
               if (this.timer <= 0) {
                 pc.phase = 'down';
                 if (pc.alongX) p.z += Math.random() < 0.5 ? 0.6 : -0.6;
@@ -1181,9 +1251,7 @@ export class AnimalEntity {
           this.state = 'idle';
           this.timer = Math.max(this.timer, 4);
         }
-        let diff = Math.atan2(ctx.playerPos.x - p.x, ctx.playerPos.z - p.z) - this.heading;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 1.6);
+        this.turnTo(Math.atan2(ctx.playerPos.x - p.x, ctx.playerPos.z - p.z), dt);
       }
 
       // Se tourner vers la cible puis avancer.
@@ -1210,8 +1278,23 @@ export class AnimalEntity {
           // vache, qui met 4 à 6 s à faire demi-tour, repartait à peine tournée — 20 à 45 % de chemin en moins)
           if (Math.abs(diff) < 0.3) this.turnHold = 0;
           else if (this.state === 'walk' && Math.abs(diff) > 0.8 && (this.turnHold = (this.turnHold ?? 0) + dt) < 8) this.timer += dt;
-        } else this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3.5);
-      }
+        } else {
+          // (il tourne en courbe et ralentit pour se retourner, src/sim/turning.js : plus de demi-tour d'un coup)
+          const around = d.species === 'horse' && !d.stalled ? this.goAround(ctx) : null;
+          if (around) {
+            diff += around.turn;
+            this.targetSpeed *= around.slow;
+          }
+          const s = steerStep({
+            turn: this.turnRate ?? 0, diff, dist: Math.hypot(t.x - p.x, t.z - p.z), speed: this.speed, want: this.targetSpeed, dt,
+            species: d.species, pressed: !!this.herdCtrl || d.following || this.state === 'mother',
+          });
+          this.turnRate = s.turn;
+          this.heading += s.turn * dt;
+          this.targetSpeed = s.speed;
+        }
+      } else if (!this.turning) this.turnRate = 0;
+      this.turning = false; // (turnTo : il se tourne sur place)
       if (d.lame) this.targetSpeed = Math.min(this.targetSpeed, this.sp.walkSpeed * 0.55); // (il boite : il marche doucement)
       if (this.perch?.phase !== 'on') this.speed += (this.targetSpeed - this.speed) * Math.min(1, dt * 3);
       // (l'animal se relève avant de partir : le modèle demande d'attendre — catReal.js, chat couché ou en boule)
@@ -1219,6 +1302,8 @@ export class AnimalEntity {
         this.holdMove -= dt;
         this.speed = 0;
       }
+      const x0 = p.x;
+      const z0 = p.z;
       if (this.speed > 0.01 && this.perch?.phase !== 'on') {
         const step = this.speed * dt;
         const nx = p.x + Math.sin(this.heading) * step;
@@ -1234,6 +1319,7 @@ export class AnimalEntity {
         }
       }
       this.separate(ctx, dt);
+      this.feelBlocked(Math.hypot(p.x - x0, p.z - z0), dt);
       this.snap(dt);
     }
 

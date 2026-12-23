@@ -51,4 +51,6 @@ cp "$HERE/bords.mjs" "$GT/bords.mjs"
 node "$GT/bords.mjs" "$WORK/horse_dilate.glb" "$WORK/horse_bords.glb"
 # 8. Muscles : relief moyen tiré du modelé ajouté à la carte de relief, occlusion fine dans le vert du modelé.
 cp "$HERE/relief.mjs" "$GT/relief.mjs"
-node "$GT/relief.mjs" "$WORK/horse_bords.glb" "$HERE/../../public/models/horse_real.glb"
+node "$GT/relief.mjs" "$WORK/horse_bords.glb" "$WORK/horse_relief.glb"
+cp "$HERE/anatomie.mjs" "$GT/anatomie.mjs"
+node "$GT/anatomie.mjs" "$WORK/horse_relief.glb" "$HERE/../../public/models/horse_real.glb"

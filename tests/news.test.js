@@ -47,15 +47,15 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
+    const v17 = ['yourFarm'];
     const v16 = ['valley'];
-    const v15 = ['newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery'];
-    expect(news.NEWS_ID).toBe('cheval16');
-    expect(keys('cheval15')).toEqual(v16);
-    expect(keys('cheval14')).toEqual([...v16, ...v15]);
+    expect(news.NEWS_ID).toBe('cheval17');
+    expect(keys('cheval16')).toEqual(v17);
+    expect(keys('cheval15')).toEqual([...v17, ...v16]);
     // (plus ancienne, ou jamais vue : au plus les deux dernières listes, pas un mur de texte)
-    expect(keys('cheval10')).toEqual([...v16, ...v15]);
-    expect(keys('cheval2')).toEqual([...v16, ...v15]);
-    expect(keys(undefined)).toEqual([...v16, ...v15]);
+    expect(keys('cheval10')).toEqual([...v17, ...v16]);
+    expect(keys('cheval2')).toEqual([...v17, ...v16]);
+    expect(keys(undefined)).toEqual([...v17, ...v16]);
     expect(keys(news.NEWS_ID)).toEqual([]);
   });
 
@@ -86,20 +86,45 @@ describe('quoi de neuf', () => {
     const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval11' } }, showModal: (c) => shown.push(c), hideModal() {} };
     expect(news.maybeShowNews(ui)).toBe(true);
     expect(shown).toHaveLength(1);
-    expect(find(shown[0], 'news-list').children).toHaveLength(6); // (celle de « cheval16 » et les 5 de « cheval15 »)
+    expect(find(shown[0], 'news-list').children).toHaveLength(2); // (celle de « cheval17 » et celle de « cheval16 »)
     expect(ui.game.profile.newsSeen).toBe(news.NEWS_ID);
     expect(news.maybeShowNews(ui)).toBe(false);
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval16 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval17 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley']) {
+      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }
     }
     setLang('fr');
+  });
+
+  it('« cheval17 » : choisir sa ferme, entrer dans les bâtiments, les animaux du refuge, le joystick à droite', () => {
+    const { t, setLang } = i18n;
+    setLang('fr');
+    const fr = t('news_yourFarm_d');
+    for (const w of ['choisis qui tu élèves', 'refuge', 'dans leur box', 'joystick est à droite']) expect(fr).toContain(w);
+    setLang('en');
+    for (const w of ['choose who you raise', 'shelter', 'joystick is on the right']) expect(t('news_yourFarm_d')).toContain(w);
+    setLang('fr');
+  });
+
+  it('ferme sans chevaux : pas les nouveautés du cheval ; elles reviennent avec l\'élevage', async () => {
+    const { setFarmSpecies } = await import('../src/sim/species.js');
+    const keys = (profile) => news.newsFor(news.NEWS, profile).map((n) => n.key);
+    const p = { animals: [] };
+    setFarmSpecies(['cow']);
+    expect(keys(p)).toContain('yourFarm');
+    expect(keys(p)).toContain('hens');
+    for (const k of ['crossRace', 'stableProject', 'galops', 'saddle', 'lessons']) expect(keys(p), k).not.toContain(k);
+    expect(keys({ animals: [{ species: 'horse' }] })).toContain('galops'); // (un cheval est déjà là)
+    setFarmSpecies(['cow', 'horse']);
+    expect(keys(p)).toHaveLength(news.NEWS.length);
+    setFarmSpecies(null);
+    expect(keys(null)).toHaveLength(news.NEWS.length);
   });
 });

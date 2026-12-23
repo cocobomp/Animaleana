@@ -4,6 +4,7 @@
 import './valley.css';
 
 import { getLang, t } from '../i18n.js';
+import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas de courses)
 import {
   bestMedal, CHAPTERS, currentStep, LANTERN_ORDER, PAGES, RACES, raceOpen, raceTargets, stepTarget, STEPS, valleyState,
 } from '../sim/valley.js';
@@ -68,8 +69,7 @@ function renderValley(ui) {
     guide,
     now?.kind === 'lanterns' ? h('p', { class: 'note' }, t('va_noGuide')) : null,
     step >= POEM_STEP ? h('blockquote', { class: 'va-poem' }, h('small', {}, t('va_notebook')), t('va_poem')) : null,
-    h('h3', {}, t('va_races')),
-    ...RACES.map((race) => raceRow(p, race)),
+    ...(hasHorses(p) ? [h('h3', {}, t('va_races')), ...RACES.map((race) => raceRow(p, race))] : []), // (les courses se montent)
   ];
 }
 
@@ -91,5 +91,5 @@ export function valleyCard(ui) {
   return h('button', { class: 'card actv-card pj-card', onClick: () => openValley(ui) },
     h('span', { class: 'card-emoji' }, h('span', { class: 'pj-icon', html: lineIcon('lantern') })),
     h('span', { class: 'card-main' }, h('b', {}, t('va_title')),
-      h('small', {}, step && now ? `${t('va_chapter', { n: now.chapter, total: CHAPTERS })} · ${t(`va_c${now.chapter}`)}` : t('va_card'))));
+      h('small', {}, step && now ? `${t('va_chapter', { n: now.chapter, total: CHAPTERS })} · ${t(`va_c${now.chapter}`)}` : t(hasHorses(ui.game.profile) ? 'va_card' : 'va_cardFoot'))));
 }

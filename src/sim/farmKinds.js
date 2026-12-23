@@ -6,6 +6,7 @@
 
 import { canAfford, spend } from './profile.js';
 import { uid } from './rng.js';
+import { speciesAvailable } from './species.js';
 
 /**
  * species : les espèces de l'élevage ; icon : icône au trait (src/ui/iconShapes.js) ; price : prix pour l'ajouter
@@ -50,6 +51,16 @@ export const missingFarmKinds = (profile) => FARM_KIND_IDS.filter((id) => !hasFa
 export function farmSpeciesOf(profile) {
   const kinds = normalizeFarmKinds(profile?.farmKinds);
   return kinds ? kinds.flatMap((id) => FARM_KINDS[id].species) : null;
+}
+
+/**
+ * Le mot des textes pour le bâtiment du bétail : 'cowshed' (« Étable ») dans une ferme qui a des vaches sans moutons
+ * ni chèvres, sinon null (« Bergerie », comme toujours : les anciennes parties ne changent pas). Une espèce compte
+ * quand elle est élevée ou déjà à la ferme (speciesAvailable). À donner à setTextVariant (src/i18n.js).
+ */
+export function penWord(profile) {
+  const has = (sid) => speciesAvailable(profile, sid);
+  return has('cow') && !has('sheep') && !has('goat') ? 'cowshed' : null;
 }
 
 /** Le poulailler offert, posé en spot (une des COOP_SPOTS), s'il n'y en a pas déjà un. */

@@ -3,7 +3,7 @@
 
 import { h, bar } from './dom.js';
 import { t, ta, L } from '../i18n.js';
-import { SPECIES, SPECIES_IDS, speciesAvailable } from '../sim/species.js';
+import { SPECIES, SPECIES_IDS, speciesAvailable, hasHorses } from '../sim/species.js';
 import { speciesList } from './names.js';
 import { listPic } from './animalPic.js'; // vignette du vrai animal dans les cartes
 import { PLACES } from '../sim/places.js';
@@ -12,7 +12,7 @@ import { owned, inUse } from '../sim/gear.js';
 import { CAREERS } from '../sim/careers.js'; // 🧭 niveau du métier de guide
 import {
   COMPETITION_TYPES, competitionsAt, entryBlock, eligibility, knownTricks, rivals, activityData, awardCounts, MAX_ACTS,
-  JUMP_STAGES, comfortHeight, courseForStage, stageForLevel, stageFor, HUTCH_TOYS, hutchPlayBlock,
+  JUMP_STAGES, comfortHeight, courseForStage, stageForLevel, stageFor, HUTCH_TOYS, hutchPlayBlock, typeShown,
 } from '../sim/activities.js';
 import { vaultBlock } from '../sim/vaulting.js'; // 🤸 voltige
 import { awayCalendar, venueBanner, trainingCard } from './competitions.js'; // concours à l'extérieur et dressage
@@ -64,9 +64,9 @@ function playTab(ui, state) {
   const g = ui.game;
   const here = g.animalsHere();
   const count = (type) => here.filter((a) => !eligibility(a, type)).length;
-  // (lapin-hop : seulement si les lapins sont proposés, ou s'il y a déjà un lapin)
+  const horses = hasHorses(g.profile);
   const types = ['lesson', 'jumping', 'flat', 'figures', 'dressage', 'vaulting', 'trail', 'agility', 'hop', 'show', 'beauty']
-    .filter((type) => type !== 'hop' || speciesAvailable(g.profile, 'rabbit'));
+    .filter((type) => typeShown(g.profile, type));
   const cards = types.map((type) => {
     // (voltige : le tonneau est toujours là ; on compte les chevaux prêts au pas)
     const n = type === 'trail' ? count('trail') + here.filter((a) => a.following).length : type === 'vaulting' ? 1 + here.filter((a) => !vaultBlock(a, 'walk')).length : count(type);
@@ -77,11 +77,11 @@ function playTab(ui, state) {
       h('span', { class: 'card-main' }, h('b', {}, t(`actv_type_${type}`)), h('small', {}, t(`actv_desc_${type}`))),
       h('span', { class: 'card-side' }, n ? h('small', {}, t('actv_ready', { n })) : h('small', {}, '—')));
   });
-  const next = competitionsAt(g.profile.place, g.isHome, g.day, 7)[0];
+  const next = competitionsAt(g.profile.place, g.isHome, g.day, 7).find((c) => typeShown(g.profile, c.type));
   // 🧑‍🏫 Donner des cours d'équitation (src/ui/ridingSchool.js)
-  cards.push(ridingSchoolCard(ui));
+  if (horses) cards.push(ridingSchoolCard(ui));
   // 🧭 Guide de randonnée : le carnet du métier (src/ui/trailGuide.js)
-  cards.push(h('button', { class: 'card actv-card tg-card', onClick: () => ui.openTrailGuide() },
+  if (horses) cards.push(h('button', { class: 'card actv-card tg-card', onClick: () => ui.openTrailGuide() },
     h('span', { class: 'card-emoji' }, '🧭'),
     h('span', { class: 'card-main' }, h('b', {}, t('tg_title')), h('small', {}, t('tg_cardDesc'))),
     h('span', { class: 'card-side' }, h('small', {}, g.level >= CAREERS.trailGuide.level ? '📒' : `🔒 ${t('tg_level', { n: CAREERS.trailGuide.level })}`))));
@@ -142,7 +142,8 @@ function pickAnimal(ui, state) {
   const out = [...head];
   // (agility : « Il faut un chien… » avec les espèces qui peuvent en faire dans cette partie)
   const agilityWho = () => speciesList(SPECIES_IDS.filter((sid) => SPECIES[sid].training.includes('agility') && speciesAvailable(g.profile, sid)), { one: true, or: true });
-  if (!here.length) out.push(h('p', { class: 'warn' }, t(`actv_none_${type}`, type === 'agility' ? { who: agilityWho() } : {})));
+  const noneKey = type === 'trail' && !hasHorses(g.profile) ? 'actv_none_trailFoot' : `actv_none_${type}`; // (pas de « il faut un cheval » sans chevaux)
+  if (!here.length) out.push(h('p', { class: 'warn' }, t(noneKey, type === 'agility' ? { who: agilityWho() } : {})));
   out.push(h('div', { class: 'cards' }, here.map((a) => {
     const why = eligibility(a, type);
     // Saut d'obstacles à l'entraînement : on choisit le niveau du parcours (débloqué par la compétence de saut).
@@ -281,7 +282,7 @@ function calendarTab(ui, state) {
   const g = ui.game;
   const p = g.profile;
   const d = activityData(p);
-  const list = competitionsAt(p.place, g.isHome, g.day, 8);
+  const list = competitionsAt(p.place, g.isHome, g.day, 8).filter((c) => typeShown(p, c.type));
   const out = [h('p', { class: 'note' }, t(g.isHome ? 'actv_calendarHome' : 'actv_calendarAway'))];
   out.push(h('div', { class: 'cards' }, list.map((c) => {
     let block = entryBlock(c, { day: g.day, hour: g.hour, entered: d.entered });

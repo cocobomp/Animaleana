@@ -14,6 +14,7 @@ import { GROOMER_FR, GROOMER_EN } from './ui/groomerTexts.js'; // métier Toilet
 import { TRAIL_FR, TRAIL_EN } from './ui/trailGuideTexts.js'; // 🧭 métier guide de randonnée (tg_*, career_trailGuide)
 import { STARS_FR, STARS_EN } from './ui/horseStarsTexts.js'; // ⭐ ses étoiles (st_*)
 import { FARM_KINDS_TXT_FR, FARM_KINDS_TXT_EN } from './ui/farmKindsTexts.js'; // « Ta ferme » : les élevages choisis
+import { FARM_WORDS_FR, FARM_WORDS_EN } from './ui/farmWords.js'; // « Étable » ou « Bergerie » selon la ferme
 import { SPECIES_TXT_FR, SPECIES_TXT_EN } from './ui/speciesTexts.js'; // espèces proposées (« D'autres animaux arrivent bientôt ! »)
 import { QUESTS_FR, QUESTS_EN } from './ui/questsTexts.js'; // quêtes principales et secondaires (qj_*, qneed_*)
 import { GALOPS_FR, GALOPS_EN } from './ui/galopsTexts.js'; // 🎓 les Galops (galop_*, gp_*, gq_*)
@@ -297,6 +298,8 @@ const fr = {
   news_title: 'Quoi de neuf ?',
   news_intro: 'Les dernières nouveautés (toutes les autres sont dans ❓ Aide) :',
   news_ok: 'Continuer',
+  news_yourFarm: 'Ta ferme à toi :',
+  news_yourFarm_d: 'en créant une partie, choisis qui tu élèves. Entre dans l\'animalerie, le refuge, le vétérinaire et la maison des animaux. Au refuge, les animaux à adopter t\'attendent dans leur box. Sur téléphone, le joystick est à droite.',
   news_ration: 'Sa ration :',
   news_ration_d: 'un filet à foin bien plein, puis une petite mesure de granulés (trop : mal au ventre !).',
   news_pansage: 'Le pansage :',
@@ -2403,6 +2406,7 @@ const fr = {
   actv_back: 'Retour',
   actv_none_jumping: 'Il faut un cheval adulte avec un filet pour sauter.',
   actv_none_trail: 'Il faut un cheval (ou des animaux qui te suivent pour une balade à pied).',
+  actv_none_trailFoot: 'Demande à un animal de te suivre pour partir en balade à pied.',
   actv_none_agility: 'Il faut {who} pour l\'agility.', // ({who} : les espèces proposées qui en font)
   actv_none_show: 'Aucun animal ne connaît encore de tour par cœur (100 %). Entraîne-les depuis leur fiche !',
   actv_trailFoot: 'À pied, avec les animaux qui me suivent',
@@ -2890,6 +2894,8 @@ const en = {
   news_title: 'What\'s new?',
   news_intro: 'The latest news (everything else is in ❓ Help):',
   news_ok: 'Continue',
+  news_yourFarm: 'A farm of your own:',
+  news_yourFarm_d: 'when you start a game, choose who you raise. Walk into the pet shop, the shelter, the vet and the pet house. At the shelter, the animals to adopt wait in their pens. On a phone, the joystick is on the right.',
   news_ration: 'His ration:',
   news_ration_d: 'a full hay net, then a small scoop of pellets (too many: bellyache!).',
   news_pansage: 'Grooming:',
@@ -4831,6 +4837,7 @@ const en = {
   actv_back: 'Back',
   actv_none_jumping: 'You need an adult horse with a bridle to jump.',
   actv_none_trail: 'You need a horse (or animals following you for a trail on foot).',
+  actv_none_trailFoot: 'Ask an animal to follow you to go for a trail on foot.',
   actv_none_agility: 'You need {who} for agility.',
   actv_none_show: 'No animal knows a trick by heart yet (100%). Train them from their card!',
   actv_trailFoot: 'On foot, with the animals following me',
@@ -5098,6 +5105,8 @@ Object.assign(fr, SPECIES_TXT_FR); // espèces proposées (OFFERED_SPECIES)
 Object.assign(en, SPECIES_TXT_EN);
 Object.assign(fr, FARM_KINDS_TXT_FR); // « Ta ferme » : les élevages (src/sim/farmKinds.js)
 Object.assign(en, FARM_KINDS_TXT_EN);
+Object.assign(fr, FARM_WORDS_FR); // les mots qui changent selon la ferme (clés « _cowshed », voir setTextVariant)
+Object.assign(en, FARM_WORDS_EN);
 Object.assign(fr, QUESTS_FR); // quêtes principales et secondaires (src/sim/quests.js)
 Object.assign(en, QUESTS_EN);
 Object.assign(fr, GALOPS_FR); // 🎓 les Galops (src/sim/galops.js)
@@ -5193,14 +5202,24 @@ export function setLang(l) {
   }
 }
 
+// Les mots de la ferme en cours (src/ui/farmWords.js) : avec la variante « cowshed », t('bld_pen') lit « bld_pen_cowshed ».
+let variant = null;
+
+/** v : la variante des textes de cette ferme (penWord, src/sim/farmKinds.js), ou null pour les textes de toujours. */
+export function setTextVariant(v) {
+  variant = v || null;
+}
+
+export const textVariant = () => variant;
+
 /**
  * Texte traduit. Si params.g === 'f' et qu'une version féminine existe (clé + '_f'),
  * elle est utilisée : « Heureuse », « fatiguée », « emmène-la »…
  */
 export function t(key, params = {}) {
   const dict = DICTS[lang];
-  let k = key;
-  if (params.n === 1 && dict[`${key}_one`]) k = `${key}_one`; // singulier seulement s'il existe dans cette langue
+  let k = variant && fr[`${key}_${variant}`] !== undefined ? `${key}_${variant}` : key;
+  if (params.n === 1 && dict[`${k}_one`]) k = `${k}_one`; // singulier seulement s'il existe dans cette langue
   if (params.g === 'f' && (dict[`${k}_f`] ?? (lang === 'fr' ? fr[`${k}_f`] : undefined))) k = `${k}_f`;
   const s = dict[k] ?? fr[k] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? `{${k}}`));

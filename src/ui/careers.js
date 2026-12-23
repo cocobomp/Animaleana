@@ -5,7 +5,7 @@
 import { h } from './dom.js';
 import { t, L } from '../i18n.js';
 import { isSandbox } from '../sim/profile.js';
-import { CAREERS, CAREER_IDS, RANKS, careerSummary, setActiveCareer, nextAction } from '../sim/careers.js';
+import { CAREERS, CAREER_IDS, RANKS, careerSummary, careerShown, setActiveCareer, nextAction } from '../sim/careers.js';
 import { schoolSummary } from '../sim/vetSchool.js'; // 🎓 école vétérinaire
 import { upcomingEntries, competitionData } from '../sim/competitions.js'; // 🏇 cavalier de concours
 import { PLACES } from '../sim/places.js';
@@ -29,7 +29,7 @@ export function openCareers(ui) {
     render: () => {
       const p = g.profile;
       const out = [h('p', { class: 'note' }, t('careersHelp'))];
-      for (const id of CAREER_IDS) out.push(careerCard(ui, careerSummary(p, id, { level: g.level })));
+      for (const id of CAREER_IDS.filter((k) => careerShown(p, k))) out.push(careerCard(ui, careerSummary(p, id, { level: g.level })));
       out.push(h('p', { class: 'note' }, t('careersMore')));
       return out;
     },

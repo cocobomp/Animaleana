@@ -9,6 +9,7 @@ import { rsState, visitDue, nextVisitor, waitingStudent, sendAway, SCHOOL } from
 import { isNight } from '../sim/time.js';
 import { openRidingSchool } from '../ui/ridingSchool.js';
 import { t } from '../i18n.js';
+import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : rien de ce qui se monte)
 
 /** Où l'élève attend : devant l'entrée de la carrière. */
 export const STUDENT_SPOT = { x: SHOWGROUND.x + SHOWGROUND.hw + 3, z: SHOWGROUND.z + 3 };
@@ -65,7 +66,7 @@ export class RidingSchool {
     if (waiting && isNight(p.clock, g.sun) && !this.lesson) this.goHome();
     if (this.blocked() || waiting || this.lesson || g.activities?.active || g.ui.isBlocking?.()) return;
     if (g.arrivals?.free() === false) return;
-    const due = visitDue(p, { clock: p.clock, hour: g.hour, night: false });
+    const due = hasHorses(p) && visitDue(p, { clock: p.clock, hour: g.hour, night: false });
     if (due && Math.random() < ARRIVAL_CHANCE) this.arrive();
   }
 

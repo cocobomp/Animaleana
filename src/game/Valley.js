@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { t } from '../i18n.js';
 import { splitGap } from '../sim/crossCourse.js';
 import { addStat, earn } from '../sim/profile.js';
+import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : les courses se montent)
 import {
   advance, currentStep, finishRace, gateOpen, GREAT_LANTERN, isFinished, isLit, LANTERN_ORDER, LANTERNS, lightLantern, odileSpot,
   PAGES, PEOPLE, RACES, raceById, raceOpen, raceTargets, raceTick, SPOTS, startRace, stepTarget, takePage, valleyState,
@@ -188,7 +189,7 @@ export class Valley {
     if (step?.kind === 'light') things.push({ id: 'light-relay', at: GREAT_LANTERN, icon: '🏮', label: t('va_light'), isAwaited: true, run: () => this.lightRelay() });
     if (!gateOpen(profile)) things.push({ id: 'gate', at: SPOTS.gate, icon: '🔒', label: t('va_gateLook'), run: () => ui.toast(t('va_gateClosed'), 5000) });
     for (const { id, points } of RACES) {
-      if (!raceOpen(profile, id)) continue;
+      if (!raceOpen(profile, id) || !hasHorses(profile)) continue; // (les courses se montent)
       things.push({ id: `race-${id}-${!!player.mount}`, at: points[0], icon: '🏁', label: t('va_raceStart', { name: t(`va_race_${id}`) }), run: () => this.startRace(id) });
     }
     return things;

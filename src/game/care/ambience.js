@@ -13,7 +13,9 @@ import { lantern, bag } from './barnProps.js';
 import { animalBox } from './extras.js';
 
 // La pièce peinte derrière la vitre est sombre (home.js, roomBehindGlass) : la lampe allumée l'éclaircit d'autant.
-const LIT_ROOM = 3.4;
+const LIT_ROOM = 2.6;
+// La nuit, la lumière qui dessine l'animal ne descend pas plus bas (part de celle du jour) : on voit où on le soigne.
+const NIGHT_KEY = 0.34;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** La distance de la caméra à l'animal pour laquelle la brume est réglée (un soin ordinaire : 4,4 m). */
@@ -151,7 +153,7 @@ export function applyAmbience(stage, decor, amb) {
     const base = l.intensity;
     if (role === 'sun') {
       // (dedans, c'est le jour qui entre par la porte : il suit le dehors, sans changer de direction)
-      l.intensity = base * Math.max(out ? 0.12 : 0.18, amb.sun);
+      l.intensity = base * Math.max(NIGHT_KEY, amb.sun);
       l.color.lerp(tint, 0.75);
       if (out && l.target) {
         // le soleil bas le matin (de gauche) et le soir (de droite), haut à midi ; la lune, haute, la nuit

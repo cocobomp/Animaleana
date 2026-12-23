@@ -4,8 +4,7 @@
 
 import * as THREE from 'three';
 
-import { facadeMaterial } from './facade.js';
-import { add, mat, strawMaterial } from './interiorKit.js';
+import { add, indoorMaterial, mat, strawMaterial } from './interiorKit.js';
 
 const STEEL = () => mat(0xc4c9cc, 0.35, { metalness: 0.7 });
 
@@ -152,7 +151,7 @@ export function cushion(parent, { at, r = 0.32, color = 0x8fb3cf }) {
 /** Enclos bas où l'on voit de petits animaux : socle de bois, paille, poteaux et lisses. at : le milieu, au sol. */
 export function displayPen(parent, { at, w, d }) {
   const [x, y, z] = at;
-  const wood = facadeMaterial('planks', 0x8a6038, { roughness: 0.7 }) ?? mat(0x8a6038, 0.75);
+  const wood = indoorMaterial('planks', 0x8a6038, { roughness: 0.7 }) ?? mat(0x8a6038, 0.75);
   const light = mat(0xe8dcc4, 0.7);
   const top = y + 0.24;
   add(parent, new THREE.BoxGeometry(w, 0.24, d), wood, [x, y + 0.12, z]);

@@ -27,7 +27,7 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WALL_UV = 0.42;
 const MASONRY = { w: 1.5, h: 0.75, lighten: new THREE.Color(0.98, 0.95, 0.98) };
 // La façade du jardin : enduit ocre clair, boiseries bleu-vert (les volets de la maison), dalles de grès.
-const FACADE = { wall: 0xc9b48c, joinery: 0x5f8287, trim: 0xb9ad97, plasterTile: 1.8 };
+const FACADE = { wall: 0xc9b48c, joinery: 0x86a8aa, trim: 0xc9bea8, plasterTile: 1.8 };
 
 /** Couleurs des gamelles et du panier, selon l'espèce. */
 const STYLE = {
@@ -99,7 +99,7 @@ export function homeSet(stage, opts = {}) {
     field = grassField(keep, { x0: -4, x1: R.side + 2.5, z0: R.back - 4, z1: 3, season: opts.season ?? 'summer', high, flowers: 40, size: travel ? 60 : 30, keepOut: { x0: L.tail.x - 0.2, x1: R.side, z0: R.back, z1: 0.6 } });
     g.add(field.group);
     // (des dalles devant la façade : on y pose les gamelles ; en voyage, ni façade ni dalles)
-    const slab = keep(new THREE.MeshStandardMaterial({ map: keep(slabTexture()), roughness: 0.92 }));
+    const slab = keep(new THREE.MeshStandardMaterial({ map: keep(slabTexture()), color: new THREE.Color(1.22, 1.2, 1.16), roughness: 0.92 }));
     const rs = rng(8);
     for (let x = R.left + 0.4; x < (travel ? R.left : R.side); x += 0.62) {
       for (const z of [R.back + 0.32, R.back + 0.95]) {
@@ -166,7 +166,7 @@ export function homeSet(stage, opts = {}) {
   if (out) {
     // (vue du jardin : la pièce derrière la vitre, sombre le jour, allumée le soir : ambience.js)
     glass.material.map = keep(roomBehindGlass());
-    glass.material.color.set(0xffffff);
+    glass.material.color.setScalar(1.45);
     glass.userData.window = { w: winW, h: winH, bright: 1, inside: true };
   }
   const joinery = out ? keep(new THREE.MeshStandardMaterial({ color: FACADE.joinery, roughness: 0.55 })) : white;
@@ -749,7 +749,7 @@ const roomBehindGlass = () => canvasTex(128, 256, (c) => {
 function kennelModel(keep, size = 0.8) {
   const g = new THREE.Group();
   const boards = keep(woodTexture({ base: '#a5764a', dark: '#5a3a20', vertical: false, seed: 5, boards: 7 }));
-  const wood = keep(new THREE.MeshStandardMaterial({ map: boards, color: 0xd9c9b4, roughness: 0.85 }));
+  const wood = keep(new THREE.MeshStandardMaterial({ map: boards, color: 0xd2c6b4, roughness: 0.85 }));
   const roofM = keep(new THREE.MeshStandardMaterial({ map: keep(shingleTexture()), roughness: 0.85 }));
   const trim = keep(new THREE.MeshStandardMaterial({ color: 0xcfc3ab, roughness: 0.7 }));
   const dark = keep(new THREE.MeshStandardMaterial({ color: 0x1e1610, roughness: 1 }));

@@ -5,8 +5,7 @@
 
 import * as THREE from 'three';
 
-import { facadeMaterial } from './facade.js';
-import { add, mat } from './interiorKit.js';
+import { add, indoorMaterial, mat } from './interiorKit.js';
 import {
   PICTURES, blotTexture, edgeTexture, glowTexture, outdoorTexture, panelTexture, pictureTexture, shaftTexture, sunPatchTexture,
 } from './insideTextures.js';
@@ -35,9 +34,9 @@ const additive = (map, color) => decal(map, { color, blending: THREE.AdditiveBle
 function shellMaterials(o) {
   const wood = o.wood ?? 0x7a5636;
   return {
-    wall: (o.planks ? facadeMaterial('planks', o.paint, { rotate: true, relief: 0.8, roughness: 0.85 }) : facadeMaterial('plaster', o.paint, { relief: 0.35, roughness: 0.95 })) ?? mat(o.paint, 0.95),
+    wall: (o.planks ? indoorMaterial('planks', o.paint, { rotate: true, relief: 0.8, roughness: 0.85 }) : indoorMaterial('plaster', o.paint, { relief: 0.35, roughness: 0.95 })) ?? mat(o.paint, 0.95),
     panel: new THREE.MeshStandardMaterial({ map: panelTexture(), color: o.panel ?? 0xffffff, roughness: 0.62 }),
-    wood: facadeMaterial('planks', wood, { relief: 0.7, roughness: 0.75 }) ?? mat(wood, 0.75),
+    wood: indoorMaterial('planks', wood, { relief: 0.7, roughness: 0.75 }) ?? mat(wood, 0.75),
     trim: mat(o.trim ?? 0xf1eadc, 0.55),
     outdoor: new THREE.MeshBasicMaterial({ map: outdoorTexture(), fog: false }),
     edge: decal(edgeTexture(), { color: 0x120c08, opacity: 0.5 }),

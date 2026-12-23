@@ -12,7 +12,7 @@
 //   z = 5   └────┴────┴ ⇧⇧⇧ ┴────┴────┘
 
 import * as THREE from 'three';
-import { mat, add, WallKit, gableRoof, gables, plankTexture, strawMaterial, texturedMat, plateTexture, bale } from './interiorKit.js';
+import { mat, add, indoorMaterial, WallKit, gableRoof, gables, plankTexture, strawMaterial, texturedMat, plateTexture, bale } from './interiorKit.js';
 import { surfaceMaterial } from './furnitureKit.js';
 import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
 import { facadeMaterial } from './facade.js';
@@ -87,7 +87,7 @@ export function stableModel(label, ext = 0) {
   const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles', door: 0x6b3d22 });
   const outer = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1.6);
   const outerUp = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1);
-  const inner = facadeMaterial('planks', 0xb08e68, { roughness: 0.8 }) ?? texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
+  const inner = indoorMaterial('planks', 0xb08e68, { roughness: 0.8 }) ?? texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
   kit.segment('x', -D / 2, -W / 2, W / 2, outer, { upperMat: outerUp });
   kit.segment('z', -W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
   kit.segment('z', W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
@@ -264,7 +264,7 @@ export function stableModel(label, ext = 0) {
 /** Les matières communes à tous les box (une par rôle : les box se dessinent en moins d'appels). */
 function boxMaterials() {
   return {
-    door: facadeMaterial('planks', 0x7d4d2c, { rotate: true, roughness: 0.7 }) ?? texturedMat(plankTexture('#7a4a28', true, 'boxdoor'), 1, 1),
+    door: indoorMaterial('planks', 0x7d4d2c, { rotate: true, roughness: 0.7 }) ?? texturedMat(plankTexture('#7a4a28', true, 'boxdoor'), 1, 1),
     brace: mat(0x5a3a22, 0.75),
     iron: mat(0x2b2a2c, 0.45, { metalness: 0.6 }),
     hay: strawMaterial(0xbcc088),
@@ -316,7 +316,7 @@ function halter(parent, M, { x, z, i }) {
 
 /** Lisses de bois qui coiffent les cloisons des box, poteaux aux angles. */
 function boxCaps(parent, { slots, walls, X0 }) {
-  const wood = facadeMaterial('planks', 0x7a5232, { roughness: 0.75 }) ?? mat(0x7a5232, 0.8);
+  const wood = indoorMaterial('planks', 0x7a5232, { roughness: 0.75 }) ?? mat(0x7a5232, 0.8);
   const depth = STABLE_D / 2 - AISLE;
   for (const x of walls) for (const s of [-1, 1]) add(parent, new THREE.BoxGeometry(0.24, 0.06, depth), wood, [x, CUT + 0.03, s * (AISLE + depth / 2)]);
   const side = (BOX_W - DOOR_GAP) / 2; // (de part et d'autre de chaque porte)

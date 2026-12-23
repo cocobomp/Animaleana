@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 
+import { facadeMaterial } from './facade.js';
 import { strawTexture } from './insideTextures.js';
 
 export const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -207,6 +208,13 @@ export function gables(w, d, h, material) {
     g.add(m);
   }
   return g;
+}
+
+/** Matière photographique de façade (facade.js) pour un mur ou un bois du dedans : la neige ne s'y pose pas l'hiver. */
+export function indoorMaterial(kind, color, options) {
+  const m = facadeMaterial(kind, color, options);
+  if (m) delete m.userData.snow;
+  return m;
 }
 
 /** Matière de paille ou de foin (color : sa teinte). */

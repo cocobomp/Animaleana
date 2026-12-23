@@ -926,11 +926,13 @@ bas. À gauche, la première couche est une frange continue (`baseAt`). L'ombre 
    (`reperes.py` : points correspondants) ; nos 4 034 sommets glissent sur sa peau ; ses normales et son occlusion (large et
    fine) sont cuites par Cycles (`cuisson.py`) dans nos UV. Os, poids, UV, index, version réduite et allures : inchangés.
 3. **`appliquer.mjs`** : normales ramenées dans le repère tangent de three.js, modelé sans les traits peints de l'ancienne
-   photo, occlusion dans le vert ; mêmes tailles d'image (1024²).
+   photo, occlusion dans le vert ; mêmes tailles d'image (1024²). Sur le tronc et l'encolure, les muscles et le poil de
+   l'ancienne robe sont remis par-dessus (`BODY`) : la référence y est lisse, le corps se lisait en plastique.
 
 Endroits tenus au maillage d'origine, parce que le code du jeu y pose quelque chose au millimètre : paupières, queue,
-crête et front (crinière, toupet et son ombre), passage de sangle (sous-ventrière), bord des lèvres. En changeant leurs
-poids, relancer `npx vitest run tests/horse` : quelques millimètres suffisent à faire échouer la crinière du comtois ou la
+crête et front (crinière, toupet et son ombre), ligne du dessus (selle, cavalier, taille des races), nuque (têtière),
+passage de sangle (sous-ventrière), bord des lèvres ; sous la gorge et au coin des lèvres, le glissement est adouci. En
+changeant leurs poids, relancer `npx vitest run tests/horse tests/crins-licol tests/harnais tests/riderFit` : quelques millimètres suffisent à faire échouer la crinière du comtois ou la
 sangle du shetland. `NOSTRIL` (`horseReal.js`) est mesuré sur ce maillage : à refaire si `NOSTRIL_TO` bouge.
 
 Essayé d'abord : le même cheval subdivisé (1 million de sommets), muscles, tendons, veines, naseaux et sabots sculptés par

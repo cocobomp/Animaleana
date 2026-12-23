@@ -22,6 +22,11 @@ const EYE_KEEP = 0.15;
 const AO = { wide: 0.65, fine: 0.6, floor: 0.3 };
 /** Modelé (rouge) : flou qui efface les traits peints, part gardée de l'ancien, ombre des creux fins, occlusion du fond du naseau. */
 const TONE = { blur: 26, keep: 0.55, grain: 2, cavity: 0.4, hole: [0.4, 0.85] };
+/**
+ * Tronc et haut des membres : muscles et poil de l'ancienne robe remis par-dessus l'anatomie cuite (la référence y est
+ * lisse, le corps se lisait en plastique). relief : part des anciennes pentes ; tone : part du modelé moyen repris.
+ */
+const BODY = { relief: 1, tone: 1 };
 const WEBP = { normal: 82, detail: 82 };
 
 await MeshoptEncoder.ready;
@@ -84,6 +89,15 @@ const baked = (name) => {
 };
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const ramp = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+/** 1 sur le tronc et l'encolure, 0 sur la tête, le bas des membres et la queue. */
+const bodyAt = made.pos.map(([, y, z]) => ramp(0.75, 1.0, y) * (1 - ramp(0.7, 0.95, z)));
+const trunk = new Float32Array(N);
+const oldRelief = await image(mat.getNormalTexture());
+if (oldRelief.W !== W || oldRelief.H !== H) throw new Error(`carte de relief ${oldRelief.W}×${oldRelief.H}, modelé ${W}×${H}`);
 const wide = baked('occlusion');
 const nose = new Float32Array(N); // (1 autour des naseaux)
 /** 0 au fond du naseau, 1 ailleurs : sombre et sans relief (peu de texels, sommets serrés). */
@@ -124,6 +138,11 @@ for (let i = 0; i < base.index.length; i += 3) {
       const k = RELIEF * openAt(p) * (EYE_KEEP + (1 - EYE_KEEP) * eye) * Math.min(1, MAX_SLOPE / Math.max(1e-6, Math.hypot(sx, sy)));
       sx *= k;
       sy *= k;
+      trunk[p] = w.reduce((s, c, k2) => s + c * bodyAt[v[k2]], 0);
+      const old = [0, 1, 2].map((c) => oldRelief.data[p * 3 + c] / 127.5 - 1);
+      const share = (BODY.relief * trunk[p]) / Math.max(0.3, old[2]);
+      sx += old[0] * share;
+      sy += old[1] * share;
       slopes.set([sx, sy], p * 2);
       mask[p] = 1;
       away[p] = eye;
@@ -171,7 +190,8 @@ for (let i = 0; i < N; i++) {
   const cav = 1 - (1 - clamp(fine[i * 3], 0, 1)) * away[i];
   // (fond d'un trou — naseau, conque de l'oreille : presque noir)
   const hole = 1 - 0.88 * (1 - openAt(i)) * away[i];
-  const tone = (mean * (broad[i] / mean) ** TONE.keep * L[i]) / Math.max(0.02, near[i]) * (1 - TONE.cavity * (1 - cav)) * hole;
+  const muscle = (near[i] / Math.max(0.02, broad[i])) ** (BODY.tone * trunk[i]);
+  const tone = (mean * (broad[i] / mean) ** TONE.keep * muscle * L[i]) / Math.max(0.02, near[i]) * (1 - TONE.cavity * (1 - cav)) * hole;
   const ao = clamp((1 - AO.wide * (1 - clamp(wide[i * 3], 0, 1)) * away[i]) * (1 - AO.fine * (1 - cav)), AO.floor, 1);
   dOut[i * 3] = dOut[i * 3 + 2] = Math.round(clamp(tone, 0, 1) * 255);
   dOut[i * 3 + 1] = Math.round(ao * 255);

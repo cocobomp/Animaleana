@@ -29,6 +29,7 @@ HOOVES = 'Object_6'
 EYE_R = 0.039
 MUZZLE_Z = 1.22  # (bout de la tête : bouche et naseaux)
 STEPS = [40, 40, 25, 25, 12, 12, 6, 6, 4, 4, 3, 3, 3]  # adoucissement du glissement, passe après passe
+CALM_PASSES = 12  # adoucissement du glissement sous les sangles
 
 
 def reference():
@@ -128,6 +129,13 @@ def slide(low, tree, edges, hold):
         print('écart moyen', np.linalg.norm((q - p)[ok > 0], axis=1).mean().round(5), 'sans appui', int((ok == 0).sum()))
 
 
+def distance_to_line(q, a, b):
+    """Distance de chaque sommet au segment a-b (z, y), vu de profil."""
+    zy = q[:, [2, 1]] - a
+    along = np.clip(zy @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+    return np.linalg.norm(zy - along[:, None] * (b - a), axis=1)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     p, faces = reference()
@@ -150,21 +158,35 @@ def main():
     free = smooth(1.4, 3.6, eye) * (1 - smooth(0.05, 0.5, tail))
     tree = guide(high)
     # (passage de sangle : comme avant, la sous-ventrière du jeu y est ajustée au plus près)
-    girth = smooth(-0.25, -0.05, q[:, 2]) * (1 - smooth(0.3, 0.42, q[:, 2])) * (1 - smooth(1.05, 1.25, q[:, 1])) * smooth(0.66, 0.76, q[:, 1])
+    girth = smooth(-0.4, -0.2, q[:, 2]) * (1 - smooth(0.3, 0.42, q[:, 2])) * (1 - smooth(1.05, 1.25, q[:, 1])) * smooth(0.66, 0.76, q[:, 1])
     # (crête et dessus de la tête : crinière, toupet et son ombre y sont posés au millimètre)
     crest = smooth(0.2, 0.5, q[:, 2]) * (1 - smooth(1.25, 1.4, q[:, 2])) * smooth(1.6, 1.8, q[:, 1]) * (1 - smooth(0.12, 0.25, q[:, 0])) * (1 - smooth(0.3, 0.8, ear))
+    # (passage de la têtière et de la sous-gorge : licol et filet y sont ajustés au plus près)
+    a, b = np.array(R.THROATLATCH[0]), np.array(R.THROATLATCH[1])
+    strap = 1 - smooth(0.05, 0.14, distance_to_line(q, a, b))
+    # (derrière les oreilles, sous la têtière : comme avant)
+    poll = strap * smooth(1.6, 1.72, q[:, 1]) * (1 - smooth(0.5, 0.9, ear))
+    # (ligne du dessus, du garrot à la queue : comme avant, la selle et la taille de chaque race y sont réglées)
+    top = (1 - smooth(0.55, 0.7, q[:, 2])) * smooth(1.36, 1.5, q[:, 1])
     # (lèvres jointives : leurs deux bords ne glissent guère, sinon la bouche bâille)
     a, b = np.array(R.LIPS[0]), np.array(R.LIPS[1])
-    zy = q[:, [2, 1]] - a
-    along = np.clip(zy @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-    lips = 1 - smooth(0.006, 0.045, np.linalg.norm(zy - along[:, None] * (b - a), axis=1))
+    lips = 1 - smooth(0.006, 0.045, distance_to_line(q, a, b))
     # (naseau : la fente du maillage est menée au centre de celui de la référence, puis tenue)
     slit = np.exp(-(np.linalg.norm(q - np.array(R.SLIT), axis=1) / 0.03) ** 2)
     shift = (np.array(R.NOSTRIL_TO) - np.array(R.SLIT)) * slit[:, None]
     shift[:, 0] *= np.sign(raw[first][:, 0])
     set_coords(skin.data, raw[first] + shift)
-    free *= 1 - np.max([girth, crest, 0.85 * lips, 0.85 * slit], axis=0)
-    slide(skin, tree, edges_of(skin.data), free)
+    free *= 1 - np.max([girth, crest, poll, 0.85 * lips, 0.85 * slit], axis=0)
+    start, edges = coords(skin.data), edges_of(skin.data)
+    slide(skin, tree, edges, free)
+    # (sous les sangles de la tête et au coin des lèvres : glissement adouci, sans pli où une lanière entrerait)
+    corner = 1 - smooth(0.02, 0.07, np.linalg.norm(q[:, [2, 1]] - np.array(R.LIPS[0]), axis=1))
+    move = coords(skin.data) - start
+    calm = np.maximum(strap, corner)[:, None]
+    for _ in range(CALM_PASSES):
+        move += (relax(move, edges, 1) - move) * calm
+    move[:, :2] *= 1 - top[:, None]
+    set_coords(skin.data, start + move)
 
     pos, nor = coords(skin.data)[weld], normals(skin.data)[weld]
     keep = smooth(1.3, 3.2, eye)[weld]

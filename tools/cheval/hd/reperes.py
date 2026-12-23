@@ -9,6 +9,7 @@ EYE_TO = (0.0911, 1.6955, 1.2849)
 NOSTRIL_TO = (0.06, 1.324, 1.478)
 SLIT = (0.045, 1.308, 1.479)  # fente du naseau du maillage du jeu
 LIPS = ((1.346, 1.357), (1.41, 1.235))  # commissure, devant des lèvres (z, y)
+THROATLATCH = ((1.12, 1.9), (1.06, 1.46))  # nuque, dessous de la gorge (z, y)
 
 PAIRS = [
     # membre avant : sabot, boulet, canon, genou, avant-bras (devant, derrière, dehors, dedans)

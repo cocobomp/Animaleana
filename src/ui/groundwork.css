@@ -93,7 +93,7 @@
 
 /* Pendant le travail, l'écran est au cheval : ni quête, ni pastilles, ni boutons de vue ; en haut, le menu suffit (comme
    en selle). */
-body.gw-on :is(#quest-tracker, #status-bar, #touch-pad, #cam-btn, #action, .lead-btn, .hud-btn:not(.more)) { display: none !important; }
+body.gw-on :is(#quest-tracker, #status-bar, #touch-pad, #cam-btn, #action, .lead-btn, .ks-act, .hud-btn:not(.more)) { display: none !important; }
 body.gw-on .gw-start { display: none; }
 :is(body.modal-open, body.panel-open, body.mgmt, body.actv-running) :is(.gw, .gw-start) { display: none; }
 @media (max-width: 1000px) { .gw-top { top: calc(var(--hud-bottom, 150px) + 8px); } }

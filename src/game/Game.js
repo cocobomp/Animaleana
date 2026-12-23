@@ -2639,6 +2639,7 @@ export class Game {
     // pas le menu : on en sort, juste dessous.
     if (MENU_KEYS.has(code) && runMenuKey(this.ui, code)) return;
     if (code === 'Escape' && this.tripFlow.view && this.tripFlow.view !== 'ramp') this.tripFlow.setView(null); // sortir du véhicule
+    if (this.groundwork.onKey(code)) return; // 🐴 travail à pied : 0 à 3, X, V… (src/ui/controls.js)
     if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter') {
       const before = this.ui.panel;
       this.interact();
@@ -2646,7 +2647,6 @@ export class Game {
       // l'active) au lieu de rester derrière, dans la barre du haut.
       if (this.ui.panel && this.ui.panel !== before) this.ui.focusPanel();
     }
-    if (this.groundwork.onKey(code)) return; // 🐴 travail à pied : 0 à 3, X, V… (src/ui/controls.js)
     if (code === 'KeyC') this.toggleCamera();
     if (code === 'KeyN') this.ui.tutorial?.cycleQuest(1); // ⇄ la quête suivante dans le suivi à l'écran
     // À cheval, en balade libre : 0 arrêt, 1 pas, 2 trot, 3 galop.

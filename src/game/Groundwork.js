@@ -12,6 +12,7 @@ const NEAR = 6; // (m) en liberté : assez près pour commencer
 const BUTTON_EVERY = 0.25; // (s)
 const STICK_FROM = 0.05; // (joystick : tu marches)
 /** Au clavier : comme en selle (0 arrêt, 1 pas, 2 trot, 3 galop), et une lettre par ordre. */
+const ACTION_KEYS = new Set(['KeyE', 'Enter', 'NumpadEnter']); // (le gros bouton d'action est caché : elles se taisent aussi)
 const GAIT_KEYS = { Digit0: 0, Numpad0: 0, Digit1: 1, Digit2: 2, Digit3: 3 };
 const ORDERS = Object.fromEntries(Object.entries(ORDER_KEYS).map(([cmd, code]) => [code, cmd]));
 
@@ -90,6 +91,7 @@ export class Groundwork {
   onKey(code) {
     const S = this.session;
     if (!S) return false;
+    if (ACTION_KEYS.has(code)) return true;
     if (ORDERS[code]) {
       this.order(ORDERS[code]);
       return true;

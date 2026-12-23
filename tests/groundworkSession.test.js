@@ -221,6 +221,19 @@ describe('n\'importe quel ordre, n\'importe où', () => {
   });
 });
 
+describe('au clavier', () => {
+  it('un chiffre par allure, une lettre par ordre ; le bouton d\'action se tait pendant le travail', async () => {
+    const { Groundwork } = await import('../src/game/Groundwork.js');
+    const said = [];
+    const G = { session: { isTurning: true, orders: { gait: 'walk' } }, order: (cmd) => said.push(cmd) };
+    const press = (code, on = G) => Groundwork.prototype.onKey.call(on, code);
+    expect(['KeyE', 'Enter', 'Digit2', 'KeyV', 'Digit1'].map((c) => press(c))).toEqual([true, true, true, true, true]);
+    expect(said).toEqual(['faster', 'come']);
+    expect(press('KeyJ')).toBe(false);
+    expect(press('KeyE', { session: null })).toBe(false);
+  });
+});
+
 describe('le matériel', () => {
   it('stick, longue longe, plots et barres : posés, tenus, puis tout est rendu', () => {
     const freed = new Set();

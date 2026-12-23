@@ -41,7 +41,8 @@ GT=<dossier avec node_modules de @gltf-transform/core, extensions, functions, me
      CDmir) ; tous les pieds posés reculent à la même vitesse, la **vitesse naturelle** du clip, rangée dans le GLB
      (`extras.rabbit.naturalSpeeds`) : 0,29 / 0,82 / 1,58 m/s ;
      glissement des appuis mesuré sur le maillage déformé (`extras.rabbit.slipCm`) : au plus 1 cm ;
-   - **positions et gestes** : `idle` (accroupi), `sit`, `stand` (debout sur les postérieurs, guetteur), `lie`
+   - **positions et gestes** : `idle` (accroupi ; dans le jeu, corps et pattes de `sleep`, tête et oreilles de `idle`,
+     voir `rabbitRest.js`), `sit`, `stand` (debout sur les postérieurs, guetteur), `lie`
      (couché étalé), `sleep` (en boule), `groom` (toilette : pattes sur le museau puis l'oreille), `sniff`, `eat`,
      `binky` (saut de joie), `hide` (tapi, oreilles plaquées), `held` (porté dans les bras), `jump` (gabarit de
      CDmir), transitions `sit_down`, `stand_up`, `rear_up`, `rear_down`, `lie_down`, `get_up` ;

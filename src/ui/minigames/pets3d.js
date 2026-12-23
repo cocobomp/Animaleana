@@ -117,7 +117,7 @@ function pour3d(ctx, water) {
   const frameWait = (now = false) => {
     const b = bowlW();
     const top = srcAt.clone().add(v3(0, lift, 0));
-    sc.frame([L.muzzle, L.poll, ...L.ears, ...headRoom(sc), L.chest, L.croup, L.paws[0], L.paws[1], b.clone().add(v3(-D.r, -D.depth, -D.r)), b.clone().add(v3(D.r * 1.2, -D.depth, D.r * 1.2)), top, top.clone().addScaledVector(camRight, SRC.w * size)], { dir: VIEW.toArray(), pad: 1.06, now });
+    sc.frame([L.muzzle, L.poll, ...L.ears, ...headRoom(sc), L.chest, L.croup, L.paws[0], L.paws[1], b.clone().add(v3(-D.r, -D.depth, -D.r)), b.clone().add(v3(D.r * 1.2, -D.depth, D.r * 1.2)), top, top.clone().addScaledVector(camRight, SRC.w * size)], { dir: VIEW.toArray(), pad: sp === 'rabbit' ? 1.2 : 1.06, now });
   };
   frameWait(true);
   let spawnAcc = 0;

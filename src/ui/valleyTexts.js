@@ -3,6 +3,7 @@
 export const VALLEY_FR = {
   va_title: 'La vallée',
   va_card: 'Pars à cheval autour de la ferme : une histoire, trois courses, un vallon fermé.',
+  va_cardFoot: 'Pars autour de la ferme : une histoire et un vallon fermé.',
   va_intro: 'Les lanternes du vallon',
   va_chapter: 'Chapitre {n} sur {total}',
   va_c1: 'La lumière du lavoir',
@@ -69,6 +70,7 @@ export const VALLEY_FR = {
 export const VALLEY_EN = {
   va_title: 'The valley',
   va_card: 'Ride out around the farm: a story, three races, a locked hollow.',
+  va_cardFoot: 'Head out around the farm: a story and a locked hollow.',
   va_intro: 'The lanterns of the hollow',
   va_chapter: 'Chapter {n} of {total}',
   va_c1: 'The light at the wash-house',

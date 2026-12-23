@@ -5,7 +5,7 @@
 
 import { h, bar } from './dom.js';
 import { t, ta, L, fmtHour } from '../i18n.js';
-import { SPECIES } from '../sim/species.js';
+import { SPECIES, hasHorses } from '../sim/species.js';
 import { PLACES, checkTravel } from '../sim/places.js';
 import { isSandbox, spend, addStat } from '../sim/profile.js';
 import {
@@ -51,7 +51,9 @@ export function awayCalendar(ui) {
     out.push(h('h4', {}, `📌 ${t('comp_myEntries')}`));
     out.push(h('div', { class: 'cards' }, mine.map((e) => entryCard(ui, e))));
   }
-  const list = calendar(g.day, 21).filter((c) => !(c.day === g.day && g.hour >= c.close));
+  // (ferme sans chevaux : pas de concours montés au calendrier)
+  const horses = hasHorses(p);
+  const list = calendar(g.day, 21).filter((c) => !(c.day === g.day && g.hour >= c.close) && (horses || !DISCIPLINES[c.discipline]?.horse));
   out.push(h('div', { class: 'cards' }, list.slice(0, 14).map((c) => {
     const entered = competitionData(p).entries.some((e) => e.id === c.id);
     const block = entered ? 'already' : canRegister(p, c, ['?'], { day: g.day, hour: g.hour });

@@ -1,9 +1,9 @@
 // ❄️ Le sol de la saison : la neige qui tombe tient sur l'herbe, fond quand il fait doux ; les matins de gel en hiver,
-// l'herbe est givrée. Écrit gfx.snow (0 à 1), lu par le sol et les touffes d'herbe (src/game/World.js,
+// l'herbe est givrée ; en plein hiver, une fine couche de vieille neige reste là. Écrit gfx.snow (0 à 1), lu par le sol et les touffes d'herbe (src/game/World.js,
 // src/game/models/nature.js). Logique : src/sim/snowCover.js. Appelé par Game.frame avec la simulation des besoins.
 
 import { gfx } from './gfx.js';
-import { snowStep, frostOf, groundWhite } from '../sim/snowCover.js';
+import { snowStep, frostOf, groundWhite, settledSnow } from '../sim/snowCover.js';
 
 /** Lissage de l'affichage (par seconde réelle) : le sol blanchit et reverdit en douceur. */
 const SHOW_RATE = 0.5;
@@ -13,6 +13,7 @@ export function updateSeasonGround(game, hours) {
   // (lieux déjà enneigés l'hiver : leur sol est blanc d'origine, rien à ajouter)
   if (game.world?.snowy) {
     game.snowCover = 0;
+    game.settledSnow = 0;
     gfx.snow.value = 0;
     gfx.snowTop.value = 1;
     return;
@@ -20,11 +21,14 @@ export function updateSeasonGround(game, hours) {
   const temperature = game.temperature;
   game.snowCover = snowStep(game.snowCover ?? 0, { weather: game.weather, temperature, hours });
   game.frost = frostOf({ season: game.season, temperature, hour: game.hour, sun: game.sun });
+  // (à l'arrivée, le sol a tout de suite son blanc : il ne blanchit pas sous les yeux)
+  if (game.settledSnow === undefined) gfx.snow.value = groundWhite(game.snowCover, game.frost, settledSnow(game));
+  game.settledSnow = settledSnow(game);
 }
 
 /** Rapproche l'affichage de la neige de sa valeur (dt : secondes réelles). */
 export function showSeasonGround(game, dt) {
-  const want = game.interiors?.inside ? gfx.snow.value : groundWhite(game.snowCover ?? 0, game.frost ?? 0);
+  const want = game.interiors?.inside ? gfx.snow.value : groundWhite(game.snowCover ?? 0, game.frost ?? 0, game.settledSnow ?? 0);
   gfx.snow.value += (want - gfx.snow.value) * Math.min(1, dt * SHOW_RATE);
   gfx.snowTop.value = snowTopOf(game.world?.snowy, gfx.snow.value);
 }

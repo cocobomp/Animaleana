@@ -16,6 +16,9 @@ const fmtHour = (h) => Math.floor(h);
  */
 const coreOn = (c, kind) => c.shown?.[kind]
   ?? (kind === 'hutch' ? c.count.rabbit > 0 || isOffered('rabbit') : c.count.livestock > 0 || LIVESTOCK_IDS.some(isOffered));
+/** Les actions du cheval (leçon de saut, Galops, saut d'obstacles) : cachées dans une ferme sans chevaux (ctx.shown.horse). */
+const horseOn = (c) => c.shown?.horse ?? (c.count.horse > 0 || isOffered('horse'));
+const horseOnly = (when) => (c) => (horseOn(c) ? when(c) : { reason: 'notHere' });
 /** Entrer dans l'animalerie, le refuge, la clinique ou la maison des animaux (src/game/interiorPlaces.js) : à la maison. */
 const ENTER_AT_HOME = { id: 'facEnter', icon: '🚪', when: (c) => (c.home ? null : { reason: 'notHere' }) };
 
@@ -25,7 +28,7 @@ const onlyIf = (kind, when) => (c) => (coreOn(c, kind) ? when(c) : { reason: 'no
 /**
  * Règles par bâtiment. when(ctx) renvoie null si c'est possible, sinon { reason, params }.
  * ctx : { hour, season, home, count: { horse, livestock, pets, sick, milkable, shearable },
- *         shown: { hutch, pen } } (shown : coreShown de src/sim/species.js, voir coreOn)
+ *         shown: { hutch, pen, horse } } (shown : coreShown et hasHorses de src/sim/species.js, voir coreOn et horseOn)
  */
 const RULES = {
   stable: [
@@ -129,10 +132,11 @@ const RULES = {
     ENTER_AT_HOME,
   ],
   // Terrain de concours (activités) : on monte de jour, les spectacles se jouent aussi le soir.
+  // (sans chevaux : il reste l'agility, le lapin-hop, le spectacle, le concours de beauté et la balade à pied)
   showground: [
-    { id: 'actvLesson', icon: '🎓', when: (c) => need(c.count.horse) ?? dayOnly(c, 7, 21) },
-    { id: 'galops', icon: '🏅', when: () => null }, // 🎓 les Galops (src/ui/galops.js), à toute heure
-    { id: 'actvJumping', icon: '🏇', when: (c) => need(c.count.horse) ?? dayOnly(c, 7, 21) },
+    { id: 'actvLesson', icon: '🎓', when: horseOnly((c) => need(c.count.horse) ?? dayOnly(c, 7, 21)) },
+    { id: 'galops', icon: '🏅', when: horseOnly(() => null) }, // 🎓 les Galops (src/ui/galops.js), à toute heure
+    { id: 'actvJumping', icon: '🏇', when: horseOnly((c) => need(c.count.horse) ?? dayOnly(c, 7, 21)) },
     { id: 'actvAgility', icon: '🐕', when: (c) => dayOnly(c, 7, 21) },
     // (lapin-hop : caché tant que les lapins ne sont pas proposés, sauf s'il y a déjà un lapin ici)
     { id: 'actvHop', icon: '🐇', when: (c) => (!c.count.rabbit && !isOffered('rabbit') ? { reason: 'notHere' } : need(c.count.rabbit) ?? dayOnly(c, 7, 21)) },

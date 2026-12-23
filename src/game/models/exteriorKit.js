@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import { mat, add } from './interiorKit.js';
 import { windowMaterials } from './buildings.js';
 import { facadeMaterial } from './facade.js';
+import { windowGlass } from './windowGlass.js';
 
-/** Vitre : sombre et lisse, elle reflète le ciel (environnement) ; s'allume la nuit (World.updateSky). */
+/** Vitre : reflets du ciel et rideaux (windowGlass.js) ; s'allume la nuit (World.updateSky). */
 export function glassMaterial() {
-  const m = mat(0x26343f, 0.08, { metalness: 0.8, envMapIntensity: 1.0, emissive: 0xffc66b, emissiveIntensity: 0 });
+  const m = windowGlass();
   windowMaterials.push(m);
   return m;
 }

@@ -37,6 +37,7 @@ export const QUESTS_FOR_CAREER = 5; // quêtes finies avant qu'on propose un mé
  *   perks     : ce que change chaque rang (lu par src/sim/clients.js, ou par le module du métier)
  *   ownClients: le métier a ses propres clients (pas les visites de src/sim/clients.js)
  *   clients   : false = aucun visiteur (cavalier de concours : on travaille ses propres chevaux)
+ *   needs     : espèces nécessaires (métier caché tant qu'aucune ne compte pour la partie, voir careerShown)
  */
 export const CAREERS = {
   vet: {
@@ -83,6 +84,7 @@ export const CAREERS = {
   rider: {
     id: 'rider',
     emoji: '🏇',
+    needs: ['horse'],
     level: 3,
     building: 'showground',
     clients: false,
@@ -190,6 +192,7 @@ export const CAREERS = {
   trailGuide: {
     id: 'trailGuide',
     emoji: '🧭',
+    needs: ['horse'],
     level: 4,
     building: 'stable',
     ownClients: true,
@@ -285,6 +288,12 @@ export function canStart(profile, id, ctx = {}) {
   return { ok: true };
 }
 
+/**
+ * Le métier est-il montré dans cette partie ? Un métier du cheval (cavalier de concours, guide de randonnée) est
+ * caché dans une ferme sans chevaux ; un métier déjà commencé reste.
+ */
+export const careerShown = (profile, id) => anyAvailable(profile, CAREERS[id]?.needs) || isStarted(profile, id);
+
 /** Commence un métier (il devient le métier suivi). */
 export function startCareer(profile, id, day = 1, ctx = {}) {
   const check = canStart(profile, id, { level: ctx.level ?? 99 });
@@ -376,7 +385,7 @@ const questsDone = (profile, objectives) => (objectives ? objectives.filter((o) 
  */
 export function shouldPropose(profile, id, ctx) {
   const def = CAREERS[id];
-  if (!def || isStarted(profile, id)) return false;
+  if (!def || isStarted(profile, id) || !careerShown(profile, id)) return false;
   if ((ctx.level ?? 1) < def.level && !hasCareerDiploma(profile, id)) return false;
   const st = careerState(profile);
   if (st.proposed[id] !== undefined && ctx.day - st.proposed[id] < 1) return false;

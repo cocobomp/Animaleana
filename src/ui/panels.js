@@ -4,7 +4,7 @@ import { checkForUpdate } from './updates.js';
 import { dogTrainerSection, trainingBadge } from './dogTrainer.js'; // éducateur canin : séances dans la fiche, badge
 import { isTrainingClient } from '../sim/dogTrainer.js';
 import { h, bar, hexColor, isDesk, isPhone } from './dom.js';
-import { t, ta, L, getLang, setLang, fmtHour } from '../i18n.js';
+import { t, ta, L, getLang, setLang, fmtHour, hourParams } from '../i18n.js';
 import { SPECIES, getBreed, allOffered, anyAvailable, LIVESTOCK_IDS } from '../sim/species.js';
 import { NEEDS, CARE, happiness, mood, lifeStage, ageYears, canRide, weightClass, bondStage, BOND_PERKS, isHurt } from '../sim/animal.js';
 import { isMiniPony } from './leadActions.js'; // 🐴 poneys miniatures
@@ -471,6 +471,26 @@ export function openAnimals(ui) {
 /** Petit mot pour les enfants tant que toutes les espèces ne sont pas proposées (OFFERED_SPECIES). */
 const moreSoonNote = () => (allOffered() ? null : h('p', { class: 'note more-soon' }, t('moreSoon')));
 
+/**
+ * La fiche d'adoption : l'animal, et le nom qu'on lui donne. Du bureau du refuge (la liste) ou de son box (on le
+ * touche : src/game/ShelterPets.js). Renvoie l'animal adopté, ou null.
+ */
+export async function adoptWithName(ui, a) {
+  const g = ui.game;
+  // (le refuge a ses heures : la nuit, on regarde les pensionnaires, on n'adopte pas)
+  const rule = g.buildingActions('refuge').find((x) => x.id === 'adopt');
+  const why = rule && !rule.enabled ? t(`why_${rule.reason}`, hourParams(rule.params)) : canAfford(g.profile, adoptionPrice(a)) ? null : t('r_money');
+  if (why) {
+    ui.toast(why, 4000);
+    return null;
+  }
+  const name = await ui.prompt(t('chooseName'), suggestedName(g.profile, a.name), animalCard(a, animalThumbSpec(a) ? animalPic(g, a, 96, 72) : null));
+  if (name === null) return null;
+  const adopted = g.adopt(a, name);
+  ui.renderPanel();
+  return adopted;
+}
+
 export function openAdoption(ui) {
   const g = ui.game;
   const home = g.isHome;
@@ -490,12 +510,7 @@ export function openAdoption(ui) {
         h('button', {
           class: 'primary',
           disabled: !afford,
-          onClick: async () => {
-            const name = await ui.prompt(t('chooseName'), suggestedName(g.profile, a.name), animalCard(a, animalThumbSpec(a) ? animalPic(g, a, 96, 72) : null));
-            if (name === null) return;
-            g.adopt(a, name);
-            ui.renderPanel();
-          },
+          onClick: () => adoptWithName(ui, a),
         }, isPhone() ? t('adopt') : `${t('adopt')} · ${t('free')}`)); // (téléphone : le texte du haut dit déjà « gratuitement »)
     }))];
   };

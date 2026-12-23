@@ -11,7 +11,11 @@ import * as THREE from 'three';
 
 import { buildAvatar, poseAvatar } from './avatarModel.js';
 import { furnish } from './furnitureKit.js';
-import { aquarium, birdCage, catTree, counter, cubbyGoods, cushion, displayPen, kibbleRow } from './interiorProps.js';
+import { aquarium, birdCage, catTree, counter, cubbyGoods, displayPen, kibbleRow } from './interiorProps.js';
+import { PaintedSet } from './paintedSet.js';
+import {
+  BED_TOP, CUSHIONS, catShelves, feeder, foodSacks, kennelHouse, leashRack, litterTray, looseToys, petBeds, roundRug, toyCrate,
+} from './petFurniture.js';
 import { bakeShell, roomShell } from './roomShell.js';
 import { bakeMeshes } from './tackModels.js';
 
@@ -23,7 +27,7 @@ export const PETHOUSE_HALL = { x0: -3.8, x1: 3.8, z0: -2.3, z1: 2.3 };
 /** Enclos des petits à vendre : centre, taille, et la place de chacun (src/game/ShelterPets.js, ShopPets). */
 export const SHOP_PEN = {
   at: [-1.0, 0.14, 0.45], w: 2.4, d: 1.6, stand: 1.75,
-  places: [[-1.62, 0.5, 0.2], [-0.4, 0.5, 0.15], [-1.2, 0.41, 0.82], [-0.3, 0.41, 0.85]],
+  places: [[-1.62, 0.46, 0.2], [-0.4, 0.46, 0.15], [-1.2, 0.41, 0.82], [-0.3, 0.41, 0.85]],
 };
 const SHELF_Z = -3.1;
 const BASKET_Z = -1.75;
@@ -61,10 +65,9 @@ export function petshopModel(label) {
   for (const x of [-3.6, -2.45, -1.3]) {
     for (const [y, k] of [[0.18, 1], [0.66, 2], [1.14, 3], [1.62, 4]]) kibbleRow(still, { a: x - 0.5, b: x + 0.5, y, z: SHELF_Z + 0.05, seed: k + Math.round(x * 3) });
   }
-  // L'enclos des petits à vendre, au milieu : paille, deux coussins, une barrière basse.
+  // L'enclos des petits à vendre, au milieu : paille, deux paniers, une barrière basse.
   displayPen(still, SHOP_PEN);
-  cushion(still, { at: [-1.62, 0.45, 0.2], r: 0.36, color: 0xc2405a });
-  cushion(still, { at: [-0.4, 0.45, 0.15], r: 0.36, color: 0x4f7fa8 });
+  petBeds(s.detail, [{ at: [-1.62, 0.39, 0.16], scale: 0.82, color: CUSHIONS.clay }, { at: [-0.4, 0.39, 0.11], scale: 0.82, color: CUSHIONS.slate }]);
   for (const z of [-0.9, 0.4]) cubbyGoods(still, { x: -4.1, z, seed: Math.round(z * 10) });
   const desk = counter(s.detail, { at: [3.45, 0.14, 1.2], len: 2.4 });
   bakeMeshes(desk);
@@ -105,36 +108,53 @@ export function petHouseModel(label) {
   const s = roomShell({
     ...PETHOUSE_ROOM, wall: 0xf3d9a4, roof: 0xb4553a, roofKind: 'tiles', roofH: 1.5, shutters: 0x3d7a8c, door: 0x3d7a8c,
     sign: [label, '#3d7a8c', '🐾'], paint: 0xf3dfb8, lambrisTint: 0x8fb4be, doorW: 1.4,
-    inside: { curtains: 0xc8694e, windowY: 1.85, sconces: { back: [[-2.55, 0], [0, 0], [2.4, 0]] }, pictures: { back: [{ x: -1.3, y: 1.8, size: 0.5, kind: 'paw' }, { x: 1.2, y: 1.8, size: 0.5, kind: 'heart' }], left: [{ z: -1.5, y: 1.8, size: 0.42, kind: 'dog' }] } },
+    inside: { curtains: 0xb98f78, windowY: 1.85, sconces: { back: [[-3.45, 0], [-0.55, 0], [3.4, 0]] }, pictures: { back: [{ x: -1.3, y: 1.8, size: 0.5, kind: 'paw' }, { x: 0.1, y: 1.8, size: 0.42, kind: 'heart' }], left: [{ z: -1.5, y: 1.8, size: 0.42, kind: 'dog' }] } },
     windows: [[-2.4, d / 2, true], [2.4, d / 2, true], [w / 2, 0, false], [-w / 2, 0, false]],
-    floors: [{ name: 'parquet', x0: -3.88, x1: 3.88, z0: -2.38, z1: 2.38, tile: 1.6 }],
+    floors: [{ name: 'parquet', x0: -3.88, x1: 3.88, z0: -2.38, z1: 2.38, tile: 1.6, tint: 0xf2d9b6 }],
   });
   const still = new THREE.Group();
   s.detail.add(still);
   const beds = [];
-  const colors = [0x8fb3cf, 0xc2405a, 0x7aa860, 0xe0b040, 0x9a7ac8];
-  const baskets = [-3.1, -1.95, -0.8, 0.35, 1.5].map((x, k) => {
-    cushion(still, { at: [x + 0.18, 0.24, BASKET_Z - 0.02], r: 0.34, color: colors[k] });
-    beds.push({ lx: x + 0.18, lz: BASKET_Z - 0.02, y: 0.3 });
-    return { key: 'basket', at: [x, 0.14, BASKET_Z], scale: [3, 1.4, 3], rot: k % 2 ? 0.2 : -0.15 };
+  const colors = [CUSHIONS.slate, CUSHIONS.clay, CUSHIONS.linen, CUSHIONS.sage];
+  const nests = [-3.1, -1.9, -0.7, 0.5].map((x, k) => {
+    const scale = [0.95, 1.08, 1.08, 0.95][k];
+    beds.push({ lx: x, lz: BASKET_Z, y: BED_TOP * scale });
+    return { at: [x, 0.14, BASKET_Z], rot: k % 2 ? 0.16 : -0.12, scale, color: colors[k] };
   });
+  petBeds(s.detail, nests);
+  const things = new PaintedSet();
+  roundRug(things, [0, 0.14, 0.35], 1.25);
+  toyCrate(things, [-3.35, 0.14, -0.55], Math.PI / 2 + 0.1);
+  looseToys(things, [0.45, 0.16, 0.55]);
+  kennelHouse(things, [1.85, 0.14, -1.72], -0.12);
+  litterTray(things, [3.35, 0.14, -0.35], Math.PI / 2);
+  feeder(things, [-3.3, 0.14, 1.65], Math.PI / 2);
+  foodSacks(things, [2.55, 0.14, 1.85], 2.9);
+  s.detail.add(things.build());
+  s.inside.mounts = {
+    back: () => {
+      const wall = new PaintedSet();
+      leashRack(wall, -2.55, 1.6);
+      catShelves(wall, 1.0, 1.72);
+      return wall.build();
+    },
+  };
   const furniture = furnish(new THREE.Group(), [
-    ...baskets,
     { key: 'shelves_painted', at: [3.55, 0.14, 0.9], rot: -Math.PI / 2 },
     { key: 'pillows', at: [-3.3, 0.14, 0.6], rot: Math.PI / 2, scale: 1.1 },
-    { key: 'bowl', at: [1.2, 0.14, 1.9], scale: 1.8 },
-    { key: 'bowl', at: [1.6, 0.14, 1.95], scale: 1.8 },
-    { key: 'bowl', at: [2.0, 0.14, 1.9], scale: 1.8 },
+    { key: 'plant', at: [3.45, 0.14, 1.95], scale: 2.6 },
     { key: 'broom', at: [-3.7, 0.14, 2.05], tilt: -0.12, rot: 0.3 },
-    { key: 'bucket', at: [2.55, 0.14, 1.95], scale: 0.8 },
   ]);
   s.detail.add(furniture);
-  beds.push({ lx: -3.3, lz: 0.6, y: 0.45 }, { lx: 0.4, lz: 0.2, y: 0.14 }, { lx: -1.2, lz: 0.4, y: 0.14 });
+  beds.push({ lx: -3.3, lz: 0.6, y: 0.31 }, { lx: 0.4, lz: 0.1, y: 0.02 }, { lx: -0.6, lz: 0.5, y: 0.02 }, { lx: 1.85, lz: -1.0, y: 0.01 });
   catTree(still, { at: [3.2, 0.14, -1.6], rotY: -0.5 });
-  beds.push({ lx: 3.0, lz: -1.5, y: 0.93 });
+  beds.push({ lx: 3.0, lz: -1.5, y: 0.79 });
   bakeMeshes(still);
   s.rects.push(
-    { lx: -1.4, lz: -1.75, hx: 2.4, hz: 0.42 },
+    { lx: -1.3, lz: BASKET_Z, hx: 2.3, hz: 0.42 },
+    { lx: 1.85, lz: -1.72, hx: 0.45, hz: 0.45 },
+    { lx: -3.35, lz: -0.55, hx: 0.2, hz: 0.3 },
+    { lx: 2.6, lz: 1.95, hx: 0.42, hz: 0.25 },
     { lx: 3.2, lz: -1.6, hx: 0.42, hz: 0.4 },
     { lx: 3.55, lz: 0.9, hx: 0.22, hz: 0.3 },
   );
@@ -143,6 +163,6 @@ export function petHouseModel(label) {
     ...s,
     beds,
     stands: { hall: [0, 0.2] },
-    spots: { baskets: { obj: furniture, lx: -1.4, lz: -0.8 } },
+    spots: { baskets: { obj: furniture, lx: -1.3, lz: -0.8 } },
   };
 }

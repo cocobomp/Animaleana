@@ -11,6 +11,7 @@
 // (vers -z), le grillage de côté vers +x.
 
 import * as THREE from 'three';
+import { fuseStill } from './fuseStill.js';
 import { canvasTex, rng, strawFloorTexture, hayTexture, woodTexture, noiseTexture } from './textures.js';
 import { wireMeshTexture, gardenTexture } from './petTextures.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
@@ -376,6 +377,8 @@ export function hutchSet(stage, opts = {}) {
   // plaque, le râtelier, les montants y sont déjà, placeExtras les voit et les évite)
   // (en voyage, pas de clapier : rien à y accrocher)
   const hangAreas = travel ? [] : [{ axis: 'z', at: R.back, u0: hx - hW / 2 + 0.06, u1: hx + hW / 2 - 0.06, y0: 0.03, y1: hH - 0.06, face: 0, wall: hutch }];
+  // (clapier et grillages : un appel de dessin par matière)
+  for (const part of [hutch, backWire, fence]) fuseStill(part, keep, [plate]);
   return {
     group: g,
     props,
@@ -390,6 +393,9 @@ export function hutchSet(stage, opts = {}) {
     blocks,
     area: { x0: R.left + 0.3, x1: R.side - 0.25, z0: R.back + 0.2, z1: 1.4, y: 0.02 },
     anchors: { eat },
+    // (la nuit : le réverbère à l'écart, sa lumière devant lui ; derrière, elle n'éclairait que les planches)
+    lampSpot: v3(L.tail.x - 0.6 - len, 0, R.back + 0.25),
+    lampLight: v3(L.body.x - 0.5, H + 1.0, 1.3),
     layout,
     restore(st) {
       if (st.headless) return;

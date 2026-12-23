@@ -10,6 +10,7 @@
 // les dessinés en attendant.
 
 import * as THREE from 'three';
+import { PIECES_LAYER } from './fuseStill.js';
 import { strawBale, pitchfork, bag, lumpy } from './barnProps.js';
 import { canvasTex } from './textures.js';
 import { EXTRAS, seeded, hashSeed } from './setting.js';
@@ -1307,6 +1308,7 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
    * choses du pays posées près de lui — away.js) ? Au-dessus, il est libre. */
   const blocked = (p, rad) => (decor.blocks ?? []).some((b) => p.y < b.max.y && p.x > b.min.x - rad && p.x < b.max.x + rad && p.z > b.min.z - rad && p.z < b.max.z + rad);
   const rc = new THREE.Raycaster();
+  rc.layers.enable(PIECES_LAYER);
 
   // ---------------------------------------------------------------- ce qui gêne : l'animal, ce qu'on lui tend
 
@@ -1563,7 +1565,7 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
       for (const c of decor.group.children) {
         if (c === g) continue;
         c.traverse((o) => {
-          if (o.isMesh && !o.isInstancedMesh && !o.userData?.grass && !o.userData?.sky && o.geometry && !o.material?.transparent) solids.push(o);
+          if (o.isMesh && !o.isInstancedMesh && !o.userData?.grass && !o.userData?.sky && !o.userData?.fused && o.geometry && !o.material?.transparent) solids.push(o);
         });
       }
     }

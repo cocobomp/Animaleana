@@ -14,8 +14,11 @@ import { growthScale, stageLook } from '../sim/animal.js';
 import { KENNEL_BOXES, shelterResidents, shopResidents } from '../sim/shelter.js';
 import { SPECIES } from '../sim/species.js';
 import { reducedMotion } from '../ui/dom.js';
+import { bakeCoat } from './coatBake.js';
 import { gfx } from './gfx.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
+import { KENNEL_BED } from './models/careInteriors.js';
+import { BED_TOP } from './models/petFurniture.js';
 import { SHOP_PEN } from './models/shopInteriors.js';
 import { signTexture } from './textures.js';
 
@@ -23,14 +26,15 @@ const REFUGE = 'refuge';
 // Repère du refuge (src/game/models/careInteriors.js) : le chenil va de x = -4,38 à 4,38, ses box de z = -3,38 à -2.
 const KENNEL = { x0: -4.38, x1: 4.38, floor: 0.14, aisle: -1.45 };
 // Où se tient l'animal dans son box, à partir du milieu du box : dans le panier (place 0), près de la gamelle (place 1).
-const SLOT_AT = [{ dx: -0.42, y: 0.12, z: -2.72 }, { dx: 0.5, y: 0, z: -2.9 }];
+const SLOT_AT = [{ dx: KENNEL_BED.dx, y: BED_TOP * KENNEL_BED.scale, z: KENNEL_BED.z }, { dx: 0.5, y: 0, z: -2.9 }];
 // Le panneau des grands : sur la cloison du chenil, côté accueil, sous la coupe des murs.
-const SIGN = { x: -2.9, y: 0.95, z: -0.48, w: 1.7, h: 0.42, bg: '#2f5a46' };
+const SIGN = { x: -3.68, y: 0.98, z: -0.48, w: 1.36, h: 0.34, bg: '#2f5a46' };
 const SIGN_STAND = { lx: -2.9, lz: 0.5 };
 // Il change de position de temps en temps (secondes), jamais tous ensemble.
 const RESTLESS = { every: 14, spread: 9 };
 // Les autres postures qu'un animal prend dans son box, selon celle du départ.
 const OTHER_POSE = { lie: 'sit', sit: 'lie', stand: 'sit', curl: 'sit', crouch: 'sit', sleep: 'crouch' };
+const AT_DOOR = 3; // m
 const LOOK_REACH = 3.2; // m : il regarde le joueur qui s'approche
 const PLAYER_HEAD = 1.3; // m : la hauteur du visage qu'il regarde
 
@@ -47,6 +51,8 @@ export class ShelterPets {
     this.time = 0;
     this.head = new THREE.Vector3();
     this.tmp = new THREE.Vector3();
+    // (carte graphique reprise au jeu puis rendue : les robes cuites sont perdues, on les refait)
+    game.renderer?.domElement?.addEventListener?.('webglcontextrestored', () => this.clear());
   }
 
   /** Avant de reconstruire le lieu, ou en quittant la partie : plus rien dans les box. */
@@ -86,16 +92,23 @@ export class ShelterPets {
     const b = this.building;
     const isIn = !!b && inside === this.place;
     if (this.group) this.group.visible = isIn;
-    if (!isIn) return;
+    if (!b || (!isIn && !this.isAtDoor(b))) return; // (devant la porte, on les prépare : ils sont là quand on entre)
     if (!this.group) {
       this.group = new THREE.Group();
       b.model.detail.add(this.group);
     }
+    this.group.visible = isIn;
     this.sync(b);
-    if (reducedMotion()) return;
+    if (!isIn || reducedMotion()) return;
     this.time += dt;
     const head = this.head.copy(this.game.player.position).setY(this.game.player.position.y + PLAYER_HEAD);
     for (const pet of this.pets.values()) this.animate(pet, dt, head);
+  }
+
+  /** Le joueur est-il tout près de la porte du bâtiment ? */
+  isAtDoor(b) {
+    const p = this.game.player.position;
+    return Math.hypot(p.x - b.x - (b.s * b.d) / 2, p.z - b.z - (b.c * b.d) / 2) < AT_DOOR;
   }
 
   /** Les box suivent la liste du jour : un animal adopté s'en va, un nouveau jour amène les suivants (un par image). */
@@ -144,7 +157,8 @@ export class ShelterPets {
     this.group.add(holder);
     const p = this.game.interiors.toWorld(b, ...stand);
     const spot = this.game.interiors.addSpot({ ...what, building: this.place, x: p.x, z: p.z, radius: 0.9 }, holder);
-    this.pets.set(animal.adoptKey, { animal, model, holder, spot, pose, seed: (at[0] + at[2]) * 1.7, state: {} });
+    const unbake = bakeCoat(this.game, model, holder);
+    this.pets.set(animal.adoptKey, { animal, model, holder, spot, unbake, pose, seed: (at[0] + at[2]) * 1.7, state: {} });
   }
 
   remove(key) {
@@ -152,6 +166,7 @@ export class ShelterPets {
     if (!pet) return;
     this.game.interiors.removeSpot(pet.spot);
     pet.holder.removeFromParent();
+    pet.unbake();
     pet.model.dispose?.();
     disposeModel(pet.model.root);
     this.pets.delete(key);

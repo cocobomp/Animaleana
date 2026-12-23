@@ -149,12 +149,6 @@ export function catTree(parent, { at, rotY = 0 }) {
   return g;
 }
 
-/** Coussin rond (panier garni) pour un chien ou un chat. */
-export function cushion(parent, { at, r = 0.32, color = 0x8fb3cf }) {
-  const m = add(parent, new THREE.CylinderGeometry(r, r * 0.95, 0.09, 18), mat(color, 1), at, null, false);
-  return m;
-}
-
 /** Enclos bas où l'on voit de petits animaux : socle de bois, paille, poteaux et lisses. at : le milieu, au sol. */
 export function displayPen(parent, { at, w, d }) {
   const [x, y, z] = at;
@@ -182,7 +176,7 @@ export function examTable(parent, { at, rotY = 0 }) {
   parent.add(g);
   const steel = STEEL();
   add(g, new THREE.BoxGeometry(1.3, 0.05, 0.65), steel, [0, 0.85, 0]);
-  add(g, new THREE.BoxGeometry(1.2, 0.012, 0.55), mat(0x3a8fa0, 0.9), [0, 0.88, 0], null, false);
+  add(g, new THREE.BoxGeometry(1.2, 0.012, 0.55), mat(0x6d9496, 0.9), [0, 0.88, 0], null, false);
   add(g, new THREE.CylinderGeometry(0.08, 0.1, 0.8, 12), steel, [0, 0.42, 0]);
   add(g, new THREE.BoxGeometry(0.7, 0.05, 0.45), steel, [0, 0.03, 0]);
   add(g, new THREE.BoxGeometry(0.3, 0.02, 0.2), mat(0x2b2b2b, 0.4), [0.45, 0.9, -0.15], null, false);
@@ -196,6 +190,7 @@ export function kennelRow(parent, { x0, x1, z0, z1, n }) {
   const wall = mat(0xe8e4da, 0.6);
   const steel = STEEL();
   const step = (x1 - x0) / n;
+  add(g, new THREE.BoxGeometry(x1 - x0, 1.15, 0.04), wall, [(x0 + x1) / 2, 0.58, z0 + 0.03]); // (fond clair : l'animal s'y détache)
   for (let k = 0; k <= n; k++) add(g, new THREE.BoxGeometry(0.08, 1.15, z1 - z0), wall, [x0 + k * step, 0.58, (z0 + z1) / 2]);
   const bars = [];
   for (let k = 0; k < n; k++) {

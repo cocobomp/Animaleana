@@ -51,15 +51,20 @@ export class InsideView {
     this.leave();
     this.building = b;
     if (!b) return;
-    if (!b.shell && b.model.inside) {
-      const furniture = b.model.rects.slice(b.model.walls);
-      b.shell = insideShell({ furniture, ...b.model.inside });
-      b.model.group.add(b.shell.group);
-    }
+    this.prepare(b);
     if (b.shell) b.shell.group.visible = true;
     this.hideOuter(b, true);
     this.wait = 0;
     this.freshShadows = SHADOW_REFRESHES;
+  }
+
+  /** Construit l'intérieur de b s'il ne l'est pas encore (près de la porte : rien à attendre en entrant). */
+  prepare(b) {
+    if (b.shell || !b.model.inside) return;
+    const furniture = b.model.rects.slice(b.model.walls);
+    b.shell = insideShell({ furniture, ...b.model.inside });
+    b.shell.group.visible = false;
+    b.model.group.add(b.shell.group);
   }
 
   leave() {
@@ -163,6 +168,7 @@ export class InsideView {
     const isFirst = this.game.rig?.mode === 'first'; // (par ses yeux : toute la pièce, avec son plafond)
     if (b.shell) {
       for (const [name, side] of Object.entries(b.shell.sides)) side.visible = isFirst || seen[name];
+      for (const [name, ground] of Object.entries(b.shell.aprons)) ground.visible = !b.shell.sides[name].visible;
       b.shell.ceiling.visible = isFirst;
     }
     if (b.model.doorHinge) b.model.doorHinge.visible = isFirst || seen.front;

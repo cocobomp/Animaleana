@@ -120,7 +120,7 @@ export function afterLife(sc, fn) {
  */
 export function pulseRing(own, { color = 0xffffff, r = 0.035, onBody = false, renderOrder = 20 } = {}) {
   const mat = own(new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity: 0.8, depthTest: onBody, depthWrite: false, toneMapped: false,
+    color, transparent: true, opacity: 0.8, depthTest: onBody, depthWrite: onBody, toneMapped: false, // (sa profondeur : le flou du fond, lens.js, ne mord pas dessus au bord du dos)
     side: onBody ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: onBody, polygonOffsetFactor: onBody ? -6 : 0, polygonOffsetUnits: onBody ? -6 : 0,
   }));

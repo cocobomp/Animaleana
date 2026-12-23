@@ -33,7 +33,7 @@ export function rideInertia({ speed, accel }, target, dt, aids = 1) {
   return { speed: Math.max(0, next), accel: a };
 }
 
-export const TURN = { slow: 3, fast: 1.7, from: 2, to: 8, gain: 6, ease: 9 };
+export const TURN = { slow: 1.7, fast: 1.5, from: 2, to: 8, gain: 6, ease: 9 };
 
 /** Vitesse de rotation (rad/s) la plus forte à cette vitesse : au grand galop, il tourne large. */
 export const turnLimit = (speed, scale = 1) => TURN.slow + (TURN.fast - TURN.slow) * smooth(speed / Math.max(0.3, scale), TURN.from, TURN.to);

@@ -16,6 +16,7 @@ import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
+import { angleTo, steerStep, TURNING } from '../sim/turning.js';
 import { t } from '../i18n.js'; // (le cheval qui a faim t'appelle)
 import { legRig, gaitStride, gaitFrame, makeGaitFrame } from '../sim/horseGait.js'; // allures du cheval réaliste
 import { animateCat } from './catAnim.js'; // chats : assis, toilette, en boule, queue levée
@@ -887,6 +888,16 @@ export class AnimalEntity {
     if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
   }
 
+  /** Se tourne sur place vers un cap, à son rythme. */
+  turnTo(want, dt) {
+    this.turning = true;
+    const T = TURNING[this.data.species] ?? TURNING.other;
+    const diff = angleTo(this.heading, want);
+    const goal = Math.max(-T.still, Math.min(T.still, diff * 3));
+    this.turnRate = (this.turnRate ?? 0) + (goal - (this.turnRate ?? 0)) * Math.min(1, dt * T.ease);
+    this.heading += Math.abs(diff) < 0.01 ? diff : this.turnRate * dt;
+  }
+
   /** Tourne le modèle vers son cap et joue sa pose du moment (marche, sommeil, roulade). */
   pose(dt, sad) {
     this.root.rotation.y = this.heading;
@@ -1071,7 +1082,7 @@ export class AnimalEntity {
               this.target.copy(partner.position);
               this.targetSpeed = this.sp.walkSpeed;
             } else {
-              this.heading = Math.atan2(partner.position.x - p.x, partner.position.z - p.z);
+              this.turnTo(Math.atan2(partner.position.x - p.x, partner.position.z - p.z), dt);
             }
             if (this.timer <= 0) {
               ctx.game.socialMoment(this, 'groom');
@@ -1097,7 +1108,9 @@ export class AnimalEntity {
             } else if (pc.phase === 'on') {
               // En équilibre : on avance doucement le long de la barre.
               this.targetSpeed = 0;
-              const step = this.sp.walkSpeed * 0.45 * dt * pc.dir;
+              const facing = angleTo(this.heading, pc.alongX ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI));
+              const along = Math.abs(facing) < 0.5 ? 1 : 0;
+              const step = this.sp.walkSpeed * 0.45 * dt * pc.dir * along;
               if (pc.alongX) {
                 p.x += step;
                 if (Math.abs(p.x - f.x) > f.hw - 0.4) pc.dir *= -1;
@@ -1105,8 +1118,9 @@ export class AnimalEntity {
                 p.z += step;
                 if (Math.abs(p.z - f.z) > f.hd - 0.4) pc.dir *= -1;
               }
-              this.heading = pc.alongX ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI);
-              this.speed = this.sp.walkSpeed * 0.45;
+              // (au bout de la barre, il se retourne avant de repartir)
+              this.turnTo(pc.alongX ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI), dt);
+              this.speed = this.sp.walkSpeed * 0.45 * along;
               if (this.timer <= 0) {
                 pc.phase = 'down';
                 if (pc.alongX) p.z += Math.random() < 0.5 ? 0.6 : -0.6;
@@ -1181,9 +1195,7 @@ export class AnimalEntity {
           this.state = 'idle';
           this.timer = Math.max(this.timer, 4);
         }
-        let diff = Math.atan2(ctx.playerPos.x - p.x, ctx.playerPos.z - p.z) - this.heading;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 1.6);
+        this.turnTo(Math.atan2(ctx.playerPos.x - p.x, ctx.playerPos.z - p.z), dt);
       }
 
       // Se tourner vers la cible puis avancer.
@@ -1210,8 +1222,18 @@ export class AnimalEntity {
           // vache, qui met 4 à 6 s à faire demi-tour, repartait à peine tournée — 20 à 45 % de chemin en moins)
           if (Math.abs(diff) < 0.3) this.turnHold = 0;
           else if (this.state === 'walk' && Math.abs(diff) > 0.8 && (this.turnHold = (this.turnHold ?? 0) + dt) < 8) this.timer += dt;
-        } else this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3.5);
-      }
+        } else {
+          // (il tourne en courbe et ralentit pour se retourner, src/sim/turning.js : plus de demi-tour d'un coup)
+          const s = steerStep({
+            turn: this.turnRate ?? 0, diff, dist: Math.hypot(t.x - p.x, t.z - p.z), speed: this.speed, want: this.targetSpeed, dt,
+            species: d.species, pressed: !!this.herdCtrl || d.following || this.state === 'mother',
+          });
+          this.turnRate = s.turn;
+          this.heading += s.turn * dt;
+          this.targetSpeed = s.speed;
+        }
+      } else if (!this.turning) this.turnRate = 0;
+      this.turning = false; // (turnTo : il se tourne sur place)
       if (d.lame) this.targetSpeed = Math.min(this.targetSpeed, this.sp.walkSpeed * 0.55); // (il boite : il marche doucement)
       if (this.perch?.phase !== 'on') this.speed += (this.targetSpeed - this.speed) * Math.min(1, dt * 3);
       // (l'animal se relève avant de partir : le modèle demande d'attendre — catReal.js, chat couché ou en boule)

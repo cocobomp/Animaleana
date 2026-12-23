@@ -185,7 +185,7 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   const spec = { value: (high ? 0.058 : 0.05) * (1 - 0.5 * Math.min(1, l * 2)) };
   // (crins foncés : les crins clairs de la texture un peu éclaircis, comme la lumière du ciel prise par chaque
   // crin — on lit les mèches même sans reflet, en qualité basse aussi)
-  const lift = { value: 0.028 * (1 - smooth(0, 0.12, l)) };
+  const lift = { value: 0.042 * (1 - smooth(0, 0.12, l)) };
   // (crins clairs : pas de lumière qui traverse les pointes en contre-jour — des « glaçons » translucides sur
   // une crinière blanche — et racines un peu plus sombres, sous les autres crins)
   const light = smooth(0.12, 0.4, l);

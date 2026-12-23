@@ -58,7 +58,7 @@ const BUMPS = [
   [0.25, 0.53, 0.035, 0.05, 0.006], // genou
   [-0.88, 0.63, 0.035, 0.06, 0.007], // jarret
   [0.15, 0.2, 0.03, 0.03, 0.005], [-0.83, 0.23, 0.03, 0.03, 0.005], // boulets
-  [1.245, 1.768, 0.026, 0.022, -0.013], // salière
+  [1.24, 1.77, 0.034, 0.026, -0.008], // salière
   [1.4, 1.42, 0.04, 0.05, -0.004], // creux derrière le naseau
 ];
 
@@ -71,7 +71,7 @@ const LINES = [
   [-0.0055, 0.011, [[-0.865, 0.5], [-0.848, 0.38], [-0.838, 0.28]]], // derrière
   [-0.007, 0.014, [[-0.97, 0.84], [-0.945, 0.7]]], // devant la corde du jarret
   [0.006, 0.017, [[1.25, 1.67], [1.284, 1.575], [1.312, 1.5]]], // crête faciale
-  [0.006, 0.012, [[1.12, 1.756], [1.19, 1.747], [1.25, 1.742]]], // arcade zygomatique
+  [0.003, 0.018, [[1.1, 1.757], [1.18, 1.748], [1.26, 1.742]]], // arcade zygomatique
   [0.005, 0.014, [[1.35, 1.66], [1.41, 1.55], [1.455, 1.43]]], // bord de l'os nasal
   [-0.004, 0.018, [[1.32, 1.62], [1.36, 1.51], [1.42, 1.41]]], // sous l'os nasal
   // veines, à peine : joue, chanfrein, éperon, avant-bras, jambe
@@ -81,6 +81,12 @@ const LINES = [
   [0.0022, 0.007, [[0.43, 0.9], [0.37, 0.78], [0.31, 0.66]]],
   [0.0022, 0.007, [[-0.8, 0.93], [-0.84, 0.8], [-0.83, 0.68]]],
 ];
+
+/**
+ * Défauts de la carte de relief de la source, remis à plat (relief et occlusion) : [z, y, rayon]. Coin arrière de l'œil (une
+ * plaque sombre à bords droits), pli en étoile du sourcil, pans sous l'oreille.
+ */
+const FLAT = [[1.232, 1.695, 0.034], [1.365, 1.695, 0.034], [1.185, 1.835, 0.05]];
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -167,6 +173,7 @@ const h = new Float32Array(N);
 const side = new Float32Array(N);
 const texel = new Float32Array(N * 2);
 const mask = new Uint8Array(N);
+const flat = new Float32Array(N);
 const index = prim.getIndices().getArray();
 for (let t = 0; t < index.length; t += 3) {
   const v = [index[t], index[t + 1], index[t + 2]];
@@ -195,6 +202,7 @@ for (let t = 0; t < index.length; t += 3) {
       const inner = nx * px < 0 ? 0.25 : 1;
       mask[i] = 1;
       h[i] = anatomy(at(P, 2), at(P, 1));
+      for (const [cz, cy, r] of FLAT) flat[i] = Math.max(flat[i], 1 - smooth(0.6 * r, r, Math.hypot(at(P, 2) - cz, at(P, 1) - cy)));
       side[i] = smooth(0.12, 0.5, Math.abs(nx)) * inner;
       texel[i * 2] = du;
       texel[i * 2 + 1] = dv;
@@ -243,13 +251,14 @@ for (let y = 1; y < H - 1; y++) {
     const ax = SIGN[0] * slope(i - 1, i + 1, texel[i * 2]);
     const ay = SIGN[1] * slope(i - W, i + W, texel[i * 2 + 1]);
     const n = [0, 1, 2].map((k) => nrm.data[i * 3 + k] / 127.5 - 1);
-    if (n[2] > 0.05) {
-      const s = [n[0] / n[2] + ax, n[1] / n[2] + ay, 1];
+    if (n[2] > 0.05 || flat[i] > 0) {
+      const keep = (1 - flat[i]) / Math.max(0.05, n[2]);
+      const s = [n[0] * keep + ax, n[1] * keep + ay, 1];
       const l = Math.hypot(...s);
       for (let k = 0; k < 3; k++) nOut[i * 3 + k] = Math.round((s[k] / l + 1) * 127.5);
     }
     const ao = Math.max(AO.floor, Math.min(1, 1 + AO.gain * Math.min(0, h[i] - mean[i]) * side[i]));
-    dOut[i * 3 + 1] = Math.round(det.data[i * 3 + 1] * ao);
+    dOut[i * 3 + 1] = Math.round((det.data[i * 3 + 1] + (255 - det.data[i * 3 + 1]) * flat[i]) * ao);
     sum += Math.hypot(ax, ay);
     count++;
   }

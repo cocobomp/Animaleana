@@ -24,6 +24,7 @@ import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
+import { softenNormals } from './horseNormals.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS, HAIR_ROWS } from './horseHair.js';
 import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
 
@@ -2673,6 +2674,8 @@ function eyeSlitInHead(de, base, toHead) {
 }
 
 /** Géométries (partagées) d'un gabarit : pelage, yeux, crins, avec les attributs du shader de la robe. */
+/** Normales adoucies autour de l'œil : distances à son centre, en rayons du globe (début, plein, plein, fin). */
+const EYE_SOFT = [1.12, 1.3, 1.9, 2.5];
 function shapeFor(base, B) {
   const key = JSON.stringify(B);
   let S = shapes.get(key);
@@ -2745,6 +2748,17 @@ function shapeFor(base, B) {
   const toHead = (p) => p.clone().sub(poll).applyQuaternion(headQ).multiplyScalar(1 / headLen);
   const nostril = nostrilAt(base, D, toHead);
   openNostrils(dc, coat, nostril, toHead, headLen);
+  // (centre de l'œil gauche dans le repère de la tête, |x|, et son rayon, en longueurs de tête)
+  const eyeHL = eyeInHead(de, base, toHead, D.scale.head / headLen);
+  const eyeDist = (i) => Math.hypot(Math.abs(hhl[i * 4]) - eyeHL[0], hhl[i * 4 + 1] - eyeHL[1], hhl[i * 4 + 2] - eyeHL[2]) / Math.max(1e-6, eyeHL[3]);
+  // (autour des paupières, pas sur elles : leur bord épais reste net)
+  softenNormals({
+    pos: dc.pos, nrm: dc.nrm, index: coat.index,
+    weight: (i) => smooth(EYE_SOFT[0], EYE_SOFT[1], eyeDist(i)) * (1 - smooth(EYE_SOFT[2], EYE_SOFT[3], eyeDist(i))),
+  });
+  // (occlusion cuite de la paupière mi-close d'origine : quatre sommets presque noirs au coin arrière de l'œil y posaient
+  // une plaque grise à bords droits)
+  for (let i = 0; i < n; i++) ao[i] = Math.max(ao[i], 0.92 * (1 - smooth(2.4, 3.4, eyeDist(i))));
   const geo = (d, prim, extra) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
@@ -2765,8 +2779,6 @@ function shapeFor(base, B) {
     const c = heads[BONE_INDEX[k + '4']].clone().add(soles[i][1]);
     return [c.x, c.z];
   });
-  // (centre de l'œil gauche dans le repère de la tête, |x|, et son rayon, en longueurs de tête)
-  const eyeHL = eyeInHead(de, base, toHead, D.scale.head / headLen);
   const eyeSlit = eyeSlitInHead(de, base, toHead);
   S = {
     B,
@@ -3823,9 +3835,9 @@ function eyeTexture() {
   ctx.fillRect(0, 0, S, S);
   const R = S * 0.47;
   const g = ctx.createRadialGradient(h, h, 0, h, h, R);
-  g.addColorStop(0, '#4a2e1a');
-  g.addColorStop(0.35, '#3f2715');
-  g.addColorStop(0.72, '#2e1b0f');
+  g.addColorStop(0, '#623c20');
+  g.addColorStop(0.35, '#55341b');
+  g.addColorStop(0.72, '#3a2212');
   g.addColorStop(0.9, '#1e1109');
   g.addColorStop(1, '#170e07');
   ctx.fillStyle = g;
@@ -3938,7 +3950,7 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     vec3 eyeR = reflect( - eyeV, normal );
     vec3 eyeUp = hemisphereLights[ 0 ].direction;
     float eyeH = dot( eyeR, eyeUp ) + 0.05 * sin( eyeR.x * 17.0 ) * sin( eyeR.x * 7.0 + 1.0 );
-    float eyeFr = 0.05 + 0.6 * pow( 1.0 - saturate( dot( normal, eyeV ) ), 3.0 );
+    float eyeFr = 0.08 + 0.6 * pow( 1.0 - saturate( dot( normal, eyeV ) ), 3.0 );
     vec3 eyeSky = mix( vec3( dot( hemisphereLights[ 0 ].groundColor, vec3( 0.12 ) ) ), hemisphereLights[ 0 ].skyColor * ( 0.75 + 0.5 * saturate( eyeH ) ), smoothstep( 0.08, 0.2, eyeH ) );
     reflectedLight.indirectSpecular += eyeSky * eyeFr;
   #endif

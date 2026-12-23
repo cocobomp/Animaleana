@@ -238,7 +238,7 @@ export function buildPendantEars(base, D, B) {
       if (coat.pos[i * 3 + 1] > by) {
         by = coat.pos[i * 3 + 1];
         uv0 = [coat.uv[i * 2], coat.uv[i * 2 + 1]];
-        low0 = base.attrs?.cmpLow?.array[i] ?? 0;
+        low0 = base.low?.[i] ?? 0;
       }
     }
   }
@@ -627,7 +627,7 @@ export function buildPompons(base, D, B) {
       if (d < best) {
         best = d;
         uv0 = [coat.uv[i * 2], coat.uv[i * 2 + 1]];
-        low0 = base.attrs?.cmpLow?.array[i] ?? 0;
+        low0 = base.low?.[i] ?? 0;
       }
     }
   }

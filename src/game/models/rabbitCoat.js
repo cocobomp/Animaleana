@@ -273,6 +273,7 @@ if (cOn > 0.5) {
     if (s.w > 0.0) {
       float inS = 1.0 - smoothstep(s.w * 0.65, s.w, distance(vCmpPos, s.xyz));
       float k = inS * (1.0 - smoothstep(cKeepL[i] * 0.5, cKeepL[i], lum0));
+      if (i == 0) k = 0.0; // (la truffe : poil de la robe, voir plus bas)
       keep = max(keep, k);
       if (i == 0) noseK = k;
     }
@@ -282,6 +283,9 @@ if (cOn > 0.5) {
   if (cKeepOpt.y > 0.0) {
     float dh = abs(fract(hsv.x - 0.99 + 0.5) - 0.5);
     pinkK = vCmpPart.z * (1.0 - smoothstep(0.035, 0.07, dh)) * smoothstep(0.14, 0.28, hsv.y) * smoothstep(0.25, 0.4, hsv.z);
+    // (le nez d'un lapin est couvert de poil : le rose de la texture n'y est gardé que dans l'oreille et la bouche)
+    float dn = distance(vCmpPos, cNose.xyz) / max(0.005, cNose.w * 0.32);
+    pinkK *= max(smoothstep(0.2, 0.5, vCmpPart.x), smoothstep(1.0, 1.5, dn));
     keep = max(keep, pinkK);
   }
   // Yeux peints (bélier) : repeints ronds par la robe (cKeepOpt.z : rayon, centres cEye) ; ailleurs sur la tête, les
@@ -294,7 +298,9 @@ if (cOn > 0.5) {
     eyeC = distance(vCmpPos, eL) < distance(vCmpPos, eR) ? eL : eR;
     eyeD = distance(vCmpPos, eyeC) / cKeepOpt.z;
   }
-  if (cKeepOpt.x > 0.0) keep = max(keep, vCmpPart.z * (1.0 - vCmpPart.x) * smoothstep(1.5, 2.1, eyeD) * (1.0 - smoothstep(cKeepOpt.x * 0.6, cKeepOpt.x, lum0)));
+  // (pas autour du nez du bélier, cerné de brun dans la texture)
+  float offNose = cKeepS[0].w > 0.0 ? smoothstep(1.0, 1.25, distance(vCmpPos, cKeepS[0].xyz) / cKeepS[0].w) : 1.0;
+  if (cKeepOpt.x > 0.0) keep = max(keep, offNose * vCmpPart.z * (1.0 - vCmpPart.x) * smoothstep(1.5, 2.1, eyeD) * (1.0 - smoothstep(cKeepOpt.x * 0.6, cKeepOpt.x, lum0)));
   float detail = 1.0;
   if (cTexMode > 0.5) {
     float ll = log(max(lum0, 1e-3));
@@ -341,10 +347,14 @@ if (cOn > 0.5) {
     vec2 nq = (vCmpPos.xy - vec2(cMisc.x, cKeepS[0].y)) / cKeepS[0].w;
     float stem = (1.0 - smoothstep(0.03, 0.14, abs(nq.x))) * (1.0 - smoothstep(-0.1, 0.05, nq.y)) * smoothstep(-1.1, -0.6, nq.y);
     float arms = (1.0 - smoothstep(0.03, 0.15, abs(nq.y + 0.05 - abs(nq.x) * 0.75))) * (1.0 - smoothstep(0.45, 0.62, abs(nq.x)));
-    noseC *= 1.0 - 0.38 * max(stem, arms);
+    float line = max(stem, arms);
+    noseC *= 1.0 - 0.45 * line;
+    // (rose seulement autour des fentes, en fondu dans le poil)
+    float disc = 1.0 - smoothstep(0.25, 0.75, length(nq * vec2(0.9, 1.1)));
+    noseK = vCmpPart.z * (1.0 - vCmpPart.x) * smoothstep(0.0, 0.3, 1.0 - abs(vCmpPos.z - cKeepS[0].z) / (1.6 * cKeepS[0].w)) * max(line * 0.85, disc * 0.45);
   }
-  kc = mix(kc, noseC, noseK * (1.0 - pinkK * 0.5) * 0.92);
   diffuseColor.rgb = mix(nc, kc, keep);
+  diffuseColor.rgb = mix(diffuseColor.rgb, noseC * mix(vec3(1.0), min(coat * 1.3 + 0.1, vec3(1.0)), 0.6), noseK);
   // Intérieur des oreilles : peau rose sous un duvet clair (face tournée selon cEarIn, côté de l'oreille), veines fines.
   if (cEarIn.w > 0.0 && vCmpPart.x > 0.3) {
     float sideE = vCmpPos.x > cMisc.x ? 1.0 : -1.0;
@@ -363,8 +373,8 @@ if (cOn > 0.5) {
     // le poil, reflet en haut vers l'avant
     float eyeIn = vCmpPart.z * (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.95, 1.12, eyeD));
     float lower = smoothstep(-0.7, 0.5, (eyeC.y - vCmpPos.y) / cKeepOpt.z);
-    vec3 iris = mix(cEyeC * 1.3, cEyeC * 2.6 + vec3(0.06, 0.035, 0.015), lower * smoothstep(0.35, 0.8, eyeD));
-    vec3 ecol = mix(vec3(0.012, 0.01, 0.01), iris, smoothstep(0.34, 0.46, eyeD));
+    vec3 iris = mix(cEyeC * 0.9, cEyeC * 1.7 + vec3(0.06, 0.035, 0.015), lower * smoothstep(0.35, 0.8, eyeD));
+    vec3 ecol = mix(vec3(0.012, 0.01, 0.01), iris, smoothstep(0.48, 0.6, eyeD));
     ecol = mix(ecol, vec3(0.025, 0.018, 0.016), smoothstep(0.82, 0.96, eyeD));
     float glint = 1.0 - smoothstep(0.18, 0.3, distance(vCmpPos, eyeC + vec3(0.0, 0.3, 0.32) * cKeepOpt.z) / cKeepOpt.z);
     ecol = mix(ecol, vec3(1.0), glint);
@@ -392,7 +402,7 @@ const EYE_F = /* glsl */ `
   float py = dot(d, U);
   float a = atan(py, px);
   float fib = 0.82 + 0.12 * sin(a * 37.0 + sin(a * 6.0) * 2.0) + 0.06 * sin(a * 13.0);
-  vec3 ic = cEyeC * 4.0 + vec3(0.03, 0.015, 0.005);
+  vec3 ic = cEyeC * 2.6 + vec3(0.03, 0.015, 0.005);
   ic = mix(ic, ic * 1.6 + vec3(0.05, 0.03, 0.0), smoothstep(0.1, 0.8, -py) * 0.6);
   ic *= fib * (1.0 - 0.6 * smoothstep(0.72, 0.98, t)) * (1.0 - 0.35 * smoothstep(0.0, 0.7, py));
   float pup = 1.0 - smoothstep(0.42, 0.5, t);
@@ -443,7 +453,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF()}`);
     };
-    mat.customProgramCacheKey = () => 'rabbit-eye-v2';
+    mat.customProgramCacheKey = () => 'rabbit-eye-v3';
     return mat;
   }
   if (role === 'eye') {
@@ -487,6 +497,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v11-a2c' : 'rabbit-card-v11') : 'rabbit-coat-v8');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v12-a2c' : 'rabbit-card-v12') : 'rabbit-coat-v9');
   return mat;
 }

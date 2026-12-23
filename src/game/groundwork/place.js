@@ -8,6 +8,9 @@ import { bodyGap } from '../../sim/herdSpace.js';
 
 const BODY = 0.5; // (m) sa demi-largeur et un peu d'air ; en tournant, son nez et sa croupe débordent : BODY_TURN × taille
 const BODY_TURN = 0.36;
+const ENDS = 0.6; // (m, taille 1) son poitrail devant son milieu, sa croupe derrière
+const ENDS_R = 0.36;
+const FLANK = 0.12;
 const WATCH = 1.3; // (m) il regarde au moins jusque-là devant lui, plus loin s'il va vite
 const WATCH_TIME = 0.95; // (s)
 const STOP_GAP = 0.3; // (m) plus près d'un autre, il s'arrête
@@ -28,6 +31,23 @@ export function freeAround(world, at, reach, scale = 1) {
   const r = BODY + BODY_TURN * scale;
   const near = world.colliders.filter((c) => Math.abs(c.x - at.x) < c.hw + reach && Math.abs(c.z - at.z) < c.hd + reach);
   return (x, z) => !near.some((c) => Math.abs(x - c.x) < c.hw + r && Math.abs(z - c.z) < c.hd + r) && !world.isWater?.(x, z);
+}
+
+/**
+ * Barrières, bâtiments : son poitrail et sa croupe n'y entrent pas. isRound : sur le cercle, la place est déjà vérifiée, on
+ * garde juste ses flancs. Renvoie de combien il a été repoussé (m).
+ */
+export function keepOut(world, m, scale, isRound = false) {
+  let pushed = 0;
+  for (const along of [ENDS, -ENDS]) {
+    const at = { x: m.x + Math.sin(m.heading) * along * scale, z: m.z + Math.cos(m.heading) * along * scale };
+    const { x, z } = at;
+    world.resolveCollisions(at, (isRound ? FLANK : ENDS_R) * scale);
+    m.x += at.x - x;
+    m.z += at.z - z;
+    pushed += Math.hypot(at.x - x, at.z - z);
+  }
+  return pushed;
 }
 
 /** La voie devant lui, de 0 (quelqu'un est là : il s'arrête) à 1 (libre). others : les autres animaux. */
@@ -80,12 +100,12 @@ export class Room {
     this.stand = 0;
   }
 
-  /** gait : l'allure demandée ; isLong : longue longe, ou liberté. */
-  update(dt, { move, gait, isLong, isWalking }) {
+  /** gait : l'allure demandée ; isLong : longue longe, ou liberté ; canCenter : il a besoin de tout le cercle. */
+  update(dt, { move, gait, isLong, isWalking, canCenter }) {
     const p = this.game.player.position;
     this.t -= dt;
     this.stand = isWalking ? 0 : this.stand + dt;
-    if (!this.isCentering()) this.replan(p, { gait, isLong, isWalking });
+    if (!this.isCentering(canCenter)) this.replan(p, { gait, isLong, isWalking });
     // (le milieu glisse vers sa nouvelle place : le cheval n'a jamais d'à-coup)
     const k = 1 - Math.exp(-dt * CENTER_EASE);
     this.circle.x += (this.plan.x - this.circle.x) * k;
@@ -114,11 +134,11 @@ export class Room {
   }
 
   /** En train d'aller te remettre au milieu ? (le cercle ne bouge plus, il t'attend) */
-  isCentering() {
+  isCentering(canCenter) {
     const pl = this.game.player;
     if (this.walk && pl.auto !== this.walk) this.walk = null;
     if (this.walk) return true;
-    if (!this.plan.ok || this.stand < STAND_FOR || pl.auto) return false;
+    if (!canCenter || !this.plan.ok || this.stand < STAND_FOR || pl.auto) return false;
     if (Math.hypot(this.plan.x - pl.position.x, this.plan.z - pl.position.z) < CENTER_FROM) return false;
     pl.goTo(new THREE.Vector3(this.plan.x, 0, this.plan.z), 0.2, null, { slow: true });
     this.walk = pl.auto;

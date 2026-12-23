@@ -12,7 +12,7 @@ const YOU = { x: 0, z: 0 };
 const SIZE = { halfWidth: 0.36, halfLength: 0.75 };
 
 const envOf = (over = {}) => ({
-  at: YOU, circle: { x: 0, z: 0, r: 4.6, ok: true }, scale: 1, stride: 1, nose: NOSE, clear: 1, size: SIZE,
+  at: YOU, circle: { x: 0, z: 0, r: 4.6, ok: true }, scale: 1, stride: 1, nose: NOSE, clear: 1,
   leader: { x: 0, z: 0, heading: 0, speed: 0 }, ...over,
 });
 const beside = () => newMove({ x: -1, z: -0.3, heading: 0 });
@@ -190,33 +190,31 @@ describe('les ordres', () => {
     expect(Math.abs(m.heading - h0)).toBeLessThan(0.1);
   });
 
-  it('en plein demi-tour, il n\'écoute rien d\'autre', () => {
+  it('en plein demi-tour, il finit d\'abord ; une allure demandée à ce moment-là, il la prend juste après', () => {
     const m = circling();
     order(m, 'change');
-    for (const cmd of ['faster', 'slower', 'come', 'change', 'hips']) expect(canOrder(m, cmd)).toBe(false);
+    for (const cmd of ['come', 'change', 'hips']) expect(canOrder(m, cmd)).toBe(false);
+    expect(m.resume).toBe('walk');
+    order(m, 'faster');
+    expect(m.mode).toBe('change');
+    play(m, 14);
+    expect(m.mode).toBe('circle');
+    expect(gaitOf(m.speed)).toBe('trot');
   });
 
-  it('le join-up : il te suit, s\'arrête avec toi et se remet dans ton sens', () => {
-    const m = circling();
-    order(m, 'come');
-    play(m, 14);
-    expect(order(m, 'join')).toBe(true);
-    const you = { x: 0, z: 0, heading: 0.7, speed: 1.3 };
-    const walk = (t, speed) => {
+  it('il recule moins loin s\'il y a une barrière derrière lui, et pas du tout s\'il est déjà contre elle', () => {
+    for (const [behind, says, max] of [[0.8, 'backed', 0.9], [0.1, 'noRoomBehind', 0.2]]) {
+      const m = circling();
+      order(m, 'come');
+      play(m, 14);
+      const d0 = far(m);
+      order(m, 'back');
       const seen = [];
-      for (let i = 0; i < t / DT; i++) {
-        you.speed = speed;
-        you.x += Math.sin(you.heading) * speed * DT;
-        you.z += Math.cos(you.heading) * speed * DT;
-        seen.push(...stepMove(m, envOf({ at: you, leader: you }), DT).map((e) => e.type));
-      }
-      return seen;
-    };
-    walk(12, 1.3);
-    expect(Math.hypot(m.x - you.x, m.z - you.z)).toBeLessThan(1.8);
-    expect(walk(5, 0)).toContain('stoppedWith');
-    expect(Math.abs(wrapAngle(m.heading - you.heading))).toBeLessThan(0.15);
-    expect(m.follow.dist).toBeGreaterThan(10);
+      for (let i = 0; i < 6 / DT; i++) seen.push(...stepMove(m, envOf({ behind: Math.max(0, behind - (far(m) - d0)) }), DT).map((e) => e.type));
+      expect(seen).toContain(says);
+      expect(far(m) - d0).toBeLessThan(max);
+      expect(m.mode).toBe('near');
+    }
   });
 });
 

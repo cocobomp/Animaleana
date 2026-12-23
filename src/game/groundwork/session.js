@@ -1,8 +1,11 @@
 // Une séance de travail à pied avec un cheval : tout ce qui vit pendant qu'il tourne autour de toi. step : avant les
 // animations de l'image (où il va, comment tu te tournes) ; pose : après (tes bras, sa longe, ses oreilles, ses sabots).
+import { ta } from '../../i18n.js';
 import { GEAR, ownedVariant } from '../../sim/gear.js';
 import { effort } from '../../sim/groundwork.js';
-import { gaitOf } from '../../sim/groundworkGait.js';
+import { followSpot, leaveTrail, roomBehind } from '../../sim/groundworkFollow.js';
+import { gaitOf, stopLength } from '../../sim/groundworkGait.js';
+import { JOIN } from '../../sim/groundworkJoin.js';
 import { newMove, sendBeside, stepMove } from '../../sim/groundworkMove.js';
 import { LEAD, leadHold, slotPoint } from '../../sim/leading.js';
 import { horseSize } from '../leadStep.js';
@@ -15,8 +18,8 @@ import { HorseBody } from './horseBody.js';
 import { Lesson } from './lesson.js';
 import { LungeLine } from './lungeLine.js';
 import { Manners } from './manners.js';
-import { Orders } from './orders.js';
-import { Room } from './place.js';
+import { Orders, ROUND } from './orders.js';
+import { Room, freeAround, keepOut } from './place.js';
 import { Props } from './props.js';
 import { StickInHand } from './stickInHand.js';
 import { say } from './voice.js';
@@ -24,8 +27,10 @@ import { say } from './voice.js';
 const WALK_CAP = 0.78; // (part du pas d'un cheval mené) tu marches doucement : le cercle te suit
 const BESIDE = 0.65; // (m) revenu à ton épaule
 const LEAVE_MAX = 9; // (s)
-const TURNING = new Set(['circle', 'change']); // (il tourne autour de toi ; sinon il est devant toi, ou il te suit)
-const REDRAW = new Set(['changed', 'came', 'backed', 'yielded']);
+const AROUND = 6; // (m) les barrières qui comptent quand il te suit ou qu'il recule
+const STUCK = 0.6; // (part de son pas) repoussé plus que ça : il est contre une barrière
+const STUCK_EASE = 9;
+const REDRAW = new Set(['changed', 'came', 'backed', 'yielded', 'noRoomBehind']);
 
 export class Session {
   constructor(game, pad, e) {
@@ -48,6 +53,8 @@ export class Session {
     this.hop = new Hop(this);
     this.line = null;
     this.stick = this.has('workStick') ? new StickInHand(game.scene, this.colourOf('workStick')) : null;
+    this.hasTurned = false;
+    this.trail = []; // (tes pas, quand il te suit : src/sim/groundworkFollow.js)
     this.leaveT = null; // (s) depuis « finir » : il revient à ton épaule
     e.scripted = true;
     e.state = 'idle';
@@ -68,8 +75,9 @@ export class Session {
     return this.has('lungeLine') ? this.colourOf('lungeLine') : (this.a.gear?.halter ?? this.a.gear?.neckRope)?.color ?? 'brownWhite';
   }
 
+  /** Il tourne autour de toi ; sinon il est devant toi, ou il te suit. */
   get isTurning() {
-    return TURNING.has(this.move.mode);
+    return ROUND.has(this.move.mode);
   }
 
   get isLeaving() {
@@ -84,7 +92,10 @@ export class Session {
   /** Renvoie { isOver, isNew } : la séance est finie, les boutons ont changé. */
   step(dt, isWalking) {
     let isNew = !this.isLeaving && this.orders.update(dt);
-    this.room.update(dt, { move: this.move, gait: this.orders.gait, isLong: this.isFree || this.has('lungeLine'), isWalking });
+    this.hasTurned ||= this.isTurning;
+    // (devant toi, ou au join-up, c'est toi qui choisis où tu es : on ne te remet au milieu que pour tourner)
+    const canCenter = this.isTurning || !this.hasTurned;
+    this.room.update(dt, { move: this.move, gait: this.orders.gait, isLong: this.isFree || this.has('lungeLine'), isWalking, canCenter });
     const events = this.props.step(dt, { wanted: this.isLeaving ? null : this.lesson.props, isWalking });
     if (this.hop.step(dt)) {
       this.hooves.land(this.e);
@@ -104,15 +115,33 @@ export class Session {
   }
 
   advance(dt) {
-    const pl = this.game.player;
-    const at = { x: pl.position.x, z: pl.position.z };
-    const events = stepMove(this.move, {
-      at, circle: this.room.circle, scale: this.e.scale ?? 1, stride: this.body.stride, nose: this.body.nose, clear: this.room.clear,
-      size: horseSize(this.e), leader: { ...at, heading: pl.heading, speed: Math.abs(pl.speed ?? 0) },
-      push: this.hop.push, isAir: !!this.hop.air,
+    const { move, room } = this;
+    const { position, heading, speed } = this.game.player;
+    const at = { x: position.x, z: position.z };
+    const leader = { ...at, heading, speed: Math.abs(speed ?? 0) };
+    const events = stepMove(move, {
+      at, circle: room.circle, scale: this.e.scale ?? 1, stride: this.body.stride, nose: this.body.nose, clear: room.clear,
+      push: this.hop.push, isAir: !!this.hop.air, leader, ...this.around(leader),
     }, dt);
-    this.body.place(this.move, this.hop.height);
+    // (contre une barrière, il s'arrête : il ne marche pas sur place)
+    const pushed = keepOut(this.game.world, move, this.e.scale ?? 1, this.isTurning);
+    if (!this.isTurning && pushed > Math.abs(move.speed) * dt * STUCK) move.speed *= Math.exp(-dt * STUCK_EASE);
+    this.body.place(move, this.hop.height);
     return events;
+  }
+
+  /** Ce qui l'entoure, quand ça compte : sa place pour te suivre, la place derrière lui pour reculer. */
+  around(leader) {
+    const { move } = this;
+    const { world } = this.game;
+    const scale = this.e.scale ?? 1;
+    if (move.mode === 'join') {
+      leaveTrail(this.trail, leader);
+      const lag = leader.speed < JOIN.stop ? 0 : stopLength(move.speed, this.body.stride);
+      return { spot: followSpot(leader, this.trail, { size: horseSize(this.e), free: freeAround(world, leader, AROUND, 0), lag }) };
+    }
+    this.trail.length = 0;
+    return move.mode === 'back' ? { behind: roomBehind(move, scale, { free: freeAround(world, move, AROUND, 0), far: AROUND }) } : null;
   }
 
   /** Ce qui vient d'arriver ; vrai si les boutons changent. */
@@ -124,6 +153,7 @@ export class Session {
       this.lesson.praise(() => this.game.groundwork.session === this && this.move.mode === 'near');
     }
     if (ev.type === 'backed' || ev.type === 'yielded') this.e.emit('✨', 2);
+    if (ev.type === 'noRoomBehind') this.pad.say(ta('gw_noRoomBehind', this.a));
     return REDRAW.has(ev.type);
   }
 
@@ -170,7 +200,7 @@ export class Session {
   view() {
     return {
       a: this.a, mode: this.move.mode, gait: this.orders.gait, isFree: this.isFree, hasRope: leadHold(this.a) !== null,
-      goal: this.lesson.exercise, value: this.lesson.goal?.value ?? 0,
+      goal: this.lesson.exercise, value: this.lesson.goal?.value ?? 0, isHeld: !!this.lesson.goal?.isHeld, isBetween: this.lesson.wait !== null,
     };
   }
 

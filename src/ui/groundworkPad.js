@@ -1,13 +1,16 @@
 // Les boutons du travail à pied (src/game/Groundwork.js) : « Travail à pied » quand tu mènes un cheval ; puis, sous le
-// pouce libre, quatre gros boutons pour lui parler, et en haut le but du moment, en une ligne. Le bouton qui sert à
-// l'exercice respire doucement. Rien d'autre à l'écran.
+// pouce libre, quatre gros boutons pour lui parler, et en haut le but du moment, en une ligne (le toucher : choisir un
+// autre exercice). Le bouton qui sert à l'exercice respire doucement. Rien d'autre à l'écran.
 import './groundwork.css';
 
 import { t, ta } from '../i18n.js';
-import { EXERCISES, isOpen } from '../sim/groundwork.js';
+import { isOpen } from '../sim/groundwork.js';
 import { GAITS } from '../sim/groundworkGait.js';
+import { keycaps } from './controls.js';
 import { h, reducedMotion } from './dom.js';
+import { cocarde, exerciseGrid } from './groundworkList.js';
 import { iconEl } from './icons.js';
+import { nbsp } from './minigames/frame.js';
 
 const SAY_MS = 3200;
 const WIN_MS = 2500;
@@ -15,12 +18,18 @@ const GAIT_ICON = { halt: 'hand', walk: 'gait1', trot: 'gait2', canter: 'gait3' 
 const ICON = { change: 'swap', come: 'heart', back: 'down', hips: 'refresh', free: 'leaf', rope: 'link', join: 'walk' };
 const ON_CIRCLE = ['faster', 'slower', 'change', 'come'];
 const NEAR_YOU = ['faster', 'back', 'hips', 'free', 'join'];
+const NEAR_MODES = new Set(['near', 'back', 'hips']);
+/** Au clavier, une lettre par ordre (les allures : comme en selle, 0 à 3). */
+export const ORDER_KEYS = { change: 'KeyX', come: 'KeyV', back: 'KeyB', hips: 'KeyG', free: 'KeyR', join: 'KeyT' };
 /** Pour chaque exercice travaillé devant toi : son bouton. */
 const NEAR_CMD = { back: 'back', hips: 'hips', joinup: 'join' };
 
-/** Le bouton qui sert à l'exercice, là où il en est (il respire). */
-export function usefulButton({ goal, mode, gait, isFree }) {
-  if (!goal) return null;
+/** Il est en train de le faire : on le laisse finir. */
+const BUSY = new Set(['come', 'change', 'back', 'hips']);
+
+/** Le bouton qui sert à l'exercice, là où il en est (il respire). isHeld : arrêté, il est resté assez longtemps. */
+export function usefulButton({ goal, mode, gait, isFree, isHeld = true }) {
+  if (!goal || BUSY.has(mode) || (goal.id === 'halt' && gait === 'halt' && !isHeld)) return null;
   const isNear = mode === 'near';
   if (goal.free && !isFree) return isNear ? 'free' : 'come';
   if (goal.near && mode !== 'join') return isNear ? NEAR_CMD[goal.id] : 'come';
@@ -33,17 +42,16 @@ export function usefulButton({ goal, mode, gait, isFree }) {
 /** Les boutons montrés : ceux qu'il comprend là où il en est, et déjà appris (ou à apprendre maintenant). */
 export function padButtons({ a, mode, gait, hasRope }) {
   if (mode === 'join') return ['come'];
-  if (mode === 'near') {
+  if (mode === 'come') return ['faster'];
+  if (NEAR_MODES.has(mode)) {
     return NEAR_YOU.filter((c) => c === 'faster' || (c === 'free' ? hasRope && isOpen(a, 'free') : isOpen(a, c === 'join' ? 'joinup' : c)));
   }
   return ON_CIRCLE.filter((c) => !(c === 'faster' && gait === 'canter') && !(c === 'slower' && gait === 'halt'));
 }
 
 export class GroundworkPad {
-  constructor({ onOrder, onExit, onStart }) {
-    this.onOrder = onOrder;
-    this.onExit = onExit;
-    this.onStart = onStart;
+  constructor({ onOrder, onExit, onStart, onPick }) {
+    Object.assign(this, { onOrder, onExit, onStart, onPick });
     this.startBtn = null;
     this.root = null;
     this.key = '';
@@ -68,8 +76,12 @@ export class GroundworkPad {
   open() {
     this.hideStart();
     if (typeof document === 'undefined' || this.root) return;
-    this.goal = h('div', { class: 'gw-goal' },
-      h('span', { class: 'gw-goal-text', role: 'status', 'aria-live': 'polite' }), h('span', { class: 'gw-dots', 'aria-hidden': 'true' }),
+    this.list = null;
+    this.goalText = h('span', { class: 'gw-goal-text', role: 'status', 'aria-live': 'polite' });
+    this.dots = h('span', { class: 'gw-dots', 'aria-hidden': 'true' });
+    this.goalBtn = h('button', { class: 'gw-goal-btn', type: 'button', 'aria-expanded': 'false', title: t('gw_choose'), onClick: () => this.toggleList() },
+      this.goalText, this.dots, h('span', { class: 'gw-more', 'aria-hidden': 'true' }, iconEl('gait1')));
+    this.goal = h('div', { class: 'gw-goal' }, this.goalBtn,
       h('button', { class: 'gw-exit', type: 'button', 'aria-label': t('gw_exit'), title: t('gw_exit'), onClick: () => this.onExit() }, iconEl('close')));
     this.note = h('div', { class: 'gw-note', role: 'status', 'aria-live': 'polite', hidden: true });
     this.pad = h('div', { class: 'gw-pad', role: 'group', 'aria-label': t('gw_pad') });
@@ -86,26 +98,43 @@ export class GroundworkPad {
     if (typeof document !== 'undefined') document.body.classList.remove('gw-on');
   }
 
+  /** Tous ses exercices, sous le but : on en choisit un, ou on referme. */
+  toggleList(isOpened = !this.list) {
+    this.list?.remove();
+    this.list = null;
+    this.goalBtn.setAttribute('aria-expanded', String(isOpened));
+    if (!isOpened) return;
+    this.note.hidden = true;
+    const pick = (id) => {
+      this.toggleList(false);
+      this.onPick(id);
+    };
+    this.list = h('div', { class: 'gw-pick' }, exerciseGrid(this.state.a, { current: this.goalId, onPick: pick }));
+    this.goal.after(this.list);
+  }
+
   /** state : { a, mode, gait (l'allure demandée), isFree, hasRope, goal (l'exercice), value }. */
   render(state) {
     if (!this.root) return;
+    this.state = state;
     const { a, goal } = state;
-    const text = goal ? ta(`gw_goal_${goal.id}`, a) : ta('gw_goal_done', a);
-    const [textEl, dots] = this.goal.children;
-    if (textEl.textContent !== text) textEl.textContent = text;
+    const { dots } = this;
+    this.buttons(state);
+    if (!goal && state.isBetween) return; // (le bravo d'abord : le but suivant arrive juste après)
+    const text = nbsp(goal ? ta(`gw_goal_${goal.id}`, a) : ta('gw_goal_done', a));
+    if (this.goalText.textContent !== text) this.goalText.textContent = text;
     if (this.goalId !== goal?.id) {
       this.goalId = goal?.id;
       dots.replaceChildren(...Array.from({ length: goal?.need ?? 0 }, () => h('i', {})));
       this.progress(state.value, goal?.need ?? 0);
       this.goal.animate?.([{ transform: 'scale(.94)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: reducedMotion() ? 0 : 240, easing: 'cubic-bezier(.34,1.56,.64,1)' });
     }
-    this.buttons(state);
   }
 
   buttons(state) {
     const list = padButtons(state);
     const hot = usefulButton(state);
-    const key = `${list.join()}|${state.gait}|${state.isFree}|${hot}|${state.mode === 'circle'}`;
+    const key = `${list.join()}|${state.gait}|${state.isFree}|${hot}`;
     if (key === this.key) return;
     this.key = key;
     // (mêmes boutons : on change leur texte et leur icône, jamais l'élément sous le doigt)
@@ -129,14 +158,15 @@ export class GroundworkPad {
     return b;
   }
 
-  dress(b, cmd, { gait, isFree, mode }) {
+  dress(b, cmd, { gait, isFree }) {
     let icon = ICON[cmd];
     let name = t(`gw_${cmd}`);
+    let key = ORDER_KEYS[cmd];
     if (cmd === 'faster' || cmd === 'slower') {
-      const at = mode === 'circle' ? GAITS.indexOf(gait) : 0;
-      const to = GAITS[Math.max(0, Math.min(3, at + (cmd === 'faster' ? 1 : -1)))];
+      const to = GAITS[Math.max(0, Math.min(GAITS.length - 1, GAITS.indexOf(gait) + (cmd === 'faster' ? 1 : -1)))];
       icon = GAIT_ICON[to];
       name = t(`gw_go_${to}`);
+      key = `Digit${GAITS.indexOf(to)}`;
     } else if (cmd === 'free' && isFree) {
       icon = ICON.rope;
       name = t('gw_rope');
@@ -146,25 +176,29 @@ export class GroundworkPad {
     b.setAttribute('aria-label', name);
     b.children[0].replaceChildren(iconEl(icon));
     b.children[1].textContent = name;
+    b.querySelector('kbd')?.remove();
+    b.append(...keycaps([key], 'kb-badge')); // (sur un ordinateur seulement : src/style.css)
   }
 
   /** L'exercice avance : les points se remplissent. */
   progress(value, need) {
     if (!this.root) return;
-    const dots = this.goal.children[1].children;
+    const dots = this.dots.children;
     for (let i = 0; i < need && i < dots.length; i++) dots[i].style.setProperty('--p', Math.max(0, Math.min(1, value - i)).toFixed(2));
   }
 
   /** Une petite phrase sous le but. */
   say(text) {
-    this.show(text, 'gw-note', SAY_MS);
+    this.show(nbsp(text), 'gw-note', SAY_MS);
   }
 
-  /** Exercice réussi : les étoiles sautent une à une. */
+  /** Exercice réussi : les étoiles sautent une à une ; un nouveau badge : sa cocarde. */
   win({ title, stars, isFirst, badge }) {
     if (!this.root) return;
+    this.toggleList(false);
     const row = h('span', { class: 'gw-stars' }, [1, 2, 3].map((n) => h('i', { class: n <= stars ? 'on' : '', style: { animationDelay: `${n * 130}ms` } })));
-    this.show([h('b', {}, t(isFirst ? 'gw_bravo' : 'gw_better')), row, h('span', {}, badge ? t('gw_badgeWon', { badge }) : title)], 'gw-note win', WIN_MS);
+    const words = badge ? t('gw_badgeWon', { badge: t(`gw_badge_${badge}`) }) : title;
+    this.show([h('b', {}, t(isFirst ? 'gw_bravo' : 'gw_better')), row, cocarde(badge), h('span', {}, words)].filter(Boolean), 'gw-note win', WIN_MS);
   }
 
   show(content, cls, ms) {
@@ -176,6 +210,3 @@ export class GroundworkPad {
     this.timer = setTimeout(() => { this.note.hidden = true; }, ms);
   }
 }
-
-/** Pour sa fiche : tous les exercices, dans l'ordre. */
-export const exerciseList = EXERCISES;

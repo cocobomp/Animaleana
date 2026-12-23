@@ -3,7 +3,7 @@
 import { audio } from '../audio.js';
 import { t, ta } from '../../i18n.js';
 import {
-  GROUNDWORK, exercise, finishExercise, newGoal, nextExercise, starsEarned, topGait, trackGoal, weakestExercise,
+  GROUNDWORK, exercise, finishExercise, isOpen, newGoal, nextExercise, starsEarned, topGait, trackGoal, weakestExercise,
 } from '../../sim/groundwork.js';
 import { GAITS } from '../../sim/groundworkGait.js';
 import { gearBonus } from '../../sim/groundworkGear.js';
@@ -21,11 +21,20 @@ export class Lesson {
     this.pad = pad;
     this.S = S;
     this.saidT = 0;
+    this.chosen = null; // (l'exercice qu'elle a choisi : on y reste, tant qu'elle s'amuse)
     this.next();
   }
 
-  /** L'exercice suivant avec ce cheval (ou celui où il manque des étoiles ; il sait tout : tu joues librement). */
-  next(id = nextExercise(this.S.a) ?? weakestExercise(this.S.a)) {
+  /** Elle choisit un exercice déjà ouvert. */
+  choose(id) {
+    if (!isOpen(this.S.a, id)) return;
+    this.chosen = id;
+    this.next();
+  }
+
+  /** L'exercice choisi, ou le suivant avec ce cheval (ou celui où il manque des étoiles ; il sait tout : on joue). */
+  next() {
+    const id = this.chosen ?? nextExercise(this.S.a) ?? weakestExercise(this.S.a);
     this.goal = id ? newGoal(id) : null;
     this.kept = null;
     this.wait = null;
@@ -64,6 +73,7 @@ export class Lesson {
   }
 
   advance(dt, frame) {
+    const { isHeld } = this.goal;
     const r = trackGoal(this.goal, frame, dt);
     this.pad.progress(r.value, r.need);
     if (r.done) {
@@ -74,7 +84,7 @@ export class Lesson {
       audio.minigame('good');
       this.S.e.emit('💚', 1);
     }
-    return false;
+    return this.goal.isHeld !== isHeld;
   }
 
   /** Réussi : étoiles, gains, bravo. */
@@ -90,8 +100,11 @@ export class Lesson {
     this.wait = NEXT_AFTER;
     e.emit('⭐', r.stars);
     audio.ui('levelUp');
-    this.pad.win({ title: t(`gw_ex_${id}`), stars: r.stars, isFirst: r.isFirst, badge: r.badge ? t(`gw_badge_${r.badge}`) : null });
-    if (r.isFirst) g.xp('trick');
+    this.pad.win({ title: t(`gw_ex_${id}`), stars: r.stars, isFirst: r.isFirst, badge: r.badge });
+    if (r.isFirst) {
+      g.xp('trick');
+      this.chosen = null; // (un nouveau s'ouvre : on continue le chemin)
+    }
   }
 
   /** Il est venu : une caresse, et il est content. isStillHere : la séance continue, il est toujours devant toi. */

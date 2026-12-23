@@ -9,6 +9,7 @@ const EAR_REST = 0.55; // (part) une oreille sur toi, tout le temps
 const EAR_EASE = 8;
 const INWARD = 0.13; // (rad) l'encolure suit la courbe du cercle
 const LOOK = 0.5; // (rad) il tourne la tête vers toi
+const BESIDE = [0.75, 1.15]; // (rad) à son épaule, il garde la tête droite : ses naseaux ne passent pas sur ton visage
 const ACTS = {
   look: { dur: 1.1, emoji: '❓' },
   sniff: { dur: 1.3 },
@@ -56,8 +57,9 @@ export class Manners {
 
   bend(dt, move, { to, k, md }) {
     const isRound = move.mode === 'circle';
-    let want = isRound ? Math.sign(to) * INWARD : clamp(to, -0.35, 0.35) * 0.6;
-    if (this.kind === 'look' || this.kind === 'face') want += Math.sign(to) * LOOK * k * (isRound ? 1 : 0.4);
+    const isFront = isRound ? 1 : clamp((BESIDE[1] - Math.abs(to)) / (BESIDE[1] - BESIDE[0]), 0, 1);
+    let want = isRound ? Math.sign(to) * INWARD : clamp(to, -0.35, 0.35) * 0.6 * isFront;
+    if (this.kind === 'look' || this.kind === 'face') want += Math.sign(to) * LOOK * k * (isRound ? 1 : 0.4 * isFront);
     this.neck += (want - this.neck) * Math.min(1, dt * 5);
     md.neck.quaternion.premultiply(_q.setFromAxisAngle(_up, this.neck));
     md.head.quaternion.premultiply(_q.setFromAxisAngle(_up, this.neck * 0.4));

@@ -6,21 +6,23 @@ import { Session } from './groundwork/session.js';
 import { ta } from '../i18n.js';
 import { canWork } from '../sim/groundwork.js';
 import { GAITS } from '../sim/groundworkGait.js';
-import { GroundworkPad } from '../ui/groundworkPad.js';
+import { GroundworkPad, ORDER_KEYS } from '../ui/groundworkPad.js';
 
 const NEAR = 6; // (m) en liberté : assez près pour commencer
 const BUTTON_EVERY = 0.25; // (s)
 const STICK_FROM = 0.05; // (joystick : tu marches)
-/** Au clavier : comme en selle (0 arrêt, 1 pas, 2 trot, 3 galop), et une lettre par ordre (src/ui/controls.js). */
+/** Au clavier : comme en selle (0 arrêt, 1 pas, 2 trot, 3 galop), et une lettre par ordre. */
 const GAIT_KEYS = { Digit0: 0, Numpad0: 0, Digit1: 1, Digit2: 2, Digit3: 3 };
-const ORDER_KEYS = { KeyX: 'change', KeyV: 'come', KeyB: 'back', KeyG: 'hips', KeyR: 'free', KeyT: 'join' };
+const ORDERS = Object.fromEntries(Object.entries(ORDER_KEYS).map(([cmd, code]) => [code, cmd]));
 
 export class Groundwork {
   constructor(game) {
     this.game = game;
     this.session = null;
     this.buttonT = 0;
-    this.pad = new GroundworkPad({ onOrder: (cmd) => this.order(cmd), onExit: () => this.session?.leave(), onStart: () => this.start() });
+    this.pad = new GroundworkPad({
+      onOrder: (cmd) => this.order(cmd), onExit: () => this.session?.leave(), onStart: () => this.start(), onPick: (id) => this.choose(id),
+    });
   }
 
   get active() {
@@ -77,16 +79,24 @@ export class Groundwork {
     return isHeard;
   }
 
+  /** Un exercice choisi dans la liste. */
+  choose(id) {
+    const S = this.session;
+    if (!S || S.isLeaving) return;
+    S.lesson.choose(id);
+    this.pad.render(S.view());
+  }
+
   onKey(code) {
     const S = this.session;
     if (!S) return false;
-    if (ORDER_KEYS[code]) {
-      this.order(ORDER_KEYS[code]);
+    if (ORDERS[code]) {
+      this.order(ORDERS[code]);
       return true;
     }
     const want = GAIT_KEYS[code];
     if (want === undefined) return false;
-    const at = S.move.mode === 'circle' ? GAITS.indexOf(S.orders.gait) : 0;
+    const at = S.isTurning ? GAITS.indexOf(S.orders.gait) : 0;
     if (want !== at) this.order(want > at ? 'faster' : 'slower');
     return true;
   }

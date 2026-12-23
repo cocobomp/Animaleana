@@ -38,8 +38,8 @@ export const GROUNDWORK = {
   // par seconde : ce que chaque allure lui coûte et lui apporte (dix minutes de pas et de trot : un tiers de son énergie)
   tire: { halt: 0, walk: 0.035, trot: 0.08, canter: 0.16 },
   move: { halt: 0, walk: 0.1, trot: 0.24, canter: 0.34 },
-  first: { obedience: 4, bond: 3 }, // la première fois
-  better: { obedience: 2, bond: 1.5 }, // une étoile de plus
+  first: { obedience: 2.5, bond: 2 }, // la première fois (tout savoir : autant qu'une dizaine de séances de longe)
+  better: { obedience: 1.5, bond: 1 }, // une étoile de plus
   again: { obedience: 0.5, bond: 0.5 }, // refaire un exercice connu
   againDay: 6, // au plus, par jour de jeu
   star2: 0.62,
@@ -122,7 +122,7 @@ export function effort(a, gait, dt) {
 }
 
 /** Un exercice qui commence. */
-export const newGoal = (id) => ({ id, value: 0, off: 0, still: 0, wait: false, breaks: 0, slips: 0, sides: {} });
+export const newGoal = (id) => ({ id, value: 0, off: 0, still: 0, wait: false, isHeld: true, breaks: 0, slips: 0, sides: {} });
 
 /** Un tour de plus à cette allure (tours, en fraction) ; quitter le trot trop longtemps ramène au tour entier. */
 function countLap(goal, { arc, gait }, want, dt) {
@@ -145,11 +145,15 @@ const COUNT = {
   change: (goal, f) => { goal.value += f.count('changed'); },
   halt: (goal, f, dt) => {
     if (f.count('halted')) goal.wait = true;
-    if (f.gait !== 'halt') goal.wait = false;
+    if (f.gait !== 'halt') {
+      goal.wait = false;
+      goal.isHeld = false; // (isHeld : il est resté assez longtemps sans bouger, il peut repartir)
+    }
     goal.still = goal.wait ? goal.still + dt : 0;
     if (goal.still < GROUNDWORK.holdStill) return;
     goal.value += 1;
     goal.wait = false;
+    goal.isHeld = true;
   },
   come: (goal, f) => { goal.value += f.count('came'); },
   back: (goal, f) => { goal.value += f.count('backed'); },

@@ -2,13 +2,10 @@
 // vrai demi-tour vers toi, vient à toi, recule, cède les hanches, ou te suit sans longe. Le jeu (src/game/Groundwork.js) lui
 // donne tes ordres, le cercle possible (groundworkCircle.js) et recopie sa place, son cap et sa vitesse sur le vrai cheval.
 import { CIRCLE, circleTurn, onCircle, wrapAngle } from './groundworkCircle.js';
-import { GAITS, PACE, pace, stopLength } from './groundworkGait.js';
-import { leadAim, slotPoint } from './leading.js';
+import { GAITS, PACE, pace, spin, still, stopLength } from './groundworkGait.js';
+import { stepJoin } from './groundworkJoin.js';
 
 export const MOVE = {
-  turnEase: 7, // (1/s) sa rotation ne part pas d'un coup
-  turnStill: 1.25, // (rad/s) au plus, sur place
-  turnMove: 1.6,
   drift: 0.7, // (m/s) le cercle grandit ou rétrécit
   inward: 1.3, // (rad/s) le demi-tour vers toi
   faceTime: 0.45, // (s) il te regarde, au milieu du demi-tour
@@ -19,25 +16,20 @@ export const MOVE = {
   again: 1.4, // (m) tu t'éloignes : il revient vers toi
   backDist: 1.45, // (m) trois pas en arrière
   backPace: 0.52,
+  backLeast: 0.5, // (m) moins de place derrière lui : il ne recule pas
   hipAngle: 1.2, // (rad) les hanches s'écartent
   hipTime: 3.2, // (s) un pied après l'autre
   fore: 0.5, // (m, taille 1) ses antérieurs, devant son milieu : le pivot des hanches
   off: 0.72, // (m, taille 1) il ne te marche pas dessus
+  neck: { to: 1.35, off: 0.42 }, // (m, taille 1) son encolure, plus fine : elle ne passe pas sur toi non plus
 };
 const FAR_ROPE = 1; // (m) au bout de la corde, il presse le pas pour te suivre
 const HURRY = 1.25;
-const still = (m) => Math.abs(m.speed) < 0.03;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Un cheval qui commence, là où il est. dir : 1 à main gauche (il part de ta droite), -1 à main droite. */
 export function newMove({ x, z, heading, speed = 0, dir = 1, r = 4 }) {
   return { x, z, heading, speed, turn: 0, mode: 'near', gait: 'halt', dir, r, phase: '', t: 0, arc: 0, hipSide: 1, rest: null, follow: null, resume: 'walk' };
-}
-
-function spin(m, want, dt) {
-  const max = still(m) ? MOVE.turnStill : MOVE.turnMove;
-  m.turn += (clamp(want, -max, max) - m.turn) * Math.min(1, dt * MOVE.turnEase);
-  if (Math.abs(m.turn) < 0.004 && Math.abs(want) < 0.004) m.turn = 0;
 }
 
 const toYou = (m, at) => Math.atan2(at.x - m.x, at.z - m.z);
@@ -150,14 +142,14 @@ function stepNear(m, env, dt) {
 function stepBack(m, env, dt, out) {
   m.t += dt;
   const s = env.stride;
-  const left = MOVE.backDist * env.scale - m.done;
+  const left = Math.min(MOVE.backDist * env.scale - m.done, env.behind ?? Infinity); // (une barrière derrière : il s'arrête avant)
   const want = left > 0.02 ? -Math.min(MOVE.backPace * s, 0.12 + left) : 0;
   pace(m, m.t < 0.25 ? 0 : want, s, dt);
   spin(m, 0, dt);
   m.done += Math.max(0, -m.speed) * dt;
   if (left > 0.02 || !still(m)) return;
   rest(m, env);
-  out.push({ type: 'backed' });
+  out.push({ type: m.done < MOVE.backLeast * env.scale ? 'noRoomBehind' : 'backed' });
 }
 
 /** Les hanches tournent autour des antérieurs, qui restent presque en place. */
@@ -181,36 +173,17 @@ function stepHips(m, env, dt, out) {
   rest(m, env);
 }
 
-/** Le join-up : il marche à ton épaule sans rien, s'arrête et tourne avec toi (la place d'un cheval mené, leading.js). */
-function stepJoin(m, env, dt, out) {
-  const L = env.leader;
-  const spot = slotPoint(L, { side: 1, mounted: false, rank: 0 }, env.size);
-  const fwd = { x: Math.sin(L.heading), z: Math.cos(L.heading) };
-  const aim = leadAim(m, spot, fwd, L.speed, PACE.trot * env.stride);
-  const go = aim.speed > 0.05;
-  pace(m, aim.speed, env.stride, dt);
-  const want = go ? Math.atan2(aim.x - m.x, aim.z - m.z) : L.heading;
-  spin(m, wrapAngle(want - m.heading) * (go ? 2.6 : 1.8), dt);
-  const f = (m.follow ??= { dist: 0, stops: 0, moving: false });
-  f.dist += Math.max(0, m.speed) * dt;
-  if (L.speed > 0.6 && m.speed > 0.5) f.moving = true;
-  if (f.moving && L.speed < 0.1 && still(m)) {
-    f.moving = false;
-    f.stops += 1;
-    out.push({ type: 'stoppedWith' });
-  }
-}
-
-/** Il ne te marche jamais dessus : son corps s'écarte de toi. */
+/** Il ne te marche jamais dessus : son corps, et son encolure, s'écartent de toi. */
 function keepOff(m, env) {
   const s = Math.sin(m.heading);
   const c = Math.cos(m.heading);
   const half = MOVE.off * env.scale;
-  const t = clamp((env.at.x - m.x) * s + (env.at.z - m.z) * c, -half, half);
+  const along = (env.at.x - m.x) * s + (env.at.z - m.z) * c;
+  const t = clamp(along, -half, MOVE.neck.to * env.scale);
   const dx = m.x + s * t - env.at.x;
   const dz = m.z + c * t - env.at.z;
   const d = Math.hypot(dx, dz);
-  const need = MOVE.off * env.scale + 0.1;
+  const need = t > half ? MOVE.neck.off * env.scale : half + 0.1;
   if (d >= need || d < 1e-4) return;
   m.x += (dx / d) * (need - d) * 0.2;
   m.z += (dz / d) * (need - d) * 0.2;
@@ -221,7 +194,7 @@ const STEPS = { circle: stepCircle, change: stepChange, come: stepCome, near: st
 /**
  * Une image. env : { at (toi), circle ({ x, z, r, ok }), scale, stride (vitesse d'une foulée de 1), nose (m, de son milieu
  * à ses naseaux), clear (0 à 1 : la voie est libre devant lui), push (m/s : l'élan qu'il prend pour sauter), isAir (en
- * plein saut), leader et size (join-up, comme leading.js) }.
+ * plein saut), behind (m : la place derrière lui, pour reculer), leader et spot (join-up : toi, et sa place) }.
  * m.arc : le chemin fait autour de toi pendant cette image (rad). Renvoie ce qui vient d'arriver ([{ type }]).
  */
 export function stepMove(m, env, dt) {
@@ -243,11 +216,16 @@ const goCircle = (m, gait) => {
   m.stood = false;
 };
 const start = (m, mode, phase = '') => Object.assign(m, { mode, phase, t: 0, done: 0, follow: null });
-const step = (m, by) => GAITS[clamp(GAITS.indexOf(m.gait) + by, 0, GAITS.length - 1)];
+const step = (gait, by) => GAITS[clamp(GAITS.indexOf(gait) + by, 0, GAITS.length - 1)];
+/** L'allure qu'il a, ou qu'il reprendra après son demi-tour. */
+export const gaitAsked = (m) => (m.mode === 'change' ? m.resume : m.gait);
 
 const ORDERS = {
-  faster: (m) => goCircle(m, m.mode === 'circle' ? step(m, 1) : 'walk'),
-  slower: (m) => { if (m.mode === 'circle') m.gait = step(m, -1); },
+  faster: (m) => {
+    if (m.mode === 'change') m.resume = step(m.resume, 1);
+    else goCircle(m, m.mode === 'circle' ? step(m.gait, 1) : 'walk');
+  },
+  slower: (m) => { m[m.mode === 'change' ? 'resume' : 'gait'] = step(gaitAsked(m), -1); },
   change: (m) => {
     m.resume = m.gait === 'halt' ? 'walk' : m.gait;
     start(m, 'change', 'slow');
@@ -260,12 +238,14 @@ const ORDERS = {
 /** Quels ordres il comprend, là où il en est. */
 const FROM = {
   circle: ['faster', 'slower', 'change', 'come'],
+  change: ['faster', 'slower'], // (en plein demi-tour : pour après)
   near: ['faster', 'back', 'hips', 'join'],
   join: ['faster', 'come'],
   come: ['faster'],
 };
 
-export const canOrder = (m, cmd) => !!FROM[m.mode]?.includes(cmd) && !(cmd === 'slower' && m.gait === 'halt') && !(cmd === 'faster' && m.gait === 'canter');
+export const canOrder = (m, cmd) => !!FROM[m.mode]?.includes(cmd)
+  && !(cmd === 'slower' && gaitAsked(m) === 'halt') && !(cmd === 'faster' && gaitAsked(m) === 'canter');
 
 /** Il obéit à l'ordre (faux : pas maintenant, il est en plein demi-tour). */
 export function order(m, cmd) {

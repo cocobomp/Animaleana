@@ -1,5 +1,5 @@
 // Textes du travail à pied (src/game/Groundwork.js, src/ui/groundworkPad.js). Branchés dans src/i18n.js (Object.assign).
-// Variantes _f : la jument, la ponette.
+// Variantes _f : la jument, la ponette. À la fin : sa fiche d'aide (src/ui/help.js).
 
 export const GROUNDWORK_FR = {
   gw_start: 'Travail à pied',
@@ -48,6 +48,9 @@ export const GROUNDWORK_FR = {
   gw_ex_jump: 'Le petit saut',
   gw_ex_free: 'En liberté',
   gw_ex_joinup: 'Le join-up',
+  gw_choose: 'Choisir un exercice',
+  gw_starsOf: '{n} étoiles sur 3',
+  gw_closed: 'pas encore ouvert',
   gw_bravo: 'Bravo !',
   gw_better: 'Encore mieux !',
   // Les badges de sa fiche
@@ -62,6 +65,8 @@ export const GROUNDWORK_FR = {
   gw_cardCount_one: '{n} exercice sur {total}',
   // Ce qu'il te dit
   gw_noRoom: 'Trop serré ici. Avance un peu vers le milieu.',
+  gw_noRoomBehind: 'Pas la place derrière lui. Avance un peu.',
+  gw_noRoomBehind_f: 'Pas la place derrière elle. Avance un peu.',
   gw_tiredFaster: 'Il est un peu fatigué : pas plus vite.',
   gw_tiredFaster_f: 'Elle est un peu fatiguée : pas plus vite.',
   gw_noFaster: 'Elle attend un petit : tout doux.',
@@ -122,6 +127,9 @@ export const GROUNDWORK_EN = {
   gw_ex_jump: 'The little jump',
   gw_ex_free: 'At liberty',
   gw_ex_joinup: 'Join-up',
+  gw_choose: 'Choose an exercise',
+  gw_starsOf: '{n} stars out of 3',
+  gw_closed: 'not open yet',
   gw_bravo: 'Well done!',
   gw_better: 'Even better!',
   gw_badge_listens: 'Good listener',
@@ -134,6 +142,8 @@ export const GROUNDWORK_EN = {
   gw_cardCount: '{n} of {total} exercises',
   gw_cardCount_one: '{n} of {total} exercises',
   gw_noRoom: 'Too tight here. Move a little towards the middle.',
+  gw_noRoomBehind: 'No room behind him. Move away a little.',
+  gw_noRoomBehind_f: 'No room behind her. Move away a little.',
   gw_tiredFaster: 'He is a little tired: no faster.',
   gw_tiredFaster_f: 'She is a little tired: no faster.',
   gw_noFaster: 'She is expecting a foal: nice and easy.',
@@ -148,4 +158,25 @@ export const GROUNDWORK_EN = {
   gw_no_lame: '{name} is lame and needs rest.',
   gw_no_tired: '{name} is too tired. Let him rest.',
   gw_no_tired_f: '{name} is too tired. Let her rest.',
+};
+
+/** « Comment faire ? » : le travail à pied. */
+export const GROUNDWORK_HELP = {
+  id: 'groundwork', icon: '🐎', where: 'paddock', needs: ['horse'],
+  title: { fr: 'Faire du travail à pied : il tourne autour de toi', en: 'Do groundwork: your horse circles around you' },
+  keys: 'travail à pied longe liberté cercle tourner autour stick caveçon plots barres join-up licol cordelette groundwork lunge line liberty circle cavesson cones poles join-up',
+  steps: {
+    fr: ['Mène ton cheval en main, au pré, au paddock ou dans la carrière, puis touche « Travail à pied ».',
+      '« Au pas » : il part sur un cercle autour de toi. Ensuite : plus vite, plus doucement, « Change de main », « Viens ».',
+      'En haut, ton but du moment. Réussis-le : l\'exercice suivant s\'ouvre. Touche le but pour en refaire un autre.',
+      'Marche avec le joystick : le cercle te suit. Trop serré ? Va vers le milieu.',
+      'Le stick, la longue longe, le caveçon, les plots et les barres sont à la sellerie. Pour commencer, un licol ou une cordelette suffit.',
+      'Le dernier exercice, le join-up : il te suit partout sans rien.'],
+    en: ['Lead your horse in hand, in the field, the paddock or the arena, then tap "Groundwork".',
+      '"Walk on": he circles around you. Then: faster, slower, "Change rein", "Come".',
+      'At the top is your goal. Do it and the next exercise opens. Tap the goal to do another one again.',
+      'Walk with the joystick: the circle follows you. Too tight? Move to the middle.',
+      'The stick, long line, cavesson, cones and poles are in the tack shop. To start, a halter or a neck rope is enough.',
+      'The last exercise is join-up: he follows you everywhere with nothing on.'],
+  },
 };

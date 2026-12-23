@@ -14,6 +14,7 @@
 import { spend } from './profile.js';
 import { getBreed } from './species.js';
 import { canRide } from './animal.js';
+import { hasJoined } from './groundwork.js';
 import { GROUNDWORK_GEAR, GROUNDWORK_ORDER, isHandTool } from './groundworkGear.js';
 
 /** Couleurs des couvertures, licols et colliers (les anciennes sauvegardes utilisent ces clés). */
@@ -640,7 +641,8 @@ export const LIBERTY_BOND = 75;
 export function canLead(a, { strict = false } = {}) {
   if (a.species !== 'horse') return { ok: true };
   if (!strict && wears(a, 'neckRope')) return { ok: true };
-  if (!strict && (a.bond ?? 0) >= LIBERTY_BOND && !(wears(a, 'halter') || wears(a, 'bridle'))) return { ok: true, liberty: true };
+  // (le join-up appris à pied : il te suit partout, même avant d'être ton meilleur ami)
+  if (!strict && ((a.bond ?? 0) >= LIBERTY_BOND || hasJoined(a)) && !(wears(a, 'halter') || wears(a, 'bridle'))) return { ok: true, liberty: true };
   return wears(a, 'halter') || wears(a, 'bridle') ? { ok: true } : { ok: false, reason: 'needHalter' };
 }
 

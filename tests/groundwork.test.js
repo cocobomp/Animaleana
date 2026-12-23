@@ -55,11 +55,12 @@ describe('les exercices se débloquent avec ce cheval', () => {
     const a = horse({ bond: 20 });
     a.skills.obedience = 20;
     finishExercise(a, 'walk', 3, 1);
-    expect([a.bond, a.skills.obedience]).toEqual([23, 24]);
+    const { bond, obedience } = GROUNDWORK.first;
+    expect([a.bond, a.skills.obedience]).toEqual([20 + bond, 20 + obedience]);
     finishExercise(a, 'walk', 1, 1);
     expect(starsFor(a, 'walk')).toBe(3);
     for (let i = 0; i < 30; i++) finishExercise(a, 'walk', 1, 1);
-    expect(a.bond).toBeCloseTo(23 + GROUNDWORK.againDay * GROUNDWORK.again.bond, 5);
+    expect(a.bond).toBeCloseTo(20 + bond + GROUNDWORK.againDay * GROUNDWORK.again.bond, 5);
   });
 });
 
@@ -84,8 +85,13 @@ describe('ce que compte chaque exercice', () => {
     const goal = newGoal('halt');
     trackGoal(goal, { ...events('halted'), gait: 'halt' }, DT);
     expect(goal.value).toBe(0);
+    expect(goal.isHeld).toBe(true); // (il était déjà arrêté : on peut le faire partir)
+    trackGoal(goal, frame({ gait: 'walk' }), DT);
+    trackGoal(goal, { ...events('halted'), gait: 'halt' }, DT);
+    expect(goal.isHeld).toBe(false);
     for (let i = 0; i < 60; i++) trackGoal(goal, frame({ gait: 'halt' }), DT);
     expect(goal.value).toBe(1);
+    expect(goal.isHeld).toBe(true);
   });
 
   it('les hanches : des deux côtés, pas deux fois du même', () => {

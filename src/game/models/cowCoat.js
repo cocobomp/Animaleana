@@ -347,6 +347,7 @@ const COLOR_F = /* glsl */ `
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));
+  ruSkin = max(ruBare, keep);
   // (poil foncé : lustré, le ciel s'y reflète un peu — il était noir mat, comme du feutre)
   ruGloss = (1.0 - smoothstep(0.03, 0.3, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - keep);
   // (mèches du gros plan : dans les creux du corps, elles sont à l'ombre ; la peau dessous aussi)
@@ -424,7 +425,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * cUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * cUnder;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(0.02, roughnessFactor), 0.0, cNoHair);');
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v12';
+  mat.customProgramCacheKey = () => 'cow-coat-v13';
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

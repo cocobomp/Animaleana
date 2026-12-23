@@ -285,6 +285,7 @@ const COLOR_F = /* glsl */ `
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));
+  ruSkin = ruBare;
   ruGloss = 0.35 * (1.0 - smoothstep(0.08, 0.4, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - smoothstep(0.0, 1.0, gStyle.y * 10.0));
   // (sous les mèches, la peau est éclairée comme elles : ni lustre, ni liseré, ni reflet du ciel)
   ruUnder = step(gStyle.y, -0.5) * step(-1.5, gStyle.y) * (1.0 - ruBare);
@@ -340,7 +341,7 @@ export function goatMaterial(src, uniforms) {
     addRuminantLook(sh, GOAT_LOOK);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * ruUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * ruUnder;');
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v8';
+  mat.customProgramCacheKey = () => 'goat-coat-v9';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

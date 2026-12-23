@@ -17,6 +17,9 @@ export function fmtHundredths(s) {
 /** « −0,42 s », « +1,10 s ». */
 export const fmtGap = (gap) => `${gap < 0 ? '−' : '+'}${fmtHundredths(Math.abs(gap))} s`;
 
+/** « ! ? : % » ne passent jamais seuls à la ligne (espace insécable). */
+const keepMarks = (text) => text.replace(/ ([!?:%])/g, '\u00a0$1');
+
 export class WesternHud {
   constructor(hud) {
     this.hud = hud;
@@ -53,7 +56,7 @@ export class WesternHud {
 
   /** Un mot bref au-dessus du cheval ('good' | 'bad' | ''). */
   say(text, tone = '', ms = NOTE_MS) {
-    this.note.textContent = text;
+    this.note.textContent = keepMarks(text);
     this.note.className = `we-note ${tone}`;
     this.note.hidden = false;
     void this.note.offsetWidth;

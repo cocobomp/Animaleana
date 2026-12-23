@@ -98,16 +98,19 @@ body.we-on #toasts { visibility: hidden; }
   position: absolute;
   top: 27%;
   left: 50%;
-  max-width: calc(100vw - 28px);
+  width: max-content;
+  max-width: min(calc(100vw - 28px), 330px);
   padding: 7px 18px;
-  border-radius: 999px;
+  border-radius: 22px;
   background: rgba(60, 36, 18, 0.86);
   color: #fff;
   font-size: 1.22rem;
   font-weight: 800;
   text-align: center;
+  text-wrap: balance;
   transform: translate(-50%, -50%);
 }
+.we-on .actv-hint { text-wrap: balance; }
 .we-note[hidden] { display: none; }
 .we-note.good { background: #ffd84d; color: #3a2508; }
 .we-note.bad { background: #ff9a80; color: #45150a; }

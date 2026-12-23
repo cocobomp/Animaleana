@@ -11,7 +11,7 @@ const GROUPS = [
   },
   { gene: 'body', recipe: ['corps'], mix: ['back', 'girth', 'tuck', 'chest', 'slope', 'neck', 'neckSlim'] },
   { gene: 'legs', mix: ['legs', 'legW'] },
-  { gene: 'fur', mix: ['fur', 'ruff', 'feather', 'silky', 'fluffy', 'beard', 'tailFur'] },
+  { gene: 'fur', mix: ['fur', 'ruff', 'mane', 'feather', 'silky', 'fluffy', 'beard', 'tailFur'] },
   { gene: 'ears', pick: ['ears', 'earSize', 'earLen', 'earW', 'earSet', 'earTilt'] },
   { gene: 'tail', pick: ['tail', 'tailLen', 'tailThick', 'tailAction'] },
 ];

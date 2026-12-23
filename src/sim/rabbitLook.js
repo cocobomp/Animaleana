@@ -1,6 +1,6 @@
 // Gabarit des lapins réalistes (src/game/models/rabbitReal.js) : quel modèle 3D prend chaque lapin et ses proportions.
 //
-// Un seul modèle sert aux 6 races (src/sim/species.js, SPECIES.rabbit) : le lapin gris de Dakota.Hinkle (CC-BY 4.0,
+// Un seul modèle sert aux 10 races (src/sim/species.js, SPECIES.rabbit) : le lapin gris de Dakota.Hinkle (CC-BY 4.0,
 // oreilles dressées). Chaque race est obtenue en le déformant par ses os (pattes,
 // dos, tronc, encolure, tête, museau, oreilles, queue) et en poussant la peau pour le poil (angora, crinière du tête de
 // lion) ; des cartes de poils frangent la silhouette (poil long de l'angora, crinière et jupe du tête de lion, pinceaux

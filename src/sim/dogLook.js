@@ -133,6 +133,8 @@ const ONE = {
   tailAction: 0,
   // yeux gonflés (chiots : 0,2 → 20 % plus grands au centre)
   eyeBig: 0,
+  // crinière de lion autour de la face (chow-chow), en mèches seulement (dogCardPlan.js), 0 → 1
+  mane: 0,
   // tête d'un autre type de chien (dogForme.js) : mélange de formes, « retriever:0.7 courant:0.3 »
   forme: '',
   // corps d'un type de chien (dogCorps.js) : mélange de masses, « muscle:0.8 berger:0.2 »
@@ -143,7 +145,7 @@ const ONE = {
 const PUPPY_EYES = 0.32;
 
 /** Paramètres du gabarit mis dans la clé seulement s'ils ne sont pas nuls (tout nouveau paramètre va ici : voir dogBuild). */
-const KEY_IF_SET = new Set(['ringlets', 'tailAction', 'eyeBig', 'forme', 'corps']);
+const KEY_IF_SET = new Set(['ringlets', 'tailAction', 'eyeBig', 'mane', 'forme', 'corps']);
 
 /** Effilement de la queue selon son port (rayon perdu à la pointe) : le panache et la loutre s'affinent au bout. */
 const TAPER = { plume: 0.55, otter: 0.6, sabre: 0.4, whip: 0.4, sickle: 0.3, carrot: 0.3, curl: 0, stub: 0.15, level: 0.5, flag: 0.6, flat: 0.3, screw: 0.2, brush: 0.5 };

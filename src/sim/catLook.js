@@ -1,6 +1,6 @@
 // Gabarit des chats réalistes (src/game/models/catReal.js) : les proportions de chaque chat.
 //
-// Un seul modèle sert aux 15 races (src/sim/catBreeds.js) et à tous les âges : le chat de Claire (claireanne3d,
+// Un seul modèle sert aux 19 races (src/sim/catBreeds.js) et à tous les âges : le chat de Claire (claireanne3d,
 // CC-BY 4.0), chaton compris (proportions d'un petit : KITTEN_SHAPE). Chaque race est obtenue
 // en déformant le modèle par ses os (pattes, dos, tronc, encolure, tête, museau, oreilles, queue) et en poussant la
 // peau pour le poil (poil long, collerette, culottes, panache de la queue) ; le shader de la robe fait le reste (poil

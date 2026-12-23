@@ -1,0 +1,22 @@
+# Le relais « D'après une photo » (voir README.md). Aucun secret ici : Workers AI est branché par [ai].
+name = "ferme-photo"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "photo-ferme.bompard-digital.ch", custom_domain = true }]
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "DayCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DayCounter"]
+
+# Aucun journal : la photo ne laisse pas de trace.
+[observability]
+enabled = false

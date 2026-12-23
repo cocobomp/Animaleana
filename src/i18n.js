@@ -41,6 +41,8 @@ import { OPEN_DAY_FR, OPEN_DAY_EN } from './ui/openDayTexts.js'; // 🎪 portes 
 import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / 🔥 Hardcore (diff_*) et 🤝 vendre (sell_*)
 import { HUD_FR, HUD_EN } from './ui/hudTexts.js'; // barre du haut, menu et accueil (hud2_*, home_*)
 import { VALLEY_FR, VALLEY_EN } from './ui/valleyTexts.js'; // 🏮 la vallée : histoire et courses (va_*)
+import { CROSS_FR, CROSS_EN } from './ui/crossTexts.js'; // 🐾 croisés (cross_*)
+import { PHOTO_PET_FR, PHOTO_PET_EN } from './ui/photoPetTexts.js'; // 📷 son animal d'après une photo (pp_*)
 import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
 import { WESTERN_FR, WESTERN_EN } from './ui/westernTexts.js'; // 🤠 western et cross
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
@@ -156,6 +158,7 @@ const fr = {
   species: 'Espèce',
   breed: 'Race',
   mixBreed: 'Croisé',
+  mixBreed_f: 'Croisée',
   female: 'Femelle',
   male: 'Mâle',
   age: 'Âge',
@@ -299,6 +302,12 @@ const fr = {
   news_title: 'Quoi de neuf ?',
   news_intro: 'Les dernières nouveautés (toutes les autres sont dans ❓ Aide) :',
   news_ok: 'Continuer',
+  news_mix: 'Des croisés :',
+  news_mix_d: 'à l\'animalerie, touche « Un croisé » et choisis deux races : border collie × berger australien, par exemple. Tes animaux de races différentes peuvent aussi avoir des petits.',
+  news_myPet: 'Mon vrai animal :',
+  news_myPet_d: 'à l\'animalerie, envoie une photo de ton chien, de ton chat, de ton cheval… et il arrive à la ferme avec sa race et ses couleurs. La photo n\'est pas gardée.',
+  news_moreBreeds: 'Dix-neuf races de plus :',
+  news_moreBreeds_d: 'dogue allemand, chow-chow, berger des Shetland, angora turc, bleu russe, shire, lipizzan, lapin papillon…',
   news_allFur: 'De vrais pelages pour tous :',
   news_allFur_d: 'chats, lapins, moutons, chèvres, vaches, poneys et tous les chiens. Caresse-les ou brosse-les pour les voir de tout près.',
   news_neckRope: 'La cordelette :',
@@ -2903,6 +2912,12 @@ const en = {
   news_title: 'What\'s new?',
   news_intro: 'The latest news (everything else is in ❓ Help):',
   news_ok: 'Continue',
+  news_mix: 'Crossbreeds:',
+  news_mix_d: 'at the pet shop, tap "A crossbreed" and pick two breeds: border collie × Australian shepherd, for example. Your animals of different breeds can have babies too.',
+  news_myPet: 'My real pet:',
+  news_myPet_d: 'at the pet shop, send a photo of your dog, cat, horse… and they come to the farm with their breed and their colours. The photo is not kept.',
+  news_moreBreeds: 'Nineteen more breeds:',
+  news_moreBreeds_d: 'Great Dane, chow chow, Shetland sheepdog, Turkish Angora, Russian Blue, Shire horse, Lipizzan, English Spot rabbit…',
   news_allFur: 'Real coats for everyone:',
   news_allFur_d: 'cats, rabbits, sheep, goats, cows, ponies and all the dogs. Stroke or brush them to see their fur up close.',
   news_neckRope: 'The neck rope:',
@@ -5174,6 +5189,10 @@ Object.assign(fr, DIFF_FR); // 🌱 Facile / 🔥 Hardcore, 🤝 vendre un anima
 Object.assign(en, DIFF_EN);
 Object.assign(fr, VALLEY_FR); // 🏮 la vallée (src/sim/valley.js)
 Object.assign(en, VALLEY_EN);
+Object.assign(fr, CROSS_FR); // 🐾 croisés (src/sim/crossBreed.js)
+Object.assign(en, CROSS_EN);
+Object.assign(fr, PHOTO_PET_FR); // 📷 son animal d'après une photo (src/ui/photoPet.js)
+Object.assign(en, PHOTO_PET_EN);
 Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
 Object.assign(en, TEEN_EN);
 Object.assign(fr, WESTERN_FR);

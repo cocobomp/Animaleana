@@ -27,6 +27,7 @@ import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { GO_HOLD, restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { holdShape, releaseShape } from './shapeCache.js';
 import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
 
 /** Clé du GLB (assets.js) : jamais « sheep » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -665,7 +666,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   const base = realSheepBase(src);
   const stage = look.lamb ? 'baby' : look.young ? 'young' : 'adult';
   const B = sheepBuild(look, { breed: breedId, stage, sex: look.sex ?? 'f' });
-  const S = shapeFor(base, B);
+  const S = holdShape(shapeFor(base, B));
   const H = S.heads;
   const names = base.names;
   const nb = names.length;
@@ -929,6 +930,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     model.anim.dispose();
     shells.dispose();
     model.cards?.dispose();
+    releaseShape(base.shapes, S);
     shadow.geometry.dispose();
     shadow.material.dispose();
     horns?.customDepthMaterial?.dispose();

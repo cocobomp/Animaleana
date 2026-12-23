@@ -13,6 +13,7 @@ y accéder. À tenir à jour à chaque changement d'hébergement.
 | Sauvegardes en ligne | Cloud Firestore (Google, projet `lafermeamadichelle`) | **Suisse : région `europe-west6` (Zurich)**, créée le 17 octobre 2026, impossible à changer ensuite | Les parties (profils, animaux, progression) de chaque compte, rien d'autre | Console : https://console.firebase.google.com/project/lafermeamadichelle/firestore |
 | Avis des joueurs (« 💌 Ton avis ») | Cloud Firestore (même base, collection `feedback`) | **Suisse : `europe-west6` (Zurich)** | Les petits messages des joueurs : un smiley, une sorte, un texte court et un contexte sans donnée personnelle (voir « Les avis des joueurs ») | Console : https://console.firebase.google.com/project/lafermeamadichelle/firestore/databases/-default-/data/~2Ffeedback |
 | Connexion avec Google | Firebase Authentication (Google) | Infrastructure mondiale de Google, pas de choix de pays possible | L'identifiant du compte Google et son adresse e-mail (fournis par Google) ; aucun mot de passe n'est gardé par le jeu | Console : https://console.firebase.google.com/project/lafermeamadichelle/authentication/users |
+| Photo de « 📷 Mon vrai animal » | Cloudflare (relais `ferme-photo`, Workers AI) | Réseau mondial de Cloudflare, pas de choix de pays | **Rien n'est gardé** : la photo est lue puis oubliée (voir « 📷 Le relais des photos ») | https://photo-ferme.bompard-digital.ch (ne répond qu'au jeu) |
 | Parties sur l'appareil | Mémoire du navigateur (localStorage) | Sur le téléphone ou l'ordinateur lui-même | La partie, même sans Internet | — |
 
 Ce qui peut être en Suisse l'est : les sauvegardes et les avis des joueurs (les seules données gardées en ligne ; les
@@ -218,6 +219,21 @@ ajouter App Check.
 
 **Version « à emporter » (fichier)** : « 💌 Ton avis » n'y est pas proposé (comme le compte Google) : elle ne se
 connecte jamais à Internet et son stockage n'est pas celui du site, un avis n'en partirait jamais.
+
+## 📷 Le relais des photos
+
+« 📷 Mon vrai animal » (animalerie) : le joueur envoie une photo de son animal, le jeu le fabrique. La photo passe par un
+petit programme en ligne, le relais, qui demande à un modèle de vision quel animal c'est et répond par des identifiants du
+jeu. Code : `relay/photo/` (le relais, avec son README), `src/cloud/photoPet.js` (l'envoi), `src/sim/photoPet.js` (la
+réponse → l'animal), `src/ui/photoPet.js` (l'écran).
+
+- **Pas de clé** : le modèle (Cloudflare Workers AI) est branché au relais. Le jeu, qui est public, n'en contient aucune.
+- **Gratuit** : 20 photos par jour et par adresse Internet (une famille), 300 en tout, soit un tiers de la part offerte chaque jour. Au-delà, le
+  jeu dit de revenir demain.
+- **Rien n'est gardé** : ni photo, ni journal, ni adresse. Le compteur du jour garde des empreintes brouillées, effacées à
+  minuit (heure UTC).
+- **Seulement sur le site** : l'appli des stores n'envoie rien sur Internet, la carte n'y est pas.
+- **À refaire quand les races changent** : le relais contient la liste des races du jeu (voir son README).
 
 ## 📈 Les retours des joueurs
 

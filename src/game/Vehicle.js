@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { towCar, horseTrailer, car, crate, trunk, cargoMesh, disposeVehicle } from './models/vehicles.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
 import { growthScale, lifeStage, stageLook } from '../sim/animal.js';
+import { crossSig } from '../sim/crossBreed.js';
 import { sheepFleece } from '../sim/sheepLook.js';
 import { goatLookOf, goatUdderFill } from '../sim/goatLook.js';
 import { cowLookOf, cowUdderFill } from '../sim/cowLook.js';
@@ -366,7 +367,7 @@ export class TripVehicle {
     if (!f && !(e?.model?.realSheep || e?.model?.realGoat)) {
       this.smallFits ??= new Map();
       const look = travelLook(a);
-      const key = `${a.species}|${a.breed}|${lifeStage(a)}|${a.sex}`;
+      const key = `${a.species}|${a.breed}${crossSig(a.look)}|${lifeStage(a)}|${a.sex}`;
       if (!this.smallFits.has(key)) {
         const m = buildAnimalModel(a.species, look, a.breed);
         this.smallFits.set(key, smallFitOf(m));
@@ -403,7 +404,7 @@ export class TripVehicle {
     if (!md) {
       this.cowFits ??= new Map();
       const look = travelLook(a);
-      const key = `${look.breed}|${look.calf}|${look.young}|${look.sex}`;
+      const key = `${look.breed}${crossSig(look)}|${look.calf}|${look.young}|${look.sex}`;
       if (!this.cowFits.has(key)) {
         const m = buildAnimalModel('cow', look, a.breed);
         this.cowFits.set(key, m.realCow ? { noseZ: m.noseZ, rumpZ: m.rumpZ, saddleY: m.saddleY } : null);

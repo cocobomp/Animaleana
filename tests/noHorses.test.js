@@ -16,7 +16,7 @@ beforeAll(async () => {
   globalThis.document = globalThis.document ?? { documentElement: {} };
   help = await import('../src/ui/help.js');
   G = await import('../src/game/Game.js');
-});
+}, 40_000); // (tout le jeu est chargé : long sur un ordinateur occupé)
 
 function farm(kinds) {
   const p = startFarm({ ...createProfile('Lou', 'manage'), money: 5000 }, kinds);

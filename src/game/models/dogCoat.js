@@ -16,6 +16,8 @@
 // Le même shader pousse la peau le long de la normale pour l'embonpoint (ventre et flancs) et la respiration.
 
 import * as THREE from 'three';
+import { isCross } from '../../sim/crossBreed.js';
+import { crossDogPlan } from '../../sim/crossDogCoat.js';
 import { coatFeatures, trimCoat } from './dogFeatures.js';
 import { NOISE_F, noiseTexture } from './dogNoise.js';
 import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
@@ -40,17 +42,35 @@ const lum = (c) => {
   const b = (c & 255) / 255;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+/** Collier blanc des chiens de berger bicolores ou tricolores (0 à 1). */
+const COLLAR = { border_collie: 1, sheltie: 1, corgi: 0.6 };
+/** Races fauves à masque noir. */
+const MASKED = ['bouledogue', 'malinois', 'carlin', 'boxer', 'dogue_allemand'];
+/** Plaques des robes à fond blanc : leur quantité (0,7 pour les autres races). */
+const BLOBS = {
+  jack_russell: 0.45, cavalier: 0.75, epagneul_breton: 0.85, bouledogue: 1, cocker: 0.8, galgo: 0.8, whippet: 0.8, lagotto: 0.6, shih_tzu: 0.85,
+};
 const mixHex = (a, b, t) => {
   const ca = new THREE.Color(a);
   return ca.lerp(new THREE.Color(b), t).getHex();
 };
 const scaleHex = (a, k) => new THREE.Color(a).multiplyScalar(k).getHex();
 
+/** Robe d'un croisé : les masques de ses deux races, mélangés (src/sim/crossDogCoat.js). */
+function crossPlan(look) {
+  const plans = look.mix.map((id, i) => coatPlan({ ...look.robes[i], breed: id, seed: look.seed }, id));
+  const P = crossDogPlan(plans, look.genes, plans[0].seed);
+  P.dark = lum(P.base) < 0.16;
+  P.sheen = P.dark ? 1 : 0;
+  return P;
+}
+
 /**
  * Masques de la robe d'un chien, d'après sa robe du jeu (look : pattern, coat, secondary, third, colorName, seed)
  * et sa race. Renvoie { base, ...forces et couleurs } (voir COLOR_F).
  */
 export function coatPlan(look = {}, breedId = null) {
+  if (isCross(look) && look.robes) return crossPlan(look);
   const coat = look.coat ?? 0xc98c43;
   const sec = look.secondary ?? coat;
   const third = look.third ?? sec;
@@ -71,7 +91,7 @@ export function coatPlan(look = {}, breedId = null) {
     iris: look.eye ?? null,
   };
   const white = (c) => lum(c) > 0.62;
-  const hound = ['beagle', 'coonhound'].includes(breed);
+  const hound = ['beagle', 'coonhound', 'basset'].includes(breed);
   // (berger islandais : pas l'urajiro du shiba — collier, liste, poitrail et pattes blancs comme un colley)
   const urajiro = ['shiba', 'akita'].includes(breed);
   if (/Bring|Brindle/.test(name)) {
@@ -100,11 +120,13 @@ export function coatPlan(look = {}, breedId = null) {
       P.light = 0.5;
       P.lightColor = mixHex(coat, 0xf2cf9a, 0.45);
     }
-    if (/Fauve|Fawn/.test(name) && ['bouledogue', 'malinois', 'carlin', 'boxer'].includes(breed)) {
+    if (/Fauve|Fawn/.test(name) && MASKED.includes(breed)) {
       P.mask = breed === 'malinois' ? 1 : 0.9;
       P.maskEars = breed === 'malinois' ? 1 : 0.3;
     }
     if (breed === 'malinois') P.sable = Math.max(P.sable, 0.5);
+    // (chow-chow : lèvres et museau sombres, sauf le crème)
+    if (breed === 'chow_chow' && lum(coat) < 0.6) P.mask = 0.5;
   } else if (pattern === 'tan') {
     if (breed === 'berger_allemand' || breed === 'yorkshire') {
       // Selle (noire ou bleu acier) sur fond feu ; masque du berger.
@@ -158,8 +180,8 @@ export function coatPlan(look = {}, breedId = null) {
     } else {
       // Border collie, corgi, berger islandais… : collier, liste, poitrail, pattes, bout de la queue. (Colley : liste
       // étroite, yeux dans le noir ; islandais : plus de blanc, collier.)
-      Object.assign(P, { reach: 0.42, legLevel: 0.55, face: 0.7, blaze: 1, tailTip: 1, collar: breed === 'border_collie' ? 1 : breed === 'corgi' ? 0.6 : 0 });
-      if (breed === 'border_collie') Object.assign(P, { blaze: 0.45 });
+      Object.assign(P, { reach: 0.42, legLevel: 0.55, face: 0.7, blaze: 1, tailTip: 1, collar: COLLAR[breed] ?? 0 });
+      if (breed === 'border_collie' || breed === 'sheltie') Object.assign(P, { blaze: 0.45 });
       if (breed === 'berger_islandais') Object.assign(P, { face: 0.5, blaze: 0.6, collar: 0.8, reach: 0.5, legLevel: 0.7 });
     }
   } else if (pattern === 'tricolor') {
@@ -179,7 +201,7 @@ export function coatPlan(look = {}, breedId = null) {
       // Tricolore foncé (bouvier bernois, berger australien, border) : noir, blanc, feux.
       P.under = 1;
       P.underColor = sec;
-      Object.assign(P, { reach: 0.4, legLevel: 0.4, face: 0.55, blaze: 1, tailTip: 1, collar: breed === 'border_collie' ? 0.8 : 0 });
+      Object.assign(P, { reach: 0.4, legLevel: 0.4, face: 0.55, blaze: 1, tailTip: 1, collar: breed === 'border_collie' || breed === 'sheltie' ? 0.8 : 0 });
       P.points = 1;
       P.pointsColor = third;
     } else if (white(coat)) {
@@ -205,8 +227,10 @@ export function coatPlan(look = {}, breedId = null) {
     if (white(coat)) {
       P.headPatch = breed === 'bouledogue' ? 0.5 : 1;
       P.patchColor = sec;
-      P.blobs = { jack_russell: 0.45, cavalier: 0.75, epagneul_breton: 0.85, bouledogue: 1, cocker: 0.8, galgo: 0.8, whippet: 0.8, lagotto: 0.6 }[breed] ?? 0.7;
+      P.blobs = BLOBS[breed] ?? 0.7;
       P.blobColor = sec;
+      // (dogue arlequin : des lambeaux noirs déchirés, de toutes tailles, semés sur tout le corps blanc)
+      if (breed === 'dogue_allemand') Object.assign(P, { headPatch: 0, blobs: 0, merle: 1, merleColor: sec });
       if (breed === 'epagneul_breton') {
         P.tick = 0.5;
         P.tickColor = sec;

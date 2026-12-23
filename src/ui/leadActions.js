@@ -1,13 +1,13 @@
 // Boutons du menu d'un cheval pour ce chantier : le mener au licol (ou lâcher la longe), le seller en amazone avant
 // de monter, et le petit mot gentil d'un poney miniature qu'on ne monte pas. Branchés dans src/ui/actions.js.
 import { t, ta } from '../i18n.js';
-import { getBreed } from '../sim/species.js';
+import { isTooSmall } from '../sim/crossBreed.js';
 import { freeStock, sizeFor, fitReason } from '../sim/gear.js';
 import { isLedInHand, leadHold } from '../sim/leading.js';
 import { SIDE_SADDLE_ITEM, seatStyle } from '../sim/sideSaddle.js';
 
 /** Poney miniature (Falabella, Mini-Shetland) : on ne le monte pas. */
-export const isMiniPony = (a) => !!getBreed(a.species, a.breed)?.noRide && !a.legacyRide; // (legacyRide : encore monté)
+export const isMiniPony = (a) => isTooSmall(a) && !a.legacyRide; // (legacyRide : encore monté)
 
 /** Le petit mot sous le nom d'un poney miniature, ou ''. */
 export const miniNote = (a) => (isMiniPony(a) ? ` · ${ta('mini_note', a)}` : '');

@@ -348,6 +348,7 @@ const COLOR_F = /* glsl */ `
   ruWet = nose * 0.85;
   ruHoof = hoof;
   ruBare = max(nose, hoof) + (1.0 - wool) * 0.4 * (1.0 - max(nose, hoof));
+  ruSkin = max(nose, hoof);
 }`;
 
 // Relief de la laine en grappes, bouclée ou longue, après la carte de normales de la matière (dérivées d'écran) ; les
@@ -394,7 +395,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v10${fine ? '-fine' : ''}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v11${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

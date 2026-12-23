@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
+import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { furShellMaterial } from './furShells.js';
@@ -870,14 +871,14 @@ export function catCoatMaterial(src, shared, opts) {
     // (pompon du bobtail, cmpStubK : ni relief ni occlusion de la texture — tous deux convergent en étoile au bout de la
     // longue queue d'origine, d'où viennent ses coordonnées : des plis en tourbillon au bout de la boule)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON_F}`)
+      .replace('#include <common>', `#include <common>\n${COMMON_F}\n${DARK_FUR_F}`)
       .replace('#include <color_fragment>', `float cmpStubK = cStub * smoothstep(0.3, 0.8, vCmpPart.y);\n#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}\nfloat cmpDark = furDark(diffuseColor.rgb) * cRole;\n${darkGlossF({ dark: 'cmpDark' })}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v24';
+  mat.customProgramCacheKey = () => 'cat-coat-v25';
   return mat;
 }
 

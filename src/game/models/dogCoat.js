@@ -21,6 +21,7 @@ import { crossDogPlan } from '../../sim/crossDogCoat.js';
 import { coatFeatures, trimCoat } from './dogFeatures.js';
 import { NOISE_F, noiseTexture } from './dogNoise.js';
 import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
+import { DARK_FUR_F } from './darkFur.js';
 import { EYE_PAINT_F, EYE_WET_F, eyeGlowF, eyeNormalF } from './dogEyes.js';
 import { eyeShineF } from './eyeShine.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
@@ -1551,7 +1552,7 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}`);
     addBelly(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON_F}`)
+      .replace('#include <common>', `#include <common>\n${COMMON_F}\n${DARK_FUR_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}\n#ifndef DOG_SHELL\n${HAIR_LIGHT_F}\nif (cmpEyeK > 0.5) ${eyeNormalF('cmpEyeTh').trim()}\n#endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${HAIR_SPECULAR_F}\nmaterial.specularColor *= 1.0 - 0.6 * cmpNoseK;`)
@@ -1561,7 +1562,7 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (cmpEyeK > 0.5) ${EYE_WET_F.trim()}\nelse if (cmpNoseK > 0.0) {\nreflectedLight.indirectSpecular *= 1.0 - 0.55 * cmpNoseK;\n${eyeShineF('0.07 * cmpNoseK').trim()}\n}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v37|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v38|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

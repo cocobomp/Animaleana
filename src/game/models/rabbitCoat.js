@@ -17,6 +17,7 @@
 
 import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
+import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { RABBIT_DRAWINGS_F } from './rabbitDrawings.js';
@@ -270,7 +271,9 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
   vec3 c = cBase;
   if (cPat < 0.5) {
     // unie : à peine plus clair dessous
-    c = mix(cBase, mix(cBase, vec3(1.0), 0.12), belly * 0.6);
+    // (un lapin noir l'est partout : éclaircis comme les autres, son ventre et ses pattes étaient gris)
+    float pale = smoothstep(0.0, 0.12, dot(cBase, vec3(0.2126, 0.7152, 0.0722)));
+    c = mix(cBase, mix(cBase, vec3(1.0), 0.12), belly * 0.6 * pale);
   } else if (cPat < 1.5) {
     // agouti : dos et flancs de la couleur, dessous, menton, tour des yeux et pompon dessous de la seconde
     float under = max(max(belly, inLeg * 0.8), max(chin * 0.9, tailUnder));
@@ -520,11 +523,11 @@ export function rabbitCoatMaterial(src, shared, opts) {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}\n${card ? GROUND_CARD_V : GROUND_V}`);
     addBelly(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON_F}`)
+      .replace('#include <common>', `#include <common>\n${COMMON_F}\n${DARK_FUR_F}`)
       .replace('#include <color_fragment>', card
         ? `#include <color_fragment>\nvec3 cardC0 = diffuseColor.rgb;\n${COLOR_F}\ndiffuseColor.rgb *= (0.93 + 0.26 * vCmpLow) * (0.76 + 0.3 * clamp(cardC0.r / max(cardC0.g, 0.05), 0.4, 1.0)) * (0.7 + 0.3 * (1.0 - pow(abs(vMapUv.x * 2.0 - 1.0), 2.0)));`
         : `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('(1.0 - cPlain)')}`)
+      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('(1.0 - cPlain)')}\nfloat cmpDark = furDark(diffuseColor.rgb) * (1.0 - cPlain);\n${darkGlossF({ dark: 'cmpDark' })}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.62, cHair.x), 0.45, cWet);');
     // (cartes : chaque mèche d'une teinte un peu à elle, ses bords un peu plus sombres que son milieu — une mèche ronde,
     // pas un ruban de papier d'une seule teinte vu de près)
@@ -536,7 +539,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v14-a2c' : 'rabbit-card-v14') : 'rabbit-coat-v14');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v15-a2c' : 'rabbit-card-v15') : 'rabbit-coat-v15');
   return mat;
 }
 

@@ -63,7 +63,7 @@ function newsLine(n) {
     case 'nobody': return L({ fr: 'Il n\'y a encore personne dont je m\'occupe ici.', en: 'There\'s nobody for me to look after here yet.' });
     case 'sick': return L({ fr: `⚠️ ${n.name} est ${n.sex === 'f' ? 'malade' : 'malade'} ! Il faudrait appeler le vétérinaire.`, en: `⚠️ ${n.name} is sick! We should call the vet.` });
     case 'need': return L({ fr: `${n.name} ${L(NEED_TEXT[n.need])}.`, en: `${n.name} ${L(NEED_TEXT[n.need])}.` }).replace('fatigué(e)', n.sex === 'f' ? 'fatiguée' : 'fatigué');
-    case 'pregnant': return L({ fr: `${n.name} attend un bébé 🍼, je la surveille.`, en: `${n.name} is expecting a baby 🍼, I'm keeping an eye on her.` });
+    case 'pregnant': return L({ fr: `${n.name} attend des petits 🍼, je la surveille.`, en: `${n.name} is expecting babies 🍼, I'm keeping an eye on her.` });
     default: return L({ fr: `Tout le monde va bien ! ${n.name} est ${n.sex === 'f' ? 'ma chouchoute' : 'mon chouchou'} 😊`, en: `Everyone's fine! ${n.name} is my favourite 😊` });
   }
 }

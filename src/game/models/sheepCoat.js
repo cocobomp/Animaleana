@@ -15,6 +15,8 @@ import * as THREE from 'three';
 
 import { isHigh } from '../gfx.js';
 import { HOOF_CLEFT } from './ruminantHooves.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
+import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 import { woolTile } from './woolTile.js';
@@ -25,6 +27,8 @@ const SHEEP_LOOK = ruminantLookUniforms('sheep');
 /** Uniformes d'un mouton (partagés par sa matière, son ombre et leurs clones). */
 export function makeSheepUniforms() {
   return {
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
+    ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     sWool: { value: new THREE.Color(0xeee6d6) },
     sFace: { value: new THREE.Color(0xe8dccb) },
     sLeg: { value: new THREE.Color(0xe2d6c4) },
@@ -344,6 +348,7 @@ const COLOR_F = /* glsl */ `
   ruWet = nose * 0.85;
   ruHoof = hoof;
   ruBare = max(nose, hoof) + (1.0 - wool) * 0.4 * (1.0 - max(nose, hoof));
+  ruSkin = max(nose, hoof);
 }`;
 
 // Relief de la laine en grappes, bouclée ou longue, après la carte de normales de la matière (dérivées d'écran) ; les
@@ -378,6 +383,8 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEGIN_V}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\n${LONG_V}`);
+    addBelly(sh);
+    addWet(sh);
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -388,7 +395,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v10${fine ? '-fine' : ''}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v11${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

@@ -30,6 +30,8 @@ import { sheepLookOf, sheepStage } from '../sim/sheepLook.js';
 import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GLB) : allures, dressée, traite, chevreau
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
 import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
+import { nestStep } from './nest.js'; // 🍼 la maman couchée dans son nid
+import { heavyPace } from '../sim/babies.js';
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
 
@@ -365,7 +367,7 @@ export class AnimalEntity {
     // Hauteur de la barre du haut quand le chat est perché dessus.
     const want = this.perch?.phase === 'on' ? 0.97 : 0;
     this.perchY = (this.perchY ?? 0) + (want - (this.perchY ?? 0)) * Math.min(1, dt * 10);
-    p.y = this.world.heightAt(p.x, p.z) + this.perchY;
+    p.y = this.world.heightAt(p.x, p.z) + this.perchY + (this.nest?.up ?? 0); // (nest : couchée sur la paille, le coussin)
   }
 
   /**
@@ -403,8 +405,8 @@ export class AnimalEntity {
     }
     // La nuit, chez lui, il se couche parfois pour dormir (une fois sur deux à peu près), et de temps en temps il
     // s'allonge un moment sur le flanc : le sommeil profond. Il se relève quand il se réveille (sleepPose).
-    if (this.sleeping && !this.ridden && !this.scripted && !this.herdCtrl) {
-      if (this.lieWant === undefined) this.lieWant = d.needs.energy < 80 && Math.random() < 0.5;
+    if ((this.sleeping || this.nest?.there) && !this.ridden && !this.scripted && !this.herdCtrl) {
+      if (this.lieWant === undefined || this.nest) this.lieWant = !!this.nest || (d.needs.energy < 80 && Math.random() < 0.5);
     } else this.lieWant = undefined;
     this.lieK = Math.max(0, Math.min(1, (this.lieK ?? 0) + (this.lieWant ? dt / 1.6 : -dt / 1.3)));
     // Sous la pluie (ou la neige), au pré : il bouge peu et tourne la croupe au vent (le vent change chaque jour).
@@ -667,7 +669,8 @@ export class AnimalEntity {
       st.scale.setScalar(bubbleScale(cam.fov, window.innerHeight));
       st.center.y = 1 + Math.sin(this.time * 3) * 0.04; // (elle pend sous l'étiquette et flotte un peu)
     }
-    if (this.waitingReal) st.visible = false; // (cheval caché en attendant son vrai modèle)
+    // (cheval caché en attendant son vrai modèle ; petits blottis contre leur mère : pas trois « Zzz » l'un sur l'autre)
+    if (this.waitingReal || this.nest?.mum) st.visible = false;
     return m;
   }
 
@@ -863,12 +866,13 @@ export class AnimalEntity {
 
   /** Les animaux ne se marchent pas dessus : ceux qui se chevauchent s'écartent doucement. */
   separate(ctx, dt) {
-    if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on') return;
+    if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on' || this.nest?.there) return;
     const p = this.root.position;
     let moved = false;
     const isHorse = this.data.species === 'horse';
     for (const o of ctx.entities) {
       if (o === this || o.inside || o.ridden || o.data.stalled) continue;
+      if (this.nest && o.nest) continue; // (🍼 une maman et ses petits blottis dans le nid)
       // (le chevreau qui tète se glisse sous le ventre de sa mère : ils ne s'écartent pas l'un de l'autre)
       if (o.nursing === this || this.nursing === o) continue;
       // (jumeaux qui tètent la même mère, chacun de son côté : ils ne se repoussent pas loin de la mamelle)
@@ -1076,6 +1080,8 @@ export class AnimalEntity {
           this.target.set(p.x + dir.x * 4, 0, p.z + dir.z * 4);
           this.targetSpeed = pushed ? this.sp.walkSpeed * 2.2 : (toGoal.lengthSq() > 0 ? this.sp.walkSpeed * 0.3 : 0);
         }
+      } else if (this.nest) {
+        nestStep(this, dt); // 🍼 l'heure de la naissance : couchée dans son nid, elle attend la joueuse (src/game/nest.js)
       } else if (this.sleeping) {
         this.targetSpeed = 0;
       } else if (d.following && d.species === 'dog') {
@@ -1249,7 +1255,7 @@ export class AnimalEntity {
       // au box », « Rentrer les chevaux »), il continue jusqu'au box même si l'enfant marche à côté de lui.
       this.lookT = Math.max(0, (this.lookT ?? 0) - dt); // (appelé, il te regarde de loin : lookAtPlayer)
       this.attending = (atBox || ((this.greetT > 0 || this.lookT > 0) && this.state !== 'walk')) && !this.sleeping && !this.herdCtrl && !d.following
-        && this.state !== 'eat' && this.state !== 'roll' && distPlayer < (atBox ? 4.5 : this.lookT > 0 ? 80 : 12);
+        && this.state !== 'eat' && this.state !== 'roll' && !this.nest && distPlayer < (atBox ? 4.5 : this.lookT > 0 ? 80 : 12);
       if (this.attending) {
         this.targetSpeed = 0;
         if (this.state === 'walk') {
@@ -1301,6 +1307,7 @@ export class AnimalEntity {
       } else if (!this.turning) this.turnRate = 0;
       this.turning = false; // (turnTo : il se tourne sur place)
       if (d.lame) this.targetSpeed = Math.min(this.targetSpeed, this.sp.walkSpeed * 0.55); // (il boite : il marche doucement)
+      if (this.belly) this.targetSpeed = Math.min(this.targetSpeed, this.sp.walkSpeed * heavyPace(this.belly)); // 🍼 (le ventre rond : elle ne court plus)
       if (this.perch?.phase !== 'on') this.speed += (this.targetSpeed - this.speed) * Math.min(1, dt * 3);
       // (l'animal se relève avant de partir : le modèle demande d'attendre — catReal.js, chat couché ou en boule)
       if (this.holdMove > 0) {

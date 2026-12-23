@@ -1,5 +1,5 @@
 // Textures peintes des décors des animaux de compagnie (src/game/care/home.js, hutch.js, petProps.js) : parquet,
-// enduit, boiseries peintes, tissus du panier, tapis tressé, terre cuite, feuilles, jardin derrière la porte-fenêtre,
+// enduit, boiseries peintes, tissus du panier, tapis tressé, terre cuite, feuilles,
 // gamelle à son nom, sac de croquettes… Comme textures.js : la peinture est tirée d'une graine (toujours la même)
 // et gardée d'une ouverture à l'autre ; chaque texture est neuve et libérée à la fermeture de la scène.
 
@@ -284,52 +284,6 @@ export function leafTexture(kind = 'monstera', seed = 7) {
     c.fill();
     c.restore();
   }, { key: `leaf|${kind}|${seed}`, repeat: false });
-}
-
-/** Le jardin derrière la porte-fenêtre : ciel clair, haie, massif fleuri, pelouse, un peu flou, très lumineux. */
-export function gardenTexture(seed = 9) {
-  const W = 256;
-  const H = 512;
-  return canvasTex(W, H, (c) => {
-    const r = rng(seed);
-    const sky = c.createLinearGradient(0, 0, 0, H * 0.55);
-    sky.addColorStop(0, '#d9ecf7');
-    sky.addColorStop(1, '#fff6e2');
-    c.fillStyle = sky;
-    c.fillRect(0, 0, W, H);
-    // arbres au loin
-    for (let i = 0; i < 9; i++) {
-      c.fillStyle = `rgba(${110 + r() * 40},${150 + r() * 30},${100 + r() * 30},0.55)`;
-      c.beginPath();
-      c.ellipse(r() * W, H * (0.38 + r() * 0.08), 30 + r() * 40, 40 + r() * 30, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-    // haie
-    c.fillStyle = '#6f9a5a';
-    c.fillRect(0, H * 0.48, W, H * 0.12);
-    for (let i = 0; i < 60; i++) {
-      c.fillStyle = `rgba(${80 + r() * 50},${120 + r() * 50},${60 + r() * 30},0.7)`;
-      c.beginPath();
-      c.arc(r() * W, H * (0.48 + r() * 0.1), 6 + r() * 12, 0, Math.PI * 2);
-      c.fill();
-    }
-    // pelouse
-    const lawn = c.createLinearGradient(0, H * 0.6, 0, H);
-    lawn.addColorStop(0, '#a8cf74');
-    lawn.addColorStop(1, '#8dbb5e');
-    c.fillStyle = lawn;
-    c.fillRect(0, H * 0.6, W, H * 0.4);
-    // fleurs
-    for (let i = 0; i < 70; i++) {
-      c.fillStyle = ['#f4c2c2', '#fff2a8', '#ffffff', '#e8a0c8', '#f3a65a'][Math.floor(r() * 5)];
-      c.beginPath();
-      c.arc(r() * W, H * (0.58 + r() * 0.08), 2 + r() * 3, 0, Math.PI * 2);
-      c.fill();
-    }
-    // lumière qui baigne tout
-    c.fillStyle = 'rgba(255,248,230,0.25)';
-    c.fillRect(0, 0, W, H);
-  }, { key: `garden|${seed}`, repeat: false });
 }
 
 /**

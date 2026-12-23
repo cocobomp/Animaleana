@@ -21,8 +21,10 @@ import { crossDogPlan } from '../../sim/crossDogCoat.js';
 import { coatFeatures, trimCoat } from './dogFeatures.js';
 import { NOISE_F, noiseTexture } from './dogNoise.js';
 import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
+import { DARK_FUR_F } from './darkFur.js';
 import { EYE_PAINT_F, EYE_WET_F, eyeGlowF, eyeNormalF } from './dogEyes.js';
 import { eyeShineF } from './eyeShine.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
 const MAX_UV = 3;
@@ -330,6 +332,7 @@ export function makeCoatUniforms() {
     cTickC: { value: new THREE.Color() },
     cLight: { value: new THREE.Vector2() }, // franges et dessous de la queue plus clairs, blanc au poitrail seulement
     cLightC: { value: new THREE.Color() },
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     cFat: { value: 0 }, // poussée du ventre et des flancs (m, repère du modèle)
     cBreath: { value: 0 }, // poussée de la cage thoracique (m)
     cWet: { value: 0 }, // poil mouillé (plus sombre, plus brillant)
@@ -1547,8 +1550,9 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${REST_V}`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}`);
+    addBelly(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON_F}`)
+      .replace('#include <common>', `#include <common>\n${COMMON_F}\n${DARK_FUR_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}\n#ifndef DOG_SHELL\n${HAIR_LIGHT_F}\nif (cmpEyeK > 0.5) ${eyeNormalF('cmpEyeTh').trim()}\n#endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${HAIR_SPECULAR_F}\nmaterial.specularColor *= 1.0 - 0.6 * cmpNoseK;`)
@@ -1558,7 +1562,7 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (cmpEyeK > 0.5) ${EYE_WET_F.trim()}\nelse if (cmpNoseK > 0.0) {\nreflectedLight.indirectSpecular *= 1.0 - 0.55 * cmpNoseK;\n${eyeShineF('0.07 * cmpNoseK').trim()}\n}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v37|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v38|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

@@ -9,6 +9,7 @@ import { gfx } from '../gfx.js';
 import { FurCards, cardShape, freeCardShapes, hasFurCards } from './furCards.js';
 import { CARD_KIND } from './furSow.js';
 import { PART } from './horseCoat.js';
+import { wetStamp } from './wetCoat.js';
 
 /** Races au pelage épais l'hiver ; true : jusque sur la face et les oreilles (ailleurs, elles restent au poil ras). */
 const SHAGGY = { shetland: true, mini_shetland: true, exmoor: true, islandais: false, falabella: false, fjord: false };
@@ -169,7 +170,7 @@ export function makeHorseCards({ B, S, breed, mix: races, scale, withersZ, coat,
   S.cards ??= new Map();
   const shape = cardShape(S.cards, `${races ?? breed}|${winter}`, { geo: S.coatGeo, count: plan.count, seed: 23, at: horseHairAt(plan, landmarks(S, withersZ)) });
   const u = coat.userData.horseUniforms;
-  const state = () => [u.hDirt, u.hLegMud, u.hLegWet, u.hSweat].map((x) => x.value.toFixed(2)).join('|');
+  const state = () => `${[u.hDirt, u.hLegMud, u.hLegWet, u.hSweat].map((x) => x.value.toFixed(2)).join('|')}|${wetStamp(u)}`;
   const cards = shape && new FurCards({ shape, coat, look: LOOK, plain, watch: state, ...rest });
   // (robe épaisse : le fond du pelage passe à l'ombre des mèches)
   u.hUnder.value = cards && plan.body > 0 ? 1 : 0;

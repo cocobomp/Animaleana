@@ -53,8 +53,7 @@ import { wellDonePreview, recordWellDone } from '../sim/wellDone.js'; // ⭐ la 
 import { todayDaily, dailyJustDone, DAILY, chestGolden } from '../sim/dailyChallenges.js'; // 🎯 les défis du jour de la ferme et le coffre
 import { localDay } from '../sim/saveFile.js'; // (☀️ bon retour : la date du calendrier)
 import {
-  NEEDS, createAnimal, tickAnimal, applyCare, careFull, bondStage, CARE, breedingChecklist, mate, trainTrick, trainSkill, canRide, canBreed, breed, cure, checkup, mood, ageYears,
-  namesInUse,
+  NEEDS, createAnimal, tickAnimal, applyCare, careFull, bondStage, CARE, trainTrick, trainSkill, canRide, cure, checkup, mood, ageYears,
 } from '../sim/animal.js';
 import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } from '../sim/time.js';
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
@@ -99,9 +98,9 @@ import { Valley } from './Valley.js'; // 🏮 la vallée autour de la ferme
 import { FreeJumps } from './FreeJumps.js'; // ⤴️ sauter des troncs en balade libre
 import { Halloween } from './Halloween.js'; // 🎃 la fête d'Halloween au poney-club (fin octobre)
 import { LuckyShoes } from './LuckyShoes.js'; // 🍀 le fer porte-bonheur du jour, sur le chemin de balade
+import { Babies } from './Babies.js'; // 🍼 les petits : rencontres, attente, naissances
 import { OpenDay } from './OpenDay.js'; // 🎪 portes ouvertes : planches, décorations, visiteurs, chiens du refuge
 import { memorialEntry } from '../sim/pedigree.js'; // 🌳 (les Souvenirs gardent la fiche de famille)
-import { isFoster } from '../sim/openDay.js'; // 🏡 chiens du refuge : pas de bébés
 import { inShowground } from '../sim/activities.js'; // (la carrière : du sable)
 import { WARMUP, WARM_FOR, warmSession, workedSession, dismountVerdict } from '../sim/warmup.js'; // 🐢 détente et retour au calme
 import { newRideLog, tickRideLog, rideReport, dayLeft } from '../sim/rideLog.js'; // 🏇 la carte « Ta balade »
@@ -292,6 +291,7 @@ export class Game {
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
     this.luckyShoes = new LuckyShoes(this); // 🍀 le fer du jour, puis sur la porte de son box
     this.openDay = new OpenDay(this); // 🎪 portes ouvertes (src/game/OpenDay.js)
+    this.babies = new Babies(this); // 🍼 rencontres, attente, naissances (src/game/Babies.js)
     this.beauty = new Beauty(this); // concours de beauté (game.beauty)
     this.dogTrainer = new DogTrainer(this);
     this.trailGuide = new TrailGuide(this); // 🧭 guide de randonnée
@@ -909,6 +909,7 @@ export class Game {
     this.horseRoundup?.stop(false);
     this.ridingSchool?.clear(); // 🧑‍🏫 (l'élève de cette partie ne reste pas dans la scène)
     this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
+    this.babies?.clear(); // 🍼 (les nids et la pastille « elle t'attend »)
     for (const e of this.entities.values()) e.dispose();
     this.entities.clear();
     for (const h of this.helpers.values()) h.dispose();
@@ -1752,7 +1753,7 @@ export class Game {
       // En pause, rien ne change (on peut quand même se promener).
       const here = hours > 0 ? this.animalsHere() : [];
       if (hours > 0) this.farmTick(here, hours);
-      if (hours > 0) this.checkBirths();
+      this.babies.tick(); // 🍼 le ventre, le nid des mamans prêtes, « J'y vais » (src/game/Babies.js)
       this.removeDroppingMeshes(dryPuddles(this.profile, this.profile.clock));
       // 🌱/🔥 les règles du mode, une fois par pas de simulation (src/sim/difficulty.js) ; pendant un soin, un
       // mini-jeu ou un examen vétérinaire, comme un saut de temps : aucun animal ne s'éteint pendant qu'on le soigne.
@@ -3304,50 +3305,6 @@ export class Game {
       avoidNames: namesInUse(this.profile),
     });
     return this.adopt(a, name, 0, 'petshop');
-  }
-
-  breedingPartners(a) {
-    if (a.client || isFoster(a)) return []; // animal confié, chien du refuge : pas de bébés
-    return this.animalsHere().filter((b) => b.id !== a.id && !b.client && !isFoster(b) && b.species === a.species && b.sex !== a.sex);
-  }
-
-  canBreed(a, b) {
-    return canBreed(a, b, this.day, this.level);
-  }
-
-  breedingChecklist(a, b) {
-    return breedingChecklist(a, b, { day: this.day, level: this.level });
-  }
-
-  /** Les deux animaux se rencontrent ; les petits naîtront à la fin de la gestation. */
-  breed(a, b) {
-    const r = canBreed(a, b, this.day, this.level);
-    if (!r.ok) return this.ui.toast(t('breedNotReady'));
-    const mother = mate(a, b, this.day);
-    this.entities.get(a.id)?.emit('💕', 3);
-    this.entities.get(b.id)?.emit('💕', 3);
-    this.ui.toast(t('pregnant', { name: mother.name, n: mother.pregnant.due - this.day }), 6000);
-    this.save();
-    return mother;
-  }
-
-  /** Naissances quand la gestation est terminée. */
-  checkBirths() {
-    for (const mother of [...this.profile.animals]) {
-      if (!mother.pregnant || this.day < mother.pregnant.due) continue;
-      const father = this.profile.animals.find((x) => x.id === mother.pregnant.father) ?? mother;
-      // (prénoms : pas un de ceux déjà portés à la ferme, en pension, au salon…, ni deux fois dans la portée)
-      const babies = breed(mother, father, this.day, Math.random, namesInUse(this.profile));
-      for (const baby of babies) {
-        baby.location = mother.location;
-        this.profile.animals.push(baby);
-        if (mother.location === this.profile.place) this.spawnEntity(baby, this.entities.get(mother.id)?.position).emit('🍼', 3);
-      }
-      addStat(this.profile, 'births', babies.length);
-      this.xp('birth');
-      this.ui.alert(t('born', { n: babies.length, names: babies.map((x) => x.name).join(', ') }));
-      this.save();
-    }
   }
 
   /** Soins faits soi-même avec la trousse (sans vétérinaire, gratuit). */

@@ -157,7 +157,7 @@ export function stableModel(label, ext = 0) {
   const roof = new THREE.Group();
   roof.add(gableRoof(W, D, 2.1, K.roof, 0.7));
   roof.add(gables(W, D, 2.1, outerUp));
-  roofTrim(roof, K, { w: W, d: D, h: 2.1, overhang: 0.7 });
+  roofTrim(roof, K, { w: W, d: D, h: 2.1, wallH: H, overhang: 0.7 });
   roof.position.y = H;
   upper.add(roof);
   // Lampes sous la charpente (s'allument la nuit si on a acheté l'éclairage).

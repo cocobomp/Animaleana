@@ -86,7 +86,7 @@ export function houseModel(label) {
   // Encadrement de la porte, avant-toit et lanterne.
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [-0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
-  doorCanopy(upper, K, { at: [0, 2.42, D / 2 + 0.05], w: 2.3 });
+  doorCanopy(upper, K, { at: [0, 2.42, D / 2 + 0.05], w: 2.3, hasRose: true });
   add(upper, new THREE.BoxGeometry(0.16, 0.24, 0.16), K.glass, [1.25, 2.0, D / 2 + 0.2], null, false);
   add(upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [1.25, 2.14, D / 2 + 0.2], null, false);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: plateTexture(`🏠 ${label}`, '#5b4636', '#fff8e8'), roughness: 0.7 }));
@@ -110,7 +110,7 @@ export function houseModel(label) {
   const roof = new THREE.Group();
   roof.add(gableRoof(W, D, 2.2, K.roof, 0.5));
   roof.add(gables(W, D, 2.2, wallMat));
-  roofTrim(roof, K, { w: W, d: D, h: 2.2, overhang: 0.5 });
+  roofTrim(roof, K, { w: W, d: D, h: 2.2, wallH: H, overhang: 0.5 });
   add(roof, new THREE.BoxGeometry(0.85, 2.1, 0.85), K.stone, [2.5, 1.65, -1]);
   add(roof, new THREE.BoxGeometry(1.0, 0.12, 1.0), K.sill, [2.5, 2.74, -1]);
   add(roof, new THREE.CylinderGeometry(0.11, 0.11, 0.3, 10), mat(0x8a5a40, 0.8), [2.35, 2.92, -0.9]);

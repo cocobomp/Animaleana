@@ -2,8 +2,9 @@
 // plaques aux bords nets qui s'étendent avec gfx.snow. À 0,3 il ne reste que de vieilles plaques ; vers 0,55 le pré est
 // blanc avec l'herbe qui perce ; à 1 tout est couvert. Les passages (cour, chemins, ornières) se dégagent d'abord.
 
-/** Blanc de la neige (linéaire), à peine bleuté : la lumière du ciel fait le reste. */
-export const SNOW_WHITE = 'vec3(0.73, 0.76, 0.81)';
+/** Blanc de la neige (linéaire), neutre : la lumière du ciel la bleuit déjà bien assez à l'ombre. */
+export const SNOW_RGB = [0.79, 0.785, 0.78];
+export const SNOW_WHITE = `vec3(${SNOW_RGB.join(', ')})`;
 
 /**
  * GLSL : snowField(couverture, détail 14 m, détail 53 m) dit de combien la neige dépasse le sol nu (négatif : pas de

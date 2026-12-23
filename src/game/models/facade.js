@@ -11,6 +11,7 @@ import { BUILDING_TEX, sharedTexture } from '../textureAssets.js';
 // sur leurs rebords.
 const SNOW = { tiles: 0.3, slate: 0.3 };
 const SNOW_LEDGES = 0.78;
+const ROOFS = new Set(['tiles', 'slate']);
 // Palette des toits de la ferme (en sRGB, comme on la voit) : tous les toits d'une même sorte prennent la même famille
 // de couleur, quelle que soit celle demandée par le bâtiment. Ardoise : gris de schiste à peine bleuté (le ciel qui
 // l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; l : clarté au moins, jamais bleu nuit).
@@ -186,18 +187,27 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   const grime = GRIME[kind] ?? 0;
   const base = { value: NO_BASE };
   if (grime > 0) m.userData.base = base;
+  if (ROOFS.has(kind)) m.userData.roofSpan = { value: new THREE.Vector2(0, -1) }; // (sa neige : snowCap.js)
   m.onBeforeCompile = (sh) => boxMapping(sh, { base, grime, tile, rotate, mean: def.mean, patches, courses, patina, chroma: CHROMA[kind] ?? 1 });
   m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${patches}-${!!courses}-${patina}`;
   return m;
 }
 
-/** Donne à chaque mur de root la hauteur de son pied (pour ses salissures), une fois les bâtiments posés. */
+/**
+ * Donne à chaque mur de root la hauteur de son pied (pour ses salissures) et à chaque toit celles de sa gouttière et de
+ * son faîte (userData.rise : de l'une à l'autre), une fois les bâtiments posés.
+ */
 export function groundFacades(root) {
   const box = new THREE.Box3();
   root.updateMatrixWorld(true);
   const lowest = new Map();
   root.traverse((o) => {
-    const base = o.isMesh && !o.isInstancedMesh && o.material?.userData?.base;
+    if (!o.isMesh || o.isInstancedMesh) return;
+    const { base, roofSpan, rise } = o.material?.userData ?? {};
+    if (roofSpan && rise) {
+      const top = box.setFromObject(o).max.y;
+      if (top > roofSpan.value.y || roofSpan.value.y < roofSpan.value.x) roofSpan.value.set(top - rise, top);
+    }
     if (!base) return;
     const { y } = box.setFromObject(o).min;
     lowest.set(base, Math.min(y, lowest.get(base) ?? Infinity));

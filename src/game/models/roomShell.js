@@ -91,7 +91,7 @@ function roof(s, o) {
   const r = new THREE.Group();
   r.add(gableRoof(s.w, s.d, o.roofH, s.K.roof, 0.5));
   r.add(gables(s.w, s.d, o.roofH, s.K.wall));
-  roofTrim(r, s.K, { w: s.w, d: s.d, h: o.roofH, overhang: 0.5 });
+  roofTrim(r, s.K, { w: s.w, d: s.d, h: o.roofH, wallH: s.h, overhang: 0.5 });
   if (o.chimney) {
     const [cx, cz] = o.chimney;
     add(r, new THREE.BoxGeometry(0.75, o.roofH + 0.4, 0.75), s.K.stone, [cx, (o.roofH + 0.4) / 2 + 0.4, cz]);

@@ -11,6 +11,7 @@ import { gfx } from '../gfx.js';
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
 import { facadeMaterial } from './facade.js';
+import { roofSnowEdges, snowEdgeMaterial, snowLedge } from './snowEdges.js';
 import { windowGlass } from './windowGlass.js';
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -151,6 +152,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
     glass: windowMat(),
     lamp: lampMat(),
     dark: mat(0x1c1612, 0.95),
+    snow: snowEdgeMaterial(),
   };
   if (shutters) M.shutter = photo('planks', shutters, { rotate: true, roughness: 0.7 }) ?? mat(shutters, 0.75, surface('planks', planksTexture(), 0.3, 0.5, 0, 0.5));
   return M;
@@ -221,7 +223,9 @@ function building({
   // Chaînages d'angle.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(new THREE.BoxGeometry(0.24, h - 0.5, 0.24), M.trim, [sx * (w / 2 + 0.01), h / 2 + 0.25, sz * (d / 2 + 0.01)]);
   // Toit, faîtage, planches de rive, gouttières.
+  M.roof.userData.rise = roofH;
   b.add(gableRoofGeo(w, d, roofH, ov), M.roof, [0, h, 0]);
+  b.add(roofSnowEdges({ half: w / 2 + ov, reach: d / 2 + ov, low: h + 0.02, high: h + roofH + 0.08 }), M.snow);
   b.add(new THREE.BoxGeometry(w + ov * 2 + 0.1, 0.16, 0.34), M.ridge, [0, h + roofH + 0.02, 0]);
   for (const sz of [-1, 1]) {
     b.add(new THREE.BoxGeometry(w + ov * 2 + 0.06, 0.2, 0.06), M.trim, [0, h - 0.04, sz * (d / 2 + ov)]);
@@ -414,7 +418,9 @@ export function paddock(w, d, ground = () => 0) {
   im.castShadow = true;
   im.receiveShadow = true;
   g.add(im);
-  // Lisses d'un poteau à l'autre (penchées si le sol penche).
+  // Lisses d'un poteau à l'autre (penchées si le sol penche), et la neige qui les coiffe l'hiver.
+  const snow = snowEdgeMaterial();
+  for (const [x, z] of posts) b.add(snowLedge([x, ground(x, z) + 1.33, z], [x, ground(x, z) + 1.41, z], 0.1, x + z), snow);
   for (let i = 0; i < posts.length - 1; i++) {
     const [ax, az] = posts[i];
     const [bx, bz] = posts[i + 1];
@@ -424,6 +430,7 @@ export function paddock(w, d, ground = () => 0) {
     const rot = new THREE.Euler(0, -Math.atan2(bz - az, bx - ax), Math.atan2(yb - ya, flat), 'YZX');
     for (const y of [0.55, 1.1]) {
       b.add(new THREE.BoxGeometry(Math.hypot(flat, yb - ya), 0.12, 0.05), wood, [(ax + bx) / 2, (ya + yb) / 2 + y, (az + bz) / 2], rot);
+      b.add(snowLedge([ax, ya + y + 0.055, az], [bx, yb + y + 0.055, bz], 0.04, i + y), snow);
     }
   }
   // Sable de carrière, piétiné (il épouse le terrain : voir sandGeometry).

@@ -1,0 +1,46 @@
+Têtes de race des chiens — forme reprise de cinq modèles de référence
+Fichiers du jeu : dog_shiba.glb, dog_jack.glb (attributs _FORME_…)
+
+Sources :
+  « Retriever » par FainoDS (doinspire)      https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb
+  « Bulldog Puppy » par FainoDS (doinspire)  https://sketchfab.com/3d-models/bulldog-puppy-7081c9c27df244bf84774361888f58a2
+  « Rosalita » par eric3dee                  https://sketchfab.com/3d-models/rosalita-d7176802cbe74b7eb64043e360766e80
+  « Dog_GermanShepard_01 » et « Dog_Beagle_01 », Microsoft Rocketbox Avatar Library
+                                             https://github.com/microsoft/Microsoft-Rocketbox
+
+Licences :
+  Retriever, Bulldog Puppy, Rosalita : Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  Dog_GermanShepard_01, Dog_Beagle_01 : MIT (texte complet ci-dessous).
+
+Attribution : « Retriever » and « Bulldog Puppy » by FainoDS (doinspire), « Rosalita » by eric3dee, licensed under CC BY 4.0.
+
+Modifications faites pour La ferme à Madichelle (tools/chien/formes/, voir tools/chien/LISEZMOI.md) :
+  - la tête des chiens du jeu (shiba, jack russell) est ajustée sur celle de ces modèles ; seul l'écart de chaque
+    sommet est gardé, ni le maillage ni les textures d'origine ne sont distribués ;
+  - en jeu, ces formes sont mélangées et mises aux proportions de chaque race (src/game/models/dogForme.js).
+Les auteurs n'ont pas cautionné cet usage ; aucune garantie.
+
+-------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

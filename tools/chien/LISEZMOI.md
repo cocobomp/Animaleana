@@ -426,7 +426,32 @@ salon (`cut`), une vitesse pour les allures (`v` : queue relevée en action) et 
   les accessoires du cou sont refaits sur elle. Avant : le foulard restait posé sur la crinière d'avant, à moitié avalé
   par la collerette « lion » (planche téléphone `t3_tel_foulard_puis_coupe`).
 
-## Rocketbox évalué (décembre 2026), non retenu
+## Têtes de race (23 décembre 2026) : `formes/`
+
+Toutes les races partageaient la tête du shiba ou celle du jack, étirée par des paramètres : museaux en tube, joues de
+spitz, face de jouet. La tête des deux modèles est maintenant **ajustée sur de vrais modèles de chiens** libres
+(`retriever`, `courant` : beagle, `berger`, `chihuahua`, `bouledogue` ; sources et licences dans `CREDITS.md`), et seul
+l'**écart de chaque sommet** est gardé, dans le GLB (`_FORME_<NOM>`, entiers 16 bits, compressés : + 0,13 Mo en tout). Mêmes
+triangles, mêmes UV, même squelette, mêmes clips ; la robe se lit sur la position de repos, elle ne bouge pas. En jeu
+(`src/game/models/dogForme.js`), chaque race mélange ces formes : `forme: 'retriever:0.6 courant:0.4'` dans
+`src/sim/dogLook.js`. Les écarts sont lus par le processeur au moment de fabriquer la race : rien de plus sur la carte
+graphique.
+
+    node tools/chien/formes/sortir.mjs shiba shiba.json          # tête du jeu au repos (depuis la racine du dépôt)
+    blender -b --factory-startup --python tools/chien/formes/ajuster.py -- retriever shiba.json ref.glb retriever.json
+    node tools/chien/formes/greffer.mjs jeu.glb sortie.glb retriever.json courant.json
+
+- `reperes.py` : une vingtaine de points homologues par modèle (truffe, coins des yeux, commissures, stop, nuque…). Alignement
+  sur le crâne, déformation « plaque mince », projection douce sur la référence, yeux et oreilles déplacés d'un bloc,
+  raccord harmonique dans l'encolure (9 cm).
+- Le shiba, l'akita, le samoyède, le berger islandais et le jack russell gardent la tête de leur modèle.
+- **Ventre du jack** (`smoothBelly`) : le fourreau du modèle faisait une bosse pendante sous le ventre des petites races.
+- **Oreilles** (`dogParts.js`, `LEAF`) : contours relevés sur le retriever et le beagle, bords amincis, posées contre la joue
+  — avant, des planches coupées droit. Oreilles dressées des petites races en cornet, peau rose au creux.
+- Ce qui reste faible : corps commun par modèle (seules la tête et les proportions changent), attache d'oreille
+  entrouverte vue de haut quand le chien mange, bord des lèvres du jack irrégulier de très près.
+
+## Rocketbox évalué (décembre 2026) : modèles non retenus, formes de tête reprises depuis
 
 `Dog_Beagle_01` et `Dog_GermanShepard_01` de la Microsoft Rocketbox Avatar Library (MIT) ont été comparés au
 shiba et au jack sous la même lumière. En image fixe, leur texture photo et leurs proportions de chien de travail

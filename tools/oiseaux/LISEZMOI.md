@@ -42,6 +42,7 @@ Testé avec Blender 5.2 LTS.
 | blender | `make_sparrow.py` | Moineau : scène du FBX nettoyée, os renommés (`pelvis spine chest neck head beak clavL armL forearmL handL fingerL thighL calfL shankL footL toe*L tail`, et `…R`), une matière, taille réelle (≈ 15 cm). Pas de clip. |
 | blender | `make_robin.py` | Rouge-gorge (`$SRC_ROBIN` : le GLB d'origine) : socle retiré, maillage allégé, squelette et poids posés par le script, aux noms d'os du moineau. Ailes et queue sont des pièces à part, portées d'un bloc par leur os. Pas de clip. |
 | robes | `robes.mjs` | Couleurs retouchées dans la texture du GLB compressé : poule blanche vraiment blanche (taches et ombres peintes aplanies), coq à queue noire et camail doré, crêtes rouges. Une seule fois par fichier : relancé sur sa propre sortie, il forcerait les couleurs. |
+| formes | `formes.mjs`, `plumage.mjs` | Sur le GLB fini, après `robes.mjs`, une seule fois par fichier. Poules : queue ouverte en V renversé avec cinq grandes plumes de chaque côté (c'était une lame de 3 cm), crête dentelée debout, œil bombé et brillant ; dessin des plumes renforcé (celui de la rousse, même dépliage, sert aussi à la blanche), face de la blanche rouge et nette, pattes de la rousse jaunes. Coq : œil bombé seulement. +74 triangles par poule, +18 pour le coq. |
 | pack | `pack.mjs` | Canaux d'animation inutiles retirés, clés ré-échantillonnées, textures WebP (couleur 512, normales 256), géométrie meshopt. |
 
 ### Clips
@@ -63,6 +64,9 @@ Testé avec Blender 5.2 LTS.
 
 ## Dans le jeu
 
+- Au poulailler, `HenHouse.js` pose chaque poule sur la litière (`litterY` de `coop.js`) : au sol, la paille cachait
+  leurs pattes entières.
+
 - `src/game/models/henReal.js` : `createHen({ rooster, coat, area, rand, keep, calm })` fabrique une poule (ou un coq)
   qui vit seule dans sa zone (un segment le long de x, `userData.range`, comme la poule dessinée d'avant ; ou un
   rectangle `area`) : elle choisit où aller, se tourne puis marche, picore (début, 2 à 5 becquées, fin), regarde, mange ;
@@ -82,6 +86,6 @@ Testé avec Blender 5.2 LTS.
 `planche.html` (servie par vite : `/tools/oiseaux/planche.html`, `?avant=1` pour les oiseaux dessinés) rend des
 planches d'objets du jour : `window.planche.show({ cells: [{ kind, t, view, dist, ty, rail, label }], cols, cw, ch })`
 (`kind` : `poule`, `poulailler`, `oiseau`, `rougegorge`, `vol`, `hirondelle`, et ici seulement `coq`,
-`poule_rousse`, `poule_blanche`, `en_vol` avec `phase`, `labo` avec `ops : [os, 'pitch'|'yaw'|'roll', angle]`).
+`poule_rousse`, `poule_blanche` (avec `calm`, `seed`, et `os : 'head'` pour cadrer un os), `en_vol` avec `phase`, `labo` avec `ops : [os, 'pitch'|'yaw'|'roll', angle]`).
 Attention : `vite.config.js` ignore les changements sous `.claude/` (les worktrees) : relancer vite après une
 modification.

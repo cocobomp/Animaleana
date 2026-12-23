@@ -14,6 +14,8 @@ Modifications faites pour La ferme à Madichelle (scripts de tools/oiseaux/, voi
     coq 0,6 m), tourné vers +Z, pattes à y = 0 ;
   - le modèle n'a pas d'animation : 9 clips calculés pour le jeu (repos, regarder, marcher en hochant la tête, début,
     trois becquées et fin de la becquée, manger ; le chant du coq), pattes posées par cinématique inverse ;
+  - formes retouchées : queue des poules ouverte, plumes de queue, crête dentelée et yeux ajoutés ; couleurs et dessin
+    des plumes retouchés ;
   - textures WebP (couleur 512, normales 256), compression meshopt.
 
 -------------------------------------------------------------------------------

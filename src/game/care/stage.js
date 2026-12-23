@@ -150,7 +150,7 @@ function emptyDouble() {
  * une fois, repère monde), refaite au plus toutes les `every` secondes quand on la demande, avec l'index réduit
  * (LOD) s'il y en a un. Chaque triangle garde son os principal (région du corps).
  */
-class PickProxy {
+export class PickProxy {
   /** meshes : maillages de l'animal ; index : (maillage) → index à utiliser (réduit), ou celui de sa géométrie. */
   constructor(meshes, index = null) {
     this.meshes = meshes.filter((m) => m.isSkinnedMesh || m.isMesh);

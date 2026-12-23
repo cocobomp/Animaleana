@@ -30,6 +30,7 @@ import { sheepLookOf, sheepStage } from '../sim/sheepLook.js';
 import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GLB) : allures, dressée, traite, chevreau
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
 import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
+import { nestStep } from './nest.js'; // 🍼 la maman couchée dans son nid
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
 
@@ -398,8 +399,8 @@ export class AnimalEntity {
     }
     // La nuit, chez lui, il se couche parfois pour dormir (une fois sur deux à peu près), et de temps en temps il
     // s'allonge un moment sur le flanc : le sommeil profond. Il se relève quand il se réveille (sleepPose).
-    if (this.sleeping && !this.ridden && !this.scripted && !this.herdCtrl) {
-      if (this.lieWant === undefined) this.lieWant = d.needs.energy < 80 && Math.random() < 0.5;
+    if ((this.sleeping || this.nest?.there) && !this.ridden && !this.scripted && !this.herdCtrl) {
+      if (this.lieWant === undefined || this.nest) this.lieWant = !!this.nest || (d.needs.energy < 80 && Math.random() < 0.5);
     } else this.lieWant = undefined;
     this.lieK = Math.max(0, Math.min(1, (this.lieK ?? 0) + (this.lieWant ? dt / 1.6 : -dt / 1.3)));
     // Sous la pluie (ou la neige), au pré : il bouge peu et tourne la croupe au vent (le vent change chaque jour).
@@ -1071,6 +1072,8 @@ export class AnimalEntity {
           this.target.set(p.x + dir.x * 4, 0, p.z + dir.z * 4);
           this.targetSpeed = pushed ? this.sp.walkSpeed * 2.2 : (toGoal.lengthSq() > 0 ? this.sp.walkSpeed * 0.3 : 0);
         }
+      } else if (this.nest) {
+        nestStep(this, dt); // 🍼 l'heure de la naissance : couchée dans son nid, elle attend la joueuse (src/game/nest.js)
       } else if (this.sleeping) {
         this.targetSpeed = 0;
       } else if (d.following && d.species === 'dog') {
@@ -1244,7 +1247,7 @@ export class AnimalEntity {
       // au box », « Rentrer les chevaux »), il continue jusqu'au box même si l'enfant marche à côté de lui.
       this.lookT = Math.max(0, (this.lookT ?? 0) - dt); // (appelé, il te regarde de loin : lookAtPlayer)
       this.attending = (atBox || ((this.greetT > 0 || this.lookT > 0) && this.state !== 'walk')) && !this.sleeping && !this.herdCtrl && !d.following
-        && this.state !== 'eat' && this.state !== 'roll' && distPlayer < (atBox ? 4.5 : this.lookT > 0 ? 80 : 12);
+        && this.state !== 'eat' && this.state !== 'roll' && !this.nest && distPlayer < (atBox ? 4.5 : this.lookT > 0 ? 80 : 12);
       if (this.attending) {
         this.targetSpeed = 0;
         if (this.state === 'walk') {

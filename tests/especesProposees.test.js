@@ -3,6 +3,7 @@
 // constructions, objets, quêtes) ; les animaux déjà là d'une autre espèce (anciennes parties) gardent tout.
 // Tests déterministes : seulement du hasard avec graine (seeded, mulberry32).
 
+import { expectBabies } from '../src/sim/babies.js';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   SPECIES, SPECIES_IDS, OFFERED_SPECIES, isOffered, offeredSpeciesIds, allOffered, speciesAvailable, anyAvailable, offeredOr,
@@ -10,7 +11,7 @@ import {
 import { breedsFor, shopBreeds, adoptionCandidates } from '../src/sim/adoption.js';
 import { PLACE_IDS } from '../src/sim/places.js';
 import { createProfile, migrate } from '../src/sim/profile.js';
-import { createAnimal, mate, breed } from '../src/sim/animal.js';
+import { createAnimal, breed } from '../src/sim/animal.js';
 import { startEvent, maybeStartEvent } from '../src/sim/events.js';
 import { createVisit, acceptVisit, completeClient } from '../src/sim/clients.js';
 import { startCareer, rankNewSpecies } from '../src/sim/careers.js';
@@ -375,7 +376,7 @@ describe('une ancienne partie avec vaches, moutons, chèvres, chats et lapins co
         a.bond = 5;
         for (const k of Object.keys(a.needs)) a.needs[k] = 100;
       }
-      const mother = mate(f, m, 10);
+      const mother = expectBabies(f, m, 10 * 1440);
       expect(mother.pregnant, sp).toBeTruthy();
       const babies = breed(mother, m, mother.pregnant.due, mulberry32(7), []);
       expect(babies.length, sp).toBeGreaterThan(0);

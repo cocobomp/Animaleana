@@ -235,11 +235,19 @@ export function lifeStage(a) {
   return 'adult';
 }
 
-/** Taille relative à l'âge : un bébé fait environ la moitié d'un adulte. */
+/** Un nouveau-né est vraiment petit (part de la taille adulte) ; il rattrape la courbe d'un petit en quelques jours. */
+const NEWBORN = { dog: 0.27, cat: 0.29, rabbit: 0.27, sheep: 0.38, goat: 0.38 };
+const NEWBORN_DAYS = 1.5;
+
+/** Taille relative à l'âge : un nouveau-né tient dans les mains, un petit fait environ la moitié d'un adulte. */
 export function growthScale(a) {
   const sp = SPECIES[a.species];
   const t = Math.min(1, ageYears(a) / sp.adultYears);
-  return 0.42 + 0.58 * Math.sqrt(t);
+  const size = 0.42 + 0.58 * Math.sqrt(t);
+  const born = NEWBORN[a.species];
+  if (!born || a.ageDays >= NEWBORN_DAYS) return size;
+  const k = Math.max(0, a.ageDays / NEWBORN_DAYS);
+  return born + (size - born) * k;
 }
 
 /**
@@ -552,51 +560,7 @@ export function checkup(a, day) {
   if (a.lame) pickHooves(a, 1, true);
 }
 
-const BREED_COOLDOWN_DAYS = 6;
-
-// Durée de la gestation en jours de jeu (raccourcie mais dans le bon ordre de grandeur).
-export const GESTATION_DAYS = { horse: 6, cow: 5, sheep: 3, goat: 3, dog: 2, cat: 2, rabbit: 1 };
-export const BREED_LEVEL = 4;
-const VET_RECENT_DAYS = 5;
-
-/**
- * Conditions pour avoir des bébés, sous forme de liste à cocher.
- * ctx : { day, level }. Chaque ligne : { id, ok, who? } (who = nom de l'animal concerné).
- */
-export function breedingChecklist(a, b, ctx) {
-  const list = [];
-  const both = (id, test) => {
-    for (const x of [a, b]) list.push({ id, ok: test(x), who: x.name, g: x.sex });
-  };
-  list.push({ id: 'pair', ok: a.species === b.species && a.sex !== b.sex });
-  list.push({ id: 'level', ok: (ctx.level ?? 1) >= BREED_LEVEL, n: BREED_LEVEL });
-  both('adult', (x) => lifeStage(x) === 'adult');
-  both('healthy', (x) => !x.sick && x.health >= 70);
-  both('happy', (x) => happiness(x) >= 70);
-  both('weight', (x) => (x.weight ?? 50) >= 25 && (x.weight ?? 50) <= 65);
-  both('bond', (x) => x.needs.affection >= 70);
-  both('vet', (x) => x.lastVet !== undefined && ctx.day - x.lastVet <= VET_RECENT_DAYS);
-  both('rest', (x) => ctx.day - x.lastBirthDay >= BREED_COOLDOWN_DAYS && !x.pregnant);
-  return list;
-}
-
-export function canBreed(a, b, day, level = BREED_LEVEL) {
-  if (a.species !== b.species) return { ok: false, reason: 'species' };
-  if (a.sex === b.sex) return { ok: false, reason: 'sex' };
-  const missing = breedingChecklist(a, b, { day, level }).find((c) => !c.ok);
-  if (missing) return { ok: false, reason: missing.id === 'rest' ? 'cooldown' : missing.id };
-  return { ok: true };
-}
-
-/** Les deux animaux se rencontrent : la femelle attend des petits. */
-export function mate(a, b, day) {
-  const mother = a.sex === 'f' ? a : b;
-  const father = mother === a ? b : a;
-  mother.pregnant = { due: day + GESTATION_DAYS[mother.species], father: father.id };
-  a.lastBirthDay = day;
-  b.lastBirthDay = day;
-  return mother;
-}
+// 🍼 (les conditions pour avoir des petits, l'attente et les places : src/sim/babies.js)
 
 const mixColor = (c1, c2, t) => {
   const r = Math.round(((c1 >> 16) & 255) * (1 - t) + ((c2 >> 16) & 255) * t);

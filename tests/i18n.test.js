@@ -73,7 +73,7 @@ describe('traductions', () => {
 describe('singulier : « 1 an », pas « 1 ans »', () => {
   // Textes avec un nombre qui peut valoir 1 : jamais « 1 ans », « 1 animaux », « 1 séances »…
   const CASES = [
-    ['years', {}], ['months', {}], ['flockCount', { pen: 1, field: 0 }], ['pregnantInfo', { name: 'Lila' }],
+    ['years', {}], ['months', {}], ['flockCount', { pen: 1, field: 0 }], ['bb_why_young', { name: 'Lila' }], ['bb_roomLeft', {}],
     ['fac_capBoxes', { total: 4, max: 6 }], ['actv_lessonResult', { total: 5 }], ['vx_end_exams', {}],
     ['grm_served', {}], ['grm_freshCut', { style: 'courte' }], ['dt_howWas_reply', { dog: 'Rex', g: 'm' }],
     ['dt_howWas_reply', { dog: 'Fifi', g: 'f' }], ['sv_storagePartial', { total: 3 }], ['checkBad', { names: 'Tornade' }],

@@ -41,6 +41,7 @@ import { OPEN_DAY_FR, OPEN_DAY_EN } from './ui/openDayTexts.js'; // 🎪 portes 
 import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / 🔥 Hardcore (diff_*) et 🤝 vendre (sell_*)
 import { HUD_FR, HUD_EN } from './ui/hudTexts.js'; // barre du haut, menu et accueil (hud2_*, home_*)
 import { VALLEY_FR, VALLEY_EN } from './ui/valleyTexts.js'; // 🏮 la vallée : histoire et courses (va_*)
+import { BABIES_FR, BABIES_EN } from './ui/babiesTexts.js'; // 🍼 rencontre, attente, naissance (bb_*, bbm_*, bbb_*)
 import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
@@ -268,11 +269,7 @@ const fr = {
   trickLearned: '🎉 {name} a appris « {trick} » !',
   skillGain: '{name} progresse en {skill} (+{n}).',
 
-  breedTitle: 'Avoir des bébés',
-  breedWith: 'Avec {name}',
-  breedNone: 'Aucun partenaire possible ici (même espèce, sexe opposé, adultes en bonne santé).',
-  breedCooldown: 'Il faut attendre quelques jours entre deux portées.',
-  born: '🍼 {n} bébés sont nés ! Bienvenue {names} !',
+  breedTitle: 'Avoir des petits',
   died: '🌈 {name} s\'est éteint paisiblement à {age}. Il restera dans tes souvenirs.',
   gotSick: '🤒 {name} est tombé malade ! Emmène-le chez le vétérinaire.',
   greetHungry: '🌾 {name} hennit en te voyant : c\'est l\'heure du foin !',
@@ -1122,7 +1119,6 @@ const fr = {
   helper_shepherd_f: 'Bergère',
   helper_farmhand_f: 'Ouvrière agricole',
   helper_vet_f: 'Vétérinaire attitrée',
-  born_one: '🍼 Un bébé est né ! Bienvenue {names} !',
   doneAll_one: '✅ C\'est fait pour 1 animal !',
   checkGood: '🔦 Tes {n} chevaux dorment tranquillement. Tout va bien.',
   checkGood_one: '🔦 Ton cheval dort tranquillement. Tout va bien.',
@@ -1283,26 +1279,7 @@ const fr = {
   do_feedRabbits: 'Nourrir les lapins',
   do_cleanHutch: 'Nettoyer le clapier',
 
-  breedGo: 'Les présenter',
-  breedNotReady: 'Toutes les conditions ne sont pas encore remplies.',
-  pregnant: '💕 {name} attend des petits ! Naissance dans {n} jours.',
-  pregnant_one: '💕 {name} attend des petits ! Naissance demain.',
-  pregnantInfo: '{name} attend des petits : naissance dans {n} jours. Prends bien soin d\'elle !',
-  pregnantInfo_one: '{name} attend des petits : naissance dans 1 jour. Prends bien soin d\'elle !',
-  pregnantChip: 'Attend des petits',
   r_pregnant: '{name} attend des petits : on ne la monte pas.',
-  bc_pair: 'Un mâle et une femelle de la même espèce',
-  bc_level: 'Atteindre le niveau {n}',
-  bc_adult: '{name} est adulte',
-  bc_healthy: '{name} est en bonne santé (santé 70 ou plus)',
-  bc_happy: '{name} est heureux (bonheur 70 ou plus)',
-  bc_happy_f: '{name} est heureuse (bonheur 70 ou plus)',
-  bc_weight: '{name} a un poids idéal',
-  bc_bond: '{name} t\'aime beaucoup (affection 70 ou plus : caresse-le)',
-  bc_bond_f: '{name} t\'aime beaucoup (affection 70 ou plus : caresse-la)',
-  bc_vet: '{name} a vu le vétérinaire il y a moins de 5 jours',
-  bc_rest: '{name} s\'est reposé depuis la dernière portée',
-  bc_rest_f: '{name} s\'est reposée depuis la dernière portée',
 
   resume: 'Reprendre',
   pausedNoAction: '⏸ Le jeu est en pause : appuie sur ▶ pour reprendre.',
@@ -1872,13 +1849,8 @@ const fr = {
   ev_prog_shelter: '{done}/{total} à l\'abri',
   ev_prog_warm: '{done}/{total} au chaud',
   ev_prog_water: '{done}/{total} ont bu',
-  ev_prog_birth: 'Près d\'elle : {pct} %',
   ev_kind_dog: 'chiot',
   ev_kind_cat: 'chaton',
-  ev_baby_horse: 'poulain',
-  ev_baby_sheep: 'agneau',
-  ev_baby_goat: 'chevreau',
-  ev_baby_cow: 'veau',
   ev_shelter_paddock: 'au paddock de l\'écurie',
   ev_shelter_pen: 'à la bergerie',
 
@@ -1893,7 +1865,6 @@ const fr = {
   ev_step_fetch_f: 'Va chercher {name} : elle doit te suivre.',
   ev_step_meet: 'Va voir ton voisin {name}, il t\'attend.',
   ev_step_meet_f: 'Va voir ta voisine {name}, elle t\'attend.',
-  ev_step_stay: 'Reste près de {name} pour la rassurer.',
   ev_step_brush: 'Brosse et lave {name} pour qu\'il soit tout beau.',
   ev_step_brush_f: 'Brosse et lave {name} pour qu\'elle soit toute belle.',
   ev_step_stand: 'Va au stand de la fête avec {name}.',
@@ -1964,10 +1935,6 @@ const fr = {
   ev_task_fence: 'réparer sa clôture',
   ev_task_hens: 'rattraper ses poules',
   ev_task_apples: 'ramasser ses pommes',
-  ev_birth_title: '{name} va avoir son {baby} !',
-  ev_birth_intro: '{name} va bientôt avoir son bébé. Reste près d\'elle un moment pour la rassurer.',
-  ev_birth_win: 'Grâce à toi, {name} était rassurée. Bienvenue à son bébé {babies} !',
-  ev_birth_fail: 'Le bébé de {name} est né pendant que tu n\'étais pas là. Tout va bien, bienvenue à {babies} !',
   ev_fair_title: 'C\'est la fête du village !',
   ev_fair_intro: 'Il y a un concours du plus bel animal au stand de la fête. Brosse et lave un animal, puis viens au stand avec lui (il doit te suivre).',
   ev_fair_sign: 'Concours',
@@ -2121,7 +2088,7 @@ const fr = {
   quest_step_vetChoose: 'Choisis ton animal',
   quest_step_vetExam: 'Fais l\'examen 🩺',
   quest_step_trainTrick: 'Touche un tour, plusieurs fois',
-  quest_step_breedNow: 'Touche 🍼 avec un partenaire',
+  quest_step_breedNow: 'Touche « Présenter », puis assiste à la naissance',
   quest_step_doRide: 'Touche 🏇 pour monter',
   quest_step_openTravel: 'Touche 🧭 Voyager',
   quest_step_pickPlace: 'Choisis un lieu',
@@ -2874,10 +2841,6 @@ const en = {
   skillGain: '{name} improves in {skill} (+{n}).',
 
   breedTitle: 'Have babies',
-  breedWith: 'With {name}',
-  breedNone: 'No possible partner here (same species, opposite sex, healthy adults).',
-  breedCooldown: 'You need to wait a few days between litters.',
-  born: '🍼 {n} baby(ies) born! Welcome {names}!',
   died: '🌈 {name} passed away peacefully at {age}. They will stay in your memories.',
   gotSick: '🤒 {name} is sick! Take them to the vet.',
   greetHungry: '🌾 {name} whinnies when they see you: it\'s hay time!',
@@ -3626,7 +3589,6 @@ const en = {
   storedHorses: '🐴 The horses are heading back to the paddock.',
 
   why_animalAsleep: '{name} is asleep. Let them rest.',
-  born_one: '🍼 A baby is born! Welcome {names}!',
   doneAll_one: '✅ Done for 1 animal!',
   checkGood: '🔦 Your {n} horses are sleeping peacefully. All is well.',
   checkGood_one: '🔦 Your horse is sleeping peacefully. All is well.',
@@ -3778,23 +3740,7 @@ const en = {
   do_feedRabbits: 'Feed the rabbits',
   do_cleanHutch: 'Clean the hutch',
 
-  breedGo: 'Introduce them',
-  breedNotReady: 'Not all conditions are met yet.',
-  pregnant: '💕 {name} is expecting! Birth in {n} days.',
-  pregnant_one: '💕 {name} is expecting! Birth tomorrow.',
-  pregnantInfo: '{name} is expecting: birth in {n} days. Take good care of her!',
-  pregnantInfo_one: '{name} is expecting: birth in 1 day. Take good care of her!',
-  pregnantChip: 'Expecting',
   r_pregnant: '{name} is expecting: no riding.',
-  bc_pair: 'A male and a female of the same species',
-  bc_level: 'Reach level {n}',
-  bc_adult: '{name} is an adult',
-  bc_healthy: '{name} is healthy (health 70+)',
-  bc_happy: '{name} is happy (happiness 70+)',
-  bc_weight: '{name} has an ideal weight',
-  bc_bond: '{name} loves you (affection 70+: pet them)',
-  bc_vet: '{name} saw the vet less than 5 days ago',
-  bc_rest: '{name} has rested since the last litter',
 
   resume: 'Resume',
   pausedNoAction: '⏸ The game is paused: press ▶ to resume.',
@@ -4335,13 +4281,8 @@ const en = {
   ev_prog_shelter: '{done}/{total} safe inside',
   ev_prog_warm: '{done}/{total} warm',
   ev_prog_water: '{done}/{total} had a drink',
-  ev_prog_birth: 'Near her: {pct} %',
   ev_kind_dog: 'puppy',
   ev_kind_cat: 'kitten',
-  ev_baby_horse: 'foal',
-  ev_baby_sheep: 'lamb',
-  ev_baby_goat: 'kid',
-  ev_baby_cow: 'calf',
   ev_shelter_paddock: 'to the stable paddock',
   ev_shelter_pen: 'to the sheepfold',
 
@@ -4354,7 +4295,6 @@ const en = {
   ev_step_find: 'Find {name}: follow the arrow!',
   ev_step_fetch: 'Fetch {name}: they must follow you.',
   ev_step_meet: 'Go and see your neighbour {name}.',
-  ev_step_stay: 'Stay near {name} to comfort her.',
   ev_step_brush: 'Brush and wash {name} to look their best.',
   ev_step_stand: 'Go to the fair stand with {name}.',
   ev_step_decide: 'Go and see the little {kind} near the house.',
@@ -4411,10 +4351,6 @@ const en = {
   ev_task_fence: 'fix the fence',
   ev_task_hens: 'catch the hens',
   ev_task_apples: 'pick the apples',
-  ev_birth_title: '{name} is having her {baby}!',
-  ev_birth_intro: '{name} will soon have her baby. Stay near her for a while to comfort her.',
-  ev_birth_win: 'Thanks to you, {name} felt safe. Welcome to her baby {babies}!',
-  ev_birth_fail: '{name}\'s baby was born while you were away. All is well, welcome {babies}!',
   ev_fair_title: 'It\'s the village fair!',
   ev_fair_intro: 'There is a prettiest-animal contest at the fair stand. Brush and wash an animal, then come to the stand with it (it must follow you).',
   ev_fair_sign: 'Contest',
@@ -4566,7 +4502,7 @@ const en = {
   quest_step_vetChoose: 'Choose your animal',
   quest_step_vetExam: 'Do the check-up 🩺',
   quest_step_trainTrick: 'Press a trick, several times',
-  quest_step_breedNow: 'Press 🍼 with a partner',
+  quest_step_breedNow: 'Tap "Introduce", then be there for the birth',
   quest_step_doRide: 'Press 🏇 to ride',
   quest_step_openTravel: 'Press 🧭 Travel',
   quest_step_pickPlace: 'Choose a place',
@@ -5161,6 +5097,8 @@ Object.assign(fr, DIFF_FR); // 🌱 Facile / 🔥 Hardcore, 🤝 vendre un anima
 Object.assign(en, DIFF_EN);
 Object.assign(fr, VALLEY_FR); // 🏮 la vallée (src/sim/valley.js)
 Object.assign(en, VALLEY_EN);
+Object.assign(fr, BABIES_FR); // 🍼 les petits (src/sim/babies.js)
+Object.assign(en, BABIES_EN);
 Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
 Object.assign(en, TEEN_EN);
 

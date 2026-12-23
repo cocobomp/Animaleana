@@ -10,8 +10,10 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval21';
+export const NEWS_ID = 'cheval22';
 export const NEWS = [
+  { icon: '🍼', key: 'babies', since: 22 }, // présenter deux animaux, le ventre qui s'arrondit, assister à la naissance
+  { icon: '🐈', key: 'blackFur', since: 22 }, // reflets du ciel et du soleil sur les robes noires
   { icon: '🐾', key: 'mix', since: 21 }, // deux races au choix, à l'animalerie ou entre ses propres animaux
   { icon: '📷', key: 'myPet', since: 21, isShown: () => photoPetAvailable() }, // son vrai animal d'après une photo (sur le site)
   { icon: '🐕', key: 'moreBreeds', since: 21 }, // dix-neuf races : chiens, chats, chevaux, lapins

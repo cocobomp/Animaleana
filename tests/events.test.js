@@ -357,22 +357,11 @@ describe('événements spéciaux', () => {
     expect(eventProgress(ev, w.ctx).complete).toBe(true);
   });
 
-  it('naissance : rester près de la maman', () => {
+  it('une ancienne partie au milieu d\'une « naissance surprise » : l\'événement s\'efface, sans erreur', () => {
     const p = createProfile('A');
-    const mare = adult('horse', { sex: 'f' });
-    const stallion = adult('horse', { sex: 'm' });
-    mare.lastBirthDay = -99;
-    stallion.lastBirthDay = -99;
-    const w = world(p, [mare, stallion], { day: 10 });
-    expect(EVENTS.birth.can({ ...w.ctx, animals: [mare] })).toBeNull();
-    mare.pregnant = { due: 10, father: stallion.id };
-    const ev = startEvent(p, 'birth', w.ctx);
-    expect(ev.targetId).toBe(mare.id);
-    expect(ev.data.fatherId).toBe(stallion.id);
-    eventProgress(ev, { ...w.ctx, playerDist: 30 }, 0.5);
-    expect(ev.data.near).toBe(0);
-    eventProgress(ev, { ...w.ctx, playerDist: 5 }, 0.5);
-    expect(eventProgress(ev, { ...w.ctx, playerDist: 5 }, 0.5).complete).toBe(true);
+    eventState(p).active = { id: 'e', type: 'birth', targetId: 'x', data: { near: 0.2 } };
+    expect(EVENTS.birth).toBeUndefined();
+    expect(eventState(p).active).toBeNull();
   });
 
   it('fête du village : venir au stand avec un animal tout beau', () => {

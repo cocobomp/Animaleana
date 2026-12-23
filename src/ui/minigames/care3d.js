@@ -36,7 +36,7 @@ import { hoofTrim3dGame } from './hoofTrim3d.js';
 import { goatPlay3dGame } from './goatPlay3d.js';
 import { barnClean3dGame } from './barnClean3d.js';
 import { lunge3dGame, liberty3dGame } from './lunge3d.js'; // (longe et liberté dans le rond de longe)
-import { whereFacts, settingFrom, gameAmbience, pickExtras, pickLife, hashSeed, awayLook, extrasPlace, AWAY_LOOKS } from '../../game/care/setting.js'; // (le vrai lieu, l'heure, la météo)
+import { INDOOR_OF, OUTDOOR_OF, whereFacts, settingFrom, gameAmbience, pickExtras, pickLife, hashSeed, awayLook, extrasPlace, AWAY_LOOKS } from '../../game/care/setting.js'; // (le vrai lieu, l'heure, la météo)
 import { dressDecor } from '../../game/care/dress.js'; // (le lieu du voyage, l'ambiance, les objets du jour)
 
 /** Soins du cheval refaits en 3D (les autres soins, et les autres espèces, gardent leur jeu dessiné). */
@@ -97,7 +97,7 @@ export function decorFor(species, place, { amb = null, kinds = [], life = [], se
  * famille du lieu du voyage quand on y est avec lui, quel que soit le lieu du soin (la balle de la chèvre, la longe :
  * leur pré et leur rond prennent aussi le décor du lieu, dressOther).
  */
-export function careDecor(game, a, action = null) {
+export function careDecor(game, a, action = null, at = null) {
   const amb = gameAmbience(game);
   let facts = { known: false };
   let day = 1;
@@ -107,7 +107,8 @@ export function careDecor(game, a, action = null) {
   } catch {
     day = 1;
   }
-  const place = settingFrom(a?.species, facts, action);
+  // (at : 'in' ou 'out', la scène a lieu à l'intérieur ou dehors — 🍼 la naissance, la rencontre ; en voyage, sur place)
+  const place = at && !(facts.away && facts.here) ? (at === 'in' ? INDOOR_OF : OUTDOOR_OF)[a?.species] : settingFrom(a?.species, facts, action);
   const travel = facts.known && facts.here && facts.away ? awayLook(facts.placeId) : null;
   const look = place === 'ailleurs' ? travel : null;
   const id = a?.id ?? '';
@@ -157,7 +158,7 @@ const FITS = { sheep: RUMINANT_FIT, goat: RUMINANT_FIT, cow: RUMINANT_FIT };
  * Ouvre la scène 3D dans la scène du cadre (host), sous la toile 2D (above). Renvoie la scène, ou null (WebGL
  * absent, modèle pas chargé, réglage ?care3d=off, erreur) : le cadre garde alors le jeu dessiné.
  */
-export function openCareScene(ui, a, host, above, action = null) {
+export function openCareScene(ui, a, host, above, action = null, at = null) {
   if (!care3dPossible(a, { setting: care3dSetting() })) return null;
   const game = ui.game ?? null;
   let scene = null;
@@ -166,7 +167,7 @@ export function openCareScene(ui, a, host, above, action = null) {
   try {
     model = fit?.model?.(a) ?? null;
     // (le décor du vrai lieu de l'animal, à l'heure et sous le temps du jeu : careDecor)
-    const decor = careDecor(game, a, action);
+    const decor = careDecor(game, a, action, at);
     scene = new (STAGES[a.species] ?? CareStage)({ game, a, entity: game?.entities?.get?.(a.id) ?? null, set: decor.set, fit, model });
   } catch (e) {
     console.warn('[care3d] scène 3D impossible, jeu dessiné', e?.message ?? e);

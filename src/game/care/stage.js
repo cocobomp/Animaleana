@@ -23,6 +23,7 @@ import { buildAnimalModel, disposeModel } from '../models/animalModel.js';
 import { buildGltfAnimal } from '../models/gltfAnimal.js';
 import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
+import { bellyOf } from '../../sim/babies.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { CareLens } from './lens.js'; // la profondeur de champ
@@ -106,6 +107,7 @@ export function buildDouble(a, entity = null, built = null, { game = null } = {}
   model.setFine?.(true); // (cheval : contour arrondi, on le regarde de près)
   // (gros plan : plus de couches de poil — chats, chiens, lapins, moutons, chèvres ; voir furShells.js)
   model.setFurCloseUp?.(true);
+  model.setBelly?.(game?.profile ? bellyOf(a, game.profile.clock) : 0);
   const holder = new THREE.Group();
   holder.add(model.root);
   const scale = entity?.scale ?? (a.look?.scale ?? 1) * growthScale(a);
@@ -150,7 +152,7 @@ function emptyDouble() {
  * une fois, repère monde), refaite au plus toutes les `every` secondes quand on la demande, avec l'index réduit
  * (LOD) s'il y en a un. Chaque triangle garde son os principal (région du corps).
  */
-class PickProxy {
+export class PickProxy {
   /** meshes : maillages de l'animal ; index : (maillage) → index à utiliser (réduit), ou celui de sa géométrie. */
   constructor(meshes, index = null) {
     this.meshes = meshes.filter((m) => m.isSkinnedMesh || m.isMesh);
@@ -217,12 +219,10 @@ class PickProxy {
     if (!this.parts) this.prepare();
     let o = 0;
     for (const { m, list } of this.parts) {
-      const p = m.geometry.attributes.position;
       m.updateWorldMatrix(true, false);
       for (const v of list) {
-        _v.fromBufferAttribute(p, v);
-        if (m.isSkinnedMesh) m.applyBoneTransform(v, _v);
-        _v.applyMatrix4(m.matrixWorld);
+        // (getVertexPosition : le squelette, et le ventre rond d'une maman — roundBelly.js)
+        m.getVertexPosition(v, _v).applyMatrix4(m.matrixWorld);
         this.pos[o++] = _v.x;
         this.pos[o++] = _v.y;
         this.pos[o++] = _v.z;
@@ -893,7 +893,8 @@ export class CareStage {
     // (Pas renderer.compileAsync : fermé pendant l'attente, sa boucle relisait les matières d'un rendu libéré —
     // TypeError dans un setTimeout.)
     this.track(() => this.renderer.compile(this.scene, this.camera));
-    this.track(() => this.model.cards?.warm(this.renderer)); // (la robe peinte sur ses mèches de poil)
+    // (la robe peinte sur ses mèches de poil ; et sur celles des autres animaux de la scène, duo.js)
+    for (const { model } of [this, ...(this.actors ?? [])]) this.track(() => model.cards?.warm(this.renderer));
     await new Promise((resolve) => {
       const t = performance.now();
       const check = () => {

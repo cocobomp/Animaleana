@@ -151,7 +151,7 @@ export const COMP_FR = {
   comp_why_sick_f: '{name} est malade : soigne-la d\'abord.',
   comp_why_hurt: '{name} est blessé : soigne-le d\'abord.', // (malade d'une blessure : ta, src/i18n.js)
   comp_why_hurt_f: '{name} est blessée : soigne-la d\'abord.',
-  comp_why_pregnant: '{name} attend un bébé : pas de concours.',
+  comp_why_pregnant: '{name} attend des petits : pas de concours.',
   comp_why_baby: '{name} est encore un bébé.',
   comp_why_notHorse: 'Cette discipline est pour les chevaux.',
   comp_why_low_hunger: '{name} a faim : nourris-le (≥ 50).',

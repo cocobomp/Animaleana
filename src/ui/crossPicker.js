@@ -82,7 +82,7 @@ function resultStage(ui, st) {
   const dice = h('button', {
     class: 'cross-dice',
     onClick: () => { reroll(st); st.rolls += 1; ui.renderPanel(); },
-  }, h('span', { class: `cross-die ${st.rolls ? `is-rolled-${st.rolls % 2}` : ''}`, 'aria-hidden': 'true' }, '🎲'), t('cross_dice'));
+  }, h('span', { class: `cross-die ${st.rolls ? `is-rolled-${st.rolls % 2}` : ''}`, 'aria-hidden': 'true' }, '🎲'), h('span', { class: 'cross-dice-text' }, t('cross_dice')));
   return h('div', { class: 'cross-stage' }, pic, h('b', { class: 'cross-name', 'aria-live': 'polite' }, name), dice);
 }
 
@@ -122,7 +122,7 @@ export function openCrossPicker(ui, { species, idea = CROSS_IDEAS[species][0], a
   const back = h('button', { class: 'small cross-back', onClick: () => ui.openShop({ species }) }, `← ${t('cross_back')}`);
   const render = () => [
     slotRow(ui, st),
-    ...(st.open === null ? [resultStage(ui, st), optionRow(ui, st), adoptButton(ui, st), back] : [breedGrid(ui, st)]),
+    ...(st.open === null ? [h('div', { class: 'cross-result' }, resultStage(ui, st), optionRow(ui, st), adoptButton(ui, st)), back] : [breedGrid(ui, st)]),
   ];
   ui.openPanel({ title: `🐾 ${t('cross_title')}`, render });
 }

@@ -24,6 +24,7 @@ import { isTrainingClient, nextProblem, canSession, PROBLEMS } from '../sim/dogT
 import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il demande, en premier
 import { petBedButton } from './petBed.js'; // 🧺 choisir son panier
 import { leadItem, sideSaddleItem, rideLabel, miniNote, isMiniPony } from './leadActions.js'; // 🐴 licol, 👒 amazone, poneys miniatures
+import { birthItem } from './babiesSheet.js'; // 🍼 l'heure de la naissance
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
 const careLabel = (a, x) => (x === 'clean' || (x === 'brush' && a.species === 'horse') ? t(`act_${a.species}_${x}`) : t(`act_${x}`));
@@ -288,6 +289,8 @@ export function openAnimalActions(ui, a) {
         run: () => openAnimalActivities(ui, a),
       });
     }
+    const birth = birthItem(ui, a);
+    if (birth) items.unshift(birth);
     // Chien en éducation (métier éducateur canin) : la séance du jour, en un geste.
     const lesson = isTrainingClient(a) ? nextProblem(a) : null;
     if (lesson) {

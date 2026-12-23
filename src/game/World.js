@@ -9,6 +9,7 @@ import { t, L } from '../i18n.js';
 import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
+import { groundLight } from './groundLight.js';
 import { paintSky } from './skyShader.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
@@ -71,6 +72,8 @@ export const GROUND = {
   mediterranean: { spring: 0x93a656, summer: 0xbca462, autumn: 0xa39a5c, winter: 0x8d9c60 },
   outback: { spring: 0xa77a42, summer: 0xb26e3c, autumn: 0xa9763f, winter: 0x9c7c4a },
 };
+
+const FARM_GROUND = 0x6f9a44; // (l'herbe et la cour de la ferme)
 
 // Habits de la saison, rien que pour les yeux (la neige du jeu, qui change les pas et le pâturage, reste world.snowy) :
 // neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu.
@@ -1138,7 +1141,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
     this.hemi.color.copy(nightSkyCol).lerp(skyCol, day);
-    const groundCol = scratch.ground.setHex(this.place ? GROUND[this.place.biome][this.season] : 0x6f9a44);
+    const groundCol = groundLight(scratch.ground, this.place ? GROUND[this.place.biome][this.season] : FARM_GROUND, Math.max(gfx.snow.value, this.snowCover ?? 0));
     this.hemi.groundColor.copy(groundCol).multiplyScalar(0.25 + 0.6 * day); // (la cour au soleil éclaire les murs à l'ombre)
     this.hemi.intensity = env
       ? 0.1 + 0.42 * day * (1 - overcast * 0.3) + 0.32 * night

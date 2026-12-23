@@ -195,11 +195,12 @@ export function ruminantLife(stage, dt) {
   st.posture = 'stand';
   st.noLock = false;
   st.sad = !!m.tired; // (fatiguée : la tête basse, goatPlay3d.js)
-  st.action = m.eat ? 'eat' : m.milk ? 'milk' : m.brush ? 'brush' : m.graze ? 'graze' : m.frolic ? 'play' : null;
+  st.action = m.nurse ? 'nurse' : m.eat ? 'eat' : m.milk ? 'milk' : m.brush ? 'brush' : m.graze ? 'graze' : m.frolic ? 'play' : null;
   // (coup de tête — la chèvre pousse la balle —, une fois ; se dresser sur les postérieurs : mood.posture 'rear')
   st.butt = m.butt > 0;
   m.butt = 0;
   if (m.posture) st.posture = m.posture;
+  st.nurseY = m.nurse ? m.nurseY ?? null : null; // (un petit qui tète, debout : la hauteur du trayon — birth3d.js)
   st.reachY = m.eat && Number.isFinite(m.reachY) ? m.reachY : null;
   // Regard : vers ce qu'on lui montre (repère du modèle, depuis la base de l'encolure, comme le joueur dans le jeu).
   st.look = null;

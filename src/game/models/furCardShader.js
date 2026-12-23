@@ -3,12 +3,16 @@
 // coupe du salon, collier), même robe.
 import * as THREE from 'three';
 
+import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { CARD_KINDS } from './furSow.js';
 
 /** Finesse à laquelle la texture du pelage est lue en un point (niveau de réduction). */
 const PAINT_LOD = 4;
 /** Clarté moyenne d'une mèche de l'atlas (CLARTE dans tools/poil/meches.mjs). */
 const ATLAS_LIGHT = 0.75;
+
+/** Robe sombre : pente d'un brin et d'une mèche hors de leur sens moyen (le reflet se casse en brins au lieu d'un voile). */
+const DARK_TILT = { strand: 1.2, lock: 0.25 };
 
 /** Clarté qu'il reste à la peau au fond d'un poil long. */
 const UNDER_LIGHT = 0.42;
@@ -106,7 +110,8 @@ const HEAD_F = /* glsl */ `
 uniform sampler2D cardAtlas;
 uniform vec4 cardLook;
 uniform vec3 cardMore;
-${VARYINGS}`;
+${VARYINGS}
+${DARK_FUR_F}`;
 
 // La mèche : sa découpe (nette même petite à l'écran), sa couleur, plus sombre au fond du pelage quand le poil est long.
 const COLOR_F = /* glsl */ `
@@ -121,6 +126,8 @@ if (cardA < 0.08) discard;
 diffuseColor.a = cardA;
 float cardTip = smoothstep(0.0, 0.75, vCardOwn.x);
 diffuseColor.rgb = vCardTint.rgb * vCardTint.rgb;
+float cardDark = furDark(diffuseColor.rgb);
+diffuseColor.rgb = furLift(diffuseColor.rgb, cardDark);
 diffuseColor.rgb *= mix(1.0, hair.r * ${glsl(1 / ATLAS_LIGHT)}, cardLook.x) * mix(mix(1.0, cardLook.y, vCardOwn.y), 1.06, cardTip) * (1.0 + cardMore.z * vCardOwn.z);`;
 
 // Lumière : une bande claire en travers des poils, dans la couleur de la robe ; le fond du pelage reste à l'ombre.
@@ -137,7 +144,15 @@ const LIGHT_F = /* glsl */ `
   reflectedLight.directSpecular += lit / max(diffuseColor.rgb, vec3(0.008)) * band * cardMore.y;
 }
 #endif
-reflectedLight.indirectDiffuse *= mix(mix(1.0, 0.62, vCardOwn.y), 1.05, cardTip);`;
+reflectedLight.indirectDiffuse *= mix(mix(1.0, 0.62, vCardOwn.y), 1.05, cardTip);
+${darkGlossF({
+  dark: 'cardDark',
+  // (chaque brin et chaque mèche un peu autrement couchés : le reflet se casse en brins)
+  along: `vCardT + normal * ((hair.r - ${glsl(ATLAS_LIGHT)}) * ${glsl(DARK_TILT.strand)} + vCardOwn.z * ${glsl(DARK_TILT.lock)})`,
+  sleek: '1.0 - smoothstep(0.25, 0.65, cardLook.w)',
+  strand: `pow(hair.r * ${glsl(1 / ATLAS_LIGHT)}, 2.0)`,
+  shade: 'mix(mix(1.0, 0.35, vCardOwn.y), 1.1, cardTip)',
+})}`;
 
 /**
  * Matière des mèches : les sommets du pelage, une matière ordinaire peu coûteuse, et la découpe par l'anticrénelage
@@ -145,7 +160,7 @@ reflectedLight.indirectDiffuse *= mix(mix(1.0, 0.62, vCardOwn.y), 1.05, cardTip)
  * (voir FurCards) }.
  */
 export function cardMaterial(coat, uniforms) {
-  const m = derive(coat, 'card-worn-v8', (sh) => {
+  const m = derive(coat, 'card-worn-v9', (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${HEAD_V}`)

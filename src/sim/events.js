@@ -28,7 +28,6 @@ export const MIN_GAP_HOURS = 8;
 export const CHANCE_PER_HOUR = 0.07;
 
 const PETS = ['dog', 'cat', 'rabbit'];
-const BIRTH_SPECIES = ['horse', 'sheep', 'goat', 'cow'];
 const inHours = (h, from, to) => h >= from && h < to;
 const clamp = (v, min = 0, max = 100) => Math.max(min, Math.min(max, v));
 
@@ -55,7 +54,6 @@ export const FAIR_OK = 70;
 export const FAIR_REAL_SECONDS = 3600;
 /** Bien propre et bien brossé : prêt pour le concours de la fête du village. */
 export const fairReady = (a) => a.needs.grooming >= FAIR_OK && a.needs.hygiene >= FAIR_OK;
-const BIRTH_NEAR_HOURS = 0.75;
 
 const NEIGHBOURS = { f: ['Martine', 'Sophie', 'Claire', 'Inès', 'Lucie'], m: ['Paul', 'Jacques', 'Karim', 'Louis', 'Hugo'] };
 const NEIGHBOUR_TASKS = ['hay', 'fence', 'hens', 'apples'];
@@ -151,28 +149,6 @@ export const EVENTS = {
       return {};
     },
   },
-  birth: {
-    emoji: '🍼', hours: 3, cooldown: 96, weight: 1, money: 0,
-    can(ctx, force) {
-      if (!force && !inHours(ctx.hour, 7, 20)) return null;
-      if (ctx.animals.length >= 40) return null;
-      // Une maman qui attend des petits et dont la naissance approche (voir la gestation dans animal.js).
-      for (const mother of ctx.animals) {
-        if (mother.sex !== 'f' || !BIRTH_SPECIES.includes(mother.species) || !mother.pregnant) continue;
-        if (ctx.day < mother.pregnant.due - 1 && !force) continue;
-        const father = ctx.animals.find((b) => b.id === mother.pregnant.father) ?? mother;
-        return { mother, father };
-      }
-      if (!force) return null;
-      // Pour tester : n'importe quel couple adulte.
-      for (const mother of ctx.animals) {
-        if (mother.sex !== 'f' || !BIRTH_SPECIES.includes(mother.species) || lifeStage(mother) === 'baby') continue;
-        const father = ctx.animals.find((b) => b.species === mother.species && b.sex === 'm');
-        if (father) return { mother, father };
-      }
-      return null;
-    },
-  },
   fair: {
     emoji: '🎪', hours: 4, cooldown: 96, weight: 1, money: 50,
     can(ctx, force) {
@@ -187,6 +163,8 @@ export const EVENT_TYPES = Object.keys(EVENTS);
 /** État des événements dans le profil (créé s'il manque, pour les anciennes sauvegardes). */
 export function eventState(profile) {
   if (!profile.events) profile.events = defaultEventState();
+  // (une vieille partie, au milieu d'une « naissance surprise » : ce n'est plus un événement, src/sim/babies.js)
+  if (profile.events.active && !EVENTS[profile.events.active.type]) profile.events.active = null;
   return profile.events;
 }
 
@@ -243,11 +221,6 @@ export function startEvent(profile, type, ctx, rng = Math.random, force = false)
       ev.data.helped = false;
       break;
     }
-    case 'birth':
-      ev.targetId = plan.mother.id;
-      ev.data.fatherId = plan.father.id;
-      ev.data.near = 0;
-      break;
     case 'fair':
       ev.data.won = false;
       break;
@@ -325,12 +298,6 @@ export function eventProgress(ev, ctx, hours = 0) {
       return one(ev.data.choice === 'adopt' || (ev.data.choice === 'refuge' && !!ctx.strayAtRefuge));
     case 'neighbour':
       return one(!!ev.data.helped);
-    case 'birth':
-      if (ctx.playerDist !== undefined && ctx.playerDist < 10) ev.data.near += hours;
-      return {
-        done: Math.min(BIRTH_NEAR_HOURS, ev.data.near), total: BIRTH_NEAR_HOURS,
-        complete: ev.data.near >= BIRTH_NEAR_HOURS || !target, missing: [],
-      };
     case 'fair': {
       if (!ev.data.won) holdFair(ev, hours);
       if (!ev.data.won && ctx.playerDist !== undefined && ctx.playerDist < 4) {
@@ -350,7 +317,7 @@ export function eventProgress(ev, ctx, hours = 0) {
 /**
  * Prochaine chose à faire, pour le bouton « Y aller » et la flèche :
  * { step, animalId?, group? } ; step = 'shelter' | 'water' | 'warm' | 'vet' | 'find' | 'lead'
- * | 'meet' | 'stay' | 'brush' | 'stand' | 'decide' | 'refuge'.
+ * | 'meet' | 'brush' | 'stand' | 'decide' | 'refuge'.
  */
 export function nextStep(ev, ctx, progress = eventProgress(ev, ctx)) {
   const first = progress.missing[0];
@@ -375,8 +342,6 @@ export function nextStep(ev, ctx, progress = eventProgress(ev, ctx)) {
       return ev.data.choice === 'refuge' ? { step: 'refuge', animalId: ev.targetId } : { step: 'decide', animalId: ev.targetId };
     case 'neighbour':
       return progress.complete ? null : { step: 'meet' };
-    case 'birth':
-      return progress.complete ? null : { step: 'stay', animalId: ev.targetId };
     case 'fair': {
       if (progress.complete) return null;
       const ready = ctx.animals.find((a) => a.following && fairReady(a));

@@ -34,6 +34,7 @@ const SIGN_STAND = { lx: -2.9, lz: 0.5 };
 const RESTLESS = { every: 14, spread: 9 };
 // Les autres postures qu'un animal prend dans son box, selon celle du départ.
 const OTHER_POSE = { lie: 'sit', sit: 'lie', stand: 'sit', curl: 'sit', crouch: 'sit', sleep: 'crouch' };
+const AT_DOOR = 3; // m
 const LOOK_REACH = 3.2; // m : il regarde le joueur qui s'approche
 const PLAYER_HEAD = 1.3; // m : la hauteur du visage qu'il regarde
 
@@ -91,16 +92,23 @@ export class ShelterPets {
     const b = this.building;
     const isIn = !!b && inside === this.place;
     if (this.group) this.group.visible = isIn;
-    if (!isIn) return;
+    if (!b || (!isIn && !this.isAtDoor(b))) return; // (devant la porte, on les prépare : ils sont là quand on entre)
     if (!this.group) {
       this.group = new THREE.Group();
       b.model.detail.add(this.group);
     }
+    this.group.visible = isIn;
     this.sync(b);
-    if (reducedMotion()) return;
+    if (!isIn || reducedMotion()) return;
     this.time += dt;
     const head = this.head.copy(this.game.player.position).setY(this.game.player.position.y + PLAYER_HEAD);
     for (const pet of this.pets.values()) this.animate(pet, dt, head);
+  }
+
+  /** Le joueur est-il tout près de la porte du bâtiment ? */
+  isAtDoor(b) {
+    const p = this.game.player.position;
+    return Math.hypot(p.x - b.x - (b.s * b.d) / 2, p.z - b.z - (b.c * b.d) / 2) < AT_DOOR;
   }
 
   /** Les box suivent la liste du jour : un animal adopté s'en va, un nouveau jour amène les suivants (un par image). */
@@ -149,7 +157,7 @@ export class ShelterPets {
     this.group.add(holder);
     const p = this.game.interiors.toWorld(b, ...stand);
     const spot = this.game.interiors.addSpot({ ...what, building: this.place, x: p.x, z: p.z, radius: 0.9 }, holder);
-    const unbake = bakeCoat(this.game, model);
+    const unbake = bakeCoat(this.game, model, holder);
     this.pets.set(animal.adoptKey, { animal, model, holder, spot, unbake, pose, seed: (at[0] + at[2]) * 1.7, state: {} });
   }
 

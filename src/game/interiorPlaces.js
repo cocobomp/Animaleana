@@ -56,7 +56,7 @@ export const PLACE_SPOTS = [
  */
 export const PLACE_VIEWS = {
   petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.46, tall: { dir: [-0.3, -1], dist: 6.2, pitch: 0.58 } },
-  refuge: { dir: [0, -1], dist: 4.6, pitch: 0.44, tall: { dist: 5.6, pitch: 0.5 } },
+  refuge: { dir: [0, -1], dist: 4.6, pitch: 0.44, tall: { dist: 4.8, pitch: 0.46 } },
   vet: { dir: [-0.5, -1], dist: 5, pitch: 0.46, tall: { dist: 6.4, pitch: 0.56 } },
   pethouse: { dir: [0, -1], dist: 4.6, pitch: 0.46, tall: { dist: 5.8, pitch: 0.58 } },
   house: { dir: [0.15, -1], dist: 5.6, pitch: 0.54, tall: { dist: 6.8, pitch: 0.64 } },

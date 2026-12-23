@@ -2,7 +2,7 @@
 // (taches, mèches, relief : dogCoat.js, catCoat.js, rabbitCoat.js) : quatre petits vus de près coûtaient plus cher que
 // toute la pièce. Ici, on le calcule une fois, dans une petite image où chaque triangle de l'animal a sa case ; ensuite
 // il se dessine comme un meuble : même silhouette, mêmes couleurs, mêmes poses. Les programmes se compilent sans
-// bloquer l'image ; en attendant (et si quelque chose manque), l'animal garde sa robe calculée.
+// bloquer l'image : l'animal se montre quand tout est prêt (et si quelque chose manque, il garde sa robe calculée).
 
 import * as THREE from 'three';
 
@@ -80,20 +80,21 @@ const wornMaterial = (coat, map) => derive(coat, 'bake-worn-v1', (sh) => {
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = baked.a;');
 });
 
-/** Compile la matière d'un maillage sans bloquer (si le navigateur le permet), pour la cible où il sera peint. */
-function ready(renderer, mesh, { camera, scene, target = null }) {
+/** Compile les matières d'un objet sans bloquer (si le navigateur le permet), pour la cible où il sera peint. */
+function ready(renderer, object, { camera, scene, target = null }) {
   const before = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
-  const done = renderer.compileAsync(mesh, camera, scene);
+  const done = renderer.compileAsync(object, camera, scene);
   renderer.setRenderTarget(before);
   return done;
 }
 
 /**
- * Cuit la robe de model (son coatMesh) et l'en habille dès que c'est prêt. game : { renderer, scene, camera }.
+ * Cuit la robe de model (son coatMesh) et l'en habille ; holder, qui le porte, reste caché jusque-là.
+ * game : { renderer, scene, camera }.
  * Renvoie dispose() : à appeler avant de libérer le modèle (il retrouve sa robe calculée).
  */
-export function bakeCoat({ renderer, scene, camera }, model) {
+export function bakeCoat({ renderer, scene, camera }, model, holder) {
   const mesh = model.coatMesh;
   if (!mesh?.isSkinnedMesh || !renderer?.compileAsync || !renderer.capabilities?.isWebGL2) return () => {};
   const coat = mesh.material;
@@ -102,19 +103,21 @@ export function bakeCoat({ renderer, scene, camera }, model) {
   const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
   const paint = paintMaterial(coat);
   const worn = wornMaterial(coat, target.texture);
-  const twin = (material) => {
-    const m = new THREE.SkinnedMesh(geo, material);
-    m.bind(mesh.skeleton, mesh.bindMatrix);
-    m.frustumCulled = false;
-    m.receiveShadow = mesh.receiveShadow;
-    return m;
-  };
   let isGone = false;
   const bench = new THREE.Scene();
-  const flat = twin(paint);
+  const flat = new THREE.SkinnedMesh(geo, paint);
+  flat.bind(mesh.skeleton, mesh.bindMatrix);
+  flat.frustumCulled = false;
   bench.add(flat);
   const eye = new THREE.OrthographicCamera();
-  Promise.all([ready(renderer, flat, { camera: eye, scene: bench, target }), ready(renderer, twin(worn), { camera, scene })]).then(() => {
+  const undress = () => {
+    mesh.geometry = source;
+    mesh.material = coat;
+  };
+  mesh.geometry = geo;
+  mesh.material = worn;
+  holder.visible = false;
+  Promise.all([ready(renderer, flat, { camera: eye, scene: bench, target }), ready(renderer, holder, { camera, scene })]).then(() => {
     if (isGone) return;
     const { autoUpdate, needsUpdate } = renderer.shadowMap;
     Object.assign(renderer.shadowMap, { autoUpdate: false, needsUpdate: false });
@@ -124,13 +127,15 @@ export function bakeCoat({ renderer, scene, camera }, model) {
     renderer.setRenderTarget(before);
     Object.assign(renderer.shadowMap, { autoUpdate, needsUpdate });
     paint.dispose();
-    mesh.geometry = geo;
-    mesh.material = worn;
-  }).catch((err) => console.warn('Robe non cuite, on garde la robe calculée.', err?.message ?? err));
+  }).catch((err) => {
+    console.warn('Robe non cuite, on garde la robe calculée.', err?.message ?? err);
+    if (!isGone) undress();
+  }).finally(() => {
+    holder.visible = true;
+  });
   return () => {
     isGone = true;
-    mesh.geometry = source;
-    mesh.material = coat;
+    undress();
     for (const x of [target, paint, worn, geo]) x.dispose();
   };
 }

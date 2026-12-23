@@ -16,7 +16,7 @@ const RELIEF_FAR = 38;
 // Le givre (gfx.snow faible) blanchit la pointe des brins au plus de cette part.
 const FROST_MAX = 0.55;
 // La terre et le gravier des photos sont relevés d'autant (sol sec, vu en plein air).
-const PATH_GAIN = 2.1;
+const PATH_GAIN = 2.35;
 const GRAVEL_GAIN = 0.86;
 // Teinte du sol tassé (carte du sol, canal A) : du plus sombre au plus clair.
 const PACKED_TONE = [0.7, 1.2];
@@ -212,7 +212,9 @@ vec4 pW = texture2D(tPath, vec2(vTUv.x * 0.8 - vTUv.y * 0.6, vTUv.x * 0.6 + vTUv
 vec4 vT = texture2D(tGravel, vTUv * ${SCALE.gravel.toFixed(3)});
 gGravelW = clamp((gravelShare - 0.5) * 2.6 + (vT.a - pT.a) * 1.2 + 0.5, 0.0, 1.0);
 float pWide = dot(pW.rgb, LUMA) / ${luma(GROUND_TEX.path.mean)};
-vec3 pathCol = pT.rgb * mix(1.0, pWide, 0.6) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.3) * ${PATH_GAIN.toFixed(2)};
+vec3 pathCol = pT.rgb * mix(1.0, pWide, 0.6) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.18) * ${PATH_GAIN.toFixed(2)};
+// (terre de cour : un brun gris, pas rouille)
+pathCol = mix(vec3(dot(pathCol, LUMA)), pathCol, 0.76);
 vec3 gravelCol = vT.rgb * mix(1.0, pWide, 0.3) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.gravel.mean)}, 0.32) * ${GRAVEL_GAIN.toFixed(2)};
 vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
 // (teinte de la carte : terre sombre et humide par endroits, poussière claire ailleurs)

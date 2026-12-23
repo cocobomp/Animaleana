@@ -138,7 +138,7 @@ varying vec3 vBlade;`)
   float verge = smoothstep(0.2, 0.55, meadow.a) * (1.0 - smoothstep(0.75, 1.0, meadow.a)) * step(0.45, own);
   // (sous une plaque de neige, seules les plus hautes touffes percent)
   float buried = gSnow > 0.02 ? smoothstep(-0.12, 0.1, snowField(gSnow, textureLod(terrainDetail, snowDetailUv(at), 0.0), textureLod(terrainDetail, at * 0.019 + 0.61, 0.0))) : 0.0;
-  float grow = smoothstep(0.25, 0.8, meadow.a) * inside * edge * uFade * (1.0 + verge * 0.7) * mix(1.0, step(0.72, own) * 0.8, buried) * (1.0 - buried * gSnow * gSnow);
+  float grow = smoothstep(0.25, 0.8, meadow.a) * inside * edge * uFade * (1.0 + verge * 0.45) * mix(1.0, step(0.72, own) * 0.8, buried) * (1.0 - buried * gSnow * gSnow);
   float tip = clamp(position.y / 0.16, 0.0, 1.2);
   transformed *= grow;
   float ph = gTime * 1.9 + at.x * 0.35 + at.y * 0.28;

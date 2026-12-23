@@ -2,11 +2,14 @@
 // petite hésitation (src/sim/groundwork.js reply). Jamais de punition : il finit toujours par le faire.
 import { ta } from '../../i18n.js';
 import { reply, starsFor, topGait } from '../../sim/groundwork.js';
-import { GAITS, canOrder, order } from '../../sim/groundworkMove.js';
+import { GAITS } from '../../sim/groundworkGait.js';
+import { canOrder, order } from '../../sim/groundworkMove.js';
 import { leadHold } from '../../sim/leading.js';
 import { say } from './voice.js';
 
 const VOICE = { change: 'change', come: 'come', join: 'come' };
+/** Ces ordres le font quitter le cercle : pas au milieu des barres, ni juste devant l'obstacle. */
+const LEAVE_CIRCLE = new Set(['change', 'come']);
 
 export class Orders {
   constructor(pad, S) {
@@ -26,16 +29,21 @@ export class Orders {
   update(dt) {
     if (!this.pending) return false;
     this.pending.t -= dt;
-    if (this.pending.t > 0) return false;
+    if (this.pending.t > 0 || this.mustWait(this.pending.cmd)) return false;
     this.obey();
     return true;
+  }
+
+  /** Il t'a entendu, mais il finit d'abord de passer les barres ou de sauter. */
+  mustWait(cmd) {
+    return !!this.S.hop.air || (LEAVE_CIRCLE.has(cmd) && this.S.props.isBusy);
   }
 
   /** Renvoie vrai si l'ordre est compris. */
   give(cmd) {
     const { S } = this;
     if (cmd === 'free') return this.toggleRope();
-    if (this.pending) this.obey(); // (deux ordres à la suite : le premier part tout de suite)
+    if (this.pending && !this.mustWait(this.pending.cmd)) this.obey(); // (deux ordres à la suite : le premier part tout de suite)
     if (!canOrder(S.move, cmd)) return false;
     const next = GAITS[GAITS.indexOf(S.move.gait) + 1];
     if (cmd === 'faster' && S.move.mode === 'circle' && GAITS.indexOf(topGait(S.a)) < GAITS.indexOf(next)) {

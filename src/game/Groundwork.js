@@ -5,7 +5,7 @@
 import { Session } from './groundwork/session.js';
 import { ta } from '../i18n.js';
 import { canWork } from '../sim/groundwork.js';
-import { GAITS } from '../sim/groundworkMove.js';
+import { GAITS } from '../sim/groundworkGait.js';
 import { GroundworkPad } from '../ui/groundworkPad.js';
 
 const NEAR = 6; // (m) en liberté : assez près pour commencer

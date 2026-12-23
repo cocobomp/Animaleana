@@ -1,11 +1,14 @@
 // Une séance de travail à pied avec un cheval : tout ce qui vit pendant qu'il tourne autour de toi. step : avant les
 // animations de l'image (où il va, comment tu te tournes) ; pose : après (tes bras, sa longe, ses oreilles, ses sabots).
 import { effort } from '../../sim/groundwork.js';
-import { gaitOf, newMove, sendBeside, stepMove } from '../../sim/groundworkMove.js';
+import { gaitOf } from '../../sim/groundworkGait.js';
+import { newMove, sendBeside, stepMove } from '../../sim/groundworkMove.js';
 import { LEAD, leadHold, slotPoint } from '../../sim/leading.js';
 import { horseSize } from '../leadStep.js';
 import { GroundworkCamera } from './camera.js';
+import { Footwork } from './footwork.js';
 import { Handler } from './handler.js';
+import { Hop } from './hop.js';
 import { Hooves } from './hooves.js';
 import { HorseBody } from './horseBody.js';
 import { Lesson } from './lesson.js';
@@ -13,6 +16,7 @@ import { LungeLine } from './lungeLine.js';
 import { Manners } from './manners.js';
 import { Orders } from './orders.js';
 import { Room } from './place.js';
+import { Props } from './props.js';
 import { say } from './voice.js';
 
 const WALK_CAP = 0.78; // (part du pas d'un cheval mené) tu marches doucement : le cercle te suit
@@ -40,6 +44,9 @@ export class Session {
     this.camera = new GroundworkCamera(game);
     this.orders = new Orders(pad, this);
     this.lesson = new Lesson(game, pad, this);
+    this.props = new Props(game, this);
+    this.footwork = new Footwork(e);
+    this.hop = new Hop(this);
     this.line = null;
     this.leaveT = null; // (s) depuis « finir » : il revient à ton épaule
     e.scripted = true;
@@ -63,7 +70,12 @@ export class Session {
   step(dt, isWalking) {
     let isNew = !this.isLeaving && this.orders.update(dt);
     this.room.update(dt, { move: this.move, gait: this.orders.gait, isLong: this.hasLongLine || this.isFree, isWalking });
-    const events = this.advance(dt);
+    const events = this.props.step(dt, { wanted: this.isLeaving ? null : this.lesson.props, isWalking });
+    if (this.hop.step(dt)) {
+      this.hooves.land(this.e);
+      events.push({ type: 'jumped' });
+    }
+    events.push(...this.advance(dt));
     const gait = gaitOf(this.move.speed, this.body.stride);
     effort(this.a, gait, dt);
     if (!isWalking && this.move.mode !== 'join') this.handler.face(dt, this.e.position, this.isTurning ? this.move.dir : 0);
@@ -82,8 +94,9 @@ export class Session {
     const events = stepMove(this.move, {
       at, circle: this.room.circle, scale: this.e.scale ?? 1, stride: this.body.stride, nose: this.body.nose, clear: this.room.clear,
       size: horseSize(this.e), leader: { ...at, heading: pl.heading, speed: Math.abs(pl.speed ?? 0) },
+      push: this.hop.push, isAir: !!this.hop.air,
     }, dt);
-    this.body.place(this.move);
+    this.body.place(this.move, this.hop.height);
     return events;
   }
 
@@ -122,6 +135,8 @@ export class Session {
     const pl = this.game.player;
     // (tu marches doucement, le cercle te suit ; au join-up, à son pas)
     pl.leading = (this.e.scale ?? 1) * (this.isTurning ? WALK_CAP : 1);
+    this.hop.pose();
+    this.footwork.update(dt, this.move, this.props.main);
     this.manners.update(dt, this.move, pl.position);
     this.body.points();
     this.hooves.update(dt, this.e, gaitOf(this.move.speed, this.body.stride));
@@ -144,6 +159,8 @@ export class Session {
   }
 
   dispose() {
+    this.hop.dispose();
+    this.props.dispose();
     this.body.release();
     this.line?.dispose();
     this.line = null;

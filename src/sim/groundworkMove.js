@@ -2,16 +2,10 @@
 // vrai demi-tour vers toi, vient à toi, recule, cède les hanches, ou te suit sans longe. Le jeu (src/game/Groundwork.js) lui
 // donne tes ordres, le cercle possible (groundworkCircle.js) et recopie sa place, son cap et sa vitesse sur le vrai cheval.
 import { CIRCLE, circleTurn, onCircle, wrapAngle } from './groundworkCircle.js';
+import { GAITS, PACE, pace, stopLength } from './groundworkGait.js';
 import { leadAim, slotPoint } from './leading.js';
 
-export const GAITS = ['halt', 'walk', 'trot', 'canter'];
-/** Vitesse de chaque allure (m/s pour une foulée de 1) : bien au milieu de ses clips, jamais au bord de la suivante. */
-export const PACE = { halt: 0, walk: 1.35, trot: 2.75, canter: 4.35 };
-const GAIT_FROM = { walk: 0.12, trot: 2, canter: 3.7 };
 export const MOVE = {
-  up: 1.5, // (m/s²) il accélère, il ralentit : en douceur
-  down: 1.9,
-  ease: 2.4, // (1/s) la fin d'une transition s'arrondit
   turnEase: 7, // (1/s) sa rotation ne part pas d'un coup
   turnStill: 1.25, // (rad/s) au plus, sur place
   turnMove: 1.6,
@@ -19,7 +13,7 @@ export const MOVE = {
   inward: 1.3, // (rad/s) le demi-tour vers toi
   faceTime: 0.45, // (s) il te regarde, au milieu du demi-tour
   faceNear: 0.3, // (rad) il est face à toi
-  stopGap: 0.45, // (m) entre ses naseaux et toi quand il est venu
+  stopGap: 0.38, // (m) entre ses naseaux et toi quand il est venu
   tooNear: 0.14, // (m) plus près que ça, il te laisse la place : un petit pas en arrière
   giveWay: 0.4, // (m/s)
   again: 1.4, // (m) tu t'éloignes : il revient vers toi
@@ -35,24 +29,9 @@ const HURRY = 1.25;
 const still = (m) => Math.abs(m.speed) < 0.03;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/** L'allure d'une vitesse (stride : m/s pour une foulée de 1). */
-export function gaitOf(speed, stride = 1) {
-  const u = Math.abs(speed) / stride;
-  if (u < GAIT_FROM.walk) return 'halt';
-  if (u < GAIT_FROM.trot) return 'walk';
-  return u < GAIT_FROM.canter ? 'trot' : 'canter';
-}
-
 /** Un cheval qui commence, là où il est. dir : 1 à main gauche (il part de ta droite), -1 à main droite. */
 export function newMove({ x, z, heading, speed = 0, dir = 1, r = 4 }) {
   return { x, z, heading, speed, turn: 0, mode: 'near', gait: 'halt', dir, r, phase: '', t: 0, arc: 0, hipSide: 1, rest: null, follow: null, resume: 'walk' };
-}
-
-/** Sa vitesse va vers want, sans à-coup. */
-function pace(m, want, stride, dt) {
-  const a = clamp((want - m.speed) * MOVE.ease, -MOVE.down * stride, MOVE.up * stride);
-  m.speed += a * dt;
-  if (want === 0 && Math.abs(m.speed) < 0.06) m.speed = 0;
 }
 
 function spin(m, want, dt) {
@@ -70,12 +49,17 @@ function stepCircle(m, env, dt, out) {
   const c = env.circle;
   const { d } = onCircle(m, c, m.dir);
   m.r += clamp(c.r - m.r, -MOVE.drift * dt, MOVE.drift * dt);
-  let want = PACE[m.gait] * env.stride * (env.clear ?? 1);
+  const turn = circleTurn(m, c, { dir: m.dir, r: m.r, speed: m.speed });
+  if (env.isAir) { // (en plein saut : son élan le porte)
+    spin(m, turn, dt);
+    return;
+  }
+  let want = (m.gait === 'halt' ? 0 : Math.max(PACE[m.gait] * env.stride, env.push ?? 0)) * (env.clear ?? 1);
   if (d < m.r - 1) want = Math.min(want, PACE.walk * env.stride) * leaveShare(m, env); // (il rejoint le cercle au pas)
   if (d > m.r + FAR_ROPE && m.gait !== 'halt') want *= HURRY;
   if (!c.ok) want = 0;
   pace(m, want, env.stride, dt);
-  spin(m, m.gait === 'halt' && still(m) ? 0 : circleTurn(m, c, { dir: m.dir, r: m.r, speed: m.speed }), dt);
+  spin(m, m.gait === 'halt' && still(m) ? 0 : turn, dt);
   if (m.gait === 'halt' && still(m) && !m.stood) {
     m.stood = true;
     out.push({ type: 'halted' });
@@ -132,9 +116,10 @@ function stepCome(m, env, dt, out) {
     return;
   }
   const s = env.stride;
-  pace(m, gap < 0.05 ? 0 : Math.min(PACE.walk * s, 0.25 + gap * 1.1), s, dt);
+  const hasArrived = gap <= stopLength(m.speed, s) + 0.02; // (il s'arrête d'un coup de frein doux, pile devant toi)
+  pace(m, hasArrived ? 0 : PACE.walk * s, s, dt);
   spin(m, wrapAngle(toYou(m, env.at) - m.heading) * 2.2, dt);
-  if (gap >= 0.05 || !still(m)) return;
+  if (!hasArrived || !still(m)) return;
   rest(m, env);
   out.push({ type: 'came' });
 }
@@ -235,7 +220,8 @@ const STEPS = { circle: stepCircle, change: stepChange, come: stepCome, near: st
 
 /**
  * Une image. env : { at (toi), circle ({ x, z, r, ok }), scale, stride (vitesse d'une foulée de 1), nose (m, de son milieu
- * à ses naseaux), clear (0 à 1 : la voie est libre devant lui), leader et size (join-up, comme leading.js) }.
+ * à ses naseaux), clear (0 à 1 : la voie est libre devant lui), push (m/s : l'élan qu'il prend pour sauter), isAir (en
+ * plein saut), leader et size (join-up, comme leading.js) }.
  * m.arc : le chemin fait autour de toi pendant cette image (rad). Renvoie ce qui vient d'arriver ([{ type }]).
  */
 export function stepMove(m, env, dt) {

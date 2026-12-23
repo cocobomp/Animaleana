@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 import { wrapAngle } from '../../sim/groundworkCircle.js';
-import { armIK, avatarBusy, rootToTorso } from '../models/avatarRig.js';
+import { armIK, avatarBusy, rootToTorso, startAvatarGesture } from '../models/avatarRig.js';
 import { squatPose } from '../models/avatarMotion.js';
 
 const TURN_MAX = 2.6; // (rad/s) tu pivotes
@@ -33,6 +33,7 @@ const CUES = {
 const POLE = [new THREE.Vector3(0.7, -1, -0.35), new THREE.Vector3(-0.7, -1, -0.35)];
 const TIP = { drive: -0.3, near: -1.05 }; // (rad) le stick baissé au repos ; devant lui, il pend
 const REACH = 0.38;
+const STROKE = { time: 2.2, along: 0.8, up: 0.05 }; // (s) une caresse sur le chanfrein, juste au-dessus des naseaux (part de sa tête, m)
 
 const _t = new THREE.Vector3();
 const _g = new THREE.Vector3();
@@ -56,6 +57,7 @@ export class Handler {
     this.swap = 1;
     this.cue = null;
     this.cueT = 0;
+    this.stroked = null; // (celui qu'elle caresse)
     this.stickDir = new THREE.Vector3(0, -1, 0);
     this.ropeEnd = new THREE.Vector3();
     this.stickEnd = new THREE.Vector3();
@@ -66,6 +68,22 @@ export class Handler {
     if (!CUES[kind]) return;
     this.cue = kind;
     this.cueT = 0;
+  }
+
+  /** Une caresse sur son chanfrein, de là où tu es (il est venu jusqu'à ta main). */
+  stroke(e) {
+    if (!e.model?.head) return;
+    this.stroked = e;
+    startAvatarGesture(this.pl.avatar, 'pet', { duration: STROKE.time });
+    this.onFace(this.pl.avatar);
+  }
+
+  /** La main reste sur lui, même s'il bouge un peu la tête. */
+  onFace(a) {
+    const { model, scale } = this.stroked;
+    _t.copy(model.mouth ?? _g.set(0, -0.1, 0.4)).multiplyScalar(STROKE.along);
+    model.head.localToWorld(_t).y += STROKE.up * (scale ?? 1);
+    a.life?.act.target.copy(this.pl.root.worldToLocal(_t));
   }
 
   /** Avant l'animation de la marche : ton cap suit le cheval (sauf si tu marches au joystick). */
@@ -100,6 +118,8 @@ export class Handler {
     this.swap = Math.min(1, this.swap + dt / SWAP_TIME);
     this.body(a, ring, c, k);
     const isBusy = avatarBusy(a);
+    if (!isBusy) this.stroked = null;
+    else if (this.stroked) this.onFace(a);
     for (let i = 0; i < 2; i++) {
       if (isBusy && i === 1) {
         this.at[i] = null; // (la main droite caresse)

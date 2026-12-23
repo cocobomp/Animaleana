@@ -40,6 +40,14 @@ export class Hooves {
     for (const leg of landed) for (let i = 0; i < PUFFS[gait]; i++) this.puff(e, leg, FORCE[gait]);
   }
 
+  /** Retombé d'un saut : les quatre sabots, et la poussière qui vole. */
+  land(e) {
+    const surface = groundAt(this.game, e.position.x, e.position.z);
+    audio.hoof({ surface, gait: 'gallop', front: true, scale: e.scale });
+    if (surface !== 'grass' || reducedMotion() || WET.has(this.game.weather)) return;
+    for (let leg = 0; leg < 4; leg++) this.puff(e, leg, FORCE.canter);
+  }
+
   puff(e, leg, force) {
     const s = e.scale ?? 1;
     const side = (leg % 2 === 0 ? 1 : -1) * HOOF_SIDE * s;

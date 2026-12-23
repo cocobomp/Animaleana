@@ -5,7 +5,7 @@ import { t, ta } from '../../i18n.js';
 import {
   GROUNDWORK, exercise, finishExercise, newGoal, nextExercise, starsEarned, topGait, trackGoal, weakestExercise,
 } from '../../sim/groundwork.js';
-import { GAITS } from '../../sim/groundworkMove.js';
+import { GAITS } from '../../sim/groundworkGait.js';
 
 const NEXT_AFTER = 2.6; // (s) le bravo, puis l'exercice suivant
 const PET_AFTER = 250; // (ms)
@@ -26,6 +26,7 @@ export class Lesson {
   /** L'exercice suivant avec ce cheval (ou celui où il manque des étoiles ; il sait tout : tu joues librement). */
   next(id = nextExercise(this.S.a) ?? weakestExercise(this.S.a)) {
     this.goal = id ? newGoal(id) : null;
+    this.kept = null;
     this.wait = null;
     this.wobble = 0;
     this.wobbleT = 0;
@@ -33,6 +34,11 @@ export class Lesson {
 
   get exercise() {
     return this.goal && exercise(this.goal.id);
+  }
+
+  /** Ce qui doit être posé autour de toi : pour l'exercice, et encore un instant quand il vient d'être réussi. */
+  get props() {
+    return this.goal ? this.exercise.props ?? null : this.kept;
   }
 
   /** Une image. frame : comme trackGoal ; renvoie vrai si l'exercice affiché a changé. */
@@ -77,6 +83,7 @@ export class Lesson {
     const { id } = this.goal;
     const steady = this.wobbleT ? Math.max(0, 1 - (this.wobble / this.wobbleT) * WOBBLE_GAIN) : 1;
     const r = finishExercise(a, id, starsEarned(a, this.goal, { steady }), g.day);
+    this.kept = this.props;
     this.goal = null;
     this.wait = NEXT_AFTER;
     e.emit('⭐', r.stars);
@@ -91,7 +98,7 @@ export class Lesson {
     a.needs.affection = Math.min(100, (a.needs.affection ?? 50) + PET_NEED);
     setTimeout(() => {
       if (!isStillHere()) return;
-      this.game.player.careGesture('pet', e);
+      this.S.handler.stroke(e);
       e.emit('💕', 3);
       audio.animal('horse', 'happy', a.id);
     }, PET_AFTER);

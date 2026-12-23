@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { CIRCLE, openings, planCircle, wantedRadius, wrapAngle } from '../src/sim/groundworkCircle.js';
-import { GAITS, MOVE, PACE, canOrder, gaitOf, newMove, order, stepMove } from '../src/sim/groundworkMove.js';
+import { CHANGE, GAITS, PACE, gaitOf, pace, stopLength } from '../src/sim/groundworkGait.js';
+import { MOVE, canOrder, newMove, order, stepMove } from '../src/sim/groundworkMove.js';
 
 const DT = 1 / 60;
 const NOSE = 1.4;
@@ -25,6 +26,24 @@ function play(m, t, env = envOf(), each = null) {
   return seen;
 }
 const far = (m) => Math.hypot(m.x, m.z);
+
+describe('les allures', () => {
+  it('il connaît le chemin qu\'il lui faut pour s\'arrêter', () => {
+    for (const from of ['walk', 'trot', 'canter']) {
+      for (const stride of [0.6, 1.03]) {
+        const m = { speed: PACE[from] * stride };
+        const want = stopLength(m.speed, stride);
+        let d = 0;
+        for (let i = 0; i < 600 && m.speed > 0; i++) {
+          pace(m, 0, stride, 1 / 60);
+          d += m.speed / 60;
+        }
+        expect(m.speed).toBe(0);
+        expect(Math.abs(d - want)).toBeLessThan(0.06);
+      }
+    }
+  });
+});
 
 describe('le cercle', () => {
   it('il part de ta droite, rejoint le cercle au pas et le tient à moins de 15 cm', () => {
@@ -52,7 +71,7 @@ describe('le cercle', () => {
       });
       expect(gaitOf(m.speed)).toBe(g);
       expect(m.speed).toBeCloseTo(PACE[g], 1);
-      expect(jerk).toBeLessThanOrEqual(MOVE.up + 1e-6);
+      expect(jerk).toBeLessThanOrEqual(CHANGE.up + 1e-6);
       expect(Math.abs(far(m) - 4.6)).toBeLessThan(0.2);
     }
   });
@@ -117,11 +136,12 @@ describe('les ordres', () => {
   it('« viens » : il s\'arrête devant toi, face à toi, sans te toucher', () => {
     const m = circling('trot');
     order(m, 'come');
-    const seen = play(m, 14);
+    let slowest = 9;
+    const seen = play(m, 14, envOf(), () => { slowest = Math.min(slowest, m.speed); });
     expect(seen).toContain('came');
     expect(m.speed).toBe(0);
-    expect(far(m) - NOSE).toBeGreaterThan(0.2);
-    expect(far(m) - NOSE).toBeLessThan(0.7);
+    expect(slowest).toBe(0); // (jamais un pas en arrière pour te laisser la place)
+    expect(Math.abs(far(m) - NOSE - MOVE.stopGap)).toBeLessThan(0.08);
     expect(Math.abs(wrapAngle(Math.atan2(-m.x, -m.z) - m.heading))).toBeLessThan(0.3);
   });
 

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 import { ringOf } from '../Leading.js';
 
-const MUZZLE = 1.4; // (m, taille 1) son nez, tant qu'il n'est pas mesuré ou si le modèle ne le dit pas
+const MUZZLE = 1.56; // (m, taille 1) son nez quand il vient vers toi, encolure tendue (mesuré : poney, cheval, trait)
 const MUZZLE_MAX = 1.7;
 const RUMP = { back: -0.95, up: 0.9 }; // (m, taille 1)
 const BACK_FROM = -0.02; // (m/s)
@@ -24,9 +24,10 @@ export class HorseBody {
     return (this.e.model?.speedScale ?? 1) * (this.e.scale ?? 1);
   }
 
-  place(m) {
+  /** up : (m) sa hauteur au-dessus du sol, en plein saut. */
+  place(m, up = 0) {
     const { e } = this;
-    e.position.set(m.x, this.world.heightAt(m.x, m.z), m.z);
+    e.position.set(m.x, this.world.heightAt(m.x, m.z) + up, m.z);
     e.heading = m.heading;
     e.speed = Math.abs(m.speed);
     this.playBackwards(m.speed < BACK_FROM);

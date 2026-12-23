@@ -5,7 +5,7 @@ import './groundwork.css';
 
 import { t, ta } from '../i18n.js';
 import { EXERCISES, isOpen } from '../sim/groundwork.js';
-import { GAITS } from '../sim/groundworkMove.js';
+import { GAITS } from '../sim/groundworkGait.js';
 import { h, reducedMotion } from './dom.js';
 import { iconEl } from './icons.js';
 
@@ -163,7 +163,7 @@ export class GroundworkPad {
   /** Exercice réussi : les étoiles sautent une à une. */
   win({ title, stars, isFirst, badge }) {
     if (!this.root) return;
-    const row = h('span', { class: 'gw-stars' }, [1, 2, 3].map((n) => h('i', { class: n <= stars ? 'on' : '', style: { animationDelay: `${n * 130}ms` } }, iconEl('star'))));
+    const row = h('span', { class: 'gw-stars' }, [1, 2, 3].map((n) => h('i', { class: n <= stars ? 'on' : '', style: { animationDelay: `${n * 130}ms` } })));
     this.show([h('b', {}, t(isFirst ? 'gw_bravo' : 'gw_better')), row, h('span', {}, badge ? t('gw_badgeWon', { badge }) : title)], 'gw-note win', WIN_MS);
   }
 

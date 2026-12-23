@@ -79,6 +79,7 @@ export class Babies {
     const g = this.game;
     for (const a of g.profile.animals) if (a.pregnant) settleWait(a, this.clock);
     for (const e of g.entities.values()) this.roundUp(e);
+    if (g.town?.active) return; // (🏘️ pas de nid sur les pavés : on les retrouve à la ferme)
     const ready = this.waiting();
     const cuddling = g.animalsHere().filter((a) => liesWithBabies(a.species) && !a.following && isCuddling(a, this.clock));
     for (const a of [...ready, ...cuddling]) this.toNest(a);

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAnimal } from '../src/sim/animal.js';
+import { REST_MINUTES, WAIT_MINUTES } from '../src/sim/babies.js';
 import { PLACES, PLACE_IDS } from '../src/sim/places.js';
 import { createProfile, loadProfile, migrate, saveProfile } from '../src/sim/profile.js';
 import { memoryStore } from '../src/sim/saveStore.js';
@@ -34,6 +35,18 @@ describe('🏘️ la petite ville : qui vient', () => {
     const p = farm(pet('dog', 'd1'), pet('cat', 'c1'), pet('horse', 'h1'), pet('dog', 'd2', { location: 'alpes' }), pet('dog', 'd3', { client: { name: 'X' } }));
     expect(townPets(p).map((a) => a.id)).toEqual(['d1', 'c1']);
     expect(canComeToTown(p, p.animals[2])).toBe(false);
+  });
+
+  it('une maman au nid et ses nouveau-nés restent à la ferme ; une grossesse qui commence peut venir', () => {
+    const clock = 5000;
+    const p = farm(
+      pet('dog', 'début', { pregnant: { at: clock + WAIT_MINUTES * 0.9 } }), pet('dog', 'bientôt', { pregnant: { at: clock + 60 } }), pet('dog', 'prête', { pregnant: { at: clock } }),
+      pet('cat', 'maman', { restUntil: clock + REST_MINUTES }), pet('cat', 'chaton', { parents: ['maman', 'papa'] }), pet('cat', 'grand', { parents: ['autre', 'papa'] }),
+    );
+    p.clock = clock;
+    expect(townPets(p).map((a) => a.id)).toEqual(['début', 'grand']);
+    p.clock += REST_MINUTES;
+    expect(townPets(p).map((a) => a.id)).toContain('chaton');
   });
 
   it('garde le dernier choix, même « personne » ; la première fois, le plus proche', () => {

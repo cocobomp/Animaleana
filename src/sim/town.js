@@ -2,6 +2,8 @@
 // une heure plus tard. Module pur (ni 3D ni écran) : qui peut venir, combien de temps passe, ce qui arrive sur la route,
 // ce qu'on écrit dans la partie enregistrée (jamais la ville : les applis plus anciennes ne la connaissent pas).
 
+import { isCuddling, waitView } from './babies.js';
+
 export const TOWN_ID = 'ville';
 /** Les animaux qui montent en voiture pour aller en ville. */
 export const TOWN_SPECIES = ['dog', 'cat'];
@@ -25,8 +27,17 @@ export function townState(p) {
   return p.town;
 }
 
+/** Au nid : une maman tout près de la naissance, ou blottie avec ses nouveau-nés ; et ces petits-là. */
+function isAtNest(p, a) {
+  const { clock = 0 } = p;
+  if (waitView(a, clock)?.nesting || isCuddling(a, clock)) return true;
+  return (a.parents ?? []).some((id) => p.animals.some((m) => m.id === id && isCuddling(m, clock)));
+}
+
 /** Peut-il venir ? Les chiens et les chats de la ferme, présents et à elle (pas un pensionnaire ni un visiteur). */
-export const canComeToTown = (p, a) => TOWN_SPECIES.includes(a.species) && a.location === p.home && !a.client && !a.guest;
+export function canComeToTown(p, a) {
+  return TOWN_SPECIES.includes(a.species) && a.location === p.home && !a.client && !a.guest && !isAtNest(p, a);
+}
 
 /** Ses chiens puis ses chats qui peuvent venir. */
 export function townPets(p) {

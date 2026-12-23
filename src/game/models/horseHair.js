@@ -459,16 +459,20 @@ export function hairTexture() {
  * relief du crin en travers (canal B). En contre-jour, la lumière traverse les mèches (pointes surtout).
  */
 const HAIR_LIGHT = /* glsl */ `
+#define HAIR_LIGHT_CAP 0.25
 vec3 hHairT;
 float hHairShift;
 float hHairGlint;
 float hHairFar;
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 L = directLight.direction;
+  // (lampe du cavalier, à moins d'un mètre de la crinière : bien plus forte que le soleil, elle rendait blonds des crins
+  // noirs ; plafonnée un peu au-dessus de lui)
+  vec3 lightC = directLight.color / max( 1.0, max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) * HAIR_LIGHT_CAP );
   // (diffus un peu « enveloppant » : la lumière passe entre les crins ; pas de reflet GGX, qui faisait de la
   // crinière noire une plaque grise satinée — le reflet des crins est la bande de Kajiya-Kay)
   float wrapNL = saturate( ( dot( geometryNormal, L ) + 0.3 ) / 1.3 );
-  reflectedLight.directDiffuse += wrapNL * directLight.color * BRDF_Lambert( material.diffuseColor );
+  reflectedLight.directDiffuse += wrapNL * lightC * BRDF_Lambert( material.diffuseColor );
   vec3 H = normalize( L + geometryViewDir );
   float lit = smoothstep( -0.25, 0.35, dot( geometryNormal, L ) );
   // (décalage étalé crin par crin et bande étroite : sur des crins parallèles (toupet couché, queue), un crin
@@ -490,9 +494,9 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
   // (masse : grandes surfaces lisses, le reflet y faisait des bandes de satin gris — plus discret)
   // (queue, sorte 2 : ses cartes ondulées s'allument par segments — sur une queue large et longue (cob, franches-montagnes),
   // tant de segments clairs la grisaient en qualité haute ; un peu plus discret)
-  reflectedLight.directSpecular += directLight.color * spec * lit * ( 1.0 - 0.65 * hHairFore() ) * ( 1.0 - 0.45 * vHairM ) * ( 1.0 - 0.4 * hHairTail() );
+  reflectedLight.directSpecular += lightC * spec * lit * ( 1.0 - 0.65 * hHairFore() ) * ( 1.0 - 0.45 * vHairM ) * ( 1.0 - 0.4 * hHairTail() );
   float back = pow( saturate( dot( geometryViewDir, - L ) ), 5.0 );
-  reflectedLight.directDiffuse += directLight.color * material.diffuseColor * back * ( 0.2 + 0.7 * vHairF ) * hHairBack;
+  reflectedLight.directDiffuse += lightC * material.diffuseColor * back * ( 0.2 + 0.7 * vHairF ) * hHairBack;
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Hair

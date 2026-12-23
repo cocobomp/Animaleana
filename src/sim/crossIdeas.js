@@ -19,8 +19,8 @@ export const CROSS_IDEAS = {
   ],
   rabbit: [
     { mix: ['nain', 'belier'], colors: [0, 0], seed: 1 },
-    { mix: ['angora', 'belier'], colors: [0, 0], seed: 2 },
-    { mix: ['tete_de_lion', 'rex'], colors: [0, 0], seed: 3 },
+    { mix: ['papillon_anglais', 'belier'], colors: [0, 0], seed: 1 },
+    { mix: ['tete_de_lion', 'hollandais'], colors: [0, 0], seed: 3 },
   ],
   horse: [
     { mix: ['shetland', 'frison'], colors: [0, 0], seed: 1 },
@@ -28,9 +28,18 @@ export const CROSS_IDEAS = {
     { mix: ['pur_sang', 'irish_cob'], colors: [0, 0], seed: 3 },
     { mix: ['arabe', 'haflinger'], colors: [0, 0], seed: 4 },
   ],
-  sheep: [{ mix: ['merinos', 'suffolk'], colors: [0, 0], seed: 1 }],
-  goat: [{ mix: ['alpine', 'saanen'], colors: [0, 0], seed: 1 }],
-  cow: [{ mix: ['highland', 'hereford'], colors: [0, 0], seed: 1 }],
+  sheep: [
+    { mix: ['nez_noir', 'cheviot'], colors: [0, 0], seed: 2 },
+    { mix: ['merinos', 'suffolk'], colors: [0, 0], seed: 1 },
+  ],
+  goat: [
+    { mix: ['alpine', 'saanen'], colors: [0, 0], seed: 1 },
+    { mix: ['poitevine', 'alpine'], colors: [0, 0], seed: 2 },
+  ],
+  cow: [
+    { mix: ['highland', 'hereford'], colors: [0, 0], seed: 1 },
+    { mix: ['bretonne_pie_noire', 'highland'], colors: [0, 0], seed: 3 },
+  ],
 };
 
 /** L'apparence d'un croisé proposé (toujours la même). */

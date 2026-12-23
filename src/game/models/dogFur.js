@@ -8,6 +8,7 @@
 // (caniche, labradoodle, lagotto) : des brins groupés en bouclettes, qui ne retombent pas ; soyeux (yorkshire) : longs
 // et couchés. Face, tour des yeux, bas des pattes et coussinets : poil court ou aucun.
 
+import { coatFeatures } from './dogFeatures.js';
 import { buildFurShells } from './furShells.js';
 
 /** Poil ras : B.fur au plus (m). */
@@ -81,7 +82,6 @@ const DOG_LEN_V = /* glsl */ `
   float shUnder = shTrunk * (1.0 - smoothstep(0.05, 0.45, shH)) + cmpPart.w * (1.0 - shLow) * 0.6;
   len += cShellLen.y * shRuff + cShellLen.z * cmpPart.y + cShellLen.w * shUnder;
   len *= cShellCut * smoothstep(0.012, 0.035, cmpRest.y);
-  if (cmpPom < 0.0) len = 0.0;
   if (cmpPom > 0.0) len *= cPom;
   if (cCollarR.w > 0.0) {
     float shD = dot(position - cCollarC, cCollarN);
@@ -104,5 +104,14 @@ const DOG_KEEP_F = /* glsl */ `
  * makeFurUniforms(plan)), plan (dogFurPlan), make (maillage lié au squelette), parent, hb.
  */
 export function makeDogShells(o) {
-  return buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell-v2', define: 'DOG_SHELL' });
+  const shells = buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell', define: 'DOG_SHELL' });
+  // (un programme par jeu de détails de robe, comme la peau : dogFeatures.js)
+  const keyed = (mat) => {
+    mat.customProgramCacheKey = () => `dog-shell-v7|${coatFeatures(o.uniforms)}`;
+    return mat;
+  };
+  const { material } = shells;
+  shells.material = (k) => keyed(material(k));
+  for (const m of shells.meshes) keyed(m.material);
+  return shells;
 }

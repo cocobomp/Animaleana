@@ -287,8 +287,8 @@ Mesures dans `tests/dogFinish.test.js` (taille réelle sauf mention) :
   (jack : 43°, 0 — le modèle d'origine). **Couché** des races du jack : postérieurs repliés au sol (pieds arrière
   4 à 6 cm → 0,2 à 0,6 cm), inclinaison lissée dans le temps (plus d'à-coup de 6 cm de la tête du corgi). Galgo
   couché : hanche 18,7 → 16,9 cm, antérieurs 5,5 cm → au sol.
-- **Yorkshire** : robe soyeuse en mèches modelées qui pendent (jupe des flancs jusqu'à moins de 4 cm du sol, barbe ;
-  `silkyStrands`, gravité et sol dans le shader), museau affiné sans bajoues, toupet bas et noué.
+- **Yorkshire** : museau affiné sans bajoues, toupet bas et noué ; coupe de compagnie (la jupe de rubans modelés, qui se
+  lisait en lamelles, a été retirée : voir « Pelage et corps par race »).
 - **Gueule** : au calme (content à moins de 0,5) fermée ; en haletant, la langue glisse en avant (os `tongue1`, plus
   ce que `faceShape` l'a rentrée dans un museau court) et pend : sa pointe 2 à 2,3 cm derrière les lèvres au calme,
   3 à 3,6 cm devant en haletant ; rose jusqu'au bout (`cTongue` : poids des os de la langue dans le shader).
@@ -397,15 +397,6 @@ salon (`cut`), une vitesse pour les allures (`v` : queue relevée en action) et 
   laisse et le regard y mettent. Teckel : tête 7,3 → 10,3 cm au-dessus des épaules, inclinaison −4,4 → 0,1°, dos 32°,
   patte levée 7,6 → 8,9 cm et 2,5 → 3,7 cm devant l'épaule ; corgi : tête 13,7 → 4° au-dessus de son port, dos 46°
   (patte 42°) ; chiot corgi 21 → 1°. Taille du GLB inchangée.
-- **Mèches du yorkshire couché et assis** (shader, `SILK` de `dogCoat.js`) : la mèche ne pend à la verticale que tronc
-  presque à plat (debout, au pas, couché) ; tronc incliné de 0,12 à 0,4 rad (assis), elle suit le corps, couchée le long
-  du flanc et de la cuisse. Ce qui passerait sous le sol se couche vers l'extérieur, tassé au 0,4 de cette longueur et un
-  peu bombé. Réplique sur le processeur dans `tests/dogFinish.test.js` (`silkLayout`) : couché, les mèches dépassaient
-  du corps vu d'en haut de 19 cm (lames droites en oursin ; main : 0, aplaties sous le corps en palissade), maintenant
-  4,2 cm (chiot 8,6 → 1,7) ; assis, 25 → 1,3 cm, et la part des segments de mèche verticaux 73 % (main) / 59 % → 10 %
-  (rideau devant le poitrail). Debout, inchangé (84 %). Reste : vues de face, les mèches de devant, rubans vus de chant,
-  font encore quelques traits verticaux devant les antérieurs du chien assis (rubans tournés autour de l'épaule essayés :
-  couché, ils se dressaient en plaque claire au coude — pas retenu).
 - **Intérieur des babines du jack, gueule ouverte** (shader, `dogCoat.js`, bloc des lèvres du jack) : le dessous de la
   lèvre du haut et le dessus de celle du bas (faces tournées vers le bas ou le haut au repos, normale de la face tirée des
   dérivées de la position de repos, dans la bande de la fente, pas plus haut — sous la truffe, une étoile rose) prennent
@@ -448,11 +439,34 @@ graphique.
 - **Ventre du jack** (`smoothBelly`) : le fourreau du modèle faisait une bosse pendante sous le ventre des petites races.
 - **Oreilles** (`dogParts.js`, `LEAF`) : contours relevés sur le retriever et le beagle, bords amincis, posées contre la joue
   — avant, des planches coupées droit. Oreilles dressées des petites races en cornet, peau rose au creux.
-- Ce qui reste faible : corps commun par modèle (seules la tête et les proportions changent), attache d'oreille
+- Ce qui reste faible : attache d'oreille
   entrouverte vue de haut quand le chien mange, petit pli à la commissure des petites races de très près.
 - **Lèvres** (`joindre_levres`) : les deux lèvres se déplacent ensemble, et celles du jack, crénelées, sont égalisées.
 - **Museau court** (`snoutRamp`, dogReal.js) : le raccourcissement part devant les paupières ; avant, il les tirait en arrière
   et le globe de l'œil du boxer et des chiots en sortait.
+
+## Pelage et corps par race (décembre 2026)
+
+- **Couleur** (`dogPigment.js`) : teinte ramenée vers un gris brun chaud (`COAT_CHROMA`), ventre, gorge, fesses, intérieur
+  et bas des pattes plus clairs, dos, crâne et oreilles plus foncés (`COUNTER_SHADE`), plages de quelques centimètres.
+- **Poil** (`dogCoat.js`, `cmpHairs`) : mèches couchées dans deux sens fixes, le corps et le membre, fondus à l'épaule et
+  à la cuisse. Un sens qui tourne en continu comprimait le bruit : une bande de points à l'épaule.
+- **Lumière** : le relief des brins, la lisière et le reflet du poil (`HAIR_LIGHT_F`, `HAIR_SPECULAR_F`, `HAIR_GLOSS_F`) ne
+  sont calculés que sur la peau : sur les couches de brins (`DOG_SHELL`), dessinées l'une sur l'autre, ils coûtaient cher
+  sur téléphone.
+- **Coût sur téléphone** : chaque chien compile sa robe sans les détails qu'il n'a pas (`dogFeatures.js` : bouclettes,
+  taches, merle, bringé…). Même jamais exécuté, ce code ralentissait chaque pixel de peau et de poil. Un nouveau détail
+  rare et coûteux s'ajoute à `FEATURES`.
+- **Bruit** (`dogNoise.js`) : `cmpNoise` lit une texture de 128 Ko partagée par tous les chiens ; `cmpMark` garde le
+  tirage calculé pour tout ce qui place une marque (plaques, bords, merle, bringé, mouchetures) — avec la texture, un
+  chien déjà adopté changerait de taches.
+- **Oreilles** : mèches vers le bas ; couchées vers l'arrière comme sur le dos, elles rayaient l'oreille en travers.
+- **Corps** (`dogCorps.js`) : sept masses (`muscle`, `trapu`, `berger`, `sport`, `levrier`, `molosse`, `bas`) ajoutées à la
+  peau au repos, dosées par race dans `dogLook.js` (`corps: 'muscle:0.9 molosse:0.4'`). Aucune articulation ne bouge :
+  squelette et animations inchangés, aucun fichier ni triangle en plus. Chiots : 35 % de la dose.
+- **Ce qui reste faible** : les robes noires brunissent sous la lumière chaude du soir (lumière du décor) ; petit repli
+  sous le coude du bouledogue ; bord des taches merle un peu net ;
+  grain en pointillés sur les oreilles longues vues de très près (cocker).
 
 ## Rocketbox évalué (décembre 2026) : modèles non retenus, formes de tête reprises depuis
 

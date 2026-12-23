@@ -23,6 +23,7 @@ import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
+import { applyCorps } from './dogCorps.js';
 import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './dogForme.js';
 import { restSeedOf } from './ruminantRest.js';
 import { sculptDogHead, withoutTexels } from './dogSculpt.js';
@@ -864,6 +865,8 @@ export function deformDog(base, B) {
 
   // Tête de la race (retriever, courant, berger, chihuahua, bouledogue) : voir dogForme.js.
   applyForme(base, B, { P, H, EP });
+  // Corps de la race (musclé, trapu, berger, lévrier…) : voir dogCorps.js.
+  applyCorps(base, B, P);
   const ownCheek = 1 - formeShare(B);
 
   // (gueule du jack : fermée au repos dans le GLB, ouverte par l'os de la mâchoire — tools/chien/models.py jack_mouth)
@@ -2519,7 +2522,11 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   // moyenne (furShells.js furShellCount).
   model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
-  model.setCoat = (lk2) => setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
+  model.setCoat = (lk2) => {
+    setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
+    // (robe à d'autres détails : autre programme, dogFeatures.js)
+    for (const m of [...meshes, ...shells.meshes]) m.material.needsUpdate = true;
+  };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, collerette du
   // lion, pompons du caniche. null : poil de la race.
   // (coupe de la race tant que le salon n'en a pas fait : le caniche a ses pompons — sans eux, un samoyède)

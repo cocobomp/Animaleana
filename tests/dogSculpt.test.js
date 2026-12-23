@@ -17,10 +17,13 @@ describe('tête des chiens', () => {
     return Math.max(...P.map((v, i) => Math.abs(v - base.prims.coat.pos[i])));
   };
 
-  it('labrador bien creusé, spitz et museau court à peine', () => {
-    expect(depth('labrador')).toBeGreaterThan(0.006);
-    expect(depth('labrador')).toBeLessThan(0.025);
-    expect(depth('boxer')).toBeLessThan(depth('labrador') / 2);
+  // (le labrador a depuis la tête d'un vrai retriever, stop et joues compris — dogForme.js — : retouche adoucie ; le
+  // samoyède garde la tête du modèle et la retouche entière)
+  it('tête du modèle bien creusée, tête de race et museau court moins', () => {
+    expect(depth('samoyede')).toBeGreaterThan(0.006);
+    expect(depth('samoyede')).toBeLessThan(0.025);
+    expect(depth('labrador')).toBeLessThan(depth('samoyede') * 0.6);
+    expect(depth('boxer')).toBeLessThan(depth('samoyede') / 2);
   });
 
   it('aucun long cil au-dessus des yeux', () => {

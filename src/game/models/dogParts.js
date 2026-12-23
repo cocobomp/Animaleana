@@ -149,7 +149,7 @@ export function earShape(B) {
     rose, set: 0,
   };
   if (long) Object.assign(S, { len: 0.15, width: 0.074, up: 0.05, back: 0.07, fwd: 0.1, round: 4, fold: 0.005, thick: 0.008 });
-  if (rose) Object.assign(S, { len: 0.06, width: 0.036, up: 0.05, back: 0.07, fwd: -1, thick: 0.004, round: 1.6, fold: 0.005 });
+  if (rose) Object.assign(S, { len: 0.078, width: 0.046, up: 0.052, back: 0.066, fwd: -1, thick: 0.004, round: 1.6, fold: 0.005 });
   if (kind === 'jack') {
     // (jack : tête plus petite que celle du shiba dans le repère du chien, œil plus bas sur le crâne)
     Object.assign(S, { len: S.len * 0.95, width: S.width * 0.92, back: S.back * 0.85 });
@@ -169,7 +169,7 @@ export function earShape(B) {
   // plates et aux bords en marches)
   if (B.ringlets) Object.assign(S, { round: 2, se: 0.95, lumpy: 1 });
   // (feuille souple aux bords amincis ; frisée, à relief doux : le bruit tiré rangée par rangée faisait des marches)
-  if (!rose) Object.assign(S, { leaf: long ? LEAF.long : LEAF.floppy, se: S.se ?? 0.82, lumpy: S.curl ? 1 : 0 });
+  Object.assign(S, { leaf: rose ? LEAF.rose : long ? LEAF.long : LEAF.floppy, se: S.se ?? 0.82, lumpy: S.curl ? 1 : 0 });
   if (B.puppy) {
     // (oreilles de chiot : plus courtes, mais larges et épaisses, molles — pas une lame fine de chaque côté)
     S.len *= 0.92;
@@ -184,6 +184,8 @@ export function earShape(B) {
 // (triangle souple) et sur le beagle (longue feuille, plus large vers le bas) de tools/chien/formes.
 const LEAF = {
   floppy: { bow: 0.01, at: [0, 0.15, 0.36, 0.6, 0.8, 0.93, 1], width: [0.7, 0.88, 1, 0.86, 0.58, 0.32, 0.04] },
+  // (oreille en rose des lévriers : petite, repliée vers l'arrière, en pointe)
+  rose: { bow: 0.004, at: [0, 0.15, 0.35, 0.6, 0.8, 0.93, 1], width: [0.8, 1, 0.92, 0.62, 0.34, 0.14, 0.02] },
   long: { bow: 0.011, at: [0, 0.2, 0.45, 0.68, 0.85, 0.95, 1], width: [0.52, 0.7, 0.9, 1, 0.8, 0.48, 0.05] },
 };
 
@@ -327,7 +329,7 @@ export function buildPendantEars(base, D, B) {
         // frange : bord bas ondulé et plus long
         let lv = v;
         if (S.fringe > 0) lv = v * (1 + S.fringe * (0.18 + 0.08 * Math.sin(u * 9 + seed)) * smooth(0.5, 1, v));
-        const q = V(0, Ay, Az).addScaledVector(dir, lv * len).addScaledVector(across, (0.5 - u) * 2 * w + (S.leaf ? 0.09 * len * v * v : 0));
+        const q = V(0, Ay, Az).addScaledVector(dir, lv * len).addScaledVector(across, (0.5 - u) * 2 * w + (S.leaf && !S.rose ? 0.09 * len * v * v : 0));
         if (S.rose) q.y += 0.012 * hs * Math.sin(Math.PI * v);
         rowQ.push(q);
         let sx = surfX(s, q.y, q.z, 3);

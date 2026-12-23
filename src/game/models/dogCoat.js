@@ -1085,7 +1085,7 @@ if (cOn > 0.5) {
 #else
   float hairN = (cmpNoise(CMP_ROT * hairQ * 330.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.4, 1.2, hairFw * 330.0));
 #endif
-  float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.007, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
+  float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.003, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
   vec3 coat = cmpCoat(vCmpPos - hairDir * (tuftN * 1.3 + hairN) * hairReach, vCmpPart);
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
@@ -1558,6 +1558,6 @@ export function coatMaterial(src, shared, opts) {
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v13';
+  mat.customProgramCacheKey = () => 'dog-coat-v14';
   return mat;
 }

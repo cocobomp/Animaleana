@@ -33,7 +33,7 @@ export const DOG_BUILDS = {
   chihuahua: { legs: 0.92, back: 0.9, girth: 0.95, head: 1.3, snout: 0.92, neck: 0.85, ears: 'bat', earSize: 1.55, tail: 'sickle', tailLen: 0.9, forme: 'chihuahua:0.85' },
   // (spitz : poil épais et collerette — dans le repère d'un chien de 57 cm, 5 cm de poil font les 2 cm du loulou —,
   // pattes courtes sous la fourrure, petites oreilles droites)
-  spitz_nain: { legs: 0.75, back: 0.8, girth: 1.05, head: 1.05, snout: 0.72, ears: 'pointed', earSize: 0.7, tail: 'flat', fur: 0.052, ruff: 1.25, feather: 0.4, tailLen: 0.9, tailThick: 1.3, tailFur: 1.5, fluffy: 1, forme: 'chihuahua:0.45 berger:0.45' },
+  spitz_nain: { legs: 0.75, back: 0.8, girth: 1.05, head: 1.05, snout: 0.72, ears: 'pointed', earSize: 0.7, tail: 'flat', fur: 0.052, ruff: 1.25, feather: 0.4, tailLen: 0.9, tailThick: 1.3, tailFur: 1.5, fluffy: 1, forme: 'chihuahua:0.2 berger:0.6' },
   // (yorkshire : robe soyeuse qui tombe en jupe, barbe et toupet, corps fin, petite queue)
   // (barbe : en mèches qui pendent — dogParts.js silkyStrands — ; poussée dans la silhouette, elle faisait des bajoues de
   // bouledogue)
@@ -88,7 +88,7 @@ export const DOG_BUILDS = {
   // (retriever de la Nouvelle-Écosse : plus petit et plus compact que le golden, poitrine profonde, tête en coin — crâne
   // large, museau qui s'affine —, oreilles triangulaires plus courtes attachées haut, poil mi-long aux franges légères,
   // panache frangé porté à hauteur du dos et relevé haut quand il est en action)
-  toller: { legs: 0.95, legW: 1.04, back: 0.98, girth: 1.08, head: 1.0, snout: 1.0, ears: 'floppy', earSize: 1.0, tail: 'brush', tailThick: 1.0, tailFur: 1.45, fur: 0.01, feather: 0.8, ruff: 0.45, earLen: 0.78, earW: 0.9, earSet: 0.014, tailAction: 1, forme: 'retriever:0.8 berger:0.2' },
+  toller: { legs: 0.95, legW: 1.04, back: 0.98, girth: 1.08, head: 1.0, snout: 1.0, muzzleW: 0.94, ears: 'floppy', earSize: 1.0, tail: 'brush', tailThick: 1.0, tailFur: 1.45, fur: 0.01, feather: 0.8, ruff: 0.45, earLen: 0.78, earW: 0.9, earSet: 0.014, tailAction: 1, forme: 'retriever:0.8 berger:0.2' },
   // (lagotto romagnolo : silhouette carrée et solide — dos court, membres d'aplomb —, tête large et ronde, museau un peu
   // plus court que le crâne, large ; tout en boucles serrées et laineuses jusque sur la tête, les oreilles et la queue,
   // avec sourcils, moustache et barbe frisés ; oreilles moyennes, triangulaires, bouclées ; queue en faucille)

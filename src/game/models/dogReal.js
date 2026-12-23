@@ -273,7 +273,7 @@ export function realDogBase(gltf, kind) {
   const coat = prims.coat;
   const n = coat.count;
   const W = {
-    leg: new Float32Array(n * 4), ear: new Float32Array(n * 2), ear2: new Float32Array(n * 2),
+    leg: new Float32Array(n * 4), limb: new Float32Array(n), ear: new Float32Array(n * 2), ear2: new Float32Array(n * 2),
     tail: new Float32Array(n), head: new Float32Array(n), neck: new Float32Array(n), nose: new Float32Array(n),
   };
   const part = new Float32Array(n * 4);
@@ -294,16 +294,15 @@ export function realDogBase(gltf, kind) {
       if (headSet.has(b) && !noseOut.has(b)) W.nose[i] += w;
     }
     // (jack : le dessous du tronc, entre les membres, ne suit pas leur raccourcissement — une pointe pendait sous le
-    // ventre du carlin et du bouledogue —, et le blanc du dessous n'y fait plus une pastille isolée)
-    if (kind === 'jack' && coat.pos[i * 3 + 1] > 0.15) {
-      const under = smooth(0.035, 0.07, Math.abs(coat.pos[i * 3]));
-      for (let l = 0; l < 4; l++) W.leg[i * 4 + l] *= under;
-    }
+    // ventre du carlin et du bouledogue —, et le blanc du dessous n'y fait plus une pastille isolée ; les poses, elles,
+    // gardent les poids du squelette)
+    const belly = kind === 'jack' && coat.pos[i * 3 + 1] > 0.15 ? smooth(-0.27, -0.21, coat.pos[i * 3 + 2]) * (1 - smooth(-0.03, 0.05, coat.pos[i * 3 + 2])) : 0;
+    W.limb[i] = 1 - belly * (1 - smooth(0.035, 0.07, Math.abs(coat.pos[i * 3])));
     const legSum = Math.min(1, W.leg[i * 4] + W.leg[i * 4 + 1] + W.leg[i * 4 + 2] + W.leg[i * 4 + 3]);
     // (jack : les poids par diffusion de chaleur débordent des membres sur les flancs et le ventre ; pris tels quels,
     // le tronc des masques de la robe suivait ces débords — plaques claires et foncées à bords dentelés sur les
     // robes unies — et le ventre mesuré remontait sur le dos)
-    const legPart = kind === 'jack' ? smooth(0.3, 0.75, legSum) : legSum;
+    const legPart = kind === 'jack' ? smooth(0.3, 0.75, legSum * W.limb[i]) : legSum;
     part.set([Math.min(1, W.ear[i * 2] + W.ear[i * 2 + 1]), W.tail[i], W.head[i], legPart], i * 4);
   }
   // (robe : la tête comprend tout ce qui est devant l'os de la tête et au-dessus de la mâchoire, même porté par
@@ -811,7 +810,7 @@ export function deformDog(base, B) {
   const total = n + nbn + ne;
   const headI = I('head');
   // Poids d'un point : sommet (poids de la peau), articulation (son os), œil du jack (tête).
-  const wLeg = (j, l) => (j < n ? W.leg[j * 4 + l] : j < n + nbn ? (bw[j - n].leg === l ? 1 : 0) : 0);
+  const wLeg = (j, l) => (j < n ? W.leg[j * 4 + l] * W.limb[j] : j < n + nbn ? (bw[j - n].leg === l ? 1 : 0) : 0);
   const wHead = (j) => (j < n ? W.head[j] : j < n + nbn ? (bw[j - n].head ? 1 : 0) : 1);
   const wNose = (j) => (j < n ? W.nose[j] : j < n + nbn ? (bw[j - n].nose ? 1 : 0) : 0);
   const wNeck = (j) => (j < n ? W.neck[j] : j < n + nbn ? (bw[j - n].neck ? 1 : 0) : 0);
@@ -824,7 +823,7 @@ export function deformDog(base, B) {
   const legTop = LEG_KEYS.map(([, s, front]) => I((front ? 'humerus' : 'femur') + s));
   const legEnd = LEG_KEYS.map(([, s, front]) => I((front ? 'metacarpus' : 'metatarsus') + s));
   const T0 = legTop.map((i) => H[i].clone());
-  smoothBelly(base, P);
+  smoothBelly(base, B, P);
   noseShrink(base, B, { n, get, set, p });
 
   // 0. Oreilles dressées du jack : le lambeau replié d'origine (remplacé par des coques) est d'abord caché sous la
@@ -3017,7 +3016,8 @@ class RealDogAnim {
         // (museau raccourci : la langue glisse d'un peu plus que sa longueur dans la gueule, pas de toute sa longueur
         // de repos — sinon elle sortait presque entière, raide, à l'horizontale)
         const lenM = len + (lenS - len) * 0.3;
-        d.normalize().multiplyScalar(lenM * 1.1).add(V(0, lenM * 0.2, 0));
+        // (tête remodelée : chanfrein plus haut au-dessus des lèvres, il faut avancer un peu plus pour les passer)
+        d.normalize().multiplyScalar(lenM * 1.1 + (B.forme ? TONGUE_SHAPED * hk : 0)).add(V(0, lenM * 0.2, 0));
         this.tongueStretch = this.tongue.map((b, i) => {
           if (i === 0) return 0;
           const a = base.index.get(this.tongue[i - 1].name);
@@ -3515,6 +3515,8 @@ class RealDogAnim {
       const a = 2 * Math.atan2(_q.x, _q.w);
       shut = Math.max(0, a - JAW_CLOSED) * (1 - Math.min(1, open * 2.5));
     }
+    // (petites races à la tête remodelée : les lèvres, bien jointes chez le jack russell, y bâillaient au repos)
+    if (B.model === 'jack' && B.forme) shut = JAW_SHAPED * (1 - Math.min(1, open * 2.5));
     if (this.jaw && (open > 0.01 || shut > 0)) this.turn(this.jaw, AX, (open * 0.22 + this.pant * 0.1 + Math.sin(t * rate) * 0.03 * this.pant) * this.jawK - shut);
     // Langue : en haletant, elle glisse vers l'avant sur les dents du bas et pend hors de la gueule (rentrée dans la
     // géométrie pour la gueule fermée — voir faceShape —, elle restait au fond de la gueule ouverte : un rictus de dents)
@@ -4390,6 +4392,10 @@ const AX = V(1, 0, 0); // (tourner autour de x du chien, positif : vers le bas p
 const SIT_NECK = (104 * Math.PI) / 180;
 const SIT_HEAD = (2 * Math.PI) / 180;
 const JAW_CLOSED = -0.12;
+/** Petites races remodelées : mâchoire serrée d'autant au repos (rad). */
+const JAW_SHAPED = 0.07;
+/** … et langue avancée d'autant de plus en haletant (m). */
+const TONGUE_SHAPED = 0.009;
 /** Coupe de la race quand le salon n'en a pas fait (Groomer.refreshCutVisuals : setCut(null)). */
 const DEFAULT_CUT = { caniche: 'caniche' }; // (gueule du shiba fermée : angle de la mâchoire depuis la pose de repos du GLB, rad)
 const AZ = V(0, 0, 1);

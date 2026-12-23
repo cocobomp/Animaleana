@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 
 const PREFIX = '_forme_';
+const GLOBE_SHRINK = 0.35;
 
 /** Mélange demandé par un gabarit : 'retriever:0.7 courant:0.3' → [['retriever', 0.7], ['courant', 0.3]]. */
 export function parseForme(text) {
@@ -44,7 +45,8 @@ export function formeNose(base, B) {
 
 /** Globes du jack (maillage à part) : chacun suit son orbite d'un bloc, agrandi ou réduit avec elle. */
 function moveGlobes(base, forme, share, globes) {
-  const scale = 1 + (forme.oeil - 1) * share;
+  // (œil réduit : le globe un peu moins que l'orbite, sinon le fond se voyait entre la paupière et lui)
+  const scale = 1 + (forme.oeil - 1) * share * (forme.oeil < 1 ? GLOBE_SHRINK : 1);
   for (const name of ['eyeL', 'eyeR']) {
     const c = base.heads[base.index.get(name)];
     const d = forme.os[name];
@@ -80,14 +82,16 @@ const BELLY = [
 ];
 const BELLY_SIDE = [0.045, 0.085];
 const BELLY_RISE = 0.13;
+// (pattes courtes : ventre un peu plus haut, sinon il touchait le sol au galop et couché)
+const BELLY_SHORT = 0.05;
 
 const ease = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-/** Ventre des races du jack : bosse du dessous effacée (P : sommets au repos). */
-export function smoothBelly(base, P) {
+/** Ventre des races du jack : bosse du dessous effacée (B : gabarit, P : sommets au repos). */
+export function smoothBelly(base, B, P) {
   if (base.kind !== 'jack') return;
   for (let i = 0; i < P.length; i += 3) {
     const z = P[i + 2];
@@ -97,7 +101,7 @@ export function smoothBelly(base, P) {
     const [z1, from1, to1] = BELLY[k];
     const t = (z - z0) / (z1 - z0);
     const from = from0 + (from1 - from0) * t;
-    const rise = to0 + (to1 - to0) * t - from;
+    const rise = to0 + (to1 - to0) * t - from + BELLY_SHORT * Math.max(0, 1 - B.legs) * ease(-0.28, -0.14, z) * (1 - ease(0, 0.08, z));
     const side = 1 - ease(BELLY_SIDE[0], BELLY_SIDE[1], Math.abs(P[i] - base.land.midX));
     P[i + 1] += rise * side * (1 - ease(0, BELLY_RISE, P[i + 1] - from));
   }

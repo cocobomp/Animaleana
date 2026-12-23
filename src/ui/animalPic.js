@@ -7,13 +7,20 @@
 import { h } from './dom.js';
 import { SPECIES, getBreed } from '../sim/species.js';
 import { lifeStage } from '../sim/animal.js';
-import { thumb } from '../game/thumbScenes.js';
+import { isCross } from '../sim/crossBreed.js';
+import { lookSig, thumb } from '../game/thumbScenes.js';
+
+/** Demande de vignette d'un croisé : son apparence entière (elle n'est pas au catalogue). */
+export function crossThumbSpec({ species, look, sex, stage }) {
+  return { kind: 'animal', species, breed: 'mix', sex, stage: stage === 'senior' ? 'adult' : stage, seed: look.seed, sig: lookSig(look), look };
+}
 
 /**
- * Demande de vignette d'un animal du jeu. null si sa robe n'est pas au catalogue de la race (croisement) : on garde
+ * Demande de vignette d'un animal du jeu. null si sa robe n'est pas au catalogue de la race (croisé d'avant) : on garde
  * alors l'emoji.
  */
 export function animalThumbSpec(a) {
+  if (isCross(a.look)) return crossThumbSpec({ ...a, stage: lifeStage(a) });
   const breed = getBreed(a.species, a.breed);
   if (!breed?.colors?.length || !a.look) return null;
   const same = (c) => c.coat === a.look.coat && (c.pattern ?? breed.pattern) === a.look.pattern;

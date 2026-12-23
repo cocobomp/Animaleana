@@ -1,0 +1,55 @@
+/* 🐾 Un croisé (src/ui/crossPicker.js) : la bande de l'animalerie, puis l'écran des deux races. */
+
+/* La bande : « Un croisé » et des mélanges célèbres, à faire glisser du doigt (la carte coupée au bord le montre). */
+.cross-strip { display: flex; gap: 8px; margin: 10px -12px 4px; padding: 2px 12px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 12px; -webkit-overflow-scrolling: touch; }
+.cross-card { flex: 0 0 136px; display: grid; align-content: start; justify-items: center; gap: 4px; padding: 6px 6px 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); scroll-snap-align: start; text-align: center; font-size: var(--fs-xs); line-height: 1.2; }
+.cross-card b { font-weight: 700; overflow-wrap: anywhere; }
+.cross-card-own { background: #e4ede7; border-color: var(--primary); }
+.cross-card-own b { font-size: var(--fs-sm); }
+.cross-card small { color: var(--muted); }
+.cross-card-pic { width: 122px; height: 91px; --thumb-bg: #e4ede7; }
+.cross-card-dice { display: grid; place-items: center; font-size: 2.8rem; }
+
+/* Les deux races, côte à côte : on touche celle qu'on veut changer. */
+.cross-slots { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.cross-slot { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 64px; padding: 4px 6px 4px 4px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); text-align: left; font-size: var(--fs-xs); line-height: 1.15; }
+.cross-slot b { overflow-wrap: anywhere; }
+.cross-slot.is-open { border-color: transparent; box-shadow: 0 0 0 2px var(--primary); }
+.cross-slot-pic { width: 72px; height: 54px; --thumb-bg: #e4ede7; }
+.cross-times { font-size: 1.4rem; font-weight: 800; color: var(--muted); }
+
+/* Toutes les races, pour la place ouverte. */
+.cross-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-top: 10px; animation: cross-in var(--dur-enter) var(--ease-out); }
+.cross-pick { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 4px 4px 6px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--fs-xs); line-height: 1.15; text-align: center; }
+.cross-pick.selected { border-color: transparent; box-shadow: 0 0 0 2px var(--primary); }
+.cross-pick-pic { width: 100%; height: auto; aspect-ratio: 4 / 3; --thumb-bg: #e4ede7; }
+
+/* L'animal que ça donne. */
+.cross-stage { display: grid; justify-items: center; gap: 6px; margin-top: 8px; }
+.cross-pic { width: 100%; max-width: 300px; height: auto; aspect-ratio: 4 / 3; border-radius: var(--r-lg); --thumb-bg: #e4ede7; }
+.cross-pic .thumb-ph { font-size: 4rem; }
+.cross-pic.is-new > img { animation: cross-born 0.34s var(--ease-spring); }
+.cross-name { font-size: var(--fs-md); line-height: 1.2; text-align: center; text-wrap: balance; }
+.cross-dice { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 18px; font-weight: 700; }
+.cross-die { display: inline-block; font-size: 1.5rem; }
+.cross-die.is-rolled-0 { animation: cross-roll-a 0.42s var(--ease-spring); }
+.cross-die.is-rolled-1 { animation: cross-roll-b 0.42s var(--ease-spring); }
+
+.cross-options { display: flex; justify-content: center; gap: 14px; margin-top: 10px; }
+.cross-options .row { gap: 4px; margin: 0; }
+.cross-options button { min-width: 44px; }
+
+/* « L'adopter » reste sous le pouce, même quand la fiche défile. */
+.cross-foot { position: sticky; bottom: -20px; z-index: 2; margin: 8px -12px -20px; padding: 6px 12px 16px; background: linear-gradient(to bottom, rgba(242, 238, 230, 0), var(--bg) 26%); }
+.cross-foot button.big { margin-top: 0; }
+.cross-back { margin-top: 22px; }
+.cross-confirm { display: flex; width: 160px; height: 120px; margin: 0 auto; --thumb-bg: #e4ede7; }
+
+@keyframes cross-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* (petit élan, puis il se pose) */
+@keyframes cross-born { from { transform: scale(0.9, 0.86) translateY(8px); opacity: 0; } 60% { transform: scale(1.03, 1.04); opacity: 1; } to { transform: none; } }
+@keyframes cross-roll-a { from { transform: rotate(-200deg) scale(0.8); } to { transform: none; } }
+@keyframes cross-roll-b { from { transform: rotate(-201deg) scale(0.8); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cross-grid, .cross-pic.is-new > img, .cross-die { animation: none !important; }
+}

@@ -11,7 +11,10 @@ export const cleanName = (text, fallback) => String(text ?? '').replace(/\s+/g, 
 
 /** baby : le petit ; taken() : les prénoms déjà pris ; onDone(name) : choisi. Renvoie l'élément à poser sous la scène. */
 export function namePanel({ baby, taken, onDone }) {
-  const input = h('input', { type: 'text', value: baby.name, maxlength: NAME_MAX, 'aria-label': t('bbb_nameLabel'), autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' });
+  const input = h('input', {
+    type: 'text', value: baby.name, maxlength: NAME_MAX, 'aria-label': t('bbb_nameLabel'),
+    enterkeyhint: 'done', autocapitalize: 'words', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false',
+  });
   const dice = h('button', { type: 'button', class: 'bb-dice', 'aria-label': t('bbb_dice'), title: t('bbb_dice') }, '🎲');
   let isDone = false;
   const done = () => {

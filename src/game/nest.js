@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { strawFloorTexture } from './care/textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-/** Rayon du nid (part de la longueur de l'animal) et hauteur du bord. */
-const NEST = { room: 0.68, rim: 0.11, dip: 0.035, strands: 220 };
+/** Rayon du nid, hauteur du bord et creux (parts de la longueur de l'animal). La lapine s'y allonge, les pattes derrière. */
+const NEST = { room: 0.68, rabbitRoom: 0.98, rim: 0.12, dip: 0.024, strands: 220 };
 const STRAW_COLORS = [0xe2b648, 0xd9a83c, 0xf0c95e, 0xc99634, 0xeccb6a];
 /** Le devant du panier, plus bas : elle y entre d'un pas, et on voit ses petits. (z, en rayons ; part enlevée) */
 const FRONT = { from: 0.62, to: 1.02, dip: 0.55 };
@@ -154,7 +154,7 @@ export function buildNest(species, len, { straw = false, seed = 3, k = 1 } = {})
     trash.push(x);
     return x;
   };
-  const r = Math.max(0.16, len * NEST.room);
+  const r = Math.max(0.16, len * (species === 'rabbit' ? NEST.rabbitRoom : NEST.room));
   const group = new THREE.Group();
   let floor = 0;
   let heightAt;
@@ -164,14 +164,14 @@ export function buildNest(species, len, { straw = false, seed = 3, k = 1 } = {})
     floor = b.floor;
     heightAt = b.heightAt;
   } else {
-    const rim = r * NEST.rim * 1.6;
+    const rim = len * NEST.rim;
+    floor = len * NEST.dip;
     const tex = keep(strawFloorTexture());
-    const bed = new THREE.Mesh(keep(bowlGeometry(r, rim, r * NEST.dip, seed)), keep(new THREE.MeshStandardMaterial({ map: tex, color: 0xffe2a0, roughness: 1, side: THREE.DoubleSide })));
+    const bed = new THREE.Mesh(keep(bowlGeometry(r, rim, floor, seed)), keep(new THREE.MeshStandardMaterial({ map: tex, color: 0xffe2a0, roughness: 1, side: THREE.DoubleSide })));
     const inst = strands(r, rim, Math.round(NEST.strands * k), seed, keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 })));
     keep(inst.geometry);
     keep({ dispose: () => inst.dispose() });
     group.add(bed, inst);
-    floor = r * NEST.dip;
     heightAt = (x, z) => {
       const d = Math.min(1, Math.hypot(x, z) / r);
       return Math.sin(edgeAt(d) * Math.PI) * rim + (1 - d) * floor;

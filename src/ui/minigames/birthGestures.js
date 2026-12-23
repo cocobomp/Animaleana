@@ -57,7 +57,7 @@ export class Gestures {
     if (kind !== 'dry') return;
     const { baby } = this.game;
     this.rub = new Stroke(this.ctx, { unit: baby.unit, shape: baby.shape, ends: ENDS.baby, onStroke: (part, p) => this.game.dried(Math.min(part / DRY_STROKES, MOST), p) });
-    this.towel = new Towel(this.sc, baby.len * (TOWEL[baby.baby.species] ?? 1));
+    this.towel = new Towel(this.sc, baby.len * (TOWEL[baby.baby.species] ?? 1), { ground: (x, z) => this.game.mum.ground(x, z) });
   }
 
   dropTowel() {
@@ -71,7 +71,7 @@ export class Gestures {
     if (this.kind === 'stroke') this.stroke.update(dt);
     if (this.kind === 'dry') {
       this.rub.update(dt);
-      this.towel?.follow(this.rub.hand, dt); // (tout sec : la serviette vient de s'en aller)
+      this.towel?.follow(this.rub.hand, dt, this.game.baby.unit.proxy.pos); // (tout sec : la serviette vient de s'en aller)
     }
     if (this.kind === 'lift' || this.kind === 'carry') this.guide(dt);
   }

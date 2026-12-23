@@ -16,7 +16,7 @@ const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0043 };
 const LOOSE = 0.08;
 /** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux ; ras (siamois, abyssin), lisse et brillant ; en peluche (british), uni comme du velours. */
 const LOOK = { soft: [0.65, 0.82, 0.45, 0.3], sleek: [0.42, 0.9, 0.75, 0.18], plush: [0.45, 0.9, 0.35, 0.2] };
-/** Part d'une mèche qui suit la peau (furSow.js, skinAlong) : rayures fines mais finies en poils, gorge couverte. */
+/** Part d'une mèche qui suit la peau (furAlong.js) : rayures fines mais finies en poils, gorge couverte. */
 const SKIN_FLOW = 0.8;
 /** Attributs du pelage lus par son programme de sommets (catCoat.js, PUSH_V). */
 const KEEP = ['cmpRest', 'cmpPart', 'cmpCollar'];

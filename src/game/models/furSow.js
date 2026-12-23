@@ -2,6 +2,8 @@
 // node. Une mèche est une petite bande de peau en peau, liée aux mêmes os que sa racine, couchée dans le sens du poil.
 import * as THREE from 'three';
 
+import { clearSkin, holderOf, skinAlong } from './furAlong.js';
+
 /** Les genres de poil de l'atlas public/textures/poil-meches.webp (tools/poil/meches.mjs), une ligne chacun. */
 export const CARD_KIND = { short: 0, long: 1, wool: 2, coarse: 3 };
 export const CARD_KINDS = 4;
@@ -22,12 +24,6 @@ const BULGE = { side: 0.2, tip: 0.12 };
 const ROOT = { sink: 0.06, max: 0.004, over: 0.0012 };
 /** Marge dans la case de l'atlas (ses voisines ne débordent pas quand l'image est réduite). */
 const CELL_MARGIN = 0.015;
-
-/** Recherche de la peau que longe une mèche (skinAlong) : maille (m), et accord des normales (même côté de la peau). */
-const SKIN_CELL = 0.006;
-const SAME_SIDE = 0.3;
-/** La mèche bouge avec la peau qu'elle longe si celle-ci tient aux mêmes os (part commune) : sinon elle s'étirerait. */
-const SHARED_BONES = 0.55;
 
 /** Hasard fixe : le même pelage à chaque construction. */
 function random(seed) {
@@ -168,70 +164,6 @@ function frameCard(r) {
   _s.applyAxisAngle(_t, (r.rnd[2] - 0.5) * 2 * (isLoose ? LOOSE.roll : CALM_ROLL));
 }
 
-/** Cherche les mèches par leur racine : near(p, n) → la plus proche du point p, poussant du même côté de la peau que n. */
-function rootFinder(roots) {
-  const box = new THREE.Box3();
-  for (const r of roots) box.expandByPoint(_p.fromArray(r.skin.position));
-  const size = box.getSize(new THREE.Vector3()).divideScalar(SKIN_CELL).floor().addScalar(1);
-  const cellOf = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= size.x || y >= size.y || z >= size.z ? -1 : x + size.x * (y + size.y * z));
-  const first = new Int32Array(size.x * size.y * size.z).fill(-1);
-  const next = new Int32Array(roots.length);
-  const spot = (p) => _m.copy(p).sub(box.min).divideScalar(SKIN_CELL).floor();
-  roots.forEach((r, i) => {
-    const { x, y, z } = spot(_p.fromArray(r.skin.position));
-    next[i] = first[cellOf(x, y, z)];
-    first[cellOf(x, y, z)] = i;
-  });
-  return (p, n) => {
-    const { x, y, z } = spot(p);
-    let best = -1;
-    let least = Infinity;
-    for (let k = 0; k < 27; k++) {
-      const cell = cellOf(x - 1 + (k % 3), y - 1 + (Math.floor(k / 3) % 3), z - 1 + Math.floor(k / 9));
-      for (let i = cell < 0 ? -1 : first[cell]; i >= 0; i = next[i]) {
-        const { position: a, normal: b } = roots[i].skin;
-        const d = (a[0] - p.x) ** 2 + (a[1] - p.y) ** 2 + (a[2] - p.z) ** 2;
-        if (d >= least || b[0] * n[0] + b[1] * n[1] + b[2] * n[2] < SAME_SIDE) continue;
-        least = d;
-        best = i;
-      }
-    }
-    return best;
-  };
-}
-
-/**
- * La peau que longe chaque mèche (flow : part de sa longueur où elle la suit) : elle en prend la couleur, les os et le
- * relief. Sans cela, les rayures fines se cassent en tirets et la mèche s'enfonce dans la peau d'après (gorge levée,
- * creux du cou). Renvoie (i, v) → la mèche plantée là où passe le point v de la mèche i, que layCard est en train de
- * poser (son sens, _t, est celui de frameCard).
- */
-function skinAlong(roots, flow) {
-  if (!(flow > 0)) return (i) => i;
-  const near = rootFinder(roots);
-  return (i, v) => {
-    if (v === 0) return i;
-    const r = roots[i];
-    _p.fromArray(r.skin.position).addScaledVector(_t, r.len * flow * v);
-    const found = near(_p, r.skin.normal);
-    return found < 0 ? i : found;
-  };
-}
-
-/** Relève le point p s'il passe à moins de rise (m) au-dessus de la peau où pousse la mèche on ; up : l'élan gardé d'un rang à l'autre (sinon la mèche se casse). */
-function clearSkin(p, on, { rise, up }) {
-  const [a, n] = [on.skin.position, on.skin.normal];
-  p.add(up);
-  const height = (p.x - a[0]) * n[0] + (p.y - a[1]) * n[1] + (p.z - a[2]) * n[2];
-  if (height >= rise) return;
-  _m.fromArray(n).multiplyScalar(rise - height);
-  p.add(_m);
-  up.add(_m);
-}
-
-/** Part des os que deux mèches ont en commun (0 à 1). */
-const sharedBones = (a, b) => a.bones.reduce((t, bone, c) => t + (a.weights[c] ? Math.min(a.weights[c], b.weights[b.bones.indexOf(bone)] ?? 0) : 0), 0) / 255;
-
 /** Pose les sommets de la mèche r à partir du sommet first (dst : les attributs ; under(v) : la mèche plantée sous ce point, et où lire sa couleur). */
 function layCard(dst, r, { first, rows, under }) {
   frameCard(r);
@@ -251,7 +183,7 @@ function layCard(dst, r, { first, rows, under }) {
       .addScaledVector(_n, rise - Math.min(ROOT.max, len * ROOT.sink) * (1 - v));
     _p.y -= len * (r.droop ?? 0) * v * v;
     if (on !== r) clearSkin(_p, on, { rise, up: _up });
-    const held = on === r || sharedBones(r, on) > SHARED_BONES ? on : r;
+    const held = holderOf(r, on);
     const half = width * 0.5 * (1 - 0.5 * v * v);
     for (let e = 0; e < 2; e++) {
       const o = first + q * 2 + e;
@@ -280,7 +212,7 @@ function rootPoints(roots, places) {
 
 /**
  * Géométrie des mèches semées. keep : attributs du pelage que lit son programme de sommets (embonpoint, souffle,
- * coupe), recopiés de la racine ; flow : voir skinAlong. Renvoie { geo, points, count, rows (hauteur de l'image des
+ * coupe), recopiés de la racine ; flow : voir furAlong.js. Renvoie { geo, points, count, rows (hauteur de l'image des
  * couleurs) }.
  */
 export function cardGeometry(roots, keep = [], flow = 0) {
@@ -304,7 +236,7 @@ export function cardGeometry(roots, keep = [], flow = 0) {
   let first = 0;
   roots.forEach((r, i) => {
     const under = (v) => {
-      const k = along(i, v);
+      const k = along(i, v, _t);
       return { on: roots[k], at: places[k] };
     };
     layCard(dst, r, { first, rows: rowsOf[i], under });

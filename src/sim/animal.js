@@ -8,7 +8,7 @@ import { legMudTick, cleanLegs, LEG_MUD } from './legMud.js';
 import { NEGLECT_LIMIT, DEFAULT_HEALTH_FLOORS } from './vitalDefaults.js';
 import { vitalTick } from './difficulty.js'; // 🔥 Hardcore : avertissements, dernière chance
 import { resolveLook } from './baseLook.js';
-import { isTooSmall } from './crossBreed.js';
+import { isCross, isTooSmall } from './crossBreed.js';
 import { childCrossLook } from './crossLook.js';
 
 export { NEGLECT_LIMIT };
@@ -156,7 +156,8 @@ export function namesInUse(profile) {
 
 /**
  * avoidNames : prénoms déjà pris (namesInUse) ; le prénom tiré au hasard en sera un autre.
- * cross : apparence d'un croisé (crossLook.js), à la place d'une race et d'une robe du catalogue.
+ * cross : apparence toute faite, à la place d'une race et d'une robe du catalogue : un croisé (crossLook.js), ou un animal
+ * de race avec ses teintes à lui (photoPet.js).
  */
 export function createAnimal({
   species, breed, sex, ageDays, name, colorIndex, personality, location = 'maison', rng = Math.random, day = 1, seed,
@@ -172,7 +173,7 @@ export function createAnimal({
     id: uid(),
     name: name ?? freeName(avoidNames, rng),
     species,
-    breed: cross ? 'mix' : breedDef.id,
+    breed: isCross(cross) ? 'mix' : breedDef.id,
     sex: sex ?? (rng() < 0.5 ? 'f' : 'm'),
     ageDays: ageDays ?? randRange(sp.adultYears * DAYS_PER_YEAR, sp.lifespanYears * 0.4 * DAYS_PER_YEAR, rng),
     lifespanYears: sp.lifespanYears * randRange(0.85, 1.15, rng),

@@ -16,6 +16,8 @@
 // Le même shader pousse la peau le long de la normale pour l'embonpoint (ventre et flancs) et la respiration.
 
 import * as THREE from 'three';
+import { coatFeatures, trimCoat } from './dogFeatures.js';
+import { NOISE_F, noiseTexture } from './dogNoise.js';
 import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
 import { eyeShineF } from './eyeShine.js';
 
@@ -541,15 +543,7 @@ float cmpHash(vec3 p) {
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
-float cmpNoise(vec3 x) {
-  vec3 i = floor(x);
-  vec3 f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(cmpHash(i), cmpHash(i + vec3(1.0, 0.0, 0.0)), f.x),
-                 mix(cmpHash(i + vec3(0.0, 1.0, 0.0)), cmpHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-             mix(mix(cmpHash(i + vec3(0.0, 0.0, 1.0)), cmpHash(i + vec3(1.0, 0.0, 1.0)), f.x),
-                 mix(cmpHash(i + vec3(0.0, 1.0, 1.0)), cmpHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
+${NOISE_F}
 // Relief du poil : bouclettes (frisé) et mèches verticales (soyeux), hauteur 0 à 1 sur la position de repos.
 // (axes tournés : le bruit à valeurs suit sinon la grille, en blocs carrés ou en marches d'escalier)
 const mat3 CMP_ROT = mat3(0.788, 0.441, -0.43, -0.39, 0.896, 0.215, 0.476, -0.054, 0.878);
@@ -783,30 +777,30 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     c = mix(c, cPatchC, cPatch.x * hp);
   }
   if (cPatch.y > 0.0) {
-    float bn = cmpNoise(sp * 5.5 * cPatch.z) * 0.75 + cmpNoise(sp * 13.0) * 0.25;
+    float bn = cmpMark(sp * 5.5 * cPatch.z) * 0.75 + cmpMark(sp * 13.0) * 0.25;
     float blob = smoothstep(1.0 - 0.38 * cPatch.y, 1.04 - 0.38 * cPatch.y, bn) * (1.0 - legLow) * (1.0 - smoothstep(0.5, 0.2, h) * trunk);
     c = mix(c, cBlobC, blob * (1.0 - muzzle));
   }
   // ---- merle : fond marbré, plaques sombres irrégulières de toutes tailles aux bords déchirés (pas des ronds de vache)
   if (cMerle > 0.0) {
-    vec3 wq = sp + vec3(cmpNoise(sp * 6.0 + 3.0), cmpNoise(sp * 6.0 + 9.0), cmpNoise(sp * 6.0 + 17.0)) * 0.06;
-    float big = cmpNoise(wq * 13.0);
-    float small = cmpNoise(wq * 31.0 + 5.0);
-    float tear = (cmpNoise(sp * 75.0) - 0.5) * 0.1;
+    vec3 wq = sp + vec3(cmpMark(sp * 6.0 + 3.0), cmpMark(sp * 6.0 + 9.0), cmpMark(sp * 6.0 + 17.0)) * 0.06;
+    float big = cmpMark(wq * 13.0);
+    float small = cmpMark(wq * 31.0 + 5.0);
+    float tear = (cmpMark(sp * 75.0) - 0.5) * 0.1;
     float m = max(smoothstep(0.75, 0.78, big + tear), smoothstep(0.72, 0.75, small + tear * 1.3));
-    c *= 0.9 + 0.2 * cmpNoise(sp * 4.0 + 1.3);
+    c *= 0.9 + 0.2 * cmpMark(sp * 4.0 + 1.3);
     c = mix(c, cMerleC, cMerle * m);
   }
   // ---- bringé : rayures presque verticales sur le corps, en travers sur les pattes ; plus discrètes sur la tête
   if (cBrindle > 0.0) {
     // (bruit étiré dans le sens des côtes, déformé et seuillé : des stries qui naissent, fourchent et meurent, d'épaisseur
     // et d'écart inégaux — des sinus donnaient des côtes de squelette ou un pelage de tigre)
-    vec3 bend = vec3(0.0, 0.0, 0.35 * (p.y - bellyY)) + 0.022 * (vec3(cmpNoise(sp * 19.0), cmpNoise(sp * 19.0 + 7.0), cmpNoise(sp * 19.0 + 3.0)) - 0.5);
+    vec3 bend = vec3(0.0, 0.0, 0.35 * (p.y - bellyY)) + 0.022 * (vec3(cmpMark(sp * 19.0), cmpMark(sp * 19.0 + 7.0), cmpMark(sp * 19.0 + 3.0)) - 0.5);
     vec3 b = sp + bend;
-    float sA = cmpNoise(b * vec3(30.0, 17.0, 165.0)) * 0.65 + cmpNoise(b * vec3(40.0, 30.0, 260.0) + 5.0) * 0.35;
-    float sB = cmpNoise(b * vec3(30.0, 165.0, 30.0)) * 0.65 + cmpNoise(b * vec3(40.0, 260.0, 40.0) + 5.0) * 0.35;
+    float sA = cmpMark(b * vec3(30.0, 17.0, 165.0)) * 0.65 + cmpMark(b * vec3(40.0, 30.0, 260.0) + 5.0) * 0.35;
+    float sB = cmpMark(b * vec3(30.0, 165.0, 30.0)) * 0.65 + cmpMark(b * vec3(40.0, 260.0, 40.0) + 5.0) * 0.35;
     float st = mix(sA, sB, smoothstep(0.3, 0.7, max(legs, tail)));
-    float fill = cmpNoise(sp * 13.0) * 0.16;
+    float fill = cmpMark(sp * 13.0) * 0.16;
     st = smoothstep(0.36 + fill, 0.66 + fill, st + edge * 0.35);
     // (de loin, moins d'un pixel par strie : le motif se fond en teinte moyenne au lieu de scintiller)
     float fw = length(fwidth(sp)) * 260.0;
@@ -893,7 +887,7 @@ vec3 cmpCoat(vec3 p, vec4 part) {
   }
   // ---- moucheture (rouan, épagneul breton) dans le blanc
   if (cTick > 0.0) {
-    float tk = smoothstep(0.74, 0.79, cmpNoise(sp * 115.0) + (cmpNoise(sp * 30.0) - 0.5) * 0.15) * (1.0 - head * 0.5);
+    float tk = smoothstep(0.74, 0.79, cmpMark(sp * 115.0) + (cmpMark(sp * 30.0) - 0.5) * 0.15) * (1.0 - head * 0.5);
     // (bouclettes serrées : mèches marron et blanches mêlées par touffes de la taille des boucles, sur le fond grisé —
     // le rouan du lagotto ; tirées boucle par boucle, elles faisaient une mosaïque de facettes ; axes tournés, sinon
     // le bruit suit la grille et le rouan devient un camouflage en pixels carrés)
@@ -1495,6 +1489,7 @@ export function coatMaterial(src, shared, opts) {
   const uvs = (keep.uv ?? []).map((r) => new THREE.Vector4(...r));
   while (uvs.length < MAX_UV) uvs.push(new THREE.Vector4(0, 0, 0, 0));
   const own = {
+    cNoise: { value: noiseTexture() },
     cRole: { value: opts.role === 'keep' ? 0 : 1 },
     cTexMode: { value: opts.detail ? 2 : opts.means ? 1 : 0 },
     cDetail: { value: opts.detail ?? null },
@@ -1540,7 +1535,8 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`)
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
+    sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v26';
+  mat.customProgramCacheKey = () => `dog-coat-v29|${coatFeatures(uniforms)}`;
   return mat;
 }

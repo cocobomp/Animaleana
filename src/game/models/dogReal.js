@@ -2522,7 +2522,11 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   // moyenne (furShells.js furShellCount).
   model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
-  model.setCoat = (lk2) => setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
+  model.setCoat = (lk2) => {
+    setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
+    // (robe à d'autres détails : autre programme, dogFeatures.js)
+    for (const m of [...meshes, ...shells.meshes]) m.material.needsUpdate = true;
+  };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, collerette du
   // lion, pompons du caniche. null : poil de la race.
   // (coupe de la race tant que le salon n'en a pas fait : le caniche a ses pompons — sans eux, un samoyède)

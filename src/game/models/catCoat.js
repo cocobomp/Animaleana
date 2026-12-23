@@ -878,6 +878,9 @@ export function catCoatMaterial(src, shared, opts) {
   return mat;
 }
 
+/** Paupière fermée : à l'ombre du sourcil, et du grain comme le poil autour (lisse et claire, c'était une coquille d'œuf). */
+const LID_FUR_F = '0.72 * (0.8 + 0.4 * cmpNoise(vCmpPos * 1400.0))';
+
 /**
  * Matière des paupières : celle du pelage (même robe), sans carte de normales ni d'occlusion (la paupière n'a pas de
  * coordonnées de texture propres), avec un liseré sombre au bord (attribut lidRim : 1 au bord), comme le contour des
@@ -895,9 +898,9 @@ export function catLidMaterial(coatMat) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidRim = lidRim;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vLidRim;')
-      .replace('#include <alphamap_fragment>', 'diffuseColor.rgb *= mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>');
+      .replace('#include <alphamap_fragment>', `diffuseColor.rgb *= ${LID_FUR_F} * mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'cat-lid-v8';
+  mat.customProgramCacheKey = () => 'cat-lid-v9';
   return mat;
 }
 

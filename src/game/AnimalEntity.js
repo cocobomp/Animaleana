@@ -201,7 +201,7 @@ export class AnimalEntity {
       disposeModel(this.model.root);
     }
     // Modèle GLB animé si l'espèce en a un (src/game/assets.js), sinon le modèle procédural. Le poulain, le chiot du
-    // chien réaliste, le chaton (modèle de FainoDS) et le jeune du chat réaliste, le lapereau et le jeune du lapin
+    // chien réaliste, le chaton et le jeune du chat réaliste, le lapereau et le jeune du lapin
     // réaliste ont leur gabarit (stageLook : grosse tête, pattes courtes…) ; l'agneau et le chevreau aussi, les béliers
     // leurs cornes, le bouc ses cornes et sa barbe (sheepLook.js, goatLook.js) ; le veau, la génisse et le taureau
     // (cowLook.js : le taureau a son propre modèle).

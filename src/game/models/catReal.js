@@ -1,7 +1,7 @@
-// Chats réalistes : deux modèles d'artistes pour les 15 races (src/sim/catLook.js) — le chat de Claire (claireanne3d,
-// Sketchfab, « Cat game asset », CC-BY 4.0) pour les adultes et les jeunes, le chaton de FainoDS (doinspire,
-// Sketchfab, « Kitten », CC-BY 4.0) pour les bébés —, préparés et animés pour le jeu (public/models/cat_adult.glb,
-// cat_kitten.glb ; tools/chat/).
+// Chats réalistes : un modèle d'artiste pour les 15 races et tous les âges (src/sim/catLook.js), le chat de Claire
+// (claireanne3d, Sketchfab, « Cat game asset », CC-BY 4.0), la tête ajustée sur une sculpture réaliste (nonlly,
+// Sketchfab, « Imagine cat », CC-BY 4.0 ; tools/chat/hd), préparé et animé pour le jeu (public/models/cat_adult.glb,
+// tools/chat/). Le chaton est ce chat aux proportions d'un petit.
 //
 // Comme les chiens (dogReal.js), le GLB n'est qu'une source : à son arrivée on en tire une fois pour toutes la
 // géométrie de repos (flottants, repère du chat), le squelette, les clips et les repères du corps. Chaque race a sa
@@ -23,15 +23,15 @@ import { hairTexture } from '../textures.js';
 import { catBuild } from '../../sim/catLook.js';
 import { SPECIES } from '../../sim/species.js';
 import { pickIdlePose } from '../../sim/catPoses.js';
-import { catCoatPlan, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
+import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
+import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
 import { furShellCount } from './furShells.js';
-import { almondOf, almondRim, sculptCatHead } from './catSculpt.js';
 
-/** Clés des deux GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
-export const REAL_CAT_KEYS = { adult: 'cat_adult', kitten: 'cat_kitten' };
+/** Clé du GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
+export const REAL_CAT_KEYS = { adult: 'cat_adult' };
 /** Version réduite au-delà de cette distance à la caméra (m, divisée par la taille du chat) ; hystérésis 10 %. */
 export const CAT_LOD_DIST = { low: 5, high: 12 };
 /** Couches de poil (poil long, haute qualité) jusqu'à cette distance (m, divisée par la taille du chat). */
@@ -50,10 +50,9 @@ const MOVING = ['walk', 'trot', 'run', 'balance'];
 const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR', 'R', false]];
 const LEG_BONES = { front: ['humerus', 'radius', 'metacarpus', 'toes'], hind: ['femur', 'tibia', 'metatarsus', 'htoes'] };
 
-// Ce qui garde sa couleur d'origine dans la texture (truffe, intérieur des oreilles ; yeux peints du chaton).
+// Ce qui garde sa couleur d'origine dans la texture (truffe, intérieur des oreilles).
 const MODEL = {
   adult: { keep: { pink: true, nose: [0.011, 0.32] }, grain: 0.8 },
-  kitten: { keep: { pink: true, dark: 0.05, nose: [0.011, 0.28] }, grain: 0.7 },
 };
 
 const _v = V();
@@ -68,123 +67,20 @@ const _rs = V();
 // l'avant du globe reste en place) et rayon d'ouverture de la peau autour (en rayons du globe).
 const EYE_SINK = 1.0;
 const EYE_OPEN_R = 2.8;
+/** Visage du chaton (deformCat, 5b) : front bombé, menton remonté (demi-écarts des yeux), mâchoire resserrée. */
+const BABY_BROW = 0.34;
+const BABY_CHIN = 0.2;
+const BABY_JAW = 0.14;
+/** Sommet du crâne bombé entre les oreilles (demi-écarts des yeux) : plat, il faisait une tête en boîte. */
+const CROWN = { adult: 0.34, kitten: 0.2 };
+/** Passes de lissage sur la peau (deformCat) : raccord de la tête au cou, oreilles, épaisseur du poil long. */
+const NECK_SMOOTH = 30;
+const EAR_SMOOTH = 5;
+const FUR_SMOOTH = 24;
 /** Passes de l'ajustement d'une sphère au globe (il converge vite). */
 const SPHERE_PASSES = 200;
 
 // ------------------------------------------------------------------ données de repos (une fois par GLB)
-
-/**
- * Peau des oreilles réparée : chez le chaton de FainoDS, l'oreille n'est liée à ses os que sur le devant et le bord ;
- * le dos du pavillon, le creux de la conque et une partie du bord jusqu'à la pointe suivent la tête seule. Agrandies
- * (sphynx, siamois, devon rex), couchées ou agitées, les oreilles s'effilochaient en franges sombres. Les sommets du
- * pavillon (au-delà du cinquième de sa longueur, près de son axe) prennent la peau de leur plus proche voisin
- * d'oreille, en fondu depuis la base (le crâne ne bouge pas). Seulement si le défaut est là (des sommets de la tête
- * dans un même triangle que l'oreille, au-delà de sa moitié) : Claire, bien liée, n'est pas touchée. Modifie coat.si
- * et coat.sw ; renvoie le nombre de sommets repris et les poids d'oreille d'origine (raw : { ear, ear2 }, null si rien
- * n'a changé ; le pli du scottish fold s'en sert, voir deformCat).
- */
-export function repairEarSkin(coat, earSets, heads, B) {
-  const n = coat.count;
-  const { si, sw, pos, index } = coat;
-  const earW = (i, s) => {
-    let w = 0;
-    for (let k = 0; k < 4; k++) if (sw[i * 4 + k] && earSets[s].has(si[i * 4 + k])) w += sw[i * 4 + k];
-    return w;
-  };
-  let fixed = 0;
-  let raw = null;
-  const p = V();
-  const q = V();
-  for (let s = 0; s < 2; s++) {
-    const b1 = B(s === 0 ? 'ear1L' : 'ear1R');
-    if (b1 < 0 || !earSets[s].size) continue;
-    const bp = heads[b1];
-    const ear = [];
-    let tip = null;
-    let bd = -1;
-    for (let i = 0; i < n; i++) {
-      if (earW(i, s) < 0.9) continue;
-      ear.push(i);
-      const d = p.fromArray(pos, i * 3).distanceTo(bp);
-      if (d > bd) {
-        bd = d;
-        tip = p.clone();
-      }
-    }
-    if (!tip) continue;
-    const ax = tip.sub(bp);
-    const elen = ax.length();
-    if (!(elen > 1e-5)) continue;
-    ax.normalize();
-    const u = (i) => p.fromArray(pos, i * 3).sub(bp).dot(ax) / elen;
-    // le défaut : des sommets de la tête seule dans un même triangle que l'oreille, au-delà de sa moitié
-    let bad = 0;
-    for (let t = 0; t < index.length; t += 3) {
-      let lo = 1;
-      let hi = 0;
-      let far = false;
-      for (let e = 0; e < 3; e++) {
-        const w = earW(index[t + e], s);
-        lo = Math.min(lo, w);
-        hi = Math.max(hi, w);
-        if (w < 0.02 && u(index[t + e]) > 0.5) far = true;
-      }
-      if (hi >= 0.9 && lo < 0.02 && far) bad++;
-    }
-    if (bad < 6) continue;
-    const take = [];
-    for (let i = 0; i < n; i++) {
-      const w0 = earW(i, s);
-      if (w0 >= 0.9) continue;
-      p.fromArray(pos, i * 3).sub(bp);
-      const al = p.dot(ax) / elen;
-      if (al < 0.2 || al > 1.3) continue;
-      const perp = p.addScaledVector(ax, -al * elen).length() / elen;
-      const f = smooth(0.2, 0.55, al) * (1 - smooth(0.55, 0.8, perp));
-      if (f <= w0 + 0.02) continue;
-      let best = -1;
-      let bd2 = Infinity;
-      p.fromArray(pos, i * 3);
-      for (const j of ear) {
-        const d = q.fromArray(pos, j * 3).distanceToSquared(p);
-        if (d < bd2) {
-          bd2 = d;
-          best = j;
-        }
-      }
-      take.push([i, best, (f - w0) / Math.max(1e-4, 1 - w0)]);
-    }
-    // (après la recherche : les voisins d'oreille sont ceux d'origine)
-    if (take.length && !raw) {
-      raw = { ear: new Float32Array(n * 2), ear2: new Float32Array(n * 2) };
-      for (let i = 0; i < n; i++) {
-        for (let k = 0; k < 4; k++) {
-          const w = sw[i * 4 + k];
-          if (!w) continue;
-          for (let e = 0; e < 2; e++) {
-            if (earSets[e].has(si[i * 4 + k])) raw.ear[i * 2 + e] += w;
-            if (si[i * 4 + k] === B(e === 0 ? 'ear2L' : 'ear2R')) raw.ear2[i * 2 + e] += w;
-          }
-        }
-      }
-    }
-    for (const [i, j, g] of take) {
-      const m = new Map();
-      for (let k = 0; k < 4; k++) {
-        if (sw[i * 4 + k]) m.set(si[i * 4 + k], (m.get(si[i * 4 + k]) ?? 0) + sw[i * 4 + k] * (1 - g));
-        if (sw[j * 4 + k]) m.set(si[j * 4 + k], (m.get(si[j * 4 + k]) ?? 0) + sw[j * 4 + k] * g);
-      }
-      const top = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4);
-      const tot = top.reduce((acc, x) => acc + x[1], 0) || 1;
-      for (let k = 0; k < 4; k++) {
-        si[i * 4 + k] = top[k] ? top[k][0] : 0;
-        sw[i * 4 + k] = top[k] ? top[k][1] / tot : 0;
-      }
-    }
-    fixed += take.length;
-  }
-  return { fixed, raw };
-}
 
 /**
  * Géométrie, squelette, clips et repères de repos tirés d'un GLB de chat, dans le repère du chat. Gardé dans
@@ -221,7 +117,6 @@ export function realCatBase(gltf, kind) {
 
   const coat = prims.coat;
   const n = coat.count;
-  const earFix = repairEarSkin(coat, earSets, heads, B);
   const W = {
     leg: new Float32Array(n * 4), ear: new Float32Array(n * 2), ear2: new Float32Array(n * 2),
     tail: new Float32Array(n), head: new Float32Array(n), neck: new Float32Array(n), nose: new Float32Array(n),
@@ -341,43 +236,40 @@ export function realCatBase(gltf, kind) {
     elbowY: (heads[B('radiusL')].y + heads[B('radiusR')].y) / 2,
     tailTipZ: tailTip.z, tailBaseZ: tb0.z, tailBase: tb0.clone(), tailLen,
     neckZ: (heads[B('neck1')].z + heads[B('head')].z) / 2,
-    // (rayon des globes ; chaton : iris peint par le shader des yeux, voir catCoat.js)
+    // (rayon des globes)
     eyeR: (eyes[0].r + eyes[1].r) / 2,
-    paintIris: kind === 'kitten',
   };
   // Fourrure prêtée au tour de l'œil (catCoat.js, cEyeUv) : la texture de l'adulte y est peinte lisse et claire sous
   // l'œil, sombre au coin intérieur (tache de larme) ; le shader y prend le relief de la joue voisine. Décalage de
   // texture du dessous de l'œil vers la joue (en bas, en dehors, en arrière), mesuré sur les sommets de la tête, pour
-  // chaque œil (x > midX d'abord). Chaton : yeux peints, rien.
+  // chaque œil (x > midX d'abord).
   land.eyeUv = [0, 0, 0, 0];
-  if (kind !== 'kitten') {
-    const uvAt = (p) => {
-      let bd = Infinity;
-      let bi = -1;
-      for (let i = 0; i < n; i++) {
-        if (W.head[i] < 0.6) continue;
-        const d = _v.fromArray(coat.pos, i * 3).distanceToSquared(p);
-        if (d < bd) {
-          bd = d;
-          bi = i;
-        }
+  const uvAt = (p) => {
+    let bd = Infinity;
+    let bi = -1;
+    for (let i = 0; i < n; i++) {
+      if (W.head[i] < 0.6) continue;
+      const d = _v.fromArray(coat.pos, i * 3).distanceToSquared(p);
+      if (d < bd) {
+        bd = d;
+        bi = i;
       }
-      return bi >= 0 && Math.sqrt(bd) < land.eyeR ? [coat.uv[bi * 2], coat.uv[bi * 2 + 1]] : null;
-    };
-    [1, -1].forEach((s, k) => {
-      const E = V(midX + s * land.eyeX, land.eyeY, land.eyeZ);
-      const r = land.eyeR;
-      const a = uvAt(E.clone().add(V(0, -1.7 * r, 0.1 * r)));
-      const b = uvAt(E.clone().add(V(s * 1.5 * r, -2.4 * r, -1.0 * r)));
-      if (!a || !b) return;
-      const du = b[0] - a[0];
-      const dv = b[1] - a[1];
-      // (jamais un saut d'une île de texture à l'autre)
-      if (Math.hypot(du, dv) > 0.15) return;
-      land.eyeUv[k * 2] = du;
-      land.eyeUv[k * 2 + 1] = dv;
-    });
-  }
+    }
+    return bi >= 0 && Math.sqrt(bd) < land.eyeR ? [coat.uv[bi * 2], coat.uv[bi * 2 + 1]] : null;
+  };
+  [1, -1].forEach((s, k) => {
+    const E = V(midX + s * land.eyeX, land.eyeY, land.eyeZ);
+    const r = land.eyeR;
+    const a = uvAt(E.clone().add(V(0, -1.7 * r, 0.1 * r)));
+    const b = uvAt(E.clone().add(V(s * 1.5 * r, -2.4 * r, -1.0 * r)));
+    if (!a || !b) return;
+    const du = b[0] - a[0];
+    const dv = b[1] - a[1];
+    // (jamais un saut d'une île de texture à l'autre)
+    if (Math.hypot(du, dv) > 0.15) return;
+    land.eyeUv[k * 2] = du;
+    land.eyeUv[k * 2 + 1] = dv;
+  });
   // Bouts des oreilles (le plus loin de leur base).
   const earTip = [0, 1].map((s) => {
     const b1 = B(s === 0 ? 'ear1L' : 'ear1R');
@@ -396,6 +288,7 @@ export function realCatBase(gltf, kind) {
   });
   // Normales de repos recalculées (soudées par position) : référence pour celles des races.
   coat.weld = weldGroups(coat.pos, n);
+  coat.net = weldedEdges(coat.index, coat.weld);
   coat.nrmCalc = weldedNormals(coat.pos, coat.index, coat.weld, n);
 
   // Clips.
@@ -405,9 +298,7 @@ export function realCatBase(gltf, kind) {
   const base = {
     kind, names, index, parent, heads, rotW, prims, W, part, boneW, land, earTip, tailTip, tailBones, eyes, clips,
     natural: { ...NATURAL_SPEED, ...(ext.naturalSpeeds ?? {}) },
-    cfg: MODEL[kind] ?? MODEL.adult,
-    // (poids d'oreille du GLB avant repairEarSkin, null s'il n'a rien repris)
-    earRaw: earFix.raw, earFixed: earFix.fixed,
+    cfg: MODEL[kind],
   };
   // Attributs communs à toutes les races (robe) : position de repos d'origine, appartenance, grain du poil.
   const low = furLow(coat.material.map?.image, coat.uv, coat.pos, coat.index, n);
@@ -713,6 +604,16 @@ function softEar(base) {
   return cur;
 }
 
+/** Lisse sur la peau le déplacement de P depuis from (passes), là où share(i) le demande (0 : garde le sien, 1 : lissé). */
+function blendShift(coat, P, from, passes, share) {
+  const own = P.map((v, k) => v - from[k]);
+  const soft = smoothOnMesh(own, 3, { weld: coat.weld, net: coat.net, passes });
+  for (let i = 0; i < coat.count; i++) {
+    const a = share(i);
+    if (a > 0) for (let k = i * 3; k < i * 3 + 3; k++) P[k] += (soft[k] - own[k]) * a;
+  }
+}
+
 /**
  * Déformation d'une race : les os sont déplacés (pattes raccourcies le long de leur axe, dos allongé, tronc élargi,
  * ventre plus bas, encolure allongée, tête grossie et élargie, museau raccourci, face plate, oreilles agrandies,
@@ -905,14 +806,35 @@ export function deformCat(base, B) {
       }
     }
   }
-  // 5a. Vraie tête de chat (catSculpt.js) : crâne arrondi, stop, arête du nez, coussinets, menton, pommettes. Un peu moins sur
-  //     une face plate ; le chaton de FainoDS est déjà sculpté, bouche ouverte comprise.
-  if (!B.kitten) sculptCatHead({
-    get, set, wHead, wNose, isEye, eyes: EC, tip: get(noseVertex(base), V()), clear: (j) => (j < n ? nearEye[j] * 0.8 : 0), total,
-    k: 1 - 0.5 * (B.flat ?? 0),
-  });
-  // 5b. Yeux plus grands (chaton : les globes de FainoDS faisaient 0,14 de la largeur de la tête, deux fois moins que
-  //     l'adulte — un chaton les a plus grands) : chaque globe grandit autour de son centre, reculé dans l'orbite
+  // 5a. Crâne bombé entre les oreilles.
+  const dome = (B.kitten ? CROWN.kitten : CROWN.adult) * L.eyeX * B.head;
+  for (let j = 0; j < total; j++) {
+    const wh = wHead(j) * (1 - Math.min(1, wEar(j, 0) + wEar(j, 1)));
+    if (!(wh > 0) || isEye(j)) continue;
+    get(j, p);
+    const u = L.eyeX * B.head;
+    const side = 1 - smooth(0.1, 1.7, Math.abs(p.x - E.x) / u);
+    p.y += wh * dome * side * smooth(0.8, 1.8, (p.y - E.y) / u) * (1 - smooth(3, 5, (E.z - p.z) / u));
+    set(j, p);
+  }
+  // 5b. Visage de bébé (chaton) : front haut et bombé, mâchoire et joues menues.
+  if (B.kitten) {
+    const u = L.eyeX * B.head;
+    for (let j = 0; j < total; j++) {
+      const wh = wHead(j) * (j < n ? 1 - nearEye[j] : 1);
+      if (!(wh > 0) || isEye(j)) continue;
+      get(j, p);
+      const up = (p.y - E.y) / u;
+      const back = (E.z - p.z) / u;
+      const jaw = smooth(-0.4, -1.8, up) * (1 - smooth(3, 5, back));
+      const brow = smooth(0.5, 1.7, up) * (1 - smooth(2.6, 4.4, back));
+      p.x *= 1 - wh * BABY_JAW * jaw;
+      p.y += wh * u * (BABY_BROW * brow + BABY_CHIN * jaw);
+      p.z += wh * u * BABY_BROW * 0.8 * smooth(0.4, 1.3, up) * (1 - smooth(1.6, 2.6, up)) * (1 - smooth(0.4, 1.6, back));
+      set(j, p);
+    }
+  }
+  // 5c. Yeux plus grands : chaque globe grandit autour de son centre, reculé dans l'orbite
   //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
   //     centre jusqu'au bord du globe agrandi, en fondu jusqu'à EYE_OPEN_R rayons (l'orbite s'ouvre sans plisser la
   //     face).
@@ -949,6 +871,13 @@ export function deformCat(base, B) {
       EC[s].copy(C2);
     }
   }
+  // 5d. Raccord de la tête au cou : la tête change de taille d'un bloc, le cou d'une autre ; leur déplacement est lissé
+  //     sur la gorge et la nuque (sinon un cran sous la mâchoire du british et du scottish).
+  blendShift(coat, P, coat.pos, NECK_SMOOTH, (i) => {
+    const ear = Math.min(1, W.ear[i * 2] + W.ear[i * 2 + 1]);
+    return smooth(0.02, 0.3, Math.min(1 - W.head[i], W.head[i] + W.neck[i])) * (1 - ear) * (1 - nearEye[i]);
+  });
+  const beforeEars = P.slice();
   // 6. Oreilles : taille et largeur (autour de leur base), écartées (rotation vers l'extérieur), bout arrondi, puis
   //    pliées vers l'avant (scottish : la partie au-delà du pli se rabat sur le crâne).
   const soft = softEar(base);
@@ -989,17 +918,12 @@ export function deformCat(base, B) {
       }
       if (lean) rot(p, _q.identity().slerp(lean, we), bp);
       const w2 = wEar2(j, s);
-      // (pli : poids d'origine du GLB — le dos du pavillon et la conque du chaton, repris par repairEarSkin, restent
-      // dressés derrière la partie pliée : pliés eux aussi, ils se froissaient en pointes)
-      const raw = j < n ? base.earRaw : null;
-      const weF = raw ? raw.ear[j * 2 + s] : we;
-      const w2F = raw ? raw.ear2[j * 2 + s] : w2;
       if (fold) {
         // (pli au milieu de l'oreille, vers l'avant : la pointe se rabat devant, contre le crâne)
         const hp = hinge.clone();
         if (lean) rot(hp, lean, bp);
         const u = foldU(al);
-        const fw = Math.max(w2F, weF * u);
+        const fw = Math.max(w2, we * u);
         rot(p, _q.identity().slerp(fold, fw), hp);
         // l'oreille pliée est plus petite et serrée contre la tête
         p.y -= we * 0.002;
@@ -1009,11 +933,15 @@ export function deformCat(base, B) {
       if (j < n && (fold || out || lean)) {
         _w.fromArray(N, j * 3);
         if (lean) _w.applyQuaternion(_q.identity().slerp(lean, we));
-        if (fold) _w.applyQuaternion(_q.identity().slerp(fold, Math.max(w2F, weF * foldU(al))));
+        if (fold) _w.applyQuaternion(_q.identity().slerp(fold, Math.max(w2, we * foldU(al))));
         if (out) _w.applyQuaternion(_q.identity().slerp(out, we));
         N.set([_w.x, _w.y, _w.z], j * 3);
       }
     }
+  }
+  // (déplacement des oreilles lissé : réduites et arrondies, celles du british et du persan se froissaient à la base)
+  if (B.ears !== 'fold') {
+    blendShift(coat, P, beforeEars, EAR_SMOOTH, (i) => (W.head[i] > 0 ? 1 - nearEye[i] : 0));
   }
   // 7. Queue : longueur, épaisseur, panache, pompon.
   const tailR = base.tailBones.length ? tailShape(base, B, P, H, n, wTail) : null;
@@ -1051,6 +979,9 @@ export function deformCat(base, B) {
   if (Math.abs(B.fur) > 0.0005 || B.ruff > 0.0005 || B.breeches > 0) {
     const nr = weldedNormals(P, coat.index, coat.weld, n);
     const r0 = coat.pos;
+    const shift = new Float32Array(n * 3);
+    const bare = new Float32Array(n);
+    const fore = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       p.fromArray(P, i * 3);
       _w.fromArray(nr, i * 3);
@@ -1072,7 +1003,8 @@ export function deformCat(base, B) {
       const eyeClear = 1 - nearEye[i];
       k += head * 0.35 * (1 - smooth(-0.1, 0.35, hz));
       // collerette : cou, poitrail, joues (pas l'avant de la face)
-      const ruff = (neck * 1.2 + (1 - legSum) * (1 - tail) * (1 - head) * smooth(0.85, 1.1, u) * (1 - smooth(0.5, 0.9, h)) * 0.9
+      // (nuque : le poil y est couché — aussi long qu'au poitrail, il faisait un bourrelet derrière les oreilles)
+      const ruff = (neck * (1.2 - 0.9 * smooth(0.45, 0.95, h)) + (1 - legSum) * (1 - tail) * (1 - head) * smooth(0.85, 1.1, u) * (1 - smooth(0.5, 0.9, h)) * 0.9
         + head * smooth(L.eyeX * 0.9, L.eyeX * 1.8, Math.abs(x0)) * (1 - smooth(L.eyeY - 0.005, L.eyeY + 0.01, y0)) * (1 - smooth(0.25, 0.55, hz)) * eyeClear);
       // culottes : arrière du haut des cuisses
       const br = legSum * smooth(-0.2, -0.7, _w.z) * smooth(L.elbowY * 0.5, L.elbowY * 1.4, y0) * (1 - smooth(0.0, 0.35, u)) + (1 - legSum) * (1 - tail) * smooth(0.0, -0.35, u) * (1 - smooth(0.55, 0.9, h)) * 0.5;
@@ -1088,8 +1020,18 @@ export function deformCat(base, B) {
       let push = (B.fur * k * nz * (1 - ear * 0.8) + B.ruff * ruff * (0.75 + 0.5 * nz) + B.breeches * 0.012 * br * nz) * eyeClear * fold;
       // poil ras : jamais plus que le tiers du rayon de la queue
       if (B.fur < 0) push = B.fur * k - Math.min(-B.fur, 0.3 * (tailR?.[i] || 0.01)) * tail;
-      p.addScaledVector(_w, push * (1 - paw * 0.8));
-      P.set([p.x, p.y, p.z], i * 3);
+      _w.multiplyScalar(push * (1 - paw * 0.8));
+      shift.set([_w.x, _w.y, _w.z], i * 3);
+      bare[i] = eyeClear * (1 - ear * 0.8);
+      fore[i] = smooth(0.1, 0.6, u) * (1 - legH) * (1 - tail);
+    }
+    // (poussée lissée sur la surface : la joue, la mâchoire et la gorge portent des peaux différentes, et le poil y
+    // passait d'une épaisseur à l'autre d'un coup — ballon sur la joue, entaille à la gorge et à la nuque)
+    const soft = B.fur > 0.0005 ? smoothOnMesh(shift, 3, { weld: coat.weld, net: coat.net, passes: FUR_SMOOTH }) : shift;
+    // (moitié avant seulement : la croupe et les cuisses gardent leurs plis rasés, sinon le chat assis s'enfonce)
+    for (let k = 0; k < n * 3; k++) {
+      const i = (k / 3) | 0;
+      P[k] += shift[k] + (soft[k] * bare[i] - shift[k]) * (soft === shift ? 0 : fore[i]);
     }
   }
   // Normales : celles du modèle, tournées comme la surface (différence des normales recalculées avant et après).
@@ -1355,7 +1297,7 @@ function lidGeometry(base, D, B, bone0) {
     };
     for (let v = 0; v < PH.length; v++) {
       const ph = PH[v];
-      // (tout contre le globe : elle glisse sous la paupière immobile, almondRim)
+      // (tout contre le globe : elle glisse sous le bord de l'orbite)
       const k = (v === PH.length - 1 ? 1.02 : 1.035) + (B.kitten ? 0.03 : 0);
       for (let u = 0; u <= NU; u++) {
         const ps = -PSI + (2 * PSI * u) / NU;
@@ -1371,11 +1313,6 @@ function lidGeometry(base, D, B, bone0) {
         idx.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
       }
     }
-    // Paupières immobiles, en amande, portées par la tête.
-    const first = pos.length / 3;
-    const head = base.index.get('head');
-    const tris = B.kitten ? [] : almondRim({ side, yaw: LID_YAW, sharp: almondOf(B), push: (dir, k, coatK, dark) => add(dir, k, coatK, head, dark) });
-    for (const i of tris) idx.push(first + i);
   }
   const n = pos.length / 3;
   const part = new Float32Array(n * 4);
@@ -1596,6 +1533,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   // Matières : robe du chat (uniformes propres), yeux (iris de la race).
   const breed = breedById(look.breed);
   const uniforms = { ...makeCatCoatUniforms(), ...base.landUniforms };
+  if (B.kitten) Object.assign(uniforms, kittenEyeUniforms());
   const plan = catCoatPlan(look, breed, B.kitten);
   setCatCoat(uniforms, plan);
   uniforms.cStub.value = S.D.stubK ? 1 : 0;
@@ -2379,6 +2317,9 @@ const _q2v = V();
  * saut) ; par-dessus : regard, paupières (clignement, yeux mi-clos, fermés en boule), oreilles, queue levée quand il
  * suit, gonflée quand il a peur, respiration, embonpoint ; pattes, croupe, queue et tête jamais sous le sol.
  */
+// Enfoncement admis de la tête posée sur le sol (m, chat de taille 1).
+const HEAD_SINK = 0.001;
+
 class RealCatAnim {
   constructor(model, base, S) {
     this.model = model;
@@ -2575,8 +2516,8 @@ class RealCatAnim {
       const ys = new Float32Array(n);
       const bm = new THREE.Matrix4();
       // (et le milieu du passage couché -> en boule : le chaton y roule sur le flanc, sur ses pattes repliées)
-      const poses = [['sit', 0], ['groom', 0.3], ['groom', 0.7], ['lie', 0], ['sleep', 0], ['curl_up', 0.3], ['curl_up', 0.45],
-        ['curl_up', 0.6], ['curl_up', 0.75], ['eat', 0.3], ['stretch', 0.5], ['highfive', 0.5]];
+      const poses = [['sit', 0], ['groom', 0.3], ['groom', 0.7], ['lie', 0], ['sleep', 0], ['curl_up', 0.15], ['curl_up', 0.3], ['curl_up', 0.45],
+        ['curl_up', 0.6], ['curl_up', 0.75], ['curl_up', 0.9], ['eat', 0.3], ['stretch', 0.5], ['highfive', 0.5]];
       for (const [clip, t] of poses) {
         if (!this.actions[clip]) continue;
         this.clipPose(clip, t, false);
@@ -2599,7 +2540,7 @@ class RealCatAnim {
           const ids = [];
           for (let i = 0; i < n; i++) if (cls[i] === k) ids.push(i);
           ids.sort((a, b) => ys[a] - ys[b]);
-          for (const i of ids.slice(0, 20)) pick[k].add(i);
+          for (const i of ids.slice(0, k === 2 ? 40 : 20)) pick[k].add(i);
         }
       }
       S.contact = pick.map((s) => Uint32Array.from(s));
@@ -2646,18 +2587,7 @@ class RealCatAnim {
       ids.sort((a, b) => d(b) - d(a));
       return ids.slice(0, 16).map(infl);
     });
-    // Soles du chaton : la peau de son pied se plie entre doigts et métacarpe ; liée au seul os du pied, sa sole
-    // calculée passait de 3 mm au-dessus à 3 mm sous la vraie peau au pas (chez l'adulte, les deux se confondent). Chaque
-    // point suit l'os qui le porte le plus (même coût qu'un point lié à l'os du pied ; la peau mélangée de ses quatre
-    // influences coûtait 40 % de plus pour un gain de quelques dixièmes de millimètre).
     this.soleB = md.legs.map((leg) => leg.soles.map(() => leg.paw));
-    if (base.kind === 'kitten') {
-      md.legs.forEach((leg, l) => leg.soles.forEach((i, k) => {
-        const [b, p] = infl(i).reduce((m, x) => (x[2] > m[2] ? x : m));
-        this.soleB[l][k] = b;
-        this.solePts[l][k] = p;
-      }));
-    }
     this.bones.forEach((b, i) => {
       b.position.copy(hold[i][0]);
       b.quaternion.copy(hold[i][1]);
@@ -3108,7 +3038,21 @@ class RealCatAnim {
         e.quaternion.premultiply(_q.setFromAxisAngle(_ax, ang));
         e.updateMatrixWorld(true);
       });
+      this.liftHead();
     }
+  }
+
+  /**
+   * Chat couché sur le flanc : la tête y repose sur le sol. Ce que l'encolure et l'oreille n'ont pas pu relever (la grosse
+   * tête d'un chaton qui roule en boule passait 27 mm sous le sol) porte le corps, comme sous un vrai chat.
+   */
+  liftHead() {
+    let low = 0;
+    for (const inf of this.headPts) low = Math.min(low, this.skinY(inf));
+    for (const pts of this.earPts) for (const inf of pts) low = Math.min(low, this.skinY(inf));
+    if (low > -HEAD_SINK) return;
+    this.model.body.position.y -= low + HEAD_SINK;
+    this.model.root.updateMatrixWorld(true);
   }
 
   /**

@@ -81,26 +81,24 @@ describe('crinière du cheval', () => {
 });
 
 describe('face du chat', () => {
-  it('nez remonté vers les yeux, sauf sur une face plate', () => {
+  it('nez haut, tout près des yeux, plus encore sur une face plate', () => {
     const base = realCatBase(catGltf, 'adult');
+    const { count, pos: rest } = base.prims.coat;
+    const { nose } = base.land;
+    const gap = (i) => Math.hypot(rest[i * 3] - nose.x, rest[i * 3 + 1] - nose.y, rest[i * 3 + 2] - nose.z);
+    let tip = 0;
+    for (let i = 1; i < count; i++) if (gap(i) < gap(tip)) tip = i;
+    // (hauteur du regard au-dessus du nez, en demi-écarts des yeux, sur le chat tel qu'on le voit)
     const noseDrop = (breed) => {
-      const D = deformCat(base, catBuild({ breed }));
-      const rest = base.prims.coat.pos;
-      let tip = 0;
-      let bd = Infinity;
-      for (let i = 0; i < base.prims.coat.count; i++) {
-        const d = Math.hypot(rest[i * 3] - base.land.nose.x, rest[i * 3 + 1] - base.land.nose.y, rest[i * 3 + 2] - base.land.nose.z);
-        if (d < bd) {
-          bd = d;
-          tip = i;
-        }
-      }
-      const eyeY = (base.eyes[0].c.y + base.eyes[1].c.y) / 2;
-      return { rest: eyeY - rest[tip * 3 + 1], pos: D.pos[tip * 3 + 1], rest1: rest[tip * 3 + 1] };
+      const { pos, eyeCenters: [left, right] } = deformCat(base, catBuild({ breed }));
+      return (left.y - pos[tip * 3 + 1]) / ((left.x - right.x) / 2);
     };
-    const e = noseDrop('europeen');
-    expect(e.rest).toBeGreaterThan(0);
-    expect(e.pos).toBeGreaterThan(e.rest1);
+    for (const breed of ['europeen', 'siamois', 'maine_coon', 'bengal']) {
+      expect(noseDrop(breed), breed).toBeGreaterThan(0.5);
+      expect(noseDrop(breed), breed).toBeLessThan(0.9);
+    }
+    expect(noseDrop('persan')).toBeGreaterThan(0);
+    expect(noseDrop('persan')).toBeLessThan(noseDrop('europeen') - 0.15);
   });
 
   it('narines, bouche et bord des paupières peints', () => {

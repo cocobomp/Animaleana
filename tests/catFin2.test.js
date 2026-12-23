@@ -18,14 +18,14 @@ vi.setConfig({ testTimeout: 180000 });
 const BREEDS = SPECIES.cat.breeds.map((b) => b.id);
 let G;
 beforeAll(async () => {
-  G = { adult: await loadRealCatGltf('adult'), kitten: await loadRealCatGltf('kitten') };
+  G = { adult: await loadRealCatGltf('adult') };
 }, 120000);
 // (la main rendue entre deux tests : tous synchrones, ils tenaient le fil plus d'une minute d'affilée sous charge et
 // l'échange du travailleur avec vitest expirait — « Timeout calling onTaskUpdate », suite entière en échec)
 afterEach(() => new Promise((r) => setTimeout(r, 0)));
 
 const lookOf = (breed, colorIndex = 0) => catLookWithBreed({ ...resolveLook('cat', breed, colorIndex), seed: 4242 }, breed);
-const cat = (breed, stage = 'adult') => buildRealCatModel(lookOf(breed), stage, G[stage === 'baby' ? 'kitten' : 'adult']);
+const cat = (breed, stage = 'adult') => buildRealCatModel(lookOf(breed), stage, G.adult);
 const _v = new THREE.Vector3();
 
 /** Position d'un os dans le repère du chat. */
@@ -592,13 +592,6 @@ describe('fourrure sous les yeux', () => {
     }
     expect(n, b).toBeGreaterThan(20);
     expect(ok / n, `${b} : ${ok}/${n} sommets du tour de l'œil prennent la fourrure de la joue`).toBeGreaterThan(0.8);
-    md.dispose();
-  });
-
-  it('chaton : yeux peints, rien de prêté', () => {
-    const md = cat('british', 'baby');
-    const o = md.uniforms.cEyeUv.value;
-    expect(o.x === 0 && o.y === 0 && o.z === 0 && o.w === 0).toBe(true);
     md.dispose();
   });
 });

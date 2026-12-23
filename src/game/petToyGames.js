@@ -117,8 +117,9 @@ function chase(p) {
       }),
     ];
   };
-  const list = [once(() => p.put(p.at(0.5, -0.2)))];
-  spots.forEach((to, i) => list.push(p.fly(i ? spots[i - 1] : p.at(0.5, -0.2), to, 0.55, { h: 0.07, bounces: 3 }), ...pounce(to)));
+  const start = p.isSolo ? p.toyAt : p.at(0.5, -0.2);
+  const list = [once(() => p.put(start)), p.goTo(p.at(-0.1, -0.42))];
+  spots.forEach((to, i) => list.push(p.fly(i ? spots[i - 1] : start, to, 0.55, { h: 0.07, bounces: 3 }), ...pounce(to)));
   if (PET_TOYS[p.id].mouth) list.push(...p.take(), p.goTo(p.at(0.4, 0), 0.8, true), p.faceUs(), p.drop());
   return list;
 }
@@ -159,11 +160,12 @@ function wand(p) {
   })];
 }
 
-/** Il entre au fond du tunnel, disparaît un instant, et ressort vers nous. */
+/** Il entre au fond du tunnel, disparaît un instant, et ressort vers nous (tout seul : par le tunnel comme il est posé). */
 function tunnel(p) {
-  const way = p.stage.turn + 0.62;
+  const way = p.isSolo ? p.toy.rotation.y + Math.PI / 2 : p.stage.turn + 0.62;
+  const middle = p.isSolo ? p.toyAt : p.stage;
   const end = TUNNEL.len / 2 + p.actor.reach + 0.06;
-  const on = (d) => ({ x: p.stage.x + Math.sin(way) * d, z: p.stage.z + Math.cos(way) * d });
+  const on = (d) => ({ x: middle.x + Math.sin(way) * d, z: middle.z + Math.cos(way) * d });
   return [
     once(() => {
       p.put(on(0));

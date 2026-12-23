@@ -36,6 +36,10 @@ export const PET_MARKET_FR = {
   pm_worn: 'Ça lui va trop bien !',
   pm_yum: 'Miam !',
   pm_homeBed: 'Le panier de {name} est prêt, dans la maison des animaux !',
+  // le soin « Jouer » avec un de ses jouets
+  pm_throwToy: 'Touche le sol près de {name} pour lancer son jouet !',
+  pm_danceToy: "Fais danser le jouet. Laisse {name} l'attraper !",
+  pm_moveToy: 'Fais bouger le jouet !',
   pm_homeReady: 'Tout est prêt, devant la maison des animaux !',
   // les articles
   pm_toy_squeakyBall: 'Balle qui couine',
@@ -99,6 +103,9 @@ export const PET_MARKET_EN = {
   pm_worn: 'It looks so good!',
   pm_yum: 'Yum!',
   pm_homeBed: "{name}'s bed is ready, in the pet house!",
+  pm_throwToy: 'Tap the floor near {name} to throw the toy!',
+  pm_danceToy: 'Make the toy dance. Let {name} catch it!',
+  pm_moveToy: 'Wiggle the toy!',
   pm_homeReady: 'All set, by the pet house!',
   // the items
   pm_toy_squeakyBall: 'Squeaky ball',

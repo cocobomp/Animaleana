@@ -15,8 +15,7 @@ import { own, shadowed, holdHand } from '../../game/care/petProps.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { paint } from '../../game/care/textures.js';
 import { audio } from '../../game/audio.js';
-import { PET_TOYS } from '../../sim/petToys.js';
-import { CareToy, careToys } from './petToyCare.js';
+import { CareToy, careToys, toyHint } from './petToyCare.js';
 import { purr } from './pets3d.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -77,7 +76,12 @@ export function petFeather3dGame(ctx) {
     const t = (z0 - ray.origin.z) / ray.direction.z;
     return t > 0 ? fromWorld(ray.origin.clone().addScaledVector(ray.direction, t)) : null;
   };
-  const play = withLogic(ctx, playGame, () => sc.project(sc.live('poll').add(v3(0, S.headLen * 0.8, 0))));
+  // (🎾 au bout du fil : la souris ou la balle à grelot achetée pour lui, ou la plume)
+  const mine = careToys(sc.game?.profile, a ?? { species: 'cat' });
+  const toy = mine.length ? new CareToy(mine, { hang: true }) : null;
+  const words = [['mg_feather_hint', 'pm_danceToy'], ['mg_feather_move', 'pm_moveToy']].map((pair) => pair.map((k) => ctx.t(k, { name: a?.name ?? ctx.name })));
+  const lctxHint = (text) => (toy?.mesh ? toyHint(text, words, { from: '🪶', icon: toy.emoji }) : text);
+  const play = withLogic(ctx, playGame, () => sc.project(sc.live('poll').add(v3(0, S.headLen * 0.8, 0))), { hints: { get: lctxHint } });
   let s = play.peek();
   // il part de la place du jeu dessiné
   m.drive = { x: toX(s.x) - bodyOff, z: z0, speed: 0, heading: Math.PI / 2 };
@@ -107,9 +111,6 @@ export function petFeather3dGame(ctx) {
   });
   const bead = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(0.011 * fs, 12, 8)), keep(new THREE.MeshStandardMaterial({ color: 0xf2c84b, metalness: 0.6, roughness: 0.3 }))));
   plume.add(bead);
-  // (🎾 au bout du fil : la souris ou la balle à grelot achetée pour lui, ou la plume)
-  const mine = careToys(sc.game?.profile, a ?? { species: 'cat' });
-  const toy = mine.length ? new CareToy(mine, { hang: true }) : null;
   if (toy) fGroup.add(toy.group);
   plume.visible = !toy?.mesh;
   sc.scene.add(fGroup);
@@ -234,8 +235,8 @@ export function petFeather3dGame(ctx) {
       g.roundRect(v.x0 + 8, v.y0 + 8, 30 * st.max + 18, 46, 16);
       g.fill();
       g.restore();
-      drawCountZone(g, v.x0 + 28, v.y0 + 31, st.catches, st.n, st.max, toy?.mesh ? PET_TOYS[toy.id].emoji : '🪶', 30);
-      if (!ctx.done) toy?.draw(g, v, PET_TOYS[toy.id].emoji);
+      drawCountZone(g, v.x0 + 28, v.y0 + 31, st.catches, st.n, st.max, toy?.mesh ? toy.emoji : '🪶', 30);
+      if (!ctx.done) toy?.draw(g, v);
     },
     destroy() {
       m.drive = null;

@@ -12,8 +12,7 @@ import { petHand } from '../../game/care/petHand.js';
 import { own, shadowed } from '../../game/care/petProps.js';
 import { canvasTex } from '../../game/care/textures.js';
 import { audio } from '../../game/audio.js';
-import { PET_TOYS } from '../../sim/petToys.js';
-import { CareToy, careToys } from './petToyCare.js';
+import { CareToy, careToys, toyHint } from './petToyCare.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const happySound = (sc) => audio.animal?.(sc.a?.species ?? 'dog', 'happy', sc.a?.id ?? null);
@@ -85,22 +84,18 @@ export function petPlay3dGame(ctx) {
   const xC = Math.min(L.body.x, R.side - half - 0.15);
   const toWorld = (x, y) => v3(xC + ((x - 200) / 200) * half, 0, zFar + ((y - YARD.y0) / (YARD.y1 - YARD.y0)) * depth);
   const toYard = (P) => ({ x: 200 + ((P.x - xC) / half) * 200, y: YARD.y0 + ((P.z - zFar) / depth) * (YARD.y1 - YARD.y0) });
-  const hints = new Map([[t('mg_ball_hint', { name }), t('mg_ball_hint3d', { name })]]);
-  // (les consignes du jeu dessiné ajoutent les ⚽ à la fin : on garde ce qui suit)
-  // (le jeu dessiné passe ses consignes par nb() : espaces insécables avant « ! »)
-  const norm = (x) => String(x).replace(/\u00a0/g, ' ');
-  // (les ⚽ du jeu dessiné : la balle de son espèce)
-  const icon = BALL_ICON[sp] ?? '🎾';
+  // (🎾 un jouet acheté pour lui à la grande animalerie : le sien à la place de la balle)
+  const mine = careToys(sc.game?.profile, ctx.a ?? { species: sp });
+  const toy = mine.length ? new CareToy(mine) : null;
+  // (les consignes du jeu dessiné ajoutent les ⚽ à la fin : ici, la balle de son espèce ou son jouet)
+  const icon = () => toy?.emoji ?? BALL_ICON[sp] ?? '🎾';
   const lctxHint = (text) => {
-    for (const [k, v] of hints) if (norm(text).startsWith(norm(k))) return (v + norm(text).slice(norm(k).length)).replace(/⚽/g, icon);
-    return String(text).replace(/⚽/g, icon);
+    const ours = t(toy && !toy.isBall ? 'pm_throwToy' : 'mg_ball_hint3d', { name });
+    return toyHint(text, [[t('mg_ball_hint', { name }), ours]], { from: '⚽', icon: icon() });
   };
   const petAt = () => sc.holder.position.clone();
   const play = withLogic(ctx, playGame, () => sc.project(petAt().add(v3(0, S.h * 1.1, 0))), { hints: { get: lctxHint } });
   // la balle, notre main (en bas, devant nous), la cible au sol
-  // (🎾 un jouet acheté pour lui à la grande animalerie : le sien à la place de la balle)
-  const mine = careToys(sc.game?.profile, ctx.a ?? { species: sp });
-  const toy = mine.length ? new CareToy(mine) : null;
   let ballR = toy ? toy.rest : Math.max(0.022, Math.min(0.034, S.headLen * 0.2));
   const ball = toy ? toy.group : ballModel(keep, sp, ballR);
   sc.scene.add(ball);
@@ -261,8 +256,8 @@ export function petPlay3dGame(ctx) {
       if (!sc.ready) return;
       const s = play.peek();
       const v = ctx.view;
-      drawCountZone(g, v.x1 - 24 - (s.max - 1) * 30, v.y0 + 30, s.rounds, s.n, s.max, icon, 30);
-      if (s.ball === 'hand' && !ctx.done) toy?.draw(g, v, PET_TOYS[toy.id].emoji);
+      drawCountZone(g, v.x1 - 24 - (s.max - 1) * 30, v.y0 + 30, s.rounds, s.n, s.max, icon(), 30);
+      if (s.ball === 'hand' && !ctx.done) toy?.draw(g, v);
     },
     destroy() {
       ball.parent?.remove(ball);

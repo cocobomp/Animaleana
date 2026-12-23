@@ -5,7 +5,7 @@
   incluse dans l'appli des stores, où le coin des parents la montre DANS le jeu (src/ui/parentsCorner.js).
   ⚠️ Aucun lien vers un autre site ici (seulement vers privacy.html) : dans l'appli, un lien ne doit jamais sortir du jeu
   sans le contrôle parental. Écrire les adresses en texte. Pas de script non plus (le cadre de l'appli n'en exécute pas).
-  À garder exact par rapport au code : src/cloud/*, firestore.rules, tools/avis-mail/Code.gs, docs/HEBERGEMENT.md.
+  À garder exact par rapport au code : src/cloud/*, relay/photo/*, firestore.rules, tools/avis-mail/Code.gs, docs/HEBERGEMENT.md.
 -->
 <html lang="fr">
 <head>
@@ -44,7 +44,7 @@
 <body>
 <main>
   <h1>Politique de confidentialité</h1>
-  <p class="meta">La ferme à Madichelle · en vigueur depuis le 19 décembre 2026<br>
+  <p class="meta">La ferme à Madichelle · en vigueur depuis le 23 décembre 2026<br>
     <a class="lang" href="./privacy.html" hreflang="en" lang="en">English version</a></p>
 
   <div class="box">
@@ -52,7 +52,7 @@
     <ul>
       <li><strong>L'appli</strong> (App Store, Google Play) <strong>ne collecte aucune donnée.</strong> Pas de compte, pas de publicité, pas de mesure d'audience, pas de pistage, pas d'achat.</li>
       <li>Les parties restent sur l'appareil.</li>
-      <li>Sur <strong>le site web</strong>, deux choses facultatives envoient des données : la sauvegarde en ligne (avec un compte Google) et « 💌 Ton avis » (anonyme). Le site compte aussi les retours des joueurs, sans savoir qui joue. Tout est expliqué plus bas.</li>
+      <li>Sur <strong>le site web</strong>, trois choses facultatives envoient des données : la sauvegarde en ligne (avec un compte Google), « 💌 Ton avis » (anonyme) et « 📷 Mon vrai animal » (une photo, jamais gardée). Le site compte aussi les retours des joueurs, sans savoir qui joue. Tout est expliqué plus bas.</li>
       <li>Nous ne vendons aucune donnée. Nous n'en donnons à personne pour de la publicité.</li>
     </ul>
   </div>
@@ -104,13 +104,23 @@
   <p>Le message est gardé dans Cloud Firestore (Google), en Suisse, à Zurich. Une copie arrive dans la boîte mail du développeur (Gmail, Google). Personne ne peut le relire depuis le jeu. Sans Internet, il attend sur l'appareil (20 au plus) et part plus tard.</p>
   <p>Les messages sont effacés <strong>au plus tard 12 mois après leur arrivée</strong>, dans la base et dans la boîte mail.</p>
 
+  <h3>« 📷 Mon vrai animal » (facultatif, avec un adulte)</h3>
+  <p>Un joueur peut envoyer une photo de son animal pour le retrouver dans le jeu. Un adulte répond d'abord à une question.</p>
+  <ul>
+    <li>Le joueur recadre la photo. Seul ce qui est dans le cadre part, en petit, sans les informations cachées du fichier (lieu, date, appareil). L'écran demande de ne montrer personne.</li>
+    <li>Un programme de reconnaissance d'images (Workers AI, de Cloudflare) regarde la photo et répond seulement : l'espèce, la race, deux couleurs, petit ou adulte.</li>
+    <li><strong>La photo n'est pas gardée.</strong> Nous ne l'enregistrons nulle part. Cloudflare s'engage à ne pas la conserver et à ne pas s'en servir pour entraîner des modèles.</li>
+    <li>Elle part sans nom, sans compte et sans identifiant de partie.</li>
+    <li>Pour limiter le nombre de photos par jour, nous gardons jusqu'à la fin de la journée une empreinte de l'adresse IP, brouillée par un code tiré au hasard chaque jour. L'adresse elle-même n'est pas gardée, et l'empreinte est effacée chaque nuit.</li>
+  </ul>
+
   <h3>Le compte des retours (anonyme)</h3>
   <p>Pour savoir si le jeu donne envie de revenir, le site envoie une petite note, une fois au plus par jour de jeu : le nombre de jours depuis la première partie, le nombre de jours joués, la sorte d'appareil, la langue et la version du jeu, avec l'heure d'arrivée.</p>
   <p>Elle ne contient <strong>ni nom, ni compte, ni identifiant</strong> : nous ne pouvons pas relier deux notes entre elles, ni savoir qui joue. Les dates qui servent au calcul restent sur l'appareil. Les notes sont gardées dans Cloud Firestore (Google), en Suisse, à Zurich, 12 mois au plus.</p>
   <p>Pour le couper : « 👪 Coin des parents » → « Compter les visites ». Si le navigateur demande à ne pas être suivi, rien n'est envoyé. L'appli des magasins n'envoie jamais cette note.</p>
 
   <h3>La version « à emporter » (un fichier)</h3>
-  <p>Le site propose aussi le jeu en un seul fichier, à ouvrir sur un ordinateur. Cette version ne se connecte à rien : ni compte, ni « Ton avis ». Ses parties restent dans le navigateur de l'ordinateur.</p>
+  <p>Le site propose aussi le jeu en un seul fichier, à ouvrir sur un ordinateur. Cette version ne se connecte à rien : ni compte, ni « Ton avis », ni photo. Ses parties restent dans le navigateur de l'ordinateur.</p>
 
   <h2>4. Ce que nous ne faisons jamais</h2>
   <ul>
@@ -122,22 +132,25 @@
   <h2>5. Qui d'autre traite des données</h2>
   <ul>
     <li><strong>Google</strong> (Firebase) : hébergement du site, base des parties en ligne et des avis (Zurich), connexion Google. Google (Gmail, Apps Script) aussi pour la copie des avis dans la boîte mail du développeur.</li>
+    <li><strong>Cloudflare</strong> : la lecture de la photo de « 📷 Mon vrai animal », pendant quelques secondes, et le compte des photos du jour.</li>
     <li><strong>GitHub</strong> (Microsoft) : l'ancienne adresse du site, tant qu'elle existe.</li>
     <li><strong>Apple et Google</strong> : la distribution de l'appli, dans leurs magasins.</li>
   </ul>
-  <p>Les parties en ligne et les avis sont gardés en Suisse. La connexion Google, l'hébergement des pages et Gmail utilisent les centres de données de Google dans le monde, qui peuvent être hors de Suisse et de l'Union européenne (par exemple aux États-Unis). Google applique alors les garanties prévues par la loi, comme les clauses contractuelles types.</p>
+  <p>Les parties en ligne et les avis sont gardés en Suisse. La connexion Google, l'hébergement des pages et Gmail utilisent les centres de données de Google dans le monde, qui peuvent être hors de Suisse et de l'Union européenne (par exemple aux États-Unis). Cloudflare peut aussi lire la photo dans un de ses centres hors de ces pays. Google et Cloudflare appliquent alors les garanties prévues par la loi, comme les clauses contractuelles types.</p>
 
   <h2>6. Combien de temps</h2>
   <ul>
     <li>Appli : rien n'est gardé ailleurs que sur l'appareil.</li>
     <li>Parties en ligne et compte : tant que le compte existe. Effacés dès que vous les effacez dans le jeu (voir plus haut), ou sur demande.</li>
     <li>Avis et compte des retours : 12 mois au plus après leur arrivée.</li>
+    <li>Photo de « 📷 Mon vrai animal » : pas gardée. L'empreinte qui compte les photos : effacée chaque nuit.</li>
   </ul>
 
   <h2>7. Sur quelle base (RGPD et loi suisse)</h2>
   <ul>
     <li>Sauvegarde en ligne : vous la demandez en vous connectant ; nous fournissons ce service (RGPD, art. 6, al. 1, let. b). Pour un enfant, avec l'accord d'un parent quand la loi l'exige (RGPD, art. 8).</li>
     <li>Avis : notre intérêt légitime à améliorer le jeu (RGPD, art. 6, al. 1, let. f), avec des protections : pas de nom, pas de compte, texte nettoyé, effacé après 12 mois au plus.</li>
+    <li>Photo de « 📷 Mon vrai animal » : vous la demandez en l'envoyant (RGPD, art. 6, al. 1, let. b), avec l'accord d'un parent pour un enfant. Le compte des photos du jour : notre intérêt légitime à éviter les abus (même article, let. f).</li>
     <li>Compte des retours : notre intérêt légitime à savoir si le jeu plaît (même article, let. f), avec des protections : aucun identifiant, et une case pour le couper.</li>
     <li>Pages du site : les envoyer demande l'adresse IP (intérêt légitime, même article, let. f).</li>
   </ul>
@@ -148,6 +161,7 @@
     <li>Le jeu est fait pour les enfants, de 8 à 12 ans environ.</li>
     <li>L'appli ne collecte rien, ni sur eux ni sur personne.</li>
     <li>Sur le site, la sauvegarde en ligne demande un compte Google. Un enfant ne doit l'utiliser qu'avec l'accord d'un parent, par exemple avec un compte Google géré par la famille (Family Link).</li>
+    <li>Sur le site, envoyer la photo d'un animal passe d'abord par une question pour les adultes.</li>
     <li>Un parent peut à tout moment nous demander ce que nous avons, le faire corriger ou le faire effacer.</li>
   </ul>
 

@@ -32,6 +32,7 @@ import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { holdShape, releaseShape } from './shapeCache.js';
 import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
 import {
   cleanClips, emptyBoneBoxes, growBoneBoxes, measureSheep, sheepJoints, contactShadow, SheepMesh, RealSheepAnim, pickSheepGait, lying,
@@ -455,7 +456,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   const base = realGoatBase(src);
   const stage = look.kid ? 'baby' : look.young ? 'young' : 'adult';
   const B = goatBuild(look, { breed: breedId, stage, sex: look.sex ?? 'f' });
-  const S = shapeFor(base, B);
+  const S = holdShape(shapeFor(base, B));
   const H = S.heads;
   const names = base.names;
   const nb = names.length;
@@ -699,6 +700,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     model.anim.dispose();
     shells.dispose();
     model.cards?.dispose();
+    releaseShape(base.shapes, S);
     shadow.geometry.dispose();
     shadow.material.dispose();
   };

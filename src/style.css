@@ -3374,6 +3374,7 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .sell-title { margin-top: 0; text-align: center; }
 .sell-pic { display: flex; justify-content: center; }
 .sell-pic .card-emoji { font-size: 72px; }
+.sell-breed { display: block; text-align: center; color: var(--muted); }
 .sell-price { font-size: 1.6em; font-weight: 800; text-align: center; margin: 8px 0; animation: sell-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .sell-factors { list-style: none; padding: 0; margin: 6px auto; max-width: 300px; display: grid; gap: 4px; }
 .sell-factors li { display: flex; justify-content: space-between; gap: 12px; }

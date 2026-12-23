@@ -1,4 +1,4 @@
-// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 6 races
+// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 10 races
 // (src/sim/rabbitLook.js) et tous les âges, préparé et animé pour le jeu (public/models/rabbit.glb, tools/lapin/). Le
 // bélier a le même corps, ses oreilles pliées et pendantes (rabbitEars.js).
 //

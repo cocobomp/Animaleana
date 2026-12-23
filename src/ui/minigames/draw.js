@@ -4,6 +4,7 @@
 import { catTraits } from '../../sim/catBreeds.js'; // chats : poil long, masque colourpoint, gants blancs…
 import { horseBreedOf, horseBuild, foalBuild, horseCoatTraits, horseSocks, horseFaceMark } from '../../sim/horseLook.js'; // cheval vu de dessus
 import { lifeStage } from '../../sim/animal.js';
+import { crossSig } from '../../sim/crossBreed.js';
 import { fixEmoji } from '../emojiFallback.js'; // 🪙 → 💰 sur les vieux Android (carré vide sinon)
 
 export const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
@@ -166,7 +167,7 @@ export function horseGeom(a) {
   } catch {
     foal = !!look.foal;
   }
-  const key = `${a?.breed ?? ''}|${look.breed ?? ''}|${foal ? 1 : 0}`;
+  const key = `${a?.breed ?? ''}|${look.breed ?? ''}${crossSig(look)}|${foal ? 1 : 0}`;
   let g = GEOM.get(key);
   if (!g) {
     let legs = 1;

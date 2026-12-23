@@ -32,6 +32,11 @@ const TOPICS = [
     title: { fr: 'Acheter un animal de la race de ton choix', en: 'Buy an animal of the breed you want' },
     keys: 'acheter animalerie race couleur buy pet shop breed colour',
     steps: { fr: ['Va à l\'animalerie (toit rouge, près de la maison).', 'Choisis l\'espèce, la race, la couleur, le sexe et l\'âge.', 'Appuie sur « Acheter » et choisis son nom.'], en: ['Go to the pet shop (red roof, near the house).', 'Choose species, breed, coat, sex and age.', 'Tap "Buy" and choose a name.'] } },
+  // 🐾 Les croisés (src/ui/crossPicker.js, src/sim/crossBreed.js)
+  { id: 'cross', icon: '🐾', where: 'petshop',
+    title: { fr: 'Avoir un animal croisé (deux races)', en: 'Get a crossbreed (two breeds)' },
+    keys: 'croisé croise croisée croiser croisement bâtard batard corniaud mélange melange race races deux labradoodle cross crossbreed mix mixed mutt mongrel breed breeds two',
+    steps: { fr: ['Va à l\'animalerie et touche « Un croisé ».', 'Choisis deux races. Le dé 🎲 te montre une autre allure. Quand il te plaît, adopte-le !', 'Tu peux aussi faire des bébés avec deux animaux de races différentes : chaque petit est un mélange à lui.', 'On dit « un croisé ». Certains disent « un bâtard » : c\'est la même chose, et ils sont tout aussi géniaux.'], en: ['Go to the pet shop and tap "A crossbreed".', 'Choose two breeds. The dice 🎲 shows another look. When you like it, adopt it!', 'You can also have babies with two animals of different breeds: each baby is its own mix.', 'We say "a crossbreed". Some people say "a mutt": it is the same thing, and they are just as great.'] } },
   // 🐔 Le poulailler : poules, œufs, vente (src/sim/hens.js, src/ui/coop.js)
   { id: 'hens', icon: '🐔', where: 'hud:hud_build',
     title: { fr: 'Avoir des poules et vendre leurs œufs', en: 'Keep hens and sell their eggs' },

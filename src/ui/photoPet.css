@@ -1,0 +1,66 @@
+/* 📷 « Mon vrai animal » (src/ui/photoPet.js, photoFrame.js, photoPetResult.js). */
+
+/* La carte de l'animalerie : la première chose qu'on y voit. */
+.pp-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 72px; margin: 8px 0 4px; padding: 10px 14px; background: #e4ede7; border-color: var(--primary); text-align: left; }
+.pp-card b { display: block; font-size: var(--fs-md); }
+.pp-card small { color: var(--muted); }
+.pp-card-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--primary); font-size: 1.7rem; }
+
+.pp-step { display: grid; justify-items: center; gap: 14px; padding-top: 6px; animation: pp-in var(--dur-enter) var(--ease-out); }
+.pp-step > button.big { width: 100%; margin: 0; }
+.pp-lead { max-width: 34ch; margin: 0; font-size: var(--fs-md); line-height: 1.35; text-align: center; text-wrap: balance; }
+.pp-privacy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
+
+/* Le champ de fichier est sous son étiquette : elle prend l'allure d'un bouton, lui garde le clavier. */
+.pp-choose { position: relative; display: grid; place-items: center; min-height: 48px; padding: 8px 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); font-weight: 600; cursor: pointer; overflow: hidden; transition: transform 0.22s var(--ease-spring); }
+.pp-choose:active { transform: scale(0.96); transition-duration: var(--dur-press); }
+.pp-choose:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.pp-choose.is-main { width: 100%; min-height: 64px; border-color: transparent; background: var(--primary); color: var(--primary-ink); font-size: var(--fs-md); font-weight: 700; }
+.pp-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+
+/* Le cadre. */
+.pp-framing { display: grid; gap: 6px; width: min(100%, 320px, 36dvh); }
+.pp-frame { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-lg, 16px); background: #2a312d; touch-action: none; cursor: grab; }
+.pp-frame:active { cursor: grabbing; }
+.pp-frame::after { content: ''; position: absolute; inset: 10%; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65); pointer-events: none; }
+.pp-photo { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.pp-zoom { width: 100%; height: 44px; margin: 0; accent-color: var(--primary); }
+
+/* L'attente : une lumière passe sur la photo. */
+.pp-looking { position: relative; width: min(100%, 280px); aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-lg, 16px); background: #2a312d; }
+.pp-still { display: block; max-width: 100%; max-height: 100%; }
+.pp-beam { position: absolute; inset: -20% 0; background: linear-gradient(to bottom, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%); animation: pp-beam 1.5s var(--ease-in-out, ease-in-out) infinite alternate; }
+
+/* L'animal, et sa photo dans le coin. */
+.pp-stage { position: relative; display: grid; justify-items: center; gap: 4px; margin-bottom: 8px; }
+.pp-pet { width: min(100%, 320px, 42dvh); height: auto; aspect-ratio: 4 / 3; border-radius: var(--r-lg, 16px); --thumb-bg: #e4ede7; }
+.pp-pet .thumb-ph { font-size: 4rem; }
+.pp-pet.is-new > img { animation: pp-born 0.42s var(--ease-spring); }
+.pp-inset { position: absolute; top: 8px; right: max(8px, calc(50% - 152px)); width: clamp(56px, 11dvh, 88px); aspect-ratio: 1; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(27, 33, 30, 0.25); animation: pp-born 0.42s var(--ease-spring); }
+.pp-inset.is-left { right: auto; left: max(8px, calc(50% - 152px)); }
+.pp-inset canvas { width: 100%; height: 100%; object-fit: cover; }
+.pp-found { margin: 6px 0 0; font-size: var(--fs-lg); text-align: center; text-wrap: balance; }
+.pp-name { text-align: center; }
+.pp-plus { display: grid; place-items: center; width: 72px; height: 54px; border-radius: var(--r-md); background: #e4ede7; font-size: 1.6rem; color: var(--primary); }
+.cross-pick .pp-plus { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.pp-coats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.pp-cam { display: grid; place-items: center; width: 24px; height: 24px; margin: auto; border-radius: 50%; background: #fff; font-size: 0.95rem; line-height: 1; }
+.pp-result .cross-dice { display: flex; margin: 12px auto 0; }
+.pp-again { display: block; margin: 22px auto 0; }
+
+/* Téléphone couché : la photo ou l'animal à gauche, ce qu'on touche à droite. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .pp-step-frame, .pp-result { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 16px; }
+  .pp-framing { grid-row: 1 / span 4; width: 48dvh; }
+  .pp-stage { position: sticky; top: 0; width: 60dvh; }
+  .pp-pet { width: 100%; }
+  .pp-found { font-size: var(--fs-md); }
+}
+
+@keyframes pp-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pp-beam { from { transform: translateY(-40%); } to { transform: translateY(40%); } }
+@keyframes pp-born { from { transform: scale(0.88, 0.84) translateY(8px); opacity: 0; } 60% { transform: scale(1.03, 1.04); opacity: 1; } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .pp-step, .pp-pet.is-new > img, .pp-inset { animation: none; }
+  .pp-beam { animation: none; opacity: 0.5; inset: 0; }
+}

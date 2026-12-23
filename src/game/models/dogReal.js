@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
+import { isCross } from '../../sim/crossBreed.js';
 import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
 import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
@@ -2564,7 +2565,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, collerette du
   // lion, pompons du caniche. null : poil de la race.
   // (coupe de la race tant que le salon n'en a pas fait : le caniche a ses pompons — sans eux, un samoyède)
-  const breedCut = DEFAULT_CUT[lk.breed] ?? null;
+  const breedCut = (isCross(lk) ? null : DEFAULT_CUT[lk.breed]) ?? null;
   model.setCut = (style) => {
     const f = Math.max(0.006, B.fur);
     const st = style ?? breedCut;

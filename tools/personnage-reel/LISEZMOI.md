@@ -92,6 +92,8 @@ arrondi de près), `avatarHands.js` (doigts détendus).
   mèches, après `pack.mjs`) : marges noires des mèches remplies par la mèche voisine ; chez `ado_fille2`, les zones
   gardées telles quelles (cils, bouche, yeux) mordaient sur les cheveux — des carrés bruns et des traits blancs dès
   qu'on changeait leur couleur — : elles sont rendues aux cheveux.
+- **`franges.mjs`** (même usage, après `meches.mjs`, pour `ado_garcon1` et `ado_fille2`) : les marges « étirées » à côté
+  des mèches (rubans plats et unis de profil) deviennent transparentes ; les bords droits s'ouvrent en cheveux séparés.
 - Dans le jeu, `avatarHairCards.js` : le cœur opaque des mèches, puis leur frange mêlée à ce qu'il y a derrière (bords
   fondus, sans marches d'escalier ni liseré ; un appel de dessin de plus, de près seulement) ; reflet en bande qui suit
   les cheveux ; peau un peu ombrée à leur naissance (`avatarSkin.js`).

@@ -35,7 +35,7 @@ export const REAL_CAT_KEYS = { adult: 'cat_adult', kitten: 'cat_kitten' };
 export const CAT_LOD_DIST = { low: 5, high: 12 };
 /** Couches de poil (poil long, haute qualité) jusqu'à cette distance (m, divisée par la taille du chat). */
 export const CAT_SHELL_DIST = 6;
-/** Gros plan des soins : couches et longueur du poil court (m). */
+/** Gros plan des soins : couches du poil long sur téléphone et leur longueur au moins (m). */
 const CLOSE_LAYERS = 2;
 const SHORT_FUR = 0.0026;
 /** Chat hors du champ : animé une image sur OFFSCREEN_STEP, avec le temps cumulé (comme le cheval et le chien). */
@@ -646,6 +646,80 @@ function tailShape(base, B, P, H, n, wTail) {
   return rad;
 }
 
+/** Part gardée d'un museau plus long que celui du modèle, déjà long. */
+const LONG_SNOUT = 0.2;
+/** Face du chat, en demi-écarts des yeux : remontée du nez (part de sa hauteur sous les yeux), saillies du coussinet et du menton. */
+const CAT_FACE = { lift: 0.2, pad: 0.085, chin: 0.075 };
+
+/** Sculpte la face (étape 5a de deformCat). */
+function sculptCatFace({ base, get, set, wNose, n, total, eyes, k }) {
+  let tip = 0;
+  let bd = Infinity;
+  for (let i = 0; i < n; i++) {
+    const dd = _u.fromArray(base.prims.coat.pos, i * 3).distanceToSquared(base.land.nose);
+    if (dd < bd) {
+      bd = dd;
+      tip = i;
+    }
+  }
+  const nose = get(tip, V());
+  const u = Math.abs(eyes[0].x - eyes[1].x) / 2;
+  const eyeY = (eyes[0].y + eyes[1].y) / 2;
+  const drop = Math.max(0, eyeY - nose.y);
+  const p = V();
+  for (let j = 0; j < total; j++) {
+    const w = wNose(j) * k;
+    if (!(w > 0)) continue;
+    get(j, p);
+    const x = (p.x - nose.x) / u;
+    const y = (p.y - nose.y) / u;
+    const z = (p.z - nose.z) / u;
+    const front = smooth(-1.5, -0.5, z);
+    if (front <= 0) continue;
+    const s = Math.sign(x);
+    const blob = (cx, cy, cz, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (r * r));
+    const pad = blob(s * 0.4, -0.28, -0.25, 0.3);
+    const chin = blob(0, -0.78, -0.35, 0.3);
+    const lift = smooth(drop / u - 0.15, 0.1, y) * (1 - smooth(0.2, 0.75, -y));
+    p.y += w * front * CAT_FACE.lift * drop * lift - w * CAT_FACE.chin * 0.6 * u * chin;
+    p.x += w * s * CAT_FACE.pad * u * pad;
+    p.z += w * u * (CAT_FACE.pad * 0.7 * pad + CAT_FACE.chin * chin);
+    set(j, p);
+  }
+}
+
+/** Poids d'oreille adoucis d'un sommet à l'autre (au bord interne de la base, 0 et 1 se touchaient : agrandie, une marche). */
+function softEar(base) {
+  if (base.earSoft) return base.earSoft;
+  const { index, weld } = base.prims.coat;
+  let cur = base.W.ear.slice();
+  const m = cur.length;
+  for (let pass = 0; pass < 10; pass++) {
+    const sum = new Float32Array(m);
+    const cnt = new Float32Array(m / 2);
+    for (let t = 0; t < index.length; t += 3) {
+      for (let e = 0; e < 3; e++) {
+        const a = weld[index[t + e]];
+        const b = weld[index[t + ((e + 1) % 3)]];
+        for (let s = 0; s < 2; s++) {
+          sum[a * 2 + s] += cur[b * 2 + s];
+          sum[b * 2 + s] += cur[a * 2 + s];
+        }
+        cnt[a]++;
+        cnt[b]++;
+      }
+    }
+    const next = new Float32Array(m);
+    for (let i = 0; i < m / 2; i++) {
+      const g = weld[i];
+      for (let s = 0; s < 2; s++) next[i * 2 + s] = cnt[g] ? 0.5 * cur[g * 2 + s] + (0.5 * sum[g * 2 + s]) / cnt[g] : cur[i * 2 + s];
+    }
+    cur = next;
+  }
+  base.earSoft = cur;
+  return cur;
+}
+
 /**
  * Déformation d'une race : les os sont déplacés (pattes raccourcies le long de leur axe, dos allongé, tronc élargi,
  * ventre plus bas, encolure allongée, tête grossie et élargie, museau raccourci, face plate, oreilles agrandies,
@@ -796,6 +870,8 @@ export function deformCat(base, B) {
   // 5. Museau plus court ou plus long, plus large ou plus fin, devant les yeux ; face plate (persan) : le nez rentre
   //    entre les yeux et remonte un peu, le front se bombe au-dessus.
   const E = EC[0].clone().add(EC[1]).multiplyScalar(0.5);
+  //    (museau long du siamois : un cinquième de son excès — entier, une tête de renard)
+  const snout = B.snout > 1 ? 1 + (B.snout - 1) * LONG_SNOUT : B.snout;
   if (B.snout !== 1 || B.muzzleW !== 1 || B.flat) {
     const HJ = H[headI].clone();
     const nose0 = L.nose.clone().sub(base.heads[headI]).multiplyScalar(B.head).add(HJ);
@@ -818,7 +894,7 @@ export function deformCat(base, B) {
       const ramp = B.flat ? 0.6 : 0.25 + 0.45 * smooth(0.95, 0.65, B.snout);
       const on = smooth(eyeR * 0.8, eyeR * 0.8 + ramp * flen, t);
       const lat = d.dot(side);
-      p.addScaledVector(f, w * (t - eyeR * 0.8) * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on);
+      p.addScaledVector(f, w * (t - eyeR * 0.8) * (snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on);
       // (le nez remonte un peu entre les yeux ; pas les joues sous les yeux : elles les auraient enterrés)
       if (B.flat) p.y += w * B.flat * 0.2 * (1 - B.snout) * Math.max(0, t - eyeR) * on * (1 - smooth(0.2 * L.eyeX, 0.7 * L.eyeX, Math.abs(lat)));
       set(j, p);
@@ -836,6 +912,9 @@ export function deformCat(base, B) {
       }
     }
   }
+  // 5a. Face de chat : le nez remonté vers les yeux (le modèle a un long museau tombant, presque un renard), coussinets
+  //     des moustaches bombés de part et d'autre de la lèvre, menton marqué. Moitié chez le chaton, rien sur une face plate.
+  if (!B.flat) sculptCatFace({ base, get, set, wNose, n, total, eyes: EC, k: B.kitten ? 0.5 : 1 });
   // 5b. Yeux plus grands (chaton : les globes de FainoDS faisaient 0,14 de la largeur de la tête, deux fois moins que
   //     l'adulte — un chaton les a plus grands) : chaque globe grandit autour de son centre, reculé dans l'orbite
   //     de ce qu'il gagne (l'avant du globe reste en place : des yeux exorbités sinon), et la peau autour s'écarte du
@@ -876,6 +955,7 @@ export function deformCat(base, B) {
   }
   // 6. Oreilles : taille et largeur (autour de leur base), écartées (rotation vers l'extérieur), bout arrondi, puis
   //    pliées vers l'avant (scottish : la partie au-delà du pli se rabat sur le crâne).
+  const soft = softEar(base);
   for (let s = 0; s < 2; s++) {
     const sd = s === 0 ? 1 : -1;
     const b1 = I(s === 0 ? 'ear1L' : 'ear1R');
@@ -903,7 +983,8 @@ export function deformCat(base, B) {
       d.copy(p).sub(bp);
       const al = d.dot(ax);
       const lw = d.dot(lat);
-      p.copy(bp).addScaledVector(d, 1 + we * (B.earSize - 1)).addScaledVector(lat, we * lw * B.earSize * (B.earW - 1));
+      const wz = j < n ? Math.max(soft[j * 2 + s], we * smooth(0.25, 0.75, al / elen)) : we;
+      p.copy(bp).addScaledVector(d, 1 + wz * (B.earSize - 1)).addScaledVector(lat, wz * lw * B.earSize * (B.earW - 1));
       // bout arrondi : le dernier tiers est tassé vers le milieu de l'oreille
       if (B.earRound) {
         const u = al / elen;
@@ -1654,13 +1735,13 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     lidMesh,
     tuftMesh,
     shells,
-    // (gros plan des soins : un velours de poils sur les chats à poil court, sur ordinateur ; les couches du poil long sur
-    // téléphone)
+    // (gros plan des soins, sur téléphone : les couches du poil long. Pas de velours sur un poil court : deux fois plus cher,
+    // il ne faisait que brouiller les rayures)
     setFurCloseUp(on) {
-      if (!on || shells.length || B.hairless || B.curly || (!B.shells && gfx.quality !== 'high')) return;
+      if (!on || shells.length || !B.shells || B.hairless || B.curly) return;
       const layers = furShellCount(CLOSE_LAYERS, { closeUp: gfx.quality !== 'high' });
       const length = Math.max(SHORT_FUR, B.fur * 0.45);
-      addShells(S.lodCoat ?? S.coatGeo, layers, new THREE.Vector4(length, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004), B.shells ? 520 : 760, 0.8);
+      addShells(S.lodCoat ?? S.coatGeo, layers, new THREE.Vector4(length, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004), 520, 0.8);
     },
     uniforms,
     coatPlan: plan,

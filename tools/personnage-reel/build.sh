@@ -28,6 +28,7 @@ while read -r ID DIR; do
   node "$GT/pack-human.mjs" "$WORK/$ID.glb" "$OUT/human_$ID.glb" $SIZE | tail -1
   # Mèches des ados aux cheveux longs ou attachés (les deux autres n'en ont pas).
   case "$ID" in ado_fille*|ado_garcon1) GT="$GT" node "$HERE/meches.mjs" "$OUT/human_$ID.glb" "$OUT/human_$ID.glb" ;; esac
+  case "$ID" in ado_fille2|ado_garcon1) GT="$GT" node "$HERE/franges.mjs" "$OUT/human_$ID.glb" "$OUT/human_$ID.glb" ;; esac
 done <<LIST
 fille1 Children/Female_Child_01
 fille2 Children/Female_Child_02

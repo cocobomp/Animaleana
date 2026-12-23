@@ -117,6 +117,7 @@ const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+const mix = (a, b, t) => a + (b - a) * t;
 const _v = V();
 const _w = V();
 const _q = new THREE.Quaternion();
@@ -247,7 +248,7 @@ export function realHorseBase(gltf) {
  * qui restent en place (forme en amande). Renvoie les yeux (centre, rayon) pour les tests.
  */
 const EYE_OPEN = { up: 0.42, low: 0.12 };
-export const EYE_SCALE = 1.12;
+export const EYE_SCALE = 1.2;
 function openEyelids(prims, chanfrein) {
   const eye = prims.eye;
   const coat = prims.coat;
@@ -773,6 +774,43 @@ function retarget(gltf, toHorse, restW, groupRest, zShift) {
 // ------------------------------------------------------------------ proportions de race
 
 /**
+ * Membres affinés entre deux articulations : [place le long de l'os (0 en haut, 1 en bas), largeur en travers (x), largeur
+ * d'avant en arrière (z)], × celles du modèle (un cheval de trait : une jambe épaisse du grasset au jarret, comme un
+ * pantalon). La jambe se resserre au-dessus du jarret, l'avant-bras garde son muscle en haut et s'affine vers le genou, le
+ * canon est plat sur les côtés, genou et boulet inchangés : on les voit.
+ */
+const LEG_TAPER = {
+  gaskin: [[0, 1, 1], [0.3, 0.95, 0.93], [0.7, 0.86, 0.8], [0.9, 0.92, 0.9], [1.05, 1, 1]],
+  forearm: [[0, 1, 1], [0.25, 1.03, 1.02], [0.7, 0.92, 0.9], [0.9, 0.96, 0.96], [1.05, 1, 1]],
+  cannon: [[-0.05, 1, 1], [0.2, 0.92, 0.95], [0.55, 0.84, 0.92], [0.8, 0.93, 0.97], [1, 1, 1]],
+};
+
+/** map précédée de l'affinement table le long de l'os a → b (en travers de lui). */
+function tapered(a, b, table, map) {
+  const axis = b.clone().sub(a);
+  const len = axis.length();
+  axis.normalize();
+  const side = V(1, 0, 0).addScaledVector(axis, -axis.x).normalize();
+  const deep = V().crossVectors(axis, side);
+  const q = V();
+  const d = V();
+  return (p, o) => {
+    d.subVectors(p, a);
+    const t = d.dot(axis) / len;
+    let kx = 1;
+    let kz = 1;
+    for (let i = 1; i < table.length; i++) {
+      if (t < table[i - 1][0] || t > table[i][0]) continue;
+      const u = smooth(table[i - 1][0], table[i][0], t);
+      kx = table[i - 1][1] + (table[i][1] - table[i - 1][1]) * u;
+      kz = table[i - 1][2] + (table[i][2] - table[i - 1][2]) * u;
+    }
+    q.copy(p).addScaledVector(side, d.dot(side) * (kx - 1)).addScaledVector(deep, d.dot(deep) * (kz - 1));
+    return map(q, o);
+  };
+}
+
+/**
  * Géométrie d'une race (gabarit B) : chaque os déforme ses sommets (tronc plus ou moins large et
  * profond, dos plus ou moins long, membres plus longs et plus fins, encolure, tête, queue), mélangés
  * selon les poids de la peau ; les articulations suivent. Les sabots restent posés au sol.
@@ -850,8 +888,9 @@ export function deformer(base, B) {
     heads[BONE_INDEX[k + '2']] = s2;
     heads[BONE_INDEX[k + '3']] = s3;
     heads[BONE_INDEX[k + '4']] = s4;
-    maps[BONE_INDEX[k + '2']] = affine(j2, s2, along(j3.clone().sub(j2).normalize(), f, t2));
-    maps[BONE_INDEX[k + '3']] = affine(j3, s3, along(j4.clone().sub(j3).normalize(), f, bone));
+    const [upper, cannon] = front ? [LEG_TAPER.forearm, LEG_TAPER.cannon] : [LEG_TAPER.gaskin, LEG_TAPER.cannon];
+    maps[BONE_INDEX[k + '2']] = tapered(j2, j3, upper, affine(j2, s2, along(j3.clone().sub(j2).normalize(), f, t2)));
+    maps[BONE_INDEX[k + '3']] = tapered(j3, j4, cannon, affine(j3, s3, along(j4.clone().sub(j3).normalize(), f, bone)));
     maps[BONE_INDEX[k + '4']] = affine(j4, s4, new THREE.Matrix3().multiplyScalar(hoof));
     void sole;
   }
@@ -1060,7 +1099,7 @@ const HAIR_BOUNCE_LAG = 7;
 const MANE_CARDS = 1.15;
 /** Cartes par mèche de la crinière (côté droit) et points le long de chacune. */
 const LOCK_CARDS = 7;
-const LOCK_POINTS = 7;
+const LOCK_POINTS = 6;
 const MANE_LEFT = 0.2;
 const MANE_ROLL = 0.055;
 const LEFT_TAPER = 0.25;
@@ -1343,7 +1382,7 @@ function pushCardOut(card, sdf, h, keep = null) {
  * liées à la peau de la crête, pointes aux os de la crinière (Mane1-4 : elle pend quand l'encolure descend). Rien
  * pour une brosse (Fjord, poulain : brushCards).
  */
-function maneCards(S, B, body, pos, coat) {
+function maneCards(S, B, body, pos, coat, base) {
   const style = B.maneStyle;
   if (style === 'brush' || style === 'foal') return { main: [], fill: [], mass: [] };
   const st = MANE_STYLE[style] ?? MANE_STYLE.normal;
@@ -1688,7 +1727,7 @@ function maneCards(S, B, body, pos, coat) {
   for (let k = 0; k < nLocks; k++) {
     // (la première au ras du garrot)
     const t = 0.03 + (k ? (k + 0.5 + (crng() - 0.5) * 0.5) / nLocks : 0) * 0.9;
-    manes.push({ t, len: (0.72 + 0.6 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t)), tone: 0.7 + 0.45 * crng(), ph: crng() * 6.28, swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)), pull: 0.5 + 0.3 * crng(), h: 0.003 + 0.007 * crng(), axis: null });
+    manes.push({ t, len: (0.72 + 0.6 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t)), tone: 0.86 + 0.18 * crng(), ph: crng() * 6.28, swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)), pull: 0.5 + 0.3 * crng(), h: 0.003 + 0.007 * crng(), axis: null });
   }
   for (let i = 0; i < n; i++) {
     const primary = i % 2 === 0;
@@ -1766,7 +1805,7 @@ function maneCards(S, B, body, pos, coat) {
       pts, normals, side, w0, w1,
       // (racine sur la peau de la crête : tressée, la mèche s'y replie, sous le bouton ; partie du flanc du rouleau,
       // la carte en sort en pointe)
-      root, rootTaper: 0.3,
+      root, rootTaper: 0.3, rootShade: 0.94,
       color: grey((sx > 0 ? 1 : lk.tone) * (0.95 + rng() * 0.1)), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 0,
       // (celles de gauche moins traînées par le vent de la course : au galop, elles se dressaient en touffes)
       sway: sx > 0 ? 0.55 : 1,
@@ -1817,7 +1856,106 @@ function maneCards(S, B, body, pos, coat) {
       (q === 0 ? main : fill).push(card);
     }
   });
+  for (const [k, card] of pollCards(S, { base, at, len0, pos, coat }).entries()) (k % 2 ? fill : main).push(card);
   return { main, fill, mass: [mass, ...locks.map((lk) => lk.mass)] };
+}
+
+/** Mèches de la nuque : nombre, et longueur (part de la crinière) au bout de l'encolure et entre les oreilles. */
+const POLL_CARDS = 44;
+const POLL_LEN = [0.72, 0.24];
+/** Au-delà de cette distance de la ligne du dessus (m), la peau liée aux os des oreilles est l'oreille elle-même. */
+const EAR_X = 0.045;
+
+/**
+ * Distance signée à la vraie peau autour de la nuque (plans des sommets les plus proches), pour y coucher des mèches : le
+ * corps approché des crins (hairBody) y passe tantôt 3 cm dessous, tantôt dessus. on : sommets retenus.
+ */
+function pollSkin(pos, coat, center) {
+  const ears = new Set([BONE_INDEX.EarL, BONE_INDEX.EarR]);
+  const on = [];
+  const heads = [];
+  for (let i = 0; i < coat.count; i++) {
+    if (_v.fromArray(pos, i * 3).distanceTo(center) > 0.4) continue;
+    const isEar = ears.has(dominant(coat, i));
+    if (!isEar || Math.abs(pos[i * 3]) < EAR_X) on.push(i);
+    if (!isEar) heads.push(i);
+  }
+  const n = V();
+  const field = (p) => {
+    let sum = 0;
+    let dist = 0;
+    n.set(0, 0, 0);
+    for (const i of on) {
+      const dx = p.x - pos[i * 3];
+      const dy = p.y - pos[i * 3 + 1];
+      const dz = p.z - pos[i * 3 + 2];
+      const w = 1 / (dx * dx + dy * dy + dz * dz + 1e-5) ** 3;
+      sum += w;
+      dist += w * (dx * coat.nrm[i * 3] + dy * coat.nrm[i * 3 + 1] + dz * coat.nrm[i * 3 + 2]);
+      n.x += w * coat.nrm[i * 3];
+      n.y += w * coat.nrm[i * 3 + 1];
+      n.z += w * coat.nrm[i * 3 + 2];
+    }
+    return dist / sum;
+  };
+  field.grad = (p, out) => {
+    field(p);
+    return out.copy(n).normalize();
+  };
+  return { field, heads };
+}
+
+/**
+ * Nuque : la crinière continue du bout du rouleau jusqu'entre les oreilles, sous la têtière, et rejoint le toupet (avant,
+ * dix centimètres de peau nue et une coupure droite). Des cartes couchées sur la peau, racines semées de part et d'autre
+ * de la ligne du dessus, qui tombent à droite derrière l'oreille (quelques-unes à gauche) ; entre les oreilles, elles
+ * partent vers l'avant et rejoignent les racines du toupet. Sorte 5 : rentrées dans les tresses et sous un bonnet.
+ */
+function pollCards(S, { base, at, len0, pos, coat }) {
+  const rng = mulberry(4177);
+  const poll = S.heads[BONE_INDEX.Head];
+  const { field: skin, heads } = pollSkin(pos, coat, poll);
+  const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), base.headTilt);
+  const ear = S.heads[BONE_INDEX.EarL].clone().add(S.heads[BONE_INDEX.EarR]).multiplyScalar(0.5).sub(poll).applyQuaternion(q.clone().invert());
+  // (dessus de la tête entre les oreilles, au même endroit que les racines du toupet)
+  const front = V(0, 0.3, ear.z + 0.022);
+  while (front.y > -0.1 && S.measure.head(front.x, front.y, front.z) > 0) front.y -= 0.003;
+  front.applyQuaternion(q).add(poll);
+  const back = at(0.86);
+  const mid = at(0.97);
+  const along = front.clone().sub(back).normalize();
+  const n = V();
+  const cards = [];
+  for (let i = 0; i < POLL_CARDS; i++) {
+    // (plus serrées vers les oreilles, où il n'y a pas de rouleau dessous)
+    const s = 0.15 + 0.77 * ((i + rng() * 0.8) / POLL_CARDS) ** 0.8;
+    const root = s < 0.5 ? back.clone().lerp(mid, s * 2) : mid.clone().lerp(front, s * 2 - 1);
+    const fwd = s > 0.68;
+    const sx = i % 5 === 3 ? 1 : -1;
+    // (racines des deux côtés de la ligne du dessus : la mèche la traverse, aucune raie de peau)
+    root.x += fwd ? (((i * 0.618) % 1) - 0.5) * 0.045 : -sx * (0.004 + 0.02 * rng());
+    for (let it = 0; it < 2; it++) {
+      const d = skin(root);
+      root.addScaledVector(skin.grad(root, n), -d - 0.004);
+    }
+    const L = fwd ? 0.1 + 0.04 * rng() : len0 * mix(POLL_LEN[0], POLL_LEN[1], smooth(0.2, 0.8, s)) * (0.75 + 0.45 * rng()) * (sx > 0 ? 0.6 : 1);
+    // (peignées vers l'arrière près des oreilles : elles passent derrière, pas devant l'œil)
+    const dir = fwd ? along.clone().add(V((rng() - 0.5) * 0.25, 0.05, 0)) : V(sx, 0.05, 0).addScaledVector(along, -0.9 * s + (rng() - 0.5) * 0.25);
+    const grav = fwd ? along.clone().add(V(0, -0.15, 0)).normalize() : V(0, -1, 0).addScaledVector(along, -0.8 * s).normalize();
+    const h = 0.003 + 0.004 * rng();
+    const pts = drape(skin, root, dir, L, { h, bend: 0.05, np: 6, steps: 14, stick: 0.03, grav });
+    const normals = pts.map((p) => skin.grad(p, V()));
+    for (const nn of normals) if (nn.y < -0.35) nn.setY(-0.35).normalize();
+    const card = {
+      pts, normals, side: cardSide(normals[2], alongAt(pts, 2), (rng() - 0.5) * 0.35), w0: fwd ? 0.028 : 0.044, w1: fwd ? 0.02 : 0.026,
+      root, rootShade: 0.85, rootTaper: 0.3, color: grey(0.88 + 0.16 * rng()), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 5, sway: 0.7,
+      // (à la peau d'à côté, point par point : entre la tête et l'encolure, qui plient l'une sur l'autre)
+      weights: (p) => skinNear(pos, coat, heads, p), meta: { t: 0.9 + 0.1 * s, root, primary: i % 2 === 0 },
+    };
+    pushCardOut(card, skin, 0.002);
+    cards.push(card);
+  }
+  return cards;
 }
 
 /**
@@ -1856,7 +1994,7 @@ function forelockCards(S, B, body, base) {
   // (racines au milieu de celles d'avant : plus en arrière, sur la pente de la nuque, les mèches glissaient vers
   // l'encolure ; 8 à 9 cm de large en haut, entre les oreilles sans les toucher)
   const z0 = ez0 + 0.028;
-  const halfM = Math.abs(eL.x - eR.x) * 0.44;
+  const halfM = Math.abs(eL.x - eR.x) * 0.5;
   // Largeur (demi, repère de la tête) le long du toupet : pleine en haut, un peu évasée sous les oreilles, resserrée en
   // pointe à 80 % de sa longueur, une pointe fine au bout.
   const halfW = (f) => halfM * (1 + 0.1 * smooth(0, 0.12, f) * (1 - smooth(0.12, 0.3, f))) * (1 - 0.88 * smooth(0.05, 0.85, f) ** 0.85);
@@ -2251,7 +2389,7 @@ function tailCards(S, B, body, pos, coat, base) {
     // (jamais plus de 6 % plus bas que la masse : au-delà, des pointes isolées pendaient sous la queue et, de loin au
     // téléphone, se lisaient en une pluie de points — à 10 %, il en restait deux ou trois)
     const Ls = Math.min((dockLen + Lh) * 1.02 - s0, (Lt + dockLen * (1 - u)) * (0.8 + 0.2 * cw) * (0.86 + 0.26 * rng()) * clump.len);
-    const NPc = 12;
+    const NPc = 9;
     const h = 0.003 + rng() * 0.004;
     const pts = [];
     const normals = [];
@@ -2299,7 +2437,7 @@ function tailCards(S, B, body, pos, coat, base) {
  */
 function hairShape(S, B, pos, coat, base) {
   const body = hairBody(S, pos, coat, base);
-  const mane = maneCards(S, B, body, pos, coat);
+  const mane = maneCards(S, B, body, pos, coat, base);
   const fore = forelockCards(S, B, body, base);
   const tail = tailCards(S, B, body, pos, coat, base);
   const main = [...mane.main, ...fore.main, ...tail.main];
@@ -2309,6 +2447,7 @@ function hairShape(S, B, pos, coat, base) {
   geo.userData.shared = true;
   // (index réduit : les masses réduites et les mèches principales)
   const lod = lodGeometry(geo, geo.userData.lodIndex);
+  if (gfx.quality === 'low') geo.setIndex(new THREE.BufferAttribute(geo.userData.lowIndex, 1));
   return { geo, lod, mane: [...mane.main, ...mane.fill], tail: [...tail.main, ...tail.fill], body };
 }
 
@@ -3328,7 +3467,7 @@ function sections(pos, tris, toFrame, z0, z1, dz) {
  * par sommet. cards : [{ pts, w0, w1, side, normal | normals, color, uv: [u0, u1, v, dv], weights(p, f),
  * sway?, kind?, root? }] — normal(s) : normale « de volume » (vers l'extérieur de la crinière), la même des deux
  * côtés du ruban (l'ondulation déplace la carte d'un bloc, sans la gonfler) ; kind : 0 crinière, 1 toupet, 2 queue,
- * 3 fanons (la queue et les fanons ondulent aussi de côté ; la crinière rentre dans les tresses) ; root : racine de
+ * 3 fanons, 5 nuque (la queue et les fanons ondulent aussi de côté ; la crinière et la nuque rentrent dans les tresses) ; root : racine de
  * la mèche (par défaut son premier point ; sur la peau de la crête pour une carte de crinière partie du flanc du
  * rouleau). masses : grilles de la masse (crins « en volume », sortes + 8), voir plus bas. Attributs pour la matière
  * des crins : hairG (0 racine → 1 pointe), hairT (direction de la mèche, pour le reflet), hairRoot (racine de la
@@ -3348,6 +3487,8 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
   // (version réduite des cartes principales : un point sur deux le long de la mèche, bouts gardés — de loin, la
   // courbe d'une mèche n'a pas besoin de ses dix points)
   const lodIdx = [];
+  // (téléphone, de près : toutes les cartes, un point sur deux — autant de crins, moitié moins de triangles)
+  const lowIdx = [];
   const tan = V();
   const n0 = V();
   cards.forEach((c, ci) => {
@@ -3374,7 +3515,9 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
       for (let q = 0; q < 4; q++) wsum += ww[q]?.[1] ?? 0;
       wsum = wsum || 1;
       // (racine plus sombre, pointe un peu plus claire)
-      const shade = 0.72 + 0.28 * smooth(0, 0.3, f) + 0.1 * f;
+      // (rootShade : ton de la racine — presque celui des crins pour une carte qui sort du milieu de la nappe : sombre, elle y
+      // posait une tache)
+      const shade = mix(c.rootShade ?? 0.72, 1, smooth(0, 0.3, f)) + 0.1 * f;
       for (const k of [-1, 1]) {
         pos.push(p.x + c.side.x * w * k, p.y + c.side.y * w * k, p.z + c.side.z * w * k);
         nrm.push(n0.x, n0.y, n0.z);
@@ -3394,14 +3537,13 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
         idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
       }
     }
-    if (ci < mainCount) {
-      for (let i = 0; i < n - 1; ) {
-        const j = Math.min(n - 1, i + (n > 4 ? 2 : 1));
-        const a = base0 + i * 2;
-        const b = base0 + j * 2;
-        lodIdx.push(a, b, a + 1, a + 1, b, b + 1);
-        i = j;
-      }
+    for (let i = 0; i < n - 1; ) {
+      const j = Math.min(n - 1, i + (n > 4 ? 2 : 1));
+      const a = base0 + i * 2;
+      const b = base0 + j * 2;
+      lowIdx.push(a, b, a + 1, a + 1, b, b + 1);
+      if (ci < mainCount) lodIdx.push(a, b, a + 1, a + 1, b, b + 1);
+      i = j;
     }
   });
   // Masses (crinière, toupet, queue « en volume ») : grilles de points (rangées en travers, colonnes le long des
@@ -3513,6 +3655,7 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
   // (index de la version réduite : masses réduites, puis les cartes principales, rangées d'abord)
   const Ix = pos.length / 3 > 65535 ? Uint32Array : Uint16Array;
   g.userData.lodIndex = new Ix([...mlod, ...lodIdx]);
+  g.userData.lowIndex = new Ix([...midx, ...lowIdx]);
   g.userData.massTris = midx.length / 3;
   return g;
 }
@@ -3729,10 +3872,10 @@ function eyeTexture() {
   ctx.fillRect(0, 0, S, S);
   const R = S * 0.47;
   const g = ctx.createRadialGradient(h, h, 0, h, h, R);
-  g.addColorStop(0, '#6e4727');
-  g.addColorStop(0.35, '#5c391d');
-  g.addColorStop(0.72, '#432814');
-  g.addColorStop(0.9, '#2a180c');
+  g.addColorStop(0, '#4a2e1a');
+  g.addColorStop(0.35, '#3f2715');
+  g.addColorStop(0.72, '#2e1b0f');
+  g.addColorStop(0.9, '#1e1109');
   g.addColorStop(1, '#170e07');
   ctx.fillStyle = g;
   ctx.beginPath();
@@ -3835,9 +3978,19 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     vec3 eyeL = directionalLights[ 0 ].direction;
     // (soleil derrière la tête : reflet plus faible, jamais éteint)
     // (reflet petit et net, pas un gros point blanc de dessin animé)
-    glint += directionalLights[ 0 ].color * eyeGlint( eyeL, eyeV, eyeG, normal, 0.035, 0.07 ) * ( 0.3 + 0.7 * smoothstep( -0.5, 0.3, dot( eyeL, eyeG ) ) ) * 1.35;
+    glint += directionalLights[ 0 ].color * eyeGlint( eyeL, eyeV, eyeG, normal, 0.045, 0.085 ) * ( 0.3 + 0.7 * smoothstep( -0.5, 0.3, dot( eyeL, eyeG ) ) ) * 1.35;
   #endif
   reflectedLight.directSpecular += glint;
+  // Œil humide : le ciel se reflète sur le haut du globe, l'horizon (haies, bâtiments) en bord irrégulier et le sol dessous.
+  // Sans carte d'environnement nette, l'œil n'était qu'une bille brune ; ici le reflet suit la caméra et la tête.
+  #if NUM_HEMI_LIGHTS > 0
+    vec3 eyeR = reflect( - eyeV, normal );
+    vec3 eyeUp = hemisphereLights[ 0 ].direction;
+    float eyeH = dot( eyeR, eyeUp ) + 0.05 * sin( eyeR.x * 17.0 ) * sin( eyeR.x * 7.0 + 1.0 );
+    float eyeFr = 0.05 + 0.6 * pow( 1.0 - saturate( dot( normal, eyeV ) ), 3.0 );
+    vec3 eyeSky = mix( vec3( dot( hemisphereLights[ 0 ].groundColor, vec3( 0.12 ) ) ), hemisphereLights[ 0 ].skyColor * ( 0.75 + 0.5 * saturate( eyeH ) ), smoothstep( 0.08, 0.2, eyeH ) );
+    reflectedLight.indirectSpecular += eyeSky * eyeFr;
+  #endif
 }`);
   };
   m.customProgramCacheKey = () => 'horsereal-eye';

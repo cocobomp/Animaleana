@@ -498,10 +498,11 @@ export function realDogBase(gltf, kind) {
   const low = furLow(coat.material.map?.image, coat.uv, coat.pos, coat.index, n);
   base.means = low.none ? null : { lo: low.lo, hi: low.hi };
   base.detail = MODEL[kind].detail ? furDetail(coat.material.map?.image) : null;
+  base.low = low.low;
   base.attrs = {
     cmpRest: new THREE.BufferAttribute(coat.pos.slice(), 3),
     cmpPart: new THREE.BufferAttribute(part, 4),
-    cmpLow: new THREE.BufferAttribute(low.low, 1),
+    cmpLow: new THREE.BufferAttribute(withLips(low.low, base), 2),
   };
   if (prims.eye) {
     const ne = prims.eye.count;
@@ -1811,11 +1812,46 @@ function partLayout(base, D, B, ears, pom) {
     skinWeight: new THREE.BufferAttribute(sw8, 4, true),
     cmpRest: new THREE.BufferAttribute(cat('rest', 3, Float32Array, base.attrs.cmpRest.array), 3),
     cmpPart: new THREE.BufferAttribute(part8, 4, true),
-    cmpLow: new THREE.BufferAttribute(cat('low', 1, Float32Array, base.attrs.cmpLow.array), 1),
+    cmpLow: new THREE.BufferAttribute(withLips(cat('low', 1, Float32Array, base.low), base), 2),
     index: new THREE.BufferAttribute(joinIndex(coat.index), 1),
     lodIndex: coat.lodIndex ? joinIndex(coat.lodIndex) : null,
   };
   return base.parts;
+}
+
+/** Bord des lèvres : écart entre la lèvre du haut et celle du bas (m, au repos) où la peau est noire, puis fondue. */
+const LIP = [0.0025, 0.007];
+/**
+ * (poil bas de chaque sommet) → (poil bas, lèvre) : lèvre 1 là où la mâchoire et la lèvre du haut se touchent (modèle du
+ * shiba, gueule fermée au repos ; le jack a ses lèvres dans sa texture). Sans ce trait noir, la gueule d'un chien clair
+ * n'était qu'un pli dans une pâte.
+ */
+function withLips(low, base) {
+  const out = new Float32Array(low.length * 2);
+  for (let i = 0; i < low.length; i++) out[i * 2] = low[i];
+  if (base.kind !== 'shiba') return out;
+  const { si, sw } = base.prims.coat;
+  const pos = base.prims.coat.pos.slice();
+  const jaw = base.index.get('jaw');
+  // (gueule fermée : la mâchoire du modèle est entrouverte au repos)
+  const shut = new THREE.Quaternion().setFromAxisAngle(AX, JAW_CLOSED);
+  const up = [];
+  const down = [];
+  const zMouth = base.land.eyeZ - 0.005;
+  for (let i = 0; i < base.prims.coat.count; i++) {
+    if (pos[i * 3 + 2] < zMouth || pos[i * 3 + 1] > base.land.eyeY - 0.02) continue;
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (si[i * 4 + k] === jaw) w += sw[i * 4 + k];
+    if (w > 0.5) _v.fromArray(pos, i * 3).sub(base.heads[jaw]).applyQuaternion(shut).add(base.heads[jaw]).toArray(pos, i * 3);
+    (w > 0.5 ? down : up).push(i);
+  }
+  // (la lèvre du haut seulement : celle du bas se peignait aussi sur sa face intérieure, comme une dent manquante)
+  for (const i of up) {
+    let best = Infinity;
+    for (const j of down) best = Math.min(best, (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 1] - pos[j * 3 + 1]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2);
+    out[i * 2 + 1] = 1 - smooth(LIP[0], LIP[1], Math.sqrt(best));
+  }
+  return out;
 }
 
 /**

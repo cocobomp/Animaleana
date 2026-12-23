@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 /** Truffe noire et brune (sRGB). */
-const NOSE_BLACK = 0x1b1615;
+const NOSE_BLACK = 0x262120;
 const NOSE_LIVER = 0x3a2219;
 /** Truffe brune du lagotto (robes orange : plus claire). */
 const NOSE_LAGOTTO = 0x2b1b15;

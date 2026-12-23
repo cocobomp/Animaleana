@@ -16,6 +16,7 @@
 // Le même shader pousse la peau le long de la normale pour l'embonpoint (ventre et flancs) et la respiration.
 
 import * as THREE from 'three';
+import { eyeShineF } from './eyeShine.js';
 
 const MAX_KEEP = 4;
 const MAX_UV = 3;
@@ -29,11 +30,11 @@ export const COAT_WET_ALBEDO = 0.7;
  * Saturation gardée par la robe peinte (1 : couleurs du jeu telles quelles), selon sa clarté : le feu et le fauve
  * ressortaient orange vif ; les robes claires (doré, crème) gardent presque toute leur chaleur.
  */
-export const COAT_CHROMA = { dark: 0.78, light: 0.9 };
+export const COAT_CHROMA = { dark: 0.78, light: 0.8 };
 /** Nuance du tronc : dessous éclairci et dos assombri d'autant (fraction de la couleur). */
 export const COUNTER_SHADE = 0.1;
 /** Rugosité de la truffe (cuir humide). */
-const NOSE_ROUGH = 0.6;
+const NOSE_ROUGH = 0.42;
 const glslFloat = (x) => x.toFixed(3);
 
 const lum = (c) => {
@@ -409,7 +410,7 @@ export function makeLandUniforms(L) {
 const COMMON_V = /* glsl */ `
 attribute vec3 cmpRest;
 attribute vec4 cmpPart;
-attribute float cmpLow;
+attribute vec2 cmpLow;
 attribute float cmpPom;
 uniform float cPom;
 uniform vec4 cLand;
@@ -428,12 +429,14 @@ uniform vec2 cTongue;
 varying vec3 vCmpPos;
 varying vec4 vCmpPart;
 varying float vCmpLow;
-varying float vCmpTongue;`;
+varying float vCmpTongue;
+varying float vCmpLip;`;
 
 const REST_V = /* glsl */ `
 vCmpPos = cmpRest;
 vCmpPart = cmpPart;
-vCmpLow = cmpLow;
+vCmpLow = cmpLow.x;
+vCmpLip = cmpLow.y;
 vCmpTongue = 0.0;
 #ifdef USE_SKINNING
 if (cTongue.y > 0.0) vCmpTongue = dot(skinWeight, step(vec4(cTongue.x - 0.5), skinIndex) * step(skinIndex, vec4(cTongue.y + 0.5)));
@@ -581,6 +584,7 @@ varying vec3 vCmpPos;
 varying vec4 vCmpPart;
 varying float vCmpLow;
 varying float vCmpTongue;
+varying float vCmpLip;
 float cmpHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -719,7 +723,7 @@ vec4 cmpNose(vec3 p) {
   vec2 q = vec2(abs(nq.x) - w * 0.34, nq.y + w * 0.1);
   q = mat2(0.86, 0.5, -0.5, 0.86) * q;
   float nl = length(q * vec2(1.0, 1.9));
-  float nost = (1.0 - smoothstep(w * 0.1, w * 0.17, nl)) * smoothstep(0.0, w * 0.45, nq.z);
+  float nost = (1.0 - smoothstep(w * 0.14, w * 0.22, nl)) * smoothstep(0.0, w * 0.45, nq.z);
   // sillon du milieu (sous les narines, jusqu'à la lèvre)
   float groove = (1.0 - smoothstep(w * 0.02, w * 0.06, abs(nq.x))) * (1.0 - smoothstep(-w * 0.2, w * 0.05, nq.y)) * smoothstep(0.0, w * 0.4, nq.z);
   nost = max(nost, groove * 0.6);
@@ -886,6 +890,8 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     // (museau blanc : devant les yeux, pas autour — l'œil du shiba est dans la zone du museau)
     float hzE = (cEye.z - cHead.z) / headLen;
     float mz = (muzzle * belowEye * smoothstep(hzE + 0.02, hzE + 0.12, hz + edge * 0.3) + muzzle * smoothstep(0.75, 0.9, hz) * 0.6) * cUnder.w;
+    // (jamais jusqu'au bord de l'œil : sur une tête noire, le blanc coupait l'œil en deux)
+    mz *= smoothstep(0.017, 0.03, length(vec2(ax - cEye.x, p.y - cEye.y)) + edge * 0.03);
     float cheek = head * (1.0 - ear) * cUnder2.w * belowEye * smoothstep(0.15, 0.4, hz) * smoothstep(0.02, 0.05, ax);
     // (gorge : pas pour le poitrail seul — toller —, où elle faisait une bande blanche d'une épaule à l'autre ; sa
     // goutte part déjà de la gorge)
@@ -1075,7 +1081,12 @@ if (cOn > 0.5) {
   vec3 hairQ = vCmpPos - hairDir * dot(vCmpPos, hairDir) * 0.9;
   float hairFw = length(fwidth(vCmpPos));
   float tuftN = cmpNoise(CMP_ROT * hairQ * 95.0) - 0.5;
+#ifdef DOG_SHELL
+  // (brin d'une couche de poil : le bord des marques et le détail sont déjà sur la peau dessous)
+  float hairN = 0.0;
+#else
   float hairN = (cmpNoise(CMP_ROT * hairQ * 330.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.4, 1.2, hairFw * 330.0));
+#endif
   float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.007, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
   vec3 coat = cmpCoat(vCmpPos - hairDir * (tuftN * 1.3 + hairN) * hairReach, vCmpPart);
   float l = dot(coat, LUM);
@@ -1090,14 +1101,16 @@ if (cOn > 0.5) {
   float fwC = length(fwidth(vCmpPos));
   // Mèches de la robe : des touffes couchées le long du corps (et du membre), les unes un peu plus claires, les autres
   // plus sombres ; d'autant plus marquées que le poil est long (cReliefK.x). Une teinte unie faisait une peluche.
+#ifndef DOG_SHELL
   if (cReliefK.x > 0.0 && cCurl.x + cCurl.y + cCurl.z < 0.01) {
-    float longK = mix(0.35, 1.0, smoothstep(0.0005, 0.0022, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.35, vCmpPart.z);
+    float longK = mix(0.35, 1.0, smoothstep(0.0005, 0.0022, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.7, vCmpPart.z);
     // (couchées dans le sens du poil, dix fois plus longues que larges : du poil peigné, pas des bosses)
     float lock = cmpNoise(CMP_ROT * hairQ * 70.0 + 9.0) * 0.5 + tuftN * 0.3 + 0.25;
     float strandK = 1.0 - smoothstep(0.3, 1.0, fwC * 520.0);
     float strand = (cmpNoise(CMP_ROT * hairQ * 520.0 + 1.7) - 0.5) * strandK + hairN;
     nc *= 1.0 + longK * (0.4 * (lock - 0.5) + 0.42 * strand);
   }
+#endif
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));
   // (soyeux : les mèches sur le corps, pas sur la face au poil court, où elles faisaient des stries)
@@ -1162,6 +1175,7 @@ if (cOn > 0.5) {
   // Truffe peinte (lagotto) : dans la barbe poussée autour d'elle, la truffe de la texture, prise au seuil de luminance
   // sur des texels flous, faisait une tache grise étalée sans contour, et la lèvre sombre une bavure dessous. Une
   // truffe brune au bord net (adouci d'un pixel), deux narines plus sombres en avant.
+#ifndef DOG_SHELL
   if (cNose.w > 0.0) {
     vec4 nz = cmpNose(vCmpPos);
     // (grain effacé de loin : moins d'un pixel par pavé, il scintille)
@@ -1172,19 +1186,30 @@ if (cOn > 0.5) {
     diffuseColor.rgb = mix(diffuseColor.rgb, nc2, nz.x);
     cmpNoseK = nz.x * (1.0 - nz.y);
   }
+#endif
+  // Lèvres : trait de peau noire le long de la gueule fermée.
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.017, 0.016), 0.88 * smoothstep(0.3, 0.65, vCmpLip) * (1.0 - tng));
+  // Bord des paupières : peau noire, un trait autour de l'œil — le regard se lit, sur une robe claire comme sur une noire.
+  {
+    float sideL = sign(vCmpPos.x - cMisc.x);
+    float dl = distance(vCmpPos, vec3(cMisc.x + sideL * cEye.x, cEye.y, cEye.z + 0.006));
+    float lid = vCmpPart.z * (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.0175, 0.0225, dl)) * cRole;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.016, 0.014), lid * 0.85);
+  }
   // Blanc de l'œil du shiba : foncé (il se voyait autour de l'iris dès que la tête grandit : chiots aux yeux ronds)
   if (eyeK > 0.5) {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.038, 0.03), smoothstep(0.22, 0.45, lum0) * (1.0 - smoothstep(0.12, 0.3, hsv.y)));
     // iris de la robe (yeux bleus) : teinte remplacée, grain gardé
     float iris = smoothstep(0.22, 0.4, hsv.y) * smoothstep(0.012, 0.03, lum0) * (1.0 - smoothstep(0.35, 0.5, lum0));
     if (cIris.w > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, cIris.rgb * clamp(lum0 / 0.11, 0.35, 1.5), iris);
+    else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.4, 0.19, 0.06) * clamp(lum0 / 0.06, 0.45, 1.9), iris * 0.85); // (brun ambré)
     // reflet : un point de lumière en haut et en avant du globe (le regard vit, même dans l'ombre)
     float side = sign(vCmpPos.x - cMisc.x);
     vec3 eo = vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z);
     vec3 cp = eo + vec3(side * 0.004, 0.0085, 0.0175);
     // (ombre de la paupière sur le haut du globe : l'iris a de la profondeur, il ne luit plus comme une bille)
-    diffuseColor.rgb *= 0.86 * (1.0 - 0.6 * smoothstep(-0.002, 0.009, vCmpPos.y - cEye.y));
-    cmpCatch = 0.75 * (1.0 - smoothstep(0.0009, 0.0024, distance(vCmpPos, cp)));
+    diffuseColor.rgb *= 1.05 * (1.0 - 0.55 * smoothstep(0.0, 0.011, vCmpPos.y - cEye.y));
+    cmpCatch = 0.3 * (1.0 - smoothstep(0.0009, 0.0024, distance(vCmpPos, cp)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), cmpCatch);
     cmpEyeK = 1.0;
   }
@@ -1212,6 +1237,7 @@ if (cOn > 0.5 && cRole > 0.5 && (cCurl.x > 0.0 || cCurl.y > 0.0 || cCurl.z > 0.0
 // Relief des mèches peintes (carte cRelief) : la normale penche selon la pente de la hauteur lue en trois points
 // (comme la bumpMap de three, sans tangentes) ; les mipmaps l'adoucissent de loin. Pas sur les yeux ni la truffe.
 const RELIEF_F = /* glsl */ `
+#ifndef DOG_SHELL
 #ifdef USE_MAP
 if (cOn > 0.5 && cRole > 0.5 && cReliefK.x > 0.0) {
   vec2 ruv = vMapUv;
@@ -1238,7 +1264,8 @@ if (cOn > 0.5 && cRole > 0.5 && cmpNoseK > 0.0) {
   vec3 nr2 = cross(normal, nsx);
   float ndet = dot(nsx, nr1);
   normal = normalize(abs(ndet) * normal - sign(ndet) * (ndH.x * nr1 + ndH.y * nr2));
-}`;
+}
+#endif`;
 
 // Lisière claire des robes sombres (lumière rasante sur le poil lustré : le modelé de la tête et du corps se lit) et
 // reflet de l'œil toujours visible.
@@ -1508,9 +1535,10 @@ export function coatMaterial(src, shared, opts) {
       sh.uniforms.cIris = shared.cIris;
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec4 cIris;')
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_KEEP_F}`);
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_KEEP_F}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF('0.85')}`);
     };
-    mat.customProgramCacheKey = () => 'dog-eye-v3';
+    mat.customProgramCacheKey = () => 'dog-eye-v4';
     return mat;
   }
   mat.onBeforeCompile = (sh) => {
@@ -1524,8 +1552,10 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpToeK);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`)
+      // (œil mouillé et truffe humide)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v11';
+  mat.customProgramCacheKey = () => 'dog-coat-v12';
   return mat;
 }

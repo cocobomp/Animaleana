@@ -1,6 +1,6 @@
 // Lumière de l'aperçu de l'avatar (écran « Avatar ») : un studio dehors, comme une photo prise dans la cour.
-// - La photo du ciel de la ferme (src/game/hdri.js) éclaire le personnage : ciel bleuté dessus, rebond chaud du sol
-//   dessous, reflets doux dans les cheveux et les yeux ; avant, deux lampes et un dégradé uni le rendaient plat.
+// - La photo du ciel de la ferme (src/game/hdri.js) éclaire un peu le personnage, sous une lumière neutre (le rebond chaud de
+//   son sol, plus fort, orangeait les visages) : reflets doux dans les cheveux et les yeux ; avant, deux lampes et un dégradé uni le rendaient plat.
 // - Un soleil de trois quarts avec une ombre portée douce sur un sol invisible, et une ombre de contact sous les
 //   pieds : le personnage est posé par terre au lieu de flotter sur le fond.
 // - Une lumière de face très douce : le visage n'est jamais dans l'ombre.
@@ -12,12 +12,12 @@ import { addAvatarShadow } from '../game/models/avatarModel.js';
 // Sans la photo (pas encore chargée, ou absente) : la lumière d'avant, à peine moins forte que le soleil.
 const SKY_ALONE = 1.6;
 // Avec la photo : la lumière du ciel vient surtout d'elle, l'hémisphère ne fait plus que déboucher le dessous.
-const SKY_WITH_PHOTO = 0.3;
+const SKY_WITH_PHOTO = 0.85;
 // (assez douces pour qu'un vêtement ait la couleur de sa pastille : plus fortes, un vert sapin virait au menthe)
-const PHOTO_INTENSITY = 0.45;
+const PHOTO_INTENSITY = 0.2;
 const SUN_INTENSITY = 1.25;
 const FILL_INTENSITY = 0.35;
-const GROUND_LIGHT = 0xeadfd2;
+const GROUND_LIGHT = 0xe2e4e6;
 // L'ombre du soleil sur le sol : assez légère pour un fond clair, floue comme par temps voilé.
 const FLOOR_SHADOW_OPACITY = 0.18;
 const SHADOW_MAP = 512;
@@ -38,7 +38,7 @@ export function setupAvatarStudio(renderer, scene) {
   renderer.shadowMap.type = THREE.VSMShadowMap;
   const hemi = new THREE.HemisphereLight(0xffffff, GROUND_LIGHT, SKY_ALONE);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff3e4, SUN_INTENSITY);
+  const sun = new THREE.DirectionalLight(0xfffdfa, SUN_INTENSITY);
   sun.position.set(1.2, 6, 3.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
@@ -48,7 +48,7 @@ export function setupAvatarStudio(renderer, scene) {
   sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF * 2, bottom: -SHADOW_HALF, near: 0.5, far: 12 });
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xfff4ea, FILL_INTENSITY);
+  const fill = new THREE.DirectionalLight(0xf6f9ff, FILL_INTENSITY);
   fill.position.set(-0.8, 0.4, 4);
   scene.add(fill);
   const floor = new THREE.Mesh(

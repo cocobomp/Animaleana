@@ -580,7 +580,7 @@ describe('éclairage des crins', () => {
     const m = hairMaterial(0xc9c5bf, { value: 0 });
     const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
     m.onBeforeCompile(sh);
-    expect(sh.fragmentShader).toContain('mix( 0.45, 1.0, getShadow( directionalShadowMap[ i ]');
+    expect(sh.fragmentShader).toContain('mix( 0.7, 1.0, getShadow( directionalShadowMap[ i ]');
     expect(sh.fragmentShader).not.toContain('#include <lights_fragment_begin>');
   });
 });

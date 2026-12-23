@@ -266,11 +266,11 @@ export function makeFurUniforms(plan) {
  * shader), pos (varying de la position de repos), key, keepNormalMap. Renvoie FurShells, avec le nombre de couches
  * de la qualité (hors gros plan).
  */
-export function buildFurShells({ geo, coatMat, uniforms, plan, make, parent, hb, len, keep = '', head = '', pos, key, keepNormalMap = false, keepAoMap = false }) {
+export function buildFurShells({ geo, coatMat, uniforms, plan, make, parent, hb, len, keep = '', head = '', pos, key, define, keepNormalMap = false, keepAoMap = false }) {
   const shells = new FurShells({
     geo, make, parent, hb,
     material: (k) => furShellMaterial(coatMat, {
-      k, cell: plan.cell, bend: plan.bend, style: plan.style, len, keep, pos, key, keepNormalMap, keepAoMap,
+      k, cell: plan.cell, bend: plan.bend, style: plan.style, len, keep, pos, key, define, keepNormalMap, keepAoMap,
       uniforms: { cShellLen: uniforms.cShellLen, cShellCut: uniforms.cShellCut },
       vertexHead: `uniform vec4 cShellLen;\nuniform float cShellCut;\n${head}`,
     }),

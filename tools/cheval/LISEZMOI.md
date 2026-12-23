@@ -887,7 +887,15 @@ Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même po
   d'angle à la sortie de la croupe), pointe faite de cartes.
 - **Toupet** plus long, cartes plus fines qui débordent de leur mèche. **Fanons** : les poils gonflent au boulet et
   retombent sur le sabot (droits et évasés, ils faisaient un balai).
-- Triangles des crins : 4 000 → 6 200 environ (selle français), 7 200 au plus ; version réduite 1 700 en moyenne.
+- Triangles des crins : 4 000 → 6 000 environ (selle français), 7 200 au plus ; téléphone 4 500 (`lowIndex` : toutes les
+  cartes, un point sur deux) ; version réduite 1 700 en moyenne.
+- **Nuque** (`pollCards`, sorte 5) : la crinière continue jusqu'entre les oreilles, sous la têtière, et rejoint le toupet ;
+  posée sur la vraie peau (`pollSkin`), le corps approché des crins y étant faux de 3 cm.
+- **Bord des crins** (`HAIR_ALPHA`, `horseHair.js`) : avec l'anticrénelage, l'alpha est étalé et tramé au lieu d'être
+  recoupé net ; masse peinte en 256 px (17 mèches, crins de 0,8 mm), tons moins écartés d'une carte à l'autre.
+- **Œil** : plus grand (`EYE_SCALE` 1,2), iris plus foncé, ciel et horizon reflétés sur la cornée dans les deux qualités.
+- **Oreilles** : intérieur éclairé par transparence, duvet clair, pointe seule foncée. **Bas des membres** mats (`hShank`).
+- **Membres** (`LEG_TAPER`) : jambe resserrée au-dessus du jarret, avant-bras et canons affinés.
 - **Robe** (`horseCoat.js`) : `hHairTuft`, bord des plaques pies, balzanes, listes et taches en touffes couchées dans le
   sens du poil ; `hStreak`, traînées fines qui cassent le reflet satiné. **Poil d'hiver** (`gfx.winterCoat`, posé par
   `World.build`) : plus mat, poils plus lisibles.

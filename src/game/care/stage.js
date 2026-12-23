@@ -279,6 +279,7 @@ const _corner = new THREE.Vector3();
 const TALL_ASPECT = 0.85;
 const BODY_TURN = 1.15;
 const BODY_PAD = 1.07;
+const HEAD_REGIONS = new Set(['head', 'ear', 'neck', 'mane']);
 const UNDER_BELLY = 0.08; // (part de sa hauteur)
 // Contre-jour : le débouchage du décor (pas de lampe en plus), passé derrière l'animal vu de la caméra, assez bas pour
 // n'éclairer que ses bords et presque pas le sol ; un peu de côté, le liseré n'est pas le même des deux côtés.
@@ -556,14 +557,15 @@ export class CareStage {
   }
 
   /**
-   * Les bords de l'animal dans la pose du moment (repère monde), sans la queue ; sans les jambes si legs est faux.
+   * Les bords de l'animal dans la pose du moment (repère monde), sans la queue ; sans les jambes si legs est faux, sans
+   * la tête ni l'encolure si head est faux (un jeu qui suit déjà la tête : headFrame.js).
    * Vide sans animal.
    */
-  outline({ legs = true, tail = false } = {}) {
+  outline({ legs = true, tail = false, head = true } = {}) {
     if (this.noAnimal) return [];
     this.outlineSamples ??= sampleSkin(this.proxy).map((q) => ({ ...q, region: this.fit?.region ? this.fit.region(q.bone) : this.boneRegion(q.bone) }));
     this.holder.updateMatrixWorld(true);
-    const points = readSkin(this.outlineSamples.filter((q) => (legs || q.region !== 'leg') && (tail || q.region !== 'tail')));
+    const points = readSkin(this.outlineSamples.filter((q) => (legs || q.region !== 'leg') && (tail || q.region !== 'tail') && (head || !HEAD_REGIONS.has(q.region))));
     if (legs || !this.marks.belly) return points;
     // (l'os du haut d'un membre descend jusqu'au genou : on s'arrête un peu sous le ventre)
     const low = this.marks.belly.y - UNDER_BELLY * (this.box.max.y - this.box.min.y);

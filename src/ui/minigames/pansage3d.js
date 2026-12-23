@@ -275,7 +275,7 @@ export function pansage3dGame(ctx) {
   follow.on = false;
   // (sa silhouette au départ de l'étape ; les jambes seulement si elles servent, ou si l'image a la hauteur)
   let still = null;
-  const bodySkin = (legs) => (still ??= sc.outline({ legs: legs || sc.isTall }));
+  const bodySkin = (legs) => (still ??= sc.outline({ legs: legs || sc.isTall, head: false }));
   function frameStage() {
     still = null;
     const st = stage();

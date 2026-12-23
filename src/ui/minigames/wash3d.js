@@ -141,7 +141,7 @@ export function wash3dGame(ctx) {
   ctx.hint(t('mg_wash_hint'));
   // (tout le flanc, et toute la tête dans la pose du moment : il la tourne vers nous, la secoue sous la douche ; le
   // cadrage la suit en douceur)
-  const bodyPts = sc.outline({ legs: sc.isTall });
+  const bodyPts = sc.outline({ legs: sc.isTall, head: false });
   const follow = headFollow(sc, headShape(sc), () => bodyPts, { dir: [0.42, 0.2, 1], pad: WASH3D.pad, turn: WASH3D.turn, half: 0.5, reach: 0.12, air: WASH3D.air * S });
   follow.frame(false);
   let started = false;

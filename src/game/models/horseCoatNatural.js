@@ -4,8 +4,11 @@
 
 import * as THREE from 'three';
 
-/** Robes rousses et dorées (teinte de 8 à 48°, saturées) : saturation et clarté × ces nombres à pleine force. */
-export const NATURAL = { sat: 0.82, light: 0.92, hue: 0.008, vary: 0.07 };
+/**
+ * Robes rousses et dorées (teinte de 8 à 48°, saturées) : saturation et clarté × ces nombres à pleine force. (Réglées sous
+ * la lumière étalonnée du soleil d'hiver : à 0,82 et 0,92, un bai y paraissait orange clair.)
+ */
+export const NATURAL = { sat: 0.68, light: 0.8, hue: 0.008, vary: 0.07 };
 
 const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 /** Nombre de 0 à 1 propre à ce cheval et à ce réglage. */

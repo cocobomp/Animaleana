@@ -13,7 +13,7 @@ vi.mock('../src/game/textures.js', async (importOriginal) => ({
 
 const { bareTreeGeometry, bareForest } = await import('../src/game/models/bareTree.js');
 const { wiltPlants } = await import('../src/game/winterPlants.js');
-const { facadeMaterial } = await import('../src/game/models/facade.js');
+const { arenaSandMaterial } = await import('../src/game/models/arenaSand.js');
 const { terrainMaterial } = await import('../src/game/terrainMaterial.js');
 const { gfx } = await import('../src/game/gfx.js');
 
@@ -91,9 +91,15 @@ describe("les fleurs l'hiver", () => {
 
 describe('le sable sous la neige', () => {
   it('le sable du paddock et de la carrière prend la neige', () => {
-    const sh = compile(facadeMaterial('sand', 0xd2bb8c));
-    expect(sh.uniforms.gSnowTop).toBe(gfx.snowTop);
-    expect(sh.fragmentShader).toContain('fSnowK');
+    const sh = compile(arenaSandMaterial(0xd2bb8c, { w: 20, d: 12 }));
+    expect(sh.uniforms.gSnow).toBe(gfx.snowTop);
+    expect(sh.fragmentShader).toContain('snowField(gSnow');
+  });
+
+  it('il connaît la taille de la carrière : la piste longe la barrière', () => {
+    const sh = compile(arenaSandMaterial(0xd2bb8c, { w: 20, d: 12, raked: 1 }));
+    expect(sh.uniforms.uArena.value.toArray()).toEqual([20, 12]);
+    expect(sh.uniforms.uRaked.value).toBe(1);
   });
 });
 

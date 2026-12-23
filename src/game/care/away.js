@@ -361,6 +361,8 @@ export function dressAway(stage, decor, look, amb = null) {
     if (main.normalMap) main.color.multiply(PHOTO_BOOST); // (l'herbe photographiée : même éclat qu'à la maison)
   }
   if (tuft && G.tuft) tuft.color.set(G.tuft);
+  // (les brins de la ferme n'ont pas la couleur d'ici)
+  for (const m of mats) if (m.userData?.blades) m.visible = false;
   if (G.grass === false || G.flowers === false) {
     decor.group.traverse((o) => {
       if (!o.userData?.grass || !o.visible) return;

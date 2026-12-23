@@ -21,7 +21,12 @@ const LEAFY = {
   far: { level: 2, cards: 80, size: 2.6 },
 };
 // Les rameaux pendent sous leur branche, jusqu'à DROOP m : la couronne descend autour du fût.
-const DROOP = 3.1;
+const DROOP = 2.6;
+// Masses de feuillage : chaque rameau pousse au plus dense de MASS_TRIES places (un bruit de MASS_FREQ par m) ; les plus
+// denses débordent de MASS_REACH m : des bouquets et des trouées, pas une boule.
+const MASS_TRIES = 3;
+const MASS_FREQ = 0.62;
+const MASS_REACH = 1.5;
 // Sapin : hauteur et rayon (m), étages et palmes par étage.
 const FIR = { height: 9.2, radius: 2.3, near: { rows: 22, fronds: 8 }, far: { rows: 17, fronds: 6 } };
 const FIR_SHAPES = 2;
@@ -35,7 +40,7 @@ const TRANSLUCENCY = 0.16;
 const LEAF_LIGHT = new THREE.Color(1.45, 1.4, 1.3);
 const SNOW_LEAF = 0.35;
 // (le sapin enneigé laisse voir son vert sous la neige)
-const SNOW_ON_FIR = { threshold: 0.62, amount: 0.8 };
+const SNOW_ON_FIR = { threshold: 0.55, amount: 0.78, grain: 3.6, wear: 0.95, most: 0.62 };
 
 const cache = new Map();
 
@@ -109,8 +114,15 @@ function crownGeometry(variant, detail) {
   };
   const cards = new Cards();
   for (let i = 0; i < count; i++) {
-    const tip = tips[Math.floor(((i + rng()) / count) * tips.length) % tips.length];
-    const at = tip.clone().add(new THREE.Vector3((rng() - 0.5) * 1.1, 0.35 - Math.pow(rng(), 1.6) * DROOP, (rng() - 0.5) * 1.1));
+    let at = null;
+    let mass = -1;
+    for (let k = 0; k < MASS_TRIES; k++) {
+      const tip = tips[Math.floor(((i + rng()) / count) * tips.length + k * 7) % tips.length];
+      const p = tip.clone().add(new THREE.Vector3((rng() - 0.5) * 1.1, 0.35 - Math.pow(rng(), 1.6) * DROOP, (rng() - 0.5) * 1.1));
+      const dense = noise3(p.x * MASS_FREQ + variant * 5, p.y * MASS_FREQ, p.z * MASS_FREQ);
+      if (dense > mass) [at, mass] = [p, dense];
+    }
+    at.addScaledVector(normalOf(at), (mass - 0.45) * MASS_REACH);
     clump(cards, rng, { at, dir: normalOf(at), size, normalOf, shadeOf });
   }
   const geo = cards.build();
@@ -213,7 +225,7 @@ function foliageMaterial(kind, { wind, height, capped }) {
   addWind(m, gfx.quality === 'high' ? wind : 0, height, `leafy-${kind}-${height}`, true);
   keepCrownAtDistance(m);
   if (kind !== 'fir') letSunThrough(m);
-  if (capped) snowCap(m, kind === 'fir' ? SNOW_ON_FIR : { threshold: SNOW_LEAF });
+  if (capped) snowCap(m, kind === 'fir' ? SNOW_ON_FIR : { threshold: SNOW_LEAF, grain: 3 });
   return m;
 }
 

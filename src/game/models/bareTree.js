@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
+import { BARK_TEX, sharedTexture } from '../textureAssets.js';
 import { snowCap } from './snowCap.js';
 
 // Hauteur (m) d'un arbre à l'échelle 1 du spot, comme les chênes du kit (natureKit.js HEIGHT).
@@ -14,7 +15,7 @@ const TREE_HEIGHT = 8;
 // Niveaux de ramification : tronc (0), charpentières (1), branches (2), rameaux (3), brindilles (4).
 const LEVELS = { near: 4, far: 3, low: 3 };
 // Côtés des tubes par niveau (les brindilles : un prisme à trois faces) et tronçons le long de chaque branche.
-const SIDES = [7, 5, 4, 3, 3];
+const SIDES = [9, 5, 4, 3, 3];
 const SEGMENTS = [4, 4, 3, 2, 2];
 // Branches filles par niveau, et rayon le plus fin (m) : en dessous, un rameau scintille de loin.
 const CHILDREN = [4, 3, 4, 5];
@@ -24,8 +25,13 @@ const TWIG_LENGTH = [0, 0.55, 0.5, 0.4];
 // Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net.
 const TIP_RADIUS = 0.15;
 // Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
-const BARK_BASE = new THREE.Color(0x94857a);
+const BARK_BASE = new THREE.Color(0x988d82);
 const BARK_TIP = new THREE.Color(0xb3a698);
+// Photo de l'écorce : répétitions par mètre, autour et le long du bois (GLSL).
+const BARK_ACROSS = '1.5';
+const BARK_ALONG = '0.75';
+// Empattement : le pied du tronc s'évase (part du rayon en plus) sur cette hauteur (m).
+const FLARE = { wider: 0.75, height: 0.55 };
 // Graines des trois formes.
 const SEEDS = [11, 29, 47];
 // Arbres au-delà de FAR_FROM (m) du centre de la ferme : version sans brindilles, sans ombre portée.
@@ -100,7 +106,14 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
     radii.push(i === segs ? radius * TIP_RADIUS : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
     shade.push(age + (i / segs) * 0.22);
   }
-  tube(out, points, radii, SIDES[level], shade);
+  if (level === 0) {
+    // (deux anneaux de plus, serrés au pied : les racines évasent le tronc)
+    const foot = points[0].clone().lerp(points[1], FLARE.height / points[0].distanceTo(points[1]));
+    const mid = points[0].clone().lerp(foot, 0.4);
+    tube(out, [points[0], mid, foot, ...points.slice(1)], [radius * (1 + FLARE.wider), radius * (1 + FLARE.wider * 0.32), radius, ...radii.slice(1)], SIDES[level], [age, age, ...shade]);
+  } else {
+    tube(out, points, radii, SIDES[level], shade);
+  }
   // (où poussent les feuilles : le bout et le milieu des branches fines ; voir leafyTree.js)
   if (level >= LEAF_LEVEL) out.tips.push(points[segs].clone(), points[Math.ceil(segs / 2)].clone());
   if (level >= maxLevel) return;
@@ -158,14 +171,22 @@ export function bareTreeGeometry(variant, maxLevel) {
   return geo;
 }
 
-/** Écorce crevassée : des sillons le long du bois et des plaques de mousse et de lichen, dans le repère de l'arbre. */
+/**
+ * Écorce crevassée, dans le repère de l'arbre (la géométrie n'a pas d'UV : la photo est projetée de deux côtés et suit
+ * la hauteur), et plaques de mousse au pied. Sans la photo : des sillons calculés.
+ */
 function grooves(sh) {
+  const photo = sharedTexture(BARK_TEX);
+  if (photo) sh.uniforms.tBark = { value: photo };
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vBark;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = position;');
+    .replace('#include <common>', '#include <common>\nvarying vec3 vBark;\nvarying vec3 vBarkN;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = position;\nvBarkN = normal;');
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 varying vec3 vBark;
+varying vec3 vBarkN;
+${photo ? 'uniform sampler2D tBark;' : ''}
+vec2 barkSlope;
 float barkHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float barkNoise(vec3 p) {
   vec3 i = floor(p);
@@ -180,10 +201,23 @@ float barkNoise(vec3 p) {
 {
   // (au loin, les sillons se fondent en leur moyenne : pas de scintillement)
   float close = 1.0 - smoothstep(10.0, 34.0, length(vViewPosition));
+  ${photo ? `vec3 side = abs(vBarkN);
+  float face = smoothstep(0.35, 0.65, side.x / max(side.x + side.z, 1e-3));
+  vec3 bark = mix(texture2D(tBark, vec2(vBark.x, vBark.y) * vec2(${BARK_ACROSS}, ${BARK_ALONG})).rgb, texture2D(tBark, vec2(vBark.z, vBark.y) * vec2(${BARK_ACROSS}, ${BARK_ALONG}) + 0.37).rgb, face);
+  barkSlope = (bark.gb * 2.0 - 1.0) * close;
+  diffuseColor.rgb *= mix(1.0, 0.35 + 1.3 * bark.r, max(close, 0.35)) * 1.12;`
+    : `barkSlope = vec2(0.0);
   float ridge = abs(barkNoise(vBark * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
-  diffuseColor.rgb *= mix(0.95, 0.62 + 0.6 * smoothstep(0.02, 0.5, ridge), close);
-  float moss = smoothstep(0.52, 0.75, barkNoise(vBark * 2.1 + 4.0)) * (1.0 - smoothstep(0.4, 3.2, vBark.y));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.045), moss * 0.55);
+  diffuseColor.rgb *= mix(0.95, 0.62 + 0.6 * smoothstep(0.02, 0.5, ridge), close);`}
+  float moss = smoothstep(0.5, 0.72, barkNoise(vBark * 2.1 + 4.0) * 0.75 + barkNoise(vBark * 14.0) * 0.25) * (1.0 - smoothstep(0.3, 2.6, vBark.y));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.045), moss * 0.6);
+}`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  // (le relief suit le tour du tronc et sa hauteur)
+  vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  vec3 around = normalize(cross(upV, normal) + vec3(1e-4));
+  normal = normalize(normal + (around * barkSlope.x + upV * barkSlope.y) * 0.9);
 }`);
 }
 
@@ -194,7 +228,7 @@ export const TREE_SHAPES = SEEDS.length;
 export function barkMaterial(capped) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   m.onBeforeCompile = grooves;
-  m.customProgramCacheKey = () => 'bark';
+  m.customProgramCacheKey = () => `bark-${!!sharedTexture(BARK_TEX)}`;
   if (capped) snowCap(m, { threshold: 0.3 });
   return m;
 }

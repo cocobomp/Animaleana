@@ -13,7 +13,9 @@ import { paintSky } from './skyShader.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
 import * as B from './models/buildings.js';
-import { forest, rocks, groundCover, bushes, mountainRing, tintHSL } from './models/nature.js';
+import { forest, rocks, groundCover, bushes, tintHSL } from './models/nature.js';
+import { mountainRing } from './models/farHills.js';
+import { strawLitter } from './models/strawLitter.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
 import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
@@ -28,7 +30,7 @@ import { coreAt, corePresent } from './coreLayout.js'; // installations déplaç
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildValley, GREAT_OAK } from './valleyModels.js'; // 🏮 la vallée
 import { buildShowground } from './showground.js'; // activités : terrain de concours
-import { showgroundFlat, inShowground } from '../sim/activities.js';
+import { SHOWGROUND, showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
@@ -53,12 +55,12 @@ const smooth = (a, b, x) => {
 };
 
 const GROUND = {
-  countryside: { spring: 0x74953c, summer: 0x62823c, autumn: 0x7a9242, winter: 0x7d7b4b },
+  countryside: { spring: 0x74953c, summer: 0x62823c, autumn: 0x7a9242, winter: 0x8b8c58 },
   beach: { spring: 0x6e9a44, summer: 0x7a9c45, autumn: 0x7f9246, winter: 0x7e8150 },
   mountain: { spring: 0x6f9e4a, summer: 0x6a9a44, autumn: 0x8a8f4a, winter: 0xeef2f6 },
   tundra: { spring: 0x6c8a52, summer: 0x6f9152, autumn: 0x8a7e4c, winter: 0xeef1f4 },
   forest: { spring: 0x5f8f3e, summer: 0x568a38, autumn: 0x7d8a3e, winter: 0xf0f3f6 },
-  garden: { spring: 0x7aa64c, summer: 0x6d9c42, autumn: 0x9a9446, winter: 0x868b52 },
+  garden: { spring: 0x7aa64c, summer: 0x6d9c42, autumn: 0x9a9446, winter: 0x8d9159 },
   prairie: { spring: 0x8fa653, summer: 0xb5a45c, autumn: 0xa8995a, winter: 0xeef2f6 },
   mediterranean: { spring: 0x93a656, summer: 0xbca462, autumn: 0xa39a5c, winter: 0x8d9c60 },
   outback: { spring: 0xa77a42, summer: 0xb26e3c, autumn: 0xa9763f, winter: 0x9c7c4a },
@@ -96,6 +98,11 @@ const TREE_CONTACT = 1.7;
 const BUSH_CONTACT = 1.15;
 const ROCK_CONTACT = 1.5;
 const CONTACT_REACH = 120;
+
+// Au-delà de cette distance (m) du centre, plus de cour, de chemins ni de tour de bâtiment.
+const FARM_REACH = 75;
+// Paille éparpillée devant la porte de l'écurie : rayon (m).
+const STRAW_SPREAD = 3.6;
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -571,6 +578,7 @@ void main() {
     this.place = PLACES[placeId];
     this.hasValley = isHome;
     this.season = season;
+    gfx.winterCoat.value = season === 'winter' ? 1 : 0;
     const p = this.place;
     const g = new THREE.Group();
     this.group = g;
@@ -666,9 +674,16 @@ void main() {
     this.paths.push(...(west?.lanes ?? []), ...(decor?.doors ?? []).flatMap((door) => trackToYard(door, this.footprints)));
     g.add(this.makeTerrain(season, rng));
 
+    const stable = isHome && this.interactables.find((i) => i.kind === 'stable');
+    if (stable) {
+      const built = this.builtBoxes();
+      const isFree = (x, z) => !built.some((b) => Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd);
+      g.add(strawLitter(stable, STRAW_SPREAD, { heightAt: (x, z) => this.heightAt(x, z), isFree }));
+    }
+
     // Montagnes au loin
-    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), autumn: season === 'autumn', winter: season === 'winter' && !white };
-    const mountains = p.mountains ? mountainRing(16, 230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(10, 300, false, 0x6f8a6a, rng, hillLook);
+    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
+    const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
 
@@ -806,15 +821,20 @@ void main() {
   grassShare(x, z) {
     if (this.isWater(x, z) || (this.place.sea && x > 38)) return 0;
     if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
+    if (Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
   }
 
-  /** Vrai si quelque chose est posé en (x, z) : bâtiment, construction, sable du paddock ou de la carrière. */
-  isBuiltOn(x, z) {
-    const pad = enclosure('paddock');
-    if ((!pad.absent && inside(pad, x, z, 0.1)) || inShowground(x, z, 0.6)) return true;
-    const within = (c, m) => Math.abs(x - c.x) < c.hw + m && Math.abs(z - c.z) < c.hd + m;
-    return (this.footprints ?? []).some((f) => within(f, 0.1)) || this.colliders.some((c) => !c.fence && within(c, 0));
+  /** Ce qui est posé au sol, en rectangles { x, z, hw, hd } : bâtiments, constructions, sable du paddock et de la carrière. */
+  builtBoxes() {
+    const grow = (c, m) => ({ x: c.x, z: c.z, hw: c.hw + m, hd: c.hd + m });
+    const paddock = enclosure('paddock');
+    return [
+      ...(paddock.absent ? [] : [grow(paddock, -0.1)]),
+      grow(SHOWGROUND, 0.6),
+      ...(this.footprints ?? []).map((f) => grow(f, 0.1)),
+      ...this.colliders.filter((c) => !c.fence && c.hw > 0),
+    ];
   }
 
   /**

@@ -876,3 +876,20 @@ Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même po
   nez foncé, dosés par la graine de chaque cheval. La robe enregistrée dans la partie ne change pas.
 
 `crins.html` accepte `gear` pour voir l'équipement : `{ saddle: 'saddle', pad: 'saddlePad', bridle: 'bridle' }`.
+
+## Crins et robe, reprise du 23 décembre 2026
+
+- **Crinière** (`maneCards`) : les cartes du côté droit vont par mèches de `LOCK_CARDS` (sept), racines étalées le long de
+  la crête et pointes rapprochées ; chaque mèche a sa longueur, son ton, son ondulation. Cartes plus étroites et deux fois
+  plus nombreuses, masse plus courte (`MANE_MASS_LEN` 0,52, longueur `MANE_LEN` 0,52 m) : le bas finit en mèches inégales, plus en frange coupée droit ;
+  la crinière monte jusqu'à la têtière en s'amincissant.
+- **Queue** (`tailCards`) : mêmes mèches (`TAIL_LOCK`), fuseau plus mince et plus court, anneaux serrés au couard (plus
+  d'angle à la sortie de la croupe), pointe faite de cartes.
+- **Toupet** plus long, cartes plus fines qui débordent de leur mèche. **Fanons** : les poils gonflent au boulet et
+  retombent sur le sabot (droits et évasés, ils faisaient un balai).
+- Triangles des crins : 4 000 → 6 200 environ (selle français), 7 200 au plus ; version réduite 1 700 en moyenne.
+- **Robe** (`horseCoat.js`) : `hHairTuft`, bord des plaques pies, balzanes, listes et taches en touffes couchées dans le
+  sens du poil ; `hStreak`, traînées fines qui cassent le reflet satiné. **Poil d'hiver** (`gfx.winterCoat`, posé par
+  `World.build`) : plus mat, poils plus lisibles.
+- Essayé puis retiré : des couches de poil (`furShells.js`) sur le cheval en gros plan — deux fois plus cher, presque
+  invisible.

@@ -26,6 +26,8 @@ while read -r ID DIR; do
   case "$ID:$DIR" in ado_*) SIZE="--normal 1024 --hair 1024 --head 2048 --quality 80" ;; *:Adults/*) SIZE="--tex 512 --normal 512" ;; *) SIZE="" ;; esac
   # shellcheck disable=SC2086
   node "$GT/pack-human.mjs" "$WORK/$ID.glb" "$OUT/human_$ID.glb" $SIZE | tail -1
+  # Mèches des ados aux cheveux longs ou attachés (les deux autres n'en ont pas).
+  case "$ID" in ado_fille*|ado_garcon1) GT="$GT" node "$HERE/meches.mjs" "$OUT/human_$ID.glb" "$OUT/human_$ID.glb" ;; esac
 done <<LIST
 fille1 Children/Female_Child_01
 fille2 Children/Female_Child_02

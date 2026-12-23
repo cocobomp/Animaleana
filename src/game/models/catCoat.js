@@ -18,6 +18,7 @@
 // Le même shader pousse la peau le long de la normale : embonpoint, respiration, queue gonflée de peur, coupe du salon.
 
 import * as THREE from 'three';
+import { isHigh } from '../gfx.js';
 import { catTraits } from '../../sim/catBreeds.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
@@ -606,7 +607,27 @@ if (cOn > 0.5) {
     float grainP = exp((cmpNoise(CMP_ROT * vCmpPos * 650.0) - 0.5) * 0.55 * cMeans.z + (cmpNoise(CMP_ROT * vCmpPos * 160.0 + 3.1) - 0.5) * 0.35 - 0.04);
     detail = mix(detail, grainP, cmpStubK);
   }
-  vec3 coat = catCoat(vCmpPos, vCmpPart);
+  // Rayures et taches en poils : la robe est lue un peu plus loin dans le sens du poil, une distance propre à chaque
+  // touffe et à chaque poil (bords fondus en mèches, pas des traits de pinceau) ; le grain peint d'origine, très contrasté,
+  // laisse la place à des poils fins couchés dans ce sens.
+  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.15), vCmpPart.w));
+  vec3 hairQ = vCmpPos - hairDir * dot(vCmpPos, hairDir) * 0.88;
+  float hairFw = length(fwidth(vCmpPos));
+  float tuftN = cmpNoise(CMP_ROT * hairQ * 210.0) - 0.5;
+  float hairN = (cmpNoise(CMP_ROT * hairQ * 800.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 800.0));
+  float hairK = (1.0 - cHair.x) * (1.0 - 0.7 * cHair.y);
+  // (deux lectures : au bord d'une rayure, poils clairs et foncés mêlés)
+  float hairReach = mix(0.011, 0.004, vCmpPart.z) * hairK;
+  float hairOff = (tuftN * 0.55 + hairN * 1.6) * hairReach;
+  // (qualité haute, de près ; au téléphone, au loin et sur les brins des couches, une seule)
+#if defined( CAT_SHELL ) || ! defined( CAT_HQ )
+  vec3 coat = catCoat(vCmpPos - hairDir * hairOff, vCmpPart);
+#else
+  vec3 coat = catCoat(vCmpPos - hairDir * (hairOff + 0.32 * hairReach), vCmpPart);
+  if (hairFw < 0.0016 && hairReach > 0.0) coat = 0.5 * (coat + catCoat(vCmpPos - hairDir * (hairOff - 0.32 * hairReach), vCmpPart));
+#endif
+  detail = mix(detail, 1.0 + (detail - 1.0) * 0.45, hairK);
+  detail *= 1.0 + hairK * (0.42 * hairN + 0.16 * tuftN);
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
   vec3 nc = min(coat * detail, vec3(1.0));
@@ -728,6 +749,7 @@ export function catCoatMaterial(src, shared, opts) {
     mat.customProgramCacheKey = () => 'cat-eye-v4';
     return mat;
   }
+  const high = isHigh();
   const keep = opts.keep ?? {};
   const spheres = [...(keep.spheres ?? [])];
   while (spheres.length < MAX_KEEP) spheres.push({ s: new THREE.Vector4(0, 0, 0, 0), l: 0 });
@@ -748,7 +770,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}`);
     // (pompon du bobtail, cmpStubK : ni relief ni occlusion de la texture — tous deux convergent en étoile au bout de la
     // longue queue d'origine, d'où viennent ses coordonnées : des plis en tourbillon au bout de la boule)
-    sh.fragmentShader = sh.fragmentShader
+    sh.fragmentShader = (high ? '#define CAT_HQ\n' : '') + sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `float cmpStubK = cStub * smoothstep(0.3, 0.8, vCmpPart.y);\n#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
@@ -756,7 +778,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.5', 'cRole')}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v12';
+  mat.customProgramCacheKey = () => `cat-coat-v13${high ? 'h' : 'l'}`;
   return mat;
 }
 
@@ -811,7 +833,7 @@ const CAT_LEN_V = /* glsl */ `
 export function catShellMaterial(coatMat, shared, k, furMap, cell = 520) {
   // (cell : brins par mètre du repère de repos — 520, un brin par 1,9 mm ; le pompon du bobtail en prend de plus gros)
   return furShellMaterial(coatMat, {
-    k, cell, len: CAT_LEN_V, anchor: PUSH_ANCHOR, key: 'cat-shell-v11',
+    k, cell, len: CAT_LEN_V, anchor: PUSH_ANCHOR, key: 'cat-shell-v12', define: 'CAT_SHELL',
     uniforms: { cFurMap: { value: furMap } },
     vertexHead: 'uniform vec4 cFurMap;',
   });

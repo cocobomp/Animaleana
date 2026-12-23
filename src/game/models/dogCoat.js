@@ -1069,7 +1069,15 @@ if (cOn > 0.5) {
     float nl = ll - mix(cMeans.x, cMeans.y, w);
     detail = exp(clamp((nl - vCmpLow) * cMeans.z + vCmpLow * 0.12, -0.9, 0.45));
   }
-  vec3 coat = cmpCoat(vCmpPos, vCmpPart);
+  // Bord des marques en poils : la robe est lue un peu plus loin dans le sens du poil, une distance propre à chaque
+  // touffe et à chaque poil — le noir passe par-dessus le blanc en mèches, au lieu d'une découpe au ciseau.
+  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.15), vCmpPart.w));
+  vec3 hairQ = vCmpPos - hairDir * dot(vCmpPos, hairDir) * 0.9;
+  float hairFw = length(fwidth(vCmpPos));
+  float tuftN = cmpNoise(CMP_ROT * hairQ * 95.0) - 0.5;
+  float hairN = (cmpNoise(CMP_ROT * hairQ * 330.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.4, 1.2, hairFw * 330.0));
+  float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.007, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
+  vec3 coat = cmpCoat(vCmpPos - hairDir * (tuftN * 1.3 + hairN) * hairReach, vCmpPart);
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
   vec3 nc = min(coat * detail, vec3(1.0));
@@ -1083,12 +1091,12 @@ if (cOn > 0.5) {
   // Mèches de la robe : des touffes couchées le long du corps (et du membre), les unes un peu plus claires, les autres
   // plus sombres ; d'autant plus marquées que le poil est long (cReliefK.x). Une teinte unie faisait une peluche.
   if (cReliefK.x > 0.0 && cCurl.x + cCurl.y + cCurl.z < 0.01) {
-    float longK = mix(0.35, 1.0, smoothstep(0.002, 0.008, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.35, vCmpPart.z);
-    vec3 lay = vCmpPos * mix(vec3(1.0, 1.0, 0.3), vec3(1.0, 0.3, 1.0), vCmpPart.w);
-    lay.y += lay.z * 0.8 * (1.0 - vCmpPart.w); // (couchées vers l'arrière et le bas)
-    float lock = cmpNoise(lay * 62.0) * 0.6 + cmpNoise(lay * 150.0 + 5.3) * 0.4;
-    float strand = cmpNoise(lay * 430.0 + 1.7) * (1.0 - smoothstep(0.3, 1.0, fwC * 430.0));
-    nc *= 1.0 + longK * (0.52 * (lock - 0.5) + 0.22 * (strand - 0.5) * step(0.0001, strand));
+    float longK = mix(0.35, 1.0, smoothstep(0.0005, 0.0022, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.35, vCmpPart.z);
+    // (couchées dans le sens du poil, dix fois plus longues que larges : du poil peigné, pas des bosses)
+    float lock = cmpNoise(CMP_ROT * hairQ * 70.0 + 9.0) * 0.5 + tuftN * 0.3 + 0.25;
+    float strandK = 1.0 - smoothstep(0.3, 1.0, fwC * 520.0);
+    float strand = (cmpNoise(CMP_ROT * hairQ * 520.0 + 1.7) - 0.5) * strandK + hairN;
+    nc *= 1.0 + longK * (0.4 * (lock - 0.5) + 0.42 * strand);
   }
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));

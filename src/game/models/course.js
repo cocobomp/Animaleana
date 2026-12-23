@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signTexture } from '../textures.js';
-import { facadeMaterial } from './facade.js';
+import { sandMaterial } from './buildings.js';
 
 const mat = (color, roughness = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -454,10 +454,9 @@ export function showgroundModel(hw, hd, label) {
   const white = mat(0xf6f4ee, 0.6);
   // Sable : au ras du terrain (bien plat ici), là où marchent cavaliers et chevaux ; décalage de profondeur pour
   // passer devant le terrain. (À 3,5 cm, il cachait l'ombre de contact des chevaux et les sabots s'y enfonçaient.)
-  // (le sable photographié comme celui du paddock, facade.js : grain, traces et taches ; sinon une couleur unie)
-  const sandOffset = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
-  const sandMat = facadeMaterial('sand', 0xd2bb8c, { roughness: 1, relief: 0.35, ...sandOffset }) ?? mat(0xd8c08f, 1, sandOffset);
-  const sand = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 - 0.2, hd * 2 - 0.2), sandMat);
+  // (le sable du paddock, ratissé pour le concours)
+  const [sandW, sandD] = [hw * 2 - 0.2, hd * 2 - 0.2];
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(sandW, sandD), sandMaterial(0xb39d76, { w: sandW, d: sandD, raked: 1 }));
   sand.rotation.x = -Math.PI / 2;
   sand.position.y = 0.004;
   sand.receiveShadow = true;

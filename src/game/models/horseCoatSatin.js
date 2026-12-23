@@ -83,7 +83,7 @@ void RE_Direct_Horse( const in IncidentLight directLight, const in vec3 geometry
   // (teinte du liseré de la robe : brun chaud sur le noir, doré sur les robes dorées — pas un voile gris)
   vec3 hS = ( vec3( 1.0, 0.96, 0.9 ) * ${f(SATIN.sharpK)} * s1 + hC * ${f(SATIN.broadK)} * s2 ) * hRimTint;
   // (poil mat de près — rugosité forte — : reflet plus doux ; peau nue, corne : pas de satiné)
-  reflectedLight.directSpecular += directLight.color * hNoL * hS * ( 1.0 - hBare ) * hSatin * ( 1.0 - 0.6 * hEarIn );
+  reflectedLight.directSpecular += directLight.color * hNoL * hS * ( 1.0 - hBare ) * hSatin * ( 1.0 - 0.45 * hWinter ) * max( 0.0, 0.85 + 1.5 * hStreak ) * ( 1.0 - 0.6 * hEarIn );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Horse`;

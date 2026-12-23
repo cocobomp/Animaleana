@@ -85,3 +85,13 @@ de ces modèles, à refaire s'ils changent.
 Visage des ados : couleur de la tête en 2048 (le visage n'en occupe qu'un quart), masque de tête en 1024 dont le vert
 porte la brillance (carte spéculaire de Rocketbox). Dans le jeu : `avatarSkin.js` (peau, yeux), `avatarFine.js` (contour
 arrondi de près), `avatarHands.js` (doigts détendus).
+
+### Cheveux
+
+- **`meches.mjs`** (`GT=/dossier node tools/personnage-reel/meches.mjs entrée.glb sortie.glb`, une fois par ado qui a des
+  mèches, après `pack.mjs`) : marges noires des mèches remplies par la mèche voisine ; chez `ado_fille2`, les zones
+  gardées telles quelles (cils, bouche, yeux) mordaient sur les cheveux — des carrés bruns et des traits blancs dès
+  qu'on changeait leur couleur — : elles sont rendues aux cheveux.
+- Dans le jeu, `avatarHairCards.js` : le cœur opaque des mèches, puis leur frange mêlée à ce qu'il y a derrière (bords
+  fondus, sans marches d'escalier ni liseré ; un appel de dessin de plus, de près seulement) ; reflet en bande qui suit
+  les cheveux ; peau un peu ombrée à leur naissance (`avatarSkin.js`).

@@ -5,22 +5,26 @@
 
 import * as THREE from 'three';
 import { gfx } from './gfx.js';
+import { snowMap, SNOW_FIELD, SNOW_WHITE } from './groundSnow.js';
 import { terrainDetail } from './textures.js';
-import { GROUND_TEX, sharedTexture } from './textureAssets.js';
+import { ARENA_TEX, GROUND_TEX, sharedTexture } from './textureAssets.js';
 
 // Échelles des photos (répétitions par mètre).
-const SCALE = { grass: 0.42, grassFar: 0.13, path: 0.34, gravel: 0.55, snow: 0.22, leaves: 0.3 };
+const SCALE = { grass: 0.42, grassFar: 0.13, path: 0.42, pathFar: 0.11, gravel: 0.46, snow: 0.22, leaves: 0.3 };
 // Distance (m) où le relief des photos s'efface (au-delà, il ne fait que scintiller).
 const RELIEF_FAR = 38;
-// Le givre (gfx.snow faible) blanchit l'herbe au plus de cette part.
-const FROST_MAX = 0.6;
+// Le givre (gfx.snow faible) blanchit la pointe des brins au plus de cette part.
+const FROST_MAX = 0.55;
+// La terre et le gravier des photos sont relevés d'autant (sol sec, vu en plein air).
+const PATH_GAIN = 2.35;
+const GRAVEL_GAIN = 0.86;
 // Teinte du sol tassé (carte du sol, canal A) : du plus sombre au plus clair.
 const PACKED_TONE = [0.7, 1.2];
 
 // Part de la couleur de la photo d'herbe gardée dans le détail (le reste : sa seule luminosité).
 const GRASS_CHROMA = 0.3;
 // Netteté de la lisière herbe / sol tassé (pente du mélange).
-const EDGE_SHARP = 4.5;
+const EDGE_SHARP = 5.5;
 const LUMA_W = [0.2126, 0.7152, 0.0722];
 // Fleurs des champs semées dans l'herbe (look.flowers) : cellules par mètre (une fleur au plus par cellule), et
 // couleurs (linéaires) : marguerites, boutons d'or, trèfles et vesces.
@@ -40,6 +44,8 @@ export function groundPhotos() {
     if (!tex) return null;
     out[k] = tex;
   }
+  out.prints = sharedTexture(ARENA_TEX.color); // (empreintes de sabots, dans la neige)
+  if (!out.prints) return null;
   return out;
 }
 
@@ -132,6 +138,8 @@ function photoShader(sh, { high, dirt, photos, look }) {
   u.tPath = { value: photos.path };
   u.tGravel = { value: photos.gravel };
   u.tSnow = { value: photos.snow };
+  u.tPrints = { value: photos.prints };
+  u.tSnowMap = { value: snowMap() };
   u.tLeaves = { value: photos.leaves };
   u.tNormA = { value: photos.normalA };
   u.tNormB = { value: photos.normalB };
@@ -151,6 +159,7 @@ uniform sampler2D tGrass;
 uniform sampler2D tPath;
 uniform sampler2D tGravel;
 uniform sampler2D tSnow;
+uniform sampler2D tPrints;
 uniform sampler2D tLeaves;
 uniform sampler2D tNormA;
 uniform sampler2D tNormB;
@@ -169,7 +178,8 @@ float gPacked;
 float gSnowW;
 float gGravelW;
 float gLeafW;
-vec2 gSlope;
+float gPool;
+${SNOW_FIELD}
 ${RELIEF}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 ${DETAIL}
@@ -201,18 +211,24 @@ vec3 col = diffuseColor.rgb * mix(vec3(1.0), grassTint * gDetail, wGrass) * (1.0
 col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, mix(1.0, 0.84, wGrass));
 
 // Sol tassé : terre battue (chemins) et gravier (cour, tour des bâtiments), mêlés par leur relief.
+// (la terre à deux échelles, la grande tournée : ses taches cassent la répétition)
 vec4 pT = texture2D(tPath, vTUv * ${SCALE.path.toFixed(3)});
+vec4 pW = texture2D(tPath, vec2(vTUv.x * 0.8 - vTUv.y * 0.6, vTUv.x * 0.6 + vTUv.y * 0.8) * ${SCALE.pathFar.toFixed(3)} + 0.19);
 vec4 vT = texture2D(tGravel, vTUv * ${SCALE.gravel.toFixed(3)});
 gGravelW = clamp((gravelShare - 0.5) * 2.6 + (vT.a - pT.a) * 1.2 + 0.5, 0.0, 1.0);
-vec3 pathCol = pT.rgb * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.45) * (1.0 + (dC.g - 0.5) * 0.3);
-vec3 gravelCol = vT.rgb * mix(vec3(1.18, 1.14, 1.06), dirtColor / ${vec3(GROUND_TEX.gravel.mean)} * 0.9, 0.15);
+float pWide = dot(pW.rgb, LUMA) / ${luma(GROUND_TEX.path.mean)};
+vec3 pathCol = pT.rgb * mix(1.0, pWide, 0.6) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.path.mean)}, 0.18) * ${PATH_GAIN.toFixed(2)};
+// (terre de cour : un brun gris, pas rouille)
+pathCol = mix(vec3(dot(pathCol, LUMA)), pathCol, 0.88);
+vec3 gravelCol = vT.rgb * mix(1.0, pWide, 0.3) * mix(vec3(1.0), dirtColor / ${vec3(GROUND_TEX.gravel.mean)}, 0.32) * ${GRAVEL_GAIN.toFixed(2)};
 vec3 packedCol = mix(pathCol, gravelCol, gGravelW);
 // (teinte de la carte : terre sombre et humide par endroits, poussière claire ailleurs)
 packedCol *= mix(1.0, ${PACKED_TONE[0].toFixed(2)} + mk.a * ${(PACKED_TONE[1] - PACKED_TONE[0]).toFixed(2)}, inMask);
 float hPacked = mix(pT.a, vT.a, gGravelW);
 // (lisière franche : l'herbe s'arrête net, découpée par le relief des deux photos, pas un voile vert sur la terre ;
 // juste au bord, l'herbe piétinée est plus sombre et plus terreuse)
-gPacked = clamp((packedBase - 0.5) * ${EDGE_SHARP.toFixed(1)} + (hPacked - gT.a) * 1.4 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
+float gEdge = packedBase + ((dA.g - 0.5) * 0.45 + (dA.r - 0.5) * 0.35) * (1.0 - abs(packedBase * 2.0 - 1.0));
+gPacked = clamp((gEdge - 0.5) * ${EDGE_SHARP.toFixed(1)} + (hPacked - gT.a) * 1.7 + 0.5, 0.0, 1.0) * step(0.001, packedBase);
 float gRim = smoothstep(0.25, 0.5, packedBase) * (1.0 - gPacked);
 col = mix(col, col * vec3(0.8, 0.76, 0.66), gRim * 0.6);
 col = mix(col, packedCol, gPacked * (1.0 - wRock));
@@ -244,46 +260,66 @@ col = mix(col, lT.rgb * 1.35, gLeafW);
   col = mix(col, fCol, fW);
 }
 #endif
-// Neige : celle du lieu (sommets, lieu enneigé) et celle qui tombe et fond (gSnow : src/game/seasonGround.js), plus
-// mince sur les chemins tassés ; l'herbe et les cailloux percent à ses bords. Le givre (gSnow faible) ne fait que
-// blanchir l'herbe par plaques. Rien à lire là où il n'y a pas de neige.
-float snowBase = max(wSnow, max(snowCover, gSnow) * (1.0 - gPacked * 0.45) * (0.82 + dC.b * 0.3));
-if (snowBase > 0.02) {
+// Neige : celle du lieu (sommets, lieu enneigé) et celle qui tombe et fond (gSnow : src/game/seasonGround.js), en
+// plaques (groundSnow.js) ; l'herbe et les cailloux percent à leurs bords. Rien à lire là où il n'y en a pas.
+float cover = max(snowCover, gSnow);
+gPool = 0.0;
+if (max(cover, wSnow) > 0.02) {
   vec4 sT = texture2D(tSnow, vTUv * ${SCALE.snow.toFixed(3)});
-  gSnowW = clamp((snowBase - 0.5) * 3.0 + (sT.r - 0.55) * 0.8 - (hPacked * gPacked + gT.a * (1.0 - gPacked) - 0.5) * 0.6 + 0.5, 0.0, 1.0);
-  float frost = clamp(gSnow * 1.35 - (dB.r - 0.5) * 0.6 - (dC.g - 0.5) * 0.3, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * (1.0 - wSnow);
-  gSnowW = max(gSnowW, frost);
-  col = mix(col, sT.rgb * vec3(0.97, 0.99, 1.04), gSnowW);
-  // Sur les chemins et la cour, de la neige tassée : blanc cassé, où la terre des ornières et des traces perce un peu ;
-  // elle se fond dans la neige de l'herbe sur un bord doux (la terre restait une bande gris-beige, nue, à bord net).
-  float pkW = clamp(max(snowCover, gSnow) * 1.7 - 0.25 + (sT.r - 0.55) * 0.6, 0.0, 1.0) * smoothstep(0.1, 0.7, packedBase) * (1.0 - wSnow);
-  float rut = smoothstep(0.55, 0.85, hPacked + (dA.g - 0.5) * 0.5) * 0.5;
-  vec3 pkCol = mix(sT.rgb * vec3(0.9, 0.89, 0.86), packedCol, rut);
-  col = mix(col, pkCol, pkW * max(gPacked, 1.0 - gSnowW));
-  gSnowW = max(gSnowW, pkW * gPacked * (1.0 - rut));
+  float sLum = dot(sT.rgb, LUMA) / ${luma(GROUND_TEX.snow.mean)};
+  // (sur les passages, elle est tassée puis dégagée ; elle s'attarde au pied des murs, à l'ombre)
+  float trod = gPacked * (0.3 + 0.35 * (1.0 - mk.a) * inMask) - (1.0 - ao) * 0.5;
+  float hGround = mix(gT.a, hPacked, gPacked);
+  // (pistes des bêtes dans le pré : la neige y est foulée, l'herbe reparaît au fond des empreintes)
+  vec4 place = texture2D(tSnowMap, snowMapUv(vTUv));
+  float trail = place.g * (1.0 - gPacked);
+  vec4 print = texture2D(tPrints, vTUv * 0.25);
+  float pressed = (0.5 - print.a) * trail;
+  float field = snowField(cover, dB, dC, place) - trod - max(pressed, 0.0) * 1.6 - trail * 0.07 + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
+  gSnowW = max(smoothstep(-0.06, 0.14, field), wSnow);
+  // Givre et neige poudreuse : la pointe des brins et les creux du gravier, entre les plaques.
+  float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.15, gPacked);
+  // Au bord d'une plaque, le sol boit la neige qui fond : plus sombre.
+  float melt = smoothstep(-0.4, -0.02, field) * (1.0 - wSnow);
+  // (terre froide et humide : moins rousse que l'été)
+  col = mix(col, vec3(dot(col, LUMA)) * vec3(1.04, 1.0, 0.95), gPacked * 0.4 * min(1.0, cover * 2.0));
+  // (herbe couchée et jaunie par la neige : paille, pas le vert de l'été)
+  col = mix(col, vec3(dot(col, LUMA)) * vec3(1.5, 1.26, 0.72), (1.0 - gPacked) * 0.62 * min(1.0, cover * 2.0) * (1.0 - snowCover));
+  col *= mix(1.0, 0.74, melt);
+  col = mix(col, vec3(0.64, 0.66, 0.68), frost * (1.0 - melt * 0.5));
+  // (la nappe ondule : bosses claires, creux bleutés)
+  float drift = clamp(0.5 + (dA.r - 0.5) * 0.9 + (dA.g - 0.5) * 0.6 + (dB.b - 0.5) * 1.2, 0.0, 1.0);
+  vec3 snowCol = ${SNOW_WHITE} * mix(vec3(0.84, 0.865, 0.905), vec3(1.0), drift) * mix(1.0, sLum, 1.1) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
+  snowCol *= mix(1.0, clamp(print.r / ${ARENA_TEX.mean.toFixed(3)}, 0.55, 1.12) * 0.94, trail);
+  // (neige tassée des chemins : un peu de terre dedans)
+  snowCol = mix(snowCol, snowCol * vec3(0.86, 0.82, 0.76), gPacked * smoothstep(0.45, 0.7, hPacked) * 0.8);
+  col = mix(col, snowCol, gSnowW);
 }
+// Flaques : l'eau reste dans les creux du sol tassé (ornières, taches sombres de la carte).
+gPool = gPacked * smoothstep(0.35, 0.8, gWet) * smoothstep(0.1, 0.16, (0.5 - dB.g) * 0.9 + (0.5 - mk.a) * 0.45 * inMask + (0.45 - hPacked) * 0.12) * (1.0 - gSnowW);
 
 diffuseColor.rgb = col * ao;
 // (mouillé : plus sombre, satiné — à 0,32 de rugosité, il renvoyait le ciel comme une flaque au soleil)
-diffuseColor.rgb *= 1.0 - gWet * 0.36 * (1.0 - gSnowW);`)
+diffuseColor.rgb *= (1.0 - gWet * 0.36 * (1.0 - gSnowW)) * (1.0 - gPool * 0.45);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, mix(0.92, 0.8, gGravelW), gPacked);
+roughnessFactor = mix(roughnessFactor, mix(0.92, 0.85, gGravelW), gPacked);
 roughnessFactor = mix(roughnessFactor, 0.62, gSnowW);
-roughnessFactor = mix(roughnessFactor, 0.5, gWet * (1.0 - gSnowW) * (0.6 + 0.4 * (gPacked + wSand)));`);
-  if (!high) return;
-  // Relief des photos (de près) : herbe, terre, gravier, neige, chacun à son échelle.
+roughnessFactor = mix(roughnessFactor, 0.5, gWet * (1.0 - gSnowW) * (0.6 + 0.4 * (gPacked + wSand)));
+roughnessFactor = mix(roughnessFactor, 0.07, gPool);`);
+  // Relief des photos (de près) : herbe, terre, gravier, neige, chacun à son échelle ; en qualité basse, la terre et le
+  // gravier seulement (la cour remplit l'écran d'un téléphone), l'herbe et la neige restent à plat.
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
-  vec2 nG = texture2D(tNormA, uvG).rg * 2.0 - 1.0;
+  vec2 nG = ${high ? 'texture2D(tNormA, uvG).rg * 2.0 - 1.0' : 'vec2(0.0)'};
   vec2 nP = texture2D(tNormA, vTUv * ${SCALE.path.toFixed(3)}).ba * 2.0 - 1.0;
   vec2 nV = texture2D(tNormB, vTUv * ${SCALE.gravel.toFixed(3)}).rg * 2.0 - 1.0;
-  vec2 slope = mix(nG * 0.7, mix(nP, nV, gGravelW), gPacked);
-  if (gSnowW > 0.0) {
+  vec2 slope = mix(nG * 0.7, mix(nP, nV, gGravelW), gPacked) * (1.0 - gPool);
+  ${high ? `if (gSnowW > 0.0) {
     vec2 nS = texture2D(tNormB, vTUv * ${SCALE.snow.toFixed(3)}).ba * 2.0 - 1.0;
-    slope = mix(slope, nS * 0.6, gSnowW);
-  }
+    slope = mix(slope, nS * 0.7, gSnowW);
+  }` : 'slope *= 1.0 - gSnowW;'}
   float near = 1.0 - smoothstep(8.0, ${RELIEF_FAR.toFixed(1)}, length(vViewPosition));
-  normal = groundRelief(normal, slope, 0.9 * near);
+  normal = groundRelief(normal, slope, 1.1 * near);
 }`);
 }
 

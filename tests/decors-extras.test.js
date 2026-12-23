@@ -1,6 +1,6 @@
 // Les objets du jour autour de l'animal : tirés au sort de façon stable pour la journée (setting.js : pickExtras),
 // posés dans l'image sans jamais cacher l'animal ni ce qu'on lui tend (extras.js : placeExtras).
-import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import * as THREE from 'three';
 import { pickExtras, EXTRAS, EXTRAS_OF, careAmbience } from '../src/game/care/setting.js';
 import { loadFarm, farmStage, run } from './fixtures/farmStage.js';
@@ -136,12 +136,15 @@ describe('les objets du jour dans la scène', () => {
   it('le même jour, les mêmes places', () => {
     const at = [];
     for (let k = 0; k < 2; k++) {
+      // (l'animal bouge au hasard, et cache parfois une place : le même hasard les deux fois)
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
       const { sc, ctx } = farmStage({ species: 'sheep', set: decorFor('sheep', 'pre', { amb, kinds: ['botte', 'fleurs', 'seau'], seed: 4 }) });
       const game = farmBrush(ctx);
       run(ctx, game, sc, 1.5);
       at.push(sc.decor.extras.items.map((i) => i.at?.toArray().map((x) => x.toFixed(1)).join(',') ?? '-').join('|'));
       game.destroy();
       sc.dispose();
+      vi.restoreAllMocks();
     }
     expect(at[0]).toBe(at[1]);
   });

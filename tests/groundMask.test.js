@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { groundSample, buildGroundMask } from '../src/game/groundMask.js';
+import { snowPlace } from '../src/game/groundSnow.js';
 import { terrainMaterial } from '../src/game/terrainMaterial.js';
 import { facadeMaterial } from '../src/game/models/facade.js';
 import { hasNatureKit } from '../src/game/models/natureKit.js';
@@ -65,5 +66,21 @@ describe('sans les photos (fichiers absents)', () => {
   it('les façades et le kit de végétation laissent la place aux versions peintes', () => {
     expect(facadeMaterial('plaster', 0xffffff)).toBeNull();
     expect(hasNatureKit()).toBe(false);
+  });
+});
+
+describe('la neige au sol, vue d\'en haut', () => {
+  it('ne se répète pas : ni trame de 14 m, ni coins tous pareils', () => {
+    const at = (x) => Array.from({ length: 40 }, (_, k) => snowPlace(x + k, 12).more);
+    const [a, b] = [at(0), at(14)];
+    const gap = a.reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0) / a.length;
+    expect(gap).toBeGreaterThan(0.08);
+  });
+
+  it('des pistes de bêtes traversent le pré, sans le couvrir', () => {
+    let trodden = 0;
+    for (let x = -100; x < 100; x += 2) for (let z = -100; z < 100; z += 2) trodden += snowPlace(x, z).trail > 0.5 ? 1 : 0;
+    expect(trodden / 10000).toBeGreaterThan(0.01);
+    expect(trodden / 10000).toBeLessThan(0.2);
   });
 });

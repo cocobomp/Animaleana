@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { gfx } from './gfx.js';
-import { SNOW_FIELD, SNOW_WHITE } from './groundSnow.js';
+import { snowMap, SNOW_FIELD, SNOW_WHITE } from './groundSnow.js';
 import { terrainDetail } from './textures.js';
 import { ARENA_TEX, GROUND_TEX, sharedTexture } from './textureAssets.js';
 
@@ -139,6 +139,7 @@ function photoShader(sh, { high, dirt, photos, look }) {
   u.tGravel = { value: photos.gravel };
   u.tSnow = { value: photos.snow };
   u.tPrints = { value: photos.prints };
+  u.tSnowMap = { value: snowMap() };
   u.tLeaves = { value: photos.leaves };
   u.tNormA = { value: photos.normalA };
   u.tNormB = { value: photos.normalB };
@@ -270,10 +271,11 @@ if (max(cover, wSnow) > 0.02) {
   float trod = gPacked * (0.3 + 0.35 * (1.0 - mk.a) * inMask) - (1.0 - ao) * 0.5;
   float hGround = mix(gT.a, hPacked, gPacked);
   // (pistes des bêtes dans le pré : la neige y est foulée, l'herbe reparaît au fond des empreintes)
-  float trail = snowTrail(vTUv) * (1.0 - gPacked);
+  vec4 place = texture2D(tSnowMap, snowMapUv(vTUv));
+  float trail = place.g * (1.0 - gPacked);
   vec4 print = texture2D(tPrints, vTUv * 0.25);
   float pressed = (0.5 - print.a) * trail;
-  float field = snowField(cover, dB, dC, vTUv) - trod - max(pressed, 0.0) * 1.6 - trail * 0.07 + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
+  float field = snowField(cover, dB, dC, place) - trod - max(pressed, 0.0) * 1.6 - trail * 0.07 + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
   gSnowW = max(smoothstep(-0.06, 0.14, field), wSnow);
   // Givre et neige poudreuse : la pointe des brins et les creux du gravier, entre les plaques.
   float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.15, gPacked);

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { gfx } from '../gfx.js';
-import { SNOW_FIELD, SNOW_WHITE } from '../groundSnow.js';
+import { snowMap, SNOW_FIELD, SNOW_WHITE } from '../groundSnow.js';
 import { ARENA_TEX, sharedTexture } from '../textureAssets.js';
 import { terrainDetail } from '../textures.js';
 
@@ -23,7 +23,7 @@ const f = (v) => v.toFixed(4);
 function arenaShader(sh, { size, raked, mean, textures }) {
   Object.assign(sh.uniforms, {
     tSand: { value: textures.color }, tSandN: { value: textures.normal }, terrainDetail: { value: terrainDetail() },
-    uArena: { value: size }, uRaked: { value: raked }, gWet: gfx.wet, gSnow: gfx.snowTop,
+    uArena: { value: size }, uRaked: { value: raked }, gWet: gfx.wet, gSnow: gfx.snowTop, tSnowMap: { value: snowMap() },
   });
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vAt;\nvarying vec2 vIn;\nuniform vec2 uArena;')
@@ -86,7 +86,7 @@ ${SNOW_FIELD}`)
   col *= 1.0 - gWet * 0.42;
   col = mix(col, col * 0.55, aPool);
   // Neige : des plaques, piétinées au milieu et sur la piste ; le sable remonte dans les empreintes.
-  float field = snowField(gSnow, mid, wide, vAt) - 0.2 - track * 0.22 + damp * 0.25 + (s.a - 0.5) * 0.75;
+  float field = snowField(gSnow, mid, wide, texture2D(tSnowMap, snowMapUv(vAt))) - 0.2 - track * 0.22 + damp * 0.25 + (s.a - 0.5) * 0.75;
   aSnow = smoothstep(-0.05, 0.12, field) * step(0.02, gSnow);
   float melt = smoothstep(-0.3, 0.0, field) * step(0.02, gSnow);
   col = mix(col, col * 0.74, melt);

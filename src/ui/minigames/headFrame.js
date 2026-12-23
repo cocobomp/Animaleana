@@ -139,7 +139,7 @@ export function earTipsOf(sc) {
 /**
  * Recadrage doux qui garde la tête dans l'image. fixed() : points du jeu à garder aussi (repère monde : la main, le
  * seau…). o : { dir, pad, half (demi-vie du fondu, s), every (s entre deux cadrages), memory (nombre de poses de la tête
- * gardées), reach (nez tendu) }. Renvoie { update(dt), frame(now), set(o), reset(), on }.
+ * gardées), reach (nez tendu), air (m autour de la tête), turn (stage.js frame) }. Renvoie { update(dt), frame(now), set(o), reset(), on }.
  */
 export function headFollow(sc, shape, fixed = () => [], o = {}) {
   const opts = { dir: [0.4, 0.2, 1], pad: 1.4, half: 0.6, every: 0.3, memory: 10, reach: 0.12, ...o };
@@ -150,7 +150,10 @@ export function headFollow(sc, shape, fixed = () => [], o = {}) {
     opts,
     /** Cadre tout de suite (now : sans fondu). */
     frame(now = false) {
-      recent.push(shape.points(opts.reach));
+      const head = shape.points(opts.reach);
+      // (air : de la place au-dessus des oreilles et devant le nez, il bouge vite la tête)
+      const room = opts.air ? head.flatMap((p) => [p.clone().add(v3(0, opts.air, 0)), p.clone().add(v3(opts.air, 0, 0))]) : [];
+      recent.push([...head, ...room]);
       while (recent.length > opts.memory) recent.shift();
       sc.frame([...fixed(), ...recent.flat()], { dir: opts.dir, pad: opts.pad, half: opts.half, now, lift: opts.lift ?? 0, raise: opts.raise ?? 0, turn: opts.turn ?? 0 });
     },

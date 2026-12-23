@@ -33,7 +33,8 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const LEG_OF = { fl: 0, fr: 1, hl: 2, hr: 3 };
 const BODY = new Set(['body', 'shoulder', 'hip']);
 /** Cadrage (tests) : marge autour du cheval entier et de toute sa tête. */
-export const PANSAGE3D = { pad: 1.07, turn: 1.2 };
+const HOOF_PAD = 1.75; // (de la place autour du pied levé : le bas du membre, la flèche du bon sens)
+export const PANSAGE3D = { pad: 1.1, air: 0.14, turn: 1.2 };
 
 export function pansage3dGame(ctx) {
   const { a, t, fx } = ctx;
@@ -270,7 +271,7 @@ export function pansage3dGame(ctx) {
   // (toute la tête, pose du moment : bout du nez tendu, bouts des oreilles ; elle se tourne vers nous, le cadrage la
   // suit en douceur — avant, le nez touchait le bord droit)
   const shape = headShape(sc);
-  const follow = headFollow(sc, shape, () => [], { pad: PANSAGE3D.pad, turn: PANSAGE3D.turn, half: 0.5, reach: 0.06, memory: 6 });
+  const follow = headFollow(sc, shape, () => [], { pad: PANSAGE3D.pad, turn: PANSAGE3D.turn, half: 0.5, reach: 0.12, air: PANSAGE3D.air * S });
   follow.on = false;
   // (sa silhouette au départ de l'étape ; les jambes seulement si elles servent, ou si l'image a la hauteur)
   let still = null;
@@ -296,7 +297,7 @@ export function pansage3dGame(ctx) {
     const hf = hooves[foot];
     if (!hf?.sole) return;
     const f = hf.sole.frameInfo();
-    sc.frame(f.points, { dir: f.dir, pad: 2.3, half });
+    sc.frame(f.points, { dir: f.dir, pad: HOOF_PAD, half });
   }
   /** On peut curer ce pied : il est levé et la caméra s'est posée sur lui (ou, au plus tard, après 2 s). */
   const footReady = () => footDoneAt < 0 && ctx.time - footAt >= 0.6 && (sc.settled(0.04) || ctx.time - footAt > 2);
@@ -309,7 +310,7 @@ export function pansage3dGame(ctx) {
     if (combOn === part) return;
     combOn = part;
     const pts = knots.filter((q) => q.part === part).map((q) => q.mesh.getWorldPosition(v3()));
-    if (part === 'mane') sc.frame([...pts, L.withers, L.poll, ...L.ears, L.neck.clone().add(v3(0, -0.25 * S, 0))], { dir: [0.15, 0.2, 1], pad: 1.3 });
+    if (part === 'mane') sc.frame([...pts, L.withers, ...shape.points(0), L.neck.clone().add(v3(0, -0.25 * S, 0))], { dir: [0.15, 0.2, 1], turn: 0.6, pad: 1.24 });
     else sc.frame([...pts, L.tail, L.croup, L.tailTip, L.tailTip.clone().add(v3(0, -0.1, 0))], { dir: [-0.25, 0.15, 1], pad: 1.25 });
   }
 

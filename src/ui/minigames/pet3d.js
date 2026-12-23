@@ -16,7 +16,7 @@ import { headShape, headFollow } from './headFrame.js';
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Réglages (tests) : cadrage, regard quand il en a assez. */
-export const PET3D = { dir: [0.55, 0.1, 1], pad: 1.16, turn: 1.3, fedUpLook: 0.35 };
+export const PET3D = { dir: [0.55, 0.1, 1], pad: 1.22, turn: 1.3, fedUpLook: 0.35 };
 
 /** Où sont ses coins (repère monde, pose du moment) : garrot, encolure, poitrail, front. */
 export function petSpots(sc) {

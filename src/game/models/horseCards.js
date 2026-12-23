@@ -23,8 +23,8 @@ const FOAL_SIZE = 0.6;
 const WINTER = 0.5;
 /** Poils du dedans des oreilles, et du dehors (part de la robe) ; barbe des ganaches (idem) ; fanons d'une race très fournie (m). */
 const TUFT = { ear: 0.013, earBack: 0.13, beard: 1.35, feather: 0.085 };
-/** Mèches semées : robe épaisse, poulain, fanons (peu, beaucoup). */
-const COUNT = { shaggy: 12200, foal: 11500, feather: [2500, 7000] };
+/** Mèches semées : robe épaisse avec ou sans la face (moins de 60 000 triangles), fanons (peu, beaucoup). */
+const COUNT = { face: 12200, body: 10400, feather: [2500, 7000] };
 /** Grain des brins, clarté au fond du pelage, bande de lumière, relief (FurCards) : plus doux que sur un chien. */
 const LOOK = [0.8, 0.88, 0.34, 0.6];
 /** Largeur d'une mèche rapportée à sa longueur, et ses bornes (m). */
@@ -49,10 +49,11 @@ export function horseCardPlan({ breed, build, scale = 1, winter = 0 }) {
   const feather = build.feathers ?? 0;
   if (!isShaggy && feather <= MIN_FEATHER) return null;
   const body = isShaggy ? FUR[isPony ? 'pony' : 'foal'] : 0;
+  const face = isShaggy && SHAGGY[breed] === true;
   let count = Math.round(mix(...COUNT.feather, feather));
-  if (isShaggy) count = build.foal ? COUNT.foal : COUNT.shaggy;
+  if (isShaggy) count = face ? COUNT.face : COUNT.body;
   return {
-    size, count, body, face: isShaggy && SHAGGY[breed] === true, ear: TUFT.ear / size, beard: body * TUFT.beard,
+    size, count, body, face, ear: TUFT.ear / size, beard: body * TUFT.beard,
     feather: feather > MIN_FEATHER ? (TUFT.feather * Math.sqrt(feather)) / size : 0,
   };
 }

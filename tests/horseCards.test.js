@@ -11,7 +11,7 @@ import { headVeins } from '../src/game/models/horseHeadRelief.js';
 import { relaxSkin, surfaceNormals } from '../src/game/models/horseNormals.js';
 import { buildRealHorseModel, realHorseBase } from '../src/game/models/horseReal.js';
 import { CARD_KIND } from '../src/game/models/furSow.js';
-import { createAnimal } from '../src/sim/animal.js';
+import { createAnimal, stageLook } from '../src/sim/animal.js';
 import { foalBuild, horseBreedOf, horseBuild } from '../src/sim/horseLook.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 
@@ -23,16 +23,20 @@ beforeAll(async () => {
   gltf = await loadRealHorseGltf();
   realHorseBase(gltf);
 }, 60000);
-afterEach(() => Object.assign(gfx, { quality, msaa }));
+afterEach(() => {
+  Object.assign(gfx, { quality, msaa });
+  gfx.winterCoat.value = winterCoat;
+});
 
 const planOf = (breed, { foal = false, winter = 1 } = {}) => {
   const build = horseBuild(horseBreedOf({}, breed), {});
   return horseCardPlan({ breed, build: foal ? foalBuild(build) : build, scale: 1, winter });
 };
-const horse = (breed) => {
-  const a = createAnimal({ species: 'horse', breed, colorIndex: 0, ageDays: 900, seed: 77 });
-  return buildRealHorseModel(a.look, a.breed, gltf);
+const horse = (breed, ageDays = 900) => {
+  const a = createAnimal({ species: 'horse', breed, colorIndex: 0, ageDays, seed: 77 });
+  return buildRealHorseModel(stageLook(a), a.breed, gltf);
 };
+const winterCoat = gfx.winterCoat.value;
 
 describe('où un cheval a des mèches', () => {
   it('poil ras : aucune ; poneys du Nord et poulains : partout ; fanons : seulement aux membres', () => {
@@ -105,6 +109,7 @@ describe('le poil en un point de la peau', () => {
 describe('sur le modèle', () => {
   it('mèches dans les gros plans seulement, retirées avec le cheval ; fond du pelage à l’ombre sous elles', () => {
     Object.assign(gfx, { quality: 'low', msaa: true });
+    gfx.winterCoat.value = 1;
     const pony = horse('shetland');
     const { hUnder } = pony.coatMesh.material.userData.horseUniforms;
     expect(pony.cards).toBeFalsy();
@@ -120,8 +125,20 @@ describe('sur le modèle', () => {
     pony.dispose();
   });
 
+  it('robe d’hiver de chaque sorte : moins de 60 000 triangles', () => {
+    Object.assign(gfx, { quality: 'low', msaa: true });
+    gfx.winterCoat.value = 1;
+    for (const [breed, age] of [['mini_shetland', 900], ['islandais', 900], ['falabella', 900], ['selle_francais', 4]]) {
+      const shaggy = horse(breed, age);
+      shaggy.setFurCloseUp(true);
+      expect(shaggy.cards.shape.geo.index.count / 3, breed).toBeLessThan(60000);
+      shaggy.dispose();
+    }
+  });
+
   it('ni sur un cheval à poil ras, ni sur un appareil lent', () => {
     Object.assign(gfx, { quality: 'low', msaa: true });
+    gfx.winterCoat.value = 1;
     const saddle = horse('selle_francais');
     saddle.setFurCloseUp(true);
     expect(saddle.cards).toBeNull();

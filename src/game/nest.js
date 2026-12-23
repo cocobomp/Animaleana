@@ -8,7 +8,7 @@ import { strawFloorTexture } from './care/textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Rayon du nid, hauteur du bord et creux (parts de la longueur de l'animal). La lapine s'y allonge, les pattes derrière. */
-const NEST = { room: 0.68, rabbitRoom: 0.98, rim: 0.12, dip: 0.024, strands: 220 };
+const NEST = { room: 0.68, rabbitRoom: 0.98, rim: 0.12, dip: 0.024, strands: 340 };
 const STRAW_COLORS = [0xe2b648, 0xd9a83c, 0xf0c95e, 0xc99634, 0xeccb6a];
 /** Le devant du panier, plus bas : elle y entre d'un pas, et on voit ses petits. (z, en rayons ; part enlevée) */
 const FRONT = { from: 0.62, to: 1.02, dip: 0.55 };
@@ -83,7 +83,7 @@ function strands({ r, rim, dip }, { count, seed }, mat) {
     e.set((n() - 0.5) * 0.5, a + Math.PI / 2 + (n() - 0.5) * 1.6, (n() - 0.5) * 0.6);
     q.setFromEuler(e);
     const len = r * (0.16 + n() * 0.3);
-    const w = r * (0.007 + n() * 0.006);
+    const w = r * (0.0045 + n() * 0.0035);
     m.compose(V(Math.cos(a) * d * r, edge * rim * 1.02 + bedAt(d) * dip + 0.006, Math.sin(a) * d * r), q, V(len, w, w));
     inst.setMatrixAt(i, m);
     inst.setColorAt(i, c.setHex(STRAW_COLORS[i % STRAW_COLORS.length]));

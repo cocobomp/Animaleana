@@ -19,7 +19,7 @@ const LEG_X = 0.095;
 // Rayon de la botte selon la hauteur (m) : [hauteur, rayon].
 const BOOT_RADII = [[0.07, 0.05], [0.12, 0.047], [0.26, 0.061], [0.34, 0.063], [0.4, 0.063]];
 const PUFF = { torso: 0.02, arm: 0.013 };
-const SHIRT = 0.005; // (une chemise tombe à peine plus large que le bras)
+const SHIRT = 0.005; // (manches de la chemise western)
 const BOOTED = ['riding', 'western'];
 
 const smooth = (a, b, x) => {
@@ -113,6 +113,14 @@ function tuckHair(v, hat) {
   v.set(hat.c.x + nx, hat.c.y + ny * c + nz * s, hat.c.z - ny * s + nz * c);
 }
 
+/** De combien le haut s'écarte du corps (m) : la doudoune gonfle, une chemise tombe à peine plus large que le bras. */
+function clothThickness(outfit, w, y) {
+  if (outfit === 'western' && w.arm > 0.5) return SHIRT * (1 - w.hand);
+  if (outfit !== 'winter' || w.torso + w.arm <= 0.5) return 0;
+  // (ni le cou, ni le bas du bassin, ni le poignet)
+  return (PUFF.torso * w.torso + PUFF.arm * w.arm) * (1 - smooth(1.33, 1.4, y)) * smooth(0.86, 0.9, y + w.arm);
+}
+
 /**
  * Géométrie d'une variante : outfit ('stable', 'riding', 'western', 'winter'), hat (coiffe posée, ou null), zones (teinture).
  * mesh : maillage du GLB au repos, avant que ses os soient accrochés au squelette du jeu.
@@ -141,13 +149,8 @@ export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = fa
     weightsOf(mesh, i, w);
     if (zone) zone.set([w.arm + w.chest, w.leg, isHead ? Math.abs(v.x) : w.hand, v.y / ZONE_HEIGHT], i * 4);
     if (BOOTED.includes(outfit) && w.leg > 0.5 && (w.calf > 0.3 || v.y > 0.13)) tuckBoot(v);
-    if (outfit === 'western' && normals && w.arm > 0.5) v.addScaledVector(n.fromBufferAttribute(normals, i).normalize(), SHIRT * (1 - w.hand));
-    if (outfit === 'winter' && normals && w.torso + w.arm > 0.5) {
-      n.fromBufferAttribute(normals, i).normalize();
-      // (ni le cou, ni le bas du bassin, ni le poignet)
-      const puff = (PUFF.torso * w.torso + PUFF.arm * w.arm) * (1 - smooth(1.33, 1.4, v.y)) * smooth(0.86, 0.9, v.y + w.arm);
-      v.addScaledVector(n, puff);
-    }
+    const thick = normals ? clothThickness(outfit, w, v.y) : 0;
+    if (thick) v.addScaledVector(n.fromBufferAttribute(normals, i).normalize(), thick);
     if (hat) tuckHair(v, hat);
     v.applyMatrix4(toSource).toArray(pos, i * 3);
   }

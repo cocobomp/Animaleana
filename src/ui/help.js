@@ -120,6 +120,11 @@ const TOPICS = [
     title: { fr: 'Acheter une laisse et promener son chien', en: 'Buy a leash and walk your dog' },
     keys: 'laisse collier promener promenade chien acheter leash collar walk dog',
     steps: { fr: ['Entre dans la sellerie (à côté de l\'écurie) : collier et laisse sont sur le comptoir.', 'Achète un collier et une laisse.', 'Touche ton chien → « Plus… » → Équipement → Mettre.', 'Touche ton chien → « Promener en laisse ».'], en: ['Go into the tack room (next to the stable): collars and leashes are on the counter.', 'Buy a collar and a leash.', 'Tap your dog → "More…" → Equipment → Put on.', 'Tap your dog → "Walk on a leash".'] } },
+  // 🧺 « Son panier » (src/ui/petBed.js)
+  { id: 'petBed', icon: '🧺', where: 'hud:animals', needs: ['dog', 'cat'],
+    title: { fr: 'Choisir le panier de mon chien ou de mon chat', en: 'Choose my dog\'s or cat\'s bed' },
+    keys: 'panier paniers lit coussin niche tente canapé donut osier dormir chiot chaton bed beds basket cushion tent sofa sleep puppy kitten',
+    steps: { fr: ['Touche 🐾 Animaux, puis ton chien ou ton chat.', 'À « Son panier », touche « Changer ».', 'Choisis un modèle et une couleur. Il y dort dans la maison des animaux !'], en: ['Tap 🐾 Animals, then your dog or cat.', 'Next to "Bed", tap "Change".', 'Choose a model and a colour. That is where it sleeps, in the pets\' house!'] } },
   { id: 'tack', icon: '🏇', where: 'tackroom', needs: HORSE,
     title: { fr: 'Choisir une selle, un filet, une couverture', en: 'Choose a saddle, a bridle, a blanket' },
     keys: 'sellerie western cow-boy cowboy chapeau poitrail étriers sangle bonnet hat stirrups breast collar selle filet mors hackamore bride tapis guêtres cloches couverture licol cordelette corde bombe casque acheter essayer taille poney trait western dressage obstacle randonnée tack saddle bridle bit pad boots blanket halter neck rope helmet buy try size pony draft',

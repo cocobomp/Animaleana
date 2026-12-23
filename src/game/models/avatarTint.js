@@ -146,14 +146,32 @@ export function skinSoftness(hex, origin) {
   return SKIN_SOFT * Math.max(0, 1 - luminance(origin) / luminance(chosen(hex)));
 }
 
+/** Le haut choisi (null : celui d'origine) ; la chemise western est rouge tant qu'on n'en a pas choisi une autre. */
+const topOf = (style) => style.top ?? (style.outfit === 'western' ? WESTERN.top : null);
+
+/** Couleurs du corps habillé : u, ses uniformes ; pick(couleur, région) ; skin : la peau des mains. */
+function tintBody(u, style, { pick, skin }) {
+  const riding = style.outfit === 'riding';
+  const winter = style.outfit === 'winter';
+  const western = style.outfit === 'western';
+  u.tintR.value.copy(pick(topOf(style), 'top'));
+  u.tintG.value.copy(riding && style.bottom === null ? chosen(RIDING.bottom) : pick(style.bottom, 'bottom'));
+  u.tintSoft.value = softness(style, riding);
+  u.tintB.value.copy(pick(style.shoes, 'shoes'));
+  u.tintSkin.value.copy(skin);
+  u.tintBoot.value.set(style.shoes ?? (western ? WESTERN : RIDING).boots);
+  u.tintGlove.value.set(winter ? WINTER.gloves : RIDING.gloves);
+  u.tintPlaid.value = western ? 1 : 0;
+  u.tintLight.value.copy(chosen(WESTERN.light));
+  u.tintDark.value.copy(chosen(WESTERN.dark));
+  u.tintSwitch.value.set(winter || western ? 1 : 0, riding || western ? 1 : 0, riding || winter ? 1 : 0, winter ? 1 : 0);
+}
+
 /** Applique les couleurs et la tenue (teenStyle) aux matières d'un ado ; sans recompiler ni recharger quoi que ce soit. */
 export function applyTint(materials, style, tint) {
   const headSkin = mean(tint.head.skin);
   const headHair = mean(tint.head.hair);
-  const riding = style.outfit === 'riding';
-  const winter = style.outfit === 'winter';
-  const western = style.outfit === 'western';
-  const top = style.top ?? (western ? WESTERN.top : null);
+  const top = topOf(style);
   for (const m of new Set(Object.values(materials))) {
     const info = m.userData.tint;
     if (!info) continue;
@@ -171,17 +189,7 @@ export function applyTint(materials, style, tint) {
     u.tintSkinSoft.value = skinSoftness(style.skin, headSkin);
     u.tintCloth.value.copy(top === null ? mean(tint.body.top) : chosen(top));
     if (info.part === 'body') {
-      u.tintR.value.copy(pick(top, 'top'));
-      u.tintG.value.copy(riding && style.bottom === null ? chosen(RIDING.bottom) : pick(style.bottom, 'bottom'));
-      u.tintSoft.value = softness(style, riding);
-      u.tintB.value.copy(pick(style.shoes, 'shoes'));
-      u.tintSkin.value.copy(shifted(style.skin, 'skin', headSkin));
-      u.tintBoot.value.set(style.shoes ?? (western ? WESTERN : RIDING).boots);
-      u.tintGlove.value.set(winter ? WINTER.gloves : RIDING.gloves);
-      u.tintPlaid.value = western ? 1 : 0;
-      u.tintLight.value.copy(chosen(WESTERN.light));
-      u.tintDark.value.copy(chosen(WESTERN.dark));
-      u.tintSwitch.value.set(winter || western ? 1 : 0, riding || western ? 1 : 0, riding || winter ? 1 : 0, winter ? 1 : 0);
+      tintBody(u, style, { pick, skin: shifted(style.skin, 'skin', headSkin) });
     } else {
       u.tintR.value.copy(shifted(style.hair, 'hair', headHair));
       u.tintSkin.value.copy(shifted(style.skin, avg.skin ? 'skin' : 'none', headSkin));

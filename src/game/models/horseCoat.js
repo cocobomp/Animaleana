@@ -770,7 +770,9 @@ if ( hLidDome > 0.001 ) {
     vec3 hDome = normalize( b1 * dot( hv, a1 ) + b2 * dot( hv, a2 ) + b3 * dot( hv, a3 ) );
     // (dôme tourné vers l'extérieur, comme la surface)
     hDome *= sign( dot( hDome, normal ) + 1e-4 );
-    normal = normalize( mix( normal, hDome, hLidDome * ${glf(LID.dome)} ) );
+    // (là où le dôme s'écarte trop de la peau — coin arrière de l'œil, où la joue n'est plus sur le globe — il cède : il y
+    // regardait vers l'arrière et posait une plaque sombre)
+    normal = normalize( mix( normal, hDome, hLidDome * ${glf(LID.dome)} * smoothstep( 0.45, 0.8, dot( hDome, normal ) ) ) );
   }
 }
 #endif`;

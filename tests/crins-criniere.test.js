@@ -67,7 +67,8 @@ function leftProfile(md) {
 }
 
 /**
- * Creux de la frange : tranches où elle remonte de plus de 3,5 cm sous ses voisines à moins de 4 cm des deux côtés (avant :
+ * Creux de la frange : tranches où elle remonte de plus de 3,5 cm et de 45 % de sa profondeur (des mèches de longueurs
+ * inégales au-dessus d'une frange de fond) sous ses voisines à moins de 4 cm des deux côtés (avant :
  * jusqu'à 20 cm entre deux grappes ; le bas arrondi de deux mèches voisines en fait 3 au plus).
  */
 function notches(prof) {
@@ -76,7 +77,8 @@ function notches(prof) {
     const near = prof.filter((p) => Math.abs(p.z - prof[i].z) <= 0.04 + 1e-6);
     const left = Math.max(...near.filter((p) => p.z < prof[i].z).map((p) => p.depth), -1);
     const right = Math.max(...near.filter((p) => p.z > prof[i].z).map((p) => p.depth), -1);
-    if (Math.min(left, right) - prof[i].depth > 0.035) n++;
+    const beside = Math.min(left, right);
+    if (beside - prof[i].depth > Math.max(0.035, 0.45 * beside)) n++;
   }
   return n;
 }

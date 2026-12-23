@@ -27,3 +27,16 @@ outils), puis :
       cp tools/decor/sols.mjs "$GT/" && node "$GT/sols.mjs" <dossier des sources> public/textures
 
 - Si une image change, recopier sa couleur moyenne (linéaire) dans `GROUND_TEX` (`src/game/textureAssets.js`).
+
+## Objets de la cour
+
+`objets.mjs` fabrique `public/models/cour.glb` (tonneau, seau, pots, bancs, bottes, plantes… de
+[Poly Haven](https://polyhaven.com/models), CC0) et deux matières calculées, `bld-hay*.webp` (foin) et `bld-metal*.webp`
+(tôle galvanisée). Sources : un dossier par modèle, au format glTF en 1k (`<id>/<id>.gltf`, `.bin` et `textures/`), plus
+`alpha.png` (carte Alpha en 1k) pour les trois plantes. Le script a besoin de `sharp`, `@gltf-transform` et `meshoptimizer` :
+
+    cp tools/decor/objets.mjs "$GT/" && node "$GT/objets.mjs" <dossier des sources> public
+
+- Tous les objets partagent un atlas de 1536 px (cases de 384 px) : un seul appel de dessin, plus un pour les plantes.
+- Le jeu les lit dans `src/game/models/yardKit.js` ; recopier dans `BUILDING_TEX` la couleur moyenne affichée si le foin
+  ou la tôle changent.

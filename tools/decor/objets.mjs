@@ -17,7 +17,7 @@ const [src, out] = process.argv.slice(2);
 if (!src || !out) throw new Error('usage : node objets.mjs <dossier Poly Haven> <public>');
 
 const ATLAS = 1536;
-const GRID = 4; // cases par côté ; une demi-case : case + 0.0, 0.5
+const GRID = 4; // cases par côté ; une demi-case : case + 0,5
 const CELL = ATLAS / GRID;
 const GUTTER = 3;
 const AO_STRENGTH = 0.85;
@@ -41,7 +41,6 @@ const PIECES = {
     id: 'modular_street_seating', nodes: /^(crossbar|legs_double|legs_single|back_support_[rl]|arm_rest_0[12]|seat|seat_back)$/, tris: 1000, error: 0.1,
     cells: [[/timber/, 3, 2, 1], [/armrests/, 0, 3, 0.5], [/supports/, 0.5, 3, 0.5]],
   },
-  picnic: { id: 'wooden_picnic_table', tris: 1300, cells: [[/table_table|top/, 1, 3, 1], [/bottom/, 0, 3.5, 0.5]] },
 };
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);

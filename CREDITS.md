@@ -2,7 +2,7 @@
 
 La ferme à Madichelle est un jeu libre et gratuit. Les modèles 3D ci-dessous viennent d'autres auteurs : ceux
 sous CC0 1.0 sont dans le domaine public (aucune attribution n'est exigée, mais nous tenons à les remercier) ; les
-chiens, les chats et les lapins sont sous licence **Creative Commons Attribution 4.0 (CC BY 4.0)** : leur attribution ci-dessous est
+chiens, les chats, les lapins et la forme du cheval sont sous licence **Creative Commons Attribution 4.0 (CC BY 4.0)** : leur attribution ci-dessous est
 obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mouton, la chèvre, le taureau et le moineau sont sous **licence MIT**
 (© 2020 Microsoft) : leur notice de copyright et le texte de la licence (ci-dessous) accompagnent le jeu, ici, dans
 `public/models/LICENSES/` et dans l'écran À propos. Les textes de licence sont dans `public/models/LICENSES/`.
@@ -15,6 +15,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Corps des personnages dessinés (avatar « Dessiné ») : *Superhero_Female* et *Superhero_Male* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb`, `avatar_body_woman.glb`, `avatar_body_man.glb` |
 | Cheval réaliste : modèle et textures (*Realtime Ranchers 3D model pack*) | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Cheval réaliste : squelette (*Rigged horse*) | [ChadM](https://opengameart.org/content/rigged-horse), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
+| Cheval réaliste : forme et relief de la peau (*FREE Horse 3D model*) | [DinoReplicas](https://sketchfab.com/3d-models/free-horse-3d-model-e4ebd72418bb4256b04d0adca6324cdd), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `horse_real.glb` |
 | Chiens moyens et grands : *Animated Dog Shiba Inu* | [quander](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb` |
 | Petits chiens : *Jack Russell* | [FainoDS (doinspire)](https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_jack.glb` |
 | Têtes de race des chiens (forme seule) : *Retriever* et *Bulldog Puppy* | [FainoDS (doinspire)](https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb) et [même auteur](https://sketchfab.com/3d-models/bulldog-puppy-7081c9c27df244bf84774361888f58a2), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb`, `dog_jack.glb` |
@@ -39,7 +40,8 @@ ré-échantillonnées à 12 images/s, compression `meshopt` via glTF-Transform. 
 Les trois corps des personnages (enfant, femme, homme) viennent de ceux de Quaternius : recalés sur le squelette du
 jeu, lissés (plus de muscles), redessinés section par section et habillés (tee-shirt ample, pantalon droit, bottines)
 par `tools/personnage` (voir son `LISEZMOI.md` et `src/game/models/avatarBody.js`).
-Le cheval est le modèle réaliste de Lyndon Daniels (squelette de ChadM), complété et animé pour le jeu
+Le cheval est le modèle réaliste de Lyndon Daniels (squelette de ChadM, CC0), reposé sur l'anatomie du cheval de
+DinoReplicas (CC BY 4.0 ; déformée pour notre squelette, relief et occlusion cuits : `tools/cheval/hd`), complété et animé pour le jeu
 (allures, os de paturon, robe recolorée par shader, proportions des 33 races, bord des îlots de la carte de relief
 refait le long des coutures de la tête : voir `tools/cheval/LISEZMOI.md` et `src/game/models/horseReal.js`). Le cheval sculpté par le code (`src/game/models/horseModel.js`) reste le
 modèle de repli si le fichier ne se charge pas.

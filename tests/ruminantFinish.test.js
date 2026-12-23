@@ -107,6 +107,8 @@ describe('sabots des agneaux, des chevreaux et de l\'Ouessant', () => {
 });
 
 /** Entité minimale (comme AnimalEntity) autour d'un modèle, à la taille de l'animal, posée à l'origine. */
+// (restSeed : rythme de repos fixé — tiré de l'identifiant, donc de l'horloge, il couchait la bête certains jours)
+const AWAKE = 5;
 const entity = (md, a, scale) => {
   const root = new THREE.Group();
   const sg = new THREE.Group();
@@ -114,7 +116,7 @@ const entity = (md, a, scale) => {
   sg.add(md.root);
   root.add(sg);
   root.updateMatrixWorld(true);
-  const e = { model: md, root, scale, heading: 0, speed: 0, state: 'idle', time: 3, phase: 1.3, timer: 99, data: a, stage: 'adult', partner: null, target: new THREE.Vector3() };
+  const e = { model: md, root, scale, heading: 0, speed: 0, state: 'idle', time: 3, phase: 1.3, timer: 99, data: a, stage: 'adult', partner: null, target: new THREE.Vector3(), restSeed: AWAKE };
   Object.defineProperty(e, 'position', { get: () => root.position });
   return e;
 };

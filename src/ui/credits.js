@@ -1,5 +1,5 @@
 // ℹ️ À propos : les crédits des modèles 3D, visibles dans le jeu (en bas de l'aide ❓).
-// Les chiens, les chats et les lapins sont sous licence CC-BY 4.0 : l'attribution (auteur, titre, lien, licence,
+// Les chiens, les chats, les lapins et la forme du cheval sont sous licence CC-BY 4.0 : l'attribution (auteur, titre, lien, licence,
 // modifications) est obligatoire, ici comme dans CREDITS.md et public/models/LICENSES/. Les personnages réalistes, le
 // mouton, la chèvre, le taureau et le moineau (Microsoft Rocketbox) sont sous licence MIT : leur notice de copyright
 // et le texte de la licence sont gardés ici et dans les fichiers distribués. La vache (Lyndon Daniels), le cheval, la poule et le coq (CDmir) sont sous CC0
@@ -264,6 +264,17 @@ export const MODEL_CREDITS = [
     changes: {
       fr: 'Socle retiré, maillage allégé, squelette et poids faits pour le jeu, animé par le jeu (sautiller, picorer, tourner la tête), texture WebP et compression meshopt.',
       en: 'Base removed, mesh simplified, skeleton and weights made for the game, animated by the game (hopping, pecking, turning the head), WebP texture and meshopt compression.',
+    },
+  },
+  {
+    id: 'horse_shape', file: 'horse_real.glb',
+    what: { fr: 'Chevaux (forme et relief)', en: 'Horses (shape and relief)' },
+    title: 'FREE Horse 3D model', author: 'DinoReplicas',
+    url: 'https://sketchfab.com/3d-models/free-horse-3d-model-e4ebd72418bb4256b04d0adca6324cdd',
+    license: CC_BY,
+    changes: {
+      fr: 'Déformé pour prendre l\'attitude et les longueurs du cheval du jeu ; notre maillage est posé dessus, son relief et ses ombres cuits dans nos textures.',
+      en: 'Warped to the pose and proportions of the game\'s horse; our mesh is fitted onto it, its relief and shading baked into our textures.',
     },
   },
   {

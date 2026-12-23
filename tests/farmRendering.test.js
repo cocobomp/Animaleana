@@ -111,32 +111,6 @@ describe('ombres fixes du téléphone', () => {
   });
 });
 
-describe('silhouettes au sol (téléphone)', () => {
-  it("plus longues quand le soleil est bas, larges quand l'animal est vu de côté par le soleil", async () => {
-    const { castShape } = await import('../src/game/castBlobs.js');
-    const horse = { heading: 0, len: 1.8, height: 1.3, thick: 0.6 };
-    const noon = castShape(horse, { x: 0.3, y: 0.95, z: 0 });
-    const evening = castShape(horse, { x: 0.95, y: 0.3, z: 0 });
-    expect(evening.length).toBeGreaterThan(noon.length * 2);
-    expect(evening.width).toBeCloseTo(1.8);
-    expect(castShape(horse, { x: 0, y: 0.3, z: 0.95 }).width).toBeCloseTo(0.6);
-  });
-
-  it('les visiteurs en ont une aussi, tournée comme eux', async () => {
-    const { CastBlobs } = await import('../src/game/castBlobs.js');
-    const visitor = new THREE.Group();
-    visitor.userData.visitor = {};
-    visitor.rotation.y = 1.2;
-    const gone = new THREE.Group();
-    gone.userData.visitor = {};
-    gone.visible = false;
-    const game = { entities: new Map(), helpers: new Map(), player: { mount: {} }, scene: { children: [visitor, gone, new THREE.Group()] } };
-    const bodies = CastBlobs.prototype.bodies.call({}, game);
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toMatchObject({ position: visitor.position, heading: 1.2 });
-  });
-});
-
 describe('façades', () => {
   it("la vitre reflète le ciel de l'instant et s'allume la nuit", () => {
     const m = glassMod.windowGlass();

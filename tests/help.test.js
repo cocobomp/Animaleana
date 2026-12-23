@@ -24,6 +24,11 @@ describe('aide', () => {
     expect(searchHelp('faire de la voltige')[0].id).toBe('vaulting');
     expect(searchHelp('acheter un surfaix')[0].id).toBe('vaulting');
     expect(searchHelp('vaulting on the barrel')[0].id).toBe('vaulting');
+    // 🤠 Western et cross
+    expect(searchHelp('faire du western')[0].id).toBe('western');
+    expect(searchHelp('attraper un veau au lasso')[0].id).toBe('western');
+    expect(searchHelp('barrel racing')[0].id).toBe('western');
+    expect(searchHelp('faire du cross')[0].id).toBe('cross');
     // 🐔 Le poulailler
     expect(searchHelp('comment avoir des poules')[0].id).toBe('hens');
     expect(searchHelp('vendre des œufs')[0].id).toBe('hens');

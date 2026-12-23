@@ -156,6 +156,27 @@ const TOPICS = [
         'When a move is held (seat, flag, stand), slide your finger to keep the bubble in the green: that\'s your balance.',
         'Three judges mark each move out of 10. A horse that is too young, too small (a Shetland), hurt or tired can\'t do vaulting.'],
     } },
+  // 🤠 Le western et le cross (src/game/western/, src/sim/crossCourse.js)
+  { id: 'western', icon: '🤠', where: 'showground', needs: HORSE,
+    title: { fr: 'Faire du western (tonneaux, lasso, country)', en: 'Go western (barrels, lasso, country)' },
+    keys: 'western cow-boy cowboy cow-girl rodéo tonneau tonneaux lasso corde veau veaux vache attraper country musique portail pont slalom spin arrêt glissé chapeau barrel racing calf calves cattle roping catch rodeo music gate bridge sliding stop hat',
+    steps: {
+      fr: ['Touche 🏆 Activités → 🤠 Western, puis une des trois cartes. La selle et le chapeau sont prêtés.',
+        'Les tonneaux : fais le tour des trois sans les toucher, puis rentre au galop.',
+        'Le lasso : galope derrière le veau, tiens le bouton pour faire tourner la corde, lâche quand le cercle est vert, puis ramène-le au parc.',
+        'Le country : suis le chemin doré, une figure après l\'autre.'],
+      en: ['Tap 🏆 Activities → 🤠 Western, then one of the three cards. The saddle and the hat are lent.',
+        'Barrels: ride around all three without touching them, then gallop home.',
+        'Lasso: gallop behind the calf, hold the button to swing the rope, let go when the circle is green, then lead it to the pen.',
+        'Country: follow the golden path, one move after another.'],
+    } },
+  { id: 'cross', icon: '🌲', where: 'hud:actv_hud', needs: HORSE,
+    title: { fr: 'Faire du cross', en: 'Ride the cross-country course' },
+    keys: 'cross troncs tronc rondins sauter chrono médaille record galop cross-country logs jump timer medal gallop',
+    steps: {
+      fr: ['Touche 🏆 Activités → Cross : tu es en selle, devant le tronc n° 1.', 'Le chrono part quand tu le sautes. Suis les numéros et galope !'],
+      en: ['Tap 🏆 Activities → Cross: you are in the saddle, facing log no. 1.', 'The timer starts when you jump it. Follow the numbers and gallop!'],
+    } },
   { id: 'shows', icon: '🚐', where: 'hud:actv_hud',
     title: { fr: 'Aller à un concours ailleurs', en: 'Go to a show elsewhere' },
     keys: 'concours ailleurs inscription inscrire calendrier van remorque rampe coffre podium coupe cavalier métier sponsor show elsewhere enter entry calendar trailer ramp trunk podium trophy rider career',
@@ -297,10 +318,11 @@ export function searchHelp(query, profile = null) {
       const hay = hayOf(topic);
       const keys = wordsOf(topic.keys);
       const score = words.reduce((n, w) => n + (has(hay, w) ? weight(w) * (has(keys, w) ? 2 : 1) : 0), 0);
-      return { topic, score };
+      const title = wordsOf(`${topic.title.fr} ${topic.title.en}`);
+      return { topic, score, inTitle: words.filter((w) => has(title, w)).length };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || b.inTitle - a.inTitle) // (à égalité : celle dont c'est le titre)
     .map((x) => x.topic);
 }
 

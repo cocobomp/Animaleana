@@ -18,7 +18,7 @@ export const TEEN_COLORS = {
 /** Équitation : culotte claire ou foncée, bottes et gants ; hiver : doudoune, bonnet, écharpe et gants. */
 export const RIDING = { bottom: 0xd9cdb4, boots: 0x1c1917, gloves: 0x23211f };
 /** Western : chemise à carreaux (couleur, raies claires et sombres), le jean, bottes brunes. */
-export const WESTERN = { top: 0xa8322c, light: 0xf2e8d5, dark: 0x2a2230, boots: 0x7b4a26 };
+export const WESTERN = { top: 0xa8322c, light: 0xf2e8d5, dark: 0x2a2230, boots: 0x63391c };
 export const WINTER = { wool: 0xd8d0c0, gloves: 0x2c2f33 };
 
 /** Peau et haut d'origine de chaque ado (moyennes de ses textures), pour la main qu'on voit pendant les soins. */

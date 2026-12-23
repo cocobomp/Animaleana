@@ -11,6 +11,7 @@
 // (vers -z), le grillage de côté vers +x.
 
 import * as THREE from 'three';
+import { fuseStill } from './fuseStill.js';
 import { canvasTex, rng, strawFloorTexture, hayTexture, woodTexture, noiseTexture } from './textures.js';
 import { wireMeshTexture, gardenTexture } from './petTextures.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
@@ -376,6 +377,8 @@ export function hutchSet(stage, opts = {}) {
   // plaque, le râtelier, les montants y sont déjà, placeExtras les voit et les évite)
   // (en voyage, pas de clapier : rien à y accrocher)
   const hangAreas = travel ? [] : [{ axis: 'z', at: R.back, u0: hx - hW / 2 + 0.06, u1: hx + hW / 2 - 0.06, y0: 0.03, y1: hH - 0.06, face: 0, wall: hutch }];
+  // (clapier et grillages : un appel de dessin par matière)
+  for (const part of [hutch, backWire, fence]) fuseStill(part, keep, [plate]);
   return {
     group: g,
     props,

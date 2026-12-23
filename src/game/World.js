@@ -19,12 +19,13 @@ import { strawLitter } from './models/strawLitter.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
 import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
+import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
-import { trackToYard } from '../sim/farmDecor.js'; // chemin de terre du poulailler
+import { trackAroundPen, trackToYard } from '../sim/farmDecor.js'; // chemins de terre de la bergerie et du poulailler
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
@@ -630,7 +631,7 @@ void main() {
       place(B.jobBoard(t('jobBoard')), 6, -9.5, 0, 'jobs');
       this.interactables.push({ kind: 'jobs', x: 6, z: -8.4 });
     } else {
-      place(B.lodge(L({ fr: 'Gîte', en: 'Lodge' }), p.biome), 0, -16, 0, 'lodge');
+      place(B.lodge(L({ fr: 'Gîte', en: 'Lodge' }), p.id), 0, -16, 0, 'lodge');
       this.interactables.push({ kind: 'lodge', ...doorOf(0, -16, 7) });
     }
     // (à la maison, le refuge et la clinique sont des bâtiments où l'on entre : src/game/interiorPlaces.js)
@@ -669,6 +670,7 @@ void main() {
       }
     }
     if (p.biome === 'beach') deco(B.lighthouse(), 70, -60);
+    if (!isHome) addPlaceDecor(this, g); // ce qui fait le pays : muret, éolienne, chalet, lanternes…
 
     // Terrain : construit après les bâtiments pour dessiner la terre battue autour d'eux
     // et les chemins qui mènent à leurs portes.
@@ -676,12 +678,15 @@ void main() {
       ...this.colliders.filter((c) => c.kind && c.kind !== 'jobs').map((c) => ({ x: c.x, z: c.z, hw: c.hw, hd: c.hd })),
       ...(this.camVolumes ?? []).map((v) => ({ x: v.x, z: v.z, hw: v.hw, hd: v.hd })),
     ];
+    const fenced = ENCLOSURES.filter((e) => !e.interior && !e.built && !e.absent && e.id !== 'showground');
     this.paths = this.interactables
       .filter((i) => i.kind !== 'jobs' && i.kind !== 'showground' && Math.hypot(i.x, i.z) > 11)
-      .map((i) => {
-        const d = Math.hypot(i.x, i.z);
-        const k = 11 / d;
-        return { x0: i.x, z0: i.z, x1: i.x * k, z1: i.z * k };
+      .flatMap((i) => {
+        // (la bergerie : le sentier longe ses barrières et se perd dans l'herbe à la porte)
+        const pen = i.kind === 'pen' && fenced.find((e) => e.id === 'pen');
+        if (pen) return trackAroundPen(i, pen, [...this.footprints, ...fenced.filter((e) => e !== pen)]);
+        const k = 11 / Math.hypot(i.x, i.z);
+        return [{ x0: i.x, z0: i.z, x1: i.x * k, z1: i.z * k }];
       });
     // (chemins de terre du décor : le verger, le potager, et le poulailler offert, qui contourne les bâtiments)
     this.paths.push(...(west?.lanes ?? []), ...(decor?.doors ?? []).flatMap((door) => trackToYard(door, this.footprints)));
@@ -695,7 +700,7 @@ void main() {
     }
 
     // Montagnes au loin
-    const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
+    const hillLook = { treeless: !!p.volcano, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
@@ -879,13 +884,18 @@ void main() {
       apron = Math.max(apron, (1 - smooth(0.5, 2.8, Math.hypot(dx, dz) + n * 1.8)) * 0.92);
     }
     let path = 0;
+    // (un sentier fait par les pas : il serpente, s'élargit et se resserre)
+    const px = x + (noise3(x * 0.07, z * 0.07, 12.3) - 0.5) * 3.4;
+    const pz = z + (noise3(x * 0.07, z * 0.07, 21.7) - 0.5) * 3.4;
+    const ragged = n * 2 + (noise3(x * 0.55, z * 0.55, 5.1) - 0.5) * 1.1;
     for (const pth of this.paths ?? []) {
       const vx = pth.x1 - pth.x0;
       const vz = pth.z1 - pth.z0;
       const l2 = vx * vx + vz * vz || 1;
-      const t = Math.min(1, Math.max(0, ((x - pth.x0) * vx + (z - pth.z0) * vz) / l2));
-      const d = Math.hypot(x - (pth.x0 + vx * t), z - (pth.z0 + vz * t));
-      path = Math.max(path, (1 - smooth(0.6, 2.1, d + n * 1.6)) * 0.8);
+      const t = Math.min(1, Math.max(0, ((px - pth.x0) * vx + (pz - pth.z0) * vz) / l2));
+      const d = Math.hypot(px - (pth.x0 + vx * t), pz - (pth.z0 + vz * t));
+      const end = pth.isOpen ? smooth(-0.5, 5, t * Math.sqrt(l2) - Math.abs(ragged)) : 1;
+      path = Math.max(path, (1 - smooth(0.35, 2.3, d + ragged)) * 0.8 * (0.35 + 0.65 * end));
     }
     return { yard, apron, path };
   }
@@ -944,8 +954,8 @@ void main() {
       const wDirt = this.dirtAt(x, z);
       if (p.sea) wSand = Math.max(wSand, smooth(36, 50, x + (noise3(z * 0.08, 1, 3) - 0.5) * 6) * 0.95);
       if (this.waterLevel !== null && y < this.waterLevel + 0.9) wSand = Math.max(wSand, smooth(this.waterLevel + 0.9, this.waterLevel + 0.3, y));
-      if (p.mountains && y > 14) wRock = Math.max(wRock, smooth(14, 22, y + (n - 0.5) * 4));
-      if (p.mountains && y > 26) wSnow = Math.max(wSnow, smooth(26, 32, y + (n - 0.5) * 3));
+      // (premières pentes : l'alpage monte haut, la roche perce par plaques ; la neige d'été reste aux sommets, farHills.js)
+      if (p.mountains && y > 16) wRock = Math.max(wRock, smooth(0.52, 0.72, noise3(x * 0.05, z * 0.05, 4.4) + smooth(20, 46, y) * 0.34) * 0.85);
       if (p.volcano) wRock = Math.max(wRock, Math.max(0, Math.sin(x * 0.08) * Math.cos(z * 0.06)) * 0.6);
       const wet = this.waterLevel !== null ? smooth(this.waterLevel + 0.35, this.waterLevel - 0.1, y) : 0;
       c.lerp(sand.clone().lerp(wetSand, wet), wSand);

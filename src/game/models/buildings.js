@@ -6,8 +6,9 @@
 // une dizaine d'appels de rendu par bâtiment au lieu d'une centaine.
 
 import * as THREE from 'three';
-import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal, waterNormalTexture } from '../textures.js';
+import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, buildingNormal, waterNormalTexture } from '../textures.js';
 import { gfx } from '../gfx.js';
+import { beam, hay, painted, PAINT, plain, rod, roofing, roundBale, wood as woodOf, WOOD, zinc } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
 import { facadeMaterial } from './facade.js';
@@ -117,10 +118,10 @@ function lampMat() {
   return m;
 }
 
-function sign(parent, text, pos, bg, emoji, width = 3.2) {
+function sign(parent, text, pos, bg, width = 3.2) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(width, width / 4),
-    new THREE.MeshStandardMaterial({ map: signTexture(text, bg, '#fff8e8', emoji), roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ map: signTexture(text, bg), roughness: 0.7 }),
   );
   m.position.set(...pos);
   parent.add(m);
@@ -128,7 +129,10 @@ function sign(parent, text, pos, bg, emoji, width = 3.2) {
 }
 
 // Toits : la photo de chaque sorte de couverture (les bardeaux prennent les ardoises).
-const ROOF_PHOTO = { slate: 'slate', tiles: 'tiles', shingle: 'slate' };
+const ROOF_PHOTO = { slate: 'slate', tiles: 'tiles', shingle: 'slate', metal: 'metal', turf: 'plaster' };
+const ROOF_SNOW = 0.3;
+// Murs : la photo de chaque sorte (timber : planches ou rondins à l'horizontale).
+const WALL_PHOTO = { planks: 'siding', timber: 'planks', stone: 'stone' };
 
 /**
  * Matériaux d'un bâtiment (partagés par toutes ses pièces) : photos des façades (facade.js) quand elles sont chargées,
@@ -139,11 +143,11 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
   const wallSurf = planks ? surface('planks', planksTexture(), 1, 1, 0, 0.8) : surface('plaster', plasterTexture(), 1, 1, 0, 0.55);
   const photo = (kind, color, opts) => facadeMaterial(kind, color, opts);
   const M = {
-    wall: photo(planks ? 'siding' : 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
+    wall: photo(WALL_PHOTO[wallTex] ?? 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
     stone: photo('stone', 0xb3aa9b) ?? mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
     trim: mat(trimColor, 0.7),
-    roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: 0.75 })
-      ?? mat(roof, 0.8, surface(`roof-${roofTex}`, roofTexture(roofTex), 0.5, 0.5, Math.PI / 2, 0.8)),
+    roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: roofTex === 'turf' ? 1 : 0.75 })
+      ?? mat(roof, 0.8, surface('roof-slate', roofTexture(roofTex === 'tiles' ? 'tiles' : 'slate'), 0.5, 0.5, Math.PI / 2, 0.8)),
     ridge: mat(new THREE.Color(roof).multiplyScalar(0.8).getHex(), 0.7),
     zinc: mat(0x8e969c, 0.45, { metalness: 0.55 }),
     door: photo('planks', doorColor, { rotate: true, roughness: 0.6 }) ?? mat(doorColor, 0.6, surface('planks', planksTexture(), 0.5, 0.5, 0, 0.6)),
@@ -154,6 +158,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
     dark: mat(0x1c1612, 0.95),
     snow: snowEdgeMaterial(),
   };
+  M.roof.userData.snow = ROOF_SNOW; // (la neige tient sur tous les toits, tôle et tourbe comprises)
   if (shutters) M.shutter = photo('planks', shutters, { rotate: true, roughness: 0.7 }) ?? mat(shutters, 0.75, surface('planks', planksTexture(), 0.3, 0.5, 0, 0.5));
   return M;
 }
@@ -275,7 +280,7 @@ export function house(label) {
   const s = building({ w: 10, d: 7, h: 4, wall: 0xf1e6d2, roof: 0x55606a, windows: 2, roofTex: 'slate', shutters: 0x5b7f8f, chimney: [2.5, -1] });
   // Petit perron.
   s.b.add(box(2.4, 0.25, 1.2, 1.2), s.M.stone, [0, 0.12, 4.1]);
-  sign(s.g, label, [0, 3.3, 3.56], '#5b4636', '🏠', 2.4);
+  sign(s.g, label, [0, 3.3, 3.56], '#5b4636', 2.4);
   return finish(s, [10, 7]);
 }
 
@@ -305,7 +310,7 @@ export function stable(label) {
     b.add(new THREE.BoxGeometry(1.8, 0.09, 0.14), M.trim, [x, 2.45, d / 2 + 0.06]);
   }
   b.build(g);
-  sign(g, label, [0, 3.0, d / 2 + 0.08], '#3f2a1c', '🐴', 3);
+  sign(g, label, [0, 3.0, d / 2 + 0.08], '#3f2a1c', 3);
   return { group: g, size: [w, d] };
 }
 
@@ -314,7 +319,7 @@ export function refuge(label, local = false) {
     w: 9, d: 7, h: 3.6, wall: local ? 0xe2cda6 : 0xc8dcc8, roof: local ? 0x9a4a32 : 0x4b6e5c, windows: 2,
     doorColor: 0x2f5a46, roofTex: local ? 'tiles' : 'slate', shutters: local ? 0x7a3b2a : null, chimney: local ? [-2.8, -1.2] : null,
   });
-  sign(s.g, label, [0, 3.05, 3.6], local ? '#7a3b2a' : '#2f5a46', local ? '🏡' : '🐾', 3);
+  sign(s.g, label, [0, 3.05, 3.6], local ? '#7a3b2a' : '#2f5a46', 3);
   return finish(s, [9, 7]);
 }
 
@@ -323,41 +328,94 @@ export function vetClinic(label) {
   const green = mat(0x2fae62, 0.5, { emissive: 0x2fae62, emissiveIntensity: 0.3 });
   s.b.add(new THREE.BoxGeometry(0.32, 1.0, 0.12), green, [3.75, 3.0, 3.6]);
   s.b.add(new THREE.BoxGeometry(1.0, 0.32, 0.12), green, [3.75, 3.0, 3.6]);
-  sign(s.g, label, [0, 3.05, 3.6], '#2e7d5b', '🩺', 2.6);
+  sign(s.g, label, [0, 3.05, 3.6], '#2e7d5b', 2.6);
   return finish(s, [9, 7]);
 }
 
-export function lodge(label, biome) {
-  const japan = biome === 'garden';
-  const s = building({
-    w: 9, d: 7, h: 3.2,
-    wall: japan ? 0xeee6d2 : 0xa8784e,
-    roof: japan ? 0x3c4248 : biome === 'beach' ? 0x46596e : 0x5e4030,
-    roofH: japan ? 1.6 : 3, windows: 2,
-    wallTex: japan ? 'plaster' : 'planks', roofTex: japan ? 'tiles' : biome === 'beach' ? 'slate' : 'shingle',
-    shutters: japan ? null : 0x6b2e22, chimney: japan ? null : [-2.6, -1.4], overhang: japan ? 0.9 : 0.5,
-  });
-  sign(s.g, label, [0, 2.8, 3.6], '#5b4636', '🛏️', 2.6);
+/** Le gîte selon le pays : matière et couleur des murs, toit, volets ; awning : auvent sur toute la façade. */
+const LODGES = {
+  bretagne: { wallTex: 'stone', wall: 0xa7a196, roof: 0x46596e, shutters: 0x44688a },
+  alpes: { wallTex: 'timber', wall: 0x6e4c34, roof: 0x5e5a54, roofH: 2.3, overhang: 1.15, shutters: 0x3c5a4b, trimColor: 0x8a6a4a },
+  islande: { wallTex: 'timber', wall: 0x35322f, roof: 0x6b6b45, roofTex: 'turf', roofH: 3.4, chimney: null },
+  canada: { wallTex: 'timber', wall: 0x8d6a45, roof: 0x4a5c52, roofTex: 'metal', overhang: 0.9, logs: true, trimColor: 0x6a4c33 },
+  japon: { wall: 0xeee6d2, roof: 0x3c4248, roofH: 1.6, overhang: 0.9, chimney: null, trimColor: 0x5a4433, awning: 0x3c4248 },
+  angleterre: { wallTex: 'stone', wall: 0xc9b084, roof: 0x6a6658, roofH: 3.4, doorColor: 0x2f5a46, trimColor: 0xe6dcc6 },
+  andalousie: { wall: 0xf3eee2, roof: 0xa5603f, roofTex: 'tiles', roofH: 1.5, shutters: 0x35618a, trimColor: 0xc49a55, doorColor: 0x4a3322, chimney: null },
+  kentucky: { wallTex: 'timber', wall: 0xe4e0d5, roof: 0x3f4a46, shutters: 0x2a3f37, awning: 0x3f4a46 },
+  pampa: { wall: 0xd9b195, roof: 0xa5603f, roofTex: 'tiles', roofH: 1.5, shutters: 0x4d6a55, chimney: null, awning: 0xa5603f },
+  australie: { wallTex: 'timber', wall: 0xb5a488, roof: 0x96604c, roofTex: 'metal', roofH: 2.1, awning: 0x96604c, trimColor: 0xe6dfcf },
+};
+const LODGE = { wallTex: 'planks', wall: 0xa8784e, roof: 0x5e4030, roofTex: 'shingle', roofH: 3, shutters: 0x6b2e22, chimney: [-2.6, -1.4], overhang: 0.5 };
+
+/** Auvent de façade : un pan de toit sur des consoles (rien au sol : on passe dessous). */
+function awning({ b, M, w, d, h }, depth = 1.35) {
+  const [y, slope] = [h - 0.62, 0.3];
+  b.add(beam(w + 0.5, 0.06, depth), M.roof, [0, y, d / 2 + depth * 0.48], [slope, 0, 0]);
+  b.add(beam(w + 0.5, 0.12, 0.05), M.trim, [0, y - Math.sin(slope) * depth * 0.5, d / 2 + depth * 0.96]);
+  for (let i = 0; i <= 4; i++) {
+    const x = -w / 2 + 0.2 + (i * (w - 0.4)) / 4;
+    if (i !== 2) rod(b, M.trim, [x, y - 0.95, d / 2 + 0.03], [x, y - 0.2, d / 2 + depth * 0.8], 0.045, 6);
+    b.add(beam(0.07, 0.1, depth), M.trim, [x, y - 0.07, d / 2 + depth * 0.48], [slope, 0, 0]);
+  }
+}
+
+/** Murs de rondins : des troncs couchés sur la façade et les côtés, qui se croisent aux angles. */
+function logWalls({ b, M, w, d, h }) {
+  const r = 0.15;
+  for (let y = 0.7; y < h - 0.1; y += r * 1.9) {
+    for (const s of [-1, 1]) {
+      rod(b, M.wall, [-w / 2 - 0.35, y, s * d / 2 - s * 0.05], [w / 2 + 0.35, y, s * d / 2 - s * 0.05], r, 8);
+      rod(b, M.wall, [s * w / 2 - s * 0.05, y + r, -d / 2 - 0.35], [s * w / 2 - s * 0.05, y + r, d / 2 + 0.35], r, 8);
+    }
+  }
+}
+
+/** Le gîte d'un lieu de voyage (place : son identifiant), à la mode du pays. */
+export function lodge(label, place) {
+  const look = { ...LODGE, ...(LODGES[place] ? { wallTex: 'plaster', roofTex: 'slate', shutters: null } : null), ...LODGES[place] };
+  const s = building({ w: 9, d: 7, h: 3.2, windows: 2, ...look });
+  if (look.logs) logWalls(s);
+  if (look.awning) awning(s);
+  sign(s.g, label, look.awning ? [0, 2.2, 4.86] : [0, 2.8, look.logs ? 3.72 : 3.6], '#4a3a2c', look.awning ? 1.3 : 2);
   return finish(s, [9, 7]);
 }
 
+/** Dépendance d'un lieu (grange, chalet d'alpage, maison de tourbe) : un bâtiment simple de taille [w, d, h]. */
+export function outbuilding([w, d, h], look) {
+  const s = building({ w, d, h, windows: 0, wallTex: 'timber', overhang: 0.7, ...look });
+  if (look.logs) logWalls(s);
+  return s;
+}
+
+/** Panneau des petits boulots : deux poteaux, un cadre de planches sous son toit, des annonces punaisées, l'enseigne. */
 export function jobBoard(label) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const wood = mat(0x8a6040, 0.85, surface('planks', planksTexture(), 0.3, 1));
-  const board = mat(0xc49a6a, 0.9, surface('planks', planksTexture(), 0.8, 0.5));
-  b.add(new THREE.BoxGeometry(0.15, 2, 0.15), wood, [-0.9, 1, 0]);
-  b.add(new THREE.BoxGeometry(0.15, 2, 0.15), wood, [0.9, 1, 0]);
-  b.add(new THREE.BoxGeometry(2, 1.1, 0.08), board, [0, 1.4, 0]);
-  b.add(new THREE.BoxGeometry(2.2, 0.08, 0.3), wood, [0, 2.0, 0.05]);
-  // Petit toit en bardeaux au-dessus du panneau.
-  b.add(new THREE.BoxGeometry(2.3, 0.05, 0.2), wood, [0, 2.1, -0.08], [0.5, 0, 0]);
-  const paper = mat(0xfaf4e4, 0.9);
-  [[-0.5, 1.55], [0.1, 1.35], [0.6, 1.6], [-0.2, 1.15]].forEach(([x, y], i) => b.add(new THREE.BoxGeometry(0.4, 0.3, 0.02), paper, [x, y, 0.05], [0, 0, (i - 1.5) * 0.06]));
-  const pin = mat(0xd94f4f, 0.4);
-  [[-0.5, 1.68], [0.1, 1.48], [0.6, 1.73], [-0.2, 1.28]].forEach(([x, y]) => b.add(new THREE.SphereGeometry(0.02, 8, 6), pin, [x, y, 0.07]));
+  const frame = woodOf(WOOD.dark, { rotate: true });
+  const board = woodOf(WOOD.light, { scale: 0.7 });
+  for (const s of [-1, 1]) {
+    b.add(beam(0.13, 2.5, 0.13), frame, [s * 0.98, 1.25, 0]);
+    rod(b, frame, [s * 0.98, 1.95, 0.02], [s * 0.72, 2.3, 0.02], 0.03, 6);
+  }
+  b.add(beam(1.84, 1.06, 0.05), board, [0, 1.32, 0]);
+  for (const y of [0.78, 1.87]) b.add(beam(1.9, 0.09, 0.1), frame, [0, y, 0.01]);
+  for (const s of [-1, 1]) b.add(beam(2.5, 0.035, 0.36), roofing(0x565b5e), [0, 2.57, s * 0.14], [s * 0.5, 0, 0]);
+  b.add(beam(2.5, 0.05, 0.07), frame, [0, 2.655, 0]);
+  // annonces : papiers jaunis, un peu de travers, deux lignes d'encre et une punaise
+  const papers = [plain(0xe9e1cd, 0.95), plain(0xd9cba8, 0.95)];
+  const ink = plain(0x5a554b, 1);
+  const pin = plain(0x8a3a30, 0.4);
+  [[-0.62, 1.5, 0.34, 0.44], [-0.16, 1.36, 0.36, 0.28], [0.27, 1.5, 0.3, 0.4], [0.66, 1.32, 0.34, 0.44], [-0.2, 1.68, 0.3, 0.2]].forEach(([x, y, w, h], i) => {
+    const tilt = ((i * 7) % 5) * 0.03 - 0.06;
+    b.local([x, y, 0.032], 0, () => {
+      b.add(new THREE.PlaneGeometry(w, h), papers[i % 2], [0, 0, i * 0.001], [0, 0, tilt]);
+      for (let k = 0; k < Math.floor(h / 0.08) - 1; k++) b.add(new THREE.PlaneGeometry(w * (k ? 0.72 : 0.5), k ? 0.012 : 0.028), ink, [k ? 0 : -w * 0.1, h * 0.3 - k * 0.07, i * 0.001 + 0.002], [0, 0, tilt]);
+      b.add(new THREE.SphereGeometry(0.016, 8, 6), pin, [0, h * 0.42, 0.012]);
+    });
+  });
+  b.add(beam(1.72, 0.4, 0.05), frame, [0, 2.16, 0.05]);
   b.build(g);
-  sign(g, label, [0, 2.25, 0.08], '#7a5236', '📋', 2);
+  sign(g, label, [0, 2.16, 0.078], '#4a3a2c', 1.64);
   return { group: g, size: [2, 0.5] };
 }
 
@@ -438,18 +496,24 @@ export function paddock(w, d, ground = () => 0) {
   sand.receiveShadow = true;
   g.add(sand);
   // Obstacle de saut (chandeliers et barres rayées), à côté du chemin de l'ouverture.
-  const red = mat(0xc8463c, 0.5);
-  const white = mat(0xf2f2f2, 0.5);
   const jx = jumpOffset(w);
   const y0 = ground(jx, 0);
-  for (const s of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(0.15, 1.3, 0.15), white, [jx + s * 1.6, y0 + 0.65, 0]);
-    b.add(new THREE.BoxGeometry(0.5, 0.06, 0.5), white, [jx + s * 1.6, y0 + 0.03, 0]);
-  }
-  for (let k = 0; k < 6; k++) {
-    b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), k % 2 ? white : red, [jx - 1.25 + k * 0.5, y0 + 0.85, 0], [0, 0, Math.PI / 2]);
-  }
-  b.add(new THREE.CylinderGeometry(0.05, 0.05, 3, 8), white, [jx, y0 + 0.45, 0], [0, 0, Math.PI / 2]);
+  const red = painted(PAINT.oxblood);
+  b.local([jx, y0, 0], 0, () => {
+    for (const s of [-1, 1]) {
+      for (const dx of [0, 0.4]) {
+        b.add(beam(0.1, dx ? 1.05 : 1.3, 0.1), wood, [s * (1.6 + dx), dx ? 0.52 : 0.65, 0]);
+        b.add(beam(0.09, 0.08, 0.6), wood, [s * (1.6 + dx), 0.04, 0]);
+      }
+      for (const y of [0.2, 0.95]) b.add(beam(0.36, 0.07, 0.05), wood, [s * 1.8, y, 0]);
+      for (const dx of [0.13, 0.27]) b.add(beam(0.07, 0.72, 0.03), red, [s * (1.6 + dx), 0.58, 0]);
+    }
+    for (const y of [0.4, 0.75]) {
+      // (barre à bandes : des tronçons blancs et rouges bout à bout)
+      for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.64, 10), i % 2 ? red : wood, [-1.28 + i * 0.64, y, 0.07], [0, 0, Math.PI / 2]);
+      for (const s of [-1, 1]) b.add(beam(0.06, 0.03, 0.12), wood, [s * 1.6, y - 0.06, 0.08]);
+    }
+  });
   b.build(g);
   return g;
 }
@@ -457,11 +521,9 @@ export function paddock(w, d, ground = () => 0) {
 export function hayBale() {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const straw = mat(0xffffff, 1, { map: tiled(strawTexture(), 3, 1) });
-  b.add(new THREE.CylinderGeometry(0.6, 0.6, 1.1, 24), straw, [0, 0.6, 0], [0, 0, Math.PI / 2]);
-  // Ficelles.
-  const string = mat(0xd8cfb0, 0.8);
-  for (const x of [-0.3, 0.3]) b.add(new THREE.TorusGeometry(0.605, 0.012, 4, 32), string, [x, 0.6, 0], [0, Math.PI / 2, 0]);
+  b.add(roundBale(0.62, 1.15), hay());
+  const twine = plain(0xb39b70, 0.9);
+  for (const x of [-0.36, -0.12, 0.12, 0.36]) b.add(new THREE.TorusGeometry(0.622, 0.006, 3, 20), twine, [x, 0.575, 0], [0, Math.PI / 2, 0]);
   b.build(g);
   return g;
 }
@@ -484,7 +546,7 @@ function troughWater() {
 export function trough() {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const metal = mat(0x8f999f, 0.5, { metalness: 0.55 });
+  const metal = zinc();
   const [W, H, D, T] = [1.8, 0.6, 0.7, 0.04];
   b.add(new THREE.BoxGeometry(W, 0.05, D), metal, [0, 0.1, 0]);
   for (const s of [-1, 1]) {
@@ -547,6 +609,6 @@ export function tackRoom(label) {
   b.add(new THREE.BoxGeometry(0.75, 0.04, 0.6), mat(0x2f5f9e, 0.9), [2.5, 1.02, 2.9]); // tapis de selle
   // Licols accrochés au mur.
   [-3.05, -2.65].forEach((x, i) => b.add(new THREE.TorusGeometry(0.16, 0.035, 6, 14), mat(i ? 0xc0392b : 0x2e86c1, 0.5), [x, 1.5, 2.56]));
-  sign(s.g, label, [0, 2.7, 2.6], '#4a2c18', '🏇', 2.0);
+  sign(s.g, label, [0, 2.7, 2.6], '#4a2c18', 2.0);
   return finish(s, [7, 5]);
 }

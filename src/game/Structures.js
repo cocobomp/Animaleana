@@ -22,6 +22,8 @@ import { trainSkill, NEEDS } from '../sim/animal.js';
 import { isNight } from '../sim/time.js';
 import { fenceColliders, setBuiltEnclosures } from './nav.js';
 import { buildStructureModel, ranchBarn } from './models/structures.js';
+import { groundFacades } from './models/facade.js';
+import { wiltPlants } from './winterPlants.js';
 import { applyCoreLayout, corePresent } from './coreLayout.js';
 import { t } from '../i18n.js';
 
@@ -40,7 +42,7 @@ function disposeGroup(g) {
   g.traverse((o) => {
     if (o.isMesh || o.isInstancedMesh) {
       o.geometry.dispose();
-      o.material.map?.dispose?.();
+      if (!o.material.map?.userData?.shared) o.material.map?.dispose?.();
       o.material.dispose();
     }
   });
@@ -100,6 +102,9 @@ export class Structures {
     group.rotation.y = (s.rot * Math.PI) / 2;
     group.userData.structure = s;
     w.group.add(group);
+    groundFacades(group);
+    wiltPlants(group, w.season);
+    w.dressForSeason?.(group); // (la neige s'y pose comme sur le reste de la ferme)
     this.items.set(s.id, { s, group });
 
     const cols = [];

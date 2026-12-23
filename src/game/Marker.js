@@ -1,4 +1,4 @@
-// Repère 3D réutilisable : une grosse flèche jaune qui rebondit au-dessus d'une cible
+// Repère 3D réutilisable : une flèche ambrée qui rebondit au-dessus d'une cible
 // (bâtiment, animal, endroit), avec un cercle qui pulse au sol. Visible même derrière un mur.
 // Si la cible est hors de l'écran, une flèche au bord de l'écran montre la direction
 // (et la toucher fait marcher l'avatar vers la cible).
@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 
-const YELLOW = 0xffd23f;
+const AMBER = 0xe3ae52;
 const NEAR_RING_ONLY = 2.5; // m : l'avatar est à côté de la cible, le cercle au sol suffit
 /** La flèche du bord (64 px, centrée en x, y) touche-t-elle la boîte b (à 6 px près en hauteur) ? */
 const edgeHits = (x, y, b) => x + 32 > b.left && x - 32 < b.right && y + 32 > b.top - 6 && y - 32 < b.bottom + 6;
@@ -45,7 +45,7 @@ export class Marker {
     const mat = (color, opacity = 1) => new THREE.MeshBasicMaterial({
       color, transparent: true, opacity, depthTest: false, depthWrite: false,
     });
-    this.mats = [mat(YELLOW), mat(0x8a5a00), mat(YELLOW, 0.75)];
+    this.mats = [mat(AMBER), mat(0x8a5a00), mat(AMBER, 0.75)];
     const g = new THREE.Group();
     // Flèche vers le bas : une pointe (cône) et une tige, avec un contour plus foncé.
     const arrow = new THREE.Group();
@@ -89,8 +89,8 @@ export class Marker {
   show(target, opts = {}) {
     this.target = target;
     this.opts = opts;
-    this.mats[0].color.setHex(opts.color ?? YELLOW);
-    this.mats[2].color.setHex(opts.color ?? YELLOW);
+    this.mats[0].color.setHex(opts.color ?? AMBER);
+    this.mats[2].color.setHex(opts.color ?? AMBER);
     this.group.visible = !!this.resolve();
   }
 

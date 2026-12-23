@@ -11,7 +11,9 @@ import { windowMaterials } from './buildings.js';
 import { facadeMaterial } from './facade.js';
 import { snowEdgeMaterial, snowLedge, roofSnowEdges } from './snowEdges.js';
 import { bakeMeshes } from './tackModels.js';
+import { MeshBatch } from './shapes.js';
 import { windowGlass } from './windowGlass.js';
+import { yardKit } from './yardKit.js';
 
 /** Vitre : reflets du ciel et rideaux (windowGlass.js) ; s'allume la nuit (World.updateSky). */
 export function glassMaterial() {
@@ -88,11 +90,22 @@ export function windowUnit(parent, K, { at, dir = 1, alongX = true, w = 0.95, h 
     }
   }
   if (flowers) {
-    // Jardinière en bois sous la fenêtre : terre, feuillage et fleurs rouges et blanches.
+    // Jardinière en bois sous la fenêtre : terre, gazanias et fougères (sans les vrais modèles : des boules de fleurs).
     const y = -h / 2 - fw - 0.2;
     add(g, new THREE.BoxGeometry(w + 0.2, 0.22, 0.24), K.shutter, [0, y, 0.2]);
     add(g, new THREE.BoxGeometry(w + 0.12, 0.04, 0.18), K.soil, [0, y + 0.1, 0.2], null, false);
-    const n = 7;
+    const b = new MeshBatch();
+    const put = yardKit(b, (K.yard ??= {}));
+    if (put) {
+      const tufts = gfx.quality === 'high' ? 5 : 2;
+      for (let i = 0; i < tufts; i++) {
+        const fx = (i / (tufts - 1) - 0.5) * w * (tufts > 2 ? 0.86 : 0.5);
+        put('gazania', [fx, y + 0.11, 0.17], [0.5, i * 2.3, 0], 2.9); // (penchés vers la cour : on voit les fleurs)
+        if (i % 2 && tufts > 2) put('fern', [fx - w * 0.14, y + 0.08, 0.22], i, [0.62, 0.7, 0.45]);
+      }
+      b.build(g, { shadow: false });
+    }
+    const n = put ? 0 : 7;
     for (let i = 0; i < n; i++) {
       const fx = (i / (n - 1) - 0.5) * (w + 0.02);
       const fy = y + 0.17 + (i % 2) * 0.04;

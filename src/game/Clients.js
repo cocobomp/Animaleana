@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
-import { signTexture, emojiTexture } from './textures.js';
+import { nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
 import { AnimalEntity } from './AnimalEntity.js';
 import {
@@ -70,13 +70,13 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.root.userData.visitor = this;
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root);
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(owner.name, '#7a4b8f', '#ffffff', '👋'), depthTest: false, transparent: true }));
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(owner.name), depthTest: false, transparent: true }));
     this.tag.position.y = 2.15;
     this.tag.scale.set(1.8, 0.45, 1);
     this.tag.renderOrder = 10;
     this.root.add(this.tag);
     // Bulle 💬 : « viens me parler ».
-    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('💬'), depthTest: false, transparent: true }));
+    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: talkTexture(), depthTest: false, transparent: true }));
     this.bubble.position.y = 2.75;
     this.bubble.scale.setScalar(0.9);
     this.bubble.renderOrder = 11;

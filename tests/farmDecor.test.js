@@ -2,7 +2,7 @@
 // disparaît quand les chevaux arrivent, et ne touche à aucune autre place de la ferme. Et le chemin du poulailler.
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { westDecor, westDecorShown, westPlots, trackToYard, farmDecor, YARD_RADIUS } from '../src/sim/farmDecor.js';
+import { westDecor, westDecorShown, westPlots, trackAroundPen, trackToYard, farmDecor, YARD_RADIUS } from '../src/sim/farmDecor.js';
 import { startFarm, addFarmKind, farmSpeciesOf, COOP_SPOTS } from '../src/sim/farmKinds.js';
 import { createProfile } from '../src/sim/profile.js';
 import { createAnimal } from '../src/sim/animal.js';
@@ -140,5 +140,26 @@ describe('le chemin de terre du poulailler offert', () => {
     }
     expect(farmDecor(farm(['hens']), 'camargue').doors).toEqual([]);
     expect(farmDecor(farm(['cows']), HOME).doors).toEqual([]);
+  });
+});
+
+describe('le sentier de la bergerie', () => {
+  const pen = { x: 14, z: 35, hw: 12, hd: 8 };
+  const door = { x: 14, z: 46 };
+  const inside = (x, z) => Math.abs(x - pen.x) < pen.hw && Math.abs(z - pen.z) < pen.hd;
+
+  it("va de la porte à la cour sans traverser les barrières, et se perd dans l'herbe à la porte seulement", () => {
+    const legs = trackAroundPen(door, pen, [{ x: -16, z: 20, hw: 11, hd: 13 }]);
+    expect(legs[0]).toMatchObject({ x0: door.x, z0: door.z, isOpen: true });
+    expect(legs.slice(1).every((s) => !s.isOpen)).toBe(true);
+    for (const s of legs) {
+      for (let k = 0; k <= 40; k++) expect(inside(s.x0 + ((s.x1 - s.x0) * k) / 40, s.z0 + ((s.z1 - s.z0) * k) / 40)).toBe(false);
+    }
+    expect(Math.hypot(legs.at(-1).x1, legs.at(-1).z1)).toBeLessThan(12);
+  });
+
+  it("passe de l'autre côté quand le premier est pris", () => {
+    const legs = trackAroundPen(door, pen, [{ x: -1, z: 30, hw: 2, hd: 6 }]);
+    expect(legs[1].x0).toBeGreaterThan(pen.x + pen.hw);
   });
 });

@@ -1,0 +1,28 @@
+Objets de la cour et des lieux de voyage — modèles de Poly Haven (https://polyhaven.com)
+Fichier du jeu : public/models/cour.glb (fait par tools/decor/objets.mjs, voir tools/decor/LISEZMOI.md)
+
+Licence :
+  CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+  https://creativecommons.org/publicdomain/zero/1.0/
+  https://polyhaven.com/license
+
+Tous les assets de Poly Haven sont publiés sous CC0 : ils sont dans le domaine public, utilisables pour tout usage,
+commercial compris, sans attribution obligatoire. Nous remercions néanmoins leurs auteurs.
+
+Modèles (titre, auteurs, page, usage dans le jeu) :
+  - Wine Barrel 01 — James Ray Cock — https://polyhaven.com/a/wine_barrel_01 — tonneaux
+  - Wooden Bucket 01 — James Ray Cock — https://polyhaven.com/a/wooden_bucket_01 — seaux
+  - Planter Pot Clay — Amal Kumar — https://polyhaven.com/a/planter_pot_clay — pots de fleurs
+  - Planter Box 02 — James Ray Cock — https://polyhaven.com/a/planter_box_02 — jardinière
+  - Watering Can Metal 01 — Charles Nderitu — https://polyhaven.com/a/watering_can_metal_01 — arrosoir
+  - Wooden Crate 01 — James Ray Cock — https://polyhaven.com/a/wooden_crate_01 — coffres
+  - Moon Rock 02 — Rico Cilliers, Greg Zaal, Jenelle van Heerden — https://polyhaven.com/a/moon_rock_02 — bordure de pierres, menhirs
+  - Rubber Boots — L — https://polyhaven.com/a/rubber_boots — bottes
+  - Rusted Spade 01 — Blemonade — https://polyhaven.com/a/rusted_spade_01 — bêche
+  - Old Tyre — MP — https://polyhaven.com/a/old_tyre — pneus, roue de la brouette
+  - Shrub Sorrel 01 — Rico Cilliers — https://polyhaven.com/a/shrub_sorrel_01 — trèfles en fleur
+  - Fern 02 — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/fern_02 — fougères
+  - Flower Gazania — James Ray Cock, Jenelle van Heerden — https://polyhaven.com/a/flower_gazania — gazanias
+  - Modular Street Seating — Stuart Attenborrow — https://polyhaven.com/a/modular_street_seating — bancs
+
+Modifications : images réunies dans un atlas (occlusion dans la couleur, WebP), maillages simplifiés et compressés.

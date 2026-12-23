@@ -9,7 +9,9 @@ import { t } from '../i18n.js';
 import { gable, stoneBlock } from './valleyShapes.js';
 import { facadeMaterial } from './models/facade.js';
 import { hayBale, lodge, trough } from './models/buildings.js';
+import { beam, rawStone, rod, WOOD, wood as timber } from './models/propKit.js';
 import { MeshBatch } from './models/shapes.js';
+import { yardKit } from './models/yardKit.js';
 
 const WALL = { segment: 3.4, height: 1.25, depth: 0.6, sink: 0.6 };
 const CLEARINGS = [
@@ -25,11 +27,12 @@ const flat = (color, roughness = 0.9, extra = {}) => new THREE.MeshStandardMater
 function materials() {
   return {
     stone: facadeMaterial('stone', 0xb3aa9b) ?? flat(0xa39a8b, 0.95),
-    menhir: flat(0x8b8880, 0.95),
+    menhir: rawStone(0x8b8880),
     roof: facadeMaterial('slate', 0x59616b, { roughness: 0.75 }) ?? flat(0x59616b, 0.75),
-    wood: facadeMaterial('planks', 0x7a5a3c, { roughness: 0.85 }) ?? flat(0x6f5236),
+    wood: timber(WOOD.mid, { rotate: true }),
+    spar: flat(0x6a5038, 0.85), // (les ailes tournent : pas de photo posée dans le repère du monde)
     iron: flat(0x2c2c30, 0.5, { metalness: 0.5 }),
-    sail: flat(0xe9e0cc, 0.9, { side: THREE.DoubleSide }),
+    sail: flat(0xd6cbb2, 0.95, { side: THREE.DoubleSide }),
     water: flat(0x3f6470, 0.12, { metalness: 0.1 }),
   };
 }
@@ -71,13 +74,24 @@ function haloTexture() {
 function washhouse(M) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  for (const x of [-2.7, 0, 2.7]) for (const z of [-1.8, 1.8]) b.add(new THREE.BoxGeometry(0.2, 3, 0.2), M.wood, [x, 1.3, z]);
+  for (const x of [-2.7, 0, 2.7]) {
+    for (const z of [-1.8, 1.8]) {
+      b.add(beam(0.2, 3, 0.2, 0.02), M.wood, [x, 1.3, z]);
+      for (const s of [-1, 1]) if (Math.abs(x + s) < 2.7) rod(b, M.wood, [x, 2.05, z], [x + s * 0.55, 2.68, z], 0.05, 6);
+    }
+    b.add(beam(0.16, 0.18, 3.8), M.wood, [x, 2.78, 0]);
+  }
   for (const z of [-1.8, 1.8]) b.add(new THREE.BoxGeometry(6, 0.2, 0.22), M.wood, [0, 2.75, z]);
   for (const s of [-1, 1]) {
     b.add(new THREE.BoxGeometry(4.6, 1.1, 0.35), M.stone, [0, 0.1, s * 1.15]);
     b.add(new THREE.BoxGeometry(0.35, 1.1, 2.6), M.stone, [s * 2.3, 0.1, 0]);
   }
   b.add(new THREE.BoxGeometry(7, 0.5, 4.8), M.stone, [0, -0.2, 0]);
+  // margelle de pierre plate, usée par les laveuses
+  for (const s of [-1, 1]) {
+    b.add(beam(5, 0.09, 0.5, 0.03), M.menhir, [0, 0.68, s * 1.15]);
+    b.add(beam(0.5, 0.09, 1.9, 0.03), M.menhir, [s * 2.3, 0.68, 0]);
+  }
   b.add(gable(6.8, 4.8, 1.5), M.roof, [0, 2.8, 0]);
   b.build(g);
   const water = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.1).rotateX(-Math.PI / 2), M.water);
@@ -92,8 +106,13 @@ function mill(M) {
   const b = new MeshBatch();
   b.add(new THREE.CylinderGeometry(2.1, 2.8, 8, 20), M.stone, [0, 3.6, 0]);
   b.add(new THREE.ConeGeometry(2.6, 2.4, 20), M.roof, [0, 8.8, 0]);
-  b.add(new THREE.BoxGeometry(1.2, 2.1, 0.3), M.wood, [0, 1.05, 2.72]);
-  b.add(new THREE.BoxGeometry(0.7, 0.9, 0.2), M.wood, [0, 5, 2.4]);
+  b.add(beam(1.2, 2.1, 0.3), M.wood, [0, 1.05, 2.72]);
+  for (const s of [-1, 1]) b.add(beam(0.22, 2.3, 0.36), M.menhir, [s * 0.72, 1.1, 2.72]);
+  b.add(beam(1.9, 0.3, 0.42), M.menhir, [0, 2.32, 2.7]);
+  b.add(beam(0.7, 0.9, 0.2), M.wood, [0, 5, 2.4]);
+  b.add(beam(1.05, 0.14, 0.4), M.menhir, [0, 4.5, 2.42]);
+  b.add(new THREE.CylinderGeometry(2.28, 2.2, 0.35, 20), M.wood, [0, 7.65, 0]);
+  rod(b, M.wood, [0, 9.8, 0], [0, 10.6, 0], 0.05);
   b.add(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 8), M.wood, [0, 7, 2.6], [Math.PI / 2, 0, 0]);
   b.build(g);
   const sails = new THREE.Group();
@@ -101,8 +120,12 @@ function mill(M) {
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
     const out = (d, side = 0) => [Math.sin(a) * d + Math.cos(a) * side, Math.cos(a) * d - Math.sin(a) * side, 0];
-    s.add(new THREE.BoxGeometry(0.14, 5.6, 0.12), M.wood, out(2.8), [0, 0, -a]);
-    s.add(new THREE.PlaneGeometry(1.1, 4.2), M.sail, out(3.3, 0.6), [0, 0, -a]);
+    // (une vergue, un treillis de lattes, et la toile tendue sur les deux tiers)
+    s.add(beam(0.14, 5.6, 0.12), M.spar, out(2.8), [0, 0, -a]);
+    s.add(beam(0.05, 4.4, 0.05), M.spar, out(3.3, 1.12), [0, 0, -a]);
+    s.add(beam(0.04, 4.4, 0.04), M.spar, out(3.3, 0.6), [0, 0, -a]);
+    for (let k = 0; k <= 9; k++) s.add(beam(1.12, 0.04, 0.04), M.spar, out(1.15 + k * 0.478, 0.58), [0, 0, -a]);
+    s.add(new THREE.PlaneGeometry(1.02, 3.1).translate(0, 0, 0.035), M.sail, out(3.85, 0.6), [0, 0, -a]);
   }
   s.build(sails);
   sails.position.set(0, 7, 3.45);
@@ -114,8 +137,11 @@ function mill(M) {
 function standingStones(M, groundAt) {
   const b = new MeshBatch();
   const stones = [[-5, 1.6, 2.1], [-2.6, 2.6, 0.4], [0, 3.6, 0], [2.7, 2.4, 0.5], [5.1, 1.9, 2.2]];
+  const put = yardKit(b);
   stones.forEach(([x, h, z], i) => {
-    b.add(stoneBlock(0.95, h + 0.8, 0.6, i + 1), M.menhir, [x, groundAt(x, z) + h / 2 - 0.4, z], [0, i * 0.5, (i - 2) * 0.03]);
+    // (un vrai rocher dressé ; sinon un bloc taillé)
+    if (put) put('stone', [x, groundAt(x, z) - 0.6, z], [0.04 * (i - 2), i * 1.3, (i - 2) * 0.05], [4.6, (h + 0.9) / 0.2, 3.1]);
+    else b.add(stoneBlock(0.95, h + 0.8, 0.6, i + 1), M.menhir, [x, groundAt(x, z) + h / 2 - 0.4, z], [0, i * 0.5, (i - 2) * 0.03]);
   });
   const g = new THREE.Group();
   b.build(g);

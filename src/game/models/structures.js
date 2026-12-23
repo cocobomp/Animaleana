@@ -5,42 +5,23 @@
 // Les pièces fixes sont fusionnées par matériau (un appel de rendu par matériau).
 
 import * as THREE from 'three';
-import { signTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal } from '../textures.js';
+import { signTexture } from '../textures.js';
 import { MeshBatch } from './shapes.js';
+import { hutch as hutchModel, kennel as kennelModel } from './equipment.js';
+import { facadeMaterial } from './facade.js';
+import { beam, dryHay, hay, hayPatch, iron, painted, PAINT, plain, rod, roofing as smallRoof, roundBale, stone as propStone, tub, wood, WOOD, zinc } from './propKit.js';
+import { yardKit } from './yardKit.js';
 import { STRUCTURES } from '../../sim/construction.js';
 import { salonModel } from './salon.js'; // salon de toilettage (métier Toiletteur)
 import { coopModel } from './coop.js'; // 🐔 le poulailler
 import { sandGeometry, sandMaterial } from './buildings.js'; // sable des carrières au ras du terrain
 
-const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+const mat = plain;
 const FLAT = () => 0;
 
-/** Copie d'une texture partagée avec sa propre répétition. */
-function tiled(tex, rx = 1, ry = 1, rot = 0) {
-  const t = tex.clone();
-  t.repeat.set(rx, ry);
-  if (rot) {
-    t.center.set(0.5, 0.5);
-    t.rotation = rot;
-  }
-  t.userData = {};
-  return t;
-}
-
-/** Couleur + relief (relief seulement en qualité « high »). */
-function surface(kind, colorTex, rx = 1, ry = 1, rot = 0, scale = 0.7) {
-  const out = { map: tiled(colorTex, rx, ry, rot) };
-  const n = buildingNormal(kind);
-  if (n) {
-    out.normalMap = tiled(n, rx, ry, rot);
-    out.normalScale = new THREE.Vector2(scale, scale);
-  }
-  return out;
-}
-
-const planks = (color, rx = 1, ry = 1, rough = 0.85) => mat(color, rough, surface('planks', planksTexture(), rx, ry, 0, 0.7));
-const roofing = (color, kind = 'shingle') => mat(color, 0.8, surface(`roof-${kind}`, roofTexture(kind), 0.5, 0.5, Math.PI / 2, 0.8));
-const stone = (color = 0xd0cac0) => mat(color, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9));
+/** Bardage ou planches (photos de facade.js) ; les couleurs demandées sont celles de l'ancien bois peint. */
+const planks = (color) => wood(color, { rotate: true });
+const stone = (color = 0xd0cac0) => propStone(color);
 
 /** Les pièces d'un groupe s'accumulent dans un lot, construit par flush(). */
 function batchOf(parent) {
@@ -60,7 +41,7 @@ function flush(parent) {
 
 /** Boîte dont les UV suivent les mètres (une tuile de texture = `tile` mètres). */
 function box(w, h, d, tile = 2) {
-  const g = new THREE.BoxGeometry(w, h, d);
+  const g = beam(w, h, d);
   const uv = g.attributes.uv;
   const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) {
@@ -90,7 +71,7 @@ function gableGeo(w, d, h, overhang = 0.3) {
 /** Toit complet : pans, faîtage et pignons (triangles de mur). */
 function roof(parent, w, d, h, y, material, wallMat, overhang = 0.3, tile = 1.6) {
   add(parent, gableGeo(w, d, h, overhang), material, [0, y, 0]);
-  add(parent, new THREE.BoxGeometry(w + overhang * 2 + 0.1, 0.14, 0.3), mat(new THREE.Color(material.color).multiplyScalar(0.8).getHex(), 0.7), [0, y + h + 0.02, 0]);
+  add(parent, beam(w + overhang * 2 + 0.1, 0.14, 0.3), mat(new THREE.Color(material.color).multiplyScalar(0.8).getHex(), 0.7), [0, y + h + 0.02, 0]);
   if (wallMat) {
     const gable = new THREE.Shape();
     gable.moveTo(-d / 2, 0);
@@ -107,8 +88,8 @@ function roof(parent, w, d, h, y, material, wallMat, overhang = 0.3, tile = 1.6)
 }
 
 /** Panneau avec un texte (nom de la construction). */
-function sign(parent, text, emoji, pos, width = 2.4, bg = '#5b4636') {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), new THREE.MeshStandardMaterial({ map: signTexture(text, bg, '#fff8e8', emoji), roughness: 0.7 }));
+function sign(parent, text, pos, width = 2.4, bg = '#4a3a2c') {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), new THREE.MeshStandardMaterial({ map: signTexture(text, bg), roughness: 0.7 }));
   m.position.set(...pos);
   parent.add(m);
   return m;
@@ -124,10 +105,10 @@ function foundation(parent, w, d) {
  * Les poteaux suivent le sol (instances), les lisses relient les poteaux (un seul maillage).
  */
 function fenceRect(parent, w, d, gate, ground, style = 'white') {
-  const wood = style === 'white' ? planks(0xeee6d8, 0.15, 0.6, 0.75) : planks(0x8a6440, 0.15, 0.6, 0.9);
+  const wood = style === 'white' ? painted() : planks(0x7f6c55);
   const rails = style === 'ranch' ? [0.35, 0.75, 1.15] : [0.5, 1.05];
   const postH = style === 'ranch' ? 1.45 : 1.3;
-  const postGeo = new THREE.BoxGeometry(style === 'ranch' ? 0.2 : 0.14, postH, style === 'ranch' ? 0.2 : 0.14);
+  const postGeo = new THREE.CylinderGeometry(style === 'ranch' ? 0.1 : 0.075, style === 'ranch' ? 0.12 : 0.09, postH, 8);
   const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
   // Chemin : avant-droite de l'ouverture → coins → avant-gauche de l'ouverture.
   const path = [[gate / 2, d / 2], corners[2], corners[1], corners[0], corners[3], [-gate / 2, d / 2]];
@@ -153,58 +134,51 @@ function fenceRect(parent, w, d, gate, ground, style = 'white') {
     const len = Math.hypot(bx - ax, bz - az, yb - ya);
     const rot = new THREE.Euler(0, -Math.atan2(bz - az, bx - ax), Math.atan2(yb - ya, Math.hypot(bx - ax, bz - az)), 'YZX');
     for (const y of rails) {
-      add(parent, new THREE.BoxGeometry(len, 0.1, 0.06), wood, [(ax + bx) / 2, (ya + yb) / 2 + y, (az + bz) / 2], rot);
+      add(parent, beam(len, 0.12, 0.05), wood, [(ax + bx) / 2, (ya + yb) / 2 + y, (az + bz) / 2], rot);
     }
   }
   // Poteaux de l'ouverture un peu plus hauts, avec un chapeau.
   for (const sx of [-1, 1]) {
-    add(parent, new THREE.BoxGeometry(0.2, postH + 0.3, 0.2), wood, [sx * gate / 2, ground(sx * gate / 2, d / 2) + (postH + 0.3) / 2 - 0.05, d / 2]);
-    add(parent, new THREE.BoxGeometry(0.28, 0.06, 0.28), wood, [sx * gate / 2, ground(sx * gate / 2, d / 2) + postH + 0.27, d / 2]);
+    add(parent, beam(0.2, postH + 0.3, 0.2), wood, [sx * gate / 2, ground(sx * gate / 2, d / 2) + (postH + 0.3) / 2 - 0.05, d / 2]);
+    add(parent, beam(0.28, 0.06, 0.28), wood, [sx * gate / 2, ground(sx * gate / 2, d / 2) + postH + 0.27, d / 2]);
   }
 }
 
 function trough(parent, x, z, y = 0) {
-  add(parent, new THREE.BoxGeometry(1.8, 0.55, 0.7), mat(0x7d8a92, 0.4, { metalness: 0.4 }), [x, y + 0.27, z]);
-  add(parent, new THREE.BoxGeometry(1.86, 0.06, 0.76), mat(0x7d8a92, 0.4, { metalness: 0.4 }), [x, y + 0.55, z]);
-  add(parent, new THREE.BoxGeometry(1.6, 0.05, 0.5), mat(0x4a8fb5, 0.1, { metalness: 0.3 }), [x, y + 0.52, z]);
+  const b = batchOf(parent);
+  const metal = zinc();
+  b.local([x, y, z], 0, () => {
+    b.local([0, 0.08, 0], 0, () => tub(b, metal, [1.8, 0.48, 0.7], 0.045, 0.012));
+    for (const s of [-1, 1]) {
+      rod(b, metal, [-0.9, 0.56, s * 0.34], [0.9, 0.56, s * 0.34], 0.026);
+      b.add(beam(0.08, 0.1, 0.72), metal, [s * 0.65, 0.05, 0]);
+    }
+    b.add(new THREE.PlaneGeometry(1.72, 0.62).rotateX(-Math.PI / 2), plain(0x2b474c, 0.07, { envMapIntensity: 1.4 }), [0, 0.48, 0]);
+  });
 }
 
 function hayBale(parent, x, z, y = 0, ry = 0) {
-  add(parent, new THREE.CylinderGeometry(0.6, 0.6, 1.1, 14), mat(0xffffff, 1, { map: tiled(strawTexture(), 3, 1) }), [x, y + 0.6, z], [0, ry, Math.PI / 2]);
+  add(parent, roundBale(0.62, 1.15, x), hay(), [x, y, z], [0, ry, 0]);
+}
+
+/** Panneau planté devant un enclos : l'enseigne sur ses deux poteaux. */
+function fieldSign(parent, text, [x, y, z], width) {
+  const g = new THREE.Group();
+  const frame = planks(WOOD.dark);
+  for (const s of [-1, 1]) add(g, beam(0.09, 1.65, 0.09), frame, [x + (s * width) / 2.3, y + 0.78, z - 0.06]);
+  add(g, beam(width + 0.08, width / 4 + 0.08, 0.045), frame, [x, y + 1.35, z - 0.03]);
+  flush(g);
+  parent.add(g);
+  sign(g, text, [x, y + 1.35, z], width);
 }
 
 // ---------------------------------------------------------------- abris pour animaux
 
-function kennel(label) {
+/** Niche ou clapier posé par le joueur : le modèle de la ferme, avec son nom au fronton. */
+function named(model, label, pos, width) {
   const g = new THREE.Group();
-  const wood = planks(0xb5793f, 0.6, 0.6);
-  add(g, box(1.3, 0.9, 1.5, 1), wood, [0, 0.45, -0.1]);
-  add(g, gableGeo(1.5, 1.3, 0.55, 0.15), roofing(0x9c5a44), [0, 0.9, -0.1], [0, Math.PI / 2, 0]);
-  // Entrée arrondie et encadrement clair.
-  const dark = mat(0x2a1d12, 1);
-  const trim = mat(0xf2ede4, 0.7);
-  add(g, new THREE.CircleGeometry(0.36, 18), trim, [0, 0.42, 0.655]);
-  add(g, new THREE.PlaneGeometry(0.72, 0.42), trim, [0, 0.2, 0.655]);
-  add(g, new THREE.CircleGeometry(0.3, 18), dark, [0, 0.42, 0.66]);
-  add(g, new THREE.PlaneGeometry(0.6, 0.38), dark, [0, 0.2, 0.66]);
-  add(g, new THREE.CylinderGeometry(0.2, 0.22, 0.08, 16), mat(0x3f7cc4, 0.4), [0.55, 0.04, 0.75]);
-  flush(g);
-  sign(g, label, '🐶', [0, 1.22, 0.36], 0.9);
-  return g;
-}
-
-function hutch(label) {
-  const g = new THREE.Group();
-  const wood = planks(0xc69a62, 0.6, 0.6);
-  for (const [x, z] of [[-0.85, -0.35], [0.85, -0.35], [-0.85, 0.35], [0.85, 0.35]]) add(g, new THREE.BoxGeometry(0.1, 0.5, 0.1), wood, [x, 0.25, z]);
-  add(g, box(1.8, 0.75, 0.8, 1), wood, [0, 0.88, 0]);
-  // Grillage devant et petite porte pleine.
-  add(g, new THREE.PlaneGeometry(1.0, 0.55), mat(0xd8dde0, 0.4, { transparent: true, opacity: 0.55, metalness: 0.5 }), [-0.3, 0.88, 0.41]);
-  add(g, new THREE.BoxGeometry(0.55, 0.55, 0.04), planks(0x8d6a40, 0.3, 0.3), [0.55, 0.88, 0.41]);
-  add(g, new THREE.BoxGeometry(2, 0.08, 1.05), roofing(0x5a6b4a), [0, 1.3, 0], [0.12, 0, 0]);
-  add(g, new THREE.BoxGeometry(0.6, 0.06, 0.9), mat(0xffffff, 1, { map: tiled(strawTexture(), 1, 1) }), [-0.3, 0.52, 0.3]);
-  flush(g);
-  sign(g, label, '🐰', [0, 1.55, 0.2], 1.0);
+  g.add(model);
+  sign(g, label, pos, width);
   return g;
 }
 
@@ -213,7 +187,7 @@ function paddockModel(def, label, ground) {
   fenceRect(g, def.w, def.d, def.gate, ground, 'white');
   trough(g, def.w / 2 - 1.6, -def.d / 2 + 1, ground(def.w / 2 - 1.6, -def.d / 2 + 1));
   flush(g);
-  sign(g, label, '🐴', [def.gate / 2 + 1.4, ground(def.gate / 2 + 1.4, def.d / 2) + 1.45, def.d / 2 + 0.05], 1.8);
+  fieldSign(g, label, [def.gate / 2 + 1.4, ground(def.gate / 2 + 1.4, def.d / 2), def.d / 2 + 0.2], 1.5);
   return g;
 }
 
@@ -223,7 +197,7 @@ function pastureModel(def, label, ground) {
   trough(g, -def.w / 2 + 1.6, -def.d / 2 + 1, ground(-def.w / 2 + 1.6, -def.d / 2 + 1));
   hayBale(g, def.w / 2 - 2, -def.d / 2 + 1.5, ground(def.w / 2 - 2, -def.d / 2 + 1.5));
   flush(g);
-  sign(g, label, '🐑', [def.gate / 2 + 1.4, ground(def.gate / 2 + 1.4, def.d / 2) + 1.45, def.d / 2 + 0.05], 1.8);
+  fieldSign(g, label, [def.gate / 2 + 1.4, ground(def.gate / 2 + 1.4, def.d / 2), def.d / 2 + 0.2], 1.5);
   return g;
 }
 
@@ -231,19 +205,21 @@ function pastureModel(def, label, ground) {
 function shelterModel(def, label) {
   const g = new THREE.Group();
   const { w, d } = def;
-  const wood = planks(0x7a5236, 0.3, 0.3);
-  const plank = planks(0x8b6a4a, 1, 1);
+  const wood = planks(WOOD.dark);
+  const plank = planks(WOOD.mid);
   for (const x of [-w / 2, 0, w / 2]) {
-    add(g, new THREE.BoxGeometry(0.2, 2.8, 0.2), wood, [x, 1.4, d / 2 - 0.1]);
-    add(g, new THREE.BoxGeometry(0.2, 2.3, 0.2), wood, [x, 1.15, -d / 2 + 0.1]);
+    add(g, beam(0.2, 2.8, 0.2), wood, [x, 1.4, d / 2 - 0.1]);
+    add(g, beam(0.2, 2.3, 0.2), wood, [x, 1.15, -d / 2 + 0.1]);
   }
   add(g, box(w, 2.2, 0.12, 1.6), plank, [0, 1.1, -d / 2 + 0.06]);
   add(g, box(0.12, 2.2, d - 0.3, 1.6), plank, [-w / 2 + 0.06, 1.1, 0]);
   add(g, box(0.12, 2.2, d - 0.3, 1.6), plank, [w / 2 - 0.06, 1.1, 0]);
-  add(g, new THREE.BoxGeometry(w + 0.8, 0.12, d + 0.8), roofing(0x4f5a46), [0, 2.6, 0], [-0.12, 0, 0]);
-  add(g, new THREE.BoxGeometry(w - 0.4, 0.06, d - 0.4), mat(0xffffff, 1, { map: tiled(strawTexture(), 3, 2) }), [0, 0.03, 0]);
+  for (let i = 0; i <= 6; i++) add(g, beam(0.08, 0.12, d + 0.7), wood, [-w / 2 + (i * w) / 6, 2.52, 0], [-0.12, 0, 0]);
+  add(g, beam(w + 0.7, 0.03, d + 0.7), planks(WOOD.dark), [0, 2.6, 0], [-0.12, 0, 0]);
+  add(g, beam(w + 0.8, 0.06, d + 0.8), smallRoof(0x5a5f63, 'slate', { scale: 0.8 }), [0, 2.65, 0], [-0.12, 0, 0]);
+  add(g, hayPatch(w - 0.3, d - 0.2, 0.1, 1), dryHay(), [0, 0.03, 0]);
   flush(g);
-  sign(g, label, '🛖', [0, 2.35, d / 2 + 0.02], 1.8);
+  sign(g, label, [0, 2.35, d / 2 + 0.02], 1.8);
   return g;
 }
 
@@ -254,26 +230,26 @@ function barnModel(def, label, scale = 1) {
   const d = def.d * scale;
   const h = 4.2 * Math.min(1, scale + 0.15);
   foundation(g, w, d);
-  const wall = planks(0xa63a2c, 1, 1);
+  const wall = facadeMaterial('siding', 0x8a4a38, { rotate: true }) ?? planks(0x8a4a38);
   add(g, box(w, h, d, 1.6), wall, [0, h / 2, 0]);
   const rh = 2.8 * scale + 0.4;
-  roof(g, w, d, rh, h, roofing(0x4a4744, 'shingle'), wall, 0.4);
-  const white = mat(0xf2ede4, 0.6);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, new THREE.BoxGeometry(0.2, h, 0.2), white, [sx * (w / 2 + 0.01), h / 2, sz * (d / 2 + 0.01)]);
+  roof(g, w, d, rh, h, smallRoof(0x5a5f63, 'slate', { scale: 1 }), wall, 0.4);
+  const white = painted();
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, beam(0.2, h, 0.2), white, [sx * (w / 2 + 0.01), h / 2, sz * (d / 2 + 0.01)]);
   const doorW = Math.min(4, w * 0.35);
-  add(g, new THREE.BoxGeometry(doorW, 3, 0.1), planks(0x7a2a20, 0.5, 0.5, 0.7), [0, 1.5, d / 2 + 0.04]);
-  add(g, new THREE.BoxGeometry(doorW + 0.2, 0.14, 0.14), white, [0, 3.05, d / 2 + 0.07]);
+  add(g, beam(doorW, 3, 0.1), planks(0x5f3a2c), [0, 1.5, d / 2 + 0.04]);
+  add(g, beam(doorW + 0.2, 0.14, 0.14), white, [0, 3.05, d / 2 + 0.07]);
   for (const s of [-1, 1]) {
-    add(g, new THREE.BoxGeometry(0.12, 3.1, 0.14), white, [s * (doorW / 2 + 0.05), 1.55, d / 2 + 0.07]);
-    add(g, new THREE.BoxGeometry(0.1, 3.4, 0.12), white, [s * doorW / 4, 1.5, d / 2 + 0.09], [0, 0, s * 0.72]);
+    add(g, beam(0.12, 3.1, 0.14), white, [s * (doorW / 2 + 0.05), 1.55, d / 2 + 0.07]);
+    add(g, beam(0.1, 3.4, 0.12), white, [s * doorW / 4, 1.5, d / 2 + 0.09], [0, 0, s * 0.72]);
   }
-  add(g, new THREE.BoxGeometry(0.08, 3.0, 0.14), white, [0, 1.5, d / 2 + 0.09]);
+  add(g, beam(0.08, 3.0, 0.14), white, [0, 1.5, d / 2 + 0.09]);
   // Trappe du fenil dans le pignon avant.
-  add(g, new THREE.BoxGeometry(1.2, 1, 0.1), white, [0, h + 0.9 * scale, d / 2 + 0.2]);
-  add(g, new THREE.BoxGeometry(1.0, 0.8, 0.1), mat(0x2a1a14, 0.9), [0, h + 0.9 * scale, d / 2 + 0.22]);
+  add(g, beam(1.2, 1, 0.1), white, [0, h + 0.9 * scale, d / 2 + 0.2]);
+  add(g, beam(1.0, 0.8, 0.1), mat(0x2a1a14, 0.9), [0, h + 0.9 * scale, d / 2 + 0.22]);
   hayBale(g, -w / 2 + 0.9, d / 2 + 1);
   flush(g);
-  sign(g, label, '🌾', [0, h - 0.5, d / 2 + 0.06], Math.min(3, w * 0.3), '#6b241b');
+  sign(g, label, [0, h - 0.5, d / 2 + 0.06], Math.min(3, w * 0.3), '#4a2c22');
   return g;
 }
 
@@ -283,23 +259,23 @@ function stableModel(def, label) {
   const { w, d } = def;
   const h = 3.3;
   foundation(g, w, d);
-  const wall = planks(0xc9a77a, 1, 1);
+  const wall = facadeMaterial('siding', 0x9a7a58, { rotate: true }) ?? planks(0x9a7a58);
   add(g, box(w, h, d, 1.6), wall, [0, h / 2, 0]);
-  roof(g, w, d, 1.8, h, roofing(0x3e4a52, 'slate'), wall, 1);
-  const doorMat = planks(0x3f6b55, 0.5, 0.5, 0.7);
-  const trim = mat(0xf2ede4, 0.7);
-  const dark = mat(0x1d2420, 1);
+  roof(g, w, d, 1.8, h, smallRoof(0x5a5f63, 'slate', { scale: 1 }), wall, 1);
+  const doorMat = planks(0x3c5a4b);
+  const trim = painted();
+  const dark = plain(0x1d2420, 1);
   for (let i = 0; i < 4; i++) {
     const x = -w / 2 + 2 + i * 4;
-    add(g, new THREE.BoxGeometry(1.6, 1.3, 0.1), doorMat, [x, 0.65, d / 2 + 0.05]);
-    add(g, new THREE.BoxGeometry(1.6, 0.9, 0.06), dark, [x, 1.8, d / 2 + 0.02]);
-    add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), trim, [x, 1.32, d / 2 + 0.06]);
-    add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), trim, [x, 2.28, d / 2 + 0.06]);
-    for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.08, 2.3, 0.14), trim, [x + s * 0.82, 1.15, d / 2 + 0.06]);
-    add(g, new THREE.BoxGeometry(0.08, 1.3, 0.14), trim, [x, 0.65, d / 2 + 0.07], [0, 0, 0.9]);
+    add(g, beam(1.6, 1.3, 0.1), doorMat, [x, 0.65, d / 2 + 0.05]);
+    add(g, beam(1.6, 0.9, 0.06), dark, [x, 1.8, d / 2 + 0.02]);
+    add(g, beam(1.7, 0.08, 0.14), trim, [x, 1.32, d / 2 + 0.06]);
+    add(g, beam(1.7, 0.08, 0.14), trim, [x, 2.28, d / 2 + 0.06]);
+    for (const s of [-1, 1]) add(g, beam(0.08, 2.3, 0.14), trim, [x + s * 0.82, 1.15, d / 2 + 0.06]);
+    add(g, beam(0.08, 1.3, 0.14), trim, [x, 0.65, d / 2 + 0.07], [0, 0, 0.9]);
   }
   flush(g);
-  sign(g, label, '🐴', [0, 2.75, d / 2 + 0.06], 3, '#2f4a3c');
+  sign(g, label, [0, 2.75, d / 2 + 0.06], 3, '#2f4a3c');
   return g;
 }
 
@@ -312,12 +288,12 @@ function arenaModel(def, label, ground) {
   const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xb09a75, { w: w - 0.3, d: d - 0.3, raked: 0.6 }));
   sand.receiveShadow = true;
   g.add(sand);
-  const red = mat(0xc8463c, 0.6);
-  const white = mat(0xf2f2f2, 0.6);
+  const red = painted(PAINT.oxblood);
+  const white = painted();
   for (const z of [-d / 4, d / 6]) {
     const y = ground(0, z);
-    add(g, new THREE.BoxGeometry(0.15, 1.3, 0.15), white, [-1.6, y + 0.65, z]);
-    add(g, new THREE.BoxGeometry(0.15, 1.3, 0.15), white, [1.6, y + 0.65, z]);
+    add(g, beam(0.15, 1.3, 0.15), white, [-1.6, y + 0.65, z]);
+    add(g, beam(0.15, 1.3, 0.15), white, [1.6, y + 0.65, z]);
     add(g, new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), red, [0, y + 0.85, z], [0, 0, Math.PI / 2]);
     add(g, new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), white, [0, y + 0.45, z], [0, 0, Math.PI / 2]);
   }
@@ -325,12 +301,12 @@ function arenaModel(def, label, ground) {
   // Lettres de dressage
   const letters = [['A', 0, d / 2 - 0.6], ['C', 0, -d / 2 + 0.6], ['E', -w / 2 + 0.6, 0], ['B', w / 2 - 0.6, 0]];
   for (const [txt, x, z] of letters) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshStandardMaterial({ map: signTexture(txt, '#ffffff', '#2b2b2b'), roughness: 0.7, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshStandardMaterial({ map: signTexture(txt, '#e6e0d3', '#1b211e'), roughness: 0.7, side: THREE.DoubleSide }));
     m.position.set(x, ground(x, z) + 0.7, z);
     m.lookAt(new THREE.Vector3(0, m.position.y, 0));
     g.add(m);
   }
-  sign(g, label, '🏇', [def.gate / 2 + 1.5, ground(def.gate / 2 + 1.5, d / 2) + 1.45, d / 2 + 0.05], 2);
+  fieldSign(g, label, [def.gate / 2 + 1.5, ground(def.gate / 2 + 1.5, d / 2), d / 2 + 0.2], 1.6);
   return g;
 }
 
@@ -339,17 +315,17 @@ function ranchModel(def, label, ground) {
   const g = new THREE.Group();
   const { w, d } = def;
   fenceRect(g, w, d, def.gate, ground, 'ranch');
-  const wood = planks(0x6d4a2c, 0.3, 0.3);
+  const wood = planks(WOOD.dark);
   // Arche d'entrée avec le panneau du ranch
   const gy = ground(0, d / 2);
-  for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.3, 4, 0.3), wood, [s * (def.gate / 2 + 0.2), gy + 2, d / 2]);
-  add(g, new THREE.BoxGeometry(def.gate + 1.2, 0.3, 0.3), wood, [0, gy + 3.9, d / 2]);
+  for (const s of [-1, 1]) add(g, beam(0.3, 4, 0.3), wood, [s * (def.gate / 2 + 0.2), gy + 2, d / 2]);
+  add(g, beam(def.gate + 1.2, 0.3, 0.3), wood, [0, gy + 3.9, d / 2]);
   // (places par rapport aux bords : le ranch peut être agrandi)
   trough(g, w / 2 - 6, 2, ground(w / 2 - 6, 2));
   hayBale(g, -2, -4, ground(-2, -4), 0.5);
   hayBale(g, w / 2 - 2, 6, ground(w / 2 - 2, 6), 1.2);
   flush(g);
-  const s1 = sign(g, label, '🤠', [0, gy + 3.25, d / 2 + 0.17], 3.4, '#5a3a22');
+  const s1 = sign(g, label, [0, gy + 3.25, d / 2 + 0.17], 3.4, '#5a3a22');
   const s2 = s1.clone();
   s2.rotation.y = Math.PI;
   s2.position.z = d / 2 - 0.17;
@@ -373,19 +349,24 @@ export const RANCH_BARN = ranchBarn();
 
 // ---------------------------------------------------------------- décorations
 
-const FLOWER_COLORS = [0xe8556d, 0xf5d547, 0xffffff, 0x9d7de0, 0xff8c42];
-
+/** Massif fleuri dans son cadre de planches. */
 function flowerBed() {
   const g = new THREE.Group();
-  add(g, new THREE.BoxGeometry(2, 0.22, 1), planks(0x8a6a4a, 1, 0.3), [0, 0.11, 0]);
-  add(g, new THREE.BoxGeometry(1.8, 0.06, 0.8), mat(0x4a3424, 1), [0, 0.22, 0]);
-  const stem = mat(0x4f8a32, 0.9);
-  const petals = FLOWER_COLORS.map((c) => mat(c, 0.6));
-  for (let i = 0; i < 18; i++) {
-    const x = -0.8 + (i % 6) * 0.32;
-    const z = -0.28 + Math.floor(i / 6) * 0.28;
-    add(g, new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4), stem, [x, 0.38, z]);
-    add(g, new THREE.IcosahedronGeometry(0.09, 1), petals[i % petals.length], [x, 0.55, z]);
+  const b = batchOf(g);
+  const frame = wood(WOOD.grey);
+  for (const s of [-1, 1]) {
+    b.add(beam(2, 0.24, 0.07), frame, [0, 0.12, s * 0.47]);
+    b.add(beam(0.07, 0.24, 0.9), frame, [s * 0.97, 0.12, 0]);
+  }
+  b.add(hayPatch(1.95, 0.95, 0.12, 3), mat(0x4b3a2b, 1), [0, 0.14, 0]);
+  const put = yardKit(b);
+  const leaf = plain(0x4c7038, 0.85);
+  leaf.userData.plant = 'leaf';
+  for (let i = 0; i < 10; i++) {
+    const at = [-0.76 + (i % 5) * 0.38, 0.2, i < 5 ? -0.22 : 0.2];
+    if (!put) b.add(new THREE.IcosahedronGeometry(0.16, 1), leaf, at);
+    else if (i % 4 === 1) put('fern', at, i * 1.3, 0.8);
+    else put('gazania', at, i * 2.1, 2);
   }
   return flush(g);
 }
@@ -402,23 +383,26 @@ function tree() {
 
 function bench() {
   const g = new THREE.Group();
-  const wood = planks(0x9a6a3e, 1, 0.3, 0.8);
-  const iron = mat(0x2b2b2b, 0.5, { metalness: 0.5 });
-  add(g, new THREE.BoxGeometry(1.8, 0.08, 0.45), wood, [0, 0.45, 0]);
-  add(g, new THREE.BoxGeometry(1.8, 0.4, 0.06), wood, [0, 0.75, -0.2], [-0.15, 0, 0]);
-  for (const x of [-0.8, 0.8]) add(g, new THREE.BoxGeometry(0.08, 0.45, 0.45), iron, [x, 0.22, 0]);
+  const put = yardKit(batchOf(g));
+  if (put) put('bench', [0, 0, 0], 0, [0.8, 1, 0.9]);
+  else {
+    const seat = wood(WOOD.light);
+    add(g, beam(1.8, 0.08, 0.45), seat, [0, 0.45, 0]);
+    add(g, beam(1.8, 0.4, 0.06), seat, [0, 0.75, -0.2], [-0.15, 0, 0]);
+    for (const x of [-0.8, 0.8]) add(g, beam(0.08, 0.45, 0.45), iron(), [x, 0.22, 0]);
+  }
   return flush(g);
 }
 
 function fenceSegment(ground) {
   const g = new THREE.Group();
-  const wood = planks(0x8a6440, 0.15, 0.6, 0.9);
-  for (const x of [-2, 0, 2]) add(g, new THREE.BoxGeometry(0.14, 1.2, 0.14), wood, [x, ground(x, 0) + 0.55, 0]);
+  const wood = planks(0x7f6c55);
+  for (const x of [-2, 0, 2]) add(g, beam(0.14, 1.2, 0.14), wood, [x, ground(x, 0) + 0.55, 0]);
   for (const y of [0.45, 0.95]) {
     for (const [a, b] of [[-2, 0], [0, 2]]) {
       const ya = ground(a, 0);
       const yb = ground(b, 0);
-      add(g, new THREE.BoxGeometry(2, 0.1, 0.06), wood, [(a + b) / 2, (ya + yb) / 2 + y, 0], [0, 0, Math.atan2(yb - ya, 2)]);
+      add(g, beam(2, 0.1, 0.06), wood, [(a + b) / 2, (ya + yb) / 2 + y, 0], [0, 0, Math.atan2(yb - ya, 2)]);
     }
   }
   return flush(g);
@@ -433,8 +417,8 @@ function fenceSegment(ground) {
 export function buildStructureModel(type, label = '', ground = FLAT, size = null) {
   const def = size ? { ...STRUCTURES[type], w: size.w, d: size.d } : STRUCTURES[type];
   switch (type) {
-    case 'kennel': return kennel(label);
-    case 'hutch': return hutch(label);
+    case 'kennel': return named(kennelModel(), label, [0, 1.18, 0.81], 0.62);
+    case 'hutch': return named(hutchModel(), label, [0, 1.17, 0.62], 0.56);
     case 'paddockSmall':
     case 'paddockLarge': return paddockModel(def, label, ground);
     case 'pasture': return pastureModel(def, label, ground);

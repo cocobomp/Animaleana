@@ -238,6 +238,33 @@ coupés, nettoyés et allégés par `tools/sons/build.py`, qui liste le numéro 
 dans `public/sounds/`. Les sons de l'interface (boutons, pièces, mini-jeux) sont fabriqués par le code.
 
 
+## Objets de la cour
+
+Les objets de la cour et des lieux de voyage sont des modèles de [Poly Haven](https://polyhaven.com), sous licence
+[CC0 1.0](https://polyhaven.com/license) (domaine public, aucune attribution exigée : merci à leurs auteurs). Ils sont
+réunis et allégés dans `public/models/cour.glb` par `tools/decor/objets.mjs` (un seul atlas d'images en WebP, maillages
+simplifiés et compressés) ; le détail est dans `public/models/LICENSES/polyhaven-objets-cour.txt`. S'ils manquent, des
+formes simples les remplacent (`src/game/yardProps.js`). Le foin et la tôle galvanisée (`public/textures/bld-hay*.webp`,
+`bld-metal*.webp`) sont calculés par le même outil.
+
+| Modèle | Auteurs | Dans le jeu |
+| --- | --- | --- |
+| [*Wine Barrel 01*](https://polyhaven.com/a/wine_barrel_01) | James Ray Cock | tonneaux |
+| [*Wooden Bucket 01*](https://polyhaven.com/a/wooden_bucket_01) | James Ray Cock | seaux |
+| [*Planter Pot Clay*](https://polyhaven.com/a/planter_pot_clay) | Amal Kumar | pots de fleurs |
+| [*Planter Box 02*](https://polyhaven.com/a/planter_box_02) | James Ray Cock | jardinière |
+| [*Watering Can Metal 01*](https://polyhaven.com/a/watering_can_metal_01) | Charles Nderitu | arrosoir |
+| [*Wooden Crate 01*](https://polyhaven.com/a/wooden_crate_01) | James Ray Cock | coffres |
+| [*Moon Rock 02*](https://polyhaven.com/a/moon_rock_02) | Rico Cilliers, Greg Zaal, Jenelle van Heerden | bordure de pierres, menhirs |
+| [*Rubber Boots*](https://polyhaven.com/a/rubber_boots) | L | bottes |
+| [*Rusted Spade 01*](https://polyhaven.com/a/rusted_spade_01) | Blemonade | bêche |
+| [*Old Tyre*](https://polyhaven.com/a/old_tyre) | MP | pneus, roue de la brouette |
+| [*Shrub Sorrel 01*](https://polyhaven.com/a/shrub_sorrel_01) | Rico Cilliers | trèfles en fleur |
+| [*Fern 02*](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | fougères |
+| [*Flower Gazania*](https://polyhaven.com/a/flower_gazania) | James Ray Cock, Jenelle van Heerden | gazanias |
+| [*Modular Street Seating*](https://polyhaven.com/a/modular_street_seating) | Stuart Attenborrow | bancs |
+
+
 ## Meubles des intérieurs
 
 Les meubles de la maison et des bâtiments des animaux (animalerie, refuge, clinique, maison des animaux) sont des

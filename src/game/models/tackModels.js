@@ -1094,7 +1094,7 @@ export function bakeMeshes(root, keep = null, { occluder = false } = {}) {
     if (list.length > 1) list.forEach((g) => g.dispose());
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, material);
-    mesh.castShadow = true;
+    mesh.castShadow = !material.userData.isShadeless; // (petites plantes sur téléphone : yardKit.js)
     mesh.receiveShadow = true;
     mesh.userData.noOccluder = !occluder; // murs et toit : ils s'effacent quand ils cachent le joueur
     mesh.userData.baked = true;

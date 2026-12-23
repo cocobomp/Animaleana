@@ -3,8 +3,11 @@
 // paddock d'échauffement, boxes, podium, fanions). Construits seulement pendant un événement.
 
 import * as THREE from 'three';
-import { mergeStatic, grandstand, jumpObstacle, bunting, numberTexture } from './course.js';
+import { bunting, FLAG_COLORS, grandstand } from './arenaDecor.js';
+import { mergeStatic, jumpObstacle, numberTexture } from './course.js';
 import { signTexture } from '../textures.js';
+import { beam, canvasCloth, hay, hayPatch, painted, PAINT, wood, WOOD } from './propKit.js';
+import { MeshBatch } from './shapes.js';
 import { ARENA, LETTERS, RAIL_LETTERS } from '../../sim/dressage.js';
 
 const mat = (color, roughness = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -125,24 +128,46 @@ export function haltRing(color = 0xb070ff) {
 
 // ---------------------------------------------------------------- site d'un concours
 
-function tent(color) {
+/** Barnum : toile claire à quatre pans, lambrequin de couleur, mâts, et une table nappée. */
+export function tent(color) {
   const g = new THREE.Group();
-  add(g, new THREE.ConeGeometry(2.2, 1.6, 8), mat(color, 0.7), [0, 3.0, 0]);
-  add(g, new THREE.CylinderGeometry(0.06, 0.06, 2.4, 8), mat(0xf4f4f0), [0, 1.2, 0]);
-  for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) add(g, new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), mat(0xf4f4f0), [x, 1.1, z]);
-  add(g, new THREE.BoxGeometry(2.0, 0.8, 0.8), mat(0x9a7650, 0.85), [0, 0.4, 0.6]);
+  const b = new MeshBatch();
+  const canvas = canvasCloth(0xe0d9c9);
+  const trim = canvasCloth(color);
+  const pole = painted();
+  const half = 1.75;
+  b.add(new THREE.ConeGeometry(half * Math.SQRT2 + 0.12, 1.15, 4, 3, true).rotateY(Math.PI / 4), canvas, [0, 2.98, 0]);
+  for (let i = 0; i < 4; i++) {
+    b.local([0, 0, 0], (i * Math.PI) / 2, () => {
+      // (lambrequin à festons)
+      for (let k = 0; k < 7; k++) b.add(new THREE.CircleGeometry(0.27, 8, Math.PI, Math.PI).scale(1, 0.75, 1), trim, [-half + 0.25 + k * 0.5, 2.27, half + 0.05]);
+      b.add(new THREE.PlaneGeometry(half * 2 + 0.12, 0.16), trim, [0, 2.34, half + 0.05]);
+      b.add(new THREE.CylinderGeometry(0.035, 0.035, 2.4, 8), pole, [half, 1.2, half]);
+    });
+  }
+  b.add(new THREE.SphereGeometry(0.06, 8, 6), pole, [0, 3.58, 0]);
+  b.add(beam(2.2, 0.05, 0.85), wood(WOOD.light), [0, 0.8, 0.6]);
+  b.add(beam(2.12, 0.74, 0.78, 0.03), trim, [0, 0.41, 0.6]);
+  b.build(g);
   return g;
 }
 
+/** Box démontable : planches entre des montants, demi-porte, toile tendue en guise de toit, paille au sol. */
 function stallBox(color) {
   const g = new THREE.Group();
-  const wood = mat(0xd9c3a0, 0.85);
-  add(g, new THREE.BoxGeometry(2.4, 2.2, 0.08), wood, [0, 1.1, -1.2]);
-  add(g, new THREE.BoxGeometry(0.08, 2.2, 2.4), wood, [-1.2, 1.1, 0]);
-  add(g, new THREE.BoxGeometry(0.08, 2.2, 2.4), wood, [1.2, 1.1, 0]);
-  add(g, new THREE.BoxGeometry(2.4, 1.1, 0.06), wood, [0, 0.55, 1.2]); // demi-porte
-  add(g, new THREE.BoxGeometry(2.7, 0.1, 2.8), mat(color, 0.6), [0, 2.3, 0]);
-  add(g, new THREE.BoxGeometry(1.2, 0.5, 0.5), mat(0xd8b24a, 0.9), [0, 0.25, -0.6]); // paille
+  const b = new MeshBatch();
+  const plank = wood(WOOD.light);
+  const frame = wood(WOOD.dark, { rotate: true });
+  b.add(beam(2.4, 2.1, 0.05), plank, [0, 1.1, -1.2]);
+  for (const s of [-1, 1]) {
+    b.add(beam(0.05, 2.1, 2.4), plank, [s * 1.2, 1.1, 0]);
+    for (const z of [-1.2, 1.2]) b.add(beam(0.1, 2.3, 0.1), frame, [s * 1.2, 1.15, z]);
+  }
+  b.add(beam(2.2, 1.05, 0.05), plank, [0, 0.6, 1.2]);
+  for (const y of [0.16, 1.08]) b.add(beam(2.3, 0.09, 0.08), frame, [0, y, 1.21]);
+  b.add(beam(2.7, 0.05, 2.9), canvasCloth(color), [0, 2.34, 0.05], [0.06, 0, 0]);
+  b.add(hayPatch(2.3, 2.3, 0.14, 2), hay(), [0, 0.03, 0]);
+  b.build(g);
   return g;
 }
 
@@ -153,8 +178,8 @@ function stallBox(color) {
  */
 export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
   const g = new THREE.Group();
-  const white = mat(0xf6f4ee, 0.6);
-  const flagCols = [0xe0473a, 0xffcf2e, 0x2f9a4a, 0x2f6fd8, 0xb070ff, 0xff8a1f];
+  const white = painted();
+  const flagCols = FLAG_COLORS;
   const colliders = [];
   const stands = [];
 
@@ -173,7 +198,7 @@ export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
   colliders.push({ x: -hw - 2.6, z: 6, hw: 1.4, hd: hd * 0.65 + 0.2 });
 
   // Grande banderole au-dessus de l'entrée
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({ map: signTexture(name, '#b7322c', '#fff8e8', '🏆'), roughness: 0.6, side: THREE.DoubleSide }));
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({ map: signTexture(name, '#6e342c'), roughness: 0.6, side: THREE.DoubleSide }));
   banner.position.set(hw + 0.5, 5.3, 0);
   banner.rotation.y = Math.PI / 2;
   g.add(banner);
@@ -205,7 +230,7 @@ export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
   posts.forEach(([x, z], i) => im.setMatrixAt(i, m4.makeTranslation(x, 0.55, z)));
   g.add(im);
   const rail = (len, x, z, alongX) => {
-    for (const y of [0.5, 1.0]) add(g, new THREE.BoxGeometry(alongX ? len : 0.07, 0.1, alongX ? 0.07 : len), white, [x, y, z]);
+    for (const y of [0.5, 1.0]) add(g, beam(alongX ? len : 0.05, 0.12, alongX ? 0.05 : len), white, [x, y, z]);
   };
   rail(phw * 2, px, pz - phd, true);
   rail(phw * 2 - 3, px - 1.5, pz + phd, true); // ouverture côté carrière, à droite
@@ -214,19 +239,20 @@ export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
   colliders.push({ x: px, z: pz - phd, hw: phw, hd: 0.15, fence: true }, { x: px - 1.5, z: pz + phd, hw: phw - 1.5, hd: 0.15, fence: true },
     { x: px - phw, z: pz, hw: 0.15, hd: phd, fence: true }, { x: px + phw, z: pz, hw: 0.15, hd: phd, fence: true });
   for (const [x, h] of [[-4, 0.3], [4, 0.45]]) {
-    const cav = jumpObstacle({ type: 'cavaletti', width: 3, colors: [0xffcf2e, 0xffffff] }, h);
+    const cav = jumpObstacle({ type: 'cavaletti', width: 3, colors: [0xcfa649, 0xffffff] }, h);
     cav.group.position.set(px + x, 0, pz);
     cav.group.rotation.y = Math.PI / 2;
     g.add(cav.group);
   }
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(label, '#2f6fd8', '#ffffff', '🔥'), roughness: 0.6, side: THREE.DoubleSide }));
-  sign.position.set(px + phw - 2, 1.9, pz + phd);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(label, '#2a4a3b'), roughness: 0.6, side: THREE.DoubleSide }));
+  sign.position.set(px + phw - 2, 1.75, pz + phd + 0.04);
+  for (const s of [-1, 1]) add(g, beam(0.1, 2.15, 0.1), wood(WOOD.dark, { rotate: true }), [px + phw - 2 + s * 1.4, 1.05, pz + phd - 0.04]);
   g.add(sign);
 
   // Boxes temporaires à l'est du paddock
-  const boxCols = [0x2f6fd8, 0xe0473a, 0x2f9a4a, 0xff8a1f];
+  const boxCols = [PAINT.fir, PAINT.cream];
   for (let i = 0; i < 4; i++) {
-    const b = stallBox(boxCols[i]);
+    const b = stallBox(boxCols[i % boxCols.length]);
     b.position.set(12 + i * 2.7, 0, -20);
     g.add(b);
     colliders.push({ x: 12 + i * 2.7, z: -20.4, hw: 1.3, hd: 0.9 });
@@ -236,21 +262,21 @@ export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
   const podX = hw + 7;
   const podZ = -9;
   const stepH = [0.75, 0.5, 0.3];
-  const stepCol = [0xffcf2e, 0xd9d9d9, 0xcd7f32];
+  const stepCol = [0xc9a24e, 0xb9bcbd, 0xa3714a];
   const order = [[0, 0], [-1.7, 1], [1.7, 2]]; // décalage z, indice de marche
   const steps = [];
   for (const [dz, k] of order) {
     const h = stepH[k];
-    const m = add(g, new THREE.BoxGeometry(1.6, h, 1.6), mat(stepCol[k], 0.5), [podX, h / 2, podZ + dz]);
+    const m = add(g, new THREE.BoxGeometry(1.6, h, 1.6), painted(stepCol[k]), [podX, h / 2, podZ + dz]);
     const num = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshStandardMaterial({ map: numberTexture(String(k + 1)), roughness: 0.5 }));
     num.position.set(-0.81, 0, 0);
     num.rotation.y = -Math.PI / 2;
     m.add(num);
     steps[k] = { x: podX, z: podZ + dz, y: h };
   }
-  add(g, new THREE.BoxGeometry(2.6, 0.1, 6.2), mat(0xb7322c, 0.7), [podX, 0.05, podZ]); // tapis rouge
+  add(g, new THREE.BoxGeometry(2.6, 0.1, 6.2), mat(0x7a2f2c, 0.95), [podX, 0.05, podZ]); // tapis rouge
   // Deux tentes (buvette, secrétariat) de l'autre côté de l'entrée
-  for (const [z, c] of [[8, 0xe0473a], [13, 0x2f6fd8]]) {
+  for (const [z, c] of [[8, PAINT.oxblood], [13, PAINT.fir]]) {
     const te = tent(c);
     te.position.set(hw + 8, 0, z);
     g.add(te);

@@ -260,6 +260,16 @@ export const MODEL_CREDITS = [
     },
   },
   {
+    id: 'yard', file: 'cour.glb',
+    what: { fr: 'Objets de la cour et des lieux de voyage : tonneaux, bancs, pots, bottes, plantes', en: 'Yard and travel props: barrels, benches, pots, boots, plants' },
+    title: 'Wine Barrel 01 (James Ray Cock), Wooden Bucket 01 (James Ray Cock), Planter Pot Clay (Amal Kumar), Planter Box 02 (James Ray Cock), Watering Can Metal 01 (Charles Nderitu), Wooden Crate 01 (James Ray Cock), Moon Rock 02 (Rico Cilliers, Greg Zaal, Jenelle van Heerden), Rubber Boots (L), Rusted Spade 01 (Blemonade), Old Tyre (MP), Shrub Sorrel 01 (Rico Cilliers), Fern 02 (Rob Tuytel, Rico Cilliers), Flower Gazania (James Ray Cock, Jenelle van Heerden), Modular Street Seating (Stuart Attenborrow)',
+    author: 'Poly Haven', url: 'https://polyhaven.com/models', license: CC0,
+    changes: {
+      fr: 'Images réunies dans un atlas WebP, ombres des creux ajoutées à la couleur, maillages simplifiés et compressés.',
+      en: 'Images packed in one WebP atlas, crevice shading baked into the colour, meshes simplified and compressed.',
+    },
+  },
+  {
     id: 'interiors', file: 'interieurs.glb',
     what: { fr: 'Meubles de la maison, de l\'animalerie, du refuge, de la clinique et de la maison des animaux', en: 'Furniture of the house, pet shop, shelter, clinic and pet house' },
     title: 'Steel Frame Shelves 01 (James Ray Cock), Wooden Display Shelves 01 (James Ray Cock), Cash Register 01 (Joe Seabuhr), Cardboard Box 01 (Rahul Chaudhary), Wicker Basket 02 (Kuutti Siitonen), Potted Plant 04 (James Ray Cock), Plastic Crate 02 (Fabi_G), Metal Office Desk (Ulan Cabanilla), Medical Box (Ulan Cabanilla), Painted Wooden Bench (Kirill Sannikov), School Chair 01 (Ethan Place), Wooden Crate 02 (James Ray Cock, Jurita Burger), Wooden Bucket 01 (James Ray Cock), Painted Wooden Cabinet (Kirill Sannikov), Throw Pillows 01 (Serhii Khromov), Painted Wooden Shelves (Kirill Sannikov), Wooden Bowl 02 (Kuutti Siitonen), Sofa 01 (Kirill Sannikov), Arm Chair 01 (Kirill Sannikov), Coffee Table Round 01 (Ulan Cabanilla), Painted Wooden Chair 02 (Kirill Sannikov), Painted Wooden Table (Kirill Sannikov), Wooden Bookshelf Worn (Ulan Cabanilla), Classic Nightstand 01 (Kirill Sannikov), Painted Wooden Cabinet 02 (Kirill Sannikov), Wooden Broom (Balen), Wooden Lantern 01 (James Ray Cock)',

@@ -45,7 +45,7 @@ const CHROMA = { planks: 0.35, siding: 0.45 };
 // Taille d'une répétition de chaque photo (m) : [largeur, hauteur].
 const TILE = {
   plaster: [2.4, 2.4], tiles: [2.2, 2.2], slate: [2.0, 2.0], siding: [2.6, 2.6], planks: [1.6, 1.6],
-  stone: [2.2, 1.1], cobble: [1.6, 1.6],
+  stone: [2.2, 1.1], cobble: [1.6, 1.6], hay: [0.95, 0.95], metal: [0.8, 0.8],
 };
 
 /** La couleur c ramenée dans la famille de la terre cuite patinée (bornes : TERRACOTTA). */
@@ -154,10 +154,10 @@ float fNoise(vec2 p) {
 
 /**
  * Matière photographique kind (plaster, tiles, slate, siding, planks, stone, cobble) de couleur moyenne color (la
- * photo n'apporte que ses variations : joints, veines, ombres), ou null sans les photos. opts : roughness, relief (force du relief, qualité haute), rotate (photo tournée), et toute option de
- * MeshStandardMaterial.
+ * photo n'apporte que ses variations : joints, veines, ombres), ou null sans les photos. opts : roughness, relief (force du relief, qualité haute), rotate (photo tournée), scale (taille
+ * de la photo : en dessous de 1 pour un petit objet), et toute option de MeshStandardMaterial.
  */
-export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = false, roughness = 0.9, ...extra } = {}) {
+export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = false, roughness = 0.9, scale = 1, ...extra } = {}) {
   const def = BUILDING_TEX[kind];
   const map = def && sharedTexture(def.color);
   if (!map) return null;
@@ -182,7 +182,7 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
     m.normalScale = new THREE.Vector2(relief, relief);
     m.defines = { ...(m.defines ?? {}), FACADE_RELIEF: '' };
   }
-  const tile = TILE[kind] ?? [2, 2];
+  const tile = (TILE[kind] ?? [2, 2]).map((m) => m * scale);
   m.userData.snow = SNOW[kind] ?? SNOW_LEDGES;
   const patches = PATCHES[kind] ?? 0;
   const courses = COURSES[kind] ?? null;

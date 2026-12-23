@@ -808,7 +808,7 @@ export function horseTrailer(rows = 1, color = 0xf4f1ea, accent = 0x2f6b4f) {
 // ---------------------------------------------------------------- voiture break
 
 /** Voiture break : hayon, banquette, caisses dans le coffre, coffre de toit. */
-export function car(color = 0x2f6fb0, accent = 0x1d1d1f) {
+export function car(color = 0x3d5f7c, accent = 0x1d1d1f) {
   const P = palette(color, accent);
   const g = new THREE.Group();
   const W = 1.84;

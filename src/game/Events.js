@@ -10,7 +10,9 @@
 import * as THREE from 'three';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
-import { emojiTexture, signTexture } from './textures.js';
+import { PAINT } from './models/propKit.js';
+import { tent } from './models/venue.js';
+import { emojiTexture, nameTagTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
 import { PEN, FIELD, HOME } from './AnimalEntity.js';
 import { SPECIES } from '../sim/species.js';
@@ -700,13 +702,13 @@ export class Events {
     const root = new THREE.Group();
     root.add(av.root);
     addAvatarShadow(av, root); // (libérée avec le reste du décor : clearProps)
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(n.name, '#2f6b45', '#ffffff', '👋'), depthTest: false, transparent: true }));
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(n.name), depthTest: false, transparent: true }));
     tag.position.y = 2.15;
     tag.scale.set(1.8, 0.45, 1);
     tag.renderOrder = 10;
     root.add(tag);
     // Un tas de foin, une brouette… selon ce qu'il faut faire.
-    const prop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: ev.data.task === 'apples' ? 0x9a6a3a : 0xd8b860, roughness: 0.9 }));
+    const prop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: ev.data.task === 'apples' ? 0x86674b : 0xab9768, roughness: 0.9 }));
     prop.position.set(1.2, 0.35, 0.4);
     prop.castShadow = true;
     root.add(prop);
@@ -719,45 +721,13 @@ export class Events {
     this.props.push(root);
   }
 
-  /** Petit stand de fête : une table, un toit rayé, des fanions et un panneau. */
+  /** Petit stand de fête : un barnum, sa table nappée et son enseigne. */
   spawnStand() {
     const g = this.game;
-    const root = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 });
-    const table = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.1), new THREE.MeshStandardMaterial({ color: 0xf4ead2 }));
-    table.position.y = 0.9;
-    root.add(table);
-    for (const [x, z] of [[-1.2, -0.45], [1.2, -0.45], [-1.2, 0.45], [1.2, 0.45]]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), wood);
-      leg.position.set(x, 0.45, z);
-      root.add(leg);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 8), wood);
-      pole.position.set(x * 1.05, 1.25, z * 1.4);
-      root.add(pole);
-    }
-    const stripes = document.createElement('canvas');
-    stripes.width = 128;
-    stripes.height = 8;
-    const sc = stripes.getContext('2d');
-    for (let i = 0; i < 8; i++) {
-      sc.fillStyle = i % 2 ? '#ffffff' : '#d8413a';
-      sc.fillRect(i * 16, 0, 16, 8);
-    }
-    const tex = new THREE.CanvasTexture(stripes);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.9, 4, 1, true), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide }));
-    roof.position.y = 2.9;
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1.05, 1, 0.75);
-    root.add(roof);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: signTexture(t('ev_fair_sign'), '#2f6b45', '#fff8e8', '🎀') }));
-    sign.position.set(0, 1.35, 0.58);
+    const root = tent(PAINT.oxblood);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.475), new THREE.MeshStandardMaterial({ map: signTexture(t('ev_fair_sign'), '#2f5a46'), roughness: 0.7 }));
+    sign.position.set(0, 0.5, 1.02);
     root.add(sign);
-    const ribbon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🏆'), transparent: true }));
-    ribbon.position.set(0, 1.3, 0);
-    ribbon.scale.setScalar(0.6);
-    root.add(ribbon);
-    root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     root.position.set(FAIR_SPOT.x, g.world.heightAt(FAIR_SPOT.x, FAIR_SPOT.z), FAIR_SPOT.z);
     root.rotation.y = Math.atan2(-FAIR_SPOT.x, -6 - FAIR_SPOT.z);
     g.scene.add(root);

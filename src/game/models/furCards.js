@@ -47,13 +47,16 @@ const eye = new THREE.OrthographicCamera();
 export class FurCards {
   /**
    * shape : cardShape ; coat : la matière du pelage ; make(geo, mat) : un maillage lié au squelette de l'animal ; parent :
-   * où le poser ; hb : ses boîtes (hb.meshes) ; look : voir LOOK ; plain : voir cardPaint ; watch() : l'état de la robe
-   * (mouillée, salie…), repeinte quand il change.
+   * où le poser ; hb : ses boîtes (hb.meshes) ; look : voir LOOK ; fray : racines effilochées (0 à 1) ; gloss :
+   * reflet du soleil sur le poil lustré ; plain : voir cardPaint ; watch() : l'état de la robe (mouillée, salie…), repeinte
+   * quand il change.
    */
-  constructor({ shape, coat, make, parent, hb = null, look = LOOK, plain, watch = () => 0 }) {
+  constructor({ shape, coat, make, parent, hb = null, look = LOOK, fray = 0, gloss = 0, plain, watch = () => 0 }) {
     Object.assign(this, { shape, coat, hb, watch });
     this.tint = new THREE.WebGLRenderTarget(TINT_WIDTH, shape.rows, { depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
-    this.uniforms = { cardTint: { value: this.tint.texture }, cardAtlas: { value: sharedTexture(FUR_ATLAS) }, cardLook: { value: new THREE.Vector4(...look) } };
+    this.uniforms = {
+      cardTint: { value: this.tint.texture }, cardAtlas: { value: sharedTexture(FUR_ATLAS) }, cardLook: { value: new THREE.Vector4(...look) }, cardMore: { value: new THREE.Vector2(fray, gloss) },
+    };
     this.material = cardMaterial(coat, this.uniforms);
     this.paint = cardPaint(coat, plain);
     this.bench = new THREE.Scene();

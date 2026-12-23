@@ -90,7 +90,7 @@ function weighTriangles(position, corners, n, hairAt) {
       _a.fromBufferAttribute(position, tri[0]);
       _b.fromBufferAttribute(position, tri[1]).sub(_a);
       _c.fromBufferAttribute(position, tri[2]).sub(_a);
-      weight = _b.cross(_c).length() / 2 / (hair.len * hair.width);
+      weight = (_b.cross(_c).length() / 2 / (hair.len * hair.width)) * (hair.dense ?? 1);
     }
     sum[t + 1] = sum[t] + weight;
   }
@@ -100,7 +100,10 @@ function weighTriangles(position, corners, n, hairAt) {
 /**
  * Sème les mèches sur le pelage geo (indexé, lié à un squelette). at(root) : le poil en un point de la peau (root : ses
  * attributs, position, normal, uv, cmpRest…) → { len, width (m), dir (Vector3, sens du poil), lift (relevé, 0 à 1),
- * droop (retombée), spread (désordre, rad), kind (CARD_KIND) }, ou null (pas de poil ici). count : nombre visé.
+ * droop (retombée), spread (désordre, rad), kind (CARD_KIND), dense (mèches en plus ou en moins ici, × ; 1 sans), cells
+ * (touffes de l'atlas côte à côte sur la mèche ; 1 sans), deep (ombre au fond du poil, 0 à 1 ; d'après sa longueur
+ * sans), tint (écart de clarté d'une mèche à l'autre, × ; 1 sans), bulge (volume de la mèche, × ; 1 sans) }, ou null
+ * (pas de poil ici). count : nombre visé.
  * Renvoie les racines, mélangées (les premières couvrent déjà tout l'animal), ou null.
  */
 export function sowCards(geo, { at, count, seed = 7 }) {
@@ -166,8 +169,10 @@ function layCard(dst, r, { first, rows, at }) {
   const len = r.len * (0.65 + 0.7 * r.rnd[3]);
   const width = r.width * (0.8 + 0.4 * r.rnd[4]);
   const lift = (r.lift ?? 0.3) * (0.5 + r.rnd[2]);
-  const deep = Math.min(1, r.len / DEEP_LENGTH);
-  const cell = Math.floor(r.rnd[4] * 997) % VARIANTS;
+  const deep = r.deep ?? Math.min(1, r.len / DEEP_LENGTH);
+  const cells = r.cells ?? 1;
+  const bulge = r.bulge ?? 1;
+  const cell = Math.floor(r.rnd[4] * 997) % (VARIANTS + 1 - cells);
   const isFlipped = (r.rnd[1] * 10) % 1 < 0.5;
   for (let q = 0; q < rows; q++) {
     const v = q / (rows - 1);
@@ -180,12 +185,12 @@ function layCard(dst, r, { first, rows, at }) {
       const o = first + q * 2 + e;
       const side = e ? 1 : -1;
       dst.position.setXYZ(o, _p.x + _s.x * half * side, _p.y + _s.y * half * side, _p.z + _s.z * half * side);
-      _m.copy(_n).addScaledVector(_s, BULGE.side * side).addScaledVector(_t, BULGE.tip * v).normalize();
+      _m.copy(_n).addScaledVector(_s, BULGE.side * bulge * side).addScaledVector(_t, BULGE.tip * bulge * v).normalize();
       dst.normal.setXYZW(o, _m.x, _m.y, _m.z, 0);
       dst.cardT.setXYZW(o, _t.x, _t.y, _t.z, 0);
       const across = CELL_MARGIN + (isFlipped ? 1 - e : e) * (1 - 2 * CELL_MARGIN);
-      dst.uv.setXY(o, (cell + across) / VARIANTS, 1 - (r.kind + 0.006 + v * 0.985) / CARD_KINDS);
-      dst.cardAt.setXYZW(o, at[0], at[1], deep, r.rnd[5]);
+      dst.uv.setXY(o, (cell + across * cells) / VARIANTS, 1 - (r.kind + 0.006 + v * 0.985) / CARD_KINDS);
+      dst.cardAt.setXYZW(o, at[0], at[1], deep, 0.5 + (r.rnd[5] - 0.5) * (r.tint ?? 1));
       dst.skinIndex.setXYZW(o, ...r.bones);
       dst.skinWeight.array.set(r.weights, o * 4);
       for (const [name, attr] of dst.kept) attr.array.set(r.skin[name].map(THREE.DataUtils.toHalfFloat), o * attr.itemSize);

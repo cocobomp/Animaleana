@@ -62,6 +62,8 @@ ${VARYINGS}`;
 const MAIN_V = /* glsl */ `
 vCardUv = uv;
 vCardTint = texture2D(cardTint, cardAt.xy);
+// (alpha nul : la robe dit qu'il n'y a pas de poil ici — mufle, bouche)
+if (vCardTint.a < 0.004) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 vCardOwn = vec3(fract((1.0 - uv.y) * ${glsl(CARD_KINDS)}), cardAt.z, cardAt.w * 2.0 - 1.0);
 vec3 cardDir = cardT.xyz;
 #ifdef USE_SKINNING
@@ -73,6 +75,7 @@ vCardS = normalize(cross(normalize(vNormal), vCardT));`;
 const HEAD_F = /* glsl */ `
 uniform sampler2D cardAtlas;
 uniform vec4 cardLook;
+uniform vec2 cardMore;
 ${VARYINGS}`;
 
 // La mèche : sa découpe (nette même petite à l'écran), sa couleur, plus sombre au fond du pelage quand le poil est long.
@@ -81,6 +84,8 @@ vec4 hair = texture2D(cardAtlas, vCardUv);
 vec2 cardPx = vCardUv * vec2(textureSize(cardAtlas, 0));
 float cardLod = max(0.0, 0.5 * log2(max(dot(dFdx(cardPx), dFdx(cardPx)), dot(dFdy(cardPx), dFdy(cardPx)))));
 float cardA = hair.a * (1.0 + 0.22 * cardLod);
+// (racines effilochées, brin par brin : couchée, une mèche courte montrait le bord droit de sa racine)
+cardA *= mix(1.0, smoothstep(0.0, 1.0, vCardOwn.x * 4.5 + (hair.r - ${glsl(ATLAS_LIGHT)}) * 3.0), cardMore.x);
 cardA = clamp((cardA - 0.42) / max(fwidth(cardA), 1e-3) + 0.5, 0.0, 1.0);
 if (cardA < 0.08) discard;
 diffuseColor.a = cardA;
@@ -98,16 +103,18 @@ const LIGHT_F = /* glsl */ `
   float band = pow(max(0.0, 1.0 - cTh * cTh), 22.0) * hair.r;
   vec3 lit = reflectedLight.directDiffuse;
   reflectedLight.directDiffuse += (lit * 0.6 + dot(lit, vec3(0.333)) * 0.4) * band * cardLook.z;
+  // (poil lustré : un reflet du soleil, de la même force sur une robe noire)
+  reflectedLight.directSpecular += lit / max(diffuseColor.rgb, vec3(0.008)) * band * cardMore.y;
 }
 #endif
 reflectedLight.indirectDiffuse *= mix(mix(1.0, 0.62, vCardOwn.y), 1.05, cardTip);`;
 
 /**
  * Matière des mèches : les sommets du pelage, une matière ordinaire peu coûteuse, et la découpe par l'anticrénelage
- * (alpha to coverage) : elles écrivent leur profondeur, aucun tri. uniforms : { cardTint, cardAtlas, cardLook }.
+ * (alpha to coverage) : elles écrivent leur profondeur, aucun tri. uniforms : { cardTint, cardAtlas, cardLook, cardMore }.
  */
 export function cardMaterial(coat, uniforms) {
-  const m = derive(coat, 'card-worn-v4', (sh) => {
+  const m = derive(coat, 'card-worn-v7', (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${HEAD_V}`)

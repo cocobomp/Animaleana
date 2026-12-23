@@ -145,16 +145,16 @@ export function earShape(B) {
   // de seau de chaque côté du crâne ; pli de l'attache bas : relevé de 13 mm, le haut de l'oreille s'écartait du crâne
   // en arceau)
   const S = {
-    len: 0.115, width: 0.08, up: 0.058, back: 0.074, fwd: 0.14, thick: 0.0056, fringe: 0, curl: 0, round: 2.6, fold: 0.005,
+    len: 0.115, width: 0.08, up: 0.058, back: 0.074, fwd: 0.14, thick: 0.0056, fringe: 0, curl: 0, fold: 0.005,
     rose, set: 0,
   };
-  if (long) Object.assign(S, { len: 0.15, width: 0.074, up: 0.05, back: 0.07, fwd: 0.1, round: 4, fold: 0.005, thick: 0.008 });
-  if (rose) Object.assign(S, { len: 0.078, width: 0.046, up: 0.052, back: 0.066, fwd: -1, thick: 0.004, round: 1.6, fold: 0.005 });
+  if (long) Object.assign(S, { len: 0.15, width: 0.074, up: 0.05, back: 0.07, fwd: 0.1, fold: 0.005, thick: 0.008 });
+  if (rose) Object.assign(S, { len: 0.078, width: 0.046, up: 0.052, back: 0.066, fwd: -1, thick: 0.004, fold: 0.005 });
   if (kind === 'jack') {
     // (jack : tête plus petite que celle du shiba dans le repère du chien, œil plus bas sur le crâne)
     Object.assign(S, { len: S.len * 0.95, width: S.width * 0.92, back: S.back * 0.85 });
   }
-  if (B.ears === 'drop') Object.assign(S, { len: 0.072, width: 0.06, up: 0.052, back: 0.058, fwd: 0.55, thick: 0.005, round: 2, fold: 0.007 });
+  if (B.ears === 'drop') Object.assign(S, { len: 0.072, width: 0.06, up: 0.052, back: 0.058, fwd: 0.55, thick: 0.005, fold: 0.007 });
   S.len *= B.earLen ?? 1;
   S.width *= B.earW ?? 1;
   S.up += B.earSet ?? 0;
@@ -167,7 +167,7 @@ export function earShape(B) {
   if (S.curl) Object.assign(S, { thick: S.thick * 1.6, fold: 0.003, width: S.width * 1.1 });
   // (bouclettes serrées — lagotto — : triangle aux bouts arrondis, section bombée en lentille, pas une planche aux faces
   // plates et aux bords en marches)
-  if (B.ringlets) Object.assign(S, { round: 2, se: 0.95, lumpy: 1 });
+  if (B.ringlets) Object.assign(S, { se: 0.95, lumpy: 1 });
   // (feuille souple aux bords amincis ; frisée, à relief doux : le bruit tiré rangée par rangée faisait des marches)
   Object.assign(S, { leaf: rose ? LEAF.rose : long ? LEAF.long : LEAF.floppy, se: S.se ?? 0.82, lumpy: S.curl ? 1 : 0 });
   if (B.puppy) {
@@ -189,9 +189,11 @@ const LEAF = {
   long: { bow: 0.011, at: [0, 0.2, 0.45, 0.68, 0.85, 0.95, 1], width: [0.52, 0.7, 0.9, 1, 0.8, 0.48, 0.05] },
 };
 
+// Attache remontée (m) : vue d'en haut, l'oreille couvre le moignon de celle du modèle, dont le pavillon restait ouvert.
+const HIGH = { shiba: 0.021, jack: 0.008 };
+
 /** Demi-largeur de l'oreille (1 : la plus grande) à la part v de sa longueur. */
 function earWidth(S, v) {
-  if (!S.leaf) return Math.sqrt(Math.max(0, 1 - v ** S.round)) * (1 - 0.18 * v) * (S.rose ? 1 : 0.58 + 0.42 * smooth(0, 0.42, v));
   const { at, width } = S.leaf;
   let k = 0;
   while (k < at.length - 2 && v > at[k + 1]) k++;
@@ -287,7 +289,7 @@ export function buildPendantEars(base, D, B) {
   };
   const NV = EAR_GRID.NV; // rangées de l'attache au bout
   // (rangées resserrées vers le bout : il est rond, pas coupé droit)
-  const rowAt = (r) => (S.leaf ? 1 - (1 - r / NV) ** 1.35 : r / NV);
+  const rowAt = (r) => 1 - (1 - r / NV) ** 1.35;
   const pos = [];
   const rest = [];
   const uv = [];
@@ -305,9 +307,9 @@ export function buildPendantEars(base, D, B) {
     const e2 = I(s === 0 ? 'ear2L' : 'ear2R');
     if (e1 < 0) continue;
     // Attache (centre du haut de l'oreille), dans le plan du côté de la tête.
-    const Ay = eyeD.y + (S.up + (S.leaf ? 0.01 : 0)) * hs;
+    const Ay = eyeD.y + (S.up + (S.rose ? 0.01 : HIGH[base.kind])) * hs;
     const Az = eyeD.z - S.back * hs;
-    const len = S.len * hs;
+    const len = (S.len + (S.rose ? 0 : HIGH[base.kind] - 0.01)) * hs;
     const wid = S.width * hs;
     // Direction de chute dans le plan (y, z) : vers le bas, un peu vers l'avant (rose : vers l'arrière et le bas).
     const dir = S.rose ? V(0, -0.45, -1).normalize() : V(0, -1, S.fwd).normalize();
@@ -329,7 +331,7 @@ export function buildPendantEars(base, D, B) {
         // frange : bord bas ondulé et plus long
         let lv = v;
         if (S.fringe > 0) lv = v * (1 + S.fringe * (0.18 + 0.08 * Math.sin(u * 9 + seed)) * smooth(0.5, 1, v));
-        const q = V(0, Ay, Az).addScaledVector(dir, lv * len).addScaledVector(across, (0.5 - u) * 2 * w + (S.leaf && !S.rose ? 0.09 * len * v * v : 0));
+        const q = V(0, Ay, Az).addScaledVector(dir, lv * len).addScaledVector(across, (0.5 - u) * 2 * w + (!S.rose ? 0.09 * len * v * v : 0));
         if (S.rose) q.y += 0.012 * hs * Math.sin(Math.PI * v);
         rowQ.push(q);
         let sx = surfX(s, q.y, q.z, 3);
@@ -369,7 +371,7 @@ export function buildPendantEars(base, D, B) {
     const ring = SX;
     for (let r = 0; r <= NV; r++) {
       const v = rowAt(r);
-      const T = (S.thick * (S.leaf ? (1 - 0.35 * v) * Math.sqrt(Math.max(0.02, 1 - v ** 5)) : 1) + S.fringe * 0.01 * v + S.curl * 0.004) * hs;
+      const T = (S.thick * (1 - 0.35 * v) * Math.sqrt(Math.max(0.02, 1 - v ** 5)) + S.fringe * 0.01 * v + S.curl * 0.004) * hs;
       for (let k = 0; k < NU; k++) {
         const u = secU(k);
         const t = secT(k); // + : face externe
@@ -377,7 +379,7 @@ export function buildPendantEars(base, D, B) {
         const sx = SX[r][k];
         const lift = S.fold * hs * (1 - smooth(0, 0.4, v)) * (S.rose ? 1 : 1.2);
         // (le haut de l'oreille part de sous la peau : l'attache n'a pas de bord ouvert)
-        const tuck = (S.rose ? 0.026 : 0.045) * hs * (1 - smooth(0, S.rose ? 0.16 : S.leaf ? 0.34 : 0.22, v));
+        const tuck = (S.rose ? 0.026 : 0.044) * hs * (1 - smooth(0, S.rose ? 0.16 : 0.3, v));
         // (bouclettes serrées : bosses plus larges le long de l'oreille — un bruit tiré rangée par rangée, 13 cases pour
         // 13 rangées, décalait chaque rangée de la suivante : des planches empilées ; les petites boucles sont dans le
         // shader)
@@ -385,7 +387,7 @@ export function buildPendantEars(base, D, B) {
           : S.curl ? ((noise2(u * 5 + seed, v * 7) - 0.5) * 0.01 + (noise2(u * 11 + seed, v * 13) - 0.5) * 0.005) * hs * (0.5 + 0.5 * Math.abs(t))
           : S.fringe ? Math.sin(v * 11 + u * 2 + seed) * 0.0022 * hs * S.fringe * smooth(0.25, 0.7, v) : 0;
         // (feuille souple : bombée au milieu, les bords ramenés contre la joue)
-        const bow = S.leaf ? S.leaf.bow * hs * (1 - 2 * (2 * u - 1) ** 2) * Math.sin(Math.PI * Math.min(1, v * 0.9)) : 0;
+        const bow = S.leaf.bow * hs * (1 - 2 * (2 * u - 1) ** 2) * Math.sin(Math.PI * Math.min(1, v * 0.9));
         const xc = sx + 0.0015 * hs + T + lift - tuck + bump + bow;
         const pX = mid + side * (xc + t * T);
         pos.push(pX, q.y, q.z);

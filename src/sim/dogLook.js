@@ -46,11 +46,10 @@ export const DOG_BUILDS = {
   bouledogue: { legs: 0.7, legW: 1.25, back: 0.85, girth: 1.42, head: 1.15, snout: 0.9, neck: 0.8, ears: 'bat', earSize: 1.45, tail: 'stub', pear: 0.85, tailLen: 0.16, forme: 'bouledogue:1' },
   cocker: { legs: 0.92, back: 0.92, girth: 1.08, head: 1.08, snout: 1.05, ears: 'long', earSize: 1.6, tail: 'level', fur: 0.014, feather: 1, tailLen: 0.42, earW: 1.3, forme: 'retriever:0.5 courant:0.5' },
   // ---- moyens et grands (shiba) ; fur < 0 : le double poil du shiba est raccourci (races à poil ras)
-  // (labrador, beagle : tête un peu moins grosse, museau plus long, pattes et encolure un peu plus longues — d'après les
-  // chiens de Rocketbox et des photos : ils avaient encore une tête de chiot)
+  // (forme : tête relevée sur de vrais modèles de chiens, mélangée — dogForme.js — ; snout, headW et muzzleW ne font plus que
+  // l'ajuster à la race)
   labrador: { legs: 1.02, legW: 1.08, back: 1.08, girth: 1.16, headW: 1.02, head: 1.0, snout: 1.0, neck: 1.05, ears: 'floppy', earSize: 1.1, tail: 'otter', tailThick: 0.95, fur: -0.012, earLen: 1.0, neckSlim: 1, forme: 'retriever:0.6 courant:0.4' },
-  // (berger : comparé au berger allemand de Rocketbox — un vrai chien de travail —, pattes et encolure plus longues, tête
-  // moins grosse, museau plus long : la tête de shiba agrandie lui faisait une bouille de chiot)
+  // (berger : comparé au berger allemand de Rocketbox — un vrai chien de travail —, pattes et encolure plus longues)
   berger_allemand: { legs: 1.08, back: 1.12, girth: 1.0, headW: 1.0, head: 0.98, snout: 1.0, neck: 1.1, ears: 'pointed', earSize: 1.25, tail: 'sabre', tailLen: 1.15, fur: 0.004, slope: 1, forme: 'berger:1' },
   golden: { legs: 1.02, legW: 1.06, back: 1.07, girth: 1.08, head: 0.99, snout: 1.06, neck: 1.04, ears: 'floppy', earSize: 1.1, tail: 'plume', tailThick: 1.0, tailFur: 1.3, fur: 0.012, feather: 1, ruff: 0.4, earLen: 1.05, forme: 'retriever:0.75 courant:0.25' },
   beagle: { legs: 0.96, legW: 1.06, back: 1.0, girth: 1.08, head: 1.0, snout: 0.92, neck: 1.08, ears: 'long', earSize: 1.3, tail: 'sickle', tailLen: 0.9, tailThick: 0.55, fur: -0.012, earLen: 0.85, neckSlim: 1, forme: 'courant:0.85 retriever:0.15' },

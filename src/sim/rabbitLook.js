@@ -42,6 +42,14 @@ export const RABBIT_BUILDS = {
   geant_flandres: { legs: 1.05, legW: 1.14, back: 1.24, girth: 1.08, head: 1.08, headW: 1.1, snout: 0.96, muzzleW: 1.06, neck: 0.92, tail: 1.2, earLen: 1.2, earW: 1.18 },
   // Tête de lion : petit et rond, crinière autour de la tête et du cou, jupe sur les flancs, oreilles courtes.
   tete_de_lion: { back: 0.9, girth: 1.06, head: 1.12, headW: 1.06, snout: 0.85, neck: 0.78, eyes: 0.98, earLen: 0.6, earW: 0.95, mane: 0.024, maneCards: 1, cardLen: 0.045, skirt: 0.45, fur: 0.004 },
+  // Hollandais : petit, court et rond, oreilles courtes, joues pleines.
+  hollandais: { back: 0.88, girth: 1.1, head: 1.18, headW: 1.12, snout: 0.82, neck: 0.76, earLen: 0.76, earW: 1.02 },
+  // Papillon anglais : élancé, haut sur pattes, dos arqué, grandes oreilles.
+  papillon_anglais: { legs: 1.06, back: 1.08, girth: 0.97, head: 1.04, headW: 1.02, snout: 0.94, neck: 0.95, earLen: 1.02 },
+  // Californien : rond et musclé, grosses pattes, oreilles moyennes.
+  californien: { legW: 1.1, back: 1.0, girth: 1.17, head: 1.1, headW: 1.1, snout: 0.86, muzzleW: 1.06, neck: 0.78, tail: 1.15, earLen: 0.92, earW: 1.1 },
+  // Blanc de Hotot : compact et arrondi, tête large, oreilles assez courtes.
+  hotot: { back: 0.94, girth: 1.15, head: 1.14, headW: 1.12, snout: 0.84, muzzleW: 1.02, neck: 0.8, earLen: 0.84, earW: 1.06 },
 };
 
 const breedById = (id) => SPECIES.rabbit.breeds.find((b) => b.id === id) ?? null;

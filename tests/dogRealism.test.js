@@ -1,7 +1,8 @@
 // Chiens plus réalistes : robe aux couleurs naturelles et proportions d'adulte (src/game/models/dogCoat.js,
 // src/sim/dogLook.js).
 import { beforeAll, describe, it, expect } from 'vitest';
-import { COAT_CHROMA, COUNTER_SHADE, coatPlan } from '../src/game/models/dogCoat.js';
+import { coatPlan } from '../src/game/models/dogCoat.js';
+import { COAT_CHROMA, COUNTER_SHADE } from '../src/game/models/dogPigment.js';
 import { deformDog, realDogBase } from '../src/game/models/dogReal.js';
 import { dogBuild } from '../src/sim/dogLook.js';
 import { resolveLook } from '../src/sim/animal.js';
@@ -14,9 +15,11 @@ describe('robe des chiens : couleurs naturelles', () => {
     expect(COAT_CHROMA.light).toBeLessThanOrEqual(1);
   });
 
-  it('le dos est un peu plus foncé que le dessous, sans tout assombrir', () => {
-    expect(COUNTER_SHADE).toBeGreaterThan(0);
-    expect(COUNTER_SHADE).toBeLessThanOrEqual(0.15);
+  it('dos plus foncé, dessous nettement plus clair, sans tout assombrir', () => {
+    // (0,1 de part et d'autre avant : invisible en jeu, les robes unies se lisaient en plastique)
+    expect(COUNTER_SHADE.dark).toBeGreaterThan(0.15);
+    expect(COUNTER_SHADE.dark).toBeLessThan(0.45);
+    expect(COUNTER_SHADE.pale).toBeGreaterThan(COUNTER_SHADE.dark);
   });
 
   it('berger allemand noir et feu : la selle noire descend sur les flancs', () => {

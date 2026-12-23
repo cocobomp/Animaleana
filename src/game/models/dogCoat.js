@@ -16,6 +16,7 @@
 // Le même shader pousse la peau le long de la normale pour l'embonpoint (ventre et flancs) et la respiration.
 
 import * as THREE from 'three';
+import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPigment.js';
 import { eyeShineF } from './eyeShine.js';
 
 const MAX_KEEP = 4;
@@ -26,13 +27,6 @@ const MAX_UV = 3;
 export const COAT_ROUGH_DRY = 0.7;
 export const COAT_ROUGH_WET = 0.55;
 export const COAT_WET_ALBEDO = 0.7;
-/**
- * Saturation gardée par la robe peinte (1 : couleurs du jeu telles quelles), selon sa clarté : le feu et le fauve
- * ressortaient orange vif ; les robes claires (doré, crème) gardent presque toute leur chaleur.
- */
-export const COAT_CHROMA = { dark: 0.78, light: 0.8 };
-/** Nuance du tronc : dessous éclairci et dos assombri d'autant (fraction de la couleur). */
-export const COUNTER_SHADE = 0.1;
 /** Rugosité de la truffe (cuir humide). */
 const NOSE_ROUGH = 0.42;
 const glslFloat = (x) => x.toFixed(3);
@@ -114,7 +108,8 @@ export function coatPlan(look = {}, breedId = null) {
       P.base = sec;
       P.saddle = 1;
       P.saddleColor = coat;
-      P.saddleLevel = breed === 'yorkshire' ? 0.3 : 0.2;
+      // (yorkshire : manteau bleu acier jusqu'en haut des membres, feu à la tête, au poitrail et aux pattes)
+      P.saddleLevel = breed === 'yorkshire' ? 0.02 : 0.2;
       if (breed === 'berger_allemand') {
         if (/Sable/.test(name)) {
           P.saddle = 0;
@@ -440,14 +435,6 @@ if (cTongue.y > 0.0) vCmpTongue = dot(skinWeight, step(vec4(cTongue.x - 0.5), sk
 #endif`;
 
 // Embonpoint (ventre et flancs) et respiration (cage thoracique), le long de la normale du sommet déformé.
-/**
- * Mèches qui pendent du yorkshire (shader, voir PUSH_V) : tronc incliné de follow0 à follow1 (rad), la mèche passe de
- * pendue à la verticale à couchée le long du corps (keep : part de l'inclinaison gardée) ; ce qui passerait sous le sol
- * se couche vers l'extérieur, tassé à spread de cette longueur, bombé de lift (au plus 3 cm de longueur comptée).
- */
-export const SILK = { follow0: 0.12, follow1: 0.4, keep: 0.9, spread: 0.4, lift: 0.12 };
-const glf = (x) => x.toFixed(3);
-
 const PUSH_V = /* glsl */ `
 {
   float trunkW = (1.0 - cmpPart.w) * (1.0 - cmpPart.y) * (1.0 - cmpPart.z);
@@ -488,38 +475,6 @@ const PUSH_V = /* glsl */ `
     #endif
     transformed -= pinch;
   }
-  // Mèches qui pendent (robe soyeuse du yorkshire, dogParts.js silkyStrands ; cmpPom < 0 : hauteur jusqu'à l'accroche,
-  // tous les sommets d'une mèche ont les poids de son accroche) : la mèche entière tourne autour de son accroche pour
-  // retomber à la verticale — seulement quand le tronc est presque à plat (debout, au pas, couché) : tronc relevé
-  // (assis, 40°), elle suit le corps, couchée le long du flanc et de la cuisse (pendue à la verticale, la jupe faisait un
-  // rideau de planches devant le poitrail et entre les antérieurs). Ce qui passerait sous le sol se couche au sol vers
-  // l'extérieur, du côté de son flanc (repos : x de part et d'autre de cMisc.x), tassé au 0,4 de cette longueur et un peu
-  // bombé (de toute la longueur, les mèches faisaient autour du chien couché des lames droites d'une largeur de corps,
-  // un oursin vu d'en haut ; aplaties sur place, une palissade sous le chien).
-  #ifdef USE_SKINNING
-  if (cmpPom < 0.0) {
-    vec3 piv = (skinMatrix * vec4(position + vec3(0.0, -cmpPom, 0.0), 1.0)).xyz;
-    vec3 dS = normalize((skinMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz);
-    vec3 off = transformed - piv;
-    vec3 ka = cross(dS, vec3(0.0, -1.0, 0.0));
-    float sn = length(ka);
-    if (sn > 1e-4) {
-      ka /= sn;
-      float tilt = atan(sn, -dS.y);
-      float a = tilt * (1.0 - ${glf(SILK.keep)} * smoothstep(${glf(SILK.follow0)}, ${glf(SILK.follow1)}, tilt));
-      float cs = cos(a);
-      float s2 = sin(a);
-      off = off * cs + cross(ka, off) * s2 + ka * dot(ka, off) * (1.0 - cs);
-    }
-    transformed = piv + off;
-    float under = 0.004 - transformed.y;
-    if (under > 0.0) {
-      vec2 out2 = vec2(position.x >= cMisc.x ? 1.0 : -1.0, 0.0) + off.xz * 6.0;
-      transformed.xz += normalize(out2) * under * ${glf(SILK.spread)};
-      transformed.y = 0.004 + min(under, 0.03) * ${glf(SILK.lift)};
-    }
-  }
-  #endif
 }`;
 
 const COMMON_F = /* glsl */ `
@@ -763,6 +718,24 @@ vec3 cmpHsv(vec3 c) {
   float d = q.x - min(q.w, q.y);
   return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
 }
+${PIGMENT_F}
+const vec3 HAIR_BODY = vec3(0.0, -0.371, -0.928);
+const vec3 HAIR_LEG = vec3(0.0, -0.989, -0.148);
+/** Bruits du poil étirés dans son sens : touffes, poils (effacés de loin), mèches, nappes de trois centimètres. */
+vec4 cmpHairs(vec3 p, vec3 dir, float fw) {
+  vec3 q = CMP_ROT * (p - dir * dot(p, dir) * 0.9);
+  vec4 n = vec4(cmpNoise(q * 95.0) - 0.5, 0.0, 0.0, 0.0);
+#ifndef DOG_SHELL
+  // (brin d'une couche de poil : le bord des marques et le détail sont déjà sur la peau dessous)
+  float k1 = 1.0 - smoothstep(0.4, 1.2, fw * 330.0);
+  float k2 = 1.0 - smoothstep(0.3, 1.0, fw * 520.0);
+  if (k1 > 0.0) n.y = (cmpNoise(q * 330.0 + 3.1) - 0.5) * k1;
+  if (k2 > 0.0) n.y += (cmpNoise(q * 520.0 + 1.7) - 0.5) * k2;
+  n.z = cmpNoise(q * 70.0 + 9.0) - 0.5;
+  n.w = cmpNoise(q * 30.0 + 21.0) - 0.5;
+#endif
+  return n;
+}
 // Couleur de la robe à un endroit du corps (repos du modèle d'origine).
 vec3 cmpCoat(vec3 p, vec4 part) {
   float hipZ = cLand.x;
@@ -794,7 +767,8 @@ vec3 cmpCoat(vec3 p, vec4 part) {
   vec3 c = cBase;
   // ---- selle (dos et dessus de la queue)
   if (cSaddle.x > 0.0) {
-    float s = trunk * smoothstep(cSaddle.y, cSaddle.y + 0.12, h + edge) * smoothstep(-0.35, -0.12, u + edge)
+    // (selle basse — yorkshire — : elle couvre aussi le haut des épaules et des cuisses)
+    float s = mix(trunk, (1.0 - part.z) * (1.0 - tail), step(cSaddle.y, 0.05)) * smoothstep(cSaddle.y, cSaddle.y + 0.12, h + edge) * smoothstep(-0.35, -0.12, u + edge)
       * (1.0 - smoothstep(0.82, 1.0, u + edge));
     s = max(s, neckZone * (1.0 - head) * smoothstep(0.62, 0.8, h + edge) * (1.0 - smoothstep(cMisc.z - 0.06, cMisc.z, p.z)));
     // (toute la queue : prise selon sa hauteur au repos, la queue enroulée du shiba était à moitié blanche, délavée)
@@ -825,31 +799,19 @@ vec3 cmpCoat(vec3 p, vec4 part) {
   }
   // ---- bringé : rayures presque verticales sur le corps, en travers sur les pattes ; plus discrètes sur la tête
   if (cBrindle > 0.0) {
-    // (stries fines et ondulées, déformées par du bruit, en chevrons sur les côtes ; en travers sur les pattes, en long
-    // sur la queue ; aussi sur la tête ; faible contraste et interrompues — pas des bandes de tigre, pas de poivre)
-    vec3 wp = sp * 9.0;
-    float warp = (cmpNoise(wp) - 0.5) * 7.0 + (cmpNoise(wp * 2.7 + 4.0) - 0.5) * 2.5;
-    float chev = abs(p.y - (bellyY + topY) * 0.5) * 120.0;
-    // (trois champs de stries fondus entre eux — fondre leurs phases faisait un labyrinthe)
-    float sA = 0.5 + 0.5 * sin(sp.z * 320.0 + chev * 0.8 + warp);
-    float sB = 0.5 + 0.5 * sin(sp.y * 360.0 + warp);
-    float sT = 0.5 + 0.5 * sin((p.x - midX) * 460.0 + warp * 0.5);
-    float st = mix(mix(sA, sB, smoothstep(0.3, 0.7, legs)), sT, smoothstep(0.3, 0.7, tail));
-    // (épaisseur variable : seuil modulé par un bruit — des stries qui naissent, s'épaississent et meurent, pas des
-    // courbes de niveau régulières)
-    float thr = 0.5 + 0.32 * cmpNoise(sp * vec3(38.0, 16.0, 38.0));
-    st = smoothstep(thr, thr + 0.25, st);
+    // (bruit étiré dans le sens des côtes, déformé et seuillé : des stries qui naissent, fourchent et meurent, d'épaisseur
+    // et d'écart inégaux — des sinus donnaient des côtes de squelette ou un pelage de tigre)
+    vec3 bend = vec3(0.0, 0.0, 0.35 * (p.y - bellyY)) + 0.022 * (vec3(cmpNoise(sp * 19.0), cmpNoise(sp * 19.0 + 7.0), cmpNoise(sp * 19.0 + 3.0)) - 0.5);
+    vec3 b = sp + bend;
+    float sA = cmpNoise(b * vec3(30.0, 17.0, 165.0)) * 0.65 + cmpNoise(b * vec3(40.0, 30.0, 260.0) + 5.0) * 0.35;
+    float sB = cmpNoise(b * vec3(30.0, 165.0, 30.0)) * 0.65 + cmpNoise(b * vec3(40.0, 260.0, 40.0) + 5.0) * 0.35;
+    float st = mix(sA, sB, smoothstep(0.3, 0.7, max(legs, tail)));
+    float fill = cmpNoise(sp * 13.0) * 0.16;
+    st = smoothstep(0.36 + fill, 0.66 + fill, st + edge * 0.35);
     // (de loin, moins d'un pixel par strie : le motif se fond en teinte moyenne au lieu de scintiller)
-    // (phase par pixel : effacé au-delà d'environ deux pixels par strie, pas avant — le galgo de la planche des
-    // races, à quatre ou cinq pixels par strie, paraissait uni)
-    float fw = length(fwidth(sp)) * 320.0;
-    st = mix(st, 0.25, smoothstep(1.4, 2.8, fw));
-    float brk = 0.2 + 0.8 * smoothstep(0.3, 0.7, cmpNoise(sp * vec3(14.0, 6.0, 10.0)));
-    // (mèches : stries de poil fines qui brouillent le bord des bandes ; effacées de loin)
-    float hair = mix(0.75 + 0.5 * cmpNoise(sp * vec3(90.0, 220.0, 90.0)), 1.0, smoothstep(0.6, 1.4, fw));
-    float stripe = clamp(st * brk * hair, 0.0, 1.0) * (1.0 - 0.6 * head);
-    // (des stries larges et nettes faisaient des côtes de squelette sur les lévriers)
-    c = mix(c, cBrindleC, cBrindle * stripe * 0.42);
+    float fw = length(fwidth(sp)) * 260.0;
+    st = mix(st, 0.35, smoothstep(1.4, 2.8, fw));
+    c = mix(c, cBrindleC, cBrindle * st * 0.55 * (1.0 - 0.5 * head));
   }
   // ---- charbonné / sable : pointes sombres sur le dessus, la tête, les oreilles, le bout de la queue
   if (cSable > 0.0) {
@@ -902,7 +864,7 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     float collar = neckZone * (1.0 - head) * cUnder2.z * smoothstep(cMisc.z - 0.07, cMisc.z - 0.04, p.z + edge * 0.2)
       * (1.0 - smoothstep(cMisc.z + 0.03, cMisc.z + 0.06, p.z + edge * 0.2));
     white = max(max(max(chest, bel), max(lg, mz)), max(max(cheek, throat), max(blaze, max(tipT, collar))));
-    white = smoothstep(0.35, 0.65, white) * cUnder.x;
+    white = smoothstep(0.2, 0.8, white) * cUnder.x;
     c = mix(c, cUnderC, white);
   }
   // ---- franges, ventre et dessous de la queue plus clairs (toller : roux, franges orangées)
@@ -927,7 +889,7 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     // (tricolore sur fond blanc — jack, cavalier, épagneul — : le feu seulement sur la tête, les pattes restent blanches)
     float body2 = 1.0 - cPointsHead;
     float pt = max(max(brow, cheekT), max(chestT * body2, max(legT * body2, under * body2)));
-    c = mix(c, cPointsC, cPoints * smoothstep(0.35, 0.65, pt) * (1.0 - white));
+    c = mix(c, cPointsC, cPoints * smoothstep(0.2, 0.8, pt) * (1.0 - white));
   }
   // ---- moucheture (rouan, épagneul breton) dans le blanc
   if (cTick > 0.0) {
@@ -972,16 +934,16 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     float lift = head * (1.0 - ear) * clamp(ring * 0.8 + bridge * 0.6, 0.0, 1.0) * cSheen;
     c = mix(c, c * 1.8 + vec3(0.012, 0.009, 0.007), lift * 0.6);
   }
-  // Pigment naturel : la mélanine du poil n'est jamais vive (feu, fauve, doré, roux rabattus vers leur gris), et la robe
-  // se nuance comme chez le vrai chien — dos un peu plus foncé, dessous et intérieur plus clairs.
-  float cl = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(cl), c, mix(${glslFloat(COAT_CHROMA.dark)}, ${glslFloat(COAT_CHROMA.light)}, smoothstep(0.12, 0.4, cl)));
-  c *= 1.0 + trunk * (${glslFloat(COUNTER_SHADE)} * (1.0 - smoothstep(0.0, 0.4, h)) - ${glslFloat(COUNTER_SHADE)} * smoothstep(0.6, 1.0, h + edge));
-  return c;
+  return cmpNature(c, p, part, h, edge, hz);
 }`;
 
 const COLOR_F = /* glsl */ `
 float cmpEyeK = 0.0;
+// (poil : part, sens au repos, brin — lus par dogPigment.js)
+float cmpHairK = 0.0;
+vec3 cmpHairDir = vec3(0.0, 0.0, -1.0);
+float cmpStrand = 0.0;
+float cmpStrandH = 0.0;
 float cmpCatch = 0.0;
 // (truffe peinte : humide, sauf les narines)
 float cmpNoseK = 0.0;
@@ -1075,16 +1037,19 @@ if (cOn > 0.5) {
   }
   // Bord des marques en poils : la robe est lue un peu plus loin dans le sens du poil, une distance propre à chaque
   // touffe et à chaque poil — le noir passe par-dessus le blanc en mèches, au lieu d'une découpe au ciseau.
-  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.15), vCmpPart.w));
-  vec3 hairQ = vCmpPos - hairDir * dot(vCmpPos, hairDir) * 0.9;
+  // (deux sens de poil fixes — couché vers l'arrière sur le tronc, vers le bas sur les membres — dont les bruits se
+  // fondent : tourner le sens lui-même d'un point à l'autre comprimait le bruit en pointillés à l'épaule et à la cuisse)
+  float hairLeg = smoothstep(0.3, 0.7, vCmpPart.w);
   float hairFw = length(fwidth(vCmpPos));
-  float tuftN = cmpNoise(CMP_ROT * hairQ * 95.0) - 0.5;
-#ifdef DOG_SHELL
-  // (brin d'une couche de poil : le bord des marques et le détail sont déjà sur la peau dessous)
-  float hairN = 0.0;
-#else
-  float hairN = (cmpNoise(CMP_ROT * hairQ * 330.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.4, 1.2, hairFw * 330.0));
-#endif
+  vec4 hairN4 = vec4(0.0);
+  if (hairLeg < 1.0) hairN4 += (1.0 - hairLeg) * cmpHairs(vCmpPos, HAIR_BODY, hairFw);
+  if (hairLeg > 0.0) hairN4 += hairLeg * cmpHairs(vCmpPos, HAIR_LEG, hairFw);
+  // (fondus à parts égales, deux bruits s'annulent à moitié : le contraste est rendu)
+  hairN4 *= 1.0 + 1.6 * hairLeg * (1.0 - hairLeg);
+  vec3 hairDir = normalize(mix(HAIR_BODY, HAIR_LEG, hairLeg));
+  cmpHairDir = hairDir;
+  float tuftN = hairN4.x;
+  float hairN = hairN4.y;
   float hairReach = (cCurl.x + cCurl.z > 0.0 ? 0.0 : 1.0) * mix(0.022, 0.003, vCmpPart.z) * mix(0.12, 1.05, smoothstep(0.0004, 0.002, cReliefK.x));
   vec3 coat = cmpCoat(vCmpPos - hairDir * (tuftN * 1.3 + hairN) * hairReach, vCmpPart);
   float l = dot(coat, LUM);
@@ -1100,19 +1065,21 @@ if (cOn > 0.5) {
   // Mèches de la robe : des touffes couchées le long du corps (et du membre), les unes un peu plus claires, les autres
   // plus sombres ; d'autant plus marquées que le poil est long (cReliefK.x). Une teinte unie faisait une peluche.
 #ifndef DOG_SHELL
-  if (cReliefK.x > 0.0 && cCurl.x + cCurl.y + cCurl.z < 0.01) {
-    float longK = mix(0.35, 1.0, smoothstep(0.0005, 0.0022, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.7, vCmpPart.z);
+  if (cReliefK.x > 0.0 && cCurl.x + cCurl.z < 0.2 && cCurl.y < 0.9) {
+    float longK = mix(0.5, 1.0, smoothstep(0.0005, 0.0022, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.7, vCmpPart.z) * (1.0 - 0.65 * vCmpPart.x);
     // (couchées dans le sens du poil, dix fois plus longues que larges : du poil peigné, pas des bosses)
-    float lock = cmpNoise(CMP_ROT * hairQ * 70.0 + 9.0) * 0.5 + tuftN * 0.3 + 0.25;
-    float strandK = 1.0 - smoothstep(0.3, 1.0, fwC * 520.0);
-    float strand = (cmpNoise(CMP_ROT * hairQ * 520.0 + 1.7) - 0.5) * strandK + hairN;
-    nc *= 1.0 + longK * (0.4 * (lock - 0.5) + 0.42 * strand);
+    float lock = hairN4.z * 0.5 + tuftN * 0.3 + 0.5;
+    float sheet = hairN4.w;
+    float strand = hairN;
+    nc *= 1.0 + longK * (0.62 * (lock - 0.5) + 0.55 * strand + 0.24 * sheet);
+    cmpStrand = clamp((lock - 0.5) * 1.1 + strand * 0.8, -0.6, 0.6);
+    cmpStrandH = longK * 0.0016 * (1.0 - smoothstep(0.25, 0.8, fwC * 95.0));
   }
 #endif
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));
   // (soyeux : les mèches sur le corps, pas sur la face au poil court, où elles faisaient des stries)
-  if (cCurl.y > 0.0) nc *= mix(1.0, 0.82 + 0.26 * cmpSilkH(vCmpPos), cCurl.y * (1.0 - smoothstep(0.25, 0.9, fwC * 170.0)) * (1.0 - 0.8 * vCmpPart.z));
+  if (cCurl.y > 0.0) nc *= mix(1.0, 0.82 + 0.26 * cmpSilkH(vCmpPos), cCurl.y * cCurl.y * (1.0 - smoothstep(0.25, 0.9, fwC * 170.0)) * (1.0 - 0.8 * vCmpPart.z));
   // (bouclettes serrées : le dessus de chaque boucle éclairé, les creux entre elles plus sombres ; de loin, des touffes
   // de boucles de 2 à 3 cm restent lisibles — la robe se lit laineuse, pas lisse)
   if (cCurl.z > 0.0) {
@@ -1552,12 +1519,13 @@ export function coatMaterial(src, shared, opts) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CURL_F}\n${RELIEF_F}\n${HAIR_LIGHT_F}`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${HAIR_SPECULAR_F}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${RELIEF_ROUGH_F}\nroughnessFactor = mix(max(roughnessFactor, ${glslFloat(COAT_ROUGH_DRY)}), ${glslFloat(COAT_ROUGH_WET)}, cWet);\nroughnessFactor = mix(roughnessFactor, 0.12, cmpEyeK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpNoseK);\nroughnessFactor = mix(roughnessFactor, ${glslFloat(NOSE_ROUGH)}, cmpToeK);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`)
       // (œil mouillé et truffe humide)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v14';
+  mat.customProgramCacheKey = () => 'dog-coat-v18';
   return mat;
 }

@@ -46,14 +46,16 @@ export function skyEnvironment(renderer, envScene, high, bounce = null) {
   const ground = bounce ? envScene.getObjectByName(ENV_GROUND) : null;
   const meadow = ground?.material.color.clone();
   ground?.material.color.copy(bounce).multiplyScalar(ground.userData.daylight ?? 1);
-  const grey = envScene.children.find((o) => o.material?.uniforms?.envGrey)?.material.uniforms.envGrey;
+  const { envGrey: grey, envPaint: paint } = envScene.children.find((o) => o.material?.uniforms?.envGrey)?.material.uniforms ?? {};
   const farmGrey = grey?.value;
   if (grey) grey.value = Math.max(farmGrey, CARE_SKY_GREY);
+  if (paint) paint.value = 1;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(envScene, 0, SKY_NEAR, SKY_FAR, { size: envSize(high) });
   pmrem.dispose();
   // (le ciel de la ferme retrouve ses couleurs)
   if (grey) grey.value = farmGrey;
+  if (paint) paint.value = 0;
   ground?.material.color.copy(meadow);
   return env;
 }

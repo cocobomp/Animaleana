@@ -38,6 +38,7 @@ import { ensureFacilities, stableExt } from '../sim/facilities.js'; // taille de
 import { Events } from './Events.js'; // événements spéciaux (orage, animal blessé…)
 import { Clients } from './Clients.js'; // clients (pension, soins) et métiers
 import { EQUIPMENT_MODELS } from './models/equipment.js';
+import { droppingModel } from './models/droppings.js';
 import { disposeModel } from './models/animalModel.js';
 import {
   EQUIPMENT, HERD_SPECIES, equipmentAt, buyEquipment, refillEquipment, wantedEquipment, useEquipment,
@@ -1047,26 +1048,9 @@ export class Game {
     return entry;
   }
 
-  /** Crottin (petits tas bruns) ou flaque de pipi. */
+  /** Crottin ou flaque de pipi (models/droppings.js). */
   spawnDropping(d) {
-    const g = new THREE.Group();
-    if (d.kind === 'poop') {
-      const big = d.species === 'horse' || d.species === 'cow' ? 1 : 0.45;
-      const mat = new THREE.MeshStandardMaterial({ color: d.species === 'cow' ? 0x4a3a22 : 0x5a4126, roughness: 0.9 });
-      const n = d.species === 'cow' ? 1 : 4;
-      for (let i = 0; i < n; i++) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.09 * big * (d.species === 'cow' ? 2.2 : 1), 8, 6), mat);
-        m.position.set((Math.random() - 0.5) * 0.18 * big, 0.05 * big, (Math.random() - 0.5) * 0.18 * big);
-        m.scale.y = d.species === 'cow' ? 0.35 : 0.8;
-        m.castShadow = true;
-        g.add(m);
-      }
-    } else {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(0.35, 16).rotateX(-Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0x3a3320, roughness: 0.2, transparent: true, opacity: 0.45, depthWrite: false }));
-      m.position.y = 0.02;
-      g.add(m);
-    }
+    const g = droppingModel(d);
     g.position.set(d.x, this.world.heightAt(d.x, d.z), d.z);
     g.userData.dropping = d;
     this.world.group.add(g);
@@ -1078,7 +1062,6 @@ export class Game {
       const m = this.droppingMeshes.get(id);
       if (!m) continue;
       m.parent?.remove(m);
-      m.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       this.droppingMeshes.delete(id);
     }
   }

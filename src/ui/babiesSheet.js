@@ -6,6 +6,7 @@ import { t } from '../i18n.js';
 import { isHurt } from '../sim/animal.js';
 import { litterRange } from '../sim/babies.js';
 import { listPic } from './animalPic.js';
+import { ofKind } from './babiesWords.js';
 import './babies.css';
 
 const pct = (k) => `${Math.round(Math.max(0.04, k) * 100)}%`;
@@ -26,11 +27,7 @@ export function blockText(block, minutes) {
 }
 
 /** « Rosie va avoir ses chiots ! » */
-export function readyText(a) {
-  const key = `bb_ready_${a.species}`;
-  const s = t(key, { name: a.name });
-  return s === key ? t('bb_ready', { name: a.name }) : s;
-}
+export const readyText = (a) => ofKind('bb_ready', a.species, { name: a.name });
 
 /** En haut de la fiche d'une maman : l'attente (barre, vraies minutes), ou « J'y vais » quand c'est l'heure. */
 export function babiesWaitCard(ui, a) {
@@ -44,7 +41,7 @@ export function babiesWaitCard(ui, a) {
       here ? h('button', { type: 'button', class: 'primary bb-go', onClick: () => g.babies.go(a) }, `💛 ${t('bb_go')}`) : null);
   }
   return h('div', { class: 'bb-wait' },
-    h('span', { class: 'bb-wait-top' }, h('b', {}, `🍼 ${t('bb_waiting')}`), h('small', {}, t('bb_left', { n: w.minutes }))),
+    h('span', { class: 'bb-wait-top' }, h('b', {}, `🍼 ${ofKind('bb_waiting', a.species)}`), h('small', {}, t('bb_left', { n: w.minutes }))),
     h('span', { class: 'mini-track bb-track' }, h('span', { class: 'mini-fill bb-fill', style: { width: pct(w.k) } })));
 }
 
@@ -59,7 +56,7 @@ export function birthItem(ui, a) {
 export function babiesBadge(a, g) {
   const w = a.pregnant ? g.babies?.wait(a) : null;
   if (!w) return null;
-  const text = w.ready ? t('bb_readySide') : `${t('bb_waiting')} · ${t('bb_left', { n: w.minutes })}`;
+  const text = w.ready ? t('bb_readySide') : `${ofKind('bb_waiting', a.species)} · ${t('bb_left', { n: w.minutes })}`;
   return h('span', { class: `bb-badge ${w.ready ? 'ready' : ''}` }, `🍼 ${text}`,
     h('span', { class: 'mini-track bb-track' }, h('span', { class: 'mini-fill bb-fill', style: { width: pct(w.k) } })));
 }

@@ -5,6 +5,7 @@ import { h } from './dom.js';
 import { bareOf } from '../game/care/duo.js';
 import { t } from '../i18n.js';
 import { WAIT_MINUTES } from '../sim/babies.js';
+import { ofKind } from './babiesWords.js';
 import { openSceneGame } from './minigames.js';
 import { flatMeetGame } from './minigames/babiesFlat.js';
 import { openCareScene } from './minigames/care3d.js';
@@ -21,7 +22,7 @@ function endCard(ui, mother, close) {
   const n = ui.game.babies.minutes(WAIT_MINUTES);
   return h('div', { class: 'mg-end-card bb-end' },
     h('h2', {}, `💕 ${t('bbm_love')}`),
-    h('p', {}, h('b', {}, t('bbm_after', { name: mother.name })), h('br'), t('bbm_afterWhen', { n })),
+    h('p', {}, h('b', {}, ofKind('bbm_after', mother.species, { name: mother.name })), h('br'), ofKind('bbm_afterWhen', mother.species, { n })),
     h('button', { type: 'button', class: 'primary mg-continue', onClick: close }, `${t('mg_continue')} ➜`));
 }
 

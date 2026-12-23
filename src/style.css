@@ -1048,7 +1048,6 @@ kbd.kb-badge { display: none; }
 .id-row span { color: var(--muted); }
 
 /* ---------- bébés : conditions */
-.breed-box { background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: grid; gap: 6px; margin-bottom: 8px; }
 .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 0.9em; }
 .checklist li.ko { color: #8b2b22; }
 

@@ -197,18 +197,16 @@ describe('mèche qui épouse la peau', () => {
     expect(mean(tipBones((z) => (z < 0 ? 1 : 0)))).toBeCloseTo(0, 5);
   });
 
-  it('peau à l\'ombre : un peu sous un poil ras, tout à fait sous un poil long, au jour là où il n\'y en a pas', () => {
+  it('peau à l\'ombre sous un poil long, au jour sous un poil ras et là où il n\'y en a pas', () => {
     const geo = skinPlate();
     shadeSkin(geo, ({ position: [x] }) => {
       if (x < -0.01) return null;
-      return { ...evenHair(), len: x > 0.3 ? 0.05 : 0.004 };
+      return { ...evenHair(), len: x > 0.3 ? 0.05 : 0.012 };
     });
     const { furShade, position } = geo.attributes;
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i);
-      if (x < -0.01) expect(furShade.getX(i)).toBe(0);
-      else if (x > 0.3) expect(furShade.getX(i)).toBe(1);
-      else expect(furShade.getX(i)).toBeCloseTo(0.2, 1);
+      expect(furShade.getX(i)).toBe(x > 0.3 ? 1 : 0);
     }
   });
 });

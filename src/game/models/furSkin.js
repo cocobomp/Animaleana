@@ -9,8 +9,8 @@ const CELL_EDGES = 2;
 /** Une peau tournée à l'opposé n'est pas celle qu'on longe (l'autre face d'une oreille, l'autre cuisse). */
 const SAME_SIDE = -0.2;
 
-/** Ombre sur la peau : sous un poil ras, puis sous un poil long (m) qui la cache tout à fait. */
-const SHADE = { short: 0.1, long: 1, length: 0.035 };
+/** Longueur du poil (m) qui commence à mettre la peau à l'ombre, et celle qui l'y met tout à fait. Ras, il la laisse au jour : entre ses pointes claires, une peau sombre faisait des mouchetures. */
+const SHADE = { from: 0.02, to: 0.044 };
 
 /** Lecteur des attributs du pelage en un point (w) d'un triangle (tri) : remplit root. */
 export function skinReader(attributes) {
@@ -40,7 +40,7 @@ export function shadeSkin(geo, at) {
   const alone = [1, 0, 0];
   for (const v of new Set(geo.index.array)) {
     const hair = at(read([v, v, v], alone));
-    if (hair?.len > 0) shade.setX(v, SHADE.short + (SHADE.long - SHADE.short) * Math.min(1, hair.len / SHADE.length));
+    if (hair?.len > 0) shade.setX(v, THREE.MathUtils.smoothstep(hair.len, SHADE.from, SHADE.to));
   }
   geo.setAttribute('furShade', shade);
 }

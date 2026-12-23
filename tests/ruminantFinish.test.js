@@ -192,11 +192,28 @@ describe('licol et masque anti-mouches sur la vraie tête (vache, taureau, veau,
     const geo = md.mesh.geometry;
     const nrm = geo.attributes.normal;
     const out = [];
+    const at = new Map();
     const v = new THREE.Vector3();
     for (let i = 0; i < geo.attributes.position.count; i++) {
       if (P.mask[i * 4 + 1] < 0.5 || /^ear/.test(names[P.domBone[i]]) || (md.realGoat && P.part[i * 4 + 2] > 0.3)) continue;
       md.mesh.getVertexPosition(i, v).applyMatrix4(md.mesh.matrixWorld);
+      at.set(i, out.length);
       out.push([v.clone(), new THREE.Vector3().fromBufferAttribute(nrm, i).transformDirection(md.mesh.matrixWorld), /^horn/.test(names[P.domBone[i]])]);
+    }
+    // (et des points tous les centimètres dans les triangles : sur les grandes faces lisses — la joue —, le sommet le plus
+    // proche est à plusieurs centimètres, et son plan tangent ne dit plus de quel côté de la peau on est)
+    const ix = geo.index.array;
+    for (let t = 0; t < ix.length; t += 3) {
+      const c = [0, 1, 2].map((k) => out[at.get(ix[t + k])]);
+      if (c.some((q) => !q)) continue;
+      const n = Math.ceil(Math.max(c[0][0].distanceTo(c[1][0]), c[1][0].distanceTo(c[2][0]), c[2][0].distanceTo(c[0][0])) / 0.01);
+      for (let i = 0; i <= n; i++) {
+        for (let j = 0; j <= n - i; j++) {
+          if (Math.max(i, j, n - i - j) === n) continue;
+          const mix = (k) => new THREE.Vector3().addScaledVector(c[0][k], i / n).addScaledVector(c[1][k], j / n).addScaledVector(c[2][k], (n - i - j) / n);
+          out.push([mix(0), mix(1).normalize(), c[0][2]]);
+        }
+      }
     }
     return out;
   };

@@ -23,13 +23,8 @@ const cow = (breed, o = {}) => buildRealCowModel(lookOf(breed, o), breed, G);
 const _v = new THREE.Vector3();
 
 describe('robe', () => {
-  it('grain ramené à la même clarté dans les anciennes taches de la photo et hors taches (vache) ; rien pour le taureau', () => {
-    const [kOut, kIn] = COW_GRAIN.cow;
-    // (mesuré à l'écran : rapport 1,10 entre les deux champs ; la robe garde sa clarté moyenne — 28 % de taches)
-    expect(kIn / kOut).toBeGreaterThan(1.08);
-    expect(kIn / kOut).toBeLessThan(1.12);
-    expect(0.28 * kIn + 0.72 * kOut).toBeGreaterThan(0.98);
-    expect(0.28 * kIn + 0.72 * kOut).toBeLessThan(1.02);
+  it('grain de même clarté dans les taches et hors taches : peint sans photo, aucun facteur à corriger', () => {
+    expect(COW_GRAIN.cow).toEqual([1, 1]);
     expect(COW_GRAIN.bull).toEqual([1, 1]);
     for (const [kind, k] of [['cow', COW_GRAIN.cow], ['bull', COW_GRAIN.bull]]) {
       const u = makeCowUniforms();

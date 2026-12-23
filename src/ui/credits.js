@@ -135,6 +135,17 @@ export const MODEL_CREDITS = [
     },
   },
   {
+    id: 'cow_shape', file: 'cow.glb',
+    what: { fr: 'Vaches (forme et relief)', en: 'Cows (shape and relief)' },
+    title: 'Cow Skin', author: 'GSCreations',
+    url: 'https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b',
+    license: CC_BY,
+    changes: {
+      fr: 'Déformée sur le squelette et les proportions de la vache du jeu, retouchée et allégée ; relief, grain et masque repeints, ses textures ne sont pas utilisées.',
+      en: 'Warped onto the skeleton and proportions of the game’s cow, retouched and simplified; relief, grain and mask repainted, its textures are not used.',
+    },
+  },
+  {
     id: 'cow_real', file: 'cow.glb',
     what: { fr: 'Vaches (toutes les races, génisses et veaux)', en: 'Cows (all breeds, heifers and calves)' },
     title: 'Realtime Rancher’s 3D Model Pack · Cow', author: 'Lyndon Daniels',

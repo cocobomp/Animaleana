@@ -13,6 +13,10 @@ import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BINS = 36;
+/** Pas des points pris le long des arêtes de la tête (m). */
+const EDGE_STEP = 0.01;
+/** Montants de la vache : marge en plus au pied de l'oreille (m). */
+const CHEEK_END_GAP = 0.008;
 
 /**
  * Coupes de la tête d'un gabarit (repère du modèle, au repos). P : primitive (mask : y = tête ; exclude(i) : sommets à
@@ -30,12 +34,29 @@ export function headSections(P, pos, { poll, nose, eye, skull, exclude = () => f
   if (s.x < 0) s.negate();
   const pts = [];
   const tmp = V();
-  for (let i = 0; i < P.count; i++) {
-    if (P.mask[i * 4 + 1] < 0.5 || exclude(i)) continue;
-    tmp.fromArray(pos, i * 3).sub(poll);
+  const add = () => {
     const t = tmp.dot(a);
     tmp.addScaledVector(a, -t);
     pts.push(t, Math.atan2(tmp.dot(s), tmp.dot(u)), tmp.length());
+  };
+  const isHead = Uint8Array.from({ length: P.count }, (_, i) => (P.mask[i * 4 + 1] < 0.5 || exclude(i) ? 0 : 1));
+  for (let i = 0; i < P.count; i++) {
+    if (!isHead[i]) continue;
+    tmp.fromArray(pos, i * 3).sub(poll);
+    add();
+  }
+  // (grandes faces lisses — joue, chanfrein — : points tous les centimètres le long des arêtes, sinon une tranche sans
+  // sommet passait sous la peau)
+  const end = V();
+  const start = V();
+  for (let k = 0; k < P.index.length; k++) {
+    const [i, j] = [P.index[k], P.index[k % 3 === 2 ? k - 2 : k + 1]];
+    if (!isHead[i] || !isHead[j]) continue;
+    const steps = Math.floor(start.fromArray(pos, i * 3).distanceTo(end.fromArray(pos, j * 3)) / EDGE_STEP);
+    for (let m = 1; m < steps; m++) {
+      tmp.lerpVectors(start, end, m / steps).sub(poll);
+      add();
+    }
   }
   const tNose = V().subVectors(nose, poll).dot(a);
   const tEye = V().subVectors(eye, poll).dot(a);
@@ -174,10 +195,14 @@ export function headStrapFit(sec, toHead, { kind = 'cow', tCrown, tShell0 = tCro
       const thA = sg * (Math.PI / 2 + 0.47 - 0.4 * g * g * (3 - 2 * g));
       ts.push(t);
       ths.push(thA);
-      rs.push(sec.radius(t, thA));
+      // (vache : au bout, par-dessus la racine de l'oreille, comme la têtière qu'il rejoint)
+      const isEnd = kind === 'cow' && i > N - 3;
+      rs.push(isEnd ? Math.max(sec.radius(t, thA), crownSec.radius(t, thA)) + CHEEK_END_GAP : sec.radius(t, thA));
     }
     const sm = smoothRadii(rs, false);
-    return ts.map((t, i) => toHead(sec.dirPoint(t, ths[i], sm[i] + gap + th * 2.2)));
+    // (vache : un peu plus haut sur la joue)
+    const lift = kind === 'cow' ? th * 0.8 : 0;
+    return ts.map((t, i) => toHead(sec.dirPoint(t, ths[i], sm[i] + gap + th * 2.2 + lift)));
   });
   // Anneau sous le menton (la longe s'y attache), au bas de la muserolle, un peu en arrière.
   const ringR = kind === 'cow' ? 0.022 : 0.014;

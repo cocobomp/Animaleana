@@ -1,0 +1,130 @@
+// Ombres au sol des animaux et des personnages sur téléphone : leurs propres volumes, couchés à l'opposé du soleil.
+import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+
+import { CastBlobs, castArea, sunFrame } from '../src/game/castBlobs.js';
+import { MAX_PARTS, PART_SIZE, plainParts, readParts, shadowSkeleton } from '../src/game/castParts.js';
+import { castMaterial } from '../src/game/castShade.js';
+
+const HORSE = { heading: 0, len: 1.8, height: 1.3, thick: 0.6 };
+const NOON = { x: 0.3, y: 0.95, z: 0 };
+const EVENING = { x: 0.95, y: 0.3, z: 0 };
+
+const areaOf = (body, sun) => {
+  const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+  const { left, right, from, to } = castArea(parts, plainParts(body, parts), sunFrame(sun));
+  return { width: right - left, length: to - from, from, to };
+};
+
+/** Un chat fait de ses seuls os, posé en (x, z) : un tronc d'un mètre pour la mesure. */
+function boneCat(x = 0, z = 0) {
+  const root = new THREE.Group();
+  const bone = (name, ...at) => {
+    const b = Object.assign(new THREE.Bone(), { name });
+    b.position.set(...at);
+    root.add(b);
+    return b;
+  };
+  bone('pelvis', 0, 0.3, -0.155);
+  bone('neck1', 0, 0.3, 0.155);
+  bone('humerusL', 0.05, 0.25, 0.1);
+  bone('toesL', 0.05, 0.02, 0.1);
+  root.position.set(x, 0, z);
+  root.updateMatrixWorld(true);
+  return root;
+}
+
+describe("la place de l'ombre", () => {
+  it("elle est bien plus longue quand le soleil est bas, et part à l'opposé de lui", () => {
+    const [noon, evening] = [areaOf(HORSE, NOON), areaOf(HORSE, EVENING)];
+    expect(evening.length).toBeGreaterThan(noon.length * 1.8);
+    expect(evening.to).toBeGreaterThan(-evening.from * 3);
+    expect(sunFrame(EVENING).down.x).toBeCloseTo(-1);
+  });
+
+  it("elle est large quand le soleil voit l'animal de côté, étroite quand il le voit de face", () => {
+    const side = areaOf(HORSE, EVENING).width;
+    const front = areaOf(HORSE, { x: 0, y: 0.3, z: 0.95 }).width;
+    expect(side).toBeGreaterThan(HORSE.len * 0.8);
+    expect(front).toBeLessThan(HORSE.len * 0.6);
+  });
+
+  it('un soleil au ras du sol ne l’étire pas à l’infini', () => {
+    const low = areaOf(HORSE, { x: 0.999, y: 0.02, z: 0 });
+    expect(low.length).toBeLessThan(HORSE.height * 6);
+  });
+});
+
+describe('les volumes du corps', () => {
+  it("ils suivent les os, à la taille de l'animal, comptés depuis ses pieds", () => {
+    const root = boneCat(12, -7);
+    const skeleton = shadowSkeleton('cat', root);
+    expect(skeleton.scale).toBeCloseTo(2);
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    expect(readParts(skeleton, root, parts)).toBe(2);
+    const [trunk, foreleg] = [parts.slice(0, PART_SIZE), parts.slice(PART_SIZE, 2 * PART_SIZE)];
+    expect(trunk[2]).toBeCloseTo(-0.155);
+    expect(trunk[5]).toBeCloseTo(0.155);
+    expect(foreleg[4]).toBeGreaterThanOrEqual(0);
+    expect(foreleg[6]).toBeGreaterThan(foreleg[7]);
+  });
+
+  it('ils bougent avec le corps', () => {
+    const root = boneCat();
+    const skeleton = shadowSkeleton('cat', root);
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    readParts(skeleton, root, parts);
+    const before = parts[PART_SIZE + 5];
+    root.getObjectByName('toesL').position.z = 0.4;
+    root.updateMatrixWorld(true);
+    readParts(skeleton, root, parts);
+    expect(parts[PART_SIZE + 5]).toBeGreaterThan(before + 0.2);
+  });
+
+  it('un modèle sans os connus reçoit un corps simple, une espèce inconnue aussi', () => {
+    expect(shadowSkeleton('cat', new THREE.Group())).toBeNull();
+    expect(shadowSkeleton('chicken', boneCat())).toBeNull();
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    const count = plainParts(HORSE, parts);
+    expect(count).toBeLessThanOrEqual(MAX_PARTS);
+    expect(Math.max(...parts.filter((_, i) => i % PART_SIZE === 4))).toBeCloseTo(HORSE.height);
+  });
+});
+
+describe('qui fait de l’ombre', () => {
+  const walker = () => Object.assign(new THREE.Group(), { heading: 0 });
+  const gameWith = (children, player = { root: walker(), position: new THREE.Vector3() }) => (
+    { entities: new Map(), helpers: new Map(), player, scene: { children } });
+
+  it('le joueur et les visiteurs présents, tournés comme eux', () => {
+    const visitor = new THREE.Group();
+    visitor.userData.visitor = {};
+    visitor.rotation.y = 1.2;
+    const gone = new THREE.Group();
+    gone.userData.visitor = {};
+    gone.visible = false;
+    const bodies = CastBlobs.prototype.bodies.call({}, gameWith([visitor, gone, new THREE.Group()]));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toMatchObject({ position: visitor.position, heading: 1.2 });
+  });
+
+  it("en selle, l'ombre du cavalier part des pieds du cheval", () => {
+    const mount = { root: walker(), position: new THREE.Vector3(3, 0, 4) };
+    const [rider] = CastBlobs.prototype.bodies.call({}, gameWith([], { root: walker(), position: new THREE.Vector3(3, 1.4, 4), mount }));
+    expect(rider.anchor).toBe(mount.root);
+    expect(rider.position).toBe(mount.position);
+  });
+});
+
+describe("la matière de l'ombre", () => {
+  it("elle compte les volumes devant le soleil et s'efface dans l'ombre d'un bâtiment", () => {
+    const material = castMaterial({ castData: { value: null }, sunFrame: { value: new THREE.Matrix3() } });
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.shadow;
+    const shader = { uniforms: {}, vertexShader, fragmentShader };
+    material.onBeforeCompile(shader);
+    expect(shader.vertexShader).toContain('vCast = gl_InstanceID;');
+    expect(shader.fragmentShader).toContain('opacity * castShade() * inSun');
+    expect(shader.fragmentShader).toContain('directionalLightShadows[ 0 ].shadowIntensity');
+    expect(shader.uniforms.castData).toBeDefined();
+  });
+});

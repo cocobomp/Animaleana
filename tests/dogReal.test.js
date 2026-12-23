@@ -57,8 +57,9 @@ function lowest(md, { noTail = false, step = 2 } = {}) {
 
 describe('fichiers des chiens réalistes', () => {
   // (jack : 0,51 → 0,59 Mo avec les clips de ses gabarits court et trapu, 0,60 Mo avec la révérence du court, 0,61 Mo
-  // avec la mâchoire et la langue modelée — 36 → 41 os ; shiba : 0,86 → 0,88 Mo)
-  it.each([['shiba', 57, 900_000], ['jack', 41, 670_000]])('%s : os, clips, compression, vitesses naturelles, poids', (kind, joints, maxBytes) => {
+  // avec la mâchoire et la langue modelée — 36 → 41 os ; shiba : 0,86 → 0,88 Mo ; + 0,07 Mo chacun pour les têtes de
+  // race, écarts de forme de dogForme.js)
+  it.each([['shiba', 57, 970_000], ['jack', 41, 730_000]])('%s : os, clips, compression, vitesses naturelles, poids', (kind, joints, maxBytes) => {
     const buf = fs.readFileSync(DOG_FILES[kind]);
     expect(buf.length).toBeLessThan(maxBytes);
     const json = glbJson(buf);
@@ -119,12 +120,19 @@ describe('races et chiots', () => {
     const eyeOverHead = (md) => {
       const g = md.eyeMesh.geometry;
       g.computeBoundingBox();
-      return g.boundingBox.getSize(new THREE.Vector3()).y / md.accessoryFit.headR;
+      // (largeur mesurée du crâne : la tête du chihuahua a sa propre forme, son paramètre head ne dit plus sa taille)
+      const { base, S } = md.anim;
+      let skull = 0;
+      for (let i = 0; i < base.prims.coat.count; i++) {
+        if (base.W.head[i] > 0.9 && base.W.ear[i * 2] + base.W.ear[i * 2 + 1] < 0.05) skull = Math.max(skull, Math.abs(S.D.pos[i * 3]));
+      }
+      return g.boundingBox.getSize(new THREE.Vector3()).y / skull;
     };
     const jack = dog('jack_russell');
     const chi = dog('chihuahua');
     const pup = dog('jack_russell', { puppy: true });
-    expect(eyeOverHead(chi)).toBeLessThan(eyeOverHead(jack) * 0.92);
+    // (relevé sur le modèle de chihuahua : des yeux à peine plus grands que ceux du jack, pour son crâne)
+    expect(eyeOverHead(chi)).toBeLessThan(eyeOverHead(jack) * 1.08);
     expect(eyeOverHead(pup)).toBeLessThan(eyeOverHead(jack) * 0.95);
     for (const md of [jack, chi, pup]) md.dispose();
   });

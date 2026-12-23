@@ -23,6 +23,8 @@ import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
+import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './dogForme.js';
+import { restSeedOf } from './ruminantRest.js';
 import { sculptDogHead, withoutTexels } from './dogSculpt.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
@@ -110,6 +112,8 @@ const JACK_ORBIT = 2.8;
 /** Truffe des deux modèles trop grosse (6 cm de large pour un chien de 57 cm) : part en moins, et rayon du fondu. */
 const NOSE_SHRINK = { shiba: 0.25, jack: 0.24 };
 const NOSE_FADE = 2.3;
+const NOSE_FORME = { shiba: 0.12, jack: 0 };
+const NOSE_PUPPY = 0.1;
 /** Texel des vibrisses des sourcils du shiba (u0, v0, u1, v1). */
 const SHIBA_WHISKERS = [0.404, 0.0195, 0.4075, 0.0595];
 /** Part de l'élargissement du museau que garde la truffe (labrador : un museau large, pas une truffe d'ours). */
@@ -137,12 +141,29 @@ function globeShrink({ H, I, n, total, ne, get, set, p }) {
   }
 }
 
+/** Raccourcissement du museau du shiba : départ et plein effet, en part de la distance de l'œil au bout du nez. */
+const SNOUT_RAMP = [0.16, 0.5];
+
+/**
+ * Part du raccourcissement à la distance t de l'œil (1 au bout du nez) : nulle sur les paupières — tirées en arrière
+ * avec le museau, elles laissaient sortir le globe du boxer et des chiots —, puis de pente régulière, sans repli.
+ */
+function snoutRamp(t) {
+  const [a, b] = SNOUT_RAMP;
+  const middle = (a + b) / 2;
+  if (t >= b) return (t - middle) / (1 - middle);
+  const u = Math.max(0, (t - a) / (b - a));
+  return ((b - a) * u * u * u * (1 - u / 2)) / (1 - middle);
+}
+
 /** Rétrécit la truffe et le bout du museau autour d'elle (pts : points du modèle au repos, avant toute déformation). */
 function noseShrink(base, B, { n, get, set, p }) {
   const [r] = base.cfg.keep.nose;
   const keepLips = base.kind === 'jack' || B.beard > 0;
   const c = base.land.nose.clone();
   c.z -= r * 0.4;
+  // (tête remodelée : la forme agrandit aussi la truffe ; chiot : elle est plus petite, pas seulement sa peinture)
+  const shrink = NOSE_SHRINK[base.kind] + (B.forme ? NOSE_FORME[base.kind] + (B.puppy ? NOSE_PUPPY : 0) : 0);
   for (let j = 0; j < n; j++) {
     get(j, p);
     const dist = p.distanceTo(c);
@@ -150,7 +171,7 @@ function noseShrink(base, B, { n, get, set, p }) {
     // (jack et barbus : les lèvres, sous la truffe, restent où elles sont — tirées vers elle, elles ouvraient la bouche ;
     // les autres races du shiba : elles suivent, sinon les dents du boxer se voyaient)
     const above = keepLips ? smooth(c.y - r * 1.4, c.y - r * 0.5, p.y) : 1;
-    p.sub(c).multiplyScalar(1 - NOSE_SHRINK[base.kind] * above * (1 - smooth(r * 0.9, r * NOSE_FADE, dist))).add(c);
+    p.sub(c).multiplyScalar(1 - shrink * above * (1 - smooth(r * 0.9, r * NOSE_FADE, dist))).add(c);
     set(j, p);
   }
 }
@@ -186,6 +207,7 @@ export function realDogBase(gltf, kind) {
 
   // Primitives : pelage (et yeux du jack), position et normale de repos, peau ramenée aux os du squelette maître.
   const prims = {};
+  let formes = {};
   const bm = new THREE.Matrix4();
   const acc = new THREE.Matrix4();
   const nm = new THREE.Matrix3();
@@ -226,6 +248,7 @@ export function realDogBase(gltf, kind) {
       if (g.attributes.uv) uv.set([g.attributes.uv.getX(i), g.attributes.uv.getY(i)], i * 2);
     }
     prims[role] = { pos, nrm, si, sw, uv, index: Uint32Array.from(g.index.array), count: n, material: mesh.material };
+    if (role === 'coat') formes = readFormes(g, scene.userData.formes);
   }
   for (const mesh of lods) {
     const role = mesh.material.name === 'dog_eye' ? 'eye' : 'coat';
@@ -266,7 +289,7 @@ export function realDogBase(gltf, kind) {
   const coat = prims.coat;
   const n = coat.count;
   const W = {
-    leg: new Float32Array(n * 4), ear: new Float32Array(n * 2), ear2: new Float32Array(n * 2),
+    leg: new Float32Array(n * 4), limb: new Float32Array(n), ear: new Float32Array(n * 2), ear2: new Float32Array(n * 2),
     tail: new Float32Array(n), head: new Float32Array(n), neck: new Float32Array(n), nose: new Float32Array(n),
   };
   const part = new Float32Array(n * 4);
@@ -286,11 +309,16 @@ export function realDogBase(gltf, kind) {
       if (neckSet.has(b)) W.neck[i] += w;
       if (headSet.has(b) && !noseOut.has(b)) W.nose[i] += w;
     }
+    // (jack : le dessous du tronc, entre les membres, ne suit pas leur raccourcissement — une pointe pendait sous le
+    // ventre du carlin et du bouledogue —, et le blanc du dessous n'y fait plus une pastille isolée ; les poses, elles,
+    // gardent les poids du squelette)
+    const belly = kind === 'jack' && coat.pos[i * 3 + 1] > 0.15 ? smooth(-0.27, -0.21, coat.pos[i * 3 + 2]) * (1 - smooth(-0.03, 0.05, coat.pos[i * 3 + 2])) : 0;
+    W.limb[i] = 1 - belly * (1 - smooth(0.035, 0.07, Math.abs(coat.pos[i * 3])));
     const legSum = Math.min(1, W.leg[i * 4] + W.leg[i * 4 + 1] + W.leg[i * 4 + 2] + W.leg[i * 4 + 3]);
     // (jack : les poids par diffusion de chaleur débordent des membres sur les flancs et le ventre ; pris tels quels,
     // le tronc des masques de la robe suivait ces débords — plaques claires et foncées à bords dentelés sur les
     // robes unies — et le ventre mesuré remontait sur le dos)
-    const legPart = kind === 'jack' ? smooth(0.3, 0.75, legSum) : legSum;
+    const legPart = kind === 'jack' ? smooth(0.3, 0.75, legSum * W.limb[i]) : legSum;
     part.set([Math.min(1, W.ear[i * 2] + W.ear[i * 2 + 1]), W.tail[i], W.head[i], legPart], i * 4);
   }
   // (robe : la tête comprend tout ce qui est devant l'os de la tête et au-dessus de la mâchoire, même porté par
@@ -495,6 +523,7 @@ export function realDogBase(gltf, kind) {
   }
   const ext = gltf.scene.userData?.dog ?? {};
   const base = {
+    formes,
     kind, names, index, parent, heads, rotW, restW, prims, W, part, boneW, land, earTip, earUv, earFlap, tailTip, tailBones, clips,
     tailPose, transBones: [...transBones].map((nm_) => index.get(nm_)).filter((i) => i !== undefined),
     natural: { ...NATURAL_SPEED, ...(ext.naturalSpeeds ?? {}) },
@@ -797,7 +826,7 @@ export function deformDog(base, B) {
   const total = n + nbn + ne;
   const headI = I('head');
   // Poids d'un point : sommet (poids de la peau), articulation (son os), œil du jack (tête).
-  const wLeg = (j, l) => (j < n ? W.leg[j * 4 + l] : j < n + nbn ? (bw[j - n].leg === l ? 1 : 0) : 0);
+  const wLeg = (j, l) => (j < n ? W.leg[j * 4 + l] * W.limb[j] : j < n + nbn ? (bw[j - n].leg === l ? 1 : 0) : 0);
   const wHead = (j) => (j < n ? W.head[j] : j < n + nbn ? (bw[j - n].head ? 1 : 0) : 1);
   const wNose = (j) => (j < n ? W.nose[j] : j < n + nbn ? (bw[j - n].nose ? 1 : 0) : 0);
   const wNeck = (j) => (j < n ? W.neck[j] : j < n + nbn ? (bw[j - n].neck ? 1 : 0) : 0);
@@ -810,6 +839,7 @@ export function deformDog(base, B) {
   const legTop = LEG_KEYS.map(([, s, front]) => I((front ? 'humerus' : 'femur') + s));
   const legEnd = LEG_KEYS.map(([, s, front]) => I((front ? 'metacarpus' : 'metatarsus') + s));
   const T0 = legTop.map((i) => H[i].clone());
+  smoothBelly(base, B, P);
   noseShrink(base, B, { n, get, set, p });
 
   // 0. Oreilles dressées du jack : le lambeau replié d'origine (remplacé par des coques) est d'abord caché sous la
@@ -831,6 +861,10 @@ export function deformDog(base, B) {
       }
     }
   }
+
+  // Tête de la race (retriever, courant, berger, chihuahua, bouledogue) : voir dogForme.js.
+  applyForme(base, B, { P, H, EP });
+  const ownCheek = 1 - formeShare(B);
 
   // (gueule du jack : fermée au repos dans le GLB, ouverte par l'os de la mâchoire — tools/chien/models.py jack_mouth)
   // 1. Membres : raccourcis ou allongés entre l'épaule (la hanche) et le poignet (le jarret), le pied suit sans se
@@ -920,7 +954,7 @@ export function deformDog(base, B) {
   //    fine ; moins vers le bout du museau (réglé à part : muzzleW).
   if (B.head !== 1 || B.headW !== 1) {
     const HJ = H[headI].clone();
-    const noseLen = Math.max(0.05, (L.noseZ - base.heads[headI].z) * B.head);
+    const noseLen = Math.max(0.05, (formeNose(base, B).z - base.heads[headI].z) * B.head);
     for (let j = 0; j < total; j++) {
       const wh = wHead(j);
       if (!(wh > 0)) continue;
@@ -968,7 +1002,7 @@ export function deformDog(base, B) {
     const HJ = H[headI].clone();
     const E = H[I('eyeL')].clone().add(H[I('eyeR')]).multiplyScalar(0.5);
     // bout du nez de la race (après la taille de la tête)
-    const nose0 = L.nose.clone().sub(base.heads[headI]).multiplyScalar(B.head).add(HJ);
+    const nose0 = formeNose(base, B).sub(base.heads[headI]).multiplyScalar(B.head).add(HJ);
     const f = nose0.clone().sub(E);
     f.x = 0;
     const flen = f.length();
@@ -976,6 +1010,7 @@ export function deformDog(base, B) {
     const noseR = base.cfg.keep.nose[0] * B.head;
     f.normalize();
     const side = V(1, 0, 0);
+    const clearLids = base.kind === 'shiba' && B.snout < 1;
     for (let j = 0; j < total; j++) {
       const w = wNose(j);
       if (!(w > 0)) continue;
@@ -985,7 +1020,8 @@ export function deformDog(base, B) {
       if (t <= 0) continue;
       const on = smooth(0, 0.25 * flen, t);
       const lat = d.dot(side);
-      p.addScaledVector(f, w * t * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on * (B.muzzleW > 1 ? mix(NOSE_WIDEN, 1, smooth(noseR, noseR * 2, d.distanceTo(tip))) : 1));
+      const along = clearLids ? snoutRamp(t / flen) * flen : t * on;
+      p.addScaledVector(f, w * along * (B.snout - 1)).addScaledVector(side, w * lat * (B.muzzleW - 1) * on * (B.muzzleW > 1 ? mix(NOSE_WIDEN, 1, smooth(noseR, noseR * 2, d.distanceTo(tip))) : 1));
       set(j, p);
     }
   }
@@ -1080,14 +1116,14 @@ export function deformDog(base, B) {
       const front = smooth(L.shZ - 0.08, L.shZ + 0.04, z0);
       let k = (1 - legSum) * (1 - head) * (1 - tail) * (1 - ear) * (0.75 + 0.6 * front * (1 - smooth(0.25, 0.85, h)));
       k += neck * 1.1;
-      k += head * 0.8 * (1 - smooth(L.eyeY - 0.06, L.eyeY - 0.01, y0)) * smooth(L.eyeX * 0.8, L.eyeX * 1.6, Math.abs(x0))
+      k += ownCheek * head * 0.8 * (1 - smooth(L.eyeY - 0.06, L.eyeY - 0.01, y0)) * smooth(L.eyeX * 0.8, L.eyeX * 1.6, Math.abs(x0))
         * (1 - smooth(0.45, 0.65, (z0 - L.head.z) / Math.max(0.05, L.noseZ - L.head.z)));
       k += legSum * 0.3 * smooth(L.elbowY * 0.6, L.elbowY * 1.3, y0);
       // Encolure et poitrail lisses (labrador, dogue, boxer, lévriers…) : la collerette de spitz du shiba, même
       // raccourcie, gardait une crinière autour du cou et un poitrail de pigeon.
       if (B.neckSlim) {
         k += B.neckSlim * (neck * 1.5 + (1 - legSum) * (1 - head) * (1 - tail) * (1 - ear) * front * 1.1 * (1 - smooth(0.3, 0.95, h))
-          + head * 0.5 * (1 - smooth(L.eyeY - 0.07, L.eyeY - 0.02, y0)) * (1 - smooth(0.3, 0.5, (z0 - L.head.z) / Math.max(0.05, L.noseZ - L.head.z))));
+          + ownCheek * head * 0.5 * (1 - smooth(L.eyeY - 0.07, L.eyeY - 0.02, y0)) * (1 - smooth(0.3, 0.5, (z0 - L.head.z) / Math.max(0.05, L.noseZ - L.head.z))));
       }
       // (queue : au plus 30 % de son rayon — amincie, la brosse du shiba rasée de 2 cm passait à travers elle-même
       // et devenait une lame plate)
@@ -1105,6 +1141,7 @@ export function deformDog(base, B) {
     const push = tufts ? new Float32Array(n) : null;
     const headMask = tufts ? new Float32Array(n) : null;
     const lidKeep = tufts ? new Float32Array(n) : null;
+    const noseR0 = base.cfg.keep.nose[0] * 0.8;
     // (hauteur du jarret au repos : haut du métatarse)
     const hockY = (base.heads[I('metatarsusL')].y + base.heads[I('metatarsusR')].y) / 2;
     for (let i = 0; i < n; i++) {
@@ -1155,6 +1192,8 @@ export function deformDog(base, B) {
       // (bouclettes serrées : sous le jarret, le métatarse arrière garde un poil ras — assis, il est couché au sol, et
       // ses boucles, plus épaisses que celles du pied posé, entraient de 1,6 cm dans le sol)
       if (B.ringlets) k *= 1 - 0.75 * B.ringlets * Math.min(1, W.leg[i * 4 + 2] + W.leg[i * 4 + 3]) * (1 - smooth(hockY, hockY + 0.05, y0)) * (1 - paw);
+      // (jamais de poil sous la truffe : la barbe du labradoodle la froissait)
+      if (!B.ringlets) k *= smooth(noseR0, noseR0 * 1.7, Math.hypot(r0[i * 3] - L.nose.x, y0 - L.nose.y, z0 - L.nose.z));
       let nz = B.curly ? 0.65 + 0.7 * fbm(p.x * 38, p.y * 38, p.z * 38) : 0.75 + 0.5 * fbm(p.x * 30, p.y * 30, p.z * 30);
       // (bouclettes serrées : la silhouette se festonne de touffes de boucles — bosses rondes, creux nets entre elles)
       if (tufts) nz = nz * (1 - B.ringlets) + B.ringlets * (0.62 + 0.8 * tufts[i]);
@@ -1166,7 +1205,7 @@ export function deformDog(base, B) {
       let shave = 0;
       if (base.kind === 'shiba' && B.ruff < 0.5) {
         const x0 = r0[i * 3] - L.midX;
-        shave = (1 - 2 * B.ruff) * 0.015 * (neck * 1.1 + head * 0.8 * (1 - smooth(L.eyeY - 0.06, L.eyeY - 0.01, y0))
+        shave = (1 - 2 * B.ruff) * 0.015 * (neck * 1.1 + ownCheek * head * 0.8 * (1 - smooth(L.eyeY - 0.06, L.eyeY - 0.01, y0))
           * smooth(L.eyeX * 0.8, L.eyeX * 1.6, Math.abs(x0)) * (1 - smooth(0.45, 0.65, (z0 - L.head.z) / Math.max(0.05, L.noseZ - L.head.z))));
       }
       if (push) {
@@ -1508,6 +1547,11 @@ function earPlan(base, B, H) {
   return out;
 }
 
+/** Demi-largeur d'une oreille dressée (1 : la plus grande) à la hauteur h : flancs bombés, bout arrondi. */
+const erectWidth = (h, bat) => (bat
+  ? (0.8 + 0.2 * smooth(0, 0.35, h)) * Math.sqrt(Math.max(0, 1 - h ** 3)) * (1 - 0.22 * h)
+  : (0.88 + 0.12 * smooth(0, 0.2, h)) * Math.max(0, 1 - h ** 1.35) ** 0.8);
+
 /**
  * Oreilles dressées du jack (son oreille d'origine est repliée en bouton : elle est rentrée dans le crâne, voir
  * earPlan) : deux coques minces, pointues ('pointed' : spitz, yorkshire, corgi) ou larges et arrondies ('bat' :
@@ -1519,7 +1563,8 @@ function erectEars(base, D, B) {
   const I = (nm) => base.index.get(nm) ?? -1;
   const bat = B.ears === 'bat';
   const NH = 8;
-  const NW = 7;
+  const NW = 8;
+  const low = [];
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -1531,7 +1576,7 @@ function erectEars(base, D, B) {
   const Hh = 0.075 * B.head * B.earSize;
   // (pointues : un peu plus larges, et d'autant plus que l'oreille est grande — corgi ; fines, elles faisaient des
   // cornes)
-  const Wb = Hh * (bat ? 0.86 : 0.7 + 0.2 * clamp((B.earSize - 1) / 0.4, 0, 1));
+  const Wb = Hh * (bat ? 0.8 : 0.72 + 0.2 * clamp((B.earSize - 1) / 0.4, 0, 1));
   const thick = Math.max(0.004, Hh * 0.05);
   // (plantées au-dessus du poil long : sous la fourrure du spitz ou du yorkshire, on ne voyait que leur pointe)
   const lift = Math.max(0, B.fur) * 0.7;
@@ -1552,25 +1597,30 @@ function erectEars(base, D, B) {
     const side = s === 0 ? 1 : -1;
     const b1 = I(s === 0 ? 'ear1L' : 'ear1R');
     if (b1 < 0) continue;
-    const up = V(side * (bat ? 0.75 : 0.32), 1, bat ? 0.02 : -0.06).normalize();
+    const up = V(side * (bat ? 0.52 : 0.3), 1, bat ? 0.02 : -0.06).normalize();
     const Bp = D.heads[b1].clone().addScaledVector(up, lift);
     const Bn = base.heads[b1].clone().addScaledVector(up, lift);
     const lat = V(0, 0, 1).cross(up).normalize().multiplyScalar(side); // vers l'extérieur
     if (lat.x * side < 0) lat.negate();
     const fwd = lat.clone().cross(up).normalize();
     if (fwd.z < 0) fwd.negate();
+    // (ouverture tournée un peu vers le dehors)
+    fwd.addScaledVector(lat, 0.35).normalize();
+    lat.addScaledVector(fwd, -lat.dot(fwd)).normalize();
     const [u0, v0, u1, v1] = base.earUv[s];
     const start = pos.length / 3;
-    const width = (h) => (bat ? Math.sqrt(Math.max(0, 1 - h ** 2.4)) * (1 - 0.18 * h) : (1 - h) ** 0.9) * Wb * 0.5;
     for (let layer = 0; layer < 2; layer++) {
       for (let r = 0; r <= NH; r++) {
-        const h = -0.12 + (1.12 * r) / NH;
+        const h = -0.2 + (1.2 * r) / NH;
         const hh = Math.max(0, h);
         for (let c = 0; c <= NW; c++) {
           const x = -1 + (2 * c) / NW;
-          const w = width(hh);
-          const cup = Wb * 0.22 * (1 - x * x) * (1 - hh) * (bat ? 1 : 0.8);
-          const off = (q) => q.clone().addScaledVector(up, h * Hh).addScaledVector(lat, x * w).addScaledVector(fwd, -cup - layer * thick);
+          const w = erectWidth(hh, bat) * Wb * 0.5 * (0.6 + 0.4 * smooth(-0.15, 0.3, h));
+          // (cornet : le bas s'enroule en tube, le haut s'ouvre ; le pavillon est épais au milieu, mince au bord)
+          const cup = w * (1 - x * x) * (0.85 - 0.45 * hh);
+          const back = layer * thick * (1.5 - x * x);
+          const off = (q) => q.clone().addScaledVector(up, h * Hh * (1 - 0.05 * x * x * (1 - hh)))
+            .addScaledVector(lat, x * w - 0.07 * Hh * hh * hh).addScaledVector(fwd, 0.45 * w - cup - back + 0.05 * Hh * hh * hh);
           const P = off(Bp);
           sink(P, h);
           const R = off(Bn);
@@ -1580,6 +1630,8 @@ function erectEars(base, D, B) {
           nrm.push(nn.x, nn.y, nn.z);
           uv.push(u0 + (u1 - u0) * (c / NW), v0 + (v1 - v0) * (r / NH));
           part.push(1, 0, 1, 0);
+          // (intérieur du pavillon : peau rose au creux, poil au bord — valeur négative de la lèvre, voir dogCoat.js)
+          low.push(0, layer ? 0 : -(1 - smooth(0.35, 0.95, Math.abs(x))) * (1 - smooth(0.6, 0.98, hh)));
           si.push(b1, 0, 0, 0);
           sw.push(1, 0, 0, 0);
         }
@@ -1623,7 +1675,7 @@ function erectEars(base, D, B) {
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   g.setAttribute('cmpRest', new THREE.Float32BufferAttribute(rest, 3));
   g.setAttribute('cmpPart', new THREE.Float32BufferAttribute(part, 4));
-  g.setAttribute('cmpLow', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1));
+  g.setAttribute('cmpLow', new THREE.Float32BufferAttribute(low, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   g.computeBoundingSphere();
@@ -1835,21 +1887,20 @@ function partLayout(base, D, B, ears, pom) {
 }
 
 /** Bord des lèvres : écart entre la lèvre du haut et celle du bas (m, au repos) où la peau est noire, puis fondue. */
-const LIP = [0.0025, 0.007];
+const LIP = { shiba: [0.0025, 0.007], jack: [0.003, 0.0075] };
 /**
- * (poil bas de chaque sommet) → (poil bas, lèvre) : lèvre 1 là où la mâchoire et la lèvre du haut se touchent (modèle du
- * shiba, gueule fermée au repos ; le jack a ses lèvres dans sa texture). Sans ce trait noir, la gueule d'un chien clair
+ * (poil bas de chaque sommet) → (poil bas, lèvre) : lèvre 1 là où la mâchoire et la lèvre du haut se touchent (gueule
+ * fermée au repos). Sans ce trait noir, la gueule d'un chien clair
  * n'était qu'un pli dans une pâte.
  */
 function withLips(low, base) {
   const out = new Float32Array(low.length * 2);
   for (let i = 0; i < low.length; i++) out[i * 2] = low[i];
-  if (base.kind !== 'shiba') return out;
   const { si, sw } = base.prims.coat;
   const pos = base.prims.coat.pos.slice();
   const jaw = base.index.get('jaw');
   // (gueule fermée : la mâchoire du modèle est entrouverte au repos)
-  const shut = new THREE.Quaternion().setFromAxisAngle(AX, JAW_CLOSED);
+  const shut = new THREE.Quaternion().setFromAxisAngle(AX, base.kind === 'shiba' ? JAW_CLOSED : 0);
   const up = [];
   const down = [];
   const zMouth = base.land.eyeZ - 0.005;
@@ -1860,11 +1911,12 @@ function withLips(low, base) {
     if (w > 0.5) _v.fromArray(pos, i * 3).sub(base.heads[jaw]).applyQuaternion(shut).add(base.heads[jaw]).toArray(pos, i * 3);
     (w > 0.5 ? down : up).push(i);
   }
+  const [near, far] = LIP[base.kind];
   // (la lèvre du haut seulement : celle du bas se peignait aussi sur sa face intérieure, comme une dent manquante)
   for (const i of up) {
     let best = Infinity;
     for (const j of down) best = Math.min(best, (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 1] - pos[j * 3 + 1]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2);
-    out[i * 2 + 1] = 1 - smooth(LIP[0], LIP[1], Math.sqrt(best));
+    out[i * 2 + 1] = 1 - smooth(near, far, Math.sqrt(best));
   }
   return out;
 }
@@ -2312,12 +2364,12 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   // (barbe du labradoodle : truffe gardée plus serrée — le poil sombre de la lèvre du modèle, sous la truffe, restait
   // en tache grise déchirée dans la barbe)
   // (lagotto : barbe plus touffue encore, truffe gardée plus serrée)
-  const noseK = B.beard ? (B.ringlets ? 0.62 : 0.72) : 1;
+  const noseK = B.ringlets ? 0.62 : 1;
   const spheres = keepCfg.nose ? [{ s: new THREE.Vector4(base.land.nose.x, base.land.nose.y + (1 - noseK) * keepCfg.nose[0] * 0.5, base.land.nose.z - keepCfg.nose[0] * 0.4, keepCfg.nose[0] * noseK), l: keepCfg.nose[1] * (B.beard ? 0.55 : 1) }] : [];
   void nose;
   // Truffe peinte pour toutes les races (dogNose.js) : bord net, narines, grain de cuir, humide ; celle de la texture
   // était une tache grise floue, cernée de poil clair sur les robes sombres.
-  if (spheres.length) paintNose(uniforms, spheres[0], { keepNose: keepCfg.nose, ringlets: B.ringlets, coat: look.coat, snout: B.snout, puppy: B.puppy });
+  if (spheres.length) paintNose(uniforms, spheres[0], { keepNose: keepCfg.nose, ringlets: B.ringlets, coat: look.coat, snout: B.forme ? 1 : B.snout, puppy: B.puppy, shaped: !!B.forme });
   const coatMat = coatMaterial(base.prims.coat.material, uniforms, {
     role: 'fur', means: base.means, detail: base.detail, contrast: base.cfg.grain, keep: { ...keepCfg, spheres },
   });
@@ -2982,7 +3034,8 @@ class RealDogAnim {
         // (museau raccourci : la langue glisse d'un peu plus que sa longueur dans la gueule, pas de toute sa longueur
         // de repos — sinon elle sortait presque entière, raide, à l'horizontale)
         const lenM = len + (lenS - len) * 0.3;
-        d.normalize().multiplyScalar(lenM * 1.1).add(V(0, lenM * 0.2, 0));
+        // (tête remodelée : chanfrein plus haut au-dessus des lèvres, il faut avancer un peu plus pour les passer)
+        d.normalize().multiplyScalar(lenM * 1.1 + (B.forme ? TONGUE_SHAPED * hk : 0)).add(V(0, lenM * 0.2, 0));
         this.tongueStretch = this.tongue.map((b, i) => {
           if (i === 0) return 0;
           const a = base.index.get(this.tongue[i - 1].name);
@@ -3480,6 +3533,8 @@ class RealDogAnim {
       const a = 2 * Math.atan2(_q.x, _q.w);
       shut = Math.max(0, a - JAW_CLOSED) * (1 - Math.min(1, open * 2.5));
     }
+    // (petites races à la tête remodelée : les lèvres, bien jointes chez le jack russell, y bâillaient au repos)
+    if (B.model === 'jack' && B.forme) shut = JAW_SHAPED * (1 - Math.min(1, open * 2.5));
     if (this.jaw && (open > 0.01 || shut > 0)) this.turn(this.jaw, AX, (open * 0.22 + this.pant * 0.1 + Math.sin(t * rate) * 0.03 * this.pant) * this.jawK - shut);
     // Langue : en haletant, elle glisse vers l'avant sur les dents du bas et pend hors de la gueule (rentrée dans la
     // géométrie pour la gueule fermée — voir faceShape —, elle restait au fond de la gueule ouverte : un rictus de dents)
@@ -4355,6 +4410,10 @@ const AX = V(1, 0, 0); // (tourner autour de x du chien, positif : vers le bas p
 const SIT_NECK = (104 * Math.PI) / 180;
 const SIT_HEAD = (2 * Math.PI) / 180;
 const JAW_CLOSED = -0.12;
+/** Petites races remodelées : mâchoire serrée d'autant au repos (rad). */
+const JAW_SHAPED = 0.07;
+/** … et langue avancée d'autant de plus en haletant (m). */
+const TONGUE_SHAPED = 0.009;
 /** Coupe de la race quand le salon n'en a pas fait (Groomer.refreshCutVisuals : setCut(null)). */
 const DEFAULT_CUT = { caniche: 'caniche' }; // (gueule du shiba fermée : angle de la mâchoire depuis la pose de repos du GLB, rad)
 const AZ = V(0, 0, 1);
@@ -4504,7 +4563,7 @@ export function animateRealDog(e, dt, sad) {
   // (taille du chien : allures au même nombre de Froude, voir RealDogAnim.update)
   st.size = e.scale ?? 1;
   // Posture : endormi, couché sur commande, assis (au pied quand le maître s'arrête, sur la table du salon, au repos).
-  e.restSeed ??= (e.data.id?.charCodeAt?.(0) ?? 7) * 1.37;
+  e.restSeed ??= restSeedOf(e.data.id);
   const t = e.time;
   const idle = e.state === 'idle' && !e.herdCtrl && !e.scripted && !d.following;
   const restSit = idle && Math.sin(t * 0.11 + e.restSeed) > 0.55;

@@ -253,8 +253,11 @@ describe('modèle 3D', () => {
     };
     const lag = spikes('lagotto');
     const doodle = spikes('labradoodle');
-    expect(lag.count).toBeLessThanOrEqual(doodle.count);
-    expect(lag.max).toBeLessThan(doodle.max + 0.005);
+    // (bornes du lagotto lui-même, à peine mieux qu'avant : 849 sommets, 3,5 cm ; le labradoodle, qui servait de repère,
+    // est passé de 1 671 à 692, barbe et truffe refaites)
+    expect(lag.count).toBeLessThanOrEqual(849);
+    expect(lag.max).toBeLessThan(0.032);
+    expect(doodle.count).toBeLessThan(lag.count);
   }, 60000);
 
   it('lagotto : la coupe « lagotto » amincit nettement la silhouette de face (épaules, coudes, pattes)', () => {
@@ -387,11 +390,12 @@ describe('modèle 3D', () => {
     // ajoutés à toutes les clés décalaient les oreilles du golden, du setter, du caniche, du labradoodle…)
     const base = realDogBase(G.shiba, 'shiba');
     const want = {
-      // (repris quand l'attache a été rétrécie et arrondie)
-      golden: [[40, 0.10235, 0.63675, 0.34241], [160, 0.0837, 0.58269, 0.36886], [233, 0.08234, 0.52762, 0.36374]],
-      caniche: [[40, 0.10921, 0.66004, 0.33004], [160, 0.06176, 0.58991, 0.35579], [233, 0.0708, 0.54086, 0.35007]],
-      setter: [[40, 0.10549, 0.62921, 0.34719], [160, 0.06797, 0.55083, 0.37506], [233, 0.07429, 0.48438, 0.37032]],
-      labradoodle: [[40, 0.12982, 0.61696, 0.33059], [160, 0.09182, 0.55003, 0.35698], [233, 0.09204, 0.50299, 0.3505]],
+      // (repris quand l'attache a été rétrécie et arrondie, puis quand les oreilles sont devenues des feuilles souples aux
+      // contours relevés sur de vrais chiens, sur des têtes de race)
+      golden: [[40, 0.10663, 0.64488, 0.33874], [160, 0.09461, 0.57451, 0.37038], [233, 0.08617, 0.52434, 0.36597]],
+      caniche: [[40, 0.0985, 0.67266, 0.32687], [160, 0.07229, 0.58885, 0.36727], [233, 0.06194, 0.54712, 0.35989]],
+      setter: [[40, 0.11137, 0.63907, 0.3442], [160, 0.07806, 0.53703, 0.38885], [233, 0.06452, 0.46559, 0.38376]],
+      labradoodle: [[40, 0.12998, 0.62306, 0.32439], [160, 0.09464, 0.54257, 0.36544], [233, 0.08396, 0.50223, 0.35675]],
     };
     for (const [b, pts] of Object.entries(want)) {
       const B = dogBuild(lookOf(b));

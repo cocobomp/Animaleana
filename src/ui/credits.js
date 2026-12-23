@@ -65,6 +65,51 @@ export const MODEL_CREDITS = [
     },
   },
   {
+    id: 'dog_forme_retriever', file: 'dog_shiba.glb, dog_jack.glb',
+    what: { fr: 'Tête des retrievers et de races proches', en: 'Heads of retrievers and similar breeds' },
+    title: 'Retriever', author: 'FainoDS (doinspire)',
+    url: 'https://sketchfab.com/3d-models/retriever-6ff3ec85501e444db8d0161c0dcfaedb',
+    license: CC_BY,
+    changes: {
+      fr: 'Forme de la tête seule : le modèle de chien du jeu a été ajusté dessus (Blender), puis mélangé et mis aux proportions de chaque race. Ni le maillage, ni les textures de ce modèle ne sont dans le jeu.',
+      en: 'Head shape only: the game\'s own dog model was fitted onto it (Blender), then blended and scaled for each breed. Neither the mesh nor the textures of this model are in the game.',
+    },
+  },
+  {
+    id: 'dog_forme_bulldog', file: 'dog_jack.glb',
+    what: { fr: 'Tête du bouledogue français et du carlin', en: 'Heads of the French bulldog and the pug' },
+    title: 'Bulldog Puppy', author: 'FainoDS (doinspire)',
+    url: 'https://sketchfab.com/3d-models/bulldog-puppy-7081c9c27df244bf84774361888f58a2',
+    license: CC_BY,
+    changes: {
+      fr: 'Forme de la tête seule : le modèle de chien du jeu a été ajusté dessus (Blender), puis mélangé et mis aux proportions de chaque race. Ni le maillage, ni les textures de ce modèle ne sont dans le jeu.',
+      en: 'Head shape only: the game\'s own dog model was fitted onto it (Blender), then blended and scaled for each breed. Neither the mesh nor the textures of this model are in the game.',
+    },
+  },
+  {
+    id: 'dog_forme_chihuahua', file: 'dog_jack.glb',
+    what: { fr: 'Tête du chihuahua et du spitz nain', en: 'Heads of the chihuahua and the pomeranian' },
+    title: 'Rosalita', author: 'eric3dee',
+    url: 'https://sketchfab.com/3d-models/rosalita-d7176802cbe74b7eb64043e360766e80',
+    license: CC_BY,
+    changes: {
+      fr: 'Forme de la tête seule : le modèle de chien du jeu a été ajusté dessus (Blender), puis mélangé et mis aux proportions de chaque race. Ni le maillage, ni les textures de ce modèle ne sont dans le jeu.',
+      en: 'Head shape only: the game\'s own dog model was fitted onto it (Blender), then blended and scaled for each breed. Neither the mesh nor the textures of this model are in the game.',
+    },
+  },
+  {
+    id: 'dog_forme_rocketbox', file: 'dog_shiba.glb, dog_jack.glb',
+    what: { fr: 'Tête des bergers et des chiens courants', en: 'Heads of shepherds and hounds' },
+    title: 'Dog_GermanShepard_01, Dog_Beagle_01 · Microsoft Rocketbox Avatar Library', author: 'Microsoft (Rocketbox Studios, Microsoft Research)',
+    url: 'https://github.com/microsoft/Microsoft-Rocketbox',
+    license: MIT,
+    copyright: 'Copyright (c) 2020 Microsoft', licenseText: ROCKETBOX_MIT,
+    changes: {
+      fr: 'Forme de la tête seule : le modèle de chien du jeu a été ajusté dessus (Blender), puis mélangé et mis aux proportions de chaque race. Ni le maillage, ni les textures de ce modèle ne sont dans le jeu.',
+      en: 'Head shape only: the game\'s own dog model was fitted onto it (Blender), then blended and scaled for each breed. Neither the mesh nor the textures of this model are in the game.',
+    },
+  },
+  {
     id: 'cat_adult', file: 'cat_adult.glb',
     what: { fr: 'Chats adultes', en: 'Adult cats' },
     title: 'Cat game asset', author: 'Claire (claireanne3d)',

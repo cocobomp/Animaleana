@@ -37,9 +37,10 @@ export const TONE_MAPPING = THREE.NeutralToneMapping;
 export const TONE_EXPOSURE = 1.25;
 
 // Étalonnage de l'image de la ferme, dans la courbe de tons elle-même (rien à payer en plus, même sur téléphone) :
-// un peu de contraste, des couleurs plus vives, des ombres bleutées et des lumières chaudes. Les scènes de soin, les
+// un peu de contraste, des ombres à peine froides et des lumières chaudes ; les couleurs déjà très vives sont retenues
+// (les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les scènes de soin, les
 // vignettes et l'aperçu de l'avatar gardent la courbe neutre.
-const GRADE = { contrast: 0.12, saturation: 1.04, shade: [0.96, 0.99, 1.07], lit: [1.03, 1.0, 0.955] };
+const GRADE = { contrast: 0.14, saturation: 1.12, tame: 0.3, blue: 0.2, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
 const FARM_EXPOSURE = 1.1;
 const glsl3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(', ')})`;
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
@@ -47,7 +48,11 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   `vec3 CustomToneMapping( vec3 color ) {
   color = NeutralToneMapping( color );
   float gL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-  color = max( vec3( 0.0 ), mix( vec3( gL ), color, ${GRADE.saturation.toFixed(2)} ) );
+  float gMax = max( color.r, max( color.g, color.b ) );
+  float gSat = ( gMax - min( color.r, min( color.g, color.b ) ) ) / max( gMax, 1e-4 );
+  // (le bleu, celui de la lumière du ciel dans les ombres, est retenu plus que les autres couleurs)
+  float gBlue = clamp( ( color.b - max( color.r, color.g ) ) / max( gMax, 1e-4 ) * 4.0, 0.0, 1.0 );
+  color = max( vec3( 0.0 ), mix( vec3( gL ), color, ${GRADE.saturation.toFixed(2)} - ${GRADE.tame.toFixed(2)} * gSat * gSat - ${GRADE.blue.toFixed(2)} * gBlue ) );
   color *= mix( ${glsl3(GRADE.shade)}, ${glsl3(GRADE.lit)}, smoothstep( 0.0, 0.5, gL ) );
   vec3 g = sqrt( min( color, vec3( 1.0 ) ) );
   g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${GRADE.contrast.toFixed(2)} );

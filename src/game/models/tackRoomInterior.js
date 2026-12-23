@@ -237,7 +237,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   const roof = new THREE.Group();
   roof.add(gableRoof(W, D, 1.7, K.roof, 0.5));
   roof.add(gables(W, D, 1.7, outerUp));
-  roofTrim(roof, K, { w: W, d: D, h: 1.7, overhang: 0.5 });
+  roofTrim(roof, K, { w: W, d: D, h: 1.7, wallH: H, overhang: 0.5 });
   roof.position.y = H;
   upper.add(roof);
 

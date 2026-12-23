@@ -4,8 +4,9 @@
 
 import * as THREE from 'three';
 
-/** Blanc de la neige (linéaire), presque neutre : la lumière du ciel la bleuit déjà. */
-export const SNOW_WHITE = 'vec3(0.76, 0.765, 0.785)';
+/** Blanc de la neige (linéaire), neutre : la lumière du ciel la bleuit déjà bien assez à l'ombre. */
+export const SNOW_RGB = [0.79, 0.785, 0.78];
+export const SNOW_WHITE = `vec3(${SNOW_RGB.join(', ')})`;
 
 // Carte de la neige : côté (m, au-delà elle se répète en miroir) et pixels par côté.
 const MAP_SPAN = 320;

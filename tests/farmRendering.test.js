@@ -105,6 +105,20 @@ describe('silhouettes au sol (téléphone)', () => {
     expect(evening.width).toBeCloseTo(1.8);
     expect(castShape(horse, { x: 0, y: 0.3, z: 0.95 }).width).toBeCloseTo(0.6);
   });
+
+  it('les visiteurs en ont une aussi, tournée comme eux', async () => {
+    const { CastBlobs } = await import('../src/game/castBlobs.js');
+    const visitor = new THREE.Group();
+    visitor.userData.visitor = {};
+    visitor.rotation.y = 1.2;
+    const gone = new THREE.Group();
+    gone.userData.visitor = {};
+    gone.visible = false;
+    const game = { entities: new Map(), helpers: new Map(), player: { mount: {} }, scene: { children: [visitor, gone, new THREE.Group()] } };
+    const bodies = CastBlobs.prototype.bodies.call({}, game);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ position: visitor.position, heading: 1.2 });
+  });
 });
 
 describe('façades', () => {

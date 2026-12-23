@@ -5,6 +5,8 @@
 // déjà en couleurs finales : isXRRenderTarget fait garder à three.js les tons et le sRGB de l'écran (mêmes programmes
 // de shaders que le dessin direct, et des bords aussi lisses). L'occlusion se calcule à demi-définition depuis la
 // profondeur, se lisse sans déborder des contours, puis tout est assemblé sur l'écran.
+// Ordinateur qui peine (sceneryDetail.js) : moins de lectures, puis fadeTo efface la finition en fondu et la coupe ; les
+// tons étant ceux du dessin direct, le passage de l'une à l'autre ne se voit pas.
 // Sans WebGL 2, en qualité basse ou après une erreur : draw() dessine directement, comme avant.
 
 import * as THREE from 'three';
@@ -25,12 +27,31 @@ const material = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
   vertexShader: QUAD_VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
 });
 const value = (v = null) => ({ value: v });
+// Lectures de l'occlusion par pixel : complète, légère. Fondu : durée (s).
+const AO_SAMPLES = { full: 10, light: 6 };
+const FADE_S = 1.6;
 
 export class ImageFinish {
   constructor(renderer) {
     this.renderer = renderer;
     this.size = new THREE.Vector2();
     this.targets = null;
+    this.amount = 1;
+    this.isLight = false;
+    this.at = null;
+  }
+
+  /**
+   * Rapproche la finition de ce qu'on lui demande (isWanted : présente ; isLight : légère), à chaque image. Renvoie faux
+   * quand elle est tout à fait effacée : le dessin direct donne alors la même image.
+   */
+  fadeTo(isWanted, isLight = false, now = performance.now()) {
+    const dt = Math.min(0.1, (now - (this.at ?? now)) / 1000);
+    this.at = now;
+    this.isLight = isLight;
+    this.amount = Math.min(1, Math.max(0, this.amount + (isWanted ? dt : -dt) / FADE_S));
+    if (this.amount === 0 && this.targets) this.release();
+    return this.amount > 0;
   }
 
   /** Les images intermédiaires, à la taille de l'écran (refaites quand elle change). */
@@ -56,7 +77,7 @@ export class ImageFinish {
   passes() {
     if (this.quad) return;
     this.unproject = value(new THREE.Vector4());
-    this.ao = material(AO_FRAGMENT, { tDepth: value(), uUnproject: this.unproject, uTexel: value(new THREE.Vector2()), uRadius: value(AO.radius), uFade: value(new THREE.Vector2(AO.fadeFrom, AO.fadeTo)) });
+    this.ao = material(AO_FRAGMENT, { tDepth: value(), uUnproject: this.unproject, uTexel: value(new THREE.Vector2()), uRadius: value(AO.radius), uSamples: value(AO_SAMPLES.full), uFade: value(new THREE.Vector2(AO.fadeFrom, AO.fadeTo)) });
     this.blur = material(BLUR_FRAGMENT, { tAo: value(), uStep: value(new THREE.Vector2()) });
     this.bloom = material(BLOOM_FRAGMENT, { tImage: value(), uStep: value(new THREE.Vector2()), uFrom: value(0) });
     this.compose = material(COMPOSE_FRAGMENT, {
@@ -93,7 +114,8 @@ export class ImageFinish {
       u.tAo.value = T.ao.texture;
       u.tBloom.value = T.bloom.texture;
       u.uHalf.value.set(T.ao.width, T.ao.height);
-      u.uBloom.value = THREE.MathUtils.lerp(BLOOM.night, BLOOM.day, day);
+      u.uBloom.value = THREE.MathUtils.lerp(BLOOM.night, BLOOM.day, day) * this.amount;
+      u.uAo.value = AO.strength * this.amount;
       this.pass(this.compose, null);
     } finally {
       renderer.shadowMap.autoUpdate = autoUpdate;
@@ -107,6 +129,7 @@ export class ImageFinish {
     this.unproject.value.set(1 / p[0], 1 / p[5], p[10], p[14]);
     this.ao.uniforms.tDepth.value = T.scene.depthTexture;
     this.ao.uniforms.uTexel.value.set(1 / T.w, 1 / T.h);
+    this.ao.uniforms.uSamples.value = this.isLight ? AO_SAMPLES.light : AO_SAMPLES.full;
     this.pass(this.ao, T.ao);
     const u = this.blur.uniforms;
     u.tAo.value = T.ao.texture;

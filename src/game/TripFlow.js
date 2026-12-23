@@ -969,7 +969,7 @@ export class TripFlow {
     g.world.updateSky(hour, g.weather, focus, g.sun);
     g.world.updateClouds(dt);
     g.weather3d.update(dt, g.camera.position);
-    g.renderer.render(g.scene, g.camera);
+    g.drawScene(); // (la même finition d'image que la ferme : rien ne change au départ)
   }
 
   /** Arrivée : le temps a passé, on change de lieu (avec le matériel emporté), puis on affiche le bilan. */

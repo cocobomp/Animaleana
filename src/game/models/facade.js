@@ -11,6 +11,7 @@ import { BUILDING_TEX, sharedTexture } from '../textureAssets.js';
 // sur leurs rebords.
 const SNOW = { tiles: 0.3, slate: 0.3 };
 const SNOW_LEDGES = 0.78;
+const ROOFS = new Set(['tiles', 'slate']);
 // Palette des toits de la ferme (en sRGB, comme on la voit) : tous les toits d'une même sorte prennent la même famille
 // de couleur, quelle que soit celle demandée par le bâtiment. Ardoise : gris de schiste à peine bleuté (le ciel qui
 // l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; l : clarté au moins, jamais bleu nuit).
@@ -29,7 +30,10 @@ const COURSES = { slate: { rows: 13, joint: 0.62 } };
 const PATCHES = { slate: 0.55, tiles: 0.55, plaster: 0.34, siding: 0.5 };
 // Salissures (0 à 1) au bas des murs (éclaboussures de terre, à hauteur irrégulière) et coulures de pluie : la base du
 // mur (userData.base) est donnée par groundFacades, une fois le bâtiment posé.
-const GRIME = { plaster: 0.6, siding: 0.6, stone: 0.4 };
+// Les planches (niche, clapier, bergerie, portes) sont petites : la terre y monte moins haut (GRIME_REACH, m).
+const GRIME = { plaster: 0.6, siding: 0.6, stone: 0.4, planks: 0.5 };
+const GRIME_REACH = { planks: 0.45 };
+const WALL_REACH = 1.35;
 const NO_BASE = -1000;
 // Bois peint des bardages : un brun-rouge de grange patiné, jamais orange vif (bornes comme TERRACOTTA).
 const BARN = { siding: { hMin: 0.02, hMax: 0.05, s: 0.4, lMin: 0.28, lMax: 0.36 } };
@@ -58,7 +62,7 @@ export const hasFacades = () => !!sharedTexture(BUILDING_TEX.plaster.color);
  * Projection « en boîte » : la face prend les axes du monde les plus proches de son plan (le toit garde ses rangs de
  * tuiles à l'horizontale), et son relief suit ces mêmes axes.
  */
-function boxMapping(sh, { base, grime = 0, tile, rotate, mean, patches = 0, courses = null, patina = 0, chroma = 1 }) {
+function boxMapping(sh, { base, grime = 0, reach = WALL_REACH, tile, rotate, mean, patches = 0, courses = null, patina = 0, chroma = 1 }) {
   sh.uniforms.facadeBase = base;
   sh.uniforms.facadeTile = { value: new THREE.Vector2(1 / tile[0], 1 / tile[1]) };
   sh.uniforms.facadeMean = { value: new THREE.Vector3(...mean) };
@@ -125,7 +129,7 @@ float fNoise(vec2 p) {
   ${grime > 0 ? `// (au pied du mur : la terre éclaboussée ; plus haut, quelques coulures sous les toits)
   float fAlong = an.x > an.z ? vFacadePos.z : vFacadePos.x;
   float fUp = vFacadePos.y - facadeBase;
-  float fMud = smoothstep(1.35, 0.15, fUp + (fNoise(vec2(fAlong * 1.6, 3.0)) - 0.5) * 0.9 + (fNoise(vec2(fAlong, vFacadePos.y) * 7.0) - 0.5) * 0.35);
+  float fMud = smoothstep(${reach.toFixed(2)}, ${(reach * 0.11).toFixed(3)}, fUp + ((fNoise(vec2(fAlong * 1.6, 3.0)) - 0.5) * 0.9 + (fNoise(vec2(fAlong, vFacadePos.y) * 7.0) - 0.5) * 0.35) * ${(reach / WALL_REACH).toFixed(3)});
   float fRun = smoothstep(0.55, 0.9, fNoise(vec2(fAlong * 5.0, vFacadePos.y * 0.45 + 9.0))) * 0.35;
   float fDirt = clamp(fMud + fRun, 0.0, 1.0) * ${grime.toFixed(2)} * step(-10.0, fUp) * step(fUp, 30.0);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.44, 0.36), fDirt);` : ''}
@@ -186,18 +190,27 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   const grime = GRIME[kind] ?? 0;
   const base = { value: NO_BASE };
   if (grime > 0) m.userData.base = base;
-  m.onBeforeCompile = (sh) => boxMapping(sh, { base, grime, tile, rotate, mean: def.mean, patches, courses, patina, chroma: CHROMA[kind] ?? 1 });
+  if (ROOFS.has(kind)) m.userData.roofSpan = { value: new THREE.Vector2(0, -1) }; // (sa neige : snowCap.js)
+  m.onBeforeCompile = (sh) => boxMapping(sh, { base, grime, reach: GRIME_REACH[kind], tile, rotate, mean: def.mean, patches, courses, patina, chroma: CHROMA[kind] ?? 1 });
   m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${patches}-${!!courses}-${patina}`;
   return m;
 }
 
-/** Donne à chaque mur de root la hauteur de son pied (pour ses salissures), une fois les bâtiments posés. */
+/**
+ * Donne à chaque mur de root la hauteur de son pied (pour ses salissures) et à chaque toit celles de sa gouttière et de
+ * son faîte (userData.rise : de l'une à l'autre), une fois les bâtiments posés.
+ */
 export function groundFacades(root) {
   const box = new THREE.Box3();
   root.updateMatrixWorld(true);
   const lowest = new Map();
   root.traverse((o) => {
-    const base = o.isMesh && !o.isInstancedMesh && o.material?.userData?.base;
+    if (!o.isMesh || o.isInstancedMesh) return;
+    const { base, roofSpan, rise } = o.material?.userData ?? {};
+    if (roofSpan && rise) {
+      const top = box.setFromObject(o).max.y;
+      if (top > roofSpan.value.y || roofSpan.value.y < roofSpan.value.x) roofSpan.value.set(top - rise, top);
+    }
     if (!base) return;
     const { y } = box.setFromObject(o).min;
     lowest.set(base, Math.min(y, lowest.get(base) ?? Infinity));

@@ -19,5 +19,5 @@ export const eyeShineF = (k = '1.0') => /* glsl */ `
   float g2 = smoothstep(0.991, 0.997, dot(eR, normalize(vec3(0.34, -0.3, 0.89))));
   float sky = smoothstep(-0.1, 0.7, eR.y);
   float rim = pow(1.0 - clamp(dot(normal, eV), 0.0, 1.0), 3.0);
-  reflectedLight.directSpecular += (vec3(1.05 * g1 + 0.2 * g2) + vec3(0.62, 0.7, 0.8) * (0.1 * sky) + vec3(0.12) * rim) * (${k});
+  reflectedLight.directSpecular += (vec3(1.05 * g1 + 0.07 * g2) + vec3(0.62, 0.7, 0.8) * (0.1 * sky) + vec3(0.12) * rim) * (${k});
 }`;

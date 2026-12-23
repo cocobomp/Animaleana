@@ -145,7 +145,7 @@ export function earShape(B) {
   // de seau de chaque côté du crâne ; pli de l'attache bas : relevé de 13 mm, le haut de l'oreille s'écartait du crâne
   // en arceau)
   const S = {
-    len: 0.115, width: 0.08, up: 0.058, back: 0.074, fwd: 0.14, thick: 0.0066, fringe: 0, curl: 0, round: 2.2, fold: 0.007,
+    len: 0.115, width: 0.08, up: 0.058, back: 0.074, fwd: 0.14, thick: 0.0056, fringe: 0, curl: 0, round: 2.6, fold: 0.005,
     rose, set: 0,
   };
   if (long) Object.assign(S, { len: 0.15, width: 0.074, up: 0.05, back: 0.07, fwd: 0.1, round: 4, fold: 0.005, thick: 0.008 });
@@ -293,7 +293,7 @@ export function buildPendantEars(base, D, B) {
     const SX = [];
     for (let r = 0; r <= NV; r++) {
       const v = r / NV;
-      const w = wid * 0.5 * Math.pow(Math.max(0, 1 - Math.pow(v, S.round)), 0.5) * (1 - 0.18 * v) + 0.0012;
+      const w = wid * 0.5 * Math.pow(Math.max(0, 1 - Math.pow(v, S.round)), 0.5) * (1 - 0.18 * v) * (S.rose ? 1 : 0.58 + 0.42 * smooth(0, 0.42, v)) + 0.0012;
       const rowQ = [];
       const rowX = [];
       for (let k = 0; k < NU; k++) {
@@ -349,7 +349,7 @@ export function buildPendantEars(base, D, B) {
         const sx = SX[r][k];
         const lift = S.fold * hs * (1 - smooth(0, 0.4, v)) * (S.rose ? 1 : 1.2);
         // (le haut de l'oreille part de sous la peau : l'attache n'a pas de bord ouvert)
-        const tuck = 0.026 * hs * (1 - smooth(0, 0.16, v));
+        const tuck = (S.rose ? 0.026 : 0.045) * hs * (1 - smooth(0, S.rose ? 0.16 : 0.22, v));
         // (bouclettes serrées : bosses plus larges le long de l'oreille — un bruit tiré rangée par rangée, 13 cases pour
         // 13 rangées, décalait chaque rangée de la suivante : des planches empilées ; les petites boucles sont dans le
         // shader)

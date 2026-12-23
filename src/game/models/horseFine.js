@@ -13,6 +13,8 @@ import * as THREE from 'three';
 
 /** Arête divisée, passe par passe, si ses normales s'écartent de plus de angle (rad) et si elle dépasse minLen (m). */
 export const FINE_PASSES = [{ angle: 0.16, minLen: 0.013 }, { angle: 0.2, minLen: 0.018 }];
+/** Téléphone : une seule passe, sur les angles francs (contour arrondi, deux fois moins de triangles). */
+export const FINE_PASSES_LOW = [{ angle: 0.24, minLen: 0.02 }];
 /** Saillie la plus grande d'un milieu d'arête (part de la longueur de l'arête). */
 // (au-delà, la peau perçait la crinière à la nuque)
 const MAX_BULGE = 0.09;
@@ -140,7 +142,7 @@ export function splitOnce(M, index, { angle, minLen }) {
  * shader de la robe) ; count : ses sommets. Renvoie une géométrie partagée, avec userData.fineCount et coarseCount (les
  * deux moitiés de son index).
  */
-export function fineCoat(coarse) {
+export function fineCoat(coarse, passes = FINE_PASSES) {
   const A = coarse.attributes;
   const count = A.position.count;
   const pos = Array.from(A.position.array);
@@ -154,7 +156,7 @@ export function fineCoat(coarse) {
     attrs,
   };
   let index = Array.from(coarse.index.array);
-  for (const pass of FINE_PASSES) index = splitOnce(M, index, pass);
+  for (const pass of passes) index = splitOnce(M, index, pass);
   const g = new THREE.BufferGeometry();
   const nrm = Float32Array.from(M.smooth);
   nrm.set(A.normal.array); // (les normales d'origine, telles quelles)

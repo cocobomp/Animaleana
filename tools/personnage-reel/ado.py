@@ -32,7 +32,10 @@ TEENS = {
                    'hair': [(.1, .08, .3, .2), (.7, .08, .85, .2)], 'skin_head': [(0, .5, 1, .62), (.3, .5, .56, .68)],
                    'keep_body': [(.93, .3, 1, .5), (.34, .865, .62, 1)], 'top_body': [(.34, .81, .68, .865)]},
     'ado_garcon1': {'shoulder': 0.92, 'bust': 1.0, 'skin': [(.42, .17, .58, .21), (.3, .5, .7, .54)],
-                    'hair': [(.05, .15, .2, .35), (.8, .15, .95, .35)], 'keep_body': [(.45, .9, .6, 1)]},
+                    'hair': [(.05, .15, .2, .35), (.8, .15, .95, .35)], 'keep_body': [(.45, .9, .6, 1)],
+                    # (l'homme de la source a une trentaine d'années : favoris rasés, peau lissée, front moins haut)
+                    'young': 1.0, 'head': 1.09, 'fringe': (.355, .10, .645, .165, .144),
+                    'shave': [((.278, .3, .352, .44), (.345, .3, .419, .44)), ((.66, .285, .737, .435), (.59, .285, .667, .435))]},
     'ado_garcon2': {'shoulder': 0.92, 'bust': 1.0, 'skin': [(.4, .18, .6, .25), (.25, .55, .75, .62)],
                     'hair': [(.05, .15, .2, .35), (.75, .15, .95, .35)], 'white_top': True},
     'ado_garcon3': {'shoulder': 0.92, 'bust': 1.0, 'skin': [(.4, .18, .6, .22), (.25, .55, .75, .62)],
@@ -80,6 +83,35 @@ def long_jeans(co, calf, edges):
     return co
 
 
+def younger(co, eyes, k):
+    """Traits d'adulte adoucis : bas du visage court et étroit, petit nez, grands yeux, arcade plate, joues pleines, cou fin."""
+    ez = (eyes[0][2] + eyes[1][2]) / 2
+    x, y, z = co[:, 0], co[:, 1], co[:, 2]
+    head = smooth(1.35, 1.41, z)
+    low = head * smooth(ez - 0.02, ez - 0.095, z)
+    co[:, 0] = x * (1 - 0.055 * k * low)
+    # Menton et bouche remontés.
+    co[:, 2] = z + 0.15 * k * head * np.clip(ez - 0.045 - z, 0, 0.07)
+    face = (np.abs(x) < 0.012) & (z > ez - 0.065) & (z < ez - 0.02)
+    tip = co[np.where(face)[0][np.argmin(y[face])]]
+    center = tip + np.array([0, 0.016, 0.004])
+    d = co - center
+    r = np.linalg.norm(d, axis=1)
+    co -= d * (0.26 * k * (1 - smooth(0.012, 0.036, r)))[:, None]
+    for e in eyes:
+        d = co - np.array(e)
+        r = np.linalg.norm(d, axis=1)
+        co += d * (0.08 * k * (1 - smooth(0.014, 0.04, r)))[:, None]
+        brow = np.exp(-(((x - e[0]) / 0.024) ** 2 + ((z - ez - 0.022) / 0.012) ** 2)) * (y < e[1])
+        co[:, 1] += 0.0025 * k * brow
+        cheek = np.exp(-(((x - 1.3 * e[0]) / 0.02) ** 2 + ((z - ez + 0.045) / 0.02) ** 2)) * (y < e[1] + 0.03)
+        co[:, 0] += np.sign(e[0]) * 0.0022 * k * cheek
+        co[:, 1] -= 0.0018 * k * cheek
+    neck = smooth(1.31, 1.35, z) * (1 - smooth(1.38, 1.43, z)) * (np.abs(x) < 0.075)
+    co[:, 0] *= 1 - 0.07 * k * neck
+    return co
+
+
 def teen_shape(co, eyes, conf, torso, calf, edges):
     """co : sommets recalés (m, z en haut, devant -y) ; eyes : centres des yeux ; torso : part du buste par sommet."""
     co = co.copy()
@@ -93,6 +125,8 @@ def teen_shape(co, eyes, conf, torso, calf, edges):
         d = co - np.array(e)
         r = np.linalg.norm(d, axis=1)
         co += d * (0.07 * (1 - smooth(0.014, 0.04, r)))[:, None]
+    if conf.get('young'):
+        co = younger(co, eyes, conf['young'])
     # Haut de l'épaule : la bosse laissée par le recalage du bras est aplanie.
     bump = np.maximum(0, co[:, 2] - 1.315) * smooth(0.09, 0.14, np.abs(co[:, 0]))
     co[:, 2] -= 0.55 * bump
@@ -266,7 +300,19 @@ def retouch(lin, conf):
         edge = np.minimum(np.minimum(yy / h, 1 - yy / h), np.minimum(xx / w, 1 - xx / w))
         k = smooth(0.0, 0.15, edge)[..., None]
         lin[ys, xs] = lin[ys, xs] * (1 - k) + other * k
-    for dst, src in conf.get('patch', []):
+    if 'fringe' in conf:
+        # Naissance des cheveux plus basse, au bord en mèches (un adulte la perd par le haut du front).
+        x0, y0, x1, y1, edge = conf['fringe']
+        ys, xs = box((x0, y0, x1, y1), n)
+        h, w = lin[ys, xs].shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w] / n
+        u = xx / (w / n)
+        lock = 0.005 * np.sin(u * 23 + 2 * np.sin(u * 9)) + 0.0025 * np.sin(u * 97 + 1)
+        k = 1 - smooth(edge + lock - 0.016, edge + lock + 0.007, yy + y0)
+        k = k * smooth(0, 0.08, np.minimum(u, 1 - u))
+        hair = lin[int(.1 * n):int(.1 * n) + h, int(.08 * n):int(.08 * n) + w]
+        lin[ys, xs] = lin[ys, xs] * (1 - k[..., None]) + hair * k[..., None]
+    for dst, src in conf.get('patch', []) + conf.get('shave', []):
         ys, xs = box(dst, n)
         yt, xt = box(src, n)
         h, w = lin[ys, xs].shape[:2]
@@ -278,6 +324,24 @@ def retouch(lin, conf):
         k = smooth(0.0, 0.12, np.minimum.reduce(sides))[..., None]
         lin[ys, xs] = lin[ys, xs] * (1 - k) + p * k
     return lin
+
+
+def soften_skin(lin, W, conf):
+    """Peau d'adulte (barbe rasée, cernes, rides, rougeurs) ramenée à une peau lisse et égale ; yeux, sourcils, narines et
+    bouche gardés."""
+    if not conf.get('young'):
+        return lin
+    n = lin.shape[0]
+    Y, X = np.mgrid[0:n, 0:n] / n
+    skin = (W['skin'] * (Y < .62) * (lin.max(-1) > 0.05))[..., None]
+    mean = lambda r: blur(lin * skin, int(n * r)) / np.maximum(blur(skin, int(n * r)), 1e-3)
+    fine, wide = mean(.006), mean(.05)
+    kept = np.zeros((n, n))
+    for cx, cy, rx, ry in ((.43, .265, .055, .04), (.57, .265, .055, .04), (.5, .35, .035, .018), (.5, .405, .055, .024)):
+        kept = np.maximum(kept, 1 - smooth(.75, 1.25, np.hypot((X - cx) / rx, (Y - cy) / ry)))
+    k = (skin[..., 0] * (1 - kept) * conf['young'])[..., None]
+    even = fine * (wide / np.maximum(fine, 1e-3)) ** 0.55
+    return lin * (1 - k) + (even + (lin - fine) * 0.55) * k
 
 
 def split_texture(lin, W):

@@ -337,9 +337,6 @@ export function makeCoatUniforms() {
     // Os de la langue (premier et dernier indices du squelette, contigus ; 0 : pas de langue) : la langue qui pend
     // reste rose jusqu'au bout (le bout de sa texture, pâle, n'était pas gardé par le masque rose et prenait la robe).
     cTongue: { value: new THREE.Vector2(0, 0) },
-    // Vibrisses des sourcils (rectangle de leur texel sombre dans la texture du shiba : u0, v0, u1, v1 ; vide : aucune)
-    // éclaircies sur les robes claires (traits noirs au-dessus des yeux du dogue, du lagotto, de l'akita).
-    cWhisk: { value: new THREE.Vector4(0, 0, 0, 0) },
     // Truffe peinte (lagotto, dans sa barbe : centre xyz au repos, rayon w ; 0 : celle de la texture) et sa couleur.
     cNose: { value: new THREE.Vector4(0, 0, 0, 0) },
     cNoseC: { value: new THREE.Color(0x3a2419) },
@@ -562,7 +559,6 @@ uniform float cSheen;
 uniform vec4 cNose;
 uniform vec3 cNoseC;
 uniform float cWrinkle;
-uniform vec4 cWhisk;
 uniform vec4 cLand;
 uniform vec4 cHead;
 uniform vec4 cEye;
@@ -889,7 +885,9 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     lg *= step(0.01, cUnder.z);
     // (museau blanc : devant les yeux, pas autour — l'œil du shiba est dans la zone du museau)
     float hzE = (cEye.z - cHead.z) / headLen;
-    float mz = (muzzle * belowEye * smoothstep(hzE + 0.02, hzE + 0.12, hz + edge * 0.3) + muzzle * smoothstep(0.75, 0.9, hz) * 0.6) * cUnder.w;
+    // (bord en biais, du coin de l'œil vers la commissure, fondu dans les poils : droit et net, un masque de papier découpé)
+    float mzIn = hzE + 0.04 + 0.2 * smoothstep(0.02, 0.055, ax);
+    float mz = (muzzle * belowEye * smoothstep(mzIn, mzIn + 0.2, hz + edge * 0.7) + muzzle * smoothstep(0.75, 0.9, hz) * 0.6) * cUnder.w;
     // (jamais jusqu'au bord de l'œil : sur une tête noire, le blanc coupait l'œil en deux)
     mz *= smoothstep(0.017, 0.03, length(vec2(ax - cEye.x, p.y - cEye.y)) + edge * 0.03);
     float cheek = head * (1.0 - ear) * cUnder2.w * belowEye * smoothstep(0.15, 0.4, hz) * smoothstep(0.02, 0.05, ax);
@@ -1152,13 +1150,6 @@ if (cOn > 0.5) {
     keep = keep * (1.0 - gum);
     nc = mix(nc, vec3(0.2, 0.08, 0.08) * (0.6 + 0.4 * smoothstep(cEye.z + 0.01, cHead.w, vCmpPos.z)), gum);
   }
-  // Vibrisses des sourcils : sur une robe claire, de la teinte de la robe un peu assombrie au lieu de noires.
-  #ifdef USE_MAP
-  if (cWhisk.z > cWhisk.x && vMapUv.x >= cWhisk.x && vMapUv.x <= cWhisk.z && vMapUv.y >= cWhisk.y && vMapUv.y <= cWhisk.w) {
-    float lc = dot(coat, LUM);
-    c0 = mix(c0, coat * 0.72, smoothstep(0.2, 0.55, lc));
-  }
-  #endif
   // Langue (poids de ses os) : rose là où la texture ne l'est pas (son bout pâle).
   // (jack, lèvres brun-noir — cKeepOpt.z — : la texture n'est pas gardée sur sa langue modelée, posée sur un texel rouge
   // sombre du creux de la gueule : elle prenait la couleur des lèvres ou du masque sombre du carlin)

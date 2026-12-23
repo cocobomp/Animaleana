@@ -97,3 +97,13 @@ arrondi de près), `avatarHands.js` (doigts détendus).
 - Dans le jeu, `avatarHairCards.js` : le cœur opaque des mèches, puis leur frange mêlée à ce qu'il y a derrière (bords
   fondus, sans marches d'escalier ni liseré ; un appel de dessin de plus, de près seulement) ; reflet en bande qui suit
   les cheveux ; peau un peu ombrée à leur naissance (`avatarSkin.js`).
+
+## Traits d'ado et vignettes
+
+`ado_garcon1` vient d'un homme d'une trentaine d'années : `ado.py` (`young`) lui fait un menton et un nez plus petits, des
+yeux plus grands, des joues pleines et un cou plus fin ; `shave` recouvre ses favoris de la peau de la joue, `fringe`
+descend la naissance des cheveux, `soften_skin` lisse la peau (barbe rasée, cernes, rides).
+
+Les vignettes du choix de personnage (`src/ui/avatarPortraits.js`) se refont avec `portraits.mjs`, à partir d'une planche
+PNG des dix personnages pris dans l'écran du personnage (cadrage visage, trois quarts, fond uni) : après tout changement
+d'un modèle ou de la lumière de cet écran.

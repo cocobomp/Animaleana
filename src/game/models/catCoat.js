@@ -18,14 +18,13 @@
 // Le même shader pousse la peau le long de la normale : embonpoint, respiration, queue gonflée de peur, coupe du salon.
 
 import * as THREE from 'three';
-import { isHigh } from '../gfx.js';
 import { catTraits } from '../../sim/catBreeds.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { furShellMaterial } from './furShells.js';
 
 // Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
-const KITTEN_PUPIL = 0.5;
+const KITTEN_PUPIL = 0.42;
 // Truffe (sphère de la truffe, en rayons) : masque plein jusqu'à [0], nul à [1] ; rose de la texture oublié jusqu'à [2].
 const NOSE_MASK = ['0.45', '0.85', '1.3'];
 // Demi-angle de l'iris peint du chaton (rad, depuis l'axe du regard).
@@ -34,8 +33,8 @@ const KITTEN_IRIS = 1.2;
 // fente noire — un regard dur, de face comme de près). Pupille ovale assez ouverte (un chat détendu, à l'ombre), iris
 // jusqu'au bord de l'œil ouvert.
 const ADULT_IRIS = 1.12;
-const ADULT_PUPIL = 0.4;
-const ADULT_PUPIL_TALL = 1.35;
+const ADULT_PUPIL = 0.26;
+const ADULT_PUPIL_TALL = 1.95;
 const KITTEN_PUPIL_TALL = 1.35;
 // Axe du regard au repos (x vers l'extérieur, y en haut, z devant) : les yeux du chat divergent un peu.
 const KITTEN_GAZE = [0.3, 0.08, 0.95];
@@ -88,7 +87,7 @@ export function catCoatPlan(look = {}, breed = null, kitten = false) {
   // colourpoint : couleur des points.
   const lumC = hexLum(pattern === 'tricolor' ? sec : coat);
   P.nose = pattern === 'points' ? sec : hairless ? 0xd99a92 : lumC < 0.08 ? 0x2a2220 : lumC > 0.6 ? 0xe3a2a0
-    : (coat & 255) > ((coat >> 16) & 255) ? 0x646872 : 0xb57868;
+    : (coat & 255) > ((coat >> 16) & 255) ? 0x646872 : 0xa87468;
   return P;
 }
 
@@ -286,6 +285,25 @@ float catCurlMask(vec3 p, vec4 part) {
   float kt = cIris.x > 0.5 ? 1.0 : 0.0;
   float hg = 1.0 - smoothstep(0.9 + 0.8 * kt, 1.5 + 1.0 * kt, distance(p, cHead.xyz) / max(0.01, cNose.w));
   return (1.0 - part.x) * (1.0 - 0.85 * max(part.z, hg));
+}
+// Relief fin du museau (repère de repos, unité : demi-écart des yeux, origine au bout du nez) : truffe en saillie, narines
+// creusées, sillon, fente de la bouche qui passe sous les coussinets et remonte vers la joue. x : hauteur, y : creux (0 à 1).
+vec2 catFaceRelief(vec3 F) {
+  if (F.z < -1.35) return vec2(0.0);
+  float ax = abs(F.x);
+  float fore = smoothstep(-1.35, -0.8, F.z);
+  float wide = mix(0.5, 1.15, smoothstep(-0.2, 0.12, F.y));
+  float leather = 1.0 - smoothstep(0.2, 0.3, length(vec3(F.x / wide, F.y * 1.15, F.z)));
+  vec2 nq = vec2((ax - 0.12 - (F.y + 0.05) * 0.6) / 0.06, (F.y + 0.055 - (ax - 0.12) * 0.5) / 0.04);
+  float nostril = (1.0 - smoothstep(0.4, 1.15, length(nq))) * smoothstep(-0.7, -0.3, F.z);
+  float groove = (1.0 - smoothstep(0.0, 0.055, ax)) * smoothstep(-0.46, -0.4, F.y) * (1.0 - smoothstep(-0.2, -0.1, F.y));
+  float mouthY = -0.41 - 0.17 * sin(min(ax / 0.42, 1.0) * 1.5708) + 0.2 * smoothstep(0.38, 0.8, ax);
+  // (chaton, cIris.x : vraie bouche et vraies narines dans le maillage)
+  float mouth = (1.0 - smoothstep(0.0, 0.09, abs(F.y - mouthY))) * smoothstep(-1.05, -0.3, F.z) * (1.0 - 0.75 * smoothstep(0.4, 0.75, ax));
+  float pad = 1.0 - smoothstep(0.0, 1.0, length(vec3((ax - 0.34) / 0.36, (F.y + 0.27) / 0.3, (F.z + 0.35) / 0.7)));
+  float dip = max(max(groove * 0.8, mouth), nostril);
+  fore *= 1.0 - step(0.5, cIris.x);
+  return vec2(fore * (0.05 * leather + 0.1 * pad - 0.05 * dip), fore * dip);
 }
 float catWrinkleH(vec3 p, vec4 part) {
   float headLen = cNose.w;
@@ -517,6 +535,10 @@ const COLOR_F = /* glsl */ `
 const float NOSE_IN = ${NOSE_MASK[0]};
 const float NOSE_OUT = ${NOSE_MASK[1]};
 const float NOSE_PINK = ${NOSE_MASK[2]};
+// (relief du museau : lu ici une fois, pour les creux de la couleur et pour la normale, BUMP_F)
+vec3 cmpF = (vCmpPos - vec3(cMisc.x, cKeepS[0].yz)) / cEye.x;
+vec2 cmpRelief = cKeepS[0].w > 0.0 && vCmpPart.z > 0.5 ? catFaceRelief(cmpF) : vec2(0.0);
+float cmpReliefK = 1.0 - smoothstep(0.08, 0.2, length(fwidth(cmpF)));
 if (cOn > 0.5) {
   vec3 c0 = diffuseColor.rgb;
   vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
@@ -616,16 +638,9 @@ if (cOn > 0.5) {
   float tuftN = cmpNoise(CMP_ROT * hairQ * 210.0) - 0.5;
   float hairN = (cmpNoise(CMP_ROT * hairQ * 800.0 + 3.1) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 800.0));
   float hairK = (1.0 - cHair.x) * (1.0 - 0.7 * cHair.y);
-  // (deux lectures : au bord d'une rayure, poils clairs et foncés mêlés)
   float hairReach = mix(0.011, 0.004, vCmpPart.z) * hairK;
-  float hairOff = (tuftN * 0.55 + hairN * 1.6) * hairReach;
-  // (qualité haute, de près ; au téléphone, au loin et sur les brins des couches, une seule)
-#if defined( CAT_SHELL ) || ! defined( CAT_HQ )
-  vec3 coat = catCoat(vCmpPos - hairDir * hairOff, vCmpPart);
-#else
-  vec3 coat = catCoat(vCmpPos - hairDir * (hairOff + 0.32 * hairReach), vCmpPart);
-  if (hairFw < 0.0016 && hairReach > 0.0) coat = 0.5 * (coat + catCoat(vCmpPos - hairDir * (hairOff - 0.32 * hairReach), vCmpPart));
-#endif
+  // (une seule lecture : une deuxième, pour mêler les poils au bord des rayures, coûtait un tiers de l'image en gros plan)
+  vec3 coat = catCoat(vCmpPos - hairDir * (tuftN * 0.55 + hairN * 1.6) * hairReach, vCmpPart);
   detail = mix(detail, 1.0 + (detail - 1.0) * 0.45, hairK);
   detail *= 1.0 + hairK * (0.42 * hairN + 0.16 * tuftN);
   float l = dot(coat, LUM);
@@ -645,6 +660,10 @@ if (cOn > 0.5) {
   vec3 kc = c0;
   // truffe : couleur de la race (rose, noire, bleu-gris…), modelé gardé
   kc = mix(kc, cNoseC * (0.55 + 0.9 * min(lum0, 0.45)), noseK * 0.9);
+  // intérieur des oreilles : peau rosée et mate, assombrie au fond de la conque, et poils clairs couchés vers le haut
+  float earHair = smoothstep(0.42, 0.7, cmpNoise(vCmpPos * vec3(1500.0, 170.0, 700.0))) * (1.0 - cHair.x);
+  vec3 earSkin = mix(vec3(0.5, 0.29, 0.24), coat, 0.25) * (0.45 + 1.1 * min(lum0, 0.6));
+  kc = mix(kc, mix(earSkin, mix(coat, vec3(0.8, 0.74, 0.66), 0.5), earHair * 0.55), pinkK * (1.0 - noseK));
   diffuseColor.rgb = mix(nc, kc, keep);
   // Face peinte (repère de repos, unité : demi-écart des yeux) : bord des paupières noir et cerne clair des robes à
   // motifs, museau et menton clairs, narines, sillon sous la truffe, bouche en « ω », points des moustaches.
@@ -661,28 +680,23 @@ if (cOn > 0.5) {
     float halo = smoothstep(1.1, 1.3, eR) * (1.0 - smoothstep(1.45, 1.95, eR)) * smoothstep(0.25, 0.75, abs(E.y));
     float rest = (1.0 - keep) * front;
     diffuseColor.rgb = mix(diffuseColor.rgb, pale, rest * wild * max(muz * 0.8, halo * 0.42));
-    diffuseColor.rgb *= 1.0 - 0.8 * (1.0 - smoothstep(1.02, 1.2, eR)) * 1.0;
-    // (traits : jamais plus fins qu'un pixel ; fondus au loin)
-    float px = length(fwidth(F));
-    float near = 1.0 - smoothstep(0.06, 0.16, px);
-    float lw = max(0.015, px * 0.7);
-    float groove = (1.0 - smoothstep(lw * 0.4, lw * 1.4, ax)) * smoothstep(-0.42, -0.36, F.y) * (1.0 - smoothstep(-0.2, -0.12, F.y));
-    float mouthY = -0.4 - 0.15 * sin(min(ax / 0.5, 1.0) * 1.9);
-    float mouth = (1.0 - smoothstep(lw * 0.4, lw * 1.5, abs(F.y - mouthY))) * (1.0 - smoothstep(0.2, 0.48, ax));
-    float nostril = 1.0 - smoothstep(0.7, 1.1, length(vec2((ax - 0.105 - (F.y + 0.05) * 0.5) / 0.05, (F.y + 0.05) / 0.035)));
+    diffuseColor.rgb *= 1.0 - 0.7 * (1.0 - smoothstep(1.0, 1.24, eR));
+    // (creux du museau : assombris comme une ombre, sans trait ; fondus au loin)
+    float near = cmpReliefK;
     vec2 g = vec2((ax - 0.24) / 0.1, (F.y + 0.16 + ax * 0.05) / 0.085);
     vec2 gi = floor(g);
-    float dots = (1.0 - smoothstep(0.14, 0.26, length(g - gi - 0.5))) * step(0.0, gi.x) * step(gi.x, 3.0) * step(-2.0, gi.y) * step(gi.y, 0.0);
-    float line = max(max(groove * 0.75, mouth * 0.65), max(nostril * 0.8, dots * 0.32)) * near * smoothstep(-0.9, -0.5, F.z) * (1.0 - cHair.x * 0.4);
-    diffuseColor.rgb *= 1.0 - line;
+    float dots = (1.0 - smoothstep(0.1, 0.3, length(g - gi - 0.5))) * step(0.0, gi.x) * step(gi.x, 3.0) * step(-2.0, gi.y) * step(gi.y, 0.0) * smoothstep(-0.9, -0.5, F.z);
+    float dip = cmpRelief.y;
+    diffuseColor.rgb *= 1.0 - near * max(dip * dip * dip * 0.7, dots * 0.22) * (1.0 - cHair.x * 0.4);
   }
 }`;
 
 // Relief du poil frisé et des plis de la peau nue : la normale penche selon la pente de la hauteur.
 const BUMP_F = /* glsl */ `
-if (cOn > 0.5 && cRole > 0.5 && (cHair.y > 0.0 || cHair.w > 0.0)) {
+if (cOn > 0.5 && cRole > 0.5 && (cHair.y > 0.0 || cHair.w > 0.0 || cKeepS[0].w > 0.0)) {
   float fade = 1.0 - smoothstep(0.25, 0.9, length(fwidth(vCmpPos)) * 150.0);
-  float hh = (cHair.y * 0.0007 * catCurlH(vCmpPos) * catCurlMask(vCmpPos, vCmpPart) + cHair.w * 0.0012 * catWrinkleH(vCmpPos, vCmpPart)) * fade;
+  float hh = cmpRelief.x * cEye.x * cmpReliefK;
+  hh += (cHair.y * 0.0007 * catCurlH(vCmpPos) * catCurlMask(vCmpPos, vCmpPart) + cHair.w * 0.0012 * catWrinkleH(vCmpPos, vCmpPart)) * fade;
   vec2 dH = vec2(dFdx(hh), dFdy(hh));
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
@@ -779,7 +793,6 @@ export function catCoatMaterial(src, shared, opts) {
     mat.customProgramCacheKey = () => 'cat-eye-v5';
     return mat;
   }
-  const high = isHigh();
   const keep = opts.keep ?? {};
   const spheres = [...(keep.spheres ?? [])];
   while (spheres.length < MAX_KEEP) spheres.push({ s: new THREE.Vector4(0, 0, 0, 0), l: 0 });
@@ -800,15 +813,15 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}`);
     // (pompon du bobtail, cmpStubK : ni relief ni occlusion de la texture — tous deux convergent en étoile au bout de la
     // longue queue d'origine, d'où viennent ses coordonnées : des plis en tourbillon au bout de la boule)
-    sh.fragmentShader = (high ? '#define CAT_HQ\n' : '') + sh.fragmentShader
+    sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON_F}`)
       .replace('#include <color_fragment>', `float cmpStubK = cStub * smoothstep(0.3, 0.8, vCmpPart.y);\n#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.5', 'cRole')}\n${furSheenF('cRole')}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', 'cRole')}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => `cat-coat-v14${high ? 'h' : 'l'}`;
+  mat.customProgramCacheKey = () => 'cat-coat-v18';
   return mat;
 }
 
@@ -831,7 +844,7 @@ export function catLidMaterial(coatMat) {
       .replace('#include <common>', '#include <common>\nvarying float vLidRim;')
       .replace('#include <alphamap_fragment>', 'diffuseColor.rgb *= mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>');
   };
-  mat.customProgramCacheKey = () => 'cat-lid-v5';
+  mat.customProgramCacheKey = () => 'cat-lid-v7';
   return mat;
 }
 

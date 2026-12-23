@@ -264,3 +264,7 @@ lui-même, caméra par défaut (chats à 8–20 m, tous en version réduite) : 2
 qualité haute (procédural : 754 appels, 2 000 000 de triangles). Le chat réaliste coûte 3 à 4 fois plus de calcul
 d'animation (mixeur, pieds au sol) mais 2 à 4 fois moins de dessin : l'image complète est moins chère, sur téléphone
 comme sur ordinateur. Au loin il n'est animé qu'une image sur deux (`FAR_STEP`), hors du champ une sur trois.
+- **Tête sculptée** (`src/game/models/catSculpt.js`, adultes) : crâne arrondi, stop, arête du nez, coussinets, menton et
+  pommettes dans les sommets ; paupières immobiles en amande autour du globe (`almondRim`, forme selon la race : `almondOf`),
+  dans le même maillage que la paupière qui cligne ; narines, sillon et fente de la bouche en relief dans le shader
+  (`catFaceRelief`, `catCoat.js`). Le chaton de FainoDS, déjà sculpté, n'est pas touché.

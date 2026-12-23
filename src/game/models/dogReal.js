@@ -24,6 +24,7 @@ import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
 import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './dogForme.js';
+import { restSeedOf } from './ruminantRest.js';
 import { sculptDogHead, withoutTexels } from './dogSculpt.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
@@ -4562,7 +4563,7 @@ export function animateRealDog(e, dt, sad) {
   // (taille du chien : allures au même nombre de Froude, voir RealDogAnim.update)
   st.size = e.scale ?? 1;
   // Posture : endormi, couché sur commande, assis (au pied quand le maître s'arrête, sur la table du salon, au repos).
-  e.restSeed ??= (e.data.id?.charCodeAt?.(0) ?? 7) * 1.37;
+  e.restSeed ??= restSeedOf(e.data.id);
   const t = e.time;
   const idle = e.state === 'idle' && !e.herdCtrl && !e.scripted && !d.following;
   const restSit = idle && Math.sin(t * 0.11 + e.restSeed) > 0.55;

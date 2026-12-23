@@ -19,7 +19,7 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
-import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { PLAIN, rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
 import { freeCardShapes } from './furCards.js';
 import { makeRabbitCards } from './rabbitCards.js';
 import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
@@ -671,23 +671,13 @@ export function deformRabbit(base, B) {
   }
   // 10. Poil : long (angora : partout, moins sur le bout des pattes, le museau et les oreilles ; poussé le long de la
   //     normale), crinière du tête de lion (nuque, joues, cou, poitrail), jupe (bas des flancs) ; ras (rex).
-  const furW = new Float32Array(n);
+  let furW = new Float32Array(n);
   if (Math.abs(B.fur) > 0.0005 || B.mane > 0.0005 || B.skirt > 0) {
     const nr = weldedNormals(P, coat.index, coat.weld, n);
-    const r0 = coat.pos;
-    for (let i = 0; i < n; i++) {
-      p.fromArray(P, i * 3);
-      _w.fromArray(nr, i * 3);
-      const k = furWeights(base, i, r0);
-      const nz = B.fur > 0.004 ? 0.8 + 0.4 * fbm(p.x * 120, p.y * 120, p.z * 120) : 1;
-      let push = B.fur * k.body * nz + B.mane * k.mane * (1 - W.head[i] * (0.5 + 0.5 * smooth(-0.35, 0.25, k.fz))) * (0.75 + 0.5 * nz) + B.skirt * 0.03 * k.skirt * nz;
-      if (B.fur < 0) push = B.fur * k.body;
-      // (pli de la nuque derrière les oreilles : poussée, sa lèvre faisait un capuchon sombre)
-      else push *= smooth(0, 0.6, outward(base, i, nr));
-      furW[i] = push;
-      p.addScaledVector(_w, push);
-      P.set([p.x, p.y, p.z], i * 3);
-    }
+    for (let i = 0; i < n; i++) furW[i] = furPush(base, B, { i, at: p.fromArray(P, i * 3), nr });
+    // (lissée le long de la peau : au pied des oreilles, elle faisait un capuchon sombre)
+    if (B.fur >= 0) furW = softWeights(furW, coat, PUSH_BLUR);
+    for (let i = 0; i < n; i++) p.fromArray(P, i * 3).addScaledVector(_w.fromArray(nr, i * 3), furW[i]).toArray(P, i * 3);
   }
   // Normales : celles du modèle, tournées comme la surface.
   const nDef = weldedNormals(P, coat.index, coat.weld, n);
@@ -703,26 +693,41 @@ export function deformRabbit(base, B) {
   return { pos: P, nrm: N, heads: H, eyePos: EP, eyeNrm: EN, eyeCenters: EC, furW, nDef };
 }
 
-/** Ouverture ronde des paupières : axe du regard (x vers le côté), demi-angle, et jusqu'où la peau autour suit (rad). */
-const LIDS = { gaze: [0.9, 0.16, 0.42], open: 0.84, reach: 0.62, blur: 0.4, snug: 1.05 };
+/** Passes de lissage de la poussée du poil. */
+const PUSH_BLUR = 3;
 
-/**
- * Paupières rondes : sur le modèle, la fente est penchée vers le nez (un regard fâché) et la peau s'écarte du globe en
- * bas. Le bord des paupières (là où la peau P sort du globe c, r) est ramené sur un cercle autour du regard, contre lui.
- */
-function roundLids({ P, coat, midX, c, r }) {
+/** De combien le poil de la race pousse la peau au sommet i (m, le long de sa normale nr ; at : sa place). */
+function furPush(base, B, { i, at, nr }) {
+  const k = furWeights(base, i, base.prims.coat.pos);
+  if (B.fur < 0) return B.fur * k.body;
+  const nz = B.fur > 0.004 ? 0.8 + 0.4 * fbm(at.x * 120, at.y * 120, at.z * 120) : 1;
+  const mane = B.mane * k.mane * (1 - base.W.head[i] * (0.5 + 0.5 * smooth(-0.35, 0.25, k.fz))) * (0.75 + 0.5 * nz);
+  return (B.fur * k.body * nz + mane + B.skirt * 0.03 * k.skirt * nz) * smooth(0, 0.6, outward(base, i, nr));
+}
+
+/** Ouverture ronde des paupières : axe du regard (x vers le côté), demi-angle, et jusqu'où la peau autour suit (rad). */
+const LIDS = { gaze: [0.9, 0.16, 0.42], open: 0.8, reach: 0.62, blur: 0.4, snug: 1.05 };
+
+/** Repère d'un œil (globe c, r), tourné vers son regard : place(v) → { rho (rayons), theta (écart au regard), phi (tour) }. */
+function gazeFrame({ midX, c, r }) {
   const side = Math.sign(c.x - midX) || 1;
   const gaze = V(LIDS.gaze[0] * side, LIDS.gaze[1], LIDS.gaze[2]).normalize();
   const right = V(0, 1, 0).cross(gaze).normalize();
   const up = gaze.clone().cross(right);
-  const place = (v) => {
-    const rho = v.length();
-    return { rho: rho / r, theta: Math.acos(clamp(v.dot(gaze) / rho, -1, 1)), phi: Math.atan2(v.dot(up), v.dot(right)) };
+  return {
+    place: (v) => {
+      const rho = v.length();
+      return { rho: rho / r, theta: Math.acos(clamp(v.dot(gaze) / rho, -1, 1)), phi: Math.atan2(v.dot(up), v.dot(right)) };
+    },
+    point: (v, { rho, theta, phi }) => v.copy(gaze).multiplyScalar(Math.cos(theta)).addScaledVector(right, Math.sin(theta) * Math.cos(phi))
+      .addScaledVector(up, Math.sin(theta) * Math.sin(phi)).multiplyScalar(rho * r),
   };
-  const at = (i) => _v.fromArray(P, i * 3).sub(c);
-  // Bord des paupières : les arêtes de la peau qui percent le globe, du côté du regard.
+}
+
+/** Bord des paupières : là où les arêtes de la peau percent le globe, du côté du regard. */
+function lidRim({ coat, r, at, place }) {
   const rim = [];
-  const { index, count } = coat;
+  const { index } = coat;
   for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
     const a = at(index[t + k]).clone();
     const b = at(index[t + ((k + 1) % 3)]);
@@ -731,29 +736,40 @@ function roundLids({ P, coat, midX, c, r }) {
     const p = place(a.lerp(b, la / (la - lb)));
     if (p.theta < 1.25) rim.push(p);
   }
+  return rim;
+}
+
+/** Écart au regard du bord des paupières (rim), lissé, dans la direction phi. */
+function lidEdge(rim, phi) {
+  let sum = 0;
+  let total = 0;
+  for (const p of rim) {
+    const d = Math.atan2(Math.sin(p.phi - phi), Math.cos(p.phi - phi)) / LIDS.blur;
+    const w = Math.exp(-d * d);
+    sum += w * p.theta;
+    total += w;
+  }
+  return sum / total;
+}
+
+/**
+ * Paupières rondes : sur le modèle, la fente est penchée vers le nez (un regard fâché) et la peau s'écarte du globe en
+ * bas. Le bord des paupières (là où la peau P sort du globe c, r) est ramené sur un cercle autour du regard, contre lui.
+ */
+function roundLids({ P, coat, midX, c, r }) {
+  const { place, point } = gazeFrame({ midX, c, r });
+  const at = (i) => _v.fromArray(P, i * 3).sub(c);
+  const rim = lidRim({ coat, r, at, place });
   if (rim.length < 8) return;
-  const edgeAt = (phi) => {
-    let sum = 0;
-    let total = 0;
-    for (const p of rim) {
-      const d = Math.atan2(Math.sin(p.phi - phi), Math.cos(p.phi - phi)) / LIDS.blur;
-      const w = Math.exp(-d * d);
-      sum += w * p.theta;
-      total += w;
-    }
-    return sum / total;
-  };
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < coat.count; i++) {
     const v = at(i);
     if (v.length() > 2.1 * r) continue;
     const { rho, theta, phi } = place(v);
-    const edge = edgeAt(phi);
+    const edge = lidEdge(rim, phi);
     const near = 1 - smooth(edge + 0.06, edge + LIDS.reach, theta);
     if (!(near > 0)) continue;
-    const to = theta + (LIDS.open - edge) * near;
-    const far = r * (rho > LIDS.snug ? rho + (LIDS.snug - rho) * near * near * 0.8 : rho);
-    v.copy(gaze).multiplyScalar(Math.cos(to)).addScaledVector(right, Math.sin(to) * Math.cos(phi)).addScaledVector(up, Math.sin(to) * Math.sin(phi));
-    P.set([c.x + v.x * far, c.y + v.y * far, c.z + v.z * far], i * 3);
+    const snug = rho > LIDS.snug ? rho + (LIDS.snug - rho) * near * near * 0.8 : rho;
+    point(v, { rho: snug, theta: theta + (LIDS.open - edge) * near, phi }).add(c).toArray(P, i * 3);
   }
 }
 
@@ -1315,6 +1331,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
         return cm;
       },
     }) : null;
+    uniforms.cPlain.value = model.cards ? PLAIN.under : PLAIN.none;
     shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: isCloseUp }));
     if (cardMesh) cardMesh.visible = !model.cards && !isShorn();
   };

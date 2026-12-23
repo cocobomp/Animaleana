@@ -34,7 +34,7 @@ export const RABBIT_BUILDS = {
   // Bélier : longues oreilles tombantes, tête large et forte au museau court, corps trapu.
   belier: { legs: 0.84, back: 0.74, girth: 1.36, head: 1.32, headW: 1.16, snout: 0.58, muzzleW: 0.94, neck: 0.5, eyes: 0.95, earLen: 1.19, earW: 0.66, earDrop: 1 },
   // Angora : une boule de poils longs (corps, pattes, joues), pinceaux au bout des oreilles.
-  angora: { girth: 1.04, head: 1.1, headW: 1.1, snout: 0.86, neck: 0.88, earLen: 0.94, fur: 0.026, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
+  angora: { girth: 1.04, head: 1.1, headW: 1.1, snout: 0.86, neck: 0.88, earLen: 0.94, fur: 0.03, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
   // Rex : poil ras et velouté (comme une peluche rase), oreilles épaisses, corps bien rond.
   rex: { girth: 1.08, back: 0.95, head: 1.12, headW: 1.1, snout: 0.86, muzzleW: 1.06, neck: 0.85, tail: 1.2, earLen: 0.92, earW: 1.12, fur: -0.002, velvet: 1 },
   // Géant des Flandres (taille de la race : 1,6) : long dos, grosses pattes, grandes oreilles larges.

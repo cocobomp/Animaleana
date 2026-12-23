@@ -105,7 +105,8 @@ function weighTriangles({ position, pose }, corners, n, hairAt) {
  * attributs, position, normal, uv, cmpRest…) → { len, width (m), dir (Vector3, sens du poil), lift (relevé, 0 à 1),
  * droop (retombée), spread (désordre, rad), kind (CARD_KIND), et, au choix, slice (part de la largeur
  * de la case de l'atlas montrée : plus petite, les brins sont plus gros), tone (écart de clarté d'une mèche à l'autre),
- * roll (part du roulis), deep (ombre au fond du pelage, 0 à 1 ; d'après la longueur sinon) }, ou null (pas de poil ici).
+ * roll (part du roulis), base (largeur au pied : 1, celle de la mèche ; moins, le pied se cache sous les voisines), deep
+ * (ombre au fond du pelage, 0 à 1 ; d'après la longueur sinon) }, ou null (pas de poil ici).
  * count : nombre visé. pose : attribut de la peau dans la pose montrée (elle s'y étire : autant de mèches qu'il en faut).
  * Renvoie les racines, mélangées (les premières couvrent déjà tout l'animal), ou null.
  */
@@ -184,7 +185,7 @@ function layCard(dst, r, { first, rows, at }) {
       .addScaledVector(_t, len * (v - 0.06))
       .addScaledVector(_n, len * lift * (v - 0.55 * v * v) + ROOT.over * v - Math.min(ROOT.max, len * ROOT.sink) * (1 - v));
     _p.y -= len * (r.droop ?? 0) * v * v;
-    const half = width * 0.5 * (1 - 0.5 * v * v);
+    const half = width * 0.5 * (1 - 0.5 * v * v) * Math.min(1, (r.base ?? 1) + v * 3);
     for (let e = 0; e < 2; e++) {
       const o = first + q * 2 + e;
       const side = e ? 1 : -1;

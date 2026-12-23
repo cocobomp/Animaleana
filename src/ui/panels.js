@@ -5,7 +5,7 @@ import { dogTrainerSection, trainingBadge } from './dogTrainer.js'; // éducateu
 import { isTrainingClient } from '../sim/dogTrainer.js';
 import { h, bar, hexColor, isDesk, isPhone } from './dom.js';
 import { t, ta, L, getLang, setLang, fmtHour, hourParams } from '../i18n.js';
-import { SPECIES, getBreed, allOffered, anyAvailable, LIVESTOCK_IDS } from '../sim/species.js';
+import { SPECIES, allOffered, anyAvailable, LIVESTOCK_IDS } from '../sim/species.js';
 import { NEEDS, CARE, happiness, mood, lifeStage, ageYears, canRide, weightClass, bondStage, BOND_PERKS, isHurt } from '../sim/animal.js';
 import { isMiniPony } from './leadActions.js'; // 🐴 poneys miniatures
 import { DAYS_PER_YEAR } from '../sim/time.js';

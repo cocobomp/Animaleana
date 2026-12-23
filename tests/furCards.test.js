@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { gfx } from '../src/game/gfx.js';
-import { dogCardPlan, dogHairAt } from '../src/game/models/dogCards.js';
+import { dogCardPlan } from '../src/game/models/dogCardPlan.js';
+import { dogHairAt } from '../src/game/models/dogCards.js';
 import { buildRealDogModel } from '../src/game/models/dogReal.js';
 import { cardMaterial, cardPaint } from '../src/game/models/furCardShader.js';
 import { CARD_KIND, CARD_KINDS, TINT_WIDTH, cardGeometry, sowCards } from '../src/game/models/furSow.js';
@@ -149,14 +150,46 @@ describe('matières des mèches', () => {
 
 describe('poil des chiens', () => {
   const plan = (breed) => dogCardPlan(dogBuild({ breed }));
-  const LAND = { hipZ: -0.18, shZ: 0.18, bellyY: 0.26, topY: 0.56, headZ: 0.27, noseZ: 0.48, eyeX: 0.041, eyeY: 0.589, eyeZ: 0.389, elbowY: 0.21, midX: 0 };
+  const LAND = { hipZ: -0.18, shZ: 0.18, bellyY: 0.26, topY: 0.56, headZ: 0.27, noseZ: 0.48, eyeX: 0.041, eyeY: 0.589, eyeZ: 0.389, elbowY: 0.21, midX: 0, nose: new THREE.Vector4(0, 0.548, 0.469, 0.024) };
   const point = (o) => ({ cmpRest: [0.03, 0.45, 0], cmpPart: [0, 0, 0, 0], cmpLow: [0, 0], normal: [1, 0, 0], uv: [0.5, 0.5], ...o });
 
-  it('long chez le golden, mi-long chez le husky ; ni chien ras, ni chien frisé', () => {
+  it('long chez le golden, mi-long chez le husky ; ras et couché chez les chiens ras, laine chez les frisés', () => {
     expect(plan('golden').kind).toBe(CARD_KIND.long);
     expect(plan('golden').tail).toBeGreaterThan(plan('husky').tail);
-    expect(plan('husky')).not.toBeNull();
-    for (const breed of ['carlin', 'dalmatien', 'caniche', 'lagotto']) expect(plan(breed)).toBeNull();
+    for (const breed of ['carlin', 'dalmatien', 'labrador', 'boxer', 'whippet']) {
+      expect(plan(breed).kind, breed).toBe(CARD_KIND.short);
+      expect(plan(breed).body, breed).toBeLessThan(0.02);
+      expect(plan(breed).lift, breed).toBeLessThan(0.2);
+    }
+    for (const breed of ['caniche', 'labradoodle', 'lagotto']) expect(plan(breed).kind, breed).toBe(CARD_KIND.wool);
+  });
+
+  it('spitz : poil dressé ; yorkshire : un rideau jusqu\'au sol ; oreille droite rase, vers la pointe', () => {
+    for (const breed of ['samoyede', 'spitz_nain', 'akita', 'shiba']) expect(plan(breed).lift, breed).toBeGreaterThan(plan('golden').lift);
+    expect(plan('yorkshire').body).toBeGreaterThan(1.5 * plan('golden').body);
+    const ear = { cmpPart: [1, 0, 0, 0], cmpRest: [0.06, 0.62, 0.3] };
+    expect(dogHairAt(plan('husky'), LAND)(point(ear)).dir.y).toBeGreaterThan(0);
+    expect(dogHairAt(plan('cocker'), LAND)(point(ear)).dir.y).toBeLessThan(0);
+  });
+
+  it('autour de l\'œil, le poil ras s\'écarte du regard', () => {
+    const at = dogHairAt(plan('golden'), LAND);
+    const around = [[0.02, 0], [-0.02, 0], [0, 0.026], [0, -0.026]];
+    for (const [x, y] of around) {
+      const hair = at(point({ cmpPart: [0, 0, 1, 0], cmpRest: [LAND.eyeX + x, LAND.eyeY + y, LAND.eyeZ + 0.016] }));
+      expect(hair.len).toBeLessThan(0.012);
+      expect(hair.dir.x * x + hair.dir.y * y).toBeGreaterThan(0);
+    }
+  });
+
+  it('coupe du caniche : corps ras, pompons et oreilles entiers ; autre coupe : pas de pompon', () => {
+    const cut = { trim: 0.2, pom: 1 };
+    const ear = { cmpPart: [1, 0, 0, 0], cmpRest: [0.06, 0.55, 0.3] };
+    const whole = dogHairAt(plan('caniche'), LAND)(point(ear)).len;
+    expect(dogHairAt(plan('caniche'), LAND, cut)(point(ear)).len).toBeCloseTo(whole, 6);
+    expect(dogHairAt(plan('caniche'), LAND, cut)(point({})).len).toBeLessThan(whole);
+    expect(dogHairAt(plan('caniche'), LAND, cut)(point({ cmpPom: [0.04] })).len).toBeCloseTo(plan('caniche').pom, 6);
+    expect(dogHairAt(plan('caniche'), LAND, { trim: 1, pom: 0 })(point({ cmpPom: [0.04] }))).toBeNull();
   });
 
   it('pas de poil sur les lèvres, les yeux, la truffe et les coussinets', () => {
@@ -217,7 +250,7 @@ describe('chien vu de près', () => {
     model.dispose();
   });
 
-  it('appareil trop lent : ni mèches ni couches ; chien ras : ses couches', () => {
+  it('appareil trop lent : ni mèches ni couches ; chien ras : des mèches aussi, sur une peau presque unie', () => {
     Object.assign(gfx, { quality: 'low', msaa: false });
     const slow = dog('golden');
     slow.setFurCloseUp(true);
@@ -225,11 +258,16 @@ describe('chien vu de près', () => {
     expect(slow.shells.count).toBe(0);
     slow.dispose();
     gfx.msaa = true;
-    const pug = dog('jack_russell');
-    pug.setFurCloseUp(true);
-    expect(pug.cards).toBeNull();
-    expect(pug.shells.count).toBeGreaterThan(0);
-    pug.dispose();
+    const jack = dog('jack_russell');
+    const relief = jack.uniforms.cReliefK.value.x;
+    jack.setFurCloseUp(true);
+    expect(jack.cards.shape.count).toBeGreaterThan(9000);
+    expect(jack.cards.shape.geo.index.count / 3).toBeLessThan(60000);
+    expect(jack.shells.count).toBe(0);
+    expect(jack.uniforms.cReliefK.value.x).toBeLessThan(relief);
+    jack.setFurCloseUp(false);
+    expect(jack.uniforms.cReliefK.value.x).toBeCloseTo(relief, 6);
+    jack.dispose();
   });
 
   it('coupe du salon : mèches plus courtes ; robe changée ou mouillée : repeinte', () => {

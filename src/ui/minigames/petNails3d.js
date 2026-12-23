@@ -26,6 +26,14 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const happySound = (sc) => audio.animal?.(sc.a?.species ?? 'dog', 'happy', sc.a?.id ?? null);
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const _m = new THREE.Matrix4();
+// Bout d'un doigt du chien : demi-largeur cherchée (part de l'écart entre deux griffes), part des points les plus
+// avancés, et enfoncement de la griffe dans le doigt (part de sa longueur).
+const TOE_HALF = 0.5;
+const TOE_TIP = 0.06;
+const TOE_SINK = 0.12;
+// Le lapin serré contre lui : ce qui est devant sa patte (l'autre patte, le poitrail) n'est pas dessiné (× sa largeur).
+const RABBIT_CLEAR = 1.1;
+const LEG_FOLD = 0.02;
 
 /** Une griffe (pointe vers +y, base à l'origine, longueur 1) : un croc courbe vers -z (le dessous du doigt). */
 function clawGeometry(thick = 0.15) {
@@ -188,8 +196,11 @@ export function petNails3dGame(ctx) {
       wrist.quaternion.copy(w0q.slerp(wrist.quaternion, w));
     }
   };
+  // (le bélier, ramassé : son autre patte passe juste devant celle qu'il donne ; on la replie le temps du soin)
+  const folded = md.build?.model === 'lop' ? front.filter((l) => l !== leg).map((l) => l.knee ?? l.paw) : [];
   m.pose = (dt) => {
     clip();
+    for (const e of folded) e.scale.setScalar(LEG_FOLD);
     present(dt);
   };
   // (la patte prend sa place tout de suite)
@@ -237,10 +248,19 @@ export function petNails3dGame(ctx) {
   const s0 = play.peek();
   const C = F.clone().addScaledVector(U, -0.3).normalize(); // (l'axe des griffes : un peu courbées vers la paume)
   const spread = width * 0.27;
+  /** Le bout du doigt k du chien, sur sa peau (ses doigts sont bien séparés : au même niveau, les griffes flottaient). */
+  const toeTip = (k) => {
+    const mid = (w0 + w1) / 2 + k * spread;
+    const toe = P.filter((p) => Math.abs(p.dot(W) - mid) < spread * TOE_HALF).sort((p, q) => q.dot(F) - p.dot(F));
+    const tip = toe.slice(0, Math.max(1, Math.ceil(toe.length * TOE_TIP)));
+    if (!toe.length) return null;
+    return tip.reduce((sum, p) => sum.add(p), v3()).multiplyScalar(1 / tip.length).add(pw).addScaledVector(F, -clawLen * TOE_SINK);
+  };
   claws = [-1.5, -0.5, 0.5, 1.5].map((k) => {
     const g = new THREE.Group();
     // (les griffes du milieu dépassent un peu plus, comme les doigts)
-    const base = tipC.clone().addScaledVector(W, k * spread).addScaledVector(F, (Math.abs(k) < 1 ? 0 : -0.12) * width);
+    const base = (sp === 'dog' ? toeTip(k) : null)
+      ?? tipC.clone().addScaledVector(W, k * spread).addScaledVector(F, (Math.abs(k) < 1 ? 0 : -0.12) * width);
     g.position.copy(base);
     // (local : +y l'axe de la griffe, -z le dessous)
     g.quaternion.copy(new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(new THREE.Vector3().crossVectors(C, U).normalize(), C, U.clone().addScaledVector(C, -U.dot(C)).normalize())));
@@ -284,6 +304,7 @@ export function petNails3dGame(ctx) {
     pts.push(tipC.clone().addScaledVector(W, -width * 0.62), tipC.clone().addScaledVector(W, width * 0.62), tipC.clone().addScaledVector(F, -width * 0.9));
     sc.frame(pts, { dir: toCam.toArray(), pad: 1.25, now });
   };
+  if (sp === 'rabbit') sc.clearFront = width * RABBIT_CLEAR;
   frame(true);
   // (de gauche à droite à l'écran, comme le jeu dessiné)
   sc.updateCamera(0);
@@ -471,6 +492,8 @@ export function petNails3dGame(ctx) {
     },
     destroy() {
       m.pose = null;
+      for (const e of folded) e.scale.setScalar(1);
+      sc.clearFront = 0;
       sc.closeUp?.(1);
       for (const c of claws) c.g.parent?.remove(c.g);
       for (const p of pads) p.parent?.remove(p);

@@ -21,6 +21,7 @@ import { bag, barnWood, strawBale, lumpy } from './barnProps.js';
 import { limeWallTexture } from './farmBarn.js';
 import { farAway, skySphere, GRASS_TINT } from './outdoor.js';
 import { fogFromCamera } from './ambience.js';
+import { GRASS_LUMA, strawGrass } from './winterGrass.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -183,6 +184,11 @@ export function paddockSet(stage, yard) {
   const grass = keep(grassTexture());
   grass.repeat.set(16, 16);
   const groundMat = keep(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, color: GRASS_TINT[season] ?? 0xdfe8cf }));
+  // (l'hiver, un pré jauni et sa vieille neige, comme les autres scènes dehors)
+  if (season === 'winter') {
+    groundMat.color.set(0xffffff);
+    strawGrass(groundMat, { luma: GRASS_LUMA.painted });
+  }
   groundMat.userData.main = true;
   mesh(new THREE.PlaneGeometry(60, 60), groundMat, [xC, 0, zFar], [-Math.PI / 2, 0, 0], false);
   const door = V(F.x0 + 1.6, 0, F.z0 - 0.35);
@@ -197,7 +203,8 @@ export function paddockSet(stage, yard) {
   const tuftTex = keep(tuftTexture());
   const tuftGeo = keep(new THREE.PlaneGeometry(1, 1));
   tuftGeo.translate(0, 0.5, 0);
-  const tuftMat = keep(new THREE.MeshStandardMaterial({ map: tuftTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : season === 'winter' ? 0xd8d8c4 : 0xffffff }));
+  const tuftMat = keep(new THREE.MeshStandardMaterial({ map: tuftTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : 0xffffff }));
+  if (season === 'winter') strawGrass(tuftMat, { luma: GRASS_LUMA.tuft, gain: 1.25, isTuft: true });
   tuftMat.userData.tuft = true;
   const nT = high ? 420 : 260;
   const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, nT * 2);

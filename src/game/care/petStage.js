@@ -422,7 +422,8 @@ export class PetStage extends CareStage {
   updateCamera(dt) {
     super.updateCamera(dt);
     const d = this.camPos.distanceTo(this.camTarget);
-    const near = Math.min(0.05, Math.max(0.004, d * 0.12));
+    // (clearFront : rien n'est dessiné à plus de cette distance devant ce qu'on regarde — petNails3d.js)
+    const near = this.clearFront ? Math.max(0.004, d - this.clearFront) : Math.min(0.05, Math.max(0.004, d * 0.12));
     if (Math.abs(near - this.camera.near) > 1e-4) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();

@@ -121,6 +121,7 @@ export class ConstructionView {
     this.from = from;
     document.body.classList.add('construct');
     this.ui.closePanel();
+    this.ui.toasts?.querySelector?.('[data-group="mgmt"]')?.remove(); // (le conseil de la vue d'ensemble couvrait la bulle)
     this.makeGrid();
     this.makeFrame();
     this.layer = h('div', { id: 'cv-layer' });

@@ -306,7 +306,6 @@ export function gameAmbience(game) {
 export const EXTRAS = {
   brouette: 'floor',
   fourche: 'lean',
-  chat: 'perch',
   oiseau: 'perch',
   fleurs: 'floor',
   seau: 'floor',
@@ -344,14 +343,14 @@ export const EXTRAS = {
 
 /** Les objets possibles de chaque lieu. */
 export const EXTRAS_OF = {
-  box: ['fourche', 'seau', 'chat', 'oiseau', 'botte', 'brouette'],
-  etable: ['fourche', 'seau', 'chat', 'poule', 'botte', 'brouette', 'oiseau'],
-  pre: ['brouette', 'fourche', 'seau', 'chat', 'oiseau', 'fleurs', 'poule', 'botte', 'papillon'],
+  box: ['fourche', 'seau', 'oiseau', 'botte', 'brouette'],
+  etable: ['fourche', 'seau', 'poule', 'botte', 'brouette', 'oiseau'],
+  pre: ['brouette', 'fourche', 'seau', 'oiseau', 'fleurs', 'poule', 'botte', 'papillon'],
   ailleurs: ['seau', 'oiseau', 'fleurs', 'botte', 'papillon', 'brouette'],
-  maison: ['balle', 'pot', 'chat', 'seau'],
-  jardin: ['arrosoir', 'fleurs', 'oiseau', 'papillon', 'balle', 'poule', 'chat', 'brouette'],
+  maison: ['balle', 'pot', 'arrosoir', 'seau'],
+  jardin: ['arrosoir', 'fleurs', 'oiseau', 'papillon', 'balle', 'poule', 'brouette'],
   clapier: ['arrosoir', 'fleurs', 'oiseau', 'poule', 'seau'],
-  enclos: ['arrosoir', 'fleurs', 'oiseau', 'papillon', 'poule', 'chat'],
+  enclos: ['arrosoir', 'fleurs', 'oiseau', 'papillon', 'poule', 'seau', 'botte'],
 };
 for (const [look, L] of Object.entries(AWAY_LOOKS)) EXTRAS_OF[`ailleurs-${look}`] = L.extras;
 
@@ -362,10 +361,10 @@ for (const [look, L] of Object.entries(AWAY_LOOKS)) EXTRAS_OF[`ailleurs-${look}`
  */
 export const LIFE_OF = {
   // (dedans aussi, un rouge-gorge qui sautille dans la paille derrière lui : en gros plan sur un sabot, il n'y a que le
-  // sol à voir ; l'hiver, quand l'hirondelle est partie, il est encore là ; la nuit, le chat de l'écurie, assis dans
-  // la paille, et une souris qui trottine)
-  box: ['fer', 'licol', 'hirondelle', 'rougegorge', 'chat', 'souris'],
-  etable: ['cloche', 'fer', 'hirondelle', 'rougegorge', 'chat', 'souris'],
+  // sol à voir ; l'hiver, quand l'hirondelle est partie, il est encore là ; la nuit, une souris
+  // trottine dans la paille)
+  box: ['fer', 'licol', 'hirondelle', 'rougegorge', 'souris'],
+  etable: ['cloche', 'fer', 'hirondelle', 'rougegorge', 'souris'],
   pre: ['vol', 'poulailler', 'fer', 'nichoir', 'papillons', 'rougegorge'],
   ailleurs: ['vol', 'nichoir', 'fer', 'papillons', 'rougegorge'],
   // (deux tableaux, de part et d'autre de la porte-fenêtre : les deux restent, pickLife ne les fond pas en un)
@@ -451,10 +450,10 @@ export function seeded(seed) {
  * kinds (EXTRAS).
  */
 export function pickExtras({ day = 1, id = '', place = 'pre', n = 3, species = '', amb = null, without = null } = {}) {
-  // (le chat sur le muret : pas pour le chat lui-même ; ni fleurs ni papillon sous la neige, pas de papillon sous la
-  // pluie, la nuit les bêtes dorment)
+  // (ni fleurs ni papillon sous la neige, pas de papillon sous la pluie, la nuit les bêtes dorment ; l'arrosoir,
+  // trop grand pour les gros plans du chat, n'y trouvait pas de place)
   const banned = extrasOff(amb);
-  const list = (EXTRAS_OF[place] ?? EXTRAS_OF.pre).filter((k) => !(k === 'chat' && species === 'cat') && !banned.has(k) && !without?.includes(k));
+  const list = (EXTRAS_OF[place] ?? EXTRAS_OF.pre).filter((k) => !(k === 'arrosoir' && species === 'cat') && !banned.has(k) && !without?.includes(k));
   const L = list.length;
   const m = Math.min(n, L);
   if (m <= 0) return [];

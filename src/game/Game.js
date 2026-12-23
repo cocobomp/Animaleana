@@ -124,6 +124,7 @@ import { runMenuKey } from '../ui/controls.js'; // ⌨️ J le journal, P la pau
 import { isDesk } from '../ui/dom.js';
 import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépare… » pendant warmUp
 import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
+import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte graphique rendue quand elle ne sert plus
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
 import { applyCoreLayout, setCorePresence } from './coreLayout.js';
@@ -237,6 +238,7 @@ export class Game {
     // (src/game/webgl.js).
     this.glWatch = this.watchGl(renderer.domElement);
 
+    this.gpuTidy = this.quality === 'low' ? new GpuTidy(this) : null;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
     this.world = new World(this.scene, this.quality);
@@ -1023,6 +1025,7 @@ export class Game {
       if (a.location === placeId) this.spawnEntity(a);
     }
     this.venue.onPlaceLoaded(); // un concours ici aujourd'hui ? on installe le site
+    this.gpuTidy?.ask();
   }
 
   spawnEquipment(eq) {
@@ -1838,6 +1841,7 @@ export class Game {
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     this.interiors.view.frame(dt, { day, clear: ROOM_SUN[this.weather] ?? ROOM_SUN.cloudy }); // dans un bâtiment : la pièce seule, sa lumière
     if (!this.ui.vxCover) this.draw();
+    this.gpuTidy?.update(dt);
   }
 
   /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */

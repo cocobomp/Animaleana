@@ -4,6 +4,8 @@
 // Version « à emporter » (un seul fichier HTML) : les textures y sont incluses en data: URI (vite.config.js).
 import * as THREE from 'three';
 
+import { gfx } from './gfx.js';
+
 /** L'herbe des scènes de soin dehors : « Grass 004 » d'ambientCG (CC0), couleur et relief, 512 px. */
 export const GRASS_PHOTO = { color: 'grass004-color.webp', normal: 'grass004-normal.webp' };
 
@@ -45,6 +47,10 @@ export const ARENA_TEX = { color: 'sand-arena.webp', normal: 'sand-arena-n.webp'
 /** Écorce des arbres (tools/decor/sols.mjs) : R clarté (moyenne 0,5), G et B pentes du relief. */
 export const BARK_TEX = 'bark-lnr.webp';
 
+// Téléphone : ces sols de 1024 px existent aussi en 512 (12 Mo de moins à quatre ; à l'écran, on ne voit pas la différence).
+const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp']);
+const fileFor = (file) => (gfx.quality === 'low' && PHONE_HALF.has(file) ? file.replace('.webp', '-512.webp') : file);
+
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;
 const loaded = new Map(); // fichier -> texture prête (ou null : indisponible)
 const pending = new Map(); // fichier -> Promise
@@ -60,8 +66,9 @@ export function loadTexture(file, { srgb = false } = {}) {
   if (pending.has(file)) return pending.get(file);
   if (!canLoad()) return Promise.resolve(null);
   loader ??= new THREE.TextureLoader();
-  const embedded = window.__ANIMADICHELLE_TEXTURES__?.[file];
-  const p = loader.loadAsync(embedded ?? BASE + file)
+  const source = fileFor(file);
+  const embedded = window.__ANIMADICHELLE_TEXTURES__?.[source];
+  const p = loader.loadAsync(embedded ?? BASE + source)
     .then((tex) => {
       tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       tex.wrapS = THREE.RepeatWrapping;

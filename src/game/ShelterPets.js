@@ -35,6 +35,7 @@ const RESTLESS = { every: 14, spread: 9 };
 // Les autres postures qu'un animal prend dans son box, selon celle du départ.
 const OTHER_POSE = { lie: 'sit', sit: 'lie', stand: 'sit', curl: 'sit', crouch: 'sit', sleep: 'crouch' };
 const AT_DOOR = 3; // m
+const ARRIVAL_GAP = 0.3; // s entre deux animaux qu'on prépare (chacun prend un moment à construire)
 const LOOK_REACH = 3.2; // m : il regarde le joueur qui s'approche
 const PLAYER_HEAD = 1.3; // m : la hauteur du visage qu'il regarde
 
@@ -49,6 +50,7 @@ export class ShelterPets {
     this.sign = null;
     this.key = '';
     this.time = 0;
+    this.arrival = 0;
     this.head = new THREE.Vector3();
     this.tmp = new THREE.Vector3();
     // (carte graphique reprise au jeu puis rendue : les robes cuites sont perdues, on les refait)
@@ -98,7 +100,8 @@ export class ShelterPets {
       b.model.detail.add(this.group);
     }
     this.group.visible = isIn;
-    this.sync(b);
+    this.arrival -= dt;
+    if (this.arrival <= 0) this.sync(b);
     if (!isIn || reducedMotion()) return;
     this.time += dt;
     const head = this.head.copy(this.game.player.position).setY(this.game.player.position.y + PLAYER_HEAD);
@@ -122,7 +125,10 @@ export class ShelterPets {
     for (const k of [...this.pets.keys()]) if (!wanted.has(k)) this.remove(k);
     this.setSign(outside.length > 0, b);
     const missing = pets.find((x) => !this.pets.has(x.animal.adoptKey));
-    if (missing) this.add(b, missing);
+    if (missing) {
+      this.add(b, missing);
+      this.arrival = ARRIVAL_GAP;
+    }
     else this.key = key; // (tout le monde est là)
   }
 

@@ -65,12 +65,14 @@ if (cloudCover > 0.001 && direction.y > 0.0) {
   float cN = (cloudFbm(cUv, CLOUD_OCTAVES) - 0.5) * 2.4 + 0.5;
   float edge = 1.0 - cloudCover;
   float cA = smoothstep(edge - 0.06, edge + 0.14, cN);
-  // (relief : la densité un peu plus loin vers le soleil dit quel côté est éclairé ; le dessous reste gris bleuté)
-  float cS = (cloudFbm(cUv + sunH.xz * 0.16 + dirH.xz * 0.1, 3) - 0.5) * 2.4 + 0.5;
-  float light = clamp(0.62 + (cN - cS) * 1.5 - smoothstep(edge + 0.1, edge + 0.6, cN) * 0.35, 0.0, 1.0);
-  float toSun = pow(max(dot(direction, vSunDirection), 0.0), 6.0);
-  vec3 cCol = mix(cloudShade, cloudLit, light) + cloudLit * toSun * (1.0 - cA * 0.6) * 0.5;
-  retColor = mix(retColor, cCol, cA * smoothstep(0.0, 0.07, direction.y) * 0.95);
+  if (cA > 0.0) { // (entre les nuages : rien de plus à calculer)
+    // (relief : la densité un peu plus loin vers le soleil dit quel côté est éclairé ; le dessous reste gris bleuté)
+    float cS = (cloudFbm(cUv + sunH.xz * 0.16 + dirH.xz * 0.1, 3) - 0.5) * 2.4 + 0.5;
+    float light = clamp(0.62 + (cN - cS) * 1.5 - smoothstep(edge + 0.1, edge + 0.6, cN) * 0.35, 0.0, 1.0);
+    float toSun = pow(max(dot(direction, vSunDirection), 0.0), 6.0);
+    vec3 cCol = mix(cloudShade, cloudLit, light) + cloudLit * toSun * (1.0 - cA * 0.6) * 0.5;
+    retColor = mix(retColor, cCol, cA * smoothstep(0.0, 0.07, direction.y) * 0.95);
+  }
 }
 // Brume : tout en bas, le ciel prend exactement la couleur du brouillard, les lointains s'y raccordent sans couture.
 float hzBand = pow(1.0 - clamp(direction.y * 9.0, 0.0, 1.0), 2.0);

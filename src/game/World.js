@@ -40,6 +40,9 @@ import { AmbientLife, lampHalos } from './ambientLife.js';
 import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
 import { isQualityAuto } from './webgl.js';
 
+// Le sol puis le ciel se dessinent après tout ce qui les cache (murs, arbres, bêtes) : leurs points cachés ne coûtent rien.
+const GROUND_ORDER = 1;
+const SKY_ORDER = 2;
 const SIZE = 420;
 const SEGMENTS = 168;
 const UNDER_SAND = 0.03; // (m)
@@ -266,6 +269,7 @@ export class World {
     // Ciel physique (diffusion de la lumière), soleil, lumière d'ambiance.
     this.sky = new Sky();
     this.sky.scale.setScalar(4000);
+    this.sky.renderOrder = SKY_ORDER;
     scene.add(this.sky);
     this.sunDir = new THREE.Vector3();
     this.moonDir = new THREE.Vector3(0, 1, 0);
@@ -575,6 +579,7 @@ void main() {
       this.group.traverse((o) => {
         if (o.isMesh || o.isInstancedMesh) {
           o.geometry.dispose();
+          o.skeleton?.dispose(); // (poules, oiseaux : la petite image de leurs os)
           o.userData.depthTex?.dispose();
           o.userData.maskTex?.dispose();
           // (les arbres GLB ont plusieurs matériaux par maillage)
@@ -976,6 +981,7 @@ void main() {
     const mat = terrainMaterial({ high, dirt, look });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
+    mesh.renderOrder = GROUND_ORDER;
     mesh.userData.maskTex = mask.texture;
     this.ground = { mesh, high, dirt, look };
     return mesh;

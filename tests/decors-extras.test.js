@@ -27,11 +27,10 @@ describe('les objets du jour (pur)', () => {
     }
   });
 
-  it('sur un mois, plusieurs objets différents passent ; pas de chat sur le muret pour un chat', () => {
+  it('sur un mois, plusieurs objets différents passent', () => {
     const seen = new Set();
     for (let day = 1; day <= 30; day++) for (const k of pickExtras({ day, id: 'x', place: 'pre' })) seen.add(k);
     expect(seen.size).toBeGreaterThanOrEqual(6);
-    for (let day = 1; day <= 30; day++) expect(pickExtras({ day, id: 'c', place: 'jardin', species: 'cat' })).not.toContain('chat');
   });
 
   it('ni fleurs ni papillon sous la neige ; la nuit, ni oiseau ni poule ; toujours trois objets', () => {
@@ -117,8 +116,8 @@ describe('les objets du jour dans la scène', () => {
     });
   }
 
-  it('les objets bougent un peu (la poule, l\'oiseau, le chat) et tout est libéré à la fermeture', () => {
-    const { sc, ctx } = farmStage({ species: 'goat', set: decorFor('goat', 'pre', { amb, kinds: ['poule', 'oiseau', 'chat', 'fleurs'], seed: 9 }) });
+  it('les objets bougent un peu (la poule, l\'oiseau) et tout est libéré à la fermeture', () => {
+    const { sc, ctx } = farmStage({ species: 'goat', set: decorFor('goat', 'pre', { amb, kinds: ['poule', 'oiseau', 'fleurs'], seed: 9 }) });
     const game = farmBrush(ctx);
     run(ctx, game, sc, 1.5);
     const X = sc.decor.extras;

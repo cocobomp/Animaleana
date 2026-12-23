@@ -110,6 +110,9 @@ export function requestFurniture() {
   return pending;
 }
 
+/** Les vrais meubles sont-ils arrivés ? */
+export const isFurnitureHere = () => !!gltf;
+
 /** Copie à plat (positions, normales, UV en flottants) d'une géométrie du GLB, transformée par matrix. */
 function flatGeometry(src, matrix) {
   const g = new THREE.BufferGeometry();

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GroundTracks } from '../src/game/groundTracks.js';
 import { gfx } from '../src/game/gfx.js';
-import { kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
+import { isTrodden, kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
 
 const BYTES_MAX = 60_000;
 
@@ -19,6 +19,17 @@ function fakeGame() {
 afterEach(() => { delete globalThis.matchMedia; });
 
 describe('le sol garde les traces', () => {
+  it('en piétinant sur place, quelques traces, pas un rond noir ; en marchant, toutes', () => {
+    const count = (steps) => {
+      const last = [];
+      return steps.filter((p) => !isTrodden(last, p)).length;
+    };
+    const round = Array.from({ length: 200 }, (_, i) => ({ x: Math.cos(i * 0.5) * 0.14, z: Math.sin(i * 0.5) * 0.14 }));
+    expect(count(round)).toBeLessThan(8);
+    const walk = Array.from({ length: 60 }, (_, i) => ({ x: i % 2 ? 0.1 : -0.1, z: i * 0.35 }));
+    expect(count(walk)).toBe(60);
+  });
+
   it('neige, sable, terre un peu ; herbe et neige trop mince, non', () => {
     expect(printOn({ snow: 1, isSand: false, dirt: 0 }).surface).toBe('snow');
     expect(printOn({ snow: 0, isSand: true, dirt: 0 }).surface).toBe('sand');

@@ -9,6 +9,19 @@ export const TRACKS = { low: 260, high: 520, life: { snow: 110, sand: 70, dirt: 
 /** Taille d'une trace (m, longueur du carré dessiné) pour un animal de taille 1. */
 export const TRACK_SIZE = { hoof: 0.23, shoe: 0.36, paw: 0.12 };
 
+const TROD = { near: 0.15, keep: 8 }; // (m) un pas tout près d'un des derniers
+
+/**
+ * Tu piétines sur place (tu pivotes au milieu du cercle, src/game/Groundwork.js) : ce pas tombe sur un des derniers, le sol
+ * est déjà marqué là. last : tes derniers pas (il s'y ajoute sinon).
+ */
+export function isTrodden(last, { x, z, size = 1 }) {
+  if (last.some((p) => Math.hypot(p.x - x, p.z - z) < TROD.near * size)) return true;
+  last.push({ x, z });
+  if (last.length > TROD.keep) last.shift();
+  return false;
+}
+
 /**
  * L'épaisseur de neige à cette place (0 à 1), d'après la même règle que le sol (groundSnow.js, SNOW_FIELD) sans son détail
  * fin : cover, la neige qui tient partout ; more, ce que la place y change (snowPlace).

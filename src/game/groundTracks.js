@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { inShowground } from '../sim/activities.js';
-import { kickUp, printOn, snowDepth, TRACKS, TRACK_KIND, TRACK_SIZE } from '../sim/tracks.js';
+import { isTrodden, kickUp, printOn, snowDepth, TRACKS, TRACK_KIND, TRACK_SIZE } from '../sim/tracks.js';
 import { reducedMotion } from '../ui/dom.js';
 import { drainFootfalls } from './footfalls.js';
 import { gfx } from './gfx.js';
@@ -137,6 +137,7 @@ export class GroundTracks {
     this.time = 0;
     this.lastBorn = -Infinity;
     this.planted = new WeakMap(); // animal → pattes posées à l'image d'avant
+    this.trodden = []; // (les derniers pas à pied)
     const geo = new THREE.InstancedBufferGeometry();
     const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     geo.setIndex(plane.index);
@@ -212,7 +213,7 @@ export class GroundTracks {
       return;
     }
     const mount = game.player?.mount;
-    drainFootfalls((f) => this.add('shoe', f.x, f.z, f.yaw, f.size, f.speed));
+    drainFootfalls((f) => { if (!isTrodden(this.trodden, f)) this.add('shoe', f.x, f.z, f.yaw, f.size, f.speed); });
     for (const e of entities) {
       if (e.inside || !e.root.visible) continue;
       const steps = e.model?.steps;
@@ -251,6 +252,7 @@ export class GroundTracks {
   clear() {
     this.next = 0;
     this.used = 0;
+    this.trodden.length = 0;
     this.lastBorn = -Infinity;
     this.attrs[2].array.fill(0);
     this.attrs[2].clearUpdateRanges();

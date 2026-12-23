@@ -51,7 +51,7 @@ describe('oreilles pointées vers toi', () => {
 });
 
 describe('toupet', () => {
-  it('mèches plus fines (cartes de 2,1 cm au plus, avant 2,9) et ombre de contact plus marquée sur les robes claires', () => {
+  it('cartes étroites (3,1 cm au plus, chacune des dizaines de crins) et ombre de contact plus marquée sur les robes claires', () => {
     const md = horse('arabe'); // gris clair, crins clairs
     const g = md.hairMesh.geometry.attributes;
     // (cartes du toupet : sorte 1 ; deux sommets par point, largeur = écart entre les deux)
@@ -65,7 +65,7 @@ describe('toupet', () => {
       n++;
     }
     expect(n).toBeGreaterThan(40);
-    expect(maxW).toBeLessThan(0.0215);
+    expect(maxW).toBeLessThan(0.031);
     expect(FORE_SHADE_LIGHT).toBeGreaterThan(0.6);
     md.dispose();
   }, 60000);

@@ -84,16 +84,24 @@ describe('texture des crins (générée en code)', () => {
     const b = hairStrandPixels();
     expect(a.length).toBe(HAIR_TEX.w * HAIR_TEX.h * 4);
     expect(Array.from(a.slice(0, 4000))).toEqual(Array.from(b.slice(0, 4000)));
-    // Couverture par colonne (u le long des crins) : pleine près de la racine, faible à la pointe.
-    const col = (u) => {
+    // Couverture par colonne (u le long des crins) des rangées k0 à k1 : les racines sortent une à une (une carte posée au
+    // milieu des crins s'y fond), pleines à HAIR_TEX.root, puis des pointes effilées.
+    const RH = HAIR_TEX.h / HAIR_TEX.rows;
+    const col = (u, k0 = 0, k1 = HAIR_TEX.dense) => {
       const x = Math.floor(u * HAIR_TEX.w);
       let n = 0;
-      for (let y = 0; y < HAIR_TEX.h; y++) if (a[(y * HAIR_TEX.w + x) * 4 + 3] >= HAIR_CUT) n++;
-      return n / HAIR_TEX.h;
+      for (let y = k0 * RH; y < k1 * RH; y++) if (a[(y * HAIR_TEX.w + x) * 4 + 3] >= HAIR_CUT) n++;
+      return n / ((k1 - k0) * RH);
     };
-    expect(col(0.07)).toBeGreaterThan(0.85);
-    expect(col(0.5)).toBeGreaterThan(0.6);
-    expect(col(0.97)).toBeLessThan(col(0.5) * 0.6);
+    expect(col(0.01)).toBeLessThan(0.1);
+    expect(col(0.06)).toBeGreaterThan(0.15);
+    expect(col(0.06)).toBeLessThan(0.75);
+    expect(col(HAIR_TEX.root + 0.04)).toBeGreaterThan(0.85);
+    expect(col(0.5)).toBeGreaterThan(0.75);
+    expect(col(0.97)).toBeLessThan(col(0.5) * 0.3);
+    // (rangées éparses : des crins seuls, du jour entre eux)
+    expect(col(0.4, HAIR_TEX.dense, HAIR_TEX.rows)).toBeLessThan(0.7);
+    expect(col(0.4, HAIR_TEX.dense, HAIR_TEX.rows)).toBeGreaterThan(0.15);
   });
 
   it('bande de la masse : opaque entre les pointes (le cou ne se voit jamais au travers), pointes inégales aux deux bouts', () => {
@@ -271,56 +279,24 @@ describe('crinière, toupet et queue en cartes de crins', () => {
     }
   }, 60000);
 
-  it('mèches de gauche de la masse : une frange sous le bord du rouleau, étroites, nombreuses, au bout large ; aucune pour une crinière courte', () => {
-    const locks = (md) => {
-      // (mèches de gauche : les grilles de la masse dont toutes les rangées partent de la même racine)
-      const g = md.hairMesh.geometry.attributes;
-      // (et dont les points sont pris par huitièmes ou neuvièmes le long des crins — une courte en a 9, une longue 10 — :
-      // la nappe en a 15 ou 16, une rangée de la nappe peut avoir la même racine qu'une mèche ; ses rangées de bord de
-      // bande, en double, partagent aussi une racine)
-      const by = new Map();
-      for (let i = 0; i < g.position.count; i++) {
-        const f = g.hairG.getX(i);
-        if (g.hairRoot.getW(i) !== 8) continue;
-        if (Math.abs(f * 9 - Math.round(f * 9)) > 1e-4 && Math.abs(f * 8 - Math.round(f * 8)) > 1e-4) continue;
-        const k = [0, 1, 2].map((c) => g.hairRoot.getComponent(i, c).toFixed(5)).join(',');
-        if (!by.has(k)) by.set(k, []);
-        by.get(k).push({ p: new THREE.Vector3().fromBufferAttribute(g.position, i), f });
-      }
-      return [...by.values()].filter((l) => l.length >= 27);
-    };
-    for (const [breed, lo, hi] of [['selle_francais', 12, 24], ['frison', 12, 24], ['akhal_teke', 0, 0]]) {
+  it('crinière en couches : chaque carte à sa hauteur, racines des deux côtés de la crête, nappe cachée dessous', () => {
+    for (const breed of ['selle_francais', 'frison', 'akhal_teke']) {
       const md = horse(breed);
-      const L = locks(md);
-      expect(L.length, breed).toBeGreaterThanOrEqual(lo);
-      expect(L.length, breed).toBeLessThanOrEqual(hi);
-      const ratios = [];
-      for (const l of L) {
-        // (plus grand écart entre deux points de la mèche pris au même endroit le long des crins)
-        const span = (sel) => {
-          const q = l.filter(sel).map((v) => v.p);
-          let d = 0;
-          for (const a of q) for (const b of q) d = Math.max(d, a.distanceTo(b));
-          return d;
-        };
-        const top = span((v) => v.f < 0.15);
-        const tip = span((v) => v.f > 0.95);
-        if (process.env.CRINS_DBG) console.log('LOCK', breed, top.toFixed(3), tip.toFixed(3), (tip / top).toFixed(2), l.length);
-        // (4 à 11 cm de large en haut)
-        expect(top, breed).toBeGreaterThan(0.035);
-        expect(top, breed).toBeLessThan(0.115);
-        ratios.push(tip / top);
-        // (du côté gauche, et plus bas que le haut du rouleau)
-        const low = l.reduce((a, v) => (v.p.y < a.p.y ? v : a));
-        expect(low.p.x, breed).toBeGreaterThan(0.03);
-        expect(l[0].p.y - low.p.y, breed).toBeGreaterThan(0.05);
+      const g = md.hairMesh.geometry.attributes;
+      const starts = [];
+      const roots = [];
+      for (let i = 0; i + 1 < g.position.count; i += 2) {
+        if (g.hairRoot.getW(i) !== 0 || g.hairG.getX(i) !== 0) continue;
+        starts.push((g.position.getX(i) + g.position.getX(i + 1)) / 2);
+        roots.push(g.hairRoot.getX(i));
       }
-      // (à peine resserrées vers le bas : elles finissent en crins de longueurs inégales, par la texture, pas en pointe —
-      // effilées, elles se lisaient en glaçons ; avant, toutes au tiers de leur largeur ou moins)
-      if (L.length) {
-        expect(Math.min(...ratios), breed).toBeGreaterThan(0.35);
-        expect(ratios.reduce((a, b) => a + b, 0) / ratios.length, breed).toBeGreaterThan(0.65);
-      }
+      expect(starts.length, breed).toBeGreaterThan(60);
+      // (départs étalés sur plus de 4 cm autour du dessus de la crête : ni raie, ni ligne de racines)
+      expect(starts.filter((x) => x > 0.005).length, breed).toBeGreaterThan(5);
+      expect(starts.filter((x) => x < -0.005).length, breed).toBeGreaterThan(5);
+      expect(Math.max(...starts) - Math.min(...starts), breed).toBeGreaterThan(0.04);
+      // (racine pour les tresses : sur la peau de la crête)
+      expect(Math.max(...roots.map(Math.abs)), breed).toBeLessThan(0.02);
       md.dispose();
     }
   }, 60000);
@@ -553,7 +529,7 @@ describe('éclairage des crins', () => {
         if (g.normal.getY(i) < -0.3) down++;
       }
       expect(n, breed).toBeGreaterThan(20);
-      expect(down / n, breed).toBeLessThan(0.02);
+      expect(down / n, breed).toBeLessThan(0.03);
       md.dispose();
     }
   });

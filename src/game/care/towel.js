@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 import { drawOver } from './drawOver.js';
+import { keepFacing } from './facing.js';
 import { fabricTexture } from './petTextures.js';
 
 const SHAPE = { wide: 0.6, deep: 0.5, cols: 16, rows: 12 };
@@ -11,6 +12,7 @@ const SHAPE = { wide: 0.6, deep: 0.5, cols: 16, rows: 12 };
 const DRAPE = { along: 0.3, across: 0.9 };
 const OFF = 0.02; // (posée juste au-dessus du poil, part de sa taille)
 const LAG = 9;
+const FACING = 0.6; // (toujours un peu tournée vers nous : sur un flanc de profil, on ne la voyait que par la tranche)
 /**
  * Ce qu'elle couvre : points relevés au plus, jusqu'où elle se soulève (une tête dressée la dépasse, elle passe derrière),
  * l'épaisseur du poil (parts de sa taille) ; combien elle s'arrondit.
@@ -22,6 +24,7 @@ const OVER = { towel: 0.07, hand: 0.16 };
 
 const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
+const _n = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -63,7 +66,7 @@ export class Towel {
     this.hand = hand;
     hand.over.value = this.mesh.visible ? this.over.hand : 0;
     if (!this.mesh.visible) return;
-    const n = hand.normal;
+    const n = keepFacing(_n.copy(hand.normal), _p.copy(this.stage.camera.position).sub(hand.pos).normalize(), { min: FACING });
     _x.setFromMatrixColumn(this.stage.camera.matrixWorld, 0);
     _x.addScaledVector(n, -_x.dot(n)).normalize();
     _y.crossVectors(n, _x);

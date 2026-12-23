@@ -2,6 +2,7 @@
 // ciel, la lumière et la neige de la ferme (road/roadSky.js), à l'heure du voyage. Le véhicule (avec les animaux dedans)
 // roule sur cette route ; on regarde depuis le siège du conducteur (on peut tourner la tête), de dehors, ou dans le van.
 // Aux pauses, le véhicule s'arrête sur une aire de repos (ou devant le relais le soir : road/restArea.js).
+// En avion ou en bateau, la traversée entre les deux routes : road/crossing.js.
 // Une petite scène à part : le sol ne bouge pas (sa matière glisse), les tronçons de paysage reviennent devant.
 
 import * as THREE from 'three';
@@ -9,9 +10,10 @@ import { L } from '../i18n.js';
 import { mulberry32 } from '../sim/rng.js';
 import { PLACES } from '../sim/places.js';
 import { hourOf } from '../sim/time.js';
-import { currentStop, progress } from '../sim/trip.js';
+import { currentStop, phaseAt, progress } from '../sim/trip.js';
 import { gfx, isHigh } from './gfx.js';
 import { mountainRing } from './models/farHills.js';
+import { Crossing } from './road/crossing.js';
 import { restArea } from './road/restArea.js';
 import { disposeDecor, Roadside } from './road/roadside.js';
 import { roadGround } from './road/roadGround.js';
@@ -31,6 +33,7 @@ const FAR = 2600;
 const TREES = { countryside: 1, beach: 0.7, mountain: 1.2, tundra: 0.3, prairie: 0.4, garden: 1.1, mediterranean: 0.65, outback: 0.35 };
 // La halte se montre avant qu'on y arrive (m) ; elle demande cette place (m, devant et derrière elle).
 const HALT = { seen: 280, clear: 42, brake: 1.2 };
+const BEAM = 5; // (force des phares sur la route, la nuit)
 const FALLEN = { autumn: 0.5 };
 const FLOWERS = { spring: 0.6, summer: 0.45 };
 const PATH = { outback: 0x8f5230, mountain: 0x6f6050, tundra: 0x6f6050 };
@@ -149,7 +152,10 @@ export class RoadView {
     this.time += dt;
     const { trip } = this;
     const stop = currentStop(trip);
-    const isHalted = !!stop && stop.kind !== 'landing' && stop.kind !== 'boarding';
+    const isHalted = !!stop;
+    const isAway = !stop && trip.status === 'moving' && phaseAt(trip).kind === 'hold';
+    if (isAway !== !!this.crossing) this.cross(isAway);
+    if (this.crossing) return this.updateCrossing(dt, ctrl, progress(trip));
     const want = this.wantedSpeed(speedMul);
     this.speed += (want - this.speed) * Math.min(1, dt * (want > this.speed ? this.accel ?? 0.6 : this.brake ?? HALT.brake));
     if (this.speed < 0.05 && want === 0) this.speed = 0;
@@ -161,8 +167,55 @@ export class RoadView {
     this.roadside.move(step, at === undefined ? null : [at - HALT.clear, at + HALT.clear]);
     this.updateCarrier(dt, step, ctrl, flow);
     this.updateCamera(dt, ctrl);
-    const hour = hourOf(this.game.profile.clock + trip.elapsed * 60);
-    this.sky.update(dt, { hour, focus: this.focus, white: this.white, camera: this.camera });
+    this.light(dt);
+    return undefined;
+  }
+
+  /** Le ciel et la lumière à l'heure du trajet ; la nuit, les phares et les feux s'allument. */
+  light(dt) {
+    const hour = hourOf(this.game.profile.clock + this.trip.elapsed * 60);
+    const day = this.sky.update(dt, { hour, focus: this.focus, white: this.white, camera: this.camera });
+    if (!this.vehicle || this.crossing) return;
+    const night = Math.max(0, 1 - day * 1.4);
+    this.ground.beam.value.set(LANE_X, 2.3, night * BEAM);
+    for (const part of [this.vehicle.main, this.vehicle.trailer]) {
+      if (!part?.P) continue;
+      part.P.lamp.emissiveIntensity = 0.35 + night * 2.6;
+      part.P.tail.emissiveIntensity = 0.5 + night * 3;
+    }
+  }
+
+  /** Embarqué (ou débarqué) : la route fait place à la mer de nuages ou à la mer, et inversement. */
+  cross(isAway) {
+    if (isAway) {
+      this.leaveHalt();
+      this.crossing = new Crossing(this.trip.mode, this.game.world.sky);
+      this.scene.add(this.crossing.group);
+    } else {
+      this.crossing.group.removeFromParent();
+      disposeDecor(this.crossing.group);
+      this.crossing = null;
+    }
+    for (const o of [this.ground.group, this.hills, this.vehicle.root]) o.visible = !isAway;
+    this.roadside.show(!isAway);
+    this.resetLook();
+  }
+
+  updateCrossing(dt, ctrl, f) {
+    const cam = this.camera;
+    this.crossCountry(f, dt);
+    this.hills.visible = false;
+    this.crossing.update(dt, matchMedia('(prefers-reduced-motion: reduce)').matches);
+    cam.aspect = window.innerWidth / window.innerHeight;
+    const dx = ctrl?.look?.dx ?? 0;
+    this.orbit += dt * 0.05 - dx * 0.006;
+    this.yaw = THREE.MathUtils.clamp(this.yaw - dx * 0.006, -1.2, 1.2);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - (ctrl?.look?.dy ?? 0) * 0.004, -0.5, 0.45);
+    cam.near = 0.5;
+    this.focus.set(0, 0, 0);
+    cam.fov = this.crossing.frameView({ view: this.cameraMode, orbit: this.orbit, yaw: this.yaw, pitch: this.pitch, isTall: cam.aspect < 1, pos: cam.position, look: this.lookAt });
+    this.finishCamera(dt);
+    this.light(dt);
   }
 
   /**
@@ -172,8 +225,7 @@ export class RoadView {
   updateHalt(step, isHalted, stop, rate) {
     if (!this.halt) {
       const next = stop ?? this.trip.stops?.[this.trip.stopIndex];
-      const isRoadStop = !!next && next.kind !== 'landing' && next.kind !== 'boarding';
-      const seconds = rate > 0 && isRoadStop ? (next.at - this.trip.elapsed) / rate : Infinity;
+      const seconds = rate > 0 && next && phaseAt(this.trip).kind !== 'hold' ? (next.at - this.trip.elapsed) / rate : Infinity;
       const braking = this.speed / HALT.brake;
       const ahead = isHalted ? braking : this.reachIn(seconds) + this.wantedSpeed(1) / HALT.brake;
       if (ahead > HALT.seen) return;
@@ -316,6 +368,7 @@ export class RoadView {
   dispose() {
     this.detachCarrier();
     this.leaveHalt();
+    if (this.crossing) disposeDecor(this.crossing.group);
     this.roadside.dispose();
     disposeDecor(this.ground.group);
     disposeDecor(this.hills);

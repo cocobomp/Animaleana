@@ -98,8 +98,31 @@ function groundGeometry(isTrail) {
   return geo;
 }
 
-/** Fait glisser la place lue par la matière du sol (shift : { value: mètres parcourus }). */
-function slide(mat, shift) {
+/**
+ * La nuit, les phares du véhicule éclairent le sol devant lui : deux faisceaux qui s'ouvrent (beam : { value: Vector3 :
+ * x du véhicule, z de ses phares, force }). Calculés dans la matière du sol : aucune lumière de plus dans la scène.
+ */
+function lightAhead(sh, beam) {
+  sh.uniforms.uBeam = beam;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vHere;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHere = position.xz;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 uBeam;\nvarying vec2 vHere;')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uBeam.z > 0.01) {
+  float d = vHere.y - uBeam.y;
+  float open = 0.45 + max(d, 0.0) * 0.2;
+  float left = (vHere.x - uBeam.x - 0.65) / open;
+  float right = (vHere.x - uBeam.x + 0.65) / open;
+  float cone = exp(-left * left) + exp(-right * right);
+  float reach = smoothstep(0.3, 5.0, d) * exp(-max(d, 0.0) / 24.0);
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.92, 0.76) * cone * reach * uBeam.z;
+}`);
+}
+
+/** Fait glisser la place lue par la matière du sol (shift : { value: mètres parcourus }) ; wander : le chemin serpente un peu. */
+function slide(mat, { shift, beam, wander }) {
   const before = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey;
   mat.onBeforeCompile = (sh, renderer) => {
@@ -108,8 +131,13 @@ function slide(mat, shift) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uShift;')
       .replace('vTUv = position.xz;', 'vTUv = position.xz + vec2(0.0, uShift);');
+    if (wander) {
+      sh.fragmentShader = sh.fragmentShader.replace('vec2 mUv = (vTUv - maskRect.xy)', `float bend = (dC.r - 0.5) * 1.1 + (dB.g - 0.5) * 0.9;
+vec2 mUv = (vTUv * vec2(1.0 + (dB.b - 0.5) * 0.7, 1.0) + vec2(bend, 0.0) - maskRect.xy)`);
+    }
+    lightAhead(sh, beam);
   };
-  mat.customProgramCacheKey = () => `${key.call(mat)}-slide`;
+  mat.customProgramCacheKey = () => `${key.call(mat)}-slide-${wander}`;
 }
 
 const ROAD_HEAD = `#include <common>
@@ -192,7 +220,7 @@ const ROAD_COLOR = `#include <color_fragment>
 }`;
 
 /** L'enrobé ; marks : la route (marquage, traces de roues, bords rongés), sinon un parking uni. */
-export function tarMaterial({ shift = { value: 0 }, marks = true } = {}) {
+export function tarMaterial({ shift = { value: 0 }, beam = { value: new THREE.Vector3() }, marks = true } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (!marks) m.defines = { ...m.defines, PLAIN_TAR: '' };
   const stone = sharedTexture(GROUND_TEX.gravel.file);
@@ -208,18 +236,20 @@ export function tarMaterial({ shift = { value: 0 }, marks = true } = {}) {
       .replace('#include <color_fragment>', ROAD_COLOR)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(mix(0.92, 0.34, rWet), 0.75, rSnow);`);
+    lightAhead(sh, beam);
   };
   m.customProgramCacheKey = () => `trip-road-${marks}`;
   return m;
 }
 
-/** Le sol : { group, shift (mètres parcourus, à écrire), tint(couleur du pré) }. look : { dirt, leaves, flowers }. */
+/** Le sol : { group, shift (mètres parcourus, à écrire), beam (phares), tint(couleur du pré) }. look : { dirt, leaves, flowers }. */
 export function roadGround({ isTrail, high, look }) {
   const group = new THREE.Group();
   const shift = { value: 0 };
+  const beam = { value: new THREE.Vector3() };
   const mask = edgeMask(isTrail);
   const material = terrainMaterial({ high, dirt: new THREE.Color(look.dirt), look: { mask, leaves: look.leaves, flowers: look.flowers, snow: 0 } });
-  slide(material, shift);
+  slide(material, { shift, beam, wander: isTrail });
   const ground = new THREE.Mesh(groundGeometry(isTrail), material);
   ground.receiveShadow = true;
   ground.frustumCulled = false;
@@ -227,9 +257,9 @@ export function roadGround({ isTrail, high, look }) {
   group.add(ground);
   if (!isTrail) {
     const length = REACH.back + REACH.ahead;
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, length, 1, 12).rotateX(-Math.PI / 2).translate(0, 0, length / 2 - REACH.back), tarMaterial({ shift }));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, length, 1, 12).rotateX(-Math.PI / 2).translate(0, 0, length / 2 - REACH.back), tarMaterial({ shift, beam }));
     road.receiveShadow = true;
     group.add(road);
   }
-  return { group, shift, tint: (c) => material.color.copy(c) };
+  return { group, shift, beam, tint: (c) => material.color.copy(c) };
 }

@@ -183,6 +183,10 @@ export class Roadside {
     }
   }
 
+  show(on) {
+    for (const c of this.chunks) c.root.visible = on;
+  }
+
   remove(c) {
     c.root.removeFromParent();
     disposeDecor(c.root);

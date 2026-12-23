@@ -30,7 +30,7 @@
   animation: bb-call-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
 #babies-pill[hidden] { display: none; }
-@media (max-width: 560px) { #babies-pill { top: calc(186px + var(--safe-t)); } } /* (sous les lignes du haut, larges sur un téléphone debout) */
+@media (max-width: 560px) { #babies-pill { top: calc(228px + var(--safe-t)); } } /* (sous les lignes du haut, larges sur un téléphone debout) */
 #babies-pill .bb-pill-icon { font-size: 1.6rem; animation: bb-breathe 1.8s ease-in-out infinite; }
 #babies-pill .bb-pill-text { display: grid; line-height: 1.15; }
 #babies-pill small { color: #8a4f1d; font-weight: 700; }

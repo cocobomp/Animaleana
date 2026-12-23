@@ -24,8 +24,8 @@ const LID = { cow: 0.0415, bull: 0.047, lash: 0.006 };
 /** Mèches du flanc tourné vers la joueuse (x < 0 : la caméra des soins est toujours de ce côté) et de l'autre. */
 const NEAR = 1.55;
 const FAR = 0.45;
-/** Autour des trayons (m) : poil court (len) et serré (dense, ×) jusqu'à near, entier à partir de far. */
-const UDDER = { len: 0.03, near: 0.28, far: 0.54, dense: 1.6 };
+/** Autour des trayons (m) : poil court (len) jusqu'à near, de plus en plus long, entier à partir de far. */
+const UDDER = { len: 0.02, near: 0.1, far: 0.58 };
 /** Épi du front : au-dessus et en avant du centre des yeux (m). */
 const WHORL = { up: 0.03, front: 0.05 };
 
@@ -146,19 +146,18 @@ function legHair(hair, plan, land, { y, nz }) {
   if (!plan.isShaggy && limb > 0.6) hair.cells = SHORT.legCells;
 }
 
-/** Poil long tenu court autour de la mamelle : les trayons et les mains de la traite restent visibles. */
+/** Poil long, plus court autour de la mamelle : les trayons et les mains de la traite restent visibles. */
 function clearUdder(hair, plan, { teat }, { y, z }) {
   if (!plan.isShaggy || !teat) return;
-  const k = smooth(Math.hypot(z - teat.z, y - teat.y), UDDER.near, UDDER.far);
-  hair.len = mix(Math.min(hair.len, UDDER.len), hair.len, k);
-  hair.dense *= mix(UDDER.dense, 1, k);
+  hair.len = mix(Math.min(hair.len, UDDER.len), hair.len, smooth(Math.hypot(z - teat.z, y - teat.y), UDDER.near, UDDER.far));
 }
 
 /** Largeur de la mèche : une ou plusieurs touffes de l'atlas côte à côte. */
 function widen(hair, plan) {
-  if (plan.isShaggy || hair.kind !== CARD_KIND.short) hair.cells = 1;
-  const tuft = plan.isShaggy ? LONG_TUFT : TUFT[hair.kind];
-  hair.width = Math.min(WIDTH.max, Math.max(WIDTH.min, hair.len * tuft * hair.cells * (hair.cells === 1 && hair.kind === CARD_KIND.short ? 1.5 : 1)));
+  const isShort = hair.kind === CARD_KIND.short;
+  if (!isShort) hair.cells = 1;
+  const tuft = plan.isShaggy && !isShort ? LONG_TUFT : TUFT[hair.kind];
+  hair.width = Math.min(WIDTH.max, Math.max(WIDTH.min, hair.len * tuft * hair.cells * (hair.cells === 1 && isShort ? 1.5 : 1)));
 }
 
 /** Le poil en un point de la peau (furSow.js sowCards), ou null. land : repères du gabarit (cowLand). */
@@ -166,7 +165,7 @@ export function cowHairAt(plan, land) {
   const hair = { dir: new THREE.Vector3() };
   const { deep, tone, bulge } = SHORT;
   // (robe pie : des mèches plus étroites, chacune n'a qu'une couleur, le bord des taches reste fin)
-  const base = plan.isShaggy ? { kind: CARD_KIND.long, cells: 1 } : { kind: CARD_KIND.short, deep, tone, bulge, cells: plan.isPied ? SHORT.piedCells : SHORT.cells };
+  const base = plan.isShaggy ? { kind: CARD_KIND.long, cells: 1, deep: undefined, tone: undefined, bulge: undefined } : { kind: CARD_KIND.short, deep, tone, bulge, cells: plan.isPied ? SHORT.piedCells : SHORT.cells };
   return ({ position: [x, y, z], normal: [nx, ny, nz], cowMask: [, head, , hoof], cowPart: [horn, udder, tail], cowAux: [ear, , , along] }) => {
     if (horn > 0.2 || udder > 0.3 || hoof > 0.25) return null;
     const p = { x, y, z, nx, ny, nz, out: x < 0 ? -1 : 1 };

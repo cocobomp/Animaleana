@@ -40,13 +40,27 @@ export const TONE_EXPOSURE = 1.25;
 // un peu de contraste, des ombres à peine froides et des lumières chaudes ; les couleurs déjà très vives sont retenues
 // (les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les scènes de soin, les
 // vignettes et l'aperçu de l'avatar gardent la courbe neutre.
-const GRADE = { contrast: 0.14, saturation: 1.12, tame: 0.3, blue: 0.2, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
-const FARM_EXPOSURE = 1.1;
+const GRADE = { contrast: 0.18, saturation: 1.12, tame: 0.3, blue: 0.2, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
+const FARM_EXPOSURE = 1.06;
+// La courbe de Neutral, qui commence bien plus tôt à retenir les clairs (elle : 0,76). En plein soleil, un cheval blanc,
+// un mur ou le sable reçoivent plus de deux fois ce que l'écran peut montrer : ils finissaient en aplats blancs.
+const FARM_SHOULDER = 0.45;
+const DESATURATE = 0.15; // (celle de Neutral : ce qui éblouit pâlit)
 const glsl3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(', ')})`;
+const glsl = (v) => v.toFixed(3);
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
   'vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) {
-  color = NeutralToneMapping( color );
+  color *= toneMappingExposure;
+  float gLow = min( color.r, min( color.g, color.b ) );
+  color -= gLow < 0.08 ? gLow - 6.25 * gLow * gLow : 0.04;
+  float gPeak = max( color.r, max( color.g, color.b ) );
+  if ( gPeak > ${glsl(FARM_SHOULDER)} ) {
+    float gOver = gPeak - ${glsl(FARM_SHOULDER)};
+    float gKept = ${glsl(FARM_SHOULDER)} + ${glsl(1 - FARM_SHOULDER)} * gOver / ( gOver + ${glsl(1 - FARM_SHOULDER)} );
+    color *= gKept / gPeak;
+    color = mix( color, vec3( gKept ), 1.0 - 1.0 / ( ${glsl(DESATURATE)} * ( gPeak - gKept ) + 1.0 ) );
+  }
   float gL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
   float gMax = max( color.r, max( color.g, color.b ) );
   float gSat = ( gMax - min( color.r, min( color.g, color.b ) ) ) / max( gMax, 1e-4 );
@@ -60,7 +74,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 }`,
 );
 
-/** Les tons de la ferme : la courbe neutre étalonnée. */
+/** Les tons de la ferme : la courbe neutre, qui retient mieux les clairs, étalonnée. */
 export function applyFarmTones(renderer) {
   applyToneMapping(renderer, FARM_EXPOSURE);
   renderer.toneMapping = THREE.CustomToneMapping;

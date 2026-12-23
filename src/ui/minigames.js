@@ -505,6 +505,10 @@ function openMinigame(ui, o) {
         controls.append(b);
         return b;
       },
+      /** Un morceau d'écran sous le jeu, à la place des boutons (le prénom d'un nouveau-né : babiesName.js). */
+      panel(el) {
+        controls.replaceChildren(el);
+      },
       clearButtons() {
         controls.replaceChildren();
         stopBtns.length = 0;
@@ -800,6 +804,7 @@ function openMinigame(ui, o) {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.code)) return;
       e.stopPropagation();
+      if (e.target?.matches?.('.mg-overlay input')) return; // (on écrit un prénom : les touches sont à lui)
       const down = e.type === 'keydown';
       // Un bouton du cadre choisi avec Tab : Entrée / Espace l'active, au lieu d'aller au jeu (au
       // ferrage, Entrée tapait au marteau et « ✅ C'est bon ! » restait inatteignable au clavier).

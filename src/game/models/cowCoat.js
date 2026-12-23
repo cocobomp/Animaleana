@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { eyeShineF } from './eyeShine.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
+import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -39,6 +40,7 @@ export const COW_GRAIN = { cow: [1, 1], bull: [1, 1] };
 export function makeCowUniforms() {
   return {
     ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
+    ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     cBase: { value: new THREE.Color(0x6b3f25) },
     cWhite: { value: new THREE.Color(0xf2eee6) },
     cTan: { value: new THREE.Color(0x3b2316) },
@@ -405,6 +407,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEGIN_V}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\n${LONG_V}`);
     addBelly(sh);
+    addWet(sh);
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);

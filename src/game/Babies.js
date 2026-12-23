@@ -118,7 +118,8 @@ export class Babies {
     drawLitter(g.profile, mother, { day: g.day });
     g.save();
     const done = await runBirth(g.ui, mother, { onBaby: () => g.save() });
-    if (!done) {
+    // (fermée une fois le dernier petit né : ils sont tous là)
+    if (!done && mother.pregnant.born < mother.pregnant.litter.length) {
       g.save();
       return null;
     }

@@ -64,6 +64,10 @@ export function addActor(stage, a, { entity = null, fine = true, model = null } 
     actor.mood.pose(dt);
   };
   stage.afterLife = [...(stage.afterLife ?? []), tick];
+  stage.actors = [...(stage.actors ?? []), actor];
+  // (arrivé en cours de scène : ses mèches sont peintes tout de suite)
+  if (stage.ready) double.model.cards?.warm(stage.renderer);
+  actor.proxy = proxy;
   actor.pick = (x, y) => {
     const h = proxy.hit(stage.rayAt(x, y), stage.time);
     if (h) h.region = fit?.region ? fit.region(h.boneName) : actor.boneRegion(h.boneName);
@@ -74,6 +78,7 @@ export function addActor(stage, a, { entity = null, fine = true, model = null } 
     if (isOff) return;
     isOff = true;
     stage.afterLife = stage.afterLife.filter((f) => f !== tick);
+    stage.actors = stage.actors.filter((x) => x !== actor);
     stage.scene.remove(actor.holder);
     proxy.dispose();
     double.dispose();

@@ -56,3 +56,53 @@ export function flatMeetGame(ctx, { partner }) {
     destroy() {},
   };
 }
+
+const RUB = 0.0035; // (part séchée par unité de geste)
+
+/** On caresse la maman, puis chaque petit sort de sa couverture et sèche sous le doigt. */
+export function flatBirthGame(ctx, { mother, onBaby }) {
+  const { emoji: face } = SPECIES[mother.species];
+  const { litter } = mother.pregnant;
+  let born = Math.min(mother.pregnant.born ?? 0, litter.length);
+  let dry = 0;
+  let last = null;
+  const say = () => ctx.hint(t(born < litter.length ? 'bbb_dry' : 'bbb_welcome', { g: litter[born]?.sex, names: litter.map((b) => b.name).join(', ') }));
+  const next = () => {
+    dry = 0;
+    born += 1;
+    mother.pregnant.born = born;
+    onBaby();
+    ctx.fx.burst(200, 210, '💛', 7);
+    say();
+    if (born >= litter.length) ctx.finish(1, t('bbb_family', { n: litter.length }));
+  };
+  say();
+  if (born >= litter.length) ctx.finish(1, t('bbb_family', { n: litter.length }));
+  return {
+    down(p) { last = p; },
+    move(p, isDown) {
+      if (!isDown || !last || ctx.done) return;
+      dry = Math.min(1, dry + Math.hypot(p.x - last.x, p.y - last.y) * RUB);
+      last = p;
+      ctx.progress((born + dry) / litter.length);
+      if (dry >= 1) next();
+    },
+    up() { last = null; },
+    key(code, pressed) { if (pressed && !ctx.done) next(); },
+    update() {},
+    draw(g) {
+      const { x0, y0, w, h } = ctx.view;
+      g.fillStyle = '#f3dfb4';
+      g.fillRect(x0, y0, w, h);
+      g.fillStyle = '#e2b95a';
+      g.beginPath();
+      g.ellipse(200, 268, 160, 46, 0, 0, Math.PI * 2);
+      g.fill();
+      emoji(g, face, 200, 196, 110);
+      for (let i = 0; i < Math.min(litter.length, born + 1); i++) emoji(g, face, 110 + i * 46, 274, i < born ? 34 : 26 + 8 * dry);
+      if (born < litter.length) emoji(g, '💧', 110 + born * 46 + 16, 256, 20 * (1 - dry));
+    },
+    peek: () => ({ step: 'flat', born, wet: 1 - dry }),
+    destroy() {},
+  };
+}

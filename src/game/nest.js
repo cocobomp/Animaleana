@@ -9,6 +9,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Rayon du nid (part de la longueur de l'animal) et hauteur du bord. */
 const NEST = { room: 0.68, rim: 0.11, dip: 0.035, strands: 220 };
 const STRAW_COLORS = [0xe2b648, 0xd9a83c, 0xf0c95e, 0xc99634, 0xeccb6a];
+/** Le devant du panier, plus bas : elle y entre d'un pas, et on voit ses petits. (z, en rayons ; part enlevée) */
+const FRONT = { from: 0.62, to: 1.02, dip: 0.55 };
+/** Le coussin du panier, du milieu au bord (rayon, hauteur : parts du panier). */
+const CUSHION = [[0, 0.42], [0.3, 0.44], [0.62, 0.54], [0.84, 0.7], [0.94, 0.64], [0.96, 0.4]];
 const BASKET = { dog: { wicker: 0xa9753f, cushion: 0xe9dcc2 }, cat: { wicker: 0xb98a58, cushion: 0xe6c9c4 } };
 const ARRIVED = 0.45; // (m)
 const ASTRAY = 2.5; // (m : elle s'est éloignée du nid)
@@ -24,6 +28,9 @@ function rng(seed) {
   };
 }
 
+/** Où l'on en est du bord relevé (0 au creux, 1 tout au bout), à d rayons du milieu. */
+const edgeAt = (d) => Math.min(1, Math.max(0, (d - 0.42) / 0.58));
+
 /** Le creux du nid : un disque bombé au bord, bosselé, plus bas au milieu. */
 function bowlGeometry(r, rim, dip, seed) {
   const rings = new THREE.RingGeometry(0.001, 1, 40, 9);
@@ -36,7 +43,7 @@ function bowlGeometry(r, rim, dip, seed) {
     const d = Math.min(1, Math.hypot(x, y));
     const a = Math.atan2(y, x);
     const wave = bumps.reduce((s, [f, ph, k]) => s + Math.sin(a * f + ph) * k, 0) / 6;
-    const edge = Math.sin(Math.min(1, Math.max(0, (d - 0.42) / 0.58)) * Math.PI);
+    const edge = Math.sin(edgeAt(d) * Math.PI);
     const h = edge * rim * (1 + wave * 0.5) + (1 - d) * dip + (d < 0.98 ? 0.006 : -0.01);
     const out = 1 + wave * 0.06;
     p.setXYZ(i, x * r * out, h, y * r * out);
@@ -59,7 +66,7 @@ function strands(r, rim, count, seed, mat) {
   for (let i = 0; i < count; i++) {
     const a = n() * Math.PI * 2;
     const d = i % 4 === 0 ? Math.sqrt(n()) * 0.6 : 0.55 + n() * 0.5;
-    const edge = Math.sin(Math.min(1, Math.max(0, (d - 0.42) / 0.58)) * Math.PI);
+    const edge = Math.sin(edgeAt(d) * Math.PI);
     e.set((n() - 0.5) * 0.5, a + Math.PI / 2 + (n() - 0.5) * 1.6, (n() - 0.5) * 0.6);
     q.setFromEuler(e);
     const len = r * (0.16 + n() * 0.3);
@@ -100,6 +107,27 @@ function wickerTexture(color) {
   return tex;
 }
 
+const smooth = (k) => {
+  const x = Math.min(1, Math.max(0, k));
+  return x * x * (3 - 2 * x);
+};
+const frontDip = (z) => 1 - FRONT.dip * smooth((z - FRONT.from) / (FRONT.to - FRONT.from));
+
+/** Abaisse le devant d'une pièce du panier. */
+function lowerFront(geo, r) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * frontDip(p.getZ(i) / r));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** La hauteur du coussin à cette distance du milieu (d, en rayons). */
+function cushionAt(d) {
+  const i = Math.max(1, CUSHION.findIndex(([x]) => x >= d));
+  const [[x0, y0], [x1, y1]] = [CUSHION[i - 1], CUSHION[i]];
+  return y0 + (y1 - y0) * smooth((d - x0) / (x1 - x0));
+}
+
 /** Le panier (chien, chat) : une corbeille d'osier ovale, son bord roulé et son coussin creusé. */
 function basket(species, r, keep) {
   const look = BASKET[species];
@@ -107,19 +135,17 @@ function basket(species, r, keep) {
   const h = r * 0.3;
   const wicker = keep(new THREE.MeshStandardMaterial({ map: keep(wickerTexture(look.wicker)), roughness: 0.85, side: THREE.DoubleSide }));
   const wall = [[0.86, 0], [0.96, 0.25], [1.02, 0.62], [1.05, 1]].map(([x, y]) => new THREE.Vector2(x * r, y * h));
-  g.add(new THREE.Mesh(keep(new THREE.LatheGeometry(wall, 44)), wicker));
-  const rim = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 1.05, r * 0.045, 8, 44)), wicker);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = h;
-  g.add(rim);
-  const pad = [[0, 0.42], [0.3, 0.44], [0.62, 0.56], [0.84, 0.72], [0.94, 0.66], [0.96, 0.4]].map(([x, y]) => new THREE.Vector2(x * r, y * h));
-  g.add(new THREE.Mesh(keep(new THREE.LatheGeometry(pad, 44)), keep(new THREE.MeshStandardMaterial({ color: look.cushion, roughness: 1 }))));
+  g.add(new THREE.Mesh(keep(lowerFront(new THREE.LatheGeometry(wall, 44), r)), wicker));
+  const rim = new THREE.TorusGeometry(r * 1.05, r * 0.045, 8, 44).rotateX(Math.PI / 2).translate(0, h, 0);
+  g.add(new THREE.Mesh(keep(lowerFront(rim, r)), wicker));
+  const pad = CUSHION.map(([x, y]) => new THREE.Vector2(x * r, y * h));
+  g.add(new THREE.Mesh(keep(lowerFront(new THREE.LatheGeometry(pad, 44), r)), keep(new THREE.MeshStandardMaterial({ color: look.cushion, roughness: 1, side: THREE.DoubleSide }))));
   // (la hauteur où elle se couche : le milieu du coussin)
-  return { group: g, floor: h * 0.44 };
+  return { group: g, floor: h * 0.44, heightAt: (x, z) => h * cushionAt(Math.hypot(x, z) / r) * frontDip(z / r) };
 }
 
 /**
- * Le nid : { group, r, floor (la hauteur où l'animal se couche), dispose }. len : la longueur de l'animal ; straw : de la
+ * Le nid : { group, r, floor (la hauteur où l'animal se couche), heightAt(x, z) (celle de sa surface), dispose }. len : la longueur de l'animal ; straw : de la
  * paille même pour un chien ou un chat ; k : la densité des brins.
  */
 export function buildNest(species, len, { straw = false, seed = 3, k = 1 } = {}) {
@@ -131,10 +157,12 @@ export function buildNest(species, len, { straw = false, seed = 3, k = 1 } = {})
   const r = Math.max(0.16, len * NEST.room);
   const group = new THREE.Group();
   let floor = 0;
+  let heightAt;
   if (BASKET[species] && !straw) {
     const b = basket(species, r, keep);
     group.add(b.group);
     floor = b.floor;
+    heightAt = b.heightAt;
   } else {
     const rim = r * NEST.rim * 1.6;
     const tex = keep(strawFloorTexture());
@@ -144,13 +172,17 @@ export function buildNest(species, len, { straw = false, seed = 3, k = 1 } = {})
     keep({ dispose: () => inst.dispose() });
     group.add(bed, inst);
     floor = r * NEST.dip;
+    heightAt = (x, z) => {
+      const d = Math.min(1, Math.hypot(x, z) / r);
+      return Math.sin(edgeAt(d) * Math.PI) * rim + (1 - d) * floor;
+    };
   }
   group.traverse((m) => {
     if (!m.isMesh) return;
     m.receiveShadow = true;
     m.castShadow = true;
   });
-  return { group, r, floor, dispose: () => trash.forEach((x) => x.dispose?.()) };
+  return { group, r, floor, heightAt, dispose: () => trash.forEach((x) => x.dispose?.()) };
 }
 
 /** L'endroit du nid : son box, sinon un coin tranquille de chez elle, sinon là où elle est. */

@@ -18,11 +18,12 @@ const smooth = (k) => k * k * (3 - 2 * k);
 export class Stroke {
   /**
    * shape : ses mesures (castShape.js) ; ends : le geste, du garrot à la croupe (en longueurs, depuis le milieu) ;
-   * onStroke(part, p) : part de ce geste caressée d'un coup, et où.
+   * onStroke(part, p) : part de ce geste caressée d'un coup, et où ; unit : un autre animal de la scène (duo.js).
    */
-  constructor(ctx, { shape, ends = [0.14, -0.26], onStroke }) {
+  constructor(ctx, { shape, ends = [0.14, -0.26], onStroke, unit = null }) {
     Object.assign(this, { ctx, shape, ends, onStroke });
     this.sc = ctx.scene;
+    this.unit = unit ?? this.sc;
     this.hand = new StrokeHand(this.sc, shape.len);
     this.lineAt = -1;
     this.last = null;
@@ -41,20 +42,20 @@ export class Stroke {
 
   /** La ligne du dos dans l'image, quelle que soit sa pose : deux rayons tombés d'en haut, le garrot et la croupe. */
   line() {
-    const { sc, shape } = this;
+    const { sc, unit, shape } = this;
     if (this.lineAt >= 0 && sc.time - this.lineAt < LINE_EVERY) return this.lastLine;
     this.lineAt = sc.time;
-    sc.holder.updateMatrixWorld(true);
-    this.lastLine = this.ends.map((k) => this.backAt(k) ?? sc.holder.localToWorld(new Vector3()).setY(shape.h * 0.7));
+    unit.holder.updateMatrixWorld(true);
+    this.lastLine = this.ends.map((k) => this.backAt(k) ?? unit.holder.localToWorld(new Vector3()).setY(shape.h * 0.7));
     return this.lastLine;
   }
 
   /** Le dos à k longueurs du milieu ; assis ou en boule, il est plus court : on se rapproche jusqu'à le trouver. */
   backAt(k) {
-    const { sc, shape } = this;
+    const { sc, unit, shape } = this;
     for (const part of CLOSER) {
-      const from = sc.holder.localToWorld(new Vector3(0, 0, (k * part * shape.len) / sc.double.scale)).setY(shape.h * 2);
-      const hit = sc.proxy.hit(new Ray(from, DOWN), sc.time);
+      const from = unit.holder.localToWorld(new Vector3(0, 0, (k * part * shape.len) / unit.double.scale)).setY(shape.h * 2 + unit.holder.position.y);
+      const hit = unit.proxy.hit(new Ray(from, DOWN), sc.time);
       if (hit) return hit.point.clone();
     }
     return null;
@@ -71,8 +72,13 @@ export class Stroke {
     return Math.max(60, Math.hypot(a.x - b.x, a.y - b.y));
   }
 
+  /** Le doigt sur cet animal ? */
+  hit(p) {
+    return this.unit === this.sc ? this.sc.pickAnimal(p.x, p.y) : this.unit.pick(p.x, p.y);
+  }
+
   touch(p, dt, now = false) {
-    const hit = this.sc.pickAnimal(p.x, p.y);
+    const hit = this.hit(p);
     if (hit) this.hand.put(hit.point, hit.normal, dt, now);
     return hit;
   }
@@ -92,7 +98,7 @@ export class Stroke {
     if (d < STEP_MIN) return;
     this.last = p;
     this.idle = 0;
-    if (this.sc.pickAnimal(p.x, p.y)) this.onStroke(d / this.span(), p);
+    if (this.hit(p)) this.onStroke(d / this.span(), p);
   }
 
   up() {

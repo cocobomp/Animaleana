@@ -31,6 +31,7 @@ import { cowBuild, cowUdderFill, cowUdderScale, cowModelKind } from '../../sim/c
 import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
 import { giveBelly } from './roundBelly.js';
+import { giveWet } from './wetCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import {
   cleanClips, emptyBoneBoxes, growBoneBoxes, measureSheep, sheepJoints, contactShadow, SheepMesh, RealSheepAnim, lying, smoothNormals, nurseSideOf, lodScale,
@@ -1094,6 +1095,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   model.anim.applyFleece(1e9);
   model.anim.staticPose('stand');
   giveBelly(model, uniforms, 'cow');
+  giveWet(model, uniforms);
   return model;
 }
 

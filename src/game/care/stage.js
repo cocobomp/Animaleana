@@ -893,7 +893,8 @@ export class CareStage {
     // (Pas renderer.compileAsync : fermé pendant l'attente, sa boucle relisait les matières d'un rendu libéré —
     // TypeError dans un setTimeout.)
     this.track(() => this.renderer.compile(this.scene, this.camera));
-    this.track(() => this.model.cards?.warm(this.renderer)); // (la robe peinte sur ses mèches de poil)
+    // (la robe peinte sur ses mèches de poil ; et sur celles des autres animaux de la scène, duo.js)
+    for (const { model } of [this, ...(this.actors ?? [])]) this.track(() => model.cards?.warm(this.renderer));
     await new Promise((resolve) => {
       const t = performance.now();
       const check = () => {

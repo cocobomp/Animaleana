@@ -80,7 +80,10 @@ function entityOf(a, scene, { x, z }) {
   return e;
 }
 
-/** Une séance prête. at : où tu es ; tools : le matériel acheté. Renvoie aussi play(s, chaque image) et said (les messages). */
+/**
+ * Une séance prête. at : où tu es ; tools : le matériel acheté. Renvoie aussi play(s, chaque image), qui dit après combien de
+ * secondes la séance est finie, et said (les messages).
+ */
 export function stage({
   at = { x: 0, z: 0 }, breed = 'selle_francais', gear = { halter: { item: 'halter', color: 'red' } }, tools = [], colliders = FENCES,
 } = {}) {
@@ -111,7 +114,8 @@ export function stage({
       each?.(DT);
       const isWalking = player.speed > 0;
       root.rotation.y = player.heading;
-      S.step(DT, isWalking);
+      const { isOver } = S.step(DT, isWalking);
+      if (isOver) return t;
       e.root.rotation.y = e.heading;
       S.pose(DT);
       if (player.auto) { // (te remettre au milieu : d'un coup, ici)
@@ -119,6 +123,7 @@ export function stage({
         player.auto = null;
       }
     }
+    return null;
   };
   /** Tu marches droit devant toi à cette vitesse, sans traverser les barrières. */
   const walk = (speed) => (dt) => {

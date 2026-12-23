@@ -91,8 +91,9 @@
 .gw-btn.hot { animation: gw-hot 1.5s ease-in-out infinite; }
 @keyframes gw-hot { 50% { box-shadow: 0 0 0 7px rgba(255, 212, 92, .5); border-color: #ffd45c; } }
 
-/* Pendant le travail, l'écran est au cheval : ni quête, ni pastilles, ni boutons de vue. */
-body.gw-on :is(#quest-tracker, #status-bar, #touch-pad, #cam-btn, #action, .lead-btn) { display: none !important; }
+/* Pendant le travail, l'écran est au cheval : ni quête, ni pastilles, ni boutons de vue ; en haut, le menu suffit (comme
+   en selle). */
+body.gw-on :is(#quest-tracker, #status-bar, #touch-pad, #cam-btn, #action, .lead-btn, .hud-btn:not(.more)) { display: none !important; }
 body.gw-on .gw-start { display: none; }
 :is(body.modal-open, body.panel-open, body.mgmt, body.actv-running) :is(.gw, .gw-start) { display: none; }
 @media (max-width: 1000px) { .gw-top { top: calc(var(--hud-bottom, 150px) + 8px); } }
@@ -100,6 +101,7 @@ body.gw-on .gw-start { display: none; }
 body.gw-on #toasts { top: calc(var(--hud-bottom, 72px) + 72px) !important; }
 @media (pointer: coarse) {
   body.hand-right :is(.gw-pad, .gw-start) { right: auto; left: calc(14px + var(--safe-l)); }
+  body.hand-right .gw-start { bottom: calc(256px + var(--safe-b)); } /* (au-dessus du gros bouton vert) */
 }
 @media (max-width: 359px) { .gw-pad { grid-template-columns: repeat(2, 72px); } }
 /* Paysage au téléphone : une rangée, le milieu de l'écran reste au cheval. */
@@ -116,7 +118,8 @@ body.gw-on #toasts { top: calc(var(--hud-bottom, 72px) + 72px) !important; }
   .gw-come, .gw-join { grid-area: 1 / 4; }
   .gw-free { grid-area: 1 / 5; }
   .gw-btn { height: 64px; }
-  .gw-start { bottom: calc(150px + var(--safe-b)); }
+  .gw-start, body.hand-right .gw-start { bottom: calc(160px + var(--safe-b)); }
+  body.gw-list #joystick { opacity: 0; } /* (la grille des exercices passe devant) */
 }
 @media (prefers-reduced-motion: reduce) {
   .gw-start, .gw-btn, .gw-note, .gw-note .gw-stars i.on { animation: none; }

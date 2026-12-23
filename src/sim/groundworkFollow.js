@@ -10,7 +10,6 @@ export const FOLLOW = {
   berth: 1.15, // (part de la place qu'il te laisse) il passe un peu plus large
   croup: 0.8, // (m, taille 1) sa croupe, derrière son milieu
 };
-const SHOULDER = { side: 1, mounted: false, rank: 0 };
 
 /** Note où tu passes (trail : du plus ancien au plus récent). */
 export function leaveTrail(trail, at) {
@@ -28,7 +27,7 @@ function isOpenLine(a, b, free) {
   return true;
 }
 
-/** Un point de ton chemin, à far mètres derrière toi (le plus ancien s'il est plus court). */
+/** Un point de ton chemin, à far mètres derrière toi (le plus ancien s'il est plus court : isShort). */
 function onTrail(trail, leader, far) {
   let left = far;
   let from = leader;
@@ -39,20 +38,28 @@ function onTrail(trail, leader, far) {
     left -= d;
     from = to;
   }
-  return { x: from.x, z: from.z };
+  return { x: from.x, z: from.z, isShort: true };
 }
 
-/**
- * Sa place quand il te suit : à ton épaule ; une barrière de ce côté (ou un passage étroit) : dans tes pas. lag (m) : ce
- * qu'il lui faut pour s'arrêter ; il reste d'autant en arrière, et s'arrête à ta hauteur quand tu t'arrêtes.
- */
-export function followSpot(leader, trail, { size, free, lag = 0 }) {
-  const spot = slotPoint(leader, SHOULDER, size);
+/** À ton épaule de ce côté (1 : la droite), ou null s'il n'y tient pas. */
+function shoulder(leader, side, { size, free, lag }) {
+  const spot = slotPoint(leader, { side, mounted: false, rank: 0 }, size);
   spot.x -= Math.sin(leader.heading) * lag;
   spot.z -= Math.cos(leader.heading) * lag;
   const croup = { x: spot.x - Math.sin(leader.heading) * size.halfLength, z: spot.z - Math.cos(leader.heading) * size.halfLength };
-  if (isOpenLine(leader, spot, free) && isOpenLine(spot, croup, free)) return spot;
-  return onTrail(trail, leader, FOLLOW.behind + size.halfLength + lag);
+  return isOpenLine(leader, spot, free) && isOpenLine(spot, croup, free) ? spot : null;
+}
+
+/**
+ * Sa place quand il te suit : à ton épaule droite ; une barrière de ce côté (ou un passage étroit) : dans tes pas ; et si tu
+ * n'as pas encore marché, de l'autre côté, sinon là où il est (null). lag (m) : ce qu'il lui faut pour s'arrêter ; il reste
+ * d'autant en arrière, et s'arrête à ta hauteur quand tu t'arrêtes.
+ */
+export function followSpot(leader, trail, { size, free, lag = 0 }) {
+  const right = shoulder(leader, 1, { size, free, lag });
+  if (right) return right;
+  const steps = onTrail(trail, leader, FOLLOW.behind + size.halfLength + lag);
+  return steps.isShort && !lag ? shoulder(leader, -1, { size, free, lag }) : steps;
 }
 
 /** Tu es sur son chemin vers aim : il passe à côté de toi, pas à travers. room : la place à te laisser (m). */

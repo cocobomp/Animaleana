@@ -67,6 +67,25 @@ describe('près des barrières', () => {
     g.S.dispose();
   });
 
+  it('« finir » : il revient à côté de toi en quelques secondes, même avec une barrière à ta droite', () => {
+    for (const [x, heading] of [[0, 0], [-8.4, 0], [8.4, Math.PI], [8.4, 0]]) {
+      const g = stage();
+      g.play(0.2);
+      say(g, 'faster', 10);
+      say(g, 'come', 8);
+      // (tu vas contre la barrière, il est resté devant toi)
+      g.player.position.x = x;
+      Object.assign(g.S.move, { x: x - Math.sign(x) * 2.2, z: 0.5 });
+      g.player.heading = heading;
+      g.S.leave();
+      const t = g.play(12);
+      expect(t, `x ${x}, cap ${heading}`).not.toBeNull();
+      expect(t, `x ${x}, cap ${heading}`).toBeLessThan(6);
+      expect(g.e.position.distanceTo(g.player.position)).toBeLessThan(2.2);
+      g.S.dispose();
+    }
+  });
+
   it('au join-up, tu longes la barrière et tu tournes dans le coin : il te suit du bon côté', () => {
     const g = stage({ at: { x: 0, z: 0 } });
     Object.assign(g.S, { isFree: true, hasTurned: true });

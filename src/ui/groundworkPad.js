@@ -55,6 +55,7 @@ export class GroundworkPad {
     this.startBtn = null;
     this.root = null;
     this.key = '';
+    this.onAway = (e) => { if (!e.target.closest?.('.gw-top')) this.toggleList(false); };
   }
 
   // ---------------------------------------------------------------- « Travail à pied »
@@ -93,16 +94,19 @@ export class GroundworkPad {
 
   close() {
     clearTimeout(this.timer);
+    if (this.list) this.toggleList(false);
     this.root?.remove();
     this.root = null;
     if (typeof document !== 'undefined') document.body.classList.remove('gw-on');
   }
 
-  /** Tous ses exercices, sous le but : on en choisit un, ou on referme. */
+  /** Tous ses exercices, sous le but : on en choisit un, ou on touche ailleurs et ça se referme. */
   toggleList(isOpened = !this.list) {
     this.list?.remove();
     this.list = null;
     this.goalBtn.setAttribute('aria-expanded', String(isOpened));
+    document.body.classList.toggle('gw-list', isOpened);
+    document.removeEventListener('pointerdown', this.onAway, true);
     if (!isOpened) return;
     this.note.hidden = true;
     const pick = (id) => {
@@ -111,6 +115,7 @@ export class GroundworkPad {
     };
     this.list = h('div', { class: 'gw-pick' }, exerciseGrid(this.state.a, { current: this.goalId, onPick: pick }));
     this.goal.after(this.list);
+    document.addEventListener('pointerdown', this.onAway, true);
   }
 
   /** state : { a, mode, gait (l'allure demandée), isFree, hasRope, goal (l'exercice), value }. */

@@ -7,7 +7,7 @@ import { followSpot, leaveTrail, roomBehind } from '../../sim/groundworkFollow.j
 import { gaitOf, stopLength } from '../../sim/groundworkGait.js';
 import { JOIN } from '../../sim/groundworkJoin.js';
 import { newMove, sendBeside, stepMove } from '../../sim/groundworkMove.js';
-import { LEAD, leadHold, slotPoint } from '../../sim/leading.js';
+import { LEAD, leadHold } from '../../sim/leading.js';
 import { horseSize } from '../leadStep.js';
 import { GroundworkCamera } from './camera.js';
 import { Footwork } from './footwork.js';
@@ -26,7 +26,7 @@ import { say } from './voice.js';
 
 const WALK_CAP = 0.78; // (part du pas d'un cheval mené) tu marches doucement : le cercle te suit
 const BESIDE = 0.65; // (m) revenu à ton épaule
-const LEAVE_MAX = 9; // (s)
+const LEAVE_MAX = 7; // (s)
 const AROUND = 6; // (m) les barrières qui comptent quand il te suit ou qu'il recule
 const STUCK = 0.6; // (part de son pas) repoussé plus que ça : il est contre une barrière
 const STUCK_EASE = 9;
@@ -55,6 +55,7 @@ export class Session {
     this.stick = this.has('workStick') ? new StickInHand(game.scene, this.colourOf('workStick')) : null;
     this.hasTurned = false;
     this.trail = []; // (tes pas, quand il te suit : src/sim/groundworkFollow.js)
+    this.spot = null; // (sa place, quand il te suit)
     this.leaveT = null; // (s) depuis « finir » : il revient à ton épaule
     e.scripted = true;
     e.state = 'idle';
@@ -139,7 +140,8 @@ export class Session {
     if (move.mode === 'join') {
       leaveTrail(this.trail, leader);
       const lag = leader.speed < JOIN.stop ? 0 : stopLength(move.speed, this.body.stride);
-      return { spot: followSpot(leader, this.trail, { size: horseSize(this.e), free: freeAround(world, leader, AROUND, 0), lag }) };
+      this.spot = followSpot(leader, this.trail, { size: horseSize(this.e), free: freeAround(world, leader, AROUND, 0), lag }) ?? { x: move.x, z: move.z };
+      return { spot: this.spot };
     }
     this.trail.length = 0;
     return move.mode === 'back' ? { behind: roomBehind(move, scale, { free: freeAround(world, move, AROUND, 0), far: AROUND }) } : null;
@@ -170,9 +172,7 @@ export class Session {
 
   isBeside(dt) {
     this.leaveT += dt;
-    const pl = this.game.player;
-    const spot = slotPoint({ x: pl.position.x, z: pl.position.z, heading: pl.heading }, { side: 1, mounted: false, rank: 0 }, horseSize(this.e));
-    const gap = Math.hypot(this.move.x - spot.x, this.move.z - spot.z);
+    const gap = Math.hypot(this.move.x - this.spot.x, this.move.z - this.spot.z);
     return gap < BESIDE || (this.leaveT > LEAVE_MAX && gap < LEAD.maxGap);
   }
 

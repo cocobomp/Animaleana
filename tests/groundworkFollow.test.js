@@ -25,9 +25,11 @@ describe('sa place quand il te suit', () => {
     expect(p.z).toBeCloseTo(-(FOLLOW.behind + SIZE.halfLength), 5);
   });
 
-  it('un chemin tout court : le plus loin que tu aies marché', () => {
-    expect(followSpot(you, [{ x: 0, z: -0.5 }], { size: SIZE, free: fenceAt(-0.6) })).toEqual({ x: 0, z: -0.5 });
-    expect(followSpot(you, [], { size: SIZE, free: fenceAt(-0.6) })).toEqual({ x: 0, z: 0 });
+  it('un chemin tout court : le plus loin que tu aies marché ; arrêtée, il va de l\'autre côté', () => {
+    const short = [{ x: 0, z: -0.5 }];
+    expect(followSpot(you, short, { size: SIZE, free: fenceAt(-0.6), lag: 0.3 })).toMatchObject({ x: 0, z: -0.5 });
+    expect(followSpot(you, short, { size: SIZE, free: fenceAt(-0.6) }).x).toBeGreaterThan(0.7);
+    expect(followSpot(you, [], { size: SIZE, free: (x) => Math.abs(x) < 0.6 })).toBeNull(); // (un couloir : il ne bouge pas)
   });
 
   it('tes pas : un repère tous les 35 cm, pas plus de deux douzaines', () => {

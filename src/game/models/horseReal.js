@@ -22,6 +22,7 @@ import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
+import { HorseIdle } from './horseIdle.js'; // il te regarde, s'ébroue, se gratte
 import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol dans les virages
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
@@ -6155,6 +6156,10 @@ export function animateRealHorse(e, dt, sad) {
   e.phase = o.phase;
   e.headDown = Math.max(e.grazeAmt, e.feedAmt);
   groundTilt(e, dt, moving ? leanInTurn(e.speed, turn) : 0);
+  const free = !moving && !e.ridden && !e.scripted && !e.sleeping && !e.posing && !e.herdCtrl && e.state !== 'eat' && e.state !== 'roll' && !(e.lieK > 0);
+  const pl = e.playerAt;
+  const toPlayer = pl ? Math.atan2(pl.x - e.root.position.x, pl.z - e.root.position.z) - heading : null;
+  (md.idleLife ??= new HorseIdle(md)).update(dt, { free, graze: e.grazeAmt, to: toPlayer === null ? null : Math.atan2(Math.sin(toPlayer), Math.cos(toPlayer)), dist: e.distPlayer });
   // Sabots tenus à leur place au sol (virage, départ, arrêt, demi-tour) ; pas couché, ni quand une activité pose ses membres.
   const steps = (md.steps ??= new HorseSteps(md));
   if (e.lieK > 0 || e.liePosed || e.state === 'roll' || e.posing) steps.release();

@@ -47,11 +47,11 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const last = ['neckRope', 'dogFur'];
-    const before = ['newLook'];
-    expect(news.NEWS_ID).toBe('cheval19');
-    expect(keys('cheval18')).toEqual(last);
-    expect(keys('cheval17')).toEqual([...last, ...before]);
+    const last = ['allFur'];
+    const before = ['neckRope', 'dogFur'];
+    expect(news.NEWS_ID).toBe('cheval20');
+    expect(keys('cheval19')).toEqual(last);
+    expect(keys('cheval18')).toEqual([...last, ...before]);
     // (plus ancienne, ou jamais vue : au plus les deux dernières listes, pas un mur de texte)
     expect(keys('cheval10')).toEqual([...last, ...before]);
     expect(keys('cheval2')).toEqual([...last, ...before]);
@@ -86,16 +86,16 @@ describe('quoi de neuf', () => {
     const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval11' } }, showModal: (c) => shown.push(c), hideModal() {} };
     expect(news.maybeShowNews(ui)).toBe(true);
     expect(shown).toHaveLength(1);
-    expect(find(shown[0], 'news-list').children).toHaveLength(3); // (les deux de « cheval19 » et celle de « cheval18 »)
+    expect(find(shown[0], 'news-list').children).toHaveLength(3); // (celle de « cheval20 » et les deux de « cheval19 »)
     expect(ui.game.profile.newsSeen).toBe(news.NEWS_ID);
     expect(news.maybeShowNews(ui)).toBe(false);
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval19 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval20 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur']) {
+      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

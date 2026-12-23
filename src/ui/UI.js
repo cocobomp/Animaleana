@@ -78,6 +78,9 @@ export function labelsUnder(box, placed, margin = 0) {
   });
 }
 
+/** Une séance garde les messages pour sa fin : la voltige, une épreuve western. */
+const toastsHeld = () => ['vt-on', 'we-on'].some((c) => document.body.classList?.contains?.(c));
+
 export class UI {
   constructor(root) {
     this.root = root;
@@ -1036,7 +1039,7 @@ export class UI {
     // le jeu (cinq d'un coup au premier tronc) ; rien n'est perdu.
     // Pendant la voltige (body.vt-on), les messages du jeu attendent la fin de la séance : ils se posaient sur le cheval
     // au milieu du plan large (« Défi du jour », « Tu passes au niveau 2 »…) ; nextToast les montre ensuite.
-    if (this.toastsHeld()) { // (et pendant une épreuve western : body.we-on)
+    if (toastsHeld()) { // (et pendant une épreuve western : body.we-on)
       (this.toastWait ??= []).push([msg, Math.min(ms, 5000), opts]);
       if (this.toastWait.length > 4) this.toastWait.shift();
       return null;
@@ -1081,11 +1084,6 @@ export class UI {
     el._rmT = setTimeout(() => el.remove(), ms + 400);
   }
 
-  /** Une séance garde les messages pour sa fin : la voltige, une épreuve western. */
-  toastsHeld() {
-    return ['vt-on', 'we-on'].some((c) => document.body.classList?.contains?.(c));
-  }
-
   /** Assez de messages à l'écran (footToasts() à pied : deux, un seul sur téléphone ; RIDE_TOASTS à cheval : body.riding, updateGaitPad) ? */
   toastsFull() {
     let n = 0;
@@ -1101,7 +1099,7 @@ export class UI {
 
   /** Les messages qui attendaient leur tour (toast) viennent dès qu'il y a de la place. */
   nextToast() {
-    if (this.toastsHeld()) return;
+    if (toastsHeld()) return;
     while (this.toastWait?.length && !this.toastsFull()) {
       this.toast(...this.toastWait.shift());
       // (à cheval, un par place libérée : si deux ne tiennent pas, fitToasts ôte le précédent, et toute la file passait

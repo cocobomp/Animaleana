@@ -27,8 +27,8 @@ function farm(kinds) {
 const showground = (p) => buildingActions('showground', {
   hour: 10, season: 'summer', home: true, count: { horse: p.animals.filter((a) => a.species === 'horse').length, rabbit: 0 }, shown: { horse: hasHorses(p) },
 }).map((a) => a.id);
-const HORSE_ACTIONS = ['actvLesson', 'galops', 'actvJumping'];
-const HORSE_TOPICS = ['tack', 'ride', 'lead', 'sidesaddle', 'dressage', 'vaulting', 'trailGuide', 'ridingSchool', 'rideViews'];
+const HORSE_ACTIONS = ['actvLesson', 'galops', 'actvJumping', 'actvWestern'];
+const HORSE_TOPICS = ['tack', 'ride', 'lead', 'sidesaddle', 'dressage', 'vaulting', 'trailGuide', 'ridingSchool', 'rideViews', 'western', 'cross'];
 const topics = (p) => help.searchHelp('', p).map((x) => x.id);
 const jobs = (p) => G.availableJobs(p).map((j) => j.id);
 

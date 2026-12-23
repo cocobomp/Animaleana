@@ -10,7 +10,10 @@ import { windPump } from './windPump.js';
 
 const PUMP_AT = [-29.5, 7.5]; // (derrière la barrière du fond)
 const LIGHT_FADE = 1.5;
+const WINDOWS = 0.85; // (éclat des fenêtres le soir)
 const BEHIND_GATE = 1.4; // (m avant l'entrée : la caméra passe derrière, on la cache)
+const BEHIND_RAIL = 0.2; // (m avant la barrière de la tribune)
+const LOOKS_AWAY = 0.12; // (la caméra tourne le dos à la tribune)
 
 /** Libère tout ce que porte un groupe (les photos partagées restent). */
 export function disposeTree(root) {
@@ -42,22 +45,28 @@ export class WesternArena {
     game.scene.add(this.root);
     this.hideShowground();
     this.time = 0;
-    this.glow = this.dark();
-    this.lights.set(this.glow);
+    this.light(this.dark());
   }
 
   buildLights() {
-    const spans = this.decor.userData.masts.slice(0, -1).map(([x, z], i) => {
-      const [x2, z2] = this.decor.userData.masts[i + 1];
-      return [[x, 3.35, z + 0.12], [x2, 3.35, z2 + 0.12]];
-    });
-    this.lights = stringLights(spans);
+    this.lights = stringLights(this.decor.userData.lights);
     this.root.add(this.lights.group);
   }
 
-  /** La caméra recule derrière l'entrée : la porte et son bout de barrière s'effacent. */
+  /** Les ampoules et les fenêtres de la cabane, de 0 (jour) à 1 (nuit). */
+  light(k) {
+    this.glow = k;
+    this.lights.set(k);
+    this.decor.userData.windows.emissiveIntensity = k * WINDOWS;
+  }
+
+  /** La caméra recule derrière l'entrée ou dans la tribune : ce qui masquerait le cheval s'efface. */
   clearView() {
-    this.decor.userData.front.visible = this.game.camera.position.x - this.root.position.x < SHOWGROUND.hw - BEHIND_GATE;
+    const { position, matrixWorld } = this.game.camera;
+    const { front, near } = this.decor.userData;
+    front.visible = position.x - this.root.position.x < SHOWGROUND.hw - BEHIND_GATE;
+    near.visible = position.z - this.root.position.z < SHOWGROUND.hd - BEHIND_RAIL || matrixWorld.elements[10] < LOOKS_AWAY;
+    if (this.stand) this.stand.visible = near.visible; // (avec le public assis dedans)
   }
 
   /** La nuit, ou un temps sombre : les ampoules s'allument. */
@@ -69,6 +78,7 @@ export class WesternArena {
   /** Les lices, le portique, la cabane et les mâts de la carrière sont cachés le temps de l'épreuve. */
   hideShowground() {
     const model = this.game.world.showground;
+    this.stand = model?.userData.stand;
     const keep = new Set([model?.userData.sand, model?.userData.stand]);
     this.hidden = (model?.children ?? []).filter((c) => c.visible && !keep.has(c));
     for (const c of this.hidden) c.visible = false;
@@ -99,12 +109,11 @@ export class WesternArena {
     this.clearView();
     const want = this.dark();
     if (Math.abs(want - this.glow) < 0.001) return;
-    this.glow += (want - this.glow) * Math.min(1, dt * LIGHT_FADE);
-    this.lights.set(this.glow);
+    this.light(this.glow + (want - this.glow) * Math.min(1, dt * LIGHT_FADE));
   }
 
   dispose() {
-    for (const c of this.hidden) c.visible = true;
+    for (const c of [...this.hidden, this.stand]) if (c) c.visible = true;
     for (const c of [...this.colliders]) this.unblock(c);
     this.root.removeFromParent();
     disposeTree(this.root);

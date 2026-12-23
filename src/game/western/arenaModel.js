@@ -14,6 +14,9 @@ const GATE_TOP = 5.1;
 const POST_GAP = 2.9;
 const RAILS = [0.42, 0.82, 1.22];
 const BUNTING = [PAINT.oxblood, PAINT.cream, PAINT.navy];
+const TOWN_Z = -6; // (la cabane, au fond)
+const LIGHT_Y = 3.35;
+const PORCH_Y = 2.5; // (le bord de son auvent)
 
 /** Un rondin entre deux points : un peu conique, tourné au hasard (seed). */
 export function log(b, mat, a, c, r, seed = 0) {
@@ -120,7 +123,7 @@ function townFront(label, mats) {
 
 const materials = () => ({
   post: wood(WOOD.dark, { rotate: true }), rail: wood(WOOD.mid), plank: wood(WOOD.mid, { rotate: true }), plank2: wood(WOOD.grey, { rotate: true }),
-  iron: iron(), hay: hay(), roof: roofing(0x5b4a3c, 'slate', { scale: 0.8 }), door: painted(PAINT.oxblood), glass: plain(0x2a3338, 0.15, { envMapIntensity: 1.3 }),
+  iron: iron(), hay: hay(), roof: roofing(0x5b4a3c, 'slate', { scale: 0.8 }), door: painted(PAINT.oxblood), glass: plain(0x2a3338, 0.15, { envMapIntensity: 1.3, emissive: 0xffa94f, emissiveIntensity: 0 }), // (allumées le soir)
 });
 
 /** Les deux battants de l'entrée, fermés : trois rondins, une écharpe et un loquet chacun. */
@@ -149,13 +152,20 @@ function frontModel(hw, hd, label, mats) {
   return g;
 }
 
+/** Les guirlandes d'ampoules : le grand côté de mât en mât, puis le fond, en passant par l'auvent de la cabane. */
+function lightSpans(masts, ends, x) {
+  const up = ([mx, mz]) => [mx, LIGHT_Y, mz + 0.12];
+  const side = masts.slice(0, -1).map((m, i) => [up(m), up(masts[i + 1])]);
+  const porch = [[x, PORCH_Y, TOWN_Z - 2.3], [x, PORCH_Y, TOWN_Z + 2.3]];
+  return [...side, [up(masts[0]), porch[0]], porch, [porch[1], up(ends[0])], [up(ends[0]), up(ends[1])]];
+}
+
 /** Tout le décor fixe. hw, hd : demi-dimensions de la carrière ; labels : { gate, town }. */
 export function arenaDecorModel(hw, hd, labels) {
   const g = new THREE.Group();
   const b = new MeshBatch();
   const mats = materials();
   logFence(b, [-hw, -hd], [hw, -hd], mats);
-  logFence(b, [-hw, hd], [hw, hd], mats);
   logFence(b, [-hw, -hd], [-hw, hd], mats);
   // Une roue de chariot et des bottes de paille contre la barrière, dehors.
   b.local([-6, 0.66, -hd - 0.3], 0, () => wagonWheel(b, 0.62, mats));
@@ -163,15 +173,21 @@ export function arenaDecorModel(hw, hd, labels) {
   stacks.forEach(([x, z, rot, n], i) => bales(b, mats.hay, [x, z], rot, n, 18 + i * 9));
   // Fanions : le long du grand côté, d'un mât à l'autre.
   const masts = [[-hw + 0.1, -hd - 0.25], [-hw / 3, -hd - 0.25], [hw / 3, -hd - 0.25], [hw - 0.1, -hd - 0.25]];
-  masts.forEach(([x, z], i) => log(b, mats.post, [x, -0.05, z], [x, 3.7, z], 0.075, i));
+  const ends = [[-hw - 0.3, 3.6], [-hw - 0.3, hd + 0.2]];
+  [...masts, ...ends].forEach(([x, z], i) => log(b, mats.post, [x, -0.05, z], [x, 3.7, z], 0.075, i));
   for (let i = 0; i < 3; i++) bunting(g, [masts[i][0], 3.6, masts[i][1]], [masts[i + 1][0], 3.6, masts[i + 1][1]], BUNTING);
   b.build(g);
   const town = townFront(labels.town, mats);
-  town.position.set(-hw - 2.6, 0, -6);
+  town.position.set(-hw - 2.6, 0, TOWN_Z);
   town.rotation.y = Math.PI / 2;
   const front = frontModel(hw, hd, labels.gate, mats);
-  g.add(town, front);
-  g.userData.masts = masts;
-  g.userData.front = front;
+  const near = new THREE.Group(); // (la barrière de la tribune, à part : la caméra passe parfois derrière elle)
+  const rails = new MeshBatch();
+  logFence(rails, [-hw, hd], [hw, hd], mats);
+  rails.build(near);
+  g.add(town, front, near);
+  g.userData.lights = lightSpans(masts, ends, -hw - 0.1);
+  g.userData.windows = mats.glass;
+  Object.assign(g.userData, { front, near });
   return g;
 }

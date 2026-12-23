@@ -7,6 +7,7 @@ import { createAnimal } from '../../sim/animal.js';
 import { besideHorse, calfGoes, freeCalf, newCalf, ropedCalf } from '../../sim/calves.js';
 import { DAYS_PER_YEAR } from '../../sim/time.js';
 import { AnimalEntity } from '../AnimalEntity.js';
+import { gfx } from '../gfx.js';
 
 const BREEDS = ['hereford', 'angus', 'retinta', 'charolaise', 'hereford'];
 const YEARS = [0.42, 0.36, 0.48, 0.4, 0.45];
@@ -14,6 +15,7 @@ const NECK_R = 0.2;
 const TAG_Y = 1.62;
 const RETRY_EVERY = 1.5; // (s)
 const RETRIES = 6;
+const CLOSE = 7; // (m du cheval : plus loin, en qualité basse, il s'anime une image sur deux)
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 
@@ -45,6 +47,7 @@ export class CalfHerd {
   /** spots : [{ x, z, heading }] ; nerve ; numbers : un numéro par veau (ou null) ; called : ceux à ramener. */
   constructor(session, { spots, nerve, numbers = null, called = [] }) {
     this.session = session;
+    this.frame = 0;
     const g = session.game;
     this.calves = spots.map((spot, i) => {
       const data = createAnimal({ species: 'cow', breed: BREEDS[i], sex: 'f', ageDays: YEARS[i] * DAYS_PER_YEAR, name: '', seed: 40 + i * 13 });
@@ -81,15 +84,25 @@ export class CalfHerd {
     const g = this.session.game;
     const herd = this.calves.map((c) => c.sim);
     const ctx = { playerPos: g.player.position, night: false, entities: [], game: g };
+    this.frame += 1;
     for (const calf of this.calves) {
-      const { sim, e } = calf;
+      const { sim } = calf;
       this.takeRealModel(calf, dt);
       if (sim.mode === 'free') freeCalf(sim, horse, dt, { herd, box: o.box, top: o.top(sim.nerve), rng: Math.random });
       else if (sim.mode === 'caught' || sim.mode === 'led') calf.tension = ropedCalf(sim, horse, dt, o.box);
       else if (sim.mode === 'going') this.goHome(calf, horse, dt);
       this.settle(calf);
-      e.update(dt, ctx);
+      this.animate(calf, dt, { horse, ctx });
     }
+  }
+
+  animate(calf, dt, { horse, ctx }) {
+    const { sim, e } = calf;
+    calf.owed = (calf.owed ?? 0) + dt;
+    const isFar = gfx.quality === 'low' && Math.hypot(sim.x - horse.x, sim.z - horse.z) > CLOSE;
+    if (isFar && (this.frame + sim.id) % 2) return;
+    e.update(calf.owed, ctx);
+    calf.owed = 0;
   }
 
   /** Le modèle réaliste peut arriver après lui (réseau lent) : on réessaie de temps en temps, quelques fois. */

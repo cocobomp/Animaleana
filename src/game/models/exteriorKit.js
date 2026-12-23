@@ -28,6 +28,7 @@ function plant(m, kind) {
 
 /** Matières d'une façade : enduit, pierre, bois peint (volets, porte), boiseries blanches, fleurs. */
 export function facadeKit({ wall = 0xf3e7d3, shutter = 0x4f8796, door = 0x7a4a2c, roof = 0x59616b, roofKind = 'slate', stone = 0xb3aa9b } = {}) {
+  const iron = mat(0x2c2c30, 0.5, { metalness: 0.5 });
   return {
     wall: facadeMaterial('plaster', wall) ?? mat(wall, 0.9),
     stone: facadeMaterial('stone', stone) ?? mat(stone, 0.95),
@@ -41,8 +42,9 @@ export function facadeKit({ wall = 0xf3e7d3, shutter = 0x4f8796, door = 0x7a4a2c
     leaf: plant(mat(0x3f7a36, 0.8), 'leaf'),
     bloom: plant(mat(0xd8343c, 0.6), 'bloom'),
     bloom2: plant(mat(0xf2f0ea, 0.6), 'bloom'),
-    iron: mat(0x2c2c30, 0.5, { metalness: 0.5 }),
-    zinc: mat(0x8e969c, 0.5, { metalness: 0.45 }),
+    iron,
+    // (gouttières : sur téléphone, le fer du bâtiment, sans appel de dessin de plus)
+    zinc: gfx.quality === 'high' ? mat(0x8e969c, 0.5, { metalness: 0.45 }) : iron,
     snow: snowEdgeMaterial(),
   };
 }

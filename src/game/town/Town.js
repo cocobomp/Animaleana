@@ -102,6 +102,11 @@ export class Town {
 
   // ---------------------------------------------------------------- le décor qui vit
 
+  /** Les chiens qui ne sont pas à elle : ceux des passants, le copain du parc. */
+  otherDogs() {
+    return [...(this.folk?.people ?? []).map((w) => w.dog?.e), this.park?.friend].filter(Boolean);
+  }
+
   /** Un décor tout neuf (arrivée, langue changée) : les portes, la place de chacun, les passants. */
   settle() {
     const g = this.game;

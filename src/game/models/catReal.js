@@ -1643,6 +1643,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
       B, uniforms, trim, store: S.cards, geo: S.coatGeo, restNormal: base.prims.coat.nrm, coat: coatMat, parent: root, hb,
       land: catCardLand(base.land, base.heads[base.index.get('ear1L')], base.earTip[0]),
       make: (g, m) => {
+        m.defines = { ...m.defines, CAT_CARD: '' };
         const cm = new PetMesh(g, m, hb);
         cm.bind(skeleton, new THREE.Matrix4());
         return cm;

@@ -11,11 +11,11 @@ import { CARD_KIND } from './furSow.js';
 /** Mèches semées sur un chat à poil court ; à poil long, plus grandes, il en faut un peu moins. */
 const COUNT = { short: 14000, long: 13000 };
 /** Largeur d'une mèche rapportée à sa longueur, et ses bornes (m). */
-const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0058 };
+const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0043 };
 /** Mèches qui roulent sur le côté (le poil du chat est lisse et couché : peu). */
 const LOOSE = 0.08;
-/** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux. */
-const CAT_LOOK = [0.65, 0.82, 0.45, 0.3];
+/** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux ; ras (siamois, abyssin), lisse et brillant. */
+const LOOK = { soft: [0.65, 0.82, 0.45, 0.3], sleek: [0.42, 0.9, 0.75, 0.18] };
 /** Part d'une mèche qui suit la peau (furSow.js, skinAlong) : rayures fines mais finies en poils, gorge couverte. */
 const SKIN_FLOW = 0.8;
 /** Attributs du pelage lus par son programme de sommets (catCoat.js, PUSH_V). */
@@ -36,11 +36,11 @@ export function catCardPlan(B) {
   const long = plush > 0 ? 0 : smooth(B.fur, 0.003, 0.012);
   const rich = long * smooth(B.fur, 0.01, 0.022);
   const isSleek = B.fur < 0;
-  const body = mix(isSleek ? 0.0095 : mix(0.0145, 0.0135, plush), 0.032 + 0.014 * rich, long);
+  const body = mix(isSleek ? 0.0095 : mix(0.0165, 0.012, plush), 0.031 + 0.009 * rich, long);
   return {
     long, plush,
     body,
-    chest: mix(body * 1.25, 0.042 + 0.5 * B.ruff, long),
+    chest: mix(body * 1.25, 0.036 + 0.4 * B.ruff, long),
     cheek: mix(isSleek ? 0.0075 : 0.011, 0.026 + 0.35 * B.ruff, long),
     breech: mix(body * 1.15, 0.05, long * Math.min(1, 0.4 + B.breeches)),
     tail: mix(isSleek ? 0.0105 : 0.0165, 0.048 + 0.01 * B.tailFur, long),
@@ -48,8 +48,9 @@ export function catCardPlan(B) {
     toe: long * clamp(B.fur / 0.012, 0, 1) * 0.012,
     ear: Math.max(0.017 * (isSleek ? 0.75 : 1), 0.031 * Math.max(long, B.furnish)),
     tuft: 0.026 * B.tufts,
-    lift: mix(isSleek ? 0.18 : 0.26, 0.45, long) + 1.0 * plush,
+    lift: mix(isSleek ? 0.18 : 0.26, 0.4, long) + 0.85 * plush,
     kind: B.curly ? CARD_KIND.wool : CARD_KIND.short,
+    look: isSleek && !B.curly ? LOOK.sleek : LOOK.soft,
     isFolded: B.ears === 'fold',
     isStub: !!B.stub,
   };
@@ -124,8 +125,9 @@ function headHair(hair, plan, land, { x, y, z, out }) {
   // (poil long : tout l'arrière de la tête s'allonge et se fond dans la collerette, comme chez le persan)
   const mane = plan.long * (1 - smooth(Z, -3.4, -1.7)) * smooth(X, 0.5, 1.5);
   const side = mix(mix(face, plan.cheek * 0.55, mane), plan.cheek, clamp(cheek, 0, 1));
-  const len = mix(mix(side, plan.body * 0.8, nape * (1 - low)), plan.chest * 0.8, throat);
-  return Object.assign(hair, { len, lift: mix(0.26, plan.lift * 0.7, clamp(cheek + nape + mane, 0, 1)), spread: 0.16, dense: 1.3 + 1.7 * throat });
+  const len = mix(mix(side, plan.body * 0.8, nape * (1 - low)), plan.chest * 0.6, throat);
+  const lift = mix(mix(0.26, plan.lift * 0.7, clamp(cheek + nape + mane, 0, 1)), 0.2 + 0.5 * plan.plush, throat);
+  return Object.assign(hair, { len, lift, spread: 0.16, dense: 1.3 + throat });
 }
 
 const _down = new THREE.Vector3(0, -1, -0.35);
@@ -143,8 +145,9 @@ function trunkHair(hair, plan, land, { y, z, out, nz, ny }) {
   hair.dir.set(out * 0.06, mix(-0.1, -0.6, 1 - smooth(h, 0.35, 0.95)), -1);
   hair.dir.normalize().lerp(_down, clamp(Math.max(front, rump * 0.75), 0, 1));
   const len = mix(mix(plan.body, plan.breech, Math.max(under * 0.6, rump)), plan.chest, chest);
+  // (sous la gorge, plus court et plus couché : dressé, il faisait une fraise de fils sous le menton du persan)
   const throat = smooth(u, 1.05, 1.25) * front;
-  return Object.assign(hair, { len, lift: plan.lift, droop: (0.12 + 0.2 * plan.long) * Math.max(under, chest), dense: 1 + 1.6 * throat });
+  return Object.assign(hair, { len: len * (1 - 0.25 * throat), lift: plan.lift * (1 - 0.45 * throat * plan.long), droop: (0.12 + 0.2 * plan.long) * Math.max(under, chest), dense: 1 + 0.8 * throat });
 }
 
 /** Patte : vers le bas ; ras devant et au pied, culottes derrière la cuisse ; touffes entre les doigts des poils longs. */
@@ -233,5 +236,5 @@ export function makeCatCards({ B, store, geo, restNormal, uniforms, land, trim =
   const key = Object.values(trim).map((x) => x.toFixed(2)).join('|');
   const count = Math.round(mix(COUNT.short, COUNT.long, plan.long));
   const shape = cardShape(store, key, { geo: sownCoat(geo, restNormal), count, seed: 23, keep: KEEP, flow: SKIN_FLOW, at: catHairAt(plan, land, { trim }) });
-  return shape && new FurCards({ shape, plain, look: CAT_LOOK, watch: () => uniforms.cWet.value.toFixed(2), ...rest });
+  return shape && new FurCards({ shape, plain, look: plan.look, watch: () => uniforms.cWet.value.toFixed(2), ...rest });
 }

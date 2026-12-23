@@ -220,6 +220,8 @@ vCmpLow = cmpLow;
 // suit la peau comme la bande, elle aussi liée au squelette)
 transformed += cmpCollar.xyz * cCollarR.w;`;
 
+/** Une mèche s'enfonce de cette hauteur (m) sous la bande du collier. */
+const CARD_TUCK = 0.0045;
 // Embonpoint (ventre et flancs), respiration (cage thoracique), queue gonflée et coupe du salon, le long de la normale
 // du sommet déformé.
 const PUSH_V = /* glsl */ `
@@ -244,6 +246,10 @@ const PUSH_V = /* glsl */ `
   push *= 1.0 - cCollarR.w * (1.0 - cmpCollar.w);
   // (jamais normalize(0) : une normale nulle donne NaN, et NaN × 0 reste NaN — un sommet perdu à l'infini)
   if (push != 0.0) transformed += objectNormal * (push / max(1e-6, length(objectNormal)));
+  // (mèche du gros plan, catCards.js : elle passe sous la bande du collier, pas au travers)
+  #ifdef CAT_CARD
+  transformed -= objectNormal * (${CARD_TUCK.toFixed(4)} * cCollarR.w * (1.0 - cmpCollar.w));
+  #endif
 }`;
 
 const COMMON_F = /* glsl */ `
@@ -727,7 +733,7 @@ if (cOn > 0.5) {
     float rest = (1.0 - keep) * front;
     diffuseColor.rgb = mix(diffuseColor.rgb, pale, rest * wild * max(muz * 0.8, halo * 0.8));
     // (bord des paupières noir, comme un trait de crayon ; truffe cernée de sombre)
-    diffuseColor.rgb *= 1.0 - 0.9 * (1.0 - smoothstep(1.06, 1.24, eR));
+    diffuseColor.rgb *= 1.0 - 0.85 * (1.0 - smoothstep(1.04, 1.18, eR));
     diffuseColor.rgb *= 1.0 - 2.6 * wild * noseK * (1.0 - noseK);
     // (creux du museau : assombris comme une ombre, sans trait ; fondus au loin)
     float near = cmpReliefK;
@@ -784,7 +790,7 @@ const EYE_F = /* glsl */ `
   ic = mix(ic, iris * vec3(1.2, 1.0, 0.7) + vec3(0.05, 0.03, 0.0), (1.0 - smoothstep(1.0, 1.7, pr)) * 0.45);
   ic *= 1.0 - 0.9 * smoothstep(0.62, 0.86, t);
   // (ombre de la paupière du haut : l'œil a de la profondeur)
-  ic *= 1.0 - 0.7 * smoothstep(0.0, 0.55, py);
+  ic *= 1.0 - 0.5 * smoothstep(0.15, 0.7, py);
   float pup = 1.0 - smoothstep(0.86, 1.0, pr);
   vec3 col = mix(iris * 0.12, ic, inI);
   col = mix(col, vec3(0.003, 0.003, 0.004), pup * inI);

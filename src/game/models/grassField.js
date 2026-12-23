@@ -17,6 +17,8 @@ const FADE = { high: [34, 62], low: [24, 44] };
 const CELL = 16;
 // Ombre au pied des brins (0 : noir, 1 : rien) : l'herbe se fond dans le sol.
 const ROOT_SHADE = 0.5;
+// Clarté d'une touffe posée sur le pré : ses pieds sont à l'ombre, ses pointes au soleil ; en moyenne, celle du sol.
+const TUFT_LIGHT = 1.28;
 // Couleur de la paille (brins et touffes sèches, sRGB) : la part de touffes sèches vient de la saison (opts.dry).
 const STRAW = 0xb4a46a;
 
@@ -68,9 +70,10 @@ function tuftGeometry(count, seed, wide) {
 
 /**
  * Le pré : une touffe par spot ({ x, y, z, s, r }), de la couleur color (herbe du lieu et de la saison), chacune un peu
- * plus jaune ou plus verte. opts.dry (0 à 1) : part des touffes sèches, couleur paille (l'hiver, l'automne).
+ * plus jaune ou plus verte. opts.dry (0 à 1) : part des touffes sèches, couleur paille (l'hiver, l'automne) ;
+ * opts.colorAt(x, z, c) : écrit dans c la couleur du pré à cette place, au lieu de color.
  */
-export function grassField(spots, color, { dry: dryShare = 0.15 } = {}) {
+export function grassField(spots, color, { dry: dryShare = 0.15, colorAt = null } = {}) {
   const g = new THREE.Group();
   if (!spots.length) return g;
   const q = gfx.quality === 'high' ? 'high' : 'low';
@@ -98,7 +101,9 @@ export function grassField(spots, color, { dry: dryShare = 0.15 } = {}) {
       m4.compose(at.set(p.x, p.y - 0.02, p.z), rot, size.set(p.s, p.s * (0.7 + (p.r % 0.6)), p.s));
       im.setMatrixAt(i, m4);
       const dryness = (p.r * 100) % 1;
-      tintHSL(c.setHex(color), ((p.r * 5) % 0.04) - 0.02, ((p.r * 3) % 0.1) - 0.04, ((p.r * 11) % 0.1) - 0.04);
+      if (colorAt) colorAt(p.x, p.z, c).multiplyScalar(TUFT_LIGHT);
+      else c.setHex(color);
+      tintHSL(c, ((p.r * 5) % 0.04) - 0.02, ((p.r * 3) % 0.1) - 0.04, ((p.r * 11) % 0.1) - 0.04);
       // (touffe sèche : paille plus ou moins mêlée de vert)
       if (dryness < dryShare) c.lerp(straw, 0.55 + 0.45 * ((p.r * 37) % 1));
       im.setColorAt(i, c);

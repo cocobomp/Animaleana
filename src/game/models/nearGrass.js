@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
 import { snowMap, SNOW_FIELD } from '../groundSnow.js';
+import { MEADOW_TINT, meadowUniforms } from '../meadowPatches.js';
 import { terrainDetail } from '../textures.js';
 import { TREAD_GLSL, tread } from './treadGrass.js';
 
@@ -24,6 +25,9 @@ const MAP_SPAN = 300;
 const MAP_SIZE = { high: 512, low: 288 };
 // Au-dessus de cette hauteur (m) de la caméra, les brins ne se voient plus : rien à dessiner.
 const MAX_CAMERA_HEIGHT = 12;
+// Hauteur des brins dans l'herbe broutée et dans les hautes herbes (meadowPatches.js) ; clarté du pied et de la pointe.
+const GROWTH = { grazed: 0.6, tall: 1.6 };
+const BLADE_LIGHT = { root: 0.5, tip: 1.42 };
 
 /** Une touffe : quelques brins effilés et courbés, écartés les uns des autres. aTip : 0 au pied, 1 à la pointe. */
 export function bladeTuft({ blades, wide, tall }) {
@@ -109,8 +113,8 @@ class MeadowMap {
 }
 
 /** Branche le placement, le vent, la neige et la couleur du pré sur une MeshStandardMaterial. */
-function carpetShader(sh, { map, size, center, fade }) {
-  Object.assign(sh.uniforms, {
+function carpetShader(sh, { map, size, center, fade, season }) {
+  Object.assign(sh.uniforms, meadowUniforms(season), {
     uTread: tread, gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, uCenter: center, uFade: fade, tMeadow: { value: map.look }, tGroundY: { value: map.height }, terrainDetail: { value: terrainDetail() }, tSnowMap: { value: snowMap() },
   });
   sh.vertexShader = sh.vertexShader
@@ -124,6 +128,7 @@ uniform sampler2D tMeadow;
 uniform sampler2D tGroundY;
 uniform sampler2D terrainDetail;
 ${SNOW_FIELD}
+${MEADOW_TINT}
 ${TREAD_GLSL}
 varying vec3 vBlade;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -138,9 +143,15 @@ varying vec3 vBlade;`)
   float own = fract(sin(dot(seat, vec2(12.9898, 78.233))) * 43758.5453);
   // (en lisière d'un chemin, quelques touffes hautes que personne ne piétine)
   float verge = smoothstep(0.2, 0.55, meadow.a) * (1.0 - smoothstep(0.75, 1.0, meadow.a)) * step(0.45, own);
+  // Les mêmes cartes que le sol : la neige, la hauteur de l'herbe, sa teinte.
+  vec4 mid = textureLod(terrainDetail, snowDetailUv(at), 0.0);
+  vec4 wide = textureLod(terrainDetail, at * 0.019 + 0.61, 0.0);
+  vec4 place = textureLod(tSnowMap, snowMapUv(at), 0.0);
   // (sous une plaque de neige, seules les plus hautes touffes percent)
-  float buried = gSnow > 0.02 ? smoothstep(-0.12, 0.1, snowField(gSnow, textureLod(terrainDetail, snowDetailUv(at), 0.0), textureLod(terrainDetail, at * 0.019 + 0.61, 0.0), textureLod(tSnowMap, snowMapUv(at), 0.0))) : 0.0;
+  float buried = gSnow > 0.02 ? smoothstep(-0.12, 0.1, snowField(gSnow, mid, wide, place)) : 0.0;
   float grow = smoothstep(0.25, 0.8, meadow.a) * inside * edge * uFade * (1.0 + verge * 0.45) * mix(1.0, step(0.72, own) * 0.8, buried) * (1.0 - buried * gSnow * gSnow);
+  // (rase là où l'on broute et le long des sentes, haute ailleurs)
+  grow *= mix(${GROWTH.grazed.toFixed(2)}, ${GROWTH.tall.toFixed(2)}, place.b) * (1.0 - 0.55 * place.g);
   float tip = clamp(position.y / 0.16, 0.0, 1.2);
   transformed *= grow;
   float ph = gTime * 1.9 + at.x * 0.35 + at.y * 0.28;
@@ -153,8 +164,10 @@ varying vec3 vBlade;`)
   vec2 moved = (at - seat + vec2(sway, sway * 0.4) + trod.xy * tip * grow) * turn / max(dot(instanceMatrix[0].xz, instanceMatrix[0].xz), 1e-4);
   transformed.xz += moved;
   transformed.y += textureLod(tGroundY, mUv, 0.0).r / length(instanceMatrix[1].xyz) - 0.01;
-  vec3 dry = vec3(dot(meadow.rgb, vec3(0.4, 0.5, 0.1))) * vec3(1.35, 1.15, 0.6);
-  vBlade = mix(meadow.rgb, dry, max(max(step(0.9, own) * 0.7, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(0.42, 1.12, tip) * (0.84 + 0.32 * fract(own * 7.3));
+  // (la couleur du sol en ce point : le tapis ne se découpe pas sur le pré)
+  vec3 turf = meadowTint(meadow.rgb, mid, wide, place);
+  vec3 dry = vec3(dot(turf, vec3(0.4, 0.5, 0.1))) * vec3(1.5, 1.24, 0.62);
+  vBlade = mix(turf, dry, max(max(step(0.9, own) * 0.7, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(${BLADE_LIGHT.root.toFixed(2)}, ${BLADE_LIGHT.tip.toFixed(2)}, tip) * (0.84 + 0.32 * fract(own * 7.3));
   // (givre au bout des brins)
   vBlade = mix(vBlade, vec3(0.7, 0.73, 0.78), smoothstep(0.45, 1.1, tip) * min(gSnow * 1.1, 0.6));
 }`);
@@ -172,7 +185,7 @@ export function nearGrass(world, quality) {
   const center = { value: new THREE.Vector2() };
   const fade = { value: 1 };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: 0.9 });
-  mat.onBeforeCompile = (sh) => carpetShader(sh, { map, size, center, fade });
+  mat.onBeforeCompile = (sh) => carpetShader(sh, { map, size, center, fade, season: world.season });
   mat.customProgramCacheKey = () => `near-grass-${size}`;
   const mesh = new THREE.InstancedMesh(bladeTuft(shape), mat, tufts);
   const rng = mulberry32(SEED + 1);

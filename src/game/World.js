@@ -36,6 +36,9 @@ import { SHOWGROUND, showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
+import { tuftSpots } from './models/tuftSpots.js';
+import { tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes herbes, foin, trèfle
+import { swellNormals } from './meadowSwell.js';
 import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
 import { AmbientLife, lampHalos } from './ambientLife.js';
 import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
@@ -80,8 +83,7 @@ const FARM_GROUND = 0x6f9a44; // (l'herbe et la cour de la ferme)
 export const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
 const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine: 0.15 };
 
-// Tirage des touffes d'herbe ; brins secs qui percent la neige.
-const GRASS_SEED = 4242;
+// Brins secs qui percent la neige.
 const DRY_GRASS = 0xb9a774;
 // Conifères parmi les feuillus l'hiver (part du nombre d'arbres ; 0,15 le reste de l'année).
 const WINTER_PINES = 0.4;
@@ -93,13 +95,13 @@ const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 // kaki ; l'été, l'herbe sèche perd de sa couleur (foin sur pied).
 const MEADOW_SHADES = {
   winter: { dry: [0.02, -0.03, 0.13], lush: [0.03, 0.05, -0.1] },
-  summer: { dry: [0.04, -0.14, 0.09], lush: [0.015, 0.0, -0.1] },
+  summer: { dry: [0.0, -0.06, 0.05], lush: [0.015, 0.0, -0.1] },
 };
 // Zones sèches de l'été et de l'automne (part du pré la plus haute du bruit), qui tirent vers la paille.
-const DRY_ZONES = { summer: 0.7, autumn: 0.35 };
-const STRAW_ZONE = 0xa89c5e;
+const DRY_ZONES = { summer: 0.45, autumn: 0.35 };
+const STRAW_ZONE = 0x8f8a4c;
 // Fleurs des champs semées dans l'herbe (terrainMaterial.js) et bouquets de fleurs du kit, selon la saison.
-const FIELD_FLOWERS = { spring: 0.6, summer: 0.45 };
+const FIELD_FLOWERS = { spring: 0.75, summer: 0.6 };
 const KIT_FLOWERS = { spring: { high: 140, low: 50 }, summer: { high: 160, low: 56 }, other: { high: 90, low: 36 } };
 
 // Ombre de contact au pied des arbres, des arbustes et des rochers : rayon (m à l'échelle 1), jusqu'à CONTACT_REACH m.
@@ -791,7 +793,12 @@ void main() {
       const high = this.quality === 'high';
       const tufts = this.grassSpots(high ? (white ? 2500 : 8000) : (white ? 900 : 3000), high ? 64 : 46, padE).filter(grassy);
       const tuftColor = white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.04, -0.02).getHex();
-      g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15 }));
+      // (de la couleur du pré à leur pied, plaques comprises ; dans la neige, de la paille)
+      const colorAt = white ? null : (x, z, c) => {
+        this.meadowColor(x, z, c);
+        return tintMeadow(c, x, z, season);
+      };
+      g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15, colorAt }));
       if (!white) {
         this.carpet = nearGrass(this, this.quality);
         this.carpet.setDetail(this.detail.share);
@@ -834,25 +841,11 @@ void main() {
     }
   }
 
-  /**
-   * Places des touffes d'herbe : réparties sur un disque de rayon radius (plus serrées près de la ferme), hors de
-   * l'eau, des bâtiments, du sable du paddock et de la carrière. Tirage à part (le reste du décor ne bouge pas).
-   */
+  /** Places des touffes d'herbe (tuftSpots.js), hors de l'eau, des bâtiments, du sable du paddock et de la carrière. */
   grassSpots(count, radius, padE) {
-    const rng = mulberry32(GRASS_SEED);
-    const out = [];
-    for (let i = 0; i < count; i++) {
-      const a = rng() * Math.PI * 2;
-      const r = 2 + radius * Math.pow(rng(), 0.7);
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const s = 0.75 + rng() * 0.55;
-      const rot = rng() * Math.PI * 2;
-      if (this.isWater(x, z) || (!padE.absent && inside(padE, x, z, 0.3)) || inShowground(x, z, 1)) continue; // (pas de sable sans paddock)
-      if ((this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4)) continue;
-      out.push({ x, y: this.heightAt(x, z), z, s, r: rot });
-    }
-    return out;
+    const isFree = (x, z) => !this.isWater(x, z) && (padE.absent || !inside(padE, x, z, 0.3)) && !inShowground(x, z, 1)
+      && !(this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4);
+    return tuftSpots(this, { count, radius, isFree });
   }
 
   /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
@@ -884,7 +877,7 @@ void main() {
     return Math.max(yard, apron, path);
   }
 
-  /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins). */
+  /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins) ; lane : distance (m) au milieu du chemin le plus proche. */
   groundParts(x, z) {
     const r = Math.hypot(x, z);
     const n = noise3(x * 0.15, z * 0.15, 8) - 0.5;
@@ -896,6 +889,7 @@ void main() {
       apron = Math.max(apron, (1 - smooth(0.5, 2.8, Math.hypot(dx, dz) + n * 1.8)) * 0.92);
     }
     let path = 0;
+    let lane = Infinity;
     // (un sentier fait par les pas : il serpente, s'élargit et se resserre)
     const px = x + (noise3(x * 0.07, z * 0.07, 12.3) - 0.5) * 3.4;
     const pz = z + (noise3(x * 0.07, z * 0.07, 21.7) - 0.5) * 3.4;
@@ -907,9 +901,10 @@ void main() {
       const t = Math.min(1, Math.max(0, ((px - pth.x0) * vx + (pz - pth.z0) * vz) / l2));
       const d = Math.hypot(px - (pth.x0 + vx * t), pz - (pth.z0 + vz * t));
       const end = pth.isOpen ? smooth(-0.5, 5, t * Math.sqrt(l2) - Math.abs(ragged)) : 1;
+      if (t > 0 && t < 1) lane = Math.min(lane, d);
       path = Math.max(path, (1 - smooth(0.35, 2.3, d + ragged)) * 0.8 * (0.35 + 0.65 * end));
     }
-    return { yard, apron, path };
+    return { yard, apron, path, lane };
   }
 
   /** La couleur du pré du lieu en cette saison : (x, z, c) écrit c et renvoie le bruit (0 à 1) des plaques. */
@@ -981,9 +976,10 @@ void main() {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(splat, 4));
     geo.computeVertexNormals();
+    swellNormals(geo, showgroundFlat); // (les bosses du pré, dessinées par la lumière)
     // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
     const mask = buildGroundMask(this, this.quality);
-    const look = { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
+    const look = { mask, season, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
     const mat = terrainMaterial({ high, dirt, look });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;

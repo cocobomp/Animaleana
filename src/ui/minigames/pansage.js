@@ -720,30 +720,38 @@ export function drawStagePill(g, si, name, foot, t) {
 
 /** En bas : les quatre outils, celui qu'on tient en jaune, ceux déjà passés cochés. */
 export function drawTray(g, si, results, pausing, time) {
+  const step = 52;
+  const y = 332;
+  g.save();
+  // (un seul plateau clair ; un anneau vert fin montre l'outil du moment)
+  g.fillStyle = 'rgba(250,246,238,0.86)';
+  rrect(g, 200 - step * 2 - 4, y - 26, step * 4 + 8, 52, 26);
+  g.fill();
   PANSAGE_STAGES.forEach((st, i) => {
-    const x = 200 + (i - 1.5) * 50;
-    const y = 333;
-    const cur = i === si && !pausing;
-    g.save();
-    g.fillStyle = cur ? '#fff6d6' : 'rgba(255,255,255,0.8)';
-    circle(g, x, y, 20);
-    g.fill();
-    if (cur || (pausing && i === si + 1)) {
-      g.strokeStyle = '#f2c84b';
-      g.lineWidth = 4;
-      circle(g, x, y, 20 + (pausing ? Math.sin(time * 10) * 2 : 0));
+    const x = 200 + (i - 1.5) * step;
+    const isCurrent = i === si && !pausing;
+    const isNext = pausing && i === si + 1;
+    if (isCurrent || isNext) {
+      g.fillStyle = '#ffffff';
+      circle(g, x, y, 21 + (isNext ? Math.sin(time * 10) * 1.5 : 0));
+      g.fill();
+      g.strokeStyle = '#2f8a5f';
+      g.lineWidth = 2.5;
       g.stroke();
     }
-    drawTool(g, st, x, y + 2, 0, 0.5, true);
+    g.save();
+    g.globalAlpha = isCurrent || isNext ? 1 : 0.8;
+    drawTool(g, st, x, y + 2, 0, 0.52, true);
+    g.restore();
     const r = results[i];
     if (r) {
-      g.fillStyle = r.verdict === 'just' ? '#1e8a4a' : '#e0a030';
+      g.fillStyle = r.verdict === 'just' ? '#2f8a5f' : '#c98f4e';
       circle(g, x + 15, y - 14, 8);
       g.fill();
       label(g, r.verdict === 'just' ? '✓' : '~', x + 15, y - 13, 12, '#ffffff');
     }
-    g.restore();
   });
+  g.restore();
 }
 
 /** L'outil dans la main (ou en petit dans le plateau). */
@@ -754,17 +762,17 @@ function drawTool(g, st, x, y, rot = 0, k = 1, icon = false) {
   if (st === 'curry') {
     // étrille en caoutchouc : un ovale rouge à picots en cercles, sanglé sur la main
     g.rotate(rot);
-    g.fillStyle = '#c0392b';
+    g.fillStyle = '#6f7b7c';
     ellipse(g, 0, icon ? 0 : -6, 26, 18);
     g.fill();
-    g.strokeStyle = '#8e2a20';
+    g.strokeStyle = '#454f50';
     g.lineWidth = 2.4;
     for (const r of [8, 14, 20]) {
       g.beginPath();
       g.ellipse(0, icon ? 0 : -6, r, r * 0.68, 0, 0, Math.PI * 2);
       g.stroke();
     }
-    g.fillStyle = '#333a40';
+    g.fillStyle = '#8a5a32';
     rrect(g, -18, (icon ? 0 : -6) - 22, 36, 8, 4);
     g.fill();
   } else if (st === 'brush') {
@@ -780,16 +788,16 @@ function drawTool(g, st, x, y, rot = 0, k = 1, icon = false) {
     g.moveTo(0, icon ? 12 : 0);
     g.quadraticCurveTo(-10, (icon ? 12 : 0) - 6, -4, (icon ? 12 : 0) - 18);
     g.stroke();
-    g.fillStyle = '#3c7bd9';
+    g.fillStyle = '#a06c3e';
     rrect(g, -9, (icon ? 12 : 0) - 62, 18, 46, 8);
     g.fill();
   } else {
     // peigne : dos clair, dents vers le bas
     g.rotate(icon ? -0.2 : 0);
-    g.fillStyle = '#e2b55c';
+    g.fillStyle = '#c9ced1';
     rrect(g, -26, -14, 52, 10, 4);
     g.fill();
-    g.strokeStyle = '#c99a3d';
+    g.strokeStyle = '#a3abaf';
     g.lineWidth = 2.4;
     for (let i = -22; i <= 22; i += 4.4) {
       g.beginPath();

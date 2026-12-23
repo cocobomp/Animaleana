@@ -297,3 +297,13 @@ export function softDot(rgba = '0,0,0', S = 64) {
     c.fillRect(0, 0, S, S);
   }, { key: `dot|${rgba}|${S}`, repeat: false });
 }
+
+/** Le sol paillé autour de la litière d'une case (carré de size m) : la même paille à la même échelle, vue de près d'un
+ * côté ou de l'autre, au lieu d'un trou brun devant l'animal. S : { halfW }. */
+export function strawApron(size, S) {
+  const geo = new THREE.PlaneGeometry(size, size);
+  const uv = geo.attributes.uv;
+  const k = size / (S.halfW * 2);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k, uv.getY(i) * k);
+  return geo;
+}

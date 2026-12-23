@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { plateTexture } from '../models/interiorKit.js';
 import { cowBrushModel } from './stableChores.js';
 import { waterTap, avatarHand } from './props.js';
-import { canvasTex, strawFloorTexture, noiseTexture, rng } from './textures.js';
+import { canvasTex, strawApron, strawFloorTexture, noiseTexture, rng } from './textures.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { hayRack, waterTrough, strawBale, saltLick, pitchfork, lantern, barnWood, bag } from './barnProps.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
@@ -96,14 +96,11 @@ export function barnSet(stage, opts = {}) {
   const railTex = keep(barnWood(14, false, 'pale'));
   const straw = keep(strawFloorTexture());
   straw.repeat.set(3, 3);
-  const grain = keep(noiseTexture('#6e5a44', 0.2, 9));
-  grain.repeat.set(5, 5);
   const plankMat = keep(new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }));
   const sideMat = keep(new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.9 }));
   const beamMat = keep(new THREE.MeshStandardMaterial({ map: beamTex, roughness: 0.88, color: 0xc9b39a }));
   const railMat = keep(new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.8 }));
   const strawMat = keep(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 }));
-  const dirtMat = keep(new THREE.MeshStandardMaterial({ map: grain, roughness: 1, color: 0x9a8a72 }));
   const iron = keep(new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.45, metalness: 0.7 }));
   const lime = kind === 'bergerie' ? null : keep(limeWallTexture(etable ? 4 : 6));
   if (lime) lime.repeat.set(1.3, 0.9);
@@ -140,7 +137,7 @@ export function barnSet(stage, opts = {}) {
   let outside = null;
   if (out) outside = buildPre();
   else {
-  mesh(new THREE.PlaneGeometry(14, 14), dirtMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
+  mesh(strawApron(14, S), strawMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
   const bed = new THREE.PlaneGeometry(S.halfW * 2 + 0.1, S.front - S.back + 0.2, 52, 40);
   const bp = bed.attributes.position;
   for (let i = 0; i < bp.count; i++) {

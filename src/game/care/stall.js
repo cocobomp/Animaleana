@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { plateTexture } from '../models/interiorKit.js';
 import { hayNet, feeder, bucket, waterTap, BUCKET, FEEDER, NET_DEPTH, avatarHand } from './props.js';
-import { canvasTex, woodTexture, strawFloorTexture, noiseTexture } from './textures.js';
+import { canvasTex, strawApron, woodTexture, strawFloorTexture } from './textures.js';
 import { waterTrough } from './barnProps.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
@@ -67,14 +67,11 @@ export function stallSet(stage, opts = {}) {
   const woodBeam = keep(woodTexture({ base: '#6f4a2a', dark: '#3f2614', vertical: false, seed: 5 }));
   const straw = keep(strawFloorTexture());
   straw.repeat.set(3, 3);
-  const grain = keep(noiseTexture('#7a5a3c', 0.18, 7));
-  grain.repeat.set(4, 4);
   const plankMat = keep(new THREE.MeshStandardMaterial({ map: wood, roughness: 0.82, color: 0xffffff }));
   const plankSideMat = keep(new THREE.MeshStandardMaterial({ map: woodSide, roughness: 0.82 }));
   const beamMat = keep(new THREE.MeshStandardMaterial({ map: woodBeam, roughness: 0.9 }));
   const metal = keep(new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.38, metalness: 0.75 }));
   const strawMat = keep(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 }));
-  const dirtMat = keep(new THREE.MeshStandardMaterial({ map: grain, roughness: 1, color: 0x8a6a48 }));
   const plaster = keep(new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.95 }));
 
   // Murs en groupes : un mur entre la caméra et le cheval disparaît (la caméra peut se placer hors du box).
@@ -98,7 +95,7 @@ export function stallSet(stage, opts = {}) {
   let plateRail = null;
   let outside = null;
   if (!out) {
-  mesh(new THREE.PlaneGeometry(12, 12), dirtMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
+  mesh(strawApron(12, S), strawMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
   // Litière : un tapis bosselé (relief doux) et des brins de paille posés dessus.
   const bed = new THREE.PlaneGeometry(S.halfW * 2 + 0.1, S.front - S.back + 0.2, 48, 36);
   const bp = bed.attributes.position;

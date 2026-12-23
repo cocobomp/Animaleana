@@ -3,8 +3,9 @@
 // Dans la partie, deux champs facultatifs : a.bed = { model, color } (son panier) et a.beds = [modèles à lui]. Sans eux :
 // le panier d'osier, offert.
 
-import { canAfford, isSandbox, spend } from './profile.js';
 import { growthScale } from './animal.js';
+import { isCross } from './crossBreed.js';
+import { canAfford, isSandbox, spend } from './profile.js';
 
 export const BED_SPECIES = ['dog', 'cat'];
 
@@ -81,21 +82,27 @@ const LYING = {
   rabbit: { l: 0.34, w: 0.22, bed: 0.44 },
 };
 /** Des races plus longues que leur taille ne le dit. */
-const LONG_BREEDS = { teckel: 1.42, corgi: 1.08, galgo: 1.1, whippet: 1.1 };
+const LONG_BREEDS = { teckel: 1.42, basset: 1.2, corgi: 1.08, galgo: 1.1, whippet: 1.1 };
 const EASE = 0.07; // (m : de quoi se retourner)
 const DEPTH = 0.76; // (un panier est plus large que profond)
+
+/** Ce facteur pour lui (un croisé : entre ses deux races). */
+function stretch(a) {
+  const breeds = isCross(a.look) ? a.look.mix : [a.breed];
+  return breeds.reduce((sum, id) => sum + (LONG_BREEDS[id] ?? 1), 0) / breeds.length;
+}
 
 /** La place qu'il prend couché : { l, w } en mètres. */
 export function lyingSize(a) {
   const s = LYING[a.species] ?? LYING.dog;
   const k = (a.look?.scale ?? 1) * growthScale(a);
-  return { l: s.l * k * (LONG_BREEDS[a.breed] ?? 1), w: s.w * k };
+  return { l: s.l * k * stretch(a), w: s.w * k };
 }
 
 /** L'intérieur de son panier : { w (large), d (profond) } en mètres. */
 export function bedSize(a) {
   const s = LYING[a.species] ?? LYING.dog;
   const k = (a.look?.scale ?? 1) * growthScale(a);
-  const w = s.bed * k * (LONG_BREEDS[a.breed] ?? 1) + EASE;
+  const w = s.bed * k * stretch(a) + EASE;
   return { w, d: Math.max(w * DEPTH, s.w * k + EASE) };
 }

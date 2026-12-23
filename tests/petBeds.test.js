@@ -69,6 +69,12 @@ describe('à sa taille', () => {
     }
   });
 
+  it('un croisé de teckel a un panier plus long que sa taille ne le dit', () => {
+    const plain = pet('dog', 'beagle');
+    const mixed = { ...plain, breed: 'mix', look: { ...plain.look, mix: ['teckel', 'beagle'] } };
+    expect(bedSize(mixed).w).toBeGreaterThan(bedSize(plain).w * 1.1);
+  });
+
   it('petit pour un chihuahua, grand pour un saint-bernard', () => {
     expect(bedSize(pet('dog', 'chihuahua')).w).toBeLessThan(0.45);
     expect(bedSize(pet('dog', 'saint_bernard')).w).toBeGreaterThan(1.2);

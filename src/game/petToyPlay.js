@@ -154,6 +154,7 @@ export class ToyPlay {
 
   update(dt) {
     this.steps.update(dt);
+    if (this.actor.isReleased) return; // (onDone a tout rangé : plus de jouet)
     if (this.aim) this.holder.aim(this.toy, this.aim); // (sa main bouge encore un peu quand le jeu est fini)
     this.actor.watch(this.lure);
     this.actor.update(dt, this.heightAt);

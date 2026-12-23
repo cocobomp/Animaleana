@@ -153,6 +153,31 @@ describe('les jouets', () => {
     expect(Math.hypot(player.position.x - group.position.x - x, player.position.z - group.position.z - z)).toBeLessThan(0.01);
   });
 
+  it.each(Object.keys(PET_TOYS))('%s : à la fin le magasin range tout au milieu de l’image, et l’animal est vraiment libre', (id) => {
+    const { game, group } = shop();
+    const { species: [species], play } = PET_TOYS[id];
+    const entity = pet(species, 900, 1);
+    let isDone = false;
+    const trial = new m.ToyTrial({ game, entity, shelf: play === 'wand' ? 'cats' : 'toys', id, play, color: PET_TOYS[id].colors[0], onDone: () => { trial.stop(); isDone = true; } });
+    for (let t = 0; !isDone && t < LONGEST; t += STEP) {
+      game.player.move(STEP);
+      trial.update(STEP);
+    }
+    expect(isDone).toBe(true);
+    expect([entity.careHold, entity.posing, entity.lookAt]).toEqual([false, null, null]);
+    expect(group.children).toHaveLength(0);
+  });
+
+  it.each([['wear', null], ['treats', 'biscuit']])('%s : après le collier ou la friandise, il est libre aussi', (shelf, treat) => {
+    const { game } = shop();
+    const entity = pet('dog', 900, 1);
+    let isDone = false;
+    const moment = new m.PetMoment({ game, entity, shelf, treat, onDone: () => { moment.stop(); isDone = true; } });
+    for (let t = 0; !isDone && t < LONGEST; t += STEP) moment.update(STEP);
+    expect(isDone).toBe(true);
+    expect([entity.careHold, entity.posing]).toEqual([false, null]);
+  });
+
   it('elle lance d’à côté de la caméra : on ne la voit pas à moitié dans l’image', () => {
     const { game } = shop();
     for (const shelf of ['toys', 'cats']) {

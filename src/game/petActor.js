@@ -116,6 +116,7 @@ export class PetActor {
 
   /** Applique la pose de l'image. heightAt : le sol. */
   update(dt, heightAt) {
+    if (this.isReleased) return; // (la scène s'est finie au milieu de l'image)
     const { e } = this;
     this.pos.y = heightAt(this.pos.x, this.pos.z) + this.lift;
     e.speed = this.speed;
@@ -132,6 +133,7 @@ export class PetActor {
   /** Il reprend sa vie, les pattes au sol. */
   release() {
     const { e } = this;
+    this.isReleased = true;
     this.lift = 0;
     e.careHold = false;
     e.scripted = false;

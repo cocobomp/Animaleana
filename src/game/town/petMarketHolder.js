@@ -5,8 +5,8 @@ import * as THREE from 'three';
 
 import { startAvatarGesture, stopAvatarGesture } from '../models/avatarModel.js';
 
-const PLACE = { holding: [-0.8, 0.04], aside: [0.9, 1.5] }; // (m : vers la caméra, à droite)
-const HAND = { y: 0.54, z: 0.42 }; // (m : où va sa main, devant elle ; si bas, elle plie les genoux)
+const PLACE = { holding: [-0.8, 0.14], aside: [0.9, 1.5] }; // (m : vers la caméra, à droite)
+const HAND = { x: -0.24, y: 0.56, z: 0.38 }; // (m : où va sa main droite, sur le côté ; si bas, elle plie les genoux)
 const LONG = 60; // (s : elle garde la main tendue jusqu'à la fin de l'essai)
 const GRIP = 0.21; // (m, du milieu de la baguette à sa poignée)
 const X = new THREE.Vector3(1, 0, 0);

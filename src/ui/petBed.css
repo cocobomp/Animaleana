@@ -4,8 +4,8 @@
 @media (max-width: 640px) {
   #panel:has(.pb-sheet) { max-height: 88vh; }
 }
-.pb-sheet { gap: 12px; }
-.pb-sheet .ts-photo .ts-pic { aspect-ratio: 36 / 21; }
+.pb-sheet { gap: 10px; }
+.pb-sheet .ts-photo .ts-pic { aspect-ratio: 36 / 19; }
 .pb-models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pb-model {
   display: grid; justify-items: center; gap: 1px; padding: 0 0 7px; overflow: hidden; background: #fff;

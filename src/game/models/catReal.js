@@ -1457,8 +1457,8 @@ function earTuftGeometry(base, D, B) {
         const f = k / (EAR_LOCKS - 1);
         const a = bp.clone().addScaledVector(ax, elen * (0.3 - 0.22 * f)).add(V(sd * elen * (0.34 * f - 0.17), 0, elen * (0.1 + 0.03 * (k % 2))));
         const up = ax.clone().add(V(sd * (0.55 - 0.75 * f), 0, 0.22)).normalize();
-        const h = elen * (0.42 + 0.1 * Math.sin(f * Math.PI)) * (0.6 + 0.4 * B.furnish);
-        quad(a, up, V(1, 0, 0).addScaledVector(up, -up.x).normalize(), h * 0.36, h, b1, [1, 1, 1]);
+        const h = elen * (0.4 + 0.22 * Math.sin(f * 7 + 1) ** 2) * (0.6 + 0.4 * B.furnish);
+        quad(a, up, V(1, 0, 0).addScaledVector(up, -up.x).normalize(), h * 0.22, h, b1, [1, 1, 1]);
       }
     }
   }
@@ -1629,7 +1629,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     const tm = new THREE.MeshStandardMaterial({ map: tuftTexture() ?? hairTexture(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
     tm.onBeforeCompile = (sh) => {
       sh.uniforms.cTuft = { value: tc };
-      sh.uniforms.cFurn = { value: new THREE.Color(0xb8ab9a) };
+      sh.uniforms.cFurn = { value: new THREE.Color(plan.pattern === 'points' ? plan.sec : plan.base).lerp(new THREE.Color(0xb8ab9a), 0.45) };
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 cTuft;\nuniform vec3 cFurn;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(cTuft, cFurn, vColor.r) * (0.7 + 0.3 * diffuseColor.r);');

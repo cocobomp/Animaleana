@@ -71,6 +71,7 @@ export function makeRabbitCoatUniforms() {
     cBreath: { value: 0 }, // poussée de la cage thoracique (m)
     cSniff: { value: 0 }, // nez qui frémit (m, vers le haut)
     cWet: { value: 0 },
+    cPlain: { value: 0 }, // 1 : la robe sans ses poils peints (teinte des mèches, rabbitCards.js)
     // Coupe du salon (m, le long de la normale) : tronc, crinière (cou et tête), pattes, pompon.
     cCut: { value: new THREE.Vector4(0, 0, 0, 0) },
     cEyeC: { value: new THREE.Color() },
@@ -175,6 +176,7 @@ uniform vec3 cEyeC;
 uniform vec4 cHair;
 uniform float cSeed;
 uniform float cWet;
+uniform float cPlain;
 uniform vec4 cLand;
 uniform vec4 cHead;
 uniform vec4 cEye;
@@ -306,6 +308,7 @@ if (cOn > 0.5) {
     detail = mix(detail, 1.0 + (detail - 1.0) * 0.65, cHair.y);
     // (oreilles : poil ras, sans les mouchetures de la photo)
     detail = mix(detail, 1.0 + (detail - 1.0) * 0.4, vCmpPart.x);
+    detail = mix(detail, 1.0, cPlain);
   }
   vec3 coat = rabbitCoat(vCmpPos, vCmpPart);
   float l = dot(coat, LUM);
@@ -323,12 +326,12 @@ if (cOn > 0.5) {
     // (robe fauve de la tête de lion : unie, à peine ombrée)
     float gris = 1.0 - 0.75 * smoothstep(0.25, 0.5, cBase.r - cBase.b);
     float back = clamp(1.0 - distance(coat, cBase) / max(0.05, distance(cSec, cBase)), 0.0, 1.0) * (1.0 - 0.75 * vCmpPart.x);
-    nc *= mix(1.0, 0.78 + 0.3 * smoothstep(0.2, 0.8, tuft) + 0.4 * (tick - 0.5), back * gris * mix(0.8, 0.45, vCmpPart.z));
+    nc *= mix(1.0, 0.78 + 0.3 * smoothstep(0.2, 0.8, tuft) + 0.4 * (tick - 0.5), back * gris * mix(0.8, 0.45, vCmpPart.z) * (1.0 - 0.6 * cPlain));
   }
   if (cHair.x > 0.0) nc *= mix(1.0, 0.93 + 0.12 * cmpNoise(CMP_ROT * vCmpPos * 900.0), cHair.x * (1.0 - smoothstep(0.25, 0.9, fwC * 600.0)));
   // brins du poil, de près seulement (soins) : traits fins couchés le long du corps (vers la queue), du haut en bas sur
   // les pattes — la photo d'origine, vue de près, faisait un crépi gris tacheté
-  float nearS = (1.0 - smoothstep(0.0006, 0.002, fwC)) * (1.0 - vCmpPart.x) * (1.0 - cHair.x);
+  float nearS = (1.0 - smoothstep(0.0006, 0.002, fwC)) * (1.0 - vCmpPart.x) * (1.0 - cHair.x) * (1.0 - cPlain);
   if (nearS > 0.0) {
     vec3 sp = vCmpPos * mix(vec3(1500.0, 1500.0, 380.0), vec3(1500.0, 380.0, 1500.0), vCmpPart.w);
     float st = cmpNoise(sp) * 0.6 + cmpNoise(sp * 2.1 + 7.0) * 0.4;
@@ -500,4 +503,22 @@ export function rabbitCoatMaterial(src, shared, opts) {
   };
   mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v13');
   return mat;
+}
+
+/**
+ * Le pelage vu par ses mèches (furCards.js) : la matière coat, dont les sommets ne passent jamais sous le sol — la peau,
+ * elle, n'est remontée que de l'épaisseur du poil de la race.
+ */
+export function rabbitLockCoat(coat) {
+  return {
+    get color() {
+      return coat.color;
+    },
+    clone: () => coat.clone(),
+    onBeforeCompile(sh, renderer) {
+      coat.onBeforeCompile(sh, renderer);
+      sh.vertexShader = sh.vertexShader.replace(GROUND_V, GROUND_CARD_V);
+    },
+    customProgramCacheKey: () => `lock|${coat.customProgramCacheKey()}`,
+  };
 }

@@ -10,7 +10,7 @@ const INK = 0x3f7a74;
 
 /** Une patte : un coussinet et quatre doigts, à plat sur la face avant. */
 function paw(set, z, k) {
-  const dot = (x, y, r, sy = 1) => set.add(new THREE.CylinderGeometry(r, r, 0.004, 14), INK, [x * k, y * k, z], [Math.PI / 2, 0, 0], [1, 1, sy]);
+  const dot = (x, y, r, sy = 1) => set.add(new THREE.CylinderGeometry(r * k, r * k, 0.002, 20), INK, [x * k, y * k, z], [Math.PI / 2, 0, 0], [1, 1, sy]);
   dot(0, 0.46, 0.105, 0.85);
   for (const [x, y] of [[-0.15, 0.6], [-0.055, 0.68], [0.055, 0.68], [0.15, 0.6]]) dot(x, y, 0.042, 1.25);
 }

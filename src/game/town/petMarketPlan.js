@@ -26,8 +26,8 @@ const onWall = (axisX, wall, along, turn) => (axisX
 
 /**
  * Les rayons. show : [x, z] de l'article montré ; turn : vers où le rayon regarde (0 : +z) ; floor : montré au sol ;
- * stand : où la joueuse s'arrête ; stage : où l'animal joue, mange ou se montre ; w : longueur ; box : ce qu'on touche
- * du doigt ([centre], [taille]).
+ * stand : où la joueuse s'arrête ; stage : où l'animal joue, mange ou se montre ; look : d'où on le regarde alors (rad,
+ * à côté de turn : la caisse n'est pas devant) ; w : longueur ; box : ce qu'on touche du doigt ([centre], [taille]).
  */
 export const SHELF_PLAN = {
   beds: { show: [0, 1.2], turn: 0, floor: true, stand: [1.55, 2.2], stage: [0, 1.2], box: [[0, 0.95, -0.7], [4.9, 1.7, 3.6]], accent: 0xb9714c },
@@ -35,7 +35,7 @@ export const SHELF_PLAN = {
   bowls: { ...onWall(false, BACK, -5.45, 0), w: 2.4, stand: [-4.6, -3.2], stage: [-5.4, -3.2], box: [[-5.45, 1.3, -4.55], [2.4, 2.6, 0.8]], accent: 0x4f8fae },
   treats: { ...onWall(false, BACK, -2.75, 0), w: 2.6, stand: [-1.75, -3.35], stage: [-3.0, -3.25], box: [[-2.75, 1.3, -4.55], [2.6, 2.6, 0.8]], accent: 0x7f9a4c },
   wear: { ...onWall(true, RIGHT, 0.4, -HALF), w: 4, stand: [5.4, -1.1], stage: [5.0, 0.5], box: [[6.5, 1.3, 0.4], [0.8, 2.6, 4]], accent: 0xb9627c },
-  cats: { show: [3.55, -2.55], turn: 0, floor: true, stand: [2.95, -0.95], stage: [4.0, -0.55], box: [[4.6, 0.9, -3.3], [4.2, 1.8, 2.9]], accent: 0x8570b4 },
+  cats: { show: [3.55, -2.55], turn: 0, floor: true, stand: [2.95, -0.95], stage: [4.0, -0.55], look: -0.72, box: [[4.6, 0.9, -3.3], [4.2, 1.8, 2.9]], accent: 0x8570b4 },
 };
 
 /** La caisse et la vendeuse, près de la porte. */

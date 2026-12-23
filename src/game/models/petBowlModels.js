@@ -137,13 +137,13 @@ export function addTreat(set, id, where = {}) {
 
 /** Un bocal plein : les friandises (ensemble peint) et son verre (glass : un autre ensemble, transparent). */
 export function addJar(set, glass, id, { at = [0, 0, 0], turn = 0, lite = false } = {}) {
-  const n = lite ? 16 : 54;
+  const n = lite ? 16 : 76;
   placed(set, { at, turn }, (s) => {
     const c = TREAT_COLORS[id];
     s.add(new THREE.CylinderGeometry(JAR.r * 0.9, JAR.r * 0.9, JAR.h * 0.66, lite ? 10 : 20), shade(c, 0.72), [0, JAR.h * 0.34, 0]);
     for (let i = 0; i < n; i++) {
-      const a = i * 2.39996;
-      const y = 0.012 + ((i * 0.618) % 1) * JAR.h * 0.66;
+      const a = i * 3.5804; // (deux suites sans lien entre elles : le bocal se remplit partout)
+      const y = 0.012 + ((i * 0.7548776662) % 1) * JAR.h * 0.66;
       addTreat(s, id, { at: [Math.cos(a) * JAR.r * 0.86, y, Math.sin(a) * JAR.r * 0.86], turn: a * 1.7, tilt: [Math.sin(i) * 1.1, Math.cos(i) * 1.1] });
     }
     for (let i = 0; i < n / 3; i++) addTreat(s, id, { at: [Math.cos(i * 2.4) * JAR.r * 0.55, JAR.h * 0.68, Math.sin(i * 2.4) * JAR.r * 0.55], turn: i, tilt: [0.3, 0.2] });

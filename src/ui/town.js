@@ -9,39 +9,47 @@ import './town.css';
 const FACE = 88; // (px)
 
 /** Un portrait rond : touché, il vient (ou il reste). */
-function face(ui, a, isOn, onToggle) {
-  return h('button', { class: `tw-face ${isOn ? 'is-on' : ''}`, type: 'button', 'aria-pressed': String(isOn), onClick: () => onToggle(a.id) },
-    h('span', { class: 'tw-pic' }, animalPic(ui.game, a, FACE, FACE)),
-    h('b', {}, a.name));
+const face = (ui, a, onToggle) => h('button', { class: 'tw-face', type: 'button', onClick: () => onToggle(a.id) },
+  h('span', { class: 'tw-pic' }, animalPic(ui.game, a, FACE, FACE)),
+  h('b', {}, a.name));
+
+/** Les portraits à toucher : { el, ids() }. */
+function facePicker(ui, pets) {
+  const p = ui.game.profile;
+  let ids = chosenPets(p);
+  const full = h('p', { class: 'tw-full', role: 'status', hidden: true }, t('town_full', { n: TOWN_PETS_MAX }));
+  const faces = new Map(pets.map((a) => [a.id, face(ui, a, toggle)]));
+  function paint() {
+    for (const [id, el] of faces) {
+      const isOn = ids.includes(id);
+      el.classList.toggle('is-on', isOn);
+      el.setAttribute('aria-pressed', String(isOn));
+    }
+  }
+  function toggle(id) {
+    const next = togglePet(ids, id);
+    full.hidden = next !== ids;
+    ids = next;
+    paint();
+  }
+  paint();
+  return { el: [h('div', { class: 'tw-faces' }, [...faces.values()]), full], ids: () => ids.filter((id) => pets.some((a) => a.id === id && canComeToTown(p, a))) };
 }
 
 /** La fenêtre « Qui vient avec toi ? ». */
 export function openTownInvite(ui) {
   const g = ui.game;
   const pets = townPets(g.profile);
-  let ids = chosenPets(g.profile);
-  const box = h('div', { class: 'tw-ask' });
-  const toggle = (id) => {
-    const next = togglePet(ids, id);
-    const isFull = next === ids;
-    ids = next;
-    render(isFull);
-  };
+  const picker = pets.length ? facePicker(ui, pets) : { el: [], ids: () => [] };
   const go = () => {
     ui.hideModal();
-    g.townTrip.start(ids.filter((id) => pets.some((a) => a.id === id && canComeToTown(g.profile, a))));
+    g.townTrip.start(picker.ids());
   };
-  function render(isFull = false) {
-    box.replaceChildren(...[
-      h('button', { class: 'tw-close', type: 'button', 'data-escape': true, 'aria-label': t('close'), onClick: () => ui.hideModal() }, '✕'),
-      h('h2', {}, t(pets.length ? 'town_who' : 'town_alone')),
-      pets.length ? h('div', { class: 'tw-faces' }, pets.map((a) => face(ui, a, ids.includes(a.id), toggle))) : null,
-      isFull ? h('p', { class: 'tw-full', role: 'status' }, t('town_full', { n: TOWN_PETS_MAX })) : null,
-      h('button', { class: 'primary big tw-go', type: 'button', onClick: go }, `🚗 ${t('town_letsGo')}`),
-    ].filter(Boolean));
-  }
-  render();
-  ui.showModal(box);
+  ui.showModal(h('div', { class: 'tw-ask' },
+    h('button', { class: 'tw-close', type: 'button', 'data-escape': true, 'aria-label': t('close'), onClick: () => ui.hideModal() }, '✕'),
+    h('h2', {}, t(pets.length ? 'town_who' : 'town_alone')),
+    ...picker.el,
+    h('button', { class: 'primary big tw-go', type: 'button', onClick: go }, `🚗 ${t('town_letsGo')}`)));
 }
 
 function carCard(ui, title, note, run) {

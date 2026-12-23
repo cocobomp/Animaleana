@@ -120,8 +120,8 @@ function placeInstances(im, spots, colorOf, { sink = 0.08 } = {}) {
 }
 
 /** Teinte d'un arbre : celle de la saison, chacun un peu plus jaune ou plus bleu, plus ou moins clair. */
-function foliageTint(base, season, white) {
-  const autumn = season === 'autumn';
+function foliageTint(base, season, white, isFir) {
+  const autumn = season === 'autumn' && !isFir; // (un sapin reste vert)
   return (p, i, color) => {
     const pick = autumn && (p.r * 17) % 1 < 0.6 ? AUTUMN[Math.floor(((p.r * 31) % 1) * AUTUMN.length)] : base;
     tintHSL(color.setHex(pick), (((p.r * 7.3) % 1) - 0.5) * (autumn ? 0.06 : 0.04), (((p.s * 9.1) % 1) - 0.5) * 0.12, ((Math.abs(p.x * 0.37 + p.z * 0.23) % 1) - 0.5) * 0.1);
@@ -143,7 +143,7 @@ export function kitForest(type, spots, season, white, capped = white, { lodFrom 
   // grosses branches, des bâtons morts vus d'en haut)
   if (base === null || base === undefined) return bareForest(spots, capped, lodFrom);
   const grow = type === 'pine' ? firForest : leafyForest;
-  return grow(spots, { tint: foliageTint(base, season, white), capped, lodFrom, variants });
+  return grow(spots, { tint: foliageTint(base, season, white, type === 'pine'), capped, lodFrom, variants });
 }
 
 /** Arbustes, teintés comme l'herbe du lieu. */

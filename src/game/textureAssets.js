@@ -8,14 +8,14 @@ import * as THREE from 'three';
 export const GRASS_PHOTO = { color: 'grass004-color.webp', normal: 'grass004-normal.webp' };
 
 /**
- * Sol de la ferme (ambientCG, CC0 ; tools/decor/textures.mjs) : couleurs (alpha = hauteur, pour mélanger par le relief)
+ * Sol de la ferme (ambientCG et Poly Haven, CC0 ; tools/decor/textures.mjs et sols.mjs) : couleurs (alpha = hauteur, pour mélanger par le relief)
  * et deux paires de reliefs (RG = première matière, BA = seconde). mean : couleur moyenne (linéaire) de chaque image,
  * pour en faire un « détail » qui garde la teinte de la saison.
  */
 export const GROUND_TEX = {
   grass: { file: 'ground-grass.webp', srgb: true, mean: [0.0984, 0.125, 0.0275] },
-  path: { file: 'ground-path.webp', srgb: true, mean: [0.3858, 0.269, 0.1469] },
-  gravel: { file: 'ground-gravel.webp', srgb: true, mean: [0.1474, 0.1387, 0.1149] },
+  path: { file: 'ground-path.webp', srgb: true, mean: [0.1062, 0.0727, 0.0421] },
+  gravel: { file: 'ground-gravel.webp', srgb: true, mean: [0.3397, 0.2757, 0.1964] },
   snow: { file: 'ground-snow.webp', srgb: true, mean: [0.5585, 0.5681, 0.5703] },
   leaves: { file: 'ground-leaves.webp', srgb: true, mean: [0.196, 0.1102, 0.034] },
   normalA: { file: 'ground-normal-a.webp' }, // herbe (RG) + chemin (BA)
@@ -34,9 +34,13 @@ export const BUILDING_TEX = {
   planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', mean: [0.0945, 0.0562, 0.0317] },
   stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
   cobble: { color: 'bld-cobble.webp', normal: null, mean: [0.2597, 0.2519, 0.2307] },
-  // (le sable des carrières : la photo du chemin, déjà chargée pour le sol)
-  sand: { color: 'ground-path.webp', normal: null, mean: [0.3858, 0.269, 0.1469] },
 };
+
+/** Sable piétiné des carrières (tools/decor/sols.mjs) : clarté (alpha = hauteur), relief et clarté moyenne (linéaire). */
+export const ARENA_TEX = { color: 'sand-arena.webp', normal: 'sand-arena-n.webp', mean: 0.3061 };
+
+/** Écorce des arbres (tools/decor/sols.mjs) : R clarté (moyenne 0,5), G et B pentes du relief. */
+export const BARK_TEX = 'bark-lnr.webp';
 
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;
 const loaded = new Map(); // fichier -> texture prête (ou null : indisponible)
@@ -91,7 +95,8 @@ export function preloadWorldTextures() {
     loadTexture(d.color, { srgb: true }),
     d.normal ? loadTexture(d.normal) : null,
   ]);
-  return Promise.all([...ground, ...walls]);
+  const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
+  return Promise.all([...ground, ...walls, ...arena]);
 }
 
 /** Texture déjà chargée, partagée par tous les décors (synchrone ; null sinon) : jamais libérée. */

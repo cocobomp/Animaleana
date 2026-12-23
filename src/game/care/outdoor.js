@@ -12,6 +12,7 @@ import { GRASS_PHOTO, textureCopy } from '../textureAssets.js';
 import { strawGrass, GRASS_LUMA } from './winterGrass.js';
 import { kitBackdrop } from './backdrop.js';
 import { hasNatureKit } from '../models/natureKit.js';
+import { bladeTuft } from '../models/nearGrass.js';
 import { addSkyClouds } from './skyClouds.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -28,15 +29,20 @@ const PHOTO_BOOST_WINTER = new THREE.Color(1.75, 1.38, 2.4);
 /** Ce qui ravive la photo de l'herbe selon la saison (multiplié à la couleur de la saison). */
 export const photoBoost = (season) => (season === 'winter' ? PHOTO_BOOST_WINTER : PHOTO_BOOST);
 const PHOTO_RELIEF = 0.8;
+// Vrais brins d'herbe autour de lui : touffes selon la qualité, leur forme (nearGrass.js), couleur selon la saison.
+const BLADES = { high: 1500, low: 560 };
+const BLADE_SHAPE = { blades: 5, wide: 0.9, tall: 0.62 };
+const BLADE_TINT = { spring: 0x86a648, summer: 0x6d933c, autumn: 0x9a9350, winter: 0xa79f68 };
 /** Couleurs du feuillage selon la saison (l'hiver : des arbres nus, quelques sapins). */
 export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a34, 0x5d8a3c, 0x46702f], autumn: [0xc8782c, 0xd8a03a, 0x9a4a28], winter: [0x2f5a3a, 0x355f40, 0x2a5236] };
 
 /**
  * L'herbe : un grand sol, des touffes (cartes en croix, une seule instance) et des fleurs. o : { x0, x1, z0, z1 }
- * (la zone où semer), keepOut (rectangle sans touffes hautes : là où il se tient), season, high, seed, flowers.
+ * (la zone où semer), keepOut (rectangle sans touffes hautes : là où il se tient), season, high, seed, flowers, bladesFrom (z à
+ * partir duquel poussent les vrais brins : devant des dalles).
  * Renvoie { group, mats } (mats : les matières du sol, que la pluie mouille et que la neige blanchit).
  */
-export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = null, season = 'summer', high = true, seed = 12, flowers = 60, size = 60 } = {}) {
+export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = null, season = 'summer', high = true, seed = 12, flowers = 60, size = 60, bladesFrom = z0 } = {}) {
   const g = new THREE.Group();
   const r = rng(seed);
   const groundMat = keep(grassGround(keep, size, season));
@@ -77,6 +83,8 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
   tufts.receiveShadow = true;
   tufts.userData.grass = true; // (sous la neige, l'herbe disparaît : ambience.js)
   g.add(tufts);
+  const blades = bladeMeadow(keep, { x0, x1, z0: bladesFrom, z1, keepOut, season, high, seed: seed + 100 });
+  g.add(blades);
   // fleurs : pâquerettes au printemps et l'été, boutons d'or, quelques feuilles mortes l'automne
   const nF = season === 'winter' ? 0 : season === 'autumn' ? Math.round(flowers * 0.6) : season === 'spring' ? Math.round(flowers * 1.4) : flowers;
   if (nF > 0) {
@@ -98,7 +106,43 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
       g.add(inst);
     }
   }
-  return { group: g, mats: [groundMat, tuftMat], ground };
+  return { group: g, mats: [groundMat, tuftMat, blades.material], ground };
+}
+
+/** Des touffes de vrais brins sur la zone (plus rases sous lui) : sombres au pied, claires au bout, chacune sa teinte. */
+function bladeMeadow(keep, { x0, x1, z0, z1, keepOut, season, high, seed }) {
+  const r = rng(seed);
+  const geo = keep(bladeTuft(BLADE_SHAPE));
+  const p = geo.attributes.position;
+  const shade = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) shade.fill(0.45 + 0.75 * Math.min(1, p.getY(i) / 0.09), i * 3, i * 3 + 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  const mat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+  // (éclairés pareil des deux côtés : pas de brin noir)
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'));
+  };
+  mat.customProgramCacheKey = () => 'care-blades';
+  mat.userData.blades = true;
+  if (season === 'winter') mat.userData.straw = true; // (déjà couleur paille)
+  const n = high ? BLADES.high : BLADES.low;
+  const im = new THREE.InstancedMesh(geo, mat, n);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = V(0, 1, 0);
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = x0 + r() * (x1 - x0);
+    const z = z0 + r() * (z1 - z0);
+    const isTrodden = keepOut && x > keepOut.x0 && x < keepOut.x1 && z > keepOut.z0 && z < keepOut.z1;
+    const s = (0.65 + r() * 0.6) * (isTrodden ? 0.45 : 1);
+    im.setMatrixAt(i, m4.compose(V(x, -0.004, z), q.setFromAxisAngle(up, r() * 6.283), V(s, s, s)));
+    im.setColorAt(i, c.setHex(BLADE_TINT[season] ?? BLADE_TINT.summer).multiplyScalar(0.72 + r() * 0.5));
+  }
+  im.receiveShadow = true;
+  im.userData.grass = true; // (sous la neige, l'herbe disparaît : ambience.js)
+  return im;
 }
 
 /**

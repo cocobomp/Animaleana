@@ -94,7 +94,7 @@ export function homeSet(stage, opts = {}) {
   let field = null;
   if (out) {
     // (en voyage, le sol va jusqu'au fond du lieu, loin derrière)
-    field = grassField(keep, { x0: -4, x1: R.side + 2.5, z0: R.back - 4, z1: 3, season: opts.season ?? 'summer', high, flowers: 40, size: travel ? 60 : 30, keepOut: { x0: L.tail.x - 0.2, x1: R.side, z0: R.back, z1: 0.6 } });
+    field = grassField(keep, { x0: -4, x1: R.side + 2.5, z0: R.back - 4, z1: 3, season: opts.season ?? 'summer', high, flowers: 40, size: travel ? 60 : 30, bladesFrom: R.back + 1.28, keepOut: { x0: L.tail.x - 0.2, x1: R.side, z0: R.back, z1: 0.6 } });
     g.add(field.group);
     // (des dalles devant la façade : on y pose les gamelles ; en voyage, ni façade ni dalles)
     const slab = keep(new THREE.MeshStandardMaterial({ map: keep(noiseTexture('#c8bca8', 0.08, 3)), roughness: 0.85 }));

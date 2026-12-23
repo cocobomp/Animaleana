@@ -60,7 +60,7 @@ describe('arbres', () => {
 describe('tapis d\'herbe', () => {
   it('rien sur ce qui est construit ; relu quand la ferme change ; le détail règle le nombre de touffes', () => {
     let built = false;
-    const world = { heightAt: () => 0, meadowColor: (x, z, c) => c.setHex(0x62823c), grassShare: () => 1, isBuiltOn: () => built };
+    const world = { heightAt: () => 0, meadowColor: (x, z, c) => c.setHex(0x62823c), grassShare: () => 1, builtBoxes: () => (built ? [{ x: -149, z: -149, hw: 3, hd: 3 }] : []) };
     const carpet = grass.nearGrass(world, 'low');
     const sh = { uniforms: {}, vertexShader: '', fragmentShader: '' };
     carpet.mesh.material.onBeforeCompile(sh);

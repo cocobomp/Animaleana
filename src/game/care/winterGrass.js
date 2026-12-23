@@ -4,6 +4,9 @@
 // (après sa texture), seulement tant qu'elle a sa texture d'herbe : sous la neige, la matière la perd (ambience.js ;
 // la scène lui donne alors une texture blanche, stage.js unify) et le sol reste blanc ; en voyage, le sable non plus.
 
+import { gfx } from '../gfx.js';
+import { SNOW_WHITE } from '../groundSnow.js';
+
 // Couleurs (linéaires) de l'herbe sèche : la paille claire et l'olive terne, mélangées par plaques.
 const STRAW = [0.36, 0.29, 0.115];
 const OLIVE = [0.2, 0.2, 0.075];
@@ -27,6 +30,7 @@ export function strawGrass(mat, { luma = GRASS_LUMA.photo, gain = 1 } = {}) {
   mat.onBeforeCompile = (sh, renderer) => {
     before?.call(mat, sh, renderer);
     if (!onGrass()) return;
+    sh.uniforms.gSnow = gfx.snow;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 varying vec2 vStrawPos;`)
@@ -41,6 +45,7 @@ varying vec2 vStrawPos;`)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec2 vStrawPos;
+uniform float gSnow;
 float strawHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float strawNoise(vec2 p) {
   vec2 i = floor(p);
@@ -56,6 +61,13 @@ float strawNoise(vec2 p) {
   vec3 dry = mix(${vec3(OLIVE)}, ${vec3(STRAW)}, smoothstep(0.3, 0.7, patchK));
   float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / ${luma.toFixed(3)};
   diffuseColor.rgb = mix(dry * lum * ${gain.toFixed(3)}, diffuseColor.rgb, ${PHOTO_KEEP.toFixed(2)});
+  // (vieille neige en plaques, comme au pré de la ferme : les brins percent à leurs bords)
+  if (gSnow > 0.02) {
+    float field = gSnow * 1.55 - 0.78 + (strawNoise(vStrawPos * 0.7 + 3.0) - 0.5) * 0.8 + (strawNoise(vStrawPos * 2.3) - 0.5) * 0.35 - (lum - 1.0) * 0.16;
+    float lies = smoothstep(-0.05, 0.1, field);
+    diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(-0.3, 0.0, field);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.86 + 0.14 * strawNoise(vStrawPos * 5.0)), lies);
+  }
 }
 #endif`);
   };

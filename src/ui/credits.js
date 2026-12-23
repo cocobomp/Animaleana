@@ -245,9 +245,19 @@ export const MODEL_CREDITS = [
   {
     id: 'ground', file: 'textures/ground-*.webp, textures/bld-*.webp',
     what: { fr: 'Sol, murs et toits de la ferme', en: 'Farm ground, walls and roofs' },
-    title: 'Grass 004, Ground 079 S, Gravel 022, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',
+    title: 'Grass 004, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',
     author: 'ambientCG (Lennart Demes)', url: 'https://ambientcg.com', license: CC0,
     changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
+  },
+  {
+    id: 'grounds', file: 'textures/ground-path.webp, textures/ground-gravel.webp, textures/sand-arena*.webp, textures/bark-lnr.webp',
+    what: { fr: 'Terre et gravier de la cour, sable des carrières, écorce des arbres', en: 'Yard earth and gravel, riding arena sand, tree bark' },
+    title: 'Dirt (Charlotte Baglioni), Sandy Gravel (Charlotte Baglioni), Stadium Limestone Gravel Floor (Dimitrios Savva), Park Sand (Amal Kumar), Bark Brown 01 (Rob Tuytel)',
+    author: 'Poly Haven', url: 'https://polyhaven.com/textures', license: CC0,
+    changes: {
+      fr: 'Réduites, ombres des creux ajoutées à la couleur, empreintes de sabots ajoutées au sable, relief réuni par paires, WebP.',
+      en: 'Downscaled, crevice shading baked into the colour, hoof prints added to the sand, normals packed in pairs, WebP.',
+    },
   },
   {
     id: 'interiors', file: 'interieurs.glb',

@@ -9,7 +9,7 @@ import { SHELVES, SHELF_IDS, canTry, fitsPet, isLoved, isShared, shownColor } fr
 import { PET_TOYS, toyPlayed } from '../../sim/petToys.js';
 import { MarketSheet } from '../../ui/petMarketSheet.js';
 import { audio } from '../audio.js';
-import { buyShown } from './petMarketBuy.js';
+import { buyShown, tellAtHome } from './petMarketBuy.js';
 import { HandBag, ToyTrial } from './petMarketMoments.js';
 import { SHELF_PLAN } from './petMarketPlan.js';
 import { MarketShow } from './petMarketShow.js';
@@ -30,6 +30,7 @@ export class PetMarket {
     this.color = null;
     this.moment = null; // (essai, sac, collier qu'on montre)
     this.note = '';
+    this.brought = null; // (ce qu'on rapporte à la maison)
     this.swipe = new MarketSwipe((by) => this.step(by));
     this.tried = new Set();
     this.bag = new HandBag(game);
@@ -291,5 +292,6 @@ export class PetMarket {
     this.bag.drop();
     this.hasGreeted = false;
     this.tried.clear();
+    tellAtHome(this);
   }
 }

@@ -5,6 +5,7 @@
 import { bedRoom } from '../sim/petBedRoom.js';
 import { bowlOf } from '../sim/petBowls.js';
 import { PET_TOYS, ownedToys, playedAlone } from '../sim/petToys.js';
+import { INSIDE_LAYER } from './insideView.js';
 import { disposeBowl, petBowlModel } from './models/petBowlModels.js';
 import { PaintedSet } from './models/paintedSet.js';
 import { addToy, disposeToy, petToyModel } from './models/petToyModels.js';
@@ -121,7 +122,13 @@ export class PetToys {
     }
     if (!n) return;
     this.inside = set.build({ roughness: 0.7 });
-    (house.model.detail ?? house.model.group).add(this.inside);
+    this.addTo(house, this.inside);
+  }
+
+  /** Dans la maison des animaux (et tout de suite visible si on y est déjà). */
+  addTo(house, object) {
+    if (this.game.interiors.inside === 'pethouse') object.traverse((o) => o.layers.enable(INSIDE_LAYER));
+    (house.model.detail ?? house.model.group).add(object);
   }
 
   /** Sa gamelle à son nom, devant son panier. */
@@ -139,7 +146,7 @@ export class PetToys {
     const bowl = petBowlModel({ ...bowlOf(a), name: a.name });
     bowl.position.set(lx + x * c + z * s, FLOOR + 0.003, lz - x * s + z * c);
     bowl.rotation.y = turn;
-    (house.model.detail ?? house.model.group).add(bowl);
+    this.addTo(house, bowl);
     this.bowls.push(bowl);
   }
 

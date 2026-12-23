@@ -35,6 +35,8 @@ export const PET_MARKET_FR = {
   pm_boughtToy: "C'est à toi ! Il t'attend à la maison.",
   pm_worn: 'Ça lui va trop bien !',
   pm_yum: 'Miam !',
+  pm_homeBed: 'Le panier de {name} est prêt, dans la maison des animaux !',
+  pm_homeReady: 'Tout est prêt, devant la maison des animaux !',
   // les articles
   pm_toy_squeakyBall: 'Balle qui couine',
   pm_toy_chewBone: 'Os à mâcher',
@@ -96,6 +98,8 @@ export const PET_MARKET_EN = {
   pm_boughtToy: "It's yours! It's waiting for you at home.",
   pm_worn: 'It looks so good!',
   pm_yum: 'Yum!',
+  pm_homeBed: "{name}'s bed is ready, in the pet house!",
+  pm_homeReady: 'All set, by the pet house!',
   // the items
   pm_toy_squeakyBall: 'Squeaky ball',
   pm_toy_chewBone: 'Chew bone',

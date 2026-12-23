@@ -6,6 +6,9 @@ import { isShared, marketAction, marketBuy } from '../../sim/petMarket.js';
 import { audio } from '../audio.js';
 import { BagDrop, PetMoment } from './petMarketMoments.js';
 
+const FOR_HOME = ['bed', 'toy', 'bowl']; // (ce qui s'installe à la maison)
+const HOME_NOTE = 5200; // (ms)
+
 /** Le bouton de la fiche (market : PetMarket). */
 export function buyShown(market) {
   const { game, item, pet, color } = market;
@@ -23,7 +26,16 @@ export function buyShown(market) {
   audio.ui(action.kind === 'buy' ? 'coin' : 'ok');
   market.entityOf(pet)?.applyGear?.();
   game.save();
+  if (FOR_HOME.includes(item.kind)) market.brought = { profile: game.profile, sleeper: item.kind === 'bed' ? pet : market.brought?.sleeper };
   celebrate(market, { isNew: action.kind === 'buy', sleeper });
+}
+
+/** De retour à la ferme, une ligne dit où sont ses achats (le panier d'abord). */
+export function tellAtHome(market) {
+  const { game, brought } = market;
+  market.brought = null;
+  if (brought?.profile !== game.profile || !game.world.interiors?.pethouse) return;
+  game.ui.toast(brought.sleeper ? ta('pm_homeBed', brought.sleeper) : t('pm_homeReady'), HOME_NOTE);
 }
 
 /** L'achat se voit. isNew : il vient d'être payé (sinon : une autre couleur, un panier qu'il avait déjà). */

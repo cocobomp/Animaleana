@@ -16,6 +16,8 @@ export const HAIR_TOP = 0.6;
 export const HAIR_ALONG = 0.4;
 /** Force du reflet du ciel le long des crins (× force du reflet du soleil, hHairSpec, et lumière du ciel). */
 export const HAIR_SKY_SHEEN = 0.35;
+/** Part gardée de la teinte de la lumière d'ambiance sur les crins (0 : grise). */
+const HAIR_SKY_TINT = 0.4;
 /** Part de la corde de la mèche (racine → point) dans la direction du reflet (0 : tangente propre de la carte). */
 export const HAIR_CHORD = 0.9;
 /** Écart des pointes par m/s² de rebond de l'allure (m, vers l'extérieur de la mèche). */
@@ -223,7 +225,7 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
     sh.uniforms.hairBounce = drag.bounce ?? NO_DRAG.bounce;
     sh.uniforms.hHairSpec = spec;
     sh.uniforms.hHairLift = lift;
-    const def = (high ? '#define HAIR_HQ\n' : '') + `#define HAIR_ALONG ${HAIR_ALONG.toFixed(3)}\n#define HAIR_SKY_SHEEN ${HAIR_SKY_SHEEN.toFixed(3)}\n#define HAIR_CHORD ${HAIR_CHORD.toFixed(3)}\n#define HAIR_BOUNCE ${HAIR_BOUNCE.toFixed(4)}\n#define HAIR_TEX_W ${HAIR_TEX.w.toFixed(1)}\n#define HAIR_TEX_H ${(HAIR_TEX.h + HAIR_MASS.h).toFixed(1)}\n`;
+    const def = (high ? '#define HAIR_HQ\n' : '') + `#define HAIR_ALONG ${HAIR_ALONG.toFixed(3)}\n#define HAIR_SKY_SHEEN ${HAIR_SKY_SHEEN.toFixed(3)}\n#define HAIR_SKY_TINT ${HAIR_SKY_TINT.toFixed(2)}\n#define HAIR_CHORD ${HAIR_CHORD.toFixed(3)}\n#define HAIR_BOUNCE ${HAIR_BOUNCE.toFixed(4)}\n#define HAIR_TEX_W ${HAIR_TEX.w.toFixed(1)}\n#define HAIR_TEX_H ${(HAIR_TEX.h + HAIR_MASS.h).toFixed(1)}\n`;
     sh.vertexShader = def + sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float hairG;
@@ -336,7 +338,14 @@ ${HAIR_LIGHT}`)
       // (reflet du ciel atténué : sur des normales « de volume » toutes tournées du même côté, les 4 % de
       // reflet d'un diélectrique faisaient de la crinière noire un aplat gris ; le reflet des crins, c'est
       // la bande de Kajiya-Kay)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      .replace('#include <lights_fragment_end>', `
+{
+  // (ciel bleu, surtout l'hiver : sa teinte à demi seulement — des crins noirs à l'ombre viraient au bleu marine)
+  vec3 hLw = vec3( 0.2126, 0.7152, 0.0722 );
+  irradiance = mix( vec3( dot( irradiance, hLw ) ), irradiance, HAIR_SKY_TINT );
+  iblIrradiance = mix( vec3( dot( iblIrradiance, hLw ) ), iblIrradiance, HAIR_SKY_TINT );
+}
+#include <lights_fragment_end>
 reflectedLight.indirectSpecular *= hHairSky;
 {
   // Reflet du ciel le long des crins (Kajiya-Kay, lumière venue d'en haut) : sur des crins noirs à l'ombre (queue vue de

@@ -1,6 +1,7 @@
 // Bombe et sangles posées sur un personnage réaliste : à la place mesurée sur son crâne (avatarOutfit.fitHelmet), dans
 // le repère de la tête du jeu. Les personnages dessinés gardent avatarHair.helmetFit.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { nylonMat, steelMat } from './tackModels.js';
 
@@ -11,6 +12,20 @@ function buckleShape() {
     buckle.userData.shared = true;
   }
   return buckle;
+}
+
+const merged = new WeakMap(); // sangles mesurées → les deux formes fondues
+
+/** Sangles d'un personnage en deux formes (nylon, métal) : deux appels de dessin au lieu de sept. */
+function strapShapes(measured) {
+  if (!merged.has(measured)) {
+    const place = new THREE.Matrix4();
+    const strapGeo = mergeGeometries(measured.geometries);
+    const buckleGeo = mergeGeometries(measured.buckles.map((p) => buckleShape().clone().applyMatrix4(place.makeTranslation(p.x, p.y, p.z))));
+    for (const g of [strapGeo, buckleGeo]) g.userData = { shared: true };
+    merged.set(measured, { strapGeo, buckleGeo });
+  }
+  return merged.get(measured);
 }
 
 /** Pose la bombe (tackModels.helmetModel) sur la tête de a ; renvoie ses sangles, ou null si a n'a pas de vrai crâne. */
@@ -28,16 +43,10 @@ export function wearRealHelmet(a, helmet) {
   const straps = new THREE.Group();
   straps.name = 'helmetStraps';
   if (head.straps) {
-    for (const geo of head.straps.geometries) {
-      const strap = new THREE.Mesh(geo, nylonMat(0x1a1a1a));
-      strap.receiveShadow = true;
-      straps.add(strap);
-    }
-    for (const p of head.straps.buckles) {
-      const b = new THREE.Mesh(buckleShape(), steelMat());
-      b.position.copy(p);
-      straps.add(b);
-    }
+    const { strapGeo, buckleGeo } = strapShapes(head.straps);
+    const strap = new THREE.Mesh(strapGeo, nylonMat(0x1a1a1a));
+    strap.receiveShadow = true;
+    straps.add(strap, new THREE.Mesh(buckleGeo, steelMat()));
     straps.applyMatrix4(toHead);
   }
   a.head.add(straps);

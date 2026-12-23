@@ -10,7 +10,7 @@ const NOSE_LIVER = 0x3a2219;
 const NOSE_LAGOTTO = 0x2b1b15;
 const NOSE_LAGOTTO_ORANGE = 0x523020;
 /** Rayon de la truffe peinte, rapporté à celui de la sphère gardée de la texture. */
-const RADIUS = 0.88;
+const RADIUS = 0.74;
 /** Museau court (carlin, bouledogue) : la truffe rétrécit jusqu'à cette part de sa taille (le museau tassé la
  * gonflait sur les lèvres) ; chiot : truffe un peu plus petite (la tête grossie la grossissait aussi). */
 const SHORT_SNOUT = 0.72;

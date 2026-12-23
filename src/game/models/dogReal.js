@@ -23,6 +23,7 @@ import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
+import { sculptDogHead, withoutTexels } from './dogSculpt.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -53,6 +54,7 @@ const MODEL = {
 };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -108,6 +110,10 @@ const JACK_ORBIT = 2.8;
 /** Truffe des deux modèles trop grosse (6 cm de large pour un chien de 57 cm) : part en moins, et rayon du fondu. */
 const NOSE_SHRINK = { shiba: 0.25, jack: 0.24 };
 const NOSE_FADE = 2.3;
+/** Texel des vibrisses des sourcils du shiba (u0, v0, u1, v1). */
+const SHIBA_WHISKERS = [0.404, 0.0195, 0.4075, 0.0595];
+/** Part de l'élargissement du museau que garde la truffe (labrador : un museau large, pas une truffe d'ours). */
+const NOSE_WIDEN = 0.2;
 
 /** Rétrécit les globes du jack (chiots compris), leurs paupières et l'orbite d'un même geste (aucun jour autour du globe). */
 function globeShrink({ H, I, n, total, ne, get, set, p }) {
@@ -225,6 +231,12 @@ export function realDogBase(gltf, kind) {
     const role = mesh.material.name === 'dog_eye' ? 'eye' : 'coat';
     const p = prims[role];
     if (p && mesh.geometry.attributes.position.count === p.count && mesh.geometry.index) p.lodIndex = Uint32Array.from(mesh.geometry.index.array);
+  }
+  // Vibrisses des sourcils du shiba : trois lames sombres et raides au-dessus de chaque œil, de longs cils de dessin animé.
+  if (kind === 'shiba') {
+    const p = prims.coat;
+    p.index = withoutTexels(p.index, p.uv, SHIBA_WHISKERS);
+    if (p.lodIndex) p.lodIndex = withoutTexels(p.lodIndex, p.uv, SHIBA_WHISKERS);
   }
 
   // Ensembles d'os : membres (dans l'ordre de l'interface), oreilles, queue, encolure, tête et ses descendants.
@@ -960,6 +972,8 @@ export function deformDog(base, B) {
     const f = nose0.clone().sub(E);
     f.x = 0;
     const flen = f.length();
+    const tip = nose0.clone().sub(E);
+    const noseR = base.cfg.keep.nose[0] * B.head;
     f.normalize();
     const side = V(1, 0, 0);
     for (let j = 0; j < total; j++) {
@@ -971,12 +985,13 @@ export function deformDog(base, B) {
       if (t <= 0) continue;
       const on = smooth(0, 0.25 * flen, t);
       const lat = d.dot(side);
-      p.addScaledVector(f, w * t * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on);
+      p.addScaledVector(f, w * t * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on * (B.muzzleW > 1 ? mix(NOSE_WIDEN, 1, smooth(noseR, noseR * 2, d.distanceTo(tip))) : 1));
       set(j, p);
     }
   }
   // 5b. Visage (modèle du shiba) : joues, bouche neutre, babines, crâne, stop, museau carré, paupières (dogParts.js).
   faceShape(base, B, P);
+  sculptDogHead(base, B, P);
   // 6. Oreilles : taille, puis port (dressées, pliées, tombantes) par rotation autour de la base et du pli.
   const earOps = pendantEars(B) ? [null, null] : earPlan(base, B, H);
   for (let s = 0; s < 2; s++) {
@@ -2292,8 +2307,6 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   // Os de la langue (indices contigus du squelette) : rose dans le shader jusqu'au bout.
   const tongueI = [1, 2, 3, 4, 5, 6].map((k) => base.index.get('tongue' + k)).filter((i) => i !== undefined);
   if (tongueI.length && Math.max(...tongueI) - Math.min(...tongueI) === tongueI.length - 1) uniforms.cTongue.value.set(Math.min(...tongueI), Math.max(...tongueI));
-  // Vibrisses des sourcils du shiba (lames sombres restées dans le GLB) : leur texel (mesuré sur la texture du shiba).
-  if (B.model === 'shiba') uniforms.cWhisk.value.set(0.4025, 0.0805, 0.409, 0.086);
   const keepCfg = base.cfg.keep;
   const nose = S.measure.noseTip;
   // (barbe du labradoodle : truffe gardée plus serrée — le poil sombre de la lèvre du modèle, sous la truffe, restait

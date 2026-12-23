@@ -11,6 +11,7 @@ import { h } from './dom.js';
 import { mainButton, buyNews } from './tackBuy.js';
 import { colorOf, gearName, gearThumb, modelFor, openTackPanel, priceLabel, shop, sizeChoice } from './tackCommon.js';
 import { mineList, toolsList } from './tackExtras.js';
+import { petBedShelf } from './petBed.js'; // 🧺 des paniers pour tes chiens et tes chats
 import { openItem } from './tackItem.js';
 
 /** La boutique : depuis la ferme, le comptoir, le coffre (« mes affaires ») ou un raccourci (opts.tab). */
@@ -110,7 +111,8 @@ function renderShelf(ui, shelf) {
       return items.length ? h('section', { 'data-section': s.id },
         titles ? h('h3', { class: 'ts-group' }, t(`tk_group_${s.id}`)) : null,
         h('div', { class: 'ts-grid' }, items.map((id) => tile(ui, id)))) : null;
-    }))];
+    }),
+    shelf.id === 'pets' ? petBedShelf(ui, () => showPage(ui)) : null)];
 }
 
 /** L'objet en vedette, porté par ton cheval : toucher l'image ouvre sa fiche, le bouton l'achète (ou le met). */

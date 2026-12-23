@@ -14,7 +14,7 @@ import { furnish } from './furnitureKit.js';
 import { aquarium, birdCage, catTree, counter, cubbyGoods, displayPen, kibbleRow } from './interiorProps.js';
 import { PaintedSet } from './paintedSet.js';
 import {
-  BED_TOP, CUSHIONS, catShelves, feeder, foodSacks, kennelHouse, leashRack, litterTray, looseToys, petBeds, roundRug, toyCrate,
+  CUSHIONS, catShelves, feeder, foodSacks, leashRack, litterTray, looseToys, petBeds, roundRug, toyCrate,
 } from './petFurniture.js';
 import { bakeShell, roomShell } from './roomShell.js';
 import { bakeMeshes } from './tackModels.js';
@@ -30,7 +30,6 @@ export const SHOP_PEN = {
   places: [[-1.62, 0.46, 0.2], [-0.4, 0.46, 0.15], [-1.2, 0.41, 0.82], [-0.3, 0.41, 0.85]],
 };
 const SHELF_Z = -3.1;
-const BASKET_Z = -1.75;
 
 /** Animalerie : rayons de croquettes, aquarium, présentoirs, cage à oiseaux, comptoir et vendeur. */
 export function petshopModel(label) {
@@ -102,7 +101,7 @@ export function petshopModel(label) {
   };
 }
 
-/** Maison des animaux : paniers le long du fond, arbre à chat, étagère, gamelles ; beds : où dorment les animaux rangés. */
+/** Maison des animaux : arbre à chat, étagère, gamelles, jouets. Les paniers dépendent de qui y dort : PetBedRoom.js. */
 export function petHouseModel(label) {
   const { w, d } = PETHOUSE_ROOM;
   const s = roomShell({
@@ -114,20 +113,11 @@ export function petHouseModel(label) {
   });
   const still = new THREE.Group();
   s.detail.add(still);
-  const beds = [];
-  const colors = [CUSHIONS.slate, CUSHIONS.clay, CUSHIONS.linen, CUSHIONS.sage];
-  const nests = [-3.1, -1.9, -0.7, 0.5].map((x, k) => {
-    const scale = [0.95, 1.08, 1.08, 0.95][k];
-    beds.push({ lx: x, lz: BASKET_Z, y: BED_TOP * scale });
-    return { at: [x, 0.14, BASKET_Z], rot: k % 2 ? 0.16 : -0.12, scale, color: colors[k] };
-  });
-  petBeds(s.detail, nests);
   const things = new PaintedSet();
   roundRug(things, [0, 0.14, 0.35], 1.25);
-  toyCrate(things, [-3.35, 0.14, -0.55], Math.PI / 2 + 0.1);
-  looseToys(things, [0.45, 0.16, 0.55]);
-  kennelHouse(things, [1.85, 0.14, -1.72], -0.12);
-  litterTray(things, [3.35, 0.14, -0.35], Math.PI / 2);
+  toyCrate(things, [3.58, 0.14, 0.26], Math.PI / 2 + 0.06);
+  looseToys(things, [0.5, 0.16, 1.45]);
+  litterTray(things, [3.45, 0.14, -0.52], Math.PI / 2);
   feeder(things, [-3.3, 0.14, 1.65], Math.PI / 2);
   foodSacks(things, [2.55, 0.14, 1.85], 2.9);
   s.detail.add(things.build());
@@ -141,19 +131,14 @@ export function petHouseModel(label) {
   };
   const furniture = furnish(new THREE.Group(), [
     { key: 'shelves_painted', at: [3.55, 0.14, 0.9], rot: -Math.PI / 2 },
-    { key: 'pillows', at: [-3.3, 0.14, 0.6], rot: Math.PI / 2, scale: 1.1 },
     { key: 'plant', at: [3.45, 0.14, 1.95], scale: 2.6 },
     { key: 'broom', at: [-3.7, 0.14, 2.05], tilt: -0.12, rot: 0.3 },
   ]);
   s.detail.add(furniture);
-  beds.push({ lx: -3.3, lz: 0.6, y: 0.31 }, { lx: 0.4, lz: 0.1, y: 0.02 }, { lx: -0.6, lz: 0.5, y: 0.02 }, { lx: 1.85, lz: -1.0, y: 0.01 });
   catTree(still, { at: [3.2, 0.14, -1.6], rotY: -0.5 });
-  beds.push({ lx: 3.0, lz: -1.5, y: 0.79 });
   bakeMeshes(still);
   s.rects.push(
-    { lx: -1.3, lz: BASKET_Z, hx: 2.3, hz: 0.42 },
-    { lx: 1.85, lz: -1.72, hx: 0.45, hz: 0.45 },
-    { lx: -3.35, lz: -0.55, hx: 0.2, hz: 0.3 },
+    { lx: 3.58, lz: 0.26, hx: 0.2, hz: 0.3 },
     { lx: 2.6, lz: 1.95, hx: 0.42, hz: 0.25 },
     { lx: 3.2, lz: -1.6, hx: 0.42, hz: 0.4 },
     { lx: 3.55, lz: 0.9, hx: 0.22, hz: 0.3 },
@@ -161,8 +146,7 @@ export function petHouseModel(label) {
   bakeShell(s);
   return {
     ...s,
-    beds,
-    stands: { hall: [0, 0.2] },
-    spots: { baskets: { obj: furniture, lx: -1.3, lz: -0.8 } },
+    stands: { hall: [0, 0.3] },
+    spots: { baskets: { obj: furniture, lx: -1.8, lz: -0.4 } },
   };
 }

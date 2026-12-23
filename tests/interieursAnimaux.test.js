@@ -148,9 +148,28 @@ describe('bâtiments des animaux où l\'on entre', () => {
     }
   });
 
-  it('la maison des animaux a un panier pour chacun', () => {
+  it('la maison des animaux a un panier pour chacun, et il disparaît quand l\'animal s\'en va', async () => {
+    const { PetBedRoom } = await import('../src/game/PetBedRoom.js');
+    const { createAnimal } = await import('../src/sim/animal.js');
     const world = farm();
-    expect(world.interiors.pethouse.model.beds.length).toBeGreaterThanOrEqual(8);
+    const b = world.interiors.pethouse;
+    let pets = Array.from({ length: 9 }, (_, i) => ({ ...createAnimal({ species: i % 3 ? 'dog' : 'cat', breed: i % 3 ? 'beagle' : 'europeen', ageDays: 900 }), id: `a${i}` }));
+    const entities = new Map(pets.map((data) => [data.id, { data, inside: true, scale: 1, heading: 0, root: { visible: false, position: { set(...at) { this.at = at; } }, rotation: {} } }]));
+    const room = new PetBedRoom({ world, entities, animalsHere: () => pets }, b);
+    const walls = world.colliders.length;
+    room.refresh();
+    expect(room.spots.size).toBe(9);
+    expect(world.colliders.length).toBe(walls + 9);
+    room.place(entities.values(), 0.14, true);
+    const places = [...entities.values()].map((e) => e.root.position.at);
+    places.forEach(([x, , z], i) => {
+      expect(interiors.Interiors.prototype.roomAt.call({ world }, 'pethouse', x, z)).not.toBe(null);
+      for (const [x2, , z2] of places.slice(i + 1)) expect(Math.hypot(x - x2, z - z2)).toBeGreaterThan(0.5);
+    });
+    pets = pets.slice(0, 2);
+    room.refresh();
+    expect(room.spots.size).toBe(2);
+    expect(world.colliders.length).toBe(walls + 2);
   });
 });
 

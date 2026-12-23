@@ -33,6 +33,7 @@ import { APP_FR, APP_EN } from './ui/appTexts.js'; // 📱 l'appli des stores (a
 import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 parties gardées dans des fichiers de l'appli (svf_*)
 import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
+import { PET_BED_FR, PET_BED_EN } from './ui/petBedTexts.js'; // 🧺 « Son panier » (pb_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
 import { RIDING_SCHOOL_FR, RIDING_SCHOOL_EN } from './ui/ridingSchoolTexts.js'; // 🧑‍🏫 cours d'équitation (rs_*), 🎥 vues à cheval (rv_*)
 import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses œufs
@@ -5143,6 +5144,8 @@ Object.assign(fr, GL_FR); // 3D impossible ou perdue (src/ui/noWebGL.js)
 Object.assign(en, GL_EN);
 Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.js)
 Object.assign(en, SHELL_EN);
+Object.assign(fr, PET_BED_FR); // 🧺 paniers des chiens et des chats (src/ui/petBed.js)
+Object.assign(en, PET_BED_EN);
 Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
 Object.assign(fr, RIDING_SCHOOL_FR); // 🧑‍🏫 cours d'équitation, 🎥 vues à cheval

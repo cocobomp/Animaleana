@@ -1,4 +1,4 @@
-// Le coin des animaux : paniers d'osier garnis d'un coussin, jouets, laisses au mur, gamelles, niche, griffoir,
+// Le coin des animaux : paniers d'osier garnis d'un coussin, jouets, laisses au mur, gamelles, griffoir,
 // planches à chat, sacs de litière (maison des animaux, refuge, animalerie, salon). Peu d'appels de dessin : l'osier,
 // les coussins, et tout le reste en un seul maillage (paintedSet.js).
 
@@ -113,28 +113,6 @@ export function litterTray(set, [x, y, z], rot = 0) {
   set.add(new THREE.CylinderGeometry(0.36, 0.31, 0.13, 4, 1, true), 0x6f8794, [x, y + 0.065, z], [0, rot + Math.PI / 4, 0], [1.1, 1, 0.8]);
   set.add(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 4), 0xd8d2c4, [x, y + 0.05, z], [0, rot + Math.PI / 4, 0], [1.1, 1, 0.8]);
   set.box([0.05, 0.02, 0.24], 0x4a5a64, [x + 0.16, y + 0.12, z], [0.4, rot, 0]);
-}
-
-/** Niche d'intérieur en bois, son toit à deux pans, un coussin au fond ; l'ouverture regarde +z. */
-export function kennelHouse(set, [x, y, z], rot = 0, color = 0xb88a58) {
-  const c = Math.cos(rot);
-  const s = Math.sin(rot);
-  const at = (dx, dy, dz) => [x + dx * c + dz * s, y + dy, z - dx * s + dz * c];
-  const dark = 0x6d4a2c;
-  for (const sx of [-1, 1]) {
-    set.box([0.03, 0.5, 0.78], color, at(sx * 0.4, 0.25, 0), [0, rot, 0]);
-    set.box([0.19, 0.52, 0.03], color, at(sx * 0.31, 0.26, 0.38), [0, rot, 0]);
-    set.add(new THREE.BoxGeometry(0.56, 0.035, 0.92), dark, at(sx * 0.225, 0.68, 0.01), [0, rot, -sx * 0.62]);
-  }
-  set.box([0.8, 0.5, 0.03], color, at(0, 0.25, -0.38), [0, rot, 0]);
-  set.box([0.8, 0.03, 0.78], dark, at(0, 0.03, 0), [0, rot, 0]);
-  const gable = new THREE.Shape();
-  gable.moveTo(-0.41, 0);
-  gable.lineTo(0.41, 0);
-  gable.lineTo(0, 0.31);
-  for (const dz of [0.365, -0.395]) set.add(new THREE.ExtrudeGeometry(gable, { depth: 0.03, bevelEnabled: false }), color, at(0, 0.5, dz), [0, rot, 0]);
-  set.box([0.44, 0.03, 0.035], color, at(0, 0.5, 0.38), [0, rot, 0]);
-  set.add(new THREE.SphereGeometry(0.3, 16, 8), CUSHIONS.slate, at(0, 0.07, 0.04), [0, rot, 0], [1.1, 0.3, 1.1]);
 }
 
 /** Patères et laisses au mur (repère du mur : u le long, y, la pièce vers +z). */

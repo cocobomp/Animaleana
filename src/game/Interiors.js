@@ -30,12 +30,13 @@ import { t, L } from '../i18n.js';
 import { reducedMotion } from '../ui/dom.js';
 // Animalerie, refuge, clinique et maison des animaux où l'on entre (src/game/interiorPlaces.js) ; meubles tout faits.
 import {
-  PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse, placeHousedPets,
+  PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse,
 } from './interiorPlaces.js';
 import { requestFurniture } from './models/furnitureKit.js';
 import { InteriorWarmup } from './interiorWarmup.js';
 import { InsideView } from './insideView.js';
 import { RoomVeil } from './roomVeil.js';
+import { PetBedRoom, homeBasket } from './PetBedRoom.js'; // 🧺 un panier par chien et par chat
 
 // ---------------------------------------------------------------- repères
 
@@ -751,7 +752,12 @@ export class Interiors {
     const ph = this.world.interiors.pethouse;
     if (ph) {
       const floorY = this.world.heightAt(ph.x, ph.z) + ph.model.floorY;
-      placeHousedPets(this.game.entities.values(), ph, (lx, lz) => toWorld(ph, lx, lz), floorY, inside === 'pethouse');
+      if (this.petRoom?.b !== ph) {
+        this.petRoom?.clear();
+        this.petRoom = new PetBedRoom(this.game, ph);
+      }
+      this.petRoom.update(dt, !!ph.model.detail.visible);
+      this.petRoom.place(this.game.entities.values(), floorY, inside === 'pethouse');
     }
   }
 
@@ -853,9 +859,7 @@ export class Interiors {
     hs.blanket.scale.y = messy ? 2.2 : 1;
     hs.heaters.visible = hasUpgrade(f, 'house', 'heater');
     hs.robot.visible = hasUpgrade(f, 'house', 'vacuum');
-    const fancy = hasUpgrade(f, 'house', 'basket');
-    hs.cushion.material.color.setHex(fancy ? 0xa8604e : 0x8a9caa);
-    hs.basket.scale.setScalar(fancy ? 1.15 : 1);
+    homeBasket(this.game, hs.basket, hasUpgrade(f, 'house', 'basket'));
   }
 
   /**

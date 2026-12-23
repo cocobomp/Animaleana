@@ -45,6 +45,8 @@ const UDDER = { near: 0.05, far: 0.16, len: 0.02 };
 const TRIM = 0.03;
 /** Pendant un soin, le poil s'arrête au-dessus de la mamelle à moins de tant de ses bords (m), au ventre ailleurs. */
 const CLEAR = 0.04;
+/** Le poil né derrière la mamelle (la queue) s'arrête plus haut encore : on le voit devant elle, de plus près. */
+const BEHIND = 2;
 /** Lumière enveloppante du poil. */
 const WRAP = 0.35;
 
@@ -114,7 +116,8 @@ function settle(hair, down) {
 function trimLine(land, { x, z }) {
   const isNearUdder = Math.abs(x) < land.udderHalf + CLEAR && z < land.udderFront + CLEAR;
   const s = Math.sin(x * 1271.7 + z * 743.1) * 43758.5453;
-  return (isNearUdder ? land.udderTop : land.bellyY) + 0.03 * (s - Math.floor(s));
+  const line = isNearUdder ? land.udderTop + BEHIND * Math.max(0, land.udderBack - z) : land.bellyY;
+  return line + 0.03 * (s - Math.floor(s));
 }
 
 /** Le poil en un point de la peau (furSow.js sowCards), ou null. land : repères du gabarit (hairLand). */
@@ -146,7 +149,7 @@ function hairLand({ measure: { bellyY, topY, hipZ, shZ, eyeL, noseZ, kneeY: [kne
   const v = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) if (goatPart.getY(i) > 0.5) udder.expandByPoint(v.fromBufferAttribute(position, i));
   udder.getCenter(v);
-  const edges = { udderHalf: udder.max.x, udderFront: udder.max.z, udderTop: udder.max.y };
+  const edges = { udderHalf: udder.max.x, udderFront: udder.max.z, udderBack: udder.min.z, udderTop: udder.max.y };
   return { ...edges, bellyY, topY, hipZ, shZ, noseZ, kneeY, hockY, midZ: (hipZ + shZ) / 2, eyeX: eyeL.c.x, eyeY: eyeL.c.y, eyeZ: eyeL.c.z, eyeR: eyeL.r, udderY: v.y, udderZ: v.z };
 }
 

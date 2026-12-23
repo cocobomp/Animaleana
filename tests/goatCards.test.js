@@ -24,7 +24,7 @@ const breathe = () => new Promise((done) => setImmediate(done));
 afterEach(() => Object.assign(gfx, before));
 
 /** Repères d'une chèvre adulte de taille 1 (m). */
-const LAND = { bellyY: 0.3, topY: 0.763, hipZ: -0.55, shZ: 0.134, noseZ: 0.663, kneeY: 0.2, hockY: 0.273, midZ: -0.21, eyeX: 0.055, eyeY: 0.691, eyeZ: 0.56, eyeR: 0.015, udderY: 0.36, udderZ: -0.46, udderHalf: 0.07, udderFront: -0.38, udderTop: 0.44 };
+const LAND = { bellyY: 0.3, topY: 0.763, hipZ: -0.55, shZ: 0.134, noseZ: 0.663, kneeY: 0.2, hockY: 0.273, midZ: -0.21, eyeX: 0.055, eyeY: 0.691, eyeZ: 0.56, eyeR: 0.015, udderY: 0.36, udderZ: -0.46, udderHalf: 0.07, udderFront: -0.38, udderBack: -0.59, udderTop: 0.44 };
 const plan = (breed, options = {}) => goatCardPlan(goatBuild({ breed }, options));
 /** Le poil en un point de la peau, ou null ; keep : ce qu'il en reste pendant un soin sous le ventre. */
 function hairAt(breed, position, region = {}, options = {}) {
@@ -81,6 +81,8 @@ describe('poil de chaque race', () => {
     // (celui de la croupe et de la queue s'arrête au-dessus de la mamelle, celui des cuisses pend à côté)
     const rump = hairAt('col_noir', [0.02, 0.6, -0.62]);
     expect(0.6 - rump.len * rump.keep).toBeGreaterThanOrEqual(LAND.udderTop);
+    const tail = hairAt('col_noir', [0.02, 0.6, -0.66]);
+    expect(tail.len * tail.keep).toBeLessThan(0.05);
     expect(hairAt('col_noir', [0.14, 0.6, -0.62]).keep).toBe(1);
     expect(hairAt('alpine', FLANK).keep).toBe(1);
   });

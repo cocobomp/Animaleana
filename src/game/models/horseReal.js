@@ -18,8 +18,6 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
-import { horseFurPlan, makeHorseShells } from './horseFur.js';
-import { furShellCount, makeFurUniforms } from './furShells.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { fineCoat } from './horseFine.js';
@@ -4241,28 +4239,10 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     mane.geometry = l ? S.hairLod : S.hairGeo;
     if (lashes) lashes.visible = !l;
   };
-  // Poil en couches (horseFur.js) : gros plans des soins seulement, sur le pelage d'origine.
-  let shells = null;
-  model.setFurCloseUp = (on) => {
-    const plan = horseFurPlan(B, gfx.winterCoat.value);
-    const n = on ? furShellCount(plan.n, { closeUp: true }) : 0;
-    if (n && !shells) {
-      shells = makeHorseShells({
-        geo: S.coatGeo, coatMat, uniforms: makeFurUniforms(plan), plan, parent: root, hb,
-        make: (g, m) => {
-          const layer = new HorseMesh(g, m, hb);
-          layer.bind(skeleton, new THREE.Matrix4());
-          return layer;
-        },
-      });
-    }
-    shells?.setCount(n);
-  };
   let disposed = false;
   model.dispose = () => {
     if (disposed) return;
     disposed = true;
-    shells?.dispose();
     model.anim.dispose();
     releaseShape(S);
   };

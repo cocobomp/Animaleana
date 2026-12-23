@@ -24,7 +24,7 @@ import { loadRealGoatGltf } from './fixtures/realGoatGltf.js';
 vi.setConfig({ testTimeout: 180000 });
 
 const STUB_V = '#include <common>\n#include <begin_vertex>\n#include <morphtarget_vertex>\n#include <skinning_vertex>';
-const STUB_F = '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <roughnessmap_fragment>\n#include <emissivemap_fragment>\n#include <alphatest_fragment>';
+const STUB_F = '#include <common>\n#include <clipping_planes_fragment>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <roughnessmap_fragment>\n#include <emissivemap_fragment>\n#include <alphatest_fragment>';
 const compile = (m) => {
   const sh = { uniforms: {}, vertexShader: STUB_V, fragmentShader: STUB_F };
   m.onBeforeCompile(sh, {});

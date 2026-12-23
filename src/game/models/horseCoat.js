@@ -250,18 +250,19 @@ hEarIn = 0.0;
   float aaW = clamp(length(fwidth(P)) * 22.0 - 0.15, 0.0, 1.0);
   vec3 c = hNatCoat * 0.9;
 
-  // Poil couché : traînées fines dans le sens du poil (et mèches un peu plus larges, lisibles à quelques mètres), sur la
+  // Poil couché : traînées fines dans le sens du poil sur la
   // couleur et surtout sur le reflet satiné (hStreak) — il se casse en poils au lieu d'une plage lisse de plastique.
   hHairFrame(P);
   {
-    float fine = mix(hNoise(hHairQ * vec3(520.0, 520.0, 34.0)), 0.5, clamp(aa * 1.6, 0.0, 1.0));
-    float wide = mix(hNoise(hHairQ * vec3(110.0, 110.0, 9.0) + hSeed), 0.5, aaW);
-    hStreak = mix(0.0, (fine - 0.5) * 1.2 + (wide - 0.5) * 0.22, hHairSet * (1.0 - 0.75 * headW) * (1.0 - isHoof));
-    c *= 1.0 + hStreak * 0.16;
+    // (rien à calculer au loin, où un pixel couvre plusieurs poils)
+    float fineK = 1.0 - clamp(aa * 1.6, 0.0, 1.0);
+    float fine = fineK > 0.0 ? mix(0.5, hNoise(hHairQ * vec3(520.0, 520.0, 34.0)), fineK) : 0.5;
+    hGrainV = fine;
+    hStreak = mix(0.0, (fine - 0.5) * 1.2, hHairSet * (1.0 - 0.75 * headW) * (1.0 - isHoof));
+    // (poil d'hiver : plus long et plus mat, ses poils se lisent davantage)
+    c *= 1.0 + hStreak * (0.16 + 0.2 * hWinter);
   }
 
-  // (grain du poil, en traînées le long du corps : casse le reflet)
-  hGrainV = mix(hNoise(P * vec3(240.0, 120.0, 45.0)), 0.5, aa);
   // Reflets doux : zones un peu plus chaudes ou plus froides, jamais un aplat.
   float n1 = hFbm(P * 2.3 + hSeed);
   c *= 0.93 + n1 * 0.14;
@@ -438,7 +439,10 @@ ${NATURAL_BODY}
 
   // Balzanes : blanc en bas des membres (hauteur propre à chaque membre).
   float sockH = legI < 0.5 ? hSocks.x : legI < 1.5 ? hSocks.y : legI < 2.5 ? hSocks.z : hSocks.w;
-  float sock = isLeg * step(0.01, sockH) * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07 + hHairTuft(aa) * 0.045));
+  float sock = 0.0;
+  if (sockH > 0.01 && isLeg > 0.5 && h < sockH + 0.1) {
+    sock = isLeg * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07 + hHairTuft(aa) * 0.045));
+  }
   sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
   c = mix(c, hWhite, sock);
 
@@ -898,6 +902,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
     hLegWet: { value: 0 },
     // (sueur : poil mouillé, plus foncé — après un galop ; AnimalEntity.coatCare)
     hSweat: { value: 0 },
+    hWinter: gfx.winterCoat,
     hSkyRim: gfx.skyRim,
     hFill: gfx.horseFill,
   };

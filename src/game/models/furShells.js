@@ -98,7 +98,9 @@ const shellPushV = (lenCode) => /* glsl */ `
  * brin d'une teinte un peu à lui ; y, bouts des poils éclaircis (reflet) ; z, brins groupés en mèches (taille des
  * mèches, en cellules : 0 sans).
  */
-const shellDiscardF = (keepCode, pos) => /* glsl */ `
+const shellStrandF = (pos) => /* glsl */ `
+float shCov = 0.0;
+float shTint = 0.0;
 {
   vec3 g = ${pos} * cShellCell;
   if (cShellStyle.z > 0.0) {
@@ -110,13 +112,21 @@ const shellDiscardF = (keepCode, pos) => /* glsl */ `
   float h = shHash(cell + 11.0);
   float r = 0.52 * pow(max(0.0, 1.0 - cShellK), 0.5) * (0.6 + 0.4 * h);
   float aa = max(0.12, length(fwidth(g)) * 0.9);
-  float shCov = (1.0 - smoothstep(r - aa, r + aa, length(f))) * smoothstep(cShellK * 0.5 - 0.1, cShellK * 0.5 + 0.1, h);
+  shCov = (1.0 - smoothstep(r - aa, r + aa, length(f))) * smoothstep(cShellK * 0.5 - 0.1, cShellK * 0.5 + 0.1, h);
   shCov *= smoothstep(0.0012, 0.003, vShellLen) * (0.95 - 0.45 * cShellK);
+  // (entre les brins, rien à peindre : écarté avant la robe et l'éclairage, l'essentiel du coût d'une couche)
+  if (shCov < 0.02) discard;
+  shTint = shHash(cell + 5.7) - 0.5;
+}`;
+
+/** Le brin, une fois la robe peinte : endroits sans poil (keepCode), teinte propre et bout plus clair. */
+const shellColorF = (keepCode) => /* glsl */ `
+{
   ${keepCode}
   if (shCov < 0.02) discard;
   diffuseColor.a = shCov;
   diffuseColor.rgb *= 0.82 + 0.24 * cShellK;
-  diffuseColor.rgb *= 1.0 + cShellStyle.x * (shHash(cell + 5.7) - 0.5) + cShellStyle.y * cShellK * cShellK;
+  diffuseColor.rgb *= 1.0 + cShellStyle.x * shTint + cShellStyle.y * cShellK * cShellK;
 }`;
 
 /**
@@ -131,6 +141,7 @@ const shellDiscardF = (keepCode, pos) => /* glsl */ `
  * - keepNormalMap : garder la carte de normales du pelage (relief des mèches de la laine du mouton) ;
  * - keepAoMap : garder la texture de l'emplacement d'occlusion (masque de la robe de la vache, cowCoat.js) ;
  * - pos : varying de la position de repos au fragment (vCmpPos : chats, chiens, lapins ; vSRest : mouton…) ;
+ * - define : nom défini en tête du fragment shader (la robe peut y sauter des détails) ;
  * - key : clé du programme (une par espèce : les couches d'un animal ne diffèrent que par leurs uniformes).
  * Couches dessinées après les objets opaques, dans l'ordre (renderOrder croissant, voir FurShells).
  */
@@ -160,7 +171,10 @@ export function furShellMaterial(coatMat, opts) {
       .replace(anchor, `${anchor}\n${shellPushV(len)}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHELL_HEAD_F}`)
-      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${shellDiscardF(keep, pos)}`);
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${shellStrandF(pos)}`)
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${shellColorF(keep)}`);
+    // (define : détails de la robe inutiles sur un brin, voir catCoat.js)
+    if (opts.define) sh.fragmentShader = `#define ${opts.define}\n${sh.fragmentShader}`;
   };
   mat.customProgramCacheKey = () => key;
   mat.side = THREE.FrontSide;

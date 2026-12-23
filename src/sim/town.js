@@ -68,6 +68,44 @@ export function pickRoadEvent(last, rng = Math.random) {
   return list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
 }
 
+// Ce qu'il faut à un chien pour marcher en laisse : [emplacement, objet, couleur].
+const LEAD = [['neck', 'collar', 'red'], ['leash', 'leash', 'red']];
+
+/** Un chien sans collier ou sans laisse : prêtés pour la ville (rendus au retour, jamais enregistrés). */
+export function lendLead(a) {
+  if (a.species !== 'dog') return;
+  a.gear ??= {};
+  for (const [slot, item, color] of LEAD) {
+    a.gear[slot] ??= { item, color, own: true, lent: true };
+  }
+}
+
+/** Rend ce qui était prêté. */
+function giveBackLead(a) {
+  for (const [slot] of LEAD) if (a.gear?.[slot]?.lent) delete a.gear[slot];
+}
+
+/** Ce que disent les passants : jamais deux à la fois, ni souvent. (m, s) */
+export const TALK = { near: 5, beside: 1.7, first: 14, every: 50, shown: 12, leave: 7 };
+
+/**
+ * Un passant l'aborde : de quel animal parle-t-il, et que dit-il ? pets : ses animaux présents ; last : le dernier mot ;
+ * isLost : première visite, elle n'est pas encore entrée dans l'animalerie. Renvoie { id, pet } ; les textes town_say_*.
+ */
+export function pickTalk({ pets, last = null, isLost = false }, rng = Math.random) {
+  if (isLost) return { id: 'market', pet: null };
+  if (!pets.length) return { id: 'hello', pet: null };
+  const pet = pets[Math.min(pets.length - 1, Math.floor(rng() * pets.length))];
+  const list = (pet.species === 'cat' ? ['cat', 'breed', 'name'] : ['breed', 'name', 'soft']).filter((id) => id !== last);
+  return { id: list[Math.min(list.length - 1, Math.floor(rng() * list.length))], pet };
+}
+
+/** On lui a dit qu'il était beau : il est content. */
+export function pleasePet(a) {
+  a.needs.affection = Math.min(100, (a.needs.affection ?? 50) + PLEASED);
+}
+const PLEASED = 6;
+
 /** L'arrivée en ville : la joueuse et ses animaux y sont. Ne compte pas comme un voyage (ni visited, ni trophées). */
 export function arriveInTown(p, ids) {
   const s = townState(p);
@@ -75,8 +113,10 @@ export function arriveInTown(p, ids) {
   for (const a of p.animals) {
     if (!ids.includes(a.id)) continue;
     a.location = TOWN_ID;
-    a.following = true;
+    a.following = a.species === 'dog'; // (les chats : dans le sac à dos)
+    a.leashed = a.species === 'dog';
     delete a.pos;
+    lendLead(a);
   }
   p.place = TOWN_ID;
 }
@@ -87,7 +127,9 @@ export function comeHome(p) {
     if (a.location !== TOWN_ID) continue;
     a.location = p.home;
     a.following = false;
+    a.leashed = false;
     delete a.pos;
+    giveBackLead(a);
   }
   if (inTown(p)) p.place = p.home;
 }

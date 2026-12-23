@@ -113,7 +113,7 @@ export class RoadView {
     this.ground.tint(this.meadow);
     this.scene.add(this.ground.group);
     this.roadside = new Roadside(this.scene, {
-      isTrail: this.trail, season, clearSide: SIDE, seed: this.trip.km, landAt: () => this.land, signText: L(this.landB.place.name),
+      isTrail: this.trail, season, clearSide: SIDE, bothSides: this.opts.bothSides, seed: this.trip.km, landAt: () => this.land, signText: L(this.landB.place.name),
     });
     this.raiseHills();
     this.halt = null;
@@ -165,7 +165,7 @@ export class RoadView {
     this.crossCountry(progress(trip), dt);
     this.updateHalt(step, isHalted, stop, speedMul > 0 ? flow?.hoursPerSecond?.() : 0);
     const at = this.halt?.position.z;
-    this.roadside.move(step, at === undefined ? null : [at - HALT.clear, at + HALT.clear]);
+    this.roadside.move(step, at === undefined ? this.keepClear ?? null : [at - HALT.clear, at + HALT.clear]);
     this.updateCarrier(dt, step, ctrl, flow);
     this.updateCamera(dt, ctrl);
     this.light(dt);

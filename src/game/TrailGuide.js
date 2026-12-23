@@ -218,6 +218,12 @@ export class TrailGuide {
       this.worldGroup = null;
       return;
     }
+    // 🏘️ En ville : ses visiteurs l'attendent à la ferme, pas ici.
+    if (g.town?.active) {
+      if (this.visitors.length) this.clearVisitors();
+      this.worldGroup = null;
+      return;
+    }
     if (g.world.group !== this.worldGroup || g.profile !== this.profileRef) this.sync();
     for (const v of this.visitors) v.update(dt, g.player.position);
     this.acc += dt;

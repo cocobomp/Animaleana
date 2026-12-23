@@ -4,7 +4,7 @@
 //
 // Le jeu n'appelle qu'une chose à chaque image : game.events.update(dt).
 // Pour tester dans la console : animaleana.game.events.force('storm')
-//   (types : storm, heatwave, coldSnap, injury, escape, lostPet, neighbour, birth, fair),
+//   (types : storm, heatwave, coldSnap, injury, escape, lostPet, neighbour, fair),
 //   puis .end('success' | 'fail') pour voir l'écran de fin.
 
 import * as THREE from 'three';
@@ -39,7 +39,6 @@ const FAIR_SPOT = { x: 5, z: 15 };
 // Zones vivantes (déplacées par la vue d'ensemble, src/game/coreLayout.js) : lues au moment de l'usage.
 const areaOf = (group) => (group === 'paddock' ? HOME.horse : PEN);
 const DOOR_OF = { paddock: 'stable', pen: 'pen' };
-const BABY_EMOJI = { horse: '🐴', sheep: '🐑', goat: '🐐', cow: '🐄' };
 
 export class Events {
   constructor(game) {
@@ -93,6 +92,10 @@ export class Events {
       return;
     }
     if (!this.banner) this.banner = new EventBanner(g.ui, () => this.go());
+    if (g.town?.active) {
+      this.pause();
+      return;
+    }
     if (g.world.group !== this.worldGroup || g.profile !== this.profileRef) this.sync();
 
     // La météo de l'événement (orage, canicule, neige) : on prévient le jeu quand elle change.
@@ -116,10 +119,19 @@ export class Events {
     this.animate(dt);
   }
 
+  /** 🏘️ En ville, la ferme attend : rien de nouveau, et pas de retard pour ce qui est en cours. */
+  pause() {
+    const { clock } = this.game.profile;
+    const ev = eventState(this.game.profile).active;
+    if (ev && this.lastClock !== null) ev.deadline += Math.max(0, clock - this.lastClock);
+    this.lastClock = clock;
+    this.banner.hide();
+  }
+
   /** Météo imposée par l'événement en cours (utilisée par Game.updateWeather et Game.temperature). */
   weatherOverride() {
     const p = this.game.profile;
-    return p ? eventWeather(p, p.clock, p.place) : null;
+    return p ? eventWeather(p, p.clock, this.game.skyPlace ?? p.place) : null; // (🏘️ en ville : le ciel de la ferme)
   }
 
   tick(hours) {
@@ -209,7 +221,7 @@ export class Events {
 
   targetPos(ev) {
     const e = this.game.entities.get(ev.targetId);
-    if (ev.type === 'escape' || ev.type === 'birth') return e?.position ?? null;
+    if (ev.type === 'escape') return e?.position ?? null;
     if (ev.type === 'neighbour') return NEIGHBOUR_SPOT;
     if (ev.type === 'fair') return FAIR_SPOT;
     if (ev.type === 'lostPet') return this.strayEntity?.position ?? null;
@@ -264,7 +276,6 @@ export class Events {
     const res = resolveEvent(p, ev, outcome, ctx);
     const who = ev.data.who ?? {};
     const a = p.animals.find((x) => x.id === ev.targetId);
-    let extra = null;
     let caught = false; // l'animal échappé a été rattrapé à cheval (monté)
     if (ev.type === 'escape' && a) {
       const e = g.entities.get(a.id);
@@ -281,16 +292,6 @@ export class Events {
         caught = g.player.mount === e;
         if (!caught && !a.following && e) g.toggleFollow(a);
         e?.emit('❤️', 3);
-      }
-    }
-    if (ev.type === 'birth' && outcome !== 'cancel') {
-      const father = p.animals.find((x) => x.id === ev.data.fatherId);
-      // Les petits naissent maintenant (gestation terminée).
-      if (a && a.location === p.place) {
-        a.pregnant = { due: g.day, father: father?.id ?? a.id };
-        const before = p.animals.length;
-        g.checkBirths();
-        extra = p.animals.slice(before).map((b) => b.name).join(', ') || null;
       }
     }
     if (ev.type === 'lostPet') this.removeStray(ev.data.choice === 'adopt');
@@ -315,7 +316,7 @@ export class Events {
     const params = {
       name: ev.type === 'neighbour' ? ev.data.neighbour.name : ev.type === 'lostPet' && ev.data.choice === 'adopt' ? (a?.name ?? who.name) : who.name,
       g: ev.type === 'neighbour' ? ev.data.neighbour.sex : who.sex,
-      names, kind: t(`ev_kind_${who.species}`), babies: extra ?? '',
+      names, kind: t(`ev_kind_${who.species}`),
       shelter: t(`ev_shelter_${who.species === 'horse' ? 'paddock' : 'pen'}`),
       part: t(who.species === 'horse' ? 'ev_part_horse' : 'ev_part'), // (« Sa jambe va vite guérir » : un cheval a des jambes)
     };
@@ -330,7 +331,7 @@ export class Events {
     }
     if (res.sick.length) lines.push(t('ev_caughtCold', { names: res.sick.join(', ') }));
     this.pendingResult = {
-      win, emoji: win ? (ev.type === 'fair' ? '🎀' : ev.type === 'birth' ? BABY_EMOJI[who.species] ?? '🍼' : '🎉') : '😕',
+      win, emoji: win ? (ev.type === 'fair' ? '🎀' : '🎉') : '😕',
       title: t(win ? 'ev_win' : 'ev_fail'), text: t(key, params), lines,
       onClose: () => { if (win) g.xp('event'); },
     };
@@ -353,8 +354,6 @@ export class Events {
       case 'injury':
       case 'escape':
         return t(`ev_${ev.type}_title`, { name: who.name, g: who.sex });
-      case 'birth':
-        return t('ev_birth_title', { name: who.name, g: 'f', baby: t(`ev_baby_${who.species}`) });
       case 'lostPet':
         return t('ev_lostPet_title', { kind: t(`ev_kind_${who.species}`) });
       case 'neighbour':
@@ -370,7 +369,6 @@ export class Events {
     if (ev.type === 'injury') p.cause = t(`ev_cause_${ev.data.cause}`, { part: t(who.species === 'horse' ? 'ev_part_horse' : 'ev_part') }); // (la jambe d'un cheval, la patte des autres)
     if (ev.type === 'escape') p.shelter = t(`ev_shelter_${who.species === 'horse' ? 'paddock' : 'pen'}`);
     if (ev.type === 'neighbour') Object.assign(p, { name: ev.data.neighbour.name, g: ev.data.neighbour.sex, task: t(`ev_task_${ev.data.task}`) });
-    if (ev.type === 'birth') Object.assign(p, { g: 'f', baby: t(`ev_baby_${who.species}`) });
     if (ev.type === 'storm') p.where = this.stormWhere(); // (« les chevaux à l'écurie et les petits animaux à la maison »)
     return t(`ev_${ev.type}_intro`, p);
   }
@@ -417,8 +415,6 @@ export class Events {
         const n = ev.data.neighbour;
         return { text: t('ev_step_meet', { name: n.name, g: n.sex }), pos, y: 2.6, go: () => g.walkTo(pos, 1.8, () => this.askNeighbour(ev)) };
       }
-      case 'stay':
-        return { text: ta('ev_step_stay', a), ...onAnimal(null) };
       case 'brush':
         return { text: ta('ev_step_brush', a), ...onAnimal(() => g.ui.openAnimalActions(a)) };
       case 'stand': {
@@ -441,7 +437,6 @@ export class Events {
     if (ev.type === 'storm') return t('ev_prog_shelter', { done: pr.done, total: pr.total });
     if (ev.type === 'coldSnap') return t('ev_prog_warm', { done: pr.done, total: pr.total });
     if (ev.type === 'heatwave') return t('ev_prog_water', { done: pr.done, total: pr.total });
-    if (ev.type === 'birth') return t('ev_prog_birth', { pct: Math.round((pr.done / pr.total) * 100) });
     return null;
   }
 
@@ -473,7 +468,7 @@ export class Events {
       urgent: minutesLeft(ev, g.profile.clock) < 30,
       prog: ptext ? { text: ptext, ratio: progress.total ? progress.done / progress.total : 0 } : null,
       // Déjà tout près de la maman : il suffit de rester là.
-      canGo: !!info?.go && !(s.step?.step === 'stay' && compass && compass.dist < 9),
+      canGo: !!info?.go,
       compass,
     });
   }

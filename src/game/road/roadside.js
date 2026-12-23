@@ -108,14 +108,14 @@ export class Roadside {
   }
 
   plantTrees(root, stopSide, land) {
-    const { season, clearSide, isTrail } = this.opts;
+    const { season, clearSide, isTrail, bothSides } = this.opts;
     const count = COUNT[gfx.quality === 'high' ? 'high' : 'low'];
     const type = land.place.trees;
     const pines = type === 'pine' ? 0 : PINES[season] ?? PINES.other;
     const near = isTrail ? [6, 24] : [10.5, 28];
     const contacts = [];
     for (const side of [-1, 1]) {
-      const parent = side === clearSide ? stopSide : root;
+      const parent = bothSides || side === clearSide ? stopSide : root;
       const list = this.spots(Math.round((count.near / 2) * land.tree), near, [0.8, 1.35], side);
       const cut = Math.round(list.length * pines);
       parent.add(this.woods('pine', list.slice(0, cut), land, true), this.woods(type, list.slice(cut), land, true));
@@ -129,13 +129,13 @@ export class Roadside {
   }
 
   plantEdges(root, stopSide, land, n) {
-    const { season, clearSide, isTrail, signText } = this.opts;
+    const { season, clearSide, isTrail, signText, bothSides } = this.opts;
     const { rng } = this;
     const count = COUNT[gfx.quality === 'high' ? 'high' : 'low'];
     // D'un côté une clôture de pré, de l'autre une haie champêtre ; ça change d'un tronçon à l'autre.
     const hedgeSide = n % 2 ? 1 : -1;
     const at = isTrail ? 3.6 : 8.6;
-    const parentOf = (side) => (side === clearSide ? stopSide : root);
+    const parentOf = (side) => (bothSides || side === clearSide ? stopSide : root); // (bothSides : dégagé des deux côtés — src/game/town/TownRoad.js)
     parentOf(-hedgeSide).add(fence(-hedgeSide * at, isTrail));
     const hedge = [];
     for (let z = 0; z < CHUNK; z += 1.5) {

@@ -3,13 +3,23 @@
 
 import * as THREE from 'three';
 
-import { arriveInTown, chosenPets, comeHome, inTown } from '../../sim/town.js';
+import { arriveInTown, chosenPets, comeHome, inTown, townState } from '../../sim/town.js';
 import { t } from '../../i18n.js';
-import { onPaving, TOWN_CAR, TOWN_START } from './townPlaces.js';
+import { openTackShop } from '../../ui/tack.js';
+import { CatPack } from './CatPack.js';
+import { TownFolk } from './TownFolk.js';
+import { onPaving, TOWN_START } from './townPlaces.js';
 
 const DOOR_REACH = 1.2; // (m)
-const CAR_REACH = 2.6; // (m) : à côté de la voiture
+const DOOR_OUT = 1.4; // (m) : devant la porte
+const FOCUS_REACH = 2.6; // (m) : les portes et la voiture passent avant ses animaux
 const PET_GAP = 0.9; // (m) : ses animaux en rang à côté d'elle
+const HALO = 0.62; // (opacité des halos des réverbères, en pleine nuit)
+const FLAG = { near: 9, height: 4.6, color: 0xffc34d }; // la flèche de la première visite
+// Où l'on descend à la ferme, si la voiture n'a pas de place dans la cour.
+const HOME_START = { x: 0, z: -6, look: { x: 0, z: -20 } };
+// Au pied, à plusieurs : à gauche, à droite, puis derrière. calm : moins distraits que dans la cour.
+const HEELS = [{ left: 0.72, fwd: 0.3 }, { left: -0.72, fwd: 0.3 }, { left: 1.15, fwd: -0.45 }, { left: -1.15, fwd: -0.45 }].map((h) => ({ ...h, calm: 0.72 }));
 
 /** Place la joueuse en (x, z), tournée vers look, la caméra derrière elle. */
 function standAt(game, { x, z, look }) {
@@ -24,11 +34,21 @@ function standAt(game, { x, z, look }) {
 export class Town {
   constructor(game) {
     this.game = game;
+    this.worldGroup = null; // (le décor où les portes sont posées)
+    this.isFirstVisit = false;
+    this.folk = null; // les passants
+    this.pack = null; // le sac à dos des chats
   }
 
   /** En ville en ce moment ? */
   get active() {
     return inTown(this.game.profile);
+  }
+
+  /** Ce qui se fait à la ferme (séances, chantier) : pas en ville. Vrai si on y est (elle est prévenue). */
+  refuses() {
+    if (this.active) this.game.ui.toast(t('town_atFarm'), 3500);
+    return this.active;
   }
 
   /** Le bruit des pas : la pierre des pavés, l'herbe autour. */
@@ -41,14 +61,15 @@ export class Town {
     const g = this.game;
     if (!g.profile || this.active) return;
     arriveInTown(g.profile, ids);
+    this.isFirstVisit = townState(g.profile).trips === 1;
     this.lineUp(ids, TOWN_START);
     g.loadPlace(g.profile.place);
     standAt(g, TOWN_START);
-    this.openDoors();
+    this.settle();
     g.save();
   }
 
-  /** Le retour à la ferme : tout le monde descend. */
+  /** Le retour à la ferme : tout le monde descend, à côté de la voiture. */
   leave() {
     const g = this.game;
     if (!this.active) return;
@@ -56,7 +77,14 @@ export class Town {
     comeHome(g.profile);
     this.lineUp(ids, HOME_START);
     g.loadPlace(g.profile.place);
-    standAt(g, HOME_START);
+    this.settle();
+    const start = g.farmCar.homeStart() ?? HOME_START;
+    standAt(g, start);
+    this.lineUp(ids, start);
+    for (const id of ids) {
+      const e = g.entities.get(id);
+      if (e) e.position.set(e.data.pos[0], g.world.heightAt(...e.data.pos), e.data.pos[1]);
+    }
     g.save();
   }
 
@@ -69,30 +97,114 @@ export class Town {
     });
   }
 
-  /** Les portes et la voiture : le bouton d'action quand on est à côté. */
+  // ---------------------------------------------------------------- le décor qui vit
+
+  /** Un décor tout neuf (arrivée, langue changée) : les portes, la place de chacun, les passants. */
+  settle() {
+    const g = this.game;
+    this.clear();
+    this.worldGroup = g.world.group;
+    document.body.classList.toggle('in-town', this.active);
+    if (!this.active) return;
+    this.openDoors();
+    const dogs = g.animalsHere().filter((a) => a.species === 'dog');
+    dogs.forEach((a, i) => {
+      const e = g.entities.get(a.id);
+      if (e) e.heelSlot = HEELS[i % HEELS.length];
+    });
+    const cats = [...g.entities.values()].filter((e) => e.data.species === 'cat');
+    if (cats.length) this.pack = new CatPack(g, cats);
+    this.folk = new TownFolk(g);
+    if (this.isFirstVisit) this.pointToMarket();
+  }
+
+  /** Les passants et le sac à dos s'en vont. */
+  clear() {
+    this.folk?.dispose();
+    this.pack?.dispose();
+    this.folk = null;
+    this.pack = null;
+  }
+
+  /** Les portes : le bouton d'action quand on est devant. */
   openDoors() {
     const w = this.game.world;
-    const market = w.interiors.petmarket;
-    const door = this.game.interiors.toWorld(market, 0, market.d / 2 + 1.4);
-    w.interactables.push(
-      { kind: 'act', id: 'petmarket', x: door.x, z: door.z, icon: '🛍️', label: () => t('town_enterMarket'), run: () => this.enter('petmarket') },
-      { kind: 'act', id: 'car', x: TOWN_CAR.x - CAR_REACH, z: TOWN_CAR.z, icon: '🚗', label: () => t('town_home'), run: () => this.leave() },
-    );
+    const door = this.doorOf('petmarket');
+    w.interactables.push({ kind: 'act', id: 'petmarket', x: door.x, z: door.z, icon: '🛍️', label: () => t('town_enterMarket'), run: () => this.enter('petmarket') });
+    const { tack } = w.town;
+    if (tack) w.interactables.push({ kind: 'act', id: 'tack', x: tack.x + tack.face * DOOR_OUT, z: tack.z, icon: '🏇', label: () => t('town_enterTack'), run: () => openTackShop(this.game.ui) });
+  }
+
+  doorOf(id) {
+    const b = this.game.world.interiors[id];
+    return this.game.interiors.toWorld(b, 0, b.d / 2 + DOOR_OUT);
+  }
+
+  /** La première fois : une flèche douce au-dessus de l'animalerie. */
+  pointToMarket() {
+    this.game.marker.show(this.doorOf('petmarket'), { hideNear: FLAG.near, height: FLAG.height, color: FLAG.color });
+  }
+
+  update(dt) {
+    const g = this.game;
+    if (g.world.group !== this.worldGroup) this.settle();
+    if (!this.active) return;
+    const { water, halos } = g.world.town;
+    water.update(dt);
+    const night = 1 - (g.dayLight ?? 1);
+    halos.visible = night > 0.03;
+    halos.material.uniforms.uOpacity.value = night * HALO;
+    if (this.isFirstVisit && g.interiors.inside) this.foundShop();
+    this.pack?.update(dt);
+    this.folk.show(!g.interiors.inside);
+    this.folk.update(dt);
+  }
+
+  // ---------------------------------------------------------------- portes et boutons
+
+  /** Le bouton d'action : une porte ou la voiture, avant ses animaux (ils sont toujours à côté d'elle). */
+  focusNear({ x, z }) {
+    if (!this.active || this.game.interiors.inside) return null;
+    let best = null;
+    let bestD = FOCUS_REACH;
+    for (const it of this.game.world.interactables) {
+      const d = Math.hypot(it.x - x, it.z - z);
+      if (it.kind === 'act' && d < bestD) [best, bestD] = [it, d];
+    }
+    return best;
   }
 
   /** Entre dans un bâtiment de la ville (son bouton, ou un toucher sur sa façade). */
   enter(id) {
+    this.foundShop();
     this.game.interiors.enter(id);
+  }
+
+  /** Elle a trouvé une boutique : la flèche de la première visite s'en va. */
+  foundShop() {
+    this.isFirstVisit = false;
+    this.game.marker.hide();
   }
 
   /** Touche la façade d'un bâtiment : on va à sa porte et on entre. */
   onTapBuilding(id) {
-    const g = this.game;
-    const b = g.world.interiors[id];
-    const door = g.interiors.toWorld(b, 0, b.d / 2 + 1.4);
-    g.walkTo(new THREE.Vector3(door.x, 0, door.z), DOOR_REACH, () => this.enter(id));
+    const door = this.doorOf(id);
+    this.game.walkTo(new THREE.Vector3(door.x, 0, door.z), DOOR_REACH, () => this.enter(id));
+  }
+
+  /** Touche la sellerie, un passant… Vrai si le toucher est pris. */
+  onTap(raycaster) {
+    if (!this.active || this.game.interiors.inside) return false;
+    return this.folk.onTap(raycaster) || this.tapTack(raycaster);
+  }
+
+  /** La sellerie : sa façade est dans le maillage de la rue, on regarde où tombe le doigt. */
+  tapTack(raycaster) {
+    const { tack } = this.game.world.town;
+    if (!tack) return false;
+    const box = new THREE.Box3(new THREE.Vector3(tack.x - 0.6, 0, tack.z - tack.w / 2), new THREE.Vector3(tack.x + 0.6, 4.2, tack.z + tack.w / 2));
+    if (!raycaster.ray.intersectsBox(box)) return false;
+    this.game.walkTo(new THREE.Vector3(tack.x + tack.face * DOOR_OUT, 0, tack.z), DOOR_REACH, () => openTackShop(this.game.ui));
+    return true;
   }
 }
-
-// Où l'on descend de voiture à la ferme.
-const HOME_START = { x: 0, z: -6, look: { x: 0, z: -20 } };

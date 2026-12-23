@@ -15,6 +15,8 @@
 
 import * as THREE from 'three';
 import { naturalCoat } from './horseCoatNatural.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
+import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -34,6 +36,8 @@ export const SKIN_UNDER_HAIR = { skin: -1, card: -2 };
 /** Uniformes d'une chèvre (partagés par sa matière, son ombre et leurs clones). */
 export function makeGoatUniforms() {
   return {
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
+    ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     gBase: { value: new THREE.Color(0xf3efe6) },
     gDark: { value: new THREE.Color(0x1d1714) },
     gLight: { value: new THREE.Color(0xf1ece2) },
@@ -281,6 +285,7 @@ const COLOR_F = /* glsl */ `
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));
+  ruSkin = ruBare;
   ruGloss = 0.35 * (1.0 - smoothstep(0.08, 0.4, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - smoothstep(0.0, 1.0, gStyle.y * 10.0));
   // (sous les mèches, la peau est éclairée comme elles : ni lustre, ni liseré, ni reflet du ciel)
   ruUnder = step(gStyle.y, -0.5) * step(-1.5, gStyle.y) * (1.0 - ruBare);
@@ -323,6 +328,8 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEGIN_V}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\n${LONG_V}`);
+    addBelly(sh);
+    addWet(sh);
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -334,7 +341,7 @@ export function goatMaterial(src, uniforms) {
     addRuminantLook(sh, GOAT_LOOK);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * ruUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * ruUnder;');
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v8';
+  mat.customProgramCacheKey = () => 'goat-coat-v9';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

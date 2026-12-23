@@ -1627,7 +1627,11 @@ export class UI {
     this.game?.emit('animalActions', a);
     return r;
   }
-  openActivities(opts) { openActivities(this, opts); this.game?.emit('panel', 'activities'); }
+  openActivities(opts) {
+    if (this.game?.town?.refuses()) return; // (🏘️ à la ferme)
+    openActivities(this, opts);
+    this.game?.emit('panel', 'activities');
+  }
   openHelper(h) { openHelperChat(this, h); this.game?.emit('panel', 'helper'); }
   openDogTrainer() { openDogTrainerPanel(this); this.game?.emit('panel', 'dogTrainer'); }
   openTrailGuide() { openTrailCarnet(this); this.game?.emit('panel', 'trailGuide'); } // 🧭 carnet du guide

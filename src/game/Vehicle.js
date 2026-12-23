@@ -90,8 +90,8 @@ export function placesNeeded(animals) {
 }
 
 export class TripVehicle {
-  /** kind : 'trailer' | 'car' ; animals : les voyageurs (pour la taille du van). */
-  constructor(game, kind, animals) {
+  /** kind : 'trailer' | 'car' ; animals : les voyageurs (pour la taille du van) ; look : { color, accent, isPlain } de la voiture. */
+  constructor(game, kind, animals, look = {}) {
     this.game = game;
     this.world = game.world;
     this.kind = kind;
@@ -138,11 +138,11 @@ export class TripVehicle {
       this.setHay(false);
       this.rear = tr.group.position.z + tr.rearZ - tr.rampLength - 0.9; // devant le pont
     } else {
-      this.main = car();
+      this.main = car(look.color, look.accent, look);
       this.root.add(this.main.group);
       this.crateSlots = this.main.crateSlots;
       this.tailgate = this.part(this.main.tailgate, 'x', 0, 1.75);
-      this.roofLid = this.part(this.main.roofLid, 'z', 0, 1.25);
+      this.roofLid = this.main.roofLid ? this.part(this.main.roofLid, 'z', 0, 1.25) : null;
       this.main.group.add(this.cargoGroup);
       this.rear = -this.main.length / 2 - 1.0;
     }

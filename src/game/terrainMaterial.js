@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { gfx } from './gfx.js';
 import { SNOW_FIELD, SNOW_WHITE } from './groundSnow.js';
 import { terrainDetail } from './textures.js';
-import { GROUND_TEX, sharedTexture } from './textureAssets.js';
+import { ARENA_TEX, GROUND_TEX, sharedTexture } from './textureAssets.js';
 
 // Échelles des photos (répétitions par mètre).
 const SCALE = { grass: 0.42, grassFar: 0.13, path: 0.42, pathFar: 0.11, gravel: 0.46, snow: 0.22, leaves: 0.3 };
@@ -44,6 +44,8 @@ export function groundPhotos() {
     if (!tex) return null;
     out[k] = tex;
   }
+  out.prints = sharedTexture(ARENA_TEX.color); // (empreintes de sabots, dans la neige)
+  if (!out.prints) return null;
   return out;
 }
 
@@ -136,6 +138,7 @@ function photoShader(sh, { high, dirt, photos, look }) {
   u.tPath = { value: photos.path };
   u.tGravel = { value: photos.gravel };
   u.tSnow = { value: photos.snow };
+  u.tPrints = { value: photos.prints };
   u.tLeaves = { value: photos.leaves };
   u.tNormA = { value: photos.normalA };
   u.tNormB = { value: photos.normalB };
@@ -155,6 +158,7 @@ uniform sampler2D tGrass;
 uniform sampler2D tPath;
 uniform sampler2D tGravel;
 uniform sampler2D tSnow;
+uniform sampler2D tPrints;
 uniform sampler2D tLeaves;
 uniform sampler2D tNormA;
 uniform sampler2D tNormB;
@@ -265,7 +269,11 @@ if (max(cover, wSnow) > 0.02) {
   // (sur les passages, elle est tassée puis dégagée ; elle s'attarde au pied des murs, à l'ombre)
   float trod = gPacked * (0.3 + 0.35 * (1.0 - mk.a) * inMask) - (1.0 - ao) * 0.5;
   float hGround = mix(gT.a, hPacked, gPacked);
-  float field = snowField(cover, dB, dC) - trod + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
+  // (pistes des bêtes dans le pré : la neige y est foulée, l'herbe reparaît au fond des empreintes)
+  float trail = snowTrail(vTUv) * (1.0 - gPacked);
+  vec4 print = texture2D(tPrints, vTUv * 0.25);
+  float pressed = (0.5 - print.a) * trail;
+  float field = snowField(cover, dB, dC, vTUv) - trod - max(pressed, 0.0) * 1.6 - trail * 0.07 + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
   gSnowW = max(smoothstep(-0.06, 0.14, field), wSnow);
   // Givre et neige poudreuse : la pointe des brins et les creux du gravier, entre les plaques.
   float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.15, gPacked);
@@ -273,11 +281,14 @@ if (max(cover, wSnow) > 0.02) {
   float melt = smoothstep(-0.4, -0.02, field) * (1.0 - wSnow);
   // (terre froide et humide : moins rousse que l'été)
   col = mix(col, vec3(dot(col, LUMA)) * vec3(1.04, 1.0, 0.95), gPacked * 0.4 * min(1.0, cover * 2.0));
-  col *= mix(1.0, 0.7, melt);
+  // (herbe couchée et jaunie par la neige : paille, pas le vert de l'été)
+  col = mix(col, vec3(dot(col, LUMA)) * vec3(1.5, 1.26, 0.72), (1.0 - gPacked) * 0.62 * min(1.0, cover * 2.0) * (1.0 - snowCover));
+  col *= mix(1.0, 0.74, melt);
   col = mix(col, vec3(0.64, 0.66, 0.68), frost * (1.0 - melt * 0.5));
   // (la nappe ondule : bosses claires, creux bleutés)
   float drift = clamp(0.5 + (dA.r - 0.5) * 0.9 + (dA.g - 0.5) * 0.6 + (dB.b - 0.5) * 1.2, 0.0, 1.0);
-  vec3 snowCol = ${SNOW_WHITE} * mix(vec3(0.8, 0.84, 0.91), vec3(1.0), drift) * mix(1.0, sLum, 1.1) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
+  vec3 snowCol = ${SNOW_WHITE} * mix(vec3(0.84, 0.865, 0.905), vec3(1.0), drift) * mix(1.0, sLum, 1.1) * (0.9 + 0.1 * smoothstep(0.0, 0.5, field));
+  snowCol *= mix(1.0, clamp(print.r / ${ARENA_TEX.mean.toFixed(3)}, 0.55, 1.12) * 0.94, trail);
   // (neige tassée des chemins : un peu de terre dedans)
   snowCol = mix(snowCol, snowCol * vec3(0.86, 0.82, 0.76), gPacked * smoothstep(0.45, 0.7, hPacked) * 0.8);
   col = mix(col, snowCol, gSnowW);

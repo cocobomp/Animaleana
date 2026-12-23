@@ -86,7 +86,7 @@ ${SNOW_FIELD}`)
   col *= 1.0 - gWet * 0.42;
   col = mix(col, col * 0.55, aPool);
   // Neige : des plaques, piétinées au milieu et sur la piste ; le sable remonte dans les empreintes.
-  float field = snowField(gSnow, mid, wide) - 0.2 - track * 0.22 + damp * 0.25 + (s.a - 0.5) * 0.75;
+  float field = snowField(gSnow, mid, wide, vAt) - 0.2 - track * 0.22 + damp * 0.25 + (s.a - 0.5) * 0.75;
   aSnow = smoothstep(-0.05, 0.12, field) * step(0.02, gSnow);
   float melt = smoothstep(-0.3, 0.0, field) * step(0.02, gSnow);
   col = mix(col, col * 0.74, melt);

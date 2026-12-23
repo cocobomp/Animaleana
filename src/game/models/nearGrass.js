@@ -137,7 +137,7 @@ varying vec3 vBlade;`)
   // (en lisière d'un chemin, quelques touffes hautes que personne ne piétine)
   float verge = smoothstep(0.2, 0.55, meadow.a) * (1.0 - smoothstep(0.75, 1.0, meadow.a)) * step(0.45, own);
   // (sous une plaque de neige, seules les plus hautes touffes percent)
-  float buried = gSnow > 0.02 ? smoothstep(-0.12, 0.1, snowField(gSnow, textureLod(terrainDetail, snowDetailUv(at), 0.0), textureLod(terrainDetail, at * 0.019 + 0.61, 0.0))) : 0.0;
+  float buried = gSnow > 0.02 ? smoothstep(-0.12, 0.1, snowField(gSnow, textureLod(terrainDetail, snowDetailUv(at), 0.0), textureLod(terrainDetail, at * 0.019 + 0.61, 0.0), at)) : 0.0;
   float grow = smoothstep(0.25, 0.8, meadow.a) * inside * edge * uFade * (1.0 + verge * 0.45) * mix(1.0, step(0.72, own) * 0.8, buried) * (1.0 - buried * gSnow * gSnow);
   float tip = clamp(position.y / 0.16, 0.0, 1.2);
   transformed *= grow;
@@ -149,7 +149,7 @@ varying vec3 vBlade;`)
   transformed.xz += moved;
   transformed.y += textureLod(tGroundY, mUv, 0.0).r / length(instanceMatrix[1].xyz) - 0.01;
   vec3 dry = vec3(dot(meadow.rgb, vec3(0.4, 0.5, 0.1))) * vec3(1.35, 1.15, 0.6);
-  vBlade = mix(meadow.rgb, dry, max(step(0.9, own) * 0.7, buried * 0.85)) * mix(0.42, 1.12, tip) * (0.84 + 0.32 * fract(own * 7.3));
+  vBlade = mix(meadow.rgb, dry, max(max(step(0.9, own) * 0.7, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(0.42, 1.12, tip) * (0.84 + 0.32 * fract(own * 7.3));
   // (givre au bout des brins)
   vBlade = mix(vBlade, vec3(0.7, 0.73, 0.78), smoothstep(0.45, 1.1, tip) * min(gSnow * 1.1, 0.6));
 }`);

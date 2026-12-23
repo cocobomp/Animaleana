@@ -26,6 +26,7 @@ import { stageLook, growthScale } from '../../sim/animal.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { CareLens } from './lens.js'; // la profondeur de champ
+import { pixelEase } from './pixelEase.js'; // (définition baissée si l'appareil peine)
 import { readSkin, sampleSkin, turnedDir } from './skinPoints.js'; // la silhouette à cadrer
 import { reducedMotion } from '../../ui/dom.js'; // (moins d'animations : pas de secousse de la caméra)
 import { dressDouble } from '../careLook.js'; // 🪞 la même apparence qu'à la ferme
@@ -327,6 +328,7 @@ export class CareStage {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.pixelRatio = o.pixelRatio ?? Math.min(dpr, 2, Math.max(1, gameRenderer?.getPixelRatio?.() ?? (this.high ? 2 : 1.5)));
     renderer.setPixelRatio(this.pixelRatio);
+    this.easePixels = this.high ? null : pixelEase(this.pixelRatio);
     applyToneMapping(renderer, CARE_EXPOSURE);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = this.high ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -959,6 +961,11 @@ export class CareStage {
 
   render() {
     if (this.lost || this.disposed) return;
+    const ratio = this.easePixels?.(performance.now()) ?? null;
+    if (ratio) {
+      this.pixelRatio = ratio;
+      this.renderer.setPixelRatio(ratio);
+    }
     // Qualité basse : la carte des ombres une image sur deux (l'animal bouge à peine d'une image à l'autre ; c'est
     // une passe de plus sur toute la scène, à chaque image).
     if (!this.high) {

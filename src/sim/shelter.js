@@ -62,8 +62,9 @@ export function shopResidents({ placeId, day, owned = [], isHome = true }) {
     const poses = POSES[sid][place < 2 ? 0 : 1];
     const pose = poses[Math.floor(rng() * poses.length)];
     const turn = (rng() - 0.5) * 1.2;
-    if (owned.some((a) => a.species === sid && a.look?.seed === choice.seed)) continue;
+    // (créé même s'il est déjà acheté : le tirage des suivants ne change pas)
     const animal = createAnimal({ ...choice, ageDays: stageAgeDays(sid, choice.stage), name: '', rng, location: placeId, day });
+    if (owned.some((a) => a.species === sid && a.look?.seed === choice.seed)) continue;
     out.push({ animal: { ...animal, adoptKey: `shop-${placeId}-${day}-${place}` }, choice, place, pose, turn });
   }
   return out;

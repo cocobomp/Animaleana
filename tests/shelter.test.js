@@ -2,8 +2,8 @@
 // dans les box du chenil, les grands dehors ; un animal adopté laisse sa place vide.
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { shelterResidents, KENNEL_SPECIES, KENNEL_BOXES, SLOTS_PER_BOX } from '../src/sim/shelter.js';
-import { adoptionCandidates } from '../src/sim/adoption.js';
+import { shelterResidents, shopResidents, KENNEL_SPECIES, KENNEL_BOXES, SHOP_PLACES, SLOTS_PER_BOX } from '../src/sim/shelter.js';
+import { adoptionCandidates, shopBreeds } from '../src/sim/adoption.js';
 import { setFarmSpecies } from '../src/sim/species.js';
 
 const HOME = 'maison';
@@ -69,5 +69,32 @@ describe('les pensionnaires du refuge', () => {
   it('le lendemain, d\'autres animaux ; le même jour, toujours les mêmes', () => {
     expect(plain(at(13))).toEqual(plain(at(13)));
     expect(keys(at(14).pets.map((p) => p.animal))).not.toEqual(keys(at(13).pets.map((p) => p.animal)));
+  });
+});
+
+describe('les petits à vendre, visibles à l\'animalerie', () => {
+  const shop = (day, owned = []) => shopResidents({ placeId: HOME, day, owned, isHome: true });
+
+  it('des races vraiment vendues, une place chacun, les mêmes toute la journée', () => {
+    const pool = shopBreeds(HOME, true);
+    for (const day of [1, 13, 40]) {
+      const list = shop(day);
+      expect(list).toHaveLength(SHOP_PLACES);
+      expect(new Set(list.map((p) => p.place)).size).toBe(SHOP_PLACES);
+      for (const { animal, choice } of list) {
+        expect(KENNEL_SPECIES).toContain(choice.species);
+        const sold = pool.find((p) => p.species === choice.species && p.breed.id === choice.breed);
+        expect(sold.breed.colors[choice.colorIndex]).toBeTruthy();
+        expect(animal.look.seed).toBe(choice.seed);
+      }
+      expect(plain(shop(day))).toEqual(plain(list));
+    }
+  });
+
+  it('acheté, il n\'est plus dans l\'enclos ; une ferme sans petits animaux : l\'enclos est vide', () => {
+    const [first, ...others] = shop(13);
+    expect(plain(shop(13, [first.animal]))).toEqual(plain(others));
+    setFarmSpecies(['cow']);
+    expect(shop(13)).toEqual([]);
   });
 });

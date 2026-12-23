@@ -20,7 +20,7 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
-import { fineCoat } from './horseFine.js';
+import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
@@ -4375,23 +4375,31 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   model.pickIndex = S.coatGeo.index;
   const ownCoat = () => [S.coatGeo, S.fineGeo, S.lod?.coat].includes(coat.geometry);
   let isFine = false;
+  const makeFine = () => (S.fineGeo ??= fineCoat(S.coatGeo, gfx.quality === 'low' ? FINE_PASSES_LOW : FINE_PASSES));
   const showCoat = () => {
     if (!ownCoat()) return;
     if (model.lodLevel) coat.geometry = S.lod.coat;
-    else coat.geometry = isFine ? (S.fineGeo ??= fineCoat(S.coatGeo)) : S.coatGeo;
+    else coat.geometry = isFine ? makeFine() : S.coatGeo;
   };
+  // (téléphone, au-delà de FINE_DIST : l'œil tient en quelques pixels, sa version réduite suffit)
+  const showEyes = () => {
+    const isSmall = model.lodLevel || (S.lod && !isFine && horseView.on && gfx.quality === 'low');
+    eyes.geometry = isSmall ? S.lod.eye : S.eyeGeo;
+  };
+  showEyes();
   Object.defineProperty(model, 'isFine', { get: () => isFine });
   model.setFine = (on) => {
     if (!!on === isFine) return;
     isFine = !!on;
     showCoat();
+    showEyes();
   };
   model.setLod = (level) => {
     const l = S.lod && level ? 1 : 0;
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     showCoat();
-    eyes.geometry = l ? S.lod.eye : S.eyeGeo;
+    showEyes();
     mane.geometry = l ? S.hairLod : S.hairGeo;
     if (lashes) lashes.visible = !l;
   };
@@ -4408,7 +4416,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
       if (disposed) return;
       if (!model.lockGaitStep()) requestIdleCallback(step, { timeout: 1000 });
       // (pelage fin préparé d'avance, dans le jeu seulement : pas d'à-coup quand on s'approche)
-      else if (horseView.on) requestIdleCallback(() => { if (!disposed) S.fineGeo ??= fineCoat(S.coatGeo); });
+      else if (horseView.on) requestIdleCallback(() => { if (!disposed) makeFine(); });
     };
     requestIdleCallback(step, { timeout: 1000 });
   }

@@ -12,7 +12,10 @@ const CLOSE = 0.25; // (rad : assez près du tour entier)
 export class SpinRing {
   constructor(parent) {
     const geo = new THREE.RingGeometry(R - WIDTH, R, SEGMENTS).rotateX(-Math.PI / 2);
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }));
+    const mat = new THREE.MeshBasicMaterial({
+      color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.position.y = 0.03;
     this.mesh.visible = false;
     parent.add(this.mesh);

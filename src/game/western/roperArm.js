@@ -14,7 +14,13 @@ const REST = new THREE.Vector3(-0.12, -0.33, 0.24);
 const HIGH = new THREE.Vector3(-0.05, 0.42, 0.06);
 const FAR = new THREE.Vector3(0.02, 0.2, 0.48);
 const WRIST = 0.075;
-const POLES = { idle: new THREE.Vector3(-0.8, -0.5, -0.5), spin: new THREE.Vector3(-1, 0.1, 0.1), throw: new THREE.Vector3(-0.7, -0.4, 0), reach: new THREE.Vector3(-0.6, -0.7, -0.2), hold: new THREE.Vector3(-0.8, -0.6, -0.4) };
+const POLES = {
+  idle: new THREE.Vector3(-0.8, -0.5, -0.5),
+  spin: new THREE.Vector3(-1, 0.1, 0.1),
+  throw: new THREE.Vector3(-0.7, -0.4, 0),
+  reach: new THREE.Vector3(-0.6, -0.7, -0.2),
+  hold: new THREE.Vector3(-0.8, -0.6, -0.4),
+};
 const _want = new THREE.Vector3();
 
 export class RoperArm {

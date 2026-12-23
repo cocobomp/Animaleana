@@ -1,7 +1,9 @@
 // 🛢️ Les tonneaux, en vrai : on se lance, le chrono part à la ligne, on tourne autour des trois tonneaux et on rentre au
 // grand galop (règles : src/sim/barrelRace.js). Un tonneau touché bascule (5 s de plus) ; effleuré, il se balance.
 import { t } from '../../i18n.js';
-import { BARREL_IDS, BARRELS, barrelBest, barrelResult, barrelTargets, barrelTick, barrelTouch, cloverTrack, ghostRecord, knock, newBarrelRun, nextBarrel, runTime } from '../../sim/barrelRace.js';
+import {
+  BARREL_IDS, BARRELS, barrelBest, barrelResult, barrelTargets, barrelTick, barrelTouch, cloverTrack, ghostRecord, knock, newBarrelRun, nextBarrel, runTime,
+} from '../../sim/barrelRace.js';
 import { MEDALS } from '../../sim/crossCourse.js';
 import { westernRecord } from '../../sim/western.js';
 import { fmtGap, fmtHundredths, medalWord, WesternHud } from '../../ui/westernHud.js';

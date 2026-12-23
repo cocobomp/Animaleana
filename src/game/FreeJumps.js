@@ -87,6 +87,7 @@ export class FreeJumps {
     this.time = 0;
     this.ahead = null; // (le tronc devant, au galop : le bouton « Sauter »)
     this.cross = null; // ⏱️ le cross en cours : { next, t }
+    this.isInvited = false; // (choisi dans le menu, pas encore lancé : la flèche montre le tronc n° 1)
     this.run = null; // (ce cross-ci : { splits, clean })
     this.hud = game.ui?.root && typeof document !== 'undefined' ? new CrossHud(game.ui.root) : null;
   }

@@ -9,7 +9,10 @@ const PULSE = 7;
 export class AimRing {
   constructor(parent) {
     const geo = new THREE.RingGeometry(R - WIDTH, R, 40).rotateX(-Math.PI / 2);
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COLORS.wait, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const mat = new THREE.MeshBasicMaterial({
+      color: COLORS.wait, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.position.y = 0.03;
     this.mesh.visible = false;
     parent.add(this.mesh);

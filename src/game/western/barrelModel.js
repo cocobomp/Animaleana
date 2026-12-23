@@ -19,7 +19,10 @@ const ROLL_DRAG = 1.3;
 function shell() {
   const at = (y, r) => new THREE.Vector2(r, y);
   const rib = (y) => [at(y - 0.03, R - 0.008), at(y - 0.012, R + 0.008), at(y + 0.012, R + 0.008), at(y + 0.03, R - 0.008)];
-  const profile = [at(0, R - 0.02), at(0, R), at(0.02, R + 0.004), at(0.035, R - 0.008), ...rib(H / 3), ...rib((H * 2) / 3), at(H - 0.035, R - 0.008), at(H - 0.02, R + 0.004), at(H, R), at(H, R - 0.02)];
+  const profile = [
+    at(0, R - 0.02), at(0, R), at(0.02, R + 0.004), at(0.035, R - 0.008), ...rib(H / 3), ...rib((H * 2) / 3),
+    at(H - 0.035, R - 0.008), at(H - 0.02, R + 0.004), at(H, R), at(H, R - 0.02),
+  ];
   return new THREE.LatheGeometry(profile, gfx.quality === 'high' ? 40 : 24);
 }
 

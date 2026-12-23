@@ -108,7 +108,8 @@ function townFront(label, mats) {
   b.add(beam(0.95, 1.95, 0.05), mats.door, [0, 1.12, d / 2 + 0.03]);
   for (const x of [-1.45, 1.45]) {
     b.add(new THREE.BoxGeometry(0.86, 0.92, 0.03), mats.glass, [x, 1.5, d / 2 + 0.03]);
-    for (const [px, py, pw, ph] of [[0, 0.5, 1.0, 0.09], [0, -0.5, 1.0, 0.09], [-0.47, 0, 0.08, 1], [0.47, 0, 0.08, 1], [0, 0, 0.05, 0.95]]) b.add(beam(pw, ph, 0.06), mats.door, [x + px, 1.5 + py, d / 2 + 0.045]);
+    const bars = [[0, 0.5, 1.0, 0.09], [0, -0.5, 1.0, 0.09], [-0.47, 0, 0.08, 1], [0.47, 0, 0.08, 1], [0, 0, 0.05, 0.95]];
+    for (const [px, py, pw, ph] of bars) b.add(beam(pw, ph, 0.06), mats.door, [x + px, 1.5 + py, d / 2 + 0.045]);
   }
   b.build(g);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.675), new THREE.MeshStandardMaterial({ map: signTexture(label, '#7c3b32', '#f6e3bd'), roughness: 0.75 }));

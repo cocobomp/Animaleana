@@ -86,7 +86,8 @@ export class SlidingStop {
     for (const m of this.marks) m.scale.z = Math.max(0.01, length);
     const at = { x: h.x + Math.sin(h.heading) * HIND_Z * 0.2 * session.scale, y: 0, z: h.z + Math.cos(h.heading) * HIND_Z * 0.2 * session.scale };
     if (speed > 1) session.spray.throw(at, h.heading, { n: 4, speed: 1.5 + speed * 0.5, spread: 0.75, lift: 1.9 });
-    session.game.rideFeel?.dust?.add?.({ x: at.x + session.arena.root.position.x, y: session.arena.root.position.y, z: at.z + session.arena.root.position.z, heading: h.heading, surface: 'sand', force: 1.2, speed });
+    const { x, y, z } = session.arena.root.position;
+    session.game.rideFeel?.dust?.add?.({ x: at.x + x, y, z: at.z + z, heading: h.heading, surface: 'sand', force: 1.2, speed });
   }
 
   straighten() {

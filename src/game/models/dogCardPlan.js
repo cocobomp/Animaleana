@@ -32,6 +32,8 @@ const ERECT = new Set(['pointed', 'bat']);
 /** Queues de spitz : tout le pelage se dresse, en boule — un poil plus court et plus serré qu'un poil qui tombe. */
 const SPITZ_TAILS = new Set(['curl', 'flat']);
 const PLUSH = { body: 0.72, ruff: 0.56, fringe: 0.7, tail: 0.75, lift: 0.5 };
+/** Crinière de lion autour de la face (chow-chow, B.mane) : longueur (m). */
+const MANE = 0.05;
 /** Longueur du duvet d'un chiot rapportée au poil de l'adulte, et sa tenue. */
 const DOWN = { len: 0.8, min: 0.015, lift: 0.36, spread: 0.55 };
 
@@ -95,6 +97,7 @@ export function dogCardPlan(B) {
   Object.assign(plan, { lift: mix(plan.lift, PLUSH.lift, stand), isHanging: HANGING.has(B.ears), isErect: ERECT.has(B.ears) });
   if (plan.isErect) plan.ear = ERECT_EAR;
   else if (!plan.isHanging) plan.ear *= SEMI_EAR;
+  if (B.mane > 0) plan.nape = MANE * B.mane;
   if (!B.puppy) return plan;
   for (const part of ['body', 'ruff', 'tail', 'fringe', 'ear', 'face']) plan[part] = Math.max(DOWN.min * (part === 'face' ? 0.7 : 1), plan[part] * DOWN.len);
   return Object.assign(plan, { lift: DOWN.lift, spread: DOWN.spread, look: LOOK.down });

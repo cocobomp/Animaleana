@@ -73,19 +73,26 @@ export function furFromSkin(robe) {
 
 // ---------------------------------------------------------------- lapins
 
+/** Dessins sur fond blanc (rabbitDrawings.js) qui passent aux petits. */
+const RABBIT_DRAWN = ['patches', 'dutch', 'butterfly', 'points'];
+/** Couleur que donne un lapin (null : blanc, comme le Hotot aux yeux cerclés). */
+const rabbitColor = (r) => (r.pattern === 'rings' ? null : pigment(r));
+const BROWN_EYE = 0x2a1a10;
+
 function rabbitRobe({ main, other }) {
-  const [a, b] = [pigment(main), pigment(other)];
-  const spotted = [main, other].find((r) => r.pattern === 'patches');
-  if (spotted) {
-    // (taches : la couleur de l'autre parent, s'il en a une)
-    const color = (spotted === main ? b : a) ?? pigment(spotted);
-    return { ...spotted, coat: lighter(spotted), secondary: color, third: color };
+  const [a, b] = [rabbitColor(main), rabbitColor(other)];
+  const drawn = [main, other].find((r) => RABBIT_DRAWN.includes(r.pattern));
+  if (drawn) {
+    // (le dessin de l'un, de la couleur de l'autre s'il en a une)
+    const given = drawn === main ? b : a;
+    const color = given ?? pigment(drawn);
+    return { ...drawn, coat: lighter(drawn), secondary: color, third: color, eye: given === null ? drawn.eye : BROWN_EYE };
   }
   if (a === null && b === null) return { ...main };
   if (a === null || b === null) {
     // (blanc × coloré : un lapin de couleur, taché de blanc)
     const color = a ?? b;
-    return { ...(a === null ? other : main), pattern: 'patches', coat: WHITE, secondary: color, third: color, eye: 0x2a1a10 };
+    return { ...(a === null ? other : main), pattern: 'patches', coat: WHITE, secondary: color, third: color, eye: BROWN_EYE };
   }
   return { ...main, coat: mixColors(main.coat, other.coat, 0.3), secondary: mixColors(main.secondary, other.secondary, 0.5) };
 }

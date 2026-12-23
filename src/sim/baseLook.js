@@ -5,11 +5,11 @@ import { SPECIES, getBreed } from './species.js';
 /** Champs de la robe (couleurs, motif, yeux) : le reste de l'apparence est la forme de la race. */
 export const ROBE_KEYS = [
   'pattern', 'coat', 'secondary', 'third', 'mane', 'eye', 'eye2', 'white', 'colorName',
-  'dun', 'points', 'roan', 'grey', 'dapple', 'mealy', 'maneCore', 'flea',
+  'dun', 'points', 'roan', 'grey', 'dapple', 'mealy', 'maneCore', 'flea', 'stockings',
 ];
 
 /** Détails de robe facultatifs recopiés de la race vers l'animal (voir src/sim/horseLook.js). */
-const COAT_FLAGS = ['dun', 'points', 'roan', 'grey', 'dapple', 'mealy', 'maneCore', 'flea']; // flea : gris truité
+const COAT_FLAGS = ['dun', 'points', 'roan', 'grey', 'dapple', 'mealy', 'maneCore', 'flea', 'stockings']; // flea : gris truité ; stockings : quatre hautes balzanes (Shire)
 
 /** Apparence complète d'une race et d'une de ses robes. */
 export function resolveLook(speciesId, breedId, colorIndex = 0) {

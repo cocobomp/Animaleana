@@ -119,6 +119,9 @@ function phalanx(len, r0, r1, flat = 0.86) {
   return tube(path, r, v3(0, 0, 1), { segs: 14, squircle: 2.2 });
 }
 
+/** Une manche retroussée : part de sa largeur au poignet. */
+const ROLLED = 1.22;
+
 /** Couleurs de notre main (celles de l'avatar : peau, haut). */
 export function handColors(o = {}) {
   return { skin: o.skin ?? 0xf0c29a, sleeve: o.sleeve ?? 0x3f7fd0 };
@@ -209,6 +212,8 @@ export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, si
   // ---- l'avant-bras nu (manche retroussée), un peu plus fort vers le coude
   const cloth = new THREE.Group();
   cloth.position.x = -forearm;
+  // (retroussée, elle est plus large que l'avant-bras : au même diamètre, il la perçait et son bord paraissait déchiré)
+  if (forearm > 0) cloth.scale.set(1, ROLLED, ROLLED);
   inner.add(cloth);
   if (forearm > 0) {
     const steps = [0, 0.25, 0.55, 0.8, 1].map((k) => ({ x: -0.044 - k * (forearm + 0.012), k }));

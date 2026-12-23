@@ -19,6 +19,8 @@
 
 import * as THREE from 'three';
 import { eyeShineF } from './eyeShine.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
+import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -37,6 +39,8 @@ export const COW_GRAIN = { cow: [1, 1], bull: [1, 1] };
 /** Uniformes d'une vache (partagés par sa matière, son ombre et leurs clones). */
 export function makeCowUniforms() {
   return {
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
+    ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     cBase: { value: new THREE.Color(0x6b3f25) },
     cWhite: { value: new THREE.Color(0xf2eee6) },
     cTan: { value: new THREE.Color(0x3b2316) },
@@ -343,6 +347,7 @@ const COLOR_F = /* glsl */ `
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));
+  ruSkin = max(ruBare, keep);
   // (poil foncé : lustré, le ciel s'y reflète un peu — il était noir mat, comme du feutre)
   ruGloss = (1.0 - smoothstep(0.03, 0.3, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - keep);
   // (mèches du gros plan : dans les creux du corps, elles sont à l'ombre ; la peau dessous aussi)
@@ -402,6 +407,8 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEGIN_V}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\n${LONG_V}`);
+    addBelly(sh);
+    addWet(sh);
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -418,7 +425,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * cUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * cUnder;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(0.02, roughnessFactor), 0.0, cNoHair);');
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v12';
+  mat.customProgramCacheKey = () => 'cow-coat-v13';
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

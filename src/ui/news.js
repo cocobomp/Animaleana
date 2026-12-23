@@ -6,11 +6,17 @@
 
 import { h } from './dom.js';
 import { t } from '../i18n.js';
+import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval20';
+export const NEWS_ID = 'cheval22';
 export const NEWS = [
+  { icon: '🍼', key: 'babies', since: 22 }, // présenter deux animaux, le ventre qui s'arrondit, assister à la naissance
+  { icon: '🐈', key: 'blackFur', since: 22 }, // reflets du ciel et du soleil sur les robes noires
+  { icon: '🐾', key: 'mix', since: 21 }, // deux races au choix, à l'animalerie ou entre ses propres animaux
+  { icon: '📷', key: 'myPet', since: 21, isShown: () => photoPetAvailable() }, // son vrai animal d'après une photo (sur le site)
+  { icon: '🐕', key: 'moreBreeds', since: 21 }, // dix-neuf races : chiens, chats, chevaux, lapins
   { icon: '🐑', key: 'allFur', since: 20 }, // de vraies mèches pour toutes les espèces dans les soins
   { icon: '➰', key: 'neckRope', horse: true, since: 19 }, // la cordelette : en selle sans filet, ou à pied
   { icon: '🐕', key: 'dogFur', since: 19 }, // de vraies mèches de poil dans les soins
@@ -89,8 +95,13 @@ export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(
 const FIRST_MIXED_LIST = 10;
 export const isHorseNews = (n) => !!n.horse || (n.since ?? 0) < FIRST_MIXED_LIST;
 
-/** Les nouveautés de cette partie : sans celles du cheval dans une ferme sans chevaux (profile absent : toutes). */
-export const newsFor = (list, profile = null) => list.filter((n) => !profile || hasHorses(profile) || !isHorseNews(n));
+/**
+ * Les nouveautés de cette partie : sans celles du cheval dans une ferme sans chevaux (profile absent : toutes), ni
+ * celles qui n'existent pas ici (isShown : la photo, seulement sur le site).
+ */
+export const newsFor = (list, profile = null) => list
+  .filter((n) => n.isShown?.() ?? true)
+  .filter((n) => !profile || hasHorses(profile) || !isHorseNews(n));
 
 /** La liste (pour l'aide : toutes ; pour la fenêtre : celles venues depuis la liste vue seen), pour cette partie. */
 export function newsList(onlyFresh = false, seen = null, profile = null) {

@@ -4,7 +4,16 @@
 // petits-enfants les retrouvent encore. Un animal acheté ou recueilli n'a pas de parents connus : « Inconnu ».
 // Logique pure (tests/pedigree.test.js) ; l'écran : src/ui/familyBook.js.
 
-import { isCross } from './crossBreed.js';
+import { getBreed } from './species.js';
+
+/**
+ * Sa robe est-elle au catalogue de sa race ? Sinon (croisé, petit de deux robes, animal fait d'après une photo), sa fiche
+ * garde toute son apparence : rien d'autre ne permet de refaire sa vignette.
+ */
+function isCatalogueCoat({ species, breed, look }) {
+  const colors = getBreed(species, breed)?.colors ?? [];
+  return colors.some((c) => c.coat === look?.coat && (c.secondary ?? null) === (look.secondary ?? null));
+}
 
 /** Ce qu'on garde d'un animal pour son arbre : de quoi refaire sa vignette (robe, graine), son nom, sa race. */
 export function familyRecord(a) {
@@ -17,10 +26,9 @@ export function familyRecord(a) {
     breed: a.breed,
     ageDays: a.ageDays ?? 0,
     parents: validParents(a.parents),
-    // (un croisé : toute son apparence, elle n'est pas au catalogue)
-    look: isCross(look) ? { ...look } : {
+    look: !isCatalogueCoat(a) ? { ...look } : {
       coat: look.coat, secondary: look.secondary, pattern: look.pattern, seed: look.seed, colorName: look.colorName,
-      breed: look.breed, // (le gabarit d'un croisé : la race de son parent principal)
+      breed: look.breed,
     },
   };
 }

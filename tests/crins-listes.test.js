@@ -86,12 +86,27 @@ describe('listPic : la vignette demandée pour chaque animal', () => {
     expect(g.calls.map((c) => c.spec.species)).toEqual(['dog', 'cat', 'rabbit']);
   });
 
-  it('robe hors du catalogue de la race (croisement) ou pas de jeu : l\'emoji de l\'espèce, aucune vignette demandée', () => {
+  it('robe hors du catalogue (petit de deux robes, animal d\'après une photo) : sa vraie vignette, à ses couleurs', () => {
     const g = fakeGame();
     const a = createAnimal({ species: 'horse', breed: 'arabe', colorIndex: 0, ageDays: 900, seed: 6 });
     const odd = { ...a, look: { ...a.look, coat: 0x123456 } };
-    expect(animalThumbSpec(odd)).toBeNull();
-    const el = withDocument(() => listPic(g, odd));
+    listPic(g, odd);
+    expect(g.calls[0].spec).toMatchObject({ kind: 'animal', species: 'horse', breed: 'arabe', look: { coat: 0x123456 } });
+    expect(g.calls[0].spec.sig).not.toBe(animalThumbSpec({ ...a, look: { ...a.look, coat: 0x123457 } }).sig); // (chaque couleur a son image)
+  });
+
+  it('vieille fiche de famille (robe seule, hors catalogue) : pas de vignette d\'après une apparence à trous', () => {
+    const a = createAnimal({ species: 'horse', breed: 'arabe', colorIndex: 0, ageDays: 900, seed: 6 });
+    const { pattern, secondary, seed, breed } = a.look;
+    expect(animalThumbSpec({ ...a, look: { coat: 0x123456, secondary, pattern, seed, breed } })).toBeNull();
+  });
+
+  it('race inconnue (vieux croisé) ou pas de jeu : l\'emoji de l\'espèce, aucune vignette demandée', () => {
+    const g = fakeGame();
+    const a = createAnimal({ species: 'horse', breed: 'arabe', colorIndex: 0, ageDays: 900, seed: 6 });
+    const old = { ...a, breed: 'race_disparue' };
+    expect(animalThumbSpec({ ...a, breed: 'mix' })).toBeNull();
+    const el = withDocument(() => listPic(g, old));
     expect(g.calls).toHaveLength(0);
     expect(el.className).toBe('card-emoji list-thumb');
     expect(el.children[0].text).toBe('🐴');

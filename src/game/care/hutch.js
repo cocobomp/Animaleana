@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import { fuseStill } from './fuseStill.js';
 import { canvasTex, rng, strawFloorTexture, hayTexture, woodTexture, noiseTexture } from './textures.js';
-import { wireMeshTexture, gardenTexture } from './petTextures.js';
+import { gardenView } from './gardenView.js';
+import { wireMeshTexture } from './petTextures.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
 import { namePlateTexture, travelCrate } from './home.js';
@@ -245,9 +246,11 @@ export function hutchSet(stage, opts = {}) {
     // le jardin au-delà : massifs et haie (une grande image derrière, un peu floue) ; en voyage, ni le jardin ni ses
     // touffes vertes (sur le sable, la terre rouge) : construits, jamais montrés
     const garden = travel ? new THREE.Group() : g;
-    const gt = keep(gardenTexture(5));
+    const beyond = (season, isWhite) => gardenView(season, isWhite, 5);
+    const gt = keep(beyond());
     const far = mesh(new THREE.PlaneGeometry(6, 3), keep(new THREE.MeshBasicMaterial({ map: gt, toneMapped: false })), [R.side + 2.5, 1.0, 0], [0, -Math.PI / 2, 0], false, garden);
     far.material.color.setScalar(0.95);
+    far.userData.view = beyond; // (celui de la saison : ambience.js)
     // quelques touffes d'herbe et des fleurs le long du grillage, dehors
     const tuft = keep(new THREE.MeshStandardMaterial({ color: 0x6f9a4a, roughness: 1, side: THREE.DoubleSide }));
     const r = rng(8);

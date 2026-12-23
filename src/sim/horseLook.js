@@ -148,6 +148,7 @@ export function horseFaceMark(look = {}, breed = null) {
 export function horseSocks(look = {}) {
   if ((look.pattern ?? 'solid') !== 'socks') return [0, 0, 0, 0];
   const seed = look.seed ?? 0;
+  if (look.stockings) return [0, 1, 2, 3].map((i) => 0.66 + ((seed >> i) % 3) * 0.1); // (Shire : quatre hautes balzanes)
   const n = seed % 5; // nombre de membres balzanés
   return [0, 1, 2, 3].map((i) => (i < n ? 0.16 + ((seed >> (2 + i)) % 4) * 0.08 : 0));
 }

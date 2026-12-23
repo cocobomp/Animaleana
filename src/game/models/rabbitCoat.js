@@ -9,19 +9,23 @@
 //
 // Robes (src/sim/species.js, SPECIES.rabbit) : unie (noir, blanc, crème), « agouti » quand la seconde couleur est plus
 // claire (ventre, dessous de la queue, menton, tour des yeux et intérieur des pattes clairs : gris, fauve, castor,
-// lynx, roux), panachée (« patches » : fond blanc, oreilles, tour des yeux et taches du dos colorés).
+// lynx, roux), panachée (« patches » : fond blanc, oreilles, tour des yeux et taches du dos colorés), et les dessins de
+// races (rabbitDrawings.js : hollandais, papillon anglais, californien, blanc de Hotot).
 // Les lapereaux de parents différents ont des couleurs mélangées : n'importe quelle couleur convient. Poil ras et
 // velouté du rex (grain effacé, reflet doux) ; yeux de la race (rubis de l'angora blanc). Le même shader pousse la peau
 // le long de la normale (embonpoint, respiration, coupe du salon) et fait frémir le nez (renifler).
 
 import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
+import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
+import { RABBIT_DRAWINGS_F } from './rabbitDrawings.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
 
-export const RABBIT_PATTERN_ID = { solid: 0, agouti: 1, patches: 2 };
+export const RABBIT_PATTERN_ID = { solid: 0, agouti: 1, patches: 2, dutch: 3, butterfly: 4, points: 5, rings: 6 };
 
 /** Poils peints dans la robe (cPlain) : tous ; presque plus sous les mèches (rabbitCards.js) ; aucun dans leur teinte. */
 export const PLAIN = { none: 0, under: 0.85, lock: 1 };
@@ -40,10 +44,10 @@ const hexLum = (c) => {
 export function rabbitCoatPlan(look = {}, build = null) {
   const base = look.coat ?? 0x8f8a84;
   const sec = look.secondary ?? base;
-  let pattern = look.pattern === 'patches' ? 'patches' : 'solid';
+  let pattern = look.pattern in RABBIT_PATTERN_ID ? look.pattern : 'solid';
   // (unie aux deux couleurs différentes : lapin agouti, dessous et tour des yeux de la seconde couleur)
   if (pattern === 'solid' && sec !== base) pattern = 'agouti';
-  if (pattern === 'patches' && sec === base) pattern = 'solid';
+  if (sec === base) pattern = 'solid';
   const lum = hexLum(base);
   const P = {
     pattern, base, sec,
@@ -58,6 +62,7 @@ export function rabbitCoatPlan(look = {}, build = null) {
   // Truffe : rose pour les robes claires (et l'albinos aux yeux rubis), rose-brun pour les moyennes, brun-gris pour les
   // foncées.
   P.nose = lum > 0.55 ? 0xe2a4a6 : lum < 0.08 ? 0x4a3a38 : 0xb48a86;
+  if (pattern === 'points' || pattern === 'butterfly') P.nose = 0x4a3a38; // (nez de la couleur du dessin)
   return P;
 }
 
@@ -71,6 +76,7 @@ export function makeRabbitCoatUniforms() {
     cNoseC: { value: new THREE.Color() },
     cHair: { value: new THREE.Vector4(0, 0, 0, 0) }, // velours, peluche, crinière
     cSeed: { value: 0 },
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     cFat: { value: 0 }, // poussée du ventre et des flancs (m)
     cBreath: { value: 0 }, // poussée de la cage thoracique (m)
     cSniff: { value: 0 }, // nez qui frémit (m, vers le haut)
@@ -233,6 +239,7 @@ vec3 cmpHsv(vec3 c) {
   float d = q.x - min(q.w, q.y);
   return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
 }
+${RABBIT_DRAWINGS_F}
 // Couleur de la robe à un endroit du corps (repos).
 vec3 rabbitCoat(vec3 p, vec4 part) {
   float ear = part.x;
@@ -250,6 +257,7 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
   vec3 sd = vec3(cSeed, cSeed * 0.37, cSeed * 0.71);
   float n1 = cmpNoise(q * 3.0 + sd);
   float n2 = cmpNoise(q * 9.0 + 5.0 + sd);
+  if (cPat > 2.5) return mix(cBase, cSec, clamp(rabbitDrawing(p, part, n2), 0.0, 1.0));
   // dessous : ventre, intérieur des pattes, menton et gorge, dessous de la queue ; tour des yeux
   float belly = trunk * (1.0 - smoothstep(0.08, 0.4, h + (n2 - 0.5) * 0.12)) * (1.0 - legs * 0.3);
   float inLeg = legs * (1.0 - smoothstep(0.35, 0.7, h)) * smoothstep(0.004, 0.02, 0.03 - ax * 0.4);
@@ -263,7 +271,9 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
   vec3 c = cBase;
   if (cPat < 0.5) {
     // unie : à peine plus clair dessous
-    c = mix(cBase, mix(cBase, vec3(1.0), 0.12), belly * 0.6);
+    // (un lapin noir l'est partout : éclaircis comme les autres, son ventre et ses pattes étaient gris)
+    float pale = smoothstep(0.0, 0.12, dot(cBase, vec3(0.2126, 0.7152, 0.0722)));
+    c = mix(cBase, mix(cBase, vec3(1.0), 0.12), belly * 0.6 * pale);
   } else if (cPat < 1.5) {
     // agouti : dos et flancs de la couleur, dessous, menton, tour des yeux et pompon dessous de la seconde
     float under = max(max(belly, inLeg * 0.8), max(chin * 0.9, tailUnder));
@@ -511,12 +521,13 @@ export function rabbitCoatMaterial(src, shared, opts) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${REST_V}`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${PUSH_V}\n${card ? GROUND_CARD_V : GROUND_V}`);
+    addBelly(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON_F}`)
+      .replace('#include <common>', `#include <common>\n${COMMON_F}\n${DARK_FUR_F}`)
       .replace('#include <color_fragment>', card
         ? `#include <color_fragment>\nvec3 cardC0 = diffuseColor.rgb;\n${COLOR_F}\ndiffuseColor.rgb *= (0.93 + 0.26 * vCmpLow) * (0.76 + 0.3 * clamp(cardC0.r / max(cardC0.g, 0.05), 0.4, 1.0)) * (0.7 + 0.3 * (1.0 - pow(abs(vMapUv.x * 2.0 - 1.0), 2.0)));`
         : `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('(1.0 - cPlain)')}`)
+      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('(1.0 - cPlain)')}\nfloat cmpDark = furDark(diffuseColor.rgb) * (1.0 - cPlain);\n${darkGlossF({ dark: 'cmpDark' })}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.62, cHair.x), 0.45, cWet);');
     // (cartes : chaque mèche d'une teinte un peu à elle, ses bords un peu plus sombres que son milieu — une mèche ronde,
     // pas un ruban de papier d'une seule teinte vu de près)
@@ -528,7 +539,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v14-a2c' : 'rabbit-card-v14') : 'rabbit-coat-v14');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v15-a2c' : 'rabbit-card-v15') : 'rabbit-coat-v15');
   return mat;
 }
 

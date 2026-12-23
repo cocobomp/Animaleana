@@ -1,4 +1,4 @@
-// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 6 races
+// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 10 races
 // (src/sim/rabbitLook.js) et tous les âges, préparé et animé pour le jeu (public/models/rabbit.glb, tools/lapin/). Le
 // bélier a le même corps, ses oreilles pliées et pendantes (rabbitEars.js).
 //
@@ -20,6 +20,8 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { PLAIN, rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { giveBelly } from './roundBelly.js';
+import { giveWet } from './wetCoat.js';
 import { freeCardShapes } from './furCards.js';
 import { makeRabbitCards } from './rabbitCards.js';
 import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
@@ -1462,6 +1464,8 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   };
   model.anim.staticPose('crouch');
   fitBody(model, base, S);
+  giveBelly(model, uniforms, 'rabbit');
+  giveWet(model, uniforms);
   return model;
 }
 

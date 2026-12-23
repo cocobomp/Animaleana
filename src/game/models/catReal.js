@@ -1,4 +1,4 @@
-// Chats réalistes : un modèle d'artiste pour les 15 races et tous les âges (src/sim/catLook.js), le chat de Claire
+// Chats réalistes : un modèle d'artiste pour les 19 races et tous les âges (src/sim/catLook.js), le chat de Claire
 // (claireanne3d, Sketchfab, « Cat game asset », CC-BY 4.0), la tête ajustée sur une sculpture réaliste (nonlly,
 // Sketchfab, « Imagine cat », CC-BY 4.0 ; tools/chat/hd), préparé et animé pour le jeu (public/models/cat_adult.glb,
 // tools/chat/). Le chaton est ce chat aux proportions d'un petit.
@@ -24,6 +24,8 @@ import { catBuild } from '../../sim/catLook.js';
 import { SPECIES } from '../../sim/species.js';
 import { pickIdlePose } from '../../sim/catPoses.js';
 import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
+import { giveBelly } from './roundBelly.js';
+import { giveWet } from './wetCoat.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
@@ -1819,6 +1821,8 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     r.set(Math.min(...all.map((x) => x.rx)), Math.min(...all.map((x) => x.ry)), Math.max(...all.map((x) => x.w)), 1);
   };
   model.anim.staticPose('stand');
+  giveBelly(model, uniforms, 'cat');
+  giveWet(model, uniforms);
   return model;
 }
 

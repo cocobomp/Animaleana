@@ -29,6 +29,7 @@ const SHAFT = { base: 0.05, clear: 0.15 };
 const DUST = { base: 0.35, clear: 0.9 };
 const GLOW = { day: 0.13, night: 0.42 };
 const LAMP = { day: 0.75, night: 1.9 };
+const UNLIT = { sky: new THREE.Color(0x8ea6d8), hemi: 0.5 };
 const FOG_FREE = { near: 60, far: 400 };
 
 const inscribe = (root) => root.traverse((o) => o.layers.enable(INSIDE_LAYER));
@@ -37,6 +38,7 @@ export class InsideView {
   constructor(game) {
     this.game = game;
     this.building = null;
+    this.isLit = true; // les lampes de la pièce (l'écurie : seulement avec l'éclairage acheté, Interiors.js)
     this.guests = new Set(); // ce qui est dans la pièce sans être du bâtiment : animaux, gens, étiquettes
     this.wait = 0;
     this.tmp = new THREE.Vector3();
@@ -177,7 +179,9 @@ export class InsideView {
     world.placeShadowLight(player.position, this.tmp.copy(KEY.dir).applyAxisAngle(this.up, b.rot));
     hemi.color.copy(NIGHT.sky).lerp(DAY.sky, day);
     hemi.groundColor.copy(NIGHT.ground).lerp(DAY.ground, day);
-    hemi.intensity = mix(HEMI.night, HEMI.day, day) * low;
+    const lamps = this.isLit ? 1 : day; // (sans éclairage, la nuit : juste assez pour s'y retrouver)
+    if (!this.isLit) hemi.color.lerp(UNLIT.sky, 1 - day);
+    hemi.intensity = mix(this.isLit ? HEMI.night : UNLIT.hemi, HEMI.day, day) * low;
     scene.environmentIntensity = mix(SKY_LIGHT.night, SKY_LIGHT.day, day);
     Object.assign(scene.fog, FOG_FREE);
     const M = b.shell?.M;
@@ -190,7 +194,7 @@ export class InsideView {
       const time = performance.now() / 1000;
       b.shell.motes.position.set(Math.sin(time * 0.13) * 0.18, Math.sin(time * 0.21) * 0.12, Math.cos(time * 0.17) * 0.18);
     }
-    M.glow.opacity = mix(GLOW.night, GLOW.day, day);
-    M.lamp.emissiveIntensity = mix(LAMP.night, LAMP.day, day);
+    M.glow.opacity = mix(GLOW.night, GLOW.day, day) * lamps;
+    M.lamp.emissiveIntensity = mix(LAMP.night, LAMP.day, day) * lamps;
   }
 }

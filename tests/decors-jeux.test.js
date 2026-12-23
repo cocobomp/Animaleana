@@ -15,6 +15,7 @@ import { GRASS_TINT } from '../src/game/care/outdoor.js';
 import { fakeCtx as fakeCtxOf } from './fixtures/careCtx.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 import { loadFarm, farmStage, run } from './fixtures/farmStage.js';
+import { NIGHT_KEY } from '../src/game/care/ambience.js';
 
 let care3d;
 let goatPlay;
@@ -160,7 +161,7 @@ function checkLook(sc, d, amb, { sunBase, nD }) {
   sameColor(sc.scene.fog.color, C(amb.skyLow).lerp(C(amb.skyTop), 0.3), 'la brume');
   // le soleil : sa force et sa teinte ; bas à gauche le matin, bas à droite le soir, haut à midi, la lune haute
   const sun = sunOf(d);
-  expect(sun.intensity).toBeCloseTo(sunBase * Math.max(0.12, amb.sun), 3);
+  expect(sun.intensity).toBeCloseTo(sunBase * Math.max(amb.time === 'nuit' ? NIGHT_KEY : 0.12, amb.sun), 3);
   sameColor(sun.color, C(0xfff0d2).lerp(C(amb.tint), 0.75), 'la teinte du soleil');
   const v = sun.position.clone().sub(sun.target.position);
   expect(Math.asin(v.y / v.length())).toBeCloseTo({ matin: 0.42, jour: 1, soir: 0.3, nuit: 0.95 }[amb.time], 2);

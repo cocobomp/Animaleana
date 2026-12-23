@@ -764,6 +764,7 @@ export class Interiors {
       st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
     }
     for (const b of active) if (b.id !== 'stable') b.model.lampMat.emissiveIntensity = night ? 1.5 : 0.2;
+    this.view.isLit = inside !== 'stable' || stableLit || !night;
     const lamp = inside ? LIGHTS[inside] : null;
     const lit = !!lamp && night && (inside !== 'stable' || stableLit);
     const day = !!lamp && !night ? lamp.day ?? 0 : 0;

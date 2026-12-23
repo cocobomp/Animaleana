@@ -29,6 +29,7 @@ import { isStarted } from '../sim/careers.js'; // registre des métiers (💼)
 import { GEAR, sizeOf } from '../sim/gear.js'; // sellerie (types d'objets : filet, licol, selle ; tailles)
 import { TOOLS } from '../sim/tools.js'; // 🧰 trousse de secours
 import { t, ta, L } from '../i18n.js';
+import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : rien de ce qui se monte)
 import { renderForPhoto } from './wishBubble.js'; // (photo : sans les bulles « il te demande »)
 
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
@@ -239,7 +240,7 @@ export class TrailGuide {
     if (!b && this.visitorsFor === 'booking') this.clearVisitors();
     // Une nouvelle demande ? (pas pendant une épreuve ou une séance : les visiteurs viendront après)
     if (!b && !this.session && !g.activities?.active && !g.ui.isBlocking?.() && g.arrivals?.free() !== false // (chacun son tour : src/game/arrivals.js)
-      && offerDue(p, { level: g.level, clock: p.clock, hour: g.hour, place: p.place })
+      && hasHorses(p) && offerDue(p, { level: g.level, clock: p.clock, hour: g.hour, place: p.place })
       && (this.soon || Math.random() < 0.35)) {
       this.soon = false;
       this.newOffer();

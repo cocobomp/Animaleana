@@ -6,18 +6,20 @@
 
 import { h } from './dom.js';
 import { t } from '../i18n.js';
+import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval16';
+export const NEWS_ID = 'cheval17';
 export const NEWS = [
+  { icon: '🏡', key: 'yourFarm', since: 17 }, // choisir ses élevages, entrer dans les bâtiments, animaux du refuge, joystick à droite
   { icon: '🏮', key: 'valley', since: 16 }, // histoire en cinq chapitres, trois courses, le vallon
   { icon: '🧭', key: 'newMenu', since: 15 }, // barre du haut à cinq boutons, menu en trois groupes, messages sur le côté
-  { icon: '⏱️', key: 'crossRace', since: 15 }, // élan, caméra, sabots et poussière ; cross au dixième, médailles, appels
+  { icon: '⏱️', key: 'crossRace', horse: true, since: 15 }, // élan, caméra, sabots et poussière ; cross au dixième, médailles, appels
   { icon: '📷', key: 'photoMode', since: 15 }, // caméra libre, focale, heure, filtres et cadres
-  { icon: '🏆', key: 'stableProject', since: 15 }, // trois voies, réputation, tapis à gagner, panneau de l'écurie
+  { icon: '🏆', key: 'stableProject', horse: true, since: 15 }, // trois voies, réputation, tapis à gagner, panneau de l'écurie
   { icon: '🌳', key: 'scenery', since: 15 }, // arbres, herbe, lumière du soir, brume, qualité graphique
   { icon: '🧢', key: 'teens', since: 14 }, // six ados, tenues, couleurs, bombe ajustée, écran du personnage refait
-  { icon: '🐎', key: 'fineHorses', since: 14 }, // contour arrondi, tête affinée, robes naturelles
+  { icon: '🐎', key: 'fineHorses', horse: true, since: 14 }, // contour arrondi, tête affinée, robes naturelles
   { icon: '🐕', key: 'truerPets', since: 14 }, // chiens, chats, lapins, poules, coq, vrai rouge-gorge
   { icon: '🧒', key: 'realAvatar', since: 13 }, // personnages réalistes (Rocketbox), choix fille / garçon / dessiné
   { icon: '🐔', key: 'realAnimals', since: 13 }, // poules et coq réalistes, robe du cheval, chiens, moustaches
@@ -25,11 +27,11 @@ export const NEWS = [
   { icon: '❄️', key: 'snow', since: 12 }, // neige qui suit la météo, herbe d'hiver, ciel nuageux
   { icon: '🏡', key: 'yard', since: 12 }, // chemins, herbe, arbres, ardoise, niche, clapier, sable
   { icon: '🌳', key: 'careView', since: 12 }, // arbres, haies, collines, grange derrière les soins dehors
-  { icon: '🐴', key: 'horseLook', since: 12 }, // cils, sabots, yeux, robe mate, nœuds et boue du pansage
+  { icon: '🐴', key: 'horseLook', horse: true, since: 12 }, // cils, sabots, yeux, robe mate, nœuds et boue du pansage
   { icon: '🐰', key: 'petsLook', since: 12 }, // chiens, chats, lapins, vaches, moutons, chèvres
   { icon: '🐔', key: 'hens', since: 11 }, // 🐔 le poulailler et ses œufs
-  { icon: '🐴', key: 'lead', since: 11 }, // licol, pré, poneys miniatures, amazone
-  { icon: '🧑‍🏫', key: 'lessons', since: 11 }, // cours d'équitation, 🎥 vues à cheval
+  { icon: '🐴', key: 'lead', horse: true, since: 11 }, // licol, pré, poneys miniatures, amazone
+  { icon: '🧑‍🏫', key: 'lessons', horse: true, since: 11 }, // cours d'équitation, 🎥 vues à cheval
   { icon: '❄️', key: 'seasons', since: 11 }, // jours courts en hiver, givre, neige
   { icon: '🩺', key: 'vet3d', since: 11 }, // examen vétérinaire en 3D
   { icon: '🌳', key: 'family', since: 11 }, // carnet de famille, 🎪 portes ouvertes
@@ -79,9 +81,16 @@ const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 /** Les nouveautés venues après la liste vue seen (au plus celles des deux dernières listes). */
 export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - 2));
 
-/** La liste (pour l'aide : toutes ; pour la fenêtre : celles venues depuis la liste vue seen). */
-export function newsList(onlyFresh = false, seen = null) {
-  return h('ul', { class: 'news-list' }, (onlyFresh ? freshNews(seen) : NEWS).map((n) => h('li', {},
+/** Une nouveauté du cheval ? (marquée horse, ou d'avant la liste 10 : elles parlaient toutes de lui) */
+const FIRST_MIXED_LIST = 10;
+export const isHorseNews = (n) => !!n.horse || (n.since ?? 0) < FIRST_MIXED_LIST;
+
+/** Les nouveautés de cette partie : sans celles du cheval dans une ferme sans chevaux (profile absent : toutes). */
+export const newsFor = (list, profile = null) => list.filter((n) => !profile || hasHorses(profile) || !isHorseNews(n));
+
+/** La liste (pour l'aide : toutes ; pour la fenêtre : celles venues depuis la liste vue seen), pour cette partie. */
+export function newsList(onlyFresh = false, seen = null, profile = null) {
+  return h('ul', { class: 'news-list' }, newsFor(onlyFresh ? freshNews(seen) : NEWS, profile).map((n) => h('li', {},
     h('span', { class: 'news-icon', 'aria-hidden': 'true' }, n.icon),
     h('span', {}, h('b', {}, t(`news_${n.key}`)), ' ', t(`news_${n.key}_d`)))));
 }
@@ -93,11 +102,11 @@ export function maybeShowNews(ui) {
   const started = p.animals.length > 0 && p.tutorial?.done !== false;
   const seen = p.newsSeen; // (la dernière liste vue : ce qui est venu depuis)
   p.newsSeen = NEWS_ID;
-  if (!started) return false;
+  if (!started || !newsFor(freshNews(seen), p).length) return false; // (rien de neuf pour cette ferme)
   ui.showModal([
     h('h2', {}, `🐴 ${t('news_title')}`),
     h('p', { class: 'note' }, t('news_intro')),
-    newsList(true, seen),
+    newsList(true, seen, p),
     h('div', { class: 'row end' }, h('button', { class: 'primary', 'data-escape': true, onClick: () => ui.hideModal() }, t('news_ok'))),
   ]);
   return true;

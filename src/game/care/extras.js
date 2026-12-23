@@ -1,5 +1,4 @@
-// Les petits objets du jour autour de l'animal, dans la scène de soin : une brouette, une fourche contre le mur, un chat
-// sur le muret, un oiseau sur la clôture, des fleurs, un seau renversé, une poule qui passe, une botte de paille, un
+// Les petits objets du jour autour de l'animal, dans la scène de soin : une brouette, une fourche contre le mur, un oiseau sur la clôture, des fleurs, un seau renversé, une poule qui passe, une botte de paille, un
 // arrosoir, une balle, un papillon, un pot de fleurs. Lesquels : pickExtras (setting.js, tirés au sort de façon stable
 // pour la journée). Où : aux places que le décor propose (decor.spots : au sol, en haut d'un muret ou d'une clôture,
 // contre un mur) et sur les pans de mur qu'on voit (decor.hangAreas), choisies pour l'image — dans l'image, jamais
@@ -73,57 +72,6 @@ function wheelbarrow(keep) {
     leg.position.set(-0.32, 0.18, s * 0.22);
     g.add(leg);
   }
-  return shade(g);
-}
-
-/** Un chat assis (formes douces), la queue enroulée qui bouge. ~0,3 m. color : la robe. */
-function sittingCat(keep, color = 0xd88a3a) {
-  const g = new THREE.Group();
-  const fur = std(keep, color, { roughness: 0.95 });
-  const pale = std(keep, 0xf2e6d4, { roughness: 0.95 });
-  const dark = std(keep, 0x1a1410, { roughness: 0.4 });
-  const body = new THREE.Mesh(keep(new THREE.SphereGeometry(0.09, 16, 12)), fur);
-  body.scale.set(0.9, 1.25, 1.1);
-  body.position.y = 0.11;
-  g.add(body);
-  const chest = new THREE.Mesh(keep(new THREE.SphereGeometry(0.05, 12, 10)), pale);
-  chest.position.set(0, 0.12, 0.06);
-  g.add(chest);
-  const head = new THREE.Group();
-  head.position.set(0, 0.25, 0.03);
-  g.add(head);
-  const skull = new THREE.Mesh(keep(new THREE.SphereGeometry(0.058, 16, 12)), fur);
-  skull.scale.set(1.1, 0.95, 1);
-  head.add(skull);
-  const snout = new THREE.Mesh(keep(new THREE.SphereGeometry(0.025, 10, 8)), pale);
-  snout.position.set(0, -0.015, 0.048);
-  head.add(snout);
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(keep(new THREE.ConeGeometry(0.022, 0.045, 4)), fur);
-    ear.position.set(s * 0.033, 0.055, 0);
-    ear.rotation.z = -s * 0.25;
-    head.add(ear);
-    const eye = new THREE.Mesh(keep(new THREE.SphereGeometry(0.008, 8, 6)), dark);
-    eye.position.set(s * 0.022, 0.008, 0.053);
-    head.add(eye);
-    const paw = new THREE.Mesh(keep(new THREE.SphereGeometry(0.02, 8, 6)), pale);
-    paw.scale.set(1, 0.7, 1.3);
-    paw.position.set(s * 0.035, 0.012, 0.07);
-    g.add(paw);
-  }
-  const tail = new THREE.Group();
-  tail.position.set(0, 0.03, -0.07);
-  g.add(tail);
-  const tg = new THREE.Mesh(keep(new THREE.TorusGeometry(0.08, 0.016, 6, 14, Math.PI * 1.1)), fur);
-  tg.rotation.set(Math.PI / 2, 0, Math.PI * 0.2);
-  tail.add(tg);
-  let t = Math.random() * 5;
-  g.userData.step = (dt) => {
-    t += dt;
-    tail.rotation.y = Math.sin(t * 1.4) * 0.35;
-    head.rotation.y = Math.sin(t * 0.37) * 0.35;
-    head.rotation.z = Math.sin(t * 0.23) * 0.08;
-  };
   return shade(g);
 }
 
@@ -895,7 +843,7 @@ function farHens(keep, seed = 1) {
   return g;
 }
 
-/** Le modèle de cet objet. seed : les petites variations (la robe du chat, les fleurs). */
+/** Le modèle de cet objet. seed : les petites variations (la couleur de la balle, les fleurs). */
 export function extraModel(kind, keep, seed = 1, opts = {}) {
   const r = seeded(seed);
   switch (kind) {
@@ -907,7 +855,6 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
       g.add(f);
       return shade(g);
     }
-    case 'chat': return sittingCat(keep, [0xd88a3a, 0x7a7a80, 0x2a2420, 0xe8dccc][Math.floor(r() * 4)]);
     case 'oiseau': {
       const b = createSmallBird({ mode: 'perch', rand: r, keep });
       if (!b) return bird(keep);
@@ -1007,7 +954,7 @@ export function animalBox(stage) {
  * de sa place ; les deux poules au loin se promènent chacune d'un demi-mètre (farHens).
  */
 const SIZE = {
-  brouette: [0.75, 0.7], fourche: [0.2, 1.5], chat: [0.12, 0.33], oiseau: [0.06, 0.11], fleurs: [0.14, 0.3], seau: [0.2, 0.3],
+  brouette: [0.75, 0.7], fourche: [0.2, 1.5], oiseau: [0.06, 0.11], fleurs: [0.14, 0.3], seau: [0.2, 0.3],
   poule: [0.6, 0.45], botte: [0.5, 0.42], arrosoir: [0.2, 0.32], balle: [0.06, 0.1], papillon: [0.33, 0.26], pot: [0.13, 0.35],
   coquillage: [0.12, 0.05], crabe: [0.2, 0.07], mouette: [0.12, 0.2], rocher: [0.3, 0.26], sapin: [0.33, 0.9], lanterne: [0.15, 0.7],
   amphore: [0.17, 0.52], fer: [0.08, 0.17], licol: [0.12, 0.5], nichoir: [0.09, 0.23], cadre: [0.16, 0.25], cloche: [0.08, 0.33],
@@ -1022,7 +969,7 @@ const RANGE = { poule: 0.3, papillon: 0.24, souris: 0.06, escargot: 0.03 };
  */
 const FOOT = { poule: [RANGE.poule + 0.23, 0.12], brouette: [0.8, 0.35] };
 /** Ce qui se perche (EXTRAS : 'perch') mais peut aussi s'asseoir ou sautiller par terre. */
-const FLOOR_TOO = new Set(['chat', 'oiseau']);
+const FLOOR_TOO = new Set(['oiseau']);
 
 /** La taille d'un objet du jour pour le placer : [rayon, hauteur] (tests). */
 export function extraSize(kind) {
@@ -1282,7 +1229,7 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
     const where = EXTRAS[kind];
     const ground = where === 'floor' || where === 'air' || FLOOR_TOO.has(kind);
     const cands = where === 'far' ? [] : spots.filter((s) => (where === 'air' ? s.kind === 'floor' : s.kind === where));
-    // (un chat, un oiseau : perchés de préférence, sinon par terre)
+    // (un oiseau : perché de préférence, sinon par terre)
     if (FLOOR_TOO.has(kind)) cands.push(...spots.filter((s) => s.kind === 'floor'));
     const areas = where === 'hang' && decor.hangAreas?.length;
     if (where !== 'far' && !cands.length && !areas && !(decor.area && ground)) continue;
@@ -1694,7 +1641,7 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
   /**
    * Deux places se gênent-elles ? Trop près l'une de l'autre — leurs rayons, et un peu d'air autour de la plus petite,
    * quel que soit l'ordre où elles sont posées —, ou l'une au-dessus de l'autre quand leurs hauteurs se croisent : le
-   * licol pendu sous le chat perché sur la cloison, la fourche dressée sous lui.
+   * licol pendu sous l'oiseau perché sur la cloison, la fourche dressée sous lui.
    */
   function clash(a, b) {
     const room = Math.max(a.r + b.r, a.r + 0.25, b.r + 0.25);
@@ -2150,14 +2097,14 @@ export function placeExtras(stage, decor, kinds, { seed = 1, life = [], min = 3,
 
   /**
    * Sa rotation à la place s, tirée de la place (la même à chaque essai, avant de l'y poser) : face à nous avec un
-   * petit angle ; posé sur une lisse, le long de celle-ci ; accroché, face au dehors du mur ; le chat, l'oiseau, la
+   * petit angle ; posé sur une lisse, le long de celle-ci ; accroché, face au dehors du mur ; l'oiseau, la
    * mouette, de profil sur leur lisse. Au pied d'un mur ou d'une clôture (s.tight), ce qui est long (FOOT : la poule et
    * sa promenade, la brouette) se tourne le long d'eux (s.along) s'il n'y tient pas autrement.
    */
   function turnAt(it, s, p, h) {
     const r = seeded(hashSeed(`${it.kind}|${s.p.join(',')}`));
     let rot = s.face ?? (it.where === 'lean' ? (r() - 0.5) * 0.3 : it.kind === 'brouette' || it.kind === 'botte' ? (r() - 0.5) * 0.6 : (r() - 0.5) * 1.2);
-    if (it.kind === 'chat' || it.kind === 'oiseau' || it.kind === 'mouette') rot = (s.face ?? 0) + (r() - 0.5) * 0.5 + (it.kind !== 'chat' ? Math.PI / 2 : 0);
+    if (it.kind === 'oiseau' || it.kind === 'mouette') rot = (s.face ?? 0) + (r() - 0.5) * 0.5 + Math.PI / 2;
     if (it.where === 'hang') rot = s.face ?? 0;
     if (it.where === 'floor' && s.tight && FOOT[it.kind] && s.along != null && touchesSolid(p, 0, h, it.kind, rot)) rot = s.along;
     return rot;

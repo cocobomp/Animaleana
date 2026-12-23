@@ -51,7 +51,7 @@ function horseStage({ breed = 'selle_francais', foal = false, place = 'box' } = 
   const a = H.animal.createAnimal({ species: 'horse', breed, colorIndex: 0, ageDays: foal ? 7 : 900, seed: 77 });
   a.name = 'Honey';
   const model = H.horseReal.buildRealHorseModel(H.animal.stageLook(a), a.breed, H.gltf);
-  const sc = new H.stage.CareStage({ a, renderer: H.stage.headlessRenderer(), model, set: decorFor('horse', place, { amb: amb(), kinds: ['seau', 'chat'] }) });
+  const sc = new H.stage.CareStage({ a, renderer: H.stage.headlessRenderer(), model, set: decorFor('horse', place, { amb: amb(), kinds: ['seau', 'oiseau'] }) });
   sc.resize(390, 600, H.frame.fitView(390, 600, 400, 360));
   sc.ready = true;
   return { a, sc };

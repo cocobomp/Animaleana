@@ -32,7 +32,9 @@ const PHOTO_RELIEF = 0.8;
 // Vrais brins d'herbe autour de lui : touffes selon la qualité, leur forme (nearGrass.js), couleur selon la saison.
 const BLADES = { high: 1500, low: 560 };
 const BLADE_SHAPE = { blades: 5, wide: 0.9, tall: 0.62 };
-const BLADE_TINT = { spring: 0x86a648, summer: 0x6d933c, autumn: 0x9a9350, winter: 0xa79f68 };
+// (l'hiver, des brins secs et fins : larges, ils se découpaient en lames sur la neige)
+const BLADE_SHAPE_WINTER = { blades: 8, wide: 0.3, tall: 0.55 };
+const BLADE_TINT = { spring: 0x86a648, summer: 0x6d933c, autumn: 0x9a9350, winter: 0xb9aa7c };
 /** Couleurs du feuillage selon la saison (l'hiver : des arbres nus, quelques sapins). */
 export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a34, 0x5d8a3c, 0x46702f], autumn: [0xc8782c, 0xd8a03a, 0x9a4a28], winter: [0x2f5a3a, 0x355f40, 0x2a5236] };
 
@@ -112,7 +114,7 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
 /** Des touffes de vrais brins sur la zone (plus rases sous lui) : sombres au pied, claires au bout, chacune sa teinte. */
 function bladeMeadow(keep, { x0, x1, z0, z1, keepOut, season, high, seed }) {
   const r = rng(seed);
-  const geo = keep(bladeTuft(BLADE_SHAPE));
+  const geo = keep(bladeTuft(season === 'winter' ? BLADE_SHAPE_WINTER : BLADE_SHAPE));
   const p = geo.attributes.position;
   const shade = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) shade.fill(0.45 + 0.75 * Math.min(1, p.getY(i) / 0.09), i * 3, i * 3 + 3);

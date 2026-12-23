@@ -81,7 +81,6 @@ const DOG_LEN_V = /* glsl */ `
   float shUnder = shTrunk * (1.0 - smoothstep(0.05, 0.45, shH)) + cmpPart.w * (1.0 - shLow) * 0.6;
   len += cShellLen.y * shRuff + cShellLen.z * cmpPart.y + cShellLen.w * shUnder;
   len *= cShellCut * smoothstep(0.012, 0.035, cmpRest.y);
-  if (cmpPom < 0.0) len = 0.0;
   if (cmpPom > 0.0) len *= cPom;
   if (cCollarR.w > 0.0) {
     float shD = dot(position - cCollarC, cCollarN);
@@ -104,5 +103,5 @@ const DOG_KEEP_F = /* glsl */ `
  * makeFurUniforms(plan)), plan (dogFurPlan), make (maillage lié au squelette), parent, hb.
  */
 export function makeDogShells(o) {
-  return buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell-v2', define: 'DOG_SHELL' });
+  return buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell-v3', define: 'DOG_SHELL' });
 }

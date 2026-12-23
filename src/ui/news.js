@@ -9,8 +9,10 @@ import { t } from '../i18n.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval18';
+export const NEWS_ID = 'cheval19';
 export const NEWS = [
+  { icon: '➰', key: 'neckRope', horse: true, since: 19 }, // la cordelette : en selle sans filet, ou à pied
+  { icon: '🐕', key: 'dogFur', since: 19 }, // de vraies mèches de poil dans les soins
   { icon: '✨', key: 'newLook', since: 18 }, // lumière, neige, arbres, intérieurs, objets de la cour, têtes des animaux
   { icon: '🏡', key: 'yourFarm', since: 17 }, // choisir ses élevages, entrer dans les bâtiments, animaux du refuge, joystick à droite
   { icon: '🏮', key: 'valley', since: 16 }, // histoire en cinq chapitres, trois courses, le vallon

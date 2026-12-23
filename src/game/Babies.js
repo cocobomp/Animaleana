@@ -11,6 +11,7 @@ import { addStat } from '../sim/profile.js';
 import { BabiesCall } from '../ui/babiesCall.js';
 import { runBirth } from '../ui/babiesBirth.js';
 import { runMeeting } from '../ui/babiesMeet.js';
+import { t } from '../i18n.js';
 import { audio } from './audio.js';
 import { layNest } from './nest.js';
 import { liesWithBabies, snuggleUp, wakeUp } from './snuggle.js';
@@ -79,7 +80,7 @@ export class Babies {
     for (const a of g.profile.animals) if (a.pregnant) settleWait(a, this.clock);
     for (const e of g.entities.values()) this.roundUp(e);
     const ready = this.waiting();
-    const cuddling = g.animalsHere().filter((a) => liesWithBabies(a.species) && isCuddling(a, this.clock));
+    const cuddling = g.animalsHere().filter((a) => liesWithBabies(a.species) && !a.following && isCuddling(a, this.clock));
     for (const a of [...ready, ...cuddling]) this.toNest(a);
     for (const id of [...this.nests.keys()]) if (![...ready, ...cuddling].some((a) => a.id === id)) this.leaveNest(id);
     for (const a of cuddling) this.cuddle(a);
@@ -102,10 +103,19 @@ export class Babies {
   /** Elle va se coucher dans son nid, et n'en bouge plus. */
   toNest(a) {
     const e = this.game.entities.get(a.id);
-    if (!e || this.nests.get(a.id)?.entity === e) return;
+    if (!e) return;
+    if (this.nests.get(a.id)?.entity === e) return this.stay(a);
     this.leaveNest(a.id);
     a.following = false;
     this.nests.set(a.id, layNest(this.game, e));
+  }
+
+  /** « Suis-moi », la laisse : pas maintenant, elle reste couchée. */
+  stay(a) {
+    if (!a.following) return;
+    a.following = false;
+    a.leashed = false;
+    this.game.ui.toast(t('bb_waitsText'), 5000);
   }
 
   /** Ses petits de la portée dorment contre elle. */

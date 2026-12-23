@@ -10,7 +10,7 @@ import { FurCards, cardShape, hasFurCards } from './furCards.js';
 import { CARD_KIND } from './furSow.js';
 
 /** Mèches semées : poil court (elles couvrent à peine le corps), veau (plus longues), poil long. */
-const COUNT = { short: 13300, calf: 9800, shaggy: 10600 };
+const COUNT = { short: 13300, calf: 9800, shaggy: 10300 };
 /** Largeur d'une touffe de l'atlas rapportée à sa longueur, par genre de poil, et bornes d'une mèche (m). */
 const TUFT = { [CARD_KIND.short]: 0.56, [CARD_KIND.long]: 0.24, [CARD_KIND.wool]: 0.55, [CARD_KIND.coarse]: 0.3 };
 const LONG_TUFT = 0.2;
@@ -24,8 +24,8 @@ const LID = { cow: 0.0415, bull: 0.047, lash: 0.006 };
 /** Mèches du flanc tourné vers la joueuse (x < 0 : la caméra des soins est toujours de ce côté) et de l'autre. */
 const NEAR = 1.55;
 const FAR = 0.45;
-/** Autour des trayons (m) : poil court jusqu'à near, entier à partir de far. */
-const UDDER = { len: 0.045, near: 0.26, far: 0.46 };
+/** Autour des trayons (m) : poil court (len) et serré (dense, ×) jusqu'à near, entier à partir de far. */
+const UDDER = { len: 0.03, near: 0.28, far: 0.54, dense: 1.6 };
 /** Épi du front : au-dessus et en avant du centre des yeux (m). */
 const WHORL = { up: 0.03, front: 0.05 };
 
@@ -149,7 +149,9 @@ function legHair(hair, plan, land, { y, nz }) {
 /** Poil long tenu court autour de la mamelle : les trayons et les mains de la traite restent visibles. */
 function clearUdder(hair, plan, { teat }, { y, z }) {
   if (!plan.isShaggy || !teat) return;
-  hair.len = mix(Math.min(hair.len, UDDER.len), hair.len, smooth(Math.hypot(z - teat.z, y - teat.y), UDDER.near, UDDER.far));
+  const k = smooth(Math.hypot(z - teat.z, y - teat.y), UDDER.near, UDDER.far);
+  hair.len = mix(Math.min(hair.len, UDDER.len), hair.len, k);
+  hair.dense *= mix(UDDER.dense, 1, k);
 }
 
 /** Largeur de la mèche : une ou plusieurs touffes de l'atlas côte à côte. */
@@ -217,5 +219,5 @@ export function makeCowCards({ B, S, kind, ...rest }) {
   if (!hasFurCards()) return null;
   const plan = cowCardPlan(B);
   const shape = cardShape(store, `${kind}|${B.breed}|${B.stage}|${S.key}`, { geo: S.geo, count: plan.count, seed: 23, at: cowHairAt(plan, cowLand(S, kind)) });
-  return shape && new FurCards({ shape, plain: plainFor(plan.isShaggy ? 0.45 : 0.75), look: plan.isShaggy ? [1, 0.5, 0.6, 0.8] : [0.55, 1, 0.35, 0.3], fray: plan.isShaggy ? 0 : 1, gloss: 0.02, ...rest });
+  return shape && new FurCards({ shape, plain: plainFor(plan.isShaggy ? 0.45 : 0.75), look: plan.isShaggy ? [1, 0.5, 0.6, 0.8] : [0.55, 1, 0.35, 0.3], fray: plan.isShaggy ? 0 : 1, gloss: 0.012, ...rest });
 }

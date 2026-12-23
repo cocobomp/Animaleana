@@ -87,7 +87,7 @@ const FORCED = {
   // (roux brun, pas orange ; rouge acajou des photos : au soleil, les couleurs du jeu viraient à la brique)
   highland: 0x94653c,
   hereford: 0x5a2c1a,
-  retinta: 0x6e3820,
+  retinta: 0x603626,
 };
 
 const lum = (hex) => {

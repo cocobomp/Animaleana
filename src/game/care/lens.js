@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 
+import { hasCompactColor } from './sharpness.js';
+
 const SAMPLES = 4; // (2 sur téléphone laissait des marches le long de l'animal, vu de tout près)
 const TAPS = { high: 28, low: 16 };
 const MAX_BLUR = 0.0125; // rayon du flou le plus fort, en part de la hauteur de l'image
@@ -61,10 +63,11 @@ void main() {
 export class CareLens {
   constructor(renderer, high) {
     this.renderer = renderer;
-    const type = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
-    this.isSupported = renderer.capabilities.isWebGL2 !== false && type === THREE.HalfFloatType;
+    this.isSupported = renderer.capabilities.isWebGL2 !== false && ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((x) => renderer.extensions.has(x));
     if (!this.isSupported) return;
-    this.target = new THREE.WebGLRenderTarget(4, 4, { type, samples: SAMPLES, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    // (téléphone : des couleurs deux fois plus légères, pour une image plus fine à mémoire égale — sharpness.js)
+    const color = !high && hasCompactColor(renderer) ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType };
+    this.target = new THREE.WebGLRenderTarget(4, 4, { ...color, samples: SAMPLES, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: fragment(high ? TAPS.high : TAPS.low), depthTest: false, depthWrite: false,
       uniforms: {

@@ -26,6 +26,7 @@ import { stageLook, growthScale } from '../../sim/animal.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { CareLens } from './lens.js'; // la profondeur de champ
+import { careSharpness, hasCompactColor } from './sharpness.js';
 import { pixelEase } from './pixelEase.js'; // (définition baissée si l'appareil peine)
 import { readSkin, sampleSkin, turnedDir } from './skinPoints.js'; // la silhouette à cadrer
 import { reducedMotion } from '../../ui/dom.js'; // (moins d'animations : pas de secousse de la caméra)
@@ -273,6 +274,7 @@ const FOV = 38;
 // Profondeur de champ : jusqu'où l'animal est net (part de sa distance), la marge, et la distance où le flou est au plus
 // fort (part de la mise au point ; minRange en mètres).
 const FOCUS = { reach: 1.35, margin: 0.02, fall: 0.6, minRange: 0.35 };
+const ALL_SHARP = { focus: 1000, range: 1 }; // (corvées sans animal)
 const _corner = new THREE.Vector3();
 // Cadrage de tout l'animal (frameBody) : de trois quarts avant sur un écran en hauteur, où de profil il n'occupait qu'un
 // tiers de l'image ; le bout de la queue (et les jambes, quand la hauteur manque) peuvent alors sortir.
@@ -307,10 +309,13 @@ export class CareStage {
     this.disposables = [];
     this.high = gfx.quality === 'high';
     this.headless = !!o.renderer?.headless;
-    // Même budget que le rendu du jeu sur cet appareil (src/game/pixelBudget.js : définition, anticrénelage) : la
-    // scène est plus petite que l'écran, elle coûte donc moins qu'une image du jeu.
+    // Définition et anticrénelage : ceux du jeu sur cet appareil (src/game/pixelBudget.js), plus fins sur un téléphone.
     const gameRenderer = this.game?.renderer ?? null;
-    const msaa = gameRenderer ? !!gfx.msaa || this.high : true;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const { ratio, msaa } = careSharpness({
+      hasHighQuality: this.high, dpr,
+      game: gameRenderer && { ratio: gameRenderer.getPixelRatio?.() ?? 1, msaa: !!gfx.msaa, isCompact: hasCompactColor(gameRenderer) },
+    });
     const create = (c, list) => trackListeners(list, () => new THREE.WebGLRenderer({ canvas: c, antialias: msaa, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
     // Le rendu des soins gardé pour la session (src/game/care/careRenderer.js) : prêté ici, rendu à la fermeture.
     // (o.renderer : celui des tests, à nous ; rendu déjà prêté à une autre scène : un rendu à nous, comme avant)
@@ -326,8 +331,7 @@ export class CareStage {
       throw new Error('webgl');
     }
     this.renderer = renderer;
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    this.pixelRatio = o.pixelRatio ?? Math.min(dpr, 2, Math.max(1, gameRenderer?.getPixelRatio?.() ?? (this.high ? 2 : 1.5)));
+    this.pixelRatio = o.pixelRatio ?? ratio;
     renderer.setPixelRatio(this.pixelRatio);
     this.easePixels = this.high ? null : pixelEase(this.pixelRatio);
     applyToneMapping(renderer, CARE_EXPOSURE);
@@ -889,6 +893,7 @@ export class CareStage {
     // (Pas renderer.compileAsync : fermé pendant l'attente, sa boucle relisait les matières d'un rendu libéré —
     // TypeError dans un setTimeout.)
     this.track(() => this.renderer.compile(this.scene, this.camera));
+    this.track(() => this.model.cards?.warm(this.renderer)); // (la robe peinte sur ses mèches de poil)
     await new Promise((resolve) => {
       const t = performance.now();
       const check = () => {
@@ -988,6 +993,7 @@ export class CareStage {
 
   /** La mise au point : nette jusqu'au flanc le plus loin de l'animal, au plus floue un peu derrière lui. */
   focusRange() {
+    if (this.noAnimal) return ALL_SHARP;
     const { box, camera } = this;
     camera.updateMatrixWorld();
     let far = 0;
@@ -1019,9 +1025,9 @@ export class CareStage {
     position.set(_v.x - _v.z * RIM.side, RIM.height, _v.z + _v.x * RIM.side).multiplyScalar(RIM.distance).add(target.position);
   }
 
-  /** La profondeur de champ (sauf sans animal : les corvées se jouent dans tout le décor). */
+  /** La profondeur de champ (sans animal, tout est net : les corvées se jouent dans tout le décor). */
   makeLens() {
-    if (this.headless || this.noAnimal || this.lens) return;
+    if (this.headless || this.lens) return;
     const lens = new CareLens(this.renderer, this.high);
     if (lens.isSupported) this.lens = lens;
   }

@@ -357,7 +357,7 @@ export function hutchSet(stage, opts = {}) {
   rim.target.position.set(L.body.x, H * 0.5, 0);
   g.add(rim, rim.target);
   // (le clapier est dehors : le ciel du monde, ou à défaut une pièce claire un peu verte, environment.js)
-  let env = careEnvironment(stage, { outdoor: true, tint: HUTCH_TINT });
+  let env = careEnvironment(stage, { outdoor: true, tint: HUTCH_TINT, floor: 'straw' });
   stage.scene.environment = env?.texture ?? null;
   stage.scene.environmentIntensity = OUTDOOR_ENV_INTENSITY;
   stage.scene.background = new THREE.Color(0xbfd8e8);
@@ -386,6 +386,7 @@ export function hutchSet(stage, opts = {}) {
     room: R,
     kind: opts.grass ? 'enclos' : 'clapier',
     outdoor: true,
+    floor: 'straw',
     sky,
     ground: field ? field.mats : [],
     spots,
@@ -400,7 +401,7 @@ export function hutchSet(stage, opts = {}) {
     restore(st) {
       if (st.headless) return;
       env?.dispose();
-      env = careEnvironment(st, { outdoor: true, tint: HUTCH_TINT });
+      env = careEnvironment(st, { outdoor: true, tint: HUTCH_TINT, floor: 'straw' });
       st.scene.environment = env.texture;
     },
     update(dt, st) {

@@ -120,8 +120,9 @@ describe('longueur du poil selon la race', () => {
 
 describe('couches des modèles', () => {
   it('chien : couches en qualité haute, aucune en basse, quelques-unes en gros plan moyen ; cachées au loin', () => {
+    // (poil ras : les autres prennent des mèches de près, tests/furCards.test.js)
     gfx.quality = 'high';
-    const md = dog('golden');
+    const md = dog('beagle');
     const n = dogFurPlan(md.build).n;
     expect(md.shells.count).toBe(n);
     // (de la peau vers le bout des poils, sur le pelage réduit, sans ombre portée, liées au squelette)
@@ -148,12 +149,12 @@ describe('couches des modèles', () => {
 
     gfx.quality = 'low';
     gfx.msaa = false;
-    const lo = dog('golden');
+    const lo = dog('beagle');
     expect(lo.shells.count).toBe(0);
     lo.setFurCloseUp(true);
     expect(lo.shells.count).toBe(0);
     gfx.msaa = true;
-    const mid = dog('golden');
+    const mid = dog('beagle');
     expect(mid.shells.count).toBe(0);
     mid.setFurCloseUp(true);
     expect(mid.shells.count).toBe(FUR_MEDIUM_MAX);

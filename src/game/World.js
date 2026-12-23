@@ -39,6 +39,7 @@ import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
 import { AmbientLife, lampHalos } from './ambientLife.js';
 import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
 import { isQualityAuto } from './webgl.js';
+import { ENV_GROUND } from './care/bounce.js';
 
 // Le sol puis le ciel se dessinent après tout ce qui les cache (murs, arbres, bêtes) : leurs points cachés ne coûtent rien.
 const GROUND_ORDER = 1;
@@ -312,6 +313,7 @@ export class World {
     this.envGround = new THREE.Mesh(new THREE.CircleGeometry(300, 32), new THREE.MeshBasicMaterial({ color: 0x40502c }));
     this.envGround.rotation.x = -Math.PI / 2;
     this.envGround.position.y = -2;
+    this.envGround.name = ENV_GROUND; // (les soins y mettent la couleur de leur sol : care/environment.js)
     this.envScene.add(this.envGround);
     this.pmrem = null;
     this.envTarget = null;
@@ -343,7 +345,8 @@ export class World {
     if (key === this.envKey || (this.envKey && now - this.envTime < (high ? 800 : 3000))) return;
     this.envKey = key;
     this.envTime = now;
-    this.envGround.material.color.copy(groundColor).multiplyScalar(0.12 + 0.5 * day);
+    this.envGround.userData.daylight = 0.12 + 0.5 * day;
+    this.envGround.material.color.copy(groundColor).multiplyScalar(this.envGround.userData.daylight);
     // (même taille qu'avant : la même cible, recalculée sur place ; sinon une neuve, et l'ancienne est libérée)
     this.pmrem.reuse = this.envTarget;
     const rt = this.pmrem.fromScene(this.envScene, 0, 1, 1000, { size: high ? 128 : 64 });

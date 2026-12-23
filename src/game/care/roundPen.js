@@ -585,6 +585,7 @@ export function roundPenSet(stage, pen) {
     dims: { R, F, fenceH: fH, trackW: w },
     kind: 'roundPen',
     outdoor: true,
+    floor: 'sand',
     skyMesh: sky,
     ground: [grassMat, sandMat, tuftMat, hillMat],
     // (la piste et le liseré : mouillés et assombris comme le sable, ambience.js)

@@ -1543,6 +1543,6 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v31|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v32|${coatFeatures(uniforms)}`;
   return mat;
 }

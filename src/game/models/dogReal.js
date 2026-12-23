@@ -20,6 +20,8 @@ import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
 import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
 import { dogFurPlan, makeDogShells } from './dogFur.js';
+import { makeDogCards } from './dogCards.js';
+import { freeCardShapes } from './furCards.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
@@ -791,6 +793,7 @@ function releaseShape(S) {
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
     for (const g of [x.coatGeo, x.eyeGeo, x.earGeo, x.lodCoat, x.lodEye]) g?.dispose();
+    freeCardShapes(x.cards);
   }
 }
 
@@ -1744,7 +1747,7 @@ function shapeFor(base, B) {
     g.userData.shared = true;
     return g;
   };
-  S = { key, B, D, heads: D.heads, users: 1 };
+  S = { key, B, D, heads: D.heads, users: 1, cards: new Map() };
   // Pièces modelées (oreilles pendantes, pompons : dogParts.js) ajoutées au pelage ; peau de l'oreille d'origine cachée
   // rendue à la tête (elle ne ressort plus quand l'oreille bouge).
   const ears = buildPendantEars(base, D, B);
@@ -2404,6 +2407,20 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
       return sm;
     },
   });
+  // Mèches (furCards.js) : poil mi-long et long, dans les gros plans des soins ; elles remplacent les couches.
+  let isCloseUp = false;
+  const dressFur = () => {
+    model.cards?.dispose();
+    model.cards = isCloseUp ? makeDogCards({
+      B, uniforms, store: S.cards, bare: base.cfg.keep.uv, geo: S.coatGeo, coat: coatMat, parent: root, hb,
+      make: (g, m) => {
+        const cm = new DogMesh(g, m, hb);
+        cm.bind(skeleton, new THREE.Matrix4());
+        return cm;
+      },
+    }) : null;
+    shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: isCloseUp }));
+  };
   const M = S.measure;
   const L = (M.shZ - M.hipZ) + 0.25;
   root.add(contactShadow(M.halfW + 0.03, L * 0.9));
@@ -2513,6 +2530,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   model.setLod = (level, near = true) => {
     const l = S.lodCoat && level ? 1 : 0;
     shells.setNear(!l && near);
+    model.cards?.setShown(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
@@ -2520,12 +2538,16 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   };
   // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil, et quelques-unes en qualité
   // moyenne (furShells.js furShellCount).
-  model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+  model.setFurCloseUp = (on) => {
+    isCloseUp = !!on;
+    dressFur();
+  };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => {
     setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
     // (robe à d'autres détails : autre programme, dogFeatures.js)
     for (const m of [...meshes, ...shells.meshes]) m.material.needsUpdate = true;
+    model.cards?.refresh();
   };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, collerette du
   // lion, pompons du caniche. null : poil de la race.
@@ -2551,7 +2573,9 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     uniforms.cCut.value.set(cut[0], cut[1], cut[2], cut[3]);
     uniforms.cCutLeg.value = cut[4] ?? 0;
     // (poil des couches raccourci comme le tronc : coupe rase, couches presque à la peau)
+    const trimBefore = uniforms.cShellCut.value;
     uniforms.cShellCut.value = furShellCut(cut[0], f);
+    if (model.cards && Math.abs(trimBefore - uniforms.cShellCut.value) > 1e-3) dressFur();
     uniforms.cPom.value = st === 'caniche' ? 1 : 0;
     model.cut = style ?? null;
     // (collerette changée : les accessoires du cou, posés sur elle — foulard, nœud —, sont refaits par qui les porte,
@@ -2566,6 +2590,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     disposed = true;
     model.anim.dispose();
     shells.dispose();
+    model.cards?.dispose();
     releaseShape(S);
   };
   model.anim.staticPose('stand');

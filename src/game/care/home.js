@@ -572,7 +572,7 @@ export function homeSet(stage, opts = {}) {
 
   // Environnement (reflets doux du poil, des gamelles, du parquet) : dehors le ciel du monde, dedans une pièce chaude
   // (environment.js).
-  let env = careEnvironment(stage, { outdoor: out });
+  let env = careEnvironment(stage, { outdoor: out, floor: 'slabs' });
   stage.scene.environment = env?.texture ?? null;
   stage.scene.environmentIntensity = out ? OUTDOOR_ENV_INTENSITY : 0.45;
   stage.scene.background = new THREE.Color(out ? 0xbcd8ee : 0x3a2a1c);
@@ -617,6 +617,7 @@ export function homeSet(stage, opts = {}) {
     room: R,
     bed,
     kind: out ? 'jardin' : 'maison',
+    floor: 'slabs',
     outdoor: out,
     sky,
     ground: field ? [...field.mats, ...(far?.mats ?? [])] : [],
@@ -632,7 +633,7 @@ export function homeSet(stage, opts = {}) {
     restore(st) {
       if (st.headless) return;
       env?.dispose();
-      env = careEnvironment(st, { outdoor: out });
+      env = careEnvironment(st, { outdoor: out, floor: 'slabs' });
       st.scene.environment = env.texture;
     },
     update(dt, st) {

@@ -11,9 +11,11 @@ import * as THREE from 'three';
 import { canvasTex, rng, softDot } from './textures.js';
 import { lantern, bag } from './barnProps.js';
 import { animalBox } from './extras.js';
+import { floorBounce } from './bounce.js';
 
 // La pièce peinte derrière la vitre est sombre (home.js, roomBehindGlass) : la lampe allumée l'éclaircit d'autant.
 const LIT_ROOM = 2.6;
+const DAY_SKY = new THREE.Color(0xf2f5f8);
 // La nuit, la lumière qui dessine l'animal ne descend pas plus bas (part de celle du jour) : on voit où on le soigne.
 export const NIGHT_KEY = 0.34;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -170,7 +172,10 @@ export function applyAmbience(stage, decor, amb) {
       }
     } else if (role === 'sky') {
       l.intensity = base * amb.sky * (night && !out ? 0.7 : 1);
-      l.color.lerp(skyTop, night ? 0.55 : 0.3);
+      // (le jour, un ciel presque blanc : bleu, il verdissait tous les poils crème et roux à l'ombre)
+      l.color.lerp(night ? skyTop : DAY_SKY.clone().lerp(skyTop, 0.18), night ? 0.55 : out ? 0.75 : 0.3);
+      // (dehors : le rebond du sol du décor, blanc sous la neige — bounce.js)
+      if (l.groundColor && out) l.groundColor.copy(floorBounce(decor.floor, amb.snowGround ?? amb.snowy));
       if (l.groundColor && night) l.groundColor.multiplyScalar(0.5);
     } else if (role === 'fill') {
       l.intensity = base * Math.max(0.25, Math.min(1, amb.sky));

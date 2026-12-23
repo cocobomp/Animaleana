@@ -87,9 +87,12 @@ export function loadTexture(file, { srgb = false } = {}) {
   return p;
 }
 
-/** Pré-charge les textures photographiques des scènes de soin (au démarrage du jeu). */
+/** Les mèches de poil des gros plans (models/furCards.js, tools/poil/meches.mjs). */
+export const FUR_ATLAS = 'poil-meches.webp';
+
+/** Pré-charge les textures des scènes de soin (au démarrage du jeu). */
 export function preloadTextures() {
-  return Promise.all([loadTexture(GRASS_PHOTO.color, { srgb: true }), loadTexture(GRASS_PHOTO.normal)]);
+  return Promise.all([loadTexture(GRASS_PHOTO.color, { srgb: true }), loadTexture(GRASS_PHOTO.normal), loadTexture(FUR_ATLAS)]);
 }
 
 /**

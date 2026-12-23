@@ -82,7 +82,8 @@ if (cOn > 0.5 && cRole > 0.5) {
 }`;
 
 export const HAIR_SPECULAR_F = /* glsl */ `
-material.specularColor *= mix(1.0, ${glslFloat(DRY_SPECULAR)}, cmpHairK);`;
+material.specularColor *= mix(1.0, ${glslFloat(DRY_SPECULAR)}, cmpHairK);
+material.specularF90 *= mix(1.0, ${glslFloat(DRY_SPECULAR)}, cmpHairK);`;
 
 export const HAIR_GLOSS_F = /* glsl */ `
 #if NUM_DIR_LIGHTS > 0 && !defined(DOG_SHELL)

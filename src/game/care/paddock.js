@@ -429,6 +429,7 @@ export function paddockSet(stage, yard) {
     dims: { ...F, halfW: half, back: zFar, front: zNear, houseX1: travel ? null : F.x0 + 3.7 },
     kind: 'pre',
     outdoor: true,
+    floor: 'grass',
     skyMesh: sky,
     ground: [groundMat, tuftMat, ...far.mats],
     // (la terre battue : mouillée et assombrie comme l'herbe, ambience.js)

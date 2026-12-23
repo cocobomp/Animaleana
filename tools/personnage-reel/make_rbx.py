@@ -139,7 +139,7 @@ for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'):
     M[n] = Matrix.Translation(scaled_at(h)) @ Matrix.Scale(S, 4) @ Matrix.Translation(-h)
 if TEEN:
     h = fr['Head']['head']
-    M['Head'] = Matrix.Translation(scaled_at(h)) @ Matrix.Scale(S * ado.HEAD_SCALE, 4) @ Matrix.Translation(-h)
+    M['Head'] = Matrix.Translation(scaled_at(h)) @ Matrix.Scale(S * TEEN.get('head', ado.HEAD_SCALE), 4) @ Matrix.Translation(-h)
 shoulders = {}
 for side, s in (('l', 1), ('r', -1)):
     cl = f'clavicle_{side}'
@@ -250,8 +250,9 @@ def teen_split(px, w, part):
         slot = next(i for i, n in enumerate(SLOTS) if n == 'body')
         W = ado.body_regions(lin, body.data, slot, weights, TEEN)
     elif part == 'head':
-        lin = ado.retouch(lin, {k: v for k, v in TEEN.items() if k == 'mirror'})
+        lin = ado.retouch(lin, {k: v for k, v in TEEN.items() if k in ('mirror', 'shave', 'fringe')})
         W = ado.head_regions(lin, TEEN)
+        lin = ado.soften_skin(lin, W, TEEN)
     else:
         n = lin.shape[0]
         Y, X = np.mgrid[0:n, 0:n] / n

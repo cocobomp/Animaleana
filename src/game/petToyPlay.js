@@ -12,12 +12,14 @@ import { toySound } from './petToySounds.js';
 
 const _v = new THREE.Vector3();
 
+const WATCHED = 0.2; // (m : plus haut, ce n'est pas un jouet qui bouge)
+const FEATHERS = 0.24; // (m, du milieu de la baguette aux plumes)
 const VOICE = { squeakyBall: 'squeak', plushDuck: 'squeak', bellBall: 'bell', treatToy: 'crunch', chewBone: 'crunch' };
 
 export class ToyPlay {
   /**
    * o : { entity, toy (son maillage, déjà dans la scène), id, stage: { x, z, turn (vers la caméra) }, heightAt,
-   * isClumsy (un petit), isSolo (tout seul : personne ne lance), onDone }.
+   * isClumsy (un petit), isSolo (tout seul : personne ne lance), holder (qui tient le plumeau), onDone }.
    */
   constructor(o) {
     Object.assign(this, o);
@@ -39,6 +41,13 @@ export class ToyPlay {
   put({ x, z }, y = 0) {
     _v.set(x, this.heightAt(x, z) + y, z);
     this.toy.position.copy(this.toy.parent.worldToLocal(_v));
+  }
+
+  /** Le plumeau, tenu par la joueuse : ses plumes vont au-dessus de (x, z), à y m du sol. Renvoie où elles sont. */
+  dangle({ x, z }, y) {
+    this.aim = new THREE.Vector3(x, this.heightAt(x, z) + y, z);
+    this.holder.aim(this.toy, this.aim);
+    return this.toy.localToWorld(new THREE.Vector3(FEATHERS, 0, 0));
   }
 
   get toyAt() {
@@ -129,6 +138,7 @@ export class ToyPlay {
   }
 
   cheer() {
+    this.isCheering = true;
     const { actor } = this;
     actor.speed = 0;
     if (actor.lift === 0 && actor.pose === 'stand') actor.pose = actor.species === 'cat' ? 'sit' : 'wag';
@@ -136,8 +146,16 @@ export class ToyPlay {
     audio.animal(actor.species, 'happy', actor.e.data.id, { gain: 0.7 });
   }
 
+  /** Ce qu'il suit des yeux : le jouet, les plumes au bout de la baguette ; ni un tunnel, ni un arbre. À la fin : nous. */
+  get lure() {
+    if (this.isCheering || this.size.h > WATCHED) return null;
+    return this.toy.localToWorld(_v.set(this.id === 'featherWand' ? FEATHERS : 0, this.size.h / 2, 0));
+  }
+
   update(dt) {
     this.steps.update(dt);
+    if (this.aim) this.holder.aim(this.toy, this.aim); // (sa main bouge encore un peu quand le jeu est fini)
+    this.actor.watch(this.lure);
     this.actor.update(dt, this.heightAt);
   }
 

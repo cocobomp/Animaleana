@@ -1,19 +1,17 @@
 // Les petits moments de la grande animalerie : l'article qui saute dans son sac en papier, le sac qu'on porte à la main,
-// l'animal qui montre son nouveau collier ou croque sa friandise, le jouet qu'il essaie.
+// l'animal qui montre son nouveau collier ou croque sa friandise.
 
 import * as THREE from 'three';
 
-import { lifeStage } from '../../sim/animal.js';
 import { audio } from '../audio.js';
 import { INSIDE_LAYER } from '../insideView.js';
 import { PaintedSet } from '../models/paintedSet.js';
 import { disposePaperBag, paperBagModel } from '../models/paperBagModel.js';
 import { addTreat } from '../models/petBowlModels.js';
-import { disposeToy, petToyModel } from '../models/petToyModels.js';
+import { disposeToy } from '../models/petToyModels.js';
 import { PetActor, Steps, during, once, smooth } from '../petActor.js';
-import { ToyPlay } from '../petToyPlay.js';
 import { toySound } from '../petToySounds.js';
-import { FLOOR, SHELF_PLAN, SINK, showHeight } from './petMarketPlan.js';
+import { FLOOR, SHELF_PLAN, SINK, showHeight, stageTurn } from './petMarketPlan.js';
 import { popIn } from './petMarketShow.js';
 import { floatUp } from './petMarketTry.js';
 
@@ -150,7 +148,6 @@ export class HandBag {
 }
 
 /** D'où l'on regarde l'animal devant ce rayon. */
-const stageTurn = (shelf) => SHELF_PLAN[shelf].turn + (SHELF_PLAN[shelf].look ?? 0);
 
 /** Il montre ce qu'il porte, ou croque sa friandise (treat : laquelle), devant le rayon. */
 export class PetMoment {
@@ -250,50 +247,5 @@ export class PetMoment {
     if (this.snack) disposeToy(this.snack);
     this.snack = null;
     for (const f of this.floats) while (!f(0.2));
-  }
-}
-
-const FAR = 1.9; // (m) : plus loin, il arrive tout de suite par le bord de l'image
-const PLAY_SHOT = { fetch: 2.7, tug: 2.3, chew: 2.1, nudge: 2.3, chase: 2.7, wand: 2.5, tunnel: 3.5, tree: 3.7 };
-
-/** Il essaie un jouet devant le rayon. */
-export class ToyTrial {
-  constructor({ game, entity, shelf, id, play, color, onDone }) {
-    this.kind = play;
-    this.group = game.world.interiors.petmarket.model.group;
-    const [x, z] = SHELF_PLAN[shelf].stage;
-    const c = this.group.localToWorld(new THREE.Vector3(x, FLOOR, z));
-    this.center = c;
-    this.turn = stageTurn(shelf) + 0.12;
-    this.toy = petToyModel(id, color);
-    this.group.add(this.toy);
-    this.toy.position.set(x, FLOOR, z);
-    light(this.toy);
-    if (play === 'tree') this.toy.rotation.y = this.turn - 0.35;
-    this.scale = entity.scale;
-    this.play = new ToyPlay({ entity, toy: this.toy, id, stage: { x: c.x, z: c.z, turn: this.turn }, heightAt: () => FLOOR_UP, isClumsy: lifeStage(entity.data) === 'baby', onDone });
-    this.bring(entity);
-  }
-
-  bring({ root, data }) {
-    if (Math.hypot(root.position.x - this.center.x, root.position.z - this.center.z) <= FAR) return;
-    const from = this.play.at(0.7, data.species === 'cat' ? -0.8 : -1);
-    root.position.set(from.x, 0, from.z);
-    this.play.actor.e.heading = this.turn + Math.PI * 0.6;
-  }
-
-  shot() {
-    const at = this.center.clone();
-    at.y = this.kind === 'tree' ? 0.42 : -0.1;
-    return { at, heading: this.turn, dist: PLAY_SHOT[this.kind] + Math.max(0, this.scale - 0.7) * 0.8, yaw: 0, pitch: 0.36 };
-  }
-
-  update(dt) {
-    this.play.update(dt);
-  }
-
-  stop() {
-    this.play.stop();
-    disposeToy(this.toy);
   }
 }

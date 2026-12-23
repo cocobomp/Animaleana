@@ -124,28 +124,25 @@ function chase(p) {
   return list;
 }
 
-/** Les plumes dansent au-dessus de lui ; il saute deux fois et les attrape. */
+/** Elle agite les plumes au-dessus de lui (il est de profil). Au premier saut, elle les retire ; au second, il les attrape. */
 function wand(p) {
   const { actor } = p;
-  const high = 0.62 * Math.max(0.7, actor.e.scale);
+  const high = 0.44 * Math.max(0.7, actor.e.scale);
   let t = 0;
   const dance = (dt, reach = 1) => {
     t += dt;
-    const under = p.at(0.1 + Math.sin(t * 2.6) * 0.12, Math.sin(t * 1.9) * 0.26);
-    p.put(under, high * reach + Math.sin(t * 4.1) * 0.07);
-    actor.e.lookAt = p.toy.getWorldPosition(new THREE.Vector3());
-    return under;
+    return p.dangle(p.at(Math.sin(t * 2.6) * 0.08, 0.1 + Math.sin(t * 1.9) * 0.16), high * reach + Math.sin(t * 4.1) * 0.04);
   };
-  const jump = () => {
+  const jump = (tease) => {
     let from;
     return [
       during(0.8, (k, dt) => {
-        const under = dance(dt);
-        actor.face(Math.atan2(under.x - actor.pos.x, under.z - actor.pos.z), dt);
+        const lure = dance(dt);
+        actor.face(Math.atan2(lure.x - actor.pos.x, lure.z - actor.pos.z), dt);
       }),
       once(() => { from = { x: actor.pos.x, y: 0, z: actor.pos.z }; }),
       during(0.5, (k, dt) => {
-        dance(dt, 1 + 0.2 * Math.sin(Math.PI * k));
+        dance(dt, 1 + tease * Math.sin(Math.PI * k));
         actor.hop(from, from, k, 0.3 * actor.e.scale);
       }),
       once(() => {
@@ -154,10 +151,16 @@ function wand(p) {
       }),
     ];
   };
-  return [p.goTo(p.at(-0.15, 0)), ...jump(), ...jump(), during(0.5, (k) => {
-    actor.pose = 'sit';
-    p.put(p.at(0.1, 0.05), high * (1 - 0.55 * smooth(k)));
-  })];
+  const come = p.goTo(p.at(-0.02, -0.24));
+  return [
+    (dt, sec) => {
+      dance(dt);
+      return come(dt, sec);
+    },
+    ...jump(0.45), ...jump(0.08),
+    once(() => { actor.pose = 'sit'; }),
+    during(0.5, (k) => { p.dangle(p.at(-0.02, 0.1), high * (1 - 0.3 * smooth(k))); }),
+  ];
 }
 
 /** Il entre au fond du tunnel, disparaît un instant, et ressort vers nous (tout seul : par le tunnel comme il est posé). */

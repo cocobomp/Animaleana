@@ -10,10 +10,11 @@ import { PET_TOYS, toyPlayed } from '../../sim/petToys.js';
 import { MarketSheet } from '../../ui/petMarketSheet.js';
 import { audio } from '../audio.js';
 import { buyShown, tellAtHome } from './petMarketBuy.js';
-import { HandBag, ToyTrial } from './petMarketMoments.js';
+import { HandBag } from './petMarketMoments.js';
 import { SHELF_PLAN } from './petMarketPlan.js';
 import { MarketShow } from './petMarketShow.js';
 import { MarketSwipe, MarketTouch, nearShelf } from './petMarketTouch.js';
+import { ToyTrial } from './petMarketToyTrial.js';
 import { BedTrial } from './petMarketTry.js';
 
 const ID = 'petmarket';

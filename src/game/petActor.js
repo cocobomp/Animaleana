@@ -9,6 +9,9 @@ const TURN = 9; // (vivacité quand il tourne)
 const TROT = 1.5; // (m/s, à l'échelle 1)
 const TAU = Math.PI * 2;
 
+const UP = new THREE.Vector3(0, 1, 0);
+const CLOSE = 0.12; // (m : une chose si près de son nez, il ne la regarde plus)
+
 const _v = new THREE.Vector3();
 
 export const angleDiff = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -102,6 +105,13 @@ export class PetActor {
     toy.parent.worldToLocal(_v);
     toy.position.set(_v.x + Math.sin(a) * out, _v.y - h / 2, _v.z + Math.cos(a) * out);
     toy.rotation.set(0, a, 0);
+  }
+
+  /** Il suit des yeux un point du monde ; null, ou tout contre son nez : il regarde devant lui. */
+  watch(target) {
+    this.gaze ??= new THREE.Vector3();
+    if (target) this.gaze.copy(target).sub(this.mouth(_v)).applyAxisAngle(UP, -this.e.heading);
+    this.e.lookAt = target && this.gaze.length() > CLOSE ? this.gaze : null;
   }
 
   /** Applique la pose de l'image. heightAt : le sol. */

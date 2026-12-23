@@ -38,6 +38,9 @@ export const SHELF_PLAN = {
   cats: { show: [3.55, -2.55], turn: 0, floor: true, stand: [2.95, -0.95], stage: [4.0, -0.55], look: -0.72, box: [[4.6, 0.9, -3.3], [4.2, 1.8, 2.9]], accent: 0x8570b4 },
 };
 
+/** D'où l'on regarde la scène d'un rayon (rad, dans le repère du magasin). */
+export const stageTurn = (shelf) => SHELF_PLAN[shelf].turn + (SHELF_PLAN[shelf].look ?? 0);
+
 /** La caisse, près de la porte ; la vendeuse accueille à côté des paniers (on la voit en entrant). */
 export const DESK = { at: [4.35, 3.1], len: 2.1 };
 export const SELLER = { at: [2.05, 0.6], turn: -0.45 };

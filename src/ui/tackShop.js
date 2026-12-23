@@ -67,12 +67,13 @@ function scrollToSection(ui) {
 
 function renderHome(ui) {
   const g = ui.game;
+  const horse = modelFor(g, 'saddleWestern');
   return [h('div', { class: 'ts-home' },
     isAway(g.profile) ? h('p', { class: 'note tk-away' }, t('tk_awayShop')) : null,
     h('div', { class: 'ts-shelves' }, TACK_SHELVES.map((s) => h('button', {
       class: `ts-shelf ts-shelf-${s.id}`,
       onClick: () => { Object.assign(shop, { page: 'shelf', shelf: s.id, section: null, star: null }); showPage(ui); },
-    }, shelfThumb(g, s.id, { emoji: s.emoji, cls: 'ts-shelf-pic' }), h('b', {}, shelfName(g, s.id))))),
+    }, shelfThumb(g, s.id, { a: horse, emoji: s.emoji, cls: 'ts-shelf-pic' }), h('b', {}, shelfName(g, s.id))))),
     h('div', { class: 'ts-foot' }, homeLinks(ui)))];
 }
 

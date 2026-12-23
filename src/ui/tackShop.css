@@ -6,26 +6,26 @@
 }
 
 /* La flèche de retour, à gauche du titre (comme partout ailleurs sur un téléphone) */
-.panel-head .ts-back { width: 44px; min-height: 44px; padding: 0; margin: 0 8px 0 -6px; border-radius: 50%; font-size: 1.3rem; flex-shrink: 0; }
+.panel-head .ts-back { width: 48px; min-height: 48px; padding: 0; margin: 0 8px 0 -6px; border-radius: 50%; font-size: 1.3rem; flex-shrink: 0; }
 .panel-head .ts-back + h2 { flex: 1; min-width: 0; }
 
-/* ---------- accueil : une grande carte (Western), puis six */
+/* ---------- accueil : une grande carte (Western), puis six (height, pas min-height : au doigt, style.css remet la
+   hauteur minimale de tous les boutons à 48 px, et les images étaient presque cachées) */
 .ts-shelves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
 .ts-shelf {
-  position: relative; display: grid; align-content: end; padding: 0; min-height: 132px; overflow: hidden; text-align: left;
+  position: relative; display: grid; align-content: end; padding: 0; height: 108px; overflow: hidden; text-align: left;
   border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--ts-paper);
   transition: transform 0.18s var(--ts-spring), box-shadow 0.18s ease-out;
 }
 .ts-shelf:active { transform: scale(0.97); }
-.ts-shelf-western { grid-column: 1 / -1; min-height: 190px; }
+.ts-shelf-western { grid-column: 1 / -1; height: 160px; }
 .ts-shelf .ts-shelf-pic { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; --thumb-bg: var(--ts-paper); }
 .ts-shelf .ts-shelf-pic img { width: 100%; height: 100%; object-fit: cover; }
 .ts-shelf b {
-  position: relative; padding: 26px 12px 9px; font-size: 1.02rem; line-height: 1.15; color: #fff;
-  background: linear-gradient(to top, rgba(48, 27, 13, 0.82), rgba(48, 27, 13, 0.5) 55%, rgba(48, 27, 13, 0));
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  position: relative; justify-self: start; margin: 0 7px 7px; padding: 5px 11px; border-radius: 15px; font-size: 0.98rem; line-height: 1.15;
+  background: rgba(255, 255, 255, 0.93); box-shadow: var(--shadow);
 }
-.ts-shelf-western b { font-size: 1.35rem; padding-top: 40px; }
+.ts-shelf-western b { margin: 0 10px 10px; padding: 6px 15px; border-radius: 19px; font-size: 1.25rem; }
 .ts-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 .ts-foot button { min-height: 44px; }
 
@@ -56,7 +56,7 @@
 .ts-photo .thumb-ph, .ts-star-pic .thumb-ph { font-size: 4rem; }
 .ts-who { position: absolute; left: 10px; bottom: 10px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); font-weight: 600; box-shadow: var(--shadow); }
 .ts-who:disabled { opacity: 1; color: inherit; }
-.ts-info { position: absolute; right: 10px; bottom: 10px; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); font: italic 700 1.15rem Georgia, serif; box-shadow: var(--shadow); }
+.ts-info { position: absolute; right: 10px; bottom: 10px; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); font: italic 700 1.15rem Georgia, serif; box-shadow: var(--shadow); }
 .ts-info.on { background: var(--primary); color: #fff; }
 .ts-names { display: flex; flex-wrap: wrap; gap: 8px; }
 .ts-names button { min-height: 44px; }
@@ -66,7 +66,7 @@
 .ts-details { display: grid; gap: 6px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); }
 .ts-details p { margin: 0; }
 
-.ts-buy { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; border-radius: var(--r-lg); font-size: 1.12rem; font-weight: 700; transition: transform 0.16s var(--ts-spring), background-color 0.2s ease-out; }
+.ts-buy { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; padding: 16px 14px; border-radius: var(--r-lg); font-size: 1.12rem; font-weight: 700; transition: transform 0.16s var(--ts-spring), background-color 0.2s ease-out; }
 .ts-buy:not(:disabled):active { transform: scale(0.97); }
 .ts-buy .ts-price { padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); white-space: nowrap; }
 .ts-buy.ts-worn { opacity: 1; background: #e4ede7; border-color: #b9dfc4; color: #24553f; }
@@ -92,5 +92,5 @@
 @media (max-height: 480px) {
   .ts-sheet { grid-template-columns: 1fr 1fr; align-items: center; }
   .ts-shelves { grid-template-columns: repeat(4, 1fr); }
-  .ts-shelf-western { grid-column: span 2; min-height: 132px; }
+  .ts-shelf-western { grid-column: span 2; height: 108px; }
 }

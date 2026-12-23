@@ -61,6 +61,7 @@ export function sheet(ui, title, subtitle, items, header = null, live = false) {
 }
 
 export function openBuilding(ui, kind) {
+  if (kind === 'tackroom') return ui.openTack(); // la boutique tout de suite (entrer, nettoyer : en bas de son accueil)
   const g = ui.game;
   const home = g.isHome;
   const name = kind === 'refuge' && !home ? t('bld_breeder') : t(`bld_${kind}`);

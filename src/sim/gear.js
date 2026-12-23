@@ -35,8 +35,9 @@ export const COLORS = {
   blue: 0x2f62b8,
   brownWhite: 0x5e3a20,
 };
-/** Deuxième couleur des objets bicolores (la cordelette brune et blanche). */
+/** Deuxième (et troisième) couleur des objets bicolores : la cordelette brune et blanche, les tapis tissés western. */
 export const SECOND_COLORS = { brownWhite: 0xf3ead9 };
+export const THIRD_COLORS = {};
 
 /** Longueur de la laisse d'un chien (m) : retenue du chien (AnimalEntity) et mou du trait dessiné (Game). */
 export const LEASH_LEN = 1.6;

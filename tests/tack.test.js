@@ -8,6 +8,7 @@ import {
 } from '../src/sim/gear.js';
 import { isWarm } from '../src/sim/events.js';
 import { jumpChance, horseJumpStats, trickWindow, trailResult, activitySkillGain } from '../src/sim/activities.js';
+import { TACK_SHELVES } from '../src/sim/tackShelves.js';
 import { TACK_FR, TACK_EN } from '../src/ui/tackTexts.js';
 
 const horse = (breed = 'selle_francais', extra = {}) => ({ ...createAnimal({ species: 'horse', breed, ageDays: 2000 }), ...extra });
@@ -355,7 +356,7 @@ describe('textes de la sellerie', () => {
     expect(i18n.t('tk_stockFree', { n: 2 })).toBe(' · 2 rangés au mur');
     expect(i18n.t('tk_tagOn', { name: 'Rex', emoji: '🐶' })).toBe('🐶 Rex');
     expect(i18n.t('tk_missing', { n: 200 })).toBe('Il te manque 200 🪙');
-    for (const k of ['tk_stockLine', 'tk_stockFree', 'tk_you', 'tk_missing', 'tk_earnMoney']) expect(TACK_FR[k]).not.toMatch(/·s\b/);
+    for (const k of ['tk_stockLine', 'tk_stockFree', 'tk_you', 'tk_missing', 'tk_earn']) expect(TACK_FR[k]).not.toMatch(/·s\b/);
   });
 
   it('chaque texte utilisé par la sellerie existe en français et en anglais', async () => {
@@ -363,11 +364,15 @@ describe('textes de la sellerie', () => {
     const { readFileSync } = await import('node:fs');
     const i18n = await import('../src/i18n.js');
     const keys = new Set();
-    for (const file of ['src/ui/tack.js', 'src/game/Interiors.js']) {
+    const screens = ['tackShop', 'tackItem', 'tackBuy', 'tackCommon', 'tackExtras', 'tackAnimal'].map((f) => `src/ui/${f}.js`);
+    for (const file of [...screens, 'src/game/Interiors.js']) {
       const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       for (const m of src.matchAll(/\bt\('([a-zA-Z_]+)'/g)) keys.add(m[1]);
     }
-    for (const c of TACK_CATEGORIES) keys.add(`tk_cat_${c.id}`);
+    for (const s of TACK_SHELVES) {
+      keys.add(`tk_shelf_${s.id}`);
+      if (s.sections.length > 1) for (const x of s.sections) keys.add(`tk_group_${x.id}`);
+    }
     for (const k of ['tk_cat_tools', 'tk_cat_mine', ...SIZES.map((sz) => `tk_size_${sz}`)]) keys.add(k);
     for (const d of Object.values(GEAR)) if (d.slot !== 'helmet') keys.add(`tk_slot_${d.slot}`);
     for (const reason of ['noSize', 'wrongSize', 'tooAdvanced', 'notOwned', 'wrongSpecies']) keys.add(`gear_${reason}`);

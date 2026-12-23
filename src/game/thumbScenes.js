@@ -473,6 +473,7 @@ export function photoDouble(e) {
     holder,
     model,
     wear,
+    worn: () => worn?.userData.meshes ?? [],
     dispose: (onMat) => {
       if (worn) {
         for (const mesh of worn.userData.meshes ?? []) eachMaterial(mesh, onMat);

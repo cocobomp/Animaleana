@@ -895,6 +895,12 @@ export class TripFlow {
     for (const { a, events } of list ?? []) this.game.handleEvents(a, events);
   }
 
+  /** Heures de voyage par seconde réelle, à la vitesse choisie. */
+  hoursPerSecond() {
+    const j = this.journey;
+    return (j.trail ? TRAIL_HOURS_PER_SECOND : HOURS_PER_SECOND) * j.speed * ridePace(j.trip);
+  }
+
   /** Une image : chargement (le véhicule s'anime) ou trajet. Renvoie true si le trajet est en cours (la ferme est en pause). */
   frame(dt) {
     if (this.loading) this.updateLoading(dt);
@@ -903,7 +909,7 @@ export class TripFlow {
     const trip = j.trip;
     if (trip.status === 'moving' && !j.report) {
       // (à cheval : le galop fait avancer le voyage plus vite, le pas moins vite — ridePace)
-      const out = tickTrip(trip, this.animals, dt * (j.trail ? TRAIL_HOURS_PER_SECOND : HOURS_PER_SECOND) * j.speed * ridePace(trip), this.simOpts());
+      const out = tickTrip(trip, this.animals, dt * this.hoursPerSecond(), this.simOpts());
       this.handleEvents(out.events);
       if (out.gaitChanged === 'tired') {
         const rider = this.animals.find((a) => a.id === trip.riderId);
@@ -1065,6 +1071,7 @@ export class TripFlow {
     if (this.loading) this.cancel(true);
     if (this.journey) {
       this.journey.road?.dispose();
+      this.journey.trail?.dispose();
       this.journey.vehicle?.dispose();
       this.game.player.root.visible = true;
       this.journey = null;

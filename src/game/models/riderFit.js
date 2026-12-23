@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { LEG } from './avatarMotion.js';
 import { legReach, footTo } from './avatarRig.js';
+import { realSeat } from './riderSeat.js';
 import { fitStirrup } from '../gearModels.js';
 
 /** Cellule de la carte des flancs (m, à la taille du cavalier ; divisée par l'échelle du cheval). */
@@ -57,6 +58,8 @@ const _c = new THREE.Vector3();
 /** Écart du genou cherché entre ces angles (rad) : vers le cheval → vers l'extérieur. */
 const PHI_MIN = 0;
 const PHI_MAX = 1.45;
+/** Genou écarté de plus que ça (rad) : la jambe ne tombe plus, elle s'ouvre. */
+const WIDE_KNEE = 0.9;
 /** Pied écarté du flanc au plus tant de fois quand le genou, même très écarté, touche encore. */
 const PUSH_TRIES = 4;
 /**
@@ -231,6 +234,12 @@ export function prepareRiderFit(entity, a, bareback = false) {
       pelvis.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(_mi));
     }
   }
+  const real = realSeat(a); // (vrai personnage : un seul maillage souple, sans ces morceaux)
+  if (real) {
+    low = real.low;
+    pelvis.push(...real.pelvis);
+    real.thighs.forEach((pts, i) => thighs[i].push(...pts));
+  }
   // Très petit poney (Falabella) sous une selle de cheval (mixte, dressage, western) : le bassin du cavalier, plus long
   // que le siège, portait sur le pommeau et le troussequin, 3 à 5,5 cm au-dessus du siège. Il s'y pose par le milieu
   // de son assise (les ischions : le tiers du milieu d'avant en arrière, la moitié du milieu en travers) ; l'avant et
@@ -293,8 +302,30 @@ export function prepareRiderFit(entity, a, bareback = false) {
     a.root.updateWorldMatrix(true, true);
   }
   readSkin(fit, coat, inv);
+  raise(fit, a, inv); // (les pieds se placent pour des hanches à leur vraie hauteur, celle de chaque image ensuite)
   placeFeet(fit, a);
   return fit;
+}
+
+/** Relève le bassin (et, à cru, le haut des cuisses) s'il entre dans le siège ou le dos ; renvoie de combien (m). */
+function raise(fit, a, inv) {
+  let need = 0;
+  const lift = (p) => {
+    const top = topAt(fit, p.x, p.z);
+    if (top > -Infinity) need = Math.max(need, top + GAP / fit.sc - p.y);
+  };
+  _m.multiplyMatrices(inv, a.torso.matrixWorld);
+  for (const p of fit.seatPts) lift(_v.copy(p).applyMatrix4(_m));
+  // (haut des cuisses : à cru seulement, sur le dos arrondi ; sous la selle, la carte des hauteurs a le haut des
+  // quartiers, à côté desquels les cuisses descendent : la carte des flancs s'en charge)
+  for (let i = 0; i < 2 && fit.bareback; i++) {
+    _m.multiplyMatrices(inv, a.legs[i].matrixWorld);
+    for (const p of fit.thighs[i]) lift(_v.copy(p).applyMatrix4(_m));
+  }
+  if (need <= 0) return 0;
+  a.root.position.y += need * fit.sc;
+  a.root.updateMatrixWorld(true);
+  return need * fit.sc;
 }
 
 /** Dessus du cheval et de sa selle en (x, z), repère de body ; -Infinity s'il n'y a rien. */
@@ -416,7 +447,8 @@ function placeFeet(fit, a) {
       y = H.y - Math.sqrt(Math.max(0.01, d * d - dx * dx - dz * dz));
     }
     // Pied un peu plus loin du flanc si le genou peut ainsi rester devant (sur un cheval large, sinon, le genou
-    // part de côté) : chaque 2,5 cm d'écart du pied comptent comme 0,1 rad d'écart du genou.
+    // part de côté) : chaque 2,5 cm d'écart du pied comptent comme 0,1 rad d'écart du genou (et bien plus passé
+    // WIDE_KNEE : les genoux d'une grenouille).
     let bestD = 0;
     let bestCost = Infinity;
     for (let dd = 0; dd <= 0.1001; dd += 0.02) {
@@ -424,7 +456,7 @@ function placeFeet(fit, a) {
       const dx = _c.x - H.x;
       _c.y = H.y - Math.sqrt(Math.max(0.01, d * d - dx * dx - dz * dz));
       kneeSearch(fit, H, _c, side, toBody, fat, _ks);
-      const cost = Math.max(0, _ks.phi) + 4 * dd + 20 * _ks.over;
+      const cost = Math.max(0, _ks.phi) + 4 * Math.max(0, _ks.phi - WIDE_KNEE) + 4 * dd + 20 * _ks.over;
       if (cost < bestCost - 1e-6) {
         bestCost = cost;
         bestD = dd;
@@ -485,23 +517,7 @@ export function fitRider(fit, a) {
   const fat = body.scale.x || 1;
   readSkin(fit, coat, inv);
   // 1) Bassin (et haut des cuisses) posé sur le siège, ou sur le dos.
-  let need = 0;
-  const lift = (p) => {
-    const top = topAt(fit, p.x, p.z);
-    if (top > -Infinity) need = Math.max(need, top + GAP / sc - p.y);
-  };
-  _m.multiplyMatrices(inv, a.torso.matrixWorld);
-  for (const p of fit.seatPts) lift(_v.copy(p).applyMatrix4(_m));
-  // (haut des cuisses : à cru seulement, sur le dos arrondi ; sous la selle, la carte des hauteurs a le haut des
-  // quartiers, à côté desquels les cuisses descendent : la carte des flancs s'en charge)
-  for (let i = 0; i < 2 && fit.bareback; i++) {
-    _m.multiplyMatrices(inv, a.legs[i].matrixWorld);
-    for (const p of fit.thighs[i]) lift(_v.copy(p).applyMatrix4(_m));
-  }
-  if (need > 0) {
-    a.root.position.y += need * sc;
-    a.root.updateMatrixWorld(true);
-  }
+  const lifted = raise(fit, a, inv);
   // 2) Jambes.
   const toBody = _m.multiplyMatrices(inv, a.root.matrixWorld);
   const toAvatar = _mi.copy(toBody).invert();
@@ -548,7 +564,7 @@ export function fitRider(fit, a) {
     footTo(a, i, _q.setFromEuler(_e.set(-0.22, side * 0.28, 0)));
   }
   a.root.updateMatrixWorld(true);
-  return need * sc;
+  return lifted;
 }
 
 /**

@@ -15,7 +15,7 @@
 export const SATIN = {
   sharp: 48, // exposant du lobe fin
   broad: 8, // exposant du lobe large
-  sharpK: 0.1, // force du lobe fin (blanc chaud) : au soleil, il dessine l'épaule et l'encolure ; pas de la cire
+  sharpK: 0.07, // force du lobe fin (blanc chaud) : au soleil, il dessine l'épaule et l'encolure ; pas de la cire
   broadK: 0.045, // force du lobe large (teinté de la robe)
   shift: 0.12, // décalage des lobes le long de la normale (le poil est incliné sur la peau)
 };
@@ -83,7 +83,7 @@ void RE_Direct_Horse( const in IncidentLight directLight, const in vec3 geometry
   // (teinte du liseré de la robe : brun chaud sur le noir, doré sur les robes dorées — pas un voile gris)
   vec3 hS = ( vec3( 1.0, 0.96, 0.9 ) * ${f(SATIN.sharpK)} * s1 + hC * ${f(SATIN.broadK)} * s2 ) * hRimTint;
   // (poil mat de près — rugosité forte — : reflet plus doux ; peau nue, corne : pas de satiné)
-  reflectedLight.directSpecular += directLight.color * hNoL * hS * ( 1.0 - hBare ) * hSatin * ( 1.0 - 0.45 * hWinter ) * max( 0.0, 0.85 + 1.5 * hStreak ) * ( 1.0 - 0.6 * hEarIn );
+  reflectedLight.directSpecular += directLight.color * hNoL * hS * ( 1.0 - hBare ) * hSatin * ( 1.0 - 0.45 * hWinter ) * max( 0.0, 0.85 + 1.5 * hStreak ) * ( 1.0 - 0.6 * hEarIn ) * ( 1.0 - 0.75 * hShank );
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Horse`;

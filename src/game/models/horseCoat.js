@@ -80,7 +80,7 @@ export const COAT_SHINE = { rough: 0.72, blackRough: 0.5, blackSheen: 0.2, goldS
  * la fente et au-dessus ; poil foncé (part upperDark) jusqu'à darkIn, fondu jusqu'à darkOut ; relief et modelé effacés
  * jusqu'à full, fondus jusqu'à reach ; poil un peu plus sombre (shade) ; part de sa normale en dôme (LID_SMOOTH).
  */
-export const LID = { slitY: 1, slitZ: 0, drop: 0.3, along: 1.5, above: 0.95, darkIn: 0.55, darkOut: 1.05, upperDark: 0.6, full: 0.9, reach: 1.4, shade: 0.25, dome: 0.85 };
+export const LID = { slitY: 1, slitZ: 0, drop: 0.3, along: 1.5, above: 0.95, darkIn: 0.55, darkOut: 1.05, upperDark: 0.42, full: 0.9, reach: 1.4, shade: 0.25, dome: 0.85 };
 /**
  * Châtaignes (cheval réaliste) : hauteur du centre (hauteur relative au coude ou au grasset : 0 au sol, 1 au coude),
  * devant (au-dessus du genou) et derrière (sous le jarret), demi-hauteur et demi-largeur (1 - cos de l'angle de la
@@ -227,6 +227,7 @@ hEarIn = 0.0;
     isLeg = lh - isHoof;
   }
 #endif
+  hShank = isLeg * (1.0 - smoothstep(0.3, 0.55, h));
   float isBody = 1.0 - isHead - isLeg - isHoof - isSkin - isEar;
 #ifdef H_REAL
   float headW = vHHead; // poids de la tête, continu (pas de dents de scie à la jonction avec l'encolure)
@@ -255,8 +256,8 @@ hEarIn = 0.0;
   hHairFrame(P);
   {
     // (rien à calculer au loin, où un pixel couvre plusieurs poils)
-    float fineK = 1.0 - clamp(aa * 1.6, 0.0, 1.0);
-    float fine = fineK > 0.0 ? mix(0.5, hNoise(hHairQ * vec3(520.0, 520.0, 34.0)), fineK) : 0.5;
+    float fineK = 1.0 - clamp(aa * 2.6, 0.0, 1.0);
+    float fine = fineK > 0.0 ? mix(0.5, hNoise(hHairQ * vec3(1050.0, 1050.0, 80.0)), fineK) : 0.5;
     hGrainV = fine;
     hStreak = mix(0.0, (fine - 0.5) * 1.2, hHairSet * (1.0 - 0.75 * headW) * (1.0 - isHoof));
     // (poil d'hiver : plus long et plus mat, ses poils se lisent davantage)
@@ -341,7 +342,7 @@ ${NATURAL_BODY}
   // Bai, isabelle : crins noirs et bas des membres noirs ; pointes des oreilles noires.
   float pts = isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1));
   c = mix(c, hPointC * 0.95 + c * 0.05, pts * hPoints);
-  c = mix(c, hPointC, isEar * smoothstep(0.65, 0.95, h) * max(hPoints, 0.6));
+  c = mix(c, hPointC, isEar * smoothstep(0.78, 1.0, h) * max(hPoints * 0.85, 0.4));
 
   // Pie (tobiano) : grandes plaques blanches qui coupent le dos et montent des membres, tête foncée (sa marque en
   // tête à part). Pour une graine donnée, les plaques sont celles d'avant l'étape 8 du plan (même champ de bruit,
@@ -520,7 +521,7 @@ ${NATURAL_MUZZLE}
   }
   // (plus épais au-dessus : le bord de la paupière supérieure et ses cils)
   // (dessous aussi : peau noire large et fondue, comme un trait de khôl ; le rebord clair de la paupière disparaît)
-  float lidR = mix(1.36, 1.24, smoothstep(-0.7, 0.4, (hl.y - hEye.y) / max(hEye.w, 1e-4)));
+  float lidR = mix(1.24, 1.16, smoothstep(-0.7, 0.4, (hl.y - hEye.y) / max(hEye.w, 1e-4)));
   // (quelques triangles du coin arrière de la paupière sont numérotés d'une autre partie, sans poids de tête : le
   // repère de la tête vaut sur tous les sommets, la distance à l'œil suffit)
   float headLid = max(max(isHead, headW), 1.0 - smoothstep(2.4, 3.0, eyeD));
@@ -553,7 +554,7 @@ ${NATURAL_MUZZLE}
     // robe ; mat : pas le reflet d'un creux de plastique noir)
     float hairs = clamp(smoothstep(0.2, 0.65, abs(vHInfo.y)) + 1.0 - smoothstep(0.25, 0.5, h), 0.0, 1.0) * 0.75 + 0.25;
     float streak = 0.45 + 0.55 * hNoise(vec3(vHInfo.y * 18.0, h * 5.0, hSeed));
-    vec3 inC = mix(c * 0.45 + hSkin * 0.25, vec3(0.66, 0.62, 0.56), hairs * streak);
+    vec3 inC = mix(c * 0.6 + hSkin * 0.16, mix(c, vec3(0.8, 0.72, 0.62), 0.65), hairs * streak);
     c = mix(c, inC, inEar * 0.85);
     hEarIn = inEar;
   }
@@ -622,8 +623,8 @@ ${NATURAL_MUZZLE}
   hDet *= 1.0 - hLid;
   // (coin arrière de l'œil : une tache grise du modelé peint)
   float nearEye = headLid * ( 1.0 - smoothstep( 1.5, 2.6, eyeD ) );
-  hDet *= 1.0 - nearEye;
-  hAOt = mix( hAOt, 1.0, nearEye );
+  hDet *= (1.0 - nearEye) * (1.0 - 0.8 * isEar);
+  hAOt = mix( hAOt, 1.0, max( nearEye, 0.7 * isEar ) );
   // (membres noirs, paturons : le modelé peint y faisait des anneaux clairs)
   hDet *= 1.0 - 0.7 * max(pts * hNatS.w, isLeg * (1.0 - smoothstep(0.16, 0.3, h)));
   // (grasset : le pli peint et creusé d'origine barrait la cuisse d'une bande sombre)
@@ -636,7 +637,7 @@ ${NATURAL_MUZZLE}
   c *= 1.0 + (hNoise(P * vec3(320.0, 110.0, 70.0)) - 0.5) * 0.07 * (1.0 - aa) * (1.0 - isHoof);
 #endif
   // (plancher plus haut dessous : le ventre et l'intérieur des cuisses ne tombent pas au noir)
-  c *= mix(mix(0.42, 0.62, clamp(under + inner, 0.0, 1.0)), 1.0, vHAO);
+  c *= mix(mix(0.42, 0.62, clamp(under + inner, 0.0, 1.0)), 1.0, mix(vHAO, 1.0, 0.8 * isEar));
   hDarkV = 1.0 - smoothstep(0.012, 0.05, dot(c, vec3(0.2126, 0.7152, 0.0722)));
   // Terre (il s'est roulé, il n'est pas pansé : hDirt, de 0 propre à 1 crotté, src/game/AnimalEntity.js) : les jambes
   // et des taches sur le corps, brun terre ; le pansage l'enlève.
@@ -719,6 +720,10 @@ const RIM_FRAGMENT = /* glsl */ `
   // (membres noirs d'un bai : presque pas de liseré, il les grisait)
   reflectedLight.indirectSpecular += hRimL * hTint * hF * ( 1.0 - hBare ) * hRim * ( 1.0 - 0.7 * hDarkV * hGold );
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hSkyRim * hFill;
+#if NUM_DIR_LIGHTS > 0
+  // (oreille mince : la lumière la traverse, son intérieur n'est jamais un trou noir)
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[ 0 ].color * 0.12 * hEarIn;
+#endif
 }`;
 
 /**
@@ -990,6 +995,7 @@ float hHoofV; // corne des sabots (plus lisse que le poil)
 float hGrainV; // grain du poil couché vers l'arrière (0-1, 0,5 de loin) : le reflet se casse au lieu d'un latex lisse
 float hDarkV; // poil presque noir (bas des membres et crins d'un bai…) : pas de reflet doré dessus
 float hStreak; // traînées du poil couché (autour de 0)
+float hShank; // bas des membres : poil sec et mat (pas de reflets de cire au paturon et au boulet)
 float hEarIn; // intérieur des oreilles (poils mats)
 float hReliefK; // part gardée de la carte de relief (moins au paturon et au grasset, où elle faisait des plis et des anneaux)
 float hLid; // paupière supérieure (relief lissé, poil plus foncé et mat)
@@ -1006,7 +1012,7 @@ ${COAT_FRAGMENT}`)
 roughnessFactor *= mix(1.0, 0.55, step(5.5, vHPart) * step(vHPart, 6.5));
 roughnessFactor *= mix(1.0, 0.8, hHoofV) * mix(1.0, 0.62, hMuz);
 roughnessFactor = clamp(roughnessFactor * (0.78 + 0.44 * hGrainV) * (1.0 - 0.25 * hStreak), 0.04, 1.0);
-roughnessFactor = mix(roughnessFactor, 0.9, max(hEarIn, hLid));`)
+roughnessFactor = mix(roughnessFactor, 0.9, max(max(hEarIn, hLid), hShank));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 #ifdef USE_SHEEN
 material.sheenColor = mix( material.sheenColor, vec3( 0.06, 0.055, 0.05 ), hDarkV * hGold ) * ( 1.0 - hBare );

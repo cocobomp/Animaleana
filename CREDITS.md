@@ -17,8 +17,8 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Cheval réaliste : squelette (*Rigged horse*) | [ChadM](https://opengameart.org/content/rigged-horse), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
 | Chiens moyens et grands : *Animated Dog Shiba Inu* | [quander](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_shiba.glb` |
 | Petits chiens : *Jack Russell* | [FainoDS (doinspire)](https://sketchfab.com/3d-models/jack-russell-45f1bbf15b67488fba6bea6822d8a7c3), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dog_jack.glb` |
-| Chats adultes : *Cat game asset* | [Claire (claireanne3d)](https://sketchfab.com/3d-models/cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
-| Chatons : *Kitten* | [FainoDS (doinspire)](https://sketchfab.com/3d-models/kitten-4ae3704cd65b423ab994545988d4db1a), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_kitten.glb` |
+| Chats et chatons : *Cat game asset* | [Claire (claireanne3d)](https://sketchfab.com/3d-models/cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
+| Chats : forme et relief de la tête, d'après *Imagine cat* | [nonlly](https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
 | Lapins : *Rabbit* | [Dakota.Hinkle](https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `rabbit.glb` |
 | Lapins béliers : *Rabbit Rigged* | [FourthGreen](https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `rabbit_lop.glb` |
 | Lapins : course et saut d'artiste (gabarits, *Rabbit*) | [CDmir (Čestmír Dammer)](https://opengameart.org/content/rabbit-0), sur OpenGameArt | CC0 1.0 | `rabbit.glb`, `rabbit_lop.glb` (mouvements) |
@@ -70,11 +70,12 @@ pendant le chargement ou si les fichiers ne se chargent pas.
   assise), animations calculées et ajoutées (pas, trot, galop, équilibre, assis, couché, en boule, toilette,
   étirement, manger, queue dressée, « tape-m'en cinq », saut, transitions), pieds recalés au sol, robe recolorée par
   shader, proportions et pelages des 15 races par déformation, textures WebP, compression meshopt, version allégée
-  pour le lointain. Fichier : `cat_adult.glb`, chats adultes de toutes les races.
-- « Kitten » par **FainoDS (doinspire)**, https://sketchfab.com/3d-models/kitten-4ae3704cd65b423ab994545988d4db1a,
-  sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). **Modifié** : mêmes traitements (squelette,
-  poids, animations, robe, races adoucies, textures, compression, version allégée). Fichier : `cat_kitten.glb`,
-  chatons (le chaton grandit et prend le modèle adulte en devenant jeune).
+  pour le lointain. Fichier : `cat_adult.glb`, chats et chatons de toutes les races.
+- « Imagine cat » par **nonlly**, https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f,
+  sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). **Modifié** : la tête du chat de Claire est
+  ajustée sur cette sculpture (poil des joues et du crâne aplati, mâchoire resserrée, yeux et oreilles replacés), son
+  relief et ses creux sont reportés dans les cartes de normales et d'occlusion. Le maillage d'origine n'est pas
+  distribué. Fichier : `cat_adult.glb`.
 
 Ces modifications sont faites par les scripts de `tools/chat/` (voir `tools/chat/LISEZMOI.md`) et, en jeu, par
 `src/game/models/catReal.js` et `catCoat.js` (races, robes, poses). Le chat sculpté par le code

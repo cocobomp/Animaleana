@@ -7,7 +7,6 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const CAT_FILES = {
   adult: new URL('../../public/models/cat_adult.glb', import.meta.url),
-  kitten: new URL('../../public/models/cat_kitten.glb', import.meta.url),
 };
 
 /** Le JSON d'un GLB (premier bloc). */
@@ -50,7 +49,7 @@ function withoutTextures(buf) {
 
 const cached = {};
 
-/** Le GLB d'un des deux chats ('adult' | 'kitten'), chargé une fois. */
+/** Le GLB du chat ('adult' : tous les âges), chargé une fois. */
 export function loadRealCatGltf(kind) {
   if (!globalThis.document) {
     // (toile 2D muette : toute méthode existe et ne fait rien ; les dégradés acceptent leurs couleurs)

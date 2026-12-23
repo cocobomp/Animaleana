@@ -1,4 +1,4 @@
-// Chats réalistes (chat de Claire pour les adultes, chaton de FainoDS, GLB chargés dans node sans textures) : fichiers,
+// Chats réalistes (chat de Claire à tous les âges, GLB chargé dans node sans textures) : fichiers,
 // races (gabarits reconnaissables), chatons, yeux dans les orbites, pieds au sol dans les poses et allures, robes,
 // tours du spectacle, équipement, crédits CC-BY. Tout est déterministe (graines fixes, pas de temps fixe, aucun
 // Math.random : animateRealCat n'est pas appelé, seul le mixeur l'est, avec des états donnés).
@@ -23,11 +23,11 @@ const BREEDS = SPECIES.cat.breeds.map((b) => b.id);
 const breedOf = (id) => SPECIES.cat.breeds.find((b) => b.id === id);
 let G;
 beforeAll(async () => {
-  G = { adult: await loadRealCatGltf('adult'), kitten: await loadRealCatGltf('kitten') };
+  G = { adult: await loadRealCatGltf('adult') };
 }, 120000);
 
 const lookOf = (breed, colorIndex = 0) => catLookWithBreed({ ...resolveLook('cat', breed, colorIndex), seed: 4242 }, breed);
-const cat = (breed, stage = 'adult', colorIndex = 0) => buildRealCatModel(lookOf(breed, colorIndex), stage, G[stage === 'baby' ? 'kitten' : 'adult']);
+const cat = (breed, stage = 'adult', colorIndex = 0) => buildRealCatModel(lookOf(breed, colorIndex), stage, G.adult);
 
 const _v = new THREE.Vector3();
 /** Point le plus bas de la peau (repère du chat). */
@@ -69,7 +69,7 @@ function stride(md, v, frames, dt, each) {
 }
 
 describe('fichiers des chats réalistes', () => {
-  it.each([['adult', 43, 1_000_000], ['kitten', 41, 850_000]])('%s : os, clips, compression, vitesses naturelles, version allégée', (kind, joints, maxBytes) => {
+  it.each([['adult', 43, 1_000_000]])('%s : os, clips, compression, vitesses naturelles, version allégée', (kind, joints, maxBytes) => {
     const buf = fs.readFileSync(CAT_FILES[kind]);
     expect(buf.length).toBeLessThan(maxBytes);
     const json = glbJson(buf);
@@ -99,10 +99,9 @@ describe('fichiers des chats réalistes', () => {
     expect(tris(lod)).toBeLessThan(tris(full) * 0.34);
   });
 
-  it('les clés des modèles sont cat_adult et cat_kitten (jamais « cat » : le chat procédural reste le repli)', () => {
-    expect(REAL_CAT_KEYS).toEqual({ adult: 'cat_adult', kitten: 'cat_kitten' });
+  it('un seul modèle pour tous les âges, cat_adult (jamais « cat » : le chat procédural reste le repli)', () => {
+    expect(REAL_CAT_KEYS).toEqual({ adult: 'cat_adult' });
     expect(MODELS.cat_adult).toBe('cat_adult.glb');
-    expect(MODELS.cat_kitten).toBe('cat_kitten.glb');
     expect(MODELS.cat).toBeUndefined();
   });
 
@@ -120,7 +119,7 @@ describe('construction et poses tenues', () => {
       expect(md, `${breed} ${stage}`).toBeTruthy();
       expect(md.realCat).toBe(true);
       expect(md.cat).toBeUndefined();
-      expect(md.kind).toBe(stage === 'baby' ? 'kitten' : 'adult');
+      expect(!!md.kitten).toBe(stage === 'baby');
       for (const k of ['stand', 'sit', 'lie', 'curl']) {
         md.staticPose(k);
         const lo = lowest(md);
@@ -198,14 +197,14 @@ describe('races reconnaissables (par les os et le shader)', () => {
     expect(k.maskScale).toBeGreaterThan(0.85);
   });
 
-  it('chaton : modèle du chaton, traits de la race adoucis ; le jeune prend le modèle adulte', () => {
-    for (const b of ['persan', 'maine_coon', 'sphynx', 'devon_rex']) {
+  it('chaton : grosse tête, museau et pattes courts, grands yeux ; face jamais plus plate que l\'adulte de la race', () => {
+    for (const b of BREEDS) {
       const A = catBuild(lookOf(b), 'adult');
       const K = catBuild(lookOf(b), 'baby');
-      const Y = catBuild(lookOf(b), 'young');
-      expect(K.model, b).toBe('kitten');
-      expect(Y.model, b).toBe('adult');
-      expect(Math.abs(K.earSize - 1), b).toBeLessThan(Math.abs(A.earSize - 1) + 1e-9);
+      expect(K.head, b).toBeGreaterThan(A.head * 1.1);
+      expect(K.snout, b).toBeLessThan(A.snout);
+      expect(K.legs, b).toBeLessThan(A.legs);
+      expect(K.eyeSize, b).toBeGreaterThan(A.eyeSize);
       expect(Math.abs(K.flat), b).toBeLessThanOrEqual(Math.abs(A.flat));
     }
   });
@@ -462,24 +461,24 @@ describe('équipement ajusté', () => {
 });
 
 describe('crédits CC-BY', () => {
-  it('les deux chats sont crédités (auteur, titre, lien, licence, modifications) dans le jeu, CREDITS.md et LICENSES', () => {
+  it('le chat et la sculpture de sa tête sont crédités (auteur, titre, lien, licence, modifications) dans le jeu, CREDITS.md et LICENSES', () => {
     const credits = Object.fromEntries(MODEL_CREDITS.map((c) => [c.id, c]));
     expect(credits.cat_adult.author).toContain('claireanne3d');
     expect(credits.cat_adult.title).toBe('Cat game asset');
     expect(credits.cat_adult.url).toContain('cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2');
-    expect(credits.cat_kitten.author).toContain('FainoDS');
-    expect(credits.cat_kitten.title).toBe('Kitten');
-    expect(credits.cat_kitten.url).toContain('kitten-4ae3704cd65b423ab994545988d4db1a');
-    for (const c of [credits.cat_adult, credits.cat_kitten]) {
+    expect(credits.cat_head.author).toBe('nonlly');
+    expect(credits.cat_head.title).toBe('Imagine cat');
+    expect(credits.cat_head.url).toContain('imagine-cat-9149100e917c4241a177a8c97ca2740f');
+    for (const c of [credits.cat_adult, credits.cat_head]) {
       expect(c.license.name).toBe('CC BY 4.0');
       expect(c.changes.fr.length).toBeGreaterThan(20);
       expect(c.changes.en.length).toBeGreaterThan(20);
     }
     const md = fs.readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8');
     expect(md).toContain('cat_adult.glb');
-    expect(md).toContain('cat_kitten.glb');
+    expect(md).toContain('nonlly');
     expect(md).toContain('claireanne3d');
-    for (const f of ['claireanne3d-cat-game-asset.txt', 'fainods-kitten.txt']) {
+    for (const f of ['claireanne3d-cat-game-asset.txt', 'nonlly-imagine-cat.txt']) {
       const txt = fs.readFileSync(new URL(`../public/models/LICENSES/${f}`, import.meta.url), 'utf8');
       expect(txt).toContain('creativecommons.org/licenses/by/4.0');
       expect(txt).toContain('Modifications');
@@ -526,13 +525,9 @@ describe('corrections de la contre-vérification (beauté et jeu)', () => {
     for (const md of [a, b]) md.dispose();
   });
 
-  it('oreilles du chaton liées à leurs os (dos du pavillon et bord repris) ; celles de Claire inchangées', () => {
-    const kb = realCatBase(G.kitten, 'kitten');
-    const ab = realCatBase(G.adult, 'adult');
-    expect(kb.earFixed).toBeGreaterThan(300);
-    expect(ab.earFixed).toBe(0);
-    expect(ab.earRaw).toBeNull();
-    // plus aucun sommet de la tête seule dans un triangle de l'oreille au-delà de la moitié de sa longueur
+  it('oreilles liées à leurs os jusqu\'au bout (agrandies ou pliées, elles ne s\'effilochent pas)', () => {
+    const kb = realCatBase(G.adult, 'adult');
+    // aucun sommet de la tête seule dans un triangle de l'oreille au-delà de la moitié de sa longueur
     const coat = kb.prims.coat;
     const v = new THREE.Vector3();
     for (let s = 0; s < 2; s++) {

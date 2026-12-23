@@ -66,24 +66,24 @@ export const MODEL_CREDITS = [
   },
   {
     id: 'cat_adult', file: 'cat_adult.glb',
-    what: { fr: 'Chats adultes', en: 'Adult cats' },
+    what: { fr: 'Chats et chatons', en: 'Cats and kittens' },
     title: 'Cat game asset', author: 'Claire (claireanne3d)',
     url: 'https://sketchfab.com/3d-models/cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2',
     license: CC_BY,
     changes: {
-      fr: 'Mis à l\'échelle, squelette et poids faits pour le jeu (hanches corrigées en position assise), allures, positions et gestes ajoutés, robes recolorées par le jeu, proportions et pelages des 15 races, textures WebP et compression meshopt.',
-      en: 'Rescaled, skeleton and weights made for the game (hips corrected when sitting), gaits, postures and gestures added, coats recoloured by the game, proportions and fur of the 15 breeds, WebP textures and meshopt compression.',
+      fr: 'Mis à l\'échelle, squelette et poids faits pour le jeu (hanches corrigées en position assise), allures, positions et gestes ajoutés, robes recolorées par le jeu, proportions et pelages des 15 races, tête ajustée sur une sculpture réaliste, proportions du chaton, textures WebP et compression meshopt.',
+      en: 'Rescaled, skeleton and weights made for the game (hips corrected when sitting), gaits, postures and gestures added, coats recoloured by the game, proportions and fur of the 15 breeds, head fitted to a realistic sculpture, kitten proportions, WebP textures and meshopt compression.',
     },
   },
   {
-    id: 'cat_kitten', file: 'cat_kitten.glb',
-    what: { fr: 'Chatons', en: 'Kittens' },
-    title: 'Kitten', author: 'FainoDS (doinspire)',
-    url: 'https://sketchfab.com/3d-models/kitten-4ae3704cd65b423ab994545988d4db1a',
+    id: 'cat_head', file: 'cat_adult.glb',
+    what: { fr: 'Chats : forme et relief de la tête', en: 'Cats: shape and relief of the head' },
+    title: 'Imagine cat', author: 'nonlly',
+    url: 'https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f',
     license: CC_BY,
     changes: {
-      fr: 'Pièces réunies, squelette et poids faits pour le jeu (hanches corrigées en position assise), allures, positions et gestes ajoutés, robes recolorées par le jeu, traits des races, textures WebP et compression meshopt.',
-      en: 'Parts joined, skeleton and weights made for the game (hips corrected when sitting), gaits, postures and gestures added, coats recoloured by the game, breed features, WebP textures and meshopt compression.',
+      fr: 'La tête du chat du jeu est ajustée sur cette sculpture (poil des joues et du crâne aplati, mâchoire resserrée) ; son relief et ses creux sont reportés dans les textures. Le maillage d\'origine n\'est pas dans le jeu.',
+      en: 'The head of the game cat is fitted to this sculpture (cheek and crown fur flattened, jaw narrowed); its relief and hollows are transferred to the textures. The original mesh is not in the game.',
     },
   },
   {

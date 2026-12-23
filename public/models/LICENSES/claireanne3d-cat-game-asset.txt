@@ -1,4 +1,4 @@
-Chats adultes — « Cat game asset » par Claire (claireanne3d) (Sketchfab, 2019)
+Chats et chatons — « Cat game asset » par Claire (claireanne3d) (Sketchfab, 2019)
 Fichier du jeu : cat_adult.glb
 
 Source :
@@ -19,6 +19,7 @@ Modifications faites pour La ferme à Madichelle (scripts de tools/chat/, voir t
   - animations calculées et ajoutées : pas, trot, galop, équilibre (sur une poutre), assis, couché, en boule
     endormi, toilette, étirement, manger, queue dressée, oreilles, « tape-m'en cinq », saut, transitions ;
   - pieds recalés au sol sur chaque image, canaux inutiles retirés ;
+  - tête ajustée sur la sculpture « Imagine cat » de nonlly (voir nonlly-imagine-cat.txt) ;
   - textures WebP, compression meshopt, version allégée (moins de triangles) pour les chats lointains ;
   - en jeu : robes recolorées par shader en gardant le grain du pelage, proportions et pelages des 15 races par
     déformation (src/game/models/catReal.js, catCoat.js).

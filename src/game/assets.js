@@ -23,10 +23,9 @@ export const MODELS = {
   // (FainoDS, CC-BY 4.0) pour les petits. Clés à part (pas « dog ») ; s'ils manquent, le chien procédural reste.
   dog_shiba: 'dog_shiba.glb',
   dog_jack: 'dog_jack.glb',
-  // Chats réalistes (catReal.js) : le chat de Claire (claireanne3d, CC-BY 4.0) pour les adultes, le chaton de
-  // FainoDS (CC-BY 4.0) pour les bébés. Clés à part (pas « cat ») ; s'ils manquent, le chat procédural reste.
+  // Chats réalistes (catReal.js) : le chat de Claire (claireanne3d, CC-BY 4.0), tête d'après nonlly
+  // (CC-BY 4.0), à tous les âges. Clé à part (pas « cat ») ; s'il manque, le chat procédural reste.
   cat_adult: 'cat_adult.glb',
-  cat_kitten: 'cat_kitten.glb',
   // Lapins réalistes (rabbitReal.js) : le lapin gris de Dakota.Hinkle (CC-BY 4.0) pour toutes les races sauf le bélier,
   // le bélier fauve de FourthGreen (CC-BY 4.0) pour le bélier. Clés à part (pas « rabbit ») ; s'ils manquent, le lapin
   // procédural reste.
@@ -110,7 +109,7 @@ function getLoader() {
 // pour chaque image de 1024 px). Le visage et les cheveux des ados (le joueur) restent fins : on les voit de près.
 const PHONE_CHARACTER = 512;
 const PHONE_YARD = 768;
-const PHONE_RELIEF_ONLY = new Set(['cat_adult', 'cat_kitten', 'rabbit_up']); // (leur robe reste fine : ils se brossent de près)
+const PHONE_RELIEF_ONLY = new Set(['cat_adult', 'rabbit_up']); // (leur robe reste fine : ils se brossent de près)
 const CHARACTER_MAPS = ['normalMap', 'map'];
 
 /** Réduit une image de texture à size px de côté, si elle est plus grande. */

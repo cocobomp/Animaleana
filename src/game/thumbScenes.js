@@ -362,7 +362,7 @@ function animalThumb(spec) {
   const foal = species === 'horse' && stage === 'baby';
   // (le chiot du chien réaliste : son gabarit, grosse tête et pattes courtes, comme en jeu)
   const puppy = species === 'dog' && stage === 'baby';
-  // (le chat réaliste : chaton de FainoDS pour le bébé, tête un peu plus grosse pour le jeune, comme en jeu)
+  // (le chat réaliste : proportions d'un petit pour le bébé, tête un peu plus grosse pour le jeune, comme en jeu)
   const cat = species === 'cat' ? (stage === 'baby' ? { kitten: true } : stage === 'young' ? { young: true } : null)
     // (le lapin réaliste : le lapereau a son gabarit, comme en jeu)
     : species === 'rabbit' ? (stage === 'baby' ? { kit: true } : stage === 'young' ? { young: true } : null) : null;

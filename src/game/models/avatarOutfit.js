@@ -19,6 +19,8 @@ const LEG_X = 0.095;
 // Rayon de la botte selon la hauteur (m) : [hauteur, rayon].
 const BOOT_RADII = [[0.07, 0.05], [0.12, 0.047], [0.26, 0.061], [0.34, 0.063], [0.4, 0.063]];
 const PUFF = { torso: 0.02, arm: 0.013 };
+const SHIRT = 0.005; // (une chemise tombe à peine plus large que le bras)
+const BOOTED = ['riding', 'western'];
 
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -112,7 +114,7 @@ function tuckHair(v, hat) {
 }
 
 /**
- * Géométrie d'une variante : outfit ('stable', 'riding', 'winter'), hat (coiffe posée, ou null), zones (teinture).
+ * Géométrie d'une variante : outfit ('stable', 'riding', 'western', 'winter'), hat (coiffe posée, ou null), zones (teinture).
  * mesh : maillage du GLB au repos, avant que ses os soient accrochés au squelette du jeu.
  */
 export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = false } = {}) {
@@ -138,7 +140,8 @@ export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = fa
     v.fromArray(rest, i * 3);
     weightsOf(mesh, i, w);
     if (zone) zone.set([w.arm + w.chest, w.leg, isHead ? Math.abs(v.x) : w.hand, v.y / ZONE_HEIGHT], i * 4);
-    if (outfit === 'riding' && w.leg > 0.5 && (w.calf > 0.3 || v.y > 0.13)) tuckBoot(v);
+    if (BOOTED.includes(outfit) && w.leg > 0.5 && (w.calf > 0.3 || v.y > 0.13)) tuckBoot(v);
+    if (outfit === 'western' && normals && w.arm > 0.5) v.addScaledVector(n.fromBufferAttribute(normals, i).normalize(), SHIRT * (1 - w.hand));
     if (outfit === 'winter' && normals && w.torso + w.arm > 0.5) {
       n.fromBufferAttribute(normals, i).normalize();
       // (ni le cou, ni le bas du bassin, ni le poignet)
@@ -150,6 +153,7 @@ export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = fa
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   if (zone) geo.setAttribute('aZone', new THREE.BufferAttribute(zone, 4));
+  if (zone && outfit === 'western') geo.setAttribute('aRest', new THREE.BufferAttribute(rest, 3)); // (carreaux : avatarTint.js)
   geo.userData.shared = true;
   known.set(key, geo);
   return geo;

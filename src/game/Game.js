@@ -2,7 +2,11 @@
 
 import * as THREE from 'three';
 import { World } from './World.js';
-import { applyToneMapping, gfx } from './gfx.js';
+import { applyFarmTones, gfx } from './gfx.js';
+import { StillShadows } from './farmShadows.js'; // ombres du décor sur téléphone
+import { drawWithoutNearAnimals } from './nearAnimals.js';
+import { CastBlobs } from './castBlobs.js'; // silhouettes au sol de ce qui bouge, sur téléphone
+import { ImageFinish } from './imageFinish.js'; // occlusion ambiante et halo (qualité haute)
 import { preloadModels, loadModel, MODELS } from './assets.js';
 import { preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
 import { REAL_HORSE_KEY, horseView, realHorseBase } from './models/horseReal.js'; // cheval réaliste : chargé à part
@@ -197,6 +201,9 @@ export const VET_COST = { clinic: 30, home: 50 };
 
 const _occScale = new THREE.Vector3();
 
+// Part du détail du décor (sceneryDetail.js) en dessous de laquelle la finition d'image se coupe.
+const FINISH_FROM_SHARE = 0.6;
+
 export class Game {
   constructor(container, ui) {
     this.ui = ui;
@@ -218,9 +225,10 @@ export class Game {
     renderer.shadowMap.enabled = this.quality === 'high' && setup.shadows !== false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Tons neutres (src/game/gfx.js) : les hautes lumières (ciel, soleil) restent douces, les couleurs restent justes.
-    applyToneMapping(renderer);
+    applyFarmTones(renderer);
     container.prepend(renderer.domElement);
     this.renderer = renderer;
+    this.finish = renderer.shadowMap.enabled ? new ImageFinish(renderer) : null;
     // Contexte WebGL perdu : la partie est sauvegardée, la ferme s'arrête, « Un instant… », puis la page est rechargée
     // (src/game/webgl.js).
     this.glWatch = this.watchGl(renderer.domElement);
@@ -230,6 +238,9 @@ export class Game {
     this.world = new World(this.scene, this.quality);
     if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
+    // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)
+    this.stillShadows = this.quality === 'low' && setup.msaa ? new StillShadows(renderer, this.world) : null;
+    this.castBlobs = this.stillShadows ? new CastBlobs(this.scene, this.world) : null;
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
     this.rig = new CameraRig(this.camera);
@@ -1577,6 +1588,10 @@ export class Game {
       const r = this.pixelBudget.frame(dt, this.renderer.getPixelRatio());
       if (r) {
         this.renderer.setPixelRatio(r);
+        this.stillShadows?.stop();
+        this.stillShadows = null;
+        this.castBlobs?.dispose();
+        this.castBlobs = null;
         // (retenu : aux parties suivantes, l'ancien réglage, 1,25 sans anticrénelage)
         try {
           localStorage.setItem(SLOW_KEY, '1');
@@ -1806,7 +1821,31 @@ export class Game {
     this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
     this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
-    if (!this.ui.vxCover) this.renderer.render(this.scene, this.camera);
+    if (!this.ui.vxCover) this.draw();
+  }
+
+  /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */
+  draw() {
+    if (this.player) {
+      this.stillShadows?.update(this.mgmt?.active ? this.mgmt.focus : this.player.position);
+      this.castBlobs?.update(this);
+    }
+    drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene());
+  }
+
+  drawScene() {
+    // (l'ordinateur peine malgré moins d'herbe — sceneryDetail.js — : sans la finition, le jeu respire)
+    if (this.finish && this.world.detail.share >= FINISH_FROM_SHARE) {
+      try {
+        this.finish.render(this.scene, this.camera, this.dayLight ?? 1);
+        return;
+      } catch (err) {
+        console.warn("[draw] finition d'image coupée", err);
+        this.finish.dispose();
+        this.finish = null;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   /**
@@ -2653,6 +2692,8 @@ export class Game {
   lightenHigh(ratio) {
     if (ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.shadowMap.enabled = false;
+    this.finish?.dispose();
+    this.finish = null;
     if (this.world?.sun) this.world.sun.castShadow = false;
   }
 

@@ -288,7 +288,7 @@ export function gameAmbience(game) {
       season = game.season ?? 'summer';
       sun = game.sun ?? null;
       // (lieu enneigé : blanc d'office ; ailleurs, la neige tombée qui tient encore au sol)
-      snowCover = game.world?.snowy ? 1 : game.snowCover ?? 0;
+      snowCover = game.world?.snowy ? 1 : Math.max(game.snowCover ?? 0, game.settledSnow ?? 0);
     }
   } catch {
     /* jeu incomplet (tests) */

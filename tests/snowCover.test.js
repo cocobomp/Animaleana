@@ -1,6 +1,6 @@
 // ❄️ La neige qui tient au sol et le givre du matin (src/sim/snowCover.js).
 import { describe, it, expect } from 'vitest';
-import { snowStep, frostOf, groundWhite, SNOW } from '../src/sim/snowCover.js';
+import { snowStep, frostOf, groundWhite, settledSnow, SNOW } from '../src/sim/snowCover.js';
 
 const sun = { sunrise: 8.5, sunset: 17 };
 
@@ -47,5 +47,17 @@ describe('le sol blanc', () => {
   it('prend le plus fort de la neige et du givre', () => {
     expect(groundWhite(0.7, 0.3)).toBe(0.7);
     expect(groundWhite(0.1, 0.3)).toBe(0.3);
+  });
+});
+
+describe('la vieille neige du plein hiver', () => {
+  it('tient en décembre et janvier, pas en mars ni en été ; la pluie en emporte une partie', () => {
+    const at = (swing, extra = {}) => settledSnow({ season: 'winter', sun: { swing }, weather: 'clear', ...extra });
+    expect(at(-1)).toBeCloseTo(SNOW.settled);
+    expect(at(-0.9)).toBeCloseTo(SNOW.settled);
+    expect(at(-0.5)).toBe(0);
+    expect(at(1, { season: 'summer' })).toBe(0);
+    expect(at(-1, { weather: 'rain' })).toBeLessThan(at(-1));
+    expect(groundWhite(0.1, 0.2, at(-1))).toBeCloseTo(SNOW.settled);
   });
 });

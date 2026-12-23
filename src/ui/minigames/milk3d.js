@@ -71,6 +71,12 @@ export function milk3dGame(ctx) {
   const udderCol = ugu ? ugu.value.clone() : null;
   if (ugu && ugu.value.getHSL({}).l < 0.3) ugu.value.lerp(new THREE.Color(0x9a7d72), 0.55);
   md.setUdder?.(udder0);
+  // (Highland : son long poil pendait devant la mamelle et nos mains ; relevé le temps de la traite)
+  const longHair = [];
+  md.root.traverse((o) => {
+    if (o.name === 'cow_hair' && o.visible) longHair.push(o);
+  });
+  for (const o of longHair) o.visible = false;
   sc.measure();
   // Les deux trayons qu'on trait : de notre côté (vache : l'arrière et l'avant), ou les deux de la chèvre.
   const all = findTeats(sc);
@@ -255,6 +261,7 @@ export function milk3dGame(ctx) {
       m.milk = false;
       m.still = false;
       if (ugu && udderCol) ugu.value.copy(udderCol);
+      for (const o of longHair) o.visible = true;
       for (const x of keep) x.dispose?.();
     },
   };

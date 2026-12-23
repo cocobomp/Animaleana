@@ -32,11 +32,18 @@ transformed += getMorph( gl_VertexID, 0, 0 ).xyz * careCutS * ( 1.0 - morphTarge
 // La toison pas encore tondue : le bout des mèches, terni par le temps (gris-jaune). Tondue : la laine du dessous,
 // propre et crème, avec les bandes des passages de la tondeuse (du ventre vers le dos, côte à côte le long du corps,
 // effacées de loin). Rasée : la peau rose.
+const COMMON_F = /* glsl */ `
+varying float vCareCut;
+// (motif plus petit qu'un ou deux pixels : effacé, sinon il grésille)
+float careCutFade(vec3 p) {
+  return 1.0 - smoothstep(0.12, 0.4, length(fwidth(p)) * 55.0);
+}
+`;
 const CUT_F = /* glsl */ `
   {
     float cutL = smoothstep(0.05, 0.45, vCareCut) * wool;
     float blow = 0.5 + 0.5 * sin(vSRest.z * 84.0 + sin(vSRest.y * 18.0) * 1.2);
-    vec3 under = vec3(1.05, 1.03, 0.98) * (1.0 - 0.06 * blow * sFade(vSRest));
+    vec3 under = vec3(1.05, 1.03, 0.98) * (1.0 - 0.06 * blow * careCutFade(vSRest));
     col *= mix(vec3(0.92, 0.89, 0.81), under, cutL);
     col = mix(col, vec3(0.88, 0.67, 0.63), smoothstep(0.6, 1.0, vCareCut) * wool * 0.8);
   }
@@ -56,7 +63,7 @@ const VERTEX_PATCH = [
   ['0.0) * (1.0 - sState.x);', '0.0) * (1.0 - max(sState.x, careCutS));'],
 ];
 const FRAGMENT_PATCH = [
-  ['#include <common>', '#include <common>\nvarying float vCareCut;'],
+  ['#include <common>', `#include <common>\n${COMMON_F}`],
   ['float sh = sState.x * wool;', 'float sh = max(sState.x, min(1.0, vCareCut * 2.0)) * wool;'],
   ['vec3 col = mix(skin, wc, wool);', `vec3 col = mix(skin, wc, wool);\n${CUT_F}`],
 ];

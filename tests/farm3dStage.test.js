@@ -415,6 +415,11 @@ describe('la tonte en 3D', () => {
       expect(sh.fragmentShader).toContain('float sh = max(sState.x, min(1.0, vCareCut * 2.0)) * wool;');
       expect(sh.fragmentShader).toContain('float cutL = smoothstep(0.05, 0.45, vCareCut) * wool;');
       expect(sh.fragmentShader).toContain('* wool * (1.0 - 0.75 * sh);'); // (le relief des boucles suit la coupe)
+      // (une fonction appelée mais retirée de la recette du mouton : le programme ne compile pas, mouton invisible)
+      for (const source of [sh.vertexShader, sh.fragmentShader]) {
+        const called = new Set([...source.matchAll(/\b((?:s[A-Z]|careCut)\w*)\s*\(/g)].map((m) => m[1]));
+        for (const name of called) expect(source, `${name} non définie`).toMatch(new RegExp(`\\b(?:float|vec[234]|void) ${name}\\(`));
+      }
       const dsh = { vertexShader: THREE.ShaderLib.depth.vertexShader, fragmentShader: THREE.ShaderLib.depth.fragmentShader, uniforms: {}, defines: {} };
       sc.model.mesh.customDepthMaterial.onBeforeCompile(dsh, sc.renderer);
       expect(dsh.vertexShader).toContain('float pm = sheepPuffW * (1.0 - careCutS);');

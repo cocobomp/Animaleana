@@ -93,6 +93,14 @@ const HAIR_SHADOW = THREE.ShaderChunk.lights_fragment_begin.includes('? getShado
   : '#include <lights_fragment_begin>';
 
 /**
+ * Ombre reçue par les crins, lue à HAIR_SHADOW_OUT (m) au-dessus d'eux : les cartes, à quelques millimètres l'une de l'autre,
+ * se jetaient des plaques d'ombre aux bords droits ; l'ombre de l'encolure, d'un cavalier ou d'un toit reste.
+ */
+const HAIR_SHADOW_OUT = '0.04';
+const HAIR_SHADOW_VERTEX = THREE.ShaderChunk.shadowmap_vertex
+  .replace('directionalLightShadows[ i ].shadowNormalBias', `( directionalLightShadows[ i ].shadowNormalBias + ${HAIR_SHADOW_OUT} )`);
+
+/**
  * Lumière d'ambiance des crins (ciel, sol, reflets de la scène) : elle passe entre les crins, qui la prennent donc plus d'en
  * haut que leur normale de volume ne le dit — le bas d'une crinière ou d'une queue claire à l'ombre se teintait de la couleur
  * du sol, vert mouillé.
@@ -174,7 +182,7 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   // (qualité basse : pas d'ombre du soleil, le reflet brillerait aussi du côté à l'ombre : plus discret)
   // (0,06 × soleil de 2,8 à 3,5, sur un crin sur cinq : des crins qui brillent sur du noir, pas un aplat gris)
   // (qualité basse : plus discret encore sur les crins foncés, qui restent noirs au lieu de griser)
-  const spec = { value: (high ? 0.07 : 0.05) * (1 - 0.5 * Math.min(1, l * 2)) };
+  const spec = { value: (high ? 0.058 : 0.05) * (1 - 0.5 * Math.min(1, l * 2)) };
   // (crins foncés : les crins clairs de la texture un peu éclaircis, comme la lumière du ciel prise par chaque
   // crin — on lit les mèches même sans reflet, en qualité basse aussi)
   const lift = { value: 0.028 * (1 - smooth(0, 0.12, l)) };
@@ -259,6 +267,7 @@ varying vec3 vHairP;`)
   // (place au repos : le reflet se décale aussi d'une hauteur à l'autre, voir hHairShift)
   vHairP = position;
 }`)
+      .replace('#include <shadowmap_vertex>', HAIR_SHADOW_VERTEX)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 float hK = mod( hairRoot.w, 8.0 );
 float hM = step( 7.5, hairRoot.w );
@@ -317,7 +326,8 @@ varying float vHairS;
 varying vec3 vHairP;
 // (toupet, sorte 1 : couché sur le front, face au ciel et au regard, ses crins tous parallèles s'allumaient en
 // traits gris — reflet et éclaircissement des crins foncés réduits, il reste noir sur un cheval aux crins noirs)
-float hHairFore() { return step( 0.5, vHairK ) * step( vHairK, 1.5 ); }
+// (les mèches de la nuque, sorte 5, comme lui : elles s'y mêlent entre les oreilles)
+float hHairFore() { return step( 0.5, vHairK ) * step( vHairK, 1.5 ) + step( 4.5, vHairK ); }
 float hHairTail() { return step( 1.5, vHairK ) * step( vHairK, 2.5 ); }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 ${HAIR_LIGHT}`)

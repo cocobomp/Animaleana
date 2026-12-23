@@ -1116,21 +1116,23 @@ const HAIR_BOUNCE_LAG = 7;
 const MANE_CARDS = 1.4;
 /** Cartes par mèche de la crinière (côté droit) et points le long de chacune. */
 const LOCK_CARDS = 7;
-const LOCK_POINTS = 7;
+const LOCK_POINTS = 9;
 const MANE_LEFT = 0.42;
 /** Écart entre la nappe dessinée et la surface où se posent les cartes (m). */
 const MANE_UNDER = 0.009;
+/** Hauteur de la pile des cartes au-dessus de la nappe (m). */
+const MANE_STACK = 0.012;
 /** Points du chemin lissé d'une carte de la crinière (hairPath). */
 const MANE_PATH = 32;
 /**
- * Couches de cartes de la crinière, de la nappe vers l'air : w largeur (m), h écart à la nappe (m), fly écart de plus à la
+ * Couches de cartes de la crinière, de la nappe vers l'air : w largeur (m), fly écart de plus à la
  * pointe, from étalement des racines autour de la crête (m), len longueur (part de la mèche : minimum, étendue), rows rangées
  * de l'atlas (0-3 pleines, 4-5 éparses), twist rotation du bout. Chaque couche plus claire, plus étroite, plus libre.
  */
 const MANE_LAYERS = [
-  { id: 0, w: 0.058, h: 0.002, fly: 0.002, from: 0.035, len: [0.85, 0.2], rows: [0, 1, 2, 3], twist: 0.2, tone: 0.93 },
-  { id: 1, w: 0.046, h: 0.004, fly: 0.006, from: 0.05, len: [0.75, 0.35], rows: [0, 1, 2, 3], twist: 0.5, tone: 1 },
-  { id: 2, w: 0.044, h: 0.006, fly: 0.014, from: 0.06, len: [0.7, 0.45], rows: [4, 5], twist: 0.9, tone: 1.04 },
+  { id: 0, w: 0.058, fly: 0.002, from: 0.035, len: [0.85, 0.2], rows: [0, 1, 2, 3], twist: 0.2, tone: 0.93 },
+  { id: 1, w: 0.046, fly: 0.006, from: 0.05, len: [0.75, 0.35], rows: [0, 1, 2, 3], twist: 0.5, tone: 1 },
+  { id: 2, w: 0.044, fly: 0.014, from: 0.06, len: [0.7, 0.45], rows: [4, 5], twist: 0.9, tone: 1.04 },
 ];
 const MANE_ROLL = 0.055;
 const LEFT_TAPER = 0.25;
@@ -1139,6 +1141,8 @@ const LEFT_STEP = 0.05;
 const MANE_MASS_LEN = 0.52;
 const FORE_CARDS = 1.5;
 const FORE_THICK = 0.008;
+/** Hauteur de la naissance du toupet au-dessus de la peau, par-dessus les mèches de la nuque (m). */
+const FORE_RISE = 0.008;
 const FORE_LOCKS = 3;
 const FORE_LOCK_BUMP = 0.005;
 const FORE_CORE = 0.3;
@@ -1583,7 +1587,7 @@ function maneCards(S, B, body, pos, coat, base) {
   const mass = {
     // (au bord gauche du rouleau, la nappe se replie vers la peau : normales de la grille tournées vers le sol, qui y
     // prenaient la lumière du sol — sur une crinière grise, des taches vert sombre entre les pointes ; là, celles du corps)
-    P: under, kind: 0, strip: 6, soft: (i, k) => 1 - smooth(1, NL, k),
+    P: under, hidden: true, kind: 0, strip: 6, soft: (i, k) => 1 - smooth(1, NL, k),
     out: (i, k) => body.grad(under[i][k], V()),
     root: rows.map((r) => r.root),
     G: (i, k) => k / (NP - 1),
@@ -1674,7 +1678,7 @@ function maneCards(S, B, body, pos, coat, base) {
     return Array.from({ length: nL }, (_, k) => {
       const t = 0.03 + 0.885 * Math.min(1, Math.max(0, (k + (k && k < nL - 1 ? (crng() - 0.5) * 0.6 : 0)) / (nL - 1)));
       let L;
-      if (sx < 0) L = len0 * prof(t) * (0.68 + 0.5 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t));
+      if (sx < 0) L = len0 * prof(t) * (0.84 + 0.5 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t));
       else {
         // (à gauche : la frange, à la longueur de ses mèches de dessous)
         const roll = leftRoll(t);
@@ -1708,8 +1712,13 @@ function maneCards(S, B, body, pos, coat, base) {
     const L = Math.max(0.05, lk.L * (layer.len[0] + layer.len[1] * rng()) * (1 - 0.12 * Math.abs(o)) - from);
     const own = hairPath(t, sx, L + from);
     const NPc = LOCK_POINTS;
-    const lift = layer.h + 0.003 * rng();
-    const fs = Array.from({ length: NPc }, (_, k) => (k / (NPc - 1)) ** (sx > 0 ? 1.05 : 1.25));
+    // (chaque carte a sa hauteur, de la première à la dernière : deux cartes qui se croisent passent l'une au-dessus de
+    // l'autre au lieu de se couper en ligne droite)
+    const lift = 0.0015 + MANE_STACK * (j / count);
+    const fly = layer.fly * rng();
+    // (points décalés d'une carte à l'autre : leurs coudes ne s'alignent pas en travers des crins)
+    const shift = (rng() - 0.5) * 0.7;
+    const fs = Array.from({ length: NPc }, (_, k) => ((k + (k && k < NPc - 1 ? shift : 0)) / (NPc - 1)) ** (sx > 0 ? 1.05 : 1.2));
     const pts = [];
     for (let k = 0; k < NPc; k++) {
       // (points plus serrés près de la racine, où les crins tournent sur la crête)
@@ -1720,7 +1729,7 @@ function maneCards(S, B, body, pos, coat, base) {
       p.addScaledVector(dir, lk.swing * w + lk.wave * Math.sin(f * 7 + lk.ph + layer.id) * smooth(0.1, 0.5, f));
       const nn = body.grad(p, gq);
       // (racine dans la nappe, puis la couche s'écarte vers la pointe)
-      p.addScaledVector(nn, lift * smooth(0, 0.25, f) + layer.fly * f * f * rng());
+      p.addScaledVector(nn, lift * smooth(0, 0.25, f) + fly * f * f);
       const hd = body(p);
       if (hd < 0.004) p.addScaledVector(body.grad(p, gq, hd), 0.004 - hd);
       pts.push(p);
@@ -1857,7 +1866,7 @@ function pollCards(S, { base, at, len0, pos, coat }) {
     for (const nn of normals) if (nn.y < -0.35) nn.setY(-0.35).normalize();
     const card = {
       pts, normals, side: cardSide(normals[2], alongAt(pts, 2), (rng() - 0.5) * 0.35), w0: fwd ? 0.038 : 0.044, w1: 0.026,
-      root, rootShade: 0.85, rootTaper: 0.3, color: grey(0.88 + 0.16 * rng()), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 5, sway: 0.7,
+      root, rootShade: 0.96, rootTaper: 0.3, color: grey(0.95 + 0.08 * rng()), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 5, sway: 0.7,
       // (à la peau d'à côté, point par point : entre la tête et l'encolure, qui plient l'une sur l'autre)
       weights: (p) => skinNear(pos, coat, heads, p), meta: { t: 0.9 + 0.1 * s, root, primary: i % 2 === 0 },
     };
@@ -1987,11 +1996,12 @@ function forelockCards(S, B, body, base) {
       const r0 = Math.max(-1, Math.min(1, x0 / (FORE_MASS_W * halfW(0))));
       const zTop = 0.008 * r0 * r0;
       const root = fromH(V(x0, rootY(x0, z0 - 0.008 * (1 - r0 * r0)) - 0.004 - 0.001 * (1 - layer), z0 - 0.008 * (1 - r0 * r0)));
-      const pts = [root];
-      for (let k = 1; k < NP; k++) {
+      // (elle naît au-dessus des mèches de la nuque, en crins épars : partie de la peau, elle les traversait en ligne droite)
+      const pts = [];
+      for (let k = 0; k < NP; k++) {
         const f = (k / (NP - 1)) * len;
         const x = lockX(l, f, e);
-        const off = 0.7 * thick(x, f) + 0.0015 + 0.0012 * layer + FORE_LOCK_BUMP * (1 - e * e) * smooth(0, 0.15, f) * (1 - 0.5 * f);
+        const off = 0.7 * thick(x, f) + 0.0015 + FORE_RISE * (1 - smooth(0, 0.2, f)) + 0.0012 * layer + FORE_LOCK_BUMP * (1 - e * e) * smooth(0, 0.15, f) * (1 - 0.5 * f);
         pts.push(surfX(x, f, off, zTop));
       }
       cols.push({ pts, root, e });
@@ -2039,8 +2049,7 @@ function forelockCards(S, B, body, base) {
       const f = (fmax * k) / 4;
       const fl = Math.min(f, len);
       const x = lockX(lk, fl, e * (1 + 0.5 * f)) + 0.006 * Math.sin(f * 5 + i) * f;
-      // (racine dans la peau, 4 mm sous elle : rentrée sous un bonnet, la mèche se replie sous le voile)
-      pts.push(surfX(x, f, k ? thick(x, Math.min(1, f)) + h : -0.004, zTop));
+      pts.push(surfX(x, f, thick(x, Math.min(1, f)) + h + FORE_RISE * (1 - smooth(0, 0.2, f)), zTop));
       const [, hw] = foreLock(fl, len, lk, NL);
       // (plus fines qu'avant et plus nombreuses : des crins, pas des rubans plats ; le bout pas en épine — la texture le
       // finit en crins inégaux)
@@ -2051,12 +2060,13 @@ function forelockCards(S, B, body, base) {
     const side = cardSide(normals[m], alongAt(pts, m), (rng() - 0.5) * 0.25);
     const card = {
       // (étroits, posés sur la masse, la pointe fine)
-      pts, normals, side, w0: widths[0], w1: widths[4], widths,
+      pts, normals, side, w0: widths[0], w1: widths[4], widths, rootShade: 0.97,
       // (tons peu écartés d'un ruban à l'autre : couchés côte à côte sur le front, des tons différents se lisaient en
       // rayures ; texture prise après les dents de la racine : racine pleine, pas une bande translucide sur le front)
       // (mèche foncée d'une brosse : ses cartes principales crème — des crins clairs mêlés aux foncés, pas une bande grise unie)
       color: grey((lockTone[lk] === FORE_CORE && primary ? 0.95 : lockTone[lk]) * (0.97 + rng() * 0.06)), uv: [0.03, 1, ...HAIR_ROWS[loose ? 4 + Math.floor(rng() * 2) : Math.floor(rng() * 4)]], kind: 1,
-      weights: () => [[BONE_INDEX.Head, 1]], meta: { root: pts[0].clone(), primary },
+      // (racine dans la peau, 4 mm sous elle : rentrée sous un bonnet, la mèche se replie sous le voile)
+      root: surfX(lockX(lk, 0, e), 0, -0.004, zTop), weights: () => [[BONE_INDEX.Head, 1]], meta: { root: pts[0].clone(), primary },
     };
     pushCardOut(card, hd, 0.002);
     (primary ? main : fill).push(card);
@@ -3539,7 +3549,7 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
       }
       const vi = (jj, k) => base0 + (jj - a) * C + k;
       for (let jj = a; jj < b; jj++) {
-        for (let k = 0; k < C - 1; k++) midx.push(vi(jj, k), vi(jj, k + 1), vi(jj + 1, k), vi(jj + 1, k), vi(jj, k + 1), vi(jj + 1, k + 1));
+        for (let k = 0; k < C - 1 && !M.hidden; k++) midx.push(vi(jj, k), vi(jj, k + 1), vi(jj + 1, k), vi(jj + 1, k), vi(jj, k + 1), vi(jj + 1, k + 1));
       }
       // (version réduite : une rangée et une colonne sur deux, bords gardés)
       const lr = [];
@@ -3554,7 +3564,10 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
           const j1 = lr[x + 1];
           const k0 = lc[y];
           const k1 = lc[y + 1];
-          mlod.push(vi(j0, k0), vi(j0, k1), vi(j1, k0), vi(j1, k0), vi(j0, k1), vi(j1, k1));
+          const two = [vi(j0, k0), vi(j0, k1), vi(j1, k0), vi(j1, k0), vi(j0, k1), vi(j1, k1)];
+          mlod.push(...two);
+          // (nappe sous les cartes, jamais vue seule : la maille lâche suffit de près aussi)
+          if (M.hidden) midx.push(...two);
         }
       }
     }

@@ -93,6 +93,10 @@ export class Events {
       return;
     }
     if (!this.banner) this.banner = new EventBanner(g.ui, () => this.go());
+    if (g.town?.active) {
+      this.pause();
+      return;
+    }
     if (g.world.group !== this.worldGroup || g.profile !== this.profileRef) this.sync();
 
     // La météo de l'événement (orage, canicule, neige) : on prévient le jeu quand elle change.
@@ -116,10 +120,19 @@ export class Events {
     this.animate(dt);
   }
 
+  /** 🏘️ En ville, la ferme attend : rien de nouveau, et pas de retard pour ce qui est en cours. */
+  pause() {
+    const { clock } = this.game.profile;
+    const ev = eventState(this.game.profile).active;
+    if (ev && this.lastClock !== null) ev.deadline += Math.max(0, clock - this.lastClock);
+    this.lastClock = clock;
+    this.banner.hide();
+  }
+
   /** Météo imposée par l'événement en cours (utilisée par Game.updateWeather et Game.temperature). */
   weatherOverride() {
     const p = this.game.profile;
-    return p ? eventWeather(p, p.clock, p.place) : null;
+    return p ? eventWeather(p, p.clock, this.game.skyPlace ?? p.place) : null; // (🏘️ en ville : le ciel de la ferme)
   }
 
   tick(hours) {

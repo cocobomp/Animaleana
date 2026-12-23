@@ -15,8 +15,9 @@ const realNow = () => (globalThis.performance?.now?.() ?? Date.now());
 
 export class Arrivals {
   /** clock : l'heure du jeu en minutes (profile.clock) ; now : l'heure réelle en millisecondes. */
-  constructor({ clock, now = realNow } = {}) {
+  constructor({ clock, now = realNow, isQuiet = () => false } = {}) {
     this.clock = clock ?? (() => 0);
+    this.isQuiet = isQuiet; // (🏘️ en ville : personne ne vient à la ferme)
     this.now = now;
     this.lastClock = null;
     this.lastReal = null;
@@ -24,6 +25,7 @@ export class Arrivals {
 
   /** Un visiteur peut-il arriver maintenant ? */
   free() {
+    if (this.isQuiet()) return false;
     if (this.lastClock === null) return true;
     const dc = this.clock() - this.lastClock;
     const dr = this.now() - this.lastReal;

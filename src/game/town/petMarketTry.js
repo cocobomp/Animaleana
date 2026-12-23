@@ -13,6 +13,9 @@ import { DISC, FLOOR, SINK } from './petMarketPlan.js';
 const FRAME = { extra: 0.06, lift: 0.1, sheet: 0.08 }; // (pendant l'essai la fiche est petite : on s'approche)
 const FAR = 2.6; // (m) : plus loin, il arrive par le bord de l'image
 const ASLEEP = 1.15; // (couché en travers, la tête vers toi)
+const BACK = { dog: 0.07, cat: 0.08, rabbit: 0 }; // (m, à l'échelle 1 : couché, son corps est devant ses hanches ; il recule au milieu)
+// Sous la tente, la toile est basse : il se fait petit pour tourner, puis se couche la tête à l'entrée, un peu au fond (m).
+const TENT = { slim: 0.8, turns: 1.5, sec: 2.1, look: 0.18, back: 0.06 };
 
 /** Un soupir : un souffle qui descend. */
 export function sigh() {
@@ -48,6 +51,7 @@ export class BedTrial {
     Object.assign(this, { game, show, isLoved, onDone });
     this.actor = new PetActor(entity);
     this.isPuppy = lifeStage(entity.data) === 'baby';
+    this.isTent = show.item.id === 'tent';
     this.frame = FRAME;
     this.floats = [];
     this.root = game.world.interiors.petmarket.model.group;
@@ -80,13 +84,13 @@ export class BedTrial {
       during(isPuppy ? 0.8 : 1.15),
       once(() => { actor.pose = 'stand'; }),
       during(isPuppy ? 0.62 : 0.5, (k) => actor.hop(door, bed, k, isPuppy ? 0.04 : 0.1)),
-      ...this.circles(bed, start, r),
-      (dt) => actor.face(this.turn + ASLEEP, dt, 6),
+      ...(this.isTent ? [this.squeeze(bed, start)] : this.circles(bed, start, r)),
+      (dt) => actor.face(this.lying, dt, 6),
       once(() => {
         actor.speed = 0;
         actor.pose = 'down';
       }),
-      during(0.7),
+      during(0.7, (k) => this.settle(bed, smooth(k))),
       once(() => sigh()),
       during(isLoved ? 0.35 : 0.9),
     ];
@@ -106,6 +110,33 @@ export class BedTrial {
       }), during(0.75), once(() => { actor.pose = 'stand'; }));
     }
     return list;
+  }
+
+  /** Sous la tente : un tour et demi, serré. */
+  squeeze(bed, start) {
+    const { actor } = this;
+    return during(TENT.sec, (k, dt) => {
+      actor.circle(bed, start, k, { turns: TENT.turns, r: 0, dt });
+      this.size(1 - (1 - TENT.slim) * smooth(Math.min(1, Math.min(k, 1 - k) * 7)));
+    });
+  }
+
+  /** Dans quel sens il se couche. */
+  get lying() {
+    return this.turn + (this.isTent ? TENT.look : ASLEEP);
+  }
+
+  /** En se couchant, il se met bien au milieu (k de 0 à 1). */
+  settle(bed, k) {
+    const { actor } = this;
+    const d = k * (this.isTent ? TENT.back : BACK[actor.species] * actor.e.scale);
+    actor.pos.x = bed.x - Math.sin(this.lying) * d;
+    actor.pos.z = bed.z - Math.cos(this.lying) * d;
+  }
+
+  size(k) {
+    const { e } = this.actor;
+    e.scaleGroup?.scale.setScalar(e.scale * k);
   }
 
   sleep() {
@@ -157,6 +188,7 @@ export class BedTrial {
   stop() {
     const p = this.spot(this.show.radius + this.actor.reach + 0.25, 0.35);
     if (this.actor.lift) this.actor.pos.set(p.x, 0, p.z);
+    this.size(1);
     this.actor.release();
     for (const f of this.floats) while (!f(0.2));
   }

@@ -12,6 +12,8 @@ import { petHand } from '../../game/care/petHand.js';
 import { own, shadowed } from '../../game/care/petProps.js';
 import { canvasTex } from '../../game/care/textures.js';
 import { audio } from '../../game/audio.js';
+import { PET_TOYS } from '../../sim/petToys.js';
+import { CareToy, careToys } from './petToyCare.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const happySound = (sc) => audio.animal?.(sc.a?.species ?? 'dog', 'happy', sc.a?.id ?? null);
@@ -96,8 +98,11 @@ export function petPlay3dGame(ctx) {
   const petAt = () => sc.holder.position.clone();
   const play = withLogic(ctx, playGame, () => sc.project(petAt().add(v3(0, S.h * 1.1, 0))), { hints: { get: lctxHint } });
   // la balle, notre main (en bas, devant nous), la cible au sol
-  const ballR = Math.max(0.022, Math.min(0.034, S.headLen * 0.2));
-  const ball = ballModel(keep, sp, ballR);
+  // (🎾 un jouet acheté pour lui à la grande animalerie : le sien à la place de la balle)
+  const mine = careToys(sc.game?.profile, ctx.a ?? { species: sp });
+  const toy = mine.length ? new CareToy(mine) : null;
+  let ballR = toy ? toy.rest : Math.max(0.022, Math.min(0.034, S.headLen * 0.2));
+  const ball = toy ? toy.group : ballModel(keep, sp, ballR);
   sc.scene.add(ball);
   const hand = petHand(keep, { ...(sc.decor.props.hand ?? {}), size: Math.max(0.7, Math.min(1, 0.6 + S.len * 0.45)) });
   hand.userData.pose({ curl: 0.35, thumb: 0.3 });
@@ -158,6 +163,11 @@ export function petPlay3dGame(ctx) {
       if (ctx.done) return;
       const s = play.peek();
       if (s.ball !== 'hand') return;
+      if (toy?.press(p, ctx.view)) {
+        ballR = toy.rest;
+        audio.ui('tap');
+        return;
+      }
       const P = sc.pointOnPlane(p.x, p.y, 0);
       if (!P) return;
       const y = toYard(P);
@@ -204,7 +214,8 @@ export function petPlay3dGame(ctx) {
         fly.k = Math.min(1, fly.k + dt / 0.75);
         const h = Math.sin(fly.k * Math.PI) * Math.max(0.35, depth * 0.35);
         ball.position.copy(fly.from).lerp(fly.to, fly.k).add(v3(0, h, 0));
-        ball.rotation.x += dt * 8;
+        if (toy?.id === 'frisbee') ball.rotation.set(0.15 * (1 - fly.k), ball.rotation.y + dt * 14, 0);
+        else ball.rotation.x += dt * 8;
         if (fly.k >= 1) {
           ground = fly.to.clone();
           fly = null;
@@ -223,15 +234,18 @@ export function petPlay3dGame(ctx) {
           sc.holder.updateMatrixWorld(true);
           const mouth = sc.live('muzzle');
           const fwd = sc.live('nose').sub(sc.live('head')).normalize();
-          ball.position.copy(mouth).addScaledVector(fwd, ballR * 0.4).add(v3(0, -ballR * 0.3, 0));
+          ball.position.copy(mouth).addScaledVector(fwd, toy ? toy.out : ballR * 0.4).add(v3(0, -ballR * 0.3, 0));
+          if (toy) ball.quaternion.copy(sc.holder.getWorldQuaternion(new THREE.Quaternion())); // (en travers de la gueule)
           sc.model.head.attach(ball);
         }
       } else if (s.ball === 'ground' && ground) {
         ball.position.copy(ground);
+        if (toy) ball.rotation.set(0, ball.rotation.y, 0);
       } else if (s.ball === 'hand') {
         ground = null;
         ring.visible = false;
-        ball.position.copy(hand.position).add(v3(0, 0.03, 0));
+        ball.position.copy(hand.position).add(v3(0, toy ? ballR : 0.03, 0));
+        if (toy) ball.rotation.set(0, 0, 0);
       }
       if (s.rounds > rounds) {
         rounds = s.rounds;
@@ -248,9 +262,12 @@ export function petPlay3dGame(ctx) {
       const s = play.peek();
       const v = ctx.view;
       drawCountZone(g, v.x1 - 24 - (s.max - 1) * 30, v.y0 + 30, s.rounds, s.n, s.max, icon, 30);
+      if (s.ball === 'hand' && !ctx.done) toy?.draw(g, v, PET_TOYS[toy.id].emoji);
     },
     destroy() {
       ball.parent?.remove(ball);
+      if (toy && ctx.done && ctx.a) toy.played(ctx.a);
+      toy?.drop();
       sc.scene.remove(hand, ring);
       m.drive = null;
       m.pose = null;

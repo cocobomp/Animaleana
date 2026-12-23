@@ -24,7 +24,7 @@ import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
-import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS } from './horseHair.js';
+import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS, HAIR_ROWS } from './horseHair.js';
 import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
 
 export const REAL_HORSE_KEY = 'horse_real';
@@ -1113,11 +1113,25 @@ const FORELOCK = { normal: 0.6, long: 0.72, thick: 0.62, short: 0.26, brush: 0.2
  */
 /** Retard des pointes des crins sur le rebond de l'allure (1/s : plus petit, plus de retard). */
 const HAIR_BOUNCE_LAG = 7;
-const MANE_CARDS = 1.15;
+const MANE_CARDS = 1.4;
 /** Cartes par mèche de la crinière (côté droit) et points le long de chacune. */
 const LOCK_CARDS = 7;
-const LOCK_POINTS = 6;
-const MANE_LEFT = 0.2;
+const LOCK_POINTS = 7;
+const MANE_LEFT = 0.42;
+/** Écart entre la nappe dessinée et la surface où se posent les cartes (m). */
+const MANE_UNDER = 0.009;
+/** Points du chemin lissé d'une carte de la crinière (hairPath). */
+const MANE_PATH = 32;
+/**
+ * Couches de cartes de la crinière, de la nappe vers l'air : w largeur (m), h écart à la nappe (m), fly écart de plus à la
+ * pointe, from étalement des racines autour de la crête (m), len longueur (part de la mèche : minimum, étendue), rows rangées
+ * de l'atlas (0-3 pleines, 4-5 éparses), twist rotation du bout. Chaque couche plus claire, plus étroite, plus libre.
+ */
+const MANE_LAYERS = [
+  { id: 0, w: 0.058, h: 0.002, fly: 0.002, from: 0.035, len: [0.85, 0.2], rows: [0, 1, 2, 3], twist: 0.2, tone: 0.93 },
+  { id: 1, w: 0.046, h: 0.004, fly: 0.006, from: 0.05, len: [0.75, 0.35], rows: [0, 1, 2, 3], twist: 0.5, tone: 1 },
+  { id: 2, w: 0.044, h: 0.006, fly: 0.014, from: 0.06, len: [0.7, 0.45], rows: [4, 5], twist: 0.9, tone: 1.04 },
+];
 const MANE_ROLL = 0.055;
 const LEFT_TAPER = 0.25;
 const LEFT_VSPAN = 0.5;
@@ -1137,8 +1151,6 @@ const PLUME_WIDTH = 0.45;
 const TAIL_MASS_LEN = 0.8;
 const TAIL_RINGS = 20;
 const TAIL_AROUND = 20;
-/** Rangées de la texture des crins (une mèche différente par quart de la hauteur) : [v du milieu, demi-hauteur]. */
-const HAIR_ROWS = [0, 1, 2, 3].map((k) => [(k + 0.5) / 4, 0.117]);
 
 /** Poids de peau [[os, poids]…] : les quatre plus forts, de somme 1. */
 function topWeights(map) {
@@ -1365,16 +1377,17 @@ function pushCardOut(card, sdf, h, keep = null) {
   const n = card.pts.length;
   for (let i = 1; i < n; i++) {
     const p = card.pts[i];
+    const side = card.sides ? card.sides[i] : card.side;
     const half = (card.widths ? card.widths[i] : card.w0 + (card.w1 - card.w0) * (i / (n - 1))) / 2;
     for (let it = 0; it < 2; it++) {
       let moved = false;
       for (const k of [-1, 1]) {
-        q.copy(p).addScaledVector(card.side, half * k);
+        q.copy(p).addScaledVector(side, half * k);
         const d = sdf(q);
         if (d < h) {
           p.addScaledVector(sdf.grad(q, g, d), h - d);
           moved = true;
-          q.copy(p).addScaledVector(card.side, half * k);
+          q.copy(p).addScaledVector(side, half * k);
         }
         if (keep) {
           const z0 = q.z;
@@ -1436,7 +1449,7 @@ function maneCards(S, B, body, pos, coat, base) {
     return (f) => blendWeights(wR, wT, smooth(f0, f1, f));
   };
   // (moins de mèches qu'avant : la masse fait le volume, les cartes les bords et les pointes qui bougent)
-  const n = Math.round(Math.min(120, Math.max(72, 96 * (B.maneN ?? 1) * st.n)) * MANE_CARDS);
+  const n = Math.round(Math.min(116, Math.max(72, 96 * (B.maneN ?? 1) * st.n)) * MANE_CARDS);
   const len0 = Math.min(MANE_MAX, MANE_LEN * (B.mane ?? 1) * st.len);
   // (plus courte au garrot et à la nuque, où passe la têtière)
   const prof = (t) => 0.4 + 0.6 * smooth(0, 0.22, t) * (1 - 0.45 * smooth(0.82, 1, t));
@@ -1559,12 +1572,17 @@ function maneCards(S, B, body, pos, coat, base) {
       if (d < 0.003) q.addScaledVector(body.grad(q, gq, d), 0.003 - d);
     }
   }
+  // (la nappe dessinée : MANE_UNDER sous celle où se posent les cartes — la couche du dessous, jamais au travers d'elles)
+  const under = rows.map((r) => r.pts.map((p) => {
+    const d = body(p);
+    return p.clone().addScaledVector(body.grad(p, gq, d), -Math.max(0, Math.min(MANE_UNDER, d - 0.003)));
+  }));
   const rowW = rows.map((r) => lockWeights(r.skinRoot, NL - 1, NL + 3));
   const mass = {
     // (au bord gauche du rouleau, la nappe se replie vers la peau : normales de la grille tournées vers le sol, qui y
     // prenaient la lumière du sol — sur une crinière grise, des taches vert sombre entre les pointes ; là, celles du corps)
-    P: rows.map((r) => r.pts), kind: 0, strip: 6, soft: (i, k) => 1 - smooth(1, NL, k),
-    out: (i, k) => body.grad(rows[i].pts[k], V()),
+    P: under, kind: 0, strip: 6, soft: (i, k) => 1 - smooth(1, NL, k),
+    out: (i, k) => body.grad(under[i][k], V()),
     root: rows.map((r) => r.root),
     G: (i, k) => k / (NP - 1),
     // (le dessus des mèches de la masse un peu plus clair : il prend la lumière, de loin aussi)
@@ -1582,140 +1600,19 @@ function maneCards(S, B, body, pos, coat, base) {
   // (une mèche tous les 5 cm environ)
   const nLeft = style === 'short' ? 0 : Math.max(8, Math.round(crestSpan / LEFT_STEP));
   const lefts = leftLocks(nLeft, lrng, crestSpan, len0, style === 'long' ? 0.3 : style === 'thick' ? 0.22 : 0.12);
-  // (part d'une mèche de gauche à la place t : les cartes courtes de gauche n'y vont pas, la mèche a les siennes)
-  const leftLock = (t) => {
-    let e = 0;
-    for (const m of lefts) e = Math.max(e, 1 - smooth(m.w * 0.45, m.w, Math.abs(t - m.t)));
-    return e;
-  };
-  // (rangées en travers et points le long des crins : 3 × 10 pour une longue, 3 × 9 pour une courte — la frange en a
-  // beaucoup ; trois rangées suffisent à son bas arrondi et à son relief bombé)
-  const LRL = 3;
-  const LPL = 10;
-  // (bombée d'à peine 8 mm : voisines, elles se chevauchent ; plus bombées, la frange se lisait en écailles)
-  const lockT = 0.008 * Math.sqrt(S.D.scale.gx ?? 1);
-  // Chemin d'une mèche qui passe à gauche, à la place t : sur le flanc gauche du rouleau (les points de la nappe, de la
-  // crête à son bord gauche, entre deux stations), à la part keep de son épaisseur (1 : dessus, à h ; moins : dedans),
-  // puis le long de la peau sur L sous le bord du rouleau. (Posées par la pesanteur sur le champ « corps + épaisseur »,
-  // les mèches de gauche glissaient sur le flanc du rouleau comme sur un toit et sortaient de 10 cm en travers de
-  // l'encolure, au lieu de pendre.) f0 : part du chemin sur le rouleau.
+  // Point de la nappe à la place t, colonne k (entre deux stations).
   const rowAt = (t, k) => {
     let i = 0;
     while (i < NS - 2 && rows[i + 1].t < t) i++;
     const u = Math.min(1, Math.max(0, (t - rows[i].t) / (rows[i + 1].t - rows[i].t)));
     return rows[i].pts[k].clone().lerp(rows[i + 1].pts[k], u);
   };
-  // (sink : la racine, sur le dessus de la crête, enfoncée d'autant dans le rouleau, de moins en moins vers son bord — la
-  // mèche sort du rouleau : son haut ne dépasse pas de la silhouette de la crête en marches)
-  const rollAt = (t, keep = 1, h = 0.003, sink = 0) => {
-    const roll = [];
-    for (let k = NL - 1; k >= 0; k--) {
-      const p = rowAt(t, k);
-      const d = body(p);
-      const sk = sink * (k / (NL - 1)) ** 2;
-      roll.push(p.addScaledVector(body.grad(p, V(), d), h - (1 - keep) * Math.max(0, d) - sk));
-    }
-    return roll;
+  // Longueur du flanc gauche du rouleau, de la crête à son bord.
+  const leftRoll = (t) => {
+    let l = 0;
+    for (let k = 1; k < NL; k++) l += rowAt(t, k).distanceTo(rowAt(t, k - 1));
+    return l;
   };
-  const hangFrom = (roll, t, L, np = 6) => {
-    const edge = roll[NL - 1];
-    const dir = edge.clone().sub(roll[NL - 2]).normalize();
-    // (peignée à demi vers le garrot, comme la nappe de droite : la mèche tombe en biais, pas à plomb)
-    return drape(body, edge, dir, L, { h: 0.004, bend: 0.04, np, steps: Math.max(8, Math.round(L / 0.012)), stick: 0.02, grav: gravAt(frameAt(t).dir) });
-  };
-  const rollLen = (roll) => {
-    let rl = 0;
-    for (let k = 1; k < NL; k++) rl += roll[k].distanceTo(roll[k - 1]);
-    return rl;
-  };
-  const leftPath = (t, L, keep = 1, h = 0.003, sink = 0) => {
-    const roll = rollAt(t, keep, h, sink);
-    const hang = hangFrom(roll, t, L);
-    return { pts: [...roll, ...hang.slice(1)], f0: rollLen(roll) / (rollLen(roll) + L) };
-  };
-  const locks = lefts.map((m) => {
-    const LR = m.long ? LRL : 3;
-    const LP = m.long ? LPL : 9;
-    const lr = [];
-    const sink = m.h + 0.004;
-    for (let j = 0; j < LR; j++) {
-      const r = (j / (LR - 1)) * 2 - 1;
-      const t = m.t + r * m.w;
-      // (un peu plus longue au milieu : le bas de la mèche s'arrondit à peine — trois rangées : plus, elle finissait en V)
-      const path = leftPath(t, m.L * (1 - 0.15 * r * r), 1, m.h, sink);
-      lr.push({ r, t, pts: resample(path.pts, LP), f0: path.f0 });
-    }
-    // (resserrée à peine vers la rangée du milieu en dessous ; toutes les rangées d'autant, dans leur ordre : resserrées
-    // chacune à sa mesure, elles se croisaient et la pointe se repliait, tachée de noir)
-    const mid = lr[(LR - 1) / 2];
-    for (const row of lr) {
-      row.pts.forEach((p, k) => {
-        const f = k / (LP - 1);
-        p.lerp(mid.pts[k], LEFT_TAPER * smooth(mid.f0, 1, f));
-      });
-    }
-    // (jamais plus étroite en dessous que 60 % de sa largeur en haut : posées chacune par la pesanteur sur la pente de
-    // l'encolure, les rangées se rapprochaient parfois de plusieurs centimètres et la mèche finissait en pointe — un
-    // glaçon. Le bord écarté de la rangée du milieu, en travers, le long de la crête.)
-    const cdir = frameAt(m.t).dir;
-    const half = m.w * crestSpan;
-    const sd = V();
-    const dq = V();
-    for (const row of lr) {
-      if (!row.r) continue;
-      row.pts.forEach((p, k) => {
-        const f = k / (LP - 1);
-        if (f <= mid.f0) return;
-        const n = body.grad(p, gq);
-        sd.copy(cdir).addScaledVector(n, -n.dot(cdir)).normalize().multiplyScalar(Math.sign(row.r));
-        const a = dq.subVectors(p, mid.pts[k]).dot(sd);
-        const need = 0.6 * half * smooth(mid.f0, mid.f0 + 0.15, f) + a * (1 - smooth(mid.f0, mid.f0 + 0.15, f));
-        if (a < need) p.addScaledVector(sd, need - a);
-      });
-    }
-    // (lissée le long des crins : au bord du rouleau, le chemin tournait d'un coup et la mèche se pliait en arête — de
-    // près, un papier froissé)
-    for (const row of lr) {
-      for (let pass = 0; pass < 2; pass++) {
-        const q = row.pts.map((p) => p.clone());
-        for (let k = 1; k < LP - 1; k++) {
-          if (k / (LP - 1) < mid.f0 - 0.12) continue;
-          row.pts[k].copy(q[k - 1]).add(q[k + 1]).multiplyScalar(0.25).addScaledVector(q[k], 0.5);
-        }
-      }
-    }
-    // (sous le bord du rouleau, bombée au milieu ; jamais dans la peau)
-    for (const row of lr) {
-      row.pts.forEach((p, k) => {
-        const f = k / (LP - 1);
-        if (f < mid.f0) return;
-        const d = body(p);
-        const want = m.h + 0.001 + lockT * (1 - row.r * row.r) * smooth(mid.f0, mid.f0 + 0.25, f) * (1 - 0.5 * smooth(0.6, 1, f));
-        if (d < want) p.addScaledVector(body.grad(p, gq, d), want - d);
-      });
-    }
-    // (racine de la mèche à 6 mm sous la crête, juste sous celles de la nappe : jamais la même qu'une rangée de la nappe)
-    const Fm = frameAt(m.t);
-    const root = Fm.c.addScaledVector(Fm.up, -0.006);
-    const w = lockWeights(root, 0, 0.6);
-    return {
-      m, rows: lr, root, LR, LP,
-      mass: {
-        // (texture prise dès le bord en pointes : la mèche commence sur le rouleau en crins épars, pas en bord droit)
-        // (normales à moitié celles du corps : une mèche souple, sans arêtes d'ombre)
-        // (une part seulement de la hauteur de la bande en travers : trois ou quatre petites mèches de la texture sur la
-        // largeur de la mèche, pas neuf — au téléphone, fondues en un aplat, elles faisaient des pétales unis)
-        P: lr.map((row) => row.pts), kind: 0, strip: LR - 1, u0: 0, soft: 0.5, v0: m.v0, vSpan: LEFT_VSPAN,
-        out: (j, k) => body.grad(lr[j].pts[k], V()),
-        root: lr.map(() => root),
-        G: (j, k) => k / (LP - 1),
-        // (ton propre à chaque mèche : voisines, elles se distinguent — sur des crins clairs, une rangée de pétales du
-        // même gris sinon)
-        tone: (j, k) => (0.9 + 0.1 * smooth(0, 0.3, k / (LP - 1)) - 0.08 * Math.abs(lr[j].r)) * m.tone,
-        weights: (j, k) => w(k / (LP - 1)),
-      },
-    };
-  });
 
   // ---- Cartes. Elles partent du flanc du rouleau, sur la masse (3 à 6 cm sous la crête du côté où elles tombent),
   // racine — pour les tresses et l'ondulation — sur la peau de la crête, et ne montent jamais au-dessus de la
@@ -1728,102 +1625,127 @@ function maneCards(S, B, body, pos, coat, base) {
       const p = pts[k];
       const F = frameNear(p);
       const hgt = -below(p, F) + (side ? Math.abs(side.dot(F.up)) * half(k / (pts.length - 1)) : 0);
-      const top = 0.65 * T0 * env(F.t) + 0.002;
+      const top = T0 * env(F.t) + 0.006;
       if (hgt > top) p.addScaledVector(F.up, top - hgt);
     }
   };
   const main = [];
   const fill = [];
-  // Mèches de la crinière : les cartes de droite vont par LOCK_CARDS dans une même mèche — racines étalées le long de la
-  // crête, pointes rapprochées —, chaque mèche avec sa longueur, son ton, son ondulation et son balancement : le bas de la
-  // crinière finit en mèches inégales, avec du jour entre elles, et non en frange coupée droit.
-  const nLocks = Math.max(8, Math.round(n / LOCK_CARDS));
-  const lockHalf = 0.62 / nLocks;
+  // Chemin des crins à la place t du côté sx, compté depuis le dessus de la crête (distance 0 ; négatif : de l'autre
+  // côté) : sur la surface de la nappe, puis pendant sous son bord. Lissé : la grille de la nappe est lâche, les crins
+  // courbes.
+  const hairPath = (t, sx, L) => {
+    const pts = [];
+    let zero = 0;
+    if (sx < 0) {
+      for (let k = NL - 3; k < NP; k++) pts.push(rowAt(t, k));
+      zero = pts[0].distanceTo(pts[1]) + pts[1].distanceTo(pts[2]);
+    } else {
+      for (let k = NL + 1; k >= 0; k--) pts.push(rowAt(t, k));
+      zero = pts[0].distanceTo(pts[1]) + pts[1].distanceTo(pts[2]);
+    }
+    const end = pts[pts.length - 1];
+    let on = -zero;
+    for (let k = 1; k < pts.length; k++) on += pts[k].distanceTo(pts[k - 1]);
+    if (L > on) {
+      const dir = end.clone().sub(pts[pts.length - 3]);
+      const g = gravAt(frameAt(t).dir).lerp(V(0, -1, 0), 0.3).normalize();
+      pts.push(...drape(body, end, dir, L - on + 0.01, { h: 0.006, bend: 0.06, np: 8, steps: 12, stick: 0.012, grav: g }).slice(1));
+    }
+    const dense = resample(pts, MANE_PATH);
+    for (let pass = 0; pass < 7; pass++) {
+      const q = dense.map((p) => p.clone());
+      for (let k = 1; k < dense.length - 1; k++) dense[k].copy(q[k - 1]).add(q[k + 1]).multiplyScalar(0.25).addScaledVector(q[k], 0.5);
+    }
+    return { pts: dense, zero, step: (zero + Math.max(L, on)) / (MANE_PATH - 1) };
+  };
+  const pathAt = (path, d) => {
+    const x = Math.min(MANE_PATH - 1.001, Math.max(0, (d + path.zero) / path.step));
+    const k = Math.floor(x);
+    return path.pts[k].clone().lerp(path.pts[k + 1], x - k);
+  };
+  // Mèches : les cartes d'un même endroit tombent ensemble (axe, longueur, ondulation, balancement communs) et se
+  // resserrent vers la pointe : le bas de la crinière finit en mèches inégales, avec du jour entre elles.
   const crng = mulberry(4153);
-  const manes = [];
-  for (let k = 0; k < nLocks; k++) {
-    // (la première au ras du garrot)
-    const t = 0.03 + (k ? (k + 0.5 + (crng() - 0.5) * 0.5) / nLocks : 0) * 0.9;
-    manes.push({ t, len: (0.72 + 0.6 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t)), tone: 0.86 + 0.18 * crng(), ph: crng() * 6.28, swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)), pull: 0.5 + 0.3 * crng(), h: 0.003 + 0.007 * crng(), axis: null });
-  }
+  const locksOf = (sx) => {
+    const nL = Math.max(8, Math.round(crestSpan / (sx < 0 ? 0.055 : 0.06)));
+    return Array.from({ length: nL }, (_, k) => {
+      const t = 0.03 + 0.885 * Math.min(1, Math.max(0, (k + (k && k < nL - 1 ? (crng() - 0.5) * 0.6 : 0)) / (nL - 1)));
+      let L;
+      if (sx < 0) L = len0 * prof(t) * (0.68 + 0.5 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t));
+      else {
+        // (à gauche : la frange, à la longueur de ses mèches de dessous)
+        const roll = leftRoll(t);
+        const m = lefts.reduce((best, q) => (!best || Math.abs(q.t - t) < Math.abs(best.t - t) ? q : best), null);
+        L = roll + (m ? m.L * (0.9 + 0.35 * crng()) : 0);
+      }
+      const path = hairPath(t, sx, L * 1.1);
+      return {
+        t, L, path, half: 0.5 / nL, tone: 0.95 + 0.1 * crng(), ph: crng() * 6.283, wave: 0.006 + 0.008 * crng(), pull: (0.3 + 0.35 * crng()) * (sx < 0 ? 1 : 0.6),
+        swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)) * (sx < 0 ? 1 : 0.4),
+      };
+    });
+  };
+  const sides = { '-1': locksOf(-1), 1: locksOf(1) };
+  const nLeftCards = Math.round(n * (style === 'short' ? 0.25 : MANE_LEFT));
   for (let i = 0; i < n; i++) {
     const primary = i % 2 === 0;
-    const lk = manes[i % nLocks];
-    // (la première carte de chaque mèche en est l'axe ; les autres s'étalent de part et d'autre)
-    const turn = Math.floor(i / nLocks);
-    const o = turn ? (turn % 2 ? 1 : -1) * (0.35 + 0.65 * rng()) : 0;
-    const t = Math.min(0.915, Math.max(0.02, lk.t + o * lockHalf));
+    const sx = i < nLeftCards ? 1 : -1;
+    const j = sx > 0 ? i : i - nLeftCards;
+    const count = sx > 0 ? nLeftCards : n - nLeftCards;
+    // (places régulières le long de la crête, couche par couche : la suite du nombre d'or, sans trou ni paquet)
+    const layer = MANE_LAYERS[Math.min(MANE_LAYERS.length - 1, Math.floor((j / count) * MANE_LAYERS.length))];
+    const t = 0.025 + 0.89 * ((j * 0.618034 + 0.13 * layer.id) % 1);
+    const list = sides[sx];
+    const lk = list.reduce((best, q) => (Math.abs(q.t - t) < Math.abs(best.t - t) ? q : best));
+    const o = Math.max(-1, Math.min(1, (t - lk.t) / lk.half));
     const { c, dir, up } = frameAt(t);
-    // (quelques cartes courtes passent à gauche, plus pour une crinière longue ou épaisse, à côté des mèches de
-    // gauche de la masse)
-    const ll = leftLock(t);
-    const sx = turn && rng() < Math.max(st.other * 0.5, MANE_LEFT * (1 - ll)) ? 1 : -1;
-    const across = -sx * (0.002 + rng() * 0.008);
-    const root = c.clone().addScaledVector(up, -0.005).add(V(across, 0, 0));
-    const jit = lk.len * (1 - 0.22 * Math.abs(o) * rng());
-    const L = len0 * prof(t) * jit;
-    // (vers la nuque, les mèches ne se soulèvent plus : elles passent sous la têtière)
-    const lift = st.lift * (1 - 0.8 * smooth(0.75, 0.9, t));
-    const d0 = up.clone().multiplyScalar(lift).add(V(sx * (1 - lift * 0.4), 0, 0)).addScaledVector(dir, (rng() - 0.5) * 0.2);
-    const h = sx > 0 ? 0.002 + rng() * 0.004 : lk.h + rng() * 0.004;
-    let pts;
-    if (sx > 0) {
-      // (celles de gauche, courtes : sur le flanc du rouleau puis des pointes qui dépassent de 3 à 9 cm sous son bord,
-      // pas un second rideau)
-      // (parties du milieu du flanc : plus haut, leur bord dépassait de la silhouette du rouleau en dents de scie)
-      pts = resample(leftPath(t, (0.035 + 0.035 * rng()) * Math.min(1.4, 0.8 + len0), 1, h * 0.5).pts.slice(2 + Math.floor(rng() * 2)), 5);
-    } else {
-      // (celles de droite : de la nappe, une ou deux colonnes après la crête, dans le sens de la nappe)
-      const k0 = NL + 1 + Math.floor(rng() * 2);
-      const a = rowAt(t, k0);
-      const b = rowAt(t, k0 + 1);
-      let used = 0;
-      for (let k = NL - 1; k < k0; k++) used += rowAt(t, k).distanceTo(rowAt(t, k + 1));
-      // (la racine au ras du rouleau : ses bords ne dépassent pas de la silhouette de la crête)
-      const start = a.clone().addScaledVector(body.grad(a, V()), 0.001);
-      const Lr = Math.max(0.06, L - used);
-      pts = drape(mbody, start, b.sub(a).add(d0.clone().multiplyScalar(0.02)), Lr, { h, bend: 0.055 + rng() * 0.025, np: LOCK_POINTS, steps: 14, stick: 0.02, grav: gravAt(dir).lerp(V(0, -1, 0), smooth(0.6, 0.85, t)).normalize() });
-      // (vers la pointe, la carte rejoint l'axe de sa mèche ; toute la mèche se balance et ondule d'un bloc)
-      if (!lk.axis) lk.axis = pts.map((p) => p.clone());
-      pts.forEach((p, k) => {
-        const f = k / (LOCK_POINTS - 1);
-        const w = smooth(0.15, 0.95, f);
-        if (turn) p.lerp(lk.axis[k], lk.pull * w);
-        p.addScaledVector(dir, lk.swing * w + 0.009 * Math.sin(f * 8 + lk.ph) * smooth(0.1, 0.5, f));
-        const d = mbody(p);
-        if (d < h) p.addScaledVector(mbody.grad(p, gq, d), h - d);
-      });
+    const root = c.clone().addScaledVector(up, -0.005).add(V(-sx * (0.002 + rng() * 0.008), 0, 0));
+    // (racines étalées de part et d'autre du dessus de la crête : pas de ligne de départ)
+    const from = -0.02 + layer.from * rng();
+    const L = Math.max(0.05, lk.L * (layer.len[0] + layer.len[1] * rng()) * (1 - 0.12 * Math.abs(o)) - from);
+    const own = hairPath(t, sx, L + from);
+    const NPc = LOCK_POINTS;
+    const lift = layer.h + 0.003 * rng();
+    const fs = Array.from({ length: NPc }, (_, k) => (k / (NPc - 1)) ** (sx > 0 ? 1.05 : 1.25));
+    const pts = [];
+    for (let k = 0; k < NPc; k++) {
+      // (points plus serrés près de la racine, où les crins tournent sur la crête)
+      const f = fs[k];
+      const w = smooth(0.15, 0.95, f);
+      const d = from + L * f;
+      const p = pathAt(own, d).lerp(pathAt(lk.path, d), lk.pull * w);
+      p.addScaledVector(dir, lk.swing * w + lk.wave * Math.sin(f * 7 + lk.ph + layer.id) * smooth(0.1, 0.5, f));
+      const nn = body.grad(p, gq);
+      // (racine dans la nappe, puis la couche s'écarte vers la pointe)
+      p.addScaledVector(nn, lift * smooth(0, 0.25, f) + layer.fly * f * f * rng());
+      const hd = body(p);
+      if (hd < 0.004) p.addScaledVector(body.grad(p, gq, hd), 0.004 - hd);
+      pts.push(p);
     }
-    // (normales de la peau, pas du champ « corps − épaisseur » : là où l'épaisseur décroît vers le bas, sa pente les
-    // tournait vers le sol — sur une crinière grise, des taches vert sombre, la lumière du sol, sur les mèches)
-    // (tournées un peu vers le bord de la mèche : chacune prend la lumière comme un volume arrondi)
-    const normals = pts.map((p) => body.grad(p, V()).addScaledVector(dir, sx > 0 ? 0 : 0.45 * o).normalize());
-    // (jamais vers le sol : sa lumière verte tachait les crins clairs)
+    // (normales de la peau, tournées un peu vers le bord de la mèche : chacune prend la lumière comme un volume arrondi ;
+    // jamais vers le sol : sa lumière verte tachait les crins clairs)
+    const normals = pts.map((p) => body.grad(p, V()).addScaledVector(dir, 0.2 * o).normalize());
     for (const nn of normals) if (nn.y < -0.35) nn.setY(-0.35).normalize();
     if (style === 'long') {
       // Rideau ondulé : la mèche ondule en s'écartant de l'encolure (jamais vers elle) et un peu d'avant en arrière.
-      const ph = rng() * 6.28;
       pts.forEach((p, k) => {
-        const f = k / (pts.length - 1);
+        const f = fs[k];
         const w = smooth(0.15, 0.5, f);
-        p.addScaledVector(normals[k], 0.014 * w * (0.5 + 0.5 * Math.sin(f * 9 + ph)));
-        p.addScaledVector(ez, 0.012 * w * Math.sin(f * 7 + ph * 1.3));
+        p.addScaledVector(normals[k], 0.01 * w * (0.5 + 0.5 * Math.sin(f * 9 + lk.ph)));
+        p.addScaledVector(ez, 0.012 * w * Math.sin(f * 7 + lk.ph * 1.3 + 0.4 * o));
       });
     }
-    const m = Math.floor(pts.length / 2);
-    const side = cardSide(normals[m], alongAt(pts, m), (rng() - 0.5) * 0.3);
-    // (étroites, posées sur la masse : des pointes de mèches, pas des lames ; celles de gauche plus encore)
-    const w0 = (primary ? 0.07 + rng() * 0.018 : 0.052 + rng() * 0.014) * (sx > 0 ? 0.5 : 0.52);
-    const w1 = (primary ? 0.046 : 0.034) * (sx > 0 ? 0.4 : 0.42);
-    // (bords compris : une carte peignée en arrière est de biais sur la crête, son bord haut dépassait du rouleau en
-    // aileron — vue de gauche, une rangée de dents sur la crinière)
-    cap(pts, side, (f) => ((w0 + (w1 - w0) * f) / 2) * (0.3 + 0.7 * smooth(0, 0.3, f)));
+    const twist = (rng() - 0.5) * layer.twist;
+    const cardSides = pts.map((p, k) => cardSide(normals[k], alongAt(pts, k), twist * smooth(0.2, 1, fs[k])));
+    // (plus étroites vers la nuque : le bord avant de la crinière finit en mèches, pas en rideau coupé droit)
+    const w0 = layer.w * (0.85 + 0.3 * rng()) * (sx > 0 ? 0.85 : 1) * (1 - 0.45 * smooth(0.8, 0.9, t));
+    const w1 = w0 * 0.72;
+    cap(pts, cardSides[1], (f) => (w0 + (w1 - w0) * f) / 2);
     const card = {
-      pts, normals, side, w0, w1,
-      // (racine sur la peau de la crête : tressée, la mèche s'y replie, sous le bouton ; partie du flanc du rouleau,
-      // la carte en sort en pointe)
-      root, rootTaper: 0.3, rootShade: 0.94,
-      color: grey((sx > 0 ? 1 : lk.tone) * (0.95 + rng() * 0.1)), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 0,
+      // (racine sur la peau de la crête : tressée, la mèche s'y replie, sous le bouton)
+      pts, normals, fs, side: cardSides[Math.floor(NPc / 2)], sides: cardSides, w0, w1, root, rootShade: 0.97,
+      color: grey(lk.tone * layer.tone * (0.97 + rng() * 0.06)), uv: [0, 1, ...HAIR_ROWS[layer.rows[Math.floor(rng() * layer.rows.length)]]], kind: 0,
       // (celles de gauche moins traînées par le vent de la course : au galop, elles se dressaient en touffes)
       sway: sx > 0 ? 0.55 : 1,
       weights: (() => {
@@ -1836,45 +1758,8 @@ function maneCards(S, B, body, pos, coat, base) {
     pushCardOut(card, body, 0.002);
     (primary ? main : fill).push(card);
   }
-  // Cartes des mèches de gauche : deux par mèche, posées sur elle (entre ses rangées), aussi longues qu'elle :
-  // ses bords et sa pointe qui bougent.
-  locks.forEach((lk, li) => {
-    // (une par mèche courte, deux par longue : la frange en a beaucoup)
-    const nc = lk.m.long ? 2 : 1;
-    const { LR, LP } = lk;
-    for (let q = 0; q < nc; q++) {
-      const r = ((q + 0.5) / nc) * 2 - 1 + (lrng() - 0.5) * 0.3;
-      const x = ((r + 1) / 2) * (LR - 1);
-      const j0 = Math.min(LR - 2, Math.floor(x));
-      const u = x - j0;
-      const h = 0.001 + 0.002 * lrng();
-      const pts = [];
-      const normals = [];
-      // (une courte : un point sur deux, sa carte est courte)
-      for (let k = 0; k < LP; k += lk.m.long ? 1 : 2) {
-        const p = lk.rows[j0].pts[k].clone().lerp(lk.rows[j0 + 1].pts[k], u);
-        const nn = body.grad(p, V());
-        pts.push(p.addScaledVector(nn, h + (k ? 0.002 : 0)));
-        normals.push(nn);
-      }
-      const m = Math.floor(pts.length / 2);
-      const w = lockWeights(lk.root, 0, 0.6);
-      const card = {
-        // (racine celle de la mèche, sur la peau de la crête : tressée, la carte s'y replie sous le bouton — repliée
-        // vers son premier point, au-dessus du rouleau, elle dépassait des boutons)
-        // (bout large : la carte finit en crins de longueurs inégales, par la texture, pas en pointe)
-        pts, normals, root: lk.root, side: cardSide(normals[m], alongAt(pts, m), (lrng() - 0.5) * 0.3), w0: 0.045, w1: 0.03,
-        // (même part le long des crins que la mèche dessous — hairG — : elles bougent avec elle au vent et au galop, et
-        // leurs racines ne sont pas assombries sur toute leur longueur)
-        color: grey(0.95 + lrng() * 0.1), uv: [0.055, 1, ...HAIR_ROWS[(li + q) % 4]], kind: 0,
-        weights: (p, f) => w(f), meta: { t: lk.m.t, root: lk.root, primary: q === 0 },
-      };
-      pushCardOut(card, body, 0.002);
-      (q === 0 ? main : fill).push(card);
-    }
-  });
   for (const [k, card] of pollCards(S, { base, at, len0, pos, coat }).entries()) (k % 2 ? fill : main).push(card);
-  return { main, fill, mass: [mass, ...locks.map((lk) => lk.mass)] };
+  return { main, fill, mass: [mass] };
 }
 
 /** Mèches de la nuque : nombre, et longueur (part de la crinière) au bout de l'encolure et entre les oreilles. */
@@ -3520,7 +3405,7 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
     const r = c.root ?? c.pts[0];
     const kind = c.kind ?? 0;
     for (let i = 0; i < n; i++) {
-      const f = i / (n - 1);
+      const f = c.fs ? c.fs[i] : i / (n - 1);
       const p = c.pts[i];
       tan.subVectors(c.pts[Math.min(n - 1, i + 1)], c.pts[Math.max(0, i - 1)]).normalize();
       // (normale « de volume » si la carte en donne une : la même des deux côtés du ruban)
@@ -3531,6 +3416,8 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
       // droit en travers)
       // (widths : largeur propre à chaque point — cartes du toupet, pas plus larges que leur mèche)
       const w = ((c.widths ? c.widths[i] : c.w0 + (c.w1 - c.w0) * f) / 2) * (c.rootTaper ? 0.3 + 0.7 * smooth(0, c.rootTaper, f) : 1);
+      // (sides : travers propre à chaque point — carte qui passe la crête et tourne vers la pointe)
+      const sd = c.sides ? c.sides[i] : c.side;
       const ww = c.weights(p, f);
       // (somme 1 : un poids négligeable écarté par une carte ne doit pas rétrécir le sommet vers l'origine)
       let wsum = 0;
@@ -3541,7 +3428,7 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
       // posait une tache)
       const shade = mix(c.rootShade ?? 0.72, 1, smooth(0, 0.3, f)) + 0.1 * f;
       for (const k of [-1, 1]) {
-        pos.push(p.x + c.side.x * w * k, p.y + c.side.y * w * k, p.z + c.side.z * w * k);
+        pos.push(p.x + sd.x * w * k, p.y + sd.y * w * k, p.z + sd.z * w * k);
         nrm.push(n0.x, n0.y, n0.z);
         // (v des cartes dans la bande du haut de la texture : HAIR_V)
         uv.push(u0 + (u1 - u0) * f, (v + dv * k) * HAIR_V);

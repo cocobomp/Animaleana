@@ -18,6 +18,7 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { eyeShineF } from './eyeShine.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -390,7 +391,11 @@ export function cowMaterial(src, uniforms) {
 /** Matière des yeux de la vache (primitive à part du GLB de Lyndon Daniels) : la texture de l'œil, brillante. */
 export function cowEyeMaterial(src) {
   const mat = new THREE.MeshStandardMaterial({ map: src?.map ?? null, roughness: 0.22, metalness: 0, name: 'cow_eye' });
-  // (iris brun foncé : la photo tire sur l'orange)
-  mat.color.setHex(src?.map ? 0x9c8272 : 0x1a120c);
+  // (iris brun : la photo tire sur l'orange ; reflets d'un œil mouillé : sans eux, un trou noir dans une tête blanche)
+  mat.color.setHex(src?.map ? 0xb4b098 : 0x1a120c);
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${eyeShineF('0.9')}`);
+  };
+  mat.customProgramCacheKey = () => 'cow-eye-shine';
   return mat;
 }

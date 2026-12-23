@@ -10,7 +10,7 @@ const [dir, budget = '6200'] = process.argv.slice(2);
 /** Agrandissement autour d'un centre (x en valeur absolue) : fort jusqu'à r0, nul après r1. */
 const ZONES = [
   { c: [0, 1.17, 0.95], r0: 0.2, r1: 0.42, k: 1.45 },
-  { c: [0.12, 1.245, 0.91], r0: 0.03, r1: 0.07, k: 1.7 },
+  { c: [0.1, 1.245, 0.905], r0: 0.035, r1: 0.075, k: 2.6 },
   { c: [0.04, 1.0, 1.13], r0: 0.05, r1: 0.12, k: 1.35 },
   { c: [0.24, 1.32, 0.76], r0: 0.1, r1: 0.16, k: 1.15 },
   { c: [0.25, 0.05, 0.34], r0: 0.1, r1: 0.2, k: 1.35 },

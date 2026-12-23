@@ -468,6 +468,9 @@ const smoothK = (a, b, x) => {
 /** Cornes refaites le long d'une courbe : longues (lyre) ou propres à la race sur la vache (cowHorn : la lutteuse). */
 const curvedHorns = (base, B) => B.hornSize > 1e-3 && (B.hornLong > 0 || (base.kind !== 'bull' && !!B.cowHorn));
 
+/** Rayon du globe de l'œil de la vache (m, tools/vache/hd/appliquer.mjs). */
+const EYE_RADIUS = 0.0377;
+
 /** Veau : face courte, le bout du museau ramené vers les yeux. */
 const CALF_FACE = { dir: [0, -0.42, 0.91], from: [0, 1.2, 0.93], cut: 0.2 };
 function shortenFace(P, pos, rise) {
@@ -479,6 +482,13 @@ function shortenFace(P, pos, rise) {
     pos[i * 3 + 1] -= dir[1] * t * cut;
     pos[i * 3 + 2] -= dir[2] * t * cut;
   }
+}
+
+/** Sommet de la tête le plus en avant. */
+function foremostHeadVertex(P, pos) {
+  let best = -1;
+  for (let i = 0; i < P.count; i++) if (P.mask[i * 4 + 1] > 0.5 && (best < 0 || pos[i * 3 + 2] > pos[best * 3 + 2])) best = i;
+  return best;
 }
 
 function shapeFor(base, B) {
@@ -500,7 +510,9 @@ function shapeFor(base, B) {
     base.ref = { topY: top };
   }
   const pos = shapePositions(base, P, J, B, base.ref);
-  if (B.calf && base.kind !== 'bull') shortenFace(P, pos, J.D[base.index.get('head')].y);
+  const isShortFaced = B.calf && base.kind !== 'bull';
+  const noseTip = isShortFaced ? foremostHeadVertex(P, pos) : -1;
+  if (isShortFaced) shortenFace(P, pos, J.D[base.index.get('head')].y);
   // (cornes en lyre : positions et normales propres à ce gabarit)
   let nrm = P.nrm;
   let part = P.part;
@@ -561,6 +573,10 @@ function shapeFor(base, B) {
   for (let i = 0; i < n * 3; i++) boxPos[i] += P.dPos[i];
   const boneBox = growBoneBoxes(growBoneBoxes(emptyBoneBoxes(base.nb), pos, P.si, P.sw, n), boxPos, P.si, P.sw, n);
   const measure = measureSheep(base, pos, J.heads);
+  // (veau : le même bout de museau que l'adulte ; la face raccourcie, le plus avancé était 4 cm plus haut et le licol penchait)
+  if (noseTip >= 0) measure.nose.fromArray(pos, noseTip * 3);
+  // (dans le plan du milieu : pris sur un naseau, il penchait le licol)
+  measure.nose.x = 0;
   // (yeux : les sommets de la primitive des yeux, sinon ceux notés par tools/vache/tex.mjs — taureau, yeux peints)
   if (eyePos) {
     const acc = V();
@@ -568,11 +584,13 @@ function shapeFor(base, B) {
     let nL = 0;
     const c = base.eye.count;
     for (let i = 0; i < c; i++) {
-      acc.add(_v.set(0, eyePos[i * 3 + 1], eyePos[i * 3 + 2]));
+      // (centre du globe, retrouvé depuis sa surface : l'œil n'en est que la calotte visible)
+      const at = _v.fromArray(eyePos, i * 3).addScaledVector(_w.fromArray(base.eye.nrm, i * 3), -EYE_RADIUS);
       if (eyePos[i * 3] > 0) {
-        accL.add(_v.set(eyePos[i * 3], eyePos[i * 3 + 1], eyePos[i * 3 + 2]));
+        accL.add(at);
         nL++;
       }
+      acc.add(at.setX(0));
     }
     measure.eye.copy(acc.multiplyScalar(1 / c));
     if (nL) measure.eyeL.c.copy(accL.multiplyScalar(1 / nL));
@@ -897,7 +915,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
     eyes.name = 'cow_eyes';
     eyes.bind(skeleton, new THREE.Matrix4());
     eyes.castShadow = false;
-    eyes.receiveShadow = true;
+    eyes.receiveShadow = false; // (l'ombre des paupières s'y tramait en points noirs)
     root.add(eyes);
     hb.meshes.push(eyes);
   }

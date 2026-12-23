@@ -12,7 +12,8 @@ import sharp from 'sharp';
 const [inp, dir, out] = process.argv.slice(2);
 const SIZE = 1024;
 const MASK_SIZE = 512;
-const EYE = { from: [0.1301, 1.2188, 0.8931], to: [0.0957, 1.245, 0.9041], scale: 1.81 };
+/** Globe (m) : centre et rayon de celui de la référence, élargi comme les paupières ; regard ; iris dans l'image. */
+const EYE = { at: [0.0957, 1.2452, 0.9042], r: 0.0377, look: [0.77, -0.02, 0.64], rings: 7, turns: 14, open: 1.45, iris: 0.86, uv: [0.392, 0.484], uvR: 0.322, uvMax: 0.37 };
 const MAX_SLOPE = 1.6;
 const WEBP = { normal: 84, grain: 82, mask: 88 };
 
@@ -146,12 +147,46 @@ for (const name of coat.listSemantics()) {
 coat.getIndices().dispose();
 coat.setIndices(accessor('cow_index', 'SCALAR', Uint16Array.from(made.index)));
 
-const eyes = primOf('cow_eye').getAttribute('POSITION');
-base.eye.pos.forEach((p, i) => {
-  const side = p[0] < 0 ? -1 : 1;
-  const moved = p.map((x, k) => EYE.to[k] * (k ? 1 : side) + (x - EYE.from[k] * (k ? 1 : side)) * EYE.scale);
-  eyes.setElement(i, pack(moved).map((x) => x / 32767));
-});
+/** Calotte de l'œil gauche (side 1) ou droit (-1), tournée vers le regard, iris au centre. */
+function eyeCap(side, first) {
+  const axis = unit([EYE.look[0] * side, EYE.look[1], EYE.look[2]]);
+  const u = unit(cross([0, 1, 0], axis));
+  const v = cross(axis, u);
+  const cap = { nor: [axis], uv: [EYE.uv], index: [] };
+  for (let ring = 1; ring <= EYE.rings; ring++) {
+    const angle = (EYE.open * ring) / EYE.rings;
+    const spread = Math.min(EYE.uvMax, (EYE.uvR * angle) / EYE.iris);
+    for (let k = 0; k < EYE.turns; k++) {
+      const [c, d] = [Math.cos((k / EYE.turns) * 2 * Math.PI), Math.sin((k / EYE.turns) * 2 * Math.PI)];
+      cap.nor.push(axis.map((x, a) => x * Math.cos(angle) + (u[a] * c + v[a] * d) * Math.sin(angle)));
+      cap.uv.push([EYE.uv[0] + c * spread, EYE.uv[1] - d * spread]);
+      const at = (g, m) => first + (g ? 1 + (g - 1) * EYE.turns + (m % EYE.turns) : 0);
+      cap.index.push(at(ring - 1, k), at(ring, k), at(ring, k + 1));
+      if (ring > 1) cap.index.push(at(ring - 1, k), at(ring, k + 1), at(ring - 1, k + 1));
+    }
+  }
+  cap.pos = cap.nor.map((n) => n.map((x, a) => EYE.at[a] * (a ? 1 : side) + x * EYE.r));
+  return cap;
+}
+const eyePrim = primOf('cow_eye');
+const left = eyeCap(1, 0);
+const right = eyeCap(-1, left.pos.length);
+const both = (k) => [...left[k], ...right[k]];
+const headOnly = both('pos').map(() => [base.names.indexOf('head'), 0, 0, 0]);
+const eyeData = {
+  POSITION: accessor('eye_pos', 'VEC3', Int16Array.from(both('pos').flatMap(pack)), true),
+  NORMAL: accessor('eye_nor', 'VEC3', Int8Array.from(both('nor').flat().map((x) => Math.round(x * 127))), true),
+  TEXCOORD_0: accessor('eye_uv', 'VEC2', Uint16Array.from(both('uv').flat().map((x) => Math.round(x * 65535))), true),
+  JOINTS_0: accessor('eye_joints', 'VEC4', Uint8Array.from(headOnly.flat())),
+  WEIGHTS_0: accessor('eye_weights', 'VEC4', Uint8Array.from(headOnly.flatMap(() => [255, 0, 0, 0])), true),
+};
+for (const name of eyePrim.listSemantics()) {
+  const old = eyePrim.getAttribute(name);
+  eyePrim.setAttribute(name, eyeData[name] ?? null);
+  old.dispose();
+}
+eyePrim.getIndices().dispose();
+eyePrim.setIndices(accessor('eye_index', 'SCALAR', Uint16Array.from(both('index'))));
 
 // Base des cornes : os et matrice de liaison déplacés ensemble.
 const skin = root.listSkins()[0];

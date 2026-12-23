@@ -288,7 +288,7 @@ référence et ses UV** : étirer l'ancien maillage sur le chignon, les oreilles
    pondérées à part (`jaw_share`, `udder_share`, `tail_weights`), cornes portées par leur seul os.
 3. **`peindre.py`** : relief, grain et masque (taches de l'ancienne robe, peau nue, bouche) dans les UV de la référence.
 4. **`alleger.mjs`** : 6 200 triangles, dont 400 pour les cornes. **`appliquer.mjs`** : écrit le GLB (relief ramené dans le
-   repère que three.js déduit des UV), yeux agrandis à la taille du nouveau globe, os des cornes déplacés.
+   repère que three.js déduit des UV), yeux refaits (calotte de 182 triangles par œil, à la taille des paupières), os des cornes déplacés.
 5. `lod.mjs`, puis `tools/ruminants/bake-ao.mjs`.
 
 En jeu, `cowReal.js` raccourcit la face du veau (`CALF_FACE`), enfonce le bourrelet des cornes des races sans cornes

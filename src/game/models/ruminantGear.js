@@ -250,7 +250,7 @@ export function fitRuminantHead(base, S, kind, toHead) {
   // juste devant les deux — le taureau, la chèvre)
   const tEar = H[ix('earL')] ? tOf(H[ix('earL')]) : -0.5 * L;
   const tHorn = H[ix('hornL')] ? tOf(H[ix('hornL')]) : tEar;
-  const tCrown = tHorn > tEar + 0.18 * L ? (tHorn + tEar) / 2 : Math.max(tHorn, tEar) + 0.09 * L;
+  const tCrown = tHorn > tEar + 0.18 * L ? (tHorn + tEar) / 2 : Math.max(tHorn, tEar) + (kind === 'cow' ? 0.2 : 0.09) * L;
   // (têtière et masque, sur la nuque : par-dessus toute la peau que porte la tête, la racine des cornes et des oreilles
   // comprise — sans elles, la têtière passait sous le pied des cornes de la vache, sous la racine des oreilles du veau
   // et sous le toupet du taureau)

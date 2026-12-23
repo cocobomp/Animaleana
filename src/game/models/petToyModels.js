@@ -102,7 +102,7 @@ function wickerBall(set, color, lite) {
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996;
     const b = Math.acos(1 - (2 * (i + 0.5)) / n);
-    set.add(new THREE.TorusGeometry(r - (i % 3) * 0.0012, 0.0024, lite ? 4 : 6, lite ? 14 : 34), shade(color, 0.86 + (i % 4) * 0.1), [0, r, 0], [b, a, 0]);
+    set.add(new THREE.TorusGeometry(r - (i % 3) * 0.0012, 0.0024, lite ? 3 : 6, lite ? 12 : 34), shade(color, 0.86 + (i % 4) * 0.1), [0, r, 0], [b, a, 0]);
   }
 }
 

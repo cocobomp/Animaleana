@@ -68,7 +68,7 @@ export class PetMarket {
   /** Il est venu avec toi ? (son entité, sinon null) */
   entityOf(a) {
     const e = a ? this.game.entities.get(a.id) : null;
-    return e && !e.inside && !e.ridden ? e : null;
+    return e && !e.inside && !e.ridden && !e.bagged ? e : null; // (bagged : encore dans le sac à dos)
   }
 
   /** À qui l'article va-t-il ? Ceux qui sont là d'abord. */
@@ -129,6 +129,7 @@ export class PetMarket {
     this.game.rig.mode = this.mode;
     this.sheet.close();
     this.game.focusKey = null; // (le bouton « Regarder » revient tout de suite)
+    this.game.ui.flushModals?.(); // (une fenêtre du jeu attendait)
     audio.ui('cancel');
   }
 

@@ -15,7 +15,13 @@ export const shade = (hex, k) => {
 /** Une forme tournée : points [rayon, hauteur], du bas vers le haut. */
 export const turned = (points, segments) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments);
 
-export const ball = (r, lite) => new THREE.SphereGeometry(r, lite ? 10 : 24, lite ? 7 : 16);
+const DOT = 0.022; // (m) : sur une étagère, un œil ou un bec tient en quelques facettes
+
+/** Une boule ; lite : pour les rayons, vue de loin. */
+export function ball(r, lite) {
+  if (!lite) return new THREE.SphereGeometry(r, 24, 16);
+  return r < DOT ? new THREE.SphereGeometry(r, 6, 5) : new THREE.SphereGeometry(r, 10, 7);
+}
 
 /** Un tube le long de points [x, y, z]. */
 export function cord(points, r, { lite = false, closed = false, turns = 3 } = {}) {

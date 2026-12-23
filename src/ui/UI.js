@@ -1153,7 +1153,8 @@ export class UI {
     // fenêtres appellent hideModal avant d'en ouvrir une autre : cette suite-là passe tout de suite.
     // Pas non plus par-dessus l'examen ou une leçon vétérinaire (vxOpen, .vx-overlay sous #modal) : la
     // fenêtre attend leur fermeture (openOverlay de src/ui/vetExam.js appelle flushModals).
-    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0) {
+    // Ni devant un rayon de la grande animalerie (PetMarket.close appelle flushModals).
+    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0 || this.game.petMarket?.active) {
       this.modalQueue.push(content);
       return;
     }
@@ -1341,7 +1342,7 @@ export class UI {
 
   /** Montre la prochaine fenêtre mise en attente pendant un mini-jeu ou un examen véto (une à la fois). */
   flushModals() {
-    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0 || !this.modalQueue.length) return;
+    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0 || this.game.petMarket?.active || !this.modalQueue.length) return;
     this.showModal(this.modalQueue.shift());
   }
 

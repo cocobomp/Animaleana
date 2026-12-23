@@ -108,6 +108,13 @@ describe('le soin « Jouer »', () => {
     if (list.includes(favouriteToy(dog))) expect(list[0]).toBe(favouriteToy(dog));
   });
 
+  it('les consignes parlent du jouet qu’on tient', () => {
+    const pairs = [['Touche l’herbe près de Rosie', 'Touche le sol près de Rosie']];
+    const say = (text) => care.toyHint(text, pairs, { from: '⚽', icon: '🦆' });
+    expect(say('Touche l’herbe près de Rosie\u00a0! ⚽⚽')).toBe('Touche le sol près de Rosie ! 🦆🦆');
+    expect(say('Encore\u00a0! ⚽')).toBe('Encore\u00a0! 🦆');
+  });
+
   it('le chat garde sa plume, et le bouton rond passe d’un jouet à l’autre', () => {
     const list = care.careToys({ petToys: { mouse: 'grey' } }, animal('cat', 'Minou'));
     expect(list.map((x) => x.id).sort()).toEqual(['featherWand', 'mouse']);

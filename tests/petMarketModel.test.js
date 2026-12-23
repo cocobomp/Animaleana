@@ -3,13 +3,14 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
 import { BOWL_MODELS } from '../src/sim/petBowls.js';
-import { SHELF_IDS, SHELVES } from '../src/sim/petMarket.js';
+import { SHELF_IDS, SHELVES, TREATS } from '../src/sim/petMarket.js';
 import { PET_TOYS } from '../src/sim/petToys.js';
 
 vi.setConfig({ testTimeout: 60000 });
 
 let market;
 let toys;
+const MAX_VERTICES = 260000;
 let bowls;
 let plan;
 
@@ -54,6 +55,30 @@ describe('les jouets et les gamelles', () => {
     expect(boxOf(group).max.y).toBeLessThan(0.13);
     bowls.disposeBowl(group);
   });
+
+  it.each(Object.keys(BOWL_MODELS))('gamelle %s : son nom se lit en entier, rien ne passe devant', (model) => {
+    const group = bowls.petBowlModel({ model, color: 'sky', name: 'Rosie' });
+    const label = group.children[1];
+    group.updateMatrixWorld(true);
+    const { position, normal } = label.geometry.attributes;
+    const [p, n] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).multiplyScalar(0.999);
+      n.fromBufferAttribute(normal, i);
+      const ray = new THREE.Raycaster(p.clone().addScaledVector(n, 0.05), n.clone().negate(), 0, 0.0495);
+      expect(ray.intersectObject(group.children[0]), `${model} ${i}`).toHaveLength(0);
+    }
+    bowls.disposeBowl(group);
+  });
+
+  it.each(Object.keys(TREATS))('bocal %s : les friandises tiennent dans le verre', (id) => {
+    const [full] = bowls.treatModel(id).children;
+    const p = full.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      if (y > 0.03) expect(Math.hypot(x, z)).toBeLessThan(0.0625);
+    }
+  });
 });
 
 describe('le magasin', () => {
@@ -63,6 +88,9 @@ describe('le magasin', () => {
     let meshes = 0;
     m.detail.traverse((o) => { if (o.isMesh) meshes += 1; });
     expect(meshes).toBeLessThan(60);
+    let vertices = 0;
+    m.detail.traverse((o) => { if (o.isMesh) vertices += o.geometry.attributes.position.count; });
+    expect(vertices).toBeLessThan(MAX_VERTICES);
     const inside = m.rects.slice(m.walls);
     for (const r of inside) {
       expect(Math.abs(r.lx) + r.hx).toBeLessThanOrEqual(w / 2);

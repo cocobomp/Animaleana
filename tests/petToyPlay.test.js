@@ -128,6 +128,23 @@ describe('les jouets', () => {
       expect(Math.hypot(toy.position.x - 3, toy.position.z - 2)).toBeLessThan(1.6);
     }
   });
+
+  it.each(['mouse', 'bellBall', 'tunnel'])('%s : tout seul, le jouet de la cour ne saute pas d’un coup', (id) => {
+    const entity = pet('cat', 900, 1);
+    const toy = m.petToyModel(id, PET_TOYS[id].colors[0]);
+    toy.position.set(3, 0, 2);
+    toy.rotation.y = 2.5;
+    new THREE.Scene().add(toy);
+    const play = new m.ToyPlay({ entity, toy, id, stage: { x: 3, z: 2, turn: 0.4 }, heightAt: () => 0, isSolo: true, onDone: () => {} });
+    const last = toy.position.clone();
+    for (let t = 0; t < 1; t += STEP) {
+      play.update(STEP);
+      expect(toy.position.distanceTo(last)).toBeLessThan(0.2);
+      last.copy(toy.position);
+    }
+    if (id === 'tunnel') expect(toy.rotation.y).toBeCloseTo(2.5, 5);
+    play.stop();
+  });
 });
 
 describe('le toucher', () => {

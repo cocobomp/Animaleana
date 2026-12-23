@@ -23,7 +23,7 @@ function squeakyBall(set, color, lite) {
     const h = 1 - (2 * (i + 0.5)) / n;
     const a = i * 2.39996;
     const k = Math.sqrt(1 - h * h);
-    set.add(new THREE.SphereGeometry(0.0046, lite ? 5 : 8, lite ? 4 : 6), shade(color, 1.18), [Math.cos(a) * k * r, y + h * r, Math.sin(a) * k * r]);
+    set.add(new THREE.SphereGeometry(0.0046, lite ? 5 : 8, lite ? 2 : 6), shade(color, 1.18), [Math.cos(a) * k * r, y + h * r, Math.sin(a) * k * r]);
   }
   if (!lite) set.add(new THREE.CylinderGeometry(0.004, 0.004, 0.003, 10), DARK, [0, y + r, 0]);
 }

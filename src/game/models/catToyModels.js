@@ -87,15 +87,15 @@ export const TREE_SPOTS = { floor: [0.36, 0, 0.36], mid: [0.17, 0.79, 0.09], top
 
 /** Un poteau de sisal : la corde enroulée. */
 function post(set, [x, y0, z], h, lite) {
-  const turns = Math.round(h / (lite ? 0.05 : 0.016));
+  const turns = Math.round(h / (lite ? 0.032 : 0.016));
   const points = [];
   for (let i = 0; i <= turns * 2; i++) points.push([i % 2 ? 0.049 : 0.0445, (h * i) / (turns * 2)]);
-  set.add(turned(points, lite ? 10 : 22), SISAL, [x, y0, z]);
+  set.add(turned(points, lite ? 14 : 22), SISAL, [x, y0, z]);
 }
 
 /** Arbre à chat : un socle, une niche ronde, un plateau, un nid tout en haut, une balle qui pend. */
 function catTree(set, color, lite) {
-  const seg = lite ? 18 : 40;
+  const seg = lite ? 28 : 40;
   const edge = shade(color, 0.82);
   set.add(new THREE.CylinderGeometry(0.41, 0.42, 0.045, seg), color, [0, 0.0225, 0], [0, 0, 0], [1, 1, 0.84]);
   post(set, [-0.17, 0.045, -0.1], 1.25, lite);

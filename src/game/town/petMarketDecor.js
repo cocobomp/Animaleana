@@ -60,8 +60,8 @@ export function catCorner(set, signs) {
   const { accent, show } = SHELF_PLAN.cats;
   roundRug(set, [4.7, FLOOR, -3.1], 1.75);
   turntable(set, show, DISC.cats);
-  addToy(set, 'catTree', { color: 'cream', at: [6.2, FLOOR, -4.15], turn: -0.5 });
-  addToy(set, 'catTree', { color: 'grey', at: [6.25, FLOOR, -2.75], turn: -1.1, scale: 0.82 });
+  addToy(set, 'catTree', { color: 'cream', at: [6.2, FLOOR, -4.15], turn: -0.5, lite: true });
+  addToy(set, 'catTree', { color: 'grey', at: [6.25, FLOOR, -2.75], turn: -1.1, scale: 0.82, lite: true });
   addToy(set, 'tunnel', { color: 'rose', at: [4.55, FLOOR, -4.35], turn: 0.08, lite: true });
   const [bx, bz] = [5.15, -2.35];
   set.add(new THREE.CylinderGeometry(0.21, 0.17, 0.2, 22, 1, true), OAK, [bx, FLOOR + 0.1, bz]);

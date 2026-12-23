@@ -124,7 +124,7 @@ Ces modifications sont faites par les scripts de `tools/lapin/` (voir `tools/lap
   (`Assets/Animals/Sheep_White_01`, commit `0943055`), Copyright (c) 2020 Microsoft, licence MIT. **Modifié** : os
   renommés (racine ajoutée, omoplates rattachées au poitrail), poids de la peau refaits autour du coude, du grasset et
   de la base de l'encolure (plus de peau du poitrail étirée en rideau ni de cuisse étirée au galop), carte de normales
-  convertie, cible de forme « shorn » (toison tondue) et masques de la robe, cornes de bélier en option, 14
+  convertie, cible de forme « shorn » (toison tondue) et masques de la robe, tête arrondie et yeux refaits, cornes de bélier en option, 14
   animations créées (le modèle n'en avait aucune : allures, brouter, manger, bêler, se coucher et se relever en
   ruminant, couché, ruminer, dormir, saut, gambade de l'agneau ; aucun os étiré, sabots jamais sous le sol),
   textures WebP, compression meshopt, version allégée pour le lointain. Fichier : `sheep.glb`, toutes les races et
@@ -132,6 +132,7 @@ Ces modifications sont faites par les scripts de `tools/lapin/` (voir `tools/lap
 
 Ces modifications sont faites par les scripts de `tools/mouton/` (voir `tools/mouton/LISEZMOI.md`) et, en jeu, par
 `src/game/models/sheepReal.js` et `sheepCoat.js` (races, robes, toison qui suit la tonte, animations).
+La tête du mouton et celle de la chèvre sont affinées par `tools/ruminants/tete/`.
 Une occlusion ambiante par sommet (attribut `_AO`) est cuite dans `sheep.glb`, `goat.glb`, `cow.glb` et `bull.glb` par
 `tools/ruminants/bake-ao.mjs` (voir `tools/ruminants/LISEZMOI.md`). Le mouton
 sculpté par le code reste le modèle de repli pendant le chargement ou si le fichier ne se charge pas.
@@ -141,7 +142,7 @@ sculpté par le code reste le modèle de repli pendant le chargement ou si le fi
 - « Goat_White_01 » et « Goat_Brown_01 », **Microsoft Rocketbox Avatar Library**, https://github.com/microsoft/Microsoft-Rocketbox
   (`Assets/Animals/Goat_White_01` et `Goat_Brown_01`, commit `0943055`), Copyright (c) 2020 Microsoft, licence MIT.
   **Modifié** : os renommés (racine ajoutée, omoplates rattachées au poitrail), os des cornes, de la barbe et de la
-  mamelle ajoutés, crâne refermé sous les cornes (chèvres sans cornes), cornes arquées de la chèvre brune en cible de
+  mamelle ajoutés, tête arrondie et yeux refaits, crâne refermé sous les cornes (chèvres sans cornes), cornes arquées de la chèvre brune en cible de
   forme, poids de la peau refaits autour du coude, du bréchet, du grasset et de la mamelle, carte de normales
   convertie, 20 animations créées (le modèle n'en avait aucune : allures, brouter au sol et en hauteur contre une
   barrière, manger, bêler, traite, se coucher et se relever en ruminant, couchée, ruminer, dormir, coup de tête,

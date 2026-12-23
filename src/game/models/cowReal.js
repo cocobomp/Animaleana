@@ -926,7 +926,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   const hairGeo = hairCards(base, S, B);
   if (hairGeo) {
     const c = new THREE.Color(B.colors.base);
-    const hmat = lockMaterial(lockU, c.clone().multiplyScalar(1.2), c.clone().lerp(new THREE.Color(0xe0a060), 0.2), 'cow_locks', 'fine');
+    const hmat = lockMaterial(lockU, c.clone().multiplyScalar(1.4), c.clone().multiplyScalar(1.4).lerp(new THREE.Color(0xe0a060), 0.25), 'cow_locks', 'fine');
     hair = new SheepMesh(hairGeo, hmat, hb);
     hair.name = 'cow_hair';
     hair.bind(skeleton, new THREE.Matrix4());

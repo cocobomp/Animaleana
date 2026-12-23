@@ -23,7 +23,7 @@ const LOOK = {
   smooth: [0.5, 0.95, 0.7, 0.45, 0.08],
   long: [1, 0.7, 0.5, 0.7],
   silk: [0.85, 0.72, 0.95, 0.5],
-  wool: [1, 0.62, 0.1, 0.8],
+  wool: [1, 0.78, 0.15, 0.45, 0.08],
   down: [0.6, 0.8, 0.2, 0.5],
 };
 /** Oreilles qui pendent : le poil du crâne coule par-dessus leur attache. */
@@ -72,13 +72,13 @@ function longPlan(B, fur) {
 /** Yorkshire : un rideau de soie qui tombe droit jusqu'au sol, moustache et barbe comprises. */
 const silkPlan = () => ({
   body: 0.095, ruff: 0.09, tail: 0.07, fringe: 0.09, ear: 0.016, face: 0.02, beard: 0.07, kind: CARD_KIND.long,
-  lift: 0.14, spread: 0.1, fall: 1, count: COUNT.smooth, look: LOOK.silk,
+  lift: 0.14, spread: 0.1, fall: 1, isErect: true, count: COUNT.smooth, look: LOOK.silk,
 });
 
-/** Caniche, labradoodle, lagotto : des bouclettes de laine en tous sens. */
+/** Caniche : une laine en fins flocons ; labradoodle, lagotto : des bouclettes en S. En tous sens. */
 const woolPlan = (B) => ({
-  body: 0.021, ruff: 0.023, tail: 0.023, fringe: 0.021, ear: 0.026, face: 0.014, beard: 0.018 + 0.014 * (B.beard ?? 0), pom: 0.022,
-  kind: CARD_KIND.wool, lift: 0.5, spread: Math.PI, wide: 1, least: 0.013, count: COUNT.long, look: LOOK.wool,
+  body: 0.021, ruff: 0.022, tail: 0.022, fringe: 0.021, ear: 0.017, face: 0.014, beard: 0.017 + 0.006 * (B.beard ?? 0), pom: 0.022,
+  kind: B.pompons ? CARD_KIND.short : CARD_KIND.long, isCurly: true, lift: 0.5, spread: Math.PI, wide: B.pompons ? 0.6 : 0.75, least: 0.013, count: COUNT.long, look: LOOK.wool,
 });
 
 /** Poil d'une race : longueurs (m), genre, relevé, désordre, nombre de mèches et lumière. */

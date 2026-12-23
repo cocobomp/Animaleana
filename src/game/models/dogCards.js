@@ -19,6 +19,12 @@ const EYE = { bare: 0.0235, sun: 0.052, len: 0.006 };
 const NOSE = { bare: 0.001, short: 0.03, len: 0.006 };
 /** Oreille qui pend, au repos : du bout à l'attache, par rapport à la hauteur de l'œil (m). */
 const EAR = { tip: -0.055, root: 0.062, short: 0.4 };
+/** Gorge : court sous la mâchoire, le poil s'allonge vers le poitrail (m sous l'œil ; part de sa longueur au départ). */
+const THROAT = { top: 0.14, low: 0.21, part: 0.42, min: 0.022 };
+/** Joue et nuque : pas plus long (m) — la mâchoire laissait voir la peau du cou entre de grandes mèches. */
+const NAPE_MAX = 0.03;
+/** Creux d'une oreille droite : peau rose, sans poil (cmpLow, négatif). */
+const CONCH = -0.3;
 /** Poil du pied (m), et mèche assez courte pour se coucher tout à fait. */
 const FOOT = { top: 0.05, len: 0.011, flat: 0.017, lift: 0.1 };
 
@@ -57,11 +63,11 @@ function headHair(hair, plan, land, { x, y, z, out }) {
   const sun = 1 - smooth(eyeDist, EYE.bare, EYE.sun);
   hair.dir.normalize().lerp(_away.set(ex * out, y - land.eyeY, (z - land.eyeZ) * 0.2).normalize(), sun * 0.8);
   const face = mix(plan.face, plan.face * 0.7, muzzle);
-  const nape = mix(Math.min(plan.body, 0.024), Math.max(plan.face, plan.ruff * 0.62), low);
+  const nape = mix(Math.min(plan.body, 0.024), Math.max(plan.face, Math.min(NAPE_MAX, plan.ruff * 0.62)), low);
   let len = mix(mix(face, nape, back), EYE.len, sun);
   if (plan.beard) len = mix(len, plan.beard, low * smooth(z, land.eyeZ - 0.02, land.eyeZ + 0.02) * (1 - sun));
   Object.assign(hair, { len: mix(NOSE.len, len, smooth(noseDist, 0, NOSE.short)), lift: mix(Math.min(0.16, plan.lift), plan.lift, back), spread: Math.max(0.2, plan.spread * 0.8) });
-  if (back <= 0.6 && plan.kind !== CARD_KIND.wool) hair.kind = CARD_KIND.short;
+  if (back <= 0.6 && !plan.isCurly) hair.kind = CARD_KIND.short;
   return true;
 }
 
@@ -74,7 +80,9 @@ function trunkHair(hair, plan, land, { y, z, out, nz }) {
   const under = 1 - smooth(h, 0.02, 0.35);
   hair.dir.set(out * 0.05, mix(mix(-0.12, -0.75, 1 - smooth(h, 0.3, 0.95)), -1.6, front), -1 + front * 0.75);
   if (plan.fall) hair.dir.lerp(_down.set(out * 0.35, -1.6, -0.12), plan.fall);
-  const len = mix(mix(plan.body, plan.fringe, under * 0.8), plan.ruff, chest);
+  const full = mix(mix(plan.body, plan.fringe, under * 0.8), plan.ruff, chest);
+  const throat = smooth(y, land.eyeY - THROAT.low, land.eyeY - THROAT.top) * smooth(z, land.headZ - 0.05, land.headZ + 0.02);
+  const len = Math.min(full, mix(full, Math.max(THROAT.min, full * THROAT.part), throat));
   Object.assign(hair, { len, lift: plan.lift, droop: 0.12 * under + 0.1 * chest + 0.1 * (plan.fall ?? 0) });
 }
 
@@ -88,7 +96,7 @@ function legHair(hair, plan, land, { y, nz, leg }) {
   hair.len = mix(hair.len, own, smooth(leg, 0.2, 0.6));
   hair.droop = 0.18 * behind;
   if (y < FOOT.top) hair.len = Math.min(hair.len, FOOT.len);
-  if (hair.len < FOOT.flat && plan.kind !== CARD_KIND.wool) hair.lift = Math.min(hair.lift, FOOT.lift);
+  if (hair.len < FOOT.flat && !plan.isCurly) hair.lift = Math.min(hair.lift, FOOT.lift);
 }
 
 /** Pompon modelé (caniche, toupet du yorkshire) : une boule de poil dressé. */
@@ -100,15 +108,16 @@ function pomHair(hair, plan, normal) {
 /**
  * Le poil en un point de la peau (furSow.js sowCards : cmpPart = oreille, queue, tête, patte), ou null. land : repères du
  * modèle ; bare : zones de sa texture sans poil (yeux, dents) ; trim : part du poil gardée par la coupe du salon ; pom :
- * pompons montrés.
+ * pompons montrés ; isConchBare : oreilles droites au creux rose.
  */
-export function dogHairAt(plan, land, { bare = [], trim = 1, pom = 1 } = {}) {
+export function dogHairAt(plan, land, { bare = [], trim = 1, pom = 1, isConchBare = false } = {}) {
   const hair = { dir: new THREE.Vector3() };
   return ({ cmpRest: [x, y, z], cmpPart: [ear, tail, head, leg], cmpLow, cmpPom, normal, uv }) => {
     const isPom = cmpPom?.[0] > 0;
     if (isPom && !pom) return null;
     // (lèvres, gencives, bord des paupières, coussinets)
     if (!isPom && (cmpLow[1] > 0.15 || y < 0.022 || bare.some((r) => uv[0] > r[0] && uv[0] < r[2] && uv[1] > r[1] && uv[1] < r[3]))) return null;
+    if (isConchBare && ear > 0.5 && cmpLow[1] < CONCH) return null;
     const p = { x, y, z, out: Math.sign(x - land.midX), nz: normal[2], leg };
     Object.assign(hair, { spread: plan.spread, kind: plan.kind });
     if (isPom) pomHair(hair, plan, normal);
@@ -124,7 +133,7 @@ export function dogHairAt(plan, land, { bare = [], trim = 1, pom = 1 } = {}) {
     if (!isPom && !(plan.pom && pom && (ear > 0.5 || (head > 0.5 && y > land.eyeY + 0.03)))) hair.len = Math.max(hair.len * trim, plan.least ?? 0);
     const ratio = ear > 0.5 ? plan.earWide ?? plan.wide : plan.wide;
     hair.width = Math.min(WIDTH.max, Math.max(WIDTH.min, hair.len * (ratio ?? WIDTH.ratio)));
-    if (hair.len < 0.022 && plan.kind !== CARD_KIND.wool) hair.kind = CARD_KIND.short;
+    if (hair.len < 0.022 && !plan.isCurly) hair.kind = CARD_KIND.short;
     return hair;
   };
 }
@@ -134,11 +143,30 @@ const plain = (uniforms) => {
   uniforms.cReliefK = { value: new THREE.Vector4(0, 0, 0, 0) };
 };
 
+/** Le pelage et les oreilles droites des petits chiens (un maillage à part), en une seule peau à semer. */
+function joinSkins(geo, ears) {
+  const skin = new THREE.BufferGeometry();
+  const { count } = geo.attributes.position;
+  for (const [name, coat] of Object.entries(geo.attributes)) {
+    const size = coat.itemSize;
+    const values = new Float32Array((count + ears.attributes.position.count) * size);
+    const copy = (from, first) => {
+      for (let i = 0; i < from.count; i++) for (let c = 0; c < size; c++) values[(first + i) * size + c] = from.getComponent(i, c);
+    };
+    copy(coat, 0);
+    if (ears.attributes[name]) copy(ears.attributes[name], count);
+    skin.setAttribute(name, new THREE.BufferAttribute(values, size));
+  }
+  const drawn = geo.index.array.subarray(0, geo.drawRange.count);
+  skin.setIndex([...drawn, ...Array.from(ears.index.array, (i) => i + count)]);
+  return skin;
+}
+
 /**
  * Mèches d'un chien (grain : part du grain peint que garde sa peau), ou null (appareil trop lent). store : les mèches
- * gardées avec la race ; geo : son pelage ; uniforms : ceux de sa robe ; le reste : voir FurCards.
+ * gardées avec la race ; geo : son pelage ; ears : ses oreilles droites, si elles sont à part ; uniforms : ceux de sa robe ; le reste : voir FurCards.
  */
-export function makeDogCards({ B, store, geo, uniforms, bare, ...rest }) {
+export function makeDogCards({ B, store, geo, ears, uniforms, bare, ...rest }) {
   if (!hasFurCards()) return null;
   const plan = dogCardPlan(B);
   const [trunk, head, eye, misc, nose] = ['cLand', 'cHead', 'cEye', 'cMisc', 'cNose'].map((k) => uniforms[k].value);
@@ -148,7 +176,10 @@ export function makeDogCards({ B, store, geo, uniforms, bare, ...rest }) {
   };
   const trim = uniforms.cShellCut.value;
   const pom = uniforms.cPom.value;
-  const shape = cardShape(store, `${trim.toFixed(2)}|${pom}`, { geo, count: plan.count, seed: 11, keep: KEEP, at: dogHairAt(plan, land, { bare, trim, pom }) });
+  const key = `${trim.toFixed(2)}|${pom}`;
+  const skin = ears && !store.has(key) ? joinSkins(geo, ears) : geo;
+  const at = dogHairAt(plan, land, { bare, trim, pom, isConchBare: !!ears });
+  const shape = cardShape(store, key, { geo: skin, count: plan.count, seed: 11, keep: KEEP, at });
   if (!shape) return null;
   const cards = new FurCards({ shape, plain, look: plan.look, watch: () => uniforms.cWet.value.toFixed(2), ...rest });
   return Object.assign(cards, { grain: plan.grain ?? 1 });

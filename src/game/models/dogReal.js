@@ -110,6 +110,8 @@ function eyeBulge({ H, I, total, get, set, p }, k) {
  * faisaient un regard de peluche.
  */
 const ADULT_EYE = { shiba: -0.06, jack: 0 };
+/** Paupières closes : rotation (rad) depuis l'œil grand ouvert (dogEyes.js) ; au-delà, elles rentrent dans le globe. */
+const LID_SHUT = { upper: 1.05, lower: -0.5 };
 /** Globe du jack et orbite autour de lui : taille gardée, puis fondu jusqu'à tant de rayons du globe. */
 const JACK_GLOBE = 0.8;
 const JACK_ORBIT = 2.8;
@@ -2416,7 +2418,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const dressFur = () => {
     model.cards?.dispose();
     model.cards = isCloseUp ? makeDogCards({
-      B, uniforms, store: S.cards, bare: base.cfg.keep.uv, geo: S.coatGeo, coat: coatMat, parent: root, hb,
+      B, uniforms, store: S.cards, bare: base.cfg.keep.uv, geo: S.coatGeo, ears: S.earGeo, coat: coatMat, parent: root, hb,
       make: (g, m) => {
         const cm = new DogMesh(g, m, hb);
         cm.bind(skeleton, new THREE.Matrix4());
@@ -3635,7 +3637,7 @@ class RealDogAnim {
       if (!x) continue;
       const [b] = x;
       const up = b.name.startsWith('lidU');
-      this.turn(b, AX, (up ? 0.55 : -0.25) * closed);
+      this.turn(b, AX, (up ? LID_SHUT.upper : LID_SHUT.lower) * closed);
     }
     if (md.kind === 'jack') for (const e of this.eyes) e.scale.set(1, 1 - 0.85 * closed, 1);
     // Oreilles : elles bougent vers ce qu'il écoute, se couchent quand il est triste ou endormi, se dressent au jeu.

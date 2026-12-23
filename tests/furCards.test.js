@@ -153,7 +153,7 @@ describe('poil des chiens', () => {
   const LAND = { hipZ: -0.18, shZ: 0.18, bellyY: 0.26, topY: 0.56, headZ: 0.27, noseZ: 0.48, eyeX: 0.041, eyeY: 0.589, eyeZ: 0.389, elbowY: 0.21, midX: 0, nose: new THREE.Vector4(0, 0.548, 0.469, 0.024) };
   const point = (o) => ({ cmpRest: [0.03, 0.45, 0], cmpPart: [0, 0, 0, 0], cmpLow: [0, 0], normal: [1, 0, 0], uv: [0.5, 0.5], ...o });
 
-  it('long chez le golden, mi-long chez le husky ; ras et couché chez les chiens ras, laine chez les frisés', () => {
+  it('long chez le golden, mi-long chez le husky ; ras et couché chez les chiens ras, bouclé chez les frisés', () => {
     expect(plan('golden').kind).toBe(CARD_KIND.long);
     expect(plan('golden').tail).toBeGreaterThan(plan('husky').tail);
     for (const breed of ['carlin', 'dalmatien', 'labrador', 'boxer', 'whippet']) {
@@ -161,7 +161,7 @@ describe('poil des chiens', () => {
       expect(plan(breed).body, breed).toBeLessThan(0.02);
       expect(plan(breed).lift, breed).toBeLessThan(0.2);
     }
-    for (const breed of ['caniche', 'labradoodle', 'lagotto']) expect(plan(breed).kind, breed).toBe(CARD_KIND.wool);
+    for (const breed of ['caniche', 'labradoodle', 'lagotto']) expect(plan(breed).isCurly, breed).toBe(true);
   });
 
   it('spitz : poil dressé ; yorkshire : un rideau jusqu\'au sol ; oreille droite rase, vers la pointe', () => {
@@ -170,6 +170,15 @@ describe('poil des chiens', () => {
     const ear = { cmpPart: [1, 0, 0, 0], cmpRest: [0.06, 0.62, 0.3] };
     expect(dogHairAt(plan('husky'), LAND)(point(ear)).dir.y).toBeGreaterThan(0);
     expect(dogHairAt(plan('cocker'), LAND)(point(ear)).dir.y).toBeLessThan(0);
+  });
+
+  it('gorge : le poil, court sous la mâchoire, s\'allonge vers le poitrail', () => {
+    const at = dogHairAt(plan('golden'), LAND);
+    const len = (y) => at(point({ cmpRest: [0, y, 0.3], normal: [0, 0, 1] })).len;
+    expect(len(0.45)).toBeLessThan(0.6 * len(0.36));
+    // (poil ras : la même longueur partout)
+    const smooth = dogHairAt(plan('boxer'), LAND);
+    expect(smooth(point({ cmpRest: [0, 0.45, 0.3] })).len).toBeCloseTo(smooth(point({ cmpRest: [0, 0.36, 0.3] })).len, 6);
   });
 
   it('autour de l\'œil, le poil ras s\'écarte du regard', () => {
@@ -268,6 +277,21 @@ describe('chien vu de près', () => {
     jack.setFurCloseUp(false);
     expect(jack.uniforms.cReliefK.value.x).toBeCloseTo(relief, 6);
     jack.dispose();
+  });
+
+  it('oreilles droites des petits chiens (un maillage à part) : du poil au dos et au bord, aucun dans le creux', () => {
+    Object.assign(gfx, { quality: 'low', msaa: true });
+    const model = dog('chihuahua');
+    model.setFurCloseUp(true);
+    const { cmpPart } = model.cards.shape.points.attributes;
+    const { cmpLow } = model.cards.shape.points.attributes;
+    let ears = 0;
+    for (let i = 0; i < cmpPart.count; i++) if (cmpPart.getComponent(i, 0) > 0.9) {
+      ears++;
+      expect(cmpLow.getComponent(i, 1)).toBeGreaterThan(-0.31);
+    }
+    expect(ears).toBeGreaterThan(200);
+    model.dispose();
   });
 
   it('coupe du salon : mèches plus courtes ; robe changée ou mouillée : repeinte', () => {

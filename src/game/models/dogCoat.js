@@ -859,6 +859,8 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     // (liste : sa force règle aussi sa largeur — étroite chez le boxer, large chez le colley — et sa longueur :
     // étroite, elle part du front et non de l'arrière du crâne)
     float blaze = head * (1.0 - ear) * step(0.01, cUnder2.x) * cmpBlaze(p, hz, ax, edge, mix(0.3, 1.0, cUnder2.x), 0.32 * (1.0 - cUnder2.x));
+    // (étroite, elle s'arrête au-dessus de la truffe, dont elle faisait le tour)
+    blaze *= 1.0 - step(cUnder2.x, 0.4) * smoothstep(0.72, 0.84, hz);
     blazeW = blaze;
     float tipT = tail * cUnder2.y * (1.0 - smoothstep(0.02, 0.06, p.z - cMisc.y + (n1 - 0.5) * 0.02));
     float collar = neckZone * (1.0 - head) * cUnder2.z * smoothstep(cMisc.z - 0.07, cMisc.z - 0.04, p.z + edge * 0.2)
@@ -1532,7 +1534,7 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (cmpEyeK > 0.5) ${EYE_WET_F.trim()}\nelse if (cmpNoseK > 0.0) {\nreflectedLight.indirectSpecular *= 1.0 - 0.55 * cmpNoseK;\n${eyeShineF('0.07 * cmpNoseK').trim()}\n}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v36|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v37|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

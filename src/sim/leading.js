@@ -152,7 +152,7 @@ export function pullIn(pos, spot, maxGap = LEAD.maxGap) {
  */
 export function keepLegacyRide(animals = []) {
   const horses = animals.filter((a) => a?.species === 'horse' && !a.client && !a.guest && !a.foster);
-  if (!horses.length || !horses.every(isMini)) return;
+  if (!horses.length || !horses.every(isTooSmall)) return;
   for (const a of horses) a.legacyRide = true;
 }
 

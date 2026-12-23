@@ -15,11 +15,11 @@ vi.setConfig({ testTimeout: 180000 });
 
 let G;
 beforeAll(async () => {
-  G = { adult: await loadRealCatGltf('adult'), kitten: await loadRealCatGltf('kitten') };
+  G = { adult: await loadRealCatGltf('adult') };
 }, 120000);
 
 const lookOf = (breed, colorIndex = 0) => catLookWithBreed({ ...resolveLook('cat', breed, colorIndex), seed: 4242 }, breed);
-const cat = (breed, stage = 'adult') => buildRealCatModel(lookOf(breed), stage, G[stage === 'baby' ? 'kitten' : 'adult']);
+const cat = (breed, stage = 'adult') => buildRealCatModel(lookOf(breed), stage, G.adult);
 const _v = new THREE.Vector3();
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -364,8 +364,6 @@ describe('chaton devon rex', () => {
     const a = compile(ad);
     expect(k.uniforms.cHair.value.y).toBeGreaterThan(0);
     expect(k.uniforms.cHair.value.y).toBeLessThan(0.5 * a.uniforms.cHair.value.y);
-    expect(k.uniforms.cIris.value.x).toBe(1);
-    expect(a.uniforms.cIris.value.x).toBe(0);
     expect(k.fragmentShader).toContain('cHair.y * catCurlMask(vCmpPos, vCmpPart)');
     expect(k.fragmentShader).toContain('distance(p, cHead.xyz) / max(0.01, cNose.w)');
     kit.dispose();
@@ -377,8 +375,7 @@ describe('chaton devon rex', () => {
     const kit = cat('persan', 'baby');
     const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
     kit.eyeMesh.material.onBeforeCompile(sh, {});
-    expect(sh.uniforms.cIris.value.x).toBe(1);
-    expect(sh.uniforms.cIris.value.z).toBeGreaterThanOrEqual(1);
+    expect(sh.uniforms.cIrisB.value.x).toBeGreaterThanOrEqual(1);
     kit.dispose();
   });
 });

@@ -362,7 +362,7 @@ export class Game {
       if (list.some(Boolean)) this.onRealDogs(list);
       return list.filter(Boolean).length;
     });
-    // Chats réalistes (adulte ≈ 0,9 Mo, chaton ≈ 0,75 Mo) : demandés après les chiens, jamais attendus ; les chats
+    // Chats réalistes (≈ 0,95 Mo, le même modèle pour tous les âges) : demandés après les chiens, jamais attendus ; les chats
     // prennent le modèle réaliste dès qu'il arrive (onRealCats), le chat procédural (catModel.js) en attendant.
     this.realCatsReady = this.realDogsReady.then(() => Promise.all(catKeys.map((k) => loadModel(k)))).then((list) => {
       if (list.some(Boolean)) this.onRealCats(list);
@@ -471,7 +471,7 @@ export class Game {
   }
 
   /**
-   * Les chats réalistes sont chargés (l'adulte, le chaton ou les deux). Leurs données de repos sont tirées des GLB juste
+   * Le modèle des chats réalistes est chargé. Ses données de repos sont tirées du GLB juste
    * après, hors de l'image en cours ; puis les chats au modèle de repli prennent le réaliste, un par image
    * (swapRealCats), et les vignettes d'animaux et d'équipement sont refaites.
    */

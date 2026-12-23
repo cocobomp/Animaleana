@@ -27,6 +27,9 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // Le soubassement de la façade : largeur (m) d'une répétition de l'image, et taille (m) de la photo des moellons.
 const WALL_UV = 0.42;
 const MASONRY = { w: 1.5, h: 0.75, lighten: new THREE.Color(0.98, 0.95, 0.98) };
+// Dalles du jardin : épaisseur et dessus (m). À 2,3 cm du sol, elles cachaient les doigts des petits animaux.
+const SLAB_THICK = 0.034;
+const SLAB_TOP = 0.003;
 // La façade du jardin : enduit ocre clair, boiseries bleu-vert (les volets de la maison), dalles de grès.
 const FACADE = { wall: 0xc9b48c, joinery: 0x86a8aa, trim: 0xc9bea8, plasterTile: 1.8 };
 
@@ -107,7 +110,7 @@ export function homeSet(stage, opts = {}) {
     into = terrace;
     for (let x = R.left + 0.4; x < (travel ? R.left : R.side); x += 0.62) {
       for (const z of [R.back + 0.32, R.back + 0.95]) {
-        const m = mesh(slabGeometry(0.57 + rs() * 0.03, 0.57, rs), slab, [x + rs() * 0.02, 0.006, z + rs() * 0.02], [0, (rs() - 0.5) * 0.05, 0], false);
+        const m = mesh(slabGeometry(0.57 + rs() * 0.03, 0.57, rs), slab, [x + rs() * 0.02, SLAB_TOP - SLAB_THICK / 2, z + rs() * 0.02], [0, (rs() - 0.5) * 0.05, 0], false);
         m.receiveShadow = true;
       }
     }
@@ -620,7 +623,7 @@ export function homeSet(stage, opts = {}) {
     spots,
     hangAreas,
     blocks,
-    area: { x0: R.left + 0.4, x1: R.side - 0.25, z0: R.back + 0.25, z1: 1.8, y: out ? 0.02 : 0 },
+    area: { x0: R.left + 0.4, x1: R.side - 0.25, z0: R.back + 0.25, z1: 1.8, y: out ? SLAB_TOP : 0 },
     anchors: { eat, drink },
     // (au jardin, la nuit : le réverbère près de la clôture, sa lumière devant l'animal ; derrière lui, elle le laissait
     // en contre-jour)
@@ -668,7 +671,7 @@ function shutters({ mesh, mat, iron, winX, winW, winH, z }) {
 
 /** Dalle de grès : une boîte dont chaque exemplaire prend un autre coin de la photo peinte. */
 function slabGeometry(w, d, random) {
-  const geo = new THREE.BoxGeometry(w, 0.034, d);
+  const geo = new THREE.BoxGeometry(w, SLAB_THICK, d);
   const uv = geo.attributes.uv;
   const [u0, v0] = [Math.floor(random() * 2) / 2, Math.floor(random() * 2) / 2];
   for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.5);

@@ -1,0 +1,20 @@
+Tête des chats : forme et relief — « Imagine cat » par nonlly (Sketchfab, 2020)
+Fichier du jeu : cat_adult.glb
+
+Source :
+  https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f
+  (fichier obtenu par l'instantané Objaverse de Sketchfab ; licence vérifiée par l'API publique de Sketchfab
+  le 23/12/2026)
+
+Licence :
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Attribution : « Imagine cat » by nonlly, licensed under CC BY 4.0.
+
+Modifications faites pour La ferme à Madichelle (scripts de tools/chat/hd/) :
+  - la tête du chat du jeu (« Cat game asset » de Claire) est ajustée sur cette sculpture : poil des joues et du crâne
+    aplati, mâchoire resserrée, yeux et oreilles replacés ;
+  - relief et creux reportés dans les cartes de normales et d'occlusion du chat ;
+  - le maillage d'origine n'est pas dans le jeu.
+Le modèle d'origine n'est pas cautionné par son auteur ou autrice pour cet usage ; aucune garantie.

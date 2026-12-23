@@ -17,13 +17,13 @@ vi.setConfig({ testTimeout: 180000 });
 let G;
 beforeAll(async () => {
   G = {
-    adult: await loadRealCatGltf('adult'), kitten: await loadRealCatGltf('kitten'),
+    adult: await loadRealCatGltf('adult'),
     up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop'),
   };
 }, 120000);
 
 const catLook = (breed) => catLookWithBreed({ ...resolveLook('cat', breed, 0), seed: 4242 }, breed);
-const cat = (breed, stage = 'adult') => buildRealCatModel(catLook(breed), stage, G[stage === 'baby' ? 'kitten' : 'adult']);
+const cat = (breed, stage = 'adult') => buildRealCatModel(catLook(breed), stage, G.adult);
 const rabbitLook = (breed, colorIndex = 0) => rabbitLookWithBreed({ ...resolveLook('rabbit', breed, colorIndex), seed: 4242 }, breed);
 const rabbit = (breed, stage = 'adult') => {
   const look = rabbitLook(breed);
@@ -52,8 +52,9 @@ describe('yeux des chats', () => {
     expect(gaze.w).toBeGreaterThan(1.2);
     expect(irisB.x).toBeGreaterThanOrEqual(1);
     expect(irisB.y).toBeGreaterThan(0.25);
-    // (le chaton reste reconnu par cIris.x : ses vagues de poil frisé et son masque de tête en dépendent)
-    expect(sh.uniforms.cIris.value.x).toBe(stage === 'baby' ? 1 : 0);
+    // (chaton : pupilles plus larges et une pointe de bleu)
+    if (stage === 'baby') expect(irisB.y).toBeGreaterThan(0.4);
+    expect(irisB.z > 0).toBe(stage === 'baby');
     md.dispose();
   });
 

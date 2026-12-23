@@ -12,7 +12,7 @@ export async function loadPets() {
   fakeDocument();
   const G = {
     shiba: await loadRealDogGltf('shiba'), jack: await loadRealDogGltf('jack'),
-    adult: await loadRealCatGltf('adult'), kitten: await loadRealCatGltf('kitten'),
+    adult: await loadRealCatGltf('adult'),
     up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop'),
   };
   M = {
@@ -45,7 +45,7 @@ export function buildPetModel(a) {
   }
   if (a.species === 'cat') {
     const st = look.kitten ? 'baby' : look.young ? 'young' : 'adult';
-    return M.cat.buildRealCatModel(M.catLook.catLookWithBreed(look, a.breed), st, M.G[st === 'baby' ? 'kitten' : 'adult']);
+    return M.cat.buildRealCatModel(M.catLook.catLookWithBreed(look, a.breed), st, M.G.adult);
   }
   const st = look.kit ? 'baby' : look.young ? 'young' : 'adult';
   const lk = M.rabbitLook.rabbitLookWithBreed(look, a.breed);

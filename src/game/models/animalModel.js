@@ -425,7 +425,7 @@ export function buildAnimalModel(speciesId, look, breedOfAnimal = null, stage = 
   // les autres espèces passent par le modèle commun ci-dessous.
   // (cheval réaliste du GLB ; s'il n'est pas chargé, le cheval sculpté)
   if (speciesId === 'horse') return buildRealHorseModel(look, breedOfAnimal) ?? buildHorseModel(look, breedOfAnimal);
-  // Chat réaliste (GLB : chaton de FainoDS pour les bébés, chat de Claire sinon) ; s'il n'est pas encore chargé (ou dans
+  // Chat réaliste (GLB : chat de Claire, à tous les âges) ; s'il n'est pas encore chargé (ou dans
   // les tests), le chat procédural. (Race : look.breed, sinon celle de l'animal — anciennes sauvegardes —, sinon
   // devinée par la robe ; stade : look.kitten pour le chaton, look.young pour le jeune, voir AnimalEntity.build.)
   if (speciesId === 'cat') {

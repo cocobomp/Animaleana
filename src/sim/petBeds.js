@@ -1,4 +1,4 @@
-// 🧺 Les paniers des chiens et des chats : six modèles, huit couleurs, à petit prix, et la bonne taille pour chacun.
+// 🧺 Les paniers des chiens et des chats : six modèles, sept couleurs, à petit prix, et la bonne taille pour chacun.
 // Règles seules (ni 3D ni écran) : la fiche de l'animal (src/ui/petBed.js) et tout magasin qui en vend passent par ici.
 // Dans la partie, deux champs facultatifs : a.bed = { model, color } (son panier) et a.beds = [modèles à lui]. Sans eux :
 // le panier d'osier, offert.
@@ -21,7 +21,7 @@ export const BED_MODELS = {
 
 /** Les couleurs, les mêmes pour tous les modèles (en changer est gratuit). */
 export const BED_COLORS = {
-  linen: 0xdccdb2, grey: 0x8d979e, clay: 0xb27a62, rose: 0xd99aa6, lilac: 0xa592c0, sky: 0x7fa6bf, sage: 0x8fa283, honey: 0xd2a24c,
+  linen: 0xdccdb2, grey: 0x8d979e, clay: 0xb27a62, rose: 0xd99aa6, lilac: 0xa592c0, sky: 0x7fa6bf, sage: 0x8fa283,
 };
 /** Couleurs du panier offert : des tons calmes, un différent pour chacun. */
 const FIRST_COLORS = ['linen', 'grey', 'clay', 'sage', 'sky'];

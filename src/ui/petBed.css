@@ -5,7 +5,7 @@
   #panel:has(.pb-sheet) { max-height: 88vh; }
 }
 .pb-sheet { gap: 12px; }
-.pb-sheet .ts-photo .ts-pic { aspect-ratio: 36 / 25; }
+.pb-sheet .ts-photo .ts-pic { aspect-ratio: 36 / 21; }
 .pb-models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pb-model {
   display: grid; justify-items: center; gap: 1px; padding: 0 0 7px; overflow: hidden; background: #fff;
@@ -17,7 +17,12 @@
 .pb-model small { font-size: 0.84rem; font-weight: 600; color: var(--ts-leather); }
 .pb-pic { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; --thumb-bg: var(--ts-paper); }
 .pb-pic img { width: 100%; height: 100%; object-fit: cover; }
-.pb-colors { gap: 9px; }
+.pb-colors { gap: 7px; }
+@media (max-width: 380px) {
+  .pb-colors { gap: 4px; }
+}
+/* Le bouton reste sous le pouce, même quand il faut défiler */
+.pb-sheet .ts-buy { position: sticky; bottom: 8px; z-index: 1; opacity: 1; box-shadow: 0 0 0 8px var(--bg); }
 
 .pb-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 6px 14px 6px 6px; text-align: left;

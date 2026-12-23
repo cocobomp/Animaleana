@@ -28,7 +28,6 @@ export const PET_BED_FR = {
   pb_color_lilac: 'Lilas',
   pb_color_sky: 'Bleu ciel',
   pb_color_sage: 'Vert sauge',
-  pb_color_honey: 'Miel',
 };
 
 export const PET_BED_EN = {
@@ -59,5 +58,4 @@ export const PET_BED_EN = {
   pb_color_lilac: 'Lilac',
   pb_color_sky: 'Sky blue',
   pb_color_sage: 'Sage green',
-  pb_color_honey: 'Honey',
 };

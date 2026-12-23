@@ -12,7 +12,7 @@ dans le jeu, ❓ Aide → ℹ️ À propos) :
   maillage n'est pas dans le jeu).
 
 **Chatons** : depuis le 23/12/2026, le même chat aux proportions d'un petit (`KITTEN_SHAPE` dans `src/sim/catLook.js`,
-passe 5a de `deformCat`, pupilles larges). Le modèle « Kitten » de FainoDS (`cat_kitten.glb`, 0,73 Mo, yeux peints, museau
+passe 5b de `deformCat`, pupilles larges). Le modèle « Kitten » de FainoDS (`cat_kitten.glb`, 0,73 Mo, yeux peints, museau
 de peluche) n'est plus dans le jeu ; ce qui en parle plus bas décrit sa fabrication (`build.sh kitten`), dont la boule sur
 le flanc est encore issue (`hd/boule.mjs`).
 
@@ -285,7 +285,5 @@ lui-même, caméra par défaut (chats à 8–20 m, tous en version réduite) : 2
 qualité haute (procédural : 754 appels, 2 000 000 de triangles). Le chat réaliste coûte 3 à 4 fois plus de calcul
 d'animation (mixeur, pieds au sol) mais 2 à 4 fois moins de dessin : l'image complète est moins chère, sur téléphone
 comme sur ordinateur. Au loin il n'est animé qu'une image sur deux (`FAR_STEP`), hors du champ une sur trois.
-- **Tête sculptée** (`src/game/models/catSculpt.js`, adultes) : crâne arrondi, stop, arête du nez, coussinets, menton et
-  pommettes dans les sommets ; paupières immobiles en amande autour du globe (`almondRim`, forme selon la race : `almondOf`),
-  dans le même maillage que la paupière qui cligne ; narines, sillon et fente de la bouche en relief dans le shader
-  (`catFaceRelief`, `catCoat.js`). Le chaton de FainoDS, déjà sculpté, n'est pas touché.
+- **Tête** : portée par le modèle lui-même (`hd/`, plus haut), sans sculpture dans le jeu. `deformCat` (`catReal.js`) y ajoute
+  le crâne bombé entre les oreilles (`CROWN`, passe 5a), le visage du chaton (5b), les yeux (5c) et le raccord au cou (5d).

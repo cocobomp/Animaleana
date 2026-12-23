@@ -72,19 +72,20 @@ describe('le magasin', () => {
   });
 
   it('la vendeuse est entière dès le début, lève la main puis la repose', () => {
-    const { seller } = market.petMarketModel('Animalerie');
+    const { host, seller } = market.petMarketModel('Animalerie');
+    for (const part of ['root', 'head', 'torso']) expect(seller[part], part).toBeInstanceOf(THREE.Object3D); // (Interiors.sellerLooks)
     const isWhole = () => seller.root.traverse((o) => expect(o.quaternion.toArray().every(Number.isFinite), o.name).toBe(true));
     const hand = new THREE.Vector3();
     const handY = () => {
       seller.root.updateMatrixWorld(true);
-      return seller.avatar.elbows[1].localToWorld(hand.set(0, -0.2, 0)).y;
+      return seller.elbows[1].localToWorld(hand.set(0, -0.2, 0)).y;
     };
     isWhole();
     const rest = handY();
-    seller.greet();
-    for (let i = 0; i < 40; i++) seller.update(1 / 30, { x: 0, z: 3 });
+    host.greet();
+    for (let i = 0; i < 40; i++) host.update(1 / 30);
     expect(handY()).toBeGreaterThan(rest + 0.4);
-    for (let i = 0; i < 90; i++) seller.update(1 / 30, { x: 0, z: 3 });
+    for (let i = 0; i < 90; i++) host.update(1 / 30);
     expect(handY()).toBeCloseTo(rest, 1);
     isWhole();
   });

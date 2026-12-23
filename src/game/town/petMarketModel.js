@@ -73,13 +73,14 @@ export function petMarketModel(label) {
     { key: 'plant', at: [6.4, FLOOR, 4.4], scale: 4, rot: 2 },
     { key: 'plant', at: [2.2, FLOOR, -4.45], scale: 3, rot: 0.6 },
   ]);
-  const seller = marketSeller();
-  s.detail.add(still, glow, glass, sets.signs.build(), tank.group, furniture, seller.root);
+  const host = marketSeller();
+  s.detail.add(still, glow, glass, sets.signs.build(), tank.group, furniture, host.avatar.root);
   s.rects.push(...RECTS);
   bakeShell(s);
   return {
     ...s,
-    seller,
+    host,
+    seller: host.avatar, // (Interiors.sellerLooks : elle te suit des yeux)
     stands: { hall: [0, 2.9] },
     spots: {},
     update: (t) => tank.update(t),

@@ -14,6 +14,7 @@
 // coffre ne va qu'à un poney, sur place.
 
 import { GEAR, SIZES, freeStock, stockKey, parseKey, defaultSize, fitReason, sizeFor, ensureTack, isAway as isAwayGear } from './gear.js';
+import { isHandTool } from './groundworkGear.js';
 import { TOOLS, hasTool } from './tools.js';
 
 /** Provisions : on en trouve partout (on n'a pas besoin de les acheter). */
@@ -37,6 +38,9 @@ export const capacityFor = (vehicle) => CAPACITY[vehicle] ?? CAPACITY.car;
 /** Les familles d'objets, dans l'ordre d'affichage du coffre. */
 export const CARGO_KINDS = ['supply', 'gear', 'tool'];
 
+/** À toi, pas à un animal : la bombe sur ta tête, le stick et les plots du travail à pied sous le bras. */
+const isYours = (def) => !!def?.species.includes('rider') || isHandTool(def);
+
 let ITEMS = null;
 let BY_ID = null;
 
@@ -49,7 +53,7 @@ export function cargoItems() {
   const out = [];
   for (const [id, d] of Object.entries(SUPPLIES)) out.push({ id, kind: 'supply', emoji: d.emoji, size: d.size });
   for (const [gid, d] of Object.entries(GEAR)) {
-    if (d.species.includes('rider')) continue; // les bombes voyagent avec le cavalier (voir luggageOnArrival)
+    if (isYours(d)) continue; // les bombes voyagent avec le cavalier (voir luggageOnArrival)
     // (la taille par défaut d'abord : 'saddle' avant 'saddle@pony')
     const sizes = d.sizes ? [defaultSize(gid), ...SIZES.filter((x) => d.sizes.includes(x) && x !== defaultSize(gid))] : [null];
     for (const fit of sizes) out.push({ id: stockKey(gid, fit), kind: 'gear', emoji: d.emoji, size: gearSize(d), species: d.species, gear: gid, fit });
@@ -247,7 +251,7 @@ export function luggageOnArrival(profile, cargo, travellers, destId) {
     for (const g of Object.values(a.gear ?? {})) if (g?.item && GEAR[g.item]) add(stockKey(g.item, g.size ?? defaultSize(g.item)));
   }
   // Les bombes voyagent avec le cavalier (sur sa tête, pas dans le coffre) : on ne part jamais sans.
-  for (const [k, n] of Object.entries(profile.items ?? {})) if (GEAR[k]?.species.includes('rider') && n > 0) add(k, n);
+  for (const [k, n] of Object.entries(profile.items ?? {})) if (isYours(GEAR[k]) && n > 0) add(k, n);
   const tools = Object.keys(cargo?.items ?? {}).filter((id) => TOOLS[id] && !SUPPLIES[id] && !GEAR[id]);
   const supplies = {};
   for (const id of Object.keys(SUPPLIES)) if (inCargo(cargo, id)) supplies[id] = inCargo(cargo, id);

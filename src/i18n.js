@@ -25,6 +25,7 @@ import { SCENERY_FR, SCENERY_EN } from './ui/sceneryTexts.js'; // qualité graph
 import { INTERIOR_FR, INTERIOR_EN } from './ui/interiorTexts.js'; // coins des bâtiments où l'on entre (int_*)
 import { PRAISE_FR, PRAISE_EN } from './ui/praiseTexts.js'; // 🤚 « Bravo ! » / « Rassure-le » en selle (pr_*)
 import { LEGMUD_FR, LEGMUD_EN } from './ui/legMudTexts.js'; // 🧦 ses chaussettes de boue (mg_pansage_legmud*)
+import { GROUNDWORK_FR, GROUNDWORK_EN } from './ui/groundworkTexts.js'; // 🐴 le travail à pied
 import { LEAD_FR, LEAD_EN } from './ui/leadTexts.js'; // 🐴 chevaux au licol et au pré, poneys miniatures, amazone
 import { PETS3D_FR, PETS3D_EN } from './ui/pets3dTexts.js'; // soins des compagnons en 3D (mg_*3d)
 import { KEYS_FR, KEYS_EN } from './ui/keysTexts.js'; // ⌨️ les touches sur ordinateur (key_*, ks_*, kc_*)
@@ -5106,6 +5107,8 @@ Object.assign(fr, RIDE_CARD_FR); // 🏇 la carte « Ta balade » (src/sim/rideL
 Object.assign(en, RIDE_CARD_EN);
 Object.assign(fr, LEAD_FR); // 🐴 au licol, au pré, amazone (src/sim/leading.js)
 Object.assign(en, LEAD_EN);
+Object.assign(fr, GROUNDWORK_FR); // 🐴 le travail à pied (src/game/Groundwork.js)
+Object.assign(en, GROUNDWORK_EN);
 Object.assign(fr, SCENERY_FR); // qualité graphique (src/ui/qualitySettings.js)
 Object.assign(en, SCENERY_EN);
 Object.assign(fr, INTERIOR_FR); // animalerie, refuge, clinique, maison des animaux (src/game/interiorPlaces.js)

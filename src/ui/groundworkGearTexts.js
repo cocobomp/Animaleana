@@ -1,0 +1,46 @@
+// Textes du matériel de travail à pied (src/sim/groundworkGear.js) : nom (gear_…), phrase (tk_d_…), effet (geard_…).
+// Étalés dans TACK_FR / TACK_EN (tackTexts.js).
+
+export const GROUNDWORK_GEAR_FR = {
+  tk_cat_groundwork: 'Travail à pied',
+  tk_slot_hand: 'Pour toi',
+  tk_yours: 'C\'est à toi !',
+  gear_owned: 'Tu l\'as déjà, un seul suffit.',
+  gear_workStick: 'Stick de travail',
+  tk_d_workStick: 'Comme un bras plus long, avec une petite corde au bout. Il montre le chemin, il ne tape jamais.',
+  geard_workStick: 'Il répond plus vite pour accélérer, reculer et céder les hanches.',
+  gear_lungeLine: 'Longue longe',
+  tk_d_lungeLine: 'Huit mètres de corde toute douce.',
+  geard_lungeLine: 'Un plus grand cercle : il est à l\'aise au trot et au galop.',
+  gear_cavesson: 'Caveçon',
+  tk_d_cavesson: 'Un licol de travail rembourré : la longe s\'attache sur le dessus du nez.',
+  geard_cavesson: 'Il répond plus vite pour ralentir, changer de main et venir.',
+  gear_groundCones: 'Plots',
+  tk_d_groundCones: 'Quatre plots souples, posés autour de toi.',
+  geard_groundCones: 'Ils dessinent le rond : plus facile d\'avoir trois étoiles.',
+  gear_groundPoles: 'Barres de couleur',
+  tk_d_groundPoles: 'Quatre barres peintes à la place des barres en bois de la ferme.',
+  geard_groundPoles: 'Il les voit mieux : plus facile d\'avoir trois étoiles aux barres et au saut.',
+};
+
+export const GROUNDWORK_GEAR_EN = {
+  tk_cat_groundwork: 'Groundwork',
+  tk_slot_hand: 'For you',
+  tk_yours: 'It\'s yours!',
+  gear_owned: 'You already have it, one is enough.',
+  gear_workStick: 'Training stick',
+  tk_d_workStick: 'Like a longer arm, with a little cord at the end. It shows the way, it never hits.',
+  geard_workStick: 'He answers faster to speed up, back up and move his hips.',
+  gear_lungeLine: 'Long lunge line',
+  tk_d_lungeLine: 'Eight metres of really soft rope.',
+  geard_lungeLine: 'A bigger circle: he feels good at trot and canter.',
+  gear_cavesson: 'Cavesson',
+  tk_d_cavesson: 'A padded training halter: the line clips on top of the nose.',
+  geard_cavesson: 'He answers faster to slow down, change sides and come to you.',
+  gear_groundCones: 'Cones',
+  tk_d_groundCones: 'Four soft cones, set around you.',
+  geard_groundCones: 'They draw the circle: three stars are easier.',
+  gear_groundPoles: 'Coloured poles',
+  tk_d_groundPoles: 'Four painted poles instead of the farm\'s plain wooden ones.',
+  geard_groundPoles: 'He sees them better: three stars are easier over poles and jumps.',
+};

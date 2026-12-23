@@ -15,6 +15,7 @@ import { farmWording } from './farmWords.js'; // « à l'étable » dans une fer
 import { cloudSupported } from '../cloud/firebase.js'; // (fiches web : seulement dans le jeu en ligne)
 import { feedbackShown } from '../cloud/feedback.js'; // (la fiche 💌 : seulement quand le bouton est là)
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents (en bas de l'aide)
+import { GROUNDWORK_HELP } from './groundworkTexts.js';
 
 // where : bâtiment ('refuge', 'petshop', 'stable', 'tackroom', 'pen', 'paddock', 'kennel', 'hutch', 'vet', 'house', 'jobs')
 //         ou bouton de l'écran ('hud:farm', 'hud:travel', 'hud:journal', 'hud:animals', 'hud:time')
@@ -134,6 +135,7 @@ const TOPICS = [
     keys: 'mener licol cordelette longe pré paddock box rentrer sortir chien rassembler mini falabella poney lead halter rope field stall bring in turn out dog gather miniature pony',
     steps: { fr: ['Mets un licol ou une cordelette à ton cheval (fiche → Équipement).', 'Touche-le → « Mener au licol » : il marche à ta droite. Marche : il va au pas. Cours : il trotte.', 'Au paddock, le gros bouton « Lâcher au pré » : il broute, se roule et joue. Dans l\'écurie : « Mettre au box ».', 'À cheval, tu peux en mener deux de plus. Ou demande au chien : paddock → « Le chien rentre les chevaux ».', 'Les poneys miniatures (Falabella, Mini-Shetland) ne se montent pas, mais ils adorent être menés.'],
       en: ['Put a halter or a neck rope on your horse (card → Equipment).', 'Tap it → "Lead on the halter": it walks on your right. Walk: it walks. Run: it trots.', 'In the paddock, the big "Turn out" button: it grazes, rolls and plays. In the stable: "Put in the stall".', 'On horseback you can lead two more. Or ask the dog: paddock → "The dog brings the horses in".', 'Miniature ponies (Falabella, Mini Shetland) are not ridden, but they love being led.'] } },
+  GROUNDWORK_HELP, // 🐴 il tourne autour de toi (src/game/Groundwork.js)
   { id: 'sidesaddle', icon: '👒', where: 'tackroom', needs: HORSE,
     title: { fr: 'Monter en amazone', en: 'Ride side saddle' },
     keys: 'amazone selle d\'amazone jambes côté monter side saddle sidesaddle ride legs',

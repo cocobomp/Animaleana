@@ -1052,6 +1052,9 @@ export function puffAt(P, pos, i, B, out) {
   return out.set(P.puffN[i * 3], P.puffN[i * 3 + 1], P.puffN[i * 3 + 2]).multiplyScalar(lump * pm * under);
 }
 
+/** Écart de cap au-delà duquel un demi-tour commencé garde son côté (rad). */
+const TURN_KEEP = 2.2;
+
 /**
  * Mixeur d'un mouton : allures fondues selon la vitesse (chaque clip joué à vitesse réelle ÷ vitesse naturelle de son
  * gabarit : les sabots posés ne glissent pas, tenus sur place par footLock), postures (debout, couché, endormi) et leurs
@@ -1448,7 +1451,12 @@ export class RealSheepAnim {
     }
     const pz = this.pivotZAt(speed);
     this.pzW = pz;
-    return { turn: Math.sign(diff) * Math.min(ad, dt * tr(speed) * this.brake), speed: v, pz };
+    // (cible presque dans son dos : il finit son demi-tour du côté commencé — le veau, dont la mère s'éloignait, hésitait
+    // d'un côté à l'autre et la laissait partir)
+    const isBehind = ad > TURN_KEEP && this.turnSide;
+    const side = isBehind ? this.turnSide : Math.sign(diff);
+    this.turnSide = ad > 0.3 ? side : 0;
+    return { turn: side * Math.min(ad, dt * tr(speed) * this.brake), speed: v, pz };
   }
 
   /**

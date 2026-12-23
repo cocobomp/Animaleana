@@ -23,6 +23,7 @@ const COUNT = { low: 6, high: 8 };
 const STOP = { chance: 0.55, min: 4, more: 6 }; // part des carrefours où l'on s'arrête ; secondes
 export const SPREAD = 0.55; // (m) : on ne marche pas tous sur la même ligne
 const ROOM = 0.78; // (m) : ils s'écartent devant elle
+const PET_ROOM = 0.62; // (m) : et devant ses chiens
 const GREET_NEAR = 6; // (m) : assis, on lui fait coucou
 
 export class TownFolk {
@@ -88,7 +89,8 @@ export class TownFolk {
       this.hail(w, dt);
       return;
     }
-    this.makeWay(w, dt);
+    this.makeWay(w, this.game.player.position, { room: ROOM, dt });
+    for (const e of this.game.entities.values()) if (!e.bagged) this.makeWay(w, e.position, { room: PET_ROOM, dt });
     if (w.isHeld || w.path.length) return;
     w.rest -= dt;
     if (w.stopAt) w.face(w.stopAt.look, dt);
@@ -103,14 +105,13 @@ export class TownFolk {
     w.wave(2);
   }
 
-  /** Elle passe : ils font un pas de côté (on ne traverse personne). */
-  makeWay(w, dt) {
-    const p = this.game.player.position;
+  /** Quelqu'un passe en p : ils font un pas de côté (on ne traverse personne). */
+  makeWay(w, p, { room, dt }) {
     const dx = w.position.x - p.x;
     const dz = w.position.z - p.z;
     const d = Math.hypot(dx, dz);
-    if (d >= ROOM || d < 1e-3) return;
-    const push = Math.min(ROOM - d, dt * 2.4) / d;
+    if (d >= room || d < 1e-3) return;
+    const push = Math.min(room - d, dt * 2.4) / d;
     w.position.x += dx * push;
     w.position.z += dz * push;
     this.game.world.resolveCollisions(w.position, 0.3);

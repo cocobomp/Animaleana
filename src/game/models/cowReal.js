@@ -345,7 +345,7 @@ function bendLongHorns(base, P, pos, nrm, heads, B) {
     const T1 = V(sx * cv.t1[0], cv.t1[1], cv.t1[2]).normalize();
     const N = 40;
     const L = len * cv.reach;
-    const tan = (u) => (u < 0.15 ? ax.clone().lerp(T0, smoothK(0, 0.15, u)) : T0.clone().lerp(T1, smoothK(0.3, 1, u))).normalize();
+    const tan = (u) => (u < 0.22 ? ax.clone().lerp(T0, smoothK(0, 0.22, u)) : T0.clone().lerp(T1, smoothK(0.3, 1, u))).normalize();
     const T = [];
     const C = [V()];
     for (let k = 0; k <= N; k++) {
@@ -366,7 +366,8 @@ function bendLongHorns(base, P, pos, nrm, heads, B) {
       q.setFromUnitVectors(ax, t);
       // (base un peu plus forte, pointe fine)
       const thick = (1 + 0.18 * smoothK(0, 0.2, u) * (1 - u) - 0.25 * smoothK(0.6, 1, u)) * (1 + (cv.thick - 1) * (1 - u));
-      c.add(r.applyQuaternion(q).multiplyScalar(thick)).add(o);
+      // (sous la base, la corne reste plantée dans le crâne)
+      c.add(r.applyQuaternion(q).multiplyScalar(1 + (thick - 1) * smoothK(0, 0.12, u))).addScaledVector(ax, Math.min(0, a)).add(o);
       pos[i * 3] += (c.x - pos[i * 3]) * w;
       pos[i * 3 + 1] += (c.y - pos[i * 3 + 1]) * w;
       pos[i * 3 + 2] += (c.z - pos[i * 3 + 2]) * w;
@@ -405,6 +406,14 @@ function pollHorns(base, P, pos, nrm, part, heads, capH) {
       if (P.part[i * 4] > 0.1 && side(i)) len = Math.max(len, (pos[i * 3] - o.x) * ax.x + (pos[i * 3 + 1] - o.y) * ax.y + (pos[i * 3 + 2] - o.z) * ax.z);
     }
     if (len < 0.01) continue;
+    // (rayon de la corne à sa base)
+    let foot = 0;
+    for (let i = 0; i < n; i++) {
+      if (!(P.part[i * 4] > 0.3) || !side(i)) continue;
+      const rel = _v.set(pos[i * 3] - o.x, pos[i * 3 + 1] - o.y, pos[i * 3 + 2] - o.z);
+      const a = rel.dot(ax);
+      if (a < len * 0.12) foot = Math.max(foot, rel.addScaledVector(ax, -a).length());
+    }
     for (let i = 0; i < n; i++) {
       if (!(P.part[i * 4] > 0.1) || !side(i)) continue;
       const w = clamp((P.part[i * 4] - 0.1) / 0.3, 0, 1);
@@ -412,9 +421,9 @@ function pollHorns(base, P, pos, nrm, part, heads, capH) {
       const a = rel.dot(ax);
       const r = rel.addScaledVector(ax, -a);
       const u = clamp(a / len, 0, 1);
-      // (dôme : hauteur capH au sommet, la section se resserre un peu vers le haut)
-      const h = a > 0 ? capH * Math.sin(u * Math.PI * 0.5) : a;
-      const c = _w.copy(o).addScaledVector(ax, h).addScaledVector(r, 1 - 0.3 * u);
+      // (dôme : hauteur capH au sommet, pas plus large que la base — la corne est courbe, ses tranches s'écartent de l'axe)
+      const h = (a > 0 ? capH * Math.sin(u * Math.PI * 0.5) : a) - POLL_INSET;
+      const c = _w.copy(o).addScaledVector(ax, h).addScaledVector(r, Math.min(1, foot / Math.max(1e-6, r.length())) * POLL_WIDTH * Math.cos(u * Math.PI * 0.5));
       pos[i * 3] += (c.x - pos[i * 3]) * w;
       pos[i * 3 + 1] += (c.y - pos[i * 3 + 1]) * w;
       pos[i * 3 + 2] += (c.z - pos[i * 3 + 2]) * w;
@@ -425,9 +434,29 @@ function pollHorns(base, P, pos, nrm, part, heads, capH) {
       nrm[i * 3 + 2] = nv.z;
     }
   }
+  // (le bourrelet du crâne qui portait la corne s'enfonce avec elle)
+  for (let i = 0; i < n; i++) {
+    const h = P.mask[i * 4 + 1];
+    if (!(h > 0.3) || P.aux[i * 4] > 0.3) continue;
+    const s = pos[i * 3] > 0 ? 0 : 1;
+    const bi = base.index.get(s ? 'hornR' : 'hornL');
+    if (bi === undefined) continue;
+    const o = heads[bi];
+    const rel = _v.set(pos[i * 3] - o.x, pos[i * 3 + 1] - o.y, pos[i * 3 + 2] - o.z);
+    const k = 1 - smoothK(0.045, 0.1, rel.length());
+    if (!(k > 0)) continue;
+    pos[i * 3] -= (s ? -1 : 1) * POLL_SINK * k;
+    pos[i * 3 + 1] -= POLL_SINK * 0.35 * k;
+    const nv = _t.set(nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]).lerp(_w.set(s ? -0.75 : 0.75, 0.6, 0), 0.75 * k).normalize();
+    nrm.set([nv.x, nv.y, nv.z], i * 3);
+  }
   // (peinte de la robe, jusqu'au bord de la base)
   for (let i = 0; i < n; i++) part[i * 4] = 0;
 }
+/** Races sans cornes et veaux : enfoncement du bourrelet des cornes (m), largeur gardée et retrait du bouton (m). */
+const POLL_SINK = 0.034;
+const POLL_WIDTH = 0.95;
+const POLL_INSET = 0.007;
 /** Hauteur du chignon sans cornes (m, vache de taille 1) : à peine bombé chez l'adulte, bouton de corne chez le veau. */
 export const POLL_CAP = { adult: 0.006, calf: 0.014 };
 const smoothK = (a, b, x) => {
@@ -439,13 +468,35 @@ const smoothK = (a, b, x) => {
 /** Cornes refaites le long d'une courbe : longues (lyre) ou propres à la race sur la vache (cowHorn : la lutteuse). */
 const curvedHorns = (base, B) => B.hornSize > 1e-3 && (B.hornLong > 0 || (base.kind !== 'bull' && !!B.cowHorn));
 
+/** Rayon du globe de l'œil (m, tools/vache/hd : appliquer.mjs, taureau.py). */
+const EYE_RADIUS = { cow: 0.0377, bull: 0.0415 };
+
+/** Veau : face courte, le bout du museau ramené vers les yeux. */
+const CALF_FACE = { dir: [0, -0.42, 0.91], from: [0, 1.2, 0.93], cut: 0.2 };
+function shortenFace(P, pos, rise) {
+  const { dir, from, cut } = CALF_FACE;
+  for (let i = 0; i < P.count; i++) {
+    if (!(P.mask[i * 4 + 1] > 0.5)) continue;
+    const t = (pos[i * 3 + 1] - rise - from[1]) * dir[1] + (pos[i * 3 + 2] - from[2]) * dir[2];
+    if (t <= 0) continue;
+    pos[i * 3 + 1] -= dir[1] * t * cut;
+    pos[i * 3 + 2] -= dir[2] * t * cut;
+  }
+}
+
+/** Sommet de la tête le plus en avant. */
+function foremostHeadVertex(P, pos) {
+  let best = -1;
+  for (let i = 0; i < P.count; i++) if (P.mask[i * 4 + 1] > 0.5 && (best < 0 || pos[i * 3 + 2] > pos[best * 3 + 2])) best = i;
+  return best;
+}
+
 function shapeFor(base, B) {
   const lyre = curvedHorns(base, B);
   const cv = hornCurve(base, B);
-  // (sans cornes — races sans cornes, veaux — : chignon, sur la vache de Lyndon Daniels ; le taureau, dont la corne est
-  // portée tout entière par son os, la rentre sans pyramide)
-  const poll = !(B.hornSize > 1e-3) && base.kind !== 'bull' ? (B.calf ? POLL_CAP.calf : POLL_CAP.adult) : 0;
-  const key = `${B.legs.toFixed(3)}|${(B.girth ?? 1).toFixed(3)}|${(B.depth ?? 1).toFixed(3)}${lyre ? `|lyre${[...cv.t0, ...cv.t1, cv.reach, cv.thick].map((x) => x.toFixed(2)).join(',')}` : ''}${poll ? `|poll${poll}` : ''}`;
+  // (sans cornes — races sans cornes, veaux — : chignon)
+  const poll = !(B.hornSize > 1e-3) ? (B.calf ? POLL_CAP.calf : POLL_CAP.adult) : 0;
+  const key = `${B.legs.toFixed(3)}|${(B.girth ?? 1).toFixed(3)}|${(B.depth ?? 1).toFixed(3)}${lyre ? `|lyre${[...cv.t0, ...cv.t1, cv.reach, cv.thick].map((x) => x.toFixed(2)).join(',')}` : ''}${poll ? `|poll${poll}` : ''}${B.calf ? '|veau' : ''}`;
   let S = base.shapes.get(key);
   if (S) return S;
   const P = base.prim;
@@ -458,6 +509,9 @@ function shapeFor(base, B) {
     base.ref = { topY: top };
   }
   const pos = shapePositions(base, P, J, B, base.ref);
+  const isShortFaced = B.calf && base.kind !== 'bull';
+  const noseTip = isShortFaced ? foremostHeadVertex(P, pos) : -1;
+  if (isShortFaced) shortenFace(P, pos, J.D[base.index.get('head')].y);
   // (cornes en lyre : positions et normales propres à ce gabarit)
   let nrm = P.nrm;
   let part = P.part;
@@ -518,18 +572,24 @@ function shapeFor(base, B) {
   for (let i = 0; i < n * 3; i++) boxPos[i] += P.dPos[i];
   const boneBox = growBoneBoxes(growBoneBoxes(emptyBoneBoxes(base.nb), pos, P.si, P.sw, n), boxPos, P.si, P.sw, n);
   const measure = measureSheep(base, pos, J.heads);
-  // (yeux : les sommets de la primitive des yeux, sinon ceux notés par tools/vache/tex.mjs — taureau, yeux peints)
+  // (veau : le même bout de museau que l'adulte ; la face raccourcie, le plus avancé était 4 cm plus haut et le licol penchait)
+  if (noseTip >= 0) measure.nose.fromArray(pos, noseTip * 3);
+  // (dans le plan du milieu : pris sur un naseau, il penchait le licol)
+  measure.nose.x = 0;
+  // (yeux : les sommets de la primitive des yeux, sinon ceux notés dans le fichier)
   if (eyePos) {
     const acc = V();
     const accL = V();
     let nL = 0;
     const c = base.eye.count;
     for (let i = 0; i < c; i++) {
-      acc.add(_v.set(0, eyePos[i * 3 + 1], eyePos[i * 3 + 2]));
+      // (centre du globe, retrouvé depuis sa surface : l'œil n'en est que la calotte visible)
+      const at = _v.fromArray(eyePos, i * 3).addScaledVector(_w.fromArray(base.eye.nrm, i * 3), -EYE_RADIUS[base.kind]);
       if (eyePos[i * 3] > 0) {
-        accL.add(_v.set(eyePos[i * 3], eyePos[i * 3 + 1], eyePos[i * 3 + 2]));
+        accL.add(at);
         nL++;
       }
+      acc.add(at.setX(0));
     }
     measure.eye.copy(acc.multiplyScalar(1 / c));
     if (nL) measure.eyeL.c.copy(accL.multiplyScalar(1 / nL));
@@ -701,7 +761,7 @@ function hairCards(base, S, B) {
   const src = densifyLocks(P, { pos, nrm: P.smoothN, si: P.si, sw: P.sw }, kindOf, hlOf, thighOf, cand, fringe);
   // (mèches étroites et longues, serrées, en deux cartes croisées, sur une toile de poils fins à jours : larges de 6 à
   // 9 cm et semées tous les 5 cm, elles faisaient des feuilles plates clairsemées, la robe marbrée visible entre elles)
-  const picks = spreadLocks(cand, src.pos, base.kind === 'bull' ? 0.028 : 0.034, 1100).map(({ i, hl, thigh }) => ({
+  const picks = spreadLocks(cand, src.pos, base.kind === 'bull' ? 0.028 : 0.034, 1020).map(({ i, hl, thigh }) => ({
     i,
     // (plus longues en bas des flancs — la jupe — et à la culotte ; le dos garde un poil plus court)
     len: B.hair * (thigh ? 1.25 : 0.75 + 0.7 * (1 - clamp(hl, 0, 1))) * (0.8 + 0.4 * lockHash(i + 5)),
@@ -854,7 +914,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
     eyes.name = 'cow_eyes';
     eyes.bind(skeleton, new THREE.Matrix4());
     eyes.castShadow = false;
-    eyes.receiveShadow = true;
+    eyes.receiveShadow = false; // (l'ombre des paupières s'y tramait en points noirs)
     root.add(eyes);
     hb.meshes.push(eyes);
   }
@@ -1033,6 +1093,18 @@ export function pickCowGait(prev, u) {
   return g;
 }
 
+/** Sommets les plus avancés d'une liste dans les 26 directions d'un cube (faces, arêtes, coins). */
+function extremeVertices(pos, ids) {
+  const found = new Set();
+  for (let d = 0; d < 27; d++) {
+    const [x, y, z] = [(d % 3) - 1, (Math.floor(d / 3) % 3) - 1, Math.floor(d / 9) - 1];
+    if (!ids.length || (!x && !y && !z)) continue;
+    const reach = (i) => pos[i * 3] * x + pos[i * 3 + 1] * y + pos[i * 3 + 2] * z;
+    found.add(ids.reduce((best, i) => (reach(i) > reach(best) ? i : best)));
+  }
+  return found;
+}
+
 /**
  * Mixeur d'une vache : celui du mouton (RealSheepAnim : allures sans glissement, postures et transitions de ruminant —
  * se coucher à genoux, se relever l'arrière d'abord —, regard, oreilles, sol, footLock), avec les gestes de la vache :
@@ -1085,10 +1157,10 @@ export class RealCowAnim extends RealSheepAnim {
       const own = new Set([model.bones.indexOf(l.paw), model.bones.indexOf(l.fetlock)]);
       const ids = [];
       for (let i = 0; i < P.count; i++) if (own.has(P.domBone[i]) && P.mask[i * 4 + 3] > 0.2) ids.push(i);
-      const step = Math.max(1, Math.floor(ids.length / 32));
-      for (let j = 0; j < ids.length; j += step) {
-        const bi = P.domBone[ids[j]];
-        this.hoofPts.push({ b: model.bones[bi], p: V().fromArray(S.pos, ids[j] * 3).applyMatrix4(model.skeleton.boneInverses[bi]) });
+      // (les sommets extrêmes dans 26 directions : la pince et les talons y sont toujours, quel que soit le maillage)
+      for (const i of extremeVertices(S.pos, ids)) {
+        const bi = P.domBone[i];
+        this.hoofPts.push({ b: model.bones[bi], p: V().fromArray(S.pos, i * 3).applyMatrix4(model.skeleton.boneInverses[bi]) });
       }
     }
     const H = base.heads;
@@ -1444,6 +1516,9 @@ export function realCowPose(md, kind, s = 1, t = null) {
   return true;
 }
 
+/** Écart du veau avec le flanc de sa mère quand il tète (rad). */
+const NURSE_ANGLE = 0.55;
+
 /** Place du veau qui tète : à côté de sa mère, tourné vers sa croupe, la tête sous son ventre devant la mamelle. */
 export function calfNurseSpot(e, mother, out) {
   const ms = (mother.scale ?? 1) * (mother.model?.size ?? 1);
@@ -1459,7 +1534,7 @@ export function calfNurseSpot(e, mother, out) {
   const uz = mother.position.z - fz * back * ms;
   const lat = 0.32 * ms + 0.12 * ks;
   out.set(ux + fx * 0.95 * ks + fz * side * lat, 0, uz + fz * 0.95 * ks - fx * side * lat);
-  return h + Math.PI + side * 0.42;
+  return h + Math.PI + side * NURSE_ANGLE;
 }
 
 /**

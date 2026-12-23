@@ -180,6 +180,17 @@ export const MODEL_CREDITS = [
     },
   },
   {
+    id: 'cow_shape', file: 'cow.glb, bull.glb',
+    what: { fr: 'Vaches et taureaux (forme et relief)', en: 'Cows and bulls (shape and relief)' },
+    title: 'Cow Skin', author: 'GSCreations',
+    url: 'https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b',
+    license: CC_BY,
+    changes: {
+      fr: 'Déformée sur le squelette et les proportions de la vache et du taureau du jeu, retouchée et allégée ; relief, grain et masque repeints, ses textures ne sont pas utilisées.',
+      en: 'Warped onto the skeleton and proportions of the game’s cow and bull, retouched and simplified; relief, grain and mask repainted, its textures are not used.',
+    },
+  },
+  {
     id: 'cow_real', file: 'cow.glb',
     what: { fr: 'Vaches (toutes les races, génisses et veaux)', en: 'Cows (all breeds, heifers and calves)' },
     title: 'Realtime Rancher’s 3D Model Pack · Cow', author: 'Lyndon Daniels',
@@ -199,8 +210,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, os des cornes et du scrotum ajoutés, poids de la peau refaits, 14 animations ajoutées (allures, brouter, manger, se coucher et se relever, couché, ruminer, dormir, meugler, chasser une mouche, secouer la tête), robe changée en carte de grain et masque, races, robes et longues cornes faites par le jeu, occlusion ambiante cuite par sommet, textures WebP et compression meshopt.',
-      en: 'Bones renamed, horn and scrotum bones added, skin weights redone, 14 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, chasing a fly, shaking the head), coat turned into a grain map and mask, breeds, coats and long horns made by the game, per-vertex ambient occlusion baked, WebP textures and meshopt compression.',
+      fr: 'Squelette et carrure gardés, peau remplacée (voir « Cow Skin ») ; os renommés, os des cornes et du scrotum ajoutés, poids de la peau refaits, 14 animations ajoutées (allures, brouter, manger, se coucher et se relever, couché, ruminer, dormir, meugler, chasser une mouche, secouer la tête), robe changée en carte de grain et masque, races, robes et longues cornes faites par le jeu, occlusion ambiante cuite par sommet, textures WebP et compression meshopt.',
+      en: 'Skeleton and build kept, skin replaced (see “Cow Skin”); bones renamed, horn and scrotum bones added, skin weights redone, 14 animations added (gaits, grazing, eating, lying down and getting up, lying, ruminating, sleeping, mooing, chasing a fly, shaking the head), coat turned into a grain map and mask, breeds, coats and long horns made by the game, per-vertex ambient occlusion baked, WebP textures and meshopt compression.',
     },
   },
   {

@@ -29,6 +29,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Moutons (7 races, agneaux) : *Sheep_White_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `sheep.glb` |
 | Chèvres (4 races, chevreaux) : *Goat_White_01* et cornes de *Goat_Brown_01*, Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `goat.glb` |
 | Vaches (11 races, génisses, veaux) : la vache du *Realtime Rancher's 3D Model Pack* | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `cow.glb` |
+| Vaches et taureaux : forme et relief de la peau (*Cow Skin*) | [GSCreations](https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cow.glb`, `bull.glb` |
 | Taureaux (11 races) : *Bull_Brown_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `bull.glb` |
 | Poules rousses et blanches, coqs : *Bird_Chicken_Brown_01*, *Bird_Chicken_White_01* et *Bird_Rooster_Brown_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `hen.glb`, `hen_white.glb`, `rooster.glb` |
 | Petits oiseaux (moineau, hirondelle, oiseaux en vol) : *Bird_Sparrow_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `sparrow.glb` |
@@ -153,7 +154,7 @@ Ces modifications sont faites par les scripts de `tools/chevre/` (voir `tools/ch
 animations). La chèvre sculptée par le code reste le modèle de repli pendant le chargement ou si le fichier ne se
 charge pas.
 
-### La vache (CC0 1.0)
+### La vache (CC0 1.0 et CC BY 4.0)
 
 - La vache du « Realtime Rancher's 3D Model Pack », **Lyndon Daniels**, https://opengameart.org/content/realtime-ranchers-3d-model-pack
   (même pack et même artiste que le cheval), licence CC0 1.0 (domaine public : aucune attribution n'est exigée,
@@ -164,6 +165,11 @@ charge pas.
   de la robe changée en carte de grain et masque (plus de taches ni d'ombres de la photo : les robes des races sont
   peintes par le jeu), textures WebP, compression meshopt, version allégée pour le lointain. Fichier : `cow.glb`,
   vaches, génisses et veaux des 11 races.
+- La peau (forme et relief) : « Cow Skin » par **GSCreations**, https://sketchfab.com/3d-models/f79f2bc987f94c9ead02a36844e7c48b,
+  licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). **Modifié** : déformée sur le squelette et les
+  proportions de la vache ci-dessus, mamelle, œil, mufle et toupillon retouchés, allégée (6 200 triangles), relief, grain et
+  masque repeints dans ses UV ; ses textures d'origine ne sont pas utilisées (`tools/vache/hd`). Reprise
+  pour le taureau, posée sur son squelette et sa carrure (3 104 triangles). Fichiers : `cow.glb`, `bull.glb`.
 
 ### Les personnages réalistes (MIT)
 
@@ -183,8 +189,10 @@ charge pas.
   (`Assets/Animals/Bull_Brown_01`, commit `0943055`), Copyright (c) 2020 Microsoft, licence MIT. **Modifié** : os
   renommés, onglons fondus, os des cornes (bouchons sous les cornes) et du scrotum, poids de la peau refaits, carte de
   normales convertie, 14 animations créées (ni traite, ni tétée, ni gambade de veau : un taureau ne les joue jamais),
-  photo de la robe changée en carte de grain fin et masque (seul l'iris des yeux peints est gardé), textures WebP,
+  textures WebP,
   compression meshopt, version allégée ; ses longues cornes (Highland, Retinta) sont courbées par le jeu selon la race.
+  Depuis le 23 décembre 2026, sa peau est celle de « Cow Skin » (GSCreations, ci-dessus) et l'image de ses yeux celle
+  de la vache de Lyndon Daniels ; squelette, carrure et animations restent les siens.
   Fichier : `bull.glb`, taureaux des 11 races.
 
 Ces modifications sont faites par les scripts de `tools/vache/` (voir `tools/vache/LISEZMOI.md`) et, en jeu, par

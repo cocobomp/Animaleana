@@ -144,7 +144,7 @@ export class Crossing {
       // (l'avion : au hublot, l'aile devant nous ; le bateau : sur le pont avant, au bastingage)
       const plane = this.mode === 'plane';
       pos.set(...(plane ? [4.6, 2.2, 13] : [5.2, 14.2, 13]));
-      const a = (plane ? 2.35 : 0.12) + yaw;
+      const a = (plane ? (isTall ? 2.85 : 2.6) : 0.12) + yaw;
       look.set(pos.x + Math.sin(a), pos.y + pitch + (plane ? -0.12 : -0.05), pos.z + Math.cos(a));
       return isTall ? 74 : 62;
     }

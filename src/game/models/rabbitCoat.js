@@ -9,7 +9,7 @@
 //
 // Robes (src/sim/species.js, SPECIES.rabbit) : unie (noir, blanc, crème), « agouti » quand la seconde couleur est plus
 // claire (ventre, dessous de la queue, menton, tour des yeux et intérieur des pattes clairs : gris, fauve, castor,
-// lynx, roux), panachée (« patches » : fond blanc, oreilles, tour des yeux, papillon du nez et taches du dos colorés).
+// lynx, roux), panachée (« patches » : fond blanc, oreilles, tour des yeux et taches du dos colorés).
 // Les lapereaux de parents différents ont des couleurs mélangées : n'importe quelle couleur convient. Poil ras et
 // velouté du rex (grain effacé, reflet doux) ; yeux de la race (rubis de l'angora blanc). Le même shader pousse la peau
 // le long de la normale (embonpoint, respiration, coupe du salon) et fait frémir le nez (renifler).
@@ -256,11 +256,11 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
     // oreilles bordées plus sombre, nuque un peu rousse chez les agoutis
     c = mix(c, cBase * 0.7, ear * smoothstep(0.6, 0.95, n2) * 0.3);
   } else {
-    // panaché (« broken ») : fond blanc ; oreilles, tour des yeux, papillon du nez, raie du dos et taches colorés
-    float butterfly = face * (1.0 - smoothstep(0.32, 0.5, dn + abs(p.x - cMisc.x) / headLen * 0.4));
+    // panaché (« broken ») : fond blanc ; oreilles, tour des yeux, raie du dos et taches colorés ; museau blanc
+    // (un nez sombre sur une tête blanche faisait une truffe de chien)
     float spots = trunk * smoothstep(0.58, 0.66, n1 + 0.15 * n2 + 0.35 * smoothstep(0.55, 1.0, h));
     float spine = trunk * (1.0 - legs) * smoothstep(0.82, 0.95, h) * (1.0 - smoothstep(0.01, 0.025, ax + (n2 - 0.5) * 0.01));
-    float col = max(max(ear, ring * 0.95), max(butterfly, max(spots * (1.0 - belly), spine)));
+    float col = max(max(ear, ring * 0.95), max(spots * (1.0 - belly), spine));
     col = max(col, tail * (1.0 - tailUnder) * 0.8);
     c = mix(cBase, cSec, clamp(col, 0.0, 1.0));
   }
@@ -496,6 +496,6 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v11');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v12');
   return mat;
 }

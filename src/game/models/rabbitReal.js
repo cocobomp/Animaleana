@@ -20,7 +20,7 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
-import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir } from './rabbitEars.js';
+import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
 import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 import {
@@ -587,6 +587,15 @@ export function deformRabbit(base, B) {
         drop(get(j, p), smooth(0, 0.6, we));
         set(j, p);
       }
+    }
+  }
+  if (B.earDrop && I('ear1L') >= 0) {
+    const crown = lopCrown({ base: H[I('ear1L')], midX: H[headI].x });
+    for (let j = 0; j < n; j++) {
+      const w = Math.min(1, W.skull[j] + wEar(j, 0) + wEar(j, 1));
+      if (!(w > 0)) continue;
+      crown(get(j, p), N[j * 3 + 1], w);
+      set(j, p);
     }
   }
   // 8. Pompon plus gros ou plus petit, autour de la base de la queue.

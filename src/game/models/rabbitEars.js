@@ -25,6 +25,30 @@ export const LOP_EAR_IN = HANG.open;
 /** Lumière qui traverse l'oreille pendante : elle est couchée contre la joue, le contre-jour ne la rosit presque pas. */
 export const LOP_EAR_GLOW = 0.1;
 
+// Crâne du bélier (unité : écart de la base des oreilles au milieu de la tête) : hauteur du sommet au-dessus de cette
+// base, courbure vers les côtés (jusqu'à side), part gardée de ce qui en dépasse (raccord doux sur knee), et de l'avant à l'arrière où il s'applique.
+const CROWN = { top: 0.3, curve: 0.18, side: 1.9, keep: 0.25, knee: 0.25, front: [1.1, 2.3], back: [1.2, 2.2] };
+
+/**
+ * Crâne rond entre des oreilles tombantes : leurs racines, dressées chez le lapin gris, faisaient deux pointes et un
+ * creux. base : base de l'oreille gauche ; midX : milieu de la tête. Rend une fonction qui déplace p ; up : part vers le
+ * haut de sa normale (seul le dessus du crâne remonte), weight : son poids (tête et oreilles).
+ */
+export function lopCrown({ base, midX }) {
+  const unit = Math.abs(base.x - midX);
+  return (p, up, weight) => {
+    const x = (p.x - midX) / unit;
+    const z = (p.z - base.z) / unit;
+    const on = weight * (1 - smooth(CROWN.front[0], CROWN.front[1], z)) * (1 - smooth(CROWN.back[0], CROWN.back[1], -z));
+    if (!(on > 0)) return;
+    const dome = base.y + unit * (CROWN.top - CROWN.curve * Math.min(Math.abs(x), CROWN.side) ** 2);
+    if (p.y > dome) {
+      const over = p.y - dome;
+      p.y -= over * (over / (over + CROWN.knee * unit)) * (1 - CROWN.keep) * on;
+    } else if (Math.abs(x) < 1.2 && p.y > base.y - 0.4 * unit) p.y += (dome - p.y) * smooth(0.2, 0.7, up) * on;
+  };
+}
+
 function frame(along, open) {
   const t = along.clone().normalize();
   const o = open.clone().addScaledVector(t, -open.dot(t)).normalize();

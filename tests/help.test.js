@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { searchHelp } from '../src/ui/help.js';
 
 describe('aide', () => {
+  it('chaque fiche a son propre nom', () => {
+    const ids = searchHelp('').map((topic) => topic.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('trouve la bonne fiche quand on tape une question', () => {
     expect(searchHelp('comment acheter une laisse ?')[0].id).toBe('leash');
     expect(searchHelp('mon cheval est malade')[0].id).toBe('vet');
@@ -28,7 +33,8 @@ describe('aide', () => {
     expect(searchHelp('faire du western')[0].id).toBe('western');
     expect(searchHelp('attraper un veau au lasso')[0].id).toBe('western');
     expect(searchHelp('barrel racing')[0].id).toBe('western');
-    expect(searchHelp('faire du cross')[0].id).toBe('cross');
+    expect(searchHelp('faire du cross')[0].id).toBe('crossCountry');
+    expect(searchHelp('avoir un chien croisé')[0].id).toBe('cross'); // (🐾 les croisés, pas le parcours de troncs)
     // 🐔 Le poulailler
     expect(searchHelp('comment avoir des poules')[0].id).toBe('hens');
     expect(searchHelp('vendre des œufs')[0].id).toBe('hens');

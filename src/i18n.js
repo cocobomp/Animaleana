@@ -33,6 +33,7 @@ import { APP_FR, APP_EN } from './ui/appTexts.js'; // 📱 l'appli des stores (a
 import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 parties gardées dans des fichiers de l'appli (svf_*)
 import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
+import { PET_BED_FR, PET_BED_EN } from './ui/petBedTexts.js'; // 🧺 « Son panier » (pb_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
 import { RIDING_SCHOOL_FR, RIDING_SCHOOL_EN } from './ui/ridingSchoolTexts.js'; // 🧑‍🏫 cours d'équitation (rs_*), 🎥 vues à cheval (rv_*)
 import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses œufs
@@ -302,6 +303,12 @@ const fr = {
   news_title: 'Quoi de neuf ?',
   news_intro: 'Les dernières nouveautés (toutes les autres sont dans ❓ Aide) :',
   news_ok: 'Continuer',
+  news_mix: 'Des croisés :',
+  news_mix_d: 'à l\'animalerie, touche « Un croisé » et choisis deux races : border collie × berger australien, par exemple. Tes animaux de races différentes peuvent aussi avoir des petits.',
+  news_myPet: 'Mon vrai animal :',
+  news_myPet_d: 'à l\'animalerie, envoie une photo de ton chien, de ton chat, de ton cheval… et il arrive à la ferme avec sa race et ses couleurs. La photo n\'est pas gardée.',
+  news_moreBreeds: 'Dix-neuf races de plus :',
+  news_moreBreeds_d: 'dogue allemand, chow-chow, berger des Shetland, angora turc, bleu russe, shire, lipizzan, lapin papillon…',
   news_allFur: 'De vrais pelages pour tous :',
   news_allFur_d: 'chats, lapins, moutons, chèvres, vaches, poneys et tous les chiens. Caresse-les ou brosse-les pour les voir de tout près.',
   news_neckRope: 'La cordelette :',
@@ -1215,7 +1222,6 @@ const fr = {
   ridingBareback_f: 'Tu montes {name} à cru : elle galope moins vite. Choisis l\'allure.',
   do_tack: 'Sellerie (selles, couvertures…)',
   tackRoom: 'Sellerie',
-  tackHelp: 'Achète l\'équipement ici, puis mets-le sur tes animaux depuis leur fiche.',
   gearTitle: 'Équipement',
   gearOnAnimals: 'Sur tes animaux',
   gearNothing: 'Rien pour l\'instant',
@@ -2906,6 +2912,12 @@ const en = {
   news_title: 'What\'s new?',
   news_intro: 'The latest news (everything else is in ❓ Help):',
   news_ok: 'Continue',
+  news_mix: 'Crossbreeds:',
+  news_mix_d: 'at the pet shop, tap "A crossbreed" and pick two breeds: border collie × Australian shepherd, for example. Your animals of different breeds can have babies too.',
+  news_myPet: 'My real pet:',
+  news_myPet_d: 'at the pet shop, send a photo of your dog, cat, horse… and they come to the farm with their breed and their colours. The photo is not kept.',
+  news_moreBreeds: 'Nineteen more breeds:',
+  news_moreBreeds_d: 'Great Dane, chow chow, Shetland sheepdog, Turkish Angora, Russian Blue, Shire horse, Lipizzan, English Spot rabbit…',
   news_allFur: 'Real coats for everyone:',
   news_allFur_d: 'cats, rabbits, sheep, goats, cows, ponies and all the dogs. Stroke or brush them to see their fur up close.',
   news_neckRope: 'The neck rope:',
@@ -3720,7 +3732,6 @@ const en = {
   ridingBareback: 'You are riding {name} bareback: a slower canter. Pick the gait.',
   do_tack: 'Tack room (saddles, blankets…)',
   tackRoom: 'Tack room',
-  tackHelp: 'Buy equipment here, then put it on your animals from their card.',
   gearTitle: 'Equipment',
   gearOnAnimals: 'On your animals',
   gearNothing: 'Nothing yet',
@@ -5161,6 +5172,8 @@ Object.assign(fr, GL_FR); // 3D impossible ou perdue (src/ui/noWebGL.js)
 Object.assign(en, GL_EN);
 Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.js)
 Object.assign(en, SHELL_EN);
+Object.assign(fr, PET_BED_FR); // 🧺 paniers des chiens et des chats (src/ui/petBed.js)
+Object.assign(en, PET_BED_EN);
 Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
 Object.assign(fr, RIDING_SCHOOL_FR); // 🧑‍🏫 cours d'équitation, 🎥 vues à cheval

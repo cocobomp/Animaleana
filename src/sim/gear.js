@@ -15,6 +15,8 @@ import { spend } from './profile.js';
 import { getBreed } from './species.js';
 import { crossBreeds } from './crossBreed.js';
 import { canRide } from './animal.js';
+import { CLASSIC_COLORS, CLASSIC_GEAR, CLASSIC_ORDER } from './classicGear.js';
+import { WESTERN_COLORS, WESTERN_GEAR, WESTERN_ORDER, WESTERN_SECOND, WESTERN_THIRD } from './westernGear.js';
 
 /** Couleurs des couvertures, licols et colliers (les anciennes sauvegardes utilisent ces clés). */
 export const BLANKET_COLORS = { red: 0xb7322c, navy: 0x23395d, green: 0x2f6b45, purple: 0x6b3fa0, pink: 0xe07aa5 };
@@ -35,9 +37,12 @@ export const COLORS = {
   orange: 0xe8731c, // (le tapis citrouille d'Halloween)
   blue: 0x2f62b8,
   brownWhite: 0x6b3c1c,
+  ...CLASSIC_COLORS,
+  ...WESTERN_COLORS,
 };
-/** Deuxième couleur des objets bicolores (la cordelette brune et blanche). */
-export const SECOND_COLORS = { brownWhite: 0xeadcc0 };
+/** Deuxième (et troisième) couleur des objets bicolores : la cordelette brune et blanche, les tapis tissés western. */
+export const SECOND_COLORS = { brownWhite: 0xeadcc0, ...WESTERN_SECOND };
+export const THIRD_COLORS = { ...WESTERN_THIRD };
 
 /** Longueur de la laisse d'un chien (m) : retenue du chien (AnimalEntity) et mou du trait dessiné (Game). */
 export const LEASH_LEN = 1.6;
@@ -105,18 +110,25 @@ export const GEAR = {
   dogCoat: { emoji: '🧥', price: 40, species: ['dog'], slot: 'blanket', type: 'dogCoat', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {}, weather: { rain: true, snow: true, hotAt: 18 } },
   collar: { emoji: '📿', price: 15, species: ['dog', 'cat'], slot: 'neck', type: 'collar', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {} },
   leash: { emoji: '🦮', price: 15, species: ['dog'], slot: 'leash', type: 'leash', discipline: 'pets', fx: {} },
+  // --- Le western complet, et ce qui manquait au classique (un fichier chacun)
+  ...WESTERN_GEAR,
+  ...CLASSIC_GEAR,
 };
+
+/** Les objets d'un rayon, suivis de ceux du western et du classique. */
+const withMore = (id, items = []) => [...items, ...(CLASSIC_ORDER[id] ?? []), ...(WESTERN_ORDER[id] ?? [])];
 
 /** Rayons de la sellerie (ordre d'affichage). */
 export const TACK_CATEGORIES = [
-  { id: 'saddle', emoji: '🏇', items: ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace', 'saddleSide'] },
-  { id: 'bridle', emoji: '🐴', items: ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle'] },
-  { id: 'pad', emoji: '🟦', items: ['saddlePad', 'gelPad', 'padPumpkin', 'padCross', 'padDressage', 'padTrail'] },
+  { id: 'saddle', emoji: '🏇', items: withMore('saddle', ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace', 'saddleSide']) },
+  { id: 'bridle', emoji: '🐴', items: withMore('bridle', ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle']) },
+  { id: 'pad', emoji: '🟦', items: withMore('pad', ['saddlePad', 'gelPad', 'padPumpkin', 'padCross', 'padDressage', 'padTrail']) },
+  { id: 'straps', emoji: '🏵️', items: withMore('straps') }, // colliers, sangle, étriers : avec la selle
   { id: 'vaulting', emoji: '🤸', items: ['surcingle', 'vaultPad'] }, // voltige
-  { id: 'legs', emoji: '🧦', items: ['boots', 'bellBoots'] },
-  { id: 'blanket', emoji: '🧣', items: ['blanketSummer', 'blanketRain', 'blanket', 'flyMask'] },
-  { id: 'halter', emoji: '🔗', items: ['halter', 'halterLeather', 'halterRope', 'neckRope'] },
-  { id: 'helmet', emoji: '⛑️', items: ['helmet', 'helmetSparkle'] },
+  { id: 'legs', emoji: '🧦', items: withMore('legs', ['boots', 'bellBoots']) },
+  { id: 'blanket', emoji: '🧣', items: withMore('blanket', ['blanketSummer', 'blanketRain', 'blanket', 'flyMask']) },
+  { id: 'halter', emoji: '🔗', items: withMore('halter', ['halter', 'halterLeather', 'halterRope', 'neckRope']) },
+  { id: 'helmet', emoji: '⛑️', items: withMore('helmet', ['helmet', 'helmetSparkle']) },
   { id: 'pets', emoji: '🐶', items: ['collar', 'leash', 'dogCoat'] },
 ];
 
@@ -175,8 +187,14 @@ export function gearPrice(id, size = defaultSize(id)) {
   return Math.round((base * k) / 5) * 5;
 }
 
-/** Ce qui sert à monter : la selle, son tapis, le filet, la cordelette. */
-export const RIDE_SLOTS = ['saddle', 'pad', 'bridle', 'neckRope'];
+/** Ce qui s'attache à la selle : on l'ôte et on le remet avec elle (et il ne se voit qu'avec elle). */
+export const WITH_SADDLE = ['chest', 'girth', 'stirrups'];
+
+/** La selle d'une photo : un collier, une sangle ou des étriers ne se voient que sur elle (western avec le western). */
+export const saddleToShow = (id) => (GEAR[id]?.discipline === 'western' ? { item: 'saddleWestern', color: 'tan' } : { item: 'saddle', color: 'brown' });
+
+/** Ce qui sert à monter : la selle, son tapis, le filet, la cordelette, et ce qui tient à la selle. */
+export const RIDE_SLOTS = ['saddle', 'pad', 'bridle', 'neckRope', ...WITH_SADDLE];
 
 /**
  * Un poulain trop jeune pour être monté : pas de selle, de tapis ni de filet à lui mettre (sa fiche, son menu, la
@@ -515,16 +533,18 @@ export function freeSaddle(profile, a, { home = true } = {}) {
 }
 
 /**
- * Desseller : la selle (et le tapis) retournent à la sellerie ; on se souvient de ce qu'il portait pour le
- * reseller pareil. Renvoie true s'il y avait une selle.
+ * Desseller : la selle (son tapis, son collier, sa sangle et ses étriers) retournent à la sellerie ; on se souvient de
+ * ce qu'il portait pour le reseller pareil. Renvoie true s'il y avait une selle.
  */
 export function unsaddle(a) {
   if (!a.gear?.saddle) return false;
   a.lastSaddle = { ...a.gear.saddle };
   if (a.gear.pad) a.lastPad = { ...a.gear.pad };
   else delete a.lastPad;
-  unequip(a, 'saddle');
-  unequip(a, 'pad');
+  const extras = WITH_SADDLE.map((slot) => a.gear[slot]).filter(Boolean);
+  if (extras.length) a.lastExtras = extras.map((x) => ({ ...x }));
+  else delete a.lastExtras;
+  for (const slot of ['saddle', 'pad', ...WITH_SADDLE]) unequip(a, slot);
   return true;
 }
 
@@ -549,6 +569,7 @@ export function saddleUp(profile, a, { home = true } = {}) {
   const color = a.lastSaddle?.item === item ? a.lastSaddle.color : undefined;
   const r = equip(profile, a, item, color, { autoSwap: home, exact: true });
   if (r.ok && a.lastPad?.item && !a.gear?.pad) equip(profile, a, a.lastPad.item, a.lastPad.color, { autoSwap: home, exact: true });
+  if (r.ok) for (const x of a.lastExtras ?? []) if (!a.gear[GEAR[x.item]?.slot]) equip(profile, a, x.item, x.color, { autoSwap: home, exact: true });
   return r;
 }
 

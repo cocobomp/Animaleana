@@ -66,9 +66,17 @@ describe('les couchages', () => {
     expect(g.children.length).toBe(2); // (deux appels de dessin, quel que soit le nombre de paniers)
   });
 
-  it('les paniers de la maison des animaux ne se touchent pas', () => {
-    const xs = shop.petHouseModel('x').beds.slice(0, 4).map((b) => b.lx);
-    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(1.05);
+  it('les six paniers se bâtissent à toutes les tailles, et on s\'y couche au-dessus du sol', async () => {
+    const { buildPetBeds } = await import('../src/game/models/petBedModels.js');
+    const { BED_MODELS } = await import('../src/sim/petBeds.js');
+    const list = Object.keys(BED_MODELS).flatMap((model) => [0.34, 0.86, 1.5].map((w) => ({ model, color: 'rose', w, d: w * 0.76 })));
+    const { group, tops } = buildPetBeds(list);
+    expect(group.children.length).toBeLessThanOrEqual(4); // (quatre appels de dessin, quel que soit le nombre de paniers)
+    expect(tops).toHaveLength(list.length);
+    tops.forEach((y, i) => {
+      expect(y, list[i].model).toBeGreaterThan(0.02);
+      expect(y, list[i].model).toBeLessThan(0.3);
+    });
   });
 });
 

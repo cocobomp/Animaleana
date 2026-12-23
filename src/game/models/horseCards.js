@@ -11,7 +11,7 @@ import { CARD_KIND } from './furSow.js';
 import { PART } from './horseCoat.js';
 
 /** Races au pelage épais l'hiver ; true : jusque sur la face et les oreilles (ailleurs, elles restent au poil ras). */
-const SHAGGY = { shetland: true, mini_shetland: true, islandais: false, falabella: false, fjord: false };
+const SHAGGY = { shetland: true, mini_shetland: true, exmoor: true, islandais: false, falabella: false, fjord: false };
 /**
  * Poil d'hiver (m, sur un cheval de la taille du modèle) d'un poney, d'un poulain. Il doit couvrir la peau : plus court,
  * seules des pointes dépassaient de la robe, en mouchetures sombres (d'où aucune mèche l'été, au poil ras).

@@ -8,7 +8,7 @@
 import { GEAR, freeStock, gearPrice, sizeFor, fitReason } from './gear.js';
 
 /** Couleurs qui ne font pas un ensemble : les cuirs, et le tapis citrouille. */
-export const NEVER = ['brown', 'havana', 'tan', 'orange'];
+export const NEVER = ['brown', 'havana', 'tan', 'natural', 'chestnut', 'orange'];
 
 const LEGS = ['legs', 'bells']; // (les guêtres d'abord)
 const cloth = (c) => !!c && !NEVER.includes(c);
@@ -56,7 +56,7 @@ export function missingFor(profile, a, helmet) {
     const leg = LEGS.map((s) => a?.gear?.[s]?.color).find((c) => cloth(c) && GEAR.saddlePad.colors.includes(c));
     return pick(['saddlePad'], leg ?? 'pink');
   }
-  if (m.level === 0) return pick(['bellBoots', 'boots'], m.color);
-  if (m.level === 1) return pick(['helmet', 'helmetSparkle'], m.color);
+  if (m.level === 0) return pick(['bellBoots', 'boots', 'poloWraps', 'bellsWestern', 'bootsWestern'], m.color);
+  if (m.level === 1) return pick(['helmet', 'helmetSparkle', 'helmetWestern'], m.color);
   return null;
 }

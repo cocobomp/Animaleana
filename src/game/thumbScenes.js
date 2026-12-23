@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { Thumbs, disposeDeep, thumbKey, samplePoints, aboveGround, scaleAbout } from './thumbs.js';
-import { GEAR, COLORS, BLANKET_COLORS } from '../sim/gear.js';
+import { GEAR, COLORS, BLANKET_COLORS, WITH_SADDLE, saddleToShow } from '../sim/gear.js';
 import { withTexScale } from './gfx.js';
 import { tackModel } from './models/tackModels.js';
 import { buildGear, removeGear } from './gearModels.js';
@@ -246,7 +246,14 @@ const WORN_VIEW = {
   legs: { dir: [1, 0.3, 0.8], grow: 1.12, min: 0.5 },
   bells: { dir: [1, 0.3, 0.75], grow: 1.25, min: 0.3, front: true },
   neck: { dir: [1, 0.3, 0.9], grow: 2.1, min: 0.28, shadow: false },
+  // (avec une selle : ils tiennent à elle ; le collier est cadré seul)
+  chest: { dir: [0.75, 0.16, 1], grow: 1.12, min: 0.6, shadow: false },
+  girth: { dir: [1, 0.1, 0.42], grow: 1.08, min: 0.7, shadow: false },
+  stirrups: { dir: [1, 0.2, 0.42], grow: 1.02, min: 0.6, shadow: false },
 };
+/** Ces brides se reconnaissent à la têtière (rosaces, oreille, frontal qui brille) : la tête entière. */
+const WHOLE_HEAD = { dir: [1, 0.14, 0.95], grow: 1.12, min: 0.3, shadow: false };
+const ITEM_VIEW = { bridleWestern: WHOLE_HEAD, bridleOneEar: WHOLE_HEAD, bridleShine: WHOLE_HEAD };
 /** Le chien est petit : un cadre minimal plus petit que pour un cheval. */
 const DOG_MIN = 0.4;
 
@@ -262,13 +269,14 @@ function mouthPart(box, [front, low]) {
 function wornThumb(def, id, color, size) {
   const horse = def.species.includes('horse');
   const kind = horse ? (def.sizes?.includes(size) ? size : 'horse') : 'dog';
-  const view = WORN_VIEW[def.slot] ?? WORN_VIEW.blanket;
+  const view = ITEM_VIEW[id] ?? WORN_VIEW[def.slot] ?? WORN_VIEW.blanket;
   const tone = view.tone?.(color) ?? mannequinTone(COLORS[color] ?? BLANKET_COLORS[color] ?? 0x5a3418);
   const m = mannequin(kind, tone);
   const gear = { [def.slot]: { item: id, color, size } };
   if (def.slot === 'surcingle') gear.pad = { item: 'vaultPad', color: 'navy', size }; // (le surfaix va sur son tapis)
+  if (WITH_SADDLE.includes(def.slot)) gear.saddle = { ...saddleToShow(id), size };
   const worn = buildGear(m.model, m.look, gear);
-  let meshes = worn.userData.meshes ?? [];
+  let meshes = worn.userData.chest ?? worn.userData.meshes ?? [];
   if (view.front) {
     // Cloches : les deux antérieurs suffisent (plus gros dans l'image).
     m.holder.updateMatrixWorld(true);
@@ -473,6 +481,7 @@ export function photoDouble(e) {
     holder,
     model,
     wear,
+    worn: () => worn?.userData.meshes ?? [],
     dispose: (onMat) => {
       if (worn) {
         for (const mesh of worn.userData.meshes ?? []) eachMaterial(mesh, onMat);

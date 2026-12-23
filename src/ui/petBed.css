@@ -1,0 +1,39 @@
+/* « Son panier » (src/ui/petBed.js) : la photo, six modèles, les couleurs, un bouton (le reste : tackShop.css) */
+
+#panel:has(.pb-sheet), .pb-row, .pb-shelf { --ts-paper: #f3ede1; --ts-leather: #6b3f1f; --ts-spring: cubic-bezier(0.3, 1.5, 0.5, 1); }
+@media (max-width: 640px) {
+  #panel:has(.pb-sheet) { max-height: 88vh; }
+}
+.pb-sheet { gap: 12px; }
+.pb-sheet .ts-photo .ts-pic { aspect-ratio: 36 / 25; }
+.pb-models { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pb-model {
+  display: grid; justify-items: center; gap: 1px; padding: 0 0 7px; overflow: hidden; background: #fff;
+  border: 2px solid var(--line); border-radius: var(--r-md); transition: transform 0.16s var(--ts-spring), border-color 0.18s ease-out;
+}
+.pb-model:active { transform: scale(0.96); }
+.pb-model.selected { border-color: var(--primary); }
+.pb-model b { padding: 3px 4px 0; font-size: 0.86rem; line-height: 1.15; text-align: center; }
+.pb-model small { font-size: 0.84rem; font-weight: 600; color: var(--ts-leather); }
+.pb-pic { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; --thumb-bg: var(--ts-paper); }
+.pb-pic img { width: 100%; height: 100%; object-fit: cover; }
+.pb-colors { gap: 9px; }
+
+.pb-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 6px 14px 6px 6px; text-align: left;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); transition: transform 0.16s var(--ts-spring);
+}
+.pb-row:active { transform: scale(0.98); }
+.pb-row .pb-pic { width: 92px; flex-shrink: 0; border-radius: var(--r-sm, 10px); overflow: hidden; }
+.pb-row-text { display: grid; flex: 1; min-width: 0; }
+.pb-row-text small { opacity: 0.75; }
+.pb-go { font-weight: 600; color: var(--primary); }
+/* La liste de la maison des animaux : un petit bouton par animal */
+.ph-row:has(.pb-mini) { grid-template-columns: 28px 28px 1fr auto 44px; padding: 2px 4px 2px 10px; }
+.pb-mini { width: 44px; min-height: 44px; padding: 0; font-size: 1.25rem; border-radius: 50%; }
+@media (max-height: 480px) {
+  .pb-sheet { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-model, .pb-row { transition: none; }
+}

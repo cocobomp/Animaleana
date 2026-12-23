@@ -64,7 +64,7 @@ function headHair(hair, plan, land, { x, y, z, out }) {
   hair.dir.normalize().lerp(_away.set(ex * out, y - land.eyeY, (z - land.eyeZ) * 0.2).normalize(), sun * 0.8);
   const face = mix(plan.face, plan.face * 0.7, muzzle);
   const nape = mix(Math.min(plan.body, 0.024), Math.max(plan.face, Math.min(NAPE_MAX, plan.ruff * 0.62)), low);
-  let len = mix(mix(face, nape, back), EYE.len, sun);
+  let len = mix(mix(face, Math.max(nape, plan.nape ?? 0), back), EYE.len, sun);
   if (plan.beard) len = mix(len, plan.beard, low * smooth(z, land.eyeZ - 0.02, land.eyeZ + 0.02) * (1 - sun));
   Object.assign(hair, { len: mix(NOSE.len, len, smooth(noseDist, 0, NOSE.short)), lift: mix(Math.min(0.16, plan.lift), plan.lift, back), spread: Math.max(0.2, plan.spread * 0.8) });
   if (back <= 0.6 && !plan.isCurly) hair.kind = CARD_KIND.short;

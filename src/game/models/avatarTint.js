@@ -7,7 +7,7 @@
 // aZone (avatarOutfit.js) : x bras et poitrine (ce que couvre un manteau), y jambe, z main (sur la tête : écart au milieu), w hauteur au repos / ZONE_HEIGHT.
 import * as THREE from 'three';
 
-import { RIDING, WINTER } from './avatarTeen.js';
+import { RIDING, WESTERN, WINTER } from './avatarTeen.js';
 import { SKIN_FINISH, SKIN_HEAD, SKIN_ROUGHNESS, SKIN_NORMAL, skinLights } from './avatarSkin.js';
 
 /** Hauteur (m) qui vaut 1 dans aZone.w. */
@@ -23,17 +23,21 @@ const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // Une couleur choisie est un peu assombrie : au soleil, le vêtement retrouve ainsi la couleur de sa pastille.
 const CHOSEN = 0.72;
 const QUILT = 0.062; // hauteur d'un boudin de la doudoune (m)
+const PLAID = 0.056; // côté d'un carreau de la chemise western (m)
 
 const FRAGMENT_HEAD = /* glsl */ `
 uniform sampler2D tintMask;
 uniform vec3 tintR, tintG, tintB, tintSkin, tintBoot, tintGlove;
 uniform vec4 tintSwitch; // x manches longues, y bottes, z gants, w doudoune
+uniform float tintPlaid; // chemise à carreaux
+uniform vec3 tintLight, tintDark; // ses raies
 uniform float tintGain;
 uniform vec3 tintCloth; // couleur du haut, pour l'encolure (la poitrine est dans la matière de la tête)
 uniform float tintNeck;
 uniform float tintSoft; // pantalon lisse (culotte) : délavures et plis du jean estompés
 uniform float tintSkinSoft; // peau éclaircie : contrastes de la texture d'origine estompés
 varying vec4 vZone;
+varying vec3 vRest; // place au repos (m), pour que les carreaux suivent le tissu
 float tintLeather = 0.0;
 float tintQuilt = 0.0;
 ${SKIN_HEAD}`;
@@ -74,6 +78,21 @@ const FRAGMENT_COLOR = /* glsl */ `
     detail *= 1.0 - 0.34 * cloth * smoothstep(0.2, 0.0, seam);
     tintQuilt = cloth * (k - 0.5) * 2.0;
   }
+  // Chemise à carreaux : de larges bandes sombres croisées et une fine raie claire, sur la face que l'on regarde.
+  float shirt = max(r, sleeve) * (1.0 - glove) * tintPlaid;
+  if (shirt > 0.0) {
+    vec3 side = abs(cross(dFdx(vRest), dFdy(vRest)));
+    vec2 p = vec2(side.x > side.z ? vRest.z : vRest.x, vRest.y) / ${PLAID.toFixed(3)};
+    vec2 blur = max(fwidth(p), vec2(0.02));
+    vec2 k = abs(fract(p) - 0.5);
+    vec2 band = 1.0 - smoothstep(vec2(0.2) - blur, vec2(0.2) + blur, k);
+    vec2 line = 1.0 - smoothstep(vec2(0.025), vec2(0.025) + blur, abs(k - 0.36));
+    float near = 1.0 - smoothstep(0.25, 0.7, max(blur.x, blur.y));
+    vec3 cloth2 = mix(tint, tintDark, 0.42 * (band.x + band.y) * mix(0.8, 1.0, near));
+    cloth2 = mix(cloth2, tintLight, 0.6 * max(line.x, line.y) * near);
+    tint = mix(tint, cloth2, shirt);
+    detail = mix(detail, vec3(1.0), 0.45 * shirt);
+  }
   diffuseColor.rgb = detail * tint;
 ${SKIN_FINISH}
 }
@@ -83,8 +102,8 @@ function patch(material, uniforms) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aZone;\nvarying vec4 vZone;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aZone;\nattribute vec3 aRest;\nvarying vec4 vZone;\nvarying vec3 vRest;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = aZone;\nvRest = aRest;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}`)
       .replace('#include <lights_physical_pars_fragment>', skinLights())
@@ -108,8 +127,8 @@ export function tintMaterial(source, part, tint) {
   // Peau d'ado : le grain et les rides de la carte d'origine, adoucis.
   if (part === 'head') m.normalScale.multiplyScalar(SKIN_RELIEF);
   for (const t of [m.map, m.normalMap, mask]) if (t) t.userData.shared = true;
-  const uniforms = { tintMask: { value: mask }, skinHead: { value: part === 'head' ? 1 : 0 }, skinHair: { value: part === 'hair' ? 1 : 0 }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
-  for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove', 'tintCloth']) uniforms[k] = { value: new THREE.Color() };
+  const uniforms = { tintMask: { value: mask }, skinHead: { value: part === 'head' ? 1 : 0 }, skinHair: { value: part === 'hair' ? 1 : 0 }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) }, tintPlaid: { value: 0 } };
+  for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove', 'tintCloth', 'tintLight', 'tintDark']) uniforms[k] = { value: new THREE.Color() };
   patch(m, uniforms);
   m.userData.tint = { uniforms, part };
   return m;
@@ -127,12 +146,32 @@ export function skinSoftness(hex, origin) {
   return SKIN_SOFT * Math.max(0, 1 - luminance(origin) / luminance(chosen(hex)));
 }
 
+/** Le haut choisi (null : celui d'origine) ; la chemise western est rouge tant qu'on n'en a pas choisi une autre. */
+const topOf = (style) => style.top ?? (style.outfit === 'western' ? WESTERN.top : null);
+
+/** Couleurs du corps habillé : u, ses uniformes ; pick(couleur, région) ; skin : la peau des mains. */
+function tintBody(u, style, { pick, skin }) {
+  const riding = style.outfit === 'riding';
+  const winter = style.outfit === 'winter';
+  const western = style.outfit === 'western';
+  u.tintR.value.copy(pick(topOf(style), 'top'));
+  u.tintG.value.copy(riding && style.bottom === null ? chosen(RIDING.bottom) : pick(style.bottom, 'bottom'));
+  u.tintSoft.value = softness(style, riding);
+  u.tintB.value.copy(pick(style.shoes, 'shoes'));
+  u.tintSkin.value.copy(skin);
+  u.tintBoot.value.set(style.shoes ?? (western ? WESTERN : RIDING).boots);
+  u.tintGlove.value.set(winter ? WINTER.gloves : RIDING.gloves);
+  u.tintPlaid.value = western ? 1 : 0;
+  u.tintLight.value.copy(chosen(WESTERN.light));
+  u.tintDark.value.copy(chosen(WESTERN.dark));
+  u.tintSwitch.value.set(winter || western ? 1 : 0, riding || western ? 1 : 0, riding || winter ? 1 : 0, winter ? 1 : 0);
+}
+
 /** Applique les couleurs et la tenue (teenStyle) aux matières d'un ado ; sans recompiler ni recharger quoi que ce soit. */
 export function applyTint(materials, style, tint) {
   const headSkin = mean(tint.head.skin);
   const headHair = mean(tint.head.hair);
-  const riding = style.outfit === 'riding';
-  const winter = style.outfit === 'winter';
+  const top = topOf(style);
   for (const m of new Set(Object.values(materials))) {
     const info = m.userData.tint;
     if (!info) continue;
@@ -148,16 +187,9 @@ export function applyTint(materials, style, tint) {
     };
     u.tintNeck.value = style.neckline;
     u.tintSkinSoft.value = skinSoftness(style.skin, headSkin);
-    u.tintCloth.value.copy(style.top === null ? mean(tint.body.top) : chosen(style.top));
+    u.tintCloth.value.copy(top === null ? mean(tint.body.top) : chosen(top));
     if (info.part === 'body') {
-      u.tintR.value.copy(pick(style.top, 'top'));
-      u.tintG.value.copy(riding && style.bottom === null ? chosen(RIDING.bottom) : pick(style.bottom, 'bottom'));
-      u.tintSoft.value = softness(style, riding);
-      u.tintB.value.copy(pick(style.shoes, 'shoes'));
-      u.tintSkin.value.copy(shifted(style.skin, 'skin', headSkin));
-      u.tintBoot.value.set(style.shoes ?? RIDING.boots);
-      u.tintGlove.value.set(winter ? WINTER.gloves : RIDING.gloves);
-      u.tintSwitch.value.set(winter ? 1 : 0, riding ? 1 : 0, riding || winter ? 1 : 0, winter ? 1 : 0);
+      tintBody(u, style, { pick, skin: shifted(style.skin, 'skin', headSkin) });
     } else {
       u.tintR.value.copy(shifted(style.hair, 'hair', headHair));
       u.tintSkin.value.copy(shifted(style.skin, avg.skin ? 'skin' : 'none', headSkin));

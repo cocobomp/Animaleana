@@ -2,6 +2,7 @@
 // origin : lieu où la race est proposée en élevage local (null = refuge de la maison).
 
 import { CAT_BREEDS } from './catBreeds.js';
+import { MORE_BREEDS } from './moreBreeds.js';
 
 // extra.m : forme masculine du nom français quand il est écrit au féminin (« Blanche » → « Blanc » pour un bouc ;
 // coatName de src/ui/names.js). Le nom lui-même ne change pas : il est gardé dans les sauvegardes (look.colorName)
@@ -146,6 +147,7 @@ export const SPECIES = {
       { id: 'mini_shetland', name: { fr: 'Mini-Shetland', en: 'Miniature Shetland' }, origin: 'angleterre', rarity: 2, scale: 0.52, legs: 0.85, fluff: 1.2, type: 'mini', noRide: true, maneStyle: 'thick', priceMul: 0.9,
         from: { flag: '🇳🇱', fr: 'Pays-Bas (Shetland miniature)', en: 'Netherlands (miniature Shetland)' }, temper: ['cuddly', 'stubborn'],
         pattern: 'solid', colors: [C('Alezan', 'Chestnut', 0xa45a2c, 0xa45a2c, { mane: 0xe9d6ad }), C('Pie', 'Skewbald', 0x6e3c22, 0xf2eee8, { mane: 0xeee8dc, pattern: 'patches' }), C('Noir', 'Black', 0x1d1816, 0x1d1816, { mane: 0x0c0a09 })] },
+      ...MORE_BREEDS.horse,
     ],
   },
   dog: {
@@ -258,6 +260,7 @@ export const SPECIES = {
         pattern: 'solid', colors: [C('Blanc cassé', 'Off-white', 0xeee6d5, 0xeee6d5), C('Blanc taché marron', 'White with brown patches', 0xf2ede3, 0x5f3a24, { pattern: 'patches' }),
           C('Rouan marron', 'Brown roan', 0x5f3a24, 0xefe9de, { pattern: 'spots' }), C('Marron', 'Brown', 0x5a3825, 0x5a3825), C('Orange', 'Orange', 0xd99a5c, 0xd99a5c),
           C('Blanc taché orange', 'White with orange patches', 0xf2ede3, 0xd28d4c, { pattern: 'patches' })] },
+      ...MORE_BREEDS.dog,
     ],
   },
   cat: {
@@ -315,6 +318,7 @@ export const SPECIES = {
         pattern: 'solid', colors: [C('Gris lièvre', 'Light grey', 0x8d8378, 0xc4bab0)] },
       { id: 'tete_de_lion', name: { fr: 'Tête de lion', en: 'Lionhead' }, origin: null, rarity: 2, scale: 0.85, fluff: 1.3,
         pattern: 'solid', colors: [C('Roux', 'Orange', 0xd08a48, 0xe9c193), C('Blanc', 'White', 0xf5f2ec, 0xf5f2ec)] },
+      ...MORE_BREEDS.rabbit,
     ],
   },
   sheep: {

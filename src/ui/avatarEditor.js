@@ -3,7 +3,7 @@
 // Les enfants (choix des premières versions) restent disponibles plus bas.
 import { tintAvatar } from '../game/models/avatarBody.js';
 import { PLAYER_CHARACTERS, TEEN_CHARACTERS, characterOf, isTeen, modernAvatar } from '../game/models/avatarCharacters.js';
-import { OUTFITS, RIDING, TEEN_COLORS, teenStyle } from '../game/models/avatarTeen.js';
+import { OUTFITS, RIDING, TEEN_COLORS, WESTERN, teenStyle } from '../game/models/avatarTeen.js';
 import { t } from '../i18n.js';
 import { riderHelmet } from '../sim/gear.js';
 import { saveProfile } from '../sim/profile.js';
@@ -88,11 +88,11 @@ function teenRow(ed, key, label, colors = TEEN_COLORS[key]) {
 
 function colorsPanel(ed) {
   if (isTeen(ed.look.character)) {
-    const riding = teenStyle(ed.look).outfit === 'riding';
+    const boots = { riding: RIDING.boots, western: WESTERN.boots }[teenStyle(ed.look).outfit];
     return [
       teenRow(ed, 'top', t('top')),
       teenRow(ed, 'bottom', t('bottom')),
-      teenRow(ed, 'shoes', t(riding ? 'av_boots' : 'shoes'), riding ? [RIDING.boots, ...TEEN_COLORS.shoes.slice(1, 3)] : TEEN_COLORS.shoes),
+      teenRow(ed, 'shoes', t(boots ? 'av_boots' : 'shoes'), boots ? [boots, ...TEEN_COLORS.shoes.slice(1, 3)] : TEEN_COLORS.shoes),
       h('button', { type: 'button', class: 'av-random', onClick: () => {
         for (const key of ['top', 'bottom', 'shoes']) ed.setTeen(key, pickOne(TEEN_COLORS[key]));
         ed.tint();

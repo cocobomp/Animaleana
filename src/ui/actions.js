@@ -22,6 +22,7 @@ import { horseBoxItems } from './facilitiesPanel.js';
 import { activityRuns, openActivities } from './activities.js';
 import { isTrainingClient, nextProblem, canSession, PROBLEMS } from '../sim/dogTrainer.js'; // éducateur canin
 import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il demande, en premier
+import { petBedButton } from './petBed.js'; // 🧺 choisir son panier
 import { leadItem, sideSaddleItem, rideLabel, miniNote, isMiniPony } from './leadActions.js'; // 🐴 licol, 👒 amazone, poneys miniatures
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
@@ -61,6 +62,7 @@ export function sheet(ui, title, subtitle, items, header = null, live = false) {
 }
 
 export function openBuilding(ui, kind) {
+  if (kind === 'tackroom') return ui.openTack(); // la boutique tout de suite (entrer, nettoyer : en bas de son accueil)
   const g = ui.game;
   const home = g.isHome;
   const name = kind === 'refuge' && !home ? t('bld_breeder') : t(`bld_${kind}`);
@@ -125,7 +127,7 @@ export function openBuilding(ui, kind) {
   // Maison des animaux : qui dort dans quel coin. Clapier ou bergerie qui ne sert pas encore (ni lapin, ni
   // troupeau possible : src/sim/species.js) : le petit mot « D'autres animaux arrivent bientôt ! » à la place.
   const idle = !!CORE_SPECIES[kind] && !coreShown(g.profile, kind);
-  const header = kind === 'pethouse' ? () => petHouseList(g) : idle ? () => h('p', { class: 'note more-soon' }, t('moreSoon')) : null;
+  const header = kind === 'pethouse' ? () => petHouseList(ui) : idle ? () => h('p', { class: 'note more-soon' }, t('moreSoon')) : null;
   sheet(ui, `${BUILDING_ICON[kind]} ${name}`, idle ? null : t(`bldd_${kind}`), () => g.buildingActions(kind).map((a) => ({
     icon: a.icon,
     label: t(`do_${a.id}`),
@@ -145,7 +147,8 @@ export function openBuilding(ui, kind) {
 }
 
 /** Les coins de la maison des animaux : un panier par chien, chat ou lapin. */
-function petHouseList(g) {
+function petHouseList(ui) {
+  const g = ui.game;
   const pets = g.animalsHere().filter((a) => ['dog', 'cat', 'rabbit'].includes(a.species));
   // (« Adopte un chien ! » : seulement les espèces proposées, ou déjà à la ferme)
   if (!pets.length) return h('p', { class: 'note' }, t('ph_empty', { who: speciesList(['dog', 'cat', 'rabbit'].filter((sid) => speciesAvailable(g.profile, sid)), { one: true, or: true }) }));
@@ -156,7 +159,8 @@ function petHouseList(g) {
       h('span', { class: 'ph-spot' }, `${i + 1}`),
       h('span', { class: 'ph-emoji' }, SPECIES[a.species].emoji),
       h('b', {}, a.name),
-      h('small', {}, where));
+      h('small', {}, where),
+      petBedButton(ui, a));
   }));
 }
 

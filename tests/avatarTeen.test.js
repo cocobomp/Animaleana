@@ -85,6 +85,15 @@ describe('teinture', () => {
     expect(uniform(mats.body, 'tintSwitch').toArray()).toEqual([1, 0, 1, 1]);
     expect(uniform(mats.body, 'tintR').r).toBeGreaterThan(uniform(mats.body, 'tintR').g);
   });
+
+  it('western : chemise à carreaux à manches longues et bottes, sans gants ; les autres tenues n\'ont pas de carreaux', () => {
+    const mats = make();
+    applyTint(mats, teenStyle({ teen: { outfit: 'western' } }), TINT);
+    expect(uniform(mats.body, 'tintSwitch').toArray()).toEqual([1, 1, 0, 0]);
+    expect(uniform(mats.body, 'tintPlaid')).toBe(1);
+    applyTint(mats, teenStyle({ teen: { outfit: 'riding' } }), TINT);
+    expect(uniform(mats.body, 'tintPlaid')).toBe(0);
+  });
 });
 
 describe('tenues et bombe', () => {

@@ -142,6 +142,7 @@ import { audio } from './audio.js'; // sons synthétisés : voix, pas, ambiance,
 import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients et leurs animaux
 import { HenHouse } from './HenHouse.js'; // 🐔 le poulailler : ses poules, la ponte, leurs caquètements
 import { Town } from './town/Town.js'; // 🏘️ la petite ville, en voiture avec ses chiens et ses chats
+import { PetToys } from './PetToys.js'; // 🎾 les jouets achetés, à la maison
 
 // Animaux qu'on range dans la maison des animaux.
 const PET_HOUSED = ['dog', 'cat', 'rabbit'];
@@ -321,6 +322,7 @@ export class Game {
     this.groomer = new Groomer(this); // salon de toilettage (métier Toiletteur)
     this.henHouse = new HenHouse(this); // 🐔 le poulailler
     this.town = new Town(this); // 🏘️ la petite ville
+    this.petToys = new PetToys(this); // 🎾 ses jouets, à la maison
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -1691,6 +1693,7 @@ export class Game {
       this.valley.update(wdt); // 🏮 (personnages, courses, grille)
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
+      this.petToys.update(wdt); // 🎾 (à la ferme)
     }
     this.player.afterSessions?.(); // rênes : à la place finale du cheval et du cavalier (saut soulevé)
     if (mgmt) this.mgmt.update(dt, ctrl);

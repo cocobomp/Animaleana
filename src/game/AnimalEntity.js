@@ -722,6 +722,9 @@ export class AnimalEntity {
       }
     }
 
+    // 🎾 Un de ses jouets traîne dans la cour : il va jouer tout seul un moment (src/game/PetToys.js).
+    if (g.petToys?.invite(this)) return;
+
     // Les chiens jouent avec un autre chien ou courent après un chat.
     if (d.species === 'dog' && d.needs.energy > 40 && Math.random() < 0.35) {
       const mate = others.find((o) => (o.data.species === 'dog' || o.data.species === 'cat') && near(o, 12) && !o.herdCtrl);

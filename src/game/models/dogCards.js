@@ -180,7 +180,7 @@ export function makeDogCards({ B, store, geo, ears, uniforms, bare, ...rest }) {
   const key = `${trim.toFixed(2)}|${pom}`;
   const skin = ears && !store.has(key) ? joinSkins(geo, ears) : geo;
   const at = dogHairAt(plan, land, { bare, trim, pom, isConchBare: !!ears });
-  const shape = cardShape(store, key, { geo: skin, count: plan.count, seed: 11, keep: KEEP, at });
+  const shape = cardShape(store, key, { geo: skin, count: plan.count, seed: 11, keep: KEEP, isFitted: true, shade: ears ? [geo, ears] : [geo], at });
   if (!shape) return null;
   const cards = new FurCards({ shape, plain, look: plan.look, watch: () => uniforms.cWet.value.toFixed(2), ...rest });
   return Object.assign(cards, { grain: plan.grain ?? 1 });

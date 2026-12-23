@@ -10,25 +10,36 @@
 import * as THREE from 'three';
 
 import { FUR_ATLAS, loadTexture, sharedTexture } from '../textureAssets.js';
-import { OWN_TINT, cardMaterial, cardPaint } from './furCardShader.js';
-import { TINT_WIDTH, cardGeometry, sowCards } from './furSow.js';
+import { bareCoat, cardMaterial, cardPaint, shadeCoat } from './furCardShader.js';
+import { cardGeometry } from './furLay.js';
 import { furTier } from './furShells.js';
+import { FurSkin, shadeSkin } from './furSkin.js';
+import { TINT_WIDTH, sowCards } from './furSow.js';
 
-/** Grain des brins, clarté au fond du pelage, bande de lumière, relief (et, en option, écart de clarté d'une mèche à l'autre). */
-const LOOK = [1, 0.7, 0.5, 0.7];
+/** Grain des brins, clarté au fond du pelage, bande de lumière, relief, écart de clarté d'une mèche à l'autre. */
+const LOOK = [1, 0.7, 0.5, 0.7, 0.16];
 
 /** L'appareil peut-il montrer les mèches ? (Leur découpe est faite par l'anticrénelage.) */
 export const hasFurCards = () => furTier() !== 'low';
 
+/** Sème et pose les mèches ; null s'il n'y a pas de poil. */
+function growCards({ isFitted = false, shade = [], ...sow }) {
+  const roots = sowCards(sow.geo, sow);
+  if (!roots?.length) return null;
+  for (const skin of shade) shadeSkin(skin, sow.at);
+  const shape = cardGeometry(roots, { ...sow, skin: isFitted ? new FurSkin(sow.geo) : null });
+  return Object.assign(shape, { isShaded: shade.length > 0 });
+}
+
 /**
  * Mèches d'une race, semées une fois et gardées avec sa forme (store : un Map ; key : sa coupe, la dernière seule est
- * gardée). sow : { geo, at, count, seed, keep } (furSow.js). Renvoie null s'il n'y a pas de poil à semer.
+ * gardée). sow : { geo, at, count, seed, pose } (furSow.js), { keep, flow } (furLay.js), isFitted (elles épousent la peau,
+ * furTrace.js), shade (peaux à mettre à leur ombre, furSkin.js). Renvoie null s'il n'y a pas de poil à semer.
  */
 export function cardShape(store, key, sow) {
   if (!store.has(key)) {
     freeCardShapes(store);
-    const roots = sowCards(sow.geo, sow);
-    store.set(key, roots?.length ? cardGeometry(roots, sow.keep) : null);
+    store.set(key, growCards(sow));
   }
   return store.get(key);
 }
@@ -47,15 +58,23 @@ const eye = new THREE.OrthographicCamera();
 export class FurCards {
   /**
    * shape : cardShape ; coat : la matière du pelage ; make(geo, mat) : un maillage lié au squelette de l'animal ; parent :
-   * où le poser ; hb : ses boîtes (hb.meshes) ; look : voir LOOK ; plain : voir cardPaint ; watch() : l'état de la robe
-   * (mouillée, salie…), repeinte quand il change.
+   * où le poser ; hb : ses boîtes (hb.meshes) ; look : voir LOOK ; fray : racines effilochées (0 à 1) ; gloss : reflet du
+   * soleil sur le poil lustré ; plain : voir cardPaint ; watch() : l'état de la robe (mouillée, salie…), repeinte quand il
+   * change.
    */
-  constructor({ shape, coat, make, parent, hb = null, look = LOOK, plain, watch = () => 0 }) {
+  constructor({ shape, coat, make, parent, hb = null, look = LOOK, fray = 0, gloss = 0, plain, watch = () => 0 }) {
     Object.assign(this, { shape, coat, hb, watch });
     this.tint = new THREE.WebGLRenderTarget(TINT_WIDTH, shape.rows, { depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
-    this.uniforms = { cardTint: { value: this.tint.texture }, cardAtlas: { value: sharedTexture(FUR_ATLAS) }, cardLook: { value: new THREE.Vector4(...look) }, cardOwn: { value: look[4] ?? OWN_TINT } };
+    const [grain, deep, band, relief, own = LOOK[4]] = look;
+    this.uniforms = {
+      cardTint: { value: this.tint.texture },
+      cardAtlas: { value: sharedTexture(FUR_ATLAS) },
+      cardLook: { value: new THREE.Vector4(grain, deep, band, relief) },
+      cardMore: { value: new THREE.Vector3(fray, gloss, own) },
+    };
     this.material = cardMaterial(coat, this.uniforms);
     this.paint = cardPaint(coat, plain);
+    if (shape.isShaded) shadeCoat(coat);
     this.bench = new THREE.Scene();
     const dots = new THREE.Points(shape.points, this.paint);
     dots.frustumCulled = false;
@@ -117,6 +136,7 @@ export class FurCards {
   /** Retire les mèches ; leur forme reste gardée avec la race (seule sa copie sur la carte graphique est rendue). */
   dispose() {
     this.isGone = true;
+    bareCoat(this.coat);
     this.mesh.parent?.remove(this.mesh);
     const i = this.hb?.meshes.indexOf(this.mesh) ?? -1;
     if (i >= 0) this.hb.meshes.splice(i, 1);

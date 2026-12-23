@@ -35,6 +35,8 @@ const ADULT_PUPIL = 0.26;
 const ADULT_PUPIL_TALL = 1.95;
 const KITTEN_PUPIL_TALL = 1.35;
 const KITTEN_BLUE = 0.3;
+// Lumière qui traverse l'oreille (GLSL) : moins sous un poil foncé ; pleine, à contre-jour, des oreilles saumon fluo.
+const EAR_GLOW = 'cRole * (0.08 + 0.34 * sqrt(clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0)))';
 // Axe du regard au repos (x vers l'extérieur, y en haut, z devant) : les yeux du chat divergent un peu.
 // (adulte : vers le milieu de l'ouverture des paupières, un peu au-dessus du centre du globe)
 const ADULT_GAZE = [0.2, 0.17, 0.965];
@@ -828,9 +830,9 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', 'cRole')}\n${furSheenF('cRole')}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}`);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v19';
+  mat.customProgramCacheKey = () => 'cat-coat-v20';
   return mat;
 }
 

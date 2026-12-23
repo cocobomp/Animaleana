@@ -14,6 +14,7 @@ import { growthScale, stageLook } from '../sim/animal.js';
 import { KENNEL_BOXES, shelterResidents, shopResidents } from '../sim/shelter.js';
 import { SPECIES } from '../sim/species.js';
 import { reducedMotion } from '../ui/dom.js';
+import { bakeCoat } from './coatBake.js';
 import { gfx } from './gfx.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
 import { SHOP_PEN } from './models/shopInteriors.js';
@@ -47,6 +48,8 @@ export class ShelterPets {
     this.time = 0;
     this.head = new THREE.Vector3();
     this.tmp = new THREE.Vector3();
+    // (carte graphique reprise au jeu puis rendue : les robes cuites sont perdues, on les refait)
+    game.renderer?.domElement?.addEventListener?.('webglcontextrestored', () => this.clear());
   }
 
   /** Avant de reconstruire le lieu, ou en quittant la partie : plus rien dans les box. */
@@ -144,7 +147,8 @@ export class ShelterPets {
     this.group.add(holder);
     const p = this.game.interiors.toWorld(b, ...stand);
     const spot = this.game.interiors.addSpot({ ...what, building: this.place, x: p.x, z: p.z, radius: 0.9 }, holder);
-    this.pets.set(animal.adoptKey, { animal, model, holder, spot, pose, seed: (at[0] + at[2]) * 1.7, state: {} });
+    const unbake = bakeCoat(this.game, model);
+    this.pets.set(animal.adoptKey, { animal, model, holder, spot, unbake, pose, seed: (at[0] + at[2]) * 1.7, state: {} });
   }
 
   remove(key) {
@@ -152,6 +156,7 @@ export class ShelterPets {
     if (!pet) return;
     this.game.interiors.removeSpot(pet.spot);
     pet.holder.removeFromParent();
+    pet.unbake();
     pet.model.dispose?.();
     disposeModel(pet.model.root);
     this.pets.delete(key);

@@ -21,6 +21,7 @@ const STOP_GAP = 0.3; // (m) plus près d'un autre, il s'arrête
 const SLOW_GAP = 1.3;
 const ROOM = 1.7; // (m) les copains attendent au moins à cette distance du cercle
 const ROOM_EVERY = 0.8; // (s)
+const BLOCKED = { below: 0.2, wait: 2, keep: 25, gap: 0.9 }; // (part de son pas ; s ; s ; m) quelqu'un reste sur le cercle : il se décale
 const FREE_STATES = new Set(['idle', 'walk', 'graze', 'play', 'groom']);
 const PLAN_EVERY = 0.4; // (s) pas de place : on cherche encore
 const PLAN_MOVE = 0.25; // (m) tu as bougé : le cercle est revu
@@ -93,7 +94,13 @@ export function wayAhead(move, circle, others, scale) {
 /** Les autres animaux qui comptent (pas dans un bâtiment, pas portés). */
 const othersOf = (game, me) => [...game.entities.values()].filter((o) => o !== me && !o.inside && !o.carried && !o.perch);
 
-/** Les copains libres trop près du cercle s'éloignent un peu, tranquillement. */
+/** Ce cheval passe-t-il là sans frôler l'un d'eux ? */
+const isClearOf = (stuck, x, z, scale) => {
+  Object.assign(_probe, { x, z, heading: 0, half: 0, r: 0.42 * scale });
+  return stuck.every((o) => bodyGap(_probe, o.bodyShape(), _gap).gap > BLOCKED.gap);
+};
+
+/** Les copains libres trop près du cercle s'éloignent un peu, tranquillement (sa croupe compte aussi). */
 export function makeRoom(others, circle) {
   for (const o of others) {
     const d = o.data;
@@ -101,7 +108,7 @@ export function makeRoom(others, circle) {
     const dx = o.position.x - circle.x;
     const dz = o.position.z - circle.z;
     const dist = Math.hypot(dx, dz);
-    const far = circle.r + ROOM;
+    const far = circle.r + ROOM + o.bodyShape().half;
     if (dist > far) continue;
     const a = dist < 0.1 ? Math.random() * Math.PI * 2 : Math.atan2(dx, dz);
     o.partner = null;
@@ -125,6 +132,9 @@ export class Room {
     this.t = 0;
     this.roomT = 0;
     this.stand = 0;
+    this.blockedT = 0;
+    this.stuck = []; // (ceux qui restent sur le cercle : contournés comme une barrière, un moment)
+    this.stuckT = 0;
   }
 
   /** gait : l'allure demandée ; isLong : longue longe, ou liberté ; canCenter : il a besoin de tout le cercle. */
@@ -141,10 +151,24 @@ export class Room {
     this.circle.ok = this.plan.ok;
     const others = othersOf(this.game, this.e);
     this.clear = move.mode === 'circle' ? wayAhead(move, this.circle, others, this.e.scale) : 1;
+    this.watchBlocked(dt, others);
     this.roomT -= dt;
     if (this.roomT > 0) return;
     this.roomT = ROOM_EVERY;
     makeRoom(others, this.circle);
+  }
+
+  /** Quelqu'un dort, mange ou boit sur le cercle : on n'attend pas, le cercle se décale. */
+  watchBlocked(dt, others) {
+    this.stuckT -= dt;
+    if (this.stuckT <= 0) this.stuck = [];
+    this.blockedT = this.clear < BLOCKED.below ? this.blockedT + dt : 0;
+    if (this.blockedT < BLOCKED.wait) return;
+    const { x, z, r } = this.circle;
+    this.blockedT = 0;
+    this.stuckT = BLOCKED.keep;
+    this.stuck = others.filter((o) => Math.hypot(o.position.x - x, o.position.z - z) < r + CIRCLE.shift);
+    this.at = null;
   }
 
   replan(p, { gait, isLong, isWalking }) {
@@ -157,7 +181,9 @@ export class Room {
     this.wasWalking = isWalking;
     const shift = isWalking ? CIRCLE.shiftWalking : CIRCLE.shift;
     const want = wantedRadius(gait, { long: isLong, scale: this.e.scale });
-    this.plan = planCircle(p, want, freeAround(this.game.world, p, want + shift, this.e.scale), shift);
+    const { scale } = this.e;
+    const isFree = freeAround(this.game.world, p, want + shift, scale);
+    this.plan = planCircle(p, want, this.stuck.length ? (x, z) => isFree(x, z) && isClearOf(this.stuck, x, z, scale) : isFree, shift);
   }
 
   /** En train d'aller te remettre au milieu ? (le cercle ne bouge plus, il t'attend) */

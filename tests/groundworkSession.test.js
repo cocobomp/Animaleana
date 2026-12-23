@@ -3,6 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
+import { bodyGap } from '../src/sim/herdSpace.js';
 import { insidePen, intoFences, loadGroundwork, stage } from './fixtures/groundworkStage.js';
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 120000 });
@@ -64,6 +65,23 @@ describe('près des barrières', () => {
     g.play(20, watch);
     expect(deep).toBeLessThan(0.02);
     expect(insidePen(g.S.move)).toBe(true);
+    g.S.dispose();
+  });
+
+  it('un copain dort sur le cercle : il s\'arrête derrière lui, puis le cercle se décale et il repart', () => {
+    const g = stage({ others: [{ x: 4.2, z: 0.6 }] });
+    const [, buddy] = [...g.game.entities.values()];
+    g.play(0.2);
+    g.S.orders.give('faster');
+    let near = 9;
+    let arc = 0;
+    g.play(60, () => {
+      const { move } = g.S;
+      arc += Math.abs(move.arc ?? 0);
+      near = Math.min(near, bodyGap({ x: move.x, z: move.z, heading: move.heading, half: 0.75, r: 0.4 }, buddy.bodyShape()).gap);
+    });
+    expect(near).toBeGreaterThan(0);
+    expect(arc / (2 * Math.PI)).toBeGreaterThan(1.5);
     g.S.dispose();
   });
 

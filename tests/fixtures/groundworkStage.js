@@ -80,12 +80,18 @@ function entityOf(a, scene, { x, z }) {
   return e;
 }
 
+/** Un autre cheval, qui reste là (il dort debout). */
+function friend({ x, z, heading = 0, state = 'idle', sleeping = true }) {
+  const position = new THREE.Vector3(x, 0, z);
+  return { position, heading, state, sleeping, scale: 1, speed: 0, data: {}, bodyShape: () => ({ x: position.x, z: position.z, heading, half: 0.75, r: 0.4 }) };
+}
+
 /**
  * Une séance prête. at : où tu es ; tools : le matériel acheté. Renvoie aussi play(s, chaque image), qui dit après combien de
  * secondes la séance est finie, et said (les messages).
  */
 export function stage({
-  at = { x: 0, z: 0 }, breed = 'selle_francais', gear = { halter: { item: 'halter', color: 'red' } }, tools = [], colliders = FENCES,
+  at = { x: 0, z: 0 }, breed = 'selle_francais', gear = { halter: { item: 'halter', color: 'red' } }, tools = [], colliders = FENCES, others = [],
 } = {}) {
   const scene = new THREE.Scene();
   const world = { colliders, heightAt: () => 0, isWater: () => false, dirtAt: () => 0, resolveCollisions: M.World.prototype.resolveCollisions };
@@ -100,10 +106,11 @@ export function stage({
   scene.add(root);
   const player = { root, avatar, position: root.position, heading: 0, speed: 0, auto: null, goTo(to) { this.auto = { to }; } };
   const e = entityOf(a, scene, { x: at.x - 0.9, z: at.z - 0.3 });
+  const friends = others.map((o, i) => [`copain${i}`, friend(o)]);
   const said = [];
   const pad = { said, progress() {}, render() {}, open() {}, close() {}, win: (r) => said.push(r), say: (text) => said.push(text) };
   const game = {
-    scene, world, player, profile, day: 3, weather: 'sun', isHome: false, entities: new Map([[a.id, e]]), groundwork: {},
+    scene, world, player, profile, day: 3, weather: 'sun', isHome: false, entities: new Map([[a.id, e], ...friends]), groundwork: {},
     rig: { mode: 'third', yaw: 0, idleLook: 9 }, ui: { toast: (text) => said.push(text) }, xp() {}, rideFeel: { dust: { add() {} } },
   };
   const before = scene.children.length;

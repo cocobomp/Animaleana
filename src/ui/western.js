@@ -5,7 +5,7 @@ import './western.css';
 import { t, ta } from '../i18n.js';
 import { hasHorses } from '../sim/species.js';
 import { logSpots } from '../sim/freeJumps.js';
-import { LEVEL_KEYS } from '../sim/lasso.js';
+import { LEVEL_KEYS, levelOpen, suggestedLevel } from '../sim/lasso.js';
 import { ALL_STARS, MAX_STARS, WESTERN_TYPES, westernBlock, westernRecord, westernStars } from '../sim/western.js';
 import { startCross } from '../game/western/crossStart.js';
 import { listPic } from './animalPic.js';
@@ -29,17 +29,15 @@ function blockText(g) {
   return why ? ta(`actv_why_${why}`, main) : t('we_noHorse');
 }
 
-/** Le plus haut niveau du lasso réussi ('1' à '3'), ou null. */
-const topLevel = (r) => LEVEL_KEYS.filter((k) => r.levels?.[k] > 0).at(-1) ?? null;
-/** Les étoiles à montrer : le lasso montre celles de son plus haut niveau. */
-const starsOf = (type, r) => (type === 'lasso' ? r.levels?.[topLevel(r)] ?? 0 : r.stars);
+/** Les étoiles à montrer : au lasso, celles du niveau proposé. */
+const starsOf = (type, r) => (type === 'lasso' ? r.levels?.[suggestedLevel(r.levels)] ?? 0 : r.stars);
 
 /** Ce qu'on a de mieux dans cette épreuve, en deux ou trois mots. */
 function bestOf(type, r) {
   if (!r.runs) return t('we_new');
   if (type === 'barrels') return `${fmtHundredths(r.time)} s`;
   if (type === 'country') return t('we_percent', { n: r.percent ?? 0 });
-  return t('we_level', { n: topLevel(r) ?? 1 });
+  return t('we_level', { n: suggestedLevel(r.levels) });
 }
 
 const stars = (n) => h('span', { class: 'we-stars', 'aria-label': `${n}/${MAX_STARS}` },
@@ -55,6 +53,17 @@ function bigCard(ui, type, horse) {
   }, art,
   h('span', { class: 'we-card-main' }, h('b', {}, t(`we_${type}`)), h('small', {}, t(`we_${type}Text`)),
     h('span', { class: 'we-best' }, stars(starsOf(type, r)), h('em', { class: r.runs ? '' : 'new' }, bestOf(type, r)))));
+}
+
+/** Les niveaux du lasso, dès que le deuxième est ouvert : on touche, on y est. */
+function levelRow(ui, horse) {
+  const { profile, activities } = ui.game;
+  const { levels } = westernRecord(profile, 'lasso');
+  if (!levelOpen(levels, LEVEL_KEYS[1])) return null;
+  return h('div', { class: 'we-levels' }, LEVEL_KEYS.map((level) => h('button', {
+    disabled: !horse || !levelOpen(levels, level), 'aria-label': t('we_level', { n: level }),
+    onClick: () => activities.start('lasso', { animal: horse, level }),
+  }, h('b', {}, level), stars(levels?.[level] ?? 0))));
 }
 
 /** Les chevaux prêts, en vignettes : celui qui part est entouré. */
@@ -79,7 +88,7 @@ export function openWestern(ui, opts = {}) {
       return [
         horse ? null : h('p', { class: 'note' }, blockText(g)),
         horses.length > 1 ? horseStrip(ui, state, horses) : null,
-        h('div', { class: 'we-cards' }, WESTERN_TYPES.slice(0, 1).map((type) => bigCard(ui, type, horse))),
+        h('div', { class: 'we-cards' }, WESTERN_TYPES.flatMap((type) => [bigCard(ui, type, horse), type === 'lasso' ? levelRow(ui, horse) : null])),
       ];
     },
   });

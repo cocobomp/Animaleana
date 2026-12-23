@@ -23,7 +23,7 @@ import { SCHOOL } from '../sim/ridingSchool.js';
 import { teenCards } from './projects.js'; // projet d'écurie et mode photo
 import { openWestern, westernCards } from './western.js'; // 🤠 western et cross
 
-export const TYPE_ICON = { jumping: '🏇', lesson: '🎓', trail: '🧭', agility: '🐕', hop: '🐇', show: '🎪', flat: '🎠', figures: '🔤', dressage: '🎠', beauty: '🎀', vaulting: '🤸', barrels: '🛢️', lasso: '➰', country: '🎶' };
+export const TYPE_ICON = { jumping: '🏇', lesson: '🎓', trail: '🧭', agility: '🐕', hop: '🐇', show: '🎪', flat: '🎠', figures: '🔤', dressage: '🎠', beauty: '🎀', vaulting: '🤸', barrels: '🛢️', lasso: '🐮', country: '🤠' };
 const TIER_ICON = { gold: '🏆', silver: '🥈', bronze: '🥉' };
 const SKILL_OF = { jumping: ['jump', 'obedience'], lesson: ['jump', 'obedience'], trail: ['endurance', 'speed'], agility: ['jump', 'obedience', 'speed'], hop: ['jump', 'obedience'], show: ['obedience'], flat: ['dressage', 'obedience'], figures: ['dressage', 'obedience'], dressage: ['dressage', 'obedience'] };
 const DRESSAGE_TYPES = ['flat', 'figures', 'dressage'];

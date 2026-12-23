@@ -31,7 +31,7 @@ export const THROW = {
   cone: [0.5, 0.95], // (rad de chaque côté du regard du cheval)
   windUp: 0.55, // (s de rotation avant de pouvoir lancer)
   full: 1.3, // (s : la boucle tourne à pleine vitesse)
-  flight: [0.38, 0.062], // (s : départ, puis par mètre)
+  flight: [0.3, 0.045], // (s : départ, puis par mètre)
   rewind: 0.9, // (s pour ramener la corde après un raté)
   learned: 8, // (veaux attrapés : l'aide à la visée a disparu)
 };

@@ -64,9 +64,9 @@ export class WesternHud {
 
   /**
    * Le bouton qu'on tient et qu'on relâche (lasso) : onDown, onUp. Le doigt peut glisser hors du bouton. Renvoie
-   * { set({ label, ready, disabled, power }), press(), release(), remove() }.
+   * { set({ label, ready, disabled, hidden, power }), press(), release(), remove() }.
    */
-  holdButton({ icon, label, key, onDown, onUp }) {
+  holdButton({ art, label, key, onDown, onUp }) {
     let isDown = false;
     const press = () => {
       if (isDown || button.disabled) return;
@@ -81,7 +81,7 @@ export class WesternHud {
       onUp();
     };
     const text = h('span', {}, label);
-    const button = h('button', { class: 'actv-btn primary we-hold' }, h('span', { class: 'ico' }, icon), text, key ? h('kbd', {}, key) : null);
+    const button = h('button', { class: 'actv-btn primary we-hold' }, h('span', { class: 'ico', html: art }), text, key ? h('kbd', {}, key) : null);
     button.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       button.setPointerCapture?.(e.pointerId);
@@ -90,10 +90,11 @@ export class WesternHud {
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, release);
     button.addEventListener('contextmenu', (e) => e.preventDefault());
     this.hud.mainEl.replaceChildren(button);
-    const set = ({ label: next, ready = false, disabled = false, power = 0 }) => {
+    const set = ({ label: next, ready = false, disabled = false, hidden = false, power = 0 }) => {
       if (next !== undefined && text.textContent !== next) text.textContent = next;
       button.classList.toggle('ready', ready);
       if (button.disabled !== disabled) button.disabled = disabled;
+      if (button.hidden !== hidden) button.hidden = hidden;
       button.style.setProperty('--power', power.toFixed(2));
     };
     return { set, press, release, remove: () => button.remove() };

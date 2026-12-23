@@ -1,7 +1,7 @@
 // 🤠 Les commandes d'une épreuve western : celles de la balade (joystick, élan, foulées : src/game/Player.js), avec un
 // cheval qui se rassemble et tourne serré (src/sim/western.js). Posé sur player.handling pendant l'épreuve.
 
-import { collectedAids, collectedPace, collectedTurn, training, wrapAngle } from '../../sim/western.js';
+import { collectedAids, collectedPace, collectedTurn, lerp, training, wrapAngle } from '../../sim/western.js';
 
 const FOLLOW = 2.8; // (la caméra suit le cheval plus vite que dans les autres séances : il tourne court)
 const PULLED = 2.2; // (rad : le joystick tiré vers soi)
@@ -9,6 +9,8 @@ const SPIN_AT = 0.5; // (rad : assez de côté pour demander un spin)
 const SPIN_RATE = 3.6; // (rad/s)
 const SPIN_EASE = 5;
 const STANDING = 0.7; // (m/s)
+const VIEW_EASE = 2.6;
+const PLAIN = { az: 0, back: 0, pitch: 0 };
 
 export class WesternHandling {
   constructor(entity, type, gait = 'gallop') {
@@ -17,6 +19,10 @@ export class WesternHandling {
     this.gait = gait;
     this.aids = collectedAids(this.train);
     this.follow = FOLLOW;
+    this.view = { ...PLAIN }; // (la caméra de séance : tournée, reculée, plus haute ; coursePose)
+    this.look = PLAIN; // (vers où elle glisse)
+    this.surface = null; // ('wood' : sur un pont ; sinon, le sol de l'endroit)
+    this.limit = Infinity; // (m/s : il garde ses distances tout seul, derrière un veau)
     this.hold = false; // (il s'arrête et ne bouge plus tout seul)
     this.canBack = false; // (tirer le joystick vers soi le fait reculer)
     this.canSpin = false; // (à l'arrêt, le joystick de côté le fait pivoter sur place)
@@ -30,11 +36,18 @@ export class WesternHandling {
   pace(max, diff, speed) {
     this.stick = diff;
     this.pulling = diff !== null && Math.abs(diff) > PULLED && this.canBack;
-    const wantsSpin = this.canSpin && diff !== null && Math.abs(diff) > SPIN_AT && speed < STANDING;
-    if (!wantsSpin) this.spinning = 0;
-    else if (!this.spinning) this.spinning = Math.sign(diff);
+    // (une fois parti, il pivote tant qu'on tient le joystick de côté)
+    const isAsked = this.canSpin && diff !== null && speed < STANDING;
+    if (!isAsked) this.spinning = 0;
+    else if (!this.spinning && Math.abs(diff) > SPIN_AT) this.spinning = Math.sign(diff);
     if (this.hold || this.pulling || this.spinning) return 0;
-    return diff === null ? max : collectedPace(max, diff, this);
+    return Math.min(this.limit, diff === null ? max : collectedPace(max, diff, this));
+  }
+
+  /** La caméra glisse vers le plan demandé : { az, back, pitch } (rien : derrière lui, comme d'habitude). */
+  update(dt) {
+    const k = 1 - Math.exp(-VIEW_EASE * dt);
+    for (const key of Object.keys(PLAIN)) this.view[key] = lerp(this.view[key], this.look[key] ?? 0, k);
   }
 
   turn(turn, diff, speed, scale, dt) {

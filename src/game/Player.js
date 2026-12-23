@@ -395,7 +395,7 @@ export class Player {
     for (let r = 0; r < 2; r++) {
       _rA.copy(R.points[r]).applyMatrix4(R.parent.matrixWorld);
       // (main du même côté que l'anneau : anneau droit -> main droite)
-      const hand = a.hands[R.points[r].x > 0 ? 0 : 1];
+      const hand = a.hands[this.reinHand ?? (R.points[r].x > 0 ? 0 : 1)]; // (reinHand : les deux dans une main, au lasso)
       hand.getWorldPosition(_rB);
       const d = _rA.distanceTo(_rB);
       _rC.lerpVectors(_rA, _rB, 0.5);
@@ -424,7 +424,9 @@ export class Player {
   holdNeckRope(rope) {
     if (!rope) return this.heldRope?.release();
     this.heldRope ??= new HeldRope(this.scene);
-    return this.heldRope.hold(rope, this.avatar.hands);
+    const { hands } = this.avatar;
+    const one = this.reinHand ?? null;
+    return this.heldRope.hold(rope, one === null ? hands : [hands[one], hands[one]]);
   }
 
   /**
@@ -1216,19 +1218,21 @@ export function rideDistance(sc, aspect) {
 /**
  * Place de la caméra montée pendant une séance (COURSE_CAM) : derrière le cheval (p : sa place, yaw : le lacet, qui suit
  * son cap), un peu à droite ; out : position, aim : point visé. seat : hauteur de la selle (m), aspect : largeur / hauteur.
+ * view (facultatif) : { az, back, pitch }, un décalage demandé par la séance (src/game/western/handling.js).
  */
-export function coursePose(p, yaw, sc, seat, aspect, out, aim) {
+export function coursePose(p, yaw, sc, seat, aspect, out, aim, view = null) {
   const C = COURSE_CAM;
-  const fx = Math.sin(yaw);
-  const fz = Math.cos(yaw);
+  const az = yaw + (view?.az ?? 0);
+  const fx = Math.sin(az);
+  const fz = Math.cos(az);
   // (à droite du cavalier : −cos, +sin)
-  const rx = -Math.cos(yaw);
-  const rz = Math.sin(yaw);
-  const B = (aspect < 0.8 ? C.back : C.backWide) + C.backK * sc;
+  const rx = -Math.cos(az);
+  const rz = Math.sin(az);
+  const B = (aspect < 0.8 ? C.back : C.backWide) + C.backK * sc + (view?.back ?? 0);
   const L = C.lat * B;
   const y = p.y + C.aimK * (seat + RIDER_TOP);
   aim.set(p.x + fx * C.ahead + rx * L * C.look, y, p.z + fz * C.ahead + rz * L * C.look);
-  out.set(p.x - fx * B + rx * L, y + (B + C.ahead) * Math.tan(C.pitch), p.z - fz * B + rz * L);
+  out.set(p.x - fx * B + rx * L, y + (B + C.ahead) * Math.tan(C.pitch + (view?.pitch ?? 0)), p.z - fz * B + rz * L);
   return out;
 }
 
@@ -1565,7 +1569,7 @@ export class CameraRig {
     let aim = target;
     if (ck > 0.001) {
       // (séance : derrière le cheval, un peu à droite, le regard loin devant — coursePose)
-      coursePose(p, this.yaw, sc, seatOf(player), cam.aspect, _cv, _ca);
+      coursePose(p, this.yaw, sc, seatOf(player), cam.aspect, _cv, _ca, player.handling?.view);
       const g2 = world.heightAt(_cv.x, _cv.z) + 0.4;
       if (_cv.y < g2) _cv.y = g2;
       want.lerp(_cv, ck);

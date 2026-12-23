@@ -16,7 +16,7 @@ const RAILS = [0.42, 0.82, 1.22];
 const BUNTING = [PAINT.oxblood, PAINT.cream, PAINT.navy];
 
 /** Un rondin entre deux points : un peu conique, tourné au hasard (seed). */
-function log(b, mat, a, c, r, seed = 0) {
+export function log(b, mat, a, c, r, seed = 0) {
   const from = new THREE.Vector3(...a);
   const to = new THREE.Vector3(...c);
   const len = from.distanceTo(to);

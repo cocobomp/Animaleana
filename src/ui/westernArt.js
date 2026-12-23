@@ -42,3 +42,7 @@ const COUNTRY = wrap(`
   <path d="M22 12v13.500a4.400 3.600 -15 1 1-2.500-3V12Z"/><path d="M22 12c4 1 6 4 5 8-1-3-3-4-5-4Z"/></g>`);
 
 export const WESTERN_ART = { barrels: BARRELS, lasso: LASSO, country: COUNTRY };
+
+/** Le bouton du lasso : une boucle et sa corde, au trait blanc. */
+export const LASSO_ICON = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <ellipse cx="24" cy="16" rx="17" ry="9.5"/><path d="M12 23c-3 4 1 7 4 4s-1-6-4-4c-5 5-4 13 5 14s15-3 18 6"/></svg>`;

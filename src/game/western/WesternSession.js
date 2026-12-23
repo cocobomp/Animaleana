@@ -30,7 +30,7 @@ export class WesternSession extends ActivitySession {
       this.ok = false;
       return;
     }
-    this.level = opts.level ?? null;
+    this.level = opts.level ?? this.defaultLevel();
     this.isFirst = firstTime(g.profile, type, this.level);
     this.arena = new WesternArena(g);
     if (!this.saddleUp(e)) return;
@@ -39,6 +39,11 @@ export class WesternSession extends ActivitySession {
     this.state = 'run';
     this.wait = [];
     this.setup();
+  }
+
+  /** Le niveau de départ (lasso), ou null. */
+  defaultLevel() {
+    return null;
   }
 
   /** Départ de l'épreuve : { x, z, heading } dans le repère de la carrière. */
@@ -88,6 +93,17 @@ export class WesternSession extends ActivitySession {
     return { x: p.x - SHOWGROUND.x, z: p.z - SHOWGROUND.z, heading: player.heading, speed: player.speed, scale: this.scale };
   }
 
+  /** Il recule d'un pas (dt), à speed m/s. */
+  backUp(dt, speed) {
+    const { player } = this.game;
+    const p = player.root.position;
+    player.speed = 0;
+    p.x -= Math.sin(player.heading) * speed * dt;
+    p.z -= Math.cos(player.heading) * speed * dt;
+    this.mount.position.copy(p);
+    this.mount.speed = 1; // (ses jambes bougent)
+  }
+
   /** La phrase d'aide : au premier essai seulement. */
   tip(key, params = {}, ms = 6500) {
     if (this.isFirst) this.hud.hint(ta(key, this.animal, params), ms);
@@ -106,6 +122,7 @@ export class WesternSession extends ActivitySession {
   }
 
   update(dt) {
+    this.dt = dt;
     this.updateCommon(dt);
     const pl = this.game.player;
     if (pl.mount !== this.mount) {
@@ -116,6 +133,7 @@ export class WesternSession extends ActivitySession {
     pl.spookIn = Math.max(pl.spookIn ?? 0, CALM);
     this.arena.update(dt);
     this.outfit.update();
+    this.handling.update(dt);
     if (this.state !== 'done') this.play(dt);
     this.spray.update(dt);
     this.runWaits(dt);

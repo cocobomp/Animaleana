@@ -977,6 +977,7 @@ export class Game {
   surfaceAt() {
     const inside = this.interiors.inside;
     if (inside) return inside === 'house' || inside === 'tackroom' ? 'wood' : 'stone'; // sellerie : plancher
+    if (this.player.handling?.surface) return this.player.handling.surface; // 🤠 (les planches du petit pont, western)
     const w = this.world;
     const p = this.player.position;
     if (w.snowy) return 'snow';

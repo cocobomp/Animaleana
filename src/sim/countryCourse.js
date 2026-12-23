@@ -14,7 +14,7 @@ const NORTH = 0;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 export const mark = (v) => Math.round(clamp(v, 0, 10) * 2) / 2;
 
-export const GATE = { x: 9, z: -8, width: 3, reach: 2.6, still: 0.7 };
+export const GATE = { x: 9, z: -8, width: 3, latch: -9.5, reach: 2.4, slow: 1.9 }; // (le loquet : à main droite)
 export const BRIDGE = { x: -1, z: -8, length: 4.4, width: 1.9, height: 0.13, ramp: 0.6 };
 export const SLALOM = { x: -14.3, from: -6.4, gap: 3.2, count: 5, wide: 2.6, touch: 0.42 };
 export const CHUTE = { z: 9.4, front: -4.6, back: -9, width: 1.7, distance: 3 };
@@ -32,10 +32,10 @@ export function bridgeHeight(x, z) {
 export const slalomPoles = () => Array.from({ length: SLALOM.count }, (_, i) => ({ x: SLALOM.x, z: SLALOM.from + i * SLALOM.gap }));
 
 const gate = {
-  id: 'gate', gait: 'walk', at: { x: GATE.x + 1.9, z: GATE.z + 0.7 }, heading: WEST,
+  id: 'gate', gait: 'walk', at: { x: GATE.x + 1.9, z: GATE.z - 0.6 }, heading: WEST,
   begin: () => ({ wait: 0, open: false }),
-  /** Assez près du loquet, presque arrêté : le cavalier peut l'attraper. */
-  canOpen: (s, h) => !s.open && h.x > GATE.x && Math.hypot(h.x - GATE.x, h.z - (GATE.z + GATE.width / 2)) < GATE.reach + 0.6 * h.scale && h.speed < GATE.still,
+  /** Assez près du loquet, au pas ou arrêté : la cavalière peut l'attraper. */
+  canOpen: (s, h) => !s.open && h.x > GATE.x && Math.hypot(h.x - GATE.x, h.z - GATE.latch) < GATE.reach + 0.6 * h.scale && h.speed < GATE.slow,
   tick(s, h, dt) {
     if (h.opened) s.open = true;
     else if (Math.hypot(h.x - GATE.x, h.z - GATE.z) < 4.5) s.wait += dt;

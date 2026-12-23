@@ -20,6 +20,8 @@ export const CALF = {
   apart: 1.7, // (m entre deux veaux)
   together: 3, // (m : plus loin du groupe, il le rejoint)
   wall: 2.6, // (m : il sent la barrière)
+  corner: 4, // (m : il ne se laisse pas coincer)
+  body: { half: 0.85, r: 0.95 }, // (m, cheval de taille 1 : la place du cheval, un veau ne passe jamais au travers)
 };
 export const LEAD = { slack: 2.6, length: 4.6, pull: 1.7, max: 5, face: 3.4 };
 
@@ -30,7 +32,22 @@ export const calfTopSpeed = (gallop, nerve) => Math.min(5.2, gallop * lerp(0.5, 
 
 const flightZone = (calf, horse) => lerp(...CALF.flight, calf.nerve) + horse.speed * CALF.rush;
 
-/** Pousse vers l'intérieur près de la barrière et des coins, et le long d'elle quand il fuit. box : { hw, hd, keep [] }. */
+/** Il fuit vers la barrière : il file le long d'elle, et jamais dans un coin. axis : 'x' ou 'z' (le mur), other : l'autre. */
+function alongWall(calf, box, out) {
+  const inX = box.hw - Math.abs(calf.x);
+  const inZ = box.hd - Math.abs(calf.z);
+  const [axis, other, near, half] = inX < inZ ? ['x', 'z', inX, box.hd] : ['z', 'x', inZ, box.hw];
+  const toWall = out[axis] * Math.sign(calf[axis]);
+  if (near > CALF.wall || toWall <= 0) return;
+  const facing = other === 'z' ? Math.cos(calf.heading) : Math.sin(calf.heading);
+  const isCornered = half - Math.abs(calf[other]) < CALF.corner;
+  const way = isCornered ? -Math.sign(calf[other]) : Math.sign(out[other] + facing) || 1;
+  const kept = near / CALF.wall;
+  out[axis] *= kept;
+  out[other] = isCornered ? way * Math.max(toWall, Math.abs(out[other])) : out[other] + way * toWall * (1 - kept);
+}
+
+/** Pousse vers l'intérieur près de la barrière et autour du parc. box : { hw, hd, keep : [{ x, z, r }] }. */
 function wallPush(calf, box, out) {
   const inX = box.hw - Math.abs(calf.x);
   const inZ = box.hd - Math.abs(calf.z);
@@ -78,6 +95,34 @@ function step(calf, dt, box) {
   calf.z = clamp(calf.z, -box.hd + 0.7, box.hd - 0.7);
 }
 
+/** Le cheval ne traverse jamais un veau : il est repoussé de côté, et le long de la barrière s'il y est collé. */
+export function besideHorse(calf, horse, box) {
+  const { half, r } = CALF.body;
+  const scale = horse.scale ?? 1;
+  const fx = Math.sin(horse.heading ?? 0);
+  const fz = Math.cos(horse.heading ?? 0);
+  for (let i = 0; i < 2; i++) {
+    const dx = calf.x - horse.x;
+    const dz = calf.z - horse.z;
+    const along = clamp(dx * fx + dz * fz, -half * scale, half * scale);
+    const ox = dx - fx * along;
+    const oz = dz - fz * along;
+    const d = Math.hypot(ox, oz) || 0.01;
+    const gap = r * scale - d;
+    if (gap <= 0) return;
+    calf.x += (ox / d) * gap;
+    calf.z += (oz / d) * gap;
+    if (!box) continue;
+    const x = clamp(calf.x, -box.hw + 0.7, box.hw - 0.7);
+    const z = clamp(calf.z, -box.hd + 0.7, box.hd - 0.7);
+    // (contre la barrière : il glisse le long d'elle, vers la croupe)
+    if (z !== calf.z) calf.x -= Math.sign(fx || 1) * gap;
+    if (x !== calf.x) calf.z -= Math.sign(fz || 1) * gap;
+    calf.x = clamp(calf.x, -box.hw + 0.7, box.hw - 0.7);
+    calf.z = z;
+  }
+}
+
 /** Un veau libre, un pas de temps. horse : { x, z, speed } ; o : { herd, box, top (m/s), rng }. Renvoie sa peur (0 à 1). */
 export function freeCalf(calf, horse, dt, o) {
   const dx = calf.x - horse.x;
@@ -85,6 +130,7 @@ export function freeCalf(calf, horse, dt, o) {
   const d = Math.hypot(dx, dz) || 0.01;
   const fear = clamp(1 - d / flightZone(calf, horse), 0, 1) ** 0.6;
   const go = { x: (dx / d) * fear * 1.8, z: (dz / d) * fear * 1.8 };
+  alongWall(calf, o.box, go);
   wallPush(calf, o.box, go);
   herdPush(calf, o.herd, go);
   const running = fear > 0.12;
@@ -111,6 +157,7 @@ export function freeCalf(calf, horse, dt, o) {
   calf.heading = turnTo(calf.heading, want, CALF.turn, dt);
   calf.speed = speedTo(calf.speed, speed * (1 - 0.5 * clamp(bend / Math.PI, 0, 1)), dt);
   step(calf, dt, o.box);
+  besideHorse(calf, horse, o.box);
   return fear;
 }
 
@@ -134,6 +181,7 @@ export function ropedCalf(calf, holder, dt, box) {
   if (follow > 0.1) calf.heading = turnTo(calf.heading, Math.atan2(dx, dz), LEAD.face, dt);
   calf.speed = speedTo(calf.speed, follow, dt);
   step(calf, dt, box);
+  besideHorse(calf, holder, box);
   return tight;
 }
 

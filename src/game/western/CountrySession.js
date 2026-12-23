@@ -182,11 +182,12 @@ export class CountrySession extends WesternSession {
     if (isGood) this.burst('⭐', player.root.position.clone().setY(player.root.position.y + 2.3 * this.scale + 0.3), 3, 0.9);
     this.applause(mark / 12);
     if (id === 'gate') this.later(1.1, () => this.props.swing(false));
-    if (last) this.later(0.5, () => this.ended());
+    if (last) this.later(0.5, () => this.finish());
     else this.later(NEXT_AFTER, () => this.begin());
   }
 
-  ended() {
+  /** (pas « ended » : c'est le drapeau de Session.end) */
+  finish() {
     const { percent, stars, best, worst } = countryResult(this.run.marks);
     const before = westernRecord(this.game.profile, 'country').percent ?? 0;
     this.music.stop();

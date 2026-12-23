@@ -129,6 +129,9 @@ export class CalfHerd {
   }
 
   dispose() {
-    for (const { e } of this.calves) e.dispose();
+    for (const { e, tag } of this.calves) {
+      e.dispose();
+      tag?.material.map.dispose(); // (Session.end libère le reste de l'étiquette)
+    }
   }
 }

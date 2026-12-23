@@ -147,4 +147,21 @@ describe('à la fin', () => {
     m.disposeTree(arena.root);
     expect(freed.size).toBe(new Set(list.map((x) => x.geometry)).size);
   });
+
+  it('chaque épreuve range tout en se fermant (rien ne masque le drapeau « ended » de Session.end)', async () => {
+    await import('../src/game/western/index.js');
+    const { SESSION_TYPES } = await import('../src/game/Activities.js');
+    for (const type of ['barrels', 'lasso', 'country']) {
+      const s = Object.create(SESSION_TYPES[type].cls.prototype);
+      let cleaned = 0;
+      const nothing = () => {};
+      Object.assign(s, {
+        scripted: [], group: new THREE.Group(), hud: { remove: nothing }, mgr: {}, cleanup: () => { cleaned += 1; },
+        game: { scene: { remove: nothing }, ui: { refresh: nothing } },
+      });
+      s.end(true);
+      s.end(true);
+      expect(cleaned, type).toBe(1);
+    }
+  }, 60000);
 });

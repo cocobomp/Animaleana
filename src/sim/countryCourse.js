@@ -173,6 +173,6 @@ const STAR_AT = [0.5, 0.7, 0.86];
 /** Le total : { percent (0 à 100), stars (0 à 3), best, worst }. */
 export function countryResult(marks) {
   const total = marks.reduce((s, m) => s + m.mark, 0) / (FIGURES.length * 10);
-  const sorted = [...marks].sort((a, b) => b.mark - a.mark);
+  const sorted = [...marks].reverse().sort((a, b) => b.mark - a.mark); // (à égalité : la dernière, la plus spectaculaire)
   return { percent: Math.round(total * 100), stars: STAR_AT.filter((k) => total >= k).length, best: sorted[0] ?? null, worst: sorted.at(-1) ?? null };
 }

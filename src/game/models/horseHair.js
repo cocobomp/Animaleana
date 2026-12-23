@@ -93,6 +93,15 @@ const HAIR_SHADOW = THREE.ShaderChunk.lights_fragment_begin.includes('? getShado
   : '#include <lights_fragment_begin>';
 
 /**
+ * Lumière d'ambiance des crins (ciel, sol, reflets de la scène) : elle passe entre les crins, qui la prennent donc plus d'en
+ * haut que leur normale de volume ne le dit — le bas d'une crinière ou d'une queue claire à l'ombre se teintait de la couleur
+ * du sol, vert mouillé.
+ */
+const HAIR_UP = 'normalize( geometryNormal + 0.7 * ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz )';
+const HAIR_LIGHTS = HAIR_SHADOW.replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', `getHemisphereLightIrradiance( hemisphereLights[ i ], ${HAIR_UP} )`);
+const HAIR_AMBIENT_MAPS = THREE.ShaderChunk.lights_fragment_maps.replace('getIBLIrradiance( geometryNormal )', `getIBLIrradiance( ${HAIR_UP} )`);
+
+/**
  * Bord des crins : avec la couverture par l'alpha (MSAA), l'alpha est étalé sur toute sa pente et mêlé d'une trame fine
  * au lieu d'être recoupé net au seuil (three.js) — les crins s'effacent en poils, plus de contour de papier découpé.
  */
@@ -312,7 +321,8 @@ float hHairFore() { return step( 0.5, vHairK ) * step( vHairK, 1.5 ); }
 float hHairTail() { return step( 1.5, vHairK ) * step( vHairK, 2.5 ); }`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 ${HAIR_LIGHT}`)
-      .replace('#include <lights_fragment_begin>', HAIR_SHADOW)
+      .replace('#include <lights_fragment_begin>', HAIR_LIGHTS)
+      .replace('#include <lights_fragment_maps>', HAIR_AMBIENT_MAPS)
       // (reflet du ciel atténué : sur des normales « de volume » toutes tournées du même côté, les 4 % de
       // reflet d'un diélectrique faisaient de la crinière noire un aplat gris ; le reflet des crins, c'est
       // la bande de Kajiya-Kay)

@@ -1149,6 +1149,8 @@ const TAIL_DEPTH = 0.8;
 const TAIL_WIDTH = 0.118;
 const PLUME_WIDTH = 0.45;
 const TAIL_MASS_LEN = 0.8;
+/** Écart entre la masse dessinée de la queue et la surface où se posent ses cartes (m). */
+const TAIL_UNDER = 0.012;
 const TAIL_RINGS = 20;
 const TAIL_AROUND = 20;
 
@@ -1989,14 +1991,14 @@ function forelockCards(S, B, body, base) {
       for (let k = 1; k < NP; k++) {
         const f = (k / (NP - 1)) * len;
         const x = lockX(l, f, e);
-        const off = thick(x, f) + 0.0015 + 0.0012 * layer + FORE_LOCK_BUMP * (1 - e * e) * smooth(0, 0.15, f) * (1 - 0.5 * f);
+        const off = 0.7 * thick(x, f) + 0.0015 + 0.0012 * layer + FORE_LOCK_BUMP * (1 - e * e) * smooth(0, 0.15, f) * (1 - 0.5 * f);
         pts.push(surfX(x, f, off, zTop));
       }
       cols.push({ pts, root, e });
     }
     tips.push(cols[1].pts[NP - 1].clone().lerp(cols[2].pts[NP - 1], 0.5));
     masses.push({
-      P: cols.map((c) => c.pts), kind: 1, strip: JL - 1, u0: HAIR_MASS.root,
+      P: cols.map((c) => c.pts), kind: 1, strip: JL - 1, u0: 0.02,
       // (une ou deux mèches de la texture par mèche du toupet)
       v0: rng() * 0.75, vSpan: 0.25,
       out: (j, k) => hd.grad(cols[j].pts[k], V()),
@@ -2027,7 +2029,9 @@ function forelockCards(S, B, body, base) {
     // (quelques-unes débordent de leur mèche et s'arrêtent plus tôt ou plus tard : un bord de crins, pas un contour)
     const e = (rng() - 0.5) * 2;
     const fmax = Math.min(1.04, len * (0.72 + 0.4 * rng()));
-    const h = 0.002 + rng() * 0.004;
+    // (une carte sur trois éparse : des crins seuls entre les mèches)
+    const loose = i % 3 === 2;
+    const h = 0.002 + rng() * 0.004 + (loose ? 0.003 : 0);
     const zTop = -0.01 + rng() * 0.03;
     const pts = [];
     const widths = [];
@@ -2040,7 +2044,7 @@ function forelockCards(S, B, body, base) {
       const [, hw] = foreLock(fl, len, lk, NL);
       // (plus fines qu'avant et plus nombreuses : des crins, pas des rubans plats ; le bout pas en épine — la texture le
       // finit en crins inégaux)
-      widths.push(Math.min((primary ? 0.017 : 0.012) * (1 - (0.6 * k) / 4) + 0.002, 1.1 * hw * halfM + 0.001));
+      widths.push(Math.min((loose ? 0.03 : 0.026) * (1 - (0.4 * k) / 4), (loose ? 1.9 : 1.5) * hw * halfM + 0.004));
     }
     const normals = pts.map((p) => hd.grad(p, V()));
     const m = 2;
@@ -2051,7 +2055,7 @@ function forelockCards(S, B, body, base) {
       // (tons peu écartés d'un ruban à l'autre : couchés côte à côte sur le front, des tons différents se lisaient en
       // rayures ; texture prise après les dents de la racine : racine pleine, pas une bande translucide sur le front)
       // (mèche foncée d'une brosse : ses cartes principales crème — des crins clairs mêlés aux foncés, pas une bande grise unie)
-      color: grey((lockTone[lk] === FORE_CORE && primary ? 0.95 : lockTone[lk]) * (0.97 + rng() * 0.06)), uv: [0.055, 1, HAIR_ROWS[Math.floor(rng() * 4)][0], HAIR_ROWS[0][1] * 0.55], kind: 1,
+      color: grey((lockTone[lk] === FORE_CORE && primary ? 0.95 : lockTone[lk]) * (0.97 + rng() * 0.06)), uv: [0.03, 1, ...HAIR_ROWS[loose ? 4 + Math.floor(rng() * 2) : Math.floor(rng() * 4)]], kind: 1,
       weights: () => [[BONE_INDEX.Head, 1]], meta: { root: pts[0].clone(), primary },
     };
     pushCardOut(card, hd, 0.002);
@@ -2166,7 +2170,7 @@ function tailCards(S, B, body, pos, coat, base) {
   const Lm = dockLen + Lh * TAIL_MASS_LEN;
   const fOf = (s) => Math.max(0, (s - dockLen) / Lh);
   const rDock = (u) => Math.min(dockAt(u)[1], 0.045 * Math.sqrt(gx));
-  const radii = (s) => {
+  const radii = (s, open = false) => {
     if (s <= dockLen) {
       const u = s / Math.max(1e-6, dockLen);
       // (le premier anneau dans le tronçon : la masse en sort, sans bord ouvert au-dessus — une queue portée haut
@@ -2180,7 +2184,7 @@ function tailCards(S, B, body, pos, coat, base) {
     // à moitié de la largeur : des mèches qui finissent à leurs longueurs, pas une pointe unique)
     // (et refermé tout au bout, là où la texture n'a plus que des pointes : ouvert, on voyait par le bas l'intérieur
     // du fuseau, tourné vers le sol, en traînées sombres sous une queue claire)
-    const rx = (r0 + (Wmax - r0) * smooth(0, 0.2, f)) * (1 - 0.5 * smooth(0.5, 1, f)) * (1 - 0.9 * smooth(TAIL_MASS_LEN - 0.14, TAIL_MASS_LEN, f));
+    const rx = (r0 + (Wmax - r0) * smooth(-0.1, 0.42, f)) * (1 - 0.5 * smooth(0.5, 1, f)) * (open ? 1 : 1 - 0.9 * smooth(TAIL_MASS_LEN - 0.14, TAIL_MASS_LEN, f));
     const rz = rx * (0.85 - (0.85 - TAIL_DEPTH) * smooth(0, 0.35, f));
     // (queue portée haut, en panache : plus large de côté dès le couard — les crins retombent en éventail du tronçon
     // relevé ; à la largeur des autres, vue de dos, une lame plate grise)
@@ -2202,9 +2206,10 @@ function tailCards(S, B, body, pos, coat, base) {
   };
   const gq = V();
   // (sAx : distance le long de l'axe, si elle diffère de celle qui donne la forme — colonne plus courte que la queue)
-  const surface = (s, phi, off = 0, sAx = s) => {
+  // (open : pour une carte, le bas du fuseau n'est pas refermé — elle finit d'elle-même en pointe, sans coude)
+  const surface = (s, phi, off = 0, sAx = s, open = false) => {
     const F = axisAt(sAx);
-    const [rx, rz] = radii(Math.min(s, total));
+    const [rx, rz] = radii(Math.min(s, total), open);
     const l = lobe(phi, s);
     // (la queue entière ondule un peu, de côté et d'avant en arrière : pas un fil à plomb)
     const f = fOf(s);
@@ -2232,7 +2237,8 @@ function tailCards(S, B, body, pos, coat, base) {
   for (let j = 0; j < NA; j++) {
     const phi = (j / NA) * Math.PI * 2;
     const row = [];
-    for (let k = 0; k < NR; k++) row.push(surface(sOf(k), phi, 0, sCol(sOf(k), phi)).p);
+    // (la masse dessinée sous la surface où se posent les cartes : la couche du dessous, jamais au travers d'elles)
+    for (let k = 0; k < NR; k++) row.push(surface(sOf(k), phi, -TAIL_UNDER * smooth(0.2, 1.1, sOf(k) / dockLen), sCol(sOf(k), phi)).p);
     P.push(row);
   }
   // Poids : sur le tronçon, la peau du tronçon (sans les hanches) ; dessous, de plus en plus Tail2.
@@ -2284,7 +2290,7 @@ function tailCards(S, B, body, pos, coat, base) {
         // direction des crins, se casse en bandes au lieu d'allumer d'un bloc une carte droite)
         phi: Math.sign(sv) * Math.abs(sv) ** 1.15 * Math.PI * 0.92, ph: crng() * 6.28, amp: 0.2 + crng() * 0.14, fr: 6.5 + crng() * 2.5,
         // (queue en panache : les groupes s'écartent plus de la masse — du volume et des jours entre les mèches)
-        lift: (0.008 + crng() * 0.026) * (1 + 0.7 * plume), len: 0.82 + crng() * 0.3, u: (k + 0.5) / Math.ceil(n / TAIL_LOCK), pull: 0.45 + 0.35 * crng(), tone: 0.84 + 0.24 * crng(),
+        lift: (0.008 + crng() * 0.026) * (1 + 0.7 * plume), len: 0.82 + crng() * 0.3, u: (k + 0.5) / Math.ceil(n / TAIL_LOCK), pull: 0.45 + 0.35 * crng(), tone: 0.93 + 0.12 * crng(),
       };
     }
     const u = Math.min(1, Math.max(0, clump.u + (rng() - 0.5) * 0.25)) ** 1.3;
@@ -2304,12 +2310,12 @@ function tailCards(S, B, body, pos, coat, base) {
       const f = k / (NPc - 1);
       const s = s0 + Ls * f;
       // (au-delà de la masse, la mèche rejoint l'axe : la pointe de la queue)
-      const beyond = smooth(Lm * 0.6, Lm * 1.45, s);
+      const beyond = smooth(Lm * 0.45, Lm * 1.45, s);
       const wf = smooth(0.12, 0.6, f);
-      const off = (h + clump.lift * smooth(0.2, 0.8, f) * (0.65 + 0.35 * Math.sin(f * clump.fr + clump.ph + 1.6))) * (1 - beyond);
+      const off = (h + (i % 3 === 2 ? 0.006 : 0) + clump.lift * smooth(0.2, 0.8, f) * (0.65 + 0.35 * Math.sin(f * clump.fr + clump.ph + 1.6))) * (1 - beyond);
       // (les cartes d'une mèche se rapprochent vers la pointe)
       const pw = phi - dphi * clump.pull * smooth(0.2, 1, f) + clump.amp * Math.sin(f * clump.fr + clump.ph) * wf;
-      const { p, F } = surface(s, pw, off, sCol(s, pw));
+      const { p, F } = surface(s, pw, off, sCol(s, pw), true);
       if (beyond > 0) p.lerp(F.p, beyond * 0.55);
       // (au-dessus de la hauteur limite de la demi-largeur du ruban au moins : ses bords ne passent pas dessous)
       if (p.y < clear + 0.02) p.y = clear + 0.02;
@@ -2317,14 +2323,18 @@ function tailCards(S, B, body, pos, coat, base) {
       normals.push(F.lat.clone().multiplyScalar(Math.sin(pw)).addScaledVector(F.back, Math.cos(pw)).normalize());
     }
     const m = Math.floor(NPc / 2);
-    const side = cardSide(normals[m], alongAt(pts, m), (rng() - 0.5) * 0.5);
+    // (une carte sur trois éparse, au-dessus des autres : des crins seuls et du jour au bord de la queue)
+    const loose = i % 3 === 2;
+    const twist = (rng() - 0.5) * (loose ? 1.1 : 0.6);
+    const cardSides = pts.map((p, k) => cardSide(normals[k], alongAt(pts, k), twist * smooth(0.15, 0.8, k / (NPc - 1))));
+    const side = cardSides[m];
     const root = pts[0].clone();
     const wR = dockW(dockAt(u)[0]);
     const tone = clump.tone * (0.95 + rng() * 0.1);
-    const [v, dv] = HAIR_ROWS[Math.floor(rng() * 4)];
+    const [v, dv] = HAIR_ROWS[loose ? 4 + Math.floor(rng() * 2) : Math.floor(rng() * 4)];
     const card = {
       // (racine étroite : la mèche sort du tronçon en pointe, pas une plaque large posée sur le couard)
-      pts, normals, side, w0: primary ? 0.052 : 0.04, w1: primary ? 0.028 : 0.02, rootTaper: 0.22,
+      pts, normals, side, sides: cardSides, w0: loose ? 0.05 : 0.056, w1: loose ? 0.05 : 0.04, rootTaper: 0.22, rootShade: 0.92,
       // (texture jusqu'à 0,92 : ses crins les plus fins, tout au bout, laissés de côté — réduits au loin, des points)
       color: new THREE.Color(tone, tone, tone), uv: [0, 0.92, v, dv], kind: 2,
       // (du tronçon vers Tail2 sur la première moitié : une queue portée haut (arabe) retombe en arc)

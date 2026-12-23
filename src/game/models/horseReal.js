@@ -774,6 +774,43 @@ function retarget(gltf, toHorse, restW, groupRest, zShift) {
 // ------------------------------------------------------------------ proportions de race
 
 /**
+ * Membres affinés entre deux articulations : [place le long de l'os (0 en haut, 1 en bas), largeur en travers (x), largeur
+ * d'avant en arrière (z)], × celles du modèle (un cheval de trait : une jambe épaisse du grasset au jarret, comme un
+ * pantalon). La jambe se resserre au-dessus du jarret, l'avant-bras garde son muscle en haut et s'affine vers le genou, le
+ * canon est plat sur les côtés, genou et boulet inchangés : on les voit.
+ */
+const LEG_TAPER = {
+  gaskin: [[0, 1, 1], [0.3, 0.95, 0.93], [0.7, 0.86, 0.8], [0.9, 0.92, 0.9], [1.05, 1, 1]],
+  forearm: [[0, 1, 1], [0.25, 1.03, 1.02], [0.7, 0.92, 0.9], [0.9, 0.96, 0.96], [1.05, 1, 1]],
+  cannon: [[-0.05, 1, 1], [0.2, 0.92, 0.95], [0.55, 0.84, 0.92], [0.8, 0.93, 0.97], [1, 1, 1]],
+};
+
+/** map précédée de l'affinement table le long de l'os a → b (en travers de lui). */
+function tapered(a, b, table, map) {
+  const axis = b.clone().sub(a);
+  const len = axis.length();
+  axis.normalize();
+  const side = V(1, 0, 0).addScaledVector(axis, -axis.x).normalize();
+  const deep = V().crossVectors(axis, side);
+  const q = V();
+  const d = V();
+  return (p, o) => {
+    d.subVectors(p, a);
+    const t = d.dot(axis) / len;
+    let kx = 1;
+    let kz = 1;
+    for (let i = 1; i < table.length; i++) {
+      if (t < table[i - 1][0] || t > table[i][0]) continue;
+      const u = smooth(table[i - 1][0], table[i][0], t);
+      kx = table[i - 1][1] + (table[i][1] - table[i - 1][1]) * u;
+      kz = table[i - 1][2] + (table[i][2] - table[i - 1][2]) * u;
+    }
+    q.copy(p).addScaledVector(side, d.dot(side) * (kx - 1)).addScaledVector(deep, d.dot(deep) * (kz - 1));
+    return map(q, o);
+  };
+}
+
+/**
  * Géométrie d'une race (gabarit B) : chaque os déforme ses sommets (tronc plus ou moins large et
  * profond, dos plus ou moins long, membres plus longs et plus fins, encolure, tête, queue), mélangés
  * selon les poids de la peau ; les articulations suivent. Les sabots restent posés au sol.
@@ -851,8 +888,9 @@ export function deformer(base, B) {
     heads[BONE_INDEX[k + '2']] = s2;
     heads[BONE_INDEX[k + '3']] = s3;
     heads[BONE_INDEX[k + '4']] = s4;
-    maps[BONE_INDEX[k + '2']] = affine(j2, s2, along(j3.clone().sub(j2).normalize(), f, t2));
-    maps[BONE_INDEX[k + '3']] = affine(j3, s3, along(j4.clone().sub(j3).normalize(), f, bone));
+    const [upper, cannon] = front ? [LEG_TAPER.forearm, LEG_TAPER.cannon] : [LEG_TAPER.gaskin, LEG_TAPER.cannon];
+    maps[BONE_INDEX[k + '2']] = tapered(j2, j3, upper, affine(j2, s2, along(j3.clone().sub(j2).normalize(), f, t2)));
+    maps[BONE_INDEX[k + '3']] = tapered(j3, j4, cannon, affine(j3, s3, along(j4.clone().sub(j3).normalize(), f, bone)));
     maps[BONE_INDEX[k + '4']] = affine(j4, s4, new THREE.Matrix3().multiplyScalar(hoof));
     void sole;
   }

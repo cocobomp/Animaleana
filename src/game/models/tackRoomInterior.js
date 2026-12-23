@@ -143,7 +143,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   const D = TACK_D;
 
   // Sol en planches.
-  add(g, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), mat(0x8a8178), [0, 0.05, 0], null, false);
+  add(lower, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), mat(0x8a8178), [0, 0.05, 0], null, false);
   // (vieux plancher photographié : furnitureKit.js ; couleur unie tant qu'il n'est pas chargé)
   const floor = add(g, new THREE.BoxGeometry(W - 0.2, 0.02, D - 0.2), surfaceMaterial('planches', W / 1.6, D / 1.6, { tint: 0xe6c8a8 }), [0, 0.11, 0], null, false);
   floor.receiveShadow = true;
@@ -191,7 +191,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   add(doorHinge, new THREE.BoxGeometry(1.56, 2.15, 0.07), doorMat, [0.78, 1.18, 0]);
   add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), trim, [0.78, 1.18, 0.05], [0, 0, 0.9]);
   add(doorHinge, new THREE.SphereGeometry(0.045, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.1, 0.07]);
-  add(g, new THREE.BoxGeometry(2.0, 0.12, 0.9), stone, [0, 0.06, D / 2 + 0.45], null, false);
+  add(lower, new THREE.BoxGeometry(2.0, 0.12, 0.9), stone, [0, 0.06, D / 2 + 0.45], null, false);
   const shoe = add(doorHinge, new THREE.TorusGeometry(0.09, 0.02, 6, 18, Math.PI * 1.35), mat(0x9aa0a6, 0.35, { metalness: 0.8 }), [0.78, 1.82, 0.05]);
   shoe.rotation.z = -Math.PI * 0.175 - Math.PI / 2 + Math.PI;
   // Enseigne suspendue juste devant l'avant-toit : le toit déborde de 0,5 m et descend jusqu'à 2,72 m,

@@ -87,7 +87,7 @@ export function stableModel(label, ext = 0) {
   const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles', door: 0x6b3d22 });
   const outer = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1.6);
   const outerUp = facadeMaterial('siding', 0x9a5532, { rotate: true }) ?? texturedMat(plankTexture('#8b4f2e', true, 'stable'), W / 2, 1);
-  const inner = facadeMaterial('planks', 0xa47a50, { roughness: 0.8 }) ?? texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
+  const inner = facadeMaterial('planks', 0xb08e68, { roughness: 0.8 }) ?? texturedMat(plankTexture('#b58a5c', false, 'box'), 2, 1);
   kit.segment('x', -D / 2, -W / 2, W / 2, outer, { upperMat: outerUp });
   kit.segment('z', -W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
   kit.segment('z', W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
@@ -195,7 +195,7 @@ export function stableModel(label, ext = 0) {
   const hay = new THREE.Group();
   g.add(hay);
   for (const [z, y] of [[2.0, 0.24], [2.55, 0.24], [3.1, 0.24], [3.65, 0.24], [2.3, 0.66], [2.85, 0.66], [3.4, 0.66], [2.6, 1.08]]) {
-    bale(hay, [-1.27, y, z], 0xd2b05e, Math.PI / 2);
+    bale(hay, [-1.27, y, z], 0xffe2ac, Math.PI / 2);
   }
   bakeMeshes(hay);
   const water = new THREE.Group();
@@ -267,7 +267,7 @@ function boxMaterials() {
     door: facadeMaterial('planks', 0x7d4d2c, { rotate: true, roughness: 0.7 }) ?? texturedMat(plankTexture('#7a4a28', true, 'boxdoor'), 1, 1),
     brace: mat(0x5a3a22, 0.75),
     iron: mat(0x2b2a2c, 0.45, { metalness: 0.6 }),
-    hay: strawMaterial(0xa8a860),
+    hay: strawMaterial(0xbcc088),
     bucket: mat(0x2f5f86, 0.5),
     water: mat(0x5aa0c8, 0.1),
     crate: mat(0x6b4c30, 0.85),
@@ -331,7 +331,7 @@ function stableInside({ W, D, slots, walls, X0 }) {
   const back = slots.filter((b) => b.row < 0).map((b) => [b.cx, -D / 2]);
   const postZ = D / 2 - AISLE - 0.1; // (du mur du fond à l'allée)
   return {
-    w: W, d: D, h: H + 0.1, floorY: 0.08, doorW: 3.2, doorH: 2.7, planks: true, paint: 0x9c7348, panel: null, wood: 0x5f3f26, trim: 0xd9ccb4, windowY: 2.35,
+    w: W, d: D, h: H + 0.1, floorY: 0.08, doorW: 3.2, doorH: 2.7, planks: true, paint: 0xac8c66, panel: null, wood: 0x5f3f26, trim: 0xd9ccb4, windowY: 2.35,
     windows: { back, front: slots.filter((b) => b.row > 0).map((b) => [b.cx, D / 2]), left: [], right: [] },
     sconces: { back: walls.map((x) => [x, 0, 2.45]), left: [[0, 0, 2.3]], right: [[0, 0, 2.3]] },
     dress(g, M, name) {
@@ -402,7 +402,7 @@ function buildBox(parent, slot, i, M) {
   // Réserve (box pas encore acheté) : bottes empilées.
   const storage = new THREE.Group();
   g.add(storage);
-  for (let k = 0; k < 6; k++) bale(storage, [slot.cx - 0.6 + (k % 3) * 0.6, 0.3 + Math.floor(k / 3) * 0.42, cz + (slot.row < 0 ? -0.3 : 0.3)], 0xc9a85a, Math.PI / 2);
+  for (let k = 0; k < 6; k++) bale(storage, [slot.cx - 0.6 + (k % 3) * 0.6, 0.3 + Math.floor(k / 3) * 0.42, cz + (slot.row < 0 ? -0.3 : 0.3)], 0xf6daa6, Math.PI / 2);
   add(storage, new THREE.BoxGeometry(0.8, 0.5, 0.5), M.crate, [slot.cx + 0.9, 0.25, cz + (slot.row < 0 ? 0.8 : -0.8)]);
   bakeMeshes(storage);
 

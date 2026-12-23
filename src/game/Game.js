@@ -56,7 +56,7 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
-import { ShelterPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
+import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
@@ -264,6 +264,7 @@ export class Game {
     this.activities = new Activities(this);
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
     this.valley = new Valley(this); // 🏮 la vallée : histoire, courses, vallon
+    this.shopPets = new ShopPets(this); // (et ceux à vendre, à l'animalerie)
     this.shelterPets = new ShelterPets(this); // les animaux à adopter, visibles dans les box du refuge
     this.photoMode = new PhotoMode(this);
     this.stableProjects = new StableProjects(this);
@@ -866,6 +867,7 @@ export class Game {
   stop() {
     this.freeJumps?.cancel(); // (cross en cours : arrêté, sa flèche retirée)
     this.valley?.clear(); // 🏮 (personnages et course de la vallée)
+    this.shopPets?.clear();
     this.shelterPets?.clear(); // (les pensionnaires du refuge)
     this.tasks.clear();
     this.mgmt.stop();
@@ -974,6 +976,7 @@ export class Game {
     for (const h of this.helpers.values()) h.dispose();
     this.helpers.clear();
     this.dogTrainer.onPlaceLoaded(); // éducateur canin : les maîtres en visite repartent
+    this.shopPets.clear();
     this.shelterPets.clear(); // (les box du refuge se remplissent quand on y entre)
     setCorePresence((id) => coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
     applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
@@ -1675,7 +1678,8 @@ export class Game {
       this.fadeOccluders();
     }
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)
-    this.ui.updateLabels(entities.some((e) => e.waitingReal) ? entities.filter((e) => !e.waitingReal) : entities, this.camera, this.player.position);
+    const isUnseen = (e) => e.waitingReal || this.interiors.view.hides(e); // (dans un bâtiment : pas de nom à travers les murs)
+    this.ui.updateLabels(entities.some(isUnseen) ? entities.filter((e) => !isUnseen(e)) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
@@ -1916,7 +1920,7 @@ export class Game {
     }
     if (this.dogTrainer.onTap(this.raycaster, paused)) return; // un maître en visite (éducateur canin)
     if (this.clients.onTap(this.raycaster)) return; // un visiteur (client) : on va lui parler
-    if (this.shelterPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
+    if (this.shelterPets.onTap(this.raycaster) || this.shopPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
     const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside).map((e) => e.root);
     const hitA = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
     if (hitA) {

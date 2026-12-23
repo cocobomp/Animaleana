@@ -223,10 +223,10 @@ export const pictureTexture = () => painted('pictures', 512, 256, (ctx) => {
 
 /** Paille : des milliers de brins ; claire, pour être teintée par la matière. */
 export const strawTexture = () => painted('straw', 512, 512, (ctx, w, h, rnd) => {
-  ctx.fillStyle = '#b9a884';
+  ctx.fillStyle = '#b8a585';
   ctx.fillRect(0, 0, w, h);
   ctx.lineCap = 'round';
-  const TONES = ['#8f7a52', '#c8b68e', '#e8dab6', '#fbf2d8', '#a8946a', '#d8c8a0'];
+  const TONES = ['#8a7556', '#c4b08c', '#e9dabd', '#fdf5e2', '#a48d68', '#d9c7a6'];
   for (let i = 0; i < 5200; i++) {
     const x = rnd() * w;
     const y = rnd() * h;

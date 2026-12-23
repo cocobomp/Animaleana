@@ -55,11 +55,11 @@ export const PLACE_SPOTS = [
  * en profite aussi.
  */
 export const PLACE_VIEWS = {
-  petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.62, tall: { dist: 8.5, pitch: 1.0 } },
-  refuge: { dir: [0, -1], dist: 5.2, pitch: 0.62, tall: { dist: 8.5, pitch: 1.0 } },
-  vet: { dir: [-0.35, -1], dist: 5.2, pitch: 0.62, tall: { dist: 8.5, pitch: 1.0 } },
-  pethouse: { dir: [0, -1], dist: 4.6, pitch: 0.72, tall: { dist: 7, pitch: 1.0 } },
-  house: { dir: [0.15, -1], dist: 5.6, pitch: 0.66, tall: { dist: 8.5, pitch: 1.0 } },
+  petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.46, tall: { dist: 7.6, pitch: 0.7 } },
+  refuge: { dir: [0, -1], dist: 5.2, pitch: 0.5, tall: { dist: 7.6, pitch: 0.72 } },
+  vet: { dir: [-0.35, -1], dist: 5.2, pitch: 0.5, tall: { dist: 7.6, pitch: 0.7 } },
+  pethouse: { dir: [0, -1], dist: 4.6, pitch: 0.5, tall: { dist: 6.4, pitch: 0.7 } },
+  house: { dir: [0.15, -1], dist: 5.6, pitch: 0.54, tall: { dist: 7.6, pitch: 0.74 } },
 };
 /** Lumière de la pièce : où (repère du bâtiment), hauteur, et intensité le jour (la nuit : celle de la maison). */
 export const PLACE_LIGHTS = {

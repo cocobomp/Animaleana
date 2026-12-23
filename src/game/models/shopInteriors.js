@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 import { buildAvatar, poseAvatar } from './avatarModel.js';
 import { furnish } from './furnitureKit.js';
-import { aquarium, birdCage, catTree, counter, cubbyGoods, cushion, kibbleRow } from './interiorProps.js';
+import { aquarium, birdCage, catTree, counter, cubbyGoods, cushion, displayPen, kibbleRow } from './interiorProps.js';
 import { bakeShell, roomShell } from './roomShell.js';
 import { bakeMeshes } from './tackModels.js';
 
@@ -20,6 +20,11 @@ export const PETSHOP_HALL = { x0: -4.3, x1: 4.3, z0: -3.3, z1: 3.3 };
 export const PETHOUSE_ROOM = { w: 8, d: 5, h: 2.9 };
 export const PETHOUSE_HALL = { x0: -3.8, x1: 3.8, z0: -2.3, z1: 2.3 };
 
+/** Enclos des petits à vendre : centre, taille, et la place de chacun (src/game/ShelterPets.js, ShopPets). */
+export const SHOP_PEN = {
+  at: [-1.0, 0.14, 0.45], w: 2.4, d: 1.6, stand: 1.75,
+  places: [[-1.62, 0.5, 0.2], [-0.4, 0.5, 0.15], [-1.2, 0.41, 0.82], [-0.3, 0.41, 0.85]],
+};
 const SHELF_Z = -3.1;
 const BASKET_Z = -1.75;
 
@@ -48,21 +53,18 @@ export function petshopModel(label) {
     { key: 'box', at: [0.2, 0.14, -3.05], rot: 0.2 },
     { key: 'box', at: [0.6, 0.14, -3.0], rot: -0.3, scale: 0.8 },
     { key: 'box', at: [0.4, 0.48, -3.05], rot: 0.5, scale: 0.7 },
-    { key: 'basket', at: [-1.5, 0.52, 0.55], scale: [2.4, 1.2, 2.4] },
-    { key: 'basket', at: [-0.6, 0.52, 0.85], scale: [2.1, 1.1, 2.1], rot: 0.6 },
-    { key: 'pillows', at: [-0.95, 0.52, 0.0], scale: 0.9 },
+    { key: 'bowl', at: [-0.85, 0.4, 1.0], scale: 1.5 },
+    { key: 'bowl', at: [-1.95, 0.4, 0.95], scale: 1.5 },
   ]);
   s.detail.add(furniture);
   // Rayons : sacs de croquettes et paquets sur chaque étagère (une rangée par niveau).
   for (const x of [-3.6, -2.45, -1.3]) {
     for (const [y, k] of [[0.18, 1], [0.66, 2], [1.14, 3], [1.62, 4]]) kibbleRow(still, { a: x - 0.5, b: x + 0.5, y, z: SHELF_Z + 0.05, seed: k + Math.round(x * 3) });
   }
-  // Estrade des paniers à vendre, au milieu.
-  const stage = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.38, 1.5), new THREE.MeshStandardMaterial({ color: 0x8a6240, roughness: 0.75 }));
-  stage.position.set(-1.0, 0.33, 0.45);
-  still.add(stage);
-  cushion(still, { at: [-1.5, 0.6, 0.55], r: 0.3, color: 0xc2405a });
-  cushion(still, { at: [-0.6, 0.6, 0.85], r: 0.26, color: 0x4f7fa8 });
+  // L'enclos des petits à vendre, au milieu : paille, deux coussins, une barrière basse.
+  displayPen(still, SHOP_PEN);
+  cushion(still, { at: [-1.62, 0.45, 0.2], r: 0.36, color: 0xc2405a });
+  cushion(still, { at: [-0.4, 0.45, 0.15], r: 0.36, color: 0x4f7fa8 });
   for (const z of [-0.9, 0.4]) cubbyGoods(still, { x: -4.1, z, seed: Math.round(z * 10) });
   const desk = counter(s.detail, { at: [3.45, 0.14, 1.2], len: 2.4 });
   bakeMeshes(desk);
@@ -81,7 +83,7 @@ export function petshopModel(label) {
     { lx: -2.45, lz: SHELF_Z, hx: 1.75, hz: 0.3 },
     { lx: 2.6, lz: -3.1, hx: 0.6, hz: 0.33 },
     { lx: -4.1, lz: -0.25, hx: 0.22, hz: 1.2 },
-    { lx: -1.0, lz: 0.45, hx: 1.1, hz: 0.75 },
+    { lx: -1.0, lz: 0.45, hx: 1.2, hz: 0.8 },
     { lx: 3.45, lz: 1.2, hx: 0.36, hz: 1.25 },
     { lx: 4.05, lz: 1.1, hx: 0.3, hz: 0.3 },
     { lx: 3.4, lz: -1.4, hx: 0.38, hz: 0.33 },

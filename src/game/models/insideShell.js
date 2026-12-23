@@ -16,7 +16,7 @@ const PANEL_H = 1.05; // hauteur du lambris (m)
 const PANEL_TILE = 1.1; // largeur d'une répétition du lambris (m)
 const JOIST_STEP = 1.05;
 const WINDOW = { w: 0.95, h: 1.0, y: 1.95 };
-const BACKDROP = 0x14100d;
+const BACKDROP = 0x2a211a;
 const OUT = 0.35; // (m) le jour, derrière une porte ouverte
 /** Les côtés : place du mur, et de combien il tourne pour que +z regarde la pièce. */
 const SIDES = {

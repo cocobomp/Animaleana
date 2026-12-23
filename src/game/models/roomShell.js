@@ -49,7 +49,7 @@ export function wallLining(s, axis, fixed, a, b, inward, gaps = []) {
 }
 
 /** Lambris peint, lames verticales : largeur d'une répétition 1,1 m (sur la longueur len d'un mur). */
-const panelMaterial = (tint = 0xffffff, len = 8) => {
+export const panelMaterial = (tint = 0xffffff, len = 8) => {
   const map = panelTexture().clone();
   map.userData = {};
   map.repeat.set(len / 1.1, 1);
@@ -100,7 +100,7 @@ function facade(s, o) {
   for (const y of [0.55, 1.7]) add(hinge, new THREE.BoxGeometry(o.doorW - 0.2, 0.07, 0.03), K.iron, [o.doorW / 2, y, 0.05], null, false);
   add(hinge, new THREE.SphereGeometry(0.045, 8, 6), K.iron, [o.doorW - 0.18, 1.1, 0.07], null, false);
   bakeMeshes(hinge);
-  add(s.group, new THREE.BoxGeometry(o.doorW + 0.8, 0.14, 0.9), K.sill, [0, 0.07, d / 2 + 0.45]);
+  add(s.lower, new THREE.BoxGeometry(o.doorW + 0.8, 0.14, 0.9), K.sill, [0, 0.07, d / 2 + 0.45]);
   for (const sx of [-1, 1]) {
     add(s.lower, new THREE.BoxGeometry(0.12, CUT, 0.26), K.trim, [sx * (o.doorW / 2 + 0.06), CUT / 2, d / 2]);
     add(s.upper, new THREE.BoxGeometry(0.12, DOOR_H - CUT, 0.26), K.trim, [sx * (o.doorW / 2 + 0.06), (DOOR_H + CUT) / 2, d / 2]);
@@ -181,7 +181,7 @@ export function roomShell(o) {
     }
   }
   // Sols : dalle de fondation, puis les sols photographiés de chaque pièce.
-  add(g, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
+  add(lower, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
   for (const f of o.floors) {
     const fw = f.x1 - f.x0;
     const fd = f.z1 - f.z0;

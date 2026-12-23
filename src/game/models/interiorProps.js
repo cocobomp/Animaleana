@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 
-import { add, mat } from './interiorKit.js';
+import { facadeMaterial } from './facade.js';
+import { add, mat, strawMaterial } from './interiorKit.js';
 
 const STEEL = () => mat(0xc4c9cc, 0.35, { metalness: 0.7 });
 
@@ -146,6 +147,25 @@ export function catTree(parent, { at, rotY = 0 }) {
 export function cushion(parent, { at, r = 0.32, color = 0x8fb3cf }) {
   const m = add(parent, new THREE.CylinderGeometry(r, r * 0.95, 0.09, 18), mat(color, 1), at, null, false);
   return m;
+}
+
+/** Enclos bas où l'on voit de petits animaux : socle de bois, paille, poteaux et lisses. at : le milieu, au sol. */
+export function displayPen(parent, { at, w, d }) {
+  const [x, y, z] = at;
+  const wood = facadeMaterial('planks', 0x8a6038, { roughness: 0.7 }) ?? mat(0x8a6038, 0.75);
+  const light = mat(0xe8dcc4, 0.7);
+  const top = y + 0.24;
+  add(parent, new THREE.BoxGeometry(w, 0.24, d), wood, [x, y + 0.12, z]);
+  const straw = add(parent, new THREE.PlaneGeometry(w - 0.08, d - 0.08), strawMaterial(0xffe9b8), [x, top + 0.015, z], [-Math.PI / 2, 0, 0], false);
+  const uv = straw.geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.8, uv.getY(i) * 1.2);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) add(parent, new THREE.BoxGeometry(0.07, 0.42, 0.07), light, [x + sx * (w / 2 - 0.035), top + 0.2, z + sz * (d / 2 - 0.035)]);
+    for (const h of [0.14, 0.34]) {
+      add(parent, new THREE.BoxGeometry(0.03, 0.05, d), light, [x + sx * (w / 2 - 0.035), top + h, z]);
+      add(parent, new THREE.BoxGeometry(w, 0.05, 0.03), light, [x, top + h, z + sx * (d / 2 - 0.035)]);
+    }
+  }
 }
 
 /** Table d'examen en inox sur pied, avec tapis et balance. */

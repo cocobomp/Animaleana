@@ -15,14 +15,14 @@ export const INSIDE_LAYER = 2;
 const HIDDEN_LAYER = 1; // ni dessiné, ni touché par le doigt
 const REFRESH = 0.5; // (s) : les meubles arrivent, des objets s'ajoutent : on réinscrit le bâtiment
 const REACH = 0.5; // (m) autour du bâtiment : ce qui passe la porte se voit encore
-const SIDE_SLACK = 0.05;
+const SIDE_SLACK = 0.8; // (m) : un mur à côté de la caméra s'efface avant qu'elle ne soit dans ses solives
 
 // La clé (elle porte les ombres) : direction dans le repère du bâtiment, de l'épaule de la caméra vers le fond.
-const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.15, night: 0.35, shadow: 0.62 };
+const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.4, shadow: 0.62 };
 const DAY = { key: new THREE.Color(0xfff0dc), sky: new THREE.Color(0xfff3e2), ground: new THREE.Color(0x9a7a5c), window: new THREE.Color(0xf4f8fb) };
 const NIGHT = { key: new THREE.Color(0xffd2a0), sky: new THREE.Color(0xffd9b0), ground: new THREE.Color(0x4a3426), window: new THREE.Color(0x1a2740) };
-const HEMI = { day: 0.95, night: 0.6 };
-const SKY_LIGHT = { day: 0.34, night: 0.12 };
+const HEMI = { day: 1.15, night: 0.7 };
+const SKY_LIGHT = { day: 0.4, night: 0.12 };
 const SUN_PATCH = { base: 0.2, clear: 0.55 };
 const SHAFT = { base: 0.05, clear: 0.15 };
 const GLOW = { day: 0.13, night: 0.42 };
@@ -66,7 +66,13 @@ export class InsideView {
     if (!b) return;
     if (b.shell) b.shell.group.visible = false;
     if (b.model.doorHinge) b.model.doorHinge.visible = true;
+    b.model.group.traverse((m) => m.layers.disable(INSIDE_LAYER));
     this.hideOuter(b, false);
+  }
+
+  /** Vrai si e (un animal, quelqu'un) n'est pas dessiné : il est dehors et on est dedans (pas d'étiquette non plus). */
+  hides(e) {
+    return !!this.building && !this.guests.has(e.root);
   }
 
   /** Le toit, les murs de la façade et leur doublage : ni dessinés, ni touchés quand on est dedans. */

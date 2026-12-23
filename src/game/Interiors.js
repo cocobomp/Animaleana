@@ -218,8 +218,8 @@ export function buildInteriors(world, group, isHome) {
 
 // ---------------------------------------------------------------- en jeu
 
-const STRAW_FRESH = new THREE.Color(0xe6c86e);
-const STRAW_OLD = new THREE.Color(0x8c7448);
+const STRAW_FRESH = new THREE.Color(0xffe6a8); // (teintes multipliées à la photo de paille)
+const STRAW_OLD = new THREE.Color(0x9a8058);
 // Lampe de chaque pièce (repère du bâtiment) ; day : intensité de la petite lampe de jour (dayAt : sa place).
 // De jour, la sellerie n'était éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage de
 // la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
@@ -647,6 +647,7 @@ export class Interiors {
       const tt = performance.now() / 4000;
       hs.model.robot.position.set(1.8 + Math.cos(tt) * 1.6, 0.18, 1.5 + Math.sin(tt * 1.3) * 1.2);
     }
+    this.game.shopPets.update(dt, inside); // les petits à vendre, dans l'enclos de l'animalerie
     this.game.shelterPets.update(dt, inside); // les animaux à adopter, dans les box du refuge
     this.updateLights(inside);
     this.visAcc += dt;

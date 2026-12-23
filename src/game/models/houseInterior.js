@@ -12,13 +12,14 @@ import * as THREE from 'three';
 import { mat, add, WallKit, gableRoof, gables, plateTexture } from './interiorKit.js';
 import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 import { furnish, surfaceMaterial } from './furnitureKit.js';
-import { partitionCaps, windowsBySide, wallLining } from './roomShell.js';
+import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
 export const HOUSE_D = 7;
 const H = 2.8;
 const CUT = 1.3;
+const PANEL = 0xc9d3c4; // lambris peint, vert tilleul
 const BOOK_ROWS = [0.55, 0.92, 1.29]; // hauteur des rayons de la bibliothèque (m)
 
 export function houseRooms() {
@@ -46,7 +47,7 @@ export function houseModel(label) {
   const D = HOUSE_D;
 
   // Sols photographiés : parquet dans le salon et la chambre, carrelage dans la cuisine (furnitureKit.js).
-  add(g, new THREE.BoxGeometry(W + 0.3, 0.12, D + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
+  add(lower, new THREE.BoxGeometry(W + 0.3, 0.12, D + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
   add(inner, new THREE.BoxGeometry(3.5, 0.02, 7), surfaceMaterial('parquet', 2.2, 4.4, { tint: 0xe8d2b8 }), [-3.25, 0.13, 0], null, false);
   add(inner, new THREE.BoxGeometry(6.5, 0.02, 4), surfaceMaterial('parquet', 4, 2.5), [1.75, 0.13, 1.5], null, false);
   add(inner, new THREE.BoxGeometry(6.5, 0.02, 3), surfaceMaterial('carrelage', 6, 2.8, { tint: 0xd9d5cb, roughness: 0.45 }), [1.75, 0.13, -2], null, false);
@@ -65,11 +66,16 @@ export function houseModel(label) {
   low.withGaps('x', -0.5, -1.5, W / 2, [[2.65, 1.3, 2.1]], innerMat, { thick: 0.14 });
   kit.rects.push(...low.rects);
   // Doublage dedans : lambris en bas des murs, peinture crème au-dessus (roomShell.js).
-  const lin = { inner: lining, thick: 0.2, lambris: mat(0xe9e2d2, 0.65), paint: innerMat, rail: mat(0x8a6a48, 0.7) };
+  const lin = { inner: lining, thick: 0.2, lambris: panelMaterial(PANEL, 8), paint: innerMat, rail: mat(0x8a6a48, 0.7) };
   wallLining(lin, 'x', -D / 2, -W / 2 + 0.12, W / 2 - 0.12, 1);
   wallLining(lin, 'z', -W / 2, -D / 2 + 0.12, D / 2 - 0.12, 1);
   wallLining(lin, 'z', W / 2, -D / 2 + 0.12, D / 2 - 0.12, -1);
   wallLining(lin, 'x', D / 2, -W / 2 + 0.12, W / 2 - 0.12, -1, [[0, 1.7]]);
+  // (et des deux côtés de chaque cloison)
+  for (const side of [-1, 1]) {
+    wallLining({ ...lin, inner, thick: 0.14 }, 'z', -1.5, -D / 2 + 0.12, D / 2 - 0.12, side, [[1.25, 1.3]]);
+    wallLining({ ...lin, inner, thick: 0.14 }, 'x', -0.5, -1.4, W / 2 - 0.12, side, [[2.65, 1.3]]);
+  }
   // Soubassement en moellons en bas des murs, et chaînages d'angle en pierre.
   const stone = K.stone;
   for (const [w, d, x, z] of [[W + 0.24, 0.24, 0, -D / 2], [0.24, D, -W / 2, 0], [0.24, D, W / 2, 0], [W / 2 - 0.8, 0.24, -(W / 4 + 0.4), D / 2], [W / 2 - 0.8, 0.24, W / 4 + 0.4, D / 2]]) {
@@ -87,7 +93,7 @@ export function houseModel(label) {
   add(doorHinge, new THREE.BoxGeometry(1.56, 2.1, 0.07), K.door, [0.78, 1.18, 0]);
   for (const y of [0.55, 1.75]) add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), K.iron, [0.78, y, 0.05], null, false);
   add(doorHinge, new THREE.SphereGeometry(0.05, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.15, 0.06]);
-  add(g, new THREE.BoxGeometry(2.4, 0.25, 1.2), K.sill, [0, 0.12, D / 2 + 0.6]);
+  add(lower, new THREE.BoxGeometry(2.4, 0.25, 1.2), K.sill, [0, 0.12, D / 2 + 0.6]);
   // Encadrement de la porte, avant-toit et lanterne.
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [-0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
@@ -265,7 +271,7 @@ export function houseModel(label) {
     outer: [lower, lining],
     walls,
     inside: {
-      w: W, d: D, h: H, floorY: 0.14, doorW: 1.6, paint: 0xf0e2c6, panel: 0xe9e2d2, curtains: 0x7f9db0, windowY: 1.85,
+      w: W, d: D, h: H, floorY: 0.14, doorW: 1.6, paint: 0xf0e2c6, panel: PANEL, curtains: 0x7f9db0, windowY: 1.85,
       windows: windowsBySide(windows, D), caps: partitionCaps(partitions),
       sconces: { back: [[0.55, 0, 1.95], [3.9, 0, 1.95]], left: [[0, 0.6, 1.95]], right: [[0, 0.1, 1.95], [0, 2.9, 1.95]] },
       pictures: {

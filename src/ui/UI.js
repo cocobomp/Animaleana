@@ -1588,7 +1588,7 @@ export class UI {
   openFarm() { panels.openFarm(this); this.game?.emit('panel', 'farm'); }
   openTack(opts) { panels.openTack(this, opts); } // sellerie : catalogue (src/ui/tack.js)
   openTackItem(id) { openTackItem(this, id); } // fiche d'un objet de la sellerie
-  openShop() { panels.openShop(this); }
+  openShop(choice) { panels.openShop(this, choice); }
   openCoop() { openCoop(this); } // 🐔 le poulailler (src/ui/coop.js)
   openBuilding(kind) {
     if (kind === 'salon') return this.game?.groomer?.open(); // salon de toilettage (src/ui/groomer.js)

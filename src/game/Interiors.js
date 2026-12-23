@@ -33,6 +33,7 @@ import {
   PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse, placeHousedPets,
 } from './interiorPlaces.js';
 import { requestFurniture } from './models/furnitureKit.js';
+import { InteriorWarmup } from './interiorWarmup.js';
 import { InsideView } from './insideView.js';
 import { RoomVeil } from './roomVeil.js';
 
@@ -238,6 +239,7 @@ const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on appr
 const FURNITURE_DELAY = 6; // (s) …une fois la ferme ouverte et ses animaux arrivés (jamais pendant le chargement)
 const DETAIL_NEAR = 3; // (m de la porte) : le mobilier se dessine juste avant d'entrer
 const TACK_NEAR = 16;
+const ROOM_CLOSE = 9; // (m de la porte) : la pièce se prépare, et garde sa place sur la carte graphique
 
 // 🎖️ Un flot : une cocarde plissée de la couleur de la place, un cœur crème, deux rubans qui pendent.
 const ROSETTE_COLORS = { gold: 0xd8b24a, silver: 0xc4cad1, bronze: 0xb0703c, green: 0x3f8a4a, white: 0xf2efe6, pink: 0xe07aa5 };
@@ -282,6 +284,7 @@ export class Interiors {
   constructor(game) {
     this.game = game;
     this.view = new InsideView(game); // la pièce vue en coupe, sa lumière
+    this.warmup = new InteriorWarmup(game); // la pièce préparée avant qu'on y entre
     this.light = new THREE.PointLight(0xffdcaa, 0, 14, 1.4);
     game.scene.add(this.light);
     this.inside = null;
@@ -437,6 +440,14 @@ export class Interiors {
     const p = toLocal(b, x, z);
     if (!inRect(b.box, p)) return null;
     return roomOf(b, p)?.id ?? 'hall';
+  }
+
+  /** Le joueur est-il dans ce bâtiment, ou assez près de sa porte pour y entrer dans un instant ? */
+  isClose(b) {
+    if (this.inside === b.id) return true;
+    const p = this.game.player.position;
+    const door = toWorld(b, 0, b.d / 2);
+    return Math.hypot(p.x - door.x, p.z - door.z) < ROOM_CLOSE;
   }
 
   // ------------------------------------------------------------ chevaux au box
@@ -633,6 +644,7 @@ export class Interiors {
       // Le bouton d'action ne propose que les coins du bâtiment où l'on est.
       w.interactables = w.interactables.filter((i) => i.kind !== 'spot').concat(this.spots.filter((s) => s.building === inside));
       this.crossDoor(inside);
+      this.game.gpuTidy?.ask(); // (téléphone : la pièce qu'on quitte rend sa mémoire)
     }
     this.inside = inside;
     this.turnCamera(dt);
@@ -735,6 +747,7 @@ export class Interiors {
       if (near && m.update) m.update(reducedMotion() ? 0 : now);
       if (m.seller) this.sellerLooks(b, inside === b.id, pp, dt);
     }
+    this.warmup.update(active, inside);
     const ph = this.world.interiors.pethouse;
     if (ph) {
       const floorY = this.world.heightAt(ph.x, ph.z) + ph.model.floorY;

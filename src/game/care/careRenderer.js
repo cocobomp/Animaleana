@@ -14,6 +14,10 @@
 //   (le jeu libère une texture : la copie du soin part avec) ; ceux des ressources déjà libérées sont oubliés à
 //   chaque retour (prune), et tous sont retirés si le contexte repart à neuf (les objets WebGL visés sont morts).
 
+import { gfx } from '../gfx.js';
+
+const EMPTY_AFTER_MS = 6000; // (téléphone) sans nouveau soin d'ici là, ses images et ses formes sont rendues
+
 let held = null; // { renderer, canvas, msaa, listeners, busy }
 
 /** Le contexte de ce rendu est-il perdu (ou illisible) ? */
@@ -42,11 +46,24 @@ function prune(list) {
   list.length = kept;
 }
 
+/**
+ * Rend les images et les formes que ce rendu a envoyées à la carte graphique (jusqu'à 60 Mo : celles du jeu, en double) ;
+ * les programmes restent. Seuls ses propres écouteurs sont appelés : le jeu garde les siennes. Le soin suivant les renvoie.
+ */
+function empty(h) {
+  if (h !== held || h.busy) return;
+  for (const [target, fn] of [...h.listeners]) {
+    if ((target.isTexture || target.isBufferGeometry) && target.hasEventListener('dispose', fn)) fn({ type: 'dispose', target });
+  }
+  prune(h.listeners);
+}
+
 /** Jette le rendu gardé (contexte perdu, ou anticrénelage à changer). */
 function discard() {
   if (!held) return;
   const h = held;
   held = null;
+  clearTimeout(h.emptying);
   dropListeners(h.listeners);
   h.canvas.removeEventListener('webglcontextlost', h.onLost);
   h.canvas.removeEventListener('webglcontextrestored', h.onRestored);
@@ -87,6 +104,7 @@ export function takeCareRenderer(msaa, create) {
   if (held && (held.msaa !== msaa || isLost(held.renderer))) discard();
   if (!held) held = make(msaa, create);
   held.busy = true;
+  clearTimeout(held.emptying);
   const { renderer, canvas } = held;
   canvas.classList.remove('ready');
   // (l'état laissé par la scène précédente : ombres en qualité basse, cible, découpe)
@@ -108,6 +126,7 @@ export function releaseCareRenderer(lent) {
   }
   held.renderer.renderLists.dispose();
   prune(held.listeners);
+  if (gfx.quality === 'low') held.emptying = setTimeout(empty, EMPTY_AFTER_MS, held);
 }
 
 /** Pour les tests : le rendu gardé (ou null). */

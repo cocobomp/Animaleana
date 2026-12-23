@@ -1,8 +1,8 @@
-// Mèches du pelage des chevaux (furCards.js), seulement là où leur poil est long : robe épaisse des poneys du Nord et des
-// poulains (avec leur barbe et les poils de leurs oreilles), fanons. Ailleurs, le poil ras reste au shader (horseCoat.js,
-// horseGrain.js) : quelques mèches sur un poil ras se lisaient en écailles. Repère de repos : z vers le nez, y vers le haut. Relevé sur des photos de shetlands et
-// d'islandais en hiver : le poil part du dos vers l'arrière et vers le bas, tombe à l'encolure et au poitrail, pend sous
-// le ventre et aux ganaches, reste ras au bout du nez et autour des yeux.
+// Mèches du pelage des chevaux (furCards.js), seulement là où leur poil est long : robe d'hiver des poneys du Nord et des
+// poulains (avec leur barbe), fanons. Ailleurs, le poil ras reste au shader (horseCoat.js, horseGrain.js) : quelques
+// mèches sur un poil ras se lisaient en écailles. Repère de repos : z vers le nez, y vers le haut. Relevé sur des photos
+// de shetlands et d'islandais en hiver : le poil part du dos vers l'arrière et vers le bas, tombe à l'encolure et au
+// poitrail, pend sous le ventre et aux ganaches, reste ras au bout du nez et autour des yeux.
 import * as THREE from 'three';
 
 import { gfx } from '../gfx.js';
@@ -10,20 +10,25 @@ import { FurCards, cardShape, freeCardShapes, hasFurCards } from './furCards.js'
 import { CARD_KIND } from './furSow.js';
 import { PART } from './horseCoat.js';
 
-/** Poil d'hiver (m, sur l'animal à sa taille) des races au pelage épais. */
-const SHAGGY = { shetland: 0.038, mini_shetland: 0.036, islandais: 0.034, falabella: 0.024, fjord: 0.024 };
-/** Duvet d'un poulain (m), et sa taille rapportée à celle de l'adulte. */
-const FOAL = { fur: 0.018, size: 0.6 };
-/** Part du poil d'hiver qui reste l'été. */
-const SUMMER = 0.5;
+/** Races au pelage épais l'hiver ; true : jusque sur la face et les oreilles (ailleurs, elles restent au poil ras). */
+const SHAGGY = { shetland: true, mini_shetland: true, islandais: false, falabella: false, fjord: false };
+/**
+ * Poil d'hiver (m, sur un cheval de la taille du modèle) d'un poney, d'un poulain. Il doit couvrir la peau : plus court,
+ * seules des pointes dépassaient de la robe, en mouchetures sombres (d'où aucune mèche l'été, au poil ras).
+ */
+const FUR = { pony: 0.065, foal: 0.06 };
+/** Taille d'un poulain rapportée à celle de l'adulte. */
+const FOAL_SIZE = 0.6;
+/** Poil d'hiver à partir de cette saison (gfx.winterCoat). */
+const WINTER = 0.5;
 /** Poils du dedans des oreilles, et du dehors (part de la robe) ; barbe des ganaches (idem) ; fanons d'une race très fournie (m). */
 const TUFT = { ear: 0.013, earBack: 0.13, beard: 1.35, feather: 0.085 };
 /** Mèches semées : robe épaisse, poulain, fanons (peu, beaucoup). */
-const COUNT = { shaggy: 13500, foal: 12000, feather: [2500, 7000] };
+const COUNT = { shaggy: 12200, foal: 11500, feather: [2500, 7000] };
 /** Grain des brins, clarté au fond du pelage, bande de lumière, relief (FurCards) : plus doux que sur un chien. */
-const LOOK = [0.8, 0.84, 0.5, 0.6];
+const LOOK = [0.8, 0.88, 0.34, 0.6];
 /** Largeur d'une mèche rapportée à sa longueur, et ses bornes (m). */
-const WIDTH = { ratio: 0.36, min: 0.006, max: 0.026 };
+const WIDTH = { ratio: 0.44, min: 0.006, max: 0.026 };
 /** Fanons (horseBuild) trop légers pour des mèches. */
 const MIN_FEATHER = 0.05;
 /** En dessous (m), un brin court de l'atlas. */
@@ -33,19 +38,21 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
 /**
- * Longueurs du poil (dans le repère du modèle : longueur voulue ÷ taille de la race) et nombre de mèches d'un cheval.
- * breed : sa race ; build : son gabarit (horseBuild) ; scale : sa taille ; winter : poil d'hiver (0 à 1). null : poil ras.
+ * Longueurs du poil (dans le repère du modèle : longueur voulue ÷ taille de la race), nombre de mèches d'un cheval, et s'il
+ * en a sur la face. breed : sa race ; build : son gabarit (horseBuild) ; scale : sa taille ; winter : poil d'hiver (0 à 1).
+ * null : poil ras.
  */
 export function horseCardPlan({ breed, build, scale = 1, winter = 0 }) {
-  const size = scale * (build.foal ? FOAL.size : 1);
-  const season = mix(SUMMER, 1, winter);
-  const body = Math.max(SHAGGY[breed] ?? 0, build.foal ? FOAL.fur : 0) * season;
+  const size = scale * (build.foal ? FOAL_SIZE : 1);
+  const isPony = breed in SHAGGY;
+  const isShaggy = winter >= WINTER && (isPony || !!build.foal);
   const feather = build.feathers ?? 0;
-  if (!(body > 0) && feather <= MIN_FEATHER) return null;
-  let count = mix(...COUNT.feather, feather);
-  if (body > 0) count = build.foal ? COUNT.foal : COUNT.shaggy;
+  if (!isShaggy && feather <= MIN_FEATHER) return null;
+  const body = isShaggy ? FUR[isPony ? 'pony' : 'foal'] : 0;
+  let count = Math.round(mix(...COUNT.feather, feather));
+  if (isShaggy) count = build.foal ? COUNT.foal : COUNT.shaggy;
   return {
-    size, count: Math.round(count), body: body / size, ear: TUFT.ear / size, beard: (body * TUFT.beard) / size,
+    size, count, body, face: isShaggy && SHAGGY[breed] === true, ear: TUFT.ear / size, beard: body * TUFT.beard,
     feather: feather > MIN_FEATHER ? (TUFT.feather * Math.sqrt(feather)) / size : 0,
   };
 }
@@ -63,7 +70,7 @@ function headHair(hair, plan, land, { hl: [x, y, z], out }) {
   const eyeDist = Math.hypot(Math.abs(x) - land.eye[0], y - land.eye[1], z - land.eye[2]) / land.eye[3];
   const chin = smooth(z, 0.74, 0.8);
   const low = (1 - smooth(y, mix(-0.15, -0.1, chin), mix(-0.07, -0.06, chin))) * (1 - smooth(z, 0.88, 0.95));
-  if (eyeDist < 1.35 || (chin > 0.3 && low < 0.3)) return false;
+  if (eyeDist < 1.35 || (low < 0.3 && (chin > 0.3 || !plan.face))) return false;
   hair.dir.set(out * 0.12, mix(-0.62, -1, low), mix(0.6, 0.05, low));
   const face = plan.body * mix(0.26, 0.42, 1 - smooth(z, 0, 0.35)) * mix(0.45, 1, smooth(eyeDist, 1.35, 2.6));
   Object.assign(hair, { len: mix(face, plan.beard * mix(1, 0.6, chin), low), lift: mix(0.16, 0.3, low), droop: 0.3 * low });
@@ -124,7 +131,7 @@ export function horseHairAt(plan, land) {
     Object.assign(hair, { len: 0, droop: 0, spread: 0.3 });
     let isHairy = true;
     if (p.leg <= 0.05 && !(plan.body > 0)) return null;
-    if (part === PART.ear) isHairy = earHair(hair, plan, { inside: root.hInfo[2], across: root.hInfo[1] * Math.sign(x), out: p.out });
+    if (part === PART.ear) isHairy = plan.face && earHair(hair, plan, { inside: root.hInfo[2], across: root.hInfo[1] * Math.sign(x), out: p.out });
     else if (part === PART.head) isHairy = headHair(hair, plan, land, p);
     else {
       trunkHair(hair, plan, land, p);

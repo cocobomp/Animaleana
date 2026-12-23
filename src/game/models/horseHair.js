@@ -154,6 +154,7 @@ const LOCKS = { wide: 38, fine: 118, point: 0.3, shade: 0.24 };
  * un bas en dents de scie larges) ; un peu d'ombre entre elles. Fondu quand une mèche tient en un ou deux pixels.
  */
 const HAIR_LOCKS = /* glsl */ `
+uniform float hHairLock;
 float hHairPoint( float x, float along, float least ) {
   float edge = abs( fract( x ) - 0.5 ) * 2.0;
   float len = least + ( 1.04 - least ) * fract( sin( floor( x ) * 91.7 ) * 4375.5 );
@@ -162,7 +163,7 @@ float hHairPoint( float x, float along, float least ) {
 void hHairSplit( inout vec4 color ) {
   if ( vHairK > 1.5 ) return;
   float x = mix( vHairP.z, vHairP.x, step( 0.5, vHairK ) );
-  float near = 1.0 - smoothstep( 0.25, 0.7, fwidth( x ) * ${LOCKS.wide.toFixed(1)} );
+  float near = hHairLock * ( 1.0 - smoothstep( 0.25, 0.7, fwidth( x ) * ${LOCKS.wide.toFixed(1)} ) );
   float cut = hHairPoint( x * ${LOCKS.wide.toFixed(1)}, vHairF, 0.74 ) * hHairPoint( x * ${LOCKS.fine.toFixed(1)} + 0.3, vHairF, 0.84 );
   color.a *= mix( 1.0, cut, near );
   float gap = pow( abs( fract( x * ${LOCKS.wide.toFixed(1)} ) - 0.5 ) * 2.0, 4.0 );
@@ -230,7 +231,10 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   const tuck = { value: 0 };
   // (crinière tressée pour le concours de beauté : ses mèches rentrent dans les boutons de la crête, Beauty.js)
   const braid = { value: 0 };
+  // (crinière en brosse du Fjord et des poulains, colorée par sommet : pas de mèches à séparer, sinon un peigne)
+  const lock = { value: color === null ? 0 : 1 };
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.hHairLock = lock;
     sh.uniforms.hairBraid = braid;
     sh.uniforms.hairTuck = tuck;
     sh.uniforms.hHairBack = back;

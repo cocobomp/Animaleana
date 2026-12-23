@@ -44,8 +44,9 @@ describe('où un cheval a des mèches', () => {
     expect(cob.feather).toBeGreaterThan(planOf('trait_breton').feather);
   });
 
-  it('poil plus long l’hiver ; au plus 14 000 mèches', () => {
-    expect(planOf('shetland', { winter: 1 }).body).toBeGreaterThan(planOf('shetland', { winter: 0 }).body * 1.5);
+  it('poil ras l’été : plus de mèches sur le corps ; au plus 14 000 mèches', () => {
+    for (const breed of ['shetland', 'islandais', 'fjord']) expect(planOf(breed, { winter: 0 })?.body ?? 0).toBe(0);
+    expect(planOf('selle_francais', { foal: true, winter: 0 })).toBeNull();
     for (const breed of ['shetland', 'irish_cob', 'frison', 'fjord']) expect(planOf(breed).count).toBeLessThanOrEqual(14000);
   });
 });
@@ -72,6 +73,17 @@ describe('le poil en un point de la peau', () => {
     expect(at(point({ position: [0.15, 0.03, 0.3], hLeg: [1], hPart: [PART.leg0], hHL: [0, 0, -1, 0.03] }))).toBeNull();
     const face = at(head(0.1, 0.05, 0.5)).len;
     expect(at(head(0.06, -0.2, 0.3)).len).toBeGreaterThan(face * 2);
+  });
+
+  it('même pelage couvrant quelle que soit la taille ; face et oreilles au poil ras, sauf chez les shetlands', () => {
+    const pony = { ...planOf('islandais'), size: 0.8 };
+    expect(pony.body).toBe(planOf('shetland').body);
+    const at = horseHairAt(pony, land);
+    const ear = () => point({ hPart: [PART.ear], hInfo: [0.5, 0.4, 1] });
+    expect(at(head(0.1, 0.05, 0.5))).toBeNull();
+    expect(at(ear())).toBeNull();
+    expect(at(head(0.06, -0.2, 0.3)).len).toBeGreaterThan(0.05);
+    expect(horseHairAt(planOf('shetland'), land)(ear()).len).toBeGreaterThan(0);
   });
 
   it('entre deux parties du corps, la robe garde un vrai numéro de partie', () => {

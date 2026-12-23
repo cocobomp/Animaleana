@@ -508,7 +508,7 @@ export function buildPendantEars(base, D, B) {
  * oreilles tombantes, d'un lévrier ou d'un chiot. Champs du gabarit (0 → 1) : cheek (joues amincies : la collerette
  * des joues rentrée vers le crâne), mouth (bouche neutre : commissure abaissée), flews (babines : la lèvre du haut
  * retombe par-dessus celle du bas), jowl (bajoues du saint-bernard), skullFlat (crâne plat et large), stop (front
- * marqué au-dessus des yeux), square (museau haut et carré), eyeOpen (paupières ouvertes : œil rond, regard droit).
+ * marqué au-dessus des yeux), square (museau haut et carré) ; les paupières : dogEyes.js.
  * Les zones sont repérées sur la position de repos du modèle d'origine (base.prims.coat.pos, repère du shiba) ; les
  * déplacements sont à l'échelle de la tête de la race. Modifie P (sommets du pelage) ; les os ne bougent pas.
  */
@@ -523,7 +523,6 @@ export function faceShape(base, B, P) {
   const flat = B.skullFlat ?? 0;
   const stop = B.stop ?? 0;
   const square = B.square ?? 0;
-  const open = B.eyeOpen ?? 0;
   const coat = base.prims.coat;
   const n = coat.count;
   const R = coat.pos;
@@ -571,16 +570,6 @@ export function faceShape(base, B, P) {
       const d = Math.hypot((ax - 0.022) * 1.2, y0 - 0.612, z0 - 0.383);
       dy += stop * 0.006 * g(d, 0.018);
       dz += stop * 0.004 * g(d, 0.018);
-    }
-    // paupières ouvertes : le tour de l'œil s'écarte verticalement du centre de l'œil (pas le globe) ; plissées
-    // (eyeOpen < 0 : petits yeux enfoncés de l'akita) : il s'en rapproche
-    if (open !== 0 && we < 0.3 && wh > 0.5) {
-      const dyE = y0 - L.eyeY;
-      const d = Math.hypot(ax - L.eyeX, dyE * 0.9, z0 - L.eyeZ);
-      if (d < 0.035) {
-        const f = g(Math.max(0, d - 0.012), 0.012) * (1 - we / 0.3);
-        dy += open * 0.0032 * Math.sign(dyE) * Math.min(1, Math.abs(dyE) / 0.006) * f;
-      }
     }
     // bouche neutre : la commissure (au bout du sourire, sous l'œil) abaissée et un peu avancée
     if (mouth > 0 && wh > 0.5) {

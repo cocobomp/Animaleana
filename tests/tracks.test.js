@@ -1,9 +1,10 @@
 // Traces de pas : où elles se marquent, et jamais plus que prévu, en nombre comme en mémoire.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
+import { pushFootfall } from '../src/game/footfalls.js';
 import { GroundTracks } from '../src/game/groundTracks.js';
 import { gfx } from '../src/game/gfx.js';
-import { isTrodden, kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
+import { kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
 
 const BYTES_MAX = 60_000;
 
@@ -19,15 +20,29 @@ function fakeGame() {
 afterEach(() => { delete globalThis.matchMedia; });
 
 describe('le sol garde les traces', () => {
-  it('en piétinant sur place, quelques traces, pas un rond noir ; en marchant, toutes', () => {
-    const count = (steps) => {
-      const last = [];
-      return steps.filter((p) => !isTrodden(last, p)).length;
-    };
-    const round = Array.from({ length: 200 }, (_, i) => ({ x: Math.cos(i * 0.5) * 0.14, z: Math.sin(i * 0.5) * 0.14 }));
-    expect(count(round)).toBeLessThan(8);
-    const walk = Array.from({ length: 60 }, (_, i) => ({ x: i % 2 ? 0.1 : -0.1, z: i * 0.35 }));
-    expect(count(walk)).toBe(60);
+  it('tu pivotes au milieu du cercle pendant que des visiteurs passent : quelques traces, pas un rond noir', () => {
+    const t = new GroundTracks(fakeGame());
+    const placed = [];
+    const add = t.add.bind(t);
+    t.add = (kind, x, z, ...rest) => { placed.push(Math.hypot(x, z)); add(kind, x, z, ...rest); };
+    for (let i = 0; i < 200; i++) {
+      pushFootfall(Math.cos(i * 0.5) * 0.14, Math.sin(i * 0.5) * 0.14, i * 0.5, 1, 0);
+      for (const x of [3, 5, 7]) pushFootfall(x, -20 + ((i * 0.35) % 40), 0, 1, 1.4);
+      t.update(0.15, []);
+    }
+    expect(placed.filter((far) => far < 0.5).length).toBeLessThan(12);
+    expect(placed.filter((far) => far > 2).length).toBeGreaterThan(400);
+    t.dispose();
+  });
+
+  it('en marchant, tous ses pas se marquent', () => {
+    const t = new GroundTracks(fakeGame());
+    for (let i = 0; i < 60; i++) {
+      pushFootfall(i % 2 ? 0.1 : -0.1, i * 0.35, 0, 1, 1.4);
+      t.update(0.3, []);
+    }
+    expect(t.used).toBe(60);
+    t.dispose();
   });
 
   it('un cheval qui pivote sur un sabot : une trace par sabot, pas un rond noir', () => {

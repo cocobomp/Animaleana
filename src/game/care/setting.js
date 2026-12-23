@@ -449,10 +449,11 @@ export function seeded(seed) {
  * (la brouette, trop grosse pour le petit pré de la balle) — un autre objet est tiré à sa place. Renvoie une liste de
  * kinds (EXTRAS).
  */
-export function pickExtras({ day = 1, id = '', place = 'pre', n = 3, amb = null, without = null } = {}) {
-  // (ni fleurs ni papillon sous la neige, pas de papillon sous la pluie, la nuit les bêtes dorment)
+export function pickExtras({ day = 1, id = '', place = 'pre', n = 3, species = '', amb = null, without = null } = {}) {
+  // (ni fleurs ni papillon sous la neige, pas de papillon sous la pluie, la nuit les bêtes dorment ; l'arrosoir,
+  // trop grand pour les gros plans du chat, n'y trouvait pas de place)
   const banned = extrasOff(amb);
-  const list = (EXTRAS_OF[place] ?? EXTRAS_OF.pre).filter((k) => !banned.has(k) && !without?.includes(k));
+  const list = (EXTRAS_OF[place] ?? EXTRAS_OF.pre).filter((k) => !(k === 'arrosoir' && species === 'cat') && !banned.has(k) && !without?.includes(k));
   const L = list.length;
   const m = Math.min(n, L);
   if (m <= 0) return [];

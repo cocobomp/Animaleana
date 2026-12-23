@@ -268,9 +268,8 @@ describe('races, cornes, poil long, veaux et taureaux', () => {
         expect(md.kind, tag).toBe(o.sex === 'm' && !o.calf && !o.young ? 'bull' : 'cow');
         const horn = md.bone('hornL').scale;
         if (B.hornSize > 0) expect(Math.max(horn.x, horn.y, horn.z), tag).toBeGreaterThan(B.hornSize * 0.99);
-        // (sans cornes : chignon fait dans le gabarit sur la vache — l'os garde sa taille — ; le taureau rentre sa corne,
-        // portée tout entière par son os, à l'échelle 0)
-        else if (md.kind === 'bull') expect(horn.x, tag).toBeLessThan(1e-3);
+        // (sans cornes : chignon fait dans le gabarit — l'os garde sa taille —, le taureau aussi depuis qu'il a la peau
+        // de la vache)
         else expect(horn.x, tag).toBe(1);
         // (taureau : ni mamelle, ni traite, ni tétée — ses clips n'existent pas)
         if (md.kind === 'bull') {
@@ -353,8 +352,9 @@ describe('races, cornes, poil long, veaux et taureaux', () => {
     expect(th.tip.y).toBeLessThan(bh.y + 0.4); // (pas dressées)
     const br = base(ret);
     expect(tr.tip.y).toBeGreaterThan(br.y + 0.15); // (en lyre)
-    // (Charolaise : sans cornes — l'os des cornes à l'échelle 0)
-    expect(cha.bone('hornL').scale.x).toBeLessThan(1e-3);
+    // (Charolaise : sans cornes — chignon rentré dans le crâne et peint de la robe, comme la vache)
+    expect(hornPts(cha).span).toBeLessThan(tn.span * 0.75);
+    expect(Math.max(...cha.mesh.geometry.attributes.cowPart.array.filter((_, i) => i % 4 === 0))).toBe(0);
     // (Hérens, la lutteuse : pointes plus en avant que celles de la Normande)
     const hn = hornPts(her);
     expect(hn.tip.z - base(her).z).toBeGreaterThan(hornPts(nor).tip.z - base(nor).z + 0.03);

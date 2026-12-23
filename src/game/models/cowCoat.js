@@ -18,6 +18,7 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { eyeShineF } from './eyeShine.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -27,17 +28,11 @@ const COW_LOOK = ruminantLookUniforms('cow');
 export const COW_PATTERNS = { solid: 0, pie: 1, hereford: 2 };
 
 /**
- * Grain ramené à la même clarté dans le champ des taches de la photo et hors taches (× sur detail, hors taches puis
- * dans les taches). La carte de grain de tools/vache/tex.mjs, bornée puis reprise du voisinage aux bords, n'a plus la
- * moyenne de sa classe : dans les anciennes taches de la vache de Lyndon Daniels, le grain du shader vaut 0,942 en
- * moyenne contre 1,172 hors taches (cow.glb, 238 076 et 615 683 texels de robe) ; à l'écran, sur le flanc d'une robe
- * unie rousse ou rouge, les anciennes taches restaient 10 à 15 % plus sombres (rendu normal / rendu au grain plat, même
- * lumière) — les taches de la Normande se lisaient en clair-obscur (« taches fantômes »). Rapport des deux facteurs
- * réglé à l'écran (1,10 : l'écart tombe sous 2 % sur la Retinta, la Highland, la Hérens rouge, la Hereford, la
- * Canadienne et la Wagyu) ; la robe garde sa clarté moyenne. Le taureau n'a pas de taches dans sa photo : rien à
- * corriger. (À remesurer si tex.mjs refait la carte de grain.)
+ * Facteur du grain hors des taches puis dans les taches (× sur detail). 1 partout : la carte de la vache est peinte
+ * (tools/vache/hd/peindre.py), à la même moyenne partout, et la photo du taureau n'a pas de taches. (La photo d'avant
+ * demandait un rapport de 1,10 : ses taches se devinaient sous les robes unies.)
  */
-export const COW_GRAIN = { cow: [0.977, 1.0745], bull: [1, 1] };
+export const COW_GRAIN = { cow: [1, 1], bull: [1, 1] };
 
 /** Uniformes d'une vache (partagés par sa matière, son ombre et leurs clones). */
 export function makeCowUniforms() {
@@ -396,6 +391,11 @@ export function cowMaterial(src, uniforms) {
 /** Matière des yeux de la vache (primitive à part du GLB de Lyndon Daniels) : la texture de l'œil, brillante. */
 export function cowEyeMaterial(src) {
   const mat = new THREE.MeshStandardMaterial({ map: src?.map ?? null, roughness: 0.22, metalness: 0, name: 'cow_eye' });
-  if (!src?.map) mat.color.setHex(0x1a120c);
+  // (iris brun : la photo tire sur l'orange ; reflets d'un œil mouillé : sans eux, un trou noir dans une tête blanche)
+  mat.color.setHex(src?.map ? 0xb4b098 : 0x1a120c);
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${eyeShineF('0.9')}`);
+  };
+  mat.customProgramCacheKey = () => 'cow-eye-shine';
   return mat;
 }

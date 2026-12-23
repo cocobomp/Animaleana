@@ -5,7 +5,7 @@ Toutes les **vaches, génisses et veaux** des 11 races du jeu sont un seul modè
 pack et même artiste que le cheval du jeu). Les **taureaux** (mâles adultes) sont **« Bull_Brown_01 »** de la
 *Microsoft Rocketbox Avatar Library* (**MIT**, © 2020 Microsoft, notice gardée). Textes : `public/models/LICENSES/
 lyndon-daniels-vache.txt` et `microsoft-rocketbox-taureau.txt`, `CREDITS.md`, écran « À propos » (`src/ui/credits.js`).
-Fichiers du jeu : `public/models/cow.glb` (≈ 750 Ko) et `public/models/bull.glb` (≈ 550 Ko). Ce dossier les refait à
+Fichiers du jeu : `public/models/cow.glb` (≈ 550 Ko) et `public/models/bull.glb` (≈ 550 Ko). Ce dossier les refait à
 partir des sources et documente ce qui a été corrigé.
 
 Si un fichier manque (hors ligne avant la mise en cache, erreur réseau), le jeu garde la vache procédurale d'avant
@@ -274,3 +274,33 @@ pointes en brins séparés) plutôt qu'un réglage du repli.
 Le GLB du jeu porte aussi une occlusion ambiante par sommet (attribut `_AO`), cuite par `tools/ruminants/bake-ao.mjs`
 après `pack.mjs` et `lod.mjs` ; le shader de la robe y ajoute le modelé commun des ruminants (`ruminantLook.js`). Voir
 `tools/ruminants/LISEZMOI.md`. **Si ce dossier refait le GLB, relancer `bake-ao.mjs` ensuite.**
+
+## Meilleure anatomie posée dans Blender (`hd/`, 23 décembre 2026)
+
+`GT=<dossier de glTF-Transform> sh tools/vache/hd/hd.sh` (Blender 5.2, aucune fenêtre) refait `public/models/cow.glb` à
+partir de la vache d'avant (prise dans git) et de « Cow Skin » de GSCreations (CC BY 4.0, téléchargée et vérifiée par son
+empreinte). À la différence du cheval, dont l'ancien maillage est reposé sur la référence, la vache **garde la peau de la
+référence et ses UV** : étirer l'ancien maillage sur le chignon, les oreilles et les sabots les froissait.
+
+1. **`sortir.mjs`** : robe, yeux, os et masque des taches du GLB d'avant.
+2. **`ajuster.py`** : la référence est déformée (plaque mince, `reperes.py` : points correspondants) sur notre squelette ;
+   retouches (coude, chignon, toupillon, œil, mufle), poids repris de l'ancienne peau ; mâchoire, mamelle et queue
+   pondérées à part (`jaw_share`, `udder_share`, `tail_weights`), cornes portées par leur seul os.
+3. **`peindre.py`** : relief, grain et masque (taches de l'ancienne robe, peau nue, bouche) dans les UV de la référence.
+4. **`alleger.mjs`** : 6 200 triangles, dont 400 pour les cornes. **`appliquer.mjs`** : écrit le GLB (relief ramené dans le
+   repère que three.js déduit des UV), yeux refaits (calotte de 182 triangles par œil, à la taille des paupières), os des cornes déplacés.
+5. `lod.mjs`, puis `tools/ruminants/bake-ao.mjs`.
+
+En jeu, `cowReal.js` raccourcit la face du veau (`CALF_FACE`), enfonce le bourrelet des cornes des races sans cornes
+(`POLL_SINK`) et plante les cornes en lyre dans le crâne. Après un changement de forme, relancer
+`npx vitest run tests/ruminant tests/cow tests/care3d` : la place du veau qui tète (`NURSE_ANGLE`), le licol
+(`ruminantGear.js`) et le ventre couché en dépendent au centimètre. Le taureau (`bull.glb`) n'est pas passé par cette étape.
+
+### Le taureau (`hd/taureau.py`)
+
+`hd.sh` refait ensuite `bull.glb` : la même peau et les mêmes cartes, allégées à 3 104 triangles (3 092 avant) et posées sur
+le squelette du taureau. Garrot, crête de l'encolure, poitrail, ventre et flancs sont relevés par rayons sur son ancienne
+peau tous les 10 cm ; tête et membres suivent des repères écrits à la main. La mamelle devient les bourses, les talons sont
+arrondis et le ventre baissé de 3 mm (tests « se coucher et se relever »). Les yeux peints sont remplacés par ceux de la
+vache (image réduite à 256 × 256). Moins de triangles aux pieds et aux cornes que sur la vache : l'épaule, trop pauvre,
+faisait un pli noir quand il broute.

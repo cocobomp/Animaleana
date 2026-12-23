@@ -15,6 +15,8 @@
 
 import * as THREE from 'three';
 import { naturalCoat } from './horseCoatNatural.js';
+import { addBelly, bellyUniforms } from './roundBelly.js';
+import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
@@ -34,6 +36,8 @@ export const SKIN_UNDER_HAIR = { skin: -1, card: -2 };
 /** Uniformes d'une chèvre (partagés par sa matière, son ombre et leurs clones). */
 export function makeGoatUniforms() {
   return {
+    ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
+    ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     gBase: { value: new THREE.Color(0xf3efe6) },
     gDark: { value: new THREE.Color(0x1d1714) },
     gLight: { value: new THREE.Color(0xf1ece2) },
@@ -323,6 +327,8 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BEGIN_V}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\n${LONG_V}`);
+    addBelly(sh);
+    addWet(sh);
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);

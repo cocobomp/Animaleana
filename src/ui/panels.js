@@ -59,6 +59,7 @@ import { coopShopCard } from './coop.js'; // 🐔 l'animalerie mène au poulaill
 import { openFamilyBook, familyTab } from './familyBook.js'; // 🌳 carnet de famille
 import { openDayButton, fosterNote } from './openDay.js'; // 🎪 portes ouvertes, chiens du refuge
 import { isFoster } from '../sim/openDay.js';
+import { babiesBadge, babiesSection, babiesWaitCard } from './babiesSheet.js'; // 🍼 les petits
 import { difficultySettings, vitalChip, vitalBadge, criticalFirst, memorialLine } from './difficulty.js'; // 🌱/🔥
 import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
 import { breedLabel } from './crossName.js'; // 🐾 croisés
@@ -278,7 +279,6 @@ function renderAnimal(ui, g, a) {
       h('span', { class: 'chip' }, `${sexIcon(a)} ${t(a.sex === 'f' ? 'female' : 'male')}`),
       h('span', { class: 'chip' }, `${ageText(a)} · ${t(`stage_${stage}`)}`),
       h('span', { class: 'chip' }, t(`p_${a.personality}`, { g: a.sex })),
-      a.pregnant ? h('span', { class: 'chip' }, `🤰 ${t('pregnantChip')}`) : null,
       h('span', { class: `chip weight-${weightClass(a)}` }, `⚖️ ${t(`weight_${weightClass(a)}`, { g: a.sex })}`),
       h('span', { class: `chip mood-${m}` }, `${isHurt(a) ? '🩹' : MOOD_EMOJI[m]} ${ta(`mood_${m}`, a)}`), // (blessée, pas malade : ta)
       vitalChip(a), // 🆘 va très mal (Hardcore), 👑 doyen à la retraite
@@ -307,7 +307,7 @@ function renderAnimal(ui, g, a) {
   // soins sous le bas de l'écran.
   const portrait = h('div', { class: 'animal-portrait' },
     thumb(g, portraitSpec(a, stage), { w: 240, h: 180, emoji: sp.emoji, cls: 'portrait-thumb', alt: a.name, hold: `portrait:${a.id}` }));
-  const out = [h('div', { class: 'animal-head' }, portrait, info), bars];
+  const out = [h('div', { class: 'animal-head' }, portrait, info), babiesWaitCard(ui, a), bars].filter(Boolean); // (🍼 elle attend des petits : la barre, « J'y vais »)
   if (!here) return out;
   const training = isTrainingClient(a); // chien en éducation (métier éducateur canin) : ses séances d'abord
   if (training) out.push(...dogTrainerSection(ui, a));
@@ -414,23 +414,7 @@ function renderAnimal(ui, g, a) {
     }),
   ));
 
-  // Bébés : une liste de conditions à remplir, pour donner envie de bien s'occuper des parents.
-  out.push(h('h3', {}, t('breedTitle')));
-  if (a.pregnant) {
-    out.push(h('p', { class: 'note' }, `🤰 ${t('pregnantInfo', { name: a.name, n: Math.max(0, a.pregnant.due - g.day) })}`));
-  } else {
-    const partners = g.breedingPartners(a);
-    if (!partners.length) out.push(h('p', { class: 'note' }, t('breedNone')));
-    for (const b of partners) {
-      const list = g.breedingChecklist(a, b);
-      const ok = list.every((c) => c.ok);
-      out.push(h('div', { class: 'breed-box' },
-        h('b', {}, t('breedWith', { name: b.name })),
-        h('ul', { class: 'checklist' }, list.map((c) => h('li', { class: c.ok ? 'ok' : 'ko' },
-          `${c.ok ? '✅' : '❌'} ${t(`bc_${c.id}`, { name: c.who, g: c.g, n: c.n })}`))),
-        btn(`💕 ${t('breedGo')}`, () => { g.breed(a, b); ui.renderPanel(); }, { disabled: !ok, cls: ok ? 'primary' : '' })));
-    }
-  }
+  out.push(...babiesSection(ui, a)); // 🍼 présenter un partenaire (src/ui/babiesSheet.js)
   return out;
 }
 
@@ -452,7 +436,7 @@ export function openAnimals(ui) {
           h('span', { class: 'card-main' },
             h('b', {}, `${a.name} ${sexIcon(a)}`),
             h('small', {}, `${speciesName(a)} · ${breedName(a)} · ${ageText(a)}`),
-            clientBadge(a, g) ?? trainingBadge(a), // 🏡 en pension / 🩺 en soins / 🐕 en éducation
+            clientBadge(a, g) ?? babiesBadge(a, g) ?? trainingBadge(a), // 🏡 en pension / 🩺 en soins / 🍼 attend des petits / 🐕 en éducation
             h('span', { class: 'mini-track' }, h('span', { class: 'mini-fill', style: { width: `${happiness(a)}%` } }))),
           h('span', { class: 'card-side' }, vitalBadge(a) ?? (isHurt(a) ? '🩹' : MOOD_EMOJI[m]), h('small', {}, here ? '' : PLACES[a.location].flag)));
       });

@@ -272,6 +272,13 @@ export function runChoreGame(ui, kind, target = null, o = {}) {
 }
 
 /**
+ * Une scène en 3D qui n'est pas un soin (🍼 la rencontre, la naissance : src/ui/babies*.js) dans le même cadre. o : comme
+ * openMinigame, plus openScene(stage, canvas) → la scène (ou null : make, le jeu dessiné), play3d(ctx) → son jeu, et
+ * endCard({ close, msg }) → sa carte de fin (ou null : fermer tout de suite).
+ */
+export const openSceneGame = (ui, o) => openMinigame(ui, { make3d: true, ...o });
+
+/**
  * Cadre commun : fenêtre, consigne, barre de progression, canvas agrandi, entrées, boucle,
  * carte de fin et fermeture. o : { make, action, a, chore, icon, title, subtitle, seed,
  * endEmoji, endText(stars), stillThere(game), wellDone (⭐ : la carte de fin y écrit ses étoiles) }.
@@ -498,6 +505,10 @@ function openMinigame(ui, o) {
         controls.append(b);
         return b;
       },
+      /** Un morceau d'écran sous le jeu, à la place des boutons (le prénom d'un nouveau-né : babiesName.js). */
+      panel(el) {
+        controls.replaceChildren(el);
+      },
       clearButtons() {
         controls.replaceChildren();
         stopBtns.length = 0;
@@ -593,11 +604,11 @@ function openMinigame(ui, o) {
     };
     /** Le code des soins 3D est là : la scène, puis le jeu 3D de ce soin. */
     const start3d = (mod) => {
-      scene3d = o.chore ? mod.openChoreScene(ui, o.chore, stage, canvas) : mod.openCareScene(ui, a, stage, canvas, action);
+      scene3d = o.openScene ? o.openScene(stage, canvas) : o.chore ? mod.openChoreScene(ui, o.chore, stage, canvas) : mod.openCareScene(ui, a, stage, canvas, action);
       if (!scene3d) return start2d();
       ctx.scene = scene3d;
       try {
-        play = (o.chore ? mod.chore3dGameFor(o.chore.kind) : mod.care3dGameFor(a, action))(ctx);
+        play = (o.play3d ?? (o.chore ? mod.chore3dGameFor(o.chore.kind) : mod.care3dGameFor(a, action)))(ctx);
       } catch (e) {
         // Le jeu 3D n'a pas pu démarrer : le jeu dessiné, sur une scène propre.
         console.warn('[care3d] jeu 3D impossible, jeu dessiné', e?.message ?? e);
@@ -702,6 +713,7 @@ function openMinigame(ui, o) {
 
     function showEnd(msg) {
       if (closed) return;
+      if (o.endCard) return showOwnEnd(o.endCard({ close: () => close(quality), msg, scene: scene3d }));
       const stars = starsFor(quality, endVerdict); // ★★★ = « juste ce qu'il fallait », et rien d'autre
       const cont = h('button', { class: 'primary mg-continue' }, `${t('mg_continue')} ➜`);
       cont.addEventListener('click', () => close(quality));
@@ -728,6 +740,15 @@ function openMinigame(ui, o) {
       closeBtn.hidden = true;
       fitEnd();
       setTimeout(() => cont.focus({ preventScroll: true }), 50);
+    }
+
+    /** La carte de fin d'une scène (openSceneGame) ; sans carte, on ferme. */
+    function showOwnEnd(card) {
+      if (!card) return close(quality);
+      endEl.replaceChildren(card);
+      endEl.hidden = false;
+      closeBtn.hidden = true;
+      fitEnd();
     }
 
     // ---------------------------------------------------------- entrées
@@ -783,6 +804,7 @@ function openMinigame(ui, o) {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.code)) return;
       e.stopPropagation();
+      if (e.target?.matches?.('.mg-overlay input')) return; // (on écrit un prénom : les touches sont à lui)
       const down = e.type === 'keydown';
       // Un bouton du cadre choisi avec Tab : Entrée / Espace l'active, au lieu d'aller au jeu (au
       // ferrage, Entrée tapait au marteau et « ✅ C'est bon ! » restait inatteignable au clavier).

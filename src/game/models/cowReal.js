@@ -30,6 +30,8 @@ import { horseView } from './horseReal.js';
 import { cowBuild, cowUdderFill, cowUdderScale, cowModelKind } from '../../sim/cowLook.js';
 import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
+import { giveBelly } from './roundBelly.js';
+import { giveWet, wetStamp } from './wetCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import {
   cleanClips, emptyBoneBoxes, growBoneBoxes, measureSheep, sheepJoints, contactShadow, SheepMesh, RealSheepAnim, lying, smoothNormals, nurseSideOf, lodScale,
@@ -1060,7 +1062,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   model.setFurCloseUp = (on) => {
     model.cards?.dispose();
     model.cards = on ? makeCowCards({
-      B, S, kind: base.kind, coat: mat, parent: root, hb,
+      B, S, kind: base.kind, coat: mat, parent: root, hb, watch: () => wetStamp(uniforms),
       make: (g, m) => {
         const cm = new SheepMesh(g, m, hb);
         cm.bind(skeleton, new THREE.Matrix4());
@@ -1094,6 +1096,8 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   };
   model.anim.applyFleece(1e9);
   model.anim.staticPose('stand');
+  giveBelly(model, uniforms, 'cow');
+  giveWet(model, uniforms);
   return model;
 }
 

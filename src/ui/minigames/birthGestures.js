@@ -11,11 +11,11 @@ const CALM_STROKES = 4;
 const DRY_STROKES = 6;
 const MOST = 0.03; // (au plus par petit bout de geste : douce, pas frottée à toute vitesse)
 const BIG = 1.5; // (m : une jument, une vache se caresse au garrot, tout près de sa tête)
-const ENDS = { big: [0.16, -0.1], small: [0.1, -0.24], baby: [0.2, -0.26] };
+const ENDS = { big: [0.16, -0.1], small: [0.1, -0.24], baby: [0.12, -0.28] };
 const LIFT = { path: 105, tap: 0.22, open: 0.94, demo: 0.24 };
 const DEMO = { after: 1.1, time: 1.8, rest: 0.6 };
-/** Un poulain est plus long que sa serviette ; un agneau, un chevreau lèvent la tête : elle reste sur leur dos. */
-const TOWEL = { horse: 0.6, cow: 0.6, sheep: 0.62, goat: 0.62 };
+/** Elle reste sur leur dos, leur petite tête dépasse : un poulain est bien plus long qu'elle ; un chaton est tout en tête. */
+const TOWEL = { horse: 0.6, cow: 0.6, sheep: 0.62, goat: 0.62, dog: 0.88, cat: 0.8, rabbit: 0.8 };
 const OVER = 0.98; // (le cœur de son souffle, au-dessus d'elle : part de sa hauteur debout)
 const NEAR = 0.35; // (part de sa longueur : assez près de sa place, il s'y pose)
 const FRONT = new Vector3(0, 0.75, 0.66);
@@ -57,7 +57,7 @@ export class Gestures {
     if (kind !== 'dry') return;
     const { baby } = this.game;
     this.rub = new Stroke(this.ctx, { unit: baby.unit, shape: baby.shape, ends: ENDS.baby, onStroke: (part, p) => this.game.dried(Math.min(part / DRY_STROKES, MOST), p) });
-    this.towel = new Towel(this.sc, baby.len * (TOWEL[baby.baby.species] ?? 1));
+    this.towel = new Towel(this.sc, baby.len * TOWEL[baby.baby.species], { ground: (x, z) => this.game.mum.ground(x, z) });
   }
 
   dropTowel() {
@@ -71,7 +71,7 @@ export class Gestures {
     if (this.kind === 'stroke') this.stroke.update(dt);
     if (this.kind === 'dry') {
       this.rub.update(dt);
-      this.towel?.follow(this.rub.hand, dt); // (tout sec : la serviette vient de s'en aller)
+      this.towel?.follow(this.rub.hand, dt, this.game.baby.unit.proxy.pos); // (tout sec : la serviette vient de s'en aller)
     }
     if (this.kind === 'lift' || this.kind === 'carry') this.guide(dt);
   }

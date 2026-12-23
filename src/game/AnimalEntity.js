@@ -1014,7 +1014,7 @@ export class AnimalEntity {
         const can = gm?.profile && gm.profile.tutorial?.done !== false && distPlayer < WISH.near && !this.ridden && !this.scripted
           && gm.player?.mount !== this && gm.entities?.get(d.id) === this && !gm.mgmt?.active
           && !gm.activities?.active && !gm.tripFlow?.active;
-        this.wish = can ? wishOf(d, { day: gm.day, hour: gm.hour, sleeping: this.sleeping }) : null;
+        if (!this.nest) this.wish = can ? wishOf(d, { day: gm.day, hour: gm.hour, sleeping: this.sleeping }) : null; // (🍼 au nid : Babies.js)
       }
     }
     if (d.species === 'horse' && !d.client && !d.guest) this.horseLife(dt, ctx, distPlayer);

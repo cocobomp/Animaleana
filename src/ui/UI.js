@@ -746,6 +746,7 @@ export class UI {
     const wish = g.entities.get(a.id)?.wish;
     if (!wish) return this.openAnimalActions(a);
     if (g.blockedByPause()) return null;
+    if (wish.id === 'birth') return g.babies.go(a); // 🍼 « J'y vais »
     const act = WISH_ACTION[wish.id];
     if (act === 'ride') {
       this.closePanel();

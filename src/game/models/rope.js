@@ -4,9 +4,10 @@ import * as THREE from 'three';
 
 /** Longueur d'un tour des brins, en rayons de corde (sur une corde serrée : un peu plus de trois diamètres). */
 export const LAY = 6.6;
-/** Brins d'une corde unie, et d'une corde bicolore (une couleur, puis l'autre). */
+/** Brins d'une corde unie, et d'une corde bicolore ; ceux de sa première couleur se suivent : de loin, un brin sur deux faisait une corde toute blanche. */
 const PLAIN_STRANDS = 3;
-const TWO_TONE_STRANDS = 4;
+const TWO_TONE_STRANDS = 5;
+const FIRST_TONE_STRANDS = 3;
 /** Un fil clair court dans un des brins d'une corde unie (le « traceur » des vraies cordes). */
 const TRACER = [236, 226, 205];
 
@@ -124,7 +125,7 @@ export function paintRopeColor(ctx, n, hex, second = null) {
     const { strand, across, round } = strandAt(u, v, strandsOf(second));
     const light = (0.4 + 0.72 * round) * (0.88 + 0.24 * fibre);
     const thread = second === null && strand === 0 && Math.abs(across - 0.5) < 0.12;
-    return tones[strand % 2].map((c, i) => (thread ? TRACER[i] * 0.92 : c) * light + 10 * round);
+    return tones[strand < FIRST_TONE_STRANDS ? 0 : 1].map((c, i) => (thread ? TRACER[i] * 0.92 : c) * light + 10 * round);
   });
 }
 

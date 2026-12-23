@@ -19,7 +19,8 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
-import { makeSheepUniforms, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
+import { LONG_SKIRT, makeSheepUniforms, puffAt, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
+import { makeSheepCards } from './sheepCards.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { hoofCenters } from './ruminantHooves.js';
 import { addRuminantEyes } from './ruminantEyes.js';
@@ -839,6 +840,8 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     horns,
     locks,
     lockUniforms: lockU,
+    // (toison du moment pour les mèches des gros plans : 0 pleine, 1 tondue)
+    woolBare: { value: 0 },
     uniforms,
     build: B,
     size,
@@ -876,11 +879,27 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     model.lodLevel = l;
     mesh.geometry = l ? S.lodGeo : S.geo;
     if (horns) horns.visible = !l || B.hornSize > 0.7;
-    if (locks) locks.visible = !l;
+    showWool();
   };
-  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de laine (furShells.js).
+  // Laine de près : des mèches plantées sur la peau (sheepCards.js) à la place des couches et des mèches de loin.
+  const showWool = () => {
+    model.cards?.setShown(!model.lodLevel);
+    if (locks) locks.visible = !model.lodLevel && !model.cards;
+    uniforms.sState.value.z = model.cards ? 0 : (B.long ?? 0) * LONG_SKIRT;
+  };
+  // Gros plan des soins (src/game/care/stage.js buildDouble).
   model.setFurCloseUp = (on) => {
-    shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+    model.cards?.dispose();
+    model.cards = on ? makeSheepCards({
+      B, prim: base.prim, shape: S, uniforms, bare: model.woolBare, coat: mat, parent: root, hb,
+      make: (g, m) => {
+        const cm = new SheepMesh(g, m, hb);
+        cm.bind(skeleton, new THREE.Matrix4());
+        return cm;
+      },
+    }) : null;
+    showWool();
+    shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: !!on }));
     for (const sm of shells.meshes) sm.morphTargetInfluences = mesh.morphTargetInfluences;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
@@ -909,6 +928,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
     disposed = true;
     model.anim.dispose();
     shells.dispose();
+    model.cards?.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
     horns?.customDepthMaterial?.dispose();
@@ -1029,26 +1049,6 @@ export function skinPoint(pt, s, inv, puff = 0) {
     _w.addScaledVector(_v.applyMatrix4(b.matrixWorld), w);
   }
   return _w.applyMatrix4(inv).y;
-}
-
-/**
- * Déplacement du sommet i par mètre de volume de la toison (le même que le shader de sheepCoat.js : normale lissée ×
- * bosses × masque du tronc), dans le repère de repos ; pos : positions du gabarit (celles du shader). Renvoie out.
- */
-export function puffAt(P, pos, i, B, out) {
-  if (!P.puffN || !P.puffW) return out.set(0, 0, 0);
-  const pm = P.puffW[i];
-  const f = B.lumpFreq ?? 9;
-  const x = pos[i * 3] * f;
-  const y = pos[i * 3 + 1] * f;
-  const z = pos[i * 3 + 2] * f;
-  const nz = 0.5 + 0.25 * (Math.sin(x + 1.7 * y + 1.3 * z + 1.3) + Math.sin((-1.4 * x + 0.9 * y + 1.1 * z) * 1.31 + 4.1));
-  const lump = 1 + (B.lumps ?? 0) * (nz * 2 - 1);
-  // (dessous du ventre gonflé à moitié, comme le shader)
-  const ny = -P.puffN[i * 3 + 1];
-  const t = Math.min(1, Math.max(0, (ny - 0.35) / 0.55));
-  const under = 1 - 0.5 * t * t * (3 - 2 * t);
-  return out.set(P.puffN[i * 3], P.puffN[i * 3 + 1], P.puffN[i * 3 + 2]).multiplyScalar(lump * pm * under);
 }
 
 /** Écart de cap au-delà duquel un demi-tour commencé garde son côté (rad). */
@@ -1896,6 +1896,7 @@ export class RealSheepAnim {
     this.puffNow = (this.puffNow ?? puffT) + (puffT - (this.puffNow ?? puffT)) * Math.min(1, dt * 1.6);
     md.uniforms.sPuff.value.x = this.puffNow;
     md.uniforms.sPuff.value.y = (B.folds ?? 0) * (0.4 + 0.6 * clamp(fleece, 0, 1));
+    md.woolBare.value = 1 - (1 - this.shorn) / (1 + (B.fleece ?? 0));
     // (mèches de la laine longue : longueur de la toison du moment, repliées couché, racine poussée avec la toison)
     if (md.lockUniforms) md.lockUniforms.hState.value.set(clamp(1 - this.shorn, 0, 1.4) / Math.max(0.2, 1 + (B.fleece ?? 0)), 0, this.puffNow * 0.85, this.shorn);
     // (couché : la laine longue s'étale au sol au lieu de pendre sous le ventre)

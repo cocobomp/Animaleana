@@ -9,7 +9,8 @@
 // - une lumière enveloppante (le poil et surtout la laine diffusent : le terminateur s'adoucit) ;
 // - un liseré de bord (Fresnel) teinté par la robe, éclairé par le ciel (gfx.skyRim) et plus fort en contre-jour ;
 // - une rugosité par région : mufle humide et brillant, cornes et onglons satinés, poil foncé lustré (ruWet, ruHorn,
-//   ruHoof, ruGloss, posés par l'espèce dans son color_fragment), pas de liseré sur la peau nue (ruBare).
+//   ruHoof, ruGloss, posés par l'espèce dans son color_fragment), pas de liseré sur la peau nue (ruBare) ni sur celle que
+//   couvrent des mèches (ruUnder, furCards.js).
 // Réglages par espèce : ruminantLookUniforms({ rim, wrap, ao }) ; la matière garde son shader quand on la clone.
 
 import * as THREE from 'three';
@@ -78,13 +79,14 @@ float ruWet = 0.0;
 float ruHorn = 0.0;
 float ruHoof = 0.0;
 float ruBare = 0.0;
+float ruUnder = 0.0;
 float ruGloss = 0.0;
 vec3 ruWrapAcc = vec3(0.0);
 vec3 ruBackAcc = vec3(0.0);`;
 
 // Albédo des robes très claires ramené dans le vrai (laine, poil blanc : environ 0,45) : dans le jeu, au
 // soleil, un blanc plus clair saturait à l'écran — aplat crème, la laine sans aucun relief au téléphone.
-const FRAG_ALBEDO = /* glsl */ `
+const ALBEDO_F = /* glsl */ `
 {
   float ruL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   float ruT = ${ALBEDO_KNEE.toFixed(2)};
@@ -133,7 +135,7 @@ const FRAG_LIGHT = /* glsl */ `
   ruRimL = ruSky * clamp(dot(normal, hemisphereLights[0].direction) * 0.5 + 0.6, 0.0, 1.0);
 #endif
   ruRimL += ruBackAcc;
-  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * ruLook.x * mix(0.6, 1.0, ruOpen.y);
+  reflectedLight.indirectSpecular += ruRimL * ruTint * ruF * ruFur * (1.0 - ruUnder) * ruLook.x * mix(0.6, 1.0, ruOpen.y);
 }`;
 
 // Après chaque lampe directe (directLight : couleur déjà atténuée par son ombre portée) : part enveloppante en plus du
@@ -153,6 +155,25 @@ function lightsBegin() {
   return THREE.ShaderChunk.lights_fragment_begin.split(RE_DIRECT_CALL).join(`${RE_DIRECT_CALL}\n${RU_DIRECT}`);
 }
 
+// Mèches (furCards.js) : la lumière enveloppante d'un poil clair qui la diffuse, un peu chaude, lampe par lampe.
+const CARD_DIRECT = /* glsl */ `
+{
+  float ruNL = dot(geometryNormal, directLight.direction);
+  ruWrap += directLight.color * (clamp((ruNL + ruSoft) / (1.0 + ruSoft), 0.0, 1.0) - clamp(ruNL, 0.0, 1.0));
+}`;
+
+/**
+ * Le même modelé pour les mèches d'un ruminant, sans quoi elles étaient plus blanches au soleil et plus grises à l'ombre
+ * que la peau qui les porte : albédo retenu, lumière enveloppante (wrap, 0 à 1). sh : le programme des mèches.
+ */
+export function addCardLook(sh, { wrap }) {
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>\nvec3 ruWrap = vec3(0.0);\nconst float ruSoft = ${wrap.toFixed(2)};`)
+    .replace('#include <alphamap_fragment>', ALBEDO_F)
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.split(RE_DIRECT_CALL).join(`${RE_DIRECT_CALL}\n${CARD_DIRECT}`))
+    .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse += ruWrap * BRDF_Lambert(diffuseColor.rgb) * vec3(1.0, 0.95, 0.86);');
+}
+
 /**
  * Ajoute le modelé au shader d'une matière de robe (onBeforeCompile, après les remplacements de l'espèce : son
  * color_fragment doit poser ruWet, ruHorn, ruHoof, ruGloss et ruBare s'il le faut). uniforms : ruminantLookUniforms(…).
@@ -164,7 +185,7 @@ export function addRuminantLook(sh, uniforms) {
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${FRAG_ALBEDO}`)
+    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${ALBEDO_F}`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
     .replace('#include <lights_fragment_begin>', lightsBegin())
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAG_LIGHT}`);

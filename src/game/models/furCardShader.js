@@ -5,24 +5,54 @@ import * as THREE from 'three';
 
 import { CARD_KINDS } from './furSow.js';
 
-/** Écart de clarté d'une mèche à l'autre. */
-const OWN_TINT = 0.16;
 /** Finesse à laquelle la texture du pelage est lue en un point (niveau de réduction). */
 const PAINT_LOD = 4;
 /** Clarté moyenne d'une mèche de l'atlas (CLARTE dans tools/poil/meches.mjs). */
 const ATLAS_LIGHT = 0.75;
 
+/** Clarté qu'il reste à la peau au fond d'un poil long. */
+const UNDER_LIGHT = 0.42;
+
 const glsl = (x) => x.toFixed(3);
 
-/** Copie de la matière coat dont edit retouche les programmes, après elle ; key : son nom dans le cache de three.js. */
-function derive(coat, key, edit) {
-  const m = coat.clone();
+/** Donne à la matière m les programmes de la matière bare, retouchés par edit ; key : leur nom dans le cache de three.js. */
+function redress(m, bare, key, edit) {
   m.onBeforeCompile = (sh, renderer) => {
-    coat.onBeforeCompile(sh, renderer);
+    bare.onBeforeCompile.call(bare.coat, sh, renderer);
     edit(sh);
   };
-  m.customProgramCacheKey = () => `${key}|${coat.customProgramCacheKey()}`;
+  m.customProgramCacheKey = () => `${key}|${bare.customProgramCacheKey.call(bare.coat)}`;
   return m;
+}
+
+/** Les programmes des pelages qui portent des mèches, avant qu'elles ne les mettent à l'ombre. */
+const bareCoats = new WeakMap();
+const programsOf = (coat) => bareCoats.get(coat) ?? { coat, onBeforeCompile: coat.onBeforeCompile, customProgramCacheKey: coat.customProgramCacheKey };
+
+/** Copie de la matière coat dont edit retouche les programmes. */
+const derive = (coat, key, edit) => redress(coat.clone(), programsOf(coat), key, edit);
+
+/** Met la peau du pelage à l'ombre des mèches (attribut furShade, furSkin.js). bareCoat la remet au jour. */
+export function shadeCoat(coat) {
+  const bare = programsOf(coat);
+  bareCoats.set(coat, bare);
+  redress(coat, bare, 'card-under-v1', (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 furShade;\nvarying float vFurShade;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvFurShade = furShade.x;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vFurShade;')
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\ndiffuseColor.rgb *= mix(1.0, ${glsl(UNDER_LIGHT)}, vFurShade);`);
+  });
+  coat.needsUpdate = true;
+}
+
+/** Retire l'ombre des mèches de la peau. */
+export function bareCoat(coat) {
+  const bare = bareCoats.get(coat);
+  if (!bare) return;
+  bareCoats.delete(coat);
+  Object.assign(coat, { onBeforeCompile: bare.onBeforeCompile, customProgramCacheKey: bare.customProgramCacheKey, needsUpdate: true });
 }
 
 /**
@@ -62,6 +92,8 @@ ${VARYINGS}`;
 const MAIN_V = /* glsl */ `
 vCardUv = uv;
 vCardTint = texture2D(cardTint, cardAt.xy);
+// (alpha nul : la robe dit qu'il n'y a pas de poil ici — mufle, bouche)
+if (vCardTint.a < 0.004) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 vCardOwn = vec3(fract((1.0 - uv.y) * ${glsl(CARD_KINDS)}), cardAt.z, cardAt.w * 2.0 - 1.0);
 vec3 cardDir = cardT.xyz;
 #ifdef USE_SKINNING
@@ -73,6 +105,7 @@ vCardS = normalize(cross(normalize(vNormal), vCardT));`;
 const HEAD_F = /* glsl */ `
 uniform sampler2D cardAtlas;
 uniform vec4 cardLook;
+uniform vec3 cardMore;
 ${VARYINGS}`;
 
 // La mèche : sa découpe (nette même petite à l'écran), sa couleur, plus sombre au fond du pelage quand le poil est long.
@@ -81,12 +114,14 @@ vec4 hair = texture2D(cardAtlas, vCardUv);
 vec2 cardPx = vCardUv * vec2(textureSize(cardAtlas, 0));
 float cardLod = max(0.0, 0.5 * log2(max(dot(dFdx(cardPx), dFdx(cardPx)), dot(dFdy(cardPx), dFdy(cardPx)))));
 float cardA = hair.a * (1.0 + 0.22 * cardLod);
+// (racines effilochées, brin par brin : couchée, une mèche courte montrait le bord droit de sa racine)
+cardA *= mix(1.0, smoothstep(0.0, 1.0, vCardOwn.x * 4.5 + (hair.r - ${glsl(ATLAS_LIGHT)}) * 3.0), cardMore.x);
 cardA = clamp((cardA - 0.42) / max(fwidth(cardA), 1e-3) + 0.5, 0.0, 1.0);
 if (cardA < 0.08) discard;
 diffuseColor.a = cardA;
 float cardTip = smoothstep(0.0, 0.75, vCardOwn.x);
 diffuseColor.rgb = vCardTint.rgb * vCardTint.rgb;
-diffuseColor.rgb *= mix(1.0, hair.r * ${glsl(1 / ATLAS_LIGHT)}, cardLook.x) * mix(mix(1.0, cardLook.y, vCardOwn.y), 1.06, cardTip) * (1.0 + ${glsl(OWN_TINT)} * vCardOwn.z);`;
+diffuseColor.rgb *= mix(1.0, hair.r * ${glsl(1 / ATLAS_LIGHT)}, cardLook.x) * mix(mix(1.0, cardLook.y, vCardOwn.y), 1.06, cardTip) * (1.0 + cardMore.z * vCardOwn.z);`;
 
 // Lumière : une bande claire en travers des poils, dans la couleur de la robe ; le fond du pelage reste à l'ombre.
 const LIGHT_F = /* glsl */ `
@@ -98,16 +133,19 @@ const LIGHT_F = /* glsl */ `
   float band = pow(max(0.0, 1.0 - cTh * cTh), 22.0) * hair.r;
   vec3 lit = reflectedLight.directDiffuse;
   reflectedLight.directDiffuse += (lit * 0.6 + dot(lit, vec3(0.333)) * 0.4) * band * cardLook.z;
+  // (poil lustré : un reflet du soleil, de la même force sur une robe noire)
+  reflectedLight.directSpecular += lit / max(diffuseColor.rgb, vec3(0.008)) * band * cardMore.y;
 }
 #endif
 reflectedLight.indirectDiffuse *= mix(mix(1.0, 0.62, vCardOwn.y), 1.05, cardTip);`;
 
 /**
  * Matière des mèches : les sommets du pelage, une matière ordinaire peu coûteuse, et la découpe par l'anticrénelage
- * (alpha to coverage) : elles écrivent leur profondeur, aucun tri. uniforms : { cardTint, cardAtlas, cardLook }.
+ * (alpha to coverage) : elles écrivent leur profondeur, aucun tri. uniforms : { cardTint, cardAtlas, cardLook, cardMore
+ * (voir FurCards) }.
  */
 export function cardMaterial(coat, uniforms) {
-  const m = derive(coat, 'card-worn-v4', (sh) => {
+  const m = derive(coat, 'card-worn-v8', (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${HEAD_V}`)

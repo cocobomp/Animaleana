@@ -2,12 +2,13 @@
 // stage.headlessRenderer) : le vrai modèle réaliste (GLB chargé dans node), la bergerie, la chèvrerie ou l'étable, la
 // caméra, le doigt et la projection. On y vérifie les repères (toutes les races, les petits), le décor placé d'après
 // l'animal, et les jeux 3D joués de bout en bout (même note que les jeux dessinés), puis la libération.
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { fakeCtx as fakeCtxOf, fakeDocument } from './fixtures/careCtx.js';
 import { loadRealSheepGltf } from './fixtures/realSheepGltf.js';
 import { loadRealGoatGltf } from './fixtures/realGoatGltf.js';
 import { loadRealCowGltf } from './fixtures/realCowGltf.js';
+import { gfx } from '../src/game/gfx.js';
 
 let t;
 let gltf = {};
@@ -173,14 +174,30 @@ describe('il bêle ou meugle doucement', () => {
 });
 
 describe('les mèches de la laine et du poil longs, de près', () => {
+  const before = { quality: gfx.quality, msaa: gfx.msaa };
+  afterEach(() => Object.assign(gfx, before));
+  /** Les mèches de loin d'une scène de soin (maillage de ce nom). */
+  const locksIn = (sc, name) => sc.model.root.getObjectByName(name);
+
+  it('mouton et chèvre : là où leurs mèches plantées se dessinent, celles de loin restent telles quelles, cachées dessous', () => {
+    Object.assign(gfx, { quality: 'low', msaa: true });
+    for (const [species, breed, name] of [['sheep', 'islandais_mouton', 'sheep_locks'], ['goat', 'col_noir', 'goat_hair']]) {
+      const { sc } = makeStage({ species, breed });
+      expect(sc.model.cards, breed).toBeTruthy();
+      const mesh = locksIn(sc, name);
+      expect(mesh.visible, breed).toBe(false);
+      expect(mesh.userData.careLocks, breed).toBeUndefined();
+      sc.dispose();
+    }
+  }, 60000);
+
   it('islandais, col noir, Highland : mèches lisses et rondes, à la scène seulement ; le poil de la chèvre ne pend pas sous le ventre', async () => {
+    // (un appareil trop lent pour les mèches plantées sur la peau : celles-ci restent, affinées)
+    Object.assign(gfx, { quality: 'low', msaa: false });
     const locks = await import('../src/game/care/locks.js');
     for (const [species, breed, name] of [['sheep', 'islandais_mouton', 'sheep_locks'], ['goat', 'col_noir', 'goat_hair'], ['cow', 'highland', 'cow_hair']]) {
       const { sc } = makeStage({ species, breed, sex: species === 'goat' ? 'm' : 'f' });
-      let mesh = null;
-      sc.model.root.traverse((o) => {
-        if (o.name === name) mesh = o;
-      });
+      const mesh = locksIn(sc, name);
       expect(mesh, `${breed} : ses mèches`).toBeTruthy();
       const geo = mesh.geometry;
       // (une géométrie à la scène, pas celle du gabarit partagé avec les animaux du jeu)

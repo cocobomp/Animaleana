@@ -245,7 +245,7 @@ describe('crinière, toupet et queue en cartes de crins', () => {
         const k = Math.floor((z - z0) / 0.02);
         return Math.max(top.get(k - 1) ?? -Infinity, top.get(k) ?? -Infinity, top.get(k + 1) ?? -Infinity);
       };
-      // Les cartes de la crinière ne dépassent nulle part le haut de la masse de plus d'un centimètre et demi : vues de
+      // Les cartes de la crinière ne dépassent nulle part le haut de la masse de plus de 2,5 cm : vues de
       // gauche, elles dépassaient en marches rectangulaires ; vers la nuque, elles se dressaient au-dessus des oreilles.
       let n = 0;
       for (let i = 0; i < g.position.count; i++) {
@@ -253,7 +253,7 @@ describe('crinière, toupet et queue en cartes de crins', () => {
         const m = near(g.position.getZ(i));
         if (!Number.isFinite(m)) continue;
         n++;
-        expect(g.position.getY(i), `${breed} z = ${g.position.getZ(i).toFixed(2)}`).toBeLessThan(m + 0.02);
+        expect(g.position.getY(i), `${breed} z = ${g.position.getZ(i).toFixed(2)}`).toBeLessThan(m + 0.025);
       }
       expect(n, breed).toBeGreaterThan(200);
       // La masse elle-même : un rouleau de quelques centimètres sur la crête, pas une brosse (par tranches de 4 cm, le

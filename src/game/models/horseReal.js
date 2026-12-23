@@ -1029,8 +1029,8 @@ export const TAIL_CLEAR = 0.1;
  * tête. (34 cm : une crinière de cheval de selle qui tombe sur l'encolure ; à 24 cm, recourbée par la pesanteur,
  * elle ne pendait que de 10 cm et se lisait comme une crête de lamelles.) MANE_MAX : borne de la plus longue.
  */
-const MANE_LEN = 0.42;
-const MANE_MAX = 0.62;
+const MANE_LEN = 0.52;
+const MANE_MAX = 0.8;
 const MANE_STYLE = {
   normal: { len: 1, n: 1, lift: 0.3, other: 0 },
   long: { len: 1.6, n: 1.1, lift: 0.22, other: 0.22 },
@@ -1066,7 +1066,7 @@ const MANE_ROLL = 0.055;
 const LEFT_TAPER = 0.25;
 const LEFT_VSPAN = 0.5;
 const LEFT_STEP = 0.05;
-const MANE_MASS_LEN = 0.66;
+const MANE_MASS_LEN = 0.52;
 const FORE_CARDS = 1.5;
 const FORE_THICK = 0.008;
 const FORE_LOCKS = 3;
@@ -1688,7 +1688,7 @@ function maneCards(S, B, body, pos, coat) {
   for (let k = 0; k < nLocks; k++) {
     // (la première au ras du garrot)
     const t = 0.03 + (k ? (k + 0.5 + (crng() - 0.5) * 0.5) / nLocks : 0) * 0.9;
-    manes.push({ t, len: (0.84 + 0.42 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t)), tone: 0.86 + 0.2 * crng(), ph: crng() * 6.28, swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)), pull: 0.5 + 0.3 * crng(), h: 0.003 + 0.007 * crng(), axis: null });
+    manes.push({ t, len: (0.72 + 0.6 * crng()) * (1 - 0.25 * smooth(0.88, 0.96, t)), tone: 0.7 + 0.45 * crng(), ph: crng() * 6.28, swing: (crng() - 0.5) * 0.05 * smooth(0, 0.15, t) * (1 - smooth(0.7, 0.88, t)), pull: 0.5 + 0.3 * crng(), h: 0.003 + 0.007 * crng(), axis: null });
   }
   for (let i = 0; i < n; i++) {
     const primary = i % 2 === 0;
@@ -1718,14 +1718,15 @@ function maneCards(S, B, body, pos, coat) {
       pts = resample(leftPath(t, (0.035 + 0.035 * rng()) * Math.min(1.4, 0.8 + len0), 1, h * 0.5).pts.slice(2 + Math.floor(rng() * 2)), 5);
     } else {
       // (celles de droite : de la nappe, une ou deux colonnes après la crête, dans le sens de la nappe)
-      const k0 = NL + Math.floor(rng() * 2);
+      const k0 = NL + 1 + Math.floor(rng() * 2);
       const a = rowAt(t, k0);
       const b = rowAt(t, k0 + 1);
       let used = 0;
       for (let k = NL - 1; k < k0; k++) used += rowAt(t, k).distanceTo(rowAt(t, k + 1));
-      const start = a.clone().addScaledVector(body.grad(a, V()), h);
+      // (la racine au ras du rouleau : ses bords ne dépassent pas de la silhouette de la crête)
+      const start = a.clone().addScaledVector(body.grad(a, V()), 0.001);
       const Lr = Math.max(0.06, L - used);
-      pts = drape(mbody, start, b.sub(a).add(d0.clone().multiplyScalar(0.02)), Lr, { h, bend: 0.055 + rng() * 0.025, np: LOCK_POINTS, steps: 14, stick: 0.02, grav: gravAt(dir) });
+      pts = drape(mbody, start, b.sub(a).add(d0.clone().multiplyScalar(0.02)), Lr, { h, bend: 0.055 + rng() * 0.025, np: LOCK_POINTS, steps: 14, stick: 0.02, grav: gravAt(dir).lerp(V(0, -1, 0), smooth(0.6, 0.85, t)).normalize() });
       // (vers la pointe, la carte rejoint l'axe de sa mèche ; toute la mèche se balance et ondule d'un bloc)
       if (!lk.axis) lk.axis = pts.map((p) => p.clone());
       pts.forEach((p, k) => {

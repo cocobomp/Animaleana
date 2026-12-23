@@ -881,7 +881,7 @@ Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même po
 
 - **Crinière** (`maneCards`) : les cartes du côté droit vont par mèches de `LOCK_CARDS` (sept), racines étalées le long de
   la crête et pointes rapprochées ; chaque mèche a sa longueur, son ton, son ondulation. Cartes plus étroites et deux fois
-  plus nombreuses, masse plus courte (`MANE_MASS_LEN` 0,66) : le bas finit en mèches inégales, plus en frange coupée droit ;
+  plus nombreuses, masse plus courte (`MANE_MASS_LEN` 0,52, longueur `MANE_LEN` 0,52 m) : le bas finit en mèches inégales, plus en frange coupée droit ;
   la crinière monte jusqu'à la têtière en s'amincissant.
 - **Queue** (`tailCards`) : mêmes mèches (`TAIL_LOCK`), fuseau plus mince et plus court, anneaux serrés au couard (plus
   d'angle à la sortie de la croupe), pointe faite de cartes.

@@ -574,10 +574,10 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   // (qualité basse : pas d'ombre du soleil, le reflet brillerait aussi du côté à l'ombre : plus discret)
   // (0,06 × soleil de 2,8 à 3,5, sur un crin sur cinq : des crins qui brillent sur du noir, pas un aplat gris)
   // (qualité basse : plus discret encore sur les crins foncés, qui restent noirs au lieu de griser)
-  const spec = { value: (high ? 0.06 : 0.032) * (1 - 0.5 * Math.min(1, l * 2)) };
+  const spec = { value: (high ? 0.08 : 0.055) * (1 - 0.5 * Math.min(1, l * 2)) };
   // (crins foncés : les crins clairs de la texture un peu éclaircis, comme la lumière du ciel prise par chaque
   // crin — on lit les mèches même sans reflet, en qualité basse aussi)
-  const lift = { value: (high ? 0.05 : 0.025) * (1 - smooth(0, 0.12, l)) };
+  const lift = { value: (high ? 0.075 : 0.065) * (1 - smooth(0, 0.12, l)) };
   // (crins clairs : pas de lumière qui traverse les pointes en contre-jour — des « glaçons » translucides sur
   // une crinière blanche — et racines un peu plus sombres, sous les autres crins)
   const light = smooth(0.12, 0.4, l);

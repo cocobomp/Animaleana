@@ -24,10 +24,11 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { goatBuild, goatUdderFill, udderScale } from '../../sim/goatLook.js';
-import { makeGoatUniforms, setGoatCoat, goatMaterial } from './goatCoat.js';
-import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
+import { makeGoatUniforms, setGoatCoat, goatMaterial, goatEyeCoat } from './goatCoat.js';
+import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
-import { vertexOcclusion } from './ruminantLook.js';
+import { addRuminantEyes } from './ruminantEyes.js';
+import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
@@ -61,6 +62,7 @@ const REAR_TRANS = new Set(['rear_up', 'rear_down']);
 export const REAR_RATE = 0.7;
 const MOVING = ['walk', 'trot', 'run'];
 const HIND = [2, 3]; // (membres : 0 et 1 antérieurs, 2 et 3 postérieurs)
+const LOCK_LOOK = ruminantLookUniforms('goat');
 const HEAD_BONES = new Set(['head', 'jaw', 'earL', 'earR', 'eyeL', 'eyeR', 'beard', 'hornL', 'hornR']);
 const LEG_LOW = /^(radius|metacarpus|toes|tibia|metatarsus|htoes)/;
 const HOOF = /^(toes|htoes)/;
@@ -344,18 +346,6 @@ function shapeFor(base, B) {
   for (let i = 0; i < n * 3; i++) boxPos[i] += P.dPos[i];
   const boneBox = growBoneBoxes(growBoneBoxes(emptyBoneBoxes(base.nb), pos, P.si, P.sw, n), boxPos, P.si, P.sw, n);
   const measure = measureSheep(base, pos, J.heads);
-  // (yeux : les sommets portés par les os des yeux)
-  const eyeB = [base.index.get('eyeL'), base.index.get('eyeR')].filter((x) => x !== undefined);
-  if (eyeB.length) {
-    const acc = V();
-    let c = 0;
-    for (let i = 0; i < n; i++) {
-      if (!eyeB.includes(P.domBone[i])) continue;
-      acc.add(_v.set(0, pos[i * 3 + 1], pos[i * 3 + 2]));
-      c++;
-    }
-    if (c > 2) measure.eye.copy(acc.multiplyScalar(1 / c));
-  }
   measure.muzzle = muzzleRing(P, pos, measure);
   S = { key, heads: J.heads, D: J.D, rise: J.rise, pos, geo, lodGeo, boneBox, measure };
   base.shapes.set(key, S);
@@ -369,43 +359,48 @@ function shapeFor(base, B) {
  * robe (0 foncée, 1 claire). Renvoie null sans poil long.
  */
 function hairCards(base, S, B) {
-  if (!(B.long > 0.005)) return null;
-  const key = `${B.pattern}|${B.long.toFixed(3)}`;
+  // (chevreau : poil ras — trop courtes, les mèches ne laissaient que des points à la limite des deux couleurs)
+  if (!(B.long > 0.005) || B.kid) return null;
+  const isHigh = gfx.quality === 'high';
+  const key = `${B.pattern}|${B.long.toFixed(3)}|${isHigh}`;
   S.hair ??= new Map();
   if (S.hair.has(key)) return S.hair.get(key);
   const P = base.prim;
   const n = P.count;
-  const pos = S.pos;
   const M = S.measure;
   // (normales lissées : les mèches partent d'une peau sans arêtes)
   P.smoothN ??= smoothNormals(P.pos, P.nrm, n, 0.06);
   const Hh = Math.max(0.05, M.topY - M.bellyY);
   const femur = new Set(['femurL', 'femurR'].map((nm) => base.index.get(nm)));
   const edge = M.hipZ + (M.shZ - M.hipZ) * 0.42;
+  const skin = sowSkin({ pos: S.pos, nrm: P.smoothN, si: P.si, sw: P.sw }, P.index, 0.022);
+  const { pos } = skin;
   const cand = [];
-  for (let i = 0; i < n; i++) {
-    if (P.mask[i * 4 + 1] > 0.3 || P.part[i * 4 + 1] > 0.15 || P.part[i * 4 + 2] > 0.15 || P.mask[i * 4 + 3] > 0.1) continue;
+  for (let i = 0; i < skin.count; i++) {
+    const v = skin.of[i];
+    if (P.mask[v * 4 + 1] > 0.3 || P.part[v * 4 + 1] > 0.15 || P.part[v * 4 + 2] > 0.15 || P.mask[v * 4 + 3] > 0.1) continue;
     const y = pos[i * 3 + 1];
     const z = pos[i * 3 + 2];
-    const ny = P.smoothN[i * 3 + 1];
+    const ny = skin.nrm[i * 3 + 1];
     if (ny < -0.45) continue; // (pas sous le ventre)
     // (ni devant les épaules : sur l'encolure, les mèches dépassaient en languettes sombres de chaque côté du cou vu du
     // dessus — le poil long est sur le dos, les flancs, la croupe et les cuisses)
     if (z > M.shZ - 0.02) continue;
     let fw = 0;
-    for (let k = 0; k < 4; k++) if (femur.has(P.si[i * 4 + k])) fw += P.sw[i * 4 + k];
+    for (let k = 0; k < 4; k++) if (femur.has(skin.si[i * 4 + k])) fw += skin.sw[i * 4 + k];
     const hl = (y - M.bellyY) / Hh;
     // (poitevine : le poil long couvre le dos, la croupe et le haut des flancs, pas le bas au-dessus du ventre clair)
-    const body = P.part[i * 4 + 3] > 0.6 && P.mask[i * 4 + 2] < 0.3 && hl > (B.pattern === 'poitevine' ? 0.32 : -0.15);
+    const body = P.part[v * 4 + 3] > 0.6 && P.mask[v * 4 + 2] < 0.3 && hl > (B.pattern === 'poitevine' ? 0.32 : -0.15);
     const thigh = fw > 0.3 && z < M.hipZ + 0.06 && y > M.kneeY[1] + 0.04;
     if (body || thigh) cand.push({ i, hl, thigh });
   }
-  // (mèches étroites et serrées — 5 à 6,6 cm de large au lieu de 7 à 9, 3,1 cm entre deux au lieu de 3,6 — : larges, les
-  // mèches claires de l'arrière du col noir se chevauchaient en « plumes » posées en tuiles)
-  const picks = spreadLocks(cand, pos, 0.031, 400).map(({ i, hl, thigh }) => {
+  // (mèches étroites et serrées, semées aussi entre les sommets : isolées et larges, elles se lisaient en écailles)
+  const picks = spreadLocks(cand, pos, isHigh ? 0.0225 : 0.027, 400).map(({ i, hl, thigh }) => {
     const z = pos[i * 3 + 2];
     // (plus courtes en approchant des épaules)
     const shoulder = 1 - 0.4 * Math.min(1, Math.max(0, (z - (M.shZ - 0.16)) / 0.14));
+    // (et là où la peau passe du tronc au membre : le poil long ne s'arrête pas d'un trait)
+    const trunk = thigh ? 1 : 0.25 + 0.75 * clamp((P.part[skin.of[i] * 4 + 3] - 0.6) / 0.35, 0, 1);
     let side = 0;
     if (B.pattern === 'colnoir') side = z > edge ? 0 : 1;
     else if (B.pattern === 'poitevine') side = hl < 0.08 ? 1 : 0;
@@ -413,14 +408,14 @@ function hairCards(base, S, B) {
       i,
       // (poitevine : poil long sur le dos et la croupe, plus court en bas des flancs — il ne pend pas en languettes noires
       // sur le ventre clair ; col noir : plus long en bas, la jupe)
-      len: B.long * (thigh ? 1.1 : B.pattern === 'poitevine' ? 0.55 + 0.55 * Math.min(1, Math.max(0, hl)) : 0.62 + 0.5 * (1 - Math.min(1, Math.max(0, hl))))
-        * (0.85 + 0.3 * lockHash(i + 5)) * shoulder,
-      w: 0.05 + 0.016 * lockHash(i + 9),
+      len: 1.45 * B.long * (thigh ? 1.1 : B.pattern === 'poitevine' ? 0.55 + 0.55 * Math.min(1, Math.max(0, hl)) : 0.62 + 0.5 * (1 - Math.min(1, Math.max(0, hl))))
+        * (0.85 + 0.3 * lockHash(i + 5)) * shoulder * trunk,
+      w: 0.034 + 0.014 * lockHash(i + 9),
       back: thigh ? 0.45 : 0.1,
       side,
     };
   });
-  const geo = lockCards(picks, { pos, nrm: P.smoothN, si: P.si, sw: P.sw }, 0.008);
+  const geo = lockCards(picks, skin, 0.008, { lift: 0.15, round: 0.25 });
   S.hair.set(key, geo);
   return geo;
 }
@@ -530,6 +525,8 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   uniforms.gLand.value.set(M.bellyY, M.topY, M.hipZ, M.shZ);
   uniforms.gKnee.value.set(M.kneeY[0], M.kneeY[1], M.kneeY[2], (M.hipZ + M.shZ) / 2);
   uniforms.gHead.value.set(M.eye.z, M.eye.y, M.noseZ, M.skull.y);
+  uniforms.gEye.value.set(M.eyeL.c.x, M.eyeL.c.y, M.eyeL.c.z, M.eyeL.r);
+  if (base.extras.nostril) uniforms.gNostril.value.fromArray(base.extras.nostril).y += S.rise;
   const { mat, depth } = goatMaterial(base.prim.material, uniforms);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox, skeleton, meshes: [], anim: null };
   const mesh = new SheepMesh(S.geo, mat, hb);
@@ -560,7 +557,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   if (hairGeo) {
     const c = B.colors;
     // (toile « fine » : des brins séparés, du poil — la toile de la laine en faisait des feuilles)
-    const hmat = lockMaterial(lockU, B.pattern === 'poitevine' ? c.base : c.dark, c.light, 'goat_locks', 'fine');
+    const hmat = lockMaterial(lockU, B.pattern === 'poitevine' ? c.base : c.dark, c.light, 'goat_locks', 'fine', LOCK_LOOK);
     hair = new SheepMesh(hairGeo, hmat, hb);
     hair.name = 'goat_hair';
     hair.bind(skeleton, new THREE.Matrix4());
@@ -569,6 +566,9 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     root.add(hair);
     hb.meshes.push(hair);
   }
+  const eyes = addRuminantEyes({
+    eyeBall: base.extras.eyeBall, shape: S, headBone: headB, headInverse: skeleton.boneInverses[base.index.get('head')], coat: goatEyeCoat(uniforms, B),
+  });
   const L = (M.shZ - M.hipZ) + 0.45;
   const shadow = contactShadow(M.halfW + 0.04, L * 0.9);
   root.add(shadow);
@@ -619,6 +619,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     mesh,
     coatMesh: mesh,
     shells,
+    eyes,
     hair,
     lockUniforms: lockU,
     udderBone: udderB,

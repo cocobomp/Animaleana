@@ -4,8 +4,8 @@
 // (1) ou peau nue (0), y = tête et oreilles, z = bas des membres, w = onglons. La texture d'origine (une photo de
 // toison blanche, face blanche, pattes brunes) ne garde que son grain : chaque texel est rapporté à la luminance
 // moyenne de sa région (sMeans), puis multiplié par la couleur voulue — laine de la robe, tête et pattes de la race
-// (noires du suffolk, face nue blanche du cheviot…), onglons. Yeux gardés (texels très sombres de la tête), truffe rose
-// des faces claires gardée.
+// (noires du suffolk, face nue blanche du cheviot…), onglons. Truffe rose des faces
+// claires gardée ; les yeux sont de vrais globes (ruminantEyes.js).
 // Par-dessus : laine bouclée (relief de petites boucles serrées, nez noir du Valais, agneaux), mèches de la laine
 // longue (islandais : la toison du bas pend en jupe, déplacée dans le shader avant le squelette), laine du front
 // (mérinos), genoux, jarrets et pieds noirs (nez noir), laine tondue (grain adouci, un peu plus claire).
@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { isHigh } from '../gfx.js';
 import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
+import { woolTile } from './woolTile.js';
 
 // (modelé commun des ruminants : occlusion cuite, lumière enveloppante de la laine, liseré — ruminantLook.js)
 const SHEEP_LOOK = ruminantLookUniforms('sheep');
@@ -42,11 +43,13 @@ export function makeSheepUniforms() {
     // volume de la toison (gonflée le long de la normale, avant le squelette) : x épaisseur du moment (m), y plis du cou
     // (m, mérinos), z bosses (0 à 1), w fréquence des bosses (1/m)
     sPuff: { value: new THREE.Vector4(0, 0, 0, 9) },
-    // œil gauche au repos (x > 0 ; le droit en miroir) : centre et rayon
-    sEye: { value: new THREE.Vector4(0.06, 0.76, 0.385, 0.009) },
-    // x : toupet blanc bouclé du front (nez noir), y : œil dessiné sur une face sombre (iris ambre, paupière claire),
-    // z : laine en grappes (0 à 1), w : grappes par mètre
+    // œil gauche au repos (x > 0 ; le droit en miroir) : centre et rayon ; naseau gauche
+    sEye: { value: new THREE.Vector4(0.06, 0.76, 0.385, 0.015) },
+    sNostril: { value: new THREE.Vector3(0.0125, 0.6735, 0.5045) },
+    // x : toupet blanc bouclé du front (nez noir), y : longue laine qui tombe (boucles étirées vers le bas),
+    // z : force des boucles (0 à 1), w : boucles par mètre
     sTuft: { value: new THREE.Vector4(0, 0, 0, 0) },
+    sTile: { value: woolTile() },
   };
 }
 
@@ -62,9 +65,7 @@ export function setSheepCoat(u, B) {
   u.sState.value.z = (B.long ?? 0) * 0.3; // (la jupe du shader ne fait plus que du volume sous les mèches, ruminantHair.js)
   // (épaisseur du moment : posée par RealSheepAnim.applyFleece selon la toison ; ici, plis, bosses et fréquence)
   u.sPuff.value.set(u.sPuff.value.x, B.folds ?? 0, B.lumps ?? 0.3, B.lumpFreq ?? 9);
-  const f = u.sFace.value;
-  const faceLum = 0.2126 * f.r + 0.7152 * f.g + 0.0722 * f.b;
-  u.sTuft.value.set(B.forelock ?? 0, 1 - THREE.MathUtils.smoothstep(faceLum, 0.05, 0.25), B.clump ?? 1, B.clumpFreq ?? 24);
+  u.sTuft.value.set(B.forelock ?? 0, B.long > 0 ? 1 : 0, B.clump ?? 1, B.clumpFreq ?? 24);
 }
 
 const COMMON_V = /* glsl */ `
@@ -141,7 +142,9 @@ uniform vec4 sLand;
 uniform vec4 sKnee;
 uniform vec4 sHead;
 uniform vec4 sEye;
+uniform vec3 sNostril;
 uniform vec4 sTuft;
+uniform sampler2D sTile;
 varying vec4 vSMask;
 varying vec3 vSRest;
 float sHashF(vec3 p) {
@@ -158,55 +161,22 @@ float sNoise(vec3 x) {
              mix(mix(sHashF(i + vec3(0.0, 0.0, 1.0)), sHashF(i + vec3(1.0, 0.0, 1.0)), f.x),
                  mix(sHashF(i + vec3(0.0, 1.0, 1.0)), sHashF(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
 }
-// Boucles rondes et serrées (cellules de 1,5 à 2 cm) : 1 sur la bosse, 0 au creux.
-float sCurls(vec3 p) {
-  vec3 q = p * 55.0;
-  vec3 i = floor(q);
-  vec3 f = fract(q);
-  float d = 9.0;
-  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec3 g = vec3(float(x), float(y), float(z));
-    vec3 c = i + g;
-    vec3 o = vec3(sHashF(c), sHashF(c + 17.31), sHashF(c + 41.7));
-    d = min(d, length(g + o - f));
-  }
-  return 1.0 - smoothstep(0.15, 0.75, d);
+// Boucles de la toison (woolTile.js) : pente (xy, dans le repère des UV), hauteur (z), creux (w : 0 au fond). La peau du
+// modèle est dépliée à plat, 1 UV ≈ 1,5 m ; la laine longue étire les boucles vers le bas.
+vec4 sWoolAt(vec2 uv) {
+  vec2 k = sTuft.w * 0.25 * mix(vec2(1.0), vec2(1.5, 0.45), sTuft.y);
+  vec4 t = texture2D(sTile, uv * k);
+  vec4 w = vec4(t.xy * 2.0 - 1.0, t.zw);
+#ifdef SHEEP_CLUMP_FINE
+  // (de près : les brins, une deuxième fois plus petits)
+  vec4 f = texture2D(sTile, uv.yx * k.yx * 3.1 + 0.37);
+  w += vec4((f.yx * 2.0 - 1.0) * 0.5, (f.z - 0.5) * 0.25, (f.w - 1.0) * 0.35);
+#endif
+  return w;
 }
-// Mèches qui pendent (laine longue) : étirées vers le bas.
-float sLocks(vec3 p) {
-  return sNoise(vec3(p.x * 55.0, p.y * 7.0, p.z * 55.0)) * 0.7 + sNoise(vec3(p.x * 120.0, p.y * 15.0, p.z * 120.0)) * 0.3;
-}
-// Relief plus petit qu'un ou deux pixels (mouton vu de loin) : effacé, sinon il grésille.
-float sFade(vec3 p) {
-  return 1.0 - smoothstep(0.12, 0.4, length(fwidth(p)) * 55.0);
-}
-// Laine en grappes serrées (« chou-fleur ») : cellules de Worley, sTuft.w par mètre ; x : bosse ronde de la grappe (1 au
-// sommet, 0 au bord), y : creux entre les grappes (1 au fond, bord doux).
-vec2 sClumps(vec3 p) {
-  vec3 q = p * sTuft.w;
-  vec3 i = floor(q);
-  vec3 f = fract(q);
-  float d1 = 9.0;
-  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec3 g = vec3(float(x), float(y), float(z));
-    vec3 c = i + g;
-    vec3 o = vec3(sHashF(c + 3.7), sHashF(c + 23.1), sHashF(c + 51.3)) * 0.8 + 0.1;
-    d1 = min(d1, length(g + o - f));
-  }
-  float dome = 1.0 - smoothstep(0.1, 0.9, d1);
-  return vec2(dome * dome * (3.0 - 2.0 * dome), smoothstep(0.4, 0.92, d1));
-}
-// Grappes plus petites qu'environ trois pixels : effacées (elles grésilleraient).
-float sClumpFade(vec3 p) {
-  return 1.0 - smoothstep(0.12, 0.3, length(fwidth(p)) * sTuft.w);
-}
-float sClumpH = 0.0;
-float sRelief(vec3 p) {
-  float r = 0.0;
-  if (sWoolK.x > 0.0) r += sWoolK.x * sCurls(p);
-  if (sWoolK.y > 0.0) r += sWoolK.y * sLocks(p);
-  return r;
-}`;
+vec4 sWoolT = vec4(0.0, 0.0, 0.5, 1.0);
+float sWoolS = 0.0;
+`;
 
 const COLOR_F = /* glsl */ `
 {
@@ -245,6 +215,9 @@ const COLOR_F = /* glsl */ `
   // Grain de la texture rapporté à la moyenne de sa région.
   float mean = mix(mix(sMeans.x, sMeans.z, leg), sMeans.y, head);
   float detail = clamp(lum0 / max(0.05, mean), 0.35, 1.6);
+  // (l'œil peint de la photo s'efface sous le vrai : ruminantEyes.js)
+  float dEye = length(vec3(abs(p.x), p.yz) - sEye.xyz) / sEye.w;
+  detail = mix(1.0, detail, smoothstep(2.0, 3.6, dEye));
   vec3 skin = mix(sLeg, sFace, head / max(0.001, head + leg));
   skin = head + leg > 0.001 ? skin : sFace;
   if (sState.y > 0.5) {
@@ -257,27 +230,17 @@ const COLOR_F = /* glsl */ `
   }
   float sh = sState.x * wool;
   vec3 wc = sWool;
-  float fade = sFade(p) * (1.0 - sh);
-  if (sWoolK.x > 0.0) wc *= mix(1.0, 0.8 + 0.28 * sCurls(p), sWoolK.x * fade);
-  if (sWoolK.y > 0.0) wc *= mix(1.0, 0.6 + 0.58 * sLocks(p), sWoolK.y * fade * (1.0 - sh));
-  // Grappes serrées : sommets un peu plus clairs, creux plus sombres et plus chauds (suint) ; deux tailles de grappes.
-  float cK = sTuft.z * wool * (1.0 - sh);
-  float cf = sClumpFade(p);
-  if (cK > 0.001) {
-    vec2 c1 = sClumps(p);
-#ifdef SHEEP_CLUMP_FINE
-    vec2 c2 = sClumps(p * 2.4 + 3.1);
-#else
-    // (qualité basse : une seule taille de grappes)
-    vec2 c2 = c1;
-#endif
-    // (fibres : un grain fin, étiré, sur chaque grappe)
-    float fib = sNoise(p * vec3(380.0, 160.0, 380.0)) - 0.5;
-    float crev = max(c1.y, c2.y * 0.45) * cf;
-    float top = (c1.x * 0.68 + c2.x * 0.32) * cf;
-    wc = mix(wc * 0.94, wc * vec3(0.62, 0.55, 0.45), crev * cK * 0.85);
-    wc *= 1.0 + ((top - 0.5) * 0.1 + fib * 0.08 * cf) * cK;
-    sClumpH = (top + fib * 0.12 * cf) * cK;
+  // Boucles : creux plus sombres et plus chauds (suint), bout des mèches plus clair ; salissures par grandes plages, le
+  // dessous plus terreux que le dos.
+  sWoolS = mix(0.8, 1.0, sTuft.z) * (1.0 + 0.35 * sWoolK.x) * wool * (1.0 - 0.75 * sh);
+  sWoolT = sWoolAt(vMapUv);
+  {
+    float hollow = (1.0 - clamp(sWoolT.w, 0.0, 1.0)) * min(1.0, sWoolS);
+    wc = mix(wc, wc * vec3(0.5, 0.43, 0.34), min(1.0, hollow * 1.35));
+    wc *= 1.0 + (sWoolT.z - 0.55) * 0.6 * min(1.0, sWoolS);
+    float low = 1.0 - smoothstep(sLand.x - 0.03, mix(sLand.x, sLand.y, 0.55), p.y);
+    float soil = smoothstep(0.35, 0.8, sNoise(p * 7.0) * 0.6 + sNoise(p * 19.0 + 5.0) * 0.4) * 0.35 + low * 0.45;
+    wc *= mix(vec3(1.0), vec3(0.86, 0.78, 0.66), soil * wool * (1.0 - 0.6 * sh));
   }
   // (laine tondue : rase, un peu plus claire, grain adouci)
   wc = mix(wc, wc * 1.05 + 0.012, sh);
@@ -287,72 +250,32 @@ const COLOR_F = /* glsl */ `
   float l = dot(col, LUM);
   float d = mix(detail, sqrt(detail), max(sh, smoothstep(0.35, 0.8, l) * (1.0 - wool) * 0.6));
   // (laine en grappes : le grain froissé de la photo s'efface sous les grappes)
-  d = mix(d, sqrt(sqrt(d)), sTuft.z * wool * 0.75);
+  d = mix(d, sqrt(sqrt(d)), wool * 0.75);
   col = min(col * d, vec3(1.0));
-  // Yeux (texels très sombres de la tête, autour de la place des yeux — pas l'intérieur sombre des oreilles) et truffe
-  // rose des faces claires : couleurs du fichier.
-  float eyeZone = (1.0 - smoothstep(0.03, 0.05, abs(p.z - sHead.x))) * (1.0 - smoothstep(0.035, 0.06, abs(p.y - sHead.y)));
-  float keep = smoothstep(0.3, 0.7, vSMask.y) * (1.0 - smoothstep(0.05, 0.11, lum0)) * eyeZone;
-  float pink = smoothstep(0.3, 0.7, vSMask.y) * smoothstep(0.05, 0.12, c0.r - c0.g) * step(0.45, dot(sFace, LUM));
-  keep = max(keep, pink * 0.85);
-  diffuseColor.rgb = mix(col, c0, clamp(keep, 0.0, 1.0));
+  // Truffe rose des faces claires : couleur du fichier.
+  float pink = smoothstep(0.3, 0.7, vSMask.y) * smoothstep(0.05, 0.12, c0.r - c0.g) * step(0.45, dot(sFace, LUM)) * smoothstep(2.0, 3.6, dEye);
+  diffuseColor.rgb = mix(col, c0, pink * 0.85);
+  // Naseau : fente sombre qui remonte vers l'extérieur.
+  {
+    vec3 q = vec3(abs(p.x), p.yz) - sNostril;
+    float slit = length(vec2(q.y - q.x * 0.55, q.x + q.y * 0.55) / vec2(0.0036, 0.0075));
+    float hole = (1.0 - smoothstep(0.55, 1.1, slit)) * (1.0 - smoothstep(0.012, 0.02, length(q))) * smoothstep(0.3, 0.7, vSMask.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.008), hole * 0.92);
+  }
   // (modelé, ruminantLook.js : truffe humide, onglons satinés, pas de liseré sur la face rase)
   float nose = smoothstep(0.3, 0.7, vSMask.y) * (1.0 - wool) * smoothstep(sHead.z - 0.035, sHead.z - 0.01, p.z);
   ruWet = nose * 0.85;
   ruHoof = hoof;
   ruBare = max(nose, hoof) + (1.0 - wool) * 0.4 * (1.0 - max(nose, hoof));
-  // Regard : sur une face sombre (suffolk, nez noir, Ouessant noir), l'œil de la photo se perdait dans le noir — iris
-  // ambre, pupille horizontale, paupière plus claire autour ; un petit reflet sur toutes les races.
-  {
-    float headM = smoothstep(0.3, 0.7, vSMask.y);
-    vec3 e = vec3(abs(p.x), p.y, p.z) - sEye.xyz;
-    float r = sEye.w;
-    float dE = length(e);
-    if (sTuft.y > 0.0) {
-      float inEye = 1.0 - smoothstep(r * 0.85, r * 1.05, dE);
-      float pupil = (1.0 - smoothstep(r * 0.15, r * 0.26, abs(e.y))) * (1.0 - smoothstep(r * 0.45, r * 0.65, abs(e.z)));
-      vec3 iris = mix(vec3(0.52, 0.34, 0.1), vec3(0.015, 0.012, 0.01), pupil);
-      float rim = smoothstep(r * 0.95, r * 1.12, dE) * (1.0 - smoothstep(r * 1.15, r * 1.65, dE));
-      diffuseColor.rgb = mix(diffuseColor.rgb, iris, inEye * sTuft.y * headM);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.27, 0.25), rim * sTuft.y * headM * 0.8);
-    }
-    // (œil humide : reflet du ciel, ruminantLook.js)
-    ruWet = max(ruWet, (1.0 - smoothstep(r * 0.85, r * 1.05, dE)) * headM);
-    ruBare = max(ruBare, ruWet);
-    float glint = 1.0 - smoothstep(r * 0.1, r * 0.22, length(e - vec3(0.0, r * 0.35, r * 0.25)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), glint * headM * 0.85);
-    totalEmissiveRadiance += vec3(0.35) * glint * headM;
-  }
 }`;
 
 // Relief de la laine en grappes, bouclée ou longue, après la carte de normales de la matière (dérivées d'écran) ; les
 // plis de la photo (carte de normales) s'effacent sous les grappes.
 const BUMP_F = /* glsl */ `
-if (sTuft.z > 0.0) {
-  float cW = smoothstep(0.3, 0.7, vSMask.x) * (1.0 - sState.x);
-  normal = normalize(mix(normal, nonPerturbedNormal, 0.7 * sTuft.z * cW));
-  vec2 dH = vec2(dFdx(sClumpH), dFdy(sClumpH)) * 5.0;
-  vec3 sp = -vViewPosition;
-  vec3 sx = normalize(dFdx(sp));
-  vec3 sy = normalize(dFdy(sp));
-  vec3 r1 = cross(sy, normal);
-  vec3 r2 = cross(normal, sx);
-  float det = dot(sx, r1) * faceDirection;
-  vec3 grad = sign(det) * (dH.x * r1 + dH.y * r2);
-  normal = normalize(abs(det) * normal - grad);
-}
-if (sWoolK.x > 0.0 || sWoolK.y > 0.0) {
-  float sW = smoothstep(0.3, 0.7, vSMask.x) * (1.0 - sState.x) * sFade(vSRest);
-  float sH = sRelief(vSRest) * sW;
-  vec2 dH = vec2(dFdx(sH), dFdy(sH)) * 1.1;
-  vec3 sp = -vViewPosition;
-  vec3 sx = normalize(dFdx(sp));
-  vec3 sy = normalize(dFdy(sp));
-  vec3 r1 = cross(sy, normal);
-  vec3 r2 = cross(normal, sx);
-  float det = dot(sx, r1) * faceDirection;
-  vec3 grad = sign(det) * (dH.x * r1 + dH.y * r2);
-  normal = normalize(abs(det) * normal - grad);
+if (sWoolS > 0.001) {
+  normal = normalize(mix(normal, nonPerturbedNormal, 0.75 * min(1.0, sWoolS)));
+  mat3 sFrame = getTangentFrame(-vViewPosition, normal, vMapUv);
+  normal = normalize(sFrame * vec3(sWoolT.xy * sWoolS * 1.5, 1.0));
 }`;
 
 /**
@@ -388,7 +311,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v6${fine ? '-fine' : ''}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v8${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

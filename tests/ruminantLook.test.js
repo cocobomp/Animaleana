@@ -164,7 +164,7 @@ describe('laine en grappes', () => {
     const u = md.mesh.material.userData.sheepUniforms;
     expect(u.sTuft.value.z).toBe(1);
     expect(u.sTuft.value.w).toBe(md.build.clumpFreq);
-    expect(compiled(md.mesh.material).fragmentShader).toContain('vec2 c1 = sClumps(p);');
+    expect(compiled(md.mesh.material).fragmentShader).toContain('sWoolT = sWoolAt(vMapUv);');
     md.dispose();
   });
 });

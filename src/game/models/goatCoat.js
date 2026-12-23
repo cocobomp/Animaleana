@@ -10,7 +10,7 @@
 // - poitevine : noire, ventre, intérieur des cuisses, bas des pattes, dessous de la queue et deux bandes de la face clairs ;
 // - col noir : avant noir (tête, encolure, épaules, antérieurs), arrière blanc, limite un peu dentelée.
 // Poil long (poitevine, col noir) : les sommets du tronc pendent (déplacés avant le squelette, plus bas sous le ventre et
-// aux cuisses), mèches dessinées par le shader. Yeux et naseaux gardent les couleurs du fichier.
+// aux cuisses), mèches dessinées par le shader. Les yeux sont de vrais globes (ruminantEyes.js).
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
@@ -43,6 +43,9 @@ export function makeGoatUniforms() {
     gKnee: { value: new THREE.Vector4(0.25, 0.3, 0.08, 0) },
     // tête : x en long des yeux, y hauteur des yeux, z bout du nez (en long), w hauteur du dessus du crâne
     gHead: { value: new THREE.Vector4(0.45, 0.85, 0.62, 0.92) },
+    // œil gauche (x > 0 ; le droit en miroir) : centre et rayon du globe ; naseau gauche
+    gEye: { value: new THREE.Vector4(0.056, 0.69, 0.56, 0.015) },
+    gNostril: { value: new THREE.Vector3(0.0175, 0.5765, 0.654) },
   };
 }
 
@@ -61,6 +64,14 @@ export function setGoatCoat(u, B) {
   // (le corps ne gonfle qu'un peu : ce sont les mèches en cartes, goatReal.js hairCards, qui font le poil long)
   u.gStyle.value.y = (B.long ?? 0) * 0.3;
   u.gStyle.value.z = B.kid ? 1 : B.stage === 'young' ? 0.45 : 0;
+}
+
+/** Couleur du poil autour de l'œil (paupières, ruminantEyes.js). */
+export function goatEyeCoat(u, B) {
+  if (B.pattern === 'colnoir') return u.gDark.value;
+  if (B.pattern === 'poitevine') return u.gBase.value.clone().lerp(u.gLight.value, 0.35);
+  if (B.pattern === 'chamoisee') return u.gBase.value.clone().lerp(u.gDark.value, 0.45);
+  return u.gBase.value;
 }
 
 const COMMON_V = /* glsl */ `
@@ -109,6 +120,8 @@ uniform vec4 gMeans;
 uniform vec4 gLand;
 uniform vec4 gKnee;
 uniform vec4 gHead;
+uniform vec4 gEye;
+uniform vec3 gNostril;
 varying vec4 vGMask;
 varying vec4 vGPart;
 varying vec3 vGRest;
@@ -149,7 +162,12 @@ const COLOR_F = /* glsl */ `
   float pat = gStyle.x;
   // Grain de la texture rapporté à la moyenne de sa région.
   float mean = mix(mix(mix(gMeans.x, gMeans.z, leg), gMeans.y, head), gMeans.w, horn);
+  // (mamelle : peau brune sur la photo, rose dans le jeu)
+  mean = mix(mean, 0.12, udder);
   float detail = clamp(lum0 / max(0.04, mean), 0.35, 1.7);
+  // (l'œil peint de la photo et son cerne s'effacent sous le vrai : ruminantEyes.js)
+  float dEye = length(vec3(abs(p.x), p.yz) - gEye.xyz) / gEye.w;
+  detail = mix(1.0, detail, mix(1.0, smoothstep(1.8, 4.2, dEye), head));
   // (repères : le tronc entre les épaules et les hanches ; dessous du ventre ; bas des pattes sous le genou / jarret)
   float trunkZ = smoothstep(gLand.z - 0.04, gLand.z + 0.06, p.z) * (1.0 - smoothstep(gLand.w - 0.06, gLand.w + 0.04, p.z));
   float hl = (p.y - gLand.x) / max(0.02, gLand.y - gLand.x);
@@ -195,7 +213,10 @@ const COLOR_F = /* glsl */ `
     col *= mix(1.0, 0.78 + 0.44 * fl, (1.0 - horn) * (1.0 - hoof) * (1.0 - udder) * mix(1.0, 0.5, head) * gFade(p));
     col *= mix(1.0, mix(1.06, 0.9, smoothstep(0.45, 1.0, hl)), coat);
     float mott = gNoise(p * 6.0 + 2.0);
-    col *= 1.0 + (mott - 0.5) * 0.12 * coat;
+    col *= 1.0 + (mott - 0.5) * 0.22 * coat;
+    // (poil noir : roussi par le soleil par plages, surtout sur le dos — tout uni, il faisait du velours)
+    float black = 1.0 - smoothstep(0.02, 0.12, dot(col, LUM));
+    col += vec3(0.016, 0.0095, 0.0055) * black * coat * smoothstep(0.35, 0.75, gNoise(p * vec3(9.0, 5.0, 4.0) + 7.0) * 0.6 + 0.4 * hl * fl);
   }
   col = mix(col, gUdder, udder);
   col = mix(col, gHorn, horn);
@@ -213,17 +234,17 @@ const COLOR_F = /* glsl */ `
   // (face claire — saanen, bandes de la poitevine — : les ombres de la photo grisaient le chanfrein, comme sale)
   d = mix(d, max(d, 0.93), head * smoothstep(0.55, 0.85, l) * 0.85);
   col = min(col * d, vec3(1.0));
-  // Yeux (texels très sombres autour de la place des yeux) et naseaux : couleurs du fichier.
-  // (robe claire — saanen, chevreau saanen — : seulement l'œil et le bord de la paupière ; la photo, d'une chèvre brune, a
-  // le tour de l'œil et le sourcil foncés, gardés sur 9 × 10 cm ils cernaient l'œil de gris comme du maquillage)
-  float eyeK = mix(1.0, 0.42, head * smoothstep(0.55, 0.8, l));
-  float eyeZone = (1.0 - smoothstep(0.025 * eyeK, 0.045 * eyeK, abs(p.z - gHead.x))) * (1.0 - smoothstep(0.03 * eyeK, 0.05 * eyeK, abs(p.y - gHead.y)));
-  float keep = head * (1.0 - smoothstep(0.05, 0.11, lum0)) * eyeZone;
-  diffuseColor.rgb = mix(col, c0, clamp(keep, 0.0, 1.0));
+  diffuseColor.rgb = col;
+  // Naseau : fente sombre qui remonte vers l'extérieur.
+  {
+    vec3 q = vec3(abs(p.x), p.yz) - gNostril;
+    float slit = length(vec2(q.y - q.x * 0.55, q.x + q.y * 0.55) / vec2(0.004, 0.0085));
+    float hole = (1.0 - smoothstep(0.55, 1.1, slit)) * (1.0 - smoothstep(0.014, 0.022, length(q))) * head;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.008), hole * 0.92);
+  }
   // (modelé, ruminantLook.js : naseaux humides, cornes et onglons satinés, poil ras lustré)
   float nose = head * smoothstep(gHead.z - 0.03, gHead.z - 0.005, p.z) * (1.0 - beard);
-  // (œil : humide, il prend un reflet du ciel)
-  ruWet = max(nose * 0.8, clamp(keep, 0.0, 1.0));
+  ruWet = nose * 0.8;
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));
@@ -276,7 +297,7 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v3';
+  mat.customProgramCacheKey = () => 'goat-coat-v4';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

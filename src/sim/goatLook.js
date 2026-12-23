@@ -119,7 +119,7 @@ export function goatBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' 
     hoof: B.hoof,
     horn: B.horn,
     // (mamelle : peau rose des robes claires, gris foncé sinon)
-    udder: white ? 0xd8a596 : B.pattern === 'colnoir' ? 0xc99a8c : 0x4a3d38,
+    udder: white ? 0xd8a596 : B.pattern === 'colnoir' ? 0xc99a8c : 0x8f6d60,
   };
   // Cornes : aucune pour la saanen (et la robe « sans cornes » d'un croisé), aucune pour le chevreau, petites pour le
   // jeune ; plus grandes chez le bouc.

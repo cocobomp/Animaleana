@@ -119,8 +119,8 @@ describe('longueur du poil selon la race', () => {
 });
 
 describe('couches des modèles', () => {
-  it('chien : couches en qualité haute, aucune en basse, quelques-unes en gros plan moyen ; cachées au loin', () => {
-    // (poil ras : les autres prennent des mèches de près, tests/furCards.test.js)
+  it('chien : couches en qualité haute, aucune en basse ni en gros plan (des mèches) ; cachées au loin', () => {
+    // (gros plan : des mèches les remplacent, tests/furCards.test.js)
     gfx.quality = 'high';
     const md = dog('beagle');
     const n = dogFurPlan(md.build).n;
@@ -137,7 +137,9 @@ describe('couches des modèles', () => {
       expect(md.bounds.meshes).toContain(m);
     }
     md.setFurCloseUp(true);
-    expect(md.shells.count).toBe(n + FUR_CLOSE_EXTRA);
+    expect(md.shells.count).toBe(0);
+    md.setFurCloseUp(false);
+    expect(md.shells.count).toBe(n);
     md.setLod(1);
     expect(md.shells.meshes.every((m) => !m.visible)).toBe(true);
     md.setLod(0);
@@ -157,7 +159,8 @@ describe('couches des modèles', () => {
     const mid = dog('beagle');
     expect(mid.shells.count).toBe(0);
     mid.setFurCloseUp(true);
-    expect(mid.shells.count).toBe(FUR_MEDIUM_MAX);
+    expect(mid.cards).not.toBeNull();
+    expect(mid.shells.count).toBe(0);
     expect(FUR_SHELL_DIST).toBeGreaterThan(2);
   });
 
@@ -182,7 +185,7 @@ describe('couches des modèles', () => {
     md.dispose();
   });
 
-  it('lapin, mouton, chèvre : couches en qualité haute, gros plan, même toison (cible de forme partagée)', () => {
+  it('lapin, mouton, chèvre : couches en qualité haute, même toison (cible de forme partagée) ; de près, des mèches', () => {
     gfx.quality = 'high';
     const r = rabbit('nain');
     expect(r.shells.count).toBe(rabbitFurPlan(r.build).n);
@@ -195,11 +198,13 @@ describe('couches des modèles', () => {
 
     const s = buildRealSheepModel({ ...resolveLook('sheep', 'merinos', 0), seed: 4242 }, 'merinos', G.sheep);
     expect(s.shells.count).toBeGreaterThan(0);
-    s.setFurCloseUp(true);
     for (const m of s.shells.meshes) expect(m.morphTargetInfluences).toBe(s.mesh.morphTargetInfluences);
     const ss = compile(s.shells.meshes[0].material);
     expect(ss.fragmentShader).toContain('vSRest * cShellCell');
     expect(ss.vertexShader).toContain('sState.x');
+    s.setFurCloseUp(true);
+    expect(s.cards).not.toBeNull();
+    expect(s.shells.count).toBe(0);
     s.dispose();
 
     const g = buildRealGoatModel({ ...resolveLook('goat', 'poitevine', 0), seed: 4242 }, 'poitevine', G.goat);

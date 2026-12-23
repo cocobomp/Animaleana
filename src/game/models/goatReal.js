@@ -24,7 +24,8 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { goatBuild, goatUdderFill, udderScale } from '../../sim/goatLook.js';
-import { makeGoatUniforms, setGoatCoat, goatMaterial, goatEyeCoat } from './goatCoat.js';
+import { makeGoatCards } from './goatCards.js';
+import { LONG_SKIRT, SKIN_UNDER_HAIR, makeGoatUniforms, setGoatCoat, goatMaterial, goatEyeCoat } from './goatCoat.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
 import { addRuminantEyes } from './ruminantEyes.js';
@@ -660,12 +661,27 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     mesh.geometry = l ? S.lodGeo : S.geo;
-    // (au loin, les mèches du poil long ne se voient plus)
-    if (hair) hair.visible = !l;
+    showHair();
   };
-  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil (furShells.js).
+  // Poil de près : des mèches plantées sur la peau (goatCards.js) à la place des couches et du poil long de loin.
+  const showHair = () => {
+    model.cards?.setShown(!model.lodLevel);
+    if (hair) hair.visible = !model.lodLevel && !model.cards;
+    uniforms.gStyle.value.y = model.cards ? SKIN_UNDER_HAIR.skin : (B.long ?? 0) * LONG_SKIRT;
+  };
+  // Gros plan des soins (src/game/care/stage.js buildDouble).
   model.setFurCloseUp = (on) => {
-    shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+    model.cards?.dispose();
+    model.cards = on ? makeGoatCards({
+      B, shape: S, coat: mat, parent: root, hb,
+      make: (g, m) => {
+        const cm = new SheepMesh(g, m, hb);
+        cm.bind(skeleton, new THREE.Matrix4());
+        return cm;
+      },
+    }) : null;
+    showHair();
+    shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: !!on }));
     for (const sm of shells.meshes) sm.morphTargetInfluences = mesh.morphTargetInfluences;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
@@ -682,6 +698,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
     disposed = true;
     model.anim.dispose();
     shells.dispose();
+    model.cards?.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
   };

@@ -77,7 +77,7 @@ if (cOn > 0.5 && cRole > 0.5) {
   vec3 k2 = cross(normal, kx);
   float kd = dot(kx, k1);
   normal = normalize(abs(kd) * normal - sign(kd) * hairK * (sd.x * k1 + sd.y * k2));
-  diffuseColor.rgb += (diffuseColor.rgb * 0.8 + 0.018) * graze * graze * hairK * ${glslFloat(EDGE_FUZZ)};
+  diffuseColor.rgb += (diffuseColor.rgb * 0.8 + 0.018) * graze * graze * hairK * ${glslFloat(EDGE_FUZZ)} * (1.0 - cWorn);
   cmpHairK = hairK;
 }`;
 

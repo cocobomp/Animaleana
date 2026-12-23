@@ -146,6 +146,30 @@ export function hairColor(hex) {
   return c;
 }
 
+/** Mèches fines du bas de la crinière et du toupet : par mètre en travers (deux tailles), longueur de leur pointe, ombre entre elles. */
+const LOCKS = { wide: 38, fine: 118, point: 0.3, shade: 0.24 };
+
+/**
+ * hHairSplit(couleur) : la crinière et le toupet se séparent vers le bas en mèches pointues, de longueurs inégales (avant :
+ * un bas en dents de scie larges) ; un peu d'ombre entre elles. Fondu quand une mèche tient en un ou deux pixels.
+ */
+const HAIR_LOCKS = /* glsl */ `
+uniform float hHairLock;
+float hHairPoint( float x, float along, float least ) {
+  float edge = abs( fract( x ) - 0.5 ) * 2.0;
+  float len = least + ( 1.04 - least ) * fract( sin( floor( x ) * 91.7 ) * 4375.5 );
+  return 1.0 - smoothstep( 0.0, 0.05, along - len + ${LOCKS.point.toFixed(2)} * edge * edge );
+}
+void hHairSplit( inout vec4 color ) {
+  if ( vHairK > 1.5 ) return;
+  float x = mix( vHairP.z, vHairP.x, step( 0.5, vHairK ) );
+  float near = hHairLock * ( 1.0 - smoothstep( 0.25, 0.7, fwidth( x ) * ${LOCKS.wide.toFixed(1)} ) );
+  float cut = hHairPoint( x * ${LOCKS.wide.toFixed(1)}, vHairF, 0.74 ) * hHairPoint( x * ${LOCKS.fine.toFixed(1)} + 0.3, vHairF, 0.84 );
+  color.a *= mix( 1.0, cut, near );
+  float gap = pow( abs( fract( x * ${LOCKS.wide.toFixed(1)} ) - 0.5 ) * 2.0, 4.0 );
+  color.rgb *= 1.0 - ${LOCKS.shade.toFixed(2)} * gap * near * smoothstep( 0.12, 0.5, vHairF );
+}`;
+
 /**
  * Matière des cartes de crins (une par cheval : sa couleur ; un seul programme pour tous). color : couleur des
  * crins (cartes partagées par la race, ton gris par sommet), ou null pour des cartes colorées par sommet
@@ -207,7 +231,10 @@ export function hairMaterial(color, sway, drag = NO_DRAG, coat = null) {
   const tuck = { value: 0 };
   // (crinière tressée pour le concours de beauté : ses mèches rentrent dans les boutons de la crête, Beauty.js)
   const braid = { value: 0 };
+  // (crinière en brosse du Fjord et des poulains, colorée par sommet : pas de mèches à séparer, sinon un peigne)
+  const lock = { value: color === null ? 0 : 1 };
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.hHairLock = lock;
     sh.uniforms.hairBraid = braid;
     sh.uniforms.hairTuck = tuck;
     sh.uniforms.hHairBack = back;
@@ -330,7 +357,8 @@ varying vec3 vHairP;
 // traits gris — reflet et éclaircissement des crins foncés réduits, il reste noir sur un cheval aux crins noirs)
 // (les mèches de la nuque, sorte 5, comme lui : elles s'y mêlent entre les oreilles)
 float hHairFore() { return step( 0.5, vHairK ) * step( vHairK, 1.5 ) + step( 4.5, vHairK ); }
-float hHairTail() { return step( 1.5, vHairK ) * step( vHairK, 2.5 ); }`)
+float hHairTail() { return step( 1.5, vHairK ) * step( vHairK, 2.5 ); }
+${HAIR_LOCKS}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 ${HAIR_LIGHT}`)
       .replace('#include <lights_fragment_begin>', HAIR_LIGHTS)
@@ -380,6 +408,7 @@ diffuseColor.rgb = diffuseColor.rgb * hTex.r + hHairLift * ( 1.0 - 0.6 * hHairFo
 // (masse : seulement au ras de la peau, le dessus du rouleau prend la lumière)
 diffuseColor.rgb *= 1.0 - hHairRoot * ( 1.0 - 0.75 * hHairFore() ) * ( 1.0 - smoothstep( 0.0, mix( 0.35, 0.06, vHairM ), vHairF ) );
 diffuseColor.a *= hTex.a;
+hHairSplit( diffuseColor );
 #ifndef HAIR_HQ
 // (qualité basse : les derniers crins des cartes de la queue, les plus fins, effacés un peu plus tôt — choisis d'après le
 // travers des crins (textureGrad), ils restaient au téléphone en deux ou trois points isolés sous la queue)

@@ -37,7 +37,7 @@ export const DOG_BUILDS = {
   // (yorkshire : coupe de compagnie — robe soyeuse mi-longue, qui tombe sur les flancs —, moustache et toupet, petite
   // queue ; la jupe d'exposition, en rubans, se lisait en lanières de papier)
   yorkshire: { legs: 0.85, back: 0.9, girth: 0.86, head: 1.05, snout: 0.75, muzzleW: 0.9, ears: 'pointed', earSize: 0.85, tail: 'carrot', tailLen: 0.6, tailThick: 0.5, tailFur: 0.1, fur: 0.03, feather: 1.2, silky: 1, beard: 0.3, topknot: 1, forme: 'berger:0.4 retriever:0.4', corps: 'sport:0.4' },
-  carlin: { legs: 0.74, legW: 1.2, back: 0.74, girth: 1.45, head: 1.15, snout: 0.8, neck: 0.8, ears: 'drop', earLen: 0.78, earW: 0.95, tail: 'screw', tailLen: 0.85, tailThick: 1.2, wrinkle: 1, forme: 'bouledogue:1', corps: 'trapu:0.9' },
+  carlin: { legs: 0.74, legW: 1.2, back: 0.74, girth: 1.45, head: 1.15, snout: 0.66, muzzleW: 0.9, eyeBig: 0.34, neck: 0.8, ears: 'drop', earLen: 0.78, earW: 0.95, tail: 'screw', tailLen: 0.85, tailThick: 1.2, wrinkle: 1, forme: 'bouledogue:1', corps: 'trapu:0.9' },
   jack_russell: { tail: 'carrot', tailLen: 0.85, corps: 'sport:0.5' },
   corgi: { legs: 0.55, legW: 1.15, back: 1.25, girth: 1.18, head: 1.08, snout: 0.95, ears: 'pointed', earSize: 1.35, tail: 'stub', fur: 0.007, forme: 'berger:0.9', corps: 'bas:0.9' },
   cavalier: { legs: 0.9, back: 0.95, girth: 1.05, head: 1.05, snout: 0.72, ears: 'long', earSize: 1.45, tail: 'plume', fur: 0.011, feather: 1, earW: 1.3, forme: 'retriever:0.8', corps: 'sport:0.6' },

@@ -162,6 +162,8 @@ export function cuttableFleece(sc) {
     verts.push(v);
     pos.push(V(sc.proxy.pos[k * 3], sc.proxy.pos[k * 3 + 1], sc.proxy.pos[k * 3 + 2]));
   }
+  // (les mèches de laine plantées sur cette peau se coupent avec elle : src/game/models/sheepFleeceCards.js)
+  const shears = md.cards?.shears?.() ?? null;
   let dirty = false;
   return {
     verts,
@@ -177,10 +179,12 @@ export function cuttableFleece(sc) {
     flush() {
       if (!dirty) return;
       attr.needsUpdate = true;
+      shears?.cut(cut);
       dirty = false;
     },
     dispose() {
       // (le double est libéré avec la scène ; on rend quand même sa géométrie et sa recette à leur état)
+      shears?.dispose();
       mesh.geometry = src;
       geo.deleteAttribute('careCut');
       geo.dispose();

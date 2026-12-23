@@ -20,8 +20,16 @@ import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
 // (modelé commun des ruminants : occlusion cuite, lumière enveloppante, liseré, naseaux humides — ruminantLook.js)
 const GOAT_LOOK = ruminantLookUniforms('goat');
+/** Part du poil long que porte la peau elle-même, sous ses mèches. */
+export const LONG_SKIRT = 0.3;
 
 export const PATTERNS = { white: 0, chamoisee: 1, poitevine: 2, colnoir: 3 };
+
+/**
+ * gStyle.y sous les mèches des gros plans (goatCards.js) : la peau n'a plus de poil long peint, ni de barbiche (percée,
+ * elle faisait une lame) ; card : la couleur de ses mèches, barbiche comprise.
+ */
+export const SKIN_UNDER_HAIR = { skin: -1, card: -2 };
 
 /** Uniformes d'une chèvre (partagés par sa matière, son ombre et leurs clones). */
 export function makeGoatUniforms() {
@@ -62,7 +70,7 @@ export function setGoatCoat(u, B) {
   u.gUdder.value.setHex(c.udder);
   u.gStyle.value.x = PATTERNS[B.pattern] ?? 0;
   // (le corps ne gonfle qu'un peu : ce sont les mèches en cartes, goatReal.js hairCards, qui font le poil long)
-  u.gStyle.value.y = (B.long ?? 0) * 0.3;
+  u.gStyle.value.y = (B.long ?? 0) * LONG_SKIRT;
   u.gStyle.value.z = B.kid ? 1 : B.stage === 'young' ? 0.45 : 0;
 }
 
@@ -203,7 +211,7 @@ const COLOR_F = /* glsl */ `
     col = mix(gBase, gLight, clamp(l, 0.0, 1.0) * (1.0 - beard));
   } else if (pat > 2.5) {
     // Col noir : avant noir, arrière blanc (limite un peu dentelée au milieu du tronc).
-    float edge = mix(gLand.z, gLand.w, 0.42) + (gNoise(p * vec3(9.0, 9.0, 3.0)) - 0.5) * 0.07;
+    float edge = mix(gLand.z, gLand.w, 0.58) + (gNoise(p * vec3(9.0, 9.0, 3.0)) - 0.5) * 0.07;
     float fr = max(smoothstep(edge - 0.015, edge + 0.015, p.z), head);
     col = mix(gLight, gDark, fr);
   }
@@ -234,8 +242,10 @@ const COLOR_F = /* glsl */ `
     warm = max(warm, 0.7 * smoothstep(gHead.z - 0.045, gHead.z - 0.02, p.z) * smoothstep(0.012, 0.03, abs(p.x)));
     col += vec3(0.042, 0.027, 0.018) * black * (0.25 + 0.75 * warm) * mix(0.4, 1.0, smoothstep(0.2, 0.85, hairs)) * mix(0.5, 1.0, gFade(p));
   }
+  // (sous les mèches des gros plans, la barbiche de la peau s'efface : SKIN_UNDER_HAIR)
+  if (beard > 0.5 && gStyle.y < -0.5 && gStyle.y > -1.5) discard;
   // Barbiche : des mèches de longueurs inégales, à jour vers le bas (pleine, c'était une lame).
-  if (beard > 0.5) {
+  if (beard > 0.5 && gStyle.y > -0.5) {
     float strand = gNoise(vec3(p.x * 210.0, p.y * 9.0, p.z * 210.0));
     float drop = clamp((0.55 - p.y) / 0.1, 0.0, 1.0);
     if (strand < drop * 0.62 - 0.1) discard;
@@ -320,7 +330,7 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v6';
+  mat.customProgramCacheKey = () => 'goat-coat-v7';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

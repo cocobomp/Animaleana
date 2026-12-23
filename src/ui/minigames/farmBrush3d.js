@@ -23,10 +23,14 @@ const MAX = 1.4;
 // Air autour de l'animal : la laine et le poil long débordent des repères du squelette.
 const OVER_RATE = 0.0002;
 
-/** Volume de la laine (m) par-dessus le corps que touche le rayon (sheepCoat.js : gonflée par le dessin). */
+/**
+ * Volume du poil (m) par-dessus le corps que touche le rayon : la laine gonflée par le dessin (sheepCoat.js), et les
+ * mèches plantées dessus dans les gros plans (sheepCards.js, goatCards.js).
+ */
 export function woolOut(sc) {
   const u = sc.model.uniforms?.sPuff?.value;
-  return u ? (u.x * (1 + (u.z ?? 0) * 0.5) + (u.y ?? 0) * 0.5) * (sc.model.size ?? 1) * sc.double.scale : 0;
+  const wool = u ? u.x * (1 + (u.z ?? 0) * 0.5) + (u.y ?? 0) * 0.5 : 0;
+  return (wool + (sc.model.cards?.thick ?? 0)) * (sc.model.size ?? 1) * sc.double.scale;
 }
 
 export function farmBrush3dGame(ctx) {

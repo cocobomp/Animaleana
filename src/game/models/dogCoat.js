@@ -644,8 +644,10 @@ float cmpSpots(vec3 p) {
   vec3 f = fract(p);
   float best = 0.0;
   float aa = max(0.03, length(fwidth(p)) * 0.7);
-  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec3 g = vec3(float(x), float(y), float(z));
+  // (rayon d'au plus 0,42 case : seules les 2 × 2 × 2 cases les plus proches peuvent toucher ce point, pas 27)
+  vec3 near = step(0.5, f) - 1.0;
+  for (int z = 0; z <= 1; z++) for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) {
+    vec3 g = near + vec3(float(x), float(y), float(z));
     vec3 c = i + g;
     vec3 o = vec3(cmpHash(c), cmpHash(c + 17.31), cmpHash(c + 41.7));
     float r = 0.22 + 0.2 * cmpHash(c + 7.7);
@@ -1541,6 +1543,6 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v30|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v31|${coatFeatures(uniforms)}`;
   return mat;
 }

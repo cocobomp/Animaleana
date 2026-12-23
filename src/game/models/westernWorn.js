@@ -8,6 +8,7 @@ import { gearColor, gearColorKey, horsePad, loop, padRim, shell, strap } from '.
 import { rayHit, sdfNormal } from './sdf.js';
 import { SECOND_COLORS } from '../../sim/gear.js';
 import { girthLine } from './classicWorn.js';
+import { fenderFit } from './fenderFit.js';
 import { SADDLE_STYLES, TACK_PARTS as P, bakeMeshes } from './tackModels.js';
 import { carvedMat, mohairMat } from './westernLeather.js';
 import {
@@ -20,6 +21,8 @@ const PAD_T = 0.022;
 const FELT = 0x6f6558;
 /** Haut des jupes : angle depuis l'échine (rad). */
 const TOP_ANGLE = 0.24;
+/** Le haut de l'étrier, où finit le fender, au-dessus de son centre (m). */
+const STIRRUP_TOP = 0.06;
 /** L'étrier garde sa taille de pied : sur un petit poney (mis à l'échelle), il est agrandi d'autant. */
 const stirrupScale = (look) => Math.min(1.5, Math.max(1, 0.95 / (look.scale ?? 1)));
 
@@ -91,13 +94,13 @@ function stirrups(model, look, st, F, gear, color, add) {
     const fender = add(model.body, fenderGeometry(F, side, flen, w.tool), carvedMat(color, w.tool));
     const end = fenderEndOf(F, side, flen);
     const iron = westernStirrup(w.stirrup, color, ks, gear.stirrups ? gearColor(gear.stirrups) : null);
-    iron.position.set(end[0], end[1] - 0.06 * ks, end[2]);
+    iron.position.set(end[0], end[1] - STIRRUP_TOP * ks, end[2]);
     add.group(model.body, iron);
     add.saddle.stirrups.push({
-      side, iron, leather: fender, k: F.k, flen, lift: 0.06 * ks,
+      side, iron, leather: fender, k: F.k,
       // (le pied pose un peu vers le cheval, là où l'ouvre-pied est le plus large)
       tread: new THREE.Vector3(-side * 0.006, STIRRUP_FLOOR, 0).multiplyScalar(ks),
-      fender: (len) => fenderGeometry(F, side, len, w.tool), fenderEnd: (len) => new THREE.Vector3(...fenderEndOf(F, side, len)),
+      fender: fenderFit(F, side, { flen, tool: w.tool, lift: STIRRUP_TOP * ks }),
     });
   }
 }

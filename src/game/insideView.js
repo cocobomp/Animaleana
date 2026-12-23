@@ -25,6 +25,7 @@ const HEMI = { day: 1.15, night: 0.7 };
 const SKY_LIGHT = { day: 0.4, night: 0.12 };
 const SUN_PATCH = { base: 0.2, clear: 0.55 };
 const SHAFT = { base: 0.05, clear: 0.15 };
+const DUST = { base: 0.35, clear: 0.9 };
 const GLOW = { day: 0.13, night: 0.42 };
 const LAMP = { day: 0.75, night: 1.9 };
 const FOG_FREE = { near: 60, far: 400 };
@@ -168,6 +169,11 @@ export class InsideView {
     M.outdoor.color.copy(NIGHT.window).lerp(DAY.window, day).multiplyScalar(mix(0.9, 1.15, clear * day));
     M.sun.opacity = day * (SUN_PATCH.base + SUN_PATCH.clear * clear);
     M.shaft.opacity = day * (SHAFT.base + SHAFT.clear * clear);
+    M.dust.opacity = day * mix(DUST.base, DUST.clear, clear);
+    if (!gfx.calm) {
+      const time = performance.now() / 1000;
+      b.shell.motes.position.set(Math.sin(time * 0.13) * 0.18, Math.sin(time * 0.21) * 0.12, Math.cos(time * 0.17) * 0.18);
+    }
     M.glow.opacity = mix(GLOW.night, GLOW.day, day);
     M.lamp.emissiveIntensity = mix(LAMP.night, LAMP.day, day);
   }

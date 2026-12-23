@@ -16,7 +16,9 @@ const PANEL_H = 1.05; // hauteur du lambris (m)
 const PANEL_TILE = 1.1; // largeur d'une répétition du lambris (m)
 const JOIST_STEP = 1.05;
 const WINDOW = { w: 0.95, h: 1.0, y: 1.95 };
-const BACKDROP = 0x2a211a;
+const BACKDROP = 0x1e1a17;
+const DUST = 14; // grains par fenêtre
+const UP = new THREE.Vector3(0, 1, 0);
 const OUT = 0.35; // (m) le jour, derrière une porte ouverte
 /** Les côtés : place du mur, et de combien il tourne pour que +z regarde la pièce. */
 const SIDES = {
@@ -43,6 +45,7 @@ function shellMaterials(o) {
     sun: additive(sunPatchTexture(), 0xffe2b4),
     shaft: additive(shaftTexture(), 0xffe2b4),
     glow: additive(glowTexture(), 0xffb766),
+    dust: new THREE.PointsMaterial({ map: glowTexture(), color: 0xffe8c4, size: 0.026, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }),
     lamp: mat(0xfff0d0, 0.4, { emissive: 0xffc67a, emissiveIntensity: 1.2 }),
     brass: mat(0xa8823e, 0.4, { metalness: 0.7 }),
     picture: new THREE.MeshStandardMaterial({ map: pictureTexture(), roughness: 0.8 }),
@@ -105,11 +108,17 @@ function daylight(g, M, u, o) {
 }
 
 /** Applique : une coupelle de laiton, l'ampoule et son halo chaud sur le mur. */
-function sconce(g, M, u, y) {
+function sconce(g, M, u, y, top) {
   add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), M.brass, [u, y - 0.1, 0.02], [Math.PI / 2, 0, 0], false);
   add(g, new THREE.CylinderGeometry(0.07, 0.03, 0.05, 12), M.brass, [u, y - 0.07, 0.1], null, false);
   add(g, new THREE.CylinderGeometry(0.1, 0.075, 0.17, 14), M.lamp, [u, y + 0.03, 0.1], null, false);
-  add(g, new THREE.PlaneGeometry(2.7, 2.7), M.glow, [u, y, 0.05], null, false);
+  // (le halo s'arrête en haut du mur)
+  const r = 1.35;
+  const up = Math.min(r, top - y);
+  const halo = new THREE.PlaneGeometry(r * 2, r + up);
+  const uv = halo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * (r + up)) / (r * 2));
+  add(g, halo, M.glow, [u, y + (up - r) / 2, 0.05], null, false);
 }
 
 /** Cadre accroché : une image de PICTURES dans un cadre de bois. */
@@ -161,7 +170,7 @@ function wallSide(o, M, name) {
     innerWindow(g, M, u, o);
     daylight(g, M, u, o);
   }
-  for (const [x, z, y] of o.sconces?.[name] ?? []) sconce(g, M, def.along(x, z), y ?? 2.15);
+  for (const [x, z, y] of o.sconces?.[name] ?? []) sconce(g, M, def.along(x, z), y ?? 2.15, top);
   for (const p of o.pictures?.[name] ?? []) framed(g, M, { ...p, u: def.along(p.x ?? 0, p.z ?? 0) });
   o.dress?.(g, M, name, (x, z) => def.along(x, z));
   bakeMeshes(g);
@@ -183,6 +192,24 @@ function groundWork(o, M) {
   return g;
 }
 
+/** Poussière qui flotte dans le jour des fenêtres (insideView.js la fait dériver). */
+function dust(o, M) {
+  const spots = Object.entries(o.windows).flatMap(([name, list]) => list.map(([x, z]) => ({ def: SIDES[name], u: SIDES[name].along(x, z) })));
+  const at = [];
+  const p = new THREE.Vector3();
+  spots.forEach(({ def, u }, i) => {
+    for (let k = 0; k < DUST; k++) {
+      const far = ((k * 0.37 + i * 0.21) % 1) * 2.2 + 0.2;
+      p.set(u + far * 0.5 + (((k * 0.71) % 1) - 0.5) * 0.9, o.floorY + 0.3 + ((k * 0.53 + i * 0.4) % 1) * (2.1 - far * 0.5), far);
+      p.applyAxisAngle(UP, def.rot).add(new THREE.Vector3(...def.at(o)));
+      at.push(p.x, p.y, p.z);
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  return new THREE.Points(geo, M.dust);
+}
+
 /** Le noir autour de la pièce : une grande bulle, un peu plus claire vers le haut. */
 function backdrop(o) {
   const geo = new THREE.SphereGeometry(Math.hypot(o.w, o.d) / 2 + 22, 24, 12);
@@ -197,7 +224,7 @@ function backdrop(o) {
  * windows: { back|front|left|right: [[x, z]] }, windowY, curtains (couleur), sconces: { côté: [[x, z, y]] },
  * pictures: { côté: [{ x|z, y, size, kind }] }, furniture: [{ lx, lz, hx, hz }],
  * caps: [{ axis, fixed, a, b, y }] (chaperon des cloisons), dress(g, M, côté, along) }.
- * Renvoie { group, sides: { back, front, left, right }, M }.
+ * Renvoie { group, sides: { back, front, left, right }, M, motes (la poussière) }.
  */
 export function insideShell(options) {
   const o = { inset: 0.1, floorY: 0.14, windows: {}, ...options };
@@ -209,11 +236,12 @@ export function insideShell(options) {
     sides[name] = wallSide(o, M, name);
     group.add(sides[name]);
   }
-  group.add(groundWork(o, M), backdrop(o));
+  const motes = dust(o, M);
+  group.add(groundWork(o, M), backdrop(o), motes);
   // (un décor : il ne porte pas d'ombre, et le doigt passe au travers, vers le sol et les meubles)
   group.traverse((m) => {
     m.castShadow = false;
     m.raycast = () => {};
   });
-  return { group, sides, M };
+  return { group, sides, M, motes };
 }

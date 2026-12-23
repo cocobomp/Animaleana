@@ -9,6 +9,10 @@ describe('aide', () => {
     expect(searchHelp('comment agrandir le paddock')[0].id).toBe('grow');
     expect(searchHelp('make the stable bigger')[0].id).toBe('grow');
     expect(searchHelp('').length).toBeGreaterThan(10);
+    // 🏘️ La petite ville
+    expect(searchHelp('aller en ville')[0].id).toBe('town');
+    expect(searchHelp('où est ma voiture')[0].id).toBe('town');
+    expect(searchHelp('go to town with my dog')[0].id).toBe('town');
     // Dressage et concours à l'extérieur
     expect(searchHelp('faire une reprise de dressage')[0].id).toBe('dressage');
     expect(searchHelp('partir au concours en van')[0].id).toBe('shows');

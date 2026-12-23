@@ -24,7 +24,7 @@ const MAX = 1.5;
 const LO = 0.85;
 const OVER_RATE = 0.00025;
 /** Cadrage (tests) : marge autour du cheval entier et de toute sa tête. */
-export const WASH3D = { pad: 1.15 };
+export const WASH3D = { pad: 1.07, turn: 1.2 };
 
 export function wash3dGame(ctx) {
   const { a, t, fx } = ctx;
@@ -139,11 +139,10 @@ export function wash3dGame(ctx) {
   }
 
   ctx.hint(t('mg_wash_hint'));
-  // (tout le flanc : du bout du nez aux fesses, derrière la queue)
-  const rump = L.croup.clone().lerp(L.tail, 0.8).add(v3(-0.16 * S, -0.12 * S, 0));
-  // (et toute la tête, pose du moment : il la tourne vers nous, la secoue sous la douche ; le cadrage la suit en douceur)
-  const bodyPts = [L.withers, L.croup, L.back, L.belly, L.chest, L.tail, rump, L.belly.clone().add(v3(0, -0.12 * S, 0))];
-  const follow = headFollow(sc, headShape(sc), () => bodyPts, { dir: [0.42, 0.2, 1], pad: WASH3D.pad, half: 0.5, reach: 0.12 });
+  // (tout le flanc, et toute la tête dans la pose du moment : il la tourne vers nous, la secoue sous la douche ; le
+  // cadrage la suit en douceur)
+  const bodyPts = sc.outline({ legs: sc.isTall });
+  const follow = headFollow(sc, headShape(sc), () => bodyPts, { dir: [0.42, 0.2, 1], pad: WASH3D.pad, turn: WASH3D.turn, half: 0.5, reach: 0.06, memory: 6 });
   follow.frame(false);
   let started = false;
 

@@ -11,6 +11,7 @@ import { justRule } from './grooming.js';
 import { clamp, distToSegment } from './draw.js';
 import { groomTool, mudTexture, handModel, avatarHand, aimHand } from '../../game/care/props.js';
 import { paint } from '../../game/care/textures.js';
+import { bodyFollow } from './bodyFrame.js';
 import { callOut } from './farm3d.js';
 import { audio } from '../../game/audio.js';
 
@@ -144,9 +145,9 @@ export function cowWash3dGame(ctx) {
   }
 
   ctx.hint(t('mg_wash_hint'));
-  // (tout le flanc : du bout du nez aux fesses, derrière la queue)
-  const rump = L.croup.clone().lerp(L.tail, 0.8).add(v3(-0.16 * S, -0.12 * S, 0));
-  sc.frame([L.withers, L.croup, L.back, L.belly, L.chest, L.tail, rump, L.poll, L.muzzle, ...L.ears, L.belly.clone().add(v3(0, -0.12 * S, 0))], { dir: [0.42, 0.2, 1], pad: 1.1 });
+  // (tout le flanc, du bout du nez aux fesses)
+  const follow = bodyFollow(sc, () => [], { dir: [0.42, 0.2, 1], legs: false, turn: 0.95 });
+  follow.frame(true);
 
   function scrub(p) {
     if (!last) {
@@ -239,6 +240,7 @@ export function cowWash3dGame(ctx) {
     },
     update(dt) {
       if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 20 * ctx.view.scale);
+      follow.update(dt, ctx.pointer.down || !!ctx.done);
       const pp = ctx.pointer;
       // l'éponge sous le doigt (savonnage)
       sponge.visible = phase === 'soap' && !ctx.done && (pp.down || pp.over);

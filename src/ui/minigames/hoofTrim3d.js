@@ -81,7 +81,7 @@ export function hoofTrim3dGame(ctx) {
   sc.scene.add(band);
 
   // (au début, entre deux pieds et à la fin : la chèvre de profil, de la tête aux sabots)
-  const wide = (now) => sc.frame([L.muzzle, L.poll, L.withers, L.chest, L.croup, ...L.hooves], { dir: [0.25, 0.2, 1], pad: 1.06, now, half: 0.5 });
+  const wide = (now) => sc.frameBody([], { dir: [0.25, 0.2, 1], now, half: 0.5 });
   wide(true);
   let foot = -1;
   let lowerT = null;

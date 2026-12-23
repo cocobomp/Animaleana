@@ -20,6 +20,7 @@ import { petPlay3dGame } from './petPlay3d.js';
 import { petWash3dGame } from './petWash3d.js';
 import { petClean3dGame } from './petClean3d.js';
 import { petFeather3dGame } from './petFeather3d.js';
+import { bodyFollow } from './bodyFrame.js';
 import { withLogic, sideGauge, bubble } from './care3d.js';
 import { kibbleBag, kibbleRain, pitcher, FOODS, own, treatFor } from '../../game/care/petProps.js';
 import { aimHand } from '../../game/care/props.js';
@@ -484,7 +485,9 @@ export function petPet3dGame(ctx) {
   m.ears = 'forward';
   m.happy = 0.35;
   // Le chien et le chat assis, le lapin ramassé : de trois quarts avant, un peu de haut.
-  sc.frame([L.muzzle, L.poll, ...L.ears, ...headRoom(sc), L.withers, L.back, L.chest, L.croup, L.rump, ...L.paws], { dir: [0.7, 0.32, 1], pad: 1.18 * (L.size.fluff ?? 1), now: true });
+  const follow = bodyFollow(sc, () => [], { dir: [0.7, 0.32, 1], turn: 0.9 });
+  Object.assign(m, { look: sc.camera.position, lookAmt: 0.35 });
+  follow.open();
 
   hint(t(shy ? 'mg_pet_hint_shy' : 'mg_pet_hint', { name: a.name }));
   ctx.zone(lo, hi);
@@ -599,6 +602,7 @@ export function petPet3dGame(ctx) {
     },
     update(dt) {
       if (!ctx.done) sc.setFocus(78 * ctx.view.scale, sc.size.h);
+      follow.update(dt, ctx.pointer.down || !!ctx.done);
       flinch = Math.max(0, flinch - dt);
       cool = Math.max(0, cool - dt);
       joy = Math.max(0, joy - dt * 0.35);
@@ -721,8 +725,11 @@ export function petBrush3dGame(ctx) {
   m.posture = sp === 'rabbit' ? 'crouch' : 'stand';
   m.ears = 'forward';
   m.happy = 0.4;
-  // de profil, un peu de haut, la tête à droite
-  sc.frame([L.nose, L.muzzle, L.poll, ...L.ears, ...headRoom(sc), L.withers, L.croup, L.rump, L.tail, L.tailTip, L.chest, L.belly, ...L.paws], { dir: [0.25, 0.2, 1], pad: 1.22 * (S.fluff ?? 1), now: true });
+  // un peu de haut, la tête à droite (de trois quarts en portrait)
+  let patches = [];
+  const follow = bodyFollow(sc, () => patches.map((q) => q.mesh.getWorldPosition(v3())), { dir: [0.25, 0.2, 1], turn: 0.9, pad: 1.1 });
+  Object.assign(m, { look: sc.camera.position, lookAmt: 0.3 });
+  follow.open();
 
   // ---- les taches de poussière, posées sur le flanc (rayons lancés vers lui depuis notre côté)
   // (la saleté qui se voit le mieux sur cette robe : terre sombre, ou poussière claire sur un poil foncé ou roux)
@@ -769,7 +776,7 @@ export function petBrush3dGame(ctx) {
   const r0 = Math.max(0.012, Math.min(S.len * 0.1, (L.back.y - L.belly.y) * 0.22));
   const spots = bodyPoints(7, r0);
   // (poussière claire sur un poil foncé, plus sombre sur un poil clair : elle se voit toujours)
-  const patches = spots.map((q) => ({ ...q, dirt: 1, mesh: decal(q.p, q.n, q.bone, q.r, dustTex) }));
+  patches = spots.map((q) => ({ ...q, dirt: 1, mesh: decal(q.p, q.n, q.bone, q.r, dustTex) }));
   const n0 = Math.max(1, patches.length);
   const MAX = 1.4;
   const OVER_RATE = 0.0002;
@@ -916,6 +923,7 @@ export function petBrush3dGame(ctx) {
     },
     key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) {
+      follow.update(dt, ctx.pointer.down || !!ctx.done);
       touchT += dt;
       if (ctx.done || clean() >= 0.999) shine += dt;
       const cueOn = sc.ready && !ctx.done && clean() < 0.999 && !ctx.pointer.down && cueTime.tick(clean(), ctx.time);

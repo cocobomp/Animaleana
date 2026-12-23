@@ -287,6 +287,10 @@ export class PetStage extends CareStage {
     return p;
   }
 
+  boneRegion(bone) {
+    return petRegionOf(bone);
+  }
+
   /** L'état que lit l'animation du modèle, d'après ce que le jeu demande (mood). */
   stateFor(m) {
     const st = this.pst;

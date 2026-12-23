@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { justRule } from './grooming.js';
 import { clamp, distToSegment, dist, label } from './draw.js';
 import { cuttableFleece, fleeceFall, clipperModel } from '../../game/care/fleece.js';
+import { bodyFollow } from './bodyFrame.js';
 import { pickFarm } from './farmPet3d.js';
 import { woolOut } from './farmBrush3d.js';
 import { callOut } from './farm3d.js';
@@ -84,8 +85,9 @@ export function shear3dGame(ctx) {
   const woolCol = new THREE.Color(sc.model.build?.colors?.wool ?? 0xeee6d6);
   const fall = fleeceFall(sc.scene, { color: woolCol, size: 0.045 * u, floor: 0.06 });
 
-  // Tout le mouton de profil, grand dans l'image.
-  sc.frame([L.muzzle, L.poll, ...L.ears, L.withers, L.croup, L.tailTip, ...L.hooves, L.chest, L.belly], { dir: [0.08, 0.16, 1], pad: 1.2, now: true });
+  // Tout le mouton, grand dans l'image (un peu moins tourné que les autres en portrait : on tond tout ce flanc).
+  const follow = bodyFollow(sc, () => [], { dir: [0.08, 0.16, 1], turn: 0.8 });
+  follow.frame(true);
 
   let last = null;
   let rot = 0;
@@ -194,6 +196,7 @@ export function shear3dGame(ctx) {
     },
     key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) {
+      follow.update(dt, ctx.pointer.down || !!ctx.done);
       showTool(dt);
       ouch = Math.max(0, ouch - dt);
       // La toison suit les coupes (en douceur : la laine rentre en un quart de seconde).

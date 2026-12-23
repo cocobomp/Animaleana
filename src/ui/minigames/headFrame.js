@@ -152,7 +152,7 @@ export function headFollow(sc, shape, fixed = () => [], o = {}) {
     frame(now = false) {
       recent.push(shape.points(opts.reach));
       while (recent.length > opts.memory) recent.shift();
-      sc.frame([...fixed(), ...recent.flat()], { dir: opts.dir, pad: opts.pad, half: opts.half, now, lift: opts.lift ?? 0, raise: opts.raise ?? 0 });
+      sc.frame([...fixed(), ...recent.flat()], { dir: opts.dir, pad: opts.pad, half: opts.half, now, lift: opts.lift ?? 0, raise: opts.raise ?? 0, turn: opts.turn ?? 0 });
     },
     update(dt) {
       if (!f.on) return;

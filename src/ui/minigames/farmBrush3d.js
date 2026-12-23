@@ -11,6 +11,7 @@ import { clamp, lerp, distToSegment } from './draw.js';
 import { emojiOpaque as emoji } from './food.js';
 import { mudTexture } from '../../game/care/props.js';
 import { farmBrushModel } from '../../game/care/stableChores.js';
+import { bodyFollow } from './bodyFrame.js';
 import { pickFarm } from './farmPet3d.js';
 import { callOut } from './farm3d.js';
 import { audio } from '../../game/audio.js';
@@ -20,7 +21,6 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip', 'neck']);
 const MAX = 1.4;
 // Air autour de l'animal : la laine et le poil long débordent des repères du squelette.
-const FRAME_PAD = { sheep: 1.24, goat: 1.16, other: 1.1 };
 const OVER_RATE = 0.0002;
 
 /** Volume de la laine (m) par-dessus le corps que touche le rayon (sheepCoat.js : gonflée par le dessin). */
@@ -113,8 +113,9 @@ export function farmBrush3dGame(ctx) {
   const stop = () => { if (!ctx.done) rule.finish(value()); };
   ctx.stopButton(stop);
 
-  // Tout l'animal de profil (la tête à droite, comme les jeux dessinés), un peu vu d'en haut.
-  sc.frame([L.muzzle, L.poll, ...L.ears, L.withers, L.croup, L.tailTip, ...L.hooves, L.chest, L.belly], { dir: [0.12, 0.2, 1], pad: FRAME_PAD[a.species] ?? FRAME_PAD.other, now: true });
+  // Tout l'animal, la tête à droite comme les jeux dessinés, un peu vu d'en haut (de trois quarts en portrait).
+  const follow = bodyFollow(sc, () => patches.map((q) => q.mesh.getWorldPosition(v3())), { dir: [0.12, 0.2, 1], legs: a.species !== 'cow', turn: 0.75 });
+  follow.frame(true);
 
   function place(q) {
     const w = q.mesh.getWorldPosition(v3());
@@ -232,6 +233,7 @@ export function farmBrush3dGame(ctx) {
     },
     key(code, down) { if (down && (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && !ctx.stopWaits?.()) stop(); },
     update(dt) {
+      follow.update(dt, ctx.pointer.down || !!ctx.done);
       if (ctx.done || clean() >= 0.999) shine += dt;
       showTool(dt);
       const cueOn = sc.ready && !ctx.done && clean() < 0.999 && !ctx.pointer.down && cueTime.tick(clean(), ctx.time);

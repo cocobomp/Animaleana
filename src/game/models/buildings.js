@@ -128,7 +128,10 @@ function sign(parent, text, pos, bg, width = 3.2) {
 }
 
 // Toits : la photo de chaque sorte de couverture (les bardeaux prennent les ardoises).
-const ROOF_PHOTO = { slate: 'slate', tiles: 'tiles', shingle: 'slate' };
+const ROOF_PHOTO = { slate: 'slate', tiles: 'tiles', shingle: 'slate', metal: 'metal', turf: 'plaster' };
+const ROOF_SNOW = 0.3;
+// Murs : la photo de chaque sorte (timber : planches ou rondins à l'horizontale).
+const WALL_PHOTO = { planks: 'siding', timber: 'planks', stone: 'stone' };
 
 /**
  * Matériaux d'un bâtiment (partagés par toutes ses pièces) : photos des façades (facade.js) quand elles sont chargées,
@@ -139,11 +142,11 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
   const wallSurf = planks ? surface('planks', planksTexture(), 1, 1, 0, 0.8) : surface('plaster', plasterTexture(), 1, 1, 0, 0.55);
   const photo = (kind, color, opts) => facadeMaterial(kind, color, opts);
   const M = {
-    wall: photo(planks ? 'siding' : 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
+    wall: photo(WALL_PHOTO[wallTex] ?? 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
     stone: photo('stone', 0xb3aa9b) ?? mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
     trim: mat(trimColor, 0.7),
-    roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: 0.75 })
-      ?? mat(roof, 0.8, surface(`roof-${roofTex}`, roofTexture(roofTex), 0.5, 0.5, Math.PI / 2, 0.8)),
+    roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: roofTex === 'turf' ? 1 : 0.75 })
+      ?? mat(roof, 0.8, surface('roof-slate', roofTexture(roofTex === 'tiles' ? 'tiles' : 'slate'), 0.5, 0.5, Math.PI / 2, 0.8)),
     ridge: mat(new THREE.Color(roof).multiplyScalar(0.8).getHex(), 0.7),
     zinc: mat(0x8e969c, 0.45, { metalness: 0.55 }),
     door: photo('planks', doorColor, { rotate: true, roughness: 0.6 }) ?? mat(doorColor, 0.6, surface('planks', planksTexture(), 0.5, 0.5, 0, 0.6)),
@@ -153,6 +156,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
     lamp: lampMat(),
     dark: mat(0x1c1612, 0.95),
   };
+  M.roof.userData.snow = ROOF_SNOW; // (la neige tient sur tous les toits, tôle et tourbe comprises)
   if (shutters) M.shutter = photo('planks', shutters, { rotate: true, roughness: 0.7 }) ?? mat(shutters, 0.75, surface('planks', planksTexture(), 0.3, 0.5, 0, 0.5));
   return M;
 }
@@ -324,18 +328,59 @@ export function vetClinic(label) {
   return finish(s, [9, 7]);
 }
 
-export function lodge(label, biome) {
-  const japan = biome === 'garden';
-  const s = building({
-    w: 9, d: 7, h: 3.2,
-    wall: japan ? 0xeee6d2 : 0xa8784e,
-    roof: japan ? 0x3c4248 : biome === 'beach' ? 0x46596e : 0x5e4030,
-    roofH: japan ? 1.6 : 3, windows: 2,
-    wallTex: japan ? 'plaster' : 'planks', roofTex: japan ? 'tiles' : biome === 'beach' ? 'slate' : 'shingle',
-    shutters: japan ? null : 0x6b2e22, chimney: japan ? null : [-2.6, -1.4], overhang: japan ? 0.9 : 0.5,
-  });
-  sign(s.g, label, [0, 2.8, 3.6], '#5b4636', 2.6);
+/** Le gîte selon le pays : matière et couleur des murs, toit, volets ; awning : auvent sur toute la façade. */
+const LODGES = {
+  bretagne: { wallTex: 'stone', wall: 0xa7a196, roof: 0x46596e, shutters: 0x44688a },
+  alpes: { wallTex: 'timber', wall: 0x6e4c34, roof: 0x5e5a54, roofH: 2.3, overhang: 1.15, shutters: 0x3c5a4b, trimColor: 0x8a6a4a },
+  islande: { wallTex: 'timber', wall: 0x35322f, roof: 0x6b6b45, roofTex: 'turf', roofH: 3.4, chimney: null },
+  canada: { wallTex: 'timber', wall: 0x8d6a45, roof: 0x4a5c52, roofTex: 'metal', overhang: 0.9, logs: true, trimColor: 0x6a4c33 },
+  japon: { wall: 0xeee6d2, roof: 0x3c4248, roofH: 1.6, overhang: 0.9, chimney: null, trimColor: 0x5a4433, awning: 0x3c4248 },
+  angleterre: { wallTex: 'stone', wall: 0xc9b084, roof: 0x6a6658, roofH: 3.4, doorColor: 0x2f5a46, trimColor: 0xe6dcc6 },
+  andalousie: { wall: 0xf3eee2, roof: 0xa5603f, roofTex: 'tiles', roofH: 1.5, shutters: 0x35618a, trimColor: 0xc49a55, doorColor: 0x4a3322, chimney: null },
+  kentucky: { wallTex: 'timber', wall: 0xe4e0d5, roof: 0x3f4a46, shutters: 0x2a3f37, awning: 0x3f4a46 },
+  pampa: { wall: 0xd9b195, roof: 0xa5603f, roofTex: 'tiles', roofH: 1.5, shutters: 0x4d6a55, chimney: null, awning: 0xa5603f },
+  australie: { wallTex: 'timber', wall: 0xb5a488, roof: 0x96604c, roofTex: 'metal', roofH: 2.1, awning: 0x96604c, trimColor: 0xe6dfcf },
+};
+const LODGE = { wallTex: 'planks', wall: 0xa8784e, roof: 0x5e4030, roofTex: 'shingle', roofH: 3, shutters: 0x6b2e22, chimney: [-2.6, -1.4], overhang: 0.5 };
+
+/** Auvent de façade : un pan de toit sur des consoles (rien au sol : on passe dessous). */
+function awning({ b, M, w, d, h }, depth = 1.35) {
+  const [y, slope] = [h - 0.62, 0.3];
+  b.add(beam(w + 0.5, 0.06, depth), M.roof, [0, y, d / 2 + depth * 0.48], [slope, 0, 0]);
+  b.add(beam(w + 0.5, 0.12, 0.05), M.trim, [0, y - Math.sin(slope) * depth * 0.5, d / 2 + depth * 0.96]);
+  for (let i = 0; i <= 4; i++) {
+    const x = -w / 2 + 0.2 + (i * (w - 0.4)) / 4;
+    if (i !== 2) rod(b, M.trim, [x, y - 0.95, d / 2 + 0.03], [x, y - 0.2, d / 2 + depth * 0.8], 0.045, 6);
+    b.add(beam(0.07, 0.1, depth), M.trim, [x, y - 0.07, d / 2 + depth * 0.48], [slope, 0, 0]);
+  }
+}
+
+/** Murs de rondins : des troncs couchés sur la façade et les côtés, qui se croisent aux angles. */
+function logWalls({ b, M, w, d, h }) {
+  const r = 0.15;
+  for (let y = 0.7; y < h - 0.1; y += r * 1.9) {
+    for (const s of [-1, 1]) {
+      rod(b, M.wall, [-w / 2 - 0.35, y, s * d / 2 - s * 0.05], [w / 2 + 0.35, y, s * d / 2 - s * 0.05], r, 8);
+      rod(b, M.wall, [s * w / 2 - s * 0.05, y + r, -d / 2 - 0.35], [s * w / 2 - s * 0.05, y + r, d / 2 + 0.35], r, 8);
+    }
+  }
+}
+
+/** Le gîte d'un lieu de voyage (place : son identifiant), à la mode du pays. */
+export function lodge(label, place) {
+  const look = { ...LODGE, ...(LODGES[place] ? { wallTex: 'plaster', roofTex: 'slate', shutters: null } : null), ...LODGES[place] };
+  const s = building({ w: 9, d: 7, h: 3.2, windows: 2, ...look });
+  if (look.logs) logWalls(s);
+  if (look.awning) awning(s);
+  sign(s.g, label, look.awning ? [0, 2.2, 4.86] : [0, 2.8, look.logs ? 3.72 : 3.6], '#4a3a2c', look.awning ? 1.3 : 2);
   return finish(s, [9, 7]);
+}
+
+/** Dépendance d'un lieu (grange, chalet d'alpage, maison de tourbe) : un bâtiment simple de taille [w, d, h]. */
+export function outbuilding([w, d, h], look) {
+  const s = building({ w, d, h, windows: 0, wallTex: 'timber', overhang: 0.7, ...look });
+  if (look.logs) logWalls(s);
+  return s;
 }
 
 /** Panneau des petits boulots : deux poteaux, un cadre de planches sous son toit, des annonces punaisées, l'enseigne. */

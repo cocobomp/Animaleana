@@ -797,6 +797,16 @@ export function petBrush3dGame(ctx) {
   // (brun sombre sur un poil clair, blanc sur un poil foncé : il se voit toujours)
   const cues = bodyCues(keep, sc, { color: coatLum > 0.3 ? 0x4a2e18 : 0xffffff, lift: 0.003, renderOrder: 45 });
   const cueTime = cueClock();
+  // (tache en haut du dos, vue presque par la tranche : son anneau à plat coupait le poil en dents de scie — tourné vers
+  // nous à la place ; seuil d'entrée et de sortie différents, l'animal respire)
+  const cueNormal = v3();
+  const cueQuat = new THREE.Quaternion();
+  const cueTarget = (q) => {
+    cueNormal.set(0, 0, 1).applyQuaternion(q.mesh.getWorldQuaternion(cueQuat));
+    const facing = cueNormal.dot(sc.camera.position.clone().sub(q.mesh.getWorldPosition(wp)).normalize());
+    q.isEdgeOn = facing < (q.isEdgeOn ? 0.6 : 0.5);
+    return { obj: q.mesh, r: q.r * 1.25, face: q.isEdgeOn ? 'camera' : undefined };
+  };
   // ---- la brosse, sous le doigt, sur son poil
   const brush = petBrush(keep, Math.max(0.6, Math.min(1.25, S.len / 0.7)));
   brush.visible = false;
@@ -927,7 +937,7 @@ export function petBrush3dGame(ctx) {
       touchT += dt;
       if (ctx.done || clean() >= 0.999) shine += dt;
       const cueOn = sc.ready && !ctx.done && clean() < 0.999 && !ctx.pointer.down && cueTime.tick(clean(), ctx.time);
-      cues.update(dt, ctx.time, patches.filter((q) => q.dirt > 0).map((q) => ({ obj: q.mesh, r: q.r * 1.25 })), cueOn);
+      cues.update(dt, ctx.time, patches.filter((q) => q.dirt > 0).map(cueTarget), cueOn);
       const st = rule.state();
       // Lui : détendu et content quand on le brosse bien ; trop : oreilles en arrière.
       m.happy = st === 'high' ? 0 : ctx.pointer.down ? 0.9 : 0.45;

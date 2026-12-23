@@ -105,6 +105,9 @@ function crosses(a, b, f, margin) {
   return false;
 }
 
+// Écart entre le sentier et les barrières qu'il longe (m).
+const PEN_BYPASS = 2;
+
 /**
  * Le chemin de terre d'une porte (le poulailler offert, loin au sud-est) jusqu'à la cour : droit vers le centre, ou
  * par le coin d'un bâtiment quand il y en a un sur la route. footprints : les rectangles des bâtiments { x, z, hw, hd }.
@@ -130,6 +133,25 @@ export function trackToYard(door, footprints = []) {
     }
   }
   return best ? [seg(door, best.via), seg(best.via, end)] : [seg(door, end)];
+}
+
+/**
+ * Le sentier de la porte d'un enclos ouvert au sud (la bergerie) : le long d'un de ses côtés, puis droit vers la cour ;
+ * jamais à travers ses barrières. pen : { x, z, hw, hd } ; obstacles : les autres rectangles. Le premier segment part de
+ * la porte (isOpen : il se perd dans l'herbe). Aucun côté libre : le chemin direct, comme trackToYard.
+ */
+export function trackAroundPen(door, pen, obstacles = []) {
+  const seg = (a, b, isOpen = false) => ({ x0: a.x, z0: a.z, x1: b.x, z1: b.z, isOpen });
+  for (const s of door.x > 0 ? [-1, 1] : [1, -1]) {
+    const x = pen.x + s * (pen.hw + PEN_BYPASS);
+    const low = { x, z: door.z - PEN_BYPASS };
+    const high = { x, z: pen.z - pen.hd - PEN_BYPASS };
+    const d = Math.hypot(high.x, high.z);
+    const end = d > YARD_RADIUS ? { x: (high.x * YARD_RADIUS) / d, z: (high.z * YARD_RADIUS) / d } : high;
+    const legs = [[door, low], [low, high], [high, end]];
+    if (!legs.some(([a, b]) => obstacles.some((f) => crosses(a, b, f, 0.6)))) return legs.map(([a, b], i) => seg(a, b, i === 0));
+  }
+  return trackToYard(door, [...obstacles, pen]);
 }
 
 /**

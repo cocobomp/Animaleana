@@ -25,7 +25,7 @@ import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
-import { trackToYard } from '../sim/farmDecor.js'; // chemin de terre du poulailler
+import { trackAroundPen, trackToYard } from '../sim/farmDecor.js'; // chemins de terre de la bergerie et du poulailler
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
@@ -665,12 +665,15 @@ void main() {
       ...this.colliders.filter((c) => c.kind && c.kind !== 'jobs').map((c) => ({ x: c.x, z: c.z, hw: c.hw, hd: c.hd })),
       ...(this.camVolumes ?? []).map((v) => ({ x: v.x, z: v.z, hw: v.hw, hd: v.hd })),
     ];
+    const fenced = ENCLOSURES.filter((e) => !e.interior && !e.built && !e.absent && e.id !== 'showground');
     this.paths = this.interactables
       .filter((i) => i.kind !== 'jobs' && i.kind !== 'showground' && Math.hypot(i.x, i.z) > 11)
-      .map((i) => {
-        const d = Math.hypot(i.x, i.z);
-        const k = 11 / d;
-        return { x0: i.x, z0: i.z, x1: i.x * k, z1: i.z * k };
+      .flatMap((i) => {
+        // (la bergerie : le sentier longe ses barrières et se perd dans l'herbe à la porte)
+        const pen = i.kind === 'pen' && fenced.find((e) => e.id === 'pen');
+        if (pen) return trackAroundPen(i, pen, [...this.footprints, ...fenced.filter((e) => e !== pen)]);
+        const k = 11 / Math.hypot(i.x, i.z);
+        return [{ x0: i.x, z0: i.z, x1: i.x * k, z1: i.z * k }];
       });
     // (chemins de terre du décor : le verger, le potager, et le poulailler offert, qui contourne les bâtiments)
     this.paths.push(...(west?.lanes ?? []), ...(decor?.doors ?? []).flatMap((door) => trackToYard(door, this.footprints)));
@@ -860,13 +863,18 @@ void main() {
       apron = Math.max(apron, (1 - smooth(0.5, 2.8, Math.hypot(dx, dz) + n * 1.8)) * 0.92);
     }
     let path = 0;
+    // (un sentier fait par les pas : il serpente, s'élargit et se resserre)
+    const px = x + (noise3(x * 0.07, z * 0.07, 12.3) - 0.5) * 3.4;
+    const pz = z + (noise3(x * 0.07, z * 0.07, 21.7) - 0.5) * 3.4;
+    const ragged = n * 2 + (noise3(x * 0.55, z * 0.55, 5.1) - 0.5) * 1.1;
     for (const pth of this.paths ?? []) {
       const vx = pth.x1 - pth.x0;
       const vz = pth.z1 - pth.z0;
       const l2 = vx * vx + vz * vz || 1;
-      const t = Math.min(1, Math.max(0, ((x - pth.x0) * vx + (z - pth.z0) * vz) / l2));
-      const d = Math.hypot(x - (pth.x0 + vx * t), z - (pth.z0 + vz * t));
-      path = Math.max(path, (1 - smooth(0.6, 2.1, d + n * 1.6)) * 0.8);
+      const t = Math.min(1, Math.max(0, ((px - pth.x0) * vx + (pz - pth.z0) * vz) / l2));
+      const d = Math.hypot(px - (pth.x0 + vx * t), pz - (pth.z0 + vz * t));
+      const end = pth.isOpen ? smooth(-0.5, 5, t * Math.sqrt(l2) - Math.abs(ragged)) : 1;
+      path = Math.max(path, (1 - smooth(0.35, 2.3, d + ragged)) * 0.8 * (0.35 + 0.65 * end));
     }
     return { yard, apron, path };
   }

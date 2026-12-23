@@ -68,7 +68,7 @@ function rutAt(world, x, z) {
     const len = Math.hypot(vx, vz) || 1;
     const along = ((x - p.x0) * vx + (z - p.z0) * vz) / len;
     if (along < 0 || along > len) continue;
-    mark(((x - p.x0) * vz - (z - p.z0) * vx) / len, smooth(0, 2, along));
+    mark(((x - p.x0) * vz - (z - p.z0) * vx) / len, smooth(0, p.isOpen ? 6 : 2, along));
   }
   mark(Math.hypot(x, z) - RUT.loop, 0.8);
   // (effacées par endroits)

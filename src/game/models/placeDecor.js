@@ -218,7 +218,7 @@ function canada(world, b, group) {
 /** Maisons de tourbe : pignons de bois sombre, murs et toit d'herbe qui descendent jusqu'au sol. */
 function iceland(world, b) {
   const turf = painted(0x6b6d45, { roughness: 1, relief: 1.6 });
-  turf.userData.snow = 0.3;
+  turf.userData.snow = 0.2;
   const board = wood(0x4a3d33, { rotate: true });
   const trim = painted(0xd9d4c8);
   const dark = plain(0x1c1a18, 0.6);

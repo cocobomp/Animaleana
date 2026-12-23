@@ -62,7 +62,8 @@ function reach(shape, [dx, dy]) {
 function trunkCut(fit, z) {
   const ring = fit.rings.reduce((a, b) => (Math.abs(b[0] - z) < Math.abs(a[0] - z) ? b : a));
   const [at, r, yc = fit.ycAt] = ring;
-  const points = [...r].map((v, k) => [Math.sin((k / r.length) * Math.PI * 2) * v, Math.cos((k / r.length) * Math.PI * 2) * v]);
+  const under = -r[r.length / 2]; // (le sternum : la sangle passe derrière les pattes, pas dessous)
+  const points = [...r].map((v, k) => [Math.sin((k / r.length) * Math.PI * 2) * v, Math.max(under, Math.cos((k / r.length) * Math.PI * 2) * v)]);
   return { z: at, yc, shape: hull(points) };
 }
 

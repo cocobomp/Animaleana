@@ -33,9 +33,11 @@ import {
   PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse,
 } from './interiorPlaces.js';
 import { requestFurniture } from './models/furnitureKit.js';
+import { tackMount } from './models/tackModels.js';
 import { InteriorWarmup } from './interiorWarmup.js';
 import { InsideView } from './insideView.js';
 import { RoomVeil } from './roomVeil.js';
+import { ownedGear, wallItems } from '../sim/tackWall.js'; // 🏇 le mur de la sellerie montre ce qu'on possède
 import { PetBedRoom, homeBasket } from './PetBedRoom.js'; // 🧺 un panier par chien et par chat
 
 // ---------------------------------------------------------------- repères
@@ -382,7 +384,7 @@ export class Interiors {
       for (const d of tk.model.displays.values()) {
         // Le bouton d'action dit aussi le prix (ou « À toi ») : lisible même sur un petit écran.
         const label = () => (this.tackLines?.get(d.id) ? `${t(`gear_${d.id}`)} · ${this.tackLines.get(d.id)}` : t(`gear_${d.id}`));
-        spot(tk, `tk_${d.id}`, d.obj, d.stand[0], d.stand[1], GEAR[d.id].emoji, label, () => ui.openTackItem(d.id), 0.6);
+        spot(tk, `tk_${d.slot}`, d.obj, d.stand[0], d.stand[1], GEAR[d.id].emoji, label, () => ui.openTackItem(d.id), 0.6);
       }
       const T = tk.model.spots;
       spot(tk, 'tk_counter', T.counter.obj, T.counter.lx, T.counter.lz, '🛒', () => t('tk_spot_counter'), () => ui.openTack(), 0.7);
@@ -872,15 +874,15 @@ export class Interiors {
     const p = this.profile;
     const sandbox = isSandbox(p);
     const list = [];
-    for (const d of tk.model.displays.values()) {
-      const id = d.id;
+    const shown = wallItems([...tk.model.displays.values()].map((d) => ({ id: d.slot, mount: d.mount })), ownedGear(p), tackMount);
+    for (const [slot, id] of shown) {
       const def = GEAR[id];
       const own = ownedVariant(p, id);
       const wearers = def.sizes ? def.sizes.flatMap((sz) => wornBy(p, id, sz)) : wornBy(p, id, defaultSize(id));
       const onHead = def.type === 'helmet' && p.rider?.helmet?.item === id ? 1 : 0;
       const free = own - wearers.length - onHead;
       const pref = p.tackColors?.[id];
-      const st = { id, name: t(`gear_${id}`), color: def.colors?.includes(pref) ? pref : def.colors?.[0], visible: true };
+      const st = { slot, id, name: t(`gear_${id}`), color: def.colors?.includes(pref) ? pref : def.colors?.[0], visible: true };
       if (own <= 0) {
         st.line = sandbox ? `🎁 ${t('tk_free')}` : `${gearPrice(id)} 🪙`;
         st.tone = 'price';

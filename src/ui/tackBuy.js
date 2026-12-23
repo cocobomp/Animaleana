@@ -2,7 +2,7 @@
 // L'achat se voit et s'entend : la photo rebondit, des étoiles partent, et le bouton devient « Mettre à … ».
 
 import { t } from '../i18n.js';
-import { GEAR } from '../sim/gear.js';
+import { GEAR, WITH_SADDLE } from '../sim/gear.js';
 import { isSandbox } from '../sim/profile.js';
 import { tackAction } from '../sim/tackChoice.js';
 import { h, reducedMotion } from './dom.js';
@@ -33,7 +33,10 @@ function wear(ui, id, { a, color }) {
   const g = ui.game;
   if (GEAR[id].type === 'helmet') return g.equipHelmet(id, color);
   const r = g.equip(a, id, color, { exact: true }); // ce modèle-là, pas un autre du même type
-  if (r?.ok) ui.toast(t('tk_equipped', { item: gearName(r.item), name: a.name }));
+  if (!r?.ok) return r;
+  // (un collier de poitrail, des étriers : rien ne se voit tant qu'il n'a pas de selle)
+  const isHidden = WITH_SADDLE.includes(GEAR[r.item].slot) && !a.gear?.saddle;
+  ui.toast(t(isHidden ? 'tk_seenWithSaddle' : 'tk_equipped', { item: gearName(r.item), name: a.name }));
   return r;
 }
 

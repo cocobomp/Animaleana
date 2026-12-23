@@ -168,6 +168,10 @@ const COLOR_F = /* glsl */ `
   // (l'œil peint de la photo et son cerne s'effacent sous le vrai : ruminantEyes.js)
   float dEye = length(vec3(abs(p.x), p.yz) - gEye.xyz) / gEye.w;
   detail = mix(1.0, detail, mix(1.0, smoothstep(1.8, 4.2, dEye), head));
+  // (limites des couleurs : irrégulières, mèche par mèche — tirées au cordeau, elles faisaient un animal peint)
+  vec3 rest = p;
+  float tuftEdge = gNoise(p * vec3(70.0, 22.0, 70.0)) + gNoise(p * vec3(190.0, 60.0, 190.0)) * 0.6 - 0.8;
+  p.yz += tuftEdge * vec2(0.03, 0.012);
   // (repères : le tronc entre les épaules et les hanches ; dessous du ventre ; bas des pattes sous le genou / jarret)
   float trunkZ = smoothstep(gLand.z - 0.04, gLand.z + 0.06, p.z) * (1.0 - smoothstep(gLand.w - 0.06, gLand.w + 0.04, p.z));
   float hl = (p.y - gLand.x) / max(0.02, gLand.y - gLand.x);
@@ -203,6 +207,7 @@ const COLOR_F = /* glsl */ `
     float fr = max(smoothstep(edge - 0.015, edge + 0.015, p.z), head);
     col = mix(gLight, gDark, fr);
   }
+  p = rest;
   // Poil ras : sens du poil (stries fines vers l'arrière et vers le bas), dos un peu plus foncé, bas des flancs plus
   // clair et plus chaud (le soleil l'éclaircit moins, le ventre reflète l'herbe) — la robe unie faisait du plastique.
   {
@@ -297,7 +302,7 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v4';
+  mat.customProgramCacheKey = () => 'goat-coat-v5';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

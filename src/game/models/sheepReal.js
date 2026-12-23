@@ -21,6 +21,7 @@ import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { makeSheepUniforms, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
+import { hoofCenters } from './ruminantHooves.js';
 import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { GO_HOLD, restSeedOf, risingToGo } from './ruminantRest.js';
@@ -49,7 +50,7 @@ export const FAR_STEP = 2;
 export const NATURAL_SPEED = { walk: 0.77, trot: 2.12, run: 5.0 };
 
 /** Mèches longues : un point de peau par sow² (m), écart entre deux mèches, largeur, nombre (qualité haute, basse). */
-const LONG_LOCKS = { sow: 0.02, gap: 0.021, width: 0.044, max: 900, maxLow: 520 };
+const LONG_LOCKS = { sow: 0.02, gap: 0.021, width: 0.044, max: 900, maxLow: 440 };
 const LOCK_LOOK = ruminantLookUniforms('sheep');
 const MOVING = ['walk', 'trot', 'run'];
 const ONCE = ['bleat', 'lie_down', 'get_up', 'jump'];
@@ -714,6 +715,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   uniforms.sKnee.value.set(M.kneeY[0], M.kneeY[1], M.kneeY[2], (M.hipZ + M.shZ) / 2);
   uniforms.sHead.value.set(M.eye.z, M.eye.y, M.noseZ, M.skull.y);
   uniforms.sEye.value.set(M.eyeL.c.x, M.eyeL.c.y, M.eyeL.c.z, M.eyeL.r);
+  uniforms.sClaw.value.set(...hoofCenters({ pos: S.pos, mask: base.prim.mask, count: base.prim.count, middle: uniforms.sKnee.value.w }));
   if (base.extras.nostril) uniforms.sNostril.value.fromArray(base.extras.nostril).y += S.rise;
   const { mat, depth } = sheepMaterial(base.prim.material, uniforms);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox, skeleton, meshes: [], anim: null,

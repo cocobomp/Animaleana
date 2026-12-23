@@ -23,8 +23,15 @@ export const RUMINANT_LOOK = {
 };
 
 /** Albédo (luminance linéaire) au-delà duquel une robe claire est comprimée, et pente au-delà. */
-const ALBEDO_KNEE = 0.62;
-const ALBEDO_SLOPE = 0.55;
+const ALBEDO_KNEE = 0.26;
+const ALBEDO_SLOPE = 0.34;
+
+/** La même retenue pour une couleur posée hors du shader de robe (paupières) : renvoie la couleur, modifiée. */
+export function softenAlbedo(color) {
+  const lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+  if (lum > ALBEDO_KNEE) color.multiplyScalar((ALBEDO_KNEE + (lum - ALBEDO_KNEE) * ALBEDO_SLOPE) / lum);
+  return color;
+}
 
 /** Rugosité du mufle humide, des cornes et des onglons. */
 const ROUGH = { wet: 0.3, horn: 0.42, hoof: 0.5 };
@@ -75,8 +82,8 @@ float ruGloss = 0.0;
 vec3 ruWrapAcc = vec3(0.0);
 vec3 ruBackAcc = vec3(0.0);`;
 
-// Albédo des robes très claires ramené dans le vrai (laine, poil blanc : 0,7 à 0,8 au plus, pas 0,9) : au soleil de
-// midi, le blanc saturait à l'écran et la laine perdait tout son relief.
+// Albédo des robes très claires ramené dans le vrai (laine, poil blanc : 0,45 à 0,5) : dans le jeu, au
+// soleil, un blanc plus clair saturait à l'écran — aplat crème, la laine sans aucun relief au téléphone.
 const FRAG_ALBEDO = /* glsl */ `
 {
   float ruL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -84,7 +91,7 @@ const FRAG_ALBEDO = /* glsl */ `
   if (ruL > ruT) {
     diffuseColor.rgb *= (ruT + (ruL - ruT) * ${ALBEDO_SLOPE.toFixed(2)}) / ruL;
     // (blanc un peu crème, comme un vrai poil blanc : en gris neutre, il bleuissait à l'ombre)
-    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.03, 1.0, 0.93), smoothstep(ruT, 0.85, ruL));
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.01, 1.0, 0.97), smoothstep(ruT, 0.85, ruL));
   }
 }`;
 

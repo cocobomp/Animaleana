@@ -7,8 +7,10 @@
 
 import * as THREE from 'three';
 
-const TURNS = 18;
-const GLOBE_RINGS = 5;
+import { softenAlbedo } from './ruminantLook.js';
+
+const TURNS = 14;
+const GLOBE_RINGS = 4;
 /** Globe découvert (rad, depuis l'axe du regard) : le reste est derrière les paupières. */
 const GLOBE_OPEN = 1.35;
 /** Fente des paupières (× rayon) : demi-largeur, demi-hauteur en haut et en bas. */
@@ -129,7 +131,7 @@ export function ruminantEyeMaterial(coat, iris = 0xa8854a) {
   const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   // (bord des paupières : peau nue, sombre ; brun rosé sur une face blanche)
   const skin = c.clone().multiplyScalar(0.35).lerp(new THREE.Color(0x4a332b), 0.3 + 0.5 * Math.min(1, lum * 1.4));
-  const uniforms = { eCoat: { value: c }, eSkin: { value: skin }, eIris: { value: new THREE.Color(iris) } };
+  const uniforms = { eCoat: { value: softenAlbedo(c) }, eSkin: { value: skin }, eIris: { value: new THREE.Color(iris) } };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, name: 'ruminant_eye' });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);

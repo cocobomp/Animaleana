@@ -234,7 +234,7 @@ export class ManagementView {
     if (mode === 'build') this.construct.open('hud');
     this.refreshBar();
     this.refreshLabels();
-    if (mode !== 'build') this.ui.toast(t('mgmt_hint'), 6000);
+    if (mode !== 'build') this.ui.toast(t('mgmt_hint'), 6000, { group: 'mgmt' });
   }
 
   exit() {

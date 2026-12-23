@@ -8,7 +8,7 @@ import { drawWithoutNearAnimals } from './nearAnimals.js';
 import { CastBlobs } from './castBlobs.js'; // silhouettes au sol de ce qui bouge, sur téléphone
 import { ImageFinish } from './imageFinish.js'; // occlusion ambiante et halo (qualité haute)
 import { preloadModels, loadModel, MODELS } from './assets.js';
-import { preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
+import { preloadLeaves, preloadTextures, preloadWorldTextures, WORLD_TEX_WAIT_MS } from './textureAssets.js';
 import { REAL_HORSE_KEY, horseView, realHorseBase } from './models/horseReal.js'; // cheval réaliste : chargé à part
 import { REAL_DOG_KEYS, realDogBase } from './models/dogReal.js'; // chiens réalistes : chargés après le cheval
 import { REAL_SHEEP_KEY, realSheepBase } from './models/sheepReal.js'; // mouton réaliste : chargé après les chiens
@@ -123,6 +123,7 @@ import { openStructure } from '../ui/construction.js';
 import { runMenuKey } from '../ui/controls.js'; // ⌨️ J le journal, P la pause, H les touches, Échap le menu
 import { isDesk } from '../ui/dom.js';
 import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépare… » pendant warmUp
+import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
 import { applyCoreLayout, setCorePresence } from './coreLayout.js';
@@ -345,11 +346,9 @@ export class Game {
       && k !== REAL_COW_KEY && k !== REAL_BULL_KEY
       && !dogKeys.includes(k) && !catKeys.includes(k) && !rabbitKeys.includes(k) && !BIRD_MODEL_KEYS.includes(k)
       // (personnages réalistes, 0,4 à 0,75 Mo chacun : demandés par chaque personnage qui en a besoin, avatarBody.js)
-      && !k.startsWith('human_')));
+      // (corps dessinés, 0,6 Mo : pareil, et tous après le cheval)
+      && !k.startsWith('human_') && !k.startsWith(AVATAR_BODY_KEY)));
     const horse = others.then(() => loadModel(REAL_HORSE_KEY));
-    // Oiseaux réalistes (poule ≈ 0,17 Mo, coq ≈ 0,21 Mo, moineau ≈ 0,08 Mo) : demandés après le cheval, jamais attendus ;
-    // les objets du jour des scènes de soin les prennent dès qu'ils sont là (care/extras.js), les dessinés en attendant.
-    horse.then(() => preloadModels(BIRD_MODEL_KEYS));
     // (les textures photographiées des scènes de soin, ≈ 150 Ko : textureAssets.js)
     others.then(() => preloadTextures());
     // Chiens réalistes (shiba ≈ 0,85 Mo, jack ≈ 0,5 Mo) : demandés après le cheval, jamais attendus à l'ouverture ;
@@ -364,6 +363,9 @@ export class Game {
       if (list.some(Boolean)) this.onRealCats(list);
       return list.filter(Boolean).length;
     });
+    // Oiseaux réalistes (poule ≈ 0,17 Mo, coq ≈ 0,21 Mo, moineau ≈ 0,08 Mo) et corps dessinés : demandés après les chiens,
+    // jamais attendus ; les objets du jour des scènes de soin prennent les oiseaux dès qu'ils sont là (care/extras.js).
+    this.realDogsReady.then(() => preloadModels([...BIRD_MODEL_KEYS, ...Object.values(BODY_KEYS)]));
     // Lapins réalistes (lapin gris ≈ 0,6 Mo, bélier ≈ 0,45 Mo) : demandés après les chats, jamais attendus ; les lapins
     // prennent le modèle réaliste dès qu'il arrive (onRealRabbits), le lapin procédural (animalModel.js) en attendant.
     this.realRabbitsReady = this.realCatsReady.then(() => Promise.all(rabbitKeys.map((k) => loadModel(k)))).then((list) => {
@@ -391,13 +393,17 @@ export class Game {
     // Sol, murs et toits de la ferme (≈ 1,5 Mo de photos, textureAssets.js) : attendus au plus WORLD_TEX_WAIT_MS avant
     // de construire la ferme ; plus tard (réseau lent), le sol peint passe aux photos dès qu'elles arrivent.
     const texStart = performance.now();
-    const worldTextures = preloadWorldTextures().then(() => {
+    const isAutumn = seasonOf(new Date()) === 'autumn';
+    const worldTextures = preloadWorldTextures({ hasLeaves: isAutumn }).then(() => {
       this.worldTexturesMs = Math.round(performance.now() - texStart); // (mesure : temps de chargement des photos)
       this.world?.refreshGroundPhotos?.();
     });
     const worldTexturesOrLate = Promise.race([worldTextures, new Promise((r) => setTimeout(r, WORLD_TEX_WAIT_MS))]);
     this.modelsReady = Promise.all([others, Promise.race([horse, grace]), worldTexturesOrLate])
       .then(([n]) => { this.modelsLoaded = true; return n; });
+    // (les bruitages, 1,4 Mo : après ce que la ferme attend, les sons fabriqués en attendant)
+    this.audio.samplesAfter = this.modelsReady;
+    if (!isAutumn) this.realCowReady.then(preloadLeaves).then(() => this.world?.refreshGroundPhotos?.());
     this.realHorseReady = horse.then((gltf) => {
       if (gltf) this.onRealHorse(gltf);
       else this.showFallbackHorses(); // (chargement impossible : l'ancien cheval, plutôt que pas de cheval)
@@ -807,6 +813,7 @@ export class Game {
     }
     this.loadPlace(profile.place);
     this.running = true;
+    this.arrivedAt = performance.now();
     this.clock.getDelta();
     this.warmUp?.(profile);
     this.ui.onStart(this);
@@ -1714,6 +1721,7 @@ export class Game {
     this.world.updateClouds(dt);
     showSeasonGround(this, dt);
     this.player.torch.intensity = (1 - day) * 6;
+    if (day < 1) this.player.aimTorch(this.camera);
     const flash = this.weather3d.update(dt, this.camera.position);
     if (flash) this.world.hemi.intensity += flash * 3;
     // Le tonnerre suit l'éclair, un peu après.
@@ -1901,16 +1909,27 @@ export class Game {
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.8) this.occluders.push(o);
       });
+      this.roofs = this.occluders.filter((o) => o.userData.noOccluder === false); // (murs et toits des bâtiments : bakeMeshes)
+      this.occluderHits = [[], []];
       this.faded = new Set();
     }
-    const head = this.player.position.clone();
-    head.y += this.player.eyeHeight * 0.8;
-    const dir = head.clone().sub(this.camera.position);
+    // Une image sur deux, la tête (tout ce qui est grand) ou les hanches (murs et toits seulement : un toit bas cachait
+    // le corps et laissait dépasser la tête).
+    const isHips = (this.occluderTurn = !this.occluderTurn);
+    const target = this.player.position.clone();
+    target.y += this.player.eyeHeight * (isHips ? 0.5 : 0.8);
+    const dir = target.sub(this.camera.position);
     const len = dir.length();
     this.raycaster.set(this.camera.position, dir.normalize());
     this.raycaster.far = len - 0.3;
-    const hits = new Set(this.raycaster.intersectObjects(this.occluders, false).map((h) => h.object));
+    this.occluderHits[isHips ? 1 : 0] = this.raycaster.intersectObjects(isHips ? this.roofs : this.occluders, false).map((h) => h.object);
     this.raycaster.far = Infinity;
+    const hits = new Set(this.occluderHits.flat());
+    // (un toit touché s'efface en entier : ses rives, son faîtage et sa neige restaient en travers de l'image)
+    for (const o of [...hits]) {
+      if (o.userData.noOccluder !== false) continue;
+      for (const part of o.parent.children) if (part.userData.noOccluder === false) hits.add(part);
+    }
     for (const o of hits) {
       if (this.faded.has(o)) continue;
       if (!o.userData.fadeMat) {

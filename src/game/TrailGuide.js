@@ -773,7 +773,9 @@ class GuidedRideSession extends ActivitySession {
 
     // Départ : tout le monde en file derrière nous.
     const first = this.points[0];
-    const heading = Math.atan2(first.x - STABLE_DOOR.x, first.z - STABLE_DOOR.z);
+    // (vers le passage libre, pas droit sur la balise : l'écurie est souvent entre les deux, on partait face au mur)
+    const way = navTarget(new THREE.Vector3(STABLE_DOOR.x, 0, STABLE_DOOR.z), new THREE.Vector3(first.x, 0, first.z)) ?? first;
+    const heading = Math.atan2(way.x - STABLE_DOOR.x, way.z - STABLE_DOOR.z);
     this.teleportPlayer(STABLE_DOOR.x, STABLE_DOOR.z, heading);
     this.riders.forEach((r, i) => {
       r.e.position.set(STABLE_DOOR.x - Math.sin(heading) * r.gap * (i + 1), 0, STABLE_DOOR.z - Math.cos(heading) * r.gap * (i + 1));
@@ -1097,7 +1099,8 @@ class GuidedRideSession extends ActivitySession {
       this.arrow.scale.setScalar(lost || help ? 1.4 : 1);
     }
     this.markers.forEach((m, i) => {
-      m.visible = i >= this.next;
+      // (l'arrivée est au point de départ : son panneau, planté dans notre cheval, ne se montre qu'au retour)
+      m.visible = i >= this.next && (this.points[i].kind !== 'finish' || i - this.next <= 1);
       m.userData.ring.material.opacity = i === this.next ? 0.55 + Math.sin(this.time * 5) * 0.3 : 0.35;
     });
     this.updateConvoy(dt);

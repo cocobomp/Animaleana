@@ -14,7 +14,8 @@ import {
 } from '../sim/competitions.js';
 import { equip, owned } from '../sim/gear.js'; // seller le cheval avec ce qu'il y a dans le coffre
 import { competitionVenueModel } from './models/venue.js';
-import { spectators, numberTexture } from './models/course.js';
+import { numberTexture } from './models/course.js';
+import { spectators } from './models/spectators.js';
 import { mulberry32 } from '../sim/rng.js';
 import { addStat, earn, isSandbox } from '../sim/profile.js';
 import { emojiTexture } from './textures.js';

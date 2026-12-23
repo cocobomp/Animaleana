@@ -33,6 +33,7 @@ const FAR = 2600;
 const TREES = { countryside: 1, beach: 0.7, mountain: 1.2, tundra: 0.3, prairie: 0.4, garden: 1.1, mediterranean: 0.65, outback: 0.35 };
 // La halte se montre avant qu'on y arrive (m) ; elle demande cette place (m, devant et derrière elle).
 const HALT = { seen: 280, clear: 42, brake: 1.2 };
+const SHEET_ROUND = 28; // (px : les coins arrondis de la fiche laissent voir la scène)
 const BEAM = 5; // (force des phares sur la route, la nuit)
 const FALLEN = { autumn: 0.5 };
 const FLOWERS = { spring: 0.6, summer: 0.45 };
@@ -361,8 +362,24 @@ export class RoadView {
     this.pitch = look.pitch;
   }
 
+  /** La même finition d'image que la ferme. Sur un téléphone debout, rien n'est peint sous la fiche du trajet. */
   render() {
-    this.game.drawScene(this.scene, this.camera); // (la même finition d'image que la ferme)
+    const { game } = this;
+    const hidden = this.sheetSide || game.finish ? 0 : Math.floor((this.sheetH ?? 0) - SHEET_ROUND);
+    if (hidden <= 0) {
+      game.drawScene(this.scene, this.camera);
+      return;
+    }
+    const { renderer } = game;
+    const { innerWidth: w, innerHeight: h } = window;
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, hidden, w, h - hidden);
+    try {
+      game.drawScene(this.scene, this.camera);
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setScissor(0, 0, w, h);
+    }
   }
 
   dispose() {

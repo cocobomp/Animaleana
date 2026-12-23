@@ -36,12 +36,12 @@ const FLOWER_PURPLE = [0.5, 0.26, 0.62];
 const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
 const luma = (a) => a.reduce((sum, v, i) => sum + v * LUMA_W[i], 0).toFixed(4);
 
-/** Les photos du sol, si toutes sont chargées (sinon null : le sol peint). */
+/** Les photos du sol, si toutes sont chargées (sinon null : le sol peint). Les feuilles mortes, elles, peuvent manquer (null). */
 export function groundPhotos() {
   const out = {};
   for (const [k, d] of Object.entries(GROUND_TEX)) {
     const tex = sharedTexture(d.file);
-    if (!tex) return null;
+    if (!tex && k !== 'leaves') return null;
     out[k] = tex;
   }
   out.prints = sharedTexture(ARENA_TEX.color); // (empreintes de sabots, dans la neige)
@@ -330,9 +330,11 @@ roughnessFactor = mix(roughnessFactor, 0.07, gPool);`);
 export function terrainMaterial({ high, dirt, look }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const photos = look?.mask ? groundPhotos() : null;
-  mat.userData.photo = !!photos;
+  const wantsLeaves = (look?.leaves ?? 0) > 0;
+  // (en automne sans les feuilles encore : World.refreshGroundPhotos refait la matière à leur arrivée)
+  mat.userData.photo = !!photos && (!wantsLeaves || !!photos.leaves);
   if (photos) {
-    const leaves = (look.leaves ?? 0) > 0;
+    const leaves = wantsLeaves && !!photos.leaves;
     const flowers = (look.flowers ?? 0) > 0;
     if (leaves) mat.defines = { ...mat.defines, GROUND_LEAVES: '' };
     if (flowers) mat.defines = { ...mat.defines, GROUND_FLOWERS: '' };

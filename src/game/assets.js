@@ -8,6 +8,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
+import { gfx } from './gfx.js';
+
 /** Interrupteur général : false = tout en procédural, comme avant. */
 export const USE_GLTF = true;
 
@@ -104,6 +106,29 @@ function getLoader() {
   return loader;
 }
 
+// Téléphone : côté (px) du relief des personnages (sur un écran de téléphone, 1024 ne se voit pas : 4 Mo de trop chacun).
+const PHONE_NORMAL = 512;
+
+/** Réduit une image de texture à size px de côté (dans une toile), si elle est plus grande. */
+function shrinkTexture(tex, size) {
+  const img = tex?.image;
+  if (!(img?.width > size) || typeof document === 'undefined') return;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = Math.round((size * img.height) / img.width);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  tex.image = canvas;
+  tex.needsUpdate = true;
+  img.close?.();
+}
+
+/** Sur téléphone, les personnages réalistes ont un relief plus petit. */
+function lightenCharacter(gltf) {
+  gltf.scene.traverse((o) => {
+    for (const m of [].concat(o.material ?? [])) shrinkTexture(m.normalMap, PHONE_NORMAL);
+  });
+}
+
 /** Prépare un modèle chargé : ombres, géométries partagées (non libérées par disposeModel). */
 function prepare(gltf) {
   gltf.scene.traverse((o) => {
@@ -126,6 +151,7 @@ export function loadModel(key) {
   const embedded = window.__ANIMADICHELLE_MODELS__?.[file];
   const p = getLoader().loadAsync(embedded ?? BASE + file)
     .then((gltf) => {
+      if (gfx.quality === 'low' && key.startsWith('human_')) lightenCharacter(gltf);
       loaded.set(key, prepare(gltf));
       return gltf;
     })

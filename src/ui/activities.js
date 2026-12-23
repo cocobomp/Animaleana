@@ -420,8 +420,8 @@ export class ActivityHud {
       h('div', { class: 'actv-top' },
         h('div', { class: 'actv-title' }, h('span', {}, `${icon} ${title}`),
           h('button', { class: 'actv-quit', 'aria-label': t('actv_quit'), title: t('actv_quit'), onClick: onQuit }, '✕')),
-        this.statsEl, this.toggleEl),
-      this.hintEl, this.bigEl, this.controls);
+        this.statsEl, this.toggleEl, this.hintEl), // (la consigne sous la carte, quelle que soit sa hauteur)
+      this.bigEl, this.controls);
     ui.root.append(this.root);
   }
 

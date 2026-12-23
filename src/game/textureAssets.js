@@ -91,9 +91,12 @@ export function preloadTextures() {
  */
 export const WORLD_TEX_WAIT_MS = 2500;
 
-/** Pré-charge les textures du décor de la ferme (sol, murs, toits) : la ferme les attend au plus WORLD_TEX_WAIT_MS. */
-export function preloadWorldTextures() {
-  const ground = Object.values(GROUND_TEX).map((d) => loadTexture(d.file, { srgb: !!d.srgb }));
+/**
+ * Pré-charge les textures du décor de la ferme (sol, murs, toits) : la ferme les attend au plus WORLD_TEX_WAIT_MS.
+ * hasLeaves : aussi les feuilles mortes (l'automne) ; sinon, elles viennent plus tard (preloadLeaves).
+ */
+export function preloadWorldTextures({ hasLeaves = true } = {}) {
+  const ground = Object.values(GROUND_TEX).filter((d) => hasLeaves || d !== GROUND_TEX.leaves).map((d) => loadTexture(d.file, { srgb: !!d.srgb }));
   const walls = Object.values(BUILDING_TEX).flatMap((d) => [
     loadTexture(d.color, { srgb: true }),
     d.normal ? loadTexture(d.normal) : null,
@@ -101,6 +104,9 @@ export function preloadWorldTextures() {
   const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
   return Promise.all([...ground, ...walls, ...arena]);
 }
+
+/** Les feuilles mortes du sol : pour un voyage dans un lieu en automne. */
+export const preloadLeaves = () => loadTexture(GROUND_TEX.leaves.file, { srgb: true });
 
 /** Texture déjà chargée, partagée par tous les décors (synchrone ; null sinon) : jamais libérée. */
 export function sharedTexture(file) {

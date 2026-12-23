@@ -144,6 +144,12 @@ function mouthOf(entity, out) {
 /** Les allures de rideGait (0, 1, 2) : src/sim/horseGait.js. */
 const STRIDE_GAITS = ['walk', 'trot', 'gallop'];
 
+// Lanterne du soir : sa place devant le personnage, sa distance vers la caméra, et la distance (m) de la caméra en dessous
+// de laquelle elle reste devant.
+const TORCH_AHEAD = new THREE.Vector3(0, 2.1, 0.75);
+const TORCH_REACH = 1.5;
+const TORCH_NEAR = 2;
+
 export class Player {
   constructor(scene, world, look) {
     this.scene = scene;
@@ -160,8 +166,21 @@ export class Player {
     // Lanterne du soir, un peu devant le personnage : les visages (le sien, ceux qu'on croise) sont
     // éclairés de face plutôt que d'en haut (le bas du visage, avec la bouche, restait dans le noir).
     this.torch = new THREE.PointLight(0xffd9a0, 0, 14, 1.6);
-    this.torch.position.set(0, 2.1, 0.75);
+    this.torch.position.copy(TORCH_AHEAD);
     this.root.add(this.torch);
+  }
+
+  /**
+   * Met la lanterne du soir du côté de la caméra : devant lui, elle éclairait un visage qu'on ne voit pas, et laissait
+   * une silhouette noire. En première personne (caméra trop près), elle reste devant.
+   */
+  aimTorch(camera) {
+    const to = this.torch.position.copy(camera.position);
+    this.root.worldToLocal(to);
+    to.y = 0;
+    const far = to.length();
+    if (far < TORCH_NEAR) to.copy(TORCH_AHEAD);
+    else to.multiplyScalar(TORCH_REACH / far).setY(TORCH_AHEAD.y);
   }
 
   setAvatar(look) {

@@ -53,6 +53,11 @@ export class StillShadows {
     world.sun.castShadow = true;
     Object.assign(world.sun.shadow, BIAS);
     world.sun.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
+    // (la même carte que celle de three.js, avec une profondeur sur 16 bits au lieu de 32 : 8 Mo de moins)
+    world.sun.shadow.map = new THREE.WebGLRenderTarget(MAP_SIZE, MAP_SIZE, {
+      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(MAP_SIZE, MAP_SIZE, THREE.UnsignedShortType),
+    });
+    world.sun.shadow.map.texture.name = 'ombres-ferme';
     // (le rendu des ombres cache un instant tout ce qui bouge : sa silhouette resterait figée au sol)
     const draw = map.render;
     map.render = (lights, scene, camera) => {

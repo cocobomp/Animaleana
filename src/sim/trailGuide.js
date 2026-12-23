@@ -323,7 +323,7 @@ export function otherRoute(placeId, routeId) {
   return list.find((r) => r !== routeId) ?? list[0];
 }
 
-export const STABLE_DOOR = { x: -15.5, z: -4 };
+export const STABLE_DOOR = { x: -13.2, z: -4 }; // (à côté des bottes rangées le long de l'écurie)
 export const LODGE_DOOR = { x: 0, z: -10.5 };
 
 /**

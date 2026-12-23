@@ -47,15 +47,15 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
+    const v18 = ['newLook'];
     const v17 = ['yourFarm'];
-    const v16 = ['valley'];
-    expect(news.NEWS_ID).toBe('cheval17');
-    expect(keys('cheval16')).toEqual(v17);
-    expect(keys('cheval15')).toEqual([...v17, ...v16]);
+    expect(news.NEWS_ID).toBe('cheval18');
+    expect(keys('cheval17')).toEqual(v18);
+    expect(keys('cheval16')).toEqual([...v18, ...v17]);
     // (plus ancienne, ou jamais vue : au plus les deux dernières listes, pas un mur de texte)
-    expect(keys('cheval10')).toEqual([...v17, ...v16]);
-    expect(keys('cheval2')).toEqual([...v17, ...v16]);
-    expect(keys(undefined)).toEqual([...v17, ...v16]);
+    expect(keys('cheval10')).toEqual([...v18, ...v17]);
+    expect(keys('cheval2')).toEqual([...v18, ...v17]);
+    expect(keys(undefined)).toEqual([...v18, ...v17]);
     expect(keys(news.NEWS_ID)).toEqual([]);
   });
 
@@ -86,16 +86,16 @@ describe('quoi de neuf', () => {
     const ui = { game: { profile: { animals: [{}], newsSeen: 'cheval11' } }, showModal: (c) => shown.push(c), hideModal() {} };
     expect(news.maybeShowNews(ui)).toBe(true);
     expect(shown).toHaveLength(1);
-    expect(find(shown[0], 'news-list').children).toHaveLength(2); // (celle de « cheval17 » et celle de « cheval16 »)
+    expect(find(shown[0], 'news-list').children).toHaveLength(2); // (celle de « cheval18 » et celle de « cheval17 »)
     expect(ui.game.profile.newsSeen).toBe(news.NEWS_ID);
     expect(news.maybeShowNews(ui)).toBe(false);
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval17 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval18 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm']) {
+      for (const k of ['hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

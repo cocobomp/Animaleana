@@ -1,5 +1,5 @@
 // Modèles 3D des activités : obstacles de saut, agility, terrain de concours, tribunes,
-// spectateurs, scène de spectacle, balises de balade et points de vue.
+// scène de spectacle, balises de balade et points de vue.
 // Chaque obstacle regarde vers +Z : on le franchit en allant vers +Z (on le tourne ensuite selon son cap).
 
 import * as THREE from 'three';
@@ -378,38 +378,6 @@ export function agilityObstacle(type, n) {
 }
 
 // ---------------------------------------------------------------- public et spectacle
-
-/** Spectateurs assis (corps + tête en instances), avec des couleurs variées. cheer(t, power) les fait sauter. */
-export function spectators(seats, rng = Math.random) {
-  const g = new THREE.Group();
-  const n = seats.length;
-  const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.17, 0.32, 3, 8), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
-  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.7 }), n);
-  const tops = [0xe0473a, 0x2f6fd8, 0xffcf2e, 0x2f9a4a, 0xb070ff, 0xff8a1f, 0xf2f2f2, 0x23302a, 0xff7ab0];
-  const skins = [0xf1c7a5, 0xe8b796, 0xc68a62, 0x8d5a3b, 0x5a3a26, 0xf6d7bd];
-  const c = new THREE.Color();
-  const data = seats.map(([x, y, z], i) => {
-    body.setColorAt(i, c.setHex(tops[Math.floor(rng() * tops.length)]));
-    head.setColorAt(i, c.setHex(skins[Math.floor(rng() * skins.length)]));
-    return { x, y, z, phase: rng() * 10, k: 0.6 + rng() * 0.8 };
-  });
-  g.add(body, head);
-  const m4 = new THREE.Matrix4();
-  const update = (time = 0, power = 0) => {
-    data.forEach((d, i) => {
-      const jump = power > 0 ? Math.max(0, Math.sin(time * 9 * d.k + d.phase)) * 0.22 * power : Math.sin(time * 1.3 + d.phase) * 0.01;
-      body.setMatrixAt(i, m4.makeTranslation(d.x, d.y + 0.33 + jump, d.z));
-      head.setMatrixAt(i, m4.makeTranslation(d.x, d.y + 0.78 + jump, d.z));
-    });
-    body.instanceMatrix.needsUpdate = true;
-    head.instanceMatrix.needsUpdate = true;
-  };
-  update();
-  body.instanceColor.needsUpdate = true;
-  head.instanceColor.needsUpdate = true;
-  g.userData.cheer = update;
-  return g;
-}
 
 /** Scène ronde du spectacle avec des tours de projecteurs. Renvoie { group, lamps } (positions des lampes). */
 export function showStage() {

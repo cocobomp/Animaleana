@@ -910,8 +910,12 @@ export class Tutorial {
     const place = (el, gap = 6) => {
       if (!el || el.hidden) return;
       // Dans la colonne du suivi de quête, ou du détail du temps déplié : on commence juste dessous.
+      // (rien d'affiché dedans pour l'instant — pastilles d'état effacées à cheval — : aussi, sinon elles revenaient
+      // derrière le suivi de quête)
+      const at = el.getBoundingClientRect();
+      const isEmpty = el === ui.statusBar && at.width === 0;
       for (const box of [side, more]) {
-        if (besideSide(box, el.getBoundingClientRect()) && y < box.bottom + gap) y = box.bottom + gap;
+        if ((besideSide(box, at) || (isEmpty && !!box)) && y < box.bottom + gap) y = box.bottom + gap;
       }
       const top = `${Math.round(y)}px`;
       if (el.style.top !== top) el.style.top = top;

@@ -38,6 +38,7 @@ export const BABIES_FR = {
   bb_waitsYou: '{name} t\'attend',
   bb_waitsText: 'Elle est couchée dans son nid. Elle t\'attend.',
   bb_go: 'J\'y vais',
+  wish_btn_birth: 'J\'y vais : {name} t\'attend',
   bb_later: 'Plus tard',
   mem_born: '{name} est né sous tes yeux',
   mem_born_f: '{name} est née sous tes yeux',
@@ -136,6 +137,7 @@ export const BABIES_EN = {
   bb_waitsYou: '{name} is waiting',
   bb_waitsText: 'She is lying in her nest. She is waiting for you.',
   bb_go: 'I\'m coming',
+  wish_btn_birth: 'I\'m coming: {name} is waiting',
   bb_later: 'Later',
   mem_born: '{name} was born before your eyes',
 

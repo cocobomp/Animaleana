@@ -11,6 +11,8 @@ const MODEL = 'cour';
 const PLANTS = new Set(['sorrel', 'fern', 'gazania']);
 // Pente à partir de laquelle la neige tient sur les objets et sur les plantes (snowCap.js).
 const SNOW = { solid: 0.62, plant: 0.8 };
+// Feuilles et pétales éclaircis : la photo, prise à l'ombre, paraît éteinte au soleil de la cour.
+const PLANT_GAIN = 1.6;
 const shapes = new Map(); // clé -> géométrie à plat (jamais donnée : on en pose des copies)
 
 /** Vrai si les vrais objets sont chargés (sinon : les formes simples). */
@@ -51,7 +53,10 @@ function atlasMaterial(isPlant) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.85 });
   if (gfx.quality === 'high') Object.assign(m, { normalMap, roughnessMap, metalnessMap: roughnessMap, roughness: 1, metalness: 0.8 });
   if (isPlant) Object.assign(m, { alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0 });
+  if (isPlant) m.color.setScalar(PLANT_GAIN);
   m.userData.snow = isPlant ? SNOW.plant : SNOW.solid;
+  // (téléphone : ces petites plantes ne portent pas d'ombre)
+  if (isPlant && gfx.quality !== 'high') m.userData.isShadeless = true;
   if (isPlant) m.userData.plant = 'tuft'; // (fanées l'hiver : winterPlants.js)
   return m;
 }

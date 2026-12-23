@@ -94,7 +94,6 @@ export function addFarmProps(world, group, west = null) {
   }
   if (west) addWestDecor(b, M, world, west);
   for (const mesh of b.build(group)) {
-    // (téléphone : les petites plantes ne portent pas d'ombre)
-    if (mesh.material.userData.plant && world.quality !== 'high') mesh.castShadow = false;
+    if (mesh.material.userData.isShadeless) mesh.castShadow = false;
   }
 }

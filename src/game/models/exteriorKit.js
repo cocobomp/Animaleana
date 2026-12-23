@@ -83,10 +83,10 @@ export function windowUnit(parent, K, { at, dir = 1, alongX = true, w = 0.95, h 
     const b = new MeshBatch();
     const put = yardKit(b, (K.yard ??= {}));
     if (put) {
-      const tufts = gfx.quality === 'high' ? 4 : 2;
+      const tufts = gfx.quality === 'high' ? 5 : 2;
       for (let i = 0; i < tufts; i++) {
         const fx = (i / (tufts - 1) - 0.5) * w * (tufts > 2 ? 0.86 : 0.5);
-        put('gazania', [fx, y + 0.1, 0.2], i * 2.3, 2.7);
+        put('gazania', [fx, y + 0.11, 0.17], [0.5, i * 2.3, 0], 2.9); // (penchés vers la cour : on voit les fleurs)
         if (i % 2 && tufts > 2) put('fern', [fx - w * 0.14, y + 0.08, 0.22], i, [0.62, 0.7, 0.45]);
       }
       b.build(g, { shadow: false });

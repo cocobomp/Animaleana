@@ -10,7 +10,7 @@ import { beam, hay, hayPatch, iron, painted, PAINT, plain, rawStone, rod, square
 import { yardKit } from './models/yardKit.js';
 
 const TWINE = 0xb39b70;
-const CURB_STONES = 15;
+const CURB_STONES = { high: 15, low: 11 };
 /** Rayon de la bordure de pierres au pied de l'arbre (m). */
 export const CURB_RADIUS = 1.15;
 
@@ -55,19 +55,20 @@ function tuft(b, M, [x, y, z], k, scale = 1) {
   }
   if (k % 3 === 2) M.put('fern', [x, y - 0.02, z], k * 1.7, 1.05 * scale);
   else {
-    M.put('gazania', [x, y, z], k * 2.1, 3.3 * scale);
+    M.put('gazania', [x, y, z], [(k % 2 ? 0.3 : -0.3), k * 2.1, 0.15], 3.5 * scale);
     if (gfx.quality === 'high') M.put('sorrel', [x + 0.1 * scale, y, z + 0.06], k, 4 * scale);
   }
 }
 
-/** Tonneau en chêne cerclé de fer. */
+/** Tonneau en chêne cerclé de fer (téléphone : la même silhouette, dix fois plus légère). */
 export function barrel(b, M, x, z, y) {
-  if (M.put) {
+  if (M.put && gfx.quality === 'high') {
     M.put('barrel', [x, y, z], x * 3 + z, [0.84, 1, 0.84]);
     return;
   }
-  b.add(new THREE.CylinderGeometry(0.3, 0.27, 0.85, 14), M.wood, [x, y + 0.425, z]);
-  for (const h of [0.15, 0.7]) b.add(new THREE.CylinderGeometry(0.305, 0.3, 0.05, 14), M.iron, [x, y + h, z]);
+  const belly = [[0, 0.83], [0.24, 0.83], [0.24, 0.86], [0.265, 0.86], [0.312, 0.43], [0.265, 0]];
+  b.add(new THREE.LatheGeometry(belly.reverse().map((p) => new THREE.Vector2(...p)), 14), M.wood, [x, y, z]);
+  for (const [h, r] of [[0.05, 0.277], [0.25, 0.3], [0.61, 0.3], [0.81, 0.277]]) b.add(new THREE.CylinderGeometry(r, r, 0.05, 14, 1, true), M.iron, [x, y + h, z]);
 }
 
 /** Pot de fleurs en terre cuite, garni (k : la touffe). */
@@ -130,10 +131,11 @@ export function lampPost(b, M, group, [x, z, y]) {
 /** Bordure de pierres brutes et massif fleuri au pied de l'arbre de la cour. */
 export function treeRing(b, M, x, z, y) {
   b.add(hayPatch(CURB_RADIUS * 1.72, CURB_RADIUS * 1.72, 0.15, 4), M.soil, [x, y + 0.03, z]);
-  for (let i = 0; i < CURB_STONES; i++) {
-    const a = (i / CURB_STONES) * Math.PI * 2 + ((i * 5) % 3) * 0.03;
+  const stones = CURB_STONES[gfx.quality === 'high' ? 'high' : 'low'];
+  for (let i = 0; i < stones; i++) {
+    const a = (i / stones) * Math.PI * 2 + ((i * 5) % 3) * 0.03;
     const r = CURB_RADIUS + (((i * 7) % 5) - 2) * 0.018;
-    const size = 1.45 + ((i * 7) % 5) * 0.13;
+    const size = (1.45 + ((i * 7) % 5) * 0.13) * Math.sqrt(CURB_STONES.high / stones);
     const at = [x + Math.cos(a) * r, y - 0.06, z + Math.sin(a) * r];
     if (M.put) M.put('stone', at, [0, i * 2.4, 0], [size * 1.15, size * 0.85, size]);
     else b.add(new THREE.DodecahedronGeometry(0.17, 1), M.stone, [at[0], y + 0.08, at[2]], [0, a, 0], [1.3, 0.62, 0.9]);

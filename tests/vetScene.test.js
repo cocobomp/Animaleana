@@ -93,7 +93,8 @@ const measured = (log, id) => log.measures.filter((m) => m.id === id && !m.r?.re
 describe('le cabinet et l\'animal en 3D', () => {
   for (const g of [
     { species: 'dog', breed: 'labrador' }, { species: 'dog', breed: 'chihuahua' }, { species: 'cat', breed: 'europeen' },
-    { species: 'rabbit', breed: 'nain' }, { species: 'horse', breed: 'selle_francais' }, { species: 'goat', breed: null },
+    { species: 'rabbit', breed: 'nain' }, { species: 'rabbit', breed: 'belier' }, { species: 'rabbit', breed: 'geant_flandres' },
+    { species: 'horse', breed: 'selle_francais' }, { species: 'goat', breed: null },
   ]) {
     it(`${g.species} ${g.breed ?? ''} : sur sa table ou sa balance, chaque zone de chaque outil dans l'image`, () => {
       const { sc, view } = makeExam(g);

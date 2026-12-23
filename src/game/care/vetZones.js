@@ -30,6 +30,7 @@ const LEG_UP = 0.5;
 const RUMP_DOWN = 0.3; // sous la queue : part de la hauteur entre la queue et le ventre
 const BODY_R = 0.24;
 const LEG_R = 0.2;
+const MIN_STANCE = 0.02; // (m) écart entre pieds avant et arrière
 const HALF_WIDTH = 0.42; // demi-largeur du tronc, en part de sa hauteur
 // Proportions de la tête (part de sa longueur, de la nuque au bout du nez).
 const EYE_ALONG = 0.4;
@@ -43,12 +44,18 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const at = (x, y, z, r) => ({ x, y, z, r });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z ?? 0) - (b.z ?? 0));
 
-/** Le sabot (ou la patte) de devant et celui de derrière les plus proches de nous (+z). bodyX : le milieu du corps. */
+/**
+ * Le sabot (ou la patte) de devant et celui de derrière les plus proches de nous (+z). bodyX : le milieu du corps, si
+ * tous les pieds sont au même endroit (le bélier ramassé a les quatre pieds devant le milieu de son corps).
+ */
 export function frontAndHind(hooves = [], bodyX = 0) {
   const nearest = (list) => list.reduce((best, p) => (!best || p.z > best.z ? p : best), null);
+  const xs = hooves.map((p) => p.x);
+  const spread = Math.max(...xs) - Math.min(...xs);
+  const splitX = spread > MIN_STANCE ? (Math.max(...xs) + Math.min(...xs)) / 2 : bodyX;
   return {
-    front: nearest(hooves.filter((p) => p.x > bodyX)),
-    hind: nearest(hooves.filter((p) => p.x <= bodyX)),
+    front: nearest(hooves.filter((p) => p.x > splitX)),
+    hind: nearest(hooves.filter((p) => p.x <= splitX)),
   };
 }
 
@@ -61,7 +68,9 @@ function bodySpots(L) {
   const r = bh * BODY_R;
   const { front, hind } = frontAndHind(L.hooves, L.body.x);
   const chestX = L.chest.x;
-  const tailX = L.tail.x;
+  // (lapin ramassé : la base de la queue est sous le ventre, rentrée dans sa croupe ronde ; la zone reste sur la peau)
+  const isTailTucked = L.rump && L.tail.y < up(GUT_UP);
+  const tailX = isTailTucked ? Math.min(L.rump.x, L.tail.x) : L.tail.x;
   const leg = (p, x) => (p ? at(p.x, lerp(p.y, low, LEG_UP), p.z, bh * LEG_R) : at(x, low * LEG_UP, zs, bh * LEG_R));
   return {
     heart: at(lerp(chestX, L.body.x, HEART_BACK), up(HEART_UP), zs, r),

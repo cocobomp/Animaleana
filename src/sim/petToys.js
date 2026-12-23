@@ -38,10 +38,9 @@ export const toysFor = (species) => Object.keys(PET_TOYS).filter((id) => PET_TOY
 /** Cette couleur existe-t-elle pour ce jouet ? Sinon, la première. */
 export const toyColor = (id, color) => (PET_TOYS[id].colors.includes(color) ? color : PET_TOYS[id].colors[0]);
 
-/** Les jouets de la maison : [{ id, color }], dans l'ordre du catalogue (un jouet inconnu est ignoré, pas effacé). */
+/** Les jouets de la maison : [{ id, color }], du premier acheté au dernier (un jouet inconnu est ignoré, pas effacé). */
 export function ownedToys(profile) {
-  const mine = profile.petToys ?? {};
-  return Object.keys(PET_TOYS).filter((id) => Object.hasOwn(mine, id)).map((id) => ({ id, color: toyColor(id, mine[id]) }));
+  return Object.entries(profile.petToys ?? {}).filter(([id]) => isToy(id)).map(([id, color]) => ({ id, color: toyColor(id, color) }));
 }
 
 export const hasToy = (profile, id) => isToy(id) && Object.hasOwn(profile.petToys ?? {}, id);

@@ -205,7 +205,8 @@ chargent pas.
   MIT (texte : `public/models/LICENSES/microsoft-rocketbox-poules.txt`). **Modifié** : os renommés, mis à l'échelle
   (poule 0,46 m, coq 0,6 m), une seule matière (couleur et normales), 9 animations ajoutées par `tools/oiseaux/make_hen.py`
   (repos, regarder, marcher en hochant la tête, début, trois becquées et fin de la becquée, manger ; le chant du coq),
-  couleurs retouchées (`tools/oiseaux/robes.mjs` : poule blanchie, queue du coq noire, crêtes rouges), textures WebP,
+  couleurs retouchées (`tools/oiseaux/robes.mjs` : poule blanchie, queue du coq noire, crêtes rouges),
+  formes et plumage retouchés (`tools/oiseaux/formes.mjs` : queue ouverte et grandes plumes, crête, yeux, pattes jaunes), textures WebP,
   compression meshopt. Fichiers : `hen.glb`, `hen_white.glb`, `rooster.glb`.
 
 ### Les petits oiseaux (MIT et CC BY 4.0)

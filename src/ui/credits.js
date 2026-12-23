@@ -212,8 +212,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, mis à l\'échelle, une seule matière, 9 animations ajoutées (repos, regarder, marcher en hochant la tête, picorer, manger), textures WebP et compression meshopt.',
-      en: 'Bones renamed, rescaled, a single material, 9 animations added (idle, looking around, walking with head bobbing, pecking, eating), WebP textures and meshopt compression.',
+      fr: 'Os renommés, mis à l\'échelle, une seule matière, 9 animations ajoutées (repos, regarder, marcher en hochant la tête, picorer, manger), queue, crête, yeux et plumage retouchés, textures WebP et compression meshopt.',
+      en: 'Bones renamed, rescaled, a single material, 9 animations added (idle, looking around, walking with head bobbing, pecking, eating), tail, comb, eyes and plumage reworked, WebP textures and meshopt compression.',
     },
   },
   {
@@ -225,8 +225,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, mis à l\'échelle, une seule matière, 9 animations ajoutées (repos, regarder, marcher en hochant la tête, picorer, manger), textures WebP et compression meshopt.',
-      en: 'Bones renamed, rescaled, a single material, 9 animations added (idle, looking around, walking with head bobbing, pecking, eating), WebP textures and meshopt compression.',
+      fr: 'Os renommés, mis à l\'échelle, une seule matière, 9 animations ajoutées (repos, regarder, marcher en hochant la tête, picorer, manger), queue, crête, yeux et plumage retouchés, textures WebP et compression meshopt.',
+      en: 'Bones renamed, rescaled, a single material, 9 animations added (idle, looking around, walking with head bobbing, pecking, eating), tail, comb, eyes and plumage reworked, WebP textures and meshopt compression.',
     },
   },
   {
@@ -238,8 +238,8 @@ export const MODEL_CREDITS = [
     notice: 'Copyright (c) 2020 Microsoft',
     licenseText: ROCKETBOX_MIT,
     changes: {
-      fr: 'Os renommés, mis à l\'échelle, une seule matière, 9 animations ajoutées (repos, regarder, marcher en hochant la tête, picorer, chanter), textures WebP et compression meshopt.',
-      en: 'Bones renamed, rescaled, a single material, 9 animations added (idle, looking around, walking with head bobbing, pecking, crowing), WebP textures and meshopt compression.',
+      fr: 'Os renommés, mis à l\'échelle, une seule matière, 9 animations ajoutées (repos, regarder, marcher en hochant la tête, picorer, chanter), yeux ajoutés, textures WebP et compression meshopt.',
+      en: 'Bones renamed, rescaled, a single material, 9 animations added (idle, looking around, walking with head bobbing, pecking, crowing), eyes added, WebP textures and meshopt compression.',
     },
   },
   {

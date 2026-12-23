@@ -43,15 +43,19 @@ fi
 # 2. Compression (canaux inutiles, WebP, meshopt).
 if [ -z "$STEP" ] || [ "$STEP" = pack ]; then
   cp "$HERE/pack.mjs" "$GT/"
-  cp "$HERE/robes.mjs" "$GT/"
+  cp "$HERE/robes.mjs" "$HERE/formes.mjs" "$HERE/plumage.mjs" "$GT/"
   for n in hen hen_white rooster; do
     node "$GT/pack.mjs" "$WORK/${n}_raw.glb" "$WORK/$n.glb"
   done
   node "$GT/pack.mjs" "$WORK/sparrow_raw.glb" "$OUT/sparrow.glb"
   # (couleurs retouchées : poule blanche, coq, crêtes)
-  node "$GT/robes.mjs" rousse "$WORK/hen.glb" "$OUT/hen.glb"
-  node "$GT/robes.mjs" blanche "$WORK/hen_white.glb" "$OUT/hen_white.glb"
-  node "$GT/robes.mjs" coq "$WORK/rooster.glb" "$OUT/rooster.glb"
+  node "$GT/robes.mjs" rousse "$WORK/hen.glb" "$WORK/hen_robe.glb"
+  node "$GT/robes.mjs" blanche "$WORK/hen_white.glb" "$WORK/hen_white_robe.glb"
+  node "$GT/robes.mjs" coq "$WORK/rooster.glb" "$WORK/rooster_robe.glb"
+  # (queue, crête, œil, dessin des plumes, pattes jaunes)
+  node "$GT/formes.mjs" poule "$WORK/hen_robe.glb" "$OUT/hen.glb" "$WORK/hen_robe.glb" "$WORK/hen_white_robe.glb"
+  node "$GT/formes.mjs" poule "$WORK/hen_white_robe.glb" "$OUT/hen_white.glb" "$WORK/hen_robe.glb" "$WORK/hen_white_robe.glb"
+  node "$GT/formes.mjs" coq "$WORK/rooster_robe.glb" "$OUT/rooster.glb"
   if [ -f "$WORK/robin_raw.glb" ]; then node "$GT/pack.mjs" "$WORK/robin_raw.glb" "$OUT/robin.glb" --tex 1024 --quality 80; fi
   ls -l "$OUT/hen.glb" "$OUT/hen_white.glb" "$OUT/rooster.glb" "$OUT/sparrow.glb"
 fi

@@ -81,6 +81,20 @@ function aim(c, size) {
   const ty = c.ty ?? size * 0.45;
   camera.position.set(Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, Math.cos(a) * Math.cos(e) * d);
   camera.lookAt(0, ty, 0);
+  // (« os » : le regard sur un os, la tête par exemple ; l'azimut se compte depuis l'avant de la poule)
+  const os = c.os && holder.getObjectByName(c.os);
+  if (!os) return;
+  holder.updateMatrixWorld(true);
+  const at = os.getWorldPosition(new THREE.Vector3());
+  const face = a + Math.PI / 2 + holder.children[0].children[0].children[0].rotation.y;
+  camera.position.set(at.x + Math.sin(face) * Math.cos(e) * d, at.y + Math.sin(e) * d, at.z + Math.cos(face) * Math.cos(e) * d);
+  camera.lookAt(at);
+}
+
+/** Tirages fixes (la même pose d'une planche à l'autre). */
+function tirages(seed = 3) {
+  let s = seed;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
 async function show({ cells, cols = 3, cw = 360, ch = 300 }) {
@@ -99,7 +113,7 @@ async function show({ cells, cols = 3, cw = 360, ch = 300 }) {
         const b = createSmallBird({ mode: 'fly', keep });
         b.userData.flap(c.phase ?? 0);
         return b;
-      }, coq: () => createHen({ rooster: true, keep }), poule_blanche: () => createHen({ coat: 'blanche', keep }), poule_rousse: () => createHen({ keep }) };
+      }, coq: () => createHen({ rooster: true, keep, rand: tirages(c.seed), calm: c.calm }), poule_blanche: () => createHen({ coat: 'blanche', keep, rand: tirages(c.seed), calm: c.calm }), poule_rousse: () => createHen({ keep, rand: tirages(c.seed), calm: c.calm }) };
     const m = own[c.kind]?.() ?? extraModel(c.kind, keep, c.seed ?? 3, c.opts ?? {});
     holder.clear();
     if (c.rail) {

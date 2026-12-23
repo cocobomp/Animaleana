@@ -11,7 +11,8 @@ import { MeshBatch } from './shapes.js';
 
 /** Le petit enclos (où vivent les poules le jour), en mètres dans le repère du poulailler. */
 export const RUN = { x0: -2.6, x1: 2.6, z0: -0.2, z1: 2.1 };
-/** La cabane : centre, largeur (x), profondeur (z), hauteur du plancher, des murs. */
+/** Hauteur de la litière sous le plus épais (m), et ce que les pattes y enfoncent. */
+const LITTER = { y: 0.015, h: 0.05, sink: 0.004 };/** La cabane : centre, largeur (x), profondeur (z), hauteur du plancher, des murs. */
 export const HOUSE = { x: -0.4, z: -1.45, w: 3.6, d: 1.9, floor: 0.55, wall: 1.25 };
 /** Le perchoir, la mangeoire et l'abreuvoir dans l'enclos ([x, z]). */
 export const PERCH = { x0: -2.3, x1: -1.1, z: 1.5, y: 0.42 };
@@ -164,6 +165,21 @@ function materials() {
   };
 }
 
+/** La litière de l'enclos : sa largeur, sa profondeur et son milieu. */
+const PATCH = { w: FENCE.x * 2 - 0.3, d: FENCE.zFront - HOUSE.z - HOUSE.d / 2 + 0.2, z: (FENCE.zFront + HOUSE.z + HOUSE.d / 2) / 2 };
+
+/**
+ * Où se posent les pattes d'une poule en (x, z) de l'enclos : sur la litière, à peine enfoncées (posées au sol, elles
+ * avaient les pattes entières dans la paille). Même bombé que hayPatch, sans ses petites bosses.
+ */
+export function litterY(x, z) {
+  const [u, v] = [(2 * x) / PATCH.w, (2 * (z - PATCH.z)) / PATCH.d];
+  const a = Math.atan2(v, u);
+  const square = 1 / Math.max(0.78, (Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5) ** 0.2);
+  const r = Math.min(1, Math.hypot(u, v) / square);
+  return Math.max(0, LITTER.y + LITTER.h * (1 - r ** 3) - LITTER.sink);
+}
+
 /** Le poulailler. def : le catalogue (STRUCTURES.coop) ; label : le nom sur le panneau ; ground : la pente du sol. */
 export function coopModel(def, label = '', ground = () => 0) {
   const g = new THREE.Group();
@@ -173,7 +189,7 @@ export function coopModel(def, label = '', ground = () => 0) {
   nestBox(b, m);
   fence(b, m, ground);
   runProps(b, m, ground);
-  b.add(hayPatch(FENCE.x * 2 - 0.3, FENCE.zFront - HOUSE.z - HOUSE.d / 2 + 0.2, 0.05, 2), m.straw, [0, 0.015, (FENCE.zFront + HOUSE.z + HOUSE.d / 2) / 2]);
+  b.add(hayPatch(PATCH.w, PATCH.d, LITTER.h, 2), m.straw, [0, LITTER.y, PATCH.z]);
   b.flush();
   if (label) {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), plain(0xffffff, 0.7, { map: signTexture(label) }));

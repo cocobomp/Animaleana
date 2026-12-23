@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { t } from '../i18n.js';
 import { createHen } from './models/henReal.js';
-import { RUN } from './models/coop.js';
+import { RUN, litterY } from './models/coop.js';
 import { cluck } from './henVoice.js';
 import { tickHens, henMood, wellBeing, HEN_KINDS } from '../sim/hens.js';
 import { doorOf } from '../sim/construction.js';
@@ -146,7 +146,11 @@ export class HenHouse {
       if (it.hens.size < p.hens.flock.length) this.syncFlock();
       it.pen.visible = !night;
       if (night) continue;
-      for (const g of it.hens.values()) g.userData.step?.(dt);
+      for (const g of it.hens.values()) {
+        g.userData.step?.(dt);
+        const at = g.children[0].position;
+        at.y = litterY(at.x, at.z);
+      }
     }
     if (!night) this.chatter(dt);
   }

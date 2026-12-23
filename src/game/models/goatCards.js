@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
-import { CARD_KIND } from './furSow.js';
+import { CARD_KIND, CARD_VARIANTS } from './furSow.js';
 import { SKIN_UNDER_HAIR } from './goatCoat.js';
 import { addCardLook } from './ruminantLook.js';
 
@@ -33,12 +33,16 @@ const KID = { share: 0.35, min: 0.018, max: 0.045 };
 const BUCK = 1.35;
 /** Longueurs (m) entre lesquelles le poil cesse d'être couché et se met à pendre. */
 const HANGS = [0.045, 0.075];
+/** Épaisseur du poil au-dessus de la peau (part de sa longueur). */
+const THICK = 0.15;
 /** Pas de poil à moins de tant de rayons du centre de l'œil, ni dans les derniers centimètres du nez. */
 const BARE = { eye: 2.0, nose: 0.02 };
 /** Poil court autour de la mamelle : rayon, et longueur au bord (m). */
 const UDDER = { near: 0.05, far: 0.16, len: 0.02 };
 /** Poil relevé le temps d'un soin sous le ventre (traite, parage) : il s'arrête au ventre, ou à cette longueur (m). */
 const TRIM = 0.03;
+/** Pendant un soin, le poil s'arrête au-dessus de la mamelle à moins de tant de ses bords (m), au ventre ailleurs. */
+const CLEAR = 0.04;
 /** Lumière enveloppante du poil. */
 const WRAP = 0.35;
 
@@ -104,6 +108,13 @@ function settle(hair, down) {
   });
 }
 
+/** Hauteur où s'arrête, pendant un soin, le poil né en ce point : rien ne pend devant la mamelle. Un peu inégale. */
+function trimLine(land, { x, z }) {
+  const isNearUdder = Math.abs(x) < land.udderHalf + CLEAR && z < land.udderFront + CLEAR;
+  const s = Math.sin(x * 1271.7 + z * 743.1) * 43758.5453;
+  return (isNearUdder ? land.udderTop : land.bellyY) + 0.03 * (s - Math.floor(s));
+}
+
 /** Le poil en un point de la peau (furSow.js sowCards), ou null. land : repères du gabarit (hairLand). */
 export function goatHairAt(plan, land) {
   const hair = { dir: new THREE.Vector3() };
@@ -120,19 +131,20 @@ export function goatHairAt(plan, land) {
     else bodyHair(hair, plan, land, p);
     settle(hair, -normal[1]);
     if (beard > 0.3) hair.dense = 2.5;
-    hairTrim[0] = head > 0.5 ? 1 : Math.min(1, Math.max(TRIM, y - land.bellyY) / hair.len);
+    hairTrim[0] = head > 0.5 ? 1 : Math.min(1, Math.max(TRIM, y - trimLine(land, p)) / hair.len);
     return hair;
   };
 }
 
-/** Repères du gabarit S (measureSheep) dont les mèches ont besoin ; udder : milieu de la mamelle. */
+/** Repères du gabarit S (measureSheep) dont les mèches ont besoin ; udder… : milieu et bords de la mamelle. */
 function hairLand({ measure: { bellyY, topY, hipZ, shZ, eyeL, noseZ, kneeY: [kneeY, hockY] }, geo }) {
   const { position, goatPart } = geo.attributes;
   const udder = new THREE.Box3();
   const v = new THREE.Vector3();
   for (let i = 0; i < position.count; i++) if (goatPart.getY(i) > 0.5) udder.expandByPoint(v.fromBufferAttribute(position, i));
   udder.getCenter(v);
-  return { bellyY, topY, hipZ, shZ, noseZ, kneeY, hockY, midZ: (hipZ + shZ) / 2, eyeX: eyeL.c.x, eyeY: eyeL.c.y, eyeZ: eyeL.c.z, eyeR: eyeL.r, udderY: v.y, udderZ: v.z };
+  const edges = { udderHalf: udder.max.x, udderFront: udder.max.z, udderTop: udder.max.y };
+  return { ...edges, bellyY, topY, hipZ, shZ, noseZ, kneeY, hockY, midZ: (hipZ + shZ) / 2, eyeX: eyeL.c.x, eyeY: eyeL.c.y, eyeZ: eyeL.c.z, eyeR: eyeL.r, udderY: v.y, udderZ: v.z };
 }
 
 /** Le pelage à semer : la peau du gabarit, et la place où ranger la part de chaque mèche gardée pendant un soin. */
@@ -149,6 +161,11 @@ const plain = (uniforms) => {
   uniforms.gStyle = { value: uniforms.gStyle.value.clone().setY(SKIN_UNDER_HAIR.card) };
 };
 
+// Chaque poil d'une mèche finit à sa longueur, net : trop fins, les derniers se rompaient en points isolés.
+const ENDS_F = /* glsl */ `
+float hairEnd = 0.76 + 0.2 * fract(sin(floor(vCardUv.x * ${CARD_VARIANTS * 20}.0) * 12.9898 + vCardOwn.z * 78.233) * 43758.5453);
+if (vCardOwn.x > min(vHairKeep, hairEnd)) discard;`;
+
 /** Le modelé des ruminants, et le poil qu'on relève sous le ventre pendant un soin ; lifted : { value } (0 ou 1). */
 function hangTrim(material, lifted) {
   const worn = material.onBeforeCompile;
@@ -161,25 +178,28 @@ function hangTrim(material, lifted) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHairKeep = mix(1.0, hairTrim.x, hairLifted);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vHairKeep;')
-      .replace('vec4 hair = texture2D(cardAtlas, vCardUv);', 'if (vCardOwn.x > vHairKeep) discard;\nvec4 hair = texture2D(cardAtlas, vCardUv);');
+      .replace('vec4 hair = texture2D(cardAtlas, vCardUv);', `${ENDS_F}\nvec4 hair = texture2D(cardAtlas, vCardUv);`);
     addCardLook(sh, { wrap: WRAP });
   };
-  material.customProgramCacheKey = () => `${key()}|goat-v1`;
+  material.customProgramCacheKey = () => `${key()}|goat-v2`;
 }
 
 /**
  * Mèches d'une chèvre, ou null (appareil trop lent). shape : son gabarit, qui les garde ; le reste : voir FurCards.
- * lift(on) : relève le poil qui pend sous le ventre (traite, parage : src/game/care/locks.js).
+ * lift(on) : relève le poil qui pend sous le ventre (traite, parage : src/game/care/locks.js) ; thick : son épaisseur sur
+ * la peau (m).
  */
 export function makeGoatCards({ B, shape: S, ...rest }) {
   if (!hasFurCards()) return null;
   S.cards ??= new Map();
-  const at = goatHairAt(goatCardPlan(B), hairLand(S));
+  const plan = goatCardPlan(B);
+  const at = goatHairAt(plan, hairLand(S));
   const shape = cardShape(S.cards, [B.breed, B.stage, B.buck].join('|'), { geo: hairSkin(S), count: COUNT, seed: 31, keep: KEEP, at });
   if (!shape) return null;
   const cards = new FurCards({ shape, plain, look: [1, 0.68, 0.3, 0.7], ...rest });
   const lifted = { value: 0 };
   hangTrim(cards.material, lifted);
+  cards.thick = plan.side * THICK;
   cards.lift = (on) => { lifted.value = on ? 1 : 0; };
   return cards;
 }

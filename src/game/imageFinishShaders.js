@@ -18,7 +18,8 @@ uniform vec2 uTexel;
 uniform float uRadius;
 uniform vec2 uFade;
 ${VIEW_POSITION}
-const int SAMPLES = 14;
+const int MOST = 10;
+uniform int uSamples;
 // (toujours au centre d'un pixel de la profondeur : entre deux, la position serait décalée et rayerait le sol)
 vec2 snap(vec2 uv) { return (floor(uv / uTexel) + 0.5) * uTexel; }
 vec3 at(vec2 uv0) { vec2 uv = snap(uv0); return viewAt(uv, viewZ(texture2D(tDepth, uv).r)); }
@@ -39,15 +40,16 @@ void main() {
   float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
   float sum = 0.0;
   float bias = 0.012 + 0.0016 * -z;
-  for (int i = 0; i < SAMPLES; i++) {
-    float k = (float(i) + 0.5) / float(SAMPLES);
+  for (int i = 0; i < MOST; i++) {
+    if (i >= uSamples) break;
+    float k = (float(i) + 0.5) / float(uSamples);
     float a = spin + float(i) * 2.3999632;
     vec3 v = at(here + vec2(cos(a), sin(a)) * reach * k) - p;
     float vv = dot(v, v);
     float fall = max(0.0, 1.0 - vv / (uRadius * uRadius));
     sum += max(0.0, dot(v, n) - bias) / (sqrt(vv) + 0.02) * fall;
   }
-  float ao = clamp(1.0 - sum * 3.2 / float(SAMPLES), 0.0, 1.0);
+  float ao = clamp(1.0 - sum * 3.2 / float(uSamples), 0.0, 1.0);
   gl_FragColor = vec4(mix(ao, 1.0, smoothstep(uFade.x, uFade.y, -z)), -z, 0.0, 1.0);
 }`;
 

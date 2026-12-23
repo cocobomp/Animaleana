@@ -201,8 +201,9 @@ export const VET_COST = { clinic: 30, home: 50 };
 
 const _occScale = new THREE.Vector3();
 
-// Part du détail du décor (sceneryDetail.js) en dessous de laquelle la finition d'image se coupe.
-const FINISH_FROM_SHARE = 0.6;
+// Part du détail du décor (sceneryDetail.js) à partir de laquelle la finition d'image est complète, puis légère ; en
+// dessous, elle s'efface en fondu.
+const FINISH_FROM_SHARE = { full: 1, light: 0.6 };
 
 export class Game {
   constructor(container, ui) {
@@ -1830,12 +1831,13 @@ export class Game {
       this.stillShadows?.update(this.mgmt?.active ? this.mgmt.focus : this.player.position);
       this.castBlobs?.update(this);
     }
-    drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene());
+    drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene(), gfx.msaa ? this.renderer.getContext() : null);
   }
 
   drawScene() {
-    // (l'ordinateur peine malgré moins d'herbe — sceneryDetail.js — : sans la finition, le jeu respire)
-    if (this.finish && this.world.detail.share >= FINISH_FROM_SHARE) {
+    // (l'ordinateur peine — sceneryDetail.js — : une finition plus légère, puis aucune, et le jeu respire)
+    const { share } = this.world.detail;
+    if (this.finish?.fadeTo(share >= FINISH_FROM_SHARE.light, share < FINISH_FROM_SHARE.full)) {
       try {
         this.finish.render(this.scene, this.camera, this.dayLight ?? 1);
         return;

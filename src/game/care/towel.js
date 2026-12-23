@@ -11,8 +11,11 @@ const SHAPE = { wide: 0.6, deep: 0.5, cols: 16, rows: 12 };
 const DRAPE = { along: 0.3, across: 0.9 };
 const OFF = 0.02; // (posée juste au-dessus du poil, part de sa taille)
 const LAG = 9;
-/** Ce qu'elle couvre : points relevés au plus, jusqu'où elle se soulève, l'épaisseur du poil (parts de sa taille) ; combien elle s'arrondit. */
-const COVER = { points: 1600, reach: 0.45, fur: 0.04, soften: 3, speed: 22 };
+/**
+ * Ce qu'elle couvre : points relevés au plus, jusqu'où elle se soulève (une tête dressée la dépasse, elle passe derrière),
+ * l'épaisseur du poil (parts de sa taille) ; combien elle s'arrondit.
+ */
+const COVER = { points: 1600, reach: 0.2, fur: 0.04, soften: 5, speed: 22 };
 const CLEAR = 0.006; // (part de sa taille : au-dessus du coussin ou de la paille)
 /** Un poil jusque-là devant elle reste dessous (part de sa taille) ; la main, encore devant. */
 const OVER = { towel: 0.07, hand: 0.16 };

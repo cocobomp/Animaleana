@@ -20,7 +20,7 @@ function roundBaby() {
       points.push(Math.cos(a) * Math.cos(b) * RADIUS, Math.sin(b) * RADIUS, Math.sin(a) * Math.cos(b) * RADIUS);
     }
   }
-  for (let k = 0; k < 10; k++) points.push(0.15, 0.25 + k * 0.02, 0);
+  for (let k = 0; k < 10; k++) points.push(0.15, 0.25 + k * 0.02, 0); // (jusqu'à 0,43)
   return Float32Array.from(points);
 }
 

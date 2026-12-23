@@ -65,10 +65,49 @@ export function setSheepCoat(u, B) {
   u.sHoof.value.setHex(c.hoof);
   u.sWoolK.value.set(B.curl ?? 0, B.long > 0 ? 1 : 0, B.headWool ?? 0, B.legWool ?? 0);
   u.sState.value.y = B.knees ? 1 : 0;
-  u.sState.value.z = (B.long ?? 0) * 0.3; // (la jupe du shader ne fait plus que du volume sous les mèches, ruminantHair.js)
+  u.sState.value.z = (B.long ?? 0) * LONG_SKIRT; // (la jupe du shader ne fait plus que du volume sous les mèches, ruminantHair.js)
   // (épaisseur du moment : posée par RealSheepAnim.applyFleece selon la toison ; ici, plis, bosses et fréquence)
   u.sPuff.value.set(u.sPuff.value.x, B.folds ?? 0, B.lumps ?? 0.3, B.lumpFreq ?? 9);
   u.sTuft.value.set(B.forelock ?? 0, B.long > 0 ? 1 : 0, B.clump ?? 1, B.clumpFreq ?? 24);
+}
+
+/** Part de la laine longue que porte la peau elle-même (la « jupe » du shader), sous ses mèches. */
+export const LONG_SKIRT = 0.3;
+
+/** Bosses lisses (0 à 1) : sNoiseV sur le processeur. */
+const bumpAt = (x, y, z) => 0.5 + 0.25 * (Math.sin(x + 1.7 * y + 1.3 * z + 1.3) + Math.sin((-1.4 * x + 0.9 * y + 1.1 * z) * 1.31 + 4.1));
+
+/**
+ * Déplacement du sommet i par mètre de volume de la toison (le même que LONG_V : normale lissée ×
+ * bosses × masque du tronc), dans le repère de repos ; pos : positions du gabarit (celles du shader). Renvoie out.
+ */
+export function puffAt(P, pos, i, B, out) {
+  if (!P.puffN || !P.puffW) return out.set(0, 0, 0);
+  const pm = P.puffW[i];
+  const f = B.lumpFreq ?? 9;
+  const x = pos[i * 3] * f;
+  const y = pos[i * 3 + 1] * f;
+  const z = pos[i * 3 + 2] * f;
+  const lump = 1 + (B.lumps ?? 0) * (bumpAt(x, y, z) * 2 - 1);
+  // (dessous du ventre gonflé à moitié, comme le shader)
+  const ny = -P.puffN[i * 3 + 1];
+  const t = Math.min(1, Math.max(0, (ny - 0.35) / 0.55));
+  const under = 1 - 0.5 * t * t * (3 - 2 * t);
+  return out.set(P.puffN[i * 3], P.puffN[i * 3 + 1], P.puffN[i * 3 + 2]).multiplyScalar(lump * pm * under);
+}
+
+/** Pli du cou (0 à 1) à la place z du mouton de mesures M : le même que LONG_V. */
+export function neckFold(z, { shZ, eye }) {
+  const { smoothstep } = THREE.MathUtils;
+  return smoothstep(z, shZ - 0.02, shZ + 0.07) * (1 - smoothstep(z, eye.z - 0.21, eye.z - 0.13)) * (0.5 + 0.5 * Math.sin(z * 105));
+}
+
+/** Épaisseur (m) du toupet du nez noir en un point de la tête du mouton de mesures M : la même que LONG_V. */
+export function tuftAt(B, { eye }, [x, y, z]) {
+  const { smoothstep } = THREE.MathUtils;
+  const top = smoothstep(y, eye.y + 0.008, eye.y + 0.03) * (1 - smoothstep(Math.abs(x), 0.03, 0.055));
+  const front = (1 - smoothstep(z, eye.z + 0.005, eye.z + 0.04)) * smoothstep(z, eye.z - 0.11, eye.z - 0.07);
+  return 0.022 * (B.forelock ?? 0) * top * front * (0.55 + 0.9 * bumpAt(x * 60, y * 60, z * 60));
 }
 
 const COMMON_V = /* glsl */ `
@@ -84,12 +123,23 @@ uniform vec4 sPuff;
 uniform vec4 sTuft;
 varying vec4 vSMask;
 varying vec3 vSRest;
+#ifdef WOOL_CARDS
+// (mèches de laine, sheepFleeceCards.js : chemin de leur racine jusqu'à la toison tondue, coupe du mouton et de chaque mèche)
+attribute vec4 woolMove;
+uniform float woolBare;
+uniform float woolStub;
+uniform float woolWorn;
+uniform sampler2D woolCut;
+varying float vWoolKeep;
+varying float vWoolWaves;
+varying vec3 vWoolTone;
+#endif
 float sHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
-// (bosses lisses et identiques sur le processeur, sheepReal.js puffAt : le mouton couché est posé sur sa toison)
+// (bosses lisses et identiques sur le processeur, puffAt : le mouton couché est posé sur sa toison)
 float sNoiseV(vec3 p) {
   return 0.5 + 0.25 * (sin(dot(p, vec3(1.0, 1.7, 1.3)) + 1.3) + sin(dot(p, vec3(-1.4, 0.9, 1.1)) * 1.31 + 4.1));
 }
@@ -100,6 +150,18 @@ const BEGIN_V = /* glsl */ `
 vSMask = sheepMask;
 vSRest = position;`;
 const LONG_V = /* glsl */ `
+#ifdef WOOL_CARDS
+{
+  // Mèche de laine : elle rentre avec la peau et ne garde que sa racine ; rasée, plus rien. (Teintes : fleece.js, CUT_F.)
+  float cut = texture2D(woolCut, cardAt.xy).r;
+  float bare = clamp(max(woolBare, cut * 2.0), -0.3, 1.0);
+  transformed += woolMove.xyz * bare;
+  float isWool = step(0.01, woolMove.w);
+  vWoolWaves = woolMove.w;
+  vWoolKeep = mix(1.0, woolStub * (1.0 - smoothstep(0.55, 0.9, cut)), max(0.0, bare) * isWool);
+  vWoolTone = mix(vec3(1.0), mix(vec3(0.92, 0.89, 0.81), vec3(1.05, 1.03, 0.98), smoothstep(0.05, 0.45, cut)), woolWorn * isWool);
+}
+#else
 if (sState.z > 0.0) {
   // Laine longue : la toison du tronc pend, plus bas sous le ventre et sur les flancs qu'au dos ; mèches de longueurs
   // inégales (graine du sommet). Ni la tête, ni le bas des pattes, ni le dos.
@@ -131,7 +193,8 @@ if (sTuft.x > 0.0) {
   float tz = smoothstep(sHead.y + 0.008, sHead.y + 0.03, position.y) * (1.0 - smoothstep(0.03, 0.055, abs(position.x)))
     * (1.0 - smoothstep(sHead.x + 0.005, sHead.x + 0.04, position.z)) * smoothstep(sHead.x - 0.11, sHead.x - 0.07, position.z);
   transformed += normal * 0.022 * sTuft.x * tz * smoothstep(0.3, 0.7, sheepMask.y) * (0.55 + 0.9 * sNoiseV(position * 60.0));
-}`;
+}
+#endif`;
 
 const COMMON_F = /* glsl */ `
 uniform vec3 sWool;
@@ -193,6 +256,7 @@ const COLOR_F = /* glsl */ `
   float head = smoothstep(0.3, 0.7, vSMask.y) * (1.0 - wool);
   float leg = smoothstep(0.3, 0.7, vSMask.z) * (1.0 - wool);
   float hoof = smoothstep(0.4, 0.7, vSMask.w);
+  float dEye = length(vec3(abs(p.x), p.yz) - sEye.xyz) / sEye.w;
   // Laine du front et des joues (mérinos) : derrière les yeux, au-dessus d'eux.
   if (sWoolK.z > 0.0) {
     float cap = smoothstep(sHead.y - 0.01, sHead.y + 0.03, p.y) * (1.0 - smoothstep(sHead.x - 0.035, sHead.x + 0.005, p.z));
@@ -201,11 +265,19 @@ const COLOR_F = /* glsl */ `
     wool = max(wool, hw);
     head *= 1.0 - hw;
   }
-  // Toupet blanc bouclé du front (nez noir du Valais) : la laine de la robe entre les cornes, au-dessus des yeux.
+  // La laine de l'encolure commence juste derrière les oreilles et la mâchoire, dans toutes les races.
+  {
+    vec2 back = sHead.xy - p.zy;
+    float nape = max(smoothstep(0.06, 0.08, back.x + 0.35 * back.y), smoothstep(0.01, 0.03, 0.75 * back.x + back.y - 0.063)) * head;
+    wool = max(wool, nape);
+    head *= 1.0 - nape;
+  }
+  // Nez noir du Valais : laine blanche sur le front et les joues ; museau, tour des yeux et oreilles noirs.
   if (sTuft.x > 0.0) {
-    float tuft = smoothstep(sHead.y + 0.006, sHead.y + 0.026, p.y) * (1.0 - smoothstep(0.03, 0.052, abs(p.x)))
-      * (1.0 - smoothstep(sHead.x + 0.005, sHead.x + 0.04, p.z)) * smoothstep(sHead.x - 0.11, sHead.x - 0.07, p.z);
-    tuft *= head * sTuft.x;
+    float muzzle = smoothstep(0.025, 0.045, p.z - sHead.x + 0.25 * (sHead.y - p.y) - max(0.0, sHead.y - p.y - 0.1));
+    float ring = 1.0 - smoothstep(2.2, 3.0, dEye);
+    float ear = smoothstep(0.068, 0.078, abs(p.x));
+    float tuft = head * sTuft.x * (1.0 - max(max(muzzle, ring), ear));
     wool = max(wool, tuft);
     head *= 1.0 - tuft;
   }
@@ -221,7 +293,6 @@ const COLOR_F = /* glsl */ `
   float mean = mix(mix(sMeans.x, sMeans.z, leg), sMeans.y, head);
   float detail = clamp(lum0 / max(0.05, mean), 0.35, 1.6);
   // (l'œil peint de la photo s'efface sous le vrai : ruminantEyes.js)
-  float dEye = length(vec3(abs(p.x), p.yz) - sEye.xyz) / sEye.w;
   detail = mix(1.0, detail, smoothstep(2.0, 3.6, dEye));
   vec3 skin = mix(sLeg, sFace, head / max(0.001, head + leg));
   skin = head + leg > 0.001 ? skin : sFace;
@@ -317,7 +388,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v9${fine ? '-fine' : ''}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v10${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const CARD_KIND = { short: 0, long: 1, wool: 2, coarse: 3 };
 export const CARD_KINDS = 4;
 /** Mèches différentes par genre. */
-const VARIANTS = 8;
+export const CARD_VARIANTS = 8;
 /** Largeur (points) de l'image des couleurs : un point par mèche. */
 export const TINT_WIDTH = 64;
 /** Rangs de sommets d'une mèche selon sa longueur (m) : plus longue, elle se courbe davantage. */
@@ -90,7 +90,7 @@ function weighTriangles(position, corners, n, hairAt) {
       _a.fromBufferAttribute(position, tri[0]);
       _b.fromBufferAttribute(position, tri[1]).sub(_a);
       _c.fromBufferAttribute(position, tri[2]).sub(_a);
-      weight = _b.cross(_c).length() / 2 / (hair.len * hair.width);
+      weight = (_b.cross(_c).length() / 2 / (hair.len * hair.width)) * (hair.dense ?? 1);
     }
     sum[t + 1] = sum[t] + weight;
   }
@@ -167,7 +167,7 @@ function layCard(dst, r, { first, rows, at }) {
   const width = r.width * (0.8 + 0.4 * r.rnd[4]);
   const lift = (r.lift ?? 0.3) * (0.5 + r.rnd[2]);
   const deep = Math.min(1, r.len / DEEP_LENGTH);
-  const cell = Math.floor(r.rnd[4] * 997) % VARIANTS;
+  const cell = Math.floor(r.rnd[4] * 997) % CARD_VARIANTS;
   const isFlipped = (r.rnd[1] * 10) % 1 < 0.5;
   for (let q = 0; q < rows; q++) {
     const v = q / (rows - 1);
@@ -184,7 +184,7 @@ function layCard(dst, r, { first, rows, at }) {
       dst.normal.setXYZW(o, _m.x, _m.y, _m.z, 0);
       dst.cardT.setXYZW(o, _t.x, _t.y, _t.z, 0);
       const across = CELL_MARGIN + (isFlipped ? 1 - e : e) * (1 - 2 * CELL_MARGIN);
-      dst.uv.setXY(o, (cell + across) / VARIANTS, 1 - (r.kind + 0.006 + v * 0.985) / CARD_KINDS);
+      dst.uv.setXY(o, (cell + across) / CARD_VARIANTS, 1 - (r.kind + 0.006 + v * 0.985) / CARD_KINDS);
       dst.cardAt.setXYZW(o, at[0], at[1], deep, r.rnd[5]);
       dst.skinIndex.setXYZW(o, ...r.bones);
       dst.skinWeight.array.set(r.weights, o * 4);

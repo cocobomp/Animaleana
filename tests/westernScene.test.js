@@ -56,6 +56,14 @@ function boneHorse(x, z, heading) {
   return { root, model: { coatMesh } };
 }
 
+describe('les petits mots à l\'écran', () => {
+  it('ni ponctuation seule à la ligne, ni mot composé coupé', async () => {
+    const { keepTogether } = await import('../src/ui/westernHud.js');
+    expect(keepTogether('Trop de côté, mets-toi derrière lui !')).toBe('Trop de côté, mets\u2011toi derrière lui\u00a0!');
+    expect(keepTogether('Tonneau 1 ! −0,56 s')).toBe('Tonneau 1\u00a0! −0,56 s');
+  });
+});
+
 describe('le fantôme des tonneaux', () => {
   it('la même silhouette, à la place du meilleur passage ; effacée tout près, et rien ne reste ensuite', () => {
     const scene = new THREE.Scene();

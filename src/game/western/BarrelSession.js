@@ -6,7 +6,7 @@ import {
 } from '../../sim/barrelRace.js';
 import { MEDALS } from '../../sim/crossCourse.js';
 import { westernRecord } from '../../sim/western.js';
-import { fmtGap, fmtHundredths, medalWord, WesternHud } from '../../ui/westernHud.js';
+import { fmtGap, fmtHundredths, keepTogether, medalWord, WesternHud } from '../../ui/westernHud.js';
 import { SESSION_TYPES } from '../Activities.js';
 import { guideArrow } from '../models/course.js';
 import { Barrel, barrelKit } from './barrelModel.js';
@@ -34,7 +34,7 @@ export class BarrelSession extends WesternSession {
     this.last = { x: h.x, z: h.z };
     this.showGoal();
     this.tip('we_tipBarrels');
-    if (this.ghost && this.record.runs === 1) this.hud.hint(t('we_tipGhost'), GHOST_TIP_MS);
+    if (this.ghost && this.record.runs === 1) this.hud.hint(keepTogether(t('we_tipGhost')), GHOST_TIP_MS);
   }
 
   buildCourse() {

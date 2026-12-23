@@ -7,6 +7,7 @@ import { t, ta } from '../../i18n.js';
 import { addAward, SHOWGROUND } from '../../sim/activities.js';
 import { addStat, isSandbox } from '../../sim/profile.js';
 import { finishWestern, firstTime, westernBlock, westernProgress } from '../../sim/western.js';
+import { keepTogether } from '../../ui/westernHud.js';
 import { showWesternResults } from '../../ui/westernResults.js';
 import { ActivitySession, resetPose } from '../Activities.js';
 import { WesternHandling } from './handling.js';
@@ -106,7 +107,7 @@ export class WesternSession extends ActivitySession {
 
   /** La phrase d'aide : au premier essai seulement. */
   tip(key, params = {}, ms = 6500) {
-    if (this.isFirst) this.hud.hint(ta(key, this.animal, params), ms);
+    if (this.isFirst) this.hud.hint(keepTogether(ta(key, this.animal, params)), ms);
   }
 
   /** Fait fn dans s secondes (rien si l'épreuve est quittée avant). */

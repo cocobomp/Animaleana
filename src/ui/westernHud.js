@@ -17,8 +17,8 @@ export function fmtHundredths(s) {
 /** « −0,42 s », « +1,10 s ». */
 export const fmtGap = (gap) => `${gap < 0 ? '−' : '+'}${fmtHundredths(Math.abs(gap))} s`;
 
-/** « ! ? : % » ne passent jamais seuls à la ligne (espace insécable). */
-const keepMarks = (text) => text.replace(/ ([!?:%])/g, '\u00a0$1');
+/** « ! ? : % » ne passent jamais seuls à la ligne, et « mets-toi » ne se coupe pas (espace et trait d'union insécables). */
+export const keepTogether = (text) => text.replace(/ ([!?:%])/g, '\u00a0$1').replace(/(\S)-(?=\S)/g, '$1\u2011');
 
 export class WesternHud {
   constructor(hud) {
@@ -56,7 +56,7 @@ export class WesternHud {
 
   /** Un mot bref au-dessus du cheval ('good' | 'bad' | ''). */
   say(text, tone = '', ms = NOTE_MS) {
-    this.note.textContent = keepMarks(text);
+    this.note.textContent = keepTogether(text);
     this.note.className = `we-note ${tone}`;
     this.note.hidden = false;
     void this.note.offsetWidth;

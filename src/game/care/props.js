@@ -492,7 +492,7 @@ export function bucket({ high = true } = {}) {
   const keep = bag();
   const g = new THREE.Group();
   const B = BUCKET;
-  const blue = keep(new THREE.MeshStandardMaterial({ color: 0x2f74c8, roughness: 0.38, metalness: 0.0 }));
+  const blue = keep(new THREE.MeshStandardMaterial({ color: 0x3f5f78, roughness: 0.6, metalness: 0.0 }));
   const shell = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(tubProfile(B.r, B.rBot, B.depth, B.th, 0.014), 36)), blue));
   g.add(shell);
   // anneaux moulés du seau
@@ -933,7 +933,7 @@ export function aimHand(hand, from, to, palmUp = true, normal = null) {
 export function groomTool(kind, keep) {
   const g = new THREE.Group();
   if (kind === 'curry') {
-    const rub = keep(new THREE.MeshStandardMaterial({ color: 0xd23d3d, roughness: 0.55 }));
+    const rub = keep(new THREE.MeshStandardMaterial({ color: 0x3b4446, roughness: 0.8 }));
     const disc = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.065, 0.03, 28)), rub));
     disc.position.y = 0.025;
     g.add(disc);
@@ -944,7 +944,7 @@ export function groomTool(kind, keep) {
       ring.position.y = 0.006;
       g.add(ring);
     }
-    const strap = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.045, 0.008, 6, 20, Math.PI)), keep(new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 }))));
+    const strap = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.045, 0.008, 6, 20, Math.PI)), keep(new THREE.MeshStandardMaterial({ color: 0x7a4a28, roughness: 0.75 }))));
     strap.position.y = 0.04;
     strap.scale.set(1, 0.6, 1);
     g.add(strap);
@@ -958,12 +958,12 @@ export function groomTool(kind, keep) {
     const bristles = shadowed(new THREE.Mesh(keep(new THREE.BoxGeometry(0.17, 0.028, 0.055)), keep(new THREE.MeshStandardMaterial({ color: 0x2c2018, roughness: 0.95, map: keep(noiseTexture('#3a2a1e', 0.35, 9, 64)) }))));
     bristles.position.y = 0.014;
     g.add(bristles);
-    const strap = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.055, 0.007, 6, 20, Math.PI)), keep(new THREE.MeshStandardMaterial({ color: 0x1d4f8a, roughness: 0.7 }))));
+    const strap = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.055, 0.007, 6, 20, Math.PI)), keep(new THREE.MeshStandardMaterial({ color: 0x5a3620, roughness: 0.75 }))));
     strap.position.y = 0.058;
     strap.scale.set(1.3, 0.45, 1);
     g.add(strap);
   } else if (kind === 'pick') {
-    const handleM = keep(new THREE.MeshStandardMaterial({ color: 0x2a7ac4, roughness: 0.45 }));
+    const handleM = keep(new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.6 }));
     const metal = keep(new THREE.MeshStandardMaterial({ color: 0xc8ccd2, roughness: 0.25, metalness: 0.9 }));
     const handle = shadowed(new THREE.Mesh(keep(new THREE.CapsuleGeometry(0.016, 0.1, 6, 12)), handleM));
     handle.position.y = 0.09;

@@ -381,12 +381,14 @@ function wateringCan(keep) {
 }
 
 /** Une balle de jeu (rouge, une bande). r : le rayon. */
+const BALL_WEAR = new THREE.Color(0x7a6a55);
+
 function ball(keep, color = 0xd8403a, r = 0.05) {
   const g = new THREE.Group();
-  const m = new THREE.Mesh(keep(new THREE.SphereGeometry(r, 18, 12)), std(keep, color, { roughness: 0.5 }));
+  const m = new THREE.Mesh(keep(new THREE.SphereGeometry(r, 18, 12)), std(keep, new THREE.Color(color).lerp(BALL_WEAR, 0.3), { roughness: 0.85 }));
   m.position.y = r;
   g.add(m);
-  const band = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 1.002, r * 0.12, 6, 24)), std(keep, 0xf6f0e4, { roughness: 0.5 }));
+  const band = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.985, r * 0.05, 6, 32)), std(keep, 0xd9d0bf, { roughness: 0.85 }));
   band.position.y = r;
   band.rotation.x = 0.5;
   g.add(band);

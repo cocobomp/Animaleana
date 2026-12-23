@@ -69,6 +69,9 @@ function kibbleGeometry(shape) {
 
 // ---------------------------------------------------------------- la gamelle
 
+const CLAY = new THREE.Color(0x6e5a48);
+const CLAY_SHARE = 0.42;
+
 /**
  * Gamelle en céramique émaillée (le bord du haut à l'origine, posée sur le sol à y = -depth). o : { r (rayon du
  * bord), color, name (son prénom, peint sur le côté), content ('food' | 'water'), food (FOODS[espèce]) }.
@@ -90,11 +93,13 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
     outerPts.push(new THREE.Vector2(lerp(baseR, r + th * 0.15, Math.pow(k, 0.8)) - Math.sin(k * Math.PI) * r * 0.04, -depth + k * depth));
   }
   const outerGeo = keep(new THREE.LatheGeometry(outerPts, high ? 48 : 36));
-  const glaze = keep(new THREE.MeshStandardMaterial({ map: keep(bowlTexture(color, name)), roughness: 0.22, metalness: 0 }));
+  // (grès émaillé : la couleur un peu éteinte par la terre, un vernis doux, pas un plastique brillant)
+  const tone = `#${new THREE.Color(color).lerp(CLAY, CLAY_SHARE).getHexString()}`;
+  const glaze = keep(new THREE.MeshStandardMaterial({ map: keep(bowlTexture(tone, name)), roughness: 0.38, metalness: 0 }));
   const outer = shadowed(new THREE.Mesh(outerGeo, glaze));
   g.add(outer);
   // le bord : un tore arrondi
-  const rim = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(r - th * 0.42, th * 0.58, 10, high ? 48 : 36)), keep(new THREE.MeshStandardMaterial({ color, roughness: 0.2 }))));
+  const rim = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(r - th * 0.42, th * 0.58, 10, high ? 48 : 36)), keep(new THREE.MeshStandardMaterial({ color: tone, roughness: 0.34 }))));
   rim.rotation.x = Math.PI / 2;
   g.add(rim);
   // l'intérieur : émail crème, creux
@@ -103,7 +108,7 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
     const k = i / 8;
     innerPts.push(new THREE.Vector2(lerp(D.inBot, D.inR + th * 0.08, k), lerp(-depth + th * 1.6, 0, k)));
   }
-  const inner = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(innerPts, high ? 48 : 36)), keep(new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.18, side: THREE.BackSide }))), false);
+  const inner = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(innerPts, high ? 48 : 36)), keep(new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.34, side: THREE.BackSide }))), false);
   g.add(inner);
   // un fond pour la base (on ne voit jamais le dessous, mais l'ombre en a besoin)
   const base = shadowed(new THREE.Mesh(keep(new THREE.CircleGeometry(baseR, 32)), glaze));

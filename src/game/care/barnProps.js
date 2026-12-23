@@ -5,6 +5,9 @@
 // crée. Tailles en mètres, données par le décor d'après l'animal (un agneau, une vache).
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+import { squareBale } from '../models/propKit.js';
 import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
 import { handModel, mergeSimple } from './props.js';
 
@@ -384,8 +387,8 @@ export function waterTrough({ r = 0.2, len = 0.8, high = true } = {}) {
   const g = new THREE.Group();
   const galvTex = keep(galvanized());
   galvTex.repeat.set(2, 1);
-  const galv = keep(new THREE.MeshStandardMaterial({ color: 0xc9cfd3, roughness: 0.42, metalness: 0.75, map: galvTex, side: THREE.DoubleSide }));
-  galv.envMapIntensity = 1.3;
+  const galv = keep(new THREE.MeshStandardMaterial({ color: 0xb4b9b8, roughness: 0.62, metalness: 0.4, map: galvTex, side: THREE.DoubleSide }));
+  galv.envMapIntensity = 0.9;
   // coque : demi-cylindre ouvert, l'axe le long de z
   // (angle θ depuis le bas, après rotateX : x = r sin θ, y = -r cos θ ; la moitié du bas : θ de -π/2 à π/2)
   const shellGeo = keep(new THREE.CylinderGeometry(r, r, len, high ? 36 : 24, 1, true, -Math.PI / 2, Math.PI));
@@ -432,7 +435,7 @@ export function waterTrough({ r = 0.2, len = 0.8, high = true } = {}) {
   const ripple = keep(rippleNormal());
   ripple.repeat.set(3, 2);
   const waterMat = keep(new THREE.MeshStandardMaterial({
-    color: 0x2a5c6c, roughness: 0.06, metalness: 0.05, transparent: true, opacity: 0.9, normalMap: ripple, normalScale: new THREE.Vector2(0.3, 0.3),
+    color: 0x34504f, roughness: 0.06, metalness: 0.05, transparent: true, opacity: 0.9, normalMap: ripple, normalScale: new THREE.Vector2(0.3, 0.3),
   }));
   waterMat.envMapIntensity = 1.6;
   const water = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, len * 0.995)), waterMat);
@@ -577,63 +580,49 @@ function galvanized() {
 
 // ---------------------------------------------------------------- petit décor
 
-/** Botte de paille rectangulaire (deux ficelles) ; origine au sol, au milieu. */
+/** Botte de paille rectangulaire, celle de la ferme (propKit.js), serrée par ses deux ficelles ; origine au sol, au milieu. */
 export function strawBale(keep, { w = 0.9, h = 0.4, d = 0.48, seed = 1 } = {}) {
   const g = new THREE.Group();
-  const tex = keep(baleTexture());
-  const mat = keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xf0e2b8 }));
-  const geo = keep(lumpy(new THREE.BoxGeometry(w, h, d, 8, 4, 5), 0.012, seed, 11));
-  // (coins un peu arrondis : la paille pressée se tasse)
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / (w / 2);
-    const y = p.getY(i) / (h / 2);
-    const z = p.getZ(i) / (d / 2);
-    const k = Math.max(0, Math.abs(y) - 0.7) * Math.max(0, Math.abs(z) - 0.7) * 1.4;
-    p.setY(i, p.getY(i) * (1 - k * 0.15));
-    p.setZ(i, p.getZ(i) * (1 - k * 0.12));
-    void x;
-  }
-  geo.computeVertexNormals();
-  const bale = shadowed(new THREE.Mesh(geo, mat));
-  bale.position.y = h / 2;
-  g.add(bale);
-  const twine = keep(new THREE.MeshStandardMaterial({ color: 0xc84a2a, roughness: 0.7 }));
-  for (const x of [-w * 0.27, w * 0.27]) {
-    const tw = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(1, 0.012, 4, 24)), twine), false);
-    tw.scale.set(1, h / 2 + 0.006, d / 2 + 0.006);
-    tw.rotation.y = Math.PI / 2;
-    tw.scale.set(d / 2 + 0.008, h / 2 + 0.008, 1);
-    tw.position.set(x, h / 2, 0);
-    g.add(tw);
-  }
+  const mat = keep(new THREE.MeshStandardMaterial({ map: keep(baleTexture()), roughness: 1, color: 0xe6dcc4 }));
+  g.add(shadowed(new THREE.Mesh(keep(squareBale(w, h, d, seed)), mat)));
+  const twine = keep(new THREE.MeshStandardMaterial({ color: 0x8a7350, roughness: 0.95 }));
+  // (enfoncées dans la paille : seule leur arête dépasse, comme une vraie ficelle tendue)
+  const ties = mergeGeometries([-1, 1].map((side) => new THREE.BoxGeometry(0.012, h * 0.965, d * 0.965).translate(side * w * 0.23, h / 2, 0)));
+  g.add(shadowed(new THREE.Mesh(keep(ties), twine), false));
   return g;
 }
 
-/** Paille pressée vue de côté : brins couchés dans le même sens, tranches de la presse. */
+/** Paille pressée vue de côté : brins fins couchés dans le même sens, creux sombres entre les tranches de la presse. */
 function baleTexture() {
-  return canvasTex(256, 128, (c) => {
+  const W = 256;
+  const H = 128;
+  return canvasTex(W, H, (c) => {
     const r = rng(31);
-    c.fillStyle = '#c9a65c';
-    c.fillRect(0, 0, 256, 128);
-    for (let i = 0; i < 1800; i++) {
-      const x = r() * 256;
-      const y = r() * 128;
-      const l = 8 + r() * 22;
-      const a = (r() - 0.5) * 0.7;
-      c.strokeStyle = r() < 0.2 ? `rgba(120,85,40,${0.3 + r() * 0.3})` : `rgba(${235 + r() * 20},${205 + r() * 30},${120 + r() * 50},${0.4 + r() * 0.5})`;
-      c.lineWidth = 1 + r() * 1.6;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-      c.stroke();
-    }
+    c.fillStyle = '#a98f5a';
+    c.fillRect(0, 0, W, H);
+    const straw = (count, colors, width) => {
+      for (let i = 0; i < count; i++) {
+        const [x, y, len, tilt] = [r() * W, r() * H, 5 + r() * 17, (r() - 0.5) * (r() < 0.15 ? 2.4 : 0.5)];
+        c.strokeStyle = colors[Math.floor(r() * colors.length)];
+        c.globalAlpha = 0.35 + r() * 0.5;
+        c.lineWidth = width * (0.6 + r() * 0.7);
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(tilt) * len, y + Math.sin(tilt) * len);
+        c.stroke();
+      }
+    };
+    straw(900, ['#6e5630', '#7d6538', '#8f7544'], 1.3);
+    straw(1700, ['#c9b27a', '#d8c48f', '#b89e64', '#e4d4a6'], 0.9);
     // tranches de la presse
-    for (let x = 0; x < 256; x += 22 + r() * 10) {
-      c.fillStyle = 'rgba(90,60,25,0.18)';
-      c.fillRect(x, 0, 2, 128);
+    for (let x = 6; x < W; x += 20 + r() * 12) {
+      c.globalAlpha = 0.22 + r() * 0.16;
+      c.fillStyle = '#4d3a1c';
+      c.fillRect(x, 0, 1.4, H);
     }
-  }, { key: 'bale' });
+    straw(260, ['#efe2b8', '#e4d4a6'], 0.8);
+    c.globalAlpha = 1;
+  }, { key: 'bale-dense' });
 }
 
 /** Pierre à sel dans son support en métal, au mur (origine contre le mur, elle sort vers +z). */

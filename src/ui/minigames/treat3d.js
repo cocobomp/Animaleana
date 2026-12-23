@@ -92,7 +92,7 @@ export function treat3dGame(ctx) {
   // Cadrage : la tête (pose du moment et des dernières secondes) et la main au repos ; recadré en douceur.
   const shape = headShape(sc);
   const handPts = () => (away > 0.5 ? [] : [rest.clone().add(v3(0, -0.06, 0.06)), rest.clone().add(v3(-0.08, 0.02, 0)), rest.clone().add(v3(0.06, -0.1, 0.02))]);
-  const follow = headFollow(sc, shape, handPts, { dir: TREAT3D.dir, pad: TREAT3D.pad, half: TREAT3D.half, reach: 0.12 });
+  const follow = headFollow(sc, shape, handPts, { dir: TREAT3D.dir, pad: TREAT3D.pad, half: TREAT3D.half, reach: 0.12, air: 0.04 * sc.double.scale });
   follow.frame(true);
 
   let given = 0;

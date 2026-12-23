@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { FAVORITE, SPEED_LIMIT, PET_AMOUNT, drawHeartGauge, HEART } from './fun.js';
 import { stopLabel, nb, justMsgs, emojiOpaque as emoji } from './food.js';
 import { rrect, circle, clamp, lerp } from './draw.js';
+import { bodyFollow } from './bodyFrame.js';
 import { callOut } from './farm3d.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -81,10 +82,12 @@ export function farmPet3dGame(ctx) {
   let touchAge = 9;
   let called = false;
 
-  // (la tête, l'encolure, le poitrail et le dos : vu de trois quarts avant ; le mouton et la chèvre en entier, la laine
-  // déborde des repères)
-  const isSmall = a.species !== 'cow';
-  sc.frame([...(isSmall ? [...L.hooves, L.croup] : []), L.muzzle, L.poll, ...L.ears, L.withers, L.chest, L.chest.clone().add(v3(0, -0.2 * u, 0)), L.back, L.withers.clone().add(v3(-0.35 * u, 0, 0))], { dir: [0.5, 0.12, 1], pad: isSmall ? 1.14 : 1.06, now: true });
+  // (la vache : la tête, l'encolure, le poitrail et le dos ; le mouton et la chèvre en entier ; de trois quarts avant)
+  const isWhole = a.species !== 'cow';
+  const front = () => [sc.live('muzzle'), sc.live('poll'), ...L.ears, L.withers, L.chest, L.chest.clone().add(v3(0, -0.2 * u, 0)), L.back, L.withers.clone().add(v3(-0.35 * u, 0, 0))];
+  const follow = isWhole ? bodyFollow(sc, () => [], { dir: [0.5, 0.12, 1] }) : null;
+  if (follow) follow.frame(true);
+  else sc.frame(front(), { dir: [0.5, 0.12, 1], pad: 1.06, now: true });
   const m = sc.mood;
   m.ears = 'forward';
 
@@ -199,6 +202,7 @@ export function farmPet3dGame(ctx) {
     },
     update(dt) {
       if (!ctx.done) sc.setFocus(78 * ctx.view.scale, sc.size.h);
+      follow?.update(dt, ctx.pointer.down || !!ctx.done);
       flinch = Math.max(0, flinch - dt);
       cool = Math.max(0, cool - dt);
       purr = Math.max(0, purr - dt);

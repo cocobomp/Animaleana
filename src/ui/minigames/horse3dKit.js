@@ -114,6 +114,9 @@ export function afterLife(sc, fn) {
   };
 }
 
+// (un trait fin : l'anneau montre la place sans cacher le poil)
+const RING_INNER = 0.9;
+
 /**
  * Une petite cible qui pulse (anneau blanc posé face à la caméra), là où toucher. onBody : l'anneau est collé au
  * corps (caché derrière lui comme le reste de la scène, sans scintiller contre le poil), voir bodyCues.
@@ -124,7 +127,7 @@ export function pulseRing(own, { color = 0xffffff, r = 0.035, onBody = false, re
     side: onBody ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: onBody, polygonOffsetFactor: onBody ? -6 : 0, polygonOffsetUnits: onBody ? -6 : 0,
   }));
-  const ring = new THREE.Mesh(own(new THREE.RingGeometry(r * 0.78, r, 40)), mat);
+  const ring = new THREE.Mesh(own(new THREE.RingGeometry(r * RING_INNER, r, 56)), mat);
   ring.renderOrder = renderOrder;
   ring.userData.baseOpacity = 0.8;
   return ring;

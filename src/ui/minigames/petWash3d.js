@@ -14,6 +14,7 @@ import { justRule } from './grooming.js';
 import { distToSegment } from './draw.js';
 import { groomTool } from '../../game/care/props.js';
 import { paint } from '../../game/care/textures.js';
+import { bodyFollow } from './bodyFrame.js';
 import { petRegionOf } from '../../game/care/petStage.js';
 import { petDirtTexture } from '../../game/care/petTextures.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
@@ -161,10 +162,12 @@ export function petWash3dGame(ctx) {
   }
 
   ctx.hint(t('mg_wash_hint'));
-  // de profil, un peu de haut, la tête à droite ; toute la bassine
+  // un peu de haut, la tête à droite ; le bord de la bassine devant lui (ses deux bouts peuvent sortir)
   const B = bath.size;
   const bx = bath.group.position;
-  sc.frame([L.nose, L.poll, ...L.ears, L.withers, L.croup, L.rump, L.tail, L.tailTip, L.chest, L.belly, bx.clone().add(v3(-B.len / 2, 0, B.wid / 2)), bx.clone().add(v3(B.len / 2, 0, B.wid / 2))], { dir: [0.5, 0.45, 1], pad: 1.08, now: true });
+  const tubEdge = [-1, 1].map((side) => bx.clone().add(v3(side * B.len * 0.2, 0, B.wid / 2)));
+  const follow = bodyFollow(sc, () => tubEdge, { dir: [0.5, 0.45, 1], turn: 0.9 });
+  follow.frame(true);
 
   function scrub(p) {
     if (!last) {
@@ -280,6 +283,7 @@ export function petWash3dGame(ctx) {
       if (phase === 'soap') { if (down && !ctx.stopWaits?.()) toRinse(); } else auto = down;
     },
     update(dt) {
+      follow.update(dt, ctx.pointer.down || !!ctx.done);
       if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 20 * ctx.view.scale);
       bath.update(dt, ctx.time);
       const pp = ctx.pointer;

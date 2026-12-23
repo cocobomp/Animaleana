@@ -26,6 +26,8 @@ import { stageLook, growthScale } from '../../sim/animal.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { CareLens } from './lens.js'; // la profondeur de champ
+import { pixelEase } from './pixelEase.js'; // (définition baissée si l'appareil peine)
+import { readSkin, sampleSkin, turnedDir } from './skinPoints.js'; // la silhouette à cadrer
 import { reducedMotion } from '../../ui/dom.js'; // (moins d'animations : pas de secousse de la caméra)
 import { dressDouble } from '../careLook.js'; // 🪞 la même apparence qu'à la ferme
 
@@ -103,9 +105,6 @@ export function buildDouble(a, entity = null, built = null, { game = null } = {}
   model.setFine?.(true); // (cheval : contour arrondi, on le regarde de près)
   // (gros plan : plus de couches de poil — chats, chiens, lapins, moutons, chèvres ; voir furShells.js)
   model.setFurCloseUp?.(true);
-  // (les ombres des sabots peintes sous lui, en qualité basse : ici il y a de vraies ombres)
-  const soles = model.root.getObjectByName?.('soleShadows');
-  if (soles) soles.visible = false;
   const holder = new THREE.Group();
   holder.add(model.root);
   const scale = entity?.scale ?? (a.look?.scale ?? 1) * growthScale(a);
@@ -275,6 +274,17 @@ const FOV = 38;
 // fort (part de la mise au point ; minRange en mètres).
 const FOCUS = { reach: 1.35, margin: 0.02, fall: 0.6, minRange: 0.35 };
 const _corner = new THREE.Vector3();
+// Cadrage de tout l'animal (frameBody) : de trois quarts avant sur un écran en hauteur, où de profil il n'occupait qu'un
+// tiers de l'image ; le bout de la queue (et les jambes, quand la hauteur manque) peuvent alors sortir.
+const TALL_ASPECT = 0.85;
+const BODY_TURN = 1.15;
+const BODY_PAD = 1.07;
+const HEAD_REGIONS = new Set(['head', 'ear', 'neck', 'mane']);
+const UNDER_BELLY = 0.08; // (part de sa hauteur)
+// Contre-jour : le débouchage du décor (pas de lampe en plus), passé derrière l'animal vu de la caméra, assez bas pour
+// n'éclairer que ses bords et presque pas le sol ; un peu de côté, le liseré n'est pas le même des deux côtés.
+const FILL_MAX = 0.45; // (au-dessous, une lampe sans ombre est un débouchage)
+const RIM = { gain: 4.2, height: 0.5, side: -0.45, distance: 5 };
 // Exposition des scènes de soin, un peu au-dessus de celle du jeu (src/game/gfx.js) : l'animal est vu de près.
 const CARE_EXPOSURE = 1.05;
 
@@ -319,6 +329,7 @@ export class CareStage {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.pixelRatio = o.pixelRatio ?? Math.min(dpr, 2, Math.max(1, gameRenderer?.getPixelRatio?.() ?? (this.high ? 2 : 1.5)));
     renderer.setPixelRatio(this.pixelRatio);
+    this.easePixels = this.high ? null : pixelEase(this.pixelRatio);
     applyToneMapping(renderer, CARE_EXPOSURE);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = this.high ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -389,6 +400,7 @@ export class CareStage {
     this.decor = o.set ? o.set(this) : null;
     this.timing.decor = Math.round(performance.now() - t1);
     if (this.decor?.group) this.scene.add(this.decor.group);
+    this.rim = this.findRim();
     this.pickables = [];
     // (le pelage seul, avec l'index réduit du modèle s'il en a un : deux fois moins de triangles à tester)
     let lodIndex = null;
@@ -508,9 +520,11 @@ export class CareStage {
 
   /**
    * Cadrage : la caméra va voir ces points (repère monde) depuis la direction dir (vers la caméra), avec la marge
-   * pad. o.now : sans fondu. o.half : demi-vie du fondu (s). o.fov.
+   * pad. o.now : sans fondu. o.half : demi-vie du fondu (s). o.turn : sur un écran en hauteur, tourne vers sa tête.
    */
-  frame(points, { dir = [0.4, 0.25, 1], pad = 1.12, now = false, half = 0.45, lift = 0, raise = 0 } = {}) {
+  frame(points, o = {}) {
+    const { pad = 1.12, now = false, half = 0.45, lift = 0, raise = 0, turn = 0 } = o;
+    const dir = turn && this.isTall ? turnedDir(o.dir, turn) : o.dir ?? [0.4, 0.25, 1];
     const pts = points.filter(Boolean).map((p) => (p.isVector3 ? p.toArray() : p));
     if (!pts.length) return;
     // (zone libre : la scène doit tenir dans la partie de la toile que la carte de fin laisse voir, voir setFocus)
@@ -522,7 +536,7 @@ export class CareStage {
     goal.position.y += lift;
     goal.target.y += lift;
     if (raise) goal.target.y -= raise * f.distance * Math.tan((FOV * Math.PI) / 360);
-    this.lastFrame = { points: pts, dir, pad, half, lift, raise };
+    this.lastFrame = { points: pts, dir: o.dir ?? dir, pad, half, lift, raise, turn };
     // (de l'autre côté de l'animal : on coupe, plutôt que de traverser le cheval pendant le fondu)
     const from = _v.copy(this.camPos).sub(this.camTarget);
     const to = _w.copy(goal.position).sub(goal.target);
@@ -535,6 +549,37 @@ export class CareStage {
       this.camGoal = goal;
       this.camHalf = half;
     }
+  }
+
+  /** Image plus haute que large (téléphone en portrait) ? */
+  get isTall() {
+    return this.size.w / this.size.h < TALL_ASPECT;
+  }
+
+  /**
+   * Les bords de l'animal dans la pose du moment (repère monde), sans la queue ; sans les jambes si legs est faux, sans
+   * la tête ni l'encolure si head est faux (un jeu qui suit déjà la tête : headFrame.js).
+   * Vide sans animal.
+   */
+  outline({ legs = true, tail = false, head = true } = {}) {
+    if (this.noAnimal) return [];
+    this.outlineSamples ??= sampleSkin(this.proxy).map((q) => ({ ...q, region: this.fit?.region ? this.fit.region(q.bone) : this.boneRegion(q.bone) }));
+    this.holder.updateMatrixWorld(true);
+    const points = readSkin(this.outlineSamples.filter((q) => (legs || q.region !== 'leg') && (tail || q.region !== 'tail') && (head || !HEAD_REGIONS.has(q.region))));
+    if (legs || !this.marks.belly) return points;
+    // (l'os du haut d'un membre descend jusqu'au genou : on s'arrête un peu sous le ventre)
+    const low = this.marks.belly.y - UNDER_BELLY * (this.box.max.y - this.box.min.y);
+    return points.filter((p) => p.y >= low);
+  }
+
+  /** Région du corps d'après l'os (petStage.js a la sienne). */
+  boneRegion(bone) {
+    return regionOf(bone);
+  }
+
+  /** Cadre l'animal au plus grand (outline), avec ces points en plus. o : comme frame, et legs, tail. */
+  frameBody(extra = [], { legs = true, tail = false, ...o } = {}) {
+    this.frame([...this.outline({ legs: legs || this.isTall, tail }), ...extra], { pad: BODY_PAD, turn: BODY_TURN, ...o });
   }
 
   /** La caméra est-elle posée (à moins de eps mètres de son cadrage) ? */
@@ -913,10 +958,16 @@ export class CareStage {
     this.decor?.update?.(dt, this);
     this.updateFx(dt);
     this.updateCamera(dt);
+    this.aimRim();
   }
 
   render() {
     if (this.lost || this.disposed) return;
+    const ratio = this.easePixels?.(performance.now()) ?? null;
+    if (ratio) {
+      this.pixelRatio = ratio;
+      this.renderer.setPixelRatio(ratio);
+    }
     // Qualité basse : la carte des ombres une image sur deux (l'animal bouge à peine d'une image à l'autre ; c'est
     // une passe de plus sur toute la scène, à chaque image).
     if (!this.high) {
@@ -947,6 +998,25 @@ export class CareStage {
     const near = camera.position.distanceTo(this.camTarget);
     const focus = Math.max(near, Math.min(far, near * FOCUS.reach)) + FOCUS.margin * near;
     return { focus, range: Math.max(FOCUS.minRange, focus * FOCUS.fall) };
+  }
+
+  /** Le débouchage du décor, devenu contre-jour (null : le décor n'en a pas, ou il n'y a pas d'animal). */
+  findRim() {
+    let rim = null;
+    if (!this.noAnimal) this.decor?.group?.traverse((o) => { if (o.isDirectionalLight && !o.castShadow && (o.userData.role === 'fill' || o.intensity < FILL_MAX)) rim = o; });
+    if (!rim) return null;
+    rim.intensity *= RIM.gain;
+    rim.target.position.copy(this.marks.body);
+    this.scene.add(rim.target);
+    return rim;
+  }
+
+  /** Le contre-jour reste derrière l'animal quand la caméra tourne. */
+  aimRim() {
+    if (!this.rim) return;
+    const { target, position } = this.rim;
+    _v.copy(target.position).sub(this.camera.position).setY(0).normalize();
+    position.set(_v.x - _v.z * RIM.side, RIM.height, _v.z + _v.x * RIM.side).multiplyScalar(RIM.distance).add(target.position);
   }
 
   /** La profondeur de champ (sauf sans animal : les corvées se jouent dans tout le décor). */

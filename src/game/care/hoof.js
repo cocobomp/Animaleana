@@ -5,6 +5,7 @@
 // droite), et tout ce que le jeu compare au doigt est projeté à l'écran (blobScreen, inFrog, toeDir…).
 
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTexture, rng } from './textures.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -23,6 +24,10 @@ export function hoofOutline(n = 28) {
   }
   return pts;
 }
+
+// Une motte de terre tassée sous le pied : aplatie, pas une boule.
+const DIRT_FLAT = 0.36;
+const LOWEST_VIEW = 0.28;
 
 /** Le triangle de la fourchette (repère de la sole, rayon 1) : base aux talons, pointe vers la pince. */
 export const FROG = [[-0.86, -0.34], [-0.86, 0.34], [0.32, 0]];
@@ -95,16 +100,15 @@ export function hoofSole(sc, leg, blobs, own, { radius = null } = {}) {
   g.add(cleft);
   // mottes de terre
   const r = rng(31);
-  const dirtTex = own(noiseTexture('#4e3622', 0.22, 17, 64));
-  const dirtMat = own(new THREE.MeshStandardMaterial({ map: dirtTex, color: 0xffffff, roughness: 1 }));
-  const lump = own(lumpyBall(5));
+  const dirtMat = own(new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 }));
+  const lump = own(lumpyBall(5, 0.42));
   const stoneMat = own(new THREE.MeshStandardMaterial({ color: 0x8f8b86, roughness: 0.6 }));
   const stoneGeo = own(lumpyBall(9, 0.25));
   const items = blobs.map((b) => {
     const m = new THREE.Mesh(lump, dirtMat);
     const size = b.r * 1.25;
     m.position.set(b.u * 0.82, 0.1, b.w * 0.85);
-    m.scale.set(size, size * 0.55, size);
+    m.scale.set(size, size * DIRT_FLAT, size);
     m.rotation.y = r() * 6;
     m.castShadow = true;
     g.add(m);
@@ -132,7 +136,9 @@ export function hoofSole(sc, leg, blobs, own, { radius = null } = {}) {
       // le ventre ; la sole, tournée vers le haut, se voit bien)
       const side = leg.side === 1 ? -1 : 1;
       const dir = n.clone().add(v3(0, 0.35, side * 0.9)).normalize();
-      return { points: pts, dir: dir.toArray() };
+      // (au début du geste, la sole regarde encore le sol : la caméra passait dessous)
+      dir.y = Math.max(dir.y, LOWEST_VIEW);
+      return { points: pts, dir: dir.normalize().toArray() };
     },
     center() { return P(W(0, 0.1, 0)); },
     /** (mesures : où est la sole, vers où elle regarde) */
@@ -169,7 +175,7 @@ export function hoofSole(sc, leg, blobs, own, { radius = null } = {}) {
     setDirt(i, k) {
       const it = items[i];
       it.m.visible = k > 0.02;
-      it.m.scale.set(it.size * (0.45 + 0.55 * k), it.size * 0.55 * k, it.size * (0.45 + 0.55 * k));
+      it.m.scale.set(it.size * (0.45 + 0.55 * k), it.size * DIRT_FLAT * k, it.size * (0.45 + 0.55 * k));
     },
     /** Le caillou saute du pied. */
     popStone(i) {
@@ -208,16 +214,27 @@ export function hoofSole(sc, leg, blobs, own, { radius = null } = {}) {
   };
 }
 
-/** Petite boule bosselée (motte de terre, caillou). */
+/**
+ * Petite boule bosselée (motte de terre, caillou). Ses sommets sont soudés avant d'être déplacés : séparés, chacun
+ * partait de son côté et la motte, pleine de fentes, se découpait en dentelle.
+ */
 function lumpyBall(seed, amp = 0.22) {
-  // (plus fine et moins bosselée : une motte de terre tassée, pas une boule de papier froissé)
-  const geo = new THREE.IcosahedronGeometry(1, 3);
+  const raw = new THREE.IcosahedronGeometry(1, 4);
+  raw.deleteAttribute('normal');
+  raw.deleteAttribute('uv');
+  const geo = mergeVertices(raw);
+  raw.dispose();
   const p = geo.attributes.position;
   const r = rng(seed);
+  const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
-    const k = 1 - amp / 2 + r() * amp;
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const swell = Math.sin(x * 4.1 + seed) * Math.cos(z * 3.7 - seed) + 0.5 * Math.sin(y * 7.3 + x * 5.9);
+    const k = 1 + amp * (0.45 * swell + 0.35 * (r() - 0.5));
+    p.setXYZ(i, x * k, y * k, z * k);
+    uv.set([x, z + y * 0.5], i * 2);
   }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.computeVertexNormals();
   return geo;
 }

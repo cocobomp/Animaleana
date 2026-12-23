@@ -14,14 +14,16 @@ import * as THREE from 'three';
 import { plateTexture } from '../models/interiorKit.js';
 import { cowBrushModel } from './stableChores.js';
 import { waterTap, avatarHand } from './props.js';
-import { canvasTex, strawFloorTexture, noiseTexture, rng } from './textures.js';
+import { canvasTex, strawApron, strawFloorTexture, noiseTexture, rng } from './textures.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { hayRack, waterTrough, strawBale, saltLick, pitchfork, lantern, barnWood, bag } from './barnProps.js';
+import { railPlateFitter } from './railPlate.js';
 import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
 
 // Reflets, dedans (ou dehors sans monde) : le bois et la paille de l'étable (environment.js).
 const BARN_TINT = new THREE.Color(1.0, 0.86, 0.66);
 
+const RESEARCH_MOVE = 0.15 ** 2; // m²
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -96,14 +98,11 @@ export function barnSet(stage, opts = {}) {
   const railTex = keep(barnWood(14, false, 'pale'));
   const straw = keep(strawFloorTexture());
   straw.repeat.set(3, 3);
-  const grain = keep(noiseTexture('#6e5a44', 0.2, 9));
-  grain.repeat.set(5, 5);
   const plankMat = keep(new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }));
   const sideMat = keep(new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.9 }));
   const beamMat = keep(new THREE.MeshStandardMaterial({ map: beamTex, roughness: 0.88, color: 0xc9b39a }));
   const railMat = keep(new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.8 }));
   const strawMat = keep(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 }));
-  const dirtMat = keep(new THREE.MeshStandardMaterial({ map: grain, roughness: 1, color: 0x9a8a72 }));
   const iron = keep(new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.45, metalness: 0.7 }));
   const lime = kind === 'bergerie' ? null : keep(limeWallTexture(etable ? 4 : 6));
   if (lime) lime.repeat.set(1.3, 0.9);
@@ -134,13 +133,14 @@ export function barnSet(stage, opts = {}) {
   const win = { x: -S.halfW * 0.38, y: Math.min(S.eave - 0.55, Math.max(1.55, u * 1.55)), w: 0.75, h: 0.55 };
   let plateG = null;
   let plateMesh = null;
+  let fitRail = null; // (au pré : la plaque glisse le long de la lisse)
   let plateX = 0;
   let plateY = 1;
   let cowBrush = null;
   let outside = null;
   if (out) outside = buildPre();
   else {
-  mesh(new THREE.PlaneGeometry(14, 14), dirtMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
+  mesh(strawApron(14, S), strawMat, [0, -0.002, 0], [-Math.PI / 2, 0, 0], false);
   const bed = new THREE.PlaneGeometry(S.halfW * 2 + 0.1, S.front - S.back + 0.2, 52, 40);
   const bp = bed.attributes.position;
   for (let i = 0; i < bp.count; i++) {
@@ -363,6 +363,7 @@ export function barnSet(stage, opts = {}) {
     plateMesh.position.z = 0.013;
     plateMesh.castShadow = true;
     plateG.add(plateMesh);
+    fitRail = railPlateFitter(plateG, { x: plateX, x0: -S.halfW - 1.5, x1: S.halfW - 0.5 });
     const spots = [];
     for (let x = -S.halfW - 1.5; x <= S.halfW - 0.6; x += 0.4) {
       spots.push({ kind: 'floor', p: [x, 0, backZ + 0.45] });
@@ -507,7 +508,7 @@ export function barnSet(stage, opts = {}) {
     return true;
   };
   /** Ce qui gêne la lecture de la plaque en (x, y) : 0 si on la lit en entier (plus c'est grand, moins on la lit). */
-  const plateBad = (st, x, y, why = null) => {
+  const plateBad = (st, x, y, why = null, limit = Infinity) => {
     const v = st.view;
     if (!v) return 0;
     const top = v.y0 + 70;
@@ -525,6 +526,7 @@ export function barnSet(stage, opts = {}) {
     const live = blockers.filter(shown);
     for (const p of Object.values(props)) p.group?.traverse((o) => solid(o) && shown(o) && live.push(o));
     for (const [dx, dy] of [[-0.28, 0.04], [-0.19, -0.04], [-0.09, 0.04], [0, -0.04], [0.09, 0.04], [0.19, -0.04], [0.28, 0.04]]) {
+      if (bad >= limit) return bad; // (chaque rayon teste tout le pelage)
       const c = V(x + dx, y + dy, S.back + 0.03);
       const dir = c.clone().sub(cam);
       const d = dir.length();
@@ -561,19 +563,21 @@ export function barnSet(stage, opts = {}) {
   };
   const lastCam = V(1e9, 0, 0);
   let lastKey = '';
+  let isCrowded = false; // (sa place ne va pas à ce cadrage : on ne cherche à nouveau que si la caméra bouge vraiment)
   function fitPlate(st) {
     if (!walls.back.visible || out) return;
     // (une fois par cadrage : ni la caméra ni le cadre — la zone libre au-dessus d'une réglette — n'ont bougé depuis,
     // rien à refaire)
     const key = `${Math.round(st.viewY ?? 0)}|${st.size?.w}|${st.size?.h}|${st.view?.y0}`;
-    if (st.camera.position.distanceToSquared(lastCam) < 1e-4 && key === lastKey) return;
+    if (st.camera.position.distanceToSquared(lastCam) < (isCrowded ? RESEARCH_MOVE : 1e-4) && key === lastKey) return;
     lastCam.copy(st.camera.position);
     lastKey = key;
     // (les places du monde à jour, même sans image rendue depuis : les rayons s'en servent)
     g.updateMatrixWorld(true);
     const bad0 = plateBad(st, plateG.position.x, plateG.position.y);
     const near0 = nearHead(st, plateG.position.x, plateG.position.y);
-    if (bad0 === 0 && near0 === 0) return;
+    isCrowded = bad0 > 0 || near0 > 0;
+    if (!isCrowded) return;
     // (la place la plus lisible, la plus proche de la sienne et loin de sa tête ; à défaut d'une place parfaite, la
     // moins gênée)
     const score = (bad, near, cost) => bad * 10 + near * 2 + cost;
@@ -583,7 +587,7 @@ export function barnSet(stage, opts = {}) {
         if (y < 0.75 || y > S.eave - 0.15 || (Math.abs(y - win.y) < win.h / 2 + 0.12 && Math.abs(x - win.x) < win.w / 2 + 0.35)) continue;
         const cost = Math.abs(x - plateX) + Math.abs(y - plateY) * 1.5;
         if (cost >= best.s) continue;
-        const sc2 = score(plateBad(st, x, y), nearHead(st, x, y), cost);
+        const sc2 = score(plateBad(st, x, y, null, (best.s - cost) / 10), nearHead(st, x, y), cost);
         if (sc2 < best.s) best = { x, y, s: sc2 };
       }
     }
@@ -628,7 +632,7 @@ export function barnSet(stage, opts = {}) {
       walls.front.visible = c.z < S.front - 0.02;
       // (la plaque à son nom : toujours lisible — refait seulement quand le cadrage a changé, et après avoir caché les
       // murs entre la caméra et l'animal, voir fitPlate)
-      if (st.ready && st.settled?.(0.02)) fitPlate(st);
+      if (st.ready && st.settled?.(0.02)) (fitRail ?? fitPlate)(st);
       motes?.update(dt);
       cowBrush?.spin(dt);
       if (shaft) shaft.material.uniforms.uTime.value += dt;

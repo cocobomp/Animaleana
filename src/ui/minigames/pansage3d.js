@@ -33,7 +33,8 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const LEG_OF = { fl: 0, fr: 1, hl: 2, hr: 3 };
 const BODY = new Set(['body', 'shoulder', 'hip']);
 /** Cadrage (tests) : marge autour du cheval entier et de toute sa tête. */
-export const PANSAGE3D = { pad: 1.15 };
+const HOOF_PAD = 1.75; // (de la place autour du pied levé : le bas du membre, la flèche du bon sens)
+export const PANSAGE3D = { pad: 1.1, air: 0.14, turn: 1.2 };
 
 export function pansage3dGame(ctx) {
   const { a, t, fx } = ctx;
@@ -270,19 +271,20 @@ export function pansage3dGame(ctx) {
   // (toute la tête, pose du moment : bout du nez tendu, bouts des oreilles ; elle se tourne vers nous, le cadrage la
   // suit en douceur — avant, le nez touchait le bord droit)
   const shape = headShape(sc);
-  const follow = headFollow(sc, shape, () => [], { pad: PANSAGE3D.pad, half: 0.5, reach: 0.12 });
+  const follow = headFollow(sc, shape, () => [], { pad: PANSAGE3D.pad, turn: PANSAGE3D.turn, half: 0.5, reach: 0.12, air: PANSAGE3D.air * S });
   follow.on = false;
+  // (sa silhouette au départ de l'étape ; les jambes seulement si elles servent, ou si l'image a la hauteur)
+  let still = null;
+  const bodySkin = (legs) => (still ??= sc.outline({ legs: legs || sc.isTall, head: false }));
   function frameStage() {
+    still = null;
     const st = stage();
-    // (les fesses, derrière la queue : en paysage, la croupe touchait le bord)
-    const rump = L.croup.clone().lerp(L.tail, 0.8).add(v3(-0.16 * S, -0.12 * S, 0));
-    const body = [L.withers, L.croup, L.back, L.belly, L.chest, L.tail, rump, L.neck.clone().lerp(L.poll, 0.3)];
     // (de trois quarts avant : le flanc où sont les taches, et sa tête, qui réagit)
     follow.on = st === 'curry' || st === 'brush';
-    if (st === 'curry') follow.set({ dir: [0.42, 0.2, 1] }, () => [...body, L.belly.clone().add(v3(0, -0.15 * S, 0))]);
+    if (st === 'curry') follow.set({ dir: [0.42, 0.2, 1] }, () => bodySkin(false));
     else if (st === 'brush') {
-      const low = legs.length ? L.hooves : [L.belly.clone().add(v3(0, -0.2 * S, 0))];
-      follow.set({ dir: [0.42, 0.18, 1] }, () => [...body, ...low]);
+      const hasLegs = legs.length > 0;
+      follow.set({ dir: [0.42, 0.18, 1] }, () => bodySkin(hasLegs));
     } else if (st === 'hoof') frameHoof();
     else frameComb();
     if (follow.on) follow.frame(false);
@@ -295,7 +297,7 @@ export function pansage3dGame(ctx) {
     const hf = hooves[foot];
     if (!hf?.sole) return;
     const f = hf.sole.frameInfo();
-    sc.frame(f.points, { dir: f.dir, pad: 2.3, half });
+    sc.frame(f.points, { dir: f.dir, pad: HOOF_PAD, half });
   }
   /** On peut curer ce pied : il est levé et la caméra s'est posée sur lui (ou, au plus tard, après 2 s). */
   const footReady = () => footDoneAt < 0 && ctx.time - footAt >= 0.6 && (sc.settled(0.04) || ctx.time - footAt > 2);
@@ -308,7 +310,7 @@ export function pansage3dGame(ctx) {
     if (combOn === part) return;
     combOn = part;
     const pts = knots.filter((q) => q.part === part).map((q) => q.mesh.getWorldPosition(v3()));
-    if (part === 'mane') sc.frame([...pts, L.withers, L.poll, ...L.ears, L.neck.clone().add(v3(0, -0.25 * S, 0))], { dir: [0.15, 0.2, 1], pad: 1.3 });
+    if (part === 'mane') sc.frame([...pts, L.withers, ...shape.points(0), ...shape.rest(0), L.neck.clone().add(v3(0, -0.25 * S, 0))], { dir: [0.15, 0.2, 1], turn: 0.6, pad: 1.24 });
     else sc.frame([...pts, L.tail, L.croup, L.tailTip, L.tailTip.clone().add(v3(0, -0.1, 0))], { dir: [-0.25, 0.15, 1], pad: 1.25 });
   }
 
@@ -402,7 +404,8 @@ export function pansage3dGame(ctx) {
     m.nod = 1;
     nicker(sc);
     snort(sc);
-    follow.set({ dir: [0.4, 0.18, 1], half: 0.7 }, () => [L.tail, L.croup, ...L.hooves]);
+    still = null;
+    follow.set({ dir: [0.4, 0.18, 1], half: 0.7 }, () => bodySkin(true));
     follow.on = true;
     follow.frame(false);
   }
@@ -641,7 +644,8 @@ export function pansage3dGame(ctx) {
     const pp = ctx.pointer;
     for (const [k, tl] of Object.entries(tools)) if (k !== key) tl.visible = false;
     const tl = tools[key];
-    if (!tl || ctx.done || pause > 0 || !(pp.down || pp.over)) {
+    const isWaiting = st === 'hoof' && !footReady(); // (la caméra va vers le pied : l'outil passerait devant elle)
+    if (!tl || ctx.done || isWaiting || pause > 0 || !(pp.down || pp.over)) {
       if (tl) tl.visible = false;
       return;
     }
@@ -742,10 +746,12 @@ export function pansage3dGame(ctx) {
       // La pastille de l'étape en haut, les quatre outils en bas : la scène se cadre entre les deux (en paysage, la
       // tête passait sous le haut de l'image et la croupe touchait le bord). La carte de fin, elle, a sa zone.
       // (on garde 88 unités en haut, la place qu'avait l'ancien cadran : le cadrage ne bouge pas)
-      if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 54 * ctx.view.scale);
+      if (!ctx.done) sc.setFocus(88 * ctx.view.scale, sc.size.h - 62 * ctx.view.scale);
       if (!started && follow.on) follow.frame(true);
       started = true;
       follow.update(dt);
+      // (les soles, plus larges que les sabots, dépassaient au sol en terre dentelée : seul le pied levé montre la sienne)
+      hooves.forEach((hf, i) => { if (hf.sole) hf.sole.group.visible = stage() === 'hoof' && i === foot; });
       showTool(dt);
       updateCues(dt);
       // 🪞 (la robe, aussi sale qu'à la ferme au départ, se nettoie avec l'étrille puis la brosse : src/game/careLook.js)

@@ -225,7 +225,9 @@ export class Audio {
         this.ctx = new AC();
       }
       this.buildGraph();
-      this.bank.load(() => this.refreshAmbience());
+      const load = () => this.bank.load(() => this.refreshAmbience());
+      if (this.samplesAfter) this.samplesAfter.then(load, load);
+      else load();
     } catch {
       this.ctx = null;
       return null;

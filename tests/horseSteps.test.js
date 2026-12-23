@@ -1,10 +1,11 @@
 // Les sabots du cheval réaliste restent où ils se sont posés : en ligne droite, en virage, au départ, à l'arrêt, et quand
 // il se retourne sur place (GLB chargé dans node, sans textures).
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { animateRealHorse, buildRealHorseModel } from '../src/game/models/horseReal.js';
 import { leanInTurn } from '../src/game/models/horseSteps.js';
 import { createAnimal } from '../src/sim/animal.js';
+import { mulberry32 } from '../src/sim/rng.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 
 const DT = 1 / 60;
@@ -67,11 +68,14 @@ describe('sabots tenus au sol', () => {
     });
   }
 
-  it('départ et arrêt : les sabots ne patinent pas', () => {
+  // (la posture au repos est tirée au hasard : plusieurs tirages fixes, un sabot en arrière était traîné de 7 cm par image)
+  it.each([1, 3, 5, 9, 12])('départ et arrêt, tirage %i : les sabots ne patinent pas', (seed) => {
+    const random = vi.spyOn(Math, 'random').mockImplementation(mulberry32(seed * 7919));
     const e = entity('selle_francais');
     run(e, 1, { v: 0 });
-    expect(run(e, 1.5, { v: 1.5 }).worst).toBeLessThan(0.05);
+    expect(run(e, 1.5, { v: 1.5 }).worst).toBeLessThan(0.015);
     expect(run(e, 2, { v: 0 }).slide).toBeLessThan(4);
+    random.mockRestore();
   });
 
   it('demi-tour sur place : il se replace pas à pas, aucun sabot ne reste loin derrière', () => {

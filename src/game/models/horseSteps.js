@@ -9,6 +9,8 @@ export const STEPS = {
   ground: 0.014, // (m, cheval de taille 1 : sole plus basse, le sabot est posé)
   air: 0.1, // (sole plus haute, il est libre)
   reach: 0.34, // (m : écart le plus grand rattrapé ; au-delà, il est ramené sous lui)
+  late: 0.27, // (m : resté trop loin derrière au départ, il se lève au lieu d'être traîné)
+  hop: 0.22, // (s : ce pas de rattrapage)
   lost: 0.8, // (m : écart d'un cheval qu'on vient de déplacer)
   far: 0.06, // (à l'arrêt, écart qui demande un pas)
   time: 0.36, // (s : un pas de replacement)
@@ -262,9 +264,43 @@ export class HorseSteps {
     this.hold(s, _p.x + s.cx, _p.z + s.cz);
   }
 
+  /** Vrai si le sabot posé est resté trop loin de sa place (départ), ou s'il est déjà en train de la rattraper. */
+  isLate(s) {
+    if (s.step >= 0) return true;
+    if (!s.held) return false;
+    _w.set(s.x, this.model.root.matrixWorld.elements[13], s.z).applyMatrix4(_inv);
+    const d = Math.hypot(_w.x - _p.x, _w.z - _p.z);
+    return d > STEPS.late && d < STEPS.lost;
+  }
+
+  /** Le petit pas de rattrapage : le sabot se lève et revient à sa place dans l'allure. */
+  catchUp(l, s, i, dt) {
+    if (s.step < 0) {
+      this.follow(s);
+      s.step = 0;
+      s.fx = s.cx;
+      s.fz = s.cz;
+    }
+    s.step = Math.min(1, s.step + dt / STEPS.hop);
+    const k = 1 - smooth(s.step);
+    s.cx = s.fx * k;
+    s.cz = s.fz * k;
+    this.hold(s, _p.x + s.cx, _p.z + s.cz);
+    this.shift(l, s, STEPS.lift * Math.sin(Math.PI * s.step));
+    if (s.step < 1) return;
+    s.step = -1;
+    s.on = 0;
+    s.down = true;
+    this.landed.push(i);
+  }
+
   moveLeg(l, s, i, dt) {
     this.twist(l, s, dt);
     this.toe(l);
+    if (this.clipY < STEPS.ground && this.isLate(s)) {
+      this.catchUp(l, s, i, dt);
+      return;
+    }
     s.step = -1;
     if (this.clipY < STEPS.ground) {
       s.on = s.held ? s.on + dt : 0;

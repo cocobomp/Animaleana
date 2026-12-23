@@ -138,7 +138,7 @@ const PAL = {
   fogNight: C(0.012, 0.018, 0.04), fogNightGrey: C(0.01, 0.011, 0.016),
   nightSky: C(0.012, 0.022, 0.055), nightTint: C(0.6, 0.75, 1.3),
   cloudLit: C(1, 1, 1), cloudGrey: C(0.72, 0.73, 0.75), cloudShade: C(0.46, 0.54, 0.7), cloudShadeGrey: C(0.34, 0.39, 0.48),
-  // (le dégradé du ciel de jour, en haut et à l'horizon : l'hiver, un horizon crème sous un bleu froid)
+  // (le dégradé du ciel de jour, en haut et à l'horizon : plus pâle l'hiver)
   topDay: C(0.075, 0.24, 0.64), topWinter: C(0.12, 0.3, 0.66), topGold: C(0.16, 0.26, 0.52),
   lowDay: C(0.52, 0.71, 0.93), lowWinter: C(0.62, 0.76, 0.92), lowGold: C(1.0, 0.68, 0.4),
   cloudShadeGold: C(0.62, 0.38, 0.36), cloudNight: C(0.14, 0.17, 0.26), cloudNightShade: C(0.05, 0.06, 0.1),
@@ -169,11 +169,11 @@ const OVERCAST = { clear: 0, cloudy: 0.24, rain: 0.8, storm: 0.95, snow: 0.62, f
 // (jamais tout à fait gris : un soupçon de bleu garde la neige blanche, pas beige)
 const SKY_GREY = { seen: 0.55, light: 0.25, lightOvercast: 1.1, lightMax: 0.72, snowKeepsBlue: 0.7 };
 // Lumière du ciel (environnement) par beau temps : les ombres restent claires et colorées, jamais grises.
-const SKY_LIGHT = 0.54;
+const SKY_LIGHT = 0.74;
 // Le sol enneigé renvoie la lumière : ciel plus clair partout (par unité de neige).
-const SNOW_BOUNCE = 0.42;
+const SNOW_BOUNCE = 0.26;
 // Heure dorée : tout le ciel luit, les ombres restent lisibles et chaudes (part de lumière du ciel en plus).
-const GOLDEN_GLOW = 0.4;
+const GOLDEN_GLOW = 0.3;
 // Soleil d'hiver par beau temps : part de doré mêlée à sa lumière, et lumière en plus (un pré d'hiver lumineux et
 // contrasté, pas un aplat kaki ; jamais bleu). Sur la neige, moitié moins de doré.
 const WINTER_SUN = { gold: 0.45, boost: 0.25 };
@@ -1067,7 +1067,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const groundCol = scratch.ground.setHex(this.place ? GROUND[this.place.biome][this.season] : 0x6f9a44);
     this.hemi.groundColor.copy(groundCol).multiplyScalar(0.25 + 0.35 * day);
     this.hemi.intensity = env
-      ? 0.1 + 0.16 * day * (1 - overcast * 0.3) + 0.32 * night
+      ? 0.1 + 0.22 * day * (1 - overcast * 0.3) + 0.32 * night
       : 0.3 + 0.9 * day * (1 - overcast * 0.3) + 0.5 * night;
     u.skyGrey.value = overcast * SKY_GREY.seen;
     // (sur la neige, la lumière du ciel garde son bleu : une neige blanche aux ombres bleutées, pas beige)

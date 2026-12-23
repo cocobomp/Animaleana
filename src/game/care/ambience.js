@@ -223,6 +223,8 @@ export function applyAmbience(stage, decor, amb) {
   // ---------------------------------------------------------------- les fenêtres : la nuit, la pluie, la neige
   const overlays = [];
   decor.group.traverse((o) => {
+    // (le jardin derrière la vitre ou le grillage : celui de la saison, ou tout blanc)
+    if (o.userData?.view) o.material.map = keep(o.userData.view(amb.season, amb.snowGround ?? amb.snowy));
     const w = o.userData?.window;
     if (!w || !o.material) return;
     const m = o.material;

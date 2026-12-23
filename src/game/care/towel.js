@@ -2,6 +2,8 @@
 // ses oreilles), retombe autour sans traverser le coussin, et suit le geste avec un temps de retard, comme un vrai tissu.
 
 import * as THREE from 'three';
+
+import { drawOver } from './drawOver.js';
 import { fabricTexture } from './petTextures.js';
 
 const SHAPE = { wide: 0.6, deep: 0.5, cols: 16, rows: 12 };
@@ -9,9 +11,11 @@ const SHAPE = { wide: 0.6, deep: 0.5, cols: 16, rows: 12 };
 const DRAPE = { along: 0.3, across: 0.9 };
 const OFF = 0.02; // (posée juste au-dessus du poil, part de sa taille)
 const LAG = 9;
-/** Ce qu'elle couvre : points relevés au plus, jusqu'où elle se soulève, l'épaisseur du poil (parts de sa taille), et combien elle s'arrondit. */
+/** Ce qu'elle couvre : points relevés au plus, jusqu'où elle se soulève, l'épaisseur du poil (parts de sa taille) ; combien elle s'arrondit. */
 const COVER = { points: 1600, reach: 0.45, fur: 0.04, soften: 3, speed: 22 };
 const CLEAR = 0.006; // (part de sa taille : au-dessus du coussin ou de la paille)
+/** Un poil jusque-là devant elle reste dessous (part de sa taille) ; la main, encore devant. */
+const OVER = { towel: 0.07, hand: 0.16 };
 
 const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
@@ -40,7 +44,11 @@ export class Towel {
     this.under = new Float32Array(n);
     this.want = new Float32Array(n);
     this.map = fabricTexture('plaid', ['#fdfaf2', '#a9d3e6', '#f3b9a5'], 12);
-    this.mesh = new THREE.Mesh(this.geo, new THREE.MeshStandardMaterial({ map: this.map, roughness: 1, side: THREE.DoubleSide }));
+    this.over = { towel: { value: size * OVER.towel }, hand: size * OVER.hand };
+    const mat = new THREE.MeshStandardMaterial({ map: this.map, roughness: 1, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => drawOver(sh, this.over.towel);
+    mat.customProgramCacheKey = () => 'towel-v1';
+    this.mesh = new THREE.Mesh(this.geo, mat);
     Object.assign(this.mesh, { castShadow: true, receiveShadow: true, visible: false, frustumCulled: false });
     stage.scene.add(this.mesh);
   }
@@ -49,6 +57,8 @@ export class Towel {
   follow(hand, dt, skin = null) {
     const isFirst = !this.mesh.visible;
     this.mesh.visible = hand.hand.visible;
+    this.hand = hand;
+    hand.over.value = this.mesh.visible ? this.over.hand : 0;
     if (!this.mesh.visible) return;
     const n = hand.normal;
     _x.setFromMatrixColumn(this.stage.camera.matrixWorld, 0);
@@ -119,6 +129,7 @@ export class Towel {
   }
 
   dispose() {
+    if (this.hand) this.hand.over.value = 0;
     this.stage.scene.remove(this.mesh);
     this.geo.dispose();
     this.mesh.material.dispose();

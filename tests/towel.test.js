@@ -29,7 +29,7 @@ function stageAndHand() {
   camera.position.set(0, 1.2, 1.2);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
-  const hand = { hand: { visible: true }, normal: new Vector3(0, 1, 0), pos: new Vector3(0, RADIUS + 0.02, 0), lift: 0.02 };
+  const hand = { hand: { visible: true }, normal: new Vector3(0, 1, 0), pos: new Vector3(0, RADIUS + 0.02, 0), lift: 0.02, over: { value: 0 } };
   return { stage: { scene: new Scene(), camera }, hand };
 }
 
@@ -50,7 +50,9 @@ describe('la serviette', () => {
     }
     expect(top).toBeGreaterThan(0.43); // (par-dessus l'oreille)
     expect(low).toBeGreaterThan(0.05);
+    expect(hand.over.value).toBeGreaterThan(0); // (la main se dessine par-dessus)
     towel.dispose();
+    expect(hand.over.value).toBe(0);
     expect(stage.scene.children).toHaveLength(0);
   });
 

@@ -2,6 +2,8 @@
 // « unie » ne l'est jamais — dos, dessus de la tête et haut de la queue plus foncés, ventre, gorge, fesses, intérieur et
 // bas des pattes bien plus clairs, teinte qui varie par plages — et le poil ne brille pas comme un vernis : il renvoie
 // une bande de lumière en travers du sens où il est couché, et sa lisière se perd dans les pointes.
+import { darkGlossF } from './darkFur.js';
+
 const glslFloat = (x) => x.toFixed(3);
 
 /** Saturation gardée selon la clarté de la robe : la mélanine du poil n'est jamais vive (roux, feu, doré). */
@@ -86,7 +88,7 @@ material.specularColor *= mix(1.0, ${glslFloat(DRY_SPECULAR)}, cmpHairK);
 material.specularF90 *= mix(1.0, ${glslFloat(DRY_SPECULAR)}, cmpHairK);`;
 
 export const HAIR_GLOSS_F = /* glsl */ `
-#if NUM_DIR_LIGHTS > 0 && !defined(DOG_SHELL)
+#ifndef DOG_SHELL
 if (cmpHairK > 0.0) {
   // (tangente : pas d'écran a, b qui avancent le long du poil sur la position de repos, reportés dans la vue)
   vec3 px = dFdx(vCmpPos);
@@ -99,6 +101,7 @@ if (cmpHairK > 0.0) {
   float inv = 1.0 / max(1e-16, xx * yy - xy * xy);
   vec3 T = dFdx(-vViewPosition) * ((hx * yy - hy * xy) * inv) + dFdy(-vViewPosition) * ((hy * xx - hx * xy) * inv);
   T = normalize(T - normal * dot(T, normal) + normal * cmpStrand * 0.5 + 1e-6);
+#if NUM_DIR_LIGHTS > 0
   vec3 H = normalize(directionalLights[0].direction + normalize(vViewPosition));
   float th = dot(T, H);
   float band = pow(max(0.0, 1.0 - th * th), 14.0);
@@ -107,5 +110,8 @@ if (cmpHairK > 0.0) {
   // (éclairée et ombrée comme la robe, dont elle prend la couleur, un peu blanchie)
   vec3 lit = reflectedLight.directDiffuse;
   reflectedLight.directDiffuse += (lit * 0.7 + dot(lit, vec3(0.333)) * 0.3) * band * (0.7 + cmpStrand * 1.6) * cmpHairK * ${glslFloat(HAIR_GLOSS)};
+#endif
+  float cmpDark = furDark(diffuseColor.rgb) * cmpHairK;
+  ${darkGlossF({ dark: 'cmpDark', along: 'T', strand: '(1.0 + cmpStrand * 1.2)' })}
 }
 #endif`;

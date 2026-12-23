@@ -6,6 +6,7 @@
 // Les crins ondulent au vent et à l'allure (vertex shader).
 
 import * as THREE from 'three';
+import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
@@ -747,9 +748,10 @@ const RIM_FRAGMENT = /* glsl */ `
 {
   vec3 hV = normalize( vViewPosition ); // (vers la caméra)
   float hF = pow( 1.0 - saturate( dot( normal, hV ) ), 4.0 );
+  float hDk = hDarkV * furNeutral( diffuseColor.rgb ) * ( 1.0 - hBare );
   float hMax = max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.02 ) );
   // (robe dorée : le reflet de ses parties noires — bas des membres du bai — reste neutre)
-  vec3 hTint = mix( vec3( 1.0 ), diffuseColor.rgb / hMax, 0.7 ) * mix( hRimTint, vec3( 1.0 ), hDarkV * hGold );
+  vec3 hTint = mix( vec3( 1.0 ), diffuseColor.rgb / hMax, 0.7 - 0.5 * hDk ) * mix( hRimTint, vec3( 1.0 ), hDarkV * hGold );
   vec3 hRimL = hSkyRim;
 #if NUM_HEMI_LIGHTS > 0
   // (le ciel éclaire le dos et les flancs, pas le dessous du ventre)
@@ -763,6 +765,18 @@ const RIM_FRAGMENT = /* glsl */ `
 #endif
   // (membres noirs d'un bai : presque pas de liseré, il les grisait)
   reflectedLight.indirectSpecular += hRimL * hTint * hF * ( 1.0 - hBare ) * hRim * ( 1.0 - 0.7 * hDarkV * hGold );
+  vec3 hFlowN = vHFlow - normal * dot( vHFlow, normal ) + normal * hStreak * 0.5 + 1e-5;
+  ${darkGlossF({ dark: 'hDk', along: 'hFlowN', strand: 'max(0.0, 1.0 + 1.5 * hStreak)', shade: 'hAOt', hasSun: false })}
+  if ( hDk > 0.0 ) {
+    // (un noir franc : il prend à peine la couleur de ce qui l'entoure, et ses reflets ne font jamais de plage blanche)
+    vec3 hLu = vec3( 0.2126, 0.7152, 0.0722 );
+    reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( dot( reflectedLight.indirectDiffuse, hLu ) ), 0.6 * hDk );
+    reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, hLu ) ), 0.5 * hDk );
+    float hSp = dot( reflectedLight.indirectSpecular + reflectedLight.directSpecular, hLu );
+    float hCap = 1.0 / ( 1.0 + hDk * 3.0 * max( 0.0, hSp - 0.06 ) );
+    reflectedLight.indirectSpecular *= hCap;
+    reflectedLight.directSpecular *= hCap;
+  }
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hSkyRim * hFill;
 #if NUM_DIR_LIGHTS > 0
   // (oreille mince : la lumière la traverse, son intérieur n'est jamais un trou noir)
@@ -895,7 +909,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
   const gold = coatGold(look, tr, sheen);
   // Teinte du reflet de bord : celle de la robe (dans le shader) × ce ton : doré (Akhal-Teké, robes dorées), brun
   // chaud pour les robes presque noires (sinon un liseré gris de latex), blanc sinon.
-  const rimTint = sheen ? new THREE.Color(1, 0.86, 0.55) : coatL < 0.09 ? new THREE.Color(1, 0.78, 0.6)
+  const rimTint = sheen ? new THREE.Color(1, 0.86, 0.55) : coatL < 0.09 ? new THREE.Color(1, 0.92, 0.85)
     : new THREE.Color(1, 1, 1).lerp(new THREE.Color(1, 0.86, 0.6), 0.75 * gold);
   const spots = tr.leopard > 0 || tr.blanket > 0;
   const u = {
@@ -1067,7 +1081,8 @@ float hLidDome; // part de la normale en dôme (paupière supérieure seulement 
 ${NOISE}
 ${GRAIN_GLSL}
 ${HEAD_RELIEF_GLSL}
-${FORE_GLSL}`)
+${FORE_GLSL}
+${DARK_FUR_F}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 ${SATIN_DIRECT}
 ${HAIR_EDGE}`)
@@ -1094,7 +1109,7 @@ ${real ? LID_SMOOTH : ''}
 ${real ? GRAIN_BUMP + HEAD_BUMP : ''}
 ${HAIR_BUMP}`);
   };
-  m.customProgramCacheKey = () => `horsecoat3${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat4${high ? 'p' : 's'}${real ? 'r' : ''}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

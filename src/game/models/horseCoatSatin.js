@@ -80,6 +80,7 @@ void RE_Direct_Horse( const in IncidentLight directLight, const in vec3 geometry
   float s1 = pow( sqrt( max( 0.0, 1.0 - t1 * t1 ) ), ${f(SATIN.sharp)} );
   float s2 = pow( sqrt( max( 0.0, 1.0 - t2 * t2 ) ), ${f(SATIN.broad)} );
   vec3 hC = material.diffuseColor / max( max( material.diffuseColor.r, material.diffuseColor.g ), max( material.diffuseColor.b, 0.03 ) );
+  hC = mix( hC, vec3( 1.0, 0.97, 0.94 ), 0.75 * hDarkV * furNeutral( material.diffuseColor ) ); // (le reflet d'un poil noir n'est pas brun)
   // (teinte du liseré de la robe : brun chaud sur le noir, doré sur les robes dorées — pas un voile gris)
   vec3 hS = ( vec3( 1.0, 0.96, 0.9 ) * ${f(SATIN.sharpK)} * s1 + hC * ${f(SATIN.broadK)} * s2 ) * hRimTint;
   // (poil mat de près — rugosité forte — : reflet plus doux ; peau nue, corne : pas de satiné)

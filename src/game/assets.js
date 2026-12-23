@@ -106,27 +106,41 @@ function getLoader() {
   return loader;
 }
 
-// Téléphone : côté (px) du relief des personnages (sur un écran de téléphone, 1024 ne se voit pas : 4 Mo de trop chacun).
-const PHONE_NORMAL = 512;
+// Téléphone : côté (px) des images des modèles, quand le fichier est plus fin que ce que l'écran montre (4 Mo de trop
+// pour chaque image de 1024 px). Le visage et les cheveux des ados (le joueur) restent fins : on les voit de près.
+const PHONE_CHARACTER = 512;
+const PHONE_YARD = 768;
+const CHARACTER_MAPS = ['normalMap', 'map'];
 
-/** Réduit une image de texture à size px de côté (dans une toile), si elle est plus grande. */
-function shrinkTexture(tex, size) {
+/** Réduit une image de texture à size px de côté, si elle est plus grande. */
+async function shrinkTexture(tex, size) {
   const img = tex?.image;
-  if (!(img?.width > size) || typeof document === 'undefined') return;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = Math.round((size * img.height) / img.width);
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-  tex.image = canvas;
+  if (!(img?.width > size) || typeof createImageBitmap !== 'function') return;
+  const height = Math.round((size * img.height) / img.width);
+  // (sans prémultiplier : sous les découpes des feuilles, la couleur reste)
+  const small = await createImageBitmap(img, { resizeWidth: size, resizeHeight: height, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  tex.image = small; // (l'image est celle de toutes les copies de cette texture)
   tex.needsUpdate = true;
   img.close?.();
 }
 
-/** Sur téléphone, les personnages réalistes ont un relief plus petit. */
-function lightenCharacter(gltf) {
+/** Sur téléphone : personnages et objets de la cour avec des images plus petites. */
+async function lightenModel(key, gltf) {
+  const isTeen = key.startsWith('human_ado');
+  const jobs = new Map();
   gltf.scene.traverse((o) => {
-    for (const m of [].concat(o.material ?? [])) shrinkTexture(m.normalMap, PHONE_NORMAL);
+    for (const m of [].concat(o.material ?? [])) {
+      if (key === 'cour') {
+        jobs.set(m.map, PHONE_YARD);
+        continue;
+      }
+      for (const k of CHARACTER_MAPS) {
+        const isSeenClose = isTeen && k === 'map' && !/body/.test(m.map?.name);
+        if (m[k] && !isSeenClose) jobs.set(m[k], PHONE_CHARACTER);
+      }
+    }
   });
+  await Promise.all([...jobs].map(([tex, size]) => shrinkTexture(tex, size)));
 }
 
 /** Prépare un modèle chargé : ombres, géométries partagées (non libérées par disposeModel). */
@@ -150,8 +164,10 @@ export function loadModel(key) {
   // Version « à emporter » (un seul fichier HTML) : les modèles y sont inclus en data: URI.
   const embedded = window.__ANIMADICHELLE_MODELS__?.[file];
   const p = getLoader().loadAsync(embedded ?? BASE + file)
-    .then((gltf) => {
-      if (gfx.quality === 'low' && key.startsWith('human_')) lightenCharacter(gltf);
+    .then(async (gltf) => {
+      if (gfx.quality === 'low' && (key === 'cour' || key.startsWith('human_'))) {
+        await lightenModel(key, gltf).catch((err) => console.warn(`Images de ${key} non réduites.`, err?.message ?? err));
+      }
       loaded.set(key, prepare(gltf));
       return gltf;
     })

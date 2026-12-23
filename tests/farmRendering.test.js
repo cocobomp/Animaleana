@@ -55,6 +55,10 @@ describe('ciel peint', () => {
     expect(lighting).not.toContain('if (cloudCover > 0.001');
     expect(lighting).not.toContain('19000.0');
     expect(lighting).toContain('envGrey');
+    // (éclairée par le dégradé peint, bien plus sombre que le ciel physique, l'ombre de la ferme virait au noir)
+    expect(lighting).toContain('skyPaint * envPaint');
+    expect(seen).toContain('mix(retColor, painted, skyPaint)');
+    expect(env.uniforms.envPaint.value).toBe(0);
   });
 });
 

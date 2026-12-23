@@ -28,6 +28,7 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { cowBuild, cowUdderFill, cowUdderScale, cowModelKind } from '../../sim/cowLook.js';
+import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import {
@@ -70,6 +71,9 @@ const TRUNK_W = {
   root: 1, pelvis: 1, spine1: 1, spine2: 1, chest: 1, neck1: 0.85, neck2: 0.5, tail1: 0.3, scapL: 0.65, scapR: 0.65, femurL: 0.55, femurR: 0.55,
   humerusL: 0.3, humerusR: 0.3,
 };
+
+/** Clarté de la peau sous les mèches du gros plan (poil long : tout à fait à l'ombre). */
+const SKIN_UNDER_CARDS = { shaggy: 0.42, short: 1.1 };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const AX = V(1, 0, 0);
@@ -1041,16 +1045,31 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   model.setLod = (level, near = true) => {
     const l = S.lodGeo && level ? 1 : 0;
     shells.setNear(!l && near);
+    model.cards?.setShown(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     mesh.geometry = l ? S.lodGeo : S.geo;
     if (eyes && S.eyeLod) eyes.geometry = l ? S.eyeLod : S.eyeGeo;
     // (au loin, les mèches du poil long ne se voient plus : la robe gonflée suffit)
-    if (hair) hair.visible = !l;
+    if (hair) hair.visible = !l && !model.cards;
   };
-  // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil (furShells.js).
+  // Gros plan des soins (src/game/care/stage.js buildDouble) : un pelage en mèches (cowCards.js) à la place des couches et
+  // des cartes du poil long ; la peau dessous est à l'ombre du poil, sans le volume que le shader lui donnait.
+  const { y: longK } = uniforms.cStyle.value;
   model.setFurCloseUp = (on) => {
-    shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+    model.cards?.dispose();
+    model.cards = on ? makeCowCards({
+      B, S, kind: base.kind, coat: mat, parent: root, hb,
+      make: (g, m) => {
+        const cm = new SheepMesh(g, m, hb);
+        cm.bind(skeleton, new THREE.Matrix4());
+        return cm;
+      },
+    }) : null;
+    uniforms.cStyle.value.y = model.cards ? 0 : longK;
+    uniforms.cCard.value.set(model.cards ? SKIN_UNDER_CARDS[B.hair > 0.005 ? 'shaggy' : 'short'] : 1, 0, 1, model.cards ? 1 : 0);
+    if (hair) hair.visible = !model.cards && !model.lodLevel;
+    shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: !!on }));
     if (base.prim.morph) for (const sm of shells.meshes) sm.morphTargetInfluences = mesh.morphTargetInfluences;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
@@ -1067,6 +1086,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
     disposed = true;
     model.anim.dispose();
     shells.dispose();
+    model.cards?.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
   };

@@ -15,6 +15,7 @@ const WOOD = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.8 })
 const GREAT = 0.7; // (qualité de l'appel : au-dessus, il est juste)
 const KEEP = { good: 1, ok: 0.88, auto: 0.72 }; // (part de l'élan gardée à la réception)
 const SWEET_SPOT = 1.8; // (m avant le tronc : l'appel idéal)
+const INVITE_MS = 7000;
 /** « 1,8 » en français, « 1.8 » en anglais. */
 const meters = (u) => Math.abs(u).toFixed(1).replace('.', getLang() === 'fr' ? ',' : '.');
 const fwd = (h) => new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
@@ -96,7 +97,7 @@ export class FreeJumps {
    */
   pointNext() {
     const g = this.game;
-    const o = this.cross ? this.logs[this.cross.next] : null;
+    const o = this.cross || this.isInvited ? this.logs[this.cross?.next ?? 0] : null;
     if (!this.cross) this.hud?.stop();
     if (o) {
       this.shown = new THREE.Vector3(o.x, 0, o.z);
@@ -110,6 +111,21 @@ export class FreeJumps {
     }
   }
 
+  /** 🌲 Le cross choisi dans le menu (src/game/western/crossStart.js) : la flèche et un mot montrent le tronc n° 1. */
+  invite(text) {
+    this.stopCross();
+    this.isInvited = true;
+    this.pointNext();
+    this.hud?.say(text, { ms: INVITE_MS });
+  }
+
+  stopCross() {
+    if (!this.cross && !this.isInvited) return;
+    this.cross = null;
+    this.isInvited = false;
+    this.pointNext();
+  }
+
   /** Les troncs de la ferme (ailleurs : aucun). Refaits quand on change de lieu. */
   sync() {
     const g = this.game;
@@ -117,10 +133,7 @@ export class FreeJumps {
     const key = g.profile ? `${g.profile.id}:${g.profile.place}` : null;
     if (key === this.place) return;
     this.place = key;
-    if (this.cross) {
-      this.cross = null;
-      this.pointNext();
-    }
+    this.stopCross();
     for (const o of this.logs) {
       o.model.removeFromParent();
       o.model.traverse((m) => {
@@ -191,10 +204,7 @@ export class FreeJumps {
     // (descendu, une activité, un voyage, un autre lieu : le cross et sa flèche s'arrêtent ; toucher le sol pour y
     // aller à cheval ne l'arrête pas)
     const off = !pl.mount || hide || !!g.tripFlow?.active || !this.logs.length || !g.isHome;
-    if (off && this.cross) {
-      this.cross = null;
-      this.pointNext();
-    }
+    if (off) this.stopCross();
     const free = !off && pl.gaitEnabled !== false && !pl.auto;
     if (!free) {
       for (const o of this.logs) o.prev = null;
@@ -338,6 +348,7 @@ export class FreeJumps {
     }
     const was = this.cross;
     this.cross = r.cross;
+    this.isInvited = false;
     this.pointNext();
     if (r.what === 'start') {
       this.run = { splits: [0], clean: !j.auto };
@@ -375,10 +386,7 @@ export class FreeJumps {
 
   /** On descend, on change de lieu… : le cheval se remet droit (et le cross s'arrête). */
   cancel() {
-    if (this.cross) {
-      this.cross = null;
-      this.pointNext();
-    }
+    this.stopCross();
     if (!this.jump) return;
     const pl = this.game.player;
     if (pl.mount) resetPose(pl.mount);

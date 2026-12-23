@@ -5,7 +5,10 @@
 
 import * as THREE from 'three';
 
+import { gfx } from '../gfx.js';
 import { add, indoorMaterial, mat } from './interiorKit.js';
+import { fadeTexture, wearTexture } from './insideFabrics.js';
+import { surfaceMaterial } from './furnitureKit.js';
 import {
   PICTURES, blotTexture, edgeTexture, glowTexture, outdoorTexture, panelTexture, pictureTexture, shaftTexture, sunPatchTexture,
 } from './insideTextures.js';
@@ -18,6 +21,10 @@ const WINDOW = { w: 0.95, h: 1.0, y: 1.95 };
 const BACKDROP = 0x1e1a17;
 const DUST = 14; // grains par fenêtre
 const UP = new THREE.Vector3(0, 1, 0);
+const ATTIC = 2.6; // (m) le mur continue au-dessus des solives, dans l'ombre du toit
+const APRON = 3.6; // (m) le sol continue du côté ouvert, et se perd dans le noir
+const CREASE = 1.1; // (m) l'ombre au pied d'un mur
+const WEAR_TILE = 6.4; // (m) l'usure du parquet : une image
 const OUT = 0.35; // (m) le jour, derrière une porte ouverte
 /** Les côtés : place du mur, et de combien il tourne pour que +z regarde la pièce. */
 const SIDES = {
@@ -41,6 +48,10 @@ function shellMaterials(o) {
     outdoor: new THREE.MeshBasicMaterial({ map: outdoorTexture(), fog: false }),
     ceiling: mat(0xf6eedd, 0.95, { emissive: 0xf6eedd, emissiveIntensity: 0.22 }), // (la lumière du sol y remonte)
     edge: decal(edgeTexture(), { color: 0x120c08, opacity: 0.5 }),
+    wear: decal(wearTexture()),
+    fade: decal(fadeTexture(), { color: BACKDROP }),
+    corner: decal(fadeTexture(), { color: 0x120c08, opacity: 0.42 }),
+    dusk: decal(null, { color: BACKDROP, vertexColors: true }),
     blot: decal(blotTexture(), { color: 0x0e0906, opacity: 0.62 }),
     sun: additive(sunPatchTexture(), 0xffe2b4),
     shaft: additive(shaftTexture(), 0xffe2b4),
@@ -163,6 +174,10 @@ function wallSide(o, M, name) {
     face(g, M.outdoor, [-door.w / 2 - 0.3, door.w / 2 + 0.3, 0, door.h + 0.1], -OUT);
   }
   face(g, M.edge, [-L / 2, L / 2, f, top], 0.034);
+  // (le creux au pied du mur : une bande au sol, plus sombre contre lui)
+  add(g, new THREE.PlaneGeometry(L, CREASE), M.corner, [0, f + 0.012, CREASE / 2], [-Math.PI / 2, 0, 0], false);
+  face(g, M.wall, [-L / 2, L / 2, top, top + ATTIC], 0);
+  face(g, M.fade, [-L / 2, L / 2, top - 0.25, top + ATTIC], 0.036);
   // Sablière et solives : le plafond commence là.
   add(g, new THREE.BoxGeometry(L + 0.12, 0.2, 0.2), M.wood, [0, top - 0.02, 0.06]);
   const n = Math.round(L / JOIST_STEP);
@@ -176,21 +191,97 @@ function wallSide(o, M, name) {
   for (const p of o.pictures?.[name] ?? []) framed(g, M, { ...p, u: def.along(p.x ?? 0, p.z ?? 0) });
   o.dress?.(g, M, name, (x, z) => def.along(x, z));
   bakeMeshes(g);
+  if (o.mounts?.[name]) g.add(o.mounts[name]());
   return g;
 }
 
-/** Au sol : l'ombre des coins, celle des meubles, un tapis de lumière chaude ; et le chaperon des cloisons basses. */
+/** Au sol : l'usure, l'ombre des meubles ; et le chaperon des cloisons basses. */
 function groundWork(o, M) {
   const g = new THREE.Group();
   const flat = (m, x, z, w, d, y) => add(g, new THREE.PlaneGeometry(w, d), m, [x, o.floorY + y, z], [-Math.PI / 2, 0, 0], false);
-  flat(M.edge, 0, 0, o.w - o.inset * 2, o.d - o.inset * 2, 0.012);
   for (const r of o.furniture ?? []) flat(M.blot, r.lx, r.lz, r.hx * 2 + 0.5, r.hz * 2 + 0.5, 0.015);
+  wear(g, M, o);
   for (const c of o.caps ?? []) {
     const len = c.b - c.a;
     const size = c.axis === 'x' ? [len, 0.07, 0.24] : [0.24, 0.07, len];
     add(g, new THREE.BoxGeometry(...size), M.wood, c.axis === 'x' ? [(c.a + c.b) / 2, c.y, c.fixed] : [c.fixed, c.y, (c.a + c.b) / 2], null, false);
   }
   bakeMeshes(g);
+  return g;
+}
+
+/** Usure du parquet : des lames plus sombres par endroits, pour casser la répétition de la photo. */
+function wear(g, M, o) {
+  for (const f of o.floors ?? []) {
+    if (f.name !== 'parquet') continue;
+    const [w, d] = [f.x1 - f.x0, f.z1 - f.z0];
+    const m = add(g, new THREE.PlaneGeometry(w, d), M.wear, [(f.x0 + f.x1) / 2, o.floorY + 0.006, (f.z0 + f.z1) / 2], [-Math.PI / 2, 0, 0], false);
+    const uv = m.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / WEAR_TILE, (uv.getY(i) * d) / WEAR_TILE);
+  }
+}
+
+/** Le noir gagne en s'éloignant du bord (y : de la pièce vers le dehors) et au-delà de ses deux bouts (half). */
+function dusk(geo, half) {
+  const p = geo.attributes.position;
+  const c = new Float32Array(p.count * 4).fill(1);
+  const ease = (v) => Math.min(1, Math.max(0, v)) ** 0.75;
+  for (let i = 0; i < p.count; i++) {
+    const out = 0.5 - p.getY(i) / APRON;
+    const beside = (Math.abs(p.getX(i)) - half) / APRON;
+    c[i * 4 + 3] = 1 - (1 - ease(out * 1.05)) * (1 - ease(beside * 1.3));
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
+}
+
+/** Le mur d'à côté qui continue lui aussi, au bout s (-1, +1) de ce côté ouvert. */
+function sideRun(parent, M, o, { name, s, edge, half }) {
+  const run = new THREE.Group();
+  const turn = SIDES[name].rot;
+  const at = new THREE.Vector3(s * half, 0, -edge - APRON / 2).applyAxisAngle(UP, turn); // (repère du côté : +z vers la pièce)
+  run.position.copy(at);
+  run.rotation.y = turn - (s * Math.PI) / 2;
+  const span = [-APRON / 2, APRON / 2];
+  const [f, top] = [o.floorY, o.h];
+  face(run, M.wall, [...span, f, top + ATTIC], 0);
+  if (o.panel !== null) face(run, M.panel, [...span, f, f + PANEL_H], 0.03, PANEL_TILE);
+  add(run, new THREE.BoxGeometry(APRON, 0.055, 0.075), M.wood, [0, f + PANEL_H, 0.035], null, false);
+  add(run, new THREE.BoxGeometry(APRON, 0.13, 0.05), M.trim, [0, f + 0.065, 0.035], null, false);
+  bakeMeshes(run);
+  const veil = face(run, M.dusk, [...span, f, top + ATTIC], 0.08);
+  const p = veil.geometry.attributes.position;
+  const c = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) c[i * 4 + 3] = p.getX(i) * s > 0 ? 0 : 1;
+  veil.geometry.setAttribute('color', new THREE.BufferAttribute(c, 4));
+  parent.add(run);
+}
+
+/** Le sol qui continue au-delà d'un côté ouvert et se perd dans le noir (à la place d'un bord net sur le vide). */
+function apron(o, M, name) {
+  const g = new THREE.Group();
+  const along = name === 'front' || name === 'back';
+  const sign = name === 'front' || name === 'right' ? 1 : -1;
+  const edge = (along ? o.d : o.w) / 2 - o.inset - 0.04; // (à cheval sur le sol de la pièce : pas de fente)
+  const half = (along ? o.w : o.d) / 2 - o.inset;
+  const slab = (material, a, b, y, cuts = [1, 1]) => {
+    const m = add(g, new THREE.PlaneGeometry(b - a, APRON, ...cuts), material, [0, 0, 0], null, false);
+    const mid = (a + b) / 2;
+    m.position.set(along ? mid : sign * (edge + APRON / 2), y, along ? sign * (edge + APRON / 2) : mid);
+    m.rotation.set(-Math.PI / 2, 0, { front: 0, back: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 }[name]);
+    return m;
+  };
+  for (const f of o.floors) {
+    const reaches = sign * (along ? f[sign > 0 ? 'z1' : 'z0'] : f[sign > 0 ? 'x1' : 'x0']) > edge - 0.3;
+    if (!reaches) continue;
+    const span = along ? [f.x0, f.x1] : [f.z0, f.z1];
+    const [a, b] = span.map((v) => (Math.abs(v) > half - 0.3 ? v + Math.sign(v) * APRON : v)); // (et jusque dans les coins)
+    const isTurned = !along; // (les lames gardent leur sens)
+    const m = surfaceMaterial(f.name, (b - a) / f.tile, APRON / f.tile, { tint: f.tint, turn: isTurned });
+    slab(m, a, b, o.floorY - 0.004);
+  }
+  if (gfx.quality === 'high') for (const s of [-1, 1]) sideRun(g, M, o, { name, s, edge, half });
+  const veil = slab(M.dusk, -half - APRON, half + APRON, o.floorY + 0.02, [24, 8]);
+  dusk(veil.geometry, half);
   return g;
 }
 
@@ -237,7 +328,8 @@ function backdrop(o) {
  * windows: { back|front|left|right: [[x, z]] }, windowY, curtains (couleur), sconces: { côté: [[x, z, y]] },
  * pictures: { côté: [{ x|z, y, size, kind }] }, furniture: [{ lx, lz, hx, hz }],
  * caps: [{ axis, fixed, a, b, y }] (chaperon des cloisons), dress(g, M, côté, along) }.
- * Renvoie { group, sides: { back, front, left, right }, M, motes (la poussière), ceiling }.
+ * floors: les sols de la pièce (roomShell.js), mounts: { côté: () => objet accroché au mur, dans son repère }.
+ * Renvoie { group, sides et aprons: { back, front, left, right }, M, motes (la poussière), ceiling }.
  */
 export function insideShell(options) {
   const o = { inset: 0.1, floorY: 0.14, windows: {}, ...options };
@@ -249,6 +341,11 @@ export function insideShell(options) {
     sides[name] = wallSide(o, M, name);
     group.add(sides[name]);
   }
+  const aprons = {};
+  for (const name of o.floors ? Object.keys(SIDES) : []) {
+    aprons[name] = apron(o, M, name);
+    group.add(aprons[name]);
+  }
   const motes = dust(o, M);
   const top = ceiling(o, M);
   group.add(groundWork(o, M), backdrop(o), motes, top);
@@ -257,5 +354,5 @@ export function insideShell(options) {
     m.castShadow = false;
     m.raycast = () => {};
   });
-  return { group, sides, M, motes, ceiling: top };
+  return { group, sides, aprons, M, motes, ceiling: top };
 }

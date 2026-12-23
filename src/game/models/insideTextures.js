@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const cache = new Map();
 
 /** Une image peinte par draw(ctx, w, h, rnd), gardée en mémoire ; srgb : une couleur (sinon une donnée). */
-function painted(key, w, h, draw, { srgb = true, repeat = false } = {}) {
+export function painted(key, w, h, draw, { srgb = true, repeat = false } = {}) {
   if (cache.has(key)) return cache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = w;

@@ -51,21 +51,21 @@ export const PLACE_SPOTS = [
 
 /**
  * Vue en entrant : direction du regard (repère du bâtiment), distance et hauteur de la caméra. Sur un écran en
- * hauteur, on recule et on regarde plus d'en haut (la pièce est étroite à l'écran : on la voit en plan). La maison
+ * hauteur, on recule et on regarde plus d'en haut (la pièce est étroite à l'écran : on la voit en plan), parfois vers un autre côté (tall.dir). La maison
  * en profite aussi.
  */
 export const PLACE_VIEWS = {
-  petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.46, tall: { dist: 7.6, pitch: 0.7 } },
-  refuge: { dir: [0, -1], dist: 5.2, pitch: 0.6, tall: { dist: 7.6, pitch: 0.72 } },
-  vet: { dir: [-0.35, -1], dist: 5.2, pitch: 0.5, tall: { dist: 7.6, pitch: 0.7 } },
-  pethouse: { dir: [0, -1], dist: 4.6, pitch: 0.5, tall: { dist: 6.4, pitch: 0.7 } },
-  house: { dir: [0.15, -1], dist: 5.6, pitch: 0.54, tall: { dist: 7.6, pitch: 0.74 } },
+  petshop: { dir: [0.25, -1], dist: 5.2, pitch: 0.46, tall: { dir: [-0.3, -1], dist: 6.2, pitch: 0.58 } },
+  refuge: { dir: [0, -1], dist: 4.6, pitch: 0.44, tall: { dist: 5.6, pitch: 0.5 } },
+  vet: { dir: [-0.5, -1], dist: 5, pitch: 0.46, tall: { dist: 6.4, pitch: 0.56 } },
+  pethouse: { dir: [0, -1], dist: 4.6, pitch: 0.46, tall: { dist: 5.8, pitch: 0.58 } },
+  house: { dir: [0.15, -1], dist: 5.6, pitch: 0.54, tall: { dist: 6.8, pitch: 0.64 } },
 };
 /** Lumière de la pièce : où (repère du bâtiment), hauteur, et intensité le jour (la nuit : celle de la maison). */
 export const PLACE_LIGHTS = {
   petshop: { at: [0, 0], y: 2.7, day: 3.2 },
-  refuge: { at: [0, 0.8], y: 2.7, day: 3 },
-  vet: { at: [0.6, 0], y: 2.7, day: 3.4 },
+  refuge: { at: [0, -1.5], y: 2.5, day: 5.5 },
+  vet: { at: [-0.6, -0.6], y: 2.7, day: 3.6 },
   pethouse: { at: [0, 0], y: 2.4, day: 2.6 },
 };
 

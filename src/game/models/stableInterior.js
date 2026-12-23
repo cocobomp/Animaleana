@@ -16,6 +16,7 @@ import { mat, add, indoorMaterial, WallKit, gableRoof, gables, plankTexture, str
 import { surfaceMaterial } from './furnitureKit.js';
 import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
 import { facadeMaterial } from './facade.js';
+import { scatterMaterial, storeRoom } from './storeRoom.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const STABLE_W = 16;
@@ -270,7 +271,8 @@ function boxMaterials() {
     hay: strawMaterial(0xbcc088),
     bucket: mat(0x2f5f86, 0.5),
     water: mat(0x5aa0c8, 0.1),
-    crate: mat(0x6b4c30, 0.85),
+    slab: surfaceMaterial('dalles', 1.9, 2.2, { tint: 0xa39a8c }),
+    litter: scatterMaterial(),
     straps: [0x9a3030, 0x2f5a86, 0x3f6f4a, 0x7a4a24, 0x5a3f7a].map((c) => mat(c, 0.8)),
     rope: mat(0xd8cdb4, 0.95),
   };
@@ -399,12 +401,9 @@ function buildBox(parent, slot, i, M) {
   plate.position.set(DOOR_GAP / 2, 1.12, slot.row < 0 ? 0.045 : -0.045);
   if (slot.row > 0) plate.rotation.y = Math.PI;
   hinge.add(plate);
-  // Réserve (box pas encore acheté) : bottes empilées.
-  const storage = new THREE.Group();
+  // Réserve (box pas encore acheté).
+  const storage = storeRoom({ x: slot.cx, z: cz, dir: slot.row < 0 ? 1 : -1, i }, M);
   g.add(storage);
-  for (let k = 0; k < 6; k++) bale(storage, [slot.cx - 0.6 + (k % 3) * 0.6, 0.3 + Math.floor(k / 3) * 0.42, cz + (slot.row < 0 ? -0.3 : 0.3)], 0xf6daa6, Math.PI / 2);
-  add(storage, new THREE.BoxGeometry(0.8, 0.5, 0.5), M.crate, [slot.cx + 0.9, 0.25, cz + (slot.row < 0 ? 0.8 : -0.8)]);
-  bakeMeshes(storage);
 
   return {
     i,

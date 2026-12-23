@@ -198,7 +198,7 @@ export function roomShell(o) {
     outer: [lower, lining],
     inside: {
       w: o.w, d: o.d, h: o.h, floorY: FLOOR_Y, doorW, paint: o.paint, panel: o.lambrisTint,
-      windows: windowsBySide(o.windows, o.d), caps: partitionCaps(o.partitions), ...o.inside,
+      floors: o.floors, windows: windowsBySide(o.windows, o.d), caps: partitionCaps(o.partitions), ...o.inside,
     },
   };
 }

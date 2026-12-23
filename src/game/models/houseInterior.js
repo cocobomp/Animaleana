@@ -14,6 +14,7 @@ import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 import { furnish, surfaceMaterial } from './furnitureKit.js';
 import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
 import { rugTexture } from './insideTextures.js';
+import { petBeds } from './petFurniture.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
@@ -157,8 +158,8 @@ export function houseModel(label) {
   // Coin des animaux : panier et gamelles.
   const basket = new THREE.Group();
   living.add(basket);
-  add(basket, new THREE.TorusGeometry(0.34, 0.1, 8, 20), mat(0xa5763f, 0.9), [-0.95, 0.24, 0.05], [Math.PI / 2, 0, 0]);
-  const cushion = add(basket, new THREE.CylinderGeometry(0.32, 0.32, 0.1, 18), mat(0x8fb3cf, 1), [-0.95, 0.2, 0.05]);
+  basket.position.set(-0.9, 0.14, 0.14);
+  const { cushions: cushion } = petBeds(basket, [{ at: [0, 0, 0], scale: 0.95, color: 0xffffff }]);
   const bowls = new THREE.Group();
   living.add(bowls);
   for (const [x, c] of [[-0.05, 0xd94a3a], [0.35, 0x3a78d9]]) {
@@ -286,6 +287,11 @@ export function houseModel(label) {
     walls,
     inside: {
       w: W, d: D, h: H, floorY: 0.14, doorW: 1.6, paint: 0xf0e2c6, panel: PANEL, curtains: 0x7f9db0, windowY: 1.85,
+      floors: [
+        { name: 'parquet', x0: -5, x1: -1.5, z0: -3.5, z1: 3.5, tile: 1.6, tint: 0xe8d2b8 },
+        { name: 'parquet', x0: -1.5, x1: 5, z0: -0.5, z1: 3.5, tile: 1.6 },
+        { name: 'carrelage', x0: -1.5, x1: 5, z0: -3.5, z1: -0.5, tile: 1.08, tint: 0xd9d5cb },
+      ],
       windows: windowsBySide(windows, D), caps: partitionCaps(partitions),
       sconces: { back: [[0.55, 0, 1.95], [3.9, 0, 1.95]], left: [[0, 0.6, 1.95]], right: [[0, 0.1, 1.95], [0, 2.9, 1.95]] },
       pictures: {

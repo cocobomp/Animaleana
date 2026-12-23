@@ -214,6 +214,7 @@ function dressSurface(m) {
   const tex = textureCopy(s.file);
   if (!tex) return;
   tex.repeat.set(...m.userData.repeat);
+  if (m.userData.turn) tex.rotation = Math.PI / 2;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.needsUpdate = true;
@@ -226,12 +227,12 @@ function dressSurface(m) {
 
 /**
  * Matière d'un sol ou d'un lambris photographié (name : parquet, planches, carrelage, dalles, lambris), répété
- * repX × repY fois ; couleur unie tant que la photo n'est pas arrivée. tint : teinte multipliée à la photo.
+ * repX × repY fois ; couleur unie tant que la photo n'est pas arrivée. turn : la photo tourne d'un quart. tint : teinte multipliée à la photo.
  */
-export function surfaceMaterial(name, repX, repY, { tint = 0xffffff, roughness } = {}) {
+export function surfaceMaterial(name, repX, repY, { tint = 0xffffff, roughness, turn = false } = {}) {
   const s = SURFACES[name];
   const m = new THREE.MeshStandardMaterial({ color: s.color, roughness: roughness ?? s.roughness });
-  m.userData = { surface: name, repeat: [repX, repY], tint };
+  m.userData = { surface: name, repeat: [repX, repY], tint, turn };
   surfaces.add(m);
   if (sharedTexture(s.file)) dressSurface(m);
   return m;

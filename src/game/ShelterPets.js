@@ -17,6 +17,8 @@ import { reducedMotion } from '../ui/dom.js';
 import { bakeCoat } from './coatBake.js';
 import { gfx } from './gfx.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
+import { KENNEL_BED } from './models/careInteriors.js';
+import { BED_TOP } from './models/petFurniture.js';
 import { SHOP_PEN } from './models/shopInteriors.js';
 import { signTexture } from './textures.js';
 
@@ -24,9 +26,9 @@ const REFUGE = 'refuge';
 // Repère du refuge (src/game/models/careInteriors.js) : le chenil va de x = -4,38 à 4,38, ses box de z = -3,38 à -2.
 const KENNEL = { x0: -4.38, x1: 4.38, floor: 0.14, aisle: -1.45 };
 // Où se tient l'animal dans son box, à partir du milieu du box : dans le panier (place 0), près de la gamelle (place 1).
-const SLOT_AT = [{ dx: -0.42, y: 0.12, z: -2.72 }, { dx: 0.5, y: 0, z: -2.9 }];
+const SLOT_AT = [{ dx: KENNEL_BED.dx, y: BED_TOP * KENNEL_BED.scale, z: KENNEL_BED.z }, { dx: 0.5, y: 0, z: -2.9 }];
 // Le panneau des grands : sur la cloison du chenil, côté accueil, sous la coupe des murs.
-const SIGN = { x: -2.9, y: 0.95, z: -0.48, w: 1.7, h: 0.42, bg: '#2f5a46' };
+const SIGN = { x: -3.68, y: 0.98, z: -0.48, w: 1.36, h: 0.34, bg: '#2f5a46' };
 const SIGN_STAND = { lx: -2.9, lz: 0.5 };
 // Il change de position de temps en temps (secondes), jamais tous ensemble.
 const RESTLESS = { every: 14, spread: 9 };

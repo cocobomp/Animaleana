@@ -34,6 +34,7 @@ import {
 } from './interiorPlaces.js';
 import { requestFurniture } from './models/furnitureKit.js';
 import { InsideView } from './insideView.js';
+import { RoomVeil } from './roomVeil.js';
 
 // ---------------------------------------------------------------- repères
 
@@ -284,6 +285,8 @@ export class Interiors {
     this.light = new THREE.PointLight(0xffdcaa, 0, 14, 1.4);
     game.scene.add(this.light);
     this.inside = null;
+    this.veil = new RoomVeil(game.renderer?.domElement);
+    this.outdoorView = null; // la caméra du dehors, reprise en sortant
     this.spots = [];
     this.fx = [];
     this.visAcc = 0;
@@ -629,7 +632,7 @@ export class Interiors {
     if (inside !== this.inside) {
       // Le bouton d'action ne propose que les coins du bâtiment où l'on est.
       w.interactables = w.interactables.filter((i) => i.kind !== 'spot').concat(this.spots.filter((s) => s.building === inside));
-      if (inside) this.faceRoom(inside); // comme dans un magasin : on voit tout de suite la pièce
+      this.crossDoor(inside);
     }
     this.inside = inside;
     this.turnCamera(dt);
@@ -726,6 +729,7 @@ export class Interiors {
       const m = b.model;
       // (la sellerie : à 16 m de son centre, ses objets exposés se voient par la porte ouverte)
       const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);
+      if (near) this.view.prepare(b);
       if (m.setDetail) m.setDetail(near);
       else if (m.detail) m.detail.visible = near;
       if (near && m.update) m.update(reducedMotion() ? 0 : now);
@@ -837,8 +841,8 @@ export class Interiors {
     hs.heaters.visible = hasUpgrade(f, 'house', 'heater');
     hs.robot.visible = hasUpgrade(f, 'house', 'vacuum');
     const fancy = hasUpgrade(f, 'house', 'basket');
-    hs.cushion.material.color.setHex(fancy ? 0xc2405a : 0x8fb3cf);
-    hs.basket.scale.setScalar(fancy ? 1.25 : 1);
+    hs.cushion.material.color.setHex(fancy ? 0xa8604e : 0x8a9caa);
+    hs.basket.scale.setScalar(fancy ? 1.15 : 1);
   }
 
   /**
@@ -888,13 +892,29 @@ export class Interiors {
     const v = VIEWS[id];
     const rig = this.game.rig;
     if (!b || !v || rig.mode !== 'third') return;
-    const [lx, lz] = v.dir;
-    const yaw = Math.atan2(lx * b.c + lz * b.s, -lx * b.s + lz * b.c); // direction (lx, lz) du bâtiment, dans le monde
     const fit = this.game.camera.aspect < TALL_SCREEN && v.tall ? v.tall : v;
+    const [lx, lz] = fit.dir ?? v.dir;
+    const yaw = Math.atan2(lx * b.c + lz * b.s, -lx * b.s + lz * b.c); // direction (lx, lz) du bâtiment, dans le monde
     this.camTurn = { yaw, dist: v.closer ? Math.min(rig.dist, fit.dist) : fit.dist, pitch: fit.pitch, t: snap ? 0 : 1.2 };
     if (snap) {
       this.game.player.heading = yaw; // le personnage regarde par là, lui aussi
       this.turnCamera(1);
+    }
+  }
+
+  /** On passe la porte : un voile court cache le changement de décor, et la caméra se cale aussitôt sur la pièce. */
+  crossDoor(inside) {
+    const { rig } = this.game;
+    if (rig?.mode !== 'third') return;
+    this.veil.drop();
+    if (inside) {
+      if (!this.inside) this.outdoorView = { dist: rig.dist, pitch: rig.pitch };
+      this.faceRoom(inside); // comme dans un magasin : on voit tout de suite la pièce
+      if (this.camTurn) this.camTurn.t = 0;
+    } else if (this.outdoorView) {
+      Object.assign(rig, this.outdoorView);
+      this.outdoorView = null;
+      this.camTurn = null;
     }
   }
 

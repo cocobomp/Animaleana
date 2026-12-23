@@ -4182,6 +4182,8 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   model.setBraided = (on) => {
     const u = mane.material.userData.hairBraid;
     if (u) u.value = on ? 1 : 0;
+    // (l'ombre portée ignore le repli des mèches : celle d'une crinière lâchée restait sur l'encolure)
+    mane.castShadow = !on;
     model.braided = !!on;
   };
   // Toupet rentré sous un bonnet anti-mouches (gearModels.js, emplacement head) : ses mèches se replient entre les

@@ -125,6 +125,11 @@ const TOPICS = [
     title: { fr: 'Choisir le panier de mon chien ou de mon chat', en: 'Choose my dog\'s or cat\'s bed' },
     keys: 'panier paniers lit coussin niche tente canapé donut osier dormir chiot chaton bed beds basket cushion tent sofa sleep puppy kitten',
     steps: { fr: ['Touche 🐾 Animaux, puis ton chien ou ton chat.', 'À « Son panier », touche « Changer ».', 'Choisis un modèle et une couleur. Il y dort dans la maison des animaux !'], en: ['Tap 🐾 Animals, then your dog or cat.', 'Next to "Bed", tap "Change".', 'Choose a model and a colour. That is where it sleeps, in the pets\' house!'] } },
+  // 🛍️ La grande animalerie, en ville (src/game/town/PetMarket.js)
+  { id: 'petMarket', icon: '🛍️', where: null, needs: ['dog', 'cat'],
+    title: { fr: 'Essayer un panier ou un jouet en ville', en: 'Try a bed or a toy in town' },
+    keys: 'ville magasin animalerie grande essayer jouet jouets balle corde peluche os gamelle arbre à chat tunnel plumeau souris panier friandises town shop toy toys ball rope plush bone bowl cat tree tunnel feather mouse bed treats',
+    steps: { fr: ['Va en ville en voiture avec ton chien ou ton chat, et entre dans la grande animalerie.', 'Va vers un rayon, ou touche ce qui te plaît.', '« L\'essayer » : il le teste tout de suite ! Touche le bouton vert, et c\'est à lui.', 'À la maison, il dort dans son panier et joue avec ses jouets.'], en: ['Drive to town with your dog or cat, and walk into the big pet shop.', 'Go to a shelf, or tap what you like.', '"Try it": your pet tests it right away! Tap the green button and it is yours.', 'At home, it sleeps in its bed and plays with its toys.'] } },
   { id: 'tack', icon: '🏇', where: 'tackroom', needs: HORSE,
     title: { fr: 'Choisir une selle, un filet, une couverture', en: 'Choose a saddle, a bridle, a blanket' },
     keys: 'sellerie western cow-boy cowboy chapeau poitrail étriers sangle bonnet hat stirrups breast collar selle filet mors hackamore bride tapis guêtres cloches couverture licol cordelette corde bombe casque acheter essayer taille poney trait western dressage obstacle randonnée tack saddle bridle bit pad boots blanket halter neck rope helmet buy try size pony draft',

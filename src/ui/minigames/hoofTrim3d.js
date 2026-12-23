@@ -17,6 +17,8 @@ import { callOut } from './farm3d.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+/** Temps que met le long poil à retomber quand la caméra s'éloigne (s). */
+const HAIR_FALLS = 0.5;
 
 export function hoofTrim3dGame(ctx) {
   const sc = ctx.scene;
@@ -82,8 +84,18 @@ export function hoofTrim3dGame(ctx) {
   band.visible = false;
   sc.scene.add(band);
 
+  // (le pied levé, la caméra est dans le poil des flancs : tenu court ; il retombe quand on s'éloigne)
+  let short = 0;
+  let wantShort = 0;
+  const holdHair = (k) => {
+    short = k;
+    md.cards?.shorten?.(k);
+  };
   // (au début, entre deux pieds et à la fin : la chèvre de profil, de la tête aux sabots)
-  const wide = (now) => sc.frameBody([], { dir: [0.25, 0.2, 1], now, half: 0.5 });
+  const wide = (now) => {
+    wantShort = 0;
+    sc.frameBody([], { dir: [0.25, 0.2, 1], now, half: 0.5 });
+  };
   wide(true);
   let foot = -1;
   let lowerT = null;
@@ -129,6 +141,8 @@ export function hoofTrim3dGame(ctx) {
     // (un plan serré, pris d'un coup : le pied est levé et tenu, on regarde la sole)
     sc.frame(pts3, { dir: dir.toArray(), pad: 1.3, now: true });
     footZ = z;
+    wantShort = 1;
+    holdHair(1);
   }
 
   /**
@@ -156,6 +170,7 @@ export function hoofTrim3dGame(ctx) {
     key: (c, d) => { if (ready) play.key?.(c, d); },
     update(dt) {
       const s = play.peek();
+      if (short > wantShort) holdHair(Math.max(wantShort, short - dt / HAIR_FALLS));
       const wantFoot = s.cur < 2 ? 0 : 1;
       // Changer de pied : on repose le premier, puis on lève le second, on attend qu'il soit tenu.
       if (!ctx.done && wantFoot !== foot) {
@@ -337,6 +352,7 @@ export function hoofTrim3dGame(ctx) {
       }
     },
     destroy() {
+      holdHair(0);
       dropHair();
       m.lift = null;
       hoof?.dispose();

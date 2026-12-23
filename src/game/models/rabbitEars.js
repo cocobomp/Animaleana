@@ -20,6 +20,14 @@ const STEPS = 48;
 /** Direction de l'oreille pendante (side : 1 gauche, -1 droite), repère du lapin. */
 export const earHangDir = (side) => V(HANG.along[0] * side, HANG.along[1], HANG.along[2]).normalize();
 
+const _arch = V();
+
+/** Sens du poil d'une oreille tombante (t : 0 à la base, 1 au bout ; side : 1 gauche, -1 droite), écrit dans out. */
+export function lopEarFlow(t, side, out) {
+  _arch.set(ARCH.along[0] * side, ARCH.along[1], ARCH.along[2]);
+  return out.set(HANG.along[0] * side, HANG.along[1], HANG.along[2]).lerp(_arch, 1 - smooth(BEND[1] * 0.75, BEND[2], t)).normalize();
+}
+
 /** Côté de la face rose d'une oreille tombante (x vers l'extérieur) : tourné vers la joue. */
 export const LOP_EAR_IN = HANG.open;
 /** Lumière qui traverse l'oreille pendante : elle est couchée contre la joue, le contre-jour ne la rosit presque pas. */

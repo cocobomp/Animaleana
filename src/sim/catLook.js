@@ -43,6 +43,8 @@ const KITTEN_SHAPE = {
 const YOUNG_EYE_SIZE = 1.06;
 // Adulte : des yeux à peine plus petits que ceux du chat de Claire (agrandis, ils lui faisaient un regard de peluche).
 const ADULT_EYE_SIZE = 0.96;
+// Encolure : assis, le cou du chat de Claire s'étirait en tube ; un vrai chat a la tête presque sur les épaules.
+const NECK = 0.76;
 
 // Proportions par race (relatives au chat de Claire ; chatons : voir catBuild).
 export const CAT_BUILDS = {
@@ -171,6 +173,7 @@ export function catBuild(look = {}, stage = 'adult') {
     B.ruff *= 0.7;
     B.tailFur *= 0.8;
   }
+  B.neck *= kitten ? 1 : NECK;
   const r = (x) => Math.round(x * 1000) / 1000;
   B.key = [B.model, ...Object.keys(ONE).map((k) => r(B[k])), B.ears, kitten ? 1 : 0].join('|');
   return B;

@@ -86,6 +86,10 @@ export const UDDER = { none: 0.02, small: 0.14, empty: 0.72, full: 1.12 };
 const FORCED = {
   // (« brun noir » : la couleur « Brune » du jeu, 0x5a3a26, est trop claire)
   canadienne: 0x2c1c14,
+  // (roux brun, pas orange ; rouge acajou des photos : au soleil, les couleurs du jeu viraient à la brique)
+  highland: 0x94653c,
+  hereford: 0x5a2c1a,
+  retinta: 0x603626,
 };
 
 const lum = (hex) => {

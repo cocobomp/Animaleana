@@ -9,14 +9,16 @@ export const TRACKS = { low: 260, high: 520, life: { snow: 110, sand: 70, dirt: 
 /** Taille d'une trace (m, longueur du carré dessiné) pour un animal de taille 1. */
 export const TRACK_SIZE = { hoof: 0.23, shoe: 0.36, paw: 0.12 };
 
-const TROD = { near: 0.15, keep: 8 }; // (m) un pas tout près d'un des derniers
+const TROD = { shoe: 0.15, hoof: 0.11, keep: 8 }; // (m) un pas tout près d'un des derniers
+/** (m/s) plus lent que ça, un cheval se tourne presque sur place. */
+export const ON_THE_SPOT = 0.6;
 
 /**
- * Tu piétines sur place (tu pivotes au milieu du cercle, src/game/Groundwork.js) : ce pas tombe sur un des derniers, le sol
- * est déjà marqué là. last : tes derniers pas (il s'y ajoute sinon).
+ * Tu piétines sur place (tu pivotes au milieu du cercle, src/game/Groundwork.js), ou il pivote sur un sabot : ce pas tombe
+ * sur un des derniers, le sol est déjà marqué là. last : les derniers pas (il s'y ajoute sinon) ; kind : 'shoe' ou 'hoof'.
  */
-export function isTrodden(last, { x, z, size = 1 }) {
-  if (last.some((p) => Math.hypot(p.x - x, p.z - z) < TROD.near * size)) return true;
+export function isTrodden(last, { x, z, size = 1 }, kind = 'shoe') {
+  if (last.some((p) => Math.hypot(p.x - x, p.z - z) < TROD[kind] * size)) return true;
   last.push({ x, z });
   if (last.length > TROD.keep) last.shift();
   return false;

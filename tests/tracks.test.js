@@ -30,6 +30,21 @@ describe('le sol garde les traces', () => {
     expect(count(walk)).toBe(60);
   });
 
+  it('un cheval qui pivote sur un sabot : une trace par sabot, pas un rond noir', () => {
+    const t = new GroundTracks(fakeGame());
+    const legs = [{ x: 0.2, z: 0.6 }, { x: -0.2, z: 0.6 }, { x: 0.2, z: -0.6 }, { x: -0.2, z: -0.6 }];
+    const steps = { landed: [], legs: legs.map((l) => ({ ...l, yaw: 0 })) };
+    const e = { root: { visible: true, position: new THREE.Vector3() }, position: { x: 0, z: 0 }, scale: 1.05, speed: 0.2, model: { steps } };
+    for (let i = 0; i < 40; i++) {
+      steps.landed.push(i % 4);
+      steps.legs[i % 4].yaw = i * 0.1;
+      steps.legs[i % 4].x += i % 8 < 4 ? 0.02 : -0.02;
+      t.update(1 / 30, [e]);
+    }
+    expect(t.used).toBe(4);
+    t.dispose();
+  });
+
   it('neige, sable, terre un peu ; herbe et neige trop mince, non', () => {
     expect(printOn({ snow: 1, isSand: false, dirt: 0 }).surface).toBe('snow');
     expect(printOn({ snow: 0, isSand: true, dirt: 0 }).surface).toBe('sand');

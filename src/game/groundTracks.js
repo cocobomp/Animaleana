@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { inShowground } from '../sim/activities.js';
-import { isTrodden, kickUp, printOn, snowDepth, TRACKS, TRACK_KIND, TRACK_SIZE } from '../sim/tracks.js';
+import { isTrodden, kickUp, ON_THE_SPOT, printOn, snowDepth, TRACKS, TRACK_KIND, TRACK_SIZE } from '../sim/tracks.js';
 import { reducedMotion } from '../ui/dom.js';
 import { drainFootfalls } from './footfalls.js';
 import { gfx } from './gfx.js';
@@ -138,6 +138,7 @@ export class GroundTracks {
     this.lastBorn = -Infinity;
     this.planted = new WeakMap(); // animal → pattes posées à l'image d'avant
     this.trodden = []; // (les derniers pas à pied)
+    this.hooves = new WeakMap(); // animal → ses derniers sabots posés, quand il se tourne sur place
     const geo = new THREE.InstancedBufferGeometry();
     const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     geo.setIndex(plane.index);
@@ -224,6 +225,7 @@ export class GroundTracks {
         // (monté : ses nuages de poussière viennent déjà de rideFeel.js, au rythme de la foulée)
         for (const i of steps.landed) {
           const s = steps.legs[i];
+          if (e.speed < ON_THE_SPOT && this.isPawed(e, s)) continue;
           this.add('hoof', s.x, s.z, s.yaw, e.scale, e === mount ? 0 : e.speed);
         }
         steps.landed.length = 0;
@@ -233,6 +235,12 @@ export class GroundTracks {
     const u = this.material.uniforms;
     u.uTime.value = this.time;
     if (game.world.sunDir) u.uSun.value.copy(game.world.sunDir);
+  }
+
+  /** Il pivote sur ce sabot : reposé au même endroit, une seule trace. */
+  isPawed(e, { x, z }) {
+    if (!this.hooves.has(e)) this.hooves.set(e, []);
+    return isTrodden(this.hooves.get(e), { x, z, size: e.scale }, 'hoof');
   }
 
   /** Pattes des chiens et des chats : une trace quand une patte vient d'être tenue au sol. */
@@ -253,6 +261,7 @@ export class GroundTracks {
     this.next = 0;
     this.used = 0;
     this.trodden.length = 0;
+    this.hooves = new WeakMap();
     this.lastBorn = -Infinity;
     this.attrs[2].array.fill(0);
     this.attrs[2].clearUpdateRanges();

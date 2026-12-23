@@ -1,8 +1,7 @@
 // Gabarit des lapins réalistes (src/game/models/rabbitReal.js) : quel modèle 3D prend chaque lapin et ses proportions.
 //
-// Deux modèles d'artistes servent aux 6 races (src/sim/species.js, SPECIES.rabbit) : le lapin gris de Dakota.Hinkle
-// (CC-BY 4.0, oreilles dressées) pour toutes les races sauf le bélier, le bélier fauve de FourthGreen (CC-BY 4.0,
-// oreilles tombantes modélisées) pour le bélier. Chaque race est obtenue en déformant le modèle par ses os (pattes,
+// Un seul modèle sert aux 6 races (src/sim/species.js, SPECIES.rabbit) : le lapin gris de Dakota.Hinkle (CC-BY 4.0,
+// oreilles dressées). Chaque race est obtenue en le déformant par ses os (pattes,
 // dos, tronc, encolure, tête, museau, oreilles, queue) et en poussant la peau pour le poil (angora, crinière du tête de
 // lion) ; des cartes de poils frangent la silhouette (poil long de l'angora, crinière et jupe du tête de lion, pinceaux
 // des oreilles de l'angora) et le shader de la robe fait le reste (poil ras velouté du rex). Valeurs relatives au modèle
@@ -15,7 +14,8 @@ import { SPECIES } from './species.js';
  * Champs (absents = valeur de ONE) :
  * legs, legW : longueur et épaisseur des pattes ; back : longueur du dos ; girth : largeur du tronc ; head, headW :
  * taille et largeur du crâne ; snout, muzzleW : longueur et largeur du museau ; neck : encolure ; eyes : taille des yeux ;
- * earLen, earW : longueur et largeur des oreilles ; earOut : oreilles plus écartées (rad) ; tail : taille du pompon ;
+ * earLen, earW : longueur et largeur des oreilles ; earOut : oreilles plus écartées (rad) ; earDrop : 1, oreilles
+ * tombantes (rabbitEars.js) ; tail : taille du pompon ;
  * fur : poil long (m, lapin de taille 1, poussé le long de la peau) ; mane : crinière (cou, nuque, joues, poitrail) ;
  * skirt : jupe (bas des flancs) ; cards : cartes de poils sur tout le corps (0 à 1, angora) ; cardLen : leur longueur
  * (m) ; maneCards : cartes de la crinière (0 à 1) ; tassels : pinceaux au bout des oreilles (angora) ;
@@ -23,24 +23,24 @@ import { SPECIES } from './species.js';
  */
 export const ONE = {
   legs: 1, legW: 1, back: 1, girth: 1, head: 1, headW: 1, snout: 1, muzzleW: 1, neck: 1, eyes: 1,
-  earLen: 1, earW: 1, earOut: 0, tail: 1,
+  earLen: 1, earW: 1, earOut: 0, earDrop: 0, tail: 1,
   fur: 0, mane: 0, skirt: 0, cards: 0, cardLen: 0, maneCards: 0, tassels: 0, velvet: 0, plush: 0,
 };
 
-// Proportions par race (relatives au lapin de Dakota ; le bélier : au bélier de FourthGreen).
+// Proportions par race (relatives au lapin de Dakota).
 export const RABBIT_BUILDS = {
   // Nain (néerlandais) : tout rond, grosse tête ronde et courte, toutes petites oreilles, pattes courtes, gros yeux.
-  nain: { legs: 0.8, back: 0.76, girth: 1.14, head: 1.4, headW: 1.26, snout: 0.66, muzzleW: 1.08, neck: 0.62, eyes: 1.02, earLen: 0.38, earW: 1.02, earOut: 0.16, tail: 0.85 },
-  // Bélier : le modèle de FourthGreen a déjà les oreilles tombantes ; tête large et forte, corps trapu.
-  belier: { head: 1.06, headW: 1.1, girth: 1.06, snout: 0.92, muzzleW: 1.08, neck: 0.9, earLen: 1.04, earW: 1.06 },
+  nain: { legs: 0.8, back: 0.76, girth: 1.14, head: 1.4, headW: 1.26, snout: 0.66, muzzleW: 1.08, neck: 0.62, eyes: 1, earLen: 0.42, earW: 1, earOut: 0.16, tail: 0.85 },
+  // Bélier : longues oreilles tombantes, tête large et forte au museau court, corps trapu.
+  belier: { legs: 0.9, back: 0.86, girth: 1.14, head: 1.26, headW: 1.16, snout: 0.76, muzzleW: 1.12, neck: 0.72, eyes: 1.02, earLen: 1.0, earW: 1.2, earDrop: 1 },
   // Angora : une boule de poils longs (corps, pattes, joues), pinceaux au bout des oreilles.
-  angora: { girth: 1.04, head: 1.02, earLen: 0.94, fur: 0.026, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
+  angora: { girth: 1.04, head: 1.1, headW: 1.1, snout: 0.86, neck: 0.88, earLen: 0.94, fur: 0.026, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
   // Rex : poil ras et velouté (comme une peluche rase), oreilles épaisses, corps bien rond.
-  rex: { girth: 1.05, head: 1.03, earLen: 0.92, earW: 1.12, fur: -0.002, velvet: 1 },
+  rex: { girth: 1.08, back: 0.95, head: 1.12, headW: 1.1, snout: 0.86, muzzleW: 1.06, neck: 0.85, tail: 1.2, earLen: 0.92, earW: 1.12, fur: -0.002, velvet: 1 },
   // Géant des Flandres (taille de la race : 1,6) : long dos, grosses pattes, grandes oreilles larges.
-  geant_flandres: { legs: 1.05, legW: 1.14, back: 1.24, girth: 1.08, head: 1.0, headW: 1.05, snout: 1.08, earLen: 1.2, earW: 1.18 },
+  geant_flandres: { legs: 1.05, legW: 1.14, back: 1.24, girth: 1.08, head: 1.08, headW: 1.1, snout: 0.96, muzzleW: 1.06, neck: 0.92, tail: 1.2, earLen: 1.2, earW: 1.18 },
   // Tête de lion : petit et rond, crinière autour de la tête et du cou, jupe sur les flancs, oreilles courtes.
-  tete_de_lion: { back: 0.9, girth: 1.06, head: 1.12, headW: 1.06, snout: 0.85, neck: 0.78, eyes: 0.98, earLen: 0.6, earW: 0.95, mane: 0.03, maneCards: 1, cardLen: 0.045, skirt: 0.45, fur: 0.004 },
+  tete_de_lion: { back: 0.9, girth: 1.06, head: 1.12, headW: 1.06, snout: 0.85, neck: 0.78, eyes: 0.98, earLen: 0.6, earW: 0.95, mane: 0.024, maneCards: 1, cardLen: 0.045, skirt: 0.45, fur: 0.004 },
 };
 
 const breedById = (id) => SPECIES.rabbit.breeds.find((b) => b.id === id) ?? null;
@@ -78,17 +78,17 @@ export function rabbitLookWithBreed(look = {}, breedOfAnimal = null) {
 }
 
 /**
- * Gabarit d'un lapin : { model: 'up' (Dakota) | 'lop' (FourthGreen), ...ONE, key }. look : son apparence (avec
+ * Gabarit d'un lapin : { model, ...ONE, key }. look : son apparence (avec
  * look.breed, voir rabbitLookWithBreed ; look.earType 'lop' choisit le bélier, même pour un lapereau croisé) ; stage :
  * 'baby' (lapereau : grosse tête, pattes et oreilles courtes, corps ramassé, poil encore court), 'young' ou 'adult'.
  */
 export function rabbitBuild(look = {}, stage = 'adult') {
   const lop = look.earType === 'lop' || (look.breed === 'belier' && look.earType !== 'rabbit');
   const id = look.breed && RABBIT_BUILDS[look.breed] ? look.breed : 'rex';
-  // (lapereau croisé : un bélier né d'un parent aux oreilles dressées garde son look ; ses proportions sont celles du
-  // bélier sur le modèle du bélier, ou celles de sa race sur le modèle aux oreilles dressées)
-  const builds = lop && id !== 'belier' ? { ...RABBIT_BUILDS[id], earLen: 1, earW: 1, earOut: 0 } : !lop && id === 'belier' ? {} : RABBIT_BUILDS[id];
-  const B = { ...ONE, model: lop ? 'lop' : 'up', ...builds };
+  // (lapereau croisé : un bélier né d'un parent aux oreilles dressées garde son look ; il a les proportions de sa race,
+  // oreilles tombantes ou dressées selon son look)
+  const builds = lop && id !== 'belier' ? { ...RABBIT_BUILDS[id], earLen: 1, earW: 1.1, earOut: 0, earDrop: 1 } : !lop && id === 'belier' ? {} : RABBIT_BUILDS[id];
+  const B = { ...ONE, model: 'up', ...builds };
   // Poil plus long ou plus court que la race (look.fluff : lapereau d'un angora et d'un rex…).
   const fluff = look.fluff ?? breedById(id)?.fluff ?? 1;
   const own = breedById(id)?.fluff ?? 1;
@@ -108,15 +108,13 @@ export function rabbitBuild(look = {}, stage = 'adult') {
     B.back *= 0.86;
     B.snout = Math.max(0.6, B.snout * 0.76);
     B.neck *= 0.85;
-    B.eyes = Math.min(1.22, B.eyes * 1.1);
-    B.earLen *= 0.72;
+    B.eyes = Math.min(1.05, B.eyes * 1.03);
+    B.earLen *= B.earDrop ? 0.86 : 0.72;
     B.fur *= 0.5;
     B.mane *= 0.4;
     B.skirt *= 0.3;
-    B.cards *= 0.7;
-    B.maneCards *= 0.5;
-    B.cardLen *= 0.55;
-    B.tassels *= 0.4;
+    // (duvet court : quelques mèches éparses se lisaient en écailles)
+    Object.assign(B, { cards: 0, maneCards: 0, cardLen: 0, tassels: 0 });
   } else if (stage === 'young') {
     B.head *= 1.1;
     B.legs *= 0.95;

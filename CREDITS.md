@@ -24,8 +24,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Chats et chatons : *Cat game asset* | [Claire (claireanne3d)](https://sketchfab.com/3d-models/cat-game-asset-7a0c1a65e18747799af9fe9481f1bdb2), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
 | Chats : forme et relief de la tête, d'après *Imagine cat* | [nonlly](https://sketchfab.com/3d-models/imagine-cat-9149100e917c4241a177a8c97ca2740f), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `cat_adult.glb` |
 | Lapins : *Rabbit* | [Dakota.Hinkle](https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `rabbit.glb` |
-| Lapins béliers : *Rabbit Rigged* | [FourthGreen](https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5), sur Sketchfab | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `rabbit_lop.glb` |
-| Lapins : course et saut d'artiste (gabarits, *Rabbit*) | [CDmir (Čestmír Dammer)](https://opengameart.org/content/rabbit-0), sur OpenGameArt | CC0 1.0 | `rabbit.glb`, `rabbit_lop.glb` (mouvements) |
+| Lapins : course et saut d'artiste (gabarits, *Rabbit*) | [CDmir (Čestmír Dammer)](https://opengameart.org/content/rabbit-0), sur OpenGameArt | CC0 1.0 | `rabbit.glb` (mouvements) |
 | Moutons (7 races, agneaux) : *Sheep_White_01* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `sheep.glb` |
 | Chèvres (4 races, chevreaux) : *Goat_White_01* et cornes de *Goat_Brown_01*, Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `goat.glb` |
 | Vaches (11 races, génisses, veaux) : la vache du *Realtime Rancher's 3D Model Pack* | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `cow.glb` |
@@ -105,11 +104,9 @@ Ces modifications sont faites par les scripts de `tools/chat/` (voir `tools/chat
   tenus sur place, corps recalé au-dessus du sol, robe recolorée par shader, proportions et poils des races par
   déformation et cartes de poils (angora, crinière du tête de lion), cartes de relief (normales) et de poil tirées de
   la photo du pelage (`tools/lapin/fur_maps.mjs`), textures WebP, compression meshopt, version allégée pour le
-  lointain. Fichier : `rabbit.glb`, lapins de toutes les races sauf le bélier (et leurs lapereaux).
-- « Rabbit Rigged » par **FourthGreen**, https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5,
-  sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). **Modifié** : mêmes traitements (os de bout
-  sans poids retirés, clip d'origine remplacé, texture du pelage agrandie à 512 px). Fichier : `rabbit_lop.glb`, lapins béliers (oreilles tombantes).
-- La course en bonds et le saut des deux lapins sont rejoués d'après les clips « Running » et « Jump » du lapin de
+  lointain. Fichier : `rabbit.glb`, lapins de toutes les races (oreilles
+  du bélier pliées et pendantes par le jeu) et leurs lapereaux.
+- La course en bonds et le saut du lapin sont rejoués d'après les clips « Running » et « Jump » du lapin de
   **CDmir (Čestmír Dammer)**, « Rabbit », https://opengameart.org/content/rabbit-0 (CC0 1.0 : attribution non exigée,
   par courtoisie) ; gabarits relevés dans `tools/lapin/templates/`.
 

@@ -1,48 +1,45 @@
-# Lapins réalistes : fabrication de `public/models/rabbit.glb` et `rabbit_lop.glb`
+# Lapins réalistes : fabrication de `public/models/rabbit.glb`
 
-Deux modèles d'artistes servent aux 6 races de lapins du jeu (`src/sim/species.js`, `SPECIES.rabbit`), tous deux
-sous licence **Creative Commons Attribution 4.0** (CC BY 4.0 : l'attribution est obligatoire, voir `CREDITS.md`,
-`public/models/LICENSES/` et, dans le jeu, ❓ Aide → ℹ️ À propos) :
+Un modèle d'artiste sert aux 6 races de lapins du jeu (`src/sim/species.js`, `SPECIES.rabbit`) et à leurs lapereaux :
+« Rabbit » par **Dakota.Hinkle** <https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67> (lapin gris
+agouti, texture photo 1024, yeux en sphères séparées), sous licence **Creative Commons Attribution 4.0** (CC BY 4.0 :
+l'attribution est obligatoire, voir `CREDITS.md`, `public/models/LICENSES/` et, dans le jeu, ❓ Aide → ℹ️ À propos).
 
-- **toutes les races sauf le bélier** (nain, angora, rex, géant des Flandres, tête de lion) et leurs lapereaux :
-  « Rabbit » par **Dakota.Hinkle** <https://sketchfab.com/3d-models/rabbit-073eef14ae3c4d06808498c3ba895e67>
-  (lapin gris agouti, texture photo 1024, yeux en sphères séparées) → `rabbit.glb` ;
-- **le bélier** (oreilles tombantes modélisées) : « Rabbit Rigged » par **FourthGreen**
-  <https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5> (bélier fauve, texture 256,
-  yeux peints) → `rabbit_lop.glb`.
+Le bélier avait son propre modèle (« Rabbit Rigged » de FourthGreen, 2 580 triangles, yeux peints dans une texture de
+256 px) : de près, une tête d'œuf à facettes. Il a maintenant le corps, les yeux et le pelage du lapin gris ; ses
+oreilles sont celles du modèle, pliées en arche à la base puis pendantes contre la joue (`src/game/models/rabbitEars.js`).
 
 La course en bonds et le saut sont rejoués d'après les clips « Running » et « Jump » du lapin de **CDmir (Čestmír
 Dammer)**, « Rabbit », <https://opengameart.org/content/rabbit-0> (CC0 1.0 : attribution non exigée, citée par
 courtoisie) ; leurs gabarits (trajectoires des pieds et du corps, relevées une fois) sont dans `templates/`.
 
-Les fichiers d'origine viennent de l'instantané Objaverse de Sketchfab (`073eef14ae3c4d06808498c3ba895e67.glb`,
-`e7213589744d436b9d96e2dbb31198a5.glb`, licence vérifiée par l'API publique le 20/10/2026, voir
-`public/compare-chats-lapins/LICENSES/`), comme pour la page « Choisis ton chat et ton lapin ». Pour la chaîne, ils
-sont renommés `dakota_rabbit.glb` et `fourthgreen_rabbit.glb` dans le dossier `$SRC`.
+Le fichier d'origine vient de l'instantané Objaverse de Sketchfab (`073eef14ae3c4d06808498c3ba895e67.glb`,
+licence vérifiée par l'API publique le 20/10/2026, voir
+`public/compare-chats-lapins/LICENSES/`), comme pour la page « Choisis ton chat et ton lapin ». Pour la chaîne, il
+est renommé `dakota_rabbit.glb` dans le dossier `$SRC`.
 
 ## Chaîne de fabrication (Blender 4.2 en mode `--background`, puis glTF-Transform)
 
-`build.sh` enchaîne tout, un modèle après l'autre (≈ 1 min chacun) :
+`build.sh` enchaîne tout (≈ 1 min) :
 
 ```sh
-BLENDER=…/blender-4.2/blender SRC=<dossier avec dakota_rabbit.glb et fourthgreen_rabbit.glb> WORK=<travail> \
+BLENDER=…/blender-4.2/blender SRC=<dossier avec dakota_rabbit.glb> WORK=<travail> \
 GT=<dossier avec node_modules de @gltf-transform/core, extensions, functions, meshoptimizer et sharp> \
-./tools/lapin/build.sh            # ou : ./tools/lapin/build.sh fourthgreen ; STEP=blender ou STEP=pack
+./tools/lapin/build.sh            # STEP=blender ou STEP=pack : une seule étape
 ```
 
 1. **`rabbit_models.py`** : ce qui est propre à chaque modèle (fichier, nettoyage, orientation, rôles des os,
    réglages des poses). **`rabbitkit.py`** : outils communs (import, nettoyage, regard vers -Y, échelle **nez-croupe
    0,35 m**, pattes au sol, vérifications sur le maillage déformé, export).
-2. **`make_rabbit.py`** : noms d'os communs aux deux lapins (`root`/`pelvis`, `spine1…3`, `chest`, `neck1`, `head`,
-   `ear1…` par côté — trois os qui pendent chez le bélier —, `tail1…`, membres `humerus/radius/metacarpus/toes` et
-   `femur/tibia/metatarsus/htoes`) ; os de bout sans poids retirés (bélier) ; clips d'origine remplacés.
+2. **`make_rabbit.py`** : noms d'os du jeu (`root`/`pelvis`, `spine1…3`, `chest`, `neck1`, `head`,
+   `ear1` par côté, `tail1…`, membres `humerus/radius/metacarpus/toes` et
+   `femur/tibia/metatarsus/htoes`) ; clips d'origine remplacés.
 3. **`rabbit_clips.py`** + **`rabbit_anim.py`** + **`rabbit_gait.py`** : 21 clips par modèle, calculés sur les
    proportions du modèle :
    - **allures** : `hop` (sautillement lent), `lope` (petit galop en bonds), `run` (course en bonds, gabarit de
      CDmir) ; tous les pieds posés reculent à la même vitesse, la **vitesse naturelle** du clip, rangée dans le GLB
-     (`extras.rabbit.naturalSpeeds`) : lapin gris 0,29 / 0,82 / 1,58 m/s, bélier 0,29 / 0,66 / 0,92 m/s ;
-     glissement des appuis mesuré sur le maillage déformé (`extras.rabbit.slipCm`) : au plus 1 cm (gris) et 1,6 cm
-     (antérieurs du bélier au sautillement) ;
+     (`extras.rabbit.naturalSpeeds`) : 0,29 / 0,82 / 1,58 m/s ;
+     glissement des appuis mesuré sur le maillage déformé (`extras.rabbit.slipCm`) : au plus 1 cm ;
    - **positions et gestes** : `idle` (accroupi), `sit`, `stand` (debout sur les postérieurs, guetteur), `lie`
      (couché étalé), `sleep` (en boule), `groom` (toilette : pattes sur le museau puis l'oreille), `sniff`, `eat`,
      `binky` (saut de joie), `hide` (tapi, oreilles plaquées), `held` (porté dans les bras), `jump` (gabarit de
@@ -61,14 +58,12 @@ GT=<dossier avec node_modules de @gltf-transform/core, extensions, functions, me
 5. **`lod.mjs`** : version allégée dans le même fichier (nœud `rabbit_lod`, index simplifiés à 35 % qui partagent
    les attributs de la version complète) pour les lapins lointains (`RABBIT_LOD_DIST` dans `rabbitReal.js`).
 
-6. **`fur_maps.mjs`** : relief du poil. Les deux modèles n'ont qu'une photo de pelage (1024 px chez Dakota, 256 px
-   chez le bélier) : de près, ils paraissaient en plâtre. Une carte de normales est tirée de la luminance de la photo
+6. **`fur_maps.mjs`** : relief du poil. Le modèle n'a qu'une photo de pelage (1024 px) : de près, il paraissait en
+   plâtre. Une carte de normales est tirée de la luminance de la photo
    (grain des mèches : luminance un peu lissée moins sa moyenne large, pentes de Sobel ; le relief est effacé au bord
-   des îlots de la texture, sinon un bourrelet suivait chaque couture), 1024 px pour le lapin gris, 512 px pour le
-   bélier, dont la couleur est aussi agrandie de 256 à 512 px (Lanczos, grain accentué). +100 Ko et +40 Ko.
+   des îlots de la texture, sinon un bourrelet suivait chaque couture), 1024 px, +100 Ko.
 
-Fichiers obtenus (avant le relief du poil) : `rabbit.glb` **0,60 Mo** (8 900 triangles, 2 920 au loin, 29 os, 21 clips), `rabbit_lop.glb`
-**0,43 Mo** (2 580 triangles, 1 090 au loin, 31 os, 21 clips).
+Fichiers obtenus (avant le relief du poil) : `rabbit.glb` **0,60 Mo** (8 900 triangles, 2 920 au loin, 29 os, 21 clips).
 
 **`planche.html`** (outil de mise au point, servi par `npx vite`) : `window.planche.show({ cells })` rend une planche
 de races, robes, lapereaux, poses et accessoires, avec le lapin procédural en regard (`proc: true`, l'AVANT des
@@ -77,13 +72,12 @@ comparaisons), dans la même lumière et au même cadrage.
 ## Dans le jeu (`src/game/models/rabbitReal.js`, `rabbitCoat.js`, `petReal.js`, `src/sim/rabbitLook.js`)
 
 - **Entrée** : `buildAnimalModel('rabbit', look, race, stade)` construit le lapin réaliste (`md.realRabbit`) ou,
-  tant que le GLB n'est pas là, le lapin procédural (`animalModel.js`, repli ; aussi dans les tests). Clés
-  `rabbit_up` et `rabbit_lop` (jamais « rabbit » : `gltfAnimal.js` le prendrait pour un animal GLB générique). Les
-  GLB sont demandés après ceux des chats (`Game.realRabbitsReady`), jamais attendus ; à leur arrivée, les lapins
+  tant que le GLB n'est pas là, le lapin procédural (`animalModel.js`, repli ; aussi dans les tests). Clé
+  `rabbit_up` (jamais « rabbit » : `gltfAnimal.js` le prendrait pour un animal GLB générique). Le
+  GLB est demandé après ceux des chats (`Game.realRabbitsReady`), jamais attendu ; à son arrivée, les lapins
   procéduraux déjà là prennent le modèle réaliste un par image (`Game.swapRealRabbits`, pas pendant un jeu du
   clapier, une séance, porté ni sur la table du salon).
-- **Quel modèle** : oreilles tombantes (`look.earType === 'lop'`, aussi pour un lapereau croisé) → bélier ; sinon le
-  lapin gris. Race des anciennes sauvegardes : `look.breed`, sinon celle de l'animal (jamais « mix »), sinon devinée
+- **Oreilles tombantes** (`earDrop`) : `look.earType === 'lop'`, aussi pour un lapereau croisé. Race des anciennes sauvegardes : `look.breed`, sinon celle de l'animal (jamais « mix »), sinon devinée
   par la robe (`rabbitLookWithBreed`).
 - **Races par les os** (`RABBIT_BUILDS`) : pattes, dos, tronc, encolure, taille et largeur du crâne, museau, yeux,
   oreilles (longueur, largeur, écartement), pompon ; poil long poussé le long de la normale. **Nain** tout rond à
@@ -104,7 +98,7 @@ comparaisons), dans la même lumière et au même cadrage.
   larges).
 - **Visage** (`rabbitCoat.js`) : yeux du lapin gris (globes sans texture) dessinés par le shader autour de l'axe du
   regard — grand iris brun plus clair et chaud en bas, fibres, cercle sombre au bord, grande pupille (rouge sombre chez
-  l'albinos) — et reflets tournés vers la caméra (`eyeShine.js`, aussi sur les yeux peints du bélier) ; intérieur des
+  l'albinos) — et reflets tournés vers la caméra (`eyeShine.js`) ; intérieur des
   oreilles rose sous un duvet clair, veines fines, face choisie par sa normale au repos (`earIn` : dressées, ouvertes
   devant ; tombantes, tournées vers la tête) ; lumière du soleil qui traverse l'oreille, surtout à contre-jour
   (`furLight.js`, aussi chez le chat ; avec le lustre du pelage au bord de la silhouette) ; truffe de la couleur de la robe (rose, rose-brun, brun-gris), plus tachée de

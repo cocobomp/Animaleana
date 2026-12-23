@@ -35,7 +35,7 @@ let G;
 beforeAll(async () => {
   G = {
     shiba: await loadRealDogGltf('shiba'), jack: await loadRealDogGltf('jack'),
-    up: await loadRealRabbitGltf('up'), lop: await loadRealRabbitGltf('lop'),
+    up: await loadRealRabbitGltf('up'),
     sheep: await loadRealSheepGltf(), goat: await loadRealGoatGltf(),
   };
 }, 180000);

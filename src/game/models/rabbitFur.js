@@ -41,16 +41,13 @@ const RABBIT_LEN_V = /* glsl */ `
   len += cShellLen.y * max(cmpFur, 0.0) + cShellLen.z * cmpPart.y;
   len *= cShellCut * smoothstep(0.004, 0.012, cmpRest.y);`;
 
-// Truffe (sphères gardées) et yeux peints du bélier (rayon cKeepOpt.z) : pas de poil.
+// Truffe (sphères gardées) : pas de poil.
 const RABBIT_KEEP_F = /* glsl */ `
   for (int i = 0; i < 4; i++) {
     vec4 s = cKeepS[i];
     if (s.w > 0.0) shCov *= smoothstep(s.w * 0.6, s.w * 1.15, distance(vCmpPos, s.xyz));
   }
-  if (cKeepOpt.z > 0.0) {
-    float shE = length(vec3(abs(vCmpPos.x - cMisc.x) - cEye.x, vCmpPos.y - cEye.y, vCmpPos.z - cEye.z)) / cKeepOpt.z;
-    shCov *= smoothstep(1.1, 1.5, shE);
-  }`;
+`;
 
 /**
  * Couches de poil d'un lapin (furShells.js buildFurShells) : geo (pelage réduit), coatMat, uniforms (robe, repères et

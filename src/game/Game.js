@@ -492,7 +492,7 @@ export class Game {
   }
 
   /**
-   * Les lapins réalistes sont chargés (le gris, le bélier ou les deux). Leurs données de repos sont tirées des GLB juste
+   * Les lapins réalistes sont chargés. Leurs données de repos sont tirées des GLB juste
    * après, hors de l'image en cours ; puis les lapins au modèle de repli prennent le réaliste, un par image
    * (swapRealRabbits), et les vignettes d'animaux sont refaites.
    */

@@ -32,6 +32,7 @@ export class HelperEntity {
       hat: data.type !== 'vet' && seed % 3 === 0,
       body: female ? 'woman' : 'man',
     });
+    this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.root = new THREE.Group();
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root);

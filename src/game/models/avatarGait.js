@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 
 import { FOOT, SETTLE, footAt, footCycle, hipHeight, running } from '../../sim/humanGait.js';
+import { pushFootfall } from '../footfalls.js';
 import { carryHold, footTo, legReach } from './avatarRig.js';
 
 const HIP_X = 0.095;
@@ -51,6 +52,13 @@ function holdFoot(a, foot, x, z, yaw, bodyYaw) {
   foot.held = true;
 }
 
+/** Un pied vient de se poser : une trace, si ce personnage marche dans la ferme (a.tracks). */
+function announce(a, foot, speed) {
+  if (!a.tracks) return;
+  const ahead = 0.04 * a.root.scale.z; // (du milieu de la cheville au milieu de la semelle)
+  pushFootfall(foot.x + Math.sin(foot.yaw) * ahead, foot.z + Math.cos(foot.yaw) * ahead, foot.yaw, a.root.scale.x, speed);
+}
+
 /** Écart entre la place tenue dans le monde et (x, z), dans le repère du personnage. Faux si elle n'est plus à portée. */
 function heldOffset(a, foot, x, z, bodyYaw) {
   _p.set(foot.x, a.root.matrixWorld.elements[13], foot.z).applyMatrix4(_inv);
@@ -78,7 +86,10 @@ function walkFeet(a, G, phase, speed, size, bodyYaw) {
       // (place du pied à plat, sans son déroulé : le point qui ne bouge pas au sol)
       const flat = flatZ(f);
       if (!G.on) holdFoot(a, foot, foot.lx || x, foot.lz, foot.lyaw, bodyYaw); // (il part de là où il était posé)
-      else if (!foot.held) holdFoot(a, foot, x, flat, 0, bodyYaw);
+      else if (!foot.held) {
+        holdFoot(a, foot, x, flat, 0, bodyYaw);
+        announce(a, foot, speed);
+      }
       if (!heldOffset(a, foot, x, flat, bodyYaw)) {
         foot.cx = foot.cz = foot.cyaw = 0;
         holdFoot(a, foot, x, flat, 0, bodyYaw);
@@ -144,7 +155,10 @@ function stillFeet(a, G, dt, bodyYaw) {
       foot.cyaw = foot.fyaw * k + clamp(G.turn * 0.12, -0.3, 0.3) * (1 - k);
       y += (foot.fy - FOOT.ankle) * k + SETTLE.lift * Math.sin(Math.PI * foot.step);
       holdFoot(a, foot, home + foot.cx, foot.cz, foot.cyaw, bodyYaw);
-      if (foot.step >= 1) foot.step = -1;
+      if (foot.step >= 1) {
+        foot.step = -1;
+        announce(a, foot, 0);
+      }
     }
     placeFoot(a, i, foot, home + foot.cx, y, foot.cz, foot.cyaw, 0);
   });

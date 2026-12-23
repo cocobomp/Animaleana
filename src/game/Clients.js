@@ -66,6 +66,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
       character: owner.character, // (un personnage choisi ; sinon, d'après l'apparence)
       body: owner.body ?? (female ? 'woman' : 'man'), // un enfant (petit élève) : owner.body = 'child'
     });
+    this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
     this.root = new THREE.Group();
     this.root.userData.visitor = this;

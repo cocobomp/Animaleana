@@ -8,7 +8,8 @@ import * as THREE from 'three';
 export const STEPS = {
   ground: 0.014, // (m, cheval de taille 1 : sole plus basse, le sabot est posé)
   air: 0.1, // (sole plus haute, il est libre)
-  reach: 0.34, // (m : écart le plus grand rattrapé ; au-delà, il est reposé sous lui)
+  reach: 0.34, // (m : écart le plus grand rattrapé ; au-delà, il est ramené sous lui)
+  lost: 0.8, // (m : écart d'un cheval qu'on vient de déplacer)
   far: 0.06, // (à l'arrêt, écart qui demande un pas)
   time: 0.36, // (s : un pas de replacement)
   lift: 0.075, // (m : hauteur du sabot pendant ce pas)
@@ -245,12 +246,20 @@ export class HorseSteps {
     twistLeg(this.model, l, s.cyaw);
   }
 
-  /** Écart entre la place tenue et la pince (_p) ; faux si elle est hors de portée. */
-  offset(s) {
+  /**
+   * Écart entre la place tenue et la pince (_p). Hors de portée, le sabot est ramené sous lui peu à peu ; très loin (le
+   * cheval vient d'être déplacé), d'un coup.
+   */
+  follow(s) {
     _w.set(s.x, this.model.root.matrixWorld.elements[13], s.z).applyMatrix4(_inv);
     s.cx = _w.x - _p.x;
     s.cz = _w.z - _p.z;
-    return s.cx * s.cx + s.cz * s.cz < STEPS.reach * STEPS.reach;
+    const d = Math.hypot(s.cx, s.cz);
+    if (d < STEPS.reach) return;
+    const k = d > STEPS.lost ? 0 : (STEPS.reach * 0.92) / d;
+    s.cx *= k;
+    s.cz *= k;
+    this.hold(s, _p.x + s.cx, _p.z + s.cz);
   }
 
   moveLeg(l, s, i, dt) {
@@ -264,10 +273,7 @@ export class HorseSteps {
         if (!s.down) this.landed.push(i);
       }
       s.down = true;
-      if (!this.offset(s)) {
-        s.cx = s.cz = 0;
-        this.hold(s, _p.x, _p.z);
-      }
+      this.follow(s);
       this.shift(l, s);
       return;
     }
@@ -327,10 +333,7 @@ export class HorseSteps {
       this.twist(l, s, dt);
       this.toe(l);
       if (!s.held) this.hold(s, _p.x + s.cx, _p.z + s.cz);
-      if (!this.offset(s)) {
-        s.cx = s.cz = 0;
-        this.hold(s, _p.x, _p.z);
-      }
+      this.follow(s);
     }
     if (lift || Math.abs(s.cx) + Math.abs(s.cz) > 1e-4) this.shift(l, s, lift);
   }

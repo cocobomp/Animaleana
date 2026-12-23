@@ -87,6 +87,7 @@ class Visitor {
     this.world = world;
     this.scene = scene;
     this.avatar = buildAvatar(riderLook(rider));
+    this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.root = new THREE.Group();
     this.root.userData.visitor = this;
     this.avatar.root.scale.setScalar(riderScale(rider));

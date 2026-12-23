@@ -195,6 +195,7 @@ export class Player {
     // Avec la bombe, les mèches sont rentrées dessous (coiffure « sous un chapeau ») : les boucles ne
     // traversent plus la coque.
     this.avatar = buildAvatar(this.helmet ? { ...look, helmet: true } : look);
+    this.avatar.tracks = true; // 👣 (ses pas marquent la neige et le sable, groundTracks.js)
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root); // (au sol : le personnage ne flotte pas, même sans ombres portées)
     if (this.helmet) this.wearHelmet();
@@ -1055,6 +1056,9 @@ export class Player {
     st.bob = bob;
     // (saut d'obstacle : position en suspension, réglée par la séance, src/game/Activities.js)
     st.jump = this.jumpPose ?? 0;
+    // (dans un virage, elle regarde où elle va)
+    st.turn = md.steps?.turn ?? 0;
+    st.lean = m.tilt?.lean ?? 0;
     animateAvatarRide(a, st);
     if (this.sideSaddle) sideSaddlePose(a, this.sideSaddle, false);
     this.updateReins(m);
@@ -1308,6 +1312,8 @@ export function restorePhotoCamera(cam, saved) {
 
 const NO_FEEL = { fov: 0, pull: 0, lift: 0, aim: 0, lean: 0 };
 const NEAR = { close: 0.1, ride: 1.5, margin: 0.7 };
+const AIM_RATE = 14;
+const CAM_JUMP = 6; // (m)
 const CAM_CLOSEST = 0.7; // (m) la caméra la plus proche du personnage quand un bâtiment est juste derrière
 
 /**
@@ -1329,6 +1335,7 @@ export class CameraRig {
     this.dist = 7;
     this.mode = 'third';
     this.pos = new THREE.Vector3();
+    this.aimAt = new THREE.Vector3();
   }
 
   update(dt, ctrl, player, world) {
@@ -1554,10 +1561,14 @@ export class CameraRig {
       want.lerp(shotPos, this.shotK);
       aim = _lv.copy(aim).lerp(s.at, this.shotK);
     }
+    const snap = this.pos.lengthSq() === 0 || this.pos.distanceToSquared(want) > CAM_JUMP * CAM_JUMP; // (déplacé d'un coup)
     this.pos.lerp(want, this.pos.lengthSq() === 0 ? 1 : Math.min(1, dt * 10));
     cam.position.copy(this.pos);
     cam.position.y += feel.lift;
-    cam.lookAt(_rv.copy(aim).setY(aim.y + feel.aim));
+    // À pied, le regard rejoint le personnage en douceur quand il part, s'arrête ou tourne (à cheval : l'élan du cheval suffit).
+    if (mount || snap) this.aimAt.copy(aim);
+    else this.aimAt.lerp(aim, 1 - Math.exp(-AIM_RATE * dt));
+    cam.lookAt(_rv.copy(this.aimAt).setY(this.aimAt.y + feel.aim));
     cam.rotateZ(feel.lean);
     this.setNear(mount && this.mode === 'third' ? rideNear(cam.position.y - world.heightAt(cam.position.x, cam.position.z), this.curPitch, cam.fov) * ride : NEAR.close);
   }

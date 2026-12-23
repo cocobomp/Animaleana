@@ -899,6 +899,13 @@ export class AnimalEntity {
     if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
   }
 
+  /** Arrêté par une barrière ou un voisin (moved : m parcourus à cette image), il ralentit au lieu de marcher sur place. */
+  feelBlocked(moved, dt) {
+    if (this.perch?.phase === 'on' || dt <= 0) return;
+    const real = moved / dt;
+    if (real < this.speed * 0.7) this.speed += (real - this.speed) * Math.min(1, dt * 10);
+  }
+
   /** Son corps vu d'en haut : son axe et sa demi-largeur (src/sim/herdSpace.js). */
   bodyShape() {
     const b = (this.shape ??= {});
@@ -1295,6 +1302,8 @@ export class AnimalEntity {
         this.holdMove -= dt;
         this.speed = 0;
       }
+      const x0 = p.x;
+      const z0 = p.z;
       if (this.speed > 0.01 && this.perch?.phase !== 'on') {
         const step = this.speed * dt;
         const nx = p.x + Math.sin(this.heading) * step;
@@ -1310,6 +1319,7 @@ export class AnimalEntity {
         }
       }
       this.separate(ctx, dt);
+      this.feelBlocked(Math.hypot(p.x - x0, p.z - z0), dt);
       this.snap(dt);
     }
 

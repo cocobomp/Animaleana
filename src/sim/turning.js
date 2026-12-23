@@ -6,15 +6,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const angleTo = (from, to) => wrap(to - from);
 
 /**
- * Par espèce : still, moving : rotation la plus rapide à l'arrêt et en mouvement (rad/s) ; ease : à quelle vitesse elle
+ * Par espèce : still, moving : rotation la plus rapide à l'arrêt et en mouvement (rad/s), et la
+ * vitesse (m/s) à partir de laquelle il tourne aussi vite ; ease : à quelle vitesse elle
  * s'installe (1/s) ; slow : part de sa vitesse gardée pour faire demi-tour.
  */
 export const TURNING = {
-  horse: { still: 1.15, moving: 1.5, ease: 4, slow: 0.22 },
-  dog: { still: 3, moving: 4.2, ease: 9, slow: 0.6 },
-  cat: { still: 2.8, moving: 4, ease: 9, slow: 0.55 },
-  rabbit: { still: 2.6, moving: 3.6, ease: 9, slow: 0.55 },
-  other: { still: 1.6, moving: 2.4, ease: 5, slow: 0.3 },
+  horse: { still: 1.15, moving: 1.5, full: 1.2, ease: 4, slow: 0.22 },
+  dog: { still: 1.9, moving: 3.8, full: 3, ease: 9, slow: 0.6 },
+  cat: { still: 1.8, moving: 3.6, full: 2.5, ease: 9, slow: 0.55 },
+  rabbit: { still: 2.2, moving: 3.4, full: 2, ease: 9, slow: 0.55 },
+  other: { still: 1.6, moving: 2.4, full: 1.5, ease: 5, slow: 0.3 },
 };
 const GAIN = 3.2;
 
@@ -25,7 +26,7 @@ const GAIN = 3.2;
 export function steerStep({ turn, diff, dist, speed, want, dt, species, pressed = false }) {
   const T = TURNING[species] ?? TURNING.other;
   const k = pressed ? 1.6 : 1;
-  const max = (T.still + (T.moving - T.still) * clamp(speed / 1.2, 0, 1)) * k;
+  const max = (T.still + (T.moving - T.still) * clamp(speed / T.full, 0, 1)) * k;
   const goal = clamp(diff * GAIN, -max, max);
   const next = turn + (goal - turn) * (1 - Math.exp(-T.ease * k * dt));
   // Plus il doit tourner, plus il ralentit ; et une cible dans son cercle de virage se rejoint doucement, sinon il

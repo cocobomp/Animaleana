@@ -307,7 +307,11 @@ function topAt(fit, x, z) {
 function readSkin(fit, coat, inv) {
   const { Wd, dyn, cell, y0, z0, ny, nz } = fit;
   Wd.fill(-1);
+  // (monté de près puis vu de plus loin : le pelage fin, qui a plus de sommets, a laissé la place au pelage ordinaire ; les
+  // sommets en plus n'existent plus — les lire arrêtait le jeu)
+  const count = coat.geometry.attributes.position.count;
   for (let k = 0; k < dyn.length; k++) {
+    if (dyn[k] >= count) continue;
     coat.getVertexPosition(dyn[k], _v).applyMatrix4(coat.matrixWorld).applyMatrix4(inv);
     const iy = Math.floor((_v.y - y0) / cell);
     const iz = Math.floor((_v.z - z0) / cell);

@@ -2,7 +2,7 @@
 // espèces ; ce qu'en font les petits, les prix, la monte, le carnet de famille et les parties d'avant.
 import { describe, expect, it } from 'vitest';
 import { canRide, breed, createAnimal } from '../src/sim/animal.js';
-import { animalPrice, shopPrice } from '../src/sim/adoption.js';
+import { adoptionCandidates, animalPrice, shopPrice } from '../src/sim/adoption.js';
 import { CROSS_IDEAS, ideaLook } from '../src/sim/crossIdeas.js';
 import { GENE_MAX, GENE_MIN, crossBreeds, crossSig, isCross, isTooSmall } from '../src/sim/crossBreed.js';
 import { newCrossLook } from '../src/sim/crossLook.js';
@@ -173,6 +173,17 @@ describe('un croisé dans le jeu', () => {
     const a = createAnimal({ species: 'dog', cross: cross('dog', ['carlin', 'beagle'], 6), sex: 'm' });
     expect(crossBreeds('dog', familyRecord(a).look).map((b) => b.id)).toEqual(['carlin', 'beagle']);
     expect(familyRecord(a).look).toEqual(a.look);
+  });
+
+  it('attend aussi au refuge de la maison, le même toute la journée', () => {
+    const seen = Array.from({ length: 30 }, (_, i) => adoptionCandidates('maison', i + 1, [], true)).flat();
+    const crosses = seen.filter((a) => a.breed === 'mix');
+    const small = seen.filter((a) => ['dog', 'cat', 'rabbit'].includes(a.species));
+    expect(crosses.length / small.length).toBeGreaterThan(0.15);
+    expect(crosses.length / small.length).toBeLessThan(0.5);
+    for (const a of crosses) expect(crossBreeds(a.species, a.look)).toHaveLength(2);
+    const looks = () => adoptionCandidates('maison', 4, [], true).map((a) => a.look);
+    expect(looks()).toEqual(looks());
   });
 
   it('laisse les vieux croisés des parties d\'avant comme ils étaient', () => {

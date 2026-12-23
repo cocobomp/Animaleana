@@ -164,7 +164,8 @@ export function createAnimal({
 }) {
   const sp = SPECIES[species];
   const breedDef = getBreed(species, cross?.breed ?? breed) ?? sp.breeds[0];
-  const look = cross ? { ...cross } : resolveLook(species, breedDef.id, colorIndex ?? Math.floor(rng() * breedDef.colors.length));
+  const robe = colorIndex ?? Math.floor(rng() * breedDef.colors.length); // (tirée aussi pour un croisé : la suite du tirage ne change pas)
+  const look = cross ? { ...cross } : resolveLook(species, breedDef.id, robe);
   // seed : graine de la robe choisie d'avance (animalerie : l'animal acheté a les marques de son aperçu 3D).
   if (Number.isFinite(seed)) look.seed = seed;
   return {

@@ -6,6 +6,7 @@ import {
   GROUNDWORK, exercise, finishExercise, newGoal, nextExercise, starsEarned, topGait, trackGoal, weakestExercise,
 } from '../../sim/groundwork.js';
 import { GAITS } from '../../sim/groundworkGait.js';
+import { gearBonus } from '../../sim/groundworkGear.js';
 
 const NEXT_AFTER = 2.6; // (s) le bravo, puis l'exercice suivant
 const PET_AFTER = 250; // (ms)
@@ -82,7 +83,8 @@ export class Lesson {
     const { a, e } = this.S;
     const { id } = this.goal;
     const steady = this.wobbleT ? Math.max(0, 1 - (this.wobble / this.wobbleT) * WOBBLE_GAIN) : 1;
-    const r = finishExercise(a, id, starsEarned(a, this.goal, { steady }), g.day);
+    const bonus = gearBonus(id, (item) => this.S.has(item));
+    const r = finishExercise(a, id, starsEarned(a, this.goal, { steady, bonus }), g.day);
     this.kept = this.props;
     this.goal = null;
     this.wait = NEXT_AFTER;

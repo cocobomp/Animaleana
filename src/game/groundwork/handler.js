@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 import { wrapAngle } from '../../sim/groundworkCircle.js';
+import { AvatarGrip } from '../models/avatarGrip.js';
 import { armIK, avatarBusy, rootToTorso, startAvatarGesture } from '../models/avatarRig.js';
 import { squatPose } from '../models/avatarMotion.js';
 
@@ -31,8 +32,10 @@ const CUES = {
   join: { dur: 1.2, rope: [0.1, 0.02, 0.05], stick: [0, -0.1, -0.1], tip: -0.7, lean: 0.02 },
 };
 const POLE = [new THREE.Vector3(0.7, -1, -0.35), new THREE.Vector3(-0.7, -1, -0.35)];
-const TIP = { drive: -0.3, near: -1.05 }; // (rad) le stick baissé au repos ; devant lui, il pend
+const TIP = { drive: -0.3, near: -1.05, tucked: -0.75 }; // (rad) le stick baissé au repos ; devant lui, il pend ; rangé
+const TUCK = 6; // (1/s) pour le caresser, tu passes le stick dans l'autre main, vers l'arrière
 const REACH = 0.38;
+const HOLD = { rope: 0.72, stick: 0.38, ease: 9 }; // (rad) l'angle entre la main et ce qu'elle tient
 const STROKE = { time: 2.2, along: 0.8, up: 0.05 }; // (s) une caresse sur le chanfrein, juste au-dessus des naseaux (part de sa tête, m)
 
 const _t = new THREE.Vector3();
@@ -58,7 +61,12 @@ export class Handler {
     this.cue = null;
     this.cueT = 0;
     this.stroked = null; // (celui qu'elle caresse)
+    this.tuck = 0;
     this.stickDir = new THREE.Vector3(0, -1, 0);
+    this.ropeDir = new THREE.Vector3(0, 0, 1);
+    this.grip = new AvatarGrip(player.avatar);
+    // Chaque main : fermée (0 à 1), sur quoi (l'angle avec la main), et vers où ça pointe (monde).
+    this.fists = [HOLD.stick, HOLD.rope].map((angle) => ({ k: 0, angle, dir: new THREE.Vector3(0, -1, 0) }));
     this.ropeEnd = new THREE.Vector3();
     this.stickEnd = new THREE.Vector3();
   }
@@ -104,8 +112,8 @@ export class Handler {
     this.swap = 0;
   }
 
-  /** Après l'animation : buste, tête, bras. view : { ring, rump (monde), isNear }. */
-  pose(dt, { ring, rump, isNear }) {
+  /** Après l'animation : buste, tête, bras, doigts. view : { ring, rump (monde), isNear, holds : { rope, stick } }. */
+  pose(dt, { ring, rump, isNear, holds }) {
     const a = this.pl.avatar;
     if (!a?.arms) return;
     if (a.life) a.life.gestureIn = Math.max(a.life.gestureIn, IDLE_LATER);
@@ -127,7 +135,9 @@ export class Handler {
       }
       this.arm(a, i, { dt, to: i === this.ropeHand ? ring : rump, c, k, isNear });
     }
+    this.close(dt, holds, isBusy);
     a.root.updateWorldMatrix(true, true);
+    this.ropeDir.subVectors(ring, this.ropeEnd).normalize();
     this.ends(a, dt, { rump, isNear, lift: (c?.tip ?? 0) * k });
   }
 
@@ -167,9 +177,27 @@ export class Handler {
     armIK(a, i, this.at[i], POLE[i], 1);
   }
 
+  /** Les doigts se ferment sur la longe et sur le stick ; la main vide, ou qui caresse, reste ouverte. */
+  close(dt, holds, isBusy) {
+    const ease = Math.min(1, dt * HOLD.ease);
+    this.fists.forEach((f, i) => {
+      const isRope = i === this.ropeHand;
+      const isFull = isRope ? holds.rope || (holds.stick && isBusy) : holds.stick && !isBusy;
+      f.k += ((isFull ? 1 : 0) - f.k) * ease;
+      f.angle += ((isRope ? HOLD.rope : HOLD.stick) - f.angle) * ease;
+      f.dir.lerp(isRope && holds.rope ? this.ropeDir : this.stickDir, ease * 1.5).normalize();
+      this.grip.hold(i, f);
+    });
+  }
+
+  /** Les mains se rouvrent (la séance est finie). */
+  release() {
+    this.grip.release();
+  }
+
   /** Où sont le bout de la longe et le stick (monde), pendant le changement de main aussi. */
   ends(a, dt, { rump, isNear, lift }) {
-    const hand = (i, out) => a.hands[i].localToWorld(out.set(0, -0.045, 0.02));
+    const hand = (i, out) => this.grip.center(i, out);
     const s = smooth(this.swap);
     hand(this.ropeHand, this.ropeEnd);
     hand(1 - this.ropeHand, this.stickEnd);
@@ -179,8 +207,12 @@ export class Handler {
       this.ropeEnd.lerpVectors(_t, _g, s);
       this.stickEnd.lerpVectors(_g, _t, s);
     }
-    this.tip += ((isNear ? TIP.near : TIP.drive) + lift - this.tip) * Math.min(1, dt * 11);
+    this.tuck += ((avatarBusy(a) ? 1 : 0) - this.tuck) * Math.min(1, dt * TUCK);
+    this.stickEnd.lerp(this.ropeEnd, this.tuck);
+    const rest = isNear ? TIP.near : TIP.drive;
+    this.tip += (rest + (TIP.tucked - rest) * this.tuck + lift - this.tip) * Math.min(1, dt * 11);
     _d.subVectors(rump, this.stickEnd).setY(0).normalize();
+    if (this.tuck > 0.5) _d.negate(); // (loin de lui)
     const cos = Math.cos(this.tip);
     _d.set(_d.x * cos, Math.sin(this.tip), _d.z * cos);
     this.stickDir.lerp(_d, Math.min(1, dt * 12)).normalize();

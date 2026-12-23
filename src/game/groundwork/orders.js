@@ -3,6 +3,7 @@
 import { ta } from '../../i18n.js';
 import { reply, starsFor, topGait } from '../../sim/groundwork.js';
 import { GAITS } from '../../sim/groundworkGait.js';
+import { isClearer } from '../../sim/groundworkGear.js';
 import { canOrder, order } from '../../sim/groundworkMove.js';
 import { leadHold } from '../../sim/leading.js';
 import { say } from './voice.js';
@@ -55,7 +56,7 @@ export class Orders {
     S.handler.gesture(isStop ? 'halt' : cmd);
     this.speak(cmd, isStop, next);
     const known = cmd === 'faster' || cmd === 'slower' ? S.move.gait : cmd;
-    const r = reply(S.a, { stick: S.hasStick, stars: starsFor(S.a, known) });
+    const r = reply(S.a, { isClear: isClearer(cmd, (id) => S.has(id)), stars: starsFor(S.a, known) });
     this.pending = { cmd, t: r.delay };
     S.manners.listen();
     if (r.antic) S.manners.act(r.antic);

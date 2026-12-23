@@ -100,14 +100,15 @@ export const ANTICS = ['look', 'sniff', 'shake'];
 
 /**
  * Sa réponse à ta voix : { delay (s), antic } (antic : une petite hésitation, ou null). Plus il t'écoute, plus c'est
- * immédiat ; le stick se lit de loin ; un exercice qu'il connaît bien va plus vite.
+ * immédiat ; isClear : le stick ou le caveçon l'aide à comprendre (groundworkGear.js) ; un exercice qu'il connaît bien va
+ * plus vite.
  */
-export function reply(a, { stick = false, stars = 0 } = {}, rng = Math.random) {
+export function reply(a, { isClear = false, stars = 0 } = {}, rng = Math.random) {
   const trust = trustOf(a);
   const isTired = (a.needs?.energy ?? 100) < GROUNDWORK.slowEnergy;
   let delay = 0.16 + 0.8 * (1 - trust) ** 1.6 + (isTired ? 0.3 : 0);
-  delay *= (stick ? 0.75 : 1) * (1 - 0.1 * stars) * (0.88 + rng() * 0.24);
-  const chance = clamp(0.42 * (1 - trust) - 0.1 * stars - (stick ? 0.06 : 0), 0.02, 0.4);
+  delay *= (isClear ? 0.7 : 1) * (1 - 0.1 * stars) * (0.88 + rng() * 0.24);
+  const chance = clamp(0.42 * (1 - trust) - 0.1 * stars - (isClear ? 0.08 : 0), 0.02, 0.4);
   const antic = rng() < chance ? ANTICS[Math.floor(rng() * ANTICS.length) % ANTICS.length] : null;
   return { delay: delay + (antic ? 0.9 : 0), antic };
 }
@@ -178,9 +179,9 @@ export function trackGoal(goal, frame, dt) {
   return { done: goal.value >= need - 1e-6, value: goal.value, need, isUp: now > before };
 }
 
-/** Les étoiles d'un exercice réussi : sa confiance, et sa régularité (steady : 0 à 1, plus rond avec les plots). */
-export function starsEarned(a, goal, { steady = 1 } = {}) {
-  const quality = 0.44 + 0.34 * trustOf(a) + 0.2 * steady - 0.07 * goal.breaks - 0.05 * goal.slips;
+/** Les étoiles d'un exercice réussi : sa confiance, sa régularité (steady : 0 à 1), et ton matériel (bonus : gearBonus). */
+export function starsEarned(a, goal, { steady = 1, bonus = 0 } = {}) {
+  const quality = 0.44 + 0.34 * trustOf(a) + 0.2 * steady + bonus - 0.07 * goal.breaks - 0.05 * goal.slips;
   if (quality >= GROUNDWORK.star3) return 3;
   return quality >= GROUNDWORK.star2 ? 2 : 1;
 }

@@ -13,8 +13,10 @@ const TAUT = 0.018; // (part de sa longueur) sur le cercle, une petite courbe : 
 const SLACK_MIN = 0.02; // (m)
 const FLOOR = 0.22; // (m) elle ne traîne pas dans ses pieds
 const COIL_R = 0.12;
+const COIL_WIDE = 0.034; // (m) les brins, côte à côte dans le poing
 const COIL_TURNS = 2.7;
 const COIL_POINTS = 60;
+const COIL_TURN = 0.3; // (rad) un peu de biais : on voit les boucles
 
 /** Les boucles tenues dans la main : un tour un peu plus grand à chaque fois, qui pend. */
 function coilGeometry() {
@@ -23,7 +25,7 @@ function coilGeometry() {
     const f = i / COIL_POINTS;
     const a = f * COIL_TURNS * Math.PI * 2;
     const r = COIL_R * (0.92 + 0.16 * f);
-    pts.push(new THREE.Vector3((f - 0.5) * 0.045 + 0.008 * Math.sin(a * 0.5), -r * 1.15 + Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.8));
+    pts.push(new THREE.Vector3((f - 0.5) * COIL_WIDE + 0.008 * Math.sin(a * 0.5), -r * 1.15 + Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.8));
   }
   return ropeTube(pts, { r: ROPE_R, radial: 5 });
 }
@@ -41,11 +43,11 @@ export class LungeLine {
   }
 
   /**
-   * Une image. hand, ring : les deux bouts (monde) ; ground : hauteur du sol sous toi ; yaw : ton cap (les boucles pendent
-   * devant toi). La longueur de corde dehors suit la distance : tout de suite quand il s'éloigne, en la reprenant quand il
-   * vient.
+   * Une image. hand, ring : les deux bouts (monde) ; ground : hauteur du sol sous toi ; dir : de ta main vers lui (les
+   * boucles pendent dans l'axe de la corde, sous ton poing). La longueur de corde dehors suit la distance : tout de suite
+   * quand il s'éloigne, en la reprenant quand il vient.
    */
-  update(dt, { hand, ring, ground, yaw }) {
+  update(dt, { hand, ring, ground, dir }) {
     const d = hand.distanceTo(ring);
     const want = d + Math.max(SLACK_MIN, d * TAUT);
     if (this.length === null || this.length < want) this.length = want;
@@ -61,7 +63,7 @@ export class LungeLine {
     }
     this.line.shape();
     this.coil.position.copy(hand);
-    this.coil.rotation.set(0, yaw + 0.5, 0);
+    this.coil.rotation.set(0, Math.atan2(dir.x, dir.z) + COIL_TURN, 0);
   }
 
   dispose() {

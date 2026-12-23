@@ -148,7 +148,7 @@ describe('il t\'écoute', () => {
   });
 
   it('le stick et l\'habitude l\'aident à comprendre', () => {
-    expect(mean(shy(), { stick: true }).delay).toBeLessThan(mean(shy()).delay);
+    expect(mean(shy(), { isClear: true }).delay).toBeLessThan(mean(shy()).delay);
     expect(mean(shy(), { stars: 3 }).delay).toBeLessThan(mean(shy()).delay);
   });
 

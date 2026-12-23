@@ -73,7 +73,7 @@
 .gw-name { font-size: var(--fs-xs); line-height: 1.05; text-align: center; }
 .gw-faster { background: var(--primary); border-color: #fff; }
 .gw-come { background: #a83a55; border-color: rgba(255, 255, 255, .8); }
-.gw-come i-ico { background: #fff; }
+.gw-btn.gw-come i-ico { background: #fff; }
 .gw-btn:active { transform: scale(.9); }
 .gw-btn.hot { animation: gw-hot 1.5s ease-in-out infinite; }
 @keyframes gw-hot { 50% { box-shadow: 0 0 0 7px rgba(255, 212, 92, .5); border-color: #ffd45c; } }

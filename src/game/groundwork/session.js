@@ -1,5 +1,6 @@
 // Une séance de travail à pied avec un cheval : tout ce qui vit pendant qu'il tourne autour de toi. step : avant les
 // animations de l'image (où il va, comment tu te tournes) ; pose : après (tes bras, sa longe, ses oreilles, ses sabots).
+import { GEAR, ownedVariant } from '../../sim/gear.js';
 import { effort } from '../../sim/groundwork.js';
 import { gaitOf } from '../../sim/groundworkGait.js';
 import { newMove, sendBeside, stepMove } from '../../sim/groundworkMove.js';
@@ -17,6 +18,7 @@ import { Manners } from './manners.js';
 import { Orders } from './orders.js';
 import { Room } from './place.js';
 import { Props } from './props.js';
+import { StickInHand } from './stickInHand.js';
 import { say } from './voice.js';
 
 const WALK_CAP = 0.78; // (part du pas d'un cheval mené) tu marches doucement : le cercle te suit
@@ -24,9 +26,6 @@ const BESIDE = 0.65; // (m) revenu à ton épaule
 const LEAVE_MAX = 9; // (s)
 const TURNING = new Set(['circle', 'change']); // (il tourne autour de toi ; sinon il est devant toi, ou il te suit)
 const REDRAW = new Set(['changed', 'came', 'backed', 'yielded']);
-
-/** La couleur de sa longe : celle du licol, ou de la cordelette. */
-const colourOf = (a) => (a.gear?.halter ?? a.gear?.neckRope)?.color ?? 'brownWhite';
 
 export class Session {
   constructor(game, pad, e) {
@@ -48,9 +47,25 @@ export class Session {
     this.footwork = new Footwork(e);
     this.hop = new Hop(this);
     this.line = null;
+    this.stick = this.has('workStick') ? new StickInHand(game.scene, this.colourOf('workStick')) : null;
     this.leaveT = null; // (s) depuis « finir » : il revient à ton épaule
     e.scripted = true;
     e.state = 'idle';
+  }
+
+  /** Ce matériel de travail à pied : à toi, ou (le caveçon) sur lui. */
+  has(id) {
+    return this.a.gear?.halter?.item === id || (GEAR[id].slot === 'hand' && ownedVariant(this.game.profile, id) > 0);
+  }
+
+  /** La couleur choisie à la boutique. */
+  colourOf(id) {
+    return this.game.profile.tackColors?.[id] ?? GEAR[id].colors[0];
+  }
+
+  /** La longe : la longue, ou celle de son licol, ou sa cordelette. */
+  get lineColour() {
+    return this.has('lungeLine') ? this.colourOf('lungeLine') : (this.a.gear?.halter ?? this.a.gear?.neckRope)?.color ?? 'brownWhite';
   }
 
   get isTurning() {
@@ -69,7 +84,7 @@ export class Session {
   /** Renvoie { isOver, isNew } : la séance est finie, les boutons ont changé. */
   step(dt, isWalking) {
     let isNew = !this.isLeaving && this.orders.update(dt);
-    this.room.update(dt, { move: this.move, gait: this.orders.gait, isLong: this.hasLongLine || this.isFree, isWalking });
+    this.room.update(dt, { move: this.move, gait: this.orders.gait, isLong: this.isFree || this.has('lungeLine'), isWalking });
     const events = this.props.step(dt, { wanted: this.isLeaving ? null : this.lesson.props, isWalking });
     if (this.hop.step(dt)) {
       this.hooves.land(this.e);
@@ -140,14 +155,15 @@ export class Session {
     this.manners.update(dt, this.move, pl.position);
     this.body.points();
     this.hooves.update(dt, this.e, gaitOf(this.move.speed, this.body.stride));
-    this.handler.pose(dt, { ring: this.body.ring, rump: this.body.rump, isNear: !this.isTurning });
+    this.handler.pose(dt, { ring: this.body.ring, rump: this.body.rump, isNear: !this.isTurning, holds: { rope: !this.isFree, stick: !!this.stick } });
+    this.stick?.update(dt, { end: this.handler.stickEnd, dir: this.handler.stickDir, ground: pl.position.y });
     if (this.isFree) {
       this.line?.dispose();
       this.line = null;
       return;
     }
-    this.line ??= new LungeLine(this.game.scene, colourOf(this.a));
-    this.line.update(dt, { hand: this.handler.ropeEnd, ring: this.body.ring, ground: pl.position.y, yaw: pl.heading });
+    this.line ??= new LungeLine(this.game.scene, this.lineColour);
+    this.line.update(dt, { hand: this.handler.ropeEnd, ring: this.body.ring, ground: pl.position.y, dir: this.handler.ropeDir });
   }
 
   /** Ce que montrent les boutons (src/ui/groundworkPad.js). */
@@ -161,6 +177,8 @@ export class Session {
   dispose() {
     this.hop.dispose();
     this.props.dispose();
+    this.stick?.dispose();
+    this.handler.release();
     this.body.release();
     this.line?.dispose();
     this.line = null;

@@ -3,7 +3,6 @@
 // de toi. Dit quand le cheval a passé les barres (poles) ou sauté (jumped). Règles : src/sim/groundworkProps.js.
 import * as THREE from 'three';
 
-import { ownedVariant } from '../../sim/gear.js';
 import { onCircle } from '../../sim/groundworkCircle.js';
 import {
   BARS, CONES, HOP, SET, barAngles, barLength, coneAngles, hasPassed, pastSpot, spotFor,
@@ -32,13 +31,6 @@ export class Props {
     this.still = 0;
     this.passing = {};
     this.s = null; // (m) son avance sur les barres ou l'obstacle, le long du cercle
-  }
-
-  /** La couleur de ce qu'elle a acheté, ou null : les barres en bois de la ferme, pas de plots. */
-  colourOf(id) {
-    const p = this.game.profile;
-    if (!ownedVariant(p, id)) return null;
-    return p.tackColors?.[id] ?? null;
   }
 
   /** Une image, avant qu'il avance. wanted : 'poles', 'jump' ou null. Renvoie les événements pour l'exercice. */
@@ -77,7 +69,7 @@ export class Props {
     const { circle } = this.S.room;
     const base = { x: circle.x, z: circle.z, r: circle.r };
     if (wanted && !this.main) this.main = this.placeMain(wanted, base);
-    if (!this.cones && ownedVariant(this.game.profile, 'groundCones')) this.cones = this.placeCones(base);
+    if (!this.cones && this.S.has('groundCones')) this.cones = this.placeCones(base);
   }
 
   placeMain(kind, base) {
@@ -87,7 +79,7 @@ export class Props {
     const outer = base.r + length / 2;
     const free = freeAround(this.game.world, base, outer + 1, 0);
     const phi = spotFor(base, onCircle(move, base, 1).phi, outer, free);
-    const colour = this.colourOf('groundPoles');
+    const colour = this.S.has('groundPoles') ? this.S.colourOf('groundPoles') : null; // (null : celles de la ferme)
     const material = poleMaterial(colour);
     const wood = new THREE.MeshStandardMaterial({ color: colour ? 0xf1ede2 : WOOD, roughness: 0.75 });
     const angles = kind === 'poles' ? barAngles(phi, base.r, body.stride) : [phi];
@@ -102,7 +94,7 @@ export class Props {
   }
 
   placeCones(base) {
-    const { geometry, material } = coneParts(this.colourOf('groundCones') ?? 'orange');
+    const { geometry, material } = coneParts(this.S.colourOf('groundCones'));
     const set = new PropSet(this.game.scene, this.game.world);
     const phi = this.main?.phi ?? onCircle(this.S.move, base, 1).phi;
     const r = base.r - CONES.inside;

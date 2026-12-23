@@ -2362,7 +2362,7 @@ export class Game {
 
   buyGear(item, size) {
     const r = buyGear(this.profile, item, size ?? undefined); // taille poney / cheval / trait (src/sim/gear.js)
-    if (!r.ok) return this.ui.toast(t('r_money'));
+    if (!r.ok) return this.ui.toast(t(r.reason === 'owned' ? 'gear_owned' : 'r_money'));
     this.ui.toast(t('gearBought', { name: t(`gear_${item}`) }));
     this.goalDone({ kind: 'gear', id: item }, t(`gear_${item}`));
     this.audio?.ui?.('coin');

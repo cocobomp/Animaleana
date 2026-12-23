@@ -83,7 +83,11 @@ export function smallJump(material, wood, { length, r, height }) {
   return g;
 }
 
-const CONE = [[0, 0.002], [0.17, 0.002], [0.175, 0.018], [0.165, 0.03], [0.108, 0.034], [0.096, 0.06], [0.074, 0.15], [0.07, 0.165], [0.052, 0.235], [0.048, 0.25], [0.03, 0.325], [0.022, 0.338], [0.0, 0.342]];
+// (les deux points de chaque bord de la bande blanche se touchent presque : un trait net, pas un dégradé)
+const CONE = [
+  [0, 0.002], [0.17, 0.002], [0.175, 0.018], [0.165, 0.03], [0.108, 0.034], [0.096, 0.06], [0.0745, 0.1495], [0.0742, 0.1505],
+  [0.0517, 0.2395], [0.0514, 0.2405], [0.03, 0.325], [0.022, 0.338], [0.0, 0.342],
+];
 const CONE_BAND = [0.15, 0.24]; // (m) sa bande blanche
 
 /** Un plot souple, sa bande blanche peinte sur les sommets. Renvoie { geometry, material } : à partager entre les plots. */
@@ -95,7 +99,7 @@ export function coneParts(color) {
   const colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
-    (y >= CONE_BAND[0] - 0.001 && y <= CONE_BAND[1] ? white : base).toArray(colors, i * 3);
+    (y > CONE_BAND[0] && y < CONE_BAND[1] ? white : base).toArray(colors, i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return { geometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }) };

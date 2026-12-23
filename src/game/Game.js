@@ -3011,6 +3011,7 @@ export class Game {
         const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 10 }, () => new THREE.Vector3()));
         line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xc0392b }));
         line.frustumCulled = false;
+        line.userData.handheld = true; // (dans un bâtiment aussi : src/game/insideView.js)
         this.scene.add(line);
         this.leashLines.set(e.data.id, line);
       }

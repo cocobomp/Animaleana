@@ -352,6 +352,7 @@ export class Player {
       this.reins.frustumCulled = false;
       this.reins.castShadow = false;
       this.reins.userData.N = N;
+      this.reins.userData.handheld = true; // (se voit aussi dans un bâtiment : src/game/insideView.js)
       this.scene.add(this.reins);
     }
     const mesh = this.reins;

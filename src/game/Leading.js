@@ -122,6 +122,7 @@ export class Leading {
     let rope = this.ropes.get(e.data.id);
     if (!rope) {
       rope = createLeadRope(ropeColor(e.data));
+      rope.userData.handheld = true; // (dans un bâtiment aussi : src/game/insideView.js)
       this.game.scene.add(rope);
       this.ropes.set(e.data.id, rope);
     }

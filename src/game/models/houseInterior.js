@@ -13,6 +13,7 @@ import { mat, add, WallKit, gableRoof, gables, plateTexture } from './interiorKi
 import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 import { furnish, surfaceMaterial } from './furnitureKit.js';
 import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
+import { rugTexture } from './insideTextures.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
@@ -128,7 +129,7 @@ export function houseModel(label) {
   // ------------------------------------------------ salon
   const living = new THREE.Group();
   detail.add(living);
-  add(living, new THREE.BoxGeometry(2.4, 0.02, 1.8), mat(0x9b4a3a, 1), [2.6, 0.15, 1.5], null, false); // tapis
+  add(living, new THREE.BoxGeometry(2.4, 0.02, 1.8), mat(0xa85c4a, 1, { map: rugTexture() }), [2.6, 0.15, 1.5], null, false); // tapis
   // Canapé, fauteuil, table basse, bibliothèque et plantes : vrais meubles (Poly Haven), formes simples en attendant.
   living.add(furnish(new THREE.Group(), [
     { key: 'sofa', at: [4.5, 0.14, 1.5], rot: -Math.PI / 2, scale: 1.2 },
@@ -139,7 +140,7 @@ export function houseModel(label) {
     { key: 'plant', at: [-1.15, 0.14, 3.1], scale: 2.6, rot: 1.2 },
   ]));
   // Livres sur les rayons de la bibliothèque (une rangée par rayon).
-  const bookColors = [0xc23b2b, 0x2f6f9a, 0xe0b040, 0x3f8a4a, 0x7a3f8a, 0xe8e0d0];
+  const bookColors = [0x8f3f34, 0x3d5f7a, 0xb08a42, 0x4f6f4c, 0x67486a, 0xcfc4ae];
   const books = new THREE.Group();
   living.add(books);
   BOOK_ROWS.forEach((y, r) => {
@@ -185,12 +186,25 @@ export function houseModel(label) {
   const kitchen = new THREE.Group();
   detail.add(kitchen);
   add(kitchen, new THREE.BoxGeometry(4.5, 0.9, 0.62), mat(0xe9e4da, 0.6), [2.45, 0.58, -3.12]);
+  // Façades des placards : une porte tous les 56 cm, sa moulure et son bouton ; crédence de carreaux.
+  const doorMat = mat(0xb9c6b8, 0.6);
+  const panelMat = mat(0xc9d3c6, 0.6);
+  const knobMat = mat(0xa8823e, 0.35, { metalness: 0.7 });
+  for (let k = 0; k < 8; k++) {
+    const x = 0.48 + k * 0.563;
+    add(kitchen, new THREE.BoxGeometry(0.53, 0.76, 0.03), doorMat, [x, 0.6, -2.8], null, false);
+    add(kitchen, new THREE.BoxGeometry(0.4, 0.6, 0.02), panelMat, [x, 0.6, -2.782], null, false);
+    add(kitchen, new THREE.SphereGeometry(0.018, 8, 6), knobMat, [x + (k % 2 ? -0.21 : 0.21), 0.86, -2.77], null, false);
+  }
+  add(kitchen, new THREE.BoxGeometry(4.6, 0.34, 0.02), surfaceMaterial('carrelage', 6, 0.45, { tint: 0xc9d6d2, roughness: 0.3 }), [2.45, 1.25, -3.36], null, false);
+  for (const y of [1.0, 1.75]) add(kitchen, new THREE.BoxGeometry(0.03, 0.3, 0.03), knobMat, [-0.64, y, -2.68], null, false); // poignées du frigo
   add(kitchen, new THREE.BoxGeometry(4.6, 0.06, 0.68), mat(0x6e5a48, 0.5), [2.45, 1.05, -3.12]);
   add(kitchen, new THREE.BoxGeometry(0.7, 0.05, 0.45), mat(0xb8c0c6, 0.2, { metalness: 0.8 }), [1.6, 1.07, -3.1], null, false); // évier
   add(kitchen, new THREE.CylinderGeometry(0.02, 0.02, 0.35, 8), mat(0xb8c0c6, 0.2, { metalness: 0.8 }), [1.6, 1.25, -3.35]);
   add(kitchen, new THREE.BoxGeometry(0.75, 0.04, 0.55), mat(0x222222, 0.4), [3.6, 1.09, -3.1], null, false); // plaques
   for (const x of [3.42, 3.78]) add(kitchen, new THREE.CylinderGeometry(0.12, 0.12, 0.01, 14), mat(0x444444, 0.5), [x, 1.12, -3.1], null, false);
   add(kitchen, new THREE.BoxGeometry(0.8, 1.9, 0.7), mat(0xf4f4f1, 0.4), [-0.95, 1.08, -3.05]); // frigo
+  bakeMeshes(kitchen);
   const dining = furnish(new THREE.Group(), [
     { key: 'table', at: [0.6, 0.14, -1.8], rot: Math.PI / 2, scale: [0.42, 0.75, 0.82] },
     { key: 'chair', at: [0.6, 0.14, -1.12], rot: Math.PI, scale: 0.82 },
@@ -227,7 +241,7 @@ export function houseModel(label) {
   const wardrobe = new THREE.Group();
   bedroom.add(wardrobe);
   furnish(wardrobe, [{ key: 'wardrobe', at: [-4.55, 0.14, 2.4], rot: Math.PI / 2, scale: [1.25, 0.8, 0.85] }]);
-  add(bedroom, new THREE.BoxGeometry(1.6, 0.02, 1.2), mat(0x6a8f5a, 1), [-3.3, 0.15, 0.2], null, false); // tapis
+  add(bedroom, new THREE.BoxGeometry(1.6, 0.02, 1.2), mat(0x8a9f7c, 1, { map: rugTexture() }), [-3.3, 0.15, 0.2], null, false); // tapis
   const bedroomDirt = new THREE.Group();
   detail.add(bedroomDirt);
   const clothes = [mat(0xc23b2b, 1), mat(0x2d3a4f, 1), mat(0xe0b040, 1)];

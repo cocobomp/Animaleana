@@ -79,6 +79,11 @@ describe('la pièce vue en coupe', () => {
     view.frame(0.016, NOON);
     expect(sides()).toEqual(['back', 'front', 'left']);
     expect(b.model.doorHinge.visible).toBe(true);
+    expect(b.shell.ceiling.visible).toBe(false);
+    g.rig = { mode: 'first' }; // (par les yeux du joueur : les quatre murs et le plafond)
+    view.frame(0.016, NOON);
+    expect(sides()).toEqual(['back', 'front', 'left', 'right']);
+    expect(b.shell.ceiling.visible).toBe(true);
     const box = new THREE.Box3().setFromObject(b.shell.sides.back);
     expect(box.max.y - b.model.group.position.y).toBeGreaterThan(2.7);
   });

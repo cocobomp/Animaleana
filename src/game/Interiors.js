@@ -633,8 +633,8 @@ export class Interiors {
     }
     this.inside = inside;
     this.turnCamera(dt);
-    // Vue en coupe : la pièce seule quand on est dedans (en 3ᵉ personne ; insideView.js).
-    const cut = inside && this.game.rig.mode === 'third' ? inside : null;
+    // Vue en coupe : la pièce seule quand on est dedans (insideView.js ; à la première personne, avec son plafond).
+    const cut = inside;
     if (cut !== w.cutaway) {
       this.view.show(cut ? w.interiors[cut] : null);
       w.cutaway = cut;

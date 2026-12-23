@@ -39,6 +39,7 @@ function shellMaterials(o) {
     wood: indoorMaterial('planks', wood, { relief: 0.7, roughness: 0.75 }) ?? mat(wood, 0.75),
     trim: mat(o.trim ?? 0xf1eadc, 0.55),
     outdoor: new THREE.MeshBasicMaterial({ map: outdoorTexture(), fog: false }),
+    ceiling: mat(0xf6eedd, 0.95, { emissive: 0xf6eedd, emissiveIntensity: 0.22 }), // (la lumière du sol y remonte)
     edge: decal(edgeTexture(), { color: 0x120c08, opacity: 0.5 }),
     blot: decal(blotTexture(), { color: 0x0e0906, opacity: 0.62 }),
     sun: additive(sunPatchTexture(), 0xffe2b4),
@@ -107,17 +108,19 @@ function daylight(g, M, u, o) {
 }
 
 /** Applique : une coupelle de laiton, l'ampoule et son halo chaud sur le mur. */
-function sconce(g, M, u, y, top) {
+function sconce(g, M, [u, y], { L, top }) {
   add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), M.brass, [u, y - 0.1, 0.02], [Math.PI / 2, 0, 0], false);
   add(g, new THREE.CylinderGeometry(0.07, 0.03, 0.05, 12), M.brass, [u, y - 0.07, 0.1], null, false);
   add(g, new THREE.CylinderGeometry(0.1, 0.075, 0.17, 14), M.lamp, [u, y + 0.03, 0.1], null, false);
-  // (le halo s'arrête en haut du mur)
+  // (le halo s'arrête aux bords du mur)
   const r = 1.35;
-  const up = Math.min(r, top - y);
-  const halo = new THREE.PlaneGeometry(r * 2, r + up);
+  const [x0, x1] = [Math.max(-r, -L / 2 - u), Math.min(r, L / 2 - u)];
+  const [y0, y1] = [-r, Math.min(r, top - y)];
+  const halo = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
   const uv = halo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) * (r + up)) / (r * 2));
-  add(g, halo, M.glow, [u, y + (up - r) / 2, 0.05], null, false);
+  const crop = (v, from, to) => (from + v * (to - from) + r) / (r * 2);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, crop(uv.getX(i), x0, x1), crop(uv.getY(i), y0, y1));
+  add(g, halo, M.glow, [u + (x0 + x1) / 2, y + (y0 + y1) / 2, 0.05], null, false);
 }
 
 /** Cadre accroché : une image de PICTURES dans un cadre de bois. */
@@ -169,7 +172,7 @@ function wallSide(o, M, name) {
     innerWindow(g, M, u, o);
     daylight(g, M, u, o);
   }
-  for (const [x, z, y] of o.sconces?.[name] ?? []) sconce(g, M, def.along(x, z), y ?? 2.15, top);
+  for (const [x, z, y] of o.sconces?.[name] ?? []) sconce(g, M, [def.along(x, z), y ?? 2.15], { L, top });
   for (const p of o.pictures?.[name] ?? []) framed(g, M, { ...p, u: def.along(p.x ?? 0, p.z ?? 0) });
   o.dress?.(g, M, name, (x, z) => def.along(x, z));
   bakeMeshes(g);
@@ -188,6 +191,17 @@ function groundWork(o, M) {
     add(g, new THREE.BoxGeometry(...size), M.wood, c.axis === 'x' ? [(c.a + c.b) / 2, c.y, c.fixed] : [c.fixed, c.y, (c.a + c.b) / 2], null, false);
   }
   bakeMeshes(g);
+  return g;
+}
+
+/** Le plafond et ses solives, d'un mur à l'autre : pour la vue à la première personne seulement. */
+function ceiling(o, M) {
+  const g = new THREE.Group();
+  add(g, new THREE.PlaneGeometry(o.w, o.d), o.planks ? M.wall : M.ceiling, [0, o.h, 0], [Math.PI / 2, 0, 0], false);
+  const n = Math.round(o.w / JOIST_STEP);
+  for (let k = 0; k <= n; k++) add(g, new THREE.BoxGeometry(0.13, 0.17, o.d - o.inset * 2), M.wood, [-o.w / 2 + o.inset + 0.08 + (k * (o.w - o.inset * 2 - 0.16)) / n, o.h - 0.03, 0]);
+  bakeMeshes(g);
+  g.visible = false;
   return g;
 }
 
@@ -223,7 +237,7 @@ function backdrop(o) {
  * windows: { back|front|left|right: [[x, z]] }, windowY, curtains (couleur), sconces: { côté: [[x, z, y]] },
  * pictures: { côté: [{ x|z, y, size, kind }] }, furniture: [{ lx, lz, hx, hz }],
  * caps: [{ axis, fixed, a, b, y }] (chaperon des cloisons), dress(g, M, côté, along) }.
- * Renvoie { group, sides: { back, front, left, right }, M, motes (la poussière) }.
+ * Renvoie { group, sides: { back, front, left, right }, M, motes (la poussière), ceiling }.
  */
 export function insideShell(options) {
   const o = { inset: 0.1, floorY: 0.14, windows: {}, ...options };
@@ -236,11 +250,12 @@ export function insideShell(options) {
     group.add(sides[name]);
   }
   const motes = dust(o, M);
-  group.add(groundWork(o, M), backdrop(o), motes);
+  const top = ceiling(o, M);
+  group.add(groundWork(o, M), backdrop(o), motes, top);
   // (un décor : il ne porte pas d'ombre, et le doigt passe au travers, vers le sol et les meubles)
   group.traverse((m) => {
     m.castShadow = false;
     m.raycast = () => {};
   });
-  return { group, sides, M, motes };
+  return { group, sides, M, motes, ceiling: top };
 }

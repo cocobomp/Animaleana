@@ -1,4 +1,4 @@
-// Dans un bâtiment, vu en coupe (3ᵉ personne) : on ne dessine plus que la pièce et ce qui s'y trouve. Le dehors, le
+// Dans un bâtiment, vu en coupe (ou par les yeux du joueur, avec le plafond) : on ne dessine plus que la pièce et ce qui s'y trouve. Le dehors, le
 // toit et les murs de la façade disparaissent ; l'intérieur (models/insideShell.js) les remplace : ses murs du fond
 // et des côtés montent jusqu'au plafond, ceux qui sont entre la caméra et la pièce s'effacent. La lumière devient
 // celle d'une pièce : une clé douce qui donne les ombres, un plafond chaud, le jour (ou la nuit) aux fenêtres.
@@ -16,7 +16,7 @@ const HIDDEN_LAYER = 1; // ni dessiné, ni touché par le doigt
 const REFRESH = 0.5; // (s) : les meubles arrivent, des objets s'ajoutent : on réinscrit le bâtiment
 const SHADOW_REFRESHES = 6;
 const REACH = 0.5; // (m) autour du bâtiment : ce qui passe la porte se voit encore
-const SIDE_SLACK = 0.8; // (m) : un mur à côté de la caméra s'efface avant qu'elle ne soit dans ses solives
+const SIDE_SLACK = 1.4; // (m) : un mur à côté de la caméra s'efface avant qu'elle ne soit dans ses solives
 
 // La clé (elle porte les ombres) : direction dans le repère du bâtiment, de l'épaule de la caméra vers le fond.
 const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.4, shadow: 0.62 };
@@ -138,8 +138,9 @@ export class InsideView {
         o.layers.enable(INSIDE_LAYER);
         continue;
       }
-      if (o === world.group || !(o.isGroup || o.isSprite || o === game.tapRing)) continue;
-      const here = o === game.player.root || ((o.position.x || o.position.z) && this.isIn(b, o.position));
+      const isHeld = !!o.userData.handheld; // (rênes, longe, laisse : tracées dans le repère du monde)
+      if (o === world.group || !(isHeld || o.isGroup || o.isSprite || o === game.tapRing)) continue;
+      const here = isHeld || o === game.player.root || ((o.position.x || o.position.z) && this.isIn(b, o.position));
       if (here) {
         inscribe(o);
         this.guests.add(o);
@@ -157,8 +158,12 @@ export class InsideView {
     const seen = {
       back: lz > -b.d / 2 + SIDE_SLACK, front: lz < b.d / 2 - SIDE_SLACK, left: lx > -b.w / 2 + SIDE_SLACK, right: lx < b.w / 2 - SIDE_SLACK,
     };
-    if (b.shell) for (const [name, side] of Object.entries(b.shell.sides)) side.visible = seen[name];
-    if (b.model.doorHinge) b.model.doorHinge.visible = seen.front;
+    const isFirst = this.game.rig?.mode === 'first'; // (par ses yeux : toute la pièce, avec son plafond)
+    if (b.shell) {
+      for (const [name, side] of Object.entries(b.shell.sides)) side.visible = isFirst || seen[name];
+      b.shell.ceiling.visible = isFirst;
+    }
+    if (b.model.doorHinge) b.model.doorHinge.visible = isFirst || seen.front;
   }
 
   light(b, day, clear) {

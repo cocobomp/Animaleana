@@ -14,6 +14,7 @@ import { growthScale, stageLook } from '../sim/animal.js';
 import { KENNEL_BOXES, shelterResidents, shopResidents } from '../sim/shelter.js';
 import { SPECIES } from '../sim/species.js';
 import { reducedMotion } from '../ui/dom.js';
+import { gfx } from './gfx.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
 import { SHOP_PEN } from './models/shopInteriors.js';
 import { signTexture } from './textures.js';
@@ -131,6 +132,9 @@ export class ShelterPets {
     const { animal, pose, turn } = resident;
     const model = buildAnimalModel(animal.species, stageLook(animal), animal.breed);
     model.staticPose?.(pose);
+    // (sans les couches de poil des gros plans : quatre petits de près coûtaient plus cher que toute la pièce)
+    model.lodHold = true;
+    model.setLod?.(gfx.quality === 'high' ? 0 : 1, false);
     const holder = new THREE.Group();
     holder.add(model.root);
     holder.scale.setScalar(animal.look.scale * growthScale(animal));

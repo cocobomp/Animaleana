@@ -7,6 +7,7 @@ import { itemColors } from '../../sim/petMarket.js';
 import { bedSize } from '../../sim/petBeds.js';
 import { INSIDE_LAYER } from '../insideView.js';
 import { buildPetBeds, disposePetBeds } from '../models/petBedModels.js';
+import { engraveMedal } from '../models/nameMedal.js';
 import { disposeBowl, petBowlModel, treatModel } from '../models/petBowlModels.js';
 import { PaintedSet } from '../models/paintedSet.js';
 import { TOY_SIZE, disposeToy, petToyModel } from '../models/petToyModels.js';
@@ -69,12 +70,14 @@ function modelOf({ kind, id }, color, a) {
   }
   // (les pièces de la sellerie sont partagées : on ne libère que ce qui est à nous)
   const piece = tackModel(id, color);
+  const medal = id === 'collar' && a ? engraveMedal(piece, a.name) : null;
   if (!FLAT.includes(id)) return { object: piece, dispose: () => piece.removeFromParent() };
   const { group, easel } = onEasel(piece);
   return {
     object: group,
     dispose: () => {
       disposeToy(easel);
+      medal?.dispose();
       group.removeFromParent();
     },
   };

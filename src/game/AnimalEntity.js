@@ -14,6 +14,7 @@ import { buildGear, removeGear } from './gearModels.js';
 import { applyCoatState } from './careLook.js'; // 🪞 même robe qu'au soin
 import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
+import { engraveWorn } from './models/nameMedal.js'; // 🏅 la médaille du collier
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
 import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
@@ -237,6 +238,7 @@ export class AnimalEntity {
   applyGear(override = null) {
     if (this.gearGroup) removeGear(this.gearGroup);
     this.gearGroup = buildGear(this.model, this.data.look, override ?? this.data.gear ?? {});
+    engraveWorn(this.gearGroup, this.data.name); // 🏅 son nom sur la médaille du collier
     // Accessoires du salon de toilettage (nœud, bandana… : src/game/models/salon.js)
     removeAccessories(this.accessoryMeshes);
     this.accessoryMeshes = buildAccessories(this.model, this.data.look, this.data.accessories);
@@ -303,6 +305,7 @@ export class AnimalEntity {
   rename() {
     this.label.material.map.dispose();
     this.label.material.map = nameTexture(this.data.name);
+    this.applyGear(); // (la médaille de son collier aussi)
   }
 
   /** Passe par la barrière pour entrer dans l'enclos ou en sortir. */

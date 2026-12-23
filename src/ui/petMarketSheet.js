@@ -74,12 +74,18 @@ export class MarketSheet {
     if (shared || market.pets.length < 2) this.isPicking = false;
     this.row.replaceChildren(...(this.isPicking ? this.faces() : this.swatches()));
     this.row.hidden = !this.row.children.length;
-    const line = note || (action ? '' : t(`pm_noneFor_${this.species()}`));
+    const line = note || this.hint(action);
     this.noteEl.textContent = line;
     this.noteEl.hidden = !line;
     this.actions.replaceChildren(...this.buttons(action, shared));
     this.showSelected();
     if (bump) this.play(this.noteEl.hidden ? this.head : this.noteEl, 'mkt-bump');
+  }
+
+  /** Une ligne, seulement quand elle sert : personne à qui l'offrir ici ; ou la médaille à son nom. */
+  hint(action) {
+    if (!action) return t(`pm_noneFor_${this.species()}`);
+    return this.market.item.id === 'collar' && action.kind === 'buy' ? t('pm_engraved') : '';
   }
 
   /** Son prix ; déjà à elle, rien à payer. */

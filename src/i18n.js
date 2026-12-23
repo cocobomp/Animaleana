@@ -46,6 +46,7 @@ import { CROSS_FR, CROSS_EN } from './ui/crossTexts.js'; // 🐾 croisés (cross
 import { PHOTO_PET_FR, PHOTO_PET_EN } from './ui/photoPetTexts.js'; // 📷 son animal d'après une photo (pp_*)
 import { BABIES_FR, BABIES_EN } from './ui/babiesTexts.js'; // 🍼 rencontre, attente, naissance (bb_*, bbm_*, bbb_*)
 import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
+import { WESTERN_FR, WESTERN_EN } from './ui/westernTexts.js'; // 🤠 western et cross
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5155,6 +5156,8 @@ Object.assign(fr, BABIES_FR); // 🍼 les petits (src/sim/babies.js)
 Object.assign(en, BABIES_EN);
 Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
 Object.assign(en, TEEN_EN);
+Object.assign(fr, WESTERN_FR);
+Object.assign(en, WESTERN_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

@@ -31,6 +31,8 @@ const RUN = 6.2;
 const CARRY = 2.3; // on marche moins vite avec une caisse dans les bras
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Son équipement, ou celui prêté pour une épreuve (AnimalEntity.worn). */
+const wornBy = (mount) => mount.worn ?? mount.data.gear ?? {};
 const _v = new THREE.Vector3();
 const _head = new THREE.Vector3();
 const _rA = new THREE.Vector3();
@@ -262,8 +264,8 @@ export class Player {
     const look = e.data.look;
     // (md.fat : embonpoint du cheval réaliste, son tronc s'élargit : les pieds restent contre le flanc)
     const R = (md.dims?.R ?? look.bodyR * (look.fluff ?? 1)) * sc * (md.fat ?? 1);
-    const saddle = !this.bareback && !!e.data.gear?.saddle;
-    this.sideSaddle = seatStyle(e.data, !saddle) === 'side' ? R : 0; // 👒 (demi-largeur du cheval, pour la pose)
+    const saddle = !this.bareback && !!wornBy(e).saddle;
+    this.sideSaddle = seatStyle({ gear: wornBy(e) }, !saddle) === 'side' ? R : 0; // 👒 (demi-largeur du cheval, pour la pose)
     const foot = stirrupFor(R, saddle, {});
     this.ride0 = {
       gait: 0, phase: 0, bob: 0, posting: saddle,
@@ -393,7 +395,7 @@ export class Player {
     for (let r = 0; r < 2; r++) {
       _rA.copy(R.points[r]).applyMatrix4(R.parent.matrixWorld);
       // (main du même côté que l'anneau : anneau droit -> main droite)
-      const hand = a.hands[R.points[r].x > 0 ? 0 : 1];
+      const hand = a.hands[this.reinHand ?? (R.points[r].x > 0 ? 0 : 1)]; // (reinHand : les deux dans une main, au lasso)
       hand.getWorldPosition(_rB);
       const d = _rA.distanceTo(_rB);
       _rC.lerpVectors(_rA, _rB, 0.5);
@@ -422,7 +424,9 @@ export class Player {
   holdNeckRope(rope) {
     if (!rope) return this.heldRope?.release();
     this.heldRope ??= new HeldRope(this.scene);
-    return this.heldRope.hold(rope, this.avatar.hands);
+    const { hands } = this.avatar;
+    const one = this.reinHand ?? null;
+    return this.heldRope.hold(rope, one === null ? hands : [hands[one], hands[one]]);
   }
 
   /**
@@ -796,18 +800,20 @@ export class Player {
     let max = run ? RUN : this.carried ? CARRY : WALK;
     // 🐴 Un cheval en main (src/game/Leading.js) : on marche à son pas, on trotte à côté de lui en courant.
     if (this.leading && !mount) max = Math.min(max, leadCap(run, this.leading));
-    // Balade libre à cheval (pas pendant une activité, ni quand on se laisse guider) : l'allure choisie.
-    const freeRide = !!mount && this.gaitEnabled !== false && !this.auto;
+    // Balade libre à cheval (pas pendant une activité, ni quand on se laisse guider) : l'allure choisie. 🤠 Une épreuve
+    // western garde ces commandes, avec un cheval plus vif (handling : src/game/western/handling.js).
+    const { handling } = this;
+    const freeRide = !!mount && (this.gaitEnabled !== false || !!handling) && !this.auto;
     // (une activité, un trajet, « aller vers » prend les rênes : il relève la tête, il ne broute plus)
     if (!freeRide && this.grazing) this.stopGrazing();
     if (mount && freeRide) {
-      let g = this.gait ?? 'walk';
+      let g = handling?.gait ?? this.gait ?? 'walk';
       // À l'arrêt, pousser le joystick fait repartir au pas.
       if (g === 'halt' && amount > 0.05) {
         g = this.gait = 'walk';
         this.onGait?.('walk', 'start');
       }
-      if (run && g !== 'halt') g = 'gallop'; // Maj, 🏃 ou joystick au bord : le grand galop
+      if (run && g !== 'halt' && !handling?.gait) g = 'gallop'; // Maj, 🏃 ou joystick au bord : le grand galop
       const ok = allowedGait(g, mount.data);
       if (ok.reason) {
         // Trop fatigué : il le dit une fois (et le bouton choisi redescend).
@@ -822,9 +828,10 @@ export class Player {
         scale: mount.scale,
         speedSkill: mount.data.skills.speed,
         tack: tackEffects(mount.data).speed,
-        bareback: this.bareback || !mount.data.gear?.saddle,
+        bareback: this.bareback || !wornBy(mount).saddle,
       });
       if (this.spook) max *= 0.6; // (l'écart : il se reprend)
+      if (handling) max = handling.pace(max, amount > 0.05 ? wrapAngle(Math.atan2(dir.x, dir.z) - this.heading) : null, this.speed);
       if (this.grazing) {
         // Il broute : il ne bouge plus. Pousser le joystick un moment (raccourcir les rênes) le fait repartir.
         max = 0;
@@ -840,7 +847,7 @@ export class Player {
     const target = amount > 0.05 ? max * Math.min(1, amount) : 0;
     if (freeRide) {
       // 🐎 l'élan (src/sim/rideFeel.js) ; ⭐ dressage : plus à l'écoute
-      const go = rideInertia({ speed: this.speed, accel: this.accel ?? 0 }, target, dt, responsiveness(mount.data));
+      const go = rideInertia({ speed: this.speed, accel: this.accel ?? 0 }, target, dt, responsiveness(mount.data) * (handling?.aids ?? 1));
       this.speed = go.speed;
       this.accel = go.accel;
     } else {
@@ -853,7 +860,7 @@ export class Player {
       let diff = want - this.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       if (freeRide) {
-        this.turn = rideTurn(this.turn ?? 0, diff, this.speed, mount.scale, dt); // (au galop, il tourne large)
+        this.turn = (handling?.turn ?? rideTurn)(this.turn ?? 0, diff, this.speed, mount.scale, dt); // (au galop, il tourne large)
         this.heading += this.turn * dt;
       } else this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * (mount ? 3 : 10));
       if (!this.auto?.slow) this.faceTo = null;
@@ -870,7 +877,7 @@ export class Player {
     if (!freeRide || amount <= 0.05) this.turn = 0;
 
     const p = this.root.position;
-    if (freeRide) this.rideStep(dt, mount, p);
+    if (freeRide && !handling) this.rideStep(dt, mount, p);
     if (this.speed > 0.01) {
       const moveDir = firstPerson && !mount && !this.auto && amount > 0.05 ? dir.normalize() : new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
       const nx = p.x + moveDir.x * this.speed * dt;
@@ -1211,19 +1218,21 @@ export function rideDistance(sc, aspect) {
 /**
  * Place de la caméra montée pendant une séance (COURSE_CAM) : derrière le cheval (p : sa place, yaw : le lacet, qui suit
  * son cap), un peu à droite ; out : position, aim : point visé. seat : hauteur de la selle (m), aspect : largeur / hauteur.
+ * view (facultatif) : { az, back, pitch }, un décalage demandé par la séance (src/game/western/handling.js).
  */
-export function coursePose(p, yaw, sc, seat, aspect, out, aim) {
+export function coursePose(p, yaw, sc, seat, aspect, out, aim, view = null) {
   const C = COURSE_CAM;
-  const fx = Math.sin(yaw);
-  const fz = Math.cos(yaw);
+  const az = yaw + (view?.az ?? 0);
+  const fx = Math.sin(az);
+  const fz = Math.cos(az);
   // (à droite du cavalier : −cos, +sin)
-  const rx = -Math.cos(yaw);
-  const rz = Math.sin(yaw);
-  const B = (aspect < 0.8 ? C.back : C.backWide) + C.backK * sc;
+  const rx = -Math.cos(az);
+  const rz = Math.sin(az);
+  const B = (aspect < 0.8 ? C.back : C.backWide) + C.backK * sc + (view?.back ?? 0);
   const L = C.lat * B;
   const y = p.y + C.aimK * (seat + RIDER_TOP);
   aim.set(p.x + fx * C.ahead + rx * L * C.look, y, p.z + fz * C.ahead + rz * L * C.look);
-  out.set(p.x - fx * B + rx * L, y + (B + C.ahead) * Math.tan(C.pitch), p.z - fz * B + rz * L);
+  out.set(p.x - fx * B + rx * L, y + (B + C.ahead) * Math.tan(C.pitch + (view?.pitch ?? 0)), p.z - fz * B + rz * L);
   return out;
 }
 
@@ -1373,7 +1382,7 @@ export class CameraRig {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       // (séance à cheval : le lacet suit le cheval plus vite — COURSE_CAM.follow — dans un virage vers un obstacle,
       // on le voyait de côté, l'obstacle hors de l'écran)
-      this.yaw += diff * Math.min(1, dt * (0.8 + (COURSE_CAM.follow - 0.8) * (this.courseK ?? 0)));
+      this.yaw += diff * Math.min(1, dt * (0.8 + ((player.handling?.follow ?? COURSE_CAM.follow) - 0.8) * (this.courseK ?? 0)));
     }
     // 🎥 Entre les oreilles (src/game/rideCamera.js) : sans toucher à la vue, le regard revient dans l'axe du cheval.
     if (this.mode === 'first' && mount && this.idleLook > FP_RIDE_FOLLOW.idle) {
@@ -1560,7 +1569,7 @@ export class CameraRig {
     let aim = target;
     if (ck > 0.001) {
       // (séance : derrière le cheval, un peu à droite, le regard loin devant — coursePose)
-      coursePose(p, this.yaw, sc, seatOf(player), cam.aspect, _cv, _ca);
+      coursePose(p, this.yaw, sc, seatOf(player), cam.aspect, _cv, _ca, player.handling?.view);
       const g2 = world.heightAt(_cv.x, _cv.z) + 0.4;
       if (_cv.y < g2) _cv.y = g2;
       want.lerp(_cv, ck);

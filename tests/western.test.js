@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barrelBest, barrelResult, barrelTargets, barrelTick, barrelTouch, BARRELS, cloverTrack, ghostAt, ghostRecord, knock, newBarrelRun, nextBarrel, runTime } from '../src/sim/barrelRace.js';
-import { aimAt, aimHelp, callNumbers, judgeThrow, lassoStars, levelOpen, suggestedLevel, THROW } from '../src/sim/lasso.js';
+import { aimAt, aimHelp, callNumbers, flightTime, judgeThrow, lassoStars, levelOpen, missPoint, suggestedLevel, THROW } from '../src/sim/lasso.js';
 import { collectedPace, collectedTurn, finishWestern, firstTime, training, westernProgress, westernRecord } from '../src/sim/western.js';
 import { seeded } from '../src/sim/rng.js';
 
@@ -159,6 +159,17 @@ describe('le lasso', () => {
     expect(judgeThrow({ ...ok, dist: 9 }).why).toBe('far');
     expect(judgeThrow({ ...ok, dist: 1 }).why).toBe('close');
     expect(judgeThrow({ ...ok, angle: 1.2 }).why).toBe('side');
+  });
+
+  it('raté au galop : la boucle retombe devant le cheval, jamais sous ses pieds ni sur le veau', () => {
+    const speed = 7;
+    for (const [target, why] of [[{ dist: 14, angle: 0.1 }, 'far'], [{ dist: 5, angle: -1.2 }, 'side'], [{ dist: 1.2, angle: 0 }, 'close']]) {
+      const time = flightTime(target.dist);
+      const miss = missPoint(target, why, { help: 0, speed, time });
+      expect(miss.dist - speed * time, why).toBeGreaterThan(2);
+      if (why === 'far') expect(miss.dist - speed * time).toBeLessThan(target.dist - 3);
+      if (why === 'side') expect(Math.sign(miss.angle)).toBe(-1);
+    }
   });
 
   it('l’aide est large au début et s’efface', () => {

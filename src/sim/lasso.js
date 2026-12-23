@@ -36,6 +36,9 @@ export const THROW = {
   learned: 8, // (veaux attrapés : l'aide à la visée a disparu)
 };
 
+/** La boucle ratée : part de la portée, part de la distance, au moins (m), de côté (rad). */
+const MISS = { short: 0.86, beside: 0.8, least: 2.2, off: 0.5 };
+
 /** L'aide à la visée, de 1 (jamais attrapé) à 0. */
 export const aimHelp = (caught) => Math.max(0, 1 - caught / THROW.learned);
 /** La force de la boucle après t secondes à tenir le bouton (0 à 1). */
@@ -57,6 +60,15 @@ export function judgeThrow({ dist, angle, held, help }) {
   if (dist < THROW.min) return fail('close');
   if (side > cone) return fail('side');
   return { hit: true, why: null, score };
+}
+
+/**
+ * Où retombe une boucle ratée, vue du cavalier au moment du lancer : { dist (m), angle (rad) }. Trop court s'il est loin,
+ * à côté s'il est de travers ; l'élan du cheval (speed pendant time secondes) la porte : jamais sous ses pieds.
+ */
+export function missPoint({ dist, angle }, why, { help, speed, time }) {
+  const thrown = why === 'far' ? lerp(...THROW.max, help) * MISS.short : Math.max(MISS.least, dist * MISS.beside);
+  return { dist: thrown + speed * time, angle: why === 'side' ? Math.sign(angle) * MISS.off : angle };
 }
 
 /** Le veau visé : le plus facile à attraper parmi ceux qui courent libres. calves : [{ id, dist, angle }]. */

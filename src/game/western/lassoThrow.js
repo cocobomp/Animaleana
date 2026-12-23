@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 
 import { t } from '../../i18n.js';
-import { aimAt, aimHelp, flightTime, judgeThrow, spinPower, THROW } from '../../sim/lasso.js';
-import { lerp, wrapAngle } from '../../sim/western.js';
+import { SHOWGROUND } from '../../sim/activities.js';
+import { aimAt, aimHelp, flightTime, judgeThrow, missPoint, spinPower, THROW } from '../../sim/lasso.js';
+import { wrapAngle } from '../../sim/western.js';
 import { LASSO_ICON } from '../../ui/westernArt.js';
 import { WesternHud } from '../../ui/westernHud.js';
 import { AimRing } from './aimRing.js';
@@ -17,6 +18,9 @@ const NECK_AHEAD = 0.5; // (m du milieu du veau à son encolure)
 const WHY = { far: 'we_missFar', close: 'we_missClose', side: 'we_missSide', spin: 'we_missSpin' };
 const TENSION_EASE = 9;
 const MAX_FLIGHT = 9; // (m)
+const EDGE = 0.8; // (m de la barrière : la boucle ne tombe jamais dans la tribune)
+
+const within = (v, half) => Math.max(EDGE - half, Math.min(half - EDGE, v));
 
 export class LassoThrow {
   /** session : { game, group, arena, panel, scale, herd, isWanted(veau), caught(veau) } ; caught : veaux déjà attrapés un jour. */
@@ -103,19 +107,22 @@ export class LassoThrow {
     const shot = judgeThrow({ dist: target.dist, angle: target.angle, held, help: this.help });
     this.shot = { ...shot, calf: target.calf };
     this.arm.set('throw');
-    this.rope.fly(this.landing(target, shot), flightTime(Math.min(target.dist, MAX_FLIGHT)), shot.hit);
+    const time = flightTime(Math.min(target.dist, MAX_FLIGHT));
+    this.rope.fly(this.landing(target, shot, time), time, shot.hit);
     ropeThrow(session.game.audio);
   }
 
-  /** Où tombe la boucle : sur le cou, trop court s'il est loin, à côté s'il est de travers. */
-  landing(target, { hit, why }) {
+  /** Où tombe la boucle après time secondes de vol : sur le cou, ou devant le cheval quand c'est raté. */
+  landing(target, { hit, why }, time) {
     const { session } = this;
-    const h = session.horse();
     if (hit) return session.herd.neckOf(target.calf, this.neck).c.clone();
-    const reach = lerp(...THROW.max, this.help);
-    const dist = why === 'far' ? reach * 0.86 : Math.max(2.2, target.dist * 0.8);
-    const at = h.heading + (why === 'side' ? Math.sign(target.angle) * 0.5 : target.angle);
-    return session.toWorld({ x: h.x + Math.sin(at) * dist, z: h.z + Math.cos(at) * dist });
+    const h = session.horse();
+    const { dist, angle } = missPoint(target, why, { help: this.help, speed: h.speed, time });
+    const at = h.heading + angle;
+    return session.toWorld({
+      x: within(h.x + Math.sin(at) * dist, SHOWGROUND.hw),
+      z: within(h.z + Math.cos(at) * dist, SHOWGROUND.hd),
+    });
   }
 
   /** La corde et le bras, à chaque image. roped : le veau attrapé, ou null. */

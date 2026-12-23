@@ -12,6 +12,8 @@ const SIZE = { high: 512, low: 320 };
 const AO_FLOOR = 0.6;
 const AO_REACH = 2.2;
 
+// En dessous de cette part, le sol n'est pas tassé du tout.
+const BARE = 0.08;
 // Ornières : deux traces de roues par chemin (écart au milieu et demi-largeur, m) et une boucle dans la cour (rayon, m).
 const RUT = { side: 0.72, half: 0.34, loop: 8.6 };
 
@@ -80,6 +82,8 @@ function rutAt(world, x, z) {
 export function groundSample(world, x, z) {
   const { yard, apron, path } = world.groundParts(x, z);
   const w = Math.max(yard, apron, path);
+  const ao = AO_FLOOR + (1 - AO_FLOOR) * smooth(0, AO_REACH, wallDistance(world, x, z));
+  if (w < BARE) return { packed: 0, gravel: 0, ao, tone: 0.5 }; // (le pré : rien d'autre à calculer)
   // Bord irrégulier, plus fin que les sommets : des touffes d'herbe mordent sur le chemin.
   const edge = noise3(x * 0.9, z * 0.9, 2.3) * 0.55 + noise3(x * 0.23, z * 0.23, 6.1) * 0.45;
   let packed = smooth(0.12, 0.62, w * (0.5 + edge));
@@ -91,7 +95,6 @@ export function groundSample(world, x, z) {
   const spots = noise3(x * 0.09, z * 0.09 + 11, 1.2);
   const rut = rutAt(world, x, z);
   const gravel = Math.max(smooth(0.05, 0.3, gravelSide), smooth(0.42, 0.62, spots) * 0.75 * smooth(0, 0.3, yard)) * (1 - rut * 0.7);
-  const ao = AO_FLOOR + (1 - AO_FLOOR) * smooth(0, AO_REACH, wallDistance(world, x, z));
   // Teinte du sol tassé : terre plus sombre et humide par endroits, poussière claire ailleurs (pas d'aplat uniforme).
   const tone = noise3(x * 0.06 + 7, z * 0.06, 3.3) * 0.65 + noise3(x * 0.21, z * 0.21 + 2, 5.7) * 0.35;
   packed = Math.max(packed, rut * smooth(0.25, 0.6, w));

@@ -40,7 +40,7 @@ const TRANSLUCENCY = 0.16;
 const LEAF_LIGHT = new THREE.Color(1.45, 1.4, 1.3);
 const SNOW_LEAF = 0.35;
 // (le sapin enneigé laisse voir son vert sous la neige)
-const SNOW_ON_FIR = { threshold: 0.55, amount: 0.85, grain: 2.4, wear: 0.95, most: 0.62 };
+const SNOW_ON_FIR = { threshold: 0.55, amount: 0.78, grain: 3.6, wear: 0.95, most: 0.62 };
 
 const cache = new Map();
 

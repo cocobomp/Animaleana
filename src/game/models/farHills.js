@@ -23,12 +23,12 @@ const smooth = (a, b, x) => {
 const RING = { before: 30, behind: 320 };
 const MESH = { high: [220, 28], low: [132, 18] };
 // Carte des bois et des champs : pixels par côté.
-const MAP = { high: 512, low: 320 };
+const MAP = { high: 448, low: 288 };
 // Parcelles (m) et demi-largeur d'une haie (m).
 const PLOT = [54, 36];
 const HEDGE = 2.6;
 // Arbres des bois lointains : nombre, distance (m) au-delà de laquelle la brume les efface, taille (m).
-const TREES = { high: 5200, low: 2300 };
+const TREES = { high: 5200, low: 2800 };
 const TREES_REACH = { high: 180, low: 110 };
 const TREE_SIZE = [8, 14];
 const TREE_TRIES = 14;
@@ -67,8 +67,8 @@ function fieldAt(x, z, seed) {
   return { plot: clamp01((plot - 0.2) / 0.6), hedge: (1 - smooth(HEDGE * 0.6, HEDGE, rim)) * gaps };
 }
 
-/** La carte du pays : R bois et haies, G culture de la parcelle. Couvre ± reach m. */
-function landMap(reach, relief, { seed, fields, quality }) {
+/** La carte du pays : R bois et haies, G culture de la parcelle, B haie. Couvre ± reach m ; vide hors de l'anneau (r0 à reach). */
+function landMap(relief, { seed, fields, quality, r0, reach }) {
   const n = MAP[quality];
   const data = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) {
@@ -76,10 +76,13 @@ function landMap(reach, relief, { seed, fields, quality }) {
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) / n - 0.5) * 2 * reach;
       const k = (j * n + i) * 4;
+      const r = Math.hypot(x, z);
+      if (r < r0 - RING.before || r > reach) continue;
       const wood = woodAt(x, z, relief(x, z), seed);
       const { plot, hedge } = fields ? fieldAt(x, z, seed) : { plot: 0.4, hedge: 0 };
       data[k] = Math.max(wood, hedge * 0.9) * 255;
       data[k + 1] = plot * 255;
+      data[k + 2] = hedge * 255;
       data[k + 3] = 255;
     }
   }
@@ -122,7 +125,7 @@ float hillVolume(vec3 p) {
   vec2 p = vHill.xz;
   vec4 land = texture2D(tLand, p / ${(reach * 2).toFixed(1)} + 0.5);
   // (un bruit de volume : pas de traînées sur les pentes raides)
-  float crowns = hillVolume(vHill * 0.32) * 0.6 + hillVolume(vHill * 0.85 + 3.0) * 0.4;
+  float crowns = hillVolume(vHill * 0.55) * 0.55 + hillVolume(vHill * 1.5 + 3.0) * 0.45;
   float wood = smoothstep(0.4, 0.6, land.r + (crowns - 0.5) * 0.35);
   ${fields ? '' : `// (montagne : la forêt s'arrête à la roche, clairsemée)
   wood *= 0.75 * (1.0 - smoothstep(${(TREE_LINE * 0.6).toFixed(1)}, ${TREE_LINE.toFixed(1)}, vHill.y));`}
@@ -131,7 +134,7 @@ float hillVolume(vec3 p) {
   col *= mix(vec3(0.72, 0.9, 0.62), vec3(1.45, 1.3, 0.92), smoothstep(0.1, 0.75, land.g));
   col = mix(col, vec3(0.16, 0.11, 0.07), smoothstep(0.8, 0.84, land.g) * 0.75);
   col *= 0.9 + 0.2 * hillNoise(p * 0.12);` : ''}
-  vec3 trees = uWood * (0.5 + 0.9 * crowns);
+  vec3 trees = uWood * (0.25 + 1.3 * crowns);
   ${snowy ? `// (les champs blancs, l'herbe qui perce encore ; les bois à peine poudrés)
   float lies = smoothstep(-0.08, 0.2, gSnowTop * 1.5 - 0.42 + (hillNoise(p * 0.05) - 0.5) * 0.9 + (land.g - 0.5) * 0.3) * step(0.01, gSnowTop);
   col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94);
@@ -158,17 +161,20 @@ function farTree() {
 }
 
 /** Sème les arbres des bois et des haies sur les pentes tournées vers la ferme. */
-function farWoods({ r0, seed, heightAt, relief, fields, season, snowy, quality }) {
+function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quality }) {
   const rng = mulberry32(Math.floor(seed * 1000) + 5);
+  const { data, width: n } = map.image;
   const lists = [[], []];
   for (let k = 0; k < TREES[quality]; k++) {
     for (let guard = 0; guard < TREE_TRIES; guard++) {
       const a = rng() * Math.PI * 2;
-      const r = r0 + 8 + rng() * TREES_REACH[quality];
+      // (plus serrés au pied, où la pente monte le plus vite)
+      const r = r0 + 1 + rng() ** 1.8 * TREES_REACH[quality];
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const isHedge = fields && fieldAt(x, z, seed).hedge > 0.5;
-      if (!isHedge && woodAt(x, z, relief(x, z), seed) < 0.5) continue;
+      const k = (Math.floor((z / (2 * reach) + 0.5) * n) * n + Math.floor((x / (2 * reach) + 0.5) * n)) * 4;
+      if (data[k] < 127) continue;
+      const isHedge = data[k + 2] > 127;
       const y = heightAt(x, z);
       if (!fields && y > TREE_LINE) continue;
       const size = TREE_SIZE[0] + rng() * (TREE_SIZE[1] - TREE_SIZE[0]);
@@ -304,10 +310,10 @@ export function mountainRing(radius, isMountain, rockColor, rng, look = {}) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   const opts = { seed, relief, heightAt, r0, reach, quality, fields: !isMountain, snowy: !!look.snowable, season: look.season };
-  const map = landMap(reach, relief, opts);
+  const map = landMap(relief, opts);
   dressHills(mat, { map, ...opts });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.userData.maskTex = map; // (libérée avec le lieu : World.build)
-  mesh.add(farWoods(opts));
+  mesh.add(farWoods(map, opts));
   return mesh;
 }

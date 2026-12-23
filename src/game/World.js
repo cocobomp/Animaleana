@@ -26,7 +26,7 @@ import { coreAt, corePresent } from './coreLayout.js'; // installations déplaç
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildValley, GREAT_OAK } from './valleyModels.js'; // 🏮 la vallée
 import { buildShowground } from './showground.js'; // activités : terrain de concours
-import { showgroundFlat, inShowground } from '../sim/activities.js';
+import { SHOWGROUND, showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
@@ -95,6 +95,8 @@ const BUSH_CONTACT = 1.15;
 const ROCK_CONTACT = 1.5;
 const CONTACT_REACH = 120;
 
+// Au-delà de cette distance (m) du centre, plus de cour, de chemins ni de tour de bâtiment.
+const FARM_REACH = 75;
 // Paille éparpillée devant la porte de l'écurie : rayon (m).
 const STRAW_SPREAD = 3.6;
 
@@ -743,7 +745,11 @@ void main() {
     g.add(this.makeTerrain(season, rng));
 
     const stable = isHome && this.interactables.find((i) => i.kind === 'stable');
-    if (stable) g.add(strawLitter(stable, STRAW_SPREAD, { heightAt: (x, z) => this.heightAt(x, z), isFree: (x, z) => !this.isBuiltOn(x, z) }));
+    if (stable) {
+      const built = this.builtBoxes();
+      const isFree = (x, z) => !built.some((b) => Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd);
+      g.add(strawLitter(stable, STRAW_SPREAD, { heightAt: (x, z) => this.heightAt(x, z), isFree }));
+    }
 
     // Montagnes au loin
     const hillLook = { snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
@@ -880,14 +886,20 @@ void main() {
   grassShare(x, z) {
     if (this.isWater(x, z) || (this.place.sea && x > 38)) return 0;
     if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
+    if (Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
   }
 
-  /** Vrai si quelque chose est posé en (x, z) : bâtiment, construction, sable du paddock ou de la carrière. */
-  isBuiltOn(x, z) {
-    if (inside(enclosure('paddock'), x, z, 0.1) || inShowground(x, z, 0.6)) return true;
-    const within = (c, m) => Math.abs(x - c.x) < c.hw + m && Math.abs(z - c.z) < c.hd + m;
-    return (this.footprints ?? []).some((f) => within(f, 0.1)) || this.colliders.some((c) => !c.fence && within(c, 0));
+  /** Ce qui est posé au sol, en rectangles { x, z, hw, hd } : bâtiments, constructions, sable du paddock et de la carrière. */
+  builtBoxes() {
+    const grow = (c, m) => ({ x: c.x, z: c.z, hw: c.hw + m, hd: c.hd + m });
+    const paddock = enclosure('paddock');
+    return [
+      ...(paddock.absent ? [] : [grow(paddock, -0.1)]),
+      grow(SHOWGROUND, 0.6),
+      ...(this.footprints ?? []).map((f) => grow(f, 0.1)),
+      ...this.colliders.filter((c) => !c.fence && c.hw > 0),
+    ];
   }
 
   /**

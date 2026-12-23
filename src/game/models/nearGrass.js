@@ -18,8 +18,9 @@ const CARPET = {
 };
 const SEED = 90210;
 // Carte du pré : côté (m) et pixels par côté.
-const MAP_SPAN = 136;
-const MAP_SIZE = { high: 256, low: 160 };
+// (toute la vallée : on y galope aussi dans l'herbe)
+const MAP_SPAN = 300;
+const MAP_SIZE = { high: 512, low: 288 };
 // Au-dessus de cette hauteur (m) de la caméra, les brins ne se voient plus : rien à dessiner.
 const MAX_CAMERA_HEIGHT = 12;
 
@@ -52,7 +53,8 @@ export function bladeTuft({ blades, wide, tall }) {
 
 /**
  * La carte du pré, centrée sur la ferme : couleur de l'herbe (RGB, linéaire) et part d'herbe (A), et hauteur du sol.
- * world : heightAt, meadowColor(x, z, couleur), grassShare(x, z) (0 à 1, ce qui ne change pas) et isBuiltOn(x, z).
+ * world : heightAt, meadowColor(x, z, couleur), grassShare(x, z) (0 à 1, ce qui ne change pas) et builtBoxes()
+ * (rectangles { x, z, hw, hd } de ce qui est posé au sol).
  */
 class MeadowMap {
   constructor(world, quality) {
@@ -86,9 +88,16 @@ class MeadowMap {
 
   /** Relit ce qui est construit (un enclos déplacé, un poulailler ajouté) : pas d'herbe dessous. */
   refresh() {
-    this.each((x, z, k) => {
-      this.look.image.data[k * 4 + 3] = this.share[k] > 0 && !this.world.isBuiltOn(x, z) ? this.share[k] * 255 : 0;
-    });
+    const { data } = this.look.image;
+    for (let k = 0; k < this.share.length; k++) data[k * 4 + 3] = this.share[k] * 255;
+    const pixel = (v) => ((v / MAP_SPAN) + 0.5) * this.n - 0.5;
+    const from = (v) => Math.max(0, Math.ceil(pixel(v)));
+    const to = (v) => Math.min(this.n - 1, Math.floor(pixel(v)));
+    for (const b of this.world.builtBoxes()) {
+      for (let j = from(b.z - b.hd); j <= to(b.z + b.hd); j++) {
+        for (let i = from(b.x - b.hw); i <= to(b.x + b.hw); i++) data[(j * this.n + i) * 4 + 3] = 0;
+      }
+    }
     this.look.needsUpdate = true;
   }
 

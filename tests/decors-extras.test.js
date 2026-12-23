@@ -3,7 +3,6 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import * as THREE from 'three';
 import { pickExtras, EXTRAS, EXTRAS_OF, careAmbience } from '../src/game/care/setting.js';
-import { mulberry32 } from '../src/sim/rng.js';
 import { loadFarm, farmStage, run } from './fixtures/farmStage.js';
 
 describe('les objets du jour (pur)', () => {
@@ -138,7 +137,7 @@ describe('les objets du jour dans la scène', () => {
     const at = [];
     for (let k = 0; k < 2; k++) {
       // (l'animal bouge au hasard, et cache parfois une place : le même hasard les deux fois)
-      vi.spyOn(Math, 'random').mockImplementation(mulberry32(12));
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
       const { sc, ctx } = farmStage({ species: 'sheep', set: decorFor('sheep', 'pre', { amb, kinds: ['botte', 'fleurs', 'seau'], seed: 4 }) });
       const game = farmBrush(ctx);
       run(ctx, game, sc, 1.5);

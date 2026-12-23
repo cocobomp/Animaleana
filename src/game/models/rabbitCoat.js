@@ -345,7 +345,8 @@ if (cOn > 0.5) {
     nc *= 1.0 - 0.5 * vCmpPart.w * (1.0 - smoothstep(0.03, 0.16, groove)) * smoothstep(-0.05, 0.1, back) * (1.0 - smoothstep(0.55, 1.0, back)) * (1.0 - smoothstep(0.75, 0.95, abs(tx)));
   }
   nc *= 1.0 - 0.35 * cWet;
-  keep = clamp(keep, 0.0, 1.0);
+  // (mèches : la robe seule, ni le rose de la bouche ni la truffe)
+  keep = clamp(keep, 0.0, 1.0) * mix(1.0, vCmpPart.x, cPlain);
   vec3 kc = c0;
   // Truffe : la couleur de la robe à peine modelée par la texture (elle y était tachée de brun), le sillon en « Y » des
   // narines et de la lèvre plus sombre.
@@ -357,26 +358,26 @@ if (cOn > 0.5) {
     float line = max(stem, arms);
     noseC *= 1.0 - 0.5 * line;
     // (rose seulement autour des fentes, en fondu dans le poil)
-    float disc = 1.0 - smoothstep(0.25, 0.75, length(nq * vec2(0.9, 1.1)));
+    float disc = 1.0 - smoothstep(0.15, 0.55, length(nq * vec2(0.9, 1.25)));
     noseK = vCmpPart.z * (1.0 - vCmpPart.x) * smoothstep(0.0, 0.3, 1.0 - abs(vCmpPos.z - cKeepS[0].z) / (1.6 * cKeepS[0].w)) * max(line * 0.6, disc * 0.55);
   }
   // (l'intérieur de la bouche, rouge vif sur la photo, dessinait un trait de rouge à lèvres : un pli sombre à peine rosé)
   kc = mix(kc, vec3(0.2, 0.12, 0.11), smoothstep(0.12, 0.3, kc.r - kc.g));
   diffuseColor.rgb = mix(nc, kc, keep);
-  diffuseColor.rgb = mix(diffuseColor.rgb, noseC * mix(vec3(1.0), min(coat * 1.3 + 0.1, vec3(1.0)), 0.6), noseK);
+  diffuseColor.rgb = mix(diffuseColor.rgb, noseC * mix(vec3(1.0), min(coat * 1.3 + 0.1, vec3(1.0)), 0.6), noseK * (1.0 - cPlain));
   // Intérieur des oreilles : peau rose sous un duvet clair (face tournée selon cEarIn, côté de l'oreille), veines fines.
   if (cEarIn.w > 0.0 && vCmpPart.x > 0.3) {
     float sideE = vCmpPos.x > cMisc.x ? 1.0 : -1.0;
     vec3 inDir = normalize(vec3(sideE * cEarIn.x, cEarIn.y, cEarIn.z));
-    float inner = smoothstep(0.05, 0.6, dot(normalize(vRestN), inDir)) * smoothstep(0.3, 0.8, vCmpPart.x);
+    float inner = smoothstep(0.2, 0.75, dot(normalize(vRestN), inDir)) * smoothstep(0.3, 0.8, vCmpPart.x);
     // (bord de l'oreille et bout gardés en poil : le rose ne monte pas jusqu'au liseré)
     float fuzz = cmpNoise(CMP_ROT * vCmpPos * 260.0);
     inner *= 0.75 + 0.25 * fuzz;
     // (veines : une trame floue et ramifiée ; en sinus réguliers, elles rayaient l'oreille en travers)
     float vn = cmpNoise(vCmpPos * vec3(170.0, 60.0, 60.0)) + 0.4 * cmpNoise(vCmpPos * vec3(380.0, 150.0, 150.0) + 9.1);
     float vein = 1.0 - smoothstep(0.0, 0.07, abs(vn - 0.7));
-    vec3 skin = mix(vec3(0.96, 0.7, 0.68), vec3(0.82, 0.45, 0.46), vein * 0.4);
-    diffuseColor.rgb = mix(diffuseColor.rgb, skin * mix(vec3(1.0), diffuseColor.rgb, 0.25), inner * 0.62);
+    vec3 skin = mix(vec3(0.86, 0.64, 0.58), vec3(0.74, 0.44, 0.42), vein * 0.35);
+    diffuseColor.rgb = mix(diffuseColor.rgb, skin * mix(vec3(1.0), diffuseColor.rgb, 0.45), inner * 0.7);
     cEarInK = inner;
   }
   // Bord des paupières : liseré sombre et humide au ras du globe, fondu dans le cercle clair du poil.
@@ -505,6 +506,13 @@ export function rabbitCoatMaterial(src, shared, opts) {
   return mat;
 }
 
+// Une mèche vue à revers (bord des oreilles, silhouette) laisse passer la lumière : éclairée comme si elle nous faisait face.
+const LOCK_LIGHT_V = /* glsl */ `
+{
+  vec3 lockV = normalize(-mvPosition.xyz);
+  vNormal = normalize(vNormal + lockV * max(0.0, 0.3 - dot(normalize(vNormal), lockV)) * 1.5);
+}`;
+
 /**
  * Le pelage vu par ses mèches (furCards.js) : la matière coat, dont les sommets ne passent jamais sous le sol — la peau,
  * elle, n'est remontée que de l'épaisseur du poil de la race.
@@ -517,7 +525,7 @@ export function rabbitLockCoat(coat) {
     clone: () => coat.clone(),
     onBeforeCompile(sh, renderer) {
       coat.onBeforeCompile(sh, renderer);
-      sh.vertexShader = sh.vertexShader.replace(GROUND_V, GROUND_CARD_V);
+      sh.vertexShader = sh.vertexShader.replace(GROUND_V, GROUND_CARD_V).replace('#include <fog_vertex>', `#include <fog_vertex>\n${LOCK_LIGHT_V}`);
     },
     customProgramCacheKey: () => `lock|${coat.customProgramCacheKey()}`,
   };

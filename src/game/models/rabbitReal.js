@@ -570,6 +570,7 @@ export function deformRabbit(base, B) {
       EP.set([p.x, p.y, p.z], i * 3);
     }
   }
+  if (EP) EC.forEach((c, k) => roundLids({ P, coat, midX: L.midX, c, r: base.eyes[k].r * B.head * B.eyes }));
   // 7. Oreilles : longueur (le long de leur axe, depuis la base), largeur, écartées vers l'extérieur.
   for (let s = 0; s < 2; s++) {
     const sd = s === 0 ? 1 : -1;
@@ -700,6 +701,60 @@ export function deformRabbit(base, B) {
     N.set([_w.x, _w.y, _w.z], i * 3);
   }
   return { pos: P, nrm: N, heads: H, eyePos: EP, eyeNrm: EN, eyeCenters: EC, furW, nDef };
+}
+
+/** Ouverture ronde des paupières : axe du regard (x vers le côté), demi-angle, et jusqu'où la peau autour suit (rad). */
+const LIDS = { gaze: [0.9, 0.16, 0.42], open: 0.84, reach: 0.62, blur: 0.4, snug: 1.05 };
+
+/**
+ * Paupières rondes : sur le modèle, la fente est penchée vers le nez (un regard fâché) et la peau s'écarte du globe en
+ * bas. Le bord des paupières (là où la peau P sort du globe c, r) est ramené sur un cercle autour du regard, contre lui.
+ */
+function roundLids({ P, coat, midX, c, r }) {
+  const side = Math.sign(c.x - midX) || 1;
+  const gaze = V(LIDS.gaze[0] * side, LIDS.gaze[1], LIDS.gaze[2]).normalize();
+  const right = V(0, 1, 0).cross(gaze).normalize();
+  const up = gaze.clone().cross(right);
+  const place = (v) => {
+    const rho = v.length();
+    return { rho: rho / r, theta: Math.acos(clamp(v.dot(gaze) / rho, -1, 1)), phi: Math.atan2(v.dot(up), v.dot(right)) };
+  };
+  const at = (i) => _v.fromArray(P, i * 3).sub(c);
+  // Bord des paupières : les arêtes de la peau qui percent le globe, du côté du regard.
+  const rim = [];
+  const { index, count } = coat;
+  for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = at(index[t + k]).clone();
+    const b = at(index[t + ((k + 1) % 3)]);
+    const [la, lb] = [a.length() / r - 1, b.length() / r - 1];
+    if (la * lb >= 0) continue;
+    const p = place(a.lerp(b, la / (la - lb)));
+    if (p.theta < 1.25) rim.push(p);
+  }
+  if (rim.length < 8) return;
+  const edgeAt = (phi) => {
+    let sum = 0;
+    let total = 0;
+    for (const p of rim) {
+      const d = Math.atan2(Math.sin(p.phi - phi), Math.cos(p.phi - phi)) / LIDS.blur;
+      const w = Math.exp(-d * d);
+      sum += w * p.theta;
+      total += w;
+    }
+    return sum / total;
+  };
+  for (let i = 0; i < count; i++) {
+    const v = at(i);
+    if (v.length() > 2.1 * r) continue;
+    const { rho, theta, phi } = place(v);
+    const edge = edgeAt(phi);
+    const near = 1 - smooth(edge + 0.06, edge + LIDS.reach, theta);
+    if (!(near > 0)) continue;
+    const to = theta + (LIDS.open - edge) * near;
+    const far = r * (rho > LIDS.snug ? rho + (LIDS.snug - rho) * near * near * 0.8 : rho);
+    v.copy(gaze).multiplyScalar(Math.cos(to)).addScaledVector(right, Math.sin(to) * Math.cos(phi)).addScaledVector(up, Math.sin(to) * Math.sin(phi));
+    P.set([c.x + v.x * far, c.y + v.y * far, c.z + v.z * far], i * 3);
+  }
 }
 
 /**

@@ -93,6 +93,16 @@ describe('ombres fixes du téléphone', () => {
     expect(horse.visible).toBe(true);
     expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('hsHalf');
   });
+
+  it('la carte se lit par sa profondeur, sa couleur ne sert qu\'à la dessiner ; appareil trop lent : elle est libérée', () => {
+    const { world, shadows } = setup();
+    const { map } = world.sun.shadow;
+    expect(map.texture).toBe(map.depthTexture);
+    expect(map.depthTexture.compareFunction).toBe(THREE.LessEqualCompare);
+    expect(map.textures[0].format).toBe(THREE.RedFormat);
+    shadows.stop();
+    expect(world.sun.shadow.map).toBeNull();
+  });
 });
 
 describe('silhouettes au sol (téléphone)', () => {

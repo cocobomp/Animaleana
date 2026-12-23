@@ -1359,41 +1359,91 @@ export function strawTexture() {
   });
 }
 
-/** Panneau avec du texte (refuge, vétérinaire…). */
-export function signTexture(text, bg = '#6b4a2f', fg = '#fff8e8', emoji = '') {
-  const canvas = makeCanvas(512, 128);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 512, 128);
-  // Veinage du bois du panneau.
-  const rng = mulberry32(text.length * 17 + 3);
-  ctx.globalAlpha = 0.12;
-  for (let i = 0; i < 40; i++) {
-    ctx.strokeStyle = rng() < 0.5 ? '#000' : '#fff';
-    ctx.lineWidth = 1 + rng() * 2;
-    const y = rng() * 128;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(170, y + (rng() - 0.5) * 10, 340, y + (rng() - 0.5) * 10, 512, y);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 504, 120);
-  ctx.fillStyle = fg;
-  const label = `${emoji} ${text}`.trim();
-  // Les noms longs (« Maison des animaux ») rapetissent pour tenir dans le panneau.
-  let size = 56;
-  ctx.font = `bold ${size}px system-ui, sans-serif`;
-  while (size > 26 && ctx.measureText(label).width > 480) {
-    size -= 2;
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-  }
+/** Écrit label au centre de la zone (w × h), au plus grand corps qui tient. */
+function centeredText(ctx, label, { w, h, size, min, room }) {
+  let px = size;
+  do ctx.font = `600 ${px}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+  while (ctx.measureText(label).width > room && (px -= 2) > min);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 256, 68);
+  ctx.fillText(label, w / 2, h / 2 + px * 0.04);
+}
+
+/** Enseigne en bois peint (format 4 × 1) : fond patiné, filet fin, nom seul. bg : couleur du bois, fg : des lettres. */
+export function signTexture(text, bg = '#4a3a2c', fg = '#f2eee6') {
+  const [w, h] = [768, 192];
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+  // Trois planches, leur fil et leur usure.
+  const rng = mulberry32(text.length * 17 + 3);
+  for (let i = 0; i < 150; i++) {
+    ctx.globalAlpha = 0.03 + rng() * 0.05;
+    ctx.strokeStyle = rng() < 0.55 ? '#000' : '#fff';
+    ctx.lineWidth = 0.8 + rng() * 1.8;
+    const y = rng() * h;
+    const x = rng() * w - 200;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + 150, y + (rng() - 0.5) * 7, x + 320, y + (rng() - 0.5) * 7, x + 260 + rng() * 420, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = '#000';
+  for (const y of [h / 3, (h * 2) / 3]) ctx.fillRect(0, y - 1, w, 2);
+  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(15, 15, w - 30, h - 30, 10);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = fg;
+  centeredText(ctx, text, { w, h, size: 86, min: 38, room: w - 90 });
   return toTexture(canvas, { repeat: false });
+}
+
+/** Étiquette d'une personne (format 4 × 1) : son nom dans une pastille nuit, comme les panneaux de l'interface. */
+export function nameTagTexture(name) {
+  const [w, h] = [512, 128];
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.font = "600 50px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const pill = Math.min(w - 8, ctx.measureText(name).width + 56);
+  ctx.fillStyle = 'rgba(23, 28, 26, 0.86)';
+  ctx.beginPath();
+  ctx.roundRect((w - pill) / 2, 22, pill, 84, 22);
+  ctx.fill();
+  ctx.fillStyle = '#f2eee6';
+  centeredText(ctx, name, { w, h, size: 50, min: 28, room: w - 60 });
+  return toTexture(canvas, { repeat: false });
+}
+
+/** Bulle « viens me parler » : papier, trois points d'encre. */
+export function talkTexture() {
+  if (cache.has('talk')) return cache.get('talk');
+  const canvas = makeCanvas(128);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f2eee6';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.roundRect(14, 20, 100, 66, 20);
+  ctx.moveTo(50, 84);
+  ctx.lineTo(64, 104);
+  ctx.lineTo(78, 84);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#2f6b4f';
+  for (const x of [40, 64, 88]) {
+    ctx.beginPath();
+    ctx.arc(x, 53, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = toTexture(canvas, { repeat: false, shared: true });
+  cache.set('talk', tex);
+  return tex;
 }
 
 /** Sprite emoji (cœurs, zzz, bulles d'humeur). */

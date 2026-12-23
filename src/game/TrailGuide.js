@@ -10,7 +10,7 @@ import { buildAvatar, animateAvatarWalk, updateAvatarLife, poseAvatar, animateAv
 import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étriers (comme le joueur, src/game/Player.js)
 import { disposeModel } from './models/animalModel.js';
 import { trailMarker, sightModel, guideArrow } from './models/course.js';
-import { emojiTexture } from './textures.js';
+import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
 import { TACKROOM } from './farmLayout.js';
 import { activityData } from '../sim/activities.js';
@@ -38,18 +38,19 @@ const TOPS = [0xd8402f, 0x2f6fd8, 0xf2c230, 0x2a9a4a, 0x9a45d8, 0xff8a1f, 0x2fb8
 const WAIT_SPOT = { home: { x: -10, z: -9 }, away: { x: 4, z: -8 } }; // devant l'écurie, ou devant le gîte
 
 /** Petite étiquette (prénom, « Attendez-moi ! ») au-dessus d'une tête. */
-function bubbleTexture(text, bg = 'rgba(30,60,40,0.7)') {
+/** Une phrase courte au-dessus d'un cavalier : papier et encre. */
+function bubbleTexture(text) {
   const c = document.createElement('canvas');
   c.width = 384;
   c.height = 96;
   const ctx = c.getContext('2d');
   ctx.font = 'bold 36px system-ui, sans-serif';
   const w = Math.min(376, ctx.measureText(text).width + 40);
-  ctx.fillStyle = bg;
+  ctx.fillStyle = 'rgba(242, 238, 230, 0.94)';
   ctx.beginPath();
-  ctx.roundRect((384 - w) / 2, 16, w, 64, 32);
+  ctx.roundRect((384 - w) / 2, 16, w, 64, 18);
   ctx.fill();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#1b211e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 192, 49);
@@ -90,7 +91,7 @@ class Visitor {
     this.root.userData.visitor = this;
     this.avatar.root.scale.setScalar(riderScale(rider));
     this.root.add(this.avatar.root);
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(rider.name), depthTest: false, transparent: true }));
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(rider.name), depthTest: false, transparent: true }));
     this.tag.position.y = 2.05 * riderScale(rider);
     this.tag.scale.set(1.8, 0.45, 1);
     this.tag.renderOrder = 10;
@@ -103,7 +104,7 @@ class Visitor {
     this.time = Math.random() * 10;
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
     // Bulle 💬 au-dessus du premier visiteur : « viens nous parler » (comme les clients, src/game/Clients.js).
-    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('💬'), depthTest: false, transparent: true }));
+    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: talkTexture(), depthTest: false, transparent: true }));
     this.bubble.position.y = 2.7 * riderScale(rider);
     this.bubble.scale.setScalar(0.9);
     this.bubble.renderOrder = 11;
@@ -676,7 +677,7 @@ class GuidedRideSession extends ActivitySession {
       this.script(e);
       const avatar = buildAvatar(riderLook(rider));
       avatar.root.scale.setScalar(riderScale(rider));
-      const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(rider.name), depthTest: false, transparent: true }));
+      const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(rider.name), depthTest: false, transparent: true }));
       bubble.position.y = e.label.position.y + 0.5;
       bubble.scale.set(2.2, 0.55, 1);
       bubble.renderOrder = 11;
@@ -810,7 +811,7 @@ class GuidedRideSession extends ActivitySession {
   /** Bulle au-dessus d'un cavalier (« Attendez-moi ! »). */
   say(r, key, ms = 3500) {
     r.bubble.material.map.dispose();
-    r.bubble.material.map = bubbleTexture(ta(key, r.rider), 'rgba(255,255,255,0.92)');
+    r.bubble.material.map = bubbleTexture(ta(key, r.rider));
     r.bubble.material.needsUpdate = true;
     r.bubbleUntil = this.time + ms / 1000;
   }

@@ -1,7 +1,7 @@
 // Modèles 3D des équipements de la ferme (mangeoires, abreuvoirs, brosse…) et de la bergerie.
 
 import * as THREE from 'three';
-import { beam, hay, hayPatch, iron, painted, PAINT, rod, roofing, tub, wire, wirePanel, wood, WOOD as TIMBER, zinc } from './propKit.js';
+import { beam, dryHay, felt, hayPatch, iron, painted, PAINT, rod, roofing, tub, wire, wirePanel, wood, WOOD as TIMBER, zinc } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 
 const mat = (color, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -63,7 +63,7 @@ function hayrack() {
     b.add(beam(1.9, 0.72, 0.03), plank, [0, 0.9, -0.27]);
     for (let i = -5; i <= 5; i++) rod(b, frame, [i * 0.16, 0.52, 0.16], [i * 0.16, 1.24, 0.31], 0.017, 6);
     b.add(beam(1.9, 0.06, 0.06), frame, [0, 1.25, 0.31]);
-    b.add(hayPatch(1.76, 0.5, 0.62, 3), hay(), [0, 0.54, -0.01]);
+    b.add(hayPatch(1.76, 0.5, 0.62, 3), dryHay(), [0, 0.54, -0.01]);
     b.add(beam(2.15, 0.05, 0.95), roofing(0x6a5a50, 'slate'), [0, 1.48, 0], [0.12, 0, 0]);
   });
 }
@@ -92,7 +92,7 @@ function penFeeder() {
     const frame = wood(TIMBER.mid, { rotate: true });
     b.local([0, 0.3, 0], 0, () => tub(b, plank, [2.4, 0.34, 0.78], 0.05));
     for (const x of [-1.05, 1.05]) for (const s of [-1, 1]) b.add(beam(0.09, 0.72, 0.09), frame, [x, 0.36, s * 0.36], [s * 0.06, 0, 0]);
-    b.add(hayPatch(2.2, 0.62, 0.26, 5), hay(), [0, 0.5, 0]);
+    b.add(hayPatch(2.2, 0.62, 0.26, 5), dryHay(), [0, 0.5, 0]);
   });
 }
 
@@ -114,8 +114,8 @@ export function sheepfold() {
   return batched((b) => {
     const post = wood(TIMBER.dark, { rotate: true });
     const plank = wood(TIMBER.mid, { rotate: true });
-    const lath = wood(TIMBER.light);
-    const straw = hay();
+    const lath = wood(TIMBER.dark);
+    const straw = dryHay();
     const [w, d] = [8, 4];
     const pitch = 0.1;
     const roofY = (z) => 2.42 + z * Math.sin(pitch);
@@ -172,7 +172,7 @@ export function kennel() {
     b.add(new THREE.BoxGeometry(w - 0.12, 0.02, d - 0.1), trim, [0, base + 0.05, 0]);
     // (le fond, dans l'ombre)
     b.add(new THREE.PlaneGeometry(w - 0.1, wall), dark, [0, base + wall / 2, -0.25]);
-    b.add(hayPatch(0.86, 0.95, 0.1, 2), hay(), [0, base + 0.06, 0.32]);
+    b.add(hayPatch(0.86, 0.95, 0.1, 2), dryHay(), [0, base + 0.06, 0.32]);
     // encadrement de l'entrée
     b.add(new THREE.TorusGeometry(0.31, 0.028, 6, 14, Math.PI), trim, [0, base + 0.46, d / 2 + 0.005]);
     for (const s of [-1, 1]) b.add(beam(0.055, 0.4, 0.05), trim, [s * 0.31, base + 0.26, d / 2 + 0.005]);
@@ -210,7 +210,7 @@ export function hutch() {
     for (const x of [-w / 2 + 0.02, 0.12, w / 2 - 0.02]) b.add(beam(0.03, h, d - 0.04), plank, [x, floor + h / 2, 0]);
     for (const y of [floor + 0.03, top - 0.03]) b.add(beam(w, 0.07, 0.05), frame, [0, y, d / 2 - 0.01]);
     b.add(wirePanel(0.95, h - 0.1), wire(), [-0.39, floor + h / 2, d / 2 - 0.02]);
-    b.add(hayPatch(0.94, 0.72, 0.17, 4), hay(), [-0.4, floor + 0.03, 0]);
+    b.add(hayPatch(0.94, 0.72, 0.17, 4), dryHay(), [-0.4, floor + 0.03, 0]);
     // porte de la chambre : planches, barre en Z, pentures et loquet
     const door = painted(PAINT.fir);
     b.add(beam(0.62, h - 0.14, 0.035), door, [0.49, floor + h / 2, d / 2 + 0.005]);
@@ -219,7 +219,7 @@ export function hutch() {
       b.add(beam(0.16, 0.025, 0.015, 0.003), metal, [0.72, floor + y, d / 2 + 0.045]);
     }
     b.add(beam(0.03, 0.09, 0.03, 0.005), metal, [0.23, floor + h / 2, d / 2 + 0.035]);
-    b.add(beam(w + 0.28, 0.05, d + 0.34), roofing(0x565b5e, 'slate'), [0, top + 0.09, 0.02], [0.13, 0, 0]);
+    b.add(beam(w + 0.28, 0.05, d + 0.34), felt(), [0, top + 0.09, 0.02], [0.13, 0, 0]);
     b.add(beam(w + 0.3, 0.07, 0.03), frame, [0, top + 0.02, d / 2 + 0.17]);
     // rampe et ses barreaux
     b.add(beam(0.34, 0.03, 0.78), plank, [-0.4, 0.26, d / 2 + 0.3], [0.7, 0, 0]);

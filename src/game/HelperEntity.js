@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HELPERS, helperTask } from '../sim/farm.js';
 import { helperLevel, helperSpeed, onBreak } from '../sim/helpers.js';
+import { nameTagTexture } from './textures.js';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { gestureHeight } from './models/avatarMotion.js';
 import { disposeModel } from './models/animalModel.js';
@@ -10,26 +11,6 @@ import { navTarget } from './nav.js';
 
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xa63a1f, 0x9a9a9a];
-
-function label(text) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.font = 'bold 28px system-ui, sans-serif';
-  const w = Math.min(250, ctx.measureText(text).width + 28);
-  ctx.fillStyle = 'rgba(30,60,40,0.65)';
-  ctx.beginPath();
-  ctx.roundRect((256 - w) / 2, 10, w, 44, 22);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 33);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 export class HelperEntity {
   constructor(data, world, scene) {
@@ -54,7 +35,7 @@ export class HelperEntity {
     this.root = new THREE.Group();
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root);
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(this.tagText()), depthTest: false, transparent: true }));
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(this.tagText()), depthTest: false, transparent: true }));
     this.tag.position.y = 2.05;
     this.tag.scale.set(1.6, 0.4, 1);
     this.tag.renderOrder = 10;
@@ -75,12 +56,12 @@ export class HelperEntity {
 
   /** Nom affiché au-dessus de la tête, avec son niveau (⭐2). */
   tagText() {
-    return `${this.def.emoji} ${this.data.name} ⭐${helperLevel(this.data)}`;
+    return `${this.data.name} · ★ ${helperLevel(this.data)}`;
   }
 
   refreshTag() {
     this.tag.material.map.dispose();
-    this.tag.material.map = label(this.tagText());
+    this.tag.material.map = nameTagTexture(this.tagText());
     this.tag.material.needsUpdate = true;
   }
 

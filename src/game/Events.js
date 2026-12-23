@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
-import { emojiTexture, signTexture } from './textures.js';
+import { emojiTexture, nameTagTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
 import { PEN, FIELD, HOME } from './AnimalEntity.js';
 import { SPECIES } from '../sim/species.js';
@@ -700,7 +700,7 @@ export class Events {
     const root = new THREE.Group();
     root.add(av.root);
     addAvatarShadow(av, root); // (libérée avec le reste du décor : clearProps)
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(n.name, '#2f6b45', '#ffffff', '👋'), depthTest: false, transparent: true }));
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(n.name), depthTest: false, transparent: true }));
     tag.position.y = 2.15;
     tag.scale.set(1.8, 0.45, 1);
     tag.renderOrder = 10;
@@ -750,7 +750,7 @@ export class Events {
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(1.05, 1, 0.75);
     root.add(roof);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: signTexture(t('ev_fair_sign'), '#2f6b45', '#fff8e8', '🎀') }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: signTexture(t('ev_fair_sign'), '#2f5a46') }));
     sign.position.set(0, 1.35, 0.58);
     root.add(sign);
     const ribbon = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('🏆'), transparent: true }));

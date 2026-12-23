@@ -11,7 +11,7 @@ import { noise3 } from './shapes.js';
 export const PAINT = {
   white: 0xe2ddd2, cream: 0xd8ccb4, fir: 0x2f5a46, navy: 0x33475a, oxblood: 0x7c3b32, leather: 0x8a5a36, ochre: 0xb98d45,
 };
-export const WOOD = { light: 0x9c8465, mid: 0x7d644b, dark: 0x5e4836, grey: 0x8d8273 };
+export const WOOD = { light: 0x9c8465, mid: 0x86674b, dark: 0x5e4836, grey: 0x8d8273 };
 
 export const plain = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -27,6 +27,14 @@ export const wood = (color = WOOD.mid, opts = {}) => facadeMaterial('planks', co
 /** Bois peint : les petites taches et l'usure de l'enduit, sans les joints des planches. */
 export const painted = (color = PAINT.white, opts = {}) => facadeMaterial('plaster', color, { roughness: 0.62, relief: 0.35, ...opts }) ?? snowy(plain(color, 0.65));
 export const hay = (color = 0xab9768, opts = {}) => facadeMaterial('hay', color, { roughness: 1, relief: 1, ...opts }) ?? snowy(plain(color, 1));
+/** Foin à l'abri (niche, bergerie, clapier) : la neige ne s'y pose pas. */
+export const dryHay = () => {
+  const m = hay();
+  delete m.userData.snow;
+  return m;
+};
+/** Toile bitumée des petits toits : mate, sans joints. */
+export const felt = (color = 0x4c4f50) => facadeMaterial('plaster', color, { roughness: 0.95, relief: 1.2 }) ?? snowy(plain(color, 0.95));
 export const zinc = (color = 0x9aa3a6, opts = {}) => facadeMaterial('metal', color, { roughness: 0.48, relief: 0.4, metalness: 0.45, ...opts }) ?? snowy(plain(color, 0.5, { metalness: 0.45 }));
 export const stone = (color = 0x9a9488, opts = {}) => facadeMaterial('stone', color, { roughness: 0.95, ...opts }) ?? snowy(plain(color, 0.95));
 /** Pierre d'un seul bloc (sans joints). */

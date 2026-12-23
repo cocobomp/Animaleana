@@ -6,8 +6,9 @@
 // une dizaine d'appels de rendu par bâtiment au lieu d'une centaine.
 
 import * as THREE from 'three';
-import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, strawTexture, buildingNormal, waterNormalTexture } from '../textures.js';
+import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, buildingNormal, waterNormalTexture } from '../textures.js';
 import { gfx } from '../gfx.js';
+import { beam, hay, painted, PAINT, plain, rod, roofing, roundBale, wood as woodOf, WOOD, zinc } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
 import { facadeMaterial } from './facade.js';
@@ -116,10 +117,10 @@ function lampMat() {
   return m;
 }
 
-function sign(parent, text, pos, bg, emoji, width = 3.2) {
+function sign(parent, text, pos, bg, width = 3.2) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(width, width / 4),
-    new THREE.MeshStandardMaterial({ map: signTexture(text, bg, '#fff8e8', emoji), roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ map: signTexture(text, bg), roughness: 0.7 }),
   );
   m.position.set(...pos);
   parent.add(m);
@@ -271,7 +272,7 @@ export function house(label) {
   const s = building({ w: 10, d: 7, h: 4, wall: 0xf1e6d2, roof: 0x55606a, windows: 2, roofTex: 'slate', shutters: 0x5b7f8f, chimney: [2.5, -1] });
   // Petit perron.
   s.b.add(box(2.4, 0.25, 1.2, 1.2), s.M.stone, [0, 0.12, 4.1]);
-  sign(s.g, label, [0, 3.3, 3.56], '#5b4636', '🏠', 2.4);
+  sign(s.g, label, [0, 3.3, 3.56], '#5b4636', 2.4);
   return finish(s, [10, 7]);
 }
 
@@ -301,7 +302,7 @@ export function stable(label) {
     b.add(new THREE.BoxGeometry(1.8, 0.09, 0.14), M.trim, [x, 2.45, d / 2 + 0.06]);
   }
   b.build(g);
-  sign(g, label, [0, 3.0, d / 2 + 0.08], '#3f2a1c', '🐴', 3);
+  sign(g, label, [0, 3.0, d / 2 + 0.08], '#3f2a1c', 3);
   return { group: g, size: [w, d] };
 }
 
@@ -310,7 +311,7 @@ export function refuge(label, local = false) {
     w: 9, d: 7, h: 3.6, wall: local ? 0xe2cda6 : 0xc8dcc8, roof: local ? 0x9a4a32 : 0x4b6e5c, windows: 2,
     doorColor: 0x2f5a46, roofTex: local ? 'tiles' : 'slate', shutters: local ? 0x7a3b2a : null, chimney: local ? [-2.8, -1.2] : null,
   });
-  sign(s.g, label, [0, 3.05, 3.6], local ? '#7a3b2a' : '#2f5a46', local ? '🏡' : '🐾', 3);
+  sign(s.g, label, [0, 3.05, 3.6], local ? '#7a3b2a' : '#2f5a46', 3);
   return finish(s, [9, 7]);
 }
 
@@ -319,7 +320,7 @@ export function vetClinic(label) {
   const green = mat(0x2fae62, 0.5, { emissive: 0x2fae62, emissiveIntensity: 0.3 });
   s.b.add(new THREE.BoxGeometry(0.32, 1.0, 0.12), green, [3.75, 3.0, 3.6]);
   s.b.add(new THREE.BoxGeometry(1.0, 0.32, 0.12), green, [3.75, 3.0, 3.6]);
-  sign(s.g, label, [0, 3.05, 3.6], '#2e7d5b', '🩺', 2.6);
+  sign(s.g, label, [0, 3.05, 3.6], '#2e7d5b', 2.6);
   return finish(s, [9, 7]);
 }
 
@@ -333,27 +334,39 @@ export function lodge(label, biome) {
     wallTex: japan ? 'plaster' : 'planks', roofTex: japan ? 'tiles' : biome === 'beach' ? 'slate' : 'shingle',
     shutters: japan ? null : 0x6b2e22, chimney: japan ? null : [-2.6, -1.4], overhang: japan ? 0.9 : 0.5,
   });
-  sign(s.g, label, [0, 2.8, 3.6], '#5b4636', '🛏️', 2.6);
+  sign(s.g, label, [0, 2.8, 3.6], '#5b4636', 2.6);
   return finish(s, [9, 7]);
 }
 
+/** Panneau des petits boulots : deux poteaux, un cadre de planches sous son toit, des annonces punaisées, l'enseigne. */
 export function jobBoard(label) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const wood = mat(0x8a6040, 0.85, surface('planks', planksTexture(), 0.3, 1));
-  const board = mat(0xc49a6a, 0.9, surface('planks', planksTexture(), 0.8, 0.5));
-  b.add(new THREE.BoxGeometry(0.15, 2, 0.15), wood, [-0.9, 1, 0]);
-  b.add(new THREE.BoxGeometry(0.15, 2, 0.15), wood, [0.9, 1, 0]);
-  b.add(new THREE.BoxGeometry(2, 1.1, 0.08), board, [0, 1.4, 0]);
-  b.add(new THREE.BoxGeometry(2.2, 0.08, 0.3), wood, [0, 2.0, 0.05]);
-  // Petit toit en bardeaux au-dessus du panneau.
-  b.add(new THREE.BoxGeometry(2.3, 0.05, 0.2), wood, [0, 2.1, -0.08], [0.5, 0, 0]);
-  const paper = mat(0xfaf4e4, 0.9);
-  [[-0.5, 1.55], [0.1, 1.35], [0.6, 1.6], [-0.2, 1.15]].forEach(([x, y], i) => b.add(new THREE.BoxGeometry(0.4, 0.3, 0.02), paper, [x, y, 0.05], [0, 0, (i - 1.5) * 0.06]));
-  const pin = mat(0xd94f4f, 0.4);
-  [[-0.5, 1.68], [0.1, 1.48], [0.6, 1.73], [-0.2, 1.28]].forEach(([x, y]) => b.add(new THREE.SphereGeometry(0.02, 8, 6), pin, [x, y, 0.07]));
+  const frame = woodOf(WOOD.dark, { rotate: true });
+  const board = woodOf(WOOD.light, { scale: 0.7 });
+  for (const s of [-1, 1]) {
+    b.add(beam(0.13, 2.5, 0.13), frame, [s * 0.98, 1.25, 0]);
+    rod(b, frame, [s * 0.98, 1.95, 0.02], [s * 0.72, 2.3, 0.02], 0.03, 6);
+  }
+  b.add(beam(1.84, 1.06, 0.05), board, [0, 1.32, 0]);
+  for (const y of [0.78, 1.87]) b.add(beam(1.9, 0.09, 0.1), frame, [0, y, 0.01]);
+  for (const s of [-1, 1]) b.add(beam(2.5, 0.035, 0.36), roofing(0x565b5e), [0, 2.57, s * 0.14], [s * 0.5, 0, 0]);
+  b.add(beam(2.5, 0.05, 0.07), frame, [0, 2.655, 0]);
+  // annonces : papiers jaunis, un peu de travers, deux lignes d'encre et une punaise
+  const papers = [plain(0xe9e1cd, 0.95), plain(0xd9cba8, 0.95)];
+  const ink = plain(0x5a554b, 1);
+  const pin = plain(0x8a3a30, 0.4);
+  [[-0.62, 1.5, 0.34, 0.44], [-0.16, 1.36, 0.36, 0.28], [0.27, 1.5, 0.3, 0.4], [0.66, 1.32, 0.34, 0.44], [-0.2, 1.68, 0.3, 0.2]].forEach(([x, y, w, h], i) => {
+    const tilt = ((i * 7) % 5) * 0.03 - 0.06;
+    b.local([x, y, 0.032], 0, () => {
+      b.add(new THREE.PlaneGeometry(w, h), papers[i % 2], [0, 0, i * 0.001], [0, 0, tilt]);
+      for (let k = 0; k < Math.floor(h / 0.08) - 1; k++) b.add(new THREE.PlaneGeometry(w * (k ? 0.72 : 0.5), k ? 0.012 : 0.028), ink, [k ? 0 : -w * 0.1, h * 0.3 - k * 0.07, i * 0.001 + 0.002], [0, 0, tilt]);
+      b.add(new THREE.SphereGeometry(0.016, 8, 6), pin, [0, h * 0.42, 0.012]);
+    });
+  });
+  b.add(beam(1.72, 0.4, 0.05), frame, [0, 2.16, 0.05]);
   b.build(g);
-  sign(g, label, [0, 2.25, 0.08], '#7a5236', '📋', 2);
+  sign(g, label, [0, 2.16, 0.078], '#4a3a2c', 1.64);
   return { group: g, size: [2, 0.5] };
 }
 
@@ -431,18 +444,24 @@ export function paddock(w, d, ground = () => 0) {
   sand.receiveShadow = true;
   g.add(sand);
   // Obstacle de saut (chandeliers et barres rayées), à côté du chemin de l'ouverture.
-  const red = mat(0xc8463c, 0.5);
-  const white = mat(0xf2f2f2, 0.5);
   const jx = jumpOffset(w);
   const y0 = ground(jx, 0);
-  for (const s of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(0.15, 1.3, 0.15), white, [jx + s * 1.6, y0 + 0.65, 0]);
-    b.add(new THREE.BoxGeometry(0.5, 0.06, 0.5), white, [jx + s * 1.6, y0 + 0.03, 0]);
-  }
-  for (let k = 0; k < 6; k++) {
-    b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), k % 2 ? white : red, [jx - 1.25 + k * 0.5, y0 + 0.85, 0], [0, 0, Math.PI / 2]);
-  }
-  b.add(new THREE.CylinderGeometry(0.05, 0.05, 3, 8), white, [jx, y0 + 0.45, 0], [0, 0, Math.PI / 2]);
+  const red = painted(PAINT.oxblood);
+  b.local([jx, y0, 0], 0, () => {
+    for (const s of [-1, 1]) {
+      for (const dx of [0, 0.4]) {
+        b.add(beam(0.1, dx ? 1.05 : 1.3, 0.1), wood, [s * (1.6 + dx), dx ? 0.52 : 0.65, 0]);
+        b.add(beam(0.09, 0.08, 0.6), wood, [s * (1.6 + dx), 0.04, 0]);
+      }
+      for (const y of [0.2, 0.95]) b.add(beam(0.36, 0.07, 0.05), wood, [s * 1.8, y, 0]);
+      for (const dx of [0.13, 0.27]) b.add(beam(0.07, 0.72, 0.03), red, [s * (1.6 + dx), 0.58, 0]);
+    }
+    for (const y of [0.4, 0.75]) {
+      // (barre à bandes : des tronçons blancs et rouges bout à bout)
+      for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.64, 10), i % 2 ? red : wood, [-1.28 + i * 0.64, y, 0.07], [0, 0, Math.PI / 2]);
+      for (const s of [-1, 1]) b.add(beam(0.06, 0.03, 0.12), wood, [s * 1.6, y - 0.06, 0.08]);
+    }
+  });
   b.build(g);
   return g;
 }
@@ -450,11 +469,9 @@ export function paddock(w, d, ground = () => 0) {
 export function hayBale() {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const straw = mat(0xffffff, 1, { map: tiled(strawTexture(), 3, 1) });
-  b.add(new THREE.CylinderGeometry(0.6, 0.6, 1.1, 24), straw, [0, 0.6, 0], [0, 0, Math.PI / 2]);
-  // Ficelles.
-  const string = mat(0xd8cfb0, 0.8);
-  for (const x of [-0.3, 0.3]) b.add(new THREE.TorusGeometry(0.605, 0.012, 4, 32), string, [x, 0.6, 0], [0, Math.PI / 2, 0]);
+  b.add(roundBale(0.62, 1.15), hay());
+  const twine = plain(0xb39b70, 0.9);
+  for (const x of [-0.36, -0.12, 0.12, 0.36]) b.add(new THREE.TorusGeometry(0.622, 0.006, 4, 30), twine, [x, 0.575, 0], [0, Math.PI / 2, 0]);
   b.build(g);
   return g;
 }
@@ -477,7 +494,7 @@ function troughWater() {
 export function trough() {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const metal = mat(0x8f999f, 0.5, { metalness: 0.55 });
+  const metal = zinc();
   const [W, H, D, T] = [1.8, 0.6, 0.7, 0.04];
   b.add(new THREE.BoxGeometry(W, 0.05, D), metal, [0, 0.1, 0]);
   for (const s of [-1, 1]) {
@@ -540,6 +557,6 @@ export function tackRoom(label) {
   b.add(new THREE.BoxGeometry(0.75, 0.04, 0.6), mat(0x2f5f9e, 0.9), [2.5, 1.02, 2.9]); // tapis de selle
   // Licols accrochés au mur.
   [-3.05, -2.65].forEach((x, i) => b.add(new THREE.TorusGeometry(0.16, 0.035, 6, 14), mat(i ? 0xc0392b : 0x2e86c1, 0.5), [x, 1.5, 2.56]));
-  sign(s.g, label, [0, 2.7, 2.6], '#4a2c18', '🏇', 2.0);
+  sign(s.g, label, [0, 2.7, 2.6], '#4a2c18', 2.0);
   return finish(s, [7, 5]);
 }

@@ -3,7 +3,8 @@
 // paddock d'échauffement, boxes, podium, fanions). Construits seulement pendant un événement.
 
 import * as THREE from 'three';
-import { mergeStatic, grandstand, jumpObstacle, bunting, numberTexture } from './course.js';
+import { bunting, FLAG_COLORS, grandstand } from './arenaDecor.js';
+import { mergeStatic, jumpObstacle, numberTexture } from './course.js';
 import { signTexture } from '../textures.js';
 import { ARENA, LETTERS, RAIL_LETTERS } from '../../sim/dressage.js';
 
@@ -173,7 +174,7 @@ export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
   colliders.push({ x: -hw - 2.6, z: 6, hw: 1.4, hd: hd * 0.65 + 0.2 });
 
   // Grande banderole au-dessus de l'entrée
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({ map: signTexture(name, '#b7322c', '#fff8e8', '🏆'), roughness: 0.6, side: THREE.DoubleSide }));
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({ map: signTexture(name, '#6e342c'), roughness: 0.6, side: THREE.DoubleSide }));
   banner.position.set(hw + 0.5, 5.3, 0);
   banner.rotation.y = Math.PI / 2;
   g.add(banner);
@@ -219,7 +220,7 @@ export function competitionVenueModel(hw, hd, name, label = 'Warm-up') {
     cav.group.rotation.y = Math.PI / 2;
     g.add(cav.group);
   }
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(label, '#2f6fd8', '#ffffff', '🔥'), roughness: 0.6, side: THREE.DoubleSide }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(label, '#2a4a3b'), roughness: 0.6, side: THREE.DoubleSide }));
   sign.position.set(px + phw - 2, 1.9, pz + phd);
   g.add(sign);
 

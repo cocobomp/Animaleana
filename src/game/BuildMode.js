@@ -22,7 +22,7 @@ function disposeGroup(g) {
   g.traverse((o) => {
     if (o.isMesh || o.isInstancedMesh || o.isLine) {
       o.geometry.dispose();
-      o.material.map?.dispose?.();
+      if (!o.material.map?.userData?.shared) o.material.map?.dispose?.();
       o.material.dispose();
     }
   });

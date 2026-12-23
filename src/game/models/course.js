@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signTexture } from '../textures.js';
-import { sandMaterial } from './buildings.js';
+import { beam, painted, plain, wood, WOOD } from './propKit.js';
+import { MeshBatch } from './shapes.js';
+import { yardKit } from './yardKit.js';
 
 const mat = (color, roughness = 0.75, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -36,7 +38,7 @@ export function mergeStatic(root, keep = []) {
   root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !kept(o)) meshes.push(o); });
   for (const o of meshes) {
     const m = o.material;
-    const key = [m.type, m.color?.getHex(), m.map?.uuid ?? '', m.side, m.roughness, m.metalness, m.emissive?.getHex(), m.emissiveIntensity, m.transparent].join('|');
+    const key = [m.type, m.color?.getHex(), m.map?.uuid ?? '', m.side, m.roughness, m.metalness, m.emissive?.getHex(), m.emissiveIntensity, m.transparent, m.customProgramCacheKey()].join('|');
     let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     geo.applyMatrix4(inv.clone().multiply(o.matrixWorld));
     if (!geo.attributes.normal) geo.computeVertexNormals();
@@ -58,6 +60,12 @@ export function mergeStatic(root, keep = []) {
     root.add(mesh);
   }
   return root;
+}
+
+/** Une couleur de parcours comme une peinture d'extérieur : moins vive, jamais fluo. */
+function outdoorPaint(color) {
+  const { h, s, l } = new THREE.Color(color).getHSL({}, THREE.SRGBColorSpace);
+  return new THREE.Color().setHSL(h, s * 0.58, Math.min(0.87, l * 0.86), THREE.SRGBColorSpace).getHex();
 }
 
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -121,47 +129,27 @@ export function numberTexture(text, bg = '#ffffff', fg = '#23302a') {
   return tex;
 }
 
-/** Grand panneau dont le texte est réduit pour tenir en entier. */
-function fitSign(text, bg = '#2f6fd8', fg = '#ffffff') {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1024, 256);
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-  ctx.lineWidth = 12;
-  ctx.strokeRect(14, 14, 996, 228);
-  let size = 130;
-  ctx.font = `bold ${size}px system-ui, sans-serif`;
-  while (ctx.measureText(text).width > 920 && size > 30) {
-    size -= 6;
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-  }
-  ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 512, 136);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 function plate(text, size = 0.42, bg, fg) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map: numberTexture(text, bg, fg), roughness: 0.6 }));
   return m;
 }
 
-/** Chandelier (montant) avec une aile décorée. */
+/** Chandelier : un poteau sur son pied, ses taquets, et une aile à lattes peintes. */
 function standard(parent, x, color, h = 1.6) {
-  const white = mat(0xf4f4f0, 0.6);
-  add(parent, new THREE.BoxGeometry(0.14, h, 0.14), white, [x, h / 2, 0]);
-  add(parent, new THREE.BoxGeometry(0.5, 0.06, 0.5), white, [x, 0.03, 0]);
-  // Aile pleine sur le côté extérieur
+  const g = new THREE.Group();
+  const b = new MeshBatch();
+  const white = painted();
+  const paint = painted(color);
   const s = Math.sign(x) || 1;
-  add(parent, new THREE.BoxGeometry(0.06, h * 0.8, 0.9), mat(color, 0.6), [x + s * 0.32, h * 0.42, 0]);
-  add(parent, new THREE.BoxGeometry(0.08, 0.08, 0.95), white, [x + s * 0.32, h * 0.84, 0]);
-  add(parent, new THREE.BoxGeometry(0.42, 0.06, 0.06), white, [x + s * 0.16, h * 0.84, 0]);
+  b.add(beam(0.1, h, 0.1), white, [x, h / 2, 0]);
+  b.add(beam(0.1, h * 0.86, 0.1), white, [x + s * 0.42, h * 0.43, 0]);
+  for (const dx of [0, 0.42]) b.add(beam(0.09, 0.08, 0.62), white, [x + s * dx, 0.04, 0]);
+  for (const y of [0.16, 0.8]) b.add(beam(0.4, 0.07, 0.05), white, [x + s * 0.21, h * y, 0]);
+  for (let i = 0; i < 3; i++) b.add(beam(0.08, h * 0.62, 0.03), paint, [x + s * (0.1 + i * 0.11), h * 0.48, 0]);
+  for (let y = 0.35; y < h - 0.1; y += 0.12) b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6), plain(0x35363a, 0.5), [x - s * 0.0, y, 0.051], [Math.PI / 2, 0, 0]);
+  b.build(g);
+  parent.add(g);
+  return g;
 }
 
 function pole(parent, width, y, z, tex) {
@@ -170,17 +158,22 @@ function pole(parent, width, y, z, tex) {
   return m;
 }
 
-/** Bac à fleurs devant un obstacle. */
+/** Jardinières fleuries devant un obstacle. */
 function flowerBox(parent, width, z) {
-  add(parent, new THREE.BoxGeometry(width * 0.7, 0.22, 0.32), mat(0x7a5a38, 0.9), [0, 0.11, z]);
-  const leaves = mat(0x3f8a3a, 0.9);
-  const cols = [0xffd23a, 0xff5a7a, 0xffffff, 0xb070ff];
-  const n = Math.round(width * 2.2);
+  const g = new THREE.Group();
+  const b = new MeshBatch();
+  const put = yardKit(b);
+  const n = Math.max(2, Math.round(width * 0.6));
+  const step = (width * 0.8) / n;
   for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1) - 0.5) * width * 0.65;
-    add(parent, new THREE.SphereGeometry(0.11, 8, 6), leaves, [x, 0.27, z]);
-    add(parent, new THREE.SphereGeometry(0.06, 6, 5), mat(cols[i % cols.length], 0.6), [x + 0.03, 0.36, z + 0.05]);
+    const x = (i - (n - 1) / 2) * step;
+    b.add(beam(step * 0.92, 0.2, 0.26), wood(WOOD.grey), [x, 0.1, z]);
+    if (!put) continue;
+    put('fern', [x, 0.16, z], i * 1.9, [0.75, 0.6, 0.45]);
+    for (const dx of [-0.25, 0.25]) put('gazania', [x + dx * step, 0.19, z + 0.03], i * 2.3 + dx, 1.7);
   }
+  b.build(g);
+  parent.add(g);
 }
 
 /**
@@ -190,13 +183,11 @@ function flowerBox(parent, width, z) {
 export function jumpObstacle(def, height) {
   const g = new THREE.Group();
   const w = def.width;
-  const [c1, c2] = def.colors;
+  const [c1, c2] = def.colors.map(outdoorPaint);
   const tex = stripes([c1, c2]);
   const poles = [];
   const set = (z, h) => {
-    standard(g, -w / 2, c1, Math.max(1.4, h + 0.5));
-    standard(g, w / 2, c1, Math.max(1.4, h + 0.5));
-    g.children.slice(-10).forEach((m) => { m.position.z += z; });
+    for (const s of [-1, 1]) standard(g, (s * w) / 2, c1, Math.max(1.4, h + 0.5)).position.z = z;
     poles.unshift(pole(g, w, h, z, tex));
     if (h > 0.55) pole(g, w, h - 0.4, z, tex);
     if (h > 0.95) pole(g, w, h - 0.75, z, tex);
@@ -214,9 +205,9 @@ export function jumpObstacle(def, height) {
     }
     case 'cavaletti': {
       // Cavaletti : une barre sur deux croisillons en bois.
-      const wood = mat(0x9a7650, 0.85);
+      const timber = mat(0x8a6f50, 0.85);
       for (const s of [-1, 1]) {
-        for (const r of [0.7, -0.7]) add(g, new THREE.BoxGeometry(0.08, height * 1.9, 0.08), wood, [s * (w / 2 - 0.15), height * 0.55, 0], [r, 0, 0]);
+        for (const r of [0.7, -0.7]) add(g, new THREE.BoxGeometry(0.08, height * 1.9, 0.08), timber, [s * (w / 2 - 0.15), height * 0.55, 0], [r, 0, 0]);
       }
       poles.unshift(pole(g, w, height, 0, tex));
       break;
@@ -250,9 +241,7 @@ export function jumpObstacle(def, height) {
       add(g, new THREE.BoxGeometry(w, 0.12, 2.6), mat(0xf4f4f0, 0.7), [0, 0.06, 0.3]);
       add(g, new THREE.BoxGeometry(w - 0.3, 0.1, 2.3), new THREE.MeshStandardMaterial({ color: 0x3f9bd8, roughness: 0.15, metalness: 0.2 }), [0, 0.11, 0.3]);
       add(g, new THREE.BoxGeometry(w, Math.max(0.2, height), 0.4), mat(0x3f8f3a, 0.95), [0, Math.max(0.2, height) / 2, -1.1]);
-      standard(g, -w / 2, c1, 1.2);
-      standard(g, w / 2, c1, 1.2);
-      g.children.slice(-10).forEach((m) => { m.position.z -= 1.1; });
+      for (const s of [-1, 1]) standard(g, (s * w) / 2, c1, 1.2).position.z = -1.1;
       break;
     }
     case 'cross': {
@@ -274,7 +263,7 @@ export function jumpObstacle(def, height) {
   if (!low && def.type !== 'water') flowerBox(g, w, def.type === 'triple' ? -1.25 : -0.85);
   else add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), mat(0xf4f4f0), [w / 2 + 0.33, 0.45, 0]);
   if (def.n) {
-    const p = plate(def.n, 0.42, '#ffffff', hex(c1));
+    const p = plate(def.n, 0.42, '#f2eee6', '#1b211e');
     p.position.set(w / 2 + 0.33, low ? 1.05 : Math.max(1.4, height + 0.5) * 0.84 + 0.32, -0.02);
     p.rotation.y = Math.PI;
     g.add(p);
@@ -292,11 +281,11 @@ export function flagPair(width, label) {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
     add(g, new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), mat(0xf4f4f0), [s * width / 2, 0.9, 0]);
-    const flag = add(g, new THREE.PlaneGeometry(0.5, 0.35), new THREE.MeshStandardMaterial({ color: s > 0 ? 0xd8402f : 0xffffff, side: THREE.DoubleSide, roughness: 0.6 }), [s * width / 2 + s * 0.26, 1.6, 0]);
+    const flag = add(g, new THREE.PlaneGeometry(0.5, 0.35), new THREE.MeshStandardMaterial({ color: s > 0 ? 0xa83f34 : 0xf2eee6, side: THREE.DoubleSide, roughness: 0.6 }), [s * width / 2 + s * 0.26, 1.6, 0]);
     flag.rotation.y = Math.PI / 2;
   }
   if (label) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshStandardMaterial({ map: signTexture(label, '#23302a'), roughness: 0.6, side: THREE.DoubleSide }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshStandardMaterial({ map: signTexture(label, '#2a4a3b'), roughness: 0.6, side: THREE.DoubleSide }));
     sign.position.set(0, 2.05, 0);
     sign.rotation.y = Math.PI; // lisible par le cavalier qui arrive
     g.add(sign);
@@ -310,10 +299,10 @@ export function flagPair(width, label) {
 /** Obstacle d'agility (taille pour un chien moyen ; scale pour les petits animaux). */
 export function agilityObstacle(type, n) {
   const g = new THREE.Group();
-  const blue = mat(0x2f6fd8, 0.55);
-  const yellow = mat(0xffcf2e, 0.55);
-  const red = mat(0xe0473a, 0.55);
-  const white = mat(0xf6f6f2, 0.55);
+  const blue = mat(0x3f5f7d, 0.6);
+  const yellow = mat(0xcfa649, 0.6);
+  const red = mat(0x9c4a3c, 0.6);
+  const white = mat(0xe2ddd2, 0.6);
   const parts = {};
   switch (type) {
     case 'hurdle': {
@@ -322,7 +311,7 @@ export function agilityObstacle(type, n) {
         add(g, new THREE.BoxGeometry(0.08, 0.06, 0.5), blue, [s * 0.65, 0.03, 0]);
         add(g, new THREE.BoxGeometry(0.04, 0.6, 0.35), yellow, [s * 0.75, 0.45, 0]);
       }
-      parts.bar = add(g, new THREE.CylinderGeometry(0.03, 0.03, 1.25, 8), new THREE.MeshStandardMaterial({ map: stripes([0xffcf2e, 0x2f6fd8], 6), roughness: 0.5 }), [0, 0.45, 0], [0, 0, Math.PI / 2]);
+      parts.bar = add(g, new THREE.CylinderGeometry(0.03, 0.03, 1.25, 8), new THREE.MeshStandardMaterial({ map: stripes([0xcfa649, 0x3f5f7d], 6), roughness: 0.5 }), [0, 0.45, 0], [0, 0, Math.PI / 2]);
       break;
     }
     case 'tyre': {
@@ -337,7 +326,7 @@ export function agilityObstacle(type, n) {
       const L = 4;
       const n2 = 8;
       for (let i = 0; i < n2; i++) {
-        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, L / n2 + 0.01, 16, 1, true), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xffcf2e : 0xe0473a, roughness: 0.7, side: THREE.DoubleSide }));
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, L / n2 + 0.01, 16, 1, true), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x3f5f7d : 0x2f4a62, roughness: 0.7, side: THREE.DoubleSide }));
         seg.rotation.x = Math.PI / 2;
         seg.position.set(0, 0.4, -L / 2 + (i + 0.5) * (L / n2));
         seg.castShadow = true;
@@ -349,7 +338,7 @@ export function agilityObstacle(type, n) {
     case 'weave': {
       add(g, new THREE.BoxGeometry(0.1, 0.04, 4.4), white, [0, 0.02, 0]);
       for (let i = 0; i < 8; i++) {
-        add(g, new THREE.CylinderGeometry(0.025, 0.025, 1, 8), new THREE.MeshStandardMaterial({ map: stripes([i % 2 ? 0xffcf2e : 0x2f6fd8, 0xffffff], 6) }), [0, 0.52, -2.1 + i * 0.6]);
+        add(g, new THREE.CylinderGeometry(0.025, 0.025, 1, 8), new THREE.MeshStandardMaterial({ map: stripes([i % 2 ? 0xcfa649 : 0x3f5f7d, 0xe2ddd2], 6) }), [0, 0.52, -2.1 + i * 0.6]);
         add(g, new THREE.BoxGeometry(0.4, 0.03, 0.06), white, [0, 0.03, -2.1 + i * 0.6]);
       }
       break;
@@ -362,7 +351,7 @@ export function agilityObstacle(type, n) {
       const plank = new THREE.Group();
       plank.position.y = 0.44;
       g.add(plank);
-      add(plank, new THREE.BoxGeometry(0.32, 0.05, 4.2), mat(0x2f6fd8, 0.7), [0, 0, 0]);
+      add(plank, new THREE.BoxGeometry(0.32, 0.05, 4.2), mat(0x3f5f7d, 0.75), [0, 0, 0]);
       // Zones de contact jaunes aux deux bouts
       for (const s of [-1, 1]) add(plank, new THREE.BoxGeometry(0.33, 0.055, 0.9), yellow, [0, 0.002, s * 1.65]);
       plank.rotation.x = 0.2;
@@ -372,7 +361,7 @@ export function agilityObstacle(type, n) {
     default:
   }
   if (n) {
-    const p = plate(n, 0.36, '#ffcf2e', '#23302a');
+    const p = plate(n, 0.36, '#f2eee6', '#1b211e');
     p.position.set(type === 'weave' || type === 'tunnel' || type === 'seesaw' ? 0.75 : 1.05, 1.0, 0);
     p.rotation.y = Math.PI;
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), white);
@@ -388,143 +377,7 @@ export function agilityObstacle(type, n) {
   return g;
 }
 
-// ---------------------------------------------------------------- terrain de concours
-
-/** Guirlande de fanions entre deux points (x, y, z). */
-export function bunting(parent, a, b, colors) {
-  const n = Math.max(4, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.7));
-  const line = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 13 }, (_, i) => {
-    const t = i / 12;
-    return new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 0.6, a[2] + (b[2] - a[2]) * t);
-  }));
-  parent.add(new THREE.Line(line, new THREE.LineBasicMaterial({ color: 0x444444 })));
-  const tri = new THREE.BufferGeometry();
-  tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.18, 0, 0, 0.18, 0, 0, 0, -0.34, 0], 3));
-  tri.computeVertexNormals();
-  const yaw = Math.atan2(b[2] - a[2], b[0] - a[0]);
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    const m = new THREE.Mesh(tri, new THREE.MeshStandardMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide, roughness: 0.7 }));
-    m.position.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 0.6, a[2] + (b[2] - a[2]) * t);
-    m.rotation.y = -yaw;
-    parent.add(m);
-  }
-}
-
-/** Tribune : gradins colorés avec un toit rayé. Regarde vers -Z (vers la carrière). Longueur len. */
-export function grandstand(len) {
-  const g = new THREE.Group();
-  const wood = mat(0xd9c3a0, 0.85);
-  const seatCols = [0x2f6fd8, 0xe0473a, 0xffcf2e];
-  for (let r = 0; r < 3; r++) {
-    const y = 0.45 + r * 0.45;
-    const z = r * 0.8;
-    add(g, new THREE.BoxGeometry(len, 0.12, 0.8), wood, [0, y - 0.3, z]);
-    add(g, new THREE.BoxGeometry(len, y - 0.3, 0.1), mat(0xbfa982, 0.9), [0, (y - 0.3) / 2, z - 0.4]);
-    add(g, new THREE.BoxGeometry(len - 0.2, 0.1, 0.35), mat(seatCols[r], 0.6), [0, y - 0.18, z + 0.05]);
-  }
-  add(g, new THREE.BoxGeometry(len, 1.6, 0.12), mat(0xbfa982, 0.9), [0, 0.8, 2.05]);
-  // Toit
-  for (const x of [-len / 2 + 0.2, 0, len / 2 - 0.2]) add(g, new THREE.BoxGeometry(0.14, 3.6, 0.14), wood, [x, 1.8, 2.1]);
-  const roofTex = stripes([0xffffff, 0xe0473a], 2);
-  roofTex.wrapS = THREE.RepeatWrapping;
-  roofTex.wrapT = THREE.RepeatWrapping;
-  roofTex.center.set(0.5, 0.5);
-  roofTex.rotation = Math.PI / 2;
-  roofTex.repeat.set(1, len / 1.2);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 0.4, 0.08, 3), new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.7 }));
-  roof.position.set(0, 3.55, 0.9);
-  roof.rotation.x = -0.12;
-  roof.castShadow = true;
-  g.add(roof);
-  // Seats positions (for spectators): local coordinates
-  g.userData.seats = [];
-  for (let r = 0; r < 3; r++) {
-    for (let x = -len / 2 + 0.5; x < len / 2 - 0.3; x += 0.62) g.userData.seats.push([x, 0.45 + r * 0.45 - 0.13, r * 0.8 + 0.05]);
-  }
-  return g;
-}
-
-/**
- * Le terrain de concours complet, dans le repère du terrain (centre en 0, entrée vers +X).
- * hw, hd : demi-dimensions de la carrière.
- */
-export function showgroundModel(hw, hd, label) {
-  const g = new THREE.Group();
-  const white = mat(0xf6f4ee, 0.6);
-  // Sable : au ras du terrain (bien plat ici), là où marchent cavaliers et chevaux ; décalage de profondeur pour
-  // passer devant le terrain. (À 3,5 cm, il cachait l'ombre de contact des chevaux et les sabots s'y enfonçaient.)
-  // (le sable du paddock, ratissé pour le concours)
-  const [sandW, sandD] = [hw * 2 - 0.2, hd * 2 - 0.2];
-  const sand = new THREE.Mesh(new THREE.PlaneGeometry(sandW, sandD), sandMaterial(0xb39d76, { w: sandW, d: sandD, raked: 1 }));
-  sand.rotation.x = -Math.PI / 2;
-  sand.position.y = 0.004;
-  sand.receiveShadow = true;
-  g.add(sand);
-  // Lices blanches (avec l'ouverture côté +X)
-  const gate = 2.2;
-  const posts = [];
-  for (let x = -hw; x <= hw + 0.01; x += 2.5) posts.push([x, -hd], [x, hd]);
-  for (let z = -hd + 2.5; z < hd; z += 2.5) {
-    posts.push([-hw, z]);
-    if (Math.abs(z) > gate) posts.push([hw, z]);
-  }
-  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 1.1, 0.12), white, posts.length);
-  const m4 = new THREE.Matrix4();
-  posts.forEach(([x, z], i) => im.setMatrixAt(i, m4.makeTranslation(x, 0.55, z)));
-  im.castShadow = true;
-  g.add(im);
-  const rail = (len, x, z, alongX) => {
-    for (const y of [0.5, 1.0]) add(g, new THREE.BoxGeometry(alongX ? len : 0.07, 0.1, alongX ? 0.07 : len), white, [x, y, z]);
-  };
-  rail(hw * 2, 0, -hd, true);
-  rail(hw * 2, 0, hd, true);
-  rail(hd * 2, -hw, 0, false);
-  rail(hd - gate, hw, -(hd + gate) / 2, false);
-  rail(hd - gate, hw, (hd + gate) / 2, false);
-  // Portique d'entrée
-  for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.22, 3.4, 0.22), mat(0x2f6fd8, 0.6), [hw + 0.4, 1.7, s * (gate + 0.3)]);
-  // (deux faces dos à dos, une seule pièce : de l'autre côté, le panneau se lit aussi à l'endroit — avant, en
-  // DoubleSide, on voyait son texte en miroir depuis le terrain, en plein dans les plans de la voltige)
-  const back = new THREE.PlaneGeometry(5.2, 1.3).rotateY(Math.PI).translate(0, 0, -0.004);
-  const sign = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(5.2, 1.3), back]), new THREE.MeshStandardMaterial({ map: fitSign(`🏆 ${label}`), roughness: 0.6 }));
-  sign.position.set(hw + 0.45, 3.3, 0);
-  sign.rotation.y = Math.PI / 2;
-  g.add(sign);
-  // Tribune le long du côté +Z
-  const stand = grandstand(hw * 1.3);
-  stand.position.set(-2, 0, hd + 1.4);
-  g.add(stand);
-  g.userData.stand = stand;
-  // Cabane du jury côté -X
-  const jury = new THREE.Group();
-  add(jury, new THREE.BoxGeometry(2.6, 2.2, 2.2), mat(0xf2ede4, 0.8), [0, 1.1, 0]);
-  add(jury, new THREE.BoxGeometry(2.0, 0.7, 0.1), mat(0x9fc4d8, 0.2), [0.0, 1.5, 1.11]);
-  add(jury, new THREE.BoxGeometry(3, 0.2, 2.6), mat(0x2f6fd8, 0.6), [0, 2.3, 0]);
-  const js = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshStandardMaterial({ map: signTexture('Jury', '#23302a') }));
-  js.position.set(0, 2.75, 1.0);
-  jury.add(js);
-  jury.position.set(-hw - 2.6, 0, -6);
-  jury.rotation.y = Math.PI / 2;
-  g.add(jury);
-  // Mâts et guirlandes de fanions aux quatre coins
-  const corners = [[-hw - 0.6, -hd - 0.6], [hw + 0.6, -hd - 0.6], [hw + 0.6, hd + 0.6], [-hw - 0.6, hd + 0.6]];
-  const flagCols = [0xe0473a, 0xffcf2e, 0x2f9a4a, 0x2f6fd8, 0xb070ff, 0xff8a1f];
-  for (const [x, z] of corners) {
-    add(g, new THREE.CylinderGeometry(0.07, 0.09, 5.5, 8), white, [x, 2.75, z]);
-    const f = add(g, new THREE.PlaneGeometry(1, 0.6), new THREE.MeshStandardMaterial({ color: flagCols[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)], side: THREE.DoubleSide }), [x + 0.52, 5.1, z]);
-    f.userData.flag = true;
-  }
-  for (let i = 0; i < 4; i++) {
-    const [ax, az] = corners[i];
-    const [bx, bz] = corners[(i + 1) % 4];
-    if (i === 2) continue; // la tribune est là
-    bunting(g, [ax, 4.6, az], [bx, 4.6, bz], flagCols);
-  }
-  mergeStatic(stand);
-  mergeStatic(g, [stand]);
-  return g;
-}
+// ---------------------------------------------------------------- public et spectacle
 
 /** Spectateurs assis (corps + tête en instances), avec des couleurs variées. cheer(t, power) les fait sauter. */
 export function spectators(seats, rng = Math.random) {
@@ -595,11 +448,11 @@ export function showStage() {
 export function trailMarker(n, last = false) {
   const g = new THREE.Group();
   add(g, new THREE.CylinderGeometry(0.06, 0.07, 2.6, 8), mat(0xf4f4f0), [0, 1.3, 0]);
-  const flagMat = new THREE.MeshStandardMaterial({ map: numberTexture(last ? '🏠' : n, last ? '#2f8a5f' : '#ff8a1f', '#ffffff'), side: THREE.DoubleSide, roughness: 0.6 });
+  const flagMat = new THREE.MeshStandardMaterial({ map: numberTexture(last ? '⌂' : n, last ? '#2f6b4f' : '#8a5a2f', '#f2eee6'), side: THREE.DoubleSide, roughness: 0.6 });
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), flagMat);
   flag.position.set(0.45, 2.15, 0);
   g.add(flag);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: last ? 0x6fe39a : 0xffb347, transparent: true, opacity: 0.7, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: last ? 0x7fb99a : 0xc99a5e, transparent: true, opacity: 0.7, depthWrite: false }));
   ring.position.y = 0.08;
   g.add(ring);
   g.userData.ring = ring;
@@ -664,73 +517,6 @@ export function sightModel(id) {
       for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.01, 0.01, 2.6, 4), mat(0xd9c3a0), [1.8 + s * 0.3, 2.0, 0]);
     }
   }
-  return g;
-}
-
-// ---------------------------------------------------------------- jouets du clapier
-
-/** Jouets de l'enclos des lapins : roue, tunnel, balle, plateforme, foin. userData.part = pièce animée. */
-export function hutchToy(id) {
-  const g = new THREE.Group();
-  const wood = mat(0xc49a6c, 0.85);
-  let part = null;
-  switch (id) {
-    case 'wheel': {
-      // Grande roue d'exercice sur un support
-      for (const s of [-1, 1]) {
-        add(g, new THREE.BoxGeometry(0.06, 0.62, 0.06), wood, [s * 0.24, 0.31, 0.18], [0, 0, 0]);
-        add(g, new THREE.BoxGeometry(0.06, 0.62, 0.06), wood, [s * 0.24, 0.31, -0.18]);
-      }
-      add(g, new THREE.BoxGeometry(0.56, 0.05, 0.5), wood, [0, 0.025, 0]);
-      part = new THREE.Group();
-      part.position.y = 0.42;
-      g.add(part);
-      const rim = mat(0x2fb8b0, 0.5);
-      for (const s of [-1, 1]) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.03, 8, 28), rim);
-        ring.rotation.y = Math.PI / 2;
-        ring.position.x = s * 0.17;
-        part.add(ring);
-      }
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 5), mat(0xf2f2f2, 0.5));
-        rung.rotation.z = Math.PI / 2;
-        rung.position.set(0, Math.sin(a) * 0.37, Math.cos(a) * 0.37);
-        part.add(rung);
-      }
-      break;
-    }
-    case 'tunnel': {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.2, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x9a6ad8, roughness: 0.8, side: THREE.DoubleSide }));
-      tube.rotation.z = Math.PI / 2;
-      tube.position.y = 0.2;
-      tube.castShadow = true;
-      g.add(tube);
-      for (const s of [-1, 1]) add(g, new THREE.TorusGeometry(0.2, 0.025, 6, 18), mat(0xffcf2e, 0.5), [s * 0.6, 0.2, 0], [0, Math.PI / 2, 0]);
-      break;
-    }
-    case 'ball': {
-      part = add(g, new THREE.SphereGeometry(0.11, 14, 10), mat(0xe0473a, 0.4), [0, 0.11, 0]);
-      add(part, new THREE.TorusGeometry(0.11, 0.015, 6, 16), mat(0xffffff, 0.4), [0, 0, 0]);
-      break;
-    }
-    case 'platform': {
-      add(g, new THREE.BoxGeometry(0.6, 0.32, 0.5), wood, [0, 0.16, 0]);
-      add(g, new THREE.BoxGeometry(0.62, 0.04, 0.52), mat(0x8a6342, 0.8), [0, 0.34, 0]);
-      add(g, new THREE.BoxGeometry(0.3, 0.03, 0.6), wood, [-0.42, 0.15, 0], [0, 0, -0.5]);
-      add(g, new THREE.CircleGeometry(0.12, 12), mat(0x3a2a1a, 0.9), [0.0, 0.16, 0.255]);
-      break;
-    }
-    default: { // foin
-      const hay = mat(0xd9b860, 1);
-      for (let i = 0; i < 7; i++) add(g, new THREE.SphereGeometry(0.13, 7, 5), hay, [Math.sin(i * 2.1) * 0.15, 0.08 + (i % 3) * 0.04, Math.cos(i * 1.7) * 0.12]);
-      add(g, new THREE.BoxGeometry(0.5, 0.04, 0.04), wood, [0, 0.32, -0.2]);
-    }
-  }
-  g.userData.part = part;
-  if (part) part.userData.keep = true;
-  mergeStatic(g, part ? [part] : []);
   return g;
 }
 

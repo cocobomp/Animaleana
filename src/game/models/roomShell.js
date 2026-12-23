@@ -75,8 +75,8 @@ function facade(s, o) {
   s.lampMat = mat(0xfff0c8, 0.3, { emissive: 0xffc66b, emissiveIntensity: 0 });
   add(s.upper, new THREE.BoxGeometry(0.16, 0.22, 0.16), s.lampMat, [o.doorW / 2 + 0.45, 2.0, d / 2 + 0.2], null, false);
   add(s.upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [o.doorW / 2 + 0.45, 2.13, d / 2 + 0.2], null, false);
-  const [text, bg, emoji] = o.sign;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(text, bg, '#fff8e8', emoji), roughness: 0.7 }));
+  const [text, bg] = o.sign;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshStandardMaterial({ map: signTexture(text, bg), roughness: 0.7 }));
   sign.position.set(0, h - 0.42, d / 2 + 0.13);
   s.upper.add(sign);
   for (const [x, z, alongX] of o.windows) {

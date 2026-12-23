@@ -252,7 +252,7 @@ export class CompetitionVenue {
     b.group.traverse((o) => {
       if (o.isMesh || o.isInstancedMesh) {
         o.geometry?.dispose();
-        o.material.map?.dispose?.();
+        if (!o.material.map?.userData?.shared) o.material.map?.dispose?.();
         o.material.dispose();
       }
     });
@@ -542,7 +542,7 @@ export class CompetitionVenue {
     p.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
-      o.material.map?.dispose?.();
+      if (!o.material.map?.userData?.shared) o.material.map?.dispose?.();
       o.material.dispose();
     });
     this.built.arenaPodium = null;

@@ -2,7 +2,8 @@
 // Sert au saut d'obstacles, à l'agility, aux spectacles et aux concours (src/game/Activities.js).
 
 import { SHOWGROUND, HUTCH_TOYS } from '../sim/activities.js';
-import { showgroundModel, hutchToy } from './models/course.js';
+import { showgroundModel } from './models/arenaDecor.js';
+import { hutchToy } from './models/hutchToys.js';
 import { ENCLOSURES, addBaseEnclosure, fenceColliders, enclosure } from './nav.js';
 import { t } from '../i18n.js';
 

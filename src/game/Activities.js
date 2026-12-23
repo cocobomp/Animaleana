@@ -521,7 +521,7 @@ export class Session {
     this.group.traverse((o) => {
       if (o.isMesh || o.isSprite || o.isLine) {
         if (!o.isSprite) o.geometry?.dispose(); // les sprites partagent la même géométrie
-        if (o.material.map && !o.isSprite) o.material.map.dispose();
+        if (o.material.map && !o.isSprite && !o.material.map.userData?.shared) o.material.map.dispose();
         o.material.dispose();
       }
     });
@@ -699,7 +699,7 @@ class JumpingSession extends Session {
     const st = LESSON_STEPS[this.step];
     if (o.model) {
       this.group.remove(o.model.group);
-      o.model.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } });
+      o.model.group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (!m.material.map?.userData?.shared) m.material.map?.dispose(); m.material.dispose(); } });
     }
     o.type = st.type;
     o.height = st.height;

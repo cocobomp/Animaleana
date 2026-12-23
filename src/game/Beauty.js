@@ -17,7 +17,7 @@ import { addStat, spend } from '../sim/profile.js';
 import { addCareerXp, isStarted, RANKS } from '../sim/careers.js';
 import { noteClientContest } from '../sim/clients.js';
 import { flagPair } from './models/course.js';
-import { signTexture } from './textures.js';
+import { nameTagTexture } from './textures.js';
 import { buildAvatar, animateAvatarWalk, updateAvatarLife, startAvatarGesture } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
 import { judgeLines } from '../ui/beauty.js';
@@ -651,7 +651,7 @@ class BeautySession extends Session {
     g.scene.add(this.judgeNpc.root);
     this.judgeLife = { speed: 0, busy: false };
     // Petite étiquette au-dessus de sa tête (cachée par le décor comme le reste : elle ne masque pas la carrière).
-    const judgeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(t('beauty_judgeTag'), '#23395d', '#ffffff', '🧑‍⚖️'), transparent: true, depthWrite: false }));
+    const judgeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(t('beauty_judgeTag')), transparent: true, depthWrite: false }));
     judgeSprite.scale.set(1.0, 0.25, 1);
     judgeSprite.position.set(seat.x, this.y(seat.x, seat.z) + 2.15, seat.z);
     this.group.add(judgeSprite);

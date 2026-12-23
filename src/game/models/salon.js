@@ -69,7 +69,7 @@ export function salonModel(def, label = '') {
   add(g, new THREE.BoxGeometry(0.1, 1.0, 1.4), trim, [-3 + 0.01, 1.6, -0.3]);
   // Enseigne
   if (label) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshStandardMaterial({ map: signTexture(label, '#7a4a8a', '#fff8f2', '✂️'), roughness: 0.7 }));
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshStandardMaterial({ map: signTexture(label, '#2f5a46'), roughness: 0.7 }));
     s.position.set(bx, 3.0, 2.2);
     g.add(s);
   }

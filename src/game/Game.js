@@ -1695,7 +1695,7 @@ export class Game {
       this.valley.update(wdt); // 🏮 (personnages, courses, grille)
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
-      this.petMarket.update(wdt); // 🛍️ (en ville)
+      if (i === 0) this.petMarket.update(dt); // 🛍️ (en ville : toujours à la vitesse normale, même en pause)
       this.petToys.update(wdt); // 🎾 (à la ferme)
     }
     this.player.afterSessions?.(); // rênes : à la place finale du cheval et du cavalier (saut soulevé)

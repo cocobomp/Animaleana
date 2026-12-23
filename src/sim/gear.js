@@ -33,10 +33,10 @@ export const COLORS = {
   silver: 0xbfc5cc,
   orange: 0xe8731c, // (le tapis citrouille d'Halloween)
   blue: 0x2f62b8,
-  brownWhite: 0x5e3a20,
+  brownWhite: 0x6b3c1c,
 };
 /** Deuxième couleur des objets bicolores (la cordelette brune et blanche). */
-export const SECOND_COLORS = { brownWhite: 0xf3ead9 };
+export const SECOND_COLORS = { brownWhite: 0xeadcc0 };
 
 /** Longueur de la laisse d'un chien (m) : retenue du chien (AnimalEntity) et mou du trait dessiné (Game). */
 export const LEASH_LEN = 1.6;

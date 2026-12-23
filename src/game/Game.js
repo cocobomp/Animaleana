@@ -70,7 +70,7 @@ import { updateTread } from './models/treadGrass.js';
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
-import { adoptionPrice, shopPrice, stageAgeDays } from '../sim/adoption.js';
+import { adoptionPrice, animalPrice, stageAgeDays } from '../sim/adoption.js';
 import { checkObjectives, objectiveParams } from '../sim/objectives.js';
 import { mainQuest, afterQuestsDone } from '../sim/quests.js'; // l'histoire de la ferme : fin d'un chapitre
 import { loadProfile, spend, earn, canAfford, addStat, isSandbox } from '../sim/profile.js';
@@ -3286,15 +3286,25 @@ export class Game {
       this.ui.toast(t('moreSoon'));
       return null;
     }
-    const price = shopPrice(cfg.species, cfg.breed, cfg.stage);
+    const price = animalPrice({ ...cfg, look: cfg.cross }, cfg.stage); // (cross : l'apparence d'un croisé, src/ui/crossPicker.js)
     const a = createAnimal({
-      species: cfg.species, breed: cfg.breed, colorIndex: cfg.colorIndex, sex: cfg.sex,
+      species: cfg.species, breed: cfg.breed, colorIndex: cfg.colorIndex, sex: cfg.sex, cross: cfg.cross,
       ageDays: stageAgeDays(cfg.species, cfg.stage), name: name?.trim() || undefined, location: this.profile.place, day: this.day,
       seed: cfg.seed, // (la graine de l'aperçu de l'animalerie : mêmes marques blanches)
     });
     const out = this.adopt(a, name, price, this.isHome ? 'petshop' : 'refuge');
-    if (out) this.goalDone({ kind: 'animal', species: cfg.species, breed: cfg.breed }, L(SPECIES[cfg.species].breeds.find((b) => b.id === cfg.breed)?.name));
+    if (out && !cfg.cross) this.goalDone({ kind: 'animal', species: cfg.species, breed: cfg.breed }, L(SPECIES[cfg.species].breeds.find((b) => b.id === cfg.breed)?.name));
     return out;
+  }
+
+  /** 📷 L'animal du joueur, fait d'après sa photo (src/ui/photoPet.js) : il est à lui, il vient gratuitement. */
+  welcomePet({ species, look, sex, stage }, name) {
+    if (!isOffered(species)) return null;
+    const a = createAnimal({
+      species, cross: look, sex, ageDays: stageAgeDays(species, stage), location: this.profile.place, day: this.day,
+      avoidNames: namesInUse(this.profile),
+    });
+    return this.adopt(a, name, 0, 'petshop');
   }
 
   breedingPartners(a) {

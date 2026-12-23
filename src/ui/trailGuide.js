@@ -7,8 +7,8 @@
 import { h } from './dom.js';
 import { t, ta, L, getLang } from '../i18n.js';
 import { PLACES } from '../sim/places.js';
-import { SPECIES } from '../sim/species.js';
 import { isSandbox } from '../sim/profile.js';
+import { breedLabel } from './crossName.js';
 import {
   TRAIL_GUIDE_CAREER, RANK_IDS, GROUPS, ROUTES, tgState, rankOf, rankProgress, perksOf, horseFit, gearFit, isPony, riderMood, trailReputation,
 } from '../sim/trailGuide.js';
@@ -146,7 +146,7 @@ export function openTrailPrep(ui, tg) {
       },
       h('span', { class: 'card-emoji' }, isPony(a) ? '🐴' : '🐎'),
       h('span', { class: 'card-main' }, h('b', {}, a.name),
-        h('small', {}, `${L(SPECIES.horse.breeds.find((x) => x.id === a.breed)?.name) || t('tg_pony')} · 📏 ${t(`tk_size_${sizeOf(a) ?? 'horse'}`)} · ${t('p_' + a.personality, { g: a.sex })} · 🎓 ${Math.round(a.skills.obedience)} · ❤️ ${Math.round(a.bond ?? 0)}`),
+        h('small', {}, `${breedLabel(a, { short: true }) || t('tg_pony')} · 📏 ${t(`tk_size_${sizeOf(a) ?? 'horse'}`)} · ${t('p_' + a.personality, { g: a.sex })} · 🎓 ${Math.round(a.skills.obedience)} · ❤️ ${Math.round(a.bond ?? 0)}`),
         why ? h('small', { class: 'tg-why' }, why) : null),
       h('span', { class: 'card-side' }, fit.ok && !busy ? '✅' : '⚠️'));
     });

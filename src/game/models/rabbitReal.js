@@ -1,4 +1,4 @@
-// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 6 races
+// Lapins réalistes : le lapin gris de Dakota.Hinkle (Sketchfab, « Rabbit », CC-BY 4.0) pour les 10 races
 // (src/sim/rabbitLook.js) et tous les âges, préparé et animé pour le jeu (public/models/rabbit.glb, tools/lapin/). Le
 // bélier a le même corps, ses oreilles pliées et pendantes (rabbitEars.js).
 //
@@ -19,7 +19,9 @@ import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
-import { rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { PLAIN, rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { freeCardShapes } from './furCards.js';
+import { makeRabbitCards } from './rabbitCards.js';
 import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
 import { restClip } from './rabbitRest.js';
 import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
@@ -301,6 +303,7 @@ export function realRabbitBase(gltf, kind) {
   const crouchEye = prims.eye ? clipPositions(gltf, 'idle', R, prims.eye) : null;
   const paint = landmarks(base, crouch, crouchEye);
   // Bouts des oreilles (le plus loin de leur base).
+  const earTipAt = [0, 0];
   const earTip = [0, 1].map((s) => {
     const b1 = B(s === 0 ? 'ear1L' : 'ear1R');
     const f = b1 >= 0 ? heads[b1] : heads[B('head')];
@@ -312,10 +315,12 @@ export function realRabbitBase(gltf, kind) {
       if (d > bd) {
         bd = d;
         best = _v.clone();
+        earTipAt[s] = i;
       }
     }
     return best;
   });
+  const earLand = earLandmarks(W, crouch, earTipAt);
   coat.weld = weldGroups(coat.pos, n);
   coat.nrmCalc = weldedNormals(coat.pos, coat.index, coat.weld, n);
   W.skull = softWeights(W.head, coat, HEAD_SOFT);
@@ -325,7 +330,7 @@ export function realRabbitBase(gltf, kind) {
   clips.idle = restClip(clips);
   const ext = gltf.scene.userData?.rabbit ?? {};
   Object.assign(base, {
-    land, paint, earTip, eyes: land.eyes, clips,
+    land, paint, earTip, earLand, eyes: land.eyes, clips,
     natural: { ...NATURAL_SPEED, ...(ext.naturalSpeeds ?? {}) },
     earRest: ext.earRest ?? 'up',
     cfg: MODEL[kind] ?? MODEL.up,
@@ -355,6 +360,21 @@ export function realRabbitBase(gltf, kind) {
   }
   gltf.userData.rabbitBase = base;
   return base;
+}
+
+/** Base et bout de chaque oreille sur la peau accroupie pos (la robe et les mèches s'y repèrent). tips : sommets des bouts. */
+function earLandmarks(W, pos, tips) {
+  return [0, 1].map((s) => {
+    const root = V();
+    let n = 0;
+    for (let i = 0; i < W.tail.length; i++) {
+      const w = W.ear[i * 2 + s];
+      if (w < 0.15 || w > 0.6) continue;
+      root.add(_v.fromArray(pos, i * 3));
+      n++;
+    }
+    return { root: root.divideScalar(Math.max(1, n)), tip: V().fromArray(pos, tips[s] * 3) };
+  });
 }
 
 /** Avant d'une patte posée (doigts) : écart au milieu du corps, bout (z), demi-largeur. leg : 0 avant, 2 arrière (gauche). */
@@ -550,6 +570,7 @@ export function deformRabbit(base, B) {
       EP.set([p.x, p.y, p.z], i * 3);
     }
   }
+  if (EP) EC.forEach((c, k) => roundLids({ P, coat, midX: L.midX, c, r: base.eyes[k].r * B.head * B.eyes }));
   // 7. Oreilles : longueur (le long de leur axe, depuis la base), largeur, écartées vers l'extérieur.
   for (let s = 0; s < 2; s++) {
     const sd = s === 0 ? 1 : -1;
@@ -650,23 +671,13 @@ export function deformRabbit(base, B) {
   }
   // 10. Poil : long (angora : partout, moins sur le bout des pattes, le museau et les oreilles ; poussé le long de la
   //     normale), crinière du tête de lion (nuque, joues, cou, poitrail), jupe (bas des flancs) ; ras (rex).
-  const furW = new Float32Array(n);
+  let furW = new Float32Array(n);
   if (Math.abs(B.fur) > 0.0005 || B.mane > 0.0005 || B.skirt > 0) {
     const nr = weldedNormals(P, coat.index, coat.weld, n);
-    const r0 = coat.pos;
-    for (let i = 0; i < n; i++) {
-      p.fromArray(P, i * 3);
-      _w.fromArray(nr, i * 3);
-      const k = furWeights(base, i, r0);
-      const nz = B.fur > 0.004 ? 0.8 + 0.4 * fbm(p.x * 120, p.y * 120, p.z * 120) : 1;
-      let push = B.fur * k.body * nz + B.mane * k.mane * (1 - W.head[i] * (0.5 + 0.5 * smooth(-0.35, 0.25, k.fz))) * (0.75 + 0.5 * nz) + B.skirt * 0.03 * k.skirt * nz;
-      if (B.fur < 0) push = B.fur * k.body;
-      // (pli de la nuque derrière les oreilles : poussée, sa lèvre faisait un capuchon sombre)
-      else push *= smooth(0, 0.6, outward(base, i, nr));
-      furW[i] = push;
-      p.addScaledVector(_w, push);
-      P.set([p.x, p.y, p.z], i * 3);
-    }
+    for (let i = 0; i < n; i++) furW[i] = furPush(base, B, { i, at: p.fromArray(P, i * 3), nr });
+    // (lissée le long de la peau : au pied des oreilles, elle faisait un capuchon sombre)
+    if (B.fur >= 0) furW = softWeights(furW, coat, PUSH_BLUR);
+    for (let i = 0; i < n; i++) p.fromArray(P, i * 3).addScaledVector(_w.fromArray(nr, i * 3), furW[i]).toArray(P, i * 3);
   }
   // Normales : celles du modèle, tournées comme la surface.
   const nDef = weldedNormals(P, coat.index, coat.weld, n);
@@ -680,6 +691,86 @@ export function deformRabbit(base, B) {
     N.set([_w.x, _w.y, _w.z], i * 3);
   }
   return { pos: P, nrm: N, heads: H, eyePos: EP, eyeNrm: EN, eyeCenters: EC, furW, nDef };
+}
+
+/** Passes de lissage de la poussée du poil. */
+const PUSH_BLUR = 3;
+
+/** De combien le poil de la race pousse la peau au sommet i (m, le long de sa normale nr ; at : sa place). */
+function furPush(base, B, { i, at, nr }) {
+  const k = furWeights(base, i, base.prims.coat.pos);
+  if (B.fur < 0) return B.fur * k.body;
+  const nz = B.fur > 0.004 ? 0.8 + 0.4 * fbm(at.x * 120, at.y * 120, at.z * 120) : 1;
+  const mane = B.mane * k.mane * (1 - base.W.head[i] * (0.5 + 0.5 * smooth(-0.35, 0.25, k.fz))) * (0.75 + 0.5 * nz);
+  return (B.fur * k.body * nz + mane + B.skirt * 0.03 * k.skirt * nz) * smooth(0, 0.6, outward(base, i, nr));
+}
+
+/** Ouverture ronde des paupières : axe du regard (x vers le côté), demi-angle, et jusqu'où la peau autour suit (rad). */
+const LIDS = { gaze: [0.9, 0.16, 0.42], open: 0.8, reach: 0.62, blur: 0.4, snug: 1.05 };
+
+/** Repère d'un œil (globe c, r), tourné vers son regard : place(v) → { rho (rayons), theta (écart au regard), phi (tour) }. */
+function gazeFrame({ midX, c, r }) {
+  const side = Math.sign(c.x - midX) || 1;
+  const gaze = V(LIDS.gaze[0] * side, LIDS.gaze[1], LIDS.gaze[2]).normalize();
+  const right = V(0, 1, 0).cross(gaze).normalize();
+  const up = gaze.clone().cross(right);
+  return {
+    place: (v) => {
+      const rho = v.length();
+      return { rho: rho / r, theta: Math.acos(clamp(v.dot(gaze) / rho, -1, 1)), phi: Math.atan2(v.dot(up), v.dot(right)) };
+    },
+    point: (v, { rho, theta, phi }) => v.copy(gaze).multiplyScalar(Math.cos(theta)).addScaledVector(right, Math.sin(theta) * Math.cos(phi))
+      .addScaledVector(up, Math.sin(theta) * Math.sin(phi)).multiplyScalar(rho * r),
+  };
+}
+
+/** Bord des paupières : là où les arêtes de la peau percent le globe, du côté du regard. */
+function lidRim({ coat, r, at, place }) {
+  const rim = [];
+  const { index } = coat;
+  for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = at(index[t + k]).clone();
+    const b = at(index[t + ((k + 1) % 3)]);
+    const [la, lb] = [a.length() / r - 1, b.length() / r - 1];
+    if (la * lb >= 0) continue;
+    const p = place(a.lerp(b, la / (la - lb)));
+    if (p.theta < 1.25) rim.push(p);
+  }
+  return rim;
+}
+
+/** Écart au regard du bord des paupières (rim), lissé, dans la direction phi. */
+function lidEdge(rim, phi) {
+  let sum = 0;
+  let total = 0;
+  for (const p of rim) {
+    const d = Math.atan2(Math.sin(p.phi - phi), Math.cos(p.phi - phi)) / LIDS.blur;
+    const w = Math.exp(-d * d);
+    sum += w * p.theta;
+    total += w;
+  }
+  return sum / total;
+}
+
+/**
+ * Paupières rondes : sur le modèle, la fente est penchée vers le nez (un regard fâché) et la peau s'écarte du globe en
+ * bas. Le bord des paupières (là où la peau P sort du globe c, r) est ramené sur un cercle autour du regard, contre lui.
+ */
+function roundLids({ P, coat, midX, c, r }) {
+  const { place, point } = gazeFrame({ midX, c, r });
+  const at = (i) => _v.fromArray(P, i * 3).sub(c);
+  const rim = lidRim({ coat, r, at, place });
+  if (rim.length < 8) return;
+  for (let i = 0; i < coat.count; i++) {
+    const v = at(i);
+    if (v.length() > 2.1 * r) continue;
+    const { rho, theta, phi } = place(v);
+    const edge = lidEdge(rim, phi);
+    const near = 1 - smooth(edge + 0.06, edge + LIDS.reach, theta);
+    if (!(near > 0)) continue;
+    const snug = rho > LIDS.snug ? rho + (LIDS.snug - rho) * near * near * 0.8 : rho;
+    point(v, { rho: snug, theta: theta + (LIDS.open - edge) * near, phi }).add(c).toArray(P, i * 3);
+  }
 }
 
 /**
@@ -1024,6 +1115,7 @@ function releaseShape(S) {
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
     for (const g of [x.coatGeo, x.eyeGeo, x.cardGeo, x.lodCoat, x.lodEye]) g?.dispose();
+    freeCardShapes(x.cards);
   }
 }
 
@@ -1060,7 +1152,7 @@ function shapeFor(base, B) {
     g.userData.shared = true;
     return g;
   };
-  S = { key, B, D, heads: D.heads, users: 1 };
+  S = { key, B, D, heads: D.heads, users: 1, cards: new Map() };
   // (cmpFur : épaisseur du poil long poussé, rabbitCoat.js GROUND_V — couché contre le sol au lieu d'y entrer)
   S.coatGeo = geo(D.pos, D.nrm, coat, D.furW.some((x) => x > 0.0005) ? { ...base.attrs, cmpFur: new THREE.BufferAttribute(D.furW, 1) } : base.attrs);
   S.eyeGeo = base.prims.eye ? geo(D.eyePos, D.eyeNrm, base.prims.eye, base.eyeAttrs) : null;
@@ -1104,6 +1196,32 @@ function measureRabbit(base, D, B) {
     if (W.nose[i] > 0.6 && _v.z > noseTip.z && Math.abs(_v.x - L.midX) < nearAxis) noseTip = _v.clone();
   }
   return { hipZ, shZ, skullTop, noseTip, elbowY: (H[I('radiusL')].y + H[I('radiusR')].y) / 2, headY: HJ.y };
+}
+
+/**
+ * Oreilles d'une race, pour semer leur poil (rabbitCards.js) : earAt(p), place le long de l'oreille (0 à la base, 1 au
+ * bout) ; leur axe au repos ; earIn, le côté de leur creux.
+ */
+function earLines(base, S) {
+  const lines = base.earLand.map(({ root, tip }) => {
+    const axis = tip.clone().sub(root);
+    return { root, axis, k: 1 / axis.lengthSq() };
+  });
+  const axisOf = (s) => {
+    const i = base.index.get(s ? 'ear1R' : 'ear1L');
+    return base.earTip[s].clone().sub(base.heads[i]).normalize();
+  };
+  const { earDrop } = S.B;
+  return {
+    isLop: !!earDrop,
+    earIn: V(...(earDrop ? LOP_EAR_IN : base.cfg.earIn)).normalize(),
+    earAxisL: axisOf(0),
+    earAxisR: axisOf(1),
+    earAt({ x, y, z, out }) {
+      const { root, axis, k } = lines[out > 0 ? 0 : 1];
+      return clamp(((x - root.x) * axis.x + (y - root.y) * axis.y + (z - root.z) * axis.z) * k, 0, 1);
+    },
+  };
 }
 
 // ------------------------------------------------------------------ construction
@@ -1200,6 +1318,23 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
       return sm;
     },
   });
+  // Mèches (furCards.js) : dans les gros plans des soins, elles remplacent les couches et les cartes de la race.
+  let isCloseUp = false;
+  const isShorn = () => model.cut === 'court' || model.cut === 'tonte';
+  const dressFur = () => {
+    model.cards?.dispose();
+    model.cards = isCloseUp ? makeRabbitCards({
+      B, uniforms, store: S.cards, geo: S.coatGeo, coat: coatMat, ears: earLines(base, S), parent: root, hb,
+      make: (g, m) => {
+        const cm = new PetMesh(g, m, hb);
+        cm.bind(skeleton, new THREE.Matrix4());
+        return cm;
+      },
+    }) : null;
+    uniforms.cPlain.value = model.cards ? PLAIN.under : PLAIN.none;
+    shells.setCount(model.cards ? 0 : furShellCount(furPlan.n, { closeUp: isCloseUp }));
+    if (cardMesh) cardMesh.visible = !model.cards && !isShorn();
+  };
   const M = S.measure;
   const Lt = Math.abs(M.shZ - M.hipZ) + 0.14;
   root.add(contactShadow(base.land.halfW * B.girth + 0.02, Lt * 0.95));
@@ -1280,6 +1415,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   model.setLod = (level, near = true) => {
     const l = S.lodCoat && level ? 1 : 0;
     shells.setNear(!l && near);
+    model.cards?.setShown(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
@@ -1288,10 +1424,16 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   };
   // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil, et quelques-unes en qualité
   // moyenne (furShells.js furShellCount).
-  model.setFurCloseUp = (on) => shells.setCount(furShellCount(furPlan.n, { closeUp: !!on }));
+  model.setFurCloseUp = (on) => {
+    isCloseUp = !!on;
+    dressFur();
+  };
   model.staticPose = (kind = 'crouch') => model.anim.staticPose(kind);
   model.photoPose = () => model.anim.staticPose('crouch');
-  model.setCoat = (lk2) => setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
+  model.setCoat = (lk2) => {
+    setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
+    model.cards?.refresh();
+  };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader (styles du lapin :
   // court, cœur, concours). null : poil de la race.
   model.setCut = (style) => {
@@ -1301,9 +1443,11 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
       concours: [0.1 * f, 0.2 * f, 0, 0.003], tonte: [-0.8 * f, -0.8 * f, -0.5 * f, -0.5 * f],
     }[style] ?? [0, 0, 0, 0];
     uniforms.cCut.value.set(...cut);
+    const trimBefore = uniforms.cShellCut.value;
     uniforms.cShellCut.value = furShellCut(cut[0], f);
-    if (cardMesh) cardMesh.visible = !(style === 'court' || style === 'tonte');
     model.cut = style ?? null;
+    if (model.cards && Math.abs(trimBefore - uniforms.cShellCut.value) > 1e-3) dressFur();
+    else if (cardMesh) cardMesh.visible = !model.cards && !isShorn();
   };
   let disposed = false;
   model.dispose = () => {
@@ -1311,6 +1455,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
     disposed = true;
     model.anim.dispose();
     shells.dispose();
+    model.cards?.dispose();
     for (const m of [coatMat, eyeMesh?.material, cardMesh?.material, whiskers.material]) m?.dispose?.();
     whiskers.geometry.dispose();
     releaseShape(S);

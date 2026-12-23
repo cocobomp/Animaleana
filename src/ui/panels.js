@@ -62,6 +62,9 @@ import { openDayButton, fosterNote } from './openDay.js'; // 🎪 portes ouverte
 import { isFoster } from '../sim/openDay.js';
 import { difficultySettings, vitalChip, vitalBadge, criticalFirst, memorialLine } from './difficulty.js'; // 🌱/🔥
 import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
+import { breedLabel } from './crossName.js'; // 🐾 croisés
+import { crossStrip } from './crossPicker.js';
+import { photoPetCard } from './photoPet.js'; // 📷 son animal d'après une photo
 import { emergencyVetFree } from '../game/vitals.js';
 import { addFarmKindButton } from './farmKindsPanel.js'; // ➕ ajouter un élevage (src/sim/farmKinds.js)
 import { hasFarmKind } from '../sim/farmKinds.js';
@@ -71,10 +74,7 @@ const CARE_ICONS = {
   feed: '🍖', water: '💧', brush: '🧽', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚', treat: '🍪',
 };
 
-export function breedName(a) {
-  if (a.breed === 'mix') return t('mixBreed');
-  return L(getBreed(a.species, a.breed)?.name);
-}
+export const breedName = (a) => breedLabel(a); // (« Croisé border collie × berger australien » : src/ui/crossName.js)
 
 /** Prénom proposé à l'adoption : celui du refuge, sauf si un de nos animaux le porte déjà. */
 function suggestedName(profile, name) {
@@ -1089,6 +1089,7 @@ export function openShop(ui, choice = null) {
     const coat = coatLabel(breed.colors[st.colorIndex % breed.colors.length], st.sex);
     return [
       h('p', { class: 'note' }, g.isHome ? t('shopHelp') : t('breederHelp')),
+      g.isHome ? photoPetCard(ui) : null,
       moreSoonNote(),
       hensCard(),
       h('h3', {}, t('species')),
@@ -1099,6 +1100,7 @@ export function openShop(ui, choice = null) {
           h('b', {}, `${breed.from?.flag ? `${breed.from.flag} ` : ''}${L(breed.name)}`),
           h('small', {}, [coat, `${st.sex === 'f' ? '♀' : '♂'} ${t(st.sex === 'f' ? 'female' : 'male')}`, t(`stage_${st.stage}`)].filter(Boolean).join(' · ')),
           sandbox ? null : h('small', {}, `${price} 🪙`))),
+      crossStrip(ui, st.species), // 🐾 un croisé de deux races, et des mélanges célèbres (src/ui/crossPicker.js)
       h('h3', {}, t('breed')),
       h('div', { class: 'cards' }, breeds.map((b) => h('button', {
         class: `card ${b.id === st.breed ? 'selected' : ''}`,

@@ -2,6 +2,8 @@
 
 import { SPECIES, SPECIES_IDS, isOffered, offeredSpeciesIds } from './species.js';
 import { createAnimal } from './animal.js';
+import { crossPrice, isCross } from './crossBreed.js';
+import { newCrossLook } from './crossLook.js';
 import { DAYS_PER_YEAR } from './time.js';
 import { seeded, pick, hashString } from './rng.js';
 
@@ -56,9 +58,27 @@ export function shopPrice(speciesId, breedId, stage = 'young') {
   return Math.round(((breed?.price ?? sp.price * breedFactor) * ageFactor) / 5) * 5;
 }
 
+/** Prix d'un animal de cet âge : celui de sa race, ou de ses deux races (croisé). */
+export function animalPrice({ species, breed, look }, stage = 'young') {
+  if (!isCross(look)) return shopPrice(species, breed, stage);
+  return crossPrice(...look.mix.map((id) => shopPrice(species, id, stage)));
+}
+
 /** Races vendues : à l'animalerie de la maison, les races courantes et locales ; en voyage, celles de l'élevage local. */
 export function shopBreeds(placeId, isHome) {
   return breedsFor(placeId, isHome);
+}
+
+/** Au refuge de la maison, un chien, un chat ou un lapin sur trois est un croisé de deux races courantes. */
+const SHELTER_CROSS = { species: ['dog', 'cat', 'rabbit'], chance: 1 / 3 };
+
+/** L'apparence d'un croisé du refuge (la même chaque fois qu'on relit la liste), ou null : une race pure. */
+function shelterCross(key, { species, breed }, pool) {
+  if (!SHELTER_CROSS.species.includes(species)) return null;
+  const rng = seeded(`cross-${key}`); // (à part : le reste de la liste ne change pas)
+  const others = pool.filter((p) => p.species === species && p.breed.id !== breed.id);
+  if (!others.length || rng() > SHELTER_CROSS.chance) return null;
+  return newCrossLook(species, [breed.id, pick(others, rng).breed.id], { rng });
 }
 
 /**
@@ -92,7 +112,8 @@ export function adoptionCandidates(placeId, day, adoptedKeys = [], isHome = fals
       : sp.adultYears * DAYS_PER_YEAR + rng() * sp.lifespanYears * 0.45 * DAYS_PER_YEAR;
     // (seed : les marques de sa robe, les mêmes chaque fois qu'on relit la liste : l'animal vu dans son box du refuge,
     // sa vignette et l'animal adopté sont le même)
-    const animal = createAnimal({ species, breed: breed.id, ageDays, rng, location: placeId, day, seed: hashString(key) % SEED_RANGE });
+    const cross = isHome ? shelterCross(key, { species, breed }, pool) : null;
+    const animal = createAnimal({ species, breed: breed.id, cross, ageDays, rng, location: placeId, day, seed: hashString(key) % SEED_RANGE });
     animal.adoptKey = key;
     if (!adoptedKeys.includes(key)) out.push(animal);
   }

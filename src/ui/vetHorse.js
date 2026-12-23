@@ -15,6 +15,7 @@
 import { animalShape, coatColors, shade, css, makeRng, horseLegK, horseGeom } from './minigames/draw.js';
 import { horseBreedOf, horseBuild, foalBuild, horseCoatTraits } from '../sim/horseLook.js';
 import { lifeStage } from '../sim/animal.js';
+import { crossSig } from '../sim/crossBreed.js';
 
 const TAU = Math.PI * 2;
 /** La tête est un peu agrandie autour de l'œil (qui reste à sa place, comme les zones de l'examen). */
@@ -76,7 +77,7 @@ export function vetBuild(a) {
 const BUILDS = new Map();
 /** Gabarit gardé en cache (il est relu à chaque image). */
 function buildOf(a) {
-  const key = `${a?.breed ?? ''}|${a?.look?.breed ?? ''}|${a?.look?.fluff ?? 1}|${a?.ageDays ?? ''}|${a?.birthDay ?? ''}|${a?.look?.coat ?? ''}`;
+  const key = `${a?.breed ?? ''}|${a?.look?.breed ?? ''}${crossSig(a?.look)}|${a?.look?.fluff ?? 1}|${a?.ageDays ?? ''}|${a?.birthDay ?? ''}|${a?.look?.coat ?? ''}`;
   let B = BUILDS.get(key);
   if (!B) {
     B = vetBuild(a);

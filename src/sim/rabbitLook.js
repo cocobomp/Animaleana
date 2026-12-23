@@ -1,6 +1,6 @@
 // Gabarit des lapins réalistes (src/game/models/rabbitReal.js) : quel modèle 3D prend chaque lapin et ses proportions.
 //
-// Un seul modèle sert aux 6 races (src/sim/species.js, SPECIES.rabbit) : le lapin gris de Dakota.Hinkle (CC-BY 4.0,
+// Un seul modèle sert aux 10 races (src/sim/species.js, SPECIES.rabbit) : le lapin gris de Dakota.Hinkle (CC-BY 4.0,
 // oreilles dressées). Chaque race est obtenue en le déformant par ses os (pattes,
 // dos, tronc, encolure, tête, museau, oreilles, queue) et en poussant la peau pour le poil (angora, crinière du tête de
 // lion) ; des cartes de poils frangent la silhouette (poil long de l'angora, crinière et jupe du tête de lion, pinceaux
@@ -8,6 +8,7 @@
 // d'origine (1 : comme lui ; le lapin de Dakota est un lapin commun rond à poil court). Rien ici ne dépend de three.js
 // (tests en node).
 
+import { crossSheet } from './crossSheets.js';
 import { SPECIES } from './species.js';
 
 /**
@@ -34,13 +35,21 @@ export const RABBIT_BUILDS = {
   // Bélier : longues oreilles tombantes, tête large et forte au museau court, corps trapu.
   belier: { legs: 0.84, back: 0.74, girth: 1.36, head: 1.32, headW: 1.16, snout: 0.58, muzzleW: 0.94, neck: 0.5, eyes: 0.95, earLen: 1.19, earW: 0.66, earDrop: 1 },
   // Angora : une boule de poils longs (corps, pattes, joues), pinceaux au bout des oreilles.
-  angora: { girth: 1.04, head: 1.1, headW: 1.1, snout: 0.86, neck: 0.88, earLen: 0.94, fur: 0.026, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
+  angora: { girth: 1.04, head: 1.1, headW: 1.1, snout: 0.86, neck: 0.88, earLen: 0.94, fur: 0.03, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
   // Rex : poil ras et velouté (comme une peluche rase), oreilles épaisses, corps bien rond.
   rex: { girth: 1.08, back: 0.95, head: 1.12, headW: 1.1, snout: 0.86, muzzleW: 1.06, neck: 0.85, tail: 1.2, earLen: 0.92, earW: 1.12, fur: -0.002, velvet: 1 },
   // Géant des Flandres (taille de la race : 1,6) : long dos, grosses pattes, grandes oreilles larges.
   geant_flandres: { legs: 1.05, legW: 1.14, back: 1.24, girth: 1.08, head: 1.08, headW: 1.1, snout: 0.96, muzzleW: 1.06, neck: 0.92, tail: 1.2, earLen: 1.2, earW: 1.18 },
   // Tête de lion : petit et rond, crinière autour de la tête et du cou, jupe sur les flancs, oreilles courtes.
   tete_de_lion: { back: 0.9, girth: 1.06, head: 1.12, headW: 1.06, snout: 0.85, neck: 0.78, eyes: 0.98, earLen: 0.6, earW: 0.95, mane: 0.024, maneCards: 1, cardLen: 0.045, skirt: 0.45, fur: 0.004 },
+  // Hollandais : petit, court et rond, oreilles courtes, joues pleines.
+  hollandais: { back: 0.88, girth: 1.1, head: 1.18, headW: 1.12, snout: 0.82, neck: 0.76, earLen: 0.76, earW: 1.02 },
+  // Papillon anglais : élancé, haut sur pattes, dos arqué, grandes oreilles.
+  papillon_anglais: { legs: 1.06, back: 1.08, girth: 0.97, head: 1.04, headW: 1.02, snout: 0.94, neck: 0.95, earLen: 1.02 },
+  // Californien : rond et musclé, grosses pattes, oreilles moyennes.
+  californien: { legW: 1.1, back: 1.0, girth: 1.17, head: 1.1, headW: 1.1, snout: 0.86, muzzleW: 1.06, neck: 0.78, tail: 1.15, earLen: 0.92, earW: 1.1 },
+  // Blanc de Hotot : compact et arrondi, tête large, oreilles assez courtes.
+  hotot: { back: 0.94, girth: 1.15, head: 1.14, headW: 1.12, snout: 0.84, muzzleW: 1.02, neck: 0.8, earLen: 0.84, earW: 1.06 },
 };
 
 const breedById = (id) => SPECIES.rabbit.breeds.find((b) => b.id === id) ?? null;
@@ -88,11 +97,12 @@ export function rabbitBuild(look = {}, stage = 'adult') {
   // (lapereau croisé : un bélier né d'un parent aux oreilles dressées garde son look ; il a les proportions de sa race,
   // oreilles tombantes ou dressées selon son look)
   const builds = lop && id !== 'belier' ? { ...RABBIT_BUILDS[id], earLen: 1, earW: 1.1, earOut: 0, earDrop: 1 } : !lop && id === 'belier' ? {} : RABBIT_BUILDS[id];
-  const B = { ...ONE, model: 'up', ...builds };
+  const crossed = crossSheet('rabbit', look, { table: RABBIT_BUILDS, one: ONE });
+  const B = { ...ONE, model: 'up', ...(crossed ?? builds) };
   // Poil plus long ou plus court que la race (look.fluff : lapereau d'un angora et d'un rex…).
   const fluff = look.fluff ?? breedById(id)?.fluff ?? 1;
   const own = breedById(id)?.fluff ?? 1;
-  if (Math.abs(fluff - own) > 0.05 && !(B.cards > 0)) {
+  if (!crossed && Math.abs(fluff - own) > 0.05 && !(B.cards > 0)) {
     const k = Math.max(0, fluff - 1) / 0.45;
     B.fur = Math.max(B.fur, 0.03 * k);
     if (k > 0.5) Object.assign(B, { cards: Math.min(1, k), cardLen: 0.05 * k });

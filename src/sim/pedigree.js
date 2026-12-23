@@ -4,6 +4,8 @@
 // petits-enfants les retrouvent encore. Un animal acheté ou recueilli n'a pas de parents connus : « Inconnu ».
 // Logique pure (tests/pedigree.test.js) ; l'écran : src/ui/familyBook.js.
 
+import { isCross } from './crossBreed.js';
+
 /** Ce qu'on garde d'un animal pour son arbre : de quoi refaire sa vignette (robe, graine), son nom, sa race. */
 export function familyRecord(a) {
   const look = a.look ?? {};
@@ -15,7 +17,8 @@ export function familyRecord(a) {
     breed: a.breed,
     ageDays: a.ageDays ?? 0,
     parents: validParents(a.parents),
-    look: {
+    // (un croisé : toute son apparence, elle n'est pas au catalogue)
+    look: isCross(look) ? { ...look } : {
       coat: look.coat, secondary: look.secondary, pattern: look.pattern, seed: look.seed, colorName: look.colorName,
       breed: look.breed, // (le gabarit d'un croisé : la race de son parent principal)
     },

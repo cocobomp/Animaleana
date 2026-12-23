@@ -9,7 +9,8 @@
 //
 // Robes (src/sim/species.js, SPECIES.rabbit) : unie (noir, blanc, crème), « agouti » quand la seconde couleur est plus
 // claire (ventre, dessous de la queue, menton, tour des yeux et intérieur des pattes clairs : gris, fauve, castor,
-// lynx, roux), panachée (« patches » : fond blanc, oreilles, tour des yeux et taches du dos colorés).
+// lynx, roux), panachée (« patches » : fond blanc, oreilles, tour des yeux et taches du dos colorés), et les dessins de
+// races (rabbitDrawings.js : hollandais, papillon anglais, californien, blanc de Hotot).
 // Les lapereaux de parents différents ont des couleurs mélangées : n'importe quelle couleur convient. Poil ras et
 // velouté du rex (grain effacé, reflet doux) ; yeux de la race (rubis de l'angora blanc). Le même shader pousse la peau
 // le long de la normale (embonpoint, respiration, coupe du salon) et fait frémir le nez (renifler).
@@ -18,10 +19,14 @@ import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
+import { RABBIT_DRAWINGS_F } from './rabbitDrawings.js';
 
 const MAX_KEEP = 4;
 
-export const RABBIT_PATTERN_ID = { solid: 0, agouti: 1, patches: 2 };
+export const RABBIT_PATTERN_ID = { solid: 0, agouti: 1, patches: 2, dutch: 3, butterfly: 4, points: 5, rings: 6 };
+
+/** Poils peints dans la robe (cPlain) : tous ; presque plus sous les mèches (rabbitCards.js) ; aucun dans leur teinte. */
+export const PLAIN = { none: 0, under: 0.85, lock: 1 };
 
 const hexLum = (c) => {
   const r = ((c >> 16) & 255) / 255;
@@ -37,16 +42,17 @@ const hexLum = (c) => {
 export function rabbitCoatPlan(look = {}, build = null) {
   const base = look.coat ?? 0x8f8a84;
   const sec = look.secondary ?? base;
-  let pattern = look.pattern === 'patches' ? 'patches' : 'solid';
+  let pattern = look.pattern in RABBIT_PATTERN_ID ? look.pattern : 'solid';
   // (unie aux deux couleurs différentes : lapin agouti, dessous et tour des yeux de la seconde couleur)
   if (pattern === 'solid' && sec !== base) pattern = 'agouti';
-  if (pattern === 'patches' && sec === base) pattern = 'solid';
+  if (sec === base) pattern = 'solid';
   const lum = hexLum(base);
   const P = {
     pattern, base, sec,
     eye: look.eye ?? 0x2a1a10,
     velvet: build?.velvet ?? 0,
     plush: build?.plush ?? 0,
+    mane: build?.mane ? 1 : 0,
     dark: lum < 0.06,
     light: lum > 0.75,
     seed: ((look.seed ?? 7) % 997) * 0.731,
@@ -54,6 +60,7 @@ export function rabbitCoatPlan(look = {}, build = null) {
   // Truffe : rose pour les robes claires (et l'albinos aux yeux rubis), rose-brun pour les moyennes, brun-gris pour les
   // foncées.
   P.nose = lum > 0.55 ? 0xe2a4a6 : lum < 0.08 ? 0x4a3a38 : 0xb48a86;
+  if (pattern === 'points' || pattern === 'butterfly') P.nose = 0x4a3a38; // (nez de la couleur du dessin)
   return P;
 }
 
@@ -65,25 +72,36 @@ export function makeRabbitCoatUniforms() {
     cBase: { value: new THREE.Color() },
     cSec: { value: new THREE.Color() },
     cNoseC: { value: new THREE.Color() },
-    cHair: { value: new THREE.Vector4(0, 0, 0, 0) }, // velours, peluche
+    cHair: { value: new THREE.Vector4(0, 0, 0, 0) }, // velours, peluche, crinière
     cSeed: { value: 0 },
     cFat: { value: 0 }, // poussée du ventre et des flancs (m)
     cBreath: { value: 0 }, // poussée de la cage thoracique (m)
     cSniff: { value: 0 }, // nez qui frémit (m, vers le haut)
     cWet: { value: 0 },
+    cPlain: { value: PLAIN.none },
     // Coupe du salon (m, le long de la normale) : tronc, crinière (cou et tête), pattes, pompon.
     cCut: { value: new THREE.Vector4(0, 0, 0, 0) },
     cEyeC: { value: new THREE.Color() },
   };
 }
 
+/** Saturation (TSL) au-delà de laquelle une robe rousse est ramenée vers le fauve : posée telle quelle, elle virait à l'orange. */
+const MAX_SAT = 0.5;
+const _hsl = {};
+
+/** Couleur de robe hex, sans orange fluo. */
+function coatColor(color, hex) {
+  const { h, s, l } = color.setHex(hex).getHSL(_hsl);
+  return s > MAX_SAT ? color.setHSL(h + 0.012, MAX_SAT + (s - MAX_SAT) * 0.25, l) : color;
+}
+
 /** Applique une robe (rabbitCoatPlan) aux uniformes. */
 export function setRabbitCoat(u, P) {
   u.cPat.value = RABBIT_PATTERN_ID[P.pattern] ?? 0;
-  u.cBase.value.setHex(P.base);
-  u.cSec.value.setHex(P.sec);
+  coatColor(u.cBase.value, P.base);
+  coatColor(u.cSec.value, P.sec);
   u.cNoseC.value.setHex(P.nose);
-  u.cHair.value.set(P.velvet, P.plush, 0, 0);
+  u.cHair.value.set(P.velvet, P.plush, P.mane, 0);
   u.cSeed.value = P.seed;
   u.cEyeC.value.setHex(P.eye);
 }
@@ -175,6 +193,7 @@ uniform vec3 cEyeC;
 uniform vec4 cHair;
 uniform float cSeed;
 uniform float cWet;
+uniform float cPlain;
 uniform vec4 cLand;
 uniform vec4 cHead;
 uniform vec4 cEye;
@@ -217,6 +236,7 @@ vec3 cmpHsv(vec3 c) {
   float d = q.x - min(q.w, q.y);
   return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
 }
+${RABBIT_DRAWINGS_F}
 // Couleur de la robe à un endroit du corps (repos).
 vec3 rabbitCoat(vec3 p, vec4 part) {
   float ear = part.x;
@@ -234,6 +254,7 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
   vec3 sd = vec3(cSeed, cSeed * 0.37, cSeed * 0.71);
   float n1 = cmpNoise(q * 3.0 + sd);
   float n2 = cmpNoise(q * 9.0 + 5.0 + sd);
+  if (cPat > 2.5) return mix(cBase, cSec, clamp(rabbitDrawing(p, part, n2), 0.0, 1.0));
   // dessous : ventre, intérieur des pattes, menton et gorge, dessous de la queue ; tour des yeux
   float belly = trunk * (1.0 - smoothstep(0.08, 0.4, h + (n2 - 0.5) * 0.12)) * (1.0 - legs * 0.3);
   float inLeg = legs * (1.0 - smoothstep(0.35, 0.7, h)) * smoothstep(0.004, 0.02, 0.03 - ax * 0.4);
@@ -255,6 +276,9 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
     c = mix(cBase, cSec, clamp(under, 0.0, 1.0));
     // oreilles bordées plus sombre, nuque un peu rousse chez les agoutis
     c = mix(c, cBase * 0.7, ear * smoothstep(0.6, 0.95, n2) * 0.3);
+    // crinière plus pâle que le corps (tête de lion)
+    float mane = max(face * (1.0 - smoothstep(cEye.z - 0.032, cEye.z - 0.006, p.z)), trunk * smoothstep(0.84, 1.05, u));
+    c = mix(c, cSec, cHair.z * mane * (0.35 + 0.35 * n2));
   } else {
     // panaché (« broken ») : fond blanc ; oreilles, tour des yeux, raie du dos et taches colorés ; museau blanc
     // (un nez sombre sur une tête blanche faisait une truffe de chien)
@@ -306,10 +330,14 @@ if (cOn > 0.5) {
     detail = mix(detail, 1.0 + (detail - 1.0) * 0.65, cHair.y);
     // (oreilles : poil ras, sans les mouchetures de la photo)
     detail = mix(detail, 1.0 + (detail - 1.0) * 0.4, vCmpPart.x);
+    detail = mix(detail, 1.0, cPlain);
   }
   vec3 coat = rabbitCoat(vCmpPos, vCmpPart);
   float l = dot(coat, LUM);
   detail = mix(detail, sqrt(detail), smoothstep(0.3, 0.8, l));
+  float isLock = step(0.9, cPlain);
+  // (mèches : un poil blanc garde ses ombres, posé tel quel il était brûlé par le soleil)
+  coat *= mix(1.0, 0.84, isLock * smoothstep(0.45, 0.85, l));
   vec3 nc = min(coat * detail, vec3(1.0));
   // velours du rex : grain serré et doux (effacé de loin)
   float fwC = length(fwidth(vCmpPos));
@@ -323,12 +351,12 @@ if (cOn > 0.5) {
     // (robe fauve de la tête de lion : unie, à peine ombrée)
     float gris = 1.0 - 0.75 * smoothstep(0.25, 0.5, cBase.r - cBase.b);
     float back = clamp(1.0 - distance(coat, cBase) / max(0.05, distance(cSec, cBase)), 0.0, 1.0) * (1.0 - 0.75 * vCmpPart.x);
-    nc *= mix(1.0, 0.78 + 0.3 * smoothstep(0.2, 0.8, tuft) + 0.4 * (tick - 0.5), back * gris * mix(0.8, 0.45, vCmpPart.z));
+    nc *= mix(1.0, 0.78 + 0.3 * smoothstep(0.2, 0.8, tuft) + 0.4 * (tick - 0.5), back * gris * mix(0.8, 0.45, vCmpPart.z) * (1.0 - 0.6 * cPlain));
   }
   if (cHair.x > 0.0) nc *= mix(1.0, 0.93 + 0.12 * cmpNoise(CMP_ROT * vCmpPos * 900.0), cHair.x * (1.0 - smoothstep(0.25, 0.9, fwC * 600.0)));
   // brins du poil, de près seulement (soins) : traits fins couchés le long du corps (vers la queue), du haut en bas sur
   // les pattes — la photo d'origine, vue de près, faisait un crépi gris tacheté
-  float nearS = (1.0 - smoothstep(0.0006, 0.002, fwC)) * (1.0 - vCmpPart.x) * (1.0 - cHair.x);
+  float nearS = (1.0 - smoothstep(0.0006, 0.002, fwC)) * (1.0 - vCmpPart.x) * (1.0 - cHair.x) * (1.0 - cPlain);
   if (nearS > 0.0) {
     vec3 sp = vCmpPos * mix(vec3(1500.0, 1500.0, 380.0), vec3(1500.0, 380.0, 1500.0), vCmpPart.w);
     float st = cmpNoise(sp) * 0.6 + cmpNoise(sp * 2.1 + 7.0) * 0.4;
@@ -342,7 +370,10 @@ if (cOn > 0.5) {
     nc *= 1.0 - 0.5 * vCmpPart.w * (1.0 - smoothstep(0.03, 0.16, groove)) * smoothstep(-0.05, 0.1, back) * (1.0 - smoothstep(0.55, 1.0, back)) * (1.0 - smoothstep(0.75, 0.95, abs(tx)));
   }
   nc *= 1.0 - 0.35 * cWet;
-  keep = clamp(keep, 0.0, 1.0);
+  // (sous les mèches, la peau est dans leur ombre)
+  nc *= 1.0 - 0.2 * (cPlain - isLock) * (1.0 - vCmpPart.x);
+  // (mèches : la robe seule, ni le rose de la bouche ni la truffe)
+  keep = clamp(keep, 0.0, 1.0) * (1.0 - isLock);
   vec3 kc = c0;
   // Truffe : la couleur de la robe à peine modelée par la texture (elle y était tachée de brun), le sillon en « Y » des
   // narines et de la lèvre plus sombre.
@@ -354,26 +385,29 @@ if (cOn > 0.5) {
     float line = max(stem, arms);
     noseC *= 1.0 - 0.5 * line;
     // (rose seulement autour des fentes, en fondu dans le poil)
-    float disc = 1.0 - smoothstep(0.25, 0.75, length(nq * vec2(0.9, 1.1)));
+    float disc = 1.0 - smoothstep(0.15, 0.55, length(nq * vec2(0.9, 1.25)));
     noseK = vCmpPart.z * (1.0 - vCmpPart.x) * smoothstep(0.0, 0.3, 1.0 - abs(vCmpPos.z - cKeepS[0].z) / (1.6 * cKeepS[0].w)) * max(line * 0.6, disc * 0.55);
   }
   // (l'intérieur de la bouche, rouge vif sur la photo, dessinait un trait de rouge à lèvres : un pli sombre à peine rosé)
   kc = mix(kc, vec3(0.2, 0.12, 0.11), smoothstep(0.12, 0.3, kc.r - kc.g));
   diffuseColor.rgb = mix(nc, kc, keep);
-  diffuseColor.rgb = mix(diffuseColor.rgb, noseC * mix(vec3(1.0), min(coat * 1.3 + 0.1, vec3(1.0)), 0.6), noseK);
+  diffuseColor.rgb = mix(diffuseColor.rgb, noseC * mix(vec3(1.0), min(coat * 1.3 + 0.1, vec3(1.0)), 0.6), noseK * (1.0 - isLock));
   // Intérieur des oreilles : peau rose sous un duvet clair (face tournée selon cEarIn, côté de l'oreille), veines fines.
   if (cEarIn.w > 0.0 && vCmpPart.x > 0.3) {
     float sideE = vCmpPos.x > cMisc.x ? 1.0 : -1.0;
     vec3 inDir = normalize(vec3(sideE * cEarIn.x, cEarIn.y, cEarIn.z));
-    float inner = smoothstep(0.05, 0.6, dot(normalize(vRestN), inDir)) * smoothstep(0.3, 0.8, vCmpPart.x);
+    float inner = smoothstep(0.2, 0.75, dot(normalize(vRestN), inDir)) * smoothstep(0.3, 0.8, vCmpPart.x);
     // (bord de l'oreille et bout gardés en poil : le rose ne monte pas jusqu'au liseré)
     float fuzz = cmpNoise(CMP_ROT * vCmpPos * 260.0);
     inner *= 0.75 + 0.25 * fuzz;
     // (veines : une trame floue et ramifiée ; en sinus réguliers, elles rayaient l'oreille en travers)
     float vn = cmpNoise(vCmpPos * vec3(170.0, 60.0, 60.0)) + 0.4 * cmpNoise(vCmpPos * vec3(380.0, 150.0, 150.0) + 9.1);
     float vein = 1.0 - smoothstep(0.0, 0.07, abs(vn - 0.7));
-    vec3 skin = mix(vec3(0.96, 0.7, 0.68), vec3(0.82, 0.45, 0.46), vein * 0.4);
-    diffuseColor.rgb = mix(diffuseColor.rgb, skin * mix(vec3(1.0), diffuseColor.rgb, 0.25), inner * 0.62);
+    vec3 skin = mix(vec3(0.86, 0.64, 0.58), vec3(0.74, 0.44, 0.42), vein * 0.35 * (1.0 - cPlain));
+    skin = mix(skin, vec3(0.95, 0.76, 0.7), isLock); // (duvet du creux : clair)
+    diffuseColor.rgb = mix(diffuseColor.rgb, skin * mix(vec3(1.0), diffuseColor.rgb, 0.2), inner * 0.8);
+    // (l'oreille, mince, laisse passer le jour : son duvet n'est jamais noir)
+    diffuseColor.rgb *= 1.0 + 0.15 * isLock * inner;
     cEarInK = inner;
   }
   // Bord des paupières : liseré sombre et humide au ras du globe, fondu dans le cercle clair du poil.
@@ -398,7 +432,7 @@ const EYE_F = /* glsl */ `
   vec3 G = normalize(vec3(side * 0.9, 0.12, 0.42));
   vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), G));
   vec3 U = cross(G, R);
-  float t = acos(clamp(dot(d, G), -1.0, 1.0)) / 1.15;
+  float t = acos(clamp(dot(d, G), -1.0, 1.0)) / 0.98;
   float px = dot(d, R);
   float py = dot(d, U);
   float a = atan(py, px);
@@ -454,9 +488,10 @@ export function rabbitCoatMaterial(src, shared, opts) {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 cEyeC;\nuniform vec4 cEye;\nuniform vec4 cMisc;\nvarying vec3 vCmpPos;')
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF()}`);
+        // (le ciel de l'étable voilait de gris le haut d'un œil sombre)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 0.35;\n${eyeShineF()}`);
     };
-    mat.customProgramCacheKey = () => 'rabbit-eye-v4';
+    mat.customProgramCacheKey = () => 'rabbit-eye-v6';
     return mat;
   }
   if (role === 'eye') return mat; // (globes texturés : gardés tels quels, brillants)
@@ -486,7 +521,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
       .replace('#include <color_fragment>', card
         ? `#include <color_fragment>\nvec3 cardC0 = diffuseColor.rgb;\n${COLOR_F}\ndiffuseColor.rgb *= (0.93 + 0.26 * vCmpLow) * (0.76 + 0.3 * clamp(cardC0.r / max(cardC0.g, 0.05), 0.4, 1.0)) * (0.7 + 0.3 * (1.0 - pow(abs(vMapUv.x * 2.0 - 1.0), 2.0)));`
         : `#include <color_fragment>\n${COLOR_F}`)
-      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('1.0')}`)
+      .replace('#include <lights_fragment_end>', card ? `#include <lights_fragment_end>\n${furSheenF('0.6')}` : `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', 'cEarInK', 'cEarGlow')}\n${furSheenF('(1.0 - cPlain)')}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.62, cHair.x), 0.45, cWet);');
     // (cartes : chaque mèche d'une teinte un peu à elle, ses bords un peu plus sombres que son milieu — une mèche ronde,
     // pas un ruban de papier d'une seule teinte vu de près)
@@ -498,6 +533,31 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v13-a2c' : 'rabbit-card-v13') : 'rabbit-coat-v13');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v14-a2c' : 'rabbit-card-v14') : 'rabbit-coat-v14');
   return mat;
+}
+
+// Une mèche vue à revers (bord des oreilles, silhouette) laisse passer la lumière : éclairée comme si elle nous faisait face.
+const LOCK_LIGHT_V = /* glsl */ `
+{
+  vec3 lockV = normalize(-mvPosition.xyz);
+  vNormal = normalize(vNormal + lockV * max(0.0, 0.3 - dot(normalize(vNormal), lockV)) * 1.5);
+}`;
+
+/**
+ * Le pelage vu par ses mèches (furCards.js) : la matière coat, dont les sommets ne passent jamais sous le sol — la peau,
+ * elle, n'est remontée que de l'épaisseur du poil de la race.
+ */
+export function rabbitLockCoat(coat) {
+  return {
+    get color() {
+      return coat.color;
+    },
+    clone: () => coat.clone(),
+    onBeforeCompile(sh, renderer) {
+      coat.onBeforeCompile(sh, renderer);
+      sh.vertexShader = sh.vertexShader.replace(GROUND_V, GROUND_CARD_V).replace('#include <fog_vertex>', `#include <fog_vertex>\n${LOCK_LIGHT_V}`);
+    },
+    customProgramCacheKey: () => `lock|${coat.customProgramCacheKey()}`,
+  };
 }

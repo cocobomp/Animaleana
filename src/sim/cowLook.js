@@ -11,7 +11,9 @@
 // de la race : la Canadienne reste brun noir même si species.js la dit « brune ». Rien ici ne dépend de three.js
 // (tests en node).
 
-import { SPECIES } from './species.js';
+import { crossSig, isCross } from './crossBreed.js';
+import { crossSheet } from './crossSheets.js';
+import { SPECIES, getBreed } from './species.js';
 import { lifeStage } from './animal.js';
 
 /**
@@ -84,7 +86,18 @@ export const UDDER = { none: 0.02, small: 0.14, empty: 0.72, full: 1.12 };
 const FORCED = {
   // (« brun noir » : la couleur « Brune » du jeu, 0x5a3a26, est trop claire)
   canadienne: 0x2c1c14,
+  // (roux brun, pas orange ; rouge acajou des photos : au soleil, les couleurs du jeu viraient à la brique)
+  highland: 0x94653c,
+  hereford: 0x5a2c1a,
+  retinta: 0x603626,
 };
+
+/** Couleur vraie d'une robe : FORCED ; un croisé l'a aussi quand il porte la robe de cette race telle quelle. */
+function trueCoat(look, id) {
+  if (!isCross(look)) return FORCED[id] ?? look.coat;
+  const from = look.mix.find((m) => FORCED[m] && getBreed('cow', m)?.colors.some((c) => c.coat === look.coat));
+  return FORCED[from] ?? look.coat;
+}
 
 const lum = (hex) => {
   const r = ((hex >> 16) & 255) / 255;
@@ -121,7 +134,8 @@ export const cowModelKind = (look = {}) => (look.sex === 'm' && !look.calf && !l
  */
 export function cowBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' } = {}) {
   const id = cowBreedOf(look, breed);
-  const B = { ...ONE, ...COW_BUILDS[id], breed: id };
+  const B = { ...ONE, ...(crossSheet('cow', look, { table: COW_BUILDS, one: ONE }) ?? COW_BUILDS[id]), breed: id };
+  if (isCross(look)) B.cross = look;
   const k = stage === 'baby' ? 1 : stage === 'young' ? YOUNG : 0;
   B.stage = stage === 'baby' || stage === 'young' ? stage : 'adult';
   B.calf = stage === 'baby';
@@ -144,7 +158,7 @@ export function cowBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' }
     B.size *= BULL.size;
   }
   // Couleurs : celles de l'animal (look.coat, look.secondary : mélangées chez un veau croisé), arrangées selon le motif.
-  const coat = FORCED[id] ?? look.coat ?? 0x6b3f25;
+  const coat = trueCoat(look, id) ?? 0x6b3f25;
   const second = look.secondary ?? coat;
   let base = coat;
   let white = 0xf2eee6;
@@ -183,7 +197,7 @@ export function cowBuild(look = {}, { breed = null, stage = 'adult', sex = 'f' }
   B.milker = !B.male && B.stage === 'adult';
   B.udderBase = B.udder;
   B.udder = B.milker ? UDDER.empty * B.udderBase : B.male ? UDDER.none : UDDER.small;
-  B.key = [B.kind, id, B.stage, B.legs.toFixed(3), B.girth.toFixed(3), B.depth.toFixed(3)].join('|');
+  B.key = [B.kind, id + crossSig(look), B.stage, B.legs.toFixed(3), B.girth.toFixed(3), B.depth.toFixed(3)].join('|');
   return B;
 }
 

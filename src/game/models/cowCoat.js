@@ -61,6 +61,9 @@ export function makeCowUniforms() {
     cHead: { value: new THREE.Vector4(0.85, 1.25, 1.05, 1.35) },
     // œil gauche au repos (x > 0) et rayon des lunettes
     cEye: { value: new THREE.Vector4(0.14, 1.25, 0.85, 0.07) },
+    // mèches du gros plan (cowCards.js) : w 1 quand elles couvrent la peau, x clarté de la peau dessous ; y 1 pour la robe
+    // peinte sur les mèches, z leur clarté dans les creux du corps
+    cCard: { value: new THREE.Vector4(1, 0, 1, 0) },
   };
 }
 
@@ -139,10 +142,13 @@ uniform vec4 cLand;
 uniform vec4 cKnee;
 uniform vec4 cHead;
 uniform vec4 cEye;
+uniform vec4 cCard;
 varying vec4 vCMask;
 varying vec4 vCPart;
 varying vec4 vCAux;
 varying vec3 vCRest;
+float cUnder = 0.0;
+float cNoHair = 0.0;
 float cHashF(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -170,7 +176,8 @@ const COLOR_F = /* glsl */ `
   vec3 c0 = diffuseColor.rgb;
   vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
   #ifdef USE_AOMAP
-  vec3 mk = texture2D(aoMap, vAoMapUv).rgb;
+  // (mèches : le masque à sa pleine finesse, elles s'arrêtent au bord exact des taches et du mufle)
+  vec3 mk = cCard.y > 0.5 ? textureLod(aoMap, vAoMapUv, 1.0).rgb : texture2D(aoMap, vAoMapUv).rgb;
   #else
   vec3 mk = vec3(0.5, 0.0, 0.0);
   #endif
@@ -184,6 +191,10 @@ const COLOR_F = /* glsl */ `
   float ear = smoothstep(0.3, 0.7, vCAux.x);
   float skin = smoothstep(0.35, 0.75, mk.g) * (1.0 - horn) * (1.0 - hoof);
   float keep = smoothstep(0.3, 0.7, mk.b);
+  float muzzle = head * (1.0 - ear) * smoothstep(cHead.z - 0.14, cHead.z - 0.05, vCRest.z);
+  // (mèches : de la couleur du poil, même sur la peau des oreilles et des paupières ; aucune sur le mufle ni en bouche)
+  skin *= mix(1.0, muzzle, cCard.y);
+  cNoHair = cCard.y * step(0.12, max(skin, keep) * muzzle);
   // Grain (carte de tools/vache/tex.mjs : 0,5 = la moyenne de sa classe), même moyenne dans les anciennes taches de la
   // photo et hors taches (COW_GRAIN : plus de taches fantômes sur les robes unies).
   float detail = clamp(dot(c0, LUM) * 2.0, 0.45, 1.7) * mix(cGrain.x, cGrain.y, smoothstep(0.4, 0.6, mk.r));
@@ -210,7 +221,7 @@ const COLOR_F = /* glsl */ `
   vec3 hairQ = p - hairDir * dot(p, hairDir) * 0.88;
   float hairFw = length(fwidth(p));
   float hairN = (cNoise(hairQ * 300.0 + 2.0) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 300.0));
-  float hairEdge = ((cNoise(hairQ * 85.0) - 0.5) * 0.9 + hairN) * (1.0 - smoothstep(1.0, 2.4, hairFw * 85.0));
+  float hairEdge = ((cNoise(hairQ * 85.0) - 0.5) * 0.9 + hairN) * (1.0 - smoothstep(1.0, 2.4, hairFw * 85.0)) * (1.0 - cCard.y);
   vec3 col = cBase;
   float pat = cStyle.x;
   float lun = 0.0;
@@ -218,7 +229,8 @@ const COLOR_F = /* glsl */ `
     // Pie : taches du masque (la photo de la vache) ou calculées (taureau), seuil de la race, bord net un peu dentelé.
     float f;
     if (cMark.y > 0.5) {
-      f = mk.r + (n2 - 0.5) * 0.05;
+      // (oreilles de la couleur des taches, comme les vraies ; mouchetées, leur creux faisait une plaie)
+      f = max(mk.r + (n2 - 0.5) * 0.05, ear);
     } else {
       // (taches de 25 à 50 cm sur le corps du taureau, trois octaves ; à la fréquence d'avant — p × (2,4 ; 2,0 ; 1,6), deux
       // octaves —, une seule tache couvrait le dos : selle noire de la Prim'Holstein, Normande brune unie à ventre blanc)
@@ -268,7 +280,7 @@ const COLOR_F = /* glsl */ `
     float face = head * (1.0 - ear * 0.85);
     float bellyH = smoothstep(-0.012, 0.012, wb - legU * 1.2) * (1.0 - udder);
     float w = max(max(face, max(brisket, crest)), max(bellyH, max(lowLeg, tuft)));
-    col = mix(cBase, cWhite, smoothstep(0.35, 0.65, w + (n2 - 0.5) * 0.12));
+    col = mix(cBase, cWhite, smoothstep(0.43, 0.57, w + (n2 - 0.5) * 0.12 + hairEdge * 0.1));
   }
   // Mufle clair (Canadienne) : un anneau fauve autour du nez, le nez reste sombre.
   if (cMark.x > 0.0) {
@@ -290,8 +302,11 @@ const COLOR_F = /* glsl */ `
   // Peau : nez (couleur de la race) et intérieur des oreilles (rosé, assombri sur une robe sombre).
   float lc = dot(col, LUM);
   vec3 earSkin = mix(col * 1.25 + vec3(0.03, 0.01, 0.01), vec3(0.78, 0.52, 0.48), smoothstep(0.1, 0.5, lc));
-  // (paupières des lunettes de la Normande : foncées comme le tour des yeux, pas roses)
-  col = mix(col, mix(mix(cNose, cTan, lun), earSkin, ear), skin);
+  // (paupières des lunettes de la Normande : foncées comme le tour des yeux, pas roses ; ailleurs, plus sombres que le nez :
+  // un liseré rose vif cerclait l'œil)
+  float lid = 1.0 - smoothstep(0.05, 0.08, distance(vec3(abs(p.x), p.y, p.z), cEye.xyz));
+  vec3 bareSkin = cNose * mix(vec3(1.0), vec3(0.16, 0.13, 0.12), lid);
+  col = mix(col, mix(mix(bareSkin, cTan, lun), earSkin, ear), skin);
   col = mix(col, cUdder, udder);
   // (base de la corne : le poil remonte dessus en touffes, puis un bourrelet plus sombre et des anneaux — nette, la
   // corne semblait plantée)
@@ -323,13 +338,20 @@ const COLOR_F = /* glsl */ `
   col = min(col * d * mix(vec3(1.0), vec3(1.05, 1.0, 0.9), clamp((1.0 - d) * 4.0, 0.0, 1.0) * light), vec3(1.0));
   diffuseColor.rgb = mix(col, c0, keep);
   // (modelé, ruminantLook.js : mufle et bouche humides, cornes et onglons satinés, pas de liseré sur la peau nue)
-  float nose = skin * head * (1.0 - ear) * smoothstep(cHead.z - 0.14, cHead.z - 0.05, p.z);
+  float nose = skin * muzzle;
   ruWet = max(nose, keep * head * 0.6);
   ruHorn = horn;
   ruHoof = hoof * (1.0 - horn);
   ruBare = max(max(nose, udder), max(horn, ruHoof));
   // (poil foncé : lustré, le ciel s'y reflète un peu — il était noir mat, comme du feutre)
   ruGloss = (1.0 - smoothstep(0.03, 0.3, dot(col, LUM))) * (1.0 - ruBare) * (1.0 - keep);
+  // (mèches du gros plan : dans les creux du corps, elles sont à l'ombre ; la peau dessous aussi)
+  vec2 open = clamp(vRuAO / vec2(0.9, 0.85), 0.0, 1.0);
+  diffuseColor.rgb *= mix(mix(1.0, cCard.x, 1.0 - ruBare), mix(cCard.z, 1.0, max(ear, open.x * mix(0.6, 1.0, open.y))), cCard.y);
+  // (sous les mèches, la peau est éclairée comme elles : ni lustre, ni liseré, ni reflet du ciel)
+  cUnder = cCard.w * (1.0 - ruBare) * (1.0 - keep);
+  ruGloss *= 1.0 - cUnder;
+  ruBare = max(ruBare, cUnder);
 }`
 
 // Après la carte de normales de la matière : face claire du taureau adoucie, relief des mèches du poil long (dérivées
@@ -389,8 +411,14 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, COW_LOOK);
+    // (la retenue des robes claires, posée derrière cette étape, passe devant : les mèches prennent la robe ici)
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <alphamap_fragment>', '')
+      .replace('#include <alphatest_fragment>', '#include <alphamap_fragment>\n#include <alphatest_fragment>')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * cUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * cUnder;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(0.02, roughnessFactor), 0.0, cNoHair);');
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v6';
+  mat.customProgramCacheKey = () => 'cow-coat-v12';
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

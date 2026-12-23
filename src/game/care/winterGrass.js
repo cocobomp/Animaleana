@@ -21,9 +21,10 @@ const vec3 = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`;
 
 /**
  * Jaunit la matière d'herbe mat (l'hiver) : luma, la luminosité moyenne de sa texture (GRASS_LUMA) ; gain, plus ou
- * moins clair (les touffes sèches, plus pâles que le sol). Renvoie mat.
+ * moins clair (les touffes sèches, plus pâles que le sol) ; isTuft : des touffes debout, absentes là où la vieille neige
+ * couvre le sol (blanchies, elles faisaient des plaques grises découpées). Renvoie mat.
  */
-export function strawGrass(mat, { luma = GRASS_LUMA.photo, gain = 1 } = {}) {
+export function strawGrass(mat, { luma = GRASS_LUMA.photo, gain = 1, isTuft = false } = {}) {
   const before = mat.onBeforeCompile;
   const grass = mat.map;
   const onGrass = () => !!grass && mat.map === grass;
@@ -65,6 +66,7 @@ float strawNoise(vec2 p) {
   if (gSnow > 0.02) {
     float field = gSnow * 1.55 - 0.78 + (strawNoise(vStrawPos * 0.7 + 3.0) - 0.5) * 0.8 + (strawNoise(vStrawPos * 2.3) - 0.5) * 0.35 - (lum - 1.0) * 0.16;
     float lies = smoothstep(-0.05, 0.1, field);
+    ${isTuft ? 'if (lies > 0.3) discard;' : ''}
     diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(-0.3, 0.0, field);
     diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.86 + 0.14 * strawNoise(vStrawPos * 5.0)), lies);
   }
@@ -72,7 +74,7 @@ float strawNoise(vec2 p) {
 #endif`);
   };
   const key = mat.customProgramCacheKey;
-  mat.customProgramCacheKey = () => `${key.call(mat)}-straw${onGrass() ? `${luma}-${gain}` : 'off'}`;
+  mat.customProgramCacheKey = () => `${key.call(mat)}-straw${onGrass() ? `${luma}-${gain}-${isTuft}` : 'off'}`;
   mat.userData.straw = true;
   return mat;
 }

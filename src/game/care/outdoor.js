@@ -55,7 +55,7 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
   const tuftMat = keep(new THREE.MeshStandardMaterial({ map: keep(tuftTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, color: season === 'autumn' ? 0xe8dcb0 : 0xffffff }));
   tuftMat.userData.tuft = true;
   // (l'hiver, les touffes sèches : paille pâle, plus claires que le sol)
-  if (season === 'winter') strawGrass(tuftMat, { luma: GRASS_LUMA.tuft, gain: 1.25 });
+  if (season === 'winter') strawGrass(tuftMat, { luma: GRASS_LUMA.tuft, gain: 1.25, isTuft: true });
   const tuftGeo = keep(new THREE.PlaneGeometry(1, 1));
   tuftGeo.translate(0, 0.5, 0);
   const nT = high ? 360 : 220;

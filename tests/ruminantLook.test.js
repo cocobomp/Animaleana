@@ -134,17 +134,22 @@ describe('poil court de la vache en couches', () => {
     expect(adult.n).toBeGreaterThan(0);
   });
 
-  it('vache et taureau : couches sur la version réduite, gardent le masque de la robe (taches), plus nombreuses en gros plan', () => {
+  it('vache et taureau : couches sur la version réduite, gardent le masque de la robe (taches) ; en gros plan, des mèches les remplacent', () => {
     for (const sex of ['f', 'm']) {
       const md = buildRealCowModel({ ...resolveLook('cow', 'holstein', 0), seed: 4242, sex }, 'holstein', G);
       expect(md.shells.count).toBe(cowFurPlan(md.build).n);
       const shell = md.shells.meshes[0];
       expect(shell.material.aoMap).toBe(md.mesh.material.aoMap);
       expect(compiled(shell.material).fragmentShader).toContain('vCRest * cShellCell');
-      md.setFurCloseUp(true);
-      expect(md.shells.count).toBeGreaterThan(cowFurPlan(md.build).n);
       md.setLod(1);
       expect(md.shells.meshes.every((m) => !m.visible)).toBe(true);
+      md.setLod(0);
+      // (cowCards.js : le poil couché dans son sens ; les couches ne donnaient qu'un duvet)
+      md.setFurCloseUp(true);
+      expect(md.cards.shape.count).toBeGreaterThan(6000);
+      expect(md.shells.count).toBe(0);
+      md.setFurCloseUp(false);
+      expect(md.shells.count).toBe(cowFurPlan(md.build).n);
       md.dispose();
       expect(md.shells.count).toBe(0);
     }

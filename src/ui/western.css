@@ -1,0 +1,141 @@
+/* 🤠 Le western : le panneau aux trois grandes cartes, la barre de jeu (chrono, étapes, petit mot, bouton du lasso) et la
+   fenêtre de fin. */
+
+/* ---------- le panneau */
+.we-cards { display: grid; gap: 12px; margin: 10px 0 6px; }
+.we-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 118px;
+  padding: 10px 14px 10px 10px;
+  text-align: left;
+  color: #fff;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #b4552d, #8a3a1f);
+  box-shadow: 0 4px 0 #5f2713, 0 8px 18px rgba(80, 40, 15, 0.22);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease-out;
+}
+.we-card.lasso { background: linear-gradient(135deg, #3f7a5a, #27573f); box-shadow: 0 4px 0 #183a29, 0 8px 18px rgba(20, 60, 40, 0.22); }
+.we-card.country { background: linear-gradient(135deg, #3b6e97, #244c70); box-shadow: 0 4px 0 #17334d, 0 8px 18px rgba(20, 45, 75, 0.22); }
+.we-card:active { transform: translateY(3px) scale(0.985); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.18); }
+.we-card:disabled { filter: saturate(0.35); opacity: 0.6; }
+.we-art { flex: 0 0 98px; width: 98px; height: 98px; border-radius: 16px; background: radial-gradient(circle at 50% 38%, #f3d9a6, #d9ac68); overflow: hidden; }
+.we-art svg { display: block; width: 100%; height: 100%; }
+.we-card-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.we-card-main > b { font-size: 1.25rem; line-height: 1.15; }
+.we-card-main > small { color: rgba(255, 255, 255, 0.92); font-size: 0.95rem; line-height: 1.25; }
+.we-best { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
+.we-best em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.we-best em.new { padding: 2px 10px; border-radius: 999px; background: #ffdf7e; color: #4a2b12; font-size: 0.88rem; }
+.we-stars { display: inline-flex; gap: 2px; font-size: 1.2rem; line-height: 1; }
+.we-stars i { font-style: normal; color: rgba(255, 255, 255, 0.35); }
+.we-stars i.on { color: #ffd84d; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+
+.we-horses { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+.we-horses::-webkit-scrollbar { display: none; }
+.we-horses button {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 84px;
+  min-height: 72px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: #fff;
+  border: 2px solid var(--line);
+  transition: border-color 0.16s ease-out, transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.we-horses button.on { border-color: #b4552d; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(180, 85, 45, 0.25); }
+.we-horses small { font-weight: 700; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.we-menu { background: #fff6e6; border-color: #e2b877; }
+.we-menu .card-side small { white-space: nowrap; font-weight: 700; color: #7a4a1c; }
+
+/* ---------- pendant l'épreuve */
+.we-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding-right: 6px; }
+.we-clock { font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; min-width: 4.6ch; }
+.we-clock[hidden] { display: none; }
+.we-goal { flex: 1; min-width: 0; font-weight: 700; opacity: 0.92; line-height: 1.15; }
+.we-steps { display: flex; gap: 6px; }
+.we-steps i {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  font: 800 0.72rem/1 inherit;
+  font-style: normal;
+  transition: background 0.2s ease-out, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.we-steps i.now { background: #ffd84d; color: #3a2508; transform: scale(1.18); }
+.we-steps i.done { background: #58c57b; }
+.we-steps i.bad { background: #ff8b73; }
+.we-note {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  max-width: calc(100vw - 28px);
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(60, 36, 18, 0.86);
+  color: #fff;
+  font-size: 1.22rem;
+  font-weight: 800;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.we-note[hidden] { display: none; }
+.we-note.good { background: #ffd84d; color: #3a2508; }
+.we-note.bad { background: #ff9a80; color: #45150a; }
+.we-note.show { animation: we-pop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes we-pop { from { transform: translate(-50%, -30%) scale(0.7); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+/* Le bouton du lasso : on le tient, l'anneau se remplit ; vert et battant quand c'est le moment de lâcher. */
+.actv-btn.we-hold { --power: 0; position: relative; touch-action: none; -webkit-touch-callout: none; transition: transform 0.14s ease-out, background 0.16s ease-out; }
+.actv-btn.we-hold::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: conic-gradient(#ffd84d calc(var(--power) * 360deg), rgba(255, 255, 255, 0.25) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+.actv-btn.we-hold.held { transform: scale(0.94); }
+.actv-btn.we-hold.held::before { opacity: 1; }
+.actv-btn.we-hold.ready { background: #2f9e58; animation: we-beat 0.5s ease-in-out infinite alternate; }
+@keyframes we-beat { from { transform: scale(0.96); } to { transform: scale(1.06); } }
+
+/* Le portail du country : un bouton rond comme les autres, qui surgit. */
+.actv-btn.we-pop { animation: we-in 0.24s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes we-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- la fin */
+.we-main { font-size: clamp(2.2rem, 11vw, 3.2rem); font-weight: 900; line-height: 1.05; text-align: center; font-variant-numeric: tabular-nums; color: #7a3a1c; animation: we-in 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.we-result.bronze .we-main { color: #a4622b; }
+.we-result.silver .we-main { color: #68727c; }
+.we-result.gold .we-main { color: #b98500; }
+.we-result h2 { text-align: center; }
+.we-result .actv-stars .on { color: #f5b301; text-shadow: 0 2px 0 #a76a00; }
+.we-result .actv-lines .good { color: #24703f; font-weight: 700; }
+.we-trophy { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; color: #7a4a1c; }
+.we-won { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; }
+.we-won span { padding: 3px 10px; border-radius: 999px; background: #eaf5ec; color: #24553f; font-weight: 700; font-size: 0.95rem; }
+
+@media (max-width: 380px) {
+  .we-card { min-height: 106px; gap: 10px; }
+  .we-art { flex-basis: 84px; width: 84px; height: 84px; }
+  .we-clock { font-size: 1.45rem; }
+  .we-note { font-size: 1.05rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .we-card, .we-horses button, .actv-btn.we-hold { transition: none; }
+  .we-note.show, .we-main, .actv-btn.we-pop, .actv-btn.we-hold.ready { animation: none; }
+}

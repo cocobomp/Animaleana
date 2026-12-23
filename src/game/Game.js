@@ -134,6 +134,7 @@ import { TripFlow } from './TripFlow.js'; // voyages réalistes (véhicule, traj
 import { CompetitionVenue } from './CompetitionVenue.js'; // concours à l'extérieur : site, épreuve, podium
 import './Dressage.js'; // séances de dressage (s'enregistrent dans Activities)
 import './Vaulting.js'; // 🤸 voltige (s'enregistre dans Activities)
+import './western/index.js'; // 🤠 western : tonneaux, lasso, country (idem)
 import { Marker } from './Marker.js';
 import { Arrivals } from './arrivals.js'; // les visiteurs des métiers arrivent chacun leur tour
 import { Emitter } from './emitter.js'; // petit système d'événements (on / emit)

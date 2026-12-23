@@ -42,6 +42,7 @@ import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / �
 import { HUD_FR, HUD_EN } from './ui/hudTexts.js'; // barre du haut, menu et accueil (hud2_*, home_*)
 import { VALLEY_FR, VALLEY_EN } from './ui/valleyTexts.js'; // 🏮 la vallée : histoire et courses (va_*)
 import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
+import { WESTERN_FR, WESTERN_EN } from './ui/westernTexts.js'; // 🤠 western et cross
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -5163,6 +5164,8 @@ Object.assign(fr, VALLEY_FR); // 🏮 la vallée (src/sim/valley.js)
 Object.assign(en, VALLEY_EN);
 Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
 Object.assign(en, TEEN_EN);
+Object.assign(fr, WESTERN_FR);
+Object.assign(en, WESTERN_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

@@ -233,10 +233,15 @@ export class AnimalEntity {
     this.placeLabels();
   }
 
+  /** L'équipement qu'il porte : le sien, ou celui prêté pour une épreuve (lentGear, jamais enregistré). */
+  get worn() {
+    return this.lentGear ?? this.data.gear ?? {};
+  }
+
   /** Met à jour l'équipement visible (selle, couverture…). override : essayage à la sellerie. */
   applyGear(override = null) {
     if (this.gearGroup) removeGear(this.gearGroup);
-    this.gearGroup = buildGear(this.model, this.data.look, override ?? this.data.gear ?? {});
+    this.gearGroup = buildGear(this.model, this.data.look, override ?? this.worn);
     // Accessoires du salon de toilettage (nœud, bandana… : src/game/models/salon.js)
     removeAccessories(this.accessoryMeshes);
     this.accessoryMeshes = buildAccessories(this.model, this.data.look, this.data.accessories);

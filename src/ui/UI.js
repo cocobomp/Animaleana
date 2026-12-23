@@ -1036,7 +1036,7 @@ export class UI {
     // le jeu (cinq d'un coup au premier tronc) ; rien n'est perdu.
     // Pendant la voltige (body.vt-on), les messages du jeu attendent la fin de la séance : ils se posaient sur le cheval
     // au milieu du plan large (« Défi du jour », « Tu passes au niveau 2 »…) ; nextToast les montre ensuite.
-    if (document.body.classList.contains('vt-on')) {
+    if (document.body.matches?.('.vt-on, .we-on')) { // (et pendant une épreuve western)
       (this.toastWait ??= []).push([msg, Math.min(ms, 5000), opts]);
       if (this.toastWait.length > 4) this.toastWait.shift();
       return null;

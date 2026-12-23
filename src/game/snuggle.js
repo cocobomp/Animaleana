@@ -7,7 +7,7 @@ const STANDING = new Set(['horse', 'cow']);
  * Leur place, du premier au dernier : le long de son ventre (parts de la longueur de la maman ; ahead : plus loin vers
  * l'avant pour chaque petit au-delà de trois), le nez dans son poil (nose : part de leur longueur à eux), en éventail.
  */
-const PLACE = { from: 0.04, gap: 0.13, ahead: 0.07, side: 0.15, nose: 0.4, fan: 0.1 };
+const PLACE = { from: 0.04, gap: 0.13, ahead: 0.07, side: 0.15, nose: 0.65, fan: 0.1 };
 const FEW = 3;
 
 /** Cette espèce reste-t-elle couchée avec ses petits après la naissance ? */

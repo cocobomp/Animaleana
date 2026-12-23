@@ -2,7 +2,7 @@
 // une carte d'ombre refaite seulement quand il le faut (le joueur s'est éloigné, le soleil a tourné, le décor a changé).
 // Entre-temps elles ne coûtent qu'une lecture de texture : presque aucun appel de dessin en plus. Les animaux et les
 // personnages, qui bougent sans cesse, gardent leur tache douce au sol (petReal.js, avatarShadow.js).
-// Lissage : quatre lectures, neuf au bord des ombres (l'ombre sans filtre de three.js est en escalier), et un fondu au bord de la carte.
+// Lissage (l'ombre sans filtre de three.js est en escalier), et un fondu au bord de la carte.
 
 import * as THREE from 'three';
 
@@ -11,29 +11,50 @@ const MAP_SIZE = 2048; // (fine : elle n'est dessinée qu'une fois de temps en t
 const BIAS = { bias: -0.0005, normalBias: 0.06 };
 const EDGE_FADE = 0.06; // (part de la carte)
 
+// La carte se lit directement dans sa profondeur, comparée par la carte graphique : chaque lecture en mélange déjà quatre.
+// Quatre lectures décalées d'un demi-point donnent le même lissage que neuf (poids 1-f, 1, f).
 const HARD = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );';
-const SMOOTH = `vec2 hsAt = shadowCoord.xy * shadowMapSize - 0.5;
-      vec2 hsBase = floor( hsAt + 0.5 );
-      vec2 hsF = hsAt - hsBase + 0.5;
-      vec3 hsX = vec3( 1.0 - hsF.x, 1.0, hsF.x ) * 0.5;
-      vec3 hsY = vec3( 1.0 - hsF.y, 1.0, hsF.y ) * 0.5;
-      #define HS_TAP( i, j ) texture2DCompare( shadowMap, ( hsBase + vec2( i, j ) + 0.5 ) / shadowMapSize, shadowCoord.z )
-      vec4 hsCorners = vec4( HS_TAP( -1.0, -1.0 ), HS_TAP( 1.0, -1.0 ), HS_TAP( -1.0, 1.0 ), HS_TAP( 1.0, 1.0 ) );
-      float hsSum = dot( hsCorners, vec4( 1.0 ) );
-      shadow = hsSum * 0.25;
-      // (en plein soleil ou en pleine ombre, quatre lectures suffisent ; les cinq autres, au bord seulement)
-      if ( hsSum > 0.0 && hsSum < 4.0 ) {
-        shadow = hsX.x * hsY.x * hsCorners.x + hsX.z * hsY.x * hsCorners.y + hsX.x * hsY.z * hsCorners.z + hsX.z * hsY.z * hsCorners.w
-          + hsX.y * ( hsY.x * HS_TAP( 0.0, -1.0 ) + hsY.y * HS_TAP( 0.0, 0.0 ) + hsY.z * HS_TAP( 0.0, 1.0 ) )
-          + hsY.y * ( hsX.x * HS_TAP( -1.0, 0.0 ) + hsX.z * HS_TAP( 1.0, 0.0 ) );
-      }
+const SMOOTH = `vec2 hsHalf = 0.5 / shadowMapSize;
+      #define HS_TAP( i, j ) texture( shadowMap, vec3( shadowCoord.xy + hsHalf * vec2( i, j ), shadowCoord.z ) )
+      shadow = ( HS_TAP( -1.0, -1.0 ) + HS_TAP( 1.0, -1.0 ) + HS_TAP( -1.0, 1.0 ) + HS_TAP( 1.0, 1.0 ) ) * 0.25;
       vec2 hsEdge = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
       shadow = mix( 1.0, shadow, smoothstep( 0.0, ${EDGE_FADE.toFixed(2)}, min( hsEdge.x, hsEdge.y ) ) );`;
+const SAMPLER = `#ifdef SHADOWMAP_TYPE_BASIC
+  #define SHADOW_SAMPLER sampler2DShadow
+#else
+  #define SHADOW_SAMPLER sampler2D
+#endif
+`;
 
 /** L'ombre « sans filtre » de three.js, lissée (seule la ferme en qualité basse s'en sert). */
 function smoothBasicShadows() {
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
-  if (chunk.includes(HARD)) THREE.ShaderChunk.shadowmap_pars_fragment = chunk.replace(HARD, SMOOTH);
+  if (!chunk.includes(HARD)) return;
+  THREE.ShaderChunk.shadowmap_pars_fragment = SAMPLER + chunk.replace(HARD, SMOOTH)
+    .replace('uniform sampler2D directionalShadowMap', 'uniform SHADOW_SAMPLER directionalShadowMap')
+    .replace('float getShadow( sampler2D shadowMap', 'float getShadow( SHADOW_SAMPLER shadowMap');
+}
+
+/** La carte d'ombre, lue par sa profondeur (16 bits) ; three.js veut aussi une couleur pour y dessiner : un seul canal. */
+class DepthMap extends THREE.WebGLRenderTarget {
+  constructor(size) {
+    const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedShortType);
+    depthTexture.compareFunction = THREE.LessEqualCompare;
+    depthTexture.minFilter = THREE.LinearFilter;
+    depthTexture.magFilter = THREE.LinearFilter;
+    super(size, size, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture });
+    this.textures[0].name = 'ombres-ferme';
+    this.isDrawing = false;
+  }
+
+  /** Pendant qu'on la dessine : sa couleur ; le reste du temps, ce que lisent les matières : sa profondeur. */
+  get texture() {
+    return this.isDrawing ? this.textures[0] : this.depthTexture;
+  }
+
+  set texture(value) {
+    this.textures[0] = value;
+  }
 }
 
 export class StillShadows {
@@ -53,20 +74,24 @@ export class StillShadows {
     world.sun.castShadow = true;
     Object.assign(world.sun.shadow, BIAS);
     world.sun.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
-    // (la même carte que celle de three.js, avec une profondeur sur 16 bits au lieu de 32 : 8 Mo de moins)
-    world.sun.shadow.map = new THREE.WebGLRenderTarget(MAP_SIZE, MAP_SIZE, {
-      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(MAP_SIZE, MAP_SIZE, THREE.UnsignedShortType),
-    });
-    world.sun.shadow.map.texture.name = 'ombres-ferme';
+    // (24 Mo avec la carte de three.js, 12 ici)
+    const target = new DepthMap(MAP_SIZE);
+    // (créée tout de suite : une matière qui la lirait avant son premier dessin serait refusée)
+    target.isDrawing = true;
+    renderer.initRenderTarget?.(target);
+    target.isDrawing = false;
+    world.sun.shadow.map = target;
     // (le rendu des ombres cache un instant tout ce qui bouge : sa silhouette resterait figée au sol)
     const draw = map.render;
     map.render = (lights, scene, camera) => {
       if (!map.needsUpdate) return;
       const hidden = scene.children.filter((o) => o.visible && !o.isLight && o !== world.group);
       for (const o of hidden) o.visible = false;
+      target.isDrawing = true;
       try {
         draw.call(map, lights, scene, camera);
       } finally {
+        target.isDrawing = false;
         for (const o of hidden) o.visible = true;
       }
     };

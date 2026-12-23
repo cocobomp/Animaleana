@@ -887,7 +887,7 @@ Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même po
   d'angle à la sortie de la croupe), pointe faite de cartes.
 - **Toupet** plus long, cartes plus fines qui débordent de leur mèche. **Fanons** : les poils gonflent au boulet et
   retombent sur le sabot (droits et évasés, ils faisaient un balai).
-- Triangles des crins : 4 000 → 5 500 environ (selle français), 7 200 au plus ; version réduite 1 700 en moyenne.
+- Triangles des crins : 4 000 → 6 200 environ (selle français), 7 200 au plus ; version réduite 1 700 en moyenne.
 - **Robe** (`horseCoat.js`) : `hHairTuft`, bord des plaques pies, balzanes, listes et taches en touffes couchées dans le
   sens du poil ; `hStreak`, traînées fines qui cassent le reflet satiné. **Poil d'hiver** (`gfx.winterCoat`, posé par
   `World.build`) : plus mat, poils plus lisibles.

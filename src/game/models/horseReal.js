@@ -782,8 +782,17 @@ function retarget(gltf, toHorse, restW, groupRest, zShift) {
 const LEG_TAPER = {
   gaskin: [[0, 1, 1], [0.3, 0.95, 0.93], [0.7, 0.86, 0.8], [0.9, 0.92, 0.9], [1.05, 1, 1]],
   forearm: [[0, 1, 1], [0.25, 1.03, 1.02], [0.7, 0.92, 0.9], [0.9, 0.96, 0.96], [1.05, 1, 1]],
+  // (chevaux lourds seulement, en plus : la cuisse se resserre vers le grasset, la jambe dessous s'allège)
+  heavyThigh: [[0, 1, 1], [0.35, 0.99, 0.97], [0.75, 0.93, 0.86], [1, 0.88, 0.78], [1.4, 0.88, 0.78]],
+  heavyGaskin: [[-0.4, 0.88, 0.78], [0, 0.88, 0.78], [0.35, 0.8, 0.74], [0.7, 0.8, 0.78], [0.9, 0.92, 0.92], [1.05, 1, 1]],
   cannon: [[-0.05, 1, 1], [0.2, 0.92, 0.95], [0.55, 0.84, 0.92], [0.8, 0.93, 0.97], [1, 1, 1]],
 };
+
+/** Largeur × ossature (rapportées au modèle, un cheval de trait) où l'arrière-main commence à s'alléger, et où elle l'est tout à fait. */
+const HEAVY = [0.68, 0.88];
+
+/** Affinement table appliqué à la part k (0 : aucun). */
+const partly = (table, k) => table.map(([t, x, z]) => [t, 1 + (x - 1) * k, 1 + (z - 1) * k]);
 
 /** map précédée de l'affinement table le long de l'os a → b (en travers de lui). */
 function tapered(a, b, table, map) {
@@ -867,6 +876,8 @@ export function deformer(base, B) {
     }
     return m;
   };
+  // (0 : cheval de selle, 1 : cheval de trait)
+  const heavy = smooth(HEAVY[0], HEAVY[1], gx * bone);
   const maps = new Array(RIG.length);
   const heads = new Array(RIG.length);
   for (const n of TRUNK) maps[BONE_INDEX[n]] = trunk;
@@ -889,7 +900,13 @@ export function deformer(base, B) {
     heads[BONE_INDEX[k + '3']] = s3;
     heads[BONE_INDEX[k + '4']] = s4;
     const [upper, cannon] = front ? [LEG_TAPER.forearm, LEG_TAPER.cannon] : [LEG_TAPER.gaskin, LEG_TAPER.cannon];
-    maps[BONE_INDEX[k + '2']] = tapered(j2, j3, upper, affine(j2, s2, along(j3.clone().sub(j2).normalize(), f, t2)));
+    const thin = affine(j2, s2, along(j3.clone().sub(j2).normalize(), f, t2));
+    const lower = tapered(j2, j3, upper, thin);
+    maps[BONE_INDEX[k + '2']] = lower;
+    if (!front && heavy > 0) {
+      maps[BONE_INDEX[k + '1']] = tapered(j1, j2, partly(LEG_TAPER.heavyThigh, heavy), trunk);
+      maps[BONE_INDEX[k + '2']] = tapered(j2, j3, partly(LEG_TAPER.heavyGaskin, heavy), lower);
+    }
     maps[BONE_INDEX[k + '3']] = tapered(j3, j4, cannon, affine(j3, s3, along(j4.clone().sub(j3).normalize(), f, bone)));
     maps[BONE_INDEX[k + '4']] = affine(j4, s4, new THREE.Matrix3().multiplyScalar(hoof));
     void sole;
@@ -1863,6 +1880,8 @@ function maneCards(S, B, body, pos, coat, base) {
 /** Mèches de la nuque : nombre, et longueur (part de la crinière) au bout de l'encolure et entre les oreilles. */
 const POLL_CARDS = 44;
 const POLL_LEN = [0.72, 0.24];
+/** Place (0 : encolure, 1 : toupet) à partir de laquelle les mèches partent vers l'avant, et d'où sortent leurs racines. */
+const POLL_FORWARD = [0.6, 0.38];
 /** Au-delà de cette distance de la ligne du dessus (m), la peau liée aux os des oreilles est l'oreille elle-même. */
 const EAR_X = 0.045;
 
@@ -1929,16 +1948,19 @@ function pollCards(S, { base, at, len0, pos, coat }) {
   for (let i = 0; i < POLL_CARDS; i++) {
     // (plus serrées vers les oreilles, où il n'y a pas de rouleau dessous)
     const s = 0.15 + 0.77 * ((i + rng() * 0.8) / POLL_CARDS) ** 0.8;
-    const root = s < 0.5 ? back.clone().lerp(mid, s * 2) : mid.clone().lerp(front, s * 2 - 1);
-    const fwd = s > 0.68;
+    const fwd = s > POLL_FORWARD[0];
+    // (les mèches qui partent vers l'avant prennent racine sous celles qui tombent en arrière : aucune raie de peau nue
+    // derrière les oreilles)
+    const at01 = fwd ? mix(POLL_FORWARD[1], 0.94, (s - POLL_FORWARD[0]) / (0.92 - POLL_FORWARD[0])) : s;
+    const root = at01 < 0.5 ? back.clone().lerp(mid, at01 * 2) : mid.clone().lerp(front, at01 * 2 - 1);
     const sx = i % 5 === 3 ? 1 : -1;
     // (racines des deux côtés de la ligne du dessus : la mèche la traverse, aucune raie de peau)
-    root.x += fwd ? (((i * 0.618) % 1) - 0.5) * 0.045 : -sx * (0.004 + 0.02 * rng());
+    root.x += fwd ? (((i * 0.618) % 1) - 0.5) * 0.07 : -sx * (0.004 + 0.02 * rng());
     for (let it = 0; it < 2; it++) {
       const d = skin(root);
       root.addScaledVector(skin.grad(root, n), -d - 0.004);
     }
-    const L = fwd ? 0.1 + 0.04 * rng() : len0 * mix(POLL_LEN[0], POLL_LEN[1], smooth(0.2, 0.8, s)) * (0.75 + 0.45 * rng()) * (sx > 0 ? 0.6 : 1);
+    const L = fwd ? 0.12 + 0.05 * rng() : len0 * mix(POLL_LEN[0], POLL_LEN[1], smooth(0.2, 0.8, s)) * (0.75 + 0.45 * rng()) * (sx > 0 ? 0.6 : 1);
     // (peignées vers l'arrière près des oreilles : elles passent derrière, pas devant l'œil)
     const dir = fwd ? along.clone().add(V((rng() - 0.5) * 0.25, 0.05, 0)) : V(sx, 0.05, 0).addScaledVector(along, -0.9 * s + (rng() - 0.5) * 0.25);
     const grav = fwd ? along.clone().add(V(0, -0.15, 0)).normalize() : V(0, -1, 0).addScaledVector(along, -0.8 * s).normalize();
@@ -1947,7 +1969,7 @@ function pollCards(S, { base, at, len0, pos, coat }) {
     const normals = pts.map((p) => skin.grad(p, V()));
     for (const nn of normals) if (nn.y < -0.35) nn.setY(-0.35).normalize();
     const card = {
-      pts, normals, side: cardSide(normals[2], alongAt(pts, 2), (rng() - 0.5) * 0.35), w0: fwd ? 0.028 : 0.044, w1: fwd ? 0.02 : 0.026,
+      pts, normals, side: cardSide(normals[2], alongAt(pts, 2), (rng() - 0.5) * 0.35), w0: fwd ? 0.038 : 0.044, w1: 0.026,
       root, rootShade: 0.85, rootTaper: 0.3, color: grey(0.88 + 0.16 * rng()), uv: [0, 1, ...HAIR_ROWS[Math.floor(rng() * 4)]], kind: 5, sway: 0.7,
       // (à la peau d'à côté, point par point : entre la tête et l'encolure, qui plient l'une sur l'autre)
       weights: (p) => skinNear(pos, coat, heads, p), meta: { t: 0.9 + 0.1 * s, root, primary: i % 2 === 0 },

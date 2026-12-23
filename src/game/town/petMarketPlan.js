@@ -38,9 +38,9 @@ export const SHELF_PLAN = {
   cats: { show: [3.55, -2.55], turn: 0, floor: true, stand: [2.95, -0.95], stage: [4.0, -0.55], look: -0.72, box: [[4.6, 0.9, -3.3], [4.2, 1.8, 2.9]], accent: 0x8570b4 },
 };
 
-/** La caisse et la vendeuse, près de la porte. */
+/** La caisse, près de la porte ; la vendeuse accueille à côté des paniers (on la voit en entrant). */
 export const DESK = { at: [4.35, 3.1], len: 2.1 };
-export const SELLER = { at: [5.05, 3.0], turn: -HALF };
+export const SELLER = { at: [1.6, 0.4], turn: -0.25 };
 export const TANK = { at: [0.35, BACK + 0.36], w: 2.7, d: 0.5, y: 0.78, h: 0.74 };
 export const PODIUM = { at: [0, -1.35], w: 4.7, low: { d: 1.1, h: 0.16 }, high: { d: 1.15, h: 0.46 } };
 

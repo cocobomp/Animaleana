@@ -249,6 +249,7 @@ export class PetMarket {
     }
     if (!this.building) this.leave();
     this.bag.update(dt);
+    if (isInside) this.building.model.seller?.update(dt, this.building.model.group.worldToLocal(_v.copy(this.game.player.position)));
     if (!this.active) return;
     if (!isInside) {
       this.close();
@@ -276,6 +277,7 @@ export class PetMarket {
   welcome() {
     if (this.hasGreeted) return;
     this.hasGreeted = true;
+    this.building.model.seller?.greet();
     const pet = this.game.profile.animals.find((a) => this.entityOf(a) && a.following);
     this.game.ui.toast(pet ? ta('pm_helloPet', pet) : t('pm_hello'), 4200);
   }

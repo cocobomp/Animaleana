@@ -4,13 +4,13 @@
 
 import * as THREE from 'three';
 
-import { buildAvatar, poseAvatar } from '../models/avatarModel.js';
 import { furnish } from '../models/furnitureKit.js';
 import { glassOptions } from '../models/petBowlModels.js';
 import { PaintedSet } from '../models/paintedSet.js';
 import { bakeShell, roomShell } from '../models/roomShell.js';
 import { bedPodium, catCorner, checkout, entrance } from './petMarketDecor.js';
 import { DESK, FLOOR, PET_MARKET, PODIUM, SELLER, SHELF_PLAN, TANK } from './petMarketPlan.js';
+import { marketSeller } from './petMarketSeller.js';
 import { wallShelf } from './petMarketShelves.js';
 import { SignSet } from './petMarketSigns.js';
 import { bigTank } from './petMarketTank.js';
@@ -34,16 +34,6 @@ function shell(label) {
     windows: [...front, ...sides],
     floors: [{ name: 'parquet', x0: -w / 2 + 0.12, x1: w / 2 - 0.12, z0: -d / 2 + 0.12, z1: d / 2 - 0.12, tile: 1.9, tint: 0xf3e4cc }],
   });
-}
-
-/** La vendeuse, derrière sa caisse. */
-function sellerModel() {
-  const seller = buildAvatar({ skin: 0xe3b08c, hair: 0x5a3520, hairStyle: 'long', top: 0x3f7a74, bottom: 0x3a4152, shoes: 0x4a372a, hat: false, body: 'woman' });
-  poseAvatar(seller, 'stand');
-  seller.root.position.set(SELLER.at[0], FLOOR, SELLER.at[1]);
-  seller.root.rotation.y = SELLER.turn;
-  seller.arms.forEach((arm) => arm.rotation.set(-0.3, 0, 0));
-  return seller;
 }
 
 /** Ce qui arrête les pas. */
@@ -83,7 +73,7 @@ export function petMarketModel(label) {
     { key: 'plant', at: [6.4, FLOOR, 4.4], scale: 4, rot: 2 },
     { key: 'plant', at: [2.2, FLOOR, -4.45], scale: 3, rot: 0.6 },
   ]);
-  const seller = sellerModel();
+  const seller = marketSeller();
   s.detail.add(still, glow, glass, sets.signs.build(), tank.group, furniture, seller.root);
   s.rects.push(...RECTS);
   bakeShell(s);

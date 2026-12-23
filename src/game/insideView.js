@@ -19,7 +19,7 @@ const REACH = 0.5; // (m) autour du bâtiment : ce qui passe la porte se voit en
 const SIDE_SLACK = 1.4; // (m) : un mur à côté de la caméra s'efface avant qu'elle ne soit dans ses solives
 
 // La clé (elle porte les ombres) : direction dans le repère du bâtiment, de l'épaule de la caméra vers le fond.
-const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.4, shadow: 0.62 };
+const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.8, shadow: 0.62 };
 const DAY = { key: new THREE.Color(0xfff0dc), sky: new THREE.Color(0xfff3e2), ground: new THREE.Color(0x9a7a5c), window: new THREE.Color(0xf4f8fb) };
 const NIGHT = { key: new THREE.Color(0xffd2a0), sky: new THREE.Color(0xffd9b0), ground: new THREE.Color(0x4a3426), window: new THREE.Color(0x1a2740) };
 const HEMI = { day: 1.15, night: 0.7 };

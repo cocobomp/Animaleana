@@ -44,7 +44,7 @@ function shellMaterials(o) {
     blot: decal(blotTexture(), { color: 0x0e0906, opacity: 0.62 }),
     sun: additive(sunPatchTexture(), 0xffe2b4),
     shaft: additive(shaftTexture(), 0xffe2b4),
-    glow: additive(glowTexture(), 0xffb766),
+    glow: additive(glowTexture(), 0xffa468),
     dust: new THREE.PointsMaterial({ map: glowTexture(), color: 0xffe8c4, size: 0.026, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }),
     lamp: mat(0xfff0d0, 0.4, { emissive: 0xffc67a, emissiveIntensity: 1.2 }),
     brass: mat(0xa8823e, 0.4, { metalness: 0.7 }),

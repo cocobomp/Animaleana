@@ -1069,6 +1069,8 @@ if (cOn > 0.5) {
   float fwC = length(fwidth(vCmpPos));
   // Mèches de la robe : des touffes couchées le long du corps (et du membre), les unes un peu plus claires, les autres
   // plus sombres ; d'autant plus marquées que le poil est long (cReliefK.x). Une teinte unie faisait une peluche.
+  // (robes et plages blanches : deux fois moins de contraste, les mèches y faisaient des traînées grises, un poil sale)
+  float whiteK = 1.0 - 0.55 * smoothstep(0.5, 0.75, l);
 #ifndef DOG_SHELL
   if (cReliefK.x > 0.0 && cCurl.x + cCurl.z < 0.2 && cCurl.y < 0.9) {
     float longK = mix(0.5, 1.0, smoothstep(0.0005, 0.0022, cReliefK.x)) * (1.0 - vCmpPart.y * 0.4) * mix(1.0, 0.7, vCmpPart.z) * (1.0 - 0.65 * vCmpPart.x);
@@ -1078,14 +1080,14 @@ if (cOn > 0.5) {
     float strand = hairN;
     // (de loin ou en petite définition — soins sur téléphone —, les poils se fondent : les mèches portent seules la matière)
     float far = smoothstep(0.08, 0.28, fwC * 95.0);
-    nc *= 1.0 + longK * ((0.62 + 0.3 * far) * (lock - 0.5) + 0.55 * strand + (0.24 + 0.12 * far) * sheet);
+    nc *= 1.0 + longK * whiteK * ((0.62 + 0.06 * far) * (lock - 0.5) + 0.55 * strand + (0.24 + 0.12 * far) * sheet);
     cmpStrand = clamp((lock - 0.5) * 1.1 + strand * 0.8, -0.6, 0.6);
     // (face : poil court et serré, presque sans relief — il y faisait une peau d'orange)
     cmpStrandH = longK * mix(0.0016, 0.0003, vCmpPart.z) * (1.0 - smoothstep(0.08, 0.28, fwC * 95.0));
   }
 #else
   // (brins des couches : les mêmes touffes, en clair et en foncé — sinon la fourrure lissait la robe dessous)
-  nc *= 1.0 + 0.9 * tuftN * (1.0 - max(cCurl.x, cCurl.z)) * (1.0 - 0.5 * vCmpPart.z);
+  nc *= 1.0 + 0.9 * whiteK * tuftN * (1.0 - max(cCurl.x, cCurl.z)) * (1.0 - 0.5 * vCmpPart.z);
 #endif
   // (frisure : un relief doux, presque pas de gris dans la couleur — elle faisait du crépi sale sur le caniche blanc)
   if (cCurl.x > 0.0) nc *= mix(1.0, 0.88 + 0.16 * smoothstep(0.25, 0.75, cmpCurlH(vCmpPos)), cCurl.x * (1.0 - smoothstep(0.25, 0.9, fwC * 80.0)));
@@ -1539,6 +1541,6 @@ export function coatMaterial(src, shared, opts) {
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (max(cmpEyeK, cmpNoseK) > 0.0) ${eyeShineF('max(cmpEyeK, 0.22 * cmpNoseK)').trim()}\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'dog-coat-v24';
+  mat.customProgramCacheKey = () => 'dog-coat-v26';
   return mat;
 }

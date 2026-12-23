@@ -35,7 +35,7 @@ export const REAL_CAT_KEYS = { adult: 'cat_adult', kitten: 'cat_kitten' };
 export const CAT_LOD_DIST = { low: 5, high: 12 };
 /** Couches de poil (poil long, haute qualité) jusqu'à cette distance (m, divisée par la taille du chat). */
 export const CAT_SHELL_DIST = 6;
-/** Gros plan des soins : couches et longueur du poil court (m). */
+/** Gros plan des soins : couches du poil long sur téléphone et leur longueur au moins (m). */
 const CLOSE_LAYERS = 2;
 const SHORT_FUR = 0.0026;
 /** Chat hors du champ : animé une image sur OFFSCREEN_STEP, avec le temps cumulé (comme le cheval et le chien). */
@@ -1731,13 +1731,13 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     lidMesh,
     tuftMesh,
     shells,
-    // (gros plan des soins : un velours de poils sur les chats à poil court, sur ordinateur ; les couches du poil long sur
-    // téléphone)
+    // (gros plan des soins, sur téléphone : les couches du poil long. Pas de velours sur un poil court : deux fois plus cher,
+    // il ne faisait que brouiller les rayures)
     setFurCloseUp(on) {
-      if (!on || shells.length || B.hairless || B.curly || (!B.shells && gfx.quality !== 'high')) return;
+      if (!on || shells.length || !B.shells || B.hairless || B.curly) return;
       const layers = furShellCount(CLOSE_LAYERS, { closeUp: gfx.quality !== 'high' });
       const length = Math.max(SHORT_FUR, B.fur * 0.45);
-      addShells(S.lodCoat ?? S.coatGeo, layers, new THREE.Vector4(length, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004), B.shells ? 520 : 760, 0.8);
+      addShells(S.lodCoat ?? S.coatGeo, layers, new THREE.Vector4(length, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004), 520, 0.8);
     },
     uniforms,
     coatPlan: plan,

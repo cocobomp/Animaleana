@@ -22,6 +22,7 @@ import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, pl
 // Reflets, dedans (ou dehors sans monde) : le bois et la paille de l'étable (environment.js).
 const BARN_TINT = new THREE.Color(1.0, 0.86, 0.66);
 
+const RESEARCH_MOVE = 0.15 ** 2; // m²
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -504,7 +505,7 @@ export function barnSet(stage, opts = {}) {
     return true;
   };
   /** Ce qui gêne la lecture de la plaque en (x, y) : 0 si on la lit en entier (plus c'est grand, moins on la lit). */
-  const plateBad = (st, x, y, why = null) => {
+  const plateBad = (st, x, y, why = null, limit = Infinity) => {
     const v = st.view;
     if (!v) return 0;
     const top = v.y0 + 70;
@@ -522,6 +523,7 @@ export function barnSet(stage, opts = {}) {
     const live = blockers.filter(shown);
     for (const p of Object.values(props)) p.group?.traverse((o) => solid(o) && shown(o) && live.push(o));
     for (const [dx, dy] of [[-0.28, 0.04], [-0.19, -0.04], [-0.09, 0.04], [0, -0.04], [0.09, 0.04], [0.19, -0.04], [0.28, 0.04]]) {
+      if (bad >= limit) return bad; // (chaque rayon teste tout le pelage)
       const c = V(x + dx, y + dy, S.back + 0.03);
       const dir = c.clone().sub(cam);
       const d = dir.length();
@@ -558,19 +560,21 @@ export function barnSet(stage, opts = {}) {
   };
   const lastCam = V(1e9, 0, 0);
   let lastKey = '';
+  let isCrowded = false; // (sa place ne va pas à ce cadrage : on ne cherche à nouveau que si la caméra bouge vraiment)
   function fitPlate(st) {
     if (!walls.back.visible || out) return;
     // (une fois par cadrage : ni la caméra ni le cadre — la zone libre au-dessus d'une réglette — n'ont bougé depuis,
     // rien à refaire)
     const key = `${Math.round(st.viewY ?? 0)}|${st.size?.w}|${st.size?.h}|${st.view?.y0}`;
-    if (st.camera.position.distanceToSquared(lastCam) < 1e-4 && key === lastKey) return;
+    if (st.camera.position.distanceToSquared(lastCam) < (isCrowded ? RESEARCH_MOVE : 1e-4) && key === lastKey) return;
     lastCam.copy(st.camera.position);
     lastKey = key;
     // (les places du monde à jour, même sans image rendue depuis : les rayons s'en servent)
     g.updateMatrixWorld(true);
     const bad0 = plateBad(st, plateG.position.x, plateG.position.y);
     const near0 = nearHead(st, plateG.position.x, plateG.position.y);
-    if (bad0 === 0 && near0 === 0) return;
+    isCrowded = bad0 > 0 || near0 > 0;
+    if (!isCrowded) return;
     // (la place la plus lisible, la plus proche de la sienne et loin de sa tête ; à défaut d'une place parfaite, la
     // moins gênée)
     const score = (bad, near, cost) => bad * 10 + near * 2 + cost;
@@ -580,7 +584,7 @@ export function barnSet(stage, opts = {}) {
         if (y < 0.75 || y > S.eave - 0.15 || (Math.abs(y - win.y) < win.h / 2 + 0.12 && Math.abs(x - win.x) < win.w / 2 + 0.35)) continue;
         const cost = Math.abs(x - plateX) + Math.abs(y - plateY) * 1.5;
         if (cost >= best.s) continue;
-        const sc2 = score(plateBad(st, x, y), nearHead(st, x, y), cost);
+        const sc2 = score(plateBad(st, x, y, null, (best.s - cost) / 10), nearHead(st, x, y), cost);
         if (sc2 < best.s) best = { x, y, s: sc2 };
       }
     }

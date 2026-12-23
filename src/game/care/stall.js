@@ -643,6 +643,8 @@ function makeDot() {
   return c;
 }
 
+const RESEARCH_MOVE = 0.15 ** 2; // m²
+
 /**
  * Dans le pré, la plaque à son nom est vissée sur la lisse du haut de la clôture du fond, juste derrière l'encolure :
  * la tête et le cou du cheval la cachaient (on lisait « nnerre »). Une fois la caméra posée (et à chaque nouveau
@@ -650,12 +652,13 @@ function makeDot() {
  * sous les réglettes du haut, et rien de l'animal devant elle. Renvoie fit(stage).
  */
 function railPlateFitter(plate, rail) {
+  let isCrowded = false; // (rien ne va d'emblée à ce cadrage : on ne cherche à nouveau que si la caméra bouge vraiment)
   const lastCam = new THREE.Vector3(1e9, 0, 0);
   let lastKey = '';
   const ray = new THREE.Ray();
   const c = new THREE.Vector3();
-  /** Ce qui gêne la lecture de la plaque centrée en x : 0 si on la lit en entier. */
-  const bad = (st, x) => {
+  /** Ce qui gêne la lecture de la plaque centrée en x : 0 si on la lit en entier ; on cesse de compter à limit. */
+  const bad = (st, x, limit = Infinity) => {
     const v = st.view;
     const { y, z } = plate.position;
     let n = 0;
@@ -666,6 +669,8 @@ function railPlateFitter(plate, rail) {
     const cam = st.camera.position;
     for (const dx of [-0.28, -0.14, 0, 0.14, 0.28]) {
       for (const dy of [-0.05, 0.05]) {
+        // (chaque rayon teste tout le pelage : inutile dès que la place est moins bonne que la meilleure)
+        if (n >= limit) return n;
         c.set(x + dx, y + dy, z + 0.02);
         const d = c.distanceTo(cam);
         ray.set(cam, c.clone().sub(cam).normalize());
@@ -678,17 +683,18 @@ function railPlateFitter(plate, rail) {
   return (st) => {
     if (!st.view || !st.proxy) return;
     const key = `${Math.round(st.viewY ?? 0)}|${st.size?.w}|${st.size?.h}|${st.view?.y0}`;
-    if (st.camera.position.distanceToSquared(lastCam) < 1e-4 && key === lastKey) return;
+    if (st.camera.position.distanceToSquared(lastCam) < (isCrowded ? RESEARCH_MOVE : 1e-4) && key === lastKey) return;
     lastCam.copy(st.camera.position);
     lastKey = key;
     plate.parent?.updateMatrixWorld(true);
     // (la place la plus lisible, la plus proche de la sienne ; à défaut d'une place parfaite, la moins gênée)
     let best = { x: plate.position.x, s: bad(st, plate.position.x) * 10 };
-    if (best.s === 0) return;
+    isCrowded = best.s > 0;
+    if (!isCrowded) return;
     for (let x = rail.x0; x <= rail.x1; x += 0.1) {
       const cost = Math.abs(x - rail.x) * 0.5;
       if (cost >= best.s) continue;
-      const sc = bad(st, x) * 10 + cost;
+      const sc = bad(st, x, (best.s - cost) / 10) * 10 + cost;
       if (sc < best.s) best = { x, s: sc };
     }
     plate.position.x = best.x;

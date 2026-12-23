@@ -11,7 +11,7 @@
 // le mur de côté vers +x (le coin de la pièce derrière ses gamelles).
 
 import * as THREE from 'three';
-import { canvasTex, rng, noiseTexture } from './textures.js';
+import { canvasTex, rng, woodTexture } from './textures.js';
 import { parquetTexture, plasterTexture, wainscotTexture, fabricTexture, braidedRugTexture, terracottaTexture, leafTexture, gardenTexture, sunPatchTexture, paw } from './petTextures.js';
 import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
@@ -25,7 +25,9 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // Le soubassement de la façade : largeur (m) d'une répétition de l'image, et taille (m) de la photo des moellons.
 const WALL_UV = 0.42;
-const MASONRY = { w: 1.5, h: 0.75, lighten: new THREE.Color(1.5, 1.45, 1.5) };
+const MASONRY = { w: 1.5, h: 0.75, lighten: new THREE.Color(0.98, 0.95, 0.98) };
+// La façade du jardin : enduit ocre clair, boiseries bleu-vert (les volets de la maison), dalles de grès.
+const FACADE = { wall: 0xc9b48c, joinery: 0x5f8287, trim: 0xb9ad97, plasterTile: 1.8 };
 
 /** Couleurs des gamelles et du panier, selon l'espèce. */
 const STYLE = {
@@ -97,11 +99,11 @@ export function homeSet(stage, opts = {}) {
     field = grassField(keep, { x0: -4, x1: R.side + 2.5, z0: R.back - 4, z1: 3, season: opts.season ?? 'summer', high, flowers: 40, size: travel ? 60 : 30, keepOut: { x0: L.tail.x - 0.2, x1: R.side, z0: R.back, z1: 0.6 } });
     g.add(field.group);
     // (des dalles devant la façade : on y pose les gamelles ; en voyage, ni façade ni dalles)
-    const slab = keep(new THREE.MeshStandardMaterial({ map: keep(noiseTexture('#c8bca8', 0.08, 3)), roughness: 0.85 }));
+    const slab = keep(new THREE.MeshStandardMaterial({ map: keep(slabTexture()), roughness: 0.92 }));
     const rs = rng(8);
     for (let x = R.left + 0.4; x < (travel ? R.left : R.side); x += 0.62) {
       for (const z of [R.back + 0.32, R.back + 0.95]) {
-        const m = mesh(new THREE.BoxGeometry(0.56 + rs() * 0.04, 0.03, 0.56), slab, [x + rs() * 0.03, 0.006, z + rs() * 0.03], [0, (rs() - 0.5) * 0.05, 0], false);
+        const m = mesh(slabGeometry(0.57 + rs() * 0.03, 0.57, rs), slab, [x + rs() * 0.02, 0.006, z + rs() * 0.02], [0, (rs() - 0.5) * 0.05, 0], false);
         m.receiveShadow = true;
       }
     }
@@ -133,7 +135,10 @@ export function homeSet(stage, opts = {}) {
       wainMat.color.set(MASONRY.lighten);
     } else wainMat.map.repeat.set(1, 1);
     wainMat.roughness = 0.95;
-    wallMat.color.set(0xf4e6cc);
+    const render = textureCopy(BUILDING_TEX.plaster.color);
+    if (render) wallMat.map = keep(render);
+    wallMat.color.set(FACADE.wall);
+    white.color.set(FACADE.trim);
   }
   const wallPiece = (x0, x1, y0, y1, mat, z = R.back, depth = 0.04, uvScale = null) => {
     if (x1 - x0 < 0.005 || y1 - y0 < 0.005) return null;
@@ -160,11 +165,12 @@ export function homeSet(stage, opts = {}) {
   glass.userData.window = { w: winW, h: winH, bright: 1.05 }; // (le jardin dehors : l'heure, la météo, ambience.js)
   if (out) {
     // (vue du jardin : la pièce derrière la vitre, sombre le jour, allumée le soir : ambience.js)
-    glass.material.map = null;
-    glass.material.color.set(0x4a3a2c);
+    glass.material.map = keep(roomBehindGlass());
+    glass.material.color.set(0xffffff);
     glass.userData.window = { w: winW, h: winH, bright: 1, inside: true };
   }
-  const fr = (w, h, x, y, d = 0.06) => mesh(new THREE.BoxGeometry(w, h, d), white, [x, y, R.back - 0.01]);
+  const joinery = out ? keep(new THREE.MeshStandardMaterial({ color: FACADE.joinery, roughness: 0.55 })) : white;
+  const fr = (w, h, x, y, d = 0.06) => mesh(new THREE.BoxGeometry(w, h, d), joinery, [x, y, R.back - 0.01]);
   fr(winW + 0.14, 0.07, winX, winH + 0.065);
   fr(0.07, winH + 0.06, winX - winW / 2 - 0.035, winH / 2 + 0.03);
   fr(0.07, winH + 0.06, winX + winW / 2 + 0.035, winH / 2 + 0.03);
@@ -175,6 +181,8 @@ export function homeSet(stage, opts = {}) {
   // poignées dorées
   const brass = keep(new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.3, metalness: 0.85 }));
   for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.012, 0.09, 0.02), brass, [winX + s * 0.04, 1.05, R.back + 0.03]);
+  // (dehors : le voilage reste derrière la vitre — construit, jamais montré)
+  if (out) into = new THREE.Group();
   // voilage plissé, ouvert sur le côté droit de la porte-fenêtre
   const curtainGeo = new THREE.PlaneGeometry(0.42, winH + 0.15, 24, 1);
   const cp = curtainGeo.attributes.position;
@@ -188,6 +196,11 @@ export function homeSet(stage, opts = {}) {
   curtain.castShadow = false;
   // tringle
   mesh(new THREE.CylinderGeometry(0.01, 0.01, winW + 0.9, 10), brass, [winX + 0.2, winH + 0.17, R.back + 0.09], [0, 0, Math.PI / 2]);
+
+  if (out && !travel) {
+    into = walls.back;
+    shutters({ mesh, mat: joinery, iron: brass, winX, winW, winH, z: R.back });
+  }
 
   // Mur de côté (le coin de la pièce, derrière ses gamelles). Dehors : une clôture en bois et une haie (en voyage, la
   // clôture seule : le fond du lieu se voit au-delà).
@@ -627,11 +640,118 @@ export function homeSet(stage, opts = {}) {
   };
 }
 
+/** Volets de bois ouverts de part et d'autre de la porte-fenêtre : lames, barres et pentures. */
+function shutters({ mesh, mat, iron, winX, winW, winH, z }) {
+  const w = winW / 2;
+  const boards = 5;
+  for (const s of [-1, 1]) {
+    const x = winX + s * (winW / 2 + 0.1 + w / 2);
+    for (let k = 0; k < boards; k++) mesh(new THREE.BoxGeometry(w / boards - 0.006, winH, 0.028), mat, [x - w / 2 + ((k + 0.5) * w) / boards, winH / 2 + 0.05, z + 0.03]);
+    for (const y of [0.3, winH - 0.25]) {
+      mesh(new THREE.BoxGeometry(w - 0.02, 0.09, 0.025), mat, [x, y, z + 0.055]);
+      mesh(new THREE.BoxGeometry(w * 0.7, 0.02, 0.01), iron, [x - s * w * 0.13, y, z + 0.072], null, false);
+    }
+  }
+}
+
+/** Dalle de grès : une boîte dont chaque exemplaire prend un autre coin de la photo peinte. */
+function slabGeometry(w, d, random) {
+  const geo = new THREE.BoxGeometry(w, 0.034, d);
+  const uv = geo.attributes.uv;
+  const [u0, v0] = [Math.floor(random() * 2) / 2, Math.floor(random() * 2) / 2];
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.5);
+  return geo;
+}
+
+/** Quatre dalles de grès patiné (nuances, piqûres, bords usés et moussus). */
+const slabTexture = () => canvasTex(512, 512, (c) => {
+  const r = rng(21);
+  const blot = (x, y, s, rgb, a) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, s);
+    g.addColorStop(0, `rgba(${rgb},${a})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g;
+    c.fillRect(x - s, y - s, s * 2, s * 2);
+  };
+  ['#8f8373', '#9a8c77', '#877f74', '#948670'].forEach((base, k) => {
+    const x0 = (k % 2) * 256;
+    const y0 = Math.floor(k / 2) * 256;
+    c.save();
+    c.beginPath();
+    c.rect(x0, y0, 256, 256);
+    c.clip();
+    c.fillStyle = base;
+    c.fillRect(x0, y0, 256, 256);
+    for (let i = 0; i < 34; i++) blot(x0 + r() * 256, y0 + r() * 256, 18 + r() * 60, r() > 0.5 ? '196,180,152' : '84,74,62', 0.1 + r() * 0.16);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = r() > 0.45 ? `rgba(58,50,42,${0.08 + r() * 0.22})` : `rgba(226,212,186,${0.06 + r() * 0.16})`;
+      const s = 0.8 + r() * 2.2;
+      c.fillRect(x0 + r() * 256, y0 + r() * 256, s, s);
+    }
+    for (let i = 0; i < 40; i++) {
+      const along = r() * 256;
+      const edge = [[along, 2], [along, 254], [2, along], [254, along]][i % 4];
+      blot(x0 + edge[0], y0 + edge[1], 10 + r() * 20, i % 3 ? '58,52,40' : '74,88,44', 0.4);
+    }
+    c.restore();
+  });
+}, { key: 'gres-patine', repeat: false });
+
+/** Bardeaux de bois peints en rouge passé, rangs décalés, ombre sous chaque rang. */
+const shingleTexture = () => canvasTex(256, 256, (c) => {
+  const r = rng(14);
+  c.fillStyle = '#4a211a';
+  c.fillRect(0, 0, 256, 256);
+  const rows = 6;
+  const h = 256 / rows;
+  for (let y = 0; y < rows; y++) {
+    for (let x = -1; x < 7; x++) {
+      const x0 = x * 42 + (y % 2) * 21;
+      const l = 0.8 + r() * 0.35;
+      c.fillStyle = `rgb(${Math.round(132 * l)},${Math.round(58 * l)},${Math.round(46 * l)})`;
+      c.fillRect(x0 + 1, y * h, 40, h - 4 - r() * 3);
+      c.fillStyle = 'rgba(30,10,6,0.35)';
+      c.fillRect(x0 + 1, y * h, 40, 6);
+    }
+  }
+}, { key: 'bardeaux' });
+
+/** La pièce derrière la vitre, de jour : pénombre chaude, voilage, un reflet du ciel en biais. */
+const roomBehindGlass = () => canvasTex(128, 256, (c) => {
+  const g = c.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#59636a');
+  g.addColorStop(0.45, '#3b3a38');
+  g.addColorStop(1, '#2a2320');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 256);
+  for (const [x0, w] of [[0, 34], [96, 32]]) {
+    for (let x = 0; x < w; x++) {
+      c.fillStyle = `rgba(222,212,192,${0.2 + 0.14 * Math.sin(x * 0.9)})`;
+      c.fillRect(x0 + x, 0, 1, 250);
+    }
+  }
+  const lamp = c.createRadialGradient(64, 92, 0, 64, 92, 46);
+  lamp.addColorStop(0, 'rgba(255,196,120,0.55)');
+  lamp.addColorStop(1, 'rgba(255,196,120,0)');
+  c.fillStyle = lamp;
+  c.fillRect(10, 40, 108, 108);
+  c.fillStyle = 'rgba(196,220,234,0.2)';
+  c.beginPath();
+  c.moveTo(0, 150);
+  c.lineTo(100, 0);
+  c.lineTo(128, 0);
+  c.lineTo(128, 30);
+  c.lineTo(0, 215);
+  c.fill();
+}, { key: 'vitre-piece', repeat: false });
+
 /** La niche du chien (dehors) : planches peintes, toit à deux pentes, porte ronde. size : sa hauteur au faîte. */
 function kennelModel(keep, size = 0.8) {
   const g = new THREE.Group();
-  const wood = keep(new THREE.MeshStandardMaterial({ color: 0xb8875a, roughness: 0.85 }));
-  const roofM = keep(new THREE.MeshStandardMaterial({ color: 0x9a3f32, roughness: 0.8 }));
+  const boards = keep(woodTexture({ base: '#a5764a', dark: '#5a3a20', vertical: false, seed: 5, boards: 7 }));
+  const wood = keep(new THREE.MeshStandardMaterial({ map: boards, color: 0xd9c9b4, roughness: 0.85 }));
+  const roofM = keep(new THREE.MeshStandardMaterial({ map: keep(shingleTexture()), roughness: 0.85 }));
+  const trim = keep(new THREE.MeshStandardMaterial({ color: 0xcfc3ab, roughness: 0.7 }));
   const dark = keep(new THREE.MeshStandardMaterial({ color: 0x1e1610, roughness: 1 }));
   const w = size * 0.95;
   const d = size * 1.1;
@@ -650,6 +770,21 @@ function kennelModel(keep, size = 0.8) {
   const gm = new THREE.Mesh(gg, wood);
   gm.position.y = h;
   g.add(gm);
+  // planches de rive et d'angle, socle, pas de porte
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.045, h, 0.045)), trim);
+      post.position.set(sx * w / 2, h / 2, sz * d / 2);
+      g.add(post);
+    }
+  }
+  const base = new THREE.Mesh(keep(new THREE.BoxGeometry(w + 0.08, 0.05, d + 0.08)), trim);
+  base.position.y = 0.025;
+  g.add(base);
+  const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(w * 0.27, 0.018, 6, 28)), trim);
+  ring.position.set(0, h * 0.5, d / 2 + 0.004);
+  ring.scale.y = 1.25;
+  g.add(ring);
   const slope = Math.hypot(w / 2, size - h) + 0.06;
   for (const s of [-1, 1]) {
     const r = new THREE.Mesh(keep(new THREE.BoxGeometry(slope, 0.035, d + 0.12)), roofM);

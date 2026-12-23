@@ -12,6 +12,8 @@ import { canvasTex, rng, softDot } from './textures.js';
 import { lantern, bag } from './barnProps.js';
 import { animalBox } from './extras.js';
 
+// La pièce peinte derrière la vitre est sombre (home.js, roomBehindGlass) : la lampe allumée l'éclaircit d'autant.
+const LIT_ROOM = 3.4;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** La distance de la caméra à l'animal pour laquelle la brume est réglée (un soin ordinaire : 4,4 m). */
@@ -217,7 +219,7 @@ export function applyAmbience(stage, decor, amb) {
     const m = o.material;
     if (w.inside) {
       // (vue du jardin : la pièce derrière la vitre ; le soir et la nuit, la lampe est allumée dedans)
-      if (night || amb.time === 'soir' || amb.lamp) m.color.set(0xffc27a).multiplyScalar(night ? 1.25 : 0.95);
+      if (night || amb.time === 'soir' || amb.lamp) m.color.set(0xffc27a).multiplyScalar((night ? 1.25 : 0.95) * (m.map ? LIT_ROOM : 1));
       return;
     }
     const k = night ? 0.22 : amb.time === 'soir' ? 0.85 : 1;

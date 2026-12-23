@@ -521,7 +521,7 @@ export function sightModel(id) {
 }
 
 /** Flèche flottante qui montre où aller. */
-export function guideArrow(color = 0xffd23a) {
+export function guideArrow(color = 0xe3ae52) {
   const g = new THREE.Group();
   const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, roughness: 0.4 });
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 16), m);

@@ -22,13 +22,13 @@ export const hasFurCards = () => furTier() !== 'low';
 
 /**
  * Mèches d'une race, semées une fois et gardées avec sa forme (store : un Map ; key : sa coupe, la dernière seule est
- * gardée). sow : { geo, at, count, seed, keep } (furSow.js). Renvoie null s'il n'y a pas de poil à semer.
+ * gardée). sow : { geo, at, count, seed, keep, flow } (furSow.js). Renvoie null s'il n'y a pas de poil à semer.
  */
 export function cardShape(store, key, sow) {
   if (!store.has(key)) {
     freeCardShapes(store);
     const roots = sowCards(sow.geo, sow);
-    store.set(key, roots?.length ? cardGeometry(roots, sow.keep) : null);
+    store.set(key, roots?.length ? cardGeometry(roots, sow.keep, sow.flow) : null);
   }
   return store.get(key);
 }

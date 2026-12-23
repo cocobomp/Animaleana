@@ -27,8 +27,9 @@ import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniform
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
+import { catCardLand, catTrim, makeCatCards } from './catCards.js';
+import { freeCardShapes } from './furCards.js';
 import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
-import { furShellCount } from './furShells.js';
 
 /** Clé du GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_CAT_KEYS = { adult: 'cat_adult' };
@@ -36,9 +37,6 @@ export const REAL_CAT_KEYS = { adult: 'cat_adult' };
 export const CAT_LOD_DIST = { low: 5, high: 12 };
 /** Couches de poil (poil long, haute qualité) jusqu'à cette distance (m, divisée par la taille du chat). */
 export const CAT_SHELL_DIST = 6;
-/** Gros plan des soins : couches du poil long sur téléphone et leur longueur au moins (m). */
-const CLOSE_LAYERS = 2;
-const SHORT_FUR = 0.0026;
 /** Chat hors du champ : animé une image sur OFFSCREEN_STEP, avec le temps cumulé (comme le cheval et le chien). */
 export const OFFSCREEN_STEP = 3;
 /** Chat au loin (version réduite) : animé une image sur FAR_STEP. */
@@ -73,8 +71,10 @@ const BABY_CHIN = 0.2;
 const BABY_JAW = 0.14;
 /** Sommet du crâne bombé entre les oreilles (demi-écarts des yeux) : plat, il faisait une tête en boîte. */
 const CROWN = { adult: 0.34, kitten: 0.2 };
-/** Épaisseur ajoutée à chaque face des oreilles (deformCat, 6), m. */
-const EAR_THICK = 0.0012;
+/** Épaisseur ajoutée à chaque face des oreilles (deformCat, 6), m : une feuille, pas un boudin. */
+const EAR_THICK = 0.0002;
+/** Pointe des oreilles : resserrée vers le bout (part de la largeur) et un peu plus haute ; rondes : à peine. */
+const EAR_POINT = { narrow: 0.5, tall: 0.1 };
 /** Menton (deformCat, 5b) : arrondi sous la bouche (passes ; hauteurs sous la truffe, en demi-écarts des yeux). */
 const CHIN_SMOOTH = 16;
 const CHIN_UNDER = [-0.5, -0.85];
@@ -922,6 +922,9 @@ export function deformCat(base, B) {
       const lw = d.dot(lat);
       const wz = j < n ? Math.max(soft[j * 2 + s], we * smooth(0.25, 0.75, al / elen)) : we;
       p.copy(bp).addScaledVector(d, 1 + wz * (B.earSize - 1)).addScaledVector(lat, wz * lw * B.earSize * (B.earW - 1));
+      // pointe : la moitié du haut se resserre vers l'axe (d'une pièce avec sa base, l'oreille finissait en cuiller)
+      const point = we * (1 - (B.earRound ?? 0)) * (B.ears === 'fold' ? 0 : 1) * smooth(0.35, 1, al / elen);
+      p.addScaledVector(lat, -point * EAR_POINT.narrow * lw * B.earSize * B.earW).addScaledVector(ax, point * EAR_POINT.tall * elen);
       // bout arrondi : le dernier tiers est tassé vers le milieu de l'oreille
       if (B.earRound) {
         const u = al / elen;
@@ -1076,6 +1079,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
+    freeCardShapes(x.cards);
     for (const g of [x.coatGeo, x.eyeGeo, x.lidGeo, x.tuftGeo, x.lodCoat, x.lodEye, x.pomGeo]) g?.dispose();
   }
 }
@@ -1112,7 +1116,7 @@ function shapeFor(base, B) {
     g.userData.shared = true;
     return g;
   };
-  S = { key, B, D, heads: D.heads, users: 1 };
+  S = { key, B, D, heads: D.heads, users: 1, cards: new Map() };
   S.coatGeo = geo(D.pos, D.nrm, coat, base.attrs);
   if (D.stubK) stubSkin(S.coatGeo, base, D.stubK, D.pos, D.heads[base.tailBones[0]]);
   S.eyeGeo = base.prims.eye ? geo(D.eyePos, D.eyeNrm, base.prims.eye, base.eyeAttrs) : null;
@@ -1603,10 +1607,9 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   }
   // Couches de poil (poil long) : haute qualité seulement, copies de la version réduite du pelage.
   const shells = [];
-  // (tip : place de la dernière couche sur la longueur du poil — à 1, ses brins, réduits à une pointe, ne se voient pas)
-  const addShells = (sg, n, furMap, cell, tip = 1) => {
+  const addShells = (sg, n, furMap, cell) => {
     for (let k = 1; k <= n; k++) {
-      const sm = new PetMesh(sg, catShellMaterial(coatMat, uniforms, (k / n) * tip, furMap, cell), hb);
+      const sm = new PetMesh(sg, catShellMaterial(coatMat, uniforms, k / n, furMap, cell), hb);
       sm.bind(skeleton, new THREE.Matrix4());
       sm.castShadow = false;
       sm.receiveShadow = true;
@@ -1625,6 +1628,28 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     const nSh = S.pomGeo ? POM_SHELLS : B.shells;
     addShells(sg, nSh, furMap, S.pomGeo ? POM_CELL : 520);
   }
+  // Mèches (furCards.js, catCards.js) dans les gros plans des soins : elles remplacent les couches et les pinceaux.
+  let isCloseUp = false;
+  let isNear = true;
+  let trim;
+  const showFur = () => {
+    model.cards?.setShown(isNear);
+    for (const sm of shells) sm.visible = isNear && !model.cards;
+    if (tuftMesh) tuftMesh.visible = !model.lodLevel && !model.cards;
+  };
+  const dressFur = () => {
+    model.cards?.dispose();
+    model.cards = isCloseUp ? makeCatCards({
+      B, uniforms, trim, store: S.cards, geo: S.coatGeo, restNormal: base.prims.coat.nrm, coat: coatMat, parent: root, hb,
+      land: catCardLand(base.land, base.heads[base.index.get('ear1L')], base.earTip[0]),
+      make: (g, m) => {
+        const cm = new PetMesh(g, m, hb);
+        cm.bind(skeleton, new THREE.Matrix4());
+        return cm;
+      },
+    }) : null;
+    showFur();
+  };
   const M = S.measure;
   const Lt = (M.shZ - M.hipZ) + 0.12;
   root.add(contactShadow(M.halfW + 0.015, Lt * 0.9));
@@ -1701,13 +1726,9 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     lidMesh,
     tuftMesh,
     shells,
-    // (gros plan des soins, sur téléphone : les couches du poil long. Pas de velours sur un poil court : deux fois plus cher,
-    // il ne faisait que brouiller les rayures)
     setFurCloseUp(on) {
-      if (!on || shells.length || !B.shells || B.hairless || B.curly) return;
-      const layers = furShellCount(CLOSE_LAYERS, { closeUp: gfx.quality !== 'high' });
-      const length = Math.max(SHORT_FUR, B.fur * 0.45);
-      addShells(S.lodCoat ?? S.coatGeo, layers, new THREE.Vector4(length, B.ruff * 0.35, B.breeches * 0.005, B.tailFur * 0.004), 520, 0.8);
+      isCloseUp = !!on;
+      dressFur();
     },
     uniforms,
     coatPlan: plan,
@@ -1737,16 +1758,20 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   model.lodLevel = 0;
   model.setLod = (level, near = true) => {
     const l = S.lodCoat && level ? 1 : 0;
-    for (const sm of shells) sm.visible = !l && near;
-    if (l === model.lodLevel) return;
+    const isSame = l === model.lodLevel;
     model.lodLevel = l;
+    isNear = !l && near;
+    showFur();
+    if (isSame) return;
     coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
     if (eyeMesh) eyeMesh.geometry = l ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
-    if (tuftMesh) tuftMesh.visible = !l;
     whiskers.visible = !l;
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
-  model.setCoat = (lk2) => setCatCoat(uniforms, catCoatPlan(lk2, breedById(lk2.breed ?? look.breed), B.kitten));
+  model.setCoat = (lk2) => {
+    setCatCoat(uniforms, catCoatPlan(lk2, breedById(lk2.breed ?? look.breed), B.kitten));
+    model.cards?.refresh();
+  };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, coupe « lion »
   // des persans (corps rasé, collerette gardée). null : poil de la race.
   model.setCut = (style) => {
@@ -1758,12 +1783,15 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     }[style] ?? [0, 0, 0, 0];
     uniforms.cCut.value.set(...cut);
     model.cut = style ?? null;
+    trim = catTrim(cut, f);
+    if (model.cards) dressFur();
   };
   let disposed = false;
   model.dispose = () => {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    model.cards?.dispose();
     for (const m of [coatMat, lidMat, eyeMesh?.material, tuftMesh?.material, whiskers.material, ...shells.map((x) => x.material)]) m?.dispose?.();
     whiskers.geometry.dispose();
     releaseShape(S);

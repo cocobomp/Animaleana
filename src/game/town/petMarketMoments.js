@@ -76,8 +76,8 @@ export class BagDrop {
       }),
       during(BAG.go, (k) => {
         const s = smooth(k);
-        bag.position.lerpVectors(at, to, s);
-        bag.position.y += Math.sin(Math.PI * k) * size * 0.45;
+        // (il passe par-dessus le bord du meuble, et ne descend qu'après)
+        bag.position.set(at.x + (to.x - at.x) * s, at.y + (to.y - at.y) * k ** 3 + Math.sin(Math.PI * k) * size * 0.45, at.z + (to.z - at.z) * s);
         bag.scale.setScalar(1 - s * 0.6);
       }),
       once(() => this.finish()),

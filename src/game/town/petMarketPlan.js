@@ -40,7 +40,7 @@ export const SHELF_PLAN = {
 
 /** La caisse, près de la porte ; la vendeuse accueille à côté des paniers (on la voit en entrant). */
 export const DESK = { at: [4.35, 3.1], len: 2.1 };
-export const SELLER = { at: [2.2, 0.35], turn: -0.45 };
+export const SELLER = { at: [2.05, 0.6], turn: -0.45 };
 export const TANK = { at: [0.35, BACK + 0.36], w: 2.7, d: 0.5, y: 0.78, h: 0.74 };
 export const PODIUM = { at: [0, -1.35], w: 4.7, low: { d: 1.1, h: 0.16 }, high: { d: 1.15, h: 0.46 } };
 

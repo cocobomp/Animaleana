@@ -98,6 +98,7 @@ export class MarketShow {
     this.center = new THREE.Vector3();
     this.radius = 0.4;
     this.height = 0.3;
+    this.dist = 1; // (m) : la caméra, voir shot()
   }
 
   /** Montre cet article (color, a : pour qui). keepTurn : la même chose dans une autre couleur, sans rebond. */

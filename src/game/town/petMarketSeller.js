@@ -5,6 +5,7 @@ import { buildAvatar, poseAvatar } from '../models/avatarModel.js';
 import { FLOOR, SELLER } from './petMarketPlan.js';
 
 const HELLO = { up: 0.35, wave: 1.7, down: 0.5, pace: 9 }; // (s ; pace : va-et-vient de la main, rad/s)
+const DONE = HELLO.up + HELLO.wave + HELLO.down; // (le salut est fini)
 const LOOK = { yaw: 0.9, rate: 4 }; // (rad : elle ne se dévisse pas la tête ; vivacité)
 const REST = { arm: -0.12, elbow: -0.35 };
 
@@ -23,7 +24,7 @@ export function marketSeller() {
   poseAvatar(avatar, 'stand');
   avatar.root.position.set(SELLER.at[0], FLOOR, SELLER.at[1]);
   avatar.root.rotation.y = SELLER.turn;
-  let [t, since, yaw] = [0, Infinity, 0];
+  let [t, since, yaw] = [0, DONE, 0];
 
   function arms() {
     const k = raised(since);

@@ -68,8 +68,25 @@ describe('le magasin', () => {
       expect(Math.abs(r.lx) + r.hx).toBeLessThanOrEqual(w / 2);
       expect(Math.abs(r.lz) + r.hz).toBeLessThanOrEqual(d / 2);
     }
-    expect(m.seller.root).toBeTruthy();
     m.update(1);
+  });
+
+  it('la vendeuse est entière dès le début, lève la main puis la repose', () => {
+    const { seller } = market.petMarketModel('Animalerie');
+    const isWhole = () => seller.root.traverse((o) => expect(o.quaternion.toArray().every(Number.isFinite), o.name).toBe(true));
+    const hand = new THREE.Vector3();
+    const handY = () => {
+      seller.root.updateMatrixWorld(true);
+      return seller.avatar.elbows[1].localToWorld(hand.set(0, -0.2, 0)).y;
+    };
+    isWhole();
+    const rest = handY();
+    seller.greet();
+    for (let i = 0; i < 40; i++) seller.update(1 / 30, { x: 0, z: 3 });
+    expect(handY()).toBeGreaterThan(rest + 0.4);
+    for (let i = 0; i < 90; i++) seller.update(1 / 30, { x: 0, z: 3 });
+    expect(handY()).toBeCloseTo(rest, 1);
+    isWhole();
   });
 
   it('chaque rayon a sa place, et on s’y tient sans rien traverser', () => {

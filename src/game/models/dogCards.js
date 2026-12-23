@@ -164,7 +164,8 @@ function joinSkins(geo, ears) {
 
 /**
  * Mèches d'un chien (grain : part du grain peint que garde sa peau), ou null (appareil trop lent). store : les mèches
- * gardées avec la race ; geo : son pelage ; ears : ses oreilles droites, si elles sont à part ; uniforms : ceux de sa robe ; le reste : voir FurCards.
+ * gardées avec la race ; geo : son pelage ; ears : ses oreilles droites, si elles sont à part ; uniforms : ceux de sa
+ * robe ; le reste : voir FurCards.
  */
 export function makeDogCards({ B, store, geo, ears, uniforms, bare, ...rest }) {
   if (!hasFurCards()) return null;

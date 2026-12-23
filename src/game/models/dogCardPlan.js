@@ -77,8 +77,10 @@ const silkPlan = () => ({
 
 /** Caniche : une laine en fins flocons ; labradoodle, lagotto : des bouclettes en S. En tous sens. */
 const woolPlan = (B) => ({
-  body: 0.021, ruff: 0.022, tail: 0.022, fringe: 0.021, ear: 0.017, face: 0.014, beard: 0.017 + 0.006 * (B.beard ?? 0), pom: 0.022,
-  kind: B.pompons ? CARD_KIND.short : CARD_KIND.long, isCurly: true, lift: 0.5, spread: Math.PI, wide: B.pompons ? 0.6 : 0.75, least: 0.013, count: COUNT.long, look: LOOK.wool,
+  body: 0.021, ruff: 0.022, tail: 0.022, fringe: 0.021, ear: 0.017, face: 0.014,
+  beard: 0.017 + 0.006 * (B.beard ?? 0), pom: 0.022,
+  kind: B.pompons ? CARD_KIND.short : CARD_KIND.long, isCurly: true, lift: 0.5, spread: Math.PI,
+  wide: B.pompons ? 0.6 : 0.75, least: 0.013, count: COUNT.long, look: LOOK.wool,
 });
 
 /** Poil d'une race : longueurs (m), genre, relevé, désordre, nombre de mèches et lumière. */

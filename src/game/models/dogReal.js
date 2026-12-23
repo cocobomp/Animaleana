@@ -140,6 +140,21 @@ function globeShrink({ H, I, n, total, ne, get, set, p }) {
   }
 }
 
+/** Raccourcissement du museau du shiba : départ et plein effet, en part de la distance de l'œil au bout du nez. */
+const SNOUT_RAMP = [0.16, 0.5];
+
+/**
+ * Part du raccourcissement à la distance t de l'œil (1 au bout du nez) : nulle sur les paupières — tirées en arrière
+ * avec le museau, elles laissaient sortir le globe du boxer et des chiots —, puis de pente régulière, sans repli.
+ */
+function snoutRamp(t) {
+  const [a, b] = SNOUT_RAMP;
+  const middle = (a + b) / 2;
+  if (t >= b) return (t - middle) / (1 - middle);
+  const u = Math.max(0, (t - a) / (b - a));
+  return ((b - a) * u * u * u * (1 - u / 2)) / (1 - middle);
+}
+
 /** Rétrécit la truffe et le bout du museau autour d'elle (pts : points du modèle au repos, avant toute déformation). */
 function noseShrink(base, B, { n, get, set, p }) {
   const [r] = base.cfg.keep.nose;
@@ -994,6 +1009,7 @@ export function deformDog(base, B) {
     const noseR = base.cfg.keep.nose[0] * B.head;
     f.normalize();
     const side = V(1, 0, 0);
+    const clearLids = base.kind === 'shiba' && B.snout < 1;
     for (let j = 0; j < total; j++) {
       const w = wNose(j);
       if (!(w > 0)) continue;
@@ -1003,7 +1019,8 @@ export function deformDog(base, B) {
       if (t <= 0) continue;
       const on = smooth(0, 0.25 * flen, t);
       const lat = d.dot(side);
-      p.addScaledVector(f, w * t * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on * (B.muzzleW > 1 ? mix(NOSE_WIDEN, 1, smooth(noseR, noseR * 2, d.distanceTo(tip))) : 1));
+      const along = clearLids ? snoutRamp(t / flen) * flen : t * on;
+      p.addScaledVector(f, w * along * (B.snout - 1)).addScaledVector(side, w * lat * (B.muzzleW - 1) * on * (B.muzzleW > 1 ? mix(NOSE_WIDEN, 1, smooth(noseR, noseR * 2, d.distanceTo(tip))) : 1));
       set(j, p);
     }
   }

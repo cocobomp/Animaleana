@@ -19,6 +19,7 @@ from reperes import CRANE, JEUX, NOMS, REFS, TYPES  # noqa: E402
 GUEULE_FERMEE = -0.12  # (rad, JAW_CLOSED de dogReal.js : la mâchoire du shiba est entrouverte au repos)
 PAS = 2e-5  # (m, pas des écarts enregistrés)
 COU = 0.09  # (m)
+LEVRE = 0.006  # rayon (m) où les lèvres se déplacent ensemble
 PRISE = 0.75  # (part du chemin vers la peau de la référence)
 PORTEE = 0.012  # (m, écart au-delà duquel la peau de la référence n'est plus suivie)
 
@@ -131,6 +132,35 @@ def raccorder(D, G, aretes, tete, oreille):
     return D
 
 
+def joindre_levres(D, G, tete, machoire, egaliser):
+    """Près de la bouche, les deux lèvres et le bord de la gueule se déplacent ensemble (moyenne dans l'espace) : la peau
+    était projetée sur la référence, pas l'intérieur, et le bord des lèvres sortait en dents de scie.
+    egaliser : la hauteur de chaque lèvre est aussi lissée le long de la bouche (celles du jack sont crénelées d'origine)."""
+    m = np.nonzero(tete > 0.5)[0]
+    g, bas = G[m], machoire[m] > 0.5
+    d2 = ((g[:, None] - g[None]) ** 2).sum(2)
+    bord = (d2 < 0.005 ** 2) & (bas[:, None] != bas[None])
+    levre = bord.any(1)
+    if not levre.any():
+        return D
+    w = np.exp(-d2 / (2 * LEVRE ** 2))
+    moyen = w @ D[m] / w.sum(1)[:, None]
+    k = 1 - lisse(LEVRE, 3 * LEVRE, np.sqrt(d2[:, levre].min(1)))
+    D = D.copy()
+    D[m] += (moyen - D[m]) * k[:, None]
+    if egaliser:
+        for cote in (bas, ~bas):
+            i = np.nonzero(levre & cote)[0]
+            z = (G[m] + D[m])[i, 2]
+            wi = np.exp(-d2[np.ix_(i, i)] / (2 * LEVRE ** 2))
+            ecart = wi @ z / wi.sum(1) - z
+            # (la peau autour suit le bord, de moins en moins)
+            v = np.nonzero(cote & (k > 0))[0]
+            wv = np.exp(-d2[np.ix_(v, i)] / (2 * (LEVRE / 3) ** 2)) + 1e-30
+            D[m[v], 2] += (wv @ ecart / wv.sum(1)) * k[v]
+    return D
+
+
 def main():
     args = sys.argv[sys.argv.index('--') + 1:]
     forme, chien, ref, sortie = args[:4]
@@ -211,6 +241,7 @@ def main():
             accord = abs(float(np.dot(nQ[i], no)))
             E[i] = (np.array(loc) - Q[i]) * lisse(0.45, 0.8, accord) * (1 - lisse(PORTEE, PORTEE * 2, dist)) * libre[i]
         D = D + lisser(E, ar, np.zeros(len(G)), 5) * PRISE * part
+    D = joindre_levres(D, G, tete, wj[un], d['kind'] == 'jack')
     # yeux peints dans la peau (shiba) : chaque globe d'un bloc
     centre = {c: np.mean([A[k, c] for k in ('eyeIn', 'eyeOut')], axis=0) for c in (1, -1)}
     large = np.linalg.norm(dst[keys.index(('eyeIn', 1))] - dst[keys.index(('eyeOut', 1))]) / (2 * rOeil)

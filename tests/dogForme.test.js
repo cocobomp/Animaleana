@@ -66,4 +66,22 @@ describe('têtes de race des chiens', () => {
     expect(moved).toBeGreaterThan(1000);
     expect([...shaped.pos].every(Number.isFinite)).toBe(true);
   });
+
+  it('museau raccourci : les paupières du boxer ne reculent pas en laissant sortir le globe', () => {
+    const base = bases.shiba;
+    const B = dogBuild({ breed: 'boxer' });
+    const long = deformDog(base, { ...B, snout: 1, key: 'boxer|museau long' });
+    const short = deformDog(base, B);
+    const eye = short.heads[base.index.get('eyeL')];
+    let lids = 0;
+    let muzzle = 0;
+    for (let i = 0; i < base.prims.coat.count; i++) {
+      const at = [0, 1, 2].map((k) => long.pos[i * 3 + k]);
+      const moved = Math.hypot(...at.map((v, k) => v - short.pos[i * 3 + k]));
+      if (Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z) < 0.018) lids = Math.max(lids, moved);
+      muzzle = Math.max(muzzle, moved);
+    }
+    expect(muzzle).toBeGreaterThan(0.03);
+    expect(lids).toBeLessThan(0.003);
+  });
 });

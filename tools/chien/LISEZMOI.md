@@ -449,7 +449,10 @@ graphique.
 - **Oreilles** (`dogParts.js`, `LEAF`) : contours relevés sur le retriever et le beagle, bords amincis, posées contre la joue
   — avant, des planches coupées droit. Oreilles dressées des petites races en cornet, peau rose au creux.
 - Ce qui reste faible : corps commun par modèle (seules la tête et les proportions changent), attache d'oreille
-  entrouverte vue de haut quand le chien mange, bord des lèvres du jack irrégulier de très près.
+  entrouverte vue de haut quand le chien mange, petit pli à la commissure des petites races de très près.
+- **Lèvres** (`joindre_levres`) : les deux lèvres se déplacent ensemble, et celles du jack, crénelées, sont égalisées.
+- **Museau court** (`snoutRamp`, dogReal.js) : le raccourcissement part devant les paupières ; avant, il les tirait en arrière
+  et le globe de l'œil du boxer et des chiots en sortait.
 
 ## Rocketbox évalué (décembre 2026) : modèles non retenus, formes de tête reprises depuis
 

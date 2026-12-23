@@ -646,6 +646,8 @@ function tailShape(base, B, P, H, n, wTail) {
   return rad;
 }
 
+/** Part gardée d'un museau plus long que celui du modèle, déjà long. */
+const LONG_SNOUT = 0.2;
 /** Face du chat, en demi-écarts des yeux : remontée du nez (part de sa hauteur sous les yeux), saillies du coussinet et du menton. */
 const CAT_FACE = { lift: 0.2, pad: 0.085, chin: 0.075 };
 
@@ -692,7 +694,7 @@ function softEar(base) {
   const { index, weld } = base.prims.coat;
   let cur = base.W.ear.slice();
   const m = cur.length;
-  for (let pass = 0; pass < 5; pass++) {
+  for (let pass = 0; pass < 10; pass++) {
     const sum = new Float32Array(m);
     const cnt = new Float32Array(m / 2);
     for (let t = 0; t < index.length; t += 3) {
@@ -868,6 +870,8 @@ export function deformCat(base, B) {
   // 5. Museau plus court ou plus long, plus large ou plus fin, devant les yeux ; face plate (persan) : le nez rentre
   //    entre les yeux et remonte un peu, le front se bombe au-dessus.
   const E = EC[0].clone().add(EC[1]).multiplyScalar(0.5);
+  //    (museau long du siamois : un cinquième de son excès — entier, une tête de renard)
+  const snout = B.snout > 1 ? 1 + (B.snout - 1) * LONG_SNOUT : B.snout;
   if (B.snout !== 1 || B.muzzleW !== 1 || B.flat) {
     const HJ = H[headI].clone();
     const nose0 = L.nose.clone().sub(base.heads[headI]).multiplyScalar(B.head).add(HJ);
@@ -890,7 +894,7 @@ export function deformCat(base, B) {
       const ramp = B.flat ? 0.6 : 0.25 + 0.45 * smooth(0.95, 0.65, B.snout);
       const on = smooth(eyeR * 0.8, eyeR * 0.8 + ramp * flen, t);
       const lat = d.dot(side);
-      p.addScaledVector(f, w * (t - eyeR * 0.8) * (B.snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on);
+      p.addScaledVector(f, w * (t - eyeR * 0.8) * (snout - 1) * on).addScaledVector(side, w * lat * (B.muzzleW - 1) * on);
       // (le nez remonte un peu entre les yeux ; pas les joues sous les yeux : elles les auraient enterrés)
       if (B.flat) p.y += w * B.flat * 0.2 * (1 - B.snout) * Math.max(0, t - eyeR) * on * (1 - smooth(0.2 * L.eyeX, 0.7 * L.eyeX, Math.abs(lat)));
       set(j, p);
@@ -979,7 +983,7 @@ export function deformCat(base, B) {
       d.copy(p).sub(bp);
       const al = d.dot(ax);
       const lw = d.dot(lat);
-      const wz = j < n ? Math.max(soft[j * 2 + s], we * smooth(0.2, 0.55, al / elen)) : we;
+      const wz = j < n ? Math.max(soft[j * 2 + s], we * smooth(0.25, 0.75, al / elen)) : we;
       p.copy(bp).addScaledVector(d, 1 + wz * (B.earSize - 1)).addScaledVector(lat, wz * lw * B.earSize * (B.earW - 1));
       // bout arrondi : le dernier tiers est tassé vers le milieu de l'oreille
       if (B.earRound) {

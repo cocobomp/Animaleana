@@ -8,7 +8,7 @@ import * as THREE from 'three';
  * Robes rousses et dorées (teinte de 8 à 48°, saturées) : saturation et clarté × ces nombres à pleine force. (Réglées sous
  * la lumière étalonnée du soleil d'hiver : à 0,82 et 0,92, un bai y paraissait orange clair.)
  */
-export const NATURAL = { sat: 0.68, light: 0.8, hue: 0.008, vary: 0.07 };
+export const NATURAL = { sat: 0.76, light: 0.84, hue: 0.008, vary: 0.07 };
 
 const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 /** Nombre de 0 à 1 propre à ce cheval et à ce réglage. */
@@ -43,8 +43,8 @@ export function naturalShades(traits, luminance, seed = 1) {
   const plain = traits.grey > 0 || traits.leopard > 0 || traits.pinto > 0 ? 0 : 1;
   const visible = plain * ramp(0.06, 0.16, luminance);
   return new THREE.Vector4(
-    visible * (0.25 + 0.5 * own(seed, 3)),
-    visible * (0.15 + 0.35 * own(seed, 4)),
+    visible * (0.45 + 0.4 * own(seed, 3)),
+    visible * (0.4 + 0.4 * own(seed, 4)),
     (traits.leopard > 0 ? 0 : traits.grey > 0 ? 0.35 : 0.75) * (traits.mealy > 0 ? 0.4 : 1),
     traits.points ? 1 : 0,
   );
@@ -58,7 +58,7 @@ export const NATURAL_BODY = /* glsl */ `
     c *= mix(vec3(1.0), vec3(0.6, 0.56, 0.55), topN * hNatS.x);
     // (passage de sangle, grasset, gorge : poil plus fin et plus clair)
     float soft = bodyL * smoothstep(0.25, -0.5, up + nz * 0.5) * (1.0 - smoothstep(1.25, 1.55, h));
-    c = mix(c, c * 1.22 + vec3(0.02, 0.014, 0.006), soft * hNatS.y);
+    c = mix(c, c * 1.4 + vec3(0.03, 0.02, 0.008), soft * hNatS.y);
     // (chanfrein et pourtour des yeux un peu plus sombres que les joues)
     c *= 1.0 - 0.16 * headW * smoothstep(0.1, 0.2, hl.y) * (0.7 + nz) * hNatS.x;
   }`;
@@ -67,5 +67,8 @@ export const NATURAL_BODY = /* glsl */ `
 export const NATURAL_MUZZLE = /* glsl */ `
   {
     float mz = isHead * smoothstep(0.76, 0.95, hl.z + (hFbm(P * 16.0) - 0.5) * 0.07 - hl.y * 0.25);
-    c = mix(c, hSkin * 1.15, mz * hNatS.z * (1.0 - clamp(face, 0.0, 1.0)));
+    // (velours gris-brun, teinté de la robe : pas un bout de nez noir verni)
+    // (robe presque noire : il reste noir)
+    float grey = min(1.0, 0.2 + 8.0 * dot(hNatCoat, vec3(0.2126, 0.7152, 0.0722)));
+    c = mix(c, hSkin * 0.8 + c * 0.12 + vec3(0.05, 0.044, 0.042) * grey, mz * hNatS.z * (1.0 - clamp(face, 0.0, 1.0)));
   }`;

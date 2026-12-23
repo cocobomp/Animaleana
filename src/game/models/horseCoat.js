@@ -10,6 +10,8 @@ import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
 import { naturalCoat, naturalShades, NATURAL_BODY, NATURAL_MUZZLE } from './horseCoatNatural.js';
+import { GRAIN_GLSL, grainTexture } from './horseGrain.js';
+import { HEAD_BUMP, HEAD_RELIEF_GLSL, headVeins } from './horseHeadRelief.js';
 import { SATIN_VERTEX_PARS, SATIN_VERTEX, SATIN_DIRECT, HAIR_BUMP, FINE_AO_APPLY } from './horseCoatSatin.js';
 
 // Parties du maillage (attribut hPart) : le shader choisit la couleur selon la partie.
@@ -61,6 +63,8 @@ export const COAT_LOOKS = {
 };
 
 const glf = (x) => Number(x).toFixed(4);
+/** Grain du poil ras (horseGrain.js) : écart de clarté, en plus l'hiver, relief en travers ; relief photo du modèle gardé. */
+export const GRAIN = { tint: 0.2, winter: 0.12, bump: 0.28, photo: 0.3 };
 /**
  * Teinte vivante des robes : grandes zones un peu plus rouges ou plus jaunes (part ±), bas des membres plus sombre
  * (part en moins) et plus terne (part de gris), dos un peu plus foncé, ventre plus terne (part de gris). Sans elle,
@@ -80,7 +84,7 @@ export const COAT_SHINE = { rough: 0.72, blackRough: 0.5, blackSheen: 0.2, goldS
  * la fente et au-dessus ; poil foncé (part upperDark) jusqu'à darkIn, fondu jusqu'à darkOut ; relief et modelé effacés
  * jusqu'à full, fondus jusqu'à reach ; poil un peu plus sombre (shade) ; part de sa normale en dôme (LID_SMOOTH).
  */
-export const LID = { slitY: 1, slitZ: 0, drop: 0.3, along: 1.5, above: 0.95, darkIn: 0.55, darkOut: 1.05, upperDark: 0.42, full: 0.9, reach: 1.4, shade: 0.25, dome: 0.85 };
+export const LID = { slitY: 1, slitZ: 0, drop: 0.3, along: 1.5, above: 0.95, darkIn: 0.2, darkOut: 0.62, upperDark: 0.42, full: 0.9, reach: 1.4, shade: 0.05, dome: 0.6 };
 /**
  * Châtaignes (cheval réaliste) : hauteur du centre (hauteur relative au coude ou au grasset : 0 au sol, 1 au coude),
  * devant (au-dessus du genou) et derrière (sous le jarret), demi-hauteur et demi-largeur (1 - cos de l'angle de la
@@ -194,6 +198,9 @@ hHoofV = 0.0;
 hGrainV = 0.5;
 hDarkV = 0.0;
 hEarIn = 0.0;
+hGrain = vec2(0.0);
+hHeadRise = 0.0;
+hNook = 0.0;
 {
   vec3 P = vHPos;
   float part = vHPart;
@@ -262,6 +269,12 @@ hEarIn = 0.0;
     hStreak = mix(0.0, (fine - 0.5) * 1.2, hHairSet * (1.0 - 0.75 * headW) * (1.0 - isHoof));
     // (poil d'hiver : plus long et plus mat, ses poils se lisent davantage)
     c *= 1.0 + hStreak * (0.16 + 0.2 * hWinter);
+#ifdef H_REAL
+    // (à un ou deux mètres : des touffes de poil ras couchées, et leurs brins de plus près)
+    hGrain = hCoatGrain(P, normalize(vHNrm), headW, vHFlowR.y < -0.8 ? 1.0 : isLeg, isEar) * (1.0 - isHoof - isSkin);
+    hStreak += hGrain.x * 0.9;
+    c *= 1.0 + hGrain.x * (${glf(GRAIN.tint)} + ${glf(GRAIN.winter)} * hWinter);
+#endif
   }
 
   // Reflets doux : zones un peu plus chaudes ou plus froides, jamais un aplat.
@@ -342,7 +355,7 @@ ${NATURAL_BODY}
   // Bai, isabelle : crins noirs et bas des membres noirs ; pointes des oreilles noires.
   float pts = isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1));
   c = mix(c, hPointC * 0.95 + c * 0.05, pts * hPoints);
-  c = mix(c, hPointC, isEar * smoothstep(0.78, 1.0, h) * max(hPoints * 0.85, 0.4));
+  c = mix(c, hPointC, isEar * smoothstep(0.84, 1.0, h) * max(hPoints * 0.8, 0.3));
 
   // Pie (tobiano) : grandes plaques blanches qui coupent le dos et montent des membres, tête foncée (sa marque en
   // tête à part). Pour une graine donnée, les plaques sont celles d'avant l'étape 8 du plan (même champ de bruit,
@@ -487,12 +500,25 @@ ${NATURAL_MUZZLE}
   // visible depuis que le modelé peint est adouci.
   hMuz = isHead * smoothstep(0.84, 0.97, hl.z);
   c *= 1.0 - 0.16 * hMuz * (1.0 - face);
-  vec3 nq = vec3(abs(hl.x) - hNos.x, hl.y - hNos.y, hl.z - hNos.z);
-  float nd = length(vec3((nq.x - nq.z * 0.35) / hNos.w, (nq.y + nq.x * 0.5) / (hNos.w * 0.8), nq.z / (hNos.w * 1.25)));
-  float nos = isHead * step(0.001, hNos.w) * (1.0 - smoothstep(0.62, 1.0, nd));
-  float nosRim = isHead * step(0.001, hNos.w) * (1.0 - smoothstep(1.0, 1.7, nd)) * (1.0 - nos);
-  c = mix(c, c * 0.72, nosRim * 0.6);
+  // (grand ovale couché le long de la tête, comme sur un cheval au repos : il couvre la fente du modèle, dont les parois
+  // retournées prenaient le soleil en éclats blancs)
+  vec3 nq = vec3(abs(hl.x) - hNos.x, hl.y - hNos.y + hNos.w * 0.4, hl.z - hNos.z + hNos.w * 0.2);
+  float nd = length(vec3((nq.x - nq.z * 0.35) / (hNos.w * 1.15), (nq.y + nq.x * 0.5) / (hNos.w * 0.95), nq.z / (hNos.w * 1.35)));
+  // (profond devant, il s'éclaire vers l'aile, derrière : un trou tout noir faisait un point peint)
+  float deepN = smoothstep(-0.75, 0.25, nq.z / (hNos.w * 1.35) + 0.5 * nq.y / hNos.w);
+  float nos = isHead * step(0.001, hNos.w) * (1.0 - smoothstep(0.6, 1.0, nd)) * mix(0.42, 1.0, deepN);
+  // (rebord épais et mou, peau fine un peu plus claire)
+  float nosRim = isHead * step(0.001, hNos.w) * (1.0 - smoothstep(1.05, 1.6, nd)) * (1.0 - nos);
+  c = mix(c, c * 1.3 + 0.006, nosRim * 0.6);
   c = mix(c, hSkin * 0.32, nos * 0.92);
+  // Fente des lèvres : une ligne sombre et souple jusqu'à la commissure (mêmes éclats du dedans de la bouche).
+  float lipY = hl.y + 0.06 - 0.26 * clamp(hl.z - 0.7, 0.0, 0.1) - 0.1 * clamp(hl.z - 0.8, 0.0, 0.1);
+  float lip = isHead * smoothstep(0.02, 0.045, abs(hl.x)) * smoothstep(0.7, 0.78, hl.z) * (1.0 - smoothstep(0.95, 0.98, hl.z))
+    * (1.0 - smoothstep(0.001, 0.009, abs(lipY)));
+  float nook = isHead * (1.0 - smoothstep(0.012, 0.055, length(vec2(hl.z - 0.705, lipY + 0.008))));
+  c = mix(c, hSkin * 0.6, lip * 0.75);
+  hNook = max(nos, nook);
+  hHeadRise = isHead * hHeadRelief(hl, nd, hEye.w > 0.0 ? length(vec3(abs(hl.x) - hEye.x, hl.y - hEye.y, hl.z - hEye.z)) / hEye.w : 99.0) * (1.0 - nos);
   // Yeux : bord des paupières foncé (l'œil se lit plus grand, même de loin) ; gris et appaloosas : peau noire
   // marbrée (de rose chez l'appaloosa) autour des yeux et au bout du nez, sous un poil clair et ras.
   float eyeD = hEye.w > 0.0 ? length(vec3(abs(hl.x) - hEye.x, hl.y - hEye.y, hl.z - hEye.z)) / hEye.w : 99.0;
@@ -550,12 +576,14 @@ ${NATURAL_MUZZLE}
   // Intérieur des oreilles (face avant creusée, hors du bord) : peau foncée au fond, poils clairs vers les bords.
   {
     float inEar = isEar * clamp(vHInfo.z, 0.0, 1.0) * (1.0 - smoothstep(0.78, 0.98, abs(vHInfo.y))) * (1.0 - smoothstep(0.8, 0.95, h));
-    // (poils clairs en mèches, plus nombreux le long des bords et en bas de l'oreille, sur un fond plus foncé que la
-    // robe ; mat : pas le reflet d'un creux de plastique noir)
-    float hairs = clamp(smoothstep(0.2, 0.65, abs(vHInfo.y)) + 1.0 - smoothstep(0.25, 0.5, h), 0.0, 1.0) * 0.75 + 0.25;
-    float streak = 0.45 + 0.55 * hNoise(vec3(vHInfo.y * 18.0, h * 5.0, hSeed));
-    vec3 inC = mix(c * 0.6 + hSkin * 0.16, mix(c, vec3(0.8, 0.72, 0.62), 0.65), hairs * streak);
-    c = mix(c, inC, inEar * 0.85);
+    // (duvet beige serré, plus sombre au creux seulement : ni noir, ni traits blancs de zèbre ; une robe noire garde un
+    // intérieur gris-brun)
+    float earLum = smoothstep(0.01, 0.12, dot(hNatCoat, vec3(0.2126, 0.7152, 0.0722)));
+    float hollow = (1.0 - smoothstep(0.1, 0.75, abs(vHInfo.y))) * smoothstep(0.02, 0.3, h) * (1.0 - smoothstep(0.5, 0.85, h));
+    float streak = 0.86 + 0.28 * hNoise(vec3(vHInfo.y * 14.0, h * 4.0, hSeed));
+    vec3 fuzz = mix(hNatCoat * 1.5 + 0.02, mix(hNatCoat, vec3(0.52, 0.4, 0.29), 0.62), earLum) * streak;
+    vec3 inC = mix(fuzz, fuzz * 0.42 + hSkin * 0.3, hollow * 0.8);
+    c = mix(c, inC, inEar);
     hEarIn = inEar;
   }
   float nosB = nos;
@@ -583,6 +611,12 @@ ${NATURAL_MUZZLE}
   hBare = max(isSkin, max(nosB, isHoof * 0.7));
 #ifdef H_REAL
   hBare = max(hBare, max(lidD, chest));
+#ifdef H_REAL
+  // (sous les mèches d'un pelage épais, horseCards.js : fond à l'ombre et mat, sinon il luit entre elles)
+  float deep = hUnder * (1.0 - isHead * max(smoothstep(0.7, 0.8, hl.z), 1.0 - smoothstep(1.3, 1.9, eyeD))) * (1.0 - isHoof);
+  c *= 1.0 - 0.3 * deep;
+  hBare = max(hBare, 0.85 * deep);
+#endif
 #endif
   // Sabots : corne foncée, ou claire et propre sous une balzane, stries verticales de pousse bien marquées ;
   // appaloosa : corne rayée de bandes claires et foncées.
@@ -777,6 +811,13 @@ if ( hLidDome > 0.001 ) {
 }
 #endif`;
 
+/** Relief du grain : chaque touffe penche un peu la normale en travers du poil, et casse le reflet satiné. */
+const GRAIN_BUMP = /* glsl */ `
+{
+  vec3 hAcross = cross( normal, vHFlow );
+  normal = normalize( normal + hAcross * hGrain.y * ${glf(GRAIN.bump)} * ( 1.0 - hBare ) * ( 1.0 - 0.6 * hMuz ) );
+}`;
+
 /** Luminance (0-1) d'une couleur sRGB entière. */
 const srgbLum = (hex) => (((hex >> 16) & 255) * 0.2126 + ((hex >> 8) & 255) * 0.7152 + (hex & 255) * 0.0722) / 255;
 
@@ -889,6 +930,10 @@ export function coatMaterial(look, build, breed = null, real = null) {
     hSkinMot: { value: spots ? 1 : tr.grey > 0 ? 0.85 : 0 },
     hSkinPink: { value: spots ? 1 : 0.25 },
     hHoofStripe: { value: spots ? 1 : 0 },
+    // (veines et reliefs de la tête : saillants chez les races fines, noyés chez les poneys et les poulains)
+    hVein: { value: headVeins(build) },
+    // (mèches du pelage plantées sur la robe : 1)
+    hUnder: { value: 0 },
     hGold: { value: gold },
     // (pommelures de santé : marquées sur une robe dorée claire — palomino —, à peine sur l'alezan et le bai)
     hGoldDap: { value: gold > 0 ? Math.min(1, Math.max(0.25, (coatL - 0.2) / 0.45)) : 0 },
@@ -944,15 +989,15 @@ export function coatMaterial(look, build, breed = null, real = null) {
   if (real) {
     m.map = real.detail;
     m.normalMap = real.normalMap ?? null;
-    // (relief encore un peu moins creusé, 0,55 au lieu de 0,7 : il marquait un pli sombre en travers du grasset)
-    m.normalScale.set(0.55, 0.55 * (real.normalSign ?? 1));
+    // (relief photo adouci : à 0,55, il coupait le poitrail et l'épaule en facettes ; le grain du poil prend le relais)
+    m.normalScale.set(GRAIN.photo, GRAIN.photo * (real.normalSign ?? 1));
   }
   // H_REAL écrit dans le shader lui-même, pas dans m.defines : une copie de la matière (robe lustrée du
   // concours de beauté, Beauty.js) garde son onBeforeCompile mais material.copy() remet defines à zéro,
   // et le cheval réaliste perdait son modelé peint (robe de plastique).
   const def = (real ? '#ifndef H_REAL\n#define H_REAL\n#endif\n' : '') + (high ? '#ifndef H_HQ\n#define H_HQ\n#endif\n' : '');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, { hGrainMap: { value: grainTexture() } });
     sh.vertexShader = def + sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float hPart;
@@ -1001,8 +1046,13 @@ float hShank; // bas des membres : poil sec et mat (pas de reflets de cire au pa
 float hEarIn; // intérieur des oreilles (poils mats)
 float hReliefK; // part gardée de la carte de relief (moins au paturon et au grasset, où elle faisait des plis et des anneaux)
 float hLid; // paupière supérieure (relief lissé, poil plus foncé et mat)
+float hNook; // creux (dedans du naseau, commissure des lèvres) : pas de soleil dessus
+float hHeadRise; // reliefs fins de la tête (m) : veines, rebord des naseaux, plis de la paupière (horseHeadRelief.js)
+vec2 hGrain; // grain du poil ras (clarté et pente en travers, autour de 0 : horseGrain.js)
 float hLidDome; // part de la normale en dôme (paupière supérieure seulement : sous l'œil, le dôme prenait le soleil)
 ${NOISE}
+${GRAIN_GLSL}
+${HEAD_RELIEF_GLSL}
 ${FORE_GLSL}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 ${SATIN_DIRECT}
@@ -1022,9 +1072,12 @@ material.sheenColor = mix( material.sheenColor, vec3( 0.06, 0.055, 0.05 ), hDark
       .replace('#include <lights_fragment_end>', `${AMBIENT_FIX}
 ${FINE_AO_APPLY}
 #include <lights_fragment_end>
+reflectedLight.directDiffuse *= 1.0 - 0.85 * hNook;
+reflectedLight.directSpecular *= 1.0 - 0.95 * hNook;
 ${RIM_FRAGMENT}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `${real ? NORMAL_MAP_FIX : '#include <normal_fragment_maps>'}
 ${real ? LID_SMOOTH : ''}
+${real ? GRAIN_BUMP + HEAD_BUMP : ''}
 ${HAIR_BUMP}`);
   };
   m.customProgramCacheKey = () => `horsecoat3${high ? 'p' : 's'}${real ? 'r' : ''}`;

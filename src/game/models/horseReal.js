@@ -26,7 +26,8 @@ import { HorseIdle } from './horseIdle.js'; // il te regarde, s'ébroue, se grat
 import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol dans les virages
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
-import { softenNormals } from './horseNormals.js';
+import { freeHorseCards, makeHorseCards } from './horseCards.js';
+import { relaxSkin, softenNormals, surfaceNormals } from './horseNormals.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS, HAIR_ROWS } from './horseHair.js';
 import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
 
@@ -224,6 +225,7 @@ export function realHorseBase(gltf) {
   });
   const base = { prims, rest, rot, groupRest, headTilt, zShift, snout };
   base.eyes = openEyelids(prims, chanfrein);
+  relaxBrow(prims.coat, base.eyes);
   mapEyes(prims, base.eyes, chanfrein);
   base.hair = hairInfo(prims, rest);
   base.clips = retarget(gltf, toHorse, restW, groupRest, zShift);
@@ -350,6 +352,37 @@ function openEyelids(prims, chanfrein) {
   }
   eyes.flips = flips;
   return eyes;
+}
+
+/**
+ * Peau détendue autour de l'œil : distances à son centre, en rayons du globe (début, plein, plein, fin) ; clear : un
+ * sommet ne s'approche pas plus du globe (sauf s'il y était déjà), sinon l'arête entre deux sommets le laisse percer.
+ */
+const BROW = { from: [1.14, 1.5, 2.7, 3.6], clear: 1.34, passes: 14 };
+
+/**
+ * Sourcil, salière et larmier lisses : ouvrir les paupières (openEyelids) tasse des triangles au-dessus de l'œil, un pli
+ * en étoile qui se lisait en arcade froncée, l'air fâché. Le bord des paupières et le globe ne bougent pas.
+ */
+function relaxBrow(coat, eyes) {
+  const [a, b, c, d] = BROW.from;
+  for (const E of eyes) {
+    const from = (x, y, z) => Math.hypot(x - E.c.x, y - E.c.y, z - E.c.z) / E.r;
+    const w = relaxSkin({
+      pos: coat.pos, index: coat.index, passes: BROW.passes,
+      weight: (i) => {
+        if (coat.pos[i * 3] * E.side <= 0) return 0;
+        const q = from(coat.pos[i * 3], coat.pos[i * 3 + 1], coat.pos[i * 3 + 2]);
+        return smooth(a, b, q) * (1 - smooth(c, d, q));
+      },
+      keep: (p, start) => {
+        const q = from(...p);
+        const min = Math.min(BROW.clear, from(...start));
+        if (q < min) ['x', 'y', 'z'].forEach((k, i) => { p[i] = E.c[k] + ((p[i] - E.c[k]) * min) / q; });
+      },
+    });
+    surfaceNormals({ pos: coat.pos, nrm: coat.nrm, index: coat.index, w });
+  }
 }
 
 /** Fente des paupières : demi-axes (× écart type de la partie visible du globe) et fin du fondu (× demi-axe). */
@@ -2394,6 +2427,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
+    freeHorseCards(x);
     for (const g of [x.coatGeo, x.fineGeo, x.eyeGeo, x.hairGeo, x.hairLod, x.lashGeo, ...Object.values(x.lod ?? {})]) g?.dispose();
   }
 }
@@ -2454,7 +2488,9 @@ const emptyBoneBoxes = () => {
  * travers (-1 à 1 d'un bord à l'autre), z = face avant (0 à 1 : 1 là où l'oreille est libre, 0 sur la peau de sa
  * base posée sur la tête) ou arrière (-1), pour le shader (intérieur foncé, poils clairs vers les bords).
  */
-export const EAR_CUP = 0.008;
+export const EAR_CUP = 0.0095;
+/** Élargissement du milieu de l'oreille (part de sa demi-largeur) : une feuille ouverte, pas une lame. */
+const EAR_LEAF = 0.34;
 function earCup(d, coat, b, joint, scale, info) {
   const ids = [];
   for (let i = 0; i < coat.count; i++) if (dominant(coat, i) === b) ids.push(i);
@@ -2518,9 +2554,11 @@ function earCup(d, coat, b, joint, scale, info) {
     info[i * 3 + 1] = w;
     info[i * 3 + 2] = front ? free : -1;
     // (seulement là où l'oreille est libre : la peau de sa base, à demi liée à la tête, ne bouge pas)
-    const amt = EAR_CUP * scale * (1 - w * w) * smooth(0.22, 0.42, h) * (1 - smooth(0.75, 1, h)) * smooth(0.97, 1, ew);
-    if (amt <= 1e-5) continue;
-    P.addScaledVector(a3, -amt);
+    const own = smooth(0.97, 1, ew);
+    const amt = EAR_CUP * scale * (1 - w * w) * smooth(0.22, 0.42, h) * (1 - smooth(0.75, 1, h)) * own;
+    const wide = EAR_LEAF * w * ((hi[k] - lo[k]) / 2) * smooth(0.14, 0.4, h) * (1 - smooth(0.62, 0.98, h)) * own;
+    if (amt <= 1e-5 && Math.abs(wide) <= 1e-5) continue;
+    P.addScaledVector(a3, -amt).addScaledVector(a2, wide);
     d.pos.set([P.x, P.y, P.z], i * 3);
     moved.add(i);
   }
@@ -2602,6 +2640,31 @@ function openNostrils(d, coat, nos, toHead, headLen) {
     moved.add(i);
   }
   if (moved.size) recomputeNormals(d, coat, moved);
+}
+
+/** Pli sous la commissure des lèvres (repère de la tête, en longueurs de tête) : centre et demi-axes, z et y. */
+const MOUTH_FOLD = { z: 0.71, y: -0.115, rz: 0.1, ry: 0.066, out: 0.03, passes: 6 };
+
+/**
+ * Commissure des lèvres et ganache devant elle : le modèle source y replie sa peau, normales à l'envers — de petits
+ * triangles s'y allumaient au soleil. Peau détendue, normales refaites sur sa surface.
+ */
+function smoothMouthCorner(d, coat, headAt) {
+  const F = MOUTH_FOLD;
+  const weight = (i) => {
+    if (Math.abs(headAt[i * 4]) < F.out || dominant(coat, i) !== BONE_INDEX.Head) return 0;
+    return 1 - smooth(0.6, 1, Math.hypot((headAt[i * 4 + 2] - F.z) / F.rz, (headAt[i * 4 + 1] - F.y) / F.ry));
+  };
+  const w = relaxSkin({ pos: d.pos, index: coat.index, weight, passes: F.passes });
+  surfaceNormals({ pos: d.pos, nrm: d.nrm, index: coat.index, w });
+  // (le dedans de la lèvre, replié, regarde encore vers l'intérieur : éclairé comme la joue qui le touche)
+  const N = V();
+  for (let i = 0; i < coat.count; i++) {
+    if (!(w[i] > 0)) continue;
+    N.fromArray(d.nrm, i * 3);
+    const out = V(Math.sign(d.pos[i * 3]) * 0.92, -0.38, 0.08);
+    N.lerp(out, w[i] * (1 - smooth(0.1, 0.6, N.dot(out)))).normalize().toArray(d.nrm, i * 3);
+  }
 }
 
 /** Œil gauche dans le repère de la tête (centre |x|, y, z et rayon, en longueurs de tête). */
@@ -2732,6 +2795,7 @@ function shapeFor(base, B) {
   const toHead = (p) => p.clone().sub(poll).applyQuaternion(headQ).multiplyScalar(1 / headLen);
   const nostril = nostrilAt(base, D, toHead);
   openNostrils(dc, coat, nostril, toHead, headLen);
+  smoothMouthCorner(dc, coat, hhl);
   // (centre de l'œil gauche dans le repère de la tête, |x|, et son rayon, en longueurs de tête)
   const eyeHL = eyeInHead(de, base, toHead, D.scale.head / headLen);
   const eyeDist = (i) => Math.hypot(Math.abs(hhl[i * 4]) - eyeHL[0], hhl[i * 4 + 1] - eyeHL[1], hhl[i * 4 + 2] - eyeHL[2]) / Math.max(1e-6, eyeHL[3]);
@@ -3819,11 +3883,10 @@ function eyeTexture() {
   ctx.fillRect(0, 0, S, S);
   const R = S * 0.47;
   const g = ctx.createRadialGradient(h, h, 0, h, h, R);
-  g.addColorStop(0, '#623c20');
-  g.addColorStop(0.35, '#55341b');
-  g.addColorStop(0.72, '#3a2212');
-  g.addColorStop(0.9, '#1e1109');
-  g.addColorStop(1, '#170e07');
+  g.addColorStop(0, '#2e1a0f');
+  g.addColorStop(0.5, '#2a180d');
+  g.addColorStop(0.8, '#1a0f08');
+  g.addColorStop(1, '#0b0704');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(h, h, R, 0, Math.PI * 2);
@@ -3833,7 +3896,7 @@ function eyeTexture() {
     const a = rng() * Math.PI * 2;
     const r0 = R * (0.2 + rng() * 0.15);
     const r1 = R * (0.7 + rng() * 0.28);
-    ctx.strokeStyle = rng() < 0.5 ? 'rgba(150,98,52,0.16)' : 'rgba(24,13,6,0.22)';
+    ctx.strokeStyle = rng() < 0.5 ? 'rgba(120,76,42,0.13)' : 'rgba(12,7,3,0.25)';
     ctx.lineWidth = 1 + rng() * 1.5;
     ctx.beginPath();
     ctx.moveTo(h + Math.cos(a) * r0, h + Math.sin(a) * r0);
@@ -3843,17 +3906,17 @@ function eyeTexture() {
   for (let i = 0; i < 26; i++) {
     const a = rng() * Math.PI * 2;
     const r = R * (0.35 + rng() * 0.4);
-    ctx.fillStyle = 'rgba(176,122,66,0.22)';
+    ctx.fillStyle = 'rgba(120,80,46,0.12)';
     ctx.beginPath();
     ctx.arc(h + Math.cos(a) * r, h + Math.sin(a) * r, 1.5 + rng() * 2.5, 0, Math.PI * 2);
     ctx.fill();
   }
   // pupille horizontale (bord adouci), un peu au-dessus du centre de la partie visible, et grains de suie
   // au-dessus
-  const pw = S * 0.2;
-  const ph = S * 0.085;
-  const py = h - S * 0.035;
-  for (const [k, col] of [[1.2, 'rgba(10,6,4,0.55)'], [1, '#040302']]) {
+  const pw = S * 0.3;
+  const ph = S * 0.13;
+  const py = h - S * 0.03;
+  for (const [k, col] of [[1.25, 'rgba(8,5,4,0.4)'], [1.12, 'rgba(6,4,4,0.6)'], [1, '#050507']]) {
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.ellipse(h, py, pw * k, ph * k, 0, 0, Math.PI * 2);
@@ -3925,19 +3988,23 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     vec3 eyeL = directionalLights[ 0 ].direction;
     // (soleil derrière la tête : reflet plus faible, jamais éteint)
     // (reflet petit et net, pas un gros point blanc de dessin animé)
-    glint += directionalLights[ 0 ].color * eyeGlint( eyeL, eyeV, eyeG, normal, 0.045, 0.085 ) * ( 0.3 + 0.7 * smoothstep( -0.5, 0.3, dot( eyeL, eyeG ) ) ) * 1.35;
+    glint += directionalLights[ 0 ].color * eyeGlint( eyeL, eyeV, eyeG, normal, 0.02, 0.1 ) * ( 0.3 + 0.7 * smoothstep( -0.5, 0.3, dot( eyeL, eyeG ) ) ) * 1.35;
   #endif
   reflectedLight.directSpecular += glint;
-  // Œil humide : le ciel se reflète sur le haut du globe, l'horizon (haies, bâtiments) en bord irrégulier et le sol dessous.
-  // Sans carte d'environnement nette, l'œil n'était qu'une bille brune ; ici le reflet suit la caméra et la tête.
+  // Œil humide : le ciel en haut du globe, une bande sombre à l'horizon (haies, bâtiments), le sol clair dessous ; fondus,
+  // sinon des montagnes peintes. L'ombre de la paupière et des cils sur le haut du globe l'enfonce sous elle.
+  float eyeLid = smoothstep( 0.62, 0.9, vMapUv.y );
   #if NUM_HEMI_LIGHTS > 0
     vec3 eyeR = reflect( - eyeV, normal );
-    vec3 eyeUp = hemisphereLights[ 0 ].direction;
-    float eyeH = dot( eyeR, eyeUp ) + 0.05 * sin( eyeR.x * 17.0 ) * sin( eyeR.x * 7.0 + 1.0 );
-    float eyeFr = 0.08 + 0.6 * pow( 1.0 - saturate( dot( normal, eyeV ) ), 3.0 );
-    vec3 eyeSky = mix( vec3( dot( hemisphereLights[ 0 ].groundColor, vec3( 0.12 ) ) ), hemisphereLights[ 0 ].skyColor * ( 0.75 + 0.5 * saturate( eyeH ) ), smoothstep( 0.08, 0.2, eyeH ) );
-    reflectedLight.indirectSpecular += eyeSky * eyeFr;
+    float eyeH = dot( eyeR, hemisphereLights[ 0 ].direction );
+    float eyeFr = 0.07 + 0.75 * pow( 1.0 - saturate( dot( normal, eyeV ) ), 3.0 );
+    vec3 eyeLow = mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, 0.3 ) * 0.4;
+    vec3 eyeSky = mix( eyeLow, hemisphereLights[ 0 ].skyColor * ( 0.8 + 0.7 * saturate( eyeH ) ), smoothstep( -0.05, 0.55, eyeH ) );
+    eyeSky *= 1.0 - 0.6 * exp( - pow( ( eyeH - 0.04 ) / 0.16, 2.0 ) );
+    reflectedLight.indirectSpecular += eyeSky * eyeFr * ( 1.0 - 0.8 * eyeLid );
   #endif
+  reflectedLight.directDiffuse *= 1.0 - 0.7 * eyeLid;
+  reflectedLight.indirectDiffuse *= 1.0 - 0.7 * eyeLid;
 }`);
   };
   m.customProgramCacheKey = () => 'horsereal-eye';
@@ -4349,12 +4416,27 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     showEyes();
     mane.geometry = l ? S.hairLod : S.hairGeo;
     if (lashes) lashes.visible = !l;
+    model.cards?.setShown(!l);
+  };
+  // Mèches (horseCards.js) : poil long des poneys, des poulains et des fanons, dans les gros plans des soins.
+  model.setFurCloseUp = (on) => {
+    model.cards?.dispose();
+    coatMat.userData.horseUniforms.hUnder.value = 0;
+    model.cards = on ? makeHorseCards({
+      B, S, breed: breed?.id, scale: breed?.scale ?? 1, withersZ: heads[BONE_INDEX.Neck].z, coat: coatMat, parent: root, hb,
+      make: (geo, mat) => {
+        const m = new HorseMesh(geo, mat, hb);
+        m.bind(skeleton, new THREE.Matrix4());
+        return m;
+      },
+    }) : null;
   };
   let disposed = false;
   model.dispose = () => {
     if (disposed) return;
     disposed = true;
     model.anim.dispose();
+    model.cards?.dispose();
     releaseShape(S);
   };
   // (navigateur : une allure calée par temps mort, au plus tard 1 s après ; plus rien si le cheval est parti)

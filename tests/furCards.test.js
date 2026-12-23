@@ -107,6 +107,42 @@ describe('géométrie des mèches', () => {
   });
 });
 
+describe('options d\'une mèche', () => {
+  const lay = (hair, sow = {}) => cardGeometry(sowCards(skinPlate(), { at: () => ({ ...evenHair(), ...hair }), count: 40, ...sow })).geo.attributes;
+  const spread = (attr, axis, first) => Math.abs(attr.getComponent(first + 1, axis) - attr.getComponent(first, axis));
+  const ofCards = (attr, fn) => Array.from({ length: attr.count / 8 }, (_, i) => fn(i * 8));
+  const range = (xs) => Math.max(...xs) - Math.min(...xs);
+
+  it('valeurs par défaut : la mèche d\'avant, à l\'identique', () => {
+    const plain = lay({});
+    const same = lay({ slice: 1, tone: 1, roll: 1, base: 1 });
+    for (const name of ['position', 'uv', 'normal', 'cardAt']) expect([...same[name].array], name).toEqual([...plain[name].array]);
+  });
+
+  it('slice : une part de la case de l\'atlas ; base : un pied étroit ; tone et deep : écart de clarté et ombre du fond', () => {
+    const plain = lay({});
+    const { uv, position, cardAt } = lay({ slice: 0.4, base: 0.3, tone: 0.2, deep: 0.1 });
+    ofCards(uv, (o) => expect(spread(uv, 0, o)).toBeCloseTo(0.4 * spread(plain.uv, 0, o), 3));
+    const widthAt = (attr, o) => Math.hypot(...[0, 1, 2].map((axis) => spread(attr, axis, o)));
+    ofCards(position, (o) => {
+      expect(widthAt(position, o)).toBeCloseTo(0.3 * widthAt(plain.position, o), 5);
+      expect(widthAt(position, o + 4)).toBeCloseTo(widthAt(plain.position, o + 4), 5);
+      expect(cardAt.getZ(o)).toBeCloseTo(0.1, 3);
+    });
+    expect(range(ofCards(cardAt, (o) => cardAt.getW(o)))).toBeLessThan(0.3 * range(ofCards(plain.cardAt, (o) => plain.cardAt.getW(o))));
+  });
+
+  it('pose : la peau étirée dans la pose montrée reçoit plus de mèches', () => {
+    const geo = skinPlate();
+    const crouched = geo.attributes.position.clone();
+    // (la moitié de droite s'étire du triple)
+    for (let i = 0; i < crouched.count; i++) crouched.setX(i, crouched.getX(i) * (crouched.getX(i) > 0 ? 3 : 1));
+    geo.setAttribute('crouched', crouched);
+    const right = (pose) => sowCards(geo, { at: evenHair, count: 400, pose }).filter((r) => r.skin.position[0] > 0).length;
+    expect(right('crouched')).toBeGreaterThan(1.3 * right(null));
+  });
+});
+
 describe('matières des mèches', () => {
   const compile = (m) => {
     const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;

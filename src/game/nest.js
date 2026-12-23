@@ -13,7 +13,7 @@ const STRAW_COLORS = [0xe2b648, 0xd9a83c, 0xf0c95e, 0xc99634, 0xeccb6a];
 const FRONT = { from: 0.62, to: 1.02, dip: 0.55 };
 /** Le coussin du panier, du milieu au bord (rayon, hauteur : parts du panier). */
 const CUSHION = [[0, 0.42], [0.3, 0.44], [0.62, 0.54], [0.84, 0.7], [0.94, 0.64], [0.96, 0.4]];
-const BASKET = { dog: { wicker: 0xa9753f, cushion: 0xe9dcc2 }, cat: { wicker: 0xb98a58, cushion: 0xe6c9c4 } };
+const BASKET = { dog: { wicker: 0xa9753f, cushion: 0xc9b38c }, cat: { wicker: 0xb98a58, cushion: 0xcfa39b } };
 const ARRIVED = 0.45; // (m)
 const ASTRAY = 2.5; // (m : elle s'est éloignée du nid)
 const HURRY = 1.15; // (elle y va d'un bon pas, sans courir)
@@ -225,7 +225,7 @@ export function nestStep(e, dt) {
   const d = Math.hypot(n.x - p.x, n.z - p.z);
   e.state = 'idle';
   e.timer = 5;
-  e.sleeping = false;
+  e.sleeping = !!n.mum && n.there; // (les petits dorment contre elle ; elle, elle attend, éveillée)
   if (n.there && d > ASTRAY) n.there = false; // (appelée ailleurs : elle y retourne à pied)
   if (!n.there) {
     n.waited += dt;
@@ -248,6 +248,7 @@ export function nestStep(e, dt) {
   // (glisser doucement au milieu du nid, puis se coucher : les compagnons par leur pose, le bétail comme après la sieste)
   p.x += (n.x - p.x) * Math.min(1, dt * 2);
   p.z += (n.z - p.z) * Math.min(1, dt * 2);
+  if (e.sleeping) return;
   if (['dog', 'cat', 'rabbit'].includes(e.data.species)) e.posing = 'down';
   else if (e.data.species !== 'horse' && e.model?.anim) e.model.anim.sleptAt = e.time;
 }

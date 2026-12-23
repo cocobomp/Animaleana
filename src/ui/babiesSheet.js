@@ -52,11 +52,11 @@ export function birthItem(ui, a) {
   return { icon: '🍼', label: t('bb_go'), effect: readyText(a), primary: true, run: () => g.babies.go(a) };
 }
 
-/** Dans la liste des animaux : « 🍼 Attend des petits · encore 12 min » et sa petite barre. */
+/** Dans la liste des animaux : « 🍼 Attend des petits · 12 min » et sa petite barre. */
 export function babiesBadge(a, g) {
   const w = a.pregnant ? g.babies?.wait(a) : null;
   if (!w) return null;
-  const text = w.ready ? t('bb_readySide') : `${ofKind('bb_waiting', a.species)} · ${t('bb_left', { n: w.minutes })}`;
+  const text = w.ready ? t('bb_readySide') : `${ofKind('bb_waiting', a.species)} · ${t('bb_minutes', { n: w.minutes })}`;
   return h('span', { class: `bb-badge ${w.ready ? 'ready' : ''}` }, `🍼 ${text}`,
     h('span', { class: 'mini-track bb-track' }, h('span', { class: 'mini-fill bb-fill', style: { width: pct(w.k) } })));
 }

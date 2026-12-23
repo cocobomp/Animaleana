@@ -34,6 +34,9 @@ export class NestingMother {
     this.nest = buildNest(sc.a.species, this.shape.len, { seed: ((sc.a.look?.seed ?? 3) % 97) + 1 });
     this.nest.group.position.set(this.x, 0, this.z);
     sc.scene.add(this.nest.group);
+    // (la mangeoire du box est juste devant sa tête : couchée, elle serait dedans)
+    const rack = sc.decor?.props?.rack?.group;
+    if (rack) rack.visible = false;
     Object.assign(this, { lie: 1, isUp: false, phase: 0, calm: 0, round: 1, belly: 1 });
     if (this.isHorse) sc.mood.square = true;
     else sc.mood.posture = 'lie';

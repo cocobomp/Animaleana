@@ -664,7 +664,8 @@ export class AnimalEntity {
       st.scale.setScalar(bubbleScale(cam.fov, window.innerHeight));
       st.center.y = 1 + Math.sin(this.time * 3) * 0.04; // (elle pend sous l'étiquette et flotte un peu)
     }
-    if (this.waitingReal) st.visible = false; // (cheval caché en attendant son vrai modèle)
+    // (cheval caché en attendant son vrai modèle ; petits blottis contre leur mère : pas trois « Zzz » l'un sur l'autre)
+    if (this.waitingReal || this.nest?.mum) st.visible = false;
     return m;
   }
 
@@ -860,12 +861,13 @@ export class AnimalEntity {
 
   /** Les animaux ne se marchent pas dessus : ceux qui se chevauchent s'écartent doucement. */
   separate(ctx, dt) {
-    if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on') return;
+    if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on' || this.nest?.there) return;
     const p = this.root.position;
     let moved = false;
     const isHorse = this.data.species === 'horse';
     for (const o of ctx.entities) {
       if (o === this || o.inside || o.ridden || o.data.stalled) continue;
+      if (this.nest && o.nest) continue; // (🍼 une maman et ses petits blottis dans le nid)
       // (le chevreau qui tète se glisse sous le ventre de sa mère : ils ne s'écartent pas l'un de l'autre)
       if (o.nursing === this || this.nursing === o) continue;
       // (jumeaux qui tètent la même mère, chacun de son côté : ils ne se repoussent pas loin de la mamelle)

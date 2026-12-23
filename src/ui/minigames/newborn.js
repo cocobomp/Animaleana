@@ -14,6 +14,7 @@ const HOP = 0.4; // (porté : de combien on le soulève, en longueurs)
 const GLIDE = 0.7; // (s)
 const SUCK = 6.5; // (petits coups de tête par seconde, en radians)
 const STAND = { up: 1.5, down: 0.55, wobble: 0.07 };
+const BODY = 0.32; // (son appui sur la paille, devant et derrière son milieu : part de sa longueur)
 /** La tête d'un poulain sous sa mère : l'encolure plonge, le nez remonte. */
 const FOAL_NURSE = { neck: 0.5, head: -0.5 };
 
@@ -28,6 +29,7 @@ export class Newborn {
     this.ground = ground;
     this.isHorse = baby.species === 'horse';
     this.unit = addActor(sc, baby, { model });
+    this.unit.holder.rotation.order = 'YXZ'; // (il se tourne, puis suit la pente du nid)
     this.shape = shapeOf(this.unit, this.isHorse ? trueBox(this.unit) : this.unit.box);
     this.walk = new Walker(this.unit);
     Object.assign(this, { wet: 0, lie: 1, lieWant: 1, held: 0, heldWant: 0, nursing: 0, isNursing: false, time: 0, glide: null });
@@ -127,11 +129,22 @@ export class Newborn {
       model.head?.rotateX(FOAL_NURSE.head * this.nursing * (1 - lying));
     } else holder.position.y = 0;
     const hop = this.glide ? Math.sin(this.glide.k * Math.PI) * 0.22 : 0;
-    const ground = this.ground(holder.position.x, holder.position.z) * (this.isHorse ? lying : 1);
-    holder.position.y += ground + (this.held * HOP + hop) * this.len;
+    this.restOnStraw((this.isHorse ? lying : 1), 1 - Math.min(1, this.held + hop));
+    holder.position.y += (this.held * HOP + hop) * this.len;
     // (sur ses pattes toutes neuves, il tangue)
     const wobble = Math.sin(this.time * 5.2) * STAND.wobble * Math.sin(Math.PI * (1 - this.lie));
     holder.rotation.z = Math.sin(sc.time * SHIVER.rate) * SHIVER.amount * this.wet + wobble;
+  }
+
+  /** Couché sur la paille, il en suit la pente : ses pieds ne traversent pas le bord du nid. (k : combien il y pose) */
+  restOnStraw(k, flat) {
+    const { position: p, rotation } = this.unit.holder;
+    const reach = BODY * this.len;
+    const [dx, dz] = [Math.sin(rotation.y) * reach, Math.cos(rotation.y) * reach];
+    const nose = this.ground(p.x + dx, p.z + dz);
+    const tail = this.ground(p.x - dx, p.z - dz);
+    p.y += Math.max(this.ground(p.x, p.z), (nose + tail) / 2) * k;
+    rotation.x = Math.atan2(tail - nose, reach * 2) * k * flat;
   }
 
   /** Où est sa tête (monde), pour sa maman et les petits cœurs. */

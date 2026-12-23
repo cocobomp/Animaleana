@@ -826,7 +826,7 @@ const fr = {
   o_travel1: 'Pars en voyage',
   o_abroad: 'Va à l\'étranger',
   o_horseTrip: 'Voyage à cheval',
-  o_baby: 'Fais naître un bébé',
+  o_baby: 'Assiste à une naissance',
   o_species4: 'Adopte {n} espèces d\'animaux différentes', // ({n} : les espèces proposées, 4 au plus)
   o_zoo10: 'Avoir 10 animaux',
   o_world: 'Visiter tous les lieux',
@@ -3357,7 +3357,7 @@ const en = {
   o_travel1: 'Go on a trip',
   o_abroad: 'Travel abroad',
   o_horseTrip: 'Travel on horseback',
-  o_baby: 'Welcome a baby',
+  o_baby: 'Be there for a birth',
   o_species4: 'Adopt {n} different kinds of animals',
   o_zoo10: 'Own 10 animals',
   o_world: 'Visit every place',

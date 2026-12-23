@@ -14,6 +14,7 @@ const PUSH = { steps: 1.6, least: 1.8 }; // (part de sa vitesse ; m/s)
 const ENDS_R = 0.36;
 const FLANK = 0.12;
 const SIDE = 0.4; // (m, taille 1) son flanc, et ton épaule
+const NECK = 0.25;
 const WATCH = 1.3; // (m) il regarde au moins jusque-là devant lui, plus loin s'il va vite
 const WATCH_TIME = 0.95; // (s)
 const STOP_GAP = 0.3; // (m) plus près d'un autre, il s'arrête
@@ -61,16 +62,16 @@ export function keepOut(world, m, { scale, isRound, dt }) {
   return far * k;
 }
 
-/** Et toi, tu ne marches pas à travers lui : tu t'arrêtes contre son flanc. at : ta place (elle change). */
-export function keepBeside(at, m, scale) {
+/** Et toi, tu ne marches pas à travers lui : tu t'arrêtes contre son flanc ou son encolure. at : ta place (elle change). */
+export function keepBeside(at, m, { scale, nose }) {
   const s = Math.sin(m.heading);
   const c = Math.cos(m.heading);
   const half = ENDS * scale;
-  const t = Math.max(-half, Math.min(half, (at.x - m.x) * s + (at.z - m.z) * c));
+  const t = Math.max(-half, Math.min(nose, (at.x - m.x) * s + (at.z - m.z) * c));
   const dx = at.x - m.x - s * t;
   const dz = at.z - m.z - c * t;
   const d = Math.hypot(dx, dz);
-  const need = SIDE * scale + 0.1;
+  const need = (t > half ? NECK : SIDE) * scale + 0.1;
   if (d >= need || d < 1e-4) return;
   at.x += (dx / d) * (need - d);
   at.z += (dz / d) * (need - d);

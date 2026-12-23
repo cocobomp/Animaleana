@@ -17,7 +17,19 @@ export const JOIN = {
   back: 0.52,
   behind: 0.75, // (cosinus) sa place est bien derrière lui : il recule
   room: 0.97, // (m, taille 1) il passe au moins à cette distance de toi
+  nose: { room: 0.45, side: 0.5, ease: 1.2 }, // (m) ses naseaux s'arrêtent là, si tu es dans ce couloir devant lui ; (1/s)
 };
+
+/** Tu es juste devant ses naseaux : la vitesse qu'il peut garder sans te toucher (m/s). */
+function speedBehindYou(m, { leader, nose }) {
+  const s = Math.sin(m.heading);
+  const c = Math.cos(m.heading);
+  const dx = leader.x - m.x;
+  const dz = leader.z - m.z;
+  const ahead = dx * s + dz * c;
+  if (ahead < 0 || Math.abs(dx * c - dz * s) > JOIN.nose.side) return Infinity;
+  return Math.max(0, leader.speed * Math.cos(leader.heading - m.heading) + (ahead - nose - JOIN.nose.room) * JOIN.nose.ease);
+}
 
 /** Tu marches : il te suit à ton pas, et passe à côté de toi si tu es sur son chemin. */
 function walkWithYou(m, env, dt) {
@@ -25,7 +37,7 @@ function walkWithYou(m, env, dt) {
   Object.assign(m.follow, { stood: 0, fixT: 0 });
   const aim = leadAim(m, env.spot, { x: Math.sin(L.heading), z: Math.cos(L.heading) }, L.speed, PACE.trot * env.stride);
   const to = goAround(m, aim, L, JOIN.room * env.scale);
-  pace(m, aim.speed, env.stride, dt);
+  pace(m, Math.min(aim.speed, speedBehindYou(m, env)), env.stride, dt);
   spin(m, wrapAngle(Math.atan2(to.x - m.x, to.z - m.z) - m.heading) * 2.6, dt);
   if (L.speed > JOIN.walking && m.speed > JOIN.walking * 0.8) m.follow.moving = true;
 }
@@ -43,7 +55,7 @@ function fixPlace(m, env, dt) {
     return;
   }
   const to = goAround(m, env.spot, L, JOIN.room * env.scale);
-  pace(m, Math.min(JOIN.last * env.stride, 0.15 + gap * 0.9), env.stride, dt);
+  pace(m, Math.min(JOIN.last * env.stride, 0.15 + gap * 0.9, speedBehindYou(m, env)), env.stride, dt);
   spin(m, wrapAngle(Math.atan2(to.x - m.x, to.z - m.z) - m.heading) * 2.6, dt);
 }
 

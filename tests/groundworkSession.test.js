@@ -125,6 +125,40 @@ describe('près des barrières', () => {
   });
 });
 
+describe('au join-up, tu tournes d\'un coup', () => {
+  /** De ses naseaux à toi (m) : à ta taille, de côté ; plus haut, jusqu'à ta tête. */
+  const noseToYou = (g) => {
+    const md = g.e.model;
+    const v = md.head.localToWorld(new THREE.Vector3().copy(md.mouth));
+    return Math.hypot(v.x - g.player.position.x, Math.max(0, v.y - 1.6), v.z - g.player.position.z);
+  };
+
+  it.each(['selle_francais', 'shetland', 'percheron'])('%s : il écarte la tête, ses naseaux ne passent jamais à travers toi', (breed) => {
+    const g = stage({ breed });
+    Object.assign(g.S, { isFree: true, hasTurned: true });
+    // (à chaque image, l'animation du jeu remet son encolure en place ; ici, à la main)
+    const rest = [g.e.model.neck, g.e.model.head].map((o) => [o, o.quaternion.clone()]);
+    g.S.orders.give('join');
+    let near = 9;
+    let turnT = 0;
+    let k = 0;
+    g.play(60, (dt) => {
+      turnT -= dt;
+      if (turnT <= 0) {
+        turnT = 2.4;
+        g.player.heading += [1.9, 0, -1.7, 0, 1.2, 0, -2, 0][k % 8];
+        g.player.speed = k++ % 2 ? 0 : 1.25;
+      }
+      g.walk(g.player.speed)(dt);
+      near = Math.min(near, noseToYou(g));
+      for (const [o, q] of rest) o.quaternion.copy(q);
+    });
+    expect(near).toBeGreaterThan(0.2);
+    expect(g.S.move.follow.stops).toBeGreaterThan(5);
+    g.S.dispose();
+  });
+});
+
 describe('n\'importe quel ordre, n\'importe où', () => {
   const box = (x, z, hw, hd) => ({ x, z, hw, hd });
   const pen = (w, d) => [box(0, d, w, 0.1), box(0, -d, w, 0.1), box(w, 0, 0.1, d), box(-w, 0, 0.1, d)];

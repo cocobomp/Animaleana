@@ -127,7 +127,7 @@ export class Session {
     // (contre une barrière, il s'arrête : il ne marche pas sur place)
     const pushed = keepOut(this.game.world, move, { scale: this.e.scale ?? 1, isRound: this.isTurning, dt });
     if (!this.isTurning && pushed > Math.abs(move.speed) * dt * STUCK) move.speed *= Math.exp(-dt * STUCK_EASE);
-    if (leader.speed > JOIN.stop) keepBeside(position, move, this.e.scale ?? 1);
+    if (leader.speed > JOIN.stop) keepBeside(position, move, { scale: this.e.scale ?? 1, nose: this.body.nose });
     this.body.place(move, this.hop.height);
     return events;
   }
@@ -183,7 +183,7 @@ export class Session {
     pl.leading = (this.e.scale ?? 1) * (this.isTurning ? WALK_CAP : 1);
     this.hop.pose();
     this.footwork.update(dt, this.move, this.props.main);
-    this.manners.update(dt, this.move, pl.position);
+    this.manners.update(dt, this.move, { you: pl.position, nose: this.body.nose });
     this.body.points();
     this.hooves.update(dt, this.e, gaitOf(this.move.speed, this.body.stride));
     this.handler.pose(dt, { ring: this.body.ring, rump: this.body.rump, isNear: !this.isTurning, holds: { rope: !this.isFree, stick: !!this.stick } });

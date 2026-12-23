@@ -126,9 +126,10 @@ export function handColors(o = {}) {
 
 /**
  * Notre main (une main d'enfant), avec son poignet et sa manche. keep : ce qu'on crée, à libérer. grip : la main se
- * ferme d'autant (comme handModel). size : échelle (1 : 12 cm du poignet au bout du majeur).
+ * ferme d'autant (comme handModel). size : échelle (1 : 12 cm du poignet au bout du majeur). forearm : longueur de
+ * l'avant-bras nu, manche retroussée (0 : la manche va jusqu'au poignet).
  */
-export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, size = 1 } = {}) {
+export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, size = 1, forearm = 0 } = {}) {
   const g = new THREE.Group();
   const inner = new THREE.Group();
   inner.scale.setScalar(size);
@@ -205,6 +206,15 @@ export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, si
   tnail.position.set(0.013, 0, 0.0055);
   tnail.scale.set(0.0085, 0.0058, 0.0028);
   t2.add(tnail);
+  // ---- l'avant-bras nu (manche retroussée), un peu plus fort vers le coude
+  const cloth = new THREE.Group();
+  cloth.position.x = -forearm;
+  inner.add(cloth);
+  if (forearm > 0) {
+    const steps = [0, 0.25, 0.55, 0.8, 1].map((k) => ({ x: -0.044 - k * (forearm + 0.012), k }));
+    const arm = tube(steps.map(({ x }) => v3(x, -0.001, 0.002)), steps.map(({ k }) => [0.0192 + 0.006 * k, 0.0148 + 0.0065 * k]), v3(0, 0, 1), { segs: 22, squircle: 2.3 });
+    inner.add(mesh(arm, skinMat));
+  }
   // ---- la manche : bord-côte au poignet, puis la manche, longue (elle sort de l'image)
   const cuffPath = [];
   const cuffR = [];
@@ -222,7 +232,7 @@ export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, si
     cp.setXYZ(i, p.x, p.y * k, (p.z - 0.002) * k + 0.002);
   }
   cuffGeo.computeVertexNormals();
-  inner.add(mesh(cuffGeo, cuffMat));
+  cloth.add(mesh(cuffGeo, cuffMat));
   const slPath = [];
   const slR = [];
   for (let i = 0; i <= 12; i++) {
@@ -231,13 +241,13 @@ export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, si
     const r = 0.029 + 0.012 * Math.min(1, k * 2.5) + Math.sin(k * 23) * 0.0012;
     slR.push([r, r * 0.86]);
   }
-  inner.add(mesh(tube(slPath, slR, v3(0, 0, 1), { segs: 24, cap0: false, cap1: false }), sleeveMat));
+  cloth.add(mesh(tube(slPath, slR, v3(0, 0, 1), { segs: 24, cap0: false, cap1: false }), sleeveMat));
   // (le bord de la manche, sur le bord-côte)
   const lip = mesh(new THREE.TorusGeometry(0.029, 0.004, 8, 28), sleeveMat);
   lip.rotation.y = Math.PI / 2;
   lip.position.set(-0.091, 0, 0.002);
   lip.scale.set(1, 0.86, 1);
-  inner.add(lip);
+  cloth.add(lip);
 
   /** Plie la main : curl (0 à plat → 1 le poing), thumb (0 le long de la main → 1 en face des doigts), spread. */
   const pose = ({ curl = 0.12, thumb = 0, spread = 0 } = {}) => {

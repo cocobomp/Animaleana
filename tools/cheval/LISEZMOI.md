@@ -11,7 +11,7 @@ Le modèle d'origine n'a aucune animation : toutes les allures sont générées 
 
 ## Chaîne de fabrication (Blender 4.2 en mode `--background`, puis glTF-Transform)
 
-`build.sh` enchaîne les sept étapes, de la source au fichier du jeu (variables `BLENDER`, `SRC`, `WORK`, `GT` ; `DEBUT=4`
+`build.sh` enchaîne les étapes, de la source au fichier du jeu (variables `BLENDER`, `SRC`, `WORK`, `GT` ; `DEBUT=4`
 reprend à la compression avec le `horse_raw_fix.glb` déjà dans `WORK`, sans Blender ni sources). Il s'arrêtait à
 `lod.mjs` (étape 5) : relancé, il refaisait un GLB sans les coutures de `dilate.mjs` ni le bord des îlots de `bords.mjs`
 (traînées hors des îlots, tirets clairs sous la gorge). Vérifié : `DEBUT=4` sur le GLB brut de la dernière retouche de
@@ -127,6 +127,10 @@ près (715 648 octets au lieu de 715 656 : 8 octets d'en-tête WebP de la carte 
    Fichier final : **669 592 octets**.
 
 Pour ne changer qu'une texture sans refaire les allures : relancer `lyndon_prep.py` et `prep2.py`, puis
+9. **`anatomie.mjs`** (sharp ; `node anatomie.mjs horse_relief.glb sortie.glb`, après `relief.mjs`, jamais deux fois) :
+   muscles, os, tendons et veines dessinés à la main dans la vue de profil, gravés dans la carte de relief et l'occlusion
+   fine ; défauts de la source remis à plat autour de l'œil ; images des crins du modèle retirées (jamais dessinées).
+
 **`retex.mjs`** remplace l'image dans le GLB brut d'origine (`node retex.mjs horse_raw.glb horse_body_detail
 work/tex/horse_body_detail.png horse_raw_retex.glb`), `normfix.mjs` bouche les taches du relief (sortie
 `WORK/horse_raw_fix.glb`), puis `DEBUT=4 build.sh` compresse (`pack.mjs`), ajoute la version allégée (`lod.mjs`) et
@@ -901,3 +905,12 @@ Trois retouches faites au chargement, sans toucher à `horse_real.glb` (même po
   `World.build`) : plus mat, poils plus lisibles.
 - Essayé puis retiré : des couches de poil (`furShells.js`) sur le cheval en gros plan — deux fois plus cher, presque
   invisible.
+
+## Crins : atlas et couches (23 décembre 2026)
+
+`src/game/models/horseHairAtlas.js` peint l'atlas 512² (six rangées de cartes : quatre touffes pleines, deux de crins
+épars ; une bande pour la masse) : chaque crin naît et finit à sa place, porte une ombre fine sur ceux du dessous.
+`maneCards` (horseReal.js) pose les cartes sur la surface de la nappe, en trois couches (`MANE_LAYERS`), chacune à sa
+hauteur (`MANE_STACK`) : elles ne se coupent plus en ligne droite. La nappe elle-même n'est qu'un fond, `MANE_UNDER` plus
+bas. À gauche, la première couche est une frange continue (`baseAt`). L'ombre du soleil est lue 4 cm au-dessus des crins
+(`HAIR_SHADOW_OUT`) : plus de plaques d'une mèche sur l'autre.

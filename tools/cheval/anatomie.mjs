@@ -269,4 +269,8 @@ console.log(`pente ajoutée moyenne ${(sum / count).toFixed(3)} sur ${count} tex
 const webp = (buf) => sharp(buf, { raw: { width: W, height: H, channels: 3 } }).webp({ quality: 82, effort: 6 }).toBuffer();
 nrmTex.setImage(new Uint8Array(await webp(nOut))).setMimeType('image/webp');
 detTex.setImage(new Uint8Array(await webp(dOut))).setMimeType('image/webp');
+// Crins du modèle : mesurés (longueur de la queue), jamais dessinés (cartes de horseReal.js) — leurs deux images de 512²
+// ne servent à rien.
+const mane = doc.getRoot().listMaterials().find((m) => m.getName() === 'horse_mane');
+for (const t of [mane?.getBaseColorTexture(), mane?.getNormalTexture()]) t?.dispose();
 await io.write(out, doc);

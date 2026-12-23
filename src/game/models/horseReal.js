@@ -1775,7 +1775,7 @@ function maneCards(S, B, body, pos, coat, base) {
     cap(pts, cardSides[1], (f) => (w0 + (w1 - w0) * f) / 2);
     const card = {
       // (racine sur la peau de la crête : tressée, la mèche s'y replie, sous le bouton)
-      pts, normals, fs, side: cardSides[Math.floor(NPc / 2)], sides: cardSides, w0, w1, root, rootShade: 0.97,
+      airy: layer.id === 2 && !primary, pts, normals, fs, side: cardSides[Math.floor(NPc / 2)], sides: cardSides, w0, w1, root, rootShade: 0.97,
       color: grey(lk.tone * layer.tone * (0.97 + rng() * 0.06)), uv: [0, 1, ...HAIR_ROWS[layer.rows[Math.floor(rng() * layer.rows.length)]]], kind: 0,
       // (celles de gauche moins traînées par le vent de la course : au galop, elles se dressaient en touffes)
       sway: sx > 0 ? 0.55 : 1,
@@ -3445,7 +3445,7 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
   // (version réduite des cartes principales : un point sur deux le long de la mèche, bouts gardés — de loin, la
   // courbe d'une mèche n'a pas besoin de ses dix points)
   const lodIdx = [];
-  // (téléphone, de près : toutes les cartes, un point sur deux — autant de crins, moitié moins de triangles)
+  // (téléphone, de près : toutes les cartes sauf une part des plus aérées, un point sur deux — autant de crins, moitié moins de triangles)
   const lowIdx = [];
   const tan = V();
   const n0 = V();
@@ -3501,7 +3501,7 @@ function hairCards(cards, { masses = [], mainCount = 0 } = {}) {
       const j = Math.min(n - 1, i + (n > 4 ? 2 : 1));
       const a = base0 + i * 2;
       const b = base0 + j * 2;
-      lowIdx.push(a, b, a + 1, a + 1, b, b + 1);
+      if (!c.airy) lowIdx.push(a, b, a + 1, a + 1, b, b + 1);
       if (ci < mainCount) lodIdx.push(a, b, a + 1, a + 1, b, b + 1);
       i = j;
     }

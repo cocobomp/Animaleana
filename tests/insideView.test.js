@@ -65,6 +65,20 @@ describe('la pièce vue en coupe', () => {
     }
   });
 
+  it('le lieu rechargé pendant qu\'on est dedans (retour à la ferme, langue changée) : on voit le dehors', () => {
+    const g = game();
+    const view = new InsideView(g);
+    view.show(g.world.interiors.petshop);
+    view.frame(0.016, NOON);
+    const rig = { dist: 3, pitch: 0.3 };
+    const { onPlaceLoaded, leaveRoom } = interiors.Interiors.prototype;
+    onPlaceLoaded.call({ world: {}, view, game: { rig }, inside: 'petshop', outdoorView: { dist: 7, pitch: 0.5 }, leaveRoom });
+    view.frame(0.016, NOON);
+    const tree = new THREE.Mesh();
+    expect(shown(g, tree)).toBe(true);
+    expect(rig).toEqual({ dist: 7, pitch: 0.5 });
+  });
+
   it('les murs entre la caméra et la pièce s\'effacent, les autres montent jusqu\'au plafond', () => {
     const g = game();
     const view = new InsideView(g);

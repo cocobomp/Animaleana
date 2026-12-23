@@ -1901,16 +1901,22 @@ export class Game {
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.8) this.occluders.push(o);
       });
+      this.roofs = this.occluders.filter((o) => o.userData.noOccluder === false); // (murs et toits des bâtiments : bakeMeshes)
+      this.occluderHits = [[], []];
       this.faded = new Set();
     }
-    const head = this.player.position.clone();
-    head.y += this.player.eyeHeight * 0.8;
-    const dir = head.clone().sub(this.camera.position);
+    // Une image sur deux, la tête (tout ce qui est grand) ou les hanches (murs et toits seulement : un toit bas cachait
+    // le corps et laissait dépasser la tête).
+    const isHips = (this.occluderTurn = !this.occluderTurn);
+    const target = this.player.position.clone();
+    target.y += this.player.eyeHeight * (isHips ? 0.5 : 0.8);
+    const dir = target.sub(this.camera.position);
     const len = dir.length();
     this.raycaster.set(this.camera.position, dir.normalize());
     this.raycaster.far = len - 0.3;
-    const hits = new Set(this.raycaster.intersectObjects(this.occluders, false).map((h) => h.object));
+    this.occluderHits[isHips ? 1 : 0] = this.raycaster.intersectObjects(isHips ? this.roofs : this.occluders, false).map((h) => h.object);
     this.raycaster.far = Infinity;
+    const hits = new Set(this.occluderHits.flat());
     for (const o of hits) {
       if (this.faded.has(o)) continue;
       if (!o.userData.fadeMat) {

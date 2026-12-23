@@ -168,6 +168,8 @@ export function earShape(B) {
   // (bouclettes serrées — lagotto — : triangle aux bouts arrondis, section bombée en lentille, pas une planche aux faces
   // plates et aux bords en marches)
   if (B.ringlets) Object.assign(S, { round: 2, se: 0.95, lumpy: 1 });
+  // (feuille souple aux bords amincis ; frisée, à relief doux : le bruit tiré rangée par rangée faisait des marches)
+  if (!rose) Object.assign(S, { leaf: long ? LEAF.long : LEAF.floppy, se: S.se ?? 0.82, lumpy: S.curl ? 1 : 0 });
   if (B.puppy) {
     // (oreilles de chiot : plus courtes, mais larges et épaisses, molles — pas une lame fine de chaque côté)
     S.len *= 0.92;
@@ -176,6 +178,28 @@ export function earShape(B) {
     S.fringe *= 0.4;
   }
   return S;
+}
+
+// Contours d'oreilles pendantes, de l'attache au bout (demi-largeur, 1 : la plus grande), relevés sur le retriever
+// (triangle souple) et sur le beagle (longue feuille, plus large vers le bas) de tools/chien/formes.
+const LEAF = {
+  floppy: { bow: 0.01, at: [0, 0.15, 0.36, 0.6, 0.8, 0.93, 1], width: [0.7, 0.88, 1, 0.86, 0.58, 0.32, 0.04] },
+  long: { bow: 0.011, at: [0, 0.2, 0.45, 0.68, 0.85, 0.95, 1], width: [0.52, 0.7, 0.9, 1, 0.8, 0.48, 0.05] },
+};
+
+/** Demi-largeur de l'oreille (1 : la plus grande) à la part v de sa longueur. */
+function earWidth(S, v) {
+  if (!S.leaf) return Math.sqrt(Math.max(0, 1 - v ** S.round)) * (1 - 0.18 * v) * (S.rose ? 1 : 0.58 + 0.42 * smooth(0, 0.42, v));
+  const { at, width } = S.leaf;
+  let k = 0;
+  while (k < at.length - 2 && v > at[k + 1]) k++;
+  // (cubique d'Hermite : pas d'angle aux points relevés)
+  const slope = (i) => (i <= 0 || i >= at.length - 1 ? (i <= 0 ? 0.8 : -7) : (width[i + 1] - width[i - 1]) / (at[i + 1] - at[i - 1]));
+  const d = at[k + 1] - at[k];
+  const t = clamp((v - at[k]) / d, 0, 1);
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return Math.max(0, (2 * t3 - 3 * t2 + 1) * width[k] + (t3 - 2 * t2 + t) * d * slope(k) + (3 * t2 - 2 * t3) * width[k + 1] + (t3 - t2) * d * slope(k + 1));
 }
 
 /** Grille des oreilles modelées : points autour de la section, rangées de l'attache au bout (sommets par oreille :
@@ -260,6 +284,8 @@ export function buildPendantEars(base, D, B) {
     return Math.sign(sn) * Math.abs(sn) ** SE;
   };
   const NV = EAR_GRID.NV; // rangées de l'attache au bout
+  // (rangées resserrées vers le bout : il est rond, pas coupé droit)
+  const rowAt = (r) => (S.leaf ? 1 - (1 - r / NV) ** 1.35 : r / NV);
   const pos = [];
   const rest = [];
   const uv = [];
@@ -277,7 +303,7 @@ export function buildPendantEars(base, D, B) {
     const e2 = I(s === 0 ? 'ear2L' : 'ear2R');
     if (e1 < 0) continue;
     // Attache (centre du haut de l'oreille), dans le plan du côté de la tête.
-    const Ay = eyeD.y + S.up * hs;
+    const Ay = eyeD.y + (S.up + (S.leaf ? 0.01 : 0)) * hs;
     const Az = eyeD.z - S.back * hs;
     const len = S.len * hs;
     const wid = S.width * hs;
@@ -292,8 +318,8 @@ export function buildPendantEars(base, D, B) {
     const Q = [];
     const SX = [];
     for (let r = 0; r <= NV; r++) {
-      const v = r / NV;
-      const w = wid * 0.5 * Math.pow(Math.max(0, 1 - Math.pow(v, S.round)), 0.5) * (1 - 0.18 * v) * (S.rose ? 1 : 0.58 + 0.42 * smooth(0, 0.42, v)) + 0.0012;
+      const v = rowAt(r);
+      const w = wid * 0.5 * earWidth(S, v) + 0.0012;
       const rowQ = [];
       const rowX = [];
       for (let k = 0; k < NU; k++) {
@@ -301,7 +327,7 @@ export function buildPendantEars(base, D, B) {
         // frange : bord bas ondulé et plus long
         let lv = v;
         if (S.fringe > 0) lv = v * (1 + S.fringe * (0.18 + 0.08 * Math.sin(u * 9 + seed)) * smooth(0.5, 1, v));
-        const q = V(0, Ay, Az).addScaledVector(dir, lv * len).addScaledVector(across, (0.5 - u) * 2 * w);
+        const q = V(0, Ay, Az).addScaledVector(dir, lv * len).addScaledVector(across, (0.5 - u) * 2 * w + (S.leaf ? 0.09 * len * v * v : 0));
         if (S.rose) q.y += 0.012 * hs * Math.sin(Math.PI * v);
         rowQ.push(q);
         let sx = surfX(s, q.y, q.z, 3);
@@ -340,8 +366,8 @@ export function buildPendantEars(base, D, B) {
     // 2. Sommets : section en lentille (bords arrondis) posée sur la surface, pli de l'attache, frisure.
     const ring = SX;
     for (let r = 0; r <= NV; r++) {
-      const v = r / NV;
-      const T = (S.thick + S.fringe * 0.01 * v + S.curl * 0.004) * hs;
+      const v = rowAt(r);
+      const T = (S.thick * (S.leaf ? (1 - 0.35 * v) * Math.sqrt(Math.max(0.02, 1 - v ** 5)) : 1) + S.fringe * 0.01 * v + S.curl * 0.004) * hs;
       for (let k = 0; k < NU; k++) {
         const u = secU(k);
         const t = secT(k); // + : face externe
@@ -349,14 +375,16 @@ export function buildPendantEars(base, D, B) {
         const sx = SX[r][k];
         const lift = S.fold * hs * (1 - smooth(0, 0.4, v)) * (S.rose ? 1 : 1.2);
         // (le haut de l'oreille part de sous la peau : l'attache n'a pas de bord ouvert)
-        const tuck = (S.rose ? 0.026 : 0.045) * hs * (1 - smooth(0, S.rose ? 0.16 : 0.22, v));
+        const tuck = (S.rose ? 0.026 : 0.045) * hs * (1 - smooth(0, S.rose ? 0.16 : S.leaf ? 0.34 : 0.22, v));
         // (bouclettes serrées : bosses plus larges le long de l'oreille — un bruit tiré rangée par rangée, 13 cases pour
         // 13 rangées, décalait chaque rangée de la suivante : des planches empilées ; les petites boucles sont dans le
         // shader)
         const bump = S.curl && S.lumpy ? ((noise2(u * 2.5 + seed, v * 2.5) - 0.5) * 0.005 + (noise2(u * 5 + seed + 5, v * 4) - 0.5) * 0.002) * hs * (0.5 + 0.5 * Math.abs(t))
           : S.curl ? ((noise2(u * 5 + seed, v * 7) - 0.5) * 0.01 + (noise2(u * 11 + seed, v * 13) - 0.5) * 0.005) * hs * (0.5 + 0.5 * Math.abs(t))
           : S.fringe ? Math.sin(v * 11 + u * 2 + seed) * 0.0022 * hs * S.fringe * smooth(0.25, 0.7, v) : 0;
-        const xc = sx + 0.0015 * hs + T + lift - tuck + bump;
+        // (feuille souple : bombée au milieu, les bords ramenés contre la joue)
+        const bow = S.leaf ? S.leaf.bow * hs * (1 - 2 * (2 * u - 1) ** 2) * Math.sin(Math.PI * Math.min(1, v * 0.9)) : 0;
+        const xc = sx + 0.0015 * hs + T + lift - tuck + bump + bow;
         const pX = mid + side * (xc + t * T);
         pos.push(pX, q.y, q.z);
         rowV.push(v);

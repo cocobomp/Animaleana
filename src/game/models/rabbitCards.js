@@ -18,13 +18,13 @@ const WIDTH = { min: 0.0021, max: 0.01 };
  * Poil ordinaire (furSow.js ; ratio : largeur de la mèche rapportée à sa longueur) : un seul brin de touffe par mèche,
  * presque toutes de la même clarté et bien à plat. Fines, un poil de lapin se voit brin à brin.
  */
-const FINE = { kind: CARD_KIND.short, slice: 0.34, tone: 0.45, roll: 0.6, ratio: 0.19, base: 1, deep: null };
+const FINE = { kind: CARD_KIND.short, cells: 0.34, tone: 0.45, roll: 0.6, ratio: 0.19, base: 1, deep: null };
 /** Poil long (laine, crinière) : une touffe souple de brins fins par mèche. */
-const WISP = { kind: CARD_KIND.long, slice: 0.45, tone: 0.4, ratio: 0.11, base: 0.3 };
+const WISP = { kind: CARD_KIND.long, cells: 0.45, tone: 0.4, ratio: 0.11, base: 0.3 };
 /** Laine de l'angora : la même, sans une mèche plus claire que l'autre ni ombre au pied : un nuage. */
 const WOOL = { ...WISP, tone: 0.12, ratio: 0.13, deep: 0.2 };
 /** Velours du rex : ras, dressé et serré. */
-const PLUSH = { ...FINE, slice: 0.5, tone: 0.2, ratio: 0.3, deep: 0.1 };
+const PLUSH = { ...FINE, cells: 0.5, tone: 0.2, ratio: 0.3, deep: 0.1 };
 /** Finesse des ondulations du poil (par mètre) : des touffes de deux à trois centimètres. */
 const WAVE = 42;
 /** Poil au pied d'une oreille tombante (m). */

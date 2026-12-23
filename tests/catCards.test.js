@@ -1,12 +1,14 @@
 // Pelage en mèches des chats vus de près (src/game/models/catCards.js) : longueurs de chaque race, zones nues, sens du
-// poil, coupe du salon, et les options du semis (furSow.js) que les chats sont les premiers à demander.
+// poil, coupe du salon, et mèches qui épousent la peau (furTrace.js) et en prennent la couleur (furTint.js).
 import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { gfx } from '../src/game/gfx.js';
 import { catCardLand, catCardPlan, catHairAt, catTrim } from '../src/game/models/catCards.js';
 import { buildRealCatModel } from '../src/game/models/catReal.js';
-import { CARD_KIND, cardGeometry, sowCards } from '../src/game/models/furSow.js';
+import { cardGeometry } from '../src/game/models/furLay.js';
+import { FurSkin } from '../src/game/models/furSkin.js';
+import { CARD_KIND, sowCards } from '../src/game/models/furSow.js';
 import { resolveLook } from '../src/sim/animal.js';
 import { CAT_BUILDS, catBuild } from '../src/sim/catLook.js';
 import { loadRealCatGltf } from './fixtures/realCatGltf.js';
@@ -119,7 +121,7 @@ describe('poil en chaque point du chat', () => {
 
 /** Une rigole de peau de 1 m sur 1 m : plate jusqu'à z = 0, puis en pente montante vers -z ; deux os, un par moitié. */
 function bentPlate() {
-  const geo = new THREE.PlaneGeometry(1, 1, 8, 8).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(1, 1, 48, 48).rotateX(-Math.PI / 2);
   const { position } = geo.attributes;
   const bones = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
@@ -136,7 +138,7 @@ function bentPlate() {
   return geo;
 }
 
-describe('options du semis (furSow.js)', () => {
+describe('mèches semées (furSow.js, furLay.js)', () => {
   const hair = { len: 0.02, width: 0.006, dir: new THREE.Vector3(0, 0, -1), lift: 0.1, kind: CARD_KIND.short };
 
   it('dense : plus de mèches là où on en demande plus', () => {
@@ -147,10 +149,11 @@ describe('options du semis (furSow.js)', () => {
     expect(right / (xs.length - right)).toBeLessThan(3.6);
   });
 
-  it('flow : la mèche prend la couleur, les os et le relief de la peau qu\'elle longe ; sans lui, ceux de sa racine', () => {
-    const roots = sowCards(bentPlate(), { at: () => ({ ...hair, len: 0.028 }), count: 20000 });
+  it('la mèche épouse la peau qu\'elle longe et en prend la couleur ; droite, elle garde celle de sa racine', () => {
+    const plate = bentPlate();
+    const roots = sowCards(plate, { at: () => ({ ...hair, len: 0.028 }), count: 20000 });
     const { geo: straight } = cardGeometry(roots);
-    const { geo: held } = cardGeometry(roots, [], 1);
+    const { geo: held } = cardGeometry(roots, { skin: new FurSkin(plate), flow: 1 });
     const tint = (geo, v) => geo.attributes.cardAt.getX(v) + geo.attributes.cardAt.getY(v) * 10;
     const under = (geo) => {
       let low = 0;

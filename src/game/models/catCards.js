@@ -1,8 +1,8 @@
 // Mèches du pelage des chats (furCards.js) : longueur, sens et genre du poil en chaque point de la peau, selon la race.
-// Repère de repos du chat : z vers le nez, y vers le haut. Relevé sur des photos d'européen, de british, de maine coon et
-// de siamois : le poil part du nez vers la nuque et vers les joues, du dos vers l'arrière et un peu vers le bas, tombe au
-// poitrail, descend le long des pattes, coule vers le bout de la queue. Ras sur la face et les pattes, il s'allonge aux
-// joues et au poitrail ; de longs poils clairs sortent du bord intérieur des oreilles.
+// Repère de repos du chat : z vers le nez, y vers le haut. Relevé sur des photos de british et de maine coon : le poil
+// part du nez vers la nuque et vers les joues, du dos vers l'arrière et un peu vers le bas, tombe au poitrail, descend le
+// long des pattes, coule vers le bout de la queue. Ras sur la face et les pattes, il s'allonge aux joues et au poitrail ;
+// de longs poils clairs sortent du bord intérieur des oreilles.
 import * as THREE from 'three';
 
 import { FurCards, cardShape, hasFurCards } from './furCards.js';
@@ -16,7 +16,7 @@ const WIDTH = { ratio: 0.27, min: 0.002, max: 0.0043 };
 const LOOSE = 0.08;
 /** Grain des brins, clarté au fond du pelage, bande de lumière, relief (furCards.js, LOOK) : un poil fin et doux ; ras (siamois, abyssin), lisse et brillant ; en peluche (british), uni comme du velours. */
 const LOOK = { soft: [0.65, 0.82, 0.45, 0.3], sleek: [0.42, 0.9, 0.75, 0.18], plush: [0.45, 0.9, 0.35, 0.2] };
-/** Part d'une mèche qui suit la peau (furAlong.js) : rayures fines mais finies en poils, gorge couverte. */
+/** Part de la couleur que la mèche prend à la peau où elle passe (furTint.js) : rayures fines mais finies en poils. */
 const SKIN_FLOW = 0.8;
 /** Attributs du pelage lus par son programme de sommets (catCoat.js, PUSH_V). */
 const KEEP = ['cmpRest', 'cmpPart', 'cmpCollar'];
@@ -243,6 +243,6 @@ export function makeCatCards({ B, store, geo, restNormal, uniforms, land, trim =
   if (!plan) return null;
   const key = Object.values(trim).map((x) => x.toFixed(2)).join('|');
   const count = Math.round(mix(COUNT.short, COUNT.long, plan.long));
-  const shape = cardShape(store, key, { geo: sownCoat(geo, restNormal), count, seed: 23, keep: KEEP, flow: SKIN_FLOW, at: catHairAt(plan, land, { trim }) });
+  const shape = cardShape(store, key, { geo: sownCoat(geo, restNormal), count, seed: 23, keep: KEEP, isFitted: true, flow: SKIN_FLOW, at: catHairAt(plan, land, { trim }) });
   return shape && new FurCards({ shape, plain, look: plan.look, watch: () => uniforms.cWet.value.toFixed(2), ...rest });
 }

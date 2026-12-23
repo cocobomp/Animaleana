@@ -1,5 +1,6 @@
-// Pelage en mèches des gros plans (src/game/models/furSow.js, furCardShader.js, furCards.js, dogCards.js) : semis sur la
-// peau, géométrie des mèches, matières tirées de celle du pelage, et poil de chaque race de chien.
+// Pelage en mèches des gros plans (src/game/models/furSow.js, furLay.js, furTrace.js, furSkin.js, furCardShader.js,
+// furCards.js, dogCards.js) : semis sur la peau, géométrie des mèches, matières tirées de celle du pelage, peau à l'ombre du
+// poil, et poil de chaque race de chien.
 import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -7,8 +8,10 @@ import { gfx } from '../src/game/gfx.js';
 import { dogCardPlan } from '../src/game/models/dogCardPlan.js';
 import { dogHairAt } from '../src/game/models/dogCards.js';
 import { buildRealDogModel } from '../src/game/models/dogReal.js';
-import { cardMaterial, cardPaint } from '../src/game/models/furCardShader.js';
-import { CARD_KIND, CARD_KINDS, TINT_WIDTH, cardGeometry, sowCards } from '../src/game/models/furSow.js';
+import { bareCoat, cardMaterial, cardPaint, shadeCoat } from '../src/game/models/furCardShader.js';
+import { cardGeometry } from '../src/game/models/furLay.js';
+import { FurSkin, shadeSkin } from '../src/game/models/furSkin.js';
+import { CARD_KIND, CARD_KINDS, TINT_WIDTH, sowCards } from '../src/game/models/furSow.js';
 import { resolveLook } from '../src/sim/animal.js';
 import { dogBuild, dogModelOf } from '../src/sim/dogLook.js';
 import { loadRealDogGltf } from './fixtures/realDogGltf.js';
@@ -69,7 +72,7 @@ describe('géométrie des mèches', () => {
 
   it('chaque mèche garde les os et les zones de la peau à sa racine', () => {
     const sown = roots();
-    const { geo, count } = cardGeometry(sown, ['cmpPart']);
+    const { geo, count } = cardGeometry(sown, { keep: ['cmpPart'] });
     expect(count).toBe(150);
     const { cmpPart, skinWeight, position } = geo.attributes;
     expect(position.count).toBe(150 * 8); // (quatre rangs de deux sommets : poil long)
@@ -115,13 +118,13 @@ describe('options d\'une mèche', () => {
 
   it('valeurs par défaut : la mèche d\'avant, à l\'identique', () => {
     const plain = lay({});
-    const same = lay({ slice: 1, tone: 1, roll: 1, base: 1 });
+    const same = lay({ cells: 1, tone: 1, roll: 1, base: 1, bulge: 1 });
     for (const name of ['position', 'uv', 'normal', 'cardAt']) expect([...same[name].array], name).toEqual([...plain[name].array]);
   });
 
-  it('slice : une part de la case de l\'atlas ; base : un pied étroit ; tone et deep : écart de clarté et ombre du fond', () => {
+  it('cells : une part de la case de l\'atlas ; base : un pied étroit ; tone et deep : écart de clarté et ombre du fond', () => {
     const plain = lay({});
-    const { uv, position, cardAt } = lay({ slice: 0.4, base: 0.3, tone: 0.2, deep: 0.1 });
+    const { uv, position, cardAt } = lay({ cells: 0.4, base: 0.3, tone: 0.2, deep: 0.1 });
     ofCards(uv, (o) => expect(spread(uv, 0, o)).toBeCloseTo(0.4 * spread(plain.uv, 0, o), 3));
     const widthAt = (attr, o) => Math.hypot(...[0, 1, 2].map((axis) => spread(attr, axis, o)));
     ofCards(position, (o) => {
@@ -132,6 +135,14 @@ describe('options d\'une mèche', () => {
     expect(range(ofCards(cardAt, (o) => cardAt.getW(o)))).toBeLessThan(0.3 * range(ofCards(plain.cardAt, (o) => plain.cardAt.getW(o))));
   });
 
+  it('cells : plusieurs touffes côte à côte, sans sortir de l\'atlas', () => {
+    const { uv } = lay({ cells: 3, kind: CARD_KIND.short });
+    ofCards(uv, (o) => {
+      expect(spread(uv, 0, o)).toBeGreaterThan(2.8 / 8);
+      for (const v of [o, o + 1]) expect(Math.abs(uv.getX(v) - 0.5)).toBeLessThanOrEqual(0.5);
+    });
+  });
+
   it('pose : la peau étirée dans la pose montrée reçoit plus de mèches', () => {
     const geo = skinPlate();
     const crouched = geo.attributes.position.clone();
@@ -140,6 +151,65 @@ describe('options d\'une mèche', () => {
     geo.setAttribute('crouched', crouched);
     const right = (pose) => sowCards(geo, { at: evenHair, count: 400, pose }).filter((r) => r.skin.position[0] > 0).length;
     expect(right('crouched')).toBeGreaterThan(1.3 * right(null));
+  });
+});
+
+describe('mèche qui épouse la peau', () => {
+  /** Une rigole : plate, puis une pente qui remonte vers -z ; os 0 devant, 1 derrière, partagés selon share(z). */
+  function gutter(share) {
+    const geo = skinPlate(40);
+    const { position, skinWeight } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const z = position.getZ(i);
+      if (z < 0) position.setY(i, -0.7 * z);
+      skinWeight.setXYZW(i, 1 - share(z), share(z), 0, 0);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const slope = (z) => (z < 0 ? -0.7 * z : 0);
+  const shareOf = (z) => THREE.MathUtils.clamp(0.5 - z * 4, 0, 1);
+  const crossing = (roots) => roots.map((r, i) => [r.skin.position[2], i]).filter(([z]) => z > 0.005 && z < 0.02).map(([, i]) => i);
+
+  it('au creux du corps, elle passe au-dessus de la bosse suivante au lieu de s\'y enfoncer', () => {
+    const skin = gutter(shareOf);
+    const roots = sowCards(skin, { at: () => ({ ...evenHair(), lift: 0.1 }), count: 6000 });
+    const sunk = (geo) => crossing(roots).filter((i) => {
+      const { position } = geo.attributes;
+      return position.getY(i * 8 + 6) < slope(position.getZ(i * 8 + 6));
+    }).length;
+    const [straight, fitted] = [null, new FurSkin(skin)].map((s) => cardGeometry(roots, { skin: s }).geo);
+    expect(crossing(roots).length).toBeGreaterThan(50);
+    expect(sunk(straight)).toBeGreaterThan(0.9 * crossing(roots).length);
+    expect(sunk(fitted)).toBeLessThan(0.1 * crossing(roots).length);
+  });
+
+  it('sa pointe suit la peau qu\'elle recouvre, sauf si celle-ci bouge à part (elle s\'étirerait)', () => {
+    const tipBones = (share) => {
+      const skin = gutter(share);
+      const roots = sowCards(skin, { at: () => ({ ...evenHair(), lift: 0.1 }), count: 6000 });
+      const { skinWeight, skinIndex } = cardGeometry(roots, { skin: new FurSkin(skin) }).geo.attributes;
+      const of = (v, bone) => [0, 1, 2, 3].reduce((t, c) => t + (skinIndex.getComponent(v, c) === bone ? skinWeight.array[v * 4 + c] : 0), 0) / 255;
+      return crossing(roots).map((i) => of(i * 8 + 6, 1) - of(i * 8, 1));
+    };
+    const mean = (xs) => xs.reduce((t, x) => t + x, 0) / xs.length;
+    expect(mean(tipBones(shareOf))).toBeGreaterThan(0.05);
+    expect(mean(tipBones((z) => (z < 0 ? 1 : 0)))).toBeCloseTo(0, 5);
+  });
+
+  it('peau à l\'ombre : un peu sous un poil ras, tout à fait sous un poil long, au jour là où il n\'y en a pas', () => {
+    const geo = skinPlate();
+    shadeSkin(geo, ({ position: [x] }) => {
+      if (x < -0.01) return null;
+      return { ...evenHair(), len: x > 0.3 ? 0.05 : 0.004 };
+    });
+    const { furShade, position } = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i);
+      if (x < -0.01) expect(furShade.getX(i)).toBe(0);
+      else if (x > 0.3) expect(furShade.getX(i)).toBe(1);
+      else expect(furShade.getX(i)).toBeCloseTo(0.2, 1);
+    }
   });
 });
 
@@ -181,6 +251,22 @@ describe('matières des mèches', () => {
     expect(sh.vertexShader).toContain('gl_Position = vec4(bakeAt, 0.0, 1.0);');
     expect(sh.uniforms.cRobe.value).toBe(0);
     expect(m.customProgramCacheKey()).not.toBe(cardMaterial(coat(), {}).customProgramCacheKey());
+  });
+
+  it('peau à l\'ombre des mèches, sans que leurs matières le soient ; retirées, elle retrouve son programme', () => {
+    const skin = coat();
+    const [program, key] = [skin.onBeforeCompile, skin.customProgramCacheKey()];
+    shadeCoat(skin);
+    shadeCoat(skin);
+    const shaded = compile(skin);
+    expect(shaded.fragmentShader).toContain('// robe');
+    expect(shaded.fragmentShader.split('varying float vFurShade;')).toHaveLength(2);
+    expect(skin.customProgramCacheKey()).not.toBe(key);
+    expect(compile(cardMaterial(skin, {})).vertexShader).not.toContain('furShade');
+    expect(compile(cardPaint(skin)).fragmentShader).not.toContain('vFurShade');
+    bareCoat(skin);
+    expect(skin.onBeforeCompile).toBe(program);
+    expect(skin.customProgramCacheKey()).toBe(key);
   });
 });
 

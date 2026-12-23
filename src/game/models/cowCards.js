@@ -16,7 +16,7 @@ const TUFT = { [CARD_KIND.short]: 0.56, [CARD_KIND.long]: 0.24, [CARD_KIND.wool]
 const LONG_TUFT = 0.2;
 const WIDTH = { min: 0.006, max: 0.05 };
 /** Poil court : plusieurs touffes fines côte à côte sur une mèche là où le corps est assez plat ; un fond peu creusé. */
-const SHORT = { cells: 3, piedCells: 2, legCells: 1, deep: 0.25, tint: 0.4, bulge: 0.35 };
+const SHORT = { cells: 3, piedCells: 2, legCells: 1, deep: 0.25, tone: 0.4, bulge: 0.35 };
 /** Front et chignon bouclés (0 à 1), races à viande surtout. */
 const CURLS = { hereford: 1, charolaise: 0.85, angus: 0.5, wagyu: 0.35, highland: 0.2, retinta: 0.25, herens: 0.15, normande: 0.2 };
 /** Œil : rayon sans poil (m, depuis son centre) ; cils au bord de la paupière du haut. */
@@ -164,9 +164,9 @@ function widen(hair, plan) {
 /** Le poil en un point de la peau (furSow.js sowCards), ou null. land : repères du gabarit (cowLand). */
 export function cowHairAt(plan, land) {
   const hair = { dir: new THREE.Vector3() };
-  const { deep, tint, bulge } = SHORT;
+  const { deep, tone, bulge } = SHORT;
   // (robe pie : des mèches plus étroites, chacune n'a qu'une couleur, le bord des taches reste fin)
-  const base = plan.isShaggy ? { kind: CARD_KIND.long, cells: 1 } : { kind: CARD_KIND.short, deep, tint, bulge, cells: plan.isPied ? SHORT.piedCells : SHORT.cells };
+  const base = plan.isShaggy ? { kind: CARD_KIND.long, cells: 1 } : { kind: CARD_KIND.short, deep, tone, bulge, cells: plan.isPied ? SHORT.piedCells : SHORT.cells };
   return ({ position: [x, y, z], normal: [nx, ny, nz], cowMask: [, head, , hoof], cowPart: [horn, udder, tail], cowAux: [ear, , , along] }) => {
     if (horn > 0.2 || udder > 0.3 || hoof > 0.25) return null;
     const p = { x, y, z, nx, ny, nz, out: x < 0 ? -1 : 1 };

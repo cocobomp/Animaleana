@@ -151,10 +151,12 @@ const BUMP_F = /* glsl */ `
   // (pente bornée : à cheval sur un pli — paupière, naseau —, les dérivées s'emballent et le pixel devenait blanc)
   vec3 fcG = (fcD.x * fcR1 + fcD.y * fcR2) * sign(fcDet) / max(abs(fcDet), 1e-9);
   normal = normalize(normal - fcG * min(1.0, 0.55 / max(length(fcG), 1e-5)) * fcFace);
-  // (envers, vu entre les brins du contour : éclairé comme l'endroit voisin, le dos par le ciel, sinon un liseré noir)
-  if (!gl_FrontFacing && fcFar * fcBody.x * fcEdge > 0.02) {
-    normal = normalize(mix(-normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, fcBody.w));
-    diffuseColor.rgb *= 0.7 + 0.3 * fcBody.w;
+  // (envers, vu entre les brins du contour : éclairé comme l'endroit voisin — sa normale ramenée de profil —, sinon un
+  // liseré noir sur le dos et des points blancs sous le ventre)
+  if (!gl_FrontFacing && fcBody.x * fcEdge > 0.02) {
+    vec3 fcEye = normalize(vViewPosition);
+    normal = normalize(-normal + fcEye * (0.12 + dot(normal, fcEye)));
+    diffuseColor.rgb *= 0.8;
   }
 }`;
 

@@ -5,6 +5,7 @@
 import { BED_SPECIES, bedOf } from '../sim/petBeds.js';
 import { BED_RIM, bedRoom, lookingSpot, nestPlaces } from '../sim/petBedRoom.js';
 import { buildPetBeds, disposePetBeds } from './models/petBedModels.js';
+import { lyingBack } from './petActor.js';
 
 const CHECK_EVERY = 0.5; // (s : regarde si la chambre a changé)
 const FLOOR = 0.14;
@@ -14,8 +15,6 @@ const STAND_DOOR = [0, 1.4];
 const MIDDLE = -0.3;
 const SOFT = 0.05; // (on frôle le bord d'un panier sans s'arrêter)
 const SIZE_STEP = 24; // (un petit qui grandit : un panier neuf tous les 4 cm)
-/** Le milieu d'un chat en boule n'est pas le point où il se tient (repère du chat, taille 1). */
-const CURLED = { x: -0.055, z: 0.06 };
 
 const sizeKey = (v) => Math.round(v * SIZE_STEP);
 
@@ -25,7 +24,7 @@ export class PetBedRoom {
     this.b = building;
     this.key = null;
     this.wait = 0;
-    this.spots = new Map(); // animal → { lx, lz, y, turn } (repère du bâtiment)
+    this.spots = new Map(); // animal → { lx, lz, y, turn, model } (repère du bâtiment)
     this.beds = []; // [{ group, model, w, d, lx, lz, turn, top }] : les paniers posés
     this.group = null;
     this.colliders = [];
@@ -71,7 +70,7 @@ export class PetBedRoom {
   settle(nest, top, index) {
     const [c, s] = [Math.cos(nest.turn), Math.sin(nest.turn)];
     for (const p of nestPlaces(nest.group, nest, index)) {
-      this.spots.set(p.id, { lx: nest.lx + p.x * c + p.z * s, lz: nest.lz - p.x * s + p.z * c, y: top, turn: nest.turn + p.turn });
+      this.spots.set(p.id, { lx: nest.lx + p.x * c + p.z * s, lz: nest.lz - p.x * s + p.z * c, y: top, turn: nest.turn + p.turn, model: nest.model });
     }
   }
 
@@ -96,13 +95,11 @@ export class PetBedRoom {
       e.root.visible = visible && !!spot;
       if (!spot) continue;
       e.heading = b.rot + spot.turn;
-      const k = e.data.species === 'cat' ? e.scale : 0;
-      const [dx, dz] = [CURLED.x * k, CURLED.z * k];
-      const [c, s] = [Math.cos(e.heading), Math.sin(e.heading)];
+      const back = lyingBack(e, spot.model);
       e.root.position.set(
-        b.x + spot.lx * b.c + spot.lz * b.s - (dx * c + dz * s),
+        b.x + spot.lx * b.c + spot.lz * b.s - Math.sin(e.heading) * back,
         floorY + spot.y,
-        b.z - spot.lx * b.s + spot.lz * b.c - (dz * c - dx * s),
+        b.z - spot.lx * b.s + spot.lz * b.c - Math.cos(e.heading) * back,
       );
       e.root.rotation.y = e.heading;
     }

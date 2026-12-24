@@ -12,7 +12,9 @@ const PUPS_PER_ROW = 4;
 const MAX_NEST = { w: 1.6, d: 1.3 }; // (un panier partagé entre copains)
 const BESIDE = 0.2; // (un seul panier : on se tient à côté)
 const PUP_FAN = 0.22; // (les petits en éventail contre leur mère)
-const ASLEEP = 1.15; // (tourné : couché en travers, la tête un peu vers la porte)
+// (rad) : tourné, couché en travers, la tête un peu vers nous ; un chat, sa frimousse de face ; sous la tente, à l'entrée.
+const ASLEEP = { dog: 1.15, cat: 0.6 };
+const IN_TENT = 0.18;
 
 const LEFT = -3.78; // (les murs, l'arbre à chat au fond à droite, le meuble des gamelles à gauche de la porte)
 const BACK = { from: LEFT, to: 2.62, back: -2.3, deep: 1.5, middle: 0 }; // (en face de la porte)
@@ -97,10 +99,13 @@ export function nestSize(group) {
   return { w: Math.max(own.w, ...rows.map((r) => r.w + PUP_GAP_SIDES)), d: Math.max(own.d, deep) };
 }
 
+/** De combien il est tourné quand il dort seul dans ce modèle de panier. */
+export const leanOf = (a, model) => (model === 'tent' ? IN_TENT : ASLEEP[a.species] ?? ASLEEP.dog);
+
 /** Où chacun se couche dans son panier : [{ id, x, z, turn }] (centre du panier : 0, 0 ; +z : devant). */
-export function nestPlaces(group, { d }, seed = 0) {
+export function nestPlaces(group, { d, model }, seed = 0) {
   const side = seed % 2 ? -1 : 1;
-  if (group.length === 1) return [{ id: group[0].id, x: 0, z: 0, turn: side * ASLEEP }];
+  if (group.length === 1) return [{ id: group[0].id, x: 0, z: 0, turn: side * leanOf(group[0], model) }];
   const rows = nestRows(group);
   const spare = d - rows.reduce((sum, r) => sum + r.d, 0);
   const gap = spare / (rows.length + 1);

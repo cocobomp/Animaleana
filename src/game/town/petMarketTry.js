@@ -4,18 +4,17 @@
 import * as THREE from 'three';
 
 import { lifeStage } from '../../sim/animal.js';
+import { leanOf } from '../../sim/petBedRoom.js';
 import { audio } from '../audio.js';
 import { emojiTexture } from '../textures.js';
 import { INSIDE_LAYER } from '../insideView.js';
-import { PetActor, Steps, during, once, smooth } from '../petActor.js';
+import { PetActor, Steps, during, lyingBack, once, smooth } from '../petActor.js';
 import { FLOOR, SINK } from './petMarketPlan.js';
 
 const FRAME = { extra: 0.06, lift: 0.1, sheet: 0.08 }; // (pendant l'essai la fiche est petite : on s'approche)
 const FAR = 2.6; // (m) : plus loin, il arrive par le bord de l'image
-const ASLEEP = 1.15; // (couché en travers, la tête vers toi)
-const BACK = { dog: 0.07, cat: 0.08, rabbit: 0 }; // (m, à l'échelle 1 : couché, son corps est devant ses hanches ; il recule au milieu)
-// Sous la tente, la toile est basse : il se fait petit pour tourner, puis se couche la tête à l'entrée, un peu au fond (m).
-const TENT = { slim: 0.8, turns: 1.5, sec: 2.1, look: 0.18, back: 0.06 };
+// Sous la tente, la toile est basse : il se fait petit pour tourner, puis se couche la tête à l'entrée.
+const TENT = { slim: 0.8, turns: 1.5, sec: 2.1 };
 const HOME_TURN = 1.7; // (s)
 
 /** Un soupir : un souffle qui descend. */
@@ -100,7 +99,7 @@ export class BedTrial {
       once(() => sigh()),
       during(isLoved ? 0.35 : 0.9),
     ];
-    return [...steps, ...(isLoved ? this.sleep(bed) : [once(() => { actor.e.happyFor = 3; })]), once(() => this.onDone(isLoved)), () => false];
+    return [...steps, ...(isLoved ? this.sleep() : [once(() => { actor.e.happyFor = 3; })]), once(() => this.onDone(isLoved)), () => false];
   }
 
   /** Il fait connaissance avec le panier. */
@@ -140,13 +139,13 @@ export class BedTrial {
 
   /** Dans quel sens il se couche. */
   get lying() {
-    return this.show.lying ?? this.turn + (this.isTent ? TENT.look : ASLEEP);
+    return this.show.lying ?? this.turn + leanOf(this.actor.e.data, this.show.item.id);
   }
 
   /** En se couchant, il se met bien au milieu (k de 0 à 1). */
   settle(bed, k) {
     const { actor } = this;
-    const d = k * (this.isTent ? TENT.back : BACK[actor.species] * actor.e.scale);
+    const d = k * lyingBack(actor.e, this.show.item.id);
     actor.pos.x = bed.x - Math.sin(this.lying) * d;
     actor.pos.z = bed.z - Math.cos(this.lying) * d;
   }
@@ -156,9 +155,8 @@ export class BedTrial {
     e.scaleGroup?.scale.setScalar(e.scale * k);
   }
 
-  sleep(bed) {
+  sleep() {
     const { actor } = this;
-    const isBall = actor.species === 'cat'; // (en boule, il est rond autour de ses hanches)
     return [
       once(() => {
         actor.pose = 'sleep';
@@ -167,7 +165,7 @@ export class BedTrial {
         this.floats.push(floatUp(this.root, '❤️', at, { size: 0.24 }), floatUp(this.root, '💤', at.clone().add(new THREE.Vector3(0.12, -0.04, 0)), { size: 0.12, delay: 1.2 }));
         audio.minigame('done');
       }),
-      during(0.9, (k) => isBall && this.settle(bed, 1 - smooth(k))),
+      during(0.9),
     ];
   }
 

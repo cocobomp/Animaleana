@@ -345,6 +345,7 @@ export class AnimalEntity {
   /** Ressort de la maison des animaux (devant la porte). */
   leaveHouse() {
     if (this.inside) {
+      this.catPoseOverride = null;
       const den = this.world.petHouse;
       if (den) this.root.position.set(den.door.x + (Math.random() - 0.5) * 2, 0, den.door.z + 0.8 + Math.random());
       this.snap();
@@ -1040,6 +1041,7 @@ export class AnimalEntity {
     if (den && this.inside) {
       // (montré dans son panier quand on est dans la maison des animaux, src/game/interiorPlaces.js : il y dort, couché)
       this.sleeping = ctx.night || d.needs.energy < 90 || this.root.visible;
+      this.catPoseOverride = 'loaf'; // (chat : couché, les yeux fermés ; en boule, on ne voyait plus sa tête)
       this.speed = 0;
       if (this.root.visible) this.pose(dt, sad);
       return;

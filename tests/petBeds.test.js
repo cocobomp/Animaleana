@@ -105,6 +105,17 @@ describe('la maison des animaux', () => {
     }
   });
 
+  it('seul dans son panier : un chien en travers, un chat la frimousse vers nous, sous la tente la tête à l\'entrée', () => {
+    const turnOf = (a, model, seed) => nestPlaces([a], { w: 1, d: 1, model }, seed)[0].turn;
+    const [dog, cat] = [pet('dog', 'beagle'), pet('cat', 'europeen')];
+    for (const seed of [0, 1]) {
+      expect(Math.abs(turnOf(dog, 'cushion', seed))).toBeGreaterThan(1);
+      expect(Math.abs(turnOf(cat, 'cushion', seed))).toBeLessThan(0.8);
+      expect(Math.abs(turnOf(cat, 'tent', seed))).toBeLessThan(0.3);
+    }
+    expect(turnOf(dog, 'cushion', 0)).toBe(-turnOf(dog, 'cushion', 1)); // (pas tous du même côté)
+  });
+
   it('un petit à qui l\'on a offert un panier dort dans le sien, plus dans celui de sa mère', () => {
     const [mum, gifted, ...others] = family();
     usePetBed(gifted, { model: 'wicker', color: 'rose' });

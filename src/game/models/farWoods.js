@@ -10,9 +10,10 @@ import { pickByWeight, SPECIES, tintOf, woodsOf } from './essences.js';
 import { farCellOf, farTreeMaterial, farTreeMesh } from './treeFar.js';
 
 // Arbres des bois lointains : nombre, distance (m) au-delà de laquelle la brume les efface, taille (m).
-const TREES = { high: 5200, low: 2800 };
+// (beaucoup d'arbres de taille ordinaire : moins nombreux et plus gros, le bois devenait un tas de boules)
+const TREES = { high: 7600, low: 4400 };
 const TREES_REACH = { high: 180, low: 110 };
-const TREE_SIZE = [8, 14];
+const TREE_SIZE = [6, 11];
 const TREE_TRIES = 14;
 // Bois découpés en secteurs autour de la ferme : ceux qui sont derrière la caméra ne sont pas dessinés.
 const SECTORS = 6;

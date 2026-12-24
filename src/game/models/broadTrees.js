@@ -13,9 +13,10 @@ import { TreeCards } from './treeCards.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // Cartes d'un arbre en feuilles ou nu, et leur taille (m), par détail ; level : branches faites en volume.
+// (de près, de petites grappes : à 1,5 m, une feuille faisait 20 cm de long et un rameau 7 cm d'épaisseur)
 const DETAIL = {
-  near: { level: 2, leaves: 210, size: 1.5, twigs: 96, twig: 1.9 },
-  mid: { level: 1, leaves: 64, size: 2.55, twigs: 44, twig: 2.7 },
+  near: { level: 2, leaves: 330, size: 1.12, twigs: 170, twig: 1.35 },
+  mid: { level: 1, leaves: 74, size: 2.35, twigs: 66, twig: 2.1 },
 };
 // Les rameaux pendent sous leur branche, jusqu'à DROOP m : la couronne descend autour du fût.
 const DROOP = 2.5;

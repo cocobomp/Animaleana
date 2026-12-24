@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 
-import { gfx } from '../gfx.js';
+import { gfx, keepFrameAlpha } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { lateTexture, TREE_TEX } from '../textureAssets.js';
 import { leavesOf, SPECIES } from './essences.js';
@@ -69,6 +69,10 @@ const LEAF_MEAN = '1.9';
 /** Matière des silhouettes ; capped : la neige peut s'y poser ; haze : la part de brume gardée par beau temps (hillNoise.js). */
 export function farTreeMaterial({ capped, haze = null }) {
   const m = new THREE.MeshStandardMaterial({ map: lateTexture(TREE_TEX.far), alphaTest: 0.36, roughness: 1, envMapIntensity: 0.85 });
+  if (gfx.msaa) {
+    m.alphaToCoverage = true;
+    keepFrameAlpha(m);
+  }
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gSnowTop = gfx.snowTop;
     sh.vertexShader = sh.vertexShader

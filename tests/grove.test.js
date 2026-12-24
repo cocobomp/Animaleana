@@ -87,11 +87,11 @@ describe('les matières', () => {
 
   it('chaque greffe trouve sa place dans les codes de three', () => {
     const near = grafted(fadeByInstance(treeMaterial({ capped: true })), 'standard');
-    for (const word of ['vTree = color', 'uSway.x', 'vTreeAt = position', 'treeTint = shownTint', 'vShown =']) expect(near.vertexShader).toContain(word);
-    for (const word of ['fall * vTree.g', 'edgeOn', 'vec3 glow', 'float grain']) expect(near.fragmentShader).toContain(word);
+    for (const word of ['vTree = color', 'uSway.x', 'vTreeAt = position', 'treeTint = shownTint', 'vShown =', 'vLight =', 'vThrough =']) expect(near.vertexShader).toContain(word);
+    for (const word of ['fall * vTree.g', 'edgeOn', '(vLight + vThrough', 'float grain']) expect(near.fragmentShader).toContain(word);
+    expect(near.fragmentShader).not.toContain('<lights_fragment_'); // (la lumière est faite aux coins des cartes)
     const bark = grafted(fadeByInstance(barkMaterial(true)), 'standard');
     expect(bark.vertexShader).toContain('vColor.xyz *= shownTint.xyz');
-    expect(near.fragmentShader).toContain('float faceDirection = 1.0');
     const far = grafted(fadeByInstance(farTreeMaterial({ capped: true })), 'standard');
     for (const word of ['treeRight.x * position.x', 'vMapUv = aCell.xy', 'normalMatrix * objectNormal', 'vTint = shownTint', 'vShown =']) expect(far.vertexShader).toContain(word);
     for (const word of ['tree.b', 'mipUv', 'float grain']) expect(far.fragmentShader).toContain(word);

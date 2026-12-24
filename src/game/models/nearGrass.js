@@ -17,6 +17,7 @@ import { MAP_SPAN, MeadowMap } from './meadowMap.js';
 import { sodPatch } from './sodPatch.js';
 import { halfWidth, MAX_TILES, SodTiles } from './sodTiles.js';
 import { TREAD_GLSL, tread } from './treadGrass.js';
+import { lightAtVertices } from './vertexLight.js';
 
 // Les deux tapis : côté (m) d'une motte, brins par mètre carré à la part 1 du décor (les tampons en ont le double), largeur
 // des brins ; split, reach : où le premier s'arrête et où le second finit (m de la caméra) ; most : brins vus au plus (un
@@ -105,7 +106,12 @@ ${SNOW_FIELD}
 ${MEADOW_TINT}
 ${GROUND_EDGE}
 ${TREAD_GLSL}
-varying vec4 vBlade;`;
+#ifdef USE_FOG
+  uniform float fogNear;
+  uniform float fogFar;
+#endif
+varying vec4 vLit;
+vec4 coat; // (la couleur du brin, et ce que ce sommet a de la pointe)`;
 
 /** La motte de cette copie : son milieu et son quart de tour, toujours le même à la même place (la normale tourne avec elle). */
 const TURN_SOD = `vec4 sods = uTiles[gl_InstanceID >> 1];
@@ -162,48 +168,51 @@ const PLANT_BLADE = `vec3 transformed;
   turf *= mix(mix(vec3(0.82, 0.96, 0.95), vec3(1.26, 1.06, 0.8), own.x) * (${f2(BLADE_VARIES[0])} + ${f2(BLADE_VARIES[1])} * mine), vec3(1.0), melt);
   vec3 dry = vec3(dot(turf, vec3(0.4, 0.5, 0.1))) * vec3(1.7, 1.34, 0.66);
   float isDry = step(${f2(1 - DRY_SHARE)}, fract(mine * 7.3));
-  vBlade.rgb = mix(turf, dry, max(max(isDry * 0.85, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(mix(${f2(BLADE_LIGHT.root)}, ${f2(BLADE_LIGHT.tip)}, own.z), 1.0, melt);
+  coat.rgb = mix(turf, dry, max(max(isDry * 0.85, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(mix(${f2(BLADE_LIGHT.root)}, ${f2(BLADE_LIGHT.tip)}, own.z), 1.0, melt);
   // (givre au bout des brins)
-  vBlade.rgb = mix(vBlade.rgb, vec3(0.7, 0.73, 0.78), smoothstep(0.45, 1.1, tip) * min(gSnow * 1.1, 0.6));
+  coat.rgb = mix(coat.rgb, vec3(0.7, 0.73, 0.78), smoothstep(0.45, 1.1, tip) * min(gSnow * 1.1, 0.6));
   // (mouillée, elle fonce comme le sol)
-  vBlade.rgb *= 1.0 - gWet * ${f2(WET_SHADE)};
-  vBlade.a = tip * (1.0 - buried);
+  coat.rgb *= 1.0 - gWet * ${f2(WET_SHADE)};
+  coat.a = tip * (1.0 - buried);
 }`;
 
-const BLADE_ARGS = 'const in vec3 at, const in vec3 up, const in vec3 toEye, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight light';
-
 /**
- * La lumière sur un brin (GLSL) : diffuse seulement, sans reflet du ciel ni du soleil (des milliers de brins plus fins
- * qu'un pixel : chaque calcul compte) ; à contre-jour, le soleil traverse les pointes.
+ * La lumière du brin (vLit : sa couleur éclairée, et la part de brume), faite à ses sommets : large d'un ou deux pixels, il
+ * n'a rien de plus à montrer. À contre-jour, le soleil traverse les pointes.
  */
-const BLADE_LIGHTS = `#include <lights_physical_pars_fragment>
-void bladeSun(const in IncidentLight sun, ${BLADE_ARGS}) {
-  float through = max(0.0, dot(-toEye, sun.direction));
-  vec3 glow = mix(vec3(1.0), vec3(${f2(1 + GLOW)}, ${f2(1 + GLOW)}, 1.2), through * through * vBlade.a);
-  light.directDiffuse += saturate(dot(up, sun.direction)) * sun.color * glow * BRDF_Lambert(material.diffuseColor);
-}
-void bladeSky(const in vec3 sky, const in vec3 around, const in vec3 coatSky, ${BLADE_ARGS}) {
-  light.indirectDiffuse += around * BRDF_Lambert(material.diffuseColor);
-}
-#undef RE_Direct
-#define RE_Direct bladeSun
-#undef RE_IndirectSpecular
-#define RE_IndirectSpecular bladeSky`;
+const LIT_BLADE = `
+#if NUM_DIR_LIGHTS > 0
+  float through = max(0.0, dot(-normalize(vViewPosition), directionalLights[0].direction));
+  sun *= mix(vec3(1.0), vec3(${f2(1 + GLOW)}, ${f2(1 + GLOW)}, 1.2), through * through * coat.a);
+#endif
+vLit = vec4(coat.rgb * (sun + sky) + sheen, 0.0);
+#ifdef USE_FOG
+  // (à cette distance, l'air d'un beau jour ne voile rien : airLight.js)
+  vLit.a = smoothstep(fogNear, fogFar, vFogDepth);
+#endif`;
 
-/** Branche le placement, le vent, la neige et la couleur du pré sur une MeshStandardMaterial. */
+const BLADE_PIXELS = `varying vec4 vLit;
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+#endif
+void main() {
+  gl_FragColor = vec4(vLit.rgb, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #ifdef USE_FOG
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, vLit.a);
+  #endif
+}`;
+
+/** Branche le placement, le vent, la neige, la couleur du pré et la lumière sur une MeshStandardMaterial. */
 function carpetShader(sh, uniforms) {
   Object.assign(sh.uniforms, uniforms);
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', CARPET_HEAD)
     .replace('#include <beginnormal_vertex>', TURN_SOD)
     .replace('#include <begin_vertex>', PLANT_BLADE);
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec4 vBlade;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vBlade.rgb;')
-    .replace('#include <lights_physical_pars_fragment>', BLADE_LIGHTS)
-    .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/radiance \+= getIBLRadiance\([^;]*;/, ''))
-    // (éclairée comme le sol, des deux côtés)
-    .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'));
+  lightAtVertices(sh, LIT_BLADE);
+  sh.fragmentShader = BLADE_PIXELS;
 }
 
 /** La carte fine du sol (groundMask.js), ou une carte vide : aucun chemin. */

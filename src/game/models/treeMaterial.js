@@ -8,6 +8,7 @@ import { gfx, keepFrameAlpha } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { WOOD_SKY } from './barkMaterial.js';
 import { treeAtlas } from './treeAtlas.js';
+import { lightAtVertices } from './vertexLight.js';
 
 // (exportés : l'outil des silhouettes, tools/arbres/rendu.mjs, dessine comme le jeu)
 export const ALPHA_CUT = 0.42;
@@ -18,8 +19,6 @@ const TWIG_MIP_BOOST = 0.06;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
 const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
-// Reflet du soleil gardé par les feuilles : à contre-jour, le reflet entier blanchissait des branches entières.
-const LEAF_SHINE = 0.15;
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
 export const EDGE_ON = [0.16, 0.44];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
@@ -80,25 +79,32 @@ if (gSnowTop > 0.01) {
   treeSnow = lies;
 }`;
 
-const throughLeaves = (capped) => `#include <lights_fragment_end>
-reflectedLight.indirectDiffuse *= mix(${WOOD_SKY}, vec3(1.0), vTree.b);
+/**
+ * La lumière d'une carte, faite à ses coins (vertexLight.js) : vLight se multiplie par la couleur de la feuille, vThrough est
+ * le soleil qui la traverse.
+ */
+const LIT_CARD = `
+vLight = sun + sky * mix(${WOOD_SKY}, vec3(1.0), vTree.b);
+vThrough = vec3(0.0);
 #if NUM_DIR_LIGHTS > 0
 {
   vec3 sunDir = directionalLights[0].direction;
   float against = pow(clamp(dot(normalize(-vViewPosition), sunDir), 0.0, 1.0), 3.0);
-  float wrap = clamp(0.5 - 0.5 * dot(normal, sunDir), 0.0, 1.0);
-  vec3 through = ${capped ? `mix(${THROUGH.leaf}, ${THROUGH.snow}, treeSnow)` : THROUGH.leaf};
-  vec3 glow = diffuseColor.rgb * through * directionalLights[0].color * vTree.b * clamp(vTree.r, 0.0, 1.0);
-  reflectedLight.directDiffuse += glow * RECIPROCAL_PI * (${THROUGH.against.toFixed(2)} * against + ${THROUGH.wrap.toFixed(2)} * wrap);
-  reflectedLight.directSpecular *= mix(1.0, ${LEAF_SHINE.toFixed(2)}, vTree.b);
+  float wrap = clamp(0.5 - 0.5 * dot(vNormal, sunDir), 0.0, 1.0);
+  vThrough = directionalLights[0].color * RECIPROCAL_PI * vTree.b * clamp(vTree.r, 0.0, 1.0) * (${THROUGH.against.toFixed(2)} * against + ${THROUGH.wrap.toFixed(2)} * wrap);
 }
 #endif`;
+
+/** Dans les pixels, il ne reste qu'à poser cette lumière sur la photo des feuilles. */
+const lightCard = (sh, capped) => {
+  const through = capped ? `mix(${THROUGH.leaf}, ${THROUGH.snow}, treeSnow)` : THROUGH.leaf;
+  for (const part of ['physical_fragment', 'fragment_begin', 'fragment_maps']) sh.fragmentShader = sh.fragmentShader.replace(`#include <lights_${part}>`, '');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `reflectedLight.directDiffuse = diffuseColor.rgb * (vLight + vThrough * ${through});`);
+};
 
 // Une carte est surtout faite de vide : autant s'arrêter là, avant la neige et la lumière.
 const EMPTY = `#include <map_fragment>
 if (diffuseColor.a < 0.04) discard;`;
-// Une feuille mate ne reflète pas le ciel : sa lumière d'ambiance suffit (deux lectures de l'environnement en moins).
-const NO_MIRROR = THREE.ShaderChunk.lights_fragment_maps.replace(/\bradiance \+= getIBLRadiance\([^;]*;/g, '');
 
 /** Teinte, neige, vent et lumière traversante, greffés sur une MeshStandardMaterial. */
 function dress(sh, { capped, sway }) {
@@ -110,7 +116,9 @@ uniform float gTime;
 uniform float gWind;
 uniform vec2 uSway;
 varying vec3 vTree;
-varying vec3 vTreeAt;`)
+varying vec3 vTreeAt;
+varying vec3 vLight;
+varying vec3 vThrough;`)
     .replace('#include <color_vertex>', VERTEX_COLOR)
     .replace('#include <begin_vertex>', `${VERTEX_WIND}
 vTreeAt = position;
@@ -121,10 +129,10 @@ vTreeAt = position;
     .replace('#include <common>', `#include <common>
 varying vec3 vTree;
 varying vec3 vTreeAt;
+varying vec3 vLight;
+varying vec3 vThrough;
 ${capped ? 'uniform float gSnowTop;' : ''}`)
-    .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))
     .replace('#include <map_fragment>', EMPTY)
-    .replace('#include <lights_fragment_maps>', NO_MIRROR)
     .replace('#include <color_fragment>', `#include <color_fragment>${FACE}${capped ? SNOW : ''}`)
     .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
 {
@@ -136,8 +144,9 @@ ${capped ? 'uniform float gSnowTop;' : ''}`)
   diffuseColor.a *= mix(1.0, edgeOn, step(0.5, vTree.b));
 }
 #endif
-#include <alphatest_fragment>`)
-    .replace('#include <lights_fragment_end>', throughLeaves(capped));
+#include <alphatest_fragment>`);
+  lightAtVertices(sh, LIT_CARD);
+  lightCard(sh, capped);
 }
 
 /** Matière des arbres en cartes. capped : la neige peut s'y poser. */

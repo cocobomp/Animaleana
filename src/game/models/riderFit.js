@@ -35,7 +35,7 @@ const BEND_WESTERN = 0.85; // (étriers longs)
  */
 const SAMPLES = [
   [0, 0.25, 0.048], [0, 0.5, 0.06], [0, 0.75, 0.062], [0, 1, 0.056],
-  [1, 0.15, 0.06], [1, 0.4, 0.056], [1, 0.65, 0.05], [1, 0.9, 0.046],
+  [1, 0.15, 0.062], [1, 0.4, 0.058], [1, 0.65, 0.052], [1, 0.9, 0.048],
 ];
 const FOOT_R = 0.055; // demi-largeur de la chaussure
 /**
@@ -69,8 +69,13 @@ const PHI_MIN = 0;
 const PHI_MAX = 1.45;
 /** Genou écarté de plus que ça (rad) : la jambe ne tombe plus, elle s'ouvre. */
 const WIDE_KNEE = 0.9;
-/** Part du chemin que le genou fait à chaque image : jambe presque tendue, il sautait de 30° d'une image à l'autre. */
-const KNEE_EASE = 0.3;
+/** Ce que vaut un pied à 1 m du flanc, en radians d'écart du genou : la jambe reste contre le cheval. */
+const FOOT_COST = 6;
+/**
+ * Part du chemin que le genou fait à chaque image, vers le cheval et vers l'extérieur : jambe presque tendue, il sautait
+ * de 30° d'une image à l'autre. (Vers l'extérieur, plus vite : le flanc pousse la jambe, elle n'y entre pas.)
+ */
+const KNEE_EASE = { in: 0.3, out: 0.75 };
 /** Pied écarté du flanc au plus tant de fois quand le genou, même très écarté, touche encore. */
 const PUSH_TRIES = 4;
 /**
@@ -461,8 +466,8 @@ function placeFeet(fit, a) {
       y = H.y - Math.sqrt(Math.max(0.01, d * d - dx * dx - dz * dz));
     }
     // Pied un peu plus loin du flanc si le genou peut ainsi rester devant (sur un cheval large, sinon, le genou
-    // part de côté) : chaque 2,5 cm d'écart du pied comptent comme 0,1 rad d'écart du genou (et bien plus passé
-    // WIDE_KNEE : les genoux d'une grenouille).
+    // part de côté) : l'écart du pied compte (FOOT_COST), celui du genou aussi, et bien plus passé WIDE_KNEE (les
+    // genoux d'une grenouille).
     let bestD = 0;
     let bestCost = Infinity;
     for (let dd = 0; dd <= 0.1001; dd += 0.02) {
@@ -470,7 +475,7 @@ function placeFeet(fit, a) {
       const dx = _c.x - H.x;
       _c.y = H.y - Math.sqrt(Math.max(0.01, d * d - dx * dx - dz * dz));
       kneeSearch(fit, H, _c, side, toBody, fat, _ks);
-      const cost = Math.max(0, _ks.phi) + 4 * Math.max(0, _ks.phi - WIDE_KNEE) + 4 * dd + 20 * _ks.over;
+      const cost = Math.max(0, _ks.phi) + 4 * Math.max(0, _ks.phi - WIDE_KNEE) + FOOT_COST * dd + 20 * _ks.over;
       if (cost < bestCost - 1e-6) {
         bestCost = cost;
         bestD = dd;
@@ -571,7 +576,8 @@ export function fitRider(fit, a) {
       else _c.copy(st.fitAt);
       if (_c.distanceToSquared(st.iron.position) > (0.004 / (sc * fat)) ** 2) fitStirrup(st, _c, true);
     }
-    const phi = fit.isPosed ? fit.phi[i] + (_ks.phi - fit.phi[i]) * KNEE_EASE : _ks.phi;
+    const ease = _ks.phi > fit.phi[i] ? KNEE_EASE.out : KNEE_EASE.in;
+    const phi = fit.isPosed ? fit.phi[i] + (_ks.phi - fit.phi[i]) * ease : _ks.phi;
     fit.phi[i] = phi;
     legReach(a, i, _a, _pole.set(side * Math.sin(phi), -0.1, Math.cos(phi)));
     // pied à plat dans l'étrier, talon un peu bas, pointe légèrement vers l'extérieur

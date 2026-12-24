@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 import { beam, painted, plain, rawStone, roofing, stone, wood, WOOD } from '../propKit.js';
-import { at, boardFence, dryWall, EAST, gableRoof, glass, house, mill, onGround, poles, SOUTH, WEST } from './kit.js';
+import { at, boardFence, dryWall, EAST, glass, house, mill, onGround, poles, SOUTH, WEST } from './kit.js';
 
 const FACE_NORTH = Math.PI;
 const FACE_EAST = Math.PI / 2;

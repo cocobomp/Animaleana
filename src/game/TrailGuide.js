@@ -15,6 +15,7 @@ import { trailMarker, sightModel, guideArrow } from './models/course.js';
 import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
+import { visitorWay, walkStep } from './arriveWalk.js'; // (leur marche jusqu'à la ferme)
 import { TACKROOM } from './farmLayout.js';
 import { activityData } from '../sim/activities.js';
 import { canRide } from '../sim/animal.js';
@@ -39,7 +40,8 @@ import { HELLO_NEAR, HelloWave, turnToSee } from './helloWave.js'; // 👋
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xa63a1f, 0x3b2a20];
 const TOPS = [0xd8402f, 0x2f6fd8, 0xf2c230, 0x2a9a4a, 0x9a45d8, 0xff8a1f, 0x2fb8b0, 0xe07aa5];
-const WAIT_SPOT = { home: { x: -10, z: -9 }, away: { x: 4, z: -8 } }; // devant l'écurie, ou devant le gîte
+const VISITOR_RUN = 3; // (m/s : ils trottinent de loin et finissent au pas, src/game/arriveWalk.js)
+const LATEST = 45; // (s) coincé en chemin, il est posé à sa place : on ne l'attend pas sans fin (la route en prend 18)
 
 /** Petite étiquette (prénom, « Attendez-moi ! ») au-dessus d'une tête. */
 /** Une phrase courte au-dessus d'un cavalier : papier et encre. */
@@ -110,6 +112,8 @@ class Visitor {
     this.target = new THREE.Vector3(to.x, 0, to.z);
     this.heading = Math.atan2(to.x - from.x, to.z - from.z);
     this.speed = 0;
+    this.isThere = false;
+    this.onWay = 0; // (s)
     this.phase = Math.random() * 6;
     this.time = Math.random() * 10;
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
@@ -142,23 +146,10 @@ class Visitor {
 
   update(dt, playerPos) {
     const p = this.root.position;
-    const d = Math.hypot(this.target.x - p.x, this.target.z - p.z);
-    let want = 0;
-    this.isThere = d <= 0.5;
-    if (!this.isThere) {
-      const way = navTarget(p, this.target);
-      const h = Math.atan2(way.x - p.x, way.z - p.z);
-      let diff = h - this.heading;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 5);
-      want = d > 6 ? 3 : 1.6;
-    }
-    this.speed += (want - this.speed) * Math.min(1, dt * 6);
-    if (this.speed > 0.02) {
-      p.x += Math.sin(this.heading) * this.speed * dt;
-      p.z += Math.cos(this.heading) * this.speed * dt;
-      this.world.resolveCollisions(p, 0.35);
-    }
+    this.onWay = this.isThere ? 0 : this.onWay + dt;
+    if (this.onWay > LATEST) p.copy(this.target);
+    this.isThere = Math.hypot(this.target.x - p.x, this.target.z - p.z) <= 0.5;
+    walkStep(this, this.isThere ? null : this.target, { dt, world: this.world, run: VISITOR_RUN });
     p.y = this.world.heightAt(p.x, p.z);
     this.root.rotation.y = this.heading;
     this.time += dt;
@@ -322,10 +313,8 @@ export class TrailGuide {
     const g = this.game;
     this.clearVisitors();
     this.visitorsFor = why;
-    const spot = g.isHome ? WAIT_SPOT.home : WAIT_SPOT.away;
     booking.riders.forEach((r, i) => {
-      const to = { x: spot.x + (i % 3) * 1.3 - 1.3, z: spot.z - Math.floor(i / 3) * 1.2 };
-      const from = { x: to.x + 6, z: to.z - 26 };
+      const { from, to } = visitorWay(i, g.isHome);
       // (le premier dit bonjour, puis les enfants)
       const v = new Visitor({ rider: r, world: g.world, scene: g.scene, from, to, greets: i === 0 || r.age === 'child' ? i : -1 });
       v.bubble.visible = i === 0 && why === 'offer'; // 💬 : ils attendent qu'on vienne leur parler

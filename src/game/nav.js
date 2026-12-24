@@ -2,6 +2,7 @@
 // Sert au joueur (toucher pour aller quelque part) et aux grands animaux.
 
 import * as THREE from 'three';
+import { REACHED, keepCorner, keptCorner } from './navMemory.js';
 
 // side : côté de l'ouverture ('+x', '-x', '+z', '-z'), at : position de l'ouverture le long de ce côté.
 export const ENCLOSURES = [
@@ -79,12 +80,25 @@ export function navTarget(pos, goal, small = false) {
   // Les petits animaux passent sous les barrières en bois (pas sous le grillage, ni à travers les murs).
   const there = ENCLOSURES.filter((e) => !e.absent); // (un enclos absent de la ferme ne barre rien : coreLayout.js)
   const list = small ? there.filter((e) => e.mesh || e.interior) : there;
-  return detour(pos, gateStep(pos, goal, list), 0, small ? list : [...list, ...OBSTACLES]);
+  return steadyDetour(pos, gateStep(pos, goal, list), small ? list : [...list, ...OBSTACLES]);
+}
+
+/** Le détour jusqu'à wp, sans changer d'avis en route (src/game/navMemory.js) ; tout droit dès que la voie est libre. */
+function steadyDetour(pos, wp, list) {
+  if (!barring(pos, wp, list)) return wp;
+  const kept = keptCorner(pos, wp);
+  if (kept) return out2.set(kept.x, 0, kept.z);
+  const corner = detour(pos, wp, 0, list);
+  if (corner !== wp) keepCorner(pos, wp, corner);
+  return corner;
 }
 
 // Avec plusieurs enclos (constructions du joueur) : si le chemin vers le point de passage
 // traverse un autre enclos, on passe d'abord par le coin le plus pratique de cet enclos.
 const out2 = new THREE.Vector3();
+
+/** Marge (m) autour de ce qui barre le chemin. */
+const AIR = 0.8;
 
 /** Le segment a→b coupe-t-il le rectangle r (agrandi de m) ? */
 function crosses(a, b, r, m) {
@@ -117,6 +131,15 @@ export function pathBlocked(a, b, margin = 0.8) {
   for (const o of OBSTACLES) if (crosses(a, b, o, margin)) return true;
   return false;
 }
+
+/** Écart (m) d'un point au rectangle r : 0 s'il est dedans ou contre. */
+const gapTo = (p, r) => Math.hypot(Math.max(0, Math.abs(p.x - r.x) - r.hw), Math.max(0, Math.abs(p.z - r.z) - r.hd));
+
+/**
+ * Le chemin de a à b passe-t-il trop près de r ? À air mètres, ou moins si l'un des deux bouts est déjà plus près que
+ * ça (une porte, un abreuvoir contre la clôture) : partir de là, ou y arriver, ne barre pas le chemin.
+ */
+const isBarred = (a, b, r, air = AIR) => crosses(a, b, r, Math.min(air, gapTo(a, r) - 0.05, gapTo(b, r) - 0.05));
 
 /** Écart (m) entre deux rectangles : 0 s'ils se touchent ou se chevauchent. */
 const gapBetween = (a, b) => Math.max(Math.abs(a.x - b.x) - a.hw - b.hw, Math.abs(a.z - b.z) - a.hd - b.hd, 0);
@@ -156,16 +179,22 @@ function cornerBlocked(c, best, list, pos) {
 // Coins d'un rectangle dans l'ordre du tour : deux coins qui se suivent partagent un côté.
 const CYCLE = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-function detour(pos, wp, depth, list) {
+/** Le plus proche des enclos et bâtiments qui barrent le chemin de pos à wp, ou null. */
+function barring(pos, wp, list) {
   let best = null;
   let bestD = Infinity;
   for (const e of list) {
-    if (inside(e, pos.x, pos.z) || inside(e, wp.x, wp.z) || !crosses(pos, wp, e, 0.8)) continue;
+    if (inside(e, pos.x, pos.z) || inside(e, wp.x, wp.z) || !isBarred(pos, wp, e)) continue;
     const d = Math.hypot(e.x - pos.x, e.z - pos.z);
     if (d >= bestD) continue;
     bestD = d;
     best = e;
   }
+  return best;
+}
+
+function detour(pos, wp, depth, list) {
+  const best = barring(pos, wp, list);
   if (!best) return wp;
   // Le coin (un peu à l'extérieur) qui fait le moins de détour. Coins dans l'ordre du tour (deux voisins
   // se suivent) : pour un coin d'où l'on ne voit pas encore le but, on compte le vrai chemin, de coin en coin
@@ -175,7 +204,10 @@ function detour(pos, wp, depth, list) {
   // l'avatar tournait en rond au coin de l'écurie, sans fin.
   const pts = CYCLE.map(([sx, sz]) => ({ x: best.x + sx * (best.hw + 2.2), z: best.z + sz * (best.hd + 2.2) }));
   const blocked = pts.map((c) => cornerBlocked(c, best, list, pos)); // (pas dans un mur, ni par une fente)
-  const sees = pts.map((c) => !crosses(c, wp, best, -0.3));
+  // D'un coin, on « voit » le but si le chemin passe franchement au large : arrivé près de ce coin, il n'est alors plus
+  // jugé barré. Avec deux marges contraires, on repartait vers l'autre coin, puis on revenait, sans fin (les visiteurs
+  // d'une balade, derrière la maison des animaux).
+  const sees = pts.map((c) => !isBarred(c, wp, best, AIR + REACHED));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const around = (i) => {
     if (sees[i]) return dist(pts[i], wp);
@@ -184,7 +216,7 @@ function detour(pos, wp, depth, list) {
       let acc = 0;
       for (let j = i, n = 0; n < 3; n++) {
         const k = (j + dir) % 4;
-        if (blocked[k]) break;
+        if (cornerBlocked(pts[k], best, list, pts[j])) break; // (vu du coin d'avant : la réponse ne change pas en marchant)
         acc += dist(pts[j], pts[k]);
         j = k;
         if (sees[j]) {
@@ -199,11 +231,12 @@ function detour(pos, wp, depth, list) {
   let cost = Infinity;
   pts.forEach((c, i) => {
     const toC = dist(c, pos);
-    if (toC < 1 || blocked[i] || crosses(pos, c, best, -0.3)) return;
+    if (toC < REACHED || blocked[i] || crosses(pos, c, best, -0.3)) return;
     // Un coin d'où l'on voit déjà le but vaut mieux qu'un coin d'où il faudra encore tourner. Sans chemin
     // connu (tous les coins suivants pris), le coin le plus proche du but (pour ne pas hésiter entre deux coins).
     const rest = around(i);
-    const k = rest < Infinity ? toC + rest : 1e6 + dist(wp, c) + toC * 0.1;
+    // (à chemin égal, le coin le plus proche : le lointain est derrière lui)
+    const k = rest < Infinity ? toC * 1.02 + rest : 1e6 + dist(wp, c) + toC * 0.1;
     if (k < cost) {
       cost = k;
       corner = c;

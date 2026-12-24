@@ -13,7 +13,7 @@ import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, addAvata
 import { disposeModel } from './models/animalModel.js';
 import { tagSprite } from './tagSprite.js';
 import { nameTagTexture, talkTexture } from './textures.js';
-import { navTarget } from './nav.js';
+import { walkStep } from './arriveWalk.js'; // (leur marche jusqu'à la ferme)
 import { AnimalEntity } from './AnimalEntity.js';
 import {
   clientState, shouldVisitorArrive, scheduleNextVisit, createVisit, setVisitor, acceptVisit, refuseVisit,
@@ -46,6 +46,7 @@ const CAREER_AFTER_RIDE = 8000; // ms après la descente de cheval (le petit mot
 /** Le chemin des visiteurs (réutilisé par les maîtres de l'éducateur canin, src/game/DogTrainer.js). */
 export const VISITOR_PATH = { GATE, WAY, MEET };
 
+const CLIENT_RUN = 3.6; // (m/s : il trottine de loin et finit au pas, src/game/arriveWalk.js)
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xa63a1f, 0x9a9a9a];
 const TOPS = [0xd9643a, 0x3f7cc4, 0x7a4b8f, 0x2f8f6b, 0xc43f6a, 0xe0b030];
@@ -128,35 +129,28 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     return this.waving || this.hello.isOn ? turnToSee(this, position, dt) : bearingOf(position, this.position, this.heading);
   }
 
+  /** Le prochain point de son chemin ; null : arrivé (onArrive, une fois) ou à l'instant sur un point. */
+  nextStop() {
+    const [goal] = this.path;
+    if (!goal || Math.hypot(goal.x - this.position.x, goal.z - this.position.z) >= 0.7) return goal ?? null;
+    this.path.shift();
+    if (!this.path.length) {
+      const fn = this.onArrive;
+      this.onArrive = null;
+      fn?.();
+    }
+    return null;
+  }
+
+  /** Ce qu'il lui restera à marcher une fois au prochain point (m) : il ne ralentit qu'à la fin du chemin. */
+  wayAfterNext() {
+    return this.path.reduce((sum, stop, i) => (i ? sum + stop.distanceTo(this.path[i - 1]) : 0), 0);
+  }
+
   update(dt) {
     this.time += dt;
     const p = this.root.position;
-    let targetSpeed = 0;
-    if (this.path.length) {
-      const goal = this.path[0];
-      const d = Math.hypot(goal.x - p.x, goal.z - p.z);
-      if (d < 0.7) {
-        this.path.shift();
-        if (!this.path.length) {
-          const fn = this.onArrive;
-          this.onArrive = null;
-          fn?.();
-        }
-      } else {
-        targetSpeed = d > 10 ? 3.6 : 2.2;
-        const way = navTarget(p, goal);
-        const want = Math.atan2(way.x - p.x, way.z - p.z);
-        let diff = want - this.heading;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 6);
-      }
-    }
-    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 6);
-    if (this.speed > 0.02) {
-      p.x += Math.sin(this.heading) * this.speed * dt;
-      p.z += Math.cos(this.heading) * this.speed * dt;
-      this.game.world.resolveCollisions(p, 0.35);
-    }
+    walkStep(this, this.nextStop(), { dt, world: this.game.world, run: CLIENT_RUN, beyond: this.wayAfterNext() });
     p.y = walkHeight(this, this.game.world, p, dt);
     this.root.rotation.y = this.heading;
     // Marche articulée, puis la vie (respiration, regard, gestes d'attente, chacun à son rythme).

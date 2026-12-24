@@ -32,8 +32,14 @@ export const PAVED = [
   { x0: -8, x1: 1.5, z0: -47, z1: 3 },
 ];
 export const PARKING_LOT = { x0: -10, x1: 17, z0: 27, z1: 42 };
-/** La route par où l'on arrive au parking. */
-export const ROAD_IN = { x0: -2.6, x1: 3, z0: 42, z1: 84 };
+/** La route par où l'on arrive au parking (townRoadIn.js) : droite, puis elle tourne et s'en va jusqu'au bout du terrain. */
+export const ROAD_IN = { x0: -2.6, x1: 3, z0: 42, z1: 206 };
+const BEND = { from: 58, k: 0.0034 };
+/** Dans son virage, à z : shift (m), de combien elle s'est décalée ; lean, sa pente. */
+export function roadBend(z) {
+  const far = Math.max(0, z - BEND.from);
+  return { shift: BEND.k * far * far, lean: 2 * BEND.k * far };
+}
 /** Les voitures des autres. */
 export const PARKED = [
   { x: 12.4, z: 33.7, heading: Math.PI, color: 0xb23b34 },
@@ -74,5 +80,11 @@ export const EDGES = [
 ];
 
 const within = (r, x, z, m) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
+/** Sur la route d'arrivée ? (Dans le virage, sa largeur se mesure en travers.) */
+function onRoadIn(x, z, m) {
+  const { shift, lean } = roadBend(z);
+  const side = (x - shift - (ROAD_IN.x0 + ROAD_IN.x1) / 2) / Math.hypot(1, lean);
+  return z > ROAD_IN.z0 - m && z < ROAD_IN.z1 + m && Math.abs(side) < (ROAD_IN.x1 - ROAD_IN.x0) / 2 + m;
+}
 /** Le sol est-il pavé (ou en gravier) ici ? m : marge autour (m). */
-export const onPaving = (x, z, m = 0) => [...PAVED, PARKING_LOT, ROAD_IN].some((r) => within(r, x, z, m));
+export const onPaving = (x, z, m = 0) => [...PAVED, PARKING_LOT].some((r) => within(r, x, z, m)) || onRoadIn(x, z, m);

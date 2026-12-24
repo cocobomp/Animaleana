@@ -279,8 +279,7 @@ export class TrailGuide {
     offer.askedDay = g.day;
     this.spawnVisitors(offer, 'offer');
     g.arrivals?.note();
-    g.ui.toast(t(g.isHome ? 'tg_arrived' : 'tg_arrivedAway'), 6000, { group: 'visitors' });
-    g.ui.refresh();
+    g.ui.refresh(); // (la pastille « Des visiteurs t'attendent » le dit déjà : pas de message en plus)
     return offer;
   }
 

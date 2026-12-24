@@ -38,6 +38,8 @@ import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { isAlert, isWatching } from './attention.js';
 import { holdShape, releaseShape } from './shapeCache.js';
 import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
+import { lockShare } from './furLocks.js';
+import { ruminantLocks } from './ruminantLocks.js';
 import {
   cleanClips, emptyBoneBoxes, growBoneBoxes, measureSheep, sheepJoints, contactShadow, SheepMesh, RealSheepAnim, pickSheepGait, lying,
   smoothNormals, nurseSideOf, lodScale,
@@ -660,12 +662,21 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   hb.anim = model.anim;
   model.bounds = hb;
   model.lodLevel = 0;
+  // Pelage dessiné : au loin, réduit ; au près, avec les mèches du contour (ruminantLocks.js) sauf dans les gros plans.
+  let isCloseUp = false;
+  const plain = { near: S.geo, far: S.lodGeo };
+  const fringed = ruminantLocks(S, B, 'goat') ?? plain;
+  const wearHair = () => {
+    const { near, far } = isCloseUp ? plain : fringed;
+    mesh.geometry = model.lodLevel ? far : near;
+  };
+  wearHair();
   model.setLod = (level, near = true) => {
     const l = S.lodGeo && level ? 1 : 0;
     shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
-    mesh.geometry = l ? S.lodGeo : S.geo;
+    wearHair();
     showHair();
   };
   // Poil de près : des mèches plantées sur la peau (goatCards.js) à la place des couches et du poil long de loin.
@@ -676,6 +687,8 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   };
   // Gros plan des soins (src/game/care/stage.js buildDouble).
   model.setFurCloseUp = (on) => {
+    isCloseUp = !!on;
+    wearHair();
     model.cards?.dispose();
     model.cards = on ? makeGoatCards({
       B, shape: S, coat: mat, parent: root, hb, watch: () => wetStamp(uniforms),
@@ -1354,6 +1367,7 @@ export function animateRealGoat(e, dt, sad) {
     const far = gfx.quality === 'high' ? GOAT_LOD_DIST.high : GOAT_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / lodScale(scale);
     md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < FUR_SHELL_DIST);
+    md.bounds.lockShare = lockShare(dist, gfx.quality);
   }
   // Mamelle : le lait de l'animal (pleine quand il est prêt, vide juste après la traite).
   if (md.build.milker) md.udderFill = goatUdderFill(d);

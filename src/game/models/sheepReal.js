@@ -36,6 +36,8 @@ import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { isAlert, isWatching } from './attention.js';
 import { holdShape, releaseShape } from './shapeCache.js';
 import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
+import { drawLocks, lockShare } from './furLocks.js';
+import { ruminantLocks } from './ruminantLocks.js';
 
 /** Clé du GLB (assets.js) : jamais « sheep » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_SHEEP_KEY = 'sheep_real';
@@ -880,12 +882,21 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   model.steer = (diff, dist, v, want, dt, urgent) => model.anim.steer(diff, dist, v, want, dt, urgent);
   model.bounds = hb;
   model.lodLevel = 0;
+  // Toison dessinée : au loin, réduite ; au près, avec les mèches du contour (ruminantLocks.js) sauf dans les gros plans.
+  let isCloseUp = false;
+  const plain = { near: S.geo, far: S.lodGeo };
+  const fringed = ruminantLocks(S, B, 'sheep') ?? plain;
+  const wearFleece = () => {
+    const { near, far } = isCloseUp ? plain : fringed;
+    mesh.geometry = model.lodLevel ? far : near;
+  };
+  wearFleece();
   model.setLod = (level, near = true) => {
     const l = S.lodGeo && level ? 1 : 0;
     shells.setNear(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
-    mesh.geometry = l ? S.lodGeo : S.geo;
+    wearFleece();
     if (horns) horns.visible = !l || B.hornSize > 0.7;
     showWool();
   };
@@ -897,6 +908,8 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   };
   // Gros plan des soins (src/game/care/stage.js buildDouble).
   model.setFurCloseUp = (on) => {
+    isCloseUp = !!on;
+    wearFleece();
     model.cards?.dispose();
     model.cards = on ? makeSheepCards({
       B, prim: base.prim, shape: S, uniforms, bare: model.woolBare, coat: mat, parent: root, hb,
@@ -1019,10 +1032,12 @@ export class SheepMesh extends THREE.SkinnedMesh {
 
   onBeforeRender() {
     if (this.sheep?.anim) this.sheep.anim.seen = true;
+    drawLocks(this.geometry, this.sheep?.lockShare);
   }
 
   onBeforeShadow() {
     if (this.sheep?.anim) this.sheep.anim.seen = true;
+    drawLocks(this.geometry, 0);
   }
 }
 
@@ -2737,6 +2752,7 @@ export function animateRealSheep(e, dt, sad) {
     const far = gfx.quality === 'high' ? SHEEP_LOD_DIST.high : SHEEP_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / lodScale(scale);
     md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < FUR_SHELL_DIST);
+    md.bounds.lockShare = lockShare(dist, gfx.quality);
   }
   // Toison de l'animal (pleine, tondue, qui repousse) : lue à chaque image, fondue en douceur.
   md.fleece = sheepFleece(d);

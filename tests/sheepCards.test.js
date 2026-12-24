@@ -144,6 +144,7 @@ describe('mouton vu de près', () => {
     Object.assign(gfx, PHONE);
     const model = sheep('merinos');
     const { prim, shapes } = realSheepBase(gltf);
+    model.setFurCloseUp(true); // (le pelage nu du gabarit, sans les mèches du contour)
     const shape = [...shapes.values()].find((S) => S.geo === model.mesh.geometry);
     const { position, woolMove } = fleeceShape(prim, shape, model.build).attributes;
     // (tondu : la cible « shorn » entière, sans volume ; restent les plis du cou, au plus 1 cm)
@@ -151,7 +152,6 @@ describe('mouton vu de près', () => {
       const shorn = shape.pos[i * 3 + c] + prim.dPos[i * 3 + c];
       expect(Math.abs(position.getComponent(i, c) + woolMove.getComponent(i, c) - shorn)).toBeLessThan(0.01);
     }
-    model.setFurCloseUp(true);
     model.setFleece(1);
     expect(model.woolBare.value).toBeCloseTo(0, 5);
     model.setFleece(0);

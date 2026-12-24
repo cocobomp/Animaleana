@@ -202,9 +202,10 @@ export function showerHead(keep, s = 1) {
   face.position.y = -0.0075 * s;
   g.add(face);
   const handle = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.009 * s, 0.011 * s, 0.13 * s, 14)), chrome));
-  handle.rotation.z = Math.PI / 2 - 0.35;
+  handle.rotation.z = Math.PI / 2 + 0.35; // (elle monte de la pomme vers nous)
   handle.position.set(0.075 * s, 0.022 * s, 0);
   g.add(handle);
-  g.userData.grip = v3(0.09 * s, 0.03 * s, 0); // (là où la main tient la poignée, repère de la douchette)
+  g.userData.grip = v3(0.09 * s, 0.0275 * s, 0); // (là où la main tient la poignée, repère de la douchette)
+  g.userData.axis = v3(0, 1, 0).applyEuler(handle.rotation); // (le long de la poignée, vers la pomme)
   return g;
 }

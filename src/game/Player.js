@@ -7,6 +7,8 @@ import {
 } from './models/avatarModel.js';
 import { gaitFromSpeed, gaitWeights, gestureHeight, clipGait, stirrupFor } from './models/avatarMotion.js';
 import { rootToTorso, armIK } from './models/avatarRig.js';
+import { layRein, reinMesh, showReins } from './models/reinRibbons.js';
+import { REIN_HAND, alongNeck, holdWithOneHand } from './models/splitReins.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
 import { ridesInNeckRope, tackEffects } from '../sim/gear.js';
@@ -38,7 +40,6 @@ const _head = new THREE.Vector3();
 const _rA = new THREE.Vector3();
 const _rB = new THREE.Vector3();
 const _rC = new THREE.Vector3();
-const _rD = new THREE.Vector3();
 const _gw = {};
 const _ray = new THREE.Vector3();
 
@@ -198,6 +199,10 @@ export class Player {
     // Avec la bombe, les mèches sont rentrées dessous (coiffure « sous un chapeau ») : les boucles ne
     // traversent plus la coque.
     this.avatar = buildAvatar(this.helmet ? { ...look, helmet: true } : look);
+    this.avatar.onBody = () => { // (personnage réaliste arrivé après coup : la bombe sur son vrai crâne, en selle à sa taille)
+      if (this.helmet) this.wearHelmet();
+      if (this.mount) this.seat();
+    };
     this.avatar.tracks = true; // 👣 (ses pas marquent la neige et le sable, groundTracks.js)
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root); // (au sol : le personnage ne flotte pas, même sans ombres portées)
@@ -306,6 +311,7 @@ export class Player {
    */
   setHelmet(h) {
     const had = !!this.helmet;
+    this.headgear = h; // (ce qu'il a sur la tête : src/game/Headgear.js)
     if (this.helmet) {
       this.helmet.parent?.remove(this.helmet);
       this.helmet = null;
@@ -327,7 +333,6 @@ export class Player {
    * sourcils (plus basse, elle cachait les yeux vus de la caméra, au-dessus du personnage).
    */
   wearHelmet() {
-    this.avatar.onBody = () => this.helmet && this.wearHelmet(); // (personnage réaliste arrivé après coup)
     this.helmetStraps?.parent?.remove(this.helmetStraps);
     this.helmetStraps = wearRealHelmet(this.avatar, this.helmet);
     if (this.helmetStraps) return;
@@ -341,6 +346,7 @@ export class Player {
     // de la tête : le harnais de la bombe exposée (deux anneaux fixes) flottait à côté du visage.
     for (const m of this.helmet.userData.harness ?? []) m.visible = false;
     this.helmetStraps = helmetStrapsModel(style, f);
+    this.helmetStraps.visible = !this.helmet.userData.noStraps; // (un chapeau de cow-boy n'a pas de jugulaire)
     this.avatar.head.add(this.helmetStraps);
   }
 
@@ -359,65 +365,30 @@ export class Player {
       if (this.reins) this.reins.visible = false;
       return;
     }
-    if (!this.reins) {
-      const N = 10;
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(2 * N * 4 * 3), 3));
-      const idx = [];
-      for (let r = 0; r < 2; r++) {
-        for (let k = 0; k < 2; k++) {
-          const b = (r * 2 + k) * N * 2;
-          for (let i = 0; i < N - 1; i++) {
-            const a0 = b + i * 2;
-            idx.push(a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2);
-          }
-        }
-      }
-      g.setIndex(idx);
-      this.reins = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.6, side: THREE.DoubleSide }));
-      this.reins.frustumCulled = false;
-      this.reins.castShadow = false;
-      this.reins.userData.N = N;
-      this.reins.userData.handheld = true; // (se voit aussi dans un bâtiment : src/game/insideView.js)
-      this.scene.add(this.reins);
-    }
-    const mesh = this.reins;
-    mesh.visible = true;
-    if (mesh.userData.color !== R.color) {
-      mesh.userData.color = R.color;
-      mesh.material.color.setHex(R.color ?? 0x2a1a10);
-    }
-    const N = mesh.userData.N;
-    const pos = mesh.geometry.attributes.position;
+    if (!this.reins) this.scene.add((this.reins = reinMesh()));
     R.parent.updateWorldMatrix(true, false);
-    const a = this.avatar;
-    const w = 0.009;
+    const bend = R.oneHand ? alongNeck(m.model, R) : null;
     for (let r = 0; r < 2; r++) {
       _rA.copy(R.points[r]).applyMatrix4(R.parent.matrixWorld);
-      // (main du même côté que l'anneau : anneau droit -> main droite)
-      const hand = a.hands[this.reinHand ?? (R.points[r].x > 0 ? 0 : 1)]; // (reinHand : les deux dans une main, au lasso)
-      hand.getWorldPosition(_rB);
-      const d = _rA.distanceTo(_rB);
+      // (main du même côté que l'anneau : anneau droit -> main droite ; en western, tout dans la main gauche ;
+      // reinHand : les deux dans une main, au lasso)
+      const side = R.points[r].x > 0 ? 0 : 1;
+      this.avatar.hands[this.reinHand ?? (R.oneHand ? REIN_HAND : side)].getWorldPosition(_rB);
       _rC.lerpVectors(_rA, _rB, 0.5);
-      _rC.y -= Math.min(0.12, d * 0.18);
-      for (let i = 0; i < N; i++) {
-        const t = i / (N - 1);
-        // courbe de Bézier (anneau, milieu détendu, main)
-        _rD.copy(_rA).multiplyScalar((1 - t) * (1 - t)).addScaledVector(_rC, 2 * t * (1 - t)).addScaledVector(_rB, t * t);
-        for (let k = 0; k < 2; k++) {
-          const o = ((r * 2 + k) * N + i) * 2;
-          if (k === 0) {
-            pos.setXYZ(o, _rD.x, _rD.y + w, _rD.z);
-            pos.setXYZ(o + 1, _rD.x, _rD.y - w, _rD.z);
-          } else {
-            pos.setXYZ(o, _rD.x + w, _rD.y, _rD.z);
-            pos.setXYZ(o + 1, _rD.x - w, _rD.y, _rD.z);
-          }
-        }
-      }
+      _rC.y -= Math.min(0.12, _rA.distanceTo(_rB) * 0.18);
+      layRein(this.reins, r, { from: _rA, mid: _rC, to: _rB, bend: bend?.(side ? -1 : 1) });
     }
-    pos.needsUpdate = true;
-    mesh.geometry.computeVertexNormals();
+    if (bend) this.hangTails(m, R, bend);
+    showReins(this.reins, R.oneHand ? 4 : 2, R.color);
+  }
+
+  /** Rênes western : leurs deux bouts libres retombent de la main (en _rB) sur les épaules du cheval. */
+  hangTails(m, R, bend) {
+    for (const [i, spot] of R.tails.entries()) {
+      _rA.copy(spot).applyMatrix4(m.model.body.matrixWorld);
+      _rC.lerpVectors(_rB, _rA, 0.45).setY(_rB.y - 0.05);
+      layRein(this.reins, 2 + i, { from: _rB, mid: _rC, to: _rA, bend: bend(i ? -1 : 1, true) });
+    }
   }
 
   /** Sans filet, avec sa cordelette : le dessus de la boucle passe par les deux mains (src/game/models/neckRope.js). */
@@ -441,6 +412,7 @@ export class Player {
       if (this.fit) fitRider(this.fit, this.avatar);
     }
     if (this.mount && this.sideSaddle) sideSaddlePose(this.avatar, this.sideSaddle, !!this.fit);
+    if (this.mount && this.ride0 && this.mount.gearGroup?.userData.reins?.oneHand) holdWithOneHand(this.avatar, this.reinHand !== undefined);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
     if (this.mount && (this.reins?.visible || this.heldRope?.visible)) this.updateReins(this.mount);
   }
@@ -540,7 +512,8 @@ export class Player {
     this.ridePh = undefined;
     // Bombe ôtée une fois descendu : setHelmet refait l'avatar (mèches qui ressortent), et encore en selle il
     // était remis en selle (seat) : les étriers revenaient à la longueur des jambes, et le cheval les gardait.
-    this.setHelmet(null);
+    // (un chapeau de cow-boy, lui, reste sur la tête)
+    this.setHelmet(this.footHat ?? null);
     const a = this.avatar;
     a.root.position.set(0, 0, 0);
     a.root.rotation.x = 0;

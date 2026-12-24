@@ -44,7 +44,7 @@ function addBones(geo, i, share, into) {
 }
 
 /** Bord de la robe dans le plan (C ; x de côté, up vers la crinière) : [{ x, y, bones }]. */
-function cutCoat(geo, { C, up, axis }) {
+export function cutCoat(geo, { C, up, axis }) {
   const pos = geo.attributes.position;
   const idx = geo.index.array;
   const side = new Float32Array(pos.count);
@@ -72,7 +72,7 @@ function cutCoat(geo, { C, up, axis }) {
 }
 
 /** Enveloppe convexe des points (dans le sens inverse des aiguilles d'une montre). */
-function hullOf(points) {
+export function hullOf(points) {
   const s = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
   const turn = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const half = (list) => {
@@ -88,7 +88,7 @@ function hullOf(points) {
 }
 
 /** Distance du bord de l'enveloppe depuis (0, y0), dans la direction de l'angle a. */
-function hullRadius(hull, y0, a) {
+export function hullRadius(hull, y0, a) {
   const dx = Math.cos(a);
   const dy = Math.sin(a);
   let best = 0;
@@ -179,7 +179,7 @@ function loopOnShape(model) {
 }
 
 /** Le poitrail devant lequel pendent les bouts : z de la peau la plus en avant à la hauteur y, au milieu. */
-function chestAt(coat, y, zMax) {
+export function chestAt(coat, y, zMax) {
   const pos = coat?.geometry.attributes.position;
   let z = -Infinity;
   for (let i = 0; i < (pos?.count ?? 0); i++) {
@@ -205,7 +205,7 @@ function knotPieces(model, at) {
 }
 
 /** Ajoute à geo les os de chaque sommet : bonesOf(i) → [[os, poids]…]. */
-function bindTo(geo, bonesOf) {
+export function bindTo(geo, bonesOf) {
   const n = geo.attributes.position.count;
   const si = new Uint16Array(n * 4);
   const sw = new Float32Array(n * 4);

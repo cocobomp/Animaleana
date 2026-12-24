@@ -5,11 +5,11 @@
 import * as THREE from 'three';
 
 import { petHand } from './petHand.js';
+import { HELD } from './realHand.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = v3(0, 1, 0);
 const FOREARM = 0.1; // avant-bras nu, du poignet à la manche (m, main de taille 1)
-const HELD = v3(0.034, 0.022, 0); // creux du poing, dans le repère de la main
 const HELD_RADIUS = 0.0135; // ce que ce creux entoure
 const HOLD = 0.55; // doigts refermés sur le trayon
 const SQUEEZE = 0.2; // en plus, quand on presse

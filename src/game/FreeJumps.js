@@ -9,46 +9,42 @@ import { addStat } from '../sim/profile.js';
 import { LOG, logSpots, logView, jumpAhead, jumpNow, logRefusal, crossJump, crossTick } from '../sim/freeJumps.js';
 import { CrossHud } from '../ui/crossHud.js';
 import { poseJump, resetPose } from './Activities.js';
+import { contactShadows } from './contactShadows.js';
+import { gfx } from './gfx.js';
+import { fallenLog } from './models/fallenLog.js';
 
-const BARK = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.95 });
-const WOOD = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.8 });
+const POST = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.95 });
 const GREAT = 0.7; // (qualité de l'appel : au-dessus, il est juste)
 const KEEP = { good: 1, ok: 0.88, auto: 0.72 }; // (part de l'élan gardée à la réception)
 const SWEET_SPOT = 1.8; // (m avant le tronc : l'appel idéal)
 const INVITE_MS = 7000;
+const SHADE = { count: 6, dark: 0.8 }; // (les taches d'ombre au pied d'un tronc)
 /** « 1,8 » en français, « 1.8 » en anglais. */
 const meters = (u) => Math.abs(u).toFixed(1).replace('.', getLang() === 'fr' ? ',' : '.');
 const fwd = (h) => new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Un tronc couché (axe en x : en travers du sens de saut), ses deux bouts clairs et une branche cassée. */
-function logModel(o) {
+/** Un tronc posé en travers du chemin, couché dans la pente, et l'herbe assombrie tout le long contre lui. */
+function logOnGround(o, heightAt) {
+  const across = { x: Math.cos(o.heading), z: -Math.sin(o.heading) };
+  const at = (u) => ({ x: o.x + across.x * u, z: o.z + across.z * u });
+  const ends = [-0.5, 0.5].map((k) => at(k * o.width)).map((p) => heightAt(p.x, p.z));
+  const log = fallenLog(o);
+  log.position.set(o.x, (ends[0] + ends[1] + heightAt(o.x, o.z)) / 3, o.z);
+  log.rotation.set(0, o.heading, Math.atan2(ends[1] - ends[0], o.width));
+  const spots = Array.from({ length: SHADE.count }, (_, i) => ({ ...at(((i + 0.5) / SHADE.count - 0.5) * o.width), radius: o.height * 1.4 }));
   const g = new THREE.Group();
-  const r = o.height / 2;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, o.width, 12), BARK);
-  trunk.rotation.z = Math.PI / 2;
-  trunk.position.y = r;
-  trunk.castShadow = true;
-  trunk.receiveShadow = true;
-  g.add(trunk);
-  for (const s of [-1, 1]) {
-    const end = new THREE.Mesh(new THREE.CircleGeometry(r * (s < 0 ? 0.92 : 1) * 0.96, 12), WOOD);
-    end.position.set((s * o.width) / 2 + s * 0.002, r, 0);
-    end.rotation.y = (s * Math.PI) / 2;
-    g.add(end);
-  }
-  const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6), BARK);
-  twig.position.set(o.width * 0.22, r * 1.7, 0.05);
-  twig.rotation.z = -0.9;
-  twig.castShadow = true;
-  g.add(twig);
-  return g;
+  g.userData.standsStill = true; // (sur téléphone, il fait de l'ombre comme le décor : farmShadows.js)
+  const shade = contactShadows(spots, heightAt);
+  shade.onBeforeRender = () => { shade.material.opacity = SHADE.dark * (1 - 0.6 * gfx.snow.value); };
+  g.add(log, shade);
+  return { g, log };
 }
 
 /** Le piquet numéroté au bout du tronc (l'ordre du cross) : un petit poteau et son numéro, toujours lisible. */
 function numberPost(o, n) {
   const g = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1, 6), BARK);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1, 8), POST);
   post.position.y = 0.5;
   post.castShadow = true;
   g.add(post);
@@ -139,20 +135,16 @@ export class FreeJumps {
       o.model.removeFromParent();
       o.model.traverse((m) => {
         m.geometry?.dispose();
-        if (m.isSprite) {
-          m.material.map?.dispose();
-          m.material.dispose();
-        }
+        if (m.isSprite) m.material.map?.dispose();
+        if (m.isSprite || m.isInstancedMesh) m.material.dispose();
       });
     }
     this.logs = [];
     if (!g.profile || !g.isHome) return;
     for (const s of logSpots()) {
       if (g.world.isWater(s.x, s.z)) continue;
-      const model = logModel(s);
-      model.add(numberPost(s, this.logs.length + 1));
-      model.position.set(s.x, g.world.heightAt(s.x, s.z), s.z);
-      model.rotation.y = s.heading;
+      const { g: model, log } = logOnGround(s, (x, z) => g.world.heightAt(x, z));
+      log.add(numberPost(s, this.logs.length + 1));
       g.scene.add(model);
       this.logs.push({ ...s, model, prev: null });
     }

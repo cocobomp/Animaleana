@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { cleanGame, drawMiniGauge, SPREAD_ZONE } from './clean.js';
 import { withLogic } from './care3d.js';
-import { own, shadowed, holdHand } from '../../game/care/petProps.js';
+import { holdBar } from '../../game/care/holding.js';
+import { own, shadowed } from '../../game/care/petProps.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { zincTexture } from '../../game/care/petBath.js';
 import { paint, hayTexture } from '../../game/care/textures.js';
@@ -320,7 +321,7 @@ export function petClean3dGame(ctx) {
   back.position.set(0.04 * ts, 0.01 * ts, 0);
   tool.add(back);
   const stick = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.006 * ts, 0.008 * ts, 0.1 * ts, 10)), scoopMat));
-  stick.rotation.z = Math.PI / 2 - 0.35;
+  stick.rotation.z = Math.PI / 2 + 0.35; // (il monte de la pelle vers nous)
   stick.position.set(0.09 * ts, 0.025 * ts, 0);
   tool.add(stick);
   // (une pelletée de propre, à l'étape 2)
@@ -386,7 +387,7 @@ export function petClean3dGame(ctx) {
         load.visible = s.phase === 'spread';
         tool.updateMatrixWorld(true);
         const grip = tool.localToWorld(v3(0.13 * ts, 0.04 * ts, 0));
-        holdHand(hand, grip, v3(0, 1, 0), shoulderFor(sc, grip));
+        holdBar(hand, grip, v3(0, 1, 0).transformDirection(stick.matrixWorld), shoulderFor(sc, grip));
         // (on étale : des grains tombent de la pelle)
         if (s.phase === 'spread' && pp.down) {
           spill += dt * 30;

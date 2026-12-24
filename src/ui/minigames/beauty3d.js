@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { shineGame, braidGame } from './beauty.js';
 import { withLogic } from './care3d.js';
+import { aimForearm } from '../../game/care/holding.js';
 import { handModel, avatarHand, aimHand } from '../../game/care/props.js';
 import { RIBBON_COLORS } from '../../sim/beauty.js';
 import { headShape, headFollow } from './headFrame.js';
@@ -215,13 +216,6 @@ export function bodyFrame(sc) {
 export function clothHand(sc, own, color = 0xe9c77b) {
   const hand = handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.35 });
   hand.userData.hand = true;
-  // (manche très longue : le bras vient de nous et sort toujours du cadre, on n'en voit jamais le bout)
-  for (const c of hand.children) {
-    if (c.geometry?.type === 'CylinderGeometry' && c.geometry.parameters.height > 0.3) {
-      c.scale.y = 5;
-      c.position.x = -0.142 - (0.34 * 5) / 2;
-    }
-  }
   const geo = own(new THREE.PlaneGeometry(0.2, 0.15, 10, 8));
   const pp = geo.attributes.position;
   for (let i = 0; i < pp.count; i++) {
@@ -236,21 +230,12 @@ export function clothHand(sc, own, color = 0xe9c77b) {
   cloth.position.set(0.01, 0.022, 0);
   cloth.castShadow = true;
   hand.add(cloth);
-  // L'avant-bras (poignet, manche, revers) sur un pivot au poignet : la paume reste à plat sur le poil, l'avant-bras
-  // vient vers nous, d'en bas à droite (comme quand on frotte un cheval, le bras tendu vers lui).
-  const forearm = new THREE.Group();
-  forearm.position.set(-0.045, 0, 0);
-  hand.add(forearm);
-  for (const c of [...hand.children]) if (c !== forearm && c !== cloth && c.position.x < -0.06) forearm.attach(c);
-  hand.userData.forearm = forearm;
   hand.visible = false;
   sc.scene.add(hand);
   return { hand, cloth, geo };
 }
 
-const _fa = new THREE.Vector3();
-const _fq = new THREE.Quaternion();
-const BACK_X = new THREE.Vector3(-1, 0, 0);
+const COAT_WRIST = 1.45; // (rad : la main à plat sur son flanc, le bras qui vient de nous)
 
 /**
  * Pose la main sur le pelage au point h (point, normale) : paume contre lui, doigts vers le haut (un peu vers sa
@@ -263,15 +248,7 @@ export function handOnCoat(hand, h, press = 1, sc = null) {
   hand.position.copy(at);
   const from = at.clone().addScaledVector(up, -0.3);
   aimHand(hand, from, at.clone().addScaledVector(up, 0.05), false, n);
-  const forearm = hand.userData.forearm;
-  if (!forearm || !sc) return;
-  hand.updateMatrixWorld(true);
-  _fa.copy(at).addScaledVector(armDir(sc), 0.5);
-  hand.worldToLocal(_fa).sub(forearm.position).normalize();
-  const ang = BACK_X.angleTo(_fa);
-  _fq.setFromUnitVectors(BACK_X, _fa);
-  if (ang > 1.45) forearm.quaternion.identity().slerp(_fq, 1.45 / ang);
-  else forearm.quaternion.copy(_fq);
+  if (sc) aimForearm(hand, at.clone().addScaledVector(armDir(sc), 0.5), COAT_WRIST);
 }
 
 // ---------------------------------------------------------------- lustrer

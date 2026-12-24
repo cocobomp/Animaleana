@@ -12,10 +12,15 @@
 //   z = 5   └────┴────┴ ⇧⇧⇧ ┴────┴────┘
 
 import * as THREE from 'three';
-import { mat, add, indoorMaterial, WallKit, gableRoof, gables, plankTexture, strawMaterial, texturedMat, plateTexture, bale } from './interiorKit.js';
+import { mat, add, indoorMaterial, WallKit, gableRoof, gables, plankTexture, strawMaterial, texturedMat, plateTexture } from './interiorKit.js';
 import { surfaceMaterial } from './furnitureKit.js';
 import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
+import { droppingModel } from './droppings.js';
 import { facadeMaterial } from './facade.js';
+import { MeshBatch } from './shapes.js';
+import { stableFloor, strawBed } from './stableFloor.js';
+import { hayRack, hayStack, propMaterials, ribbonRow, rubberTub, sweepingCorner, toolWall, waterTap } from './stableProps.js';
+import { halters, tackCorner } from './stableTack.js';
 import { scatterMaterial, storeRoom } from './storeRoom.js';
 import { bakeMeshes } from './tackModels.js';
 
@@ -26,6 +31,12 @@ const CUT = 1.3;
 const AISLE = 1.4; // l'allée va de z = -1.4 à z = 1.4
 const BOX_W = 3.2;
 const DOOR_GAP = 1.7;
+const PLATE = [0.72, 0.18]; // la plaque au nom du cheval (m)
+const STAINS = ['poop', 'pee', 'poop', 'poop'];
+const LITTER_TOP = 0.115; // (m) la paille d'un box, au milieu
+const PASSAGE = 1.6; // l'entrée va de x = -1.6 à x = 1.6
+// Les bottes de foin de l'entrée : [z, rang].
+const BALES = [[1.95, 0], [2.47, 0], [2.99, 0], [3.51, 0], [2.2, 1], [2.73, 1], [3.26, 1], [2.48, 2], [3.0, 2]];
 
 /** Nombre de colonnes (de 3,2 m) et longueur de l'écurie pour une taille donnée (0, 1, 2). */
 export const stableColumns = (ext = 0) => 5 + 2 * ext;
@@ -61,6 +72,13 @@ export function stableRooms(ext = 0) {
 export const stableHall = (ext = 0) => ({ x0: -stableWidth(ext) / 2, x1: stableWidth(ext) / 2, z0: -AISLE, z1: AISLE });
 export const STABLE_HALL = stableHall(0);
 
+/** Un groupe de plus dans parent. */
+function group(parent) {
+  const g = new THREE.Group();
+  parent.add(g);
+  return g;
+}
+
 export function stableModel(label, ext = 0) {
   const g = new THREE.Group();
   const lower = new THREE.Group();
@@ -76,12 +94,11 @@ export function stableModel(label, ext = 0) {
   const walls = [];
   for (let k = 1; k < stableColumns(ext); k++) walls.push(X0 + k * BOX_W); // cloisons entre les colonnes
 
-  // Sol : dalles dans l'allée, terre battue ailleurs.
+  // Sol : pavés dans l'allée (stableFloor.js), terre battue ailleurs.
   const floor = add(g, new THREE.BoxGeometry(W, 0.06, D), mat(0x7d6a52, 1), [0, 0.03, 0], null, false);
   floor.receiveShadow = true;
-  // (dalles photographiées : furnitureKit.js ; couleur unie tant qu'elles ne sont pas chargées)
-  add(g, new THREE.BoxGeometry(W - 0.2, 0.02, AISLE * 2), surfaceMaterial('dalles', W / 1.3, 2.2, { tint: 0xb4aca0 }), [0, 0.07, 0], null, false);
-  add(g, new THREE.BoxGeometry(3.2, 0.02, 5 - AISLE), surfaceMaterial('dalles', 2.5, 2.8, { tint: 0xb4aca0 }), [0, 0.07, (5 + AISLE) / 2], null, false);
+  const slabs = surfaceMaterial('dalles', 0.8, 0.8, { tint: 0x8f877b }); // (sans les photos de la cour)
+  const aisleDirt = stableFloor(g, { w: W, aisle: AISLE, passage: PASSAGE, end: D / 2 }, slabs);
 
   // Murs extérieurs (bois foncé) et cloisons des box (bois clair).
   // Bardage brun-rouge et toit de tuiles (photos : facade.js), sinon les planches peintes.
@@ -172,75 +189,17 @@ export function stableModel(label, ext = 0) {
   const kitBox = boxMaterials();
   const boxes = slots.map((b, i) => buildBox(g, b, i, kitBox));
 
-  // Sellerie : selles sur leurs porte-selles, filets aux crochets, coffre.
-  const tack = new THREE.Group();
-  g.add(tack);
-  const saddleMat = mat(0x5a3218, 0.5);
-  for (const [i, z] of [[0, 2.4], [1, 3.8]]) {
-    add(tack, new THREE.BoxGeometry(0.5, 0.08, 0.08), mat(0x777777, 0.5, { metalness: 0.5 }), [X0 + 0.35, 1.1, z]);
-    // Selle posée sur son porte-selle : siège, quartiers qui pendent, pommeau, tapis dessous.
-    add(tack, new THREE.BoxGeometry(0.62, 0.05, 0.5), mat(i ? 0x2f4f7a : 0x7a2f2f, 0.8), [X0 + 0.4, 1.15, z]);
-    add(tack, new THREE.BoxGeometry(0.55, 0.1, 0.36), saddleMat, [X0 + 0.4, 1.23, z]);
-    for (const sz of [-1, 1]) add(tack, new THREE.BoxGeometry(0.4, 0.42, 0.04), saddleMat, [X0 + 0.4, 1.0, z + sz * 0.24]);
-    add(tack, new THREE.BoxGeometry(0.1, 0.12, 0.2), saddleMat, [X0 + 0.68, 1.32, z]);
-    add(tack, new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), mat(0x999999, 0.3, { metalness: 0.8 }), [X0 + 0.45, 0.78, z + 0.27]);
-  }
-  for (const z of [2.2, 2.8, 3.4, 4.0]) {
-    add(tack, new THREE.TorusGeometry(0.14, 0.02, 6, 14), mat(0x3a2414, 0.6), [X0 + 0.12, 1.85, z], [0, Math.PI / 2, 0]);
-  }
-  const chest = add(tack, new THREE.BoxGeometry(1.1, 0.55, 0.6), mat(0x7a5532, 0.8), [X0 + 2.1, 0.3, 4.55]);
-  add(tack, new THREE.BoxGeometry(1.14, 0.06, 0.64), mat(0x4a3220, 0.8), [X0 + 2.1, 0.6, 4.55]);
-  add(tack, new THREE.BoxGeometry(0.9, 0.04, 0.6), mat(0x2f6f9a, 0.7), [X0 + 2.1, 0.64, 4.5]); // tapis de selle plié
+  halters(g, slots.map((b) => ({ x: b.cx + DOOR_GAP / 2 + 0.36, z: b.row * AISLE - b.row * 0.13, face: -b.row })));
+  const tack = tackCorner(g, X0);
 
-  // Réserve de foin et coin d'eau dans l'entrée.
-  const hay = new THREE.Group();
-  g.add(hay);
-  for (const [z, y] of [[2.0, 0.24], [2.55, 0.24], [3.1, 0.24], [3.65, 0.24], [2.3, 0.66], [2.85, 0.66], [3.4, 0.66], [2.6, 1.08]]) {
-    bale(hay, [-1.27, y, z], 0xffe2ac, Math.PI / 2);
-  }
-  bakeMeshes(hay);
-  const water = new THREE.Group();
-  g.add(water);
-  add(water, new THREE.CylinderGeometry(0.03, 0.03, 1.1, 8), mat(0x888888, 0.4, { metalness: 0.7 }), [1.48, 0.8, 3.6]);
-  add(water, new THREE.BoxGeometry(0.16, 0.06, 0.06), mat(0xc23b2b, 0.5), [1.4, 1.2, 3.6]);
-  const bucket = add(water, new THREE.CylinderGeometry(0.2, 0.16, 0.32, 14), mat(0x3a78b5, 0.5), [1.3, 0.2, 3.6]);
-  bucket.userData.kind = 'bucket';
-  // Balai et brouette pour curer et balayer.
-  const broom = new THREE.Group();
-  g.add(broom);
-  add(broom, new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), mat(0xb08350, 0.7), [1.45, 0.75, 2.2], [0.18, 0, 0]);
-  add(broom, new THREE.BoxGeometry(0.4, 0.1, 0.12), mat(0x7a5a2a, 0.9), [1.45, 0.08, 2.05]);
-  // Brouette : caisse évasée (avec un peu de paille dedans), roue devant, brancards et pieds derrière.
-  const barrow = new THREE.Group();
-  barrow.position.set(1.2, 0, 4.4);
-  broom.add(barrow);
-  add(barrow, new THREE.CylinderGeometry(1, 0.66, 0.3, 4, 1).rotateY(Math.PI / 4), mat(0x2f6a3f, 0.6, { metalness: 0.3 }), [0, 0.4, 0], null, [0.45, 1, 0.64]);
-  add(barrow, new THREE.BoxGeometry(0.5, 0.03, 0.76), mat(0xc9a95a, 1), [0, 0.53, 0], null, null, false);
-  add(barrow, new THREE.CylinderGeometry(0.13, 0.13, 0.07, 14), mat(0x222222, 0.9), [0, 0.13, -0.5], [0, 0, Math.PI / 2]);
-  add(barrow, new THREE.CylinderGeometry(0.03, 0.03, 0.07, 8), mat(0x888888, 0.4, { metalness: 0.7 }), [0, 0.13, -0.5], [0, 0, Math.PI / 2]);
-  for (const s of [-1, 1]) {
-    add(barrow, new THREE.CylinderGeometry(0.02, 0.02, 1.35, 6), mat(0x8a6a44, 0.7), [s * 0.2, 0.26, 0.12], [Math.PI / 2 - 0.1, 0, 0]);
-    add(barrow, new THREE.CylinderGeometry(0.018, 0.018, 0.28, 6), mat(0x555555, 0.6, { metalness: 0.5 }), [s * 0.17, 0.14, 0.32]);
-  }
-
-  // Saleté de l'allée : brins de paille et poussière (plus ou moins visibles).
-  const aisleDirt = new THREE.Group();
-  g.add(aisleDirt);
-  const strawBit = mat(0xc9a95a, 1);
-  let seed = 3;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  for (let i = 0; i < 26; i++) {
-    const m = add(aisleDirt, new THREE.PlaneGeometry(0.35 + rnd() * 0.3, 0.12 + rnd() * 0.12), strawBit, [(rnd() - 0.5) * (W - 1.5), 0.09, (rnd() - 0.5) * 2.4], [-Math.PI / 2, 0, rnd() * 3], false);
-    m.userData.threshold = rnd() * 90;
-  }
+  // L'entrée : le foin d'un côté ; le balai, l'eau et la brouette de l'autre.
+  const hay = hayStack(group(g), -1.25, BALES);
+  const water = waterTap(group(g), [1.47, 2.75], -1);
+  const broom = sweepingCorner(group(g), { broom: [1.44, 1.9], barrow: [1.18, 4.05] });
 
   // Le foin et la brouette gênent le passage.
-  kit.rects.push({ lx: -1.27, lz: 2.8, hx: 0.28, hz: 1.3 }, { lx: 1.2, lz: 4.4, hx: 0.33, hz: 0.5 });
+  kit.rects.push({ lx: -1.27, lz: 2.75, hx: 0.28, hz: 1.05 }, { lx: 1.2, lz: 4.1, hx: 0.33, hz: 0.75 });
 
-  bakeMeshes(tack);
   bakeMeshes(half);
   return {
     group: g,
@@ -254,8 +213,8 @@ export function stableModel(label, ext = 0) {
     spots: {
       tack: { obj: tack, lx: X0 + BOX_W / 2, lz: 3.2 },
       hay: { obj: hay, lx: -0.5, lz: 2.8 },
-      water: { obj: water, lx: 0.6, lz: 3.6 },
-      broom: { obj: broom, lx: 0.6, lz: 2.2 },
+      water: { obj: water, lx: 0.7, lz: 2.8 },
+      broom: { obj: broom, lx: 0.7, lz: 1.9 },
       aisle: { obj: aisleDirt },
     },
     rects: kit.rects,
@@ -267,26 +226,10 @@ function boxMaterials() {
   return {
     door: indoorMaterial('planks', 0x7d4d2c, { rotate: true, roughness: 0.7 }) ?? texturedMat(plankTexture('#7a4a28', true, 'boxdoor'), 1, 1),
     brace: mat(0x5a3a22, 0.75),
-    iron: mat(0x2b2a2c, 0.45, { metalness: 0.6 }),
-    hay: strawMaterial(0xbcc088),
-    bucket: mat(0x2f5f86, 0.5),
-    water: mat(0x5aa0c8, 0.1),
-    slab: surfaceMaterial('dalles', 1.9, 2.2, { tint: 0xa39a8c }),
+    ...propMaterials(),
+    slab: indoorMaterial('plaster', 0x86735b, { roughness: 1, relief: 1.6 }) ?? mat(0x7d6a52, 1),
     litter: scatterMaterial(),
-    straps: [0x9a3030, 0x2f5a86, 0x3f6f4a, 0x7a4a24, 0x5a3f7a].map((c) => mat(c, 0.8)),
-    rope: mat(0xd8cdb4, 0.95),
   };
-}
-
-/** Râtelier mural : des barreaux de fer inclinés, le foin qui déborde. dir : vers l'intérieur du box. */
-function hayRack(parent, M, [x, back], dir) {
-  const w = 0.78;
-  for (const [y, z] of [[0.95, 0.02], [1.42, 0.34]]) add(parent, new THREE.CylinderGeometry(0.018, 0.018, w, 6), M.iron, [x, y, back + dir * z], [0, 0, Math.PI / 2]);
-  for (let k = 0; k < 7; k++) add(parent, new THREE.CylinderGeometry(0.011, 0.011, 0.58, 5), M.iron, [x - w / 2 + 0.03 + (k * (w - 0.06)) / 6, 1.185, back + dir * 0.18], [dir * 0.6, 0, 0], false);
-  for (let k = 0; k < 5; k++) {
-    const m = add(parent, new THREE.IcosahedronGeometry(0.17, 1), M.hay, [x - 0.28 + k * 0.14, 1.25 + (k % 2) * 0.07, back + dir * (0.13 + (k % 3) * 0.03)], [k, k * 2, 0], false);
-    m.scale.set(1.05, 0.85, 0.75);
-  }
 }
 
 /** Ferrures et écharpe d'une demi-porte, côté allée (face : +1 ou -1). */
@@ -296,24 +239,6 @@ function doorFittings(hinge, M, face) {
   add(hinge, new THREE.BoxGeometry(DOOR_GAP * 0.98, 0.1, 0.028), M.brace, [mid, 0.62, face * 0.044], [0, 0, 0.44]);
   for (const y of [0.18, 1.2]) add(hinge, new THREE.BoxGeometry(0.5, 0.045, 0.014), M.iron, [0.27, y, face * 0.067], null, false);
   add(hinge, new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6), M.iron, [DOOR_GAP - 0.1, 0.92, face * 0.075], [0, 0, Math.PI / 2], false);
-}
-
-/** Licol et longe accrochés près de la porte du box (une couleur par box). */
-function halter(parent, M, { x, z, i }) {
-  const h = new THREE.Group();
-  h.position.set(x, 1.05, z);
-  parent.add(h);
-  const strap = M.straps[i % M.straps.length];
-  add(h, new THREE.CylinderGeometry(0.012, 0.012, 0.1, 6), M.iron, [0, 0.13, 0], [Math.PI / 2, 0, 0], false);
-  const loop = (r, y, sx) => {
-    const m = add(h, new THREE.TorusGeometry(r, 0.014, 5, 16), strap, [0, y, 0], null, false);
-    m.scale.set(sx, 1, 1);
-  };
-  loop(0.15, -0.02, 0.7);
-  loop(0.1, -0.24, 0.9);
-  const rope = add(h, new THREE.TorusGeometry(0.17, 0.013, 5, 18), M.rope, [0.03, -0.17, 0.012], null, false);
-  rope.scale.set(0.45, 1.5, 1);
-  bakeMeshes(h);
 }
 
 /** Lisses de bois qui coiffent les cloisons des box, poteaux aux angles. */
@@ -336,7 +261,10 @@ function stableInside({ W, D, slots, walls, X0 }) {
     w: W, d: D, h: H + 0.1, floorY: 0.08, doorW: 3.2, doorH: 2.7, planks: true, paint: 0xac8c66, panel: null, wood: 0x5f3f26, trim: 0xd9ccb4, windowY: 2.35,
     windows: { back, front: slots.filter((b) => b.row > 0).map((b) => [b.cx, D / 2]), left: [], right: [] },
     sconces: { back: walls.map((x) => [x, 0, 2.45]), left: [[0, 0, 2.3]], right: [[0, 0, 2.3]] },
+    pictures: { left: [{ z: 0, y: 1.62, size: 0.62, kind: 'horse' }] },
     dress(g, M, name) {
+      if (name === 'right') toolWall(g);
+      if (name === 'left') for (const u of [-0.95, 0.95]) ribbonRow(g, u, 1.66);
       if (name !== 'back') return;
       for (const x of [X0 + 0.12, ...walls, -X0 - 0.12]) {
         add(g, new THREE.BoxGeometry(0.17, H, 0.17), M.wood, [x, H / 2, postZ]);
@@ -357,32 +285,23 @@ function buildBox(parent, slot, i, M) {
   const inD = z1 - z0 - 0.3;
   const back = slot.row < 0 ? z0 + 0.25 : z1 - 0.25; // mur du fond du box
   const strawMat = strawMaterial(0xe0c46e);
-  const straw = add(g, new THREE.BoxGeometry(inW, 0.06, inD), strawMat, [slot.cx, 0.07, cz], null, false);
-  straw.userData.box = i;
-  // Petites touffes pour donner du volume à la litière.
-  const tuftMat = strawMaterial(0xd8b860);
-  for (let k = 0; k < 7; k++) {
-    const t = add(g, new THREE.SphereGeometry(0.28, 7, 5), tuftMat, [slot.cx + Math.sin(k * 2.3 + i) * 1.1, 0.07, cz + Math.cos(k * 1.7 + i) * 1.2], null, false);
-    t.scale.set(1.3, 0.25, 1);
-    t.userData.box = i;
-  }
-  // Taches de saleté (crottin écrasé, pipi) qui apparaissent quand le box est sale.
-  const wet = mat(0x5b4a2a, 1, { transparent: true, opacity: 0.75 });
-  const stains = [];
-  for (let k = 0; k < 4; k++) {
-    const s = add(g, new THREE.CircleGeometry(0.35 + (k % 2) * 0.15, 14), wet, [slot.cx + Math.sin(k * 2.1 + i * 1.3) * 0.9, 0.105, cz + Math.cos(k * 1.4 + i) * 0.9], [-Math.PI / 2, 0, 0], false);
-    s.userData.box = i;
-    stains.push(s);
-  }
+  const straw = add(g, strawBed(inW, inD, i), strawMat, [slot.cx, 0.062, cz], null, false);
+  // Crottins et flaques, de plus en plus nombreux quand le box est sale.
+  const stains = STAINS.map((kind, k) => {
+    const s = droppingModel({ id: `box${i}-${k}`, kind, species: 'horse' });
+    s.position.set(slot.cx + Math.sin(k * 2.1 + i * 1.3) * 0.9, LITTER_TOP, cz + Math.cos(k * 1.4 + i) * 0.9);
+    g.add(s);
+    return s;
+  });
   // Râtelier à foin dans le coin et seau d'eau.
   const rack = new THREE.Group();
   g.add(rack);
   const rackX = slot.cx - BOX_W / 2 + 0.5;
-  hayRack(rack, M, [rackX, back], slot.row < 0 ? 1 : -1);
-  const bucketX = slot.cx + BOX_W / 2 - 0.45;
-  add(rack, new THREE.CylinderGeometry(0.19, 0.15, 0.3, 12), M.bucket, [bucketX, 0.25, back + (slot.row < 0 ? 0.15 : -0.15)]);
-  add(rack, new THREE.CircleGeometry(0.17, 12), M.water, [bucketX, 0.38, back + (slot.row < 0 ? 0.15 : -0.15)], [-Math.PI / 2, 0, 0], false);
-  bakeMeshes(rack);
+  const inward = slot.row < 0 ? 1 : -1;
+  const lot = new MeshBatch();
+  hayRack(lot, M, [rackX, back - inward * 0.12], inward, i);
+  rubberTub(lot, M, [slot.cx + BOX_W / 2 - 0.45, 0.1, back + inward * 0.15]);
+  lot.build(rack);
   // Abreuvoir automatique (amélioration).
   const waterer = add(g, new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x9aa3ab, 0.3, { metalness: 0.7 }), [slot.cx, 0.9, back + (slot.row < 0 ? 0.12 : -0.12)], [Math.PI, 0, 0]);
   waterer.visible = false;
@@ -396,9 +315,8 @@ function buildBox(parent, slot, i, M) {
   add(hinge, new THREE.BoxGeometry(DOOR_GAP - 0.04, 1.2, 0.07), M.door, [DOOR_GAP / 2, 0.68, 0]);
   doorFittings(hinge, M, face);
   bakeMeshes(hinge);
-  halter(g, M, { x: slot.cx + DOOR_GAP / 2 + 0.33, z: doorZ + face * 0.13, i });
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), new THREE.MeshStandardMaterial({ map: plateTexture('—'), roughness: 0.6 }));
-  plate.position.set(DOOR_GAP / 2, 1.12, slot.row < 0 ? 0.045 : -0.045);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(...PLATE), new THREE.MeshStandardMaterial({ map: plateTexture('—'), roughness: 0.6 }));
+  plate.position.set(DOOR_GAP / 2, 0.98, face * 0.076); // (devant les ferrures)
   if (slot.row > 0) plate.rotation.y = Math.PI;
   hinge.add(plate);
   // Réserve (box pas encore acheté).
@@ -411,7 +329,6 @@ function buildBox(parent, slot, i, M) {
     group: g,
     straw,
     strawMat,
-    tuftMat,
     stains,
     hay: rack.children[0],
     waterer,

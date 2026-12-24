@@ -19,7 +19,8 @@ import { petRegionOf } from '../../game/care/petStage.js';
 import { petDirtTexture } from '../../game/care/petTextures.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { petBath, showerHead } from '../../game/care/petBath.js';
-import { holdHand, own as owner } from '../../game/care/petProps.js';
+import { holdBar } from '../../game/care/holding.js';
+import { own as owner } from '../../game/care/petProps.js';
 import { audio } from '../../game/audio.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -322,7 +323,7 @@ export function petWash3dGame(ctx) {
         shower.quaternion.setFromUnitVectors(v3(0, -1, 0), down);
         shower.updateMatrixWorld(true);
         const grip = shower.localToWorld(shower.userData.grip.clone());
-        holdHand(hand, grip, v3(0, 1, 0).applyQuaternion(shower.quaternion).negate(), shoulderFor(sc, grip));
+        holdBar(hand, grip, shower.userData.axis.clone().applyQuaternion(shower.quaternion), shoulderFor(sc, grip));
         const face = shower.localToWorld(v3(0, -0.008, 0));
         const len = face.distanceTo(target);
         stream.position.copy(face).lerp(target, 0.5);

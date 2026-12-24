@@ -4,7 +4,7 @@
 // bottes, la doudoune, le bonnet et l'écharpe dans avatarOutfit.js.
 
 /** Tenues, dans l'ordre de l'écran. */
-export const OUTFITS = ['stable', 'riding', 'winter'];
+export const OUTFITS = ['stable', 'riding', 'western', 'winter'];
 
 /** Couleurs proposées (sobres d'abord, quelques couleurs franches ensuite). */
 export const TEEN_COLORS = {
@@ -17,6 +17,8 @@ export const TEEN_COLORS = {
 
 /** Équitation : culotte claire ou foncée, bottes et gants ; hiver : doudoune, bonnet, écharpe et gants. */
 export const RIDING = { bottom: 0xd9cdb4, boots: 0x1c1917, gloves: 0x23211f };
+/** Western : chemise à carreaux (couleur, raies claires et sombres), le jean, bottes brunes. */
+export const WESTERN = { top: 0xa8322c, light: 0xf2e8d5, dark: 0x2a2230, boots: 0x4a2b18 };
 export const WINTER = { wool: 0xd8d0c0, gloves: 0x2c2f33 };
 
 /** Peau et haut d'origine de chaque ado (moyennes de ses textures), pour la main qu'on voit pendant les soins. */
@@ -58,5 +60,5 @@ export function visibleLook(look) {
   const origin = ORIGINAL[look?.character];
   if (!origin) return look ?? {};
   const s = teenStyle(look);
-  return { ...look, skin: s.skin ?? origin.skin, top: s.top ?? origin.top };
+  return { ...look, skin: s.skin ?? origin.skin, top: s.top ?? (s.outfit === 'western' ? WESTERN.top : origin.top) };
 }

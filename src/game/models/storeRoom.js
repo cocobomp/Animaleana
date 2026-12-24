@@ -1,4 +1,4 @@
-// Un box d'écurie pas encore acheté : la réserve de la ferme. Sol de dalles et brins de paille, bottes en quinconce,
+// Un box d'écurie pas encore acheté : la réserve de la ferme. Sol de terre battue et brins de paille, bottes en quinconce,
 // planches et échelle contre le mur, sacs de copeaux, fourche et pelle. Repère du bâtiment ; dir : du mur vers l'allée.
 
 import * as THREE from 'three';
@@ -40,8 +40,8 @@ function stored({ x, z, dir, i }) {
   for (let k = 0; dir > 0 && k < 5; k++) set.box([0.15, 1.75 + (k % 3) * 0.14, 0.03], wood[k % 4], [x + side * (0.72 + k * 0.13), 0.95, back + dir * (0.24 + k * 0.02)], [dir * -0.13, 0, (k - 2) * 0.012]);
   for (let k = 0; k < 6; k++) set.box([0.17, 0.045, 1.5], wood[(k + 1) % 4], [x + side * (1.05 + (k % 2) * 0.19), 0.12 + Math.floor(k / 2) * 0.05, z + dir * 0.55], [0, 0.02 * (k - 2), 0]);
   // Sacs de copeaux, deux couchés, un debout.
-  set.add(sack(0.5, 0.72, 0.3), 0xd8d0bc, [x - side * 0.95, 0.08, z + dir * 0.75], [0, dir > 0 ? 0.3 : 2.8, 0]);
-  set.add(sack(0.5, 0.72, 0.3), 0x8fa088, [x - side * 0.5, 0.2, z + dir * 1.12], [-Math.PI / 2, 0, 0.5]);
+  set.add(sack(0.5, 0.72, 0.3), 0xcdb894, [x - side * 0.95, 0.08, z + dir * 0.75], [0, dir > 0 ? 0.3 : 2.8, 0]);
+  set.add(sack(0.5, 0.72, 0.3), 0xa9946f, [x - side * 0.5, 0.2, z + dir * 1.12], [-Math.PI / 2, 0, 0.5]);
   // Fourche et pelle.
   for (const [dx, head] of dir > 0 ? [[0.05, 'fork'], [0.26, 'spade']] : []) {
     const px = x + side * dx;
@@ -62,7 +62,7 @@ export function storeRoom(at, M) {
   add(still, new THREE.BoxGeometry(FLOOR[0], 0.02, FLOOR[1]), M.slab, [x, 0.068, z], null, false);
   const side = i % 2 ? -1 : 1;
   const pile = [[-0.95, 0, 0], [-0.42, 0, 0.03], [-0.98, 1, 0.02], [-0.46, 1, -0.02], [-0.72, 2, 0.04]];
-  for (const [dx, level, dz] of pile) bale(still, [x + side * dx, 0.29 + level * 0.41, z - dir * (DEPTH - 0.62 - dz)], 0xf6daa6, Math.PI / 2 + dz * 2);
+  for (const [dx, level, dz] of pile) bale(still, [x + side * dx, 0.29 + level * 0.41, z - dir * (DEPTH - 0.62 - dz)], 0xc4ad74, Math.PI / 2 + dz * 2);
   bakeMeshes(still);
   add(g, new THREE.PlaneGeometry(...FLOOR), M.litter, [x, 0.084, z], [-Math.PI / 2, 0, dir > 0 ? 0 : Math.PI], false);
   g.add(stored(at));

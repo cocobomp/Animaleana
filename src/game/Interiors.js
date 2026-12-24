@@ -30,13 +30,16 @@ import { t, L } from '../i18n.js';
 import { reducedMotion } from '../ui/dom.js';
 // Animalerie, refuge, clinique et maison des animaux où l'on entre (src/game/interiorPlaces.js) ; meubles tout faits.
 import {
-  PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse, placeHousedPets,
+  PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse,
 } from './interiorPlaces.js';
 import { TOWN_DEFS, TOWN_MODELS, TOWN_ROOMS, TOWN_HALLS, TOWN_SPOTS, TOWN_VIEWS, TOWN_LIGHTS } from './town/townPlaces.js'; // 🏘️ ceux de la ville
 import { requestFurniture } from './models/furnitureKit.js';
+import { tackMount } from './models/tackModels.js';
 import { InteriorWarmup } from './interiorWarmup.js';
 import { InsideView } from './insideView.js';
 import { RoomVeil } from './roomVeil.js';
+import { ownedGear, wallItems } from '../sim/tackWall.js'; // 🏇 le mur de la sellerie montre ce qu'on possède
+import { PetBedRoom, homeBasket } from './PetBedRoom.js'; // 🧺 un panier par chien et par chat
 
 // ---------------------------------------------------------------- repères
 
@@ -394,7 +397,7 @@ export class Interiors {
       for (const d of tk.model.displays.values()) {
         // Le bouton d'action dit aussi le prix (ou « À toi ») : lisible même sur un petit écran.
         const label = () => (this.tackLines?.get(d.id) ? `${t(`gear_${d.id}`)} · ${this.tackLines.get(d.id)}` : t(`gear_${d.id}`));
-        spot(tk, `tk_${d.id}`, d.obj, d.stand[0], d.stand[1], GEAR[d.id].emoji, label, () => ui.openTackItem(d.id), 0.6);
+        spot(tk, `tk_${d.slot}`, d.obj, d.stand[0], d.stand[1], GEAR[d.id].emoji, label, () => ui.openTackItem(d.id), 0.6);
       }
       const T = tk.model.spots;
       spot(tk, 'tk_counter', T.counter.obj, T.counter.lx, T.counter.lz, '🛒', () => t('tk_spot_counter'), () => ui.openTack(), 0.7);
@@ -764,7 +767,12 @@ export class Interiors {
     const ph = this.world.interiors.pethouse;
     if (ph) {
       const floorY = this.world.heightAt(ph.x, ph.z) + ph.model.floorY;
-      placeHousedPets(this.game.entities.values(), ph, (lx, lz) => toWorld(ph, lx, lz), floorY, inside === 'pethouse');
+      if (this.petRoom?.b !== ph) {
+        this.petRoom?.clear();
+        this.petRoom = new PetBedRoom(this.game, ph);
+      }
+      this.petRoom.update(dt, !!ph.model.detail.visible);
+      this.petRoom.place(this.game.entities.values(), floorY, inside === 'pethouse');
     }
   }
 
@@ -822,10 +830,6 @@ export class Interiors {
       box.hay.parent.visible = !locked;
       box.waterer.visible = !locked && waterers;
       box.strawMat.color.copy(STRAW_OLD).lerp(STRAW_FRESH, s.straw / 100);
-      box.tuftMat.color.copy(box.strawMat.color).offsetHSL(0, 0, -0.04);
-      box.group.children.forEach((c) => {
-        if (c.geometry?.type === 'SphereGeometry' && c.userData.box === box.i && c !== box.waterer) c.visible = !locked;
-      });
       box.stains.forEach((m, k) => { m.visible = !locked && 100 - s.clean > 15 + k * 20; });
       const text = locked ? '🔒' : occ[box.i]?.name ?? '—';
       if (text !== box.plateText) {
@@ -866,9 +870,7 @@ export class Interiors {
     hs.blanket.scale.y = messy ? 2.2 : 1;
     hs.heaters.visible = hasUpgrade(f, 'house', 'heater');
     hs.robot.visible = hasUpgrade(f, 'house', 'vacuum');
-    const fancy = hasUpgrade(f, 'house', 'basket');
-    hs.cushion.material.color.setHex(fancy ? 0xa8604e : 0x8a9caa);
-    hs.basket.scale.setScalar(fancy ? 1.15 : 1);
+    homeBasket(this.game, hs.basket, hasUpgrade(f, 'house', 'basket'));
   }
 
   /**
@@ -881,15 +883,15 @@ export class Interiors {
     const p = this.profile;
     const sandbox = isSandbox(p);
     const list = [];
-    for (const d of tk.model.displays.values()) {
-      const id = d.id;
+    const shown = wallItems([...tk.model.displays.values()].map((d) => ({ id: d.slot, mount: d.mount })), ownedGear(p), tackMount);
+    for (const [slot, id] of shown) {
       const def = GEAR[id];
       const own = ownedVariant(p, id);
       const wearers = def.sizes ? def.sizes.flatMap((sz) => wornBy(p, id, sz)) : wornBy(p, id, defaultSize(id));
       const onHead = def.type === 'helmet' && p.rider?.helmet?.item === id ? 1 : 0;
       const free = own - wearers.length - onHead;
       const pref = p.tackColors?.[id];
-      const st = { id, name: t(`gear_${id}`), color: def.colors?.includes(pref) ? pref : def.colors?.[0], visible: true };
+      const st = { slot, id, name: t(`gear_${id}`), color: def.colors?.includes(pref) ? pref : def.colors?.[0], visible: true };
       if (own <= 0) {
         st.line = sandbox ? `🎁 ${t('tk_free')}` : `${gearPrice(id)} 🪙`;
         st.tone = 'price';

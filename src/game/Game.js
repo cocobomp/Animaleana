@@ -22,6 +22,7 @@ import { REAL_CAT_KEYS, realCatBase } from './models/catReal.js'; // chats réal
 import { REAL_RABBIT_KEYS, realRabbitBase } from './models/rabbitReal.js'; // lapins réalistes : chargés après les chats
 import { BIRD_MODEL_KEYS } from './models/henReal.js'; // poules, coq, moineau : chargés après le cheval
 import { Weather3D } from './Weather3D.js';
+import { Headgear } from './Headgear.js';
 import { HorseBreath } from './HorseBreath.js'; // 🌬️ son souffle dans le froid
 import { renderForPhoto } from './wishBubble.js'; // (photo : sans les bulles « il te demande »)
 import { Player, CameraRig, placeRidePhotoCamera, restorePhotoCamera } from './Player.js';
@@ -259,6 +260,7 @@ export class Game {
     this.castBlobs = this.stillShadows ? new CastBlobs(this.scene, this.world) : null;
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
+    this.headgear = new Headgear(this);
     this.rig = new CameraRig(this.camera);
     this.rideCamera = new RideCamera(this); // 🎥 vues à cheval : derrière, entre les oreilles, de côté
     this.input = new Input(renderer.domElement, document.getElementById('joystick'));
@@ -1683,6 +1685,7 @@ export class Game {
       this.groundwork.step(mgmt ? 0 : wdt, pctrl); // 🐴 travail à pied : sa place, et toi qui pivotes avec lui
       this.player.update(mgmt ? 0 : wdt, pctrl, this.rig.yaw, this.rig.mode === 'first');
       this.tickRide(mgmt ? 0 : wdt); // 🏇 ta balade
+      this.headgear.update(wdt); // 🤠 chapeau ou casque
       for (const e of entities) e.update(wdt, ctx);
       this.player.lateUpdate?.(mgmt ? 0 : wdt); // le cavalier suit le cheval qu'on vient d'animer
       if (i === 0) this.ui.updatePostBtn?.(); // ⬆️ le cercle du trot enlevé, au rythme des foulées
@@ -2393,7 +2396,7 @@ export class Game {
     const r = equipHelmet(this.profile, item, color);
     if (!r.ok) return this.ui.toast(t(`gear_${r.reason}`, { item: t(`gear_${item}`) }), 4500);
     this.ui.toast(t('tk_helmetOn', { item: t(`gear_${item}`) }));
-    if (this.player.mount) this.player.setHelmet(riderHelmet(this.profile));
+    this.headgear?.now(); // (tout de suite sur sa tête, à cheval, ou à pied si c'est un chapeau)
     let said = false; // (deux ensembles complets d'un coup : le petit mot une fois)
     for (const a of mine) said = this.matchyNews(a, lv0.get(a), said) || said;
     return r;

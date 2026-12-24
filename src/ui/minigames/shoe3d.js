@@ -14,7 +14,7 @@ import { horseshoeModel, nailModel, hammerModel } from '../../game/care/tackProp
 import { handModel, avatarHand } from '../../game/care/props.js';
 import { snort, nicker } from './feed3d.js';
 import { circle, label } from './draw.js';
-import { closeSleeve, v3, owner, impatience, smooth, dist2, pulseRing, updateRing } from './horse3dKit.js';
+import { v3, owner, impatience, smooth, dist2, pulseRing, updateRing } from './horse3dKit.js';
 
 const JUST = 3;
 const MAXHITS = 5;
@@ -89,7 +89,7 @@ export function shoe3dGame(ctx) {
   sc.scene.add(hammer);
   // (notre autre main tient le marteau par le bout du manche, le poing autour, le pouce vers la tête ; l'avant-bras
   // remonte derrière — avant, le marteau flottait tout seul)
-  const hammerHand = closeSleeve(handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.95 }), own);
+  const hammerHand = handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.95 });
   {
     // (le poing par-dessus le manche : le dos de la main vers nous, la paume et les doigts qui l'entourent par-dessous,
     // le pouce vers la tête du marteau ; l'avant-bras repart vers le bas de l'image)
@@ -104,7 +104,7 @@ export function shoe3dGame(ctx) {
     hammerHand.position.copy(grip).addScaledVector(xh, -0.045 * k).addScaledVector(yh, -0.026 * k);
   }
   hammer.add(hammerHand);
-  const hand = closeSleeve(handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.7 }), own);
+  const hand = handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.7 });
   hand.scale.setScalar(0.95 * Math.max(0.85, S));
   sc.scene.add(hand);
   const ring = pulseRing(own, { color: 0xf2c84b, r: 0.022 * Math.max(0.8, S) });

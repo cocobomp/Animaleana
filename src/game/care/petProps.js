@@ -7,8 +7,10 @@
 import * as THREE from 'three';
 import { rippleNormal, softDot, noiseTexture, rng } from './textures.js';
 import { bowlTexture, bagTexture } from './petTextures.js';
+import { holdBar, holdHand } from './holding.js';
 import { petHand } from './petHand.js';
 
+const BAG_GRIP = 0.4; // (la main sur le côté du sac : les doigts passent derrière)
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -283,29 +285,6 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
   };
 }
 
-/**
- * Pose notre main sur un objet tenu : la paume en grip (repère monde), tournée vers `toward` (direction monde de la
- * paume), le bras qui vient de notre épaule (petHand.js shoulderFor : en bas à droite de l'image, vers nous).
- */
-export function holdHand(hand, grip, toward, shoulder = null) {
-  // (de l'épaule vers la main : l'épaule est près de la caméra, à droite — le bras entre par le bord de l'image)
-  const fingers = shoulder ? grip.clone().sub(shoulder).normalize() : v3(-0.55, -0.6, -0.55).normalize();
-  const y = toward.clone().normalize();
-  const x = fingers.clone().addScaledVector(y, -fingers.dot(y)).normalize();
-  const z = new THREE.Vector3().crossVectors(x, y).normalize();
-  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-  // (la paume posée sur la surface, pas dedans ; repère du parent de la main)
-  const at = grip.clone().addScaledVector(y, -0.012);
-  const parent = hand.parent;
-  if (parent) {
-    parent.updateWorldMatrix(true, false);
-    parent.worldToLocal(at);
-    q.premultiply(parent.getWorldQuaternion(new THREE.Quaternion()).invert());
-  }
-  hand.position.copy(at);
-  hand.quaternion.copy(q);
-}
-
 // ---------------------------------------------------------------- le sac de croquettes, et la pluie de croquettes
 
 /**
@@ -344,8 +323,8 @@ export function kibbleBag({ kind = 'dog', size = 1, hand = null, shoulder = null
   const lip = shadowed(new THREE.Mesh(keep(new THREE.BoxGeometry(W * 0.96, 0.014 * size, Dp * 1.12)), keep(new THREE.MeshStandardMaterial({ color: 0xc9a46c, roughness: 0.9 }))));
   lip.position.set(W * 0.5, 0, 0);
   pivot.add(lip);
-  // notre main, qui tient le sac par sa face avant, près du fond (posée à chaque image : holdHand)
-  const h = hand ? petHand(keep, { ...hand, grip: 0.62, size: hand.size ?? clamp(0.55 + 0.4 * size, 0.62, 1) }) : null;
+  // notre main tient le sac par le côté, le pouce devant et les doigts derrière (posée à chaque image)
+  const h = hand ? petHand(keep, { ...hand, grip: BAG_GRIP, size: hand.size ?? clamp(0.55 + 0.4 * size, 0.62, 1) }) : null;
   if (h) g.add(h);
   let tilt = 0;
   let want = 0;
@@ -361,8 +340,8 @@ export function kibbleBag({ kind = 'dog', size = 1, hand = null, shoulder = null
       pivot.rotation.z = tilt * 1.95 + Math.sin(performance.now() * 0.02) * 0.02 * want;
       if (h) {
         g.updateMatrixWorld(true);
-        const grip = pivot.localToWorld(v3(W * 0.78, -H * 0.62, Dp * 0.62));
-        holdHand(h, grip, v3(0, 0, -1), shoulder?.(grip));
+        const grip = pivot.localToWorld(v3(W * 0.95, -H * 0.58, Dp * 0.4));
+        holdHand(h, grip, v3(-1, 0, 0).transformDirection(pivot.matrixWorld), shoulder?.(grip));
       }
     },
     dispose() { keep.dispose(); },
@@ -523,8 +502,8 @@ export function pitcher({ size = 1, color = 0xe9f0f2, hand = null, shoulder = nu
       g.updateMatrixWorld(true);
       // (notre main tient l'anse)
       if (h) {
-        const grip = pivot.localToWorld(v3(0.064 * s + 0.1 * s, -0.19 * s + 0.12 * s, 0));
-        holdHand(h, grip, v3(0, 0, -1), shoulder?.(grip));
+        const grip = pivot.localToWorld(v3(0.064 * s + 0.1 * s, -0.19 * s + 0.1 * s, 0));
+        holdBar(h, grip, v3(0, 1, 0).transformDirection(pivot.matrixWorld), shoulder?.(grip));
       }
       stream.visible = flow > 0.02 && tilt > 0.6;
       if (stream.visible) {

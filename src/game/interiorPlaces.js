@@ -68,22 +68,3 @@ export const PLACE_LIGHTS = {
   vet: { at: [-0.6, -0.6], y: 2.7, day: 3.6 },
   pethouse: { at: [0, 0], y: 2.4, day: 2.6 },
 };
-
-/**
- * Animaux rangés pour la nuit (AnimalEntity.inside) : chacun dans un panier de la maison des animaux, visibles
- * seulement quand on est dedans (de dehors, les murs et le toit les cachent : on ne les dessine pas).
- * place(lx, lz) : point du monde ; floorY : hauteur du sol du bâtiment.
- */
-export function placeHousedPets(entities, b, place, floorY, visible) {
-  let k = 0;
-  for (const e of entities) {
-    if (!e.inside) continue;
-    const bed = b.model.beds[k % b.model.beds.length];
-    k++;
-    const p = place(bed.lx, bed.lz);
-    e.root.position.set(p.x, floorY + bed.y, p.z);
-    e.heading = b.rot + Math.PI + (k % 2 ? 0.5 : -0.4);
-    e.root.rotation.y = e.heading;
-    e.root.visible = visible;
-  }
-}

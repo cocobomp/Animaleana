@@ -26,6 +26,7 @@ import { audio } from '../game/audio.js'; // réglage des sons
 import { qualitySettings } from './qualitySettings.js'; // qualité graphique
 import { facilitiesTab } from './facilitiesPanel.js'; // onglet « Bâtiments »
 import { homeSection } from './construction.js'; // rubrique « Maison » (constructions)
+import { petBedSection } from './petBed.js'; // 🧺 son panier (chien, chat)
 import { groomingSection } from './groomer.js'; // métier Toiletteur : coupe et accessoires
 import { townHomeCard, townTravelCard } from './town.js'; // 🚗 en ville avec ses chiens et ses chats
 import { travelAdvice } from './trip.js'; // voyages réalistes
@@ -362,6 +363,7 @@ function renderAnimal(ui, g, a) {
   if (Object.values(GEAR).some((d) => d.species.includes(a.species))) {
     out.push(h('h3', {}, t('gearTitle')), gearSection(ui, a));
   }
+  out.push(...petBedSection(ui, a)); // 🧺 « Son panier »
 
   // Maison construite par le joueur (niche, paddock, ranch…)
   out.push(...homeSection(ui, a));

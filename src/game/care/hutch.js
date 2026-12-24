@@ -253,7 +253,7 @@ export function hutchSet(stage, opts = {}) {
     // le jardin au-delà : massifs et haie (une grande image derrière, un peu floue) ; en voyage, ni le jardin ni ses
     // touffes vertes (sur le sable, la terre rouge) : construits, jamais montrés
     const garden = travel ? new THREE.Group() : g;
-    const beyond = (season, isWhite) => gardenView(season, isWhite, 5);
+    const beyond = (look) => gardenView({ ...look, seed: 5 });
     const gt = keep(beyond());
     const far = mesh(new THREE.PlaneGeometry(6, 3), keep(new THREE.MeshBasicMaterial({ map: gt, toneMapped: false })), [R.side + 2.5, 1.0, 0], [0, -Math.PI / 2, 0], false, garden);
     far.material.color.setScalar(0.95);

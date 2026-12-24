@@ -21,7 +21,7 @@ vec3 hairShine(vec3 n, vec3 v, vec3 l, vec3 base) {
   float fine = pow(max(0.0, 1.0 - t1 * t1), 60.0);
   float wide = pow(max(0.0, 1.0 - t2 * t2), 9.0);
   float lit = smoothstep(-0.1, 0.5, dot(n, l));
-  return (vec3(0.03) * fine + base * 0.2 * wide) * lit * hairStrand;
+  return ((vec3(0.022) + base * 0.1) * fine + base * 0.2 * wide) * lit * hairStrand;
 }
 `;
 
@@ -42,7 +42,7 @@ if (skinHairK > 0.01) {
   vec3 hairUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float along = dot(hairTangent, normalize(hairUp + normalize(vViewPosition)));
   float ring = pow(max(0.0, 1.0 - along * along), 16.0) * smoothstep(-0.2, 0.7, dot(normal, hairUp));
-  reflectedLight.indirectSpecular += skinHairK * ring * hairStrand * hairStrand * clothSky * (vec3(0.03) + diffuseColor.rgb * 0.9);
+  reflectedLight.indirectSpecular += skinHairK * ring * hairStrand * hairStrand * softSky(0.1) * (vec3(0.022) + diffuseColor.rgb);
 }`;
 
 /**

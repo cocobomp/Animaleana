@@ -18,6 +18,8 @@ const AROUND = 3.4;
 export const CLOTH_HEAD = /* glsl */ `
 uniform vec3 clothSky;
 float clothK = 0.0; // part d'étoffe du pixel
+/** Lumière du ciel, à peine bleue (hue : part de sa teinte) : tout à fait bleue, elle salissait le vert et le brun. */
+vec3 softSky(float hue) { return mix(vec3(dot(clothSky, vec3(0.3333))), clothSky, hue); }
 float clothHash(vec2 p) { return fract(sin(dot(p, vec2(27.17, 113.5))) * 43758.5453); }
 float clothNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -65,7 +67,7 @@ export const CLOTH_LIGHT = /* glsl */ `
   float facing = saturate(dot(normal, normalize(vViewPosition)));
   float up = 0.5 + 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
   float fuzz = pow(1.0 - facing, 2.4) * (0.35 + 0.65 * up);
-  reflectedLight.indirectDiffuse += clothK * fuzz * clothSky * (vec3(0.16) + diffuseColor.rgb * 0.9);
+  reflectedLight.indirectDiffuse += clothK * fuzz * softSky(0.4) * (vec3(0.15) + diffuseColor.rgb);
 }`;
 
 /** Lumière du ciel, partagée avec la robe des chevaux. */

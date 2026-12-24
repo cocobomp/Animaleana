@@ -12,6 +12,7 @@ import { emojiTexture } from './textures.js';
 import { enclosure, inside, navTarget } from './nav.js';
 import { buildGear, removeGear } from './gearModels.js';
 import { applyCoatState } from './careLook.js'; // 🪞 même robe qu'au soin
+import { drawCoatLate } from './coatOrder.js';
 import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
 import { engraveWorn } from './models/nameMedal.js'; // 🏅 la médaille du collier
@@ -220,6 +221,7 @@ export class AnimalEntity {
     const sp = this.data.species;
     const look = sp === 'sheep' ? sheepLookOf(this.data) : sp === 'goat' ? goatLookOf(this.data) : sp === 'cow' ? cowLookOf(this.data) : stageLook(this.data);
     this.model = buildGltfAnimal(this.data.species, look) ?? buildAnimalModel(this.data.species, look, this.data.breed);
+    drawCoatLate(this.model.root);
     // (cheval en attente du modèle réaliste : l'ancien reste caché, voir setRealHorsePending)
     // (tout le cheval : modèle, selle et filet ; sa bulle et son nom aussi — updateStatus, Game.frame — et on ne peut
     // pas le monter — Game.ride : avant, son nom flottait au-dessus de rien, et la cavalière flottait en l'air)

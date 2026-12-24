@@ -18,9 +18,10 @@ const SUN_GLOW = { share: 0.5, tight: 5 };
 
 const f = (v) => v.toFixed(2);
 
-// (la lumière du soleil et la direction du regard : seulement dans les matières éclairées)
+// (la lumière du soleil et la direction du regard : seulement dans les matières éclairées ; pas dans une robe de bête, dont
+// le calcul est déjà lourd : à 26 m, il n'en reste rien à voir)
 const SUNWARD = `
-    #if defined( STANDARD ) && NUM_DIR_LIGHTS > 0
+    #if defined( STANDARD ) && ! defined( OFF_GROUND ) && NUM_DIR_LIGHTS > 0
       float sunward = pow( max( dot( - normalize( vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ), ${f(SUN_GLOW.tight)} );
       vec3 sunLight = directionalLights[ 0 ].color * 0.22;
       airColor = mix( airColor, sqrt( min( sunLight, vec3( 1.0 ) ) ), sunward * ${f(SUN_GLOW.share)} * min( sunLight.r, 1.0 ) );

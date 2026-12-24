@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 
 import { gfx, keepFrameAlpha } from '../gfx.js';
+import { OFF_GROUND } from '../groundShade.js';
 import { farNoiseTexture } from './farNoise.js';
 
 /**
@@ -246,7 +247,7 @@ export function addFarCoat(sh, { species, puff = '0.0', slot = null }) {
     .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${isLight ? lightPuff(species, puff) : vertPuff(puff)}`);
   if (slot) sh.fragmentShader = sh.fragmentShader.replace(slot, 'fcPaint(diffuseColor.rgb);');
-  sh.fragmentShader = sh.fragmentShader
+  sh.fragmentShader = OFF_GROUND + sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${fragPars(isLight)}`)
     .replace('void main() {', `void main() {\n${FRAG_LOCALS}`)
     .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${FRINGE_PARS}`)

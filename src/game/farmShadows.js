@@ -41,7 +41,7 @@ const SUN_AT_FOOT = 0.75;
 const SUN_CALL = /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap\[ i \].*?\)) : 1\.0;/;
 const SUN_SHADE = `float skyShade = directLight.visible && receiveShadow ? 1.0 - $1 : 0.0;
 		directLight.color *= 1.0 - skyShade;
-		#if defined( SHADOWMAP_TYPE_BASIC ) && defined( STANDARD )
+		#if defined( SHADOWMAP_TYPE_BASIC ) && defined( STANDARD ) && ! defined( OFF_GROUND )
 			directLight.color *= mix( 1.0, gsContact, ${SUN_AT_FOOT.toFixed(2)} );
 			skyShade *= smoothstep( 0.3, 0.8, dot( geometryNormal, viewMatrix[ 1 ].xyz ) );
 			shadeTint = mix( vec3( 1.0 ), ${SKY_SHADE.tint}, skyShade ) * gsContact;

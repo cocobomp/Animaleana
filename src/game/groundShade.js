@@ -92,13 +92,16 @@ void main() {
 export const GROUND_SHADE_HEAD = `uniform sampler2D ${NAME}[ 1 ];
     float gsContact = 1.0;`;
 
+/** À écrire en tête du shader de pixels de ce qui coûte cher et ne se couche pas au sol (les robes) : la carte seule. */
+export const OFF_GROUND = '#define OFF_GROUND\n';
+
 /**
  * GLSL : remplace la lecture de la carte (taps, qui remplit shadow) par celle de l'image cuite, pour ce qui est couché au
  * ras du sol. shadowCoord : la place dans la carte ; shadowRadius : la hauteur (m) du sol sous le joueur (cook).
  */
 export const readGroundShade = (taps) => `
       float gsMap = 1.0;
-      #if defined( STANDARD ) && ! defined( FLAT_SHADED )
+      #if defined( STANDARD ) && ! defined( FLAT_SHADED ) && ! defined( OFF_GROUND )
         if ( dot( normalize( vNormal ), viewMatrix[ 1 ].xyz ) > 0.5 ) {
           vec4 cooked = textureLod( ${NAME}[ 0 ], shadowCoord.xy, 0.0 );
           float gsLevel = shadowRadius + ( cooked.g - 0.5 ) * ${f(LEVEL_SPAN * 2)};

@@ -90,6 +90,14 @@ float rise = waveRise(aShore, position.z);
 transformed.y += max(rise, bed + 0.035);
 vDeep = transformed.y - position.y - bed;`;
 
+// La plage est un maillage à facettes : sur le sable, le film d'eau et son écume sont rapprochés de l'œil (sans bouger à
+// l'écran), sinon des triangles de sable les percent, à bord droit.
+const OVER_SAND = `
+{
+  float nearer = 0.35 * (1.0 - smoothstep(0.5, 3.0, aShore)) / max(1.0, -mvPosition.z);
+  gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - nearer), 1.0);
+}`;
+
 const COLOUR = `
 float sh = vWPos.x - shoreX(vWPos.y);
 float ph = wavePhase(sh, vWPos.y);
@@ -123,8 +131,10 @@ froth = max(froth, (1.0 - ff) * (1.0 - ff) * 0.85 * smoothstep(14.0, 5.0, sh) * 
 froth = max(froth, (1.0 - smoothstep(0.0, 0.75, rim)) * 1.05);
 froth = max(froth, 0.5 * (1.0 - turn) * smoothstep(3.0, 0.0, sh));
 froth = max(froth, crest * 0.75 * smoothstep(0.5, 0.62, weed) * smoothstep(16.0, 26.0, sh) * smoothstep(120.0, 50.0, sh) * (uSwell - 0.4));
-float gFoam = smoothstep(1.0 - froth, 1.22 - froth, lace + 0.05);
-diffuseColor.rgb = mix(sea, vec3(0.84, 0.87, 0.88), gFoam);
+// (de près, l'écume est faite de bulles, à bord déchiqueté : pas un aplat blanc)
+float bubbles = texture2D(tFoam, vWPos.yx * 0.9 + vec2(0.0, uSea * 0.01)).b * 0.6 + texture2D(tFoam, vWPos * 0.37).b * 0.4;
+float gFoam = smoothstep(1.0 - froth, 1.22 - froth, lace + 0.05 + (bubbles - 0.44) * 0.35);
+diffuseColor.rgb = mix(sea, vec3(0.84, 0.87, 0.88) * (0.72 + 0.5 * bubbles), gFoam);
 diffuseColor.a = max(clear, gFoam * 0.96) * smoothstep(0.0, 0.12, rim);
 if (diffuseColor.a < 0.01) discard;`;
 
@@ -146,7 +156,8 @@ function seaShader(sh, { sky, sea, swell }) {
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>${VERTEX}`)
     .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(vec3((waveRise(aShore - 0.35, position.z) - waveRise(aShore + 0.35, position.z)) / 0.7, 1.0, 0.0));`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>${LIFT}`);
+    .replace('#include <begin_vertex>', `#include <begin_vertex>${LIFT}`)
+    .replace('#include <project_vertex>', `#include <project_vertex>${OVER_SAND}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 uniform float gWet;

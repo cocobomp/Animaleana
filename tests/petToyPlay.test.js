@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
-import { SHELF_PLAN, showHeight } from '../src/game/town/petMarketPlan.js';
+import { FLOOR, SHELF_PLAN, SINK, showHeight } from '../src/game/town/petMarketPlan.js';
 import { createAnimal } from '../src/sim/animal.js';
 import { SHELVES, isShared, itemColors } from '../src/sim/petMarket.js';
 import { PET_TOYS } from '../src/sim/petToys.js';
@@ -87,12 +87,17 @@ describe('le plateau', () => {
     const dog = pet('dog', 9, 0.4).data;
     for (const item of SHELVES[shelf].items) {
       const show = new m.MarketShow(building);
-      for (const color of Object.keys(itemColors(item))) {
+      const colors = Object.keys(itemColors(item));
+      for (const color of colors.length ? colors : [undefined]) { // (une friandise n'a pas de couleur)
         show.set(shelf, item, { color, a: isShared(item) ? null : dog });
         show.root.updateWorldMatrix(true, true);
         const box = new THREE.Box3().setFromObject(show.model.object);
         expect(box.min.y - building.model.group.position.y).toBeCloseTo(showHeight(shelf), 3);
       }
+      show.update(1);
+      const { visible, position, scale } = show.shadow.mesh;
+      expect([visible, position.y]).toEqual([true, showHeight(shelf)]); // (son ombre, sur le plateau)
+      expect(Math.max(scale.x, scale.z)).toBeCloseTo(show.radius, 1);
       show.dispose();
     }
     expect(building.model.group.children).toHaveLength(0);
@@ -198,6 +203,23 @@ describe('les jouets', () => {
       }
       trial.stop();
     }
+  });
+
+  it('l’ombre du jouet reste au sol sous lui, et pâlit quand il s’envole', () => {
+    const { game, group } = shop();
+    const trial = new m.ToyTrial({ game, entity: pet('dog', 900, 1), shelf: 'toys', id: 'squeakyBall', play: 'fetch', color: 'red', onDone() {} });
+    const seen = [];
+    for (let t = 0; t < 6; t += STEP) {
+      trial.update(STEP);
+      const { position, material } = trial.shadow.mesh;
+      expect(Math.hypot(position.x - trial.toy.position.x, position.z - trial.toy.position.z)).toBeLessThan(0.001);
+      expect(group.localToWorld(position.clone()).y).toBeCloseTo(FLOOR - SINK, 3);
+      seen.push({ up: trial.toy.position.y - position.y, dark: material.opacity });
+    }
+    seen.sort((a, b) => a.up - b.up);
+    expect(seen[0].dark).toBeGreaterThan(0.5);
+    expect(seen.at(-1).dark).toBeLessThan(0.1);
+    trial.stop();
   });
 
   it('avant le lancer, il se plante devant nous, tout entier dans l’image', () => {

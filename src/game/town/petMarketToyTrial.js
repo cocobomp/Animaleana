@@ -5,8 +5,9 @@ import * as THREE from 'three';
 
 import { lifeStage } from '../../sim/animal.js';
 import { INSIDE_LAYER } from '../insideView.js';
-import { disposeToy, petToyModel } from '../models/petToyModels.js';
+import { disposeToy, petToyModel, toyFoot } from '../models/petToyModels.js';
 import { ToyPlay } from '../petToyPlay.js';
+import { SoftShadow } from '../softShadow.js';
 import { ToyHolder } from './petMarketHolder.js';
 import { FLOOR, SHELF_PLAN, SINK, stageTurn } from './petMarketPlan.js';
 
@@ -32,8 +33,9 @@ export class ToyTrial {
     if (play === 'tree') this.toy.rotation.y = this.turn - 0.35;
     this.toy.traverse((o) => o.layers.enable(INSIDE_LAYER));
     this.group.add(this.toy);
+    this.shadow = play === 'wand' ? null : new SoftShadow(this.group, { size: toyFoot(id), isInside: true });
     this.play = new ToyPlay({
-      entity, toy: this.toy, id, stage: { x: this.center.x, z: this.center.z, turn: this.turn },
+      entity, toy: this.toy, id, shadow: this.shadow, stage: { x: this.center.x, z: this.center.z, turn: this.turn },
       heightAt: () => FLOOR_UP, isClumsy: lifeStage(entity.data) === 'baby', onDone,
     });
     const home = this.group.localToWorld(new THREE.Vector3(stand[0], 0, stand[1]));
@@ -64,6 +66,7 @@ export class ToyTrial {
   stop() {
     this.play.stop();
     this.holder.release();
+    this.shadow?.dispose();
     disposeToy(this.toy);
   }
 }

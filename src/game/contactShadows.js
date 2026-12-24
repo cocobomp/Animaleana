@@ -29,8 +29,8 @@ function blobTexture() {
   return texture;
 }
 
-/** Les taches : spots { x, z, radius } ; heightAt(x, z) : le sol. */
-export function contactShadows(spots, heightAt) {
+/** Les taches : spots { x, z, radius } ; heightAt(x, z) : le sol ; lift (m) : juste au-dessus. */
+export function contactShadows(spots, heightAt, lift = LIFT) {
   const mat = new THREE.MeshBasicMaterial({
     color: 0x0d120a, map: blobTexture(), transparent: true, opacity: CONTACT_OPACITY, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
@@ -43,7 +43,7 @@ export function contactShadows(spots, heightAt) {
   spots.forEach(({ x, z, radius }, i) => {
     normal.set(heightAt(x - STEP, z) - heightAt(x + STEP, z), STEP * 2, heightAt(x, z - STEP) - heightAt(x, z + STEP)).normalize();
     tilt.setFromUnitVectors(up, normal);
-    m4.compose(new THREE.Vector3(x, heightAt(x, z) + LIFT, z), tilt, new THREE.Vector3(radius, 1, radius));
+    m4.compose(new THREE.Vector3(x, heightAt(x, z) + lift, z), tilt, new THREE.Vector3(radius, 1, radius));
     mesh.setMatrixAt(i, m4);
   });
   mesh.userData.noOccluder = true;

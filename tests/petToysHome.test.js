@@ -60,7 +60,11 @@ describe('les jouets à la maison', () => {
   it('trois au plus dans la cour, l’arbre à chat et les autres dedans, la gamelle devant son panier', () => {
     expect(toys.yard).toHaveLength(3);
     expect(toys.yard.map((x) => x.id)).not.toContain('catTree');
-    expect(game.world.group.children).toHaveLength(3);
+    expect(game.world.group.children).toHaveLength(6); // (chaque jouet et son ombre)
+    for (const { mesh, shadow } of toys.yard) {
+      expect(shadow.mesh.position.distanceTo(mesh.position)).toBeLessThan(0.01);
+      expect(shadow.mesh.material.opacity).toBeGreaterThan(0.4);
+    }
     expect(toys.inside).toBeTruthy();
     expect(toys.bowls).toHaveLength(1);
     for (const { mesh } of toys.yard) expect(mesh.position.z).toBeGreaterThan(-1.5 + 1);

@@ -128,6 +128,12 @@ export const TOY_SIZE = {
   catTree: { r: 0.42, h: 1.42 },
 };
 
+// Ceux qui ne sont pas ronds : la moitié de leur largeur et de leur profondeur (m).
+const FOOT = { chewBone: [0.075, 0.035], knotRope: [0.15, 0.04], plushDuck: [0.06, 0.08], mouse: [0.03, 0.05], tunnel: [0.6, 0.19], catTree: [0.42, 0.36] };
+
+/** La place qu'il prend au sol, pour son ombre (softShadow.js). */
+export const toyFoot = (id) => FOOT[id] ?? [TOY_SIZE[id].r, TOY_SIZE[id].r];
+
 /** Pose un jouet dans un ensemble peint. o : { color (clé), at, turn, tilt, scale, lite }. */
 export function addToy(set, id, { color = null, lite = false, ...where } = {}) {
   const hex = TOY_COLORS[toyColor(id, color)];

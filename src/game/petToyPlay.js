@@ -19,7 +19,8 @@ const VOICE = { squeakyBall: 'squeak', plushDuck: 'squeak', bellBall: 'bell', tr
 export class ToyPlay {
   /**
    * o : { entity, toy (son maillage, déjà dans la scène), id, stage: { x, z, turn (vers la caméra) }, heightAt,
-   * isClumsy (un petit), isSolo (tout seul : personne ne lance), holder (qui tient le plumeau), onDone }.
+   * isClumsy (un petit), isSolo (tout seul : personne ne lance), holder (qui tient le plumeau), shadow (softShadow.js),
+   * onDone }.
    */
   constructor(o) {
     Object.assign(this, o);
@@ -156,8 +157,18 @@ export class ToyPlay {
     this.steps.update(dt);
     if (this.actor.isReleased) return; // (onDone a tout rangé : plus de jouet)
     if (this.aim) this.holder.aim(this.toy, this.aim); // (sa main bouge encore un peu quand le jeu est fini)
+    this.shade();
     this.actor.watch(this.lure);
     this.actor.update(dt, this.heightAt);
+  }
+
+  /** Son ombre, au sol sous lui. */
+  shade() {
+    if (!this.shadow) return;
+    this.toy.getWorldPosition(_v);
+    const ground = this.heightAt(_v.x, _v.z);
+    const up = Math.max(0, _v.y - ground);
+    this.shadow.follow(this.toy.parent.worldToLocal(_v.setY(ground)), { up, turn: this.toy.rotation.y });
   }
 
   /** Fini : il redescend et reprend sa vie. */

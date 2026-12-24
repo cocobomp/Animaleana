@@ -12,6 +12,7 @@ import { disposeBowl, petBowlModel, treatModel } from '../models/petBowlModels.j
 import { PaintedSet } from '../models/paintedSet.js';
 import { TOY_SIZE, disposeToy, petToyModel } from '../models/petToyModels.js';
 import { tackModel } from '../models/tackModels.js';
+import { SoftShadow } from '../softShadow.js';
 import { SHELF_PLAN, showHeight } from './petMarketPlan.js';
 
 const SPIN = 0.55; // (rad/s)
@@ -85,15 +86,18 @@ function modelOf({ kind, id }, color, a) {
 
 const _box = new THREE.Box3();
 const _size = new THREE.Vector3();
+const _at = new THREE.Vector3();
 
 export class MarketShow {
   /** b : le bâtiment (world.interiors.petmarket) ; tout se pose dans son repère. */
   constructor(b) {
     this.root = new THREE.Group();
     b.model.group.add(this.root);
+    this.shadow = new SoftShadow(b.model.group, { isInside: true });
     this.turn = 0;
     this.isTurning = true;
     this.isHeld = false;
+    this.onPlate = 1; // (la part du sac encore sur le plateau)
     this.model = null;
     this.center = new THREE.Vector3();
     this.radius = 0.4;
@@ -124,6 +128,7 @@ export class MarketShow {
     this.root.position.set(x, this.ground, z);
     this.radius = Math.max(_size.x, _size.z, item.kind === 'toy' ? TOY_SIZE[item.id].r : 0) / 2;
     this.height = _size.y;
+    this.shadow.size = [_size.x / 2, _size.z / 2];
     this.center.set(x, showHeight(shelf) + this.height / 2, z);
     this.root.traverse((o) => o.layers.enable(INSIDE_LAYER));
     if (keepTurn) return;
@@ -133,11 +138,21 @@ export class MarketShow {
   }
 
   update(dt) {
-    if (!this.model || this.isHeld) return; // (isHeld : il part dans son sac, petMarketMoments.js)
-    if (this.isTurning) this.turn += SPIN * dt;
-    this.root.rotation.y = this.turn;
-    this.pop = Math.min(1, (this.pop ?? 1) + dt / POP);
-    this.root.scale.setScalar(Math.max(0.01, popIn(this.pop)));
+    if (!this.model) return;
+    if (!this.isHeld) { // (sinon il part dans son sac, petMarketMoments.js)
+      if (this.isTurning) this.turn += SPIN * dt;
+      this.root.rotation.y = this.turn;
+      this.pop = Math.min(1, (this.pop ?? 1) + dt / POP);
+      this.root.scale.setScalar(Math.max(0.01, popIn(this.pop)));
+    }
+    this.shade();
+  }
+
+  /** Son ombre sur le plateau ; quand on l'emballe, celle de son sac. */
+  shade() {
+    const { x, z } = this.root.position;
+    const shown = this.root.visible ? popIn(this.pop ?? 1) : 0;
+    this.shadow.follow(_at.set(x, showHeight(this.shelf), z), { turn: this.turn, k: this.isHeld ? this.onPlate : shown });
   }
 
   /** Arrête le plateau, l'entrée du panier vers la caméra (en douceur). Vrai quand il est en place. */
@@ -172,6 +187,7 @@ export class MarketShow {
   dispose() {
     this.model?.dispose();
     this.model = null;
+    this.shadow.dispose();
     this.root.removeFromParent();
   }
 }

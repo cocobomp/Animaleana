@@ -39,6 +39,7 @@ export class BagDrop {
     light(this.bag);
     show.root.parent.add(this.bag);
     show.isHeld = true;
+    show.onPlate = 1;
     this.steps = new Steps(this.script());
   }
 
@@ -77,6 +78,7 @@ export class BagDrop {
         // (il passe par-dessus le bord du meuble, et ne descend qu'après)
         bag.position.set(at.x + (to.x - at.x) * s, at.y + (to.y - at.y) * k ** 3 + Math.sin(Math.PI * k) * size * 0.45, at.z + (to.z - at.z) * s);
         bag.scale.setScalar(1 - s * 0.6);
+        show.onPlate = Math.max(0, 1 - s * 3); // (son ombre ne reste pas derrière lui)
       }),
       once(() => this.finish()),
     ];

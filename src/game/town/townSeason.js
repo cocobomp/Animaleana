@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 
+import { bulb, star } from '../models/christmasLights.js';
 import { dressFir } from './townFir.js';
 
 const FLAGS = [0xd9534a, 0xf1e6cf, 0x4c7a5c, 0xe7b74a, 0x4f7fa0];
@@ -50,20 +51,6 @@ function garlands(b) {
   }
 }
 
-const bulb = (b, x, y, z, r = 0.05) => b.put('glass', new THREE.SphereGeometry(r, 6, 5), 0, [x, y, z]);
-
-/** Une étoile à cinq branches, lumineuse le soir. */
-function star(b, x, y, z, r = 0.34) {
-  const pts = Array.from({ length: 10 }, (_, i) => {
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    const k = i % 2 ? r * 0.44 : r;
-    return new THREE.Vector2(Math.cos(a) * k, Math.sin(a) * k);
-  });
-  b.put('gloss', new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.05, bevelEnabled: false }), 0xe2b64f, [x, y, z - 0.025]);
-  bulb(b, x, y, z + 0.05, 0.09);
-  bulb(b, x, y, z - 0.05, 0.09);
-}
-
 /** Des feuilles ou des pétales sur les pavés, plus serrés sous les arbres et le long des murs. */
 function scatter(b, rng, colors, count, size) {
   for (let i = 0; i < count; i++) {
@@ -90,7 +77,7 @@ function pumpkins(b) {
 export function dressSeason(b, world, season, rng) {
   if (season === 'winter') {
     garlands(b);
-    dressFir(b, world, star);
+    dressFir(b, world);
     return;
   }
   bunting(b);

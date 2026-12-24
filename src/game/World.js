@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { isChristmasTime } from '../sim/christmas.js';
 import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
 import { plainShare } from '../sim/plain.js';
@@ -33,6 +34,7 @@ import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
+import { addFarmChristmas } from './farmChristmas.js'; // 🎄 le sapin, les lumières et la couronne, en décembre
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { trackAroundPen, trackToYard } from '../sim/farmDecor.js'; // chemins de terre de la bergerie et du poulailler
@@ -654,6 +656,7 @@ void main() {
     this.carpet?.dispose();
     this.carpet = null;
     this.halos = null;
+    this.christmas = null;
     B.windowMaterials.length = 0;
     this.place = PLACES[placeId];
     this.hasValley = isHome;
@@ -723,6 +726,7 @@ void main() {
     if (isHome) {
       addFarmProps(this, g, west); // pots de fleurs, banc, tonneaux, foin, lanternes ; arbre, abreuvoir et barre d'attache
       this.colliders.push(...yardColliders(this), ...(west?.colliders ?? []));
+      if (isChristmasTime()) this.christmas = addFarmChristmas(this, g, season);
     }
     const padE = enclosure('paddock');
     const valleyShrubs = isHome ? buildValley(this, g) : []; // 🏮 la vallée autour de la ferme (src/game/valleyModels.js)
@@ -1243,6 +1247,7 @@ void main() {
       this.halos.visible = night > 0.03 && !this.cutaway; // (bâtiment vu en coupe : ses fenêtres sont cachées)
       this.halos.material.uniforms.uOpacity.value = night * 0.6;
     }
+    this.christmas?.update(night, !this.cutaway);
     const sinceRise = sun ? hour - sun.sunrise : hour - 6;
     const morning = smooth(-1.5, 0, sinceRise) * smooth(MORNING_MIST_H, 0.8, sinceRise);
     this.life.update({

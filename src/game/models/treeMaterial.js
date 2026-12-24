@@ -12,8 +12,9 @@ import { treeAtlas } from './treeAtlas.js';
 export const ALPHA_CUT = 0.42;
 // Au loin, les réductions de l'image moyennent les trous : l'alpha remonte d'autant par niveau, la couronne garde sa masse.
 export const ALPHA_MIP_BOOST = 0.18;
-// Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés.
-const THROUGH = { against: 0.5, wrap: 0.12 };
+// Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
+// blanche à travers la neige.
+const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
 const EDGE_ON = [0.1, 0.34];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
@@ -62,6 +63,7 @@ diffuseColor.rgb *= 1.0 - ${UNDER_SHADE.toFixed(2)} * under * vTree.b;`;
  * blanchissent avant le pré (fall) : la vieille neige y tient encore quand l'herbe perce.
  */
 const SNOW = `
+float treeSnow = 0.0;
 if (gSnowTop > 0.01) {
   vec3 q = vTreeAt * 2.6;
   float drift = 0.5 + 0.28 * sin(q.x + 1.7 * sin(q.z * 0.8)) * sin(q.z * 1.1 + q.y) + 0.22 * sin(q.x * 2.7 + q.y * 3.1) * sin(q.z * 2.9);
@@ -70,15 +72,17 @@ if (gSnowTop > 0.01) {
   float lies = smoothstep(0.0, 0.3, fall * vTree.g * (1.0 - 0.55 * under) * 1.05 - drift * 0.55 + holds);
   float clump = 0.72 + 0.75 * sampledDiffuseColor.g; // (les rameaux se devinent dessous)
   diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.5 + 0.5 * clamp(vTree.r, 0.0, 1.0)) * clump, lies);
+  treeSnow = lies;
 }`;
 
-const THROUGH_LEAVES = `#include <lights_fragment_end>
+const throughLeaves = (capped) => `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 {
   vec3 sunDir = directionalLights[0].direction;
   float against = pow(clamp(dot(normalize(-vViewPosition), sunDir), 0.0, 1.0), 3.0);
   float wrap = clamp(0.5 - 0.5 * dot(normal, sunDir), 0.0, 1.0);
-  vec3 glow = diffuseColor.rgb * vec3(1.15, 1.08, 0.55) * directionalLights[0].color * vTree.b * clamp(vTree.r, 0.0, 1.0);
+  vec3 through = ${capped ? `mix(${THROUGH.leaf}, ${THROUGH.snow}, treeSnow)` : THROUGH.leaf};
+  vec3 glow = diffuseColor.rgb * through * directionalLights[0].color * vTree.b * clamp(vTree.r, 0.0, 1.0);
   reflectedLight.directDiffuse += glow * RECIPROCAL_PI * (${THROUGH.against.toFixed(2)} * against + ${THROUGH.wrap.toFixed(2)} * wrap);
 }
 #endif`;
@@ -126,7 +130,7 @@ ${capped ? 'uniform float gSnowTop;' : ''}`)
 }
 #endif
 #include <alphatest_fragment>`)
-    .replace('#include <lights_fragment_end>', THROUGH_LEAVES);
+    .replace('#include <lights_fragment_end>', throughLeaves(capped));
 }
 
 /** Matière des arbres en cartes. capped : la neige peut s'y poser. */

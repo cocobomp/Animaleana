@@ -9,6 +9,7 @@ import { buildAvatar } from '../src/game/models/avatarModel.js';
 import { catBackpack } from '../src/game/town/catBackpack.js';
 import { CatPack } from '../src/game/town/CatPack.js';
 import { findCarSpot, isFreeSpot } from '../src/game/town/carSpot.js';
+import { DogPark } from '../src/game/town/DogPark.js';
 import { PetScript } from '../src/game/town/petScript.js';
 import { CowCrossing } from '../src/game/town/roadCows.js';
 import { DuckCrossing } from '../src/game/town/roadDucks.js';
@@ -17,7 +18,7 @@ import { LevelCrossing } from '../src/game/town/roadTrain.js';
 import { TownBatch } from '../src/game/town/townBatch.js';
 import { SPREAD, TownFolk } from '../src/game/town/TownFolk.js';
 import { TownCar } from '../src/game/town/TownCar.js';
-import { TOWN_CAR, TOWN_DEFS, TOWN_START } from '../src/game/town/townPlaces.js';
+import { DOG_PARK, TOWN_CAR, TOWN_DEFS, TOWN_START } from '../src/game/town/townPlaces.js';
 import { TownRoad } from '../src/game/town/TownRoad.js';
 import { buildStreet } from '../src/game/town/townStreet.js';
 import { SEATS, STOPS, WAYS } from '../src/game/town/townWays.js';
@@ -247,6 +248,37 @@ describe('🚶 les gens de la ville', () => {
     expect(list[0].happyFor).toBeGreaterThan(0);
     folk.dispose();
     expect(folk.people).toHaveLength(0);
+  });
+
+  it('le petit parc : les chiens entrent, courent sans sortir de la clôture, et reviennent quand on les rappelle', () => {
+    for (const names of [['dog'], ['dog', 'dog', 'dog']]) {
+      const { game, list } = town(...names);
+      const p = game.player.position.set(DOG_PARK.gate, 0, DOG_PARK.z0 - 1);
+      list.forEach((e, i) => e.position.set(p.x - 0.7 + i * 0.7, 0, p.z - 0.4));
+      const park = new DogPark(game, list);
+      expect(!!park.friend).toBe(names.length === 1); // (un seul chien : un copain l'attend)
+      park.toggle();
+      let farthest = 0;
+      let highest = 0;
+      for (let t = 0; t < 14; t += STEP) {
+        park.update(STEP);
+        if (t < 4) continue;
+        for (const e of list) {
+          const { x, y, z } = e.position;
+          expect(x > DOG_PARK.x0 + 0.3 && x < DOG_PARK.x1 - 0.3 && z > DOG_PARK.z0 + 0.3 && z < DOG_PARK.z1 - 0.3, `${t.toFixed(1)} s : ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(true);
+          farthest = Math.max(farthest, Math.abs(x - p.x));
+          highest = Math.max(highest, y);
+        }
+      }
+      expect(farthest).toBeGreaterThan(3); // (ils ont couru)
+      expect(highest).toBeGreaterThan(0.3); // (et sauté la barre)
+      expect(list.every((e) => e.scripted && !e.data.leashed)).toBe(true);
+      p.set(4, 0, 30); // (elle s'en va : ils la rattrapent)
+      for (let t = 0; t < 9; t += STEP) park.update(STEP);
+      expect(list.every((e) => !e.scripted && e.data.following && e.data.leashed && e.position.distanceTo(p) < 1.6)).toBe(true);
+      expect(park.isPlaying).toBe(false);
+      park.dispose();
+    }
   });
 
   it('les chats restent dans le sac, et descendent dans une boutique', () => {

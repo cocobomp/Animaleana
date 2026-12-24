@@ -7,11 +7,13 @@ import { arriveInTown, chosenPets, comeHome, inTown, townState } from '../../sim
 import { t } from '../../i18n.js';
 import { openTackShop } from '../../ui/tack.js';
 import { CatPack } from './CatPack.js';
+import { DogPark } from './DogPark.js';
 import { TownFolk } from './TownFolk.js';
-import { onPaving, TOWN_START } from './townPlaces.js';
+import { DOG_PARK, onPaving, TOWN_START } from './townPlaces.js';
 
 const DOOR_REACH = 1.2; // (m)
 const DOOR_OUT = 1.4; // (m) : devant la porte
+const PARK_DOOR = 0.8; // (m) : devant le portillon du parc à chiens
 const FOCUS_REACH = 2.6; // (m) : les portes et la voiture passent avant ses animaux
 const PET_GAP = 0.9; // (m) : ses animaux en rang à côté d'elle
 const HALO = 0.62; // (opacité des halos des réverbères, en pleine nuit)
@@ -38,6 +40,7 @@ export class Town {
     this.isFirstVisit = false;
     this.folk = null; // les passants
     this.pack = null; // le sac à dos des chats
+    this.park = null; // le petit parc à chiens
   }
 
   /** En ville en ce moment ? */
@@ -99,6 +102,11 @@ export class Town {
 
   // ---------------------------------------------------------------- le décor qui vit
 
+  /** Les chiens qui ne sont pas à elle : ceux des passants, le copain du parc. */
+  otherDogs() {
+    return [...(this.folk?.people ?? []).map((w) => w.dog?.e), this.park?.friend].filter(Boolean);
+  }
+
   /** Un décor tout neuf (arrivée, langue changée) : les portes, la place de chacun, les passants. */
   settle() {
     const g = this.game;
@@ -106,12 +114,10 @@ export class Town {
     this.worldGroup = g.world.group;
     document.body.classList.toggle('in-town', this.active);
     if (!this.active) return;
+    const dogs = [...g.entities.values()].filter((e) => e.data.species === 'dog');
+    dogs.forEach((e, i) => { e.heelSlot = HEELS[i % HEELS.length]; });
+    this.park = new DogPark(g, dogs);
     this.openDoors();
-    const dogs = g.animalsHere().filter((a) => a.species === 'dog');
-    dogs.forEach((a, i) => {
-      const e = g.entities.get(a.id);
-      if (e) e.heelSlot = HEELS[i % HEELS.length];
-    });
     const cats = [...g.entities.values()].filter((e) => e.data.species === 'cat');
     if (cats.length) this.pack = new CatPack(g, cats);
     this.folk = new TownFolk(g);
@@ -122,8 +128,10 @@ export class Town {
   clear() {
     this.folk?.dispose();
     this.pack?.dispose();
+    this.park?.dispose();
     this.folk = null;
     this.pack = null;
+    this.park = null;
   }
 
   /** Les portes : le bouton d'action quand on est devant. */
@@ -132,6 +140,7 @@ export class Town {
     const door = this.doorOf('petmarket');
     w.interactables.push({ kind: 'act', id: 'petmarket', x: door.x, z: door.z, icon: '🛍️', label: () => t('town_enterMarket'), run: () => this.enter('petmarket') });
     const { tack } = w.town;
+    if (this.park.dogs.length) w.interactables.push({ kind: 'act', id: 'park', x: DOG_PARK.gate, z: DOG_PARK.z0 - PARK_DOOR, icon: '🎾', label: () => t(this.park.isPlaying ? 'town_parkBack' : 'town_parkGo'), run: () => this.park.toggle() });
     if (tack) w.interactables.push({ kind: 'act', id: 'tack', x: tack.x + tack.face * DOOR_OUT, z: tack.z, icon: '🏇', label: () => t('town_enterTack'), run: () => openTackShop(this.game.ui) });
   }
 
@@ -156,6 +165,7 @@ export class Town {
     halos.material.uniforms.uOpacity.value = night * HALO;
     if (this.isFirstVisit && g.interiors.inside) this.foundShop();
     this.pack?.update(dt);
+    this.park.update(dt);
     this.folk.show(!g.interiors.inside);
     this.folk.update(dt);
   }

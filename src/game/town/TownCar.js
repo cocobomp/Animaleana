@@ -56,6 +56,7 @@ export class TownCar extends TripVehicle {
     e.heading = heading;
     e.root.rotation.set(0, heading, 0);
     this.passengers.set(e.data.id, { entity: e });
+    e.isAboard = true;
     showShadow(e, false);
   }
 
@@ -161,6 +162,7 @@ export class TownCar extends TripVehicle {
       e.posing = null;
       e.catPoseOverride = null;
       e.panting = 0;
+      e.isAboard = false;
       showShadow(e, true);
       this.game.scene.add(e.root);
     }

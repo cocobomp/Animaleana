@@ -56,6 +56,11 @@ export const STREET_BENCHES = [{ x: 0.8, z: -17.6, rot: -Math.PI / 2 }, { x: -7.
 /** Les tables du café, sur la place. */
 export const CAFE = [{ x: 14.4, z: 24.4 }, { x: 14.6, z: 21.4 }, { x: 14.3, z: 18.6 }];
 
+/** Le petit parc à chiens, au fond du parking (la haie le ferme derrière) : son portillon regarde la place. */
+export const DOG_PARK = { x0: 8.4, x1: 17, z0: 37.2, z1: 42, gate: 10.2, gateW: 1.3 };
+/** Sa barre à sauter, en travers de la course : reach, la longueur du saut avant et après. */
+export const PARK_JUMP = { x: 13, z: 38.35, h: 0.34, half: 0.62, reach: 0.95 };
+
 /** Les bords de la ville (murets et haies du parking, fond de la place) : on n'en sort pas à pied. */
 export const EDGES = [
   { x: 3.5, z: 42.4, hw: 14.5, hd: 0.4 },

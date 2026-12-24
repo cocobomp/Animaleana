@@ -33,6 +33,7 @@ export class Walker {
       shoes: 0x3b2a20, hat: false, character, body,
     }, seed);
     this.root = new THREE.Group();
+    this.root.userData.visitor = this; // (son ombre au sol, sur téléphone : castBlobs.js)
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root);
     scene.add(this.root);

@@ -10,7 +10,8 @@ import { gfx, isHigh } from '../gfx.js';
 import { glassLight } from './windowGlass.js';
 
 const CREASE = 0.62; // (rad) angle au-delà duquel une arête reste vive
-const PANEL = { high: { edge: 0.2, passes: 6 }, low: { edge: 0.34, passes: 4 } };
+// (assez de passes pour finir : arrêté en route, le découpage laissait des fentes entre deux tôles galbées)
+const PANEL = { high: { edge: 0.24, passes: 12 }, low: { edge: 0.48, passes: 12 } };
 
 const smooth = (a, b, v) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));

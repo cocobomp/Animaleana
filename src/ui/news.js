@@ -10,9 +10,13 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval29';
+export const NEWS_ID = 'cheval30';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🚗', key: 'driver', since: 30, look: true }, // son personnage conduit, les mains au volant ; vrai rétroviseur
+  { icon: '👥', key: 'crowd', since: 30, look: true }, // le public des tribunes : visages, vestes, chapeaux
+  { icon: '🐾', key: 'sureFeet', since: 30, look: true }, // les pieds et les pattes sur le plancher, avec leur ombre
+  { icon: '🌿', key: 'countryside', since: 30, look: true }, // verts d'une vraie prairie, bois lointains, nuages, toits sous la neige
   { icon: '🚗', key: 'town', since: 29 }, // sa voiture dans la cour, la route, la rue, avec ses chiens et ses chats
   { icon: '🛍️', key: 'petMarket', since: 29 }, // la grande animalerie : essayer avant d'acheter, jouets, gamelles, médailles
   { icon: '🐄', key: 'aliveHerd', since: 29, look: true }, // yeux qui clignent, pas du troupeau, robes à la distance du jeu

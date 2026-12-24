@@ -1,0 +1,23 @@
+Feuillages et écorces des arbres — photos de modèles de Poly Haven (https://polyhaven.com)
+Fichiers du jeu : public/textures/arbres.webp et public/textures/arbres-loin.webp (faits par tools/arbres/atlas.mjs et
+tools/arbres/silhouettes.mjs, voir tools/arbres/LISEZMOI.md)
+
+Licence :
+  CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+  https://creativecommons.org/publicdomain/zero/1.0/
+  https://polyhaven.com/license
+
+Tous les assets de Poly Haven sont publiés sous CC0 : ils sont dans le domaine public, utilisables pour tout usage,
+commercial compris, sans attribution obligatoire. Nous remercions néanmoins leurs auteurs.
+
+Modèles (titre, auteurs, page, usage dans le jeu) :
+  - Fir Tree 01 — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/fir_tree_01 — épicéas, mélèzes, cyprès
+  - Pine Tree 01 — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/pine_tree_01 — pins
+  - Searsia Burchellii — James Ray Cock, Jenelle van Heerden — https://polyhaven.com/a/searsia_burchellii — rameaux nus, écorces
+  - Searsia Lucida — James Ray Cock, Jenelle van Heerden — https://polyhaven.com/a/searsia_lucida — feuilles des feuillus
+  - Shrub 02 — Rico Cilliers — https://polyhaven.com/a/shrub_02 — feuilles des oliviers, eucalyptus et érables
+  - Shrub 04 — Rico Cilliers — https://polyhaven.com/a/shrub_04 — grandes feuilles
+  - Jacaranda Tree — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/jacaranda_tree — feuilles des mimosas
+
+Modifications : seules les photos de couleur et de transparence servent ; rameaux et feuilles détourés, recolorés et
+recomposés en grappes dans un atlas WebP.

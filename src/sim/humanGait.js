@@ -123,8 +123,8 @@ export function hipHeight(phase, v) {
   const walk = 1 - run;
   const go = smooth(0, 1.2, v);
   const brisk = smooth(1, 1.8, v);
-  const mean = (-0.031 - 0.014 * brisk) * walk - (0.047 + 0.012 * fast) * run;
-  const amp = (0.02 + 0.006 * brisk) * walk - (0.027 + 0.004 * fast) * run;
+  const mean = (-0.031 - 0.014 * brisk) * walk - (0.038 + 0.014 * fast) * run;
+  const amp = (0.02 + 0.006 * brisk) * walk - (0.023 + 0.006 * fast) * run;
   return go * (mean + amp * Math.cos(2 * (phase - mid)));
 }
 

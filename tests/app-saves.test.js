@@ -970,6 +970,7 @@ describe('📱 « 💾 Sauvegarder ma partie » et « 📂 » dans l\'appli', ()
 // ---------------------------------------------------------------- profil illisible
 
 describe('😕 un profil dont la partie ne peut pas être lue', () => {
+  beforeEach(() => vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0)));
   let screens;
   let SF; // src/sim/saveFile.js
   let SS; // src/sim/saveStore.js
@@ -1012,7 +1013,7 @@ describe('😕 un profil dont la partie ne peut pas être lue', () => {
     };
   }
 
-  it('le toucher le dit et propose « 📂 Restaurer une partie » (au lieu de ne rien faire)', () => {
+  it('le toucher le dit et propose « 📂 Restaurer une partie » (au lieu de ne rien faire)', async () => {
     installFakeDom({ width: 390, height: 844 });
     setup({ native: false, platform: null, storage: { [INDEX]: JSON.stringify([{ id: 'gone', name: 'Léa', mode: 'sandbox', animals: 3 }, entry(prof('ok', 'Tom', 2000))]), [KEY('ok')]: JSON.stringify(prof('ok', 'Tom', 2000)) } });
     vi.stubGlobal('location', { protocol: 'https:', hostname: 'lafermeamadichelle.web.app' });
@@ -1031,7 +1032,7 @@ describe('😕 un profil dont la partie ne peut pas être lue', () => {
     const plays = ui.screen.findAll('profile-play');
     expect(plays.map((b) => b.textContent.slice(0, 3))).toEqual(['Léa', 'Tom']);
     plays[1].listeners.click.forEach((fn) => fn({}));
-    expect(started).toEqual(['Tom']);
+    await vi.waitFor(() => expect(started).toEqual(['Tom'])); // (« La ferme se prépare… » d'abord : src/ui/playProfile.js)
     plays[0].listeners.click.forEach((fn) => fn({}));
     expect(started).toEqual(['Tom']); // (rien ne démarre)
     expect(ui.box.textContent).toContain('La partie de Léa ne s\'ouvre pas');
@@ -1065,7 +1066,7 @@ describe('😕 un profil dont la partie ne peut pas être lue', () => {
     expect(ui.screen.findAll('profile-play').map((b) => b.textContent.slice(0, 3))).toEqual(['Léa', 'Tom']); // (écran redessiné)
     expect(ui.box.textContent).toContain(i18n.t('svf_repaired', { name: 'Léa' }));
     press(ui.box, 'Jouer avec Léa');
-    expect(ui.game.started).toEqual(['Léa']);
+    await vi.waitFor(() => expect(ui.game.started).toEqual(['Léa']));
   });
 
   for (const native of [false, true]) {

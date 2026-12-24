@@ -18,6 +18,7 @@ import { APP } from '../native/platform.js'; // 📱 l'appli des stores : ni « 
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents
 import { difficultyCards } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 import { chooseFarm } from './farmPicker.js'; // « Ta ferme » : les élevages
+import { playProfile } from './playProfile.js'; // ▶️ le voile « La ferme se prépare… », puis la partie
 import { startFarm } from '../sim/farmKinds.js';
 
 export { showAvatarEditor };
@@ -38,7 +39,7 @@ export function showProfiles(ui) {
           class: 'profile-play',
           onClick: () => {
             const prof = loadProfile(p.id);
-            if (prof) ui.game.start(prof);
+            if (prof) playProfile(ui, prof);
             else openUnreadable(ui, p); // partie abîmée ou disparue : le dire, et proposer de la restaurer d'un fichier
           },
         }, h('b', {}, link === 'mine' ? h('span', { class: 'cloud-mark', title: t('cloud_inAccount'), 'aria-label': t('cloud_inAccount') }, '☁️ ') : null, p.name),
@@ -164,7 +165,7 @@ function newProfile(ui, back) {
         p.clock = firstHour(sunOfPlace(PLACES[home])) * 60; // (en hiver, à 8 h, on découvrait la ferme dans le noir)
         saveProfile(p);
         linkNewParty(p.id); // créée pendant qu'on est connecté : elle va dans ce compte
-        showAvatarEditor(ui, p, () => ui.game.start(p));
+        showAvatarEditor(ui, p, () => playProfile(ui, p));
       }, pickHome);
     }, () => newProfile(ui, back));
     pickHome();

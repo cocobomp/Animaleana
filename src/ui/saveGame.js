@@ -9,6 +9,7 @@ import {
 } from '../sim/saveFile.js';
 import { deviceStore, restoreAsNew, restoreReplace, restoreOverBroken } from '../sim/saveStore.js';
 import { loadProfile } from '../sim/profile.js';
+import { playProfile } from './playProfile.js'; // ▶️ le voile « La ferme se prépare… », puis la partie
 import { checkForUpdate } from './updates.js';
 import { APP, appPlatform } from '../native/platform.js'; // 📱 l'appli des stores : partage natif, pas de mise à jour du site
 import { shareSaveFile } from '../native/saveFiles.js';
@@ -511,7 +512,7 @@ function restoreFlow(ui, parsed, show, { broken = null } = {}) {
       ui.showProfiles();
     }
     const prof = loadProfile(id);
-    if (prof) g.start(prof);
+    if (prof) playProfile(ui, prof);
   };
 
   const done = (profile, msg) => show([

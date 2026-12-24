@@ -46,6 +46,7 @@ import { CROSS_FR, CROSS_EN } from './ui/crossTexts.js'; // 🐾 croisés (cross
 import { PHOTO_PET_FR, PHOTO_PET_EN } from './ui/photoPetTexts.js'; // 📷 son animal d'après une photo (pp_*)
 import { BABIES_FR, BABIES_EN } from './ui/babiesTexts.js'; // 🍼 rencontre, attente, naissance (bb_*, bbm_*, bbb_*)
 import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
+import { WESTERN_FR, WESTERN_EN } from './ui/westernTexts.js'; // 🤠 western et cross
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -299,16 +300,26 @@ const fr = {
   news_title: 'Quoi de neuf ?',
   news_intro: 'Les dernières nouveautés (toutes les autres sont dans ❓ Aide) :',
   news_ok: 'Continuer',
+  news_groundwork: 'Le travail à pied :',
+  news_groundwork_d: 'mène ton cheval, puis touche «\u00a0Travail à pied\u00a0» : il tourne autour de toi, du pas au galop, et même sans longe.',
+  news_western: 'Le western :',
+  news_western_d: 'les tonneaux au galop, les veaux au lasso, le country en musique. C\'est dans Activités, avec le cross.',
+  news_newLight: 'La lumière :',
+  news_newLight_d: 'un ciel plus bleu, du relief sur les animaux blancs, et l\'ombre n\'est plus toute noire.',
+  news_trueShadows: 'Les ombres :',
+  news_trueShadows_d: 'sur téléphone aussi, chaque animal a la vraie ombre de son corps, très longue le soir.',
+  news_droppings: 'Les crottins :',
+  news_droppings_d: 'chacun les siens\u00a0! Boulettes du cheval, bouse de la vache, petites billes du lapin.',
   news_babies: 'Des petits :',
-  news_babies_d: 'dans la fiche d\'un animal adulte, touche « Présenter » et choisis son amoureux. Le ventre de la maman s\'arrondit et, une demi\u2011heure plus tard, tu assistes à la naissance.',
+  news_babies_d: 'dans la fiche d\'un animal adulte, touche «\u00a0Présenter\u00a0» et choisis son amoureux. Une demi\u2011heure plus tard, tu assistes à la naissance.',
   news_blackFur: 'Les animaux noirs :',
-  news_blackFur_d: 'leur poil a enfin du relief : le ciel et le soleil s\'y reflètent, de près comme de loin.',
+  news_blackFur_d: 'leur poil a enfin du relief, de près comme de loin.',
   news_mix: 'Des croisés :',
-  news_mix_d: 'à l\'animalerie, touche « Un croisé » et choisis deux races : border collie × berger australien, par exemple. Tes animaux de races différentes peuvent aussi avoir des petits.',
+  news_mix_d: 'à l\'animalerie, touche «\u00a0Un croisé\u00a0» et choisis deux races, comme border collie × berger australien.',
   news_myPet: 'Mon vrai animal :',
-  news_myPet_d: 'à l\'animalerie, envoie une photo de ton chien, de ton chat, de ton cheval… et il arrive à la ferme avec sa race et ses couleurs. La photo n\'est pas gardée.',
+  news_myPet_d: 'à l\'animalerie, envoie sa photo et il arrive à la ferme avec sa race et ses couleurs. La photo n\'est pas gardée.',
   news_moreBreeds: 'Dix-neuf races de plus :',
-  news_moreBreeds_d: 'dogue allemand, chow-chow, berger des Shetland, angora turc, bleu russe, shire, lipizzan, lapin papillon…',
+  news_moreBreeds_d: 'dogue allemand, chow-chow, angora turc, shire, lipizzan, lapin papillon…',
   news_allFur: 'De vrais pelages pour tous :',
   news_allFur_d: 'chats, lapins, moutons, chèvres, vaches, poneys et tous les chiens. Caresse-les ou brosse-les pour les voir de tout près.',
   news_neckRope: 'La cordelette :',
@@ -2879,16 +2890,26 @@ const en = {
   news_title: 'What\'s new?',
   news_intro: 'The latest news (everything else is in ❓ Help):',
   news_ok: 'Continue',
+  news_groundwork: 'Groundwork:',
+  news_groundwork_d: 'lead your horse, then tap "Groundwork": he circles around you, from walk to canter, and even without a line.',
+  news_western: 'Western:',
+  news_western_d: 'barrels at a gallop, calves with a lasso, country set to music. Find it in Activities, along with cross-country.',
+  news_newLight: 'The light:',
+  news_newLight_d: 'a bluer sky, more depth on white animals, and the shade is no longer pitch black.',
+  news_trueShadows: 'Shadows:',
+  news_trueShadows_d: 'on phones too, every animal casts the true shadow of its body, very long in the evening.',
+  news_droppings: 'Droppings:',
+  news_droppings_d: 'to each their own! Round horse droppings, cow pats and tiny rabbit pellets.',
   news_babies: 'Babies:',
-  news_babies_d: 'on an adult animal\'s card, tap "Introduce" and pick their sweetheart. The mum\'s belly grows and, half an hour later, you are there for the birth.',
+  news_babies_d: 'on an adult animal\'s card, tap "Introduce" and pick their sweetheart. Half an hour later, you are there for the birth.',
   news_blackFur: 'Black animals:',
-  news_blackFur_d: 'their coat finally has depth: the sky and the sun shine on it, up close and from afar.',
+  news_blackFur_d: 'their coat finally has depth, up close and from afar.',
   news_mix: 'Crossbreeds:',
-  news_mix_d: 'at the pet shop, tap "A crossbreed" and pick two breeds: border collie × Australian shepherd, for example. Your animals of different breeds can have babies too.',
+  news_mix_d: 'at the pet shop, tap "A crossbreed" and pick two breeds, like border collie × Australian shepherd.',
   news_myPet: 'My real pet:',
-  news_myPet_d: 'at the pet shop, send a photo of your dog, cat, horse… and they come to the farm with their breed and their colours. The photo is not kept.',
+  news_myPet_d: 'at the pet shop, send their photo and they come to the farm with their breed and colours. The photo is not kept.',
   news_moreBreeds: 'Nineteen more breeds:',
-  news_moreBreeds_d: 'Great Dane, chow chow, Shetland sheepdog, Turkish Angora, Russian Blue, Shire horse, Lipizzan, English Spot rabbit…',
+  news_moreBreeds_d: 'Great Dane, chow chow, Turkish Angora, Shire horse, Lipizzan, English Spot rabbit…',
   news_allFur: 'Real coats for everyone:',
   news_allFur_d: 'cats, rabbits, sheep, goats, cows, ponies and all the dogs. Stroke or brush them to see their fur up close.',
   news_neckRope: 'The neck rope:',
@@ -5143,6 +5164,8 @@ Object.assign(fr, BABIES_FR); // 🍼 les petits (src/sim/babies.js)
 Object.assign(en, BABIES_EN);
 Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
 Object.assign(en, TEEN_EN);
+Object.assign(fr, WESTERN_FR);
+Object.assign(en, WESTERN_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

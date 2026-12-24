@@ -78,6 +78,10 @@ export function labelsUnder(box, placed, margin = 0) {
   });
 }
 
+const hasMode = (c) => !!document.body.classList?.contains?.(c);
+/** Une séance garde les messages pour sa fin : la voltige, une épreuve western. */
+const toastsHeld = () => hasMode('vt-on') || hasMode('we-on');
+
 export class UI {
   constructor(root) {
     this.root = root;
@@ -615,8 +619,8 @@ export class UI {
    */
   updateLabels(entities, camera, playerPos) {
     // Plan rapproché (tour du spectacle, photo du podium : CameraRig.focus) : pas d'étiquettes, elles flotteraient
-    // loin au-dessus de l'animal filmé de près.
-    if ((this.game?.rig?.shotK ?? 0) > 0.3) {
+    // loin au-dessus de l'animal filmé de près. Ni pendant une épreuve western : les noms des voisins gêneraient.
+    if ((this.game?.rig?.shotK ?? 0) > 0.3 || hasMode('we-on')) {
       this.clearLabels();
       return;
     }
@@ -746,6 +750,7 @@ export class UI {
     const wish = g.entities.get(a.id)?.wish;
     if (!wish) return this.openAnimalActions(a);
     if (g.blockedByPause()) return null;
+    if (wish.id === 'birth') return g.babies.go(a); // 🍼 « J'y vais »
     const act = WISH_ACTION[wish.id];
     if (act === 'ride') {
       this.closePanel();
@@ -1036,7 +1041,7 @@ export class UI {
     // le jeu (cinq d'un coup au premier tronc) ; rien n'est perdu.
     // Pendant la voltige (body.vt-on), les messages du jeu attendent la fin de la séance : ils se posaient sur le cheval
     // au milieu du plan large (« Défi du jour », « Tu passes au niveau 2 »…) ; nextToast les montre ensuite.
-    if (document.body.classList.contains('vt-on')) {
+    if (toastsHeld()) { // (et pendant une épreuve western : body.we-on)
       (this.toastWait ??= []).push([msg, Math.min(ms, 5000), opts]);
       if (this.toastWait.length > 4) this.toastWait.shift();
       return null;
@@ -1096,6 +1101,7 @@ export class UI {
 
   /** Les messages qui attendaient leur tour (toast) viennent dès qu'il y a de la place. */
   nextToast() {
+    if (toastsHeld()) return;
     while (this.toastWait?.length && !this.toastsFull()) {
       this.toast(...this.toastWait.shift());
       // (à cheval, un par place libérée : si deux ne tiennent pas, fitToasts ôte le précédent, et toute la file passait

@@ -1,8 +1,8 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// deux dernières listes) : une courte liste, pas un mur de texte. Avant, seulement les toutes dernières (fresh) : une
-// partie restée à « cheval6 » ne voyait jamais celles de « cheval7 » (le filet, tout assorti…).
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. Avant, seulement les deux
+// dernières listes : quatre versions en une soirée, et une partie ne voyait jamais les croisements de races.
 
 import { h } from './dom.js';
 import { t } from '../i18n.js';
@@ -10,17 +10,23 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval22';
+export const NEWS_ID = 'cheval24';
+// (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🐴', key: 'groundwork', horse: true, since: 24 }, // le travail à pied, en longe ou en liberté, partout à la ferme
+  { icon: '🤠', key: 'western', horse: true, since: 24 }, // tonneaux, lasso, country ; et le cross dans les activités
+  { icon: '☀️', key: 'newLight', since: 23, look: true }, // lumière du ciel, relief des blancs, ombre plus claire
+  { icon: '🐎', key: 'trueShadows', since: 23, look: true }, // ombres des corps sur téléphone (castBlobs.js)
+  { icon: '💩', key: 'droppings', since: 23, look: true }, // crottins, bouses et flaques de chaque espèce
   { icon: '🍼', key: 'babies', since: 22 }, // présenter deux animaux, le ventre qui s'arrondit, assister à la naissance
-  { icon: '🐈', key: 'blackFur', since: 22 }, // reflets du ciel et du soleil sur les robes noires
+  { icon: '🐈', key: 'blackFur', since: 22, look: true }, // reflets du ciel et du soleil sur les robes noires
   { icon: '🐾', key: 'mix', since: 21 }, // deux races au choix, à l'animalerie ou entre ses propres animaux
   { icon: '📷', key: 'myPet', since: 21, isShown: () => photoPetAvailable() }, // son vrai animal d'après une photo (sur le site)
   { icon: '🐕', key: 'moreBreeds', since: 21 }, // dix-neuf races : chiens, chats, chevaux, lapins
-  { icon: '🐑', key: 'allFur', since: 20 }, // de vraies mèches pour toutes les espèces dans les soins
+  { icon: '🐑', key: 'allFur', since: 20, look: true }, // de vraies mèches pour toutes les espèces dans les soins
   { icon: '➰', key: 'neckRope', horse: true, since: 19 }, // la cordelette : en selle sans filet, ou à pied
-  { icon: '🐕', key: 'dogFur', since: 19 }, // de vraies mèches de poil dans les soins
-  { icon: '✨', key: 'newLook', since: 18 }, // lumière, neige, arbres, intérieurs, objets de la cour, têtes des animaux
+  { icon: '🐕', key: 'dogFur', since: 19, look: true }, // de vraies mèches de poil dans les soins
+  { icon: '✨', key: 'newLook', since: 18, look: true }, // lumière, neige, arbres, intérieurs, objets de la cour, têtes des animaux
   { icon: '🏡', key: 'yourFarm', since: 17 }, // choisir ses élevages, entrer dans les bâtiments, animaux du refuge, joystick à droite
   { icon: '🏮', key: 'valley', since: 16 }, // histoire en cinq chapitres, trois courses, le vallon
   { icon: '🧭', key: 'newMenu', since: 15 }, // barre du haut à cinq boutons, menu en trois groupes, messages sur le côté
@@ -88,8 +94,13 @@ export const NEWS = [
 /** Le numéro d'une liste (« cheval6 » → 6 ; jamais vue : 0). */
 const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 
-/** Les nouveautés venues après la liste vue seen (au plus celles des deux dernières listes). */
-export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - 2));
+/** Les nouveautés venues après la liste vue seen (au plus celles des RECENT_LISTS dernières listes). */
+const RECENT_LISTS = 5;
+export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - RECENT_LISTS));
+
+/** Au plus MAX_LINES nouveautés : celles à jouer d'abord, puis les retouches de l'image (look), s'il reste de la place. */
+export const MAX_LINES = 6;
+export const briefNews = (list) => [...list.filter((n) => !n.look), ...list.filter((n) => n.look)].slice(0, MAX_LINES);
 
 /** Une nouveauté du cheval ? (marquée horse, ou d'avant la liste 10 : elles parlaient toutes de lui) */
 const FIRST_MIXED_LIST = 10;
@@ -105,7 +116,8 @@ export const newsFor = (list, profile = null) => list
 
 /** La liste (pour l'aide : toutes ; pour la fenêtre : celles venues depuis la liste vue seen), pour cette partie. */
 export function newsList(onlyFresh = false, seen = null, profile = null) {
-  return h('ul', { class: 'news-list' }, newsFor(onlyFresh ? freshNews(seen) : NEWS, profile).map((n) => h('li', {},
+  const list = onlyFresh ? briefNews(newsFor(freshNews(seen), profile)) : newsFor(NEWS, profile);
+  return h('ul', { class: 'news-list' }, list.map((n) => h('li', {},
     h('span', { class: 'news-icon', 'aria-hidden': 'true' }, n.icon),
     h('span', {}, h('b', {}, t(`news_${n.key}`)), ' ', t(`news_${n.key}_d`)))));
 }

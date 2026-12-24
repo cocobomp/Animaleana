@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 import { drawOver } from './drawOver.js';
+import { keepFacing } from './facing.js';
 import { petHand, shoulderFor } from './petHand.js';
 import { aimHand, avatarHand } from './props.js';
 import { own } from './petProps.js';
@@ -12,6 +13,8 @@ const V = () => new THREE.Vector3();
 const FOLLOW = 16; // (elle rattrape le doigt vite, sans sauter)
 const LIFT = { palm: 0.016, fur: 0.022 }; // (au-dessus de la peau : la paume, et le poil d'un animal d'un mètre)
 const TILT = { min: 0.16, max: 0.42 }; // (le bras se relève au-dessus du poil : ni couché dedans, ni planté)
+/** Le bras vient vers nous, jamais droit dans l'objectif (part vers la caméra au plus) : on verrait l'intérieur de la manche. */
+const END_ON = 0.78;
 const FINGERS = 0.05; // (ce sont les doigts qui caressent : la paume est un peu en arrière)
 const HAND = { small: 0.45, grow: 1.05, big: 0.25, most: 1.35 };
 /** La manche est retroussée (m d'avant-bras nu), puis s'efface au loin : un bras de trois mètres barrait l'image. */
@@ -61,6 +64,7 @@ export class StrokeHand {
     this.hand.visible = false;
     this.pos = V();
     this.normal = new THREE.Vector3(0, 1, 0);
+    this.arm = V();
     this.path = 0;
     stage.scene.add(this.hand);
   }
@@ -71,17 +75,25 @@ export class StrokeHand {
 
   /** Posée en at (monde) sur une peau tournée vers normal. now : sans glisser. */
   put(at, normal = null, dt = 1, now = false) {
-    const goal = at.clone().addScaledVector(normal ?? this.normal, this.lift);
-    if (now || !this.hand.visible) this.pos.copy(goal);
-    else this.pos.lerp(goal, Math.min(1, dt * FOLLOW));
+    const k = now || !this.hand.visible ? 1 : Math.min(1, dt * FOLLOW);
+    this.pos.lerp(at.clone().addScaledVector(normal ?? this.normal, this.lift), k);
     if (normal) this.normal.lerp(normal, now ? 1 : Math.min(1, dt * 9)).normalize();
     this.hand.visible = true;
+    this.reach(k);
+    this.hand.position.copy(this.pos).addScaledVector(this.arm, FINGERS * this.size);
+    aimHand(this.hand, this.hand.position, this.pos, false, this.normal);
+  }
+
+  /** Le bras, de la main vers notre épaule : à peine relevé au-dessus du poil, vu de côté. k : la part du chemin faite. */
+  reach(k) {
     const n = this.normal;
+    const toUs = this.stage.camera.position.clone().sub(this.pos).normalize();
     const arm = shoulderFor(this.stage, this.pos).sub(this.pos).normalize();
+    const side = arm.clone().addScaledVector(toUs, -arm.dot(toUs)).normalize(); // (en bas à droite de l'image)
     const up = Math.max(TILT.min, Math.min(TILT.max, arm.dot(n)));
     arm.addScaledVector(n, -arm.dot(n)).normalize().multiplyScalar(Math.sqrt(1 - up * up)).addScaledVector(n, up);
-    this.hand.position.copy(this.pos).addScaledVector(arm, FINGERS * this.size);
-    aimHand(this.hand, this.hand.position, this.pos, false, this.normal);
+    arm.addScaledVector(side, Math.max(0, (arm.dot(toUs) - END_ON) / (1 - END_ON))).normalize();
+    this.arm.lerp(keepFacing(arm, toUs, { max: END_ON }), k).normalize();
   }
 
   dispose() {

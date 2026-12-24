@@ -13,6 +13,7 @@ uniform vec3 skyTint;
 uniform vec3 skyTop;
 uniform vec3 skyLow;
 uniform float skyPaint;
+uniform float envPaint;
 uniform float duskGlow;
 uniform vec3 nightSky;
 uniform vec3 hazeColor;
@@ -99,6 +100,9 @@ export function paintSky(material, quality) {
     hazeAmount: { value: 0 },
     skyGrey: { value: 0 }, // ciel couvert : le ciel qu'on voit pâlit vers le gris…
     envGrey: { value: 0 }, // … et celui qui éclaire, plus encore (sinon l'herbe et les murs blancs bleuissent)
+    // Part du dégradé peint dans la lumière : aucune à la ferme (peint pour l'œil, il est bien plus sombre que le ciel
+    // physique, et tout ce qui est à l'ombre virait au noir) ; les soins le gardent (care/environment.js).
+    envPaint: { value: 0 },
     cloudCover: { value: 0 }, // part du ciel couverte (0 à 1)
     cloudLit: color(1, 1, 1),
     cloudShade: color(0.6, 0.62, 0.68),
@@ -114,6 +118,7 @@ export function paintSky(material, quality) {
     sh.fragmentShader = sh.fragmentShader
       .replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '')
       .replaceAll('skyGrey', 'envGrey')
+      .replace('mix(retColor, painted, skyPaint)', 'mix(retColor, painted, skyPaint * envPaint)')
       // (pas de nuages dans la lumière du ciel : leurs dessous gris assombriraient toute la scène)
       .replace('if (cloudCover > 0.001 && direction.y > 0.0)', 'if (false)');
   };

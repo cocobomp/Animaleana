@@ -18,6 +18,7 @@ export const CAR_SIZE = { length: 4.62, width: 1.84 };
 const SHINY = 0.5; // rugosité en dessous de laquelle une pièce brille (tôle, jantes, phares)
 const PLATE_ROUGH = 0.4;
 const SNOW_HOLDS = 0.72; // pente du toit et du capot où la neige tient
+const GUESSED = ['seat', 'dash', 'carpet']; // ce qu'on devine de l'habitacle, derrière des vitres sombres
 
 const kindOf = (m, P) => {
   if (m === P.glass) return 'glass';
@@ -39,13 +40,22 @@ function pieceOf(o) {
   return geo;
 }
 
-/** Les formes d'une voiture de cette couleur : { shiny, dull, glass, plate }. */
-export function carForms(color = CAR_COLOR, accent = CAR_ACCENT) {
+/** Cache le volant, les boutons et les garnitures : un quart de la voiture, qu'on ne voit pas du dehors. */
+function hideCabin({ group, screen, P }) {
+  let cabin = screen;
+  while (cabin.parent !== group) cabin = cabin.parent;
+  const guessed = new Set(GUESSED.map((name) => P[name]));
+  cabin.traverse((o) => { if (o.isMesh) o.visible = guessed.has(o.material); });
+}
+
+/** Les formes d'une voiture de cette couleur : { shiny, dull, glass, plate }. isPassing : on ne s'y arrête pas. */
+export function carForms(color = CAR_COLOR, accent = CAR_ACCENT, { isPassing = false } = {}) {
   const model = car(color, accent, { isPlain: true });
+  if (isPassing) hideCabin(model);
   model.group.updateMatrixWorld(true);
   const lists = { shiny: [], dull: [], glass: [], plate: [] };
   model.group.traverse((o) => {
-    const kind = o.isMesh ? kindOf(o.material, model.P) : null;
+    const kind = o.isMesh && o.visible ? kindOf(o.material, model.P) : null;
     if (kind) lists[kind].push(pieceOf(o));
   });
   disposeVehicle(model.group);

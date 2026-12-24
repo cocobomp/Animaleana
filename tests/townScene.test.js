@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AnimalEntity } from '../src/game/AnimalEntity.js';
+import { CAR_ACCENT, CAR_COLOR, carForms } from '../src/game/town/bakedCar.js';
 import { Boarding } from '../src/game/town/Boarding.js';
 import { buildAvatar } from '../src/game/models/avatarModel.js';
 import { catBackpack } from '../src/game/town/catBackpack.js';
@@ -208,6 +209,15 @@ describe('🏘️ la rue', () => {
 
   it('chaque saison a sa rue', () => {
     for (const season of ['spring', 'summer', 'autumn', 'winter']) expect(street(season).walls.length).toBeGreaterThan(20);
+  });
+
+  it("la voiture d'un autre est la même, moins l'habitacle qu'on ne voit pas", () => {
+    const weigh = (forms) => Object.values(forms).reduce((n, g) => n + g.attributes.position.count, 0);
+    const [hers, passing] = [carForms(), carForms(CAR_COLOR, CAR_ACCENT, { isPassing: true })];
+    expect(weigh(passing)).toBeLessThan(weigh(hers) * 0.85);
+    for (const kind of ['glass', 'plate']) expect(weigh({ only: passing[kind] })).toBe(weigh({ only: hers[kind] }));
+    const size = (forms) => { forms.shiny.computeBoundingBox(); return forms.shiny.boundingBox.getSize(new THREE.Vector3()).toArray(); };
+    size(passing).forEach((v, i) => expect(v).toBeCloseTo(size(hers)[i], 4));
   });
 
   it('le sac à dos des chats', () => {

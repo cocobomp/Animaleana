@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 
-import { carForms } from './bakedCar.js';
+import { CAR_ACCENT, carForms } from './bakedCar.js';
 import { PARKED, PARKING_LOT, ROAD_IN } from './townPlaces.js';
 
 const LINE = 0xe9e6dc;
@@ -44,7 +44,7 @@ function sign(b, x, z) {
 function parkedCars(b, world) {
   const byColor = new Map();
   for (const c of PARKED) {
-    const forms = byColor.get(c.color) ?? byColor.set(c.color, carForms(c.color)).get(c.color);
+    const forms = byColor.get(c.color) ?? byColor.set(c.color, carForms(c.color, CAR_ACCENT, { isPassing: true })).get(c.color);
     b.local([c.x, 0, c.z], c.heading, () => {
       b.add(forms.shiny.clone(), b.M.gloss);
       b.add(forms.plate.clone(), b.M.gloss);

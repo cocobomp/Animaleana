@@ -47,7 +47,7 @@ function flowerBox(b, x, y, w, seed) {
   for (let i = 0; i < n; i++) {
     const fx = x + (i / (n - 1) - 0.5) * (w + 0.04);
     const up = ((i * 7 + seed) % 3) * 0.035;
-    b.put('leaf', new THREE.IcosahedronGeometry(0.12, 0), LEAF, [fx, y + 0.12 + up, 0.22], [i, seed, 0]);
+    b.put('leaf', new THREE.OctahedronGeometry(0.135, 0), LEAF, [fx, y + 0.12 + up, 0.22], [i, seed, 0]);
     b.put('bloom', new THREE.IcosahedronGeometry(0.095, 0), GERANIUM[(i + seed) % GERANIUM.length], [fx + 0.03, y + 0.21 + up, 0.26 + (i % 2) * 0.04], [seed, i, 0]);
     if (i % 2) b.put('bloom', new THREE.IcosahedronGeometry(0.075, 0), GERANIUM[(i + seed + 1) % GERANIUM.length], [fx, y + 0.03, 0.34], [i, 0, seed]);
   }

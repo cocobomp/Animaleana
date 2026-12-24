@@ -875,6 +875,7 @@ export class Game {
       if (this.warming !== token) return;
       this.warming = null;
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
+      this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
     try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }

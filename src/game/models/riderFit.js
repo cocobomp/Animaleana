@@ -42,6 +42,7 @@ const FOOT_R = 0.055; // demi-largeur de la chaussure
  * tout entière au-dehors : vues de dos, les cuisses partaient à plat sur les côtés, les genoux à 15 cm du cheval.)
  */
 const FLAP_GIVE = 0.035;
+const FLAP_GIVE_WESTERN = 0.055; // (jupes, tapis et fender : trois cuirs l'un sur l'autre)
 const STATIC = new Set(['Spine', 'Ribs']); // peau qui suit le tronc
 // peau relue à chaque image : encolure, épaules, bras, hanches, cuisses (pas le bas des membres, sous les pieds du
 // cavalier et sous le ventre, ni la tête et la queue)
@@ -65,6 +66,8 @@ const _c = new THREE.Vector3();
 /** Écart du genou cherché entre ces angles (rad) : vers le cheval → vers l'extérieur. */
 const PHI_MIN = 0;
 const PHI_MAX = 1.45;
+/** Part du chemin que le genou fait à chaque image : jambe presque tendue, il sautait de 30° d'une image à l'autre. */
+const KNEE_EASE = 0.3;
 /** Pied écarté du flanc au plus tant de fois quand le genou, même très écarté, touche encore. */
 const PUSH_TRIES = 4;
 /**
@@ -169,7 +172,8 @@ export function prepareRiderFit(entity, a, bareback = false) {
     if (s.leather) skip.add(s.leather);
     s.iron?.traverse((o) => skip.add(o));
   }
-  give = FLAP_GIVE / (sc * (body.scale.x || 1));
+  const isWestern = !!seat?.stirrups.some((s) => s.fender);
+  give = (isWestern ? FLAP_GIVE_WESTERN : FLAP_GIVE) / (sc * (body.scale.x || 1));
   for (const g of entity.gearGroup?.userData.meshes ?? []) {
     if (g.parent !== body || skip.has(g)) continue;
     g.traverse((o) => {
@@ -539,12 +543,13 @@ export function fitRider(fit, a) {
       else _c.copy(st.fitAt);
       if (_c.distanceToSquared(st.iron.position) > (0.004 / (sc * fat)) ** 2) fitStirrup(st, _c, true);
     }
-    const phi = _ks.phi;
+    const phi = fit.isPosed ? fit.phi[i] + (_ks.phi - fit.phi[i]) * KNEE_EASE : _ks.phi;
     fit.phi[i] = phi;
     legReach(a, i, _a, _pole.set(side * Math.sin(phi), -0.1, Math.cos(phi)));
     // pied à plat dans l'étrier, talon un peu bas, pointe légèrement vers l'extérieur
     footTo(a, i, _q.setFromEuler(_e.set(-0.22, side * 0.28, 0)));
   }
+  fit.isPosed = true;
   a.root.updateMatrixWorld(true);
   return need * sc;
 }

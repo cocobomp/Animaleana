@@ -20,11 +20,13 @@ const smooth = (a, b, x) => {
 
 // Profondeur de l'anneau (m, devant et derrière son rayon) et mailles selon la qualité.
 const RING = { before: 30, behind: 320 };
-const MESH = { high: [220, 28], low: [132, 18] };
+const MESH = { high: [220, 29], low: [132, 19] };
 // Carte des bois et des champs : pixels par côté.
 const MAP = { high: 448, low: 288 };
 // Collines : hauteur du pied et des sommets (m).
 const HILLS = { base: -4, peak: 62 };
+// Au premier rang, une jupe descend d'autant (m) sous le pied des collines : pas de bande de ciel au bout du terrain.
+const SKIRT = 14;
 // Rayon (m) pour lequel les montagnes sont dessinées à leur taille ; plus loin (la route), elles grandissent d'autant.
 const PEAKS_RADIUS = 230;
 // Part de brume gardée sur les collines par beau temps.
@@ -183,11 +185,11 @@ function hillGeometry([segA, segR], { r0, reach, heightAt, grass, white }) {
   const [pos, idx, col] = [[], [], []];
   const row = segA + 1;
   for (let j = 0; j <= segR; j++) {
-    const r = r0 + (reach - r0) * (j / segR) ** 2;
+    const r = r0 + (reach - r0) * (Math.max(0, j - 1) / (segR - 1)) ** 2;
     for (let i = 0; i <= segA; i++) {
       const a = (i / segA) * Math.PI * 2;
       const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
-      pos.push(x, heightAt(x, z), z);
+      pos.push(x, heightAt(x, z) - (j ? 0 : SKIRT), z);
       if (j === segR || i === segA) continue;
       const k = j * row + i;
       idx.push(k, k + 1, k + row, k + 1, k + row + 1, k + row);
@@ -212,7 +214,7 @@ function hillGeometry([segA, segR], { r0, reach, heightAt, grass, white }) {
 function hills(r0, reach, seed, look) {
   const quality = gfx.quality === 'high' ? 'high' : 'low';
   const relief = reliefOf(seed);
-  const opts = { seed, relief, r0, reach, quality, snowy: !!look.snowable, season: look.season, sea: !!look.sea, woods: look.woods, far: { ...PLAIN, ...look.far } };
+  const opts = { seed, relief, r0, reach, quality, snowy: !!look.snowable, season: look.season, sea: !!look.sea, rim: look.rim, woods: look.woods, far: { ...PLAIN, ...look.far } };
   opts.heightAt = hillHeight(opts);
   const grass = new THREE.Color(look.winter ? MEADOW.winter : MEADOW.other);
   // (les prés du lieu : dorés en Andalousie, rouges dans l'outback)
@@ -227,7 +229,7 @@ function hills(r0, reach, seed, look) {
     const k = (Math.floor((z / (2 * reach) + 0.5) * n) * n + Math.floor((x / (2 * reach) + 0.5) * n)) * 4;
     return { wood: data[k] >= 127, hedge: data[k + 2] > 127 && data[k] < 127 };
   };
-  mesh.add(farWoods(landAt, { ...opts, fields: true }));
+  mesh.add(farWoods(landAt, { ...opts, fields: true, hedges: opts.far.hedges }));
   return mesh;
 }
 

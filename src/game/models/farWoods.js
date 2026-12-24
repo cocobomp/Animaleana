@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
 import { SEA_LEVEL } from '../../sim/shore.js';
 import { pickByWeight, SPECIES, tintOf, woodsOf } from './essences.js';
+import { noise3 } from './shapes.js';
 import { farCellOf, farTreeMaterial, farTreeMesh, groupCellOf } from './treeFar.js';
 
 // Silhouettes des bois lointains : nombre, distance (m) au-delà de laquelle la brume les efface, taille d'un arbre (m).
@@ -26,7 +27,10 @@ const ABOVE_SEA = 4;
 const CANOPY = new Set(['oak', 'beech', 'maple', 'birch', 'aspen', 'cherry', 'redMaple']);
 const COPSE = { size: [0.8, 1.2], half: 9 };
 // Haies : un bout tous les tant de mètres, sa taille, sa demi-largeur (m), et la part de ceux qui manquent.
-const HEDGE = { step: 7, size: [0.8, 1.15], half: 5, gaps: 0.06 };
+const HEDGE = { step: 7, size: [0.75, 1.3], half: 5, gaps: 0.06 };
+// La haie du bout du pré : à at m du centre, juste avant la fin du terrain et hors d'atteinte de la joueuse (elle s'arrête
+// à 180 m : World.resolveCollisions) ; elle serpente (stray, m), et devient bosquet où le bruit dépasse copse.
+const BORDER = { at: 200, step: 7.5, stray: 6, gaps: 0.1, copse: 0.6 };
 // Hauteur (m) d'une silhouette d'arbre à l'échelle 1.
 const MODEL_HEIGHT = 9;
 // Dans un bois, on ne voit pas les fûts : les feuillus s'enfoncent de cette part de leur taille.
@@ -42,6 +46,9 @@ const between = ([a, b], t) => a + (b - a) * t;
 
 /** La teinte d'une silhouette : son essence, plus ou moins sombre. */
 const shadeOf = (species, { season, rng }) => new THREE.Color(tintOf(species, season, rng())).multiplyScalar(0.6 + rng() * 0.45);
+
+/** Les feuillus d'un mélange d'essences : ceux des haies. */
+const canopyOf = (mix) => Object.fromEntries(Object.entries(mix).filter(([key]) => CANOPY.has(key)));
 
 /** Le sol sous une silhouette large (demi-largeur half, m), vue depuis la ferme : le plus bas de ses deux bouts. */
 function lowGround({ x, z }, half, heightAt) {
@@ -108,21 +115,39 @@ function footRow(landAt, land, { r0, sea }) {
 /** Les haies : un bout par case d'un quadrillage qu'une haie traverse, posé sur elle. */
 function hedgeSpots(landAt, land, { r0, sea, quality }) {
   const { rng, mix, heightAt } = land;
-  const leafy = Object.fromEntries(Object.entries(mix).filter(([key]) => CANOPY.has(key)));
-  if (!Object.keys(leafy).length) return [];
+  const leafy = canopyOf(mix);
   const list = [];
   const { step } = HEDGE;
   const reach = r0 + TREES_REACH[quality];
   for (let gx = -reach; gx < reach; gx += step) {
     for (let gz = -reach; gz < reach; gz += step) {
-      if (Math.hypot(gx, gz) < r0 || Math.hypot(gx, gz) > reach) continue;
+      if (Math.hypot(gx, gz) < r0 - 2 * step || Math.hypot(gx, gz) > reach) continue;
       const inCell = Array.from({ length: 9 }, (_, i) => ({ x: gx + ((i % 3) / 3) * step, z: gz + (Math.floor(i / 3) / 3) * step }));
-      const on = inCell.filter(({ x, z }) => landAt(x, z).hedge);
+      const on = inCell.filter(({ x, z }) => Math.hypot(x, z) > r0 && landAt(x, z).hedge);
       if (!on.length || rng() < HEDGE.gaps) continue;
       const spot = on[Math.floor(on.length / 2)];
       if (sea && heightAt(spot.x, spot.z) < SEA_LEVEL + ABOVE_SEA) continue;
       list.push(groupAt(spot, 'hedge', { species: pickByWeight(leafy, rng()), size: between(HEDGE.size, rng()), half: HEDGE.half }, land));
     }
+  }
+  return list;
+}
+
+/** La haie du bout du pré, sur les quatre côtés du terrain (rim(x, z) : sa hauteur). */
+function borderHedge(land, { rim, seed }) {
+  const { rng, mix } = land;
+  const leafy = canopyOf(mix);
+  const { at, step, stray } = BORDER;
+  const list = [];
+  for (let k = 0; k < 4 * Math.floor((2 * at) / step); k++) {
+    const side = k % 4;
+    const along = (Math.floor(k / 4) + rng() * 0.4) * step - at;
+    const across = at + (noise3(along * 0.02, side * 7.3, seed) - 0.5) * 2 * stray;
+    const [x, z] = [[along, across], [along, -across], [across, along], [-across, along]][side];
+    if (rng() < BORDER.gaps) continue;
+    const isCopse = noise3(along * 0.021, side * 5.1 + 40, seed) > BORDER.copse;
+    const [kind, { size, half }] = isCopse ? ['copse', COPSE] : ['hedge', HEDGE];
+    list.push(groupAt({ x, z }, kind, { species: pickByWeight(leafy, rng()), size: between(size, rng()) * (isCopse ? 0.8 : 1), half }, { ...land, heightAt: rim }));
   }
   return list;
 }
@@ -136,14 +161,17 @@ function bySector(trees) {
 }
 
 /**
- * Sème les arbres des bois et des haies sur les pentes tournées vers la ferme. landAt(x, z) → { wood, hedge } ;
- * opts : { r0 (pied des pentes, m), seed, heightAt, fields (campagne), season, snowy, quality, sea, woods (essences.js) }.
+ * Sème les arbres des bois et des haies sur les pentes tournées vers la ferme. landAt(x, z) → { wood, hedge } ; opts :
+ * { r0 (pied des pentes, m), seed, heightAt, fields (campagne), hedges (pays de haies), rim (hauteur du terrain du lieu),
+ * season, snowy, quality, sea, woods (essences.js) }.
  */
 export function farWoods(landAt, opts) {
   const g = new THREE.Group();
   const mat = farTreeMaterial({ capped: opts.snowy, haze: HAZE_SHARE });
   const land = { rng: mulberry32(Math.floor(opts.seed * 1000) + 5), mix: woodsOf(opts.woods).far, season: opts.season, heightAt: opts.heightAt };
-  const trees = [...woodSpots(landAt, land, opts), ...(opts.fields ? footRow(landAt, land, opts) : []), ...hedgeSpots(landAt, land, opts)];
+  const trees = woodSpots(landAt, land, opts);
+  if (opts.fields) trees.push(...footRow(landAt, land, opts));
+  if (opts.hedges && Object.keys(canopyOf(land.mix)).length) trees.push(...hedgeSpots(landAt, land, opts), ...(opts.rim && !opts.sea ? borderHedge(land, opts) : []));
   for (const list of bySector(trees)) {
     if (!list.length) continue;
     const im = farTreeMesh(list.length, mat);

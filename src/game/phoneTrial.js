@@ -6,7 +6,7 @@
 
 // Le travail d'une image (ms) qui laisse de la marge : à 60 par seconde, elle a 16,7 ms ; en jeu, le processeur et la carte
 // graphique travaillent en même temps, ici l'un après l'autre.
-const EASY_WORK_MS = 14;
+export const EASY_WORK_MS = 14;
 const EASY_IN_A_ROW = 3;
 const PATIENCE_MS = 250; // (une carte graphique met quelques images à se réveiller ; un téléphone modeste n'attend pas plus)
 

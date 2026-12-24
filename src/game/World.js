@@ -1316,7 +1316,7 @@ void main() {
     this.clouds.update(dt);
     if (this.detail.frame(dt)) {
       this.matchDetail();
-      if (this.quality === 'low') keepLevel(this.detail.level);
+      if (this.quality === 'low' && !this.detail.isSaving) keepLevel(this.detail.level);
     }
     // (une construction posée ou retirée : le tapis d'herbe s'arrête autour)
     if (this.carpet && this.builtOn !== this.colliders.length) {

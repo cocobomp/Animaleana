@@ -25,6 +25,8 @@ const EASY_MS = 17.4; // 58 images par seconde tenues : un palier de plus
 const EASY_SPANS = { fresh: 2, careful: 4 }; // … pendant ce nombre de mesures de suite (plus, sur un appareil qui a peiné)
 const PAUSE_S = 0.25; // (au-delà : onglet en arrière-plan ou chargement, pas une image lente)
 const SAVING_STRETCH = 1.3; // (écran ralenti pour économiser la batterie : l'image ne s'affine pas)
+// Un téléphone qui économise sa batterie bride l'écran à 30 images par seconde (ms entre deux, à peu près).
+const SAVING = { ms: 1000 / 30, within: 1.5, stretch: 2 };
 
 export class SceneryDetail {
   /** isAuto : false garde le palier de départ (qualité choisie à la main) ; richShares, sharpRatios : voir plus haut. */
@@ -40,6 +42,10 @@ export class SceneryDetail {
     this.sum = 0;
     this.easySpans = 0;
     this.hasStruggled = false;
+    // (doute : 30 images par seconde pile, l'écran vient peut-être d'être bridé en pleine partie ; settle() le tranche)
+    this.canDoubt = false;
+    this.isInDoubt = false;
+    this.hasDoubted = false;
   }
 
   /** Part des éléments à dessiner (0 à 1 ; jusqu'à 2 pour l'herbe d'un téléphone à l'aise). */
@@ -61,7 +67,18 @@ export class SceneryDetail {
   /** Les limites suivent le rythme de l'écran (stretch : frameCadence.js). */
   follow(stretch) {
     this.stretch = stretch;
-    if (stretch > SAVING_STRETCH) this.stayPlain();
+    if (this.isSaving) this.stayPlain();
+  }
+
+  /** L'écran est ralenti pour économiser la batterie. */
+  get isSaving() {
+    return this.stretch > SAVING_STRETCH;
+  }
+
+  /** Le doute est levé : l'écran est bridé, ou non (le jeu peine). */
+  settle(isCapped) {
+    this.isInDoubt = false;
+    if (isCapped) this.follow(SAVING.stretch);
   }
 
   /** Une image de dt secondes. Renvoie true si le palier vient de changer. */
@@ -80,19 +97,30 @@ export class SceneryDetail {
   }
 
   judge(medianMs) {
-    if (medianMs > SLOW_MS) {
-      this.easySpans = 0;
-      this.hasStruggled = true;
-      if (this.level === 0) return false;
-      // (un palier trop lourd n'est pas réessayé : pas de va-et-vient visible)
-      this.ceiling = this.level - 1;
-      this.level = Math.max(0, this.level - (medianMs > VERY_SLOW_MS ? 2 : 1));
-      return true;
-    }
+    if (medianMs > SLOW_MS) return !this.startsDoubt(medianMs) && this.stepDown(medianMs);
+    this.hasDoubted = false;
     this.easySpans = medianMs < EASY_MS ? this.easySpans + 1 : 0;
     if (this.easySpans < (this.hasStruggled ? EASY_SPANS.careful : EASY_SPANS.fresh) || this.level >= this.ceiling) return false;
     this.easySpans = 0;
     this.level += 1;
+    return true;
+  }
+
+  /** Des images lentes, mais pile au rythme d'un écran bridé : on doute une fois avant d'alléger. */
+  startsDoubt(medianMs) {
+    if (!this.canDoubt || this.hasDoubted || this.isSaving || Math.abs(medianMs - SAVING.ms) > SAVING.within) return false;
+    this.hasDoubted = true;
+    this.isInDoubt = true;
+    return true;
+  }
+
+  stepDown(medianMs) {
+    this.easySpans = 0;
+    this.hasStruggled = true;
+    if (this.level === 0) return false;
+    // (un palier trop lourd n'est pas réessayé : pas de va-et-vient visible)
+    this.ceiling = this.level - 1;
+    this.level = Math.max(0, this.level - (medianMs > VERY_SLOW_MS ? 2 : 1));
     return true;
   }
 }

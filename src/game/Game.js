@@ -1891,7 +1891,10 @@ export class Game {
     this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     this.interiors.view.frame(dt, { day, clear: ROOM_SUN[this.weather] ?? ROOM_SUN.cloudy }); // dans un bâtiment : la pièce seule, sa lumière
-    if (!this.ui.vxCover) this.draw();
+    if (!this.ui.vxCover) {
+      this.draw();
+      this.sharpness?.drawn();
+    }
     this.gpuTidy?.update(dt);
   }
 

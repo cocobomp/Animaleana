@@ -41,6 +41,18 @@ function openGame({ setup = SETUP, isNotedSlow = false, cadence = 16.7 } = {}) {
     }
     return isTooSlow;
   };
+  /** Pareil, quand l'écran espace les images de gapMs et qu'une image demande workMs(ratio) de travail. */
+  const playCapped = (seconds, gapMs, workMs) => {
+    let clock = 0;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    for (let t = 0; t < seconds; t += gapMs / 1000) {
+      if (world.detail.frame(gapMs / 1000) && !world.detail.isSaving) keepLevel(world.detail.level);
+      sharpness.frame(gapMs / 1000);
+      clock += workMs(renderer.ratio);
+      sharpness.drawn();
+    }
+    spy.mockRestore();
+  };
   /** L'essai derrière le voile, où une image coûte workMs(ratio). */
   const tryOut = (workMs) => {
     let clock = 0;
@@ -48,7 +60,7 @@ function openGame({ setup = SETUP, isNotedSlow = false, cadence = 16.7 } = {}) {
     sharpness.tryOut(() => { clock += workMs(renderer.ratio); });
     spy.mockRestore();
   };
-  return { renderer, world, play, tryOut };
+  return { renderer, world, play, playCapped, tryOut };
 }
 const always = (ms) => () => ms;
 
@@ -121,6 +133,23 @@ describe('netteté sur téléphone', () => {
     expect(slowGames(SLOW_KEY)).toBe(0);
     expect(world.detail.level).toBe(FULL_SCENERY);
     expect(renderer.ratio).toBe(SHARP_RATIO);
+  });
+
+  it('bridé en pleine partie : le décor reste entier, et la partie suivante retrouve son palier', () => {
+    const { renderer, world, tryOut, playCapped } = openGame();
+    tryOut(always(6));
+    const best = world.detail.level;
+    playCapped(10, 16.7, always(6));
+    playCapped(60, 33.3, always(8));
+    expect([world.detail.level, renderer.ratio]).toEqual([FULL_SCENERY, SHARP_RATIO]);
+    expect(phoneDetail(3).level).toBe(best);
+  });
+
+  it('à 30 images par seconde parce qu\'il peine : le doute levé, il s\'allège', () => {
+    const { world, tryOut, playCapped } = openGame();
+    tryOut(always(6));
+    playCapped(60, 33.3, always(30));
+    expect(world.detail.level).toBe(0);
   });
 
   it('un téléphone lent perd ses pixels tout de suite ; il est noté à la deuxième partie lente de suite', () => {

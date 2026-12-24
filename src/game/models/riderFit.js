@@ -29,12 +29,21 @@ const FOOT = new THREE.Vector3(0, 0.031, -0.07);
 const BEND = 1.1;
 const BEND_BARE = 0.8;
 const BEND_WESTERN = 0.85; // (étriers longs)
-/** Points des jambes contrôlés : [segment (0 cuisse, 1 tibia), t le long du segment, rayon (m)]. */
+/**
+ * Points des jambes contrôlés : [segment (0 cuisse, 1 tibia), t le long du segment, rayon (m)]. Près de la hanche, la
+ * cuisse s'aplatit sur le siège.
+ */
 const SAMPLES = [
-  [0, 0.25, 0.08], [0, 0.5, 0.072], [0, 0.75, 0.064], [0, 1, 0.058],
+  [0, 0.25, 0.048], [0, 0.5, 0.06], [0, 0.75, 0.062], [0, 1, 0.056],
   [1, 0.15, 0.06], [1, 0.4, 0.056], [1, 0.65, 0.05], [1, 0.9, 0.046],
 ];
 const FOOT_R = 0.055; // demi-largeur de la chaussure
+/**
+ * De combien les quartiers et le tapis cèdent sous la jambe (m) : elle se colle à la selle. (Avant, elle devait passer
+ * tout entière au-dehors : vues de dos, les cuisses partaient à plat sur les côtés, les genoux à 15 cm du cheval.)
+ */
+const FLAP_GIVE = 0.035;
+const FLAP_GIVE_WESTERN = 0.055; // (jupes, tapis et fender : trois cuirs l'un sur l'autre)
 const STATIC = new Set(['Spine', 'Ribs']); // peau qui suit le tronc
 // peau relue à chaque image : encolure, épaules, bras, hanches, cuisses (pas le bas des membres, sous les pieds du
 // cavalier et sous le ventre, ni la tête et la queue)
@@ -60,6 +69,8 @@ const PHI_MIN = 0;
 const PHI_MAX = 1.45;
 /** Genou écarté de plus que ça (rad) : la jambe ne tombe plus, elle s'ouvre. */
 const WIDE_KNEE = 0.9;
+/** Part du chemin que le genou fait à chaque image : jambe presque tendue, il sautait de 30° d'une image à l'autre. */
+const KNEE_EASE = 0.3;
 /** Pied écarté du flanc au plus tant de fois quand le genou, même très écarté, touche encore. */
 const PUSH_TRIES = 4;
 /**
@@ -112,11 +123,12 @@ export function prepareRiderFit(entity, a, bareback = false) {
   const nx = Math.ceil(0.45 / sc / cell);
   const W0 = new Float32Array(ny * nz).fill(-1);
   const H0 = new Float32Array(nx * nz).fill(-Infinity);
+  let give = 0; // (le pelage ne cède pas, la selle si)
   const put = (p) => {
     const iz = Math.floor((p.z - z0) / cell);
     if (iz < 0 || iz >= nz) return;
     const iy = Math.floor((p.y - y0) / cell);
-    if (iy >= 0 && iy < ny && Math.abs(p.x) > W0[iy * nz + iz]) W0[iy * nz + iz] = Math.abs(p.x);
+    if (iy >= 0 && iy < ny) W0[iy * nz + iz] = Math.max(W0[iy * nz + iz], Math.abs(p.x) - give);
     const ix = Math.floor(Math.abs(p.x) / cell);
     if (ix < nx && p.y > H0[ix * nz + iz]) H0[ix * nz + iz] = p.y;
   };
@@ -165,6 +177,8 @@ export function prepareRiderFit(entity, a, bareback = false) {
     if (s.leather) skip.add(s.leather);
     s.iron?.traverse((o) => skip.add(o));
   }
+  const isWestern = !!seat?.stirrups.some((s) => s.fender);
+  give = (isWestern ? FLAP_GIVE_WESTERN : FLAP_GIVE) / (sc * (body.scale.x || 1));
   for (const g of entity.gearGroup?.userData.meshes ?? []) {
     if (g.parent !== body || skip.has(g)) continue;
     g.traverse((o) => {
@@ -557,12 +571,13 @@ export function fitRider(fit, a) {
       else _c.copy(st.fitAt);
       if (_c.distanceToSquared(st.iron.position) > (0.004 / (sc * fat)) ** 2) fitStirrup(st, _c, true);
     }
-    const phi = _ks.phi;
+    const phi = fit.isPosed ? fit.phi[i] + (_ks.phi - fit.phi[i]) * KNEE_EASE : _ks.phi;
     fit.phi[i] = phi;
     legReach(a, i, _a, _pole.set(side * Math.sin(phi), -0.1, Math.cos(phi)));
     // pied à plat dans l'étrier, talon un peu bas, pointe légèrement vers l'extérieur
     footTo(a, i, _q.setFromEuler(_e.set(-0.22, side * 0.28, 0)));
   }
+  fit.isPosed = true;
   a.root.updateMatrixWorld(true);
   return lifted;
 }

@@ -6,8 +6,9 @@
 
 import * as THREE from 'three';
 import { ActivitySession, fmtActivityTime } from './Activities.js';
-import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, poseAvatar, animateAvatarRide } from './models/avatarModel.js';
+import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, poseAvatar } from './models/avatarModel.js';
 import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étriers (comme le joueur, src/game/Player.js)
+import { rideAlong } from './models/avatarRider.js';
 import { disposeModel } from './models/animalModel.js';
 import { trailMarker, sightModel, guideArrow } from './models/course.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
@@ -1178,7 +1179,7 @@ class GuidedRideSession extends ActivitySession {
       if (!r.fallen && !r.poseUntil && r.ride) {
         r.ride.gait = e.speed > 7 ? 2 : e.speed > 3.4 ? 1 : 0;
         r.ride.phase += dt * (1.5 + e.speed * 1.1);
-        animateAvatarRide(r.avatar, r.ride);
+        rideAlong(r.avatar, r.ride, e, dt);
       }
       // Trop loin derrière (bloqué derrière un arbre) : petit saut pour rattraper.
       // Pas pour le retardataire (c'est le jeu), ni pour un cheval qui a peur, qui pose ou dont le cavalier est tombé.

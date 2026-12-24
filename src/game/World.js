@@ -1324,7 +1324,10 @@ void main() {
   matchDetail() {
     const { share } = this.detail;
     this.carpet?.setDetail(share);
-    this.life.setDetail(Math.min(1, share)); // (au-delà de 1 : l'herbe seulement)
+    // (au-delà de 1 : l'herbe seulement)
+    const plain = Math.min(1, share);
+    this.grove?.setDetail(plain);
+    this.life.setDetail(plain);
   }
 
   updateClouds(dt) {

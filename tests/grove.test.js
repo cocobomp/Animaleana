@@ -152,6 +152,22 @@ describe('les distances', () => {
     expect(forms.size).toBe(3);
   });
 
+  it('sur un téléphone qui peine, l\'image à plat arrive plus tôt, en fondu ; à l\'aise, l\'arbre reprend sa forme', () => {
+    const g = grow([{ x: 0, y: 0, z: 0, s: 1, r: 1 }]);
+    const formAt = (now) => {
+      g.frame(camera(0, 50), now);
+      return shown(g.group);
+    };
+    const [full] = formAt(0);
+    g.setDetail(0, 1000);
+    expect(formAt(1100).length).toBeGreaterThan(1);
+    expect(formAt(2000)).toEqual([g.far]);
+    g.setDetail(1, 3000);
+    formAt(4000);
+    expect(shown(g.group)).toContain(full);
+    expect(shown(g.group)).not.toContain(g.far);
+  });
+
   it('les deux formes d\'un fondu se partagent les points de l\'écran', () => {
     expect(fadeCode(1)).toBe(0);
     expect(fadeCode(0, true)).toBe(0);

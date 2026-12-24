@@ -18,6 +18,8 @@ import { isInTheWay, outlineOf, veilTree } from './treeVeil.js';
 // Distances (m) à la caméra où l'arbre se simplifie ; il garde sa forme jusqu'à HOLD m de part et d'autre.
 const REACH = { low: { near: 25, mid: 68 }, high: { near: 46, mid: 130 } };
 const HOLD = 1.2;
+// Sur un téléphone qui peine, l'image à plat arrive plus tôt : à cette part de la distance, quand le décor est au plus léger.
+const LEAST_REACH = 0.5;
 // Les petites plantes (touffes, bruyère, agaves), sans silhouette lointaine, s'effacent plus tôt : part de ces distances.
 const SMALL = 0.45;
 // Les distances sont refaites quand la caméra a bougé de STEP m ; plus de JUMP d'un coup (autre lieu, photo) : sans fondu.
@@ -31,11 +33,11 @@ const [NEAR, MID, FAR, NONE] = [0, 1, 2, 3];
 
 const frac = (x) => x - Math.floor(x);
 
-/** La forme d'un arbre à cette distance. */
-function levelAt({ away, level, reach, cell }) {
+/** La forme d'un arbre à cette distance ; ease : la part de sa portée gardée par ce téléphone. */
+function levelAt({ away, level, reach, cell }, ease) {
   const isWithin = (limit, own) => away < limit + (level <= own ? HOLD : -HOLD);
   if (isWithin(reach.near, NEAR)) return NEAR;
-  if (isWithin(reach.mid, MID)) return MID;
+  if (isWithin(reach.mid * ease, MID)) return MID;
   return cell ? FAR : NONE;
 }
 
@@ -50,6 +52,7 @@ export class Grove {
     this.view = new THREE.Matrix4();
     this.frustum = new THREE.Frustum();
     this.ball = new THREE.Sphere();
+    this.ease = 1;
     this.isFading = false;
     this.lastVeil = -Infinity;
     this.isSeen = this.isSeen.bind(this);
@@ -105,6 +108,16 @@ export class Grove {
     return this;
   }
 
+  /** La part du décor que ce téléphone dessine (0 à 1, sceneryDetail.js) ; les arbres qui changent de forme se fondent. */
+  setDetail(share, now = performance.now()) {
+    const ease = LEAST_REACH + (1 - LEAST_REACH) * share;
+    if (ease === this.ease) return;
+    this.ease = ease;
+    if (!this.far) return;
+    this.sort(this.eye, now);
+    this.isFading = true; // (la prochaine image les range, même sans bouger)
+  }
+
   /**
    * Avant chaque image : les arbres proches, moyens (ceux que voit la caméra) et lointains. subject : ce que la caméra
    * regarde ({ at, wide : sa demi-largeur en m }), pour effacer l'arbre qui le cache ; null : aucun ne s'efface.
@@ -147,7 +160,7 @@ export class Grove {
     for (const { trees } of this.kinds.values()) {
       for (const t of trees) {
         t.away = Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z);
-        const level = levelAt(t);
+        const level = levelAt(t, this.ease);
         if (level !== t.level) Object.assign(t, { left: t.level, level, since });
       }
       trees.sort((a, b) => a.away - b.away); // (du plus proche au plus loin : ce qui est caché n'est pas calculé)

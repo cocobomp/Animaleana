@@ -15,6 +15,7 @@ import { resolveLook, stageLook } from '../src/sim/animal.js';
 import { MODELS } from '../src/game/assets.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
 import { loadRealCatGltf, CAT_FILES, glbJson } from './fixtures/realCatGltf.js';
+import { skinCount } from '../src/game/models/furLocks.js';
 
 // (machine chargée : construire et animer un chat prend parfois plusieurs secondes)
 vi.setConfig({ testTimeout: 120000 });
@@ -35,7 +36,7 @@ function lowest(md, step = 2) {
   md.root.updateMatrixWorld(true);
   const m = md.coatMesh;
   let lo = Infinity;
-  for (let i = 0; i < m.geometry.attributes.position.count; i += step) {
+  for (let i = 0; i < skinCount(m.geometry); i += step) {
     m.getVertexPosition(i, _v).applyMatrix4(m.matrixWorld);
     lo = Math.min(lo, _v.y);
   }
@@ -46,7 +47,7 @@ function lowest(md, step = 2) {
 function eyes(md) {
   md.root.updateMatrixWorld(true);
   const m = md.eyeMesh;
-  const n = m.geometry.attributes.position.count;
+  const n = skinCount(m.geometry);
   const pts = [[], []];
   for (let i = 0; i < n; i++) {
     m.getVertexPosition(i, _v).applyMatrix4(m.matrixWorld);
@@ -418,7 +419,7 @@ function posedVerts(md, m) {
   md.root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(md.root.matrixWorld).invert();
   const out = [];
-  for (let i = 0; i < m.geometry.attributes.position.count; i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).applyMatrix4(inv));
+  for (let i = 0; i < skinCount(m.geometry); i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld).applyMatrix4(inv));
   return out;
 }
 

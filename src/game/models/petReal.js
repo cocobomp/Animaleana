@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { gfx } from '../gfx.js';
 import { CONTACT_LIFT, CONTACT_OFFSET } from './contactOffset.js';
+import { drawLocks } from './furLocks.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const smooth = (a, b, x) => {
@@ -379,10 +380,13 @@ export class PetMesh extends THREE.SkinnedMesh {
 
   onBeforeRender() {
     if (this.pet?.anim) this.pet.anim.seen = true;
+    drawLocks(this.geometry, this.pet?.lockShare);
   }
 
   onBeforeShadow() {
     if (this.pet?.anim) this.pet.anim.seen = true;
+    // (les mèches ne font pas d'ombre : sur le poil d'à côté, de petites taches sales)
+    drawLocks(this.geometry, 0);
   }
 }
 

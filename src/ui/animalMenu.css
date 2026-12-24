@@ -39,7 +39,7 @@
 .am-fold[aria-expanded='true'] svg { transform: rotate(180deg); }
 .am-main.wished { box-shadow: 0 0 0 3px var(--leather); }
 .am-main.wished .big-action.wish { box-shadow: none; }
-.big-action.am-top { flex-wrap: wrap; }
+.big-action.am-top { flex-wrap: wrap; align-content: center; row-gap: 0; }
 .big-action.am-top > small { flex-basis: 100%; text-align: center; }
 .am-in { animation: am-in var(--dur-micro) var(--ease-out); }
 @keyframes am-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
@@ -55,16 +55,18 @@
 }
 
 /* Paysage : tous les soins sur une rangée, la barre à gauche du reste (dépliée, ses autres façons prennent leur place) ;
-   le panneau, posé en bas, n'est pas plus haut que ses boutons. */
+   le panneau, posé en bas, n'est pas plus haut que ses boutons (!important : src/style.css le lève aussi en paysage).
+   Le poulailler, plus long, garde toute la hauteur. */
 @media (max-height: 480px) and (min-width: 641px) {
-  #panel:has(> .panel-body > :is(.am, .am-care)) {
-    top: auto; max-height: calc(100vh - 16px - var(--safe-b) - max(4px + var(--safe-t), var(--hud-tools-bottom, 0px)));
+  #panel:has(> .panel-body > :is(.am:not(.am-coop), .am-care)) {
+    top: auto; max-height: calc(100vh - 16px - var(--safe-b) - max(4px + var(--safe-t), var(--hud-tools-bottom, 0px))) !important;
   }
   .am { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .am > * { grid-column: 1 / -1; }
   .am:not(.no-bar) > .am-main { grid-column: span 5; }
   .am:not(.no-bar) > .am-row { grid-column: span 7; }
   .am > .am-ways + .am-rest { display: none; }
+  .am-coop > .am-care { grid-column: span 7; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 🐔 (poulailler) */
   .am-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* (quatre au plus : une rangée) */
   .am-care.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .am-care > *, .am-care.n5 > :nth-child(n + 4) { grid-column: span 1; }

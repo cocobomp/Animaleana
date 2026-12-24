@@ -19,6 +19,7 @@ import { TownBatch } from './townBatch.js';
 import { FIR_SPOT, firStar } from './townFir.js';
 import { benchTrees, EDGES, FOUNTAIN_AT, onPaving } from './townPlaces.js';
 import { townGround } from './townGround.js';
+import { hedgeLeaves } from './townHedge.js';
 import { buildStreet } from './townStreet.js';
 import { fountainWater } from './townWater.js';
 
@@ -58,6 +59,7 @@ function countryside(world, g, { season, rng }) {
   const trees = townTrees(world, { season, rng });
   const grow = hasNatureKit() ? kitForest : forest;
   g.add(grow(p.trees, trees, season, false, true));
+  hedgeLeaves(g, season);
   if (winter) g.add(grow('pine', [FIR_SPOT], season, false, false, { variants: 1 })); // (bien vert : on voit ses boules)
   world.contacts = contactShadows(trees.map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })), (x, z) => world.heightAt(x, z));
   g.add(world.contacts);

@@ -1,5 +1,5 @@
 // Accessoires 3D des soins (src/game/care/) : filet à foin qui se remplit vraiment de foin, mangeoire en caoutchouc
-// et ses granulés, pelle à grain, seau d'eau et robinet, friandises, main tendue, outils du pansage. Chaque
+// et ses granulés, pelle à grain, seau d'eau et robinet, main tendue, outils du pansage. Chaque
 // fabrique renvoie { group, …, update(dt), dispose() } ; ce qu'elle crée est à elle (libéré par dispose).
 
 import * as THREE from 'three';
@@ -772,63 +772,7 @@ function streamCanvas() {
   }, 'stream');
 }
 
-// ---------------------------------------------------------------- friandises et main
-
-/** Une carotte (avec ses fanes) ou une pomme rouge. */
-export function treatModel(kind = 'carrot', keep) {
-  const g = new THREE.Group();
-  if (kind === 'apple') {
-    const pts = [];
-    for (let i = 0; i <= 16; i++) {
-      const a = (i / 16) * Math.PI;
-      const r = Math.sin(a) * (0.042 + 0.006 * Math.sin(a * 2));
-      pts.push(new THREE.Vector2(Math.max(0.0001, r), -Math.cos(a) * 0.04 - (i < 3 || i > 13 ? 0.004 : 0)));
-    }
-    const skin = keep(new THREE.MeshStandardMaterial({ color: 0xc4231f, roughness: 0.35, map: keep(noiseTexture('#d23a2a', 0.25, 6, 64)) }));
-    const apple = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 24)), skin));
-    g.add(apple);
-    const stem = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.003, 0.004, 0.03, 6)), keep(new THREE.MeshStandardMaterial({ color: 0x5a3a1c }))));
-    stem.position.y = 0.045;
-    stem.rotation.z = 0.3;
-    g.add(stem);
-    const leaf = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(0.014, 8, 6)), keep(new THREE.MeshStandardMaterial({ color: 0x4f9a3a, roughness: 0.6 }))));
-    leaf.scale.set(1.4, 0.25, 0.7);
-    leaf.position.set(0.012, 0.05, 0);
-    g.add(leaf);
-  } else {
-    const carrot = keep(new THREE.MeshStandardMaterial({ color: 0xf07a1e, roughness: 0.55, map: keep(carrotTexture()) }));
-    const body = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.02, 0.003, 0.17, 14, 6)), carrot));
-    body.rotation.z = Math.PI / 2;
-    g.add(body);
-    const tip = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(0.02, 12, 8)), carrot));
-    tip.position.x = -0.085;
-    tip.scale.set(0.5, 1, 1);
-    g.add(tip);
-    const green = keep(new THREE.MeshStandardMaterial({ color: 0x4c9a34, roughness: 0.6, side: THREE.DoubleSide }));
-    for (let i = 0; i < 4; i++) {
-      const leaf = shadowed(new THREE.Mesh(keep(new THREE.ConeGeometry(0.012, 0.09, 5)), green));
-      leaf.position.set(-0.12, 0.012 * (i - 1.5), 0.006 * (i % 2 ? 1 : -1));
-      leaf.rotation.z = Math.PI / 2 + (i - 1.5) * 0.25;
-      g.add(leaf);
-    }
-  }
-  return g;
-}
-
-function carrotTexture() {
-  const c = paint(64, 64, (x) => {
-    const r = rng(5);
-    x.fillStyle = '#f08a2e';
-    x.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 14; i++) {
-      x.fillStyle = 'rgba(150,60,10,0.35)';
-      x.fillRect(0, r() * 64, 64, 1);
-    }
-  }, 'carrot');
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+// ---------------------------------------------------------------- la main
 
 /** Notre main près des grands animaux : celle d'un ado, un peu d'avant-bras nu avant la manche. */
 const TEEN_HAND = { size: 1.35, forearm: 0.045 };

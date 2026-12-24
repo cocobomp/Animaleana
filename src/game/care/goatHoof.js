@@ -44,15 +44,15 @@ function clawPath({ L, wide, gap, s, h }) {
   const toeLength = lengths[toeAt];
   const share = (u) => {
     const k = THREE.MathUtils.clamp(u, 0, 1);
-    return (k <= TOE ? (k / TOE) * toeLength : toeLength + ((k - TOE) / (1 - TOE)) * (total - toeLength)) / total;
+    const along = k <= TOE ? (k / TOE) * toeLength : toeLength + ((k - TOE) / (1 - TOE)) * (total - toeLength);
+    return Math.min(1, along / total); // (un arrondi au-dessus de 1 sortirait de la courbe)
   };
   return { at: (u) => curve.getPointAt(share(u)), tan: (u) => curve.getTangentAt(share(u)) };
 }
 
 /** Un onglon et sa corne en trop. cut(u) : coupe là ; rend le morceau qui tombe (placé dans le repère du pied). */
 function buildClaw(group, keep, { path, size, mats, quick, wallH, L }) {
-  const old = { wide: size.wide, toe: TOE, colors: { horn: new THREE.Color(1, 1, 1), inside: new THREE.Color(1, 1, 1) } };
-  const horn = (u0, u1, inside) => hornGeometry(path, { ...old, colors: { ...size.colors, inside } }, u0, u1);
+  const horn = (u0, u1, inside) => hornGeometry(path, { wide: size.wide, toe: TOE, colors: { ...size.colors, inside } }, u0, u1);
   const cutColor = new THREE.Color(COLOR.cut);
   const liveColor = new THREE.Color(COLOR.live);
   let over = shadowed(keep(horn(FROM, 1, cutColor)), mats.horn);

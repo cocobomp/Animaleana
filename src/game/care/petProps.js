@@ -1,7 +1,7 @@
 // Accessoires 3D des soins des animaux de compagnie (chien, chat, lapin) : gamelle en céramique à son nom (elle se
 // remplit vraiment de croquettes ou d'eau, et se vide quand il mange ou boit), sac de croquettes tenu par notre main
 // qui se penche et verse (les croquettes tombent une à une), carafe qui verse un filet d'eau, friandises (biscuit
-// en os, poisson, bâtonnet de carotte), brosse à picots. Chaque fabrique renvoie { group, …, update(dt), dispose() } ;
+// en os ; la sardine et la petite carotte : objects/), brosse à picots. Chaque fabrique renvoie { group, …, update(dt), dispose() } ;
 // ce qu'elle crée est à elle (libéré par dispose).
 
 import * as THREE from 'three';
@@ -9,6 +9,8 @@ import { rippleNormal, softDot, noiseTexture, rng } from './textures.js';
 import { bowlTexture, bagTexture } from './petTextures.js';
 import { holdBar, holdHand } from './holding.js';
 import { petHand } from './petHand.js';
+import { carrotTreat } from './objects/carrot.js';
+import { sardine } from './objects/sardine.js';
 
 const BAG_GRIP = 0.4; // (la main sur le côté du sac : les doigts passent derrière)
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -559,45 +561,10 @@ export function boneTreat(keep, len = 0.07) {
   return g;
 }
 
-/** Friandise en forme de petit poisson (chat), orangée, couchée le long de x (la tête vers +x). */
-export function fishTreat(keep, len = 0.04) {
-  const g = new THREE.Group();
-  const mat = keep(new THREE.MeshStandardMaterial({ color: 0xe0864a, roughness: 0.55 }));
-  const body = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(len * 0.3, 14, 10)), mat));
-  body.scale.set(1.5, 0.75, 0.55);
-  g.add(body);
-  const tail = shadowed(new THREE.Mesh(keep(new THREE.ConeGeometry(len * 0.2, len * 0.32, 4)), mat));
-  tail.rotation.z = -Math.PI / 2;
-  tail.scale.set(1, 1, 0.35);
-  tail.position.x = -len * 0.55;
-  g.add(tail);
-  const eye = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(len * 0.04, 6, 4)), keep(new THREE.MeshStandardMaterial({ color: 0x3a2010 }))), false);
-  eye.position.set(len * 0.3, len * 0.05, len * 0.13);
-  g.add(eye);
-  return g;
-}
-
-/** Bâtonnet de carotte avec un brin de fane (lapin), couché le long de x. */
-export function carrotStick(keep, len = 0.06) {
-  const g = new THREE.Group();
-  const mat = keep(new THREE.MeshStandardMaterial({ color: 0xf07a1e, roughness: 0.5 }));
-  const body = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(len * 0.13, len * 0.06, len, 10)), mat));
-  body.rotation.z = Math.PI / 2;
-  g.add(body);
-  const green = keep(new THREE.MeshStandardMaterial({ color: 0x4c9a34, roughness: 0.6 }));
-  for (let i = 0; i < 3; i++) {
-    const leaf = shadowed(new THREE.Mesh(keep(new THREE.ConeGeometry(len * 0.05, len * 0.6, 5)), green));
-    leaf.position.set(-len * 0.75, (i - 1) * len * 0.05, 0);
-    leaf.rotation.z = Math.PI / 2 + (i - 1) * 0.35;
-    g.add(leaf);
-  }
-  return g;
-}
-
 /** La friandise de chaque espèce. */
 export function treatFor(species, keep, scale = 1) {
-  if (species === 'cat') return fishTreat(keep, 0.04 * scale);
-  if (species === 'rabbit') return carrotStick(keep, 0.06 * scale);
+  if (species === 'cat') return sardine(keep, 0.052 * scale);
+  if (species === 'rabbit') return carrotTreat(keep, 0.06 * scale);
   return boneTreat(keep, 0.075 * scale);
 }
 

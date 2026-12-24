@@ -92,6 +92,15 @@ export function addCarrot(b, { root, frond }, { at, rot, len = 0.12, radius = 0.
   }
 }
 
+/** La carotte qu'on tend, couchée le long de x : le collet et ses fanes vers -x. len : la racine seule (m). */
+export function carrotTreat(keep, len = 0.17) {
+  const g = assembled(keep, (b) => {
+    addCarrot(b, carrotMaterials(keep), { at: [-len / 2, 0, 0], rot: [0, 0, Math.PI / 2], len, radius: len * 0.112, seed: 3, fronds: 6, leaf: len * 0.62 });
+  });
+  g.name = 'carotte';
+  return g;
+}
+
 /** Une botte de carottes pendue à un clou par sa ficelle, en éventail, la pointe en bas. ~0,2 m. */
 export function hungCarrots(keep, seed = 1) {
   const mats = carrotMaterials(keep);

@@ -12,7 +12,9 @@ import * as THREE from 'three';
 import { treatGame, drawCountZone } from './food.js';
 import { withLogic } from './care3d.js';
 import { armDir } from '../../game/care/holding.js';
-import { treatModel, handModel, aimHand } from '../../game/care/props.js';
+import { handModel, aimHand } from '../../game/care/props.js';
+import { apple } from '../../game/care/objects/apple.js';
+import { carrotTreat } from '../../game/care/objects/carrot.js';
 import { visibleLook } from '../../game/models/avatarTeen.js';
 import { nicker, snort } from './feed3d.js';
 import { headShape, headFollow } from './headFrame.js';
@@ -61,7 +63,7 @@ export function treat3dGame(ctx) {
   hand.userData.hand = true;
   sc.scene.add(hand);
   // (posées à plat au creux de la main : la carotte en travers de la paume, la pomme au milieu)
-  const treats = { carrot: treatModel('carrot', own), apple: treatModel('apple', own) };
+  const treats = { carrot: carrotTreat(own), apple: apple(own) };
   for (const tm of Object.values(treats)) hand.add(tm);
   const inHand = {
     carrot: { p: v3(0.012, 0.024, 0.004), r: new THREE.Euler(0, Math.PI / 2 - 0.35, 0), s: 0.85 },

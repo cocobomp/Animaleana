@@ -31,6 +31,7 @@ import { horseView } from './horseReal.js';
 import { cowBuild, cowUdderFill, cowUdderScale, cowModelKind } from '../../sim/cowLook.js';
 import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
+import { BELLY_SPREAD, measureRest, settleCow } from './cowRest.js';
 import { giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
@@ -68,6 +69,8 @@ export const FEED_Y = { penFeeder: 0.62, penTrough: 0.48 };
 const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR', 'R', false]];
 const LEG_BONES = { front: ['humerus', 'radius', 'metacarpus', 'toes'], hind: ['femur', 'tibia', 'metatarsus', 'htoes'] };
 const ONCE_COW = ['moo', 'swat', 'head_shake'];
+/** Moment de « se coucher » où le ventre commence à descendre (0-1 : la croupe arrive au sol). */
+const SETTLE_FROM = 0.5;
 const HOLD_ALL = [0, 1, 2, 3];
 const MOVING = ['walk', 'trot', 'run'];
 const HEAD_BONES = new Set(['head', 'jaw', 'earL', 'earR', 'eyeL', 'eyeR', 'hornL', 'hornR']);
@@ -1172,8 +1175,9 @@ export class RealCowAnim extends RealSheepAnim {
     // (seuils dans le monde aussi, pour le veau et les petites races : posé sous 1,15 cm, levé au-delà de 1,6 cm)
     this.lockWorld = [0.016, 0.0115];
     // (couchée : les sabots des antérieurs repliés, sole tournée vers l'arrière, peuvent passer 2,5 cm dans l'herbe —
-    // sinon ils portaient la vache au-dessus de ses avant-bras ; voir contactClass)
-    this.lieSoleSlack = 0.025;
+    // sinon ils portaient la vache au-dessus de ses avant-bras ; voir contactClass ; 2 cm pour l'adulte, dont les
+    // pieds gardent leur place quand son ventre s'affaisse : settle)
+    this.lieSoleSlack = model.build.stage === 'baby' ? 0.025 : 0.02;
     // (poids de repos des os de la queue : le balancement s'ajoute à la pose du clip)
     this.tailK = model.tailBones.map((_, i, a) => 0.35 + 0.65 * (i / Math.max(1, a.length - 1)));
     // Membres allongés par le gabarit (sheepJoints : avant-bras et canon, jambe et canon × kc) : couchée, ils sont
@@ -1222,6 +1226,23 @@ export class RealCowAnim extends RealSheepAnim {
       ['get_up', 0.55], ['get_up', 0.7]];
   }
 
+  /** Pose où chercher les points de contact : couchée, affaissée sur son ventre comme en jeu. */
+  contactPose(clip, t) {
+    super.contactPose(clip, t);
+    if (clip === 'lie' && this.model.build.stage !== 'baby') this.S.rest ??= measureRest(this);
+    this.settle({ lie_down: t, get_up: t }[clip]);
+  }
+
+  /** Couchée, elle s'affaisse sur son ventre (cowRest.js) ; pas le veau, trop petit pour que ça se voie. */
+  settle(k = null) {
+    if (!this.S.rest) return;
+    const { lie = 0, sleep = 0, ruminate = 0, lie_down: down = 0, get_up: up = 0 } = this.w;
+    const sunk = (part) => THREE.MathUtils.smoothstep(part, SETTLE_FROM, 1);
+    const weight = lie + sleep + ruminate + down * sunk(k ?? this.transK('lie_down')) + up * sunk(1 - (k ?? this.transK('get_up')));
+    settleCow(this, this.S.rest, clamp(weight, 0, 1), clamp(sleep, 0, 1));
+    this.model.spreadBelly?.(BELLY_SPREAD * clamp(weight, 0, 1));
+  }
+
   /** Mamelle (échelle de l'os, aplatie contre le ventre couchée) et poil long étalé au sol couché. */
   applyFleece(dt) {
     const md = this.model;
@@ -1234,11 +1255,12 @@ export class RealCowAnim extends RealSheepAnim {
     const s = cowUdderScale(B, this.udder);
     // (os de la mamelle : couchée, elle s'étale contre le ventre au lieu de traverser le sol — le clip « lie » du GLB
     // l'aplatissait, mais les échelles animées sont retirées : cleanClips)
-    md.udderBone?.scale.set(s * (1 + 0.15 * l), s * (1 - 0.65 * l), s * (1 + 0.15 * l));
+    md.udderBone?.scale.set(s * (1 + 0.15 * l), s * (1 - 0.74 * l), s * (1 + 0.15 * l));
     // (membres du gabarit ramenés à la longueur d'origine, couchée — voir le constructeur)
     const fold = clamp((this.w.lie ?? 0) + (this.w.sleep ?? 0) + (this.w.ruminate ?? 0) + (this.w.lie_down ?? 0) * this.transK('lie_down')
       + (this.w.get_up ?? 0) * (1 - this.transK('get_up')), 0, 1);
     for (const f of this.legFold ?? []) f.b.scale.setScalar(1 + (f.k - 1) * fold);
+    this.settle();
     if (md.uniforms) md.uniforms.cStyle.value.w = l;
     // (mèches du poil long couchée : rabattues sur les flancs, étalées dans l'herbe — ruminantHair.js ; à moitié
     // seulement : repliée et rabattue tout à fait, la Highland couchée perdait son long poil)

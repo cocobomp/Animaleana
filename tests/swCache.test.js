@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import viteConfig from '../vite.config.js';
 import { gameFiles, hashOf, mainScriptOf, workerSource } from '../tools/build/offline.mjs';
 import { startScreenFirst } from '../tools/build/start-screen.mjs';
-import { fakeCaches, fakeServer, siteFiles, startWorker } from './helpers/fakeWorker.js';
+import { fakeCaches, fakeServer, gameWindow, siteFiles, startWorker } from './helpers/fakeWorker.js';
 
 const V1 = siteFiles('index-un.js');
 const V2 = siteFiles('index-deux.js', { 'sounds/moo.mp3': 'meuh, en mieux' });
@@ -123,11 +123,13 @@ describe('préparer une nouvelle version', () => {
     expect(later.asked.sort()).toEqual(['/index.html', '/sounds/moo.mp3']);
   });
 
-  it('une autre version mise en ligne pendant ce temps : celle-ci s\'arrête, elle ne serait plus d\'un seul morceau', async () => {
-    const caches = fakeCaches();
-    const server = fakeServer([...V1.filter(([path]) => path !== 'index.html'), V2[0]]);
-    await expect(startWorker({ files: V1, caches, server }).install()).rejects.toThrow('autre version');
-    expect(caches.paths(nameOf(V1))).not.toContain('/index.html');
+  it('une autre version mise en ligne pendant ce temps, ou un fichier encore périmé : elle n\'est pas d\'un seul morceau, on attend', async () => {
+    for (const other of ['index.html', 'sounds/moo.mp3']) {
+      const caches = fakeCaches();
+      const server = fakeServer([...V1.filter(([path]) => path !== other), V2.find(([path]) => path === other)]);
+      await expect(startWorker({ files: V1, caches, server }).install()).rejects.toThrow('autre version');
+      expect(caches.paths(nameOf(V1))).not.toContain('/index.html');
+    }
   });
 
   it('elle attend que la page la laisse prendre la main, et dit quelle version elle est', async () => {
@@ -151,9 +153,57 @@ describe('préparer une nouvelle version', () => {
 
   it('une autre fenêtre joue encore avec l\'ancienne : ses fichiers restent là pour elle', async () => {
     const { caches } = await installed(V1);
-    const { server, worker } = await installed(V2, { caches, windows: 2 });
+    const { server, worker } = await installed(V2, { caches, windows: [gameWindow(), gameWindow('/?depuis=ami')] });
     expect(await (await worker.answer('/assets/index-un.js')).text()).toBe('code de index-un.js');
     expect(await (await worker.answer('/sounds/moo.mp3')).text()).toBe('meuh, en mieux');
     expect(server.asked).toEqual([]);
+  });
+
+  it('la page cachée de la connexion Google et un autre site de la même adresse ne sont pas des fenêtres du jeu', async () => {
+    const { caches } = await installed(V1);
+    await installed(V2, { caches, windows: [gameWindow(), gameWindow('/__/auth/iframe', 'nested')] });
+    expect(await caches.keys()).toEqual([nameOf(V2)]);
+  });
+
+  it('une version plus récente se prépare déjà : en prenant la main, celle-ci n\'y touche pas', async () => {
+    for (const registration of [{ installing: {} }, { waiting: {} }]) {
+      const { caches } = await installed(V1);
+      const { worker } = await installed(V2, { caches, registration });
+      expect((await caches.keys()).sort()).toEqual([nameOf(V1), nameOf(V2)].sort());
+      await worker.sweep();
+      expect(await caches.keys()).toHaveLength(2);
+    }
+  });
+
+  it('en service sans être passée par « activate » (iPhone) : la page lui demande le ménage', async () => {
+    const { caches } = await installed(V1);
+    const worker = startWorker({ files: V2, caches, server: fakeServer(V2) });
+    await worker.install();
+    await worker.sweep();
+    expect(await caches.keys()).toEqual([nameOf(V2)]);
+  });
+});
+
+describe('un cache qui manque de place, ou vidé', () => {
+  it('pas la place pour deux versions : la nouvelle prend la main, efface l\'ancienne, puis se remplit', async () => {
+    const caches = fakeCaches({ room: V1.length + 2 });
+    await installed(V1, { caches });
+    const { server, worker } = await installed(V2, { caches });
+    expect(await caches.keys()).toEqual([]);
+    expect(await (await worker.answer('/', 'navigate')).text()).toContain('index-deux.js'); // (du réseau)
+    await worker.settled();
+    expect(caches.paths(nameOf(V2)).sort()).toEqual(V2.map(([path]) => `/${path}`).sort());
+    server.isOnline = false;
+    expect(await (await worker.answer('/', 'navigate')).text()).toContain('index-deux.js');
+  });
+
+  it('vidé : le jeu vient du réseau, et le cache se refait derrière, une seule fois', async () => {
+    const { caches, server, worker } = await installed();
+    await caches.delete(nameOf(V1));
+    await Promise.all([worker.answer('/', 'navigate'), worker.answer('/', 'navigate')]);
+    await worker.settled();
+    expect(server.asked.filter((path) => path === '/models/cow.glb')).toHaveLength(1);
+    server.isOnline = false;
+    expect(await (await worker.answer('/', 'navigate')).text()).toContain('index-un.js');
   });
 });

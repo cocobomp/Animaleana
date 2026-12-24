@@ -47,10 +47,13 @@ let again = false;
 let timer = null;
 let retry = null;
 let signingIn = false;
+let isGoogleOpen = false; // la fenêtre de Google, même quand on n'affiche plus « Connexion… »
 let asking = false;
 const declined = new Set(); // comptes qui ont répondu « plus tard » à la question (pendant cette visite)
 
 export const cloudState = () => state;
+/** Une connexion est en cours : ne pas recharger la page, elle serait à refaire. */
+export const isConnecting = () => isGoogleOpen || state.status === 'loading';
 export const cloudAvailable = () => cloudSupported();
 
 /** Prévient à chaque changement (connexion, synchro…). Renvoie la fonction pour arrêter. */
@@ -155,6 +158,7 @@ export async function signIn() {
   state.notice = null;
   state.status = 'loading';
   signingIn = true;
+  isGoogleOpen = true;
   emit();
   // Filet de sécurité : jamais bloqué sur « Connexion… » (fenêtre perdue, page de Google laissée ouverte…).
   const safety = setTimeout(() => {
@@ -177,6 +181,7 @@ export async function signIn() {
     return false;
   } finally {
     signingIn = false;
+    isGoogleOpen = false;
     clearTimeout(safety);
     if (!ok && state.status === 'loading' && !state.user) {
       state.status = 'off';

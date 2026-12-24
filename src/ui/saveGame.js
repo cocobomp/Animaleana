@@ -219,6 +219,10 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
 // ---------------------------------------------------------------- restaurer
 
 let fileInput = null;
+let isPicking = false; // le choix du fichier de l'appareil est ouvert, par-dessus la page
+
+/** Un fichier est en train d'être choisi : recharger la page le perdrait (src/main.js). */
+export const isPickingFile = () => isPicking;
 
 const readText = (file) => (typeof file.text === 'function' ? file.text() : new Promise((resolve, reject) => {
   const r = new FileReader();
@@ -243,20 +247,24 @@ export const restoreAccept = () => (APP.native && appPlatform() === 'android' ? 
  * prendre sa place.
  */
 export function pickRestoreFile(ui, { broken = null } = {}) {
+  const isOver = () => { isPicking = false; };
   if (!fileInput?.isConnected) {
     fileInput = h('input', { type: 'file', accept: restoreAccept(), class: 'sv-file', tabindex: '-1', 'aria-hidden': 'true' });
     document.body.append(fileInput);
   }
   fileInput.onchange = async () => {
     const file = fileInput.files?.[0];
-    if (!file) return;
     try {
-      await restoreFromFile(ui, file, { broken });
+      if (file) await restoreFromFile(ui, file, { broken });
     } finally {
       fileInput.value = ''; // le même fichier pourra être choisi à nouveau
+      isOver();
     }
   };
+  fileInput.oncancel = isOver;
+  document.addEventListener('pointerdown', isOver, { capture: true, once: true }); // (certains navigateurs ne disent pas qu'on a renoncé)
   fileInput.value = '';
+  isPicking = true;
   fileInput.click();
 }
 
@@ -295,7 +303,7 @@ function updateButton(ui) {
     onClick: async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
-      const r = await checkForUpdate();
+      const r = await checkForUpdate({ isWanted: () => b.isConnected });
       b.disabled = false;
       if (r !== 'ready') ui.toast(t(r === 'none' ? 'sv_updateNone' : UPDATE_TEXTS[r]), 7000);
     },

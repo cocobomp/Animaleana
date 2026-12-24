@@ -35,7 +35,7 @@ async function openPage({ page = 'index-un.js', controller = fakeWorker('index-u
   vi.stubGlobal('location', { reload: vi.fn() });
   vi.stubGlobal('window', { isSecureContext: true });
   vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 16));
-  vi.stubGlobal('addEventListener', (type, fn) => { listeners[type] = fn; });
+  vi.stubGlobal('addEventListener', (type, fn) => { listeners[type] = (event = {}) => fn(event); });
   vi.stubGlobal('document', Object.assign(new EventTarget(), {
     hidden: false, getElementById: () => start, querySelector: () => ({ src: `https://jeu.test/assets/${page}` }),
   }));
@@ -89,6 +89,23 @@ describe('sur l\'accueil', () => {
     expect(env.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('ni sous un doigt posé, ou qui fait défiler ; elle vient quand il est levé (ou si sa levée s\'est perdue)', async () => {
+    env = await openPage();
+    env.arrives('index-deux.js');
+    env.listeners.touchstart({ touches: [{}] });
+    env.listeners.pointercancel?.(); // (le défilement commence)
+    await pass(20 * SECOND);
+    expect(env.reload).not.toHaveBeenCalled();
+    env.listeners.touchend({ touches: [] });
+    await pass(4 * SECOND);
+    expect(env.reload).toHaveBeenCalledTimes(1);
+    env = await openPage();
+    env.arrives('index-deux.js');
+    env.listeners.touchstart({ touches: [{}] });
+    await pass(65 * SECOND);
+    expect(env.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('la page est déjà la nouvelle (première ouverture après une mise en ligne) : le relais se fait sans rien recharger', async () => {
     env = await openPage({ page: 'index-deux.js', controller: fakeWorker(null) }); // (l'ancien service worker ne répond pas)
     const waiting = env.arrives('index-deux.js');
@@ -113,6 +130,23 @@ describe('sur l\'accueil', () => {
     env.arrives('index-trois.js');
     await pass(3 * SECOND);
     expect(env.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('le serveur donne tantôt l\'une, tantôt l\'autre : on ne revient jamais à celle qu\'on a quittée', async () => {
+    const storage = fakeStorage();
+    env = await openPage({ storage });
+    env.arrives('index-deux.js');
+    await pass(3 * SECOND);
+    expect(env.reload).toHaveBeenCalledTimes(1);
+    env = await openPage({ page: 'index-deux.js', controller: fakeWorker('index-deux.js'), storage });
+    env.arrives('index-un.js');
+    await pass(10 * SECOND);
+    expect(env.reload).not.toHaveBeenCalled();
+  });
+
+  it('à l\'ouverture, elle demande le ménage des anciennes versions', async () => {
+    env = await openPage();
+    expect(env.container.controller.asked).toContain('sweep');
   });
 });
 
@@ -172,6 +206,9 @@ describe('demander au serveur', () => {
     expect(await late).toBe('coming');
     registration.installing = null;
     env.arrives('index-deux.js');
+    expect(await updates.checkForUpdate({ isWanted: () => false })).toBe('coming'); // (réglages fermés entre-temps)
+    await pass(SECOND);
+    expect(env.reload).not.toHaveBeenCalled();
     expect(await updates.checkForUpdate()).toBe('ready');
     await pass(SECOND);
     expect(state.isSaved).toBe(1);

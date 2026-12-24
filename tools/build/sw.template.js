@@ -18,6 +18,9 @@ const RETRY_MS = 1500;
 const HASH_BYTES = 8; // (comme dans tools/build/offline.mjs)
 const SCOPE = new URL('./', self.location).pathname;
 
+/** L'appareil n'a plus la place de garder un fichier. */
+class NoRoomError extends Error {}
+
 /** Le début de l'empreinte SHA-256 d'une réponse, écrit comme au build. */
 async function fingerprint(response) {
   const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
@@ -39,8 +42,8 @@ async function download(path) {
   // (dans assets/, un nom n'a qu'un contenu : le navigateur l'a peut-être déjà ; les autres, on demande s'ils ont changé)
   const response = await fetch(path, { cache: path.startsWith('./assets/') ? 'default' : 'no-cache' });
   if (!response.ok) throw new Error(`${path} : ${response.status}`);
-  // Une autre version vient d'être mise en ligne : celle-ci ne serait plus d'un seul morceau, on s'arrête là.
-  if (path === PAGE && await fingerprint(response.clone()) !== FILES[PAGE]) throw new Error(`${path} : autre version`);
+  // Le serveur donne encore le fichier d'avant, ou déjà celui d'après : cette version ne serait plus d'un seul morceau.
+  if (await fingerprint(response.clone()) !== FILES[path]) throw new Error(`${path} : autre version`);
   return response;
 }
 
@@ -56,9 +59,8 @@ async function patiently(task, tries = TRIES) {
 
 async function keep(cache, older, path) {
   if (await cache.match(path)) return; // (téléchargement repris)
-  const known = await fromOlder(older, path);
-  if (known) await cache.put(path, known);
-  else await patiently(async () => cache.put(path, await download(path)));
+  const file = await fromOlder(older, path) ?? await patiently(() => download(path));
+  await cache.put(path, file).catch((cause) => { throw new NoRoomError(path, { cause }); }); // (il est déjà arrivé en entier)
 }
 
 /** Prépare cette version. La page en dernier : quand elle est là, tout y est (src/main.js, « Prêt sans Internet »). */
@@ -69,21 +71,58 @@ async function prepare() {
   const next = async () => {
     while (rest.length) await keep(cache, older, rest.shift());
   };
-  await Promise.all(Array.from({ length: PARALLEL }, next));
+  await Promise.all(Array.from({ length: PARALLEL }, next)).catch((err) => {
+    if (err instanceof NoRoomError) rest.length = 0; // (inutile de télécharger la suite)
+    throw err;
+  });
   await keep(cache, older, PAGE);
 }
 
-/** Cette version prend la main. Si une autre fenêtre joue encore avec l'ancienne, on lui laisse ses fichiers. */
-async function takeOver() {
+/**
+ * Pas la place pour deux versions : celle-ci s'installe sans rien garder. Elle prendra la main, effacera l'ancienne, et se
+ * remplira à l'ouverture suivante (openPage). Sinon, l'appareil resterait pour toujours sur l'ancienne.
+ */
+async function install() {
+  try {
+    await prepare();
+  } catch (err) {
+    if (!(err instanceof NoRoomError)) throw err;
+    await caches.delete(CACHE);
+  }
+}
+
+let filling = null;
+/** Le cache de cette version a été vidé, ou n'a jamais pu être rempli : on le refait pendant que le jeu vient du réseau. */
+function refill() {
+  filling ??= prepare().catch(() => {}).finally(() => { filling = null; });
+  return filling;
+}
+
+/** Les fenêtres du jeu. (La connexion Google ouvre une page cachée à la même adresse : ce n'en est pas une.) */
+async function gameWindows() {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  if (windows.length <= 1) await Promise.all((await olderNames()).map((name) => caches.delete(name)));
+  return windows.filter(({ frameType, url }) => frameType !== 'nested' && new URL(url).pathname.startsWith(SCOPE));
+}
+
+/** Efface les anciennes versions, sauf si une autre fenêtre joue encore avec, ou si une plus récente se prépare à côté. */
+async function sweep() {
+  const { installing, waiting } = self.registration;
+  if (installing || waiting || (await gameWindows()).length > 1) return;
+  await Promise.all((await olderNames()).map((name) => caches.delete(name)));
+}
+
+/** Cette version prend la main. */
+async function takeOver() {
+  await sweep();
   await self.clients.claim();
 }
 
 /** Une page : le jeu vient du cache ; les autres (la politique de confidentialité…) du réseau, ou du cache sans réseau. */
-async function openPage(request, url) {
+async function openPage(event, url) {
+  const { request } = event;
   const cache = await caches.open(CACHE);
   const game = await cache.match(PAGE);
+  if (!game) event.waitUntil(refill());
   if (game && (url.pathname === SCOPE || url.pathname === `${SCOPE}index.html`)) return game;
   try {
     return await fetch(request);
@@ -102,11 +141,13 @@ async function openFile(request) {
   return await cache.match(request, options) ?? await caches.match(request, options) ?? fetch(request);
 }
 
-self.addEventListener('install', (e) => e.waitUntil(prepare()));
+self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('activate', (e) => e.waitUntil(takeOver()));
 self.addEventListener('message', (e) => {
   if (e.data === 'skip-waiting') self.skipWaiting();
   if (e.data === 'version') e.ports[0]?.postMessage(MAIN_SCRIPT);
+  // (sur iPhone, une version qui attendait à la fermeture du jeu est en service au lancement suivant, sans « activate »)
+  if (e.data === 'sweep') e.waitUntil(sweep());
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
@@ -114,5 +155,5 @@ self.addEventListener('fetch', (e) => {
   // Autres adresses (Google, Firestore…) et pages réservées de Firebase (/__/auth/handler, /__/auth/iframe…) :
   // le navigateur s'en occupe, jamais le cache (elles prendraient sinon la place du jeu).
   if (url.origin !== self.location.origin || url.pathname.includes('/__/')) return;
-  e.respondWith(e.request.mode === 'navigate' ? openPage(e.request, url) : openFile(e.request));
+  e.respondWith(e.request.mode === 'navigate' ? openPage(e, url) : openFile(e.request));
 });

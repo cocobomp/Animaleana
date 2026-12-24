@@ -884,7 +884,8 @@ export function openSettings(ui) {
           class: 'big',
           onClick: async (e) => {
             e.currentTarget.disabled = true;
-            const r = await checkForUpdate();
+            const { panel } = ui;
+            const r = await checkForUpdate({ isWanted: () => ui.panel === panel });
             if (r === 'ready') return; // (le jeu repart avec elle)
             ui.toast(t(UPDATE_TEXTS[r]), 4500);
             ui.renderPanel();

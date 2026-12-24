@@ -8,8 +8,9 @@ import { Game } from './game/Game.js';
 import { Tutorial } from './ui/tutorial.js';
 import { initUpdates } from './ui/updates.js'; // la nouvelle version s'ouvre toute seule, sur l'accueil
 import { hideStartScreen } from './ui/startScreen.js'; // l'écran de lancement (index.html)
-import { startCloud, syncNow, onCloudChange, cloudState } from './cloud/account.js'; // compte Google facultatif (src/cloud/)
+import { startCloud, syncNow, onCloudChange, cloudState, isConnecting } from './cloud/account.js'; // compte Google facultatif (src/cloud/)
 import { chooseClaims } from './ui/cloudAccount.js';
+import { isPickingFile } from './ui/saveGame.js';
 import { markOpen, markClosed, openElsewhere, newTabId, BEAT_MS } from './sim/openGames.js'; // parties ouvertes (onglets)
 import { startAudience } from './cloud/audience.js'; // 📈 les retours des joueurs, comptés sans identifiant
 import { startFeedback } from './cloud/feedback.js'; // 💌 les avis gardés sur l'appareil repartent
@@ -45,8 +46,8 @@ try {
   throw err;
 }
 ui.attach(game);
-/** L'accueil est affiché, sans rien d'ouvert dessus ni connexion en cours : le jeu peut passer à une nouvelle version. */
-const isHomeFree = () => !game.running && !game.opening && ui.sinceModal() > 0 && cloudState().status !== 'loading'
+/** L'accueil, sans rien d'ouvert, ni connexion ni choix de fichier en cours : le jeu peut passer à une nouvelle version. */
+const isHomeFree = () => !game.running && !game.opening && ui.sinceModal() > 0 && !isConnecting() && !isPickingFile()
   && Boolean(ui.screen.querySelector('.menu.home'));
 // Tutoriel guidé + objectif à l'écran (écoute les événements du jeu).
 ui.tutorial = new Tutorial(ui, game);

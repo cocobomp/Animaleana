@@ -8,11 +8,13 @@ import { showStartScreen } from './startScreen.js';
 
 const LOOK_MS = 1000; // une version attend peut-être : on regarde si c'est le moment
 const CALM_MS = 1500; // aucun doigt posé, aucune touche depuis ce temps
+const HELD_MS = 60000; // (doigt posé dont la levée s'est perdue : on n'attend pas pour toujours)
+const TOUCHES = ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'wheel', 'keydown'];
 const ANSWER_MS = 2000;
 const TAKE_OVER_MS = 4000;
 const DOWNLOAD_MS = 20000; // « Rechercher une mise à jour » : on attend le téléchargement ce temps au plus
 const CHECK_AGAIN_MS = 10 * 60 * 1000; // de retour dans le jeu : on redemande au serveur, pas plus souvent
-const DONE_KEY = 'animaleana.update'; // la version à laquelle on est déjà passé : jamais deux fois de suite la même
+const DONE_KEY = 'animaleana.update'; // les versions déjà ouvertes depuis le lancement : jamais deux fois la même
 
 /** Ce qu'on dit après « Rechercher une mise à jour » (rien pour 'ready' : le jeu repart avec elle). */
 export const UPDATE_TEXTS = {
@@ -51,9 +53,11 @@ async function versionOf(worker) {
   return versions.get(worker);
 }
 
+const openedVersions = () => (sessionStorage.getItem(DONE_KEY) ?? '').split(' ').filter(Boolean);
+
 function isDone(version) {
   try {
-    return sessionStorage.getItem(DONE_KEY) === version;
+    return openedVersions().includes(version);
   } catch {
     return true; // (sans mémoire de l'onglet, on ne risque pas de recharger sans fin : au prochain lancement)
   }
@@ -64,7 +68,8 @@ async function switchTo(version, worker) {
   if (isSwitching) return;
   isSwitching = true;
   try {
-    sessionStorage.setItem(DONE_KEY, version);
+    // (celle d'ici aussi : juste après une mise en ligne, le serveur peut encore donner l'une, puis l'autre)
+    sessionStorage.setItem(DONE_KEY, [...new Set([...openedVersions(), pageVersion(), version])].join(' '));
     save();
   } catch {
     /* on y passe quand même */
@@ -102,12 +107,15 @@ export async function initUpdates({ isHome, onSave }) {
   const container = workers();
   if (APP.native || !container) return;
   let touchedAt = -Infinity;
+  let fingers = 0;
   let checkedAt = performance.now();
-  isAtRest = () => isHome() && performance.now() - touchedAt > CALM_MS;
+  isAtRest = () => isHome() && performance.now() - touchedAt > (fingers ? HELD_MS : CALM_MS);
   save = onSave;
-  const onTouch = () => { touchedAt = performance.now(); };
-  addEventListener('pointerdown', onTouch, true);
-  addEventListener('keydown', onTouch, true);
+  const onTouch = ({ touches }) => {
+    touchedAt = performance.now();
+    if (touches) fingers = touches.length;
+  };
+  for (const type of TOUCHES) addEventListener(type, onTouch, { capture: true, passive: true });
   let hadController = Boolean(container.controller); // (sinon, c'est la première installation : la page est déjà la bonne)
   container.addEventListener('controllerchange', () => {
     isStale = hadController;
@@ -115,6 +123,7 @@ export async function initUpdates({ isHome, onSave }) {
   });
   const registration = await container.ready;
   registration.update().catch(() => {}); // (le navigateur peut attendre longtemps avant de le faire lui-même)
+  container.controller?.postMessage('sweep');
   setInterval(() => look(registration), LOOK_MS);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || performance.now() - checkedAt < CHECK_AGAIN_MS) return;
@@ -136,8 +145,9 @@ function isComplete(worker) {
 /**
  * « Rechercher une mise à jour » : 'ready' (elle s'ouvre tout de suite, partie gardée), 'coming' (elle se télécharge encore),
  * 'none' (déjà la dernière), 'offline' (pas de réseau) ou 'unavailable' (rien d'installé ici : http, développement, appli).
+ * isWanted : faux si on est reparti jouer entre-temps ; elle s'ouvrira alors sur l'accueil.
  */
-export async function checkForUpdate() {
+export async function checkForUpdate({ isWanted = () => true } = {}) {
   const container = workers();
   if (APP.native || !container || !window.isSecureContext) return 'unavailable';
   const registration = await container.getRegistration().catch(() => null);
@@ -148,6 +158,7 @@ export async function checkForUpdate() {
   if (!await isComplete(next)) return 'coming';
   const version = await versionOf(next);
   if (version === pageVersion()) return 'none';
+  if (!isWanted()) return 'coming';
   switchTo(version, next);
   return 'ready';
 }

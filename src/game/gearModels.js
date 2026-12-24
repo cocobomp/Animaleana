@@ -9,6 +9,7 @@ import { BLANKET_COLORS, COLORS, GEAR } from '../sim/gear.js';
 import { loft, solid } from './models/shapes.js';
 import { rayHit, sdfNormal } from './models/sdf.js';
 import { SADDLE_STYLES, TACK_PARTS, flapOutline, sideHorns } from './models/tackModels.js';
+import { cavessonNose } from './models/cavesson.js';
 import { neckRopeGeometry } from './models/neckRope.js';
 import { shellGeometry } from './models/ruminantGear.js';
 import { breastplate } from './models/breastplates.js';
@@ -367,7 +368,7 @@ function buildHorseGear(model, look, gear, add) {
     const hid = halter ? gear.halter.item : null;
     const bid = bridle ? bridle.item : null;
     const rope = hid === 'halterRope';
-    const leatherHalter = hid === 'halterLeather';
+    const leatherHalter = hid === 'halterLeather' || hid === 'cavesson';
     const color = bridle ? gearColor(bridle, LEATHER) : gearColor(gear.halter, BLANKET_COLORS.red);
     const halterMat = hid === 'halterGlitter' ? P.glitterMat : P.nylonMat;
     const strapMat = bridle || leatherHalter ? P.leatherMat(color) : halterMat(color);
@@ -541,6 +542,7 @@ function buildHorseGear(model, look, gear, add) {
       const chin = nose.reduce((a, p) => (p.y < a.y ? p : a));
       if (rope) add(model.head, P.shared('gearKnot', () => new THREE.SphereGeometry(0.011, 8, 6)), strapMat, [chin.x, chin.y - hr * 0.08, chin.z]);
       else add(model.head, new THREE.TorusGeometry(hr * 0.14, hr * 0.03, 6, 12), metal, [chin.x, chin.y - hr * 0.1, chin.z], [0, 0, 0]);
+      if (hid === 'cavesson') cavessonNose({ add, strap, bone: model.head, nose, yc, pad: P.suedeMat(color), metal });
       // (boucles posées sur la sangle, pas dans la joue)
       if (leatherHalter) for (const p of [cR, cL]) add(model.head, P.shared('gearBuckle', () => new THREE.BoxGeometry(0.02, 0.016, 0.006)), metal, p.clone().add(new THREE.Vector3(Math.sign(p.x) * 0.004, 0, 0)).toArray());
       // Anneaux où se rejoignent têtière, sous-gorge et montant, à plat sur la joue, comme sur un vrai licol : ils cachent la

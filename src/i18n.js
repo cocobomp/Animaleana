@@ -25,6 +25,7 @@ import { SCENERY_FR, SCENERY_EN } from './ui/sceneryTexts.js'; // qualité graph
 import { INTERIOR_FR, INTERIOR_EN } from './ui/interiorTexts.js'; // coins des bâtiments où l'on entre (int_*)
 import { PRAISE_FR, PRAISE_EN } from './ui/praiseTexts.js'; // 🤚 « Bravo ! » / « Rassure-le » en selle (pr_*)
 import { LEGMUD_FR, LEGMUD_EN } from './ui/legMudTexts.js'; // 🧦 ses chaussettes de boue (mg_pansage_legmud*)
+import { GROUNDWORK_FR, GROUNDWORK_EN } from './ui/groundworkTexts.js'; // 🐴 le travail à pied
 import { LEAD_FR, LEAD_EN } from './ui/leadTexts.js'; // 🐴 chevaux au licol et au pré, poneys miniatures, amazone
 import { PETS3D_FR, PETS3D_EN } from './ui/pets3dTexts.js'; // soins des compagnons en 3D (mg_*3d)
 import { KEYS_FR, KEYS_EN } from './ui/keysTexts.js'; // ⌨️ les touches sur ordinateur (key_*, ks_*, kc_*)
@@ -46,6 +47,7 @@ import { CROSS_FR, CROSS_EN } from './ui/crossTexts.js'; // 🐾 croisés (cross
 import { PHOTO_PET_FR, PHOTO_PET_EN } from './ui/photoPetTexts.js'; // 📷 son animal d'après une photo (pp_*)
 import { BABIES_FR, BABIES_EN } from './ui/babiesTexts.js'; // 🍼 rencontre, attente, naissance (bb_*, bbm_*, bbb_*)
 import { TEEN_FR, TEEN_EN } from './ui/teenTexts.js'; // mode photo (ph_*), projet d'écurie (pj_*), cross au chrono (cx_*)
+import { WESTERN_FR, WESTERN_EN } from './ui/westernTexts.js'; // 🤠 western et cross
 import { isHurt } from './sim/animal.js'; // (blessé, pas malade : ta)
 
 const fr = {
@@ -299,6 +301,12 @@ const fr = {
   news_title: 'Quoi de neuf ?',
   news_intro: 'Les dernières nouveautés (toutes les autres sont dans ❓ Aide) :',
   news_ok: 'Continuer',
+  news_realSky: 'Un vrai ciel :',
+  news_realSky_d: 'de vrais nuages, différents chaque jour, roses le soir, et tout gris quand l\'orage arrive.',
+  news_groundwork: 'Le travail à pied :',
+  news_groundwork_d: 'mène ton cheval, puis touche «\u00a0Travail à pied\u00a0» : il tourne autour de toi, du pas au galop, et même sans longe.',
+  news_western: 'Le western :',
+  news_western_d: 'les tonneaux au galop, les veaux au lasso, le country en musique. C\'est dans Activités, avec le cross.',
   news_newLight: 'La lumière :',
   news_newLight_d: 'un ciel plus bleu, du relief sur les animaux blancs, et l\'ombre n\'est plus toute noire.',
   news_trueShadows: 'Les ombres :',
@@ -2884,6 +2892,12 @@ const en = {
   news_title: 'What\'s new?',
   news_intro: 'The latest news (everything else is in ❓ Help):',
   news_ok: 'Continue',
+  news_realSky: 'A real sky:',
+  news_realSky_d: 'real clouds, different every day, pink at sunset, and dark grey when a storm rolls in.',
+  news_groundwork: 'Groundwork:',
+  news_groundwork_d: 'lead your horse, then tap "Groundwork": he circles around you, from walk to canter, and even without a line.',
+  news_western: 'Western:',
+  news_western_d: 'barrels at a gallop, calves with a lasso, country set to music. Find it in Activities, along with cross-country.',
   news_newLight: 'The light:',
   news_newLight_d: 'a bluer sky, more depth on white animals, and the shade is no longer pitch black.',
   news_trueShadows: 'Shadows:',
@@ -5105,6 +5119,8 @@ Object.assign(fr, RIDE_CARD_FR); // 🏇 la carte « Ta balade » (src/sim/rideL
 Object.assign(en, RIDE_CARD_EN);
 Object.assign(fr, LEAD_FR); // 🐴 au licol, au pré, amazone (src/sim/leading.js)
 Object.assign(en, LEAD_EN);
+Object.assign(fr, GROUNDWORK_FR); // 🐴 le travail à pied (src/game/Groundwork.js)
+Object.assign(en, GROUNDWORK_EN);
 Object.assign(fr, SCENERY_FR); // qualité graphique (src/ui/qualitySettings.js)
 Object.assign(en, SCENERY_EN);
 Object.assign(fr, INTERIOR_FR); // animalerie, refuge, clinique, maison des animaux (src/game/interiorPlaces.js)
@@ -5153,6 +5169,8 @@ Object.assign(fr, BABIES_FR); // 🍼 les petits (src/sim/babies.js)
 Object.assign(en, BABIES_EN);
 Object.assign(fr, TEEN_FR); // mode photo, projet d'écurie, cross au chrono
 Object.assign(en, TEEN_EN);
+Object.assign(fr, WESTERN_FR);
+Object.assign(en, WESTERN_EN);
 
 const DICTS = { fr, en };
 const LANG_KEY = 'animaleana.lang';

@@ -11,7 +11,7 @@ export class RoadSky {
     this.scene = scene;
     const w = game.world;
     this.home = game.scene;
-    this.lent = [w.sky, w.hemi, w.sun, w.sun.target, w.moon, w.stars, game.weather3d?.rain, game.weather3d?.snow].filter(Boolean);
+    this.lent = [w.sky, w.clouds.mesh, w.hemi, w.sun, w.sun.target, w.moon, w.stars, game.weather3d?.rain, game.weather3d?.snow].filter(Boolean);
     for (const o of this.lent) scene.add(o);
     scene.fog = this.home.fog;
     // (téléphone : la carte d'ombre de la ferme n'a rien à dire ici ; le véhicule a sa tache au sol)

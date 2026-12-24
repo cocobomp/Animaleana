@@ -50,6 +50,7 @@ import { keycaps, openKeysCard, stripWanted, setStripWanted } from './controls.j
 import { controlsHelp } from './keys.js';
 import { HANDS, readHand, setHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { memoriesOf } from '../sim/memories.js'; // 📸 ses souvenirs
+import { groundworkSection } from './groundworkList.js'; // 🐴 travail à pied : sa cocarde, ses exercices
 import { quirksOf, knows, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
 import { starsView, starHowKey, starPerk } from '../sim/horseStars.js'; // ⭐ ses étoiles
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
@@ -318,7 +319,7 @@ function renderAnimal(ui, g, a) {
     careActions.map((x) => btn(`${(a.species === 'horse' && x === 'feed' ? '🌾' : CARE_ICONS[x]) ?? ''} ${actionLabel(a, x)}${money(ui, CARE[x].cost)}`, () => ui.careWithGame(a, x))), // (🌾 le foin du cheval)
   ));
 
-  if (a.species === 'horse' && !a.client && !a.guest) out.push(...daySection(ui, g, a), ...healthSection(ui, g, a, btn), ...galopSection(ui, g), ...quirkSection(a), ...memorySection(ui, a));
+  if (a.species === 'horse' && !a.client && !a.guest) out.push(...daySection(ui, g, a), ...healthSection(ui, g, a, btn), ...galopSection(ui, g), ...groundworkSection(a), ...quirkSection(a), ...memorySection(ui, a));
 
   const acts = [];
   if (sp.actions.includes('play')) acts.push(btn(`⚽ ${t('act_play')}`, () => ui.careWithGame(a, 'play')));

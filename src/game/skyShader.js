@@ -1,6 +1,7 @@
 // Le ciel de la ferme, peint par-dessus le ciel physique de three.js (Sky) : un vrai dégradé (bleu franc en haut, clair
-// et chaud à l'horizon côté soleil), de grands nuages éclairés d'un côté et ombrés dessous, la lueur du crépuscule, la
-// nuit bleue et la brume de l'horizon, raccordée à celle de la scène. World.updateSky règle les couleurs.
+// et chaud à l'horizon côté soleil), le plafond de nuages des ciels couverts, la lueur du crépuscule, la nuit bleue et la
+// brume de l'horizon, raccordée à celle de la scène. World.updateSky règle les couleurs ; les nuages de beau temps :
+// cloudSprites.js.
 // La copie rendue par paintSky éclaire la scène (PMREM) : même ciel, sans disque solaire ni nuages.
 
 import * as THREE from 'three';
@@ -103,7 +104,8 @@ export function paintSky(material, quality) {
     // Part du dégradé peint dans la lumière : aucune à la ferme (peint pour l'œil, il est bien plus sombre que le ciel
     // physique, et tout ce qui est à l'ombre virait au noir) ; les soins le gardent (care/environment.js).
     envPaint: { value: 0 },
-    cloudCover: { value: 0 }, // part du ciel couverte (0 à 1)
+    cloudCover: { value: 0 }, // part du ciel couverte par le plafond de nuages (0 à 1)
+    cloudCrowd: { value: 0 }, // part des nuages de beau temps qu'on voit (0 à 1 : cloudSprites.js)
     cloudLit: color(1, 1, 1),
     cloudShade: color(0.6, 0.62, 0.68),
     cloudTime: gfx.time,

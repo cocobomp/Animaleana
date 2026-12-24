@@ -384,9 +384,7 @@ export class TrailGuide {
     // Pendant la balade, les consignes de l'activité expliquent déjà (et le carnet garde l'explication) :
     // pas de grand message en plus par-dessus.
     if (this.session) return;
-    const text = t(`tg_tuto_${actionId}`);
-    g.ui.toast(text, 10000);
-    g.ui.tutorial?.speak?.(text);
+    g.ui.toast(t(`tg_tuto_${actionId}`), 10000);
   }
 
   accept() {

@@ -1,7 +1,7 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Seize listes : jusqu'à quinze
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Dix-sept listes : jusqu'à quinze
 // versions en une nuit ; avec moins, une partie ne voyait jamais les croisements de races.)
 
 import { h } from './dom.js';
@@ -10,9 +10,11 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval36';
+export const NEWS_ID = 'cheval37';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🐴', key: 'steadyView', horse: true, since: 37 }, // l'écran restait noir quand on montait en selle (rideSettle.js)
+  { icon: '🔇', key: 'noRobotVoice', since: 37 }, // plus de texte lu par une machine, ni de « Ho… » de synthèse
   { icon: '🤚', key: 'pictureMenu', since: 36 }, // le menu d'un animal en images, sur téléphone (animalMenu.js)
   { icon: '🏇', key: 'realMount', horse: true, since: 36 }, // il monte et descend de cheval pour de vrai (mountMove.js)
   { icon: '⭐', key: 'levelCard', since: 36 }, // la carte de chaque niveau, et ce qu'il débloque (levelCard.js)
@@ -133,7 +135,7 @@ export const NEWS = [
 const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 
 /** Les nouveautés venues après la liste vue seen (au plus celles des RECENT_LISTS dernières listes). */
-const RECENT_LISTS = 16;
+const RECENT_LISTS = 17;
 export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - RECENT_LISTS));
 
 /** Au plus MAX_LINES nouveautés : celles à jouer d'abord, puis les retouches de l'image (look), s'il reste de la place. */

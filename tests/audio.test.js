@@ -173,6 +173,7 @@ describe('sons : avec un faux AudioContext', () => {
     const ctx = fakeContext();
     let now = 0;
     const a = make({ context: ctx, clock: () => now });
+    for (const [family, duration] of Object.entries({ 'dog-bark': 0.4, cow: 1.2, sheep: 0.7, goat: 0.5, 'cat-sad': 0.6 })) a.bank.buffers[family] = [{ duration }];
     a.setActive(true);
     expect(a.animal('dog', 'happy', 'medor')).toBe(true);
     expect(a.animal('dog', 'happy', 'medor')).toBe(false); // trop tôt
@@ -192,8 +193,8 @@ describe('sons : avec un faux AudioContext', () => {
     expect(a.animal('cat', 'sad', 'mimi')).toBe(true);
     // Sans identifiant, c'est l'espèce qui compte.
     now = 200;
-    expect(a.animal('rabbit', 'happy')).toBe(true);
-    expect(a.animal('rabbit', 'happy')).toBe(false);
+    expect(a.animal('goat', 'happy')).toBe(true);
+    expect(a.animal('goat', 'happy')).toBe(false);
   });
 
   it('espace les pas et les notifications', () => {
@@ -282,11 +283,12 @@ describe('sons : vrais enregistrements (public/sounds)', () => {
     expect(sad).toBeGreaterThan(1.8);
   });
 
-  it("garde le son fabriqué tant que le fichier n'est pas là", () => {
+  it("se tait tant que le vrai cri n'est pas là : jamais de voix de synthèse", () => {
     const { a, ctx } = withSamples({});
     const osc = count(ctx, 'osc');
-    expect(a.voice('horse', 'happy', {})).toBeGreaterThan(0);
-    expect(count(ctx, 'osc')).toBeGreaterThan(osc);
+    for (const species of SPECIES) for (const mood of MOODS) expect(a.voice(species, mood, {}), `${species} ${mood}`).toBe(0);
+    expect(a.animal('horse', 'happy', 'perle')).toBe(false);
+    expect(count(ctx, 'osc')).toBe(osc);
   });
 
   it('bruits des corvées : espacés, et un frottement fabriqué sans fichier', () => {

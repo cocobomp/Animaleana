@@ -41,7 +41,7 @@
   .hud-more .time-bar { margin: 0 0 4px; }
   .hud-buttons { flex: 0 0 auto; width: auto; }
 
-  /* ---------- la bulle du guide : une phrase, « 1/12 » en petit, « ⋯ » pour Lire et Passer, un bouton */
+  /* ---------- la bulle du guide : une phrase, « 1/12 » en petit, « ⋯ » pour Passer, un bouton */
   #tuto-bubble:not(.quest-bubble) { align-items: center; padding: 6px 6px 6px 10px; gap: 8px; }
   #tuto-bubble:not(.quest-bubble) .tuto-guide { width: 36px; height: 36px; font-size: 1.5rem; align-self: flex-start; margin-top: 4px; }
   #tuto-bubble:not(.quest-bubble, .cheer) .tuto-main { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 6px; align-items: center; }

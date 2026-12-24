@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 
-const TREE_AT = { x: 7.6, z: 19.4 };
+import { FIR_AT } from './townPlaces.js';
+
 const BALLS = [0xc23a3a, 0xd9ae4f, 0xf1ece2, 0x3f6f9c];
 const FLAGS = [0xd9534a, 0xf1e6cf, 0x4c7a5c, 0xe7b74a, 0x4f7fa0];
 const LEAVES = [0xc8702c, 0xd99a3a, 0xa8502a, 0xb98a3c, 0x8f5a2e];
@@ -66,7 +67,7 @@ function star(b, x, y, z, r = 0.34) {
 
 /** Le grand sapin de la place, ses boules et ses lumières. */
 function fir(b, world, rng) {
-  b.local([TREE_AT.x, 0, TREE_AT.z], 0, () => {
+  b.local([FIR_AT.x, 0, FIR_AT.z], 0, () => {
     b.put('planks', new THREE.CylinderGeometry(0.75, 0.6, 0.6, 10), 0x7a5a3e, [0, 0.3, 0]);
     b.put('planks', new THREE.CylinderGeometry(0.16, 0.2, 1, 7), 0x5a4030, [0, 0.9, 0]);
     const H = 6.6;
@@ -95,7 +96,7 @@ function fir(b, world, rng) {
       b.box('paint', [s + 0.01, s * 0.82, 0.05], 0xe7c766, [x, s * 0.4, z], [0, i, 0]);
     });
   });
-  world.colliders.push({ x: TREE_AT.x, z: TREE_AT.z, hw: 1, hd: 1, equip: true });
+  world.colliders.push({ x: FIR_AT.x, z: FIR_AT.z, hw: 1, hd: 1, equip: true });
   return rng;
 }
 

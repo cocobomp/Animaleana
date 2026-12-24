@@ -1550,7 +1550,7 @@ export class CameraRig {
     // Décor qui coupe la vue (concours de beauté : arche d'arrivée, panneau du terrain, cabane du jury, barrières —
     // rig.occluders, posé par Beauty.js) : la caméra se place devant lui au lieu de reculer derrière (avant, l'arche
     // et ses lettres géantes, puis un panneau, cachaient l'enfant et son cheval). Les petites pièces (fanions)
-    // ne comptent pas.
+    // ne comptent pas. userData.closest (m) : jusqu'où elle s'approche (un arbre de la ville : tout près, comme un mur).
     if (this.occluders?.length) {
       _ray.subVectors(want, target);
       const L = _ray.length();
@@ -1559,7 +1559,7 @@ export class CameraRig {
         this.raycaster.set(target, _ray.normalize());
         this.raycaster.far = L;
         const hit = this.raycaster.intersectObjects(this.occluders, true).find((h) => bigVisible(h.object));
-        if (hit) want.copy(target).addScaledVector(_ray, Math.max(2.4, hit.distance - 0.4));
+        if (hit) want.copy(target).addScaledVector(_ray, Math.max(hit.object.userData.closest ?? 2.4, hit.distance - 0.4));
       }
     }
     const ground = world.heightAt(want.x, want.z) + 0.4;

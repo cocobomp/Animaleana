@@ -160,6 +160,28 @@ describe('caméra du jeu', () => {
     expect(rig2.camera.position.x).toBeLessThan(-1.2);
   });
 
+  it('en ville : elle marche devant un arbre de la place, la caméra ne passe jamais dans les feuilles', async () => {
+    const { treeCrowns } = await import('../src/game/town/treeCrowns.js');
+    const crowns = treeCrowns('summer');
+    const [{ position: at, scale }] = crowns;
+    const inLeaves = (q) => Math.hypot((q.x - at.x) / scale.x, (q.y - at.y) / scale.y, (q.z - at.z) / scale.z) < 1;
+    const walk = (occluders) => {
+      const rig = new CameraRig(new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500));
+      Object.assign(rig, { yaw: 0, occluders });
+      const p = { ...rider(null), eyeHeight: 1.6, heading: 0, position: new THREE.Vector3(at.x, 0, at.z + 1.7) };
+      let n = 0;
+      for (let i = 0; i < 180; i++) {
+        p.position.z += 1.4 / 30;
+        rig.update(1 / 30, still(), p, world);
+        if (i > 10 && inLeaves(rig.camera.position)) n += 1;
+      }
+      return n;
+    };
+    expect(walk(null)).toBeGreaterThan(30);
+    expect(walk(crowns)).toBe(0);
+    expect(treeCrowns('winter')).toHaveLength(1);
+  });
+
   it('concours de beauté : un grand décor entre la caméra et l\'enfant (arche, panneau) la fait passer devant, pas derrière', () => {
     const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500);
     const rig = new CameraRig(cam);

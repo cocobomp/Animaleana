@@ -52,8 +52,9 @@ export const STALLS = [
   { kind: 'cheese', x: -5.6, z: 17.4, rot: Math.PI / 2 },
   { kind: 'bread', x: -5.6, z: 13.4, rot: Math.PI / 2 },
 ];
-/** Les arbres de la place, chacun dans son banc rond. */
-export const BENCH_TREES = [{ x: 10.2, z: 21.6 }, { x: 11.4, z: 10.6 }, { x: -3.2, z: 5.4 }];
+/** Les arbres de la place, chacun dans son banc rond (s : sa taille) ; en hiver, le grand sapin. */
+export const BENCH_TREES = [{ x: 10.2, z: 21.6, s: 0.62 }, { x: 11.4, z: 10.6, s: 0.67 }, { x: -3.2, z: 5.4, s: 0.72 }];
+export const FIR_AT = { x: 7.6, z: 19.4 };
 export const LAMPS = [{ x: -2.6, z: 25.6 }, { x: 7, z: 25.6 }, { x: 14.6, z: 15.6 }, { x: -7.2, z: 2.4 }, { x: 0.9, z: -9.6 }, { x: -7.2, z: -15.4 }, { x: 0.9, z: -22.6 }, { x: -7.2, z: -30 }, { x: 0.9, z: -38.4 }];
 export const STREET_BENCHES = [{ x: 0.8, z: -17.6, rot: -Math.PI / 2 }, { x: -7.3, z: -25.4, rot: Math.PI / 2 }, { x: 6.6, z: 22.8, rot: Math.PI }];
 /** Les tables du café, sur la place. */

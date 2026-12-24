@@ -10,6 +10,7 @@ import { CatPack } from './CatPack.js';
 import { DogPark } from './DogPark.js';
 import { TownFolk } from './TownFolk.js';
 import { DOG_PARK, onPaving, TOWN_START } from './townPlaces.js';
+import { treeCrowns } from './treeCrowns.js';
 
 const DOOR_REACH = 1.2; // (m)
 const DOOR_OUT = 1.4; // (m) : devant la porte
@@ -41,6 +42,7 @@ export class Town {
     this.folk = null; // les passants
     this.pack = null; // le sac à dos des chats
     this.park = null; // le petit parc à chiens
+    this.crowns = null; // les arbres que la caméra évite
   }
 
   /** En ville en ce moment ? */
@@ -114,6 +116,7 @@ export class Town {
     this.worldGroup = g.world.group;
     document.body.classList.toggle('in-town', this.active);
     if (!this.active) return;
+    this.crowns = treeCrowns(g.season);
     const dogs = [...g.entities.values()].filter((e) => e.data.species === 'dog');
     dogs.forEach((e, i) => { e.heelSlot = HEELS[i % HEELS.length]; });
     this.park = new DogPark(g, dogs);
@@ -132,6 +135,8 @@ export class Town {
     this.folk = null;
     this.pack = null;
     this.park = null;
+    this.crowns = null;
+    if (this.game.rig) this.game.rig.occluders = null;
   }
 
   /** Les portes : le bouton d'action quand on est devant. */
@@ -177,6 +182,7 @@ export class Town {
     if (this.isFirstVisit && g.interiors.inside) this.foundShop();
     this.pack?.update(dt);
     this.park.update(dt);
+    g.rig.occluders = g.interiors.inside ? null : this.crowns;
     this.folk.show(!g.interiors.inside);
     this.folk.update(dt);
   }

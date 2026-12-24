@@ -40,4 +40,11 @@ describe("l'enrobé de la ville", () => {
     expect(compiled(rest).fragmentShader).toContain('uBeam');
     expect(compiled(town).fragmentShader).not.toContain('vec3(0.105, 0.106, 0.109)');
   });
+
+  it('ses fissures suivent les bandes, sans les boucles de celles de la route', () => {
+    const [road, town] = [tarMaterial(), townTarMaterial()].map((m) => compiled(m).fragmentShader);
+    expect(road).not.toContain('seamAt');
+    expect(town).toContain('abs(x - seamAt)');
+    expect(town.match(/float crack =/g)).toHaveLength(1);
+  });
 });

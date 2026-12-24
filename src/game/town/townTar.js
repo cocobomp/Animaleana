@@ -5,7 +5,7 @@ import { tarMaterial } from '../road/roadGround.js';
 import { calmWetGlare } from '../wetGlare.js';
 
 // (voir TRIP_TAR, roadGround.js)
-const LOOK = { color: [0.172, 0.166, 0.157], patch: { wide: 2.6, long: 6, share: 0.12, tone: 0.84 }, cracks: 0.45 };
+const LOOK = { color: [0.172, 0.166, 0.157], patch: { wide: 2.6, long: 6, share: 0.12, tone: 0.84 }, cracks: 0.4, seam: 3.6 };
 const SNOW_SLOPE = 0.45; // (pente où la neige tient : snowCap.js, posée par World)
 // (seule la pluie le fait briller : la neige qui le couvre reste mate)
 const SHINE = `roughnessFactor = mix(0.92, 0.42, gWet);

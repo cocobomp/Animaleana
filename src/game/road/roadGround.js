@@ -168,11 +168,19 @@ float dashes(float z, float on, float every) {
   return mix(d, on / every, smoothstep(1.5, 5.0, w));
 }`;
 
-// L'enrobé : sa couleur ; ses reprises (largeur et longueur des cases, en m ; part des cases ; clarté gardée) ; ses fissures.
+// L'enrobé : sa couleur ; ses reprises (largeur et longueur des cases, en m ; part des cases ; clarté gardée) ; la
+// force de ses fissures.
 const TRIP_TAR = { color: [0.105, 0.106, 0.109], patch: { wide: 1.9, long: 23, share: 0.14, tone: 0.62 }, cracks: 0.6 };
 const f = (v) => v.toFixed(3);
 
-const tarColor = ({ color, patch, cracks }) => `#include <color_fragment>
+// Le dessin des fissures. Sur la route : la crête fine d'un bruit, par endroits. Sur un parking, vue de si près, elle ferait des
+// boucles : une fissure y suit en ondulant le joint entre deux bandes d'enrobé (seam : leur largeur, en m).
+const RIDGE_CRACK = `float crack = (1.0 - smoothstep(0.0, 0.014, abs(texture2D(tNoise, vec2(x * 0.11, z * 0.045) + 0.11).b - 0.5))) * smoothstep(0.5, 0.62, wide.b);`;
+const seamCrack = (seam) => `float band = floor(x / ${f(seam)});
+  float seamAt = (band + 0.5) * ${f(seam)} + (texture2D(tNoise, vec2(band * 0.37, z * 0.06) + 0.11).b - 0.5) * 1.1 + (fine.b - 0.5) * 0.08;
+  float crack = (1.0 - smoothstep(0.004, 0.012 + fwidth(x), abs(x - seamAt))) * smoothstep(0.45, 0.6, wide.b);`;
+
+const tarColor = ({ color, patch, cracks, seam }) => `#include <color_fragment>
 {
   float x = vRoad.x;
   float z = vRoad.y;
@@ -205,8 +213,7 @@ const tarColor = ({ color, patch, cracks }) => `#include <color_fragment>
   patchy *= step(inCell.y, len);
   float joint = patchy * (1.0 - smoothstep(0.02, 0.05, min(min(inCell.x, size.x - inCell.x), min(inCell.y, len - inCell.y))));
   col = mix(col, col * ${f(patch.tone)}, patchy);
-  // Fissures : la crête fine d'un bruit, par endroits.
-  float crack = (1.0 - smoothstep(0.0, 0.014, abs(texture2D(tNoise, vec2(x * 0.11, z * 0.045) + 0.11).b - 0.5))) * smoothstep(0.5, 0.62, wide.b);
+  ${seam ? seamCrack(seam) : RIDGE_CRACK}
   col *= 1.0 - max(crack, joint) * ${f(cracks)} * (1.0 - smoothstep(15.0, 60.0, length(vViewPosition)));
   // Marquage usé : ligne du milieu (3 m, 10 m d'écart), lignes de rive.
   float paint = 0.0;

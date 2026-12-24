@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { gfx } from '../gfx.js';
-import { barkMaterial } from './bareTree.js';
+import { barkMaterial } from './barkMaterial.js';
 import { pickByWeight, SPECIES, woodsOf } from './essences.js';
 import { fadeByInstance, fadeCode } from './treeFade.js';
 import { farTreeMaterial, farTreeMesh } from './treeFar.js';

@@ -1,5 +1,5 @@
 Feuillages et écorces des arbres — photos de modèles de Poly Haven (https://polyhaven.com)
-Fichiers du jeu : public/textures/arbres.webp et public/textures/arbres-loin.webp (faits par tools/arbres/atlas.mjs et
+Fichiers du jeu : public/textures/feuillages.webp et public/textures/feuillages-loin.webp (faits par tools/arbres/atlas.mjs et
 tools/arbres/silhouettes.mjs, voir tools/arbres/LISEZMOI.md)
 
 Licence :

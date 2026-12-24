@@ -1,40 +1,49 @@
 // Feuillus de tous les pays, sur la ramure de l'hiver (bareTree.js) : l'arbre garde la même silhouette toute l'année.
-// En feuilles, des grappes tirées de l'atlas (chaque essence a la sienne : grandes ou petites feuilles, étroites,
-// pendantes, fleurs) forment des masses et des trouées ; nu, des rameaux fins prolongent chaque branche et lui font la
-// brume brune des arbres d'hiver. Le bambou pousse à part, en touffe de cannes.
+// En feuilles, des bouts de branche tirés de l'atlas (chaque essence a les siens : chêne, feuilles ovales ou petites,
+// étroites, pendantes, fleurs) se posent sur l'enveloppe de la couronne (crownShape.js) ; nu, des rameaux fins prolongent
+// chaque branche et lui font la brume brune des arbres d'hiver. Le bambou pousse à part, en touffe de cannes.
 
 import * as THREE from 'three';
 
 import { mulberry32 } from '../../sim/rng.js';
 import { bareTreeGeometry } from './bareTree.js';
-import { noise3 } from './shapes.js';
+import { crownOf, crownPlaces } from './crownShape.js';
 import { cellOf } from './treeAtlas.js';
 import { TreeCards } from './treeCards.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-// Cartes d'un arbre en feuilles ou nu, et leur taille (m), par détail ; level : branches faites en volume.
-// (de près, de petites grappes : à 1,5 m, une feuille faisait 20 cm de long et un rameau 7 cm d'épaisseur)
+// Par détail : branches faites en volume (level), cartes et leur taille (m) pour un bout de branche entier (bough), pour
+// une simple grappe (clump), pour des rameaux nus (twig) ; bulge : ce que le milieu d'une carte avance (part de sa taille) ;
+// holes : part des bouts de branche qui manquent (on y voit le ciel et le bois).
 const DETAIL = {
-  near: { level: 2, leaves: 330, size: 1.12, twigs: 132, twig: 1.35 },
-  mid: { level: 1, leaves: 74, size: 2.35, twigs: 52, twig: 2.1 },
+  near: { level: 2, bough: [104, 1.95], clump: [230, 1.22], twig: [104, 1.9], bulge: 0.16, holes: 0.1 },
+  mid: { level: 1, bough: [50, 2.7], clump: [84, 2.05], twig: [42, 2.5], bulge: 0, holes: 0 },
 };
-// Les rameaux pendent sous leur branche, jusqu'à DROOP m : la couronne descend autour du fût.
-const DROOP = 2.5;
-// Masses de feuillage : chaque grappe pousse au plus dense de MASS_TRIES places (un bruit de MASS_FREQ par m) ; les plus
-// denses débordent de MASS_REACH m : des bouquets et des trouées, pas une boule.
-const MASS_TRIES = 3;
-const MASS_FREQ = 0.62;
-const MASS_REACH = 1.6;
-// Une grappe à l'écart (sa troisième voisine à plus de LONELY fois sa taille) se rapproche des autres d'autant (part).
-const LONELY = 0.62;
-const GATHER = 0.6;
-// Ombre au cœur du feuillage (0 : noir), et relief de lumière d'une grappe à l'autre.
-const CORE_SHADE = 0.42;
-const RUFFLE = 0.55;
+// Les cases qui montrent un bout de branche entier, éclairé d'en haut : elles restent droites, à ROLL près (rad).
+const BOUGHS = new Set(['oakBough', 'ovalBough', 'smallBough']);
+const ROLL = 0.55;
+// Ce que la couronne suit du penchant de sa ramure.
+const LEAN = 0.7;
+// Part des cartes au cœur de la couronne, qui la ferment.
+const INNER = 0.15;
+// Une carte regarde dehors, plutôt de côté (part de la pente gardée) ; sous la couronne, vers le sol : on passe dessous,
+// et une branche debout n'y serait qu'un trait. Et un peu ailleurs que sa voisine.
+const LEVEL_OUT = { side: 0.5, under: 1.5 };
+const ASKEW = 1.25;
+// Rien ne pend plus bas (m) : les chevaux et les vaches broutent tout ce qu'ils atteignent.
+const BROWSED = 2.2;
+// Clarté : au plus sombre, ce que la lumière y ajoute, et l'écart d'une carte à l'autre.
+const DARK = 0.24;
+const LIT = 0.92;
+const UNEVEN = 0.22;
+// Relief de lumière d'une carte à l'autre, sur la normale de la couronne.
+const RUFFLE = 0.35;
 // Feuillages légers, que la lumière traverse (olivier, mimosa) : l'ombre du cœur s'y perd d'autant, le dessous voit le ciel.
 const AIRY = { narrow: 0.45, mimosa: 0.35 };
 // Ce qu'un rameau nu prend de la lumière du côté où il est, à côté de celle du ciel.
 const TWIG_SIDE = 0.35;
+// Clarté des rameaux nus : gris-brun, pas plus pâles que les branches qui les portent.
+const TWIG_LIT = 0.34;
 // Bois peint dans l'atlas : clarté.
 const WOOD_SHADE = 0.8;
 
@@ -63,111 +72,85 @@ function addWood(cards, geo, cell) {
   for (const i of geo.index.array) cards.idx.push(base + i);
 }
 
-/** Lumière et normales d'une couronne : éclairée comme un volume, sombre au cœur et dessous. */
-function crownLight(tips, seed) {
-  const box = new THREE.Box3().setFromPoints(tips);
-  const center = box.getCenter(new THREE.Vector3());
-  const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  center.y -= half.y * 0.5; // (les normales s'ouvrent depuis le bas de la couronne)
-  const spread = (p) => new THREE.Vector3((p.x - center.x) / half.x, (p.y - center.y) / (half.y * 1.25), (p.z - center.z) / half.z);
-  return {
-    normalOf: (p) => spread(p).normalize(),
-    shadeOf: (p) => {
-      const far = Math.min(1, spread(p).length());
-      const up = THREE.MathUtils.clamp((p.y - box.min.y) / (half.y * 2), 0, 1);
-      const patch = 1 + (noise3(p.x * 0.9 + seed * 9, p.y * 0.9, p.z * 0.9) - 0.5) * 0.5;
-      return (CORE_SHADE + (1 - CORE_SHADE) * (0.55 * far * far + 0.45 * up)) * patch;
-    },
-  };
-}
-
-/**
- * Où poussent les grappes : au plus dense du feuillage, aucune à l'écart. Rend [{ at, mass (0 à 1) }], du bord du houppier
- * vers le cœur : dessinées dans cet ordre, celles du dedans, cachées, ne coûtent presque rien.
- */
-function leafPlaces(rng, tips, { count, size, seed, normalOf }) {
-  const places = Array.from({ length: count }, (_, i) => {
-    let at = null;
-    let mass = -1;
-    for (let k = 0; k < MASS_TRIES; k++) {
-      const tip = tips[Math.floor(((i + rng()) / count) * tips.length + k * 7) % tips.length];
-      const p = tip.clone().add(new THREE.Vector3((rng() - 0.5) * 1.1, 0.35 - Math.pow(rng(), 1.6) * DROOP, (rng() - 0.5) * 1.1));
-      const dense = noise3(p.x * MASS_FREQ + seed * 5, p.y * MASS_FREQ, p.z * MASS_FREQ);
-      if (dense > mass) [at, mass] = [p, dense];
-    }
-    return { at: at.addScaledVector(normalOf(at), (mass - 0.45) * MASS_REACH), mass };
-  });
-  for (const p of places) {
-    const near = places.filter((o) => o !== p).sort((a, b) => a.at.distanceToSquared(p.at) - b.at.distanceToSquared(p.at)).slice(0, 3);
-    if (near[2].at.distanceTo(p.at) < size * LONELY) continue;
-    const among = near.reduce((sum, o) => sum.add(o.at), new THREE.Vector3()).divideScalar(near.length);
-    p.at.lerp(among, GATHER);
+/** Les deux côtés d'une carte de taille size qui regarde vers out : droite à ROLL près (isUpright), sinon au hasard. */
+function sidesOf(rng, out, { size, isUpright, hang }) {
+  if (hang) {
+    const u = new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.3, rng() - 0.5).setLength(size);
+    return [u, UP.clone().addScaledVector(out, 0.25).multiplyScalar(size * 1.15)];
   }
-  const heart = places.reduce((sum, p) => sum.add(p.at), new THREE.Vector3()).divideScalar(count);
-  return places.sort((a, b) => b.at.distanceToSquared(heart) - a.at.distanceToSquared(heart));
+  const level = THREE.MathUtils.lerp(LEVEL_OUT.side, LEVEL_OUT.under, THREE.MathUtils.smoothstep(-out.y, 0.15, 0.6));
+  const face = new THREE.Vector3(out.x, out.y * level, out.z).normalize().add(new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.6, rng() - 0.5).multiplyScalar(ASKEW)).normalize();
+  const u = new THREE.Vector3().crossVectors(UP, face).normalize().applyAxisAngle(face, (rng() - 0.5) * (isUpright ? 2 * ROLL : 6.28));
+  const v = new THREE.Vector3().crossVectors(face, u);
+  // (une image sur deux est retournée : on ne reconnaît pas la même branche)
+  return [u.multiplyScalar(isUpright && rng() < 0.5 ? -size : size), v.multiplyScalar(size)];
 }
 
-/** Des grappes de feuilles (case cell) sur les rameaux ; hang : des rameaux pendants, dressés dans le bon sens. */
-function addLeaves(cards, tips, { cell, count, size, seed, hang }) {
-  const rng = mulberry32(seed * 71 + 19);
-  const { normalOf, shadeOf } = crownLight(tips, seed);
+/** La couronne d'une forme, portée par sa ramure (tips : le bout de ses branches). */
+function crownFor(shape, tips) {
+  const lean = tips.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(LEAN / tips.length);
+  return crownOf(shape, shape + 1, lean);
+}
+
+/** Le feuillage : des cartes de la case cell sur l'enveloppe de la couronne ; hang : des rameaux pendants. */
+function addLeaves(cards, tips, { cell, shape, d, full, hang }) {
+  const isUpright = BOUGHS.has(cell);
+  const [count, wide] = isUpright ? d.bough : d.clump;
+  const rng = mulberry32(shape * 71 + 90);
+  const crown = crownFor(shape, tips);
   const airy = AIRY[cell] ?? 0;
-  for (const { at, mass } of leafPlaces(rng, tips, { count, size, seed, normalOf })) {
-    const out = normalOf(at);
-    const s = size * (0.72 + rng() * 0.56);
-    // (chaque grappe regarde un peu ailleurs : le houppier accroche la lumière par masses au lieu d'être lisse)
+  for (const { at, out } of crownPlaces(crown, rng, { count: Math.round(count * full), inner: INNER, holes: d.holes })) {
+    const [u, v] = sidesOf(rng, out, { size: wide * (0.78 + rng() * 0.5), isUpright, hang });
+    if (!hang) at.y = Math.max(at.y, BROWSED + (Math.abs(u.y) + Math.abs(v.y)) * 0.42);
     const tilt = new THREE.Vector3(rng() - 0.5, rng() - 0.35, rng() - 0.5).multiplyScalar(RUFFLE * 2).addScaledVector(UP, airy);
-    const face = out.clone().add(new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(1.9)).normalize();
-    let u = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(face).normalize();
-    let v = new THREE.Vector3().crossVectors(face, u);
-    if (hang) {
-      u = new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.3, rng() - 0.5).normalize();
-      v = UP.clone().addScaledVector(out, 0.25);
-    }
-    cards.card(cell, at, u.multiplyScalar(s), v.multiplyScalar(hang ? s * 1.15 : s), {
-      normalOf: (p) => normalOf(p).add(tilt).normalize(),
+    const own = 1 + (rng() - 0.5) * UNEVEN;
+    // (la lumière du bas et du haut de la carte, le reste entre les deux)
+    const [low, high] = [-0.4, 0.4].map((k) => THREE.MathUtils.lerp(crown.lightAt(at.clone().addScaledVector(v, k)), 1, airy));
+    cards.leafage(cell, at, u, v, {
+      bulge: out.clone().multiplyScalar(wide * d.bulge),
+      normalOf: (p) => crown.normalOf(p, out).add(tilt).normalize(),
       look: (p) => {
-        const lit = THREE.MathUtils.lerp(shadeOf(p), 1, airy) * (0.86 + 0.28 * mass);
+        const t = THREE.MathUtils.clamp(p.clone().sub(at).dot(v) / v.lengthSq() + 0.5, 0, 1);
+        const lit = (DARK + LIT * THREE.MathUtils.lerp(low, high, t)) * own;
         return [lit, THREE.MathUtils.clamp(lit - 0.35, 0, 0.8), 1];
       },
     });
   }
 }
 
-/** Les rameaux nus : au bout et au milieu des branches, des brindilles photographiées qui montent vers le ciel. */
-function addTwigs(cards, tips, { count, size, seed }) {
-  const rng = mulberry32(seed * 53 + 7);
-  const { normalOf } = crownLight(tips, seed);
-  for (let i = 0; i < count; i++) {
-    const foot = tips[Math.floor(((i + rng() * 0.9) / count) * tips.length) % tips.length];
-    const out = normalOf(foot);
-    const v = out.clone().multiplyScalar(0.8).addScaledVector(UP, 0.55).add(new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.6, rng() - 0.5)).normalize();
+/** Les rameaux nus : des brindilles qui vont de la branche la plus proche au bord de la couronne. */
+function addTwigs(cards, tips, { shape, d }) {
+  const rng = mulberry32(shape * 53 + 60);
+  const crown = crownFor(shape, tips);
+  const [count, size] = d.twig;
+  for (const { at, out } of crownPlaces(crown, rng, { count, inner: 0, holes: 0 })) {
+    const foot = tips.reduce((best, p) => (p.distanceToSquared(at) < best.distanceToSquared(at) ? p : best));
+    const v = at.clone().sub(foot).setLength(0.8).addScaledVector(out, 0.5).addScaledVector(UP, 0.35).normalize();
     const u = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(v).normalize();
-    const s = size * (0.7 + rng() * 0.55);
-    const lit = 0.75 + rng() * 0.45;
+    const s = THREE.MathUtils.clamp(foot.distanceTo(at) * 1.1, size * 0.65, size * 1.25);
+    const lit = TWIG_LIT * (0.75 + rng() * 0.5);
     // (éclairés surtout par le ciel : pas un rameau crème à côté d'un rameau noir)
     const normal = out.clone().multiplyScalar(TWIG_SIDE).add(UP).normalize();
-    cards.card('twigs', foot.clone().addScaledVector(v, s * 0.45), u.multiplyScalar(s * 1.05), v.multiplyScalar(s), {
-      normalOf: () => normal, look: (p) => [lit, p.y > foot.y + s * 0.2 ? 0.88 : 0.4, 0],
+    cards.card('brushwood', foot.clone().addScaledVector(v, s * 0.42), u.multiplyScalar(s), v.multiplyScalar(s), {
+      normalOf: () => normal, look: (p) => [lit, p.distanceToSquared(foot) > (s * 0.4) ** 2 ? 0.88 : 0.4, 0],
     });
   }
 }
 
 /**
  * Un feuillu de forme shape (0 à 2), 8 m de haut. leaves : case de l'atlas (null : nu) ; bark : écorce de l'atlas
- * (null : sans le bois, que l'arbre proche garde en volume : barkMaterial) ; full : part des grappes.
+ * (null : sans le bois, que l'arbre proche garde en volume : barkMaterial) ; full : part du feuillage.
  */
 export function broadGeometry(shape, detail, { leaves, bark, full = 1, hang = false }) {
   return cached(`broad-${shape}-${detail}-${leaves}-${bark}-${full}`, () => {
     const d = DETAIL[detail];
     const cards = new TreeCards();
     const isLight = detail === 'mid';
+    // (feuilles et rameaux poussent toujours aux mêmes places : l'arbre ne change pas de forme en s'approchant)
+    const { tips } = bareTreeGeometry(shape, 2).userData;
     if (bark) addWood(cards, bareTreeGeometry(shape, leaves ? d.level : 2, isLight), bark);
-    // (les grappes poussent toujours aux mêmes places : l'arbre ne change pas de forme en s'approchant)
-    const { tips } = bareTreeGeometry(shape, 2, isLight).userData;
-    const seed = shape + 1;
-    if (leaves) addLeaves(cards, tips, { cell: leaves, count: Math.round(d.leaves * full), size: d.size, seed, hang });
-    else addTwigs(cards, tips, { count: d.twigs, size: d.twig, seed });
+    if (leaves) addLeaves(cards, tips, { cell: leaves, shape, d, full, hang });
+    else addTwigs(cards, tips, { shape, d });
     return cards.build();
   });
 }

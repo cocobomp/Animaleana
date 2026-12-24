@@ -1,4 +1,4 @@
-// Compose l'atlas des feuillages (public/textures/arbres.webp) à partir de rameaux et de feuilles photographiés
+// Compose l'atlas des feuillages (public/textures/feuillages.webp) à partir de rameaux et de feuilles photographiés
 // (Poly Haven, CC0) : node atlas.mjs <dossier des photos> <sortie.webp> [aperçu.png]. Voir LISEZMOI.md.
 // Couleurs relatives (clarté moyenne 0,5 en linéaire) : la teinte vient de l'arbre et de la saison, sauf les cases
 // « fleuries » (ajonc, mimosa, laurier-rose, bruyère), peintes à leur vraie couleur.
@@ -11,10 +11,11 @@ import { barks } from './ecorces.mjs';
 import { blossom, leaves, maple, twigs } from './feuillus.mjs';
 import { flowers, gorse, heather, mimosa, oleander, plume, tallGrass } from './fleurs.mjs';
 import { photo, piece } from './morceaux.mjs';
+import { bough, brushwood, LEAF } from './rameaux.mjs';
 import { Toile } from './toile.mjs';
 
 const [src, out, vue] = process.argv.slice(2);
-const SIZE = 1024;
+const [WIDE, HIGH] = [2048, 1024];
 const load = (id, d, a) => photo(path.join(src, `${id}-${d}.jpg`), path.join(src, `${id}-${a}.jpg`));
 
 const fir = await load('fir_tree_01', 'twig_diff', 'twig_alpha');
@@ -36,7 +37,7 @@ const LONG = [[600, 560], [900, 600], [750, 640]].map((p) => piece(long, p));
 const DARK = [[287, 800], [437, 830], [607, 800], [583, 235]].map((p) => piece(dark, p));
 const FROND = [piece(jaca, [560, 255], [163, 225]), piece(jaca, [600, 800], [1022, 815]), piece(jaca, [200, 510], [2, 505])];
 
-const T = new Toile(SIZE, SIZE, 2);
+const T = new Toile(WIDE, HIGH, 2);
 
 spruceTop(T, { FIR });
 spruceSide(T, { FIR });
@@ -63,7 +64,14 @@ flowers(T, [896, 896], 161, [
   { petal: [1.25, 0.075, 0.03], heart: [0.05, 0.035, 0.04], n: 5, r: 8.6 }, { petal: [0.2, 0.27, 1.15], heart: [0.1, 0.08, 0.5], n: 8, r: 6 },
   { petal: [1.15, 0.06, 0.03], heart: [0.05, 0.035, 0.04], n: 5, r: 7.4 }, { petal: [1.0, 0.5, 0.95], heart: [0.75, 0.35, 0.6], n: 8, r: 5.2 },
 ]);
+// Les bouts de branche des feuillus (mesures en mètres : la case en montre span ; tuft : rayon d'une touffe ; leaf : longueur d'une feuille).
+const WOOD = [0.3, 0.26, 0.22];
+const CROWN = { span: 2.4, wide: 2.25, high: 2.1, deep: 1.1, tufts: 40, tuft: 0.29, shoots: 9, leaves: 14, leaf: 0.075, slim: 0.55, droop: 0.25, ruffle: 0.75, rise: 0.35, mains: 6, stem: 0.019, wood: WOOD, shape: LEAF.oak };
+bough(T, [1024, 0, 512, 512], 5, CROWN);
+bough(T, [1536, 0, 512, 512], 9, { ...CROWN, tufts: 50, tuft: 0.26, leaf: 0.064, rise: 0.05, droop: 0.5, shape: LEAF.oval });
+bough(T, [1024, 512, 512, 512], 23, { ...CROWN, tufts: 46, tuft: 0.25, shoots: 7, leaves: 15, leaf: 0.05, rise: 0.7, droop: 0.1, stem: 0.014, shape: LEAF.small });
+brushwood(T, [1536, 512, 512, 512], 31, { span: 2.4, high: 2.3, long: 2.05, deep: 1, mains: 4, open: 0.95, stem: 0.013, least: 0.0052, nodes: [9, 6, 3], wood: [0.21, 0.185, 0.16] });
 await barks(T, path.join(src, 'searsia_burchellii-Diffuse.jpg'));
 const { data } = T.bake(0.5);
-await sharp(data, { raw: { width: SIZE, height: SIZE, channels: 4 } }).webp({ quality: 80, alphaQuality: 82, effort: 6, smartSubsample: true }).toFile(out);
-if (vue) await sharp(data, { raw: { width: SIZE, height: SIZE, channels: 4 } }).flatten({ background: '#8fb4e0' }).png().toFile(vue);
+await sharp(data, { raw: { width: WIDE, height: HIGH, channels: 4 } }).webp({ quality: 80, alphaQuality: 82, effort: 6, smartSubsample: true }).toFile(out);
+if (vue) await sharp(data, { raw: { width: WIDE, height: HIGH, channels: 4 } }).flatten({ background: '#8fb4e0' }).png().toFile(vue);

@@ -5,6 +5,8 @@ import { mountainRing } from '../src/game/models/farHills.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { gfx } from '../src/game/gfx.js';
 
+// (m) Demi-côté du terrain, limite où la joueuse s'arrête (World.js), pied des collines.
+const [TERRAIN_HALF, PLAYER_LIMIT, FOOT_OF_HILLS] = [210, 180, 269];
 const ring = (isMountain, look) => mountainRing(isMountain ? 230 : 300, isMountain, 0x77716b, mulberry32(4), look);
 const heights = (mesh) => {
   mesh.geometry.computeBoundingBox();
@@ -27,6 +29,36 @@ describe('les lointains', () => {
     const share = wood / (data.length / 4);
     expect(share).toBeGreaterThan(0.15);
     expect(share).toBeLessThan(0.8);
+  });
+
+  it('au pied, une jupe descend sous le terrain : pas de bande de ciel entre le pré et les collines', () => {
+    const { position } = ring(false, { season: 'summer' }).geometry.attributes;
+    const first = Array.from({ length: 20 }, (_, i) => position.getY(i));
+    expect(Math.max(...first)).toBeLessThan(-10);
+  });
+
+  it('au bout du pré, une haie posée sur le terrain, hors d\'atteinte de la joueuse ; aucune dans un pays sans haies', () => {
+    const GROUND = 3;
+    const border = (far) => {
+      const spots = [];
+      const m4 = new THREE.Matrix4();
+      ring(false, { season: 'summer', woods: 'bocage', rim: () => GROUND, far }).traverse((o) => {
+        for (let i = 0; i < (o.isInstancedMesh ? o.count : 0); i++) {
+          o.getMatrixAt(i, m4);
+          const at = new THREE.Vector3().setFromMatrixPosition(m4);
+          if (Math.max(Math.abs(at.x), Math.abs(at.z)) < TERRAIN_HALF) spots.push(at);
+        }
+      });
+      return spots.filter((at) => Math.hypot(at.x, at.z) < FOOT_OF_HILLS);
+    };
+    const hedge = border({ hedges: true });
+    expect(hedge.length).toBeGreaterThan(100);
+    for (const at of hedge) {
+      expect(Math.max(Math.abs(at.x), Math.abs(at.z))).toBeGreaterThan(PLAYER_LIMIT);
+      expect(at.y).toBeLessThan(GROUND);
+      expect(at.y).toBeGreaterThan(GROUND - 2);
+    }
+    expect(border({ hedges: false })).toHaveLength(0);
   });
 
   it('la neige des champs suit gfx.snowTop, seulement où elle peut tenir', () => {

@@ -6,19 +6,22 @@ import * as THREE from 'three';
 
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
+import { WOOD_SKY } from './barkMaterial.js';
 import { treeAtlas } from './treeAtlas.js';
 
 // (exportés : l'outil des silhouettes, tools/arbres/rendu.mjs, dessine comme le jeu)
 export const ALPHA_CUT = 0.42;
 // Au loin, les réductions de l'image moyennent les trous : l'alpha remonte d'autant par niveau, la couronne garde sa masse.
 export const ALPHA_MIP_BOOST = 0.18;
+// Des rameaux nus, bien moins : ils s'éclaircissent au lieu de se souder en touffes.
+const TWIG_MIP_BOOST = 0.06;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
 const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
 // Reflet du soleil gardé par les feuilles : à contre-jour, le reflet entier blanchissait des branches entières.
 const LEAF_SHINE = 0.15;
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
-const EDGE_ON = [0.1, 0.34];
+export const EDGE_ON = [0.16, 0.44];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
 export const UNDER_SHADE = 0.3;
 // Vent : flexion du haut du fût et frémissement du bout des branches (m).
@@ -78,6 +81,7 @@ if (gSnowTop > 0.01) {
 }`;
 
 const throughLeaves = (capped) => `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse *= mix(${WOOD_SKY}, vec3(1.0), vTree.b);
 #if NUM_DIR_LIGHTS > 0
 {
   vec3 sunDir = directionalLights[0].direction;
@@ -127,7 +131,7 @@ ${capped ? 'uniform float gSnowTop;' : ''}`)
   vec2 mipUv = vMapUv * vec2(textureSize(map, 0));
   vec2 mdx = dFdx(mipUv);
   vec2 mdy = dFdy(mipUv);
-  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * ${ALPHA_MIP_BOOST.toFixed(2)};
+  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * mix(${TWIG_MIP_BOOST.toFixed(2)}, ${ALPHA_MIP_BOOST.toFixed(2)}, vTree.b);
   float edgeOn = smoothstep(${EDGE_ON[0].toFixed(2)}, ${EDGE_ON[1].toFixed(2)}, dot(cardFace, normalize(vViewPosition)));
   diffuseColor.a *= mix(1.0, edgeOn, step(0.5, vTree.b));
 }

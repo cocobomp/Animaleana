@@ -1,10 +1,11 @@
-// L'atlas des arbres et des plantes (public/textures/arbres.webp, tools/arbres) : branches d'épicéa, bouquets de pin,
-// grappes de feuilles, rameaux nus, fleurs et écorces, composés de rameaux photographiés. Une seule image pour toutes
-// les essences : un seul programme, et un appel de dessin par forme d'arbre.
+// L'atlas des arbres et des plantes (public/textures/feuillages.webp, tools/arbres) : branches d'épicéa, bouquets de pin,
+// grappes de feuilles, fleurs et écorces, composés de rameaux photographiés ; à droite, des bouts de branche entiers,
+// feuillus ou nus, dessinés en volume. Une seule image pour toutes les essences : un seul programme, et un appel de
+// dessin par forme d'arbre.
 
 import { lateTexture, TREE_TEX } from '../textureAssets.js';
 
-export const SIZE = 1024;
+export const SIZE = [2048, 1024];
 // (marge d'un pixel et demi : les réductions de l'image ne prennent rien chez la case voisine)
 const INSET = 1.5;
 
@@ -32,19 +33,23 @@ export const CELLS = {
   paleBark: [832, 768, 64, 128],
   birchBark: [896, 768, 64, 128],
   cane: [960, 768, 64, 128],
+  oakBough: [1024, 0, 512, 512], // un bout de branche de chêne, son pied en bas, éclairé d'en haut
+  ovalBough: [1536, 0, 512, 512], // à feuilles ovales : hêtre, tilleul, noisetier
+  smallBough: [1024, 512, 512, 512], // à petites feuilles, plus léger : bouleau, haies
+  brushwood: [1536, 512, 512, 512], // nu, l'hiver
 };
 
 /** Place d'une case dans l'image, en uv : { u, v (coin bas gauche), w, h }. */
 export function cellOf(name) {
   const [x, y, w, h] = CELLS[name];
-  return { u: (x + INSET) / SIZE, v: 1 - (y + h - INSET) / SIZE, w: (w - 2 * INSET) / SIZE, h: (h - 2 * INSET) / SIZE };
+  return { u: (x + INSET) / SIZE[0], v: 1 - (y + h - INSET) / SIZE[1], w: (w - 2 * INSET) / SIZE[0], h: (h - 2 * INSET) / SIZE[1] };
 }
 
 /** Couleur moyenne (linéaire) des cases de feuilles, mesurée par tools/arbres/moyennes.mjs : la teinte s'y rapporte. */
 const MEAN = {
   spruceTop: [0.304, 0.411, 0.103], pine: [0.355, 0.461, 0.159], broad: [0.453, 0.51, 0.187], small: [0.458, 0.521, 0.166],
   narrow: [0.445, 0.494, 0.261], hanging: [0.432, 0.476, 0.245], maple: [0.399, 0.462, 0.248], blossom: [0.629, 0.571, 0.588],
-  grass: [0.372, 0.368, 0.224],
+  grass: [0.372, 0.368, 0.224], oakBough: [0.249, 0.269, 0.21], ovalBough: [0.277, 0.296, 0.234], smallBough: [0.303, 0.322, 0.244],
 };
 
 /** Ce qui ramène la case à un gris moyen, pour que la teinte de l'arbre soit la bonne ; blanc : case déjà à ses couleurs. */

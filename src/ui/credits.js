@@ -350,7 +350,7 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
   },
   {
-    id: 'trees', file: 'textures/arbres.webp, textures/arbres-loin.webp',
+    id: 'trees', file: 'textures/feuillages.webp, textures/feuillages-loin.webp',
     what: { fr: 'Feuillages, aiguilles, rameaux et écorces des arbres de tous les pays', en: 'Leaves, needles, twigs and bark of the trees of every country' },
     title: 'Fir Tree 01 (Rob Tuytel, Rico Cilliers), Pine Tree 01 (Rob Tuytel, Rico Cilliers), Searsia Burchellii (James Ray Cock, Jenelle van Heerden), Searsia Lucida (James Ray Cock, Jenelle van Heerden), Shrub 02 (Rico Cilliers), Shrub 04 (Rico Cilliers), Jacaranda Tree (Rob Tuytel, Rico Cilliers)',
     author: 'Poly Haven', url: 'https://polyhaven.com/models', license: CC0,

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { gfx } from '../src/game/gfx.js';
-import { barkMaterial } from '../src/game/models/bareTree.js';
+import { barkMaterial } from '../src/game/models/barkMaterial.js';
 import { barkRun } from '../src/game/models/barkRun.js';
 import { isBare, leavesOf, SPECIES, WOODS, woodsOf } from '../src/game/models/essences.js';
 import { Grove } from '../src/game/models/grove.js';
@@ -67,7 +67,7 @@ describe('les bois des pays', () => {
   });
 
   it('dans les deux images, aucune case ne déborde ni ne chevauche sa voisine', () => {
-    for (const [boxes, size] of [[Object.values(FAR_CELLS).map((c) => c.at), FAR_SIZE], [Object.values(CELLS), [SIZE, SIZE]]]) {
+    for (const [boxes, size] of [[Object.values(FAR_CELLS).map((c) => c.at), FAR_SIZE], [Object.values(CELLS), SIZE]]) {
       boxes.forEach(([x, y, w, h], i) => {
         expect(x + w).toBeLessThanOrEqual(size[0]);
         expect(y + h).toBeLessThanOrEqual(size[1]);

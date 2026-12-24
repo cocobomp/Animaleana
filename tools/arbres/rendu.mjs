@@ -1,9 +1,9 @@
 // Dessin hors navigateur des mesures d'un arbre (clarté, neige, part de feuille, couverture), vu de côté et sans
-// perspective, avec les photos de l'atlas : ce que silhouettes.mjs range dans arbres-loin.webp.
+// perspective, avec les photos de l'atlas : ce que silhouettes.mjs range dans feuillages-loin.webp.
 import sharp from 'sharp';
 import * as THREE from 'three';
 
-import { ALPHA_CUT, ALPHA_MIP_BOOST, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
+import { ALPHA_CUT, ALPHA_MIP_BOOST, EDGE_ON, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
 import { half, toLinear } from './toile.mjs';
 
 const LUMA = [0.2126, 0.7152, 0.0722];
@@ -42,10 +42,13 @@ function snowAt(p, { snow, leaf, green, under }) {
   return smooth(0, 0.3, snow * (1 - 0.55 * under) * 1.05 - drift * 0.55 + holds);
 }
 
-/** À quel point une carte (coins a, b, c) montre son dessous à une caméra qui regarde vers -z (0 : dessus ou debout). */
-function underOf(a, b, c) {
+/**
+ * Une carte (coins a, b, c) vue par une caméra qui regarde vers -z : à quel point elle montre son dessous (0 : dessus ou
+ * debout), et ce qu'il en reste si elle est vue par la tranche.
+ */
+function seen(a, b, c) {
   const face = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-  return 1 - smooth(-0.65, 0.05, face.z < 0 ? -face.y : face.y);
+  return { under: 1 - smooth(-0.65, 0.05, face.z < 0 ? -face.y : face.y), edgeOn: smooth(...EDGE_ON, Math.abs(face.z)) };
 }
 
 /** Les sommets de la géométrie à l'écran : x, y (pixels) et profondeur. */
@@ -67,11 +70,11 @@ function triangle(out, corners, { at, uv, measures, points }, mips) {
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
   if (Math.abs(area) < 1e-6) return;
   const [ua, ub, uc] = corners.map((i) => [uv.getX(i), uv.getY(i)]);
-  const texels = Math.abs((ub[0] - ua[0]) * (uc[1] - ua[1]) - (uc[0] - ua[0]) * (ub[1] - ua[1])) * mips[0].w ** 2;
+  const texels = Math.abs((ub[0] - ua[0]) * (uc[1] - ua[1]) - (uc[0] - ua[0]) * (ub[1] - ua[1])) * mips[0].w * mips[0].h;
   const lod = Math.max(0, 0.5 * Math.log2(texels / Math.abs(area)));
   const mip = mips[Math.min(mips.length - 1, Math.round(lod))];
   const [pa, pb, pc] = corners.map((i) => points[i]);
-  const under = underOf(pa, pb, pc);
+  const { under, edgeOn } = seen(pa, pb, pc);
   const p = new THREE.Vector3();
   const span = (k, max) => [Math.max(0, Math.floor(Math.min(a[k], b[k], c[k]))), Math.min(max - 1, Math.ceil(Math.max(a[k], b[k], c[k])))];
   const [[x0, x1], [y0, y1]] = [span(0, out.W), span(1, out.H)];
@@ -85,19 +88,22 @@ function triangle(out, corners, { at, uv, measures, points }, mips) {
       const depth = wa * a[2] + wb * b[2] + wc * c[2];
       if (depth >= out.depth[i]) continue;
       const { light, green, alpha } = sample(mip, wa * ua[0] + wb * ub[0] + wc * uc[0], wa * ua[1] + wb * ub[1] + wc * uc[1]);
-      if (alpha * (1 + lod * ALPHA_MIP_BOOST) < ALPHA_CUT) continue;
       const [shade, snow, leaf] = [0, 1, 2].map((k) => wa * measures.getComponent(corners[0], k) + wb * measures.getComponent(corners[1], k) + wc * measures.getComponent(corners[2], k));
+      if (alpha * (1 + lod * ALPHA_MIP_BOOST) * (leaf > 0.5 ? edgeOn : 1) < ALPHA_CUT) continue;
       out.depth[i] = depth;
       p.set(0, 0, 0).addScaledVector(pa, wa).addScaledVector(pb, wb).addScaledVector(pc, wc);
-      out.px.set([light * shade * (1 - UNDER_SHADE * under * leaf), snowAt(p, { snow, leaf, green, under }), leaf, 1], i * 4);
+      out.px.set([light * shade * (1 + (out.gain - 1) * leaf) * (1 - UNDER_SHADE * under * leaf), snowAt(p, { snow, leaf, green, under }), leaf, 1], i * 4);
     }
   }
 }
 
-/** Les mesures (RGBA flottant, prémultiplié) d'une géométrie de cartes, sur w × h pixels ; fine : pixels par côté de pixel. */
-export function render(geometry, mips, camera, { w, h, fine = 4 }) {
+/**
+ * Les mesures (RGBA flottant, prémultiplié) d'une géométrie de cartes, sur w × h pixels ; fine : pixels par côté de pixel ;
+ * gain : ce qui multiplie la clarté des feuilles.
+ */
+export function render(geometry, mips, camera, { w, h, fine = 4, gain = 1 }) {
   const [W, H] = [w * fine, h * fine];
-  const out = { W, H, depth: new Float32Array(W * H).fill(Infinity), px: new Float32Array(W * H * 4) };
+  const out = { W, H, gain, depth: new Float32Array(W * H).fill(Infinity), px: new Float32Array(W * H * 4) };
   const { position, uv, color } = geometry.attributes;
   const points = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
   const parts = { at: project(geometry, camera, W, H), uv, measures: color, points };

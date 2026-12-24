@@ -1,5 +1,5 @@
 // Les arbres au loin : une image à plat par arbre, toujours tournée vers la caméra. Toutes les silhouettes tiennent dans
-// une image (public/textures/arbres-loin.webp, tirée des mêmes formes par tools/arbres/silhouettes.mjs) : un seul appel
+// une image (public/textures/feuillages-loin.webp, tirée des mêmes formes par tools/arbres/silhouettes.mjs) : un seul appel
 // de dessin pour tous les arbres d'un pays, quelles que soient leurs essences. L'image porte des mesures, pas des
 // couleurs : R la clarté (en racine), G la neige au plus fort de l'hiver, B la part de feuille ; la teinte vient de l'arbre.
 
@@ -11,7 +11,7 @@ import { lateTexture, TREE_TEX } from '../textureAssets.js';
 import { leavesOf, SPECIES } from './essences.js';
 import { clearHaze } from './hillNoise.js';
 
-export const FAR_SIZE = [1024, 512];
+export const FAR_SIZE = [1024, 768];
 const INSET = 2;
 // Sous chaque arbre, une marge vide (pixels) : les réductions de l'image ne prennent rien à la case voisine.
 const FOOT = 7;
@@ -25,16 +25,26 @@ export const FAR_CELLS = {
   pine1: { at: [480, 0, 140, 256], wide: 5.7, high: 9.8 },
   pine2: { at: [620, 0, 244, 256], wide: 10.8, high: 10.2 },
   cypress0: { at: [864, 0, 64, 256], wide: 2.4, high: 9.8 },
-  leafy0: { at: [0, 256, 170, 170], wide: 9.4, high: 9.4 },
-  leafy1: { at: [170, 256, 170, 170], wide: 9.4, high: 9.4 },
-  leafy2: { at: [340, 256, 170, 170], wide: 9.4, high: 9.4 },
-  bare0: { at: [510, 256, 170, 170], wide: 9.8, high: 9.8 },
-  bare1: { at: [680, 256, 170, 170], wide: 9.8, high: 9.8 },
-  bare2: { at: [850, 256, 170, 170], wide: 9.8, high: 9.8 },
+  leafy0: { at: [0, 256, 220, 220], wide: 9.4, high: 9.4 },
+  leafy1: { at: [220, 256, 220, 220], wide: 9.4, high: 9.4 },
+  leafy2: { at: [440, 256, 220, 220], wide: 9.4, high: 9.4 },
+  bare0: { at: [0, 476, 220, 220], wide: 9.8, high: 9.8 },
+  bare1: { at: [220, 476, 220, 220], wide: 9.8, high: 9.8 },
+  bare2: { at: [440, 476, 220, 220], wide: 9.8, high: 9.8 },
   gum: { at: [928, 0, 96, 256], wide: 7.1, high: 9.6 },
-  bamboo0: { at: [0, 426, 86, 86], wide: 8.4, high: 8.9 },
-  bush0: { at: [86, 426, 86, 86], wide: 2.5, high: 2.1 },
-  bareBush0: { at: [172, 426, 86, 86], wide: 2.5, high: 2.1 },
+  bamboo0: { at: [916, 256, 108, 114], wide: 8.4, high: 8.9 },
+  bush0: { at: [916, 370, 108, 90], wide: 3.4, high: 2.2 },
+  bareBush0: { at: [916, 460, 108, 90], wide: 3.4, high: 2.2 },
+  // (des arbres serrés en une seule image : un pan de bois, un bout de haie)
+  copse0: { at: [660, 256, 256, 110], wide: 25, high: 10.7 },
+  copse1: { at: [660, 366, 256, 110], wide: 25, high: 10.7 },
+  bareCopse0: { at: [660, 476, 256, 110], wide: 25, high: 10.7 },
+  bareCopse1: { at: [660, 586, 256, 110], wide: 25, high: 10.7 },
+  hedge0: { at: [0, 696, 144, 72], wide: 13.5, high: 6.75 },
+  hedge1: { at: [144, 696, 144, 72], wide: 13.5, high: 6.75 },
+  hedge2: { at: [288, 696, 144, 72], wide: 13.5, high: 6.75 },
+  bareHedge0: { at: [432, 696, 144, 72], wide: 13.5, high: 6.75 },
+  bareHedge1: { at: [576, 696, 144, 72], wide: 13.5, high: 6.75 },
 };
 
 /** Ce que la case montre sous le sol (m) : la marge du pied. */
@@ -53,6 +63,13 @@ export function farCellOf(species, shape, season) {
   return FAR_CELLS[`${form}0`] ? `${form}0` : null;
 }
 
+/** Un pan de bois (copse) ou un bout de haie (hedge) à cette saison : une de ses images, choisie par x (0 à 1). */
+export function groupCellOf(kind, species, season, x) {
+  const name = leavesOf(species, season) ? kind : `bare${kind[0].toUpperCase()}${kind.slice(1)}`;
+  const list = Object.keys(FAR_CELLS).filter((key) => key.replace(/\d$/, '') === name);
+  return list[Math.floor(x * list.length) % list.length];
+}
+
 const uvOf = ([x, y, w, h]) => [(x + INSET) / FAR_SIZE[0], 1 - (y + h - INSET) / FAR_SIZE[1], (w - 2 * INSET) / FAR_SIZE[0], (h - 2 * INSET) / FAR_SIZE[1]];
 
 /** Toujours face à la caméra (la matrice de l'instance ne porte que sa place et sa taille), à l'endroit ou retournée. */
@@ -60,7 +77,9 @@ const FACING = `
 vec3 treeAt = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
 vec2 toEye = normalize(cameraPosition.xz - treeAt.xz + 1e-4);
 vec3 treeRight = vec3(toEye.y, 0.0, -toEye.x);
-float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;`;
+float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;
+// (un arbre seul est rond ; un pan de bois est à peine bombé)
+float bulge = aCell.z * ${(FAR_SIZE[0] / FAR_SIZE[1]).toFixed(4)} > aCell.w * 1.6 ? 0.25 : 1.7;`;
 
 // Le bois (l'image n'en garde que la clarté) ; clarté moyenne des feuilles dans l'image.
 const WOOD = 'vec3(1.12, 0.98, 0.84)';
@@ -94,7 +113,7 @@ vTint = vec3(1.0);
   vTint = instanceColor;
 #endif`)
       .replace('#include <color_vertex>', '')
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(treeRight * position.x * 1.7 + vec3(toEye.x, 0.0, toEye.y) * 0.45 + vec3(0.0, 0.35 + 0.5 * position.y, 0.0));')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(treeRight * position.x * bulge + vec3(toEye.x, 0.0, toEye.y) * 0.45 + vec3(0.0, 0.35 + 0.5 * position.y, 0.0));')
       // (l'éclairage ne doit pas être étiré par la taille de l'arbre)
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(treeRight.x * position.x, position.y, treeRight.z * position.x);');

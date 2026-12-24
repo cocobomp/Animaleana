@@ -58,6 +58,29 @@ export class TreeCards {
   }
 
   /**
+   * Un bout de branche : la même carte, dont le milieu avance de bulge (vecteur) : huit triangles, un léger volume. Sans
+   * bulge : une carte plate.
+   */
+  leafage(cell, at, u, v, { bulge, normalOf, look }) {
+    if (!bulge.lengthSq()) {
+      this.card(cell, at, u, v, { normalOf, look });
+      return;
+    }
+    const c = cellOf(cell);
+    const base = this.pos.length / 3;
+    for (let b = 0; b < 3; b++) {
+      for (let a = 0; a < 3; a++) {
+        const p = at.clone().addScaledVector(u, a / 2 - 0.5).addScaledVector(v, b / 2 - 0.5).addScaledVector(bulge, 1 - Math.abs(a - 1) * 0.6 - Math.abs(b - 1) * 0.6);
+        this.vertex(p, normalOf(p), c.u + (a / 2) * c.w, c.v + (b / 2) * c.h, look(p));
+      }
+    }
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const k = base + b * 3 + a;
+      this.idx.push(k, k + 1, k + 4, k, k + 4, k + 3);
+    }
+  }
+
+  /**
    * Un tronc ou une branche : tube le long de points (rayons), écorce de la case cell ; shade : clarté (ou une par
    * point) ; turns : tours de l'image ; along : images par mètre.
    */

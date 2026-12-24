@@ -14,6 +14,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loft } from './shapes.js';
 import { leatherGrain } from './tackSurface.js';
+import { carvedMat } from './westernLeather.js';
+import { hatModel } from './riderHats.js';
+import { HUNG, fleeceDrape, moreTack } from './tackMore.js';
+import { FENDER, fenderEndOf, fenderGeometry, saddleFork, saddleSkirts, seatInner, seatShell, westernSeat, westernStirrup } from './westernSaddle.js';
 import { stitchGeometry, plateStitchPath } from './tackStitches.js';
 import { paintRopeColor, paintRopeRelief, ropeKnot, ropeTube } from './rope.js';
 import { GEAR, COLORS, SECOND_COLORS } from '../../sim/gear.js';
@@ -22,7 +26,8 @@ import { helmetFit, helmetStraps, STRAP_R } from './avatarHair.js'; // sangles d
 // ---------------------------------------------------------------- textures et matériaux
 
 const texCache = new Map();
-function canvasTex(key, size, draw, repeat = 1) {
+/** Texture peinte par le code, gardée par clé (partagée). */
+export function canvasTex(key, size, draw, repeat = 1) {
   if (texCache.has(key)) return texCache.get(key);
   const c = document.createElement('canvas');
   c.width = size;
@@ -144,34 +149,9 @@ const sparkleTex = () => canvasTex('sparkle', 128, (ctx, n) => {
   }
 }, 3);
 
-/** Cuir repoussé (selle western) : volutes et liseré. */
-const toolingTex = () => canvasTex('tooling', 256, (ctx, n) => {
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, n, n);
-  ctx.strokeStyle = '#5a5a5a';
-  ctx.lineWidth = 3;
-  for (let i = 0; i < 14; i++) {
-    const x = rnd() * n;
-    const y = rnd() * n;
-    const r = 10 + rnd() * 16;
-    ctx.beginPath();
-    ctx.arc(x, y, r, rnd() * 3, rnd() * 3 + 4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(x + r, y, 6, 3, rnd() * 3, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#a8a8a8';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 10; i++) {
-    ctx.beginPath();
-    ctx.arc(rnd() * n, rnd() * n, 6 + rnd() * 10, 0, 4);
-    ctx.stroke();
-  }
-}, 1);
-
 const matCache = new Map();
-function cached(key, make) {
+/** Matière gardée par clé (partagée par tous les modèles). */
+export function cachedMat(key, make) {
   if (!matCache.has(key)) {
     const m = make();
     m.userData.shared = true;
@@ -179,6 +159,7 @@ function cached(key, make) {
   }
   return matCache.get(key);
 }
+const cached = cachedMat;
 
 export const hexOf = (key, fallback = 0x5a3418) => (typeof key === 'number' ? key : COLORS[key] ?? fallback);
 
@@ -248,6 +229,8 @@ const rainMat = (c) => cached(`rain:${hexOf(c)}`, () => new THREE.MeshStandardMa
 // Les géométries allégées ont leur propre entrée dans le cache.
 let LITE = false;
 const q = (full, lite) => (LITE ? lite : full);
+/** Construit-on en ce moment des modèles allégés (withLite) ? */
+export const isLite = () => LITE;
 
 /** Construit des modèles allégés pendant fn() (murs de la sellerie : budget de triangles du téléphone). */
 export function withLite(fn) {
@@ -352,14 +335,31 @@ function flatStrap(pts, halfW, thick = 0.0025) {
 /**
  * Silhouette de chaque selle. len : longueur du siège ; seatW : demi-largeur ; dip : creux ;
  * pommel / cantle : hauteur du pommeau et du troussequin ; flap : [longueur, largeur, avancée (rad)] ;
- * knee : boudins de genou ; blocks : taquets de cuisse ; bags : sacoches ; western : selle western.
+ * knee : boudins de genou ; blocks : taquets de cuisse ; bags : sacoches ; western : selle western (westernSaddle.js :
+ * tool : motif du cuir ; skirt : jupe [longueur, bord arrière, bord avant, arrondi] ; horn : corne [hauteur, rayon du
+ * chapeau, rayon du col] ; swell : fourche [demi-largeur, hauteur] ; stirrup : étrier ; conchos : rosaces [s, t, rayon,
+ * lacets] ; seat : le siège de la deuxième couleur ; silver : coins et corne argentés ; wrap : corne gainée).
  */
 export const SADDLE_STYLES = {
   saddle: { len: 0.46, seatW: 0.13, dip: 0.035, pommel: 0.07, cantle: 0.085, flap: [0.42, 0.3, 0.3], knee: 0.5 },
   saddleDressage: { len: 0.48, seatW: 0.13, dip: 0.055, pommel: 0.08, cantle: 0.12, flap: [0.52, 0.27, 0.06], blocks: true, knee: 0.3 },
   saddleJump: { len: 0.45, seatW: 0.13, dip: 0.02, pommel: 0.065, cantle: 0.06, flap: [0.4, 0.34, 0.5], knee: 1 },
   saddleTrail: { len: 0.5, seatW: 0.155, dip: 0.04, pommel: 0.075, cantle: 0.1, flap: [0.42, 0.32, 0.22], bags: true, quilted: true, knee: 0.4 },
-  saddleWestern: { len: 0.52, seatW: 0.16, dip: 0.05, pommel: 0.1, cantle: 0.13, western: true },
+  // Ranch : large, grandes jupes carrées, cuir tressé, étriers en bois.
+  saddleWestern: {
+    len: 0.53, seatW: 0.16, dip: 0.05, pommel: 0.1, cantle: 0.11,
+    western: { tool: 'basket', skirt: [0.37, -0.33, 0.29, 0], horn: [0.05, 0.042, 0.018], swell: [0.132, 0.042], stirrup: 'wood', wrap: true, conchos: [[-0.23, 0.13, 0.017, true], [0.215, 0.115, 0.017, true], [-0.26, 0.3, 0.015, false]] },
+  },
+  // Barrel : courte et légère, petites jupes rondes, haute corne, siège de couleur.
+  saddleBarrel: {
+    len: 0.532, seatW: 0.158, dip: 0.05, pommel: 0.1, cantle: 0.112,
+    western: { tool: 'flower', skirt: [0.3, -0.26, 0.25, 1], horn: [0.085, 0.034, 0.015], swell: [0.146, 0.054], stirrup: 'light', seat: true, conchos: [[-0.17, 0.12, 0.017, true], [0.18, 0.11, 0.017, true]] },
+  },
+  // Spectacle : grandes jupes sculptées de fleurs, coins, corne et rosaces argentés.
+  saddleShow: {
+    len: 0.54, seatW: 0.164, dip: 0.052, pommel: 0.1, cantle: 0.118,
+    western: { tool: 'flower', skirt: [0.4, -0.35, 0.3, 0.12], horn: [0.048, 0.044, 0.02], swell: [0.136, 0.044], stirrup: 'leather', silver: true, conchos: [[-0.24, 0.13, 0.021, true], [0.22, 0.115, 0.021, true], [-0.2, 0.275, 0.016, false], [-0.09, 0.29, 0.016, false], [0.175, 0.265, 0.016, false]] },
+  },
   saddlePony: { len: 0.38, seatW: 0.11, dip: 0.03, pommel: 0.06, cantle: 0.07, flap: [0.33, 0.25, 0.28], knee: 0.6 },
   saddleRace: { len: 0.3, seatW: 0.1, dip: 0.012, pommel: 0.04, cantle: 0.03, flap: [0.2, 0.2, 0.55], race: true },
   // Amazone : siège plat et large, deux cornes à gauche (fourche fixe et fourche mobile), un seul étrier (gauche).
@@ -527,67 +527,34 @@ function stirrupIron(k = 1) {
   return g;
 }
 
-/** Selle western : pommeau (corne), troussequin haut, grandes jupes, fenders et étriers en bois. */
-function westernSaddle(g, st, color) {
-  const leather = leatherMat(color);
-  const edge = edgeMat(color);
-  const tooled = cached(`tooled:${hexOf(color)}`, () => new THREE.MeshStandardMaterial({
-    color: hexOf(color), roughness: 0.5, bumpMap: toolingTex(), bumpScale: 1.6, side: THREE.DoubleSide,
-  }));
+/** Selle western posée : le siège, et les pièces de westernSaddle.js sur un « tonneau ». */
+function westernSaddle(g, id, st, color) {
+  const w = st.western;
   const y0 = 0.05;
-  const key = `wseat:${st.len}`;
-  const seatGeo = shared(key, () => {
-    const secs = seatSections(st, y0);
-    secs[0].rx = st.seatW * 0.95; // troussequin large et arrondi
-    secs[7].rx = st.seatW * 0.62; // fourche bombée
-    secs[6].rx = st.seatW * 0.8;
-    return loft(secs, { radial: q(18, 10), sub: q(3, 1), exp: 2.4, round: [0.7, 0.4] });
-  });
-  mesh(g, seatGeo, leather);
-  mesh(g, shared(`${key}:inner`, () => {
-    const secs = seatSections(st, y0).slice(1, 6).map((s) => ({ ...s, p: [0, s.p[1] + 0.012, s.p[2]], rx: s.rx * 0.82, ry: 0.012, ryb: 0.012 }));
-    return loft(secs, { radial: q(14, 8), sub: q(3, 1), round: [0.3, 0.3] });
-  }), suedeMat(color));
-  // Corne (pommeau) : col et chapeau.
-  const zH = st.len * 0.45 - 0.02;
-  const yH = y0 + st.dip + st.pommel;
-  mesh(g, shared('hornNeck', () => new THREE.CylinderGeometry(0.018, 0.026, 0.07, 12)), leather, [0, yH + 0.03, zH], [0.25, 0, 0]);
-  mesh(g, shared('hornCap', () => new THREE.CylinderGeometry(0.042, 0.036, 0.016, 18)), edge, [0, yH + 0.068, zH + 0.01], [0.25, 0, 0]);
-  // Jupes (grands pans carrés aux coins arrondis), fenders et étriers.
-  const sk = [0.32, 0.62];
-  const outline = (v) => {
-    const r = v > 0.75 ? Math.sqrt(Math.max(0.05, 1 - ((v - 0.75) / 0.25) ** 2)) : 1;
-    return [-sk[1] * 0.52 * r, sk[1] * 0.48 * r];
-  };
+  const secs = westernSeat(st, seatSections(st, y0));
+  mesh(g, shared(`wseat:${id}`, () => seatShell(st, secs, 1, { radial: q(20, 12), sub: q(3, 2) })), leatherMat(color));
+  mesh(g, shared(`wseat:${id}:inner`, () => seatInner(st, secs, 1, { radial: q(14, 8), sub: q(3, 2) })), suedeMat(w.seat ? SECOND_COLORS[color] ?? color : color));
   const top = y0 + st.dip - 0.005;
+  const F = {
+    k: 1, z0: -st.len * 0.55, z1: st.len * 0.45, rise: (z, h) => y0 + st.dip + h,
+    surf: (side, out) => barrel(side, 0.32, top, st.seatW * 0.5, -0.02, out),
+  };
+  const add = (geo, material, pos = null, quat = null, scale = 1) => {
+    const m = mesh(g, geo, material);
+    if (pos) m.position.copy(pos);
+    if (quat) m.quaternion.copy(quat);
+    m.scale.setScalar(scale);
+  };
+  saddleSkirts(add, F, st, color);
+  saddleFork(add, F, st, color);
   for (const side of [1, -1]) {
-    const map = barrel(side, 0.32, top, st.seatW * 0.85, -0.02);
-    mesh(g, shared(`wskirt:${side}`, () => plate(outline, sk[0], map, 8, 7)), tooled);
-    mesh(g, shared(`wskirtRim:${side}`, () => tube(plateEdge(outline, sk[0], map), 0.004, true, 4)), edge);
-    // Fender : large étrivière en cuir.
-    const fOut = barrel(side, 0.32, top, st.seatW * 0.85, -0.02, 0.014);
-    const fOutline = (v) => [0.02 - 0.065 + v * 0.01, 0.02 + 0.065 - v * 0.012];
-    const flen = 0.5;
-    mesh(g, shared(`fender:${side}`, () => plate(fOutline, flen, fOut, 4, 8)), tooled);
-    mesh(g, shared(`fenderRim:${side}`, () => tube(plateEdge(fOutline, flen, fOut, 6), 0.003, true, 4)), edge);
-    // Étrier en bois (oxbow) au bout du fender.
-    const end = fOut(0.02, flen);
-    const st2 = new THREE.Group();
-    st2.position.set(end[0] + side * 0.01, end[1] - 0.06, end[2]);
-    st2.rotation.z = side * 0.35;
-    g.add(st2);
-    mesh(st2, shared('oxbow', () => new THREE.TorusGeometry(0.06, 0.016, q(6, 4), q(16, 8), Math.PI)), woodMat(), [0, 0, 0], [0, Math.PI / 2, Math.PI]);
-    mesh(st2, shared('oxbowTop', () => new THREE.BoxGeometry(0.03, 0.03, 0.05)), edge, [0, 0.01, 0]);
-    // Conchos (rosaces argentées) et lacets aux coins de la jupe.
-    for (const [s, t] of [[-0.28, 0.05], [0.26, 0.05], [-0.28, 0.27], [0.26, 0.27]]) {
-      const p = barrel(side, 0.32, top, st.seatW * 0.85, -0.02, 0.009)(s, t);
-      const c = mesh(g, shared('concho', () => new THREE.CylinderGeometry(0.018, 0.018, 0.005, 14)), steelMat(), p);
-      c.rotation.z = side * (Math.PI / 2 - 0.4 - t * 1.2);
-      for (const k of [-1, 1]) mesh(g, shared('string', () => new THREE.BoxGeometry(0.006, 0.12, 0.003)), edge, [p[0] + side * 0.004, p[1] - 0.06, p[2] + k * 0.008], [0, 0, side * 0.3]);
-    }
+    add(fenderGeometry(F, side, FENDER.len, w.tool), carvedMat(color, w.tool));
+    const end = fenderEndOf(F, side, FENDER.len);
+    const stirrup = westernStirrup(w.stirrup, color);
+    stirrup.position.set(end[0], end[1] - 0.06, end[2]);
+    stirrup.rotation.y = side * 0.5; // (au repos, il se tourne un peu vers le flanc)
+    g.add(stirrup);
   }
-  // Concho au dos du troussequin.
-  mesh(g, shared('concho', () => new THREE.CylinderGeometry(0.018, 0.018, 0.005, 14)), steelMat(), [0, y0 + st.dip + st.cantle * 0.7, -st.len * 0.55 - 0.012], [Math.PI / 2, 0, 0]);
 }
 
 /** Une selle complète posée (pas de porte-selle). */
@@ -595,7 +562,7 @@ export function saddleModel(id, color) {
   const g = new THREE.Group();
   const st = SADDLE_STYLES[id] ?? SADDLE_STYLES.saddle;
   const c = color ?? GEAR[id]?.colors?.[0] ?? 'brown';
-  if (st.western) westernSaddle(g, st, c);
+  if (st.western) westernSaddle(g, id, st, c);
   else englishSaddle(g, st, c);
   if (st.side) sideHorns(g, (p, geo, mat, pos, rot) => mesh(p, geo, mat, pos, rot), leatherMat(c), [0, 0.05 + st.dip + st.pommel, st.len * 0.45 - 0.02], 1);
   return g;
@@ -875,7 +842,7 @@ export function bellsModel(color) {
 export function blanketModel(id, color) {
   const g = new THREE.Group();
   const c = color ?? GEAR[id]?.colors?.[0] ?? 'navy';
-  const material = id === 'blanketSummer' ? netMat(c) : id === 'blanketRain' ? rainMat(c) : quiltMat(c);
+  const material = { blanketSummer: netMat, blanketRain: rainMat, blanketFleece: fleeceDrape }[id]?.(c) ?? quiltMat(c);
   const len = 0.95;
   // Bas de la couverture : plus long au milieu (le ventre), plus court aux bouts (encolure, queue).
   const drop = (u) => 0.4 + 0.2 * Math.sin(Math.PI * Math.min(1, u * 1.15));
@@ -956,6 +923,7 @@ export function flyMaskModel(color) {
 export function helmetModel(id, color) {
   const g = new THREE.Group();
   const c = color ?? GEAR[id]?.colors?.[0] ?? 'black';
+  if (GEAR[id]?.discipline === 'western') return hatModel(id, c);
   const shell = id === 'helmetSparkle' ? glitterMat(c) : velvetMat(c);
   mesh(g, shared('helmShell', () => new THREE.SphereGeometry(0.115, q(24, 14), q(14, 7), 0, Math.PI * 2, 0, Math.PI * 0.52)), shell, [0, 0, 0], null, [1, 0.95, 1.12]);
   // Visière.
@@ -1054,6 +1022,8 @@ export function tackModel(id, color, opts = {}) {
   if (opts.lite && !LITE) return withLite(() => tackModel(id, color));
   const def = GEAR[id];
   const c = def?.colors?.includes(color) ? color : def?.colors?.[0];
+  const more = moreTack(id, c); // (western et nouveautés classiques)
+  if (more) return more;
   switch (def?.type) {
     case 'saddle': return saddleModel(id, c);
     case 'bridle': return bridleModel(id, c);
@@ -1077,7 +1047,7 @@ export function tackModel(id, color, opts = {}) {
 export function tackMount(id) {
   const t = GEAR[id]?.type;
   if (t === 'saddle') return 'rack';
-  if (t === 'bridle' || t === 'halter' || t === 'neckRope') return 'hook';
+  if (t === 'bridle' || t === 'halter' || t === 'neckRope' || HUNG.has(t)) return 'hook';
   if (t === 'blanket') return 'bar';
   return 'shelf';
 }
@@ -1138,11 +1108,6 @@ export function bakeMeshes(root, keep = null, { occluder = false } = {}) {
 
 // ---------------------------------------------------------------- pièces pour l'équipement porté (gearModels.js)
 
-/** Cuir repoussé de la selle western (jupes, fenders). */
-const tooledMat = (c) => cached(`tooled:${hexOf(c)}`, () => new THREE.MeshStandardMaterial({
-  color: hexOf(c), roughness: 0.5, bumpMap: toolingTex(), bumpScale: 1.6, side: THREE.DoubleSide,
-}));
-
 /** Contour d'un quartier de selle anglaise (v de 0 en haut à 1 en bas) → [s gauche, s droite]. */
 export function flapOutline(st, k = 1) {
   const [L, W, fwd] = st.flap;
@@ -1159,5 +1124,5 @@ export function flapOutline(st, k = 1) {
 export const TACK_PARTS = {
   plate, plateEdge, tube, flatStrap, stirrupIron, seatSections, stitchGeometry, plateStitchPath,
   leatherMat, leatherDS, edgeMat, suedeMat, stitchMat, clothMat, quiltMat, padQuiltMat, nylonMat, rubberMat, steelMat, brassMat,
-  fleeceMat, woodMat, netMat, rainMat, tooledMat, ropeMat, shared,
+  fleeceMat, woodMat, netMat, rainMat, ropeMat, glitterMat, shared,
 };

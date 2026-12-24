@@ -11,7 +11,8 @@ import { drawCountZone, sizeFor } from './food.js';
 import { animalShape } from './draw.js';
 import { withLogic } from './care3d.js';
 import { realCatPose } from '../../game/models/catReal.js';
-import { own, shadowed, holdHand } from '../../game/care/petProps.js';
+import { holdBar } from '../../game/care/holding.js';
+import { own, shadowed } from '../../game/care/petProps.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { paint } from '../../game/care/textures.js';
 import { audio } from '../../game/audio.js';
@@ -188,7 +189,7 @@ export function petFeather3dGame(ctx) {
       stick.quaternion.setFromUnitVectors(v3(0, 1, 0), dir.clone().normalize());
       stick.scale.set(1, len / stickLen, 1);
       const grip = handAt.clone().addScaledVector(dir.normalize(), 0.03);
-      holdHand(hand, grip, v3(0, 0, -1), shoulderFor(sc, grip));
+      holdBar(hand, grip, dir, shoulderFor(sc, grip));
       // le fil : une courbe qui pend du bout de la canne jusqu'à la plume
       const p = lineGeo.attributes.position;
       const f = fGroup.position;

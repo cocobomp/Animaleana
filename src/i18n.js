@@ -34,6 +34,7 @@ import { APP_FR, APP_EN } from './ui/appTexts.js'; // 📱 l'appli des stores (a
 import { SAVEFILES_FR, SAVEFILES_EN } from './ui/saveFilesTexts.js'; // 📱 parties gardées dans des fichiers de l'appli (svf_*)
 import { GL_FR, GL_EN } from './ui/glTexts.js'; // 3D impossible ou perdue (gl_*)
 import { SHELL_FR, SHELL_EN } from './ui/shellTexts.js'; // 📱 bouton retour d'Android (shell_*)
+import { PET_BED_FR, PET_BED_EN } from './ui/petBedTexts.js'; // 🧺 « Son panier » (pb_*)
 import { PARENT_FR, PARENT_EN } from './ui/parentTexts.js'; // 👪 coin des parents, confidentialité (par_*)
 import { RIDING_SCHOOL_FR, RIDING_SCHOOL_EN } from './ui/ridingSchoolTexts.js'; // 🧑‍🏫 cours d'équitation (rs_*), 🎥 vues à cheval (rv_*)
 import { HEN_FR, HEN_EN } from './ui/henTexts.js'; // 🐔 le poulailler et ses œufs
@@ -300,6 +301,14 @@ const fr = {
   news_title: 'Quoi de neuf ?',
   news_intro: 'Les dernières nouveautés (toutes les autres sont dans ❓ Aide) :',
   news_ok: 'Continuer',
+  news_bigTackShop: 'Une sellerie toute neuve :',
+  news_bigTackShop_d: 'trois selles western, des chapeaux de cow-boy, des tapis tissés… Ouvre la sellerie, puis touche « Western ».',
+  news_petBeds: 'À chacun son panier :',
+  news_petBeds_d: 'chaque chien et chaque chat a le sien. Choisis-le sur sa fiche : osier, donut, petite tente, canapé…',
+  news_realHand: 'Ta main, en vrai :',
+  news_realHand_d: 'dans tous les soins, une vraie main qui attrape, caresse et tient les outils.',
+  news_stableInside: 'Dans l\'écurie :',
+  news_stableInside_d: 'des pavés, de la paille, du vrai foin et des selles au mur. Et de vrais troncs à sauter dans les chemins.',
   news_careScenery: 'Pendant les soins :',
   news_careScenery_d: 'du vrai bois, de la vraie paille, de vrais nuages, et de vraies flaques quand il pleut.',
   news_petFaces: 'Chiens et lapins :',
@@ -1238,7 +1247,6 @@ const fr = {
   ridingBareback_f: 'Tu montes {name} à cru : elle galope moins vite. Choisis l\'allure.',
   do_tack: 'Sellerie (selles, couvertures…)',
   tackRoom: 'Sellerie',
-  tackHelp: 'Achète l\'équipement ici, puis mets-le sur tes animaux depuis leur fiche.',
   gearTitle: 'Équipement',
   gearOnAnimals: 'Sur tes animaux',
   gearNothing: 'Rien pour l\'instant',
@@ -2896,6 +2904,14 @@ const en = {
   news_title: 'What\'s new?',
   news_intro: 'The latest news (everything else is in ❓ Help):',
   news_ok: 'Continue',
+  news_bigTackShop: 'A brand new tack shop:',
+  news_bigTackShop_d: 'three western saddles, cowboy hats, woven pads… Open the tack room, then tap “Western”.',
+  news_petBeds: 'A basket for everyone:',
+  news_petBeds_d: 'every dog and every cat has their own. Choose it on their card: wicker, donut, little tent, sofa…',
+  news_realHand: 'Your hand, for real:',
+  news_realHand_d: 'in every care scene, a real hand that grabs, strokes and holds the tools.',
+  news_stableInside: 'Inside the stable:',
+  news_stableInside_d: 'cobbles, straw, real hay and saddles on the wall. And real logs to jump on the trails.',
   news_careScenery: 'While you care for them:',
   news_careScenery_d: 'real wood, real straw, real clouds, and real puddles when it rains.',
   news_petFaces: 'Dogs and rabbits:',
@@ -3735,7 +3751,6 @@ const en = {
   ridingBareback: 'You are riding {name} bareback: a slower canter. Pick the gait.',
   do_tack: 'Tack room (saddles, blankets…)',
   tackRoom: 'Tack room',
-  tackHelp: 'Buy equipment here, then put it on your animals from their card.',
   gearTitle: 'Equipment',
   gearOnAnimals: 'On your animals',
   gearNothing: 'Nothing yet',
@@ -5152,6 +5167,8 @@ Object.assign(fr, GL_FR); // 3D impossible ou perdue (src/ui/noWebGL.js)
 Object.assign(en, GL_EN);
 Object.assign(fr, SHELL_FR); // 📱 bouton retour d'Android (src/native/shell.js)
 Object.assign(en, SHELL_EN);
+Object.assign(fr, PET_BED_FR); // 🧺 paniers des chiens et des chats (src/ui/petBed.js)
+Object.assign(en, PET_BED_EN);
 Object.assign(fr, PARENT_FR); // 👪 coin des parents (src/ui/parentGate.js)
 Object.assign(en, PARENT_EN);
 Object.assign(fr, RIDING_SCHOOL_FR); // 🧑‍🏫 cours d'équitation, 🎥 vues à cheval

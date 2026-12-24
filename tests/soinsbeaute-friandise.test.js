@@ -121,15 +121,22 @@ describe('friandise 3D : il s\'agite sans regarder loin', () => {
 });
 
 describe('friandise 3D : notre bras', () => {
-  it('la manche de la main des soins est fermée aux deux bouts (pas de tube creux)', () => {
+  it('la manche de la main des soins est fermée au bout du bras (pas de tube creux)', () => {
     const keep = [];
     const hand = props.handModel((x) => (keep.push(x), x));
-    const tubes = [];
-    hand.traverse((o) => {
-      if (o.isMesh && o.geometry.type === 'CylinderGeometry') tubes.push(o.geometry.parameters);
-    });
-    expect(tubes.length).toBeGreaterThan(0);
-    for (const p of tubes) expect(p.openEnded).toBe(false);
+    const cloth = hand.getObjectByName('sleeve').children.at(-1).geometry;
+    const p = cloth.attributes.position;
+    const sides = new Map();
+    for (let i = 0; i < cloth.index.count; i += 3) {
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const edge = [cloth.index.getX(i + a), cloth.index.getX(i + b)].sort((x, y) => x - y).join('-');
+        sides.set(edge, (sides.get(edge) ?? 0) + 1);
+      }
+    }
+    // (les seuls bords libres sont sous le bord-côte, au poignet)
+    const open = [...sides].filter(([, n]) => n === 1).map(([edge]) => p.getX(+edge.split('-')[0]));
+    expect(open.length).toBeGreaterThan(0);
+    expect(Math.min(...open)).toBeGreaterThan(-0.1);
     for (const x of keep) x.dispose?.();
   });
 
@@ -142,14 +149,9 @@ describe('friandise 3D : notre bras', () => {
       const hand = sc.scene.children.find((c) => c.userData.hand);
       hand.updateMatrixWorld(true);
       // le bout de la manche : le point le plus loin de la paume, le long du bras
-      let far = null;
-      hand.traverse((o) => {
-        if (o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters.height > 0.3) {
-          far = o.localToWorld(new THREE.Vector3(0, o.geometry.parameters.height / 2, 0));
-          const other = o.localToWorld(new THREE.Vector3(0, -o.geometry.parameters.height / 2, 0));
-          if (other.distanceTo(hand.position) > far.distanceTo(hand.position)) far = other;
-        }
-      });
+      const cloth = hand.getObjectByName('sleeve').children.at(-1);
+      cloth.geometry.computeBoundingBox();
+      const far = cloth.localToWorld(new THREE.Vector3(cloth.geometry.boundingBox.min.x, 0, 0));
       const palm = hand.position.clone().project(sc.camera);
       const end = far.clone().project(sc.camera);
       // (la paume dans l'image ; le bout de la manche dehors, en bas ou à droite)

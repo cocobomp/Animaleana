@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 import { drawOver } from './drawOver.js';
 import { keepFacing } from './facing.js';
+import { fadeSleeve } from './handSleeve.js';
 import { petHand, shoulderFor } from './petHand.js';
 import { aimHand, avatarHand } from './props.js';
 import { own } from './petProps.js';
@@ -24,23 +25,13 @@ const FADE = { from: 0.3, to: 0.66 }; // (dès le poignet, on voyait l'intérieu
 /** Une main d'enfant de 12 cm ; plus petite sur un lapin (elle le cacherait tout entier), à peine plus grande sur un cheval. */
 const handSize = (len) => (len < 1 ? Math.max(HAND.small, 1 - (1 - len) * HAND.grow) : Math.min(HAND.most, 1 + (len - 1) * HAND.big));
 
-/** La manche se fond dans l'image, du coude vers nous. */
-function fadeSleeve(sh) {
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying float vArm;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm = -position.x;');
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying float vArm;')
-    .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 - smoothstep(${FADE.from.toFixed(2)}, ${FADE.to.toFixed(2)}, vArm);\n#include <alphatest_fragment>`);
-}
-
 /** Les matières de la main : dessinées par-dessus ce qu'elle tient (over), la manche en fondu. */
 function dress(mat, over) {
   const isSkin = mat.isMeshPhysicalMaterial || mat.roughness < 0.5; // (la peau, les ongles)
   mat.transparent = !isSkin;
   mat.onBeforeCompile = (sh) => {
     drawOver(sh, over);
-    if (!isSkin) fadeSleeve(sh);
+    if (!isSkin) fadeSleeve(sh, FADE);
   };
   mat.customProgramCacheKey = () => `stroke-hand-v2${isSkin ? '-skin' : '-sleeve'}`;
 }

@@ -1,6 +1,7 @@
 // 🪟 Le jardin vu de dedans, par la porte-fenêtre : ciel, collines, arbres, haie et pelouse, clairs et flous comme dehors
-// quand on regarde dedans. Il suit la saison ; sous la neige, il est blanc. Peint en petit puis agrandi : le flou ne
-// coûte rien (le filtre « blur » des toiles manque à Safari).
+// quand on regarde dedans. Il suit la saison et le temps qu'il fait : blanc sous la neige, gris et mouillé sous la pluie,
+// noyé dans le brouillard. Peint en petit puis agrandi : le flou ne coûte rien (le filtre « blur » des toiles manque à
+// Safari).
 
 import { canvasTex, rng } from './textures.js';
 
@@ -16,6 +17,37 @@ const LOOKS = {
   winter: { sky: ['#c3d3e0', '#efe9df'], hills: ['#b4c0ca', '#a3a894'], tree: [122, 112, 100], hedge: [88, 92, 70], lawn: ['#a3a27a', '#86865e'], shade: '58,58,44', sun: '244,230,190', dots: [] },
 };
 const SNOW = { sky: ['#c6d4e2', '#f0ede8'], hills: ['#dbe5ee', '#c3d0da'], tree: [128, 134, 142], hedge: [92, 104, 96], lawn: ['#eef3f8', '#dde6ef'], shade: '150,172,206', sun: '255,252,244', stone: '236,241,247', dots: [] };
+
+/** Le jardin sans soleil : couleurs éteintes (k : leur clarté, grey : leur part de gris). */
+const DULL = { tree: { k: 0.7, grey: 0.32 }, hedge: { k: 0.68, grey: 0.3 }, lawn: { k: 0.74, grey: 0.26 }, dots: { k: 0.8, grey: 0.3 } };
+const DULL_SKY = ['#8d99a4', '#ced4d7'];
+const DULL_HILLS = ['#a7b1b7', '#8b9890'];
+const VEILS = { sunny: 'rgba(255,249,234,0.2)', dull: 'rgba(196,206,212,0.16)', foggy: 'rgba(206,212,215,0.34)' };
+const FOG = '214,219,221';
+
+const parsed = (v) => {
+  if (Array.isArray(v)) return v;
+  return v.startsWith('#') ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)) : v.split(',').map(Number);
+};
+const dulled = (v, { k, grey }) => {
+  const c = parsed(v);
+  const luma = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  return c.map((x) => Math.round((x + (luma - x) * grey) * k));
+};
+
+/** Le même jardin sous un ciel couvert ; isWhite : la neige reste claire. */
+function overcast(look, isWhite) {
+  const base = { ...look, sky: DULL_SKY, hills: isWhite ? look.hills : DULL_HILLS, shade: isWhite ? '150,162,178' : '30,40,36', sun: '188,199,200' };
+  if (isWhite) return base;
+  return {
+    ...base,
+    stone: '150,153,152',
+    tree: dulled(look.tree, DULL.tree),
+    hedge: dulled(look.hedge, DULL.hedge),
+    lawn: look.lawn.map((v) => `rgb(${dulled(v, DULL.lawn).join(',')})`),
+    dots: look.dots.map((v) => dulled(v, DULL.dots).join(',')),
+  };
+}
 
 const mix = (tint, k) => tint.map((v) => Math.round(Math.min(255, v * k))).join(',');
 
@@ -100,9 +132,25 @@ function paintLawn(c, r, look) {
   for (let i = 0; i < 60 && look.dots.length; i++) dab(c, { x: r() * w, y: h * (AT.lawn - 0.012 + r() * 0.045), r: 1.1 + r() * 1.1, color: look.dots[Math.floor(r() * look.dots.length)] });
 }
 
-/** season : 'spring' | 'summer' | 'autumn' | 'winter' ; isWhite : la neige tient au sol. */
-export function gardenView(season = 'summer', isWhite = false, seed = 9) {
-  const look = isWhite ? SNOW : LOOKS[season] ?? LOOKS.summer;
+/** Le brouillard : tout s'efface au loin, la pelouse devant la porte reste visible. */
+function paintFog(c) {
+  const { w, h } = SMALL;
+  const veil = c.createLinearGradient(0, 0, 0, h);
+  veil.addColorStop(0, `rgba(${FOG},0.97)`);
+  veil.addColorStop(AT.hedge, `rgba(${FOG},0.8)`);
+  veil.addColorStop(AT.lawn + 0.1, `rgba(${FOG},0.45)`);
+  veil.addColorStop(1, `rgba(${FOG},0.1)`);
+  c.fillStyle = veil;
+  c.fillRect(0, 0, w, h);
+}
+
+/**
+ * L'image du jardin. season : 'spring' | 'summer' | 'autumn' | 'winter' ; isWhite : la neige tient au sol ; mood :
+ * 'sunny' | 'dull' (couvert, pluie, orage, neige) | 'foggy' ; seed : un autre jardin.
+ */
+export function gardenView({ season = 'summer', isWhite = false, mood = 'sunny', seed = 9 } = {}) {
+  const clear = isWhite ? SNOW : LOOKS[season] ?? LOOKS.summer;
+  const look = mood === 'sunny' ? clear : overcast(clear, isWhite);
   return canvasTex(SIZE.w, SIZE.h, (c) => {
     const small = document.createElement('canvas');
     small.width = SMALL.w;
@@ -112,10 +160,11 @@ export function gardenView(season = 'summer', isWhite = false, seed = 9) {
     paintFar(s, r, look);
     paintTrees(s, r, look, { isWhite, isBare: isWhite || season === 'winter' });
     paintLawn(s, r, look);
+    if (mood === 'foggy') paintFog(s);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
     c.drawImage(small, 0, 0, SIZE.w, SIZE.h);
-    c.fillStyle = 'rgba(255,249,234,0.2)'; // (la lumière du dehors, qui baigne tout)
+    c.fillStyle = VEILS[mood]; // (la lumière du dehors, qui baigne tout)
     c.fillRect(0, 0, SIZE.w, SIZE.h);
-  }, { key: `garden-view|${isWhite ? 'snow' : season}|${seed}`, repeat: false });
+  }, { key: `garden-view|${isWhite ? 'snow' : season}|${mood}|${seed}`, repeat: false });
 }

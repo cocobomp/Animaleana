@@ -27,7 +27,10 @@ const H = 3;
 const CUT = 1.3;
 export const TACK_HALL = { x0: -3.6, x1: 3.6, z0: -2.4, z1: 2.6 };
 
-/** Où chaque objet du catalogue est exposé : support, position (et repère « où se tenir » pour le toucher). */
+/**
+ * Où chaque objet du catalogue est exposé : support, position (et repère « où se tenir » pour le toucher). Un objet à toi
+ * qui n'est pas dans ces listes prend la place d'un autre (src/sim/tackWall.js).
+ */
 const SADDLES = ['saddleRace', 'saddlePony', 'saddle', 'saddleJump', 'saddleDressage', 'saddleTrail', 'saddleWestern'];
 const HOOKS = ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle', 'halter', 'halterLeather', 'halterRope', 'neckRope'];
 const BLANKETS = ['blanketSummer', 'blanketRain', 'blanket'];
@@ -51,6 +54,21 @@ export function displaySlots() {
   for (const s of SHELVES) out.push({ id: s.id, mount: 'shelf', pos: [s.x, SHELF_Y[s.row] + 0.025, -2.68], stand: [s.x, -2.05] });
   for (const c of COUNTER) out.push({ id: c.id, mount: 'counter', pos: [2.72, 0.97, c.z], stand: [1.75, c.z] });
   return out;
+}
+
+/** Les selles western, plus grandes que les autres : leurs étriers cachaient l'étiquette. */
+const WIDE_SADDLES = ['saddleWestern', 'saddleBarrel', 'saddleShow'];
+const WIDE_SCALE = 0.86;
+
+/** Comment un objet se tient sur son support : place, sens, taille. */
+function holdOf(mount, id) {
+  if (mount === 'rack') return { pos: [0.36, 0.07, 0], rotY: Math.PI / 2, scale: WIDE_SADDLES.includes(id) ? WIDE_SCALE : 1 }; // (le pommeau vers la pièce)
+  if (mount === 'hook') return { pos: [0, -0.02, 0.06], rotY: 0, scale: 1 };
+  if (mount === 'bar') return { pos: [-0.02, 0.02, 0], rotY: -Math.PI / 2, scale: 0.9 };
+  if (mount === 'counter') return { pos: [0, 0, 0], rotY: -Math.PI / 2, scale: id === 'dogCoat' ? 0.9 : 1 };
+  const type = GEAR[id]?.type;
+  const turn = { helmet: 0.5, pad: Math.PI / 2 + 0.05 };
+  return { pos: [0, 0, 0], rotY: turn[type] ?? 0.15, scale: 1 };
 }
 
 /** Étiquette de prix / de propriétaire (256 × 104 px) : deux lignes (nom, puis prix ou « À toi »). */
@@ -384,39 +402,28 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
     fix.position.set(...slot.pos);
     fix.rotation.y = slot.rotY ?? 0;
     fixtures.add(fix);
-    const hold = { pos: [0, 0, 0], rotY: 0, scale: 1 };
     let tagPos;
     let tagRot;
     let flatTag = false; // étiquette posée à plat sur le mur (pas tournée avec le support)
     if (slot.mount === 'rack') {
       flatTag = true;
       saddleRack(fix, wood, metal);
-      hold.pos = [0.36, 0.07, 0];
-      hold.rotY = Math.PI / 2; // le pommeau vers la pièce
       tagPos = [0.035, -0.5, 0];
       tagRot = [0, Math.PI / 2, 0];
     } else if (slot.mount === 'hook') {
       bridleHook(fix, lightWood);
-      hold.pos = [0, -0.02, 0.06];
       tagPos = [0, slot.row ? -1.04 : -0.8, 0.02]; // en quinconce : les crochets sont serrés
       tagRot = [0, 0, 0];
     } else if (slot.mount === 'bar') {
       // Barre à couverture le long du mur : la couverture montre sa face à la pièce.
       add(fix, new THREE.CylinderGeometry(0.02, 0.02, 0.9, 10), metal, [-0.02, 0, 0], [Math.PI / 2, 0, 0]);
       for (const z of [-0.42, 0.42]) add(fix, new THREE.BoxGeometry(0.14, 0.04, 0.04), metal, [0.06, 0, z]);
-      hold.pos = [-0.02, 0.02, 0];
-      hold.rotY = -Math.PI / 2;
-      hold.scale = 0.9;
       tagPos = [0.1, -0.7, 0];
       tagRot = [0, -Math.PI / 2, 0];
     } else if (slot.mount === 'counter') {
-      hold.rotY = -Math.PI / 2;
-      hold.scale = slot.id === 'dogCoat' ? 0.9 : 1;
       tagPos = [-0.33, -0.25, 0];
       tagRot = [0, -Math.PI / 2, 0];
     } else {
-      const type = GEAR[slot.id]?.type;
-      hold.rotY = type === 'helmet' ? 0.5 : type === 'pad' ? Math.PI / 2 + 0.05 : 0.15;
       tagPos = [0, -0.065, 0.225];
       tagRot = [0, 0, 0];
     }
@@ -432,7 +439,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
     hit.visible = false; // invisible, mais le doigt la touche (le rayon ne regarde pas la visibilité)
     hit.userData.noOccluder = true;
     obj.add(hit);
-    displays.set(slot.id, { id: slot.id, index, mount: slot.mount, obj, hold, stand: slot.stand, color: null, visible: true, tagKey: '' });
+    displays.set(slot.id, { slot: slot.id, id: slot.id, index, mount: slot.mount, obj, stand: slot.stand, color: null, visible: true, tagKey: '' });
   });
   bakeMeshes(fixtures);
   const tags = new THREE.Mesh(mergeGeometries(tagGeos), new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.7, transparent: true }));
@@ -453,10 +460,11 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
       const base = new THREE.Group(); // le support (position et rotation de l'emplacement)
       base.position.copy(d.obj.position);
       base.rotation.y = d.obj.rotation.y;
+      const hold = holdOf(d.mount, d.id);
       const holder = new THREE.Group();
-      holder.position.set(...d.hold.pos);
-      holder.rotation.y = d.hold.rotY;
-      holder.scale.setScalar(d.hold.scale);
+      holder.position.set(...hold.pos);
+      holder.rotation.y = hold.rotY;
+      holder.scale.setScalar(hold.scale);
       holder.add(tackModel(d.id, d.color, { lite: true })); // modèle allégé au mur (la fiche montre le détaillé)
       base.add(holder);
       tmp.add(base);
@@ -466,20 +474,22 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   };
 
   /**
-   * Met à jour les objets exposés. list : [{ id, color, visible, name, line, tone }].
-   * L'étiquette ne se redessine que si son texte change ; les objets seulement si une couleur change.
+   * Met à jour les objets exposés. list : [{ slot, id, color, visible, name, line, tone }] (slot : l'emplacement ; id :
+   * l'objet qui s'y trouve).
+   * L'étiquette ne se redessine que si son texte change ; les objets seulement si un objet ou une couleur change.
    */
   const applyDisplays = (list) => {
     let rebuild = !items.children.length;
     for (const st of list) {
-      const d = displays.get(st.id);
+      const d = displays.get(st.slot);
       if (!d) continue;
       const key = `${st.name}|${st.line}|${st.tone}`;
       if (d.tagKey !== key) {
         atlas.draw(d.index, st.name, st.line, st.tone);
         d.tagKey = key;
       }
-      if (d.color !== st.color || d.visible !== st.visible) {
+      if (d.id !== st.id || d.color !== st.color || d.visible !== st.visible) {
+        d.id = st.id;
         d.color = st.color;
         d.visible = st.visible;
         rebuild = true;

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 
 import { facadeMaterial } from './facade.js';
 import { strawTexture } from './insideTextures.js';
+import { squareBale } from './propKit.js';
 
 export const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -220,14 +221,17 @@ export function indoorMaterial(kind, color, options) {
 /** Matière de paille ou de foin (color : sa teinte). */
 export const strawMaterial = (color) => mat(color, 1, { map: strawTexture() });
 
+const BALE = [0.88, 0.4, 0.48];
 const baleMats = new Map();
 let twine = null;
 
-/** Botte de paille / foin, serrée par deux ficelles. */
-export function bale(parent, pos, color = 0xd8b765, rotY = 0) {
-  if (!baleMats.has(color)) baleMats.set(color, strawMaterial(color));
+/** Botte de paille ou de foin, serrée par deux ficelles (pos : son milieu). */
+export function bale(parent, pos, color = 0xc4ad74, rotY = 0) {
+  if (!baleMats.has(color)) baleMats.set(color, indoorMaterial('hay', color, { roughness: 1 }) ?? strawMaterial(color));
   twine ??= mat(0x6a5230, 0.9);
-  const m = add(parent, new THREE.BoxGeometry(0.88, 0.4, 0.48), baleMats.get(color), pos, [(pos[0] * 7) % 0.05, rotY + ((pos[1] * 13 + pos[2] * 5) % 0.1) - 0.05, 0]);
-  for (const x of [-0.22, 0.22]) add(m, new THREE.BoxGeometry(0.014, 0.408, 0.488), twine, [x, 0, 0], null, false);
+  const seed = pos[0] * 7 + pos[1] * 13 + pos[2] * 5;
+  const geo = squareBale(...BALE, seed).translate(0, -BALE[1] / 2, 0);
+  const m = add(parent, geo, baleMats.get(color), pos, [(pos[0] * 7) % 0.05, rotY + (seed % 0.1) - 0.05, 0]);
+  for (const x of [-0.22, 0.22]) add(m, new THREE.BoxGeometry(0.009, BALE[1] * 0.965, BALE[2] * 0.97), twine, [x, 0, 0], null, false);
   return m;
 }

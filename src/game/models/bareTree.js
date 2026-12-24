@@ -77,7 +77,7 @@ function rootAt(a, turn) {
 
 /**
  * Tube effilé le long de points (rayons r), ajouté aux tableaux de out (couleur : t de 0 au pied à 1 au bout) ; swell :
- * au pied, ce que les racines ajoutent au rayon de chaque anneau (part).
+ * au pied, ce que les racines ajoutent au rayon de chaque anneau (part). Une branche (sans racines) finit en pointe.
  */
 function tube(out, points, radii, sides, shade, swell = []) {
   const base = out.pos.length / 3;
@@ -87,6 +87,7 @@ function tube(out, points, radii, sides, shade, swell = []) {
   const ref = new THREE.Vector3();
   const c = new THREE.Color();
   const run = barkRun(points, ATLAS_ALONG);
+  const point = swell.length ? Infinity : points.length - 1;
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
     dir.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
@@ -101,7 +102,7 @@ function tube(out, points, radii, sides, shade, swell = []) {
       const ny = Math.cos(a) * n.y + Math.sin(a) * b.y;
       const nz = Math.cos(a) * n.z + Math.sin(a) * b.z;
       const [root, slope] = swell[i] ? rootAt(a, out.turn) : [0, 0];
-      const r = radii[i] * (1 + (swell[i] ?? 0) * root);
+      const r = i === point ? 0 : radii[i] * (1 + (swell[i] ?? 0) * root);
       out.pos.push(p.x + nx * r, p.y + ny * r, p.z + nz * r);
       if (swell[i]) {
         // (le flanc d'une racine regarde de côté, son dos vers le ciel)
@@ -117,7 +118,8 @@ function tube(out, points, radii, sides, shade, swell = []) {
     for (let s = 0; s < sides; s++) {
       const a = base + i * sides + s;
       const bb = base + i * sides + ((s + 1) % sides);
-      out.idx.push(a, bb, a + sides, bb, bb + sides, a + sides);
+      out.idx.push(a, bb, a + sides);
+      if (i + 1 < point) out.idx.push(bb, bb + sides, a + sides);
     }
   }
 }

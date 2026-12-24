@@ -168,7 +168,11 @@ float dashes(float z, float on, float every) {
   return mix(d, on / every, smoothstep(1.5, 5.0, w));
 }`;
 
-const ROAD_COLOR = `#include <color_fragment>
+// L'enrobé : sa couleur ; ses reprises (largeur et longueur des cases, en m ; part des cases ; clarté gardée) ; ses fissures.
+const TRIP_TAR = { color: [0.105, 0.106, 0.109], patch: { wide: 1.9, long: 23, share: 0.14, tone: 0.62 }, cracks: 0.6 };
+const f = (v) => v.toFixed(3);
+
+const tarColor = ({ color, patch, cracks }) => `#include <color_fragment>
 {
   float x = vRoad.x;
   float z = vRoad.y;
@@ -189,20 +193,21 @@ const ROAD_COLOR = `#include <color_fragment>
   float lane = abs(side - 1.85);
   float wheels = 1.0 - smoothstep(0.08, 0.42, abs(lane - 0.76));
   float oil = (1.0 - smoothstep(0.0, 0.4, lane)) * smoothstep(0.35, 0.7, wide.r);
-  vec3 col = vec3(0.105, 0.106, 0.109) * mix(0.55 + 0.9 * stone, 1.0, 0.25 + wheels * 0.25);
+  vec3 col = vec3(${color.map(f).join(', ')}) * mix(0.55 + 0.9 * stone, 1.0, 0.25 + wheels * 0.25);
   col *= 1.0 + (mid.r - 0.5) * 0.5 + (wide.g - 0.5) * 0.5;
   col *= 1.0 - wheels * 0.16 - oil * 0.2;
   // Reprises d'enrobé, plus noires, et leurs joints.
-  vec2 cell = vec2(floor(x / 1.9 + 4.0), floor(z / 23.0));
-  float patchy = step(0.86, roadHash(cell));
-  vec2 inCell = vec2(fract(x / 1.9 + 4.0) * 1.9, fract(z / 23.0) * 23.0);
-  float len = 5.0 + roadHash(cell + 7.0) * 9.0;
+  vec2 size = vec2(${f(patch.wide)}, ${f(patch.long)});
+  vec2 cell = floor(vRoad / size + vec2(4.0, 0.0));
+  float patchy = step(${f(1 - patch.share)}, roadHash(cell));
+  vec2 inCell = fract(vRoad / size + vec2(4.0, 0.0)) * size;
+  float len = size.y * (0.22 + roadHash(cell + 7.0) * 0.39);
   patchy *= step(inCell.y, len);
-  float joint = patchy * (1.0 - smoothstep(0.02, 0.05, min(min(inCell.x, 1.9 - inCell.x), min(inCell.y, len - inCell.y))));
-  col = mix(col, col * 0.62, patchy);
+  float joint = patchy * (1.0 - smoothstep(0.02, 0.05, min(min(inCell.x, size.x - inCell.x), min(inCell.y, len - inCell.y))));
+  col = mix(col, col * ${f(patch.tone)}, patchy);
   // Fissures : la crête fine d'un bruit, par endroits.
   float crack = (1.0 - smoothstep(0.0, 0.014, abs(texture2D(tNoise, vec2(x * 0.11, z * 0.045) + 0.11).b - 0.5))) * smoothstep(0.5, 0.62, wide.b);
-  col *= 1.0 - max(crack, joint) * 0.6 * (1.0 - smoothstep(15.0, 60.0, length(vViewPosition)));
+  col *= 1.0 - max(crack, joint) * ${f(cracks)} * (1.0 - smoothstep(15.0, 60.0, length(vViewPosition)));
   // Marquage usé : ligne du milieu (3 m, 10 m d'écart), lignes de rive.
   float paint = 0.0;
 #ifndef PLAIN_TAR
@@ -225,8 +230,11 @@ const ROAD_COLOR = `#include <color_fragment>
   diffuseColor.rgb = mix(col, slush, rSnow);
 }`;
 
-/** L'enrobé ; marks : la route (marquage, traces de roues, bords rongés), sinon un parking uni. */
-export function tarMaterial({ shift = { value: 0 }, beam = { value: new THREE.Vector3() }, marks = true } = {}) {
+/**
+ * L'enrobé ; marks : la route (marquage, traces de roues, bords rongés), sinon un parking uni ; look : voir TRIP_TAR ;
+ * beam : les phares (null : aucun).
+ */
+export function tarMaterial({ shift = { value: 0 }, beam = { value: new THREE.Vector3() }, marks = true, look = TRIP_TAR } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   if (!marks) m.defines = { ...m.defines, PLAIN_TAR: '' };
   const stone = sharedTexture(GROUND_TEX.gravel.file);
@@ -239,10 +247,10 @@ export function tarMaterial({ shift = { value: 0 }, beam = { value: new THREE.Ve
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = position.xz + vec2(0.0, uShift);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', ROAD_HEAD)
-      .replace('#include <color_fragment>', ROAD_COLOR)
+      .replace('#include <color_fragment>', tarColor(look))
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(mix(0.92, 0.34, rWet), 0.75, rSnow);`);
-    lightAhead(sh, beam);
+    if (beam) lightAhead(sh, beam);
   };
   m.customProgramCacheKey = () => `trip-road-${marks}`;
   return m;

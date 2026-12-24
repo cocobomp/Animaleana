@@ -16,6 +16,7 @@ import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
 import { visitorWay, walkStep } from './arriveWalk.js'; // (leur marche jusqu'à la ferme)
+import { rideFile } from './rideFile.js'; // (la file au départ : personne dans l'abreuvoir)
 import { UNDER_HELMET, lendHelmet } from './riderHelmet.js';
 import { TACKROOM } from './farmLayout.js';
 import { activityData } from '../sim/activities.js';
@@ -797,9 +798,10 @@ class GuidedRideSession extends ActivitySession {
     const way = navTarget(new THREE.Vector3(STABLE_DOOR.x, 0, STABLE_DOOR.z), new THREE.Vector3(first.x, 0, first.z)) ?? first;
     const heading = Math.atan2(way.x - STABLE_DOOR.x, way.z - STABLE_DOOR.z);
     this.teleportPlayer(STABLE_DOOR.x, STABLE_DOOR.z, heading);
+    const file = rideFile(this.game.world, STABLE_DOOR, heading, this.riders.map((r) => r.gap));
     this.riders.forEach((r, i) => {
-      r.e.position.set(STABLE_DOOR.x - Math.sin(heading) * r.gap * (i + 1), 0, STABLE_DOOR.z - Math.cos(heading) * r.gap * (i + 1));
-      r.e.heading = heading;
+      r.e.position.set(file[i].x, 0, file[i].z);
+      r.e.heading = file[i].heading;
       r.e.speed = 0;
       r.e.snap();
     });

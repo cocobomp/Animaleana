@@ -35,5 +35,5 @@ export function townGround(world, g) {
   lay(g, PAVED.map(slab), facadeMaterial('cobble', COBBLE, { roughness: 0.92 }) ?? mat(COBBLE, 0.95));
   const half = (ROAD_IN.x1 - ROAD_IN.x0) / 2;
   const road = roadBand(world, [-half, half], { lift: LIFT, far: ROAD_FAR_LIFT, across: ROAD_ACROSS });
-  lay(g, [slab(PARKING_LOT), road], facadeMaterial('plaster', GRAVEL, { roughness: 0.96, scale: 2.2 }) ?? mat(GRAVEL, 0.97));
+  lay(g, [slab(PARKING_LOT), road], facadeMaterial('plaster', GRAVEL, { roughness: 0.96, scale: 2.2, isWorn: false }) ?? mat(GRAVEL, 0.97));
 }

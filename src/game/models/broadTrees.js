@@ -43,7 +43,7 @@ const AIRY = { narrow: 0.45, mimosa: 0.35 };
 // Ce qu'un rameau nu prend de la lumière du côté où il est, à côté de celle du ciel.
 const TWIG_SIDE = 0.35;
 // Clarté des rameaux nus : gris-brun, pas plus pâles que les branches qui les portent.
-const TWIG_LIT = 0.34;
+const TWIG_LIT = 0.5;
 // Bois peint dans l'atlas : clarté.
 const WOOD_SHADE = 0.8;
 

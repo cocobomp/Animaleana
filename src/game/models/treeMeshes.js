@@ -7,7 +7,7 @@ import { gfx } from '../gfx.js';
 import { bareTreeGeometry, FINEST_LEVEL } from './bareTree.js';
 import { bambooGeometry, broadGeometry } from './broadTrees.js';
 import { cypressGeometry, pineGeometry, spruceGeometry } from './conifers.js';
-import { leavesOf, SPECIES, tintOf } from './essences.js';
+import { farTintOf, leavesOf, SPECIES, tintOf, TRUE_COLORS } from './essences.js';
 import { tintHSL } from './nature.js';
 import { agaveGeometry, bushGeometry, heatherGeometry, pampasGeometry, tuftGeometry } from './shrubs.js';
 import { neutralOf } from './treeAtlas.js';
@@ -51,6 +51,20 @@ export function lookOf(species, shape, season) {
   return [form, shape, leaves ?? 'nu', bark, leaves && full, hang].join('/');
 }
 
+/**
+ * Les couleurs d'un arbre : color, pour ses cartes (la case de l'atlas ramenée à la teinte voulue) ; farColor, pour sa
+ * silhouette à plat. Teinte blanche (nu, ou fleuri) : l'atlas a déjà la bonne couleur.
+ */
+function colorsOf(p, { species, season, tint }) {
+  const wanted = new THREE.Color(tint ?? tintOf(species, season, p.r * 31));
+  const farColor = new THREE.Color(farTintOf(species, wanted.getHex()));
+  if (wanted.getHex() === TRUE_COLORS) return { color: wanted, farColor };
+  // (chacun un peu plus jaune ou plus bleu, plus ou moins clair)
+  tintHSL(farColor, (frac(p.r * 7.3) - 0.5) * 0.03, (frac(p.s * 9.1) - 0.5) * 0.1, (frac(Math.abs(p.x * 0.37 + p.z * 0.23)) - 0.5) * 0.06).multiplyScalar(LEAF_GAIN);
+  const neutral = neutralOf(CELL[SPECIES[species].form] ?? leavesOf(species, season));
+  return { color: new THREE.Color(...farColor.toArray().map((v, i) => v * neutral[i])), farColor };
+}
+
 /** L'arbre planté en p : essence, forme, matrice, teinte et silhouette lointaine. */
 export function plantOne(p, { species, shape, season, tint = null }) {
   const { size, facing, lean = 0 } = SPECIES[species];
@@ -61,14 +75,7 @@ export function plantOne(p, { species, shape, season, tint = null }) {
   const q = new THREE.Quaternion().setFromAxisAngle(UP, turn);
   if (lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (frac(p.r * 7.7) - 0.5) * 2 * lean));
   const matrix = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.05, p.z), q, new THREE.Vector3(wide, high, wide));
-  const farColor = new THREE.Color(tint ?? tintOf(species, season, p.r * 31));
-  const cell = CELL[SPECIES[species].form] ?? leavesOf(species, season);
-  const isTrue = farColor.getHex() === 0xffffff; // (nu, ou fleuri : l'atlas a déjà la bonne couleur)
-  // (chacun un peu plus jaune ou plus bleu, plus ou moins clair)
-  if (!isTrue) tintHSL(farColor, (frac(p.r * 7.3) - 0.5) * 0.03, (frac(p.s * 9.1) - 0.5) * 0.1, (frac(Math.abs(p.x * 0.37 + p.z * 0.23)) - 0.5) * 0.06).multiplyScalar(LEAF_GAIN);
-  const color = farColor.clone();
-  if (!isTrue && cell) color.setRGB(...neutralOf(cell).map((v, i) => v * farColor.toArray()[i]));
-  return { x: p.x, y: p.y, z: p.z, s: p.s, matrix, color, farColor, wide, high, cell: farCellOf(species, shape, season) };
+  return { x: p.x, y: p.y, z: p.z, s: p.s, matrix, ...colorsOf(p, { species, season, tint }), wide, high, cell: farCellOf(species, shape, season) };
 }
 
 /**

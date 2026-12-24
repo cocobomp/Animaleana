@@ -89,7 +89,7 @@ button {
   /* Relâché : la touche revient avec un petit rebond (ressort) ; appuyé : elle s'enfonce tout de suite. */
   transition: transform 0.22s var(--ease-spring), background 0.2s var(--ease-out), filter 0.15s var(--ease-out), box-shadow 0.22s var(--ease-out);
 }
-button:active:not(:disabled) { transform: scale(0.96); transition-duration: var(--dur-press), 0.2s, var(--dur-press), var(--dur-press); filter: brightness(0.94); }
+button:is(:active, .is-pressed):not(:disabled) { transform: scale(0.96); transition-duration: var(--dur-press), 0.2s, var(--dur-press), var(--dur-press); filter: brightness(0.94); }
 /* À la souris : le bouton s'éclaire sous le pointeur (on voit qu'on peut cliquer). */
 @media (hover: hover) and (pointer: fine) { button:hover:not(:disabled) { filter: brightness(1.06); } }
 button:disabled { opacity: 0.45; cursor: default; }
@@ -3278,7 +3278,7 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
    Les fondus restent ; l'appui se voit encore (le bouton s'assombrit au lieu de rapetisser). */
 @media (prefers-reduced-motion: reduce) {
   button { transition: background 0.2s, filter 0.1s; }
-  button:active:not(:disabled) { transform: none; }
+  button:is(:active, .is-pressed):not(:disabled) { transform: none; }
   #action:not([hidden]) { animation: mg-fade 0.2s ease-out; }
   .mg-hint.flash, .mg-hint.flash[data-kind='good'], .mg-hint.flash[data-kind='warn'] { animation: none; }
   .mg-btn.stop.ready, .mg-btn.stop.nope, .mg-progress-tool.hit { animation: none; }

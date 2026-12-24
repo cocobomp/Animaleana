@@ -31,6 +31,7 @@ import { isSandbox, canAfford } from '../sim/profile.js';
 import { WORMER_COST } from '../sim/horseHealth.js'; // le prix du vermifuge
 import { wears, freeBridle, freeSaddle, ridesInNeckRope } from '../sim/gear.js'; // brider après la selle
 import { beatRing } from '../sim/posting.js'; // ⬆️ trot enlevé
+import { litGait } from '../sim/gaitChoice.js'; // un seul bouton d'allure allumé
 import { fmtCross } from '../sim/freeJumps.js'; // ⏱️ le chrono du cross
 import { maybeShowNews } from './news.js'; // 🐴 quoi de neuf ?
 import { lifeStage, isHurt } from '../sim/animal.js'; // étiquettes groupées des bébés ; 🩹 blessé
@@ -47,6 +48,8 @@ import { isTextEntry } from '../game/Input.js';
 import { footToasts, shortClock, isShown, quietNote, setCoinDot } from './phoneHud.js'; // 📱 haut d'écran court, messages un par un
 import { applyHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { leaveGhost } from './ghost.js'; // 👻 sortie en douceur de la fenêtre et du panneau
+import { listenSecondFinger } from './secondFinger.js'; // 👆 un pouce sur le joystick, l'autre sur un bouton
+import { watchPress } from './heldPress.js'; // 👆 le bouton vert garde son texte sous le doigt
 
 const RING_GROWS = 0.45; // ⬆️ de combien le cercle du trot enlevé dépasse, au plus loin du temps fort
 const STATUS_MAX = 3; // pastilles d'état visibles en même temps (les autres derrière « ➕ N de plus »)
@@ -93,6 +96,7 @@ export class UI {
 
     this.hud = h('div', { id: 'hud', hidden: true });
     this.actionBtn = h('button', { id: 'action', hidden: true, onClick: () => this.game?.interact() });
+    this.isActionPressed = watchPress(this.actionBtn); // 👆 (Game.updateFocus : son texte ne change pas sous le doigt)
     this.camBtn = h('button', { id: 'cam-btn', title: t('camera'), onClick: () => this.game?.toggleCamera() }, '🎥', keycaps(['KeyC'], 'kb-badge'));
     this.toasts = h('div', { id: 'toasts' });
     this.panelEl = h('aside', { id: 'panel', hidden: true });
@@ -141,7 +145,7 @@ export class UI {
     this.gaitBtns = {};
     this.gaitPad = h('div', { id: 'gait-pad', hidden: true, role: 'group' },
       ['halt', 'walk', 'trot', 'canter'].map((g) => {
-        const b = h('button', { class: `gait-btn ${g}`, onClick: () => this.game?.setRideGait(g) },
+        const b = h('button', { class: `gait-btn ${g}`, onClick: () => this.game?.setRideGait(g, { isChosen: true }) },
           h('span', { class: 'gait-icon', 'aria-hidden': 'true' }, iconEl({ halt: 'halt', walk: 'gait1', trot: 'gait2', canter: 'gait3' }[g])),
           h('span', { class: 'gait-name' }), h('kbd', {}, { halt: '0', walk: '1', trot: '2', canter: '3' }[g]));
         this.gaitBtns[g] = b;
@@ -201,6 +205,8 @@ export class UI {
         setTimeout(() => this.refreshPanel(), 500);
       });
     }
+
+    listenSecondFinger(); // 👆 (un pouce sur le joystick, l'autre sur un bouton)
 
     window.addEventListener('keydown', (e) => {
       // Fenêtre ouverte : Tab et Maj+Tab tournent dans ses boutons (avant, ils parcouraient tout le jeu derrière).
@@ -483,8 +489,9 @@ export class UI {
         b.setAttribute('aria-label', t(`ride_gait_${k}`)); // (paysage au doigt : le nom est caché, style.css)
       }
     }
+    const lit = litGait(pl.gait, pl.gaitNow);
     for (const [k, b] of Object.entries(this.gaitBtns)) {
-      const on = pl.gait === k;
+      const on = lit === k;
       if (b.classList.contains('on') !== on) {
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');

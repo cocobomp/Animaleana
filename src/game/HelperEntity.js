@@ -134,9 +134,10 @@ export class HelperEntity {
     }
     this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 6);
     if (this.speed > 0.02) {
+      const from = { x: p.x, z: p.z };
       p.x += Math.sin(this.heading) * this.speed * dt;
       p.z += Math.cos(this.heading) * this.speed * dt;
-      this.world.resolveCollisions(p, 0.35);
+      this.world.resolveCollisions(p, 0.35, { from });
     }
     p.y = walkHeight(this, this.world, p, dt);
     this.root.rotation.y = this.heading;

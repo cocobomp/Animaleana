@@ -65,6 +65,7 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { AfterRide } from './afterRide.js'; // 🎥 elle et son cheval dans l'image, une fois descendue
 import { SeeThrough } from './seeThrough.js'; // murs et toits devant le personnage
 import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
@@ -104,6 +105,7 @@ import { PEN, FIELD } from './AnimalEntity.js';
 import { Activities } from './Activities.js'; // activités : saut, balade, agility, spectacles, concours
 import { Valley } from './Valley.js'; // 🏮 la vallée autour de la ferme
 import { FreeJumps } from './FreeJumps.js'; // ⤴️ sauter des troncs en balade libre
+import { nearFocus } from './nearFocus.js'; // 👆 l'animal (ou la porte) du bouton vert
 import { Halloween } from './Halloween.js'; // 🎃 la fête d'Halloween au poney-club (fin octobre)
 import { LuckyShoes } from './LuckyShoes.js'; // 🍀 le fer porte-bonheur du jour, sur le chemin de balade
 import { Babies } from './Babies.js'; // 🍼 les petits : rencontres, attente, naissances
@@ -276,6 +278,7 @@ export class Game {
     this.headgear = new Headgear(this);
     this.rig = new CameraRig(this.camera);
     this.rideCamera = new RideCamera(this); // 🎥 vues à cheval : derrière, entre les oreilles, de côté
+    this.afterRide = new AfterRide();
     this.input = new Input(renderer.domElement, document.getElementById('joystick'));
     this.input.onKey = (code) => this.onKey(code);
     this.input.onTap = (x, y) => this.onTap(x, y);
@@ -841,6 +844,7 @@ export class Game {
     };
     // Le cheval gourmand ne s'arrête pour brouter que sur l'herbe (pas dans la carrière, ni sur le chemin).
     this.player.onGrass = () => this.surfaceAt() === 'grass';
+    this.player.others = () => this.allEntities(); // (elle descend du côté libre : src/game/dismountPlace.js)
     // Trois secondes de galop d'affilée (une fois par balade) : le chapitre « au trot, puis au galop ».
     this.player.onCanter = () => {
       addStat(this.profile, 'rideCanter');
@@ -1730,6 +1734,7 @@ export class Game {
       // (chien en laisse : la caméra cadre la joueuse et le chien ensemble — le teckel sortait de l'écran en courant ;
       // cheval qui suit ou mené en main : de côté, eux deux entiers — il marchait entre elle et la caméra)
       this.petWelcome.update(dt, pctrl.move);
+      this.rig.focus ??= this.afterRide.shot(this.player); // (elle vient de descendre)
       if (!this.rig.focus) {
         for (const e of entities) {
           if (!e.data.following || e.inside) continue;
@@ -1883,7 +1888,7 @@ export class Game {
       if (!this.player.auto) this.tapRing.visible = false;
     }
     this.marker.update(dt);
-    this.updateFocus();
+    this.updateFocus(dt);
     this.events.update(dt); // événements spéciaux
     this.venue.update(dt); // concours à l'extérieur
     this.clients.update(dt); // clients et métiers
@@ -2567,7 +2572,8 @@ export class Game {
   }
 
   /** Cherche ce qui est à portée de main (animal, porte…) pour le bouton d'action. */
-  updateFocus() {
+  updateFocus(dt) {
+    if (this.ui.isActionPressed()) return; // 👆 (un doigt est sur le bouton : il agit sur ce qui est écrit)
     let best = null;
     const pp = this.player.position;
     if (this.tripFlow.view) {
@@ -2575,37 +2581,8 @@ export class Game {
     } else if (this.player.mount) {
       best = this.valley.focusNear(pp) ?? { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.town?.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp) ?? this.petMarket.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
-      let bestD = best ? -1 : Infinity;
-      for (const e of this.entities.values()) {
-        if (e.inside || e.bagged || e.isNameless) continue; // rangé dans la maison des animaux ; 🎒 le chat dans le sac à dos ; 🏘️ en promenade en ville
-        const d = Math.hypot(e.position.x - pp.x, e.position.z - pp.z) - e.radius;
-        if (d < 1.6 && d < bestD) {
-          bestD = d;
-          best = { kind: 'animal', entity: e };
-        }
-      }
-      for (const hp of this.helpers.values()) {
-        const d = Math.hypot(hp.position.x - pp.x, hp.position.z - pp.z) - 0.4;
-        if (d < 1.4 && d < bestD) {
-          bestD = d;
-          best = { kind: 'helper', helper: hp, id: hp.data.id };
-        }
-      }
-      const visitor = this.dogTrainer.focusNear(pp); // maître en visite (éducateur canin)
-      if (visitor && visitor.d < bestD) {
-        bestD = visitor.d;
-        best = visitor.focus;
-      }
-      if (!best) {
-        for (const it of this.world.interactables) {
-          const d = Math.hypot(it.x - pp.x, it.z - pp.z);
-          if (d < 3 && d < bestD) {
-            bestD = d;
-            best = it;
-          }
-        }
-      }
+      best = this.tripFlow.focusNear(pp) ?? this.town?.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp) ?? this.petMarket.focusNear(pp) // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+        ?? nearFocus(this, dt); // sinon l'animal, l'aide ou la porte d'à côté
     }
     const key = best ? `${best.kind}-${best.entity?.data.id ?? best.id ?? best.key ?? ''}-${best.entity?.wish?.task ?? ''}` : ''; // (🧼 le bouton suit sa bulle, et sa tâche : le foin du matin, puis « a faim »)
     if (key !== this.focusKey) {
@@ -2635,7 +2612,7 @@ export class Game {
     if (code === 'KeyN') this.ui.tutorial?.cycleQuest(1); // ⇄ la quête suivante dans le suivi à l'écran
     // À cheval, en balade libre : 0 arrêt, 1 pas, 2 trot, 3 galop.
     const gaitKey = { Digit0: 'halt', Numpad0: 'halt', Digit1: 'walk', Digit2: 'trot', Digit3: 'canter' }[code];
-    if (gaitKey && this.player.mount && !this.activities.active) this.setRideGait(gaitKey);
+    if (gaitKey && this.player.mount && !this.activities.active) this.setRideGait(gaitKey, { isChosen: true });
     if (code === 'Space' && this.freeJumps.canJump()) this.freeJumps.want(); // ⤴️ sauter le tronc
     else if (code === 'Space' && this.canPraise()) this.praiseHorse(); // 🤚 bravo, rassure-le
     else if (code === 'Space' && this.canPostTrot()) this.postTrot(); // ⬆️ trot enlevé
@@ -3001,6 +2978,7 @@ export class Game {
     const calm = e && this.player.gaitEnabled !== false && !this.tripFlow?.active ? dismountVerdict(this.player.session) : null;
     if (e && this.player.session?.started) e.data.warmAt = this.profile.clock ?? 0; // (encore chaud un moment)
     this.player.dismount({ gesture: gesture && this.rig.mode !== 'first' });
+    if (e && gesture) this.afterRide.start(e, this.player.position);
     // 🏇 Ta balade (src/sim/rideLog.js) : une balade libre d'au moins 40 s, la carte dit tout (à la place des petits mots)
     const h = e?.data;
     const rep = card && log && h && this.player.gaitEnabled !== false && !this.tripFlow?.active && !this.activities?.starting && this.profile.tutorial?.done !== false
@@ -3028,11 +3006,11 @@ export class Game {
     if (rep?.show) showRideCard(this.ui, rep, h); // (après : plus « en selle », la carte se montre et ses barres se remplissent)
   }
 
-  /** Choisir l'allure du cheval qu'on monte (boutons à l'écran, touches 0 1 2 3). */
-  setRideGait(g) {
+  /** L'allure du cheval qu'on monte ; isChosen : choisie au bouton ou au clavier (0 1 2 3), il la tient. */
+  setRideGait(g, { isChosen = false } = {}) {
     const pl = this.player;
     if (!pl.mount) return;
-    pl.setGait(g);
+    pl.setGait(g, { isChosen });
     this.ui.updateGaitPad?.();
   }
 
@@ -3231,7 +3209,7 @@ export class Game {
     if (!e) return;
     const p = this.player.position;
     e.position.set(p.x + Math.sin(this.player.heading) * 2, 0, p.z + Math.cos(this.player.heading) * 2);
-    this.world.resolveCollisions(e.position);
+    this.world.resolveCollisions(e.position, e.radius * 0.6, { small: e.small, from: p }); // (de ton côté du mur)
     e.snap();
   }
 

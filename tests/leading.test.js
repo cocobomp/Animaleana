@@ -108,6 +108,7 @@ describe('la longe ne s\'étire pas', () => {
     const p = pullIn({ x: 10, z: 0 }, { x: 0, z: 0 });
     expect(p.x).toBeCloseTo(LEAD.maxGap);
     expect(pullIn({ x: 1, z: 1 }, { x: 0, z: 0 })).toEqual({ x: 1, z: 1 });
+    expect(pullIn({ x: 10, z: 0 }, { x: 0, z: 0 }, { maxStep: 0.2 }).x).toBeCloseTo(9.8); // (petit à petit, pas d'un bond)
   });
 });
 

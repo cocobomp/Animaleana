@@ -229,7 +229,7 @@ export class TownTrip {
     const [left, ahead] = GREET[i % GREET.length];
     const [s, c] = [Math.sin(player.heading), Math.cos(player.heading)];
     const spot = new THREE.Vector3(player.position.x + s * ahead + c * left, 0, player.position.z + c * ahead - s * left);
-    world.resolveCollisions(spot, PET_ROOM);
+    world.resolveCollisions(spot, PET_ROOM, { from: player.position });
     return spot;
   }
 

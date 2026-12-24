@@ -15,6 +15,7 @@ import { navTarget } from './nav.js';
 import { ridesInNeckRope, tackEffects } from '../sim/gear.js';
 import { rideInertia, rideTurn } from '../sim/rideFeel.js'; // 🐎 l'élan, les virages larges au galop
 import { rideSpeed, allowedGait, rideEffort, nextSpookIn, nextGrazeIn, SPOOKY, responsiveness } from '../sim/riding.js'; // allures en balade libre
+import { wantedGait } from '../sim/gaitChoice.js'; // l'allure choisie au bouton est tenue
 import { newPosting, postTick, isPosting, POST } from '../sim/posting.js'; // ⬆️ trot enlevé
 import { newSession, sessionTick, effortFactor } from '../sim/warmup.js'; // 🐢 détente et retour au calme
 import { PRAISE, newPraise, openPraise, coolJustDone } from '../sim/praise.js'; // 🤚 « Bravo ! » / « Rassure-le »
@@ -33,6 +34,7 @@ import { PlaceGlide } from './placeGlide.js';
 import { RideSettle } from './rideSettle.js';
 import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
+import { dismountPlace } from './dismountPlace.js'; // 🐎 pied à terre du côté libre
 import { leaveSeat, mountDown, mountUp } from './mountMove.js'; // 🐎 le geste de monter et de descendre
 const TAU = Math.PI * 2; // (un tour de foulée)
 
@@ -236,6 +238,8 @@ export class Player {
     // En selle, on part au pas (boutons d'allure : src/ui/UI.js ; touches 0 1 2 3 : Game.onKey).
     this.gait = 'walk';
     this.gaitNow = 'walk';
+    this.isGaitChosen = false;
+    this.isStopHeld = false;
     this.spook = null;
     this.spookIn = null;
     this.tiredSaid = null;
@@ -512,11 +516,9 @@ export class Player {
     this.root.rotation.x = 0;
     this.root.rotation.z = 0;
     poseAvatar(a, 'stand');
-    // On descend à côté du cheval.
-    const side = new THREE.Vector3(Math.cos(this.heading), 0, -Math.sin(this.heading)).multiplyScalar(1.4);
-    this.root.position.add(side);
-    this.world.resolveCollisions(this.root.position);
-    this.root.position.y = this.world.heightAt(this.root.position.x, this.root.position.z);
+    // On descend à côté du cheval, du côté libre.
+    const spot = dismountPlace(this, e);
+    this.root.position.set(spot.x, this.world.heightAt(spot.x, spot.z), spot.z);
     this.mountMove = from ? mountDown(this, from) : null;
     return e;
   }
@@ -774,12 +776,15 @@ export class Player {
     if (!freeRide && this.grazing) this.stopGrazing();
     if (mount && freeRide) {
       let g = handling?.gait ?? this.gait ?? 'walk';
+      // « Arrêt » touché en avançant : il s'arrête, et attend que le joystick soit revenu au milieu.
+      if (amount <= 0.05) this.isStopHeld = false;
+      else if (this.isStopHeld) amount = 0;
       // À l'arrêt, pousser le joystick fait repartir au pas.
       if (g === 'halt' && amount > 0.05) {
         g = this.gait = 'walk';
         this.onGait?.('walk', 'start');
       }
-      if (run && g !== 'halt' && !handling?.gait) g = 'gallop'; // Maj, 🏃 ou joystick au bord : le grand galop
+      if (!handling?.gait) g = wantedGait({ gait: g, isChosen: this.isGaitChosen, run, isRunHeld: ctrl.isRunHeld });
       const ok = allowedGait(g, mount.data);
       if (ok.reason) {
         // Trop fatigué : il le dit une fois (et le bouton choisi redescend).
@@ -790,12 +795,7 @@ export class Player {
         g = ok.gait;
       } else this.tiredSaid = null;
       this.gaitNow = g;
-      max = rideSpeed(g, {
-        scale: mount.scale,
-        speedSkill: mount.data.skills.speed,
-        tack: tackEffects(mount.data).speed,
-        bareback: this.bareback || !wornBy(mount).saddle,
-      });
+      max = this.gaitSpeed(g);
       if (this.spook) max *= 0.6; // (l'écart : il se reprend)
       if (handling) max = handling.pace(max, amount > 0.05 ? wrapAngle(Math.atan2(dir.x, dir.z) - this.heading) : null, this.speed);
       if (this.grazing) {
@@ -809,6 +809,7 @@ export class Player {
       // À cru : un peu moins vite ; la selle de course fait aller plus vite (src/sim/gear.js).
       max = (run ? 11 : 4.5) * skill * Math.min(1.2, mount.scale + 0.2) * (this.bareback || !mount.data.gear?.saddle ? 0.8 : tackEffects(mount.data).speed);
       if (mount.data.needs.energy < 10) max = 2;
+      if (this.isGaitChosen && this.auto && !this.auto.slow) max = Math.min(max, this.gaitSpeed(this.gait)); // (« aller vers » : au pas s'il est au pas)
     }
     const target = amount > 0.05 ? max * Math.min(1, amount) : 0;
     if (freeRide) {
@@ -843,6 +844,7 @@ export class Player {
     if (!freeRide || amount <= 0.05) this.turn = 0;
 
     const p = this.root.position;
+    const from = { x: p.x, z: p.z };
     if (freeRide && !handling) this.rideStep(dt, mount, p);
     if (this.speed > 0.01) {
       const moveDir = firstPerson && !mount && !this.auto && amount > 0.05 ? dir.normalize() : new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
@@ -854,13 +856,14 @@ export class Player {
       } else {
         this.speed = 0;
       }
-      this.world.resolveCollisions(p, mount ? 0.9 : 0.35, { mounted: !!mount });
+      this.world.resolveCollisions(p, mount ? 0.9 : 0.35, { mounted: !!mount, from });
     }
     // Un chien pas encore dressé tire sur la laisse.
     if (this.pull && !mount) {
+      const held = { x: p.x, z: p.z };
       p.x += this.pull.x * dt * 1.4;
       p.z += this.pull.z * dt * 1.4;
-      this.world.resolveCollisions(p, 0.35);
+      this.world.resolveCollisions(p, 0.35, { from: held });
     }
     p.y = walkHeight(this, this.world, p, dt);
     this.root.rotation.y = this.heading;
@@ -958,12 +961,29 @@ export class Player {
     this.spookIn = (this.spookIn ?? nextSpookIn(a, Math.random, this.riderLevel ?? 0) * spookFactor(a)) * PRAISE.calm;
   }
 
-  /** Choisir l'allure (boutons, touches) : 'halt', 'walk', 'trot', 'canter'. Il broutait : on raccourcit les rênes. */
-  setGait(g) {
+  /**
+   * Choisir l'allure (boutons, touches) : 'halt', 'walk', 'trot', 'canter'. Il broutait : on raccourcit les rênes.
+   * isChosen : quelqu'un l'a choisie, il la tient (src/sim/gaitChoice.js) ; sinon, c'est le jeu qui la pose.
+   */
+  setGait(g, { isChosen = false } = {}) {
     if (!this.mount) return;
     this.gait = g;
+    this.isGaitChosen = isChosen && g !== 'halt';
+    this.isStopHeld = g === 'halt';
+    if (isChosen && g === 'halt') this.cancelGoTo(); // (il allait là où elle a touché le sol : il s'arrête aussi)
     this.tiredSaid = null;
     if (this.grazing && g !== 'halt') this.stopGrazing();
+  }
+
+  /** (m/s) La vitesse du cheval monté à cette allure (src/sim/riding.js). */
+  gaitSpeed(g) {
+    const { mount } = this;
+    return rideSpeed(g, {
+      scale: mount.scale,
+      speedSkill: mount.data.skills.speed,
+      tack: tackEffects(mount.data).speed,
+      bareback: this.bareback || !wornBy(mount).saddle,
+    });
   }
 
   /** Rênes raccourcies : il relève la tête et repart (le prochain arrêt gourmand viendra plus tard). */

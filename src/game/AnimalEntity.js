@@ -920,6 +920,7 @@ export class AnimalEntity {
   separate(ctx, dt) {
     if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on' || this.nest?.there) return;
     const p = this.root.position;
+    const from = { x: p.x, z: p.z };
     let moved = false;
     const isHorse = this.data.species === 'horse';
     for (const o of ctx.entities) {
@@ -957,7 +958,7 @@ export class AnimalEntity {
       }
       moved = true;
     }
-    if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
+    if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small, from });
   }
 
   /** Arrêté par une barrière ou un voisin (moved : m parcourus à cette image), il ralentit au lieu de marcher sur place. */
@@ -1328,7 +1329,8 @@ export class AnimalEntity {
 
       // Se tourner vers la cible puis avancer.
       if (this.targetSpeed > 0) {
-        const t = this.herdCtrl && !this.herdCtrl.pusher ? this.target : this.navTarget(this.target);
+        const isStraight = this.herdCtrl ? !this.herdCtrl.pusher : this.leadSlot && this.hasClearLead; // (mené : leadStep.js)
+        const t = isStraight ? this.target : this.navTarget(this.target);
         const want = Math.atan2(t.x - p.x, t.z - p.z);
         let diff = want - this.heading;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -1388,7 +1390,7 @@ export class AnimalEntity {
         } else {
           p.x = nx;
           p.z = nz;
-          this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
+          this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small, from: { x: x0, z: z0 } });
         }
       }
       this.separate(ctx, dt);

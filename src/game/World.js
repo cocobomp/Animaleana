@@ -27,12 +27,13 @@ import { gltfForest, hasGltfTrees } from './models/gltfNature.js'; // modèles G
 import { hasNatureKit } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { Grove } from './models/grove.js';
 import { woodsOf } from './models/essences.js';
-import { clumps, drifts, firstSight, footSpots } from './models/treePlan.js';
+import { clumps, drifts, firstSight, footSpots, openArrival } from './models/treePlan.js';
 import { grassField } from './models/grassField.js';
 import { tallGrass } from './models/tallGrass.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
+import { topOf } from './cameraClear.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmChristmas } from './farmChristmas.js'; // 🎄 le sapin, les lumières et la couronne, en décembre
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
@@ -69,6 +70,7 @@ const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
+const EAVE = { out: 0.6, under: 2.2 }; // (m) : l'avancée des toits, et la hauteur de leur dessous
 const ROOM_BEHIND_MIN = 3.5; // (m) : la caméra ne se colle pas à elle pour rester dans la pièce qu'elle quitte
 export const WATER_LEVEL = SEA_LEVEL;
 const VALLEY_HILLS = 1.3;
@@ -301,7 +303,8 @@ export class World {
     this.quality = quality;
     this.group = null;
     this.grove = null; // (les arbres du lieu : ils changent de forme selon leur distance à la caméra)
-    scene.onBeforeRender = (_renderer, _scene, camera) => this.grove?.frame(camera);
+    this.watched = null; // (ce que la caméra regarde, posé par Game : l'arbre qui le cache s'efface)
+    scene.onBeforeRender = (_renderer, _scene, camera) => this.grove?.frame(camera, performance.now(), this.watched);
     this.colliders = [];
     this.interactables = [];
     this.place = null;
@@ -702,7 +705,7 @@ void main() {
       g.add(obj.group);
       const [w, d] = obj.size;
       const swap = Math.abs(Math.sin(rotY)) > 0.5;
-      this.colliders.push({ x, z, hw: (swap ? d : w) / 2 + 0.3, hd: (swap ? w : d) / 2 + 0.3, kind });
+      this.colliders.push({ x, z, hw: (swap ? d : w) / 2 + 0.3, hd: (swap ? w : d) / 2 + 0.3, kind, top: topOf(obj.group) });
     };
     const doorOf = (x, z, d, rotY = 0) => ({ x: x + Math.sin(rotY) * (d / 2 + 1.4), z: z + Math.cos(rotY) * (d / 2 + 1.4) });
 
@@ -823,7 +826,10 @@ void main() {
     trees.push(...first, ...clumps({ count: grouped, seed: placeId.length * 431 + 7, isFree, heightAt, planted: first }));
     // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
-    g.add(woods(kit ? p.trees : like, trees));
+    // (en voyage, la vue est libre à l'arrivée : un fût remplissait l'écran en Bretagne)
+    const inView = isHome ? null : p.arrival;
+    const standing = openArrival(trees, inView);
+    g.add(woods(kit ? p.trees : like, standing));
     // (le verger : des cerisiers, roses au printemps, nus l'hiver comme les autres feuillus)
     const orchard = (west?.trees ?? []).map(grounded3);
     if (orchard.length) g.add(woods('cherry', orchard));
@@ -831,7 +837,7 @@ void main() {
     if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], kit ? { oak: 1 } : undefined));
     // (ceux que veut le décor du pays : oliviers en terrasses, cyprès du village, ombú)
     for (const { type, mix: wanted, spots: at } of this.decorTrees) {
-      const list = at.map(grounded3);
+      const list = openArrival(at.map(grounded3), inView);
       g.add(kit ? woods(type, list, wanted) : sow(type, list, season, white, capped));
     }
     // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
@@ -857,11 +863,11 @@ void main() {
         bushSpots.push({ x, y: this.heightAt(x, z), z, s: 0.5 + rng() * 0.4, r: rng() * Math.PI * 2 });
       }
     }
-    bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
+    bushSpots.push(...openArrival(spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), inView), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
     g.add(kit ? woods(p.trees, bushSpots, woodsOf(p.trees).shrubs) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [
-      ...[...trees, ...orchard].map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
+      ...[...standing, ...orchard].map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
       ...bushSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * BUSH_CONTACT })),
       ...rockSpots.map((s) => ({ x: s.x, z: s.z, radius: s.s * ROCK_CONTACT })),
     ].filter((s) => Math.hypot(s.x, s.z) < CONTACT_REACH);
@@ -891,7 +897,7 @@ void main() {
       }
       // (l'hiver, là où il gèle, l'herbe haute n'est plus que de la paille)
       const isStraw = white || (season === 'winter' && this.snowable);
-      this.plantMeadow({ trees: [...trees, ...orchard], color: isStraw ? SNOW_STRAW : tuftColor, isFree, grassy });
+      this.plantMeadow({ trees: [...standing, ...orchard], color: isStraw ? SNOW_STRAW : tuftColor, isFree, grassy });
       this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
@@ -1333,19 +1339,21 @@ void main() {
     this.carpet?.refresh();
   }
 
-  /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra). */
-  insideBuilding(x, y, z) {
+  /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra) ; slack (m) : prise sur la marge laissée devant ses murs. */
+  insideBuilding(x, y, z, slack = 0) {
     // Bâtiments où l'on entre : leur volume compte. Celui où l'on est (vue en coupe) : seulement le bas des murs, qui
     // reste là (la caméra ne se met jamais dedans, ni derrière lui au ras du sol).
     for (const v of this.camVolumes ?? []) {
       const dx = Math.abs(x - v.x);
       const dz = Math.abs(z - v.z);
-      if (dx >= v.hw || dz >= v.hd || v.id === this.passing) continue;
+      const eave = v.id !== this.cutaway && y > (v.floor ?? 0) + EAVE.under ? EAVE.out : -slack;
+      if (dx >= v.hw + eave || dz >= v.hd + eave || v.id === this.passing) continue;
       if (v.id !== this.cutaway) {
         if (y < v.top) return true;
       } else if (y < (v.floor ?? 0) + CUT_WALL && (dx > v.hw - CUT_WALL_BAND || dz > v.hd - CUT_WALL_BAND)) return true;
     }
-    return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + 7);
+    // (la position d'abord : elle écarte presque tout, et la caméra pose la question des dizaines de fois par image)
+    return this.colliders.some((c) => Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && y < this.heightAt(c.x, c.z) + (c.top ?? 7));
   }
 
   /** Elle vient de sortir d'un bâtiment (passing) : jusqu'où (m) la caméra recule de from vers dir en restant dans la pièce. */

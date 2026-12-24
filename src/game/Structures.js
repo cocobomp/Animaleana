@@ -20,6 +20,7 @@ import { addStat } from '../sim/profile.js';
 import { scoopZone } from '../sim/droppings.js';
 import { trainSkill, NEEDS } from '../sim/animal.js';
 import { isNight } from '../sim/time.js';
+import { topOf } from './cameraClear.js';
 import { fenceColliders, setBuiltEnclosures } from './nav.js';
 import { buildStructureModel, ranchBarn } from './models/structures.js';
 import { groundFacades } from './models/facade.js';
@@ -128,7 +129,7 @@ export class Structures {
       cols.push(localRect(s, 0, 0, 2, 0.12, { fence: true }));
     } else if (!def.walkable) {
       const f = footprintOf(s);
-      cols.push({ ...f, hw: f.hw + 0.15, hd: f.hd + 0.15, structure: s.id, equip: def.cat !== 'building' });
+      cols.push({ ...f, hw: f.hw + 0.15, hd: f.hd + 0.15, structure: s.id, equip: def.cat !== 'building', top: topOf(group) });
     }
     w.colliders.push(...cols);
     if (hasResidents(s.type)) w.structureHomes.set(s.id, homeZone(s));

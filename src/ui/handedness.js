@@ -5,6 +5,7 @@
 const HAND_KEY = 'animaleana.hand';
 export const HANDS = ['right', 'left'];
 const DEFAULT_HAND = 'right';
+let applied = null;
 
 /** La main choisie ; rien de choisi, ou une valeur inconnue : la droite. */
 export function readHand() {
@@ -20,8 +21,12 @@ export function readHand() {
 export function applyHand(hand = readHand()) {
   const side = HANDS.includes(hand) ? hand : DEFAULT_HAND;
   document.body.classList.toggle('hand-right', side === 'right');
+  applied = side;
   return side;
 }
+
+/** La disposition à l'écran en ce moment (la caméra à cheval laisse libre le côté de ses boutons). */
+export const shownHand = () => applied ?? readHand();
 
 /** Choisit la main, la mémorise et l'applique tout de suite. */
 export function setHand(hand) {

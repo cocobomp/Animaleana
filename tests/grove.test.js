@@ -14,7 +14,7 @@ import { fadeByInstance, fadeCode } from '../src/game/models/treeFade.js';
 import { FAR_CELLS, FAR_SIZE, farCellOf, farTreeMaterial } from '../src/game/models/treeFar.js';
 import { treeMaterial } from '../src/game/models/treeMaterial.js';
 import { lookOf } from '../src/game/models/treeMeshes.js';
-import { clumps, drifts, firstSight, footSpots } from '../src/game/models/treePlan.js';
+import { clumps, drifts, firstSight, footSpots, openArrival } from '../src/game/models/treePlan.js';
 import { treeShade } from '../src/game/models/treeShade.js';
 import { PLACES } from '../src/sim/places.js';
 
@@ -233,6 +233,17 @@ describe('la place des arbres et des herbes', () => {
     const seen = list.filter((p) => Math.abs(Math.atan2(p.x, p.z + 12)) < (13 * Math.PI) / 180);
     expect(seen.length).toBeGreaterThan(3);
     expect(firstSight({ species: ['oak'], isFree: (x) => x > 0, heightAt }).every((p) => p.x > 0)).toBe(true);
+  });
+
+  it('en descendant du van, aucun arbre là où se met la caméra, derrière elle ou de côté avec son cheval', () => {
+    const all = Array.from({ length: 900 }, (_, i) => ({ x: (i % 30) - 15, z: Math.floor(i / 30) - 15, s: 1 }));
+    const left = openArrival(all, { x: 0, z: 0, turn: 0 }); // (elle regarde vers +z)
+    const camera = (away, aside) => ({ x: Math.sin(aside) * away, z: -Math.cos(aside) * away });
+    for (const c of [camera(7, 0), camera(9, 0), camera(8, 0.55), camera(8, -0.55)]) {
+      expect(left.every((p) => Math.hypot(p.x - c.x, p.z - c.z) > 1)).toBe(true);
+    }
+    expect(left.some((p) => p.z > 3 && Math.abs(p.x) < 1)).toBe(true); // (devant elle, le paysage ne change pas)
+    expect(openArrival(all, undefined)).toBe(all);
   });
 
   it('l\'écorce ne s\'étire nulle part : l\'image avance à chaque anneau', () => {

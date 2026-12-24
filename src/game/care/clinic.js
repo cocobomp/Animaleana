@@ -145,7 +145,7 @@ function buildShell(g, keep, R) {
   };
   const ground = keep(terrazzoTexture());
   ground.repeat.set(ROOM.floor / FLOOR_IMAGE, ROOM.floor / FLOOR_IMAGE);
-  add(new THREE.PlaneGeometry(ROOM.floor, ROOM.floor).rotateX(-Math.PI / 2), keep(new THREE.MeshStandardMaterial({ map: ground, color: GROUND, roughness: 0.42 })), [0, 0, 0], g);
+  add(new THREE.PlaneGeometry(ROOM.floor, ROOM.floor).rotateX(-Math.PI / 2), keep(new THREE.MeshStandardMaterial({ map: ground, color: GROUND, roughness: 0.8 })), [0, 0, 0], g);
   const trim = keep(new THREE.MeshStandardMaterial({ color: TRIM, roughness: 0.45 }));
   const wall = (w, pos, rotY) => {
     const side = new THREE.Group();

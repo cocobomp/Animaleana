@@ -122,6 +122,7 @@ export class Leading {
     const a = pl.avatar;
     if (!a?.arms) return;
     armIK(a, RIGHT_HAND, HOLD, HOLD_POLE, 1);
+    if (a.life) a.life.ropeAt = a.life.t; // (les doigts se referment sur la longe : avatarRig.js)
   }
 
   drawRope(e, pl, mounted) {

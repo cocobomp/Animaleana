@@ -437,12 +437,14 @@ const NONE = {};
 
 /** Main fermée : aux rênes, en courant, en portant ; et la main droite sur ce qu'elle tient pendant un soin. */
 const GRIP = { reins: 0.9, run: 0.8, carry: 0.15 };
+const ROPE_FOR = 0.2; // (s après la dernière image où elle tenait une longe)
 const HELD = { pour: 0.85, brush: 0.7, tool: 0.85, milk: 0.7, lead: 0.9, scrub: 0.45, offer: 0, pet: 0, pat: 0 };
 
 function grip(a, L, dt, riding, carry) {
   let both = carry ? GRIP.carry : GRIP.run * running(a.gait?.v ?? 0);
   if (riding) both = GRIP.reins;
-  const held = HELD[L.act.kind] ?? both;
+  const isOnRope = L.t - (L.ropeAt ?? -1) < ROPE_FOR;
+  const held = HELD[L.act.kind] ?? (isOnRope ? HELD.lead : both);
   const k = Math.min(1, dt * 7);
   L.grip[0] += (both - L.grip[0]) * k;
   L.grip[1] += (held - L.grip[1]) * k;

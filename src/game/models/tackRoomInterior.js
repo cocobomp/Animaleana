@@ -19,6 +19,7 @@ import { facadeMaterial } from './facade.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tackModel, padModel, saddleModel, bakeMeshes, withLite } from './tackModels.js';
 import { buildAvatar, poseAvatar } from './avatarModel.js';
+import { standAt } from './avatarSeller.js';
 import { GEAR } from '../../sim/gear.js';
 
 export const TACK_W = 8;
@@ -303,10 +304,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
     lashes: true, lips: 0xc8505a, body: 'woman',
   });
   poseAvatar(seller, 'stand');
-  seller.root.position.set(3.35, 0.11, 1.6);
-  seller.root.rotation.y = -Math.PI / 2;
-  counter.add(seller.root);
-  seller.arms.forEach((arm) => arm.rotation.set(-0.35, 0, 0)); // mains posées vers le comptoir
+  counter.add(standAt(seller, [3.35, 0.11, 1.6], -Math.PI / 2));
 
   // Coffre (à gauche de la porte) avec une pile de couvertures pliées dessus.
   const chest = new THREE.Group();

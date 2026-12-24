@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 
 import { buildAvatar, poseAvatar } from './avatarModel.js';
+import { standAt } from './avatarSeller.js';
 import { furnish } from './furnitureKit.js';
 import { aquarium, birdCage, catTree, counter, cubbyGoods, displayPen, kibbleRow } from './interiorProps.js';
 import { PaintedSet } from './paintedSet.js';
@@ -78,10 +79,7 @@ export function petshopModel(label) {
   // Le vendeur, derrière le comptoir.
   const seller = buildAvatar({ skin: 0xc68a64, hair: 0x2a1c14, hairStyle: 'short', top: 0x2f5a46, bottom: 0x3a3a4a, shoes: 0x3a2a1c, hat: false, body: 'man' });
   poseAvatar(seller, 'stand');
-  seller.root.position.set(4.05, 0.14, 1.1);
-  seller.root.rotation.y = -Math.PI / 2;
-  seller.arms.forEach((arm) => arm.rotation.set(-0.3, 0, 0));
-  s.detail.add(seller.root);
+  s.detail.add(standAt(seller, [4.05, 0.14, 1.1], -Math.PI / 2));
   s.rects.push(
     { lx: -2.45, lz: SHELF_Z, hx: 1.75, hz: 0.3 },
     { lx: 2.6, lz: -3.1, hx: 0.6, hz: 0.33 },

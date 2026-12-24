@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { gfx } from '../src/game/gfx.js';
 import { chainGeometry, hairBones, hairChainOf, newHairChain, swingHair } from '../src/game/models/avatarHairChain.js';
 import { animateAvatarWalk, buildAvatar, stridePhase, updateAvatarLife } from '../src/game/models/avatarModel.js';
-import { seatMotion } from '../src/game/models/avatarSeat.js';
+import { followHorse, seatMotion } from '../src/game/models/avatarSeat.js';
+import { keepShop, standAt } from '../src/game/models/avatarSeller.js';
 
 gfx.quality = 'low'; // (la qualité haute peint un relief sur une toile de navigateur)
 // (une toile qui ne dessine rien, pour le visage)
@@ -181,6 +182,40 @@ describe('à cheval', () => {
       expect(roll).toBeGreaterThan(0.01);
       expect(still).toBeLessThan(roll);
     }
+  });
+});
+
+describe('les autres humains', () => {
+  it('le vendeur attend à sa place, les pieds au sol, et tourne la tête vers le joueur qui entre', () => {
+    const FLOOR = 0.14;
+    const a = buildAvatar({ ...LOOK }, 3);
+    const spot = standAt(a, [4, FLOOR, 1], -Math.PI / 2); // (il regarde vers -x)
+    spot.updateMatrixWorld(true);
+    const looks = (player) => {
+      for (let i = 0; i < 90; i++) {
+        keepShop(a, DT, player);
+        spot.updateMatrixWorld(true);
+      }
+      return a.head.rotation.y;
+    };
+    const ahead = looks(null);
+    expect(spot.position.toArray()).toEqual([4, FLOOR, 1]);
+    for (const f of a.gait.feet) expect(f.ly).toBeLessThan(0.12);
+    const ankle = a.ankles[a.stance.load].getWorldPosition(new THREE.Vector3());
+    expect(ankle.y).toBeGreaterThan(FLOOR + 0.03);
+    expect(ankle.y).toBeLessThan(FLOOR + 0.12);
+    // (un joueur vers +z est à sa gauche)
+    expect(looks({ x: 2, y: FLOOR, z: 4 })).toBeGreaterThan(ahead + 0.15);
+    expect(looks({ x: 2, y: FLOOR, z: -2 })).toBeLessThan(ahead - 0.15);
+  });
+
+  it('le cavalier d\'un autre cheval suit la foulée de ce cheval', () => {
+    const ride = { gait: 0, phase: 0 };
+    followHorse(ride, { speed: 3, gait: 1, phase: 2.5, model: {} });
+    expect(ride).toEqual({ gait: 1, phase: 2.5, speed: 3 });
+    // (un cheval sans allure propre : la foulée comptée par la balade reste)
+    followHorse(ride, { speed: 0, gait: undefined, phase: 9, model: {} });
+    expect(ride).toEqual({ gait: 1, phase: 2.5, speed: 0 });
   });
 });
 

@@ -1,7 +1,7 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Dix-sept listes : jusqu'à quinze
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Dix-huit listes : jusqu'à quinze
 // versions en une nuit ; avec moins, une partie ne voyait jamais les croisements de races.)
 
 import { h } from './dom.js';
@@ -10,9 +10,13 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval37';
+export const NEWS_ID = 'cheval38';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '📷', key: 'myPet', since: 38, isShown: () => photoPetAvailable() }, // son vrai animal d'après une photo (sur le site) : son bouton
+  { icon: '🐔', key: 'realVoices', since: 38 }, // vrais enregistrements : poules, coq, chiots, chatons, canards, mouettes, langue
+  { icon: '🏇', key: 'smoothMount', horse: true, since: 38 }, // la vue glisse quand on monte ou descend (placeGlide.js)
+  { icon: '👥', key: 'ridersReins', horse: true, since: 38, look: true }, // élèves et visiteurs : rênes, étriers (otherRider.js)
   { icon: '🐴', key: 'steadyView', horse: true, since: 37 }, // l'écran restait noir quand on montait en selle (rideSettle.js)
   { icon: '🔇', key: 'noRobotVoice', since: 37 }, // plus de texte lu par une machine, ni de « Ho… » de synthèse
   { icon: '🤚', key: 'pictureMenu', since: 36 }, // le menu d'un animal en images, sur téléphone (animalMenu.js)
@@ -61,7 +65,6 @@ export const NEWS = [
   { icon: '🍼', key: 'babies', since: 22 }, // présenter deux animaux, le ventre qui s'arrondit, assister à la naissance
   { icon: '🐈', key: 'blackFur', since: 22, look: true }, // reflets du ciel et du soleil sur les robes noires
   { icon: '🐾', key: 'mix', since: 21 }, // deux races au choix, à l'animalerie ou entre ses propres animaux
-  { icon: '📷', key: 'myPet', since: 21, isShown: () => photoPetAvailable() }, // son vrai animal d'après une photo (sur le site)
   { icon: '🐕', key: 'moreBreeds', since: 21 }, // dix-neuf races : chiens, chats, chevaux, lapins
   { icon: '🐑', key: 'allFur', since: 20, look: true }, // de vraies mèches pour toutes les espèces dans les soins
   { icon: '➰', key: 'neckRope', horse: true, since: 19 }, // la cordelette : en selle sans filet, ou à pied
@@ -135,7 +138,7 @@ export const NEWS = [
 const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 
 /** Les nouveautés venues après la liste vue seen (au plus celles des RECENT_LISTS dernières listes). */
-const RECENT_LISTS = 17;
+const RECENT_LISTS = 18;
 export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - RECENT_LISTS));
 
 /** Au plus MAX_LINES nouveautés : celles à jouer d'abord, puis les retouches de l'image (look), s'il reste de la place. */

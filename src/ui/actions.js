@@ -25,6 +25,8 @@ import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il d
 import { petBedButton } from './petBed.js'; // 🧺 choisir son panier
 import { leadItem, sideSaddleItem, rideLabel, miniNote, isMiniPony } from './leadActions.js'; // 🐴 licol, 👒 amazone, poneys miniatures
 import { birthItem } from './babiesSheet.js'; // 🍼 l'heure de la naissance
+import { photoPetAvailable } from '../cloud/photoPet.js';
+import { openPhotoPet } from './photoPet.js'; // 📷 son vrai animal, d'après une photo
 import { openAnimalMenu, openTiles, pressItem, queueItem } from './animalMenu.js'; // 📱 au téléphone : de grosses tuiles, sans calculs
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
@@ -108,6 +110,7 @@ export function openBuilding(ui, kind) {
     avatar: () => { close(); ui.showAvatarEditor(g.profile, () => ui.clearScreen()); },
     adopt: () => ui.openAdoption(),
     shop: () => ui.openShop(),
+    photoPet: photoPetAvailable() ? () => openPhotoPet(ui) : null, // (null : pas de bouton, dans l'appli des stores)
     vet: () => ui.openVetClinic(),
     vetSchool: () => ui.openVetSchool(), // 🎓 école vétérinaire
     galops: () => ui.openGalops(), // 🎓 les Galops
@@ -123,13 +126,13 @@ export function openBuilding(ui, kind) {
   // troupeau possible : src/sim/species.js) : le petit mot « D'autres animaux arrivent bientôt ! » à la place.
   const idle = !!CORE_SPECIES[kind] && !coreShown(g.profile, kind);
   const header = kind === 'pethouse' ? () => petHouseList(ui) : idle ? () => h('p', { class: 'note more-soon' }, t('moreSoon')) : null;
-  sheet(ui, `${BUILDING_ICON[kind]} ${name}`, idle ? null : t(`bldd_${kind}`), () => g.buildingActions(kind).map((a) => ({
+  sheet(ui, `${BUILDING_ICON[kind]} ${name}`, idle ? null : t(`bldd_${kind}`), () => g.buildingActions(kind).filter((a) => run[a.id] !== null).map((a) => ({
     icon: a.icon,
     label: t(`do_${a.id}`),
     enabled: a.enabled,
     why: a.reason ? t(`why_${a.reason}`, hourParams(a.params)) : '',
     run: run[a.id],
-    queue: ['farm', 'tack', 'avatar', 'adopt', 'shop', 'vet', 'vetSchool', 'galops', 'jobs', 'sleep', 'dogTrainer'].includes(a.id) ? null : {
+    queue: ['farm', 'tack', 'avatar', 'adopt', 'shop', 'photoPet', 'vet', 'vetSchool', 'galops', 'jobs', 'sleep', 'dogTrainer'].includes(a.id) ? null : {
       label: `${t(`do_${a.id}`)} (${name})`,
       icon: a.icon,
       target: () => g.buildingSpot(kind),
@@ -137,7 +140,7 @@ export function openBuilding(ui, kind) {
       auto: () => run[a.id](),
       manual: () => { ui.openBuilding(kind); },
     },
-    free: ['farm', 'tack', 'avatar', 'adopt', 'shop', 'checkHorses', 'vetSchool', 'galops', 'dogTrainer'].includes(a.id), // possible même en pause
+    free: ['farm', 'tack', 'avatar', 'adopt', 'shop', 'photoPet', 'checkHorses', 'vetSchool', 'galops', 'dogTrainer'].includes(a.id), // possible même en pause
   })), header, kind === 'pethouse');
 }
 

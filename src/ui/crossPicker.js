@@ -28,16 +28,16 @@ function breedPic(g, species, breed, [w, hh], cls) {
   return thumb(g, spec, { w, h: hh, emoji: SPECIES[species].emoji, cls, alt: '' });
 }
 
-/** La bande de l'animalerie : « Un croisé » (deux races au choix), puis des mélanges célèbres tout prêts. */
-export function crossStrip(ui, species) {
+/** La bande de l'animalerie : own (« Mon vrai animal », ou null), « Un croisé » (deux races au choix), des mélanges célèbres. */
+export function crossStrip(ui, species, own = null) {
   const g = ui.game;
   const ideas = CROSS_IDEAS[species] ?? [];
-  if (!ideas.length) return null;
+  if (!ideas.length) return own && h('div', { class: 'cross-strip' }, own);
   const card = (label, pic, onClick, hint = null) => h('button', { class: `cross-card ${hint ? 'cross-card-own' : ''}`, onClick },
     pic, h('b', {}, label), hint ? h('small', {}, hint) : null);
   const picOf = (idea) => thumb(g, lookThumbSpec({ species, look: ideaLook(species, idea), sex: 'f', stage: 'adult' }),
     { w: 132, h: 99, emoji: SPECIES[species].emoji, cls: 'cross-card-pic', alt: '' });
-  return h('div', { class: 'cross-strip' },
+  return h('div', { class: 'cross-strip' }, own,
     card(t('cross_card'), h('span', { class: 'cross-card-pic cross-card-dice', 'aria-hidden': 'true' }, '🎲'), () => openCrossPicker(ui, { species, asked: true }), t('cross_cardHint')),
     ideas.map((idea) => card(pairLabel(species, idea.mix), picOf(idea), () => openCrossPicker(ui, { species, idea }))));
 }

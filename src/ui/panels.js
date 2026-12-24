@@ -1074,10 +1074,8 @@ export function openShop(ui, choice = null) {
     const pic = (w, hh, cls) => thumb(g, spec, { w, h: hh, emoji, cls, urgent: true, alt: L(breed.name), hold: `shop:${st.species}:${st.breed}` });
     const coat = coatLabel(breed.colors[st.colorIndex % breed.colors.length], st.sex);
     return [
-      h('p', { class: 'note' }, g.isHome ? t('shopHelp') : t('breederHelp')),
-      g.isHome ? photoPetCard(ui) : null,
+      g.isHome ? null : h('p', { class: 'note' }, t('breederHelp')),
       moreSoonNote(),
-      hensCard(),
       h('h3', {}, t('species')),
       h('div', { class: 'row wrap' }, speciesList.map((sid) => chip(`${SPECIES[sid].emoji} ${L(SPECIES[sid].name)}`, st.species === sid, () => { st.species = sid; }))),
       // Aperçu toujours visible en haut (il suit la liste quand on la fait défiler).
@@ -1086,7 +1084,8 @@ export function openShop(ui, choice = null) {
           h('b', {}, `${breed.from?.flag ? `${breed.from.flag} ` : ''}${L(breed.name)}`),
           h('small', {}, [coat, `${st.sex === 'f' ? '♀' : '♂'} ${t(st.sex === 'f' ? 'female' : 'male')}`, t(`stage_${st.stage}`)].filter(Boolean).join(' · ')),
           sandbox ? null : h('small', {}, `${price} 🪙`))),
-      crossStrip(ui, st.species), // 🐾 un croisé de deux races, et des mélanges célèbres (src/ui/crossPicker.js)
+      crossStrip(ui, st.species, g.isHome ? photoPetCard(ui) : null), // 📷 son vrai animal, 🐾 un croisé, des mélanges célèbres
+      hensCard(),
       h('h3', {}, t('breed')),
       h('div', { class: 'cards' }, breeds.map((b) => h('button', {
         class: `card ${b.id === st.breed ? 'selected' : ''}`,

@@ -372,6 +372,9 @@ export class World {
     this.envGround.position.y = -2;
     this.envGround.name = ENV_GROUND; // (les soins y mettent la couleur de leur sol : care/environment.js)
     this.envScene.add(this.envGround);
+    // (ce qu'un autre fichier ajoute au tour d'horizon des reflets, et la clarté qu'il y rend : une fonction par décor)
+    this.envDress = [];
+    this.envGain = 1;
     this.pmrem = null;
     this.envTarget = null;
     this.envKey = null;
@@ -405,13 +408,14 @@ export class World {
     if (!this.pmrem) return;
     const high = this.quality === 'high';
     const step = high ? 0.025 : 0.06;
-    const key = `${Math.round(this.sunDir.x / step)}|${Math.round(this.sunDir.y / step)}|${Math.round(this.sunDir.z / step)}|${overcast.toFixed(2)}|${gfx.snow.value.toFixed(1)}`;
+    const key = `${Math.round(this.sunDir.x / step)}|${Math.round(this.sunDir.y / step)}|${Math.round(this.sunDir.z / step)}|${overcast.toFixed(2)}|${gfx.snow.value.toFixed(1)}|${this.place?.id ?? 'ferme'}`;
     const now = performance.now();
     if (key === this.envKey || (this.envKey && now - this.envTime < (high ? 800 : 3000))) return;
     this.envKey = key;
     this.envTime = now;
     this.envGround.userData.daylight = 0.12 + 0.5 * day;
     this.envGround.material.color.copy(groundColor).multiplyScalar(this.envGround.userData.daylight);
+    for (const dress of this.envDress) dress(this, { day, overcast, ground: this.envGround.material.color });
     // (même taille qu'avant : la même cible, recalculée sur place ; sinon une neuve, et l'ancienne est libérée)
     this.pmrem.reuse = this.envTarget;
     const rt = this.pmrem.fromScene(this.envScene, 0, 1, 1000, { size: high ? 128 : 64 });
@@ -1220,6 +1224,7 @@ void main() {
     // (l'orage assombrit tout, un peu la pluie)
     for (const l of [this.sun, this.hemi]) l.intensity *= away.light;
     this.scene.environmentIntensity *= away.light;
+    this.scene.environmentIntensity *= this.envGain;
     this.placeShadowLight(focus, lightDir);
     // Ombres : franches au soleil, à peine marquées sous un ciel couvert (la lumière vient de tout le ciel) ; un
     // soleil d'hiver bas les étire en longues bandes : elles pâlissent aussi.

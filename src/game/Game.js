@@ -265,6 +265,7 @@ export class Game {
     this.gpuTidy = this.quality === 'low' ? new GpuTidy(this) : null;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
+    this.beforeDraw = []; // (à dessiner avant l'image : un miroir d'eau ; chacun reçoit le jeu)
     this.world = new World(this.scene, this.quality);
     if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
@@ -1918,6 +1919,7 @@ export class Game {
 
   /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */
   draw() {
+    for (const prepare of this.beforeDraw) prepare(this);
     if (this.player) {
       this.stillShadows?.update(this.mgmt?.active ? this.mgmt.focus : this.player.position);
       this.castBlobs?.update(this);

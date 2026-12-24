@@ -52,7 +52,7 @@ describe('les jouets à la maison', () => {
   let game;
   let toys;
   beforeEach(() => {
-    game = farm({ squeakyBall: 'red', knotRope: 'red', frisbee: 'red', catTree: 'grey', plushDuck: 'honey' }, [animal('dog', 'Rosie', { bowl: { model: 'ceramic', color: 'rose' } })]);
+    game = farm({ squeakyBall: 'red', knotRope: 'red', frisbee: 'red', catTree: 'grey', plushDuck: 'honey' }, [animal('dog', 'Perle', { bowl: { model: 'ceramic', color: 'rose' } })]);
     toys = new PetToys(game);
     toys.update(1);
   });
@@ -80,7 +80,7 @@ describe('les jouets à la maison', () => {
   });
 
   it('il joue tout seul un moment, puis reprend sa vie, un peu plus content', () => {
-    const e = game.entities.get('Rosie');
+    const e = game.entities.get('Perle');
     const { happiness, exercise } = e.data.needs;
     toys.start(e, toys.yard[0]);
     expect(e.careHold).toBe(true);
@@ -92,7 +92,7 @@ describe('les jouets à la maison', () => {
   });
 
   it('il s’arrête aussitôt qu’on l’appelle', () => {
-    const e = game.entities.get('Rosie');
+    const e = game.entities.get('Perle');
     toys.start(e, toys.yard[0]);
     toys.update(STEP);
     e.data.following = true;
@@ -104,7 +104,7 @@ describe('les jouets à la maison', () => {
 
 describe('le soin « Jouer »', () => {
   it('son préféré d’abord ; sans jouet acheté, rien ne change', () => {
-    const dog = animal('dog', 'Rosie');
+    const dog = animal('dog', 'Perle');
     expect(care.careToys({}, dog)).toEqual([]);
     const profile = { petToys: { squeakyBall: 'red', knotRope: 'red', frisbee: 'red', plushDuck: 'honey', chewBone: 'natural', mouse: 'grey' } };
     const list = care.careToys(profile, dog).map((x) => x.id);
@@ -113,9 +113,9 @@ describe('le soin « Jouer »', () => {
   });
 
   it('les consignes parlent du jouet qu’on tient', () => {
-    const pairs = [['Touche l’herbe près de Rosie', 'Touche le sol près de Rosie']];
+    const pairs = [['Touche l’herbe près de Perle', 'Touche le sol près de Perle']];
     const say = (text) => care.toyHint(text, pairs, { from: '⚽', icon: '🦆' });
-    expect(say('Touche l’herbe près de Rosie\u00a0! ⚽⚽')).toBe('Touche le sol près de Rosie ! 🦆🦆');
+    expect(say('Touche l’herbe près de Perle\u00a0! ⚽⚽')).toBe('Touche le sol près de Perle ! 🦆🦆');
     expect(say('Encore\u00a0! ⚽')).toBe('Encore\u00a0! 🦆');
   });
 

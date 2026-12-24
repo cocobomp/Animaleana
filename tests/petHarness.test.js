@@ -77,7 +77,7 @@ describe('le harnais', () => {
   });
 
   it('se met à un chien, avec son collier', () => {
-    const a = createAnimal({ species: 'dog', breed: 'golden', ageDays: 900, name: 'Rosie', sex: 'f', location: 'maison', colorIndex: 0, seed: 5 });
+    const a = createAnimal({ species: 'dog', breed: 'golden', ageDays: 900, name: 'Perle', sex: 'f', location: 'maison', colorIndex: 0, seed: 5 });
     a.gear = { neck: { item: 'collar', color: 'red', own: true } };
     const profile = { money: 100, gear: {}, animals: [a], stats: {} };
     expect(GEAR.harness.species).toEqual(['dog']);

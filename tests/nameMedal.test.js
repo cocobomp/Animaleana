@@ -40,8 +40,8 @@ describe('la médaille gravée', () => {
     written = [];
     const collar = tackModel('collar', 'red');
     const before = collar.children[1].material;
-    const material = engraveMedal(collar, 'Rosie');
-    expect(written).toContain('Rosie');
+    const material = engraveMedal(collar, 'Perle');
+    expect(written).toContain('Perle');
     expect(collar.children[1].material).toBe(material);
     expect(material).not.toBe(before);
     expect(material.userData.shared).toBeFalsy();
@@ -55,20 +55,20 @@ describe('la médaille gravée', () => {
     ring.userData.dispose = [];
     const m = medal();
     ring.add(m);
-    engraveWorn({ userData: { meshes: [ring] } }, 'Rosie');
+    engraveWorn({ userData: { meshes: [ring] } }, 'Perle');
     expect(ring.userData.dispose).toContain(m.material);
     const piece = medal();
     engraveWorn({ userData: { meshes: [new THREE.Group(), piece] } }, 'Minou');
     expect(piece.material.map).toBeTruthy();
-    expect(written).toEqual(expect.arrayContaining(['Rosie', 'Minou']));
+    expect(written).toEqual(expect.arrayContaining(['Perle', 'Minou']));
   });
 
   it('sans collier ou sans nom, rien ne change', () => {
-    expect(engraveMedal(new THREE.Group(), 'Rosie')).toBe(null);
+    expect(engraveMedal(new THREE.Group(), 'Perle')).toBe(null);
     const m = medal();
     const { material } = m;
     engraveWorn({ userData: { meshes: [m] } }, '');
     expect(m.material).toBe(material);
-    expect(() => engraveWorn(null, 'Rosie')).not.toThrow();
+    expect(() => engraveWorn(null, 'Perle')).not.toThrow();
   });
 });

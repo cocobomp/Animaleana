@@ -30,7 +30,7 @@ function fakeGame() {
   const profile = createProfile({ name: 'Test' });
   const sheep = (sex, name) => createAnimal({ species: 'sheep', breed: 'suffolk', sex, name, location: profile.place });
   Object.assign(profile, { animals: [], clock: 0 });
-  mother = expectBabies(sheep('m', 'Max'), sheep('f', 'Rosie'), profile.clock);
+  mother = expectBabies(sheep('m', 'Max'), sheep('f', 'Perle'), profile.clock);
   profile.animals.push(mother);
   const said = [];
   const position = { x: 0, y: 0, z: 0 };

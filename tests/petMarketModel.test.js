@@ -50,14 +50,14 @@ describe('les jouets et les gamelles', () => {
   });
 
   it.each(Object.keys(BOWL_MODELS))('gamelle %s : à son nom', (model) => {
-    const group = bowls.petBowlModel({ model, color: 'sky', name: 'Rosie' });
+    const group = bowls.petBowlModel({ model, color: 'sky', name: 'Perle' });
     expect(group.children).toHaveLength(2);
     expect(boxOf(group).max.y).toBeLessThan(0.13);
     bowls.disposeBowl(group);
   });
 
   it.each(Object.keys(BOWL_MODELS))('gamelle %s : son nom se lit en entier, rien ne passe devant', (model) => {
-    const group = bowls.petBowlModel({ model, color: 'sky', name: 'Rosie' });
+    const group = bowls.petBowlModel({ model, color: 'sky', name: 'Perle' });
     const label = group.children[1];
     group.updateMatrixWorld(true);
     const { position, normal } = label.geometry.attributes;

@@ -26,7 +26,7 @@ export function blockText(block, minutes) {
   return t(`bb_why_${id}`, { name: who.name, g: who.sex, n: id === 'rest' ? minutes(block.minutes) : n });
 }
 
-/** « Rosie va avoir ses chiots ! » */
+/** « Perle va avoir ses chiots ! » */
 export const readyText = (a) => ofKind('bb_ready', a.species, { name: a.name });
 
 /** En haut de la fiche d'une maman : l'attente (barre, vraies minutes), ou « J'y vais » quand c'est l'heure. */

@@ -11,7 +11,7 @@ import { PET_TOYS, buyToy, hasToy, ownedToys, playedAlone, toyPlayed, toysFor } 
 import { createProfile } from '../src/sim/profile.js';
 import { lendLead } from '../src/sim/town.js';
 
-const pet = (species, breed, more = {}) => createAnimal({ species, breed, ageDays: 900, name: 'Rosie', sex: 'f', ...more });
+const pet = (species, breed, more = {}) => createAnimal({ species, breed, ageDays: 900, name: 'Perle', sex: 'f', ...more });
 const withMoney = (money) => Object.assign(createProfile('Test', 'manage'), { money });
 
 describe('les jouets', () => {

@@ -57,7 +57,7 @@ function girl() {
 }
 
 function pet(species, ageDays, scale) {
-  const data = createAnimal({ species, breed: { dog: 'golden', cat: 'europeen', rabbit: 'belier' }[species], ageDays, name: 'Rosie', sex: 'f', location: 'maison', colorIndex: 0, seed: 3 });
+  const data = createAnimal({ species, breed: { dog: 'golden', cat: 'europeen', rabbit: 'belier' }[species], ageDays, name: 'Perle', sex: 'f', location: 'maison', colorIndex: 0, seed: 3 });
   const root = new THREE.Group();
   root.position.set(8.2, 0, 1);
   return { data, root, model: {}, heading: 0, scale, speed: 0, pose() {}, snap() { root.position.y = 0; } };

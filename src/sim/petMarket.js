@@ -51,7 +51,7 @@ const KINDS = {
     buy: (p, a, id, color) => buyToy(p, id, color),
     loves: isFavouriteToy,
     canTry: true,
-    shared: true, // (pour toute la maison : pas de « Pour Rosie »)
+    shared: true, // (pour toute la maison : pas de « Pour Perle »)
   },
   bowl: {
     species: () => BOWL_SPECIES,
@@ -121,7 +121,7 @@ function giveTreat(profile, a) {
 
 /** Pour qui ? Les animaux à qui l'article va. */
 export const fitsPet = (item, a) => !!a && KINDS[item.kind].species(item.id).includes(a.species);
-/** À un seul animal (« Pour Rosie »), ou à toute la maison ? */
+/** À un seul animal (« Pour Perle »), ou à toute la maison ? */
 export const isShared = (item) => !!KINDS[item.kind].shared;
 export const canTry = (item) => !!KINDS[item.kind].canTry;
 /** L'adore-t-il ? (seulement ce qui s'essaie) */

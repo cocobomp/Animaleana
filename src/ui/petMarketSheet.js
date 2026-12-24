@@ -1,5 +1,5 @@
 // 🛍️ La fiche de l'article choisi à la grande animalerie : son nom, son prix, ses couleurs en pastilles, « L'essayer »
-// et un seul bouton pour l'avoir. Pour un panier ou un collier : « Pour Rosie », avec sa photo ronde, qu'on peut changer.
+// et un seul bouton pour l'avoir. Pour un panier ou un collier : « Pour Perle », avec sa photo ronde, qu'on peut changer.
 
 import './petMarketSheet.css';
 

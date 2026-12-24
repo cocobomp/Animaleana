@@ -1,4 +1,4 @@
-// 🍼 « Rosie va avoir ses chiots ! » : la fenêtre qui prévient (avec un son, une seule fois), et la pastille « Rosie
+// 🍼 « Perle va avoir ses chiots ! » : la fenêtre qui prévient (avec un son, une seule fois), et la pastille « Perle
 // t'attend » qui reste à l'écran tant qu'on n'y est pas allé. Rien ne naît sans la joueuse (src/game/Babies.js).
 
 import { h } from './dom.js';

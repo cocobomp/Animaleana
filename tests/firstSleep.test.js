@@ -24,7 +24,7 @@ beforeAll(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
-/** De retour dans la cour avec Rosie (son panier est neuf) et Minou. */
+/** De retour dans la cour avec Perle (son panier est neuf) et Minou. */
 function backHome({ dayLight = 1 } = {}) {
   const game = fakeGame();
   const rosie = petOf(game, 'dog', 'rosie');

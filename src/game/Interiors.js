@@ -856,6 +856,7 @@ export class Interiors {
     hs.blanket.position.x = messy ? -3.2 : -3.4;
     hs.blanket.scale.y = messy ? 2.2 : 1;
     hs.heaters.visible = hasUpgrade(f, 'house', 'heater');
+    hs.fire.visible = this.world.season !== 'summer'; // (l'été, le poêle est éteint)
     hs.robot.visible = hasUpgrade(f, 'house', 'vacuum');
     homeBasket(this.game, hs.basket, hasUpgrade(f, 'house', 'basket'));
   }

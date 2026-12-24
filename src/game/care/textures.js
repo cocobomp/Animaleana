@@ -5,6 +5,10 @@
 
 import * as THREE from 'three';
 
+import { BUILDING_TEX, photoImage } from '../textureAssets.js';
+import { paintPhotoStraw } from './photoStraw.js';
+import { paintPhotoWood, WOOD_PHOTO } from './photoWood.js';
+
 /** Graine → nombres entre 0 et 1, toujours les mêmes (le décor ne change pas d'une fois à l'autre). */
 export function rng(seed = 1) {
   let s = Math.max(1, Math.floor(seed * 9973) % 2147483646);
@@ -45,8 +49,15 @@ export function canvasTex(w, h, draw, { repeat = true, srgb = true, key = null }
   return t;
 }
 
-/** Planches de bois : veinures, nœuds, joints sombres. */
-export function woodTexture({ base = '#9b6a3f', dark = '#5d3a1f', vertical = true, seed = 1, boards = 6 } = {}) {
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** Planches de bois : veinures, nœuds, joints sombres (une vraie photo si elle est chargée). size : ses points de côté. */
+export function woodTexture({ base = '#9b6a3f', dark = '#5d3a1f', vertical = true, seed = 1, boards = 6, size = 256 } = {}) {
+  const photo = photoImage(WOOD_PHOTO);
+  if (photo) {
+    return canvasTex(size, size, (c) => paintPhotoWood(c, photo, { size, base: rgbOf(base), boards, vertical, r: rng(seed) }),
+      { key: `photo-wood|${base}|${vertical}|${seed}|${boards}|${size}` });
+  }
   const S = 256;
   return canvasTex(S, S, (c) => {
     const r = rng(seed);
@@ -105,6 +116,8 @@ export function woodTexture({ base = '#9b6a3f', dark = '#5d3a1f', vertical = tru
 /** Litière de paille vue d'en haut : brins dorés entremêlés, ombres entre eux. */
 export function strawFloorTexture() {
   const S = 512;
+  const photo = photoImage(BUILDING_TEX.hay.color);
+  if (photo) return canvasTex(S, S, (c) => paintPhotoStraw(c, photo, { size: S, r: rng(5) }), { key: 'photo-straw' });
   return canvasTex(S, S, (c) => {
     const r = rng(5);
     c.fillStyle = '#b8924a';

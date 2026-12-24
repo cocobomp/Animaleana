@@ -70,12 +70,18 @@ describe('les volumes du corps', () => {
   });
 
   it("un animal qui vient d'arriver, pas encore dessiné, a déjà la bonne taille d'ombre", () => {
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    const trunkOf = (cat) => {
+      readParts(shadowSkeleton('cat', cat), cat, parts);
+      return parts[6];
+    };
+    const full = trunkOf(boneCat());
     const root = new THREE.Group();
     const body = boneCat();
     body.scale.setScalar(0.01);
     body.children.forEach((bone) => bone.matrixWorld.makeScale(100, 100, 100).setPosition(bone.position.clone().multiplyScalar(100)));
     root.add(body);
-    expect(shadowSkeleton('cat', root).scale).toBeCloseTo(0.02);
+    expect(trunkOf(root)).toBeCloseTo(full * 0.01, 6);
   });
 
   it('ils bougent avec le corps', () => {
@@ -88,6 +94,21 @@ describe('les volumes du corps', () => {
     root.updateMatrixWorld(true);
     readParts(skeleton, root, parts);
     expect(parts[PART_SIZE + 5]).toBeGreaterThan(before + 0.2);
+  });
+
+  it('un petit mis à sa taille après coup a une petite ombre, qui grandit avec lui', () => {
+    const root = boneCat();
+    const skeleton = shadowSkeleton('cat', root);
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    const trunkAt = (size) => {
+      root.scale.setScalar(size);
+      root.updateMatrixWorld(true);
+      readParts(skeleton, root, parts);
+      return parts[6];
+    };
+    const adult = trunkAt(1);
+    expect(trunkAt(0.3)).toBeCloseTo(adult * 0.3, 5);
+    expect(trunkAt(0.6)).toBeCloseTo(adult * 0.6, 5);
   });
 
   it('un modèle sans os connus reçoit un corps simple, une espèce inconnue aussi', () => {

@@ -19,10 +19,17 @@ import { petBowl, FOODS, shadowed } from './petProps.js';
 import { avatarHand } from './props.js';
 import { namePlateTexture, travelCrate } from './home.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
-import { grassField, skySphere } from './outdoor.js';
+import { grassField } from './careGrass.js';
+import { closeGround } from './closeGround.js';
+import { skySphere } from './outdoor.js';
 
 // Reflets, dedans (ou dehors sans monde) : une pièce claire, un peu verte (environment.js).
 const HUTCH_TINT = new THREE.Color(0.95, 1.0, 0.92);
+// Les brins d'herbe autour de lui, à sa taille : hauts comme pour un cheval, ils lui faisaient des piques éparses.
+const BLADE_SIZE = 0.42;
+// Les brins de sa litière : largeur (m), courbure, segments ; paille pâle et un peu de foin.
+const STRAND = { width: 0.0022, arch: 0.5, bends: 4 };
+const STRAND_COLORS = [0xdcc58a, 0xcdb273, 0xe8d8a6, 0xb99a5c, 0xb9b57c, 0x9c9a62];
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -95,11 +102,11 @@ export function hutchSet(stage, opts = {}) {
   if (opts.grass) {
     // dans son enclos : l'herbe courte (il la broute), quelques fleurs
     // (en voyage, le sol va jusqu'au fond du lieu, loin derrière)
-    field = grassField(keep, { x0: R.left - 1, x1: R.side + 1, z0: R.back - 1, z1: 2.4, season: opts.season ?? 'summer', high, flowers: 30, size: travel ? 60 : 16, keepOut: { x0: L.tail.x - 0.1, x1: L.nose.x + 0.3, z0: -0.25, z1: 0.25 } });
+    field = grassField(keep, { x0: R.left - 1, x1: R.side + 1, z0: R.back - 1, z1: 2.4, season: opts.season ?? 'summer', high, flowers: 30, size: travel ? 60 : 16, blades: { zone: { x0: L.tail.x - 0.7, x1: L.nose.x + 0.8, z0: R.back, z1: 0.8 }, size: BLADE_SIZE }, keepOut: { x0: L.tail.x - 0.1, x1: L.nose.x + 0.3, z0: -0.25, z1: 0.25 } });
     g.add(field.group);
     bed.dispose();
   } else {
-  mesh(bed, keep(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf4e6c0 })), [(R.side + R.left) / 2, 0, (R.back + 2.2) / 2], [-Math.PI / 2, 0, 0], false);
+  mesh(bed, keep(closeGround(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf4e6c0 }))), [(R.side + R.left) / 2, 0, (R.back + 2.2) / 2], [-Math.PI / 2, 0, 0], false);
   g.add(strands(keep, high ? 1400 : 900, R, H));
   }
   const sky = skySphere(keep);
@@ -441,28 +448,37 @@ function lumpy(geo, amp, seed = 1, freq = 30) {
   return geo;
 }
 
-/** Brins de paille et de foin posés sur la litière (un seul InstancedMesh, couleurs variées). */
+/** Brins de paille et de foin posés sur la litière (un seul InstancedMesh, couleurs variées), à la taille du lapin. */
 function strands(keep, n, R, H) {
-  const geo = keep(new THREE.BoxGeometry(1, 0.0025, 0.004));
-  const mat = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
+  const geo = keep(strandGeometry());
+  const mat = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide }));
   const inst = new THREE.InstancedMesh(geo, mat, n);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const c = new THREE.Color();
   const r = rng(19);
-  const palette = [0xe6c66e, 0xd8b45a, 0xf0d88e, 0xc49a48, 0xb8c070, 0x9aa858];
   const near = Math.max(0.6, H * 5);
   for (let i = 0; i < n; i++) {
     const x = (r() - 0.5) * near * 2;
     const z = R.back + 0.05 + r() * (near + 0.6);
-    e.set((r() - 0.5) * 0.4, r() * Math.PI * 2, (r() - 0.5) * 0.5);
+    e.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.4);
     q.setFromEuler(e);
-    const len = 0.04 + r() * 0.12;
-    m4.compose(new THREE.Vector3(x, 0.014 + r() * 0.012, z), q, new THREE.Vector3(len, 1, 1 + r()));
+    const len = 0.03 + r() * 0.08;
+    m4.compose(new THREE.Vector3(x, 0.013 + r() * 0.012, z), q, new THREE.Vector3(len, len, 0.6 + r() * 0.7));
     inst.setMatrixAt(i, m4);
-    inst.setColorAt(i, c.setHex(palette[Math.floor(r() * palette.length)]).multiplyScalar(0.85 + r() * 0.3));
+    inst.setColorAt(i, c.setHex(STRAND_COLORS[Math.floor(r() * STRAND_COLORS.length)]).multiplyScalar(0.8 + r() * 0.35));
   }
   inst.receiveShadow = true;
   return inst;
+}
+
+/** Un brin d'un mètre, plat et courbé (droit et carré, de près, il avait l'air d'une planchette). */
+function strandGeometry() {
+  const geo = new THREE.PlaneGeometry(1, STRAND.width, STRAND.bends, 1);
+  geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, STRAND.arch * (0.25 - p.getX(i) ** 2));
+  geo.computeVertexNormals();
+  return geo;
 }

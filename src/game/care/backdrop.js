@@ -25,7 +25,7 @@ const HILL_TILE = 11; // (m par dalle de la photo d'herbe, vue de loin)
 // Couleur des collines (sRGB, multipliée par la photo) et des haies, selon la saison.
 const HILL_TINT = { spring: 0xd6e8b0, summer: 0xcfdcaa, autumn: 0xdccf98, winter: 0xffffff };
 const HEDGE = { spring: 0x5f8f3a, summer: 0x4c7a32, autumn: 0x9a6a2e, winter: 0x5f5842 };
-// (la photo de l'herbe est très verte : les collines en gardent le dessin, ravivé comme le pré, outdoor.js)
+// (la photo de l'herbe est très verte : les collines en gardent le dessin, ravivé comme le pré, careGrass.js)
 const HILL_BOOST = new THREE.Color(1.3, 1.45, 1.3);
 // Part de sapins parmi les arbres (l'hiver, quand les feuillus sont nus : la campagne garde du vert).
 const PINES = { winter: 0.4, other: 0.18 };

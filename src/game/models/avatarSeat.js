@@ -13,6 +13,8 @@ const POST_TILT = 0.14;
 const TORSO_BACK = { pitch: 0.4, roll: 0.45, yaw: 0.7 };
 /** Le buste s'incline vers l'intérieur du virage, le bassin tourne avec les épaules (rad par rad/s). */
 const TURN_HIPS = 0.05;
+/** En dessous de cette vitesse (m/s), le dos ne bouge presque plus : l'assise revient au milieu. */
+const FULL_SEAT_SPEED = 0.8;
 
 const _w = {};
 const _k = [0, 0, 0, 0];
@@ -43,6 +45,8 @@ const _s = {};
 /** Pose le bassin (avant les jambes : les pieds restent aux étriers). Renvoie le mouvement, pour le buste. */
 export function sitDeep(a, st, posting) {
   const s = seatMotion(st.gait, st.phase, posting, _s);
+  const go = Math.min(1, (st.speed ?? FULL_SEAT_SPEED) / FULL_SEAT_SPEED);
+  if (go < 1) for (const k in s) s[k] *= go;
   const h = a.hips;
   h.pitch = s.pitch;
   h.roll = s.roll;

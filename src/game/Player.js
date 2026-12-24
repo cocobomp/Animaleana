@@ -1062,6 +1062,7 @@ export class Player {
     const st = this.ride0;
     st.gait = this.rideGait;
     st.phase = phase;
+    st.speed = this.speed; // (à l'arrêt, le bassin ne bouge plus : avatarSeat.js)
     // (en balade libre, on se lève au trot seulement en trottant enlevé — le bouton ⬆️ en rythme ; sinon assis ; en
     // voyage à cheval, postAuto : le cavalier trotte enlevé tout seul, comme avant)
     if (this.canPost !== undefined) st.posting = this.canPost && (this.gaitEnabled === false || this.auto || this.postAuto ? true : !!this.postingNow);

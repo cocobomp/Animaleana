@@ -298,6 +298,27 @@ describe('cavalier sur le cheval réaliste', () => {
     }
   }, 120000);
 
+  // (vu de dos, il avait les cuisses à plat sur les côtés : genoux à 32 cm de la hanche, à 5 cm seulement devant elle)
+  it('à l\'arrêt, les cuisses descendent le long de la selle, genoux devant, assis bien au milieu', () => {
+    const { md, pl } = mounted('selle_francais');
+    const st = { v: 0, moving: false, graze: 0, feeder: 0, turn: 0, fat: 1 };
+    for (let f = 0; f < 30; f++) {
+      md.anim.update(1 / 60, st, {});
+      pl.lateUpdate(1 / 60);
+      pl.afterSessions();
+    }
+    const { root, legs, knees } = pl.avatar;
+    root.updateMatrixWorld(true);
+    const local = (o) => root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+    const reach = legs.map((leg, i) => local(knees[i]).sub(local(leg)));
+    for (const r of reach) {
+      expect(Math.abs(r.x), 'genou écarté de la hanche').toBeLessThan(0.28);
+      expect(r.z, 'genou devant la hanche').toBeGreaterThan(0.12);
+    }
+    expect(Math.abs(reach[0].x + reach[1].x), 'jambes pareilles des deux côtés').toBeLessThan(0.03);
+    md.dispose();
+  }, 60000);
+
   it('selle changée en selle (sellerie) : selle, étriers et cartes refaits ; pied à terre, étrivières remises', () => {
     const random = Math.random;
     let s = 99;

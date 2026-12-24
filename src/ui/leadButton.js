@@ -1,7 +1,8 @@
 // Le gros bouton du cheval mené en main : « 🌿 Lâcher Tempête au pré », « 🏠 Mettre Tempête au box ». Une seule
 // action, en haut au milieu sur ordinateur (les pastilles d'état sont en bas), en bas sur téléphone (elles sont en
 // haut), grande (72 px de haut) pour un doigt d'enfant ; il arrive en rebondissant (ressort), s'enfonce quand on
-// appuie, et reste immobile si l'appareil demande moins d'animations.
+// appuie, et reste immobile si l'appareil demande moins d'animations. S'il y a aussi le bouton vert d'à côté (#action),
+// celui-ci monte au-dessus.
 import { h } from './dom.js';
 
 const STYLE_ID = 'lead-button-style';
@@ -17,8 +18,13 @@ const CSS = `
 .lead-btn:active { transform: translate(-50%, 5px) scale(.96); box-shadow: 0 1px 0 var(--primary-edge, #17583a), 0 4px 10px rgba(0, 0, 0, .25); }
 .lead-btn:focus-visible { outline: 4px solid #ffd54a; outline-offset: 3px; }
 @keyframes lead-btn-in { 0% { transform: translate(-50%, 40px) scale(.7); opacity: 0; } 100% { transform: translate(-50%, 0) scale(1); opacity: 1; } }
-@media (pointer: coarse), (max-width: 640px) {
-  .lead-btn { top: auto; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); font-size: 18px; }
+@media (pointer: coarse), (max-width: 640px) { /* (au-dessus du joystick et des boutons pour courir et tourner) */
+  .lead-btn { top: auto; bottom: calc(182px + env(safe-area-inset-bottom, 0px)); min-height: 64px; font-size: 18px; }
+  body:has(> .lead-btn) #action { bottom: calc(262px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) and (max-height: 480px) { /* (téléphone couché : entre les boutons et le joystick) */
+  .lead-btn { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 420px); }
+  body:has(> .lead-btn) #action { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .lead-btn { animation: none; transition: none; } }
 `;

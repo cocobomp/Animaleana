@@ -896,7 +896,7 @@ export class Game {
     this.sharpness?.begin();
     this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
     this.frame(); // (la première image, de loin la plus longue)
-    this.sharpness?.tryOut(() => this.frame()); // (un téléphone inconnu montre ce qu'il sait faire)
+    this.sharpness?.tryOut(() => this.draw()); // (un téléphone inconnu montre ce qu'il sait faire)
     this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
   }
 

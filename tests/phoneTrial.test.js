@@ -32,9 +32,15 @@ describe('l\'essai d\'un téléphone inconnu', () => {
   });
 
   it('un téléphone modeste ne tient pas le premier palier : il est fixé en un quart de seconde', () => {
-    const p = phone(() => 45);
+    const p = phone(() => 25);
     expect(richestLevel({ from: 3, to: 8, now: p.now, draw: (level) => p.draw(level) })).toBeNull();
-    expect(p.spent).toBeLessThan(450);
+    expect(p.spent).toBeLessThan(350);
+  });
+
+  it('un téléphone très lent est fixé en deux images', () => {
+    const p = phone(() => 80);
+    expect(richestLevel({ from: 3, to: 8, now: p.now, draw: (level) => p.draw(level) })).toBeNull();
+    expect(p.seen).toHaveLength(2);
   });
 
   it('laisse à la carte graphique le temps de se réveiller', () => {

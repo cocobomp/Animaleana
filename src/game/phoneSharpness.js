@@ -7,12 +7,13 @@
 import { FrameCadence } from './frameCadence.js';
 import { gfx } from './gfx.js';
 import { isProven, keepLevel } from './phoneDetail.js';
-import { EASY_WORK_MS, richestLevel } from './phoneTrial.js';
+import { richestLevel } from './phoneTrial.js';
 import { PixelBudget, SLOW_KEY } from './pixelBudget.js';
 import { FULL_SCENERY } from './sceneryDetail.js';
 import { noteGame } from './slowGames.js';
 
-const DOUBT_FRAMES = 5; // (assez pour savoir si une image demande vraiment 33 ms de travail)
+// Écran bridé ou téléphone qui peine : on chronomètre quelques images ; faites en moins de 16 ms, elles n'en demandaient pas 33.
+const DOUBT = { frames: 5, workMs: 16 };
 
 export class PhoneSharpness {
   /** setup : pixelBudget.renderSetup ; isNotedSlow : trouvé trop lent les parties d'avant. */
@@ -43,8 +44,8 @@ export class PhoneSharpness {
     if (this.budget) this.budget.limitMs *= stretch;
   }
 
-  /** L'essai d'un téléphone inconnu, derrière le voile (phoneTrial.js) : play() joue et dessine une image de la ferme. */
-  tryOut(play) {
+  /** L'essai d'un téléphone inconnu, derrière le voile (phoneTrial.js) ; paint() dessine la ferme. */
+  tryOut(paint) {
     const { detail } = this.world;
     if (!detail.isUnknown) return;
     detail.isUnknown = false;
@@ -56,7 +57,7 @@ export class PhoneSharpness {
     };
     const draw = (level) => {
       show(level);
-      play();
+      paint();
       this.waitForPicture();
     };
     const best = richestLevel({ from: FULL_SCENERY, to: detail.ceiling, draw });
@@ -78,10 +79,10 @@ export class PhoneSharpness {
     if (!detail.isInDoubt) return;
     this.waitForPicture();
     this.works.push(performance.now() - this.startedAt);
-    if (this.works.length < DOUBT_FRAMES) return;
+    if (this.works.length < DOUBT.frames) return;
     const [, , median] = this.works.sort((a, b) => a - b);
     this.works = [];
-    detail.settle(median <= EASY_WORK_MS);
+    detail.settle(median <= DOUBT.workMs);
     this.world.matchDetail();
   }
 

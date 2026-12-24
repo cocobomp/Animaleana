@@ -4,11 +4,12 @@
 // le travail d'une image, pas l'écart entre deux : un écran bridé pour la batterie ne le trompe pas.
 // Logique pure (tests/phoneTrial.test.js).
 
-// Le travail d'une image (ms) qui laisse de la marge : à 60 par seconde, elle a 16,7 ms ; en jeu, le processeur et la carte
-// graphique travaillent en même temps, ici l'un après l'autre.
-export const EASY_WORK_MS = 14;
+// Le travail du dessin (ms) qui laisse de la marge : à 60 images par seconde, il en a 16,7, à partager avec le jeu, et d'autres
+// vues sont plus lourdes.
+const EASY_WORK_MS = 12;
 const EASY_IN_A_ROW = 3;
-const PATIENCE_MS = 250; // (une carte graphique met quelques images à se réveiller ; un téléphone modeste n'attend pas plus)
+const PATIENCE_MS = 250; // (une carte graphique met quelques images à se réveiller)
+const HOPELESS_WORK_MS = 45; // (un téléphone modeste n'attend pas plus d'une image)
 
 /** Quelques images faciles de suite, avant la fin de la patience. draw() en dessine une et attend qu'elle soit finie. */
 function holds(draw, now) {
@@ -18,6 +19,7 @@ function holds(draw, now) {
   for (let last = start; last - start < PATIENCE_MS;) {
     draw();
     const end = now();
+    if (end - last > HOPELESS_WORK_MS) return false;
     easy = end - last <= EASY_WORK_MS ? easy + 1 : 0;
     if (easy === EASY_IN_A_ROW) return true;
     last = end;

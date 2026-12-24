@@ -3,7 +3,8 @@
 import sharp from 'sharp';
 import * as THREE from 'three';
 
-import { ALPHA_CUT, ALPHA_MIP_BOOST, EDGE_ON, TWIG_MIP_BOOST, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
+import { cellOf } from '../../src/game/models/treeAtlas.js';
+import { ALPHA_CUT, ALPHA_MIP_BOOST, EDGE_ON, HAZE, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
 import { half, toLinear } from './toile.mjs';
 
 const LUMA = [0.2126, 0.7152, 0.0722];
@@ -28,6 +29,15 @@ function sample(mip, u, v) {
   const at = (c) => (mip.px[o + c] * (1 - fx) + mip.px[o + 4 + c] * fx) * (1 - fy) + (mip.px[o + row + c] * (1 - fx) + mip.px[o + row + 4 + c] * fx) * fy;
   return { light: LUMA.reduce((sum, k, c) => sum + k * at(c), 0), green: at(1), alpha: at(3) };
 }
+
+// Un rameau nu ne couvre que sa part de chaque point (comme en jeu) : un tirage par point et par carte, pour que plusieurs
+// rameaux l'un devant l'autre le remplissent peu à peu.
+const TWIGS = cellOf('brushwood');
+const isTwig = (u, v) => u > TWIGS.u && v > TWIGS.v && u < TWIGS.u + TWIGS.w && v < TWIGS.v + TWIGS.h;
+const draw = (x, y, card) => {
+  const n = Math.sin(x * 12.9898 + y * 78.233 + card * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+};
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -64,8 +74,8 @@ function project(geometry, camera, W, H) {
   });
 }
 
-/** Un triangle : écrit ses mesures là où il passe devant ce qui est déjà dessiné. */
-function triangle(out, corners, { at, uv, measures, points }, mips) {
+/** Un triangle de la carte card : écrit ses mesures là où il passe devant ce qui est déjà dessiné. */
+function triangle(out, corners, { at, uv, measures, points, card }, mips) {
   const [a, b, c] = corners.map((i) => at[i]);
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
   if (Math.abs(area) < 1e-6) return;
@@ -75,6 +85,7 @@ function triangle(out, corners, { at, uv, measures, points }, mips) {
   const mip = mips[Math.min(mips.length - 1, Math.round(lod))];
   const [pa, pb, pc] = corners.map((i) => points[i]);
   const { under, edgeOn } = seen(pa, pb, pc);
+  const isBare = isTwig((ua[0] + ub[0] + uc[0]) / 3, (ua[1] + ub[1] + uc[1]) / 3);
   const p = new THREE.Vector3();
   const span = (k, max) => [Math.max(0, Math.floor(Math.min(a[k], b[k], c[k]))), Math.min(max - 1, Math.ceil(Math.max(a[k], b[k], c[k])))];
   const [[x0, x1], [y0, y1]] = [span(0, out.W), span(1, out.H)];
@@ -89,10 +100,11 @@ function triangle(out, corners, { at, uv, measures, points }, mips) {
       if (depth >= out.depth[i]) continue;
       const { light, green, alpha } = sample(mip, wa * ua[0] + wb * ub[0] + wc * uc[0], wa * ua[1] + wb * ub[1] + wc * uc[1]);
       const [shade, snow, leaf] = [0, 1, 2].map((k) => wa * measures.getComponent(corners[0], k) + wb * measures.getComponent(corners[1], k) + wc * measures.getComponent(corners[2], k));
-      if (alpha * (leaf > 0.5 ? (1 + lod * ALPHA_MIP_BOOST) * edgeOn : 1 + lod * TWIG_MIP_BOOST) < ALPHA_CUT) continue;
+      if (isBare && alpha * HAZE.gain * edgeOn <= draw(x, y, card)) continue;
+      if (!isBare && alpha * (leaf > 0.5 ? (1 + lod * ALPHA_MIP_BOOST) * edgeOn : 1) < ALPHA_CUT) continue;
       out.depth[i] = depth;
       p.set(0, 0, 0).addScaledVector(pa, wa).addScaledVector(pb, wb).addScaledVector(pc, wc);
-      out.px.set([light * shade * (1 + (out.gain - 1) * leaf) * (1 - UNDER_SHADE * under * leaf), snowAt(p, { snow, leaf, green, under }), leaf, 1], i * 4);
+      out.px.set([light * shade * (1 + (out.gain - 1) * leaf) * (1 - UNDER_SHADE * under * leaf), snowAt(p, { snow, leaf, green, under }) * (isBare ? HAZE.snow : 1), leaf, 1], i * 4);
     }
   }
 }
@@ -108,7 +120,7 @@ export function render(geometry, mips, camera, { w, h, fine = 4, gain = 1 }) {
   const points = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
   const parts = { at: project(geometry, camera, W, H), uv, measures: color, points };
   const index = geometry.index.array;
-  for (let f = 0; f < index.length; f += 3) triangle(out, [index[f], index[f + 1], index[f + 2]], parts, mips);
+  for (let f = 0; f < index.length; f += 3) triangle(out, [index[f], index[f + 1], index[f + 2]], { ...parts, card: Math.floor(f / 6) }, mips);
   let img = { w: W, h: H, px: out.px };
   for (let k = fine; k > 1; k /= 2) img = half(img);
   return img;

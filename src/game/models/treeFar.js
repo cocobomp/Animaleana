@@ -95,12 +95,22 @@ float bulge = aCell.z * ${(FAR_SIZE[0] / FAR_SIZE[1]).toFixed(4)} > aCell.w * 1.
 const WOOD = 'vec3(1.2, 0.97, 0.74)';
 const LEAF_MEAN = '2.07';
 
-// Un arbre nu laisse voir le ciel entre ses rameaux : au loin, plusieurs tiennent dans un point, qui n'est couvert qu'en
-// partie (sinon sa couronne devient une boule pleine, comme en feuilles). Son fût reste plein.
-const SEE_THROUGH = `
-#ifdef ALPHA_TO_COVERAGE
+// Un arbre nu laisse voir le ciel entre ses rameaux : l'image dit la part de chaque point qu'ils couvrent, et le dessin s'y
+// tient (sans anticrénelage : à la trame), sinon sa couronne devient une boule pleine, comme en feuilles. Son fût reste plein.
+const COVER = `
+{
+  vec2 mipUv = vMapUv * vec2(${FAR_SIZE.map((v) => v.toFixed(1)).join(', ')});
+  vec2 mdx = dFdx(mipUv);
+  vec2 mdy = dFdy(mipUv);
+  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
+}
 float solid = max(tree.b, smoothstep(0.42, 0.3, vUp));
-diffuseColor.a *= mix(smoothstep(0.22, 0.98, tree.a), 1.0, solid);
+#ifdef ALPHA_TO_COVERAGE
+diffuseColor.a = mix(tree.a, smoothstep(alphaTest, alphaTest + fwidth(diffuseColor.a), diffuseColor.a), solid);
+if (diffuseColor.a < 0.02) discard;
+#else
+float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+if (solid < 0.5 ? tree.a <= grain : diffuseColor.a < alphaTest) discard;
 #endif`;
 
 /** Matière des silhouettes ; capped : la neige peut s'y poser ; haze : la part de brume gardée par beau temps (hillNoise.js). */
@@ -139,13 +149,7 @@ float laid = tree.g * gSnowTop * mix(gSnowTop, tree.g * (1.5 - 0.65 * gSnowTop),
 diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.45 + 0.75 * tree.r), laid);` : ''}
 diffuseColor.a = tree.a;`)
       .replace('#include <color_fragment>', '')
-      .replace('#include <alphatest_fragment>', `{
-  vec2 mipUv = vMapUv * vec2(${FAR_SIZE.map((v) => v.toFixed(1)).join(', ')});
-  vec2 mdx = dFdx(mipUv);
-  vec2 mdy = dFdy(mipUv);
-  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
-}
-#include <alphatest_fragment>${SEE_THROUGH}`)
+      .replace('#include <alphatest_fragment>', COVER)
       // (sans reflet : à contre-jour, un soleil bas les voilait de beige)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

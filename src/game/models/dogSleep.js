@@ -29,7 +29,7 @@ const FORE = { pivot: 156, knee: 34, fetlock: 120, paw: 110 };
 const PAW_UP = { shiba: { under: 0.052, over: 0.085 }, jack: { under: 0.032, over: 0.07 } };
 const MAX_FALL = 0.6;
 /** Queue, de la base à la pointe : elle suit la croupe puis revient devant les pattes. */
-const TAIL = [95, -15];
+const TAIL = [150, 5];
 /** Hauteur où elle se pose (m) : sa pointe pend encore chez le petit modèle ; un panache est épais. */
 const TAIL_UP = { shiba: 0.035, jack: 0.11, plume: 0.13 };
 const KEPT_TAILS = new Set(['stub', 'screw']);

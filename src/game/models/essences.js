@@ -5,12 +5,14 @@
 // (un chêne en été est vert olive sombre, bien plus sombre que le pré à son pied : mesuré sur des photos du bocage)
 const GREENS = { spring: 0x5f6e37, summer: 0x4d582e };
 const EVER = (summer, winter = summer, spring = summer) => ({ spring, summer, autumn: summer, winter });
+export const TRUE_COLORS = 0xffffff;
 
 /**
  * form : 'spruce', 'pine', 'cypress', 'bamboo', 'broad', et pour les arbustes et les herbes 'bush', 'heather', 'agave',
  * 'pampas', 'tuft' ; shapes : formes de cette famille ; size : largeur et hauteur à l'échelle 1 ; leaves : case de
  * l'atlas (par saison au besoin) ; bark : écorce de l'atlas (absente : la photo d'écorce des arbres proches) ; full : part
- * des grappes ; tint : couleurs par saison (une liste : au hasard).
+ * des grappes ; tint : couleurs par saison (une liste : au hasard ; TRUE_COLORS : l'atlas la montre déjà à ses couleurs) ;
+ * far : fleurie aux couleurs de l'atlas, sa couleur de loin, où elle n'en a plus qu'une.
  */
 export const SPECIES = {
   oak: { form: 'broad', shapes: [0, 1], size: [1, 1], leaves: 'oakBough', tint: { ...GREENS, autumn: [0x9a6a30, 0xa87832, 0x827638, 0x8e562a], winter: null } },
@@ -25,7 +27,7 @@ export const SPECIES = {
   redMaple: { form: 'broad', shapes: [1, 2], size: [0.8, 0.62], leaves: 'maple', tint: { spring: [0x98392b, 0x6f8440], summer: [0x7c3026, 0x546a30], autumn: [0xbc3020, 0xc84a24, 0xac271e], winter: null } },
   olive: { form: 'broad', shapes: [2, 1], size: [1.2, 0.68], leaves: 'narrow', full: 0.9, tint: EVER(0x6a7358, 0x666f55) },
   gum: { form: 'broad', shapes: [2, 0], size: [0.86, 1.45], leaves: 'hanging', bark: 'paleBark', full: 0.55, hang: true, tint: EVER(0x74896a, 0x74896a, 0x7c9068) },
-  wattle: { form: 'broad', shapes: [1, 0], size: [0.8, 0.68], leaves: { spring: 'mimosa', winter: 'mimosa', other: 'narrow' }, full: 0.85, tint: { spring: 0xffffff, summer: 0x64764c, autumn: 0x64764c, winter: 0xffffff } },
+  wattle: { form: 'broad', shapes: [1, 0], size: [0.8, 0.68], leaves: { spring: 'mimosa', winter: 'mimosa', other: 'narrow' }, full: 0.85, tint: { spring: TRUE_COLORS, summer: 0x64764c, autumn: 0x64764c, winter: TRUE_COLORS }, far: 0x807e2e },
   ombu: { form: 'broad', shapes: [0], size: [1.7, 1.12], leaves: 'ovalBough', full: 1.25, tint: EVER(0x475830, 0x4f5f38) },
   spruce: { form: 'spruce', shapes: [0, 1], size: [1, 1], tint: EVER(0x4d6c3e, 0x486545, 0x587c46) },
   slimSpruce: { form: 'spruce', shapes: [2, 1], size: [1, 1.12], tint: EVER(0x496947, 0x45614a) },
@@ -39,21 +41,21 @@ export const SPECIES = {
   hazel: { form: 'bush', shapes: [0, 2], size: [1, 1], leaves: 'ovalBough', tint: { spring: 0x74843f, summer: 0x566538, autumn: [0xb8923a, 0xa87a32, 0x868a40], winter: null } },
   holly: { form: 'bush', shapes: [1], size: [1.05, 1.02], leaves: 'smallBough', tint: EVER(0x3f4f2e, 0x3b4b2e) },
   bramble: { form: 'bush', shapes: [3], size: [0.95, 0.95], leaves: 'ovalBough', tint: { spring: 0x65753a, summer: 0x4a5a30, autumn: [0x6d4a2c, 0x5c5a30, 0x64402e], winter: 0x4c4a30 } },
-  gorse: { form: 'bush', shapes: [0, 1], size: [1.05, 0.85], leaves: 'gorse', tint: EVER(0xffffff) },
-  heather: { form: 'heather', shapes: [0, 1], size: [1.5, 1], tint: EVER(0xffffff) },
-  oleander: { form: 'bush', shapes: [0, 2], size: [1.05, 1.25], leaves: { spring: 'oleander', summer: 'oleander', other: 'narrow' }, tint: { spring: 0xffffff, summer: 0xffffff, autumn: 0x5d7a50, winter: 0x5d7a50 } },
+  gorse: { form: 'bush', shapes: [0, 1], size: [1.05, 0.85], leaves: 'gorse', tint: EVER(TRUE_COLORS), far: 0x7f7a28 },
+  heather: { form: 'heather', shapes: [0, 1], size: [1.5, 1], tint: EVER(TRUE_COLORS) },
+  oleander: { form: 'bush', shapes: [0, 2], size: [1.05, 1.25], leaves: { spring: 'oleander', summer: 'oleander', other: 'narrow' }, tint: { spring: TRUE_COLORS, summer: TRUE_COLORS, autumn: 0x5d7a50, winter: 0x5d7a50 }, far: 0x6f6e4c },
   agave: { form: 'agave', shapes: [0, 1], size: [1.5, 1.4], tint: EVER(0x86a598) },
-  pampasGrass: { form: 'pampas', shapes: [0, 1], size: [1, 1], tint: EVER(0xffffff) },
+  pampasGrass: { form: 'pampas', shapes: [0, 1], size: [1, 1], tint: EVER(TRUE_COLORS) },
   spinifex: { form: 'tuft', shapes: [0, 1], size: [1.3, 0.9], leaves: 'grass', tint: EVER(0xd9bd6c) },
   saltbush: { form: 'bush', shapes: [0, 1], size: [1, 0.7], leaves: 'narrow', tint: EVER(0x94a08c) },
   mugo: { form: 'bush', shapes: [0, 1], size: [1.1, 0.72], leaves: 'pine', tint: EVER(0x4f6e42, 0x4a6644) },
-  alpenrose: { form: 'bush', shapes: [1, 2], size: [0.9, 0.55], leaves: { summer: 'oleander', other: 'small' }, tint: { spring: 0x5a7c42, summer: 0xffffff, autumn: 0x5a7440, winter: 0x4d6a42 } },
+  alpenrose: { form: 'bush', shapes: [1, 2], size: [0.9, 0.55], leaves: { summer: 'oleander', other: 'small' }, tint: { spring: 0x5a7c42, summer: TRUE_COLORS, autumn: 0x5a7440, winter: 0x4d6a42 }, far: 0x6f6e4c },
   azalea: { form: 'bush', shapes: [0, 1], size: [0.95, 0.7], leaves: { spring: 'blossom', other: 'small' }, tint: { spring: [0xe58ab0, 0xf0c0d4, 0xd9507e], summer: 0x52753a, autumn: 0x6a7038, winter: 0x4b6638 } },
   willow: { form: 'bush', shapes: [0, 2], size: [1, 0.55], leaves: 'narrow', tint: { spring: 0x9db07c, summer: 0x889c74, autumn: 0xc9a040, winter: null } },
   // Herbes hautes (la couleur du pré du lieu) et fleurs des champs
   tallGrass: { form: 'tuft', shapes: [0], size: [1, 1], leaves: 'grass', tint: EVER(0xa8a860) },
-  daisies: { form: 'tuft', shapes: [0], size: [1, 0.8], leaves: 'daisies', tint: EVER(0xffffff) },
-  poppies: { form: 'tuft', shapes: [1], size: [1, 0.95], leaves: 'poppies', tint: EVER(0xffffff) },
+  daisies: { form: 'tuft', shapes: [0], size: [1, 0.8], leaves: 'daisies', tint: EVER(TRUE_COLORS) },
+  poppies: { form: 'tuft', shapes: [1], size: [1, 0.95], leaves: 'poppies', tint: EVER(TRUE_COLORS) },
 };
 
 /**
@@ -109,6 +111,9 @@ export function leavesOf(species, season) {
 /** La teinte (hexadécimal) d'un arbre de cette essence, x (0 à 1) choisissant parmi celles de la saison ; blanc s'il est nu. */
 export function tintOf(species, season, x) {
   const tint = SPECIES[species].tint[season];
-  if (tint === null || tint === undefined) return 0xffffff;
+  if (tint === null || tint === undefined) return TRUE_COLORS;
   return Array.isArray(tint) ? tint[Math.floor(frac(x) * tint.length)] : tint;
 }
+
+/** La teinte d'un arbre réduit à une silhouette d'une seule couleur (treeFar.js) : la sienne, ou celle de ses fleurs. */
+export const farTintOf = (species, tint) => (tint === TRUE_COLORS ? SPECIES[species].far ?? tint : tint);

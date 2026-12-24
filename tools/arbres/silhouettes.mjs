@@ -23,6 +23,7 @@ const CUT_MAX = 6;
 const LEAF_LEVEL = 0.51;
 const LEAVES = {
   leafy0: 'oakBough', leafy1: 'oakBough', leafy2: 'ovalBough', bush0: 'ovalBough', copse0: 'oakBough', copse1: 'ovalBough', hedge0: 'oakBough', hedge1: 'smallBough', hedge2: 'ovalBough',
+  clump0: 'small',
 };
 // Mesuré en jeu, le même chêne en volume puis en silhouette : ce que garde le dessous de la couronne, son dessus, le
 // fût ; hauteur de la couronne (part de la case).
@@ -48,6 +49,7 @@ const FORMS = {
   bareHedge: (k) => hedge(k, null),
   bush: () => bushGeometry(0, 'near', LEAVES.bush0),
   bareBush: () => bushGeometry(0, 'near', null),
+  clump: () => bushGeometry(0, 'near', LEAVES.clump0),
 };
 
 /** Des arbres serrés en une seule géométrie : [géométrie, x, z, taille, clarté] ; plus sombres vers le sol. */

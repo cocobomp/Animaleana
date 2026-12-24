@@ -37,6 +37,7 @@ export const FAR_CELLS = {
   bamboo0: { at: [916, 256, 108, 114], wide: 8.4, high: 8.9 },
   bush0: { at: [916, 370, 108, 90], wide: 3.4, high: 2.2 },
   bareBush0: { at: [916, 460, 108, 90], wide: 3.4, high: 2.2 },
+  clump0: { at: [720, 696, 96, 72], wide: 2.8, high: 2.1 }, // (un buisson rond, touffu jusqu'au sol)
   // (des arbres serrés en une seule image : un pan de bois, un bout de haie)
   copse0: { at: [660, 256, 256, 110], wide: 25, high: 10.7 },
   copse1: { at: [660, 366, 256, 110], wide: 25, high: 10.7 },
@@ -52,6 +53,12 @@ export const FAR_CELLS = {
 /** Ce que la case montre sous le sol (m) : la marge du pied. */
 export const footOf = ({ at, high }) => (FOOT * high) / at[3];
 
+/** La silhouette d'un arbuste : de haie, à tiges visibles (hedgePlants.js), nu l'hiver, ou touffu jusqu'au sol (shrubs.js). */
+function bushCellOf(leaves) {
+  if (!leaves) return 'bareBush0';
+  return leaves.endsWith('Bough') ? 'bush0' : 'clump0';
+}
+
 /** La silhouette d'une essence, de forme shape, à cette saison (null : trop basse pour se voir de loin). */
 export function farCellOf(species, shape, season) {
   const { form, hang } = SPECIES[species];
@@ -59,7 +66,7 @@ export function farCellOf(species, shape, season) {
     if (hang) return 'gum';
     return `${leavesOf(species, season) ? 'leafy' : 'bare'}${shape}`;
   }
-  if (form === 'bush') return leavesOf(species, season) ? 'bush0' : 'bareBush0';
+  if (form === 'bush') return bushCellOf(leavesOf(species, season));
   const name = `${form}${shape}`;
   if (FAR_CELLS[name]) return name;
   return FAR_CELLS[`${form}0`] ? `${form}0` : null;

@@ -28,12 +28,15 @@ describe('les plaques du pré', () => {
     }
   });
 
-  it('les prés de fauche ont leurs andains : du ras et du foin, côte à côte', () => {
+  it('les prés de fauche ont leurs rangs : du ras et un peu plus haut, côte à côte, jamais des épis', () => {
     const across = [];
     for (let x = -26; x <= 0; x += 0.25) across.push(meadowPlace(x, 78).height);
-    const rows = across.filter((h, i) => i > 0 && across[i - 1] < 0.45 && h >= 0.45).length;
+    const rows = across.filter((h, i) => i > 0 && across[i - 1] < 0.22 && h >= 0.22).length;
     expect(rows).toBeGreaterThanOrEqual(3);
     expect(Math.min(...across)).toBeLessThan(0.2);
+    // (plus haut que l'herbe ordinaire, un rang était cerné de deux traits verts)
+    const inside = across.slice(20, -20);
+    expect(Math.max(...inside)).toBeLessThan(0.5);
   });
 
   it('les hautes herbes ne pâlissent pas le pré : au plus deux fois plus claires que l\'herbe grasse', () => {

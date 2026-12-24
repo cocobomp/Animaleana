@@ -28,7 +28,9 @@ const HAYFIELDS = [
   { x: -66, z: -40, hw: 20, hd: 15, turn: 0.9 },
 ];
 // Andains : écart entre deux rangs de foin (m) et demi-largeur d'un rang (part de l'écart).
-const WINDROW = { step: 5, half: 0.13 };
+// (height : de l'herbe un peu plus haute, à peine plus sombre ; jusqu'aux épis, chaque rang était cerné de deux traits verts
+// et le pré, de loin, devenait un labyrinthe)
+const WINDROW = { step: 5, half: 0.2, height: 0.34 };
 const FIELD_RIM = 2.5; // (m : le bord du pré de fauche ondule d'autant)
 
 /** Un pré de fauche en (x, z) : { cut (0 à 1 : fauché), row (0 à 1 : sur un andain) }, ou null au-dehors. */
@@ -54,7 +56,7 @@ export function meadowPlace(x, z) {
   let height = PLAIN + (1 - PLAIN) * smooth(...TALL_FROM, wide) - (PLAIN - GRAZED) * smooth(...SHORT_FROM, wide);
   for (const f of HAYFIELDS) {
     const hay = hayfield(f, x, z);
-    if (hay) height += (GRAZED + (1 - GRAZED) * hay.row - height) * hay.cut;
+    if (hay) height += (GRAZED + (WINDROW.height - GRAZED) * hay.row - height) * hay.cut;
   }
   return { height, clover: smooth(...CLOVER_FROM, layeredNoise(x + 300, z + 120, CLOVER)) };
 }
@@ -72,7 +74,7 @@ export const MEADOW_LOOK = {
 };
 
 // Teintes (sur la couleur du pré) : herbe grasse, herbe sèche, herbe rase, trèfle, sente ; vert un peu moins cru d'autant.
-const TINT = { lush: [0.52, 0.64, 0.34], dry: [0.78, 0.76, 0.4], short: [1.0, 1.04, 0.5], clover: [0.4, 0.58, 0.4], trail: [0.98, 0.84, 0.52] };
+const TINT = { lush: [0.58, 0.61, 0.25], dry: [0.76, 0.74, 0.37], short: [0.96, 0.98, 0.44], clover: [0.46, 0.55, 0.26], trail: [0.98, 0.84, 0.52] };
 const VIVID = 0.84;
 const v3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(', ')})`;
 

@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { nailsGame } from './grooming.js';
 import { withLogic } from './care3d.js';
+import { padGeometry } from './pawPads.js';
 import { realDogPose } from '../../game/models/dogReal.js';
 import { realCatPose } from '../../game/models/catReal.js';
 import { own, shadowed } from '../../game/care/petProps.js';
@@ -312,12 +313,12 @@ export function petNails3dGame(ctx) {
     const padCol = sp === 'dog' || coatL < 0.3 ? 0x332a29 : 0xe49aa2;
     // (dessinés après le poil et par-dessus lui : les couches de poil des races à poil long, transparentes et
     // dessinées tard, couvriraient les coussinets ; puis la pince, la veine et les griffes, dans cet ordre)
-    const padMat = keep(new THREE.MeshStandardMaterial({ color: padCol, roughness: 0.55, transparent: true, depthTest: false }));
-    const padGeo = keep(new THREE.SphereGeometry(1, 18, 12));
+    const padMat = keep(new THREE.MeshStandardMaterial({ color: padCol, roughness: sp === 'dog' ? 0.62 : 0.5, vertexColors: true, transparent: true, depthTest: false }));
+    const [toePad, bigPad] = [keep(padGeometry('toe', sp)), keep(padGeometry(sp, sp))];
     const mid = (w0 + w1) / 2;
     const fp = tipD * 0.7;
-    const spots = [-1.5, -0.5, 0.5, 1.5].map((k) => ({ f: fp - (Math.abs(k) > 1 ? 0.1 : 0) * width, w: mid + k * spread * 0.9, rw: width * 0.12, rf: width * 0.145 }));
-    spots.push({ f: fp - width * 0.44, w: mid, rw: width * 0.28, rf: width * 0.2 });
+    const spots = [-1.5, -0.5, 0.5, 1.5].map((k) => ({ f: fp - (Math.abs(k) > 1 ? 0.1 : 0) * width, w: mid + k * spread * 0.9, rw: width * 0.125, rf: width * 0.165, geo: toePad }));
+    spots.push({ f: fp - width * 0.46, w: mid, rw: width * 0.31, rf: width * 0.24, geo: bigPad });
     const ray = new THREE.Ray();
     for (const q of spots) {
       const o = pw.clone().addScaledVector(F, q.f).addScaledVector(W, q.w).addScaledVector(U, -0.5);
@@ -326,11 +327,11 @@ export function petNails3dGame(ctx) {
       if (!h) continue;
       const n = h.normal.clone().normalize();
       if (n.dot(U) > 0) n.negate();
-      const pad = shadowed(new THREE.Mesh(padGeo, padMat), false);
-      pad.position.copy(h.point).addScaledVector(n, q.rw * 0.32);
+      const pad = shadowed(new THREE.Mesh(q.geo, padMat), false);
+      pad.position.copy(h.point);
       const y = F.clone().addScaledVector(n, -F.dot(n)).normalize();
       pad.quaternion.setFromRotationMatrix(_m.makeBasis(new THREE.Vector3().crossVectors(y, n), y, n));
-      pad.scale.set(q.rw, q.rf, q.rw * 0.38);
+      pad.scale.set(q.rw, q.rf, q.rw * 0.6);
       pad.renderOrder = 50;
       sc.scene.add(pad);
       paw.attach(pad);

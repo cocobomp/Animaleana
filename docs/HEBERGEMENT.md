@@ -223,13 +223,13 @@ connecte jamais à Internet et son stockage n'est pas celui du site, un avis n'e
 ## 📷 Le relais des photos
 
 « 📷 Mon vrai animal » (animalerie) : le joueur envoie une photo de son animal, le jeu le fabrique. La photo passe par un
-petit programme en ligne, le relais, qui demande à un modèle de vision quel animal c'est et répond par des identifiants du
-jeu. Code : `relay/photo/` (le relais, avec son README), `src/cloud/photoPet.js` (l'envoi), `src/sim/photoPet.js` (la
-réponse → l'animal), `src/ui/photoPet.js` (l'écran).
+petit programme en ligne, le relais, qui demande à des modèles de vision quel animal c'est et où sont ses taches, et répond
+par des identifiants du jeu. Code : `relay/photo/` (le relais, avec son README), `src/cloud/photoPet.js` (l'envoi),
+`src/sim/photoPet.js` (la réponse → l'animal), `src/ui/photoPet.js` (l'écran).
 
 - **Pas de clé** : le modèle (Cloudflare Workers AI) est branché au relais. Le jeu, qui est public, n'en contient aucune.
-- **Gratuit** : 20 photos par jour et par adresse Internet (une famille), 300 en tout, soit un tiers de la part offerte chaque jour. Au-delà, le
-  jeu dit de revenir demain.
+- **Gratuit** : 20 photos par jour et par adresse Internet (une famille), 300 en tout, soit environ 60 % de la part offerte
+  chaque jour. Au-delà, le jeu dit de revenir demain.
 - **Rien n'est gardé** : ni photo, ni journal, ni adresse. Le compteur du jour garde des empreintes brouillées, effacées à
   minuit (heure UTC).
 - **Seulement sur le site** : l'appli des stores n'envoie rien sur Internet, la carte n'y est pas.

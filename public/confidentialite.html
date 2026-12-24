@@ -108,7 +108,7 @@
   <p>Un joueur peut envoyer une photo de son animal pour le retrouver dans le jeu. Un adulte répond d'abord à une question.</p>
   <ul>
     <li>Le joueur recadre la photo. Seul ce qui est dans le cadre part, en petit, sans les informations cachées du fichier (lieu, date, appareil). L'écran demande de ne montrer personne.</li>
-    <li>Un programme de reconnaissance d'images (Workers AI, de Cloudflare) regarde la photo et répond seulement : l'espèce, la race, deux couleurs, petit ou adulte.</li>
+    <li>Un programme de reconnaissance d'images (Workers AI, de Cloudflare) regarde la photo et répond seulement : l'espèce, la race, les couleurs du pelage, les taches, la couleur des yeux, petit ou adulte.</li>
     <li><strong>La photo n'est pas gardée.</strong> Nous ne l'enregistrons nulle part. Cloudflare s'engage à ne pas la conserver et à ne pas s'en servir pour entraîner des modèles.</li>
     <li>Elle part sans nom, sans compte et sans identifiant de partie.</li>
     <li>Pour limiter le nombre de photos par jour, nous gardons jusqu'à la fin de la journée une empreinte de l'adresse IP, brouillée par un code tiré au hasard chaque jour. L'adresse elle-même n'est pas gardée, et l'empreinte est effacée chaque nuit.</li>

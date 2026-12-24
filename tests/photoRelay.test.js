@@ -1,11 +1,14 @@
 // Le relais « Mon vrai animal » (relay/photo) : qui peut envoyer, quelle image, combien par jour, ce qu'on demande au
-// modèle et ce qu'on garde de sa réponse. Sans réseau : le modèle et le compteur sont des doublures.
-import { describe, expect, it, vi } from 'vitest';
+// modèle et ce qu'on garde de sa réponse. Sans réseau : les modèles et le compteur sont des doublures. Le détail des
+// taches et des yeux est dans photoMarks.test.js.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DAILY_LIMITS, MAX_PHOTO_BYTES, countPhoto, dayOf, emptyDay, isAllowedOrigin, isJpeg, nextMidnight,
 } from '../relay/photo/src/rules.js';
-import { WHO, finding, readAnswer, whichBreed } from '../relay/photo/src/questions.js';
+import { WHO, finding, readAnswer, readWho, whichBreed } from '../relay/photo/src/questions.js';
+import { MARK_COLOURS } from '../src/sim/ownMarks.js';
+import { readFinding } from '../src/sim/photoPet.js';
 import { SPECIES } from '../src/sim/species.js';
 
 vi.mock('cloudflare:workers', () => ({ DurableObject: class { constructor(ctx, env) { Object.assign(this, { ctx, env }); } } }));
@@ -49,8 +52,11 @@ describe('le compte du jour', () => {
   });
 
   it('reste dans la part gratuite de Workers AI', () => {
-    const [neuronsPerPhoto, freePerDay] = [11, 10_000];
-    expect(DAILY_LIMITS.everyone * neuronsPerPhoto).toBeLessThan(freePerDay / 2);
+    // (mesuré le 24.12.2026 sur 45 photos : 20 neurones en moyenne, dont 6 pour les taches ; 33 pour la plus chère, une
+    // photo de chien dont une question a été reposée)
+    const [usualPhoto, dearestPhoto, freePerDay] = [20, 33, 10_000];
+    expect(DAILY_LIMITS.everyone * usualPhoto).toBeLessThan((2 / 3) * freePerDay);
+    expect(DAILY_LIMITS.everyone * dearestPhoto).toBeLessThan(freePerDay);
   });
 
   it('le jour change à minuit UTC', () => {
@@ -95,7 +101,19 @@ describe('les questions', () => {
     const inText = (content) => ({ choices: [{ message: { content } }] });
     expect(readAnswer(inText('{"species":"cat"}'))).toEqual({ species: 'cat' });
     expect(readAnswer({ response: { species: 'cat' } })).toEqual({ species: 'cat' });
-    for (const bad of [inText('Voici un chat'), inText('{"species":'), inText('3'), {}, null]) expect(readAnswer(bad)).toBeNull();
+    for (const bad of [inText('Voici un chat'), inText('{"species":'), inText('3'), inText('[]'), inText(['cat']), { response: ['cat'] }, {}, null]) {
+      expect(readAnswer(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('dans la première réponse, ce qui n\'est pas du texte compte pour vide', () => {
+    expect(readWho(who())).toEqual(who());
+    const empty = { species: '', breed: '', crossbreed: false, breed2: '', coat: '', main: '', second: '', young: false };
+    for (const odd of [null, 42, true, ['dog'], ['#ffffff'], {}, JSON.parse('{"toString":"x"}'), JSON.parse('{"__proto__":{"species":"dog"}}')]) {
+      const answer = Object.fromEntries(Object.keys(empty).map((key) => [key, odd]));
+      expect(readWho(answer), JSON.stringify(odd)).toEqual({ ...empty, crossbreed: odd === true, young: odd === true });
+    }
+    expect(readWho({})).toEqual(empty);
   });
 });
 
@@ -117,22 +135,138 @@ describe('ce que le jeu reçoit', () => {
 });
 
 describe('la porte du relais', () => {
-  const env = ({ answers = [who(), which({ breed: dogName('cocker') })], taken = { reason: null, left: 9 } } = {}) => {
+  const MARKS_MODEL = '@cf/cloudflare/clef-flash';
+  /** closeUp : ce que répond le modèle qui cherche les taches ; answers : les réponses de l'autre, dans l'ordre. */
+  const env = ({ answers = [who(), which({ breed: dogName('cocker') })], closeUp = async () => ({ answers: {} }), taken = { reason: null, left: 9 } } = {}) => {
     const queue = [...answers];
     const take = vi.fn(async () => taken);
-    return { take, AI: { run: vi.fn(async () => { const a = queue.shift(); if (!a) throw new Error('surchargé'); return { response: a }; }) }, COUNTER: { getByName: () => ({ take }) } };
+    const run = vi.fn(async (model, input) => {
+      if (model === MARKS_MODEL) return closeUp(input);
+      const answer = queue.shift();
+      if (!answer) throw new Error('surchargé');
+      return { response: answer };
+    });
+    return { take, AI: { run }, COUNTER: { getByName: () => ({ take }) } };
   };
   const send = (e, { origin = SITE, method = 'POST', body = jpeg() } = {}) => relay.fetch(
     new Request('https://relais.test/', { method, headers: origin ? { Origin: origin } : {}, ...(method === 'POST' ? { body } : {}) }), e,
   );
+  const says = (probabilities) => ({ type: 'choice', probabilities });
+  afterEach(() => vi.useRealTimers());
 
   it('reconnaît l\'animal', async () => {
     const e = env();
     const r = await send(e);
     expect(r.status).toBe(200);
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
-    expect(await r.json()).toMatchObject({ found: { species: 'dog', breed: 'cocker' }, left: 9 });
-    expect(e.AI.run).toHaveBeenCalledTimes(2);
+    expect(await r.json()).toMatchObject({ found: { species: 'dog', breed: 'cocker', marks: [], eyes: null }, left: 9 });
+    expect(e.AI.run).toHaveBeenCalledTimes(3);
+  });
+
+  it('ses taches et ses yeux viennent avec lui, en mots du jeu', async () => {
+    const closeUp = vi.fn(async () => ({ answers: {
+      faces: says({ camera: 0.9 }), headAt: says({ left: 0.9 }), 'ears.black': says({ left: 0.95 }), 'iris.left': says({ brown: 0.9 }), 'iris.right': says({ blue: 0.9 }),
+      'face.black': { ...says({ none: 0.9 }), text: 'un enfant joue derrière' },
+    } }));
+    const coat = { coat: 'white with a black ear', main: '#ffffff', second: '#1a1a1a' };
+    const { found } = await (await send(env({ answers: [who(coat), which({ breed: 'Jack Russell' })], closeUp }))).json();
+    expect(Object.keys(found)).toEqual(['species', 'breed', 'colour', 'breed2', 'fur', 'young', 'marks', 'eyes']);
+    expect(found.marks).toEqual([{ zone: 'ear', side: 'right', color: MARK_COLOURS.black, size: 'l' }]);
+    expect(found.eyes).toEqual({ left: 'blue', right: 'brown' });
+    expect(readFinding(found)).toMatchObject({ marks: found.marks, eyes: found.eyes });
+    const [{ images, questions }] = closeUp.mock.calls[0];
+    expect(images).toHaveLength(1);
+    expect(Object.values(questions).every((q) => q.type === 'choice')).toBe(true);
+  });
+
+  it('le modèle des taches échoue ou répond n\'importe quoi : l\'animal arrive sans taches, jamais une erreur', async () => {
+    const failures = [async () => { throw new Error('surchargé'); }, async () => null, async () => ({}), async () => ({ answers: 'des taches' }), async () => ({ answers: { 'ears.black': 3 } })];
+    for (const closeUp of failures) {
+      const r = await send(env({ closeUp }));
+      expect(r.status).toBe(200);
+      expect((await r.json()).found).toMatchObject({ breed: 'cocker', marks: [], eyes: null });
+    }
+  });
+
+  it('une première réponse tordue : toujours une réponse, et jamais un mot du modèle', async () => {
+    const phrase = 'un enfant en pull rouge';
+    const known = new Set([...Object.keys(SPECIES), ...SPECIES.dog.breeds.map((b) => b.id)]);
+    for (const key of Object.keys(who())) {
+      for (const odd of [null, phrase, ['dog'], ['#ffffff'], { text: phrase }, JSON.parse('{"toString":"x"}'), 'constructor', '__proto__']) {
+        const label = `${key} ${JSON.stringify(odd)}`;
+        const { found } = await (await send(env({ answers: [who({ [key]: odd }), which({ breed: dogName('cocker') })] }))).json();
+        if (!found) continue;
+        expect([found.species, found.breed].every((id) => known.has(id)), label).toBe(true);
+        expect(found.fur === null || found.fur.every(Number.isInteger), label).toBe(true);
+        expect(JSON.stringify(found), label).not.toContain('enfant');
+      }
+    }
+  });
+
+  it('une réponse coupée ou une liste : l\'autre modèle est interrogé', async () => {
+    for (const broken of ['{"species":"dog","breed":"Co', '[]', ['dog']]) {
+      const e = env();
+      e.AI.run.mockImplementationOnce(async () => ({ response: broken }));
+      expect((await (await send(e)).json()).found, JSON.stringify(broken)).toMatchObject({ breed: 'cocker' });
+      expect(e.AI.run.mock.calls[1][0]).toContain('mistral');
+    }
+  });
+
+  it('après la première question, plus aucun modèle ne répond : l\'animal arrive, sans race et sans taches', async () => {
+    const r = await send(env({ answers: [who()], closeUp: async () => { throw new Error('surchargé'); } }));
+    expect([r.status, (await r.json()).found]).toEqual([200, {
+      species: 'dog', breed: null, colour: 0, breed2: null, fur: [0xe3c18d, 0xc4a474], young: false, marks: [], eyes: null,
+    }]);
+  });
+
+  it('le modèle des taches traîne : on ne l\'attend pas', async () => {
+    vi.useFakeTimers();
+    const waiting = send(env({ closeUp: () => new Promise(() => {}) }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect((await (await waiting).json()).found).toMatchObject({ breed: 'cocker', marks: [], eyes: null });
+  });
+
+  it('une question coincée est reposée au bout de 4 secondes', async () => {
+    vi.useFakeTimers();
+    const e = env();
+    e.AI.run.mockImplementationOnce(() => new Promise(() => {}));
+    const waiting = send(e);
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(e.AI.run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await (await waiting).json()).found).toMatchObject({ breed: 'cocker' });
+    expect(e.AI.run).toHaveBeenCalledTimes(4);
+  });
+
+  it('coincée deux fois : l\'autre modèle prend le relais', async () => {
+    vi.useFakeTimers();
+    const e = env();
+    const stuck = () => new Promise(() => {});
+    e.AI.run.mockImplementationOnce(stuck).mockImplementationOnce(stuck);
+    const waiting = send(e);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect((await (await waiting).json()).found).toMatchObject({ breed: 'cocker' });
+    expect(e.AI.run.mock.calls.slice(0, 3).map(([model]) => model.split('/')[1])).toEqual(['google', 'google', 'mistralai']);
+  });
+
+  it('tout reste coincé : une réponse avant que le jeu n\'abandonne (40 secondes)', async () => {
+    vi.useFakeTimers();
+    const e = env();
+    e.AI.run.mockImplementation(() => new Promise(() => {}));
+    const nobody = send(e);
+    await vi.advanceTimersByTimeAsync(18_000);
+    expect((await nobody).status).toBe(503);
+    e.AI.run.mockImplementationOnce(async () => ({ response: who() }));
+    const alone = send(e);
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect((await (await alone).json()).found).toMatchObject({ species: 'dog', breed: null, marks: [], eyes: null });
+  });
+
+  it('un modèle en panne passe tout de suite la main à l\'autre', async () => {
+    const e = env();
+    e.AI.run.mockImplementationOnce(async () => { throw new Error('surchargé'); });
+    expect((await (await send(e)).json()).found).toMatchObject({ breed: 'cocker' });
+    expect(e.AI.run.mock.calls.slice(0, 2).map(([model]) => model.split('/')[1])).toEqual(['google', 'mistralai']);
   });
 
   it('un autre site, une autre sorte de demande, un autre fichier : refusés avant de compter et de demander au modèle', async () => {

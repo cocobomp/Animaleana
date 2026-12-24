@@ -48,7 +48,7 @@ function cleanPoint(at) {
 
 /** Une marque vérifiée (elle vient d'une sauvegarde, du relais ou d'une phrase), ou null si le jeu ne la connaît pas. */
 export function cleanMark(raw) {
-  if (!raw || !Object.hasOwn(MARK_ZONES, raw.zone ?? '')) return null;
+  if (typeof raw?.zone !== 'string' || !Object.hasOwn(MARK_ZONES, raw.zone)) return null;
   if (!Number.isInteger(raw.color) || raw.color < 0 || raw.color > MAX_COLOUR) return null;
   const at = cleanPoint(raw.at);
   return {

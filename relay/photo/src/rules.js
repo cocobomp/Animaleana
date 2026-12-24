@@ -22,8 +22,9 @@ export function isJpeg(bytes) {
 }
 
 /**
- * Photos par jour : par personne (par adresse : une famille partage la sienne), et en tout. Une photo coûte environ 10 « neurones » de Workers AI, qui en offre
- * 10 000 par jour : même au maximum, le relais reste dans la part gratuite.
+ * Photos par jour : par personne (par adresse : une famille partage la sienne), et en tout. Une photo coûte environ
+ * 20 « neurones » de Workers AI (33 pour la plus chère vue), qui en offre 10 000 par jour : même au maximum, le relais
+ * reste gratuit.
  */
 export const DAILY_LIMITS = { person: 20, everyone: 300 };
 

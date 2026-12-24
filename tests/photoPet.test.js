@@ -9,6 +9,7 @@ import { resolveLook } from '../src/sim/baseLook.js';
 import { buildingActions } from '../src/sim/buildings.js';
 import { colourGap, toFurColour } from '../src/sim/coatColors.js';
 import { isCross } from '../src/sim/crossBreed.js';
+import { MAX_MARKS } from '../src/sim/ownMarks.js';
 import { photoLook, readFinding, tintLook } from '../src/sim/photoPet.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { salePrice } from '../src/sim/sale.js';
@@ -25,7 +26,7 @@ const CREAM = 0xe3c18d;
 
 describe('la réponse du relais', () => {
   it('une race, une robe, deux teintes', () => {
-    expect(readFinding(found())).toEqual({ species: 'dog', mix: ['cocker'], isBreedKnown: true, colorIndex: 0, fur: [0xe3c18d, 0xc4a474], stage: 'adult' });
+    expect(readFinding(found())).toEqual({ species: 'dog', mix: ['cocker'], isBreedKnown: true, colorIndex: 0, fur: [0xe3c18d, 0xc4a474], stage: 'adult', marks: [], eyes: null });
     expect(readFinding(found({ breed2: 'beagle', young: true }))).toMatchObject({ mix: ['cocker', 'beagle'], stage: 'baby' });
   });
 
@@ -35,6 +36,22 @@ describe('la réponse du relais', () => {
     expect(readFinding(found({ colour: 99 })).colorIndex).toBe(0);
     expect(readFinding(found({ breed2: 'cocker' })).mix).toEqual(['cocker']);
     for (const fur of [null, [1], [0xe3c18d, -1], [0xe3c18d, 0x1000000], ['#fff', '#000']]) expect(readFinding(found({ fur })).fur).toBeNull();
+  });
+
+  it('ses taches : celles que le jeu sait peindre, les autres sont jetées', () => {
+    const ear = { zone: 'ear', side: 'left', color: 0x1b1817, size: 'l' };
+    const marks = [ear, { zone: 'blaze', side: 'both', color: 0xffffff, size: 'm' }, { ...ear, zone: 'licorne' }, { ...ear, color: '#000' }, null];
+    expect(readFinding(found({ marks })).marks).toEqual([ear, { zone: 'blaze', side: 'both', color: 0xf4f4f4, size: 'm' }]);
+    for (const none of [undefined, null, 'une tache noire', {}]) expect(readFinding(found({ marks: none })).marks).toEqual([]);
+    for (const zone of [['ear'], { toString: 'ear' }, 3, null]) expect(readFinding(found({ marks: [{ ...ear, zone }] })).marks, JSON.stringify(zone)).toEqual([]);
+    expect(readFinding(found({ marks: Array.from({ length: 200 }, () => ear) })).marks).toHaveLength(MAX_MARKS);
+  });
+
+  it('ses yeux : deux couleurs connues, ou rien', () => {
+    expect(readFinding(found({ eyes: { left: 'blue', right: 'brown', third: 'red' } })).eyes).toEqual({ left: 'blue', right: 'brown' });
+    for (const none of [undefined, null, 'blue', {}, { left: 'blue' }, { left: 'blue', right: 'rose' }, { left: 'toString', right: 'blue' }]) {
+      expect(readFinding(found({ eyes: none })).eyes, JSON.stringify(none)).toBeNull();
+    }
   });
 
   it('une teinte de photo devient une teinte de poil : ni noir pur, ni blanc pur, ni couleur vive', () => {

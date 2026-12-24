@@ -6,6 +6,7 @@
 import { resolveLook } from './baseLook.js';
 import { colourGap, toFurColour } from './coatColors.js';
 import { newCrossLook } from './crossLook.js';
+import { cleanMarks } from './ownMarks.js';
 import { SPECIES, getBreed } from './species.js';
 
 /** Écart sous lequel la robe du catalogue est gardée : elle est déjà réglée pour la 3D. */
@@ -14,11 +15,15 @@ const SAME_COLOUR = 34;
 const CLOSE_PAIR = 100;
 const MAX_COLOUR = 0xffffff;
 
+/** Les couleurs d'yeux que le relais sait dire. */
+const EYES = ['blue', 'green', 'yellow', 'brown', 'orange'];
+
 const isColour = (c) => Number.isInteger(c) && c >= 0 && c <= MAX_COLOUR;
 
 /**
- * La réponse du relais, vérifiée : { species, mix, colorIndex, fur, stage }, ou null (pas un animal du jeu).
+ * La réponse du relais, vérifiée : { species, mix, colorIndex, fur, stage, marks, eyes }, ou null (pas un animal du jeu).
  * mix : une race, ou deux pour un croisé. isBreedKnown : false si la race n'est qu'un point de départ, à choisir.
+ * marks : ses taches vues sur la photo (ownMarks.js), une liste peut-être vide. eyes : null, ou { left, right } (EYES).
  */
 export function readFinding(found) {
   const species = Object.keys(SPECIES).find((id) => id === found?.species);
@@ -29,6 +34,7 @@ export function readFinding(found) {
   const first = breed ?? breeds[0];
   const robe = Number.isInteger(found.colour) && first.colors[found.colour] ? found.colour : 0;
   const fur = Array.isArray(found.fur) && found.fur.length === 2 && found.fur.every(isColour) ? found.fur.map(toFurColour) : null;
+  const { left, right } = found.eyes ?? {};
   return {
     species,
     mix: breed && other && other !== breed ? [breed.id, other.id] : [first.id],
@@ -36,6 +42,8 @@ export function readFinding(found) {
     colorIndex: robe,
     fur,
     stage: found.young === true ? 'baby' : 'adult',
+    marks: cleanMarks(found.marks),
+    eyes: EYES.includes(left) && EYES.includes(right) ? { left, right } : null,
   };
 }
 

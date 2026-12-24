@@ -1,5 +1,8 @@
 // Les dessins des icônes de l'interface (faits pour le jeu) : grille de 24, au trait, 1,75 d'épaisseur. Une icône est
-// une liste de tracés (attribut d) ; un tracé qui commence par « ● » est rempli. Affichage : src/ui/icons.js.
+// une liste de tracés (attribut d) ; un tracé qui commence par « ● » est rempli. La pièce, elle, est un dessin entier
+// en couleurs (src/ui/coinIcon.js). Affichage : src/ui/icons.js.
+
+import { COIN_SVG } from './coinIcon.js';
 
 const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`;
 const dot = (x, y, r = 1.1) => `●${circle(x, y, r)}`;
@@ -10,7 +13,7 @@ const POINTING_HAND = ['M4 10.5h3v8H4zM7 11.5l3.5-2.5h9a1.5 1.5 0 0 1 0 3H14M16.
 
 export const ICON_SHAPES = {
   // --- jeu
-  coin: [circle(12, 12, 8.5), 'M14.8 9.2a3.6 3.6 0 1 0 0 5.6'],
+  coin: COIN_SVG,
   star: ['M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z'],
   spark: ['M12 3.5c.7 4.8 3 7.2 8 8.5-5 1.3-7.3 3.7-8 8.5-.7-4.8-3-7.2-8-8.5 5-1.3 7.3-3.7 8-8.5z'],
   target: [circle(12, 12, 8.5), circle(12, 12, 4.5), dot(12, 12)],

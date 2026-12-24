@@ -1,8 +1,11 @@
 // Les icônes au trait à la place des emoji de l'interface (src/ui/icons.js).
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
-import { splitIcons, iconName, iconCss, iconSvg } from '../src/ui/icons.js';
+import { splitIcons, iconName, iconCss, iconSvg, iconEl } from '../src/ui/icons.js';
 import { ICON_SHAPES } from '../src/ui/iconShapes.js';
+import { setLang } from '../src/i18n.js';
+import { installFakeDom } from './helpers/fakeDom.js';
 
 describe('icônes de l\'interface', () => {
   it('un emoji connu devient une icône, le texte autour reste', () => {
@@ -40,5 +43,24 @@ describe('icônes de l\'interface', () => {
       expect(css).toContain(`[n="${n}"]`);
     }
     for (const e of ['🐴', '⏸', '🪙', '📖', '🧍', '🤝']) expect(ICON_SHAPES[iconName(e)], e).toBeDefined();
+  });
+
+  it('la pièce est en or et frappée d\'un fer à cheval (plus de « C » dans un rond, comme ©)', () => {
+    const svg = iconSvg('coin');
+    expect(svg).toMatch(/linearGradient/);
+    expect(svg).not.toContain('a3.6 3.6 0 1 0 0 5.6');
+    const css = readFileSync(new URL('../src/ui/hud.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/i-ico\[n='coin'\] \{ background: var\(--ic\)[^}]*!important;[^}]*mask: none; \}/); // (jamais reteinte)
+  });
+
+  it('un lecteur d\'écran dit « pièces » ; les autres icônes restent décoratives', () => {
+    installFakeDom();
+    setLang('fr');
+    expect(iconEl('coin', '🪙').getAttribute('aria-label')).toBe('pièces');
+    expect(iconEl('coin').getAttribute('aria-hidden')).toBe(null);
+    expect(iconEl('horse').getAttribute('aria-hidden')).toBe('true');
+    setLang('en');
+    expect(iconEl('coin').getAttribute('aria-label')).toBe('coins');
+    setLang('fr');
   });
 });

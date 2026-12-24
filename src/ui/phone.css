@@ -6,9 +6,10 @@
 /* (ordinateur, tablette : l'heure seule, le jour déplié et les raccourcis de la bulle n'existent pas) */
 .clock-time, .hud-line.day, .tuto-count, .tuto-more, .tuto-menu { display: none; }
 
-/* 🎯 Une annonce discrète attend (les défis du jour) : une pastille sur les pièces, qui ouvrent les petits boulots. */
+/* 🎯 Une annonce discrète attend (les défis du jour) : une pastille au bout du montant (qui ouvre les petits boulots),
+   jamais sur la pièce : deux ronds dorés l'un sur l'autre ne se lisent pas. */
 .hud-info .coin.has-dot::after {
-  content: ''; position: absolute; top: -4px; left: 0; width: 8px; height: 8px; border-radius: 50%;
+  content: ''; position: absolute; top: -4px; right: 0; width: 8px; height: 8px; border-radius: 50%;
   background: var(--leather); box-shadow: 0 0 0 2px var(--night); animation: dot-in 0.22s var(--ease-spring);
 }
 @keyframes dot-in { from { transform: scale(0); } }

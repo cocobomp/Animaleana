@@ -13,11 +13,13 @@ i-ico[n='pointLeft'] { transform: scaleX(-1); }
 .tuto-finger { color: #c98f4e; }
 i-txt { font: inherit; }
 i-ico[n='checkbox'] { background: var(--good); }
-i-ico[n='star'], i-ico[n='coin'], i-ico[n='medal'], i-ico[n='trophy'] { background: var(--leather-ink, #a3662b); }
+i-ico[n='star'], i-ico[n='medal'], i-ico[n='trophy'] { background: var(--leather-ink, #a3662b); }
 i-ico[n='heart'] { background: #b8505a; }
 i-ico[n='alert'] { background: #b4662a; }
 :is(.primary, .active, .on, #action, .mgmt-label, .animal-label, .status-chip > span, .hud-info, #help, #key-strip, .mg-top) i-ico { background: currentColor; }
-:is(.hud-info, .mgmt-label, .animal-label, .status-chip > span, .toast) i-ico:is([n='star'], [n='coin'], [n='trophy'], [n='medal'], [n='alert']) { background: var(--leather); }
+:is(.hud-info, .mgmt-label, .animal-label, .status-chip > span, .toast) i-ico:is([n='star'], [n='trophy'], [n='medal'], [n='alert']) { background: var(--leather); }
+/* 🪙 La pièce : en or partout, sur le sombre comme sur le crème (!important : aucune couleur de texte ne la reteint). */
+i-ico[n='coin'] { background: var(--ic) center / contain no-repeat !important; -webkit-mask: none; mask: none; }
 
 /* ---------- formes communes */
 h1, h2, .panel-head h2, .sv-title { letter-spacing: -0.02em; font-weight: 700; }

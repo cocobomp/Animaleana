@@ -18,14 +18,15 @@
   transition: transform 0.18s var(--ts-spring), box-shadow 0.18s ease-out;
 }
 .ts-shelf:active { transform: scale(0.97); }
-.ts-shelf-western { grid-column: 1 / -1; height: 160px; }
+.ts-shelf-western { grid-column: 1 / -1; height: 160px; align-content: start; }
 .ts-shelf .ts-shelf-pic { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; --thumb-bg: var(--ts-paper); }
 .ts-shelf .ts-shelf-pic img { width: 100%; height: 100%; object-fit: cover; }
 .ts-shelf b {
-  position: relative; justify-self: start; margin: 0 7px 7px; padding: 5px 11px; border-radius: 15px; font-size: 0.98rem; line-height: 1.15;
+  position: relative; justify-self: start; margin: 0 6px 6px; padding: 5px 10px; border-radius: 15px; font-size: 0.92rem; line-height: 1.15;
   background: rgba(255, 255, 255, 0.93); box-shadow: var(--shadow);
 }
-.ts-shelf-western b { margin: 0 10px 10px; padding: 6px 15px; border-radius: 19px; font-size: 1.25rem; }
+/* (en haut à droite, au-dessus de la selle : en bas à gauche, le nom cachait le bout du nez) */
+.ts-shelf-western b { justify-self: end; margin: 10px 10px 0; padding: 6px 15px; border-radius: 19px; font-size: 1.25rem; }
 .ts-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 .ts-foot button { min-height: 44px; }
 

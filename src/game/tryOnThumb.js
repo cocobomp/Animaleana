@@ -58,7 +58,7 @@ export function tryGear(a, id, color) {
 }
 
 /** Boîte de cadrage : tout l'animal, ou l'objet seul un peu agrandi (jamais sous le sol). */
-export function frame(meshes, view, k) {
+function frame(meshes, view, k) {
   const box = new THREE.Box3();
   for (const m of meshes) {
     m.traverse((o) => {

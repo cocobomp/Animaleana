@@ -1722,6 +1722,7 @@ export class Game {
       this.petToys.update(wdt); // 🎾 (à la ferme)
     }
     this.player.afterSessions?.(); // rênes : à la place finale du cheval et du cavalier (saut soulevé)
+    this.world.watched = null; // (l'arbre qui cache le personnage s'efface : seulement dans la vue derrière lui)
     if (mgmt) this.mgmt.update(dt, ctrl);
     else if (!this.tripFlow.viewCamera(dt, ctrl) && !this.townTrip.viewCamera(dt)) { // (vue dans le véhicule : TripFlow place la caméra)
       // (chien en laisse : la caméra cadre la joueuse et le chien ensemble — le teckel sortait de l'écran en courant ;
@@ -1745,6 +1746,7 @@ export class Game {
       this.rig.course = !!(ses?.mount && this.player.mount === ses.mount);
       this.rideCamera.update();
       this.rig.update(dt, ctrl, this.player, this.world);
+      this.world.watched = this.rig.mode === 'third' ? this.rig.watched : null;
       this.fadeOccluders();
     }
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)

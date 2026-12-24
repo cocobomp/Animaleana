@@ -300,7 +300,8 @@ export class World {
     this.quality = quality;
     this.group = null;
     this.grove = null; // (les arbres du lieu : ils changent de forme selon leur distance à la caméra)
-    scene.onBeforeRender = (_renderer, _scene, camera) => this.grove?.frame(camera);
+    this.watched = null; // (ce que la caméra regarde, posé par Game : l'arbre qui le cache s'efface)
+    scene.onBeforeRender = (_renderer, _scene, camera) => this.grove?.frame(camera, performance.now(), this.watched);
     this.colliders = [];
     this.interactables = [];
     this.place = null;

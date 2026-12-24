@@ -1310,6 +1310,7 @@ export function restorePhotoCamera(cam, saved) {
 const NO_FEEL = { fov: 0, pull: 0, lift: 0, aim: 0, lean: 0 };
 const NEAR = { close: 0.1, ride: 1.5, margin: 0.7 };
 const AIM_RATE = 14;
+const WATCHED = { walk: 0.15, ride: 0.6 }; // (m) demi-largeur du sujet : elle, ou son cheval (× sa taille)
 const CAM_JUMP = 6; // (m)
 const CAM_CLOSEST = 0.7; // (m) la caméra la plus proche du personnage quand un bâtiment est juste derrière
 
@@ -1333,6 +1334,7 @@ export class CameraRig {
     this.mode = 'third';
     this.pos = new THREE.Vector3();
     this.aimAt = new THREE.Vector3();
+    this.watched = { at: this.aimAt, wide: WATCHED.walk }; // (ce qu'un arbre ne doit pas cacher : models/treeVeil.js)
   }
 
   update(dt, ctrl, player, world) {
@@ -1566,6 +1568,7 @@ export class CameraRig {
     // À pied, le regard rejoint le personnage en douceur quand il part, s'arrête ou tourne (à cheval : l'élan du cheval suffit).
     if (mount || snap) this.aimAt.copy(aim);
     else this.aimAt.lerp(aim, 1 - Math.exp(-AIM_RATE * dt));
+    this.watched.wide = WATCHED.walk + (WATCHED.ride * sc - WATCHED.walk) * ride;
     cam.lookAt(_rv.copy(this.aimAt).setY(this.aimAt.y + feel.aim));
     cam.rotateZ(feel.lean);
     this.setNear(mount && this.mode === 'third' ? rideNear(cam.position.y - world.heightAt(cam.position.x, cam.position.z), this.curPitch, cam.fov) * ride : NEAR.close);

@@ -1,7 +1,7 @@
 // Les bois d'un lieu : chaque arbre prend une essence du pays (essences.js) et se dessine selon sa distance à la caméra.
 // Tout près : branches et grappes entières, avec leur ombre ; plus loin, les mêmes en plus simple ; à l'horizon, une
 // image à plat, la même pour tous (treeFar.js). Une forme se fond dans la suivante (treeFade.js). Un appel de dessin par
-// forme d'arbre en vue, et un seul pour tous les lointains.
+// forme d'arbre en vue, et un seul pour tous les lointains. L'arbre qui cache le personnage s'efface (treeVeil.js).
 
 import * as THREE from 'three';
 
@@ -13,6 +13,7 @@ import { farTreeMaterial, farTreeMesh } from './treeFar.js';
 import { fill, show } from './treeFill.js';
 import { treeMaterial } from './treeMaterial.js';
 import { lookOf, meshesOf, plantOne } from './treeMeshes.js';
+import { isInTheWay, outlineOf, veilTree } from './treeVeil.js';
 
 // Distances (m) à la caméra où l'arbre se simplifie ; il garde sa forme jusqu'à HOLD m de part et d'autre.
 const REACH = { low: { near: 25, mid: 68 }, high: { near: 46, mid: 130 } };
@@ -22,8 +23,9 @@ const SMALL = 0.45;
 // Les distances sont refaites quand la caméra a bougé de STEP m ; plus de JUMP d'un coup (autre lieu, photo) : sans fondu.
 const STEP = 1.5;
 const JUMP = 12;
-// Durée (ms) du fondu d'une forme à l'autre.
+// Durée (ms) du fondu d'une forme à l'autre ; une image, au plus, pour l'effacement d'un arbre qui gêne.
 const FADE = 350;
+const LONG_FRAME = 60;
 // Les formes, de la plus proche à la plus lointaine ; NONE : trop loin pour une petite plante.
 const [NEAR, MID, FAR, NONE] = [0, 1, 2, 3];
 
@@ -49,6 +51,7 @@ export class Grove {
     this.frustum = new THREE.Frustum();
     this.ball = new THREE.Sphere();
     this.isFading = false;
+    this.lastVeil = -Infinity;
     this.isSeen = this.isSeen.bind(this);
   }
 
@@ -82,11 +85,13 @@ export class Grove {
         im.frustumCulled = false; // (frame() ne garde que les arbres en vue)
         this.group.add(im);
       }
-      const { center, radius } = kind.meshes[MID][0].geometry.boundingSphere;
+      const shape = kind.meshes[MID][0].geometry;
+      const { center, radius } = shape.boundingSphere;
+      kind.outline = SPECIES[kind.species].form === 'tuft' ? null : outlineOf(shape); // (l'herbe et les fleurs ne cachent personne)
       for (const t of kind.trees) {
         const size = t.cell ? 1 : SMALL;
         const reach = { near: near * size, mid: mid * size };
-        Object.assign(t, { reach, level: NONE, left: NONE, since: -Infinity, part: 1, middle: t.y + center.y * t.high, radius: (radius + 1) * Math.max(t.wide, t.high) });
+        Object.assign(t, { reach, level: NONE, left: NONE, since: -Infinity, part: 1, veil: 0, outline: kind.outline, middle: t.y + center.y * t.high, radius: (radius + 1) * Math.max(t.wide, t.high) });
       }
       total += kind.trees.length;
     }
@@ -100,19 +105,40 @@ export class Grove {
     return this;
   }
 
-  /** Avant chaque image : les arbres proches, moyens (ceux que voit la caméra) et lointains. */
-  frame(camera, now = performance.now()) {
+  /**
+   * Avant chaque image : les arbres proches, moyens (ceux que voit la caméra) et lointains. subject : ce que la caméra
+   * regarde ({ at, wide : sa demi-largeur en m }), pour effacer l'arbre qui le cache ; null : aucun ne s'efface.
+   */
+  frame(camera, now = performance.now(), subject = null) {
     if (!this.far) return;
     const eye = camera.getWorldPosition(new THREE.Vector3());
     const step = eye.distanceTo(this.eye);
     const view = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const hasTurned = !view.equals(this.view);
-    if (step < STEP && !hasTurned && !this.isFading) return;
+    const isJump = step > JUMP;
+    if (step > STEP) this.sort(eye, isJump ? -Infinity : now);
+    const isVeiling = this.veil(eye, subject, isJump ? Infinity : Math.min(LONG_FRAME, now - this.lastVeil));
+    this.lastVeil = now;
+    if (step < STEP && !hasTurned && !this.isFading && !isVeiling) return;
     this.view.copy(view);
     this.frustum.setFromProjectionMatrix(view);
-    if (step > STEP) this.sort(eye, step > JUMP ? -Infinity : now);
     if (step > STEP || this.isFading) this.fillAll(now, this.isSeen);
     else for (const kind of this.kinds.values()) this.fillKind(kind, this.isSeen);
+  }
+
+  /** Efface les arbres entre eye et subject, fait revenir les autres, de ms millisecondes ; vrai tant que l'un d'eux change. */
+  veil(eye, subject, ms) {
+    const look = subject && { eye, ...subject };
+    const far = STEP + (subject ? eye.distanceTo(subject.at) : 0);
+    let isChanging = false;
+    for (const { trees, outline } of this.kinds.values()) {
+      if (!outline) continue;
+      for (const t of trees) {
+        const isNear = t.away - t.radius < far;
+        if ((isNear || t.veil) && veilTree(t, !!look && isNear && isInTheWay(t, look), ms)) isChanging = true;
+      }
+    }
+    return isChanging;
   }
 
   /** La forme de chaque arbre vu de eye ; ceux qui en changent commencent leur fondu à since. */

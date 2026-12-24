@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { gfx } from '../src/game/gfx.js';
 import { chainGeometry, hairBones, hairChainOf, newHairChain, swingHair } from '../src/game/models/avatarHairChain.js';
 import { animateAvatarWalk, buildAvatar, stridePhase, updateAvatarLife } from '../src/game/models/avatarModel.js';
-import { followHorse, seatMotion } from '../src/game/models/avatarSeat.js';
+import { followHorse, rideAlong } from '../src/game/models/avatarRider.js';
+import { seatMotion } from '../src/game/models/avatarSeat.js';
 import { keepShop, standAt } from '../src/game/models/avatarSeller.js';
 
 gfx.quality = 'low'; // (la qualité haute peint un relief sur une toile de navigateur)
@@ -233,6 +234,18 @@ describe('les autres humains', () => {
     followHorse(ride, horse);
     expect(ride.bob).toBeCloseTo(-0.11, 6);
     expect(ride.seatZ).toBeCloseTo(-0.005, 6);
+  });
+
+  it('il ferme ses mains sur les rênes et reste assis au-dessus de la selle', () => {
+    const a = buildAvatar({ ...LOOK }, 3);
+    const ride = { gait: 0, phase: 0, bob: 0, posting: true, seatY: 0.6, seatZ: -0.06, reinsY: 1.02, reinsZ: 0.36, footX: 0.3, footY: 0.35, footZ: 0.1, kneeOut: 0.5 };
+    const horse = { speed: 1.5, gait: 0, phase: 0, model: {} };
+    for (let i = 0; i < 90; i++) {
+      horse.phase += 0.1;
+      rideAlong(a, ride, horse, DT);
+    }
+    expect(Math.min(...a.life.grip)).toBeGreaterThan(0.5);
+    expect(a.root.position.y).toBeCloseTo(0.6, 1);
   });
 });
 

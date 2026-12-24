@@ -2,8 +2,6 @@
 // puis l'autre avance et descend avec le dos (deux vagues par foulée) ; au trot assis, de petits rebonds ; au trot
 // enlevé, il bascule vers l'avant en montant ; au galop, il balaie la selle d'arrière en avant, une fois par foulée.
 // Avant, le cavalier était d'un seul bloc, posé sur la selle.
-import { Matrix4, Vector3 } from 'three';
-
 import { gaitWeights } from './avatarMotion.js';
 import { moveHips } from './avatarPelvis.js';
 
@@ -56,43 +54,4 @@ export function sitDeep(a, st, posting) {
   h.x = s.x;
   moveHips(a);
   return s;
-}
-
-/** Hauteur du bassin assis au-dessus du repère du cavalier (m). */
-const HIP_HEIGHT = 0.78;
-const _seat = new Vector3();
-const _m = new Matrix4();
-const _inv = new Matrix4();
-
-/** Du tronc du cheval au repère de sa racine (transformations locales du moment). */
-function bodyToRoot(e) {
-  _m.identity();
-  for (let o = e.model.body; o && o !== e.root; o = o.parent) {
-    if (o.matrixAutoUpdate) o.updateMatrix();
-    _m.premultiply(o.matrix);
-  }
-  return _m;
-}
-
-/** Le dos monte, descend et avance sous la selle, le cavalier avec lui (sa place est prise à la première image). */
-function sitOnBack(ride, e) {
-  if (!e.model.body || !e.root) return;
-  const m = bodyToRoot(e);
-  const y = ride.seatY + HIP_HEIGHT;
-  ride.inBody ??= new Vector3(0, y, ride.seatZ).applyMatrix4(_inv.copy(m).invert());
-  _seat.copy(ride.inBody).applyMatrix4(m);
-  ride.bob = _seat.y - y;
-  ride.seatZ = _seat.z;
-}
-
-/**
- * Le cavalier d'un autre cheval (balade, leçon) prend l'allure, la foulée et le mouvement du dos de ce cheval e : à
- * l'arrêt, il ne bouge plus.
- */
-export function followHorse(ride, e) {
-  ride.speed = e.speed;
-  if (e.gait === undefined || !Number.isFinite(e.phase) || e.model?.gltf) return;
-  ride.gait = e.gait;
-  ride.phase = e.phase;
-  if (e.model) sitOnBack(ride, e);
 }

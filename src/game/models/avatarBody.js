@@ -394,12 +394,14 @@ function dressUp(a, look, real, meshes) {
   const beanie = isWinter && !style.helmet && !style.bareHead ? fitBeanie(helmet) : null;
   const hat = style.helmet ? helmet : beanie;
   const outfit = real.tint ? style.outfit : 'stable';
-  const hem = CHARACTERS[characterOf(look, bodyKind(look))]?.hem ?? 0;
+  const { hem = 0, isSpiked = false } = CHARACTERS[characterOf(look, bodyKind(look))] ?? {};
   // (les mesures se font sur les formes d'origine)
   const measured = helmet && style.helmet ? helmetStrapShapes(all, real.eyes, helmet) : null;
   for (const m of [...(meshes.high ?? []), ...(meshes.low ?? [])]) {
     const isBody = m.material.name.startsWith('body');
-    if (real.tint || hat) m.geometry = outfitGeometry(m, { outfit: isBody ? outfit : 'stable', hat: isBody ? null : hat, zones: !!real.tint, hem: isBody ? hem : 0 });
+    if (!real.tint && !hat) continue;
+    const shape = isBody ? { outfit, hem, isSpiked } : { hat };
+    m.geometry = outfitGeometry(m, { ...shape, zones: !!real.tint });
   }
   const parts = [];
   if (isWinter) parts.push([scarfModel(real.shoulder[2]), a.torso]);

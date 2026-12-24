@@ -5,6 +5,7 @@
 /** Ce que coûte ce qui est étrange. */
 const COST = {
   lonely: 5, // un endroit sans couleur, ou une couleur sans endroit
+  unsaid: 2, // une balzane sans sa couleur : on la connaît
   newMark: 3, // « … une tache » de plus au milieu d'un morceau
   taken: 5, // « il est marron, le ventre | est blanc » : le ventre va avec la suite
   torn: 2, // commencer un morceau par « sur le ventre » : c'est la suite d'avant
@@ -36,15 +37,19 @@ function linkCost(before, head) {
     if (head.kind === 'colour') return COST.layered + (head.hasMark ? COST.newMark : 0);
     return (head.hasMark ? Infinity : 0) + (head.isAnd ? 0 : COST.gap);
   }
-  const isMisplaced = head.kind === 'zone' && !isPlaced(head) && !head.isRemoved && (!before.isEnglish || head.hasArticle);
-  return (head.hasMark ? COST.newMark : 0) + (head.isAnd ? COST.gap : 0) + (isMisplaced ? COST.misplaced : 0);
+  if (head.usual && !isPlaced(head) && (head.isApart || !before.isEnglish)) return Infinity; // « bai, trois balzanes » : elles sont blanches
+  if (head.kind === 'zone' && head.isHas && !isPlaced(head) && !before.isEnglish) return Infinity; // « mon akita roux a le ventre blanc »
+  const isMisplaced = head.kind === 'zone' && !isPlaced(head) && !head.isRemoved && (!before.isEnglish || head.hasArticle || head.isApart);
+  const isNewMark = head.hasMark && (!head.isHas || head.isClause); // mais « l'oreille a une tache noire »
+  return (isNewMark ? COST.newMark : 0) + (head.isAnd ? COST.gap : 0) + (isMisplaced ? COST.misplaced : 0);
 }
 
 /** Un morceau entier tout seul : un endroit sans couleur ou une couleur sans endroit, sauf s'ils se suffisent. */
 function aloneCost(part) {
   const isMixed = part.some(({ kind }) => kind !== part[0].kind);
   const isEnough = part.every(({ isRemoved }) => isRemoved) || isComplete(part[0]) || isFollowing(part[0]);
-  return isMixed || isEnough ? 0 : COST.lonely;
+  if (isMixed || isEnough) return 0;
+  return part.every(({ usual }) => usual) ? COST.unsaid : COST.lonely;
 }
 
 /** Une couleur, et un endroit qui est le sujet de la suite. (Mais « la tache noire de l'oreille est en fait marron ».) */

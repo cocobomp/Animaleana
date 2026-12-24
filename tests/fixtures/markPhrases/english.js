@@ -45,7 +45,7 @@ export const ENGLISH = [
   ['a white sock on his left back leg and his ears are black', [add('hindpaw', 'left', 'white'), add('ear', 'both', 'black')]],
   ['one white paw and the others are black', [add('forepaw', 'one', 'white'), add('forepaw', 'one', 'black'), add('hindpaw', 'both', 'black')]],
   ['you forgot the white tip on his tail', [add('tailTip', 'both', 'white')]],
-  ['the left side of his face is black', [add('head', 'both', 'black')]],
+  ['the left side of his face is black', [add('cheek', 'left', 'black')]],
   ['black on top and white underneath', [add('back', 'both', 'black'), add('belly', 'both', 'white')]],
   ['a black spot on his cheek under the left eye', [add('cheek', 'one', 'black')]],
   ['a black mask around his eyes', [add('eye', 'both', 'black')]],
@@ -140,7 +140,6 @@ export const ENGLISH = [
   ['not black but white', [], noPlace('white')],
   ['he has a black spot', [], noPlace('black')],
   ['a black round spot', [], noPlace('black')],
-  ['he is afraid of the black dog', [], noPlace('black')],
   ['there is a spot on his tail', [], noColour('tail', 'both')],
   ['his nose should be pink but black is fine', [], noColour('muzzle', 'both')],
 ];

@@ -10,11 +10,14 @@
 // (markIdioms, markInstead), les endroits et les couleurs (markHeads, markPlaces, sur l'état de markReading), qui va avec qui
 // (markParts), et les ordres (markOrders).
 
+import { isStory } from './markAside.js';
+import { putLast, readCorrections, remind } from './markCorrections.js';
 import { readHeads } from './markHeads.js';
 import { settleIdioms } from './markIdioms.js';
 import { readPart } from './markOrders.js';
 import { splitParts } from './markParts.js';
 import { readTokens } from './markTokens.js';
+import { settleUsual } from './markUsual.js';
 
 /** Les mots qui parlent peut-être de la tache et non de l'animal (« elle est trop grande », « it's too big »). */
 const MARK_PRONOUNS = ['elle', 'it'];
@@ -28,7 +31,7 @@ function describe(heads) {
   const [zones, colours] = ['zone', 'colour'].map((kind) => heads.filter((head) => head.kind === kind));
   const size = heads.map((head) => head.size).filter(Boolean).at(-1);
   // « toute l'oreille » en grand, « le bout de l'oreille » en petit.
-  const usualSize = (has('isWhole') && 'l') || (has('isSmallTip') && 's') || 'm';
+  const saidSize = size ?? ((has('isWhole') && 'l') || (has('isSmallTip') && 's') || undefined);
   const hasMark = has('hasMark') || has('isMarking');
   const isAboutMark = hasMark || colours.length > 0 || (first.kind === 'bare' && (!first.who || MARK_PRONOUNS.includes(first.who)));
   return {
@@ -37,16 +40,20 @@ function describe(heads) {
     colours,
     hasMark,
     isNewMark: has('hasMark') && !has('isSame'),
-    size: size ?? usualSize,
+    isKnownMark: has('isKnownMark'), // « la tache », et non « une tache »
+    saidSize,
+    size: saidSize ?? 'm',
+    isStep: !!last.isStep,
     shade: !zones.length && !hasMark && first.isCompared && first.tone,
     isLine: has('isLine'),
     isAround: has('isAround') || has('isNear'), // « autour des yeux », « au-dessus des yeux »
     isCoat: !!first.isCoat,
     isNone: !!last.isNone,
     isRemoved: !!last.isRemoved,
-    isResized: !!size && !!last.isCompared,
+    isResized: !!size && !!last.isCompared && !last.isSame, // mais « … et une plus petite sur le dos »
+    isShaped: has('isShaped'),
     // « il a de grandes oreilles », « pas noire » : rien à peindre ni à enlever.
-    isIgnored: last.isRemoved ? !zones.length && !last.isNone : !!size && !isAboutMark,
+    isIgnored: last.isRemoved ? !zones.length && !last.isNone : (!!size || has('isShaped')) && !isAboutMark,
   };
 }
 
@@ -67,8 +74,9 @@ function findPlace(part, before) {
 /** « … et sur le dos », « pas sur la droite » : la couleur est celle qu'on vient de dire, sauf si c'est celle de sa robe. */
 function findColour(part, before) {
   const { isAnd, isOn, isToo } = part.first;
-  const isGoingOn = isAnd || isOn || isToo || part.isRemoved || before.isRemoved;
-  const isMissing = !part.colours.length && !part.isNone && !part.isNewMark;
+  const isGoingOn = (isAnd && !part.isShaped) || isOn || isToo || part.isRemoved || before.isRemoved; // « … et les oreilles tombantes »
+  const isUsual = !isToo && !part.isRemoved && part.zones.some(({ usual, isAgain }) => usual && !isAgain); // « la tête noire et une liste »
+  const isMissing = !part.colours.length && !part.isNone && !part.isNewMark && !isUsual;
   if (isGoingOn && isMissing && (isToo || !before.isCoat)) part.colours = before.colours; // mais « alezane avec une liste »
 }
 
@@ -81,12 +89,14 @@ function findMark(part, before) {
 
 /** « sauf la gauche » : à enlever, si on vient d'en mettre. « Enlève tout sauf… » ne peut pas se dire au jeu : on ne touche à rien. */
 function readException(part, before) {
-  if (!part.first.isExcept) return;
+  const isLeftOut = part.isRemoved && !part.colours.length && before.zones.some(({ count }) => count); // « 3 balzanes, pas devant à droite »
+  if (!part.first.isExcept && !isLeftOut) return;
   if (before.isRemoved) {
     before.isIgnored = true;
     part.isIgnored = true;
   } else {
     part.isRemoved = !part.colours.length && !before.isCoat;
+    if (part.isRemoved) before.zones.forEach((zone) => { zone.count = undefined; }); // « trois balzanes sauf devant à droite » : toutes, sauf elle
   }
 }
 
@@ -114,12 +124,22 @@ function relate(part, i, parts) {
   findMark(part, before);
 }
 
-/** Ce que veut dire une phrase : les ordres pour le jeu, et ce qui manque pour en faire un de plus. */
-export function readWords(text) {
-  const parts = splitParts(readHeads(settleIdioms(readTokens(text)))).map(describe);
+/**
+ * Ce que veut dire une phrase : les ordres pour le jeu, et ce qui manque pour en faire un de plus. marks : les marques que
+ * l'animal a déjà, si on les connaît ; la dernière est celle dont on parle (« non, l'autre oreille »).
+ */
+export function readWords(text, marks = null) {
+  const said = readTokens(text);
+  const known = putLast(marks ?? [], said);
+  const words = settleIdioms([...remind(known), ...said]);
+  const heads = readHeads(words);
+  const parts = splitParts(heads.filter(({ isReminder }) => !isReminder)).map(describe);
   parts.forEach(relate);
-  const read = parts.map(readPart);
+  settleUsual(parts);
+  const isUndone = heads.some(({ isReminder, isRemoved }) => isReminder && isRemoved);
+  const isOnlyTalk = isStory(words) && !words.some(({ isFix }) => isFix);
+  const read = marks && !isOnlyTalk ? readCorrections(parts, { marks: known, words, isUndone }) : parts.map(readPart);
   const orders = read.flatMap((part) => part.orders);
-  const missing = read.map((part) => part.missing).find(Boolean);
+  const missing = isOnlyTalk && !orders.length ? undefined : read.map((part) => part.missing).find(Boolean);
   return missing ? { orders, ...missing } : { orders, lacks: orders.length ? null : 'all' };
 }

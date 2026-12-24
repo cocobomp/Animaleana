@@ -5,32 +5,60 @@ import { findWord } from './markSpelling.js';
 const MAX_LENGTH = 300;
 /** Une page web ou du code, pas la phrase d'un enfant (mais « <3 » en est une). */
 const CODE = /<[a-z!/?]|[{}]|\(\)|=>|==|=["']|:\/\//i;
-const WORDS_AND_SIGNS = /[a-z0-9]+|[.,;:!?\n&+=]/g;
+const WORDS_AND_SIGNS = /\^?[a-z0-9]+|[.,;:!?\n&+=]/g;
+/** Une majuscule au milieu d'une phrase, peut-être un prénom : marquée d'un « ^ » avant de passer en minuscules. */
+const CAPITALS = /(?<=[^\s.!?\n] ?)\p{Lu}(?=\p{Ll})/gu;
 const SIGNS = {
   ',': { kind: 'stop' }, '&': { kind: 'and' }, '+': { kind: 'and' }, ':': { kind: 'is' }, '=': { kind: 'is' },
 };
 const END_OF_SENTENCE = { kind: 'stop', isHard: true };
+/** Des mots qui n'en font qu'un (« belle face »), et « + foncé », « - grand ». */
+const EXPRESSIONS = [
+  [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
+  [/\braie[ -]de[ -]mulet\b/g, 'raiedemulet'], [/\ben fait?e?\b/g, 'enfait'], [/\bother way (?:a)?round\b/g, 'opposite'],
+  [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\blaisse tomber\b/g, 'enleve'], [/\bdans le noir\b/g, 'ailleurs'],
+  [/\b(?:trop )?en (?:arriere|avant)\b/g, ' '], [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bqu['’ ](?=une?\b)/g, 'que '], [/\bin the dark\b/g, 'elsewhere'],
+  [/\bla ou (?:c['’ ]?|il |elle )e(?:st|tait)\b/g, 'au lieu de'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
+  [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
+  [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
+  [/\bboi[a-z]* dans (?:son|le|du) blanc\b/g, 'et buvant'], // le blanc de sa liste descend jusqu'aux lèvres
+  [/\+(?= ?(?:fonc|clair|grand|gros|petit|sombre))/g, 'plus '], [/(^| )-(?= ?(?:fonc|clair|grand|gros|petit|sombre))/g, '$1moins '],
+];
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
 const NOUNS = ['zone', 'mark', 'other', 'tip'];
 
-/** Sans accents ni majuscules ; mais « à » n'est pas « a », « lé » veut dire « les », et « don't » devient « do not ». */
+/** Sans accents ni majuscules ; mais « à » n'est pas « a », « lé » veut dire « les », « cé » « c'est », et « don't » « do not ». */
 function plain(text) {
-  return text.toLowerCase()
+  return text.replaceAll('^', ' ').replace(CAPITALS, '^$&').toLowerCase()
     .replace(/(^|\s)à(?=\s)/g, '$1au')
+    .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
     .replace(/(^|\s)([dls])é(?=\s)/g, '$1$2es')
     .replace(/n['’]t\b/g, ' not')
     .replace(/œ/g, 'oe')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-function toToken(typed) {
-  if (!/[a-z0-9]/.test(typed)) return SIGNS[typed] ?? END_OF_SENTENCE;
-  const found = findWord(typed) ?? { kind: 'unknown' };
-  return NOUNS.includes(found.kind) ? { ...found, typed, isMany: found.isMany ?? /[sx]$/.test(typed) } : { ...found, typed };
+const joinWords = (text) => EXPRESSIONS.reduce((joined, [from, to]) => joined.replace(from, to), text);
+
+function toToken(text) {
+  if (!/[a-z0-9]/.test(text)) return SIGNS[text] ?? END_OF_SENTENCE;
+  const typed = text.replace('^', '');
+  const token = { ...(findWord(typed) ?? { kind: 'unknown' }), typed, isCapital: typed !== text };
+  return NOUNS.includes(token.kind) ? { ...token, isMany: token.isMany ?? /[sx]$/.test(typed) } : token;
+}
+
+/** « orange », « face » : du français, sauf dans une phrase où il y a plus d'anglais ; et « foto » n'est pas « foot » mal écrit. */
+function settleLanguage(tokens) {
+  const count = (isIt) => tokens.filter(isIt).length;
+  const isEnglish = count((token) => token.isEnglish) > count((token) => token.word && !token.isEnglish && !token.isShared);
+  return tokens.map((token) => {
+    if (token.isShared) return { ...token, isEnglish };
+    return token.isGuess && !!token.isEnglish !== isEnglish ? { kind: 'unknown', typed: token.typed } : token;
+  });
 }
 
 /** Les mots d'une phrase, avec ce qu'ils veulent dire ; aucun si ce n'en est pas une. */
 export function readTokens(text) {
   const start = String(text).slice(0, MAX_LENGTH);
-  return CODE.test(start) ? [] : (plain(start).match(WORDS_AND_SIGNS) ?? []).map(toToken);
+  return CODE.test(start) ? [] : settleLanguage((joinWords(plain(start)).match(WORDS_AND_SIGNS) ?? []).map(toToken));
 }

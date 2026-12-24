@@ -12,6 +12,7 @@ export const NOTHING = [
   'la crinière est noire', 'enlève le blanc de sa crinière', 'son nez n\'est pas rose', 'his tongue is black', 'les coussinets de ses pattes sont noirs',
   'ma sœur a les yeux bleus', 'my mum has black hair',
   'mon chien a mangé une chaussette noire', 'he ate my black sock', 'il a de la boue marron sur les pattes',
+  'il aime le chocolat', 'he is afraid of the black dog', 'il dort sur le dos', 'caresse son oreille',
   'enlève tout sauf la tache de l\'oreille', 'il a un harnais rouge', 'c\'est une beauté', 'come back', 'tu dors la nuit',
   'il était une fois un roi', 'je veux voir mon chien', 'la dernière fois', 'enlève la tache', 'il n\'est pas noir',
   '<script>alert("oreille noire")</script>', '<b style="color:black">oreille noire</b>',

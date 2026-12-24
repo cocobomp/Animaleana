@@ -1,26 +1,13 @@
 // Ce que le jeu doit faire d'un morceau de phrase déjà découpé (src/sim/markParts.js) : des ordres, ou ce qui manque pour
 // en faire. (src/sim/markWords.js)
 
+import { isHalf } from './markReading.js';
+import { toned } from './markTones.js';
 import { MARK_ZONES } from './ownMarks.js';
 
-/** La couleur voisine, plus claire ou plus foncée ; les autres restent les mêmes. */
-const LIGHTER = {
-  black: 'darkGrey', darkGrey: 'grey', grey: 'lightGrey', lightGrey: 'white',
-  chocolate: 'brown', brown: 'tan', red: 'tan', tan: 'cream', gold: 'cream',
-};
-const DARKER = {
-  white: 'cream', cream: 'tan', gold: 'tan', tan: 'brown', red: 'brown', brown: 'chocolate',
-  lightGrey: 'grey', grey: 'darkGrey', darkGrey: 'black',
-};
 /** « une ligne sur le nez » : une liste. */
 const LINES = { muzzle: 'blaze', head: 'blaze', forehead: 'blaze' };
 const ANYWHERE = { zone: null, side: 'both' };
-
-function toned({ color, tone }, partTone) {
-  const way = tone ?? partTone;
-  if (!way) return color;
-  return (way > 0 ? LIGHTER : DARKER)[color] ?? color;
-}
 
 /** Les pattes : « une patte », c'est devant ; « deux », les deux de devant ; « trois », une de plus ; « les pattes », les quatre. */
 function legSpots({ zone, end, isMany, count, side: said }, side) {
@@ -33,14 +20,16 @@ function legSpots({ zone, end, isMany, count, side: said }, side) {
 /** Les parties du corps que dit un mot, avec leur côté. */
 function spotsOf(head, { isLine }) {
   const side = head.side ?? (head.isMany ? 'both' : 'one');
+  if (isHalf(head)) return [{ zone: 'cheek', side }];
   if (head.zone === 'leg' || head.zone === 'paw') return legSpots(head, side);
   const zone = (isLine && LINES[head.zone]) || head.zone;
   return [{ zone, side: MARK_ZONES[zone].isPair ? side : 'both' }];
 }
 
 /** Les endroits d'un morceau que le jeu peint, une fois chacun (« une ligne du front au nez » : une seule liste). */
-function placesOf(part, zones = part.zones) {
-  const spots = zones.filter(({ zone }) => zone).flatMap((head) => spotsOf(head, part));
+export function placesOf(part, zones = part.zones) {
+  const isLong = part.isLine && zones.some(({ zone }) => ['back', 'tail'].includes(zone)); // « une ligne de la tête à la queue » : pas sur le nez
+  const spots = zones.filter(({ zone }) => zone && !(isLong && LINES[zone])).flatMap((head) => spotsOf(head, part));
   return spots.filter(({ zone, side }, i) => spots.findIndex((spot) => spot.zone === zone && spot.side === side) === i);
 }
 
@@ -62,11 +51,11 @@ function removeOrders(part) {
   // « il n'a pas les yeux bleus » : ce n'est pas une tache à enlever. Et le jeu n'a pas mis de rose.
   const isMark = (spot, colour) => colour.color && (part.isNone || !eyeColour(spot, colour, part));
   return spotsWithMark(part).flatMap((spot) => part.colours.filter((colour) => isMark(spot, colour))
-    .map((colour) => ({ do: 'remove', ...spot, color: toned(colour) })));
+    .map((colour) => ({ do: 'remove', ...spot, color: toned(colour.color, colour.tone) })));
 }
 
 /** Deux couleurs au même endroit : la première en grand, les autres en petit par-dessus. */
-function addOrders(part) {
+export function addOrders(part) {
   const line = part.colours.slice(1).find(({ isLine }) => isLine);
   if (line && part.zones.some(({ zone }) => LINES[zone])) { // « la tête noire avec une ligne blanche » : la tête, et sa liste
     const others = { ...part, isLine: false, size: 'm', colours: part.colours.filter((colour) => colour !== line) };
@@ -78,17 +67,22 @@ function addOrders(part) {
     const eye = eyeColour(spot, colour, part);
     if (eye) return { do: 'eyes', side: spot.side, color: eye };
     const layer = i === 0 ? 'l' : 's';
-    return { do: 'add', ...spot, color: toned(colour, tone), size: colours.length > 1 ? layer : part.size };
+    return { do: 'add', ...spot, color: toned(colour.color, colour.tone ?? tone), size: colours.length > 1 ? layer : part.size };
   })).filter(({ color }) => color);
 }
+
+/** « trois balzanes », « une étoile et une liste fine » : chaque marque dans sa couleur habituelle. */
+const usualOrders = (part) => part.usual.flatMap((zone) => (
+  addOrders({ ...part, zones: [zone], colours: [{ color: zone.usual }], size: zone.size ?? 'm' })
+));
 
 /** Une couleur sans endroit : toute la robe (« il est noir »), ou une tache dont on ne sait pas où elle est. */
 function readColours({ colours, isCoat, size }) {
   const known = colours.filter(({ color }) => color);
-  const orders = known.slice(0, isCoat ? 1 : 0).map((colour) => ({ do: 'coat', color: toned(colour) }));
+  const orders = known.slice(0, isCoat ? 1 : 0).map((colour) => ({ do: 'coat', color: toned(colour.color, colour.tone) }));
   const lost = known[orders.length]; // « il est noir et blanc » : où est le blanc ?
   if (!lost) return { orders };
-  return { orders, missing: { lacks: 'place', heard: { zone: null, side: colours[0].side ?? null, color: toned(lost), size } } };
+  return { orders, missing: { lacks: 'place', heard: { zone: null, side: colours[0].side ?? null, color: toned(lost.color, lost.tone), size } } };
 }
 
 /** Les ordres d'un morceau de phrase, et ce qui manque s'il n'en sort aucun. */
@@ -98,7 +92,7 @@ export function readPart(part) {
   if (part.isResized) return { orders: spotsWithMark(part).map((spot) => ({ do: 'resize', ...spot, size: part.size })) };
   if (part.shade) return { orders: [{ do: 'shade', by: part.shade }] };
   if (!part.zones.length) return readColours(part);
-  const orders = addOrders(part);
+  const orders = part.usual.length ? usualOrders(part) : addOrders(part);
   const [place] = placesOf(part);
   if (orders.length || !place) return { orders };
   return { orders, missing: { lacks: 'colour', heard: { ...place, color: null, size: part.size } } };

@@ -1,0 +1,80 @@
+// Ce qui ne parle pas de son poil : les gens et leurs noms (« ma sœur a les yeux bleus », « chez Blanche »), le sien
+// (« il s'appelle Caramel »), les autres animaux (« les chats noirs »), ce qu'il porte ou ce qu'il mange. (src/sim/markIdioms.js)
+
+import { SMALL, neighbour } from './markNeighbour.js';
+
+const STARTS = ['a', 'has', 'est', 'is'];
+/** Ce qui peut précéder un prénom, mais pas une couleur : « chez Blanche », « avec Caramel », « docteur Roux ». */
+const BEFORE_NAME = ['unknown', 'and', 'on', 'forgot'];
+
+const isStart = (tokens, i) => !tokens[i - 1] || !!tokens[i - 1].isHard;
+
+/** « ma sœur a les yeux bleus » : ce n'est pas l'animal ; mais « le chat de ma sœur a… », « my sister's cat has… ». */
+function skipPerson(token, i, tokens) {
+  const after = tokens[tokens[i + 1]?.kind === 'colour' ? i + 2 : i + 1]; // « ma sœur Blanche a… »
+  const isSaid = ['is', 'has'].includes(after?.kind) && after.typed !== 's';
+  return token.isPerson && isSaid && neighbour(tokens, i, -1, [...SMALL, 'size'])?.kind !== 'subject' ? { ...token, isAside: true } : token;
+}
+
+/** « j'ai des chaussettes blanches » : les miennes (mais « j'ai un chat avec des chaussettes »). */
+function skipMine(token, i, tokens) {
+  const before = tokens.slice(0, i);
+  const isMine = before.some(({ typed }, at) => ['j', 'je', 'i'].includes(typed) && tokens[at + 1].kind === 'has');
+  return token.isEveryday && isMine && !before.some(({ kind }) => kind === 'subject') ? { ...token, kind: 'unknown', isAside: true } : token;
+}
+
+/** « ma sœur Ginger », « chez Blanche » : un prénom. */
+function skipName(token, i, tokens) {
+  if (token.kind !== 'colour') return token;
+  const before = tokens[i - 1];
+  return before?.isPerson || (token.isCapital && BEFORE_NAME.includes(before?.kind)) ? { kind: 'unknown' } : token;
+}
+
+/** « les chats noirs portent malheur » : tous les chats, pas le sien. */
+function skipOthers(token, i, tokens) {
+  const isMany = token.kind === 'subject' && !token.isPronoun && /s$/.test(token.typed) && token.typed !== token.word;
+  const before = neighbour(tokens, i, -1, ['size', 'colour']);
+  return isMany && !before?.isOwn ? { ...token, kind: 'unknown', isAside: true } : token;
+}
+
+/** « il s'appelle Blanche », « un harnais rouge » : jusqu'à la suite de la phrase, ce n'est pas la couleur de son poil. */
+function skipAside(token, i, tokens) {
+  const isEnd = ({ kind, isPronoun }) => ['stop', 'and', 'but'].includes(kind) || isPronoun;
+  const start = tokens.slice(0, i + 1).map(isEnd).lastIndexOf(true) + 1;
+  const isBefore = token.kind === 'colour' && token.isEnglish && tokens[i + 1]?.isAside; // « a red blanket »
+  return isBefore || tokens.slice(start, i).some(({ isAside }) => isAside) ? [] : token;
+}
+
+/** « mon chien Rex est noir » : le mot après l'animal, juste avant « est » ou « a », c'est son nom. */
+function skipItsName(token, i, tokens) {
+  const isName = token.kind === 'unknown' || (token.kind === 'colour' && token.isCapital); // mais « mon chien noir est… »
+  return isName && tokens[i - 1]?.kind === 'subject' && ['is', 'has'].includes(tokens[i + 1]?.kind) ? [] : token;
+}
+
+/** « Caramel a le dos noir » : une couleur en tête de phrase, qui « a » ou « est » d'une autre, c'est l'animal. */
+function readPetName(token, i, tokens) {
+  const isThis = tokens[i + 1]?.typed === 'c' && tokens[i + 2]?.kind === 'is'; // « Roux c'est mon voisin »
+  const isDoing = i === 0 && tokens[1]?.kind === 'unknown' && !tokens.some(({ kind }) => ['zone', 'mark'].includes(kind)); // « Caramel dort »
+  if (isDoing && token.kind === 'colour') return { kind: 'unknown' };
+  if (!isStart(tokens, i) || token.kind !== 'colour' || !(isThis || STARTS.includes(tokens[i + 1]?.typed))) return token;
+  if (isThis) return neighbour(tokens, i + 2, 1)?.kind === 'unknown' ? { kind: 'unknown' } : token;
+  if (tokens.slice(i + 2).some(({ kind }) => kind === 'colour')) return { kind: 'subject' };
+  return neighbour(tokens, i + 1, 1)?.kind === 'unknown' ? { kind: 'unknown' } : token; // « Blanche est ma meilleure amie »
+}
+
+const PEOPLE = ['j', 'je', 'i', 'tu', 'you'];
+
+/** « il dort sur le dos », « il aime le chocolat », « caresse son oreille » : ce qu'il fait ou ce qu'on lui fait, pas comment il est. */
+export function isStory(words) {
+  if (words.some(({ kind }) => ['mark', 'put', 'forgot', 'instead'].includes(kind))) return false;
+  const isDoing = (i) => {
+    const verb = neighbour(words, i, 1, ['has', 'ne', 'filler', 'article']);
+    return verb?.kind === 'unknown' && !verb.isCopy && !verb.isFix && !verb.isSwap; // mais « elle descend sur la joue »
+  };
+  return words.some((word, i) => word.isStory || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
+}
+
+const RULES = [skipPerson, skipName, skipMine, skipOthers, skipAside, skipItsName, readPetName];
+
+/** Les mots d'une phrase, sans ce qui se dit de quelqu'un ou de quelque chose d'autre. */
+export const settleAside = (tokens) => RULES.reduce((list, rule) => list.flatMap(rule), tokens);

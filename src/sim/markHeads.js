@@ -1,6 +1,7 @@
 // Les mots importants d'une phrase : les endroits et les couleurs, chacun avec ce qui s'y rapporte (sa taille, son côté,
 // « enlève », « pas »…) et ce qui le relie au précédent (« et », « sur », « mais »…). (src/sim/markWords.js)
 
+import { neighbour } from './markNeighbour.js';
 import { PLACE_READERS } from './markPlaces.js';
 import {
   endNot, forgetArticle, isStatement, lastHead, lastZone, push, pushBare, pushOther, readNewSentence, separate, startReading,
@@ -16,7 +17,7 @@ function readArticle(state, { kind, isMany, count, isNew }) {
   next.hasArticle = true;
   if (kind === 'article') next.degree = undefined; // « encore une tache » : une de plus, et non une plus grande
   // « pas de tache sur le dos et une tache noire… » : la nouvelle tache, elle, est à mettre.
-  if (isNew && !next.isOn && !next.isOf && (next.isAnd || next.isStop || state.scope?.isUsed)) state.scope = null;
+  if (isNew && !next.isOn && !next.isOf && (state.scope?.isPassed || state.scope?.isUsed)) state.scope = null;
   if (next.isMany === undefined) Object.assign(next, { isMany, isNew });
   next.count ??= count;
 }
@@ -26,19 +27,26 @@ function readOf(state, token) {
   readArticle(state, token);
 }
 
-function readOn({ next }, { isAt, isNear = next.isNear, isUpTo = next.isUpTo }) {
+function readOn({ next, tokens, at }, { isAt, isNear = next.isNear, isUpTo = next.isUpTo }) {
   // « … et une petite sur l'oreille » : une tache de la même couleur.
   if (next.isNew || next.count) {
     Object.assign(next, { hasMark: true, isSame: true });
     forgetArticle(next);
   }
-  Object.assign(next, { isOn: true, isAt, isNear, isUpTo, who: undefined });
+  const before = tokens[at - 1];
+  const isIt = before?.typed === 'it' || (before?.kind === 'article' && !before.isNew); // « mets-la sur le dos », « put it on… »
+  Object.assign(next, { isOn: true, isAt, isNear, isUpTo, isIt, who: undefined });
 }
 
-/** « il a », « he has » : ce qui suit n'est pas la couleur de toute sa robe. (En anglais, « a » est aussi un article.) */
+/** « il a », « he has », « she's got » : ce qui suit n'est pas la couleur de toute sa robe. (En anglais, « a » est aussi un article.) */
 function readHas(state, token) {
   const { next } = state;
-  Object.assign(next, { isHas: true, isClause: next.isClause || !!next.who });
+  if (token.typed === 'a' && next.isIs && !next.who?.startsWith('il')) { // « it's more like a dark grey »
+    readArticle(state, token);
+    return;
+  }
+  if (token.typed !== 'a') next.isIs = false;
+  Object.assign(next, { isHas: true, isWorn: !!next.who, isClause: next.isClause || !!next.who });
   if (!next.isIs) next.who = undefined; // mais « he is a light brown colour »
   readArticle(state, token);
 }
@@ -52,13 +60,13 @@ function readIs(state, token) {
 }
 
 function readStop(state, { isHard }) {
-  separate(state, { isStop: true });
+  separate(state, {});
   if (isHard || state.scope?.isShort) state.scope = null;
 }
 
 /** « noir avec les pattes blanches » : la couleur seule avant « avec » n'est pas pour les pattes. */
 function readAnd(state, { isWith }) {
-  const isCut = isWith && state.heads.every(({ kind, hasMark }) => kind === 'colour' && !hasMark);
+  const isCut = isWith && state.heads.every(({ kind, hasMark, isReminder }) => isReminder || (kind === 'colour' && !hasMark));
   separate(state, { isAnd: true, isWith, isCut });
 }
 
@@ -79,7 +87,8 @@ function readUnknown(state) {
   const { next, tokens, at } = state;
   if (next.who && next.isOf) next.isOf = false; // « le chat de mamie est noir »
   else if (tokens[at - 1]?.kind !== 'is' || upcoming(state)?.kind === 'of') next.who = undefined;
-  next.degree = undefined;
+  if (tokens[at - 1]?.kind === 'size' && tokens[at - 2]?.isOwn) next.size = undefined; // « mon petit garçon »
+  Object.assign(next, { degree: undefined, isWorn: false });
   forgetArticle(next);
 }
 
@@ -87,9 +96,12 @@ function readUnknown(state) {
 function readMark(state, { isLine, size, isMany }) {
   const { next, tokens, at } = state;
   readNewSentence(state);
-  const isAfterColour = tokens[at - 1]?.kind === 'colour' && tokens[at - 1].isEnglish; // « a black spot »
-  const described = (isAfterColour && lastHead(state)) || next;
-  Object.assign(described, { hasMark: true, isCoat: false, isLine, isNamed: isAfterColour, size: described.size ?? size });
+  const before = tokens[at - 1];
+  const isAfterColour = before?.kind === 'colour' && before.isEnglish; // « a black spot »
+  const isAfterPlace = before?.kind === 'zone' && before.isEnglish; // « the ear patch »
+  const described = ((isAfterColour || isAfterPlace) && lastHead(state)) || next;
+  const isKnownMark = [described, next].some(({ hasArticle }) => hasArticle) && ![described, next].some((word) => word.isNew || word.isMany);
+  Object.assign(described, { hasMark: true, isKnownMark, isCoat: false, isLine, isNamed: isAfterColour, size: described.size ?? size });
   Object.assign(next, { hasMarks: next.isMany ?? isMany, who: undefined, isWhole: undefined });
   forgetArticle(next);
 }
@@ -105,24 +117,35 @@ const PRESENTING = ['c', 'j', 'nous', 'i', 'we'];
 
 /** « mon chat noir », « j'ai un chat noir », mais pas « il a peur du chat noir », ni « j'ai vu un chat noir ». */
 function isThePet({ tokens, at }) {
-  const start = tokens.slice(0, at).map(({ kind }) => kind).lastIndexOf('stop') + 1;
+  const start = tokens.slice(0, at).map(({ kind, typed }) => kind === 'stop' || typed === 'que').lastIndexOf(true) + 1; // « elle dit que… »
   const before = tokens.slice(start, at);
   const isPresented = before.every(({ kind, typed }) => PRESENTING.includes(typed) || !['unknown', 'forgot'].includes(kind));
-  return isPresented || before.some(({ isOwn }) => isOwn);
+  return isPresented || !!neighbour(tokens, at, -1, ['size', 'colour', 'tone', 'filler', 'subject'])?.isOwn; // mais « ma sœur veut un chat noir »
+}
+
+/** « la tache elle est trop grande », « la noire elle est… » : elle, c'est la tache. */
+function isAboutMark({ tokens, at }, { typed }) {
+  const start = tokens.slice(0, at).map(({ kind }) => kind === 'stop').lastIndexOf(true) + 1;
+  const mark = tokens.slice(start, at).map(({ kind }) => kind).lastIndexOf('mark');
+  const article = tokens[start + mark - 1];
+  return typed === 'elle' && mark > 0 && article.kind === 'article' && !article.isNew;
 }
 
 /** L'animal ou son poil : la couleur qui suit (ou l'adjectif anglais qui précède) est celle de sa robe. (« elles » : ses oreilles.) */
 function readSubject(state, token) {
   const before = state.tokens[state.at - 1];
+  if (isAboutMark(state, token)) return;
   if (state.next.isOf && lastHead(state)?.kind === 'zone') { // « les pattes de mon chat » : on parle toujours des pattes
     state.next = {};
     return;
   }
   pushBare(state);
   if (before?.typed === 'des') state.next.hasMark = true; // « des poils blancs » : une tache
+  if (token.kind === 'subject') state.next.size = undefined; // « ma petite chatte a une tache » : une tache moyenne
   if (token.isPronoun && !['qu', 'que', 'that'].includes(before?.typed)) state.scope = null;
-  state.next.isThey = !!token.isPronoun && !!token.isMany;
-  const isIt = token.isPronoun ? !token.isMany : isThePet(state);
+  const isMany = !!token.isMany || state.tokens[state.at + 1]?.typed === 'sont'; // « ses pattes elle sont noires »
+  state.next.isThey = !!token.isPronoun && isMany;
+  const isIt = token.isPronoun ? !isMany : isThePet(state);
   const who = token.isPronoun ? token.typed : 'animal';
   if (isIt && !token.isPronoun && before?.kind === 'colour') markCoat(state); // « a black cat »
   state.next.who = isIt ? who : undefined;
@@ -145,13 +168,15 @@ function takeDegree(next) {
 }
 
 /** Une taille se dit avant (« une petite tache ») ou après (« la tache est petite »). */
-function readSize(state, { size, isCompared }) {
+function readSize(state, { size, isCompared, isHeight }) {
   const { next } = state;
+  if (isHeight && lastZone(state)?.zone !== 'paw') return;
   const degree = takeDegree(next);
   const isAhead = ['zone', 'colour', 'tone', 'mark'].includes(upcoming(state)?.kind);
+  if (isCompared && next.isWorn && !isAhead) return; // « il a grossi »
   const target = (isAhead ? undefined : lastHead(state)) ?? next;
   const isMeasured = !!(isCompared || degree || (next.isIs && !next.who)); // « elle est petite » : l'animal, pas sa tache
-  Object.assign(target, { size: degree === -1 ? OTHER_SIZE[size] : size, isCompared: isMeasured });
+  Object.assign(target, { size: degree === -1 ? OTHER_SIZE[size] : size, isCompared: isMeasured, isStep: !!(isCompared || degree) });
 }
 
 /** « clair », « foncé » : la couleur voisine (« gris clair », « light grey »), ou toute la robe (« il est trop foncé »). */
@@ -174,7 +199,7 @@ function readTone(state, { tone, isCompared, isEnglish }) {
 /** « une oreille noire et une blanche », « deux pattes blanches et deux noires », « … sauf une noire » : d'autres, pas les mêmes. */
 function isSecondOne(state) {
   const { isNew, isAnd, isBut, isExcept, count } = state.next;
-  const isPlacedAfter = ['zone', 'tip', 'mark', 'on'].includes(upcoming(state, ['tone', 'side', 'end'])?.kind);
+  const isPlacedAfter = ['zone', 'tip', 'mark', 'on', 'around', 'between'].includes(upcoming(state, ['tone', 'side', 'end'])?.kind);
   return (isNew || count) && (isAnd || isBut || isExcept) && lastZone(state) && !isPlacedAfter;
 }
 
@@ -190,6 +215,7 @@ function isBackground(state, { isEnglish }) {
 
 function pushColour(state, { color, eye, eyes, isEnglish }) {
   const { who, hasMark, isWhole, isMany, count, isNew } = state.next;
+  if (state.tokens[state.at - 1]?.color === color) return; // « bai brun »
   if (isSecondOne(state)) pushOther(state, isMany);
   push(state, { kind: 'colour', color, eye, eyes, isEnglish, isCoat: !hasMark && !!(who || isWhole) });
   if (isEnglish) Object.assign(state.next, { count, isNew }); // « two white paws »
@@ -225,9 +251,12 @@ const READERS = {
   },
   not: (state, { isNone }) => { state.scope = { isNone, isShort: true }; },
   only: endNot, // « pas noire, seulement le bout »
+  forgot: ({ next }) => { next.isWorn = false; }, // « il a mis ses bottes »
+  there: (state) => { state.isZoneApart = false; }, // « pas de tache là » : à l'endroit de la dernière
   too: (state) => { Object.assign(lastHead(state) ?? {}, { isToo: true }); },
   degree: ({ next }, { degree }) => { next.degree = degree; },
   filler: ({ next }, { isNoun }) => { if (isNoun) forgetArticle(next); }, // « la couleur de ses yeux » : deux yeux
+  shape: (state, { isEnglish }) => { Object.assign((isEnglish ? undefined : lastHead(state)) ?? state.next, { isShaped: true }); },
   between: ({ next }) => { Object.assign(next, { isBetween: true, isOn: true }); },
   around: ({ next }) => {
     next.isAround = true;
@@ -246,6 +275,8 @@ export function readHeads(tokens) {
   const last = state.heads.at(-1);
   if (last) last.side ??= state.next.side;
   // « la tache de l'oreille, enlève-la » : « enlève » tout à la fin parle de ce qui précède.
-  if (last && state.scope && !state.scope.isShort) Object.assign(last, { isRemoved: true, isNone: true });
+  const removedAt = tokens.map(({ kind }) => kind).lastIndexOf('remove');
+  const isElse = last?.isReminder && tokens.slice(removedAt).some(({ kind }) => kind === 'unknown'); // « enlève sa laisse »
+  if (last && !isElse && state.scope && !state.scope.isShort) Object.assign(last, { isRemoved: true, isNone: true });
   return state.heads;
 }

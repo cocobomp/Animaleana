@@ -4,7 +4,7 @@
 import { MARK_ZONES, otherSide } from './ownMarks.js';
 
 /**
- * scope : « enlève » ou « pas », tant qu'il porte ; isTip : on vient de dire « le bout » ; isApart et isZoneApart : une virgule
+ * scope : « enlève » ou « pas », tant qu'il porte (isUsed : sur un mot déjà lu ; isPassed : par-dessus une virgule) ; isTip : on vient de dire « le bout » ; isApart et isZoneApart : une virgule
  * ou un « et » depuis le dernier mot important, depuis le dernier endroit ; skippedAt : la dernière couleur laissée de côté.
  */
 export const startReading = (tokens) => ({
@@ -15,7 +15,9 @@ export const startReading = (tokens) => ({
 const ALL_BUT_ONE = 3;
 
 export const isLeg = ({ zone }) => zone === 'leg' || zone === 'paw';
-export const hasSides = (head) => isLeg(head) || !!MARK_ZONES[head.zone]?.isPair;
+/** « le côté gauche de la tête » : une moitié, comme une joue. */
+export const isHalf = ({ zone, side }) => zone === 'head' && !!side;
+export const hasSides = (head) => isLeg(head) || isHalf(head) || !!MARK_ZONES[head.zone]?.isPair;
 
 /** Le prochain mot qui n'est pas d'un de ces genres. */
 export function upcoming({ tokens, at }, skipped = []) {
@@ -24,7 +26,8 @@ export function upcoming({ tokens, at }, skipped = []) {
   return tokens[i];
 }
 
-const zonesOf = (state) => state.heads.filter(({ kind }) => kind === 'zone');
+/** (« l'autre », « à droite », sans rien d'autre avant : il s'agit de l'endroit de la dernière tache, isReminder.) */
+const zonesOf = ({ heads }) => heads.filter(({ kind, isReminder }) => kind === 'zone' && (!isReminder || heads.length === 1));
 export const lastZone = (state) => zonesOf(state).at(-1);
 /** Le dernier mot important, si rien ne le sépare de ce qu'on lit. */
 export const lastHead = (state) => (state.isApart ? undefined : state.heads.at(-1));
@@ -32,9 +35,13 @@ export const lastHead = (state) => (state.isApart ? undefined : state.heads.at(-
 /** Un mot important de plus, avec tout ce qu'on avait dit de lui avant. */
 export function push(state, said) {
   const { scope } = state;
-  const head = { ...state.next, ...said, ...(scope ? { isRemoved: true, isNone: scope.isNone } : {}) };
-  // « l'autre oreille » : en face de celle déjà nommée.
-  if (head.isOther) head.side ??= otherSide(zonesOf(state).filter(({ zone }) => zone === head.zone).at(-1)?.side);
+  const head = { ...state.next, isApart: state.isApart, ...said, ...(scope ? { isRemoved: true, isNone: scope.isNone } : {}) };
+  if (head.isOther) { // « l'autre oreille » : en face de celle déjà nommée
+    const isAlike = (place) => place.kind === 'zone' && (place.zone === head.zone || (isLeg(place) && isLeg(head)));
+    const facing = state.heads.filter(isAlike).at(-1);
+    head.side ??= otherSide(facing?.side);
+    if (isLeg(head)) head.end ??= facing?.end;
+  }
   state.heads.push(head);
   state.next = {};
   state.isApart = false;
@@ -44,8 +51,8 @@ export function push(state, said) {
 
 /** Le même endroit, de l'autre côté ou à l'autre bout : « … et la droite », « … avec le bout blanc ». */
 export function pushAgain(state, changes) {
-  const { zone, end, isAround, isMany } = lastZone(state);
-  push(state, { kind: 'zone', zone, end, isAround, isMany: state.next.isMany ?? isMany, ...changes });
+  const { zone, end, isAround, isMany, isNone, usual } = lastZone(state); // (isNone : « pas de balzane devant, seulement derrière »)
+  push(state, { kind: 'zone', zone, end, isAround, usual, isAgain: true, isMany: state.next.isMany ?? (isNone || isMany), ...changes });
 }
 
 /** « toutes les pattes sont blanches sauf une » : trois. */
@@ -71,8 +78,10 @@ export function pushBare(state) {
   const { next, scope } = state;
   const isAll = scope && (next.isWhole || next.hasMarks || (next.hasMark && scope.isShort));
   const place = state.isZoneApart ? undefined : lastZone(state);
-  if (next.isExcept && next.isNew) leaveOne(lastZone(state));
-  if (isAll && place) Object.assign(place, { isRemoved: true, isNone: true }); // « le dos sans tache » : ce dos-là, pas tout l'animal
+  const before = lastZone(state);
+  if (next.isExcept && next.isNew) leaveOne(before);
+  if ((before?.isReminder || before?.isRemoved) && next.count === 2 && hasSides(before)) pushAgain(state, { side: undefined }); // « les deux »
+  else if (isAll && place) Object.assign(place, { isRemoved: true, isNone: true }); // « le dos sans tache » : ce dos-là, pas tout l'animal
   else if (isAll || next.isCompared) push(state, { kind: 'bare' });
 }
 
@@ -105,9 +114,14 @@ export function endNot(state) {
   if (state.scope?.isShort && state.scope.isUsed) state.scope = null;
 }
 
+/** Où, dit à moitié (« blanche jusqu'en haut, et… ») : cela ne compte plus. */
+const NOWHERE = Object.fromEntries(['isOn', 'isOf', 'isAt', 'isNear', 'isUpTo', 'isAround', 'isBetween'].map((key) => [key, undefined]));
+
 /** Une séparation : ce qui suit ne se rapporte plus au mot d'avant. */
 export function separate(state, link) {
   pushBare(state);
+  if (state.scope) state.scope.isPassed = true;
+  Object.assign(state.next, NOWHERE);
   if (startsStatement(state)) state.scope = null;
   Object.assign(state.next, link);
   state.isApart = true;

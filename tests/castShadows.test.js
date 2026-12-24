@@ -65,21 +65,27 @@ describe("la place de l'ombre", () => {
 });
 
 describe('la lumière qui fait l’ombre', () => {
-  const shareAt = (y, clear = 1) => castLight({ sunDir: new THREE.Vector3(Math.sqrt(1 - y * y), y, 0), sun: { shadow: { intensity: clear } } }).share;
+  const moonDir = new THREE.Vector3(0, 0.4, 0.9);
+  const lightAt = (y, clear = 1) => castLight({ sunDir: new THREE.Vector3(Math.sqrt(1 - y * y), y, 0), moonDir, sun: { shadow: { intensity: clear } } });
 
-  it('le soleil le jour, et presque rien sous les nuages', () => {
-    expect(shareAt(0.8)).toBe(0.62);
-    expect(shareAt(0.8, 0.07)).toBeLessThan(0.05);
+  it('le soleil de jour, la lune plus pâle la nuit, et presque rien sous les nuages', () => {
+    expect(lightAt(0.8)).toMatchObject({ share: 0.62, night: 0 });
+    expect(lightAt(-0.6)).toMatchObject({ from: moonDir, night: 1 });
+    expect(lightAt(-0.6).share).toBeLessThan(lightAt(0.8).share);
+    expect(lightAt(0.8, 0.07).share).toBeLessThan(0.05);
   });
 
-  it('elle s’éteint sans à-coup avant le coucher', () => {
-    expect(shareAt(0.001)).toBe(0);
-    for (let y = 0.2; y > -0.2; y -= 0.002) expect(Math.abs(shareAt(y) - shareAt(y - 0.002)), `${y}`).toBeLessThan(0.03);
+  it('du soleil à la lune, elle s’éteint puis renaît sans à-coup', () => {
+    expect(lightAt(0.001).share).toBe(0);
+    expect(lightAt(0).share).toBe(0);
+    for (const what of ['share', 'night']) {
+      for (let y = 0.2; y > -0.2; y -= 0.002) expect(Math.abs(lightAt(y)[what] - lightAt(y - 0.002)[what]), `${what} ${y}`).toBeLessThan(0.03);
+    }
   });
 
   it('dans une pièce, la lampe', () => {
     const lamp = new THREE.Vector3(0, 1, 0);
-    expect(castLight({ sunDir: NOON, sun: { shadow: { intensity: 0.62 } } }, lamp).from).toBe(lamp);
+    expect(castLight({ sunDir: NOON, sun: { shadow: { intensity: 0.62 } } }, lamp)).toMatchObject({ from: lamp, night: 0 });
   });
 });
 
@@ -252,7 +258,8 @@ describe('de jour comme de nuit', () => {
   /** La joueuse et une bête à away mètres d'elle, chacune avec son disque flou. */
   const scene = ({ sunY = 0.8, clear = 1, away = 5, species = 'cat' } = {}) => {
     const world = {
-      heightAt: () => 0, sunDir: new THREE.Vector3(Math.sqrt(1 - sunY * sunY), sunY, 0), sun: { shadow: { intensity: clear } },
+      heightAt: () => 0, sunDir: new THREE.Vector3(Math.sqrt(1 - sunY * sunY), sunY, 0), moonDir: new THREE.Vector3(0.6, 0.5, 0.62),
+      sun: { shadow: { intensity: clear } },
     };
     const root = new THREE.Group();
     const avatar = { root: new THREE.Group() };
@@ -277,7 +284,7 @@ describe('de jour comme de nuit', () => {
     }
   });
 
-  it('au loin : le contact s’efface, puis l’ombre du soleil', () => {
+  it('au loin : le contact s’efface, puis l’ombre de la lune, puis celle du soleil', () => {
     const farShares = (o) => {
       const { blobs, game } = scene(o);
       blobs.update(game);
@@ -286,6 +293,8 @@ describe('de jour comme de nuit', () => {
     expect(farShares({ away: 17 })[1]).toBeCloseTo(0.5);
     expect(farShares({ away: 25 })).toEqual([1, 0]);
     expect(farShares({ away: 33 })).toBeNull();
+    expect(farShares({ away: 12, sunY: -0.5 })[0]).toBeCloseTo(0.5);
+    expect(farShares({ away: 25, sunY: -0.5 })).toBeNull();
   });
 
   it('le contact remplace les disques flous, qui reviennent quand l’appareil peine, au loin et quand tout s’arrête', () => {

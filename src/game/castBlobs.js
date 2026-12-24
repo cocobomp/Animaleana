@@ -1,6 +1,6 @@
 // Ombres au sol des animaux et des personnages en qualité basse (téléphone) : la carte d'ombre du téléphone ne garde que
 // le décor (farmShadows.js) ; ce qui bouge projette l'ombre de ses propres volumes (castParts.js), couchée au sol à
-// l'opposé du soleil (castLight.js). Un seul appel de dessin pour tous. Dans l'ombre d'un bâtiment, elle
+// l'opposé du soleil ou de la lune (castLight.js). Un seul appel de dessin pour tous. Dans l'ombre d'un bâtiment, elle
 // disparaît (castShade.js lit la carte d'ombre du décor) ; reste le contact, le sol plus sombre tout près des pieds et sous
 // le ventre, qui remplace le disque flou des modèles (softShade.js). Dans une pièce, l'ombre se pose au plancher.
 
@@ -15,13 +15,13 @@ import { INSIDE_LAYER } from './insideView.js';
 import { SoftShades } from './softShade.js';
 
 const MAX = 48;
-// Distances (m) au joueur : jusqu'où une ombre est entière, puis où il n'y en a plus. Au soleil ; le contact.
-const REACH = { sun: [28, 32], contact: [14, 20] };
+// Distances (m) au joueur : jusqu'où une ombre est entière, puis où il n'y en a plus. Au soleil, sous la lune ; le contact.
+const REACH = { sun: [28, 32], moon: [10, 14], contact: [14, 20] };
 // Un corps posé plus haut que le sol (m : un nid, une table, une marche) : là-haut, seul son disque flou le suit.
 const RAISED = [0.02, 0.06];
 const LEAST_SHARE = 0.03; // (part de la lumière du sol : en dessous, une ombre ne se voit pas)
-// À l'ombre, le sol n'a plus que la lumière bleue du ciel.
-const TINT = 0x1c2738;
+// À l'ombre, le sol n'a plus que la lumière du ciel : bleue le jour, presque rien la nuit.
+const TINT = { day: new THREE.Color(0x1c2738), night: new THREE.Color(0x06070a) };
 const LIFT = 0.006; // (m : plus haute, elle passait en bande grise devant les pattes)
 const LONGEST = 3.2; // (ombre la plus longue, en hauteurs de ce qui la fait)
 const LOOK_AGAIN = 90; // (images entre deux recherches des os d'un personnage : il change de tenue)
@@ -84,7 +84,6 @@ export class CastBlobs {
       plane.setAttribute(name, this.each[name]);
     }
     this.mesh = new THREE.InstancedMesh(plane, castMaterial(this.uniforms), MAX);
-    this.mesh.material.color.set(TINT);
     Object.assign(this.mesh, { count: 0, receiveShadow: true, frustumCulled: false, renderOrder: 1 });
     this.mesh.userData.noOccluder = true;
     this.mesh.layers.enable(INSIDE_LAYER);
@@ -142,12 +141,13 @@ export class CastBlobs {
     uniforms.sunShare.value = light.share;
     uniforms.sunFrame.value.set(across.x, over.x, ray.x, across.y, over.y, ray.y, across.z, over.z, ray.z);
     uniforms.upInSun.value.set(across.y, over.y, ray.y);
-    mesh.count = this.layAll(game, { frame, isCast });
+    mesh.material.color.lerpColors(TINT.day, TINT.night, light.night);
+    mesh.count = this.layAll(game, { frame, isCast, castReach: light.from === world.moonDir ? REACH.moon : REACH.sun });
     for (const data of [mesh.instanceMatrix, this.data, ...Object.values(this.each)]) data.needsUpdate = true;
   }
 
   /** Couche l'ombre et le contact de chaque corps assez proche ; le disque flou de son modèle s'efface d'autant. */
-  layAll(game, { frame, isCast }) {
+  layAll(game, { frame, isCast, castReach }) {
     const focus = game.player.position;
     let n = 0;
     this.discs.begin();
@@ -155,7 +155,7 @@ export class CastBlobs {
       if (n >= MAX) break;
       const { x, y, z } = body.position;
       const away = Math.hypot(x - focus.x, z - focus.z);
-      const cast = isCast ? shareAt(away, REACH.sun) : 0;
+      const cast = isCast ? shareAt(away, castReach) : 0;
       const isNear = gfx.fine.value > 0 && away < REACH.contact[1];
       const contact = isNear ? shareAt(away, REACH.contact) * shareAt(y - this.floorAt(body.position), RAISED) : 0;
       this.discs.fade(body, gfx.fine.value * contact);

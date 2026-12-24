@@ -308,6 +308,40 @@ describe('🚶 les gens de la ville', () => {
     expect(folk.people).toHaveLength(0);
   });
 
+  it("un passant touché du doigt s'arrête, se tourne vers elle et répond ; si elle ne vient pas, il s'en va", () => {
+    said.length = 0;
+    const { game } = town('dog');
+    game.walkTo = vi.fn();
+    const folk = new TownFolk(game);
+    const run = (seconds) => { for (let t = 0; t < seconds; t += STEP) folk.update(STEP); };
+    const who = folk.people.find((w) => !w.seat && !w.dog);
+    const touch = () => folk.onTap({ intersectObject: (o) => (o === who.root ? [{}] : []) });
+    const p = who.position;
+    const standAt = (dz) => game.player.position.set(p.x, 0, p.z + dz);
+    who.walk([new THREE.Vector3(p.x, 0, p.z - 30)]); // (il lui tourne le dos et s'éloigne)
+    run(1);
+    standAt(8);
+    expect(touch()).toBe(true);
+    run(2);
+    const stop = p.clone();
+    run(1);
+    expect(p.distanceTo(stop)).toBeLessThan(0.05);
+    expect(Math.abs(Math.sin(who.heading)), 'il la regarde').toBeLessThan(0.2);
+    expect(Math.cos(who.heading)).toBeGreaterThan(0.9);
+    expect(said).toHaveLength(0); // (encore loin : il l'attend)
+    standAt(4);
+    run(0.2);
+    expect(said).toHaveLength(1);
+    folk.talk.close();
+    standAt(8);
+    touch();
+    run(10);
+    expect(said).toHaveLength(1);
+    expect(who.isHeld).toBe(false);
+    expect(p.distanceTo(stop)).toBeGreaterThan(0.3); // (il a repris son chemin)
+    folk.dispose();
+  });
+
   it('le petit parc : les chiens entrent, courent sans sortir de la clôture, et reviennent quand on les rappelle', () => {
     for (const names of [['dog'], ['dog', 'dog', 'dog']]) {
       const { game, list } = town(...names);

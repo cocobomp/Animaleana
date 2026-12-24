@@ -102,7 +102,7 @@ export class Walker {
 
   step(dt) {
     let want = 0;
-    const goal = this.path[0];
+    const goal = this.isHeld ? null : this.path[0]; // (arrêté : il regarde qui lui parle, plus son chemin)
     const p = this.position;
     if (goal) {
       const dx = goal.x - p.x;
@@ -113,7 +113,7 @@ export class Walker {
         if (!this.path.length) this.arrived();
       } else {
         const diff = this.turnTo(Math.atan2(dx, dz), dt);
-        want = this.isHeld ? 0 : this.pace * Math.max(0.25, Math.cos(Math.min(1.3, Math.abs(diff))));
+        want = this.pace * Math.max(0.25, Math.cos(Math.min(1.3, Math.abs(diff))));
       }
     }
     this.speed += (want - this.speed) * Math.min(1, dt * 5);

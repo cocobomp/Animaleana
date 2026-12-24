@@ -9,6 +9,7 @@ import { sayBubble } from '../../ui/townTalk.js';
 const HEAD = { adult: 1.95, child: 1.62 }; // (m) : au-dessus de la tête
 const BYE_S = 2.4; // (s)
 const HAPPY_S = 5;
+const CALL_S = 9; // (s) : touché du doigt de loin, il l'attend
 const IN_VIEW = 0.82; // (part de l'écran, du milieu au bord) : on ne parle qu'à quelqu'un qu'on voit
 
 export class TownTalk {
@@ -19,11 +20,13 @@ export class TownTalk {
     this.last = null;
     this.hasShownWay = false; // (« l'animalerie, c'est là-bas » : une seule fois)
     this.now = null; // { who, id, pet, left, bubble, isBye }
+    this.called = null; // touché du doigt, il l'attend : { who, left }
     this.at = new THREE.Vector3();
   }
 
   update(dt) {
     if (this.now) this.follow(dt);
+    else if (this.called) this.standBy(dt);
     else if ((this.wait -= dt) <= 0) this.seek();
   }
 
@@ -76,6 +79,7 @@ export class TownTalk {
     const { who, bubble } = this.now;
     const g = this.game;
     this.now.left -= dt;
+    who.isHeld = true; // (son chien, qui a fini de dire bonjour, ne l'emmène pas)
     who.face(g.player.position, dt);
     const isFar = who.position.distanceTo(g.player.position) > TALK.leave;
     if (this.now.left <= 0 || isFar || g.interiors.inside) {
@@ -93,7 +97,26 @@ export class TownTalk {
     this.wait = TALK.every;
   }
 
-  /** Touché du doigt : il répond tout de suite. */
+  /** Il l'attend, tourné vers elle : il parle dès qu'elle est près ; si elle ne vient pas, il continue son chemin. */
+  standBy(dt) {
+    const g = this.game;
+    const { who } = this.called;
+    this.called.left -= dt;
+    who.isHeld = true;
+    who.face(g.player.position, dt);
+    const isOver = this.called.left <= 0 || !!g.interiors.inside;
+    const isNear = who.position.distanceTo(g.player.position) < TALK.near;
+    if (!isOver && !isNear) return;
+    this.release();
+    if (!isOver) this.open(who);
+  }
+
+  release() {
+    if (this.called) this.called.who.isHeld = false;
+    this.called = null;
+  }
+
+  /** Touché du doigt : il s'arrête et lui répond ; elle s'approche. */
   onTap(raycaster) {
     if (this.now) return false;
     const who = this.people.find((w) => raycaster.intersectObject(w.root, true).length);
@@ -102,12 +125,15 @@ export class TownTalk {
       who.wave(2);
       return true;
     }
-    this.game.walkTo(who.position, TALK.beside, () => { if (!this.now) this.open(who); }, true);
+    this.release();
+    this.called = { who, left: CALL_S };
+    this.game.walkTo(who.position, TALK.beside, null, true);
     return true;
   }
 
   dispose() {
     this.now?.bubble.close();
     this.now = null;
+    this.called = null;
   }
 }

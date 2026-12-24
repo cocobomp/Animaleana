@@ -53,7 +53,7 @@ describe('la vue rejoint le cheval', () => {
     let gap = 1;
     const steps = [];
     while (settle.isOn) {
-      const part = settle.step(FRAME);
+      const part = settle.step(FRAME, gap);
       steps.push(gap * part);
       gap -= gap * part;
     }
@@ -61,7 +61,19 @@ describe('la vue rejoint le cheval', () => {
     const fastest = Math.max(...steps);
     expect(steps[0]).toBeLessThan(fastest / 10);
     expect(steps.at(-1)).toBeLessThan(fastest / 10);
-    expect(settle.step(FRAME)).toBe(0);
+    expect(settle.step(FRAME, gap)).toBe(0);
+  });
+
+  it('un demi-tour prend plus de temps qu’un petit écart', () => {
+    const timeOf = (gap) => {
+      const settle = new RideSettle();
+      settle.start();
+      let seconds = 0;
+      for (; settle.isOn; seconds += FRAME) settle.step(FRAME, gap);
+      return seconds;
+    };
+    expect(timeOf(Math.PI)).toBeGreaterThan(timeOf(0.3) * 2);
+    expect(timeOf(Math.PI)).toBeLessThan(2.5);
   });
 
   it("l'horloge d'un iPhone, arrondie au millième : la vue arrive toujours, sans jamais se perdre", () => {
@@ -73,7 +85,7 @@ describe('la vue rejoint le cheval', () => {
       let now = start * 0.000371;
       for (let i = 0; i < 120; i++) {
         const next = now + FRAME + (((start * 7 + i * 13) % 10) - 5) * 0.0001;
-        gap -= gap * settle.step(tick(next) - tick(now));
+        gap -= gap * settle.step(tick(next) - tick(now), gap);
         now = next;
       }
       expect(gap, `départ ${start}`).toBeCloseTo(0, 6);
@@ -93,7 +105,7 @@ describe('la vue rejoint le cheval', () => {
   it("on vient de monter, le cheval regardant ailleurs : pas de coup de fouet, et le joystick pousse là où il regarde", () => {
     const ride = rideWith(2.2);
     ride.rig.settle.start();
-    expect(ride.play(1.5)).toBeLessThan(4);
+    expect(ride.play(2)).toBeLessThan(4);
     expect(ride.gap()).toBeLessThan(0.01);
     expect(ride.play(3)).toBeLessThan(2);
   });

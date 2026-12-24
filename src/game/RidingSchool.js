@@ -23,7 +23,7 @@ export function studentOwner(s) {
   let seed = 0;
   for (const ch of s.id) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
   // Un petit élève est un enfant (corps d'enfant) ; les autres, des adultes.
-  return { name: s.name, sex: s.sex, seed, ...(s.height === 'small' ? { body: 'child' } : {}) };
+  return { name: s.name, sex: s.sex, seed, rides: true, ...(s.height === 'small' ? { body: 'child' } : {}) };
 }
 
 export function studentScale(s) {

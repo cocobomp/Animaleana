@@ -8,6 +8,8 @@ const CAST = {
   girl: ['fille1', 'fille2'],
   boy: ['garcon1', 'garcon2'],
 };
+/** En jupe droite et en escarpins : elle ne monte pas à cheval. */
+const IN_SKIRT = new Set(['femme2']);
 /** Couleurs des hauts (sobres, comme celles des ados) ; null : celle d'origine. */
 export const WEAR_COLORS = [null, 0x2f6b4f, 0x7a2633, 0x3f6f9f, 0xb8793e, 0x24344f, 0x8a7bb0, 0x5f6b70, 0xc77f8f];
 /** Personnages différents dans un même groupe, au plus : chacun charge son modèle (7 Mo de mémoire vidéo). */
@@ -19,11 +21,11 @@ const kindOf = ({ sex, isChild }) => {
 };
 
 /** Personnages possibles ; not : celui de la joueuse, qu'aucun visiteur ne prend. */
-const poolOf = (person, not) => CAST[kindOf(person)].filter((id) => id !== not);
+const poolOf = (person, not) => CAST[kindOf(person)].filter((id) => id !== not && !(person.rides && IN_SKIRT.has(id)));
 
-/** Le personnage et le haut { character, wear } d'une personne { sex, isChild, seed (entier positif) }. */
-export function castPerson({ sex, isChild = false, seed = 0 }, not = null) {
-  const pool = poolOf({ sex, isChild }, not);
+/** Le personnage et le haut { character, wear } d'une personne { sex, isChild, rides (à cheval), seed (entier positif) }. */
+export function castPerson({ sex, isChild = false, rides = false, seed = 0 }, not = null) {
+  const pool = poolOf({ sex, isChild, rides }, not);
   return { character: pool[seed % pool.length], wear: WEAR_COLORS[Math.floor(seed / pool.length) % WEAR_COLORS.length] };
 }
 

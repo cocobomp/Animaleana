@@ -71,25 +71,37 @@ function rootAt(a, turn) {
   return [HOLLOW + (1 - HOLLOW) * ridge, -(1 - HOLLOW) * 0.5 * ROOTS * Math.sin(a * ROOTS + turn)];
 }
 
+/** En travers d'une branche, au point i : deux vecteurs qui font le tour du bois. */
+function acrossAt(points, i) {
+  const dir = new THREE.Vector3().subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
+  const n = new THREE.Vector3().crossVectors(dir, Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP).normalize();
+  return [n, new THREE.Vector3().crossVectors(dir, n).normalize()];
+}
+
+/** Les triangles entre les anneaux d'un tube (base : son premier sommet ; point : l'anneau réduit à une pointe). */
+function stitch(out, base, { rings, sides, point }) {
+  for (let i = 0; i < rings - 1; i++) {
+    for (let s = 0; s < sides; s++) {
+      const a = base + i * sides + s;
+      const b = base + i * sides + ((s + 1) % sides);
+      out.idx.push(a, b, a + sides);
+      if (i + 1 < point) out.idx.push(b, b + sides, a + sides);
+    }
+  }
+}
+
 /**
  * Tube effilé le long de points (rayons r), ajouté aux tableaux de out (couleur : t de 0 au pied à 1 au bout) ; swell :
  * au pied, ce que les racines ajoutent au rayon de chaque anneau (part). Une branche (sans racines) finit en pointe.
  */
 function tube(out, points, radii, sides, shade, swell = []) {
   const base = out.pos.length / 3;
-  const n = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const ref = new THREE.Vector3();
   const c = new THREE.Color();
   const run = barkRun(points, ATLAS_ALONG);
   const point = swell.length ? Infinity : points.length - 1;
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
-    dir.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
-    ref.copy(Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP);
-    n.crossVectors(dir, ref).normalize();
-    b.crossVectors(dir, n).normalize();
+    const [n, b] = acrossAt(points, i);
     c.copy(BARK_BASE).lerp(BARK_TIP, Math.min(1, shade[i]));
     const soft = SOFT_TWIG * THREE.MathUtils.smoothstep(shade[i], ...SOFT_AGE);
     for (let s = 0; s < sides; s++) {
@@ -110,14 +122,7 @@ function tube(out, points, radii, sides, shade, swell = []) {
       out.run.push(run[i]);
     }
   }
-  for (let i = 0; i < points.length - 1; i++) {
-    for (let s = 0; s < sides; s++) {
-      const a = base + i * sides + s;
-      const bb = base + i * sides + ((s + 1) % sides);
-      out.idx.push(a, bb, a + sides);
-      if (i + 1 < point) out.idx.push(bb, bb + sides, a + sides);
-    }
-  }
+  stitch(out, base, { rings: points.length, sides, point });
 }
 
 /** Direction fille : la mère penchée de angle (rad) vers l'azimut az, puis redressée vers le ciel (rise). */
@@ -142,6 +147,8 @@ function pathOf(rng, { start, dir, length, radius, level, age }) {
   const d = dir.clone();
   const p = start.clone();
   const tip = level === 0 ? 0.55 : 0.35;
+  // (le dernier anneau, plus fin que tout : la branche finit en pointe)
+  const end = radius * (level ? TIP_RADIUS : LEADER_RADIUS);
   for (let i = 1; i <= segs; i++) {
     // (un peu de tortuosité, et les branches basses qui s'arquent avant de remonter)
     d.x += (rng() - 0.5) * 0.28;
@@ -150,8 +157,7 @@ function pathOf(rng, { start, dir, length, radius, level, age }) {
     d.normalize();
     p.addScaledVector(d, length / segs);
     points.push(p.clone());
-    // (le dernier anneau, plus fin que tout : la branche finit en pointe)
-    radii.push(i === segs ? radius * (level ? TIP_RADIUS : LEADER_RADIUS) : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
+    radii.push(i === segs ? end : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
     shade.push(age + (i / segs) * 0.22);
   }
   return [points, radii, shade];

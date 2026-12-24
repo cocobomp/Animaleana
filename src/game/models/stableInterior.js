@@ -182,10 +182,12 @@ export function stableModel(label, ext = 0) {
   const doorMat = facadeMaterial('planks', 0x6b3d22, { rotate: true, roughness: 0.65 }) ?? texturedMat(plankTexture('#6b3d22', true, 'door'), 1, 1);
   for (const s of [-1, 1]) barnLeaf(upper, { doorMat, trim }, s);
   add(upper, new THREE.BoxGeometry(5.6, 0.1, 0.1), mat(0x333333, 0.4, { metalness: 0.7 }), [0, 2.72, D / 2 + 0.2]);
-  // Panneau au-dessus de la porte.
+  // L'enseigne, accrochée devant la gouttière (derrière, le toit la cachait).
+  const signZ = D / 2 + ROOF.overhang + 0.16;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshStandardMaterial({ map: plateTexture(`🐴 ${label}`, '#3f2a1c', '#fff8e8'), roughness: 0.7 }));
-  sign.position.set(0, 3.05, D / 2 + 0.12);
+  sign.position.set(0, 3.12, signZ);
   upper.add(sign);
+  add(upper, new THREE.BoxGeometry(2.86, 0.76, 0.05), doorMat, [0, 3.12, signZ - 0.03]);
 
   // Fenêtres au-dessus des box du fond.
   const { glass } = K;

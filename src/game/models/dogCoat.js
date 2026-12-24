@@ -1221,6 +1221,9 @@ if (cOn > 0.5) {
     fcEdge = (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.2, 0.6, vCmpPart.z));
     fcKnee(diffuseColor.rgb);
     fcPaint(diffuseColor.rgb);
+    // (poil doré ou roux : une mèche à l'ombre est plus rousse, pas plus grise — des plages olive salissaient le golden)
+    float gold = fcFar * fcBody.x * (1.0 - min(coat.b, coat.g) / max(coat.r, 0.02)) * smoothstep(0.1, 0.25, l);
+    diffuseColor.rgb *= mix(vec3(1.0), pow(vec3(clamp(detail, 0.35, 1.0)), vec3(-0.52, -0.2, 0.1)), gold);
   }
 #endif
   // (robe sombre en mèches : un peu relevée, peau et mèches ensemble — sinon une ombre chinoise)

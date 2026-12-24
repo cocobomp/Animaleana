@@ -17,7 +17,7 @@ export const NEWS = [
   { icon: '🛍️', key: 'petMarket', since: 29 }, // la grande animalerie : essayer avant d'acheter, jouets, gamelles, médailles
   { icon: '🐄', key: 'aliveHerd', since: 29, look: true }, // yeux qui clignent, pas du troupeau, robes à la distance du jeu
   { icon: '🌲', key: 'realTrees', since: 29, look: true }, // sapins, essences de chaque pays, herbes hautes
-  { icon: '🌊', key: 'realLands', since: 29, look: true }, // mer, montagnes, un repère dans chaque direction de chaque lieu
+  { icon: '🗺️', key: 'realLands', since: 29, look: true }, // mer, montagnes, un repère dans chaque direction de chaque lieu
   { icon: '🚶', key: 'realWalk', since: 29, look: true }, // le personnage vu de dos : posture, marche, cheveux, tissu
   { icon: '🩺', key: 'vetTools', since: 29, look: true }, // le cabinet du vétérinaire, ses outils tenus par la main
   { icon: '🛋️', key: 'homeInside', since: 28, look: true }, // la maison meublée, le plafond de bois, le refuge et la clinique

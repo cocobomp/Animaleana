@@ -19,6 +19,7 @@
 
 /* Le trajet : l'écran est à la scène. */
 body.town-ride :is(#hud, #action, #status-bar, #help, #labels, #task-list, #joystick, #touch-pad, #cam-btn, #pause-banner, #quest-tracker, #ev-banner, #key-strip, #run-btn, .marker-edge) { display: none !important; }
+body.town-ride #toasts { visibility: hidden; }
 /* En ville : ni quêtes, ni tâches de la ferme, ni « X te suit ». */
 body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display: none !important; }
 

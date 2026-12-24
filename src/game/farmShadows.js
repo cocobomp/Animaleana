@@ -35,6 +35,18 @@ function smoothBasicShadows() {
     .replace('float getShadow( sampler2D shadowMap', 'float getShadow( SHADOW_SAMPLER shadowMap');
 }
 
+/**
+ * Où lire la carte d'ombre, dit par un nombre et non par une liste d'un seul nombre, comme le fait three.js : Chrome sur
+ * Android ne retient pas la liste pour une carte d'ombre (gles2_cmd_decoder.cc, DoUniform1iv), croit que la matière lit une
+ * autre image et refuse de la dessiner. Vu le 24.12 sur un Galaxy A15 et un A16 : ni personnage ni animaux dans la ferme.
+ */
+export function tellUnitsOneByOne(gl) {
+  const tellList = gl?.uniform1iv;
+  if (!tellList) return;
+  gl.uniform1iv = (where, units, ...part) => (units.length === 1 && !part.length
+    ? gl.uniform1i(where, units[0]) : tellList.call(gl, where, units, ...part));
+}
+
 /** La carte d'ombre, lue par sa profondeur (16 bits) ; three.js veut aussi une couleur pour y dessiner : un seul canal. */
 class DepthMap extends THREE.WebGLRenderTarget {
   constructor(size) {
@@ -67,6 +79,7 @@ export class StillShadows {
     this.built = null;
     this.at = -Infinity;
     smoothBasicShadows();
+    tellUnitsOneByOne(renderer.getContext?.());
     const map = renderer.shadowMap;
     map.enabled = true;
     map.type = THREE.BasicShadowMap;

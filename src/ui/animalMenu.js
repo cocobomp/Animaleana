@@ -19,6 +19,8 @@ const ALONE = ['energy', 'exercise']; // besoins sans tuile de soin : dits à c�
 const FOLDED = ['rideSide', 'bareback', 'saddle']; // les autres façons de monter, derrière la flèche
 /** Les emoji sans dessin ailleurs dans le jeu : ici, une icône au trait comme celle des autres tuiles. */
 const LINE_ICON = { '⚽': 'ball', '🥛': 'milk', '🧶': 'wool', '🌀': 'lunge', '👒': 'sunhat', '🍼': 'bottle', '🎨': 'spots' };
+/** Les gestes qui auraient tous la même tête de cheval. */
+const ACT_ICON = { saddle: 'saddle', lead: 'leadRope' };
 export const FACE = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CHEVRON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
@@ -80,9 +82,9 @@ export function gauge(need, value, cls = 'am-gauge') {
 /** Grisée, verte, cerclée d'or : les classes d'un bouton. */
 const look = (it) => [isOff(it) && 'off', it.primary && 'primary', it.cls].filter(Boolean).join(' ');
 
-/** L'icône d'un bouton (« Seller » : une selle, pas une troisième tête de cheval). */
+/** L'icône d'un bouton (« Seller » : une selle, « Mener au licol » : une longe, pas trois têtes de cheval). */
 function picture({ act, icon }) {
-  const name = act === 'saddle' ? 'saddle' : LINE_ICON[icon];
+  const name = (icon === '🐴' && ACT_ICON[act]) || LINE_ICON[icon];
   return name ? iconEl(name, icon) : icon;
 }
 

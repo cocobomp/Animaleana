@@ -28,6 +28,7 @@ import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
 import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
+import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 const TAU = Math.PI * 2; // (un tour de foulée)
 
@@ -1108,10 +1109,11 @@ const LOOK_UP = 0.045;
  * (Réglages cherchés sur des chevaux mesurés dans le jeu, du Falabella au Percheron, au pas et au galop, et un modèle
  * de la cavalière : tête dégagée d'au moins 12 cm, cheval entier dans la zone libre de l'écran, tête hors du bouton
  * « ⬆️ Debout » du trot enlevé (et « Bravo », « Saute », au même endroit), tête la plus grande possible.)
- * shift : sur un écran en hauteur, la visée glisse à droite de shift × la distance (le cheval glisse à gauche, ≈ 6 % de
- * la largeur) : dans un virage, la tête du Percheron passait sous la colonne des allures (Arrêt, Pas, Trot, Galop).
+ * shift : sur un écran en hauteur, la visée glisse vers la colonne des allures (Arrêt, Pas, Trot, Galop) de shift × la
+ * distance, et le cheval s'en éloigne. Joystick à gauche (left) : la colonne est à droite, la tête du Percheron y
+ * passait dans un virage ; joystick à droite (right) : elle est à gauche, et couvrait la croupe et la queue.
  */
-export const RIDE_CAM = { az: 0.75, azSmall: 1.2, slack: 0.1, slackOut: 0.15, pitch: 0.14, near: 2, nearWide: 1.2, far: 5, ahead: 0.3, aimK: 0.34, shift: 0.035 };
+export const RIDE_CAM = { az: 0.75, azSmall: 1.2, slack: 0.1, slackOut: 0.15, pitch: 0.14, near: 2, nearWide: 1.2, far: 5, ahead: 0.3, aimK: 0.34, shift: { left: 0.035, right: -0.05 } };
 /**
  * Caméra à cheval pendant une séance où l'on dirige son cheval vers des repères (saut d'obstacles, leçon, dressage,
  * balade : rig.course, posé par Game.frame) : il faut voir ce qui arrive devant. La caméra de balade (RIDE_CAM, de
@@ -1513,8 +1515,7 @@ export class CameraRig {
     this.sideF = (this.sideF ?? sideF) + (sideF - (this.sideF ?? sideF)) * Math.min(1, dt * 6);
     camYaw = this.yaw + (mount ? off * ride : off) * Math.min(sideF, this.sideF);
     if (mount && ride > 0.001 && cam.aspect < 0.8) {
-      // (à droite de l'écran : la colonne des allures ; le cheval glisse un peu à gauche — RIDE_CAM.shift)
-      const k = RIDE_CAM.shift * dist * ride * (1 - ck);
+      const k = RIDE_CAM.shift[shownHand()] * dist * ride * (1 - ck); // (loin de la colonne des allures)
       target.x -= Math.cos(camYaw) * k;
       target.z += Math.sin(camYaw) * k;
     }

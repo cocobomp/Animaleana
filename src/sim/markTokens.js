@@ -14,6 +14,13 @@ const SIGNS = {
 const END_OF_SENTENCE = { kind: 'stop', isHard: true };
 /** Des mots qui n'en font qu'un (« belle face »), et « + foncé », « - grand ». */
 const EXPRESSIONS = [
+  // Ce qui n'ajoute rien : « s'il te plaît », « je crois que », « tu sais », « sur la photo », « … et c'est tout ».
+  [/\bs ?['’]?il (?:te|vous) pl[a-z]+/g, ' '], [/\bje (?:crois|pense)(?: que?\b)?|\bj(?:crois|pense)(?: que?\b)?/g, ' '],
+  [/\btu (?:sais|vois)\b(?! (?:pas?|que?|quoi|plus)\b)/g, ' '], [/\bi (?:think|guess)\b(?: that\b)?|\byou (?:know|see)\b/g, ' '],
+  [/\b(?:sur|dans) (?:la|sa|ma|cette) (?:photo|foto|image)\b|\b(?:in|on) (?:the|this|his|her|my) (?:photo|picture|pic)\b|\bin real life\b/g, ' '],
+  [/\b(?:et )?c ?['’]?est tout\b(?=\s*(?:$|[.,;:!?]))/g, ' '], [/\bquoi\b(?=\s*(?:$|[.,;:!?]))/g, ' '], [/\ben vrai\b|\bc ?['’]?est a dire\b/g, ' '],
+  // « ma fille dit que… », « la maîtresse a dit que… », « my mum says… »
+  [/\b(?:(?:ma|mon|notre|la|le|my|his|her) )?\w+ (?:a |me |m ['’]?a |has )?(?:dit?|says?|said|thinks?) (?:que?\b|that\b)/g, ' '], [/\bd ?['’]?accord\b|\bnormalement\b/g, ' '], [/^\s*au fait\b/g, ' '],
   [/\b(av|avant|arr?|arriere|ant|post)\.? g\b/g, '$1 gauche'], [/\b(av|avant|arr?|arriere|ant|post)\.? d\b/g, '$1 droite'],
   [/\b(av|arr?|ant|post|gche?|drt?e?|gde?|pte?)\./g, '$1 '], // « patte arr. gauche »
   [/\bmarque (?:blanche )?en[ -]tete\b/g, 'entete'], [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
@@ -21,11 +28,11 @@ const EXPRESSIONS = [
   [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\blaisse tomber\b/g, 'enleve'], [/\bdans le noir\b/g, 'ailleurs'],
   [/\b(?:trop )?en (?:arriere|avant)\b/g, ' '], [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bqu['’ ](?=une?\b)/g, 'que '], [/\bin the dark\b/g, 'elsewhere'],
   [/\b(?:dont|do(?:e?s|se)nt)(?= (?:have|put|want|paint|make|add|need|get)\b)/g, 'not'],
-  [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?|il |elle )e(?:st|tait)\b/g, 'au lieu de'],
+  [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?(?:est|etait|e)?|(?:il|elle) e(?:st|tait)?)\b/g, 'au lieu de'],
   [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
   [/\ben forme d['’e] ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
   [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\ball over\b/g, 'everywhere'],
-  [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '],
+  [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '], [/\bat the bottom\b/g, 'tip'], [/\bbottom of\b/g, 'tip of'],
   [/\btout au? fait\b/g, 'vraiment'], [/\b[cs]ett?e\b/g, 'cette'], [/\bau? la place\b(?! d)|\binstead\b(?! of)/g, 'enechange'],
   [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
@@ -38,7 +45,7 @@ const EXPRESSIONS = [
 /** Les petits mots écrits au son, dont les règles ont besoin tels quels. */
 const SHORT_WORDS = {
   ke: 'que', ki: 'qui', kil: 'qu il', kel: 'qu elle', kelle: 'qu elle', koi: 'quoi', alor: 'alors', mintenan: 'maintenant', mtn: 'maintenant',
-  san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi',
+  san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi', teh: 'the', th: 'the', da: 'the',
 };
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
 const NOUNS = ['zone', 'mark', 'other', 'tip'];
@@ -47,9 +54,9 @@ const NOUNS = ['zone', 'mark', 'other', 'tip'];
 function plain(text) {
   return text.replaceAll('^', ' ').replace(CAPITALS, '$1^$2').toLowerCase()
     .replace(/(^|\s)à(?=\s)/g, '$1au')
-    .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
+    .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d|tout?)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
     .replace(/(^|\s)[cs](?:été|etait)(?=\s)/g, '$1c etait')
-    .replace(/^mé(?=\s+(?:l|du|des|un|tou))/, 'mets').replace(/(^|\s)mé(?=\s)/g, '$1mais')
+    .replace(/^m[ée](?=\s+(?:l|du|des|un|tou))/, 'mets').replace(/(^|\s)(?:mé|me(?=\s+pas?\s))(?=\s)/g, '$1mais')
     .replace(/(^|\s)f[éè](?=\s)/g, '$1fait')
     .replace(/(^|\s)([dls])[éè](?=\s)/g, '$1$2es')
     .replace(/n['’]t\b/g, ' not')
@@ -81,5 +88,8 @@ function settleLanguage(tokens) {
 /** Les mots d'une phrase, avec ce qu'ils veulent dire ; aucun si ce n'en est pas une. */
 export function readTokens(text) {
   const start = String(text).slice(0, MAX_LENGTH);
-  return CODE.test(start) ? [] : settleLanguage((joinWords(plain(start)).match(WORDS_AND_SIGNS) ?? []).map(toToken));
+  if (CODE.test(start)) return [];
+  const words = (joinWords(plain(start)).match(WORDS_AND_SIGNS) ?? []).map(toToken).filter(({ kind }) => kind !== 'silent');
+  const said = words.map(({ kind }) => kind !== 'stop');
+  return settleLanguage(words.slice(Math.max(said.indexOf(true), 0), said.lastIndexOf(true) + 1)); // « annule !!! »
 }

@@ -159,7 +159,9 @@ const SMALL_WORDS = [
   [{ kind: 'filler' }, 'qui tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
   [{ kind: 'filler', isNoun: true }, 'couleur interieur exterieur partie', 'color colour part'],
   [{ kind: 'filler' }, 'tricolore bicolore mettre ajouter faire peindre peux peut pouvez pourrai pourrais pourrait pourriez', 'can could would'],
-  [{ kind: 'filler' }, 'alors donc ben bah euh oui ok bonjour salut moi stp svp ca cela dernier derniere', 'well yes hello hi please last'],
+  [{ kind: 'filler' }, 'alors moi ca cela dernier derniere', 'last'],
+  // Des mots de politesse ou d'hésitation : la phrase se lit sans eux.
+  [{ kind: 'silent' }, 'euh heu ben bah donc oui ok okay bonjour salut coucou ecoute attends stp svp merci voila hein genre bref mdr lol', 'well yes yeah hello hi hey um uh please pls plz thanks thank thx'],
 ];
 
 // Ce qui parle d'une tache déjà posée (src/sim/markCorrections.js). isFix : elle est mal placée, ou pas de la bonne couleur ;
@@ -221,7 +223,7 @@ const SHAPES = [
 // isStory : ce qu'on lui fait (« caresse son oreille ») ; isPerson : pareil, s'il s'agit d'elle (« ma sœur a les yeux bleus », mais « le chat de ma sœur a les yeux bleus »).
 const OTHER_WORDS = [
   [{ kind: 'unknown', isAside: true }, 'appelle appele apelle nomme nom prenom quoi', 'name named called what'],
-  [{ kind: 'unknown', isAside: true }, 'balle ballon harnais selle couverture manteau ruban noeud', 'ball harness blanket ribbon'],
+  [{ kind: 'unknown', isAside: true, isThing: true }, 'balle ballon harnais selle couverture manteau ruban noeud', 'ball harness blanket ribbon'],
   [{ kind: 'unknown', isAside: true }, 'mange manger boue neige peur montre montrer tourne tourner', 'eat eats eating ate mud afraid scared show turn'],
   [{ kind: 'unknown', isAside: true }, 'coussinet coussinets griffe griffes', 'pad pads claw claws'],
   [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash ride hug nap'],

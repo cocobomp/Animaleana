@@ -13,8 +13,8 @@ function readRiderSide(token, i, tokens) {
 /** « une tache noire a l'oreille » : « à », sans son accent (mais « il a l'oreille noire »). */
 function fixAt(token, i, tokens) {
   const place = neighbour(tokens, i, 1, [...SMALL, 'whole']); // « a toutes ses pattes »
-  const isPlace = place?.kind === 'zone' && !place.isMarking; // mais « sa patte a une chaussette »
-  return token.typed === 'a' && tokens[i - 1]?.kind !== 'subject' && isPlace ? { kind: 'on', isAt: true } : token;
+  const isThere = (place?.kind === 'zone' && !place.isMarking) || tokens[i + 1]?.kind === 'side'; // mais « sa patte a une chaussette »
+  return token.typed === 'a' && tokens[i - 1]?.kind !== 'subject' && isThere ? { kind: 'on', isAt: true } : token;
 }
 
 /** « son né », « le do » : un petit mot qui, après « le » ou « son », en cache un autre. */
@@ -33,7 +33,17 @@ function fixIs(token, i, tokens) {
   if (token.typed === 'c' && after && after.kind !== 'is') return [token, { kind: 'is' }];
   const isThey = token.typed === 'son' && (before?.isPronoun || ['zone', 'mark'].includes(before?.kind)) && ['colour', 'tone', 'size', 'degree', 'filler', 'whole'].includes(after?.kind);
   if (isThey) return { kind: 'is', typed: 'sont' };
-  return token.typed === 'e' && after?.kind === 'article' && before?.typed !== 'c' ? { kind: 'and' } : token;
+  // « blanches é pas beiges », « plus petit é plus clair » ; mais « la noire é trop grande »
+  const isDescribed = ['colour', 'tone'].includes(before?.kind) || (before?.kind === 'size' && tokens[i - 2]?.kind === 'degree');
+  const isAnd = after?.kind === 'article' || (isDescribed && tokens[i - 2]?.kind !== 'article');
+  return token.typed === 'e' && isAnd && before?.typed !== 'c' ? { kind: 'and' } : token;
+}
+
+/** « on is back », « ears n tail » : « his », « and ». */
+function fixEnglish(token, i, tokens) {
+  const before = tokens[i - 1];
+  if (token.typed === 'is' && (before?.kind === 'on' || before?.kind === 'of' || before?.typed === 'down')) return { kind: 'article', isOwn: true, isEnglish: true };
+  return token.typed === 'n' && before?.isEnglish ? { kind: 'and', isEnglish: true } : token;
 }
 
 /** « it is to big », « way two dark » : « too » (mais « there are two big spots »). */
@@ -46,11 +56,12 @@ function fixToo(token, i, tokens) {
 /** « le oreilles », « le deux pattes » : « les ». */
 const fixThe = (token, i, tokens) => (token.typed === 'le' && ['zone', 'article'].includes(tokens[i + 1]?.kind) && tokens[i + 1].isMany ? { ...token, isMany: true } : token);
 
-/** « ces pas la bonne », « ses gris », « its not black », « its dark brown » : « c'est », « it's » (mais « ses deux oreilles », « its black ear »). */
+/** « ces pas la bonne », « ce la droite », « ses gris », « its not black », « its dark brown » : « c'est », « it's » (mais « ses deux oreilles », « its black ear »). */
 function fixItIs(token, i, tokens) {
   const after = tokens[i + 1]?.kind;
-  if (['ces', 'ses'].includes(token.typed)) {
-    const isThis = ['not', 'article'].includes(after) ? !tokens[i + 1].count : ['colour', 'tone', 'degree'].includes(after) && tokens[i + 2]?.kind !== 'zone';
+  if (['ce', 'ces', 'ses'].includes(token.typed)) {
+    const isAllThat = after === 'whole' && tokens[i + 2]?.kind === 'article'; // « ses tout le dos »
+    const isThis = ['not', 'article'].includes(after) ? !tokens[i + 1].count : isAllThat || (['colour', 'tone', 'degree'].includes(after) && tokens[i + 2]?.kind !== 'zone');
     return isThis ? [{ kind: 'unknown', typed: 'c' }, { kind: 'is' }] : token;
   }
   if (token.typed !== 'its') return token;
@@ -88,7 +99,7 @@ function readCleft(token, i, tokens) {
 const THERE = ['ici', 'la', 'there', 'here'];
 const readThere = (token, i, tokens) => (THERE.includes(token.typed) && ['stop', undefined].includes(tokens[i + 1]?.kind) ? { kind: 'there' } : token);
 
-const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixItIs, readTooFar, readMove, readCleft, readThere];
+const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixEnglish, fixItIs, readTooFar, readMove, readCleft, readThere];
 
 /** Les mots d'une phrase, avec les petits mots qu'on a voulu dire. */
 export const settleHomophones = (tokens) => applyRules(tokens, RULES);

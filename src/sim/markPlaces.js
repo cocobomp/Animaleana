@@ -174,7 +174,8 @@ function fillBetween({ heads }) {
 function readHeight(state, { isJoint }) {
   const paw = lastZone(state);
   const isToo = state.isHeight && state.next.isAnd; // « jusqu'aux genoux et aux jarrets »
-  if (!isJoint || !(state.next.isUpTo || isToo) || !paw) return false;
+  const isTold = !!paw && !state.heads.slice(state.heads.indexOf(paw) + 1).some(({ isSentence }) => isSentence);
+  if (!isJoint || !(state.next.isUpTo || isToo) || !isTold) return false;
   const isHigher = paw.hasArticle && !paw.isNew && !paw.isMany; // « la balzane » : celle qu'il a déjà
   if (paw.isReminder) push(state, { kind: 'bare', size: 'l', isCompared: true });
   else if (paw.zone === 'paw') Object.assign(paw, { size: 'l', isCompared: isHigher });

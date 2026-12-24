@@ -7,7 +7,7 @@ const STARTS = ['a', 'has', 'est', 'is'];
 /** Ce qui peut précéder un prénom, mais pas une couleur : « chez Blanche », « avec Caramel », « docteur Roux ». */
 const BEFORE_NAME = ['unknown', 'and', 'on', 'forgot'];
 
-const isStart = (tokens, i) => !tokens[i - 1] || !!tokens[i - 1].isHard;
+const isStart = (tokens, i) => !!tokens[i - 1]?.isHard || tokens.slice(0, i).every(({ kind }) => kind === 'filler'); // « alors Blanche est… »
 
 /** « ma sœur a les yeux bleus » : ce n'est pas l'animal ; mais « le chat de ma sœur a… », « my sister's cat has… ». */
 function skipPerson(token, i, tokens) {
@@ -48,8 +48,9 @@ function skipOthers(token, i, tokens) {
 
 /** « il s'appelle Blanche », « un harnais rouge » : jusqu'à la suite de la phrase, ce n'est pas la couleur de son poil. */
 function skipAside(token, i, tokens) {
-  const isEnd = ({ kind, isPronoun }, at) => ['stop', 'and', 'but'].includes(kind) || isPronoun
-    || (kind === 'article' && tokens[at - 1]?.kind === 'colour'); // « un manteau rouge le ventre blanc »
+  const isItsPart = ({ isWith }, at) => isWith && tokens.slice(0, at).some(({ isThing }) => isThing); // « une couverture bleue avec des étoiles »
+  const isEnd = (word, at) => (['stop', 'and', 'but'].includes(word.kind) && !isItsPart(word, at)) || word.isPronoun
+    || (word.kind === 'article' && tokens[at - 1]?.kind === 'colour'); // « un manteau rouge le ventre blanc »
   const start = tokens.slice(0, i + 1).map(isEnd).lastIndexOf(true) + 1;
   const isBefore = token.kind === 'colour' && token.isEnglish && tokens[i + 1]?.isAside; // « a red blanket »
   return isBefore || tokens.slice(start, i).some(({ isAside }) => isAside) ? [] : token;
@@ -64,7 +65,7 @@ function skipItsName(token, i, tokens) {
 /** « Caramel a le dos noir » : une couleur en tête de phrase, qui « a » ou « est » d'une autre, c'est l'animal. */
 function readPetName(token, i, tokens) {
   const isThis = tokens[i + 1]?.typed === 'c' && tokens[i + 2]?.kind === 'is'; // « Roux c'est mon voisin »
-  const isDoing = i === 0 && tokens[1]?.kind === 'unknown' && !tokens.some(({ kind }) => ['zone', 'mark'].includes(kind)); // « Caramel dort »
+  const isDoing = isStart(tokens, i) && tokens[i + 1]?.kind === 'unknown' && !tokens.some(({ kind }) => ['zone', 'mark'].includes(kind)); // « Caramel dort »
   const isWithName = isStart(tokens, i) && tokens[i + 1]?.kind === 'and' && tokens[i + 2]?.isCapital; // « Roux et Blanche sont mes chats »
   if ((isDoing || isWithName) && token.kind === 'colour') return { kind: 'unknown' };
   if (!isStart(tokens, i) || token.kind !== 'colour' || !(isThis || STARTS.includes(tokens[i + 1]?.typed))) return token;

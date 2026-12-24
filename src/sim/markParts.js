@@ -4,9 +4,11 @@
 
 /** Ce que coûte ce qui est étrange. */
 const COST = {
+  sentence: 6, // un point au milieu
   lonely: 5, // un endroit sans couleur, ou une couleur sans endroit
   unsaid: 2, // une balzane sans sa couleur : on la connaît
   newMark: 3, // « … une tache » de plus au milieu d'un morceau
+  clause: 3, // « … il manque », « … elle a », « … mets » : une autre phrase, sans point
   taken: 5, // « il est marron, le ventre | est blanc » : le ventre va avec la suite
   torn: 2, // commencer un morceau par « sur le ventre » : c'est la suite d'avant
   misplaced: 2, // « noires le ventre », « black his ears » : ce n'est pas l'ordre des mots
@@ -63,6 +65,13 @@ function isTaken(part, next) {
   return isSubject && part.some(({ kind }) => kind === 'colour');
 }
 
+/** « noir sur le dos, une étoile » : l'étoile est blanche ; mais « noir sur le dos et les chaussettes ». */
+function hasOwnColour(part) {
+  const at = part.findIndex(({ kind }) => kind === 'colour');
+  const isShared = (head) => isPlaced(head) || head.hasMark || (head.isAnd && head.hasArticle && !head.isNew && !head.count);
+  return at >= 0 && part.slice(at + 2).some((head) => head.kind === 'zone' && head.usual && !isShared(head));
+}
+
 /** links : ce que coûte de lire chaque mot avec celui d'avant. */
 function partCost(heads, links, [from, to]) {
   const joined = links.slice(from + 1, to).reduce((sum, link) => sum + link, 0);
@@ -70,16 +79,22 @@ function partCost(heads, links, [from, to]) {
   const part = heads.slice(from, to);
   // « a black face with a white stripe » : la même tête
   const turns = part.filter(({ kind, isWith }, i) => i > 0 && kind !== part[i - 1].kind && !isWith).length;
-  if (turns > 1) return Infinity;
+  if (turns > 1 || hasOwnColour(part)) return Infinity;
   let cost = joined + aloneCost(part);
   if (isTaken(part, heads[to])) cost += COST.taken;
   if (part[0].kind === 'zone' && isPlaced(part[0])) cost += part[0].isAnd ? COST.gap : COST.torn;
   return cost;
 }
 
+/** Ce que coûte de passer d'une phrase à l'autre ; mais « sur la tête, il y a une tache noire » n'en fait qu'une. */
+function crossingCost(before, { isSentence, isClause }, isFirst) {
+  const isOpening = before.kind === 'zone' && before.isOn && (isFirst || before.isApart);
+  return (isSentence ? COST.sentence : 0) + (isClause && !isOpening ? COST.clause : 0);
+}
+
 /** Les morceaux d'une phrase : des listes de mots importants. */
 export function splitParts(heads) {
-  const links = heads.map((head, i) => (i > 0 ? linkCost(heads[i - 1], head) : 0));
+  const links = heads.map((head, i) => (i > 0 ? linkCost(heads[i - 1], head) + crossingCost(heads[i - 1], head, i === 1) : 0));
   const best = [{ cost: 0, parts: [] }];
   for (let to = 1; to <= heads.length; to++) {
     best[to] = { cost: Infinity };

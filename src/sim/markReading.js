@@ -5,10 +5,10 @@ import { MARK_ZONES, otherSide } from './ownMarks.js';
 
 /**
  * scope : « enlève » ou « pas », tant qu'il porte (isUsed : sur un mot déjà lu ; isPassed : par-dessus une virgule) ; isTip : on vient de dire « le bout » ; isApart et isZoneApart : une virgule
- * ou un « et » depuis le dernier mot important, depuis le dernier endroit ; skippedAt : la dernière couleur laissée de côté.
+ * ou un « et » depuis le dernier mot important, depuis le dernier endroit ; isSentence : un point ; skippedAt : la dernière couleur laissée de côté.
  */
 export const startReading = (tokens) => ({
-  tokens, at: 0, heads: [], next: {}, scope: null, isTip: false, isApart: false, isZoneApart: false, skippedAt: null,
+  tokens, at: 0, heads: [], next: {}, scope: null, isTip: false, isApart: false, isZoneApart: false, isSentence: false, skippedAt: null,
 });
 
 /** Quatre pattes, sauf une. */
@@ -44,11 +44,11 @@ export function face({ heads }, head) {
 /** Un mot important de plus, avec tout ce qu'on avait dit de lui avant. */
 export function push(state, said) {
   const { scope } = state;
-  const head = { ...state.next, isApart: state.isApart, ...said, ...(scope ? { isRemoved: true, isNone: scope.isNone } : {}) };
+  const head = { ...state.next, isApart: state.isApart, isSentence: state.isSentence, ...said, ...(scope ? { isRemoved: true, isNone: scope.isNone } : {}) };
   if (head.isOther) face(state, head);
   state.heads.push(head);
   state.next = {};
-  state.isApart = false;
+  Object.assign(state, { isApart: false, isSentence: false });
   if (head.kind === 'zone') state.isZoneApart = false;
   if (scope) scope.isUsed = true;
 }
@@ -74,7 +74,9 @@ export function pushOther(state, isMany) {
   if (!isMany) leaveOne(zone);
   if (!isPairDone) pushAgain(state, { isOther: true, isMany: false, isGuess: true });
   if (!isLeg(zone) || !(isPairDone || isMany)) return;
-  pushAgain(state, { end: zone.end === 'hind' ? 'fore' : 'hind', isMany, isAnd: true, isGuess: true });
+  const end = zone.end === 'hind' ? 'fore' : 'hind';
+  const done = state.heads.find((head) => isLeg(head) && head.end === end && head.side); // « l'avant droite et l'arrière gauche blanches, les autres… »
+  pushAgain(state, { end, side: otherSide(done?.side), isMany, isAnd: true, isGuess: true });
 }
 
 /** « il est plus clair », « plus petite », « enlève tout » : une demande sans endroit ni couleur. */

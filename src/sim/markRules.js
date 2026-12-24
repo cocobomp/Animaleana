@@ -15,5 +15,13 @@ export function neighbour(tokens, i, step, skipped = SMALL) {
   return tokens[at];
 }
 
-/** Les mots, une fois passées toutes ces règles, dans l'ordre. */
-export const applyRules = (tokens, rules) => rules.reduce((list, rule) => list.flatMap(rule), tokens);
+/** Les phrases, coupées aux points ; le rappel de la dernière tache (markCorrections) reste avec la première. */
+function sentencesOf(tokens) {
+  const ends = tokens.map((token, i) => (token.isHard && !tokens[i - 1]?.isReminder ? i + 1 : 0)).filter(Boolean);
+  return [0, ...ends].map((start, n) => tokens.slice(start, ends[n]));
+}
+
+/** Les mots, une fois passées toutes ces règles, dans l'ordre : une phrase à la fois. */
+export const applyRules = (tokens, rules) => (
+  sentencesOf(tokens).flatMap((sentence) => rules.reduce((list, rule) => list.flatMap(rule), sentence))
+);

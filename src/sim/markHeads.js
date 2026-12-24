@@ -28,7 +28,8 @@ function readOf(state, token) {
     forgetArticle(state.next);
     return;
   }
-  if (!state.isTip) state.next.isOf = true; // « le bout de la queue » : le « de » est celui du bout
+  const isPartOf = before?.isEnglish && (before.kind === 'whole' || before.count || before.typed === 'one' || before.isMany); // « both of his paws »
+  if (!state.isTip && !isPartOf) state.next.isOf = true; // « le bout de la queue » : le « de » est celui du bout
   readArticle(state, token);
 }
 
@@ -69,6 +70,7 @@ function readIs(state, token) {
 
 function readStop(state, { isHard }) {
   separate(state, {});
+  if (isHard) state.isSentence = true;
   if (isHard || state.scope?.isShort) state.scope = null;
 }
 
@@ -87,7 +89,7 @@ function turn(state, link) {
 /** « mets », « fait » : ce n'est plus enlever (sauf « don't put »), et ce n'est pas lui (« il fait noir » : la nuit). */
 function readPut(state) {
   if (state.scope?.isUsed) state.scope = null;
-  state.next.who = undefined;
+  Object.assign(state.next, { who: undefined, isClause: !state.next.isOnly }); // mais « l'oreille que t'as faite en noir »
 }
 
 /** « pas noire » ; mais « l'œil droit, rien », « right eye nothing » : ce qui précède. */
@@ -99,7 +101,7 @@ function readNot(state, { isNone, typed }) {
 }
 
 /** Un mot inconnu : on ne parle plus de l'animal, sauf dans « il est beau et noir » (mais pas « afraid of the black cat »). */
-function readUnknown(state, { isKeep }) {
+function readUnknown(state, { isKeep, typed }) {
   const { next, tokens, at } = state;
   const before = tokens[at - 1];
   const after = upcoming(state)?.kind;
@@ -108,7 +110,8 @@ function readUnknown(state, { isKeep }) {
   if (next.who && next.isOf) next.isOf = false; // « le chat de mamie est noir »
   else if (!isBreed && (before?.kind !== 'is' || after === 'of')) next.who = undefined;
   if (before?.kind === 'size' && !next.isCompared && after !== 'colour') next.size = undefined; // « mon petit garçon », « petite précision »
-  Object.assign(next, { degree: undefined, isWorn: false, isKept: next.isKept || isKeep });
+  const isThere = typed === 'there' && ['is', 'has'].includes(after); // « there is a black spot… »
+  Object.assign(next, { degree: undefined, isWorn: false, isKept: next.isKept || isKeep, isClause: next.isClause || isThere });
   forgetArticle(next);
 }
 
@@ -290,7 +293,7 @@ const READERS = {
     endNot(state);
     state.next.isOnly = true;
   },
-  forgot: ({ next }) => { next.isWorn = false; }, // « il a mis ses bottes »
+  forgot: ({ next }) => { Object.assign(next, { isWorn: false, isClause: true }); }, // « il a mis ses bottes », « il manque… »
   there: (state) => { state.isZoneApart = false; }, // « pas de tache là » : à l'endroit de la dernière
   too: (state) => { Object.assign(lastHead(state) ?? {}, { isToo: true }); },
   degree: ({ next }, { degree }) => { next.degree = degree; },

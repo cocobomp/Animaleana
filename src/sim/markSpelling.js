@@ -72,10 +72,11 @@ const sameWord = (typed) => WORDS.get(typed) ?? WORDS.get(singular(typed)) ?? gu
 
 const sameOrNearWord = (typed) => sameWord(typed) ?? guess(nearWord(singular(typed)));
 
-/** L'endroit du corps collé à son article (« loreille », « zyeux »). */
+/** L'endroit du corps collé à son article (« loreille ») ; « zoreille » : ses deux oreilles. */
 function gluedPlace(typed) {
   const found = sameOrNearWord(typed.replace(GLUED_ARTICLE, ''));
-  return found?.kind === 'zone' ? found : undefined;
+  if (found?.kind !== 'zone') return undefined;
+  return typed[0] === 'z' ? { ...found, isMany: true } : found;
 }
 
 /** Ce que veut dire un mot tapé ou dicté (sans accent ni majuscule), ou undefined si le jeu ne le connaît pas ; isGuess : mal écrit. */

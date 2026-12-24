@@ -1139,6 +1139,7 @@ const fr = {
   onScreenOff: 'Cacher',
   runBtn: 'Courir',
   more: 'Plus…',
+  am_rideMore: 'Autres façons de monter', // (la flèche du menu, lue par les lecteurs d'écran)
   bld_stable: 'Écurie',
   bld_pen: 'Bergerie',
   bld_house: 'Maison',
@@ -3729,6 +3730,7 @@ const en = {
   onScreenOff: 'Hide',
   runBtn: 'Run',
   more: 'More…',
+  am_rideMore: 'Other ways to ride',
   bld_stable: 'Stable',
   bld_pen: 'Sheepfold',
   bld_house: 'House',

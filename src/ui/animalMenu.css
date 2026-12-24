@@ -1,0 +1,87 @@
+/* 📱 Le menu d'un animal au téléphone (src/ui/animalMenu.js) : son humeur, de grosses tuiles, la barre du pouce. */
+.am { display: grid; gap: 8px; padding-top: 4px; }
+.am-note { margin: 0; }
+
+/* Son humeur : un visage, un mot, la barre du bonheur (sans chiffre), et ce qui manque sans qu'une tuile le dise. */
+.am-mood { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; font-size: 0.9375rem; }
+.am-face { display: inline-flex; font-size: 1.25rem; color: var(--primary); }
+.am .am-happy { flex: 1 1 90px; height: 10px; }
+.am-low { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); }
+.am-low .am-gauge { width: 30px; }
+.am .am-gauge { display: block; height: 6px; }
+
+/* Les tuiles : trois par rangée, l'icône au-dessus du mot. */
+.am-care, .am-row { display: grid; gap: 8px; }
+.am-care { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; }
+.am-care > * { grid-column: span 2; }
+.am-care.n5 > :nth-child(n + 4) { grid-column: span 3; } /* (deux tuiles pour finir la rangée) */
+.panel-body > .am-care { margin: 8px 0; }
+.big-action.am-tile { position: relative; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-height: 86px; padding: 8px 4px; text-align: center; }
+.big-action.am-tile .ba-icon { font-size: 1.9rem; line-height: 1; }
+.big-action.am-tile > b { font-size: 0.875rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+.big-action.am-tile > .am-gauge { width: 44px; }
+.big-action.am-tile.small { min-height: 64px; gap: 4px; padding: 6px 4px; }
+.big-action.am-tile.small .ba-icon { font-size: 1.4rem; }
+.big-action.am-tile.small > b { font-size: var(--fs-xs); }
+.am-row { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+
+/* La barre : monter (et sa flèche), la laisse, la traite. */
+.am-main { display: flex; border-radius: var(--r-lg); }
+.big-action.am-bar { flex: 1; justify-content: center; min-height: 58px; gap: 10px; }
+.big-action.am-bar > b { font-size: 1.0625rem; }
+.big-action.am-bar .ba-icon { font-size: 1.6rem; line-height: 1; }
+.am-main > .am-bar:not(:last-child) { border-radius: var(--r-lg) 0 0 var(--r-lg); padding-left: 58px; } /* (le mot reste au milieu) */
+.am-fold { display: grid; place-items: center; width: 54px; padding: 0; border-radius: 0 var(--r-lg) var(--r-lg) 0; border-left-width: 0; }
+.am-fold.primary { border-left: 1px solid rgba(255, 255, 255, 0.35); }
+.big-action.am-bar.off { border-color: var(--line); }
+.am-fold.off { border-left-width: 1px; color: var(--primary); } /* (grisée, « Seller » reste possible derrière la flèche) */
+.am-fold svg { transition: transform var(--dur-micro) var(--ease-out); }
+.am-fold[aria-expanded='true'] svg { transform: rotate(180deg); }
+.am-main.wished { box-shadow: 0 0 0 3px var(--leather); }
+.am-main.wished .big-action.wish { box-shadow: none; }
+.big-action.am-top { flex-wrap: wrap; }
+.big-action.am-top > small { flex-basis: 100%; text-align: center; }
+.am-in { animation: am-in var(--dur-micro) var(--ease-out); }
+@keyframes am-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* Petit écran en hauteur (iPhone SE) : des tuiles plus basses, tout tient sans défiler, même la flèche dépliée. */
+@media (max-width: 640px) and (max-height: 700px) {
+  .am, .am-care, .am-row { gap: 6px; }
+  .big-action.am-tile { min-height: 74px; gap: 4px; padding: 6px 4px; }
+  .big-action.am-tile .ba-icon { font-size: 1.6rem; }
+  .big-action.am-tile.small { min-height: 56px; }
+  .big-action.am-bar { min-height: 52px; }
+  .panel-body:has(> .am) { padding-bottom: 12px; }
+}
+
+/* Paysage : tous les soins sur une rangée, la barre à gauche du reste (dépliée, ses autres façons prennent leur place) ;
+   le panneau, posé en bas, n'est pas plus haut que ses boutons. */
+@media (max-height: 480px) and (min-width: 641px) {
+  #panel:has(> .panel-body > :is(.am, .am-care)) {
+    top: auto; max-height: calc(100vh - 16px - var(--safe-b) - max(4px + var(--safe-t), var(--hud-tools-bottom, 0px)));
+  }
+  .am { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .am > * { grid-column: 1 / -1; }
+  .am:not(.no-bar) > .am-main { grid-column: span 5; }
+  .am:not(.no-bar) > .am-row { grid-column: span 7; }
+  .am > .am-ways + .am-rest { display: none; }
+  .am-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* (quatre au plus : une rangée) */
+  .am-care.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .am-care > *, .am-care.n5 > :nth-child(n + 4) { grid-column: span 1; }
+  .big-action.am-tile { min-height: 76px; padding: 6px 3px; gap: 5px; }
+  .big-action.am-tile .ba-icon { font-size: 1.6rem; }
+  .big-action.am-bar { min-height: 64px; }
+  .am-main > .am-bar:not(:last-child) { padding-left: 12px; }
+  .panel-body:has(> .am) { padding-bottom: 12px; }
+}
+
+/* Le panneau est plus bas qu'avant : « Ma liste » dépassait derrière lui (elle revient dès qu'il se ferme). */
+@media (max-width: 640px), (max-height: 480px) { body.panel-open #task-list { display: none; } }
+
+/* Les débuts : pas encore de « Ma liste » (comme les 📝 des autres menus, src/ui/phone.css). */
+body.early .act.to-list { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .am-in { animation: none; }
+  .am-fold svg { transition: none; }
+}

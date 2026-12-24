@@ -24,7 +24,8 @@ import { openTackShop, animalGearSection } from './tack.js'; // sellerie : catal
 import { hasTool } from '../sim/tools.js';
 import { audio } from '../game/audio.js'; // réglage des sons
 import { qualitySettings } from './qualitySettings.js'; // qualité graphique
-import { facilitiesTab } from './facilitiesPanel.js'; // onglet « Bâtiments »
+import { facilitiesTab, horseBoxItems } from './facilitiesPanel.js'; // onglet « Bâtiments », rentrer au box
+import { openTaskPicker } from './actions.js'; // 📝 noter un soin dans « Ma liste » (au téléphone)
 import { homeSection } from './construction.js'; // rubrique « Maison » (constructions)
 import { petBedSection } from './petBed.js'; // 🧺 son panier (chien, chat)
 import { groomingSection } from './groomer.js'; // métier Toiletteur : coupe et accessoires
@@ -310,7 +311,11 @@ function renderAnimal(ui, g, a) {
   // soins sous le bas de l'écran.
   const portrait = h('div', { class: 'animal-portrait' },
     thumb(g, portraitSpec(a, stage), { w: 240, h: 180, emoji: sp.emoji, cls: 'portrait-thumb', alt: a.name, hold: `portrait:${a.id}` }));
-  const out = [h('div', { class: 'animal-head' }, portrait, info), babiesWaitCard(ui, a), bars].filter(Boolean); // (🍼 elle attend des petits : la barre, « J'y vais »)
+  const head = [h('div', { class: 'animal-head' }, portrait, info), babiesWaitCard(ui, a)]; // (🍼 elle attend des petits : la barre, « J'y vais »)
+  // 📱 Au téléphone, on y vient par « Plus… » pour faire quelque chose : les soins et les activités d'abord, le carnet après.
+  const phone = isPhone() && here;
+  const out = [...head, phone ? null : bars].filter(Boolean);
+  const book = phone ? [bars] : out;
   if (!here) return out;
   const training = isTrainingClient(a); // chien en éducation (métier éducateur canin) : ses séances d'abord
   if (training) out.push(...dogTrainerSection(ui, a));
@@ -318,9 +323,10 @@ function renderAnimal(ui, g, a) {
   const careActions = sp.actions.filter((x) => !['play', 'lunge', 'liberty', 'ride', 'follow', 'shear', 'milk'].includes(x));
   out.push(h('h3', {}, t('care')), h('div', { class: 'grid' },
     careActions.map((x) => btn(`${(a.species === 'horse' && x === 'feed' ? '🌾' : CARE_ICONS[x]) ?? ''} ${actionLabel(a, x)}${money(ui, CARE[x].cost)}`, () => ui.careWithGame(a, x))), // (🌾 le foin du cheval)
+    phone ? btn(`📝 ${t('addToTasks')}`, () => openTaskPicker(ui, a), { cls: 'to-list' }) : null,
   ));
 
-  if (a.species === 'horse' && !a.client && !a.guest) out.push(...daySection(ui, g, a), ...healthSection(ui, g, a, btn), ...galopSection(ui, g), ...groundworkSection(a), ...quirkSection(a), ...memorySection(ui, a));
+  if (a.species === 'horse' && !a.client && !a.guest) book.push(...daySection(ui, g, a), ...healthSection(ui, g, a, btn), ...galopSection(ui, g), ...groundworkSection(a), ...quirkSection(a), ...memorySection(ui, a));
 
   const acts = [];
   if (sp.actions.includes('play')) acts.push(btn(`⚽ ${t('act_play')}`, () => ui.careWithGame(a, 'play')));
@@ -357,7 +363,9 @@ function renderAnimal(ui, g, a) {
     }
   }));
   acts.push(sellButton(ui, a)); // 🤝 (pas pour un animal confié)
+  if (phone) acts.push(...horseBoxItems(ui, a).map((it) => btn(`${it.icon} ${it.label}`, it.run)));
   out.push(h('h3', {}, t('activities')), h('div', { class: 'grid' }, acts));
+  if (phone) out.push(...book);
 
   // Équipement
   if (Object.values(GEAR).some((d) => d.species.includes(a.species))) {

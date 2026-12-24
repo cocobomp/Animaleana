@@ -701,7 +701,7 @@ describe('🎒 le chat dans le sac à dos (Game.onTap)', () => {
       entities: new Map([['pixel', e]]), mgmt: { active: false }, world: { group: facade }, walkTo: () => touched.push('chat'),
       interiors: { onTap: () => touched.push('façade') }, ui: { isBlocking: () => false },
     };
-    for (const k of ['photoMode', 'activities', 'tripFlow', 'farmCar', 'town', 'trailGuide', 'ridingSchool', 'dogTrainer', 'clients', 'shelterPets', 'shopPets', 'groomer', 'openDay']) game[k] = nobody;
+    for (const k of ['photoMode', 'activities', 'tripFlow', 'farmCar', 'town', 'trailGuide', 'ridingSchool', 'dogTrainer', 'clients', 'petMarket', 'shelterPets', 'shopPets', 'groomer', 'openDay']) game[k] = nobody;
     Game.prototype.onTap.call(game, 250, 422); // (à une cinquantaine de pixels du chat)
     return touched;
   }

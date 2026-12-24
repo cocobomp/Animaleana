@@ -25,6 +25,8 @@ const START = 6;
 const BANKS = 0.45;
 const DRIFT = { x: 0.06, z: 0.045 };
 const GOLD = { share: 0.7, warm: 1.6 };
+/** Dans les rayons de soleil (ordinateur), l'air lui-même : part cachée par mètre, à toute hauteur. */
+const DUST = 0.004;
 /** De près, plus pâle que l'horizon, d'autant (part) ; au loin, elle en prend la couleur exacte : aucune couture avec le ciel. */
 const PALE = 0.2;
 /** Vue d'en haut (vue d'ensemble de la ferme) : part gardée, et hauteurs (m) entre lesquelles elle s'allège. */
@@ -37,11 +39,12 @@ const COVERS = 0.01;
 
 /**
  * uMist, sept vec4 : [0] niveau du sol (m), épaisseur au sol, chute ; [1] dérive x et z, bancs, part d'or ; [2] direction du
- * soleil, clarté de l'horizon ; [3].z part de soleil dans l'air au loin ; [4] sa couleur, et où la nappe commence (m) ;
- * [5] couleur de l'horizon, et épaisseur à hauteur d'œil (0 : pas de brume) ; [6] or de la nappe, vers le soleil.
+ * soleil, clarté de l'horizon ; [3] poussière de l'air et force des rayons (ordinateur), part de soleil dans l'air au loin ;
+ * [4] sa couleur, et où la nappe commence (m) ; [5] couleur de l'horizon, et épaisseur à hauteur d'œil (0 : pas de brume) ;
+ * [6] or de la nappe, vers le soleil.
  */
 export const MIST = new Float32Array(28);
-const AT = { level: 0, thick: 1, fall: 2, driftX: 4, driftZ: 5, banks: 6, gold: 7, sun: 8, light: 11, airShare: 14, air: 16, start: 19, color: 20, eye: 23, gilt: 24 };
+const AT = { level: 0, thick: 1, fall: 2, driftX: 4, driftZ: 5, banks: 6, gold: 7, sun: 8, light: 11, dust: 12, beams: 13, airShare: 14, air: 16, start: 19, color: 20, eye: 23, gilt: 24 };
 
 /** GLSL : to, de l'œil au point, dans le monde (m). Rend ce que la brume ajoute (rgb) et la part du point qu'elle laisse (a). */
 export const MIST_GLSL = `uniform vec4 uMist[ 7 ];
@@ -149,6 +152,7 @@ export function mistAtEye(thick, up, weather) {
 
 /** Le niveau de la nappe rejoint celui du sol (ground, m) en douceur : une descente s'y enfonce, sans marche. */
 function followGround(ground) {
+  if (!Number.isFinite(ground)) return; // (un sol inconnu, même une seule image, resterait dans le niveau)
   const now = gfx.time.value;
   const dt = Math.max(0, now - (clock ?? now));
   const gap = ground - MIST[AT.level];
@@ -156,8 +160,8 @@ function followGround(ground) {
   clock = now;
 }
 
-/** À chaque image (World.updateSky) : l'épaisseur du moment. ground : hauteur (m) du sol sous la joueuse. */
-export function aimMist({ morning, golden, clear, weather, ground }) {
+/** À chaque image (World.updateSky) : l'épaisseur du moment. ground : hauteur (m) du sol sous la joueuse ; day : 0 la nuit. */
+export function aimMist({ morning, golden, clear, weather, ground, day = 1 }) {
   weatherNow = weather;
   followGround(ground);
   MIST[AT.thick] = mistReady() * mistThickness({ morning, golden, clear, weather });
@@ -166,7 +170,13 @@ export function aimMist({ morning, golden, clear, weather, ground }) {
   MIST[AT.driftZ] = gfx.time.value * DRIFT.z;
   MIST[AT.banks] = BANKS;
   MIST[AT.gold] = GOLD.share * clear;
+  const low = clear * Math.max(golden, morning);
+  MIST[AT.dust] = DUST * low;
+  MIST[AT.beams] = low * day;
 }
+
+/** Force des rayons de soleil pour le dessin en cours (0 à 1) : le matin et le soir, là où il y a de la brume. */
+export const mistBeams = () => (MIST[AT.eye] ? MIST[AT.beams] : 0);
 
 const shown = new THREE.Color();
 const ray = new THREE.Vector3();

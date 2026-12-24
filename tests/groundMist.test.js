@@ -84,6 +84,31 @@ describe('les plafonds', () => {
     expect(mist.MIST[LEVEL]).toBeLessThan(0.1);
     mist.aimMist({ ...SUNRISE, ground: 30 });
     expect(mist.MIST[LEVEL]).toBe(30);
+    mist.aimMist({ ...SUNRISE, ground: NaN });
+    expect(mist.MIST[LEVEL]).toBe(30);
+  });
+});
+
+describe('les rayons de soleil de l\'ordinateur', () => {
+  /** Leur force pendant le dessin, pour ce moment. */
+  function beams(moment) {
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xe9d5bd, 26, 907);
+    mist.aimMist(moment);
+    mist.placeMist(new THREE.PerspectiveCamera(), scene, new THREE.DirectionalLight());
+    const force = mist.mistBeams();
+    mist.clearMist();
+    return force;
+  }
+
+  it('percent la brume le matin et le soir, jamais à midi, la nuit ou sous les nuages', () => {
+    mist.layMist({ isInImage: true });
+    expect(beams({ ...SUNRISE, day: 1 })).toBe(1);
+    expect(beams({ ...EVENING, day: 0.5 })).toBe(0.5);
+    expect(beams({ ...NOON, day: 1 })).toBe(0);
+    expect(beams({ ...SUNRISE, day: 0 })).toBe(0);
+    expect(beams({ ...FOG, day: 1 })).toBe(0);
+    expect(mist.mistBeams()).toBe(0);
   });
 });
 

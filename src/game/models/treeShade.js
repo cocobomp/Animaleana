@@ -21,12 +21,17 @@ const THIN = 0.6;
 // Âge du bois (0 au pied, 1 aux rameaux) d'une branche assez grosse pour une ombre franche, puis d'un rameau.
 const AGE = { branch: 0.45, twig: 0.8 };
 
+// Clarté peinte (rouge des couleurs) à partir de laquelle, dans un arbre nu dessiné en cartes, c'est du bois et non un rameau.
+const WOOD_FROM = 0.55;
+
 /** Part du soleil qui passe (GLSL), par sorte de maillage ; gap : une trouée, de 0 à 1. (Le fût garde une ombre franche.) */
 const SUNNY = {
   leaves: 'gap * vLeaf',
-  twigs: `${TWIGS.least.toFixed(2)} + ${TWIGS.more.toFixed(2)} * gap`,
+  twigs: `${TWIGS.least.toFixed(2)} * vLeaf + ${TWIGS.more.toFixed(2)} * vLeaf * gap`,
   bark: `${THIN.toFixed(2)} * vThin`,
 };
+/** Ce qui laisse passer le soleil, d'après les couleurs du maillage (GLSL) : les feuilles ; nu, tout sauf le bois. */
+const LEAFY = { leaves: 'color.b', twigs: `max(color.b, 1.0 - step(${WOOD_FROM.toFixed(2)}, color.r))`, bark: 'color.b' };
 
 const shades = new WeakMap();
 
@@ -47,7 +52,7 @@ float veil(vec2 p) {
 }`;
 
 // (vRay : la place du rayon, en mètres et propre à l'arbre ; puis la même, de 0 au cœur à 1 au bord)
-const RAY = `
+const ray = (kind) => `
 {
   mat4 stand = mat4(1.0);
   #ifdef USE_INSTANCING
@@ -58,7 +63,7 @@ const RAY = `
   vRay = vec4(across + heart.xz * 3.7, across / (uCrown.w * length(stand[1].xyz)));
   float age = (color.r - ${BARK_TONE.foot.toFixed(4)}) / ${(BARK_TONE.tip - BARK_TONE.foot).toFixed(4)};
   vThin = smoothstep(${AGE.branch.toFixed(2)}, ${AGE.twig.toFixed(2)}, age);
-  vLeaf = color.b;
+  vLeaf = ${LEAFY[kind]};
 }`;
 
 const gaps = (kind) => `
@@ -81,7 +86,7 @@ export function treeShade(geo, kind) {
     sh.uniforms.uCrown = { value: new THREE.Vector4(center.x, center.y, center.z, radius) };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 color;\nuniform vec4 uCrown;\nvarying vec4 vRay;\nvarying float vThin;\nvarying float vLeaf;')
-      .replace('#include <project_vertex>', `#include <project_vertex>${RAY}`);
+      .replace('#include <project_vertex>', `#include <project_vertex>${ray(kind)}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>${NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${gaps(kind)}`);

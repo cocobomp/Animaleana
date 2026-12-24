@@ -53,6 +53,7 @@ export class Grove {
     this.frustum = new THREE.Frustum();
     this.ball = new THREE.Sphere();
     this.ease = 1;
+    this.isAtEase = gfx.fine.value > 0; // (tout le décor est dessiné)
     this.isFading = false;
     this.lastVeil = -Infinity;
     this.isSeen = this.isSeen.bind(this);
@@ -103,13 +104,28 @@ export class Grove {
     this.far.frustumCulled = false;
     this.far.userData.noOccluder = true;
     this.group.add(this.far);
+    this.shadeMid();
     this.sort(this.eye, -Infinity); // (vus du milieu de la ferme, en attendant la première image)
     this.fillAll(0);
     return this;
   }
 
+  /**
+   * Sur un téléphone à l'aise, les arbres de forme moyenne (dès 25 m) font aussi de l'ombre, sinon ils flottent sur le pré :
+   * la carte du soleil, refaite de temps en temps seulement (farmShadows.js), va plus loin qu'eux. Un ordinateur dessine déjà
+   * entiers tous les arbres de la sienne.
+   */
+  shadeMid() {
+    if (gfx.quality === 'high') return;
+    for (const { meshes, outline } of this.kinds.values()) {
+      for (const im of meshes?.[MID] ?? []) im.castShadow = this.isAtEase && !!outline;
+    }
+  }
+
   /** La part du décor que ce téléphone dessine (0 à 1, sceneryDetail.js) ; les arbres qui changent de forme se fondent. */
   setDetail(share, now = performance.now()) {
+    this.isAtEase = share >= 1;
+    this.shadeMid();
     const ease = LEAST_REACH + (1 - LEAST_REACH) * share;
     if (ease === this.ease) return;
     this.ease = ease;

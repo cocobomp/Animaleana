@@ -133,10 +133,41 @@ describe('les distances', () => {
     const far = shown(grow(spots(6, 160)).group);
     const sum = (list) => list.reduce((n, m) => n + triangles(m), 0);
     expect(near.every((m) => m.castShadow)).toBe(true);
-    expect(mid.some((m) => m.castShadow)).toBe(false);
     expect(sum(mid)).toBeLessThan(sum(near) / 2);
     expect(far.length).toBe(1);
     expect(triangles(far[0])).toBe(12);
+  });
+
+  it('sur un téléphone à l’aise, un arbre à 55 m a son ombre ; s’il peine, seulement les arbres proches', () => {
+    gfx.quality = 'low';
+    const woods = grow(spots(6, 55));
+    const hasShadow = () => shown(woods.group).some((m) => m.castShadow);
+    expect(hasShadow()).toBe(true);
+    woods.setDetail(0.6);
+    expect(hasShadow()).toBe(false);
+    woods.setDetail(1);
+    expect(hasShadow()).toBe(true);
+  });
+
+  it('un arbre simplifié hors de l’image garde son ombre sans être dessiné', () => {
+    gfx.quality = 'low';
+    const woods = grow([...spots(1, 55), { x: -55, y: 0, z: 0, s: 1, r: 0 }]);
+    const eye = new THREE.PerspectiveCamera(40, 1, 0.1, 900);
+    eye.position.set(0, 3, 0);
+    eye.lookAt(55, 3, 0);
+    eye.updateMatrixWorld();
+    woods.frame(eye);
+    const drawn = shown(woods.group).filter((m) => m.castShadow).map((m) => m.userData.drawn);
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const { seen, all } of drawn) expect(all).toBeGreaterThan(seen);
+  });
+
+  it('un ordinateur, dont la carte s’arrête aux arbres entiers, ne change pas', () => {
+    gfx.quality = 'high';
+    const mid = shown(grow(spots(6, 100)).group);
+    gfx.quality = 'low';
+    expect(mid.length).toBeGreaterThan(0);
+    expect(mid.some((m) => m.castShadow)).toBe(false);
   });
 
   it('la caméra avance : à toute distance, un arbre se dessine, une forme fondue dans la suivante', () => {

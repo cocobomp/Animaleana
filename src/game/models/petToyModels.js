@@ -10,6 +10,7 @@ import { TAU, ball, placed, shade, strand, turned } from './petToyShapes.js';
 
 const CREAM = 0xf3e9d6;
 const DARK = 0x2b2622;
+const SCARF = 0x4f9bcb;
 
 /** Balle qui couine : caoutchouc à picots, une ceinture claire. */
 function squeakyBall(set, color, lite) {
@@ -81,8 +82,22 @@ function plushDuck(set, color, lite) {
   }
   set.add(ball(0.0175, lite), 0xe58a35, [0, 0.107, 0.073], [0.1, 0, 0], [1.05, 0.36, 1.05]);
   set.add(ball(0.0155, lite), 0xcf7527, [0, 0.1015, 0.0705], [0.1, 0, 0], [0.95, 0.3, 0.95]);
-  // (un petit foulard)
-  set.add(new THREE.TorusGeometry(0.031, 0.0062, lite ? 4 : 8, lite ? 12 : 26), 0x4f9bcb, [0, 0.0835, 0.024], [Math.PI / 2 - 0.35, 0, 0]);
+  duckScarf(set, lite);
+}
+
+// Le nœud du foulard : le milieu, puis les deux boucles.
+const LOOP = { r: 0.0125, tone: 1, scale: [1.15, 0.72, 0.42] };
+const BOW = [
+  { r: 0.0066, tone: 0.8, scale: [0.9, 1.1, 0.8], at: [0, 0.0705, 0.0655], turn: [0, 0, 0] },
+  { ...LOOP, at: [-0.0145, 0.0705, 0.0625], turn: [0, -0.35, -0.3] },
+  { ...LOOP, at: [0.0145, 0.0705, 0.0625], turn: [0, 0.35, 0.3] },
+];
+
+/** Son foulard descend sur la poitrine, nœud sous le bec : caché par la tête, ses deux bouts bleus lui faisaient des larmes. */
+function duckScarf(set, lite) {
+  set.add(new THREE.TorusGeometry(0.034, 0.0065, lite ? 4 : 8, lite ? 12 : 26), SCARF, [0, 0.0835, 0.024], [Math.PI / 2 + 0.35, 0, 0]);
+  if (lite) return;
+  for (const { r, tone, at, turn, scale } of BOW) set.add(new THREE.SphereGeometry(r, 18, 12), shade(SCARF, tone), at, turn, scale);
 }
 
 /** Jouet à friandises : trois bourrelets de caoutchouc, un biscuit qui dépasse. */

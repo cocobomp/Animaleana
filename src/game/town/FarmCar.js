@@ -9,6 +9,7 @@ import { openTownInvite } from '../../ui/town.js';
 import { parkedCar } from './bakedCar.js';
 import { carRect, findCarSpot, isFreeSpot, yardOf } from './carSpot.js';
 import { clearest } from './clearView.js';
+import { isCovered } from './inFront.js';
 import { TOWN_CAR } from './townPlaces.js';
 
 const CHECK_S = 1; // (s) : une construction posée sur la voiture ? elle se gare ailleurs
@@ -127,7 +128,9 @@ export class FarmCar {
   /** Touchée du doigt : on va à côté, puis comme avec le bouton. */
   onTap(raycaster) {
     const g = this.game;
-    if (this.isBusy || !this.group?.parent || !this.group.visible || !raycaster.intersectObject(this.group, true)[0]) return false;
+    if (this.isBusy || g.interiors.inside || !this.group?.parent || !this.group.visible) return false;
+    const hit = raycaster.intersectObject(this.group, true)[0];
+    if (!hit || isCovered(g, raycaster, hit.distance)) return false;
     const p = g.player.position;
     const near = this.sides().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     g.walkTo(new THREE.Vector3(near.x, 0, near.z), 0.8, () => this.use());

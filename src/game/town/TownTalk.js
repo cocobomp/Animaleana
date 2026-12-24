@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 import { pickTalk, pleasePet, TALK } from '../../sim/town.js';
 import { sayBubble } from '../../ui/townTalk.js';
+import { isCovered } from './inFront.js';
 
 const HEAD = { adult: 1.95, child: 1.62 }; // (m) : au-dessus de la tête
 const BYE_S = 2.4; // (s)
@@ -134,7 +135,7 @@ export class TownTalk {
   onTap(raycaster) {
     if (this.now) return false;
     const who = this.under(raycaster);
-    if (!who) return false;
+    if (!who || isCovered(this.game, raycaster, raycaster.ray.origin.distanceTo(who.position))) return false;
     if (who.seat) {
       who.wave(2);
       return true;

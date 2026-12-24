@@ -112,13 +112,7 @@ class MeadowMap {
   }
 }
 
-/** Branche le placement, le vent, la neige et la couleur du pré sur une MeshStandardMaterial. */
-function carpetShader(sh, { map, size, center, fade, season }) {
-  Object.assign(sh.uniforms, meadowUniforms(season), {
-    uTread: tread, gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, uCenter: center, uFade: fade, tMeadow: { value: map.look }, tGroundY: { value: map.height }, terrainDetail: { value: terrainDetail() }, tSnowMap: { value: snowMap() },
-  });
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', `#include <common>
+const CARPET_HEAD = `#include <common>
 uniform float gTime;
 uniform float gWind;
 uniform float gSnow;
@@ -130,8 +124,10 @@ uniform sampler2D terrainDetail;
 ${SNOW_FIELD}
 ${MEADOW_TINT}
 ${TREAD_GLSL}
-varying vec3 vBlade;`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>
+varying vec3 vBlade;`;
+
+/** Une touffe du tapis (GLSL) : sa place autour de la joueuse, sa hauteur, le vent, les pas, la neige et sa couleur ; size : côté (m) du tapis. */
+const plantBlade = (size) => `#include <begin_vertex>
 {
   vec2 seat = instanceMatrix[3].xz;
   vec2 at = seat + ${size.toFixed(1)} * floor((uCenter - seat) / ${size.toFixed(1)} + 0.5);
@@ -170,7 +166,16 @@ varying vec3 vBlade;`)
   vBlade = mix(turf, dry, max(max(step(0.9, own) * 0.7, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(${BLADE_LIGHT.root.toFixed(2)}, ${BLADE_LIGHT.tip.toFixed(2)}, tip) * (0.84 + 0.32 * fract(own * 7.3));
   // (givre au bout des brins)
   vBlade = mix(vBlade, vec3(0.7, 0.73, 0.78), smoothstep(0.45, 1.1, tip) * min(gSnow * 1.1, 0.6));
-}`);
+}`;
+
+/** Branche le placement, le vent, la neige et la couleur du pré sur une MeshStandardMaterial. */
+function carpetShader(sh, { map, size, center, fade, season }) {
+  Object.assign(sh.uniforms, meadowUniforms(season), {
+    uTread: tread, gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, uCenter: center, uFade: fade, tMeadow: { value: map.look }, tGroundY: { value: map.height }, terrainDetail: { value: terrainDetail() }, tSnowMap: { value: snowMap() },
+  });
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', CARPET_HEAD)
+    .replace('#include <begin_vertex>', plantBlade(size));
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')
     .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vBlade;')

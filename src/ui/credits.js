@@ -343,10 +343,20 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
   },
   {
+    id: 'trees', file: 'textures/arbres.webp, textures/arbres-loin.webp',
+    what: { fr: 'Feuillages, aiguilles, rameaux et écorces des arbres de tous les pays', en: 'Leaves, needles, twigs and bark of the trees of every country' },
+    title: 'Fir Tree 01 (Rob Tuytel, Rico Cilliers), Pine Tree 01 (Rob Tuytel, Rico Cilliers), Searsia Burchellii (James Ray Cock, Jenelle van Heerden), Searsia Lucida (James Ray Cock, Jenelle van Heerden), Shrub 02 (Rico Cilliers), Shrub 04 (Rico Cilliers), Jacaranda Tree (Rob Tuytel, Rico Cilliers)',
+    author: 'Poly Haven', url: 'https://polyhaven.com/models', license: CC0,
+    changes: {
+      fr: 'Rameaux et feuilles détourés, recomposés en grappes dans un atlas WebP ; silhouettes lointaines dessinées à partir des arbres du jeu.',
+      en: 'Twigs and leaves cut out and arranged in clusters in one WebP atlas; distant silhouettes drawn from the game\'s own trees.',
+    },
+  },
+  {
     id: 'naturekit', file: 'nature.glb',
-    what: { fr: 'Fleurs, fougères et rochers de la ferme', en: 'Farm flowers, ferns and rocks' },
+    what: { fr: 'Rochers de la ferme', en: 'Farm rocks' },
     title: 'Stylized Nature MegaKit', author: 'Quaternius', url: 'https://quaternius.com/packs/stylizednaturemegakit.html', license: CC0,
-    changes: { fr: 'Sept modèles gardés, maillages compressés, textures réduites.', en: 'Seven models kept, compressed meshes, downscaled textures.' },
+    changes: { fr: 'Trois modèles gardés, maillages compressés, textures réduites.', en: 'Three models kept, compressed meshes, downscaled textures.' },
   },
   {
     id: 'humans', file: 'human_ado_fille1.glb, human_ado_fille2.glb, human_ado_fille3.glb, human_ado_garcon1.glb, human_ado_garcon2.glb, human_ado_garcon3.glb, human_fille1.glb, human_fille2.glb, human_garcon1.glb, human_garcon2.glb, human_femme1.glb, human_femme2.glb, human_femme3.glb, human_homme1.glb, human_homme2.glb, human_homme3.glb',

@@ -1,0 +1,133 @@
+// Les arbres au loin : une image à plat par arbre, toujours tournée vers la caméra. Toutes les silhouettes tiennent dans
+// une image (public/textures/arbres-loin.webp, tirée des mêmes formes par tools/arbres/silhouettes.mjs) : un seul appel
+// de dessin pour tous les arbres d'un pays, quelles que soient leurs essences. L'image porte des mesures, pas des
+// couleurs : R la clarté (en racine), G la neige au plus fort de l'hiver, B la part de feuille ; la teinte vient de l'arbre.
+
+import * as THREE from 'three';
+
+import { gfx } from '../gfx.js';
+import { SNOW_WHITE } from '../groundSnow.js';
+import { lateTexture, TREE_TEX } from '../textureAssets.js';
+import { leavesOf, SPECIES } from './essences.js';
+import { fadeByDistance } from './treeMaterial.js';
+
+export const FAR_SIZE = [1024, 512];
+const INSET = 2;
+// Sous chaque arbre, une marge vide (pixels) : les réductions de l'image ne prennent rien à la case voisine.
+const FOOT = 7;
+
+/** Silhouettes : at (gauche, haut, largeur, hauteur en pixels) et le morceau de monde qu'elles montrent (m). */
+export const FAR_CELLS = {
+  spruce0: { at: [0, 0, 136, 256], wide: 5.1, high: 9.6 },
+  spruce1: { at: [136, 0, 120, 256], wide: 4.5, high: 9.6 },
+  spruce2: { at: [256, 0, 84, 256], wide: 3.15, high: 9.6 },
+  pine0: { at: [340, 0, 140, 256], wide: 5.25, high: 9.6 },
+  pine1: { at: [480, 0, 140, 256], wide: 5.25, high: 9.6 },
+  pine2: { at: [620, 0, 244, 256], wide: 9.15, high: 9.6 },
+  cypress0: { at: [864, 0, 64, 256], wide: 2.4, high: 9.6 },
+  leafy0: { at: [0, 256, 170, 170], wide: 9.4, high: 9.4 },
+  leafy1: { at: [170, 256, 170, 170], wide: 9.4, high: 9.4 },
+  leafy2: { at: [340, 256, 170, 170], wide: 9.4, high: 9.4 },
+  bare0: { at: [510, 256, 170, 170], wide: 9.4, high: 9.4 },
+  bare1: { at: [680, 256, 170, 170], wide: 9.4, high: 9.4 },
+  bare2: { at: [850, 256, 170, 170], wide: 9.4, high: 9.4 },
+  gum: { at: [928, 0, 96, 256], wide: 7.1, high: 9.4 },
+  bamboo0: { at: [0, 426, 86, 86], wide: 8.4, high: 8.4 },
+  bush0: { at: [86, 426, 86, 86], wide: 2.5, high: 2.1 },
+  bareBush0: { at: [172, 426, 86, 86], wide: 2.5, high: 2.1 },
+};
+
+/** Ce que la case montre sous le sol (m) : la marge du pied. */
+export const footOf = ({ at, high }) => (FOOT * high) / at[3];
+
+/** La silhouette d'une essence, de forme shape, à cette saison (null : trop basse pour se voir de loin). */
+export function farCellOf(species, shape, season) {
+  const { form, hang } = SPECIES[species];
+  if (form === 'broad') {
+    if (hang) return 'gum';
+    return `${leavesOf(species, season) ? 'leafy' : 'bare'}${shape}`;
+  }
+  if (form === 'bush') return leavesOf(species, season) ? 'bush0' : 'bareBush0';
+  const name = `${form}${shape}`;
+  if (FAR_CELLS[name]) return name;
+  return FAR_CELLS[`${form}0`] ? `${form}0` : null;
+}
+
+const uvOf = ([x, y, w, h]) => [(x + INSET) / FAR_SIZE[0], 1 - (y + h - INSET) / FAR_SIZE[1], (w - 2 * INSET) / FAR_SIZE[0], (h - 2 * INSET) / FAR_SIZE[1]];
+
+/** Toujours face à la caméra (la matrice de l'instance ne porte que sa place et sa taille), à l'endroit ou retournée. */
+const FACING = `
+vec3 treeAt = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+vec2 toEye = normalize(cameraPosition.xz - treeAt.xz + 1e-4);
+vec3 treeRight = vec3(toEye.y, 0.0, -toEye.x);
+float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;`;
+
+// Le bois (l'image n'en garde que la clarté) ; clarté moyenne des feuilles dans l'image.
+const WOOD = 'vec3(1.12, 0.98, 0.84)';
+const LEAF_MEAN = '2.1';
+
+/** Matière des silhouettes ; band : voir fadeByDistance (null : toujours là). */
+export function farTreeMaterial({ capped, band = null, haze = 0 }) {
+  const m = new THREE.MeshStandardMaterial({ map: lateTexture(TREE_TEX.far), alphaTest: 0.36, roughness: 1, envMapIntensity: 0.85 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.gSnowTop = gfx.snowTop;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aCell;\nvarying vec3 vTint;\nvarying float vUp;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+${FACING}
+vMapUv = aCell.xy + vec2(0.5 + position.x * mirror, position.y) * aCell.zw;
+vUp = position.y;
+vTint = vec3(1.0);
+#ifdef USE_INSTANCING_COLOR
+  vTint = instanceColor;
+#endif`)
+      .replace('#include <color_vertex>', '')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(treeRight * position.x * 1.7 + vec3(toEye.x, 0.0, toEye.y) * 0.45 + vec3(0.0, 0.35 + 0.5 * position.y, 0.0));')
+      // (l'éclairage ne doit pas être étiré par la taille de l'arbre)
+      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(treeRight.x * position.x, position.y, treeRight.z * position.x);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float gSnowTop;\nvarying vec3 vTint;\nvarying float vUp;')
+      .replace('#include <map_fragment>', `
+vec4 tree = texture2D(map, vMapUv);
+float clear = tree.r * tree.r;
+diffuseColor.rgb = mix(${WOOD}, vTint * ${LEAF_MEAN}, tree.b) * clear * (0.55 + 0.6 * vUp) * ${(1 + haze).toFixed(2)};
+${capped ? `diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.45 + 0.75 * tree.r), tree.g * gSnowTop);` : ''}
+diffuseColor.a = tree.a;`)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <alphatest_fragment>', `{
+  vec2 mipUv = vMapUv * vec2(${FAR_SIZE.map((v) => v.toFixed(1)).join(', ')});
+  vec2 mdx = dFdx(mipUv);
+  vec2 mdy = dFdy(mipUv);
+  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
+}
+#include <alphatest_fragment>`);
+  };
+  m.customProgramCacheKey = () => `arbre-loin-${capped}-${haze}`;
+  return band ? fadeByDistance(m, band) : m;
+}
+
+/**
+ * Le maillage des silhouettes : place pour count arbres (put(i, arbre) en pose un). Un arbre : { x, y, z, wide, high
+ * (échelle), cell, color }.
+ */
+export function farTreeMesh(count, material) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const cells = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  geo.setAttribute('aCell', cells);
+  const mesh = new THREE.InstancedMesh(geo, material, count);
+  const m4 = new THREE.Matrix4();
+  mesh.userData.put = (i, t) => {
+    const c = FAR_CELLS[t.cell];
+    m4.makeScale(c.wide * t.wide, c.high * t.high, c.wide * t.wide).setPosition(t.x, t.y - footOf(c) * t.high, t.z);
+    mesh.setMatrixAt(i, m4);
+    mesh.setColorAt(i, t.farColor ?? t.color);
+    cells.set(uvOf(c.at), i * 4);
+    cells.needsUpdate = true;
+  };
+  return mesh;
+}

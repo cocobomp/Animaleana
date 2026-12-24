@@ -6,6 +6,7 @@ import * as THREE from 'three';
 
 import { L } from '../../i18n.js';
 import * as B from '../models/buildings.js';
+import { woodsOf } from '../models/essences.js';
 import { hasNatureKit, kitForest } from '../models/natureKit.js';
 import { forest } from '../models/nature.js';
 import { snowCap } from '../models/snowCap.js';
@@ -104,7 +105,7 @@ export function restArea({ isTrail, side, land, season }) {
   const at = (x, z, s) => ({ x: x * side, y: roadsideHeight(x, isTrail), z, s, r: z });
   const trees = isTrail ? [at(8, -2, 1.3), at(12, 8, 1.1)] : [at(22, -3, 1.35), at(24, 12, 1.15), at(21, -15, 1.2)];
   const type = land.place.trees;
-  g.add(hasNatureKit() ? kitForest(type, trees, season, land.white, land.snowable, { lodFrom: Infinity }) : forest(type, trees, season, land.white));
+  g.add(hasNatureKit() ? kitForest(type, trees, season, land.white, land.snowable, { lodFrom: Infinity }) : forest(woodsOf(type).like, trees, season, land.white));
   const lit = B.windowMaterials.length;
   const stable = B.lodge(L({ fr: 'Relais', en: 'Inn' }), land.place.biome).group;
   const windows = B.windowMaterials.slice(lit);

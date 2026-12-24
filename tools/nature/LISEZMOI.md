@@ -23,10 +23,9 @@ dossier `glTF/` sert.
 
 ## Alléger
 
-Le jeu ne se sert plus des arbres, sapins, arbustes, herbes et cailloux du kit. `prune.mjs` ne garde que les modèles
-utiles (758 Ko → 230 Ko), sans rien installer :
+Le jeu ne se sert plus que des rochers du kit. `prune.mjs` ne garde que les modèles utiles (758 Ko → 89 Ko), sans rien
+installer :
 
-    node tools/nature/prune.mjs public/models/nature.glb fern clover flowers_a flowers_b stone_1 stone_2 stone_3
+    node tools/nature/prune.mjs public/models/nature.glb stone_1 stone_2 stone_3
 
-Les arbres sont faits par le code : ramure (`src/game/models/bareTree.js`), feuillages, sapins et arbustes
-(`leafyTree.js`), images des feuilles peintes au démarrage (`foliageTextures.js`) ; neige sur le dessus (`snowCap.js`).
+Les arbres, les arbustes et les fleurs : voir `tools/arbres/LISEZMOI.md`.

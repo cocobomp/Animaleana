@@ -10,7 +10,7 @@ obligatoire et figure aussi dans le jeu (❓ Aide → ℹ️ À propos) ; le mou
 | Pack | Auteur | Licence | Fichiers dans `public/models/` |
 | --- | --- | --- | --- |
 | Ultimate Nature Pack | [Quaternius](https://quaternius.com) | CC0 1.0 | `tree_*.glb`, `rock_*.glb`, `bush.glb` |
-| Stylized Nature MegaKit (version gratuite) : fleurs, trèfles, fougères, rochers de la ferme (les arbres, sapins et haies sont faits par le code du jeu) | [Quaternius](https://quaternius.com/packs/stylizednaturemegakit.html) | CC0 1.0 | `nature.glb` |
+| Stylized Nature MegaKit (version gratuite) : rochers de la ferme | [Quaternius](https://quaternius.com/packs/stylizednaturemegakit.html) | CC0 1.0 | `nature.glb` |
 | Personnages réalistes (avatar, visiteurs, aides) : *Female_Adult_12*, *Female_Adult_08*, *Female_Adult_17*, *Male_Adult_06*, *Male_Adult_12*, *Male_Adult_16*, *Female_Child_01*, *Female_Child_02*, *Male_Child_01*, *Male_Child_02*, *Female_Adult_01*, *Female_Adult_02*, *Female_Adult_04*, *Male_Adult_01*, *Male_Adult_02*, *Male_Adult_05* de la Microsoft Rocketbox Avatar Library | [Microsoft](https://github.com/microsoft/Microsoft-Rocketbox) (Rocketbox Studios, Microsoft Research), © 2020 Microsoft | [MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) | `human_ado_fille1.glb`, `human_ado_fille2.glb`, `human_ado_fille3.glb`, `human_ado_garcon1.glb`, `human_ado_garcon2.glb`, `human_ado_garcon3.glb`, `human_fille1.glb`, `human_fille2.glb`, `human_garcon1.glb`, `human_garcon2.glb`, `human_femme1.glb`, `human_femme2.glb`, `human_femme3.glb`, `human_homme1.glb`, `human_homme2.glb`, `human_homme3.glb` |
 | Corps des personnages dessinés (avatar « Dessiné ») : *Superhero_Female* et *Superhero_Male* des *Universal Base Characters* (version gratuite) | [Quaternius](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 | `avatar_body.glb`, `avatar_body_woman.glb`, `avatar_body_man.glb` |
 | Cheval réaliste : modèle et textures (*Realtime Ranchers 3D model pack*) | [Lyndon Daniels](https://opengameart.org/content/realtime-ranchers-3d-model-pack), sur OpenGameArt | CC0 1.0 | `horse_real.glb` |
@@ -285,6 +285,25 @@ formes simples les remplacent (`src/game/yardProps.js`). Le foin et la tôle gal
 | [*Fern 02*](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | fougères |
 | [*Flower Gazania*](https://polyhaven.com/a/flower_gazania) | James Ray Cock, Jenelle van Heerden | gazanias |
 | [*Modular Street Seating*](https://polyhaven.com/a/modular_street_seating) | Stuart Attenborrow | bancs |
+
+
+## Arbres et plantes
+
+Les feuillages, les aiguilles, les rameaux nus et les écorces (`public/textures/arbres.webp`, et les silhouettes
+lointaines `arbres-loin.webp` qui en sont tirées) sont composés par `tools/arbres/` à partir de photos de modèles de
+[Poly Haven](https://polyhaven.com), sous licence [CC0 1.0](https://polyhaven.com/license) (domaine public, aucune
+attribution exigée : merci à leurs auteurs) ; le détail est dans `public/models/LICENSES/polyhaven-arbres.txt`. Les
+formes des arbres, les fleurs et les herbes sont faites par le code du jeu.
+
+| Modèle | Auteurs | Dans le jeu |
+| --- | --- | --- |
+| [*Fir Tree 01*](https://polyhaven.com/a/fir_tree_01) | Rob Tuytel, Rico Cilliers | épicéas, mélèzes, cyprès |
+| [*Pine Tree 01*](https://polyhaven.com/a/pine_tree_01) | Rob Tuytel, Rico Cilliers | pins |
+| [*Searsia Burchellii*](https://polyhaven.com/a/searsia_burchellii) | James Ray Cock, Jenelle van Heerden | rameaux nus, écorces |
+| [*Searsia Lucida*](https://polyhaven.com/a/searsia_lucida) | James Ray Cock, Jenelle van Heerden | feuilles des feuillus |
+| [*Shrub 02*](https://polyhaven.com/a/shrub_02) | Rico Cilliers | feuilles des oliviers, eucalyptus et érables |
+| [*Shrub 04*](https://polyhaven.com/a/shrub_04) | Rico Cilliers | grandes feuilles |
+| [*Jacaranda Tree*](https://polyhaven.com/a/jacaranda_tree) | Rob Tuytel, Rico Cilliers | feuilles des mimosas |
 
 
 ## Meubles des intérieurs

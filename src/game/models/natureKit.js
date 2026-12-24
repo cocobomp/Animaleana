@@ -1,27 +1,20 @@
-// Fleurs, trèfles, fougères et rochers du « Stylized Nature MegaKit » de Quaternius (CC0), dans public/models/nature.glb
-// (tools/nature/pack.mjs) : un nœud par modèle, nommé par sa clé. Les arbres, sapins et arbustes viennent de leafyTree.js
-// (le kit donnait des arbres de dessin animé : grosses feuilles, troncs épais), les arbres nus de bareTree.js. Même
-// signature que forest()/rocks()/bushes() de nature.js, qui restent le repli sans le fichier.
+// Rochers du « Stylized Nature MegaKit » de Quaternius (CC0), dans public/models/nature.glb (tools/nature/pack.mjs) : un
+// nœud par modèle, nommé par sa clé. Les arbres, les arbustes et les fleurs viennent de grove.js (ceux du kit étaient de
+// dessin animé : grosses feuilles, troncs épais). Même signature que forest()/rocks()/bushes() de nature.js, qui restent
+// le repli sans le fichier.
 
 import * as THREE from 'three';
 import { gfx } from '../gfx.js';
 import { getModel } from '../assets.js';
-import { addWind, FOLIAGE, tintHSL } from './nature.js';
+import { woodsOf } from './essences.js';
+import { stillWoods } from './grove.js';
 import { snowCap } from './snowCap.js';
-import { bareForest } from './bareTree.js';
-import { firForest, leafyForest, leafyShrubs } from './leafyTree.js';
 
 const KIT = 'nature';
 // Hauteur (m) de chaque modèle à l'échelle 1 du spot (le spot varie de 0,8 à 1,5).
-const HEIGHT = {
-  flowers_a: 0.55, flowers_b: 0.6, fern: 0.5, clover: 0.32,
-  stone_1: 1.1, stone_2: 0.9, stone_3: 1.2,
-};
+const HEIGHT = { stone_1: 1.1, stone_2: 0.9, stone_3: 1.2 };
 // Au-delà de LOD_FROM m du centre de la ferme, les arbres prennent leur version allégée.
 const LOD_FROM = 62;
-// Couleurs d'automne en plus de celle du lieu (un arbre sur deux) : roux, doré, rouge, encore vert.
-const AUTUMN = [0xd2742a, 0xe0a531, 0xb8432a, 0x9aa23e, 0xc95f26];
-const SNOW = new THREE.Color(0xf2f5f8);
 const cache = new Map();
 
 /** Vrai si le kit est chargé. */
@@ -119,40 +112,20 @@ function placeInstances(im, spots, colorOf, { sink = 0.08 } = {}) {
   return im;
 }
 
-/** Teinte d'un arbre : celle de la saison, chacun un peu plus jaune ou plus bleu, plus ou moins clair. */
-function foliageTint(base, season, white, isFir) {
-  const autumn = season === 'autumn' && !isFir; // (un sapin reste vert)
-  return (p, i, color) => {
-    const pick = autumn && (p.r * 17) % 1 < 0.6 ? AUTUMN[Math.floor(((p.r * 31) % 1) * AUTUMN.length)] : base;
-    tintHSL(color.setHex(pick), (((p.r * 7.3) % 1) - 0.5) * (autumn ? 0.06 : 0.04), (((p.s * 9.1) % 1) - 0.5) * 0.12, ((Math.abs(p.x * 0.37 + p.z * 0.23) % 1) - 0.5) * 0.1);
-    if (white) color.lerp(SNOW, 0.5);
-    return color;
-  };
-}
-
 /**
- * Forêt : type deciduous | maple | cherry | birch | pine (les feuillus prennent les chênes du kit). Les arbres proches
- * de la ferme sont entiers, les lointains allégés (au-delà de lodFrom m de l'origine : LOD_FROM à la ferme ; le fond
- * des scènes de soin les allège plus tôt, et tous en qualité basse). variants : combien de formes différentes (0 :
- * toutes).
+ * Un bois immobile (fond d'une scène de soin, bord de route) : type est un bois d'essences.js (la clé trees d'un lieu, ou
+ * deciduous, pine, cherry). Les arbres sont entiers en deçà de lodFrom m de l'origine, simples au-delà ; variants :
+ * combien de formes différentes au plus. (La ferme et les lieux où l'on se promène : grove.js.)
  */
-export function kitForest(type, spots, season, white, capped = white, { lodFrom = LOD_FROM, variants = 0 } = {}) {
+export function kitForest(type, spots, season, white, capped = white, { lodFrom = LOD_FROM, variants = 0, mix = woodsOf(type).mix } = {}) {
   if (!spots.length) return new THREE.Group();
-  const base = (FOLIAGE[type] ?? FOLIAGE.deciduous)[season];
-  // (feuillus nus de l'hiver : une vraie ramure, bareTree.js ; les chênes du kit sans feuilles ne gardent que trois
-  // grosses branches, des bâtons morts vus d'en haut)
-  if (base === null || base === undefined) return bareForest(spots, capped, lodFrom);
-  const grow = type === 'pine' ? firForest : leafyForest;
-  return grow(spots, { tint: foliageTint(base, season, white, type === 'pine'), capped, lodFrom, variants });
+  return stillWoods(type, spots, season, { capped: capped || white, lodFrom, variants, mix });
 }
 
-/** Arbustes, teintés comme l'herbe du lieu. */
+/** Des buissons immobiles (haies des scènes de soin et des routes), aux feuilles de la couleur color. */
 export function kitBushes(spots, color, season, white, capped = white) {
-  const tint = (p, i, c) => {
-    tintHSL(c.setHex(color), (((p.r * 7) % 0.06) - 0.03), (((p.r * 11) % 0.2) - 0.14), (((p.r * 13) % 0.14) - 0.04));
-    return white ? c.lerp(SNOW, 0.5) : c;
-  };
-  return leafyShrubs(spots, { tint, capped });
+  if (!spots.length) return new THREE.Group();
+  return stillWoods('deciduous', spots, season, { capped: capped || white, lodFrom: Infinity, mix: woodsOf('deciduous').shrubs, color });
 }
 
 /** Rochers (trois formes), teintés selon le lieu. */
@@ -169,33 +142,6 @@ export function kitRocks(spots, tint = 0x8c8a86, white = false, capped = white) 
       if (capped) snowCap(mat, { threshold: 0.4 });
       const im = new THREE.InstancedMesh(part.geo, mat, mine.length);
       placeInstances(im, mine, (p, i, c) => c.copy(base).multiplyScalar(0.85 + ((p.r * 5) % 0.3)), { sink: 0.2 });
-      g.add(im);
-    }
-  });
-  return g;
-}
-
-/**
- * Fleurs, fougères et trèfles en bouquets (le kit) : spots { x, y, z, s, r }. Aucun en hiver ; en automne, seulement
- * les fougères.
- */
-export function kitFlowers(spots, season) {
-  const g = new THREE.Group();
-  if (!spots.length || season === 'winter') return g;
-  const keys = season === 'autumn' ? ['fern'] : ['flowers_a', 'flowers_b', 'fern', 'clover'];
-  keys.forEach((key, k) => {
-    const mine = spots.filter((_, i) => i % keys.length === k);
-    const model = kitModel(key);
-    if (!model || !mine.length) return;
-    for (const part of model.parts) {
-      const mat = new THREE.MeshStandardMaterial({
-        map: shared(part.src.map), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8,
-        vertexColors: !!part.geo.attributes.color, name: part.src.name,
-      });
-      addWind(mat, gfx.quality === 'high' ? 0.04 : 0, model.height, `kit-${key}-${part.src.name}`, true, { fade: [26, 48] });
-      const im = new THREE.InstancedMesh(part.geo, mat, mine.length);
-      placeInstances(im, mine, null, { sink: 0.02 });
-      im.castShadow = false;
       g.add(im);
     }
   });

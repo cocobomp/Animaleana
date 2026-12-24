@@ -10,6 +10,7 @@ import { MEADOW_LOOK, MEADOW_TINT, meadowUniforms } from './meadowPatches.js';
 import { terrainDetail } from './textures.js';
 import { ARENA_TEX, GROUND_TEX, sharedTexture } from './textureAssets.js';
 import { calmWetGlare } from './wetGlare.js';
+import { SHORE_SAND } from './shoreSand.js';
 import { WET_GROUND } from './wetGround.js';
 
 // Échelles des photos (répétitions par mètre).
@@ -203,6 +204,7 @@ vec2 gSoaked;
 ${SNOW_FIELD}
 ${MEADOW_TINT}
 ${WET_GROUND}
+${look.sea ? SHORE_SAND : ''}
 ${RELIEF}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 ${DETAIL}
@@ -228,9 +230,12 @@ float gLum = dot(gT.rgb, LUMA) / ${luma(GROUND_TEX.grass.mean)};
 vec3 gChroma = clamp(gT.rgb / ${vec3(GROUND_TEX.grass.mean)} / max(gLum, 0.05), vec3(0.75), vec3(1.25));
 vec3 gDetail = mix(1.0, pow(gLum, 1.15), 0.72) * mix(vec3(1.0), gChroma, ${GRASS_CHROMA.toFixed(2)});
 // (la couleur du pré et ses plaques : meadowTint, la même que pour les brins qui le couvrent)
-float wGrass = max(0.0, 1.0 - wSand - wRock);
+${look.sea ? '// (bord de mer : ni dégradé ni vert citron, des touffes sur le sable)\nwSand = shoreEdge(wSand, dA, dB);\n' : ''}float wGrass = max(0.0, 1.0 - wSand - wRock);
 vec3 turf = meadowTint(diffuseColor.rgb, dB, dC, place) * gDetail * (1.0 + (dA.r - 0.5) * 0.25);
 vec3 col = mix(diffuseColor.rgb, turf, wGrass);
+${look.sea ? `gShoreWet = 0.0;
+gShoreRise = 0.0;
+if (wSand > 0.01) col = mix(turf, shoreSand(vTUv, dA, dB, dC), wSand);` : ''}
 
 // Sol tassé : terre battue (chemins) et gravier (cour, tour des bâtiments), mêlés par leur relief. Rien à lire dans le pré.
 gPacked = 0.0;
@@ -330,7 +335,7 @@ gSoaked = wetGround(gWet, hollow) * (1.0 - gSnowW);
 gPool = gPacked * gSoaked.y;
 
 // Hauteur (m) des herbes, des bosses et des ornières : la lumière la dessine (heightRelief).
-gRise = mix((place.b * ${ears.toFixed(2)} + dB.a * ${BUMPS.small.toFixed(2)} + dC.a * ${BUMPS.wide.toFixed(2)}) * wGrass, mk.a * ${BUMPS.rut.toFixed(2)} * inMask, gPacked);
+gRise = mix((place.b * ${ears.toFixed(2)} + dB.a * ${BUMPS.small.toFixed(2)} + dC.a * ${BUMPS.wide.toFixed(2)}) * wGrass${look.sea ? ' + gShoreRise * wSand' : ''}, mk.a * ${BUMPS.rut.toFixed(2)} * inMask, gPacked);
 
 diffuseColor.rgb = col * ao;
 // (mouillé : plus sombre, satiné — à 0,32 de rugosité, il renvoyait le ciel comme une flaque au soleil)
@@ -339,7 +344,8 @@ diffuseColor.rgb *= mix(1.0 - gWet * 0.32 * (1.0 - gSnowW), wetTone(gSoaked), gP
 roughnessFactor = mix(roughnessFactor, mix(0.92, 0.85, gGravelW), gPacked);
 roughnessFactor = mix(roughnessFactor, 0.62, gSnowW);
 roughnessFactor = mix(roughnessFactor, 0.5, mix(gWet * (1.0 - gSnowW) * (0.6 + 0.4 * wSand), gSoaked.x, gPacked));
-roughnessFactor = mix(roughnessFactor, 0.07, gPool);`);
+roughnessFactor = mix(roughnessFactor, 0.07, gPool);
+${look.sea ? 'roughnessFactor = mix(roughnessFactor, 0.3, gShoreWet * wSand);' : ''}`);
   // Relief des photos (de près) : herbe, terre, gravier, neige, chacun à son échelle ; en qualité basse, la terre et le
   // gravier seulement (la cour remplit l'écran d'un téléphone), l'herbe et la neige restent à plat.
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -380,7 +386,7 @@ export function terrainMaterial({ high, dirt, look }) {
       photoShader(sh, { high, dirt, photos, look });
       calmWetGlare(sh, 'gPool');
     };
-    mat.customProgramCacheKey = () => `terrain-photo-${high}-${leaves}-${flowers}`;
+    mat.customProgramCacheKey = () => `terrain-photo-${high}-${leaves}-${flowers}-${!!look.sea}`;
   } else {
     mat.onBeforeCompile = (sh) => {
       paintedShader(sh, { high, dirt });

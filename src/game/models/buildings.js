@@ -578,21 +578,6 @@ export function torii() {
   return g;
 }
 
-export function lighthouse() {
-  const g = new THREE.Group();
-  const b = new MeshBatch();
-  const dark = mat(0x2b2b2b);
-  const red = mat(0xc0392b);
-  b.add(new THREE.CylinderGeometry(1.2, 1.8, 12, 24), mat(0xf4f2ee, 0.8, surface('plaster', plasterTexture(), 2, 3)), [0, 6, 0]);
-  b.add(new THREE.CylinderGeometry(1.25, 1.25, 1.5, 24), red, [0, 4, 0]);
-  b.add(new THREE.CylinderGeometry(1.25, 1.25, 1.5, 24), red, [0, 8.5, 0]);
-  b.add(new THREE.CylinderGeometry(1.6, 1.6, 0.15, 24), dark, [0, 12, 0]);
-  b.add(new THREE.CylinderGeometry(1, 1, 1.2, 16), mat(0xfff2b0, 0.2, { emissive: 0xffe28a, emissiveIntensity: 0.6 }), [0, 12.6, 0]);
-  b.add(new THREE.ConeGeometry(1.4, 1.2, 16), dark, [0, 13.8, 0]);
-  b.build(g);
-  return g;
-}
-
 /** Sellerie : petit bâtiment en bois où l'on range selles, filets et licols. */
 export function tackRoom(label) {
   const s = building({ w: 7, d: 5, h: 3, wall: 0x8a5a36, roof: 0x5a4636, roofH: 1.6, windows: 1, doorColor: 0x4a2c18, doorW: 1.4, wallTex: 'planks', roofTex: 'shingle' });

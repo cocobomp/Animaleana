@@ -21,6 +21,7 @@ export const PLACES = {
     climate: { fr: 'Au bord de la mer, du vent et de la pluie.', en: 'By the sea, windy and rainy.' },
     name: { fr: 'Plage de Bretagne', en: 'Brittany beach' }, region: { fr: 'Bretagne, France', en: 'Brittany, France' },
     hills: 0.6, trees: 'pine', treeCount: 60, sea: true,
+    arrival: { x: 37, z: 6, turn: 1.85 }, // (en haut de la plage, face à la mer et au phare)
     temp: { spring: 13, summer: 21, autumn: 14, winter: 8 },
     weather: {
       spring: { clear: 3, cloudy: 3, rain: 4 }, summer: { clear: 6, cloudy: 3, rain: 2 },
@@ -31,7 +32,7 @@ export const PLACES = {
     id: 'alpes', flag: '🇨🇭', lat: 46.0, lon: 7.75, landmass: 'europe', biome: 'mountain', country: 'ch',
     climate: { fr: 'En montagne : beaucoup de neige l\'hiver.', en: 'In the mountains: lots of snow in winter.' },
     name: { fr: 'Alpes suisses', en: 'Swiss Alps' }, region: { fr: 'Valais, Suisse', en: 'Valais, Switzerland' },
-    hills: 2.4, trees: 'pine', treeCount: 160, mountains: true,
+    hills: 2.4, trees: 'pine', treeCount: 160, mountains: true, range: 'alps',
     temp: { spring: 8, summer: 18, autumn: 9, winter: -4 },
     weather: {
       spring: { clear: 4, cloudy: 3, rain: 2, snow: 1 }, summer: { clear: 6, cloudy: 2, storm: 2 },
@@ -42,7 +43,7 @@ export const PLACES = {
     id: 'islande', flag: '🇮🇸', lat: 64.1, lon: -21.0, landmass: 'islande', biome: 'tundra', country: 'is',
     climate: { fr: 'Froid, venteux, des volcans à l\'horizon.', en: 'Cold, windy, volcanoes on the horizon.' },
     name: { fr: 'Plaines d\'Islande', en: 'Iceland plains' }, region: { fr: 'Islande', en: 'Iceland' },
-    hills: 1.6, trees: 'birch', treeCount: 25, mountains: true, volcano: true,
+    hills: 1.6, trees: 'birch', treeCount: 25, mountains: true, range: 'iceland', volcano: true,
     temp: { spring: 4, summer: 12, autumn: 5, winter: -2 },
     weather: {
       spring: { clear: 2, cloudy: 4, rain: 3, snow: 1 }, summer: { clear: 4, cloudy: 4, rain: 2 },
@@ -53,7 +54,7 @@ export const PLACES = {
     id: 'canada', flag: '🇨🇦', lat: 51.1, lon: -114.6, landmass: 'amerique', biome: 'prairie', country: 'ca',
     name: { fr: 'Ranch en Alberta', en: 'Alberta ranch' }, region: { fr: 'Alberta, Canada', en: 'Alberta, Canada' },
     climate: { fr: 'Grandes prairies au pied des Rocheuses, hivers très froids.', en: 'Wide prairies below the Rockies, very cold winters.' },
-    hills: 0.8, trees: 'pine', treeCount: 50, mountains: true,
+    hills: 0.8, trees: 'pine', treeCount: 50, mountains: true, range: 'rockies',
     temp: { spring: 9, summer: 23, autumn: 10, winter: -10 },
     weather: {
       spring: { clear: 5, cloudy: 3, rain: 2, snow: 1 }, summer: { clear: 7, cloudy: 2, storm: 2 },

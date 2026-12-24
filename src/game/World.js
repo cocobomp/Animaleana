@@ -5,8 +5,8 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
 import { mulberry32 } from '../sim/rng.js';
+import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore.js';
 import { t, L } from '../i18n.js';
-import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import { groundLight } from './groundLight.js';
@@ -37,6 +37,7 @@ import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemi
 import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
 import { tuftSpots } from './models/tuftSpots.js';
+import { addSeaside } from './models/seaside.js'; // 🌊 la mer, la plage, le phare
 import { tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes herbes, foin, trèfle
 import { swellNormals } from './meadowSwell.js';
 import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
@@ -54,10 +55,12 @@ const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
-export const WATER_LEVEL = -1.1;
+export const WATER_LEVEL = SEA_LEVEL;
 const VALLEY_HILLS = 1.3;
 const VALLEY_DRY = -0.4; // m : au-dessus de l'eau
 const VALLEY_MOUNTAINS = [176, 212]; // m : après la dernière course
+// En montagne, le terrain ne fait que monter un peu vers le pied des sommets (models/mountains.js) : plus haut, il les cacherait.
+const FOOTHILLS = { visit: [112, 205], height: 15, swing: 8 };
 
 const smooth = (a, b, x) => {
   const t2 = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -567,18 +570,20 @@ void main() {
     h *= smooth(34, 75, r);
     h *= 1 - showgroundFlat(x, z); // activités : terrain de concours bien plat
     if (this.hasValley && p.sea) h = Math.max(h, VALLEY_DRY); // (pas d'étangs dans les creux)
-    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : [100, 190];
-    if (p.mountains) h += smooth(from, to, r) * (30 + 14 * Math.sin(Math.atan2(z, x) * 5));
-    if (p.sea) h -= smooth(42, 80, x) * 7;
-    if (p.lake) {
-      const d = Math.hypot(x + 62, z + 48);
-      h -= (1 - smooth(14, 32, d)) * 5;
-    }
+    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : FOOTHILLS.visit;
+    if (p.mountains) h += smooth(from, to, r) * (FOOTHILLS.height + FOOTHILLS.swing * Math.sin(Math.atan2(z, x) * 5));
+    if (p.sea) h = coastHeight(h, x, z, this.hasValley); // (la plage, les dunes, le fond : src/sim/shore.js)
     return h;
   }
 
-  isWater(x, z) {
-    return this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 0.15;
+  /** De l'eau où l'on ne va pas. Au bord de la mer, on patauge : wade, l'eau (m) où l'on entre encore. */
+  isWater(x, z, wade = WADE) {
+    return this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel - wade;
+  }
+
+  /** Du sable de plage ou de l'eau en (x, z) : ni arbre, ni herbe, ni rocher de campagne. */
+  onBeach(x, z) {
+    return !!this.place.sea && beachShare(x, z) > 0.15;
   }
 
   build(placeId, season, isHome = false, decor = null) {
@@ -613,9 +618,10 @@ void main() {
     this.colliders = [];
     this.interactables = [];
     this.clearZones = [];
+    this.decorTrees = []; // (arbres voulus par le décor du pays : placeDecor.js)
     this.fences = [];
     this.valley = null;
-    this.waterLevel = p.sea || p.lake ? WATER_LEVEL : null;
+    this.waterLevel = p.sea ? WATER_LEVEL : null;
     const rng = mulberry32(placeId.length * 977 + 13);
     const snowy = [0xeef2f6, 0xeef1f4, 0xf0f3f6].includes(GROUND[p.biome][season]);
     // Lieu enneigé : blanc tout le temps. Ailleurs, la neige qui tombe et fond (gfx.snow, gfx.snowTop :
@@ -626,7 +632,6 @@ void main() {
     const white = snowy; // (arbres et buissons blanchis d'office)
     const capped = this.snowable; // (neige possible sur le dessus des arbres, rochers et toits)
 
-    if (this.waterLevel !== null) g.add(this.makeWater(snowy && p.lake));
 
     // Bâtiments
     const place = (obj, x, z, rotY = 0, kind = null) => {
@@ -683,7 +688,7 @@ void main() {
         }
       }
     }
-    if (p.biome === 'beach') deco(B.lighthouse(), 70, -60);
+    if (p.sea) addSeaside(this, g); // la mer, le phare, les rochers, les bateaux
     if (!isHome) addPlaceDecor(this, g); // ce qui fait le pays : muret, éolienne, chalet, lanternes…
 
     // Terrain : construit après les bâtiments pour dessiner la terre battue autour d'eux
@@ -714,7 +719,7 @@ void main() {
     }
 
     // Montagnes au loin
-    const hillLook = { treeless: !!p.volcano, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
+    const hillLook = { sea: !!p.sea, range: p.range, rim: (x, z) => this.heightAt(x, z), treeless: !!p.volcano, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
@@ -728,7 +733,7 @@ void main() {
         const r = rMin + rng() * (rMax - rMin);
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        if (this.isWater(x, z)) continue;
+        if (this.isWater(x, z) || this.onBeach(x, z)) continue;
         if (this.colliders.some((c) => Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2)) continue;
         if (Math.abs(x - padE.x) < padE.hw + 2 && Math.abs(z - padE.z) < padE.hd + 2) continue; // paddock (même absent : sa place est gardée)
         if (this.clearZones.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // bergerie et pré
@@ -751,6 +756,7 @@ void main() {
     const orchard = (west?.trees ?? []).map(grounded3);
     if (orchard.length) g.add(woods('cherry', orchard, season, white, capped, { variants: 1 }));
     if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], season, white, capped));
+    for (const d of this.decorTrees) g.add(woods(d.type, d.spots.map(grounded3), season, white, capped, { variants: 1 })); // (oliviers, ombú…)
     // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
     if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));
@@ -785,7 +791,7 @@ void main() {
     this.contacts = contactShadows(grounded, (x, z) => this.heightAt(x, z));
     g.add(this.contacts);
     const grassy = (s) => (kit ? groundSample(this, s.x, s.z).packed < 0.12 : this.dirtAt(s.x, s.z) < 0.3)
-      && !(p.sea && s.x > 38) && (this.waterLevel === null || s.y > this.waterLevel + 1);
+      && !this.onBeach(s.x, s.z) && (this.waterLevel === null || s.y > this.waterLevel + 1);
     const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
     if (kit) {
       // Vrais brins d'herbe partout où il y a de l'herbe (prés et enclos compris), quelques brins secs qui percent la
@@ -850,7 +856,7 @@ void main() {
 
   /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
   grassShare(x, z) {
-    if (this.isWater(x, z) || (this.place.sea && x > 38)) return 0;
+    if (this.isWater(x, z) || this.onBeach(x, z)) return 0;
     if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
     if (Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
@@ -961,7 +967,10 @@ void main() {
       let wSnow = snowyGround ? 1 : 0;
       // Cour en terre battue, tour des bâtiments et chemins (mélangés finement dans le shader).
       const wDirt = this.dirtAt(x, z);
-      if (p.sea) wSand = Math.max(wSand, smooth(36, 50, x + (noise3(z * 0.08, 1, 3) - 0.5) * 6) * 0.95);
+      if (p.sea) {
+        wRock = headland(x, z); // (le cap)
+        wSand = beachShare(x, z, noise3(x * 0.15, z * 0.15, 3) * 2 - 1) * (1 - wRock);
+      }
       if (this.waterLevel !== null && y < this.waterLevel + 0.9) wSand = Math.max(wSand, smooth(this.waterLevel + 0.9, this.waterLevel + 0.3, y));
       // (premières pentes : l'alpage monte haut, la roche perce par plaques ; la neige d'été reste aux sommets, farHills.js)
       if (p.mountains && y > 16) wRock = Math.max(wRock, smooth(0.52, 0.72, noise3(x * 0.05, z * 0.05, 4.4) + smooth(20, 46, y) * 0.34) * 0.85);
@@ -979,7 +988,7 @@ void main() {
     swellNormals(geo, showgroundFlat); // (les bosses du pré, dessinées par la lumière)
     // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
     const mask = buildGroundMask(this, this.quality);
-    const look = { mask, season, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
+    const look = { mask, season, sea: !!p.sea, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
     const mat = terrainMaterial({ high, dirt, look });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -1004,91 +1013,6 @@ void main() {
     gr.mesh.material.dispose();
     gr.mesh.material = mat;
     return true;
-  }
-
-  /**
-   * Eau : vagues animées (deux couches de normales qui glissent), reflets du ciel,
-   * couleur et transparence selon la profondeur, écume sur le rivage.
-   */
-  makeWater(ice) {
-    const high = this.quality === 'high';
-    // Profondeur de l'eau sur le terrain, calculée une fois (texture).
-    const n = high ? 256 : 128;
-    const depth = new Uint8Array(n * n * 4);
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const x = (i / (n - 1) - 0.5) * SIZE;
-        const z = (j / (n - 1) - 0.5) * SIZE;
-        const d = Math.min(1, Math.max(0, (this.waterLevel - this.heightAt(x, z)) / 3));
-        const k = (j * n + i) * 4;
-        depth[k] = d * 255;
-        depth[k + 3] = 255;
-      }
-    }
-    const depthTex = new THREE.DataTexture(depth, n, n, THREE.RGBAFormat);
-    depthTex.magFilter = THREE.LinearFilter;
-    depthTex.minFilter = THREE.LinearFilter;
-    depthTex.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({
-      color: ice ? 0xcfe3ef : 0x1d5a73, roughness: ice ? 0.5 : 0.04, metalness: 0,
-      transparent: true, opacity: 0.92, normalMap: ice ? null : waterNormalTexture(),
-    });
-    if (!ice) {
-      mat.normalScale.set(0.2, 0.2);
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.gTime = gfx.time;
-        sh.uniforms.waterDepth = { value: depthTex };
-        sh.uniforms.wSky = { value: this.fogColor };
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', `#include <common>
-uniform float gTime;
-varying vec2 vWPos;`)
-          .replace('#include <begin_vertex>', `#include <begin_vertex>
-vWPos = vec2(position.x, -position.y);
-${high ? `// Houle très douce : le plan d'eau respire.
-transformed.z += (sin(vWPos.x * 0.21 + gTime * 0.9) * 0.5 + sin(vWPos.y * 0.17 - gTime * 0.7) * 0.5 + sin((vWPos.x + vWPos.y) * 0.09 + gTime * 0.5) * 0.4) * 0.09;` : ''}`);
-        sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', `#include <common>
-uniform float gTime;
-uniform sampler2D waterDepth;
-uniform vec3 wSky;
-varying vec2 vWPos;
-float wDepth;
-float wFoam;`)
-          .replace('#include <normal_fragment_maps>', `
-vec2 wuv1 = vWPos * 0.045 + vec2(gTime * 0.012, gTime * 0.007);
-vec2 wuv2 = vWPos * 0.11 + vec2(-gTime * 0.017, gTime * 0.013);
-vec3 wn1 = texture2D(normalMap, wuv1).xyz * 2.0 - 1.0;
-vec3 wn2 = texture2D(normalMap, wuv2).xyz * 2.0 - 1.0;
-${high ? 'vec3 wn3 = texture2D(normalMap, vWPos * 0.31 + vec2(gTime * 0.03, -gTime * 0.02)).xyz * 2.0 - 1.0;' : 'vec3 wn3 = vec3(0.0, 0.0, 1.0);'}
-vec3 mapN = normalize(vec3((wn1.xy + wn2.xy * 0.6 + wn3.xy * 0.2) * normalScale, 1.0));
-normal = normalize(tbn * mapN);
-// Fresnel : vue de loin et en rasant, l'eau devient un miroir du ciel (opaque, couleur de l'horizon).
-float wFres = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.5);
-diffuseColor.rgb = mix(diffuseColor.rgb, wSky, wFres * 0.55);
-diffuseColor.a = mix(diffuseColor.a, 1.0, wFres * 0.9);`)
-          .replace('#include <color_fragment>', `#include <color_fragment>
-wDepth = texture2D(waterDepth, vWPos / ${SIZE.toFixed(1)} + 0.5).r;
-if (abs(vWPos.x) > ${(SIZE / 2).toFixed(1)} || abs(vWPos.y) > ${(SIZE / 2).toFixed(1)}) wDepth = 1.0;
-vec3 shallow = vec3(0.16, 0.42, 0.42);
-diffuseColor.rgb = mix(shallow, diffuseColor.rgb, smoothstep(0.0, 0.7, wDepth));
-float fn = texture2D(normalMap, vWPos * 0.6 + vec2(gTime * 0.05, 0.0)).x;
-wFoam = (1.0 - smoothstep(0.0, 0.09, wDepth)) * smoothstep(0.35, 0.65, fn + 0.25 * sin(gTime * 1.3 + vWPos.x * 0.7 + vWPos.y * 0.4));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.97), wFoam * 0.85);
-diffuseColor.a = mix(0.35, 0.94, smoothstep(0.0, 0.5, wDepth)) + wFoam * 0.5;`)
-          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
-      };
-      mat.customProgramCacheKey = () => `water-${high}`;
-    }
-    const seg = high && !ice ? 48 : 1;
-    const geo = new THREE.PlaneGeometry(SIZE * 1.5, SIZE * 1.5, seg, seg);
-    const water = new THREE.Mesh(geo, mat);
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = this.waterLevel;
-    water.receiveShadow = true;
-    water.userData.depthTex = depthTex;
-    return water;
   }
 
   /**

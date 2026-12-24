@@ -48,6 +48,7 @@ const STEPS = {
   stone: { type: 'bandpass', f: 1900, q: 1.1, dur: 0.05, gain: 0.18, knock: { f: 1200, gain: 0.05, dur: 0.03 } },
   snow: { type: 'lowpass', f: 520, q: 0.7, dur: 0.12, gain: 0.2 },
   sand: { type: 'lowpass', f: 650, q: 0.7, dur: 0.1, gain: 0.17 },
+  water: { type: 'bandpass', f: 1500, q: 0.7, dur: 0.16, gain: 0.2 },
   hoof: { type: 'lowpass', f: 420, q: 0.9, dur: 0.08, gain: 0.3, knock: { f: 110, gain: 0.18, dur: 0.09 } },
 };
 
@@ -56,6 +57,7 @@ const STEP_SAMPLES = {
   grass: { family: 'step-grass', gain: 0.24, rate: 1.1 },
   dirt: { family: 'step-dirt', gain: 0.28, rate: 1 },
   sand: { family: 'step-dirt', gain: 0.24, rate: 0.85, lowpass: 1400 },
+  water: { family: 'splash', gain: 0.2, rate: 1.5 },
   wood: { family: 'step-wood', gain: 0.34, rate: 1 },
   stone: { family: 'step-wood', gain: 0.26, rate: 1.35 },
   snow: { family: 'step-snow', gain: 0.3, rate: 1 },
@@ -65,8 +67,8 @@ const STEP_SAMPLES = {
 // Sabots sous le cavalier : volume selon l'allure ; part du choc du sabot et coupure des aigus (Hz) selon le sol.
 const HOOF_GAIN = { walk: 0.55, trot: 0.8, gallop: 1 };
 const HOOF_LANDING = 1.4;
-const HOOF_HARD = { grass: 0.55, dirt: 0.8, sand: 0.5, snow: 0.35, stone: 1, wood: 1 };
-const HOOF_TONE = { grass: 1500, dirt: 3200, sand: 1100, snow: 900 };
+const HOOF_HARD = { grass: 0.55, dirt: 0.8, sand: 0.5, water: 0.15, snow: 0.35, stone: 1, wood: 1 };
+const HOOF_TONE = { grass: 1500, dirt: 3200, sand: 1100, water: 900, snow: 900 };
 
 // Notes (Hz) des sons de l'interface, et harmoniques d'une petite cloche [multiple, niveau].
 const NOTE = {
@@ -688,7 +690,7 @@ export class Audio {
 
   // ---------------------------------------------------------------- pas
 
-  /** Un pas. surface : grass / dirt / wood / stone / snow / sand / hoof. running : plus fort, plus clair. */
+  /** Un pas. surface : grass / dirt / wood / stone / snow / sand / water / hoof. running : plus fort, plus clair. */
   step(surface = 'grass', running = false) {
     const c = this.ready();
     if (!c) return false;

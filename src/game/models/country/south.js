@@ -3,10 +3,13 @@
 import * as THREE from 'three';
 
 import { beam, painted, plain, rawStone, roofing, stone, wood, WOOD } from '../propKit.js';
+import { footPlants } from './footPlants.js';
+import { towerShade } from './houseShade.js';
 import { at, boardFence, dryWall, EAST, glass, house, mill, onGround, poles, SOUTH, WEST } from './kit.js';
 
 const FACE_NORTH = Math.PI;
 const FACE_EAST = Math.PI / 2;
+const PLINTH = 0.85; // (m : bas des murs peint, dans le village blanc)
 
 /** Le village blanc sur sa butte : des cubes chaulés serrés sous leurs tuiles, et le clocher. */
 function whiteVillage(world, b, M) {
@@ -14,11 +17,15 @@ function whiteVillage(world, b, M) {
   homes.forEach(([dx, dz, w, d, h, turn], i) => {
     onGround(world, b, { x: SOUTH.x + dx, z: SOUTH.z + dz, turn: FACE_NORTH + turn, w, d, base: M.wall }, () => {
       house(b, M, [w, d, h], { roofH: 1.1, over: 0.25, cols: 2, floors: h > 5 ? 2 : 1, door: i % 2 ? 0.24 : -0.24 });
+      // (le bas des murs peint, ocre ou bleu d'une maison à l'autre)
+      b.add(new THREE.BoxGeometry(w + 0.06, PLINTH, d + 0.06), i % 3 === 1 ? M.door : M.trim, [0, PLINTH / 2, 0]);
     });
+    if (i < 5) footPlants(world, { x: SOUTH.x + dx, z: SOUTH.z + dz, turn: FACE_NORTH + turn, w, d }, { oleander: 3, agave: 2 }, { door: i % 2 ? 0.24 : -0.24, size: [0.75, 1.15] });
   });
   onGround(world, b, { x: SOUTH.x - 4, z: SOUTH.z + 10, turn: FACE_NORTH, w: 4, d: 4, base: M.wall }, () => {
     b.add(new THREE.BoxGeometry(3.4, 15, 3.4), M.wall, [0, 7.5, 0]);
     for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(1.1, 2.2, 0.1), M.dark, [Math.sin((k * Math.PI) / 2) * 1.7, 12.6, Math.cos((k * Math.PI) / 2) * 1.7], [0, (k * Math.PI) / 2, 0]);
+    towerShade(b, 3.4, 14.8);
     b.add(beam(3.9, 0.35, 3.9), M.trim, [0, 14.9, 0]);
     b.add(new THREE.ConeGeometry(2.7, 2.6, 4), M.roof, [0, 16.3, 0], [0, Math.PI / 4, 0]);
   });

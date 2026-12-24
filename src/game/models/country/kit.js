@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { stoneBlock } from '../../valleyShapes.js';
 import { windowMaterials } from '../buildings.js';
 import { beam, iron, painted, plain } from '../propKit.js';
+import { houseShade, towerShade } from './houseShade.js';
 import { sails } from './movers.js';
 
 /** Où se dresse le repère de chaque direction (m), et la place à garder libre autour. La ferme est au milieu. */
@@ -67,6 +68,7 @@ export function house(b, M, [w, d, h], { roofH = 2, over = 0.35, cols = 3, floor
   b.add(new THREE.BoxGeometry(w, h, d), M.wall, [0, h / 2, 0]);
   for (const s of [-1, 1]) b.add(triangle(d / 2, roofH), M.gable ?? M.wall, [(s * w) / 2, h, 0], [0, (s * Math.PI) / 2, 0]);
   gableRoof(b, M.roof, [w, d, h], roofH, over);
+  houseShade(b, [w, d, h], roofH);
   const storey = h / floors;
   for (let f = 0; f < floors; f++) {
     for (let i = 0; i < cols; i++) {
@@ -138,6 +140,7 @@ export function church(b, M, { nave: [w, len, h], roofH, tower: [tw, th], top, t
   });
   b.local([0, 0, tw / 2 - 0.3], 0, () => {
     b.add(new THREE.BoxGeometry(tw, th, tw), M.wall, [0, th / 2, 0]);
+    towerShade(b, tw, th);
     louvres(b, M.dark, tw / 2, th - 1.3, [0.75, 1.4]);
     b.add(beam(1.6, 2.7, 0.12), M.trim, [0, 1.3, tw / 2 + 0.02]);
     b.add(beam(1.25, 2.45, 0.14), M.door, [0, 1.2, tw / 2 + 0.04]);

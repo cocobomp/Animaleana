@@ -5,6 +5,8 @@ import * as THREE from 'three';
 
 import { beam, painted, plain, rawStone, rod, roofing, stone, wood, zinc } from '../propKit.js';
 import { noise3 } from '../shapes.js';
+import { footPlants } from './footPlants.js';
+import { shadeBand } from './houseShade.js';
 import { at, boardFence, EAST, gableRoof, glass, house, onGround, SOUTH, WEST } from './kit.js';
 
 const FACE_NORTH = Math.PI;
@@ -14,6 +16,8 @@ const FACE_EAST = Math.PI / 2;
 /** Le manoir du haras : briques blanches, deux étages, un fronton sur quatre colonnes. */
 function manor(b, M) {
   house(b, M, [16, 8, 6.4], { roofH: 2.6, over: 0.4, cols: 7, floors: 2, door: 0, chimneys: [-0.4, 0.4] });
+  // (l'ombre du porche, derrière les colonnes)
+  shadeBand(b, { z: 4.14, w: 8.4, y0: 6.2, y1: 0, dark: 0.62, soft: 0.3 });
   b.local([0, 0, 5.4], 0, () => {
     b.add(beam(8.4, 0.4, 3.4), M.base, [0, 0.1, 0]);
     for (const x of [-3.6, -1.25, 1.25, 3.6]) {
@@ -61,6 +65,7 @@ export function kentucky(world, b) {
     base: stone(0xa39d92), chimney: stone(0x99614c), steel: painted(0xb9bdbd), tank: painted(0xe6e4dc), cap: painted(0x2f5a46),
   };
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.35, w: 16, d: 9, base: M.base }, () => manor(b, M));
+  footPlants(world, { ...SOUTH, turn: FACE_NORTH + 0.35, w: 17, d: 9 }, { holly: 2, hazel: 1 }, { door: 0, size: [0.62, 0.95], every: 1.5 });
   waterTower(world, b, EAST, M);
   const white = { material: painted(0xe9e6dc) };
   boardFence(world, b, [[-12, 58], [-12, 78], [-34, 96]], white);

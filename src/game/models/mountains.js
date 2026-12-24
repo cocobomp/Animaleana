@@ -128,7 +128,8 @@ function peakGeometry(grid, [di, dj]) {
 
 // Le plein hiver, tout est blanc : part de neige que le vent arrache à la roche (0 : aucune).
 const WIND_SWEPT = 0.58;
-// Où il l'arrache : le long des bancs de roche ; sur un volcan, sur les arêtes qui descendent en étoile du cratère.
+// Où il l'arrache : le long des bancs de roche ; sur un volcan, sur les arêtes qui descendent en étoile du cratère (l'été, elles
+// y dessinent aussi les coulées de cendre : un grain rond comme ailleurs y faisait un camouflage).
 const BEDS_BARE = 'float ribs = bed;';
 const RIBS_BARE = `vec2 out2 = at.xz - (at.z < 0.0 ? uCones[0] : uCones[1]);
   float turn = atan(out2.x, abs(out2.y));
@@ -144,9 +145,10 @@ const colour = ({ treeless, bands }) => `
   float mass = hillVolume(at * 0.045);
   float grit = hillVolume(at * 0.19) * 0.6 + hillVolume(at * 0.6) * 0.4;
   float bed = hillNoise(vec2(dot(at, uBeds) * 2.2 + mass * 2.5, 0.5));
-  vec3 stone = uRock * (0.62 + 0.5 * grit + ${bands.toFixed(2)} * (bed - 0.4));
+  ${treeless ? RIBS_BARE : BEDS_BARE}
+  vec3 stone = uRock * (0.62 + ${treeless ? '0.26 * grit + 0.55 * (ribs - 0.2)' : '0.5 * grit'} + ${bands.toFixed(2)} * (bed - 0.4));
   // (la roche perce où la pente est raide, et partout en haut ; à son pied, un éboulis clair)
-  float bare = (1.0 - n.y) * 1.5 + smoothstep(${treeless ? '10.0, 70.0' : '26.0, 84.0'}, at.y) * 0.55 + (grit - 0.5) * 0.4 + (mass - 0.5) * 0.3;
+  float bare = (1.0 - n.y) * 1.5 + smoothstep(${treeless ? '10.0, 70.0' : '26.0, 84.0'}, at.y) * 0.55 + (grit - 0.5) * ${treeless ? '0.12 + (ribs - 0.5) * 0.85' : '0.4'} + (mass - 0.5) * 0.3;
   vec3 col = uMeadow * (0.62 + 0.45 * mass + 0.35 * grit);
   col = mix(col, uRock * (0.95 + 0.4 * grit), smoothstep(0.34, 0.5, bare) * 0.7);
   float rocky = smoothstep(0.5, 0.68, bare)${treeless ? '' : ' * (1.0 - 0.88 * smoothstep(0.3, 0.62, land.a))'};
@@ -163,14 +165,13 @@ const colour = ({ treeless, bands }) => `
   col = mix(col, uWood * (0.4 + 1.5 * crowns), wood);
   float held = 1.0 - wood * 0.75;`}
   // (l'hiver, le vent dégarnit les rochers)
-  ${treeless ? RIBS_BARE : BEDS_BARE}
   float swept = uBare * rocky * (0.35 + 0.65 * smoothstep(0.35, 0.65, ribs * 0.6 + mass * 0.4));
   float snow = smoothstep(0.43, 0.57, land.b - swept + (grit - 0.5) * 0.26 + gSnowTop * 0.62 * uCold * (1.0 - 0.5 * rocky)) * held;
   // (et il laisse du givre sur la pierre)
   col = mix(col, ${SNOW_WHITE} * (0.92 + 0.12 * grit), max(snow, uBare * 0.4 * held));
   // (grain de la roche : la lumière accroche les ressauts)
   vec3 rough = vec3(hillVolume(at * 0.33), 0.5, hillVolume(at.zyx * 0.33 + 9.0)) - 0.5;
-  gSlope = normalize(n + rough * (0.25 + 0.75 * rocky) * (1.0 - snow * 0.65));
+  gSlope = normalize(n + rough * (0.25 + ${treeless ? '0.2' : '0.75'} * rocky) * (1.0 - snow * 0.65));
   diffuseColor.rgb = col;
 }`;
 

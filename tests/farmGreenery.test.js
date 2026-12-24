@@ -1,5 +1,5 @@
-// Ramure des feuillus (src/game/models/bareTree.js), tapis d'herbe (nearGrass.js) et qualité graphique automatique
-// (src/game/webgl.js). Les bois : tests/grove.test.js.
+// Ramure des feuillus (src/game/models/bareTree.js), touffes de brins (nearGrass.js) et qualité graphique automatique
+// (src/game/webgl.js). Les bois : tests/grove.test.js ; le tapis d'herbe : tests/nearGrass.test.js.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
@@ -31,29 +31,13 @@ describe('ramure', () => {
   });
 });
 
-describe('tapis d\'herbe', () => {
+describe('touffes de brins', () => {
   it('une touffe a des brins entiers, même décrite en trois mesures (les scènes de soin)', () => {
     for (const shape of [{ blades: 5, wide: 0.9, tall: 0.62 }, { blades: 4, wide: 1, tall: 1, spread: 0.2, isPlain: true }]) {
       const { array } = grass.bladeTuft(shape).attributes.position;
       expect(array.length).toBeGreaterThan(0);
       expect(array.every(Number.isFinite)).toBe(true);
     }
-  });
-
-  it('rien sur ce qui est construit ; relu quand la ferme change ; le détail règle le nombre de touffes', () => {
-    let built = false;
-    const world = { heightAt: () => 0, meadowColor: (x, z, c) => c.setHex(0x62823c), grassShare: () => 1, builtBoxes: () => (built ? [{ x: -149, z: -149, hw: 3, hd: 3 }] : []) };
-    const carpet = grass.nearGrass(world, 'low');
-    const sh = { uniforms: {}, vertexShader: '', fragmentShader: '' };
-    carpet.mesh.material.onBeforeCompile(sh);
-    const share = () => sh.uniforms.tMeadow.value.image.data[3];
-    expect(share()).toBe(255);
-    built = true;
-    carpet.refresh();
-    expect(share()).toBe(0);
-    const all = carpet.mesh.count;
-    carpet.setDetail(0.5);
-    expect(carpet.mesh.count).toBe(Math.round(all / 2));
   });
 });
 

@@ -33,7 +33,7 @@ import { grassField } from './models/grassField.js';
 import { tallGrass } from './models/tallGrass.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
-import { groundSample } from './groundMask.js';
+import { groundSample, shadeFeet } from './groundMask.js';
 import { topOf } from './cameraClear.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmChristmas } from './farmChristmas.js'; // 🎄 le sapin, les lumières et la couronne, en décembre
@@ -53,7 +53,7 @@ import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
 import { tuftSpots } from './models/tuftSpots.js';
 import { addSeaside } from './models/seaside.js'; // 🌊 la mer, la plage, le phare
-import { tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes herbes, foin, trèfle
+import { MEADOW_MEAN, tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes herbes, foin, trèfle
 import { swellNormals } from './meadowSwell.js';
 import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
 import { AmbientLife, lampHalos } from './ambientLife.js';
@@ -139,6 +139,10 @@ const TALL_GRASS_REACH = 75;
 
 // Ombre de contact au pied des arbres, des arbustes et des rochers : rayon (m à l'échelle 1), jusqu'à CONTACT_REACH m.
 const TREE_CONTACT = 1.7;
+// Clarté de l'herbe haute au pied des clôtures et des arbres (celle du pré : 1).
+const FOOT_LIGHT = 1.5;
+// Demi-largeur au sol d'un tronc et d'un rocher (part de leur taille).
+const FOOT_SIZE = { trunk: 0.16, rock: 0.7 };
 const BUSH_CONTACT = 1.15;
 const ROCK_CONTACT = 1.5;
 const CONTACT_REACH = 120;
@@ -889,6 +893,7 @@ void main() {
       };
       g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15, colorAt }));
       if (!white) {
+        this.shadeFeet({ trees: [...standing, ...orchard], rocks: rockSpots });
         g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
         this.carpet = nearGrass(this, this.quality);
         this.carpet.setDetail(this.detail.share);
@@ -897,7 +902,8 @@ void main() {
       }
       // (l'hiver, là où il gèle, l'herbe haute n'est plus que de la paille)
       const isStraw = white || (season === 'winter' && this.snowable);
-      this.plantMeadow({ trees: [...standing, ...orchard], color: isStraw ? SNOW_STRAW : tuftColor, isFree, grassy });
+      const footColor = new THREE.Color(tuftColor).multiply(MEADOW_MEAN).multiplyScalar(FOOT_LIGHT).getHex();
+      this.plantMeadow({ trees: [...standing, ...orchard], color: isStraw ? SNOW_STRAW : footColor, isFree, grassy });
       this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
@@ -909,6 +915,14 @@ void main() {
     groundFacades(g);
     this.dressForSeason(g);
     this.scene.add(g);
+  }
+
+  /** Un peu d'ombre et de l'herbe plus haute au pied des clôtures, des arbres et des pierres (carte du sol : groundMask.js). */
+  shadeFeet({ trees, rocks }) {
+    const mask = this.ground.look?.mask;
+    if (!mask) return;
+    const foot = (share) => ({ x, z, s }) => ({ x, z, hw: s * share, hd: s * share });
+    shadeFeet(mask, [...this.fences, ...trees.map(foot(FOOT_SIZE.trunk)), ...rocks.map(foot(FOOT_SIZE.rock))]);
   }
 
   /** Herbe haute au pied des clôtures et des arbres, fleurs des champs par plaques. */
@@ -955,11 +969,11 @@ void main() {
   }
 
 
-  /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
-  grassShare(x, z) {
+  /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé (sauf si withPaths est faux), ni sable de la plage, ni eau (meadowMap.js). */
+  grassShare(x, z, withPaths = true) {
     if (this.isWater(x, z) || this.onBeach(x, z)) return 0;
     if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
-    if (Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
+    if (!withPaths || Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
   }
 

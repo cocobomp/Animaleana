@@ -21,7 +21,7 @@ const ROOT_SHADE = 0.5;
 // Clarté d'une touffe posée sur le pré : ses pieds sont à l'ombre, ses pointes au soleil ; en moyenne, celle du sol.
 const TUFT_LIGHT = 1.28;
 // Couleur de la paille (brins et touffes sèches, sRGB) : la part de touffes sèches vient de la saison (opts.dry).
-const STRAW = 0xb4a46a;
+const STRAW = 0x9c9258;
 
 /**
  * Une touffe : brins fins de 3 triangles (pied, milieu courbé, pointe) ou d'un seul (plus courts que plain m), normales
@@ -111,8 +111,8 @@ export function grassField(spots, color, { dry: dryShare = 0.15, colorAt = null 
       if (colorAt) colorAt(p.x, p.z, c).multiplyScalar(TUFT_LIGHT);
       else c.setHex(color);
       tintHSL(c, ((p.r * 5) % 0.04) - 0.02, ((p.r * 3) % 0.1) - 0.04, ((p.r * 11) % 0.1) - 0.04);
-      // (touffe sèche : paille plus ou moins mêlée de vert)
-      if (dryness < dryShare) c.lerp(straw, 0.55 + 0.45 * ((p.r * 37) % 1));
+      // (touffe sèche : paille plus ou moins mêlée de vert ; toute jaune, elle se découpait sur le pré)
+      if (dryness < dryShare) c.lerp(straw, 0.3 + 0.5 * ((p.r * 37) % 1));
       im.setColorAt(i, c);
     });
     im.computeBoundingSphere();

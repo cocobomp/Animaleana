@@ -123,7 +123,7 @@ export function canada(world, b) {
   const straw = hay();
   for (const [x, z, r] of [[-84, 30, 0.4], [-90, 38, 1.2], [-97, 31, 0.1], [-88, 48, 2], [-101, 45, 0.7], [-108, 36, 1.5], [-96, 57, 0.9]]) {
     b.add(roundBale(1, 1.7, x), straw, at(world, x, z), [0, r, 0]);
-    world.colliders.push({ x, z, hw: 0.9, hd: 0.9 });
+    world.colliders.push({ x, z, hw: 0.9, hd: 0.9, small: true });
   }
 }
 
@@ -157,7 +157,7 @@ function geyser(world, b, group) {
   sinter(world, b, crust, [x, z - 6], 6.4, 0.3);
   sinter(world, b, plain(0xd6d0c0, 0.8), [x, z - 6], 4, 0.46);
   b.add(new THREE.CircleGeometry(2.7, 28).rotateX(-Math.PI / 2), plain(0x2f8f9c, 0.08, { envMapIntensity: 1.2 }), [px, y + 0.47, pz]);
-  world.colliders.push({ x, z: z - 6, hw: 4, hd: 4 });
+  world.colliders.push({ x, z: z - 6, hw: 4, hd: 4, small: true });
   const steam = plume({ count: 26, tall: 15, wide: 5, thick: 0.6, pace: 0.07, drift: 7 });
   const jet = plume({ count: 44, tall: 22, wide: 2.6, thick: 0.95, pace: 0.55, drift: 2.5, gate: eruption });
   for (const m of [steam, jet]) {
@@ -185,7 +185,7 @@ export function iceland(world, b, group) {
     const [x, z] = [-76 - ((i * 37) % 46), 14 + ((i * 53) % 50)];
     const s = 0.9 + ((i * 7) % 10) * 0.22;
     lava.push({ x, z, y: world.heightAt(x, z) - s * 0.2, s, flat: 0.62, r: i });
-    if (s > 1.5) world.colliders.push({ x, z, hw: s * 0.8, hd: s * 0.8 });
+    if (s > 1.5) world.colliders.push({ x, z, hw: s * 0.8, hd: s * 0.8, small: true });
   }
   group.add(boulders(lava, { color: new THREE.Color(0x5e5955), moss: new THREE.Color(0x7a8538), detail: 3 }));
   const black = plain(0x3d3a38, 0.95);

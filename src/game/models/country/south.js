@@ -81,7 +81,7 @@ function corral(world, b) {
     const [x, z] = [EAST.x + Math.cos(a) * R, EAST.z + Math.sin(a) * R];
     const h = 1.9 + Math.sin(i * 7) * 0.18;
     b.add(new THREE.CylinderGeometry(0.13, 0.16, h + 0.4, 6), post, at(world, x, z, h / 2 - 0.2), [Math.sin(i * 3) * 0.05, 0, Math.cos(i * 5) * 0.05]);
-    if (i % 5 === 0) world.colliders.push({ x, z, hw: 1.7, hd: 1.7 });
+    if (i % 5 === 0) world.colliders.push({ x, z, hw: 1.7, hd: 1.7, small: true });
   }
   b.add(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 8), post, at(world, EAST.x, EAST.z, 1.4));
   for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.2, 0.24, 4.2, 8), post, at(world, EAST.x - R, EAST.z + s * 1.9, 1.9));

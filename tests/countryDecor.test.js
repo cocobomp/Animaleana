@@ -16,6 +16,7 @@ import { fakeDocument } from './fixtures/careCtx.js';
 const BUDGET = { calls: 60, triangles: 60000 };
 const TALL = 1.9; // (m : ce qui se voit par-dessus l'herbe)
 const FAR = 25; // (m : au-delà de la cour)
+const BUILDING = 5; // (m : plus haut, c'est un bâtiment ; le portail du corral, deux poteaux et une traverse, monte à 4,5 m)
 
 /** Un monde plat, le strict nécessaire. */
 function decorOf(id) {
@@ -70,6 +71,27 @@ describe('le décor des pays', () => {
       for (const c of world.colliders) expect(Math.hypot(c.x, c.z) + Math.max(c.hw, c.hd)).toBeGreaterThan(26);
     });
   }
+});
+
+describe('la caméra derrière la joueuse', () => {
+  it('passe au-dessus des obstacles bas, et aucun bâtiment n\'est dit bas', () => {
+    expect(decorOf('japon').world.colliders.some((c) => c.small)).toBe(true); // (les rizières)
+    const v = new THREE.Vector3();
+    for (const id of PLACE_IDS) {
+      const { world, group } = decorOf(id);
+      const low = world.colliders.filter((c) => c.small);
+      const over = [];
+      group.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.userData.tall) return; // (tall : panaches et ailes)
+        const p = o.geometry.attributes.position;
+        for (let i = 0; i < p.count; i += 3) {
+          v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+          if (v.y > BUILDING && low.some((c) => Math.abs(v.x - c.x) < c.hw && Math.abs(v.z - c.z) < c.hd)) over.push([id, v.x, v.y, v.z]);
+        }
+      });
+      expect(over.slice(0, 3)).toEqual([]);
+    }
+  });
 });
 
 describe('le décor par quart d\'horizon', () => {

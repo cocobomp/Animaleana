@@ -28,6 +28,8 @@ const STRIPES = [0xb0473a, 0x3f6f97, 0xd0a13e, 0x4c8a78];
 /** Brise-lames : z de chaque file de pieux. */
 const GROYNES = [-27, 31, 58];
 const POST = { every: 0.62, from: -5, to: 13 };
+/** Rayon (m) sous lequel la caméra passe par-dessus un rocher. */
+const LOW_ROCK = 2.4;
 /** Oyats : touffes selon la qualité, étendue (m, de part et d'autre), z du sentier qui descend. */
 const OYATS = { high: 1100, low: 480, color: 0x93a06a, along: 80, path: 5 };
 
@@ -147,7 +149,8 @@ function groynes(world, b) {
       b.add(new THREE.CylinderGeometry(0.13, 0.15, tall - y + 0.5, 7), old, [x, (tall + y - 0.5) / 2, pz], [lean, 0, lean]);
       b.add(new THREE.CylinderGeometry(0.165, 0.18, 1, 7), wet, [x, Math.max(y, SEA_LEVEL - 0.3) + 0.3, pz], [lean, 0, lean]);
     }
-    world.colliders.push({ x: coast + (POST.from + POST.to) / 2, z, hw: (POST.to - POST.from) / 2, hd: 0.3 });
+    // (small, ici et plus bas : trop bas pour gêner la caméra, qui passe au-dessus au lieu de grimper)
+    world.colliders.push({ x: coast + (POST.from + POST.to) / 2, z, hw: (POST.to - POST.from) / 2, hd: 0.3, small: true });
   }
 }
 
@@ -176,12 +179,12 @@ export function addSeaside(world, group) {
   });
   const [bx, bz] = [50.2, 5.4];
   rowboat(b, ground(world, bx, bz, 0.02), 0.7);
-  world.colliders.push({ x: bx, z: bz, hw: 2.2, hd: 1.4 });
+  world.colliders.push({ x: bx, z: bz, hw: 2.2, hd: 1.4, small: true });
   groynes(world, b);
   lighthouse(group);
   const rocks = rockSpots(world);
   group.add(boulders(rocks, { waterline: SEA_LEVEL }), foamRings(surfRocks(rocks), SEA_LEVEL));
-  for (const r of rocks) if (r.x < shoreX(r.z) + 12) world.colliders.push({ x: r.x, z: r.z, hw: r.s * 0.8, hd: r.s * 0.8 });
+  for (const r of rocks) if (r.x < shoreX(r.z) + 12) world.colliders.push({ x: r.x, z: r.z, hw: r.s * 0.8, hd: r.s * 0.8, small: r.s < LOW_ROCK });
   for (const [x, z, turn, size, sails, hull] of SAILS) {
     const boat = sailboat({ sails, hull });
     boat.position.set(x, SEA_LEVEL, z);

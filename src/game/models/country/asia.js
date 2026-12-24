@@ -91,7 +91,7 @@ function ricePaddies(world, b, group) {
   }
   for (let i = 0; i <= cols; i++) b.add(beam(0.9, 0.8, hd * 2 + 0.9, 0.3), M.bank, [cx - hw + i * w, 0.2, cz]);
   for (let k = 0; k <= rows; k++) b.add(beam(hw * 2 + 0.9, 0.8, 0.9, 0.3), M.bank, [cx, 0.21, cz - hd + k * d]);
-  world.colliders.push({ x: cx, z: cz, hw: hw + 0.6, hd: hd + 0.6 });
+  world.colliders.push({ x: cx, z: cz, hw: hw + 0.6, hd: hd + 0.6, small: true });
   group.add(grassField(young, 0x86b23e, { dry: 0 }));
 }
 

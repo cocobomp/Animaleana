@@ -38,9 +38,10 @@ export const TONE_EXPOSURE = 1.25;
 
 // Étalonnage de l'image de la ferme, dans la courbe de tons elle-même (rien à payer en plus, même sur téléphone) :
 // un peu de contraste, des ombres à peine froides et des lumières chaudes ; les couleurs déjà très vives sont retenues
-// (les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les scènes de soin, les
-// vignettes et l'aperçu de l'avatar gardent la courbe neutre.
-const GRADE = { contrast: 0.18, saturation: 1.12, tame: 0.3, blue: 0.2, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
+// (les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les verts vifs (herbe et feuillages
+// au soleil) tirent vers l'olive, comme sur une photo : moins saturés (green), plus jaunes (olive), à peine plus sombres
+// (deep) ; dans l'ombre, ils gardent leur couleur. Les scènes de soin, les vignettes et l'aperçu de l'avatar gardent la courbe neutre.
+const GRADE = { contrast: 0.18, saturation: 1.12, tame: 0.3, blue: 0.2, green: 0.2, olive: 0.3, deep: 0.07, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
 const FARM_EXPOSURE = 1.06;
 // La courbe de Neutral, qui commence bien plus tôt à retenir les clairs (elle : 0,76). En plein soleil, un cheval blanc,
 // un mur ou le sable reçoivent plus de deux fois ce que l'écran peut montrer : ils finissaient en aplats blancs.
@@ -66,7 +67,10 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
   float gSat = ( gMax - min( color.r, min( color.g, color.b ) ) ) / max( gMax, 1e-4 );
   // (le bleu, celui de la lumière du ciel dans les ombres, est retenu plus que les autres couleurs)
   float gBlue = clamp( ( color.b - max( color.r, color.g ) ) / max( gMax, 1e-4 ) * 4.0, 0.0, 1.0 );
-  color = max( vec3( 0.0 ), mix( vec3( gL ), color, ${GRADE.saturation.toFixed(2)} - ${GRADE.tame.toFixed(2)} * gSat * gSat - ${GRADE.blue.toFixed(2)} * gBlue ) );
+  float gGreen = smoothstep( 0.3, 0.8, ( color.g - max( color.r, color.b ) ) / max( gMax, 1e-4 ) ) * smoothstep( 0.02, 0.2, gL );
+  color.r += ${glsl(GRADE.olive)} * gGreen * ( color.g - color.r );
+  color = max( vec3( 0.0 ), mix( vec3( gL ), color, ${GRADE.saturation.toFixed(2)} - ${GRADE.tame.toFixed(2)} * gSat * gSat - ${GRADE.blue.toFixed(2)} * gBlue - ${GRADE.green.toFixed(2)} * gGreen ) );
+  color *= 1.0 - ${glsl(GRADE.deep)} * gGreen;
   color *= mix( ${glsl3(GRADE.shade)}, ${glsl3(GRADE.lit)}, smoothstep( 0.0, 0.5, gL ) );
   vec3 g = sqrt( min( color, vec3( 1.0 ) ) );
   g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${GRADE.contrast.toFixed(2)} );

@@ -5,7 +5,10 @@ import { t } from '../i18n.js';
 import { breedLabel } from './crossName.js';
 import { h } from './dom.js';
 
-const EDGE = { side: 10, top: 96, bottom: 250 }; // (px)
+const SIDE = 10; // (px)
+const LOW = 480; // (px) : un téléphone couché
+// La place laissée en haut (les compteurs) et en bas (le joystick, les boutons), debout et couché (px).
+const EDGES = { tall: { top: 96, bottom: 250 }, low: { top: 10, bottom: 160 } };
 const CLOSE_MS = 220;
 
 /** pet : l'animal dont il parle (ou null) ; onAnswer : elle a répondu. */
@@ -18,8 +21,9 @@ export function sayBubble({ id, pet, onAnswer }) {
   return {
     place(x, y, isShown) {
       const w = el.offsetWidth;
-      const left = Math.min(window.innerWidth - EDGE.side - w, Math.max(EDGE.side, x - w / 2));
-      const top = Math.min(window.innerHeight - EDGE.bottom, Math.max(EDGE.top + el.offsetHeight, y));
+      const edge = window.innerHeight < LOW ? EDGES.low : EDGES.tall;
+      const left = Math.min(window.innerWidth - SIDE - w, Math.max(SIDE, x - w / 2));
+      const top = Math.max(edge.top + el.offsetHeight, Math.min(window.innerHeight - edge.bottom, y));
       el.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
       el.style.setProperty('--tip', `${Math.round(Math.min(w - 22, Math.max(22, x - left)))}px`);
       el.classList.toggle('is-on', isShown);

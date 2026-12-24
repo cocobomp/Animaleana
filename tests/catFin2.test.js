@@ -11,6 +11,7 @@ import { catLookWithBreed } from '../src/sim/catLook.js';
 import { SPECIES } from '../src/sim/species.js';
 import { resolveLook } from '../src/sim/animal.js';
 import { loadRealCatGltf } from './fixtures/realCatGltf.js';
+import { skinCount } from '../src/game/models/furLocks.js';
 
 // (machine chargée : construire et animer un chat prend parfois plusieurs secondes)
 vi.setConfig({ testTimeout: 180000 });
@@ -42,7 +43,7 @@ function skinBox(md, step = 2) {
   const m = md.coatMesh;
   let lo = Infinity;
   let hi = -Infinity;
-  for (let i = 0; i < m.geometry.attributes.position.count; i += step) {
+  for (let i = 0; i < skinCount(m.geometry); i += step) {
     m.getVertexPosition(i, _v).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
     lo = Math.min(lo, _v.y);
     hi = Math.max(hi, _v.y);
@@ -269,7 +270,7 @@ describe('pompon du bobtail', () => {
 function legFlips(md, clip, t) {
   const g = md.coatMesh.geometry;
   const idx = g.index.array;
-  const n = g.attributes.position.count;
+  const n = skinCount(g);
   const si = g.attributes.skinIndex.array;
   const sw = g.attributes.skinWeight.array;
   const N = g.attributes.normal.array;
@@ -611,7 +612,7 @@ describe('collier lié à la peau', () => {
     const on = md.uniforms.cCollarR.value.w;
     md.root.updateMatrixWorld(true);
     const out = [];
-    for (let i = 0; i < geo.attributes.position.count; i++) {
+    for (let i = 0; i < skinCount(geo); i++) {
       const t = new THREE.Vector3().fromBufferAttribute(geo.attributes.position, i);
       if (cc && on) t.add(new THREE.Vector3(cc.getX(i), cc.getY(i), cc.getZ(i)).multiplyScalar(on));
       m.applyBoneTransform(i, t);
@@ -621,7 +622,7 @@ describe('collier lié à la peau', () => {
   };
   const verts = (m) => {
     const out = [];
-    for (let i = 0; i < m.geometry.attributes.position.count; i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld));
+    for (let i = 0; i < skinCount(m.geometry); i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld));
     return out;
   };
   const near = (S, q) => {
@@ -704,13 +705,13 @@ describe('foulard et nœud du salon', () => {
     const verts = (m) => {
       md.root.updateMatrixWorld(true);
       const out = [];
-      for (let i = 0; i < m.geometry.attributes.position.count; i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld));
+      for (let i = 0; i < skinCount(m.geometry); i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld));
       return out;
     };
     const skin = () => {
       const m = md.coatMesh;
       const out = [];
-      for (let i = 0; i < m.geometry.attributes.position.count; i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld));
+      for (let i = 0; i < skinCount(m.geometry); i++) out.push(m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld));
       return out;
     };
     const sc = md.root.matrixWorld.getMaxScaleOnAxis();

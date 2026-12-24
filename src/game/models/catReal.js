@@ -26,11 +26,13 @@ import { pickIdlePose } from '../../sim/catPoses.js';
 import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
+import { freeBelly } from './catBelly.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
 import { catCardLand, catTrim, makeCatCards } from './catCards.js';
 import { LID_HALF } from './catLids.js';
+import { catLocks, catLockShare } from './catLocks.js';
 import { CURL_CHANCE, followContact, lowerHead, raiseHead } from './catSleep.js';
 import { freeCardShapes } from './furCards.js';
 import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
@@ -103,6 +105,7 @@ export function realCatBase(gltf, kind) {
     (o) => !!(o.userData.lod || o.parent?.userData?.lod || /cat_lod/.test(o.name) || /cat_lod/.test(o.parent?.name ?? '')),
   );
   const { names, index, parent, heads, rotW, prims } = R;
+  freeBelly(prims.coat, R);
   const nb = names.length;
   const B = (n) => index.get(n) ?? -1;
   const desc = (i, set = new Set()) => {
@@ -1084,7 +1087,7 @@ function releaseShape(S) {
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
     freeCardShapes(x.cards);
-    for (const g of [x.coatGeo, x.eyeGeo, x.lidGeo, x.tuftGeo, x.lodCoat, x.lodEye, x.pomGeo]) g?.dispose();
+    for (const g of [x.coatGeo, x.eyeGeo, x.lidGeo, x.tuftGeo, x.lodCoat, x.lodEye, x.pomGeo, x.lockCoat, x.lockLod]) g?.dispose();
   }
 }
 
@@ -1123,8 +1126,12 @@ function shapeFor(base, B) {
   S = { key, B, D, heads: D.heads, users: 1, cards: new Map() };
   S.coatGeo = geo(D.pos, D.nrm, coat, base.attrs);
   if (D.stubK) stubSkin(S.coatGeo, base, D.stubK, D.pos, D.heads[base.tailBones[0]]);
+  const locks = D.stubK ? null : catLocks(base, S.coatGeo, B);
+  if (locks) S.coatGeo = locks.geo;
   S.eyeGeo = base.prims.eye ? geo(D.eyePos, D.eyeNrm, base.prims.eye, base.eyeAttrs) : null;
   S.lodCoat = lodGeo(S.coatGeo, coat.lodIndex);
+  // (pelages à mèches, catLocks.js : au près, au loin)
+  if (locks) [S.lockCoat, S.lockLod] = [S.coatGeo, S.lodCoat].map((g) => g && locks.wear(g));
   S.lodEye = S.eyeGeo ? lodGeo(S.eyeGeo, base.prims.eye.lodIndex) : null;
   // Pompon du bobtail : ses seuls triangles (couches de poil du pompon). Les couches tirées sur tout le pelage — corps ras,
   // jeté au fragment — redessinaient trois fois le chat entier pour une boule de 3 cm.
@@ -1640,6 +1647,11 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     for (const sm of shells) sm.visible = isNear && !model.cards;
     if (tuftMesh) tuftMesh.visible = !model.lodLevel && !model.cards;
   };
+  // Pelage dessiné : au près ou au loin, avec les mèches du contour (catLocks.js) sauf dans les gros plans des soins.
+  const wearCoat = () => {
+    const [full, low] = isCloseUp || !S.lockCoat ? [S.coatGeo, S.lodCoat] : [S.lockCoat, S.lockLod];
+    coatMesh.geometry = model.lodLevel ? low : full;
+  };
   const dressFur = () => {
     model.cards?.dispose();
     model.cards = isCloseUp ? makeCatCards({
@@ -1736,6 +1748,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     setFurCloseUp(on) {
       isCloseUp = !!on;
       dressFur();
+      wearCoat();
     },
     uniforms,
     coatPlan: plan,
@@ -1770,10 +1783,11 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     isNear = !l && near;
     showFur();
     if (isSame) return;
-    coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
+    wearCoat();
     if (eyeMesh) eyeMesh.geometry = l ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
     whiskers.visible = !l;
   };
+  wearCoat();
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => {
     setCatCoat(uniforms, catCoatPlan(lk2, breedById(lk2.breed ?? look.breed), B.kitten));
@@ -2116,9 +2130,7 @@ function collarStand(model, base, S, C, N, X, Y, rx, ry) {
     cmp[i * 4 + 2] = q.z;
   }
   const attr = new THREE.BufferAttribute(cmp, 4);
-  S.coatGeo.setAttribute('cmpCollar', attr);
-  S.lodCoat?.setAttribute('cmpCollar', attr);
-  S.pomGeo?.setAttribute('cmpCollar', attr);
+  for (const g of [S.coatGeo, S.lodCoat, S.pomGeo, S.lockCoat, S.lockLod]) g?.setAttribute('cmpCollar', attr);
   // (paupières : même shader, rien sous la bande — l'attribut à sa valeur neutre plutôt qu'absent)
   if (S.lidGeo && !S.lidGeo.attributes.cmpCollar) {
     const nl = S.lidGeo.attributes.position.count;
@@ -3635,6 +3647,7 @@ export function animateRealCat(e, dt, sad) {
     const far = gfx.quality === 'high' ? CAT_LOD_DIST.high : CAT_LOD_DIST.low;
     const dist = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / Math.max(0.15, e.scale);
     md.setLod(dist > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, dist < CAT_SHELL_DIST);
+    md.bounds.lockShare = catLockShare(dist, gfx.quality, { cut: md.uniforms.cCut.value.x, fur: md.build.fur });
   }
   // Hors du champ et livré à lui-même : animé une image sur OFFSCREEN_STEP avec le temps cumulé (jamais quand une
   // activité le guide, qu'il est porté, sur la table du salon ou perché sur une barrière).

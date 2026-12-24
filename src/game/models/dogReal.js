@@ -24,9 +24,11 @@ import { giveBelly } from './roundBelly.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
 import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { makeDogCards } from './dogCards.js';
+import { dogLocks, dogLockShare } from './dogLocks.js';
 import { freeCardShapes } from './furCards.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { lidShape, markLids } from './dogEyes.js';
+import { closedLids } from './dogLids.js';
 import { paintNose } from './dogNose.js';
 import { findClaws, measureFeet, trimClaws } from './dogFeet.js';
 import { DogTongue } from './dogTongue.js';
@@ -37,6 +39,7 @@ import { sculptDogHead, withoutTexels } from './dogSculpt.js';
 import { neckShave, shaveCoat } from './dogShave.js';
 import { curlPose, layCurl } from './dogSleep.js';
 import { shapeTail, tailLength } from './dogTail.js';
+import { drawLocks, skinCount } from './furLocks.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -808,7 +811,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
-    for (const g of [x.coatGeo, x.eyeGeo, x.earGeo, x.lodCoat, x.lodEye]) g?.dispose();
+    for (const g of [x.coatGeo, x.eyeGeo, x.earGeo, x.lodCoat, x.lodEye, x.shutEye, x.lockCoat, x.lockLod]) g?.dispose();
     freeCardShapes(x.cards);
   }
 }
@@ -1742,19 +1745,24 @@ function shapeFor(base, B) {
   const pom = buildPompons(base, D, B);
   const parts = ears || pom ? partLayout(base, D, B, ears, pom) : null;
   S.coatGeo = parts ? mergedCoatGeo(base, D, parts, ears, pom, B) : geo(D.pos, D.nrm, coat, base.attrs);
+  const locks = dogLocks(base, S.coatGeo, { B, isParted: !!parts });
+  if (locks) S.coatGeo = locks.geo;
   S.eyeGeo = base.prims.eye ? geo(D.eyePos, D.eyeNrm, base.prims.eye, base.eyeAttrs) : null;
   S.earGeo = erectEars(base, D, B);
   delete D.skullEars;
   S.lodCoat = lodGeo(S.coatGeo, parts ? parts.lodIndex : coat.lodIndex);
-  if (parts) {
-    // (sans oreilles modelées, la fin des indices — leurs triangles — n'est pas dessinée)
-    if (!ears) S.lodCoat?.setDrawRange(0, parts.lodIndex.length - parts.earTris);
+  // (sans oreilles modelées, la fin des indices — leurs triangles — n'est pas dessinée)
+  if (parts && !ears) S.lodCoat?.setDrawRange(0, parts.lodIndex.length - parts.earTris);
+  // (pelages à mèches : au près, au loin)
+  if (locks) [S.lockCoat, S.lockLod] = [S.coatGeo, S.lodCoat].map((g) => g && locks.wear(g));
+  if (parts || locks) {
     // (positions et normales de la race : celles de la géométrie fusionnée, les n premiers sommets sont ceux du pelage —
     // gardées en double, elles doublaient la mémoire des races aux oreilles modelées)
     D.pos = S.coatGeo.attributes.position.array;
     D.nrm = S.coatGeo.attributes.normal.array;
   }
   S.lodEye = S.eyeGeo ? lodGeo(S.eyeGeo, base.prims.eye.lodIndex) : null;
+  S.shutEye = closedLids(base, D.eyePos);
   S.boneBox = emptyBoneBoxes(base.names.length);
   {
     const ga = S.coatGeo.attributes;
@@ -2375,9 +2383,10 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null };
   const coatMesh = new DogMesh(S.coatGeo, coatMat, hb);
   const meshes = [coatMesh];
+  const eyeMat = S.eyeGeo ? coatMaterial(base.prims.eye.material, uniforms, { role: 'keep' }) : null;
   let eyeMesh = null;
   if (S.eyeGeo) {
-    eyeMesh = new DogMesh(S.eyeGeo, coatMaterial(base.prims.eye.material, uniforms, { role: 'keep' }), hb);
+    eyeMesh = new DogMesh(S.eyeGeo, eyeMat, hb);
     meshes.push(eyeMesh);
   }
   if (S.earGeo) meshes.push(new DogMesh(S.earGeo, coatMat, hb));
@@ -2399,7 +2408,20 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   });
   // Mèches (furCards.js) : poil mi-long et long, dans les gros plans des soins ; elles remplacent les couches.
   let isCloseUp = false;
+  // Pelage dessiné : au près ou au loin, avec les mèches du contour (dogLocks.js) sauf dans ces gros plans.
+  const wearCoat = () => {
+    const [full, low] = isCloseUp || !S.lockCoat ? [S.coatGeo, S.lodCoat] : [S.lockCoat, S.lockLod];
+    coatMesh.geometry = model.lodLevel ? low : full;
+  };
   const grain = { contrast: coatMat.grain.z, relief: uniforms.cReliefK.value.clone() };
+  // Œil ouvert : le globe ; fermé : ses paupières de poil (dogLids.js).
+  let isShut = false;
+  const lookOut = () => {
+    if (!eyeMesh) return;
+    const open = model.lodLevel ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
+    eyeMesh.geometry = isShut ? S.shutEye : open;
+    eyeMesh.material = isShut ? coatMat : eyeMat;
+  };
   const dressFur = () => {
     model.cards?.dispose();
     model.cards = isCloseUp ? makeDogCards({
@@ -2480,6 +2502,11 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     bone,
     coatMesh,
     eyeMesh,
+    shutEyes: (on) => {
+      if (on === isShut) return;
+      isShut = on;
+      lookOut();
+    },
     shells,
     uniforms,
     coatPlan: plan,
@@ -2530,14 +2557,16 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     model.cards?.setShown(!l && near);
     if (l === model.lodLevel) return;
     model.lodLevel = l;
-    coatMesh.geometry = l ? S.lodCoat : S.coatGeo;
-    if (eyeMesh) eyeMesh.geometry = l ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
+    wearCoat();
+    lookOut();
   };
+  wearCoat();
   // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil, et quelques-unes en qualité
   // moyenne (furShells.js furShellCount).
   model.setFurCloseUp = (on) => {
     isCloseUp = !!on;
     dressFur();
+    wearCoat();
   };
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => {
@@ -2585,6 +2614,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   model.dispose = () => {
     if (disposed) return;
     disposed = true;
+    model.shutEyes(false); // (la matière de l'œil est libérée avec l'arbre)
     model.anim.dispose();
     shells.dispose();
     model.cards?.dispose();
@@ -2783,10 +2813,13 @@ class DogMesh extends THREE.SkinnedMesh {
 
   onBeforeRender() {
     if (this.dog?.anim) this.dog.anim.seen = true;
+    drawLocks(this.geometry, this.dog?.lockShare);
   }
 
   onBeforeShadow() {
     if (this.dog?.anim) this.dog.anim.seen = true;
+    // (les mèches ne font pas d'ombre : sur le poil d'à côté, de petites taches sales)
+    drawLocks(this.geometry, 0);
   }
 }
 
@@ -3638,7 +3671,7 @@ class RealDogAnim {
     this.headOff = head ? this.look.y * 0.5 - 0.12 * (st.pull ?? 0) : 0;
     // Chien de troupeau : tête basse, encolure tendue (« l'œil »).
     if (st.herd && moving) this.turn(neck, AX, 0.3);
-    // Clignement des yeux (shiba : paupières ; jack : globe aplati) ; yeux clos endormi.
+    // Clignement des yeux (shiba : paupières ; jack : dogLids.js) ; yeux clos endormi.
     this.blinkT -= dt;
     if (this.blinkT <= 0) {
       this.blink = 1;
@@ -3652,7 +3685,7 @@ class RealDogAnim {
       const up = b.name.startsWith('lidU');
       this.turn(b, AX, (up ? LID_SHUT.upper : LID_SHUT.lower) * closed);
     }
-    if (md.kind === 'jack') for (const e of this.eyes) e.scale.set(1, 1 - 0.85 * closed, 1);
+    if (md.kind === 'jack') md.shutEyes(closed > 0.5);
     // Oreilles : elles bougent vers ce qu'il écoute, se couchent quand il est triste ou endormi, se dressent au jeu.
     // Tête basse (renifler, manger, boire, dormir) : l'oreille tombante continue de pendre vers le sol au lieu de se
     // rabattre sur l'œil avec la tête ; l'oreille droite ne pointe plus à l'horizontale vers l'avant (moins redressée).
@@ -4420,7 +4453,7 @@ class RealDogAnim {
   /** Point le plus bas de la peau animée (repère du chien, _m : inverse de la racine), un sommet sur step. */
   skinLow(step = 3) {
     const m = this.model.coatMesh;
-    const n = m?.geometry.attributes.position.count ?? 0;
+    const n = m ? skinCount(m.geometry) : 0;
     let lo = Infinity;
     for (let i = 0; i < n; i += step) {
       const y = m.getVertexPosition(i, _q2v).applyMatrix4(m.matrixWorld).applyMatrix4(_m).y;
@@ -4599,6 +4632,7 @@ export function animateRealDog(e, dt, sad) {
     const far = gfx.quality === 'high' ? DOG_LOD_DIST.high : DOG_LOD_DIST.low;
     const d = _wv.setFromMatrixPosition(e.root.matrixWorld).distanceTo(horseView.eye) / Math.max(0.25, e.scale);
     md.setLod(d > far * (md.lodLevel ? 0.9 : 1) ? 1 : 0, d < FUR_SHELL_DIST);
+    md.bounds.lockShare = dogLockShare(d, gfx.quality, { isCovered: !!e.data?.gear?.blanket, kept: md.uniforms.cShellCut.value });
   }
   // Hors du champ et livré à lui-même : animé une image sur OFFSCREEN_STEP avec le temps cumulé.
   if (anim.frame !== horseView.frame) {

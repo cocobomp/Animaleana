@@ -78,7 +78,7 @@ function weighTriangles({ position, pose }, corners, n, hairAt) {
  * - len, width (m), dir (Vector3, sens du poil), lift (relevé, 0 à 1), droop (retombée), spread (désordre, rad), kind ;
  * - au choix, dense (mèches en plus ou en moins ici, × ; 1 sans) et les réglages d'une mèche (furLay.js).
  * count : nombre visé. pose : attribut de la peau dans la pose montrée (elle s'y étire : autant de mèches qu'il en faut).
- * Renvoie les racines, mélangées (les premières couvrent déjà tout l'animal), ou null.
+ * Renvoie les racines (tri, w : leur triangle et leur place dedans), mélangées (les premières couvrent déjà tout l'animal), ou null.
  */
 export function sowCards(geo, { at, count, seed = 7, pose = null }) {
   const { attributes } = geo;
@@ -105,7 +105,7 @@ export function sowCards(geo, { at, count, seed = 7, pose = null }) {
     const hair = at(root);
     if (!(hair?.len > 0)) continue;
     const skin = Object.fromEntries(Object.entries(root).map(([name, value]) => [name, value.slice()]));
-    roots.push({ ...hair, dir: hair.dir.clone(), skin, ...skinAt(attributes, tri, w), rnd: [rnd(), rnd(), rnd(), rnd(), rnd(), rnd()] });
+    roots.push({ ...hair, dir: hair.dir.clone(), skin, tri, w, ...skinAt(attributes, tri, w), rnd: [rnd(), rnd(), rnd(), rnd(), rnd(), rnd()] });
   }
   for (let i = roots.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));

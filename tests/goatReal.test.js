@@ -19,6 +19,7 @@ import { MODELS } from '../src/game/assets.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
 import { portraitSpec } from '../src/game/thumbScenes.js';
 import { loadRealGoatGltf, GOAT_FILE, glbJson } from './fixtures/realGoatGltf.js';
+import { skinCount } from '../src/game/models/furLocks.js';
 
 const BREEDS = SPECIES.goat.breeds.map((b) => b.id);
 const fixed = () => 0.42; // (tirages fixes : rien au hasard)
@@ -37,7 +38,7 @@ function lowest(md, step = 2, only = null) {
   md.root.updateMatrixWorld(true);
   const m = md.mesh;
   let lo = Infinity;
-  for (let i = 0; i < m.geometry.attributes.position.count; i += step) {
+  for (let i = 0; i < skinCount(m.geometry); i += step) {
     if (only && !only(i)) continue;
     m.getVertexPosition(i, _v).applyMatrix4(m.matrixWorld);
     lo = Math.min(lo, _v.y);

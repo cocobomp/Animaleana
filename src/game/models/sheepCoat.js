@@ -15,6 +15,7 @@ import * as THREE from 'three';
 
 import { isHigh } from '../gfx.js';
 import { addFarCoat, withFringe } from './farCoat.js';
+import { hideFlatLocks } from './furLocks.js';
 import { HOOF_CLEFT } from './ruminantHooves.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
@@ -404,6 +405,7 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
     addFarCoat(sh, { species: 'sheep', slot: FAR_SLOT, puff: 'sheepPuffW * (1.0 - sState.x)' });
+    hideFlatLocks(sh);
   };
   mat.customProgramCacheKey = () => `sheep-wool-v12${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;

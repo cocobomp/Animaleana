@@ -12,7 +12,8 @@ export function holdShape(S) {
 }
 
 const freeShape = (S) => {
-  for (const geo of [S.geo, S.lodGeo, S.eyeGeo, S.eyeLod, ...(S.hair?.values() ?? []), ...(S.locks?.values() ?? [])]) geo?.dispose();
+  const fringed = [...(S.fringes?.races.values() ?? [])].flatMap(({ near, far }) => [near, far]);
+  for (const geo of [S.geo, S.lodGeo, S.eyeGeo, S.eyeLod, ...(S.hair?.values() ?? []), ...(S.locks?.values() ?? []), ...fringed]) geo?.dispose();
 };
 
 /** Une bête de moins porte la forme S. shapes : les formes gardées de ce modèle (clé → forme). */

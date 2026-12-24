@@ -374,7 +374,7 @@ describe('modèle 3D', () => {
     expect(s.sc).toBeCloseTo(1 / md.build.head, 2);
     // (le reste du pelage garde le repos commun ; les autres races gardent l'oreille de référence partagée)
     const lab = dog('labrador');
-    const cock = dog('golden');
+    const cock = dog('beagle');
     const Rl = md.coatMesh.geometry.attributes.cmpRest;
     const Rb = lab.coatMesh.geometry.attributes.cmpRest;
     expect(cock.coatMesh.geometry.attributes.cmpRest).toBe(Rb);

@@ -10,6 +10,7 @@ import { buildRealCowModel, animateRealCow, COW_LOD_DIST } from '../src/game/mod
 import { horseView } from '../src/game/models/horseReal.js';
 import { gfx } from '../src/game/gfx.js';
 import { buildGear } from '../src/game/gearModels.js';
+import { skinCount } from '../src/game/models/furLocks.js';
 import { SELF_SHADOW_GAP } from '../src/game/models/ruminantShadow.js';
 import { resolveLook, createAnimal, growthScale } from '../src/sim/animal.js';
 import { loadRealSheepGltf } from './fixtures/realSheepGltf.js';
@@ -194,7 +195,7 @@ describe('licol et masque anti-mouches sur la vraie tête (vache, taureau, veau,
     const out = [];
     const at = new Map();
     const v = new THREE.Vector3();
-    for (let i = 0; i < geo.attributes.position.count; i++) {
+    for (let i = 0; i < skinCount(geo); i++) {
       if (P.mask[i * 4 + 1] < 0.5 || /^ear/.test(names[P.domBone[i]]) || (md.realGoat && P.part[i * 4 + 2] > 0.3)) continue;
       md.mesh.getVertexPosition(i, v).applyMatrix4(md.mesh.matrixWorld);
       at.set(i, out.length);
@@ -487,7 +488,7 @@ describe('restes de mesures : se relever en marchant, col noir couché', () => {
     const m = md.mesh;
     const v = new THREE.Vector3();
     let lo = Infinity;
-    for (let i = 0; i < m.geometry.attributes.position.count; i += step) {
+    for (let i = 0; i < skinCount(m.geometry); i += step) {
       m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
       lo = Math.min(lo, v.y);
     }
@@ -853,7 +854,7 @@ describe('bouc : nettement plus grand et plus massif que la chèvre', () => {
       const mask = f.mesh.geometry.attributes.goatMask;
       const land = f.uniforms.gLand.value;
       let neck = 0, neckN = 0, neckMax = 0, other = 0;
-      for (let i = 0; i < pf.count; i++) {
+      for (let i = 0; i < skinCount(f.mesh.geometry); i++) {
         const d = Math.hypot(pm.getX(i) - pf.getX(i), pm.getY(i) - pf.getY(i), pm.getZ(i) - pf.getZ(i));
         const z = pf.getZ(i);
         if (mask.getY(i) > 0.9 || z < land.w - 0.2) other = Math.max(other, d);

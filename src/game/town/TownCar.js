@@ -8,6 +8,7 @@ import { crate, disposeVehicle } from '../models/vehicles.js';
 import { CAR_ACCENT, CAR_COLOR } from './bakedCar.js';
 import { cutWindow } from './openWindow.js';
 import { showShadow } from './petShadow.js';
+import { swissPlate } from './swissPlate.js';
 
 /** Le plancher, banquette rabattue (m). */
 export const FLOOR = 0.64;
@@ -29,6 +30,7 @@ export class TownCar extends TripVehicle {
     super(game, 'car', [], { color: CAR_COLOR, accent: CAR_ACCENT, isPlain: true });
     this.removeColliders();
     this.main.P.glass.opacity = CLEAR_GLASS;
+    this.main.P.plate.map = swissPlate();
     this.root.position.set(spot.x, game.world.heightAt(spot.x, spot.z), spot.z);
     this.root.rotation.y = spot.heading;
     this.heading = spot.heading;

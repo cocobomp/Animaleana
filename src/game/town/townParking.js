@@ -47,6 +47,7 @@ function parkedCars(b, world) {
     const forms = byColor.get(c.color) ?? byColor.set(c.color, carForms(c.color)).get(c.color);
     b.local([c.x, 0, c.z], c.heading, () => {
       b.add(forms.shiny.clone(), b.M.gloss);
+      b.add(forms.plate.clone(), b.M.gloss);
       b.add(forms.dull.clone(), b.M.paint);
       b.add(forms.glass.clone(), b.M.carGlass);
     });

@@ -10,6 +10,7 @@ const { openAnimalActions, openAnimalActivities, openTaskPicker } = await import
 const { createAnimal } = await import('../src/sim/animal.js');
 const { createProfile } = await import('../src/sim/profile.js');
 const { setLang, t } = await import('../src/i18n.js');
+const { iconName } = await import('../src/ui/icons.js');
 const css = readFileSync(new URL('../src/ui/animalMenu.css', import.meta.url), 'utf8');
 
 const item = (act, o = {}) => ({ act, icon: '🌾', label: act, run: () => {}, ...o });
@@ -217,5 +218,18 @@ describe('animalMenu', () => {
     const { ui, a } = setup('cat');
     const el = animalMenu(ui, a, [item('feed'), item('follow'), item('more')], { open: false, fresh: false });
     expect(el.classes.has('no-bar')).toBe(true);
+  });
+});
+
+describe('des icônes de la même famille', () => {
+  it('chaque tuile a une icône au trait : ni ballon, ni verre de lait en couleurs', () => {
+    const drawn = (b) => { const [x] = b.findAll('ba-icon')[0].children; return x.tagName === 'I-ICO' || !!iconName(x.textContent); };
+    for (const species of Object.keys(breeds)) {
+      const { ui, a } = setup(species, { product: 100 });
+      openAnimalActions(ui, a);
+      for (const b of buttons(ui)) expect(drawn(b), `${species} : ${label(b)}`).toBe(true);
+      openAnimalActivities(ui, a);
+      for (const b of buttons(ui)) expect(drawn(b), `${species} : ${label(b)}`).toBe(true);
+    }
   });
 });

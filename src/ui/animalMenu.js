@@ -4,6 +4,7 @@
 // cartes) ; les soins rares, le box et « Ma liste » sont dans « Plus… » (src/ui/panels.js).
 
 import { h, barLevel } from './dom.js';
+import { iconEl } from './icons.js';
 import { t, ta } from '../i18n.js';
 import { happiness, mood, isHurt } from '../sim/animal.js';
 import { needIcon } from './UI.js';
@@ -13,10 +14,12 @@ import './animalMenu.css';
 /** Le besoin que remplit chaque tuile de soin. */
 const CARE_NEED = { feed: 'hunger', water: 'thirst', pet: 'affection', brush: 'grooming', play: 'exercise', wash: 'hygiene', clean: 'hygiene', treat: null };
 const MAX_CARE = 6; // deux rangées de trois (la friandise, en septième, est dans « Plus… »)
-const LOW = 60; // en dessous, un besoin se montre (orange, puis rouge : barLevel)
+export const LOW = 60; // en dessous, un besoin se montre (orange, puis rouge : barLevel)
 const ALONE = ['energy', 'exercise']; // besoins sans tuile de soin : dits à côté de l'humeur
 const FOLDED = ['rideSide', 'bareback', 'saddle']; // les autres façons de monter, derrière la flèche
-const FACE = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
+/** Les emoji sans dessin ailleurs dans le jeu : ici, une icône au trait comme celle des autres tuiles. */
+const LINE_ICON = { '⚽': 'ball', '🥛': 'milk', '🧶': 'wool', '🌀': 'lunge', '👒': 'sunhat', '🍼': 'bottle' };
+export const FACE = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CHEVRON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
 const isWished = (it) => !!it?.cls?.includes('wish');
@@ -68,7 +71,7 @@ export function arrange(all) {
 }
 
 /** Une petite jauge sans chiffre (le chiffre est pour les lecteurs d'écran). */
-function gauge(need, value, cls = 'am-gauge') {
+export function gauge(need, value, cls = 'am-gauge') {
   const v = Math.round(value);
   return h('span', { class: `bar-track ${cls}`, role: 'img', 'aria-label': `${t(need)} ${v} %` },
     h('span', { class: `bar-fill ${barLevel(v)}`, style: { width: `${v}%` } }));
@@ -77,20 +80,28 @@ function gauge(need, value, cls = 'am-gauge') {
 /** Grisée, verte, cerclée d'or : les classes d'un bouton. */
 const look = (it) => [isOff(it) && 'off', it.primary && 'primary', it.cls].filter(Boolean).join(' ');
 
-/** Une tuile (ou une barre) : une grosse icône, un mot. extra : la jauge, ou la petite ligne des barres du haut. */
-function tile(it, { cls = 'am-tile', extra = null, press }) {
-  return h('button', { class: `big-action ${cls} ${look(it)}`, 'aria-disabled': isOff(it) ? 'true' : null, onClick: () => press(it) },
-    h('span', { class: 'ba-icon' }, it.icon), h('b', {}, it.label), extra);
+/** L'icône d'un bouton (« Seller » : une selle, pas une troisième tête de cheval). */
+function picture({ act, icon }) {
+  const name = act === 'saddle' ? 'saddle' : LINE_ICON[icon];
+  return name ? iconEl(name, icon) : icon;
 }
 
-/** Son humeur : un visage, un mot, la barre du bonheur, et ce qui lui manque sans qu'une tuile le dise. */
+/** Une tuile (ou une barre) : une grosse icône, un mot. extra : la jauge, ou la petite ligne des barres du haut. */
+export function tile(it, { cls = 'am-tile', extra = null, press }) {
+  return h('button', { class: `big-action ${cls} ${look(it)}`, 'aria-disabled': isOff(it) ? 'true' : null, onClick: () => press(it) },
+    h('span', { class: 'ba-icon' }, picture(it)), h('b', {}, it.label), extra);
+}
+
+/** L'humeur sur une ligne : un visage, un mot, la barre du bonheur (extra : à sa suite). */
+export function moodBar(face, word, value, extra = null) {
+  return h('div', { class: 'am-mood' }, h('span', { class: 'am-face' }, face), h('b', {}, word), gauge('happiness', value, 'am-happy'), extra);
+}
+
+/** L'humeur de l'animal, et ce qui lui manque sans qu'une tuile le dise. */
 function moodLine(a, care) {
   const m = mood(a);
   const low = ALONE.filter((n) => a.needs[n] < LOW && !care.some((it) => CARE_NEED[it.act] === n));
-  return h('div', { class: 'am-mood' },
-    h('span', { class: 'am-face' }, isHurt(a) ? '🩹' : FACE[m]),
-    h('b', {}, ta(`mood_${m}`, a)),
-    gauge('happiness', happiness(a), 'am-happy'),
+  return moodBar(isHurt(a) ? '🩹' : FACE[m], ta(`mood_${m}`, a), happiness(a),
     low.map((n) => h('span', { class: 'am-low' }, `${needIcon(n, a)} ${t(`need_${n}`)}`, gauge(`need_${n}`, a.needs[n]))));
 }
 

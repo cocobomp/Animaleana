@@ -1070,29 +1070,6 @@ kbd.kb-badge { display: none; }
   backdrop-filter: blur(6px);
 }
 #pause-banner[hidden] { display: none; }
-/* Bandeau « nouvelle version prête » (src/ui/updates.js) : au-dessus de tout, un tap pour recharger. */
-#update-banner {
-  position: fixed;
-  top: calc(10px + var(--safe-t));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 16px;
-  border-radius: 999px;
-  background: var(--primary);
-  color: #fff;
-  font-weight: 700;
-  box-shadow: var(--shadow);
-  max-width: calc(100vw - 20px);
-}
-#update-banner button { min-height: 40px; }
-#update-banner[hidden] { display: none; }
-@media (pointer: coarse) {
-  #update-banner { top: auto; bottom: calc(236px + var(--safe-b)); }
-}
 
 /* ---------- ma liste de tâches */
 #task-list {

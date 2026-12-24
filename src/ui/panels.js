@@ -1,6 +1,6 @@
 // Fenêtres du jeu : fiche d'un animal, liste, adoption, voyage, journal, petits boulots, réglages.
 
-import { checkForUpdate } from './updates.js';
+import { checkForUpdate, UPDATE_TEXTS } from './updates.js';
 import { dogTrainerSection, trainingBadge } from './dogTrainer.js'; // éducateur canin : séances dans la fiche, badge
 import { isTrainingClient } from '../sim/dogTrainer.js';
 import { h, bar, hexColor, isDesk, isPhone } from './dom.js';
@@ -878,14 +878,15 @@ export function openSettings(ui) {
         feedbackShown() ? h('button', { class: 'big', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,
         // 👪 Coin des parents (src/ui/parentsCorner.js) : les données, les parties, la politique de confidentialité.
         parentsButton(ui),
-        // Mise à jour du jeu installé (src/ui/updates.js) : cherche, puis bandeau « Recharger » si une version est prête.
+        // Mise à jour du jeu installé (src/ui/updates.js) : cherche, et l'ouvre tout de suite si elle est prête.
         // Pas dans l'appli des stores : ses mises à jour passent par l'App Store et Google Play.
         APP.native ? null : h('button', {
           class: 'big',
           onClick: async (e) => {
             e.currentTarget.disabled = true;
             const r = await checkForUpdate();
-            if (r !== 'ready') ui.toast(t(r === 'none' ? 'updateNone' : 'updateUnavailable'), 4500);
+            if (r === 'ready') return; // (le jeu repart avec elle)
+            ui.toast(t(UPDATE_TEXTS[r]), 4500);
             ui.renderPanel();
           },
         }, `🔄 ${t('updateCheck')}`),

@@ -10,7 +10,7 @@ import {
 import { deviceStore, restoreAsNew, restoreReplace, restoreOverBroken } from '../sim/saveStore.js';
 import { loadProfile } from '../sim/profile.js';
 import { playProfile } from './playProfile.js'; // ▶️ le voile « La ferme se prépare… », puis la partie
-import { checkForUpdate } from './updates.js';
+import { checkForUpdate, UPDATE_TEXTS } from './updates.js';
 import { APP, appPlatform } from '../native/platform.js'; // 📱 l'appli des stores : partage natif, pas de mise à jour du site
 import { shareSaveFile } from '../native/saveFiles.js';
 import { askParent } from './parentGate.js'; // 👪 dans l'appli, la feuille de partage ouvre d'autres applis
@@ -288,7 +288,7 @@ export async function restoreFromFile(ui, file, { broken = null } = {}) {
   restoreFlow(ui, parsed, show, { broken });
 }
 
-/** « 🔄 Rechercher une mise à jour », comme dans les Réglages (src/ui/updates.js : bandeau « Recharger » si prête). */
+/** « 🔄 Rechercher une mise à jour », comme dans les Réglages (src/ui/updates.js : le jeu repart avec elle si elle est prête). */
 function updateButton(ui) {
   return h('button', {
     class: 'primary big',
@@ -297,8 +297,7 @@ function updateButton(ui) {
       b.disabled = true;
       const r = await checkForUpdate();
       b.disabled = false;
-      if (r === 'ready') ui.hideModal(); // le bandeau « Nouvelle version prête · Recharger » est affiché
-      else ui.toast(t(r === 'none' ? 'sv_updateNone' : 'updateUnavailable'), 7000);
+      if (r !== 'ready') ui.toast(t(r === 'none' ? 'sv_updateNone' : UPDATE_TEXTS[r]), 7000);
     },
   }, `🔄 ${t('updateCheck')}`);
 }

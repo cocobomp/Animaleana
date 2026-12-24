@@ -183,11 +183,17 @@ export class Town {
     this.pack?.update(dt);
     this.park.update(dt);
     g.rig.occluders = g.interiors.inside ? null : this.crowns;
+    this.hideNames(!!this.focusNear(g.player.position));
     this.folk.show(!g.interiors.inside);
     this.folk.update(dt);
   }
 
   // ---------------------------------------------------------------- portes et boutons
+
+  /** Devant la voiture ou une porte, les noms de ses animaux s'effacent : le doigt touche ce qu'elle regarde. */
+  hideNames(on) {
+    for (const e of this.game.entities.values()) e.isNameless = on;
+  }
 
   /** Le bouton d'action : une porte ou la voiture, avant ses animaux (ils sont toujours à côté d'elle). */
   focusNear({ x, z }) {

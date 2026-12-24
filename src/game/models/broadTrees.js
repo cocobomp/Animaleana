@@ -26,8 +26,9 @@ const ROLL = 0.55;
 const LEAN = 0.7;
 // Part des cartes au cœur de la couronne, qui la ferment.
 const INNER = 0.2;
-// Une carte regarde dehors, plutôt de côté (part de la pente gardée), et un peu ailleurs que sa voisine.
-const LEVEL_OUT = 0.5;
+// Une carte regarde dehors, plutôt de côté (part de la pente gardée) ; sous la couronne, vers le sol : on passe dessous,
+// et une branche debout n'y serait qu'un trait. Et un peu ailleurs que sa voisine.
+const LEVEL_OUT = { side: 0.5, under: 1.5 };
 const ASKEW = 1.25;
 // Rien ne pend plus bas (m) : les chevaux et les vaches broutent tout ce qu'ils atteignent.
 const BROWSED = 2.2;
@@ -77,7 +78,8 @@ function sidesOf(rng, out, { size, isUpright, hang }) {
     const u = new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.3, rng() - 0.5).setLength(size);
     return [u, UP.clone().addScaledVector(out, 0.25).multiplyScalar(size * 1.15)];
   }
-  const face = new THREE.Vector3(out.x, out.y * LEVEL_OUT, out.z).normalize().add(new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.6, rng() - 0.5).multiplyScalar(ASKEW)).normalize();
+  const level = THREE.MathUtils.lerp(LEVEL_OUT.side, LEVEL_OUT.under, THREE.MathUtils.smoothstep(-out.y, 0.15, 0.6));
+  const face = new THREE.Vector3(out.x, out.y * level, out.z).normalize().add(new THREE.Vector3(rng() - 0.5, (rng() - 0.5) * 0.6, rng() - 0.5).multiplyScalar(ASKEW)).normalize();
   const u = new THREE.Vector3().crossVectors(UP, face).normalize().applyAxisAngle(face, (rng() - 0.5) * (isUpright ? 2 * ROLL : 6.28));
   const v = new THREE.Vector3().crossVectors(face, u);
   // (une image sur deux est retournée : on ne reconnaît pas la même branche)

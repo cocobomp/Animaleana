@@ -31,6 +31,9 @@ const LEADER_RADIUS = 0.38;
 // Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
 const BARK_BASE = new THREE.Color(0x988d82);
 const BARK_TIP = new THREE.Color(0xb3a698);
+const redOf = ({ r, g, b }) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace).r;
+/** Leur rouge, une fois dans la géométrie : l'ombre y lit l'âge du bois, donc sa finesse (treeShade.js). */
+export const BARK_TONE = { foot: redOf(BARK_BASE), tip: redOf(BARK_TIP) };
 // Photo de l'écorce : répétitions par mètre, autour et le long du bois (GLSL).
 const BARK_ACROSS = '1.5';
 const BARK_ALONG = '0.75';

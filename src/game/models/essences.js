@@ -22,7 +22,7 @@ export const SPECIES = {
   dwarfBirch: { form: 'broad', shapes: [1, 0], size: [0.62, 0.4], leaves: 'small', bark: 'birchBark', full: 0.8, lean: 0.22, tint: { spring: 0x93b258, summer: 0x6f9544, autumn: [0xd9a236, 0xc9782e], winter: null } },
   aspen: { form: 'broad', shapes: [2], size: [0.6, 1.2], leaves: 'small', bark: 'birchBark', full: 0.66, tint: { spring: 0x9cba5a, summer: 0x74964c, autumn: [0xf0b92c, 0xf4c93e, 0xe8a526], winter: null } },
   redMaple: { form: 'broad', shapes: [1, 2], size: [0.8, 0.62], leaves: 'maple', tint: { spring: [0xa8402e, 0x8fb04a], summer: [0x8e3428, 0x5f8f3e], autumn: [0xd2301e, 0xe0481f, 0xc4231c], winter: null } },
-  olive: { form: 'broad', shapes: [0, 1], size: [1.05, 0.6], leaves: 'narrow', full: 0.9, tint: EVER(0x7c8b73, 0x76846c) },
+  olive: { form: 'broad', shapes: [2, 1], size: [1.2, 0.68], leaves: 'narrow', full: 0.9, tint: EVER(0x767e66, 0x707860) },
   gum: { form: 'broad', shapes: [2, 0], size: [0.86, 1.45], leaves: 'hanging', bark: 'paleBark', full: 0.55, hang: true, tint: EVER(0x74896a, 0x74896a, 0x7c9068) },
   wattle: { form: 'broad', shapes: [1, 0], size: [0.8, 0.68], leaves: { spring: 'mimosa', winter: 'mimosa', other: 'narrow' }, full: 0.85, tint: { spring: 0xffffff, summer: 0x76905c, autumn: 0x76905c, winter: 0xffffff } },
   ombu: { form: 'broad', shapes: [0], size: [1.7, 1.12], leaves: 'broad', full: 1.25, tint: EVER(0x527638, 0x5d7a40) },

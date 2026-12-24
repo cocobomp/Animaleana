@@ -13,7 +13,7 @@ import { agaveGeometry, bushGeometry, heatherGeometry, pampasGeometry, tuftGeome
 import { neutralOf } from './treeAtlas.js';
 import { fadeCode } from './treeFade.js';
 import { farCellOf } from './treeFar.js';
-import { dappledShade } from './treeShade.js';
+import { treeShade } from './treeShade.js';
 
 // Clarté du feuillage pour une teinte donnée (le soleil du jeu est fort).
 const LEAF_GAIN = 0.85;
@@ -28,17 +28,28 @@ const UP = new THREE.Vector3(0, 1, 0);
 const WHITE = new THREE.Color(1, 1, 1);
 const frac = (x) => x - Math.floor(x);
 
-/** Les pièces d'un arbre : [géométrie, matière ('cards' ou 'bark')]. */
+/** Les pièces d'un arbre : [géométrie, matière ('cards' ou 'bark'), ombre (treeShade.js)]. */
 function partsOf(species, shape, detail, season) {
   const { form, bark, full, hang } = SPECIES[species];
   const leaves = leavesOf(species, season);
-  if (FORMS[form]) return [[FORMS[form](shape, detail, leaves), 'cards']];
-  if (form === 'bush') return [[bushGeometry(shape, detail, leaves), 'cards']];
+  if (FORMS[form]) return [[FORMS[form](shape, detail, leaves), 'cards', 'leaves']];
+  if (form === 'bush') return [[bushGeometry(shape, detail, leaves), 'cards', leaves ? 'leaves' : 'twigs']];
   const isPhoto = detail === 'near' && !bark;
-  const cards = [broadGeometry(shape, detail, { leaves, bark: isPhoto ? null : bark ?? 'bark', full, hang }), 'cards'];
-  if (!isPhoto) return [cards];
+  const cards = broadGeometry(shape, detail, { leaves, bark: isPhoto ? null : bark ?? 'bark', full, hang });
+  if (!isPhoto) return [[cards, 'cards', 'leaves']];
   // (de près, l'écorce photographiée ; nu, les rameaux fins sont aussi en volume)
-  return [[bareTreeGeometry(shape, leaves && gfx.quality !== 'high' ? FINEST_LEVEL - 1 : FINEST_LEVEL), 'bark'], cards];
+  const wood = bareTreeGeometry(shape, leaves && gfx.quality !== 'high' ? FINEST_LEVEL - 1 : FINEST_LEVEL);
+  return [[wood, 'bark', 'bark'], [cards, 'cards', leaves ? 'leaves' : 'twigs']];
+}
+
+/**
+ * L'allure d'une essence à cette saison : des arbres de même allure (le chêne et le hêtre, l'épicéa et le mélèze) partagent
+ * leurs maillages, donc leurs appels de dessin. Leur taille et leur teinte leur appartiennent.
+ */
+export function lookOf(species, shape, season) {
+  const { form, bark, full, hang } = SPECIES[species];
+  const leaves = leavesOf(species, season);
+  return [form, shape, leaves ?? 'nu', bark, leaves && full, hang].join('/');
 }
 
 /** L'arbre planté en p : essence, forme, matrice, teinte et silhouette lointaine. */
@@ -107,12 +118,12 @@ export function show(im, n) {
 
 /** Les maillages d'une essence à un détail. (L'herbe haute ne porte pas d'ombre : son pied est peint plus sombre.) */
 export function meshesOf({ species, shape, count, season }, detail, mats) {
-  return partsOf(species, shape, detail, season).map(([geo, kind]) => {
+  return partsOf(species, shape, detail, season).map(([geo, kind, shade]) => {
     const isGrass = SPECIES[species].form === 'tuft';
     const im = instances(geo, mats[kind], count, detail === 'near' && !isGrass);
     im.userData.isBark = kind === 'bark';
     im.userData.noOccluder = isGrass; // (de l'herbe devant les sabots ne gâche pas une photo)
-    if (kind === 'cards') im.customDepthMaterial = dappledShade(geo);
+    im.customDepthMaterial = treeShade(geo, shade);
     return im;
   });
 }

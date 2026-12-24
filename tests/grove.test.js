@@ -13,8 +13,9 @@ import { CELLS, SIZE } from '../src/game/models/treeAtlas.js';
 import { fadeByInstance, fadeCode } from '../src/game/models/treeFade.js';
 import { FAR_CELLS, FAR_SIZE, farCellOf, farTreeMaterial } from '../src/game/models/treeFar.js';
 import { treeMaterial } from '../src/game/models/treeMaterial.js';
+import { lookOf } from '../src/game/models/treeMeshes.js';
 import { clumps, drifts, firstSight, footSpots } from '../src/game/models/treePlan.js';
-import { dappledShade } from '../src/game/models/treeShade.js';
+import { treeShade } from '../src/game/models/treeShade.js';
 import { PLACES } from '../src/sim/places.js';
 
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -94,9 +95,15 @@ describe('les matières', () => {
     const far = grafted(fadeByInstance(farTreeMaterial({ capped: true })), 'standard');
     for (const word of ['treeRight.x * position.x', 'vMapUv = aCell.xy', 'normalMatrix * objectNormal', 'vTint = shownTint', 'vShown =']) expect(far.vertexShader).toContain(word);
     for (const word of ['tree.b', 'mipUv', 'float grain']) expect(far.fragmentShader).toContain(word);
-    const shade = grafted(dappledShade(new THREE.BoxGeometry()), 'depth');
-    for (const word of ['uniform vec4 uCrown', 'vRay = ']) expect(shade.vertexShader).toContain(word);
-    expect(shade.fragmentShader).toContain('discard');
+  });
+
+  it('l\'ombre est tachetée sous les feuilles, un demi-jour sous les rameaux nus, franche sous le fût', () => {
+    const sunny = { leaves: '< gap * vLeaf', twigs: '* gap) discard', bark: '* vThin) discard' };
+    for (const [kind, word] of Object.entries(sunny)) {
+      const shade = grafted(treeShade(new THREE.BoxGeometry(), kind), 'depth');
+      for (const part of ['uniform vec4 uCrown', 'vRay = ', 'vThin = ', 'vLeaf = ']) expect(shade.vertexShader).toContain(part);
+      expect(shade.fragmentShader).toContain(word);
+    }
   });
 
   it('sans mouvement demandé (gfx.calm), les branches ne bougent pas', () => {
@@ -159,6 +166,19 @@ describe('les distances', () => {
     g.frame(camera(0, 10), 0);
     g.frame(camera(0, 60), 16);
     expect(g.isFading).toBe(false);
+  });
+
+  it('des essences de même allure partagent leurs maillages, chacune à sa teinte', () => {
+    expect(lookOf('oak', 0, 'winter')).toBe(lookOf('beech', 0, 'winter'));
+    expect(lookOf('spruce', 1, 'summer')).toBe(lookOf('larch', 1, 'summer'));
+    expect(lookOf('oak', 0, 'winter')).not.toBe(lookOf('oak', 0, 'summer'));
+    expect(lookOf('oak', 1, 'summer')).not.toBe(lookOf('olive', 1, 'summer'));
+    const g = new Grove({ season: 'summer', capped: true });
+    g.plant('alpine', spots(12, 15), { spruce: 1, larch: 1 });
+    g.grow();
+    const near = shown(g.group);
+    expect(near.length).toBe(2); // (deux formes d'épicéa, prêtées au mélèze)
+    expect(new Set(near.flatMap((m) => Array.from({ length: m.count }, (_, i) => m.instanceColor.getY(i).toFixed(3)))).size).toBeGreaterThan(4);
   });
 
   it('un bois immobile (soins, route) : simple au-delà de la limite, sans ombre', () => {

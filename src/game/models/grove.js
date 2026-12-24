@@ -11,7 +11,7 @@ import { pickByWeight, SPECIES, woodsOf } from './essences.js';
 import { fadeByInstance, fadeCode } from './treeFade.js';
 import { farTreeMaterial, farTreeMesh } from './treeFar.js';
 import { treeMaterial } from './treeMaterial.js';
-import { fill, meshesOf, plantOne, show } from './treeMeshes.js';
+import { fill, lookOf, meshesOf, plantOne, show } from './treeMeshes.js';
 
 // Distances (m) à la caméra où l'arbre se simplifie ; il garde sa forme jusqu'à HOLD m de part et d'autre.
 const REACH = { low: { near: 29, mid: 78 }, high: { near: 46, mid: 130 } };
@@ -61,9 +61,9 @@ export class Grove {
       const species = p.species ?? pickByWeight(mix, frac(p.r * 23.7 + (p.turn === undefined ? p.s * 3.3 : 0)));
       const { shapes } = SPECIES[species];
       const shape = shapes[Math.floor(frac(p.r * 41.3) * shapes.length)];
-      const key = `${species}-${shape}`;
-      if (!this.kinds.has(key)) this.kinds.set(key, { species, shape, season: this.season, trees: [] });
-      this.kinds.get(key).trees.push(plantOne(p, { species, shape, season: this.season, tint: color }));
+      const look = lookOf(species, shape, this.season);
+      if (!this.kinds.has(look)) this.kinds.set(look, { species, shape, season: this.season, trees: [] });
+      this.kinds.get(look).trees.push(plantOne(p, { species, shape, season: this.season, tint: color }));
     }
     return this.group;
   }

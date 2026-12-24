@@ -37,6 +37,7 @@ import { ruminantSkin } from './hoofedSkin.js';
 import { giveMarks, setMarks } from './ownMarks.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
+import { giveFarBody } from './farBody.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import {
   cleanClips, emptyBoneBoxes, growBoneBoxes, measureSheep, sheepJoints, contactShadow, SheepMesh, RealSheepAnim, lying, smoothNormals, nurseSideOf, lodScale,
@@ -1118,6 +1119,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   giveBelly(model, uniforms, 'cow');
   giveWet(model, uniforms);
   giveMarks(model, uniforms, readSkin);
+  giveFarBody(model, 'cow');
   return model;
 }
 

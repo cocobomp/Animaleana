@@ -26,6 +26,7 @@ import { pickIdlePose } from '../../sim/catPoses.js';
 import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
+import { giveFarBody } from './farBody.js';
 import { freeBelly } from './catBelly.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
@@ -1848,6 +1849,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   giveBelly(model, uniforms, 'cat');
   giveWet(model, uniforms);
   giveMarks(model, uniforms, readSkin);
+  giveFarBody(model, 'cat');
   return model;
 }
 

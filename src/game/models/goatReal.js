@@ -29,6 +29,7 @@ import { makeGoatCards } from './goatCards.js';
 import { LONG_SKIRT, SKIN_UNDER_HAIR, makeGoatUniforms, setGoatCoat, goatMaterial, goatEyeCoat } from './goatCoat.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
+import { giveFarBody } from './farBody.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
 import { ruminantSkin } from './hoofedSkin.js';
@@ -732,6 +733,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   giveBelly(model, uniforms, 'goat');
   giveWet(model, uniforms);
   giveMarks(model, uniforms, readSkin, MARK_TONE);
+  giveFarBody(model, 'goat');
   return model;
 }
 

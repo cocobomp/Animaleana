@@ -24,6 +24,7 @@ import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { LONG_SKIRT, makeSheepUniforms, puffAt, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
+import { giveFarBody } from './farBody.js';
 import { makeSheepCards } from './sheepCards.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { hoofCenters } from './ruminantHooves.js';
@@ -966,6 +967,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   giveBelly(model, uniforms, 'sheep');
   giveWet(model, uniforms);
   giveMarks(model, uniforms, readSkin, MARK_TONE);
+  giveFarBody(model, 'sheep');
   return model;
 }
 

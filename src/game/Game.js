@@ -161,6 +161,7 @@ const CARE_EMOJI = {
 const careEmoji = (action, a) => (action === 'feed' && a.species === 'horse' ? '🌾' : CARE_EMOJI[action] ?? '❤️');
 // (ce qu'il a pris seul à une mangeoire, un abreuvoir, une brosse : la faim d'un cheval, 🌾)
 const USE_EMOJI = { hunger: '🍖', thirst: '💧', grooming: '✨' };
+const ARRIVAL_PITCH = 0.2; // (rad : au lieu de 0,35, pour voir le pays plutôt que le sol en descendant du van)
 // Hors partie (écran des profils, avatar) : la ferme derrière est presque immobile, une image tous les 0,1 s suffit
 // (batterie, chaleur du téléphone).
 const IDLE_FRAME_S = 0.1;
@@ -1030,13 +1031,17 @@ export class Game {
     this.weatherKey = null;
     this.updateWeather();
     // (en voyage, on peut arriver ailleurs que devant le gîte : sur la plage, face à la mer)
-    const { x, z, turn } = (placeId !== this.profile.home && PLACES[placeId].arrival) || { x: 0, z: -6, turn: Math.PI };
+    const arrival = placeId === this.profile.home ? null : PLACES[placeId].arrival;
+    const { x, z, turn } = arrival ?? { x: 0, z: -6, turn: Math.PI };
     this.player.spawn(x, z);
     this.player.heading = turn;
     this.rig.yaw = turn;
+    if (arrival) this.rig.pitch = ARRIVAL_PITCH;
     this.rig.reset();
+    // (les animaux du voyage descendent avec toi : un peu devant, sur le côté)
+    const beside = arrival && { x: x + Math.sin(turn) * 3.4 - Math.cos(turn) * 1.8, z: z + Math.cos(turn) * 3.4 + Math.sin(turn) * 1.8 };
     for (const a of this.profile.animals) {
-      if (a.location === placeId) this.spawnEntity(a);
+      if (a.location === placeId) this.spawnEntity(a, a.following && !a.pos ? beside : null);
     }
     this.venue.onPlaceLoaded(); // un concours ici aujourd'hui ? on installe le site
     this.gpuTidy?.ask();

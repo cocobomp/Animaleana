@@ -39,13 +39,20 @@ const MEADOW = { winter: 0x85845a, other: 0x5c7a48 };
 
 // Part de la couleur du pré du lieu dans celle des collines.
 const LOCAL_MEADOW = 0.6;
+/** Ce qui change d'un pays à l'autre (places.js : far) : hauteur des collines, part des bois, haies, oliveraies, terre nue. */
+const PLAIN = { height: 1, woods: 0, hedges: true, groves: false, earth: null };
+// Oliveraie : un arbre tous les tant de mètres, et le rayon (m) de sa couronne.
+const GROVE = { step: 6.4, crown: 2 };
 // Au bord de la mer, les collines descendent vers la côte sur cette distance (m), et finissent sous l'eau (m).
 const COAST = { from: -90, to: 14, under: 9 };
 
-/** Bois (0 à 1) en (x, z) : grandes masses, plus denses en hauteur (h : 0 au pied, 1 au sommet). */
-function woodAt(x, z, h, seed) {
+/** Une couleur (sRGB) écrite pour le shader. */
+const vec3Of = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(', ')})`;
+
+/** Bois (0 à 1) en (x, z) : grandes masses, plus denses en hauteur (h : 0 au pied, 1 au sommet) ; more : part en plus. */
+function woodAt(x, z, h, seed, more) {
   const n = noise3(x * 0.013 + seed, z * 0.013, 2.2) * 0.62 + noise3(x * 0.045, z * 0.045 + seed, 6.6) * 0.28;
-  return smooth(0.47, 0.52, n + h * 0.12);
+  return smooth(0.47, 0.52, n + h * 0.12 + more);
 }
 
 /** Parcelle et haie en (x, z) : { plot (0 à 1 : la culture), hedge (0 à 1) }. Parcelles de travers, aux bords ondulés. */
@@ -64,7 +71,7 @@ function fieldAt(x, z, seed) {
 }
 
 /** La carte du pays : R bois et haies, G culture de la parcelle, B haie. Couvre ± reach m ; vide hors de l'anneau (r0 à reach). */
-function landMap(relief, { seed, quality, r0, reach }) {
+function landMap(relief, { seed, quality, r0, reach, far }) {
   const n = MAP[quality];
   const data = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) {
@@ -74,8 +81,9 @@ function landMap(relief, { seed, quality, r0, reach }) {
       const k = (j * n + i) * 4;
       const r = Math.hypot(x, z);
       if (r < r0 - RING.before || r > reach) continue;
-      const wood = woodAt(x, z, relief(x, z), seed);
-      const { plot, hedge } = fieldAt(x, z, seed);
+      const wood = woodAt(x, z, relief(x, z), seed, far.woods);
+      const { plot, hedge: rim } = fieldAt(x, z, seed);
+      const hedge = far.hedges ? rim : 0;
       data[k] = Math.max(wood, hedge * 0.9) * 255;
       data[k + 1] = plot * 255;
       data[k + 2] = hedge * 255;
@@ -89,23 +97,8 @@ function landMap(relief, { seed, quality, r0, reach }) {
   return tex;
 }
 
-/** Sol des collines : prés et labours de la carte, sous-bois sombres et mouchetés, neige. */
-function dressHills(mat, { map, reach, snowy, season }) {
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.gSnowTop = gfx.snowTop;
-    sh.uniforms.tLand = { value: map };
-    sh.uniforms.uWood = { value: new THREE.Color(UNDERWOOD[season] ?? UNDERWOOD.summer) };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vHill;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHill = position;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-uniform float gSnowTop;
-uniform sampler2D tLand;
-uniform vec3 uWood;
-varying vec3 vHill;
-${HILL_NOISE}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+/** La couleur des collines (GLSL) : prés et labours de la carte, terre nue, oliveraies, sous-bois mouchetés, neige. */
+const hillColour = ({ reach, snowy, far }) => `#include <color_fragment>
 {
   vec2 p = vHill.xz;
   // (la lisière ondule : sans cela, un bord droit monte le long de la pente)
@@ -119,6 +112,7 @@ ${HILL_NOISE}`)
   // (prés gras, prés secs, labours bruns)
   col *= mix(vec3(0.58, 0.8, 0.46), vec3(1.16, 1.06, 0.7), smoothstep(0.1, 0.75, land.g));
   col = mix(col, vec3(0.15, 0.105, 0.065), smoothstep(0.8, 0.84, land.g) * 0.7);
+  ${far.earth === null ? '' : earthOf(far)}
   col *= 0.86 + 0.28 * hillNoise(p * 0.12);
   // (entre les arbres, au loin : des troncs serrés, pas un voile gris)
   float trunks = hillNoise(vec2(atan(p.y, p.x) * 260.0, vHill.y * 0.14)) * 0.6 + hillNoise(vec2(atan(p.y, p.x) * 90.0, vHill.y * 0.3)) * 0.4;
@@ -128,10 +122,31 @@ ${HILL_NOISE}`)
   col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94);
   trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * 0.2 * crowns * trunks);` : ''}
   diffuseColor.rgb = mix(col, trees, wood);
-}`)
+}`;
+
+/** Pays secs (GLSL) : la terre nue entre les touffes ; groves : des rangs de couronnes gris-vert sur la terre claire. */
+const earthOf = ({ earth, groves }) => `
+  float bareAt = smoothstep(0.42, 0.62, hillNoise(p * 0.035) * 0.65 + hillNoise(p * 0.16) * 0.35);
+  col = mix(col, ${vec3Of(earth)}, bareAt * 0.75);
+  ${groves ? `vec2 row = mat2(0.86, 0.5, -0.5, 0.86) * p / ${GROVE.step.toFixed(1)};
+  vec2 tree = (fract(row) - 0.5 + (vec2(hillNoise(floor(row) * 1.7), hillNoise(floor(row) * 2.3 + 9.0)) - 0.5) * 0.55) * ${GROVE.step.toFixed(1)};
+  float planted = smoothstep(0.34, 0.42, land.g) * smoothstep(0.8, 0.74, land.g);
+  col = mix(col, ${vec3Of(earth)} * 1.25, planted * 0.7);
+  col = mix(col, vec3(0.075, 0.095, 0.045) * (0.7 + 0.8 * crowns), planted * 0.85 * smoothstep(${(GROVE.crown * 1.25).toFixed(2)}, ${(GROVE.crown * 0.35).toFixed(2)}, length(tree)));` : ''}`;
+
+/** Habille les collines : leur carte, leur sous-bois et leur brume. */
+function dressHills(mat, { map, reach, snowy, season, far }) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { gSnowTop: gfx.snowTop, tLand: { value: map }, uWood: { value: new THREE.Color(UNDERWOOD[season] ?? UNDERWOOD.summer) } });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHill;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHill = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float gSnowTop;\nuniform sampler2D tLand;\nuniform vec3 uWood;\nvarying vec3 vHill;\n${HILL_NOISE}`)
+      .replace('#include <color_fragment>', hillColour({ reach, snowy, far }))
       .replace('#include <fog_fragment>', clearHaze(HAZE_SHARE));
   };
-  mat.customProgramCacheKey = () => `far-hills-${snowy}`;
+  mat.customProgramCacheKey = () => `far-hills-${snowy}-${far.earth}-${far.groves}`;
 }
 
 /** Hauteur du relief, 0 à 1 environ : des collines rondes, avec combes et bosses. */
@@ -139,11 +154,11 @@ const reliefOf = (seed) => (x, z) => (noise3(x * 0.0055 + seed, z * 0.0055, 3.1)
   + (1 - Math.abs(noise3(x * 0.022, z * 0.022 + seed, 5.3) * 2 - 1)) * 0.13) * 1.35;
 
 /** Hauteur (m) des collines ; sea : elles descendent vers la côte. */
-function hillHeight({ relief, seed, r0, reach, sea }) {
+function hillHeight({ relief, seed, r0, reach, sea, far }) {
   return (x, z) => {
     const t = Math.sqrt(clamp01((Math.hypot(x, z) - r0) / (reach - r0)));
     const env = Math.min(1, t * 2.2) * (1 - Math.max(0, t - 0.75) * 2.5);
-    const h = HILLS.base + relief(x, z) * HILLS.peak * env * (0.55 + noise3(x * 0.004, z * 0.004, seed) * 0.8);
+    const h = HILLS.base + relief(x, z) * HILLS.peak * far.height * env * (0.55 + noise3(x * 0.004, z * 0.004, seed) * 0.8);
     if (!sea) return h;
     return h + (SEA_LEVEL - COAST.under - h) * smooth(COAST.from, COAST.to, x - shoreX(z));
   };
@@ -183,7 +198,7 @@ function hillGeometry([segA, segR], { r0, reach, heightAt, grass, white }) {
 function hills(r0, reach, seed, look) {
   const quality = gfx.quality === 'high' ? 'high' : 'low';
   const relief = reliefOf(seed);
-  const opts = { seed, relief, r0, reach, quality, snowy: !!look.snowable, season: look.season, sea: !!look.sea };
+  const opts = { seed, relief, r0, reach, quality, snowy: !!look.snowable, season: look.season, sea: !!look.sea, far: { ...PLAIN, ...look.far } };
   opts.heightAt = hillHeight(opts);
   const grass = new THREE.Color(look.winter ? MEADOW.winter : MEADOW.other);
   // (les prés du lieu : dorés en Andalousie, rouges dans l'outback)
@@ -206,7 +221,7 @@ function hills(r0, reach, seed, look) {
  * L'anneau des lointains, de rayon radius (m). isMountain : la chaîne look.range (mountains.js) ; sinon collines et bocage.
  * rockColor : la roche. look : { snowable (la neige peut y tenir), snow (enneigé d'office), season, winter (hiver sans
  * neige d'office : prés jaunis), meadow (couleur du pré du lieu, sRGB), treeless (aucun bois : l'Islande), range (nom de la
- * chaîne), rim(x, z) (hauteur du terrain où l'anneau commence), sea (la mer à l'est : les collines descendent vers la côte) }.
+ * chaîne), far (PLAIN : hauteur, bois, haies, oliveraies, terre nue), rim(x, z) (hauteur du terrain où l'anneau commence), sea (la mer à l'est : les collines descendent vers la côte) }.
  */
 export function mountainRing(radius, isMountain, rockColor, rng, look = {}) {
   const seed = rng() * 100;

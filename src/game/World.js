@@ -14,11 +14,13 @@ import { paintSky } from './skyShader.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
 import * as B from './models/buildings.js';
-import { forest, rocks, groundCover, bushes, tintHSL } from './models/nature.js';
+import { forest, groundCover, bushes, tintHSL } from './models/nature.js';
+import { boulders } from './models/boulders.js';
+import { edgeStones } from './models/edgeStones.js';
 import { mountainRing } from './models/farHills.js';
 import { strawLitter } from './models/strawLitter.js';
-import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
-import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
+import { gltfForest, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
+import { hasNatureKit, kitForest, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
@@ -74,9 +76,16 @@ export const GROUND = {
   tundra: { spring: 0x6c8a52, summer: 0x6f9152, autumn: 0x8a7e4c, winter: 0xeef1f4 },
   forest: { spring: 0x5f8f3e, summer: 0x568a38, autumn: 0x7d8a3e, winter: 0xf0f3f6 },
   garden: { spring: 0x7aa64c, summer: 0x6d9c42, autumn: 0x9a9446, winter: 0x8d9159 },
-  prairie: { spring: 0x8fa653, summer: 0xb5a45c, autumn: 0xa8995a, winter: 0xeef2f6 },
-  mediterranean: { spring: 0x93a656, summer: 0xbca462, autumn: 0xa39a5c, winter: 0x8d9c60 },
-  outback: { spring: 0xa77a42, summer: 0xb26e3c, autumn: 0xa9763f, winter: 0x9c7c4a },
+  prairie: { spring: 0x869a50, summer: 0x969056, autumn: 0xa8995a, winter: 0xeef2f6 },
+  mediterranean: { spring: 0x8a9a54, summer: 0xa08a58, autumn: 0xa39a5c, winter: 0x8d9c60 },
+  outback: { spring: 0x9c6c40, summer: 0xa4643a, autumn: 0x9c683c, winter: 0x977046 },
+};
+// Pays secs : la terre nue perce entre les touffes à partir de ce bruit (0 à 1 ; plus bas : plus de terre).
+const BARE_EARTH = { outback: 0.47, mediterranean: 0.6 };
+// Rochers des champs : la pierre du pays, sa mousse (sRGB), et leur finesse.
+const FIELD_STONE = {
+  tundra: { stone: 0x55504c, moss: 0x7a8538 }, outback: { stone: 0xa0583a, moss: 0xb87a4a }, mediterranean: { stone: 0xb8ab90, moss: 0xa08a4c },
+  other: { stone: 0x9a958b, moss: 0x6c7440 }, detail: 2,
 };
 
 const FARM_GROUND = 0x6f9a44; // (l'herbe et la cour de la ferme)
@@ -719,7 +728,7 @@ void main() {
     }
 
     // Montagnes au loin
-    const hillLook = { sea: !!p.sea, range: p.range, rim: (x, z) => this.heightAt(x, z), treeless: !!p.volcano, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
+    const hillLook = { sea: !!p.sea, range: p.range, rim: (x, z) => this.heightAt(x, z), treeless: !!p.volcano, far: p.far, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
@@ -761,8 +770,9 @@ void main() {
     const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
     if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
-    const rockTint = p.biome === 'tundra' ? 0x403c3a : 0x8c8a86;
-    g.add(kit ? kitRocks(rockSpots, rockTint, white, capped) : (gl ? gltfRocks : rocks)(rockSpots, rockTint));
+    const { stone, moss } = FIELD_STONE[p.biome] ?? FIELD_STONE.other;
+    g.add(boulders(rockSpots.map((s) => ({ ...s, y: s.y + s.s * 0.12, s: s.s * 1.1 })), { color: new THREE.Color(stone), moss: new THREE.Color(moss), detail: FIELD_STONE.detail }));
+    g.add(edgeStones(this, stone));
     // Buissons : le long des murs des bâtiments (jamais devant une porte) et dans la campagne.
     const bushColor = tintHSL(new THREE.Color(white ? 0x4e7a3a : GROUND[p.biome][season]), 0.02, 0.0, -0.13).getHex();
     const bushSpots = [];
@@ -910,6 +920,8 @@ void main() {
       if (t > 0 && t < 1) lane = Math.min(lane, d);
       path = Math.max(path, (1 - smooth(0.35, 2.3, d + ragged)) * 0.8 * (0.35 + 0.65 * end));
     }
+    const dry = BARE_EARTH[this.place.biome];
+    if (dry) path = Math.max(path, smooth(dry, dry + 0.1, noise3(x * 0.028, z * 0.028, 31.4) * 0.72 + noise3(x * 0.13, z * 0.13, 8.8) * 0.28) * 0.82);
     return { yard, apron, path, lane };
   }
 
@@ -951,8 +963,8 @@ void main() {
     this.meadowColor = this.makeMeadowColor(season);
     const sand = new THREE.Color(0xd8c495);
     const wetSand = new THREE.Color(0x9c8a66);
-    const dirt = new THREE.Color(p.biome === 'outback' ? 0x8f5230 : p.biome === 'mountain' || p.biome === 'tundra' ? 0x6f6050 : 0x6f5339);
-    const rock = new THREE.Color(p.volcano ? 0x3d3a38 : 0x86817a);
+    const dirt = new THREE.Color(p.biome === 'outback' ? 0x8c4526 : p.biome === 'mountain' || p.biome === 'tundra' ? 0x6f6050 : 0x6f5339);
+    const rock = new THREE.Color(p.volcano ? 0x3d3a38 : 0x6d6a63);
     const snow = new THREE.Color(0xf3f6f9);
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
@@ -973,7 +985,7 @@ void main() {
       }
       if (this.waterLevel !== null && y < this.waterLevel + 0.9) wSand = Math.max(wSand, smooth(this.waterLevel + 0.9, this.waterLevel + 0.3, y));
       // (premières pentes : l'alpage monte haut, la roche perce par plaques ; la neige d'été reste aux sommets, farHills.js)
-      if (p.mountains && y > 16) wRock = Math.max(wRock, smooth(0.52, 0.72, noise3(x * 0.05, z * 0.05, 4.4) + smooth(20, 46, y) * 0.34) * 0.85);
+      if (p.mountains && y > 16) wRock = Math.max(wRock, smooth(0.58, 0.72, noise3(x * 0.05, z * 0.05, 4.4) * 0.8 + noise3(x * 0.21, z * 0.21, 7.7) * 0.2 + smooth(20, 46, y) * 0.16) * 0.85);
       if (p.volcano) wRock = Math.max(wRock, Math.max(0, Math.sin(x * 0.08) * Math.cos(z * 0.06)) * 0.6);
       const wet = this.waterLevel !== null ? smooth(this.waterLevel + 0.35, this.waterLevel - 0.1, y) : 0;
       c.lerp(sand.clone().lerp(wetSand, wet), wSand);

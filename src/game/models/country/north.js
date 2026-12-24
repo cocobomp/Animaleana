@@ -11,7 +11,6 @@ import { plume, shuttles } from './movers.js';
 
 const FACE_NORTH = Math.PI;
 const FACE_WEST = -Math.PI / 2;
-const UNDER_WATER = -999; // (aucune ligne d'eau : rochers secs)
 
 /** Un raccard valaisan : grenier de mélèze brûlé par le soleil, sur des pierres rondes qui arrêtent les souris. */
 function raccard(world, b, M, spot, turn) {
@@ -128,36 +127,49 @@ export function canada(world, b) {
   }
 }
 
-const GEYSER = { every: 26, lasts: 7 }; // (s : entre deux jaillissements, et leur durée)
+const GEYSER = { every: 20, lasts: 9 }; // (s : entre deux jaillissements, et leur durée)
 /** Force du jaillissement (0 à 1) à l'instant t. */
 const eruption = (t) => {
   const k = (t % GEYSER.every) / GEYSER.lasts;
   return k < 1 ? Math.min(1, k * 7) * (1 - k) ** 0.6 : 0;
 };
 
+/** Une nappe de concrétions minérales : un disque de rayon r qui suit le terrain et bombe de rise (m) en son milieu. */
+function sinter(world, b, material, [x, z], r, rise) {
+  const geo = new THREE.RingGeometry(0.01, r, 26, 5).rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [px, pz] = [p.getX(i), p.getZ(i)];
+    const out = Math.hypot(px, pz) / r;
+    const edge = 1 + Math.sin(Math.atan2(pz, px) * 5 + r) * 0.07;
+    p.setXYZ(i, x + px * edge, world.heightAt(x + px * edge, z + pz * edge) + rise * (1 - out ** 3) + (out > 0.99 ? -0.1 : 0), z + pz * edge);
+  }
+  geo.computeVertexNormals();
+  b.add(geo, material);
+}
+
 /** Le geyser : un bassin turquoise dans sa croûte blanche, qui fume, et jaillit toutes les demi-minutes. */
 function geyser(world, b, group) {
   const { x, z } = SOUTH;
   const [px, y, pz] = at(world, x, z - 6);
   const crust = plain(0xb3a083, 0.9);
-  const disc = (r, h, m, rise) => b.add(new THREE.CylinderGeometry(r, r + h * 5, h, 28), m, [px, y + rise, pz]);
-  disc(7.6, 0.3, plain(0x8f6f4c, 0.95), 0.02);
-  disc(5.6, 0.3, crust, 0.16);
-  disc(3.4, 0.3, plain(0xd6d0c0, 0.8), 0.3);
+  sinter(world, b, plain(0x8f6f4c, 0.95), [x, z - 6], 8.6, 0.16);
+  sinter(world, b, crust, [x, z - 6], 6.4, 0.3);
+  sinter(world, b, plain(0xd6d0c0, 0.8), [x, z - 6], 4, 0.46);
   b.add(new THREE.CircleGeometry(2.7, 28).rotateX(-Math.PI / 2), plain(0x2f8f9c, 0.08, { envMapIntensity: 1.2 }), [px, y + 0.47, pz]);
   world.colliders.push({ x, z: z - 6, hw: 4, hd: 4 });
-  const steam = plume({ count: 16, tall: 9, wide: 3, thick: 0.42, pace: 0.09, drift: 5 });
-  const jet = plume({ count: 30, tall: 14, wide: 1.5, thick: 0.85, pace: 0.75, drift: 1.4, gate: eruption });
+  const steam = plume({ count: 26, tall: 15, wide: 5, thick: 0.6, pace: 0.07, drift: 7 });
+  const jet = plume({ count: 44, tall: 22, wide: 2.6, thick: 0.95, pace: 0.55, drift: 2.5, gate: eruption });
   for (const m of [steam, jet]) {
     m.position.set(px, y + 0.5, pz);
     group.add(m);
   }
   // d'autres fumerolles, plus loin
   for (const [fx, fz] of [[-9, 92], [17, 96]]) {
-    const f = plume({ count: 7, tall: 5, wide: 2, thick: 0.34, pace: 0.1, drift: 3.5 });
+    const f = plume({ count: 10, tall: 8, wide: 3, thick: 0.45, pace: 0.09, drift: 4.5 });
     f.position.set(...at(world, fx, fz, 0.1));
     group.add(f);
-    b.add(new THREE.CylinderGeometry(1.6, 2.6, 0.25, 18), crust, at(world, fx, fz, 0.05));
+    sinter(world, b, crust, [fx, fz], 2.6, 0.2);
   }
 }
 
@@ -175,7 +187,7 @@ export function iceland(world, b, group) {
     lava.push({ x, z, y: world.heightAt(x, z) - s * 0.2, s, flat: 0.62, r: i });
     if (s > 1.5) world.colliders.push({ x, z, hw: s * 0.8, hd: s * 0.8 });
   }
-  group.add(boulders(lava, UNDER_WATER, new THREE.Color(0x45413e), new THREE.Color(0x7a8538)));
+  group.add(boulders(lava, { color: new THREE.Color(0x5e5955), moss: new THREE.Color(0x7a8538), detail: 3 }));
   const black = plain(0x3d3a38, 0.95);
   for (const [x, z] of [[-72, 40], [-66, 60], [-80, 22]]) for (let i = 0; i < 6; i++) b.add(new THREE.DodecahedronGeometry(0.62 - i * 0.08).scale(1.2, 0.6, 1), black, at(world, x, z, 0.25 + i * 0.5), [0, i * 1.7, 0]);
 }

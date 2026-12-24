@@ -119,6 +119,14 @@ const TOPS = {
   },
 };
 
+/** Le cadran d'un clocher : fond clair, cercle et heures sombres, dix heures dix. */
+function clock(b, dark, [x, y, z]) {
+  b.add(new THREE.CylinderGeometry(0.72, 0.72, 0.1, 22).rotateX(Math.PI / 2), painted(0xf0ece2), [x, y, z]);
+  b.add(new THREE.TorusGeometry(0.72, 0.06, 5, 26), dark, [x, y, z + 0.05]);
+  for (let i = 0; i < 12; i++) b.add(new THREE.BoxGeometry(0.05, 0.14, 0.03), dark, [x + Math.sin(i * 0.524) * 0.56, y + Math.cos(i * 0.524) * 0.56, z + 0.06], [0, 0, -i * 0.524]);
+  for (const [a, len] of [[-1.05, 0.36], [1.05, 0.5]]) b.add(new THREE.BoxGeometry(0.06, len, 0.03), dark, [x + (Math.sin(a) * len) / 2, y + (Math.cos(a) * len) / 2, z + 0.07], [0, 0, -a]);
+}
+
 /**
  * Une église, la nef derrière sa tour, l'entrée vers +z. nave : [w, longueur, h] ; tower : [côté, hauteur] ; top : spire,
  * battlements ou bulb. M : { wall, roof, trim, door, glass, dark }.
@@ -133,7 +141,7 @@ export function church(b, M, { nave: [w, len, h], roofH, tower: [tw, th], top, t
     louvres(b, M.dark, tw / 2, th - 1.3, [0.75, 1.4]);
     b.add(beam(1.6, 2.7, 0.12), M.trim, [0, 1.3, tw / 2 + 0.02]);
     b.add(beam(1.25, 2.45, 0.14), M.door, [0, 1.2, tw / 2 + 0.04]);
-    b.add(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 20).rotateX(Math.PI / 2), painted(0xf0ece2), [0, th * 0.66, tw / 2 + 0.05]);
+    clock(b, M.dark, [0, th * 0.66, tw / 2 + 0.05]);
     TOPS[top](b, M, tw, th, tall);
     if (top === 'battlements') return;
     const cross = th + (top === 'bulb' ? tw * 1.34 : tall);

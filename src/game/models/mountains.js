@@ -15,19 +15,20 @@ import { mountainRelief, RANGES } from './peaks.js';
 const MAP = { high: [1024, 160], low: [512, 96] };
 const STEP = { high: [2, 4], low: [2, 3] };
 // Rangées : la plupart serrées devant, là où les sommets se découpent sur le ciel (part des rangées, part de la profondeur).
-const NEAR_ROWS = [0.8, 0.62];
+const NEAR_ROWS = [0.87, 0.84];
 // Raccord avec le terrain du lieu : l'anneau en sort un peu dessous (m), et rejoint son relief sur cette distance (m).
 const JOIN = { under: 2.5, over: 40 };
-// Neige : étalement en hauteur (m), pente où elle tient, part des creux et du hasard.
-const SNOW = { spread: 40, flat: 0.62, slope: 1.5, fold: 0.16, chance: 0.7, gain: 0.8 };
+// Neige : étalement en hauteur (m), pente où elle tient, part des creux, des vires (bandes à plat dans les parois) et
+// du hasard. Ce qu'elle gagne au plus en montant : LOOKS.snow (plus c'est peu, plus les parois raides restent nues).
+const SNOW = { spread: 40, flat: 0.62, slope: 2.1, fold: 0.17, ledge: 0.95, chance: 0.5, gain: 0.8 };
 // Forêts : bruit (par m) et part couverte au pied des pentes ; sous-bois selon la saison.
-const FOREST = { scale: 0.021, share: 0.6 };
+const FOREST = { scale: 0.021, share: 0.85 };
 const UNDERWOOD = { spring: 0x33482a, summer: 0x2a3d24, autumn: 0x4a3c22, winter: 0x3f4238 };
-/** Couleurs de chaque chaîne : alpage, alpage d'hiver, bancs de la roche (direction × fréquence) et leur force. */
+/** Chaque chaîne : alpage, alpage d'hiver, bancs de la roche (direction × fréquence) et leur force, neige des parois. */
 const LOOKS = {
-  alps: { meadow: 0x5f7a3c, winter: 0x7a744c, beds: [0.03, 0.2, 0.05], bands: 0.3 },
-  iceland: { meadow: 0x6d7434, winter: 0x6c6742, beds: [0.004, 0.34, 0.004], bands: 0.55 },
-  rockies: { meadow: 0x67743f, winter: 0x7a7049, beds: [0.17, 0.3, 0.02], bands: 0.75 },
+  alps: { meadow: 0x5f7a3c, winter: 0x7a744c, beds: [0.03, 0.2, 0.05], bands: 0.3, snow: 0.46 },
+  iceland: { meadow: 0x6d7434, winter: 0x6c6742, beds: [0.004, 0.34, 0.004], bands: 0.55, snow: 0.8 },
+  rockies: { meadow: 0x67743f, winter: 0x7a7049, beds: [0.17, 0.3, 0.02], bands: 0.75, snow: 1.05 },
 };
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -73,7 +74,7 @@ function gridNormal(grid, i, j, out) {
 }
 
 /** La carte : R, G la pente (x, z) ; B la neige (0,5 : son bord) ; A la forêt, ou la glace en Islande. */
-function peakMap(grid, { snowLine, size, iceAt, forestAt, treeless }) {
+function peakMap(grid, { snowLine, snowMost, size, iceAt, forestAt, treeless }) {
   const { cols, rows, xs, ys, zs } = grid;
   const data = new Uint8Array(cols * rows * 4);
   const n = new THREE.Vector3();
@@ -83,8 +84,10 @@ function peakMap(grid, { snowLine, size, iceAt, forestAt, treeless }) {
       const [x, y, z] = [xs[k], ys[k], zs[k]];
       gridNormal(grid, i, j, n);
       const around = ys[j * cols + ((i + 2) % cols)] + ys[j * cols + ((i + cols - 2) % cols)] + ys[Math.min(rows - 1, j + 1) * cols + i] + ys[Math.max(0, j - 1) * cols + i];
-      const fold = Math.max(-8, Math.min(8, around / 4 - y)) / size;
-      const snow = (y / size - snowLine) / SNOW.spread + (n.y - SNOW.flat) * SNOW.slope + fold * SNOW.fold + (valueNoise(x * 0.13, z * 0.13 + y * 0.1) - 0.5) * SNOW.chance;
+      const fold = Math.max(-2, Math.min(8, around / 4 - y)) / size;
+      const up = Math.min(snowMost, (y / size - snowLine) / SNOW.spread);
+      const ledge = valueNoise((x + z) * 0.018, y * 0.13 + 5) - 0.5;
+      const snow = up + (n.y - SNOW.flat) * SNOW.slope + fold * SNOW.fold + ledge * SNOW.ledge + (valueNoise(x * 0.13, z * 0.13 + y * 0.1) - 0.5) * SNOW.chance;
       data[k * 4] = (n.x * 0.5 + 0.5) * 255;
       data[k * 4 + 1] = (n.z * 0.5 + 0.5) * 255;
       data[k * 4 + 2] = clamp01(0.5 + snow * SNOW.gain) * 255;
@@ -138,11 +141,11 @@ const colour = ({ treeless, bands }) => `
   float bare = (1.0 - n.y) * 1.5 + smoothstep(${treeless ? '10.0, 70.0' : '26.0, 84.0'}, at.y) * 0.55 + (grit - 0.5) * 0.4 + (mass - 0.5) * 0.3;
   vec3 col = uMeadow * (0.62 + 0.45 * mass + 0.35 * grit);
   col = mix(col, uRock * (0.95 + 0.4 * grit), smoothstep(0.34, 0.5, bare) * 0.7);
-  float rocky = smoothstep(0.5, 0.68, bare);
+  float rocky = smoothstep(0.5, 0.68, bare)${treeless ? '' : ' * (1.0 - 0.88 * smoothstep(0.3, 0.62, land.a))'};
   col = mix(col, stone, rocky);
-  ${treeless ? `// (la glace : bleue dans ses crevasses, salie de cendre à ses bords)
-  float crack = hillNoise(vec2(at.x * 0.55 + hillNoise(at.xz * 0.06) * 9.0, at.z * 0.05));
-  vec3 iceCol = mix(vec3(0.22, 0.42, 0.52), vec3(0.72, 0.8, 0.84), smoothstep(0.22, 0.5, crack)) * (0.85 + 0.25 * grit);
+  ${treeless ? `// (la glace : de longues traînées bleues dans le sens où elle coule, salie de cendre à ses bords)
+  float flow = hillNoise(vec2(at.z * 0.11 + mass * 4.0, at.x * 0.012));
+  vec3 iceCol = mix(vec3(0.72, 0.8, 0.85), vec3(0.42, 0.62, 0.72), smoothstep(0.55, 0.2, flow) * 0.8 + smoothstep(0.97, 0.9, n.y) * 0.3) * (0.9 + 0.16 * mass);
   float ice = smoothstep(0.4, 0.75, land.a + (grit - 0.5) * 0.3);
   col = mix(col, uRock * 0.7, smoothstep(0.12, 0.4, land.a) * 0.8);
   col = mix(col, iceCol, ice);
@@ -214,7 +217,7 @@ export function mountains(name, { r0, reach, rock, seed, size = 1, look }) {
   };
   const grid = heightGrid(MAP[quality], { r0, reach, heightAt });
   const snowLine = look.snow ? 0 : RANGES[name].snowLine;
-  const map = peakMap(grid, { snowLine, size, iceAt, forestAt, treeless });
+  const map = peakMap(grid, { snowLine, snowMost: LOOKS[name].snow, size, iceAt, forestAt, treeless });
   const mesh = new THREE.Mesh(peakGeometry(grid, STEP[quality]), peakMaterial(map, { rock, look, name, size, snowable: !!look.snowable && !look.snow }));
   mesh.userData.maskTex = map; // (libérée avec le lieu : World.build)
   if (!treeless) {

@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
 import { gfx } from '../src/game/gfx.js';
+import { groundSample } from '../src/game/groundMask.js';
+import { edgeStoneSpots } from '../src/game/models/edgeStones.js';
 import { mountainRelief, RANGES } from '../src/game/models/peaks.js';
 import { addPlaceDecor } from '../src/game/models/placeDecor.js';
 import { PLACE_IDS, PLACES } from '../src/sim/places.js';
@@ -66,6 +68,49 @@ describe('le décor des pays', () => {
       for (const c of world.colliders) expect(Math.hypot(c.x, c.z) + Math.max(c.hw, c.hd)).toBeGreaterThan(26);
     });
   }
+});
+
+describe('l\'arrivée en voyage', () => {
+  const FREE = 2.5; // (m : rien contre toi quand tu descends du van)
+  const AHEAD = 0.27; // (rad : la moitié de ce que montre un téléphone tenu debout)
+
+  it('chaque lieu a la sienne, sur une place libre', () => {
+    for (const id of PLACE_IDS.filter((p) => p !== 'maison')) {
+      const { arrival } = PLACES[id];
+      expect(arrival, id).toBeTruthy();
+      const { world } = decorOf(id);
+      for (const c of world.colliders) {
+        expect(Math.max(Math.abs(arrival.x - c.x) - c.hw, Math.abs(arrival.z - c.z) - c.hd), id).toBeGreaterThan(FREE);
+      }
+    }
+  });
+
+  it('en montagne, on arrive face au grand sommet du pays', () => {
+    for (const { arrival, range } of Object.values(PLACES).filter((p) => p.range)) {
+      const seen = RANGES[range].summits.some((s) => {
+        const off = Math.atan2(s.x - arrival.x, s.z - arrival.z) - arrival.turn;
+        return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < AHEAD;
+      });
+      expect(seen, range).toBe(true);
+    }
+  });
+});
+
+describe('les cailloux du bord des chemins', () => {
+  it('sont à la lisière de l\'herbe et de la terre, jamais contre une porte', () => {
+    const path = { x0: 0, z0: 0, x1: 0, z1: 40, isOpen: false };
+    const world = {
+      place: PLACES.maison, footprints: [], paths: [path], interactables: [{ x: 1.5, z: 20 }], heightAt: () => 0,
+      groundParts: (x) => ({ yard: 0, apron: 0, path: Math.max(0, 1 - Math.abs(x) / 2), lane: Math.abs(x) }),
+    };
+    const spots = edgeStoneSpots(world, 40);
+    expect(spots.length).toBeGreaterThan(20);
+    for (const s of spots) {
+      const { packed } = groundSample(world, s.x, s.z);
+      expect(packed > 0.1 && packed < 0.7).toBe(true); // (ni sous les roues, ni en plein pré)
+      expect(Math.hypot(s.x - 1.5, s.z - 20)).toBeGreaterThan(1.3);
+    }
+  });
 });
 
 describe('les montagnes', () => {

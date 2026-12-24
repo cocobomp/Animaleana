@@ -239,6 +239,10 @@ const AROUND = {
   andalousie: south.andalusia, pampa: south.pampa, kentucky: newWorld.kentucky, australie: newWorld.australia, japon: asia.japan,
 };
 
+/** Ce que l'on voit en descendant du van reste dégagé : pas d'arbre planté au hasard devant le repère du pays. */
+const VIEW = [[0, 4], [9, 5], [19, 7], [31, 9]]; // ([distance devant soi, rayon], m)
+const arrivalView = (from) => (from ? VIEW.map(([d, r]) => ({ x: from.x + Math.sin(from.turn) * d, z: from.z + Math.cos(from.turn) * d, r })) : []);
+
 /** Ajoute à group le décor propre au lieu de voyage de world (rien à la ferme). Appelé avant les arbres (clearZones). */
 export function addPlaceDecor(world, group) {
   const { id } = world.place;
@@ -247,6 +251,6 @@ export function addPlaceDecor(world, group) {
   world.decorTrees ??= []; // (plantés avec les autres : World.build)
   COUNTRY[id]?.(world, b, group);
   AROUND[id]?.(world, b, group);
-  world.clearZones.push(NORTH, SOUTH, EAST, WEST, ...SIGHT_LINES);
+  world.clearZones.push(NORTH, SOUTH, EAST, WEST, ...SIGHT_LINES, ...arrivalView(world.place.arrival));
   b.build(group);
 }

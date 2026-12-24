@@ -180,7 +180,7 @@ export function addSeaside(world, group) {
   groynes(world, b);
   lighthouse(group);
   const rocks = rockSpots(world);
-  group.add(boulders(rocks, SEA_LEVEL), foamRings(surfRocks(rocks), SEA_LEVEL));
+  group.add(boulders(rocks, { waterline: SEA_LEVEL }), foamRings(surfRocks(rocks), SEA_LEVEL));
   for (const r of rocks) if (r.x < shoreX(r.z) + 12) world.colliders.push({ x: r.x, z: r.z, hw: r.s * 0.8, hd: r.s * 0.8 });
   for (const [x, z, turn, size, sails, hull] of SAILS) {
     const boat = sailboat({ sails, hull });

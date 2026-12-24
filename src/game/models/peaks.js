@@ -55,24 +55,34 @@ function iceCap(u, v) {
   return t < 1 ? (1 - t * t) ** 1.4 : 0;
 }
 
+/** La vallée qui s'ouvre vers un grand sommet : la part gardée des chaînes qui le cacheraient, vu de la ferme (0 à 1). */
+const VALLEY = { keep: 0.24, wide: 0.8, narrow: 0.3 };
+function valleyTo(x, z, { x: cx, z: cz, w }) {
+  const far = Math.hypot(cx, cz);
+  const along = (x * cx + z * cz) / (far * far);
+  if (along <= 0) return 1;
+  const off = Math.abs(x * cz - z * cx) / far / Math.max(along, 0.3);
+  return 1 - (1 - VALLEY.keep) * smooth(w * VALLEY.wide, w * VALLEY.narrow, off);
+}
+
 /**
  * Les montagnes de chaque pays. chain : hauteur (m) des chaînes, finesse (par m) ; summits : { shape, x, z, w (demi-largeur, m), h (m) } ;
- * ice : une calotte et sa langue, tournées vers la ferme ; snowLine : hauteur (m) de la neige éternelle.
+ * open : une vallée s'ouvre vers lui, on le voit de la ferme ; ice : une calotte et sa langue, tournées vers la ferme ; snowLine : hauteur (m) de la neige éternelle.
  */
 export const RANGES = {
   alps: {
     chain: { height: 118, scale: 0.0088 }, snowLine: 84, foot: 30,
-    summits: [{ shape: cervin, x: 62, z: -318, w: 150, h: 192 }, { shape: cervin, x: -330, z: 90, w: 130, h: 128 }],
+    summits: [{ shape: cervin, x: 82, z: -424, w: 180, h: 160, open: true }, { shape: cervin, x: -330, z: 90, w: 130, h: 128 }],
   },
   iceland: {
     chain: { height: 58, scale: 0.0075 }, snowLine: 66, foot: 12,
-    summits: [{ shape: volcano, x: -92, z: -325, w: 250, h: 128 }, { shape: volcano, x: 60, z: 360, w: 210, h: 84 }],
+    summits: [{ shape: volcano, x: -92, z: -335, w: 250, h: 128, open: true }, { shape: volcano, x: 60, z: 360, w: 210, h: 84 }],
     ice: { x: 420, z: -30, w: 250, h: 70, tongue: 24 },
   },
   rockies: {
     chain: { height: 104, scale: 0.0084 }, snowLine: 88, foot: 24,
     summits: [
-      { shape: sister, x: -104, z: -312, w: 118, h: 132 }, { shape: sister, x: 14, z: -330, w: 124, h: 150 }, { shape: sister, x: 118, z: -306, w: 104, h: 122 },
+      { shape: sister, x: -104, z: -312, w: 118, h: 132 }, { shape: sister, x: 14, z: -330, w: 124, h: 130 }, { shape: sister, x: 118, z: -306, w: 104, h: 122 },
     ],
   },
 };
@@ -102,7 +112,8 @@ export function mountainRelief(name, { r0, reach, seed, size = 1 }) {
     const belt = smooth(0.1, 0.46, t) * (1 - smooth(0.78, 1, t));
     const tall = chain.height * (0.6 + 0.65 * valueNoise(sx * 0.0062 + seed * 3, sz * 0.0062));
     const jag = crests(sx * chain.scale + seed, sz * chain.scale + seed * 0.7);
-    let h = hills + tall * jag * belt;
+    const open = summits.reduce((k, s) => (s.open ? Math.min(k, valleyTo(sx, sz, s)) : k), 1);
+    let h = hills * (0.4 + 0.6 * open) + tall * jag * belt * open;
     for (const { shape, x: cx, z: cz, w, h: top } of summits) {
       const s = shape((sx - cx) / w, (sz - cz) / w);
       if (s <= 0) continue;

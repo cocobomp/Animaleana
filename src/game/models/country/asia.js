@@ -10,7 +10,9 @@ import { at, EAST, glass, house, NORTH, onGround, SOUTH, WEST } from './kit.js';
 
 const FACE_NORTH = Math.PI;
 const VERMILION = 0xb23a22;
+const TORII = { count: 6, first: 18, apart: 7.8 }; // (m : devant l'arrivée)
 const BAMBOO = { high: 110, low: 64 };
+const STEP = 1; // (m : d'un bassin de rizière au suivant)
 
 /** Un torii : deux poteaux qui s'inclinent, linteau, faîte relevé aux bouts, tablette au milieu. */
 function torii(world, b, M, { x, z, turn = 0, s = 1 }) {
@@ -69,18 +71,21 @@ function pagoda(world, b, M) {
 /** Les rizières : des bassins en escalier qui reflètent le ciel, leurs diguettes, et le riz en rangs. */
 function ricePaddies(world, b, group) {
   const water = plain(0x3c5653, 0.06, { envMapIntensity: 1.5 });
-  const bank = painted(0x6c7a3c, { roughness: 1, relief: 1.6 });
+  const bank = painted(0x7f9147, { roughness: 1, relief: 1.6 });
   const rng = mulberry32(88);
   const rice = [];
+  const below = []; // (niveau du bassin d'en dessous, dans chaque rangée)
   for (let step = 0; step < 4; step++) {
     for (let k = 0; k < 4; k++) {
       const [x, z, w, d] = [-76 - step * 10.5, 8 + k * 14 + (step % 2) * 3, 9.4, 12.8];
       const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => world.heightAt(x + (sx * w) / 2, z + (sz * d) / 2));
-      const level = Math.max(...corners, world.heightAt(x, z)) + 0.12;
+      const level = Math.max(...corners, world.heightAt(x, z), (below[k] ?? -99) + STEP) + 0.12;
+      const deep = level - Math.min(...corners) + 0.6;
+      below[k] = level;
       b.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), water, [x, level, z]);
       for (const s of [-1, 1]) {
-        b.add(beam(w + 1.1, 2.4, 0.7, 0.16), bank, [x, level - 1.05, z + (s * (d + 0.5)) / 2]);
-        b.add(beam(0.7, 2.4, d + 1.1, 0.16), bank, [x + (s * (w + 0.5)) / 2, level - 1.05, z]);
+        b.add(beam(w + 1.1, deep, 0.7, 0.16), bank, [x, level + 0.15 - deep / 2, z + (s * (d + 0.5)) / 2]);
+        b.add(beam(0.7, deep, d + 1.1, 0.16), bank, [x + (s * (w + 0.5)) / 2, level + 0.15 - deep / 2, z]);
       }
       for (let i = 0; i < (gfx.quality === 'high' ? 60 : 34); i++) rice.push({ x: x + (Math.floor(rng() * 9) / 8 - 0.5) * (w - 1), y: level - 0.05, z: z + (rng() - 0.5) * (d - 1), s: 0.75 + rng() * 0.3, r: rng() * 6.3 });
     }
@@ -91,9 +96,19 @@ function ricePaddies(world, b, group) {
 
 /** Une ferme de montagne au grand toit de chaume, « en mains jointes », derrière les rizières. */
 function thatchedFarm(world, b, M) {
-  const look = { ...M, wall: M.white, gable: M.dark, roof: hay(0x7c6a4c), trim: M.dark, door: M.dark };
-  for (const [x, z, turn, k] of [[-126, 30, 1.2, 1], [-122, 54, 1.75, 0.8]]) {
-    onGround(world, b, { x, z, turn, w: 12 * k, d: 8 * k, base: M.stone }, () => house(b, look, [12 * k, 8 * k, 2.9], { roofH: 7.4 * k, over: 0.7, cols: 5, door: 0.05 }));
+  const look = { ...M, wall: M.white, roof: hay(0x6b5a40), trim: M.dark, door: M.dark };
+  for (const [x, z, turn, k] of [[-126, 30, 0.75, 1], [-122, 56, -0.4, 0.82]]) {
+    const [w, d, h, roofH] = [12 * k, 8.4 * k, 2.9, 7.6 * k];
+    onGround(world, b, { x, z, turn, w, d, base: M.stone }, () => {
+      house(b, look, [w, d, h], { roofH, over: 0.8, cols: 5, door: 0.05 });
+      // (le pignon : poutres sombres et rangs de fenêtres de papier, sous le grand V de chaume)
+      b.local([w / 2, h, 0], Math.PI / 2, () => {
+        for (const [y, half] of [[0.15, 0.94], [0.36, 0.66], [0.6, 0.4]]) {
+          b.add(beam(d * half, 0.2, 0.1), M.dark, [0, roofH * y - 0.35, 0.05]);
+          for (let i = -1; i <= 1; i++) if (half > 0.5 || !i) b.add(beam(d * half * 0.2, 0.9, 0.08), M.paper, [i * d * half * 0.28, roofH * y + 0.3, 0.05]);
+        }
+      });
+    });
   }
 }
 
@@ -122,10 +137,15 @@ function bambooGrove(world, b) {
 
 export function japan(world, b, group) {
   const M = {
-    red: painted(VERMILION, { roughness: 0.5 }), black: plain(0x211d1a, 0.7), white: painted(0xe9e3d5), dark: wood(0x3f2e22), glass: glass(),
+    red: painted(VERMILION, { roughness: 0.5 }), black: plain(0x211d1a, 0.7), white: painted(0xe9e3d5), paper: painted(0xf6efdc), dark: wood(0x3f2e22), glass: glass(),
     roof: roofing(0x43484d), under: painted(0x7a3322, { side: THREE.BackSide }), stone: rawStone(0x8f8d86), gold: plain(0xa98645, 0.35, { metalness: 0.7 }),
   };
-  [[4, 57, 1.25], [4.4, 65, 1.15], [4.8, 72.5, 1.1], [5.2, 80, 1.05], [5.6, 87.5, 1], [6, 95, 0.95]].forEach(([x, z, s]) => torii(world, b, M, { x, z, turn: FACE_NORTH + 0.05, s }));
+  // (dans l'axe de l'arrivée : on les voit l'un dans l'autre)
+  const { x: ax, z: az, turn } = world.place.arrival;
+  for (let i = 0; i < TORII.count; i++) {
+    const far = TORII.first + i * TORII.apart;
+    torii(world, b, M, { x: ax + Math.sin(turn) * far, z: az + Math.cos(turn) * far, turn: turn + FACE_NORTH, s: 1.25 - i * 0.05 });
+  }
   pagoda(world, b, M);
   ricePaddies(world, b, group);
   thatchedFarm(world, b, M);

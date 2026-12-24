@@ -4,6 +4,7 @@
 // Attributs du terrain : color (herbe de la saison, sable, roche, neige), splat (tassé, sable, roche, neige).
 
 import * as THREE from 'three';
+import { FROM_ABOVE, SUN_AT } from './aboveGround.js';
 import { gfx } from './gfx.js';
 import { snowMap, SNOW_FIELD, SNOW_WHITE } from './groundSnow.js';
 import { MEADOW_LOOK, MEADOW_TINT, meadowUniforms } from './meadowPatches.js';
@@ -205,6 +206,7 @@ ${SNOW_FIELD}
 ${MEADOW_TINT}
 ${WET_GROUND}
 ${look.sea ? SHORE_SAND : ''}
+${FROM_ABOVE}
 ${RELIEF}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 ${DETAIL}
@@ -265,6 +267,8 @@ if (packedBase > 0.004) {
   col = mix(col, mix(vec3(dot(col, LUMA)) * vec3(1.18, 1.04, 0.66), packedCol, 0.25), gRim * 0.55);
   col = mix(col, packedCol, gPacked * (1.0 - wRock));
 }
+${SUN_AT}
+col = fromAbove(col, vTUv, sunAt, dA, wGrass * (1.0 - gPacked));
 
 gLeafW = 0.0;
 gSnowW = 0.0;
@@ -288,9 +292,9 @@ col = mix(col, lT.rgb * 1.35, gLeafW);
   vec2 fo = vec2(fh2, fract(fh * 7.7)) - 0.5;
   float dotM = 1.0 - smoothstep(0.05, 0.11, length(fract(fc) - 0.5 - fo * 0.5));
   float kin = (dC.r - 0.5) * 2.2 + (dC.a - 0.5) * 1.4 + 0.5;
-  vec3 fCol = mix(${vec3(FLOWER_WHITE)}, ${vec3(FLOWER_YELLOW)}, smoothstep(0.42, 0.52, kin + (fh2 - 0.5) * 0.5));
-  fCol = mix(fCol, ${vec3(FLOWER_PURPLE)}, max(step(0.93, fh2), smoothstep(0.5, 0.9, place.a)));
   float sharp = 1.0 - smoothstep(0.2, 0.6, length(fwidth(fc)));
+  vec3 fCol = mix(${vec3(FLOWER_WHITE)}, ${vec3(FLOWER_YELLOW)}, smoothstep(0.42, 0.52, kin + (fh2 - 0.5) * 0.5 * sharp));
+  fCol = mix(fCol, ${vec3(FLOWER_PURPLE)}, max(step(0.93, fh2) * sharp, smoothstep(0.5, 0.9, place.a)));
   float fW = mix(flowerCover * meadow * ${FLOWER_VEIL.toFixed(2)}, dotM * here, sharp) * wGrass * (1.0 - gPacked) * (1.0 - gLeafW);
   col = mix(col, fCol, fW);
 }

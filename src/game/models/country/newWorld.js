@@ -100,7 +100,7 @@ function redRock(b, material, [x, y, z], [wide, tall, deep]) {
     const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
     const a = Math.atan2(pz, px);
     const side = Math.min(1, Math.hypot(px, pz));
-    const groove = (noise3(a * 7, 0.5, 2) - 0.5) * 0.16 * side + (noise3(a * 22, py * 1.2, 5) - 0.5) * 0.06 * side;
+    const groove = (noise3(Math.cos(a) * 3.1 + 5, 0.5, Math.sin(a) * 3.1) - 0.5) * 0.3 * side + (noise3(Math.cos(a) * 11, py * 1.4, Math.sin(a) * 11) - 0.5) * 0.13 * side;
     const top = Math.min(0.72, py) + Math.max(0, py - 0.72) * 0.3 + (noise3(px * 3, 1, pz * 3) - 0.5) * 0.1;
     const push = side ** 0.55 / Math.max(side, 0.05);
     p.setXYZ(i, px * push * (1 + groove), top, pz * push * (1 + groove));
@@ -125,7 +125,7 @@ function roadSign(world, b, x, z, M) {
 export function australia(world, b) {
   const M = {
     wall: painted(0xe2d6bd), roof: roofing(0x8f4a33, 'metal'), trim: painted(0xf0e9da), door: painted(0x4d6b5c), glass: glass(), dark: plain(0x1f1c19, 0.8),
-    base: stone(0x9a7a5c), steel: zinc(0x9aa3a6), red: rawStone(0xa8502c),
+    base: stone(0x9a7a5c), steel: zinc(0x9aa3a6), red: rawStone(0x8f452a),
   };
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.4, w: 15, d: 11, base: M.base }, () => {
     house(b, M, [12, 6, 3.2], { roofH: 2.4, over: 0.2, cols: 5, door: 0, chimneys: [0.36] });

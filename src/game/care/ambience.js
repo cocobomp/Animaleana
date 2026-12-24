@@ -46,6 +46,12 @@ function roleOf(l) {
   return 'fill';
 }
 
+/** Le jardin vu par la fenêtre : au soleil, sous un ciel couvert ou dans le brouillard (gardenView.js). */
+function gardenMood(amb) {
+  if (amb.foggy) return 'foggy';
+  return amb.weather === 'clear' ? 'sunny' : 'dull';
+}
+
 /** Gouttes de pluie sur une vitre, ou flocons derrière : la texture qu'on fait glisser devant la fenêtre. */
 function paneTexture(kind) {
   return canvasTex(128, 256, (c) => {
@@ -226,8 +232,8 @@ export function applyAmbience(stage, decor, amb) {
   // ---------------------------------------------------------------- les fenêtres : la nuit, la pluie, la neige
   const overlays = [];
   decor.group.traverse((o) => {
-    // (le jardin derrière la vitre ou le grillage : celui de la saison, ou tout blanc)
-    if (o.userData?.view) o.material.map = keep(o.userData.view(amb.season, amb.snowGround ?? amb.snowy));
+    // (le jardin derrière la vitre ou le grillage : celui de la saison et du temps qu'il fait)
+    if (o.userData?.view) o.material.map = keep(o.userData.view({ season: amb.season, isWhite: amb.snowGround ?? amb.snowy, mood: gardenMood(amb) }));
     const w = o.userData?.window;
     if (!w || !o.material) return;
     const m = o.material;
@@ -237,7 +243,8 @@ export function applyAmbience(stage, decor, amb) {
       return;
     }
     const k = night ? 0.22 : amb.time === 'soir' ? 0.85 : 1;
-    m.color.setRGB(1, 1, 1).lerp(skyLow, night ? 0.85 : amb.weather === 'clear' ? 0.15 : 0.55).multiplyScalar(w.bright * k);
+    // (par mauvais temps, l'image du jardin est déjà grise : la teinte du ciel ne s'y ajoute qu'un peu)
+    m.color.setRGB(1, 1, 1).lerp(skyLow, night ? 0.85 : amb.weather === 'clear' ? 0.15 : 0.3).multiplyScalar(w.bright * k);
     if (amb.wet || amb.snowy) {
       const tex = keep(paneTexture(amb.snowy ? 'snow' : 'rain'));
       tex.repeat.set(1, 1);

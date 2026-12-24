@@ -7,6 +7,7 @@ import { createProfile } from '../src/sim/profile.js';
 import { seeded } from '../src/sim/rng.js';
 import { starterTack, GEAR } from '../src/sim/gear.js';
 import { ICONS } from '../src/sim/horseWish.js';
+import { questTuck } from '../src/ui/questTuck.js';
 
 // (les mini-jeux pour de faux : ce que l'enfant en fait, mg.result — null : fermé avec ✕ — et ce qu'il y a vu, mg.out)
 const mg = vi.hoisted(() => ({ result: 1, out: null, played: [], opts: null }));
@@ -595,7 +596,7 @@ describe('après un rechargement, le suivi dit le bouton Nourrir de l\'animal qu
     const self = {
       profile: p, active: false, folded: false, trackerKey: '', animalId: null, // (rien touché depuis le rechargement)
       ui: { isBlocking: () => false, panel: null },
-      tracker, animal: () => near, layoutTop() {}, bumpTracker() {},
+      tracker, animal: () => near, layoutTop() {}, bumpTracker() {}, settleTracker() {}, tuck: questTuck(), isFolded: false,
     };
     for (const k of ['whereText', 'trackerContent', 'stepLabel']) self[k] = Tutorial.prototype[k].bind(self);
     Tutorial.prototype.renderTracker.call(self);

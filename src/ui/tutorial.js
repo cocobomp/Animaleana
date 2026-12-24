@@ -4,7 +4,7 @@
 // - un cercle qui clignote autour du bouton à presser (barre du haut, menus) ;
 // - un petit suivi de quête discret sur le côté : la quête suivie (« Suivre la quête », avec ses petites étapes
 //   qui se cochent toutes seules), sinon le chapitre en cours de l'histoire de la ferme (⭐), sinon la première
-//   quête rejointe (🎯), sinon rien ; il se range en pastille ;
+//   quête rejointe (🎯), sinon rien ; il se range en pastille, tout seul sur téléphone (questTuck.js) ;
 // - ⇄ sur le suivi (touche N au clavier) : jongler entre le chapitre en cours et les quêtes rejointes ;
 // - la bulle de la quête (toucher son nom) : où aller, comment, les pastilles « Tes quêtes » pour en mettre une
 //   autre devant, « ⏭️ Passer pour l'instant » (chapitre ou quête rejointe), « 📖 Mes quêtes » ; et les petits mots
@@ -27,6 +27,7 @@ import {
   activeQuests, nextQuest, holdFollow, heldFollow, setFront, passQuest, resumeAside as resumeAsideQuest, mainQuest,
 } from '../sim/quests.js';
 import { hintText, blockText, shortBlockText, feedIcon } from './quests.js';
+import { questTuck } from './questTuck.js'; // 📱 il se range tout seul en pastille
 import { NoticeQueue } from './questNotices.js'; // les petits mots du guide, qui attendent qu'aucune fenêtre ne soit ouverte
 import { ringSpot } from './ringSpot.js'; // où poser le cercle et le doigt
 import { WISH_ACTION } from '../sim/horseWish.js'; // 🧼 (le bouton vert fait ce que sa bulle demande)
@@ -61,6 +62,9 @@ function touchMoveKey(ui) {
 // (📱 une seule phrase dans la bulle : sur un écran de téléphone seulement)
 const isShortBubble = () => typeof window !== 'undefined' && isNarrow();
 
+/** Le petit mouvement du suivi qui se range ou se rouvre (questTuck.css). */
+const SETTLE_MS = 300;
+
 /** Combien de temps la bulle de la quête reste ouverte si on n'y touche pas. */
 const QUEST_BUBBLE_MS = 25000;
 
@@ -94,6 +98,7 @@ export class Tutorial {
     this.markerKey = '';
     this.questFocus = null; // « Montre-moi » : { id, spec, until }
     this.folded = readFold(); // suivi de quête rangé en pastille
+    this.tuck = questTuck(); // 📱 (sur téléphone, il se range aussi tout seul)
     this.trackerBox = null; // où est le suivi à l'écran (lu par la flèche du repère, src/game/Marker.js)
     this.questBubble = null; // la bulle d'une quête touchée : { id, until }
     this.notices = new NoticeQueue(QUEST_BUBBLE_MS); // les petits mots du guide (fin d'un chapitre…)
@@ -707,7 +712,13 @@ export class Tutorial {
     const active = activeQuests(p);
     // (l'animal du guide, touché ou, après un rechargement, le plus proche, comme la flèche : 🌾 ou 🍖 Nourrir)
     const icon = view ? feedIcon(this.animal()) : '';
-    const key = `${q.id}|${kind}|${count}|${where}|${block}|${getLang()}|${stepsKey}|${this.folded}|${mode}|${active.join(',')}|${icon}`;
+    this.tuck.update(performance.now() / 1000, {
+      key: `${q.id}|${kind}|${count}|${block}|${stepsKey}`,
+      isPhone: mode !== 'desk',
+      isHeld: !!view || !!this.questBubble || !!document.body.classList?.contains?.('warm-on'),
+    });
+    const { isFolded } = this;
+    const key = `${q.id}|${kind}|${count}|${where}|${block}|${getLang()}|${stepsKey}|${isFolded}|${mode}|${active.join(',')}|${icon}`;
     if (key !== this.trackerKey) {
       // La même quête a avancé : petit rebond (surtout utile quand le suivi est rangé en pastille).
       const moved = !!this.trackerKey && this.trackerWas?.id === q.id && (this.trackerWas.count !== count || this.trackerWas.steps !== stepsKey);
@@ -717,7 +728,8 @@ export class Tutorial {
       const cl = this.tracker.classList;
       cl.toggle('following', !!view);
       cl.toggle('main', kind === 'main'); // ⭐ le chapitre en cours de l'histoire
-      cl.toggle('folded', this.folded);
+      if (cl.contains('folded') !== isFolded) this.settleTracker();
+      cl.toggle('folded', isFolded);
       cl.toggle('side-right', mode !== 'desk');
       cl.toggle('compact', mode === 'compact');
       // téléphone, quête suivie (et possible) : l'étape en cours sous le nom
@@ -727,7 +739,7 @@ export class Tutorial {
       cl.remove('title2', 'step3');
       if (moved || this.switched) this.bumpTracker();
       this.switched = false;
-      this.trackerFit = mode !== 'desk' && !!view && !block && !this.folded; // à mesurer une fois affiché
+      this.trackerFit = mode !== 'desk' && !!view && !block && !isFolded; // à mesurer une fois affiché
     }
     this.tracker.hidden = false;
     if (this.trackerFit) {
@@ -753,7 +765,7 @@ export class Tutorial {
     const icon = kind === 'main' ? (view ? '⭐🧭' : '⭐') : view ? '🧭' : '🎯';
     const title = questTitle(this.profile, q.id);
     const chev = (s, cls = 'qt-chev') => h('span', { class: cls, 'aria-hidden': 'true' }, s);
-    if (this.folded) {
+    if (this.isFolded) {
       // La flèche montre de quel côté la carte va s'ouvrir.
       return [h('button', {
         class: 'qt-pill',
@@ -813,12 +825,26 @@ export class Tutorial {
     return out;
   }
 
+  /** Rangé en pastille : par l'enfant (mémorisé), ou tout seul sur téléphone (src/ui/questTuck.js). */
+  get isFolded() {
+    return this.folded || this.tuck.isTucked;
+  }
+
   /** Ranger le suivi en pastille (ou le rouvrir) ; c'est mémorisé sur l'appareil. */
   setFolded(on) {
     this.folded = !!on;
+    if (!on) this.tuck.open();
     writeFold(this.folded);
     this.trackerKey = '';
     this.renderTracker();
+  }
+
+  /** Il vient de se ranger ou de se rouvrir : un petit mouvement contre son bord (questTuck.css). */
+  settleTracker() {
+    const cl = this.tracker.classList;
+    cl.add('settle');
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => cl.remove('settle'), SETTLE_MS);
   }
 
   bumpTracker() {

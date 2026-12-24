@@ -119,6 +119,8 @@ const hillColour = ({ reach, snowy, far }) => `#include <color_fragment>
   vec3 trees = uWood * (0.25 + 1.3 * crowns) * (0.45 + trunks);
   ${snowy ? `// (les champs blancs, l'herbe qui perce encore ; les bois à peine poudrés)
   float lies = smoothstep(-0.08, 0.2, gSnowTop * 1.5 - 0.42 + (hillNoise(p * 0.05) - 0.5) * 0.9 + (land.g - 0.5) * 0.3) * step(0.01, gSnowTop);
+  // (l'herbe de dessous a l'hiver : sans ça, un liseré vert de printemps borde les champs blancs)
+  col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.15, 1.06, 0.74), min(1.0, gSnowTop * 3.0) * 0.8);
   col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94);
   trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * 0.2 * crowns * trunks);` : ''}
   diffuseColor.rgb = mix(col, trees, wood);

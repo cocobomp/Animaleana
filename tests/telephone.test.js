@@ -215,6 +215,14 @@ describe('🕐 le haut de l\'écran sur une ligne', () => {
 });
 
 describe('🐶 la bulle du guide et le suivi de quête, en court', () => {
+  it('elle s\'efface pendant un mini-jeu et pendant la création de son vrai animal, pas devant un autre panneau', () => {
+    const isTaken = (ui) => Tutorial.prototype.isScreenTaken.call({ ui });
+    expect(isTaken({ panel: { petMaker: {} } })).toBe(true);
+    expect(isTaken({ minigameOpen: true, panel: null })).toBe(true);
+    expect(isTaken({ panel: {} })).toBe(false);
+    expect(isTaken({ panel: null })).toBe(false);
+  });
+
   const self = () => ({ profile: { name: 'Lina', mode: 'manage' }, animal: () => null, ui: { modalOpen: false }, targetWhy: null });
 
   it('téléphone : une phrase, sans la ligne d\'aide ; l\'aide qui débloque et le mot de la fin restent', () => {

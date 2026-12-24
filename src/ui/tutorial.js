@@ -231,8 +231,8 @@ export class Tutorial {
     const step = tutorialStep(p.tutorial);
     let target = step?.target;
     if (step?.id !== this.stepId) this.enterStep(step);
-    if (step && this.ui.minigameOpen) {
-      // Un mini-jeu a tout l'écran : la bulle (« touche 🍖 Nourrir ») cachait sa consigne et son ✕,
+    if (step && this.isScreenTaken()) {
+      // Un mini-jeu (ou la création de son vrai animal) a tout l'écran : la bulle (« touche 🍖 Nourrir ») cachait sa consigne et son ✕,
       // et l'anneau montrait un bouton caché sous le jeu. Ils reviennent au tick qui suit la fin.
       this.bubble.hidden = true;
     } else if (step) {
@@ -325,8 +325,13 @@ export class Tutorial {
     return best;
   }
 
+  /** Un mini-jeu, ou la création de son vrai animal, occupe tout l'écran : le guide s'efface. */
+  isScreenTaken() {
+    return !!this.ui.minigameOpen || !!this.ui.panel?.petMaker;
+  }
+
   cheer() {
-    if (this.ui.minigameOpen) return; // pas de bulle « Bravo » par-dessus un mini-jeu en cours
+    if (this.isScreenTaken()) return; // pas de bulle « Bravo » par-dessus un mini-jeu en cours
     this.cheerUntil = performance.now() + 1300;
     this.highlight = null;
     this.bubbleKey = 'cheer';
@@ -635,7 +640,7 @@ export class Tutorial {
   placeRing() {
     const el = this.highlight;
     // Jamais par-dessus un mini-jeu (z-index 60 > 45) : le bouton qu'il montre est caché dessous.
-    const show = el && el.isConnected && el.getClientRects().length > 0 && performance.now() > this.cheerUntil && this.profile && !this.ui.minigameOpen;
+    const show = el && el.isConnected && el.getClientRects().length > 0 && performance.now() > this.cheerUntil && this.profile && !this.isScreenTaken();
     if (!show) {
       if (!this.ring.hidden) this.ring.hidden = true;
       return;

@@ -79,6 +79,8 @@ const TINT = {
   lush: [0.66, 0.57, 0.23], dry: [0.96, 0.74, 0.35], short: [1.12, 0.92, 0.42], clover: [0.46, 0.52, 0.24], trail: [1.1, 0.82, 0.5],
   rank: [0.4, 0.44, 0.17], straw: [1.34, 0.94, 0.46],
 };
+/** La teinte moyenne du pré (à multiplier par sa couleur), pour ce qui y pousse d'une seule couleur (herbe au pied des clôtures). */
+export const MEADOW_MEAN = new THREE.Color().setRGB(...TINT.lush.map((v, i) => (v + TINT.dry[i]) / 2));
 const RANK_SHARE = 0.75;
 const STRAW_SHARE = 0.6;
 const VIVID = 0.9;
@@ -116,7 +118,7 @@ export function tintMeadow(c, x, z, season) {
   const look = MEADOW_LOOK[season] ?? MEADOW_LOOK.summer;
   const { height, clover } = meadowPlace(x, z);
   const mixIn = (list, k) => _tint.lerp({ r: list[0], g: list[1], b: list[2] }, k);
-  _tint.setRGB(...TINT.lush.map((v, i) => (v + TINT.dry[i]) / 2));
+  _tint.copy(MEADOW_MEAN);
   mixIn(TINT.short, smooth(0.42, 0.12, height) * 0.8);
   mixIn(TINT.clover, clover * smooth(0.75, 0.5, height) * 0.8);
   c.multiply(_tint).lerp(look.tall, smooth(0.55, 1, height) * look.ears);

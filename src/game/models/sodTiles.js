@@ -6,11 +6,12 @@ import * as THREE from 'three';
 
 /** Mottes au plus par tapis (la taille du tableau que lit le shader). */
 export const MAX_TILES = 150;
-const LIFT = 0.1; // (m : le milieu d'une motte, au-dessus du sol)
+// Ce qu'une motte prend en plus de son carré (m) : brins penchés au-dehors, terrain en pente, hauteur des brins.
+const ROOM = { side: 0.1, slope: 0.18, tall: 0.3 };
 
 const _frustum = new THREE.Frustum();
 const _view = new THREE.Matrix4();
-const _ball = new THREE.Sphere();
+const _box = new THREE.Box3();
 /** Quart de tour d'une motte (toujours le même à la même place) : [cosinus, sinus]. */
 const TURNS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const turnOf = (i, j) => TURNS[(((i * 7 + j * 13 + i * j) % 4) + 4) % 4];
@@ -33,9 +34,9 @@ export class SodTiles {
     const { side, data } = this;
     _view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_view);
-    const [ex, , ez] = [camera.matrixWorld.elements[12], 0, camera.matrixWorld.elements[14]];
+    const { 12: ex, 14: ez } = camera.matrixWorld.elements;
     const half = side * Math.SQRT1_2;
-    _ball.radius = half + LIFT;
+    const [wide, slope] = [side / 2 + ROOM.side, side * ROOM.slope];
     this.count = 0;
     const [i0, i1] = [Math.floor((ex - to) / side), Math.ceil((ex + to) / side)];
     const [j0, j1] = [Math.floor((ez - to) / side), Math.ceil((ez + to) / side)];
@@ -44,8 +45,10 @@ export class SodTiles {
         const [x, z] = [(i + 0.5) * side, (j + 0.5) * side];
         const d = Math.hypot(x - ex, z - ez);
         if (d > to + half || d < from - half) continue;
-        _ball.center.set(x, this.heightAt(x, z) + LIFT, z);
-        if (!_frustum.intersectsSphere(_ball)) continue;
+        const y = this.heightAt(x, z);
+        _box.min.set(x - wide, y - slope, z - wide);
+        _box.max.set(x + wide, y + slope + ROOM.tall, z + wide);
+        if (!_frustum.intersectsBox(_box)) continue;
         const [c, s] = turnOf(i, j);
         data.set([x, z, c, s], this.count * 4);
         this.count += 1;

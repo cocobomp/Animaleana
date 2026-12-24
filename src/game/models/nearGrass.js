@@ -22,8 +22,8 @@ import { TREAD_GLSL, tread } from './treadGrass.js';
 // des brins ; split, reach : où le premier s'arrête et où le second finit (m de la caméra) ; most : brins vus au plus (un
 // écran large voit plus de pré : il y est plus clair).
 const CARPET = {
-  high: { near: { side: 1, perM2: 900, wide: 1 }, far: { side: 2, perM2: 300, wide: 1.5, isPlain: true }, split: 9, reach: 19, most: 170000 },
-  low: { near: { side: 1, perM2: 1700, wide: 1.1, isPlain: true }, far: { side: 2, perM2: 480, wide: 1.6, isPlain: true }, split: 7, reach: 13, most: 52000 },
+  high: { near: { side: 1, perM2: 900, wide: 1 }, far: { side: 2, perM2: 300, wide: 1.5, isPlain: true }, split: 9, reach: 19, most: 150000 },
+  low: { near: { side: 1, perM2: 1600, wide: 1.1, isPlain: true }, far: { side: 1.5, perM2: 430, wide: 1.7, isPlain: true }, split: 7, reach: 13, most: 48000 },
 };
 const RICHEST = 2; // (la plus grande part du décor : sceneryDetail.js)
 const BLEND = 2.2; // (m : là où un tapis relaie l'autre)

@@ -27,7 +27,7 @@ import { freeCardShapes } from './furCards.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { lidShape, markLids } from './dogEyes.js';
 import { paintNose } from './dogNose.js';
-import { measureFeet } from './dogFeet.js';
+import { findClaws, measureFeet, trimClaws } from './dogFeet.js';
 import { DogTongue } from './dogTongue.js';
 import { applyCorps } from './dogCorps.js';
 import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './dogForme.js';
@@ -568,6 +568,7 @@ export function realDogBase(gltf, kind) {
     };
   }
   base.landUniforms = makeLandUniforms(land);
+  base.claws = kind === 'shiba' ? findClaws(coat) : [];
   // (doigts et griffes peints : pieds lisses du jack seulement)
   const feet = kind === 'jack' ? measureFeet(heads, index, coat.pos) : null;
   if (feet) {
@@ -1248,6 +1249,7 @@ export function deformDog(base, B) {
     }
   }
   if (tailR && base.kind === 'shiba') shapeTail(B, P, W.tail, tailR);
+  trimClaws(P, base.claws);
   // 10. Oreilles d'origine cachées (voir 0) : rentrées de nouveau sous le crâne déformé — elles le suivaient de loin,
   //     et la grosse tête du chiot chihuahua en faisait ressortir des échardes et un bourrelet à la base de l'oreille.
   //     (jack seulement : chez le shiba, l'oreille modelée recouvre la place de l'oreille d'origine)

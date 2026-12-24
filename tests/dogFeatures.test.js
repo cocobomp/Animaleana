@@ -8,7 +8,7 @@ const SOURCE = 'uniform float cTick;\nuniform vec3 cTickC;\nif (cTick > 0.0) c =
 describe('détails de robe compilés par chien', () => {
   it('retire les détails absents sans toucher aux déclarations ni aux noms plus longs', () => {
     const u = makeCoatUniforms();
-    expect(coatFeatures(u)).toBe('');
+    expect(coatFeatures(u)).toBe('face+joues');
     expect(trimCoat(SOURCE, u)).toBe('uniform float cTick;\nuniform vec3 cTickC;\nif (0.0 > 0.0) c = mix(c, cTickC, 0.0);\nfloat w = 0.0 + 0.0;');
   });
 
@@ -16,9 +16,15 @@ describe('détails de robe compilés par chien', () => {
     const u = makeCoatUniforms();
     u.cTick.value = 0.6;
     u.cCurl.value.z = 1;
-    expect(coatFeatures(u)).toBe('bouclettes+mouchetures');
+    expect(coatFeatures(u)).toBe('bouclettes+mouchetures+face+joues');
     expect(trimCoat(SOURCE, u)).toContain('if (cTick > 0.0) c = mix(c, cTickC, cTick);');
     expect(trimCoat(SOURCE, u)).toContain('cCurl.z');
+  });
+
+  it('les boucles ne lisent que les sphères et les rectangles du modèle', () => {
+    const u = { ...makeCoatUniforms(), cKeepN: { value: { x: 1, y: 2 } } };
+    expect(coatFeatures(u)).toBe('spheres1+rectangles2+face+joues');
+    expect(trimCoat('uniform vec2 cKeepN;\ni < int(cKeepN.x); i < int(cKeepN.y);', u)).toBe('uniform vec2 cKeepN;\ni < int(1.0); i < int(2.0);');
   });
 });
 

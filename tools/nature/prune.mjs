@@ -1,6 +1,6 @@
-// Ne garde dans nature.glb que les modèles dont le jeu se sert (les arbres et les arbustes viennent du code :
-// src/game/models/leafyTree.js, bareTree.js). Les données compressées sont recopiées telles quelles.
-//   node tools/nature/prune.mjs public/models/nature.glb fern clover flowers_a flowers_b stone_1 stone_2 stone_3
+// Ne garde dans nature.glb que les modèles dont le jeu se sert (les arbres et les plantes viennent de tools/arbres). Les
+// données compressées sont recopiées telles quelles.
+//   node tools/nature/prune.mjs public/models/nature.glb stone_1 stone_2 stone_3
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const MESHOPT = 'EXT_meshopt_compression';

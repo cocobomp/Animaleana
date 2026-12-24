@@ -6,7 +6,9 @@
 // Les crins ondulent au vent et à l'allure (vertex shader).
 
 import * as THREE from 'three';
+import { horseTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
+import { addFarCoat } from './farCoat.js';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
@@ -256,6 +258,13 @@ hNook = 0.0;
   // Trotteur noir pangaré et du Fjord), ton et pommelures des robes dorées.
   float bodyL = clamp(bodyS + isLeg * smoothstep(0.55, 0.9, h), 0.0, 1.0);
   float up = normalize(vHNrm).y;
+  // (robe vue de loin, farCoat.js : touffes couchées vers l'arrière, vers le bas sur les membres — hauteur continue)
+#ifdef H_REAL
+  float legK = 1.0 - smoothstep(0.7, 1.2, h + (isHead + isEar) * 2.0);
+#else
+  float legK = isLeg;
+#endif
+  fcRead(P, normalize(mix(vec3(0.0, -0.35, -1.0), vec3(0.0, -1.0, -0.12), legK)));
   float aa = clamp(length(fwidth(P)) * 140.0, 0.0, 1.0); // atténue les détails fins au loin (pas de scintillement)
   // (motifs larges — pommelures, taches — fondus en leur moyenne seulement quand un pixel couvre plusieurs cm)
   float aaW = clamp(length(fwidth(P)) * 22.0 - 0.15, 0.0, 1.0);
@@ -285,7 +294,7 @@ hNook = 0.0;
   c *= 0.93 + n1 * 0.14;
   // (teinte vivante, voir COAT_TINT : pas sur les gris, dont le fond reste gris acier)
   float hTintK = 1.0 - min(1.0, hGrey * 2.0);
-  {
+  if (hTintK > 0.0) {
     float n2 = hFbm(P * 0.9 + hSeed * 1.7 + 4.0);
     vec3 warm = vec3(1.0 + ${glf(COAT_TINT.shift)}, 1.0 - ${glf(COAT_TINT.shift * 0.5)}, 1.0 - ${glf(COAT_TINT.shift * 1.6)});
     vec3 cool = vec3(1.0 - ${glf(COAT_TINT.shift)}, 1.0 + ${glf(COAT_TINT.shift * 0.2)}, 1.0 + ${glf(COAT_TINT.shift)});
@@ -356,7 +365,8 @@ hNook = 0.0;
 ${NATURAL_BODY}
 
   // Bai, isabelle : crins noirs et bas des membres noirs ; pointes des oreilles noires.
-  float pts = isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1));
+  // (un bruit coûte cher par pixel : ceux qui ne servent qu'à un endroit ne sont calculés que là)
+  float pts = isLeg > 0.0 ? isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1)) : 0.0;
   c = mix(c, hPointC * 0.95 + c * 0.05, pts * hPoints);
   c = mix(c, hPointC, isEar * smoothstep(0.84, 1.0, h) * max(hPoints * 0.8, 0.3));
 
@@ -460,7 +470,7 @@ ${NATURAL_BODY}
   if (sockH > 0.01 && isLeg > 0.5 && h < sockH + 0.1) {
     sock = isLeg * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07 + hHairTuft(aa) * 0.045));
   }
-  sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
+  if (sock > 0.0 && aa < 1.0) sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
   c = mix(c, hWhite, sock);
 
   // Marques en tête : étoile, liste, large liste, ladre (repère de la tête : z = 0 nuque, 1 bout du nez). Bords
@@ -607,7 +617,7 @@ ${NATURAL_MUZZLE}
   // Châtaignes : petites plaques de corne sur la face interne des membres, au-dessus du genou devant, sous le jarret
   // derrière (ovales, bord irrégulier, corne mate de la couleur de la peau, à peine plus sombre que la robe).
   float chest = 0.0;
-  {
+  if (isLeg > 0.0) {
     float front = step(legI, 1.5);
     float hC = mix(${glf(CHESTNUT.hindH)}, ${glf(CHESTNUT.frontH)}, front);
     float inner = dot(normalize(vHNrm.xz + vec2(1e-4)), vec2(-sign(hc.x + 1e-4), 0.0));
@@ -631,27 +641,30 @@ ${NATURAL_MUZZLE}
 #endif
   // Sabots : corne foncée, ou claire et propre sous une balzane, stries verticales de pousse bien marquées ;
   // appaloosa : corne rayée de bandes claires et foncées.
-  vec3 hoof = mix(hHoof, hHoofLight, step(0.01, sockH));
-  hoof *= 0.84 + 0.22 * hNoise(vec3(P.x * 260.0, P.y * 6.0, P.z * 260.0));
-  if (hHoofStripe > 0.0) {
-    // (bandes verticales : angle autour du centre du sabot)
-    float band = smoothstep(0.4, 0.6, hNoise(vec3(atan(P.x - hc.x, P.z - hc.y) * 4.5, P.y * 3.0, hSeed)));
-    hoof = mix(hoof, mix(hHoof, hHoofLight, band), hHoofStripe);
+  if (isHoof > 0.0) {
+    vec3 hoof = mix(hHoof, hHoofLight, step(0.01, sockH));
+    hoof *= 0.84 + 0.22 * hNoise(vec3(P.x * 260.0, P.y * 6.0, P.z * 260.0));
+    if (hHoofStripe > 0.0) {
+      // (bandes verticales : angle autour du centre du sabot)
+      float band = smoothstep(0.4, 0.6, hNoise(vec3(atan(P.x - hc.x, P.z - hc.y) * 4.5, P.y * 3.0, hSeed)));
+      hoof = mix(hoof, mix(hHoof, hHoofLight, band), hHoofStripe);
+    }
+    // Cheval réaliste : sous la couronne, le périople (bande de corne tendre, plus claire et mate) ; en bas, la corne
+    // usée et poussiéreuse au contact du sol ; des stries de pousse fines, du haut vers le bas.
+    float hPeri = 0.0;
+    if (hCor > 0.0) {
+      float fy = P.y / hCor;
+      // (de loin, cette bande devenait un liseré blanc au-dessus de chaque sabot : fondue)
+      hPeri = smoothstep(0.78, 0.9, fy) * (1.0 - fcFar);
+      float worn = 1.0 - smoothstep(0.0, 0.22, fy);
+      float ang = atan(P.x - hc.x, P.z - hc.y);
+      hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
+      hoof = mix(hoof, mix(hoof, vec3(0.42, 0.37, 0.31) * (0.6 + 0.4 * dot(hoof, vec3(1.2))), 0.55), worn);
+      hoof = mix(hoof, hoof * 0.75 + vec3(0.12, 0.11, 0.1), hPeri * 0.8);
+    }
+    c = mix(c, hoof, isHoof);
+    hHoofV = isHoof * (1.0 - 0.7 * hPeri);
   }
-  // Cheval réaliste : sous la couronne, le périople (bande de corne tendre, plus claire et mate) ; en bas, la corne
-  // usée et poussiéreuse au contact du sol ; des stries de pousse fines, du haut vers le bas.
-  float hPeri = 0.0;
-  if (hCor > 0.0) {
-    float fy = P.y / hCor;
-    hPeri = smoothstep(0.78, 0.9, fy);
-    float worn = 1.0 - smoothstep(0.0, 0.22, fy);
-    float ang = atan(P.x - hc.x, P.z - hc.y);
-    hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
-    hoof = mix(hoof, mix(hoof, vec3(0.42, 0.37, 0.31) * (0.6 + 0.4 * dot(hoof, vec3(1.2))), 0.55), worn);
-    hoof = mix(hoof, hoof * 0.75 + vec3(0.12, 0.11, 0.1), hPeri * 0.8);
-  }
-  c = mix(c, hoof, isHoof);
-  hHoofV = isHoof * (1.0 - 0.7 * hPeri);
 
   // Grain du poil (fin, couché vers l'arrière) et occlusion ambiante cuite.
 #ifdef H_REAL
@@ -717,6 +730,11 @@ ${NATURAL_MUZZLE}
     float wet = hSweat * bodyL * (0.25 + 0.75 * smoothstep(0.32, 0.52, hFbm(P * 3.5 + hSeed + 5.0)));
     c *= mix(1.0, 0.5, clamp(wet, 0.0, 1.0));
   }
+  // Robe de loin : blancs retenus, touffes, dos et ventre, poussière des paturons ; creux et muscles plus marqués.
+  fcBody = vec4((1.0 - hBare) * (1.0 - isHoof) * (1.0 - isSkin) * (1.0 - hUnder), isLeg * (1.0 - smoothstep(0.1, 0.5, h)),
+    under * bodyL, smoothstep(0.35, 0.95, up) * bodyL);
+  fcKnee(c);
+  fcPaint(c);
   diffuseColor.rgb = c;
 }`;
 
@@ -775,13 +793,30 @@ const RIM_FRAGMENT = /* glsl */ `
     float hSp = dot( reflectedLight.indirectSpecular + reflectedLight.directSpecular, hLu );
     float hCap = 1.0 / ( 1.0 + hDk * 3.0 * max( 0.0, hSp - 0.06 ) );
     reflectedLight.indirectSpecular *= hCap;
-    reflectedLight.directSpecular *= hCap;
+    // (au soleil, de loin : le reflet faible, un voile gris sur tout le flanc, s'efface ; les bandes claires restent)
+    float hSunny = dot( reflectedLight.directSpecular, hLu );
+    reflectedLight.directSpecular *= hCap * mix( 1.0, smoothstep( 0.0, 0.12, hSunny ), 0.85 * hDk * fcFar );
   }
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hSkyRim * hFill;
 #if NUM_DIR_LIGHTS > 0
   // (oreille mince : la lumière la traverse, son intérieur n'est jamais un trou noir)
   reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[ 0 ].color * 0.12 * hEarIn;
 #endif
+}`;
+
+/**
+ * Cheval vu de loin : relief de ses muscles en plus (part de normalScale : la carte est adoucie de près, où elle
+ * faisait des plis ; moins sur une robe noire, où il accroche la lumière en plaques) et creux plus sombres, un peu
+ * chauds (0 à 1). Sans eux, un cheval blanc est une découpe.
+ */
+const FAR_MUSCLES = { relief: 1.25, hollow: 0.78 };
+
+const FAR_HOLLOWS = /* glsl */ `
+{
+  float fcOpen = clamp( vHAO, 0.0, 1.0 ) * mix( 1.0, hAOt, 0.9 );
+  float fcK = fcFar * fcBody.x * ${glf(FAR_MUSCLES.hollow)};
+  reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), fcOpen * mix( vec3( 1.08, 0.98, 0.84 ), vec3( 1.0 ), fcOpen ), fcK );
+  reflectedLight.directDiffuse *= mix( 1.0, fcOpen, 0.55 * fcK );
 }`;
 
 /**
@@ -797,7 +832,7 @@ const NORMAL_MAP_FIX = /* glsl */ `
   float hCov = clamp( hNt.b / 0.9, 0.0, 1.0 );
   hNt = mix( hNt, hNt / max( hCov, 0.05 ), 1.0 - smoothstep( 0.55, 0.65, hNt.b ) );
   vec3 mapN = mix( vec3( 0.0, 0.0, 1.0 ), hNt * 2.0 - 1.0, smoothstep( 0.03, 0.15, hCov ) );
-  mapN.xy *= normalScale * hReliefK;
+  mapN.xy *= normalScale * hReliefK * ( 1.0 + ${glf(FAR_MUSCLES.relief)} * fcFar * ( 1.0 - hUnder ) * mix( 0.35, 1.0, smoothstep( 0.02, 0.16, diffuseColor.g ) ) );
   normal = normalize( tbn * mapN );
 #else
 #include <normal_fragment_maps>
@@ -1101,6 +1136,7 @@ material.sheenColor = mix( material.sheenColor, vec3( 0.06, 0.055, 0.05 ), hDark
       .replace('#include <lights_fragment_end>', `${AMBIENT_FIX}
 ${FINE_AO_APPLY}
 #include <lights_fragment_end>
+${FAR_HOLLOWS}
 reflectedLight.directDiffuse *= 1.0 - 0.85 * hNook;
 reflectedLight.directSpecular *= 1.0 - 0.95 * hNook;
 ${RIM_FRAGMENT}`);
@@ -1108,8 +1144,10 @@ ${RIM_FRAGMENT}`);
 ${real ? LID_SMOOTH : ''}
 ${real ? GRAIN_BUMP + HEAD_BUMP : ''}
 ${HAIR_BUMP}`);
+    addFarCoat(sh, { species: 'horse' });
+    sh.fragmentShader = horseTrim.trim(sh.fragmentShader, u);
   };
-  m.customProgramCacheKey = () => `horsecoat4${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat6${high ? 'p' : 's'}${real ? 'r' : ''}|${horseTrim.keyOf(u)}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

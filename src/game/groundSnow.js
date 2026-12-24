@@ -4,6 +4,9 @@
 
 import * as THREE from 'three';
 
+import { meadowPlace } from './meadowPatches.js';
+import { valueNoise } from './valueNoise.js';
+
 /** Blanc de la neige (linéaire), neutre : la lumière du ciel la bleuit déjà bien assez à l'ombre. */
 export const SNOW_RGB = [0.79, 0.785, 0.78];
 export const SNOW_WHITE = `vec3(${SNOW_RGB.join(', ')})`;
@@ -13,29 +16,6 @@ const MAP_SPAN = 320;
 const MAP_SIZE = 512;
 // Pistes des bêtes : demi-largeur, en écart du bruit à sa ligne de crête (bord net, bord perdu).
 const TRAIL = [0.008, 0.022];
-
-const mix = (a, b, t) => a + (b - a) * t;
-const fract = (v) => v - Math.floor(v);
-
-function hash(x, z) {
-  let a = fract(x * 0.1031);
-  let b = fract(z * 0.1031);
-  let c = a;
-  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
-  a += d;
-  b += d;
-  c += d;
-  return fract((a + b) * c);
-}
-
-/** Bruit de valeur (0 à 1), lissé. */
-function valueNoise(x, z) {
-  const i = Math.floor(x);
-  const j = Math.floor(z);
-  const u = (x - i) ** 2 * (3 - 2 * (x - i));
-  const v = (z - j) ** 2 * (3 - 2 * (z - j));
-  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
-}
 
 /**
  * Ce que la place (x, z) change à la neige : more (plus ou moins épaisse : un bruit de 3 à 80 m, sans répétition, fait
@@ -51,14 +31,16 @@ export function snowPlace(x, z) {
 
 let map = null;
 
-/** La carte de la neige (R : more, de -0,7 à 0,7 ; G : trail), tirée une fois pour tous les lieux. */
+/** La carte de la neige (R : more, de -0,7 à 0,7 ; G : trail) et du pré (B : hauteur de l'herbe, A : trèfle, meadowPatches.js), tirée une fois pour tous les lieux. */
 export function snowMap() {
   if (map) return map;
   const data = new Uint8Array(MAP_SIZE * MAP_SIZE * 4);
   for (let j = 0; j < MAP_SIZE; j++) {
     for (let i = 0; i < MAP_SIZE; i++) {
-      const { more, trail } = snowPlace(((i + 0.5) / MAP_SIZE - 0.5) * MAP_SPAN, ((j + 0.5) / MAP_SIZE - 0.5) * MAP_SPAN);
-      data.set([(more / 1.4 + 0.5) * 255, trail * 255, 0, 255], (j * MAP_SIZE + i) * 4);
+      const [x, z] = [((i + 0.5) / MAP_SIZE - 0.5) * MAP_SPAN, ((j + 0.5) / MAP_SIZE - 0.5) * MAP_SPAN];
+      const { more, trail } = snowPlace(x, z);
+      const { height, clover } = meadowPlace(x, z);
+      data.set([(more / 1.4 + 0.5) * 255, trail * 255, height * 255, clover * 255], (j * MAP_SIZE + i) * 4);
     }
   }
   map = new THREE.DataTexture(data, MAP_SIZE, MAP_SIZE, THREE.RGBAFormat);

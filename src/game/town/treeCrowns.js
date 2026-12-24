@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 import { BENCH_TREES, FIR_AT } from './townPlaces.js';
 
-// Une couronne à l'échelle 1 (m) : la hauteur de son milieu et ses rayons. Un arbre en feuilles (leafyTree.js), le sapin.
+// Une couronne à l'échelle 1 (m) : la hauteur de son milieu et ses rayons. Un arbre en feuilles (broadTrees.js), le sapin.
 const LEAFY = { y: 5.3, across: 3.8, up: 3.4 };
 const FIR = { y: 3.9, across: 1.75, up: 3.2 };
 

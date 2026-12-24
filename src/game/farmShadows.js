@@ -74,6 +74,8 @@ export class StillShadows {
     world.sun.castShadow = true;
     Object.assign(world.sun.shadow, BIAS);
     world.sun.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
+    // (three.js ne le fait qu'en créant lui-même la carte : à midi, elle ne couvrait que 5 m autour du joueur)
+    world.sun.shadow.camera.updateProjectionMatrix();
     // (24 Mo avec la carte de three.js, 12 ici)
     const target = new DepthMap(MAP_SIZE);
     // (créée tout de suite : une matière qui la lirait avant son premier dessin serait refusée)

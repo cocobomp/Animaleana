@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import { ActivitySession, SESSION_TYPES } from './Activities.js';
 import { VisitorEntity } from './Clients.js';
-import { poseAvatar, animateAvatarRide } from './models/avatarModel.js';
+import { poseAvatar } from './models/avatarModel.js';
 import { stirrupFor } from './models/avatarMotion.js';
+import { rideAlong } from './models/avatarRider.js';
 import { SHOWGROUND } from '../sim/activities.js';
 import {
   ORDERS, ordersFor, lessonPlan, judgeOrder, finalResult, lessonStars, applyLesson, trackAt, trackLength, SCHOOL,
@@ -220,7 +221,7 @@ class TeachSession extends ActivitySession {
     const r = this.ride;
     r.gait = this.speed > GAIT_SPEED.walk * 1.4 ? 1 : 0;
     r.phase += dt * (1.5 + this.speed * 1.1);
-    animateAvatarRide(this.npc.avatar, r);
+    rideAlong(this.npc.avatar, r, this.e, dt);
   }
 
   /** Le repère : là où sera le cheval quand le temps de la consigne est écoulé. */

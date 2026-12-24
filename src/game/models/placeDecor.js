@@ -1,13 +1,18 @@
 // Ce qui fait reconnaître un lieu de voyage au premier coup d'œil : lanternes de pierre au Japon, murets en Angleterre,
 // barrières blanches et grange à lanternon au Kentucky, éolienne de pompage dans la Pampa et le bush, chalet d'alpage,
-// maisons de tourbe en Islande, barque en Bretagne… Le long du gîte (là où l'on ne passe pas) ou au large de la cour.
+// maisons de tourbe en Islande… (la Bretagne : seaside.js). Le long du gîte (là où l'on ne passe pas) ou au large de la cour.
 
 import * as THREE from 'three';
 
-import { stoneBlock } from '../valleyShapes.js';
 import { outbuilding } from './buildings.js';
+import * as asia from './country/asia.js';
+import * as isles from './country/isles.js';
+import { at, boardFence, dryWall, EAST, NORTH, SIGHT_LINES, SOUTH, WEST } from './country/kit.js';
+import * as newWorld from './country/newWorld.js';
+import * as north from './country/north.js';
+import { SectorBatch } from './country/sectorBatch.js';
+import * as south from './country/south.js';
 import { beam, hay, iron, painted, PAINT, plain, rawStone, rod, roundBale, stone, wood, WOOD, zinc } from './propKit.js';
-import { MeshBatch } from './shapes.js';
 import { yardKit } from './yardKit.js';
 
 /** Contre la façade du gîte : [objet de yardKit.js, le long du mur, recul, lacet, échelle]. */
@@ -26,10 +31,6 @@ const DOORSTEP = {
 /** Pots garnis : la plante qui sort du pot. */
 const POT_RIM = 0.19;
 const LODGE_AT = { x: 0, z: -16, front: 3.5 };
-/** Où se dresse le repère du lieu (au large de la cour), et la place à garder libre autour (m). */
-const LANDMARK_AT = { x: 27, z: -42, r: 9 };
-
-const at = (world, x, z, y = 0) => [x, world.heightAt(x, z) + y, z];
 
 function doorstep(world, b, id) {
   const put = yardKit(b);
@@ -82,41 +83,9 @@ function japan(world, b) {
   for (const [x, z] of [[26, -20], [29.5, -26], [31, -33]]) stoneLantern(b, M, at(world, x, z), 1.35);
 }
 
-/** Un muret de pierres sèches le long de points [x, z], posé sur le terrain. */
-function dryWall(world, b, points, material) {
-  let seed = 3;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [[ax, az], [bx, bz]] = [points[i], points[i + 1]];
-    const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.round(len / 2.2);
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n;
-      const [x, y, z] = at(world, ax + (bx - ax) * t, az + (bz - az) * t);
-      b.add(stoneBlock(len / n + 0.15, 1.35, 0.5, seed++), material, [x, y + 0.28, z], [0, -Math.atan2(bz - az, bx - ax), 0]);
-    }
-  }
-}
-
 function england(world, b) {
   dryWall(world, b, [[-58, -34], [-30, -38], [-8, -36], [14, -40], [40, -36], [62, -40]], stone(0xb5a27c));
   dryWall(world, b, [[14, -40], [18, -66], [10, -92]], stone(0xb5a27c));
-}
-
-/** Barrière blanche à trois lisses (pays des pur-sang), le long de points [x, z]. */
-function whiteFence(world, b, points) {
-  const white = painted(0xe4e0d5);
-  for (let i = 0; i < points.length - 1; i++) {
-    const [[ax, az], [bx, bz]] = [points[i], points[i + 1]];
-    const n = Math.round(Math.hypot(bx - ax, bz - az) / 3);
-    for (let k = 0; k < n; k++) {
-      const p = at(world, ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
-      const q = at(world, ax + ((bx - ax) * (k + 1)) / n, az + ((bz - az) * (k + 1)) / n);
-      b.add(new THREE.BoxGeometry(0.13, 1.5, 0.13), white, [p[0], p[1] + 0.7, p[2]]);
-      const flat = Math.hypot(q[0] - p[0], q[2] - p[2]);
-      const turn = new THREE.Euler(0, -Math.atan2(q[2] - p[2], q[0] - p[0]), Math.atan2(q[1] - p[1], flat), 'YZX');
-      for (const h of [0.45, 0.87, 1.29]) b.add(new THREE.BoxGeometry(Math.hypot(flat, q[1] - p[1]), 0.13, 0.04), white, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + h, (p[2] + q[2]) / 2], turn);
-    }
-  }
 }
 
 /** Pose un bâtiment du décor (chantier s de buildings.js) et son obstacle. */
@@ -138,8 +107,9 @@ function raise(world, group, s, { x, z, turn }) {
 }
 
 function kentucky(world, b, group) {
-  whiteFence(world, b, [[-60, -34], [-32, -34], [-9, -34], [12, -34], [44, -34], [66, -34]]);
-  whiteFence(world, b, [[12, -34], [12, -60], [12, -86]]);
+  const white = { material: painted(0xe4e0d5) };
+  boardFence(world, b, [[-60, -34], [-32, -34], [-9, -34], [12, -34], [44, -34], [66, -34]], white);
+  boardFence(world, b, [[12, -34], [12, -60], [12, -86]], white);
   const barn = outbuilding([14, 9, 4], { wall: 0xe4e0d5, roof: 0x3f4a46, roofH: 3.4, doorW: 3, doorColor: 0x2a3f37 });
   // lanternon d'aération sur le faîte, avec sa girouette
   const top = 4 + 3.4;
@@ -148,7 +118,7 @@ function kentucky(world, b, group) {
   barn.b.add(new THREE.ConeGeometry(1.3, 0.9, 4), barn.M.roof, [0, top + 1.4, 0], [0, Math.PI / 4, 0]);
   rod(barn.b, barn.M.iron, [0, top + 1.8, 0], [0, top + 2.7, 0], 0.025);
   barn.b.add(beam(0.8, 0.14, 0.02), barn.M.iron, [0, top + 2.45, 0]);
-  raise(world, group, barn, { ...LANDMARK_AT, z: -46, turn: -0.35 });
+  raise(world, group, barn, { ...NORTH, z: -46, turn: -0.35 });
 }
 
 /** Éolienne de pompage : tour en treillis, roue à pales, gouvernail, et sa cuve de tôle. */
@@ -190,7 +160,7 @@ function windpump(world, b, { x, z }) {
 }
 
 function pampa(world, b) {
-  windpump(world, b, LANDMARK_AT);
+  windpump(world, b, NORTH);
   // clôture de fil : des piquets de bois tordus à perte de vue
   const post = wood(WOOD.grey, { rotate: true });
   const line = iron();
@@ -211,7 +181,7 @@ function alps(world, b, group) {
 function canada(world, b, group) {
   firewood(world, b, -4.1, 2.1);
   const barn = outbuilding([11, 8, 3.8], { wallTex: 'planks', wall: 0x8a4a38, roof: 0x4a5c52, roofTex: 'metal', roofH: 3.6, doorW: 2.8, doorColor: 0x5f3a2c });
-  raise(world, group, barn, { ...LANDMARK_AT, turn: -0.4 });
+  raise(world, group, barn, { ...NORTH, turn: -0.4 });
   for (const [x, z, r] of [[17, -36, 0.4], [18.6, -37, 1.2], [-20, -34, 0.2]]) b.add(roundBale(0.8, 1.4, x), hay(), at(world, x, z), [0, r, 0]);
 }
 
@@ -259,59 +229,31 @@ function andalusia(world, b, group) {
   world.colliders.push({ x: 17.1, z: -38, hw: 1.7, hd: 0.5 }, { x: 22.9, z: -38.4, hw: 1.7, hd: 0.5 });
 }
 
-/** Barque de pêche tirée au sec, ses avirons posés en travers, et des casiers. */
-function brittany(world, b) {
-  const hull = painted(0x3f6486, { side: THREE.DoubleSide });
-  const rim = painted(0xe2ddd2);
-  const inside = wood(WOOD.light);
-  const [x, y, z] = at(world, 31, -20);
-  b.local([x, y + 0.05, z], 0.9, () => {
-    // (coque : des couples, de la poupe carrée à l'étrave relevée)
-    const N = 12;
-    const M = 10;
-    const pos = [];
-    const rail = [[], []];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const half = 0.86 * Math.sin(Math.PI * (0.3 + 0.7 * t)) ** 0.75 * (t > 0.985 ? 0.05 : 1);
-      const top = 0.72 + 0.4 * t ** 3;
-      for (let j = 0; j <= M; j++) {
-        const a = (j / M) * Math.PI;
-        pos.push([-Math.cos(a) * half, top - Math.sin(a) ** 0.7 * (top - 0.3 * t ** 5), (t - 0.5) * 4.6]);
-      }
-      rail[0].push(pos[pos.length - M - 1]);
-      rail[1].push(pos[pos.length - 1]);
-    }
-    const tris = [];
-    for (let i = 0; i < N; i++) {
-      for (let j = 0; j < M; j++) {
-        const k = i * (M + 1) + j;
-        for (const v of [k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1]) tris.push(...pos[v]);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((tris.length / 3) * 2), 2));
-    geo.computeVertexNormals();
-    b.add(geo, hull);
-    for (const side of rail) for (let i = 0; i < N; i++) rod(b, rim, side[i], side[i + 1], 0.035, 5);
-    for (const lz of [-1.1, 0.2, 1.3]) b.add(beam(1.5 - Math.max(0, lz) * 0.25, 0.05, 0.26), inside, [0, 0.55, lz]);
-    b.add(beam(1.4, 0.55, 0.05), rim, [0, 0.42, -2.28]);
-    for (const s of [-1, 1]) rod(b, inside, [s * 0.35, 0.68, -2.1], [s * 0.2, 0.86, 1.6], 0.025, 6);
-  });
-  world.colliders.push({ x: 31, z: -20, hw: 1.9, hd: 1.7 });
-}
-
+/** Le repère du nord, celui qu'on voit en premier… */
 const COUNTRY = {
-  japon: japan, angleterre: england, kentucky, pampa, australie: (world, b) => windpump(world, b, LANDMARK_AT), alpes: alps, canada, islande: iceland, andalousie: andalusia, bretagne: brittany,
+  japon: japan, angleterre: england, kentucky, pampa, australie: (world, b) => windpump(world, b, NORTH), alpes: alps, canada, islande: iceland, andalousie: andalusia,
 };
+/** … et ceux des trois autres directions (dossier country/) : où que l'on regarde, on sait dans quel pays on est. */
+const AROUND = {
+  maison: isles.normandy, bretagne: isles.brittany, angleterre: isles.england, alpes: north.alps, canada: north.canada, islande: north.iceland,
+  andalousie: south.andalusia, pampa: south.pampa, kentucky: newWorld.kentucky, australie: newWorld.australia, japon: asia.japan,
+};
+
+/** Ce que l'on voit en descendant du van reste dégagé : pas d'arbre planté au hasard devant le repère du pays. */
+const VIEW = [[0, 4], [9, 5], [19, 7], [31, 9]]; // ([distance devant soi, rayon], m)
+const arrivalView = (from) => (from ? VIEW.map(([d, r]) => ({ x: from.x + Math.sin(from.turn) * d, z: from.z + Math.cos(from.turn) * d, r })) : []);
+
+/** Pas un arbre au milieu de la plaine cultivée. */
+const plainZones = (p) => (p ? [-0.5, 0.5].map((k) => ({ x: p.x, z: p.z + k * p.hd, r: p.hw + 4 })) : []);
 
 /** Ajoute à group le décor propre au lieu de voyage de world (rien à la ferme). Appelé avant les arbres (clearZones). */
 export function addPlaceDecor(world, group) {
   const { id } = world.place;
-  const b = new MeshBatch();
+  const b = new SectorBatch();
   doorstep(world, b, id);
+  world.decorTrees ??= []; // (plantés avec les autres : World.build)
   COUNTRY[id]?.(world, b, group);
-  world.clearZones.push(LANDMARK_AT, { x: 26, z: -26, r: 8 });
+  AROUND[id]?.(world, b, group);
+  world.clearZones.push(NORTH, SOUTH, EAST, WEST, ...SIGHT_LINES, ...arrivalView(world.place.arrival), ...plainZones(world.place.plain));
   b.build(group);
 }

@@ -11,13 +11,15 @@ vi.mock('../src/game/textures.js', async (importOriginal) => ({
   terrainDetail: () => new THREE.Texture(), // (pas de canvas dans node)
 }));
 
-const { bareTreeGeometry, bareForest } = await import('../src/game/models/bareTree.js');
+const { bareTreeGeometry, FINEST_LEVEL } = await import('../src/game/models/bareTree.js');
+const { broadGeometry } = await import('../src/game/models/broadTrees.js');
 const { wiltPlants } = await import('../src/game/winterPlants.js');
 const { arenaSandMaterial } = await import('../src/game/models/arenaSand.js');
 const { terrainMaterial } = await import('../src/game/terrainMaterial.js');
 const { gfx } = await import('../src/game/gfx.js');
 
-const MAX_TREE_TRIANGLES = 6000;
+// Un arbre nu de près : sa ramure en volume et ses brindilles en cartes.
+const MAX_TREE_TRIANGLES = 3000;
 const compile = (mat) => {
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, defines: mat.defines };
   mat.onBeforeCompile(sh, null);
@@ -27,7 +29,7 @@ const compile = (mat) => {
 describe("les arbres nus de l'hiver", () => {
   it('droits, branchus et ronds vus d\'en haut (pas un bâton couché)', () => {
     for (let v = 0; v < 3; v++) {
-      const geo = bareTreeGeometry(v, 4);
+      const geo = bareTreeGeometry(v, FINEST_LEVEL);
       geo.computeBoundingBox();
       const b = geo.boundingBox;
       const h = b.max.y - b.min.y;
@@ -45,27 +47,23 @@ describe("les arbres nus de l'hiver", () => {
         n++;
       }
       expect(Math.hypot(x / n, z / n)).toBeLessThan(h * 0.15);
-      expect(geo.index.count / 3).toBeLessThan(MAX_TREE_TRIANGLES);
+      const twigs = broadGeometry(v, 'near', { leaves: null, bark: null });
+      expect((geo.index.count + twigs.index.count) / 3).toBeLessThan(MAX_TREE_TRIANGLES);
     }
   });
 
   it('gris-brun, pas roux', () => {
-    const c = bareTreeGeometry(0, 4).attributes.color;
+    const c = bareTreeGeometry(0, FINEST_LEVEL).attributes.color;
     const col = new THREE.Color(c.getX(0), c.getY(0), c.getZ(0)).getHSL({}, THREE.SRGBColorSpace);
     expect(col.s).toBeLessThan(0.25);
   });
 
-  it('moins de rameaux sur téléphone', () => {
-    const spots = [{ x: 5, y: 0, z: 5, s: 1, r: 0.3 }];
-    const tris = (q) => {
-      gfx.quality = q;
-      const im = bareForest(spots, false).children[0];
-      return im.geometry.index.count;
-    };
-    const high = tris('high');
-    const low = tris('low');
-    gfx.quality = 'high';
-    expect(low).toBeLessThan(high);
+  it('même ramure de loin, en plus simple : les branches ne bougent pas', () => {
+    const [full, light] = [false, true].map((isLight) => bareTreeGeometry(1, FINEST_LEVEL, isLight));
+    expect(light.index.count).toBeLessThan(full.index.count * 0.6);
+    expect(light.userData.tips.length).toBe(full.userData.tips.length);
+    const farthest = Math.max(...light.userData.tips.map((t, i) => t.distanceTo(full.userData.tips[i])));
+    expect(farthest).toBeLessThan(0.01);
   });
 });
 

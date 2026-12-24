@@ -106,7 +106,9 @@ describe('shader des robes', () => {
       // (la lampe directe de three.js, une fois par sorte de lampe : la part enveloppante suit chaque appel)
       expect(sh.fragmentShader.split(RE_DIRECT).length - 1).toBe(3);
       expect(sh.fragmentShader.split('ruWrapAcc += directLight.color').length - 1).toBe(3);
-      expect(sh.fragmentShader).toContain('reflectedLight.indirectDiffuse *= ruAo;');
+      expect(sh.fragmentShader).toContain('reflectedLight.indirectDiffuse *= ruAo');
+      // (creux plus marqués et plus chauds de loin seulement : ruFar vaut 0 dans les soins)
+      expect(sh.fragmentShader).toContain('ruAo = mix(ruAo, ruAo * ruAo, ruFar);');
       expect(sh.fragmentShader).toContain('roughnessFactor = mix(roughnessFactor, ruRough.x, ruWet);');
       for (const k of ['ruLook', 'ruRough', 'ruSkyRim']) expect(sh.uniforms[k], k).toBeTruthy();
       md.dispose();

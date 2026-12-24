@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 
+import { giveLid } from './eyeBlink.js';
 import { softenAlbedo } from './ruminantLook.js';
 
 const TURNS = 14;
@@ -120,8 +121,9 @@ float eGlobe = 1.0 - step(-0.5, vEyeTint);
   globe *= mix(0.35, 1.0, smoothstep(0.62, 0.2, vEyeLocal.y));
   vec3 lid = mix(eSkin, eCoat, smoothstep(0.25, 0.95, vEyeTint));
   diffuseColor.rgb = mix(lid, globe, eGlobe);
-  // reflet du ciel, haut placé
-  float glint = 1.0 - smoothstep(0.07, 0.13, length(vEyeLocal.xy - vec2(0.2, 0.27)));
+  // reflet du ciel, haut placé ; de loin, jamais plus petit qu'un pixel (sinon un point noir dans la tête)
+  float px = min(0.42, 0.6 * max(length(dFdx(vEyeLocal.xy)), length(dFdy(vEyeLocal.xy))));
+  float glint = 1.0 - smoothstep(max(0.07, px * 0.6), max(0.13, px * 1.5), length(vEyeLocal.xy - vec2(0.2, 0.27)));
   totalEmissiveRadiance += vec3(0.75) * glint * eGlobe;
 }`;
 
@@ -143,7 +145,7 @@ export function ruminantEyeMaterial(coat, iris = 0xa8854a) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_FRAG}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(0.35, 0.85, smoothstep(0.0, 0.4, vEyeTint)), 0.12, eGlobe);');
   };
-  mat.customProgramCacheKey = () => 'ruminant-eye-v1';
+  mat.customProgramCacheKey = () => 'ruminant-eye-v2';
   mat.userData.eyeUniforms = uniforms;
   return mat;
 }
@@ -155,7 +157,8 @@ export function ruminantEyeMaterial(coat, iris = 0xa8854a) {
 export function addRuminantEyes({ eyeBall, shape, headBone, headInverse, coat, iris }) {
   if (!eyeBall) return null;
   shape.eyeGeo ??= ruminantEyeGeometry([eyeBall[0], eyeBall[1] + shape.rise, ...eyeBall.slice(2)]);
-  const eyes = new THREE.Mesh(shape.eyeGeo, ruminantEyeMaterial(coat, iris));
+  const span = new THREE.Vector2(eyeBall[1] + shape.rise, eyeBall[6]);
+  const eyes = new THREE.Mesh(shape.eyeGeo, giveLid(ruminantEyeMaterial(coat, iris), { coat, span, mask: 'eGlobe' }));
   eyes.name = 'ruminant_eyes';
   eyes.receiveShadow = false;
   headInverse.decompose(eyes.position, eyes.quaternion, eyes.scale);

@@ -72,10 +72,12 @@ export function planGaze(rand) {
 export const IDLE_GESTURES = {
   scratch: 2.3, // se gratter la tête
   look: 3.4, // regarder autour de soi
-  hips: 3.6, // mains sur les hanches
-  stretch: 2.6, // s'étirer
+  hips: 4.6, // une main sur la hanche
+  pockets: 6.5, // les mains dans les poches
+  strand: 2.4, // replacer une mèche derrière l'oreille
+  stretch: 3.4, // s'étirer
 };
-const IDLE_WEIGHTS = { scratch: 1, look: 1.6, hips: 1.1, stretch: 0.6 };
+const IDLE_WEIGHTS = { scratch: 0.5, look: 1.8, hips: 1.1, pockets: 1.1, strand: 1.2, stretch: 0.5 };
 
 /** Choisit un geste d'attente, jamais deux fois le même de suite. */
 export function pickIdleGesture(rand, last = null) {
@@ -93,7 +95,7 @@ export function pickIdleGesture(rand, last = null) {
 export const nextIdleDelay = (rand, calm = 1) => (4.5 + rand() * 7.5) * calm;
 
 /** Délai avant de changer de jambe d'appui (s). */
-export const nextShiftDelay = (rand) => 3.5 + rand() * 5.5;
+export const nextShiftDelay = (rand) => 4 + rand() * 5;
 
 // ------------------------------------------------------------------ soins
 

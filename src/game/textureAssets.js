@@ -49,6 +49,9 @@ export const ARENA_TEX = { color: 'sand-arena.webp', normal: 'sand-arena-n.webp'
 /** Écorce des arbres (tools/decor/sols.mjs) : R clarté (moyenne 0,5), G et B pentes du relief. */
 export const BARK_TEX = 'bark-lnr.webp';
 
+/** Arbres et plantes (tools/arbres) : branches et grappes de feuilles ; silhouettes lointaines (des mesures, pas des couleurs). */
+export const TREE_TEX = { near: 'arbres.webp', far: 'arbres-loin.webp' };
+
 // Téléphone : ces sols de 1024 px existent aussi en 512 (12 Mo de moins à quatre ; à l'écran, on ne voit pas la différence).
 const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp']);
 const PHONE_FILES = new Map([['nuages.webp', 'nuages-1024.webp']]);
@@ -123,7 +126,8 @@ export function preloadWorldTextures({ hasLeaves = true } = {}) {
     d.normal ? loadTexture(d.normal) : null,
   ]);
   const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
-  return Promise.all([...ground, ...walls, ...arena, loadTexture(CLOUD_SHEET, { srgb: true })]);
+  const trees = [loadTexture(TREE_TEX.near, { srgb: true }), loadTexture(TREE_TEX.far)];
+  return Promise.all([...ground, ...walls, ...arena, ...trees, loadTexture(CLOUD_SHEET, { srgb: true })]);
 }
 
 /** Les feuilles mortes du sol : pour un voyage dans un lieu en automne. */
@@ -146,6 +150,27 @@ export function textureCopy(file) {
   const copy = tex.clone();
   copy.userData = {}; // (la copie appartient au décor qui la demande : il la libère)
   return copy;
+}
+
+const late = new Map(); // fichier -> texture rendue tout de suite, remplie quand son image arrive
+
+/**
+ * Une texture partagée, rendue tout de suite et remplie dès que son image est là (vide, donc transparente, en attendant :
+ * un feuillage à découpe n'apparaît qu'avec elle). srgb : comme loadTexture.
+ */
+export function lateTexture(file, { srgb = false } = {}) {
+  if (late.has(file)) return late.get(file);
+  const tex = new THREE.Texture();
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = ANISOTROPY;
+  tex.userData.shared = true;
+  late.set(file, tex);
+  loadTexture(file, { srgb }).then((loadedTex) => {
+    if (!loadedTex) return;
+    tex.image = loadedTex.image;
+    tex.needsUpdate = true;
+  });
+  return tex;
 }
 
 /** L'image d'une texture déjà chargée (synchrone ; null sinon), pour la reprendre dans une toile (care/textures.js). */

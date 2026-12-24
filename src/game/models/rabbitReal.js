@@ -20,6 +20,7 @@ import { gfx } from '../gfx.js';
 import { horseView } from './horseReal.js';
 import { rabbitBuild } from '../../sim/rabbitLook.js';
 import { PLAIN, rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, setRabbitCoat, rabbitCoatMaterial } from './rabbitCoat.js';
+import { giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
 import { freeCardShapes } from './furCards.js';
@@ -1293,7 +1294,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   const meshes = [coatMesh];
   let eyeMesh = null;
   if (S.eyeGeo) {
-    eyeMesh = new PetMesh(S.eyeGeo, rabbitCoatMaterial(base.prims.eye.material, uniforms, { role: 'eye' }), hb);
+    eyeMesh = new PetMesh(S.eyeGeo, giveLid(rabbitCoatMaterial(base.prims.eye.material, uniforms, { role: 'eye' }), { coat: look.coat ?? 0x8a7a6a, geo: S.eyeGeo }), hb);
     meshes.push(eyeMesh);
   }
   let cardMesh = null;
@@ -1434,6 +1435,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   model.photoPose = () => model.anim.staticPose('crouch');
   model.setCoat = (lk2) => {
     setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
+    root.traverse((o) => o.material && Object.assign(o.material, { needsUpdate: true })); // (autre motif, autre programme : coatTrim.js)
     model.cards?.refresh();
   };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader (styles du lapin :

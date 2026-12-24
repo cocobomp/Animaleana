@@ -7,9 +7,11 @@ import * as THREE from 'three';
 import { cameraBreath, cameraLean, dustPuffs, galloping, hoofFalls, landingSpring, LENS } from '../sim/rideFeel.js';
 import { reducedMotion } from '../ui/dom.js';
 
-const MAX_PUFFS = 90;
-const DUST_COLOR = { sand: 0xf3e9d3, dirt: 0xc2a884, snow: 0xf4f7fa, grass: 0x8d8a5c };
-const DUST_ALPHA = { sand: 0.75, dirt: 0.65, snow: 0.6, grass: 0.3 };
+const MAX_PUFFS = 130;
+const DUST_COLOR = { sand: 0xf3e9d3, dirt: 0xc2a884, snow: 0xf4f7fa, grass: 0x8d8a5c, water: 0xe6f1f4 };
+const DUST_ALPHA = { sand: 0.75, dirt: 0.65, snow: 0.6, grass: 0.3, water: 0.9 };
+// Gerbes d'eau : hauteur du jet (m/s), chute (m/s²), taille d'une goutte (m), force de celles d'une personne à pied.
+const SPLASH = { up: 2.1, fall: 9, size: 0.13, onFoot: 0.55, feet: 3 };
 const HOOF_SIDE = 0.2; // (place d'un sabot, pour un cheval de taille 1)
 const HOOF_FRONT = 0.62;
 const DUST_CARRY = 0.5; // (part de la vitesse du cheval que la poussière emporte : elle reste autour des jambes)
@@ -67,6 +69,18 @@ class DustCloud {
     this.color = new THREE.Color();
   }
 
+  /** Une gerbe d'eau en (x, y, z) : des gouttes lancées tout autour, un peu vers l'avant. */
+  splash({ x, y, z, heading, force, speed }) {
+    if (this.puffs.length >= MAX_PUFFS) this.puffs.shift();
+    const a = Math.random() * Math.PI * 2;
+    const out = (0.4 + Math.random() * 0.9) * force;
+    this.puffs.push({
+      x, y: y + 0.04, z,
+      vx: Math.cos(a) * out + Math.sin(heading) * speed * DUST_CARRY, vy: SPLASH.up * force * (0.5 + Math.random() * 0.8), vz: Math.sin(a) * out + Math.cos(heading) * speed * DUST_CARRY,
+      age: 0, life: 0.35 + Math.random() * 0.3, size: SPLASH.size * (0.7 + Math.random() * 1.3) * force, surface: 'water',
+    });
+  }
+
   add({ x, y, z, heading, surface, force, speed }) {
     if (this.puffs.length >= MAX_PUFFS) this.puffs.shift();
     const side = (Math.random() - 0.5) * 0.9;
@@ -90,6 +104,7 @@ class DustCloud {
       p.vx *= drag;
       p.vy *= drag;
       p.vz *= drag;
+      if (p.surface === 'water') p.vy -= SPLASH.fall * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
@@ -145,7 +160,17 @@ export class RideFeel {
     const h = player.heading;
     const x = player.position.x + Math.sin(h) * along + Math.cos(h) * side;
     const z = player.position.z + Math.cos(h) * along - Math.sin(h) * side;
-    this.dust.add({ x, y: world.heightAt(x, z), z, heading: h, surface, force: force * Math.max(0.6, s), speed: player.speed });
+    const at = { x, y: world.heightAt(x, z), z, heading: h, force: force * Math.max(0.6, s), speed: player.speed };
+    if (surface === 'water') this.dust.splash({ ...at, y: world.waterLevel });
+    else this.dust.add({ ...at, surface });
+  }
+
+  /** Un pas à pied : dans l'eau, il éclabousse. */
+  footDown(surface) {
+    if (surface !== 'water' || reducedMotion()) return;
+    const { player, world } = this.game;
+    const { x, z } = player.position;
+    for (let i = 0; i < SPLASH.feet; i++) this.dust.splash({ x, y: world.waterLevel, z, heading: player.heading, force: SPLASH.onFoot, speed: player.speed });
   }
 
   /** Réception d'un saut : les quatre sabots frappent, la poussière vole, la caméra encaisse. */

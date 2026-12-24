@@ -84,9 +84,13 @@ float ruUnder = 0.0;
 float ruSkin = 0.0;
 float ruDark = 0.0;
 float ruGloss = 0.0;
+float ruFar = 0.0;
 vec3 ruWrapAcc = vec3(0.0);
 vec3 ruBackAcc = vec3(0.0);
 ${DARK_FUR_F}`;
+
+/** Place de la robe vue de loin (farCoat.js) dans le shader : après la retenue des blancs, avant le relevé des noirs. */
+export const FAR_SLOT = '// (robe de loin)';
 
 // Robe presque noire : relevée, et ses reflets préparés (darkFur.js).
 const DARK_F = /* glsl */ `
@@ -119,7 +123,9 @@ const FRAG_LIGHT = /* glsl */ `
   // robe ne s'assombrit pas toute par temps couvert)
   vec2 ruOpen = clamp(vRuAO / vec2(0.9, 0.85), 0.0, 1.0);
   float ruAo = mix(1.0, ruOpen.x * mix(0.6, 1.0, ruOpen.y), ruLook.z);
-  reflectedLight.indirectDiffuse *= ruAo;
+  // (de loin, ce sont les creux qui dessinent le corps : plus marqués, et chauds — un creux gris paraît sale)
+  ruAo = mix(ruAo, ruAo * ruAo, ruFar);
+  reflectedLight.indirectDiffuse *= ruAo * mix(vec3(1.0), vec3(1.08, 0.98, 0.84), ruFar * (1.0 - ruAo));
   reflectedLight.indirectSpecular *= ruAo * ruAo;
   // (reflet du ciel sur le poil : désaturé et retenu — le ciel n'est pas masqué par les ombres portées, un poil noir
   // lustré virait au gris bleu sous l'abri)
@@ -127,7 +133,7 @@ const FRAG_LIGHT = /* glsl */ `
   vec3 ruSpec = reflectedLight.indirectSpecular;
   reflectedLight.indirectSpecular = mix(ruSpec, vec3(dot(ruSpec, vec3(0.2126, 0.7152, 0.0722))) * 0.75, ruFurK * 0.7);
   // (les creux restent un peu plus sombres même au soleil)
-  reflectedLight.directDiffuse *= mix(1.0, ruOpen.x, 0.45 * ruLook.z);
+  reflectedLight.directDiffuse *= mix(1.0, ruOpen.x, (0.45 + 0.35 * ruFar) * ruLook.z);
   vec3 ruV = normalize(vViewPosition);
   float ruFur = ruFurK;
   // Lumière enveloppante (cumulée lampe par lampe, ombres portées comprises : RU_DIRECT) : le terminateur s'adoucit
@@ -195,7 +201,7 @@ export function addRuminantLook(sh, uniforms) {
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT_MAIN}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${ALBEDO_F}\n${DARK_F}`)
+    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>\n${ALBEDO_F}\n${FAR_SLOT}\n${DARK_F}`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
     .replace('#include <lights_fragment_begin>', lightsBegin())
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAG_LIGHT}`);

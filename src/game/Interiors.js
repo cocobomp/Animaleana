@@ -35,6 +35,7 @@ import {
 import { TOWN_DEFS, TOWN_MODELS, TOWN_ROOMS, TOWN_HALLS, TOWN_SPOTS, TOWN_VIEWS, TOWN_LIGHTS } from './town/townPlaces.js'; // 🏘️ ceux de la ville
 import { requestFurniture } from './models/furnitureKit.js';
 import { tackMount } from './models/tackModels.js';
+import { keepShop } from './models/avatarSeller.js'; // le vendeur attend, et te regarde entrer
 import { InteriorWarmup } from './interiorWarmup.js';
 import { InsideView } from './insideView.js';
 import { RoomVeil } from './roomVeil.js';
@@ -304,7 +305,6 @@ export class Interiors {
     this.fx = [];
     this.visAcc = 0;
     this.sinceLoad = 0; // (s) depuis l'arrivée dans le lieu
-    this.tmpV = new THREE.Vector3();
   }
 
   get world() {
@@ -773,7 +773,7 @@ export class Interiors {
       if (m.setDetail) m.setDetail(near);
       else if (m.detail) m.detail.visible = near;
       if (near && m.update) m.update(reducedMotion() ? 0 : now);
-      if (m.seller) this.sellerLooks(b, inside === b.id, pp, dt);
+      if (near && m.seller) keepShop(m.seller, dt, inside === b.id ? pp : null);
     }
     this.warmup.update(active, inside);
     const ph = this.world.interiors.pethouse;
@@ -786,18 +786,6 @@ export class Interiors {
       this.petRoom.update(dt, !!ph.model.detail.visible);
       this.petRoom.place(this.game.entities.values(), floorY, inside === 'pethouse');
     }
-  }
-
-  /** Le vendeur (sellerie, animalerie) tourne la tête vers le joueur qui entre, et respire. */
-  sellerLooks(b, here, pp, dt) {
-    const sl = b.model.seller;
-    let look = 0;
-    if (here) {
-      const q = sl.root.worldToLocal(this.tmpV.set(pp.x, pp.y + 1.4, pp.z));
-      look = Math.max(-0.9, Math.min(0.9, Math.atan2(q.x, q.z)));
-    }
-    sl.head.rotation.y += (look - sl.head.rotation.y) * Math.min(1, dt * 3);
-    sl.torso.rotation.x = reducedMotion() ? 0 : Math.sin(performance.now() / 900) * 0.012;
   }
 
   /**

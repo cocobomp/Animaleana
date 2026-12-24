@@ -189,7 +189,9 @@ export const EYE_WET_F = /* glsl */ `
   vec3 eR = reflect(-eV, normal);
   vec3 eW = normalize(vec3(-0.42, 0.56, 0.72));
   vec3 eX = normalize(cross(eW, vec3(0.0, 1.0, 0.0)));
-  vec2 w = vec2(dot(eR, eX) / 0.34, dot(eR, cross(eX, eW)) / 0.27);
+  // (de loin, la fenêtre reste large d'un gros pixel : le regard garde son éclat)
+  vec2 w = vec2(dot(eR, eX), dot(eR, cross(eX, eW)));
+  w /= max(vec2(0.34, 0.27), 0.8 * fwidth(w));
   float g1 = (1.0 - smoothstep(0.7, 1.0, length(w))) * step(0.0, dot(eR, eW));
   float rim = pow(1.0 - clamp(dot(normal, eV), 0.0, 1.0), 3.0);
   reflectedLight.indirectSpecular *= 0.45;

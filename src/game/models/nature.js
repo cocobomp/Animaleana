@@ -18,6 +18,7 @@ export const FOLIAGE = {
   maple: { spring: 0x7bae4a, summer: 0x538e38, autumn: 0xc8452a, winter: null },
   cherry: { spring: 0xf2b6c8, summer: 0x5e933c, autumn: 0xd0702e, winter: null },
   birch: { spring: 0x9fc65e, summer: 0x7cab48, autumn: 0xe0b33a, winter: null },
+  olive: { spring: 0x8c9a6c, summer: 0x84926a, autumn: 0x86906a, winter: 0x7f8b68 }, // (vert d'argent, toute l'année)
   pine: { spring: 0x336538, summer: 0x2f6034, autumn: 0x2e5c33, winter: 0x325a3a },
 };
 
@@ -493,9 +494,10 @@ export function bushes(spots, color = 0x4f8a34, snowy = false) {
   return g;
 }
 
-// ❄️ Sous la neige (gfx.snow, src/game/seasonGround.js), les touffes d'herbe se tassent et leurs pointes blanchissent :
-// le pied garde sa couleur de paille, il perce la neige.
-const SNOW_SQUASH = 0.6;
+// ❄️ Sous la neige (gfx.snow, src/game/seasonGround.js), les touffes d'herbe s'y enfoncent (m, à l'échelle 1), se tassent
+// un peu et leurs pointes blanchissent. (Seulement tassées, elles s'étalaient en étoiles jaunes posées sur la neige.)
+const SNOW_DEPTH = 0.09;
+const SNOW_SQUASH = 0.2;
 const SNOW_TINT = 0.85;
 export function snowOnGrass(mat) {
   const before = mat.onBeforeCompile;
@@ -507,7 +509,7 @@ export function snowOnGrass(mat) {
 uniform float gSnow;
 varying float vTip;`)
       .replace('#include <project_vertex>', `vTip = smoothstep(0.08, 0.32, position.y);
-transformed.y *= 1.0 - gSnow * gSnow * ${SNOW_SQUASH.toFixed(2)};
+transformed.y = transformed.y * (1.0 - gSnow * gSnow * ${SNOW_SQUASH.toFixed(2)}) - gSnow * gSnow * ${SNOW_DEPTH.toFixed(2)};
 #include <project_vertex>`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>

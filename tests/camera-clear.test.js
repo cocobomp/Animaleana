@@ -112,6 +112,31 @@ describe('un mur derrière elle', () => {
     expect(seen.at(-1)[1]).toBeGreaterThan(4); // (plus loin, elle reprend sa place derrière elle)
   });
 
+  it('elle passe le coin d\'une maison en courant : la caméra s\'approche avant, sans la perdre ni sauter', () => {
+    const isHouse = (x, y, z, slack = 0) => x > 0.7 + slack && x < 9 && z > -6 && z < -1 - slack && y < 5;
+    const head = new THREE.Vector3();
+    let last = null;
+    let hidden = 0;
+    play({
+      world: { insideBuilding: isHouse, heightAt: () => 0 },
+      player: walker({ position: new THREE.Vector3(-5, 0, 0), heading: Math.PI / 2, speed: 5 }),
+      s: 3,
+      each: (i, player, rig) => {
+        if (!rig) { if (i > 5) player.position.x += 5 / 30; return; }
+        const away = rig.camera.position.clone().sub(player.position);
+        if (last) expect(away.distanceTo(last) * 30, `image ${i}`).toBeLessThan(25); // (m/s)
+        last = away;
+        head.copy(player.position).setY(1.45);
+        const isHidden = [...Array(20).keys()].some((k) => {
+          const q = head.clone().lerp(rig.camera.position, k / 20);
+          return isHouse(q.x, Math.max(q.y, 1.55), q.z, 0.3);
+        });
+        if (isHidden) hidden++;
+      },
+    });
+    expect(hidden).toBeLessThanOrEqual(2); // (images, à trente par seconde)
+  });
+
   it('une niche derrière elle ne vaut pas une tour : sa vraie hauteur compte', () => {
     const kennel = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 1));
     kennel.position.y = 3;

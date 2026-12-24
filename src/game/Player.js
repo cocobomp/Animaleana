@@ -1157,6 +1157,7 @@ export const FOLLOW_CAM = { az: 0.55, aimY: 0.9, near: 2.5, far: 3.3, sep: 0.7, 
 export const RIDER_EYE = 1.15;
 // (vecteurs de travail du cadrage, voir CameraRig.focus)
 const _pv = new THREE.Vector3();
+const _nv = new THREE.Vector3();
 const _sv = new THREE.Vector3();
 const _lv = new THREE.Vector3();
 const _rv = new THREE.Vector3();
@@ -1329,6 +1330,7 @@ const CLEAR = { closer: 12, back: 2.5, wall: 5, beast: 2.2 };
 const ASIDE_KEPT = 0.08; // (rad) : décalée de plus que ça, elle garde son côté
 const SILL = 1.55; // (m) au-dessus du sol : ce qui est plus bas ne la gêne pas
 const WALL_SLACK = 0.3; // (m) sur le pas d'une porte, elle se met au ras de la façade
+const SOON = 0.35; // (s) : elle s'approche déjà pour l'endroit où le personnage sera bientôt (le coin d'un bâtiment)
 
 /**
  * La distance (m) sous laquelle la caméra montée ne dessine rien : assez pour effacer un poteau devant l'objectif, jamais
@@ -1521,7 +1523,7 @@ export class CameraRig {
     }
     // (un mur : pas sous low, d'où l'on voit par-dessus un muret et le bas des murs d'une pièce vue en coupe)
     const isWall = (q, slack) => world.insideBuilding(q.x, Math.max(q.y, p.y + SILL), q.z, slack);
-    const back = this.clearView({ dt, isWall, target, camYaw, pitch: basePitch, dist, grow: ride * sc, beasts: mount || follow ? null : this.beasts, heading: player.speed > 0.5 ? player.heading : camYaw });
+    const back = this.clearView({ dt, isWall, target, camYaw, pitch: basePitch, dist, grow: ride * sc, beasts: mount || follow ? null : this.beasts, heading: player.speed > 0.5 ? player.heading : camYaw, speed: Math.max(0, player.speed ?? 0) });
     dist -= this.short;
     dist = Math.min(dist, world.roomBehind?.(target, back) ?? dist); // (elle sort d'un bâtiment : jamais derrière le mur du fond)
     const want = target.clone().addScaledVector(back, dist);
@@ -1579,16 +1581,21 @@ export class CameraRig {
    * La direction de la caméra (depuis target) qui montre le personnage : devant les murs, à côté d'une grande bête
    * arrêtée là (cameraClear.js) ; this.short : de combien de mètres elle s'est approchée. Tout est lissé.
    */
-  clearView({ dt, isWall, target, camYaw, pitch, dist, grow, beasts, heading }) {
-    const isInside = (slack) => (p, aside, away) => {
+  clearView({ dt, isWall, target, camYaw, pitch, dist, grow, beasts, heading, speed }) {
+    const isInside = (slack, from = target) => (p, aside, away) => {
       const flat = Math.cos(p) * away;
-      return isWall(_pv.set(target.x - Math.sin(camYaw + aside) * flat, target.y + Math.sin(p) * away, target.z - Math.cos(camYaw + aside) * flat), slack);
+      return isWall(_pv.set(from.x - Math.sin(camYaw + aside) * flat, from.y + Math.sin(p) * away, from.z - Math.cos(camYaw + aside) * flat), slack);
     };
     // (le côté où elle est déjà ; sinon celui d'où l'on voit le personnage de dos, s'il marche)
     const side = Math.abs(this.aside) > ASIDE_KEPT ? Math.sign(this.aside) : Math.sign(wrapAngle(heading - camYaw));
     const wanted = { pitch, dist, grow, side };
     let spot = clearSpot(wanted, isInside(0));
     if (spot.dist < CAM_CLOSEST) spot = clearSpot(wanted, isInside(WALL_SLACK));
+    if (speed > 0.5) {
+      const ahead = roomBack(speed * SOON, (d) => isWall(_pv.set(target.x + Math.sin(heading) * d, target.y, target.z + Math.cos(heading) * d)));
+      const soon = clearSpot(wanted, isInside(0, _nv.set(target.x + Math.sin(heading) * ahead, target.y, target.z + Math.cos(heading) * ahead)));
+      if (soon.dist < spot.dist && soon.dist > CAM_CLOSEST) spot = soon;
+    }
     let { aside } = spot;
     if (!aside && beasts) aside = dodgeBeasts(beasts, { from: target, yaw: camYaw, pitch: spot.pitch, dist: spot.dist }, side || 1);
     const short = dist - spot.dist;

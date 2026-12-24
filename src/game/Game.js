@@ -2617,7 +2617,7 @@ export class Game {
       best = this.tripFlow.focusNear(pp) ?? this.town?.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp) ?? this.petMarket.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
-        if (e.inside || e.bagged) continue; // rangé dans la maison des animaux ; 🎒 le chat dans le sac à dos
+        if (e.inside || e.bagged || e.isNameless) continue; // rangé dans la maison des animaux ; 🎒 le chat dans le sac à dos ; 🏘️ en promenade en ville
         const d = Math.hypot(e.position.x - pp.x, e.position.z - pp.z) - e.radius;
         if (d < 1.6 && d < bestD) {
           bestD = d;

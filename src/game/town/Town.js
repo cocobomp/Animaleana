@@ -17,6 +17,8 @@ const DOOR_OUT = 1.4; // (m) : devant la porte
 const PARK_DOOR = 0.8; // (m) : devant le portillon du parc à chiens
 const FOCUS_REACH = 2.6; // (m) : les portes et la voiture passent avant ses animaux
 const PET_GAP = 0.9; // (m) : ses animaux en rang à côté d'elle
+const STROLL = 0.3; // (m/s)
+const STILL = 0.7; // (s) : arrêtée, les noms de ses animaux reviennent
 const HALO = 0.62; // (opacité des halos des réverbères, en pleine nuit)
 const FLAG = { near: 9, height: 4.6, color: 0xffc34d }; // la flèche de la première visite
 // Où l'on descend à la ferme, si la voiture n'a pas de place dans la cour.
@@ -43,6 +45,7 @@ export class Town {
     this.pack = null; // le sac à dos des chats
     this.park = null; // le petit parc à chiens
     this.crowns = null; // les arbres que la caméra évite
+    this.stillFor = 0; // (s) : arrêtée depuis
   }
 
   /** En ville en ce moment ? */
@@ -129,6 +132,7 @@ export class Town {
 
   /** Les passants et le sac à dos s'en vont. */
   clear() {
+    this.hideNames(false);
     this.folk?.dispose();
     this.pack?.dispose();
     this.park?.dispose();
@@ -167,7 +171,7 @@ export class Town {
 
   /** La première fois : une flèche douce au-dessus de l'animalerie. */
   pointToMarket() {
-    this.game.marker.show(this.doorOf('petmarket'), { hideNear: FLAG.near, height: FLAG.height, color: FLAG.color });
+    this.game.marker.show(this.doorOf('petmarket'), { hideNear: FLAG.near, height: FLAG.height, color: FLAG.color, isRingBehind: true });
   }
 
   update(dt) {
@@ -183,14 +187,19 @@ export class Town {
     this.pack?.update(dt);
     this.park.update(dt);
     g.rig.occluders = g.interiors.inside ? null : this.crowns;
-    this.hideNames(!!this.focusNear(g.player.position));
+    this.stillFor = g.player.speed > STROLL ? 0 : this.stillFor + dt;
+    const isBusy = this.stillFor < STILL || g.interiors.inside === 'petmarket' || !!this.focusNear(g.player.position);
+    this.hideNames(isBusy);
     this.folk.show(!g.interiors.inside);
     this.folk.update(dt);
   }
 
   // ---------------------------------------------------------------- portes et boutons
 
-  /** Devant la voiture ou une porte, les noms de ses animaux s'effacent : le doigt touche ce qu'elle regarde. */
+  /**
+   * Quand elle marche, au magasin, devant la voiture ou une porte, les noms de ses animaux s'effacent, et le bouton
+   * « S'occuper de… » avec eux (Game.updateFocus) : on voit la ville, le doigt touche ce qu'elle regarde.
+   */
   hideNames(on) {
     for (const e of this.game.entities.values()) e.isNameless = on;
   }

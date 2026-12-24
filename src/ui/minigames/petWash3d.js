@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { justRule } from './grooming.js';
 import { distToSegment } from './draw.js';
-import { groomTool } from '../../game/care/props.js';
+import { GroomHand } from '../../game/care/groomHand.js';
+import { groomTool } from '../../game/care/groomTools.js';
 import { paint } from '../../game/care/textures.js';
 import { bodyFollow } from './bodyFrame.js';
 import { petRegionOf } from '../../game/care/petStage.js';
@@ -25,6 +26,7 @@ import { audio } from '../../game/audio.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip', 'neck']);
+const SOAP_GAP = { press: 0.003, hover: 0.02 }; // (l'éponge, m au-dessus du poil)
 const SOAP_MAX = 1.5;
 const MAX = 1.5;
 const LO = 0.85;
@@ -97,9 +99,10 @@ export function petWash3dGame(ctx) {
 
   // ---------------------------------------------------------------- l'éponge, la douchette
   const sponge = groomTool('sponge', keep);
-  sponge.scale.setScalar(Math.max(0.42, Math.min(1, S.len / 0.85)));
+  sponge.scale.setScalar(hs);
   sponge.visible = false;
   sc.scene.add(sponge);
+  const soapHand = new GroomHand(keep, sc, { colors: sc.decor.props.hand ?? {}, shoulder: (at) => shoulderFor(sc, at) });
   const hand = petHand(keep, { ...(sc.decor.props.hand ?? {}), grip: 0.8, size: hs });
   hand.visible = false;
   sc.scene.add(hand);
@@ -289,14 +292,9 @@ export function petWash3dGame(ctx) {
       bath.update(dt, ctx.time);
       const pp = ctx.pointer;
       // l'éponge sous le doigt (savonnage)
-      sponge.visible = phase === 'soap' && !ctx.done && (pp.down || pp.over);
-      if (sponge.visible) {
-        const h = sc.pickAnimal(pp.x, pp.y);
-        const at = h ? h.point.clone().addScaledVector(h.normal, pp.down ? 0.003 : 0.02) : sc.pointAtDepth(pp.x, pp.y, sc.camera.position.distanceTo(sc.camTarget) * 0.8);
-        sponge.position.lerp(at, Math.min(1, dt * 25));
-        sponge.quaternion.setFromUnitVectors(v3(0, 1, 0), h ? h.normal : v3(0, 0, 1));
-        sponge.rotateY(ctx.time * (pp.down ? 5 : 0));
-      }
+      const isSoaping = phase === 'soap' && !ctx.done && (pp.down || pp.over);
+      if (isSoaping) soapHand.follow(sponge, pp, { rub: ctx.time, gap: SOAP_GAP }, dt);
+      else sponge.visible = false;
       // la douchette
       sprayAt = null;
       if (phase === 'rinse' && !ctx.done) {

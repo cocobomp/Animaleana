@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { visibleLook } from '../models/avatarTeen.js';
+import { FAR_SLEEVE } from './handSleeve.js';
 import { petHand } from './petHand.js';
 import { hayTexture, hayStrandTexture, netTexture, pelletTexture, rippleNormal, noiseTexture, softDot, rng, paint } from './textures.js';
 
@@ -831,8 +832,6 @@ function carrotTexture() {
 
 /** Notre main près des grands animaux : celle d'un ado, un peu d'avant-bras nu avant la manche. */
 const TEEN_HAND = { size: 1.35, forearm: 0.045 };
-/** Une main qui travaille loin de nous (foin, granulés) : sa manche s'efface, au lieu d'un bras de trois mètres. */
-export const FAR_SLEEVE = { from: 0.09, to: 0.24 };
 
 /**
  * Notre main pour le cheval, la vache, la chèvre et le mouton : la même que pour les petits (petHand.js, même repère), plus
@@ -860,75 +859,6 @@ export function aimHand(hand, from, to, palmUp = true, normal = null) {
   const y = new THREE.Vector3().crossVectors(z, x).normalize();
   const m = new THREE.Matrix4().makeBasis(x, y, z);
   hand.quaternion.setFromRotationMatrix(m);
-}
-
-// ---------------------------------------------------------------- outils du pansage
-
-/**
- * Outils du pansage, prêts à suivre le doigt (origine : là où l'outil touche le poil ; +y : vers l'extérieur du
- * corps). kind : curry (étrille ronde en caoutchouc), brush (brosse douce, dos en bois), pick (cure-pied), comb
- * (peigne), sponge (éponge).
- */
-export function groomTool(kind, keep) {
-  const g = new THREE.Group();
-  if (kind === 'curry') {
-    const rub = keep(new THREE.MeshStandardMaterial({ color: 0x3b4446, roughness: 0.8 }));
-    const disc = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.065, 0.03, 28)), rub));
-    disc.position.y = 0.025;
-    g.add(disc);
-    // dents en anneaux
-    for (const r of [0.052, 0.036, 0.02]) {
-      const ring = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(r, 0.0045, 6, 30)), rub));
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.006;
-      g.add(ring);
-    }
-    const strap = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.045, 0.008, 6, 20, Math.PI)), keep(new THREE.MeshStandardMaterial({ color: 0x7a4a28, roughness: 0.75 }))));
-    strap.position.y = 0.04;
-    strap.scale.set(1, 0.6, 1);
-    g.add(strap);
-  } else if (kind === 'brush') {
-    const woodM = keep(new THREE.MeshStandardMaterial({ color: 0x9a6232, roughness: 0.5 }));
-    const back = shadowed(new THREE.Mesh(keep(new THREE.CapsuleGeometry(0.035, 0.12, 6, 14)), woodM));
-    back.rotation.z = Math.PI / 2;
-    back.scale.set(1, 1, 0.45);
-    back.position.y = 0.04;
-    g.add(back);
-    const bristles = shadowed(new THREE.Mesh(keep(new THREE.BoxGeometry(0.17, 0.028, 0.055)), keep(new THREE.MeshStandardMaterial({ color: 0x2c2018, roughness: 0.95, map: keep(noiseTexture('#3a2a1e', 0.35, 9, 64)) }))));
-    bristles.position.y = 0.014;
-    g.add(bristles);
-    const strap = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.055, 0.007, 6, 20, Math.PI)), keep(new THREE.MeshStandardMaterial({ color: 0x5a3620, roughness: 0.75 }))));
-    strap.position.y = 0.058;
-    strap.scale.set(1.3, 0.45, 1);
-    g.add(strap);
-  } else if (kind === 'pick') {
-    const handleM = keep(new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.6 }));
-    const metal = keep(new THREE.MeshStandardMaterial({ color: 0xc8ccd2, roughness: 0.25, metalness: 0.9 }));
-    const handle = shadowed(new THREE.Mesh(keep(new THREE.CapsuleGeometry(0.016, 0.1, 6, 12)), handleM));
-    handle.position.y = 0.09;
-    handle.rotation.z = 0.25;
-    g.add(handle);
-    const hook = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.025, 0.006, 8, 16, Math.PI * 0.9)), metal));
-    hook.position.set(-0.005, 0.03, 0);
-    hook.rotation.z = Math.PI * 0.55;
-    g.add(hook);
-  } else if (kind === 'comb') {
-    const metal = keep(new THREE.MeshStandardMaterial({ color: 0xd2d6dc, roughness: 0.25, metalness: 0.9 }));
-    const spine = shadowed(new THREE.Mesh(keep(new THREE.BoxGeometry(0.15, 0.022, 0.006)), metal));
-    spine.position.y = 0.045;
-    g.add(spine);
-    const teeth = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.003, 0.04, 0.004)), metal, 18);
-    const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 18; i++) teeth.setMatrixAt(i, m4.makeTranslation(-0.068 + i * 0.008, 0.017, 0));
-    teeth.castShadow = true;
-    keep({ dispose: () => teeth.dispose() });
-    g.add(teeth);
-  } else {
-    const sponge = shadowed(new THREE.Mesh(keep(lumpy(new THREE.BoxGeometry(0.12, 0.05, 0.08, 6, 3, 5), 0.004, 2, 40)), keep(new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.95 }))));
-    sponge.position.y = 0.025;
-    g.add(sponge);
-  }
-  return g;
 }
 
 /**

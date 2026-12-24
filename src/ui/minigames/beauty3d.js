@@ -14,12 +14,11 @@
 import * as THREE from 'three';
 import { shineGame, braidGame } from './beauty.js';
 import { withLogic } from './care3d.js';
-import { aimForearm } from '../../game/care/holding.js';
+import { aimForearm, armDir } from '../../game/care/holding.js';
 import { handModel, avatarHand, aimHand } from '../../game/care/props.js';
 import { RIBBON_COLORS } from '../../sim/beauty.js';
 import { headShape, headFollow } from './headFrame.js';
 import { nicker, snort } from './feed3d.js';
-import { armDir } from './treat3d.js';
 import { circle, emoji } from './draw.js';
 import { canvasTex } from '../../game/care/textures.js';
 

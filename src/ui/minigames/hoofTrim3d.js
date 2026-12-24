@@ -10,7 +10,9 @@
 import * as THREE from 'three';
 import { nailsGame } from './grooming.js';
 import { withLogic } from './care3d.js';
-import { goatHoofModel, hoofTrimmer } from '../../game/care/goatHoof.js';
+import { goatHoofModel, soleFrame } from '../../game/care/goatHoof.js';
+import { hoofTrimmer } from '../../game/care/hoofTrimmer.js';
+import { armDir, holdBar } from '../../game/care/holding.js';
 import { liftLongHair } from '../../game/care/locks.js';
 import { handModel, aimHand, avatarHand } from '../../game/care/props.js';
 import { callOut } from './farm3d.js';
@@ -19,6 +21,9 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 /** Temps que met le long poil à retomber quand la caméra s'éloigne (s). */
 const HAIR_FALLS = 0.5;
+/** La main du sécateur : sa taille, où elle le tient (m le long des poignées), le poing ouvert puis serré. */
+const CUTTER = { size: 0.98, at: -0.074, loose: 0.56, tight: 0.72 };
+const COVER = 1.06; // (les onglons sculptés couvrent ceux du modèle)
 
 export function hoofTrim3dGame(ctx) {
   const sc = ctx.scene;
@@ -55,7 +60,7 @@ export function hoofTrim3dGame(ctx) {
   };
   const feet = [near(true), near(false)];
   const hoofCol = md.build?.colors?.hoof ?? 0x2a221d;
-  const Ls = THREE.MathUtils.clamp(0.072 * u, 0.026, 0.085);
+  let Ls = THREE.MathUtils.clamp(0.1 * u, 0.036, 0.118); // (longueur de la sole : mesurée sur chaque pied levé)
 
   // La logique du jeu dessiné ; le bouton « Couper » attend que le pied soit levé et tenu.
   let ready = false;
@@ -75,9 +80,22 @@ export function hoofTrim3dGame(ctx) {
   hand.scale.setScalar(THREE.MathUtils.clamp(u / 0.75, 0.7, 1) * 0.82);
   hand.visible = false;
   sc.scene.add(hand);
-  const tool = hoofTrimmer(keep, THREE.MathUtils.clamp(Ls / 0.075, 0.45, 1));
+  const tool = hoofTrimmer(keep);
+  tool.scale.setScalar(THREE.MathUtils.clamp(Ls / 0.09, 0.45, 1.1));
   tool.visible = false;
   sc.scene.add(tool);
+  // notre autre main, sur les poignées du sécateur
+  const cutter = handModel(keep, { ...avatarHand(sc.game?.profile), size: CUTTER.size });
+  cutter.visible = false;
+  sc.scene.add(cutter);
+  function holdTool(squeeze) {
+    cutter.visible = tool.visible;
+    if (!tool.visible) return;
+    tool.updateMatrixWorld(true);
+    const at = tool.localToWorld(v3(CUTTER.at, 0, 0));
+    cutter.userData.pose({ curl: CUTTER.loose + (CUTTER.tight - CUTTER.loose) * squeeze, thumb: 0.9 });
+    holdBar(cutter, at, v3(1, 0, 0).applyQuaternion(tool.quaternion), at.clone().addScaledVector(armDir(sc), 0.5));
+  }
   // bande verte (la zone où couper) : un anneau autour de l'onglon en cours
   const greenMat = keep(new THREE.MeshBasicMaterial({ color: 0x3fae62, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
   const band = new THREE.Mesh(keep(new THREE.CylinderGeometry(1, 1, 1, 18, 1, true)), greenMat);
@@ -110,24 +128,12 @@ export function hoofTrim3dGame(ctx) {
   function buildHoof(i) {
     hoof?.dispose();
     const l = md.legs[i];
-    const r = rest[i];
     sc.holder.updateMatrixWorld(true);
-    const q = l.paw.getWorldQuaternion(new THREE.Quaternion());
-    const n = r.down.clone().applyQuaternion(q).normalize();
-    const f = r.fwd.clone().applyQuaternion(q);
-    f.addScaledVector(n, -f.dot(n)).normalize();
-    const z = new THREE.Vector3().crossVectors(f, n).normalize();
-    // (le milieu de la sole : la moyenne des points de la sole du modèle, un peu vers les talons)
-    const pts = md.anim?.solePts?.[i] ?? [];
-    const c = v3();
-    for (const p of pts) c.add(p.clone().applyMatrix4(l.paw.matrixWorld));
-    if (pts.length) c.multiplyScalar(1 / pts.length);
-    else l.paw.getWorldPosition(c);
-    const toe = md.anim?.toePts?.[i] ? md.anim.toePts[i].clone().applyMatrix4(l.paw.matrixWorld) : null;
-    if (toe) c.copy(toe).addScaledVector(f, -Ls * 0.5).addScaledVector(n, Math.max(0, toe.clone().sub(c).dot(n)));
-    hoof = goatHoofModel({ L: Ls, hoof: hoofCol, quick: s0.quick });
+    const { center, toe: f, normal: n, across: z, long, wide } = soleFrame(l, md.anim.solePts[i], rest[i]);
+    Ls = long * COVER;
+    hoof = goatHoofModel({ L: Ls, W: wide * COVER, hoof: hoofCol, quick: s0.quick });
     hoof.oldMat.userData.shared = true;
-    hoof.group.position.copy(c).addScaledVector(n, -Ls * 0.02);
+    hoof.group.position.copy(center).addScaledVector(n, -Ls * 0.02);
     hoof.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, n, z));
     sc.scene.add(hoof.group);
     l.paw.attach(hoof.group);
@@ -176,6 +182,7 @@ export function hoofTrim3dGame(ctx) {
       if (!ctx.done && wantFoot !== foot) {
         ready = false;
         tool.visible = false;
+        cutter.visible = false;
         band.visible = false;
         hand.visible = false;
         // (on repose d'abord le pied paré)
@@ -266,6 +273,7 @@ export function hoofTrim3dGame(ctx) {
         tool.visible = false;
         band.visible = false;
       }
+      holdTool(snip);
       placeHand();
       if (ctx.done) {
         // fini : on repose le pied
@@ -358,6 +366,7 @@ export function hoofTrim3dGame(ctx) {
       hoof?.dispose();
       sc.scene.remove(hand);
       sc.scene.remove(tool);
+      sc.scene.remove(cutter);
       sc.scene.remove(band);
       for (const d of disp) d.dispose?.();
     },

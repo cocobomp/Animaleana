@@ -26,6 +26,19 @@ function place(hand, at, [x, y, z]) {
   hand.quaternion.copy(turn);
 }
 
+/**
+ * Le sens du bras, de la main vers l'épaule (repère monde, normé) : vers nous et vers la droite de l'image, un peu
+ * vers le bas. Il ne dépend que de la caméra (pas d'une épaule fixe) : quand la main va jusqu'à sa bouche, le bras
+ * suit sans s'allonger en travers de l'image ; il entre dans l'image par le bas à droite, presque à plat (la paume
+ * reste à plat), et la manche, longue, sort toujours du cadre.
+ */
+export function armDir(sc) {
+  const c = sc.camera;
+  const right = v3(1, 0, 0).applyQuaternion(c.quaternion).setY(0).normalize();
+  const toCam = v3(0, 0, 1).applyQuaternion(c.quaternion).setY(0).normalize();
+  return right.multiplyScalar(0.62).addScaledVector(toCam, 0.72).add(v3(0, -0.3, 0)).normalize();
+}
+
 /** Plie le poignet : l'avant-bras part vers `shoulder` (repère monde), sans dépasser limit (rad). */
 export function aimForearm(hand, shoulder, limit = WRIST) {
   const { forearm } = hand.userData;

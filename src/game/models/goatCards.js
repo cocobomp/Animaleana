@@ -46,8 +46,9 @@ const BARE = { eye: 2.0, nose: 0.02 };
 const UDDER = { near: 0.05, far: 0.16, len: 0.02 };
 /** Poil relevé le temps d'un soin sous le ventre (traite, parage) : il s'arrête au ventre, ou à cette longueur (m). */
 const TRIM = 0.03;
-/** Poil qui pend, tenu court partout pendant qu'on pare un onglon (m) : la caméra est au ras du flanc. */
-const HELD = 0.01;
+/** Ce qu'il reste du poil qui pend pendant qu'on pare un onglon (m) : rien, la caméra est au ras du flanc (à 1 cm, les
+ * mèches coupées faisaient des petits rectangles). */
+const HELD = 0;
 /** Pendant un soin, le poil s'arrête au-dessus de la mamelle à moins de tant de ses bords (m), au ventre ailleurs. */
 const CLEAR = 0.04;
 /** Le poil né derrière la mamelle (la queue) s'arrête plus haut encore : on le voit devant elle, de plus près. */

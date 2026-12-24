@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { squareBale } from '../models/propKit.js';
+import { FAR_SLEEVE } from './handSleeve.js';
+import { handModel, mergeSimple } from './props.js';
 import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
-import { FAR_SLEEVE, handModel, mergeSimple } from './props.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

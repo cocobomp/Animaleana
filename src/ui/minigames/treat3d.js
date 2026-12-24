@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { treatGame, drawCountZone } from './food.js';
 import { withLogic } from './care3d.js';
+import { armDir } from '../../game/care/holding.js';
 import { treatModel, handModel, aimHand } from '../../game/care/props.js';
 import { visibleLook } from '../../game/models/avatarTeen.js';
 import { nicker, snort } from './feed3d.js';
@@ -248,19 +249,6 @@ export function treat3dGame(ctx) {
 
 const smooth = (k) => k * k * (3 - 2 * k);
 const _hq = new THREE.Quaternion();
-
-/**
- * Le sens du bras, de la main vers l'épaule (repère monde, normé) : vers nous et vers la droite de l'image, un peu
- * vers le bas. Il ne dépend que de la caméra (pas d'une épaule fixe) : quand la main va jusqu'à sa bouche, le bras
- * suit sans s'allonger en travers de l'image ; il entre dans l'image par le bas à droite, presque à plat (la paume
- * reste à plat), et la manche, longue, sort toujours du cadre.
- */
-export function armDir(sc) {
-  const c = sc.camera;
-  const right = v3(1, 0, 0).applyQuaternion(c.quaternion).setY(0).normalize();
-  const toCam = v3(0, 0, 1).applyQuaternion(c.quaternion).setY(0).normalize();
-  return right.multiplyScalar(0.62).addScaledVector(toCam, 0.72).add(v3(0, -0.3, 0)).normalize();
-}
 
 function colorOf(c, fallback) {
   if (typeof c === 'number') return c;

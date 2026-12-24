@@ -1,289 +1,155 @@
-// Le pied de la chèvre vu par-dessous, pour parer les onglons (src/ui/minigames/hoofTrim3d.js) : le sabot fendu
-// (deux onglons, chacun avec sa paroi de corne, sa sole claire, la ligne blanche entre les deux, et les talons
-// souples), et la corne qui a trop poussé au bout de chaque onglon et se replie sur la sole. Le sécateur à onglons
-// (lames courtes, poignées orange). Tout est construit dans le repère du pied : x vers la pince (le bout du pied),
-// y vers l'extérieur de la sole, z en travers ; L : longueur de la sole (m).
+// Le pied de la chèvre vu par-dessous, pour parer les onglons (src/ui/minigames/hoofTrim3d.js) : le sabot fendu, ses
+// deux onglons (goatClaw.js) et la corne qui a trop poussé au bout de chacun et se replie. Tout est construit dans le
+// repère du pied : x vers la pince (le bout du pied), y vers l'extérieur de la sole, z en travers ; L : longueur de la
+// sole (m).
 //
 // Le long de chaque onglon, la position u de la lame (celle du jeu dessiné, grooming.js nailsGame) : 0 au milieu de
 // la sole (le vif, rose, jusqu'à QUICK), TOE au bout de la sole (la pince), 1 au bout de la corne qui a poussé.
 
 import * as THREE from 'three';
 
+import { clawGeometry, hornGeometry } from './goatClaw.js';
+import { mirrored } from './polarMesh.js';
+import { hornGrainTexture } from './soleShape.js';
+
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** u du bout de la sole (là où la corne en trop commence) : couper juste là, c'est le milieu de la zone verte. */
 export const TOE = 0.56;
-const SAMPLES = 16;
+const FROM = TOE - 0.2; // (la corne en trop part de sous la paroi)
+const FLUSH = TOE - 0.04; // (plus court : la coupe est à plat sur la sole)
+const LIVE = 0.04; // (la marge du vif : au-delà, on a coupé dans la corne morte)
+const STEPS = 200;
+const COLOR = { old: 0x9a8668, cut: 0xf0e4c8, live: 0xe07c8c, between: 0x5a4238 };
 
-const shadowed = (m, cast = true) => {
-  m.castShadow = cast;
-  m.receiveShadow = true;
-  return m;
+const shadowed = (geo, material, casts = true) => {
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = casts;
+  mesh.receiveShadow = true;
+  return mesh;
 };
 
-/** Contour d'un onglon (côté s = ±1), dans le plan de la sole (x : vers la pince ; y de la forme = −z). */
-function digitShape(L, Wd, gap, s, inset = 0) {
-  const sh = new THREE.Shape();
-  const x0 = -L / 2 + inset;
-  const x1 = L / 2 - inset;
-  const zi = gap + inset;
-  const zo = gap + Wd - inset;
-  const Y = (z) => -s * z;
-  sh.moveTo(x0 + L * 0.06, Y(zi));
-  sh.lineTo(x1 - L * 0.08, Y(zi));
-  // la pince : pointue côté fente, arrondie côté dehors
-  sh.quadraticCurveTo(x1, Y(zi), x1, Y(zi + (zo - zi) * 0.3));
-  sh.quadraticCurveTo(x1 - L * 0.1, Y(zo), x0 + L * 0.55, Y(zo));
-  sh.lineTo(x0 + L * 0.18, Y(zo - (zo - zi) * 0.04));
-  // le talon
-  sh.quadraticCurveTo(x0, Y(zo - (zo - zi) * 0.1), x0, Y((zi + zo) / 2));
-  sh.quadraticCurveTo(x0, Y(zi), x0 + L * 0.06, Y(zi));
-  return sh;
-}
-
-function extrude(shape, depth, bevel, keep) {
-  const g = keep(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 10 }));
-  g.rotateX(-Math.PI / 2); // (forme : x, y = −z ; épaisseur → +y, hors de la sole)
-  return g;
-}
-
-/**
- * La corne en trop (un onglon) : une lame de corne qui part du bout de la sole, avance puis se replie vers la sole,
- * effilée. Renvoie la courbe de l'onglon (u de 0 à 1) et une fonction qui fait la géométrie de u0 à u1.
- */
-function clawPath(L, Wd, gap, s, h) {
-  const zc = s * (gap + Wd * 0.5);
-  // (de 0 à TOE : sur la sole, en ligne droite ; puis la corne qui a poussé, qui se recourbe)
-  const ext = L * 0.55;
-  const pts = [V(-L * 0.02, h, zc), V(L * 0.22, h, zc), V(L / 2, h, zc + s * Wd * 0.04), V(L / 2 + ext * 0.45, h + ext * 0.12, zc + s * Wd * 0.08), V(L / 2 + ext * 0.8, h + ext * 0.45, zc + s * Wd * 0.05), V(L / 2 + ext * 0.75, h + ext * 0.8, zc - s * Wd * 0.05)];
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  // (u → paramètre de la courbe : TOE tombe sur le bout de la sole, quelle que soit la longueur de la corne)
-  const lens = curve.getLengths(200);
-  const total = lens[200];
-  const tOf = (len) => {
-    let i = 0;
-    while (i < 200 && lens[i + 1] < len) i++;
-    const a = lens[i];
-    const b = lens[i + 1] ?? a;
-    return (i + (b > a ? (len - a) / (b - a) : 0)) / 200;
+/** La ligne d'un onglon (s = ±1 : de quel côté) : sur la sole, puis la corne en trop, qui avance et se recourbe. */
+function clawPath({ L, wide, gap, s, h }) {
+  const z = (k) => s * (gap + wide * k);
+  const ext = L * 0.5;
+  const curve = new THREE.CatmullRomCurve3([
+    V(-L * 0.02, h, z(0.46)), V(L * 0.22, h, z(0.42)), V(L * 0.47, h, z(0.36)), V(L / 2 + ext * 0.42, h + ext * 0.1, z(0.33)),
+    V(L / 2 + ext * 0.8, h + ext * 0.4, z(0.24)), V(L / 2 + ext * 0.82, h + ext * 0.78, z(0.08)),
+  ], false, 'centripetal');
+  const lengths = curve.getLengths(STEPS);
+  const total = lengths[STEPS];
+  // (TOE tombe sur le bout de la sole, quelle que soit la longueur de la corne)
+  let toeAt = 0;
+  for (let i = 0; i <= STEPS; i++) if (curve.getPoint(i / STEPS).x <= L * 0.47) toeAt = i;
+  const toeLength = lengths[toeAt];
+  const share = (u) => {
+    const k = THREE.MathUtils.clamp(u, 0, 1);
+    return (k <= TOE ? (k / TOE) * toeLength : toeLength + ((k - TOE) / (1 - TOE)) * (total - toeLength)) / total;
   };
-  // longueur de la courbe jusqu'au bout de la sole
-  let toeLen = 0;
-  {
-    let best = Infinity;
-    for (let i = 0; i <= 200; i++) {
-      const p = curve.getPoint(i / 200);
-      const d = Math.abs(p.x - L / 2);
-      if (d < best) {
-        best = d;
-        toeLen = lens[i];
-      }
-    }
-  }
-  const lenOf = (u) => (u <= TOE ? (u / TOE) * toeLen : toeLen + ((u - TOE) / (1 - TOE)) * (total - toeLen));
-  const at = (u) => curve.getPoint(tOf(lenOf(THREE.MathUtils.clamp(u, 0, 1))));
-  const tan = (u) => curve.getTangent(tOf(lenOf(THREE.MathUtils.clamp(u, 0, 1))));
-  return { at, tan, zc };
+  return { at: (u) => curve.getPointAt(share(u)), tan: (u) => curve.getTangentAt(share(u)) };
 }
 
-/** Géométrie de la corne de u0 à u1 (section : une lame bombée, plus large que haute, effilée vers le bout). */
-function hornGeometry(path, Wd, u0, u1) {
-  const ring = 10;
-  const n = SAMPLES;
-  const pos = new Float32Array((n + 1) * ring * 3 + 6);
-  const idx = [];
-  const side = V();
-  const up = V();
-  for (let i = 0; i <= n; i++) {
-    const u = u0 + (u1 - u0) * (i / n);
-    const p = path.at(u);
-    const t = path.tan(u);
-    side.set(0, 0, 1);
-    up.crossVectors(side, t).normalize();
-    side.crossVectors(t, up).normalize();
-    // (largeur : celle de l'onglon au bout de la sole, effilée jusqu'au bout ; épaisseur : un tiers)
-    const k = THREE.MathUtils.clamp((u - TOE) / (1 - TOE), 0, 1);
-    const w = Wd * 0.5 * (1 - 0.7 * k * k);
-    const th = Wd * 0.2 * (1 - 0.55 * k);
-    for (let j = 0; j < ring; j++) {
-      const a = (j / ring) * Math.PI * 2;
-      const q = p.clone().addScaledVector(side, Math.cos(a) * w).addScaledVector(up, Math.sin(a) * th * (Math.sin(a) > 0 ? 1 : 0.6));
-      pos.set([q.x, q.y, q.z], (i * ring + j) * 3);
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < ring; j++) {
-      const a = i * ring + j;
-      const b = i * ring + ((j + 1) % ring);
-      idx.push(a, a + ring, b, b, a + ring, b + ring);
-    }
-  }
-  // (les deux bouts fermés : le bout effilé, et la coupe)
-  const c0 = (n + 1) * ring;
-  const pa = path.at(u0);
-  const pb = path.at(u1);
-  pos.set([pa.x, pa.y, pa.z], c0 * 3);
-  pos.set([pb.x, pb.y, pb.z], (c0 + 1) * 3);
-  for (let j = 0; j < ring; j++) {
-    idx.push(c0, (j + 1) % ring, j);
-    idx.push(c0 + 1, n * ring + j, n * ring + ((j + 1) % ring));
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+/** Un onglon et sa corne en trop. cut(u) : coupe là ; rend le morceau qui tombe (placé dans le repère du pied). */
+function buildClaw(group, keep, { path, size, mats, quick, wallH, L }) {
+  const old = { wide: size.wide, toe: TOE, colors: { horn: new THREE.Color(1, 1, 1), inside: new THREE.Color(1, 1, 1) } };
+  const horn = (u0, u1, inside) => hornGeometry(path, { ...old, colors: { ...size.colors, inside } }, u0, u1);
+  const cutColor = new THREE.Color(COLOR.cut);
+  const liveColor = new THREE.Color(COLOR.live);
+  let over = shadowed(keep(horn(FROM, 1, cutColor)), mats.horn);
+  group.add(over);
+  const claw = {
+    at: path.at,
+    tan: path.tan,
+    cutAt: 1,
+    cut(u) {
+      claw.cutAt = u;
+      const isLive = u < quick + LIVE;
+      const inside = isLive ? liveColor : cutColor;
+      group.remove(over);
+      over.geometry.dispose();
+      const piece = new THREE.Mesh(horn(Math.max(u, FROM), 1, inside), mats.horn);
+      piece.userData.ownGeo = true;
+      if (u > FLUSH) {
+        over = shadowed(keep(horn(FROM, u, inside)), mats.horn);
+        group.add(over);
+        return piece;
+      }
+      const flat = shadowed(keep(new THREE.SphereGeometry(1, 20, 10)), isLive ? mats.live : mats.cut, false);
+      const p = path.at(Math.max(u, quick * 0.6));
+      flat.position.set(p.x, wallH * 0.72, p.z);
+      flat.scale.set(L * (isLive ? 0.13 : 0.06), wallH * 0.22, size.wide * 0.3);
+      group.add(flat);
+      return piece;
+    },
+  };
+  return claw;
 }
 
 /**
- * Le pied (deux onglons) dans son repère. o : { L (longueur de la sole, m), hoof (couleur de la corne), quick }.
- * Renvoie { group, claws: [{ at(u), tan(u), cut(u) → morceau qui tombe (Mesh) ou null }], dispose }.
+ * Le pied (deux onglons) dans son repère. o : { L (longueur de la sole, m), W (sa largeur), hoof (couleur de la corne),
+ * quick }. Renvoie { group, claws: [{ at(u), tan(u), cut(u) → morceau qui tombe (Mesh) }], dispose }.
  */
-export function goatHoofModel({ L, hoof = 0x2a221d, quick = 0.38 }) {
+export function goatHoofModel({ L, W = L * 0.66, hoof = 0x2a221d, quick = 0.38 }) {
   const disp = [];
   const keep = (x) => {
     disp.push(x);
     return x;
   };
   const group = new THREE.Group();
-  const W = L * 0.78;
-  const gap = L * 0.035;
-  const Wd = W / 2 - gap;
+  const gap = L * 0.022;
+  const wide = W / 2 - gap;
   const wallH = L * 0.075;
-  const horn = new THREE.Color(hoof);
-  const wallMat = keep(new THREE.MeshStandardMaterial({ color: horn, roughness: 0.55 }));
+  const grain = keep(hornGrainTexture());
+  const material = (o) => keep(new THREE.MeshStandardMaterial({ roughness: 0.78, ...o }));
+  const mats = {
+    horn: material({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 2 }),
+    cut: material({ color: COLOR.cut }),
+    live: material({ color: COLOR.live, roughness: 0.45 }),
+  };
+  // (même noire, la corne reste un peu grise : on voit ses anneaux)
+  const wall = new THREE.Color(hoof).lerp(new THREE.Color(COLOR.old), 0.12);
   // (la corne en trop, un peu plus claire et plus terne : vieille corne, avec de la terre)
-  const oldMat = keep(new THREE.MeshStandardMaterial({ color: horn.clone().lerp(new THREE.Color(0x9a8668), 0.55), roughness: 0.8 }));
-  const soleMat = keep(new THREE.MeshStandardMaterial({ color: 0xc9bca6, roughness: 0.85 }));
-  const lineMat = keep(new THREE.MeshStandardMaterial({ color: 0xe8dfcc, roughness: 0.8 }));
-  const heelMat = keep(new THREE.MeshStandardMaterial({ color: horn.clone().lerp(new THREE.Color(0xb08a7c), 0.55), roughness: 0.7 }));
-  const quickMat = keep(new THREE.MeshStandardMaterial({ color: 0xe88f9c, roughness: 0.5, emissive: 0x5a1420, emissiveIntensity: 0.3 }));
-  const cutMat = keep(new THREE.MeshStandardMaterial({ color: 0xf2e9d6, roughness: 0.7 }));
-  const claws = [];
-  for (const s of [1, -1]) {
-    // paroi (anneau de corne, plus haute que la sole), ligne blanche, sole
-    const outer = digitShape(L, Wd, gap, s);
-    const inner = digitShape(L, Wd, gap, s, L * 0.05);
-    const ringShape = outer.clone();
-    ringShape.holes.push(new THREE.Path(inner.getPoints(24).reverse()));
-    const wall = shadowed(new THREE.Mesh(extrude(ringShape, wallH, L * 0.008, keep), wallMat));
-    group.add(wall);
-    const line = shadowed(new THREE.Mesh(extrude(digitShape(L, Wd, gap, s, L * 0.04), wallH * 0.62, 0, keep), lineMat), false);
-    group.add(line);
-    const sole = shadowed(new THREE.Mesh(extrude(digitShape(L, Wd, gap, s, L * 0.065), wallH * 0.66, L * 0.006, keep), soleMat), false);
-    group.add(sole);
-    // le talon (souple, bombé)
-    const heel = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(1, 16, 10)), heelMat));
-    heel.scale.set(L * 0.17, wallH * 1.3, Wd * 0.46);
-    heel.position.set(-L * 0.36, wallH * 0.5, s * (gap + Wd * 0.5));
-    group.add(heel);
-    // la corne en trop et le vif
-    const path = clawPath(L, Wd, gap, s, wallH * 0.9);
-    let over = shadowed(new THREE.Mesh(keep(hornGeometry(path, Wd, TOE - 0.08, 1)), oldMat));
-    group.add(over);
-    // (le vif : rose, au milieu de la sole, sous la corne ; il se voit si on coupe trop court)
-    const vif = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(1, 14, 8)), quickMat), false);
-    const pv = path.at(quick * 0.6);
-    vif.position.set(pv.x, wallH * 0.62, pv.z);
-    vif.scale.set(L * 0.16, wallH * 0.08, Wd * 0.22);
-    vif.visible = false;
-    group.add(vif);
-    const claw = {
-      at: path.at,
-      tan: path.tan,
-      cutAt: 1,
-      /** Coupe à u : la corne au-delà tombe (renvoie le morceau, déjà placé dans le repère du pied), la coupe se voit. */
-      cut(u) {
-        claw.cutAt = u;
-        const piece = new THREE.Mesh(hornGeometry(path, Wd, Math.max(u, TOE - 0.08), 1), oldMat);
-        group.remove(over);
-        over.geometry.dispose();
-        if (u > TOE - 0.06) {
-          over = shadowed(new THREE.Mesh(keep(hornGeometry(path, Wd, TOE - 0.08, u)), oldMat));
-          group.add(over);
-        } else over = null;
-        // la coupe : corne claire (juste), rose si on est dans le vif
-        const p = path.at(u);
-        const t = path.tan(u);
-        const disc = shadowed(new THREE.Mesh(keep(new THREE.CircleGeometry(1, 16)), u < quick + 0.04 ? quickMat : cutMat), false);
-        disc.position.copy(p).addScaledVector(t, 0.0008);
-        disc.quaternion.setFromUnitVectors(V(0, 0, 1), t);
-        const k = THREE.MathUtils.clamp((u - TOE) / (1 - TOE), 0, 1);
-        disc.scale.set(Wd * 0.5 * (1 - 0.7 * k * k), Wd * 0.2 * (1 - 0.55 * k), 1);
-        if (u <= TOE) {
-          // (coupée à ras de la sole ou dedans : la coupe est à plat sur la sole)
-          disc.quaternion.setFromUnitVectors(V(0, 0, 1), V(0, 1, 0));
-          disc.position.set(p.x, wallH * 1.02, p.z);
-          disc.scale.set(L * 0.05, Wd * 0.4, 1);
-        }
-        group.add(disc);
-        if (u < quick + 0.04) vif.visible = true;
-        piece.userData.ownGeo = true;
-        return piece;
-      },
-    };
-    claws.push(claw);
-  }
-  // (les deux onglons d'un pied : celui du côté de l'animal d'abord, puis l'autre)
+  const size = { wide, colors: { horn: wall.clone().lerp(new THREE.Color(COLOR.old), 0.5) } };
+  const right = keep(clawGeometry({ L, wide, gap, wallH, horn: wall }));
+  const claws = [1, -1].map((s) => {
+    group.add(shadowed(s > 0 ? right : keep(mirrored(right)), mats.horn));
+    const path = clawPath({ L, wide, gap, s, h: wallH * 0.8 });
+    return buildClaw(group, keep, { path, size, mats, quick, wallH, L });
+  });
+  // (la peau entre les deux onglons)
+  const between = shadowed(keep(new THREE.SphereGeometry(1, 14, 8)), material({ color: COLOR.between }), false);
+  between.scale.set(L * 0.42, wallH * 0.9, gap * 2.4);
+  between.position.set(-L * 0.12, -wallH * 1.1, 0);
+  group.add(between);
   return {
     group,
     claws,
     L,
     wallH,
-    oldMat,
+    oldMat: mats.horn,
     dispose() {
       group.parent?.remove(group);
       for (const d of disp) d.dispose?.();
-      group.traverse((o) => {
-        if (o.isMesh && !disp.includes(o.geometry)) o.geometry.dispose();
-      });
     },
   };
 }
 
 /**
- * Le sécateur à onglons : deux lames courtes et droites (acier), l'axe, deux poignées orange et le ressort. Origine :
- * le point de coupe entre les lames ; les lames le long de +x, ouvertes dans le plan xy ; les poignées vers −x.
- * open(k) : ouvert (1) ou fermé (0). s : taille (1 : un sécateur de 20 cm).
+ * La sole du modèle, pied levé (repère monde) : son milieu, vers la pince, sa normale, le travers, sa longueur et sa
+ * largeur. leg : un élément de model.legs ; points : sa sole (repère du pied) ; rest : { down, fwd } (repère du pied).
  */
-export function hoofTrimmer(keep, s = 1) {
-  const g = new THREE.Group();
-  const steel = keep(new THREE.MeshStandardMaterial({ color: 0xd6dade, metalness: 0.9, roughness: 0.25 }));
-  const orange = keep(new THREE.MeshStandardMaterial({ color: 0xe8662c, roughness: 0.45 }));
-  const dark = keep(new THREE.MeshStandardMaterial({ color: 0x2b2d30, metalness: 0.5, roughness: 0.4 }));
-  const arms = [];
-  for (const sd of [1, -1]) {
-    const arm = new THREE.Group();
-    g.add(arm);
-    // lame : effilée vers la pointe, tranchant du côté intérieur
-    const bs = new THREE.Shape();
-    bs.moveTo(0, 0);
-    bs.lineTo(0.05 * s, sd * 0.002 * s);
-    bs.lineTo(0.046 * s, sd * 0.009 * s);
-    bs.lineTo(-0.012 * s, sd * 0.012 * s);
-    bs.lineTo(-0.012 * s, 0);
-    const blade = shadowed(new THREE.Mesh(keep(new THREE.ExtrudeGeometry(bs, { depth: 0.0025 * s, bevelEnabled: false })), steel));
-    blade.position.z = sd > 0 ? 0 : -0.0025 * s;
-    arm.add(blade);
-    // poignée : un tube orange, un peu courbé, vers l'arrière
-    const curve = new THREE.CatmullRomCurve3([V(-0.012 * s, sd * 0.006 * s, 0), V(-0.04 * s, sd * 0.012 * s, 0), V(-0.075 * s, sd * 0.02 * s, 0), V(-0.1 * s, sd * 0.022 * s, 0)]);
-    const handle = shadowed(new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 16, 0.0065 * s, 8)), orange));
-    arm.add(handle);
-    const cap = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(0.0065 * s, 10, 8)), orange));
-    cap.position.copy(curve.getPoint(1));
-    arm.add(cap);
-    arms.push({ arm, sd });
-  }
-  const bolt = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, 0.009 * s, 12)), dark));
-  bolt.rotation.x = Math.PI / 2;
-  bolt.position.set(-0.004 * s, 0, 0);
-  g.add(bolt);
-  // le ressort entre les poignées
-  const spring = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.006 * s, 0.0012 * s, 6, 16, Math.PI * 1.6)), steel));
-  spring.position.set(-0.03 * s, 0, 0);
-  g.add(spring);
-  g.userData.open = (k) => {
-    for (const { arm, sd } of arms) arm.rotation.z = sd * 0.2 * k;
+export function soleFrame(leg, points, rest) {
+  const turn = leg.paw.getWorldQuaternion(new THREE.Quaternion());
+  const normal = rest.down.clone().applyQuaternion(turn).normalize();
+  const toe = rest.fwd.clone().applyQuaternion(turn);
+  toe.addScaledVector(normal, -toe.dot(normal)).normalize();
+  const across = V().crossVectors(toe, normal).normalize();
+  const world = points.map((p) => p.clone().applyMatrix4(leg.paw.matrixWorld));
+  const span = (axis) => {
+    const at = world.map((p) => p.dot(axis));
+    return [Math.min(...at), Math.max(...at)];
   };
-  g.userData.open(1);
-  return g;
+  const [x, y, z] = [span(toe), span(normal), span(across)];
+  const center = V().addScaledVector(toe, (x[0] + x[1]) / 2).addScaledVector(normal, y[1]).addScaledVector(across, (z[0] + z[1]) / 2);
+  return { center, toe, normal, across, long: x[1] - x[0], wide: z[1] - z[0] };
 }

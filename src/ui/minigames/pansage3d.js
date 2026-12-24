@@ -20,7 +20,9 @@ import { nbsp } from './frame.js';
 import { clamp, lerp, distToSegment } from './draw.js';
 import { LEG_MUD } from '../../sim/legMud.js';
 import { PANSAGE_STAGES, PANSAGE_FEET, MAX, SLACK, STEP, PAUSE, HX, HY, makeHoof, drawStagePill, drawTray, legMudColor } from './pansage.js';
-import { groomTool, mudTexture, sockTexture } from '../../game/care/props.js';
+import { GroomHand } from '../../game/care/groomHand.js';
+import { TOOL_SIZE, groomTool } from '../../game/care/groomTools.js';
+import { avatarHand, mudTexture, sockTexture } from '../../game/care/props.js';
 import { hoofSole } from '../../game/care/hoof.js';
 import { knotGeometry, knotMaterial } from '../../game/care/maneKnot.js';
 import { conformDecal, DECAL_GRID } from '../../game/care/decalFit.js';
@@ -221,9 +223,10 @@ export function pansage3dGame(ctx) {
   const tools = Object.fromEntries(['curry', 'brush', 'pick', 'comb'].map((k) => [k, groomTool(k, own)]));
   for (const tl of Object.values(tools)) {
     tl.visible = false;
-    tl.scale.setScalar(1.7 * Math.max(0.8, S));
+    tl.scale.setScalar(TOOL_SIZE * Math.max(0.8, S));
     sc.scene.add(tl);
   }
+  const toolHand = new GroomHand(own, sc, { colors: avatarHand(sc.game?.profile), forearm: 0.045 });
   const toolOf = { curry: 'curry', brush: 'brush', hoof: 'pick', comb: 'comb' };
 
   // ---------------------------------------------------------------- état du jeu (comme pansage.js)
@@ -637,7 +640,6 @@ export function pansage3dGame(ctx) {
   startStage(0);
 
   // ---------------------------------------------------------------- l'outil en 3D
-  const toolPos = v3();
   function showTool(dt) {
     const st = stage();
     const key = toolOf[st];
@@ -669,12 +671,8 @@ export function pansage3dGame(ctx) {
       p = sc.pointAtDepth(pp.x, pp.y, sc.camera.position.distanceTo(sc.camTarget) * 0.8);
       n = sc.camera.position.clone().sub(p).normalize();
     }
-    toolPos.copy(p).addScaledVector(n, pp.down ? 0.005 : 0.05);
-    tl.position.lerp(toolPos, tl.visible ? Math.min(1, dt * 25) : 1);
-    // (le dos de l'outil vers nous, le dessous contre le poil ; il penche dans le sens du geste)
-    tl.quaternion.setFromUnitVectors(v3(0, 1, 0), n);
-    tl.rotateY(rot * 1.5 + (st === 'curry' ? ctx.time * (pp.down ? 6 : 0) : 0));
-    tl.visible = true;
+    // (il penche dans le sens du geste ; l'étrille tourne en rond)
+    toolHand.hold(tl, { point: p, normal: n, gap: pp.down ? 0.005 : 0.05, lean: rot * 0.6, rub: st === 'curry' && pp.down ? ctx.time : null }, dt);
   }
 
   return {

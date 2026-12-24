@@ -394,9 +394,21 @@ function shellBody(g, P, W, side, front, rear) {
 
 // ---------------------------------------------------------------- intérieur de cabine (4x4 et voiture)
 
+// Volant : rayon, et distance à la planche de bord (m) ; le siège du conducteur est avancé d'autant qu'il faut à ses bras.
+const WHEEL = { radius: 0.18, reach: 0.48 };
+const SEAT_FORWARD = 0.25;
+// Les yeux du conducteur, au-dessus de ses hanches (m, à sa taille) ; téléphone debout : un peu plus haut et en arrière.
+const EYES = { up: 0.78, ahead: 0.06, tall: new THREE.Vector3(0, 0.04, -0.12) };
+
+function driverEyes({ x, y, z, scale }) {
+  const eye = new THREE.Vector3(x, y + EYES.up * scale, z + EYES.ahead * scale);
+  return { eye, eyePortrait: eye.clone().add(EYES.tall) };
+}
+
 /**
  * Tableau de bord, volant, sièges, console, rétroviseur.
- * o : { W, floorY, dashZ, dashY, seatZ, seatY, roofY, roofFrontZ, rear: z de la banquette, driverX }
+ * o : { W, floorY, dashZ, dashY, seatZ, seatY, roofY, roofFrontZ, rear: z de la banquette, driverX, hipY et driverScale :
+ * la hanche et la taille du conducteur (il tient sous le toit) }
  */
 function cabin(P, o) {
   const g = new THREE.Group();
@@ -453,9 +465,9 @@ function cabin(P, o) {
   for (const x of [-0.72, 0.72]) g.add(mesh(rbox(0.1, 0.05, 0.03, 0.01), P.black, x * (o.W / 1.9), dy - 0.12, dz - 0.05));
   // Volant.
   const wheelG = new THREE.Group();
-  wheelG.position.set(dx, dy - 0.04, dz - 0.3);
+  wheelG.position.set(dx, dy - 0.04, dz - WHEEL.reach);
   wheelG.rotation.x = 0.42;
-  wheelG.add(mesh(new THREE.TorusGeometry(0.18, 0.016, 10, isHigh() ? 40 : 24), P.black));
+  wheelG.add(mesh(new THREE.TorusGeometry(WHEEL.radius, 0.016, 10, isHigh() ? 40 : 28), P.black));
   const pad = mesh(new THREE.SphereGeometry(0.075, 16, 10), P.plastic);
   pad.scale.set(1.15, 0.95, 0.4);
   wheelG.add(pad);
@@ -466,7 +478,7 @@ function cabin(P, o) {
     sp.rotation.z = a - Math.PI / 2;
     wheelG.add(sp);
   }
-  wheelG.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.3, 8).rotateX(Math.PI / 2), P.plastic, 0, 0, 0.16));
+  wheelG.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, WHEEL.reach, 8).rotateX(Math.PI / 2), P.plastic, 0, 0, WHEEL.reach / 2 + 0.01));
   g.add(wheelG);
   // Sièges avant (le conducteur à gauche) et banquette arrière.
   const seat = (x, z, w = 0.5) => {
@@ -482,7 +494,7 @@ function cabin(P, o) {
     g.add(s);
     return s;
   };
-  seat(dx, o.seatZ);
+  seat(dx, o.seatZ + SEAT_FORWARD); // (réglé pour atteindre le volant)
   seat(-dx, o.seatZ);
   if (o.rear !== undefined) seat(0, o.rear, o.W - 0.36);
   // Console centrale et levier de vitesse.
@@ -491,11 +503,15 @@ function cabin(P, o) {
   g.add(mesh(new THREE.SphereGeometry(0.03, 10, 8), P.black, 0, o.seatY + 0.22, o.seatZ + 0.46));
   // Rétroviseur intérieur (miroir : il reflète le ciel ; Vehicle.js peut y mettre une image).
   const my = o.roofY - 0.13;
-  const mz = o.roofFrontZ - 0.12;
-  g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 6), P.black, 0, my + 0.06, mz + 0.03));
-  g.add(mesh(rbox(0.27, 0.08, 0.03, 0.012), P.black, 0, my, mz));
-  const mirror = mesh(new THREE.PlaneGeometry(0.245, 0.06), P.mirror, 0, my, mz - 0.017);
+  const mz = o.roofFrontZ + 0.1;
+  const mx = 0.05; // (un peu du côté du conducteur)
+  g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 6), P.black, mx, my + 0.06, mz + 0.03));
+  g.add(mesh(rbox(0.27, 0.08, 0.03, 0.012), P.black, mx, my, mz));
+  const mirror = mesh(new THREE.PlaneGeometry(0.245, 0.06), P.mirror, mx, my, mz - 0.017);
   mirror.rotation.y = Math.PI;
+  mirror.userData.keep = true; // (au volant, il montre vraiment derrière : road/rearMirror.js)
+  const { uv } = mirror.geometry.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // (une glace inverse la gauche et la droite)
   g.add(mirror);
   // Pare-soleil.
   for (const x of [dx, -dx]) {
@@ -503,7 +519,8 @@ function cabin(P, o) {
     v.rotation.x = 0.15;
     g.add(v);
   }
-  return { group: g, screen, mirror, steering: wheelG };
+  const driverSeat = { x: dx, y: o.hipY, z: o.seatZ + SEAT_FORWARD - 0.1, scale: o.driverScale };
+  return { group: g, screen, mirror, steering: wheelG, wheelRadius: WHEEL.radius, driverSeat };
 }
 
 // ---------------------------------------------------------------- 4x4 (tracteur du van)
@@ -615,7 +632,7 @@ export function towCar(color = 0x1f4a3a, accent = 0xd8d2c0) {
   // Intérieur.
   const inside = cabin(P, {
     W, driverX: 0.43, floorY: 0.5, floorZ: -0.5, floorLen: 3.4, dashZ: 0.86, dashY: 1.12, dashDeep: 0.24, seatY: 0.66, seatZ: -0.1,
-    rear: -1.15, roofY: 1.84, roofFrontZ: 0.5,
+    rear: -1.15, roofY: 1.84, roofFrontZ: 0.5, hipY: 0.8, driverScale: 1,
   });
   g.add(inside.group);
   shapeBody(g, carCurve({ half: W / 2, belt: 1.19, roof: 1.93, front: 2.36, rear: -2.36, lean: 0.12 }), (m) => m === P.paint || m === P.glass || m === P.accent);
@@ -625,9 +642,7 @@ export function towCar(color = 0x1f4a3a, accent = 0xd8d2c0) {
     group: g, length: L, width: W, hitchZ: -2.64, door, rearDoor, P,
     // Caisses des petits animaux : dans le coffre, puis sur la banquette (attachées par la ceinture).
     crateSlots: [new V3(-0.42, 0.53, -1.86), new V3(0.42, 0.53, -1.86), new V3(-0.44, 0.74, -1.12), new V3(0.44, 0.74, -1.12)],
-    eye: new V3(0.43, 1.47, -0.3), screen: inside.screen, mirror: inside.mirror, steering: inside.steering,
-    // Téléphone en portrait : plus haut, en arrière, vers le milieu (pare-brise et rétroviseur dans l'image étroite).
-    eyePortrait: new V3(0.29, 1.59, -0.38),
+    ...driverEyes(inside.driverSeat), screen: inside.screen, mirror: inside.mirror, steering: inside.steering, wheelRadius: inside.wheelRadius, driverSeat: inside.driverSeat,
   };
 }
 
@@ -949,7 +964,7 @@ export function car(color = 0x2b527c, accent = 0x1d1d1f, { isPlain = false } = {
   // Intérieur.
   const inside = cabin(P, {
     W, driverX: 0.42, floorY: 0.42, floorZ: -0.3, floorLen: 3.4, dashZ: 0.82, dashY: 0.98, dashDeep: 0.16, seatY: 0.56, seatZ: -0.15,
-    rear: isPlain ? undefined : -1.05, roofY: 1.43, roofFrontZ: 0.25,
+    rear: isPlain ? undefined : -1.05, roofY: 1.43, roofFrontZ: 0.25, hipY: 0.6, driverScale: 0.85,
   });
   g.add(inside.group);
   const boot = isPlain ? { len: 1.52, z: -1.34 } : { len: 0.95, z: -1.62 };
@@ -964,9 +979,7 @@ export function car(color = 0x2b527c, accent = 0x1d1d1f, { isPlain = false } = {
   ];
   return {
     group: g, P, length: L, width: W, tailgate, roofLid: lid, crateSlots, door: null,
-    eye: new V3(0.42, 1.17, -0.22), screen: inside.screen, mirror: inside.mirror, steering: inside.steering,
-    // (voir le 4x4) : la voiture est plus petite, le rétroviseur plus près : on regarde un peu plus vers le milieu.
-    eyePortrait: new V3(0.28, 1.25, -0.5), yawPortrait: -0.18,
+    ...driverEyes(inside.driverSeat), screen: inside.screen, mirror: inside.mirror, steering: inside.steering, wheelRadius: inside.wheelRadius, driverSeat: inside.driverSeat,
     cargo: { roof: new V3(0, 1.76, -0.9) },
     views: {
       tack: { pos: new V3(1.9, 3.5, -0.9), look: new V3(-0.1, 1.45, -0.9) },

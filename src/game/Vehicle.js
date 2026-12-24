@@ -16,6 +16,7 @@ import { goatLookOf, goatUdderFill } from '../sim/goatLook.js';
 import { cowLookOf, cowUdderFill } from '../sim/cowLook.js';
 import { needsTrailer } from '../sim/trip.js';
 import { cargoItem, cargoShape } from '../sim/cargo.js';
+import { Driver } from './road/driver.js';
 
 // Où se garer : au milieu de la cour, l'avant vers l'est (+x).
 export const PARKING = { x: 3, z: 4, heading: Math.PI / 2 };
@@ -29,10 +30,10 @@ const SMALL_LIVESTOCK = ['sheep', 'goat'];
 const SMALL_STALL = { front: 0.15, rear: 0.2, in: 0.4, out: 0.42, shift: 0.2, turn: { goat: 0.04, sheep: 0.05 } };
 const UP = new THREE.Vector3(0, 1, 0);
 const CAB_LOOK = new THREE.Vector3(0, -0.05, 3); // le conducteur regarde droit devant
-// Au volant, sur un téléphone en portrait (image étroite) : l'œil un peu plus haut, plus en arrière et vers le milieu
-// (main.eyePortrait), on regarde presque à l'horizontale et un peu vers le milieu (yaw < 0) : le pare-brise et le
-// rétroviseur intérieur remplissent le haut de l'image, le volant et le tableau de bord restent en bas.
-export const CAB_PORTRAIT = { pitch: -0.05, yaw: -0.1, fov: 70 };
+// Au volant, sur un téléphone en portrait (image étroite) : l'œil un peu plus haut et plus en arrière (main.eyePortrait),
+// on regarde presque à l'horizontale et un peu vers le milieu (yaw < 0) : la route remplit le haut de l'image, les mains
+// sur le volant et le tableau de bord restent en bas.
+export const CAB_PORTRAIT = { pitch: -0.05, yaw: -0.06, fov: 82 };
 
 /** Une caisse de transport à la taille de l'animal, avec l'animal dedans (on le voit à travers la grille). */
 export function crateWithAnimal(a, colorIndex = 0) {
@@ -809,13 +810,25 @@ export class TripVehicle {
 
   /** Regard de départ au volant (yaw, pitch), selon l'écran (portrait ou non) ; pitchWide : celui d'un écran large. */
   cabLook(portrait, pitchWide) {
-    return portrait ? { yaw: this.main.yawPortrait ?? CAB_PORTRAIT.yaw, pitch: CAB_PORTRAIT.pitch } : { yaw: 0, pitch: pitchWide };
+    return portrait ? { yaw: CAB_PORTRAIT.yaw, pitch: CAB_PORTRAIT.pitch } : { yaw: 0, pitch: pitchWide };
+  }
+
+  /** Ton personnage s'installe au volant ; isInside : on regarde par ses yeux. */
+  seatDriver(isInside = false) {
+    this.driver ??= new Driver(this.game.player.look, this.main);
+    this.driver.setInside(isInside);
+  }
+
+  leaveSeat() {
+    this.driver?.dispose();
+    this.driver = null;
   }
 
   // ------------------------------------------------------------ chaque image
 
-  /** Anime les pièces mobiles, les animaux qui montent et ceux qui sont déjà à bord. */
+  /** Anime les pièces mobiles, le conducteur, les animaux qui montent et ceux qui sont déjà à bord. */
   update(dt) {
+    this.driver?.update(dt);
     for (const p of this.parts) {
       if (p.t === p.target) continue;
       const step = dt * 1.6;
@@ -873,6 +886,7 @@ export class TripVehicle {
   }
 
   dispose() {
+    this.leaveSeat();
     this.removeColliders();
     for (const w of this.walkers) this.abortWalk(w);
     for (const id of [...this.passengers.keys()]) this.removePassenger(id);

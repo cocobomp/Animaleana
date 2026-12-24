@@ -96,7 +96,7 @@ ${WET_GROUND}`)
   // Neige : des plaques, piétinées au milieu et sur la piste. Dans une empreinte elle est tassée, grise et mêlée de sable ;
   // le sable n'y perce que là où la couche est mince.
   float bed = snowField(gSnow, mid, wide, texture2D(tSnowMap, snowMapUv(vAt))) - 0.2 - track * 0.2 + damp * 0.25 + (fray.g - 0.5) * 0.35;
-  float hoof = smoothstep(0.46, 0.24, s.a);
+  float hoof = 1.0 - smoothstep(0.24, 0.46, s.a);
   float field = bed + (s.a - 0.5) * mix(0.75, 0.15, smoothstep(-0.12, 0.12, bed));
   aSnow = smoothstep(-0.05, 0.12, field) * step(0.02, gSnow);
   float melt = smoothstep(-0.3, 0.0, field) * step(0.02, gSnow);
@@ -130,6 +130,6 @@ export function arenaSandMaterial(color, { w, d, raked = 0.3, ...extra }) {
     arenaShader(sh, { size: new THREE.Vector2(w, d), raked, mean: ARENA_TEX.mean, textures });
     calmWetGlare(sh, 'aPool');
   };
-  m.customProgramCacheKey = () => 'arena-sand-v2';
+  m.customProgramCacheKey = () => 'arena-sand-v3';
   return m;
 }

@@ -28,6 +28,7 @@ const CRATE = { len: 0.56, y: 0.99, turn: 2.15, // (tournée vers la vitre et un
   colors: [0xd98a5a, 0x7fa7a0, 0xcf9db0, 0xb9a15c] };
 const CUSHION = { w: 0.5, h: 0.17, d: 0.54, round: 0.07, twist: 0.09, colors: [0xe6d6b8, 0x8fb3aa] };
 const CLEAR_GLASS = 0.26; // (opacité) : on voit ses animaux à travers
+const CAB_TALL_PITCH = -0.28; // (rad)
 const WIND = { speed: 9, full: 14 }; // (oreilles : rythme, et vitesse de la voiture où elles volent)
 
 const _p = new THREE.Vector3();
@@ -178,6 +179,11 @@ export class TownCar extends TripVehicle {
     const k = Math.min(1, speed / WIND.full);
     const hang = md.anim.pendant ? 0.9 : -0.45; // (tombantes : elles se soulèvent ; droites : elles se couchent)
     md.ears?.forEach((ear, i) => md.anim.turn(ear, _axisX, k * (hang + Math.sin(this.time * WIND.speed + i * 1.7) * 0.22)));
+  }
+
+  /** Pas de fiche en bas de l'écran sur cette route : un téléphone debout voit la route en haut, ses mains au volant en bas. */
+  cabLook(portrait, pitchWide) {
+    return portrait ? { yaw: 0, pitch: CAB_TALL_PITCH } : super.cabLook(portrait, pitchWide);
   }
 
   update(dt, speed = 0) {

@@ -14,6 +14,7 @@ import { currentStop, phaseAt, progress } from '../sim/trip.js';
 import { isHigh } from './gfx.js';
 import { mountainRing } from './models/farHills.js';
 import { Crossing } from './road/crossing.js';
+import { RearMirror } from './road/rearMirror.js';
 import { restArea } from './road/restArea.js';
 import { disposeDecor, Roadside } from './road/roadside.js';
 import { roadGround } from './road/roadGround.js';
@@ -28,6 +29,7 @@ const SIDE = -1; // côté de l'aire de repos (à droite de la route)
 const portrait = () => window.innerWidth < window.innerHeight;
 // Netteté des reliefs (m) : la cabine est tout contre l'œil ; dehors, un plan plus loin garde la route nette à l'horizon.
 const NEAR = { cab: 0.05, outside: 0.25 };
+const CAB_WIDE_FOV = 70; // (au volant, écran large : le rétroviseur dans l'image)
 const FAR = 2600;
 // Part d'arbres au bord de la route selon le paysage.
 const TREES = { countryside: 1, beach: 0.7, mountain: 1.2, tundra: 0.3, prairie: 0.4, garden: 1.1, mediterranean: 0.65, outback: 0.35 };
@@ -102,6 +104,8 @@ export class RoadView {
     vehicle.heading = 0;
     vehicle.root.visible = true;
     scene.add(vehicle.root);
+    vehicle.seatDriver();
+    this.mirror = new RearMirror(this.game.renderer, vehicle.main.mirror);
   }
 
   build() {
@@ -169,7 +173,16 @@ export class RoadView {
     this.updateCarrier(dt, step, ctrl, flow);
     this.updateCamera(dt, ctrl);
     this.light(dt);
+    this.seeInside(dt);
     return undefined;
+  }
+
+  /** Au volant : sans la tête du conducteur, et avec un vrai rétroviseur. */
+  seeInside(dt) {
+    if (!this.vehicle) return;
+    const isInside = this.cameraMode === 'cab';
+    this.vehicle.seatDriver(isInside);
+    if (isInside) this.mirror.update(dt, this.scene);
   }
 
   /** Le ciel et la lumière à l'heure du trajet ; la nuit, les phares et les feux s'allument. */
@@ -270,12 +283,12 @@ export class RoadView {
   /** Le véhicule : roues, petit roulis, volant ; les animaux à bord bougent. */
   updateCarrier(dt, step) {
     const v = this.vehicle;
+    v.main.steering.rotation.z = Math.sin(this.time * 0.5) * 0.05 * Math.min(1, this.speed / 10);
     v.spinWheels(step);
     v.update(dt);
     const sway = this.speed > 1 ? Math.sin(this.time * 1.7) * 0.004 + Math.sin(this.time * 4.3) * 0.0015 : 0;
     v.main.group.rotation.z = sway;
     if (v.trailer) v.trailer.group.rotation.z = -sway * 1.5;
-    if (v.main.steering) v.main.steering.rotation.z = Math.sin(this.time * 0.5) * 0.05 * Math.min(1, this.speed / 10);
   }
 
   /** Caméra : au volant (on tourne la tête en faisant glisser), dehors (elle tourne autour), dans le van. */
@@ -299,7 +312,7 @@ export class RoadView {
       cam.position.y += Math.sin(this.time * 9) * 0.004 * Math.min(1, this.speed / 10);
       const dir = this.v1.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch) - 0.04, Math.cos(this.yaw) * Math.cos(this.pitch));
       this.lookAt.copy(cam.position).add(dir);
-      cam.fov = cam.aspect < 1 ? CAB_PORTRAIT.fov : 66;
+      cam.fov = cam.aspect < 1 ? CAB_PORTRAIT.fov : CAB_WIDE_FOV;
     } else if (this.cameraMode === 'trailer' && v.trailer) {
       // Le van en coupe (le flanc gauche est caché) : on voit les animaux voyager, le paysage défile derrière.
       const pose = v.view('stall');
@@ -394,6 +407,7 @@ export class RoadView {
 
   /** Le véhicule quitte la scène du trajet. */
   detachCarrier() {
+    this.mirror?.dispose();
     this.vehicle?.root.removeFromParent();
   }
 }

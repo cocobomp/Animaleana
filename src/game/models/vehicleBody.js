@@ -140,10 +140,10 @@ material.clearcoat *= 1.0 - grime;
 export function roofLining() {
   const m = new THREE.MeshStandardMaterial({ color: 0xb4b3b0, roughness: 0.95 });
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.32, 1.3, 1.26);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))) * vec3(4.4, 4.3, 4.1);
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'car-roof-lining';
+  m.customProgramCacheKey = () => 'car-roof-lining-2';
   return m;
 }
 

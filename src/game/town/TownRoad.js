@@ -32,6 +32,8 @@ const HELLO = {
 };
 const GLIDE = { goal: 2.6, eye: 3.2 }; // (par seconde) : la caméra part et arrive en douceur
 const ARRIVE_AT = 0.985; // (part du chemin)
+// Le volant suit le pouce : (rad par mètre d'écart à la voie voulue), au plus ça, les petites corrections de la route, et sa douceur.
+const STEER = { turn: 1.1, most: 0.5, hum: 0.035, pace: 1.7, ease: 6 };
 const BARK_NEAR = 26; // (m)
 
 export class TownRoad extends RoadView {
@@ -98,6 +100,7 @@ export class TownRoad extends RoadView {
     this.sway.x += (goal - this.sway.x) * Math.min(1, dt * 1.8);
     const drift = (this.sway.x - before) / Math.max(dt, 1e-3);
     this.sway.lean += (drift * 0.035 - this.sway.lean) * Math.min(1, dt * 5);
+    this.steer(goal, dt);
     car.spinWheels(step);
     car.update(dt, this.speed);
     car.root.position.x = LANE_X + this.sway.x;
@@ -106,6 +109,14 @@ export class TownRoad extends RoadView {
     car.main.group.rotation.z = hum + this.sway.lean;
     car.main.group.rotation.x = THREE.MathUtils.clamp((this.lastSpeed ?? this.speed) - this.speed, -0.2, 0.2) * 0.12;
     this.lastSpeed = this.speed;
+  }
+
+  /** Le volant suit le pouce, en douceur, avec les petites corrections de la route. */
+  steer(goal, dt) {
+    const wheel = this.vehicle.main.steering.rotation;
+    const turn = THREE.MathUtils.clamp((this.sway.x - goal) * STEER.turn, -STEER.most, STEER.most);
+    const want = turn + (this.speed > 1 ? Math.sin(this.time * STEER.pace) * STEER.hum : 0);
+    wheel.z += (want - wheel.z) * Math.min(1, dt * STEER.ease);
   }
 
   updateCamera(dt, ctrl) {

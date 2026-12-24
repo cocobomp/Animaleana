@@ -564,6 +564,8 @@ export class TripFlow {
       setTimeout(() => v.setOpen('door', false), 900);
     }
     if (was === 'cab') v.main.screen.material.map = v.main.screenDefault ?? v.main.screen.material.map;
+    if (kind === 'cab') v.seatDriver(true);
+    else v.leaveSeat();
     // Le joueur ne se voit pas dans les vues du véhicule (sauf quand il mène le cheval sur le pont).
     g.player.root.visible = !kind || kind === 'ramp';
     v.setCutaway(kind === 'stall' || kind === 'tack', kind === 'tack');

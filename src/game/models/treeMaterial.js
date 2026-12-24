@@ -18,7 +18,7 @@ export const ALPHA_MIP_BOOST = 0.18;
 const TWIG_MIP_BOOST = 0.06;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
-const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
+export const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
 export const EDGE_ON = [0.16, 0.44];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
@@ -79,6 +79,11 @@ if (gSnowTop > 0.01) {
   treeSnow = lies;
 }`;
 
+/** GLSL : le soleil qui traverse les feuilles, là où leur normale (vue de la caméra) est normal. */
+export const sunThrough = (normal) => `directionalLights[0].color * RECIPROCAL_PI
+    * (${THROUGH.against.toFixed(2)} * pow(clamp(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0, 1.0), 3.0)
+    + ${THROUGH.wrap.toFixed(2)} * clamp(0.5 - 0.5 * dot(${normal}, directionalLights[0].direction), 0.0, 1.0))`;
+
 /**
  * La lumière d'une carte, faite à ses coins (vertexLight.js) : vLight se multiplie par la couleur de la feuille, vThrough est
  * le soleil qui la traverse.
@@ -87,12 +92,7 @@ const LIT_CARD = `
 vLight = sun + sky * mix(${WOOD_SKY}, vec3(1.0), vTree.b);
 vThrough = vec3(0.0);
 #if NUM_DIR_LIGHTS > 0
-{
-  vec3 sunDir = directionalLights[0].direction;
-  float against = pow(clamp(dot(normalize(-vViewPosition), sunDir), 0.0, 1.0), 3.0);
-  float wrap = clamp(0.5 - 0.5 * dot(vNormal, sunDir), 0.0, 1.0);
-  vThrough = directionalLights[0].color * RECIPROCAL_PI * vTree.b * clamp(vTree.r, 0.0, 1.0) * (${THROUGH.against.toFixed(2)} * against + ${THROUGH.wrap.toFixed(2)} * wrap);
-}
+vThrough = vTree.b * clamp(vTree.r, 0.0, 1.0) * ${sunThrough('vNormal')};
 #endif`;
 
 /** Dans les pixels, il ne reste qu'à poser cette lumière sur la photo des feuilles. */

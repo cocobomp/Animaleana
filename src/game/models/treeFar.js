@@ -10,6 +10,7 @@ import { SNOW_WHITE } from '../groundSnow.js';
 import { lateTexture, TREE_TEX } from '../textureAssets.js';
 import { leavesOf, SPECIES } from './essences.js';
 import { clearHaze } from './hillNoise.js';
+import { sunThrough, THROUGH } from './treeMaterial.js';
 
 export const FAR_SIZE = [1024, 768];
 const INSET = 2;
@@ -81,9 +82,10 @@ float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;
 // (un arbre seul est rond ; un pan de bois est à peine bombé)
 float bulge = aCell.z * ${(FAR_SIZE[0] / FAR_SIZE[1]).toFixed(4)} > aCell.w * 1.6 ? 0.25 : 1.7;`;
 
-// Le bois (l'image n'en garde que la clarté) ; clarté moyenne des feuilles dans l'image.
+// Le bois (l'image n'en garde que la clarté) ; clarté moyenne des feuilles dans l'image. (Réglée, comme la pente donnée à la
+// lumière, pour que l'arbre à plat ait la couleur du même arbre en cartes, de tous côtés du soleil.)
 const WOOD = 'vec3(1.12, 0.98, 0.84)';
-const LEAF_MEAN = '1.9';
+const LEAF_MEAN = '2.07';
 
 // Un arbre nu laisse voir le ciel entre ses rameaux : au loin, plusieurs tiennent dans un point, qui n'est couvert qu'en
 // partie (sinon sa couronne devient une boule pleine, comme en feuilles). Son fût reste plein.
@@ -113,7 +115,7 @@ vTint = vec3(1.0);
   vTint = instanceColor;
 #endif`)
       .replace('#include <color_vertex>', '')
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(treeRight * position.x * bulge + vec3(toEye.x, 0.0, toEye.y) * 0.45 + vec3(0.0, 0.35 + 0.5 * position.y, 0.0));')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(treeRight * position.x * bulge + vec3(toEye.x, 0.0, toEye.y) * 0.25 + vec3(0.0, 0.6 + 0.5 * position.y, 0.0));')
       // (l'éclairage ne doit pas être étiré par la taille de l'arbre)
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(treeRight.x * position.x, position.y, treeRight.z * position.x);');
@@ -136,7 +138,11 @@ diffuseColor.a = tree.a;`)
 }
 #include <alphatest_fragment>${SEE_THROUGH}`)
       // (sans reflet : à contre-jour, un soleil bas les voilait de beige)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+reflectedLight.directDiffuse += diffuseColor.rgb * ${THROUGH.leaf} * tree.b * ${sunThrough('normal')};
+#endif`);
     if (haze) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', clearHaze(haze));
   };
   m.customProgramCacheKey = () => `arbre-loin-${capped}-${haze}`;

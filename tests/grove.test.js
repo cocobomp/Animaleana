@@ -12,7 +12,7 @@ import { stillWoods } from '../src/game/models/stillWoods.js';
 import { CELLS, SIZE } from '../src/game/models/treeAtlas.js';
 import { fadeByInstance, fadeCode } from '../src/game/models/treeFade.js';
 import { FAR_CELLS, FAR_SIZE, farCellOf, farTreeMaterial } from '../src/game/models/treeFar.js';
-import { treeMaterial } from '../src/game/models/treeMaterial.js';
+import { sunThrough, treeMaterial } from '../src/game/models/treeMaterial.js';
 import { lookOf } from '../src/game/models/treeMeshes.js';
 import { clumps, drifts, firstSight, footSpots, openArrival } from '../src/game/models/treePlan.js';
 import { treeShade } from '../src/game/models/treeShade.js';
@@ -95,6 +95,9 @@ describe('les matières', () => {
     const far = grafted(fadeByInstance(farTreeMaterial({ capped: true })), 'standard');
     for (const word of ['treeRight.x * position.x', 'vMapUv = aCell.xy', 'normalMatrix * objectNormal', 'vTint = shownTint', 'vShown =']) expect(far.vertexShader).toContain(word);
     for (const word of ['tree.b', 'mipUv', 'float grain']) expect(far.fragmentShader).toContain(word);
+    // (à contre-jour, le soleil traverse aussi les arbres lointains : ils ne noircissent pas en s'éloignant)
+    expect(far.fragmentShader).toContain(sunThrough('normal'));
+    expect(near.vertexShader).toContain(sunThrough('vNormal'));
   });
 
   it('l\'ombre est tachetée sous les feuilles, un demi-jour sous les rameaux nus, franche sous le fût', () => {

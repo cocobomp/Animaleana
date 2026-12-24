@@ -30,6 +30,7 @@ import { Input, MENU_CODES } from './Input.js';
 import { HelperEntity } from './HelperEntity.js';
 import { DogTrainer } from './DogTrainer.js'; // métier éducateur canin : clients, séances, livraison
 import { Herding } from './Herding.js';
+import { Groundwork } from './Groundwork.js'; // 🐴 travail à pied : il tourne autour de toi
 import { Leading } from './Leading.js'; // 🐴 chevaux menés au licol (à pied, à cheval)
 import { HorseRoundup } from './HorseRoundup.js'; // 🐕 le chien rassemble les chevaux
 import { TaskQueue } from './TaskQueue.js';
@@ -134,6 +135,7 @@ import { TripFlow } from './TripFlow.js'; // voyages réalistes (véhicule, traj
 import { CompetitionVenue } from './CompetitionVenue.js'; // concours à l'extérieur : site, épreuve, podium
 import './Dressage.js'; // séances de dressage (s'enregistrent dans Activities)
 import './Vaulting.js'; // 🤸 voltige (s'enregistre dans Activities)
+import './western/index.js'; // 🤠 western : tonneaux, lasso, country (idem)
 import { Marker } from './Marker.js';
 import { Arrivals } from './arrivals.js'; // les visiteurs des métiers arrivent chacun leur tour
 import { Emitter } from './emitter.js'; // petit système d'événements (on / emit)
@@ -272,6 +274,7 @@ export class Game {
     this.equipment = [];
     this.herding = new Herding(this);
     this.leading = new Leading(this);
+    this.groundwork = new Groundwork(this);
     this.horseRoundup = new HorseRoundup(this);
     this.tasks = new TaskQueue(this);
     this.interiors = new Interiors(this);
@@ -908,6 +911,7 @@ export class Game {
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
     this.ridingSchool?.clear(); // 🧑‍🏫 (l'élève de cette partie ne reste pas dans la scène)
+    this.groundwork?.dispose();
     this.leading?.dispose(); // 🐴 (longes et bouton « au pré » retirés)
     this.babies?.clear(); // 🍼 (les nids et la pastille « elle t'attend »)
     for (const e of this.entities.values()) e.dispose();
@@ -978,6 +982,7 @@ export class Game {
   surfaceAt() {
     const inside = this.interiors.inside;
     if (inside) return inside === 'house' || inside === 'tackroom' ? 'wood' : 'stone'; // sellerie : plancher
+    if (this.player.handling?.surface) return this.player.handling.surface; // 🤠 (les planches du petit pont, western)
     const w = this.world;
     const p = this.player.position;
     if (w.snowy) return 'snow';
@@ -992,6 +997,7 @@ export class Game {
 
   loadPlace(placeId, opts = {}) {
     this.activities.abort();
+    this.groundwork?.stop();
     if (this.player?.mount) this.player.dismount();
     this.herding.stop(false);
     this.horseRoundup?.stop(false);
@@ -1647,6 +1653,7 @@ export class Game {
     for (let i = 0; i < steps; i++) {
       this.player.gaitEnabled = !this.activities.active; // (pendant une activité, c'est elle qui mène le cheval)
       this.player.postAuto = !!this.tripFlow?.active; // (voyage à cheval : trot enlevé sans le bouton)
+      this.groundwork.step(mgmt ? 0 : wdt, pctrl); // 🐴 travail à pied : sa place, et toi qui pivotes avec lui
       this.player.update(mgmt ? 0 : wdt, pctrl, this.rig.yaw, this.rig.mode === 'first');
       this.tickRide(mgmt ? 0 : wdt); // 🏇 ta balade
       for (const e of entities) e.update(wdt, ctx);
@@ -1696,6 +1703,7 @@ export class Game {
     this.ui.updateLabels(entities.some(isUnseen) ? entities.filter((e) => !isUnseen(e)) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
+    this.groundwork.update(dt); // 🐴 (tes bras, sa longe, le bruit de ses sabots)
     this.interiors.update(dt);
     this.tracks.update(wdt, entities);
     updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
@@ -2340,7 +2348,7 @@ export class Game {
 
   buyGear(item, size) {
     const r = buyGear(this.profile, item, size ?? undefined); // taille poney / cheval / trait (src/sim/gear.js)
-    if (!r.ok) return this.ui.toast(t('r_money'));
+    if (!r.ok) return this.ui.toast(t(r.reason === 'owned' ? 'gear_owned' : 'r_money'));
     this.ui.toast(t('gearBought', { name: t(`gear_${item}`) }));
     this.goalDone({ kind: 'gear', id: item }, t(`gear_${item}`));
     this.audio?.ui?.('coin');
@@ -2616,6 +2624,7 @@ export class Game {
     // pas le menu : on en sort, juste dessous.
     if (MENU_KEYS.has(code) && runMenuKey(this.ui, code)) return;
     if (code === 'Escape' && this.tripFlow.view && this.tripFlow.view !== 'ramp') this.tripFlow.setView(null); // sortir du véhicule
+    if (this.groundwork.onKey(code)) return; // 🐴 travail à pied : 0 à 3, X, V… (src/ui/controls.js)
     if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter') {
       const before = this.ui.panel;
       this.interact();

@@ -20,18 +20,18 @@ export class BabiesCall {
     ui.root.append(this.pill);
   }
 
-  /** ready : les mamans qui attendent (vide : rien à dire maintenant). */
-  update(ready) {
+  /** ready : les mamans qui attendent (vide : rien à dire maintenant). isBeside : à côté d'elle, le gros bouton suffit. */
+  update(ready, { isBeside = false } = {}) {
     const a = ready[0] ?? null;
     if (a && !a.pregnant.told) {
       a.pregnant.told = true;
       this.announce(a);
     }
+    this.pill.hidden = !a || isBeside;
     const key = a ? `${a.id}|${a.name}` : '';
     if (key === this.key) return;
     this.key = key;
     this.shown = a;
-    this.pill.hidden = !a;
     if (!a) return;
     this.pill.replaceChildren(h('span', { class: 'bb-pill-icon', 'aria-hidden': 'true' }, '🍼'),
       h('span', { class: 'bb-pill-text' }, h('b', {}, t('bb_waitsYou', { name: a.name })), h('small', {}, t('bb_go'))));

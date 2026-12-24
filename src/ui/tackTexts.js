@@ -3,7 +3,10 @@
 //   gear_<id> : nom ; tk_d_<id> : une phrase pour un enfant ; geard_<id> : son effet en jeu.
 // (Les noms des anciens objets — gear_saddle, gear_bridle… — sont précisés ici : « Selle mixte »…)
 
+import { GROUNDWORK_GEAR_EN, GROUNDWORK_GEAR_FR } from './groundworkGearTexts.js';
+
 export const TACK_FR = {
+  ...GROUNDWORK_GEAR_FR,
   // --- Selles
   gear_saddle: 'Selle mixte',
   tk_d_saddle: 'Pour tout faire un peu : balades, petits sauts et dressage.',
@@ -166,7 +169,7 @@ export const TACK_FR = {
   col_purple: 'Violet',
   col_pink: 'Rose',
   col_sky: 'Bleu ciel',
-  col_orange: 'Orange citrouille',
+  col_orange: 'Orange',
   col_turquoise: 'Turquoise',
   col_white: 'Blanc',
   col_grey: 'Gris',
@@ -261,6 +264,7 @@ export const TACK_FR = {
 };
 
 export const TACK_EN = {
+  ...GROUNDWORK_GEAR_EN,
   gear_saddle: 'All-purpose saddle',
   tk_d_saddle: 'A bit of everything: rides, small jumps and dressage.',
   geard_saddle: 'The basic, all-round saddle.',
@@ -412,7 +416,7 @@ export const TACK_EN = {
   col_purple: 'Purple',
   col_pink: 'Pink',
   col_sky: 'Sky blue',
-  col_orange: 'Pumpkin orange',
+  col_orange: 'Orange',
   col_turquoise: 'Turquoise',
   col_white: 'White',
   col_grey: 'Grey',

@@ -169,6 +169,7 @@ export function showgroundModel(hw, hd, label) {
   sand.position.y = 0.004;
   sand.receiveShadow = true;
   g.add(sand);
+  g.userData.sand = sand;
   const b = new MeshBatch();
   const white = painted();
   rails(b, hw, hd, white);

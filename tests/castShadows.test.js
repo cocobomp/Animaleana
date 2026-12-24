@@ -146,6 +146,17 @@ describe('qui fait de l’ombre', () => {
   });
 });
 
+describe('un personnage refait', () => {
+  it("l'ombre suit le personnage du moment : celui d'avant la bombe ne laisse pas la sienne plantée au sol", () => {
+    const [before, after] = [new THREE.Group(), new THREE.Group()];
+    const player = { root: new THREE.Group(), position: new THREE.Vector3(), heading: 0, avatar: { root: before } };
+    const game = { entities: new Map(), helpers: new Map(), scene: new THREE.Scene(), player };
+    expect(CastBlobs.prototype.bodies.call({}, game)[0].root).toBe(before);
+    player.avatar = { root: after };
+    expect(CastBlobs.prototype.bodies.call({}, game)[0].root).toBe(after);
+  });
+});
+
 describe("la matière de l'ombre", () => {
   it("elle compte les volumes devant le soleil et s'efface dans l'ombre d'un bâtiment", () => {
     const material = castMaterial({ castData: { value: null }, sunFrame: { value: new THREE.Matrix3() } });

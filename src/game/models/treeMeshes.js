@@ -11,8 +11,8 @@ import { leavesOf, SPECIES, tintOf } from './essences.js';
 import { tintHSL } from './nature.js';
 import { agaveGeometry, bushGeometry, heatherGeometry, pampasGeometry, tuftGeometry } from './shrubs.js';
 import { neutralOf } from './treeAtlas.js';
-import { fadeCode } from './treeFade.js';
 import { farCellOf } from './treeFar.js';
+import { shadeAll } from './treeFill.js';
 import { treeShade } from './treeShade.js';
 
 // Clarté du feuillage pour une teinte donnée (le soleil du jeu est fort).
@@ -25,7 +25,6 @@ const FORMS = {
 // La case de l'atlas qui habille ces formes (sa couleur moyenne : neutralOf).
 const CELL = { spruce: 'spruceTop', pine: 'pine', cypress: 'pine', bamboo: 'hanging' };
 const UP = new THREE.Vector3(0, 1, 0);
-const WHITE = new THREE.Color(1, 1, 1);
 const frac = (x) => x - Math.floor(x);
 
 /** Les pièces d'un arbre : [géométrie, matière ('cards' ou 'bark'), ombre (treeShade.js)]. */
@@ -82,40 +81,6 @@ function instances(geo, mat, count, shadow) {
   return im;
 }
 
-/**
- * Remplit les maillages d'une forme avec les arbres de trees : ceux qui l'ont (level) et ceux qui la quittent (left,
- * tant que leur fondu n'est pas fini : part) ; isSeen(arbre) : à dessiner ? Le bois en photo garde sa couleur.
- */
-export function fill(meshes, trees, level, isSeen = null) {
-  let n = 0;
-  for (const t of trees) {
-    const isLeaving = t.level !== level;
-    if (isLeaving && (t.left !== level || t.part >= 1)) continue;
-    if (isSeen && !isSeen(t)) continue;
-    const code = fadeCode(t.part, isLeaving);
-    for (const { userData, instanceMatrix, instanceColor } of meshes) {
-      t.matrix.toArray(instanceMatrix.array, n * 16);
-      (userData.isBark ? WHITE : t.color).toArray(instanceColor.array, n * 3);
-      instanceColor.array[n * 3] += code;
-    }
-    n++;
-  }
-  for (const im of meshes) show(im, n);
-}
-
-/** Montre les n premières instances d'un maillage rempli : seules leurs données repartent vers la carte graphique. */
-export function show(im, n) {
-  im.count = n;
-  im.visible = n > 0;
-  im.boundingSphere = null; // (pour les rayons des photos : à refaire avec les arbres du moment)
-  if (!n) return;
-  for (const data of [im.instanceMatrix, im.instanceColor]) {
-    data.clearUpdateRanges();
-    data.addUpdateRange(0, n * data.itemSize);
-    data.needsUpdate = true;
-  }
-}
-
 /** Les maillages d'une essence à un détail. (L'herbe haute ne porte pas d'ombre : son pied est peint plus sombre.) */
 export function meshesOf({ species, shape, count, season }, detail, mats) {
   return partsOf(species, shape, detail, season).map(([geo, kind, shade]) => {
@@ -124,6 +89,7 @@ export function meshesOf({ species, shape, count, season }, detail, mats) {
     im.userData.isBark = kind === 'bark';
     im.userData.noOccluder = isGrass; // (de l'herbe devant les sabots ne gâche pas une photo)
     im.customDepthMaterial = treeShade(geo, shade);
+    if (im.castShadow) shadeAll(im);
     return im;
   });
 }

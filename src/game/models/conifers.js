@@ -15,7 +15,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const SPRUCE = {
   height: 9,
   near: { whorls: 23, arms: 6, bend: 2, core: 9 },
-  mid: { whorls: 14, arms: 5, bend: 1, core: 5 },
+  mid: { whorls: 14, arms: 5, bend: 1, core: 8 },
 };
 // Formes : large et fourni, élancé, très fin (les forêts du Canada).
 const SPRUCE_SHAPES = [
@@ -61,20 +61,22 @@ function spruceArm(cards, rng, { root, a, len, rise, sag, tier, bend, axis }) {
   cards.strip('spruceSide', curtain, 'u');
 }
 
-/** Le cœur : des rameaux sombres serrés contre le fût, qu'on devine entre les branches (le tronc ne fait plus un mât). */
+/** Le cœur : un manchon de rameaux sombres autour du fût, qu'on devine entre les branches (le tronc ne fait plus un mât). */
 function spruceCore(cards, rng, { spine, radius, foot, rows }) {
   const span = SPRUCE.height - foot - 1.2;
-  const deep = (span / rows) * 1.75;
+  const deep = (span / rows) * 1.9;
   for (let j = 0; j < rows; j++) {
     const t = (j + 0.5) / rows;
-    const reach = (radius * Math.pow(1 - t, 0.82) + 0.2) * 0.62;
+    const reach = radius * Math.pow(1 - t, 0.82) + 0.2;
     for (let k = 0; k < 3; k++) {
       const a = ((k + rng() * 0.5) / 3) * Math.PI * 2 + j * 1.1;
       const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      const root = spine(foot + 0.35 + span * t);
+      const along = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(rng() < 0.5 ? 1 : -1);
+      const heart = spine(foot + 0.35 + span * t).addScaledVector(out, reach * (0.14 + 0.14 * rng()));
       const normal = out.clone().addScaledVector(UP, 0.5).normalize();
       cards.strip('spruceSide', [0, 1].map((s) => ({
-        at: root.clone().addScaledVector(out, reach * s).addScaledVector(UP, -0.12 * s), side: UP.clone().multiplyScalar(deep / 2), t: s, normal, look: [0.2 + 0.16 * s, 0.1, 1],
+        at: heart.clone().addScaledVector(along, reach * (s * 0.95 - 0.3)).addScaledVector(UP, 0.1 - 0.24 * s),
+        side: UP.clone().multiplyScalar(deep / 2), t: s, normal, look: [0.18 + 0.14 * s, 0.1, 1],
       })), 'u');
     }
   }

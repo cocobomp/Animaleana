@@ -1,7 +1,8 @@
 // L'ombre d'un arbre au sol : tachetée et douce. Le soleil passe entre les feuilles par des trouées inégales, rares au
 // cœur, nombreuses au bord ; les grappes de l'arbre, trop serrées, donnaient une ombre pleine aux bords de papier
 // découpé. Les rameaux nus et les branches fines ne font qu'un demi-jour. Un demi-jour, dans une carte d'ombre, c'est une
-// part des points qui laisse passer le soleil : le filtre des ombres les mélange.
+// part des points qui laisse passer le soleil, en trame de deux sur deux : le filtre des ombres, large de deux points, en
+// fait un gris uni.
 // Tout suit les rayons du soleil (la même place à travers toutes les grappes), rapporté au milieu du houppier : quand le
 // soleil tourne, les taches glissent avec l'ombre.
 
@@ -14,8 +15,6 @@ const GRAIN = { big: 5, fine: 12 };
 // Une trouée là où le bruit dépasse ce seuil, du cœur au bord du houppier ; son bord est flou sur SOFT de part et d'autre.
 const OPEN = { heart: 0.64, edge: 0.46 };
 const SOFT = 0.2;
-// Points tirés par mètre : ceux de la carte d'ombre du téléphone (farmShadows.js).
-const DOTS = 34;
 // Part du soleil qui passe : entre des rameaux nus (au moins, puis selon les trouées), de part et d'autre d'un rameau.
 const TWIGS = { least: 0.25, more: 0.5 };
 const THIN = 0.6;
@@ -67,8 +66,9 @@ const gaps = (kind) => `
   float leaves = 0.5 * veil(vRay.xy * ${GRAIN.big.toFixed(1)}) + 0.5 * veil(mat2(0.8, 0.6, -0.6, 0.8) * vRay.xy * ${GRAIN.fine.toFixed(1)});
   float open = mix(${OPEN.heart.toFixed(2)}, ${OPEN.edge.toFixed(2)}, min(1.0, dot(vRay.zw, vRay.zw)));
   float gap = smoothstep(open - ${SOFT.toFixed(2)}, open + ${SOFT.toFixed(2)}, leaves);
-  vec2 dots = mod(floor(vRay.xy * ${DOTS.toFixed(1)}), 256.0);
-  if (fract(52.9829189 * fract(dot(dots, vec2(0.06711056, 0.00583715)))) < ${SUNNY[kind]}) discard;
+  ivec2 at = ivec2(gl_FragCoord.xy) & 1;
+  float step4 = (float((at.x ^ at.y) * 2 + at.y) + 0.5) / 4.0;
+  if (step4 < ${SUNNY[kind]}) discard;
 }`;
 
 /** Matière d'ombre d'une géométrie d'arbre (customDepthMaterial) ; kind : 'leaves', 'twigs' (rameaux nus) ou 'bark'. */

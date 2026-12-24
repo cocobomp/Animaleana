@@ -4,8 +4,9 @@ import * as THREE from 'three';
 
 import { barkMaterial } from './bareTree.js';
 import { leavesOf, pickByWeight, SPECIES, woodsOf } from './essences.js';
+import { fill } from './treeFill.js';
 import { treeMaterial } from './treeMaterial.js';
-import { fill, meshesOf, plantOne } from './treeMeshes.js';
+import { meshesOf, plantOne } from './treeMeshes.js';
 
 // Combien de formes différentes au plus.
 const STILL_KINDS = 3;

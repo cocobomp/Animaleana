@@ -30,6 +30,10 @@ const GATHER = 0.6;
 // Ombre au cœur du feuillage (0 : noir), et relief de lumière d'une grappe à l'autre.
 const CORE_SHADE = 0.42;
 const RUFFLE = 0.55;
+// Feuillages légers, que la lumière traverse (olivier, mimosa) : l'ombre du cœur s'y perd d'autant, le dessous voit le ciel.
+const AIRY = { narrow: 0.45, mimosa: 0.35 };
+// Ce qu'un rameau nu prend de la lumière du côté où il est, à côté de celle du ciel.
+const TWIG_SIDE = 0.35;
 // Bois peint dans l'atlas : clarté.
 const WOOD_SHADE = 0.8;
 
@@ -106,11 +110,12 @@ function leafPlaces(rng, tips, { count, size, seed, normalOf }) {
 function addLeaves(cards, tips, { cell, count, size, seed, hang }) {
   const rng = mulberry32(seed * 71 + 19);
   const { normalOf, shadeOf } = crownLight(tips, seed);
+  const airy = AIRY[cell] ?? 0;
   for (const { at, mass } of leafPlaces(rng, tips, { count, size, seed, normalOf })) {
     const out = normalOf(at);
     const s = size * (0.72 + rng() * 0.56);
     // (chaque grappe regarde un peu ailleurs : le houppier accroche la lumière par masses au lieu d'être lisse)
-    const tilt = new THREE.Vector3(rng() - 0.5, rng() - 0.35, rng() - 0.5).multiplyScalar(RUFFLE * 2);
+    const tilt = new THREE.Vector3(rng() - 0.5, rng() - 0.35, rng() - 0.5).multiplyScalar(RUFFLE * 2).addScaledVector(UP, airy);
     const face = out.clone().add(new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(1.9)).normalize();
     let u = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(face).normalize();
     let v = new THREE.Vector3().crossVectors(face, u);
@@ -121,7 +126,7 @@ function addLeaves(cards, tips, { cell, count, size, seed, hang }) {
     cards.card(cell, at, u.multiplyScalar(s), v.multiplyScalar(hang ? s * 1.15 : s), {
       normalOf: (p) => normalOf(p).add(tilt).normalize(),
       look: (p) => {
-        const lit = shadeOf(p) * (0.86 + 0.28 * mass);
+        const lit = THREE.MathUtils.lerp(shadeOf(p), 1, airy) * (0.86 + 0.28 * mass);
         return [lit, THREE.MathUtils.clamp(lit - 0.35, 0, 0.8), 1];
       },
     });
@@ -139,8 +144,10 @@ function addTwigs(cards, tips, { count, size, seed }) {
     const u = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(v).normalize();
     const s = size * (0.7 + rng() * 0.55);
     const lit = 0.75 + rng() * 0.45;
+    // (éclairés surtout par le ciel : pas un rameau crème à côté d'un rameau noir)
+    const normal = out.clone().multiplyScalar(TWIG_SIDE).add(UP).normalize();
     cards.card('twigs', foot.clone().addScaledVector(v, s * 0.45), u.multiplyScalar(s * 1.05), v.multiplyScalar(s), {
-      normalOf: () => out.clone().addScaledVector(UP, 0.4).normalize(), look: (p) => [lit, p.y > foot.y + s * 0.2 ? 0.88 : 0.4, 0],
+      normalOf: () => normal, look: (p) => [lit, p.y > foot.y + s * 0.2 ? 0.88 : 0.4, 0],
     });
   }
 }

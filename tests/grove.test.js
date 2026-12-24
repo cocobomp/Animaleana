@@ -88,7 +88,7 @@ describe('les matières', () => {
   it('chaque greffe trouve sa place dans les codes de three', () => {
     const near = grafted(fadeByInstance(treeMaterial({ capped: true })), 'standard');
     for (const word of ['vTree = color', 'uSway.x', 'vTreeAt = position', 'treeTint = shownTint', 'vShown =']) expect(near.vertexShader).toContain(word);
-    for (const word of ['gSnowTop * vTree.g', 'edgeOn', 'vec3 glow', 'float grain']) expect(near.fragmentShader).toContain(word);
+    for (const word of ['fall * vTree.g', 'edgeOn', 'vec3 glow', 'float grain']) expect(near.fragmentShader).toContain(word);
     const bark = grafted(fadeByInstance(barkMaterial(true)), 'standard');
     expect(bark.vertexShader).toContain('vColor.xyz *= shownTint.xyz');
     expect(near.fragmentShader).toContain('float faceDirection = 1.0');
@@ -103,6 +103,7 @@ describe('les matières', () => {
       const shade = grafted(treeShade(new THREE.BoxGeometry(), kind), 'depth');
       for (const part of ['uniform vec4 uCrown', 'vRay = ', 'vThin = ', 'vLeaf = ']) expect(shade.vertexShader).toContain(part);
       expect(shade.fragmentShader).toContain(word);
+      expect(shade.fragmentShader).toContain('ivec2(gl_FragCoord.xy) & 1'); // (la trame tient dans le filtre des ombres : aucun grain au sol)
     }
   });
 
@@ -166,6 +167,33 @@ describe('les distances', () => {
     g.frame(camera(0, 10), 0);
     g.frame(camera(0, 60), 16);
     expect(g.isFading).toBe(false);
+  });
+
+  it('un arbre proche derrière la caméra ne se dessine plus que dans la carte d\'ombre', () => {
+    const g = grow([{ x: 0, y: 0, z: 0, s: 1, r: 1 }, { x: 0, y: 0, z: 40, s: 1, r: 1 }]);
+    const eye = new THREE.PerspectiveCamera(50, 0.5, 0.1, 900);
+    const look = (z) => {
+      eye.position.set(0, 2, 20);
+      eye.lookAt(0, 2, z);
+      eye.updateMatrixWorld();
+      g.frame(eye, 1e6);
+    };
+    look(0);
+    const near = g.group.children.filter((m) => m.castShadow && m.visible);
+    expect(near.length).toBeGreaterThan(0);
+    for (const m of near) {
+      expect(m.count).toBe(1);
+      m.onBeforeShadow();
+      expect(m.count).toBe(2);
+      m.onAfterShadow();
+      expect(m.count).toBe(1);
+    }
+    // (mêmes arbres en vue : rien ne repart vers la carte graphique ; demi-tour : l'autre arbre passe devant)
+    const sent = near.map((m) => m.instanceMatrix.version);
+    look(-1);
+    expect(near.map((m) => m.instanceMatrix.version)).toEqual(sent);
+    look(40);
+    expect(near.every((m) => m.count === 1 && m.instanceMatrix.array[14] === 40)).toBe(true);
   });
 
   it('des essences de même allure partagent leurs maillages, chacune à sa teinte', () => {

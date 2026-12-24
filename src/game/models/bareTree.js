@@ -41,6 +41,10 @@ const BARK_ALONG = '0.75';
 const ATLAS_ALONG = 0.8;
 // Empattement : le pied du tronc s'évase (part du rayon en plus) sur cette hauteur (m).
 const FLARE = { wider: 0.75, height: 0.55 };
+// Une branche fine n'a pas une face au soleil et une face noire : sa normale penche vers le ciel, jusqu'à SOFT_TWIG au
+// bout ; l'âge du bois où cela commence, puis où c'est plein.
+const SOFT_TWIG = 0.6;
+const SOFT_AGE = [0.3, 0.8];
 // Graines des trois formes.
 const SEEDS = [11, 29, 47];
 
@@ -66,13 +70,14 @@ function tube(out, points, radii, sides, shade) {
     n.crossVectors(dir, ref).normalize();
     b.crossVectors(dir, n).normalize();
     c.copy(BARK_BASE).lerp(BARK_TIP, Math.min(1, shade[i]));
+    const soft = SOFT_TWIG * THREE.MathUtils.smoothstep(shade[i], ...SOFT_AGE);
     for (let s = 0; s < sides; s++) {
       const a = (s / sides) * Math.PI * 2;
       const nx = Math.cos(a) * n.x + Math.sin(a) * b.x;
       const ny = Math.cos(a) * n.y + Math.sin(a) * b.y;
       const nz = Math.cos(a) * n.z + Math.sin(a) * b.z;
       out.pos.push(p.x + nx * radii[i], p.y + ny * radii[i], p.z + nz * radii[i]);
-      out.nor.push(nx, ny, nz);
+      out.nor.push(nx * (1 - soft), ny * (1 - soft) + soft, nz * (1 - soft));
       out.col.push(c.r, c.g, c.b);
       out.run.push(run[i]);
     }

@@ -10,8 +10,9 @@ import { barkMaterial } from './bareTree.js';
 import { pickByWeight, SPECIES, woodsOf } from './essences.js';
 import { fadeByInstance, fadeCode } from './treeFade.js';
 import { farTreeMaterial, farTreeMesh } from './treeFar.js';
+import { fill, show } from './treeFill.js';
 import { treeMaterial } from './treeMaterial.js';
-import { fill, lookOf, meshesOf, plantOne, show } from './treeMeshes.js';
+import { lookOf, meshesOf, plantOne } from './treeMeshes.js';
 
 // Distances (m) à la caméra où l'arbre se simplifie ; il garde sa forme jusqu'à HOLD m de part et d'autre.
 const REACH = { low: { near: 29, mid: 78 }, high: { near: 46, mid: 130 } };
@@ -111,7 +112,7 @@ export class Grove {
     this.frustum.setFromProjectionMatrix(view);
     if (step > STEP) this.sort(eye, step > JUMP ? -Infinity : now);
     if (step > STEP || this.isFading) this.fillAll(now, this.isSeen);
-    else for (const { trees, meshes } of this.kinds.values()) fill(meshes[MID], trees, MID, this.isSeen);
+    else for (const kind of this.kinds.values()) this.fillKind(kind, this.isSeen);
   }
 
   /** La forme de chaque arbre vu de eye ; ceux qui en changent commencent leur fondu à since. */
@@ -127,19 +128,24 @@ export class Grove {
     }
   }
 
-  /** Remplit tous les maillages à l'instant now. (Les arbres proches gardent leur ombre même hors de l'image.) */
-  fillAll(now, isSeen = null) {
+  /** Remplit les maillages d'une forme, proches et moyens. */
+  fillKind({ trees, meshes }, isSeen) {
+    fill(meshes[NEAR], trees, NEAR, isSeen);
+    fill(meshes[MID], trees, MID, isSeen);
+  }
+
+  /** Remplit tous les maillages à l'instant now ; isSeen : absent, tout est en vue. */
+  fillAll(now, isSeen) {
     this.isFading = false;
     let n = 0;
-    for (const { trees, meshes } of this.kinds.values()) {
-      for (const t of trees) {
+    for (const kind of this.kinds.values()) {
+      for (const t of kind.trees) {
         t.part = Math.min(1, (now - t.since) / FADE);
         if (t.part < 1) this.isFading = true;
         if (t.level === FAR) this.far.userData.put(n++, t, fadeCode(t.part));
         else if (t.left === FAR && t.part < 1) this.far.userData.put(n++, t, fadeCode(t.part, true));
       }
-      fill(meshes[NEAR], trees, NEAR);
-      fill(meshes[MID], trees, MID, isSeen);
+      this.fillKind(kind, isSeen);
     }
     show(this.far, n);
   }

@@ -825,7 +825,9 @@ void main() {
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
-      this.plantMeadow({ trees: [...trees, ...orchard], color: white ? SNOW_STRAW : tuftColor, isFree, grassy });
+      // (l'hiver, là où il gèle, l'herbe haute n'est plus que de la paille)
+      const isStraw = white || (season === 'winter' && this.snowable);
+      this.plantMeadow({ trees: [...trees, ...orchard], color: isStraw ? SNOW_STRAW : tuftColor, isFree, grassy });
       this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
@@ -1302,8 +1304,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       camera.bottom = -band;
       camera.updateProjectionMatrix();
     }
-    const texel = (SHADOW_HALF * 2) / mapSize.x;
-    const texelUp = (band * 2) / mapSize.y;
+    // (de deux texels en deux : la trame des ombres d'arbres, treeShade.js, reste en place)
+    const texel = (SHADOW_HALF * 4) / mapSize.x;
+    const texelUp = (band * 4) / mapSize.y;
     const f = this._tmpV.copy(focus).applyMatrix4(inv);
     f.x = Math.round(f.x / texel) * texel;
     f.y = Math.round(f.y / texelUp) * texelUp;

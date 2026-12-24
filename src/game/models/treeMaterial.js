@@ -58,14 +58,16 @@ diffuseColor.rgb *= 1.0 - ${UNDER_SHADE.toFixed(2)} * under * vTree.b;`;
 
 /**
  * Neige : sur le dessus des branches (mesure G du sommet), trouée par plaques. Elle tient sur les rameaux du dessus (clairs
- * dans l'image) ; entre eux, les creux restent sombres : un sapin poudré, pas des galettes blanches.
+ * dans l'image) ; entre eux, les creux restent sombres : un sapin poudré, pas des galettes blanches. Les branches
+ * blanchissent avant le pré (fall) : la vieille neige y tient encore quand l'herbe perce.
  */
 const SNOW = `
 if (gSnowTop > 0.01) {
   vec3 q = vTreeAt * 2.6;
   float drift = 0.5 + 0.28 * sin(q.x + 1.7 * sin(q.z * 0.8)) * sin(q.z * 1.1 + q.y) + 0.22 * sin(q.x * 2.7 + q.y * 3.1) * sin(q.z * 2.9);
-  float holds = mix(-0.5, (sampledDiffuseColor.g - 0.42) * 1.5 - 0.6, vTree.b);
-  float lies = smoothstep(0.0, 0.3, gSnowTop * vTree.g * (1.0 - 0.8 * under) * 1.05 - drift * 0.55 + holds);
+  float holds = mix(-0.42, (sampledDiffuseColor.g - 0.42) * 1.5 - 0.6, vTree.b);
+  float fall = gSnowTop * (2.0 - gSnowTop);
+  float lies = smoothstep(0.0, 0.3, fall * vTree.g * (1.0 - 0.8 * under) * 1.05 - drift * 0.55 + holds);
   diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.5 + 0.5 * clamp(vTree.r, 0.0, 1.0)), lies);
 }`;
 

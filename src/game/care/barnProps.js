@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { squareBale } from '../models/propKit.js';
 import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
-import { handModel, mergeSimple } from './props.js';
+import { FAR_SLEEVE, handModel, mergeSimple } from './props.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -196,7 +196,7 @@ export function hayRack({ w = 0.9, h = 0.55, d = 0.12, trough = 0.13, troughW = 
   const hold = new THREE.Group();
   hold.visible = false;
   g.add(hold);
-  const handM = handModel(keep, { ...(handCols ?? {}), grip: 0.8 });
+  const handM = handModel(keep, { ...(handCols ?? {}), grip: 0.8, fade: FAR_SLEEVE });
   handM.rotation.order = 'YXZ';
   handM.rotation.set(Math.PI, -Math.PI / 2 - 0.5, -0.4);
   hold.add(handM);

@@ -55,6 +55,9 @@ export const MODELS = {
   // Objets de la cour (yardKit.js) : tonneau, seau, pots, bancs, bottes, plantes… de Poly Haven (CC0), réunis par
   // tools/decor/objets.mjs. S'il manque, les formes simples de farmProps.js restent.
   cour: 'cour.glb',
+  // Notre main pendant les soins (care/realHand.js) : celle de « Female_Adult_12 » de la Microsoft Rocketbox Avatar Library
+  // (MIT), faite par tools/main. S'il manque, la main dessinée par le code reste (care/drawnHand.js).
+  hand: 'hand.glb',
   // Corps des personnages (avatarBody.js) : enfant, femme et homme, faits par tools/personnage depuis les Universal
   // Base Characters de Quaternius (CC0) : recalés sur le squelette du jeu, lissés, redessinés et habillés. S'il
   // manque, le corps procédural reste.

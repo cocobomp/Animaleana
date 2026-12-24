@@ -20,7 +20,7 @@ import { BRIDLE, throatVerdict } from './bridle.js';
 import { freeBridle } from '../../sim/gear.js';
 import { handModel, avatarHand } from '../../game/care/props.js';
 import { nicker, snort } from './feed3d.js';
-import { closeSleeve, v3, owner, rigidGear, impatience, stagePill, afterLife, smooth, dist2, pulseRing, updateRing, bakeSkin, skinPoint, earSkip, ribbon, gluePoint, skinNow, glueWeight } from './horse3dKit.js';
+import { v3, owner, rigidGear, impatience, stagePill, afterLife, smooth, dist2, pulseRing, updateRing, bakeSkin, skinPoint, earSkip, ribbon, gluePoint, skinNow, glueWeight } from './horse3dKit.js';
 import { earTipsOf } from './headFrame.js';
 import { mouthOpener } from '../../game/models/horseMouth.js';
 
@@ -529,7 +529,7 @@ export function bridle3dGame(ctx) {
   // ---------------------------------------------------------------- notre main
   // (la main tient l'anneau du mors par dessous, la paume vers le haut ; l'avant-bras et la manche montent vers nous
   // dans l'image)
-  const hand = closeSleeve(handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.55 }), own);
+  const hand = handModel(own, { ...avatarHand(sc.game?.profile), grip: 0.55 });
   const handK = 0.95 * Math.max(0.8, S);
   hand.scale.setScalar(handK);
   sc.scene.add(hand);

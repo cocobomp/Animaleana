@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { visibleLook } from '../models/avatarTeen.js';
+import { petHand } from './petHand.js';
 import { hayTexture, hayStrandTexture, netTexture, pelletTexture, rippleNormal, noiseTexture, softDot, rng, paint } from './textures.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -160,7 +161,7 @@ export function hayNet({ high = true, keep: outer = null, hand: handCols = null 
   const hold = new THREE.Group();
   hold.visible = false;
   g.add(hold);
-  const handM = handModel(keep, { ...(handCols ?? {}), grip: 0.75 });
+  const handM = handModel(keep, { ...(handCols ?? {}), grip: 0.75, fade: FAR_SLEEVE });
   handM.rotation.set(Math.PI, 0, -0.5); // (paume vers le bas, les doigts serrés sur le foin, le bras qui vient vers nous)
   handM.rotation.order = 'YXZ';
   handM.rotation.y = -Math.PI / 2 - 0.4;
@@ -376,7 +377,7 @@ export function feeder({ high = true, hand: handCols = null } = {}) {
 
   // La pelle à grain et les granulés qui tombent ; notre main tient la poignée (avant : la pelle flottait seule).
   const scoop = scoopModel(keep);
-  const grip = handModel(keep, { ...(handCols ?? {}), grip: 0.85 });
+  const grip = handModel(keep, { ...(handCols ?? {}), grip: 0.85, fade: FAR_SLEEVE });
   grip.position.set(0.255, 0.035, 0);
   grip.rotation.set(Math.PI / 2, 0, Math.PI / 2 + 0.35);
   scoop.add(grip);
@@ -828,79 +829,17 @@ function carrotTexture() {
   return t;
 }
 
+/** Notre main près des grands animaux : celle d'un ado, un peu d'avant-bras nu avant la manche. */
+const TEEN_HAND = { size: 1.35, forearm: 0.045 };
+/** Une main qui travaille loin de nous (foin, granulés) : sa manche s'efface, au lieu d'un bras de trois mètres. */
+export const FAR_SLEEVE = { from: 0.09, to: 0.24 };
+
 /**
- * Une main ouverte et bien à plat, paume vers le haut (la nôtre : couleur de peau de l'avatar), comme on tend une
- * friandise à un cheval (les doigts serrés, le pouce le long de la main : rien qu'il puisse pincer), avec le
- * poignet et le bas de la manche. Origine au milieu de la paume ; les doigts vers +x, la paume vers +y, le pouce vers
- * +z.
+ * Notre main pour le cheval, la vache, la chèvre et le mouton : la même que pour les petits (petHand.js, même repère), plus
+ * grande. À plat, les doigts serrés et le pouce le long de la main : rien qu'un cheval puisse pincer.
  */
-export function handModel(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0 } = {}) {
-  const g = new THREE.Group();
-  const skinMat = keep(new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 }));
-  // paume : un coussin plat, un peu plus large vers les doigts, creusé au milieu (le creux de la main)
-  const palmGeo = keep(new THREE.SphereGeometry(0.05, 24, 14));
-  const pp = palmGeo.attributes.position;
-  for (let i = 0; i < pp.count; i++) {
-    const x = pp.getX(i);
-    const y = pp.getY(i);
-    const z = pp.getZ(i);
-    const w = 1 + 0.18 * (x / 0.05); // (plus large côté doigts)
-    const hollow = y > 0 ? 1 - 0.35 * Math.max(0, 1 - (x * x + z * z) / 0.0016) : 1;
-    pp.setXYZ(i, x * 1.08, y * 0.3 * hollow, z * 0.9 * w);
-  }
-  palmGeo.computeVertexNormals();
-  const palm = shadowed(new THREE.Mesh(palmGeo, skinMat));
-  g.add(palm);
-  // doigts : quatre, longs et serrés, presque droits (main à plat), le bout un peu relevé
-  const seg = keep(new THREE.CapsuleGeometry(0.0085, 0.03, 4, 10));
-  const tipSeg = keep(new THREE.CapsuleGeometry(0.0078, 0.022, 4, 10));
-  const lens = [0.92, 1.05, 1.0, 0.8];
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.Group();
-    f.position.set(0.05 - Math.abs(i - 1.5) * 0.004, 0.003, -0.026 + i * 0.0175);
-    f.rotation.y = (i - 1.5) * 0.03;
-    f.rotation.z = grip * 1.25; // (grip : la main se ferme sur un manche, une poignée de foin)
-    g.add(f);
-    const p1 = shadowed(new THREE.Mesh(seg, skinMat));
-    p1.rotation.z = -Math.PI / 2;
-    p1.position.x = 0.02 * lens[i];
-    p1.scale.set(1, lens[i], 1);
-    f.add(p1);
-    const j = new THREE.Group();
-    j.position.x = 0.042 * lens[i];
-    j.rotation.z = 0.12 + grip * 1.3;
-    f.add(j);
-    const p2 = shadowed(new THREE.Mesh(tipSeg, skinMat));
-    p2.rotation.z = -Math.PI / 2;
-    p2.position.x = 0.014 * lens[i];
-    p2.scale.set(1, lens[i], 1);
-    j.add(p2);
-  }
-  // le pouce, le long de la main
-  const thumb = shadowed(new THREE.Mesh(seg, skinMat));
-  thumb.position.set(0.012 + grip * 0.02, 0.004 + grip * 0.018, 0.046 - grip * 0.012);
-  thumb.rotation.set(grip * 0.6, -0.35 - grip * 0.5, -Math.PI / 2);
-  thumb.scale.set(1.12, 1.05, 1.12);
-  g.add(thumb);
-  // poignet et bas de la manche (court : la main entre dans l'image par le côté)
-  const wrist = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.026, 0.03, 0.11, 16)), skinMat));
-  wrist.rotation.z = Math.PI / 2;
-  wrist.position.x = -0.085;
-  wrist.scale.set(1, 1, 0.68);
-  g.add(wrist);
-  const sleeveMat = keep(new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.88 }));
-  // (une manche fermée aux deux bouts : vue de face, on ne voit jamais l'intérieur d'un tube creux)
-  const cuff = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.036, 0.042, 0.34, 18, 1, false)), sleeveMat));
-  cuff.rotation.z = Math.PI / 2;
-  cuff.position.x = -0.31;
-  cuff.scale.set(1, 1, 0.85);
-  g.add(cuff);
-  const band = shadowed(new THREE.Mesh(keep(new THREE.TorusGeometry(0.034, 0.006, 8, 22)), sleeveMat));
-  band.rotation.y = Math.PI / 2;
-  band.position.x = -0.142;
-  band.scale.set(1, 1, 0.85);
-  g.add(band);
-  return g;
+export function handModel(keep, options = {}) {
+  return petHand(keep, { ...TEEN_HAND, ...options });
 }
 
 /** Couleurs de notre main (celles de l'avatar : peau, haut), pour les mains des soins. */

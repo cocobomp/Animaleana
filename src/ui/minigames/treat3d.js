@@ -58,13 +58,6 @@ export function treat3dGame(ctx) {
   const hand = handModel(own, { skin: colorOf(avatar.skin, 0xf0c29a), sleeve: colorOf(avatar.top ?? avatar.shirt, 0x3f7fd0) });
   hand.scale.setScalar(1.15);
   hand.userData.hand = true;
-  // (une manche plus longue : le bras entre toujours par le bord de l'image, on n'en voit jamais le bout)
-  for (const c of hand.children) {
-    if (c.geometry?.type === 'CylinderGeometry' && c.geometry.parameters.height > 0.3) {
-      c.scale.y = 2.4;
-      c.position.x = -0.142 - (0.34 * 2.4) / 2;
-    }
-  }
   sc.scene.add(hand);
   // (posées à plat au creux de la main : la carotte en travers de la paume, la pomme au milieu)
   const treats = { carrot: treatModel('carrot', own), apple: treatModel('apple', own) };

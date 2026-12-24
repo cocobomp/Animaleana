@@ -152,7 +152,7 @@ describe('☀️ Game.welcomeBack', () => {
     const src = readFileSync(new URL('../src/game/Game.js', import.meta.url), 'utf8');
     const start = src.slice(src.indexOf('  start(profile) {'), src.indexOf('  welcomeBack(now'));
     expect(start).toMatch(/if \(!this\.running \|\| this\.profile !== profile\) return;/);
-    expect(start).toMatch(/if \(this\.ui\.isBlocking\?\.\(\) && tries > 0\) return void setTimeout\(\(\) => welcome\(tries - 1\), 1000\);/);
+    expect(start).toMatch(/if \(\(this\.warming \|\| this\.ui\.isBlocking\?\.\(\)\) && tries > 0\) return void setTimeout\(\(\) => welcome\(tries - 1\), 1000\);/);
     expect(start).toMatch(/this\.welcomeBack\(\);/);
     expect(start).toMatch(/setTimeout\(welcome, 2500\);/);
   });

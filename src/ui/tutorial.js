@@ -1200,9 +1200,10 @@ export class Tutorial {
    * En selle, en balade libre (les allures à l'écran, comme body.riding) : la bulle d'un petit mot, 25 s, couvrait le
    * cheval devant et, en paysage, ⤴️ / 🤚 / ⬆️ (le premier « Bravo ! » perdu) ; il attend qu'on descende, et un
    * message dit tout de suite la suite (chapterDone). Pas busy() : la bulle d'une quête qu'on touche reste possible.
+   * (tant qu'elle passe la jambe pour descendre, aussi : la bulle s'ouvrait sur son geste)
    */
   riding() {
-    return this.ui.gaitPad?.hidden === false;
+    return this.ui.gaitPad?.hidden === false || !!this.game.player?.mountMove;
   }
 
   /**

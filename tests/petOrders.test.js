@@ -75,6 +75,14 @@ describe('« tu as oublié une tache noire sur l\'oreille »', () => {
     expect(luminance(mark.color)).toBeLessThan(luminance(look.coat) * 0.8);
   });
 
+  it('animal tout blanc à l\'oreille noire : « une tache blanche sur l\'oreille » la rend blanche, pas grise', () => {
+    const { white } = MARK_COLOURS;
+    const look = { ...dog(), pattern: 'solid', coat: white, secondary: white, third: white };
+    const ears = run(look, { ...BLACK_EAR, side: 'both' }).look;
+    expect(run(ears, { ...BLACK_EAR, side: 'both', color: 'white' }).look.marks).toEqual([expect.objectContaining({ zone: 'ear', color: white })]);
+    expect(colourKey(run(look, { ...BLACK_EAR, color: 'white' }).look.marks[0].color)).not.toBe('white');
+  });
+
   it('une couleur prise sur la photo ou touchée du doigt reste telle quelle', () => {
     expect(run(dog(), { ...BLACK_EAR, color: 0x8a6a4c }).look.marks[0].color).toBe(0x8a6a4c);
   });

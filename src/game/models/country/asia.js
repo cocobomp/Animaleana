@@ -90,8 +90,8 @@ function pagoda(world, b, M) {
 /** Les rizières : une plaine de bassins — miroirs où le riz vient d'être repiqué, carrés déjà verts — et leurs diguettes. */
 function ricePaddies(world, b, group) {
   const M = {
-    water: plain(0x4a6a6c, 0.05, { envMapIntensity: 1.6 }), rice: painted(0x86b23e, { roughness: 1, relief: 2.4 }),
-    bank: painted(0x93a04f, { roughness: 1, relief: 1.6 }),
+    water: plain(0x4a6a6c, 0.05, { envMapIntensity: 1.6 }), rice: painted(0x86b23e, { roughness: 1, relief: 2.4, isWorn: false }),
+    bank: painted(0x93a04f, { roughness: 1, relief: 1.6, isWorn: false }),
   };
   const { x: cx, z: cz, hw, hd } = world.place.plain;
   const rng = mulberry32(88);

@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 
-import { beam, painted, plain, rawStone, roofing, stone, wood, WOOD } from '../propKit.js';
+import { beam, painted, plain, plastered, rawStone, roofing, stone, wood, WOOD } from '../propKit.js';
 import { footPlants } from './footPlants.js';
 import { towerShade } from './houseShade.js';
 import { at, boardFence, dryWall, EAST, glass, house, mill, onGround, poles, SOUTH, WEST } from './kit.js';
@@ -32,7 +32,7 @@ function whiteVillage(world, b, M) {
 }
 
 export function andalusia(world, b, group) {
-  const M = { wall: painted(0xf4efe4, { roughness: 0.95, relief: 1 }), roof: roofing(0xa9623f, 'tiles'), trim: painted(0xc49a55), door: painted(0x35618a), glass: glass(), dark: plain(0x2c241c, 0.9) };
+  const M = { wall: plastered(0xf4efe4), roof: roofing(0xa9623f, 'tiles'), trim: painted(0xc49a55), door: painted(0x35618a), glass: glass(), dark: plain(0x2c241c, 0.9) };
   whiteVillage(world, b, M);
   // oliviers en terrasses, retenues par des murets, au levant
   const terrace = stone(0xb79b6e);
@@ -82,7 +82,7 @@ function corral(world, b) {
 }
 
 export function pampa(world, b) {
-  const M = { wall: painted(0xe9d9c4, { roughness: 0.95, relief: 1 }), roof: roofing(0x9c4a35, 'tiles'), trim: painted(0xf1ebdf), door: painted(0x2f5a46), glass: glass(), dark: plain(0x2a211a, 0.9) };
+  const M = { wall: plastered(0xe9d9c4), roof: roofing(0x9c4a35, 'tiles'), trim: painted(0xf1ebdf), door: painted(0x2f5a46), glass: glass(), dark: plain(0x2a211a, 0.9) };
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.3, w: 17, d: 9, base: stone(0xb0a38c) }, () => {
     house(b, M, [16, 6, 3.6], { roofH: 1.7, over: 0.3, cols: 6, door: 0 });
     // galerie à colonnes blanches, son toit en appentis

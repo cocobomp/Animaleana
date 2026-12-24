@@ -42,8 +42,11 @@ const RUFFLE = 0.35;
 const AIRY = { narrow: 0.45, mimosa: 0.35 };
 // Ce qu'un rameau nu prend de la lumière du côté où il est, à côté de celle du ciel.
 const TWIG_SIDE = 0.35;
+// Des rameaux nus partent d'une autre branche plutôt que tous du même bout (une boule de brindilles) : ce qu'un bout déjà
+// pris paraît plus loin (m).
+const CROWDED = 0.7;
 // Clarté des rameaux nus : gris-brun, pas plus pâles que les branches qui les portent.
-const TWIG_LIT = 0.34;
+const TWIG_LIT = 0.5;
 // Bois peint dans l'atlas : clarté.
 const WOOD_SHADE = 0.8;
 
@@ -123,8 +126,11 @@ function addTwigs(cards, tips, { shape, d }) {
   const rng = mulberry32(shape * 53 + 60);
   const crown = crownFor(shape, tips);
   const [count, size] = d.twig;
+  const taken = new Map();
   for (const { at, out } of crownPlaces(crown, rng, { count, inner: 0, holes: 0 })) {
-    const foot = tips.reduce((best, p) => (p.distanceToSquared(at) < best.distanceToSquared(at) ? p : best));
+    const cost = (p) => p.distanceTo(at) + CROWDED * (taken.get(p) ?? 0);
+    const foot = tips.reduce((best, p) => (cost(p) < cost(best) ? p : best));
+    taken.set(foot, (taken.get(foot) ?? 0) + 1);
     const v = at.clone().sub(foot).setLength(0.8).addScaledVector(out, 0.5).addScaledVector(UP, 0.35).normalize();
     const u = new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(v).normalize();
     const s = THREE.MathUtils.clamp(foot.distanceTo(at) * 1.1, size * 0.65, size * 1.25);

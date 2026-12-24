@@ -2952,9 +2952,9 @@ body.vv-short.kb-open .menu:has(input[type='text']) > .row.end:last-child { bott
 .animal-portrait { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 8px; }
 .portrait-fix { min-height: 44px; padding: 6px 14px; font-size: 0.95em; }
 .portrait-thumb { width: 100%; max-width: 320px; height: auto; aspect-ratio: 4 / 3; border-radius: var(--r-lg); --thumb-bg: #e6efe0; }
-/* Téléphone en hauteur : le portrait à droite des étiquettes (pas au-dessus) — les boutons de soins restent à l'écran. */
-@media (max-width: 640px) and (orientation: portrait) {
-  .animal-head { display: grid; grid-template-columns: minmax(0, 1fr) 42%; gap: 0 8px; align-items: start; }
+/* Téléphone, debout ou couché : le portrait à droite des étiquettes (pas au-dessus) — les boutons de soins restent à l'écran. */
+@media (max-width: 640px) and (orientation: portrait), (max-height: 480px) {
+  .animal-head { display: grid; grid-template-columns: minmax(0, 1fr) min(42%, 34vh); gap: 0 8px; align-items: start; }
   .animal-head > .animal-portrait { grid-column: 2; grid-row: 1; margin: 2px 0 6px; }
   .animal-head > .animal-info { grid-column: 1; grid-row: 1; min-width: 0; }
   .animal-head .portrait-thumb { border-radius: var(--r-md); }

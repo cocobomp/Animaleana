@@ -70,7 +70,7 @@ const CROWN = { span: 2.4, wide: 2.25, high: 2.1, deep: 1.1, tufts: 40, tuft: 0.
 bough(T, [1024, 0, 512, 512], 5, CROWN);
 bough(T, [1536, 0, 512, 512], 9, { ...CROWN, tufts: 50, tuft: 0.26, leaf: 0.064, rise: 0.05, droop: 0.5, shape: LEAF.oval });
 bough(T, [1024, 512, 512, 512], 23, { ...CROWN, tufts: 46, tuft: 0.25, shoots: 7, leaves: 15, leaf: 0.05, rise: 0.7, droop: 0.1, stem: 0.014, shape: LEAF.small });
-brushwood(T, [1536, 512, 512, 512], 31, { span: 2.4, high: 2.3, long: 2.05, deep: 1, mains: 4, open: 0.95, stem: 0.013, least: 0.0052, nodes: [9, 6, 3], wood: [0.21, 0.185, 0.16] });
+brushwood(T, [1536, 512, 512, 512], 31, { span: 2.4, high: 2.3, long: 2.05, deep: 1, mains: 4, open: 0.95, stem: 0.016, least: 0.0066, nodes: [9, 6, 3], wood: [0.37, 0.305, 0.24] });
 await barks(T, path.join(src, 'searsia_burchellii-Diffuse.jpg'));
 const { data } = T.bake(0.5);
 await sharp(data, { raw: { width: WIDE, height: HIGH, channels: 4 } }).webp({ quality: 80, alphaQuality: 82, effort: 6, smartSubsample: true }).toFile(out);

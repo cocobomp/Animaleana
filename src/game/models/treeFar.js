@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { lateTexture, TREE_TEX } from '../textureAssets.js';
+import { WOOD_SKY } from './barkMaterial.js';
 import { leavesOf, SPECIES } from './essences.js';
 import { clearHaze } from './hillNoise.js';
 import { sunThrough, THROUGH } from './treeMaterial.js';
@@ -36,6 +37,7 @@ export const FAR_CELLS = {
   bamboo0: { at: [916, 256, 108, 114], wide: 8.4, high: 8.9 },
   bush0: { at: [916, 370, 108, 90], wide: 3.4, high: 2.2 },
   bareBush0: { at: [916, 460, 108, 90], wide: 3.4, high: 2.2 },
+  clump0: { at: [720, 696, 96, 72], wide: 2.8, high: 2.1 }, // (un buisson rond, touffu jusqu'au sol)
   // (des arbres serrés en une seule image : un pan de bois, un bout de haie)
   copse0: { at: [660, 256, 256, 110], wide: 25, high: 10.7 },
   copse1: { at: [660, 366, 256, 110], wide: 25, high: 10.7 },
@@ -51,6 +53,12 @@ export const FAR_CELLS = {
 /** Ce que la case montre sous le sol (m) : la marge du pied. */
 export const footOf = ({ at, high }) => (FOOT * high) / at[3];
 
+/** La silhouette d'un arbuste : de haie, à tiges visibles (hedgePlants.js), nu l'hiver, ou touffu jusqu'au sol (shrubs.js). */
+function bushCellOf(leaves) {
+  if (!leaves) return 'bareBush0';
+  return leaves.endsWith('Bough') ? 'bush0' : 'clump0';
+}
+
 /** La silhouette d'une essence, de forme shape, à cette saison (null : trop basse pour se voir de loin). */
 export function farCellOf(species, shape, season) {
   const { form, hang } = SPECIES[species];
@@ -58,7 +66,7 @@ export function farCellOf(species, shape, season) {
     if (hang) return 'gum';
     return `${leavesOf(species, season) ? 'leafy' : 'bare'}${shape}`;
   }
-  if (form === 'bush') return leavesOf(species, season) ? 'bush0' : 'bareBush0';
+  if (form === 'bush') return bushCellOf(leavesOf(species, season));
   const name = `${form}${shape}`;
   if (FAR_CELLS[name]) return name;
   return FAR_CELLS[`${form}0`] ? `${form}0` : null;
@@ -84,15 +92,25 @@ float bulge = aCell.z * ${(FAR_SIZE[0] / FAR_SIZE[1]).toFixed(4)} > aCell.w * 1.
 
 // Le bois (l'image n'en garde que la clarté) ; clarté moyenne des feuilles dans l'image. (Réglée, comme la pente donnée à la
 // lumière, pour que l'arbre à plat ait la couleur du même arbre en cartes, de tous côtés du soleil.)
-const WOOD = 'vec3(1.12, 0.98, 0.84)';
+const WOOD = 'vec3(1.2, 0.97, 0.74)';
 const LEAF_MEAN = '2.07';
 
-// Un arbre nu laisse voir le ciel entre ses rameaux : au loin, plusieurs tiennent dans un point, qui n'est couvert qu'en
-// partie (sinon sa couronne devient une boule pleine, comme en feuilles). Son fût reste plein.
-const SEE_THROUGH = `
-#ifdef ALPHA_TO_COVERAGE
+// Un arbre nu laisse voir le ciel entre ses rameaux : l'image dit la part de chaque point qu'ils couvrent, et le dessin s'y
+// tient (sans anticrénelage : à la trame), sinon sa couronne devient une boule pleine, comme en feuilles. Son fût reste plein.
+const COVER = `
+{
+  vec2 mipUv = vMapUv * vec2(${FAR_SIZE.map((v) => v.toFixed(1)).join(', ')});
+  vec2 mdx = dFdx(mipUv);
+  vec2 mdy = dFdy(mipUv);
+  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
+}
 float solid = max(tree.b, smoothstep(0.42, 0.3, vUp));
-diffuseColor.a *= mix(smoothstep(0.22, 0.98, tree.a), 1.0, solid);
+#ifdef ALPHA_TO_COVERAGE
+diffuseColor.a = mix(tree.a, smoothstep(alphaTest, alphaTest + fwidth(diffuseColor.a), diffuseColor.a), solid);
+if (diffuseColor.a < 0.02) discard;
+#else
+float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+if (solid < 0.5 ? tree.a <= grain : diffuseColor.a < alphaTest) discard;
 #endif`;
 
 /** Matière des silhouettes ; capped : la neige peut s'y poser ; haze : la part de brume gardée par beau temps (hillNoise.js). */
@@ -125,24 +143,20 @@ vTint = vec3(1.0);
 vec4 tree = texture2D(map, vMapUv);
 float clear = tree.r * tree.r;
 diffuseColor.rgb = mix(${WOOD}, vTint * ${LEAF_MEAN}, tree.b) * clear * (0.55 + 0.6 * vUp);
-${capped ? `// (sur les feuilles, seules les plaques franches : au loin, une forêt de sapins reste verte et blanche)
-float laid = tree.g * mix(1.0, tree.g, tree.b) * gSnowTop * (1.5 - 0.65 * gSnowTop);
+${capped ? `// (sur les feuilles, seules les plaques franches : au loin, une forêt de sapins reste verte et blanche ; des rameaux nus,
+// la neige tombe la première)
+float laid = tree.g * gSnowTop * mix(gSnowTop, tree.g * (1.5 - 0.65 * gSnowTop), tree.b);
 diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.45 + 0.75 * tree.r), laid);` : ''}
 diffuseColor.a = tree.a;`)
       .replace('#include <color_fragment>', '')
-      .replace('#include <alphatest_fragment>', `{
-  vec2 mipUv = vMapUv * vec2(${FAR_SIZE.map((v) => v.toFixed(1)).join(', ')});
-  vec2 mdx = dFdx(mipUv);
-  vec2 mdy = dFdy(mipUv);
-  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
-}
-#include <alphatest_fragment>${SEE_THROUGH}`)
+      .replace('#include <alphatest_fragment>', COVER)
       // (sans reflet : à contre-jour, un soleil bas les voilait de beige)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 reflectedLight.directDiffuse += diffuseColor.rgb * ${THROUGH.leaf} * tree.b * ${sunThrough('normal')};
-#endif`);
+#endif
+reflectedLight.indirectDiffuse *= mix(${WOOD_SKY}, vec3(1.0), tree.b);`);
     if (haze) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', clearHaze(haze));
   };
   m.customProgramCacheKey = () => `arbre-loin-${capped}-${haze}`;

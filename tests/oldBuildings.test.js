@@ -12,9 +12,19 @@ let cuts;
 let windows;
 let roofs;
 let finish;
+let pack;
 let fences;
 let facade;
 let kit;
+let props;
+
+/** Les codes et les uniformes d'une matière après ses greffes, sur ceux de three. */
+const compiled = (material) => {
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  material.onBeforeCompile(sh);
+  return sh;
+};
+
 beforeAll(async () => {
   fakeDocument();
   shade = await import('../src/game/models/wallShade.js');
@@ -22,9 +32,11 @@ beforeAll(async () => {
   windows = await import('../src/game/models/deepWindow.js');
   roofs = await import('../src/game/models/oldRoof.js');
   finish = await import('../src/game/models/finishBuilding.js');
+  pack = await import('../src/game/models/packNormals.js');
   fences = await import('../src/game/models/boardFence.js');
   facade = await import('../src/game/models/facade.js');
   kit = await import('../src/game/models/exteriorKit.js');
+  props = await import('../src/game/models/propKit.js');
 });
 
 const area = (geo) => {
@@ -106,6 +118,19 @@ describe('un bâtiment entier', () => {
     for (const { out } of panes) expect(out.z).toBeCloseTo(1);
   });
 
+  it('ses normales tiennent sur quatre octets et regardent toujours du même côté', () => {
+    const { root, wall } = frontWall();
+    wall.rotation.y = 0.3;
+    wall.updateMatrix();
+    wall.geometry.applyMatrix4(wall.matrix);
+    const before = wall.geometry.attributes.normal.clone();
+    pack.packNormals(root);
+    const { normal } = wall.geometry.attributes;
+    expect(normal.array.byteLength).toBe(before.count * 4);
+    const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < before.count; i++) expect(a.fromBufferAttribute(normal, i).angleTo(b.fromBufferAttribute(before, i))).toBeLessThan(0.006);
+  });
+
   it('le toit a fléchi au milieu, pas aux pignons, et son bord a une épaisseur', () => {
     const K = kit.facadeKit({ wall: 0xf3e7d3, shutter: 0x4f8796, door: 0x7a4a2c, roof: 0x5d6670 });
     const g = new THREE.Group();
@@ -153,14 +178,19 @@ describe('clôture de planches peintes', () => {
   });
 
   it('le bois mis à nu ne se dessine que sur les boiseries, dans le sens du fil', () => {
-    const program = (kind, opts) => {
-      const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
-      facade.facadeMaterial(kind, 0xddd5c6, opts).onBeforeCompile(sh);
-      return sh.fragmentShader;
-    };
+    const program = (kind, opts) => compiled(facade.facadeMaterial(kind, 0xddd5c6, opts)).fragmentShader;
     expect(program('paint')).toContain('float fBare');
     expect(program('paint')).toContain('if (vWall.z > 0.5) fUv = fUv.yx;');
     expect(program('paint', { rotate: true })).not.toContain('if (vWall.z > 0.5)');
     expect(program('plaster')).not.toContain('float fBare');
+  });
+
+  it('un mur passe par plaques ; une porte garde sa couleur, avec le même programme ; un sol reste propre', () => {
+    const [wall, door, ground] = [props.plastered(0xf4efe4), props.painted(0x35618a), facade.facadeMaterial('plaster', 0x8f8a80, { isWorn: false })];
+    expect(compiled(wall).uniforms.facadeFade.value).toBeGreaterThan(0);
+    expect(compiled(door).uniforms.facadeFade.value).toBe(0);
+    expect(door.customProgramCacheKey()).toBe(wall.customProgramCacheKey());
+    expect(compiled(door).fragmentShader).toBe(compiled(wall).fragmentShader);
+    for (const stain of ['float fWorn', 'float fMud', 'float fMoss']) expect(compiled(ground).fragmentShader).not.toContain(stain);
   });
 });

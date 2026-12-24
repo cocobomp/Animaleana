@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { gfx } from '../src/game/gfx.js';
 import { barkMaterial } from '../src/game/models/barkMaterial.js';
 import { barkRun } from '../src/game/models/barkRun.js';
-import { isBare, leavesOf, SPECIES, WOODS, woodsOf } from '../src/game/models/essences.js';
+import { farTintOf, isBare, leavesOf, SPECIES, tintOf, TRUE_COLORS, WOODS, woodsOf } from '../src/game/models/essences.js';
 import { Grove } from '../src/game/models/grove.js';
 import { stillWoods } from '../src/game/models/stillWoods.js';
 import { CELLS, SIZE } from '../src/game/models/treeAtlas.js';
@@ -64,6 +64,21 @@ describe('les bois des pays', () => {
       if (['heather', 'agave', 'pampas', 'tuft'].includes(form)) continue;
       for (const season of SEASONS) for (const shape of shapes) expect(FAR_CELLS[farCellOf(key, shape, season)], `${key} ${season}`).toBeTruthy();
     }
+  });
+
+  it('fleuri, un arbre garde une couleur de loin (la silhouette n\'en a pas : il y serait tout blanc)', () => {
+    for (const [key, { shapes }] of Object.entries(SPECIES)) {
+      for (const season of SEASONS) {
+        if (!leavesOf(key, season) || !FAR_CELLS[farCellOf(key, shapes[0], season)]) continue;
+        expect(farTintOf(key, tintOf(key, season, 0.5)), `${key} ${season}`).not.toBe(TRUE_COLORS);
+      }
+    }
+  });
+
+  it('un arbuste de haie se voit de loin sur ses tiges, un buisson de pays touffu jusqu\'au sol', () => {
+    expect(farCellOf('hazel', 0, 'summer')).toBe('bush0');
+    expect(farCellOf('hazel', 0, 'winter')).toBe('bareBush0');
+    expect(farCellOf('oleander', 0, 'summer')).toBe('clump0');
   });
 
   it('dans les deux images, aucune case ne déborde ni ne chevauche sa voisine', () => {

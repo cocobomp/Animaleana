@@ -78,6 +78,9 @@
 @media (max-width: 640px) {
   .hud-btn[data-id='farm'], .hud-btn[data-id='travel'] { display: none; }
   .hud-btn, .hud-btn.more { flex: 0 0 auto; width: 48px; min-width: 48px; min-height: 40px; padding: 0; }
+  /* (le doigt : toute la hauteur de la barre, et un peu au-dessus) */
+  .hud-btn { position: relative; }
+  .hud-btn::after { content: ''; position: absolute; inset: -10px -1px -4px; }
   .hud-btn small { display: none; }
   body.riding .hud-btn.more { min-width: 48px; }
   /* Suivi de quête, sans guidage en cours : le nom (deux lignes au plus) et « 0/1 » à côté ; où aller : on touche le nom. */

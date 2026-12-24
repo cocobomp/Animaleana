@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 import { boulders } from '../boulders.js';
-import { beam, hay, iron, painted, plain, rod, roofing, roundBale, stone, wood, WOOD } from '../propKit.js';
+import { beam, hay, iron, painted, plain, plastered, rod, roofing, roundBale, stone, wood, WOOD } from '../propKit.js';
 import { MeshBatch } from '../shapes.js';
 import { at, boardFence, church, EAST, gableRoof, glass, house, onGround, SOUTH, WEST } from './kit.js';
 import { plume, shuttles } from './movers.js';
@@ -45,7 +45,7 @@ function gondola(group, line) {
 }
 
 export function alps(world, b, group) {
-  const M = { wall: painted(0xeee8da, { roughness: 0.95, relief: 1 }), roof: roofing(0x5a5550), trim: painted(0xcfc4ae), door: wood(0x5b3f2b), glass: glass(), dark: plain(0x2a211a, 0.9) };
+  const M = { wall: plastered(0xeee8da), roof: roofing(0x5a5550), trim: painted(0xcfc4ae), door: wood(0x5b3f2b), glass: glass(), dark: plain(0x2a211a, 0.9) };
   const base = stone(0x9a9488);
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.5, w: 6, d: 15, base }, () => {
     b.local([0, 0, 4], 0, () => church(b, M, { nave: [5.6, 10.5, 4], roofH: 3, tower: [3.2, 9.5], top: 'bulb' }));

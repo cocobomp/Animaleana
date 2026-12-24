@@ -105,6 +105,15 @@ describe('le menu au téléphone', () => {
     for (const k of ['act_feed', 'act_water', 'act_pet', 'act_horse_brush', 'act_ride', 'more']) expect(find(ui, t(k)), k).toBeTruthy();
   });
 
+  it('« Mener au licol » a sa longe : une seule tête de cheval, celle de « Monter »', () => {
+    const { ui } = setup('horse', {}, { gear: { saddle: { item: 'saddle' } } });
+    openAnimalActions(ui, ui.game.profile.animals[0]);
+    const pictures = buttons(ui).map((b) => b.findAll('ba-icon')[0]).filter(Boolean);
+    const ropes = pictures.filter((x) => x.children.some((n) => n.getAttribute?.('n') === 'leadRope'));
+    expect(ropes).toHaveLength(1);
+    expect(pictures.filter((x) => x.textContent === '🐴' && !ropes.includes(x))).toHaveLength(0);
+  });
+
   it('un besoin bas se montre sur sa tuile, une seule fois ; un besoin comblé ne montre rien', () => {
     const { ui } = setup('horse', { needs: { hunger: 20, hygiene: 50 } });
     openAnimalActions(ui, ui.game.profile.animals[0]);

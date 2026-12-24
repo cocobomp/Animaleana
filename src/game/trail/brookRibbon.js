@@ -14,7 +14,6 @@ const FADE = 5; // (m : il s'efface à ses deux bouts)
 const FORD = 3.2; // (m de part et d'autre du chemin : le gué, remué par les sabots)
 /** Les colonnes de la nappe : k fois la demi-largeur, puis out m de plus. */
 const COLUMNS = [[-1, -BANK.dry], [-1, -BANK.wet], [-1, 0], [-0.55, 0], [0, 0], [0.55, 0], [1, 0], [1, BANK.wet], [1, BANK.dry]];
-export const TRIANGLES_PER_ROW = (COLUMNS.length - 1) * 2;
 
 /** Un sommet : sa place, et ce que l'eau y est { wet (m, négatif au sec) }. */
 function vertexOf(row, [k, out], ground) {

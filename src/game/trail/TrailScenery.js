@@ -30,6 +30,7 @@ import { windBag } from './windBag.js';
 const BARE = { brook: 0.35, path: 0.5, built: 0.25 }; // (m sans brins d'herbe : hors de l'eau, de part et d'autre du chemin, autour d'un repère)
 const DRY_WAY = 2.4; // (m entre l'eau et une autre étape)
 const TROD = 0.8; // (m foulés de chaque côté du chemin)
+const LANE = 1.2; // (m : la demi-largeur des allées de la ferme)
 const START_LOOK = 7; // (m : un point du chemin par mètre)
 const WARM_MS = 4; // (par image, pendant le compte à rebours)
 const PICNIC = { aside: 2.7, half: 1.15 }; // (m du chemin, on ne marche pas dessus ; demi-largeur de la couverture)
@@ -137,7 +138,11 @@ export class TrailScenery {
     this.legs = this.route.stops.slice(1).map((to, i) => line.points.filter((p) => p.s >= this.route.stops[i] && p.s <= to));
     const isDry = (x, z, margin) => this.isFree(x, z, margin) && this.waterAt(x, z) === null;
     this.marks = waymarks(this.route, signed.map((stop) => stop.sign), { batch: this.batch, timber: this.M.timber, ground: this.ground, isFree: isDry });
-    const shown = (x, z) => 1 - Math.min(1, world.dirtAt(x, z) * 2);
+    // (la cour et ses allées sont déjà foulées ; la terre nue d'un pays sec, non : le chemin s'y voit)
+    const shown = (x, z) => {
+      const { yard, apron, lane } = world.groundParts(x, z);
+      return 1 - Math.min(1, Math.max(yard, apron, lane < LANE ? 1 : 0) * 2);
+    };
     const sand = (x, z) => (world.place.sea ? beachShare(x, z) : 0);
     this.root.add(pathRibbon(line.points, { ground: this.ground, shown, sand, dirt: world.ground.dirt }), this.marks.mesh);
     this.bare.push(...line.points.map(({ x, z }) => ({ x, z, hw: BARE.path, hd: BARE.path })));

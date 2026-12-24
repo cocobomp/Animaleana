@@ -47,6 +47,10 @@ float kept = worn * vPath.z + (earth.a - 0.5) * 0.4 + (grain.r - 0.5) * 0.75;
 float print = hoofPrint(vPath.xy);
 vec3 soil = mix(vec3(dot(earth.rgb, vec3(0.3, 0.6, 0.1))), earth.rgb, 0.72) * vec3(2.12, 2.14, 2.2) * uSoil * (0.76 + 0.4 * wide.g);
 soil = mix(soil, vec3(0.5, 0.385, 0.21) * (0.66 + 0.34 * earth.a + 0.3 * grain.r), vPath.w);
+// (creusé par les sabots : le milieu tassé et clair, les bords dans l'ombre ; il se voit même sur la terre nue)
+float side = abs(vPath.x + (wide.r - 0.5) * 0.5);
+float rut = smoothstep(0.24, 0.5, side) * (1.0 - smoothstep(0.62, 0.86, side));
+soil *= 1.1 - 0.42 * rut * (0.55 + 0.9 * grain.g);
 soil *= mix(1.0, 0.6, gWet) * (1.0 - print * 0.42);
 // (la neige tassée : grise, les fers marqués, la terre qui ressort par plaques)
 float bare = smoothstep(0.4, 0.66, wide.g * 0.55 + earth.a * 0.25 + grain.g * 0.3);

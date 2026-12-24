@@ -18,6 +18,7 @@ import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
 import { GRAZE_PACE, grazeHere, grazeOn, isGrazeStepping } from './herdRhythm.js'; // 🌿 brouter en avançant pas à pas
 import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
+import { PAW_WADE } from '../sim/shore.js';
 import { angleTo, steerStep, TURNING } from '../sim/turning.js';
 import { t } from '../i18n.js'; // (le cheval qui a faim t'appelle)
 import { legRig, gaitStride, gaitFrame, makeGaitFrame } from '../sim/horseGait.js'; // allures du cheval réaliste
@@ -559,7 +560,7 @@ export class AnimalEntity {
         x = h.x + Math.cos(a) * r;
         z = h.z + Math.sin(a) * r;
       }
-      if (!this.world.isWater(x, z)) {
+      if (!this.world.isWater(x, z, 0)) { // (on patauge en passant, on ne s'y installe pas)
         this.target.set(x, 0, z);
         return;
       }
@@ -1333,7 +1334,7 @@ export class AnimalEntity {
         const step = this.speed * dt;
         const nx = p.x + Math.sin(this.heading) * step;
         const nz = p.z + Math.cos(this.heading) * step;
-        if (this.world.isWater(nx, nz)) {
+        if (this.world.isWater(nx, nz, this.small ? PAW_WADE : undefined)) {
           this.speed = 0;
           this.heading += Math.PI / 2;
           if (this.state === 'walk') this.state = 'idle';

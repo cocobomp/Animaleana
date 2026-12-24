@@ -12,6 +12,7 @@ import { beam, hay, painted, PAINT, plain, rod, roofing, roundBale, wood as wood
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
 import { facadeMaterial } from './facade.js';
+import { bounceInShade } from './shadeBounce.js';
 import { roofSnowEdges, snowEdgeMaterial, snowLedge } from './snowEdges.js';
 import { windowGlass } from './windowGlass.js';
 
@@ -145,7 +146,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
   const M = {
     wall: photo(WALL_PHOTO[wallTex] ?? 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
     stone: photo('stone', 0xb3aa9b) ?? mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
-    trim: mat(trimColor, 0.7),
+    trim: bounceInShade(mat(trimColor, 0.7)),
     roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: roofTex === 'turf' ? 1 : 0.75 })
       ?? mat(roof, 0.8, surface('roof-slate', roofTexture(roofTex === 'tiles' ? 'tiles' : 'slate'), 0.5, 0.5, Math.PI / 2, 0.8)),
     ridge: mat(new THREE.Color(roof).multiplyScalar(0.8).getHex(), 0.7),
@@ -574,21 +575,6 @@ export function torii() {
   b.add(new THREE.BoxGeometry(6.4, 0.35, 0.5), black, [0, 5.1, 0]);
   b.add(new THREE.BoxGeometry(5.6, 0.3, 0.4), red, [0, 4.3, 0]);
   for (const s of [-1, 1]) b.add(new THREE.CylinderGeometry(0.3, 0.32, 0.3, 16), black, [s * 2.2, 0.15, 0]);
-  b.build(g);
-  return g;
-}
-
-export function lighthouse() {
-  const g = new THREE.Group();
-  const b = new MeshBatch();
-  const dark = mat(0x2b2b2b);
-  const red = mat(0xc0392b);
-  b.add(new THREE.CylinderGeometry(1.2, 1.8, 12, 24), mat(0xf4f2ee, 0.8, surface('plaster', plasterTexture(), 2, 3)), [0, 6, 0]);
-  b.add(new THREE.CylinderGeometry(1.25, 1.25, 1.5, 24), red, [0, 4, 0]);
-  b.add(new THREE.CylinderGeometry(1.25, 1.25, 1.5, 24), red, [0, 8.5, 0]);
-  b.add(new THREE.CylinderGeometry(1.6, 1.6, 0.15, 24), dark, [0, 12, 0]);
-  b.add(new THREE.CylinderGeometry(1, 1, 1.2, 16), mat(0xfff2b0, 0.2, { emissive: 0xffe28a, emissiveIntensity: 0.6 }), [0, 12.6, 0]);
-  b.add(new THREE.ConeGeometry(1.4, 1.2, 16), dark, [0, 13.8, 0]);
   b.build(g);
   return g;
 }

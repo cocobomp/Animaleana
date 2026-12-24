@@ -9,6 +9,7 @@ import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { lateTexture, TREE_TEX } from '../textureAssets.js';
 import { leavesOf, SPECIES } from './essences.js';
+import { clearHaze } from './hillNoise.js';
 
 export const FAR_SIZE = [1024, 512];
 const INSET = 2;
@@ -65,8 +66,8 @@ float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;`;
 const WOOD = 'vec3(1.12, 0.98, 0.84)';
 const LEAF_MEAN = '1.9';
 
-/** Matière des silhouettes ; capped : la neige peut s'y poser. */
-export function farTreeMaterial({ capped }) {
+/** Matière des silhouettes ; capped : la neige peut s'y poser ; haze : la part de brume gardée par beau temps (hillNoise.js). */
+export function farTreeMaterial({ capped, haze = null }) {
   const m = new THREE.MeshStandardMaterial({ map: lateTexture(TREE_TEX.far), alphaTest: 0.36, roughness: 1, envMapIntensity: 0.85 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gSnowTop = gfx.snowTop;
@@ -102,9 +103,12 @@ diffuseColor.a = tree.a;`)
   vec2 mdy = dFdy(mipUv);
   diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
 }
-#include <alphatest_fragment>`);
+#include <alphatest_fragment>`)
+      // (sans reflet : à contre-jour, un soleil bas les voilait de beige)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;');
+    if (haze) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', clearHaze(haze));
   };
-  m.customProgramCacheKey = () => `arbre-loin-${capped}`;
+  m.customProgramCacheKey = () => `arbre-loin-${capped}-${haze}`;
   return m;
 }
 

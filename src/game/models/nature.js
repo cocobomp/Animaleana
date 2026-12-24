@@ -18,6 +18,7 @@ export const FOLIAGE = {
   maple: { spring: 0x7bae4a, summer: 0x538e38, autumn: 0xc8452a, winter: null },
   cherry: { spring: 0xf2b6c8, summer: 0x5e933c, autumn: 0xd0702e, winter: null },
   birch: { spring: 0x9fc65e, summer: 0x7cab48, autumn: 0xe0b33a, winter: null },
+  olive: { spring: 0x8c9a6c, summer: 0x84926a, autumn: 0x86906a, winter: 0x7f8b68 }, // (vert d'argent, toute l'année)
   pine: { spring: 0x336538, summer: 0x2f6034, autumn: 0x2e5c33, winter: 0x325a3a },
 };
 

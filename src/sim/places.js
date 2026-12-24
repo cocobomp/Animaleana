@@ -4,6 +4,8 @@ import { pickWeighted, seeded } from './rng.js';
 
 // weather : poids de chaque météo par saison.
 // temp : température moyenne à midi par saison (°C).
+// far : ce qui change aux collines du lointain (models/farHills.js : PLAIN). arrival : où l'on descend du van, et vers où
+// l'on regarde (turn : cap, 0 au sud) : face à ce qui fait le pays.
 export const PLACES = {
   maison: {
     id: 'maison', flag: '🇫🇷', lat: 49.2, lon: 0.4, landmass: 'europe', biome: 'countryside', country: 'fr',
@@ -21,6 +23,7 @@ export const PLACES = {
     climate: { fr: 'Au bord de la mer, du vent et de la pluie.', en: 'By the sea, windy and rainy.' },
     name: { fr: 'Plage de Bretagne', en: 'Brittany beach' }, region: { fr: 'Bretagne, France', en: 'Brittany, France' },
     hills: 0.6, trees: 'coast', treeCount: 60, sea: true,
+    arrival: { x: 37, z: 6, turn: 1.85 }, // (en haut de la plage, face à la mer et au phare)
     temp: { spring: 13, summer: 21, autumn: 14, winter: 8 },
     weather: {
       spring: { clear: 3, cloudy: 3, rain: 4 }, summer: { clear: 6, cloudy: 3, rain: 2 },
@@ -31,7 +34,8 @@ export const PLACES = {
     id: 'alpes', flag: '🇨🇭', lat: 46.0, lon: 7.75, landmass: 'europe', biome: 'mountain', country: 'ch',
     climate: { fr: 'En montagne : beaucoup de neige l\'hiver.', en: 'In the mountains: lots of snow in winter.' },
     name: { fr: 'Alpes suisses', en: 'Swiss Alps' }, region: { fr: 'Valais, Suisse', en: 'Valais, Switzerland' },
-    hills: 2.4, trees: 'alpine', treeCount: 160, mountains: true,
+    hills: 2.4, trees: 'alpine', treeCount: 160, mountains: true, range: 'alps',
+    arrival: { x: 23, z: -21, turn: 3 },
     temp: { spring: 8, summer: 18, autumn: 9, winter: -4 },
     weather: {
       spring: { clear: 4, cloudy: 3, rain: 2, snow: 1 }, summer: { clear: 6, cloudy: 2, storm: 2 },
@@ -42,7 +46,8 @@ export const PLACES = {
     id: 'islande', flag: '🇮🇸', lat: 64.1, lon: -21.0, landmass: 'islande', biome: 'tundra', country: 'is',
     climate: { fr: 'Froid, venteux, des volcans à l\'horizon.', en: 'Cold, windy, volcanoes on the horizon.' },
     name: { fr: 'Plaines d\'Islande', en: 'Iceland plains' }, region: { fr: 'Islande', en: 'Iceland' },
-    hills: 1.6, trees: 'tundra', treeCount: 25, mountains: true, volcano: true,
+    hills: 1.6, trees: 'tundra', treeCount: 25, mountains: true, range: 'iceland', volcano: true,
+    arrival: { x: -13, z: -4, turn: -2.92 },
     temp: { spring: 4, summer: 12, autumn: 5, winter: -2 },
     weather: {
       spring: { clear: 2, cloudy: 4, rain: 3, snow: 1 }, summer: { clear: 4, cloudy: 4, rain: 2 },
@@ -53,7 +58,8 @@ export const PLACES = {
     id: 'canada', flag: '🇨🇦', lat: 51.1, lon: -114.6, landmass: 'amerique', biome: 'prairie', country: 'ca',
     name: { fr: 'Ranch en Alberta', en: 'Alberta ranch' }, region: { fr: 'Alberta, Canada', en: 'Alberta, Canada' },
     climate: { fr: 'Grandes prairies au pied des Rocheuses, hivers très froids.', en: 'Wide prairies below the Rockies, very cold winters.' },
-    hills: 0.8, trees: 'boreal', treeCount: 50, mountains: true,
+    hills: 0.8, trees: 'boreal', treeCount: 50, mountains: true, range: 'rockies',
+    arrival: { x: 19, z: -20, turn: 3.22 },
     temp: { spring: 9, summer: 23, autumn: 10, winter: -10 },
     weather: {
       spring: { clear: 5, cloudy: 3, rain: 2, snow: 1 }, summer: { clear: 7, cloudy: 2, storm: 2 },
@@ -65,6 +71,9 @@ export const PLACES = {
     climate: { fr: 'Cerisiers au printemps, étés chauds et humides.', en: 'Cherry blossoms in spring, hot humid summers.' },
     name: { fr: 'Campagne de Kyoto', en: 'Kyoto countryside' }, region: { fr: 'Kyoto, Japon', en: 'Kyoto, Japan' },
     hills: 1.3, trees: 'sakura', treeCount: 120,
+    far: { height: 1.35, woods: 0.07, hedges: false },
+    plain: { x: -100, z: 20, hw: 20, hd: 30, soft: 20 }, // (la plaine des rizières : aplanie, src/sim/plain.js)
+    arrival: { x: 0.6, z: 38, turn: 0.1 }, // (la caméra passe entre les deux piliers du premier torii)
     temp: { spring: 17, summer: 30, autumn: 19, winter: 6 },
     weather: {
       spring: { clear: 5, cloudy: 3, rain: 2 }, summer: { clear: 4, cloudy: 2, rain: 3, storm: 2 },
@@ -76,6 +85,8 @@ export const PLACES = {
     name: { fr: 'Campagne anglaise', en: 'English countryside' }, region: { fr: 'Cotswolds, Royaume-Uni', en: 'Cotswolds, United Kingdom' },
     climate: { fr: 'Collines vertes, haies et murets de pierre, souvent gris.', en: 'Green hills, hedges and stone walls, often grey.' },
     hills: 1.1, trees: 'downs', treeCount: 110,
+    far: { height: 0.8, woods: -0.07 },
+    arrival: { x: -1.5, z: 38, turn: 0.1 },
     temp: { spring: 12, summer: 20, autumn: 13, winter: 5 },
     weather: {
       spring: { clear: 3, cloudy: 4, rain: 3 }, summer: { clear: 5, cloudy: 3, rain: 2 },
@@ -87,6 +98,8 @@ export const PLACES = {
     name: { fr: 'Hacienda d\'Andalousie', en: 'Andalusian hacienda' }, region: { fr: 'Andalousie, Espagne', en: 'Andalusia, Spain' },
     climate: { fr: 'Soleil, chaleur l\'été, oliviers et collines sèches.', en: 'Sun, hot summers, olive trees and dry hills.' },
     hills: 1.2, trees: 'groves', treeCount: 70,
+    far: { height: 1.1, woods: -0.12, hedges: false, groves: true, earth: 0xb08d5c },
+    arrival: { x: -1.5, z: 38, turn: 0.1 },
     temp: { spring: 20, summer: 33, autumn: 22, winter: 13 },
     weather: {
       spring: { clear: 6, cloudy: 2, rain: 2 }, summer: { clear: 9, cloudy: 1 },
@@ -98,6 +111,8 @@ export const PLACES = {
     name: { fr: 'Haras du Kentucky', en: 'Kentucky horse farm' }, region: { fr: 'Kentucky, États-Unis', en: 'Kentucky, USA' },
     climate: { fr: 'Prairies d\'herbe bleue, étés chauds, orages.', en: 'Bluegrass meadows, hot summers, thunderstorms.' },
     hills: 0.9, trees: 'bluegrass', treeCount: 90,
+    far: { height: 0.8, woods: -0.03, hedges: false },
+    arrival: { x: -1.5, z: 38, turn: 0.1 },
     temp: { spring: 16, summer: 28, autumn: 16, winter: 2 },
     weather: {
       spring: { clear: 4, cloudy: 3, rain: 3, storm: 1 }, summer: { clear: 6, cloudy: 2, storm: 2 },
@@ -109,6 +124,8 @@ export const PLACES = {
     name: { fr: 'Estancia de la Pampa', en: 'Pampas estancia' }, region: { fr: 'Pampa, Argentine', en: 'Pampas, Argentina' },
     climate: { fr: 'Immense plaine d\'herbe, pays des gauchos. Saisons inversées !', en: 'Endless grassland, land of the gauchos. Seasons are reversed!' },
     hills: 0.4, trees: 'pampas', treeCount: 25,
+    far: { height: 0.14, woods: -0.16, hedges: false },
+    arrival: { x: -1.5, z: 38, turn: 0.1 },
     temp: { spring: 17, summer: 26, autumn: 16, winter: 8 },
     weather: {
       spring: { clear: 5, cloudy: 3, rain: 2, storm: 1 }, summer: { clear: 6, cloudy: 2, storm: 2 },
@@ -120,6 +137,8 @@ export const PLACES = {
     name: { fr: 'Station du bush', en: 'Bush station' }, region: { fr: 'Nouvelle-Galles du Sud, Australie', en: 'New South Wales, Australia' },
     climate: { fr: 'Terre rouge, eucalyptus et grand soleil. Saisons inversées !', en: 'Red earth, eucalyptus and big sun. Seasons are reversed!' },
     hills: 0.9, trees: 'bush', treeCount: 60,
+    far: { height: 0.4, woods: -0.13, hedges: false, earth: 0xa05a34 },
+    arrival: { x: -29, z: 41, turn: -1.55 },
     temp: { spring: 20, summer: 29, autumn: 20, winter: 12 },
     weather: {
       spring: { clear: 7, cloudy: 2, rain: 1 }, summer: { clear: 7, cloudy: 1, storm: 2 },

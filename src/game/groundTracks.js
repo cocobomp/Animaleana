@@ -178,7 +178,7 @@ export class GroundTracks {
     const cover = world.snowy ? 1 : gfx.snow.value;
     const snow = cover > 0.2 ? snowDepth(cover, snowPlace(x, z).more) : 0;
     const paddock = enclosure('paddock');
-    const isSand = (paddock && !paddock.absent && inside(paddock, x, z)) || inShowground(x, z);
+    const isSand = (paddock && !paddock.absent && inside(paddock, x, z)) || inShowground(x, z) || !!world.onBeach?.(x, z);
     return printOn({ snow, isSand, dirt: world.dirtAt?.(x, z) ?? 0 }, _print);
   }
 

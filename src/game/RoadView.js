@@ -127,7 +127,7 @@ export class RoadView {
     }
     const { place, meadow, snowable, white } = this.land;
     const winter = this.season === 'winter';
-    const look = { snowable, snow: white || (winter && snowable && !!place.mountains), season: this.season, winter: winter && !white, meadow, woods: place.trees };
+    const look = { snowable, snow: white || (winter && snowable && !!place.mountains), season: this.season, winter: winter && !white, meadow, woods: place.trees, range: place.range, treeless: !!place.volcano };
     const rng = mulberry32(place.id.length * 977 + 13);
     this.hills = place.mountains ? mountainRing(330, true, place.volcano ? 0x4a4644 : 0x77716b, rng, look) : mountainRing(340, false, 0x6f8a6a, rng, look);
     this.scene.add(this.hills);

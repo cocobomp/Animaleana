@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { gfx } from '../gfx.js';
 import { BUILDING_TEX, sharedTexture } from '../textureAssets.js';
+import { shadeBounce } from './shadeBounce.js';
 
 // Pente à partir de laquelle la neige tient l'hiver (World.dressForSeason) : les toits la gardent, les murs seulement
 // sur leurs rebords.
@@ -101,6 +102,7 @@ float fNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x), mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`)
+    .replace('#include <lights_fragment_end>', shadeBounce('smoothstep(0.75, 0.35, abs(vFacadeN.y))'))
     .replace('#include <map_fragment>', `{
   vec3 an = abs(vFacadeN);
   if (an.y > an.x && an.y > an.z) {

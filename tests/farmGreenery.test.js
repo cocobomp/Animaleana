@@ -32,6 +32,14 @@ describe('ramure', () => {
 });
 
 describe('tapis d\'herbe', () => {
+  it('une touffe a des brins entiers, même décrite en trois mesures (les scènes de soin)', () => {
+    for (const shape of [{ blades: 5, wide: 0.9, tall: 0.62 }, { blades: 4, wide: 1, tall: 1, spread: 0.2, isPlain: true }]) {
+      const { array } = grass.bladeTuft(shape).attributes.position;
+      expect(array.length).toBeGreaterThan(0);
+      expect(array.every(Number.isFinite)).toBe(true);
+    }
+  });
+
   it('rien sur ce qui est construit ; relu quand la ferme change ; le détail règle le nombre de touffes', () => {
     let built = false;
     const world = { heightAt: () => 0, meadowColor: (x, z, c) => c.setHex(0x62823c), grassShare: () => 1, builtBoxes: () => (built ? [{ x: -149, z: -149, hw: 3, hd: 3 }] : []) };

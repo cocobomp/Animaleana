@@ -83,6 +83,12 @@ const THROUGH_LEAVES = `#include <lights_fragment_end>
 }
 #endif`;
 
+// Une carte est surtout faite de vide : autant s'arrêter là, avant la neige et la lumière.
+const EMPTY = `#include <map_fragment>
+if (diffuseColor.a < 0.04) discard;`;
+// Une feuille mate ne reflète pas le ciel : sa lumière d'ambiance suffit (deux lectures de l'environnement en moins).
+const NO_MIRROR = THREE.ShaderChunk.lights_fragment_maps.replace(/\bradiance \+= getIBLRadiance\([^;]*;/g, '');
+
 /** Teinte, neige, vent et lumière traversante, greffés sur une MeshStandardMaterial. */
 function dress(sh, { capped, sway }) {
   Object.assign(sh.uniforms, { gTime: gfx.time, gWind: gfx.wind, uSway: { value: sway } });
@@ -106,6 +112,8 @@ varying vec3 vTree;
 varying vec3 vTreeAt;
 ${capped ? 'uniform float gSnowTop;' : ''}`)
     .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))
+    .replace('#include <map_fragment>', EMPTY)
+    .replace('#include <lights_fragment_maps>', NO_MIRROR)
     .replace('#include <color_fragment>', `#include <color_fragment>${FACE}${capped ? SNOW : ''}`)
     .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
 {

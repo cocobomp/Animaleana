@@ -109,20 +109,26 @@ const hillColour = ({ reach, snowy, far }) => `#include <color_fragment>
   float crowns = hillVolume(vHill * 0.55) * 0.55 + hillVolume(vHill * 1.5 + 3.0) * 0.45;
   float wood = smoothstep(0.4, 0.6, land.r + (crowns - 0.5) * 0.35);
   vec3 col = diffuseColor.rgb;
-  // (prés gras, prés secs, labours bruns)
-  col *= mix(vec3(0.58, 0.8, 0.46), vec3(1.16, 1.06, 0.7), smoothstep(0.1, 0.75, land.g));
-  col = mix(col, vec3(0.15, 0.105, 0.065), smoothstep(0.8, 0.84, land.g) * 0.7);
-  ${far.earth === null ? '' : earthOf(far)}
-  col *= 0.86 + 0.28 * hillNoise(p * 0.12);
-  // (entre les arbres, au loin : des troncs serrés, pas un voile gris)
-  float trunks = hillNoise(vec2(atan(p.y, p.x) * 260.0, vHill.y * 0.14)) * 0.6 + hillNoise(vec2(atan(p.y, p.x) * 90.0, vHill.y * 0.3)) * 0.4;
-  vec3 trees = uWood * (0.25 + 1.3 * crowns) * (0.45 + trunks);
-  ${snowy ? `// (les champs blancs, l'herbe qui perce encore ; les bois à peine poudrés)
-  float lies = smoothstep(-0.08, 0.2, gSnowTop * 1.5 - 0.42 + (hillNoise(p * 0.05) - 0.5) * 0.9 + (land.g - 0.5) * 0.3) * step(0.01, gSnowTop);
-  // (l'herbe de dessous a l'hiver : sans ça, un liseré vert de printemps borde les champs blancs)
-  col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.15, 1.06, 0.74), min(1.0, gSnowTop * 3.0) * 0.8);
-  col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94);
-  trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * 0.2 * crowns * trunks);` : ''}
+  vec3 trees = uWood;
+  // (chaque point n'est guère que champ ou bois : on ne calcule que celui qu'on voit)
+  if (wood < 0.99) {
+    // (prés gras, prés secs, labours bruns)
+    col *= mix(vec3(0.58, 0.8, 0.46), vec3(1.16, 1.06, 0.7), smoothstep(0.1, 0.75, land.g));
+    col = mix(col, vec3(0.15, 0.105, 0.065), smoothstep(0.8, 0.84, land.g) * 0.7);
+    ${far.earth === null ? '' : earthOf(far)}
+    col *= 0.86 + 0.28 * hillNoise(p * 0.12);
+    ${snowy ? `// (les champs blancs, l'herbe qui perce encore ; dessous, elle a l'hiver : sans ça, un liseré vert de printemps les borde)
+    float lies = smoothstep(-0.08, 0.2, gSnowTop * 1.5 - 0.42 + (hillNoise(p * 0.05) - 0.5) * 0.9 + (land.g - 0.5) * 0.3) * step(0.01, gSnowTop);
+    col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.15, 1.06, 0.74), min(1.0, gSnowTop * 3.0) * 0.8);
+    col = mix(col, ${SNOW_WHITE} * (0.88 + 0.12 * land.g), lies * 0.94);` : ''}
+  }
+  if (wood > 0.01) {
+    // (entre les arbres, au loin : des troncs serrés, pas un voile gris ; à peine poudrés l'hiver)
+    float turn = atan(p.y, p.x);
+    float trunks = hillNoise(vec2(turn * 260.0, vHill.y * 0.14)) * 0.6 + hillNoise(vec2(turn * 90.0, vHill.y * 0.3)) * 0.4;
+    trees *= (0.25 + 1.3 * crowns) * (0.45 + trunks);
+    ${snowy ? 'trees = mix(trees, vec3(0.62, 0.66, 0.72), gSnowTop * 0.2 * crowns * trunks);' : ''}
+  }
   diffuseColor.rgb = mix(col, trees, wood);
 }`;
 

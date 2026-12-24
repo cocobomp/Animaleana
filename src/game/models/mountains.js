@@ -126,6 +126,14 @@ function peakGeometry(grid, [di, dj]) {
   return geo;
 }
 
+// Le plein hiver, tout est blanc : part de neige que le vent arrache à la roche (0 : aucune).
+const WIND_SWEPT = 0.58;
+// Où il l'arrache : le long des bancs de roche ; sur un volcan, sur les arêtes qui descendent en étoile du cratère.
+const BEDS_BARE = 'float ribs = bed;';
+const RIBS_BARE = `vec2 out2 = at.xz - (at.z < 0.0 ? uCones[0] : uCones[1]);
+  float turn = atan(out2.x, abs(out2.y));
+  float ribs = hillNoise(vec2(turn * 9.0 + mass * 1.2, length(out2) * 0.02)) * 0.6 + hillNoise(vec2(turn * 23.0 + 5.0, length(out2) * 0.035)) * 0.4;`;
+
 /** Roche en bancs, éboulis, alpages, forêts et neige : la couleur, et la pente fine (gSlope). */
 const colour = ({ treeless, bands }) => `
 {
@@ -155,8 +163,11 @@ const colour = ({ treeless, bands }) => `
   col = mix(col, uWood * (0.4 + 1.5 * crowns), wood);
   float held = 1.0 - wood * 0.75;`}
   // (l'hiver, le vent dégarnit les rochers)
-  float snow = smoothstep(0.43, 0.57, land.b + (grit - 0.5) * 0.26 + gSnowTop * 0.62 * uCold * (1.0 - 0.5 * rocky)) * held;
-  col = mix(col, ${SNOW_WHITE} * (0.92 + 0.12 * grit), snow);
+  ${treeless ? RIBS_BARE : BEDS_BARE}
+  float swept = uBare * rocky * (0.35 + 0.65 * smoothstep(0.35, 0.65, ribs * 0.6 + mass * 0.4));
+  float snow = smoothstep(0.43, 0.57, land.b - swept + (grit - 0.5) * 0.26 + gSnowTop * 0.62 * uCold * (1.0 - 0.5 * rocky)) * held;
+  // (et il laisse du givre sur la pierre)
+  col = mix(col, ${SNOW_WHITE} * (0.92 + 0.12 * grit), max(snow, uBare * 0.4 * held));
   // (grain de la roche : la lumière accroche les ressauts)
   vec3 rough = vec3(hillVolume(at * 0.33), 0.5, hillVolume(at.zyx * 0.33 + 9.0)) - 0.5;
   gSlope = normalize(n + rough * (0.25 + 0.75 * rocky) * (1.0 - snow * 0.65));
@@ -166,13 +177,19 @@ const colour = ({ treeless, bands }) => `
 /** La brume s'épaissit dans les vallées et laisse les sommets nets : les plans se détachent. */
 const HAZE_SHARE = 'mix(0.68, 0.4, smoothstep(8.0, 95.0, vHill.y / uSize))';
 
+/** Le sommet (x, z) au nord de l'anneau, puis celui au sud : le centre des arêtes d'un volcan. */
+const craters = (name) => [-1, 1].map((side) => {
+  const { x, z } = RANGES[name].summits.find((s) => Math.sign(s.z) === side) ?? { x: 0, z: side * 300 };
+  return new THREE.Vector2(x, z);
+});
+
 function peakMaterial(map, { rock, look, name, size, snowable }) {
   const looks = LOOKS[name] ?? LOOKS.alps;
   const treeless = !!look.treeless;
   const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      gSnowTop: gfx.snowTop, tPeaks: { value: map }, uSize: { value: size }, uCold: { value: snowable ? 1 : 0 },
+      gSnowTop: gfx.snowTop, tPeaks: { value: map }, uSize: { value: size }, uCold: { value: snowable ? 1 : 0 }, uBare: { value: look.snow ? WIND_SWEPT : 0 }, uCones: { value: craters(name) },
       uRock: { value: new THREE.Color(rock) }, uMeadow: { value: new THREE.Color(look.winter ? looks.winter : looks.meadow) },
       uWood: { value: new THREE.Color(UNDERWOOD[look.season] ?? UNDERWOOD.summer) }, uBeds: { value: new THREE.Vector3(...looks.beds) },
     });
@@ -181,7 +198,8 @@ function peakMaterial(map, { rock, look, name, size, snowable }) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHill = position;\nvPeak = uv;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float gSnowTop, uSize, uCold;
+uniform float gSnowTop, uSize, uCold, uBare;
+uniform vec2 uCones[2];
 uniform sampler2D tPeaks;
 uniform vec3 uRock, uMeadow, uWood, uBeds;
 varying vec3 vHill;

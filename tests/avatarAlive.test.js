@@ -217,6 +217,23 @@ describe('les autres humains', () => {
     followHorse(ride, { speed: 0, gait: undefined, phase: 9, model: {} });
     expect(ride).toEqual({ gait: 1, phase: 2.5, speed: 0 });
   });
+
+  it('il monte, descend et avance avec le dos de ce cheval', () => {
+    const [root, scaleGroup, body] = [0, 0, 0].map(() => new THREE.Group());
+    root.add(scaleGroup);
+    scaleGroup.add(body);
+    scaleGroup.scale.setScalar(1.1);
+    body.position.y = 1.2;
+    const horse = { speed: 5, gait: 2, phase: 0, root, model: { body } };
+    const ride = { seatY: 0.6, seatZ: -0.06, bob: 0 };
+    followHorse(ride, horse);
+    expect(ride.bob).toBeCloseTo(0, 6);
+    expect(ride.seatZ).toBeCloseTo(-0.06, 6);
+    body.position.set(0, 1.1, 0.05);
+    followHorse(ride, horse);
+    expect(ride.bob).toBeCloseTo(-0.11, 6);
+    expect(ride.seatZ).toBeCloseTo(-0.005, 6);
+  });
 });
 
 describe('les cheveux', () => {

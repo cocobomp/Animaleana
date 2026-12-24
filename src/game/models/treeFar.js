@@ -66,6 +66,14 @@ float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;`;
 const WOOD = 'vec3(1.12, 0.98, 0.84)';
 const LEAF_MEAN = '1.9';
 
+// Un arbre nu laisse voir le ciel entre ses rameaux : au loin, plusieurs tiennent dans un point, qui n'est couvert qu'en
+// partie (sinon sa couronne devient une boule pleine, comme en feuilles). Son fût reste plein.
+const SEE_THROUGH = `
+#ifdef ALPHA_TO_COVERAGE
+float solid = max(tree.b, smoothstep(0.42, 0.3, vUp));
+diffuseColor.a *= mix(smoothstep(0.22, 0.98, tree.a), 1.0, solid);
+#endif`;
+
 /** Matière des silhouettes ; capped : la neige peut s'y poser ; haze : la part de brume gardée par beau temps (hillNoise.js). */
 export function farTreeMaterial({ capped, haze = null }) {
   const m = new THREE.MeshStandardMaterial({ map: lateTexture(TREE_TEX.far), alphaTest: 0.36, roughness: 1, envMapIntensity: 0.85 });
@@ -107,7 +115,7 @@ diffuseColor.a = tree.a;`)
   vec2 mdy = dFdy(mipUv);
   diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * 0.3;
 }
-#include <alphatest_fragment>`)
+#include <alphatest_fragment>${SEE_THROUGH}`)
       // (sans reflet : à contre-jour, un soleil bas les voilait de beige)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;');
     if (haze) sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', clearHaze(haze));

@@ -59,7 +59,9 @@ function readAbsent(token, i, tokens) {
   if (token.kind !== 'not' || !isSaid) return token;
   const isFrench = tokens[i - 1]?.kind === 'has' && tokens[i - 2]?.typed === 'en' && neighbour(tokens, i - 2, -1, ['ne'])?.isPronoun;
   const isEnglish = tokens[i + 1]?.typed === 'have' && ['any', 'one', 'it', 'that', undefined].includes(tokens[i + 2]?.typed);
-  return isFrench || isEnglish ? { kind: 'remove' } : token;
+  const isOut = /^(?:should|devrait|doit|exist)/.test([tokens[i - 1], tokens[i + 1]].map((word) => word?.typed).find((typed) => typed && typed !== 'n') ?? '')
+    && !tokens.slice(i).some(({ kind }) => ['colour', 'zone', 'side'].includes(kind)); // « it should not be there », « … ne devrait pas être là »
+  return isFrench || isEnglish || isOut ? { kind: 'remove' } : token;
 }
 
 /** « plus foncées que le reste », « darker than his body » : ce à quoi on la compare n'est pas à peindre. */
@@ -148,7 +150,7 @@ function readYouDid(token, i, tokens) {
   const link = tokens.findIndex((_, at) => at > 0 && isLink(at));
   const you = tokens.findIndex(({ typed }, at) => at > link && YOU.includes(typed));
   const verb = tokens.findIndex(({ typed }, at) => at > you && /^(?:mise?|fait|put|made|did)$/.test(typed ?? ''));
-  const isDone = link > 0 && you > 0 && you - link <= 2 && verb > 0 && verb - you <= 2 && tokens[verb + 1];
+  const isDone = link > 0 && you > 0 && you - link <= 2 && verb > 0 && verb - you <= 3 && tokens[verb + 1];
   if (!isDone || i < link || i > verb) return token;
   return i === link ? { kind: 'not' } : [];
 }

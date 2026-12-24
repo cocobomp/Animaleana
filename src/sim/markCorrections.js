@@ -3,7 +3,7 @@
 
 import { colourKey } from './markNames.js';
 import { addOrders, placesOf, readPart } from './markOrders.js';
-import { toned } from './markTones.js';
+import { nextTone } from './markTones.js';
 import { MARK_SIZES, MARK_ZONES, otherSide } from './ownMarks.js';
 
 /** Un endroit dit pour un autre : « la patte » pour son bout, « la tête » pour la joue. */
@@ -121,7 +121,7 @@ function recolour(part, { meant, isEvery }) {
   const saidSize = isEvery ? undefined : part.saidSize; // « mets tout en marron » : « tout » n'est pas une taille
   const tone = [part.first, ...part.zones].find((head) => head.tone)?.tone;
   const orders = meant.flatMap((mark) => {
-    const colours = part.colours.length ? part.colours : [{ color: nameOf(mark.color), tone }];
+    const colours = part.colours.length ? part.colours : [{ color: nextTone(nameOf(mark.color), tone) }];
     const side = colours.find((colour) => colour.side)?.side ?? placeOf(mark).side;
     const painted = addOrders({ ...part, colours, zones: [{ ...placeOf(mark), side }], isAround: true, size: saidSize ?? mark.size });
     const isMoved = side !== placeOf(mark).side || mark.at;
@@ -133,7 +133,8 @@ function recolour(part, { meant, isEvery }) {
 const STEPS = { s: -1, m: 0, l: 1 };
 /** « plus petite » : d'un cran ; « toute petite », « c'est une petite tache » : petite. */
 function resize(part, { marks, meant }) {
-  const chosen = part.zones.length ? marksOf(part, marks) : meant;
+  const there = part.zones.length ? marksOf(part, marks) : meant;
+  const chosen = there.length || !part.zones.some(({ isOn }) => isOn) ? there : meant; // « le noir va trop loin sur la joue »
   if (!chosen.length) return readPart(part);
   const sizeOf = ({ size }) => (part.isStep ? MARK_SIZES[MARK_SIZES.indexOf(size) + STEPS[part.size]] ?? size : part.size);
   const resized = chosen.map((mark) => ({ ...mark, size: sizeOf(mark) }));
@@ -180,7 +181,7 @@ function readPlace(said, talk) {
 }
 
 const isPlaceOnly = (part, isAlike) => part.zones.length > 0 && !part.colours.length && !part.usual.length && !part.isRemoved && !part.isResized
-  && !part.isIgnored && (!part.isNewMark || part.isKnownMark || isAlike);
+  && !part.isIgnored && (!part.isNewMark || part.isKnownMark || isAlike || part.zones.some(({ isToo }) => isToo));
 
 /** Une couleur sans endroit : celle de la tache, et non celle de l'animal (« il est marron ») ni une tache de plus (« une noire »). */
 function isRecolouring(part, { isFix, isCopy, isPut, isGoingOn, isMarkSaid, isEvery }) {
@@ -207,12 +208,16 @@ function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial, isRemovin
   }
   const isThere = ({ do: what, ...spot }) => what === 'add' && marks.some((mark) => isSameLimb(mark, spot) && isMet(mark, spot) && isColoured(mark, spot.color));
   if (isRemoving && part.isOnly && read.orders.every(isThere)) return { orders: [] }; // « pas derrière, que devant » : elles y sont déjà
-  if (isCopy || part.isNewMark || !(isFix || isPut)) return read;
+  if (isCopy || part.isNewMark || !(isFix || isPut || part.isOnly)) return read;
   const orders = read.orders.flatMap((order) => {
     if (order.do !== 'add') return [order];
     const there = marks.filter((mark) => isSameLimb(mark, order) && isMet(mark, order)).at(-1);
     const isOneOfTwo = there?.side === 'both' && ['left', 'right'].includes(order.side); // « il n'a que la gauche » : plus la droite
-    if (there) return [...(isOneOfTwo ? [takeOff(there)] : []), { ...order, ...settleSpot(order, there), size: part.saidSize ?? there.size }];
+    if (there) {
+      const spot = settleSpot(order, there);
+      const isJustTip = legOf(spot)[2] === 'paw' && legOf(there)[2] === 'leg' && isColoured(there, order.color); // « il n'y a que le bout de blanc »
+      return [...(isOneOfTwo || isJustTip ? [takeOff(there)] : []), { ...order, ...spot, size: part.saidSize ?? there.size }];
+    }
     const wrong = isFix && !isDenial ? meant.filter((mark) => isSameLimb(mark, order) && isColoured(mark, order.color)) : [];
     return [...wrong.map(takeOff), order];
   });
@@ -230,8 +235,8 @@ function correctPart(part, talk) {
   if (part.isKept && !(part.zones.length && part.colours.length)) return keep(part, talk);
   if (!talk.meant.length) return part.isRemoved ? remove(part, talk) : readPart(part);
   if (isDenied(part) && talk.isReplaced) return { orders: [] };
-  const toned = isToned(part) ? marksOf(part, talk.marks) : [];
-  if (toned.length) return recolour(part, { meant: toned });
+  const shaded = isToned(part) ? marksOf(part, talk.marks) : [];
+  if (shaded.length) return recolour(part, { meant: shaded });
   if (isPlaceOnly(part, talk.isAlike)) return readPlace(part, talk);
   if (isRecolouring(part, talk)) return recolour(part, talk);
   if (part.isIgnored) return readPart(part);
@@ -259,7 +264,9 @@ export function readCorrections(parts, { marks, words, isUndone }) {
   if (isUndone) return [{ orders: talk.meant.map(takeOff) }];
   const places = parts.filter((part) => isPlaceOnly(part));
   const isPlaced = words.some((word) => word.isSwap && word.isFix) && places.length === 1 && !places[0].zones[0].isMany; // « swap it to the right »
-  if (has('isSwap') && talk.meant.length && !isPlaced) return [swap(talk, places.flatMap((part) => placesOf(part)))];
+  // « c'est l'inverse, blanc sur le dos et noir sur le ventre » : c'est tout dit
+  const isToldAll = parts.some((part) => part.zones.length && part.colours.some(({ color }) => !marksOf(part, marks).some((mark) => isColoured(mark, color))));
+  if (has('isSwap') && talk.meant.length && !isPlaced && !isToldAll) return [swap(talk, places.flatMap((part) => placesOf(part)))];
   return parts.map((part) => {
     const read = correctPart(part, talk);
     if (read.meant) Object.assign(talk, { meant: read.meant, isGoingOn: true }); // « plus petite, et blanche » : toujours la même

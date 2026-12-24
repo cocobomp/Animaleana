@@ -66,7 +66,7 @@ function isTaken(part, next) {
 /** links : ce que coûte de lire chaque mot avec celui d'avant. */
 function partCost(heads, links, [from, to]) {
   const joined = links.slice(from + 1, to).reduce((sum, link) => sum + link, 0);
-  if (joined === Infinity) return Infinity;
+  if (joined === Infinity || heads[from].isJoined) return Infinity;
   const part = heads.slice(from, to);
   // « a black face with a white stripe » : la même tête
   const turns = part.filter(({ kind, isWith }, i) => i > 0 && kind !== part[i - 1].kind && !isWith).length;

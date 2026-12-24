@@ -93,7 +93,8 @@ function readLegEnd(token, i, tokens) {
   const isAlone = tokens[legAt]?.isReminder && !tokens.some(({ kind }) => ['colour', 'mark', 'size'].includes(kind));
   const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt || isAlone);
   const isThatOne = legAt >= 0 && next?.typed === 'one'; // « wrong leg, it's the back one »
-  if (near?.kind === 'same' || isThatOne || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
+  const isOneMore = legAt >= 0 && near?.isNew && isEndWord(tokens[legAt + 1]); // « une balzane devant et une derrière »
+  if (near?.kind === 'same' || isThatOne || isOneMore || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
   return isSided ? { ...token, zone: 'leg' } : token;
 }
 

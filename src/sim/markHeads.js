@@ -61,6 +61,9 @@ function readIs(state, token) {
   const isDenied = tokens[at - 1]?.kind === 'not'; // « elle ne doit pas être noire »
   // « c'est pas noir, c'est marron », « c'est pas ça, la tache est blanche »
   if (scope?.isShort && !isDenied && isStatement(token, at, tokens)) state.scope = null;
+  // « le nez et le ventre sont feu » : les deux
+  const [first, last] = state.heads.slice(-2);
+  if (['sont', 'are'].includes(token.typed) && last?.isAnd && !last.isMany && last === lastHead(state) && [first, last].every(({ kind }) => kind === 'zone')) last.isJoined = true;
   state.next.isIs = true;
 }
 
@@ -100,6 +103,7 @@ function readUnknown(state, { isKeep }) {
   const { next, tokens, at } = state;
   const before = tokens[at - 1];
   const after = upcoming(state)?.kind;
+  if (isKeep && state.scope?.isUsed) state.scope = null; // « enlève celle de l'oreille et garde celle du dos »
   const isBreed = before?.kind === 'subject' && !before.isPronoun && after === 'colour'; // « un chat européen gris »
   if (next.who && next.isOf) next.isOf = false; // « le chat de mamie est noir »
   else if (!isBreed && (before?.kind !== 'is' || after === 'of')) next.who = undefined;
@@ -189,6 +193,8 @@ function takeDegree(next) {
   return degree;
 }
 
+const tokensBefore = ({ tokens, at }, steps) => tokens[at - steps];
+
 /** Une taille se dit avant (« une petite tache ») ou après (« la tache est petite »). */
 function readSize(state, { size, isCompared, isHeight }) {
   const { next } = state;
@@ -199,7 +205,8 @@ function readSize(state, { size, isCompared, isHeight }) {
   const target = (isAhead ? undefined : lastHead(state)) ?? next;
   // « elle est petite » : l'animal, pas sa tache ; mais « la liste est trop large, elle est fine »
   const isIt = !next.who || (next.who === 'elle' && state.heads.some((head) => head.isCompared));
-  const isMeasured = !!(isCompared || degree || (next.isIs && isIt));
+  const isMade = next.who === 'it' && tokensBefore(state, 2)?.kind === 'put'; // « make it tiny »
+  const isMeasured = !!(isCompared || degree || (next.isIs && isIt) || isMade);
   Object.assign(target, { size: degree === -1 ? OTHER_SIZE[size] : size, isCompared: isMeasured, isStep: !!(isCompared || degree) });
 }
 

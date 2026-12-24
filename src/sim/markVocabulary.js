@@ -156,9 +156,9 @@ const SMALL_WORDS = [
   [{ kind: 'ne' }, 'n ne', ''],
   [{ kind: 'only' }, 'que', ''],
   [{ kind: 'only', isFix: true }, 'seulement juste', 'only just'],
-  [{ kind: 'filler' }, 'qui ki tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
+  [{ kind: 'filler' }, 'qui tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
   [{ kind: 'filler', isNoun: true }, 'couleur interieur exterieur partie', 'color colour part'],
-  [{ kind: 'filler' }, 'tricolore bicolore mettre ajouter faire peindre', ''],
+  [{ kind: 'filler' }, 'tricolore bicolore mettre ajouter faire peindre peux peut pouvez pourrai pourrais pourrait pourriez', 'can could would'],
   [{ kind: 'filler' }, 'alors donc ben bah euh oui ok bonjour salut moi stp svp ca cela dernier derniere', 'well yes hello hi please last'],
 ];
 

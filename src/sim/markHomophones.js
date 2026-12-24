@@ -68,6 +68,14 @@ function readMove(token, i, tokens) {
   return isGoingDown && tokens[i - 1]?.kind === 'filler' ? { ...token, kind: 'and' } : token;
 }
 
+/** « le noir déborde trop sur la joue », « it goes too far down » : la tache est trop grande. */
+function readTooFar(token, i, tokens) {
+  const verb = tokens.findIndex(({ isCopy, kind }, at) => isCopy && kind === 'unknown' && tokens[at + 1]?.degree === -1);
+  const isEnd = tokens.slice(verb, i + 1).some(({ kind }) => ['stop', 'and', 'but'].includes(kind));
+  if (verb < 0 || i < verb || isEnd) return token;
+  return i === verb ? { kind: 'size', size: 's', isCompared: true } : [];
+}
+
 /** « c'est la droite », « it's the left ear that is black » : c'est là, et non où le jeu l'a mise. */
 function readCleft(token, i, tokens) {
   const after = tokens[i + 1];
@@ -80,7 +88,7 @@ function readCleft(token, i, tokens) {
 const THERE = ['ici', 'la', 'there', 'here'];
 const readThere = (token, i, tokens) => (THERE.includes(token.typed) && ['stop', undefined].includes(tokens[i + 1]?.kind) ? { kind: 'there' } : token);
 
-const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixItIs, readMove, readCleft, readThere];
+const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixItIs, readTooFar, readMove, readCleft, readThere];
 
 /** Les mots d'une phrase, avec les petits mots qu'on a voulu dire. */
 export const settleHomophones = (tokens) => applyRules(tokens, RULES);

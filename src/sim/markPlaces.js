@@ -153,7 +153,7 @@ function readSecondOnes(state, token) {
   const isCounted = next.count || next.isNew || (next.isOther && isMany); // « les autres pattes »
   const isExact = isTip || token.end || next.end || upcoming(state, ['of'])?.kind === 'end'; // « … et une patte arrière noire »
   const before = lastZone(state);
-  if (!isCounted || isExact || before?.isReminder || before?.zone !== token.zone) return false;
+  if (!isCounted || isExact || state.scope?.isShort || before?.isReminder || before?.zone !== token.zone) return false;
   pushOther(state, isMany);
   return true;
 }

@@ -85,6 +85,12 @@ function findPlace(part, before) {
   before.isIgnored = part.colours.some(({ color, eye }) => color || eye); // « pas noir, rose » : au moins, pas noir
 }
 
+/** « c'est une chaussette, pas une botte » : la même patte, rien à enlever. */
+function skipOtherName(part, before) {
+  const isSame = part.zones.some(({ usual, side, zone }) => usual && !side && before.zones.some((place) => place.zone === zone));
+  if (part.isRemoved && !part.isNone && isSame) part.isIgnored = true;
+}
+
 /** « son nez est rose, pas noir » : le jeu n'a pas de rose, mais il peut enlever le noir. */
 function denyColour(part, before) {
   const isUnknown = before.zones.length && before.colours.length && !before.colours.some(({ color, eye }) => color || eye);
@@ -154,6 +160,7 @@ function relate(part, i, parts) {
   colourThem(part, parts.slice(0, i));
   findPlace(part, before);
   denyColour(part, before);
+  skipOtherName(part, before);
   if (i === parts.length - 1) placeBefore(part, parts.slice(0, i));
   findColour(part, before);
   findMark(part, before);

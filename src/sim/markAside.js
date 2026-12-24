@@ -21,6 +21,9 @@ function skipMine(token, i, tokens) {
   const before = tokens.slice(0, i);
   const isMine = before.some(({ typed }, at) => ['j', 'je', 'i'].includes(typed) && tokens[at + 1].kind === 'has');
   const isMyBody = token.kind === 'zone' && tokens[i - 1]?.kind === 'article' && tokens[i - 2]?.typed === 'ai'; // « j'ai les pieds gelés »
+  const colour = neighbour(tokens, i, 1);
+  const isStolen = token.isEveryday && tokens[i - 2]?.kind === 'unknown' && tokens[i - 3]?.typed === 'a' && colour?.kind === 'colour' && colour.color !== token.usual;
+  if (isStolen) return { ...token, kind: 'unknown', isAside: true }; // « il a volé une chaussette rouge »
   const isOwned = (token.isEveryday && isMine) || (isMyBody && tokens[i - 1].typed !== 'une');
   return isOwned && !before.some(({ kind }) => kind === 'subject') ? { ...token, kind: 'unknown', isAside: true } : token;
 }

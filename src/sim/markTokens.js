@@ -27,7 +27,7 @@ const EXPRESSIONS = [
   [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\ball over\b/g, 'everywhere'],
   [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '],
   [/\btout au? fait\b/g, 'vraiment'], [/\b[cs]ett?e\b/g, 'cette'], [/\bau? la place\b(?! d)|\binstead\b(?! of)/g, 'enechange'],
-  [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '], [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
+  [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
   [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
   // Le blanc de sa liste descend jusqu'aux lèvres.
@@ -35,6 +35,11 @@ const EXPRESSIONS = [
   [/\bi(?= (?:son|sont|est|e)\b)/g, 'il'], [/\bele?\b/g, 'elle'],
   [/\+(?= ?(?:fonc|clair|grand|gros|petit|sombre))/g, 'plus '], [/(^| )-(?= ?(?:fonc|clair|grand|gros|petit|sombre))/g, '$1moins '],
 ];
+/** Les petits mots écrits au son, dont les règles ont besoin tels quels. */
+const SHORT_WORDS = {
+  ke: 'que', ki: 'qui', kil: 'qu il', kel: 'qu elle', kelle: 'qu elle', koi: 'quoi', alor: 'alors', mintenan: 'maintenant', mtn: 'maintenant',
+  san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi',
+};
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
 const NOUNS = ['zone', 'mark', 'other', 'tip'];
 
@@ -45,13 +50,16 @@ function plain(text) {
     .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
     .replace(/(^|\s)[cs](?:été|etait)(?=\s)/g, '$1c etait')
     .replace(/^mé(?=\s+(?:l|du|des|un|tou))/, 'mets').replace(/(^|\s)mé(?=\s)/g, '$1mais')
+    .replace(/(^|\s)f[éè](?=\s)/g, '$1fait')
     .replace(/(^|\s)([dls])[éè](?=\s)/g, '$1$2es')
     .replace(/n['’]t\b/g, ' not')
     .replace(/œ/g, 'oe')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-const joinWords = (text) => EXPRESSIONS.reduce((joined, [from, to]) => joined.replace(from, to), text);
+const spellOut = (text) => text.replace(/\b[a-z]{2,8}\b/g, (word) => (Object.hasOwn(SHORT_WORDS, word) ? SHORT_WORDS[word] : word));
+
+const joinWords = (text) => EXPRESSIONS.reduce((joined, [from, to]) => joined.replace(from, to), spellOut(text));
 
 function toToken(text) {
   if (!/[a-z0-9]/.test(text)) return SIGNS[text] ?? END_OF_SENTENCE;

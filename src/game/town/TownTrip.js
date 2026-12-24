@@ -109,10 +109,11 @@ export class TownTrip {
     warmScene(g.renderer, scene, camera, { isCancelled: () => g.warming !== token }).then(open);
   }
 
-  /** L'écran est à la scène : ni boutons ni joystick de la ferme. */
+  /** L'écran est à la scène : ni boutons ni joystick de la ferme ; ses messages attendent la fin (UI.toast). */
   takeScreen(on) {
     document.body.classList.toggle('town-ride', on);
     this.game.ui.tripBlocking = on;
+    if (!on) this.game.ui.nextToast?.();
   }
 
   pets() {

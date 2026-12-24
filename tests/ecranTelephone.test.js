@@ -222,6 +222,16 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(ui.toastWait.map((x) => x[0])).toEqual(['m5', 'm6', 'm7', 'm8']);
   });
 
+  it('en route vers la ville : les messages attendent la fin de la scène, aucun perdu', () => {
+    document.body.classList.add('town-ride');
+    const ui = fakeUi();
+    ui.toast('m1');
+    expect(visible(ui)).toEqual([]);
+    document.body.classList.remove('town-ride');
+    ui.nextToast();
+    expect(visible(ui)).toEqual(['m1']);
+  });
+
   it('on descend : un de plus vient tout de suite', () => {
     document.body.classList.add('riding');
     const ui = fakeUi();

@@ -9,8 +9,13 @@ const PROFILES = {
 /** Poil du panache : plus long dessous, plus court dessus (part du rayon), et queue plus étroite de face. */
 const FRINGE = { plume: 0.4 };
 const NARROW = 0.82;
+/** Longueur selon le port : celle du shiba, déroulée, est trop courte pour un panache ou une queue de loutre. */
+const LENGTHS = { otter: 1.15, plume: 1.2 };
 const BINS = 16;
 const SOFT = 3;
+
+/** Longueur de la queue d'une race (1 : celle du modèle). Pas dans dogBuild : sa clé fixe la phase des franges des oreilles. */
+export const tailLength = (B, kind) => B.tailLen * (kind === 'shiba' ? (LENGTHS[B.tail] ?? 1) : 1);
 
 const mixAt = (rows, x) => {
   const k = Math.max(1, rows.findIndex(([at]) => at >= x));

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { deformDog, realDogBase } from '../src/game/models/dogReal.js';
 import { neckShave, shaveCoat } from '../src/game/models/dogShave.js';
+import { tailLength } from '../src/game/models/dogTail.js';
 import { DOG_BUILDS, dogBuild } from '../src/sim/dogLook.js';
 import { loadRealDogGltf } from './fixtures/realDogGltf.js';
 
@@ -82,5 +83,17 @@ describe('poil ras et queue de race', () => {
     const plume = tailRadii('golden').slice(2);
     expect(Math.max(...plume)).toBeGreaterThan(0.04);
     expect(plume.at(-1)).toBeLessThan(Math.max(...plume) * 0.4);
+  });
+
+  it('panache et queue de loutre plus longs, hors de la clé de la race (elle fixe la phase des franges des oreilles)', () => {
+    for (const breed of ['labrador', 'golden', 'bouvier_bernois', 'terre_neuve']) {
+      const B = dogBuild({ breed });
+      expect(B.tailLen, breed).toBe(1);
+      expect(tailLength(B, 'shiba'), breed).toBeGreaterThan(1.1);
+    }
+    for (const breed of ['cavalier', 'dalmatien']) {
+      const B = dogBuild({ breed });
+      expect(tailLength(B, B.model), breed).toBe(B.tailLen);
+    }
   });
 });

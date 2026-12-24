@@ -35,7 +35,7 @@ import { restSeedOf } from './ruminantRest.js';
 import { sculptDogHead, withoutTexels } from './dogSculpt.js';
 import { neckShave, shaveCoat } from './dogShave.js';
 import { curlPose, layCurl } from './dogSleep.js';
-import { shapeTail } from './dogTail.js';
+import { shapeTail, tailLength } from './dogTail.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -598,7 +598,7 @@ function weldGroups(pos, n) {
 }
 
 /**
- * Queue plus courte ou plus longue (B.tailLen), plus fine ou plus épaisse (B.tailThick), pour deformDog : autour de
+ * Queue plus courte ou plus longue (tailLength), plus fine ou plus épaisse (B.tailThick), pour deformDog : autour de
  * la chaîne de ses os. Chaque sommet est projeté sur les segments des os de la queue qui le portent (moyenne pondérée
  * par la peau : pas de saut d'un os à l'autre) ; la ligne médiane est mise à l'échelle depuis la base (longueur, la
  * courbe garde sa forme), l'écart à la ligne médiane par une matrice de section propre à chaque os, interpolée le long
@@ -610,6 +610,7 @@ function tailShape(base, B, P, H, n, wTail) {
   const rad = new Float32Array(n);
   const frac = new Float32Array(n);
   const mid = new Float32Array(n * 3);
+  const long = tailLength(B, base.kind);
   const tb = base.tailBones;
   const m = tb.length;
   const coat = base.prims.coat;
@@ -728,7 +729,7 @@ function tailShape(base, B, P, H, n, wTail) {
     const s = project(i);
     if (s < 0) continue;
     const on = smooth(0, 0.3 * tot, s);
-    const kl = 1 + (B.tailLen - 1) * on;
+    const kl = 1 + (long - 1) * on;
     Sm.fill(0);
     for (let k = 0; k < m; k++) {
       if (!wk[k]) continue;
@@ -753,7 +754,7 @@ function tailShape(base, B, P, H, n, wTail) {
   }
   for (let k = 1; k < m; k++) {
     const on = smooth(0, 0.3 * tot, seg[k].s0);
-    const kl = 1 + (B.tailLen - 1) * on;
+    const kl = 1 + (long - 1) * on;
     H[tb[k]].copy(C[k]).sub(C0).multiplyScalar(kl).add(C0);
   }
   rad.frac = frac;

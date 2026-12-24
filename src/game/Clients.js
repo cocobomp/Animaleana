@@ -597,6 +597,7 @@ export class Clients {
     // Ni à cheval (la fenêtre arrivait pile quand on montait et bloquait le cheval), ni pendant qu'on charge
     // un voyage, ni tout de suite après une autre fenêtre (on vient d'en fermer une : on souffle un peu).
     if (g.player?.mount || g.tripFlow?.loading || g.tripFlow?.journey) return;
+    if (g.town?.active) return; // 🏘️ (en ville, la ferme attend)
     // (juste descendu : le petit mot du retour au calme se lit d'abord)
     if (performance.now() - (this.rodeAt ?? -Infinity) < CAREER_AFTER_RIDE) return;
     if (g.ui.sinceModal?.() < CAREER_OFFER_PAUSE) return;

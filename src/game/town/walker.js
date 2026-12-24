@@ -22,15 +22,18 @@ const TROUSERS = [0x3a3f4a, 0x5a4a3f, 0x46566b];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Walker {
-  /** scene, world (heightAt), character : un des personnages réalistes du jeu ; seed : ses couleurs de repli. */
-  constructor({ scene, world, character, seed = 1 }) {
+  /**
+   * scene, world (heightAt), character : un des personnages réalistes du jeu ; wear : la couleur de son haut (null :
+   * celle d'origine) ; seed : ses couleurs de repli.
+   */
+  constructor({ scene, world, character, wear = null, seed = 1 }) {
     this.scene = scene;
     this.world = world;
     const { body, girl } = CHARACTERS[character];
     this.isAdult = body !== 'child';
     this.avatar = buildAvatar({
       skin: 0xe0ac86, hair: 0x4a3222, hairStyle: girl ? 'long' : 'short', top: CLOTHES[seed % CLOTHES.length], bottom: TROUSERS[seed % TROUSERS.length],
-      shoes: 0x3b2a20, hat: false, character, body,
+      shoes: 0x3b2a20, hat: false, character, body, wear,
     }, seed);
     this.root = new THREE.Group();
     this.root.userData.visitor = this; // (son ombre au sol, sur téléphone : castBlobs.js)

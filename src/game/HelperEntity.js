@@ -29,6 +29,7 @@ export class HelperEntity {
       hair: HAIRS[(seed * 3) % HAIRS.length],
       hairStyle: styles[seed % styles.length],
       top: this.def.color,
+      wear: this.def.color, // (son métier se reconnaît à la couleur de son haut)
       bottom: female && seed % 2 ? 0x5a4a6a : 0x3a3f4a,
       shoes: 0x3b2a20,
       hat: data.type !== 'vet' && seed % 3 === 0,

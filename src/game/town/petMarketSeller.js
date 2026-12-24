@@ -10,7 +10,7 @@ const WELCOME = { delay: 0.35, seconds: 2.3 };
 
 /** { avatar, hello, greet() }. */
 export function marketSeller() {
-  const avatar = buildAvatar({ skin: 0xe3b08c, hair: 0x5a3520, hairStyle: 'long', top: 0x3f7a74, bottom: 0x3a4152, shoes: 0x4a372a, hat: false, body: 'woman' });
+  const avatar = buildAvatar({ skin: 0xe3b08c, hair: 0x5a3520, hairStyle: 'long', top: 0x3f7a74, bottom: 0x3a4152, shoes: 0x4a372a, hat: false, body: 'woman', wear: 0x3f7a74 });
   poseAvatar(avatar, 'stand');
   avatar.root.position.set(SELLER.at[0], FLOOR, SELLER.at[1]);
   avatar.root.rotation.y = SELLER.turn;

@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
+import { castPerson, freshSeed } from './models/avatarCast.js'; // (qui joue ce visiteur, et la couleur de son haut)
 import { disposeModel } from './models/animalModel.js';
 import { tagSprite } from './tagSprite.js';
 import { nameTagTexture, talkTexture } from './textures.js';
@@ -58,6 +59,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.owner = owner;
     const seed = owner.seed ?? 0;
     const female = owner.sex === 'f';
+    const isChild = owner.body === 'child'; // (un petit élève)
     const styles = female ? ['ponytail', 'long', 'curly', 'bun', 'braid'] : ['short', 'curly', 'bald'];
     this.avatar = buildAvatar({
       skin: SKINS[seed % SKINS.length],
@@ -67,8 +69,8 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
       bottom: seed % 2 ? 0x5a4a6a : 0x3a3f4a,
       shoes: 0x3b2a20,
       hat: !female && seed % 3 === 0,
-      character: owner.character, // (un personnage choisi ; sinon, d'après l'apparence)
-      body: owner.body ?? (female ? 'woman' : 'man'), // un enfant (petit élève) : owner.body = 'child'
+      ...(owner.character ? { character: owner.character } : castPerson({ sex: owner.sex, isChild, seed }, game.profile?.avatar?.character)),
+      body: owner.body ?? (female ? 'woman' : 'man'),
     });
     this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
@@ -336,6 +338,7 @@ export class Clients {
       return null;
     }
     const visit = createVisit(p, { day: g.day, clock: p.clock, place: p.place, species: this.speciesHere() }, Math.random, kind);
+    visit.owner.seed = freshSeed(visit.owner); // (pas le même visage que les deux d'avant)
     setVisitor(p, visit);
     scheduleNextVisit(p, g.day);
     g.arrivals?.note();

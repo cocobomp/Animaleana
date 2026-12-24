@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { ActivitySession, fmtActivityTime } from './Activities.js';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, poseAvatar } from './models/avatarModel.js';
 import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étriers (comme le joueur, src/game/Player.js)
+import { castGroup } from './models/avatarCast.js'; // (qui joue les visiteurs, et la couleur de leur haut)
 import { rideAlong } from './models/avatarRider.js';
 import { disposeModel } from './models/animalModel.js';
 import { gfx } from './gfx.js';
@@ -66,7 +67,7 @@ function bubbleTexture(text) {
 }
 
 /** L'apparence d'un cavalier visiteur (toujours la même pour un même prénom), bien variée d'un visiteur à l'autre. */
-function riderLook(rider) {
+function riderLook(rider, cast) {
   const rnd = mulberry32(hashString(`${rider.name}:${rider.id ?? ''}`));
   const one = (list) => list[Math.floor(rnd() * list.length)];
   const female = rider.sex === 'f';
@@ -80,7 +81,15 @@ function riderLook(rider) {
     shoes: one([0x3b2a20, 0x222222, 0x6b4a2a]),
     hat: !senior && rnd() < 0.25,
     body: rider.age === 'child' ? 'child' : female ? 'woman' : 'man',
+    ...cast,
   };
+}
+
+/** Qui joue chaque cavalier d'une balade (rider.id → personnage et haut) : à pied comme à cheval, tous différents. */
+function castRiders(riders, game) {
+  const people = riders.map((r) => ({ sex: r.sex, isChild: r.age === 'child', seed: hashString(`${r.name}:${r.id ?? ''}`) }));
+  const cast = castGroup(people, game.profile.avatar?.character);
+  return new Map(riders.map((r, i) => [r.id, cast[i]]));
 }
 
 /** D'un visiteur à l'autre, les bonjours se suivent (s) ; un enfant sautille en saluant (m, rad/s). */
@@ -92,12 +101,12 @@ const riderScale = (rider) => (rider.age === 'child' ? 0.72 : rider.age === 'sen
 // ---------------------------------------------------------------- visiteurs à pied
 
 class Visitor {
-  /** greets : son rang pour dire bonjour (-1 : il laisse faire les autres). */
-  constructor({ rider, world, scene, from, to, greets }) {
+  /** cast : qui le joue (castRiders) ; greets : son rang pour dire bonjour (-1 : il laisse faire les autres). */
+  constructor({ rider, cast, world, scene, from, to, greets }) {
     this.rider = rider;
     this.world = world;
     this.scene = scene;
-    this.avatar = buildAvatar(riderLook(rider));
+    this.avatar = buildAvatar(riderLook(rider, cast));
     this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.root = new THREE.Group();
     this.root.userData.visitor = this;
@@ -313,10 +322,11 @@ export class TrailGuide {
     const g = this.game;
     this.clearVisitors();
     this.visitorsFor = why;
+    const cast = castRiders(booking.riders, g);
     booking.riders.forEach((r, i) => {
       const { from, to } = visitorWay(i, g.isHome);
       // (le premier dit bonjour, puis les enfants)
-      const v = new Visitor({ rider: r, world: g.world, scene: g.scene, from, to, greets: i === 0 || r.age === 'child' ? i : -1 });
+      const v = new Visitor({ rider: r, cast: cast.get(r.id), world: g.world, scene: g.scene, from, to, greets: i === 0 || r.age === 'child' ? i : -1 });
       v.bubble.visible = i === 0 && why === 'offer'; // 💬 : ils attendent qu'on vienne leur parler
       this.visitors.push(v);
     });
@@ -682,10 +692,11 @@ class GuidedRideSession extends ActivitySession {
     this.mount = ge;
 
     // Les cavaliers sur leurs chevaux.
+    const cast = castRiders(this.booking.riders, g);
     this.riders = opts.riders.map(({ rider, animal }, i) => {
       const e = g.entities.get(animal.id);
       this.script(e);
-      const avatar = buildAvatar(riderLook(rider));
+      const avatar = buildAvatar(riderLook(rider, cast.get(rider.id)));
       avatar.root.scale.setScalar(riderScale(rider));
       const bubble = tagSprite(nameTagTexture(rider.name));
       bubble.position.y = e.label.position.y + 0.5;

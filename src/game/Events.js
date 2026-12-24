@@ -8,6 +8,7 @@
 //   puis .end('success' | 'fail') pour voir l'écran de fin.
 
 import * as THREE from 'three';
+import { castPerson } from './models/avatarCast.js'; // (qui joue ce voisin, et la couleur de son haut)
 import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow } from './models/avatarModel.js';
 import { disposeModel } from './models/animalModel.js';
 import { PAINT } from './models/propKit.js';
@@ -17,6 +18,7 @@ import { emojiTexture, nameTagTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
 import { PEN, FIELD, HOME } from './AnimalEntity.js';
 import { HELLO_NEAR, HelloWave, turnToSee } from './helloWave.js'; // 👋
+import { hashString } from '../sim/rng.js';
 import { SPECIES } from '../sim/species.js';
 import { isNight } from '../sim/time.js'; // 🌅 (pas d'événement la nuit)
 import {
@@ -695,6 +697,7 @@ export class Events {
       hairStyle: female ? 'ponytail' : 'short',
       top: 0xd9643a, bottom: 0x3b4a6b, shoes: 0x3b2a20, hat: !female,
       body: female ? 'woman' : 'man',
+      ...castPerson({ sex: n.sex, seed: hashString(n.name) }),
     });
     const root = new THREE.Group();
     root.add(av.root);

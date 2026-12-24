@@ -14,7 +14,7 @@ const BARK_ALONG = '0.75';
  * d'ambiance du jeu, faite pour les murs et verdie par l'herbe. Sur le bois, elle est multipliée d'autant (GLSL) ; elle
  * s'éteint donc avec le jour.
  */
-export const WOOD_SKY = 'vec3(2.05, 1.75, 1.8)';
+export const WOOD_SKY = 'vec3(2.0, 1.77, 1.62)';
 
 /**
  * Écorce crevassée, dans le repère de l'arbre (la géométrie n'a pas d'UV : la photo est projetée de deux côtés et suit

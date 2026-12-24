@@ -38,7 +38,7 @@ export const SPECIES = {
   // Arbustes : ceux des haies, puis ceux de chaque pays (blanc : l'atlas les montre à leurs vraies couleurs)
   hazel: { form: 'bush', shapes: [0, 2], size: [1, 1], leaves: 'ovalBough', tint: { spring: 0x74843f, summer: 0x566538, autumn: [0xb8923a, 0xa87a32, 0x868a40], winter: null } },
   holly: { form: 'bush', shapes: [1], size: [1.05, 1.02], leaves: 'smallBough', tint: EVER(0x3f4f2e, 0x3b4b2e) },
-  bramble: { form: 'bush', shapes: [3], size: [0.95, 0.95], leaves: 'ovalBough', tint: { spring: 0x65753a, summer: 0x4a5a30, autumn: [0x6d4a2c, 0x5c5a30, 0x7c3f2a], winter: 0x4c4a30 } },
+  bramble: { form: 'bush', shapes: [3], size: [0.95, 0.95], leaves: 'ovalBough', tint: { spring: 0x65753a, summer: 0x4a5a30, autumn: [0x6d4a2c, 0x5c5a30, 0x64402e], winter: 0x4c4a30 } },
   gorse: { form: 'bush', shapes: [0, 1], size: [1.05, 0.85], leaves: 'gorse', tint: EVER(0xffffff) },
   heather: { form: 'heather', shapes: [0, 1], size: [1.5, 1], tint: EVER(0xffffff) },
   oleander: { form: 'bush', shapes: [0, 2], size: [1.05, 1.25], leaves: { spring: 'oleander', summer: 'oleander', other: 'narrow' }, tint: { spring: 0xffffff, summer: 0xffffff, autumn: 0x5d7a50, winter: 0x5d7a50 } },

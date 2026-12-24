@@ -1,0 +1,39 @@
+/* Les exercices de travail à pied (src/ui/groundworkList.js) : la grille de la séance (sombre) et celle de la fiche (claire). */
+.gw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gw-tile {
+  min-height: 48px; padding: 6px 10px; border-radius: 14px; border: 2px solid transparent; background: rgba(120, 95, 50, .1); color: inherit;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; font-weight: 700; font-size: .92rem; line-height: 1.12;
+}
+.gw-tile.closed { opacity: .5; font-weight: 500; }
+.gw-tile i-ico { flex: none; background: currentColor; }
+.gw-tile-stars { display: inline-flex; gap: 2px; flex: none; }
+.gw-tile-stars i {
+  width: 14px; height: 14px; background: rgba(120, 95, 50, .28);
+  clip-path: polygon(50% 3%, 63% 35%, 98% 38%, 71% 60%, 80% 94%, 50% 75%, 20% 94%, 29% 60%, 2% 38%, 37% 35%);
+}
+.gw-tile-stars i.on { background: #efaa1e; }
+
+/* Pendant la séance : la grille tombe sous le but, on touche un exercice pour le refaire. */
+.gw-pick {
+  width: 100%; padding: 10px; border-radius: 22px; background: rgba(23, 28, 26, .9); color: #f2eee6; pointer-events: auto;
+  max-height: calc(100dvh - 230px - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain;
+  animation: gw-drop 220ms cubic-bezier(.34, 1.56, .64, 1); transform-origin: top center;
+}
+.gw-pick .gw-tile { background: rgba(255, 255, 255, .1); touch-action: manipulation; transition: transform 140ms cubic-bezier(.34, 1.56, .64, 1); }
+.gw-pick .gw-tile:not(:disabled):active { transform: scale(.95); }
+.gw-pick .gw-tile:focus-visible { outline: 3px solid #ffd54a; outline-offset: 1px; }
+.gw-pick .gw-tile.now { border-color: #ffd45c; }
+.gw-pick .gw-tile-stars i { background: rgba(255, 255, 255, .22); }
+.gw-pick .gw-tile-stars i.on { background: #ffc73d; }
+
+/* Sur sa fiche */
+.gw-card { display: grid; gap: 10px; }
+.gw-card-head { display: flex; align-items: center; gap: 14px; }
+.gw-card-head > span:last-child { display: grid; }
+.gw-card-head b { font-size: 1.12rem; }
+.gw-cocarde { flex: none; }
+.gw-cocarde i-ico { background: #6a4a00; font-size: .95rem; }
+.gw-note.win .gw-cocarde { margin: 4px 0 -4px; animation: gw-star 460ms cubic-bezier(.34, 1.7, .5, 1) 420ms backwards; }
+@media (max-width: 359px) { .gw-tile { font-size: .84rem; padding: 6px 8px; } }
+@media (max-height: 480px) { .gw-pick { max-height: calc(100dvh - 160px); } .gw-pick .gw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .gw-pick, .gw-note.win .gw-cocarde { animation: none; } .gw-pick .gw-tile { transition: none; } }

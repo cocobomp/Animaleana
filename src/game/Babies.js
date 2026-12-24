@@ -7,6 +7,7 @@ import {
 } from '../sim/babies.js';
 import { isFoster } from '../sim/openDay.js';
 import { SPECIES } from '../sim/species.js';
+import { WISH } from '../sim/horseWish.js';
 import { addStat } from '../sim/profile.js';
 import { BabiesCall } from '../ui/babiesCall.js';
 import { runBirth } from '../ui/babiesBirth.js';
@@ -16,7 +17,10 @@ import { audio } from './audio.js';
 import { layNest } from './nest.js';
 import { liesWithBabies, snuggleUp, wakeUp } from './snuggle.js';
 
+/** La bulle 🍼 au-dessus d'une maman prête (comme « il te demande », src/sim/horseWish.js) : la toucher, ou le gros bouton, y va. */
+const BIRTH_WISH = Object.freeze({ id: 'birth', icon: '🍼', task: 'birth' });
 const HEARTS = 4;
+const BESIDE = 1.5; // (m, au-delà de son corps : à portée de main, le gros bouton remplace la pastille ; Game.js, updateFocus)
 const NEAR_MUM = 0.5; // (m : les nouveau-nés arrivent contre leur mère)
 
 export class Babies {
@@ -85,8 +89,17 @@ export class Babies {
     for (const a of [...ready, ...cuddling]) this.toNest(a);
     for (const id of [...this.nests.keys()]) if (![...ready, ...cuddling].some((a) => a.id === id)) this.leaveNest(id);
     for (const a of cuddling) this.cuddle(a);
+    const calling = this.isFree() ? ready : [];
+    for (const [id, { entity: e }] of this.nests) e.wish = calling.some((a) => a.id === id) && this.isNear(e) ? BIRTH_WISH : null;
     this.call ??= new BabiesCall(g.ui, { go: (a) => this.go(a) });
-    this.call.update(this.isFree() ? ready : []);
+    const first = g.entities.get(calling[0]?.id);
+    this.call.update(calling, { isBeside: this.isNear(first, (first?.radius ?? 0) + BESIDE) });
+  }
+
+  /** Le joueur est-il près d'elle ? (sa bulle, comme celle d'un cheval qui demande quelque chose) */
+  isNear(e, within = WISH.near) {
+    const p = this.game.player?.position;
+    return !!p && !!e && Math.hypot(p.x - e.position.x, p.z - e.position.z) < within;
   }
 
   /** Le ventre d'une maman dans la ferme ; couchée dans son nid, il s'étale. */
@@ -128,7 +141,10 @@ export class Babies {
 
   leaveNest(id) {
     wakeUp(this.game.entities.values(), id);
-    this.nests.get(id)?.dispose();
+    const nest = this.nests.get(id);
+    if (!nest) return;
+    nest.entity.wish = null;
+    nest.dispose();
     this.nests.delete(id);
   }
 

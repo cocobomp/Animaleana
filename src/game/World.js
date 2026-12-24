@@ -1211,7 +1211,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     u.skyPaint.value = smooth(-2, 9, elev);
     u.skyTop.value.copy(PAL.topDay).lerp(PAL.topWinter, winter).lerp(PAL.topGold, goldenSky * 0.6);
     u.skyLow.value.copy(PAL.lowDay).lerp(PAL.lowWinter, winter * 0.8).lerp(PAL.lowGold, goldenSky * (winter ? 0.35 : 0.6) * clear);
-    // (une fois le ciel peint : à l'arrivée dans un lieu, la ferme restait éclairée par le ciel d'avant, presque noir)
+    // (après les couleurs du ciel : la ferme est éclairée par le ciel de maintenant, pas par celui de l'image d'avant)
     this.updateEnvironment(day, overcast, groundCol);
 
     this.stars.material.uniforms.uOpacity.value = smooth(-4, -12, elev) * clear;

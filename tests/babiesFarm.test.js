@@ -41,6 +41,7 @@ function fakeGame() {
     animalsHere: () => profile.animals,
     scene: { add() {} },
     world: { heightAt: () => 0 },
+    player: { position: { x: 0, y: 0, z: 3 } },
     ui: { root: document.body, minigameOpen: false, isBlocking: () => false, showModal: (x) => said.push(x), hideModal() {}, toast: (x) => said.push(x) },
   };
 }
@@ -89,6 +90,24 @@ describe('🍼 la maman prête', () => {
     game.activities = null;
     babies.tick();
     expect(game.said).toHaveLength(1);
+  });
+
+  it('près d\'elle, sa bulle 🍼 et le gros bouton ; de loin, ou une fois partie : rien', () => {
+    const babies = new Babies(game);
+    game.profile.clock = WAIT_MINUTES;
+    babies.tick();
+    expect(game.entity.wish).toMatchObject({ id: 'birth', icon: '🍼' });
+    game.player.position.z = 1;
+    babies.tick();
+    expect(babies.call.pill.hidden).toBe(true); // (le gros bouton la remplace)
+    game.player.position.z = 60;
+    babies.tick();
+    expect(game.entity.wish).toBeNull();
+    expect(babies.call.pill.hidden).toBe(false);
+    game.player.position.z = 3;
+    babies.tick();
+    babies.clear();
+    expect(game.entity.wish).toBeNull();
   });
 
   it('« Suis-moi » : elle reste couchée, et on le dit', () => {

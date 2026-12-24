@@ -31,7 +31,7 @@ const _ring = new THREE.Vector3();
  * L'anneau du licol (ou du filet) sous la tête ; le nœud de la cordelette ; sinon un point sous le menton. Mis en cache
  * par harnachement.
  */
-function ringOf(e) {
+export function ringOf(e) {
   const md = e.model;
   const neckRope = e.gearGroup?.userData?.neckRope;
   if (neckRope && leadHold(e.data) === 'neckRope') return ropePoint(neckRope.mesh, neckRope.knot, _ring);

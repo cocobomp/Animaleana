@@ -32,17 +32,20 @@ export const lastZone = (state) => zonesOf(state).at(-1);
 /** Le dernier mot important, si rien ne le sépare de ce qu'on lit. */
 export const lastHead = (state) => (state.isApart ? undefined : state.heads.at(-1));
 
+/** « l'autre oreille », « on the wrong foot » : en face de celle déjà nommée ; isGuess : la suite peut le préciser. */
+export function face({ heads }, head) {
+  const isAlike = (place) => place !== head && place.kind === 'zone' && (place.zone === head.zone || (isLeg(place) && isLeg(head)));
+  const facing = heads.filter(isAlike).at(-1);
+  head.isGuess = !head.side;
+  head.side ??= otherSide(facing?.side);
+  if (isLeg(head)) head.end ??= facing?.end;
+}
+
 /** Un mot important de plus, avec tout ce qu'on avait dit de lui avant. */
 export function push(state, said) {
   const { scope } = state;
   const head = { ...state.next, isApart: state.isApart, ...said, ...(scope ? { isRemoved: true, isNone: scope.isNone } : {}) };
-  if (head.isOther) { // « l'autre oreille » : en face de celle déjà nommée
-    const isAlike = (place) => place.kind === 'zone' && (place.zone === head.zone || (isLeg(place) && isLeg(head)));
-    const facing = state.heads.filter(isAlike).at(-1);
-    head.isGuess = !head.side; // « l'autre patte, à l'arrière » : la suite peut le préciser
-    head.side ??= otherSide(facing?.side);
-    if (isLeg(head)) head.end ??= facing?.end;
-  }
+  if (head.isOther) face(state, head);
   state.heads.push(head);
   state.next = {};
   state.isApart = false;

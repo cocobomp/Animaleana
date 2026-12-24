@@ -2,7 +2,7 @@
 // nommé, ou en ajoute un. (src/sim/markHeads.js)
 
 import {
-  endNot, forgetArticle, hasSides, isHalf, isLeg, lastHead, lastZone, push, pushAgain, pushOther, readNewSentence, upcoming,
+  endNot, face, forgetArticle, hasSides, isHalf, isLeg, lastHead, lastZone, push, pushAgain, pushOther, readNewSentence, upcoming,
 } from './markReading.js';
 
 /** « le bout de la queue », « le bout de l'oreille » : un autre endroit que le mot tout seul, ou une petite tache. */
@@ -114,6 +114,7 @@ function placeMarking(state, token) {
     isOnly: named.isOnly || next.isOnly, // « ses chaussettes sont seulement derrière »
     isSettled: !since.length,
   });
+  if (next.isOther) face(state, named); // « the sock is on the wrong foot »
   if (isPlaced) { // « avec une étoile blanche sur le front » se lit comme « avec une tache blanche sur le front »
     const { isAnd, isWith, isCut, isBut } = named;
     since.forEach((colour) => Object.assign(colour, { hasMark: true, isAnd, isWith, isCut, isBut }));

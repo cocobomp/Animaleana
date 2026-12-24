@@ -284,7 +284,10 @@ const READERS = {
   there: (state) => { state.isZoneApart = false; }, // « pas de tache là » : à l'endroit de la dernière
   too: (state) => { Object.assign(lastHead(state) ?? {}, { isToo: true }); },
   degree: ({ next }, { degree }) => { next.degree = degree; },
-  filler: ({ next }, { isNoun }) => { if (isNoun) forgetArticle(next); }, // « la couleur de ses yeux » : deux yeux
+  filler: (state, { isNoun, isFix }) => {
+    if (isNoun) forgetArticle(state.next); // « la couleur de ses yeux » : deux yeux
+    if (isFix) endNot(state); // « pas noir plutôt gris »
+  },
   shape: (state, { isEnglish }) => { Object.assign((isEnglish ? undefined : lastHead(state)) ?? state.next, { isShaped: true }); },
   between: ({ next }) => { Object.assign(next, { isBetween: true, isOn: true }); },
   around: ({ next }) => {

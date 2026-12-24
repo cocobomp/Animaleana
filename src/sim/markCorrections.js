@@ -171,9 +171,9 @@ const isPlaceOnly = (part, isAlike) => part.zones.length > 0 && !part.colours.le
   && !part.isIgnored && (!part.isNewMark || part.isKnownMark || isAlike);
 
 /** Une couleur sans endroit : celle de la tache, et non celle de l'animal (« il est marron ») ni une tache de plus (« une noire »). */
-function isRecolouring(part, { isFix, isCopy, isGoingOn, isMarkSaid, isEvery }) {
+function isRecolouring(part, { isFix, isCopy, isPut, isGoingOn, isMarkSaid, isEvery }) {
   const { first, zones, colours, isRemoved, isResized, isNewMark, isKnownMark, isCoat, shade } = part;
-  const isOneMore = isNewMark && !isKnownMark && !(isEvery && first.isIs) && !(isFix && !isCopy); // mais « j'ai dit une tache blanche »
+  const isOneMore = isNewMark && !isKnownMark && !(isEvery && (first.isIs || isPut)) && !(isFix && !isCopy); // mais « j'ai dit une tache blanche »
   if (zones.length || isRemoved || isResized || isOneMore) return false;
   const isIt = !first.who || first.who === 'it' || (first.who === 'elle' && (isFix || isMarkSaid));
   if (!colours.length) return isIt && !!first.tone;
@@ -193,6 +193,8 @@ function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial, isRemovin
     const moved = meant.filter((mark) => colours.some((color) => isColoured(mark, color)));
     return { ...read, orders: [...moved.map(takeOff), ...read.orders] };
   }
+  const isThere = ({ do: what, ...spot }) => what === 'add' && marks.some((mark) => isSameLimb(mark, spot) && isMet(mark, spot) && isColoured(mark, spot.color));
+  if (isRemoving && part.isOnly && read.orders.every(isThere)) return { orders: [] }; // « pas derrière, que devant » : elles y sont déjà
   if (isCopy || part.isNewMark || !(isFix || isPut)) return read;
   const orders = read.orders.flatMap((order) => {
     if (order.do !== 'add') return [order];

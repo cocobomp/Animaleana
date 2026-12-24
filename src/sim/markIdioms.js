@@ -76,7 +76,7 @@ function skipShaky(token, i, tokens) {
   if (!token.isShaky) return token;
   const [before, after] = [tokens[i - 1], tokens[i + 1]];
   if (token.isBehind && tokens[i - 2]?.kind === 'mark') return { kind: 'unknown' };
-  const isAnnounced = ['article', 'of', 'on', 'other', 'side', 'colour', 'tone', 'size'].includes(before?.kind);
+  const isAnnounced = ['article', 'of', 'on', 'other', 'side', 'colour', 'tone', 'size', 'coat'].includes(before?.kind);
   const isDescribed = ['side', 'colour', 'tone', 'is'].includes(after?.kind);
   return (isAnnounced && before.isEnglish === token.isEnglish) || isDescribed ? token : { kind: 'unknown' };
 }

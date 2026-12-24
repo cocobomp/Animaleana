@@ -33,6 +33,7 @@ function linkCost(before, head) {
   if (before.kind === head.kind) {
     if (before.isRemoved !== head.isRemoved || isComplete(before)) return Infinity;
     if (before.kind === 'zone' && before.isSame) return Infinity; // « une autre sur le dos, le ventre blanc »
+    if (before.usual && !head.usual && head.hasArticle && !isPlaced(head)) return Infinity; // « une étoile et les oreilles noires » : elle est blanche
     if (before.isNamed && !head.hasMark) return Infinity; // « a white spot and a brown tail » : la tache n'est pas marron
     if (head.kind === 'colour' && head.isClause) return Infinity; // « il a du noir, il a du blanc sur le ventre »
     if (head.kind === 'colour') return COST.layered + (head.hasMark ? COST.newMark : 0);

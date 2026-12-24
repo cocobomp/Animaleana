@@ -98,4 +98,19 @@ describe('les troncs du chemin de balade', () => {
     }
     setLang('fr');
   });
+
+  it('choisi dans le menu : la flèche montre le tronc n° 1 jusqu\'au départ ; descendre l\'enlève', async () => {
+    const { FreeJumps } = await import('../src/game/FreeJumps.js');
+    const marker = { target: null, show(at) { this.target = at; }, hide() { this.target = null; } };
+    const said = [];
+    const jumps = Object.assign(Object.create(FreeJumps.prototype), {
+      game: { marker, ui: {} }, logs: [{ x: 4, z: 9 }, { x: 20, z: 1 }], cross: null, isInvited: false, hud: { stop() {}, say: (text) => said.push(text) },
+    });
+    jumps.invite('Suis la flèche');
+    expect(said).toEqual(['Suis la flèche']);
+    expect(marker.target).toMatchObject({ x: 4, z: 9 });
+    jumps.cancel();
+    expect(marker.target).toBeNull();
+    expect(jumps.isInvited).toBe(false);
+  }, 60000);
 });

@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { Thumbs, disposeDeep, thumbKey, samplePoints, aboveGround, scaleAbout } from './thumbs.js';
 import { GEAR, COLORS, BLANKET_COLORS } from '../sim/gear.js';
 import { withTexScale } from './gfx.js';
+import { groundworkThumb } from './groundworkThumbs.js';
 import { tackModel } from './models/tackModels.js';
 import { buildGear, removeGear } from './gearModels.js';
 import { buildAnimalModel, disposeModel } from './models/animalModel.js';
@@ -337,6 +338,7 @@ function gearThumb(spec) {
     g.add(helmet);
     return { object: g, dir: [1, 0.5, 1.1], ground: 0, keep: true };
   }
+  if (def.slot === 'hand') return groundworkThumb(def.type, color);
   if (def.type === 'leash') {
     const g = new THREE.Group();
     g.add(plinth());

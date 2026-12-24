@@ -1,0 +1,20 @@
+Nuages du ciel — découpés dans trois photos de ciel de Poly Haven (https://polyhaven.com)
+Fichiers du jeu : public/textures/nuages.webp et nuages-1024.webp (tools/decor/nuages.mjs)
+
+- Kloofendal 48d Partly Cloudy (Pure Sky) : Greg Zaal, ciel retouché par Jarod Guest
+  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- Rural Asphalt Road : Alexander Scholten
+  https://polyhaven.com/a/rural_asphalt_road
+- Rosendal Plains 2 : Dimitrios Savva (photographie), Jarod Guest (traitement)
+  https://polyhaven.com/a/rosendal_plains_2
+
+Licence : CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+https://polyhaven.com/license
+
+Tous les assets de Poly Haven sont publiés sous CC0 : ils sont dans le domaine public,
+utilisables pour tout usage, commercial compris, sans attribution obligatoire.
+Nous remercions néanmoins leurs auteurs.
+
+Texte légal complet de la CC0 1.0 :
+https://creativecommons.org/publicdomain/zero/1.0/legalcode

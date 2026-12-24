@@ -48,23 +48,24 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const last = ['newLight', 'trueShadows', 'droppings'];
-    const before = ['babies', 'blackFur', 'mix', 'myPet', 'moreBreeds'];
-    expect(news.NEWS_ID).toBe('cheval23');
-    expect(keys('cheval22')).toEqual(last);
-    expect(keys('cheval21')).toEqual([...last, ...before.slice(0, 2)]);
-    expect(keys('cheval20')).toEqual([...last, ...before]);
+    const last = ['realSky'];
+    const before = ['groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'mix', 'myPet', 'moreBreeds'];
+    expect(news.NEWS_ID).toBe('cheval25');
+    expect(keys('cheval24')).toEqual(last);
+    expect(keys('cheval23')).toEqual([...last, ...before.slice(0, 2)]);
+    expect(keys('cheval22')).toEqual([...last, ...before.slice(0, 5)]);
+    expect(keys('cheval21')).toEqual([...last, ...before.slice(0, 7)]);
     // (plus ancienne, ou jamais vue : au plus les cinq dernières listes)
-    const five = [...last, ...before, 'allFur', 'neckRope', 'dogFur'];
+    const five = [...last, ...before];
     for (const seen of ['cheval10', 'cheval2', undefined]) expect(keys(seen)).toEqual(five);
     expect(keys(news.NEWS_ID)).toEqual([]);
   });
 
   it('au plus six lignes, pas un mur de texte : les nouveautés à jouer d\'abord, puis les retouches de l\'image', () => {
     const keys = (seen) => news.briefNews(news.freshNews(seen)).map((n) => n.key);
-    expect(keys(undefined)).toEqual(['babies', 'mix', 'myPet', 'moreBreeds', 'neckRope', 'newLight']);
-    expect(keys('cheval21')).toEqual(['babies', 'newLight', 'trueShadows', 'droppings', 'blackFur']);
-    expect(keys('cheval22')).toEqual(['newLight', 'trueShadows', 'droppings']);
+    expect(keys(undefined)).toEqual(['groundwork', 'western', 'babies', 'mix', 'myPet', 'moreBreeds']);
+    expect(keys('cheval21')).toEqual(['groundwork', 'western', 'babies', 'realSky', 'newLight', 'trueShadows']);
+    expect(keys('cheval23')).toEqual(['groundwork', 'western', 'realSky']);
     expect(news.MAX_LINES).toBe(6);
   });
 
@@ -101,19 +102,20 @@ describe('quoi de neuf', () => {
   });
 
   it('📷 la photo de son animal : annoncée sur le site, pas dans l\'appli des stores (elle n\'y est pas)', () => {
-    const keys = () => news.newsFor(news.freshNews('cheval20')).map((n) => n.key).slice(3); // (après « cheval23 »)
-    expect(keys()).toEqual(['babies', 'blackFur', 'mix', 'myPet', 'moreBreeds']);
+    const keys = () => news.newsFor(news.freshNews('cheval20')).map((n) => n.key);
+    const onSite = keys();
+    expect(onSite).toContain('myPet');
     const site = globalThis.location;
     globalThis.location = { protocol: 'capacitor:' };
-    expect(keys()).toEqual(['babies', 'blackFur', 'mix', 'moreBreeds']);
+    expect(keys()).toEqual(onSite.filter((k) => k !== 'myPet'));
     globalThis.location = site;
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval23 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval25 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
+      for (const k of ['realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

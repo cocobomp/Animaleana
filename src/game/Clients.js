@@ -593,7 +593,7 @@ export class Clients {
     if (g.ui.isBlocking() || this.visitor?.visit && !this.visitor.visit.auto) return;
     // Pas au milieu d'une activité (reprise de dressage, parcours, barrage…) : la fenêtre cachait la carrière
     // et mettait les résultats en attente. Elle reviendra plus tard.
-    if (g.activities?.active) return;
+    if (g.activities?.active || g.groundwork?.active) return; // (🐴 ni pendant le travail à pied)
     // Ni à cheval (la fenêtre arrivait pile quand on montait et bloquait le cheval), ni pendant qu'on charge
     // un voyage, ni tout de suite après une autre fenêtre (on vient d'en fermer une : on souffle un peu).
     if (g.player?.mount || g.tripFlow?.loading || g.tripFlow?.journey) return;

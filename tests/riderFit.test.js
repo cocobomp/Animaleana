@@ -40,6 +40,7 @@ beforeAll(async () => {
     ...(await import('../src/game/gearModels.js')),
     ...(await import('../src/game/models/avatarModel.js')),
     ...(await import('../src/game/models/avatarBody.js')),
+    ...(await import('../src/game/models/avatarRig.js')),
     ...(await import('../src/game/Player.js')),
     ...(await import('../src/game/Activities.js')),
     ...(await import('../src/sim/profile.js')),
@@ -360,6 +361,24 @@ describe('cavalier sur le cheval réaliste', () => {
     }
     md.dispose();
   }, 120000);
+
+  it('au lasso, avec des rênes western : la main droite reste où l\'épreuve la mène, la gauche tient les rênes au milieu', () => {
+    const { md, e, pl } = mounted('selle_francais', 'saddleWestern', 'bridleWestern');
+    const { arms, hands, root } = pl.avatar;
+    const hand = (i) => root.worldToLocal(hands[i].getWorldPosition(new THREE.Vector3()));
+    pl.speed = e.speed = 0;
+    pl.lateUpdate(1 / 60);
+    pl.reinHand = 0;
+    M.armIK(pl.avatar, 1, arms[1].position.clone().add(new THREE.Vector3(-0.05, 0.42, 0.06)), new THREE.Vector3(-1, 0.1, 0.1), 1);
+    pl.scene.updateMatrixWorld(true);
+    const raised = hand(1);
+    pl.afterSessions();
+    pl.scene.updateMatrixWorld(true);
+    expect(hand(1).distanceTo(raised), 'la main du lasso').toBeLessThan(0.02);
+    expect(Math.abs(hand(0).x), 'la main des rênes').toBeLessThan(0.05);
+    expect(hand(0).y, 'la main des rênes, sous l\'épaule').toBeLessThan(raised.y - 0.3);
+    md.dispose();
+  }, 60000);
 
   it.each(['ado_fille2', 'ado_garcon1'])('vrai personnage (%s) : assis sur la selle, pas dedans, et les genoux ne s\'ouvrent pas', async (character) => {
     const human = await loadHumanGltf(character);

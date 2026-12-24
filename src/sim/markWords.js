@@ -180,7 +180,7 @@ export function readWords(text, marks = null) {
   parts.forEach(relate);
   settleUsual(parts);
   const isUndone = heads.some(({ isReminder, isRemoved }) => isReminder && isRemoved);
-  const isSaid = isUndone || parts.some(({ zones, colours }) => zones.length && colours.length) || words.some(({ isFix }) => isFix);
+  const isSaid = isUndone || parts.some(({ zones, colours }) => zones.length && colours.length);
   const isOnlyTalk = !isSaid && isStory(words);
   const read = marks && !isOnlyTalk ? readCorrections(parts, { marks: known, words, isUndone }) : parts.map(readPart);
   const orders = read.flatMap((part) => part.orders);

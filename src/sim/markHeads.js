@@ -3,8 +3,8 @@
 
 import { PLACE_READERS } from './markPlaces.js';
 import {
-  endNot, endRemove, forgetArticle, isStatement, lastHead, lastZone, push, pushBare, pushOther, readNewSentence, separate, startReading,
-  upcoming,
+  NOWHERE, endNot, endRemove, forgetArticle, isStatement, lastHead, lastZone, push, pushBare, pushOther, readNewSentence, separate, startClause,
+  startReading, upcoming,
 } from './markReading.js';
 import { neighbour } from './markRules.js';
 
@@ -60,8 +60,9 @@ function readHas(state, token) {
     return;
   }
   if (token.typed !== 'a') next.isIs = false;
-  const isSubject = !!next.who || state.tokens[state.at - 1]?.kind === 'unknown'; // « mon haflinger a… »
-  Object.assign(next, { isHas: true, isWorn: !!next.who, isClause: next.isClause || isSubject });
+  const isSaid = next.who || token.typed === 'ya' || tokensBefore(state, 1)?.kind === 'unknown'; // « mon haflinger a… », « il y a… »
+  if (isSaid && !next.isOnly) startClause(state);
+  Object.assign(next, { isHas: true, isWorn: !!next.who });
   if (!next.isIs) next.who = undefined; // mais « he is a light brown colour »
   readArticle(state, token);
 }
@@ -99,7 +100,8 @@ function turn(state, link) {
 function readPut(state) {
   if (state.scope?.isUsed) state.scope = null;
   const isRelative = state.next.isOnly || tokensBefore(state, 1)?.typed === 'qui'; // « l'oreille que t'as faite en noir », « … qui fait le tour du cou »
-  Object.assign(state.next, { who: undefined, isClause: !isRelative });
+  if (!isRelative) startClause(state);
+  state.next.who = undefined;
 }
 
 /** « pas noire » ; mais « l'œil droit, rien », « right eye nothing » : ce qui précède. */
@@ -120,8 +122,9 @@ function readUnknown(state, { isKeep, typed }) {
   if (next.who && next.isOf) next.isOf = false; // « le chat de mamie est noir »
   else if (!isBreed && (before?.kind !== 'is' || after === 'of')) next.who = undefined;
   if (before?.kind === 'size' && !next.isCompared && after !== 'colour') next.size = undefined; // « mon petit garçon », « petite précision »
-  const isThere = typed === 'there' && ['is', 'has'].includes(after); // « there is a black spot… »
-  Object.assign(next, { degree: undefined, isWorn: false, isKept: next.isKept || isKeep, isClause: next.isClause || isThere });
+  if (typed === 'there' && ['is', 'has'].includes(upcoming(state, ['filler'])?.kind)) startClause(state); // « there should be a black spot… »
+  const isAfterAll = !['zone', 'side', 'end', 'tip', 'size', 'colour', 'tone', 'mark', 'unknown'].includes(after); // « jusqu'au milieu » ; mais « sur sa jolie oreille »
+  Object.assign(next, { degree: undefined, isWorn: false, isKept: next.isKept || isKeep }, isAfterAll ? NOWHERE : {});
   forgetArticle(next);
 }
 
@@ -305,7 +308,10 @@ const READERS = {
     endNot(state);
     state.next.isOnly = true;
   },
-  forgot: ({ next }) => { Object.assign(next, { isWorn: false, who: undefined, isClause: true }); }, // « il a mis ses bottes », « il manque… »
+  forgot: (state) => { // « il a mis ses bottes », « il manque… »
+    Object.assign(state.next, { isWorn: false, who: undefined });
+    startClause(state);
+  },
   there: (state) => { state.isZoneApart = false; }, // « pas de tache là » : à l'endroit de la dernière
   too: (state) => { Object.assign(lastHead(state) ?? state.next, { isToo: true }); },
   degree: ({ next }, { degree }) => { next.degree = degree; },
@@ -315,9 +321,10 @@ const READERS = {
   },
   shape: (state, { isEnglish }) => { Object.assign((isEnglish ? undefined : lastHead(state)) ?? state.next, { isShaped: true }); },
   between: ({ next }) => { Object.assign(next, { isBetween: true, isOn: true }); },
-  around: ({ next }) => {
-    next.isAround = true;
-    forgetArticle(next);
+  around: (state) => {
+    if (tokensBefore(state, 1)?.kind === 'article') state.isZoneApart = true; // « … le tour de ses yeux est noir »
+    state.next.isAround = true;
+    forgetArticle(state.next);
   },
 };
 

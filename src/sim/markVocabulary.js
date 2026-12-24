@@ -145,6 +145,7 @@ const SMALL_WORDS = [
   [{ kind: 'article', isOwn: true }, '', 'his her its my your their'],
   [{ kind: 'same' }, 'celle celles celui ceux cel', 'ones'],
   [{ kind: 'and' }, 'et puis ensuite', 'and then'],
+  [{ kind: 'and', isCopy: true }, 'ainsique', ''], // « ainsi que », « c'est-à-dire » : de la même couleur
   [{ kind: 'and', isWith: true }, 'avec avek aveque avecque avc', 'with wit wiv wiht'],
   [{ kind: 'but' }, 'mais', 'but'],
   [{ kind: 'instead' }, 'lieu lieux aulieu', 'instead insted'],
@@ -158,7 +159,7 @@ const SMALL_WORDS = [
   [{ kind: 'only', isFix: true }, 'seulement juste', 'only just'],
   [{ kind: 'filler' }, 'qui tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
   [{ kind: 'filler', isNoun: true }, 'couleur interieur exterieur partie', 'color colour part'],
-  [{ kind: 'filler' }, 'tricolore bicolore mettre ajouter faire peindre peux peut pouvez pourrai pourrais pourrait pourriez', 'can could would'],
+  [{ kind: 'filler' }, 'tricolore bicolore faire peindre peux peut pouvez pourrai pourrais pourrait pourriez', 'can could would should must'],
   [{ kind: 'filler' }, 'alors moi ca cela dernier derniere', 'last'],
   // Des mots de politesse ou d'hésitation : la phrase se lit sans eux.
   [{ kind: 'silent' }, 'euh heu ben bah donc oui ok okay bonjour salut coucou ecoute attends stp svp merci voila hein genre bref mdr lol', 'well yes yeah hello hi hey um uh please pls plz thanks thank thx'],
@@ -190,7 +191,7 @@ const VERBS = [
   [{ kind: 'remove' }, 'vire virer viree degage degager gomme gommer annule annuler', ''],
   [{ kind: 'remove' }, 'efface effacer effacez ote oter', ''],
   [{ kind: 'remove', isAfter: true }, '', 'off away rid'], // « take the white off his paws »
-  [{ kind: 'put' }, 'mets met mettez mette mettes ajoute ajoutez rajoute pose poser veux veut voudrais voudrait voulait aimerais', 'put add'],
+  [{ kind: 'put' }, 'mets met mettez mette mettes mettre metre ajoute ajoutez ajouter rajoute rajouter pose poser veux veut voudrais voudrait voulait aimerais', 'put add'],
   [{ kind: 'put' }, 'fais fait fasse fasses peins peint colorie dessine', 'make made paint painted draw drawn'],
   [{ kind: 'forgot' }, 'oublie oublier oublies oubliez manque', 'forget forgot forgotten missed missing didnt havent'],
   [{ kind: 'forgot' }, 'mis mi mise vu voit vois voi', 'see seen'],

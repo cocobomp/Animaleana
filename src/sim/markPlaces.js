@@ -16,7 +16,7 @@ const WITHIN = { paw: ['leg'], blaze: ['muzzle', 'forehead', 'head'], muzzle: ['
 function isPrecision(state) {
   const { next, heads } = state;
   const after = upcoming(state, ['side', 'end', 'article'])?.kind;
-  return !next.isAnd && !next.isCut && !heads.at(-1).isAnd && ['stop', undefined].includes(after); // mais « … sauf la droite »
+  return !next.isAnd && !next.isCut && !heads.at(-1).isAnd && ['stop', 'subject', 'put', 'forgot', undefined].includes(after); // mais « … sauf la droite »
 }
 
 /** « oreille gauche », « left ear » ; tout seul, c'est le même endroit de ce côté (« … et la droite »). */

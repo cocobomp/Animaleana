@@ -84,7 +84,7 @@ export function isStory(words) {
     return verb?.kind === 'unknown' && !verb.isCopy && !verb.isFix && !verb.isSwap; // mais « elle descend sur la joue »
   };
   const isDone = (i) => words[i].typed === 's' && words[i + 1]?.kind === 'is' && words[i + 2]?.kind === 'unknown'; // « elle s'est blessée »
-  if (words.some(({ isSwap, isKeep }) => isSwap || isKeep)) return false; // « tu peux inverser les oreilles »
+  if (words.some(({ isSwap, isKeep, isFix, kind }) => isSwap || isKeep || (isFix && kind === 'unknown'))) return false; // « tu peux inverser les oreilles », « je me suis trompé »
   return words.some((word, i) => word.isStory || isDone(i) || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
 }
 

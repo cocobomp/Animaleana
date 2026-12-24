@@ -135,8 +135,16 @@ export function endRemove(state) {
 }
 
 /** Où et combien, dits à moitié (« blanche jusqu'en haut, et… », « the left one, … ») : cela ne compte plus. */
-const UNFINISHED = ['isOn', 'isOf', 'isAt', 'isNear', 'isUpTo', 'isAround', 'isBetween', 'isWhole', 'hasMarks', 'isMany', 'count', 'isNew'];
-const NOTHING_SAID = Object.fromEntries(UNFINISHED.map((key) => [key, undefined]));
+const unsaid = (keys) => Object.fromEntries(keys.map((key) => [key, undefined]));
+export const NOWHERE = unsaid(['isOn', 'isOf', 'isAt', 'isNear', 'isUpTo', 'isAround', 'isBetween']);
+const NOTHING_SAID = { ...NOWHERE, ...unsaid(['isWhole', 'hasMarks', 'isMany', 'count', 'isNew']) };
+
+/** « … elle a », « … il manque », « … mets » : une autre phrase commence, même sans virgule. */
+export function startClause(state) {
+  pushBare(state);
+  state.next.isClause = true;
+  state.isZoneApart = true;
+}
 
 /** Une séparation : ce qui suit ne se rapporte plus au mot d'avant. */
 export function separate(state, link) {

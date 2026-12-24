@@ -18,10 +18,12 @@ const EXPRESSIONS = [
   [/\bs ?['’]?il (?:te|vous) pl[a-z]+/g, ' '], [/\bje (?:crois|pense)(?: que?\b)?|\bj(?:crois|pense)(?: que?\b)?/g, ' '],
   [/\btu (?:sais|vois)\b(?! (?:pas?|que?|quoi|plus)\b)/g, ' '], [/\bi (?:think|guess)\b(?: that\b)?|\byou (?:know|see)\b/g, ' '],
   [/\b(?:sur|dans) (?:la|sa|ma|cette) (?:photo|foto|image)\b|\b(?:in|on) (?:the|this|his|her|my) (?:photo|picture|pic)\b|\bin real life\b/g, ' '],
-  [/\b(?:et )?c ?['’]?est tout\b(?=\s*(?:$|[.,;:!?]))/g, ' '], [/\bquoi\b(?=\s*(?:$|[.,;:!?]))/g, ' '], [/\ben vrai\b|\bc ?['’]?est a dire\b/g, ' '],
+  [/\b(?:et )?c ?['’]?est tout\b(?=\s*(?:$|[.,;:!?]))/g, ' '], [/\bquoi\b(?=\s*(?:$|[.,;:!?]))/g, ' '], [/\ben vrai\b/g, ' '],
   // « ma fille dit que… », « la maîtresse a dit que… », « my mum says… »
   [/\b(?:(?:ma|mon|notre|la|le|my|his|her) )?\w+ (?:a |me |m ['’]?a |has )?(?:dit?|says?|said|thinks?) (?:que?\b|that\b)/g, ' '], [/\bd ?['’]?accord\b|\bnormalement\b/g, ' '], [/^\s*au fait\b/g, ' '],
-  [/\b(av|avant|arr?|arriere|ant|post)\.? g\b/g, '$1 gauche'], [/\b(av|avant|arr?|arriere|ant|post)\.? d\b/g, '$1 droite'],
+  [/^\s*(?:(non|nan|nn|no|nope)|oui|ouais|ui|yes|yeah|ok|okay)[, ]+(?:mais|but)\b/g, '$1 '], // « non mais l'autre » : non, l'autre
+  [/\b(av|avant|arr?|arriere|ant|post|oreille|oeil|joue|patte|cuisse|epaule)\.? g\b/g, '$1 gauche'],
+  [/\b(av|avant|arr?|arriere|ant|post|oreille|oeil|joue|patte|cuisse|epaule)\.? d\b(?!['’]| (?:avant|arriere|en)\b)/g, '$1 droite'],
   [/\b(av|arr?|ant|post|gche?|drt?e?|gde?|pte?)\./g, '$1 '], // « patte arr. gauche »
   [/\bmarque (?:blanche )?en[ -]tete\b/g, 'entete'], [/(^\s*|[.,;:!?\n]\s*|\bet )en[ -]tete\b/g, '$1entete'], [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
   [/\braie[ -]de[ -]mulet\b/g, 'raiedemulet'], [/\ben fait?e?\b/g, 'enfait'], [/\bother way (?:a)?round\b/g, 'opposite'],
@@ -36,7 +38,7 @@ const EXPRESSIONS = [
   [/\btout au? fait\b/g, 'vraiment'], [/\b[cs]ett?e\b/g, 'cette'], [/\bau? la place\b(?! d)|\binstead\b(?! of)/g, 'enechange'],
   [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\bso (?:is|are|does|do|has|have)\b/g, 'likewise'], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
-  [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
+  [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b|\bc ?['’]?est au? dire\b|\bas well as\b/g, 'ainsique'],
   // Le blanc de sa liste descend jusqu'aux lèvres.
   [/\bboi[a-z]* (?:dans (?:son|le|du) blanc|(?:d[eu]s?|aux?) (?:la |l['’ ]|deux |2 )?(?:naseau|nazeau|levre)[a-z]*)\b/g, 'et buvant'],
   [/\bi(?= (?:son|sont|est|e)\b)/g, 'il'], [/\bele?\b/g, 'elle'],
@@ -45,7 +47,7 @@ const EXPRESSIONS = [
 /** Les petits mots écrits au son, dont les règles ont besoin tels quels. */
 const SHORT_WORDS = {
   ke: 'que', ki: 'qui', kil: 'qu il', quil: 'qu il', kel: 'qu elle', kelle: 'qu elle', koi: 'quoi', alor: 'alors', mintenan: 'maintenant', mtn: 'maintenant',
-  san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi', teh: 'the', th: 'the', da: 'the',
+  san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi', oci: 'aussi', osi: 'aussi', teh: 'the', th: 'the', da: 'the',
 };
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
 const NOUNS = ['zone', 'mark', 'other', 'tip'];
@@ -81,8 +83,16 @@ function settleLanguage(tokens) {
   const isEnglish = count((token) => token.isEnglish) > count((token) => token.word && !token.isEnglish && !token.isShared);
   return tokens.map((token) => {
     if (token.isShared) return { ...token, isEnglish };
+    if (token.typed === 'on' && !isEnglish) return { kind: 'unknown', typed: 'on' }; // « on voit que… »
     return token.isGuess && !!token.isEnglish !== isEnglish ? { kind: 'unknown', typed: token.typed } : token;
   });
+}
+
+const STATEMENTS = ['is', 'has', 'put', 'not', 'remove', 'forgot'];
+/** « et la tache est trop grande » : « et » ne fait que commencer la phrase ; mais « et la droite », c'est la droite aussi. */
+function dropStarter(words) {
+  const isStarter = words[0]?.kind === 'and' && words.some(({ kind, isFix }) => isFix || STATEMENTS.includes(kind));
+  return isStarter ? words.slice(1) : words;
 }
 
 /** Les mots d'une phrase, avec ce qu'ils veulent dire ; aucun si ce n'en est pas une. */
@@ -91,5 +101,5 @@ export function readTokens(text) {
   if (CODE.test(start)) return [];
   const words = (joinWords(plain(start)).match(WORDS_AND_SIGNS) ?? []).map(toToken).filter(({ kind }) => kind !== 'silent');
   const said = words.map(({ kind }) => kind !== 'stop');
-  return settleLanguage(words.slice(Math.max(said.indexOf(true), 0), said.lastIndexOf(true) + 1)); // « annule !!! »
+  return settleLanguage(dropStarter(words.slice(Math.max(said.indexOf(true), 0), said.lastIndexOf(true) + 1))); // « annule !!! »
 }

@@ -480,7 +480,7 @@ float catFaceStripes(vec3 p, CatR r, float n2) {
   return max(fh * max(m, foot * 0.7) * (0.7 + 0.3 * n2), cheek * max(line, jowl * smoothstep(0.5, 1.0, back) * 0.85));
 }
 // Couleur de la robe à un endroit du corps (repos).
-vec3 catCoat(vec3 p, vec4 part) {
+vec3 catCoat(vec3 p, vec4 part, vec2 fromAfar) {
   CatR r = catRegions(p, part);
   vec3 sd = vec3(cSeed, cSeed * 0.37, cSeed * 0.71);
   float n1 = cmpNoise(r.q * 4.0 + sd);
@@ -517,8 +517,8 @@ vec3 catCoat(vec3 p, vec4 part) {
     s = mix(s, tring, r.tail);
     // (sur les mèches, cPlain : traits plus larges, plus sombres et au bord fondu — un bord net se casserait en tirets)
     // (de loin, farCoat.js : rayures fondues dans les touffes, moins noires — sinon des traits de feutre)
-    float far = fcFar * (1.0 - cPlain);
-    s += far * (fcA.x - 0.5) * 1.3;
+    float far = fromAfar.x * (1.0 - cPlain);
+    s += far * (fromAfar.y - 0.5) * 1.3;
     float stripe = smoothstep(mix(0.25, -0.35, max(cPlain, far)), mix(0.8, 0.85, cPlain) + 0.35 * far, s + (n2 - 0.5) * 0.6 * (1.0 - 0.6 * cPlain)) * (0.68 + 0.32 * max(n1, cPlain));
     stripe *= 1.0 - 0.22 * far;
     stripe *= (1.0 - r.under * 0.8) * (1.0 - r.muzzle) * (1.0 - r.chin);
@@ -698,7 +698,7 @@ if (cOn > 0.5) {
   float hairReach = mix(0.011, 0.004, vCmpPart.z) * hairK * (1.0 - cPlain);
   // (une seule lecture : une deuxième, pour mêler les poils au bord des rayures, coûtait un tiers de l'image en gros plan)
   fcRead(vCmpPos, hairDir);
-  vec3 coat = catCoat(vCmpPos - hairDir * (tuftN * 0.4 + hairN * 1.6) * hairReach, vCmpPart);
+  vec3 coat = catCoat(vCmpPos - hairDir * (tuftN * 0.4 + hairN * 1.6) * hairReach, vCmpPart, vec2(fcFar, fcA.x));
   detail = mix(detail, 1.0 + (detail - 1.0) * 0.45, hairK);
   detail *= 1.0 + hairK * (0.42 * hairN + 0.16 * tuftN);
   detail = mix(detail, 1.0, cPlain);

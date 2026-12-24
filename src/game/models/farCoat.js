@@ -73,6 +73,15 @@ export function farUniforms(species) {
 export const hasFringe = (quality = gfx.quality) => quality === 'high';
 
 /**
+ * Robe de loin allégée : chien, chat et lapin sur téléphone. À 8 m, leurs triangles sont plus petits qu'un pixel, et
+ * chaque calcul s'y refait plusieurs fois : mesuré, un chat y coûtait moitié plus cher. Il reste l'essentiel : touffes,
+ * blanc crème et rosé, mèches du poil noir, poussière. Valeurs : bosses du contour, de part et d'autre de la peau (0 :
+ * aucune, un chat ou un lapin est trop petit pour qu'on les voie).
+ */
+const LIGHT_LUMPS = { dog: 1.4, curly: 1.4, cat: 0, rabbit: 0 };
+export const isLightCoat = (species, quality = gfx.quality) => species in LIGHT_LUMPS && !hasFringe(quality);
+
+/**
  * Prépare une matière de robe au contour percé de brins (bêtes poilues et petites : chien, chat, lapin, mouton).
  * Renvoie mat.
  */
@@ -87,66 +96,85 @@ uniform highp sampler3D fcTex;
 uniform vec4 fcSize;
 uniform vec4 fcForm;`;
 
-// (le gonflement suit de grosses touffes : la silhouette n'est plus lisse comme un ballon)
-const vertPuff = (mask) => /* glsl */ `
+// (le gonflement suit de grosses touffes, de from à to : la silhouette n'est plus lisse comme un ballon)
+const FULL_LUMPS = [-0.4, 2.4];
+const vertPuff = (mask, [from, to] = FULL_LUMPS) => /* glsl */ `
 float fcAway = smoothstep(${PUFF_FROM.toFixed(1)}, ${PUFF_FULL.toFixed(1)}, length(modelViewMatrix[3].xyz));
 if (fcAway > 0.0) {
   float fcTuft = textureLod(fcTex, position * fcSize.x * ${LUMP.toFixed(2)}, 0.0).x;
-  transformed += normal * (fcForm.w * clamp(${mask}, 0.0, 1.0) * fcAway * mix(-0.4, 2.4, fcTuft));
+  transformed += normal * (fcForm.w * clamp(${mask}, 0.0, 1.0) * fcAway * mix(${from.toFixed(1)}, ${to.toFixed(1)}, fcTuft));
 }`;
+const lightPuff = (species, mask) => (LIGHT_LUMPS[species] ? vertPuff(mask, [-LIGHT_LUMPS[species], LIGHT_LUMPS[species]]) : '');
 
-const FRAG_PARS = /* glsl */ `
-uniform highp sampler3D fcTex;
-uniform vec4 fcLook;
-uniform vec4 fcTone;
-uniform vec4 fcSize;
-uniform vec4 fcForm;
-// Posés par la robe de l'espèce : fcBody (x part de poil, y bas des membres, z dessous du corps, w dessus) et fcEdge (part
+// Variables de la robe de loin, locales à main() : globales, elles passaient par la mémoire une fois le shader traduit pour
+// la carte graphique d'un iPhone ou d'un Mac (WebGL y est réécrit en Metal), et un chat coûtait un tiers de plus.
+// Posées par la robe de l'espèce : fcBody (x part de poil, y bas des membres, z dessous du corps, w dessus) et fcEdge (part
 // du contour en brins : 0 sur les oreilles et les cornes, trop minces).
+const FRAG_LOCALS = /* glsl */ `
 vec4 fcBody = vec4(0.0);
 float fcEdge = 1.0;
 float fcFar = 0.0;
 float fcPx = 0.0;
-float fcWhite = 0.0;
 vec3 fcAt = vec3(0.0);
 vec4 fcA = vec4(0.5);
-vec4 fcB = vec4(0.5);
-// Lit le bruit en p (position de repos, m), poil couché vers d.
-void fcRead(vec3 p, vec3 d) {
-  fcAt = p;
-  fcPx = min(length(dFdx(p)), length(dFdy(p)));
-  fcFar = smoothstep(${PIXEL[0]}, ${PIXEL[1]}, fcPx);
-  fcA = texture(fcTex, (p - d * dot(p, d) * fcSize.w) * fcSize.x);
-  fcB = texture(fcTex, p * fcSize.y + 0.31);
-}
-// Peint la robe c.
-void fcPaint(inout vec3 c) {
-  float k = fcFar * fcBody.x;
-  fcWhite = smoothstep(0.2, 0.38, dot(c, vec3(0.2126, 0.7152, 0.0722)));
-  float t = mix(fcA.x, fcA.z, fcLook.w) * 2.0 - 1.0;
-  float b = fcB.y * 2.0 - 1.0;
-  float w = k * fcWhite;
-  c *= 1.0 + k * (fcLook.x * t * (1.0 - 0.45 * fcWhite) + fcLook.y * b);
+vec4 fcB = vec4(0.5);`;
+
+// Robe c peinte (k : part de robe de loin ; body, tufts, patches : fcBody, fcA, fcB).
+const FULL_TINT = /* glsl */ `
+void fcTint(inout vec3 c, float k, vec4 body, vec4 tufts, vec4 patches) {
+  float white = smoothstep(0.2, 0.38, dot(c, vec3(0.2126, 0.7152, 0.0722)));
+  float t = mix(tufts.x, tufts.z, fcLook.w) * 2.0 - 1.0;
+  float b = patches.y * 2.0 - 1.0;
+  float w = k * white;
+  c *= 1.0 + k * (fcLook.x * t * (1.0 - 0.45 * white) + fcLook.y * b);
   // (blanc : crème au creux des touffes, rosé sous le ventre, un peu retenu — un vrai poil blanc n'est pas du papier)
   c *= mix(vec3(1.0), vec3(1.0, 0.925, 0.83), w * (0.8 - 0.3 * t - 0.25 * b));
-  c *= mix(vec3(1.0), vec3(1.0, 0.865, 0.79), w * fcBody.z * fcTone.x);
+  c *= mix(vec3(1.0), vec3(1.0, 0.865, 0.79), w * body.z * fcTone.x);
   c *= 1.0 - w * fcLook.z;
   // (robe de couleur : dos plus soutenu, ventre plus terne et plus clair)
-  float dark = k * (1.0 - fcWhite);
-  c *= 1.0 - dark * fcTone.z * fcBody.w;
-  c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.16, 1.02, 0.86), dark * fcTone.w * fcBody.z);
+  float dark = k * (1.0 - white);
+  c *= 1.0 - dark * fcTone.z * body.w;
+  c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.16, 1.02, 0.86), dark * fcTone.w * body.z);
   // (robe noire d'une bête poilue, fringe : ses mèches prennent la lumière, un peu rousses ; multipliée, une nuance ne se
   // verrait pas sur du noir. Cheval et vache ont leur propre lustre.)
   float lock = clamp(0.5 + 0.7 * t, 0.0, 1.0);
   float night = k * step(1e-4, fcForm.z) * (1.0 - smoothstep(0.015, 0.07, dot(c, vec3(0.2126, 0.7152, 0.0722))));
   c += night * lock * lock * vec3(0.021, 0.0172, 0.0142);
   // (poussière du sol, en remontant du sabot)
-  c = mix(c, vec3(0.3, 0.232, 0.155) * (0.8 + 0.3 * b), k * fcTone.y * fcBody.y * (0.55 + 0.45 * t));
-}
-// Robe très claire ramenée dans le vrai (espèces sans la retenue de ruminantLook.js).
-void fcKnee(inout vec3 c) {
+  c = mix(c, vec3(0.3, 0.232, 0.155) * (0.8 + 0.3 * b), k * fcTone.y * body.y * (0.55 + 0.45 * t));
+}`;
+
+// Teinte d'une petite bête sur téléphone (voir isLightCoat).
+const LIGHT_TINT = /* glsl */ `
+void fcTint(inout vec3 c, float k, vec4 body, vec4 tufts, vec4 patches) {
+  float t = mix(tufts.x, tufts.z, fcLook.w) * 2.0 - 1.0;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  if (l > 0.3) c *= mix(1.0, (0.3 + (l - 0.3) * 0.74) / l, fcFar * fcBody.x);
+  float w = k * clamp((l - 0.2) * 5.5, 0.0, 1.0);
+  c *= (1.0 + k * fcLook.x * t - w * fcLook.z) * (1.0 - w * (0.8 - 0.3 * t + body.z * fcTone.x) * vec3(0.0, 0.085, 0.18));
+  c += k * clamp((0.07 - l) * 18.0, 0.0, 1.0) * max(t, 0.0) * vec3(0.021, 0.0172, 0.0142);
+  c = mix(c, vec3(0.3, 0.232, 0.155), k * fcTone.y * body.y * 0.55);
+}`;
+
+const PATCH_READ = '  b = texture(fcTex, p * fcSize.y + 0.31);\n';
+const fragPars = (isLight) => /* glsl */ `
+uniform highp sampler3D fcTex;
+uniform vec4 fcLook;
+uniform vec4 fcTone;
+uniform vec4 fcSize;
+uniform vec4 fcForm;
+// fcRead(p, d) : lit le bruit en p (position de repos, m), poil couché vers d. fcPaint(c), fcKnee(c) : peignent la robe c.
+#define fcRead(p, d) fcAt = p; fcLoad(p, d, fcPx, fcFar, fcA, fcB)
+#define fcPaint(c) fcTint(c, fcFar * fcBody.x, fcBody, fcA, fcB)
+#define fcKnee(c) fcSoften(c, fcFar * fcBody.x)
+void fcLoad(vec3 p, vec3 d, out float px, out float far, inout vec4 a, inout vec4 b) {
+  px = min(length(dFdx(p)), length(dFdy(p)));
+  far = smoothstep(${PIXEL[0]}, ${PIXEL[1]}, px);
+  a = texture(fcTex, (p - d * dot(p, d) * fcSize.w) * fcSize.x);
+${isLight ? '' : PATCH_READ}}${isLight ? LIGHT_TINT : FULL_TINT}
+// Robe très claire ramenée dans le vrai (espèces sans la retenue de ruminantLook.js).
+void fcSoften(inout vec3 c, float k) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  if (l > 0.3) c *= mix(1.0, (0.3 + (l - 0.3) * 0.74) / l, k);
 }`;
 
 // Relief des touffes et des muscles : la normale penche selon la pente de leur hauteur (comme une bumpMap).
@@ -180,9 +208,9 @@ const BUMP_F = /* glsl */ `
 // Contour duveteux : là où la peau tourne le dos à la caméra, des brins plus ou moins longs. (Lecture à niveau choisi :
 // au bord, la surface fuit, et les mipmaps n'y laisseraient qu'un gris moyen.)
 const FRINGE_PARS = /* glsl */ `
-float fcCover(float nv, float w) {
+float fcCover(float nv, float w, vec3 at) {
   if (w < 0.001 || nv > w * 1.5) return 1.0;
-  float s = fcLook.w > 0.5 ? 1.0 - textureLod(fcTex, fcAt * fcSize.x, 0.0).z : textureLod(fcTex, fcAt * fcSize.z, 0.0).a;
+  float s = fcLook.w > 0.5 ? 1.0 - textureLod(fcTex, at * fcSize.x, 0.0).z : textureLod(fcTex, at * fcSize.z, 0.0).a;
   return smoothstep(0.0, 0.5, nv / w - s);
 }`;
 
@@ -195,7 +223,7 @@ const FRINGE_F = /* glsl */ `
   float fcRound = dot(dFdx(vNormal), dFdx(-vViewPosition)) + dot(dFdy(vNormal), dFdy(-vViewPosition));
   float fcW = fcForm.z * fcFar * fcBody.x * fcEdge * step(0.0, fcRound);
   // (l'envers s'arrête un peu avant le bord : les brins y restent à jour ; dans un pli, il bouche le trou)
-  float fcCov = gl_FrontFacing ? fcCover(fcNv, fcW) : smoothstep(0.9, 1.4, fcNv / max(fcW, 1e-4));
+  float fcCov = gl_FrontFacing ? fcCover(fcNv, fcW, fcAt) : smoothstep(0.9, 1.4, fcNv / max(fcW, 1e-4));
   if (fcCov < 0.05) discard;
   // (alpha de l'image d'origine : seulement s'il découpe déjà, comme les cils)
   #ifdef USE_ALPHATEST
@@ -212,14 +240,16 @@ const FRINGE_F = /* glsl */ `
  * endroit du fragment shader où peindre.
  */
 export function addFarCoat(sh, { species, puff = '0.0', slot = null }) {
+  const isLight = isLightCoat(species);
   Object.assign(sh.uniforms, farUniforms(species));
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertPuff(puff)}`);
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n${isLight ? lightPuff(species, puff) : vertPuff(puff)}`);
   if (slot) sh.fragmentShader = sh.fragmentShader.replace(slot, 'fcPaint(diffuseColor.rgb);');
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+    .replace('#include <common>', `#include <common>\n${fragPars(isLight)}`)
+    .replace('void main() {', `void main() {\n${FRAG_LOCALS}`)
     .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${FRINGE_PARS}`)
-    .replace('#include <emissivemap_fragment>', `${BUMP_F}\n#include <emissivemap_fragment>`)
+    .replace('#include <emissivemap_fragment>', `${isLight ? '' : BUMP_F}\n#include <emissivemap_fragment>`)
     .replace('#include <opaque_fragment>', `${FRINGE_F}\n#include <opaque_fragment>`);
 }

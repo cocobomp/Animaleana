@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { gfx } from '../src/game/gfx.js';
-import { addFarCoat, FAR_COATS, farUniforms, hasFringe, withFringe } from '../src/game/models/farCoat.js';
+import { addFarCoat, FAR_COATS, farUniforms, hasFringe, isLightCoat, withFringe } from '../src/game/models/farCoat.js';
 import { FAR_NOISE_SIZE, farNoiseData, farNoiseTexture, tileNoise } from '../src/game/models/farNoise.js';
 
 const VERTEX = '#include <common>\n#include <begin_vertex>';
@@ -102,5 +102,49 @@ describe('shader de la robe de loin', () => {
     const height = f.match(/float fcH = [^;]+;/)[0];
     expect(height).not.toMatch(/fcFar|fcBody/);
     expect(f).toContain('float fcFace = fcFar * clamp(fcBody.x, 0.0, 1.0)');
+  });
+});
+
+describe('robe allégée des petites bêtes', () => {
+  const was = { quality: gfx.quality };
+  afterEach(() => Object.assign(gfx, was));
+  const SMALL = ['dog', 'curly', 'cat', 'rabbit'];
+  const reads = (glsl) => glsl.match(/= texture\(fcTex/g).length;
+
+  it('sur téléphone : une seule lecture du bruit et pas de relief, mais toujours des touffes et de la poussière', () => {
+    gfx.quality = 'low';
+    for (const species of SMALL) {
+      const { fragmentShader: f } = compile({ species });
+      expect(reads(f)).toBe(1);
+      expect(f).not.toContain('float fcH =');
+      expect(f).toContain('fcLook.x * t');
+      expect(f).toContain('fcTone.y * body.y');
+    }
+  });
+
+  it('sur téléphone : les bosses du contour ne grossissent pas la bête, et un chat ou un lapin n\'en a pas', () => {
+    gfx.quality = 'low';
+    for (const species of ['dog', 'curly']) {
+      const [, from, to] = compile({ species, puff: '1.0' }).vertexShader.match(/mix\((-?[\d.]+), ([\d.]+), fcTuft\)/);
+      expect(Number(from) + Number(to)).toBe(0);
+    }
+    for (const species of ['cat', 'rabbit']) expect(compile({ species, puff: '1.0' }).vertexShader).not.toContain('fcTuft');
+  });
+
+  it('les grandes bêtes gardent tout sur téléphone, et les petites sur ordinateur', () => {
+    gfx.quality = 'low';
+    for (const species of ['horse', 'cow', 'goat', 'sheep']) expect(isLightCoat(species)).toBe(false);
+    gfx.quality = 'high';
+    for (const species of SMALL) {
+      const { fragmentShader: f, vertexShader: v } = compile({ species, puff: '1.0' });
+      expect(reads(f)).toBe(2);
+      expect(f).toContain('float fcH =');
+      expect(v).toContain('fcTuft');
+    }
+  });
+
+  it('garde ses variables dans main() : globales, elles coûtaient un tiers de plus sur iPhone', () => {
+    const { fragmentShader: f } = compile({ species: 'horse' });
+    for (const name of ['vec4 fcBody', 'vec4 fcA', 'vec4 fcB', 'float fcFar']) expect(f.indexOf(`${name} =`)).toBeGreaterThan(f.indexOf('void main() {'));
   });
 });

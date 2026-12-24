@@ -7,8 +7,9 @@ import {
 } from './models/avatarModel.js';
 import { gaitFromSpeed, gaitWeights, gestureHeight, clipGait, stirrupFor } from './models/avatarMotion.js';
 import { rootToTorso, armIK } from './models/avatarRig.js';
-import { layRein, reinMesh, showReins } from './models/reinRibbons.js';
-import { REIN_HAND, alongNeck, holdWithOneHand } from './models/splitReins.js';
+import { reinMesh } from './models/reinRibbons.js';
+import { tieReins } from './models/riderReins.js';
+import { holdWithOneHand } from './models/splitReins.js';
 import { disposeModel } from './models/animalModel.js';
 import { navTarget } from './nav.js';
 import { ridesInNeckRope, tackEffects } from '../sim/gear.js';
@@ -28,6 +29,7 @@ import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
 import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
+import { PlaceGlide } from './placeGlide.js';
 import { RideSettle } from './rideSettle.js';
 import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
@@ -43,9 +45,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wornBy = (mount) => mount.worn ?? mount.data.gear ?? {};
 const _v = new THREE.Vector3();
 const _head = new THREE.Vector3();
-const _rA = new THREE.Vector3();
-const _rB = new THREE.Vector3();
-const _rC = new THREE.Vector3();
 const _gw = {};
 const _ray = new THREE.Vector3();
 
@@ -376,29 +375,7 @@ export class Player {
       return;
     }
     if (!this.reins) this.scene.add((this.reins = reinMesh()));
-    R.parent.updateWorldMatrix(true, false);
-    const bend = R.oneHand ? alongNeck(m.model, R) : null;
-    for (let r = 0; r < 2; r++) {
-      _rA.copy(R.points[r]).applyMatrix4(R.parent.matrixWorld);
-      // (main du même côté que l'anneau : anneau droit -> main droite ; en western, tout dans la main gauche ;
-      // reinHand : les deux dans une main, au lasso)
-      const side = R.points[r].x > 0 ? 0 : 1;
-      this.avatar.hands[this.reinHand ?? (R.oneHand ? REIN_HAND : side)].getWorldPosition(_rB);
-      _rC.lerpVectors(_rA, _rB, 0.5);
-      _rC.y -= Math.min(0.12, _rA.distanceTo(_rB) * 0.18);
-      layRein(this.reins, r, { from: _rA, mid: _rC, to: _rB, bend: bend?.(side ? -1 : 1) });
-    }
-    if (bend) this.hangTails(m, R, bend);
-    showReins(this.reins, R.oneHand ? 4 : 2, R.color);
-  }
-
-  /** Rênes western : leurs deux bouts libres retombent de la main (en _rB) sur les épaules du cheval. */
-  hangTails(m, R, bend) {
-    for (const [i, spot] of R.tails.entries()) {
-      _rA.copy(spot).applyMatrix4(m.model.body.matrixWorld);
-      _rC.lerpVectors(_rB, _rA, 0.45).setY(_rB.y - 0.05);
-      layRein(this.reins, 2 + i, { from: _rB, mid: _rC, to: _rA, bend: bend(i ? -1 : 1, true) });
-    }
+    tieReins(this.reins, m, { avatar: this.avatar, hand: this.reinHand });
   }
 
   /** Sans filet, avec sa cordelette : le dessus de la boucle passe par les deux mains (src/game/models/neckRope.js). */
@@ -1370,10 +1347,26 @@ export class CameraRig {
     this.short = 0;
     this.aside = 0;
     this.settle = new RideSettle(); // (en selle, elle passe derrière le cheval : rideSettle.js)
+    this.glide = new PlaceGlide(); // (elle suit sans à-coup celle qui monte ou descend : placeGlide.js)
+  }
+
+  /** Une valeur perdue (NaN) ne se répare jamais toute seule, et l'écran resterait noir : la vue repart derrière elle. */
+  recover(player) {
+    const { pos, aimAt } = this;
+    const eased = (this.curPitch ?? 0) + (this.ride ?? 0) + (this.courseK ?? 0) + (this.shotK ?? 0);
+    const sum = this.yaw + this.pitch + this.dist + this.short + this.aside + eased + pos.x + pos.y + pos.z + aimAt.x + aimAt.y + aimAt.z;
+    if (Number.isFinite(sum)) return;
+    this.settle.stop();
+    this.glide = new PlaceGlide();
+    pos.set(0, 0, 0); // (elle va tout de suite à sa place)
+    aimAt.set(0, 0, 0);
+    const yaw = Number.isFinite(player.heading) ? player.heading : 0;
+    Object.assign(this, { yaw, pitch: WALK_PITCH, dist: 7, short: 0, aside: 0, curPitch: undefined, ride: 0, courseK: 0, shotK: 0 });
   }
 
   update(dt, ctrl, player, world) {
     const { look, zoom, keyLook = { x: 0, y: 0 } } = ctrl;
+    this.recover(player);
     const touch = matchMedia('(pointer: coarse)').matches;
     this.yaw -= look.dx * (touch ? 0.009 : 0.006);
     this.yaw -= keyLook.x * dt * 2.2;
@@ -1385,7 +1378,10 @@ export class CameraRig {
     const sc = mount?.scale ?? 1;
     const riding = mount && this.mode === 'third' ? 1 : 0;
     if (!riding || !this.idleLook) this.settle.stop(); // (le doigt sur la vue : elle est à lui)
-    if (this.settle.isOn) this.yaw += wrapAngle(player.heading - this.yaw) * this.settle.step(dt);
+    if (this.settle.isOn) {
+      const lag = wrapAngle(player.heading - this.yaw);
+      this.yaw += lag * this.settle.step(dt, lag);
+    }
     this.ride = (this.ride ?? 0) + (riding - (this.ride ?? 0)) * Math.min(1, dt * 2);
     // (séance à cheval vers des repères : COURSE_CAM, en fondu ; rig.course, remis à zéro après usage)
     const course = riding && this.course ? 1 : 0;
@@ -1412,6 +1408,7 @@ export class CameraRig {
 
     const p = player.position;
     const eye = new THREE.Vector3(p.x, p.y + player.eyeHeight, p.z);
+    this.glide.step(dt, eye, !!mount);
     const cam = this.camera;
     // Champ de vision : 60°, sauf dans la vue de la selle sur un écran en hauteur (RIDE_FP.fovTall).
     // (au galop, il s'ouvre ; la caméra respire avec la foulée : src/game/rideFeel.js, branché par Game)
@@ -1447,6 +1444,7 @@ export class CameraRig {
       _rv.set(p.x + Math.sin(player.heading) * ahead, p.y + RIDE_CAM.aimK * (seatOf(player) + RIDER_TOP), p.z + Math.cos(player.heading) * ahead);
       target.lerp(_rv, ride);
     }
+    target.add(this.glide.gap);
     // Azimut de la caméra autour de la cible : derrière (le lacet) ; à cheval, de trois quarts à droite du cheval,
     // gardé près de cet angle par rapport au cheval quand on ne touche pas à la vue (dans un virage, le lacet suit
     // le cheval avec retard).

@@ -104,13 +104,16 @@ function dominant(geo, i) {
  * entity : { model, root, scaleGroup, scale, gearGroup, data } ; a : avatar (buildAvatar) déjà posé en selle
  * (Player.seat).
  * bareback : sans selle. Renvoie null si le cheval n'est pas un cheval réaliste.
+ * Un enfant est un avatar plus petit (a.root.scale) : sc est l'échelle du cheval vue par ce cavalier, dont la cuisse et le
+ * tibia gardent la longueur LEG dans son propre repère.
  */
 export function prepareRiderFit(entity, a, bareback = false) {
   const md = entity.model;
   const coat = md.coatMesh;
   if (!md.real || !coat?.isSkinnedMesh || !md.body) return null;
   const body = md.body;
-  const sc = Math.max(0.2, entity.scale ?? 1);
+  const rider = a.root.scale.x || 1;
+  const sc = Math.max(0.2, entity.scale ?? 1) / rider;
   const saddle = bareback ? null : entity.gearGroup?.userData.saddle;
   const seat = saddle?.parent === body ? saddle : null;
   entity.root.updateMatrixWorld(true);
@@ -275,7 +278,7 @@ export function prepareRiderFit(entity, a, bareback = false) {
     if (core.length > 4) seatPts = core;
   }
   const fit = {
-    entity, gear: entity.gearGroup ?? null, md, sc, seat, bareback: !seat, cell, y0, z0, ny, nz, nx, W, H, Wd: new Float32Array(ny * nz),
+    entity, gear: entity.gearGroup ?? null, md, sc, rider, seat, bareback: !seat, cell, y0, z0, ny, nz, nx, W, H, Wd: new Float32Array(ny * nz),
     dyn: Uint32Array.from(dyn), pelvis, seatPts, thighs, pelvisLow: Number.isFinite(low) ? low : 0.74, inv: new THREE.Matrix4(),
     feet: [new THREE.Vector3(), new THREE.Vector3()], stirrups: [null, null], phi: [0.35, 0.35],
   };
@@ -342,9 +345,10 @@ function raise(fit, a, inv) {
     for (const p of fit.thighs[i]) lift(_v.copy(p).applyMatrix4(_m));
   }
   if (need <= 0) return 0;
-  a.root.position.y += need * fit.sc;
+  const lifted = need * fit.sc * fit.rider;
+  a.root.position.y += lifted;
   a.root.updateMatrixWorld(true);
-  return need * fit.sc;
+  return lifted;
 }
 
 /** Dessus du cheval et de sa selle en (x, z), repère de body ; -Infinity s'il n'y a rien. */
@@ -516,7 +520,7 @@ export function seatOnSaddle(fit, out) {
     _v.applyMatrix4(o.matrix);
   }
   if (sg) _v.multiply(sg.scale);
-  out.y = _v.y - fit.pelvisLow;
+  out.y = _v.y - fit.pelvisLow * fit.rider;
   out.z = _v.z + (fit.dz ?? 0);
   return out;
 }

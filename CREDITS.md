@@ -256,7 +256,8 @@ SOFTWARE.
 
 ## Bruitages
 
-Les cris des animaux, les pas, les bruits des corvées (balai, brosse, eau, seau), les oiseaux, les grillons, la
+Les cris des animaux (chiots, chatons, poules, coq, canard et mouettes compris), le claquement de langue et le petit
+bisou du travail à pied, les pas, les bruits des corvées (balai, brosse, eau, seau), les oiseaux, les grillons, la
 pluie, la chouette et le tonnerre sont de vrais enregistrements de [BigSoundBank](https://bigsoundbank.com)
 (Joseph Sardin), sous licence **CC0 1.0** (domaine public, aucune attribution exigée : merci à lui). Ils sont
 coupés, nettoyés et allégés par `tools/sons/build.py`, qui liste le numéro BigSoundBank de chaque son, et rangés

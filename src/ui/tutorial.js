@@ -373,7 +373,7 @@ export class Tutorial {
       this.bubbleKey = key;
       const { n, total } = stepNumber(this.profile.tutorial);
       const okLabel = step.id === 'welcome' ? t('tuto_go') : step.id === 'end' ? t('tuto_thanks') : 'OK';
-      // Au clavier : le bouton de la bulle choisi avec Tab (« Passer le tutoriel », 🔊, OK) garde le focus
+      // Au clavier : le bouton de la bulle choisi avec Tab (« Passer le tutoriel », OK) garde le focus
       // quand la bulle est redessinée (avant, il retombait sur la page, par exemple après « Annuler »).
       const active = globalThis.document?.activeElement;
       const keepCls = active && active !== this.bubble && this.bubble.contains?.(active) ? active.className : null;
@@ -385,9 +385,9 @@ export class Tutorial {
         });
       }
       this.bubble.classList.remove('quest-bubble', 'menu-open'); // (la bulle servait peut-être à une quête)
-      const read = () => this.speak(`${text} ${hint}`);
+      const canSkip = step.id !== 'end';
       const skipLabel = step.id === 'welcome' ? t('tuto_skipAll') : t('tuto_skip');
-      // 📱 Téléphone (src/ui/phone.css) : « 1/12 » en petit et « ⋯ », qui déplie Lire et Passer ; plus de rangée de tirets.
+      // 📱 Téléphone (src/ui/phone.css) : « 1/12 » en petit et « ⋯ », qui déplie Passer ; plus de rangée de tirets.
       const more = h('button', {
         class: 'tuto-more', title: t('tuto_more'), 'aria-label': t('tuto_more'), 'aria-expanded': 'false',
         onClick: () => more.setAttribute('aria-expanded', String(this.bubble.classList.toggle('menu-open'))),
@@ -401,15 +401,11 @@ export class Tutorial {
             h('span', { class: 'tuto-dots', 'aria-label': `${n}/${total}` },
               Array.from({ length: total }, (_, i) => h('i', { class: i < n - 1 ? 'on' : i === n - 1 ? 'now' : '' }))),
             h('span', { class: 'tuto-count', 'aria-hidden': 'true' }, `${n}/${total}`),
-            h('button', { class: 'tuto-icon', title: t('tuto_read'), 'aria-label': t('tuto_read'), onClick: read }, '🔊'),
-            step.id !== 'end' ? h('button', { class: 'tuto-skip', onClick: () => this.askSkip() }, skipLabel) : null,
-            more),
+            canSkip ? [h('button', { class: 'tuto-skip', onClick: () => this.askSkip() }, skipLabel), more] : null),
           h('p', { class: 'tuto-text' }, bubbleText(text)),
           hint ? h('p', { class: 'tuto-hint' }, bubbleText(hint)) : null,
           step.manual ? h('button', { class: 'primary tuto-ok', onClick: () => this.event('next') }, okLabel) : null,
-          h('div', { class: 'tuto-menu' },
-            h('button', { class: 'tuto-menu-btn', 'aria-label': t('tuto_read'), onClick: read }, `🔊 ${t('tuto_readShort')}`),
-            step.id !== 'end' ? h('button', { class: 'tuto-menu-btn', onClick: () => this.askSkip() }, `⏭️ ${skipLabel}`) : null)),
+          canSkip ? h('div', { class: 'tuto-menu' }, h('button', { class: 'tuto-menu-btn', onClick: () => this.askSkip() }, `⏭️ ${skipLabel}`)) : null),
       );
     }
     this.bubble.hidden = false;
@@ -419,20 +415,6 @@ export class Tutorial {
 
   async askSkip() {
     if (await this.ui.confirm(t('tuto_skipConfirm'))) this.skip();
-  }
-
-  speak(text) {
-    try {
-      const synth = window.speechSynthesis;
-      if (!synth) return;
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}️]/gu, ''));
-      u.lang = getLang() === 'fr' ? 'fr-FR' : 'en-GB';
-      u.rate = 0.9;
-      synth.speak(u);
-    } catch {
-      /* pas de voix sur cet appareil */
-    }
   }
 
   // ------------------------------------------------------------ cibles
@@ -1349,7 +1331,7 @@ export class Tutorial {
       if (n.follow && questKind(p, n.follow) !== 'done' && !blockText(p, n.follow)) buttons.push(btn(`🧭 ${t('quest_follow')}`, () => this.startFollow(n.follow), 'primary'));
       if (n.journal) buttons.push(journal());
       buttons.push(btn('OK', () => this.closeQuestBubble(), n.follow || n.journal ? '' : 'primary'));
-      parts = { emoji: n.emoji, label: '', title: n.text, lines: n.hint ? [h('p', { class: 'tuto-hint' }, bubbleText(n.hint))] : [], buttons, speak: `${n.text} ${n.hint ?? ''}` };
+      parts = { emoji: n.emoji, label: '', title: n.text, lines: n.hint ? [h('p', { class: 'tuto-hint' }, bubbleText(n.hint))] : [], buttons };
     } else {
       const id = b.id;
       const kind = questKind(p, id);
@@ -1404,7 +1386,6 @@ export class Tutorial {
         title: `${questTitle(p, id)} (${Math.min(cur, max)}/${max}${reward})`,
         lines,
         buttons,
-        speak: `${questTitle(p, id)}. ${why || hintText(p, id)}`,
       };
     }
     if (key !== this.qbKey) {
@@ -1416,7 +1397,6 @@ export class Tutorial {
           h('div', { class: 'tuto-top' },
             h('span', { class: 'tuto-emoji' }, parts.emoji),
             h('span', { class: 'qb-label' }, parts.label),
-            h('button', { class: 'tuto-icon', title: t('tuto_read'), 'aria-label': t('tuto_read'), onClick: () => this.speak(parts.speak) }, '🔊'),
             h('button', { class: 'tuto-icon qb-close', title: t('qj_close'), 'aria-label': t('qj_close'), onClick: () => this.closeQuestBubble() }, '✕')),
           h('p', { class: 'tuto-text qb-title' }, bubbleText(parts.title)),
           ...parts.lines,

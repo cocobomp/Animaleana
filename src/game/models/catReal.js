@@ -33,7 +33,7 @@ import {
 import { catCardLand, catTrim, makeCatCards } from './catCards.js';
 import { LID_HALF } from './catLids.js';
 import { catLocks, catLockShare } from './catLocks.js';
-import { CURL_CHANCE, lowerHead, raiseHead } from './catSleep.js';
+import { CURL_CHANCE, followContact, lowerHead, raiseHead } from './catSleep.js';
 import { freeCardShapes } from './furCards.js';
 import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
 
@@ -1668,7 +1668,9 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   };
   const M = S.measure;
   const Lt = (M.shZ - M.hipZ) + 0.12;
-  root.add(contactShadow(M.halfW + 0.015, Lt * 0.9));
+  const contact = contactShadow(M.halfW + 0.015, Lt * 0.9);
+  contact.userData.standing = contact.scale.clone();
+  root.add(contact);
 
   const legs = LEG_KEYS.map(([, s, front], l) => {
     const names4 = front ? LEG_BONES.front : LEG_BONES.hind;
@@ -1738,6 +1740,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
     bones,
     bone,
     coatMesh,
+    contact,
     eyeMesh,
     lidMesh,
     tuftMesh,
@@ -2948,6 +2951,7 @@ class RealCatAnim {
     // (roulé en rond : la tête sortie du flanc, catSleep.js)
     const curled = this.curled();
     if (curled > 0.002) raiseHead(this, curled);
+    if (curled > 0 || md.contact.position.x !== 0) followContact(this, curled);
     _m.copy(md.root.matrixWorld).invert();
     const air = (this.trick?.clip === 'jump' && this.trick.age < 0.25) || (this.w.jump ?? 0) > 0.3;
     // Aux allures posées (pas, trot, équilibre) : avant et arrière à la même hauteur (voir levelPairs), puis pieds en

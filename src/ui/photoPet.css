@@ -1,10 +1,7 @@
 /* 📷 « Mon vrai animal » (src/ui/photoPet.js, photoFrame.js, photoPetResult.js). */
 
-/* La carte de l'animalerie : la première chose qu'on y voit. */
-.pp-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 72px; margin: 8px 0 4px; padding: 10px 14px; background: #e4ede7; border-color: var(--primary); text-align: left; }
-.pp-card b { display: block; font-size: var(--fs-md); }
-.pp-card small { color: var(--muted); }
-.pp-card-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--primary); font-size: 1.7rem; }
+/* La vignette de l'animalerie, à côté d'« Un croisé » (crossPicker.css). */
+.pp-card-icon { display: grid; place-items: center; font-size: 2.8rem; }
 
 .pp-step { display: grid; justify-items: center; gap: 14px; padding-top: 6px; animation: pp-in var(--dur-enter) var(--ease-out); }
 .pp-step > button.big { width: 100%; margin: 0; }

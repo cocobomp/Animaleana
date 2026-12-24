@@ -8,6 +8,7 @@ import { catLookWithBreed } from '../src/sim/catLook.js';
 import { loadRealCatGltf } from './fixtures/realCatGltf.js';
 
 const BREEDS = ['europeen', 'persan', 'maine_coon', 'sphynx', 'siamois'];
+const BALL = ['pelvis', 'neck1', 'toesL', 'toesR'];
 let gltf;
 const _v = new THREE.Vector3();
 beforeAll(async () => {
@@ -72,6 +73,24 @@ describe('chat endormi', () => {
     expect(asleep).toBeGreaterThan(0.03);
     expect(headUp(md).y).toBeGreaterThan(0.75);
     expect(settle(false)).toBeCloseTo(awake, 2);
+    md.dispose();
+  });
+
+  it.each(BREEDS)('%s roulé en rond : la tache d\'ombre est sous la boule, et revient sous le ventre au réveil', (breed) => {
+    const md = cat(breed, 'adult');
+    const settle = (posture, sleeping) => {
+      for (let f = 0; f < 150; f++) md.anim.update(1 / 30, { v: 0, moving: false, posture, sleeping });
+      md.root.updateMatrixWorld(true);
+    };
+    const { contact } = md;
+    const standing = contact.scale.clone();
+    settle('curl', true);
+    const middle = BALL.reduce((sum, name) => sum.add(local(md, name)), new THREE.Vector3()).divideScalar(BALL.length);
+    expect(Math.hypot(contact.position.x - middle.x, contact.position.z - middle.z)).toBeLessThan(0.02);
+    expect(contact.scale.x).toBeCloseTo(contact.scale.z, 3);
+    settle('stand', false);
+    expect(Math.hypot(contact.position.x, contact.position.z)).toBeLessThan(0.002);
+    expect(contact.scale.distanceTo(standing)).toBeLessThan(0.002);
     md.dispose();
   });
 

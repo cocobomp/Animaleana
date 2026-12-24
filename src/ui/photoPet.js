@@ -38,12 +38,15 @@ function saveConsent() {
   }
 }
 
-/** La carte de l'animalerie (null dans l'appli des stores et la version « à emporter », qui n'envoient rien). */
+/**
+ * La première vignette de la bande de l'animalerie, à côté d'« Un croisé » (crossStrip). null dans l'appli des stores et la
+ * version « à emporter », qui n'envoient rien.
+ */
 export function photoPetCard(ui) {
   if (!photoPetAvailable()) return null;
-  return h('button', { class: 'pp-card', onClick: () => openPhotoPet(ui) },
-    h('span', { class: 'pp-card-icon', 'aria-hidden': 'true' }, '📷'),
-    h('span', {}, h('b', {}, t('pp_card')), h('small', {}, t('pp_cardHint'))));
+  return h('button', { class: 'cross-card cross-card-own', onClick: () => openPhotoPet(ui) },
+    h('span', { class: 'cross-card-pic pp-card-icon', 'aria-hidden': 'true' }, '📷'),
+    h('b', {}, t('pp_card')), h('small', {}, t('pp_cardHint')));
 }
 
 /** La photo choisie, réduite, dans un canvas. */

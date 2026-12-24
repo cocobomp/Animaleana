@@ -315,6 +315,9 @@ export class Session {
     this.crowd = null;
     this.cheer = 0;
     this.ok = true;
+    // (la vue d'avant : le spectacle, la course de lapins et le concours de beauté la règlent à leur façon)
+    const { pitch, dist } = this.game.rig ?? {};
+    this.viewBefore = { pitch, dist };
     this.hud = new ActivityHud(this.game.ui, {
       icon: SESSION_TYPES[type]?.icon ?? '🏇',
       title: this.comp ? t('actv_comp_title', { type: t(`actv_type_${type}`) }) : t(`actv_type_${type}`),
@@ -535,6 +538,7 @@ export class Session {
     this.hud.remove();
     document.body.classList.remove('actv-running', 'actv-nomove');
     if (this.mgr.session === this) this.mgr.session = null;
+    if (this.game.rig) Object.assign(this.game.rig, this.viewBefore);
     this.game.ui.refresh();
   }
 

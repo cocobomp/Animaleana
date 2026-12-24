@@ -1,6 +1,7 @@
 // Vrais enregistrements (public/sounds, CC0 de BigSoundBank, fabriqués par tools/sons/build.py) pour le moteur
 // sonore. Chargés en arrière-plan à la création du contexte ; tant qu'un son n'est pas là (ou sans réseau, dans
-// les tests, dans la version « à emporter »), audio.js garde son son fabriqué par le code.
+// les tests, dans la version « à emporter »), audio.js garde son son fabriqué par le code. Sauf les voix (animaux,
+// bouche) : le silence plutôt qu'une voix de synthèse.
 
 // Famille → nombre de variantes (fichier sounds/<famille>-<n>.mp3, ou sounds/<famille>.mp3 pour 1 seule).
 export const SAMPLE_FAMILIES = {
@@ -15,10 +16,20 @@ export const SAMPLE_FAMILIES = {
   'dog-bark': 3,
   'dog-growl': 1,
   'dog-whine': 2,
+  'dog-small': 4,
   'cat-meow': 4,
   'cat-sad': 1,
   'cat-purr': 1,
+  kitten: 4,
   'rabbit-thump': 1,
+  'hen-calm': 3,
+  'hen-proud': 2,
+  'hen-fuss': 2,
+  rooster: 2,
+  duck: 3,
+  gull: 2,
+  'tongue-click': 4,
+  kiss: 2,
   'step-grass': 2,
   'step-dirt': 2,
   'step-wood': 2,

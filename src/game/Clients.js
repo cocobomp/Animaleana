@@ -71,7 +71,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
       bottom: seed % 2 ? 0x5a4a6a : 0x3a3f4a,
       shoes: 0x3b2a20,
       hat: !female && seed % 3 === 0,
-      ...(owner.character ? { character: owner.character } : castPerson({ sex: owner.sex, isChild, seed }, game.profile?.avatar?.character)),
+      ...(owner.character ? { character: owner.character } : castPerson({ sex: owner.sex, isChild, rides: owner.rides, seed }, game.profile?.avatar?.character)),
       body: owner.body ?? (female ? 'woman' : 'man'),
       ...(owner.isRiding ? UNDER_HELMET : {}), // (un élève sur son cheval : src/game/TeachSession.js)
     });

@@ -11,8 +11,8 @@ const _seat = new Vector3();
 const _m = new Matrix4();
 const _inv = new Matrix4();
 
-/** Du tronc du cheval au repère de sa racine (transformations locales du moment). */
-function bodyToRoot(e) {
+/** Du tronc du cheval au repère de sa racine (transformations locales du moment ; matrice réutilisée). */
+export function bodyToRoot(e) {
   _m.identity();
   for (let o = e.model.body; o && o !== e.root; o = o.parent) {
     if (o.matrixAutoUpdate) o.updateMatrix();

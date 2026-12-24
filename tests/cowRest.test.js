@@ -19,7 +19,17 @@ beforeAll(async () => {
 }, 120000);
 
 const cow = (breed, more = {}) => buildRealCowModel({ ...resolveLook('cow', breed, 0), seed: 4242, sex: 'f', ...more }, breed, gltf);
-const state = (posture) => ({ v: 0, moving: false, size: 1, posture, action: null });
+/** Son état à la ferme (sink : elle s'affaisse), et assez d'images pour qu'elle soit posée. */
+const state = (posture, sink = true) => ({ v: 0, moving: false, size: 1, posture, sink, action: null });
+const REST_FRAMES = 260;
+
+/** Une vache couchée (ou endormie) à la ferme ; sink : false, dans le nid de la naissance. */
+function resting(breed, { posture = 'lie', sink = true, look = {} } = {}) {
+  const md = cow(breed, look);
+  md.staticPose('stand');
+  for (let i = 0; i < REST_FRAMES; i++) md.anim.update(1 / 30, state(posture, sink));
+  return md;
+}
 
 /** Place d'un os dans le repère de la vache. */
 function joint(md, name) {
@@ -39,20 +49,11 @@ function lowest(md) {
   return low;
 }
 
-/** La même vache couchée sans s'affaisser : la pose du clip. */
-function clipOnly(breed) {
-  const md = cow(breed);
-  md.anim.settle = () => {};
-  md.staticPose('lie');
-  return md;
-}
-
 describe('la vache couchée s\'affaisse sur son ventre', () => {
   it('la croupe descend, les pieds repliés restent à leur place', () => {
     for (const breed of BREEDS) {
-      const flat = clipOnly(breed);
-      const md = cow(breed);
-      md.staticPose('lie');
+      const flat = resting(breed, { sink: false });
+      const md = resting(breed);
       expect(joint(flat, 'pelvis').y - joint(md, 'pelvis').y, breed).toBeGreaterThan(0.08);
       for (const foot of ['toesL', 'toesR', 'htoesL', 'htoesR']) {
         expect(joint(md, foot).distanceTo(joint(flat, foot)), `${breed} ${foot}`).toBeLessThan(0.02);
@@ -65,24 +66,22 @@ describe('la vache couchée s\'affaisse sur son ventre', () => {
   it('couchée ou endormie : rien ne passe sous l\'herbe, ni la queue, ni la tête posée', () => {
     for (const breed of BREEDS) {
       for (const posture of ['lie', 'sleep']) {
-        const md = cow(breed);
-        md.staticPose(posture);
+        const md = resting(breed, { posture });
         expect(lowest(md), `${breed} ${posture}`).toBeGreaterThan(-0.025);
         md.dispose();
       }
     }
   });
 
-  it('l\'entité vient d\'être placée ailleurs : la même pose (les matrices du monde sont remises à jour)', () => {
+  it('l\'entité a bougé depuis l\'image d\'avant : la même pose (les matrices du monde sont remises à jour)', () => {
     const parent = new THREE.Group();
-    const md = cow('holstein');
+    const md = resting('holstein');
     parent.add(md.root);
-    md.staticPose('lie');
     const here = joint(md, 'pelvis');
     parent.position.set(12, 0, 33);
     parent.rotation.y = 2;
-    md.staticPose('lie');
-    expect(joint(md, 'pelvis').distanceTo(here)).toBeLessThan(1e-3);
+    md.anim.update(1 / 300, state('lie'));
+    expect(joint(md, 'pelvis').distanceTo(here)).toBeLessThan(0.01);
     md.dispose();
   });
 
@@ -90,8 +89,8 @@ describe('la vache couchée s\'affaisse sur son ventre', () => {
     const md = cow('holstein');
     md.staticPose('stand');
     let before = null;
-    for (let i = 0; i < 480; i++) {
-      md.anim.update(1 / 30, state(i < 260 ? 'lie' : 'stand'));
+    for (let i = 0; i < REST_FRAMES + 220; i++) {
+      md.anim.update(1 / 30, state(i < REST_FRAMES ? 'lie' : 'stand'));
       const now = WATCHED.map((name) => joint(md, name));
       now.forEach((p, k) => {
         if (before) expect(p.distanceTo(before[k]), `${WATCHED[k]} image ${i}`).toBeLessThan(MAX_STEP);
@@ -102,19 +101,26 @@ describe('la vache couchée s\'affaisse sur son ventre', () => {
     md.dispose();
   });
 
-  it('le ventre s\'élargit couchée et reprend sa forme debout ; le veau garde sa pose', () => {
-    const md = cow('holstein');
+  it('le ventre s\'élargit couchée et reprend sa forme debout', () => {
+    const md = resting('holstein');
     const wide = md.uniforms.rbAt.value;
-    md.staticPose('lie');
     expect(wide.w).toBeGreaterThan(0.2);
     expect(md.uniforms.rbR.value.w).toBe(0); // (il ne descend pas sous l'herbe)
-    md.staticPose('stand');
+    for (let i = 0; i < 220; i++) md.anim.update(1 / 30, state('stand'));
     expect(wide.w).toBe(0);
     md.dispose();
-    const calf = cow('holstein', { calf: true });
-    calf.staticPose('lie');
+  });
+
+  it('le nid de la naissance, la pose figée et le veau gardent la pose du clip', () => {
+    const nest = resting('holstein', { sink: false });
+    const still = cow('holstein');
+    still.staticPose('lie');
+    for (const md of [nest, still]) expect(md.uniforms.rbAt.value.w).toBe(0);
+    expect(nest.anim.lieSoleSlack).toBe(0.025);
+    expect(Math.abs(joint(nest, 'pelvis').y - joint(still, 'pelvis').y)).toBeLessThan(0.02);
+    const calf = resting('holstein', { look: { calf: true } });
     expect(calf.anim.S.rest).toBeUndefined();
     expect(calf.uniforms.rbAt.value.w).toBe(0);
-    calf.dispose();
+    for (const md of [nest, still, calf]) md.dispose();
   });
 });

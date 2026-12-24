@@ -1787,9 +1787,9 @@ export class RealSheepAnim {
       const inv = md.skeleton.boneInverses;
       const bm = new THREE.Matrix4();
       const ys = new Float32Array(n);
-      for (const [clip, t] of this.contactPoses()) {
+      for (const [clip, t, sunk] of this.contactPoses()) {
         if (!this.actions[clip]) continue;
-        this.contactPose(clip, t);
+        this.contactPose(clip, t, sunk);
         md.root.updateMatrixWorld(true);
         const mats = md.bones.map((b, k) => bm.multiplyMatrices(b.matrixWorld, inv[k]).elements.slice());
         for (let i = 0; i < n; i++) {
@@ -1862,7 +1862,7 @@ export class RealSheepAnim {
     return [['lie', 0], ['sleep', 0], ['ruminate', 0.5], ['lie_down', 0.95], ['get_up', 0.05], ['graze', 0.1], ['graze', 0.6], ['eat', 0.3]];
   }
 
-  /** Pose où chercher ces points (la vache couchée s'affaisse en plus sur son ventre, cowReal.js). */
+  /** Pose où chercher ces points (la vache : aussi affaissée sur son ventre, cowReal.js). */
   contactPose(clip, t) {
     this.clipPose(clip, t);
   }

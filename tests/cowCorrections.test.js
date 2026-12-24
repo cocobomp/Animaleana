@@ -287,9 +287,10 @@ describe('sabots des veaux', () => {
 /**
  * Se coucher et se relever comme en jeu (mixeur à 30 images/s, la vache dans son groupe à sa taille) : départ debout,
  * au pas puis arrêtée net, ou en broutant ; couchée 4 s puis relevée. Rend la peau la plus basse (tous les sommets, une
- * image sur deux) et la sole la plus basse pendant les transitions (m, monde), et couchée.
+ * image sur deux) et la sole la plus basse pendant les transitions (m, monde), et couchée. sink : à la ferme, affaissée
+ * sur son ventre (cowRest.js) ; sinon la pose du clip (le nid, la naissance).
  */
-function lieDown(breed, o, from = 'stand') {
+function lieDown(breed, o, from = 'stand', sink = false) {
   const look = lookOf(breed, o);
   const md = buildRealCowModel(look, breed, G);
   const s = look.scale ?? 1;
@@ -332,7 +333,7 @@ function lieDown(breed, o, from = 'stand') {
         g.position.z += o3.v * s * dt;
         g.updateMatrixWorld(true);
       }
-      a.update(dt, st({ size: s, ...o3 }));
+      a.update(dt, st({ size: s, sink, ...o3 }));
       const m = measure(f);
       if (a.trans) {
         r.transSkin = Math.min(r.transSkin, m.skin);
@@ -359,6 +360,22 @@ function lieDown(breed, o, from = 'stand') {
   return r;
 }
 
+/** Rien ne s'enfonce ni ne flotte, pendant les transitions et couchée (r : lieDown). */
+function expectOnGround(r, tag) {
+  // (peau — genoux, canons, ventre — au ras du sol pendant les transitions ; onglons repliés, pince
+  // comprise, dans la marge de 2,5 cm — 3,7 à 3,9 cm avant)
+  // (genoux et canons des antérieurs, à genoux : 1 cm au plus sous le sol — 3,2 à 3,9 cm avant ; les canons des
+  // postérieurs, repliés sur le côté à la fin de « se coucher », dans la marge de couchée)
+  expect(r.transKnee, `${tag} genoux en transition`).toBeGreaterThan(-0.012);
+  expect(r.transSkin, `${tag} peau en transition`).toBeGreaterThan(-0.025 * Math.max(1, r.s) - 0.0015);
+  // (marge de 2,5 cm à la taille du modèle : × la taille de la race, la Charolaise est plus grande)
+  expect(r.transSole, `${tag} sabots en transition`).toBeGreaterThan(-0.025 * Math.max(1, r.s) - 0.0015);
+  expect(r.lieSkin, `${tag} peau couchée`).toBeGreaterThan(-0.012);
+  expect(r.lieSole, `${tag} sabots couchée`).toBeGreaterThan(-0.025 * Math.max(1, r.s) - 0.0015);
+  // (couchée, posée sur le sol : le taureau de Highland flottait d'1 cm, sabots repliés à 6-11 cm de l'herbe)
+  expect(r.lieFloat, `${tag} flotte`).toBeLessThan(0.004);
+}
+
 describe('se coucher et se relever : genoux et sabots au ras du sol', () => {
   it.each([
     ['holstein', {}, 'stand'], ['charolaise', {}, 'stand'], ['hereford', {}, 'stand'], ['holstein', {}, 'walk'], ['holstein', {}, 'graze'],
@@ -367,18 +384,14 @@ describe('se coucher et se relever : genoux et sabots au ras du sol', () => {
   ])('%s %j depuis %s', (b, o, from) => {
     const r = lieDown(b, o, from);
     if (process.env.COW_LOG) console.log('COUCHER', b, JSON.stringify(o), from, JSON.stringify(Object.fromEntries(Object.entries(r).map(([k, x]) => [k, +(x * 100).toFixed(2)]))));
-    // (peau — genoux, canons, ventre — au ras du sol pendant les transitions ; onglons repliés, pince
-    // comprise, dans la marge de 2,5 cm — 3,7 à 3,9 cm avant)
-    // (genoux et canons des antérieurs, à genoux : 1 cm au plus sous le sol — 3,2 à 3,9 cm avant ; les canons des
-    // postérieurs, repliés sur le côté à la fin de « se coucher », dans la marge de couchée)
-    expect(r.transKnee, `${b} ${from} genoux en transition`).toBeGreaterThan(-0.012);
-    expect(r.transSkin, `${b} ${from} peau en transition`).toBeGreaterThan(-0.025 * Math.max(1, r.s) - 0.0015);
-    // (marge de 2,5 cm à la taille du modèle : × la taille de la race, la Charolaise est plus grande)
-    expect(r.transSole, `${b} ${from} sabots en transition`).toBeGreaterThan(-0.025 * Math.max(1, r.s) - 0.0015);
-    expect(r.lieSkin, `${b} ${from} peau couchée`).toBeGreaterThan(-0.012);
-    expect(r.lieSole, `${b} ${from} sabots couchée`).toBeGreaterThan(-0.025 * Math.max(1, r.s) - 0.0015);
-    // (couchée, posée sur le sol : le taureau de Highland flottait d'1 cm, sabots repliés à 6-11 cm de l'herbe)
-    expect(r.lieFloat, `${b} ${from} flotte`).toBeLessThan(0.004);
+    expectOnGround(r, `${b} ${from}`);
+  }, 120000);
+
+  it.each([
+    ['holstein', {}, 'stand'], ['charolaise', {}, 'walk'], ['hereford', {}, 'slow'], ['highland', {}, 'graze'], ['highland', { calf: true }, 'stand'],
+    ['holstein', { sex: 'm' }, 'stand'], ['herens', { sex: 'm' }, 'walk'], ['highland', { sex: 'm' }, 'stand'],
+  ])('à la ferme, affaissée sur son ventre : %s %j depuis %s', (b, o, from) => {
+    expectOnGround(lieDown(b, o, from, true), `${b} ${from} affaissée`);
   }, 120000);
 });
 

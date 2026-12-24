@@ -643,8 +643,12 @@ describe('à cheval, le petit mot de fin de chapitre attend qu\'on descende (Tut
     // la réponse à un bouton touché en selle (🧭 d'une quête pas encore possible) : tout de suite, en message
     self.notice({ emoji: '🔒', text: 'Pas encore', now: true });
     expect(toasts[2]).toContain('Pas encore');
-    // descendu : la bulle, avec 🧭 pour suivre le chapitre suivant
+    // elle passe encore la jambe pour descendre : la bulle attend la fin de son geste
     self.ui.gaitPad.hidden = true;
+    self.game.player = { mountMove: {} };
+    expect(hold()).toBeNull();
+    // descendue : la bulle, avec 🧭 pour suivre le chapitre suivant
+    self.game.player.mountMove = null;
     expect(hold()).toMatchObject({ follow: 'vet1' });
   });
 

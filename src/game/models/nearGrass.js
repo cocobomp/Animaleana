@@ -31,7 +31,7 @@ const GROWTH = { grazed: 0.6, tall: 1.6 };
 const BLADE_LIGHT = { root: 0.5, tip: 1.42 };
 
 /** Une touffe : des brins effilés et penchés, sur spread m de large ; isPlain : un triangle par brin, sinon trois, courbés. */
-export function bladeTuft({ blades, wide, tall, spread, isPlain = false }) {
+export function bladeTuft({ blades, wide, tall, spread = 0.3, isPlain = false }) {
   const rng = mulberry32(SEED);
   const pos = [];
   const idx = [];

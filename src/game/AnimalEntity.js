@@ -110,6 +110,8 @@ function calfApproach(e, mother, out) {
 }
 
 const MOOD_EMOJI = { sick: '🤒', sad: '😢' };
+// (la nuit, tout le troupeau dort : des « Zzz » discrets, pas une guirlande bleu vif)
+const ASLEEP = { size: 0.66, opacity: 0.7 };
 const HERD = ['horse', 'sheep', 'goat', 'cow'];
 const HORSE_BODY = { half: 0.72, r: 0.42, room: 1.5 }; // (m, cheval de taille 1 : demi-axe, demi-largeur, place pour passer)
 const _gap = {};
@@ -664,7 +666,8 @@ export class AnimalEntity {
         st.renderOrder = wish ? 10 : 0;
         st.position.y = wish ? this.label.position.y : this.statusY;
         st.center.set(0.5, 0.5);
-        st.scale.setScalar(this.statusS);
+        st.scale.setScalar(this.statusS * (this.sleeping ? ASLEEP.size : 1));
+        st.material.opacity = this.sleeping ? ASLEEP.opacity : 1;
       }
     }
     const cam = wish && ctx?.game?.camera;

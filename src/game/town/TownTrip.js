@@ -207,6 +207,7 @@ export class TownTrip {
       const goal = this.greetSpot(i);
       const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? -1 : 1), -3) : goal;
       e.scripted = true;
+      keepTongueIn(e);
       e.position.set(out.x, g.world.heightAt(out.x, out.z), out.z);
       return new PetScript(e, (x, z) => g.world.heightAt(x, z))
         .wait(0.25 + i * 0.3)

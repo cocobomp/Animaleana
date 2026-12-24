@@ -308,7 +308,7 @@ export const MODEL_CREDITS = [
   {
     id: 'ground', file: 'textures/ground-*.webp, textures/bld-*.webp',
     what: { fr: 'Sol, murs et toits de la ferme', en: 'Farm ground, walls and roofs' },
-    title: 'Grass 004, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',
+    title: 'Grass 004, Snow 006, Scattered Leaves 009, Plaster 003, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',
     author: 'ambientCG (Lennart Demes)', url: 'https://ambientcg.com', license: CC0,
     changes: { fr: 'Réduites, ombres des creux ajoutées à la couleur, WebP.', en: 'Downscaled, crevice shading baked into the colour, WebP.' },
   },

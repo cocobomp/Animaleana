@@ -29,6 +29,16 @@ const RELIEF = `
   float pvV = dot(textureGrad(map, fUv + vec2(0.0, 0.004), fGx, fGy).rgb, pvLum);
   pvSlope = vec2(pvH - pvU, pvH - pvV) * 2.6 * (1.0 - pvDirt);`;
 
+/** Bruit doux (0 à 1), à ajouter en tête du programme. */
+const NOISE = `#include <common>
+float pvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float pvNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pvHash(i), pvHash(i + vec2(1.0, 0.0)), f.x), mix(pvHash(i + vec2(0.0, 1.0)), pvHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`;
+
 /** Terre, paille et usure, posées sur la photo (coordonnées du bâtiment dans vMapUv, en mètres). */
 const dirtShader = ({ aisle, passage, hasRelief }) => `
 vec2 pvSlope = vec2(0.0);
@@ -44,10 +54,10 @@ float pvDirt = 0.0;
   // (la mousse : du vert, ou un jaune sombre où le bleu manque)
   float moss = smoothstep(0.0, 0.03, pvTex.g - pvTex.r * 0.97) * smoothstep(0.012, 0.05, pvTex.g - pvTex.b);
   float joint = 1.0 - smoothstep(0.03, 0.13, dot(pvTex, vec3(0.2126, 0.7152, 0.0722)));
-  float patches = fNoise(p * 1.3) * 0.6 + fNoise(p * 4.7 + 9.0) * 0.4;
+  float patches = pvNoise(p * 1.3) * 0.6 + pvNoise(p * 4.7 + 9.0) * 0.4;
   float heap = smoothstep(0.75, 0.0, wall + (patches - 0.5) * 0.7);
   pvDirt = clamp(max(max(moss, joint * 0.85), heap * 0.8 + smoothstep(0.62, 0.85, patches) * 0.35), 0.0, 1.0);
-  vec3 earth = mix(vec3(0.13, 0.092, 0.055), vec3(0.3, 0.215, 0.105), fNoise(p * 26.0) * (0.35 + 0.65 * heap));
+  vec3 earth = mix(vec3(0.13, 0.092, 0.055), vec3(0.3, 0.215, 0.105), pvNoise(p * 26.0) * (0.35 + 0.65 * heap));
   float worn = smoothstep(0.35, 1.2, wall) * (0.7 + 0.3 * patches);
   diffuseColor.rgb = mix(diffuseColor.rgb * (0.82 + 0.26 * worn), earth, pvDirt);${hasRelief ? RELIEF : ''}
 }
@@ -69,6 +79,7 @@ function pavedMaterial({ aisle, passage }) {
   m.onBeforeCompile = (sh) => {
     project(sh);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', NOISE)
       .replace('#include <color_fragment>', shader)
       .replace('#include <roughnessmap_fragment>', POLISH);
     if (hasRelief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', BUMP);

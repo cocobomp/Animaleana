@@ -549,14 +549,18 @@ void main() {
     const p = new THREE.Vector3();
     const n = new THREE.Vector3();
     g.updateMatrixWorld(true);
+    const own = [{ at: new THREE.Vector3(), out: new THREE.Vector3(0, 0, 1) }];
     g.traverse((o) => {
       if (!o.isMesh || !wm.has(o.material)) return;
-      o.getWorldPosition(p);
-      n.set(0, 0, 1).transformDirection(o.matrixWorld);
-      n.y = 0;
-      if (n.lengthSq() < 0.5) return;
-      n.normalize();
-      spots.push({ x: p.x, y: p.y, z: p.z, h: p.y - this.heightAt(p.x, p.z), nx: n.x, nz: n.z });
+      // (vitres fusionnées : la place de chacune, notée par finishBuilding.js)
+      for (const { at, out } of o.userData.panes ?? own) {
+        p.copy(at).applyMatrix4(o.matrixWorld);
+        n.copy(out).transformDirection(o.matrixWorld);
+        n.y = 0;
+        if (n.lengthSq() < 0.5) continue;
+        n.normalize();
+        spots.push({ x: p.x, y: p.y, z: p.z, h: p.y - this.heightAt(p.x, p.z), nx: n.x, nz: n.z });
+      }
     });
     if (!spots.length) return null;
     this.halos = lampHalos(spots.map((w) => ({ x: w.x + w.nx * HALO.ahead, y: w.y, z: w.z + w.nz * HALO.ahead, size: HALO.size })));

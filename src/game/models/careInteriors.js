@@ -134,10 +134,13 @@ export function vetModel(label) {
     ],
     partitions: [{ axis: 'z', fixed: EXAM_WALL, a: -3.4, b: 3.4, gaps: [[EXAM_DOOR.at, EXAM_DOOR.w]] }],
   });
-  // La croix verte lumineuse de la façade (comme l'ancienne clinique).
-  const green = mat(0x2fae62, 0.5, { emissive: 0x2fae62, emissiveIntensity: 0.3 });
-  add(s.upper, new THREE.BoxGeometry(0.32, 1.0, 0.12), green, [3.75, 2.75, d / 2 + 0.08]);
-  add(s.upper, new THREE.BoxGeometry(1.0, 0.32, 0.12), green, [3.75, 2.75, d / 2 + 0.08]);
+  // La croix verte lumineuse de la façade (comme l'ancienne clinique), sous la gouttière : un caisson blanc, le vert devant.
+  const casing = mat(0xe4e2da, 0.6);
+  const green = mat(0x17884a, 0.5, { emissive: 0x17884a, emissiveIntensity: 0.25 });
+  for (const [size, thick, deep, look] of [[0.84, 0.32, 0.12, casing], [0.76, 0.24, 0.15, green]]) {
+    add(s.upper, new THREE.BoxGeometry(thick, size, deep), look, [3.79, 2.3, d / 2 + 0.1]);
+    add(s.upper, new THREE.BoxGeometry(size, thick, deep), look, [3.79, 2.3, d / 2 + 0.1]);
+  }
   const still = new THREE.Group();
   s.detail.add(still);
   const table = examTable(s.detail, { at: [EXAM_TABLE.x, 0.14, EXAM_TABLE.z] });

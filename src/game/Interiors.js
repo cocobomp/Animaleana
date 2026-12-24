@@ -149,7 +149,7 @@ const DEFS = {
 let stableExtNow = 0;
 const MODELS = {
   stable: () => stableModel(L({ fr: 'Écurie', en: 'Stable' }), stableExtNow),
-  house: () => houseModel(t('title')),
+  house: () => houseModel(),
   tackroom: () => tackRoomModel(t('bld_tackroom'), t('tk_board')),
   ...PLACE_MODELS,
   ...TOWN_MODELS,

@@ -6,16 +6,22 @@
 import * as THREE from 'three';
 
 import { signTexture } from '../textures.js';
-import { doorCanopy, facadeKit, roofTrim, windowUnit } from './exteriorKit.js';
+import { deepWindow, windowOpening } from './deepWindow.js';
+import { doorCanopy, facadeKit } from './exteriorKit.js';
+import { finishBuilding } from './finishBuilding.js';
 import { surfaceMaterial } from './furnitureKit.js';
-import { add, gableRoof, gables, mat, WallKit } from './interiorKit.js';
+import { add, gables, mat, WallKit } from './interiorKit.js';
 import { panelTexture } from './insideTextures.js';
+import { oldRoof } from './oldRoof.js';
 import { bakeMeshes } from './tackModels.js';
 
 const CUT = 1.3;
 const LAMBRIS_H = 0.95;
 const LINING = 0.03;
 const DOOR_H = 2.2;
+const CANOPY_Y = DOOR_H + 0.3;
+const OVERHANG = 0.5;
+const WINDOW = { y: 1.95, w: 0.9, h: 0.95 };
 const FLOOR_Y = 0.14;
 
 /**
@@ -103,14 +109,13 @@ function facade(s, o) {
   add(hinge, new THREE.BoxGeometry(o.doorW - 0.04, DOOR_H - 0.06, 0.07), K.door, [o.doorW / 2, DOOR_H / 2 + 0.06, 0]);
   for (const y of [0.55, 1.7]) add(hinge, new THREE.BoxGeometry(o.doorW - 0.2, 0.07, 0.03), K.iron, [o.doorW / 2, y, 0.05], null, false);
   add(hinge, new THREE.SphereGeometry(0.045, 8, 6), K.iron, [o.doorW - 0.18, 1.1, 0.07], null, false);
-  bakeMeshes(hinge);
   add(s.lower, new THREE.BoxGeometry(o.doorW + 0.8, 0.14, 0.9), K.sill, [0, 0.07, d / 2 + 0.45]);
   for (const sx of [-1, 1]) {
     add(s.lower, new THREE.BoxGeometry(0.12, CUT, 0.26), K.trim, [sx * (o.doorW / 2 + 0.06), CUT / 2, d / 2]);
     add(s.upper, new THREE.BoxGeometry(0.12, DOOR_H - CUT, 0.26), K.trim, [sx * (o.doorW / 2 + 0.06), (DOOR_H + CUT) / 2, d / 2]);
   }
   add(s.upper, new THREE.BoxGeometry(o.doorW + 0.36, 0.12, 0.26), K.trim, [0, DOOR_H + 0.06, d / 2]);
-  doorCanopy(s.upper, K, { at: [0, DOOR_H + 0.3, d / 2 + 0.05], w: o.doorW + 0.9 });
+  doorCanopy(s.upper, K, { at: [0, CANOPY_Y, d / 2 + 0.05], w: o.doorW + 0.9 });
   s.lampMat = mat(0xfff0c8, 0.3, { emissive: 0xffc66b, emissiveIntensity: 0 });
   add(s.upper, new THREE.BoxGeometry(0.16, 0.22, 0.16), s.lampMat, [o.doorW / 2 + 0.45, 2.0, d / 2 + 0.2], null, false);
   add(s.upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [o.doorW / 2 + 0.45, 2.13, d / 2 + 0.2], null, false);
@@ -122,19 +127,22 @@ function facade(s, o) {
   sign.position.set(0, h + SIGN.rise, d / 2 + SIGN.out);
   s.upper.add(sign);
   add(s.upper, new THREE.BoxGeometry(2.7, 0.73, 0.05), K.door, [0, h + SIGN.rise, d / 2 + SIGN.out - 0.03]);
-  for (const [x, z, alongX] of o.windows) {
-    const dir = alongX ? Math.sign(z) : Math.sign(x);
-    windowUnit(s.upper, K, { at: alongX ? [x, 1.95, z + dir * 0.11] : [x + dir * 0.11, 1.95, z], dir, alongX, w: 0.9, h: 0.95, shutters: !!o.shutters, flowers: alongX && z > 0 });
-  }
+  for (const unit of windowUnits(o)) deepWindow(s.upper, K, unit);
   return hinge;
 }
+
+/** Les fenêtres de la façade (réglages de deepWindow.js). */
+const windowUnits = (o) => o.windows.map(([x, z, alongX]) => {
+  const dir = alongX ? Math.sign(z) : Math.sign(x);
+  const at = alongX ? [x, WINDOW.y, z + dir * 0.11] : [x + dir * 0.11, WINDOW.y, z];
+  return { at, dir, alongX, w: WINDOW.w, h: WINDOW.h, shutters: !!o.shutters, flowers: alongX && z > 0 };
+});
 
 /** Toit à deux pans, pignons, rives et cheminée éventuelle (dans le haut, caché dedans). */
 function roof(s, o) {
   const r = new THREE.Group();
-  r.add(gableRoof(s.w, s.d, o.roofH, s.K.roof, 0.5));
   r.add(gables(s.w, s.d, o.roofH, s.K.wall));
-  roofTrim(r, s.K, { w: s.w, d: s.d, h: o.roofH, wallH: s.h, overhang: 0.5 });
+  oldRoof(r, s.K, { w: s.w, d: s.d, h: o.roofH, wallH: s.h, overhang: OVERHANG });
   if (o.chimney) {
     const [cx, cz] = o.chimney;
     add(r, new THREE.BoxGeometry(0.75, o.roofH + 0.4, 0.75), s.K.stone, [cx, (o.roofH + 0.4) / 2 + 0.4, cz]);
@@ -150,7 +158,8 @@ function roof(s, o) {
  * paint, partitions: [{ axis, fixed, a, b, gaps: [[centre, largeur]] }],
  * inside (réglages de l'intérieur vu en coupe : insideShell.js) }.
  * Renvoie { group, lower, half, upper, detail, rects, walls (nombre de murs dans rects), doorHinge, lampMat, outer,
- * inside } ; detail reçoit le mobilier (caché de loin) ; outer : ce que l'intérieur vu en coupe remplace.
+ * inside, finish } ; detail reçoit le mobilier (caché de loin) ; outer : ce que l'intérieur vu en coupe remplace ; finish :
+ * réglages de bakeShell.
  */
 export function roomShell(o) {
   const g = new THREE.Group();
@@ -189,7 +198,7 @@ export function roomShell(o) {
     }
   }
   // Sols : dalle de fondation, puis les sols photographiés de chaque pièce.
-  add(lower, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
+  add(lower, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), K.slab, [0, 0.06, 0], null, false);
   for (const f of o.floors) {
     const fw = f.x1 - f.x0;
     const fd = f.z1 - f.z0;
@@ -204,6 +213,13 @@ export function roomShell(o) {
   return {
     group: g, lower, half, upper, detail, rects: [...walls], walls: walls.length, doorHinge, lampMat: s.lampMat, floorY: FLOOR_Y,
     outer: [lower, lining],
+    finish: {
+      glass: K.glass, walls: [K.wall],
+      plan: {
+        w: o.w, d: o.d, h: o.h, roofH: o.roofH, overhang: OVERHANG, openings: windowUnits(o).map(windowOpening),
+        canopies: [{ axis: 2, sign: 1, u: 0, w: doorW + 0.9, y: CANOPY_Y, out: 0.9 }],
+      },
+    },
     inside: {
       w: o.w, d: o.d, h: o.h, floorY: FLOOR_Y, doorW, paint: o.paint, panel: o.lambrisTint,
       floors: o.floors, windows: windowsBySide(o.windows, o.d), caps: partitionCaps(o.partitions), ...o.inside,
@@ -211,12 +227,7 @@ export function roomShell(o) {
   };
 }
 
-/**
- * Murs, toit et fenêtres fusionnés par matière (une dizaine d'appels de dessin par bâtiment) ; ils s'effacent quand
- * ils cachent le joueur. À appeler une fois tout ajouté à lower et upper.
- */
-export function bakeShell(shell) {
-  bakeMeshes(shell.lower, null, { occluder: true });
-  bakeMeshes(shell.half);
-  bakeMeshes(shell.upper, null, { occluder: true });
+/** Murs, toit, fenêtres et porte fusionnés et ombrés (finishBuilding.js). À appeler une fois tout ajouté à lower et upper. */
+export function bakeShell({ lower, upper, half, doorHinge, finish }) {
+  finishBuilding({ lower, upper, half, hinges: [doorHinge] }, finish);
 }

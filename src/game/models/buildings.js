@@ -8,13 +8,17 @@
 import * as THREE from 'three';
 import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, buildingNormal, waterNormalTexture } from '../textures.js';
 import { gfx } from '../gfx.js';
-import { beam, hay, painted, PAINT, plain, rod, roofing, roundBale, wood as woodOf, WOOD, zinc } from './propKit.js';
+import { beam, hay, paintedBoard, PAINT, plain, rod, roofing, roundBale, wood as woodOf, WOOD, zinc } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
-import { facadeMaterial } from './facade.js';
+import { boardFence, fencePosts } from './boardFence.js';
+import { boardGrain } from './boardGrain.js';
+import { facadeMaterial, oneFoot } from './facade.js';
 import { bounceInShade } from './shadeBounce.js';
-import { roofSnowEdges, snowEdgeMaterial, snowLedge } from './snowEdges.js';
+import { roofSnowEdges, snowEdgeMaterial } from './snowEdges.js';
 import { windowGlass } from './windowGlass.js';
+
+const FENCE_WHITE = 0xddd5c6; // un blanc cassé de vieille peinture
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -146,7 +150,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
   const M = {
     wall: photo(WALL_PHOTO[wallTex] ?? 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
     stone: photo('stone', 0xb3aa9b) ?? mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
-    trim: bounceInShade(mat(trimColor, 0.7)),
+    trim: photo('paint', trimColor, { roughness: 0.75, relief: 0.5 }) ?? bounceInShade(mat(trimColor, 0.7)),
     roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: roofTex === 'turf' ? 1 : 0.75 })
       ?? mat(roof, 0.8, surface('roof-slate', roofTexture(roofTex === 'tiles' ? 'tiles' : 'slate'), 0.5, 0.5, Math.PI / 2, 0.8)),
     ridge: mat(new THREE.Color(roof).multiplyScalar(0.8).getHex(), 0.7),
@@ -161,6 +165,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
   };
   M.roof.userData.snow = ROOF_SNOW; // (la neige tient sur tous les toits, tôle et tourbe comprises)
   if (shutters) M.shutter = photo('planks', shutters, { rotate: true, roughness: 0.7 }) ?? mat(shutters, 0.75, surface('planks', planksTexture(), 0.3, 0.5, 0, 0.5));
+  oneFoot(Object.values(M));
   return M;
 }
 
@@ -458,40 +463,10 @@ export function sandGeometry(w, d, ground = () => 0) {
 export function paddock(w, d, ground = () => 0) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  // (bois peint en blanc : les petites taches de l'enduit, sans les joints de la photo des planches)
-  const wood = facadeMaterial('plaster', 0xe4ded2, { roughness: 0.65, relief: 0.35 }) ?? mat(0xe9dfcf, 0.75, surface('planks', planksTexture(), 0.15, 0.6));
-  const gap = 3;
-  // Poteaux tous les 2,5 m environ, toujours aux coins et de chaque côté de l'ouverture.
+  const wood = paintedBoard(FENCE_WHITE);
+  const gap = 3; // (l'ouverture, devant)
   const path = [[gap / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [-gap / 2, d / 2]];
-  const posts = [];
-  for (let i = 0; i < path.length - 1; i++) {
-    const [ax, az] = path[i];
-    const [bx, bz] = path[i + 1];
-    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2.5));
-    for (let k = i === 0 ? 0 : 1; k <= n; k++) posts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
-  }
-  const postGeo = new THREE.CylinderGeometry(0.08, 0.09, 1.35, 8);
-  const im = new THREE.InstancedMesh(postGeo, wood, posts.length);
-  const m4 = new THREE.Matrix4();
-  posts.forEach(([x, z], i) => im.setMatrixAt(i, m4.makeTranslation(x, ground(x, z) + 0.67, z)));
-  im.castShadow = true;
-  im.receiveShadow = true;
-  g.add(im);
-  // Lisses d'un poteau à l'autre (penchées si le sol penche), et la neige qui les coiffe l'hiver.
-  const snow = snowEdgeMaterial();
-  for (const [x, z] of posts) b.add(snowLedge([x, ground(x, z) + 1.33, z], [x, ground(x, z) + 1.41, z], 0.1, x + z), snow);
-  for (let i = 0; i < posts.length - 1; i++) {
-    const [ax, az] = posts[i];
-    const [bx, bz] = posts[i + 1];
-    const ya = ground(ax, az);
-    const yb = ground(bx, bz);
-    const flat = Math.hypot(bx - ax, bz - az);
-    const rot = new THREE.Euler(0, -Math.atan2(bz - az, bx - ax), Math.atan2(yb - ya, flat), 'YZX');
-    for (const y of [0.55, 1.1]) {
-      b.add(new THREE.BoxGeometry(Math.hypot(flat, yb - ya), 0.12, 0.05), wood, [(ax + bx) / 2, (ya + yb) / 2 + y, (az + bz) / 2], rot);
-      b.add(snowLedge([ax, ya + y + 0.055, az], [bx, yb + y + 0.055, bz], 0.04, i + y), snow);
-    }
-  }
+  boardFence(g, b, { posts: fencePosts(path), rails: [0.55, 1.1], ground, wood, snow: snowEdgeMaterial() });
   // Sable de carrière, piétiné (il épouse le terrain : voir sandGeometry).
   const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xa28d6d, { w: w - 0.3, d: d - 0.3, raked: 0.35 }));
   sand.receiveShadow = true;
@@ -499,20 +474,21 @@ export function paddock(w, d, ground = () => 0) {
   // Obstacle de saut (chandeliers et barres rayées), à côté du chemin de l'ouverture.
   const jx = jumpOffset(w);
   const y0 = ground(jx, 0);
-  const red = painted(PAINT.oxblood);
+  const red = paintedBoard(PAINT.oxblood);
+  const put = (geo, material, at, { isUpright = false, rot = null } = {}) => b.add(boardGrain(geo, { isUpright }), material, at, rot);
   b.local([jx, y0, 0], 0, () => {
     for (const s of [-1, 1]) {
       for (const dx of [0, 0.4]) {
-        b.add(beam(0.1, dx ? 1.05 : 1.3, 0.1), wood, [s * (1.6 + dx), dx ? 0.52 : 0.65, 0]);
-        b.add(beam(0.09, 0.08, 0.6), wood, [s * (1.6 + dx), 0.04, 0]);
+        put(beam(0.1, dx ? 1.05 : 1.3, 0.1), wood, [s * (1.6 + dx), dx ? 0.52 : 0.65, 0], { isUpright: true });
+        put(beam(0.09, 0.08, 0.6), wood, [s * (1.6 + dx), 0.04, 0]);
       }
-      for (const y of [0.2, 0.95]) b.add(beam(0.36, 0.07, 0.05), wood, [s * 1.8, y, 0]);
-      for (const dx of [0.13, 0.27]) b.add(beam(0.07, 0.72, 0.03), red, [s * (1.6 + dx), 0.58, 0]);
+      for (const y of [0.2, 0.95]) put(beam(0.36, 0.07, 0.05), wood, [s * 1.8, y, 0]);
+      for (const dx of [0.13, 0.27]) put(beam(0.07, 0.72, 0.03), red, [s * (1.6 + dx), 0.58, 0], { isUpright: true });
     }
     for (const y of [0.4, 0.75]) {
       // (barre à bandes : des tronçons blancs et rouges bout à bout)
-      for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.64, 10), i % 2 ? red : wood, [-1.28 + i * 0.64, y, 0.07], [0, 0, Math.PI / 2]);
-      for (const s of [-1, 1]) b.add(beam(0.06, 0.03, 0.12), wood, [s * 1.6, y - 0.06, 0.08]);
+      for (let i = 0; i < 5; i++) put(new THREE.CylinderGeometry(0.05, 0.05, 0.64, 10), i % 2 ? red : wood, [-1.28 + i * 0.64, y, 0.07], { rot: [0, 0, Math.PI / 2] });
+      for (const s of [-1, 1]) put(beam(0.06, 0.03, 0.12), wood, [s * 1.6, y - 0.06, 0.08]);
     }
   });
   b.build(g);

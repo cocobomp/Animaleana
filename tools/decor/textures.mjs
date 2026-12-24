@@ -79,13 +79,9 @@ await color('Snow006', 'ground-snow', { size: 512, aoK: 0.5 });
 await color('ScatteredLeaves009', 'ground-leaves', { size: 512, aoK: 0.7, withHeight: true, quality: 72 });
 await normalPair('Grass004', 'Ground079S', 'ground-normal-a');
 await normalPair('Gravel022', 'Snow006', 'ground-normal-b');
-// Bâtiments : enduit, tuiles, ardoises, bardage, planches, moellons, pavés.
+// Bâtiments : enduit, bardage, planches, moellons, pavés (tuiles, ardoises et bois peint : batiments.mjs).
 await color('Plaster003', 'bld-plaster', { aoK: 0.6 });
 await normal('Plaster003', 'bld-plaster-n', 256);
-await color('RoofingTiles014A', 'bld-tiles', { aoK: 0.9 });
-await normal('RoofingTiles014A', 'bld-tiles-n');
-await color('RoofingTiles013A', 'bld-slate', { aoK: 0.9, gain: 1.25 });
-await normal('RoofingTiles013A', 'bld-slate-n');
 await color('WoodSiding008', 'bld-siding', { aoK: 0.8, gain: 1.15 });
 await normal('WoodSiding008', 'bld-siding-n');
 await color('Planks037A', 'bld-planks', { aoK: 0.7, gain: 1.1 });

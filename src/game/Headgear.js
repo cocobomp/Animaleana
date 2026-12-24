@@ -1,5 +1,6 @@
 // Change ce que la cavalière a sur la tête quand il le faut : le chapeau de cow-boy reste à pied, le casque le remplace
-// pendant une activité, puis le chapeau revient. Les règles : src/sim/safeHelmet.js ; la pose : Player.setHelmet.
+// pendant une activité, puis le chapeau revient. Les règles : src/sim/safeHelmet.js ; la pose : Player.setHelmet. Pendant
+// une épreuve western, c'est la séance qui décide (son chapeau, ou celui qu'on lui prête : src/game/western/outfit.js).
 
 import { headgearNow } from '../sim/safeHelmet.js';
 
@@ -25,7 +26,7 @@ export class Headgear {
     if (this.wait > 0) return;
     this.wait = EVERY;
     const { profile, player, activities } = this.game;
-    if (!profile || !player?.look) return;
+    if (!profile || !player?.look || activities.active?.outfit) return;
     const now = headgearNow(profile, { mounted: !!player.mount, working: !!activities.active });
     player.footHat = headgearNow(profile, { mounted: false });
     if (keyOf(now) !== keyOf(player.headgear)) player.setHelmet(now);

@@ -49,6 +49,15 @@ describe('le bouton de la fiche d\'un objet de sellerie', () => {
     expect(freeFor(p, 'halter', pony)).toBe(true); // (le licol offert, taille cheval)
   });
 
+  it('un outil de travail à pied : on l\'achète une fois, il est à toi (aucun animal ne le porte)', () => {
+    const { p } = farm();
+    const act = (color) => tackAction(p, 'workStick', { color }).kind;
+    expect(act('orange')).toBe('buy');
+    expect(buyGear(p, 'workStick').ok).toBe(true);
+    expect(act('orange')).toBe('mine');
+    expect(act('pink')).toBe('mine'); // (une autre couleur : il est toujours à toi)
+  });
+
   it('la bombe : à toi, sur ta tête ; un objet qui se gagne ne se vend pas', () => {
     const { p, a } = farm();
     expect(tackAction(p, 'helmet', { color: 'navy' }).kind).toBe('wear');

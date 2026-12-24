@@ -23,11 +23,12 @@ export function currentAction(ui, id) {
 const LABELS = {
   worn: ({ a }) => (a ? t('tk_onHim', { name: a.name }) : t('tk_onHead')),
   wear: ({ a }) => (a ? t('tk_putOn', { name: a.name }) : t('tk_putHead')),
+  mine: () => t('tk_yours'),
   reward: () => t('tk_rewardBtn'),
   short: ({ missing }) => t('tk_missing', { n: missing }),
   buy: () => t('tk_buy'),
 };
-const ICONS = { worn: '✓', wear: '✨', reward: '🎁', short: '🪙', buy: '🛒' };
+const ICONS = { worn: '✓', wear: '✨', mine: '✓', reward: '🎁', short: '🪙', buy: '🛒' };
 
 function wear(ui, id, { a, color }) {
   const g = ui.game;
@@ -66,7 +67,7 @@ export function mainButton(ui, id, { onBought = null, onShort = null } = {}) {
   const price = act.kind === 'buy' || act.kind === 'short' ? h('span', { class: 'ts-price' }, isSandbox(p) ? t('tk_free') : `${act.price} 🪙`) : null;
   return h('button', {
     class: `ts-buy ts-${act.kind} ${['buy', 'wear'].includes(act.kind) ? 'primary' : ''}`,
-    disabled: act.kind === 'worn' || act.kind === 'reward',
+    disabled: ['worn', 'mine', 'reward'].includes(act.kind),
     onClick: tap,
   }, h('span', { class: 'ts-buy-label' }, `${ICONS[act.kind]} ${LABELS[act.kind](GEAR[id].type === 'helmet' ? { ...act, a: null } : act)}`), price);
 }

@@ -11,8 +11,8 @@ import { canvasTex } from './textures.js';
 const FLOOR_Y = 0.014;
 const HEEL_Y = 0.02;
 // L'eau se voit à peine de face ; les lignes de lumière au fond la disent (caustics.js).
-const WATER = { color: 0x9cc9dc, opacity: 0.3 };
-const LIGHT_LINES = { scale: 2.6, force: 4.5 };
+const WATER = { color: 0x9cc9dc, opacity: 0.42 };
+const LIGHT_LINES = { scale: 2.6, force: 3.2 };
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 

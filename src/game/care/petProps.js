@@ -78,8 +78,8 @@ function kibbleGeometry(shape) {
 const CLAY = new THREE.Color(0x6e5a48);
 const CLAY_SHARE = 0.42;
 // L'eau : on voit l'émail au travers, avec ses lignes de lumière (caustics.js) ; assez bleue pour lire son niveau.
-const BOWL_WATER = { color: 0x5f8fa8, opacity: 0.4 };
-const LIGHT_LINES = { scale: 5.5, force: 3.2 };
+const BOWL_WATER = { color: 0x5f8fa8, opacity: 0.5 };
+const LIGHT_LINES = { scale: 5.5, force: 1.7 };
 
 /**
  * Gamelle en céramique émaillée (le bord du haut à l'origine, posée sur le sol à y = -depth). o : { r (rayon du

@@ -6,9 +6,9 @@ Tous les arbres, arbustes, herbes hautes et fleurs du jeu se dessinent avec deux
   rameaux et de feuilles photographiés (Poly Haven, CC0 1.0, voir `CREDITS.md`) ; à droite, quatre bouts de branche entiers
   (chêne, feuilles ovales, petites feuilles, nu), dessinés en volume et éclairés d'en haut par `rameaux.mjs` : la lumière
   des petites touffes est dans l'image, le jeu n'éclaire plus que la couronne entière (`crownShape.js`) ;
-- `public/textures/feuillages-loin.webp` (1024 × 512) : les silhouettes lointaines, dessinées à partir des formes mêmes du
-  jeu. Ce ne sont pas des couleurs mais des mesures (clarté, neige, part de feuille) : le jeu les teinte par essence et
-  par saison.
+- `public/textures/feuillages-loin.webp` (1024 × 768) : les silhouettes lointaines, dessinées à partir des formes mêmes du
+  jeu : arbres seuls, pans de bois et bouts de haie, en feuilles et nus. Ce ne sont pas des couleurs mais des mesures
+  (clarté, neige, part de feuille) : le jeu les teinte par essence et par saison.
 
 ## Photos
 
@@ -40,5 +40,8 @@ Images de couleur et de transparence (JPG 1k ou 2k) des modèles `fir_tree_01`, 
 | `treeFill.js` | les arbres du moment dans ces maillages : ceux de l'image, puis ceux qui n'y laissent qu'une ombre |
 | `bareTree.js`, `broadTrees.js`, `conifers.js`, `shrubs.js` | les formes : la ramure, et ses cartes (`treeCards.js`) |
 | `crownShape.js` | l'enveloppe de la couronne des feuillus, et la lumière qui y entre |
+| `hedgePlants.js` | noisetier, houx et ronces : des tiges qu'on voit au pied, des branches plus haut |
+| `barkMaterial.js` | l'écorce des arbres proches : photo, relief, mousse, neige |
+| `farWoods.js` | les bois et les haies des collines, et la haie du bout du pré |
 | `treeMaterial.js`, `treeShade.js`, `treeFar.js` | la matière des cartes, leur ombre tachetée, les silhouettes |
 | `treePlan.js` | où poussent les bosquets, l'herbe haute et les fleurs |

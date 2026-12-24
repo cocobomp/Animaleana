@@ -13,10 +13,11 @@ import { terrainDetail } from '../textures.js';
 import { TREAD_GLSL, tread } from './treadGrass.js';
 
 // Côté du tapis (m), touffes et brins par touffe, selon la qualité.
-// (sur téléphone : moins de touffes, mais des brins plus larges et plus hauts, sinon rien ne se voit)
+// (sur téléphone : moins de touffes, mais fournies ; un brin y est un seul triangle, trois fois plus de brins pour le
+// même prix — larges et rares, on aurait dit des éclats de plastique plantés dans le pré)
 const CARPET = {
-  high: { size: 25, tufts: 17000, blades: 6, wide: 1.25, tall: 1.1 },
-  low: { size: 14, tufts: 2700, blades: 5, wide: 2.3, tall: 1.35 },
+  high: { size: 25, tufts: 17000, blades: 6, wide: 1.25, tall: 1.1, spread: 0.3 },
+  low: { size: 14, tufts: 2500, blades: 13, wide: 1.45, tall: 1.4, spread: 0.24, isPlain: true },
 };
 const SEED = 90210;
 // Carte du pré : côté (m) et pixels par côté.
@@ -29,21 +30,26 @@ const MAX_CAMERA_HEIGHT = 12;
 const GROWTH = { grazed: 0.6, tall: 1.6 };
 const BLADE_LIGHT = { root: 0.5, tip: 1.42 };
 
-/** Une touffe : quelques brins effilés et courbés, écartés les uns des autres. aTip : 0 au pied, 1 à la pointe. */
-export function bladeTuft({ blades, wide, tall }) {
+/** Une touffe : des brins effilés et penchés, sur spread m de large ; isPlain : un triangle par brin, sinon trois, courbés. */
+export function bladeTuft({ blades, wide, tall, spread, isPlain = false }) {
   const rng = mulberry32(SEED);
   const pos = [];
   const idx = [];
   for (let b = 0; b < blades; b++) {
     const a = rng() * Math.PI * 2;
-    const x = (rng() - 0.5) * 0.3;
-    const z = (rng() - 0.5) * 0.3;
+    const x = (rng() - 0.5) * spread;
+    const z = (rng() - 0.5) * spread;
     const h = (0.06 + rng() * rng() * 0.15) * tall;
     const w = (0.006 + rng() * 0.005) * wide;
     const lean = h * (0.25 + rng() * 0.6);
     const [dx, dz] = [Math.cos(a), Math.sin(a)];
     const base = pos.length / 3;
     pos.push(x - dz * w, 0, z + dx * w, x + dz * w, 0, z - dx * w);
+    if (isPlain) {
+      pos.push(x + dx * lean, h, z + dz * lean);
+      idx.push(base, base + 1, base + 2);
+      continue;
+    }
     pos.push(x + dx * lean * 0.35 - dz * w * 0.75, h * 0.6, z + dz * lean * 0.35 + dx * w * 0.75);
     pos.push(x + dx * lean * 0.35 + dz * w * 0.75, h * 0.6, z + dz * lean * 0.35 - dx * w * 0.75);
     pos.push(x + dx * lean, h, z + dz * lean);

@@ -9,9 +9,10 @@ import { mulberry32 } from '../../sim/rng.js';
 import { addWind, snowOnGrass, tintHSL } from './nature.js';
 
 // Brins par touffe et distances (m) où l'herbe s'efface, selon la qualité.
-// (téléphone : moins de brins, plus larges, pour la même surface d'herbe à l'écran)
-const BLADES = { high: 14, low: 8 };
-const BLADE_WIDTH = { high: 1.15, low: 1.6 };
+// (téléphone : moins de brins, un peu plus larges ; les courts n'ont qu'un triangle)
+const BLADES = { high: 16, low: 12 };
+const BLADE_WIDTH = { high: 1.05, low: 1.3 };
+const PLAIN_UNDER = { high: 0, low: 0.24 };
 const FADE = { high: [34, 62], low: [24, 44] };
 // Côté (m) des carrés du pré.
 const CELL = 16;
@@ -23,10 +24,10 @@ const TUFT_LIGHT = 1.28;
 const STRAW = 0xb4a46a;
 
 /**
- * Une touffe : brins fins de 3 triangles (pied, milieu courbé, pointe), normales vers le ciel. Des brins de toutes
- * tailles, penchés en tous sens (quelques-uns couchés) : une touffe d'herbe, pas un éventail de feuilles d'aloès.
+ * Une touffe : brins fins de 3 triangles (pied, milieu courbé, pointe) ou d'un seul (plus courts que plain m), normales
+ * vers le ciel. Des brins de toutes tailles, d'autant plus penchés qu'ils sont hauts : un bouquet, pas une étoile à plat.
  */
-function tuftGeometry(count, seed, wide) {
+function tuftGeometry(count, { seed, wide, plain }) {
   const rng = mulberry32(seed);
   const pos = [];
   const col = [];
@@ -34,26 +35,32 @@ function tuftGeometry(count, seed, wide) {
   for (let b = 0; b < count; b++) {
     const a = (b / count) * Math.PI * 2 + rng() * 1.4;
     const tall = rng();
-    const h = 0.1 + tall * tall * 0.3;
+    const h = 0.12 + tall * tall * 0.3;
     const w = (0.005 + rng() * 0.005) * wide;
-    const lean = 0.05 + rng() * 0.16 + (rng() < 0.18 ? 0.14 : 0);
+    const lean = h * (0.2 + rng() * 0.45) + (rng() < 0.15 ? 0.09 : 0);
     const dx = Math.cos(a);
     const dz = Math.sin(a);
     // (le brin est tourné de côté par rapport à sa direction de penchant)
     const sx = -dz * w;
     const sz = dx * w;
-    const spread = 0.025 + rng() * 0.05;
+    const spread = 0.02 + rng() * 0.07;
     const ox = Math.cos(a * 1.7 + b) * spread;
     const oz = Math.sin(a * 1.7 + b) * spread;
     const base = pos.length / 3;
     const mid = [ox + dx * lean * 0.3, h * 0.6, oz + dz * lean * 0.3];
     const tip = [ox + dx * lean, h * (1 - lean * 0.6), oz + dz * lean];
     pos.push(ox - sx, 0, oz - sz, ox + sx, 0, oz + sz);
-    pos.push(mid[0] - sx * 0.7, mid[1], mid[2] - sz * 0.7, mid[0] + sx * 0.7, mid[1], mid[2] + sz * 0.7);
-    pos.push(...tip);
+    col.push(ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE);
     // (quelques brins plus pâles, et les pointes qui sèchent : plus jaunes)
     const dry = rng() < 0.2 ? 0.86 : 1;
-    col.push(ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE, ROOT_SHADE);
+    if (h < plain) {
+      pos.push(...tip);
+      col.push(1.1 * dry, 1.08 * dry, 0.84 * dry);
+      idx.push(base, base + 1, base + 2);
+      continue;
+    }
+    pos.push(mid[0] - sx * 0.7, mid[1], mid[2] - sz * 0.7, mid[0] + sx * 0.7, mid[1], mid[2] + sz * 0.7);
+    pos.push(...tip);
     col.push(0.8 * dry, 0.82 * dry, 0.74 * dry, 0.8 * dry, 0.82 * dry, 0.74 * dry);
     col.push(1.2 * dry, 1.16 * dry, 0.86 * dry);
     idx.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
@@ -80,7 +87,7 @@ export function grassField(spots, color, { dry: dryShare = 0.15, colorAt = null 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
   addWind(mat, 0.05, 0.4, 'blades', true, { fade: FADE[q] });
   snowOnGrass(mat); // ❄️ (tassée et blanchie sous la neige qui tombe : gfx.snow)
-  const geo = tuftGeometry(BLADES[q], 17, BLADE_WIDTH[q]);
+  const geo = tuftGeometry(BLADES[q], { seed: 17, wide: BLADE_WIDTH[q], plain: PLAIN_UNDER[q] });
   const cells = new Map();
   for (const p of spots) {
     const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`;

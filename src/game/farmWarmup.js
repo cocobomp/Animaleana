@@ -5,7 +5,7 @@
 // un téléphone modeste. Ici, en trois temps qui laissent respirer la page (et avancer la barre de progression) :
 // 1. les shaders, demandés tous ensemble puis attendus sans bloquer (en parallèle si le navigateur sait :
 //    KHR_parallel_shader_compile) ;
-// 2. les textures, quelques-unes par image ;
+// 2. les textures, quelques millisecondes par image ;
 // 3. des images dans un seul pixel, par paquets de maillages : la carte des ombres (et ses shaders de profondeur) et
 //    les géométries partent à la carte graphique sans presque rien peindre.
 // La vraie première image est alors une image ordinaire. Même idée que la scène de soin (src/game/care/stage.js warm).
@@ -14,7 +14,7 @@ import * as THREE from 'three';
 
 const SHADER_WAIT_MS = 8000; // au-delà, on n'attend plus (la première image finira le travail)
 const SHADER_POLL_MS = 16;
-const TEXTURES_PER_FRAME = 3;
+const TEXTURE_SLICE_MS = 10; // (de travail entre deux images : la barre avance, un appareil rapide n'attend pas pour rien)
 const MESH_BATCHES = 12; // (une image d'environ 0,2 s chacun sur une ferme vide : la barre avance)
 // Parts de la barre : shaders, puis textures, puis géométries et ombres.
 const SHADER_SHARE = 0.5;
@@ -63,13 +63,14 @@ async function warmShaders(renderer, scene, camera, { report, stopped }) {
 
 async function warmTextures(renderer, scene, { report, stopped }) {
   const textures = [...sceneTextures(scene)];
-  for (let i = 0; i < textures.length; i++) {
+  let start = performance.now();
+  for (const [i, texture] of textures.entries()) {
     if (stopped()) return;
-    renderer.initTexture(textures[i]);
-    if ((i + 1) % TEXTURES_PER_FRAME === 0) {
-      report(SHADER_SHARE + (TEXTURE_SHARE * (i + 1)) / textures.length);
-      await nextFrame();
-    }
+    renderer.initTexture(texture);
+    if (performance.now() - start < TEXTURE_SLICE_MS) continue;
+    report(SHADER_SHARE + (TEXTURE_SHARE * (i + 1)) / textures.length);
+    await nextFrame();
+    start = performance.now();
   }
 }
 

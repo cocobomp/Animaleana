@@ -876,12 +876,11 @@ export class Game {
     const token = {};
     this.warming = token;
     const done = () => {
-      cover.close();
-      if (this.warming !== token) return;
-      this.warming = null;
-      this.sharpness?.begin();
-      this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
-      this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
+      try {
+        if (this.warming === token) this.openFarm();
+      } finally {
+        cover.close();
+      }
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
     try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
@@ -889,6 +888,16 @@ export class Game {
       onProgress: (part) => cover.set(part),
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
     }).catch((err) => console.warn('[warmUp] préparation interrompue', err)).finally(done);
+  }
+
+  /** La ferme est prête, encore derrière son voile. */
+  openFarm() {
+    this.warming = null;
+    this.sharpness?.begin();
+    this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
+    this.frame(); // (la première image, de loin la plus longue)
+    this.sharpness?.tryOut(() => this.draw()); // (un téléphone inconnu montre ce qu'il sait faire)
+    this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
   }
 
   /**
@@ -1882,7 +1891,10 @@ export class Game {
     this.ridingSchool.updateLeaving(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     this.interiors.view.frame(dt, { day, clear: ROOM_SUN[this.weather] ?? ROOM_SUN.cloudy }); // dans un bâtiment : la pièce seule, sa lumière
-    if (!this.ui.vxCover) this.draw();
+    if (!this.ui.vxCover) {
+      this.draw();
+      this.sharpness?.drawn();
+    }
     this.gpuTidy?.update(dt);
   }
 

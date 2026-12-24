@@ -16,6 +16,7 @@ import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des
 import { matchFog, paintFairSky } from './fairSky.js'; // 🌤️ celui des beaux jours, et l'air des lointains
 import { groundLight } from './groundLight.js';
 import { paintSky } from './skyShader.js';
+import { raiseVault } from './skyVault.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
 import * as B from './models/buildings.js';
@@ -133,6 +134,7 @@ const DRY_ZONES = { summer: 0.45, autumn: 0.35 };
 const STRAW_ZONE = 0x8f8a4c;
 // Fleurs des champs semées dans l'herbe (terrainMaterial.js) et bouquets de fleurs du kit, selon la saison.
 const FIELD_FLOWERS = { spring: 0.75, summer: 0.6 };
+const WILD_BUSHES = 40; // (arbustes de la campagne)
 // Fleurs des champs (touffes, par plaques) selon la saison et la qualité ; herbe haute au pied des arbres jusqu'à (m).
 const MEADOW_FLOWERS = { spring: { high: 150, low: 70 }, summer: { high: 170, low: 80 } };
 const TALL_GRASS_REACH = 75;
@@ -362,6 +364,7 @@ export class World {
     const envSky = new THREE.Mesh(this.sky.geometry, envSkyMat);
     envSky.scale.setScalar(400);
     this.envScene.add(envSky);
+    raiseVault(this.sky); // (après la copie qui éclaire : elle garde le dessin entier)
     this.envGround = new THREE.Mesh(new THREE.CircleGeometry(300, 32), new THREE.MeshBasicMaterial({ color: 0x40502c }));
     this.envGround.rotation.x = -Math.PI / 2;
     this.envGround.position.y = -2;
@@ -377,7 +380,7 @@ export class World {
     this.windowGlow = null;
     this.life = new AmbientLife(scene, quality);
     this.detail = quality === 'high' ? new SceneryDetail({ isAuto: isQualityAuto() }) : phoneDetail();
-    this.life.setDetail(this.detail.share);
+    this.matchDetail();
   }
 
   /** Donne au monde l'accès au moteur de rendu (pour l'éclairage par le ciel). */
@@ -817,7 +820,7 @@ void main() {
       return out;
     };
     const grounded3 = (s) => ({ ...s, y: this.heightAt(s.x, s.z) }); // (un point du plan du décor, posé au sol)
-    const treeCount = this.quality === 'high' ? p.treeCount : Math.round(p.treeCount * 0.6);
+    const { treeCount } = p;
     // Le MegaKit de Quaternius s'il est chargé, sinon l'ancien pack GLB, sinon la végétation procédurale.
     const kit = hasNatureKit();
     const gl = hasGltfTrees();
@@ -871,7 +874,7 @@ void main() {
         bushSpots.push({ x, y: this.heightAt(x, z), z, s: 0.5 + rng() * 0.4, r: rng() * Math.PI * 2 });
       }
     }
-    bushSpots.push(...openArrival(spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), inView), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
+    bushSpots.push(...openArrival(spots(WILD_BUSHES, 24, 120, 0.6, 1.2), inView), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
     g.add(kit ? woods(p.trees, bushSpots, woodsOf(p.trees).shrubs) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [
@@ -900,7 +903,7 @@ void main() {
         this.shadeFeet({ trees: [...standing, ...orchard], rocks: rockSpots });
         g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
         this.carpet = nearGrass(this, this.quality);
-        this.carpet.setDetail(this.detail.share);
+        this.matchDetail();
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
@@ -1317,13 +1320,19 @@ void main() {
     sun.position.copy(f).addScaledVector(lightDir, 100);
   }
 
+  /** Ce qui est dessiné suit le palier du décor (sceneryDetail.js). */
+  matchDetail() {
+    const { share } = this.detail;
+    this.carpet?.setDetail(share);
+    this.life.setDetail(Math.min(1, share)); // (au-delà de 1 : l'herbe seulement)
+  }
+
   updateClouds(dt) {
     gfx.time.value += dt; // (les nuages du ciel dérivent avec cette horloge)
     this.clouds.update(dt);
     if (this.detail.frame(dt)) {
-      this.carpet?.setDetail(this.detail.share);
-      this.life.setDetail(this.detail.share);
-      if (this.quality === 'low') keepLevel(this.detail.level);
+      this.matchDetail();
+      if (this.quality === 'low' && !this.detail.isSaving) keepLevel(this.detail.level);
     }
     // (une construction posée ou retirée : le tapis d'herbe s'arrête autour)
     if (this.carpet && this.builtOn !== this.colliders.length) {

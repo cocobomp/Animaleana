@@ -13,6 +13,8 @@ import { treeAtlas } from './treeAtlas.js';
 export const ALPHA_CUT = 0.42;
 // Au loin, les réductions de l'image moyennent les trous : l'alpha remonte d'autant par niveau, la couronne garde sa masse.
 export const ALPHA_MIP_BOOST = 0.18;
+// Des rameaux nus, bien moins : ils s'éclaircissent au lieu de se souder en touffes.
+const TWIG_MIP_BOOST = 0.06;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
 const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
@@ -129,7 +131,7 @@ ${capped ? 'uniform float gSnowTop;' : ''}`)
   vec2 mipUv = vMapUv * vec2(textureSize(map, 0));
   vec2 mdx = dFdx(mipUv);
   vec2 mdy = dFdy(mipUv);
-  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * ${ALPHA_MIP_BOOST.toFixed(2)};
+  diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(mdx, mdx), dot(mdy, mdy)))) * mix(${TWIG_MIP_BOOST.toFixed(2)}, ${ALPHA_MIP_BOOST.toFixed(2)}, vTree.b);
   float edgeOn = smoothstep(${EDGE_ON[0].toFixed(2)}, ${EDGE_ON[1].toFixed(2)}, dot(cardFace, normalize(vViewPosition)));
   diffuseColor.a *= mix(1.0, edgeOn, step(0.5, vTree.b));
 }

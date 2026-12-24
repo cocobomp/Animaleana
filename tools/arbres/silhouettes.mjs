@@ -29,13 +29,11 @@ const LEAVES = {
 const DEEP = { under: 0.48, top: 0.95, wood: 0.72, crown: [0.3, 0.9] };
 // Un groupe d'arbres serrés se fait de l'ombre : clarté au ras du sol, et hauteur (m) où elle est entière.
 const SHADED = { floor: 0.3, clear: 5.5 };
-// En hiver le jour passe entre les fûts, et de loin les rameaux serrés se fondent en une masse douce au bord plumeux :
-// rayon du flou (points), part du dessin net gardée, ce que couvre la masse, sa clarté (gain) ; level : celle vers quoi
-// tout le bois se rapproche, et de combien (0 : pas du tout).
+// En hiver le jour passe entre les fûts, et de loin les rameaux serrés d'un bois se fondent en une masse au bord plumeux :
+// rayon du flou (points), part du dessin net gardée, ce que couvre la masse, sa clarté (gain). Un arbre nu tout seul reste
+// net : flou, c'était un fantôme.
 const BARE = { floor: 0.75, clear: 3 };
-const THICKET = { blur: 2, keep: 0.4, fill: 2.6, gain: 2.7, level: [0, 0] };
-// (un arbre nu tout seul : on y devine ses branches, à la clarté des mêmes en volume)
-const LONE = { blur: 2, keep: 0.65, fill: 1.3, gain: 1, level: [0.09, 0.8] };
+const THICKET = { blur: 1, keep: 0.8, fill: 1.5, gain: 1.2 };
 const FORMS = {
   spruce: (k) => spruceGeometry(k, 'near'),
   pine: (k) => pineGeometry(k, 'near'),
@@ -115,21 +113,21 @@ function blurred(px, { w, h }, { step, reach }) {
   return out;
 }
 
-/** Fond les rameaux nus en une masse douce (look : THICKET ou LONE). */
-const thicket = (look) => (px, size) => {
-  const { blur, keep, fill, gain, level } = look;
+/** Fond les rameaux nus d'un bois en une masse. */
+function thicket(px, size) {
+  const { blur, keep, fill, gain } = THICKET;
   let soft = px;
   for (const step of [1, size.w, 1, size.w]) soft = blurred(soft, size, { step, reach: blur });
   const out = new Float32Array(px.length);
   for (let o = 0; o < px.length; o += 4) {
     const cover = Math.min(1, soft[o + 3] * fill * (1 - keep) + px[o + 3] * keep);
     const each = (c) => soft[o + c] / Math.max(1e-4, soft[o + 3]);
-    out.set([THREE.MathUtils.lerp(each(0) * gain, ...level) * cover, each(1) * cover, each(2) * cover, cover], o);
+    out.set([each(0) * gain * cover, each(1) * cover, each(2) * cover, cover], o);
   }
   return out;
-};
+}
 
-const FINISH = { leafy: deepen, bare: thicket(LONE), bareBush: thicket(LONE), bareCopse: thicket(THICKET), bareHedge: thicket(THICKET) };
+const FINISH = { leafy: deepen, bareCopse: thicket, bareHedge: thicket };
 
 /** Dessine l'arbre d'une case et l'y range. */
 function drawCell(name, cell) {

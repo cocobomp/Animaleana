@@ -14,8 +14,8 @@ import { lightAtVertices } from './vertexLight.js';
 export const ALPHA_CUT = 0.42;
 // Au loin, les réductions de l'image moyennent les trous : l'alpha remonte d'autant par niveau, la couronne garde sa masse.
 export const ALPHA_MIP_BOOST = 0.18;
-// Des rameaux nus, bien moins : ils s'éclaircissent au lieu de se souder en touffes.
-const TWIG_MIP_BOOST = 0.06;
+// Des rameaux nus, bien plus : ce sont des traits d'un point de large, qui sinon se coupent en miettes noires.
+export const TWIG_MIP_BOOST = 0.6;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
 export const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };

@@ -3,7 +3,7 @@
 import sharp from 'sharp';
 import * as THREE from 'three';
 
-import { ALPHA_CUT, ALPHA_MIP_BOOST, EDGE_ON, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
+import { ALPHA_CUT, ALPHA_MIP_BOOST, EDGE_ON, TWIG_MIP_BOOST, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
 import { half, toLinear } from './toile.mjs';
 
 const LUMA = [0.2126, 0.7152, 0.0722];
@@ -89,7 +89,7 @@ function triangle(out, corners, { at, uv, measures, points }, mips) {
       if (depth >= out.depth[i]) continue;
       const { light, green, alpha } = sample(mip, wa * ua[0] + wb * ub[0] + wc * uc[0], wa * ua[1] + wb * ub[1] + wc * uc[1]);
       const [shade, snow, leaf] = [0, 1, 2].map((k) => wa * measures.getComponent(corners[0], k) + wb * measures.getComponent(corners[1], k) + wc * measures.getComponent(corners[2], k));
-      if (alpha * (1 + lod * ALPHA_MIP_BOOST) * (leaf > 0.5 ? edgeOn : 1) < ALPHA_CUT) continue;
+      if (alpha * (leaf > 0.5 ? (1 + lod * ALPHA_MIP_BOOST) * edgeOn : 1 + lod * TWIG_MIP_BOOST) < ALPHA_CUT) continue;
       out.depth[i] = depth;
       p.set(0, 0, 0).addScaledVector(pa, wa).addScaledVector(pb, wb).addScaledVector(pc, wc);
       out.px.set([light * shade * (1 + (out.gain - 1) * leaf) * (1 - UNDER_SHADE * under * leaf), snowAt(p, { snow, leaf, green, under }), leaf, 1], i * 4);

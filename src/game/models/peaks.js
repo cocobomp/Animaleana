@@ -28,17 +28,22 @@ export function crests(x, z, octaves = 5) {
 /** Le profil du Cervin, du sommet au pied : [distance (0 à 1), hauteur (0 à 1)] — la tête presque droite, l'épaule, puis les flancs qui s'évasent. */
 const HORN = [[0, 1], [0.05, 0.9], [0.1, 0.81], [0.15, 0.76], [0.34, 0.45], [0.6, 0.2], [1, 0]];
 
+/** La hauteur d'un profil à la distance t (de 0, le sommet, à 1, le pied). */
+function profileAt(profile, t) {
+  const k = profile.findIndex(([at]) => at >= t);
+  if (k < 0) return 0;
+  if (k === 0) return 1;
+  const [[t0, h0], [t1, h1]] = [profile[k - 1], profile[k]];
+  return h0 + ((h1 - h0) * (t - t0)) / (t1 - t0);
+}
+
 /** Le Cervin vu de la ferme : quatre arêtes, l'une vers nous, et la pointe penchée à droite ; h de 0 à 1. */
 function cervin(u, v) {
   const lean = 0.11 * Math.max(0, 1 - Math.hypot(u, v) * 2.6) ** 1.4;
   const x = u - lean;
   const ridges = Math.abs(x) * (x > 0 ? 1.12 : 0.92) + Math.abs(v + x * 0.18) * 0.94;
   const t = ridges * 0.9 + Math.hypot(x, v) * 0.1;
-  const k = HORN.findIndex(([at]) => at >= t);
-  if (k < 0) return 0;
-  if (k === 0) return 1;
-  const [[t0, h0], [t1, h1]] = [HORN[k - 1], HORN[k]];
-  return h0 + ((h1 - h0) * (t - t0)) / (t1 - t0);
+  return profileAt(HORN, t);
 }
 
 /** Un volcan : pentes douces qui se redressent, cratère au sommet. */
@@ -50,10 +55,26 @@ function volcano(u, v) {
   return cone > rim ? rim - (cone - rim) * 0.75 : cone;
 }
 
-/** Une des Trois Sœurs : une dalle penchée, longue pente d'un côté, falaise de l'autre. */
-function sister(u, v) {
-  return Math.max(0, 1 - (u < 0 ? -u * 1.02 : u * 1.9) - Math.abs(v) * 0.8) ** 0.92;
+/** Une dalle de calcaire, de la crête au pied : falaise, vire, falaise, puis les éboulis qui s'évasent. */
+const SLAB = [[0, 1], [0.05, 0.94], [0.13, 0.8], [0.2, 0.75], [0.31, 0.54], [0.39, 0.49], [0.64, 0.22], [1, 0]];
+/** Sa seconde dent, plus basse, sur la longue pente : où (u, v), hauteur (part du sommet), largeur (part). */
+const TOOTH = { u: -0.36, v: 0.1, h: 0.66, w: 0.62 };
+
+/** Distance au sommet d'une dalle penchée : longue pente à gauche, falaise à droite, des éperons tout autour. */
+function slabDistance(u, v, seed) {
+  const far = Math.hypot(u, v);
+  // (la crête se tord : tout droits, ses flancs faisaient une pyramide)
+  const x = u + v * 0.24 + (valueNoise(v * 2.6 + seed, seed * 1.7) - 0.5) * 0.4 * smooth(0, 0.35, far);
+  const [along, across] = [x < 0 ? -x * 0.92 : x * 1.7, Math.abs(v) * 0.9];
+  const spur = valueNoise(Math.atan2(v, x) * 1.9 + seed * 3, far * 2.4 + seed) - 0.5;
+  return (Math.max(along, across) * 0.55 + (along + across) * 0.4) * (1 - spur * 0.62 * smooth(0.02, 0.3, far));
 }
+
+/** Une des Trois Sœurs, chacune la sienne (seed). */
+const sister = (seed) => (u, v) => Math.max(
+  profileAt(SLAB, slabDistance(u, v, seed)),
+  TOOTH.h * profileAt(SLAB, slabDistance((u - TOOTH.u) / TOOTH.w, (v - TOOTH.v) / TOOTH.w, seed + 5)),
+);
 
 /** Une calotte de glace : un dôme lisse. */
 function iceCap(u, v) {
@@ -79,12 +100,12 @@ function valleyTo(x, z, { x: cx, z: cz, w }) {
 export const RANGES = {
   alps: {
     chain: { height: 118, scale: 0.0088 }, snowLine: 84, foot: 30,
-    summits: [{ shape: cervin, x: 84.3, z: -423.6, w: 168, h: 138, open: true }, { shape: sister, x: -330, z: 90, w: 130, h: 128 }],
+    summits: [{ shape: cervin, x: 84.3, z: -423.6, w: 168, h: 138, open: true }, { shape: sister(2.3), x: -330, z: 90, w: 130, h: 128 }],
   },
   // (au-dessus de la petite ville : des croupes boisées, et une large dent de calcaire au bout des alpages)
   prealps: {
     chain: { height: 72, scale: 0.0068 }, snowLine: 98, foot: 26,
-    summits: [{ shape: sister, x: 46, z: -352, w: 176, h: 104, open: true }, { shape: sister, x: 338, z: -60, w: 128, h: 82 }],
+    summits: [{ shape: sister(7.1), x: 46, z: -352, w: 176, h: 104, open: true }, { shape: sister(4.6), x: 338, z: -60, w: 128, h: 82 }],
   },
   iceland: {
     chain: { height: 58, scale: 0.0075 }, snowLine: 66, foot: 12,
@@ -94,7 +115,7 @@ export const RANGES = {
   rockies: {
     chain: { height: 86, scale: 0.0084 }, snowLine: 76, foot: 22,
     summits: [
-      { shape: sister, x: -103.1, z: -312.3, w: 108, h: 90 }, { shape: sister, x: 16.2, z: -329.9, w: 116, h: 96 }, { shape: sister, x: 118, z: -306, w: 98, h: 82 },
+      { shape: sister(1.4), x: -103.1, z: -312.3, w: 108, h: 90 }, { shape: sister(8.8), x: 16.2, z: -329.9, w: 116, h: 96 }, { shape: sister(5.2), x: 118, z: -306, w: 98, h: 82 },
     ],
   },
 };

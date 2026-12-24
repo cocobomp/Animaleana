@@ -2,6 +2,7 @@
 // fenêtre, oreilles au vent ; les chats regardent dehors depuis leur caisse. Le reste vient du véhicule des voyages.
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import { TripVehicle } from '../Vehicle.js';
 import { crate, disposeVehicle } from '../models/vehicles.js';
@@ -20,6 +21,7 @@ const HEADROOM = 1.3; // (m) : plus haut, assis, il toucherait le toit : il se c
 const SETTLE = { steps: 50, dt: 1 / 30 }; // le temps de s'asseoir, avant qu'on le voie
 const CRATE = { len: 0.56, y: 0.99, turn: 2.15, // (tournée vers la vitre et un peu vers l'arrière : de dehors, on voit le chat)
   colors: [0xd98a5a, 0x7fa7a0, 0xcf9db0, 0xb9a15c] };
+const CUSHION = { w: 0.5, h: 0.17, d: 0.54, round: 0.07, twist: 0.09, colors: [0xe6d6b8, 0x8fb3aa] };
 const CLEAR_GLASS = 0.26; // (opacité) : on voit ses animaux à travers
 const WIND = { speed: 9, full: 14 }; // (oreilles : rythme, et vitesse de la voiture où elles volent)
 
@@ -114,11 +116,21 @@ export class TownCar extends TripVehicle {
     return this.crates.size ? 'cat' : null;
   }
 
+  /** Des coussins empilés, jusqu'à la hauteur h. */
   addCushion(x, z, h) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, h, 0.5), new THREE.MeshStandardMaterial({ color: 0x8c6a58, roughness: 0.95 }));
-    m.position.set(Math.min(x, 0.56), FLOOR + h / 2, z);
-    this.main.group.add(m);
-    this.cushions.push(m);
+    const pile = new THREE.Group();
+    const count = Math.max(1, Math.round(h / CUSHION.h));
+    const each = h / count;
+    for (let i = 0; i < count; i++) {
+      const geo = new RoundedBoxGeometry(CUSHION.w, each, CUSHION.d, 3, Math.min(CUSHION.round, each / 2.1));
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: CUSHION.colors[i % CUSHION.colors.length], roughness: 0.95 }));
+      m.position.y = each * (i + 0.5);
+      m.rotation.y = (i % 2 ? 1 : -1) * CUSHION.twist;
+      pile.add(m);
+    }
+    pile.position.set(Math.min(x, 0.56), FLOOR, z);
+    this.main.group.add(pile);
+    this.cushions.push(pile);
   }
 
   /** La caisse du chat, sur un coussin haut, la porte vers la fenêtre : il regarde le paysage. */

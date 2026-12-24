@@ -59,7 +59,7 @@ export const PLACES = {
     name: { fr: 'Ranch en Alberta', en: 'Alberta ranch' }, region: { fr: 'Alberta, Canada', en: 'Alberta, Canada' },
     climate: { fr: 'Grandes prairies au pied des Rocheuses, hivers très froids.', en: 'Wide prairies below the Rockies, very cold winters.' },
     hills: 0.8, trees: 'pine', treeCount: 50, mountains: true, range: 'rockies',
-    arrival: { x: 29, z: -13, turn: 3.18 },
+    arrival: { x: 19, z: -20, turn: 3.22 },
     temp: { spring: 9, summer: 23, autumn: 10, winter: -10 },
     weather: {
       spring: { clear: 5, cloudy: 3, rain: 2, snow: 1 }, summer: { clear: 7, cloudy: 2, storm: 2 },

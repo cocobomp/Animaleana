@@ -72,13 +72,14 @@ function valleyTo(x, z, { x: cx, z: cz, w }) {
 }
 
 /**
- * Les montagnes de chaque pays. chain : hauteur (m) des chaînes, finesse (par m) ; summits : { shape, x, z, w (demi-largeur, m), h (m) } ;
+ * Les montagnes de chaque pays (les sommets pointus sont sur une colonne du maillage, tous les 1,4° : leur pointe n'est pas
+ * rabotée). chain : hauteur (m) des chaînes, finesse (par m) ; summits : { shape, x, z, w (demi-largeur, m), h (m) } ;
  * open : une vallée s'ouvre vers lui, on le voit de la ferme ; ice : une calotte et sa langue, tournées vers la ferme ; snowLine : hauteur (m) de la neige éternelle.
  */
 export const RANGES = {
   alps: {
     chain: { height: 118, scale: 0.0088 }, snowLine: 84, foot: 30,
-    summits: [{ shape: cervin, x: 82, z: -424, w: 168, h: 138, open: true }, { shape: sister, x: -330, z: 90, w: 130, h: 128 }],
+    summits: [{ shape: cervin, x: 84.3, z: -423.6, w: 168, h: 138, open: true }, { shape: sister, x: -330, z: 90, w: 130, h: 128 }],
   },
   iceland: {
     chain: { height: 58, scale: 0.0075 }, snowLine: 66, foot: 12,
@@ -88,7 +89,7 @@ export const RANGES = {
   rockies: {
     chain: { height: 86, scale: 0.0084 }, snowLine: 76, foot: 22,
     summits: [
-      { shape: sister, x: -104, z: -312, w: 108, h: 90 }, { shape: sister, x: 14, z: -330, w: 116, h: 96 }, { shape: sister, x: 118, z: -306, w: 98, h: 82 },
+      { shape: sister, x: -103.1, z: -312.3, w: 108, h: 90 }, { shape: sister, x: 16.2, z: -329.9, w: 116, h: 96 }, { shape: sister, x: 118, z: -306, w: 98, h: 82 },
     ],
   },
 };

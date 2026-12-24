@@ -268,7 +268,7 @@ if (packedBase > 0.004) {
   col = mix(col, packedCol, gPacked * (1.0 - wRock));
 }
 ${SUN_AT}
-col = fromAbove(col, vTUv, sunAt, dA, wGrass * (1.0 - gPacked));
+col = fromAbove(col, vTUv, sunAt, dA, wGrass * (1.0 - gPacked), gPacked);
 
 gLeafW = 0.0;
 gSnowW = 0.0;

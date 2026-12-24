@@ -339,7 +339,7 @@ export class MeshBatch {
       const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos);
       if (geos.length > 1) geos.forEach((g) => g.dispose());
       const mesh = new THREE.Mesh(merged, material);
-      mesh.castShadow = shadow;
+      mesh.castShadow = shadow && !material.userData.isShade; // (une ombre peinte n'en porte pas)
       mesh.receiveShadow = receive;
       parent.add(mesh);
       meshes.push(mesh);

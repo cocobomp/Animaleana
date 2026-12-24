@@ -79,6 +79,42 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 }`,
 );
 
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const smooth = (a, b, v) => {
+  const k = clamp01((v - a) / (b - a));
+  return k * k * (3 - 2 * k);
+};
+
+/**
+ * La même courbe que CustomToneMapping, calculée ici : ce que l'écran montre d'une couleur linéaire de la ferme (color,
+ * remplacée et rendue). La brume, que three.js pose après les tons, prend ainsi la couleur exacte de l'horizon.
+ */
+export function farmTone(color) {
+  let c = color.toArray().map((v) => v * TONE_EXPOSURE * FARM_EXPOSURE);
+  const least = Math.min(...c);
+  c = c.map((v) => v - (least < 0.08 ? least - 6.25 * least * least : 0.04));
+  const peak = Math.max(...c);
+  if (peak > FARM_SHOULDER) {
+    const kept = FARM_SHOULDER + ((1 - FARM_SHOULDER) * (peak - FARM_SHOULDER)) / (peak + 1 - 2 * FARM_SHOULDER);
+    const pale = 1 - 1 / (DESATURATE * (peak - kept) + 1);
+    c = c.map((v) => ((v * kept) / peak) * (1 - pale) + kept * pale);
+  }
+  const light = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  const most = Math.max(...c, 1e-4);
+  const sat = (most - Math.min(...c)) / most;
+  const blue = clamp01(((c[2] - Math.max(c[0], c[1])) / most) * 4);
+  const green = smooth(0.3, 0.8, (c[1] - Math.max(c[0], c[2])) / most) * smooth(0.02, 0.2, light);
+  c[0] += GRADE.olive * green * (c[1] - c[0]);
+  const vivid = GRADE.saturation - GRADE.tame * sat * sat - GRADE.blue * blue - GRADE.green * green;
+  const lit = smooth(0, 0.5, light);
+  c = c.map((v, i) => {
+    const tint = GRADE.shade[i] + (GRADE.lit[i] - GRADE.shade[i]) * lit;
+    const g = Math.sqrt(clamp01(Math.max(0, light + (v - light) * vivid) * (1 - GRADE.deep * green) * tint));
+    return (g + (g * g * (3 - 2 * g) - g) * GRADE.contrast) ** 2;
+  });
+  return color.setRGB(...c);
+}
+
 /** Les tons de la ferme : la courbe neutre, qui retient mieux les clairs, étalonnée. */
 export function applyFarmTones(renderer) {
   applyToneMapping(renderer, FARM_EXPOSURE);

@@ -13,6 +13,7 @@ vi.mock('../src/game/textures.js', async (importOriginal) => ({ ...(await import
 const color = (v) => ({ value: new THREE.Color(v, v, v) });
 const skyUniforms = () => ({
   skyTop: color(0.2), skyLow: color(0.8), cloudLit: color(1), cloudShade: color(0.5), hazeColor: color(0.6),
+  envTop: color(0.2), envLow: color(0.8), skyFall: { value: 4 }, hazeFall: { value: 13 },
   cloudTime: { value: 0 }, cloudCrowd: { value: 0.4 }, hazeAmount: { value: 0.1 }, sunPosition: { value: new THREE.Vector3(0, 1, 0) },
 });
 const NIGHT = { lit: new THREE.Color(0.14, 0.17, 0.26), shade: new THREE.Color(0.05, 0.06, 0.1) };
@@ -73,7 +74,7 @@ describe('le ciel des mauvais jours', () => {
   it('l\'orage est plus sombre que la pluie, la pluie que la neige', () => {
     const skyOf = (weather) => {
       const u = skyUniforms();
-      paintDullSky(u, weather, { day: 1, night: NIGHT });
+      paintDullSky(u, weather, { fog: {}, day: 1, night: NIGHT });
       return brightness(u.skyTop.value) + brightness(u.cloudShade.value);
     };
     expect(skyOf('storm')).toBeLessThan(skyOf('rain'));
@@ -84,7 +85,7 @@ describe('le ciel des mauvais jours', () => {
   it('ne touche pas au beau temps', () => {
     for (const weather of ['clear', 'cloudy']) {
       const u = skyUniforms();
-      paintDullSky(u, weather, { day: 1, night: NIGHT });
+      paintDullSky(u, weather, { fog: {}, day: 1, night: NIGHT });
       expect(u.cloudCrowd.value).toBe(0.4);
       expect(dullWeather(weather)).toMatchObject({ haze: null, light: 1 });
     }
@@ -92,7 +93,7 @@ describe('le ciel des mauvais jours', () => {
 
   it('la nuit, les nuages prennent les couleurs de la nuit', () => {
     const u = skyUniforms();
-    paintDullSky(u, 'rain', { day: 0, night: NIGHT });
+    paintDullSky(u, 'rain', { fog: {}, day: 0, night: NIGHT });
     expect(u.cloudLit.value.equals(NIGHT.lit)).toBe(true);
   });
 

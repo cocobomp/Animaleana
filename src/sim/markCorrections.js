@@ -261,7 +261,7 @@ export function readCorrections(parts, { marks, words, isUndone }) {
   };
   const isPaintable = ({ colours }) => !colours.length || colours.some(({ color }) => color); // « pas noir, rose » : au moins, pas noir
   talk.isReplaced = parts.some((part) => isPlaceOnly(part, talk.isAlike) || (isRecolouring(part, talk) && isPaintable(part)));
-  if (isUndone) return [{ orders: talk.meant.map(takeOff) }];
+  if (isUndone) return [{ orders: talk.meant.map(takeOff) }, ...parts.map(readPart)]; // « enlève-la et mets la queue en blanc »
   const places = parts.filter((part) => isPlaceOnly(part));
   const isPlaced = words.some((word) => word.isSwap && word.isFix) && places.length === 1 && !places[0].zones[0].isMany; // « swap it to the right »
   // « c'est l'inverse, blanc sur le dos et noir sur le ventre » : c'est tout dit

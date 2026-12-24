@@ -4,12 +4,12 @@ import { findWord } from './markSpelling.js';
 
 const MAX_LENGTH = 300;
 /** Une page web ou du code, pas la phrase d'un enfant (mais « <3 » en est une). */
-const CODE = /<[a-z!/?]|[{}]|\(\)|=>|==|=["']|:\/\//i;
-const WORDS_AND_SIGNS = /\^?[a-z0-9]+|[.,;:!?\n&+=]/g;
+const CODE = /<[a-z!/?]|[{}]|\(\)|==|=["']|:\/\//i;
+const WORDS_AND_SIGNS = /\^?[a-z0-9]+|=?>|[.,;:!?\n&+=]/g;
 /** Une majuscule au milieu d'une phrase, peut-être un prénom : marquée d'un « ^ » avant de passer en minuscules. */
 const CAPITALS = /([^\s.!?] ?)(\p{Lu}\p{Ll})/gu;
 const SIGNS = {
-  ',': { kind: 'stop' }, '&': { kind: 'and' }, '+': { kind: 'and' }, ':': { kind: 'is' }, '=': { kind: 'is' },
+  ',': { kind: 'stop' }, '&': { kind: 'and' }, '+': { kind: 'and' }, ':': { kind: 'is' }, '=': { kind: 'is' }, '>': { kind: 'is', isArrow: true },
 };
 const END_OF_SENTENCE = { kind: 'stop', isHard: true };
 /** Des mots qui n'en font qu'un (« belle face »), et « + foncé », « - grand ». */
@@ -32,6 +32,10 @@ const EXPRESSIONS = [
   [/\b(?:dont|do(?:e?s|se)nt)(?= (?:have|put|want|paint|make|add|need|get)\b)/g, 'not'],
   [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?(?:est|etait|e)?|(?:il|elle) e(?:st|tait)?)\b/g, 'au lieu de'],
   [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
+  [/\bau? partir d/g, 'sous d'],
+  // « … doit partir », « … needs to go » : à enlever
+  [/\b(?:doi(?:ven)?t|devrai(?:en)?t) (?:partir|disparaitre)\b(?! d)|\bn['’ ]?(?:a|ont) rien a (?:faire|foutre) (?:la|ici)\b/g, 'aenlever'],
+  [/\b(?:should|must|(?:has|have|needs?) to|gotta) (?:go(?= away| and|\s*(?:$|[.,;:!?]))|disappear|be (?:gone|removed|deleted|erased))\b(?: away\b)?|\b(?:does|do) not belong (?:there|here)\b/g, 'aenlever'],
   [/\ben forme d['’e] ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
   [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\ball over\b/g, 'everywhere'],
   [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '], [/\bat the bottom\b/g, 'at tip'], [/\bbottom of\b/g, 'tip of'],
@@ -62,7 +66,7 @@ function plain(text) {
     .replace(/(^|\s)f[éè](?=\s)/g, '$1fait')
     .replace(/(^|\s)([dls])[éè](?=\s)/g, '$1$2es')
     .replace(/n['’]t\b/g, ' not')
-    .replace(/œ/g, 'oe')
+    .replace(/œ/g, 'oe').replace(/[→⇒]/g, '>')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
@@ -71,7 +75,7 @@ const spellOut = (text) => text.replace(/\b[a-z]{2,8}\b/g, (word) => (Object.has
 const joinWords = (text) => EXPRESSIONS.reduce((joined, [from, to]) => joined.replace(from, to), spellOut(text));
 
 function toToken(text) {
-  if (!/[a-z0-9]/.test(text)) return SIGNS[text] ?? END_OF_SENTENCE;
+  if (!/[a-z0-9]/.test(text)) return SIGNS[text.at(-1)] ?? END_OF_SENTENCE;
   const typed = text.replace('^', '');
   const token = { ...(findWord(typed) ?? { kind: 'unknown' }), typed, isCapital: typed !== text };
   return NOUNS.includes(token.kind) ? { ...token, isMany: token.isMany ?? (typed !== token.word && /[sxz]$/.test(typed)) } : token;
@@ -82,7 +86,7 @@ function settleLanguage(tokens) {
   const count = (isIt) => tokens.filter(isIt).length;
   const isEnglish = count((token) => token.isEnglish) > count((token) => token.word && !token.isEnglish && !token.isShared);
   return tokens.map((token) => {
-    if (token.isShared) return { ...token, isEnglish };
+    if (token.isShared) return isEnglish ? { ...token, isEnglish } : { ...token, isEnglish, end: undefined, isPart: undefined }; // « le front » : pas « devant »
     if (token.typed === 'on' && !isEnglish) return { kind: 'unknown', typed: 'on' }; // « on voit que… »
     return token.isGuess && !!token.isEnglish !== isEnglish ? { kind: 'unknown', typed: token.typed } : token;
   });

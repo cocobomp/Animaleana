@@ -28,6 +28,22 @@ function skipForgotten(token, i, tokens) {
   return token.kind === 'not' && (isForgotten || isAbsent) ? [] : token;
 }
 
+/** « … faut la virer », « … à enlever », « …, enlève-la », « get rid of it » : ce qui vient d'être dit (mais « faut l'enlever la tache du dos »). */
+const BREAKS = ['stop', 'and', 'but', 'put', 'subject', undefined];
+const isThat = (word) => (word?.kind === 'article' && !word.isNew && !word.isOwn) || ['it', 'them'].includes(word?.typed);
+function readRemoveIt(token, i, tokens) {
+  if (token.kind !== 'remove') return token;
+  const [before, next] = [tokens[i - 1], tokens[i + 1]];
+  const at = next?.kind === 'of' ? i + 2 : i + 1;
+  const isAfter = isThat(tokens[at]) && BREAKS.includes(tokens[at + 1]?.kind);
+  const start = tokens.slice(0, i).map(({ kind }) => BREAKS.includes(kind)).lastIndexOf(true) + 1;
+  const isSaid = tokens.slice(start, i).some((word) => isPlace(word) || ['mark', 'colour', 'same'].includes(word.kind));
+  const isBefore = (isThat(before) || (['a', 'au'].includes(before?.typed) && /er$/.test(token.typed)))
+    && (BREAKS.includes(next?.kind) || (isSaid && !['on', 'of'].includes(next.kind)));
+  if (!isAfter && !isBefore) return token;
+  return { ...token, isBackward: true, isMany: ['les', 'them'].includes((isAfter ? tokens[at] : before).typed) };
+}
+
 /** « il y a une tache en trop » : à enlever. */
 const readSpare = (token, i, tokens) => (token.typed === 'trop' && tokens[i - 1]?.typed === 'en' ? { kind: 'remove' } : token);
 
@@ -178,6 +194,13 @@ function readReplace(token, i, tokens) {
   return i === verb ? { kind: 'not' } : { kind: 'but' };
 }
 
+/** « blanc -> crème » : pas blanc, mais crème. (« oreille gauche -> noire » : elle est noire.) */
+function readArrow(token, i, tokens) {
+  const isTurned = (at) => !!tokens[at]?.isArrow && tokens[at - 1]?.kind === 'colour' && tokens[at + 1]?.kind === 'colour';
+  if (isTurned(i)) return { kind: 'but' };
+  return isTurned(i + 1) ? [{ kind: 'not' }, token] : token;
+}
+
 /** « je crois que la patte est noire » : ce n'est pas « seulement » (mais « garde que la noire »). */
 const skipThat = (token, i, tokens) => (token.typed === 'que' && tokens[i - 1]?.kind === 'unknown' && !tokens[i - 1].isKeep ? { ...token, kind: 'filler' } : token);
 
@@ -197,7 +220,7 @@ function skipFine(token, i, tokens) {
 }
 
 const RULES = [
-  skipThat, readKeep, readPast, readDone, readYouDid, readInPlace, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
+  readArrow, readRemoveIt, skipThat, readKeep, readPast, readDone, readYouDid, readInPlace, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
   readAbsent, skipForgotten, readNot, skipComparison, readThan,
 ];
 

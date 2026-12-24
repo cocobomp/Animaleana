@@ -19,6 +19,9 @@ const COST = {
   uneven: 0.5, // « blanc sur le ventre et pattes | et son oreille est noire »
 };
 
+/** Un morceau plus long que cela n'est plus une phrase d'enfant (et « dos dos dos… » prendrait trop de temps). */
+const MAX_PART = 12;
+
 const isPlaced = ({ isOn, isOf, isSome }) => isOn || (isOf && !isSome);
 /** « … une autre sur le dos », « pas noir mais brun » : la phrase d'avant dit le reste. */
 const isFollowing = (head) => head.isSame || (head.kind === 'colour' && head.isBut);
@@ -115,7 +118,7 @@ export function splitParts(heads) {
   const best = [{ cost: 0, parts: [] }];
   for (let to = 1; to <= heads.length; to++) {
     best[to] = { cost: Infinity };
-    for (let from = 0; from < to; from++) {
+    for (let from = Math.max(0, to - MAX_PART); from < to; from++) {
       const cost = best[from].cost + partCost(heads, links, [from, to]);
       if (cost < best[to].cost) best[to] = { cost, parts: [...best[from].parts, heads.slice(from, to)] };
     }

@@ -16,6 +16,16 @@ const ARTICLES = 3;
 
 const isLeg = (token) => token?.zone === 'leg' || token?.zone === 'paw';
 
+/** « la tache qu'il a sur le dos », « celle qui est derrière », « the spot he has on… » : la tache sur le dos. */
+function skipRelative(token, i, tokens) {
+  const isLink = (at) => ['qu', 'que', 'qui', 'that', 'which'].includes(tokens[at]?.typed);
+  const verb = tokens.findIndex(({ kind }, at) => at >= i && !['subject', 'unknown', 'filler', 'only'].includes(kind));
+  const start = tokens.slice(0, verb).findLastIndex(({ kind }) => ['mark', 'zone', 'colour', 'same', 'side'].includes(kind)) + 1;
+  const isSaid = verb - start === 1 ? tokens[start].isPronoun || isLink(start) : verb - start === 2 && isLink(start) && tokens[start + 1].isPronoun;
+  const isPlaced = ['is', 'has'].includes(tokens[verb]?.kind) && ['on', 'end', 'zone'].includes(tokens[verb + 1]?.kind) && (tokens[verb + 1].kind !== 'zone' || isEndWord(tokens[verb + 1]));
+  return start > 0 && i >= start && isSaid && isPlaced ? [] : token;
+}
+
 /** « derrière l'oreille », « l'arrière de la tête » : une partie d'un autre endroit, et pas son derrière. */
 function readPart(token, i, tokens) {
   const thing = neighbour(tokens, i, 1, [...SMALL, 'side']);
@@ -104,7 +114,7 @@ function skipShaky(token, i, tokens) {
   const [before, after] = [tokens[i - 1], tokens[i + 1]];
   if (token.isBehind && tokens[i - 2]?.kind === 'mark') return { kind: 'unknown' };
   const isAnnounced = ['article', 'of', 'on', 'other', 'side', 'colour', 'tone', 'size', 'coat'].includes(before?.kind);
-  const isDescribed = ['side', 'colour', 'tone', 'is'].includes(after?.kind);
+  const isDescribed = ['side', 'colour', 'tone', 'is'].includes(after?.kind) || (before?.kind === 'and' && isPlace(tokens[i - 2])); // « les yeux et joues »
   return (isAnnounced && before.isEnglish === token.isEnglish) || isDescribed ? token : { kind: 'unknown' };
 }
 
@@ -130,7 +140,7 @@ function skipOtherThings(token, i, tokens) {
   return isFrenchThing || isEnglishThing ? [] : token;
 }
 
-const RULES = [readHalves, readMiddle, readPart, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
+const RULES = [skipRelative, readHalves, readMiddle, readPart, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
 
 /** Les mots d'une phrase, une fois les tournures comprises. */
 export function settleIdioms(tokens) {

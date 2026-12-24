@@ -104,6 +104,21 @@ function readPut(state) {
   state.next.who = undefined;
 }
 
+/** « il a le front brun enlève la tache… » (mais « take the white off his paws ») ; « … faut la virer » : ce qui précède. */
+function readRemove(state, { isAfter, isBackward, isMany }) {
+  const { heads } = state;
+  if (isBackward) {
+    const isListed = ({ isAnd, kind }, i) => isMany && isAnd && kind === heads[i - 1]?.kind; // « les taches du dos et du ventre, enlève-les »
+    const first = heads.findLastIndex((head, i) => !isListed(head, i));
+    heads.slice(first).forEach((head) => Object.assign(head, { isRemoved: true, isNone: true }));
+    state.next = {};
+    separate(state, {});
+    return;
+  }
+  if (!isAfter) separate(state, {});
+  state.scope = { isNone: true };
+}
+
 /** « pas noire » ; mais « l'œil droit, rien », « right eye nothing » : ce qui précède. */
 function readNot(state, { isNone, typed }) {
   const last = lastHead(state);
@@ -300,10 +315,7 @@ const READERS = {
   colour: readColour,
   but: (state) => turn(state, { isBut: true }),
   except: (state) => turn(state, { isExcept: true }),
-  remove: (state, { isAfter }) => { // « il a le front brun enlève la tache… », mais « take the white off his paws »
-    if (!isAfter) separate(state, {});
-    state.scope = { isNone: true };
-  },
+  remove: readRemove,
   not: readNot,
   only: (state) => { // « pas noire, seulement le bout », « pas toutes, juste une »
     endNot(state);

@@ -183,7 +183,8 @@ function readHeight(state, { isJoint }) {
   const paw = lastZone(state);
   const isToo = state.isHeight && state.next.isAnd; // « jusqu'aux genoux et aux jarrets »
   const isTold = (paw?.isReminder || isLeg({ ...paw })) && !state.heads.slice(state.heads.indexOf(paw) + 1).some(({ isApart }) => isApart);
-  if (!isJoint || !(state.next.isUpTo || isToo) || !isTold) return false;
+  const isBelow = state.next.isNear || state.tokens.slice(0, state.at).some(({ typed }) => typed === 'from'); // « brown from the knee down », « sous le genou »
+  if (!isJoint || !(state.next.isUpTo || isBelow || isToo) || !isTold) return false;
   const isHigher = paw.hasArticle && !paw.isNew && !paw.isMany; // « la balzane » : celle qu'il a déjà
   if (paw.isReminder) push(state, { kind: 'bare', size: 'l', isCompared: true });
   else if (paw.zone === 'paw') Object.assign(paw, { size: 'l', isCompared: isHigher });

@@ -37,6 +37,21 @@ function skipName(token, i, tokens) {
   return isYou || before?.isPerson || (token.isCapital && (isOf || BEFORE_NAME.includes(before?.kind))) ? { kind: 'unknown', isCapital: token.isCapital } : token;
 }
 
+/** « il fait tout noir dehors » : la nuit, et non son poil. */
+function skipNight(token, i, tokens) {
+  const verb = neighbour(tokens, i, -1, ['whole', 'filler', 'degree']);
+  const isNight = /^fai(?:t|sait)$/.test(verb?.typed ?? '') && tokens[tokens.indexOf(verb) - 1]?.typed === 'il';
+  return isNight && ['colour', 'tone'].includes(token.kind) ? [] : token;
+}
+
+/** « un collier rouge », « blue boots » : ce qu'il porte, d'une couleur que les poils n'ont pas. */
+const DYES = ['rouge', 'bleu', 'bleue', 'jaune', 'vert', 'verte', 'rose', 'violet', 'violette', 'red', 'blue', 'yellow', 'green', 'pink', 'purple'];
+function skipClothes(token, i, tokens) {
+  const colour = token.isEnglish ? tokens[i - 1] : tokens[i + 1];
+  const isDyed = colour?.kind === 'colour' && DYES.includes(colour.typed.replace(/s$/, ''));
+  return token.isCloth && isDyed ? { ...token, kind: 'unknown', isAside: true } : token;
+}
+
 /** « les chats noirs portent malheur », « mon autre chat est noir » : tous les chats, ou un autre, pas celui-ci. */
 function skipOthers(token, i, tokens) {
   const isAnimal = token.kind === 'subject' && !token.isPronoun;
@@ -94,7 +109,7 @@ export function isStory(words) {
   return words.some((word, i) => word.isStory || isDone(i) || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
 }
 
-const RULES = [skipPerson, skipName, skipMine, skipOthers, skipAside, skipItsName, readPetName, readColouredPet];
+const RULES = [skipPerson, skipName, skipMine, skipOthers, skipNight, skipClothes, skipAside, skipItsName, readPetName, readColouredPet];
 
 /** Les mots d'une phrase, sans ce qui se dit de quelqu'un ou de quelque chose d'autre. */
 export const settleAside = (tokens) => applyRules(tokens, RULES);

@@ -2977,8 +2977,8 @@ export class Game {
     e.stopRoll?.(); // (il se roulait : debout d'abord, avant de mesurer la selle)
     this.player.riderLevel = galopLevel(this.profile); // (Galops obtenus : il s'effraie moins)
     // (séance, voyage, vue de la selle : en selle tout de suite)
-    const isFree = !this.activities.starting && !this.activities.active && !this.tripFlow.active;
-    this.mountRider(e, { gesture: isFree && this.rig.mode !== 'first' });
+    const isBusy = this.activities?.starting || this.activities?.active || this.tripFlow?.active;
+    this.mountRider(e, { gesture: !isBusy && this.rig?.mode !== 'first' });
     // 🐢 il vient de travailler (une leçon, une balade…) : déjà chaud, pas besoin de le réchauffer (src/sim/warmup.js)
     if ((this.profile.clock ?? 0) - (a.warmAt ?? -1e9) < WARM_FOR) this.player.session = warmSession();
     this.rideLog = newRideLog(a, this.profile.stats, this.player.session); // 🏇 (la carte en descendant)

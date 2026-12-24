@@ -29,11 +29,14 @@ describe('reflets du sol mouillé', () => {
     expect(shader.fragmentShader).toContain('reflectedLight.directSpecular *= wetKept;');
   });
 
-  it('sous la pluie seulement, un reflet ne dépasse jamais la clarté d\'un ciel couvert (plus de flaques blanches)', () => {
+  it('sous la pluie seulement : la terre trempée reste plus sombre qu\'un ciel couvert, une flaque peut montrer tout le ciel', () => {
     const shader = standard();
     calmWetGlare(shader, 'aPool');
-    const [, brightest] = /mix\(1\.0, (0\.\d+) \* \(1\.0 - exp\(-wetLight \/ \1\)\) \/ wetLight, gWet\)/.exec(shader.fragmentShader);
-    expect(Number(brightest)).toBeLessThan(0.25);
+    const code = shader.fragmentShader;
+    const [, damp, pool] = /float wetTop = mix\((0\.\d+), (0\.\d+), aPool\);/.exec(code);
+    expect(Number(damp)).toBeLessThan(0.25);
+    expect(Number(pool)).toBeLessThan(1); // (jamais tout à fait blanche)
+    expect(code).toContain('mix(1.0, wetTop * (1.0 - exp(-wetLight / wetTop)) / wetLight, gWet)');
   });
 
   it('le sol de la ferme le reçoit, même sans ses photos', () => {

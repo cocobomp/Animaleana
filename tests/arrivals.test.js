@@ -39,7 +39,15 @@ describe('arrivées des visiteurs', () => {
       const src = readFileSync(new URL(`../src/game/${f}.js`, import.meta.url), 'utf8');
       expect(src, f).toMatch(/arrivals\?\.free\(\)/);
       expect(src, f).toMatch(/arrivals\?\.note\(\)/);
-      expect(src, f).toMatch(/group: 'visitors'/);
+      // (le guide de randonnée n'a pas de message : sa pastille « Des visiteurs t'attendent » reste à l'écran)
+      if (f !== 'TrailGuide') expect(src, f).toMatch(/group: 'visitors'/);
     }
+  });
+
+  it('les visiteurs du guide de randonnée s\'annoncent une seule fois : la pastille, sans message en plus', () => {
+    const src = readFileSync(new URL('../src/game/TrailGuide.js', import.meta.url), 'utf8');
+    const arrival = src.slice(src.indexOf("this.spawnVisitors(offer, 'offer');"));
+    expect(arrival.slice(0, arrival.indexOf('return offer;'))).not.toContain('toast(');
+    expect(src).toMatch(/visitorsFor === 'offer'\) out\.push\(chip\(`🧭 \$\{t\('tg_chip_visitor'\)\}`/);
   });
 });

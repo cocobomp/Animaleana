@@ -82,7 +82,7 @@ function softReach(d, go) {
 }
 
 /** Jambe i : cheville au-dessus du sol en (x, y, z), pied tourné de yaw et déroulé de roll. */
-export function placeLeg(a, i, foot) {
+function placeLeg(a, i, foot) {
   _p.set(foot.lx, foot.ly - a.root.position.y / a.root.scale.y, foot.lz);
   const hip = a.legs[i].position;
   const d = _p.distanceTo(hip);

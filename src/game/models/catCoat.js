@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
+import { BARE_SKIN_F } from './catBareSkin.js';
 import { catTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
@@ -306,7 +307,7 @@ float cmpNoise(vec3 x) {
 }
 const vec3 AGOUTI = vec3(1.08, 1.0, 0.88);
 const mat3 CMP_ROT = mat3(0.788, 0.441, -0.43, -0.39, 0.896, 0.215, 0.476, -0.054, 0.878);
-// Relief : bouclettes (frisé), plis de la peau nue (sphynx : rides du front, du cou et des épaules).
+// Relief : bouclettes (frisé) ; les plis de la peau nue (sphynx) : catBareSkin.js.
 float catCurlH(vec3 p) {
   // ondulations régulières (vagues du poil frisé du devon rex), un peu déformées ; du bruit seul donnait une peau
   // grumeleuse, tachée
@@ -335,17 +336,7 @@ float catFaceDip(vec3 F) {
   float mouth = (1.0 - smoothstep(0.0, 0.07, abs(F.y - mouthY))) * smoothstep(-1.05, -0.3, F.z) * (1.0 - smoothstep(0.4, 0.72, ax));
   return max(max(groove * 0.7, mouth * 0.9), nostril) * smoothstep(-1.35, -0.8, F.z);
 }
-float catWrinkleH(vec3 p, vec4 part) {
-  float headLen = cNose.w;
-  float hz = (p.z - cHead.z) / headLen;
-  float face = part.z * (1.0 - part.x);
-  // front : plis en travers entre les oreilles et les yeux ; cou et épaules : plis en anneaux
-  float brow = face * smoothstep(cEye.y - 0.1 * headLen, cEye.y + 0.25 * headLen, p.y) * (1.0 - smoothstep(0.15, 0.55, hz));
-  float neck = (1.0 - part.z) * (1.0 - part.w * 0.7) * (1.0 - part.y) * smoothstep(cLand.y - 0.05, cLand.y + 0.03, p.z) * (1.0 - smoothstep(cHead.z - 0.01, cHead.z + 0.02, p.z));
-  float w1 = sin((p.y * 260.0 + cmpNoise(p * 60.0) * 2.5)) * brow;
-  float w2 = sin((p.z * 230.0 + cmpNoise(p * 50.0 + 3.0) * 3.0)) * neck;
-  return 0.5 + 0.5 * clamp(w1 + w2, -1.0, 1.0);
-}
+${BARE_SKIN_F}
 // Taches (bengal) : x = intérieur de la tache la plus proche, y = son contour (rosette).
 vec2 catSpots(vec3 p, float r0, float rv) {
   vec3 i = floor(p);
@@ -711,8 +702,8 @@ if (cOn > 0.5) {
   // (de la couleur du pelage : à peine plus clair sur la vague, jamais de creux sombres)
   // (tête : poil ras, à peine ondulé — des vagues sur la face faisaient des rayures de zèbre)
   if (cHair.y > 0.0) nc *= mix(1.0, 0.965 + 0.05 * catCurlH(vCmpPos), cHair.y * catCurlMask(vCmpPos, vCmpPart) * (1.0 - smoothstep(0.25, 0.9, fwC * 160.0)));
-  // peau nue : plis plus sombres au fond, peau un peu rosée
-  if (cHair.w > 0.0) nc *= mix(1.0, 0.8 + 0.25 * catWrinkleH(vCmpPos, vCmpPart), cHair.w * (1.0 - smoothstep(0.25, 0.9, fwC * 200.0)));
+  // peau nue : marbrures, plis, pores (catBareSkin.js)
+  if (cHair.w > 0.0) nc = mix(nc, catBareSkin(nc, vCmpPos, vCmpPart, 1.0 - smoothstep(0.25, 0.9, fwC * 200.0)), cHair.w);
   // poil en peluche : pointes plus claires, grain doux et serré
   if (cHair.z > 0.0) nc *= mix(1.0, 0.92 + 0.16 * cmpNoise(CMP_ROT * vCmpPos * 700.0), cHair.z * (1.0 - smoothstep(0.25, 0.9, fwC * 500.0)));
   nc *= 1.0 - 0.35 * cWet;
@@ -895,7 +886,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <color_fragment>', `float cmpStubK = cStub * smoothstep(0.3, 0.8, vCmpPart.y);\n#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `vec3 cmpGeoN = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(normal, cmpGeoN, cmpStubK));\n${BUMP_F}`)
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.74, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}\nfloat cmpDark = furDark(diffuseColor.rgb) * cRole;\n${darkGlossF({ dark: 'cmpDark' })}`);
     addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     sh.fragmentShader = catTrim.trim(sh.fragmentShader, uniforms);

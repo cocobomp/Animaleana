@@ -17,6 +17,7 @@ export const NEWS = [
   { icon: '👥', key: 'crowd', since: 30, look: true }, // le public des tribunes : visages, vestes, chapeaux
   { icon: '🐾', key: 'sureFeet', since: 30, look: true }, // les pieds et les pattes sur le plancher, avec leur ombre
   { icon: '🌿', key: 'countryside', since: 30, look: true }, // verts d'une vraie prairie, bois lointains, nuages, toits sous la neige
+  { icon: '🐈', key: 'sphynxSkin', since: 30, look: true }, // la peau nue du sphynx : plis, marbrures, doigts roses
   { icon: '🚗', key: 'town', since: 29 }, // sa voiture dans la cour, la route, la rue, avec ses chiens et ses chats
   { icon: '🛍️', key: 'petMarket', since: 29 }, // la grande animalerie : essayer avant d'acheter, jouets, gamelles, médailles
   { icon: '🐄', key: 'aliveHerd', since: 29, look: true }, // yeux qui clignent, pas du troupeau, robes à la distance du jeu

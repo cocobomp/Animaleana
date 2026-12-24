@@ -48,7 +48,7 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const last = ['driver', 'crowd', 'sureFeet', 'countryside'];
+    const last = ['driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin'];
     const before = ['town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'mix', 'myPet', 'moreBreeds'];
     expect(news.NEWS_ID).toBe('cheval30');
     expect(keys('cheval29')).toEqual(last);
@@ -68,7 +68,7 @@ describe('quoi de neuf', () => {
     expect(keys(undefined)).toEqual(['town', 'petMarket', 'bigTackShop', 'petBeds', 'groundwork', 'western']);
     expect(keys('cheval26')).toEqual(['town', 'petMarket', 'bigTackShop', 'petBeds', 'driver', 'crowd']);
     expect(keys('cheval28')).toEqual(['town', 'petMarket', 'driver', 'crowd', 'sureFeet', 'countryside']);
-    expect(keys('cheval29')).toEqual(['driver', 'crowd', 'sureFeet', 'countryside']);
+    expect(keys('cheval29')).toEqual(['driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin']);
     expect(news.MAX_LINES).toBe(6);
   });
 
@@ -118,7 +118,7 @@ describe('quoi de neuf', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['driver', 'crowd', 'sureFeet', 'countryside', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
+      for (const k of ['driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

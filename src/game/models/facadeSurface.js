@@ -68,16 +68,21 @@ export const roughSurface = ({ isRoof }) => `#include <roughnessmap_fragment>
 if (uFine > 0.0) roughnessFactor = mix(clamp(roughnessFactor + fRough, ${f(isRoof ? ROOF.leastRough : LEAST_ROUGH)}, 1.0), ${f(SOAKED.roughness)}, fSoak * ${f(SOAKED.share)});`;
 
 /**
- * Après normal_fragment_maps. Le bardage (rotate) garde ses pentes vers le haut et le bas : ses biseaux prennent le ciel et ses
- * fentes restent sombres, sur les quatre murs et à l'ombre. Une boiserie, elle, suit le fil de chaque planche.
+ * Où le relief se pose (à la suite). Un toit : avant la neige, dont la couche le recouvre. Le reste : après elle ; elle juge ainsi
+ * la pente du mur et non celle de ses planches, dont les biseaux se couvraient de points blancs (snowCap.js).
  */
-export const reliefSurface = ({ rotate, isGrained, isPacked, isRoof }) => `#include <normal_fragment_maps>
+export const reliefAnchor = ({ isRoof }) => (isRoof ? '#include <normal_fragment_maps>' : '#include <emissivemap_fragment>');
+
+/**
+ * Le relief. Le bardage (rotate) garde ses pentes vers le haut et le bas : ses biseaux prennent le ciel et ses fentes restent
+ * noires, sur les quatre murs et à l'ombre. Une boiserie, elle, suit le fil de chaque planche.
+ */
+export const reliefSurface = ({ rotate, isGrained, isPacked, isRoof }) => `
 if (fNear > 0.0) {
-  vec2 nm = ${isPacked ? 'fNr.xy' : 'textureGrad(tRelief, fUv, fGx, fGy).xy'} * 2.0 - 1.0;
+  vec3 nm = ${isPacked ? 'vec3(fNr.xy * 2.0 - 1.0, 0.0);\n  nm.z = sqrt(max(0.0, 1.0 - dot(nm, nm)))' : 'textureGrad(tRelief, fUv, fGx, fGy).xyz * 2.0 - 1.0'};
   float fHeld = fNear${isRoof ? '' : ` * (1.0 - smoothstep(0.0, ${f(SNOW_FILLS)}, uSnowTop) * step(0.7, vFacadeN.y))`};
-  float fFlat = sqrt(max(0.0, 1.0 - dot(nm, nm)));
-  nm *= uForce * fHeld;${isGrained && !rotate ? '\n  if (vWall.z > 0.5) nm = nm.yx;' : ''}
-  normal = normalize(normal * mix(1.0, fFlat, fHeld) + (viewMatrix * vec4(fT * nm.x + fB * nm.y, 0.0)).xyz);
+  nm.xy *= uForce * fHeld;${isGrained && !rotate ? '\n  if (vWall.z > 0.5) nm.xy = nm.yx;' : ''}
+  normal = normalize(normal * mix(1.0, nm.z, fHeld) + (viewMatrix * vec4(fT * nm.x + fB * nm.y, 0.0)).xyz);
 }`;
 
 /** Après lights_fragment_end : un toit sec calme le soleil ; l'eau renvoie un ciel gris, jamais un ciel blanc. */

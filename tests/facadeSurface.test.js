@@ -12,6 +12,7 @@ const RED = 0x9a4a38;
 const INSIDE_LAYER = 2;
 let facade;
 let interior;
+let snowCap;
 
 /** Les codes et les uniformes d'une matière après ses greffes, sur ceux de three. */
 const compiled = (material) => {
@@ -28,6 +29,7 @@ beforeAll(async () => {
   fakeDocument();
   facade = await import('../src/game/models/facade.js');
   interior = await import('../src/game/models/interiorKit.js');
+  ({ snowCap } = await import('../src/game/models/snowCap.js'));
 });
 
 afterEach(() => {
@@ -52,7 +54,7 @@ describe('le relief des façades', () => {
   });
 
   it('tourne les biseaux du bardage vers le ciel, planches debout ou couchées, et suit le fil de chaque planche peinte', () => {
-    const FOLLOWS_GRAIN = 'if (vWall.z > 0.5) nm = nm.yx;';
+    const FOLLOWS_GRAIN = 'if (vWall.z > 0.5) nm.xy = nm.yx;';
     for (const rotate of [false, true]) expect(compiled(facade.facadeMaterial('siding', RED, { rotate })).fragmentShader).not.toContain(FOLLOWS_GRAIN);
     expect(compiled(facade.facadeMaterial('paint', RED)).fragmentShader).toContain(FOLLOWS_GRAIN);
   });
@@ -68,6 +70,17 @@ describe('le relief des façades', () => {
     const LESS_SUN = 'reflectedLight.directSpecular *= 1.0 - 0.500 * uFine * (1.0 - fSoak);';
     expect(compiled(facade.facadeMaterial('tiles', RED)).fragmentShader).toContain(LESS_SUN);
     expect(compiled(facade.facadeMaterial('stone', RED)).fragmentShader).not.toContain(LESS_SUN);
+  });
+
+  it('la neige juge la pente du mur, pas celle de ses planches ; elle recouvre le relief d\'un toit', () => {
+    const drawn = (kind) => {
+      const { fragmentShader } = compiled(snowCap(facade.facadeMaterial(kind, RED), {}));
+      return ['if (gSnowTop > 0.01)', 'if (fNear > 0.0)'].map((step) => fragmentShader.indexOf(step));
+    };
+    const [[wallSnow, wallRelief], [roofSnow, roofRelief]] = [drawn('siding'), drawn('slate')];
+    expect(Math.min(wallSnow, wallRelief, roofSnow, roofRelief)).toBeGreaterThan(0);
+    expect(wallRelief).toBeGreaterThan(wallSnow);
+    expect(roofRelief).toBeLessThan(roofSnow);
   });
 
   it("s'éteint avec les effets fins : rien n'est calculé à zéro", () => {

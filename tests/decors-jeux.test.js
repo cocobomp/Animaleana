@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { careAmbience, hashSeed, pickExtras, extrasPlace } from '../src/game/care/setting.js';
-import { GRASS_TINT } from '../src/game/care/outdoor.js';
+import { GRASS_TINT } from '../src/game/care/careGrass.js';
 import { fakeCtx as fakeCtxOf } from './fixtures/careCtx.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 import { loadFarm, farmStage, run } from './fixtures/farmStage.js';
@@ -449,7 +449,7 @@ describe('la longe et la liberté, au rond', () => {
       const { F, R } = pen.dims;
       if (amb.wet) {
         // (les gouttes : sur tout le rond, la caméra en fait le tour)
-        const p = A.rain.geometry.attributes.position;
+        const p = A.rain.geometry.attributes.aDrop;
         let x0 = Infinity;
         let x1 = -Infinity;
         for (let i = 0; i < p.count; i++) {

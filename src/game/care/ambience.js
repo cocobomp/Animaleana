@@ -12,6 +12,8 @@ import { canvasTex, rng, softDot } from './textures.js';
 import { lantern, bag } from './barnProps.js';
 import { animalBox } from './extras.js';
 import { floorBounce } from './bounce.js';
+import { buildRain } from './careRain.js';
+import { buildPuddles } from './puddles.js';
 
 // La pièce peinte derrière la vitre est sombre (home.js, roomBehindGlass) : la lampe allumée l'éclaircit d'autant.
 const LIT_ROOM = 2.6;
@@ -209,7 +211,8 @@ export function applyAmbience(stage, decor, amb) {
     const skyM = decor.skyMesh ?? (decor.sky?.isMesh ? decor.sky : null);
     skyM?.setColors?.(skyTop, skyLow);
     // (ses nuages : la part du ciel couverte selon la météo, leurs couleurs selon l'heure — skyClouds.js)
-    if (amb.clouds !== undefined) skyM?.setClouds?.(amb.clouds, amb.cloudLit, amb.cloudShade);
+    if (amb.clouds !== undefined) skyM?.setClouds?.(amb.clouds, amb.cloudLit, amb.cloudShade, amb.cloudCrowd);
+    skyM?.startDay?.(amb.day ?? 0);
     sc.background = skyLow.clone();
     const fogCol = skyLow.clone().lerp(skyTop, 0.3);
     const k = fogAt(stage);
@@ -263,7 +266,7 @@ export function applyAmbience(stage, decor, amb) {
     // (la neige recouvre l'herbe : le sol blanc, les touffes et les fleurs dessous)
     for (const m of grounds) {
       m.map = null;
-      m.normalMap = null; // (la neige lisse le relief des brins d'herbe : outdoor.js)
+      m.normalMap = null; // (la neige lisse le relief des brins d'herbe : careGrass.js)
       m.color.set(0xe6ecf2);
       m.needsUpdate = true;
     }
@@ -300,21 +303,11 @@ export function applyAmbience(stage, decor, amb) {
     g.add(cover);
   }
   // des flaques (là où l'on pose les objets du jour : jamais sous lui ni sous ses gamelles)
+  let puddles = null;
   if (out && amb.wet) {
-    const pm = keep(new THREE.MeshStandardMaterial({ color: 0x4a5866, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.85, depthWrite: false }));
-    const pg = keep(new THREE.CircleGeometry(1, 24));
-    const floors = (decor.spots ?? []).filter((s) => s.kind === 'floor');
-    const r = rng(77);
-    for (let i = 0; i < Math.min(4, floors.length); i++) {
-      const s = floors[Math.floor(r() * floors.length)];
-      const p = new THREE.Mesh(pg, pm);
-      p.rotation.x = -Math.PI / 2;
-      p.position.set(s.p[0] + (r() - 0.5) * 0.3, (s.p[1] ?? 0) + 0.008 + i * 0.0005, s.p[2] + 0.15);
-      const k = 0.12 + r() * 0.18 * Math.max(0.6, u);
-      p.scale.set(k * 1.6, k, 1);
-      p.renderOrder = 2;
-      g.add(p);
-    }
+    const spots = (decor.spots ?? []).filter((s) => s.kind === 'floor').map((s) => s.p);
+    puddles = buildPuddles(keep, { spots, count: 4, rng: rng(77), size: u, skyTop, skyLow });
+    g.add(puddles);
   }
 
   // ---------------------------------------------------------------- la pluie, la neige qui tombent (dehors)
@@ -331,37 +324,10 @@ export function applyAmbience(stage, decor, amb) {
   let snow = null;
   const high = stage.high;
   if (out && amb.wet) {
-    const n = Math.round((amb.weather === 'storm' ? 1.5 : 1) * (high ? 520 : 320) * dense);
-    const pos = new Float32Array(n * 6);
-    const seeds = new Float32Array(n * 3);
-    const r = rng(5);
-    for (let i = 0; i < n; i++) {
-      seeds[i * 3] = cx + (r() - 0.5) * spanX;
-      seeds[i * 3 + 1] = r() * top;
-      seeds[i * 3 + 2] = zMin + r() * (zMax - zMin);
-    }
-    const geo = keep(new THREE.BufferGeometry());
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = keep(new THREE.LineBasicMaterial({ color: night ? 0x8090a8 : 0xe4ecf4, transparent: true, opacity: 0.75, depthWrite: false }));
-    rain = new THREE.LineSegments(geo, mat);
-    rain.frustumCulled = false;
-    rain.renderOrder = 7;
+    const isStorm = amb.weather === 'storm';
+    const count = Math.round((isStorm ? 1.5 : 1) * (high ? 520 : 320) * dense);
+    rain = buildRain(keep, { box: { x: cx, spanX, z0: zMin, z1: zMax, top }, count, rng: rng(5), isStorm, isNight: night });
     g.add(rain);
-    const speed = amb.weather === 'storm' ? 11 : 8;
-    const len = 0.34;
-    const slant = amb.weather === 'storm' ? 0.35 : 0.15;
-    rain.userData.step = (dt) => {
-      for (let i = 0; i < n; i++) {
-        let y = seeds[i * 3 + 1] - speed * dt;
-        if (y < 0) y += top;
-        seeds[i * 3 + 1] = y;
-        const x = seeds[i * 3] + slant * (y - top / 2) * 0.2;
-        const z = seeds[i * 3 + 2];
-        pos.set([x, y, z, x + slant * len * 0.3, y + len, z], i * 6);
-      }
-      geo.attributes.position.needsUpdate = true;
-    };
-    rain.userData.step(0);
   }
   if (out && amb.snowy) {
     const n = Math.round((high ? 420 : 260) * dense);
@@ -466,8 +432,7 @@ export function applyAmbience(stage, decor, amb) {
     group: g,
     update(dt, st = stage) {
       time += dt;
-      rain?.userData.step(Math.min(dt, 0.1));
-      snow?.userData.step(Math.min(dt, 0.1));
+      for (const falling of [rain, snow, puddles]) falling?.userData.step(Math.min(dt, 0.1));
       for (const o of overlays) o.tex.offset.y = (o.tex.offset.y + o.speed * dt) % 1;
       // (la flamme de la lampe vacille un peu ; sa lumière suit la caméra là où le décor le veut)
       if (lamp) lamp.intensity = lamp.userData.base * (1 + Math.sin(time * 13) * 0.02 + Math.sin(time * 7.3) * 0.015);

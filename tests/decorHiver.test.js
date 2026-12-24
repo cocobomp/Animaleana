@@ -18,7 +18,7 @@ const { grassField } = await import('../src/game/models/grassField.js');
 const { facadeMaterial } = await import('../src/game/models/facade.js');
 const { terrainMaterial } = await import('../src/game/terrainMaterial.js');
 const { careAmbience, gameAmbience } = await import('../src/game/care/setting.js');
-const { photoBoost, PHOTO_BOOST, GRASS_TINT } = await import('../src/game/care/outdoor.js');
+const { photoBoost, PHOTO_BOOST, GRASS_TINT } = await import('../src/game/care/careGrass.js');
 
 const compile = (mat) => {
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, defines: mat.defines };

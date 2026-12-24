@@ -9,7 +9,9 @@ import { buildAvatar } from '../src/game/models/avatarModel.js';
 import { catBackpack } from '../src/game/town/catBackpack.js';
 import { CatPack } from '../src/game/town/CatPack.js';
 import { findCarSpot, isFreeSpot } from '../src/game/town/carSpot.js';
+import { clearest, wallsBetween } from '../src/game/town/clearView.js';
 import { DogPark } from '../src/game/town/DogPark.js';
+import { FarmCar } from '../src/game/town/FarmCar.js';
 import { PetScript } from '../src/game/town/petScript.js';
 import { CowCrossing } from '../src/game/town/roadCows.js';
 import { DuckCrossing } from '../src/game/town/roadDucks.js';
@@ -213,6 +215,42 @@ describe('🏘️ la rue', () => {
   });
 });
 
+describe('🎥 une vue dégagée', () => {
+  const house = { x: 0, z: -10, hw: 5, hd: 6, top: 7 }; // la maison, à gauche de la voiture
+  const wall = (x, y, z) => Math.abs(x - house.x) < house.hw && Math.abs(z - house.z) < house.hd && y < house.top;
+  const spot = { x: 7.5, z: -12.5, heading: Math.PI };
+
+  it('elle choisit ce qui ne passe pas dans un mur, sinon le premier choix', () => {
+    const world = { insideBuilding: wall };
+    const eye = { x: 0, y: 2, z: 4 };
+    expect(wallsBetween(world, eye, { x: 0, y: 1, z: -12 })).toBeGreaterThan(0);
+    expect(wallsBetween(world, eye, { x: 9, y: 1, z: 4 })).toBe(0);
+    const view = (x) => ({ eye: { x, y: 2, z: 4 }, targets: [{ x, y: 1, z: -12 }] });
+    expect(clearest(world, [0, 9, 12], view)).toBe(9);
+    expect(clearest({ insideBuilding: () => true }, [0, 9], view)).toBe(0);
+  });
+
+  it('l\'embarquement se regarde du côté sans maison ; en rentrant, elle descend en vue', () => {
+    const game = { ...fakeGame(), isHome: true };
+    Object.assign(game.world, { insideBuilding: wall, colliders: [{ ...house }] });
+    const car = new TownCar(game, spot);
+    const board = new Boarding(game, car, []);
+    for (const width of [390, 1200]) {
+      window.innerWidth = width;
+      board.viewCamera();
+      expect(game.camera.position.x, `${width} px`).toBeGreaterThan(spot.x);
+    }
+    window.innerWidth = 390;
+    car.dispose();
+    const farmCar = new FarmCar(game);
+    farmCar.spot = spot;
+    const start = farmCar.homeStart();
+    expect(Math.abs(start.x - house.x) > house.hw + 0.4 || Math.abs(start.z - house.z) > house.hd + 0.4).toBe(true);
+    const { eye, targets } = farmCar.homeView(start, start.look);
+    expect(wallsBetween(game.world, eye, targets[0])).toBe(0);
+  });
+});
+
 describe('🚶 les gens de la ville', () => {
   const town = (...pets) => {
     const game = fakeGame();
@@ -225,6 +263,10 @@ describe('🚶 les gens de la ville', () => {
     Object.assign(game, { interiors: { inside: null }, town: { isFirstVisit: false }, ui: { isBlocking: () => false, panel: null }, animalsHere: () => [...game.entities.values()].map((e) => e.data) });
     const list = pets.map((s, i) => petOf(game, s, `${s}${i}`));
     list.forEach((e, i) => e.position.set(-1.4 + (i + 1) * 0.8, 0, 9));
+    Object.assign(game, { camera: new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500) });
+    game.camera.position.set(-1.4, 3.4, 15.5); // (derrière elle, comme en jeu)
+    game.camera.lookAt(-1.4, 1.2, 9);
+    game.camera.updateMatrixWorld();
     return { game, list, solid };
   };
 
@@ -235,11 +277,17 @@ describe('🚶 les gens de la ville', () => {
     expect(folk.people.length).toBeGreaterThanOrEqual(6);
     let moved = 0;
     const from = folk.people.map((w) => w.position.clone());
+    const heard = new Set();
     for (let t = 0; t < 120; t += STEP) {
       folk.update(STEP);
       for (const w of folk.people) if (!w.seat) expect(solid(w.position, 0.05), `${t.toFixed(1)} s`).toBeUndefined();
-      const now = folk.talk.now;
-      if (now && !now.bubble.isAnswered) folk.talk.answer();
+      const { now } = folk.talk;
+      if (now && !heard.has(now)) {
+        const head = now.who.position.clone().setY(1.7).project(game.camera);
+        expect(Math.abs(head.x) < 1 && Math.abs(head.y) < 1 && head.z < 1, 'on le voit').toBe(true);
+        heard.add(now);
+        folk.talk.answer();
+      }
     }
     folk.people.forEach((w, i) => { moved += w.position.distanceTo(from[i]) > 2 ? 1 : 0; });
     expect(moved).toBeGreaterThan(1);

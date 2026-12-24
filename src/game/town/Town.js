@@ -140,8 +140,19 @@ export class Town {
     const door = this.doorOf('petmarket');
     w.interactables.push({ kind: 'act', id: 'petmarket', x: door.x, z: door.z, icon: '🛍️', label: () => t('town_enterMarket'), run: () => this.enter('petmarket') });
     const { tack } = w.town;
-    if (this.park.dogs.length) w.interactables.push({ kind: 'act', id: 'park', x: DOG_PARK.gate, z: DOG_PARK.z0 - PARK_DOOR, icon: '🎾', label: () => t(this.park.isPlaying ? 'town_parkBack' : 'town_parkGo'), run: () => this.park.toggle() });
+    if (this.park.dogs.length) w.interactables.push(this.parkButton());
     if (tack) w.interactables.push({ kind: 'act', id: 'tack', x: tack.x + tack.face * DOOR_OUT, z: tack.z, icon: '🏇', label: () => t('town_enterTack'), run: () => openTackShop(this.game.ui) });
+  }
+
+  /** Lâcher les chiens au parc, puis les rappeler : un autre id, le bouton change de mots. */
+  parkButton() {
+    const { park } = this;
+    return {
+      kind: 'act', x: DOG_PARK.gate, z: DOG_PARK.z0 - PARK_DOOR, icon: '🎾',
+      get id() { return park.isPlaying ? 'park-back' : 'park-go'; },
+      label: () => t(park.isPlaying ? 'town_parkBack' : 'town_parkGo'),
+      run: () => park.toggle(),
+    };
   }
 
   doorOf(id) {

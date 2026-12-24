@@ -9,6 +9,7 @@ import { sayBubble } from '../../ui/townTalk.js';
 const HEAD = { adult: 1.95, child: 1.62 }; // (m) : au-dessus de la tête
 const BYE_S = 2.4; // (s)
 const HAPPY_S = 5;
+const IN_VIEW = 0.82; // (part de l'écran, du milieu au bord) : on ne parle qu'à quelqu'un qu'on voit
 
 export class TownTalk {
   constructor(game, people) {
@@ -31,8 +32,20 @@ export class TownTalk {
     const g = this.game;
     if (g.ui.isBlocking() || g.ui.panel || g.interiors.inside) return;
     const p = g.player.position;
-    const near = this.people.filter((w) => !w.seat && !w.isHeld && w.position.distanceTo(p) < TALK.near);
+    const near = this.people.filter((w) => !w.seat && !w.isHeld && w.position.distanceTo(p) < TALK.near && this.isSeen(w));
     if (near.length) this.open(near.sort((a, b) => a.position.distanceTo(p) - b.position.distanceTo(p))[0]);
+  }
+
+  isSeen(who) {
+    const { x, y, z } = this.mouthOf(who);
+    return z < 1 && Math.abs(x) < IN_VIEW && Math.abs(y) < IN_VIEW;
+  }
+
+  /** Au-dessus de sa tête, sur l'écran (de -1 à 1). */
+  mouthOf(who) {
+    this.at.copy(who.position);
+    this.at.y += who.isAdult ? HEAD.adult : HEAD.child;
+    return this.at.project(this.game.camera);
   }
 
   open(who) {
@@ -69,10 +82,8 @@ export class TownTalk {
       this.close();
       return;
     }
-    this.at.copy(who.position);
-    this.at.y += who.isAdult ? HEAD.adult : HEAD.child;
-    this.at.project(g.camera);
-    bubble.place(((this.at.x + 1) / 2) * window.innerWidth, ((1 - this.at.y) / 2) * window.innerHeight, this.at.z < 1 && !g.ui.isBlocking() && !g.ui.panel);
+    const { x, y, z } = this.mouthOf(who);
+    bubble.place(((x + 1) / 2) * window.innerWidth, ((1 - y) / 2) * window.innerHeight, z < 1 && !g.ui.isBlocking() && !g.ui.panel);
   }
 
   close() {

@@ -8,12 +8,17 @@ import { t } from '../../i18n.js';
 import { openTownInvite } from '../../ui/town.js';
 import { parkedCar } from './bakedCar.js';
 import { carRect, findCarSpot, isFreeSpot, yardOf } from './carSpot.js';
+import { clearest } from './clearView.js';
 import { TOWN_CAR } from './townPlaces.js';
 
 const CHECK_S = 1; // (s) : une construction posée sur la voiture ? elle se gare ailleurs
 const RETRY_S = 12; // (s) : la cour est pleine : elle cherche de nouveau un peu plus tard
 const SIDE = 1.75; // (m) : du milieu de la voiture à celle qui est à côté
 const BACK = 3.1; // (m) : … ou derrière le hayon
+// Où elle descend en rentrant (x à gauche de la voiture, z devant) ; la caméra est derrière elle, face à la voiture.
+const HOME_SPOTS = [[1.7, -4.3], [-1.7, -4.3], [0, -4.8], [2.9, -2], [-2.9, -2], [2.9, 1.5], [-2.9, 1.5]];
+const HOME_VIEW = { back: 6.5, high: 3, eyes: 1.4 }; // (m)
+const HER_ROOM = 0.45; // (m)
 
 export class FarmCar {
   constructor(game) {
@@ -53,7 +58,7 @@ export class FarmCar {
     g.scene.add(this.group);
     this.collider = { ...carRect(this.spot), equip: true, vehicle: true };
     g.world.colliders.push(this.collider);
-    this.items = this.sides().map((p) => ({ kind: 'act', id: 'car', ...p, icon: '🚗', label: () => t(inTown(g.profile) ? 'town_home' : 'town_go'), run: () => this.use() }));
+    this.items = this.sides().map((p) => ({ kind: 'act', id: inTown(g.profile) ? 'car-home' : 'car', ...p, icon: '🚗', label: () => t(inTown(g.profile) ? 'town_home' : 'town_go'), run: () => this.use() }));
     g.world.interactables.push(...this.items);
   }
 
@@ -69,13 +74,25 @@ export class FarmCar {
     return { x: spot.x + x * c + z * s, z: spot.z - x * s + z * c };
   }
 
-  /** Où elle descend en rentrant : à côté de la portière, du côté libre, face à la maison ; null si pas de place. */
+  /** Où elle descend en rentrant : face à la voiture, là où rien ne la cache ; null si la voiture n'a pas de place. */
   homeStart() {
     if (!this.spot) return null;
     const w = this.game.world;
-    const isFree = (p) => !w.colliders.some((c) => c.hw && Math.abs(p.x - c.x) < c.hw + 0.35 && Math.abs(p.z - c.z) < c.hd + 0.35);
-    const p = this.sides().find(isFree) ?? this.sides()[2];
-    return { ...p, look: { x: p.x - (this.spot.x - p.x) * 0.2, z: p.z - 4 } };
+    const look = { x: this.spot.x, z: this.spot.z };
+    const isFree = (p) => !w.colliders.some((c) => c.hw && Math.abs(p.x - c.x) < c.hw + HER_ROOM && Math.abs(p.z - c.z) < c.hd + HER_ROOM);
+    const spots = HOME_SPOTS.map(([x, z]) => this.at(x, z));
+    const free = spots.filter(isFree);
+    const p = clearest(w, free.length ? free : spots, (o) => this.homeView(o, look));
+    return { ...p, look };
+  }
+
+  /** La caméra du jeu, derrière elle, quand elle regarde look depuis p. */
+  homeView(p, look) {
+    const { world } = this.game;
+    const d = Math.hypot(look.x - p.x, look.z - p.z);
+    const { back, high, eyes } = HOME_VIEW;
+    const [x, z] = [p.x - ((look.x - p.x) / d) * back, p.z - ((look.z - p.z) / d) * back];
+    return { eye: { x, y: world.heightAt(p.x, p.z) + high, z }, targets: [{ x: p.x, y: world.heightAt(p.x, p.z) + eyes, z: p.z }] };
   }
 
   /** Elle n'est plus là (voyage, ou un autre lieu). */

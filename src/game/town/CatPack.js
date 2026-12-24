@@ -12,6 +12,7 @@ import { showShadow } from './petShadow.js';
 const TOP = { one: [{ x: 0 }], two: [{ x: 0.1 }, { x: -0.1 }] };
 const NECK_OUT = 0.05; // (m) : le cou au-dessus du bord du sac
 const WINDOW_SEATS = [{ x: -0.075 }, { x: 0.075 }];
+const FLOOR_Y = -PACK.h / 2 + 0.02; // (m) : le fond du sac
 const HOP = { seconds: 0.4, high: 0.25 };
 const DOWN = { left: 0.8, step: 0.45 }; // (m) : où ils atterrissent, à côté d'elle
 
@@ -33,6 +34,7 @@ export class CatPack {
     this.cats = cats;
     this.bag = catBackpack(cats.length);
     this.seats = new Map();
+    this.curled = new Set(); // ceux du hublot : couchés en boule
     this.scripts = [];
     this.isIn = true;
     this.wear();
@@ -52,9 +54,10 @@ export class CatPack {
   settle(e, i) {
     const isTop = i < 2;
     const spot = isTop ? (this.cats.length > 1 ? TOP.two : TOP.one)[i] : WINDOW_SEATS[i - 2];
+    if (!isTop) this.curled.add(e);
     this.board(e);
     const neck = this.neckHeight(e);
-    const y = isTop ? PACK.h / 2 + NECK_OUT - neck.y : PACK.porthole.y - neck.y - 0.02;
+    const y = isTop ? PACK.h / 2 + NECK_OUT - neck.y : Math.max(FLOOR_Y, PACK.porthole.y - neck.y - 0.02);
     const z = isTop ? -PACK.d / 2 + neck.z : -PACK.d + 0.075 + neck.z + 0.045;
     this.seats.set(e, new THREE.Vector3(spot.x, y, z));
   }
@@ -65,6 +68,7 @@ export class CatPack {
     e.speed = 0;
     e.sleeping = false;
     e.posing = 'sit';
+    e.catPoseOverride = this.curled.has(e) ? 'loaf' : null;
     e.data.following = false;
     showShadow(e, false);
     tuckTail(e, true);
@@ -123,6 +127,7 @@ export class CatPack {
     e.root.rotation.set(0, e.heading, 0);
     e.bagged = false;
     e.posing = null;
+    e.catPoseOverride = null;
     tuckTail(e, false);
     this.scripts.push(new PetScript(e, (x, z) => world.heightAt(x, z)).wait(0.15 + i * 0.25).jump(to, HOP).run(() => {
       e.scripted = false;
@@ -138,6 +143,7 @@ export class CatPack {
     for (const e of this.seats.keys()) {
       e.bagged = false;
       e.scripted = false;
+      e.catPoseOverride = null;
       showShadow(e, true);
       tuckTail(e, false);
     }

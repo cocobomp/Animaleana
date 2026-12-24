@@ -1,9 +1,11 @@
 // 🚗 Aller en ville et en revenir (game.townTrip) : l'embarquement dans la cour, la route, l'arrivée au parking ; puis le
 // retour, tout court. Entre deux scènes, un voile se ferme et se rouvre.
 
+import { t } from '../../i18n.js';
 import { planRoad, ROAD_MINUTES } from '../../sim/town.js';
 import { showBoarding, showRoad } from '../../ui/townRide.js';
 import { h } from '../../ui/dom.js';
+import { warmScene } from '../farmWarmup.js';
 import { Boarding } from './Boarding.js';
 import { PetScript } from './petScript.js';
 import { TownCar } from './TownCar.js';
@@ -11,6 +13,7 @@ import { TownRoad } from './TownRoad.js';
 import { doorThunk } from './townSounds.js';
 
 const VEIL_S = 0.34; // (s) : le voile se ferme
+const FIRST_STEP = 1 / 60; // (s) : la route se pose (ciel, bas-côtés) avant qu'on la prépare
 const FALLBACK = { x: 7.5, z: -13, heading: Math.PI }; // (aucune place dans la cour : la voiture passe la prendre)
 
 export class TownTrip {
@@ -36,14 +39,15 @@ export class TownTrip {
     this.fromHome = g.profile.place;
     if (g.player.mount) g.dismount();
     g.ui.closePanel();
-    this.curtain(() => this.board());
+    this.curtain(() => this.board(), 'town_letsGo');
     return true;
   }
 
-  /** Le voile se ferme, then() change la scène, il se rouvre. */
-  curtain(then) {
+  /** Le voile se ferme, then() change la scène, il se rouvre ; words : ce qu'on y lit si l'appareil est lent. */
+  curtain(then, words) {
     this.takeScreen(true);
-    this.veil ??= document.body.appendChild(h('div', { class: 'tw-veil', 'aria-hidden': 'true' }));
+    this.veil ??= document.body.appendChild(h('div', { class: 'tw-veil', role: 'status' }, h('span', { 'aria-hidden': 'true' }, '🚗'), h('b', {})));
+    this.veil.lastChild.textContent = t(words);
     this.veil.getBoundingClientRect(); // (le navigateur note le départ de la transition)
     this.veil.classList.add('is-shut');
     this.next = then;
@@ -57,7 +61,25 @@ export class TownTrip {
     const { next } = this;
     this.next = null;
     next();
-    this.veil?.classList.remove('is-shut');
+    this.prepare();
+  }
+
+  /**
+   * Derrière le voile, la carte graphique prépare la nouvelle scène par petits lots (farmWarmup.js) : l'écran ne se fige
+   * pas à la première image. Pendant ce temps, ni temps de jeu ni image (game.warming).
+   */
+  prepare() {
+    const g = this.game;
+    const token = {};
+    g.warming = token;
+    if (!this.road) g.world.updateSky(g.hour, g.weather, g.player.position, g.sun);
+    const { scene, camera } = this.road ?? g;
+    warmScene(g.renderer, scene, camera, { isCancelled: () => g.warming !== token }).finally(() => {
+      if (g.warming !== token) return;
+      g.warming = null;
+      g.clock.getDelta(); // (la préparation ne compte pas dans le temps de jeu)
+      this.veil.classList.remove('is-shut');
+    });
   }
 
   /** L'écran est à la scène : ni boutons ni joystick de la ferme. */
@@ -83,7 +105,7 @@ export class TownTrip {
 
   leaveYard() {
     if (this.next) return;
-    this.curtain(() => this.startRoad());
+    this.curtain(() => this.startRoad(), 'town_onWay');
   }
 
   // ---------------------------------------------------------------- la route
@@ -96,13 +118,14 @@ export class TownTrip {
     this.car.seatAll(this.pets());
     this.phase = 'road';
     this.road = new TownRoad(g, this.car, { from: g.profile.place, to: 'ville', kind: this.event });
+    this.road.drive(FIRST_STEP, g.input.poll(), { x: 0, y: 0 });
     this.panel = showRoad(this.road, () => this.arrive());
   }
 
   /** On y est (ou « Arriver »). */
   arrive() {
     if (this.next) return;
-    this.curtain(() => this.reachTown());
+    this.curtain(() => this.reachTown(), 'town_nearly');
   }
 
   reachTown() {
@@ -132,7 +155,7 @@ export class TownTrip {
     if (this.active || !g.town.active) return;
     this.phase = 'home';
     [0, 180, 420].forEach((ms) => setTimeout(() => doorThunk(0.24), ms));
-    this.curtain(() => this.reachYard());
+    this.curtain(() => this.reachYard(), 'town_heading');
   }
 
   /** Dans la cour : tout le monde descend, content. */

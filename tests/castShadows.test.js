@@ -1,10 +1,15 @@
 // Ombres au sol des animaux et des personnages sur téléphone : leurs propres volumes, couchés à l'opposé du soleil.
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 
 import { CastBlobs, castArea, sunFrame } from '../src/game/castBlobs.js';
 import { MAX_PARTS, PART_SIZE, plainParts, readParts, shadowSkeleton } from '../src/game/castParts.js';
 import { castMaterial } from '../src/game/castShade.js';
+import { contactShadows } from '../src/game/contactShadows.js';
+import { SAND_OFFSET } from '../src/game/models/buildings.js';
+import { contactShadow as petContact } from '../src/game/models/petReal.js';
+import { contactShadow as sheepContact } from '../src/game/models/sheepReal.js';
+import { fakeDocument } from './fixtures/careCtx.js';
 
 const HORSE = { heading: 0, len: 1.8, height: 1.3, thick: 0.6 };
 const NOON = { x: 0.3, y: 0.95, z: 0 };
@@ -143,6 +148,48 @@ describe('qui fait de l’ombre', () => {
     const [rider] = CastBlobs.prototype.bodies.call({}, gameWith([], { root: walker(), position: new THREE.Vector3(3, 1.4, 4), mount }));
     expect(rider.anchor).toBe(mount.root);
     expect(rider.position).toBe(mount.position);
+  });
+});
+
+describe("l'ombre posée sur le sol", () => {
+  beforeAll(() => fakeDocument());
+  const SOLE = 0.015; // (m : plus haut, elle passe devant les pattes et les teinte d'une bande grise)
+  const slope = (x, z) => 0.3 * x - 0.12 * z;
+  const heightsOver = (mesh, heightAt) => {
+    const matrix = new THREE.Matrix4();
+    mesh.getMatrixAt(0, matrix);
+    const corners = mesh.geometry.getAttribute('position');
+    return Array.from({ length: corners.count }, (_, i) => {
+      const corner = new THREE.Vector3().fromBufferAttribute(corners, i).applyMatrix4(matrix);
+      return corner.y - heightAt(corner.x, corner.z);
+    });
+  };
+
+  it('ses quatre coins suivent la pente, au ras du sol', () => {
+    const world = { heightAt: slope, sunDir: new THREE.Vector3(0.6, 0.5, 0.62), sun: { shadow: { intensity: 1 } } };
+    const blobs = new CastBlobs({ add: () => {} }, world);
+    const root = Object.assign(new THREE.Group(), { heading: 0.4 });
+    root.position.set(5, slope(5, 9), 9);
+    blobs.update({ entities: new Map(), helpers: new Map(), player: { root, position: root.position, heading: 0.4 }, scene: { children: [] } });
+    expect(blobs.mesh.count).toBe(1);
+    for (const height of heightsOver(blobs.mesh, slope)) {
+      expect(height).toBeGreaterThan(0);
+      expect(height).toBeLessThan(SOLE);
+    }
+  });
+
+  it("au pied d'un arbre, elle reste sous les pattes d'une bête qui passe", () => {
+    const mesh = contactShadows([{ x: 3, z: -2, radius: 1.7 }], () => 0);
+    expect(Math.max(...heightsOver(mesh, () => 0))).toBeLessThan(SOLE);
+  });
+
+  it("le sable, avancé vers l'œil, ne coupe pas la tache sous une bête ou un personnage", () => {
+    for (const { material, position } of [petContact(0.1, 0.4), sheepContact(0.2, 1)]) {
+      expect(material.polygonOffset).toBe(true);
+      expect(material.polygonOffsetFactor).toBeLessThan(SAND_OFFSET.polygonOffsetFactor);
+      expect(material.polygonOffsetUnits).toBeLessThan(SAND_OFFSET.polygonOffsetUnits);
+      expect(position.y).toBeLessThan(SOLE);
+    }
   });
 });
 

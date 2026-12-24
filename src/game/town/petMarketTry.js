@@ -162,7 +162,8 @@ export class BedTrial {
         actor.pose = 'sleep';
         const at = this.root.worldToLocal(actor.pos.clone());
         at.y += 0.28 * Math.max(0.6, actor.e.scale);
-        this.floats.push(floatUp(this.root, '❤️', at, { size: 0.24 }), floatUp(this.root, '💤', at.clone().add(new THREE.Vector3(0.12, -0.04, 0)), { size: 0.12, delay: 1.2 }));
+        this.doze = floatUp(this.root, '💤', at.clone().add(new THREE.Vector3(0.12, -0.04, 0)), { size: 0.12, delay: 1.2 });
+        this.floats.push(floatUp(this.root, '❤️', at, { size: 0.24 }), this.doze);
         audio.minigame('done');
       }),
       during(0.9),
@@ -180,9 +181,10 @@ export class BedTrial {
     actor.e.heading = this.turn + Math.PI + side * 0.9;
   }
 
-  /** Acheté : il saute du panier, puis after() (le panier part dans son sac). */
+  /** Acheté : il se réveille, saute du panier, puis after() (le panier part dans son sac). */
   hopOff(after) {
     const { actor } = this;
+    while (this.doze && !this.doze(0.2)); // (plus de 💤 au-dessus d'un panier vide)
     const from = { x: actor.pos.x, y: actor.lift, z: actor.pos.z };
     const to = this.spot(this.show.radius + actor.reach + 0.12, 0.42);
     this.isOver = false;

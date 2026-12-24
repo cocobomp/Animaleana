@@ -16,7 +16,6 @@ const ASLEEP = 1.15; // (couché en travers, la tête vers toi)
 const BACK = { dog: 0.07, cat: 0.08, rabbit: 0 }; // (m, à l'échelle 1 : couché, son corps est devant ses hanches ; il recule au milieu)
 // Sous la tente, la toile est basse : il se fait petit pour tourner, puis se couche la tête à l'entrée, un peu au fond (m).
 const TENT = { slim: 0.8, turns: 1.5, sec: 2.1, look: 0.18, back: 0.06 };
-
 const HOME_TURN = 1.7; // (s)
 
 /** Un soupir : un souffle qui descend. */

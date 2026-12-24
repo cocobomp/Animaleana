@@ -7,6 +7,7 @@ import { ta } from '../../i18n.js';
 import { BED_SPECIES } from '../../sim/petBeds.js';
 import { BED_RIM } from '../../sim/petBedRoom.js';
 import { showBedtime } from '../../ui/townRide.js';
+import { gfx } from '../gfx.js';
 import { BedTrial } from './petMarketTry.js';
 
 const ROOM = 'pethouse';
@@ -97,7 +98,7 @@ export class FirstSleep {
     const home = { group, floor: game.world.heightAt(building.x, building.z) + building.model.floorY };
     const show = homeBed(bed, building.rot + room.spots.get(pet.id).turn);
     this.trial = new BedTrial({ game, entity, show, isLoved: true, home, onDone: () => this.asleep(pet) });
-    this.around = CAMERA.around;
+    this.around = gfx.calm ? CAMERA.asleep : CAMERA.around;
     this.panel = showBedtime(() => this.finish(pet, entity));
   }
 
@@ -160,6 +161,7 @@ export class FirstSleep {
     game.rig.mode = this.mode;
     game.townTrip.end();
     game.save();
+    game.ui.flushModals?.(); // (une fenêtre du jeu attendait)
   }
 
   /** On sort de la pièce : le jour, il se réveille et repart avec toi ; la nuit, il reste dormir. */

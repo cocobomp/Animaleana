@@ -16,6 +16,15 @@ let pack;
 let fences;
 let facade;
 let kit;
+let props;
+
+/** Les codes et les uniformes d'une matière après ses greffes, sur ceux de three. */
+const compiled = (material) => {
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  material.onBeforeCompile(sh);
+  return sh;
+};
+
 beforeAll(async () => {
   fakeDocument();
   shade = await import('../src/game/models/wallShade.js');
@@ -27,6 +36,7 @@ beforeAll(async () => {
   fences = await import('../src/game/models/boardFence.js');
   facade = await import('../src/game/models/facade.js');
   kit = await import('../src/game/models/exteriorKit.js');
+  props = await import('../src/game/models/propKit.js');
 });
 
 const area = (geo) => {
@@ -168,14 +178,19 @@ describe('clôture de planches peintes', () => {
   });
 
   it('le bois mis à nu ne se dessine que sur les boiseries, dans le sens du fil', () => {
-    const program = (kind, opts) => {
-      const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
-      facade.facadeMaterial(kind, 0xddd5c6, opts).onBeforeCompile(sh);
-      return sh.fragmentShader;
-    };
+    const program = (kind, opts) => compiled(facade.facadeMaterial(kind, 0xddd5c6, opts)).fragmentShader;
     expect(program('paint')).toContain('float fBare');
     expect(program('paint')).toContain('if (vWall.z > 0.5) fUv = fUv.yx;');
     expect(program('paint', { rotate: true })).not.toContain('if (vWall.z > 0.5)');
     expect(program('plaster')).not.toContain('float fBare');
+  });
+
+  it('un mur passe par plaques ; une porte garde sa couleur, avec le même programme ; un sol reste propre', () => {
+    const [wall, door, ground] = [props.plastered(0xf4efe4), props.painted(0x35618a), facade.facadeMaterial('plaster', 0x8f8a80, { isWorn: false })];
+    expect(compiled(wall).uniforms.facadeFade.value).toBeGreaterThan(0);
+    expect(compiled(door).uniforms.facadeFade.value).toBe(0);
+    expect(door.customProgramCacheKey()).toBe(wall.customProgramCacheKey());
+    expect(compiled(door).fragmentShader).toBe(compiled(wall).fragmentShader);
+    for (const stain of ['float fWorn', 'float fMud', 'float fMoss']) expect(compiled(ground).fragmentShader).not.toContain(stain);
   });
 });

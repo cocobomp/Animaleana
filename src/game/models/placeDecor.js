@@ -12,7 +12,7 @@ import * as newWorld from './country/newWorld.js';
 import * as north from './country/north.js';
 import { SectorBatch } from './country/sectorBatch.js';
 import * as south from './country/south.js';
-import { beam, hay, iron, painted, PAINT, plain, rawStone, rod, roundBale, stone, wood, WOOD, zinc } from './propKit.js';
+import { beam, hay, iron, painted, PAINT, plain, plastered, rawStone, rod, roundBale, stone, wood, WOOD, zinc } from './propKit.js';
 import { yardKit } from './yardKit.js';
 
 /** Contre la façade du gîte : [objet de yardKit.js, le long du mur, recul, lacet, échelle]. */
@@ -187,7 +187,7 @@ function canada(world, b, group) {
 
 /** Maisons de tourbe : pignons de bois sombre, murs et toit d'herbe qui descendent jusqu'au sol. */
 function iceland(world, b) {
-  const turf = painted(0x6b6d45, { roughness: 1, relief: 1.6 });
+  const turf = painted(0x6b6d45, { roughness: 1, relief: 1.6, isWorn: false });
   turf.userData.snow = 0.2;
   const board = wood(0x4a3d33, { rotate: true });
   const trim = painted(0xd9d4c8);
@@ -208,7 +208,7 @@ function iceland(world, b) {
 
 /** Portail andalou : un mur blanc chaulé, son arche et sa petite cloche sous des tuiles. */
 function andalusia(world, b, group) {
-  const lime = painted(0xf1ece0, { roughness: 0.95, relief: 1 });
+  const lime = plastered(0xf1ece0);
   const tile = outbuilding([7, 5, 2.8], { wallTex: 'plaster', wall: 0xf3eee2, roof: 0xa5603f, roofTex: 'tiles', roofH: 1.3, trimColor: 0xc49a55, overhang: 0.35, doorColor: 0x35618a });
   raise(world, group, tile, { x: 32, z: -44, turn: -0.4 });
   const shape = new THREE.Shape([[-4.5, -0.8], [4.5, -0.8], [4.5, 2.3], [2, 2.6], [1.6, 4.2], [0, 4.9], [-1.6, 4.2], [-2, 2.6], [-4.5, 2.3]].map((p) => new THREE.Vector2(...p)));

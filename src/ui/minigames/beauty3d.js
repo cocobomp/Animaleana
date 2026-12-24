@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { shineGame, braidGame } from './beauty.js';
 import { withLogic } from './care3d.js';
+import { aimForearm } from '../../game/care/holding.js';
 import { handModel, avatarHand, aimHand } from '../../game/care/props.js';
 import { RIBBON_COLORS } from '../../sim/beauty.js';
 import { headShape, headFollow } from './headFrame.js';
@@ -234,9 +235,7 @@ export function clothHand(sc, own, color = 0xe9c77b) {
   return { hand, cloth, geo };
 }
 
-const _fa = new THREE.Vector3();
-const _fq = new THREE.Quaternion();
-const BACK_X = new THREE.Vector3(-1, 0, 0);
+const COAT_WRIST = 1.45; // (rad : la main à plat sur son flanc, le bras qui vient de nous)
 
 /**
  * Pose la main sur le pelage au point h (point, normale) : paume contre lui, doigts vers le haut (un peu vers sa
@@ -249,15 +248,7 @@ export function handOnCoat(hand, h, press = 1, sc = null) {
   hand.position.copy(at);
   const from = at.clone().addScaledVector(up, -0.3);
   aimHand(hand, from, at.clone().addScaledVector(up, 0.05), false, n);
-  const forearm = hand.userData.forearm;
-  if (!forearm || !sc) return;
-  hand.updateMatrixWorld(true);
-  _fa.copy(at).addScaledVector(armDir(sc), 0.5);
-  forearm.parent.worldToLocal(_fa).sub(forearm.position).normalize();
-  const ang = BACK_X.angleTo(_fa);
-  _fq.setFromUnitVectors(BACK_X, _fa);
-  if (ang > 1.45) forearm.quaternion.identity().slerp(_fq, 1.45 / ang);
-  else forearm.quaternion.copy(_fq);
+  if (sc) aimForearm(hand, at.clone().addScaledVector(armDir(sc), 0.5), COAT_WRIST);
 }
 
 // ---------------------------------------------------------------- lustrer

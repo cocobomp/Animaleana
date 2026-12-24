@@ -24,7 +24,7 @@ const MAX = 1.5;
 const LO = 0.85;
 const OVER_RATE = 0.00025;
 /** Cadrage (tests) : marge autour du cheval entier et de toute sa tête. */
-export const WASH3D = { pad: 1.1, air: 0.14, turn: 1.2 };
+export const WASH3D = { pad: 1.12, air: 0.14, turn: 1.2 };
 
 export function wash3dGame(ctx) {
   const { a, t, fx } = ctx;

@@ -13,6 +13,7 @@ import { realHand } from './realHand.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const REST = 0.12; // (une main au repos n'est jamais toute plate)
+const SMALL = 0.8; // (plus petite, près d'un lapin, elle garde un bras aussi long : il sort toujours de l'image)
 
 /** Couleurs de notre main (celles de l'avatar : peau, haut). */
 export function handColors(o = {}) {
@@ -27,6 +28,8 @@ export function handColors(o = {}) {
 export function petHand(keep, { skin = 0xf0c29a, sleeve = 0x3f7fd0, grip = 0, size = 1, forearm = 0, fade = null } = {}) {
   const options = { skin, sleeve, size, forearm, fade };
   const hand = realHand(keep, options) ?? drawnHand(keep, options);
+  hand.userData.size = size;
+  if (size < SMALL) hand.getObjectByName('sleeve').scale.x = SMALL / size;
   hand.userData.pose(grip > 0 ? { curl: 0.15 + grip * 0.85, thumb: Math.min(1, grip * 1.2) } : { curl: REST });
   return hand;
 }

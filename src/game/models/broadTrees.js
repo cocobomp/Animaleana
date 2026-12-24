@@ -16,7 +16,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 // une simple grappe (clump), pour des rameaux nus (twig) ; bulge : ce que le milieu d'une carte avance (part de sa taille) ;
 // holes : part des bouts de branche qui manquent (on y voit le ciel et le bois).
 const DETAIL = {
-  near: { level: 2, bough: [118, 1.95], clump: [230, 1.22], twig: [104, 1.9], bulge: 0.16, holes: 0.1 },
+  near: { level: 2, bough: [104, 1.95], clump: [230, 1.22], twig: [104, 1.9], bulge: 0.16, holes: 0.1 },
   mid: { level: 1, bough: [50, 2.7], clump: [84, 2.05], twig: [42, 2.5], bulge: 0, holes: 0 },
 };
 // Les cases qui montrent un bout de branche entier, éclairé d'en haut : elles restent droites, à ROLL près (rad).
@@ -25,7 +25,7 @@ const ROLL = 0.55;
 // Ce que la couronne suit du penchant de sa ramure.
 const LEAN = 0.7;
 // Part des cartes au cœur de la couronne, qui la ferment.
-const INNER = 0.2;
+const INNER = 0.15;
 // Une carte regarde dehors, plutôt de côté (part de la pente gardée) ; sous la couronne, vers le sol : on passe dessous,
 // et une branche debout n'y serait qu'un trait. Et un peu ailleurs que sa voisine.
 const LEVEL_OUT = { side: 0.5, under: 1.5 };

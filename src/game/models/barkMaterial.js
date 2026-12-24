@@ -57,8 +57,10 @@ float barkNoise(vec3 p) {
   // (la mousse tient d'un côté du fût, et monte des racines)
   float damp = 0.5 + 0.5 * dot(normalize(vBarkN), vec3(-0.64, 0.1, -0.76));
   float climb = 1.0 - smoothstep(0.1, 1.4 + 2.2 * damp, vBark.y);
-  float moss = smoothstep(0.36, 0.62, (barkNoise(vBark * 2.1 + 4.0) * 0.7 + barkNoise(vBark * 13.0) * 0.3) * (0.7 + 0.5 * damp) + 0.18 * climb) * climb;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.14, 0.04) * (0.6 + 0.8 * barkNoise(vBark * 31.0)), moss * 0.8);
+  if (climb > 0.0) {
+    float moss = smoothstep(0.36, 0.62, (barkNoise(vBark * 2.1 + 4.0) * 0.7 + barkNoise(vBark * 13.0) * 0.3) * (0.7 + 0.5 * damp) + 0.18 * climb) * climb;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.14, 0.04) * (0.6 + 0.8 * barkNoise(vBark * 31.0)), moss * 0.8);
+  }
 }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {

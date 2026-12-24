@@ -29,8 +29,9 @@ const COPSE = { size: [0.8, 1.2], half: 9 };
 // Haies : un bout tous les tant de mètres, sa taille, sa demi-largeur (m), et la part de ceux qui manquent.
 const HEDGE = { step: 7, size: [0.75, 1.3], half: 5, gaps: 0.06 };
 // La haie du bout du pré : à at m du centre, juste avant la fin du terrain et hors d'atteinte de la joueuse (elle s'arrête
-// à 180 m : World.resolveCollisions) ; elle serpente (stray, m), et devient bosquet où le bruit dépasse copse.
-const BORDER = { at: 200, step: 7.5, stray: 6, gaps: 0.1, copse: 0.6 };
+// à 180 m : World.resolveCollisions) ; elle serpente (stray, m), et devient bosquet où le bruit dépasse copse (low : plus
+// bas que ceux des collines, il est tout près).
+const BORDER = { at: 200, step: 7.5, stray: 6, gaps: 0.1, copse: 0.6, low: 0.8 };
 // Hauteur (m) d'une silhouette d'arbre à l'échelle 1.
 const MODEL_HEIGHT = 9;
 // Dans un bois, on ne voit pas les fûts : les feuillus s'enfoncent de cette part de leur taille.
@@ -147,7 +148,7 @@ function borderHedge(land, { rim, seed }) {
     if (rng() < BORDER.gaps) continue;
     const isCopse = noise3(along * 0.021, side * 5.1 + 40, seed) > BORDER.copse;
     const [kind, { size, half }] = isCopse ? ['copse', COPSE] : ['hedge', HEDGE];
-    list.push(groupAt({ x, z }, kind, { species: pickByWeight(leafy, rng()), size: between(size, rng()) * (isCopse ? 0.8 : 1), half }, { ...land, heightAt: rim }));
+    list.push(groupAt({ x, z }, kind, { species: pickByWeight(leafy, rng()), size: between(size, rng()) * (isCopse ? BORDER.low : 1), half }, { ...land, heightAt: rim }));
   }
   return list;
 }

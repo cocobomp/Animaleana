@@ -208,8 +208,8 @@ export function coatPlan(look = {}, breedId = null) {
         P.points = 0.75;
         P.pointsColor = 0xb0672f;
       }
-    } else if (lum(coat) < 0.13) {
-      // Tricolore foncé (bouvier bernois, berger australien, border) : noir, blanc, feux.
+    } else if (lum(coat) < 0.13 || !(hound || white(coat))) {
+      // Tricolore foncé (bouvier bernois, berger australien, border) : noir ou roux, blanc, feux.
       P.under = 1;
       P.underColor = sec;
       Object.assign(P, { reach: 0.4, legLevel: 0.4, face: 0.55, blaze: 1, tailTip: 1, collar: breed === 'border_collie' || breed === 'sheltie' ? 0.8 : 0 });

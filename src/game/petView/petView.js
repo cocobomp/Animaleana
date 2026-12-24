@@ -9,10 +9,10 @@ import { touchedMark, touchedZone } from '../models/markTouch.js';
 import { markShape, skinUnder } from '../models/markZones.js';
 import { listenFingers } from './petFingers.js';
 import { FOV, PetOrbit } from './petOrbit.js';
-import { sightOf } from './petSights.js';
+import { restSide, sightOf } from './petSights.js';
 import { petStudio } from './petStudio.js';
 
-const REST_YAW = 0.85; // de trois quarts, sa gauche vers nous
+const REST_YAW = { left: 0.85, right: -0.85 }; // de trois quarts, ce côté-là vers nous
 const MAX_STEP = 0.05; // s : après une image très longue, l'animal ne saute pas
 const STAY = 2.4; // s : le temps de voir une tache de près, puis on revoit tout l'animal
 const HAPPY = 0.4;
@@ -32,7 +32,7 @@ export class PetView {
     this.stage = stageFor({ game, a: animal, set: petStudio, renderer, model });
     this.stage.isAllSharp = true;
     this.canvas = this.stage.canvas;
-    this.orbit = new PetOrbit({ restYaw: REST_YAW, isStill });
+    this.orbit = new PetOrbit({ restYaw: REST_YAW[restSide(animal.look.marks)], isStill });
     this.isStill = isStill;
     this.onTouch = onTouch;
     this.isDisposed = false;

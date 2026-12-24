@@ -72,6 +72,16 @@ describe('le doigt sur sa peau', () => {
 });
 
 describe('aller voir une tache', () => {
+  it('en ouvrant, on le voit du côté de ses taches', () => {
+    const animal = jack();
+    animal.look.marks = [{ zone: 'side', side: 'right', size: 'm', color: 0x1b1817 }];
+    for (const [a, side] of [[jack(), 'left'], [animal, 'right']]) {
+      const view = viewOf(a);
+      expect(view.orbit.seenSide).toBe(side);
+      view.dispose();
+    }
+  });
+
   it("elle se place près du milieu, puis, sans rien faire, on revoit tout l'animal", () => {
     const view = viewOf();
     const ear = { zone: 'ear', side: 'right', size: 'm', color: 0x1b1817 };

@@ -6,6 +6,7 @@ import { colourGap, isWhiteCoat, luminance, mixColors } from './coatColors.js';
 import { eyeColours } from './eyeColours.js';
 import { colourKey } from './markNames.js';
 import { MARK_COLOURS, MARK_ZONES, addMark, isSamePlace, otherSide, removeMarks } from './ownMarks.js';
+import { TONE_ON_TONE, isPlain, plainLook, stripesOf } from './plainLook.js';
 
 /** Une couleur nommée prend la nuance qu'il porte déjà, de même nom et à moins que cela (son noir à lui, son roux à lui). */
 const OWN_SHADE = 60;
@@ -18,13 +19,9 @@ const DEEPER = 0.4;
 const SHADE_STEP = 0.18;
 const PALEST = 0xf0e6d6;
 const DARKEST = 0x17110d;
-/** Dessins faits d'une nuance de la robe (rayures, rosettes) : ils suivent la couleur qu'on lui donne. */
-const TONE_ON_TONE = new Set(['tabby', 'classic', 'ticked', 'rosettes']);
-const STRIPE_DEPTH = 0.45;
 
 const isNear = (a, b, gap) => colourGap(a, b) < gap && isWhiteCoat(a) === isWhiteCoat(b);
 const toColour = (color) => MARK_COLOURS[color] ?? color;
-const isPlain = (look) => look.secondary === look.coat || look.pattern === 'solid';
 
 /** La couleur nommée, dans la nuance de cet animal ; assez loin de son poil pour se voir s'il est uni. */
 function paintFor(look, wanted) {
@@ -53,7 +50,7 @@ function cover(look, { zone, side, color }) {
 /** « Enlève toutes les taches », « enlève le blanc » : c'est le dessin de sa race qui s'en va, ou cette couleur-là. */
 function plain(look, color) {
   const { coat } = look;
-  if (color === null) return isPlain(look) ? null : { ...look, pattern: 'solid', secondary: coat, third: coat, white: undefined, isOwnCoat: true };
+  if (color === null) return isPlain(look) ? null : { ...plainLook(look, coat), isOwnCoat: true };
   const swap = (c) => (Number.isInteger(c) && c !== coat && isNear(c, toColour(color), SAME_NAME) ? coat : c);
   const [secondary, third] = [swap(look.secondary), swap(look.third)];
   return secondary === look.secondary && third === look.third ? null : { ...look, secondary, third, isOwnCoat: true };
@@ -81,7 +78,7 @@ function coat(look, { color }) {
   const main = toColour(color);
   if (main === look.coat) return null;
   const follow = (c) => (c === look.coat ? main : c);
-  const stripes = TONE_ON_TONE.has(look.pattern) ? mixColors(main, DARKEST, STRIPE_DEPTH) : follow(look.secondary);
+  const stripes = TONE_ON_TONE.has(look.pattern) ? stripesOf(main) : follow(look.secondary);
   return { ...look, coat: main, secondary: stripes, third: look.third === look.secondary ? stripes : follow(look.third), mane: follow(look.mane), isOwnCoat: true };
 }
 

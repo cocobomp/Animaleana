@@ -34,6 +34,8 @@ import { openJourney, closeJourney, updateJourney, renderJourney, showReport, sh
 import { openVehicleMenu, renderVehiclePanel } from '../ui/vehicle.js';
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
+/** Un message du chargement (opts de UI.toast) : il s'en va quand on part, ou quand on annule. */
+const LOADING_TIP = { isLoading: true };
 // Distance au véhicule (m) pour pouvoir faire monter un animal.
 const LOAD_RADIUS = 5;
 const CRATE_TAP_RADIUS = 9;
@@ -114,8 +116,8 @@ export class TripFlow {
     // On se tourne vers le véhicule.
     const lp = vehicle.center;
     g.rig.yaw = Math.atan2(lp.x - g.player.position.x, lp.z - g.player.position.z);
-    this.ui.toast(t(`trip_parked_${vehicle.kind}`), 6000);
-    this.ui.toast(t(vehicle.kind === 'trailer' ? 'trip_parkedHelp' : 'trip_parkedHelpCar'), 9000);
+    this.ui.toast(t(`trip_parked_${vehicle.kind}`), 6000, LOADING_TIP);
+    this.ui.toast(t(vehicle.kind === 'trailer' ? 'trip_parkedHelp' : 'trip_parkedHelpCar'), 9000, LOADING_TIP);
     this.ui.renderStatus();
     return true;
   }
@@ -837,6 +839,7 @@ export class TripFlow {
     for (const w of vehicle?.walkers ?? []) vehicle.abortWalk(w);
     this.journey = { trip, watch, speed: 1, vehicle, destId: l.destId, mode: l.mode, ids: l.ids, cargo: l.cargo, startClock: p.clock, camT: 0, report: null, purpose: l.purpose ?? null };
     this.loading = null;
+    this.ui.dropToasts((opts) => opts.isLoading);
     // (pendant le trajet, la ferme ne se met plus à jour : pas de bulle « il te demande » figée, à cheval ou en camion)
     for (const e of g.entities?.values?.() ?? []) {
       if (!e.wish) continue;
@@ -984,9 +987,10 @@ export class TripFlow {
     const g = this.game;
     const j = this.journey;
     if (!j || j.report) return;
+    document.body.classList.add('trip-report'); // (les messages attendent que la fiche soit lue : ils passaient sur son titre)
     const animals = this.animals;
     const report = finishTrip(j.trip, animals);
-    for (const r of report.animals) if (r.sick) g.ui.toast(ta('gotSick', r.a), 6000);
+    for (const r of report.animals) if (r.sick) g.ui.toast(ta('gotSick', r.a), 6000, { rank: 'alert' });
     g.profile.clock += j.trip.elapsed * 60;
     if (j.trip.skipped) addStat(g.profile, 'tripStopsSkipped', j.trip.skipped);
     j.road?.dispose();
@@ -1013,9 +1017,9 @@ export class TripFlow {
     }
     j.report = report;
     this.ui.refresh();
-    report.tips = j.trip.ids.length ? ['unload', 'stressHome', 'long'] : ['neighbour'];
+    report.tip = j.trip.ids.length ? 'stressHome' : 'neighbour'; // (un seul : à trois, ils poussaient « OK » hors de l'écran)
     // « On détache d'abord le cheval… » : seulement après un trajet en van, avec un grand animal dedans.
-    if (!byTrailer || !j.trip.ids.some((id) => g.profile.animals.find((a) => a.id === id && needsTrailer(a)))) report.tips = report.tips.filter((x) => x !== 'unload');
+    if (byTrailer && j.trip.ids.some((id) => g.profile.animals.find((a) => a.id === id && needsTrailer(a)))) report.tip = 'unload';
     showReport(this.ui, this, report);
   }
 
@@ -1063,6 +1067,7 @@ export class TripFlow {
       l.vehicle.dispose();
     }
     this.loading = null;
+    this.ui.dropToasts((opts) => opts.isLoading);
     if (!silent) this.ui.toast(t('trip_cancelled'));
     this.ui.renderStatus();
   }

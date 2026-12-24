@@ -1,6 +1,6 @@
 // Fenêtres du jeu : fiche d'un animal, liste, adoption, voyage, journal, petits boulots, réglages.
 
-import { checkForUpdate } from './updates.js';
+import { checkForUpdate, UPDATE_TEXTS } from './updates.js';
 import { dogTrainerSection, trainingBadge } from './dogTrainer.js'; // éducateur canin : séances dans la fiche, badge
 import { isTrainingClient } from '../sim/dogTrainer.js';
 import { h, bar, hexColor, isDesk, isPhone } from './dom.js';
@@ -71,6 +71,9 @@ import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
 import { breedLabel } from './crossName.js'; // 🐾 croisés
 import { crossStrip } from './crossPicker.js';
 import { photoPetCard } from './photoPet.js'; // 📷 son animal d'après une photo
+import { fixPet } from './openPetMaker.js'; // 🎨 corriger ses taches
+import { iconEl } from './icons.js';
+import { canFixCoat } from '../sim/ownPet.js';
 import { emergencyVetFree } from '../game/vitals.js';
 import { addFarmKindButton } from './farmKindsPanel.js'; // ➕ ajouter un élevage (src/sim/farmKinds.js)
 import { hasFarmKind } from '../sim/farmKinds.js';
@@ -312,7 +315,8 @@ function renderAnimal(ui, g, a) {
   // téléphone en hauteur, à côté des étiquettes (style.css, .animal-head) : au-dessus, il repoussait les boutons de
   // soins sous le bas de l'écran.
   const portrait = h('div', { class: 'animal-portrait' },
-    thumb(g, portraitSpec(a, stage), { w: 240, h: 180, emoji: sp.emoji, cls: 'portrait-thumb', alt: a.name, hold: `portrait:${a.id}` }));
+    thumb(g, portraitSpec(a, stage), { w: 240, h: 180, emoji: sp.emoji, cls: 'portrait-thumb', alt: a.name, hold: `portrait:${a.id}` }),
+    canFixCoat(a) ? h('button', { class: 'portrait-fix', onClick: () => fixPet(ui, a, { back: () => ui.openAnimal(a) }) }, iconEl('spots', '🎨'), ` ${t('mk_ownSpots')}`) : null);
   const head = [h('div', { class: 'animal-head' }, portrait, info), babiesWaitCard(ui, a)]; // (🍼 elle attend des petits : la barre, « J'y vais »)
   // 📱 Au téléphone, on y vient par « Plus… » pour faire quelque chose : les soins et les activités d'abord, le carnet après.
   const phone = isPhone() && here;
@@ -878,14 +882,16 @@ export function openSettings(ui) {
         feedbackShown() ? h('button', { class: 'big', onClick: () => openFeedback(ui) }, `💌 ${t('fb_btn')}`) : null,
         // 👪 Coin des parents (src/ui/parentsCorner.js) : les données, les parties, la politique de confidentialité.
         parentsButton(ui),
-        // Mise à jour du jeu installé (src/ui/updates.js) : cherche, puis bandeau « Recharger » si une version est prête.
+        // Mise à jour du jeu installé (src/ui/updates.js) : cherche, et l'ouvre tout de suite si elle est prête.
         // Pas dans l'appli des stores : ses mises à jour passent par l'App Store et Google Play.
         APP.native ? null : h('button', {
           class: 'big',
           onClick: async (e) => {
             e.currentTarget.disabled = true;
-            const r = await checkForUpdate();
-            if (r !== 'ready') ui.toast(t(r === 'none' ? 'updateNone' : 'updateUnavailable'), 4500);
+            const { panel } = ui;
+            const r = await checkForUpdate({ isWanted: () => ui.panel === panel });
+            if (r === 'ready') return; // (le jeu repart avec elle)
+            ui.toast(t(UPDATE_TEXTS[r]), 4500);
             ui.renderPanel();
           },
         }, `🔄 ${t('updateCheck')}`),

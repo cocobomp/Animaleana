@@ -5,18 +5,14 @@
 import { isPhone } from './dom.js';
 import { formatClock } from '../sim/time.js';
 
-/** Messages à l'écran en même temps, à pied : un seul sur téléphone (il ne passe jamais sur le personnage). */
-export const PHONE_TOASTS = 1;
-export const WIDE_TOASTS = 2;
-export const footToasts = () => (isPhone() ? PHONE_TOASTS : WIDE_TOASTS);
-
-/** L'heure seule, avec la vitesse du temps si elle n'est pas normale : « 08:01 », « 08:01 ⏸ », « 08:01 ⏩ ». */
-export function shortClock(clock, timeScale = 1) {
-  let speed = '';
-  if (timeScale === 0) speed = ' ⏸';
-  else if (timeScale > 1) speed = ' ⏩';
-  return `${formatClock(clock)}${speed}`;
+/** La vitesse du temps si elle n'est pas normale : « ⏸ », « ×3 », ou rien. */
+export function speedMark(timeScale) {
+  if (timeScale === 0) return '⏸';
+  return timeScale > 1 ? `×${timeScale}` : '';
 }
+
+/** L'heure seule, avec sa vitesse : « 08:01 », « 08:01 ⏸ », « 08:01 ×3 ». */
+export const shortClock = (clock, timeScale = 1) => `${formatClock(clock)} ${speedMark(timeScale)}`.trim();
 
 /** L'élément est-il vraiment affiché (ni caché par le CSS, ni hors de la page) ? */
 export const isShown = (el) => !!el && el.getClientRects().length > 0;

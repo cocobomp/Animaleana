@@ -14,8 +14,10 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { ruminantTrim } from './coatFeatures.js';
 import { addFarCoat } from './farCoat.js';
 import { hideFlatLocks } from './furLocks.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
@@ -38,6 +40,7 @@ export const SKIN_UNDER_HAIR = { skin: -1, card: -2 };
 /** Uniformes d'une chèvre (partagés par sa matière, son ombre et leurs clones). */
 export function makeGoatUniforms() {
   return {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     gBase: { value: new THREE.Color(0xf3efe6) },
@@ -104,7 +107,7 @@ float gHashV(vec3 p) {
 }`;
 
 const BEGIN_V = /* glsl */ `
-vGMask = goatMask;
+vGMask = vec4(goatEar, goatMask.yzw);
 vGPart = goatPart;
 vGRest = position;`;
 
@@ -144,6 +147,7 @@ float gHashF(vec3 p) {
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
+${OWN_MARKS_F}
 float gNoise(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
@@ -222,6 +226,7 @@ const COLOR_F = /* glsl */ `
     col = mix(gLight, gDark, fr);
   }
   p = rest;
+  ${ownMarksCall('col', 'p', 'vec4(smoothstep(0.3, 0.7, vGMask.x), 0.0, head, leg)')}
   vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.1), leg));
   fcRead(p, hairDir);
   // Poil ras : sens du poil (stries fines vers l'arrière et vers le bas), dos un peu plus foncé, bas des flancs plus
@@ -351,8 +356,9 @@ export function goatMaterial(src, uniforms) {
     addFarCoat(sh, { species: 'goat', slot: FAR_SLOT, puff: 'goatPart.w * (1.0 - goatMask.y) * (1.0 - goatMask.z)' });
     hideFlatLocks(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * ruUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * ruUnder;');
+    sh.fragmentShader = ruminantTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v11';
+  mat.customProgramCacheKey = () => `goat-coat-v12${ruminantTrim.keyOf(uniforms)}`;
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

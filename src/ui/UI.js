@@ -1,6 +1,6 @@
 // Interface : barre du haut, bouton d'action, notifications, fenêtres.
 
-import { h, isPhone, isDesk, safeInsets } from './dom.js';
+import { h, isPhone, isDesk } from './dom.js';
 import { iconEl } from './icons.js'; // les icônes au trait
 import { watchViewport, focusField } from './viewport.js'; // clavier à l'écran
 import { t, ta, L, fmtHour, getLang } from '../i18n.js';
@@ -31,7 +31,7 @@ import { isSandbox, canAfford } from '../sim/profile.js';
 import { WORMER_COST } from '../sim/horseHealth.js'; // le prix du vermifuge
 import { wears, freeBridle, freeSaddle, ridesInNeckRope } from '../sim/gear.js'; // brider après la selle
 import { beatRing } from '../sim/posting.js'; // ⬆️ trot enlevé
-import { fmtCross } from '../sim/freeJumps.js'; // ⏱️ le chrono du cross
+import { litGait } from '../sim/gaitChoice.js'; // un seul bouton d'allure allumé
 import { maybeShowNews } from './news.js'; // 🐴 quoi de neuf ?
 import { lifeStage, isHurt } from '../sim/animal.js'; // étiquettes groupées des bébés ; 🩹 blessé
 import { openHelperChat } from './helperChat.js'; // parler aux aides
@@ -44,13 +44,15 @@ import { WISH, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 toucher sa bull
 import { KeyStrip, keycaps, relabelKeycaps, openKeysCard, modalMenuKey, maybeKeysCard } from './controls.js'; // ⌨️ bandeau et carte des touches
 import { keyLabel, controlsHelp, loadKeyLayout, onKeyLayout } from './keys.js'; // (la lettre écrite sur la touche)
 import { isTextEntry } from '../game/Input.js';
-import { footToasts, shortClock, isShown, quietNote, setCoinDot } from './phoneHud.js'; // 📱 haut d'écran court, messages un par un
+import { shortClock, speedMark, isShown, quietNote, setCoinDot } from './phoneHud.js'; // 📱 haut d'écran court
+import { watchTaps } from './lastTap.js'; // 👆 la réponse à un toucher n'attend pas
+import { queueToast, takeToast, dropToasts, rankName, isReply, replyOver, RIDE_TIP } from './toastQueue.js'; // 💬 un message court à la fois
 import { applyHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { leaveGhost } from './ghost.js'; // 👻 sortie en douceur de la fenêtre et du panneau
+import { listenSecondFinger } from './secondFinger.js'; // 👆 un pouce sur le joystick, l'autre sur un bouton
+import { watchPress } from './heldPress.js'; // 👆 le bouton vert garde son texte sous le doigt
 
 const RING_GROWS = 0.45; // ⬆️ de combien le cercle du trot enlevé dépasse, au plus loin du temps fort
-const STATUS_MAX = 3; // pastilles d'état visibles en même temps (les autres derrière « ➕ N de plus »)
-const RIDE_TOASTS = 1; // … et à cheval : un seul, la vue reste au cheval
 const HINT_LEVEL = 3; // jusqu'à ce niveau, la ligne « Touche le sol pour y aller » au début d'une partie
 // Le passage de niveau est annoncé ce temps (ms) après ce qui l'a fait gagner (UI.levelUp).
 export const LEVEL_UP_DELAY = 1200;
@@ -80,8 +82,14 @@ export function labelsUnder(box, placed, margin = 0) {
 }
 
 const hasMode = (c) => !!document.body.classList?.contains?.(c);
-/** Une séance garde les messages pour sa fin : la voltige, une épreuve western, le trajet en ville, la ferme qui se prépare. */
-const toastsHeld = () => ['vt-on', 'we-on', 'town-ride', 'warm-on'].some(hasMode);
+/** Une séance garde les messages pour sa fin : la voltige, une épreuve western, un parcours chronométré, le trajet en ville, la fiche d'arrivée d'un voyage, la ferme qui se prépare. */
+const toastsHeld = () => ['vt-on', 'we-on', 'cx-on', 'town-ride', 'trip-report', 'warm-on', 'mk-on'].some(hasMode);
+
+/** (typographie française : « balade / ! Lis leur demande » se coupait avant le point d'exclamation) */
+const toastText = (msg) => (typeof msg === 'string' ? nbsp(msg) : msg);
+
+/** Le message affiché (pas celui qui s'efface), ou null. */
+const shownToast = (box) => [...box.children].find((x) => !x.classList.contains('out')) ?? null;
 
 export class UI {
   constructor(root) {
@@ -93,8 +101,10 @@ export class UI {
 
     this.hud = h('div', { id: 'hud', hidden: true });
     this.actionBtn = h('button', { id: 'action', hidden: true, onClick: () => this.game?.interact() });
+    this.isActionPressed = watchPress(this.actionBtn); // 👆 (Game.updateFocus : son texte ne change pas sous le doigt)
     this.camBtn = h('button', { id: 'cam-btn', title: t('camera'), onClick: () => this.game?.toggleCamera() }, '🎥', keycaps(['KeyC'], 'kb-badge'));
     this.toasts = h('div', { id: 'toasts' });
+    this.lastTap = watchTaps();
     this.panelEl = h('aside', { id: 'panel', hidden: true });
     this.screen = h('div', { id: 'screen' });
     this.modal = h('div', { id: 'modal', hidden: true });
@@ -141,7 +151,7 @@ export class UI {
     this.gaitBtns = {};
     this.gaitPad = h('div', { id: 'gait-pad', hidden: true, role: 'group' },
       ['halt', 'walk', 'trot', 'canter'].map((g) => {
-        const b = h('button', { class: `gait-btn ${g}`, onClick: () => this.game?.setRideGait(g) },
+        const b = h('button', { class: `gait-btn ${g}`, onClick: () => this.game?.setRideGait(g, { isChosen: true }) },
           h('span', { class: 'gait-icon', 'aria-hidden': 'true' }, iconEl({ halt: 'halt', walk: 'gait1', trot: 'gait2', canter: 'gait3' }[g])),
           h('span', { class: 'gait-name' }), h('kbd', {}, { halt: '0', walk: '1', trot: '2', canter: '3' }[g]));
         this.gaitBtns[g] = b;
@@ -202,6 +212,8 @@ export class UI {
       });
     }
 
+    listenSecondFinger(); // 👆 (un pouce sur le joystick, l'autre sur un bouton)
+
     window.addEventListener('keydown', (e) => {
       // Fenêtre ouverte : Tab et Maj+Tab tournent dans ses boutons (avant, ils parcouraient tout le jeu derrière).
       if (this.modalOpen && e.key === 'Tab') return this.trapModalTab(e);
@@ -237,9 +249,7 @@ export class UI {
     // Hauteur du panneau depuis le bas de l'écran (CSS : messages juste au-dessus du panneau, sur téléphone).
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.syncPanelSpace()).observe(this.panelEl);
     window.addEventListener('resize', () => this.syncPanelSpace());
-    // Messages : quand on les déplace (tutorial.layoutTop pose leur top) ou qu'on en ajoute, ils restent dans l'écran.
     if (typeof MutationObserver === 'function') {
-      new MutationObserver(() => this.fitToasts()).observe(this.toasts, { attributes: true, attributeFilter: ['style'], childList: true });
       // (les pastilles d'état changent, ou tutorial.layoutTop les déplace : leur place est relue, voir updateLabels)
       new MutationObserver(() => { this.statusBox = undefined; }).observe(this.statusBar, { attributes: true, attributeFilter: ['style'], childList: true });
     }
@@ -369,7 +379,7 @@ export class UI {
     this.hudPlace = h('div', { class: 'hud-line place' });
     this.hudWeather = h('div', { class: 'hud-line weather' });
     this.timeBar = this.timeControls();
-    this.clockBtn = h('button', { class: 'hud-clock', title: t('hud2_time'), 'aria-label': t('hud2_time'), onClick: () => this.toggleTime() },
+    this.clockBtn = h('button', { class: 'hud-clock', onClick: () => this.tapClock() },
       iconEl('clock'), this.hudClock, this.hudTime, h('span', { class: 'clock-chev', 'aria-hidden': 'true' }, '›'));
     this.hudInfo = h('div', { class: 'hud-info' },
       h('div', { class: 'hud-line strong' }, this.hudCoin,
@@ -388,6 +398,12 @@ export class UI {
         btn('menu', 'kc_menu', () => this.openMore(), 'more')),
     );
     setCoinDot(this, this.coinDot); // (la pastille des annonces discrètes survit à un changement de langue)
+  }
+
+  /** L'heure touchée : si le temps est accéléré, il revient à la normale ; sinon, ses commandes se déplient. */
+  tapClock() {
+    if (this.game.timeScale > 1) this.game.setTimeScale(1);
+    else this.toggleTime();
   }
 
   /** Déplie ou replie les commandes du temps sous l'heure (on : l'état voulu ; sans lui, l'inverse). */
@@ -469,8 +485,7 @@ export class UI {
     // (body.riding : les messages se rangent à côté des allures, et attendent leur tour, voir toast)
     if (document.body.classList.contains('riding') !== show) {
       document.body.classList.toggle('riding', show);
-      if (show) this.trimToasts();
-      else this.nextToast();
+      if (!pl?.mount) this.dropToasts((opts) => opts.isRiding); // (« Un tronc devant ! » : elle est descendue)
     }
     if (!show) return;
     const lang = getLang();
@@ -483,8 +498,9 @@ export class UI {
         b.setAttribute('aria-label', t(`ride_gait_${k}`)); // (paysage au doigt : le nom est caché, style.css)
       }
     }
+    const lit = litGait(pl.gait, pl.gaitNow);
     for (const [k, b] of Object.entries(this.gaitBtns)) {
-      const on = pl.gait === k;
+      const on = lit === k;
       if (b.classList.contains('on') !== on) {
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -498,14 +514,6 @@ export class UI {
   updatePostBtn() {
     const g = this.game;
     if (!!g?.player?.mount !== this.keyStrip.ride) this.keyStrip.update(); // ⌨️ (monté, descendu : le bandeau change tout de suite)
-    // ⏱️ Le chrono du cross, dans la pastille « Tu montes… » (seul le texte change)
-    const rc = g?.player?.mount ? this.statusBar.querySelector('.ride-chip') : null;
-    if (rc?.firstChild) {
-      const c = g.freeJumps?.cross;
-      const text = c ? `🏇 ⏱️ ${fmtCross(c.t)} · ${t('cross_chip', { n: c.next, total: g.freeJumps.logs.length })}` : rc.dataset.base;
-      if (rc.firstChild.textContent !== text) rc.firstChild.textContent = text;
-      if (rc.classList.contains('timing') !== !!c) rc.classList.toggle('timing', !!c); // (téléphone : montrée pour le chrono seulement)
-    }
     // ⤴️ Le bouton « Sauter » (au galop, un tronc devant) : orange en approche, vert au bon moment
     const jump = !!g?.freeJumps?.canJump() && !this.isBlocking();
     const nowJ = jump && !!g.freeJumps.jumpNowWindow();
@@ -518,10 +526,9 @@ export class UI {
         this.jumpBtn.setAttribute('aria-label', t('fj_btnHelp'));
         if (!g.profile.freeJumpTip) {
           g.profile.freeJumpTip = true;
-          this.toast(t(isDesk() ? 'fj_tip_desk' : 'fj_tip'), 7000, { now: true }); // (sur ordinateur : la touche Espace)
+          this.toast(t(isDesk() ? 'fj_tip_desk' : 'fj_tip'), 7000, { now: true, ...RIDE_TIP }); // (sur ordinateur : la touche Espace)
         }
       }
-      this.fitToasts(); // (pas de message sur lui)
       this.keyStrip.update(); // ([Espace] Sauter dans le bandeau)
     }
     // 🤚 « Bravo ! » / « Rassure-le » (Game.canPraise) : quelques secondes à la place de ⬆️ (jamais de ⤴️)
@@ -536,7 +543,6 @@ export class UI {
     this.praiseWhy = why;
     if (this.praiseBtn.hidden === praise) {
       this.praiseBtn.hidden = !praise;
-      this.fitToasts(); // (pas de message sur lui)
       this.keyStrip.update();
     }
     const show = !praise && !!g?.canPostTrot?.() && !this.isBlocking();
@@ -549,7 +555,7 @@ export class UI {
         // (la première fois : comment on fait)
         if (!g.profile.postHint) {
           g.profile.postHint = true;
-          this.toast(t(isDesk() ? 'post_hint_desk' : 'post_hint'), 9000, { now: true });
+          this.toast(t(isDesk() ? 'post_hint_desk' : 'post_hint'), 9000, { now: true, ...RIDE_TIP });
         }
       }
       this.keyStrip.update();
@@ -588,8 +594,8 @@ export class UI {
     const weather = `${WEATHER_EMOJI[s.weather]} ${t('weatherNow', { w: t(`w_${s.weather}`), t: s.temperature })}`;
     const place = `${s.isHome ? '🏠' : s.place.flag} ${L(s.place.name)}`;
     // Une ligne : jour, heure, météo (le drapeau du pays en voyage) ; le détail se déplie dessous.
-    const speed = g.timeScale === 0 ? ' · ⏸' : g.timeScale > 1 ? ' · ⏩' : '';
-    set(this.hudClock, `${t('day', { n: s.day })} · ${formatClock(s.clock)} · ${s.isHome ? '' : `${s.place.flag} `}${WEATHER_EMOJI[s.weather]} ${s.temperature} °C${speed}`);
+    const speed = speedMark(g.timeScale);
+    set(this.hudClock, `${t('day', { n: s.day })} · ${formatClock(s.clock)} · ${s.isHome ? '' : `${s.place.flag} `}${WEATHER_EMOJI[s.weather]} ${s.temperature} °C${speed && ` · ${speed}`}`);
     document.body.classList.toggle('early', s.level <= HINT_LEVEL); // 📱 les débuts : moins de boutons (phone.css)
     set(this.hudTime, shortClock(s.clock, g.timeScale));
     set(this.hudDay, t('day', { n: s.day }));
@@ -609,7 +615,6 @@ export class UI {
     this.renderStatus();
     this.statusBox = undefined; // (relue par updateLabels : deux fois par seconde, pas à chaque image)
     this.pauseBanner.hidden = !g.paused;
-    this.fitToasts();
     this.keyStrip.update();
     maybeKeysCard(this); // ⌨️ la carte des touches, la première fois sur un ordinateur
   }
@@ -659,7 +664,7 @@ export class UI {
         this.labelEls.set(a.id, el);
       }
       const m = this.game.moodOf(a);
-      const text = `${isHurt(a) ? '🩹' : { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' }[m]} ${a.name}${it.e.sleeping ? ' 💤' : ''}`; // (🩹 blessé)
+      const text = nbsp(`${isHurt(a) ? '🩹' : { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' }[m]} ${a.name}${it.e.sleeping ? ' 💤' : ''}`); // (🩹 blessé)
       // Bébés serrés (portée, chiots achetés ensemble) : une seule étiquette « 😄 Oscar +2 » pour le groupe (celle
       // du plus proche), au lieu d'une pile de bulles qui cache les petits ; et une pastille plus petite.
       const baby = lifeStage(a) === 'baby';
@@ -742,7 +747,7 @@ export class UI {
 
   /**
    * 🧼 Ce qu'il te demande (sa bulle touchée, ou E près de lui) : le soin et son mini-jeu (🌾 💧 🧽 ❤️), monter (sellé
-   * d'abord s'il le faut, comme « Seller et monter » de son menu), ou 🧰 desseller. Plus rien (il a bu seul en
+   * d'abord s'il le faut, comme « Seller et monter » de son menu), ou 💺 desseller. Plus rien (il a bu seul en
    * chemin…) : son menu.
    */
   doWish(a) {
@@ -817,19 +822,19 @@ export class UI {
     this.taskBox.replaceChildren(...[head, manual, ...rows].filter(Boolean));
   }
 
-  /** Bandeau d'état : qui me suit, sur qui je suis monté, le troupeau en route. */
+  /** Bandeau d'état : ce qui attend, qui me suit, le troupeau en route. (En selle : « Descendre » est le gros bouton vert.) */
   renderStatus() {
     const g = this.game;
     const chips = [];
     const chip = (text, label, fn) => h('div', { class: 'status-chip' }, h('span', {}, text), h('button', { class: 'small', onClick: fn }, label));
-    if (g.player.mount) {
-      const a = g.player.mount.data;
-      const c = chip(`🏇 ${t('statusRiding', { name: a.name, g: a.sex })}`, t('dismount'), () => { g.dismount({ gesture: true }); this.renderStatus(); });
-      c.classList.add('ride-chip'); // (⏱️ le chrono du cross s'y ajoute : updatePostBtn)
-      if (g.freeJumps?.cross) c.classList.add('timing');
-      c.dataset.base = c.firstChild.textContent;
-      chips.push(c);
-    }
+    chips.push(...tripChips(this)); // chargement du véhicule de voyage
+    chips.push(...(g.events?.statusChips(chip) ?? [])); // événement en cours (bandeau réduit)
+    chips.push(...(g.venue?.statusChips(chip) ?? [])); // concours du jour sur place (src/game/CompetitionVenue.js)
+    chips.push(...(g.clients?.statusChips(chip) ?? [])); // visiteur, clients (pension, soins, beauté)
+    chips.push(...(g.dogTrainer?.statusChips(chip) ?? [])); // un maître attend près de la niche (éducateur canin)
+    chips.push(...(g.groomer?.statusChips(chip) ?? [])); // clients qui attendent au salon de toilettage
+    chips.push(...(g.trailGuide?.statusChips(chip) ?? [])); // 🧭 visiteurs, balade à préparer, rendez-vous ailleurs
+    // (qui te suit, après ceux qui t'attendent)
     // Pendant le chargement du véhicule, les voyageurs sont déjà dans le bandeau « Chargement » (moins de bandeaux sur téléphone).
     const loadingIds = g.tripFlow?.loading?.vehicle ? g.tripFlow.loading.ids : [];
     for (const a of g.animalsHere().filter((x) => x.following && !loadingIds.includes(x.id))) {
@@ -841,30 +846,21 @@ export class UI {
       const pd = g.herding.active.pusher.data;
       chips.push(chip(`🐕 ${t('statusHerding', { name: pd.name, g: pd.sex })}`, t('statusStop'), () => { g.herding.stop(false); this.renderStatus(); }));
     }
-    chips.push(...tripChips(this)); // chargement du véhicule de voyage
-    chips.push(...(g.events?.statusChips(chip) ?? [])); // événement en cours (bandeau réduit)
-    chips.push(...(g.venue?.statusChips(chip) ?? [])); // concours du jour sur place (src/game/CompetitionVenue.js)
-    chips.push(...(g.clients?.statusChips(chip) ?? [])); // visiteur, clients (pension, soins, beauté)
-    chips.push(...(g.dogTrainer?.statusChips(chip) ?? [])); // un maître attend près de la niche (éducateur canin)
-    chips.push(...(g.groomer?.statusChips(chip) ?? [])); // clients qui attendent au salon de toilettage
-    chips.push(...(g.trailGuide?.statusChips(chip) ?? [])); // 🧭 visiteurs, balade à préparer, rendez-vous ailleurs
     chips.push(...careerChips(this, chip)); // la prochaine case du carnet du métier suivi (moins pressée : en dernier)
-    // Avec plusieurs métiers, les pastilles s'empilent et cachent le jeu : on en montre STATUS_MAX, les autres
-    // derrière « ➕ N de plus » (on peut tout déplier, puis replier).
-    const all = chips;
-    const extra = all.length - STATUS_MAX;
-    let shown = all;
-    if (extra > 0) {
-      const toggle = () => { this.statusOpen = !this.statusOpen; this.statusKey = null; this.renderStatus(); };
-      const more = h('div', { class: 'status-chip status-more' },
-        h('button', { class: 'small', onClick: toggle, 'aria-expanded': this.statusOpen ? 'true' : 'false' },
-          this.statusOpen ? t('statusLess') : t('statusMore', { n: extra + 1 })));
-      shown = this.statusOpen ? [...all, more] : [...all.slice(0, STATUS_MAX - 1), more];
-    } else this.statusOpen = false;
-    const key = shown.map((c) => c.textContent).join('|');
+    // Une seule pastille à la fois (la plus pressée d'abord) ; « +2 » montre la suivante, jusqu'à la prochaine nouvelle.
+    const all = chips.map((c) => c.lastChild.textContent).join('|'); // (leurs boutons : les textes comptent les minutes)
+    if (all !== this.statusAll) Object.assign(this, { statusAll: all, statusAt: 0 });
+    const at = this.statusAt % (chips.length || 1);
+    const shown = chips[at];
+    if (chips.length > 1) {
+      const n = chips.length - 1;
+      const next = () => { this.statusAt = at + 1; this.renderStatus(); };
+      shown.append(h('button', { class: 'small status-next', 'aria-label': t('statusMore', { n }), title: t('statusMore', { n }), onClick: next }, `+${n}`));
+    }
+    const key = shown ? `${at}|${shown.textContent}` : '';
     if (key === this.statusKey) return;
     this.statusKey = key;
-    this.statusBar.replaceChildren(...shown);
+    this.statusBar.replaceChildren(...(shown ? [shown] : []));
   }
 
   /** Barre du temps : pause, ▶, ⏩ et 🤖 Auto. Créée une fois ; updateTimeBar() allume le bon bouton. */
@@ -893,6 +889,10 @@ export class UI {
   updateTimeBar() {
     const g = this.game;
     if (!this.timeBtns) return;
+    const isFast = g.timeScale > 1; // (l'heure en couleur, « ×3 » : un toucher et le temps redevient normal)
+    this.clockBtn.classList.toggle('fast', isFast);
+    const label = t(isFast ? 'hud2_timeFast' : 'hud2_time');
+    if (this.clockBtn.title !== label) Object.assign(this.clockBtn, { title: label, ariaLabel: label });
     for (const b of this.timeBtns) b.classList.toggle('on', g.timeScale === Number(b.dataset.scale));
     this.autoBtn.classList.toggle('on', !!g.tasks?.autoMode);
   }
@@ -947,7 +947,7 @@ export class UI {
     const wish = f.kind === 'animal' ? f.entity.wish : null;
     if (wish) {
       const a = f.entity.data;
-      // (🧰 avec seulement son filet, après « Monter à cru » : « Débride Pomme », comme son menu ; sa routine, ses
+      // (💺 avec seulement son filet, après « Monter à cru » : « Débride Pomme », comme son menu ; sa routine, ses
       // barres presque pleines : « Le foin du soir de Pomme », pas « Pomme a faim »)
       const key = wish.id === 'untack' && !a.gear?.saddle ? 'wish_btn_unbridle' : WISH_BTN_TASK[wish.task] ?? `wish_btn_${wish.id}`;
       this.actionBtn.replaceChildren(h('span', {}, wish.icon), ` ${t(key, { name: a.name, g: a.sex })}`, h('kbd', {}, 'E'));
@@ -1031,52 +1031,51 @@ export class UI {
   // ------------------------------------------------------------ notifications
 
   /**
-   * Petit message. opts.group : les messages d'un même groupe encore affichés sont réunis dans une seule
-   * bulle (une ligne chacun) au lieu de s'empiler, par ex. 'visitors' pour les arrivées des métiers.
-   * opts.now : à cheval, il n'attend pas son tour (le conseil de ⤴️ Sauter : après, le tronc est passé) ; le plus
-   * ancien message lui laisse sa place.
+   * Petit message : un seul à la fois, les autres attendent leur tour (src/ui/toastQueue.js). opts.group : un message du
+   * même groupe encore affiché reçoit une ligne de plus (par ex. 'visitors' pour les arrivées des métiers). opts.now : il
+   * n'attend pas (le conseil de ⤴️ Sauter : après, le tronc est passé) ; la réponse à un toucher non plus. opts.rank :
+   * 'tip' un conseil, 'alert' ce qu'il ne faut pas manquer. opts.isRiding : il ne vaut qu'en selle ; opts.topic : de quoi
+   * il parle (dropToasts). since : depuis quand il attend.
    */
-  toast(msg, ms = 3200, opts = null) {
-    // (typographie française : « balade / ! Lis leur demande » se coupait avant le point d'exclamation)
+  toast(msg, ms = 3200, opts = null, since = Date.now()) {
     if (quietNote(this, opts)) return null; // 📱 « Bon retour », défis du jour : une pastille sur les pièces
-    const text = typeof msg === 'string' ? nbsp(msg) : msg;
-    const group = opts?.group;
-    const same = group && [...this.toasts.children].find((x) => x.dataset.group === group && !x.classList.contains('out'));
-    // Deux messages au plus à pied, un à cheval : les suivants attendent leur tour (nextToast) au lieu de s'empiler sur
-    // le jeu (cinq d'un coup au premier tronc) ; rien n'est perdu.
-    // Pendant la voltige (body.vt-on), les messages du jeu attendent la fin de la séance : ils se posaient sur le cheval
-    // au milieu du plan large (« Défi du jour », « Tu passes au niveau 2 »…) ; nextToast les montre ensuite.
-    if (toastsHeld()) { // (et pendant une épreuve western : body.we-on)
-      (this.toastWait ??= []).push([msg, Math.min(ms, 5000), opts]);
-      if (this.toastWait.length > 4) this.toastWait.shift();
+    const shown = shownToast(this.toasts);
+    const same = shown && opts?.group && shown._opts?.group === opts.group;
+    const over = shown ? replyOver(shown._at, this.lastTap, Date.now()) : 'no';
+    const isPushy = !!opts?.now || over !== 'no' || (rankName(opts) === 'alert' && rankName(shown?._opts) === 'tip');
+    const isNowOrNever = !!opts?.now && rankName(opts) === 'alert'; // (« Encore une fois pour quitter » : dans deux secondes, c'est trop tard)
+    // Pendant la voltige, un parcours chronométré, la route vers la ville : tout attend la fin de la scène.
+    const wait = () => {
+      queueToast(this.toastWait ??= [], [msg, ms, opts], since);
       return null;
-    }
-    if (!same && this.toastsFull()) {
-      // (ôté tout de suite, sans fondu : le conseil prend sa place en haut, pas en dessous de lui sur le joystick)
-      if (opts?.now) [...this.toasts.children].find((x) => !x.classList.contains('out')).remove();
-      else {
-        (this.toastWait ??= []).push([msg, Math.min(ms, 5000), opts]); // (5 s au plus : la file avance)
-        if (this.toastWait.length > 4) this.toastWait.shift(); // (une avalanche : les plus anciens partent)
-        return null;
-      }
-    }
+    };
+    if ((toastsHeld() && !isNowOrNever) || (shown && !same && !isPushy)) return wait();
+    if (same) this.addToastLine(shown, msg, ms);
+    else if (!this.showToast([msg, ms, opts], isPushy)) return wait();
+    else if (over === 'later' && shown._said[0] !== msg) queueToast(this.toastWait ??= [], shown._said, shown._at);
     audio.ui('toast');
-    if (same) {
-      if (!same.querySelector('.toast-line')) same.replaceChildren(h('div', { class: 'toast-line' }, ...same.childNodes));
-      same.classList.add('grouped');
-      same.append(h('div', { class: 'toast-line' }, text));
-      this.toasts.append(same); // (le plus récent en bas, comme un nouveau message)
-      this.fitToasts();
-      this.toastTimers(same, ms);
-      return null;
-    }
-    const el = h('div', { class: 'toast' }, text);
-    if (group) el.dataset.group = group;
-    this.toasts.append(el);
-    while (this.toasts.children.length > 4) this.toasts.firstChild.remove();
-    this.fitToasts();
-    this.toastTimers(el, ms);
     return null;
+  }
+
+  /** Une ligne de plus dans la bulle de son groupe. */
+  addToastLine(shown, msg, ms) {
+    if (!shown.querySelector('.toast-line')) shown.replaceChildren(h('div', { class: 'toast-line' }, ...shown.childNodes));
+    shown.classList.add('grouped');
+    shown.append(h('div', { class: 'toast-line' }, toastText(msg)));
+    this.toastTimers(shown, ms);
+  }
+
+  /** Montre ce message à la place du précédent (jamais deux textes l'un sur l'autre) ; faux : une carte ne lui laisse pas la place. */
+  showToast([msg, ms, opts], isPushy) {
+    const el = Object.assign(h('div', { class: 'toast' }, toastText(msg)), { _opts: opts ?? {}, _said: [msg, ms, opts], _at: Date.now() });
+    const before = [...this.toasts.children];
+    this.toasts.replaceChildren(el);
+    if (this.tutorial?.hasNoRoomFor?.(el, isPushy || isReply(this.lastTap, el._at) || rankName(opts) === 'alert')) {
+      this.toasts.replaceChildren(...before);
+      return false;
+    }
+    this.toastTimers(el, ms);
+    return true;
   }
 
   /** Le message s'efface après ms (une bulle de groupe qui reçoit une ligne repart pour ms de plus). */
@@ -1085,62 +1084,24 @@ export class UI {
     clearTimeout(el._rmT);
     el._outT = setTimeout(() => {
       el.classList.add('out');
-      // (le suivant de la file d'attente, à cheval ; ôté avant par fitToasts, sa place est déjà prise par un autre)
-      if (el.parentNode) this.nextToast();
+      if (el.parentNode) this.nextToast(); // (ôté avant : sa place est déjà prise)
     }, ms);
     el._rmT = setTimeout(() => el.remove(), ms + 400);
   }
 
-  /** Assez de messages à l'écran (footToasts() à pied : deux, un seul sur téléphone ; RIDE_TOASTS à cheval : body.riding, updateGaitPad) ? */
-  toastsFull() {
-    let n = 0;
-    for (const x of this.toasts.children) if (!x.classList.contains('out')) n++;
-    return n >= (document.body.classList.contains('riding') ? RIDE_TOASTS : footToasts());
-  }
-
-  /** En selle : il ne reste que le message le plus récent (RIDE_TOASTS). */
-  trimToasts() {
-    const shown = [...this.toasts.children].filter((x) => !x.classList.contains('out'));
-    shown.slice(0, -RIDE_TOASTS).forEach((x) => x.remove());
-  }
-
-  /** Les messages qui attendaient leur tour (toast) viennent dès qu'il y a de la place. */
+  /** Le message suivant de la file, dès qu'il y a de la place. */
   nextToast() {
-    if (toastsHeld()) return;
-    while (this.toastWait?.length && !this.toastsFull()) {
-      this.toast(...this.toastWait.shift());
-      // (à cheval, un par place libérée : si deux ne tiennent pas, fitToasts ôte le précédent, et toute la file passait
-      // dans la même milliseconde)
-      if (document.body.classList.contains('riding')) break;
-    }
+    if (!this.toastWait?.length || toastsHeld() || shownToast(this.toasts)) return;
+    const next = takeToast(this.toastWait, Date.now());
+    if (next) this.toast(...next);
   }
 
-  /**
-   * Les messages ne sortent jamais par le bas de l'écran (paysage : peu de hauteur) et ne descendent pas sur la
-   * carte du bandeau d'événement posée plus bas (paysage) : les plus anciens partent.
-   */
-  fitToasts() {
-    const box = this.toasts;
-    if (box.children.length < 2) return;
-    let limit = window.innerHeight - safeInsets().b - 8;
-    const card = document.querySelector('#ev-banner:not([hidden]) > .ev-card');
-    if (card) {
-      const c = card.getBoundingClientRect();
-      const r = box.getBoundingClientRect();
-      // (seulement si la carte est sous le haut des messages et en face d'eux : en portrait, elle est au-dessus)
-      if (c.height && c.top > r.top && c.left < r.right && c.right > r.left) limit = Math.min(limit, c.top - 6);
-    }
-    // À cheval : ni sur ⬆️ Enlever / ⤴️ Sauter, ni sur les allures, ni sur « ⬇️ Descendre » (en face, et pas tout entiers
-    // au-dessus : un bouton à la hauteur du premier message compte aussi).
-    if (document.body.classList.contains('riding')) {
-      const r = box.getBoundingClientRect();
-      for (const el of [this.postBtn, this.jumpBtn, this.praiseBtn, this.gaitPad, this.actionBtn]) {
-        if (el.hidden) continue;
-        const c = el.getBoundingClientRect();
-        if (c.height && c.bottom > r.top && c.left < r.right && c.right > r.left) limit = Math.min(limit, c.top - 6);
-      }
-    }
-    while (box.children.length > 1 && box.getBoundingClientRect().bottom > limit) box.firstChild.remove();
+  /** Les messages qui n'ont plus rien à dire (isGone(opts)) s'en vont, à l'écran comme dans la file. */
+  dropToasts(isGone) {
+    dropToasts(this.toastWait ?? [], ([, , opts]) => isGone(opts ?? {}));
+    const shown = shownToast(this.toasts);
+    if (shown && isGone(shown._opts ?? {})) shown.remove();
+    this.nextToast();
   }
 
   /** Millisecondes depuis la fermeture de la dernière fenêtre (0 si une fenêtre est ouverte ou attend). */
@@ -1150,8 +1111,9 @@ export class UI {
   }
 
   isBlocking() {
-    // tripBlocking : écran du trajet ; vxOpen : examen ou leçon vétérinaire ouverts (src/ui/vetExam.js)
-    return this.modalOpen || !this.screen.hidden || !!this.tripBlocking || this.vxOpen > 0;
+    // tripBlocking : écran du trajet ; vxOpen : examen ou leçon vétérinaire ouverts (src/ui/vetExam.js) ; petMaker : on fait
+    // son vrai animal (src/ui/petMaker.js), les visiteurs et les propositions de métier attendent
+    return this.modalOpen || !this.screen.hidden || !!this.tripBlocking || this.vxOpen > 0 || !!this.panel?.petMaker;
   }
 
   showModal(content) {
@@ -1250,14 +1212,23 @@ export class UI {
    * d'ensemble, le bouton data-escape d'un écran (« Annuler », « ✅ » de l'avatar : les choix sont gardés).
    * Renvoie false seulement quand il n'y a rien du tout à fermer : l'écran des profils, sans fenêtre (l'appli se range
    * alors). Pendant une partie, jamais false : on ne quitte pas le jeu par erreur.
+   * canOpenMenu: false (le retour du navigateur, src/ui/webBack.js) : il n'ouvre pas le menu, et renvoie false dès que
+   * rien n'est ouvert, pendant une partie aussi.
    */
-  back() {
-    const before = this.backMark();
-    this.pressEscape();
-    const after = this.backMark();
-    if (after.some((v, i) => !Object.is(v, before[i]))) return true;
-    if (this.modalOpen) return true; // (une fenêtre qui attend un choix : rien d'autre derrière elle, on reste)
+  back({ canOpenMenu = true } = {}) {
     const g = this.game;
+    const before = this.backMark();
+    const isInScene = !!(g?.photoMode?.active || g?.petMarket?.shelf); // (Échap y ferme toujours quelque chose)
+    this.isClosingOnly = !canOpenMenu;
+    this.pressEscape();
+    this.isClosingOnly = false;
+    const after = this.backMark();
+    if (isInScene || after.some((v, i) => !Object.is(v, before[i]))) return true;
+    if (this.modalOpen) return true; // (une fenêtre qui attend un choix : rien d'autre derrière elle, on reste)
+    if (g?.tripFlow?.journey?.report) {
+      g.tripFlow.close(); // (la fiche d'arrivée d'un voyage : son « OK »)
+      return true;
+    }
     if (g?.mgmt?.active && !g.mgmt.leaving) {
       g.mgmt.exit();
       return true;
@@ -1267,6 +1238,7 @@ export class UI {
       btn.click();
       return true;
     }
+    if (!canOpenMenu) return false;
     if (g?.running || g?.opening) return true;
     return !this.screen.querySelector('.profiles');
   }
@@ -1416,8 +1388,10 @@ export class UI {
 
   // ------------------------------------------------------------ panneaux
 
-  openPanel({ title, render, live = false, animalId = null, kind = '' }) {
-    this.panel = { title, render, live, animalId, kind };
+  /** onClose : appelée quand ce panneau se ferme, ou qu'un autre prend sa place. */
+  openPanel({ title, render, live = false, animalId = null, kind = '', onClose = null }) {
+    this.leavePanel();
+    this.panel = { title, render, live, animalId, kind, onClose };
     // L'en-tête (titre, croix) est créé une fois par panneau : la croix reste le même bouton pendant
     // toute la vie du panneau, les redessins ne touchent que le corps.
     this.panelTitle = h('h2', {});
@@ -1433,13 +1407,16 @@ export class UI {
     this.tutorial?.layoutTop?.(); // téléphone : la fiche commence sous la bulle du guide
   }
 
+  setPanelTitle(title) {
+    if (this.panelTitle.textContent !== title) this.panelTitle.textContent = title;
+  }
+
   /** Redessine le panneau tout de suite (changement d'onglet, action faite…). */
   renderPanel(first = false) {
     const p = this.panel;
     if (!p || !this.panelBody) return;
     this.panelDirty = false;
-    const title = typeof p.title === 'function' ? p.title() : p.title;
-    if (this.panelTitle.textContent !== title) this.panelTitle.textContent = title;
+    this.setPanelTitle(typeof p.title === 'function' ? p.title() : p.title);
     const scroll = first ? 0 : this.panelBody.scrollTop;
     const fresh = h('div', {}, p.render());
     // Rien n'a changé à l'écran : on garde les boutons existants (moins de redessins = moins de taps perdus).
@@ -1484,9 +1461,15 @@ export class UI {
     this.renderPanel();
   }
 
+  leavePanel() {
+    const { onClose } = this.panel ?? {};
+    this.panel = null;
+    onClose?.();
+  }
+
   closePanel() {
     if (!this.panelEl.hidden) leaveGhost(this.panelEl, 'panel'); // (il glisse et s'efface : une copie, voir ghost.js)
-    this.panel = null;
+    this.leavePanel();
     this.panelBody = null;
     this.panelEl.hidden = true;
     document.body.classList.remove('panel-open');

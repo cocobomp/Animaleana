@@ -13,11 +13,14 @@ export const ARRIVAL_GAP_MS = 8000;
 
 const realNow = () => (globalThis.performance?.now?.() ?? Date.now());
 
+/** Personne ne vient : elle est en ville, elle suit encore le guide de sa partie, ou elle joue à un mini-jeu. */
+export const isBadTime = ({ town, profile, ui }) => !!town?.active || profile?.tutorial?.done === false || !!ui?.minigameOpen;
+
 export class Arrivals {
   /** clock : l'heure du jeu en minutes (profile.clock) ; now : l'heure réelle en millisecondes. */
   constructor({ clock, now = realNow, isQuiet = () => false } = {}) {
     this.clock = clock ?? (() => 0);
-    this.isQuiet = isQuiet; // (🏘️ en ville : personne ne vient à la ferme)
+    this.isQuiet = isQuiet; // (isBadTime : personne ne vient)
     this.now = now;
     this.lastClock = null;
     this.lastReal = null;

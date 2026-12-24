@@ -11,6 +11,7 @@ import { boardFence, fencePosts } from './boardFence.js';
 import { boardGrain } from './boardGrain.js';
 import { hutch as hutchModel, kennel as kennelModel } from './equipment.js';
 import { facadeMaterial } from './facade.js';
+import { veilFence } from './fenceVeil.js';
 import { beam, dryHay, hay, hayPatch, iron, painted, paintedBoard, PAINT, plain, rod, roofing as smallRoof, roundBale, stone as propStone, tub, wood, WOOD, zinc } from './propKit.js';
 import { yardKit } from './yardKit.js';
 import { STRUCTURES } from '../../sim/construction.js';
@@ -131,7 +132,7 @@ function ranchFence(parent, pts, wood, ground) {
  */
 function fenceRect(parent, w, d, gate, ground, style = 'white') {
   const isWhite = style === 'white';
-  const wood = isWhite ? paintedBoard() : planks(0x7f6c55);
+  const wood = veilFence(isWhite ? paintedBoard() : planks(0x7f6c55));
   // Chemin : avant-droite de l'ouverture → coins → avant-gauche de l'ouverture.
   const pts = fencePosts([[gate / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [-gate / 2, d / 2]]);
   if (isWhite) boardFence(parent, batchOf(parent), { posts: pts, rails: [0.5, 1.05], ground, wood });
@@ -398,7 +399,7 @@ function bench() {
 
 function fenceSegment(ground) {
   const g = new THREE.Group();
-  const wood = planks(0x7f6c55);
+  const wood = veilFence(planks(0x7f6c55));
   for (const x of [-2, 0, 2]) add(g, beam(0.14, 1.2, 0.14), wood, [x, ground(x, 0) + 0.55, 0]);
   for (const y of [0.45, 0.95]) {
     for (const [a, b] of [[-2, 0], [0, 2]]) {

@@ -29,6 +29,8 @@ import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
 import { HORSE_SKIN_SHARE, giveLid } from './eyeBlink.js';
+import { horseSkin } from './hoofedSkin.js';
+import { giveMarks, setMarks } from './ownMarks.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
 import { freeHorseCards, makeHorseCards } from './horseCards.js';
@@ -45,6 +47,8 @@ export const NECK_REST = 0.85;
 // recalées sur ses membres et la vitesse mesurée sur ses sabots (lockedGaits) ; le clip est accéléré ou
 // ralenti d'autant.
 export const NATURAL_SPEED = { walk: 1.6, trot: 3.0, canter: 4.6, canterR: 4.6, gallop: 8.5 };
+/** Ce poil éclaircit ses couleurs d'un sixième (mesuré) : les vraies marques sont assombries d'autant (ownMarks.js). */
+const MARK_TONE = 0.75;
 const MOVING = ['walk', 'trot', 'canter', 'gallop'];
 const STILL = ['idle', 'rest', 'eat'];
 // Allure du cavalier (src/game/models/avatarRig.js) : 0 pas, 1 trot, 2 galop.
@@ -3960,18 +3964,33 @@ function eyeTexture() {
  * caché (axe du regard eyeAxis, mapEyes). De loin, le reflet tient dans un pixel, assombri d'autant
  * (fwidth) : jamais un œil blanc. Quelques instructions sur les seuls pixels des yeux.
  */
+const DARK_EYE = 0x2a1a10; // (l'œil brun de toutes les robes du catalogue)
 const EYE_CAP = 0.24; // (le reflet reste à moins de 0,24 rad du centre de l'ouverture)
-function eyeMaterial() {
+/** Yeux d'une autre couleur que le brun (bleu d'un pie, vairons) : teinte de l'iris gauche et du droit ; w : part. */
+function irisTints({ eye, eye2 = eye }) {
+  const tintOf = (hex) => {
+    const isBrown = hex === undefined || hex === DARK_EYE;
+    const c = new THREE.Color(hex ?? DARK_EYE);
+    return { value: new THREE.Vector4(c.r, c.g, c.b, isBrown ? 0 : 1) };
+  };
+  return { irisLeft: tintOf(eye), irisRight: tintOf(eye2) };
+}
+
+function eyeMaterial(look) {
   const high = gfx.quality === 'high';
   const map = eyeTexture();
   const m = high
     ? new THREE.MeshPhysicalMaterial({ map, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.05 })
     : new THREE.MeshStandardMaterial({ map, roughness: 0.16 });
+  const tints = irisTints(look);
   m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, tints);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 eyeAxis;
-varying vec3 vEyeAxis;`)
+varying vec3 vEyeAxis;
+varying float vEyeSide;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeSide = position.x;')
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
 {
   vec3 eyeA = eyeAxis;
@@ -3981,7 +4000,19 @@ varying vec3 vEyeAxis;`)
   vEyeAxis = normalMatrix * eyeA;
 }`);
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  // (l'iris teint garde les fibres et le bord sombre de l'iris brun, et sa pupille couchée)
+  vec4 irisTint = vEyeSide > 0.0 ? irisLeft : irisRight;
+  vec2 irisQ = vMapUv - 0.5;
+  float irisK = irisTint.w * ( 1.0 - smoothstep( 0.33, 0.46, length( irisQ ) ) );
+  irisK *= smoothstep( 0.92, 1.3, length( ( irisQ - vec2( 0.0, 0.03 ) ) / vec2( 0.3, 0.13 ) ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, irisTint.rgb * clamp( diffuseColor.r / 0.022, 0.55, 1.5 ), irisK );
+}`)
       .replace('#include <common>', `#include <common>
+uniform vec4 irisLeft;
+uniform vec4 irisRight;
+varying float vEyeSide;
 varying vec3 vEyeAxis;
 // Reflet d'une lumière de direction L (repère de la vue) sur le globe : disque de rayon angulaire a1 (bord
 // net à partir de a0), centré sur la bissectrice ramenée dans l'ouverture.
@@ -4033,7 +4064,7 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
   reflectedLight.indirectDiffuse *= 1.0 - 0.7 * eyeLid;
 }`);
   };
-  m.customProgramCacheKey = () => 'horsereal-eye2';
+  m.customProgramCacheKey = () => 'horsereal-eye3';
   return m;
 }
 
@@ -4245,12 +4276,14 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     detail: coatSrc.map, normalMap: coatSrc.normalMap, normalSign: -Math.sign(coatSrc.normalScale?.y ?? 1), hoofY: S.hoofY,
     hooves: S.hooves, eye: S.eyeHL, eyeSlit: S.eyeSlit, nostril: S.nostril, fore: S.foreShade, foreLocks: S.foreLocks,
   });
+  const readSkin = () => (S.markSkin ??= horseSkin(S.coatGeo, S.eyeGeo));
+  setMarks(coatMat.userData.horseUniforms, look, readSkin, MARK_TONE);
   // Boîte englobante du cheval, commune à ses maillages : recalculée sur la pose des os à chaque image où il
   // passe le test du champ de la caméra (voir HorseMesh, horseBounds). Les boîtes par os viennent de la race,
   // plus les cartes de crins de ce cheval et l'équipement lié au squelette (skinGear).
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null };
   const coat = new HorseMesh(S.coatGeo, coatMat, hb);
-  const eyes = new HorseMesh(S.eyeGeo, giveLid(eyeMaterial(), { coat: look.coat ?? 0x5a4236, geo: S.eyeGeo, skin: HORSE_SKIN_SHARE }), hb);
+  const eyes = new HorseMesh(S.eyeGeo, giveLid(eyeMaterial(look), { coat: look.coat ?? 0x5a4236, geo: S.eyeGeo, skin: HORSE_SKIN_SHARE }), hb);
   const hairSway = { value: 0 };
   // (courbure des crins par la vitesse et le fouet de la queue : RealHorseAnim.hairSprings)
   const hairDrag = { tail: { value: V() }, mane: { value: V() }, up: { value: V(0, 1, 0) }, bounce: { value: new THREE.Vector2() } };
@@ -4478,6 +4511,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   }
   giveBelly(model, coatMat.userData.horseUniforms, 'horse');
   giveWet(model, coatMat.userData.horseUniforms);
+  giveMarks(model, coatMat.userData.horseUniforms, readSkin, MARK_TONE);
   return model;
 }
 

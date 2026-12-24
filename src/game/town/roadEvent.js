@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 
 import { disposeDecor } from '../road/roadside.js';
-import { roadsideHeight } from '../road/roadGround.js';
+import { walkingHeight } from '../road/roadGround.js';
 
 /** Le monde du bord de route, vu par ceux qui y marchent. */
-export const ROADSIDE = { heightAt: (x) => roadsideHeight(x), isWater: () => false, resolveCollisions: () => {}, insideBuilding: () => false, fences: [], structureHomes: [], stallOf: () => null, petHouse: null };
+export const ROADSIDE = { heightAt: (x) => walkingHeight(x), isWater: () => false, resolveCollisions: () => {}, insideBuilding: () => false, fences: [], structureHomes: [], stallOf: () => null, petHouse: null };
 
 export class RoadEvent {
   constructor({ game, scene }) {

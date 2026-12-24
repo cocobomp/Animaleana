@@ -29,6 +29,7 @@ import { eyeShineF } from './eyeShine.js';
 import { addFarCoat, withFringe } from './farCoat.js';
 import { hideFlatLocks } from './furLocks.js';
 import { furShellMaterial } from './furShells.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
 // Demi-largeur de la pupille peinte du chaton (rad, vue du centre du globe ; elle est 1,35 fois plus haute).
@@ -47,8 +48,9 @@ const KITTEN_PUPIL_TALL = 1.35;
 const EYE_SHINE = '(0.2 + 0.7 * smoothstep(0.93, 0.98, dot(reflect(-normalize(vViewPosition), normal), normalize(vec3(-0.36, 0.4, 0.84)))))';
 const EYE_SKY = 0.2;
 const KITTEN_BLUE = 0.3;
-// Lumière qui traverse l'oreille (GLSL) : moins sous un poil foncé ; pleine, à contre-jour, des oreilles saumon fluo.
-const EAR_GLOW = 'cRole * (0.08 + 0.34 * sqrt(clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0)))';
+// Lumière qui traverse l'oreille (GLSL) : presque rien sous un poil noir (sinon, à contre-jour, une oreille noire est rouge
+// brique) ; pleine, des oreilles saumon fluo.
+const EAR_GLOW = 'cRole * (0.01 + 0.4 * sqrt(clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0)))';
 // Axe du regard au repos (x vers l'extérieur, y en haut, z devant) : les yeux du chat divergent un peu.
 // (adulte : vers le milieu de l'ouverture des paupières, un peu au-dessus du centre du globe)
 const ADULT_GAZE = [0.2, 0.17, 0.965];
@@ -107,6 +109,7 @@ export function catCoatPlan(look = {}, breed = null, kitten = false) {
 /** Uniformes de la robe (un jeu par chat). */
 export function makeCatCoatUniforms() {
   return {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     cOn: { value: 1 },
     cPat: { value: 0 },
     cWhiteT: { value: 0 },
@@ -478,6 +481,7 @@ float catFaceStripes(vec3 p, CatR r, float n2) {
   return max(fh * max(m, foot * 0.7) * (0.7 + 0.3 * n2), cheek * max(line, jowl * smoothstep(0.5, 1.0, back) * 0.85));
 }
 // Couleur de la robe à un endroit du corps (repos).
+${OWN_MARKS_F}
 vec3 catCoat(vec3 p, vec4 part, vec2 fromAfar) {
   CatR r = catRegions(p, part);
   vec3 sd = vec3(cSeed, cSeed * 0.37, cSeed * 0.71);
@@ -584,6 +588,7 @@ vec3 catCoat(vec3 p, vec4 part, vec2 fromAfar) {
   // Taches blanches par-dessus le motif.
   float wh = catWhite(p, r, cWhiteT, n2, n1);
   c = mix(c, cWhiteC, clamp(wh, 0.0, 1.0));
+  ${ownMarksCall('c', 'p', 'part')}
   return c;
 }`;
 
@@ -901,7 +906,7 @@ export function catCoatMaterial(src, shared, opts) {
     hideFlatLocks(sh);
     sh.fragmentShader = catTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `cat-coat-v28|${catTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `cat-coat-v29|${catTrim.keyOf(uniforms)}`;
   return mat;
 }
 

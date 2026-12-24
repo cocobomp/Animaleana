@@ -9,7 +9,7 @@ Ce document dit comment la lancer sur le Mac, l'envoyer aux stores, et quoi rép
 |---|---|---|
 | Build | `npx vite build` → `dist/` | `npm run build:native` → `dist-native/`, copié dans `ios/` et `android/` par `npx cap sync` |
 | Hors ligne | service worker | toujours (tout le jeu est dans l'appli) |
-| Mises à jour | automatiques (bandeau « Nouvelle version ») | une nouvelle version envoyée aux stores |
+| Mises à jour | automatiques (la nouvelle version s'ouvre toute seule sur l'accueil) | une nouvelle version envoyée aux stores |
 | Compte Google, sauvegarde en ligne | oui (facultatif) | **non** |
 | « 💌 Ton avis » | oui | **non** |
 | Données envoyées | voir [la politique de confidentialité](../public/confidentialite.html) | **aucune** |

@@ -78,7 +78,7 @@ async function warmTextures(renderer, scene, { report, stopped }) {
  * Une image dans un seul pixel, seuls les maillages de batch visibles. (Sans tri par la vue : la caméra n'est pas
  * encore à sa place de jeu, et ce qui est derrière elle doit partir aussi à la carte graphique.)
  */
-function renderPixel(renderer, scene, camera, batch) {
+export function renderPixel(renderer, scene, camera, batch) {
   const hidden = [];
   const keep = new Set(batch);
   scene.traverseVisible((o) => {

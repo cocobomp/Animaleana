@@ -93,7 +93,7 @@ describe('📸 dans le jeu (src/game/Game.js)', () => {
   beforeAll(async () => {
     globalThis.document = globalThis.document ?? { documentElement: {} };
     shots = 0;
-    globalThis.document.createElement = () => ({ width: 0, height: 0, getContext: () => ({ drawImage(src, ...r) { drawn = r.slice(0, 4); } }), toDataURL: () => { shots++; return jpeg(); } });
+    globalThis.document.createElement = () => ({ width: 0, height: 0, style: {}, remove() {}, getContext: () => ({ drawImage(src, ...r) { drawn = r.slice(0, 4); } }), toDataURL: () => { shots++; return jpeg(); } });
     ({ Game } = await import('../src/game/Game.js'));
   }, 60000);
 
@@ -108,7 +108,7 @@ describe('📸 dans le jeu (src/game/Game.js)', () => {
     const g = {
       running: true, profile, day: 3, ui: { toast() {} }, mgmt: { active: false }, tripFlow: { view: null },
       entities: new Map([[a.id, e]]), player: { mount: mounted ? e : null }, camera, scene: {},
-      renderer: { render() {}, domElement: { width: 780, height: 1688 } }, saved: 0, save() { this.saved++; },
+      renderer: { render() {}, domElement: { width: 780, height: 1688, after() { g.flashes++; } } }, flashes: 0, saved: 0, save() { this.saved++; },
       remember: Game.prototype.remember, memoryPhoto: Game.prototype.memoryPhoto,
     };
     return { g, e };
@@ -128,7 +128,7 @@ describe('📸 dans le jeu (src/game/Game.js)', () => {
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy).toHaveBeenCalledWith(a, 'firstRide', g.profile);
       expect(memoriesOf(a).find((m) => m.id === 'firstRide').ph).toBe(jpeg());
-      expect(e.emitted).toEqual(['📸']);
+      expect([g.flashes, e.emitted]).toEqual([1, []]); // (un éclair, rien au-dessus de la cavalière)
       expect(g.saved).toBe(1);
       expect(drawn).toEqual([0, (1688 - 780 / 1.6) / 2, 780, 780 / 1.6]); // (monté : le milieu de l'écran, en 16:10)
     } finally {
@@ -181,7 +181,7 @@ describe('📸 dans le jeu (src/game/Game.js)', () => {
       Game.prototype.memoryPhoto.call(g, a, 'firstCall', prof);
       expect(a.memories[0].ph, JSON.stringify(opts)).toBeUndefined();
       expect(shots).toBe(n);
-      expect(e.emitted).toEqual([]);
+      expect([g.flashes, e.emitted]).toEqual([0, []]);
     }
     // En vue, à 5 m : la photo.
     const a = horse();
@@ -189,7 +189,7 @@ describe('📸 dans le jeu (src/game/Game.js)', () => {
     const { g, e } = fakeGame(a);
     Game.prototype.memoryPhoto.call(g, a, 'firstCall', g.profile);
     expect(a.memories[0].ph).toBe(jpeg());
-    expect(e.emitted).toEqual(['📸']);
+    expect([g.flashes, e.emitted]).toEqual([1, []]); // (un éclair, rien au-dessus de la cavalière)
   });
 
   it('pas monté, sur un téléphone en hauteur : la photo est cadrée sur lui (la bande 16:10 du milieu est étroite)', () => {
@@ -233,7 +233,7 @@ describe('📸 dans le jeu (src/game/Game.js)', () => {
       g.ui.modalOpen = false;
       vi.advanceTimersByTime(1000);
       expect(memoriesOf(a).find((m) => m.id === 'firstRide').ph).toBe(jpeg());
-      expect(e.emitted).toEqual(['📸']);
+      expect([g.flashes, e.emitted]).toEqual([1, []]); // (un éclair, rien au-dessus de la cavalière)
       expect(vi.getTimerCount()).toBe(0);
       // Restée ouverte longtemps : pas de photo, le souvenir garde son icône (et plus rien n'attend).
       const b = horse('b');

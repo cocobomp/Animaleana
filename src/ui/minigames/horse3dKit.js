@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { buildGear, removeGear } from '../../game/gearModels.js';
+import { readableGear } from '../../sim/saddleLeather.js';
 import { rrect, label } from './draw.js';
 import { snort } from './feed3d.js';
 
@@ -37,7 +38,8 @@ export function rigidGear(sc, gear) {
   const proxy = Object.create(md);
   proxy.skinGear = null;
   proxy.setForelockTucked = null;
-  const group = buildGear(proxy, sc.a?.look ?? {}, gear);
+  const look = sc.a?.look ?? {};
+  const group = buildGear(proxy, look, readableGear(gear, look.coat, sc.game?.profile?.tackColors));
   const meshes = group.userData.meshes ?? [];
   for (const m of meshes) {
     m.traverse?.((o) => {

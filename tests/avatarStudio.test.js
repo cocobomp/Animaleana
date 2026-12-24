@@ -2,6 +2,7 @@
 // face, ombre de contact sous les pieds ; la photo du ciel (src/game/hdri.js, Poly Haven, CC0) est créditée, servie
 // hors ligne et incluse dans la version « à emporter ».
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
@@ -9,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { HDRI_FILE, hdriEnvironment, loadHdri } from '../src/game/hdri.js';
 import { setupAvatarStudio } from '../src/ui/avatarStudio.js';
 import { MODEL_CREDITS } from '../src/ui/credits.js';
+import { gameFiles } from '../tools/build/offline.mjs';
 
 describe('aperçu de l\'avatar : un studio dehors', () => {
   it('un soleil projette une ombre floutée sur un sol invisible, sans écraser le visage', () => {
@@ -66,7 +68,7 @@ describe('la photo du ciel (Poly Haven, CC0)', () => {
   });
 
   it('est servie hors ligne et incluse dans la version à emporter', () => {
-    const cfg = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
-    expect(cfg.match(/\(webp\|hdr\)/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(gameFiles(fileURLToPath(new URL('../public', import.meta.url)))).toContain(`textures/${HDRI_FILE}`);
+    expect(fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8')).toMatch(/\(webp\|hdr\)/);
   });
 });

@@ -1,18 +1,29 @@
 // Le relais « D'après une photo » (Cloudflare Worker). Le jeu lui envoie une petite photo recadrée ; un modèle de
-// vision de Workers AI dit quel animal c'est ; le relais répond par des identifiants du jeu.
+// vision de Workers AI dit quel animal c'est, un autre où sont ses taches ; le relais répond par des identifiants du jeu.
 //
 // Pas de clé : Workers AI est branché au relais (wrangler.toml, [ai]), et le jeu, qui est public, n'en contient aucune.
 // Rien n'est gardé : la photo n'est ni écrite, ni journalisée (pas de console.log, observability coupé), et Workers AI
 // ne conserve pas les images qu'il lit. Voir README.md.
 
+import { coatPalette } from './coat-palette.js';
+import { markQuestions, petInWords } from './mark-questions.js';
+import { readEyes, readMarks } from './mark-reading.js';
 import { DAILY_LIMITS, isAllowedOrigin, isJpeg, MAX_PHOTO_BYTES } from './rules.js';
-import { finding, isKnownSpecies, readAnswer, whichBreed, WHO } from './questions.js';
+import { finding, isKnownSpecies, readAnswer, readWho, whichBreed, WHO } from './questions.js';
 
 export { DayCounter } from './day-counter.js';
 
 /** Le modèle, puis celui qui le remplace s'il ne répond pas. */
 const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
 const MAX_ANSWER_TOKENS = 200;
+/** Une réponse prend 1 à 3 secondes, mais une question reste parfois coincée 20 ou 30 secondes : passé ce délai, on la repose. */
+const STUCK_MS = 4000;
+/** Coincée deux fois : on passe à l'autre modèle. Au pire, une photo prend 39 secondes ; le jeu en attend 40. */
+const GIVE_UP_MS = 5000;
+/** Le modèle qui cherche les taches : il n'écrit rien, il donne une probabilité à chaque réponse permise. */
+const MARKS_MODEL = { id: '@cf/cloudflare/clef-flash', name: 'clef-flash' };
+/** Il répond en moins d'une seconde ; au-delà, l'animal part sans ses marques. */
+const MARKS_TIMEOUT_MS = 3000;
 const PREFLIGHT_SECONDS = 86_400;
 const BASE64_CHUNK = 0x8000;
 
@@ -41,11 +52,27 @@ function toDataUrl(bytes) {
   return `data:image/jpeg;base64,${btoa(binary)}`;
 }
 
+const LATE = Symbol('late');
+
+/** La réponse, ou LATE si elle se fait attendre plus que ce délai. */
+function within(promise, ms) {
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+/** Demande au modèle ; si la question reste coincée, la repose : la première réponse arrivée gagne. LATE : aucune n'arrive. */
+async function runSteadily(ai, model, input) {
+  const first = ai.run(model, input);
+  const answer = await within(first, STUCK_MS);
+  return answer === LATE ? within(Promise.any([first, ai.run(model, input)]), GIVE_UP_MS) : answer;
+}
+
 /** Pose une question sur la photo ; le deuxième modèle prend le relais si le premier échoue. null : aucun n'a répondu. */
 async function ask(ai, photo, question) {
   for (const model of MODELS) {
     try {
-      const answer = readAnswer(await ai.run(model, {
+      const answer = readAnswer(await runSteadily(ai, model, {
         messages: [{ role: 'user', content: [{ type: 'text', text: question.prompt }, { type: 'image_url', image_url: { url: photo } }] }],
         max_tokens: MAX_ANSWER_TOKENS,
         temperature: 0,
@@ -60,12 +87,28 @@ async function ask(ai, photo, question) {
   return null;
 }
 
+const NO_MARKS = { marks: [], eyes: null };
+
+/** Ses taches et ses yeux : { marks, eyes }. Si ce modèle ne répond pas, il n'en a pas : jamais une erreur. */
+async function lookCloser(ai, photo, who, found) {
+  try {
+    const palette = coatPalette(who, found);
+    const questions = markQuestions(found.species, palette);
+    const out = await within(ai.run(MARKS_MODEL.id, { model: MARKS_MODEL.name, state: petInWords(who), images: [photo], questions }), MARKS_TIMEOUT_MS);
+    return out === LATE ? NO_MARKS : { marks: readMarks(out.answers, palette), eyes: readEyes(out.answers) };
+  } catch {
+    return NO_MARKS;
+  }
+}
+
 /** { found } : l'animal reconnu, null s'il n'y en a pas ; { reason: 'busy' } si aucun modèle n'a répondu. */
 async function recognise(ai, photo) {
-  const who = await ask(ai, photo, WHO);
-  if (!who) return { reason: 'busy' };
+  const seen = await ask(ai, photo, WHO);
+  if (!seen) return { reason: 'busy' };
+  const who = readWho(seen);
   if (!isKnownSpecies(who.species)) return { found: null };
-  return { found: finding(who, await ask(ai, photo, whichBreed(who))) };
+  const found = finding(who, await ask(ai, photo, whichBreed(who)));
+  return { found: { ...found, ...await lookCloser(ai, photo, who, found) } };
 }
 
 const limitsOf = (env) => ({

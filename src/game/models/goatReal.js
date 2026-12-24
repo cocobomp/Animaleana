@@ -31,6 +31,8 @@ import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { fitRuminantHead } from './ruminantGear.js';
+import { ruminantSkin } from './hoofedSkin.js';
+import { giveMarks, setMarks } from './ownMarks.js';
 import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
@@ -71,6 +73,8 @@ export const REAR_RATE = 0.7;
 const MOVING = ['walk', 'trot', 'run'];
 const HIND = [2, 3]; // (membres : 0 et 1 antérieurs, 2 et 3 postérieurs)
 const LOCK_LOOK = ruminantLookUniforms('goat');
+/** Ce poil éclaircit ses couleurs d'un cinquième (mesuré) : les vraies marques sont assombries d'autant (ownMarks.js). */
+const MARK_TONE = 0.7;
 const HEAD_BONES = new Set(['head', 'jaw', 'earL', 'earR', 'eyeL', 'eyeR', 'beard', 'hornL', 'hornR']);
 const LEG_LOW = /^(radius|metacarpus|toes|tibia|metatarsus|htoes)/;
 const HOOF = /^(toes|htoes)/;
@@ -535,6 +539,8 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   uniforms.gHead.value.set(M.eye.z, M.eye.y, M.noseZ, M.skull.y);
   uniforms.gEye.value.set(M.eyeL.c.x, M.eyeL.c.y, M.eyeL.c.z, M.eyeL.r);
   if (base.extras.nostril) uniforms.gNostril.value.fromArray(base.extras.nostril).y += S.rise;
+  const readSkin = () => (S.markSkin ??= ruminantSkin('goat', S.geo, M));
+  setMarks(uniforms, look, readSkin, MARK_TONE);
   const { mat, depth } = goatMaterial(base.prim.material, uniforms);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox, skeleton, meshes: [], anim: null };
   const mesh = new SheepMesh(S.geo, mat, hb);
@@ -725,6 +731,7 @@ export function buildRealGoatModel(look, breedId = null, gltf = null) {
   model.anim.staticPose('stand');
   giveBelly(model, uniforms, 'goat');
   giveWet(model, uniforms);
+  giveMarks(model, uniforms, readSkin, MARK_TONE);
   return model;
 }
 

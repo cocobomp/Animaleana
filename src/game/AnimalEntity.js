@@ -30,6 +30,7 @@ import { animateRealDog } from './models/dogReal.js'; // chien réaliste (GLB) :
 import { animateRealCat } from './models/catReal.js'; // chat réaliste (GLB) : allures, postures, gestes
 import { animateRealRabbit } from './models/rabbitReal.js'; // lapin réaliste (GLB) : allures, postures, gestes
 import { animateRealSheep } from './models/sheepReal.js'; // mouton réaliste (GLB) : allures, couché, brouter, toison
+import { readableGear } from '../sim/saddleLeather.js';
 import { sheepLookOf, sheepStage } from '../sim/sheepLook.js';
 import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GLB) : allures, dressée, traite, chevreau
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
@@ -176,8 +177,10 @@ export function setRealHorsePending(on) {
 }
 
 export class AnimalEntity {
-  constructor(data, world, scene) {
+  /** pickedColors() : les couleurs d'équipement choisies par la joueuse (profil.tackColors). */
+  constructor(data, world, scene, { pickedColors } = {}) {
     this.data = data;
+    this.pickedColors = pickedColors;
     this.world = world;
     this.scene = scene;
     this.sp = SPECIES[data.species];
@@ -231,6 +234,7 @@ export class AnimalEntity {
     this.root.userData.entity = this;
     this.scaleGroup = new THREE.Group();
     this.scaleGroup.visible = !this.waitingReal;
+    this.isWarming = false;
     this.scaleGroup.add(this.model.root);
     this.root.add(this.scaleGroup);
     this.applyScale();
@@ -255,7 +259,8 @@ export class AnimalEntity {
   /** Met à jour l'équipement visible (selle, couverture…). override : essayage à la sellerie. */
   applyGear(override = null) {
     if (this.gearGroup) removeGear(this.gearGroup);
-    this.gearGroup = buildGear(this.model, this.data.look, override ?? this.worn);
+    const gear = readableGear(override ?? this.worn, this.data.look.coat, this.pickedColors?.());
+    this.gearGroup = buildGear(this.model, this.data.look, gear);
     engraveWorn(this.gearGroup, this.data.name); // 🏅 son nom sur la médaille du collier
     // Accessoires du salon de toilettage (nœud, bandana… : src/game/models/salon.js)
     removeAccessories(this.accessoryMeshes);
@@ -272,6 +277,7 @@ export class AnimalEntity {
   /** Refait le modèle (même place, même parent dans la scène). */
   rebuildModel() {
     const parent = this.root.parent;
+    const shown = this.standIn ?? this.scaleGroup;
     const pos = this.root.position.clone();
     parent?.remove(this.root);
     this.label.material.map?.dispose();
@@ -285,6 +291,34 @@ export class AnimalEntity {
     // sinon le chat ou le lapin qui prend son modèle réaliste au rechargement apparaîtrait devant la porte.
     if (hidden || this.inside) this.root.visible = false;
     (parent ?? this.scene).add(this.root);
+    this.comeIn(shown);
+  }
+
+  /** Pas encore montré : son modèle arrive, ou la carte graphique prépare ses matières. */
+  get isComing() {
+    return this.waitingReal || (this.isWarming && !this.standIn);
+  }
+
+  /**
+   * Il se montre quand ses matières sont prêtes (objectWarmup.js) : l'image ne se fige pas à son arrivée. standIn : son
+   * ancien modèle, qui le remplace en attendant.
+   */
+  comeIn(standIn = null) {
+    const { scaleGroup } = this;
+    this.standIn = null;
+    const ready = this.root.visible ? this.world.warmModel?.(scaleGroup) : null;
+    if (!ready) return;
+    this.isWarming = true;
+    scaleGroup.visible = false;
+    if (standIn) this.root.add(standIn);
+    this.standIn = standIn;
+    ready.then(() => {
+      if (this.scaleGroup !== scaleGroup) return; // (refait entre-temps : le suivant s'en occupe)
+      standIn?.removeFromParent();
+      this.standIn = null;
+      this.isWarming = false;
+      scaleGroup.visible = !this.waitingReal;
+    });
   }
 
   applyScale() {
@@ -686,7 +720,7 @@ export class AnimalEntity {
       st.center.y = 1 + Math.sin(this.time * 3) * 0.04; // (elle pend sous l'étiquette et flotte un peu)
     }
     // (cheval caché en attendant son vrai modèle ; petits blottis contre leur mère : pas trois « Zzz » l'un sur l'autre)
-    if (this.waitingReal || this.nest?.mum) st.visible = false;
+    if (this.isComing || this.nest?.mum) st.visible = false;
     return m;
   }
 
@@ -892,6 +926,7 @@ export class AnimalEntity {
   separate(ctx, dt) {
     if (this.sleeping || this.ridden || this.inside || this.data.stalled || this.perch?.phase === 'on' || this.nest?.there) return;
     const p = this.root.position;
+    const from = { x: p.x, z: p.z };
     let moved = false;
     const isHorse = this.data.species === 'horse';
     for (const o of ctx.entities) {
@@ -929,7 +964,7 @@ export class AnimalEntity {
       }
       moved = true;
     }
-    if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
+    if (moved) this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small, from });
   }
 
   /** Arrêté par une barrière ou un voisin (moved : m parcourus à cette image), il ralentit au lieu de marcher sur place. */
@@ -1300,7 +1335,8 @@ export class AnimalEntity {
 
       // Se tourner vers la cible puis avancer.
       if (this.targetSpeed > 0) {
-        const t = this.herdCtrl && !this.herdCtrl.pusher ? this.target : this.navTarget(this.target);
+        const isStraight = this.herdCtrl ? !this.herdCtrl.pusher : this.leadSlot && this.hasClearLead; // (mené : leadStep.js)
+        const t = isStraight ? this.target : this.navTarget(this.target);
         const want = Math.atan2(t.x - p.x, t.z - p.z);
         let diff = want - this.heading;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -1360,7 +1396,7 @@ export class AnimalEntity {
         } else {
           p.x = nx;
           p.z = nz;
-          this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small });
+          this.world.resolveCollisions(p, this.radius * 0.6, { small: this.small, from: { x: x0, z: z0 } });
         }
       }
       this.separate(ctx, dt);

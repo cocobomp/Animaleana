@@ -103,6 +103,7 @@ export function menuState(ui) {
     panel: !!ui.panel,
     questBubble: !!b && !b.hidden && b.classList.contains('quest-bubble'),
     tuto: !!ui.tutorial?.active, // (le tutoriel guidé : pas de menu d'Échap, sa bulle dirait « touche OK »)
+    isClosingOnly: !!ui.isClosingOnly, // (le retour du navigateur ferme, il n'ouvre pas le menu : src/ui/webBack.js)
   };
 }
 
@@ -117,7 +118,7 @@ export function menuAction(code, s) {
   if (!act || !s.running || s.blocking || s.minigame || s.activity || s.trip) return null;
   if (act === 'menu') {
     if (s.questBubble) return 'bubble';
-    if (s.panel || s.mgmt || s.tripView || s.tuto) return null;
+    if (s.panel || s.mgmt || s.tripView || s.tuto || s.isClosingOnly) return null;
   }
   return act;
 }

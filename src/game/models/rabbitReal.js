@@ -29,6 +29,8 @@ import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbi
 import { restClip } from './rabbitRest.js';
 import { rabbitFurPlan, makeRabbitShells } from './rabbitFur.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
+import { giveMarks, setMarks } from './ownMarks.js';
+import { petSkin } from './petSkin.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
@@ -45,6 +47,8 @@ export const FAR_STEP = 2;
 export const NATURAL_SPEED = { hop: 0.29, lope: 0.8, run: 1.5 };
 
 const MOVING = ['hop', 'lope', 'run'];
+/** Ce poil éclaircit ses couleurs d'un cinquième (mesuré) : les vraies marques sont assombries d'autant (ownMarks.js). */
+const MARK_TONE = 0.68;
 const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR', 'R', false]];
 const LEG_BONES = { front: ['humerus', 'radius', 'metacarpus', 'toes'], hind: ['femur', 'tibia', 'metatarsus', 'htoes'] };
 
@@ -1281,6 +1285,8 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   const uniforms = { ...makeRabbitCoatUniforms(), ...base.landUniforms, ...makeFurUniforms(furPlan) };
   const plan = rabbitCoatPlan(look, B);
   setRabbitCoat(uniforms, plan);
+  const readSkin = () => (S.markSkin ??= petSkin(S.coatGeo, uniforms));
+  setMarks(uniforms, look, readSkin, MARK_TONE);
   const keepCfg = base.cfg.keep;
   const L0 = base.paint;
   const spheres = keepCfg.nose ? [{ s: new THREE.Vector4(L0.nose.x, L0.nose.y, L0.nose.z - keepCfg.nose[0] * 0.3, keepCfg.nose[0]), l: keepCfg.nose[1] }] : [];
@@ -1435,6 +1441,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   model.photoPose = () => model.anim.staticPose('crouch');
   model.setCoat = (lk2) => {
     setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
+    setMarks(uniforms, lk2, readSkin, MARK_TONE);
     root.traverse((o) => o.material && Object.assign(o.material, { needsUpdate: true })); // (autre motif, autre programme : coatTrim.js)
     model.cards?.refresh();
   };
@@ -1468,6 +1475,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   fitBody(model, base, S);
   giveBelly(model, uniforms, 'rabbit');
   giveWet(model, uniforms);
+  giveMarks(model, uniforms, readSkin, MARK_TONE);
   return model;
 }
 

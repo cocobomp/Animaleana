@@ -2,6 +2,8 @@
 
 export const HUD_FR = {
   hud2_time: 'Jour, heure et météo : afficher les commandes du temps',
+  hud2_timeFast: 'Temps accéléré : touche pour la vitesse normale',
+  hud2_backAgain: 'Encore une fois pour quitter',
   hud2_farm: 'La ferme',
   hud2_rider: 'Toi',
   hud2_game: 'Le jeu',
@@ -17,6 +19,8 @@ export const HUD_FR = {
 
 export const HUD_EN = {
   hud2_time: 'Day, time and weather: show the time controls',
+  hud2_timeFast: 'Fast time: tap for normal speed',
+  hud2_backAgain: 'Press back again to leave',
   hud2_farm: 'The farm',
   hud2_rider: 'You',
   hud2_game: 'The game',

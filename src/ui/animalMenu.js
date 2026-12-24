@@ -18,7 +18,7 @@ export const LOW = 60; // en dessous, un besoin se montre (orange, puis rouge : 
 const ALONE = ['energy', 'exercise']; // besoins sans tuile de soin : dits à côté de l'humeur
 const FOLDED = ['rideSide', 'bareback', 'saddle']; // les autres façons de monter, derrière la flèche
 /** Les emoji sans dessin ailleurs dans le jeu : ici, une icône au trait comme celle des autres tuiles. */
-const LINE_ICON = { '⚽': 'ball', '🥛': 'milk', '🧶': 'wool', '🌀': 'lunge', '👒': 'sunhat', '🍼': 'bottle' };
+const LINE_ICON = { '⚽': 'ball', '🥛': 'milk', '🧶': 'wool', '🌀': 'lunge', '👒': 'sunhat', '🍼': 'bottle', '🎨': 'spots' };
 export const FACE = { happy: '😄', ok: '🙂', sad: '😢', sick: '🤒' };
 const CHEVRON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 

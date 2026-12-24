@@ -1,7 +1,7 @@
 // Le chemin du corps pour monter à cheval et en descendre : où sont le bassin, les deux pieds et les mains à chaque
 // instant (u : 0 au début, 1 à la fin). Tout est dans le repère du cheval (m) : x vers sa gauche, y depuis ses sabots, z
 // devant. Monter : elle prend appui, met le pied à l'étrier, se hisse, passe la jambe par-dessus la croupe et s'assoit
-// en douceur. Descendre : la jambe repasse la croupe, elle se laisse glisser, les genoux amortissent.
+// en douceur. Descendre : la jambe repasse la croupe, elle glisse contre le flanc, les genoux amortissent, et un petit pas.
 // M, les mesures : { side (1 : flanc gauche, -1 : droit), size (échelle du personnage), seat (bassin en selle),
 // feet, hands (en selle, [gauche, droite]), croup (haut de la croupe), place : { x, y, z, yaw } à pied, stirrup (faux à
 // cru), isAside (en amazone : les deux jambes du même côté) }.
@@ -15,8 +15,12 @@ const SWING = { over: 0.17, back: 0.58 };
 /** Les pas jusqu'à l'étrier : leur part du geste (jusqu'à end), le dernier posé (un seul pas, plusieurs), longueur, bosse
  * du pied, détour par mètre (m). */
 const STEP = { end: 0.29, from: 0.02, to: 0.17, last: 0.23, long: 0.7, most: 3, lift: 0.08, bow: 0.09 };
-/** Durées (s) : base, par mètre à grimper ; les pas, au moins, et leur allure (m/s) ; descente : la jambe, l'amorti. */
-const TIME = { up: 0.68, climb: 0.26, step: 0.27, pace: 3.6, off: 0.42, land: 0.24 };
+/** Durées (s) : base, par mètre à grimper ; les pas, au moins, et leur allure (m/s) ; descente : la jambe, l'arrivée. */
+const TIME = { up: 0.68, climb: 0.26, step: 0.27, pace: 3.6, off: 0.42, land: 0.44 };
+/** La glissade le long du flanc : l'écart depuis l'étrier (m), tournée vers la selle (rad), sa durée (s). */
+const SLIDE = { out: 0.2, yaw: 1.15, least: 0.16, most: 0.42 };
+/** À terre : les genoux plient (m), puis un pied après l'autre va à sa place (parts de l'arrivée), levé un peu (m). */
+const SETTLE = { bend: 0.13, steps: [[0.3, 0.64], [0.54, 0.92]], lift: 0.07 };
 const GRAVITY = 9.81;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -175,61 +179,98 @@ function tracksUp(M, spot) {
   };
 }
 
-/** Descendre : les mêmes angles ; elle lâche l'étrier à free, touche terre à land (fall : entre les deux). */
-function anglesDown({ side: s, place }, { free, land, fall }) {
+/** Descendre : les mêmes angles. Elle se tourne vers lui en glissant, puis vers l'avant en allant à sa place. */
+function anglesDown({ side: s, place }, { free, fall, after }) {
   return {
-    yaw: [[0, 0], [free * 0.6, -s * 0.3], [fall(0.3), -s * 0.6], [land, -s * 0.35], [1, nearest(place.yaw, 0)]],
-    lean: [[0, 0.04], [free * 0.35, 0.3], [free * 0.75, 0.6], [fall(0.5), 0.3], [land, 0.2], [mix(land, 1, 0.42), 0.32], [1, 0.03]],
-    roll: [[0, 0], [free * 0.55, -s * 0.28], [fall(0.2), -s * 0.1], [land, 0], [1, 0]],
-    look: [[0, 0], [free * 0.6, -0.4], [fall(0.5), 0.05], [land, 0.12], [1, 0]],
-    spread: [[0, 0.1], [free, 0.1], [land, 0.65], [1, 0.1]],
+    yaw: [[0, 0], [free * 0.5, -s * 0.22], [free, -s * 0.75], [fall(0.7), -s * SLIDE.yaw], [after(0.22), -s * SLIDE.yaw], [after(0.85), -s * 0.06], [1, nearest(place.yaw, 0)]],
+    lean: [[0, 0.04], [free * 0.35, 0.3], [free * 0.75, 0.6], [free, 0.42], [fall(0.6), 0.14], [after(0), 0.12], [after(0.24), 0.3], [after(0.7), 0.08], [1, 0.03]],
+    roll: [[0, 0], [free * 0.55, -s * 0.28], [free, -s * 0.12], [fall(0.5), 0], [1, 0]],
+    look: [[0, 0], [free * 0.6, -0.4], [fall(0.5), 0.05], [after(0.1), 0.2], [after(0.6), 0], [1, 0]],
+    spread: [[0, 0.1], [after(0), 0.16], [after(0.4), 0.22], [1, 0.1]],
   };
 }
 
-/** Descendre, toujours par la gauche du cheval : place, là où elle arrive (Player.dismount). */
-export function pathDown(M) {
-  const { side: s, seat, size, place } = M;
+/** Un pied posé en down va à sa place, levé entre les instants from et to. */
+function stepOut(down, to, [from, until], lift) {
+  const up = down.map((v, c) => mix(v, to[c], 0.5) + (c === 1 ? lift : 0));
+  return [[from, ...down], [(from + until) / 2, ...up], [until, ...to], [1, ...to]];
+}
+
+/** Descendre : les deux pieds. L'un pousse sur l'étrier, l'autre passe la croupe ; ensemble au sol, puis un petit pas. */
+function feetDown(M, down, { free, land, fall, after }) {
+  const { side: s, size, place } = M;
   const n = near(M);
   const f = 1 - n;
   const stirrup = M.feet[n];
+  const farKeys = M.isAside ? [] : overCroup(M, -s, free * 0.12, free * 1.02);
+  const steps = [n, f].map((i, k) => stepOut(footOf(M, i, down), footOf(M, i, place), SETTLE.steps[k].map(after), SETTLE.lift * size));
+  return pair(n, [
+    at(0, stirrup),
+    at(free, stirrup),
+    [fall(0.45), down.x + s * 0.05, mix(stirrup.y, place.y, 0.24), mix(stirrup.z, down.z, 0.6)],
+    [land, ...footOf(M, n, down)],
+    ...steps[0],
+  ], [
+    at(0, M.feet[f]),
+    ...farKeys,
+    [fall(0.5), down.x + s * 0.06, mix(M.croup, place.y, 0.55), down.z - 0.18],
+    [land, ...footOf(M, f, down)],
+    ...steps[1],
+  ]);
+}
+
+/** Descendre : ses mains restent sur la selle, puis glissent avec elle le long du quartier ; elle lâche en touchant terre. */
+function handsDown(M, { free, land, fall, after }) {
+  const { side: s, seat, size, place } = M;
+  const n = near(M);
+  const f = 1 - n;
+  const side = s * Math.abs(M.feet[n].x) * 0.9;
+  const chest = Math.min(seat.y - 0.1, place.y + (BODY.hip + 0.3) * size);
+  const slideAt = (z) => [
+    [free * 0.45, s * 0.03, seat.y + 0.08, seat.z + z],
+    [free, s * 0.08, seat.y + 0.05, seat.z + z],
+    [fall(0.6), side * 0.8, mix(seat.y, chest, 0.4), seat.z + z],
+    [land, side, chest, seat.z + z],
+    [1, side, chest, seat.z + z],
+  ];
+  return {
+    hands: pair(n, [at(0, M.hands[n]), ...slideAt(0.28)], [at(0, M.hands[f]), ...slideAt(-0.02)]),
+    hold: pair(n, [[0, 1], [land, 1], [after(0.36), 0], [1, 0]], [[0, 1], [fall(0.85), 1], [after(0.26), 0], [1, 0]]),
+  };
+}
+
+/** Descendre, par le côté où elle arrive : place (Player.dismount). */
+export function pathDown(M) {
+  const { side: s, seat, size, place } = M;
+  const n = near(M);
   const hip = place.y + BODY.hip * size;
-  const slide = Math.max(0.16, Math.sqrt((2 * Math.max(0, seat.y + 0.06 - hip)) / GRAVITY));
+  const slide = clamp(Math.sqrt((2 * Math.max(0, seat.y + 0.06 - hip)) / GRAVITY), SLIDE.least, SLIDE.most);
   const time = TIME.off + slide + TIME.land;
   const free = TIME.off / time; // (elle lâche l'étrier)
   const land = 1 - TIME.land / time; // (les pieds touchent le sol)
   const fall = (k) => mix(free, land, k);
-  const flank = s * (Math.abs(stirrup.x) + 0.24);
-  const farKeys = M.isAside ? [] : overCroup(M, -s, free * 0.12, free * 1.02);
+  const after = (k) => mix(land, 1, k);
+  const when = { free, land, fall, after };
+  // (elle touche terre tout contre lui, tournée vers la selle ; de là, un petit pas jusqu'à sa place)
+  const flank = s * Math.min(Math.abs(M.feet[n].x) + SLIDE.out, Math.abs(place.x));
+  const down = { x: flank, y: place.y, z: mix(seat.z, place.z, 0.25), yaw: -s * SLIDE.yaw };
   return {
     time,
     pelvis: [
       at(0, seat),
       at(free * 0.35, seat, [0, 0.05, 0.05]),
       at(free * 0.72, seat, [s * 0.07, 0.11, 0.05]),
-      at(free, seat, [s * 0.2, 0.06, 0.03]),
-      [fall(0.55), mix(flank, place.x, 0.25), mix(seat.y, hip, 0.36), mix(seat.z, place.z, 0.4)],
-      [land, mix(flank, place.x, 0.72), hip - 0.06 * size, mix(seat.z, place.z, 0.8)],
-      [mix(land, 1, 0.42), mix(flank, place.x, 0.95), hip - 0.14 * size, place.z],
+      at(free, seat, [s * 0.24, 0.07, 0.02]),
+      [fall(0.55), mix(s * 0.24, flank, 0.85), mix(seat.y, hip, 0.3), mix(seat.z, down.z, 0.6)],
+      [land, flank, hip - 0.05 * size, down.z],
+      [after(0.24), flank + s * 0.02, hip - SETTLE.bend * size, down.z],
+      [after(0.66), mix(flank, place.x, 0.66), hip - 0.03 * size, mix(down.z, place.z, 0.66)],
       [1, place.x, hip, place.z],
     ],
-    feet: pair(n, [
-      at(0, stirrup),
-      at(free, stirrup),
-      [fall(0.4), flank + s * 0.06, stirrup.y - 0.02, stirrup.z],
-      [land, ...footOf(M, n, place)],
-      [1, ...footOf(M, n, place)],
-    ], [
-      at(0, M.feet[f]),
-      ...farKeys,
-      [fall(0.5), flank + s * 0.04, mix(M.croup, place.y, 0.55), mix(seat.z, place.z, 0.5) - 0.16],
-      [land, ...footOf(M, f, place)],
-      [1, ...footOf(M, f, place)],
-    ]),
-    flat: pair(n, [[0, 1], [free, 1], [fall(0.4), 0], [land, 0.8], [1, 1]], [[0, 1], [free * 0.2, 0], [fall(0.7), 0], [land, 0.8], [1, 1]]),
-    knees: pair(n, [[0, 0.4, 0, 1], [1, 0.12, 0, 1]], [[0, 0.4, 0, 1], [free * 0.4, 1, 0.2, 0.4], [free * 0.9, 1, 0, 0.3], [fall(0.6), 0.12, 0, 1], [1, 0.12, 0, 1]]),
-    hands: pair(n, [at(0, M.hands[n]), at(free * 0.4, M.hands[n], [0, -0.08, -0.04]), at(1, M.hands[n], [0, -0.08, -0.04])],
-      [at(0, M.hands[f]), [free * 0.4, s * 0.02, seat.y + 0.07, seat.z + 0.2], [1, s * 0.04, seat.y + 0.06, seat.z + 0.2]]),
-    hold: pair(n, [[0, 1], [fall(0.2), 1], [mix(land, 1, 0.3), 0], [1, 0]], [[0, 1], [fall(0.45), 1], [mix(land, 1, 0.5), 0], [1, 0]]),
-    ...anglesDown(M, { free, land, fall }),
+    feet: feetDown(M, down, when),
+    flat: pair(n, [[0, 1], [free, 1], [fall(0.45), 0], [land, 0.6], [after(0.2), 1], [1, 1]], [[0, 1], [free * 0.2, 0], [fall(0.7), 0], [land, 0.6], [after(0.2), 1], [1, 1]]),
+    knees: pair(n, [[0, 0.4, 0, 1], [free, 0.2, 0, 1], [1, 0.12, 0, 1]], [[0, 0.4, 0, 1], [free * 0.4, 1, 0.2, 0.4], [free * 0.9, 1, 0, 0.3], [fall(0.6), 0.12, 0, 1], [1, 0.12, 0, 1]]),
+    ...handsDown(M, when),
+    ...anglesDown(M, when),
   };
 }

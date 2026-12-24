@@ -10,9 +10,8 @@
 
 import * as THREE from 'three';
 import { CareStage } from './stage.js';
-import { PetStage } from './petStage.js';
 import { care3dPossible } from './which.js';
-import { RUMINANTS, RUMINANT_FIT } from './ruminant.js';
+import { stageFor } from './stageFor.js';
 import { clinicSet } from './clinic.js';
 import { gumLens } from './gumLens.js';
 import { nearEye } from './nearEye.js';
@@ -27,7 +26,6 @@ import { t, ta } from '../../i18n.js';
 import { reducedMotion } from '../../ui/dom.js';
 
 export const SMALL_SPECIES = ['dog', 'cat', 'rabbit'];
-const PETS = ['dog', 'cat', 'rabbit'];
 const VIEW_DIR = [0.28, 0.2, 1];
 const WHOLE_PAD = 1.18;
 const CAMERA_HALF = 0.45;
@@ -40,11 +38,7 @@ function makeStage(o) {
   const real = !!o.model || care3dPossible(a);
   const base = { game: o.game ?? null, a, entity: o.game?.entities?.get?.(a.id) ?? null, renderer: o.renderer ?? null, model: o.model ?? null };
   const set = (stage) => clinicSet(stage, { small: SMALL_SPECIES.includes(a.species) });
-  if (real && PETS.includes(a.species)) return new PetStage({ ...base, set });
-  if (real && RUMINANTS.includes(a.species)) {
-    return new CareStage({ ...base, set, fit: RUMINANT_FIT, model: base.model ?? RUMINANT_FIT.model(a) });
-  }
-  return new CareStage({ ...base, set });
+  return real ? stageFor({ ...base, set }) : new CareStage({ ...base, set });
 }
 
 export class VetScene {

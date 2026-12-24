@@ -1,6 +1,6 @@
 // Couleurs d'une robe, en nombres (0xrrggbb) : luminance et mélange. Sans three.js (règles de src/sim).
 
-const channels = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+export const channels = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 
 /** Clarté d'une couleur, de 0 (noir) à 1 (blanc). */
 export function luminance(c) {

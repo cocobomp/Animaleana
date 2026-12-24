@@ -14,7 +14,7 @@
   background: linear-gradient(to top, rgba(12, 22, 16, 0.86), rgba(12, 22, 16, 0.62) 55%, transparent);
 }
 .pc-name b { font-size: 1rem; line-height: 1.15; text-wrap: balance; }
-.pc-name small { overflow: hidden; font-size: 0.8rem; line-height: 1.25; color: rgba(255, 255, 255, 0.92); text-overflow: ellipsis; white-space: nowrap; }
+.pc-name small { font-size: 0.8rem; line-height: 1.25; color: rgba(255, 255, 255, 0.92); text-wrap: balance; } /* (jamais coupé : « Nouvelle-Galles du Sud, Australie » sur deux lignes) */
 .pc-note {
   z-index: 1; align-self: start; justify-self: end; margin: 7px; padding: 3px 8px; font-size: 0.8rem; font-weight: 600; line-height: 1.2;
   background: rgba(16, 26, 20, 0.62); border-radius: var(--r-pill);

@@ -4,6 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
+import { AfterRide } from '../src/game/afterRide.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 
 const FRAME = 1 / 60;
@@ -240,6 +241,59 @@ describe('descendre de cheval', () => {
     expect(Math.hypot(last[0].x - player.position.x, last[0].z - player.position.z)).toBeLessThan(0.05);
     expect(player.avatar.root.position.x).toBeCloseTo(0, 5);
     expect(player.avatar.root.position.z).toBeCloseTo(0, 5);
+  });
+
+  it('sa gauche est bouchée : le même geste par la droite, la jambe par-dessus la croupe', () => {
+    const { player, horse } = stage();
+    const [sin, cos] = [Math.sin(horse.heading), Math.cos(horse.heading)];
+    const wall = { x: horse.position.x + cos * 1.6, z: horse.position.z - sin * 1.6, hw: 0.9, hd: 0.9 };
+    player.world.colliders = [wall];
+    player.ride(horse);
+    frame(player);
+    player.dismount({ gesture: true });
+    const toLeft = (player.position.x - horse.position.x) * cos - (player.position.z - horse.position.z) * sin;
+    expect(toLeft).toBeLessThan(-0.9);
+    frame(player);
+    const { feet } = player.mountMove.path;
+    const { backTop } = horse.model;
+    for (let u = 0; u <= 1; u += 0.01) {
+      const [x, y, z] = M.along(feet[0], u); // (le pied gauche passe de l'autre côté)
+      if (Math.abs(x) < 0.12 && z < 0) expect(y).toBeGreaterThan(backTop(z / horse.scale) * horse.scale + 0.04);
+    }
+    expect(jump(play(player))).toBeLessThan(0.24);
+  });
+
+  it.each(['shetland', 'selle_francais', 'percheron'])('%s : elle glisse contre son flanc, tournée vers lui, et plie les genoux en touchant terre', (breed) => {
+    const { player, horse } = off({ breed });
+    const [sin, cos] = [Math.sin(horse.heading), Math.cos(horse.heading)];
+    const standing = 0.82 * player.avatar.root.scale.y; // (hauteur du bassin debout)
+    let closest = null;
+    let lowest = Infinity;
+    while (player.mountMove) {
+      frame(player);
+      const hips = world(player.avatar.torso);
+      const feet = Math.min(...player.avatar.ankles.map((o) => world(o).y));
+      lowest = Math.min(lowest, hips.y);
+      if (feet > 0.1 || closest) continue;
+      const aside = (hips.x - horse.position.x) * cos - (hips.z - horse.position.z) * sin;
+      closest = { aside, turned: player.avatar.root.rotation.y };
+    }
+    expect(closest.aside).toBeGreaterThan(0.3); // (à côté de lui, pas dedans)
+    expect(closest.aside).toBeLessThan(0.42 * horse.scale + 0.45); // (avant, elle s'envolait à 1,2 m)
+    expect(closest.turned).toBeLessThan(-0.9); // (vers la selle)
+    expect(lowest).toBeLessThan(standing - 0.08);
+  });
+
+  it('la vue garde son cheval avec elle jusqu\'à ce qu\'elle s\'en aille', () => {
+    const { player, horse } = off();
+    const view = new AfterRide();
+    expect(view.shot(player)).toBeNull();
+    view.start(horse, player.position);
+    expect(view.shot(player)).toMatchObject({ pair: horse.position, side: true, scale: horse.scale });
+    player.root.position.x += 1;
+    expect(view.shot(player)).toBeNull();
+    player.root.position.x -= 1;
+    expect(view.shot(player)).toBeNull(); // (elle est partie : la vue ne revient pas toute seule sur lui)
   });
 
   it('son cheval l\'attend le temps du geste, pas davantage', () => {

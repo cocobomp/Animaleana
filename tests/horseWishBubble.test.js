@@ -27,6 +27,7 @@ beforeAll(async () => {
     getElementById: () => null, createElement: () => ({ getContext: () => ctx2d, style: {}, width: 0, height: 0 }),
   };
   globalThis.window = globalThis.window ?? { addEventListener() {}, devicePixelRatio: 1, innerWidth: 800, innerHeight: 600 };
+  globalThis.Path2D = globalThis.Path2D ?? class {}; // (la petite selle est dessinée, src/game/wishBubble.js)
   ({ AnimalEntity } = await import('../src/game/AnimalEntity.js'));
   ({ createAnimal } = await import('../src/sim/animal.js'));
   ({ markHorseDay } = await import('../src/sim/horseDay.js'));
@@ -145,7 +146,7 @@ describe('la bulle de ce qu\'il te demande', () => {
     expect(e.status.visible).toBe(true);
   });
 
-  it('descendu de son dos, encore sellé : 🧰 ; dessellé, ✨ puis la suite de sa journée', () => {
+  it('descendu de son dos, encore sellé : 💺 ; dessellé, ✨ puis la suite de sa journée', () => {
     const { a, e, game, run } = setup();
     a.gear = { ...a.gear, saddle: { item: 'saddle' } };
     game.player.mount = e;
@@ -154,9 +155,9 @@ describe('la bulle de ce qu\'il te demande', () => {
     expect(e.wish).toBe(null); // (sur son dos : rien)
     game.player.mount = null;
     run(1.2);
-    expect(e.wish).toMatchObject({ id: 'untack', icon: '🧰' });
+    expect(e.wish).toMatchObject({ id: 'untack', icon: '💺' });
     run(0.05);
-    expect(e.status.material.map).toBe(bubbleTexture('🧰'));
+    expect(e.status.material.map).toBe(bubbleTexture('💺'));
     const n = e.particles.length;
     delete a.gear.saddle;
     run(0.05);

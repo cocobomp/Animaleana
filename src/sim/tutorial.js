@@ -158,6 +158,18 @@ export function updateTutorial(profile, ctx = {}) {
   return { completed, finished: tuto.done };
 }
 
+/** Un instant (ms) pour voir le temps filer, avant qu'il reprenne sa vitesse normale. */
+const FAST_SEEN_MS = 3000;
+
+/**
+ * Quand rendre au temps sa vitesse normale après une étape qui demandait ⏩ (guide, quête suivie) : Infinity tant qu'elle
+ * le demande (asksFast), puis l'heure (ms) du retour ; 0 : rien à rendre. before : ce que l'appel d'avant a renvoyé.
+ */
+export function fastUntil(before, asksFast, now) {
+  if (asksFast) return Infinity;
+  return before === Infinity ? now + FAST_SEEN_MS : before;
+}
+
 export function skipTutorial(profile) {
   profile.tutorial = { ...createTutorial(true), skipped: true, flags: profile.tutorial?.flags ?? {} };
 }

@@ -53,10 +53,10 @@ export function showRideCard(ui, rep, a) {
     rep.lines.map((l) => line(t(l.key, { n: l.n }))),
     stamps.length ? h('div', { class: 'rc-stamps' }, stamps) : null,
     st.cool === 'hot' ? line(t('rc_hot'), 'hot') : null,
-    // (classes : en paysage, le CSS passe 🧰 avant l'étoile et cache la journée parfaite, pour tenir au-dessus du bouton vert)
-    s ? line(t(s.next === 1 ? 'rc_star_first' : 'rc_star', { icon: s.icon, n: s.toNext, k: s.next }), 'rc-later') : null,
-    s ? h('div', { class: 'rc-star rc-later', 'aria-hidden': 'true' }, fill) : null,
-    rep.best ? line(t('rc_best'), 'rc-later') : null,
+    // (téléphone : la carte garde l'essentiel, src/ui/topStack.css)
+    s ? line(t(s.next === 1 ? 'rc_star_first' : 'rc_star', { icon: s.icon, n: s.toNext, k: s.next }), 'rc-goal') : null,
+    s ? h('div', { class: 'rc-star rc-goal', 'aria-hidden': 'true' }, fill) : null,
+    rep.best ? line(t('rc_best'), 'rc-best') : null,
     rep.perfect ? line(t('rc_perfect'), 'rc-day') : rep.left ? line(t('rc_left', { icons: rep.left.join(' ') }), 'rc-day') : null,
     rep.unsaddle ? line(t('rc_unsaddle', p), 'rc-untack') : null);
   ui.root.append(el);

@@ -1,16 +1,17 @@
-// 📷 « Mon vrai animal » : le joueur choisit une photo de son animal, la cadre, et le jeu le fabrique. Les étapes : un
-// adulte dit oui (une seule fois), la photo, le cadre, l'attente, puis l'animal (src/ui/photoPetResult.js).
+// 📷 « Mon vrai animal » : avec sa photo (un adulte dit oui, une seule fois ; la photo, le cadre, l'attente), ou sans photo
+// (on choisit son espèce, et tout se fait sur l'appareil). Puis on le finit soi-même : src/ui/petMaker.js.
 // Ce qui part et ce qui revient : src/cloud/photoPet.js. La photo reste en mémoire le temps de l'écran, jamais gardée.
 
 import { h } from './dom.js';
 import { L, t } from '../i18n.js';
 import { askPhotoPet, photoPetAvailable } from '../cloud/photoPet.js';
+import { thumb } from '../game/thumbScenes.js';
 import { readFinding } from '../sim/photoPet.js';
 import { SPECIES, isOffered } from '../sim/species.js';
 import { openAddFarmKind } from './farmKindsPanel.js';
+import { makePet } from './openPetMaker.js';
 import { askParent } from './parentGate.js';
 import { photoFrame } from './photoFrame.js';
-import { openPhotoResult } from './photoPetResult.js';
 import './photoPet.css';
 
 const CONSENT_KEY = 'animaleana.photoPet.parentOk';
@@ -38,12 +39,8 @@ function saveConsent() {
   }
 }
 
-/**
- * La première vignette de la bande de l'animalerie, à côté d'« Un croisé » (crossStrip). null dans l'appli des stores et la
- * version « à emporter », qui n'envoient rien.
- */
+/** La première vignette de la bande de l'animalerie, à côté d'« Un croisé » (crossStrip). */
 export function photoPetCard(ui) {
-  if (!photoPetAvailable()) return null;
   return h('button', { class: 'cross-card cross-card-own', onClick: () => openPhotoPet(ui) },
     h('span', { class: 'cross-card-pic pp-card-icon', 'aria-hidden': 'true' }, '📷'),
     h('b', {}, t('pp_card')), h('small', {}, t('pp_cardHint')));
@@ -85,7 +82,25 @@ function chooseButton(st, label, cls = '') {
 
 const privacyNote = () => h('p', { class: 'pp-privacy' }, h('span', { 'aria-hidden': 'true' }, '🔒'), h('span', {}, t('pp_privacy')));
 
+/** Sans photo : son espèce, puis tout le reste se choisit (src/ui/petMaker.js). */
+function speciesCard(ui, id) {
+  const { name, breeds } = SPECIES[id];
+  const pic = thumb(ui.game, { kind: 'animal', species: id, breed: breeds[0].id, colorIndex: 0, sex: 'f', stage: 'adult' }, { w: 112, h: 84, emoji: SPECIES[id].emoji, cls: 'cross-pick-pic', alt: '' });
+  const make = () => makePet(ui, { species: id, mix: [breeds[0].id], isBreedKnown: false });
+  return h('button', { class: 'cross-pick pp-species', onClick: make }, pic, h('b', {}, L(name)));
+}
+
 const STEPS = {
+  how: (ui, st) => [
+    h('button', { class: 'pp-way', onClick: () => st.go(hasConsent() ? 'pick' : 'parent') },
+      h('span', { class: 'pp-way-icon', 'aria-hidden': 'true' }, '📷'), h('b', {}, t('mk_withPhoto')), h('small', {}, t('mk_withPhotoHint'))),
+    h('button', { class: 'pp-way', onClick: () => st.go('species') },
+      h('span', { class: 'pp-way-icon', 'aria-hidden': 'true' }, '🐾'), h('b', {}, t('mk_noPhoto')), h('small', {}, t('mk_noPhotoHint'))),
+  ],
+  species: (ui) => [
+    h('p', { class: 'pp-lead' }, t('mk_which')),
+    h('div', { class: 'cross-grid pp-kinds' }, Object.keys(SPECIES).filter(isOffered).map((id) => speciesCard(ui, id))),
+  ],
   parent: (ui, st) => [
     h('p', { class: 'pp-lead' }, t('pp_askWhy')),
     privacyNote(),
@@ -122,7 +137,7 @@ const STEPS = {
 /** Que faire maintenant ? Réessayer, ajouter l'élevage, choisir soi-même, ou une autre photo. */
 function afterSorry(ui, st) {
   const main = (label, onClick) => h('button', { class: 'primary big', onClick }, label);
-  if (DAY_IS_OVER.has(st.reason)) return [main(`🐾 ${t('pp_myself')}`, () => ui.openShop())];
+  if (DAY_IS_OVER.has(st.reason)) return [main(`🐾 ${t('pp_myself')}`, () => st.go('species'))];
   if (CAN_RETRY.has(st.reason)) return [main(t('pp_retry'), () => send(ui, st)), chooseButton(st, `📷 ${t('pp_other')}`)];
   if (st.reason === 'notRaised') return [main(`➕ ${t('fk_add')}`, () => openAddFarmKind(ui)), chooseButton(st, `📷 ${t('pp_other')}`)];
   return [chooseButton(st, `📷 ${t('pp_other')}`, 'is-main')];
@@ -148,12 +163,13 @@ async function send(ui, st) {
   if (answer.reason) st.sorry(answer.reason);
   else if (!pet) st.sorry('none');
   else if (!isOffered(pet.species)) st.sorry('notRaised', `${SPECIES[pet.species].emoji} ${t('pp_notRaised', { species: L(SPECIES[pet.species].name) })}`);
-  else openPhotoResult(ui, pet, { still: st.still, again: () => openPhotoPet(ui) });
+  else makePet(ui, pet, { photo: st.still, again: () => openPhotoPet(ui, 'pick') });
 }
 
-export function openPhotoPet(ui) {
+/** step : la première étape. (Pas d'envoi de photo dans l'appli des stores ni dans la version « à emporter ».) */
+export function openPhotoPet(ui, step = photoPetAvailable() ? 'how' : 'species') {
   const st = {
-    step: hasConsent() ? 'pick' : 'parent', frame: null, still: null, isLong: false, reason: null, message: '',
+    step, frame: null, still: null, isLong: false, reason: null, message: '',
     go: (step) => { st.step = step; ui.renderPanel(); },
     sorry: (reason, message = t(`pp_${reason}`)) => { Object.assign(st, { reason, message }); st.go('sorry'); },
     isOpen: () => ui.panel?.photoPet === st,

@@ -75,9 +75,12 @@ function breedHairAt(B, land) {
   };
 }
 
+/** (le lambeau de l'oreille compte tout entier pour l'oreille chez la race qui le garde : partOfBreed, dogReal.js) */
+const earKey = (base, geo) => (geo.attributes.cmpPart === base.attrs.cmpPart ? 'own' : 'flap');
+
 /** Plan des mèches d'un modèle (base), une fois pour ses races aux oreilles d'origine et une fois pour celles aux oreilles modelées. */
 function planFor(base, geo, isParted) {
-  const key = isParted ? 'parted' : 'own';
+  const key = isParted ? 'parted' : earKey(base, geo);
   base.locks ??= {};
   if (!base.locks[key]) {
     const land = landOf(base.landUniforms);

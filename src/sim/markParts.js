@@ -1,0 +1,82 @@
+// Quelle couleur va avec quel endroit ? « une tache noire sur le front les pattes blanches » : la phrase est coupée en
+// morceaux (des endroits et leurs couleurs), et parmi toutes les façons de couper, on garde la moins étrange : celle qui
+// coûte le moins. Une seule règle pour le français, l'anglais et la dictée sans ponctuation. (src/sim/markWords.js)
+
+/** Ce que coûte ce qui est étrange. */
+const COST = {
+  lonely: 5, // un endroit sans couleur, ou une couleur sans endroit
+  newMark: 3, // « … une tache » de plus au milieu d'un morceau
+  taken: 5, // « il est marron, le ventre | est blanc » : le ventre va avec la suite
+  torn: 2, // commencer un morceau par « sur le ventre » : c'est la suite d'avant
+  misplaced: 2, // « noires le ventre », « black his ears » : ce n'est pas l'ordre des mots
+  layered: 1.5, // deux couleurs au même endroit
+  gap: 1, // deux mots qui se suivent sans rien pour les relier
+};
+
+const isPlaced = (head) => head.isOn || head.isOf;
+/** « … une autre sur le dos », « pas noir mais brun » : la phrase d'avant dit le reste. */
+const isFollowing = (head) => head.isSame || (head.kind === 'colour' && head.isBut);
+
+/** « il est noir », « elles sont noires », « plus grande », « de grandes oreilles », « la queue aussi » : c'est déjà tout dit. */
+const isComplete = (head) => (
+  head.isCoat || head.isCompared || head.isToo || head.isThey || (head.kind === 'zone' && !!head.size && !head.hasMark && !head.isMarking)
+);
+
+/** Ce que coûte de lire ces deux mots, qui se suivent, dans le même morceau. */
+function linkCost(before, head) {
+  if (head.isCut || before.isToo || [before.kind, head.kind].includes('bare')) return Infinity;
+  if (head.who && before.isMany && !before.hasMark) return Infinity; // « il a de grandes oreilles, il est noir »
+  // « pas de blanc sur le dos, l'oreille noire » : ce qu'on enlève et ce qu'on met ne vont pas ensemble.
+  if (before.isRemoved && !head.isRemoved && !(head.isIs && head.kind === 'colour')) return Infinity;
+  if (before.kind === head.kind) {
+    if (before.isRemoved !== head.isRemoved || isComplete(before)) return Infinity;
+    if (before.kind === 'zone' && before.isSame) return Infinity; // « une autre sur le dos, le ventre blanc »
+    if (before.isNamed && !head.hasMark) return Infinity; // « a white spot and a brown tail » : la tache n'est pas marron
+    if (head.kind === 'colour' && head.isClause) return Infinity; // « il a du noir, il a du blanc sur le ventre »
+    if (head.kind === 'colour') return COST.layered + (head.hasMark ? COST.newMark : 0);
+    return (head.hasMark ? Infinity : 0) + (head.isAnd ? 0 : COST.gap);
+  }
+  const isMisplaced = head.kind === 'zone' && !isPlaced(head) && !head.isRemoved && (!before.isEnglish || head.hasArticle);
+  return (head.hasMark ? COST.newMark : 0) + (head.isAnd ? COST.gap : 0) + (isMisplaced ? COST.misplaced : 0);
+}
+
+/** Un morceau entier tout seul : un endroit sans couleur ou une couleur sans endroit, sauf s'ils se suffisent. */
+function aloneCost(part) {
+  const isMixed = part.some(({ kind }) => kind !== part[0].kind);
+  const isEnough = part.every(({ isRemoved }) => isRemoved) || isComplete(part[0]) || isFollowing(part[0]);
+  return isMixed || isEnough ? 0 : COST.lonely;
+}
+
+/** Une couleur, et un endroit qui est le sujet de la suite. (Mais « la tache noire de l'oreille est en fait marron ».) */
+function isTaken(part, next) {
+  const last = part.at(-1);
+  const isSubject = last.kind === 'zone' && !isPlaced(last) && next?.kind === 'colour' && next.isIs && !next.who;
+  return isSubject && part.some(({ kind }) => kind === 'colour');
+}
+
+function partCost(heads, from, to) {
+  const part = heads.slice(from, to);
+  let cost = aloneCost(part);
+  let turns = 0;
+  for (let i = 1; i < part.length; i++) {
+    cost += linkCost(part[i - 1], part[i]);
+    if (part[i].kind !== part[i - 1].kind && !part[i].isWith) turns++; // « a black face with a white stripe » : la même tête
+  }
+  if (turns > 1) return Infinity;
+  if (isTaken(part, heads[to])) cost += COST.taken;
+  if (part[0].kind === 'zone' && isPlaced(part[0])) cost += part[0].isAnd ? COST.gap : COST.torn;
+  return cost;
+}
+
+/** Les morceaux d'une phrase : des listes de mots importants. */
+export function splitParts(heads) {
+  const best = [{ cost: 0, parts: [] }];
+  for (let to = 1; to <= heads.length; to++) {
+    best[to] = { cost: Infinity };
+    for (let from = 0; from < to; from++) {
+      const cost = best[from].cost + partCost(heads, from, to);
+      if (cost < best[to].cost) best[to] = { cost, parts: [...best[from].parts, heads.slice(from, to)] };
+    }
+  }
+  return best[heads.length].parts;
+}

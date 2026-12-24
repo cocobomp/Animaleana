@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
-import { splitIcons, iconName, iconCss, iconSvg, iconEl } from '../src/ui/icons.js';
+import { splitIcons, iconName, iconCss, iconSvg, iconEl, withIcons } from '../src/ui/icons.js';
 import { ICON_SHAPES } from '../src/ui/iconShapes.js';
 import { setLang } from '../src/i18n.js';
 import { installFakeDom } from './helpers/fakeDom.js';
@@ -51,6 +51,24 @@ describe('icônes de l\'interface', () => {
     expect(svg).not.toContain('a3.6 3.6 0 1 0 0 5.6');
     const css = readFileSync(new URL('../src/ui/hud.css', import.meta.url), 'utf8');
     expect(css).toMatch(/i-ico\[n='coin'\] \{ background: var\(--ic\)[^}]*!important;[^}]*mask: none; \}/); // (jamais reteinte)
+  });
+
+  it('un blessé 🤕 a une tête triste, pas un thermomètre (« est tombé de cheval 🤕 ! »)', () => {
+    expect(iconName('🤕')).toBe('sad');
+    expect(iconName('🌡️')).toBe('thermo');
+  });
+
+  it('un « ! », « ? » ou « : » ne commence jamais une ligne : l\'espace insécable est posée en affichant', () => {
+    installFakeDom();
+    expect(withIcons('Bravo ! Et toi ?').textContent).toBe('Bravo\u00a0! Et toi\u00a0?');
+    expect(withIcons('Hi there! And you?').textContent).toBe('Hi there! And you?');
+  });
+
+  it('le signe qui suit une icône est tenu avec elle, dans un même morceau', () => {
+    installFakeDom();
+    const group = withIcons('Il est tombé 🤕 ! Aide-le');
+    expect(group.children.some((n) => /^i-nb$/i.test(n.tagName ?? '') && n.textContent === '🤕\u00a0!')).toBe(true);
+    expect(group.textContent).toBe('Il est tombé 🤕\u00a0! Aide-le');
   });
 
   it('un lecteur d\'écran dit « pièces » ; les autres icônes restent décoratives', () => {

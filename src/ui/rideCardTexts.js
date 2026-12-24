@@ -22,8 +22,8 @@ export const RIDE_CARD_FR = {
   rc_best: '📏 Sa plus longue balade !',
   rc_left: 'Pour sa journée parfaite : {icons}',
   rc_perfect: '🌟 Journée parfaite !',
-  rc_unsaddle: '🧰 Desselle-le : il veut se rouler',
-  rc_unsaddle_f: '🧰 Desselle-la : elle veut se rouler',
+  rc_unsaddle: '💺 Desselle-le : il veut se rouler',
+  rc_unsaddle_f: '💺 Desselle-la : elle veut se rouler',
 };
 
 export const RIDE_CARD_EN = {
@@ -47,5 +47,5 @@ export const RIDE_CARD_EN = {
   rc_best: '📏 Longest ride yet!',
   rc_left: 'For a perfect day: {icons}',
   rc_perfect: '🌟 Perfect day!',
-  rc_unsaddle: '🧰 Untack: time for a roll!',
+  rc_unsaddle: '💺 Untack: time for a roll!',
 };

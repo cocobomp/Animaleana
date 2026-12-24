@@ -17,7 +17,7 @@ const REACH = 3.4;
 const START = 1.9;
 /** De ce côté-là s'il est à plus de ça (m) sur la droite du cheval ; sinon par la gauche, comme à la vraie écurie. */
 const RIGHT_SIDE = 0.35;
-/** À terre, elle arrive à sa gauche (m) : ailleurs (une barrière l'a poussée), pas de geste. */
+/** À terre, elle arrive à côté de lui (m) : ailleurs (derrière ou devant, faute de place), pas de geste. */
 const ARRIVAL = { min: 0.7, max: 2.2, aside: 1 };
 /** Une image longue compte pour ça (s) ; dès qu'on avance (m/s), le geste va plus vite ; déplacée d'un coup (m) : fini. */
 const STEP = 1 / 25;
@@ -223,8 +223,10 @@ export function mountDown(player, from) {
   player.root.rotation.y = player.heading;
   player.root.updateWorldMatrix(true, false);
   const place = player.position.clone().applyMatrix4(new THREE.Matrix4().copy(from.horse).invert());
-  if (place.x < ARRIVAL.min || place.x > ARRIVAL.max || Math.abs(place.z) > ARRIVAL.aside) return null;
   const { x, y, z } = place;
-  const plan = () => pathDown({ ...from.measures, side: 1, place: { x, y, z, yaw: 0 } });
+  const out = Math.abs(x);
+  if (out < ARRIVAL.min || out > ARRIVAL.max || Math.abs(z) > ARRIVAL.aside) return null;
+  if (x < 0 && from.measures.isAside) return null; // (en amazone, les jambes sont à gauche)
+  const plan = () => pathDown({ ...from.measures, side: Math.sign(x), place: { x, y, z, yaw: 0 } });
   return new MountMove(player, { isUp: false, plan, from });
 }

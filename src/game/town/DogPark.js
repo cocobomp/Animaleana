@@ -119,9 +119,10 @@ export class DogPark {
     const d = Math.hypot(dx, dz);
     if (d < BACK.near) return true;
     this.turn(e, Math.atan2(dx, dz), dt * 9);
+    const from = { x: p.x, z: p.z };
     p.x += (dx / d) * BACK.speed * dt;
     p.z += (dz / d) * BACK.speed * dt;
-    world.resolveCollisions(p, BACK.body);
+    world.resolveCollisions(p, BACK.body, { from });
     p.y = world.heightAt(p.x, p.z);
     e.speed = BACK.speed;
     return false;

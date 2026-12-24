@@ -116,6 +116,11 @@ export class FurCards {
     this.material.needsUpdate = true;
   }
 
+  /** Ses couleurs ont changé, pas son programme (des marques posées du doigt) : repeinte à la prochaine image. */
+  repaint() {
+    this.painted = null;
+  }
+
   /** Prépare le programme qui peint la robe (à l'ouverture du soin, avec les autres). */
   warm(renderer) {
     renderer.compile(this.bench, eye);

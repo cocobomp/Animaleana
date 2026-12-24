@@ -1,0 +1,115 @@
+// Où en est la lecture d'une phrase : les mots importants déjà lus (heads : des endroits et des couleurs), et ce qu'on a dit du
+// prochain (next : sa taille, « sur », « et »…). (src/sim/markHeads.js)
+
+import { MARK_ZONES, otherSide } from './ownMarks.js';
+
+/**
+ * scope : « enlève » ou « pas », tant qu'il porte ; isTip : on vient de dire « le bout » ; isApart et isZoneApart : une virgule
+ * ou un « et » depuis le dernier mot important, depuis le dernier endroit ; skippedAt : la dernière couleur laissée de côté.
+ */
+export const startReading = (tokens) => ({
+  tokens, at: 0, heads: [], next: {}, scope: null, isTip: false, isApart: false, isZoneApart: false, skippedAt: null,
+});
+
+/** Quatre pattes, sauf une. */
+const ALL_BUT_ONE = 3;
+
+export const isLeg = ({ zone }) => zone === 'leg' || zone === 'paw';
+export const hasSides = (head) => isLeg(head) || !!MARK_ZONES[head.zone]?.isPair;
+
+/** Le prochain mot qui n'est pas d'un de ces genres. */
+export function upcoming({ tokens, at }, skipped = []) {
+  let i = at + 1;
+  while (skipped.includes(tokens[i]?.kind)) i++;
+  return tokens[i];
+}
+
+const zonesOf = (state) => state.heads.filter(({ kind }) => kind === 'zone');
+export const lastZone = (state) => zonesOf(state).at(-1);
+/** Le dernier mot important, si rien ne le sépare de ce qu'on lit. */
+export const lastHead = (state) => (state.isApart ? undefined : state.heads.at(-1));
+
+/** Un mot important de plus, avec tout ce qu'on avait dit de lui avant. */
+export function push(state, said) {
+  const { scope } = state;
+  const head = { ...state.next, ...said, ...(scope ? { isRemoved: true, isNone: scope.isNone } : {}) };
+  // « l'autre oreille » : en face de celle déjà nommée.
+  if (head.isOther) head.side ??= otherSide(zonesOf(state).filter(({ zone }) => zone === head.zone).at(-1)?.side);
+  state.heads.push(head);
+  state.next = {};
+  state.isApart = false;
+  if (head.kind === 'zone') state.isZoneApart = false;
+  if (scope) scope.isUsed = true;
+}
+
+/** Le même endroit, de l'autre côté ou à l'autre bout : « … et la droite », « … avec le bout blanc ». */
+export function pushAgain(state, changes) {
+  const { zone, end, isAround, isMany } = lastZone(state);
+  push(state, { kind: 'zone', zone, end, isAround, isMany: state.next.isMany ?? isMany, ...changes });
+}
+
+/** « toutes les pattes sont blanches sauf une » : trois. */
+function leaveOne(zone) {
+  if (zone && isLeg(zone) && zone.isMany && !zone.end) zone.count ??= ALL_BUT_ONE;
+}
+
+/**
+ * « … et une blanche », « … et l'autre », « … et les autres » : en face, ou les pattes qui restent (celles de devant d'abord).
+ * isGuess : si la phrase dit ensuite lesquelles, c'est elle qui a raison.
+ */
+export function pushOther(state, isMany) {
+  const zone = lastZone(state);
+  const isPairDone = isLeg(zone) && zone.isMany; // « deux pattes blanches et deux noires »
+  if (!isMany) leaveOne(zone);
+  if (!isPairDone) pushAgain(state, { isOther: true, isMany: false, isGuess: true });
+  if (!isLeg(zone) || !(isPairDone || isMany)) return;
+  pushAgain(state, { end: zone.end === 'hind' ? 'fore' : 'hind', isMany, isAnd: true, isGuess: true });
+}
+
+/** « il est plus clair », « plus petite », « enlève tout » : une demande sans endroit ni couleur. */
+export function pushBare(state) {
+  const { next, scope } = state;
+  const isAll = scope && (next.isWhole || next.hasMarks || (next.hasMark && scope.isShort));
+  const place = state.isZoneApart ? undefined : lastZone(state);
+  if (next.isExcept && next.isNew) leaveOne(lastZone(state));
+  if (isAll && place) Object.assign(place, { isRemoved: true, isNone: true }); // « le dos sans tache » : ce dos-là, pas tout l'animal
+  else if (isAll || next.isCompared) push(state, { kind: 'bare' });
+}
+
+/** L'article d'un autre mot (« le bout des… ») ne dit rien de l'endroit qui suit. */
+export function forgetArticle(next) {
+  Object.assign(next, { isMany: undefined, count: undefined, isNew: undefined });
+}
+
+/** « est » dans une vraie phrase, et non dans « … qui est noire ». */
+export const isStatement = ({ kind }, i, tokens) => kind === 'is' && !['qui', 'that'].includes(tokens[i - 1]?.typed);
+
+/** « enlève la tache de l'oreille, la queue est noire » : une phrase avec « est » ne dit plus ce qu'on enlève. */
+function startsStatement({ tokens, at }, ends = ['stop', 'and', 'but', 'except']) {
+  const rest = tokens.slice(at + 1);
+  const end = rest.findIndex(({ kind }) => ends.includes(kind));
+  return rest.slice(0, end < 0 ? rest.length : end).some(isStatement);
+}
+
+/** « enlève la tache du ventre le dos est noir », « pas de noir sur le menton l'oreille blanche », sans virgule : une autre phrase. */
+export function readNewSentence(state) {
+  const { next, scope } = state;
+  const isLoose = next.hasArticle && !next.isOn && !next.isOf && !next.isAnd;
+  if (!scope?.isUsed || !isLoose) return;
+  const isDescribed = upcoming(state, ['side', 'end', 'tone'])?.kind === 'colour';
+  if (isDescribed || startsStatement(state, ['remove', 'not', 'but', 'except'])) state.scope = null;
+}
+
+/** « pas l'oreille gauche, l'oreille droite » : « pas » ne va pas plus loin que ce qu'il vient de dire. */
+export function endNot(state) {
+  if (state.scope?.isShort && state.scope.isUsed) state.scope = null;
+}
+
+/** Une séparation : ce qui suit ne se rapporte plus au mot d'avant. */
+export function separate(state, link) {
+  pushBare(state);
+  if (startsStatement(state)) state.scope = null;
+  Object.assign(state.next, link);
+  state.isApart = true;
+  state.isZoneApart = true;
+}

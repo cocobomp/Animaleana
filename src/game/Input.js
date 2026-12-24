@@ -164,7 +164,8 @@ export class Input {
     this.move.x = x;
     this.move.y = y;
     // Sur le joystick, pousser jusqu'au bord fait courir.
-    this.run = this.enabled && (k.has('ShiftLeft') || k.has('ShiftRight') || this.btnRun || Math.hypot(this.joy.x, this.joy.y) > 0.95);
+    const isRunHeld = this.enabled && (k.has('ShiftLeft') || k.has('ShiftRight') || this.btnRun); // (Maj ou 🏃)
+    this.run = isRunHeld || (this.enabled && Math.hypot(this.joy.x, this.joy.y) > 0.95);
     // Tourner la vue au clavier (pavé numérique) ou avec les boutons de l'écran.
     const keyLook = {
       x: (k.has('Numpad6') ? 1 : 0) - (k.has('Numpad4') ? 1 : 0) + this.btnLook,
@@ -175,6 +176,6 @@ export class Input {
     this.look.dx = 0;
     this.look.dy = 0;
     this.zoom = 0;
-    return { move: this.move, run: this.run, look, zoom, keyLook };
+    return { move: this.move, run: this.run, isRunHeld, look, zoom, keyLook };
   }
 }

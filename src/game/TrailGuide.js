@@ -1139,6 +1139,8 @@ class GuidedRideSession extends ActivitySession {
       const e = r.e;
       const back = FORWARD(leader.heading).multiplyScalar(-r.gap);
       const want = new THREE.Vector3(leader.position.x + back.x, 0, leader.position.z + back.z);
+      const body = { mounted: true, from: leader.position }; // (au coin d'un bâtiment, sa place reste du côté du meneur)
+      g.world.resolveCollisions(want, e.radius * 0.6, body);
       const d = dist2(want, e.position);
       let max = r.lag ? 2.4 : 11;
       if (r.scared || r.poseUntil || r.fallen) max = 0;
@@ -1160,7 +1162,7 @@ class GuidedRideSession extends ActivitySession {
           e.position.x = nx;
           e.position.z = nz;
         }
-        g.world.resolveCollisions(e.position, e.radius * 0.6, { mounted: true });
+        g.world.resolveCollisions(e.position, e.radius * 0.6, { mounted: true, from: { x: ox, z: oz } });
         // Coincé contre un mur ou une clôture (même le retardataire) : au bout de 3 s, il nous rejoint.
         const moved = Math.hypot(e.position.x - ox, e.position.z - oz);
         r.stuck = e.speed > 1 && moved < e.speed * dt * 0.25 ? (r.stuck ?? 0) + dt : Math.max(0, (r.stuck ?? 0) - dt);

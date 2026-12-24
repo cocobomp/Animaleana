@@ -248,11 +248,11 @@ describe('le carnet de balade', () => {
     expect(t('rc_jumps', { n: 3 })).toBe('⤴️ 3 troncs sautés');
     expect(t('rc_star', { icon: '💪', n: 2, k: 2 })).toBe('💪 Encore 2 points pour sa 2e étoile');
     expect(t('rc_star_first', { icon: '⤴️', n: 1, k: 1 })).toBe('⤴️ Encore 1 point pour sa 1re étoile');
-    expect(t('rc_unsaddle', { g: 'f' })).toBe('🧰 Desselle-la : elle veut se rouler');
-    expect(t('rc_unsaddle', { g: 'm' })).toBe('🧰 Desselle-le : il veut se rouler');
+    expect(t('rc_unsaddle', { g: 'f' })).toBe('💺 Desselle-la : elle veut se rouler');
+    expect(t('rc_unsaddle', { g: 'm' })).toBe('💺 Desselle-le : il veut se rouler');
     setLang('en');
     expect(t('rc_pumpkins', { n: 1 })).toBe('🎃 1 pumpkin found');
-    expect(t('rc_unsaddle', { g: 'f' })).toBe('🧰 Untack: time for a roll!');
+    expect(t('rc_unsaddle', { g: 'f' })).toBe('💺 Untack: time for a roll!');
     setLang('fr');
   });
 });
@@ -275,7 +275,7 @@ describe('la carte à l\'écran', () => {
     expect(ui.root.children).toEqual([el]);
     expect(el.attrs.role).toBe('status');
     const text = el.text;
-    for (const s of ['🏇 Belle balade avec Pomme !', '⏱️ 2 min · 📏 1,4 km', '✅ Détente', '✅ Retour au calme', '🏅 Comme au club !', '📏 Sa plus longue balade !', 'Pour sa journée parfaite : ❤️', '🧰 Desselle-le : il veut se rouler']) {
+    for (const s of ['🏇 Belle balade avec Pomme !', '⏱️ 2 min · 📏 1,4 km', '✅ Détente', '✅ Retour au calme', '🏅 Comme au club !', '📏 Sa plus longue balade !', 'Pour sa journée parfaite : ❤️', '💺 Desselle-le : il veut se rouler']) {
       expect(text).toContain(s);
     }
     const bar = find(el, 'rc-bar');

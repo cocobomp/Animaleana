@@ -108,8 +108,8 @@ describe('💬 les messages : un à la fois sur téléphone', () => {
   afterEach(() => vi.useRealTimers());
 
   const fakeUi = () => {
-    const ui = { toasts: new FakeEl('div'), fitToasts() {}, hudCoin: new FakeEl('span') };
-    for (const k of ['toast', 'toastTimers', 'toastsFull', 'nextToast']) ui[k] = UI.prototype[k];
+    const ui = { toasts: new FakeEl('div'), hudCoin: new FakeEl('span') };
+    for (const k of ['toast', 'showToast', 'addToastLine', 'toastTimers', 'nextToast']) ui[k] = UI.prototype[k];
     return ui;
   };
   const visible = (ui) => ui.toasts.children.filter((x) => !x.classList.contains('out')).map((x) => x.textContent);
@@ -135,12 +135,13 @@ describe('💬 les messages : un à la fois sur téléphone', () => {
     expect(ui.toastWait.every((x) => x[1] <= 5000)).toBe(true);
   });
 
-  it('ordinateur : deux à la fois, comme avant', () => {
+  it('ordinateur : un à la fois aussi', () => {
     setScreen(DESKTOP);
     const ui = fakeUi();
     for (let i = 1; i <= 3; i++) ui.toast(`m${i}`, 3200);
-    expect(visible(ui)).toEqual(['m1', 'm2']);
-    expect(phoneHud.footToasts()).toBe(2);
+    expect(visible(ui)).toEqual(['m1']);
+    vi.advanceTimersByTime(3200);
+    expect(visible(ui)).toEqual(['m2']);
   });
 
   it('les défis du jour (quiet: jobs) : pas de message sur téléphone, une pastille sur les pièces', () => {
@@ -165,7 +166,9 @@ describe('💬 les messages : un à la fois sur téléphone', () => {
     const ui = fakeUi();
     ui.toast('🎯 Défi du jour', 8000, { quiet: 'jobs' });
     ui.toast('☀️ Bon retour', 6000, { quiet: 'word' });
-    expect(visible(ui)).toEqual(['🎯 Défi du jour', '☀️ Bon retour']);
+    expect(visible(ui)).toEqual(['🎯 Défi du jour']);
+    vi.advanceTimersByTime(8000);
+    expect(visible(ui)).toEqual(['☀️ Bon retour']);
     expect(ui.coinDot).toBeUndefined();
   });
 
@@ -180,7 +183,7 @@ describe('🕐 le haut de l\'écran sur une ligne', () => {
   it('l\'heure seule, avec la vitesse si elle n\'est pas normale', () => {
     expect(phoneHud.shortClock(8 * 60 + 1, 1)).toBe('08:01');
     expect(phoneHud.shortClock(8 * 60 + 1, 0)).toBe('08:01 ⏸');
-    expect(phoneHud.shortClock(21 * 60 + 30, 3)).toBe('21:30 ⏩');
+    expect(phoneHud.shortClock(21 * 60 + 30, 3)).toBe('21:30 ×3');
   });
 
   it('le détail du temps déplié : sa boîte sur téléphone, rien sur ordinateur ou replié', () => {
@@ -233,8 +236,10 @@ describe('🐶 la bulle du guide et le suivi de quête, en court', () => {
     const s = self();
     s.ui = { modalOpen: true, modal: { querySelector: (sel) => (sel === '.more-sheet' ? {} : null) } };
     expect(Tutorial.prototype.subHint.call(s, { id: 'farm' })).toBe('');
-    s.ui.modal.querySelector = () => null;
-    expect(Tutorial.prototype.subHint.call(s, { id: 'farm' })).toBe(i18n.t('tuto_hint_modalOk'));
+    // (une vraie fenêtre : le guide dit le nom de son bouton, pas « OK »)
+    const ok = { childNodes: [{ nodeName: '#text', textContent: 'Super !' }] };
+    s.ui.modal.querySelector = (sel) => (sel === 'button.primary' ? ok : null);
+    expect(Tutorial.prototype.subHint.call(s, { id: 'farm' })).toBe('Lis le message, puis touche « Super ! ».');
   });
 
   it('CSS : plus de rangée de tirets ni de « Passer » en haut ; « 1/12 » discret et « ⋯ » de 44 px', () => {

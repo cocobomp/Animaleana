@@ -14,6 +14,7 @@ import { arenaSandMaterial } from './arenaSand.js';
 import { boardFence, fencePosts } from './boardFence.js';
 import { boardGrain } from './boardGrain.js';
 import { facadeMaterial, oneFoot } from './facade.js';
+import { veilFence } from './fenceVeil.js';
 import { bounceInShade } from './shadeBounce.js';
 import { roofSnowEdges, snowEdgeMaterial } from './snowEdges.js';
 import { windowGlass } from './windowGlass.js';
@@ -463,10 +464,10 @@ export function sandGeometry(w, d, ground = () => 0) {
 export function paddock(w, d, ground = () => 0) {
   const g = new THREE.Group();
   const b = new MeshBatch();
-  const wood = paintedBoard(FENCE_WHITE);
+  const wood = veilFence(paintedBoard(FENCE_WHITE));
   const gap = 3; // (l'ouverture, devant)
   const path = [[gap / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [-gap / 2, d / 2]];
-  boardFence(g, b, { posts: fencePosts(path), rails: [0.55, 1.1], ground, wood, snow: snowEdgeMaterial() });
+  boardFence(g, b, { posts: fencePosts(path), rails: [0.55, 1.1], ground, wood, snow: veilFence(snowEdgeMaterial()) });
   // Sable de carrière, piétiné (il épouse le terrain : voir sandGeometry).
   const sand = new THREE.Mesh(sandGeometry(w - 0.3, d - 0.3, ground), sandMaterial(0xa28d6d, { w: w - 0.3, d: d - 0.3, raked: 0.35 }));
   sand.receiveShadow = true;

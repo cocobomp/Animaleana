@@ -136,14 +136,15 @@ export function leadAim(pos, spot, fwd, leaderSpeed, max) {
 
 /**
  * La longe ne s'étire pas : un cheval à plus de maxGap de sa place (images lentes, coin de barrière) y est ramené à
- * maxGap. Renvoie la nouvelle position { x, z } (la même s'il est assez près).
+ * maxGap, de maxStep mètres au plus. Renvoie la nouvelle position { x, z } (la même s'il est assez près).
  */
-export function pullIn(pos, spot, maxGap = LEAD.maxGap) {
+export function pullIn(pos, spot, { maxGap = LEAD.maxGap, maxStep = Infinity } = {}) {
   const dx = pos.x - spot.x;
   const dz = pos.z - spot.z;
   const d = Math.hypot(dx, dz);
   if (d <= maxGap) return { x: pos.x, z: pos.z };
-  return { x: spot.x + (dx / d) * maxGap, z: spot.z + (dz / d) * maxGap };
+  const step = Math.min(d - maxGap, maxStep);
+  return { x: pos.x - (dx / d) * step, z: pos.z - (dz / d) * step };
 }
 
 /**

@@ -21,12 +21,148 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>La ferme à Madichelle</title>
+    <!-- L'écran de lancement : tout est écrit ici, rien à attendre. Il a l'allure de l'accueil (src/ui/hud.css), reste jusqu'à ce
+         que l'accueil soit dessiné dessous (src/ui/startScreen.js), et relance le jeu si un fichier s'est perdu en route.
+         --photo-floue : la photo en tout petit, le temps que la vraie arrive (magick accueil-tel.webp -resize 36x -quality 25,
+         magick accueil.webp -resize 48x -quality 25, puis en base64). -->
+    <style>
+      html { background: #171c1a; }
+      :root { --photo-floue: url('data:image/webp;base64,UklGRloBAABXRUJQVlA4IE4BAABwBwCdASowAB4APyWAtFOuKCSiqqwBwCSJZgCxHxPHLZ6C/fv9X1y4Lz9Fvo6SPdrxE2dKABP/aU1+s+tPeoA3ir00AADhbD1fGcavxiOiPB29BJsH9Z2Sw3pPL8qHiaSIkXpEdJzffv8mlvJobAa8+efpWJ/vV0AvgTsFrLc1MX6xRDJUD6UgcULfRTQRPOQ665gm9HFbc3EXaB3pfZ8vrcBTZ3ZX09tPc0CXjPxymD9gRJcOJQ+3CWfQzMepEZjyIQ+tRKfl22blqCoJVMwE+MT9fFBycqyPbeorthhI+SnQXaKXZz+dQQNl6CCSqy7sjs8Ea3O8CYOzWwjudqyRRZBXPBGAx8Df8rW5UK1QNpEhixygyBkRcXhjfHh07C1BERt67NIjzEsKHW+UDSOURyxYpG0LuMsZ0WDLq3lCMGe9xH+du3URN2x/wAAA'); }
+      #start { position: fixed; inset: 0; z-index: 1200; overflow: auto; overscroll-behavior: none; background: url('./src/ui/assets/accueil.webp') 70% 50% / cover no-repeat, #171c1a var(--photo-floue) 70% 50% / cover no-repeat; transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+      #start.out { opacity: 0; }
+      #start[hidden], #start [hidden], :root:lang(en) #start [lang='fr'], :root:not(:lang(en)) #start [lang='en'] { display: none; }
+      .start-card { box-sizing: border-box; position: relative; max-width: 440px; min-height: 100%; padding: calc(40px + env(safe-area-inset-top, 0px)) 36px 24px calc(36px + env(safe-area-inset-left, 0px)); background: rgba(23, 28, 26, 0.88); color: #f2eee6; font: 1.05rem / 1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .start-title { margin: 0; font-size: 2.5rem; font-weight: 700; line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
+      .start-steps { display: flex; gap: 14px; height: 40px; margin: 26px 0 0; }
+      .start-steps i { width: 26px; height: 26px; opacity: 0.16; will-change: opacity, transform; animation: start-step 2.6s calc(var(--n) * 0.26s) cubic-bezier(0.22, 1, 0.36, 1) infinite; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cpath d='M-8-6C-2-10 9-8 9 0S-2 10-8 6' fill='none' stroke='%23c98f4e' stroke-width='4.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+      .start-steps i:nth-child(even) { margin-top: 14px; }
+      @keyframes start-step { 0% { opacity: 0.16; transform: scale(1.35); } 9% { opacity: 1; transform: none; } 55%, 100% { opacity: 0.16; transform: none; } }
+      .start-text { margin: 14px 0 0; color: #a9b8b0; }
+      #start .start-again { width: 100%; min-height: 56px; margin: 18px 0 0; border: 0; border-radius: 10px; background: #2f6b4f; color: #fff; font: 600 1.1em system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .start-about { position: absolute; top: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+      @media (min-width: 641px) and (orientation: portrait) { #start { background-position: 55% 50%; } }
+      @media (max-width: 640px) {
+        :root { --photo-floue: url('data:image/webp;base64,UklGRuIBAABXRUJQVlA4INYBAABQCwCdASokAE4APyF4sFGtJySnsRgNsaAkCWIAuZB3r5jOHDZzkFnH+VPt5XJjoA/dbgSNmluz3h7x02aLj6ZmhI91wY8hoqQ5iTe4JopHci98OCAAXYc6ToJfQYd5IoguzgAA/uqFFFFaTCpvyf4FqIP36h98OCSWKkek1pzcrANAWqfdtE7iIqHD66P1PLRjOo4u5hs8e9aLA+LcZ/z03sR0nRTsUyQxKnLoWt2nqrMA1SSH3Qbey7/M203H7AWWAtGlQMRkTdDc+56VflNwArlWZfMgesDLSB5g0EDXHyIZbtlw5WpgnkBRSGSo9Zb+oxc8NNFGvXKbMWTbRAC3W4sWmb2pZrdi+vX+vwt4sJ8MaIRVqWyo9m1/IcyHl1JnhrYRQOFbnWPxSlXPzZiu+fv2963Ar+QlO+xPOPY0Ubig1oaJgR9DhpT+0XHYPJLuDs6q/Uv9wWAA//uYzvkCFj9hJiApVdnjszNa1jR+hOKoaHKzUvRb7UTEMFIZE+3muD+aMtTQxNq7zrg+Uv5Fr1VzBOcxi7gTbGi6/pBku2IihEASNgcX6i6anz2wKZLqR/BoXaQNQkG28BVZe8IYkQ5YYDzEztr6EwEfMwjkDFA4jmgAAA=='); }
+        #start { background: #171c1a; }
+        #start::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(40dvh + 32px); background: url('./src/ui/assets/accueil-tel.webp') 50% 58% / cover no-repeat, var(--photo-floue) 50% 58% / cover no-repeat; }
+        .start-card { max-width: none; min-height: 60%; margin: 40dvh 0 0; padding: 22px 20px 16px; background: rgba(23, 28, 26, 0.94); border-radius: 14px 14px 0 0; }
+        .start-title { font-size: 2.1rem; }
+      }
+      @media (max-height: 480px) { .start-card { padding-block: 18px; } .start-title { font-size: 1.8rem; } }
+      @media (prefers-reduced-motion: reduce) { @keyframes start-step { 9% { opacity: 1; } 55%, 100% { opacity: 0.16; } } }
+    </style>
+    <script>
+      (() => {
+        const SLOW_MS = 9000; // c'est long : on le dit
+        const STUCK_MS = 25000; // toujours rien : le réseau répond-il ? Sinon, un bouton pour réessayer
+        const PATIENCE_MS = 10000; // (un réseau lent, occupé à apporter le jeu, met du temps à répondre à autre chose)
+        const ASK_AGAIN_MS = 15000;
+        const LIMIT_MS = 120000; // après ce temps, le bouton dans tous les cas
+        const CRASH_MS = 4000; // une erreur du jeu, et toujours pas d'accueil après ce temps : le bouton aussi
+        const ANSWER_MS = 4000;
+        const RELOADS_MS = [1000, 3000, 6000]; // un fichier perdu : le jeu se relance tout seul, ce nombre de fois au plus
+        const LOST_KEY = 'animaleana.start';
+        const part = (name) => document.querySelector(`#start .start-${name}`);
+        const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+        // La langue du jeu (la même règle que src/i18n.js) : une seule des deux est affichée.
+        let lang = null;
+        try { lang = localStorage.getItem('animaleana.lang'); } catch { /* pas de stockage */ }
+        if (lang !== 'fr' && lang !== 'en') lang = /^en(?:[-_]|$)/i.test(navigator.language || '') ? 'en' : 'fr';
+        document.documentElement.lang = lang;
+
+        const isWaiting = () => { const start = document.getElementById('start'); return Boolean(start) && !('done' in start.dataset); };
+        const saySlow = () => { if (isWaiting() && part('retry').hidden) part('slow').hidden = false; };
+        const offerRetry = () => {
+          if (!isWaiting()) return;
+          part('steps').hidden = true;
+          part('slow').hidden = true;
+          part('retry').hidden = false;
+        };
+        /** Le réseau répond, pour de vrai : l'ancien service worker, lui, rend la page à la place de tout fichier perdu. */
+        const answers = (patience) => Promise.race([
+          fetch('./sw.js', { cache: 'no-store' }).then((r) => r.ok && /javascript/.test(r.headers.get('content-type')), () => false),
+          wait(patience).then(() => false),
+        ]);
+        /** La page est gardée sur l'appareil. Sinon, la recharger sans réseau mène à la page d'erreur du navigateur, sans retour. */
+        const isKept = () => Boolean(navigator.serviceWorker?.controller || location.protocol === 'file:' || window.Capacitor?.isNativePlatform?.());
+
+        // Le jeu est encore en route, rien de perdu : réessayer recommencerait tout depuis le début.
+        let hasArrived = false;
+        let isLost = false;
+        const isOnTheWay = () => !hasArrived && !isLost;
+        // Toujours pas d'accueil : tant qu'il est en route et que le réseau répond, on attend.
+        const checkProgress = async () => {
+          while (isWaiting() && isOnTheWay() && performance.now() < LIMIT_MS && await answers(PATIENCE_MS)) await wait(ASK_AGAIN_MS);
+          offerRetry();
+        };
+        // Un fichier du jeu n'est pas arrivé. Sans mémoire de l'onglet, pas de relance toute seule : elle tournerait sans fin.
+        const relaunch = async () => {
+          if (isLost) return; // (deux fichiers perdus ensemble : une seule relance)
+          isLost = true;
+          let count = RELOADS_MS.length;
+          try {
+            count = Number(sessionStorage.getItem(LOST_KEY)) || 0;
+            sessionStorage.setItem(LOST_KEY, String(count + 1));
+          } catch { /* pas de stockage */ }
+          if (count >= RELOADS_MS.length) {
+            offerRetry();
+            return;
+          }
+          await wait(RELOADS_MS[count]);
+          while (isWaiting() && !isKept() && !await answers(ANSWER_MS)) await wait(RELOADS_MS[1]);
+          if (isWaiting()) location.reload();
+        };
+        // « Réessayer ». Si le réseau répond, la page et ses fichiers en viennent tous, sans passer par ce qui est gardé ici (les
+        // parties, elles, ne bougent pas) ; sans réseau, on garde ce qu'on a.
+        const retry = async () => {
+          part('steps').hidden = false;
+          part('retry').hidden = true;
+          if (await answers(ANSWER_MS)) {
+            const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+            await registration?.unregister().catch(() => false);
+          } else if (isOnTheWay() || !isKept()) {
+            offerRetry();
+            return;
+          }
+          if (isWaiting()) location.reload();
+        };
+
+        // (l'erreur d'une extension, ou du navigateur d'une autre appli, n'est pas celle du jeu)
+        const isOfGame = (address) => Boolean(address?.includes('/assets/'));
+        addEventListener('error', ({ target, filename }) => {
+          if (!isWaiting()) return;
+          if (!(target instanceof Element)) {
+            if (isOfGame(filename)) setTimeout(offerRetry, CRASH_MS);
+          } else if (isOfGame(target.src || target.href) && !(target instanceof HTMLImageElement)) relaunch();
+        }, true);
+        document.addEventListener('load', ({ target }) => { hasArrived ||= isOfGame(target.src); }, true);
+        addEventListener('click', ({ target }) => { if (target instanceof Element && target.closest('.start-again')) retry(); });
+        setTimeout(saySlow, SLOW_MS);
+        setTimeout(checkProgress, STUCK_MS);
+      })();
+    </script>
   </head>
   <body>
+    <div id="start" role="status">
+      <div class="start-card">
+        <p class="start-title"><span lang="fr">La ferme à Madichelle</span><span lang="en">Madichelle's Farm</span></p>
+        <div class="start-steps" aria-hidden="true"><i style="--n: 0"></i><i style="--n: 1"></i><i style="--n: 2"></i><i style="--n: 3"></i><i style="--n: 4"></i><i style="--n: 5"></i></div>
+        <p class="start-text start-slow" hidden><span lang="fr">Encore un instant…</span><span lang="en">Just a moment…</span></p>
+        <div class="start-retry" hidden>
+          <p class="start-text"><span lang="fr">C'est plus long que prévu. Vérifie la connexion, puis réessaie.</span><span lang="en">This is taking longer than usual. Check the connection, then try again.</span></p>
+          <button class="start-again" type="button"><span lang="fr">Réessayer</span><span lang="en">Try again</span></button>
+        </div>
+      </div>
+      <!-- Safari garde l'écran vide jusqu'au dernier fichier tant que la page a moins de 200 lettres : ce texte-ci ne se voit pas,
+           mais grâce à lui tout le reste s'affiche tout de suite. -->
+      <p class="start-about" aria-hidden="true"><span lang="fr">Un jeu gratuit, en français et en anglais : tu t'occupes de ta ferme, tu adoptes des chevaux, des chiens, des chats, des lapins, des vaches, des moutons et des chèvres, tu les soignes, tu assistes aux naissances, tu montes à cheval, tu pars en balade, en concours et en voyage, et ta partie reste sur ton appareil.</span><span lang="en">A free game, in French and in English: you look after your own farm, you adopt horses, dogs, cats, rabbits, cows, sheep and goats, you care for them, you watch their babies being born, you learn to ride, you go out on the trails, to shows and on trips to other countries, and your game always stays on your own device.</span></p>
+    </div>
+    <!-- styles du jeu -->
     <div id="app">
       <div id="joystick" hidden><div class="knob"></div></div>
     </div>
-    <noscript>La ferme à Madichelle a besoin de JavaScript.</noscript>
+    <noscript><style>#start { display: none; }</style>La ferme à Madichelle a besoin de JavaScript.</noscript>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

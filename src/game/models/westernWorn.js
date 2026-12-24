@@ -35,7 +35,8 @@ export function westernPad(model, gear, add) {
   const yc = model.y0 - R * 0.2;
   const [z0, z1, a0, a1] = [zSeat - 0.37 * k, zSeat + 0.33 * k, deg(180 - 10), deg(10)];
   const key = gear.pad ? gearColorKey(gear.pad) : null;
-  add(model.body, shell(torso, yc, z0, z1, 9, a0, a1, 18, PAD_T), key ? wovenMat(key) : P.fleeceMat(FELT));
+  // (de droite à gauche : dans l'autre sens, le tissu regardait le cheval, et le feutre ne se voyait pas de dehors)
+  add(model.body, shell(torso, yc, z0, z1, 9, a1, a0, 18, PAD_T), key ? wovenMat(key) : P.fleeceMat(FELT));
   const rim = padRim(torso, yc, [z0, z1], [a0, a1], PAD_T - 0.007, 9, 18).map((p) => p.toArray());
   add(model.body, P.tube(rim, 0.0105, true, 6), P.fleeceMat(key ? 0xe9dfca : FELT));
   return PAD_T;

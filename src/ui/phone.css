@@ -22,7 +22,10 @@
     flex: 0 1 auto; min-width: 0; max-width: none; min-height: 48px; padding: 0 2px 0 10px; font-size: 0.8125rem; line-height: 1.2;
   }
   .hud-line.strong { flex: 0 1 auto; min-width: 0; padding: 0; gap: 8px; }
-  .hud-line.level { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* (tout entier ou pas du tout : « Niv. 19 » devenait « Niv. 1 » à côté d'une heure plus large ; sans place, il passe à
+     la ligne, cachée) */
+  .hud-line.level { flex: 0 1 auto; flex-wrap: wrap; column-gap: 0; min-width: 0; height: 1.25em; line-height: 1.25; overflow: hidden; }
+  .hud-line.level::before { content: ''; flex: 0 0 1px; height: 1.25em; }
   /* (la progression du niveau : un trait fin au bas de la carte) */
   .hud-info .xp-track { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; min-width: 0; }
   .hud-clock { flex: 0 0 auto; width: auto; min-height: 48px; padding: 0 8px; gap: 0; border-radius: var(--r-md); }
@@ -87,9 +90,9 @@
   #status-bar > .status-chip > button { flex-shrink: 0; white-space: nowrap; }
 }
 /* En selle : les pastilles d'état s'effacent (elles passaient sous le suivi de quête et devant le cheval) et reviennent
-   dès qu'on descend ; le chrono du cross reste. Les messages se posent ainsi plus haut, pas sur le cheval. */
+   dès qu'on descend. Les messages se posent ainsi plus haut, pas sur le cheval. */
 @media (max-width: 640px), (max-height: 480px) {
-  body.riding #status-bar > .status-chip:not(.timing) { display: none; }
+  body.riding #status-bar > .status-chip { display: none; }
 }
 /* Les débuts (body.early, jusqu'au niveau 3) : pas encore de 📝 « Ma liste » sur chaque soin. */
 @media (max-width: 640px), (max-height: 480px) {

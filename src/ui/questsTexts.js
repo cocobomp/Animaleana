@@ -58,6 +58,7 @@ export const QUESTS_FR = {
   qj_now: '👉 Maintenant : {step}',
   // Fin d'un chapitre
   qj_chapterDone: 'Chapitre réussi : {name} !',
+  qj_chapterShort: 'Chapitre réussi !',
   qj_nextChapter: 'Prochain chapitre : {name}',
   qj_part2: '📖 Partie 2 : ton cheval et toi, vers le Galop 3 !',
   qj_storyFinished: 'Tu as fini toute l\'histoire de ton premier cheval ! 🎉 Choisis d\'autres quêtes dans 📖 Journal.',
@@ -165,6 +166,7 @@ export const QUESTS_EN = {
   qj_bubbleStory: 'Story chapter',
   qj_now: '👉 Now: {step}',
   qj_chapterDone: 'Chapter complete: {name}!',
+  qj_chapterShort: 'Chapter complete!',
   qj_nextChapter: 'Next chapter: {name}',
   qj_part2: '📖 Part 2: you and your horse, on the way to riding level 3!',
   qj_storyFinished: 'You finished the whole story of your first horse! 🎉 Choose more quests in the 📖 Journal.',

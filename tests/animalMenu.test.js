@@ -234,6 +234,26 @@ describe('animalMenu', () => {
   });
 });
 
+describe('« Ses taches »', () => {
+  const spots = (over) => {
+    const { ui, a } = setup('dog', over);
+    openAnimalActions(ui, a);
+    return find(ui, t('mk_ownSpots'));
+  };
+
+  it('son vrai animal, ou un animal déjà repeint : le bouton est là', () => {
+    expect(spots({ isRealPet: true })).toBeTruthy();
+    const { a } = setup('dog');
+    expect(spots({ look: { ...a.look, isOwnCoat: true } })).toBeTruthy();
+  });
+
+  it('un animal acheté, celui d\'un client, un animal de passage : pas de bouton', () => {
+    expect(spots()).toBeFalsy();
+    expect(spots({ isRealPet: true, client: { ownerName: 'Lina', kind: 'vet' } })).toBeFalsy();
+    expect(spots({ isRealPet: true, guest: true })).toBeFalsy();
+  });
+});
+
 describe('des icônes de la même famille', () => {
   it('chaque tuile a une icône au trait : ni ballon, ni verre de lait en couleurs', () => {
     const drawn = (b) => { const [x] = b.findAll('ba-icon')[0].children; return x.tagName === 'I-ICO' || !!iconName(x.textContent); };

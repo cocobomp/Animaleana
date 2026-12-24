@@ -41,6 +41,8 @@ import { curlPose, layCurl } from './dogSleep.js';
 import { shapeTail, tailLength } from './dogTail.js';
 import { drawLocks, skinCount } from './furLocks.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
+import { giveMarks, setMarks } from './ownMarks.js';
+import { petSkin } from './petSkin.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_DOG_KEYS = { shiba: 'dog_shiba', jack: 'dog_jack' };
@@ -872,7 +874,7 @@ export function deformDog(base, B) {
   const hidden = new Float32Array(n);
   const silkDrop = B.silky ? new Float32Array(n) : null;
   // (oreilles modelées — pendantes, en rose — : l'oreille d'origine des deux modèles est cachée de même, voir dogParts.js)
-  const hideSet = base.earFlap && (B.ears === 'pointed' || B.ears === 'bat' || pendantEars(B)) ? base.earFlap : base.earHide && pendantEars(B) ? base.earHide : null;
+  const hideSet = hidesFlap(base, B) ? base.earFlap : base.earHide && pendantEars(B) ? base.earHide : null;
   if (hideSet) {
     for (const F of hideSet) {
       if (!F) continue;
@@ -1706,6 +1708,35 @@ function growBoneBoxes(box, pos, si, sw, count) {
   return box;
 }
 
+/** Le lambeau replié du jack est rentré dans le crâne (oreilles dressées ou modelées à sa place). */
+const hidesFlap = (base, B) => !!base.earFlap && (B.ears === 'pointed' || B.ears === 'bat' || pendantEars(B));
+
+/** Lambeau du jack : ce qui dépasse du crâne d'autant (m), sans descendre plus bas sous sa racine (la nuque dépasse aussi). */
+const FLAP_LIFT = [0.007, 0.011];
+const FLAP_DROP = 0.056;
+
+/**
+ * Appartenance des sommets d'une race. Le jack qui garde son oreille repliée : tout le lambeau est de l'oreille (le squelette
+ * n'en pèse que le milieu ; le reste comptait pour la tête, et une oreille noire n'y faisait qu'une bande).
+ */
+function partOfBreed(base, B) {
+  if (!base.earFlap || hidesFlap(base, B)) return base.attrs.cmpPart;
+  base.flapPart ??= (() => {
+    const part = base.attrs.cmpPart.clone();
+    const at = new THREE.Vector3();
+    const skull = new THREE.Vector3();
+    const low = base.heads[base.index.get('ear1L')].y - FLAP_DROP;
+    for (const flap of base.earFlap) {
+      flap?.ids.forEach((i, k) => {
+        const lift = at.fromBufferAttribute(base.attrs.cmpRest, i).distanceTo(skull.fromArray(flap.hide, k * 3));
+        if (at.y > low) part.setX(i, Math.max(part.getX(i), smooth(...FLAP_LIFT, lift)));
+      });
+    }
+    return part;
+  })();
+  return base.flapPart;
+}
+
 /** Géométries (partagées) d'une race, avec les attributs du shader de la robe et ses mesures. */
 function shapeFor(base, B) {
   const key = `${base.kind}|${B.key}`;
@@ -1744,7 +1775,7 @@ function shapeFor(base, B) {
   const ears = buildPendantEars(base, D, B);
   const pom = buildPompons(base, D, B);
   const parts = ears || pom ? partLayout(base, D, B, ears, pom) : null;
-  S.coatGeo = parts ? mergedCoatGeo(base, D, parts, ears, pom, B) : geo(D.pos, D.nrm, coat, base.attrs);
+  S.coatGeo = parts ? mergedCoatGeo(base, D, parts, ears, pom, B) : geo(D.pos, D.nrm, coat, { ...base.attrs, cmpPart: partOfBreed(base, B) });
   const locks = dogLocks(base, S.coatGeo, { B, isParted: !!parts });
   if (locks) S.coatGeo = locks.geo;
   S.eyeGeo = base.prims.eye ? geo(D.eyePos, D.eyeNrm, base.prims.eye, base.eyeAttrs) : null;
@@ -2351,6 +2382,8 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const uniforms = { ...makeCoatUniforms(), ...base.landUniforms, ...makeFurUniforms(furPlan) };
   const plan = coatPlan(look, lk.breed);
   setCoat(uniforms, plan);
+  const readSkin = () => (S.markSkin ??= petSkin(S.coatGeo, uniforms));
+  setMarks(uniforms, look, readSkin);
   // Poil frisé (caniche, labradoodle) ou soyeux et frangé (yorkshire, setter, cavalier) : relief dans le shader.
   // (touffu : spitz — un relief de bouclettes léger, le poil n'est plus de la pâte à modeler)
   // (touffu : relief à peine marqué — à 0,4, des taches de pixels sombres en camouflage sur la face et le corps du loulou)
@@ -2571,10 +2604,12 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => {
     setCoat(uniforms, coatPlan(lk2, lk2.breed ?? lk.breed));
+    setMarks(uniforms, lk2, readSkin);
     // (robe à d'autres détails : autre programme, dogFeatures.js)
     for (const m of [...meshes, ...shells.meshes]) m.material.needsUpdate = true;
     model.cards?.refresh();
   };
+  giveMarks(model, uniforms, readSkin);
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, collerette du
   // lion, pompons du caniche. null : poil de la race.
   // (coupe de la race tant que le salon n'en a pas fait : le caniche a ses pompons — sans eux, un samoyède)

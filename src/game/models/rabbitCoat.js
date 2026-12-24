@@ -23,6 +23,7 @@ import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat, withFringe } from './farCoat.js';
 import { RABBIT_DRAWINGS_F } from './rabbitDrawings.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
@@ -54,6 +55,7 @@ export function rabbitCoatPlan(look = {}, build = null) {
   const P = {
     pattern, base, sec,
     eye: look.eye ?? 0x2a1a10,
+    eyeRight: look.eye2 ?? look.eye ?? 0x2a1a10, // (yeux vairons)
     velvet: build?.velvet ?? 0,
     plush: build?.plush ?? 0,
     mane: build?.mane ? 1 : 0,
@@ -71,6 +73,7 @@ export function rabbitCoatPlan(look = {}, build = null) {
 /** Uniformes de la robe (un jeu par lapin). */
 export function makeRabbitCoatUniforms() {
   return {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     cOn: { value: 1 },
     cPat: { value: 0 },
     cBase: { value: new THREE.Color() },
@@ -87,6 +90,7 @@ export function makeRabbitCoatUniforms() {
     // Coupe du salon (m, le long de la normale) : tronc, crinière (cou et tête), pattes, pompon.
     cCut: { value: new THREE.Vector4(0, 0, 0, 0) },
     cEyeC: { value: new THREE.Color() },
+    cEyeC2: { value: new THREE.Color() },
   };
 }
 
@@ -109,6 +113,7 @@ export function setRabbitCoat(u, P) {
   u.cHair.value.set(P.velvet, P.plush, P.mane, 0);
   u.cSeed.value = P.seed;
   u.cEyeC.value.setHex(P.eye);
+  u.cEyeC2.value.setHex(P.eyeRight);
 }
 
 /** Repères du corps au repos (modèle d'origine), communs à tous les lapins d'un modèle. */
@@ -243,6 +248,7 @@ vec3 cmpHsv(vec3 c) {
 }
 ${RABBIT_DRAWINGS_F}
 // Couleur de la robe à un endroit du corps (repos).
+${OWN_MARKS_F}
 vec3 rabbitCoat(vec3 p, vec4 part) {
   float ear = part.x;
   float tail = part.y;
@@ -259,7 +265,11 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
   vec3 sd = vec3(cSeed, cSeed * 0.37, cSeed * 0.71);
   float n1 = cmpNoise(q * 3.0 + sd);
   float n2 = cmpNoise(q * 9.0 + 5.0 + sd);
-  if (cPat > 2.5) return mix(cBase, cSec, clamp(rabbitDrawing(p, part, n2), 0.0, 1.0));
+  if (cPat > 2.5) {
+    vec3 drawn = mix(cBase, cSec, clamp(rabbitDrawing(p, part, n2), 0.0, 1.0));
+    ${ownMarksCall('drawn', 'p', 'part')}
+    return drawn;
+  }
   // dessous : ventre, intérieur des pattes, menton et gorge, dessous de la queue ; tour des yeux
   float belly = trunk * (1.0 - smoothstep(0.08, 0.4, h + (n2 - 0.5) * 0.12)) * (1.0 - legs * 0.3);
   float inLeg = legs * (1.0 - smoothstep(0.35, 0.7, h)) * smoothstep(0.004, 0.02, 0.03 - ax * 0.4);
@@ -295,6 +305,7 @@ vec3 rabbitCoat(vec3 p, vec4 part) {
     col = max(col, tail * (1.0 - tailUnder) * 0.8);
     c = mix(cBase, cSec, clamp(col, 0.0, 1.0));
   }
+  ${ownMarksCall('c', 'p', 'part')}
   return c;
 }`;
 
@@ -456,7 +467,7 @@ const EYE_F = /* glsl */ `
   float a = atan(py, px);
   float fib = 0.88 + 0.05 * sin(a * 37.0 + sin(a * 6.0) * 2.0) + 0.05 * sin(a * 13.0);
   // (grand iris sombre, cerclé de noir jusqu'aux paupières : clair au bord, il dépassait en croissant orange)
-  vec3 ic = cEyeC * 1.7 + vec3(0.02, 0.01, 0.004);
+  vec3 ic = (side > 0.0 ? cEyeC : cEyeC2) * 1.7 + vec3(0.02, 0.01, 0.004);
   ic = mix(ic, ic * 1.5 + vec3(0.03, 0.018, 0.0), smoothstep(0.1, 0.8, -py) * 0.6);
   ic *= fib * (1.0 - 0.93 * smoothstep(0.55, 0.92, t)) * (1.0 - 0.35 * smoothstep(0.0, 0.7, py));
   float pup = 1.0 - smoothstep(0.4, 0.52, t);
@@ -500,17 +511,17 @@ export function rabbitCoatMaterial(src, shared, opts) {
     // (globes sans texture, lapin de Dakota : iris dessiné, reflets tournés vers la caméra)
     mat.roughness = 0.06;
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { cEyeC: shared.cEyeC, cEye: shared.cEye, cMisc: shared.cMisc });
+      Object.assign(sh.uniforms, { cEyeC: shared.cEyeC, cEyeC2: shared.cEyeC2, cEye: shared.cEye, cMisc: shared.cMisc });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${EYE_V}`)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCmpPos = cmpRest;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 cEyeC;\nuniform vec4 cEye;\nuniform vec4 cMisc;\nvarying vec3 vCmpPos;')
+        .replace('#include <common>', '#include <common>\nuniform vec3 cEyeC;\nuniform vec3 cEyeC2;\nuniform vec4 cEye;\nuniform vec4 cMisc;\nvarying vec3 vCmpPos;')
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
         // (le ciel de l'étable voilait de gris le haut d'un œil sombre)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 0.35;\n${eyeShineF()}`);
     };
-    mat.customProgramCacheKey = () => 'rabbit-eye-v6';
+    mat.customProgramCacheKey = () => 'rabbit-eye-v7';
     return mat;
   }
   if (role === 'eye') return mat; // (globes texturés : gardés tels quels, brillants)
@@ -556,7 +567,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
   const cardKey = a2c ? 'rabbit-card-v17-a2c' : 'rabbit-card-v17';
-  mat.customProgramCacheKey = () => `${card ? cardKey : 'rabbit-coat-v17'}|${rabbitTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `${card ? cardKey : 'rabbit-coat-v18'}|${rabbitTrim.keyOf(uniforms)}`;
   return mat;
 }
 

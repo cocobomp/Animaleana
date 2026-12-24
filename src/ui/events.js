@@ -3,6 +3,7 @@
 
 import { h } from './dom.js';
 import { t } from '../i18n.js';
+import { nbsp } from './minigames/frame.js'; // (typographie française, comme à l'affichage : sinon le texte est récrit à chaque image)
 
 /** « 1 h 20 », « 45 min ». */
 export function formatLeft(minutes) {
@@ -35,9 +36,7 @@ export class EventBanner {
     this.goBtn = h('button', { class: 'primary ev-go', onClick: () => onGo() },
       h('span', {}, t('ev_go')), h('span', { class: 'ev-compass' }, this.arrow, this.dist));
     this.minBtn = h('button', { class: 'ev-min', title: t('ev_min'), 'aria-label': t('ev_min'), onClick: () => this.collapse() }, '–');
-    // Le contenu est dans une carte (.ev-card) : sur téléphone en paysage, le bandeau lui-même ne prend plus de
-    // place (display: contents) et seule la carte se pose en bas de l'écran, sans repousser hors de l'écran ce
-    // que la bulle du guide empile sous elle (style.css, fin du fichier, « Téléphone en paysage (suite) »).
+    // (téléphone : en haut de l'écran, à son tour, src/ui/topStack.js)
     this.el.append(h('div', { class: 'ev-card', 'aria-live': 'polite' },
       h('div', { class: 'ev-head' }, this.emoji, h('div', { class: 'ev-head-text' }, this.title, this.left), this.minBtn),
       this.text, this.prog, this.goBtn,
@@ -53,7 +52,7 @@ export class EventBanner {
     this.el.hidden = false;
     this.el.dataset.type = d.type;
     this.el.classList.toggle('urgent', !!d.urgent);
-    const set = (node, v) => { if (node.textContent !== v) node.textContent = v; };
+    const set = (node, v) => { if (node.textContent !== nbsp(v)) node.textContent = nbsp(v); };
     set(this.emoji, d.emoji);
     set(this.title, d.title);
     set(this.left, `⏳ ${d.left}`);

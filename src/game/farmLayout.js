@@ -10,6 +10,7 @@ import { PEN, FIELD } from './AnimalEntity.js';
 import { enclosure, fenceColliders } from './nav.js';
 import * as B from './models/buildings.js';
 import { facadeMaterial } from './models/facade.js';
+import { veilFence } from './models/fenceVeil.js';
 import { MeshBatch } from './models/shapes.js';
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { tackRoomPos, petHousePos } from '../sim/facilities.js';
@@ -46,9 +47,10 @@ function woodFence(world, group, e, gate) {
   const W = e.hw * 2;
   const D = e.hd * 2;
   const plain = { color: 0x8d7355, roughness: 0.9 };
-  const rail = facadeMaterial('planks', 0x8d8068, { roughness: 0.88, relief: 0.6 }) ?? new THREE.MeshStandardMaterial(plain);
+  const rail = veilFence(facadeMaterial('planks', 0x8d8068, { roughness: 0.88, relief: 0.6 }) ?? new THREE.MeshStandardMaterial(plain));
   // (le fil du bois monte le long des poteaux)
-  const post = facadeMaterial('planks', 0x7a6b58, { roughness: 0.9, relief: 0.6, rotate: true }) ?? rail;
+  const upright = facadeMaterial('planks', 0x7a6b58, { roughness: 0.9, relief: 0.6, rotate: true });
+  const post = upright ? veilFence(upright) : rail;
   const b = new MeshBatch();
   const sides = [
     { x: cx, z: cz - D / 2, len: W, alongX: true },

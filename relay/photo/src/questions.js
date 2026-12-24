@@ -1,6 +1,7 @@
-// Les deux questions posées au modèle qui regarde la photo, et la lecture de ses réponses. Le modèle ne répond que
-// par des mots pris dans des listes (espèce, race du jeu, robe du jeu) ; tout le reste est jeté. Le jeu ne reçoit que
-// des identifiants : jamais une phrase écrite par le modèle, jamais une description de la photo.
+// Les deux premières questions posées au modèle qui regarde la photo (quel animal, quelle race du jeu), et la lecture de
+// ses réponses. Le modèle ne répond que par des mots pris dans des listes (espèce, race du jeu, robe du jeu) ; tout le
+// reste est jeté. Le jeu ne reçoit que des identifiants : jamais une phrase écrite par le modèle, jamais une description
+// de la photo. La troisième question, sur ses taches et ses yeux : mark-questions.js.
 
 import { SPECIES } from '../../../src/sim/species.js';
 
@@ -9,7 +10,7 @@ const text = { type: 'string' };
 const colour = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
 const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties) });
 
-/** 1. Quel animal, quelle vraie race, quelle robe ? (mots libres : ils ne servent qu'à la deuxième question) */
+/** 1. Quel animal, quelle vraie race, quelle robe ? (mots libres : ils ne servent qu'aux questions suivantes) */
 export const WHO = {
   prompt: `Look only at the main animal in this photo, never at people. Answer in JSON only.
 species: what it is (a pony is a horse), or "${NONE}" if there is no such animal.
@@ -32,8 +33,8 @@ young: true only for a baby animal.`,
   }),
 };
 
-const MAX_WORDS = 80; // caractères d'une réponse libre recopiée dans la deuxième question
-const short = (s) => String(s ?? '').replace(/[^\p{L}\p{N},/'-]+/gu, ' ').trim().slice(0, MAX_WORDS);
+const MAX_WORDS = 80; // caractères d'une réponse libre recopiée dans une autre question
+export const short = (s) => String(s ?? '').replace(/[^\p{L}\p{N},/'-]+/gu, ' ').trim().slice(0, MAX_WORDS);
 
 const breedNames = (species) => SPECIES[species].breeds.map((b) => b.name.en);
 const colourNames = (breed) => breed.colors.map((c) => c.name.en);
@@ -61,16 +62,29 @@ ${list}`,
 /** La réponse du modèle (texte JSON ou objet), ou null si elle est illisible. */
 export function readAnswer(out) {
   const raw = out?.choices?.[0]?.message?.content ?? out?.response ?? null;
-  if (raw && typeof raw === 'object') return raw;
   try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    const answer = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return answer && typeof answer === 'object' && !Array.isArray(answer) ? answer : null;
   } catch {
     return null; // (réponse coupée ou bavarde : le jeu proposera de choisir soi-même)
   }
 }
 
-export const isKnownSpecies = (species) => Object.hasOwn(SPECIES, species ?? '');
+const wordsIn = (value) => (typeof value === 'string' ? value : '');
+
+/** La réponse à la première question, remise au propre : ce qui n'est pas du texte (une liste, un objet) compte pour vide. */
+export const readWho = ({ species, breed, crossbreed, breed2, coat, main, second, young }) => ({
+  species: wordsIn(species),
+  breed: wordsIn(breed),
+  crossbreed: crossbreed === true,
+  breed2: wordsIn(breed2),
+  coat: wordsIn(coat),
+  main: wordsIn(main),
+  second: wordsIn(second),
+  young: young === true,
+});
+
+export const isKnownSpecies = (species) => Object.hasOwn(SPECIES, species);
 
 /** « #a65e2e » → 0xa65e2e ; null si ce n'est pas une couleur. */
 const readColour = (s) => (/^#[0-9a-f]{6}$/i.test(s ?? '') ? parseInt(s.slice(1), 16) : null);
@@ -91,6 +105,6 @@ export function finding(who, which) {
     colour: breed ? Math.max(0, colourNames(breed).indexOf(which.colour)) : 0,
     breed2: other && other !== breed ? other.id : null,
     fur: fur.includes(null) ? null : fur,
-    young: who.young === true,
+    young: who.young,
   };
 }

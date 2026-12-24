@@ -10,7 +10,7 @@ import {
 import { deviceStore, restoreAsNew, restoreReplace, restoreOverBroken } from '../sim/saveStore.js';
 import { loadProfile } from '../sim/profile.js';
 import { playProfile } from './playProfile.js'; // ▶️ le voile « La ferme se prépare… », puis la partie
-import { checkForUpdate } from './updates.js';
+import { checkForUpdate, UPDATE_TEXTS } from './updates.js';
 import { APP, appPlatform } from '../native/platform.js'; // 📱 l'appli des stores : partage natif, pas de mise à jour du site
 import { shareSaveFile } from '../native/saveFiles.js';
 import { askParent } from './parentGate.js'; // 👪 dans l'appli, la feuille de partage ouvre d'autres applis
@@ -219,6 +219,10 @@ export function openExport(ui, { ids, checked = ids, live = null } = {}) {
 // ---------------------------------------------------------------- restaurer
 
 let fileInput = null;
+let isPicking = false; // le choix du fichier de l'appareil est ouvert, par-dessus la page
+
+/** Un fichier est en train d'être choisi : recharger la page le perdrait (src/main.js). */
+export const isPickingFile = () => isPicking;
 
 const readText = (file) => (typeof file.text === 'function' ? file.text() : new Promise((resolve, reject) => {
   const r = new FileReader();
@@ -243,20 +247,24 @@ export const restoreAccept = () => (APP.native && appPlatform() === 'android' ? 
  * prendre sa place.
  */
 export function pickRestoreFile(ui, { broken = null } = {}) {
+  const isOver = () => { isPicking = false; };
   if (!fileInput?.isConnected) {
     fileInput = h('input', { type: 'file', accept: restoreAccept(), class: 'sv-file', tabindex: '-1', 'aria-hidden': 'true' });
     document.body.append(fileInput);
   }
   fileInput.onchange = async () => {
     const file = fileInput.files?.[0];
-    if (!file) return;
     try {
-      await restoreFromFile(ui, file, { broken });
+      if (file) await restoreFromFile(ui, file, { broken });
     } finally {
       fileInput.value = ''; // le même fichier pourra être choisi à nouveau
+      isOver();
     }
   };
+  fileInput.oncancel = isOver;
+  document.addEventListener('pointerdown', isOver, { capture: true, once: true }); // (certains navigateurs ne disent pas qu'on a renoncé)
   fileInput.value = '';
+  isPicking = true;
   fileInput.click();
 }
 
@@ -288,17 +296,16 @@ export async function restoreFromFile(ui, file, { broken = null } = {}) {
   restoreFlow(ui, parsed, show, { broken });
 }
 
-/** « 🔄 Rechercher une mise à jour », comme dans les Réglages (src/ui/updates.js : bandeau « Recharger » si prête). */
+/** « 🔄 Rechercher une mise à jour », comme dans les Réglages (src/ui/updates.js : le jeu repart avec elle si elle est prête). */
 function updateButton(ui) {
   return h('button', {
     class: 'primary big',
     onClick: async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
-      const r = await checkForUpdate();
+      const r = await checkForUpdate({ isWanted: () => b.isConnected });
       b.disabled = false;
-      if (r === 'ready') ui.hideModal(); // le bandeau « Nouvelle version prête · Recharger » est affiché
-      else ui.toast(t(r === 'none' ? 'sv_updateNone' : 'updateUnavailable'), 7000);
+      if (r !== 'ready') ui.toast(t(r === 'none' ? 'sv_updateNone' : UPDATE_TEXTS[r]), 7000);
     },
   }, `🔄 ${t('updateCheck')}`);
 }

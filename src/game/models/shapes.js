@@ -42,6 +42,9 @@ function interpolate(sections, sub) {
   return out;
 }
 
+/** Les mêmes sections, plus serrées, en courbe douce : un bout arrondi ajouté ensuite (loft, sub 1) ne se retourne pas. */
+export const densify = (sections, sub) => interpolate(sections, sub).map(({ x, y, z, ...radii }) => ({ p: [x, y, z], ...radii }));
+
 /**
  * Ajoute un dôme arrondi à chaque bout (round = [longueur début, longueur fin], en fraction du rayon).
  */

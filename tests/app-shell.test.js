@@ -326,6 +326,16 @@ describe('⬅️ le bouton retour d\'Android fait comme Échap (UI.back)', () =>
     expect(input.keys.has('Escape')).toBe(false); // (la touche est relâchée : le jeu ne la croit pas appuyée)
   });
 
+  it('le retour du navigateur (canOpenMenu: false) ferme pareil, mais n\'ouvre pas le menu : false dès que rien n\'est ouvert', () => {
+    const ui = makeUi();
+    ui.panel = { kind: 'animal' };
+    expect(ui.back({ canOpenMenu: false })).toBe(true);
+    expect(ui.back({ canOpenMenu: false })).toBe(false);
+    ui.game.photoMode = { active: true }; // (Échap y ferme un réglage, ou le mode photo)
+    expect(ui.back({ canOpenMenu: false })).toBe(true);
+    expect(ui.log).toEqual(['ferme animal']);
+  });
+
   it('une fenêtre à plusieurs choix sans « Annuler » : rien n\'est choisi à la place de l\'enfant, et on reste', () => {
     const ui = makeUi();
     const yes = button('Accepter');
@@ -369,6 +379,18 @@ describe('⬅️ le bouton retour d\'Android fait comme Échap (UI.back)', () =>
     expect(ui.back()).toBe(true);
     expect(ui.game.tripFlow.view).toBe(null);
     expect(ui.log).toEqual([]);
+  });
+
+  it('la fiche d\'arrivée d\'un voyage (Échap n\'y fait rien) : elle se ferme, comme avec son « OK »', () => {
+    for (const canOpenMenu of [true, false]) {
+      const ui = makeUi();
+      const flow = ui.game.tripFlow;
+      flow.journey = { report: {} };
+      flow.close = () => { flow.journey = null; };
+      expect(ui.back({ canOpenMenu })).toBe(true);
+      expect(flow.journey).toBe(null);
+      expect(ui.log).toEqual([]);
+    }
   });
 
   it('la vue d\'ensemble (Échap n\'y fait rien) : ⬅️ Retour, comme au doigt', () => {

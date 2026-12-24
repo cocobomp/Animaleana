@@ -6,9 +6,12 @@ import { t, setLang, getLang } from './i18n.js';
 import { UI } from './ui/UI.js';
 import { Game } from './game/Game.js';
 import { Tutorial } from './ui/tutorial.js';
-import { initUpdates } from './ui/updates.js'; // bandeau « nouvelle version prête »
-import { startCloud, syncNow, onCloudChange } from './cloud/account.js'; // compte Google facultatif (src/cloud/)
+import { initUpdates } from './ui/updates.js'; // la nouvelle version s'ouvre toute seule, sur l'accueil
+import { hideStartScreen } from './ui/startScreen.js'; // l'écran de lancement (index.html)
+import { watchWebBack } from './ui/webBack.js'; // ⬅️ le bouton « retour » du navigateur ferme d'abord ce qui est ouvert
+import { startCloud, syncNow, onCloudChange, cloudState, isConnecting } from './cloud/account.js'; // compte Google facultatif (src/cloud/)
 import { chooseClaims } from './ui/cloudAccount.js';
+import { isPickingFile } from './ui/saveGame.js';
 import { markOpen, markClosed, openElsewhere, newTabId, BEAT_MS } from './sim/openGames.js'; // parties ouvertes (onglets)
 import { startAudience } from './cloud/audience.js'; // 📈 les retours des joueurs, comptés sans identifiant
 import { startFeedback } from './cloud/feedback.js'; // 💌 les avis gardés sur l'appareil repartent
@@ -20,6 +23,7 @@ import { watchEmojiFallback } from './ui/emojiFallback.js'; // 🪙 → 💰 là
 import './ui/hud.css'; // barre du haut, menu, messages, accueil (après les feuilles des autres écrans)
 import './ui/handedness.css'; // 🤚 joystick à droite ou à gauche (src/ui/handedness.js)
 import './ui/phone.css'; // 📱 téléphone : haut d'écran sur une ligne, bulle du guide et suivi courts
+import './ui/topStack.css'; // 📱 téléphone : une carte et un message court à la fois, en haut (src/ui/topStack.js)
 import './ui/farmPicker.css'; // « Ta ferme » : les élevages choisis à la création (src/ui/farmPicker.js)
 import { installIcons } from './ui/icons.js'; // les icônes au trait à la place des emoji de l'interface
 
@@ -37,12 +41,16 @@ try {
 } catch (err) {
   // Pas de 3D sur cet appareil (WebGL 2 absent ou refusé) : un écran qui le dit, au lieu d'une page vide.
   showNoWebGL(app, err);
+  hideStartScreen();
   // 📱 Dans l'appli : le bouton retour d'Android range l'appli (rien à fermer sur cet écran), l'écran de lancement
   // s'efface et les barres restent cachées, comme quand tout va bien.
   if (APP.native) startShell({ ui: { back: () => false }, game: null });
   throw err;
 }
 ui.attach(game);
+/** L'accueil, sans rien d'ouvert, ni connexion ni choix de fichier en cours : le jeu peut passer à une nouvelle version. */
+const isHomeFree = () => !game.running && !game.opening && ui.sinceModal() > 0 && !isConnecting() && !isPickingFile()
+  && Boolean(ui.screen.querySelector('.menu.home'));
 // Tutoriel guidé + objectif à l'écran (écoute les événements du jeu).
 ui.tutorial = new Tutorial(ui, game);
 if (APP.native) {
@@ -51,11 +59,14 @@ if (APP.native) {
   // l'écran de lancement. Pas de bandeau « Nouvelle version » : les mises à jour passent par les stores.
   restoreSaves({ ui }).catch(() => false).finally(() => {
     ui.showProfiles();
+    hideStartScreen();
     startShell({ ui, game });
   });
 } else {
   ui.showProfiles();
-  initUpdates(app, () => game.running && game.save());
+  hideStartScreen();
+  initUpdates({ isHome: isHomeFree, onSave: () => game.running && game.save() });
+  watchWebBack({ ui, game });
 }
 
 // Parties ouvertes : celle de cet onglet (aussi pendant qu'elle s'ouvre), et celles des autres onglets

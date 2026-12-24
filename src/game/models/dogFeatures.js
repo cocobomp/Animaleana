@@ -29,6 +29,7 @@ export const { keyOf: coatFeatures, trim: trimCoat } = coatTrimmer([
   ['masque', 'cMask.x', 'cMask.y'],
   ['clair', 'cLight.x', 'cLight.y'],
   ['lustre', 'cSheen'],
+  ['marques', 'mMarks'],
   // (texels du modèle gardés sous la robe : noirs, langue, lèvres, coussinets)
   ['noirs', 'cKeepOpt.x'],
   ['langue', 'cKeepOpt.y'],

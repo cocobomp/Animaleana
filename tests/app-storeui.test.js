@@ -6,7 +6,8 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { installFakeDom } from './helpers/fakeDom.js';
-import viteConfig from '../vite.config.js';
+import { ROOT_FILES } from '../tools/build/offline.mjs';
+import { fakeCaches, fakeServer, siteFiles, startWorker } from './helpers/fakeWorker.js';
 import { CONTACT_EMAIL } from '../src/native/contact.js';
 
 // Le SDK Firebase n'est jamais chargé dans l'appli : ces faux modules notent s'ils l'ont été.
@@ -578,11 +579,9 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
     });
   }
 
-  it('📱 updates.js : jamais de bandeau ni de recherche dans l\'appli', async () => {
+  it('📱 updates.js : jamais de mise à jour ni de recherche dans l\'appli', async () => {
     inApp('android');
-    const root = document.createElement('div');
-    updates.initUpdates(root, () => {});
-    expect(root.children).toEqual([]);
+    await updates.initUpdates({ isHome: () => true, onSave: () => {} });
     expect(await updates.checkForUpdate()).toBe('unavailable');
   });
 
@@ -877,11 +876,11 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
     expect(count(en, 'ADRESSE DE CONTACT')).toBe(1);
   });
 
-  it('le contenu : en vigueur le 23 décembre 2026, l\'appli ne collecte rien, le site, les avis effacés après 12 mois', () => {
+  it('le contenu : en vigueur le 24 décembre 2026, l\'appli ne collecte rien, le site, les avis effacés après 12 mois', () => {
     const f = visible(fr);
     const e = visible(en);
-    expect(f).toContain('en vigueur depuis le 23 décembre 2026');
-    expect(e).toContain('effective December 23, 2026');
+    expect(f).toContain('en vigueur depuis le 24 décembre 2026');
+    expect(e).toContain('effective December 24, 2026');
     for (const s of ['ne collecte aucune donnée', 'particulier', 'Ce n\'est pas une entreprise', 'Zurich', 'Firebase Authentication',
       'au plus tard 12 mois après leur arrivée', 'Supprimer mon compte', 'iCloud', 'RGPD', 'nLPD', 'PFPDT', 'Family Link', 'pas de publicité',
       '« 📷 Mon vrai animal »', 'La photo n\'est pas gardée', 'Cloudflare']) {
@@ -911,35 +910,16 @@ describe('📄 public/confidentialite.html et public/privacy.html', () => {
   });
 
   it('le site les garde hors ligne (service worker) : le coin des parents les lit aussi sans réseau', async () => {
-    const plugin = viteConfig({ mode: 'production', command: 'build' }).plugins.find((p) => p.name === 'animaleana-offline');
-    let source = null;
-    plugin.generateBundle.call({ emitFile: (f) => { source = f.source; } }, {}, { 'assets/index-abc.js': {} });
-    expect(source).toContain('"./confidentialite.html"');
-    expect(source).toContain('"./privacy.html"');
-    // Rejoué hors ligne avec un faux cache : la page gardée, pas le jeu.
-    const ORIGIN = 'https://lafermeamadichelle.web.app';
-    const store = new Map([
-      [`${ORIGIN}/index.html`, 'LE JEU'],
-      [`${ORIGIN}/confidentialite.html`, 'LA POLITIQUE'],
-    ]);
-    const match = async (req) => {
-      const u = new URL(typeof req === 'string' ? req : req.url, `${ORIGIN}/sw.js`);
-      const hit = store.get(u.origin + u.pathname);
-      return hit ? new Response(hit) : undefined;
-    };
-    const caches = { open: async () => ({ put: async () => {}, match }), keys: async () => [], match };
-    const listeners = {};
-    const self = { addEventListener: (t, fn) => { listeners[t] = fn; }, location: new URL(`${ORIGIN}/sw.js`) };
-    const offline = async () => { throw new TypeError('Failed to fetch'); };
-    // eslint-disable-next-line no-new-func
-    new Function('self', 'caches', 'fetch', source)(self, caches, offline);
-    const nav = async (path) => {
-      let p = null;
-      listeners.fetch({ request: { method: 'GET', mode: 'navigate', url: `${ORIGIN}${path}` }, respondWith: (x) => { p = x; } });
-      return (await p).text();
-    };
+    expect(ROOT_FILES).toEqual(expect.arrayContaining(['confidentialite.html', 'privacy.html']));
+    // Rejoué sans réseau : la page gardée, pas le jeu.
+    const files = siteFiles('index-abc.js', { 'privacy.html': 'THE POLICY' });
+    const server = fakeServer(files);
+    const worker = startWorker({ files, caches: fakeCaches(), server });
+    await worker.install();
+    server.isOnline = false;
+    const nav = async (path) => (await worker.answer(path, 'navigate')).text();
     expect(await nav('/confidentialite.html')).toBe('LA POLITIQUE');
-    expect(await nav('/')).toBe('LE JEU');
-    expect(await nav('/ferme-madichelle.html')).toBe('LE JEU'); // (comme avant : pas gardée, le jeu)
+    expect(await nav('/privacy.html')).toBe('THE POLICY');
+    expect(await nav('/')).toContain('id="app"');
   });
 });

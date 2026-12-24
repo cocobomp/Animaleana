@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { isChristmasTime } from '../sim/christmas.js';
+import { moveBody } from '../sim/bodyMove.js'; // 🧱 personne ne traverse un mur
 import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
 import { plainShare } from '../sim/plain.js';
@@ -1398,20 +1399,9 @@ void main() {
     return Math.abs(x - v.x) < v.hw && Math.abs(z - v.z) < v.hd;
   }
 
-  /** Repousse un point (x, z, rayon) hors des bâtiments. */
+  /** Sort un point (x, z, rayon) des bâtiments ; opts.from : d'où il vient, aucun mur entre les deux (src/sim/bodyMove.js). */
   resolveCollisions(pos, radius = 0.4, opts = {}) {
-    for (const c of this.colliders) {
-      if (opts.small && (c.fence || c.jump)) continue; // les petits animaux passent sous les barrières
-      if (opts.mounted && c.jump) continue; // à cheval, on saute les obstacles
-      const dx = pos.x - c.x;
-      const dz = pos.z - c.z;
-      const ox = c.hw + radius - Math.abs(dx);
-      const oz = c.hd + radius - Math.abs(dz);
-      if (ox > 0 && oz > 0) {
-        if (ox < oz) pos.x += Math.sign(dx || 1) * ox;
-        else pos.z += Math.sign(dz || 1) * oz;
-      }
-    }
+    moveBody(pos, radius, { ...opts, colliders: this.colliders });
     const lim = SIZE / 2 - 30;
     pos.x = Math.max(-lim, Math.min(lim, pos.x));
     pos.z = Math.max(-lim, Math.min(lim, pos.z));

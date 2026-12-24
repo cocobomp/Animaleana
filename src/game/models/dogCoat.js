@@ -26,6 +26,7 @@ import { EYE_PAINT_F, EYE_WET_F, eyeGlowF, eyeNormalF } from './dogEyes.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat, withFringe } from './farCoat.js';
 import { hideFlatLocks } from './furLocks.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
@@ -93,6 +94,7 @@ export function coatPlan(look = {}, breedId = null) {
     light: 0, lightColor: coat, chestOnly: 0,
     // iris (couleur des yeux de la robe : bleus du husky, du berger australien merle) ; null : celui du modèle
     iris: look.eye ?? null,
+    irisRight: look.eye2 ?? look.eye ?? null, // (yeux vairons)
   };
   const white = (c) => lum(c) > 0.62;
   const hound = ['beagle', 'coonhound', 'basset'].includes(breed);
@@ -313,6 +315,7 @@ export function coatPlan(look = {}, breedId = null) {
 /** Uniformes communs à tous les matériaux d'un chien (robe, repères du corps, embonpoint, respiration). */
 export function makeCoatUniforms() {
   return {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     cOn: { value: 1 },
     cBase: { value: new THREE.Color() },
     cSeed: { value: 0 },
@@ -363,6 +366,7 @@ export function makeCoatUniforms() {
     cCurl: { value: new THREE.Vector3(0, 0, 0) },
     // Iris (rgb, w : 1 si la robe en donne un) ; lustre des robes sombres (lisière claire, tour des yeux éclairci).
     cIris: { value: new THREE.Vector4(0, 0, 0, 0) },
+    cIrisR: { value: new THREE.Vector4(0, 0, 0, 0) },
     cSheen: { value: 0 },
     cWorn: { value: 0 },
     // Pompons modelés du caniche montrés (coupe « caniche ») ou ramenés à leur centre.
@@ -379,6 +383,19 @@ export function makeCoatUniforms() {
     // qui suit les mèches (écart), relief de la face (part du corps).
     cReliefK: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
+}
+
+/** Couleur d'un œil (null : celle du modèle). */
+function setIris(out, iris) {
+  if (iris === null || iris === undefined) {
+    out.set(0, 0, 0, 0);
+    return;
+  }
+  // (iris très sombre — le brun foncé par défaut des robes — éclairci : un œil brun chaud, pas un trou noir)
+  const c = new THREE.Color(iris);
+  const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  if (l < 0.05 && l > 1e-4) c.multiplyScalar(Math.min(6, 0.05 / l));
+  out.set(c.r, c.g, c.b, 1);
 }
 
 /** Applique une robe (coatPlan) aux uniformes. */
@@ -410,13 +427,8 @@ export function setCoat(u, P) {
   u.cTickC.value.setHex(P.tickColor);
   u.cLight.value.set(P.light ?? 0, P.chestOnly ?? 0);
   u.cLightC.value.setHex(P.lightColor ?? P.base);
-  if (P.iris !== null && P.iris !== undefined) {
-    // (iris très sombre — le brun foncé par défaut des robes — éclairci : un œil brun chaud, pas un trou noir)
-    const c = new THREE.Color(P.iris);
-    const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-    if (l < 0.05 && l > 1e-4) c.multiplyScalar(Math.min(6, 0.05 / l));
-    u.cIris.value.set(c.r, c.g, c.b, 1);
-  } else u.cIris.value.set(0, 0, 0, 0);
+  setIris(u.cIris.value, P.iris);
+  setIris(u.cIrisR.value, P.irisRight);
   u.cSheen.value = P.sheen ?? 0;
 }
 
@@ -550,6 +562,7 @@ uniform vec4 cCut;
 uniform float cWet;
 uniform vec3 cCurl;
 uniform vec4 cIris;
+uniform vec4 cIrisR;
 uniform float cSheen;
 uniform float cWorn;
 uniform vec4 cNose;
@@ -755,6 +768,7 @@ vec3 cmpHsv(vec3 c) {
   return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
 }
 ${PIGMENT_F}
+${OWN_MARKS_F}
 ${EYE_PAINT_F}
 const vec3 HAIR_BODY = vec3(0.0, -0.371, -0.928);
 const vec3 HAIR_LEG = vec3(0.0, -0.989, -0.148);
@@ -963,6 +977,7 @@ vec3 cmpCoat(vec3 p, vec4 part) {
     float m = max(muzzle * smoothstep(0.55, 0.7, hz + edge * 0.4), eyeRing * 0.8) * (1.0 - ear) * (1.0 - smoothstep(0.3, 0.6, blazeW) * cUnder.x);
     c = mix(c, cMaskC, clamp(cMask.x * m + cMask.y * ear, 0.0, 1.0));
   }
+  ${ownMarksCall('c', 'p', 'part')}
   // (oreilles un peu plus sombres que la tête : elles s'en détachent, surtout tombantes)
   c *= 1.0 - 0.12 * ear;
   // Robes sombres : tour des yeux et arête du museau un peu éclaircis (le visage se lit au lieu d'un masque noir).
@@ -1234,7 +1249,7 @@ if (cOn > 0.5) {
   // L'œil du shiba, peint dans la peau (dogEyes.js).
   if (eyeK > 0.5) {
     float side = sign(vCmpPos.x - cMisc.x);
-    diffuseColor.rgb = cmpEyePaint(normalize(vCmpPos - vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z)), side, cIris, cmpEyeTh);
+    diffuseColor.rgb = cmpEyePaint(normalize(vCmpPos - vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z)), side, side > 0.0 ? cIris : cIrisR, cmpEyeTh);
     cmpEyeK = 1.0;
   }
 }`;
@@ -1309,7 +1324,7 @@ if (cOn > 0.5 && cRole > 0.5) {
 const EYE_KEEP_F = /* glsl */ `
 float side = sign(vEyeP.x - cMisc.x);
 float cmpEyeTh;
-diffuseColor.rgb = cmpEyePaint(normalize(vEyeP - vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z)), side, cIris, cmpEyeTh);`;
+diffuseColor.rgb = cmpEyePaint(normalize(vEyeP - vec3(cMisc.x + side * cEye.x, cEye.y, cEye.z)), side, side > 0.0 ? cIris : cIrisR, cmpEyeTh);`;
 
 // Rugosité qui suit les mèches : le dessus des mèches luit un peu plus que les creux (le poil n'est pas une surface
 // unie), au-dessus du plancher du poil sec.
@@ -1560,18 +1575,18 @@ export function coatMaterial(src, shared, opts) {
   if (opts.role === 'keep') {
     // (yeux du jack, maillage à part)
     mat.onBeforeCompile = (sh) => {
-      for (const name of ['cIris', 'cEye', 'cMisc']) sh.uniforms[name] = uniforms[name];
+      for (const name of ['cIris', 'cIrisR', 'cEye', 'cMisc']) sh.uniforms[name] = uniforms[name];
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 cmpRest;\nvarying vec3 vEyeP;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeP = cmpRest;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform vec4 cIris;\nuniform vec4 cEye;\nuniform vec4 cMisc;\nvarying vec3 vEyeP;\n${EYE_PAINT_F}`)
+        .replace('#include <common>', `#include <common>\nuniform vec4 cIris;\nuniform vec4 cIrisR;\nuniform vec4 cEye;\nuniform vec4 cMisc;\nvarying vec3 vEyeP;\n${EYE_PAINT_F}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_KEEP_F}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${eyeNormalF('cmpEyeTh')}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${eyeGlowF('1.0')}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${EYE_WET_F}`);
     };
-    mat.customProgramCacheKey = () => 'dog-eye-v6';
+    mat.customProgramCacheKey = () => 'dog-eye-v7';
     return mat;
   }
   withFringe(mat);
@@ -1595,7 +1610,7 @@ export function coatMaterial(src, shared, opts) {
     hideFlatLocks(sh);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v43|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v44|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

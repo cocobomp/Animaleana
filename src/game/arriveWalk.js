@@ -38,7 +38,8 @@ export function walkStep(who, goal, { dt, world, run, beyond = 0 }) {
   }
   who.speed += (want - who.speed) * Math.min(1, dt * EASE);
   if (who.speed <= 0.02) return;
+  const from = { x: p.x, z: p.z };
   p.x += Math.sin(who.heading) * who.speed * dt;
   p.z += Math.cos(who.heading) * who.speed * dt;
-  world.resolveCollisions(p, RADIUS);
+  world.resolveCollisions(p, RADIUS, { from });
 }

@@ -23,6 +23,7 @@ import { GEAR, freeSaddle } from '../../sim/gear.js';
 import { saddleStand } from '../../game/care/tackProps.js';
 import { STALL } from '../../game/care/stall.js';
 import { nicker, snort } from './feed3d.js';
+import { saddlePieces } from './saddlePieces.js';
 import { v3, owner, rigidGear, impatience, stagePill, afterLife, smooth, dist2 } from './horse3dKit.js';
 
 const PAUSE = 0.9;
@@ -75,25 +76,23 @@ export function saddle3dGame(ctx) {
     }
   }
   const gear = rigidGear(sc, { saddle: real.saddle, pad: real.pad ?? undefined });
-  const nPad = 2; // (horsePad : le tapis matelassé et son passepoil)
-  const meshes = gear.meshes;
-  const girth = meshes[meshes.length - 1];
+  const { pad, saddle, girths } = saddlePieces(gear.meshes);
   const padCarrier = new THREE.Group();
   const saddleCarrier = new THREE.Group();
   body.add(padCarrier, saddleCarrier);
-  meshes.forEach((mesh, i) => (i < nPad ? padCarrier : saddleCarrier).add(mesh));
+  padCarrier.add(...pad);
+  saddleCarrier.add(...saddle);
   sc.pickable(padCarrier, 'pad');
   sc.pickable(saddleCarrier, 'saddle');
   // La sangle : un tour sous le ventre ; lâche, elle pend (agrandie vers le bas autour de son point haut).
   const zG = dims.zGirth ?? zSeat + dims.L * 0.13;
   const girthC = v3(0, (md.y0 ?? 1) - dims.R * 0.2, zG);
-  girth.visible = false;
-  for (const mesh of meshes) if (mesh.userData.girthBuckle) mesh.visible = false;
+  for (const mesh of girths) mesh.visible = false;
   // La sangle de la scène : celle du jeu est rigide ici (sans skinGear) et flottait sur le flanc, devant le quartier.
   // On la refait sur la peau du cheval (rayons sur la copie figée de sa pose) : elle sort de sous le quartier, côté
   // avant-bas, avec ses deux boucles, descend en biais jusqu'au passage de sangle derrière le coude, passe sous le
   // ventre et remonte de l'autre côté. Lâche, elle pend sous le ventre ; serrée, elle le touche.
-  const girthSet = girthOnSkin(sc, { body, girthMat: girth.material, carrier: saddleCarrier, skip: new Set([girth, ...meshes.slice(0, nPad), ...meshes.filter((x) => x.userData.girthBuckle)]), zG, R: dims.R, y0: md.y0 ?? 1, wide: GEAR[real.saddle.item]?.discipline === 'western', own });
+  const girthSet = girthOnSkin(sc, { body, girthMat: girths.at(-1).material, carrier: saddleCarrier, skip: new Set(girths), zG, R: dims.R, y0: md.y0 ?? 1, wide: GEAR[real.saddle.item]?.discipline === 'western', own });
   body.add(girthSet.group);
   girthSet.group.visible = false;
 

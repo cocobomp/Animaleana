@@ -3,7 +3,7 @@
 //   pour ouvrir les petits boulots (où l'on voit l'objectif, la série et ce que rapporte chaque boulot). Au téléphone :
 //   « 🪙 120 🚧 » (le prix reste dans la carte de la tirelire et dans l'info-bulle).
 // - Quand on gagne des pièces (n'importe où : boulot, client, concours…), elles volent jusqu'au compteur et un
-//   « +25 » s'envole : un petit moment fêté (seulement « +25 » si l'appareil demande moins d'animations). Gagnées
+//   « +25 » s'allume à côté : un petit moment fêté (seulement « +25 » si l'appareil demande moins d'animations). Gagnées
 //   pendant que le compteur est caché (concours, spectacle, mini-jeu, fenêtre), elles attendent qu'il revienne et
 //   partent du bouton touché (« Continuer »).
 // - 🎉 celebrate : un mot de fête (« Bravo ! », « 🔥 3 jours de suite ! », « Journée complète ! », « Défi réussi ! »,
@@ -251,10 +251,13 @@ function coinWord(n) {
 
 /**
  * 🪙 Des pièces partent de l'endroit touché (ou du milieu de l'écran) et volent jusqu'au compteur, qui saute ; un
- * « +n » s'envole sous le compteur. Avec un mot (opts { word, big, from } : voir celebrate), le mot apparaît d'abord
+ * « +n » s'allume juste à droite du compteur, dans la barre : dessous, la bulle du guide et les messages le cachaient
+ * (un seul à la fois : deux gains de suite s'y additionnent). Avec un mot (opts { word, big, from } : voir celebrate), le mot apparaît d'abord
  * là d'où partent les pièces, puis vole avec elles. Moins d'animations : le mot sur place et le « +n », sans pièces.
  * Rien si le compteur est caché (updateCoinChip garde alors le gain pour plus tard).
  */
+const PLUS_OVERLAP = 5; // (px : le compteur finit par un peu de vide)
+let plus = null; // le « +n » à l'écran, et combien il annonce : { el, n }
 export function coinBurst(ui, n, { word = '', big = false, from = null } = {}) {
   watchTaps();
   const target = ui.hudCoin;
@@ -265,11 +268,14 @@ export function coinBurst(ui, n, { word = '', big = false, from = null } = {}) {
   const at = startPoint(from);
   const anim = canAnimate();
   const lead = word && anim ? 380 : 0; // (le mot d'abord, puis les pièces s'envolent avec lui)
-  const plus = h('span', { class: 'coin-plus', 'aria-hidden': 'true', style: { top: `${r.bottom + 2}px`, animationDelay: `${lead}ms` } }, `+${n} 🪙`);
-  document.body.append(plus);
-  plus.style.left = `${clamp(r.left, 6, innerWidth - plus.offsetWidth - 6)}px`; // (jamais hors de l'écran à droite)
-  plus.addEventListener('animationend', () => plus.remove());
-  setTimeout(() => plus.remove(), 5000); // (au cas où l'animation ne finit pas : onglet caché…)
+  const sum = plus?.el.isConnected ? plus.n + n : n;
+  const pill = h('span', { class: 'coin-plus', 'aria-hidden': 'true', style: { top: `${ty}px`, animationDelay: `${lead}ms` } }, `+${sum} 🪙`);
+  plus?.el.remove();
+  plus = { el: pill, n: sum };
+  document.body.append(pill);
+  pill.style.left = `${clamp(r.right - PLUS_OVERLAP, 6, innerWidth - pill.offsetWidth - 6)}px`; // (jamais hors de l'écran à droite)
+  pill.addEventListener('animationend', () => pill.remove());
+  setTimeout(() => pill.remove(), 5000); // (au cas où l'animation ne finit pas : onglet caché…)
   const bump = () => { target.classList.remove('bump'); void target.offsetWidth; target.classList.add('bump'); };
   if (word) showWord({ word, big }, at, anim ? { x: tx, y: ty } : null);
   if (!anim) return bump();

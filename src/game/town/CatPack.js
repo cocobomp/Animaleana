@@ -130,7 +130,7 @@ export class CatPack {
     const h = player.heading + Math.PI / 2;
     const out = DOWN.left + i * DOWN.step;
     const to = new THREE.Vector3(player.position.x + Math.sin(h) * out, 0, player.position.z + Math.cos(h) * out);
-    world.resolveCollisions(to, 0.2);
+    world.resolveCollisions(to, 0.2, { from: player.position });
     to.y = world.heightAt(to.x, to.z);
     e.root.rotation.set(0, e.heading, 0);
     e.bagged = false;

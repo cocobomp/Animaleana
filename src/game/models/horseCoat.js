@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { horseTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { addFarCoat } from './farCoat.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
@@ -20,6 +21,9 @@ import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
 
 // Parties du maillage (attribut hPart) : le shader choisit la couleur selon la partie.
+/** Réglages que leur propre code déclare déjà dans le shader (ownMarks.js). */
+const DECLARED_ELSEWHERE = new Set(Object.keys(makeMarkUniforms()));
+
 export const PART = { body: 0, head: 1, leg0: 2, hoof: 6, skin: 7, ear: 8 };
 
 const NOISE = /* glsl */ `
@@ -497,6 +501,7 @@ ${NATURAL_BODY}
     c = mix(c, hWhite, face);
   }
 
+  ${ownMarksCall('c', 'P', 'vec4(isEar, 0.0, headW, isLeg)')}
   // Bout du nez : peau fine, foncée (rosée sous une marque blanche), lèvres et commissures.
   vec3 skin = mix(hSkin, vec3(0.72, 0.52, 0.5), clamp(face * 1.5, 0.0, 1.0));
   c = mix(c, mix(c, skin, 0.75), muzzleZone * (1.0 - smoothstep(0.0, 0.05, hl.y + 0.02 - (hl.z - 0.9) * 0.6)) );
@@ -948,6 +953,7 @@ export function coatMaterial(look, build, breed = null, real = null) {
     : new THREE.Color(1, 1, 1).lerp(new THREE.Color(1, 0.86, 0.6), 0.75 * gold);
   const spots = tr.leopard > 0 || tr.blanket > 0;
   const u = {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     ...bellyUniforms(), // (ventre d'une jument qui attend un poulain, roundBelly.js)
     ...wetUniforms(), // (un poulain qui vient de naître, wetCoat.js)
     hCoat: { value: black0 ? coat.clone().lerp(BLACK_FLOOR, 0.5) : coat },
@@ -1089,7 +1095,7 @@ vHHL = hHL;
     addWet(sh, { isDeclared: true });
     sh.fragmentShader = def + sh.fragmentShader
       .replace('#include <common>', `#include <common>
-${Object.keys(u).map((k) => `uniform ${u[k].value.isVector4 ? 'vec4' : u[k].value.isColor || Array.isArray(u[k].value) ? 'vec3' : 'float'} ${k};`).join('\n')}
+${Object.keys(u).filter((k) => !DECLARED_ELSEWHERE.has(k)).map((k) => `uniform ${u[k].value.isVector4 ? 'vec4' : u[k].value.isColor || Array.isArray(u[k].value) ? 'vec3' : 'float'} ${k};`).join('\n')}
 varying vec3 vHPos;
 varying vec3 vHNrm;
 flat varying float vHPart; // pas d'interpolation entre deux parties (sinon : fausses balzanes aux bords)
@@ -1117,6 +1123,7 @@ ${NOISE}
 ${GRAIN_GLSL}
 ${HEAD_RELIEF_GLSL}
 ${FORE_GLSL}
+${OWN_MARKS_F}
 ${DARK_FUR_F}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 ${SATIN_DIRECT}
@@ -1147,7 +1154,7 @@ ${HAIR_BUMP}`);
     addFarCoat(sh, { species: 'horse' });
     sh.fragmentShader = horseTrim.trim(sh.fragmentShader, u);
   };
-  m.customProgramCacheKey = () => `horsecoat6${high ? 'p' : 's'}${real ? 'r' : ''}|${horseTrim.keyOf(u)}`;
+  m.customProgramCacheKey = () => `horsecoat7${high ? 'p' : 's'}${real ? 'r' : ''}|${horseTrim.keyOf(u)}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

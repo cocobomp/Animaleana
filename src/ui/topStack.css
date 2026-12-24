@@ -1,0 +1,87 @@
+/* 📱 Le haut de l'écran : une carte et un message court à la fois (src/ui/topStack.js les place). Chargée après
+   src/ui/phone.css. Ce qui attend son tour est caché tout à fait, jamais à moitié effacé sous un autre. */
+.waits { display: none !important; }
+
+/* (la fiche d'arrivée d'un voyage : les messages passaient sur son titre, ils attendent son « OK ») */
+body.trip-report #toasts { visibility: hidden; }
+
+/* (il arrive en fondu quand vient son tour) */
+.ride-card, .status-chip { transition: opacity 0.2s var(--ease-out); }
+@starting-style { #quest-tracker, .ride-card, .status-chip { opacity: 0; } }
+
+@media (max-width: 640px), (max-height: 480px) {
+  /* ---------- un petit mot du guide, une quête touchée : le nom, une phrase, les boutons ; sans le chien */
+  #tuto-bubble.quest-bubble { padding: 4px 4px 8px 12px; }
+  #tuto-bubble.quest-bubble .tuto-guide, #tuto-bubble.quest-bubble .tuto-top > :not(.qb-close) { display: none; }
+  #tuto-bubble.quest-bubble .tuto-main { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 4px; }
+  #tuto-bubble.quest-bubble .tuto-top { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+  #tuto-bubble.quest-bubble .tuto-main > :not(.tuto-top, .qb-actions) { grid-column: 1; }
+  #tuto-bubble.quest-bubble .qb-title { padding-top: 6px; font-size: 0.95rem; line-height: 1.25; }
+  #tuto-bubble.quest-bubble .tuto-hint { font-size: 0.85rem; line-height: 1.25; }
+  #tuto-bubble.quest-bubble .qb-actions { grid-column: 1 / -1; flex-wrap: nowrap; margin: 4px 4px 0 0; }
+  #tuto-bubble.quest-bubble .qb-btn { min-width: 0; padding: 0 8px; }
+  /* (✕ est là : pas de « OK » en plus) */
+  #tuto-bubble.quest-bubble .qb-btn.primary ~ .qb-ok { display: none; }
+  /* Un petit mot : la suite et son bouton côte à côte. */
+  #tuto-bubble.quest-bubble.is-note .tuto-main { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #tuto-bubble.quest-bubble.is-note .tuto-top { grid-column: 3; grid-row: 1; }
+  #tuto-bubble.quest-bubble.is-note .qb-title { grid-column: 1 / span 2; }
+  #tuto-bubble.quest-bubble.is-note .qb-actions { grid-column: 2 / -1; grid-row: 2; margin: 0 4px 0 0; align-self: center; }
+  /* Plus haute que le tiers de l'écran : le nom et les boutons. */
+  #tuto-bubble.quest-bubble.tight .tuto-main > :is(.tuto-hint:not(.qb-block, .qb-where), .qb-switch) { display: none; }
+  #tuto-bubble.tight:not(.quest-bubble) .tuto-text { font-size: 0.92rem; line-height: 1.22; }
+
+  /* ---------- « Ta balade » : le temps, les allures, deux lignes ; en haut, comme les autres cartes */
+  /* (elle vient d'en haut : d'en bas, elle passait un instant sur le message) */
+  .ride-card { bottom: auto; gap: 2px; padding: 8px 14px 10px; font-size: 0.85rem; line-height: 1.2; animation-name: rc-in-top; }
+  .ride-card :is(.rc-goal, .rc-day, .rc-untack), .ride-card .rc-line:not(.hot, .rc-best) ~ .rc-line:not(.hot, .rc-best) ~ .rc-line:not(.hot, .rc-best) { display: none; }
+  .ride-card .rc-bar { height: 16px; }
+  .ride-card .rc-bar span { line-height: 16px; font-size: 0.7rem; }
+  .ride-card.out { transform: translate(-50%, -12px); }
+
+  /* ---------- un événement : quoi faire, où on en est, « Y aller » (la fenêtre du début a déjà tout dit) */
+  #ev-banner { padding: 4px 6px 8px 12px; border-width: 2px; }
+  #ev-banner > .ev-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+  .ev-card > :is(.ev-head, .ev-text) { grid-column: 1 / -1; }
+  .ev-card > .ev-go { grid-column: 2; min-height: 44px; margin-right: 6px; padding: 0 14px; gap: 8px; font-size: 1rem; }
+  .ev-card > .ev-prog[hidden] + .ev-go { grid-column: 1 / -1; }
+  .ev-emoji { font-size: 1.5rem; }
+  .ev-title { font-size: 0.95rem; }
+  .ev-left { font-size: 0.8rem; }
+  .ev-text { font-size: 0.9rem; line-height: 1.25; }
+  .ev-prog { gap: 6px; font-size: 0.85rem; }
+
+  /* ---------- la pastille : deux lignes plutôt qu'un texte coupé */
+  #status-bar > .status-chip > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 1.15; }
+}
+
+/* Debout, le guide montre ⏩ : sous l'heure, ses seules commandes ; la bulle, dessous, reste dans le tiers haut. */
+@media (max-width: 640px) {
+  body:has(#tuto-bubble:not([hidden], .quest-bubble)) .hud-more > :not(.time-bar) { display: none; }
+}
+
+/* Couché : à côté de la carte d'infos. */
+@media (max-height: 480px) and (min-width: 641px) {
+  #tuto-bubble.quest-bubble { padding-bottom: 6px; }
+  .ride-card { gap: 0; padding: 6px 12px; font-size: 0.8rem; }
+  .ride-card .rc-stamps { margin: 0; }
+  .ride-card .rc-stamps ~ .hot { display: none; }
+  .ev-card > .ev-text { display: none; }
+  #quest-tracker .qt-title { -webkit-line-clamp: 2; line-clamp: 2; }
+  .toast { font-size: 0.85rem; padding: 6px 10px; }
+  /* (une fiche ouverte ne laisse qu'une bande étroite : la pastille revient quand on la ferme) */
+  body.panel-open #status-bar > .status-chip { display: none; }
+}
+
+/* (couché, ou petit téléphone debout : « Ta balade » sans la barre des allures) */
+@media (max-height: 700px) and (max-width: 640px), (max-height: 480px) {
+  .ride-card { gap: 0; padding: 6px 12px 8px; }
+  .ride-card .rc-bar { display: none; }
+}
+
+@keyframes rc-in-top { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ride-card { animation-name: mg-fade; }
+  .ride-card.out { transform: translate(-50%, 0); }
+}

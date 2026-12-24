@@ -2,18 +2,23 @@
 // le cadre de la photo (src/ui/photoFrame.js).
 import { describe, expect, it, vi } from 'vitest';
 
+import { askPhotoPet, photoPetAvailable } from '../src/cloud/photoPet.js';
+import { t } from '../src/i18n.js';
 import { createAnimal } from '../src/sim/animal.js';
 import { resolveLook } from '../src/sim/baseLook.js';
+import { buildingActions } from '../src/sim/buildings.js';
 import { colourGap, toFurColour } from '../src/sim/coatColors.js';
 import { isCross } from '../src/sim/crossBreed.js';
 import { photoLook, readFinding, tintLook } from '../src/sim/photoPet.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { salePrice } from '../src/sim/sale.js';
 import { SPECIES } from '../src/sim/species.js';
-import { askPhotoPet, photoPetAvailable } from '../src/cloud/photoPet.js';
 import { lookThumbSpec, animalThumbSpec } from '../src/ui/animalPic.js';
+import { crossStrip } from '../src/ui/crossPicker.js';
 import { coatName } from '../src/ui/names.js';
 import { placePhoto, visiblePart } from '../src/ui/photoFrame.js';
+import { photoPetCard } from '../src/ui/photoPet.js';
+import { installFakeDom } from './helpers/fakeDom.js';
 
 const found = (over = {}) => ({ species: 'dog', breed: 'cocker', colour: 0, breed2: null, fur: [0xe3c18d, 0xc4a474], young: false, ...over });
 const CREAM = 0xe3c18d;
@@ -126,6 +131,22 @@ describe('l\'envoi', () => {
     expect(photoPetAvailable({ protocol: 'https:' })).toBe(true);
     expect(photoPetAvailable({ protocol: 'file:' })).toBe(false);
     expect(photoPetAvailable(undefined)).toBe(false);
+  });
+
+  it('son bouton : la première vignette de l\'animalerie, et une touche du bâtiment ; aucun des deux dans l\'appli', () => {
+    installFakeDom({ width: 390, height: 844 });
+    const ui = { game: {} };
+    const site = globalThis.location;
+    globalThis.location = { protocol: 'https:' };
+    const [own, cross] = crossStrip(ui, 'dog', photoPetCard(ui)).children;
+    expect([own.textContent, cross.textContent].map((s) => s.includes(t('pp_card')))).toEqual([true, false]);
+    globalThis.location = { protocol: 'capacitor:' };
+    expect(photoPetCard(ui)).toBeNull();
+    expect(crossStrip(ui, 'dog', null).children[0].textContent).toContain(t('cross_card'));
+    globalThis.location = site;
+    const ids = buildingActions('petshop', { home: true, hour: 14 }).map((x) => x.id);
+    expect(ids.slice(0, 2)).toEqual(['shop', 'photoPet']);
+    expect(t('do_photoPet')).not.toBe('do_photoPet');
   });
 
   it('envoie la photo seule : ni compte, ni cookie', async () => {

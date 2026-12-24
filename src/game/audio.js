@@ -77,6 +77,13 @@ const NOTE = {
 };
 const BELL_PARTIALS = [[1, 1], [2, 0.35], [3.01, 0.12]];
 
+// Hauteur de la voix : un chiot ou un chaton (AnimalEntity.speak : bébé 1,6, jeune 1,25), un nouveau-né (birthFamily.js : 1,75).
+const YOUNG_VOICE = 1.2;
+const KITTEN_VOICE = 1.5;
+const NEWBORN_VOICE = 1.7;
+// Mouettes de la plage : une voix de temps en temps (s), jamais deux à la fois.
+const GULL_WAIT = { least: 6, more: 14 };
+
 // Bruits des corvées : famille, volume, vitesse, intervalle minimal (s) entre deux.
 const CHORES = {
   sweep: { family: 'broom', gain: 0.5, rate: 1, every: 0.45 },
@@ -87,7 +94,7 @@ const CHORES = {
 };
 
 /**
- * Le vrai cri d'une espèce selon l'humeur : { family, gain, rate } ou null (le son fabriqué prend alors la main).
+ * Le vrai cri d'une espèce selon l'humeur : { family, gain, rate }, ou null (elle se tait).
  * r : hasard dans [0, 1[ ; p : hauteur (1 = adulte, plus = bébé).
  */
 function voiceSample(species, mood, r, p) {
@@ -100,12 +107,15 @@ function voiceSample(species, mood, r, p) {
       if (r < 0.45) return { family: 'horse-nicker', gain: 0.55 };
       return r < 0.6 ? { family: 'horse-snort', gain: 0.45 } : { family: 'horse-neigh', gain: 0.4 };
     case 'dog':
-      return sad ? { family: 'dog-whine', gain: 0.45 } : { family: 'dog-bark', gain: 0.42 };
+      if (p > NEWBORN_VOICE) return { family: 'dog-whine', gain: 0.3, rate: 0.85 }; // (il geint, il n'aboie pas encore)
+      if (sad) return { family: 'dog-whine', gain: 0.45 };
+      return p > YOUNG_VOICE ? { family: 'dog-small', gain: 0.32, rate: 0.87 } : { family: 'dog-bark', gain: 0.42 };
     case 'cat':
+      if (p >= KITTEN_VOICE) return { family: 'kitten', gain: 0.3, rate: 0.76 };
       if (sad) return { family: 'cat-sad', gain: 0.45 };
       if (happy && r < 0.5) return { family: 'cat-purr', gain: 0.55 };
       return { family: 'cat-meow', gain: 0.42 };
-    case 'rabbit': // presque muet : un coup de patte de temps en temps, sinon le petit reniflement fabriqué
+    case 'rabbit': // presque muet : un coup de patte de temps en temps
       return !sad && !happy && r < 0.35 ? { family: 'rabbit-thump', gain: 0.4 } : null;
     case 'sheep':
       return { family: 'sheep', gain: 0.42, rate: sad ? 0.9 : 1 };
@@ -729,96 +739,15 @@ export class Audio {
     return true;
   }
 
-  /** Programme la voix et renvoie sa durée (s). */
+  /** Joue le vrai cri et renvoie sa durée (s) ; 0 tant qu'il n'est pas chargé : le silence plutôt qu'une voix de synthèse. */
   voice(species, mood, { pitch = 1, gain = 1 } = {}) {
-    const c = this.ctx;
-    const d = this.sfx;
-    const t = c.currentTime;
     const p = Math.max(0.5, Math.min(2.2, pitch));
-    const v = Math.max(0, Math.min(1, gain));
-    const sad = mood === 'sad' || mood === 'sick';
-    const happy = mood === 'happy';
     const sick = mood === 'sick';
-    const g = (x) => x * v * (sick ? 0.6 : 1);
-    const r = (this.clock() * 3.1) % 1;
-    const real = voiceSample(species, mood, r, p);
-    if (real) {
-      const rate = Math.pow(p, 0.6) * (real.rate ?? 1) * (0.97 + ((this.clock() * 7.9) % 1) * 0.06);
-      const dur = this.sample(d, real.family, { t, gain: g(real.gain), rate, lowpass: sick ? 1600 : undefined });
-      if (dur) return dur;
-    }
-    switch (species) {
-      case 'horse': {
-        if (sad) { // hennissement plaintif, plus bas et plus lent
-          this.tone(d, { type: 'sawtooth', f: 480 * p, curve: [[0.2, 640 * p], [0.95, 330 * p]], dur: 1, gain: g(0.14), t, attack: 0.06, release: 0.3, vibrato: { rate: 7, depth: 18 * p }, filter: { type: 'bandpass', f: 1100, q: 0.8 } });
-          return 1;
-        }
-        if (happy || r < 0.5) { // petit hennissement doux (« nicker »), gorge qui vibre
-          this.tone(d, { type: 'sawtooth', f: (happy ? 230 : 190) * p, curve: [[0.4, 140 * p]], dur: 0.45, gain: g(0.2), t, attack: 0.03, release: 0.15, vibrato: { rate: 24, depth: 28 * p }, filter: { type: 'lowpass', f: 900, q: 1 } });
-          return 0.45;
-        }
-        this.tone(d, { type: 'sawtooth', f: 700 * p, curve: [[0.15, 1100 * p], [0.7, 600 * p]], dur: 0.75, gain: g(0.16), t, attack: 0.04, release: 0.2, vibrato: { rate: 14, depth: 40 * p }, filter: { type: 'bandpass', f: 1300, q: 0.8 } });
-        return 0.75;
-      }
-      case 'dog': {
-        if (sad) { // gémissement
-          this.tone(d, { f: 600 * p, curve: [[0.25, 920 * p], [0.6, 640 * p]], dur: 0.62, gain: g(0.12), t, attack: 0.05, release: 0.2, vibrato: { rate: 6, depth: 14 } });
-          return 0.62;
-        }
-        const n = happy ? 2 : 1;
-        for (let i = 0; i < n; i++) {
-          this.tone(d, { type: 'sawtooth', f: (happy ? 560 : 480) * p, curve: [[0.11, 240 * p]], dur: 0.13, gain: g(0.26), t: t + i * 0.22, attack: 0.008, release: 0.05, filter: { type: 'bandpass', f: 950 * Math.sqrt(p), q: 1.2 } });
-        }
-        return 0.13 + (n - 1) * 0.22;
-      }
-      case 'cat': {
-        if (sad) {
-          this.tone(d, { type: 'triangle', f: 400 * p, curve: [[0.25, 520 * p], [0.85, 300 * p]], dur: 0.9, gain: g(0.12), t, attack: 0.06, release: 0.25, vibrato: { rate: 5, depth: 10 }, filter: { type: 'bandpass', f: 1400, q: 0.7 } });
-          return 0.9;
-        }
-        if (happy) { // « mrrp » court et clair
-          this.tone(d, { type: 'triangle', f: 450 * p, curve: [[0.22, 720 * p]], dur: 0.25, gain: g(0.14), t, attack: 0.02, release: 0.08, vibrato: { rate: 30, depth: 12 }, filter: { type: 'bandpass', f: 1600, q: 0.8 } });
-          return 0.25;
-        }
-        this.tone(d, { type: 'triangle', f: 520 * p, curve: [[0.18, 760 * p], [0.5, 420 * p]], dur: 0.55, gain: g(0.14), t, attack: 0.04, release: 0.15, vibrato: { rate: 5, depth: 12 }, filter: { type: 'bandpass', f: 1500, q: 0.7 } });
-        return 0.55;
-      }
-      case 'rabbit': { // presque muet : petit reniflement, ou un couinement très doux
-        if (sad) {
-          this.tone(d, { f: 1500 * p, curve: [[0.3, 1150 * p]], dur: 0.32, gain: g(0.05), t, attack: 0.03, release: 0.1 });
-          return 0.32;
-        }
-        if (happy) {
-          this.tone(d, { f: 2200 * p, curve: [[0.07, 2700 * p]], dur: 0.08, gain: g(0.045), t, attack: 0.005, release: 0.03 });
-          return 0.08;
-        }
-        this.burst(d, { t, dur: 0.07, gain: g(0.06), attack: 0.01, filter: { type: 'bandpass', f: 1800, q: 1.5 } });
-        this.burst(d, { t: t + 0.13, dur: 0.06, gain: g(0.05), attack: 0.01, filter: { type: 'bandpass', f: 2000, q: 1.5 } });
-        return 0.2;
-      }
-      case 'sheep': {
-        const f = (sad ? 280 : happy ? 380 : 330) * p;
-        const dur = sad ? 0.9 : happy ? 0.5 : 0.7;
-        this.tone(d, { type: 'sawtooth', f, curve: [[dur * 0.3, f * 1.08], [dur, f * 0.9]], dur, gain: g(0.18), t, attack: 0.05, release: 0.15, vibrato: { rate: sad ? 6 : 9, depth: 30 * p }, filter: { type: 'bandpass', f: 700 * Math.sqrt(p), q: 1 } });
-        return dur;
-      }
-      case 'goat': {
-        const f = (sad ? 380 : happy ? 520 : 450) * p;
-        const dur = sad ? 0.8 : happy ? 0.4 : 0.5;
-        this.tone(d, { type: 'sawtooth', f, curve: [[dur * 0.25, f * 1.1], [dur, f * 0.85]], dur, gain: g(0.16), t, attack: 0.04, release: 0.12, vibrato: { rate: sad ? 8 : 13, depth: 45 * p }, filter: { type: 'bandpass', f: 1000 * Math.sqrt(p), q: 1.2 } });
-        return dur;
-      }
-      case 'cow': {
-        const f = (sad ? 100 : happy ? 140 : 120) * p;
-        const dur = sad ? 1.5 : happy ? 0.8 : 1.2;
-        this.tone(d, { type: 'sawtooth', f, curve: [[dur * 0.25, f * 1.25], [dur, f * 0.88]], dur, gain: g(0.26), t, attack: 0.08, release: 0.35, vibrato: { rate: 5, depth: 6 }, filter: { type: 'lowpass', f: 600 * Math.sqrt(p), q: 1 } });
-        return dur;
-      }
-      default: { // espèce inconnue : petit cri neutre
-        this.tone(d, { type: 'triangle', f: 600 * p, curve: [[0.2, 500 * p]], dur: 0.25, gain: g(0.1), t });
-        return 0.25;
-      }
-    }
+    const real = voiceSample(species, mood, (this.clock() * 3.1) % 1, p);
+    if (!real) return 0;
+    const rate = Math.pow(p, 0.6) * (real.rate ?? 1) * (0.97 + ((this.clock() * 7.9) % 1) * 0.06);
+    const level = real.gain * Math.max(0, Math.min(1, gain)) * (sick ? 0.6 : 1);
+    return this.sample(this.sfx, real.family, { t: this.ctx.currentTime, gain: level, rate, lowpass: sick ? 1600 : undefined });
   }
 
   // ---------------------------------------------------------------- ambiance
@@ -1032,42 +961,26 @@ export class Audio {
     return { g, filter, nodes: [filter] };
   }
 
-  /** Oiseaux : petits sifflets programmés au fil du temps (aucun nœud permanent à part le volume). */
+  /** Oiseaux du jour, ou mouettes à la plage. Tant que l'enregistrement n'est pas là : le silence, pas de sifflets de synthèse. */
   makeBirds(c, s) {
     const real = s.biome === 'beach' ? null : this.makeLoop(c, 'amb-birds', 0.55);
     if (real) return real;
     const g = this.track(c.createGain());
     g.gain.value = 0;
-    const l = { g, nodes: [], density: 0.5, gull: s.biome === 'beach' };
-    const next = () => {
-      l.timer = this.after(600 + ((this.clock() * 97) % 1) * 3400 / Math.max(0.2, l.density), () => {
-        if (this.layers.birds !== l) return;
-        if (this.ready()) this.chirp(l);
-        next();
-      });
-    };
-    next();
+    const l = { g, nodes: [], density: 0.5 };
+    if (s.biome === 'beach') this.planGull(l);
     return l;
   }
 
-  chirp(l) {
-    const c = this.ctx;
-    const t = c.currentTime;
-    const r = (k) => ((this.clock() * k) % 1);
-    const pan = r(5.3) * 1.6 - 0.8;
-    const vol = 0.35 + r(7.7) * 0.65;
-    if (l.gull && r(2.9) < 0.5) { // mouette : « kyaa » descendant
-      this.tone(l.g, { type: 'sawtooth', f: 1100, curve: [[0.08, 1400], [0.45, 800]], dur: 0.45, gain: 0.07 * vol, t, attack: 0.03, release: 0.2, pan, filter: { type: 'bandpass', f: 1800, q: 1.5 } });
-      return;
-    }
-    // Un sifflet de 2 à 4 notes aiguës, chacune avec un petit glissando.
-    const base = 2300 + r(3.7) * 1800;
-    const n = 2 + Math.floor(r(1.9) * 3);
-    for (let i = 0; i < n; i++) {
-      const f = base * (1 + (r(11.1 + i) - 0.5) * 0.3);
-      const up = r(4.4 + i) < 0.5;
-      this.tone(l.g, { f, curve: [[0.07, up ? f * 1.25 : f * 0.8]], dur: 0.08 + r(6.1 + i) * 0.05, gain: 0.08 * vol, t: t + i * 0.13, attack: 0.01, release: 0.03, pan });
-    }
+  /** La prochaine mouette, un peu partout autour de la joueuse. */
+  planGull(l) {
+    const r = (k) => (this.clock() * k) % 1;
+    const wait = (GULL_WAIT.least + r(97) * GULL_WAIT.more) / Math.max(0.3, l.density);
+    l.timer = this.after(wait * 1000, () => {
+      if (this.layers.birds !== l) return;
+      if (this.ready()) this.sample(l.g, 'gull', { gain: 0.16 + r(7.7) * 0.22, rate: 0.95 + r(3.7) * 0.1, pan: r(5.3) * 1.6 - 0.8 });
+      this.planGull(l);
+    });
   }
 
   /** Grillons : deux sifflets aigus continus hachés en petites impulsions (programmées, sans nœud en plus). */

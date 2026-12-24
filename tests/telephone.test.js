@@ -255,7 +255,7 @@ describe('🐶 la bulle du guide et le suivi de quête, en court', () => {
   });
 
   it('les textes existent en français et en anglais', () => {
-    const keys = ['hand_title', 'hand_right', 'hand_left', 'tuto_more', 'tuto_readShort', 'tuto_move_joyRight', 'tuto_move_joyLeft'];
+    const keys = ['hand_title', 'hand_right', 'hand_left', 'tuto_more', 'tuto_move_joyRight', 'tuto_move_joyLeft'];
     for (const lang of ['fr', 'en']) {
       i18n.setLang(lang);
       for (const k of keys) expect(i18n.t(k), `${lang} ${k}`).not.toBe(k);

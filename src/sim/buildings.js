@@ -115,6 +115,7 @@ const RULES = {
   ],
   petshop: [
     { id: 'shop', icon: '🛒', when: (c) => open(c, 9, 19) },
+    { id: 'photoPet', icon: '📷', when: (c) => open(c, 9, 19) }, // (sur le site seulement : src/ui/actions.js)
     ENTER_AT_HOME,
   ],
   // Sellerie : on y achète et range le matériel, et on entretient le cuir.

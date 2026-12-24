@@ -6,9 +6,7 @@
 import * as THREE from 'three';
 import { ActivitySession, SESSION_TYPES } from './Activities.js';
 import { VisitorEntity } from './Clients.js';
-import { poseAvatar } from './models/avatarModel.js';
-import { stirrupFor } from './models/avatarMotion.js';
-import { rideAlong } from './models/avatarRider.js';
+import { OtherRider } from './models/otherRider.js';
 import { SHOWGROUND } from '../sim/activities.js';
 import {
   ORDERS, ordersFor, lessonPlan, judgeOrder, finalResult, lessonStars, applyLesson, trackAt, trackLength, SCHOOL,
@@ -30,7 +28,6 @@ const LATE = SCHOOL.goodWindow / JUDGE_SPEED; // s après le repère : trop tard
 const TURN_RATE = 2.6; // rad/s : le cheval fait demi-tour
 const ACCEL = 1.8; // part par seconde : il change d'allure en douceur
 const RING_PULSE = 3; // rad/s
-const SEAT = { back: 0.05, hip: 0.78, reinsY: 1.02, reinsZ: 0.36 };
 const FEEDBACK_MS = 900;
 const ENERGY_COST = 10;
 const EXERCISE_GAIN = 20;
@@ -76,24 +73,11 @@ class TeachSession extends ActivitySession {
 
   seatStudent() {
     const g = this.game;
-    const e = this.e;
     this.npc = new VisitorEntity(g, { ...studentOwner(this.student), isRiding: true });
     g.scene.remove(this.npc.root);
-    const avatar = this.npc.avatar;
-    const s = studentScale(this.student);
-    avatar.root.scale.setScalar(s);
-    const md = e.model;
-    const sc = e.scale;
-    const look = this.horse.look;
-    const R = ((md.dims?.R ?? look.bodyR * (look.fluff ?? 1)) * sc) / s;
-    const foot = stirrupFor(R, true, {});
-    e.root.add(avatar.root);
-    avatar.root.rotation.set(0, 0, 0);
-    this.ride = {
-      gait: 0, phase: 0, bob: 0, posting: true, seatY: md.saddleY * sc - SEAT.hip * s, seatZ: -look.bodyLen * sc * SEAT.back,
-      reinsY: SEAT.reinsY, reinsZ: SEAT.reinsZ, footX: foot.x, footY: foot.y, footZ: foot.z, kneeOut: foot.out,
-    };
-    poseAvatar(avatar, 'ride', this.ride);
+    const { avatar } = this.npc;
+    avatar.root.scale.setScalar(studentScale(this.student));
+    this.seat = new OtherRider(this.e, avatar, this.group);
   }
 
   makeRing() {
@@ -204,7 +188,7 @@ class TeachSession extends ActivitySession {
     this.speed += (target - this.speed) * Math.min(1, dt * ACCEL);
     this.s += this.dir * this.speed * dt;
     this.placeHorse(dt);
-    this.animateStudent(dt);
+    this.seat.step(dt);
     // L'enfant au milieu de la carrière regarde le cheval ; la caméra les montre tous les deux.
     const pl = g.player;
     pl.heading = this.lookAtHorse();
@@ -215,13 +199,6 @@ class TeachSession extends ActivitySession {
     // (la barre : la zone verte est le moment où le cheval passe sur le repère, « parfait » en son milieu)
     if (this.askT >= 0) this.hud.setChoiceProgress(Math.min(1, this.askT / (ASK_TIME + LATE)));
     if (this.askT > ASK_TIME + LATE) this.settle('miss');
-  }
-
-  animateStudent(dt) {
-    const r = this.ride;
-    r.gait = this.speed > GAIT_SPEED.walk * 1.4 ? 1 : 0;
-    r.phase += dt * (1.5 + this.speed * 1.1);
-    rideAlong(this.npc.avatar, r, this.e, dt);
   }
 
   /** Le repère : là où sera le cheval quand le temps de la consigne est écoulé. */
@@ -259,8 +236,7 @@ class TeachSession extends ActivitySession {
 
   cleanup() {
     document.body.classList.remove('rs-teaching');
-    const a = this.npc?.avatar;
-    a?.root.parent?.remove(a.root);
+    this.seat?.dispose();
     this.npc?.dispose();
     if (this.e) this.e.speed = 0;
     this.school?.endLesson();

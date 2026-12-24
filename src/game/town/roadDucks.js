@@ -93,8 +93,8 @@ export class DuckCrossing extends RoadEvent {
   chatter(dt) {
     this.quackIn -= dt;
     if (this.quackIn > 0 || this.ahead < -20) return;
-    this.quackIn = 0.35 + Math.random() * 0.7;
-    quack(Math.random() < 0.65);
+    this.quackIn = 0.9 + Math.random() * 1.8;
+    quack();
   }
 
   onHorn() {

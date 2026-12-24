@@ -21,6 +21,10 @@ describe('une personne', () => {
     expect([...everyone({ sex: 'm', isChild: true })].sort()).toEqual(['garcon1', 'garcon2']);
   });
 
+  it('ne monte pas à cheval en jupe', () => {
+    expect([...everyone({ sex: 'f', rides: true })].sort()).toEqual(['femme1', 'femme3']);
+  });
+
   it('ne prend jamais le personnage de la joueuse', () => {
     for (let seed = 0; seed < 40; seed++) expect(castPerson({ sex: 'f', isChild: true, seed }, 'fille1').character).toBe('fille2');
   });

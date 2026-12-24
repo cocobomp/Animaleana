@@ -15,6 +15,8 @@ export const CURL_CHANCE = 0.25;
 /** En miche : ce que le cou descend (rad, os par os) et ce que la tête se relève d'autant, le menton à plat. */
 export const LOAF = { neck: [0.42, 0.42], head: -0.72 };
 const NECK = ['neck1', 'neck2'];
+// Les os autour du milieu de la boule.
+const BALL = ['pelvis', 'neck1', 'toesL', 'toesR'];
 const PITCH = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -75,4 +77,16 @@ export function raiseHead(anim, k) {
   inCat(head, _seen).slerp(_target, k * CURL.upright);
   head.quaternion.copy(inCat(head.parent, _target).invert().multiply(_seen));
   head.updateMatrixWorld(true);
+}
+
+/** Roulé en rond, il n'est plus au-dessus du milieu du chat debout : la tache d'ombre suit son corps et s'arrondit. */
+export function followContact({ model }, k) {
+  const { contact, root } = model;
+  const { standing } = contact.userData;
+  const round = Math.sqrt(standing.x * standing.z);
+  _from.set(0, 0, 0);
+  for (const name of BALL) _from.add(_to.setFromMatrixPosition(model.bone(name).matrixWorld));
+  root.worldToLocal(_from.divideScalar(BALL.length)).multiplyScalar(k);
+  contact.position.set(_from.x, contact.position.y, _from.z);
+  contact.scale.set(standing.x + (round - standing.x) * k, 1, standing.z + (round - standing.z) * k);
 }

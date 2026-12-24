@@ -23,12 +23,12 @@ import { TREAD_GLSL, tread } from './treadGrass.js';
 // écran large voit plus de pré : il y est plus clair).
 const CARPET = {
   high: { near: { side: 1, perM2: 900, wide: 1 }, far: { side: 2, perM2: 300, wide: 1.5, isPlain: true }, split: 9, reach: 19, most: 150000 },
-  low: { near: { side: 1, perM2: 1600, wide: 1.1, isPlain: true }, far: { side: 1.5, perM2: 430, wide: 1.7, isPlain: true }, split: 7, reach: 13, most: 48000 },
+  low: { near: { side: 1, perM2: 1400, wide: 1.15, isPlain: true }, far: { side: 1.5, perM2: 380, wide: 1.8, isPlain: true }, split: 7, reach: 13, most: 44000 },
 };
 const RICHEST = 2; // (la plus grande part du décor : sceneryDetail.js)
 const BLEND = 2.2; // (m : là où un tapis relaie l'autre)
 // Peu de détail : le tapis rétrécit plus qu'il ne s'éclaircit (part de la portée, part des brins, à la part 0).
-const LEAN_DETAIL = { reach: 0.62, blades: 0.6 };
+const LEAN_DETAIL = { reach: 0.62, blades: 0.65 };
 const SEED = 90210;
 // Au-dessus de cette hauteur (m) de la caméra, les brins ne se voient plus : rien à dessiner.
 const MAX_CAMERA_HEIGHT = 12;
@@ -46,8 +46,7 @@ const DRY_SHARE = 0.07;
 const WIDEN = 0.12;
 // L'herbe mouillée perd autant de sa clarté (comme dans terrainMaterial.js).
 const WET_SHADE = 0.32;
-// Reflets du ciel gardés sur un brin ; lumière en plus à contre-jour (le soleil traverse les pointes).
-const SHEEN = 0.35;
+// Lumière en plus à contre-jour (le soleil traverse les pointes).
 const GLOW = 0.7;
 
 /** Une touffe : des brins effilés et penchés, sur spread m de large ; isPlain : un triangle par brin, sinon trois, courbés. */
@@ -171,16 +170,25 @@ const PLANT_BLADE = `vec3 transformed;
   vBlade.a = tip * (1.0 - buried);
 }`;
 
-/** À contre-jour, le soleil traverse les pointes ; de face, un brin renvoie bien moins le ciel qu'un sol lisse. */
-const BLADE_LIGHTS = `#include <lights_fragment_end>
-#if NUM_DIR_LIGHTS > 0
-{
-  float through = max(0.0, dot(-geometryViewDir, directionalLights[0].direction));
-  reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(${f2(1 + GLOW)}, ${f2(1 + GLOW)}, 1.2), through * through * vBlade.a);
+const BLADE_ARGS = 'const in vec3 at, const in vec3 up, const in vec3 toEye, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight light';
+
+/**
+ * La lumière sur un brin (GLSL) : diffuse seulement, sans reflet du ciel ni du soleil (des milliers de brins plus fins
+ * qu'un pixel : chaque calcul compte) ; à contre-jour, le soleil traverse les pointes.
+ */
+const BLADE_LIGHTS = `#include <lights_physical_pars_fragment>
+void bladeSun(const in IncidentLight sun, ${BLADE_ARGS}) {
+  float through = max(0.0, dot(-toEye, sun.direction));
+  vec3 glow = mix(vec3(1.0), vec3(${f2(1 + GLOW)}, ${f2(1 + GLOW)}, 1.2), through * through * vBlade.a);
+  light.directDiffuse += saturate(dot(up, sun.direction)) * sun.color * glow * BRDF_Lambert(material.diffuseColor);
 }
-#endif
-reflectedLight.indirectSpecular *= ${f2(SHEEN)};
-reflectedLight.directSpecular *= ${f2(SHEEN)};`;
+void bladeSky(const in vec3 sky, const in vec3 around, const in vec3 coatSky, ${BLADE_ARGS}) {
+  light.indirectDiffuse += around * BRDF_Lambert(material.diffuseColor);
+}
+#undef RE_Direct
+#define RE_Direct bladeSun
+#undef RE_IndirectSpecular
+#define RE_IndirectSpecular bladeSky`;
 
 /** Branche le placement, le vent, la neige et la couleur du pré sur une MeshStandardMaterial. */
 function carpetShader(sh, uniforms) {
@@ -192,7 +200,8 @@ function carpetShader(sh, uniforms) {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec4 vBlade;')
     .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vBlade.rgb;')
-    .replace('#include <lights_fragment_end>', BLADE_LIGHTS)
+    .replace('#include <lights_physical_pars_fragment>', BLADE_LIGHTS)
+    .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/radiance \+= getIBLRadiance\([^;]*;/, ''))
     // (éclairée comme le sol, des deux côtés)
     .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'));
 }

@@ -1344,7 +1344,8 @@ void main() {
         if (y < v.top) return true;
       } else if (y < (v.floor ?? 0) + CUT_WALL && (dx > v.hw - CUT_WALL_BAND || dz > v.hd - CUT_WALL_BAND)) return true;
     }
-    return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + (c.top ?? 7));
+    // (la position d'abord : elle écarte presque tout, et la caméra pose la question des dizaines de fois par image)
+    return this.colliders.some((c) => Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && y < this.heightAt(c.x, c.z) + (c.top ?? 7));
   }
 
   /** Elle vient de sortir d'un bâtiment (passing) : jusqu'où (m) la caméra recule de from vers dir en restant dans la pièce. */

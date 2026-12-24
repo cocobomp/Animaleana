@@ -1521,7 +1521,7 @@ export class CameraRig {
       target.x -= Math.cos(camYaw) * k;
       target.z += Math.sin(camYaw) * k;
     }
-    // (un mur : pas sous low, d'où l'on voit par-dessus un muret et le bas des murs d'une pièce vue en coupe)
+    // (un mur : pas sous SILL, d'où l'on voit par-dessus un muret et le bas des murs d'une pièce vue en coupe)
     const isWall = (q, slack) => world.insideBuilding(q.x, Math.max(q.y, p.y + SILL), q.z, slack);
     const back = this.clearView({ dt, isWall, target, camYaw, pitch: basePitch, dist, grow: ride * sc, beasts: mount || follow ? null : this.beasts, heading: player.speed > 0.5 ? player.heading : camYaw, speed: Math.max(0, player.speed ?? 0) });
     dist -= this.short;

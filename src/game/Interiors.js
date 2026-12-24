@@ -949,6 +949,7 @@ export class Interiors {
       this.outdoorView = null;
       this.camTurn = null;
     }
+    if (!inside) rig.cut?.();
   }
 
   turnCamera(dt) {

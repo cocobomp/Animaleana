@@ -33,6 +33,7 @@ import { tallGrass } from './models/tallGrass.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
+import { topOf } from './cameraClear.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmChristmas } from './farmChristmas.js'; // 🎄 le sapin, les lumières et la couronne, en décembre
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
@@ -68,6 +69,7 @@ const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
+const EAVE = { out: 0.6, under: 2.2 }; // (m) : l'avancée des toits, et la hauteur de leur dessous
 const ROOM_BEHIND_MIN = 3.5; // (m) : la caméra ne se colle pas à elle pour rester dans la pièce qu'elle quitte
 export const WATER_LEVEL = SEA_LEVEL;
 const VALLEY_HILLS = 1.3;
@@ -696,7 +698,7 @@ void main() {
       g.add(obj.group);
       const [w, d] = obj.size;
       const swap = Math.abs(Math.sin(rotY)) > 0.5;
-      this.colliders.push({ x, z, hw: (swap ? d : w) / 2 + 0.3, hd: (swap ? w : d) / 2 + 0.3, kind });
+      this.colliders.push({ x, z, hw: (swap ? d : w) / 2 + 0.3, hd: (swap ? w : d) / 2 + 0.3, kind, top: topOf(obj.group) });
     };
     const doorOf = (x, z, d, rotY = 0) => ({ x: x + Math.sin(rotY) * (d / 2 + 1.4), z: z + Math.cos(rotY) * (d / 2 + 1.4) });
 
@@ -1329,19 +1331,20 @@ void main() {
     this.carpet?.refresh();
   }
 
-  /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra). */
-  insideBuilding(x, y, z) {
+  /** Vrai si le point est à l'intérieur d'un bâtiment (pour la caméra) ; slack (m) : prise sur la marge laissée devant ses murs. */
+  insideBuilding(x, y, z, slack = 0) {
     // Bâtiments où l'on entre : leur volume compte. Celui où l'on est (vue en coupe) : seulement le bas des murs, qui
     // reste là (la caméra ne se met jamais dedans, ni derrière lui au ras du sol).
     for (const v of this.camVolumes ?? []) {
       const dx = Math.abs(x - v.x);
       const dz = Math.abs(z - v.z);
-      if (dx >= v.hw || dz >= v.hd || v.id === this.passing) continue;
+      const eave = v.id !== this.cutaway && y > (v.floor ?? 0) + EAVE.under ? EAVE.out : -slack;
+      if (dx >= v.hw + eave || dz >= v.hd + eave || v.id === this.passing) continue;
       if (v.id !== this.cutaway) {
         if (y < v.top) return true;
       } else if (y < (v.floor ?? 0) + CUT_WALL && (dx > v.hw - CUT_WALL_BAND || dz > v.hd - CUT_WALL_BAND)) return true;
     }
-    return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + 7);
+    return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + (c.top ?? 7));
   }
 
   /** Elle vient de sortir d'un bâtiment (passing) : jusqu'où (m) la caméra recule de from vers dir en restant dans la pièce. */

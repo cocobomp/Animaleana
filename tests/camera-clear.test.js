@@ -1,8 +1,11 @@
-// 🎥 Le personnage et l'horizon restent en vue (CameraRig, src/game/Player.js).
+// 🎥 Le personnage reste en vue (src/game/cameraClear.js, CameraRig) : l'horizon à l'écran, un mur derrière lui.
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
+import { clearSpot, roomBack, topOf } from '../src/game/cameraClear.js';
+
 const PHONE = 390 / 844;
+const DEG = 180 / Math.PI;
 
 let CameraRig;
 let WALK_PITCH;
@@ -24,13 +27,21 @@ const still = () => ({ look: { dx: 0, dy: 0 }, zoom: 0 });
 const walker = (over = {}) => ({
   position: new THREE.Vector3(), eyeHeight: 1.5, heading: 0, speed: 0, auto: false, mount: null, avatar: { root: { visible: true } }, ...over,
 });
-/** La caméra derrière elle (elle regarde vers +z) après s secondes. */
-function play({ world = free, player = walker(), s = 6 }) {
+/** La caméra derrière elle (elle regarde vers +z) après s secondes ; each(i) à chaque image. */
+function play({ world = free, player = walker(), s = 6, each = null }) {
   const rig = new CameraRig(new THREE.PerspectiveCamera(60, PHONE, 0.1, 500));
   rig.yaw = 0;
-  for (let i = 0; i < s * 30; i++) rig.update(1 / 30, still(), player, world);
+  for (let i = 0; i < s * 30; i++) {
+    each?.(i, player);
+    rig.update(1 / 30, still(), player, world);
+    each?.(i, player, rig);
+  }
   return rig;
 }
+const slopeOf = (rig, player) => {
+  const c = rig.camera.position.clone().sub(player.position);
+  return Math.atan2(c.y - player.eyeHeight + 0.2, Math.hypot(c.x, c.z)) * DEG;
+};
 /** Un point à l'écran : x et y de −1 (gauche, bas) à 1 (droite, haut). */
 const onScreen = (rig, x, y, z) => {
   rig.camera.updateMatrixWorld();
@@ -45,5 +56,63 @@ describe('à pied, au téléphone', () => {
     expect(horizon.y).toBeLessThan(0.5); // (le quart du haut au moins : le ciel et les collines)
     expect(onScreen(rig, 0, 0, 0).y).toBeGreaterThan(-0.4); // (ses pieds : au-dessus du bouton d'action et du joystick)
     expect(onScreen(rig, 0, 1.75, 0).y).toBeLessThan(0.3);
+  });
+});
+
+describe('un mur derrière elle', () => {
+  const wall = (gap) => (p, aside, away) => Math.cos(p) * Math.cos(aside) * away > gap;
+
+  it('rien derrière : elle recule autant que voulu ; un mur : elle s\'arrête juste devant', () => {
+    expect(roomBack(7, () => false)).toBe(7);
+    const room = roomBack(7, (d) => d > 4);
+    expect(room).toBeLessThan(4);
+    expect(room).toBeGreaterThan(3.4);
+  });
+
+  it('un mur à 5 m : elle s\'approche, sans monter ni tourner', () => {
+    const spot = clearSpot({ pitch: 0.2, dist: 7 }, wall(5));
+    expect(spot).toMatchObject({ pitch: 0.2, aside: 0 });
+    expect(spot.dist).toBeGreaterThan(4);
+  });
+
+  it('dos au mur : elle passe sur le côté à la même hauteur, du côté qu\'elle a déjà', () => {
+    for (const side of [-1, 1]) {
+      const spot = clearSpot({ pitch: 0.2, dist: 7, side }, wall(0.9));
+      expect(spot.pitch).toBe(0.2);
+      expect(Math.sign(spot.aside)).toBe(side);
+      expect(spot.dist).toBeGreaterThan(2.5);
+    }
+  });
+
+  it('dans une impasse : elle monte, jamais à plus de 55°', () => {
+    const spot = clearSpot({ pitch: 0.2, dist: 7 }, (p, aside, away) => Math.cos(p) * away > 1.6);
+    expect(spot.aside).toBe(0);
+    expect(spot.pitch * DEG).toBeGreaterThan(30);
+    expect(spot.pitch * DEG).toBeLessThanOrEqual(55.1);
+  });
+
+  it('elle part d\'une porte : jamais dans le mur, ni à pic, ni collée à sa nuque', () => {
+    const house = { insideBuilding: (x, y, z, slack = 0) => z < -0.7 - slack && y < 5, heightAt: () => 0 };
+    const seen = [];
+    play({
+      world: house,
+      s: 4,
+      each: (i, player, rig) => {
+        if (i > 45 && !rig) { player.position.z += 2.7 / 30; player.speed = 2.7; }
+        if (rig) seen.push([slopeOf(rig, player), rig.camera.position.distanceTo(player.position), rig.camera.position.z]);
+      },
+    });
+    for (const [slope, away, z] of seen) {
+      expect(slope).toBeLessThan(56);
+      expect(away).toBeGreaterThan(1.4);
+      expect(z).toBeGreaterThan(-1);
+    }
+    expect(seen.at(-1)[1]).toBeGreaterThan(4); // (plus loin, elle reprend sa place derrière elle)
+  });
+
+  it('une niche derrière elle ne vaut pas une tour : sa vraie hauteur compte', () => {
+    const kennel = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 1));
+    kennel.position.y = 3;
+    expect(topOf(kennel)).toBeCloseTo(0.6);
   });
 });

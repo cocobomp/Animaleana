@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { airFragment, CLEAR_AIR } from '../src/game/airLight.js';
 import { matchFog, paintFairSky } from '../src/game/fairSky.js';
-import { farmTone } from '../src/game/gfx.js';
+import { skyTone } from '../src/game/gfx.js';
 
 const color = () => ({ value: new THREE.Color() });
 const skyUniforms = () => ({ skyTop: color(), skyLow: color(), sunAir: color(), skyFall: { value: 0 }, hazeFall: { value: 0 } });
@@ -43,7 +43,7 @@ describe('le ciel des beaux jours', () => {
 describe('l\'air des lointains', () => {
   it('a la couleur de l\'horizon à l\'écran, la courbe de tons comprise', () => {
     const { haze, fog } = skyAt();
-    expect(fog.color.toArray()).toEqual(farmTone(haze.clone()).toArray());
+    expect(fog.color.toArray()).toEqual(skyTone(haze.clone()).toArray());
   });
 
   it('commence après la cour, et s\'épaissit le matin', () => {
@@ -60,9 +60,9 @@ describe('l\'air des lointains', () => {
   });
 });
 
-describe('la courbe de tons, en JS', () => {
+describe('la courbe de tons du ciel, en JS', () => {
   it('garde les gris gris et l\'ordre des clartés, sans dépasser le blanc', () => {
-    const greys = [0.02, 0.1, 0.3, 0.7, 2].map((v) => farmTone(new THREE.Color(v, v, v)));
+    const greys = [0.02, 0.1, 0.3, 0.7, 2].map((v) => skyTone(new THREE.Color(v, v, v)));
     greys.forEach((c, i) => {
       expect(Math.max(...c.toArray()) - Math.min(...c.toArray())).toBeLessThan(0.05);
       if (i) expect(light(c)).toBeGreaterThan(light(greys[i - 1]));

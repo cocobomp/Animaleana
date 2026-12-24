@@ -6,7 +6,7 @@
 // (envTop, envLow, envHaze) : le ciel qu'on voit peut être plus profond sans assombrir les bêtes ni l'herbe.
 
 import * as THREE from 'three';
-import { gfx } from './gfx.js';
+import { gfx, SKY_TONES_FRAGMENT } from './gfx.js';
 
 const OCTAVES = { high: 5, low: 4 };
 /** Pente du dégradé du ciel et de sa bande de brume : par beau temps, et sous un ciel bouché (gris de haut en bas). */
@@ -104,7 +104,8 @@ gl_FragColor = vec4( retColor, 1.0 );`;
 const paint = (sh) => {
   sh.fragmentShader = sh.fragmentShader
     .replace('uniform vec3 up;', HEAD)
-    .replace('gl_FragColor = vec4( retColor, 1.0 );', BODY);
+    .replace('gl_FragColor = vec4( retColor, 1.0 );', BODY)
+    .replace('#include <tonemapping_fragment>', SKY_TONES_FRAGMENT);
 };
 
 /** Peint le ciel material (Sky) et renvoie sa copie qui éclaire la scène (mêmes réglages, gris à part : envGrey). */
@@ -138,7 +139,7 @@ export function paintSky(material, quality) {
   });
   const env = material.clone();
   env.uniforms = material.uniforms;
-  for (const m of [material, env]) m.defines = { ...m.defines, CLOUD_OCTAVES: OCTAVES[quality] ?? OCTAVES.low };
+  for (const m of [material, env]) m.defines = { ...m.defines, CLOUD_OCTAVES: OCTAVES[quality] ?? OCTAVES.low, SKY_TONES: '' };
   material.defines.SUN_DISC = '';
   material.onBeforeCompile = paint;
   env.onBeforeCompile = (sh) => {

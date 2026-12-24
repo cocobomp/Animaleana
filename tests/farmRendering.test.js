@@ -26,19 +26,27 @@ const compile = (mat, lib = THREE.ShaderLib.standard) => {
 };
 
 describe('tons de la ferme', () => {
-  it("l'étalonnage est dans la courbe de tons de la ferme, les autres rendus gardent la courbe neutre", () => {
+  it("la ferme a la courbe du cinéma, plus exposée la nuit ; les autres rendus gardent la courbe neutre", () => {
     const r = {};
     gfxMod.applyFarmTones(r);
     expect(r.toneMapping).toBe(THREE.CustomToneMapping);
+    const byDay = r.toneMappingExposure;
+    gfxMod.applyFarmTones(r, 0);
+    expect(r.toneMappingExposure).toBeGreaterThan(byDay);
     gfxMod.applyToneMapping(r);
     expect(r.toneMapping).toBe(THREE.NeutralToneMapping);
   });
 
-  it('elle retient les clairs bien avant le blanc : un cheval blanc en plein soleil garde du relief', () => {
+  it('le ciel et ses nuages gardent leur courbe, qui retient les clairs bien avant le blanc', () => {
     const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
-    const farm = chunk.slice(chunk.indexOf('vec3 CustomToneMapping'));
+    const [farm, sky] = chunk.slice(chunk.indexOf('vec3 CustomToneMapping')).split('#ifdef SKY_TONES');
     expect(farm).toContain('color *= toneMappingExposure;');
-    expect(Number(farm.match(/gPeak > ([\d.]+)/)[1])).toBeLessThan(0.6);
+    expect(sky).not.toContain('toneMappingExposure');
+    expect(Number(sky.match(/gPeak > ([\d.]+)/)[1])).toBeLessThan(0.6);
+    const { material } = new Sky();
+    skyMod.paintSky(material, 'low');
+    expect(material.defines).toHaveProperty('SKY_TONES');
+    expect(compile(material).fragmentShader).toContain(gfxMod.SKY_TONES_FRAGMENT);
   });
 });
 

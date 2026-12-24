@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 import { mulberry32 } from '../sim/rng.js';
 import { CLOUD_SHEET, CLOUDS } from './cloudAtlas.js';
+import { SKY_TONES_FRAGMENT } from './gfx.js';
 import { HAZE_FALL } from './skyShader.js';
 import { loadTexture } from './textureAssets.js';
 import { terrainDetail } from './textures.js';
@@ -154,13 +155,15 @@ void main() {
 
 /**
  * Les nuages du ciel sky (les réglages du ciel peint, skyShader.js ; dans les soins : care/skyClouds.js) :
- * { mesh, startDay(day), update(dt) }. isFading : ils apparaissent en douceur (update à chaque image).
+ * { mesh, startDay(day), update(dt) }. isFading : ils apparaissent en douceur (update à chaque image) ; hasSkyTones : la
+ * courbe de couleurs du ciel de la ferme (gfx.js), et non celle de la scène.
  */
-export function createClouds(sky, { isFading = true } = {}) {
+export function createClouds(sky, { isFading = true, hasSkyTones = false } = {}) {
   const material = new THREE.ShaderMaterial({
     name: 'Nuages',
     vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
+    fragmentShader: hasSkyTones ? FRAGMENT.replace('#include <tonemapping_fragment>', SKY_TONES_FRAGMENT) : FRAGMENT,
+    defines: hasSkyTones ? { SKY_TONES: '' } : {},
     uniforms: {
       cloudMap: { value: null },
       cloudGrain: { value: typeof document === 'undefined' ? null : terrainDetail() },

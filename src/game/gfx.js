@@ -38,47 +38,74 @@ export const gfx = {
 export const TONE_MAPPING = THREE.NeutralToneMapping;
 export const TONE_EXPOSURE = 1.25;
 
-// Étalonnage de l'image de la ferme, dans la courbe de tons elle-même (rien à payer en plus, même sur téléphone) :
-// un peu de contraste, des ombres à peine froides et des lumières chaudes ; les couleurs déjà très vives sont retenues
-// (les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les verts vifs (herbe et feuillages
-// au soleil) tirent vers l'olive, comme sur une photo : moins saturés (green), plus jaunes (olive), à peine plus sombres
-// (deep) ; dans l'ombre, ils gardent leur couleur. Les scènes de soin, les vignettes et l'aperçu de l'avatar gardent la courbe neutre.
-const GRADE = { contrast: 0.18, saturation: 1.12, tame: 0.3, blue: 0.2, green: 0.2, olive: 0.3, deep: 0.07, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
-const FARM_EXPOSURE = 1.06;
-// La courbe de Neutral, qui commence bien plus tôt à retenir les clairs (elle : 0,76). En plein soleil, un cheval blanc,
-// un mur ou le sable reçoivent plus de deux fois ce que l'écran peut montrer : ils finissaient en aplats blancs.
-const FARM_SHOULDER = 0.45;
-const DESATURATE = 0.15; // (celle de Neutral : ce qui éblouit pâlit)
+// Étalonnage de l'image de la ferme, dans la courbe de tons elle-même (rien à payer en plus, même sur téléphone) : un peu de
+// contraste, des ombres à peine froides (shade) et des lumières chaudes (lit) ; les couleurs déjà très vives sont retenues
+// (tame ; blue : les ombres sur la neige devenaient bleu électrique), les ternes gardent leur vigueur. Les verts vifs (herbe et
+// feuillages au soleil) tirent vers l'olive, comme sur une photo : moins saturés (green), plus jaunes (olive), à peine plus
+// sombres (deep) ; dans l'ombre, ils gardent leur couleur.
+const FILM = { contrast: 0.05, saturation: 1.28, tame: 0.4, blue: 0.25, green: 0.15, olive: 0.25, deep: 0.06, shade: [0.968, 0.994, 1.052], lit: [1.026, 1.0, 0.968] };
+const SKY = { contrast: 0.18, saturation: 1.12, tame: 0.3, blue: 0.2, green: 0.2, olive: 0.3, deep: 0.07, shade: [0.975, 0.995, 1.04], lit: [1.02, 1.0, 0.975] };
 const glsl3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(', ')})`;
 const glsl = (v) => v.toFixed(3);
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
-  'vec3 CustomToneMapping( vec3 color ) { return color; }',
-  `vec3 CustomToneMapping( vec3 color ) {
-  color *= toneMappingExposure;
-  float gLow = min( color.r, min( color.g, color.b ) );
-  color -= gLow < 0.08 ? gLow - 6.25 * gLow * gLow : 0.04;
-  float gPeak = max( color.r, max( color.g, color.b ) );
-  if ( gPeak > ${glsl(FARM_SHOULDER)} ) {
-    float gOver = gPeak - ${glsl(FARM_SHOULDER)};
-    float gKept = ${glsl(FARM_SHOULDER)} + ${glsl(1 - FARM_SHOULDER)} * gOver / ( gOver + ${glsl(1 - FARM_SHOULDER)} );
-    color *= gKept / gPeak;
-    color = mix( color, vec3( gKept ), 1.0 - 1.0 / ( ${glsl(DESATURATE)} * ( gPeak - gKept ) + 1.0 ) );
-  }
+const grade = (G) => `
   float gL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
   float gMax = max( color.r, max( color.g, color.b ) );
   float gSat = ( gMax - min( color.r, min( color.g, color.b ) ) ) / max( gMax, 1e-4 );
   // (le bleu, celui de la lumière du ciel dans les ombres, est retenu plus que les autres couleurs)
   float gBlue = clamp( ( color.b - max( color.r, color.g ) ) / max( gMax, 1e-4 ) * 4.0, 0.0, 1.0 );
   float gGreen = smoothstep( 0.3, 0.8, ( color.g - max( color.r, color.b ) ) / max( gMax, 1e-4 ) ) * smoothstep( 0.02, 0.2, gL );
-  color.r += ${glsl(GRADE.olive)} * gGreen * ( color.g - color.r );
-  color = max( vec3( 0.0 ), mix( vec3( gL ), color, ${GRADE.saturation.toFixed(2)} - ${GRADE.tame.toFixed(2)} * gSat * gSat - ${GRADE.blue.toFixed(2)} * gBlue - ${GRADE.green.toFixed(2)} * gGreen ) );
-  color *= 1.0 - ${glsl(GRADE.deep)} * gGreen;
-  color *= mix( ${glsl3(GRADE.shade)}, ${glsl3(GRADE.lit)}, smoothstep( 0.0, 0.5, gL ) );
+  color.r += ${glsl(G.olive)} * gGreen * ( color.g - color.r );
+  color = max( vec3( 0.0 ), mix( vec3( gL ), color, ${glsl(G.saturation)} - ${glsl(G.tame)} * gSat * gSat - ${glsl(G.blue)} * gBlue - ${glsl(G.green)} * gGreen ) );
+  color *= 1.0 - ${glsl(G.deep)} * gGreen;
+  color *= mix( ${glsl3(G.shade)}, ${glsl3(G.lit)}, smoothstep( 0.0, 0.5, gL ) );
   vec3 g = sqrt( min( color, vec3( 1.0 ) ) );
-  g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${GRADE.contrast.toFixed(2)} );
-  return g * g;
-}`,
+  g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${glsl(G.contrast)} );
+  return g * g;`;
+
+// La courbe du cinéma (ACES, ajustée par Stephen Hill comme dans three.js) : des noirs profonds, et des clairs qui s'adoucissent
+// au lieu de brûler (un cheval blanc au soleil garde du relief). Seule, elle ternit les robes rousses et vire l'herbe au jaune :
+// HUE rend à chaque couleur cette part de sa teinte d'avant.
+const HUE = 0.5;
+/** Exposition de la ferme, le jour et la nuit : à clarté moyenne égale, celle d'avant (mesurée sur neuf vues). */
+const FILM_EXPOSURE = { day: 0.98, night: 1.13 };
+const FILM_TONES = `vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure;
+  const mat3 toFilm = mat3( vec3( 0.99532, 0.12667, 0.04733 ), vec3( 0.59097, 1.51390, 0.22305 ), vec3( 0.08038, 0.02610, 1.39628 ) );
+  const mat3 toScreen = mat3( vec3( 1.60475, -0.10208, -0.00327 ), vec3( -0.53108, 1.10813, -0.07276 ), vec3( -0.07367, -0.00605, 1.07602 ) );
+  vec3 v = toFilm * color;
+  vec3 film = clamp( toScreen * ( ( v * ( v + 0.0245786 ) - 0.000090537 ) / ( v * ( 0.983729 * v + 0.4329510 ) + 0.238081 ) ), 0.0, 1.0 );
+  float gPeak = max( film.r, max( film.g, film.b ) ) / max( max( color.r, max( color.g, color.b ) ), 1e-4 );
+  color = mix( film, color * gPeak, ${glsl(HUE)} );${grade(FILM)}
+}`;
+
+// Le ciel et les nuages de la ferme sont peints pour l'écran (fairSky.js, dullSky.js, réglés sur de vrais ciels) : ils gardent la
+// courbe de Neutral, qui commence bien plus tôt à retenir les clairs (elle : 0,76), à exposition fixe.
+const SKY_EXPOSURE = 1.06;
+const SKY_SHOULDER = 0.45;
+const DESATURATE = 0.15; // (celle de Neutral : ce qui éblouit pâlit)
+const SKY_CURVE = `#ifdef SKY_TONES
+vec3 skyTones( vec3 color ) {
+  color *= ${glsl(TONE_EXPOSURE * SKY_EXPOSURE)};
+  float gLow = min( color.r, min( color.g, color.b ) );
+  color -= gLow < 0.08 ? gLow - 6.25 * gLow * gLow : 0.04;
+  float gPeak = max( color.r, max( color.g, color.b ) );
+  if ( gPeak > ${glsl(SKY_SHOULDER)} ) {
+    float gOver = gPeak - ${glsl(SKY_SHOULDER)};
+    float gKept = ${glsl(SKY_SHOULDER)} + ${glsl(1 - SKY_SHOULDER)} * gOver / ( gOver + ${glsl(1 - SKY_SHOULDER)} );
+    color *= gKept / gPeak;
+    color = mix( color, vec3( gKept ), 1.0 - 1.0 / ( ${glsl(DESATURATE)} * ( gPeak - gKept ) + 1.0 ) );
+  }${grade(SKY)}
+}
+#endif`;
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  () => `${FILM_TONES}\n${SKY_CURVE}`,
 );
+
+/** Les tons du ciel de la ferme, dans une matière qui définit SKY_TONES : à la place de tonemapping_fragment. */
+export const SKY_TONES_FRAGMENT = `#ifdef TONE_MAPPING
+  gl_FragColor.rgb = skyTones( gl_FragColor.rgb );
+#endif`;
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (a, b, v) => {
@@ -87,16 +114,16 @@ const smooth = (a, b, v) => {
 };
 
 /**
- * La même courbe que CustomToneMapping, calculée ici : ce que l'écran montre d'une couleur linéaire de la ferme (color,
- * remplacée et rendue). La brume, que three.js pose après les tons, prend ainsi la couleur exacte de l'horizon.
+ * La même courbe que skyTones, calculée ici : ce que l'écran montre d'une couleur linéaire du ciel (color, remplacée et
+ * rendue). La brume, que three.js pose après les tons, prend ainsi la couleur exacte de l'horizon.
  */
-export function farmTone(color) {
-  let c = color.toArray().map((v) => v * TONE_EXPOSURE * FARM_EXPOSURE);
+export function skyTone(color) {
+  let c = color.toArray().map((v) => v * TONE_EXPOSURE * SKY_EXPOSURE);
   const least = Math.min(...c);
   c = c.map((v) => v - (least < 0.08 ? least - 6.25 * least * least : 0.04));
   const peak = Math.max(...c);
-  if (peak > FARM_SHOULDER) {
-    const kept = FARM_SHOULDER + ((1 - FARM_SHOULDER) * (peak - FARM_SHOULDER)) / (peak + 1 - 2 * FARM_SHOULDER);
+  if (peak > SKY_SHOULDER) {
+    const kept = SKY_SHOULDER + ((1 - SKY_SHOULDER) * (peak - SKY_SHOULDER)) / (peak + 1 - 2 * SKY_SHOULDER);
     const pale = 1 - 1 / (DESATURATE * (peak - kept) + 1);
     c = c.map((v) => ((v * kept) / peak) * (1 - pale) + kept * pale);
   }
@@ -105,21 +132,21 @@ export function farmTone(color) {
   const sat = (most - Math.min(...c)) / most;
   const blue = clamp01(((c[2] - Math.max(c[0], c[1])) / most) * 4);
   const green = smooth(0.3, 0.8, (c[1] - Math.max(c[0], c[2])) / most) * smooth(0.02, 0.2, light);
-  c[0] += GRADE.olive * green * (c[1] - c[0]);
-  const vivid = GRADE.saturation - GRADE.tame * sat * sat - GRADE.blue * blue - GRADE.green * green;
+  c[0] += SKY.olive * green * (c[1] - c[0]);
+  const vivid = SKY.saturation - SKY.tame * sat * sat - SKY.blue * blue - SKY.green * green;
   const lit = smooth(0, 0.5, light);
   c = c.map((v, i) => {
-    const tint = GRADE.shade[i] + (GRADE.lit[i] - GRADE.shade[i]) * lit;
-    const g = Math.sqrt(clamp01(Math.max(0, light + (v - light) * vivid) * (1 - GRADE.deep * green) * tint));
-    return (g + (g * g * (3 - 2 * g) - g) * GRADE.contrast) ** 2;
+    const tint = SKY.shade[i] + (SKY.lit[i] - SKY.shade[i]) * lit;
+    const g = Math.sqrt(clamp01(Math.max(0, light + (v - light) * vivid) * (1 - SKY.deep * green) * tint));
+    return (g + (g * g * (3 - 2 * g) - g) * SKY.contrast) ** 2;
   });
   return color.setRGB(...c);
 }
 
-/** Les tons de la ferme : la courbe neutre, qui retient mieux les clairs, étalonnée. */
-export function applyFarmTones(renderer) {
-  applyToneMapping(renderer, FARM_EXPOSURE);
+/** Les tons de la ferme : la courbe du cinéma, étalonnée. day : 0 la nuit, 1 le jour. */
+export function applyFarmTones(renderer, day = 1) {
   renderer.toneMapping = THREE.CustomToneMapping;
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(FILM_EXPOSURE.night, FILM_EXPOSURE.day, day);
 }
 
 /** Règle les tons d'un rendu (exposure : multiplie l'exposition commune). */

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { CLEAR_AIR } from './airLight.js';
-import { farmTone } from './gfx.js';
+import { skyTone } from './gfx.js';
 import { HAZE_FALL, SKY_FALL } from './skyShader.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -46,5 +46,5 @@ const shown = C(0, 0, 0);
 
 /** La brume, posée après la courbe de tons, prend la couleur que l'horizon (haze) a à l'écran ; la nuit, un peu plus claire. */
 export function matchFog(fog, haze, day) {
-  fog.color.copy(haze).lerp(farmTone(shown.copy(haze)), day);
+  fog.color.copy(haze).lerp(skyTone(shown.copy(haze)), day);
 }

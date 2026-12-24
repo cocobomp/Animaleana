@@ -12,7 +12,7 @@ import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore
 import { t, L } from '../i18n.js';
 import { noise3 } from './models/shapes.js';
 import { aimFine, easeFine, settleFine } from './fineEffects.js';
-import { gfx } from './gfx.js';
+import { applyFarmTones, gfx } from './gfx.js';
 import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages de beau temps
 import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des mauvais jours
 import { matchFog, paintFairSky } from './fairSky.js'; // 🌤️ celui des beaux jours, et l'air des lointains
@@ -358,7 +358,7 @@ export class World {
     this.envScene = new THREE.Scene();
     // (le dégradé, les nuages, la brume et la nuit du ciel : src/game/skyShader.js)
     const envSkyMat = paintSky(this.sky.material, quality);
-    this.clouds = createClouds(this.sky.material.uniforms);
+    this.clouds = createClouds(this.sky.material.uniforms, { hasSkyTones: true });
     scene.add(this.clouds.mesh);
     this.moon = this.makeMoon();
     this.moon.renderOrder = STARS_ORDER; // (les nuages passent devant)
@@ -1179,6 +1179,7 @@ void main() {
     const twilight = smooth(-16, -4, elev) * smooth(18, 3, elev);
     const night = 1 - day;
     const clear = 1 - overcast;
+    if (this.renderer) applyFarmTones(this.renderer, day);
     const env = !!this.pmrem;
     const sunCol = sunlightColor(scratch.sun, elev, hour);
     const winterSun = this.season === 'winter' && !this.snowy ? clear * day : 0;

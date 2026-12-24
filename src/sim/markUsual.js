@@ -10,10 +10,12 @@ function isElsewhere(place, { places, isCoatSaid }) {
   return !isPlaced && !places.some(({ zone }) => zone && zone !== place.zone);
 }
 
-/** « balzanes antérieur gauche, postérieur droit » : la deuxième patte aussi a sa balzane. */
+/** « balzanes antérieur gauche, postérieur droit », « du ladre autour des yeux et du nez » : le deuxième endroit aussi a la sienne. */
 function shareMarking(place, i, places) {
   const before = places[i - 1];
-  if (!place.usual && before?.usual && isLeg(before) && isLeg(place)) Object.assign(place, { zone: before.zone, usual: before.usual });
+  if (place.usual || !before?.usual) return;
+  if (isLeg(before) && isLeg(place)) Object.assign(place, { zone: before.zone, usual: before.usual });
+  else if (before.isOn && place.isAnd && (place.isOn || place.isOf) && !place.hasMark) place.usual = before.usual;
 }
 
 /** Donne sa couleur habituelle à chaque marque dite sans couleur ; les autres attendent la leur. */

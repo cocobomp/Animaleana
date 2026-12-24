@@ -54,6 +54,8 @@ function describe(heads) {
     isRemoved: !!last.isRemoved,
     isResized: !!size && !!last.isCompared && !last.isSame, // mais « … et une plus petite sur le dos »
     isShaped: has('isShaped'),
+    isKept: has('isKept'), // « garde la tache du dos »
+    isOnly: has('isOnly'),
     // « il a de grandes oreilles », « pas noire » : rien à peindre ni à enlever.
     isIgnored: last.isRemoved ? !zones.length && !last.isNone : (!!size || has('isShaped')) && !isAboutMark,
   };
@@ -75,7 +77,9 @@ function findPlace(part, before) {
   if (part.zones.length || !part.colours.length) return;
   const { isBut, isIs } = part.first;
   if (isBut) part.isCoat = before.isCoat; // « il n'est pas noir mais brun »
-  const isSamePlace = part.isCoat ? before.isRemoved && (!before.isNone || isAboutPlace(part, before)) : isIs || before.isRemoved;
+  // « il a une barbichette et elle est blanche » ; mais « il a une longue queue et il est noir »
+  const isWaiting = !before.colours.length && !before.isRemoved && !before.hasMark && (part.first.who === 'it' || !before.saidSize) && isAboutPlace(part, before);
+  const isSamePlace = part.isCoat ? isWaiting || (before.isRemoved && (!before.isNone || isAboutPlace(part, before))) : isIs || before.isRemoved;
   if (!before.zones.length || !isSamePlace) return;
   part.zones = before.zones;
   before.isIgnored = part.colours.some(({ color, eye }) => color || eye); // « pas noir, rose » : au moins, pas noir

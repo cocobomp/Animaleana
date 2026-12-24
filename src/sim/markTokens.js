@@ -14,7 +14,9 @@ const SIGNS = {
 const END_OF_SENTENCE = { kind: 'stop', isHard: true };
 /** Des mots qui n'en font qu'un (« belle face »), et « + foncé », « - grand ». */
 const EXPRESSIONS = [
-  [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
+  [/\b(av|avant|arr?|arriere|ant|post)\.? g\b/g, '$1 gauche'], [/\b(av|avant|arr?|arriere|ant|post)\.? d\b/g, '$1 droite'],
+  [/\b(av|arr?|ant|post|gche?|drt?e?|gde?|pte?)\./g, '$1 '], // « patte arr. gauche »
+  [/\bmarque (?:blanche )?en[ -]tete\b/g, 'entete'], [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
   [/\braie[ -]de[ -]mulet\b/g, 'raiedemulet'], [/\ben fait?e?\b/g, 'enfait'], [/\bother way (?:a)?round\b/g, 'opposite'],
   [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\blaisse tomber\b/g, 'enleve'], [/\bdans le noir\b/g, 'ailleurs'],
   [/\b(?:trop )?en (?:arriere|avant)\b/g, ' '], [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bqu['’ ](?=une?\b)/g, 'que '], [/\bin the dark\b/g, 'elsewhere'],
@@ -22,10 +24,14 @@ const EXPRESSIONS = [
   [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?|il |elle )e(?:st|tait)\b/g, 'au lieu de'],
   [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
   [/\ben forme d['’e] ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
+  [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\ball over\b/g, 'everywhere'],
+  [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '],
   [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
   [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
-  [/\bboi[a-z]* dans (?:son|le|du) blanc\b/g, 'et buvant'], // le blanc de sa liste descend jusqu'aux lèvres
+  // Le blanc de sa liste descend jusqu'aux lèvres.
+  [/\bboi[a-z]* (?:dans (?:son|le|du) blanc|(?:d[eu]s?|aux?) (?:la |l['’ ]|deux |2 )?(?:naseau|nazeau|levre)[a-z]*)\b/g, 'et buvant'],
+  [/\bi(?= (?:son|sont|est|e)\b)/g, 'il'], [/\bele?\b/g, 'elle'],
   [/\+(?= ?(?:fonc|clair|grand|gros|petit|sombre))/g, 'plus '], [/(^| )-(?= ?(?:fonc|clair|grand|gros|petit|sombre))/g, '$1moins '],
 ];
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
@@ -36,6 +42,8 @@ function plain(text) {
   return text.replaceAll('^', ' ').replace(CAPITALS, '$1^$2').toLowerCase()
     .replace(/(^|\s)à(?=\s)/g, '$1au')
     .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
+    .replace(/(^|\s)[cs](?:été|etait)(?=\s)/g, '$1c etait')
+    .replace(/^mé(?=\s+(?:l|du|des|un|tou))/, 'mets').replace(/(^|\s)mé(?=\s)/g, '$1mais')
     .replace(/(^|\s)([dls])[éè](?=\s)/g, '$1$2es')
     .replace(/n['’]t\b/g, ' not')
     .replace(/œ/g, 'oe')

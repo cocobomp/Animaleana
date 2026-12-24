@@ -107,11 +107,34 @@ function readOtherSide(token, i, tokens) {
   return tokens.slice(i).some(({ kind }) => kind === 'other') ? [] : [{ kind: 'other' }, token]; // « …, l'autre » : déjà dit
 }
 
+/** « ne touche pas aux oreilles », « don't change the ears » : on les garde. */
+function readKeep(token, i, tokens) {
+  const isVerb = (word) => word?.isTouch || /^(?:chang|move|boug|deplac)/.test(word?.typed ?? '');
+  const isLeft = token.kind === 'not' && [tokens[i - 1], tokens[i + 1]].some(isVerb);
+  if (isLeft) return { kind: 'unknown', isKeep: true };
+  return isVerb(token) && [tokens[i - 1], tokens[i + 1]].some((word) => word?.kind === 'not' || word?.isKeep) ? [] : token;
+}
+
+/** « c'était noir mais c'est marron » : pas noir. */
+function readPast(token, i, tokens) {
+  const isColourNext = (at) => tokens.slice(at).some(({ kind }) => kind === 'colour');
+  const but = tokens.findIndex(({ kind }, at) => at > i && kind === 'but');
+  return ['etait', 'was'].includes(token.typed) && but > 0 && isColourNext(but) ? [token, { kind: 'not' }] : token;
+}
+
+/** « tu as mis une liste alors qu'il a une étoile », « tu as mis du noir mais c'est marron » : c'est faux (mais « … mais il manque… »). */
+function readDone(token, i, tokens) {
+  const but = tokens.findIndex(({ kind, typed }, at) => at > i && (kind === 'but' || (typed === 'alors' && /^qu/.test(tokens[at + 1]?.typed ?? ''))));
+  if (but < 0 || tokens.slice(but).some(({ kind }) => ['forgot', 'not', 'remove', 'put'].includes(kind))) return token;
+  const isDone = token.kind === 'forgot' && /^mis?e?$/.test(token.typed) && tokens[i - 1]?.kind === 'has';
+  return isDone ? { kind: 'not' } : token;
+}
+
 /** « pourquoi tu as mis du noir sur sa queue ? », « why is his nose white? » : c'est faux (mais « pourquoi tu n'as pas mis… »). */
-const WHY = ['pourquoi', 'why'];
 const DOING = ['has', 'is', 'put', 'forgot'];
 function readWhy(token, i, tokens) {
-  const start = tokens.findIndex(({ typed }) => WHY.includes(typed));
+  const isWho = (word, at) => /^(?:qu?i|ki|who)$/.test(word.typed) && !tokens[at - 1]?.typed && ['has', 'put'].includes(tokens[at + 1]?.kind); // « qui a mis… ? »
+  const start = tokens.findIndex((word, at) => ['pourquoi', 'why'].includes(word.typed) || isWho(word, at));
   const end = tokens.findIndex(({ kind }, at) => at > start && kind === 'stop');
   const said = tokens.slice(start, end < 0 ? undefined : end);
   if (!said.includes(token) || start < 0 || said.some(({ kind }) => ['not', 'remove'].includes(kind))) return token;
@@ -146,7 +169,7 @@ function skipFine(token, i, tokens) {
 }
 
 const RULES = [
-  readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
+  readKeep, readPast, readDone, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
   readAbsent, skipForgotten, readNot, skipComparison, readThan,
 ];
 

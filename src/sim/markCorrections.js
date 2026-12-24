@@ -110,12 +110,13 @@ const isToned = ({ zones, colours, isRemoved }) => !colours.length && !isRemoved
 const marksOf = (part, marks) => placesOf(part).flatMap((spot) => marksAt(marks, spot));
 
 /** « plutôt marron », « un peu plus foncée » : la même marque, d'une autre couleur (à droite, s'il le dit aussi). */
-function recolour(part, { meant }) {
+function recolour(part, { meant, isEvery }) {
+  const saidSize = isEvery ? undefined : part.saidSize; // « mets tout en marron » : « tout » n'est pas une taille
   const tone = [part.first, ...part.zones].find((head) => head.tone)?.tone;
   const orders = meant.flatMap((mark) => {
     const colours = part.colours.length ? part.colours : [{ color: nameOf(mark.color), tone }];
     const side = colours.find((colour) => colour.side)?.side ?? placeOf(mark).side;
-    const painted = addOrders({ ...part, colours, zones: [{ ...placeOf(mark), side }], isAround: true, size: part.saidSize ?? mark.size });
+    const painted = addOrders({ ...part, colours, zones: [{ ...placeOf(mark), side }], isAround: true, size: saidSize ?? mark.size });
     const isMoved = side !== placeOf(mark).side || mark.at;
     return [...(isMoved ? [takeOff(mark)] : []), ...painted.map((order) => (mark.at ? { ...order, at: mark.at } : order))];
   });
@@ -177,14 +178,16 @@ function isRecolouring(part, { isFix, isCopy, isGoingOn, isMarkSaid, isEvery }) 
   const isIt = !first.who || first.who === 'it' || (first.who === 'elle' && (isFix || isMarkSaid));
   if (!colours.length) return isIt && !!first.tone;
   const isMore = first.isAnd || first.isHas || (first.isOf && first.isMany === false && !first.isIs); // « et du blanc »
-  return !!shade || (isIt && (isFix || isGoingOn || !isMore) && (!isCoat || !!first.who));
+  return !!shade || (isIt && (isFix || isGoingOn || !isMore) && (!isCoat || !!first.who || isEvery));
 }
 
 /** « change la joue en blanc », « non, c'est la droite qui est noire » : la marque qui y est déjà, ou celle qui était du mauvais côté. */
 function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial, isRemoving }) {
   const read = readPart(part);
   // « la tache noire est sur le dos », « … plutôt sur le dos » : et pas là où elle est
-  const isMoved = part.isKnownMark && part.zones.length > 0 && (part.zones[0].isIs || (isFix && !marksOf(part, marks).length));
+  // « … the right ear is the black one » : la noire est là
+  const isThatOne = part.colours.some(({ isIs, isKnownMark }) => isIs && isKnownMark);
+  const isMoved = part.isKnownMark && part.zones.length > 0 && (part.zones[0].isIs || isThatOne || (isFix && !marksOf(part, marks).length));
   if ((isMoved || (!isRemoving && part.usual.some(({ isOnly }) => isOnly))) && !isDenial && !isCopy) {
     const colours = [...part.colours.map(({ color }) => color), ...part.usual.map(({ usual }) => usual)];
     const moved = meant.filter((mark) => colours.some((color) => isColoured(mark, color)));
@@ -202,7 +205,14 @@ function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial, isRemovin
   return { ...read, orders };
 }
 
+/** « garde la tache du dos » : rien à changer ; « garde que celle du dos » : enlève les autres. */
+function keep(part, { marks }) {
+  const kept = part.zones.length ? marksOf(part, marks) : marks.filter((mark) => part.colours.some(({ color }) => isColoured(mark, color)));
+  return { orders: part.isOnly && kept.length ? marks.filter((mark) => !kept.includes(mark)).map(takeOff) : [] };
+}
+
 function correctPart(part, talk) {
+  if (part.isKept && !(part.zones.length && part.colours.length)) return keep(part, talk);
   if (!talk.meant.length) return part.isRemoved ? remove(part, talk) : readPart(part);
   if (isDenied(part) && talk.isReplaced) return { orders: [] };
   const toned = isToned(part) ? marksOf(part, talk.marks) : [];
@@ -219,10 +229,11 @@ export function readCorrections(parts, { marks, words, isUndone }) {
   const has = (key) => words.some((word) => word[key]);
   const isMarkSaid = (isMany) => words.some((word, i) => {
     const before = words[i - 1];
-    if (word.kind !== 'mark' || !!word.isMany !== isMany) return false;
+    if (word.kind !== 'mark' || !!(word.isMany || before?.isMany) !== isMany) return false; // « toutes les tache »
     return before?.isHard || (before?.kind === 'article' && !before.isNew && !before.count);
   });
-  const isEvery = isMarkSaid(true); // « les taches »
+  const isAll = words.some(({ kind }, i) => kind === 'whole' && words[i - 1]?.kind === 'put' && words[i + 1]?.typed === 'en');
+  const isEvery = isMarkSaid(true) || isAll; // « les taches », « mets tout en marron »
   const talk = {
     marks, meant: findMeant(marks, parts, isEvery), added: [], isDenial: parts.some(isDenied), isFix: has('isFix') || parts.some(isDenied),
     isRemoving: parts.some(({ isRemoved }) => isRemoved), isCopy: has('isCopy'), isAlike: has('isAlike'), isPut: words.some(({ kind }) => kind === 'put'),

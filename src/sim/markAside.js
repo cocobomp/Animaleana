@@ -20,7 +20,9 @@ function skipPerson(token, i, tokens) {
 function skipMine(token, i, tokens) {
   const before = tokens.slice(0, i);
   const isMine = before.some(({ typed }, at) => ['j', 'je', 'i'].includes(typed) && tokens[at + 1].kind === 'has');
-  return token.isEveryday && isMine && !before.some(({ kind }) => kind === 'subject') ? { ...token, kind: 'unknown', isAside: true } : token;
+  const isMyBody = token.kind === 'zone' && tokens[i - 1]?.kind === 'article' && tokens[i - 2]?.typed === 'ai'; // « j'ai les pieds gelés »
+  const isOwned = (token.isEveryday && isMine) || (isMyBody && tokens[i - 1].typed !== 'une');
+  return isOwned && !before.some(({ kind }) => kind === 'subject') ? { ...token, kind: 'unknown', isAside: true } : token;
 }
 
 /** « ma sœur Ginger », « chez Blanche » : un prénom. */
@@ -28,7 +30,8 @@ function skipName(token, i, tokens) {
   if (token.kind !== 'colour') return token;
   const before = tokens[i - 1];
   const isYou = ['tu', 'je', 't', 'you', 'i'].includes(tokens[i - 2]?.typed) && before.kind === 'is'; // « tu es rouge »
-  return isYou || before?.isPerson || (token.isCapital && BEFORE_NAME.includes(before?.kind)) ? { kind: 'unknown', isCapital: token.isCapital } : token;
+  const isOf = before?.kind === 'of' && tokens[i - 2]?.kind === 'unknown'; // « l'anniversaire de Noisette »
+  return isYou || before?.isPerson || (token.isCapital && (isOf || BEFORE_NAME.includes(before?.kind))) ? { kind: 'unknown', isCapital: token.isCapital } : token;
 }
 
 /** « les chats noirs portent malheur » : tous les chats, pas le sien. */
@@ -75,6 +78,7 @@ export function isStory(words) {
     return verb?.kind === 'unknown' && !verb.isCopy && !verb.isFix && !verb.isSwap; // mais « elle descend sur la joue »
   };
   const isDone = (i) => words[i].typed === 's' && words[i + 1]?.kind === 'is' && words[i + 2]?.kind === 'unknown'; // « elle s'est blessée »
+  if (words.some(({ isSwap, isKeep }) => isSwap || isKeep)) return false; // « tu peux inverser les oreilles »
   return words.some((word, i) => word.isStory || isDone(i) || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
 }
 

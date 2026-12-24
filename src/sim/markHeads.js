@@ -70,9 +70,9 @@ function readStop(state, { isHard }) {
 }
 
 /** « noir avec les pattes blanches » : la couleur seule avant « avec » n'est pas pour les pattes. */
-function readAnd(state, { isWith }) {
+function readAnd(state, { isWith, isCopy }) {
   const isCut = isWith && state.heads.every(({ kind, hasMark, isReminder }) => isReminder || (kind === 'colour' && !hasMark));
-  separate(state, { isAnd: true, isWith, isCut });
+  separate(state, { isAnd: true, isWith, isCut, isSame: isCopy }); // « … qui descend sur le nez » : la même
 }
 
 /** « mais », « sauf » : et « enlève » ou « pas » ne portent plus. */
@@ -87,8 +87,16 @@ function readPut(state) {
   state.next.who = undefined;
 }
 
+/** « pas noire » ; mais « l'œil droit, rien », « right eye nothing » : ce qui précède. */
+function readNot(state, { isNone, typed }) {
+  const last = lastHead(state);
+  const isAfter = isNone && typed !== 'sans' && last?.kind === 'zone' && ['stop', 'and', 'but', undefined].includes(upcoming(state)?.kind);
+  if (isAfter) Object.assign(last, { isRemoved: true, isNone });
+  else state.scope = { isNone, isShort: true };
+}
+
 /** Un mot inconnu : on ne parle plus de l'animal, sauf dans « il est beau et noir » (mais pas « afraid of the black cat »). */
-function readUnknown(state) {
+function readUnknown(state, { isKeep }) {
   const { next, tokens, at } = state;
   const before = tokens[at - 1];
   const after = upcoming(state)?.kind;
@@ -96,7 +104,7 @@ function readUnknown(state) {
   if (next.who && next.isOf) next.isOf = false; // « le chat de mamie est noir »
   else if (!isBreed && (before?.kind !== 'is' || after === 'of')) next.who = undefined;
   if (before?.kind === 'size' && !next.isCompared && after !== 'colour') next.size = undefined; // « mon petit garçon », « petite précision »
-  Object.assign(next, { degree: undefined, isWorn: false });
+  Object.assign(next, { degree: undefined, isWorn: false, isKept: next.isKept || isKeep });
   forgetArticle(next);
 }
 
@@ -126,7 +134,8 @@ const PRESENTING = ['c', 'j', 'nous', 'i', 'we'];
 
 /** « mon chat noir », « j'ai un chat noir », mais pas « il a peur du chat noir », ni « j'ai vu un chat noir », ni « I have brown hair ». */
 function isThePet({ tokens, at }, { kind: thing }) {
-  const start = tokens.slice(0, at).map(({ kind, typed }) => kind === 'stop' || typed === 'que').lastIndexOf(true) + 1; // « elle dit que… »
+  const isCompared = tokens.slice(0, at).some(({ kind }) => kind === 'degree'); // « il court plus vite que le chat noir »
+  const start = tokens.slice(0, at).map(({ kind, typed }) => kind === 'stop' || (typed === 'que' && !isCompared)).lastIndexOf(true) + 1; // « elle dit que… »
   const before = tokens.slice(start, at);
   const isPresented = before.every(({ kind, typed }) => (thing !== 'coat' && PRESENTING.includes(typed)) || !['unknown', 'forgot'].includes(kind));
   return isPresented || !!neighbour(tokens, at, -1, ['size', 'colour', 'tone', 'filler', 'subject'])?.isOwn; // mais « ma sœur veut un chat noir »
@@ -266,7 +275,7 @@ const READERS = {
     if (!isAfter) separate(state, {});
     state.scope = { isNone: true };
   },
-  not: (state, { isNone }) => { state.scope = { isNone, isShort: true }; },
+  not: readNot,
   only: (state) => { // « pas noire, seulement le bout », « pas toutes, juste une »
     endNot(state);
     state.next.isOnly = true;

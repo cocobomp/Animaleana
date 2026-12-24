@@ -37,7 +37,7 @@ const ZONES = [
   [zone('neck', { isMarking: true }), 'collier', 'collar'],
   [zone('neck', { isMarking: true, usual: 'white', isEveryday: true }), 'collerette', 'ruff'],
   [zone('chest'), 'poitrail poitrine torse', 'chest breast'],
-  [zone('chest', { end: 'fore', isPart: true, isShaky: true }), 'avant devant', ''],
+  [zone('chest', { end: 'fore', isPart: true, isShaky: true }), 'avant av devant', ''],
   [zone('chest', { isMarking: true, usual: 'white', isEveryday: true }), 'plastron jabot bavette bavoir cravate', 'bib'],
   [zone('back'), 'dos garrot echine', 'spine withers saddle'],
   [zone('back', { isMarking: true, usual: 'black' }), 'raiedemulet', 'dorsal'],
@@ -45,7 +45,7 @@ const ZONES = [
   [zone('back', { isPart: true, isBehind: true, isShaky: true }), 'dessus', 'top'],
   [zone('belly'), 'ventre bidon bidou bedaine sangle', 'belly tummy tum stomach underbelly'],
   [zone('belly', { isPart: true, isBehind: true, isShaky: true }), 'dessous', 'underneath underside'],
-  [zone('rump', { end: 'hind', isPart: true }), 'arriere', 'rear bottom'],
+  [zone('rump', { end: 'hind', isPart: true }), 'arriere arr ar', 'rear bottom'],
   [zone('rump', { end: 'hind', isPart: true, isBehind: true }), 'derriere', 'behind'],
   [zone('rump'), 'fesse croupe popotin croupion', 'rump backside bum butt hindquarter'],
   [zone('shoulder'), 'epaule', 'shoulder'],
@@ -124,7 +124,7 @@ const PLACES = [
   [{ kind: 'around' }, 'autour otour tour contour', 'around'],
   [{ kind: 'on' }, 'sur sure su dsu dans dan dens ds', 'on onto from'],
   [{ kind: 'on', isAt: true }, 'au aux o', 'in at to'],
-  [{ kind: 'on', isNear: true }, 'sous vers pres', 'under above over near below beside'],
+  [{ kind: 'on', isNear: true }, 'sous vers pres', 'under above over near below beside toward towards'],
   [{ kind: 'on', isNear: true, isUpTo: true, isCopy: true }, 'jusqu jusque', 'until'],
   [{ kind: 'of' }, 'de d en', 'of much many'],
   [{ kind: 'of', isMany: false }, 'du', ''],
@@ -156,7 +156,7 @@ const SMALL_WORDS = [
   [{ kind: 'ne' }, 'n ne', ''],
   [{ kind: 'only' }, 'que', ''],
   [{ kind: 'only', isFix: true }, 'seulement juste', 'only just'],
-  [{ kind: 'filler' }, 'qui tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
+  [{ kind: 'filler' }, 'qui ki tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
   [{ kind: 'filler', isNoun: true }, 'couleur', 'color colour'],
   [{ kind: 'filler' }, 'tricolore bicolore mettre ajouter faire peindre', ''],
   [{ kind: 'filler' }, 'alors donc ben bah euh oui ok bonjour salut moi stp svp ca cela dernier derniere', 'well yes hello hi please last'],
@@ -171,6 +171,8 @@ const CORRECTIONS = [
   [{ kind: 'filler', isCopy: true }, 'aussi egalement', 'also'],
   [{ kind: 'filler', isCopy: true, isAlike: true }, 'pareil pareille meme mm idem identique', 'same'], // « une tache pareille »
   [{ kind: 'unknown', isCopy: true }, 'descend monte remonte continue etend deborde', 'goes extends covers'], // « elle descend sur la joue »
+  [{ kind: 'unknown', isKeep: true }, 'garde garder gardez laisse laisser laissez', 'keep leave'], // « garde que la tache du dos »
+  [{ kind: 'unknown', isTouch: true }, 'touche toucher touchez', 'touch'],
   [{ kind: 'unknown', isSwap: true }, 'inverse inverser echange echanger contraire', 'opposite'],
   [{ kind: 'unknown', isSwap: true, isFix: true }, '', 'swap switch'],
 ];

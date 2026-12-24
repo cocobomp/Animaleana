@@ -33,9 +33,10 @@ function skipSideWord(token, i, tokens) {
   return before === 'on' || before === 'unknown' ? [] : token;
 }
 
-/** « … and a black one on her tail » : une tache noire. */
+/** « … and a black one on her tail » : une tache noire ; « the black one » : la tache noire. */
 function readOne(token, i, tokens) {
-  const isMark = token.typed === 'one' && tokens[i - 1]?.kind === 'colour' && ['on', 'around', 'between'].includes(tokens[i + 1]?.kind);
+  if (token.typed !== 'one' || tokens[i - 1]?.kind !== 'colour') return token;
+  const isMark = ['on', 'around', 'between'].includes(tokens[i + 1]?.kind) || tokens[i - 2]?.typed === 'the';
   return isMark ? { kind: 'mark', isEnglish: true } : token;
 }
 

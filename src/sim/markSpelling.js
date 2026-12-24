@@ -23,6 +23,7 @@ const MIN_SOUND = 3;
 const MIN_SWAP = 4;
 const MIN_MISSING = 5;
 const MIN_CHANGED = 7;
+const MIN_VERB = 6;
 
 const singular = (word) => word.replace(/s$/, '');
 
@@ -37,7 +38,9 @@ function soundsOf(word, isEnglish) {
 
 const BY_SOUND = new Map();
 const BY_LETTER = new Map();
-for (const [word, { kind, isEnglish }] of WORDS) {
+for (const [word, { kind, isEnglish, isCopy, isFix, isSwap }] of WORDS) {
+  const isLongVerb = (isCopy || isFix || isSwap) && !isEnglish && word.length >= MIN_VERB; // « desan », « dékal »
+  if (isLongVerb) soundsOf(word).forEach((sound) => BY_SOUND.set(sound, word));
   if (!FIXABLE.has(kind)) continue;
   for (const sound of soundsOf(word, isEnglish)) if (!BY_SOUND.has(sound)) BY_SOUND.set(sound, word);
   BY_LETTER.set(word[0], [...(BY_LETTER.get(word[0]) ?? []), word]);

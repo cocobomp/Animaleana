@@ -20,7 +20,11 @@ function readSide(state, { side, isEnglish }) {
   const isSame = !!state.scope === !!zone?.isRemoved; // « l'autre oreille, pas la gauche »
   if (isAhead || !isItsOwn) state.next.side = side;
   else if (state.isZoneApart || !isSame || (zone.side && !zone.isGuess)) pushAgain(state, { side });
-  else zone.side = side;
+  else {
+    zone.side = side;
+    // « une balzane au postérieur droit et une au gauche » : au postérieur gauche
+    if (state.tokens[state.at - 1]?.typed === 'au' && isLeg(zone)) zone.end ??= state.heads.filter((head) => head.end && isLeg(head)).at(-1)?.end;
+  }
 }
 
 /** « l'autre oreille », « une autre tache », ou « l'autre » tout seul. */
@@ -180,6 +184,7 @@ function readZone(state, token) {
   const before = lastHead(state);
   const side = next.side ?? token.side ?? (before?.kind === 'colour' ? before.side : undefined); // « left black ear »
   const isWhole = !isMany && next.isWhole; // « all the paws » : chacune, pas une patte tout entière
+  if (usual && next.isOf) next.hasMark = undefined; // « une trace de balzane »
   push(state, {
     kind: 'zone', zone, end, side, isTip, isAround, isMarking, isEnglish, usual, isEveryday, isMany, isWhole,
     size: next.size ?? token.size, isReminder: token.isReminder, ...(isTip ? TIPS[zone] : {}),

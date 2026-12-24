@@ -59,6 +59,15 @@ function fixItIs(token, i, tokens) {
   return isOwner && !['not', 'article', 'has'].includes(after) ? token : [{ kind: 'subject', isPronoun: true, typed: 'it', isEnglish: true }, { kind: 'is', isEnglish: true }];
 }
 
+/** « décale la tache vers l'épaule », « une tache noire qui descend sur le nez » : jusque-là, elle y est aussi. */
+const TOWARD = ['vers', 'toward', 'towards'];
+function readMove(token, i, tokens) {
+  const before = tokens.slice(0, i);
+  if (TOWARD.includes(token.typed) && before.some(({ isFix }) => isFix)) return { kind: 'on' };
+  const isGoingDown = token.isCopy && tokens[i + 1]?.kind === 'on' && before.some(({ kind }) => kind === 'colour');
+  return isGoingDown && tokens[i - 1]?.kind === 'filler' ? { ...token, kind: 'and' } : token;
+}
+
 /** « c'est la droite », « it's the left ear that is black » : c'est là, et non où le jeu l'a mise. */
 function readCleft(token, i, tokens) {
   const after = tokens[i + 1];
@@ -71,7 +80,7 @@ function readCleft(token, i, tokens) {
 const THERE = ['ici', 'la', 'there', 'here'];
 const readThere = (token, i, tokens) => (THERE.includes(token.typed) && ['stop', undefined].includes(tokens[i + 1]?.kind) ? { kind: 'there' } : token);
 
-const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixItIs, readCleft, readThere];
+const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixItIs, readMove, readCleft, readThere];
 
 /** Les mots d'une phrase, avec les petits mots qu'on a voulu dire. */
 export const settleHomophones = (tokens) => applyRules(tokens, RULES);

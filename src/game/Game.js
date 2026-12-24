@@ -62,6 +62,7 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { SeeThrough } from './seeThrough.js'; // murs et toits devant le personnage
 import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
@@ -281,6 +282,7 @@ export class Game {
     this.bus = new Emitter(); // (game.events = événements spéciaux)
     this.marker = new Marker(this);
     this.entities = new Map();
+    this.seeThrough = new SeeThrough(); // (murs et toits devant le personnage)
     this.helpers = new Map();
     this.equipment = [];
     this.herding = new Herding(this);
@@ -1748,7 +1750,7 @@ export class Game {
       this.rideCamera.update();
       this.rig.update(dt, ctrl, this.player, this.world);
       this.world.watched = this.rig.mode === 'third' ? this.rig.watched : null;
-      this.fadeOccluders();
+      this.seeThrough.frame(dt, { camera: this.camera, player: this.player, world: this.world, isOn: this.rig.mode === 'third' });
     }
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)
     const isUnseen = (e) => e.waitingReal || this.interiors.view.hides(e); // (dans un bâtiment : pas de nom à travers les murs)
@@ -1942,66 +1944,9 @@ export class Game {
     return out;
   }
 
-  /** Les murs et toits qui cachent le personnage deviennent transparents. */
-  fadeOccluders() {
-    if (this.rig.mode !== 'third') {
-      // 1re personne : on rend aux murs leur aspect normal.
-      for (const o of this.faded ?? []) {
-        o.material = o.userData.solidMat;
-        o.castShadow = true;
-      }
-      this.faded?.clear();
-      return;
-    }
-    if (this.occluderGroup !== this.world.group) {
-      // Liste des objets qui peuvent cacher la vue (bâtiments), calculée une fois par lieu.
-      this.occluderGroup = this.world.group;
-      this.occluders = [];
-      this.world.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o.userData.noOccluder || o.geometry.type === 'PlaneGeometry') return;
-        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-        if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.8) this.occluders.push(o);
-      });
-      this.roofs = this.occluders.filter((o) => o.userData.noOccluder === false); // (murs et toits des bâtiments : bakeMeshes)
-      this.occluderHits = [[], []];
-      this.faded = new Set();
-    }
-    // Une image sur deux, la tête (tout ce qui est grand) ou les hanches (murs et toits seulement : un toit bas cachait
-    // le corps et laissait dépasser la tête).
-    const isHips = (this.occluderTurn = !this.occluderTurn);
-    const target = this.player.position.clone();
-    target.y += this.player.eyeHeight * (isHips ? 0.5 : 0.8);
-    const dir = target.sub(this.camera.position);
-    const len = dir.length();
-    this.raycaster.set(this.camera.position, dir.normalize());
-    this.raycaster.far = len - 0.3;
-    this.occluderHits[isHips ? 1 : 0] = this.raycaster.intersectObjects(isHips ? this.roofs : this.occluders, false).map((h) => h.object);
-    this.raycaster.far = Infinity;
-    const hits = new Set(this.occluderHits.flat());
-    // (un toit touché s'efface en entier : ses rives, son faîtage et sa neige restaient en travers de l'image)
-    for (const o of [...hits]) {
-      if (o.userData.noOccluder !== false) continue;
-      for (const part of o.parent.children) if (part.userData.noOccluder === false) hits.add(part);
-    }
-    for (const o of hits) {
-      if (this.faded.has(o)) continue;
-      if (!o.userData.fadeMat) {
-        o.userData.solidMat = o.material;
-        o.userData.fadeMat = o.material.clone();
-        o.userData.fadeMat.transparent = true;
-        o.userData.fadeMat.opacity = 0.18;
-        o.userData.fadeMat.depthWrite = false;
-      }
-      o.material = o.userData.fadeMat;
-      o.castShadow = false;
-      this.faded.add(o);
-    }
-    for (const o of this.faded) {
-      if (hits.has(o)) continue;
-      o.material = o.userData.solidMat;
-      o.castShadow = true;
-      this.faded.delete(o);
-    }
+  /** Ce que la caméra a rendu transparent devant le personnage (seeThrough.js) : le doigt passe au travers. */
+  get faded() {
+    return this.seeThrough.faded;
   }
 
   // ---------------------------------------------------------------- toucher l'écran

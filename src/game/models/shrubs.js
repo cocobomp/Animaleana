@@ -1,23 +1,23 @@
-// Les arbustes et les grandes plantes, du même atlas que les arbres : buissons à plusieurs tiges (feuillus, houx, ajonc,
-// laurier-rose…), nus l'hiver ; coussins de bruyère ; agaves ; herbes de la pampa ; touffes d'herbe haute au pied des
-// clôtures et des arbres. Mesures en mètres à l'échelle 1.
+// Les arbustes et les grandes plantes, du même atlas que les arbres : buissons touffus (ajonc, laurier-rose, pin
+// nain…) ; coussins de bruyère ; agaves ; herbes de la pampa ; touffes d'herbe haute au pied des clôtures et des arbres.
+// Ceux des haies, à tiges visibles et nus l'hiver : hedgePlants.js. Mesures en mètres à l'échelle 1.
 
 import * as THREE from 'three';
 
 import { mulberry32 } from '../../sim/rng.js';
+import { hedgePlant } from './hedgePlants.js';
 import { TreeCards } from './treeCards.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const { clamp } = THREE.MathUtils;
 
-// Buisson : grappes de feuilles et leur taille, rameaux nus, tiges en volume, par détail.
+// Buisson : grappes de feuilles et leur taille, tiges en volume, par détail.
 const BUSH = {
-  near: { clumps: 34, size: 0.74, twigs: 15, stems: 5 },
-  mid: { clumps: 11, size: 1.2, twigs: 7, stems: 0 },
+  near: { clumps: 34, size: 0.74, stems: 5 },
+  mid: { clumps: 11, size: 1.2, stems: 0 },
 };
 const LOBES = 4;
-const TWIG_SIZE = 1.35;
 const HEATHER = { near: { sprigs: 14, size: 0.5 }, mid: { sprigs: 5, size: 0.8 } };
 const AGAVE = { near: 19, mid: 9 };
 const PAMPAS = { near: { blades: 12, plumes: 9 }, mid: { blades: 5, plumes: 5 } };
@@ -71,30 +71,15 @@ function addClumps(cards, rng, { leaves, clumps, size }) {
   }
 }
 
-/** Un buisson nu : un éventail de rameaux depuis le pied. */
-function addTwigs(cards, rng, count) {
-  for (let i = 0; i < count; i++) {
-    const a = i * 2.4 + rng() * 0.8;
-    const out = v3(Math.cos(a), 0, Math.sin(a));
-    const v = out.clone().multiplyScalar(0.25 + rng() * 0.75).add(UP).normalize();
-    const u = wobble(rng, 0.4).cross(v).normalize();
-    const s = TWIG_SIZE * (0.65 + rng() * 0.45);
-    const lit = 0.75 + rng() * 0.45;
-    cards.card('twigs', v.clone().multiplyScalar(s * 0.47).addScaledVector(out, 0.1), u.multiplyScalar(s * 0.95), v.clone().multiplyScalar(s), {
-      normalOf: () => out.clone().addScaledVector(UP, 0.9).normalize(), look: (p) => [lit, clamp(p.y * 0.8, 0, 0.9), 0],
-    });
-  }
-}
-
-/** Un buisson de 1,5 m environ ; leaves : case de feuilles de l'atlas (null : nu). */
+/** Un buisson de 1,5 m environ ; leaves : case de feuilles de l'atlas (un bout de branche, ou nu : un arbuste de haie). */
 export function bushGeometry(shape, detail, leaves) {
+  if (!leaves || leaves.endsWith('Bough')) return hedgePlant(shape, detail, leaves);
   return cached(`bush-${shape}-${detail}-${leaves}`, () => {
     const d = BUSH[detail];
     const rng = mulberry32(401 + shape * 37);
     const cards = new TreeCards();
     if (d.stems) addStems(cards, mulberry32(77 + shape), d.stems);
-    if (leaves) addClumps(cards, rng, { leaves, clumps: d.clumps, size: d.size });
-    else addTwigs(cards, rng, d.twigs);
+    addClumps(cards, rng, { leaves, clumps: d.clumps, size: d.size });
     return cards.build();
   });
 }

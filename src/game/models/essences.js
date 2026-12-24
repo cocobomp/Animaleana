@@ -36,8 +36,9 @@ export const SPECIES = {
   cypress: { form: 'cypress', shapes: [0, 1], size: [1, 1], tint: EVER(0x46633a, 0x435e3c) },
   bamboo: { form: 'bamboo', shapes: [0, 1], size: [1.1, 0.95], tint: EVER(0x76964a, 0x6f8c4c) },
   // Arbustes : ceux des haies, puis ceux de chaque pays (blanc : l'atlas les montre à leurs vraies couleurs)
-  hazel: { form: 'bush', shapes: [0, 2], size: [1, 1], leaves: 'small', tint: { spring: 0x88a850, summer: 0x5a7a3c, autumn: [0xc9a23a, 0xb8862e, 0x8f9a3e], winter: null } },
-  holly: { form: 'bush', shapes: [1], size: [0.92, 1.02], leaves: 'broad', tint: EVER(0x4d6a36, 0x476237) },
+  hazel: { form: 'bush', shapes: [0, 2], size: [1, 1], leaves: 'ovalBough', tint: { spring: 0x74843f, summer: 0x566538, autumn: [0xb8923a, 0xa87a32, 0x868a40], winter: null } },
+  holly: { form: 'bush', shapes: [1], size: [1.05, 1.02], leaves: 'smallBough', tint: EVER(0x3f4f2e, 0x3b4b2e) },
+  bramble: { form: 'bush', shapes: [3], size: [0.95, 0.95], leaves: 'ovalBough', tint: { spring: 0x65753a, summer: 0x4a5a30, autumn: [0x6d4a2c, 0x5c5a30, 0x7c3f2a], winter: 0x4c4a30 } },
   gorse: { form: 'bush', shapes: [0, 1], size: [1.05, 0.85], leaves: 'gorse', tint: EVER(0xffffff) },
   heather: { form: 'heather', shapes: [0, 1], size: [1.5, 1], tint: EVER(0xffffff) },
   oleander: { form: 'bush', shapes: [0, 2], size: [1.05, 1.25], leaves: { spring: 'oleander', summer: 'oleander', other: 'narrow' }, tint: { spring: 0xffffff, summer: 0xffffff, autumn: 0x5d7a50, winter: 0x5d7a50 } },
@@ -62,12 +63,12 @@ export const SPECIES = {
  * sans l'atlas (nature.js).
  */
 export const WOODS = {
-  deciduous: { mix: { oak: 4, beech: 2, maple: 1 }, far: { oak: 3, beech: 2, spruce: 2 }, shrubs: { hazel: 3, holly: 2 }, leafFall: 0.65, like: 'deciduous' },
+  deciduous: { mix: { oak: 4, beech: 2, maple: 1 }, far: { oak: 3, beech: 2, spruce: 2 }, shrubs: { hazel: 3, bramble: 2, holly: 2 }, leafFall: 0.65, like: 'deciduous' },
   pine: { mix: { spruce: 1 }, far: { spruce: 1 }, shrubs: { mugo: 1, holly: 1 }, leafFall: 0.15, like: 'pine' },
   cherry: { mix: { cherry: 1 }, far: { oak: 1 }, shrubs: { hazel: 1 }, leafFall: 0.5, like: 'cherry' },
   // Normandie : bocage, chênes et hêtres, pommiers des vergers
-  bocage: { mix: { oak: 5, beech: 3, apple: 2 }, besides: { mix: { spruce: 1 }, share: 0.15, winter: 0.4 }, far: { oak: 4, beech: 3, spruce: 3 }, shrubs: { hazel: 3, holly: 2 }, leafFall: 0.65, like: 'deciduous' },
-  downs: { mix: { oak: 5, beech: 4, maple: 1 }, besides: { mix: { scots: 2, spruce: 1 }, share: 0.15, winter: 0.3 }, far: { oak: 4, beech: 4, scots: 1 }, shrubs: { hazel: 3, holly: 2 }, leafFall: 0.65, like: 'deciduous' },
+  bocage: { mix: { oak: 5, beech: 3, apple: 2 }, besides: { mix: { spruce: 1 }, share: 0.15, winter: 0.4 }, far: { oak: 4, beech: 3, spruce: 3 }, shrubs: { hazel: 3, bramble: 2, holly: 2 }, leafFall: 0.65, like: 'deciduous' },
+  downs: { mix: { oak: 5, beech: 4, maple: 1 }, besides: { mix: { scots: 2, spruce: 1 }, share: 0.15, winter: 0.3 }, far: { oak: 4, beech: 4, scots: 1 }, shrubs: { hazel: 3, bramble: 2, holly: 2 }, leafFall: 0.65, like: 'deciduous' },
   coast: { mix: { maritime: 5, oak: 1 }, far: { maritime: 3, oak: 2 }, shrubs: { gorse: 4, heather: 3, hazel: 1 }, leafFall: 0.1, like: 'pine' },
   alpine: { mix: { spruce: 3, larch: 2 }, far: { spruce: 4, larch: 1 }, shrubs: { mugo: 3, alpenrose: 3, hazel: 1 }, leafFall: 0.1, like: 'pine' },
   tundra: { mix: { dwarfBirch: 1 }, far: { dwarfBirch: 1 }, shrubs: { willow: 3, heather: 2 }, leafFall: 0.35, like: 'birch' },

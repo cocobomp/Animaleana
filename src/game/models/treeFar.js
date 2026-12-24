@@ -33,8 +33,8 @@ export const FAR_CELLS = {
   bare2: { at: [440, 476, 220, 220], wide: 9.8, high: 9.8 },
   gum: { at: [928, 0, 96, 256], wide: 7.1, high: 9.6 },
   bamboo0: { at: [916, 256, 108, 114], wide: 8.4, high: 8.9 },
-  bush0: { at: [916, 370, 108, 90], wide: 2.6, high: 2.2 },
-  bareBush0: { at: [916, 460, 108, 90], wide: 2.6, high: 2.2 },
+  bush0: { at: [916, 370, 108, 90], wide: 3.4, high: 2.2 },
+  bareBush0: { at: [916, 460, 108, 90], wide: 3.4, high: 2.2 },
   // (des arbres serrés en une seule image : un pan de bois, un bout de haie)
   copse0: { at: [660, 256, 256, 110], wide: 25, high: 10.7 },
   copse1: { at: [660, 366, 256, 110], wide: 25, high: 10.7 },

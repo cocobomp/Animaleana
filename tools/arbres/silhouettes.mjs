@@ -22,8 +22,11 @@ const CUT_MAX = 6;
 // Clarté moyenne des feuilles attendue par le jeu (LEAF_MEAN, treeFar.js) : une case plus sombre de l'atlas y est ramenée.
 const LEAF_LEVEL = 0.51;
 const LEAVES = {
-  leafy0: 'oakBough', leafy1: 'oakBough', leafy2: 'ovalBough', bush0: 'smallBough', copse0: 'oakBough', copse1: 'ovalBough', hedge0: 'oakBough', hedge1: 'smallBough', hedge2: 'ovalBough',
+  leafy0: 'oakBough', leafy1: 'oakBough', leafy2: 'ovalBough', bush0: 'ovalBough', copse0: 'oakBough', copse1: 'ovalBough', hedge0: 'oakBough', hedge1: 'smallBough', hedge2: 'ovalBough',
 };
+// Mesuré en jeu, le même chêne en volume puis en silhouette : ce que garde le dessous de la couronne, son dessus, le
+// fût ; hauteur de la couronne (part de la case).
+const DEEP = { under: 0.48, top: 0.95, wood: 0.72, crown: [0.3, 0.9] };
 // Un groupe d'arbres serrés se fait de l'ombre : clarté au ras du sol, et hauteur (m) où elle est entière.
 const SHADED = { floor: 0.3, clear: 5.5 };
 // En hiver le jour passe entre les fûts, et de loin les rameaux serrés se fondent en une masse douce au bord plumeux :
@@ -67,15 +70,15 @@ function copse(k, leaves) {
   const rng = mulberry32(k * 31 + 7);
   const tree = (i) => broadGeometry([0, 2, 1][(i + k) % 3], 'near', { leaves, bark: 'bark' });
   const row = (count, make, [z, size, spread]) => Array.from({ length: count }, (_, i) => [make(i), ((i + 0.5) / count - 0.5) * spread + (rng() - 0.5) * 1.4, z + (rng() - 0.5) * 2, size * (0.84 + rng() * 0.34), 0.82 + rng() * 0.36]);
-  const under = () => bushGeometry(0, 'near', leaves && 'smallBough');
+  const under = () => bushGeometry(0, 'near', leaves && 'ovalBough');
   return group([...row(6, tree, [-3, 1, 17.5]), ...row(6, tree, [2, 0.66, 19]), ...row(9, under, [5, 1.7, 21])], leaves ? SHADED : BARE);
 }
 
-/** Un bout de haie : des buissons serrés, d'où sortent un ou deux arbres. */
+/** Un bout de haie : des buissons serrés, d'où sort un arbre une fois sur deux (à gauche ou à droite, plus ou moins grand). */
 function hedge(k, leaves) {
   const rng = mulberry32(k * 17 + 3);
-  const bushes = Array.from({ length: 9 }, (_, i) => [bushGeometry(i % 3, 'near', leaves && 'smallBough'), (i - 4) * 1.25 + (rng() - 0.5) * 0.5, (rng() - 0.5) * 1.2, 1.15 + rng() * 0.55, 0.85 + rng() * 0.3]);
-  const trees = [[-3.2, 0.62], [2.6, 0.7]].slice(k % 2, k === 1 ? 1 : 2).map(([x, size], i) => [broadGeometry((i + k) % 3, 'near', { leaves, bark: 'bark' }), x, -0.6, size, 1]);
+  const bushes = Array.from({ length: 9 }, (_, i) => [bushGeometry(i % 4, 'near', leaves && 'ovalBough'), (i - 4) * 1.25 + (rng() - 0.5) * 0.5, (rng() - 0.5) * 1.2, 1.15 + rng() * 0.55, 0.85 + rng() * 0.3]);
+  const trees = [[-2.8, 0.74], null, [1.9, 0.58]].slice(k, k + 1).filter(Boolean).map(([x, size]) => [broadGeometry(k % 3, 'near', { leaves, bark: 'bark' }), x, -0.6, size, 1]);
   return group([...trees, ...bushes], leaves ? { ...SHADED, clear: 2 } : BARE);
 }
 
@@ -83,6 +86,17 @@ const [atlas, out, preview] = process.argv.slice(2);
 const mips = await texture(atlas);
 const [W, H] = FAR_SIZE;
 const data = Buffer.alloc(W * H * 4);
+
+/** Un arbre seul, à côté d'arbres en volume : le dessous de sa couronne et son fût aussi sombres que les leurs (DEEP). */
+function deepen(px, { w, h }) {
+  const { lerp, smoothstep } = THREE.MathUtils;
+  for (let o = 0; o < px.length; o += 4) {
+    const up = 1 - Math.floor(o / 4 / w) / h;
+    const leaf = px[o + 3] ? px[o + 2] / px[o + 3] : 0;
+    px[o] *= lerp(DEEP.wood, lerp(DEEP.under, DEEP.top, smoothstep(up, ...DEEP.crown)), leaf);
+  }
+  return px;
+}
 
 /** Une passe de flou sur les mesures prémultipliées, le long de step (1 : en ligne ; w : en colonne). */
 function blurred(px, { w, h }, step) {
@@ -113,6 +127,8 @@ function thicket(px, size) {
   return out;
 }
 
+const FINISH = { leafy: deepen, bareCopse: thicket, bareHedge: thicket };
+
 /** Dessine l'arbre d'une case et l'y range. */
 function drawCell(name, cell) {
   const { at: [x, y, w, h], wide, high } = cell;
@@ -122,7 +138,8 @@ function drawCell(name, cell) {
   camera.position.set(0, 0, 30);
   const gain = LEAVES[name] ? LEAF_LEVEL * neutralOf(LEAVES[name])[1] : 1;
   const drawn = render(FORMS[form](Number(shape)), mips, camera, { w, h, gain }).px;
-  const px = /^bare(Copse|Hedge)/.test(form) ? thicket(drawn, { w, h }) : drawn;
+  const finish = FINISH[form] ?? ((px) => px);
+  const px = finish(drawn, { w, h });
   let cut = 0;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {

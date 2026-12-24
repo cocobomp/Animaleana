@@ -42,7 +42,7 @@ describe('le décor d\'une balade', () => {
     for (let shown = 1; shown <= shapes.length; shown++) {
       arrival.update();
       expect(shapes.filter(isShown).length).toBe(shown);
-      expect(shapes.filter((o) => !o.frustumCulled)).toEqual([shapes[shown - 1]]);
+      expect(shapes.filter((o) => !o.frustumCulled)).toEqual([shapes[shapes.length - shown]]);
       vi.advanceTimersByTime(FRAME_MS);
     }
     expect(renderer.shadowMap.needsUpdate).toBe(true);

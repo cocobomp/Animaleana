@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfx } from '../gfx.js';
 import { BOARD_BAND, signAtlas } from './signAtlas.js';
 
-const POST = { aside: [1.55, -1.55, 2.3, -2.3, 3.2, -3.2], room: 0.3, height: 2.5, radius: 0.055, sunk: 0.35 }; // (m ; aside : à droite du chemin, sinon à gauche)
+const POST = { aside: [1.55, -1.55, 2.3, -2.3, 3.2, -3.2], room: 0.3, apart: 1.9, height: 2.5, radius: 0.055, sunk: 0.35 }; // (m ; aside : à droite du chemin, sinon à gauche ; apart : entre deux poteaux)
 const DIAMOND = { half: 0.4, thick: 0.02, up: 2.02 }; // (m ; half : la demi-diagonale)
 const BOARD = { long: 0.86, tall: 0.24, tip: 0.13, thick: 0.022, up: 1.5 };
 const STAKE = { every: 12, aside: 1.15, height: 0.86, thick: 0.075, sunk: 0.25, half: 0.13, up: 0.7 };
@@ -93,10 +93,12 @@ function crossingsOf({ points, stops }) {
 }
 
 /** Un poteau de croisement : le losange vers le cavalier qui arrive, la planche vers la suite. */
-function signpost(crossing, { isLast, cell }, { put, batch, timber, ground, isFree, art }) {
+function signpost(crossing, { isLast, cell }, { put, batch, timber, ground, isFree, posts, art }) {
   const { coming, going, s } = crossing;
   const spots = POST.aside.map((m) => beside({ ...crossing, dir: coming }, m, ground));
-  const foot = spots.find((p) => isFree(p.x, p.z, POST.room)) ?? spots[0];
+  const isAlone = (p) => posts.every((q) => Math.hypot(p.x - q.x, p.z - q.z) > POST.apart);
+  const foot = spots.find((p) => isAlone(p) && isFree(p.x, p.z, POST.room)) ?? spots[0];
+  posts.push(foot);
   const tall = POST.height + POST.sunk;
   batch.add(new THREE.CylinderGeometry(POST.radius * 0.92, POST.radius, tall, 9), timber, [foot.x, foot.y + tall / 2 - POST.sunk, foot.z]);
   batch.add(new THREE.ConeGeometry(POST.radius * 1.05, 0.07, 9), timber, [foot.x, foot.y + POST.height + 0.03, foot.z]);
@@ -132,7 +134,7 @@ export function waymarks(line, signs, { batch, timber, ground, isFree }) {
     geometry.setAttribute('aMark', new THREE.Float32BufferAttribute(marks, 2));
     plates.push(geometry);
   };
-  const tools = { put, batch, timber, ground, isFree, art: { back, edge, board: cellOf('board') } };
+  const tools = { put, batch, timber, ground, isFree, posts: [], art: { back, edge, board: cellOf('board') } };
   crossings.forEach((c, i) => signpost(c, { isLast: i === crossings.length - 1, cell: cellOf(i) }, tools));
   stakesOf(line.points, line.stops, isFree).forEach((p, i) => stake(p, i % 2 ? -1 : 1, tools));
   const { material, ahead } = signMaterial(texture);

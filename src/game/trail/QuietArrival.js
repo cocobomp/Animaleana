@@ -33,9 +33,9 @@ export class QuietArrival {
     else if (!this.jobs.length) this.showNext();
   }
 
-  /** Une forme de plus ; après la dernière, les ombres se refont avec tout le décor, et restent les murs. */
+  /** Une forme de plus (le bois des poteaux avant leurs panneaux) ; ensuite les ombres se refont, et restent les murs. */
   showNext() {
-    const next = this.hidden.shift();
+    const next = this.hidden.pop();
     if (!next) return;
     next.layers.enable(0);
     if (next.frustumCulled) {

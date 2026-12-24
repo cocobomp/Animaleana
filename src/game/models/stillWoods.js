@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 
-import { barkMaterial } from './bareTree.js';
+import { barkMaterial } from './barkMaterial.js';
 import { leavesOf, pickByWeight, SPECIES, woodsOf } from './essences.js';
 import { fill } from './treeFill.js';
 import { treeMaterial } from './treeMaterial.js';

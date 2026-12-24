@@ -2,13 +2,11 @@
 // étagées (HABITS : le port de chaque forme), puis des branches et des rameaux de plus en plus fins, tous tournés vers le
 // ciel : de près, une silhouette branchue gris-brun ; vue d'en haut, une couronne ronde et fine (pas un bâton couché).
 // Trois formes, que broadTrees.js habille de brindilles ou de feuilles et que grove.js pose en instances. La neige tient
-// sur le dessus des branches (snowCap.js).
+// sur le dessus des branches (snowCap.js) ; l'écorce : barkMaterial.js.
 
 import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
-import { BARK_TEX, sharedTexture } from '../textureAssets.js';
 import { barkRun } from './barkRun.js';
-import { snowCap } from './snowCap.js';
 
 // Hauteur (m) d'un arbre à l'échelle 1 du spot, comme les chênes du kit (natureKit.js HEIGHT).
 const TREE_HEIGHT = 8;
@@ -38,16 +36,14 @@ const TWIG_LENGTH = [0, 0.5, 0.5];
 // branche, qui le prolonge avec la même épaisseur.
 const TIP_RADIUS = 0.15;
 const LEADER_RADIUS = 0.38;
-// Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
-const BARK_BASE = new THREE.Color(0x8e8b7c);
-const BARK_TIP = new THREE.Color(0xaaa494);
+// Écorce en sRGB : gris-brun au pied, plus brune et plus sombre vers les rameaux (contre le ciel, un vrai bois fin est
+// plus foncé que le fût).
+const BARK_BASE = new THREE.Color(0x8f8678);
+const BARK_TIP = new THREE.Color(0x736a5e);
 const redOf = ({ r, g, b }) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace).r;
 /** Leur rouge, une fois dans la géométrie : l'ombre y lit l'âge du bois, donc sa finesse (treeShade.js). */
 export const BARK_TONE = { foot: redOf(BARK_BASE), tip: redOf(BARK_TIP) };
-// Photo de l'écorce : répétitions par mètre, autour et le long du bois (GLSL).
-const BARK_ACROSS = '1.5';
-const BARK_ALONG = '0.75';
-// La même, peinte dans l'atlas des arbres plus lointains (images par mètre).
+// L'écorce peinte dans l'atlas des arbres plus lointains : images par mètre, le long du bois.
 const ATLAS_ALONG = 0.8;
 // Empattement : les racines évasent le pied du tronc ; [hauteur (m), part du rayon en plus], du sol vers le haut. Entre
 // deux racines, un creux qui n'en garde que HOLLOW.
@@ -277,66 +273,4 @@ export function bareTreeGeometry(variant, maxLevel, isLight = false) {
   geo.userData.run = out.run;
   cache.set(key, geo);
   return geo;
-}
-
-/**
- * Écorce crevassée, dans le repère de l'arbre (la géométrie n'a pas d'UV : la photo est projetée de deux côtés et suit
- * la hauteur), et plaques de mousse au pied. Sans la photo : des sillons calculés.
- */
-function grooves(sh) {
-  const photo = sharedTexture(BARK_TEX);
-  if (photo) sh.uniforms.tBark = { value: photo };
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vBark;\nvarying vec3 vBarkN;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBark = position;\nvBarkN = normal;');
-  sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', `#include <common>
-varying vec3 vBark;
-varying vec3 vBarkN;
-${photo ? 'uniform sampler2D tBark;' : ''}
-vec2 barkSlope;
-float barkHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float barkNoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  vec4 a = vec4(barkHash(i), barkHash(i + vec3(1, 0, 0)), barkHash(i + vec3(0, 1, 0)), barkHash(i + vec3(1, 1, 0)));
-  vec4 b = vec4(barkHash(i + vec3(0, 0, 1)), barkHash(i + vec3(1, 0, 1)), barkHash(i + vec3(0, 1, 1)), barkHash(i + vec3(1, 1, 1)));
-  vec4 m = mix(a, b, f.z);
-  return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y);
-}`)
-    .replace('#include <color_fragment>', `#include <color_fragment>
-{
-  // (au loin, les sillons se fondent en leur moyenne : pas de scintillement)
-  float close = 1.0 - smoothstep(10.0, 34.0, length(vViewPosition));
-  ${photo ? `vec3 side = abs(vBarkN);
-  float face = smoothstep(0.35, 0.65, side.x / max(side.x + side.z, 1e-3));
-  vec3 bark = mix(texture2D(tBark, vec2(vBark.x, vBark.y) * vec2(${BARK_ACROSS}, ${BARK_ALONG})).rgb, texture2D(tBark, vec2(vBark.z, vBark.y) * vec2(${BARK_ACROSS}, ${BARK_ALONG}) + 0.37).rgb, face);
-  barkSlope = (bark.gb * 2.0 - 1.0) * close;
-  diffuseColor.rgb *= mix(1.0, 0.35 + 1.3 * bark.r, max(close, 0.35)) * 1.12;`
-    : `barkSlope = vec2(0.0);
-  float ridge = abs(barkNoise(vBark * vec3(17.0, 2.6, 17.0)) - 0.5) * 2.0;
-  diffuseColor.rgb *= mix(0.95, 0.62 + 0.6 * smoothstep(0.02, 0.5, ridge), close);`}
-  // (la mousse tient d'un côté du fût, et monte des racines)
-  float damp = 0.5 + 0.5 * dot(normalize(vBarkN), vec3(-0.64, 0.1, -0.76));
-  float climb = 1.0 - smoothstep(0.1, 1.4 + 2.2 * damp, vBark.y);
-  float moss = smoothstep(0.36, 0.62, (barkNoise(vBark * 2.1 + 4.0) * 0.7 + barkNoise(vBark * 13.0) * 0.3) * (0.7 + 0.5 * damp) + 0.18 * climb) * climb;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.14, 0.04) * (0.6 + 0.8 * barkNoise(vBark * 31.0)), moss * 0.8);
-}`)
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{
-  // (le relief suit le tour du tronc et sa hauteur)
-  vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-  vec3 around = normalize(cross(upV, normal) + vec3(1e-4));
-  normal = normalize(normal + (around * barkSlope.x + upV * barkSlope.y) * 0.9);
-}`);
-}
-
-/** Matière de l'écorce nue (couleurs des sommets), avec la neige sur le dessus des branches si capped. */
-export function barkMaterial(capped) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  m.onBeforeCompile = grooves;
-  m.customProgramCacheKey = () => `bark-${!!sharedTexture(BARK_TEX)}`;
-  if (capped) snowCap(m, { threshold: 0.3 });
-  return m;
 }

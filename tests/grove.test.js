@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { gfx } from '../src/game/gfx.js';
-import { barkMaterial } from '../src/game/models/bareTree.js';
+import { barkMaterial } from '../src/game/models/barkMaterial.js';
 import { barkRun } from '../src/game/models/barkRun.js';
 import { isBare, leavesOf, SPECIES, WOODS, woodsOf } from '../src/game/models/essences.js';
 import { Grove } from '../src/game/models/grove.js';

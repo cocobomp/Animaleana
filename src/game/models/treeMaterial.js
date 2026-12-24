@@ -6,6 +6,7 @@ import * as THREE from 'three';
 
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
+import { WOOD_SKY } from './barkMaterial.js';
 import { treeAtlas } from './treeAtlas.js';
 
 // (exportés : l'outil des silhouettes, tools/arbres/rendu.mjs, dessine comme le jeu)
@@ -78,6 +79,7 @@ if (gSnowTop > 0.01) {
 }`;
 
 const throughLeaves = (capped) => `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse *= mix(${WOOD_SKY}, vec3(1.0), vTree.b);
 #if NUM_DIR_LIGHTS > 0
 {
   vec3 sunDir = directionalLights[0].direction;

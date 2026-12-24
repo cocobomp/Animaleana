@@ -2,6 +2,7 @@
 // le soleil traverse, truffe des lapins, relief du poil des lapins (cartes de normales des GLB).
 import fs from 'node:fs';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { gfx } from '../src/game/gfx.js';
 import { buildRealCatModel } from '../src/game/models/catReal.js';
 import { buildRealRabbitModel } from '../src/game/models/rabbitReal.js';
 import { rabbitCoatPlan } from '../src/game/models/rabbitCoat.js';
@@ -55,6 +56,21 @@ describe('yeux des chats', () => {
     // (chaton : pupilles plus larges et une pointe de bleu)
     if (stage === 'baby') expect(irisB.y).toBeGreaterThan(0.4);
     expect(irisB.z > 0).toBe(stage === 'baby');
+    md.dispose();
+  });
+
+  // Large au grand jour, la pupille mangeait l'iris : deux trous noirs coupés par le reflet du ciel, un regard dur.
+  it('au grand jour, l\'iris se voit tout autour de la pupille ; elle s\'ouvre quand le jour baisse', () => {
+    const md = cat('europeen');
+    const { uniforms, fragmentShader } = compile(md.eyeMesh.material);
+    const iris = Math.sin(uniforms.cIrisB.value.x);
+    const width = uniforms.cIrisB.value.y;
+    const height = width * uniforms.cGaze.value.w;
+    expect(width / iris, 'ovale fin').toBeLessThan(0.4);
+    expect(height / iris, 'sans toucher les paupières').toBeLessThan(0.6);
+    expect(uniforms.cDusk, 'la même mesure du soir que la robe des chevaux').toBe(gfx.horseFill);
+    expect(fragmentShader).toContain('float wide = mix(cIrisB.y,');
+    expect(fragmentShader).toMatch(/reflectedLight\.indirectSpecular \*= 0\.\d+;/);
     md.dispose();
   });
 

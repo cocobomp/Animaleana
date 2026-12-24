@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pushFootfall } from '../src/game/footfalls.js';
 import { GroundTracks } from '../src/game/groundTracks.js';
 import { gfx } from '../src/game/gfx.js';
+import { rimLight, SHAPES, TRACK_FRAGMENT } from '../src/game/trackShapes.js';
 import { kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
 
 const BYTES_MAX = 60_000;
@@ -69,6 +70,11 @@ describe('le sol garde les traces', () => {
     expect(snowDepth(0.2, 0)).toBe(0);
   });
 
+  it('la carrière sous la neige : une empreinte de neige, pas une tache brune ; une fois la neige fondue, le sable', () => {
+    for (const snow of [0.3, 0.6, 1]) expect(printOn({ snow, isSand: true, dirt: 0 }).surface).toBe('snow');
+    expect(printOn({ snow: 0.1, isSand: true, dirt: 0 }).surface).toBe('sand');
+  });
+
   it('cour dégagée en hiver : le pas marque la terre, pas une neige qui n’y est plus (il y laissait un trou noir)', () => {
     const [cover, more] = [0.56, 0.31]; // (la cour de la ferme un matin de neige)
     const at = (packed) => printOn({ snow: snowDepth(cover, more, packed), isSand: false, dirt: 0.6 });
@@ -83,6 +89,44 @@ describe('le sol garde les traces', () => {
     expect(kickUp('paw', 'snow', 8)).toBe(0);
     expect(kickUp('cloven', 'sand', 1)).toBe(0);
     expect(kickUp('cloven', 'sand', 6)).toBeGreaterThan(0);
+  });
+});
+
+describe('la forme et la lumière d’une trace', () => {
+  const [, shoe] = SHAPES;
+  const width = (shape, y) => {
+    let n = 0;
+    for (let x = -1; x <= 1; x += 0.01) if (shape(x, y) > 0.25) n += 0.01;
+    return n;
+  };
+
+  it('une semelle d’un seul tenant, du talon à la pointe : pas un huit', () => {
+    const widths = [];
+    for (let y = -0.8; y <= 0.85; y += 0.05) widths.push(width(shoe, y));
+    const [ball, waist] = [width(shoe, 0.35), width(shoe, -0.18)];
+    expect(Math.min(...widths)).toBeGreaterThan(0.2);
+    expect(waist / ball).toBeGreaterThan(0.6);
+    expect(waist / ball).toBeLessThan(0.85);
+  });
+
+  it('chaque forme tient dans son carré : rien au bord', () => {
+    for (const shape of SHAPES) for (let k = -1.15; k <= 1.15; k += 0.05) for (const [x, y] of [[1.15, k], [-1.15, k], [k, 1.15], [k, -1.15]]) expect(shape(x, y)).toBe(0);
+  });
+
+  it('elle assombrit comme elle éclaire : le sol × 2 fois sa couleur, 0,5 au neutre', () => {
+    const t = new GroundTracks(fakeGame());
+    expect(t.material.blendSrc).toBe(THREE.DstColorFactor);
+    expect(t.material.blendDst).toBe(THREE.SrcColorFactor);
+    expect(TRACK_FRAGMENT).toContain('0.5 + 0.5 * k');
+    t.dispose();
+  });
+
+  it('la lumière rasante vient du soleil : plus forte quand il est bas, à peine sous un ciel bouché', () => {
+    const at = (y, clear) => rimLight(new THREE.Vector3(0.6, y, 0), clear, new THREE.Vector2());
+    expect(at(0.2, 1).x).toBeGreaterThan(at(0.9, 1).x);
+    expect(at(0.2, 1).y).toBe(0);
+    expect(at(0.5, 0).x).toBeGreaterThan(0);
+    expect(at(0.5, 0).x).toBeLessThan(0.5 * at(0.5, 1).x);
   });
 });
 

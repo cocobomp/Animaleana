@@ -11,7 +11,7 @@ import { INSIDE_LAYER } from './insideView.js';
 
 const MAX = 48;
 const REACH = 32; // (m autour du joueur)
-const LIFT = 0.03;
+const LIFT = 0.006; // (m : plus haute, elle passait en bande grise devant les pattes)
 const LONGEST = 3.2; // (ombre la plus longue, en hauteurs de ce qui la fait)
 const STRENGTH = 0.62;
 const ROOM_STRENGTH = 0.85; // (dans une pièce, pour une ombre portée plus légère : KEY.shadow)
@@ -73,10 +73,9 @@ export class CastBlobs {
     this.skeletons = new WeakMap();
     this.frame = 0;
     this.matrix = new THREE.Matrix4();
-    this.turn = new THREE.Quaternion();
-    this.tilt = new THREE.Quaternion();
     this.vector = new THREE.Vector3();
-    this.size = new THREE.Vector3();
+    this.wide = new THREE.Vector3();
+    this.long = new THREE.Vector3();
     scene.add(this.mesh);
   }
 
@@ -118,7 +117,6 @@ export class CastBlobs {
     this.frame += 1;
     mesh.material.opacity = strength;
     const frame = sunFrame(sun);
-    this.turn.setFromAxisAngle(this.vector.set(0, 1, 0), Math.atan2(frame.down.x, frame.down.z));
     this.uniforms.sunFrame.value.set(
       frame.across.x, frame.over.x, frame.ray.x, frame.across.y, frame.over.y, frame.ray.y, frame.across.z, frame.over.z, frame.ray.z);
     const focus = game.player.position;
@@ -135,7 +133,7 @@ export class CastBlobs {
     this.data.needsUpdate = true;
   }
 
-  /** Couche l'ombre n au sol, dans la pente entre ses pieds et son bout. */
+  /** Couche l'ombre n au sol, dans sa pente, du pied au bout et d'un bord à l'autre. */
   lay(n, body, frame) {
     const skeleton = this.skeletonOf(body);
     const count = skeleton ? readParts(skeleton, body.anchor, this.parts) : plainParts(body, this.parts);
@@ -145,19 +143,27 @@ export class CastBlobs {
     const { x, y, z } = body.position;
     this.castAt.setXYZ(n, x, y, z);
     const side = (left + right) / 2;
-    const [footX, footZ] = [x + across.x * side + down.x * from, z + across.z * side + down.z * from];
-    const [ground, slope] = this.groundUnder({ x, z }, { x: footX, z: footZ }, { x: down.x * (to - from), z: down.z * (to - from) });
-    this.tilt.setFromAxisAngle(this.vector.set(1, 0, 0), -slope).premultiply(this.turn);
-    this.matrix.compose(this.vector.set(footX, ground + LIFT, footZ), this.tilt, this.size.set(right - left, 1, to - from));
+    const foot = { x: x + across.x * side + down.x * from, z: z + across.z * side + down.z * from };
+    const [width, length] = [right - left, to - from];
+    const { ground, rise, bank } = this.groundUnder({ x, z }, foot, { x: down.x * length, z: down.z * length }, { x: across.x * width, z: across.z * width });
+    // (penchée sans être raccourcie : vue de dessus, elle couvre toujours le même rectangle)
+    this.matrix.makeBasis(
+      this.wide.set(across.x * width, bank, across.z * width), this.vector.set(0, 1, 0), this.long.set(down.x * length, rise, down.z * length),
+    ).setPosition(foot.x, ground + LIFT, foot.z);
     this.mesh.setMatrixAt(n, this.matrix);
   }
 
-  /** Hauteur et pente du sol sous l'ombre, de son pied jusqu'à son bout (along) ; dans une pièce : le plancher, plat. */
-  groundUnder(body, foot, along) {
+  /**
+   * Le sol sous l'ombre : sa hauteur au pied, ce qu'il monte jusqu'au bout (along) et d'un bord à l'autre (over) ; dans
+   * une pièce : le plancher, plat.
+   */
+  groundUnder(body, foot, along, over) {
     const { world } = this;
-    if (this.isInside) return [world.standHeight(body.x, body.z), 0];
+    if (this.isInside) return { ground: world.standHeight(body.x, body.z), rise: 0, bank: 0 };
+    const mid = { x: foot.x + along.x / 2, z: foot.z + along.z / 2 };
     const ground = world.heightAt(foot.x, foot.z);
-    return [ground, Math.atan2(world.heightAt(foot.x + along.x, foot.z + along.z) - ground, Math.hypot(along.x, along.z))];
+    const bank = world.heightAt(mid.x + over.x / 2, mid.z + over.z / 2) - world.heightAt(mid.x - over.x / 2, mid.z - over.z / 2);
+    return { ground, rise: world.heightAt(foot.x + along.x, foot.z + along.z) - ground, bank };
   }
 
   /** Les capsules du corps n dans le repère du soleil, deux nombres par case. */

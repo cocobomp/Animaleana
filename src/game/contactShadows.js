@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const SIZE = 64;
 /** Force des taches sur un sol sans neige. */
 export const CONTACT_OPACITY = 0.5;
-const LIFT = 0.035;
+const LIFT = 0.012; // (m : plus haute, elle passait en bande grise devant les pattes d'une bête près d'un arbre)
 const STEP = 0.6;
 
 let texture = null;

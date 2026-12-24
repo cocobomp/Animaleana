@@ -36,11 +36,8 @@ export const snowDepth = (cover, more, packed = 0) => clamp01((cover * 1.6 - 0.8
 export function printOn({ snow, isSand, dirt }, out = {}) {
   out.surface = null;
   out.strength = 0;
-  if (isSand && snow > 0.25) {
-    // (neige mince sur le sable de la carrière : le pas la perce, on voit le sable sombre)
-    out.surface = 'sand';
-    out.strength = 0.5 + 0.35 * snow;
-  } else if (snow > 0.25) {
+  if (snow > 0.25) {
+    // (sur le sable de la carrière aussi : il est blanc comme le reste, un pas brun y faisait tache)
     out.surface = 'snow';
     out.strength = 0.55 + 0.45 * snow;
   } else if (isSand) {

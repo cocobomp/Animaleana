@@ -18,8 +18,10 @@
 // Le même shader pousse la peau le long de la normale : embonpoint, respiration, queue gonflée de peur, coupe du salon.
 
 import * as THREE from 'three';
+import { gfx } from '../gfx.js';
 import { catTraits } from '../../sim/catBreeds.js';
 import { BARE_SKIN_F } from './catBareSkin.js';
+import { LID_COLOR_F, LID_COMMON_F, LID_COMMON_V } from './catLids.js';
 import { catTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
@@ -33,15 +35,16 @@ const KITTEN_PUPIL = 0.42;
 // Truffe (sphère de la truffe, en rayons) : masque plein jusqu'à [0], nul à [1] ; rose de la texture oublié jusqu'à [2].
 const NOSE_MASK = ['0.45', '0.85', '1.3'];
 // Adulte : iris et pupille dessinés par le shader aussi (la texture de Claire : un iris jaune uni cerclé de noir, une
-// fente noire — un regard dur, de face comme de près). Pupille ovale assez ouverte (un chat détendu, à l'ombre), iris
-// jusqu'au bord de l'œil ouvert.
+// fente noire — un regard dur, de face comme de près). Iris clair jusqu'au bord de l'œil ouvert ; pupille en ovale fin au
+// grand jour (large, elle mangeait l'iris : deux trous noirs, un regard fixe), presque ronde le soir et la nuit.
 const ADULT_IRIS = 1.12;
-const ADULT_PUPIL = 0.5;
-const ADULT_PUPIL_TALL = 1.28;
+const ADULT_PUPIL = 0.31;
+const ADULT_PUPIL_TALL = 1.6;
+const NIGHT_PUPIL = 0.48;
 const KITTEN_PUPIL_TALL = 1.35;
 // Reflets de l'œil : une fenêtre vive, peu de ciel (à pleine force, un voile gris bleu sur la pupille : un œil malade).
 const EYE_SHINE = '(0.2 + 0.7 * smoothstep(0.93, 0.98, dot(reflect(-normalize(vViewPosition), normal), normalize(vec3(-0.36, 0.4, 0.84)))))';
-const EYE_SKY = 0.12;
+const EYE_SKY = 0.2;
 const KITTEN_BLUE = 0.3;
 // Lumière qui traverse l'oreille (GLSL) : moins sous un poil foncé ; pleine, à contre-jour, des oreilles saumon fluo.
 const EAR_GLOW = 'cRole * (0.08 + 0.34 * sqrt(clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), 0.0, 1.0)))';
@@ -122,6 +125,7 @@ export function makeCatCoatUniforms() {
     // poil du bout de la queue partout sur la boule, grain du pelage tiré des repères (la texture y converge en étoile)
     cStub: { value: 0 },
     cWet: { value: 0 },
+    cShut: { value: 0 }, // paupières closes (0 à 1)
     // 1 : robe peinte à la racine des mèches (catCards.js) — sans poils peints, et les poils de l'oreille clairs
     cPlain: { value: 0 },
     // Coupe du salon (m, le long de la normale) : tronc, collerette, bas des pattes, bout de la queue.
@@ -271,6 +275,7 @@ uniform vec2 cPoint;
 uniform vec4 cHair;
 uniform float cSeed;
 uniform float cWet;
+uniform float cShut;
 uniform float cPlain;
 uniform float cStub;
 uniform vec4 cLand;
@@ -746,7 +751,8 @@ if (cOn > 0.5) {
     float rest = (1.0 - keep) * front;
     diffuseColor.rgb = mix(diffuseColor.rgb, pale, rest * wild * max(muz * 0.8, halo * 0.8));
     // (bord des paupières noir, comme un trait de crayon ; truffe cernée de sombre)
-    diffuseColor.rgb *= 1.0 - 0.85 * (1.0 - smoothstep(1.04, 1.18, eR));
+    // (les yeux clos, il s'efface : il ne reste que la ligne de la paupière, catLids.js)
+    diffuseColor.rgb *= 1.0 - 0.85 * (1.0 - 0.7 * cShut) * (1.0 - smoothstep(1.04, 1.18, eR));
     diffuseColor.rgb *= 1.0 - 2.6 * wild * noseK * (1.0 - noseK);
     // (creux du museau : assombris comme une ombre, sans trait ; fondus au loin)
     float near = cmpReliefK;
@@ -797,13 +803,15 @@ const EYE_F = /* glsl */ `
   // (bleu : celui d'un siamois, clair et un peu gris, pas un bleu de bille)
   iris = mix(iris, vec3(0.16, 0.34, 0.6), 0.65 * smoothstep(0.1, 0.3, iris.b - iris.r));
   float fib = 0.84 + 0.1 * sin(a * 41.0 + sin(a * 7.0) * 2.5) + 0.06 * sin(a * 17.0 + 1.3);
-  float pr = length(vec2(px / cIrisB.y, py / (cIrisB.y * cGaze.w)));
-  // (anneau clair et doré autour de la pupille, assombri vers le bord, cercle sombre au bord de l'iris)
-  vec3 ic = mix(vec3(dot(iris, vec3(0.3, 0.55, 0.15))), iris, 0.62) * (0.36 + 0.34 * (1.0 - smoothstep(0.1, 0.95, t))) * fib;
+  // (la pupille s'élargit quand le jour baisse, sans grandir)
+  float wide = mix(cIrisB.y, ${NIGHT_PUPIL.toFixed(2)}, clamp(cDusk, 0.0, 1.0));
+  float pr = length(vec2(px / wide, py / (cIrisB.y * cGaze.w)));
+  // (anneau clair et doré autour de la pupille, assombri vers le bord, cercle doux au bord de l'iris)
+  vec3 ic = mix(vec3(dot(iris, vec3(0.3, 0.55, 0.15))), iris, 0.72) * (0.52 + 0.34 * (1.0 - smoothstep(0.1, 0.95, t))) * fib;
   ic = mix(ic, iris * vec3(1.2, 1.0, 0.7) + vec3(0.05, 0.03, 0.0), (1.0 - smoothstep(1.0, 1.7, pr)) * 0.45);
-  ic *= 1.0 - 0.9 * smoothstep(0.62, 0.86, t);
+  ic *= 1.0 - 0.7 * smoothstep(0.74, 0.98, t);
   // (ombre de la paupière du haut : l'œil a de la profondeur)
-  ic *= 1.0 - 0.5 * smoothstep(0.15, 0.7, py);
+  ic *= 1.0 - 0.3 * smoothstep(0.2, 0.75, py);
   float pup = 1.0 - smoothstep(0.86, 1.0, pr);
   vec3 col = mix(iris * 0.12, ic, inI);
   col = mix(col, vec3(0.003, 0.003, 0.004), pup * inI);
@@ -818,6 +826,7 @@ uniform vec4 cEye;
 uniform vec4 cIris;
 uniform vec4 cGaze;
 uniform vec4 cIrisB;
+uniform float cDusk;
 varying vec3 vCmpPos;
 vec3 cmpHsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -841,22 +850,21 @@ export function catCoatMaterial(src, shared, opts) {
     aoMapIntensity: 0.8,
     roughness: role === 'eye' ? 0.08 : 0.85,
     metalness: 0,
-    envMapIntensity: role === 'eye' ? EYE_SKY : 1,
     name: role === 'eye' ? 'cat_eye' : 'cat_coat',
   });
   if (mat.normalMap) mat.normalScale.set(0.8, 0.8);
   if (role === 'eye') {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { cEyeL: shared.cEyeL, cEyeR: shared.cEyeR, cMisc: shared.cMisc, cEye: shared.cEye, cIris: shared.cIris, cGaze: shared.cGaze, cIrisB: shared.cIrisB });
+      Object.assign(sh.uniforms, { cEyeL: shared.cEyeL, cEyeR: shared.cEyeR, cMisc: shared.cMisc, cEye: shared.cEye, cIris: shared.cIris, cGaze: shared.cGaze, cIrisB: shared.cIrisB, cDusk: gfx.horseFill });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 cmpRest;\nvarying vec3 vCmpPos;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCmpPos = cmpRest;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>\n${EYE_COMMON_F}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${EYE_F}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${eyeShineF(EYE_SHINE)}`);
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= ${EYE_SKY.toFixed(2)};\n${eyeShineF(EYE_SHINE)}`);
     };
-    mat.customProgramCacheKey = () => 'cat-eye-v7';
+    mat.customProgramCacheKey = () => 'cat-eye-v8';
     return mat;
   }
   const keep = opts.keep ?? {};
@@ -891,17 +899,14 @@ export function catCoatMaterial(src, shared, opts) {
     addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     sh.fragmentShader = catTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `cat-coat-v27|${catTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `cat-coat-v28|${catTrim.keyOf(uniforms)}`;
   return mat;
 }
 
-/** Paupière fermée : à l'ombre du sourcil, et du grain comme le poil autour (lisse et claire, c'était une coquille d'œuf). */
-const LID_FUR_F = '0.72 * (0.8 + 0.4 * cmpNoise(vCmpPos * 1400.0))';
-
 /**
  * Matière des paupières : celle du pelage (même robe), sans carte de normales ni d'occlusion (la paupière n'a pas de
- * coordonnées de texture propres), avec un liseré sombre au bord (attribut lidRim : 1 au bord), comme le contour des
- * yeux du chat ; fermée, il ne reste qu'une fente sombre.
+ * coordonnées de texture propres), avec un liseré sombre au bord, comme le contour des yeux du chat ; fermée, il ne
+ * reste qu'une ligne sombre (catLids.js).
  */
 export function catLidMaterial(coatMat) {
   const mat = coatMat.clone();
@@ -912,13 +917,13 @@ export function catLidMaterial(coatMat) {
   mat.onBeforeCompile = (sh, r) => {
     coatCompile(sh, r);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lidRim;\nvarying float vLidRim;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidRim = lidRim;');
+      .replace('#include <common>', `#include <common>\n${LID_COMMON_V}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidAt = lidAt;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLidRim;')
-      .replace('#include <alphamap_fragment>', `diffuseColor.rgb *= ${LID_FUR_F} * mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>`);
+      .replace('#include <common>', `#include <common>\n${LID_COMMON_F}`)
+      .replace('#include <alphamap_fragment>', `${LID_COLOR_F}\n#include <alphamap_fragment>`);
   };
-  mat.customProgramCacheKey = () => `cat-lid-v10|${coatKey()}`;
+  mat.customProgramCacheKey = () => `cat-lid-v11|${coatKey()}`;
   return mat;
 }
 

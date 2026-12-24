@@ -13,9 +13,8 @@ import { gfx } from './gfx.js';
 import { groundSample } from './groundMask.js';
 import { snowPlace } from './groundSnow.js';
 import { enclosure, inside } from './nav.js';
+import { rimLight, shapeTexture, TRACK_FRAGMENT } from './trackShapes.js';
 
-const CELL = 48; // (pixels par forme : de près, une trace en couvre une centaine)
-const KINDS = 4;
 const LIFT = 0.012; // (m au-dessus du sol)
 const NEAR = 30; // (m : plus loin, une trace ne se voit pas)
 const PAW_NEAR = 14;
@@ -25,57 +24,6 @@ const UP = 0.25; // (m au-dessus du terrain : il n'y pose pas les pieds)
 const SURFACE_ID = { snow: 0, sand: 1, dirt: 2 };
 const LIVES = Object.keys(SURFACE_ID).map((surface) => TRACKS.life[surface]);
 
-const ellipse = (x, y, cx, cy, rx, ry) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry);
-const soft = (v, w) => Math.max(0, Math.min(1, v / w + 0.5));
-
-/** Profondeur (0 à 1) d'une trace en (x, y), de -1 à 1, l'avant vers +y. */
-const SHAPES = [
-  // Sabot : plus large que long à l'avant, échancré à l'arrière, la sole un peu moins profonde que la paroi.
-  (x, y) => {
-    const out = soft(ellipse(x, y, 0, 0.04, 0.68 + 0.08 * y, 0.8), 0.34);
-    const sole = soft(ellipse(x, y, 0, -0.05, 0.4, 0.5), 0.7);
-    const frog = soft(1 - Math.abs(x) / (0.05 + 0.3 * Math.max(0, -0.1 - y)), 0.8) * soft(-0.1 - y, 0.3);
-    return out * (1 - 0.18 * sole) * (1 - 0.75 * frog);
-  },
-  // Chaussure : semelle et talon, séparés par la cambrure.
-  (x, y) => {
-    const front = soft(ellipse(x, y, 0, 0.32, 0.36, 0.5), 0.2);
-    const heel = soft(ellipse(x, y, 0, -0.56, 0.28, 0.3), 0.24);
-    const arch = soft(ellipse(x, y, 0, -0.15, 0.22, 0.44), 0.3) * 0.8;
-    const tread = 0.95 + 0.05 * Math.sin(y * 30);
-    return Math.max(front, heel, arch) * tread;
-  },
-  // Patte : le coussinet et quatre doigts.
-  (x, y) => {
-    let d = soft(ellipse(x, y, 0, -0.3, 0.44, 0.36), 0.2);
-    for (const [cx, cy] of [[-0.52, 0.14], [-0.2, 0.52], [0.2, 0.52], [0.52, 0.14]]) d = Math.max(d, soft(ellipse(x, y, cx, cy, 0.19, 0.26), 0.3));
-    return d;
-  },
-  // Pied fourchu (vache, mouton, chèvre) : deux onglons en amande, plus profonds à la pointe.
-  (x, y) => {
-    const toe = Math.abs(x) - 0.3 + 0.06 * y;
-    return soft(ellipse(toe, y, 0, 0, 0.27, 0.78), 0.3) * (0.85 + 0.15 * y);
-  },
-];
-
-function shapeTexture() {
-  const w = CELL * KINDS;
-  const data = new Uint8Array(w * CELL);
-  for (let j = 0; j < CELL; j++) {
-    for (let i = 0; i < w; i++) {
-      const u = (((i % CELL) + 0.5) / CELL) * 2.3 - 1.15;
-      const v = ((j + 0.5) / CELL) * 2.3 - 1.15;
-      data[j * w + i] = 255 * SHAPES[Math.floor(i / CELL)](u, v);
-    }
-  }
-  const tex = new THREE.DataTexture(data, w, CELL, THREE.RedFormat);
-  tex.unpackAlignment = 1;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 const VERTEX = `
   attribute vec4 aPlace; // x, y, z, naissance (s)
   attribute vec4 aShape; // sin, cos du cap, taille, forme
@@ -84,6 +32,7 @@ const VERTEX = `
   uniform vec3 uLife;
   varying vec2 vUv;
   varying vec2 vDir;
+  varying vec2 vAt;
   varying float vKind;
   varying float vFade;
   varying float vGround;
@@ -99,41 +48,11 @@ const VERTEX = `
     vec2 p = position.xz * aShape.z * step(age, 1.0) * step(0.001, aGround.z);
     vec2 q = vec2(p.y * aShape.x + p.x * aShape.y, p.y * aShape.y - p.x * aShape.x);
     vec3 world = vec3(aPlace.x + q.x, aPlace.y + dot(q, aGround.xy), aPlace.z + q.y);
+    vAt = world.xz;
     vec4 mvPosition = viewMatrix * vec4(world, 1.0);
     // (un peu rapprochée de l'œil sur son rayon : le maillage du terrain, plus grossier que sa hauteur, la cachait)
     gl_Position = projectionMatrix * vec4(mvPosition.xyz * 0.99, 1.0);
     #include <fog_vertex>
-  }`;
-
-const FRAGMENT = `
-  uniform sampler2D tShape;
-  uniform vec3 uSun;
-  varying vec2 vUv;
-  varying vec2 vDir;
-  varying float vKind;
-  varying float vFade;
-  varying float vGround;
-  #include <fog_pars_fragment>
-  float depthAt(vec2 uv) {
-    vec2 c = clamp(uv, 0.02, 0.98);
-    return texture2D(tShape, vec2((c.x + vKind) / ${KINDS.toFixed(1)}, c.y)).r;
-  }
-  void main() {
-    float d = depthAt(vUv);
-    // Les bords du creux prennent le soleil ou l'ombre selon leur côté.
-    float e = 0.035;
-    vec2 g = vec2(depthAt(vUv + vec2(e, 0.0)) - depthAt(vUv - vec2(e, 0.0)), depthAt(vUv + vec2(0.0, e)) - depthAt(vUv - vec2(0.0, e)));
-    vec2 slope = vec2(g.y * vDir.x + g.x * vDir.y, g.y * vDir.y - g.x * vDir.x);
-    float lit = dot(slope, normalize(uSun.xz + 1e-4)) * max(0.0, uSun.y);
-    float shade = clamp(d * 0.8 + lit * 0.7, 0.0, 1.0) * vFade;
-    #ifdef USE_FOG
-      shade *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
-    #endif
-    if (shade < 0.01) discard;
-    // La trace assombrit le sol qu'elle marque (il est multiplié) : juste au soleil, à l'ombre et la nuit.
-    // (dans la neige, un creux bleuté, jamais noir)
-    vec3 tint = vGround < 0.5 ? vec3(0.46, 0.53, 0.66) : vGround < 1.5 ? vec3(0.50, 0.42, 0.35) : vec3(0.55, 0.5, 0.46);
-    gl_FragColor = vec4(mix(vec3(1.0), tint, shade), 1.0);
   }`;
 
 const _print = {};
@@ -158,11 +77,12 @@ export class GroundTracks {
     });
     geo.instanceCount = 1; // (une trace vide : le shader est prêt avant le premier pas, farmWarmup.js)
     this.material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
-      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      vertexShader: VERTEX, fragmentShader: TRACK_FRAGMENT, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
+      // (le sol × 2 fois la trace : elle peut l'assombrir comme l'éclairer, trackShapes.js)
+      blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-        tShape: { value: null }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
+        tShape: { value: null }, uTime: { value: 0 }, uRim: { value: new THREE.Vector2() },
         uLife: { value: new THREE.Vector3(TRACKS.life.snow, TRACKS.life.sand, TRACKS.life.dirt) },
       }]),
     });
@@ -244,7 +164,8 @@ export class GroundTracks {
     this.mesh.visible = this.time - this.lastBorn < TRACKS.life.snow || this.used === 0;
     const u = this.material.uniforms;
     u.uTime.value = this.time;
-    if (game.world.sunDir) u.uSun.value.copy(game.world.sunDir);
+    const { sunDir, moonDir, sun } = game.world;
+    if (sunDir) rimLight(sunDir.y > 0 || !moonDir ? sunDir : moonDir, sun?.shadow?.intensity ?? 1, u.uRim.value);
   }
 
   /** Vrai si le sol est déjà marqué là : la même forme, pas encore effacée, à la même place. */

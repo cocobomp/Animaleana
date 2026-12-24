@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
+import { plainShare } from '../sim/plain.js';
 import { mulberry32 } from '../sim/rng.js';
 import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore.js';
 import { t, L } from '../i18n.js';
@@ -578,6 +579,7 @@ void main() {
     );
     h *= smooth(34, 75, r);
     h *= 1 - showgroundFlat(x, z); // activités : terrain de concours bien plat
+    if (p.plain) h *= 1 - plainShare(p.plain, x, z);
     if (this.hasValley && p.sea) h = Math.max(h, VALLEY_DRY); // (pas d'étangs dans les creux)
     const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : FOOTHILLS.visit;
     if (p.mountains) h += smooth(from, to, r) * (FOOTHILLS.height + FOOTHILLS.swing * Math.sin(Math.atan2(z, x) * 5));

@@ -161,7 +161,7 @@ const CARE_EMOJI = {
 const careEmoji = (action, a) => (action === 'feed' && a.species === 'horse' ? '🌾' : CARE_EMOJI[action] ?? '❤️');
 // (ce qu'il a pris seul à une mangeoire, un abreuvoir, une brosse : la faim d'un cheval, 🌾)
 const USE_EMOJI = { hunger: '🍖', thirst: '💧', grooming: '✨' };
-const ARRIVAL_PITCH = 0.2; // (rad : au lieu de 0,35, pour voir le pays plutôt que le sol en descendant du van)
+const ARRIVAL_PITCH = 0.14; // (rad : au lieu de 0,35, pour voir le pays plutôt que le sol en descendant du van)
 // Hors partie (écran des profils, avatar) : la ferme derrière est presque immobile, une image tous les 0,1 s suffit
 // (batterie, chaleur du téléphone).
 const IDLE_FRAME_S = 0.1;

@@ -4,7 +4,7 @@
 
 import { SHORE_GLSL } from '../sim/shore.js';
 
-/** GLSL : shoreEdge (bord du pré), shoreSand(xz, détails du sol) → la couleur, gShoreWet (1 détrempé), gShoreRise (rides, m). */
+/** GLSL (après WET_GROUND et l'uniforme gWet) : shoreEdge (bord du pré), shoreSand(xz, détails du sol) → la couleur, gShoreWet (1 détrempé), gShoreRise (rides, m). */
 export const SHORE_SAND = `
 float gShoreWet;
 float gShoreRise;
@@ -21,6 +21,8 @@ vec3 shoreSand(vec2 at, vec4 fine, vec4 mid, vec4 wide) {
   gShoreWet = smoothstep(-10.0, -5.0, s + ragged);
   c *= mix(vec3(1.0), vec3(0.42, 0.40, 0.40), gShoreWet);
   c *= mix(1.0, 0.84, smoothstep(-15.5, -13.0, s + ragged) * (1.0 - gShoreWet));
+  // (la pluie le fonce comme la terre, les creux d'abord : wetGround.js)
+  c *= mix(vec3(1.0), vec3(0.72, 0.69, 0.68), wetGround(gWet, (0.47 - mid.g) * 1.7).x * (1.0 - gShoreWet));
   // Rides du vent, parallèles au rivage ; elles s'effacent sous l'eau, et au loin.
   float wave = (s + (mid.r - 0.5) * 2.6 + (wide.b - 0.5) * 5.0) * 12.0;
   float ripple = sin(wave) * (1.0 - smoothstep(0.5, 1.7, fwidth(wave))) * (1.0 - gShoreWet * 0.85) * smoothstep(0.3, 0.6, wide.g + mid.b * 0.4 - 0.1);

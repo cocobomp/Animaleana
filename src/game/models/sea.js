@@ -112,6 +112,8 @@ float weed = texture2D(tFoam, vWPos * 0.009 + 0.2).g * 0.6 + texture2D(tFoam, vW
 sea *= mix(1.0, 0.55 + 0.9 * weed, smoothstep(9.0, 30.0, sh));
 // (le front d'une vague, traversé par le jour, est vert clair)
 sea += vec3(0.03, 0.15, 0.11) * smoothstep(0.78, 0.97, ff) * smoothstep(34.0, 18.0, sh) * smoothstep(5.0, 11.0, sh) * force;
+// (sous la pluie, le ciel gris l'éteint)
+sea = mix(sea, vec3(dot(sea, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.86, 1.0, 1.02), gWet * 0.6);
 float clear = clamp(1.0 - exp(-deep * 2.3), 0.16, 0.985);
 // Écume : la crête qui se brise, sa traîne en dentelle, le bord du jet de rive ; au large, quelques moutons.
 float crest = smoothstep(0.93, 0.985, ff) + smoothstep(0.13, 0.0, ff);
@@ -140,13 +142,14 @@ const RIPPLES = `
 }`;
 
 function seaShader(sh, { sky, sea, swell }) {
-  Object.assign(sh.uniforms, { uSea: sea, uSwell: swell, wSky: { value: sky }, tFoam: { value: foamTexture() }, tRipple: { value: waterNormalTexture() } });
+  Object.assign(sh.uniforms, { gWet: gfx.wet, uSea: sea, uSwell: swell, wSky: { value: sky }, tFoam: { value: foamTexture() }, tRipple: { value: waterNormalTexture() } });
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>${VERTEX}`)
     .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(vec3((waveRise(aShore - 0.35, position.z) - waveRise(aShore + 0.35, position.z)) / 0.7, 1.0, 0.0));`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>${LIFT}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
+uniform float gWet;
 uniform sampler2D tFoam;
 uniform sampler2D tRipple;
 uniform vec3 wSky;

@@ -10,9 +10,9 @@ import * as isles from './country/isles.js';
 import { at, boardFence, dryWall, EAST, NORTH, SIGHT_LINES, SOUTH, WEST } from './country/kit.js';
 import * as newWorld from './country/newWorld.js';
 import * as north from './country/north.js';
+import { SectorBatch } from './country/sectorBatch.js';
 import * as south from './country/south.js';
 import { beam, hay, iron, painted, PAINT, plain, rawStone, rod, roundBale, stone, wood, WOOD, zinc } from './propKit.js';
-import { MeshBatch } from './shapes.js';
 import { yardKit } from './yardKit.js';
 
 /** Contre la façade du gîte : [objet de yardKit.js, le long du mur, recul, lacet, échelle]. */
@@ -243,14 +243,17 @@ const AROUND = {
 const VIEW = [[0, 4], [9, 5], [19, 7], [31, 9]]; // ([distance devant soi, rayon], m)
 const arrivalView = (from) => (from ? VIEW.map(([d, r]) => ({ x: from.x + Math.sin(from.turn) * d, z: from.z + Math.cos(from.turn) * d, r })) : []);
 
+/** Pas un arbre au milieu de la plaine cultivée. */
+const plainZones = (p) => (p ? [-0.5, 0.5].map((k) => ({ x: p.x, z: p.z + k * p.hd, r: p.hw + 4 })) : []);
+
 /** Ajoute à group le décor propre au lieu de voyage de world (rien à la ferme). Appelé avant les arbres (clearZones). */
 export function addPlaceDecor(world, group) {
   const { id } = world.place;
-  const b = new MeshBatch();
+  const b = new SectorBatch();
   doorstep(world, b, id);
   world.decorTrees ??= []; // (plantés avec les autres : World.build)
   COUNTRY[id]?.(world, b, group);
   AROUND[id]?.(world, b, group);
-  world.clearZones.push(NORTH, SOUTH, EAST, WEST, ...SIGHT_LINES, ...arrivalView(world.place.arrival));
+  world.clearZones.push(NORTH, SOUTH, EAST, WEST, ...SIGHT_LINES, ...arrivalView(world.place.arrival), ...plainZones(world.place.plain));
   b.build(group);
 }

@@ -25,14 +25,20 @@ export function crests(x, z, octaves = 5) {
   return sum;
 }
 
-/** Le Cervin : une pyramide à quatre arêtes, l'une tournée vers la ferme, le sommet penché ; h de 0 à 1. */
+/** Le profil du Cervin, du sommet au pied : [distance (0 à 1), hauteur (0 à 1)] — la tête presque droite, l'épaule, puis les flancs qui s'évasent. */
+const HORN = [[0, 1], [0.05, 0.9], [0.1, 0.81], [0.15, 0.76], [0.34, 0.45], [0.6, 0.2], [1, 0]];
+
+/** Le Cervin vu de la ferme : quatre arêtes, l'une vers nous, et la pointe penchée à droite ; h de 0 à 1. */
 function cervin(u, v) {
-  const [a, b] = [u * 0.78 - v * 0.63, u * 0.63 + v * 0.78];
-  const lean = 0.09 * Math.max(0, 1 - Math.hypot(u, v) * 2.4);
-  const [p, q] = [Math.abs(a - lean * 0.8), Math.abs(b - lean * 0.6)];
-  const t = Math.max(p, q) * 0.8 + Math.hypot(p, q) * 0.2;
-  if (t >= 1) return 0;
-  return t < 0.3 ? 1 - t * 1.75 : 0.475 * ((1 - t) / 0.7) ** 1.55;
+  const lean = 0.11 * Math.max(0, 1 - Math.hypot(u, v) * 2.6) ** 1.4;
+  const x = u - lean;
+  const ridges = Math.abs(x) * (x > 0 ? 1.12 : 0.92) + Math.abs(v + x * 0.18) * 0.94;
+  const t = ridges * 0.9 + Math.hypot(x, v) * 0.1;
+  const k = HORN.findIndex(([at]) => at >= t);
+  if (k < 0) return 0;
+  if (k === 0) return 1;
+  const [[t0, h0], [t1, h1]] = [HORN[k - 1], HORN[k]];
+  return h0 + ((h1 - h0) * (t - t0)) / (t1 - t0);
 }
 
 /** Un volcan : pentes douces qui se redressent, cratère au sommet. */
@@ -72,7 +78,7 @@ function valleyTo(x, z, { x: cx, z: cz, w }) {
 export const RANGES = {
   alps: {
     chain: { height: 118, scale: 0.0088 }, snowLine: 84, foot: 30,
-    summits: [{ shape: cervin, x: 82, z: -424, w: 180, h: 160, open: true }, { shape: cervin, x: -330, z: 90, w: 130, h: 128 }],
+    summits: [{ shape: cervin, x: 82, z: -424, w: 168, h: 138, open: true }, { shape: sister, x: -330, z: 90, w: 130, h: 128 }],
   },
   iceland: {
     chain: { height: 58, scale: 0.0075 }, snowLine: 66, foot: 12,
@@ -80,12 +86,26 @@ export const RANGES = {
     ice: { x: 420, z: -30, w: 250, h: 70, tongue: 24 },
   },
   rockies: {
-    chain: { height: 104, scale: 0.0084 }, snowLine: 88, foot: 24,
+    chain: { height: 86, scale: 0.0084 }, snowLine: 76, foot: 22,
     summits: [
-      { shape: sister, x: -104, z: -312, w: 118, h: 132 }, { shape: sister, x: 14, z: -330, w: 124, h: 130 }, { shape: sister, x: 118, z: -306, w: 104, h: 122 },
+      { shape: sister, x: -104, z: -312, w: 108, h: 90 }, { shape: sister, x: 14, z: -330, w: 116, h: 96 }, { shape: sister, x: 118, z: -306, w: 98, h: 82 },
     ],
   },
 };
+
+/** Où est la glace : (x, z) → 0 à 1. Une calotte, et sa langue qui descend vers la ferme en serpentant. */
+function iceMap(ice, size) {
+  if (!ice) return () => 0;
+  return (x, z) => {
+    const [u, v] = [(x / size - ice.x) / ice.w, (z / size - ice.z) / ice.w];
+    const dome = smooth(1, 0.86, Math.hypot(u, v));
+    const along = (x / size - 190) / (ice.x - 190);
+    const mid = ice.z + Math.sin(x / size * 0.03) * 16;
+    const wide = ice.tongue * (0.7 + along * 0.9);
+    const tongue = along > 0.06 ? smooth(1, 0.8, Math.abs(z / size - mid) / wide) * smooth(0.06, 0.14, along) * smooth(1.5, 1, along) : 0;
+    return Math.max(dome, tongue);
+  };
+}
 
 /**
  * Le relief d'un pays : { heightAt(x, z), iceAt(x, z) (0 à 1) }. r0, reach : l'anneau (m) ; size : échelle des distances
@@ -93,17 +113,7 @@ export const RANGES = {
  */
 export function mountainRelief(name, { r0, reach, seed, size = 1 }) {
   const { chain, foot, summits, ice } = RANGES[name] ?? RANGES.alps;
-  const iceAt = (x, z) => {
-    if (!ice) return 0;
-    const [u, v] = [(x / size - ice.x) / ice.w, (z / size - ice.z) / ice.w];
-    const dome = smooth(1, 0.86, Math.hypot(u, v));
-    // (la langue descend vers la ferme en serpentant)
-    const along = (x / size - 190) / (ice.x - 190);
-    const mid = ice.z + Math.sin(x / size * 0.03) * 16;
-    const wide = ice.tongue * (0.7 + along * 0.9);
-    const tongue = along > 0.06 ? smooth(1, 0.8, Math.abs(z / size - mid) / wide) * smooth(0.06, 0.14, along) * smooth(1.5, 1, along) : 0;
-    return Math.max(dome, tongue);
-  };
+  const iceAt = iceMap(ice, size);
   const heightAt = (x, z) => {
     const r = Math.hypot(x, z);
     const t = clamp01((r - r0) / (reach - r0));
@@ -115,7 +125,9 @@ export function mountainRelief(name, { r0, reach, seed, size = 1 }) {
     const open = summits.reduce((k, s) => (s.open ? Math.min(k, valleyTo(sx, sz, s)) : k), 1);
     let h = hills * (0.4 + 0.6 * open) + tall * jag * belt * open;
     for (const { shape, x: cx, z: cz, w, h: top } of summits) {
-      const s = shape((sx - cx) / w, (sz - cz) / w);
+      const far = Math.hypot(cx, cz);
+      // (tourné vers la ferme : u à droite, v vers nous)
+      const s = shape(((sx - cx) * -cz + (sz - cz) * cx) / far / w, ((sx - cx) * -cx + (sz - cz) * -cz) / far / w);
       if (s <= 0) continue;
       // (arêtes et couloirs creusés dans le sommet lui-même, moins vers la pointe)
       const carved = top * s * (1 - 0.3 * (1 - s) * (1 - crests(sx * 0.021 + 7, sz * 0.021, 4))) + hills * 0.6;

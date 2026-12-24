@@ -8,6 +8,7 @@ import { groundSample } from '../src/game/groundMask.js';
 import { edgeStoneSpots } from '../src/game/models/edgeStones.js';
 import { mountainRelief, RANGES } from '../src/game/models/peaks.js';
 import { addPlaceDecor } from '../src/game/models/placeDecor.js';
+import { World } from '../src/game/World.js';
 import { PLACE_IDS, PLACES } from '../src/sim/places.js';
 import { fakeDocument } from './fixtures/careCtx.js';
 
@@ -92,6 +93,19 @@ describe('l\'arrivée en voyage', () => {
         return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < AHEAD;
       });
       expect(seen, range).toBe(true);
+    }
+  });
+});
+
+describe('la plaine des rizières', () => {
+  it('est plate d\'un bout à l\'autre, et aucun arbre n\'y pousse', () => {
+    const { x, z, hw, hd } = PLACES.japon.plain;
+    const world = Object.assign(Object.create(World.prototype), { place: PLACES.japon });
+    const { clearZones } = decorOf('japon').world;
+    for (const [u, v] of [[0, 0], [-0.9, -0.6], [0.9, -0.6], [-0.9, 0.6], [0.9, 0.6]]) {
+      const [px, pz] = [x + u * hw, z + v * hd];
+      expect(Math.abs(world.heightAt(px, pz))).toBeLessThan(0.05);
+      expect(clearZones.some((c) => Math.hypot(c.x - px, c.z - pz) < c.r)).toBe(true);
     }
   });
 });

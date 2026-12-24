@@ -12,7 +12,8 @@ const FACE_NORTH = Math.PI;
 const VERMILION = 0xb23a22;
 const TORII = { count: 6, first: 18, apart: 7.8 }; // (m : devant l'arrivée)
 const BAMBOO = { high: 110, low: 64 };
-const STEP = 1; // (m : d'un bassin de rizière au suivant)
+// Rizières : bassins (colonnes, rangées), ceux où le riz a poussé (colonne et rangée), plants par bassin en eau.
+const PADDIES = { grid: [4, 4], grown: ['01', '10', '13', '22', '30', '33'], seedlings: { high: 60, low: 34 } };
 
 /** Un torii : deux poteaux qui s'inclinent, linteau, faîte relevé aux bouts, tablette au milieu. */
 function torii(world, b, M, { x, z, turn = 0, s = 1 }) {
@@ -68,36 +69,36 @@ function pagoda(world, b, M) {
   });
 }
 
-/** Les rizières : des bassins en escalier qui reflètent le ciel, leurs diguettes, et le riz en rangs. */
+/** Les rizières : une plaine de bassins — miroirs où le riz vient d'être repiqué, carrés déjà verts — et leurs diguettes. */
 function ricePaddies(world, b, group) {
-  const water = plain(0x3c5653, 0.06, { envMapIntensity: 1.5 });
-  const bank = painted(0x7f9147, { roughness: 1, relief: 1.6 });
+  const M = {
+    water: plain(0x4a6a6c, 0.05, { envMapIntensity: 1.6 }), rice: painted(0x86b23e, { roughness: 1, relief: 2.4 }),
+    bank: painted(0x93a04f, { roughness: 1, relief: 1.6 }),
+  };
+  const { x: cx, z: cz, hw, hd } = world.place.plain;
   const rng = mulberry32(88);
-  const rice = [];
-  const below = []; // (niveau du bassin d'en dessous, dans chaque rangée)
-  for (let step = 0; step < 4; step++) {
-    for (let k = 0; k < 4; k++) {
-      const [x, z, w, d] = [-76 - step * 10.5, 8 + k * 14 + (step % 2) * 3, 9.4, 12.8];
-      const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => world.heightAt(x + (sx * w) / 2, z + (sz * d) / 2));
-      const level = Math.max(...corners, world.heightAt(x, z), (below[k] ?? -99) + STEP) + 0.12;
-      const deep = level - Math.min(...corners) + 0.6;
-      below[k] = level;
-      b.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), water, [x, level, z]);
-      for (const s of [-1, 1]) {
-        b.add(beam(w + 1.1, deep, 0.7, 0.16), bank, [x, level + 0.15 - deep / 2, z + (s * (d + 0.5)) / 2]);
-        b.add(beam(0.7, deep, d + 1.1, 0.16), bank, [x + (s * (w + 0.5)) / 2, level + 0.15 - deep / 2, z]);
-      }
-      for (let i = 0; i < (gfx.quality === 'high' ? 60 : 34); i++) rice.push({ x: x + (Math.floor(rng() * 9) / 8 - 0.5) * (w - 1), y: level - 0.05, z: z + (rng() - 0.5) * (d - 1), s: 0.75 + rng() * 0.3, r: rng() * 6.3 });
+  const young = [];
+  const [cols, rows] = PADDIES.grid;
+  const [w, d] = [(hw * 2) / cols, (hd * 2) / rows];
+  for (let i = 0; i < cols; i++) {
+    for (let k = 0; k < rows; k++) {
+      const [x, z] = [cx - hw + (i + 0.5) * w, cz - hd + (k + 0.5) * d];
+      const grown = PADDIES.grown.includes(`${i}${k}`);
+      b.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), grown ? M.rice : M.water, [x, grown ? 0.5 : 0.2, z]);
+      const seedlings = grown ? 0 : PADDIES.seedlings[gfx.quality === 'high' ? 'high' : 'low'];
+      for (let n = 0; n < seedlings; n++) young.push({ x: x + (Math.floor(rng() * 8) / 7 - 0.5) * (w - 1.6), y: 0.14, z: z + (rng() - 0.5) * (d - 1.6), s: 0.7 + rng() * 0.3, r: rng() * 6.3 });
     }
   }
-  world.colliders.push({ x: WEST.x + 1, z: WEST.z - 6, hw: 21, hd: 29 });
-  group.add(grassField(rice, 0x7da044, { dry: 0 }));
+  for (let i = 0; i <= cols; i++) b.add(beam(0.9, 0.8, hd * 2 + 0.9, 0.3), M.bank, [cx - hw + i * w, 0.2, cz]);
+  for (let k = 0; k <= rows; k++) b.add(beam(hw * 2 + 0.9, 0.8, 0.9, 0.3), M.bank, [cx, 0.21, cz - hd + k * d]);
+  world.colliders.push({ x: cx, z: cz, hw: hw + 0.6, hd: hd + 0.6 });
+  group.add(grassField(young, 0x86b23e, { dry: 0 }));
 }
 
 /** Une ferme de montagne au grand toit de chaume, « en mains jointes », derrière les rizières. */
 function thatchedFarm(world, b, M) {
   const look = { ...M, wall: M.white, roof: hay(0x6b5a40), trim: M.dark, door: M.dark };
-  for (const [x, z, turn, k] of [[-126, 30, 0.75, 1], [-122, 56, -0.4, 0.82]]) {
+  for (const [x, z, turn, k] of [[-132, 26, 0.75, 1], [-129, 48, -0.4, 0.82]]) {
     const [w, d, h, roofH] = [12 * k, 8.4 * k, 2.9, 7.6 * k];
     onGround(world, b, { x, z, turn, w, d, base: M.stone }, () => {
       house(b, look, [w, d, h], { roofH, over: 0.8, cols: 5, door: 0.05 });

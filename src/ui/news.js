@@ -19,7 +19,7 @@ export const NEWS = [
   { icon: '✈️', key: 'tripPhotos', since: 36 }, // onze photos des lieux dans « Voyager »
   { icon: '🐾', key: 'realPrints', since: 36, look: true }, // l'empreinte de chaque animal : neige, sable, terre (trackShapes.js)
   { icon: '🐶', key: 'curledUp', since: 36, look: true }, // chiens endormis en boule, queues et poitrails, regard des chats
-  { icon: '🎥', key: 'clearView', since: 36, look: true }, // arbres et murs s'effacent devant la joueuse (treeFade, wallFade)
+  { icon: '🎥', key: 'clearView', since: 36, look: true }, // arbres et murs s'effacent devant la joueuse (treeVeil.js, seeThrough.js)
   { icon: '📱', key: 'sharpPhone', since: 36, look: true }, // image plus nette sur un téléphone qui suit (phoneSharpness.js)
   { icon: '👥', key: 'variedPeople', since: 36, look: true }, // visiteurs et clients tous différents, bombe des élèves
   { icon: '🐾', key: 'followMe', since: 35 }, // « Me suivre » marche de nouveau avec toutes les espèces (Leading.js)

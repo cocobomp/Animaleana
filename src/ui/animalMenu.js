@@ -150,7 +150,7 @@ export function animalMenu(ui, a, items, state) {
     isMiniPony(a) ? h('p', { class: 'note am-note' }, ta('mini_note', a)) : null,
     parts.top.map((it) => topBar(it, press)),
     isWished(parts.main) ? [bar, care] : [care, bar],
-    h('div', { class: 'am-row am-rest' }, parts.rest.map((it) => tile(it, { cls: 'am-tile small', press }))));
+    h('div', { class: `am-row am-rest n${parts.rest.length}` }, parts.rest.map((it) => tile(it, { cls: 'am-tile small', press }))));
 }
 
 /** Ouvre le menu de l'animal ; items() : ses boutons (src/ui/actions.js), relus à chaque redessin. */

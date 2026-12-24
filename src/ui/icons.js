@@ -41,6 +41,7 @@ const ELEMENT = 'i-ico';
 const GROUP = 'i-txt';
 const TIGHT = 'i-nb'; // (jamais coupé par un retour à la ligne)
 const FIRST_MARK = /^\u00a0?[!?:;».,…)]+/;
+const LAST_NUMBER = /[+−-]?\d[\d\u00a0\u202f]*[ \u00a0]$/;
 
 /** Le nom de l'icône d'un emoji (null s'il n'en a pas). */
 export const iconName = (emoji) => NAME.get(emoji) ?? null;
@@ -74,22 +75,39 @@ export function iconEl(name, glyph = '') {
   return el;
 }
 
-/** Les nœuds d'un texte découpé. Le signe qui suit une icône (« 🤕 ! ») est tenu avec elle : il partait seul à la ligne. */
+const tightNode = (...nodes) => {
+  const tight = document.createElement(TIGHT);
+  tight.append(...nodes);
+  return tight;
+};
+
+/** Le texte juste avant une pièce : son nombre à part, pour le tenir avec elle (« Vétérinaire · 50 🪙 » : la pièce partait seule à la ligne). */
+function splitPrice(text) {
+  const number = text.match(LAST_NUMBER)?.[0] ?? '';
+  return [text.slice(0, text.length - number.length), number];
+}
+
+/**
+ * Les nœuds d'un texte découpé. Tenus ensemble sur une ligne : une icône et le signe qui la suit (« 🤕 ! »), un prix et sa
+ * pièce.
+ */
 function partNodes(parts) {
   const nodes = [];
-  for (const { name, emoji, text } of parts) {
+  let price = '';
+  parts.forEach(({ name, emoji, text }, i) => {
     if (name) {
-      nodes.push(iconEl(name, emoji));
-      continue;
+      const icon = iconEl(name, emoji);
+      nodes.push(price ? tightNode(document.createTextNode(price), icon) : icon);
+      price = '';
+      return;
     }
     const mark = nodes.length ? text.match(FIRST_MARK)?.[0] ?? '' : '';
-    if (mark) {
-      const tight = document.createElement(TIGHT);
-      tight.append(nodes.pop(), document.createTextNode(mark));
-      nodes.push(tight);
-    }
-    if (text.length > mark.length) nodes.push(document.createTextNode(text.slice(mark.length)));
-  }
+    if (mark) nodes.push(tightNode(nodes.pop(), document.createTextNode(mark)));
+    const words = text.slice(mark.length);
+    const [before, number] = parts[i + 1]?.name === 'coin' ? splitPrice(words) : [words, ''];
+    price = number;
+    if (before) nodes.push(document.createTextNode(before));
+  });
   return nodes;
 }
 

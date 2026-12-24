@@ -24,6 +24,10 @@
 .big-action.am-tile.small .ba-icon { font-size: 1.4rem; }
 .big-action.am-tile.small > b { font-size: var(--fs-xs); }
 .am-row { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+/* (cinq : trois puis deux plus larges, « Plus… » restait seul sur sa rangée) */
+.am-row.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.am-row.n5 > * { grid-column: span 2; }
+.am-row.n5 > :nth-child(n + 4) { grid-column: span 3; }
 
 /* La barre : monter (et sa flèche), la laisse, la traite. */
 .am-main { display: flex; border-radius: var(--r-lg); }
@@ -67,7 +71,10 @@
   .am:not(.no-bar) > .am-row { grid-column: span 7; }
   .am > .am-ways + .am-rest { display: none; }
   .am-coop > .am-care { grid-column: span 7; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 🐔 (poulailler) */
-  .am-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* (quatre au plus : une rangée) */
+  .am-row, .am-row.n5 { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* (une seule rangée) */
+  .am-row.n5 > *, .am-row.n5 > :nth-child(n + 4) { grid-column: auto; }
+  .am-row.n5 > .am-tile.small { padding-inline: 1px; }
+  .am-row.n5 > .am-tile.small > b { font-size: 0.75rem; letter-spacing: -0.01em; } /* (« Activities » se coupait) */
   .am-care.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .am-care > *, .am-care.n5 > :nth-child(n + 4) { grid-column: span 1; }
   .big-action.am-tile { min-height: 76px; padding: 6px 3px; gap: 5px; }

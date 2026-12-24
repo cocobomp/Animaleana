@@ -71,6 +71,15 @@ describe('icônes de l\'interface', () => {
     expect(group.textContent).toBe('Il est tombé 🤕\u00a0! Aide-le');
   });
 
+  it('un prix et sa pièce restent sur la même ligne ; un autre nombre, non', () => {
+    installFakeDom();
+    const heldIn = (text) => withIcons(text).children?.filter((n) => /^i-nb$/i.test(n.tagName ?? '')).map((n) => n.textContent) ?? [];
+    expect(heldIn('Vétérinaire · 50 🪙')).toEqual(['50 🪙']);
+    expect(heldIn('Vendre · +1\u202f260 🪙 !')).toEqual(['+1\u202f260 🪙\u00a0!']);
+    expect(heldIn('Niveau 4 ⭐')).toEqual([]);
+    for (const text of ['Vétérinaire · 50 🪙', '3 🪙 puis 12 🪙', '🪙 1260']) expect(withIcons(text).textContent, text).toBe(text);
+  });
+
   it('un lecteur d\'écran dit « pièces » ; les autres icônes restent décoratives', () => {
     installFakeDom();
     setLang('fr');

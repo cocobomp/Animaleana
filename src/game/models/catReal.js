@@ -26,6 +26,7 @@ import { pickIdlePose } from '../../sim/catPoses.js';
 import { catCoatPlan, kittenEyeUniforms, makeCatCoatUniforms, makeCatLandUniforms, setCatCoat, catCoatMaterial, catShellMaterial, catLidMaterial } from './catCoat.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
+import { freeBelly } from './catBelly.js';
 import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
@@ -104,6 +105,7 @@ export function realCatBase(gltf, kind) {
     (o) => !!(o.userData.lod || o.parent?.userData?.lod || /cat_lod/.test(o.name) || /cat_lod/.test(o.parent?.name ?? '')),
   );
   const { names, index, parent, heads, rotW, prims } = R;
+  freeBelly(prims.coat, R);
   const nb = names.length;
   const B = (n) => index.get(n) ?? -1;
   const desc = (i, set = new Set()) => {

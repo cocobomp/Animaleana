@@ -15,8 +15,8 @@ import { INSIDE_LAYER } from './insideView.js';
 import { SoftShades } from './softShade.js';
 
 const MAX = 48;
-// Distances (m) au joueur : jusqu'où une ombre est entière, puis où il n'y en a plus. Au soleil, sous la lune ; le contact.
-const REACH = { sun: [28, 32], moon: [10, 14], contact: [14, 20] };
+// Distances (m) au joueur : jusqu'où une ombre est entière, puis où il n'y en a plus. Au soleil ; sous la lune, et le contact.
+const REACH = { sun: [28, 32], near: [10, 14] };
 // Un corps posé plus haut que le sol (m : un nid, une table, une marche) : là-haut, seul son disque flou le suit.
 const RAISED = [0.02, 0.06];
 const LEAST_SHARE = 0.03; // (part de la lumière du sol : en dessous, une ombre ne se voit pas)
@@ -142,7 +142,7 @@ export class CastBlobs {
     uniforms.sunFrame.value.set(across.x, over.x, ray.x, across.y, over.y, ray.y, across.z, over.z, ray.z);
     uniforms.upInSun.value.set(across.y, over.y, ray.y);
     mesh.material.color.lerpColors(TINT.day, TINT.night, light.night);
-    mesh.count = this.layAll(game, { frame, isCast, castReach: light.from === world.moonDir ? REACH.moon : REACH.sun });
+    mesh.count = this.layAll(game, { frame, isCast, castReach: light.from === world.moonDir ? REACH.near : REACH.sun });
     for (const data of [mesh.instanceMatrix, this.data, ...Object.values(this.each)]) data.needsUpdate = true;
   }
 
@@ -156,8 +156,8 @@ export class CastBlobs {
       const { x, y, z } = body.position;
       const away = Math.hypot(x - focus.x, z - focus.z);
       const cast = isCast ? shareAt(away, castReach) : 0;
-      const isNear = gfx.fine.value > 0 && away < REACH.contact[1];
-      const contact = isNear ? shareAt(away, REACH.contact) * shareAt(y - this.floorAt(body.position), RAISED) : 0;
+      const isNear = gfx.fine.value > 0 && away < REACH.near[1];
+      const contact = isNear ? shareAt(away, REACH.near) * shareAt(y - this.floorAt(body.position), RAISED) : 0;
       this.discs.fade(body, gfx.fine.value * contact);
       if (cast + contact > 0 && this.lay(n, body, { frame, cast, contact })) n += 1;
     }

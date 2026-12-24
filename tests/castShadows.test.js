@@ -290,7 +290,7 @@ describe('de jour comme de nuit', () => {
       blobs.update(game);
       return blobs.mesh.count > 1 ? shares(blobs, 0) : null; // (les bêtes d'abord, puis la joueuse)
     };
-    expect(farShares({ away: 17 })[1]).toBeCloseTo(0.5);
+    expect(farShares({ away: 12 })[1]).toBeCloseTo(0.5);
     expect(farShares({ away: 25 })).toEqual([1, 0]);
     expect(farShares({ away: 33 })).toBeNull();
     expect(farShares({ away: 12, sunY: -0.5 })[0]).toBeCloseTo(0.5);

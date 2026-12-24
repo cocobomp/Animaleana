@@ -2275,11 +2275,13 @@ function contactShadow(R, L) {
   }
   const geo = new THREE.PlaneGeometry(1, 1);
   geo.rotateX(-Math.PI / 2);
+  // (décalée devant le sable des carrières, lui-même décalé — SAND_OFFSET — : il la coupait net sous les pattes)
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
     map: contactTex, transparent: true, depthWrite: false, opacity: gfx.quality === 'high' ? 0.5 : 0.65, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   }));
   m.scale.set(R * 3.0, 1, L * 1.45);
-  m.position.y = 0.012;
+  m.position.y = 0.007;
   m.renderOrder = -1;
   return m;
 }

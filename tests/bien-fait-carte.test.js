@@ -202,11 +202,14 @@ describe('⭐ la carte de fin et la prime', () => {
 describe('📱 au téléphone (style.css)', () => {
   const css = () => readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
   const rule = (sel) => { const c = css(); const i = c.indexOf(`${sel} {`); return i < 0 ? '' : c.slice(i, c.indexOf('}', i)); };
-  it('la pastille est posée sur les étoiles (position absolue : la carte ne grandit pas), sur une ligne', () => {
-    expect(rule('.mg-stars .mg-prime')).toMatch(/position: absolute/);
+  it('la pastille est à côté des étoiles, jamais dessus (elle cachait la troisième), sur une ligne', () => {
+    expect(rule('.mg-stars .mg-prime')).not.toMatch(/position: absolute|(right|bottom): -/);
     expect(rule('.mg-stars .mg-prime')).toMatch(/white-space: nowrap/);
-    expect(rule('.mg-stars.has-prime')).toMatch(/position: relative/);
-    expect(css()).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.mg-stars \.mg-prime \{ animation: none; \} \}/);
+    expect(rule('.mg-box.care3d .mg-end-card')).toMatch(/flex-wrap: wrap/); // (320 px : les étoiles passent sous le titre)
+  });
+  it('les étoiles rebondissent en arrivant ; moins d\'animations : elles sont là tout de suite', () => {
+    expect(css()).toMatch(/@keyframes mg-star \{[^@]*scale\(1\.\d+\)/);
+    expect(css()).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.mg-stars span, \.mg-stars \.mg-prime \{ animation: none; \} \}/);
   });
   it('les défis du jour : le texte passe à la ligne, les pièces jamais coupées (320 px)', () => {
     expect(rule('.dc-text')).toMatch(/min-width: 0/);

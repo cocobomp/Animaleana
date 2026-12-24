@@ -292,11 +292,11 @@ formes simples les remplacent (`src/game/yardProps.js`). Le foin et la tôle gal
 
 ## Arbres et plantes
 
-Les feuillages, les aiguilles, les rameaux nus et les écorces (`public/textures/arbres.webp`, et les silhouettes
-lointaines `arbres-loin.webp` qui en sont tirées) sont composés par `tools/arbres/` à partir de photos de modèles de
+Les feuillages, les aiguilles, les rameaux nus et les écorces (`public/textures/feuillages.webp`, et les silhouettes
+lointaines `feuillages-loin.webp` qui en sont tirées) sont composés par `tools/arbres/` à partir de photos de modèles de
 [Poly Haven](https://polyhaven.com), sous licence [CC0 1.0](https://polyhaven.com/license) (domaine public, aucune
 attribution exigée : merci à leurs auteurs) ; le détail est dans `public/models/LICENSES/polyhaven-arbres.txt`. Les
-formes des arbres, les fleurs et les herbes sont faites par le code du jeu.
+formes des arbres, les bouts de branche des feuillus, les fleurs et les herbes sont faits par le code du jeu.
 
 | Modèle | Auteurs | Dans le jeu |
 | --- | --- | --- |

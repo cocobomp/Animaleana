@@ -1,5 +1,5 @@
 // Les arbres au loin : une image à plat par arbre, toujours tournée vers la caméra. Toutes les silhouettes tiennent dans
-// une image (public/textures/arbres-loin.webp, tirée des mêmes formes par tools/arbres/silhouettes.mjs) : un seul appel
+// une image (public/textures/feuillages-loin.webp, tirée des mêmes formes par tools/arbres/silhouettes.mjs) : un seul appel
 // de dessin pour tous les arbres d'un pays, quelles que soient leurs essences. L'image porte des mesures, pas des
 // couleurs : R la clarté (en racine), G la neige au plus fort de l'hiver, B la part de feuille ; la teinte vient de l'arbre.
 

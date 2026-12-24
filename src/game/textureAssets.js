@@ -50,7 +50,7 @@ export const ARENA_TEX = { color: 'sand-arena.webp', normal: 'sand-arena-n.webp'
 export const BARK_TEX = 'bark-lnr.webp';
 
 /** Arbres et plantes (tools/arbres) : branches et grappes de feuilles ; silhouettes lointaines (des mesures, pas des couleurs). */
-export const TREE_TEX = { near: 'arbres.webp', far: 'arbres-loin.webp' };
+export const TREE_TEX = { near: 'feuillages.webp', far: 'feuillages-loin.webp' };
 
 // Téléphone : ces sols de 1024 px existent aussi en 512 (12 Mo de moins à quatre ; à l'écran, on ne voit pas la différence).
 const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp']);

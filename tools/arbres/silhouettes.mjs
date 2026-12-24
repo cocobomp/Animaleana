@@ -1,5 +1,5 @@
-// Tire les silhouettes lointaines (public/textures/arbres-loin.webp) des formes mêmes du jeu : node silhouettes.mjs
-// <arbres.webp> <sortie.webp> [aperçu.png]. Chaque case de FAR_CELLS (src/game/models/treeFar.js) est l'arbre proche vu
+// Tire les silhouettes lointaines (public/textures/feuillages-loin.webp) des formes mêmes du jeu : node silhouettes.mjs
+// <feuillages.webp> <sortie.webp> [aperçu.png]. Chaque case de FAR_CELLS (src/game/models/treeFar.js) est l'arbre proche vu
 // de côté, sans perspective. R : clarté (en racine), G : neige au plus fort de l'hiver, B : part de feuille, A :
 // couverture.
 import sharp from 'sharp';
@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { bambooGeometry, broadGeometry } from '../../src/game/models/broadTrees.js';
 import { cypressGeometry, pineGeometry, spruceGeometry } from '../../src/game/models/conifers.js';
 import { bushGeometry } from '../../src/game/models/shrubs.js';
+import { neutralOf } from '../../src/game/models/treeAtlas.js';
 import { FAR_CELLS, FAR_SIZE, footOf } from '../../src/game/models/treeFar.js';
 import { render, texture } from './rendu.mjs';
 
@@ -16,15 +17,18 @@ const EDGE = { side: 2, top: 3, foot: 5 };
 const BLEED_PASSES = 6;
 // Points pleins tolérés au bord d'une case : au-delà, l'arbre est coupé (agrandir wide ou high dans FAR_CELLS).
 const CUT_MAX = 6;
+// Clarté moyenne des feuilles attendue par le jeu (LEAF_MEAN, treeFar.js) : une case plus sombre de l'atlas y est ramenée.
+const LEAF_LEVEL = 0.51;
+const LEAVES = { leafy0: 'oakBough', leafy1: 'oakBough', leafy2: 'ovalBough', bush0: 'smallBough' };
 const FORMS = {
   spruce: (k) => spruceGeometry(k, 'near'),
   pine: (k) => pineGeometry(k, 'near'),
   cypress: (k) => cypressGeometry(k, 'near'),
   bamboo: (k) => bambooGeometry(k, 'near'),
-  leafy: (k) => broadGeometry(k, 'near', { leaves: 'broad', bark: 'bark' }),
+  leafy: (k) => broadGeometry(k, 'near', { leaves: LEAVES[`leafy${k}`], bark: 'bark' }),
   bare: (k) => broadGeometry(k, 'near', { leaves: null, bark: 'bark' }),
   gum: () => broadGeometry(2, 'near', { leaves: 'hanging', bark: 'paleBark', full: 0.55, hang: true }),
-  bush: () => bushGeometry(0, 'near', 'small'),
+  bush: () => bushGeometry(0, 'near', LEAVES.bush0),
   bareBush: () => bushGeometry(0, 'near', null),
 };
 
@@ -40,7 +44,8 @@ function drawCell(name, cell) {
   const [, form, shape] = name.match(/^([a-zA-Z]+)(\d?)$/);
   const camera = new THREE.OrthographicCamera(-wide / 2, wide / 2, high - foot, -foot, 0.1, 60);
   camera.position.set(0, 0, 30);
-  const { px } = render(FORMS[form](Number(shape)), mips, camera, { w, h });
+  const gain = LEAVES[name] ? LEAF_LEVEL * neutralOf(LEAVES[name])[1] : 1;
+  const { px } = render(FORMS[form](Number(shape)), mips, camera, { w, h, gain });
   let cut = 0;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {

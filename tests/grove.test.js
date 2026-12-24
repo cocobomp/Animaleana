@@ -67,7 +67,7 @@ describe('les bois des pays', () => {
   });
 
   it('dans les deux images, aucune case ne déborde ni ne chevauche sa voisine', () => {
-    for (const [boxes, size] of [[Object.values(FAR_CELLS).map((c) => c.at), FAR_SIZE], [Object.values(CELLS), [SIZE, SIZE]]]) {
+    for (const [boxes, size] of [[Object.values(FAR_CELLS).map((c) => c.at), FAR_SIZE], [Object.values(CELLS), SIZE]]) {
       boxes.forEach(([x, y, w, h], i) => {
         expect(x + w).toBeLessThanOrEqual(size[0]);
         expect(y + h).toBeLessThanOrEqual(size[1]);

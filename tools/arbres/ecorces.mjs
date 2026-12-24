@@ -1,4 +1,4 @@
-// Les écorces de l'atlas : conifère, eucalyptus, bouleau, bambou.
+// Les écorces de l'atlas : commune (gris-brun), eucalyptus, bouleau, bambou.
 import sharp from 'sharp';
 
 import { mulberry32 } from './toile.mjs';
@@ -40,12 +40,12 @@ async function photoBark(file) {
   return (x, y) => lightAt(x, y) / means[y];
 }
 
-/** Écorces (bandes de 64 px, le tronc dans la hauteur) : conifère, eucalyptus, bouleau, bambou. */
+/** Écorces (bandes de 64 px, le tronc dans la hauteur) : commune, eucalyptus, bouleau, bambou. */
 export async function barks(T, file) {
   const photo = await photoBark(file);
   const noise = softNoise(121);
   const kinds = [
-    (x, y) => [0.3, 0.21, 0.15].map((v) => v * photo(x, y)),
+    (x, y) => [0.25, 0.212, 0.165].map((v) => v * photo(x, y)),
     // (eucalyptus : crème et gris, l'écorce s'en va par lambeaux)
     (x, y) => {
       const peel = noise(x * 0.06, y * 0.012 + 9) * 0.7 + noise(x * 0.2, y * 0.05) * 0.3;

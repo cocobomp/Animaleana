@@ -18,7 +18,7 @@ const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow
 // Reflet du soleil gardé par les feuilles : à contre-jour, le reflet entier blanchissait des branches entières.
 const LEAF_SHINE = 0.15;
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
-const EDGE_ON = [0.1, 0.34];
+export const EDGE_ON = [0.16, 0.44];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
 export const UNDER_SHADE = 0.3;
 // Vent : flexion du haut du fût et frémissement du bout des branches (m).

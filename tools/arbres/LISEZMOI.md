@@ -2,9 +2,11 @@
 
 Tous les arbres, arbustes, herbes hautes et fleurs du jeu se dessinent avec deux images :
 
-- `public/textures/arbres.webp` (1024²) : l'atlas des feuillages, des fleurs et des écorces, composé de rameaux et de
-  feuilles photographiés (Poly Haven, CC0 1.0, voir `CREDITS.md`) ;
-- `public/textures/arbres-loin.webp` (1024 × 512) : les silhouettes lointaines, dessinées à partir des formes mêmes du
+- `public/textures/feuillages.webp` (2048 × 1024) : à gauche, l'atlas des feuillages, des fleurs et des écorces, composé de
+  rameaux et de feuilles photographiés (Poly Haven, CC0 1.0, voir `CREDITS.md`) ; à droite, quatre bouts de branche entiers
+  (chêne, feuilles ovales, petites feuilles, nu), dessinés en volume et éclairés d'en haut par `rameaux.mjs` : la lumière
+  des petites touffes est dans l'image, le jeu n'éclaire plus que la couronne entière (`crownShape.js`) ;
+- `public/textures/feuillages-loin.webp` (1024 × 512) : les silhouettes lointaines, dessinées à partir des formes mêmes du
   jeu. Ce ne sont pas des couleurs mais des mesures (clarté, neige, part de feuille) : le jeu les teinte par essence et
   par saison.
 
@@ -18,12 +20,12 @@ Images de couleur et de transparence (JPG 1k ou 2k) des modèles `fir_tree_01`, 
 
 ## Fabrication
 
-    node tools/arbres/atlas.mjs <dossier des photos> public/textures/arbres.webp [aperçu.png]
-    node tools/arbres/moyennes.mjs public/textures/arbres.webp
-    node tools/arbres/silhouettes.mjs public/textures/arbres.webp public/textures/arbres-loin.webp [aperçu.png]
+    node tools/arbres/atlas.mjs <dossier des photos> public/textures/feuillages.webp [aperçu.png]
+    node tools/arbres/moyennes.mjs public/textures/feuillages.webp
+    node tools/arbres/silhouettes.mjs public/textures/feuillages.webp public/textures/feuillages-loin.webp [aperçu.png]
 
 1. `atlas.mjs` détoure les rameaux (`morceaux.mjs`) et les tamponne sur une toile (`toile.mjs`) : `coniferes.mjs`,
-   `feuillus.mjs`, `fleurs.mjs`, `ecorces.mjs`.
+   `feuillus.mjs`, `fleurs.mjs`, `ecorces.mjs` ; `rameaux.mjs` dessine les bouts de branche.
 2. `moyennes.mjs` mesure la couleur de chaque case : à recopier dans `MEAN` (`src/game/models/treeAtlas.js`).
 3. `silhouettes.mjs` redessine les lointains (`rendu.mjs`) : à refaire dès qu'une forme d'arbre change.
 
@@ -37,5 +39,6 @@ Images de couleur et de transparence (JPG 1k ou 2k) des modèles `fir_tree_01`, 
 | `treeMeshes.js` | un arbre planté, et les maillages qui le dessinent (partagés entre essences de même allure) |
 | `treeFill.js` | les arbres du moment dans ces maillages : ceux de l'image, puis ceux qui n'y laissent qu'une ombre |
 | `bareTree.js`, `broadTrees.js`, `conifers.js`, `shrubs.js` | les formes : la ramure, et ses cartes (`treeCards.js`) |
+| `crownShape.js` | l'enveloppe de la couronne des feuillus, et la lumière qui y entre |
 | `treeMaterial.js`, `treeShade.js`, `treeFar.js` | la matière des cartes, leur ombre tachetée, les silhouettes |
 | `treePlan.js` | où poussent les bosquets, l'herbe haute et les fleurs |

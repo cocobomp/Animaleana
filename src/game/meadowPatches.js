@@ -45,6 +45,9 @@ function hayfield(f, x, z) {
   return { cut, row: (1 - smooth(WINDROW.half * 0.7, WINDROW.half * 1.5, off)) * lumps };
 }
 
+/** Un pré de fauche en (x, z) ? Son herbe est coupée : rien n'y monte en épis. */
+export const isMown = (x, z) => HAYFIELDS.some((f) => hayfield(f, x, z));
+
 /** Le pré en (x, z) : { height (hauteur de l'herbe, 0 à 1), clover (0 à 1 : trèfle) }. */
 export function meadowPlace(x, z) {
   const wide = layeredNoise(x, z, PATCHES);

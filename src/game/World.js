@@ -25,6 +25,7 @@ import { strawLitter } from './models/strawLitter.js';
 import { gltfForest, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
 import { hasNatureKit, kitForest, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { grassField } from './models/grassField.js';
+import { tallGrass } from './models/tallGrass.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
@@ -827,6 +828,7 @@ void main() {
       };
       g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15, colorAt }));
       if (!white) {
+        g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
         this.carpet = nearGrass(this, this.quality);
         this.carpet.setDetail(this.detail.share);
         this.builtOn = this.colliders.length;
@@ -868,12 +870,17 @@ void main() {
     }
   }
 
-  /** Places des touffes d'herbe (tuftSpots.js), hors de l'eau, des bâtiments, du sable du paddock et de la carrière. */
-  grassSpots(count, radius, padE) {
-    const isFree = (x, z) => !this.isWater(x, z) && (padE.absent || !inside(padE, x, z, 0.3)) && !inShowground(x, z, 1)
+  /** De l'herbe peut-elle pousser en (x, z) ? Pas dans l'eau, les bâtiments, le sable du paddock et de la carrière. */
+  isGreen(x, z, padE) {
+    return !this.isWater(x, z) && (padE.absent || !inside(padE, x, z, 0.3)) && !inShowground(x, z, 1)
       && !(this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4);
-    return tuftSpots(this, { count, radius, isFree });
   }
+
+  /** Places des touffes d'herbe (tuftSpots.js). */
+  grassSpots(count, radius, padE) {
+    return tuftSpots(this, { count, radius, isFree: (x, z) => this.isGreen(x, z, padE) });
+  }
+
 
   /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
   grassShare(x, z) {

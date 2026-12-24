@@ -3,7 +3,6 @@
 
 import * as THREE from 'three';
 
-import { keepTongueIn } from './dogMouth.js';
 import { INSIDE_LAYER } from './insideView.js';
 
 const TURN = 9; // (vivacité quand il tourne)
@@ -37,7 +36,6 @@ export class PetActor {
     e.scripted = true;
     e.posing = null;
     e.state = 'idle';
-    keepTongueIn(e);
   }
 
   get pos() {

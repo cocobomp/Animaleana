@@ -7,7 +7,6 @@ import { t } from '../../i18n.js';
 import { planRoad, ROAD_MINUTES } from '../../sim/town.js';
 import { showBoarding, showRoad } from '../../ui/townRide.js';
 import { h } from '../../ui/dom.js';
-import { keepTongueIn } from '../dogMouth.js';
 import { warmScene } from '../farmWarmup.js';
 import { Boarding } from './Boarding.js';
 import { PetScript } from './petScript.js';
@@ -125,7 +124,6 @@ export class TownTrip {
   board() {
     const g = this.game;
     this.pets().filter((e) => e.inside).forEach((e) => e.leaveHouse());
-    this.pets().forEach(keepTongueIn);
     g.farmCar.hide(true);
     this.car = new TownCar(g, g.farmCar.spot ?? FALLBACK);
     this.boarding = new Boarding(g, this.car, this.pets());
@@ -207,7 +205,6 @@ export class TownTrip {
       const goal = this.greetSpot(i);
       const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? -1 : 1), -3) : goal;
       e.scripted = true;
-      keepTongueIn(e);
       e.position.set(out.x, g.world.heightAt(out.x, out.z), out.z);
       return new PetScript(e, (x, z) => g.world.heightAt(x, z))
         .wait(0.25 + i * 0.3)

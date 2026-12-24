@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import { TripVehicle } from '../Vehicle.js';
-import { enjoyRide } from '../dogMouth.js';
 import { crate, disposeVehicle } from '../models/vehicles.js';
 import { CAR_ACCENT, CAR_COLOR } from './bakedCar.js';
 import { cutWindow } from './openWindow.js';
@@ -83,7 +82,9 @@ export class TownCar extends TripVehicle {
     const side = Math.sign(seat.x);
     this.hold(e, this.main.group, { ...seat, y: FLOOR, heading: i < 2 ? HEAD_OUT * side : 0.25 * side });
     e.posing = 'sit';
-    enjoyRide(e, RIDE_S);
+    // (un chien : la langue au vent ; un chat : tout content)
+    if (e.data.species === 'dog') e.panting = RIDE_S;
+    else e.happyFor = RIDE_S;
     this.settle(e);
     if (i > 0 && !this.canSit(e)) {
       e.posing = 'down';

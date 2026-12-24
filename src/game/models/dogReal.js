@@ -28,6 +28,7 @@ import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { lidShape, markLids } from './dogEyes.js';
 import { paintNose } from './dogNose.js';
 import { measureFeet } from './dogFeet.js';
+import { DogTongue } from './dogTongue.js';
 import { applyCorps } from './dogCorps.js';
 import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './dogForme.js';
 import { restSeedOf } from './ruminantRest.js';
@@ -3058,8 +3059,7 @@ class RealDogAnim {
     this.eyes = ['eyeL', 'eyeR'].map((nm) => model.bone(nm)).filter(Boolean);
     this.jaw = model.bone('jaw');
     this.tongue = [1, 2, 3, 4, 5, 6].map((i) => model.bone('tongue' + i)).filter(Boolean);
-    // (glissement de la langue qui pend, dans le repère de la mâchoire : vers l'avant, 60 % de sa longueur plus ce que
-    // faceShape l'a rentrée dans un museau court — boxer : sinon elle restait derrière les dents —, un peu vers le bas)
+    // (grands chiens, langue du shiba : dogTongue.js)
     // (jack : langue modelée en quatre os, posée dans le creux de la mâchoire du bas — tools/chien/models.py jack_mouth.
     // En haletant, elle glisse de 1,1 fois sa longueur, un peu vers le haut pour passer sur les incisives, s'allonge
     // (au plus de 55 %) et pend en arc — courbure par os, de plus en plus forte vers le bout. La gueule, charnière à la
@@ -3068,36 +3068,34 @@ class RealDogAnim {
     this.jawK = B.model === 'jack' ? 1.5 : 1;
     this.tongueCurl = B.model === 'jack' ? [0, 0.22, 0.42, 0.55] : null;
     this.tongueStretch = null;
-    if (this.tongue.length > 1 && this.jaw) {
+    this.tongueWay = null;
+    if (this.tongue.length > 1 && this.jaw && B.model !== 'jack') {
+      this.tongueWay = new DogTongue({
+        skin: { pos: S.D.pos, si: base.prims.coat.si, sw: base.prims.coat.sw, count: base.prims.coat.count },
+        bones: this.tongue, indices: this.tongue.map((b) => base.index.get(b.name)), jaw: base.index.get('jaw'), heads: S.heads, size: Math.sqrt(B.head ?? 1),
+      });
+    } else if (this.tongue.length > 1 && this.jaw) {
       const t1 = base.index.get('tongue1');
       const tn = base.index.get(this.tongue[this.tongue.length - 1].name);
       const d = S.heads[tn].clone().sub(S.heads[t1]);
       const len = d.length();
-      if (B.model === 'jack') {
-        // (longueurs de repos à la taille de la tête de la race — racine de head — : le museau raccourci du carlin
-        // raccourcit aussi la langue, qui reprend sa longueur en sortant ; celui du teckel, plus long, la garde)
-        const hk = Math.sqrt(B.head ?? 1);
-        const lenS = Math.max(len, base.heads[tn].distanceTo(base.heads[t1]) * hk);
-        // (museau raccourci : la langue glisse d'un peu plus que sa longueur dans la gueule, pas de toute sa longueur
-        // de repos — sinon elle sortait presque entière, raide, à l'horizontale)
-        const lenM = len + (lenS - len) * 0.3;
-        // (tête remodelée : chanfrein plus haut au-dessus des lèvres, il faut avancer un peu plus pour les passer)
-        d.normalize().multiplyScalar(lenM * 1.1 + (B.forme ? TONGUE_SHAPED * hk : 0)).add(V(0, lenM * 0.2, 0));
-        this.tongueStretch = this.tongue.map((b, i) => {
-          if (i === 0) return 0;
-          const a = base.index.get(this.tongue[i - 1].name);
-          const c = base.index.get(b.name);
-          const def = S.heads[c].distanceTo(S.heads[a]);
-          // (allongement borné : allongée de plus de la moitié, elle se pliait en équerre entre deux os)
-          return Math.min(0.55, Math.max(0, (Math.max(def, base.heads[c].distanceTo(base.heads[a]) * hk) * 1.5) / Math.max(1e-6, def) - 1));
-        });
-      } else {
-        // (museau court — boxer, akita — : la langue, raccourcie avec le museau et rentrée par faceShape, glisse de
-        // sa longueur de repos à la taille de la tête et reprend tout ce que faceShape l'a rentrée ; avant : sortie de
-        // 0,1 cm, cachée derrière les babines du boxer)
-        const lenS = Math.max(len, base.heads[tn].distanceTo(base.heads[t1]) * Math.sqrt(B.head ?? 1));
-        d.normalize().multiplyScalar(lenS * 0.6 + (B.head ?? 1) * 0.035 * Math.max(0, 0.8 - (B.snout ?? 1))).add(V(0, -len * 0.08, 0));
-      }
+      // (longueurs de repos à la taille de la tête de la race — racine de head — : le museau raccourci du carlin
+      // raccourcit aussi la langue, qui reprend sa longueur en sortant ; celui du teckel, plus long, la garde)
+      const hk = Math.sqrt(B.head ?? 1);
+      const lenS = Math.max(len, base.heads[tn].distanceTo(base.heads[t1]) * hk);
+      // (museau raccourci : la langue glisse d'un peu plus que sa longueur dans la gueule, pas de toute sa longueur
+      // de repos — sinon elle sortait presque entière, raide, à l'horizontale)
+      const lenM = len + (lenS - len) * 0.3;
+      // (tête remodelée : chanfrein plus haut au-dessus des lèvres, il faut avancer un peu plus pour les passer)
+      d.normalize().multiplyScalar(lenM * 1.1 + (B.forme ? TONGUE_SHAPED * hk : 0)).add(V(0, lenM * 0.2, 0));
+      this.tongueStretch = this.tongue.map((b, i) => {
+        if (i === 0) return 0;
+        const a = base.index.get(this.tongue[i - 1].name);
+        const c = base.index.get(b.name);
+        const def = S.heads[c].distanceTo(S.heads[a]);
+        // (allongement borné : allongée de plus de la moitié, elle se pliait en équerre entre deux os)
+        return Math.min(0.55, Math.max(0, (Math.max(def, base.heads[c].distanceTo(base.heads[a]) * hk) * 1.5) / Math.max(1e-6, def) - 1));
+      });
       this.tongueSlide = d.applyQuaternion(base.rotW[base.index.get('jaw')].clone().invert());
     }
     this.breathe = model.bone('breathe');
@@ -3587,12 +3585,15 @@ class RealDogAnim {
     // géométrie pour la gueule fermée — voir faceShape —, elle restait au fond de la gueule ouverte : un rictus de dents)
     // (content, gueule ouverte sans haleter : la langue avance à moitié et repose sur les dents du bas)
     const tk = Math.max(smooth(0.05, 0.6, this.pant), 0.5 * smooth(0.1, 0.35, open));
-    if (this.tongue.length && tk > 0.01) {
-      if (this.tongueSlide) this.tongue[0].position.addScaledVector(this.tongueSlide, tk);
+    if (this.tongueWay) {
+      if (tk > 0.01 || this.isTongueOut) this.tongueWay.lay(tk > 0.01 ? tk : 0, (...turned) => this.turn(...turned), this.pinv);
+      this.isTongueOut = tk > 0.01;
+    } else if (this.tongueSlide && tk > 0.01) {
+      this.tongue[0].position.addScaledVector(this.tongueSlide, tk);
       // (jack : la langue s'allonge aussi en sortant — chaque os s'écarte du précédent ; seule, glissée de plus que sa
       // longueur, elle sortait tout entière de la gueule)
-      if (this.tongueStretch) for (let i = 1; i < this.tongue.length; i++) this.tongue[i].position.multiplyScalar(1 + this.tongueStretch[i] * tk);
-      for (let i = 0; i < this.tongue.length; i++) this.turn(this.tongue[i], AX, tk * (this.tongueCurl ? this.tongueCurl[i] : 0.22 * (i + 1) / this.tongue.length));
+      for (let i = 1; i < this.tongue.length; i++) this.tongue[i].position.multiplyScalar(1 + this.tongueStretch[i] * tk);
+      for (let i = 0; i < this.tongue.length; i++) this.turn(this.tongue[i], AX, tk * this.tongueCurl[i]);
     }
     // Regard : vers ce qui l'intéresse (le joueur proche), sinon il regarde autour de lui ; moins en marche.
     const moving = !!st.moving;

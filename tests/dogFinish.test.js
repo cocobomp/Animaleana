@@ -420,9 +420,9 @@ describe('gueule ouverte', () => {
   it('en haletant, la langue pend hors de la gueule (avant : rentrée derrière les dents, un rictus) ; au calme, elle est dedans', () => {
     // (boxer, museau court : avant, la langue s'arrêtait à la lèvre, +0,1 cm, cachée derrière les babines)
     for (const breed of ['labrador', 'golden', 'husky', 'boxer']) {
-      // (mesuré, rapporté à la tête : 2,9 à 3,3 à l'arrêt, 2,6 à 3,1 en marchant ; au calme -2 à -3,2)
-      expect(tongueOut(breed, { happy: 1, hot: true })).toBeGreaterThan(2);
-      expect(tongueOut(breed, { hot: true, v: 1.2, moving: true })).toBeGreaterThan(2);
+      // (elle pend contre la lèvre, plus loin elle flottait devant : ce qui pend est mesuré dans dogTongue.test.js)
+      expect(tongueOut(breed, { happy: 1, hot: true }), breed).toBeGreaterThan(0.5);
+      expect(tongueOut(breed, { hot: true, v: 1.2, moving: true }), breed).toBeGreaterThan(0.5);
       expect(tongueOut(breed, { happy: 0.25 })).toBeLessThan(0);
     }
   });

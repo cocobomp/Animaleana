@@ -14,6 +14,7 @@ export function buyShown(market) {
   const { game, item, pet, color } = market;
   if (market.moment?.kind === 'bag' || (!isShared(item) && !pet)) return;
   const action = marketAction(game.profile, item, { a: pet, color });
+  if (action.kind === 'using' && market.sheet.isThanking) market.close(); // (Entrée, au clavier)
   if (action.kind === 'using' || action.kind === 'full') return;
   if (action.kind === 'short') {
     audio.ui('cancel');
@@ -44,13 +45,13 @@ function celebrate(market, { isNew, sleeper }) {
   const { item, pet } = market;
   if (item.kind === 'treat' || item.kind === 'gear') showOnPet(market);
   else if (isNew) intoBag(market, sleeper);
-  else market.note = isShared(item) ? t('pm_usingToy') : ta('pm_bought', pet);
+  else market.sheet.thank(isShared(item) ? t('pm_usingToy') : ta('pm_bought', pet));
   market.sheet.render({ bump: true });
 }
 
 function backToShelf(market, note) {
   market.endMoment();
-  market.note = note;
+  market.sheet.thank(note);
   market.place();
 }
 

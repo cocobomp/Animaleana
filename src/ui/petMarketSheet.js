@@ -26,12 +26,14 @@ export class MarketSheet {
     this.market = market;
     this.el = null;
     this.isPicking = false;
+    this.thanks = ''; // (la ligne qui dit que c'est à elle)
   }
 
   open() {
     this.close();
     const { market } = this;
     this.isPicking = false;
+    this.thanks = '';
     this.name = h('strong', { class: 'mkt-name' });
     this.price = h('span', { class: 'mkt-price' });
     this.head = h('div', { class: 'mkt-title', 'aria-live': 'polite' }, this.name, this.price);
@@ -80,6 +82,16 @@ export class MarketSheet {
     this.actions.replaceChildren(...this.buttons(action, shared));
     this.showSelected();
     if (bump) this.play(this.noteEl.hidden ? this.head : this.noteEl, 'mkt-bump');
+  }
+
+  /** C'est à elle : une ligne le dit, et le bouton vert la ramène dans le magasin. */
+  thank(note) {
+    this.market.note = note;
+    this.thanks = note;
+  }
+
+  get isThanking() {
+    return !!this.thanks && this.thanks === this.market.note;
   }
 
   /** Une ligne, seulement quand elle sert : personne à qui l'offrir ici ; ou la médaille à son nom. */
@@ -132,6 +144,7 @@ export class MarketSheet {
   buttons(action, shared) {
     const { market } = this;
     const { pet } = market;
+    if (this.isThanking && action?.kind === 'using') return [h('button', { class: 'mkt-buy primary', type: 'button', onClick: () => market.close() }, t('pm_great'))];
     const list = [];
     if (pet && !shared && market.pets.length > 1) {
       list.push(h('button', {

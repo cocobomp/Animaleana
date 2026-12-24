@@ -2367,8 +2367,7 @@ export class Game {
     this.checkAcc = Infinity;
     if (!up) return;
     // (pas d'annonce pour ce qui est caché : clapier, litière, berger… tant que leurs espèces ne sont pas proposées)
-    const names = up.unlocked.filter((k) => this.unlockShown(k)).map((k) => this.unlockName(k)).join(', ');
-    this.ui.levelUp(up.level, names);
+    this.ui.levelUp(up.level, up.unlocked.filter((k) => this.unlockShown(k)).map((key) => ({ key, name: this.unlockName(key) })));
   }
 
   /** Ce qu'un niveau débloque est-il montré ? (équipement, aide ou construction pour une espèce proposée) */

@@ -15,7 +15,7 @@ beforeAll(async () => {
 const cat = (breed) => buildRealCatModel({ ...resolveLook('cat', breed, 0), seed: 4242 }, 'adult', gltf);
 
 describe('mèches du contour du chat', () => {
-  it('le poil long en a, 600 triangles au plus ; ni le siamois, ni le sphynx', () => {
+  it('le poil long en a, 660 triangles au plus ; ni le siamois, ni le sphynx', () => {
     for (const breed of ['persan', 'maine_coon', 'angora_turc', 'norvegien', 'ragdoll']) {
       const model = cat(breed);
       const { geometry } = model.coatMesh;

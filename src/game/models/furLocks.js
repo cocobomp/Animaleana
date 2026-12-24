@@ -12,13 +12,13 @@ import * as THREE from 'three';
 
 import { sowCards } from './furSow.js';
 
-/** Sommets d'une mèche (les deux bords de son pied, sa pointe) et ses triangles. */
+/** Sommets d'une mèche (les deux bords de son pied, sa pointe) et ses triangles, un par côté. */
 export const LOCK_VERTICES = 3;
 const [LEFT, RIGHT, TIP] = [0, 1, 2];
 const LOCK_FACES = [LEFT, RIGHT, TIP, RIGHT, LEFT, TIP];
 export const LOCK_TRIANGLES = LOCK_FACES.length / 3;
 /** Distance (m, bête de taille 1) jusqu'où toutes les mèches sont dessinées, puis où il n'y en a plus. */
-export const LOCK_RANGE = { low: [6.5, 14], high: [10, 20] };
+export const LOCK_RANGE = { low: [4.5, 12], high: [10, 20] };
 /** Pied : enfoncé sous la peau (m), un peu en arrière (part de la longueur). */
 const FOOT = { sink: 0.004, back: 0.12 };
 /** Une mèche s'arrête à cette hauteur du sol (m, bête debout) : le poil d'un petit chien le balaie, il n'y entre pas. */
@@ -29,8 +29,27 @@ const CORNER = 0.5;
 const REST_REACH = 0.45;
 /** Normale la plus basse (y) : une mèche qui pend est éclairée de côté, pas du dessous (le vert du sol). */
 const LOWEST_LIGHT = -0.3;
+/** Une mèche couchée n'est dessinée que là où la peau est vue de biais (cosinus) : ailleurs elle recouvre le poil, ou le corps la cache. */
+const GRAZING = 0.6;
+/** Marque (attribut lockFlat) d'une mèche couchée. Un pelage sans mèches n'a pas cet attribut : le shader y lit 0, ou 1 laissé par une autre matière. */
+const FLAT = 2;
 /** Écart d'une mèche à l'autre : longueur, sens (part de la longueur, de côté), relevé, roulis. */
 const VARY = { len: 0.35, side: 0.2, lift: 0.35, roll: 0.3 };
+
+/**
+ * Ne dessine pas les mèches couchées au milieu du corps, où elles ne se voient pas : ajouté au vertex shader d'un pelage
+ * (onBeforeCompile). Le poil coûte cher par pixel, chacune y compte. Le sens du regard est celui de la bête entière : les
+ * trois sommets d'une mèche, de mêmes os et de même normale, en décident pareil.
+ */
+export function hideFlatLocks(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float lockFlat;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+if (lockFlat > ${FLAT - 0.5}) {
+  float lockFacing = dot(normalize(transformedNormal), normalize(modelViewMatrix[3].xyz));
+  if (abs(lockFacing) > ${GRAZING}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`);
+}
 
 /** Sommets de la peau dans un pelage (ceux des mèches viennent après) : pour qui mesure le corps de la bête. */
 export const skinCount = (geo) => geo.userData.skinCount ?? geo.attributes.position.count;
@@ -69,10 +88,11 @@ const blend = (attr, tri, w, c) => attr.getComponent(tri[0], c) * w[0] + attr.ge
 
 /**
  * Plan des mèches d'un modèle, partagé par ses races. attributes : ceux du pelage communs aux races (rest : le nom de sa
- * position de repos) ; index : ses triangles ; at(root) : le poil en un point (furSow.js : dir, len, width, dense) ou null ;
- * count : nombre de mèches. Renvoie { roots, first (premier sommet des mèches), attributes (allongés), index (des mèches) }.
+ * position de repos) ; index : ses triangles ; isTwoSided : la matière montre ses deux faces, un triangle par mèche suffit ;
+ * at(root) : le poil en un point (furSow.js : dir, len, width, dense) ou null ; count : nombre de mèches.
+ * Renvoie { roots, first (premier sommet des mèches), attributes (allongés), index (des mèches), size (de l'index, par mèche) }.
  */
-export function lockPlan({ attributes, index, rest = 'cmpRest', at, count, seed = 5 }) {
+export function lockPlan({ attributes, index, rest = 'cmpRest', isTwoSided = false, at, count, seed = 5 }) {
   const skin = new THREE.BufferGeometry();
   for (const [name, attr] of Object.entries(attributes)) skin.setAttribute(name, attr);
   skin.setAttribute('position', attributes[rest]);
@@ -88,11 +108,11 @@ export function lockPlan({ attributes, index, rest = 'cmpRest', at, count, seed 
     else if (name === rest) longer[name] = extended(attr, roots, (r, v, c) => blend(attr, r.tri, weightsAt(r.w, v), c) + (v === TIP ? r.dir.getComponent(c) * r.len * REST_REACH : 0));
     else longer[name] = extended(attr, roots, (r, v, c) => r.skin[name][c]);
   }
-  const faces = roots.flatMap((_, i) => LOCK_FACES.map((v) => first + i * LOCK_VERTICES + v));
-  return { roots, first, attributes: longer, index: faces };
+  const faces = isTwoSided ? LOCK_FACES.slice(0, LOCK_VERTICES) : LOCK_FACES;
+  return { roots, first, attributes: longer, size: faces.length, index: roots.flatMap((_, i) => faces.map((v) => first + i * LOCK_VERTICES + v)) };
 }
 
-/** Normale d'une mèche plantée où la peau a la normale _n : la même, relevée au moins jusqu'à LOWEST_LIGHT (side : son côté, sous le ventre). */
+/** Normale d'une mèche plantée où la peau a la normale _n : la même ou, sous le corps, relevée jusqu'à LOWEST_LIGHT (side : son côté). */
 function lockLight(side) {
   _m.copy(_n);
   if (_m.y >= LOWEST_LIGHT) return _m;
@@ -104,7 +124,7 @@ function lockLight(side) {
 }
 
 /** Pose la mèche r (hair : le poil de la race à sa racine _p, de normale _n) à partir du sommet o. */
-function layLock({ position, normal }, o, r, hair) {
+function layLock({ position, normal, lockFlat }, o, r, hair) {
   _t.copy(hair.dir).addScaledVector(_n, -hair.dir.dot(_n));
   if (_t.lengthSq() < 1e-6) _t.set(0, -1, 0).addScaledVector(_n, _n.y);
   _t.normalize();
@@ -121,10 +141,13 @@ function layLock({ position, normal }, o, r, hair) {
   _m.copy(_d).normalize();
   _w.crossVectors(_n, _m).normalize().applyAxisAngle(_m, hair.roll * side * (1 + vary(5, VARY.roll))).multiplyScalar(hair.width * (0.5 + vary(4, 0.12)));
   const corner = { [LEFT]: _q.copy(_p).sub(_w).toArray(), [RIGHT]: _q.copy(_p).add(_w).toArray(), [TIP]: _q.copy(_p).addScaledVector(_d, len).toArray() };
+  // (sous le corps elle pend, dans le contour d'où qu'on regarde ; ailleurs elle est couchée : hideFlatLocks)
+  const flat = _n.y >= LOWEST_LIGHT ? FLAT : 0;
   const light = lockLight(side).toArray();
   for (const v of [LEFT, RIGHT, TIP]) {
     position.set(corner[v], (o + v) * 3);
     normal.set(light, (o + v) * 3);
+    lockFlat[o + v] = flat;
   }
 }
 
@@ -145,7 +168,7 @@ export function growLocks(geo, plan, at) {
   for (const [name, attr] of Object.entries(plan.attributes)) long.setAttribute(name, attr);
   const total = plan.first + plan.roots.length * LOCK_VERTICES;
   const { position: P, normal: N } = geo.attributes;
-  const out = { position: new Float32Array(total * 3), normal: new Float32Array(total * 3) };
+  const out = { position: new Float32Array(total * 3), normal: new Float32Array(total * 3), lockFlat: new Float32Array(total) };
   out.position.set(P.array.subarray(0, plan.first * 3));
   out.normal.set(N.array.subarray(0, plan.first * 3));
   plan.roots.forEach((r, i) => {
@@ -159,6 +182,7 @@ export function growLocks(geo, plan, at) {
   });
   long.setAttribute('position', new THREE.BufferAttribute(out.position, 3));
   long.setAttribute('normal', new THREE.BufferAttribute(out.normal, 3));
+  long.setAttribute('lockFlat', new THREE.BufferAttribute(out.lockFlat, 1));
   long.setIndex(geo.index);
   long.setDrawRange(geo.drawRange.start, geo.drawRange.count);
   long.computeBoundingSphere();
@@ -180,12 +204,12 @@ export function withLocks(geo, plan, store) {
   for (const [name, attr] of Object.entries(geo.attributes)) worn.setAttribute(name, attr);
   worn.setIndex(store.get(key));
   worn.boundingSphere = geo.boundingSphere?.clone() ?? null;
-  Object.assign(worn.userData, geo.userData, { locks: { from, count: plan.roots.length } });
+  Object.assign(worn.userData, geo.userData, { locks: { from, count: plan.roots.length, size: plan.size } });
   return worn;
 }
 
 /** Avant de dessiner geo (partagée par les bêtes d'une race) : la part de mèches de cette bête-ci. */
 export function drawLocks(geo, share = 1) {
   const { locks } = geo.userData;
-  if (locks) geo.setDrawRange(0, locks.from + Math.round(locks.count * share) * LOCK_FACES.length);
+  if (locks) geo.setDrawRange(0, locks.from + Math.round(locks.count * share) * locks.size);
 }

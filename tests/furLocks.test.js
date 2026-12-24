@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { DOG_LOCKS, dogLockShare, hasDogLocks } from '../src/game/models/dogLocks.js';
 import { buildRealDogModel } from '../src/game/models/dogReal.js';
-import { LOCK_TRIANGLES, LOCK_VERTICES, drawLocks, lockShare, skinCount } from '../src/game/models/furLocks.js';
+import { LOCK_TRIANGLES, LOCK_VERTICES, drawLocks, hideFlatLocks, lockShare, skinCount } from '../src/game/models/furLocks.js';
 import { resolveLook } from '../src/sim/animal.js';
 import { dogModelOf } from '../src/sim/dogLook.js';
 import { loadRealDogGltf } from './fixtures/realDogGltf.js';
@@ -49,11 +49,11 @@ describe('mèches du contour', () => {
     }
   });
 
-  it('elles ont disparu à 14 m, peu à peu ; aucune sous un manteau ni après une tonte', () => {
+  it('elles ont disparu à 12 m, peu à peu ; aucune sous un manteau ni après une tonte', () => {
     expect(lockShare(3, 'low')).toBe(1);
-    expect(lockShare(10, 'low')).toBeGreaterThan(0.2);
-    expect(lockShare(10, 'low')).toBeLessThan(0.8);
-    expect(lockShare(14, 'low')).toBe(0);
+    expect(lockShare(8, 'low')).toBeGreaterThan(0.2);
+    expect(lockShare(8, 'low')).toBeLessThan(0.8);
+    expect(lockShare(12, 'low')).toBe(0);
     expect(dogLockShare(3, 'low', { isCovered: false, kept: 1 })).toBe(1);
     expect(dogLockShare(3, 'low', { isCovered: true, kept: 1 })).toBe(0);
     expect(dogLockShare(3, 'low', { isCovered: false, kept: 0.4 })).toBe(0);
@@ -70,12 +70,31 @@ describe('mèches du contour', () => {
     }
   });
 
+  it('le shader reconnaît celles qui sont couchées sur le corps, pas celles qui pendent dessous ni la peau', () => {
+    const model = dog('golden');
+    const { geometry } = model.coatMesh;
+    const { lockFlat, normal } = geometry.attributes;
+    const first = skinCount(geometry);
+    const flat = Array.from(lockFlat.array);
+    expect(flat.slice(0, first).every((x) => x === 0)).toBe(true);
+    const share = flat.slice(first).filter((x) => x > 0).length / (lockFlat.count - first);
+    expect(share).toBeGreaterThan(0.2);
+    expect(share).toBeLessThan(0.9);
+    for (let i = first; i < lockFlat.count; i++) if (!flat[i] && normal.getY(i) < 0) expect(normal.getY(i)).toBeCloseTo(-0.3, 5);
+    const sh = { vertexShader: '#include <common>\nvoid main() {\n#include <project_vertex>\n}' };
+    hideFlatLocks(sh);
+    expect(sh.vertexShader).toMatch(/attribute float lockFlat;[\s\S]*project_vertex>[\s\S]*if \(lockFlat > 1\.5\)/);
+    model.dispose();
+  });
+
   it('plantées sur la peau, elles partent d\'elle, n\'entrent pas au sol et laissent la face et les pieds ras', () => {
     const model = dog('golden');
     const { position, cmpPart, cmpRest } = model.coatMesh.geometry.attributes;
     const first = skinCount(model.coatMesh.geometry);
     const { eyeZ, elbowY } = { eyeZ: model.uniforms.cEye.value.z, elbowY: model.uniforms.cEye.value.w };
-    expect(position.count - first).toBe(DOG_LOCKS * LOCK_VERTICES);
+    // (le semis vise DOG_LOCKS racines, à quelques-unes près)
+    expect((position.count - first) / LOCK_VERTICES).toBeGreaterThan(DOG_LOCKS * 0.95);
+    expect((position.count - first) / LOCK_VERTICES).toBeLessThanOrEqual(DOG_LOCKS);
     for (let i = first; i < position.count; i++) {
       expect(position.getY(i)).toBeGreaterThan(0);
       if (cmpPart.getZ(i) > 0.5 && cmpPart.getX(i) < 0.5) expect(cmpRest.getZ(i)).toBeLessThan(eyeZ);

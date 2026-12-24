@@ -27,6 +27,7 @@ import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat, withFringe } from './farCoat.js';
+import { hideFlatLocks } from './furLocks.js';
 import { furShellMaterial } from './furShells.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
@@ -897,6 +898,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.74, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}\nfloat cmpDark = furDark(diffuseColor.rgb) * cRole;\n${darkGlossF({ dark: 'cmpDark' })}`);
     addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
+    hideFlatLocks(sh);
     sh.fragmentShader = catTrim.trim(sh.fragmentShader, uniforms);
   };
   mat.customProgramCacheKey = () => `cat-coat-v28|${catTrim.keyOf(uniforms)}`;

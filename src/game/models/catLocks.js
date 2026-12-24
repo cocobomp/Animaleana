@@ -7,17 +7,17 @@ import { catCardLand, catCardPlan, catHairAt } from './catCards.js';
 import { growLocks, lockPlan, lockShare, withLocks } from './furLocks.js';
 import { legFringe, trunkFringe } from './lockFringe.js';
 
-/** Mèches plantées sur un modèle de chat : 600 triangles au plus près. */
-export const CAT_LOCKS = 300;
+/** Mèches plantées sur un modèle de chat : 660 triangles au plus près. */
+export const CAT_LOCKS = 330;
 /** Distance (m, chat de taille 1) jusqu'où toutes ses mèches sont dessinées, puis où il n'y en a plus. */
-const RANGE = { low: [5, 11], high: [7, 15] };
+const RANGE = { low: [4, 10], high: [7, 15] };
 /** Part de poil long (catCards.js) à partir de laquelle une race a des mèches. */
 const LONG = 0.5;
 /** Part du poil gardée par une coupe du salon (fur : poil de la race, m) en dessous de laquelle il n'y a plus de franges. */
 const SHORN = 0.7;
 /** Mèche de référence pour le semis (m), et largeur d'une mèche rapportée à sa longueur, avec ses bornes (m). */
 const SOWN = { len: 0.035, width: 0.012 };
-const WIDTH = { ratio: 0.5, min: 0.008, max: 0.022 };
+const WIDTH = { ratio: 0.4, min: 0.006, max: 0.017 };
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;

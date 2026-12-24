@@ -26,7 +26,7 @@ export function trunkFringe(land, { y, z, nx, ny, nz }) {
   const rump = (1 - smooth(u, -0.25, 0.05)) * (1 - smooth(nz, -0.6, 0));
   const top = smooth(ny, 0.6, 0.95);
   return {
-    dense: 0.3 + 0.4 * top + 3.2 * under + (0.5 + 1.9 * middle) * chest + 1.6 * rump, lift: mix(0.16, 0.34, Math.max(under, rump, middle)) + 0.14 * under,
+    dense: 0.25 + 0.35 * top + 3.2 * under + (0.5 + 1.9 * middle) * chest + 1.6 * rump, lift: mix(0.16, 0.34, Math.max(under, rump, middle)) + 0.14 * under,
     long: 0.75 + 0.2 * Math.max(under, chest, rump), droop: 0.3 * Math.max(under, chest),
     roll: mix(ROLL.flat, ROLL.fringe, Math.max(under, rump, 0.6 * chest)),
   };

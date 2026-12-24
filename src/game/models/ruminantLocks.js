@@ -9,13 +9,15 @@ import { goatCardPlan } from './goatCards.js';
 import { growLocks, lockPlan, withLocks } from './furLocks.js';
 import { sheepCardPlan } from './sheepCards.js';
 
-/** Mèches d'une bête : 500 triangles au plus près. */
-export const RUMINANT_LOCKS = 250;
+/** Mèches d'une bête, d'un triangle chacune (la laine montre ses deux faces). */
+export const RUMINANT_LOCKS = 200;
 /** Largeur d'une mèche rapportée à sa longueur, et ses bornes (m) : le poil en pointes, la laine en flocons. */
 const HAIR = { ratio: 0.36, min: 0.01, max: 0.024 };
-const WOOL = { ratio: 0.75, min: 0.016, max: 0.036 };
+const WOOL = { ratio: 1.05, min: 0.022, max: 0.05 };
 /** Longueur d'une mèche de laine qui dépasse, rapportée à la toison ; poil de chèvre, rapporté au sien. */
 const SHOWN = { wool: 1.25, hair: 1.15 };
+/** Sous le ventre, la laine dépasse moins : des flocons serrés (longs, on aurait dit des glaçons). */
+const BELLY_WOOL = 0.62;
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -70,8 +72,8 @@ function sheepFringe(plan, land) {
       return plan.cap && top > 0.2 ? { dir: FORE, len: plan.cap, dense: 2 * top, lift: 0.75, droop: 0.2, roll: 0.5 } : null;
     }
     const { under, chest, rump, spine } = trunkPlaces(land, position, normal);
-    const len = mix(plan.body, plan.low, under);
-    return { dir: DOWN, len, dense: 0.25 + 3 * under + 1.4 * chest + 1.4 * rump + 0.7 * spine, lift: mix(0.5, 0.75, under), droop: 0.4 * under, roll: mix(0.4, 1, under) };
+    const len = mix(plan.body, plan.low * BELLY_WOOL, under);
+    return { dir: DOWN, len, dense: 0.06 + 5.5 * under + 1.4 * chest + 1.4 * rump + 0.6 * spine, lift: mix(0.5, 0.75, under), droop: 0.4 * under, roll: mix(0.4, 1, under) };
   };
 }
 
@@ -137,7 +139,7 @@ export function ruminantLocks(S, B, kind) {
   if (races.has(key)) return races.get(key);
   const land = landOf(S);
   const { normal, ...shared } = S.geo.attributes;
-  S.fringes.plan ??= lockPlan({ attributes: shared, index: S.geo.index.array, rest: 'position', at: lockAt(KINDS[kind], sown, land), count: RUMINANT_LOCKS, seed });
+  S.fringes.plan ??= lockPlan({ attributes: shared, index: S.geo.index.array, rest: 'position', isTwoSided: true, at: lockAt(KINDS[kind], sown, land), count: RUMINANT_LOCKS, seed });
   const { plan } = S.fringes;
   const long = growLocks(S.geo, plan, lockAt(KINDS[kind], B, land));
   const worn = withLocks(long, plan, store);

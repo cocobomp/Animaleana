@@ -9,8 +9,8 @@ import { dogCardPlan } from './dogCardPlan.js';
 import { growLocks, lockPlan, lockShare, withLocks } from './furLocks.js';
 import { ROLL, legFringe, trunkFringe } from './lockFringe.js';
 
-/** Mèches plantées sur un modèle de chien : 900 triangles au plus près. */
-export const DOG_LOCKS = 450;
+/** Mèches plantées sur un modèle de chien : 720 triangles au plus près. */
+export const DOG_LOCKS = 360;
 /** Poil (B.fur, m) ou franges (B.feather) à partir desquels une race a des mèches. */
 const LONG_FUR = 0.0075;
 const FEATHERED = 0.5;
@@ -21,7 +21,7 @@ const SOWN = { len: 0.06, width: 0.02 };
 /** Bout de la queue où les mèches se rejoignent (m). */
 const TAIL_BRUSH = 0.07;
 /** Largeur d'une mèche rapportée à sa longueur, et ses bornes (m). */
-const WIDTH = { ratio: 0.42, min: 0.012, max: 0.038 };
+const WIDTH = { ratio: 0.36, min: 0.01, max: 0.03 };
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -51,7 +51,7 @@ export function fringeAt(land, { cmpRest: [, y, z], cmpPart: [ear, tail, head, l
   if (tail > 0.5) {
     // (drapeau sous la queue ; tout au bout, les mèches se rejoignent en pinceau)
     const under = (1 - smooth(ny, -0.6, 0.35)) * smooth(z, land.tailTipZ, land.tailTipZ + TAIL_BRUSH);
-    return { dense: 0.8 + 6 * under, lift: mix(0.14, 0.62, under), long: mix(0.42, 1.05, under), droop: 0.08, roll: mix(ROLL.flat, ROLL.fringe, under) };
+    return { dense: 0.7 + 6 * under, lift: mix(0.14, 0.62, under), long: mix(0.42, 1.05, under), droop: 0.08, roll: mix(ROLL.flat, ROLL.fringe, under) };
   }
   if (head > 0.5) {
     const back = 1 - smooth(z, land.headZ - 0.01, land.headZ + 0.04);

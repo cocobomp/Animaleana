@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { addFarCoat } from './farCoat.js';
+import { hideFlatLocks } from './furLocks.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
@@ -348,6 +349,7 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
     addFarCoat(sh, { species: 'goat', slot: FAR_SLOT, puff: 'goatPart.w * (1.0 - goatMask.y) * (1.0 - goatMask.z)' });
+    hideFlatLocks(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * ruUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * ruUnder;');
   };
   mat.customProgramCacheKey = () => 'goat-coat-v11';

@@ -1,7 +1,7 @@
 // Mèches du contour des chèvres et des moutons (ruminantLocks.js) : combien, quelles races, et la tonte qui les emporte.
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { LOCK_TRIANGLES, LOCK_VERTICES, drawLocks, skinCount } from '../src/game/models/furLocks.js';
+import { LOCK_VERTICES, drawLocks, skinCount } from '../src/game/models/furLocks.js';
 import { buildRealGoatModel } from '../src/game/models/goatReal.js';
 import { RUMINANT_LOCKS } from '../src/game/models/ruminantLocks.js';
 import { buildRealSheepModel } from '../src/game/models/sheepReal.js';
@@ -25,11 +25,11 @@ describe('mèches des chèvres et des moutons', () => {
   const goat = (breed) => buildRealGoatModel(lookOf('goat', breed), breed, goats);
   const sheep = (breed) => buildRealSheepModel(lookOf('sheep', breed), breed, flock);
 
-  it('500 triangles au plus ; les races à longues mèches gardent les leurs, seules', () => {
+  it('200 triangles au plus ; les races à longues mèches gardent les leurs, seules', () => {
     for (const model of [goat('alpine'), goat('saanen'), sheep('merinos'), sheep('suffolk')]) {
       const more = drawn(model, 1) - drawn(model, 0);
-      expect(more).toBeGreaterThan(200);
-      expect(more).toBeLessThanOrEqual(RUMINANT_LOCKS * LOCK_TRIANGLES);
+      expect(more).toBeGreaterThan(100);
+      expect(more).toBeLessThanOrEqual(RUMINANT_LOCKS);
       model.setFurCloseUp(true);
       expect(model.coatMesh.geometry.userData.locks).toBeUndefined();
     }

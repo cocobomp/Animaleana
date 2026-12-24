@@ -9,12 +9,15 @@
 //          x = -5    -1.5   0             5
 
 import * as THREE from 'three';
-import { mat, add, WallKit, gableRoof, gables, plateTexture } from './interiorKit.js';
-import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
+import { deepWindow, windowOpening } from './deepWindow.js';
+import { facadeKit, doorCanopy } from './exteriorKit.js';
+import { finishBuilding } from './finishBuilding.js';
 import { surfaceMaterial } from './furnitureKit.js';
 import { CHEST } from './house/bedroomThings.js';
 import { BOOKCASE, COATS, STOVE } from './house/livingThings.js';
 import { bedRoom, kitchenRoom, livingRoom } from './house/rooms.js';
+import { mat, add, WallKit, gables } from './interiorKit.js';
+import { oldRoof } from './oldRoof.js';
 import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
 import { bakeMeshes } from './tackModels.js';
 
@@ -22,6 +25,8 @@ export const HOUSE_W = 10;
 export const HOUSE_D = 7;
 const H = 2.8;
 const CUT = 1.3;
+const ROOF = { h: 2.2, overhang: 0.5 };
+const CANOPY = { w: 2.3, y: 2.42 };
 const PANEL = 0xc9d3c4; // lambris peint, vert tilleul
 
 export function houseRooms() {
@@ -33,7 +38,7 @@ export function houseRooms() {
 
 export const HOUSE_HALL = { x0: -1.5, x1: 5, z0: -0.5, z1: 3.5 }; // le salon
 
-export function houseModel(label) {
+export function houseModel() {
   const g = new THREE.Group();
   const lower = new THREE.Group();
   const upper = new THREE.Group();
@@ -88,38 +93,33 @@ export function houseModel(label) {
     add(upper, new THREE.BoxGeometry(0.34, H - CUT, 0.34), stone, [x, CUT + (H - CUT) / 2, z]);
   }
 
-  // Porte d'entrée (pivote), perron, panneau.
+  // Porte d'entrée (pivote) et perron.
   const doorHinge = new THREE.Group();
   doorHinge.position.set(-0.8, 0, D / 2);
   g.add(doorHinge);
-  add(doorHinge, new THREE.BoxGeometry(1.56, 2.1, 0.07), K.door, [0.78, 1.18, 0]);
+  add(doorHinge, new THREE.BoxGeometry(1.6, 2.1, 0.07), K.door, [0.8, 1.18, 0]);
   for (const y of [0.55, 1.75]) add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), K.iron, [0.78, y, 0.05], null, false);
   add(doorHinge, new THREE.SphereGeometry(0.05, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.15, 0.06]);
   add(lower, new THREE.BoxGeometry(2.4, 0.25, 1.2), K.sill, [0, 0.12, D / 2 + 0.6]);
   // Encadrement de la porte, avant-toit et lanterne.
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [-0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
   add(upper, new THREE.BoxGeometry(0.14, H - CUT, 0.1), K.trim, [0.87, CUT + (H - CUT) / 2, D / 2 + 0.1]);
-  doorCanopy(upper, K, { at: [0, 2.42, D / 2 + 0.05], w: 2.3, hasRose: true });
+  doorCanopy(upper, K, { at: [0, CANOPY.y, D / 2 + 0.05], w: CANOPY.w, hasRose: true });
   add(upper, new THREE.BoxGeometry(0.16, 0.24, 0.16), K.glass, [1.25, 2.0, D / 2 + 0.2], null, false);
   add(upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [1.25, 2.14, D / 2 + 0.2], null, false);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: plateTexture(`🏠 ${label}`, '#5b4636', '#fff8e8'), roughness: 0.7 }));
-  sign.position.set(0, 2.55, D / 2 + 0.12);
-  upper.add(sign);
 
   // Fenêtres (s'allument la nuit comme les autres bâtiments) : croisée, volets, jardinières devant.
-  const win = (x, z, alongX, flowers = false) => {
-    const dir = alongX ? Math.sign(z) : Math.sign(x);
-    const at = alongX ? [x, 1.85, z + dir * 0.11] : [x + dir * 0.11, 1.85, z];
-    windowUnit(upper, K, { at, dir, alongX, w: 0.95, h: 1.0, flowers });
-  };
   const windows = [[-3.25, D / 2, true, true], [3, D / 2, true, true], [2, -D / 2, true], [-3.25, -D / 2, true], [W / 2, 1.5, false], [-W / 2, -1, false]];
-  for (const w of windows) win(...w);
+  const units = windows.map(([x, z, alongX, flowers = false]) => {
+    const dir = alongX ? Math.sign(z) : Math.sign(x);
+    return { at: alongX ? [x, 1.85, z + dir * 0.11] : [x + dir * 0.11, 1.85, z], dir, alongX, w: 0.95, h: 1.0, flowers };
+  });
+  for (const unit of units) deepWindow(upper, K, unit);
 
-  // Toit d'ardoises (faîtage, rives blanches) et cheminée en pierre.
+  // Toit d'ardoises (oldRoof.js) et cheminée en pierre.
   const roof = new THREE.Group();
-  roof.add(gableRoof(W, D, 2.2, K.roof, 0.5));
-  roof.add(gables(W, D, 2.2, wallMat));
-  roofTrim(roof, K, { w: W, d: D, h: 2.2, wallH: H, overhang: 0.5 });
+  roof.add(gables(W, D, ROOF.h, wallMat));
+  oldRoof(roof, K, { w: W, d: D, wallH: H, ...ROOF });
   add(roof, new THREE.BoxGeometry(0.85, 2.1, 0.85), K.stone, [2.5, 1.65, -1]);
   add(roof, new THREE.BoxGeometry(1.0, 0.12, 1.0), K.sill, [2.5, 2.74, -1]);
   add(roof, new THREE.CylinderGeometry(0.11, 0.11, 0.3, 10), mat(0x8a5a40, 0.8), [2.35, 2.92, -0.9]);
@@ -160,7 +160,10 @@ export function houseModel(label) {
 
   bakeMeshes(inner);
   bakeMeshes(lining);
-  bakeMeshes(half);
+  finishBuilding({ lower, upper, half, hinges: [doorHinge] }, {
+    glass: K.glass, walls: [wallMat],
+    plan: { w: W, d: D, h: H, roofH: ROOF.h, overhang: ROOF.overhang, openings: units.map(windowOpening), canopies: [{ axis: 2, sign: 1, u: 0, w: CANOPY.w, y: CANOPY.y, out: 0.9 }] },
+  });
   const partitions = [
     { axis: 'z', fixed: -1.5, a: -D / 2 + 0.1, b: D / 2 - 0.1, gaps: [[1.25, 1.3]] },
     { axis: 'x', fixed: -0.5, a: -1.43, b: W / 2 - 0.1, gaps: [[2.65, 1.3]] },

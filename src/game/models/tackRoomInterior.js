@@ -12,20 +12,25 @@
 //        x = -4                   0                         4
 
 import * as THREE from 'three';
-import { mat as kitMat, add, WallKit, gableRoof, gables, plankTexture, texturedMat, plateTexture } from './interiorKit.js';
-import { facadeKit, glassMaterial, roofTrim } from './exteriorKit.js';
-import { surfaceMaterial } from './furnitureKit.js';
-import { facadeMaterial } from './facade.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { tackModel, padModel, saddleModel, bakeMeshes, withLite } from './tackModels.js';
+
+import { GEAR } from '../../sim/gear.js';
 import { buildAvatar, poseAvatar } from './avatarModel.js';
 import { standAt } from './avatarSeller.js';
-import { GEAR } from '../../sim/gear.js';
+import { facadeKit } from './exteriorKit.js';
+import { facadeMaterial } from './facade.js';
+import { finishBuilding } from './finishBuilding.js';
+import { surfaceMaterial } from './furnitureKit.js';
+import { mat as kitMat, add, WallKit, gables, plankTexture, texturedMat, plateTexture } from './interiorKit.js';
+import { oldRoof } from './oldRoof.js';
+import { tackModel, padModel, saddleModel, bakeMeshes, withLite } from './tackModels.js';
+import { flatOpening } from './wallShade.js';
 
 export const TACK_W = 8;
 export const TACK_D = 6;
 const H = 3;
 const CUT = 1.3;
+const ROOF = { h: 1.7, overhang: 0.5 };
 export const TACK_HALL = { x0: -3.6, x1: 3.6, z0: -2.4, z1: 2.6 };
 
 /**
@@ -173,8 +178,9 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   // Murs : planches foncées dehors, doublage en bois clair dedans.
   // Bardage et toit de tuiles comme l'écurie (photos : facade.js), sinon les planches peintes.
   const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles' });
-  const outer = facadeMaterial('siding', 0x8a5232, { rotate: true }) ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1.6);
-  const outerUp = facadeMaterial('siding', 0x8a5232, { rotate: true }) ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1);
+  const siding = facadeMaterial('siding', 0x8a5232, { rotate: true });
+  const outer = siding ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1.6);
+  const outerUp = siding ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1);
   const lining = texturedMat(plankTexture('#c8a072', true, 'tackIn'), 3, 1);
   const liningUp = texturedMat(plankTexture('#c8a072', true, 'tackIn'), 3, 0.8);
   kit.segment('z', -W / 2, -D / 2, D / 2, outer, { upperMat: outerUp });
@@ -196,7 +202,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   for (const [w, d, x, z] of [[W + 0.24, 0.24, 0, -D / 2], [0.24, D, -W / 2, 0], [0.24, D, W / 2, 0], [W / 2 - 0.8, 0.24, -(W / 4 + 0.4), D / 2], [W / 2 - 0.8, 0.24, W / 4 + 0.4, D / 2]]) {
     add(lower, new THREE.BoxGeometry(w, 0.36, d), stone, [x, 0.18, z]);
   }
-  const trim = mat(0xeee6d6, 0.7);
+  const { trim, glass } = K;
   for (const [x, z] of [[-W / 2, D / 2], [W / 2, D / 2], [-W / 2, -D / 2], [W / 2, -D / 2]]) {
     add(lower, new THREE.BoxGeometry(0.24, CUT, 0.24), trim, [x, CUT / 2, z]);
     add(upper, new THREE.BoxGeometry(0.24, H - CUT, 0.24), trim, [x, CUT + (H - CUT) / 2, z]);
@@ -209,9 +215,10 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   const doorHinge = new THREE.Group();
   doorHinge.position.set(-0.8, 0, D / 2);
   g.add(doorHinge);
-  const doorMat = texturedMat(plankTexture('#5a3520', true, 'tackDoor'), 1, 1);
+  const doorMat = facadeMaterial('planks', 0x5a3520, { rotate: true, roughness: 0.7 }) ?? texturedMat(plankTexture('#5a3520', true, 'tackDoor'), 1, 1);
   add(doorHinge, new THREE.BoxGeometry(1.56, 2.15, 0.07), doorMat, [0.78, 1.18, 0]);
-  add(doorHinge, new THREE.BoxGeometry(1.4, 0.07, 0.03), trim, [0.78, 1.18, 0.05], [0, 0, 0.9]);
+  for (const y of [0.42, 1.94]) add(doorHinge, new THREE.BoxGeometry(1.4, 0.13, 0.03), trim, [0.78, y, 0.05], null, false);
+  add(doorHinge, new THREE.BoxGeometry(1.9, 0.11, 0.028), trim, [0.78, 1.18, 0.05], [0, 0, 0.8]);
   add(doorHinge, new THREE.SphereGeometry(0.045, 8, 6), mat(0xd9b44a, 0.3, { metalness: 0.8 }), [1.4, 1.1, 0.07]);
   add(lower, new THREE.BoxGeometry(2.0, 0.12, 0.9), stone, [0, 0.06, D / 2 + 0.45], null, false);
   const shoe = add(doorHinge, new THREE.TorusGeometry(0.09, 0.02, 6, 18, Math.PI * 1.35), mat(0x9aa0a6, 0.35, { metalness: 0.8 }), [0.78, 1.82, 0.05]);
@@ -226,7 +233,6 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   for (const x of [-0.85, 0.85]) add(upper, new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), mat(0x2b2b2b, 0.5, { metalness: 0.5 }), [x, 2.79, signZ - 0.03]); // tiges
 
   // Fenêtres (s'allument la nuit), lanterne de la porte.
-  const glass = glassMaterial();
   const win = (parent, x, y, z, alongX) => {
     add(parent, new THREE.BoxGeometry(alongX ? 1.0 : 0.26, 0.85, alongX ? 0.26 : 1.0), trim, [x, y, z]);
     add(parent, new THREE.BoxGeometry(alongX ? 0.82 : 0.28, 0.68, alongX ? 0.28 : 0.82), glass, [x, y, z]);
@@ -257,9 +263,8 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
 
   // Toit en bardeaux.
   const roof = new THREE.Group();
-  roof.add(gableRoof(W, D, 1.7, K.roof, 0.5));
-  roof.add(gables(W, D, 1.7, outerUp));
-  roofTrim(roof, K, { w: W, d: D, h: 1.7, wallH: H, overhang: 0.5 });
+  roof.add(gables(W, D, ROOF.h, outerUp));
+  oldRoof(roof, K, { w: W, d: D, wallH: H, ...ROOF });
   roof.position.y = H;
   upper.add(roof);
 
@@ -509,8 +514,9 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
 
   // Murs, toit, fenêtres : fusionnés par matériau (le haut reste à part pour la vue en coupe).
   bakeMeshes(board);
-  bakeMeshes(lower, null, { occluder: true });
-  bakeMeshes(upper, null, { occluder: true });
+  const openings = [[-2.4, D / 2, 1], [2.4, D / 2, 1], [0.05, -D / 2, -1]].map(([x, z, dir]) => flatOpening({ at: [x, 2.05, z], dir, w: 1, h: 0.85 }));
+  openings.push(...[[-W / 2, -0.6, -1], [W / 2, 1.2, 1]].map(([x, z, dir]) => flatOpening({ at: [x, 2.05, z], dir, alongX: false, w: 1, h: 0.85 })));
+  finishBuilding({ lower, upper, hinges: [doorHinge] }, { glass, walls: [outer], plan: { w: W, d: D, h: H, roofH: ROOF.h, overhang: ROOF.overhang, openings } });
 
   // Mobilier et objets exposés : dessinés seulement quand on est près de la sellerie (dedans ou devant
   // la porte). De loin, les murs et le toit les cachent : inutile de les envoyer à la carte graphique.

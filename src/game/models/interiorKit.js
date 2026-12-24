@@ -178,19 +178,6 @@ export class WallKit {
   }
 }
 
-/** Toit à deux pans au-dessus d'un bâtiment w × d (faîtage le long de X). */
-export function gableRoof(w, d, h, material, overhang = 0.5) {
-  const g = new THREE.Group();
-  // Le pan passe par le faîtage (0, h) et le haut du mur (d/2, 0), puis déborde de `overhang`.
-  const drop = (h * overhang) / (d / 2);
-  const slope = Math.hypot(d / 2 + overhang, h + drop);
-  const ang = Math.atan2(h, d / 2);
-  for (const s of [-1, 1]) {
-    add(g, new THREE.BoxGeometry(w + overhang * 2, 0.14, slope), material, [0, (h - drop) / 2 + 0.07, s * (d / 2 + overhang) / 2], [s * ang, 0, 0]);
-  }
-  return g;
-}
-
 /** Pignons (triangles) aux deux bouts du toit. */
 export function gables(w, d, h, material) {
   const shape = new THREE.Shape();

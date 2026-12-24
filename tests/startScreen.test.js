@@ -15,8 +15,13 @@ function fakeStorage(entries = {}) {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, String(v)); }, removeItem: (k) => { map.delete(k); } };
 }
 
-/** Lance le script de la page. Renvoie ce qui se voit et les écouteurs posés. */
-function launch({ language = 'fr-CH', chosen = {}, tab = fakeStorage(), fetch = async () => ({ ok: true }), registration = null } = {}) {
+/** Ce que rend le réseau à la place de sw.js. */
+const answer = (type = 'text/javascript; charset=utf-8') => async () => ({ ok: true, headers: { get: () => type } });
+const offline = async () => { throw new TypeError('Failed to fetch'); };
+const silent = () => new Promise(() => {});
+
+/** Lance le script de la page. Renvoie ce qui se voit et les écouteurs posés. isKept : un service worker tient la page. */
+function launch({ language = 'fr-CH', chosen = {}, tab = fakeStorage(), fetch = answer(), registration = null, isKept = false } = {}) {
   const start = { dataset: {} };
   const parts = { steps: { hidden: false }, slow: { hidden: true }, retry: { hidden: true } };
   const listeners = {};
@@ -25,18 +30,22 @@ function launch({ language = 'fr-CH', chosen = {}, tab = fakeStorage(), fetch = 
   vi.stubGlobal('HTMLImageElement', FakeImage);
   vi.stubGlobal('localStorage', fakeStorage(chosen));
   vi.stubGlobal('sessionStorage', tab);
-  vi.stubGlobal('navigator', { language, serviceWorker: { getRegistration: async () => registration } });
-  vi.stubGlobal('location', { reload: vi.fn() });
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('navigator', { language, serviceWorker: { controller: isKept ? {} : null, getRegistration: async () => registration } });
+  vi.stubGlobal('location', { reload: vi.fn(), protocol: 'https:' });
   vi.stubGlobal('fetch', fetch);
   vi.stubGlobal('addEventListener', (type, fn) => { listeners[type] = fn; });
   vi.stubGlobal('document', {
     documentElement: root, getElementById: () => start, querySelector: (selector) => parts[selector.split('start-').pop()],
+    addEventListener: (type, fn) => { listeners[type] = fn; },
   });
   // eslint-disable-next-line no-new-func
   new Function(script)();
-  const lose = (src, Kind = FakeElement) => listeners.error({ target: Object.assign(new Kind(), { src }) });
+  const lose = (address, Kind = FakeElement) => listeners.error({ target: Object.assign(new Kind(), address.endsWith('.css') ? { href: address } : { src: address }) });
+  const crash = (filename) => listeners.error({ target: {}, message: 'une erreur', filename });
+  const arrive = (src) => listeners.load({ target: { src } });
   const press = () => listeners.click({ target: Object.assign(new FakeElement(), { closest: (s) => s === '.start-again' }) });
-  return { start, parts, root, listeners, lose, press, reload: location.reload };
+  return { start, parts, root, lose, crash, arrive, press, reload: location.reload };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -82,61 +91,98 @@ describe('la langue', () => {
   });
 });
 
+const SCRIPT = 'https://jeu.test/assets/index-un.js';
+const STYLES = 'https://jeu.test/assets/index-un.css';
+const pass = (seconds) => vi.advanceTimersByTimeAsync(seconds * SECOND);
+
 describe('quand ça n\'avance pas', () => {
-  it('au bout d\'un moment on le dit, puis vient le bouton', () => {
-    const { parts } = launch();
-    vi.advanceTimersByTime(8 * SECOND);
-    expect(parts.slow.hidden).toBe(true);
-    vi.advanceTimersByTime(2 * SECOND);
-    expect(parts.slow.hidden).toBe(false);
-    vi.advanceTimersByTime(21 * SECOND);
-    expect([parts.slow.hidden, parts.steps.hidden, parts.retry.hidden]).toEqual([true, true, false]);
+  it('au bout d\'un moment on le dit, puis vient le bouton : plus de réseau, ou un réseau qui se tait', async () => {
+    for (const [fetch, seconds] of [[offline, 26], [silent, 36]]) {
+      const { parts } = launch({ fetch });
+      await pass(8);
+      expect(parts.slow.hidden).toBe(true);
+      await pass(2);
+      expect(parts.slow.hidden).toBe(false);
+      expect(parts.retry.hidden).toBe(true);
+      await pass(seconds - 10);
+      expect([parts.slow.hidden, parts.steps.hidden, parts.retry.hidden]).toEqual([true, true, false]);
+    }
   });
 
-  it('l\'accueil est là : plus rien ne s\'affiche ni ne se relance', () => {
-    const { start, parts, lose, listeners, reload } = launch();
+  it('réseau lent mais bon : pas de bouton, réessayer recommencerait tout ; mais pas pour toujours', async () => {
+    const { parts } = launch();
+    await pass(100);
+    expect([parts.slow.hidden, parts.retry.hidden]).toEqual([false, true]);
+    await pass(30);
+    expect(parts.retry.hidden).toBe(false);
+  });
+
+  it('le jeu est arrivé, mais pas l\'accueil : le bouton, même si le réseau répond', async () => {
+    const { parts, arrive } = launch();
+    arrive(SCRIPT);
+    await pass(26);
+    expect(parts.retry.hidden).toBe(false);
+  });
+
+  it('l\'accueil est là : plus rien ne s\'affiche ni ne se relance', async () => {
+    const { start, parts, lose, crash, reload } = launch();
     start.dataset.done = ''; // (src/ui/startScreen.js)
-    lose('https://jeu.test/assets/index-un.js');
-    listeners.error({ target: {}, message: 'une erreur du jeu' });
-    vi.advanceTimersByTime(60 * SECOND);
+    lose(SCRIPT);
+    crash(SCRIPT);
+    await pass(150);
     expect(reload).not.toHaveBeenCalled();
     expect(parts.retry.hidden).toBe(true);
   });
 
-  it('un fichier du jeu s\'est perdu : trois relances au plus, puis le bouton', () => {
-    const tab = fakeStorage();
-    for (let i = 0; i < 3; i += 1) {
-      const { lose, reload } = launch({ tab });
-      lose('https://jeu.test/assets/index-un.js');
-      vi.advanceTimersByTime(7 * SECOND);
-      expect(reload, `relance ${i + 1}`).toHaveBeenCalledTimes(1);
+  it('un fichier du jeu s\'est perdu, script ou feuille de style : trois relances au plus, puis le bouton', async () => {
+    for (const lost of [[SCRIPT], [STYLES], [SCRIPT, STYLES]]) {
+      const tab = fakeStorage();
+      for (let i = 0; i < 3; i += 1) {
+        const { lose, reload } = launch({ tab });
+        lost.forEach((address) => lose(address));
+        await pass(7);
+        expect(reload, `relance ${i + 1}`).toHaveBeenCalledTimes(1);
+      }
+      const { lose, parts, reload } = launch({ tab });
+      lost.forEach((address) => lose(address));
+      expect(parts.retry.hidden).toBe(false);
+      await pass(60);
+      expect(reload).not.toHaveBeenCalled();
     }
-    const { lose, parts, reload } = launch({ tab });
-    lose('https://jeu.test/assets/index-un.js');
-    expect(parts.retry.hidden).toBe(false);
-    vi.advanceTimersByTime(60 * SECOND);
-    expect(reload).not.toHaveBeenCalled();
   });
 
-  it('une image perdue ne relance rien ; sans mémoire de l\'onglet, le bouton tout de suite', () => {
+  it('un fichier perdu dans un tunnel, à la première visite : la relance attend le réseau (sinon, page d\'erreur du navigateur)', async () => {
+    let isOnline = false;
+    const { lose, reload } = launch({ fetch: () => (isOnline ? answer()() : offline()) });
+    lose(SCRIPT);
+    await pass(20);
+    expect(reload).not.toHaveBeenCalled();
+    isOnline = true;
+    await pass(4);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('une image perdue ne relance rien ; sans mémoire de l\'onglet, le bouton tout de suite', async () => {
     const { lose, reload, parts } = launch();
     lose('https://jeu.test/assets/accueil-tel.webp', FakeImage);
-    vi.advanceTimersByTime(8 * SECOND);
+    await pass(8);
     expect(reload).not.toHaveBeenCalled();
     expect(parts.retry.hidden).toBe(true);
     const none = () => { throw new Error('SecurityError'); };
     const closed = launch({ tab: { getItem: none, setItem: none } });
-    closed.lose('https://jeu.test/assets/index-un.js');
+    closed.lose(SCRIPT);
     expect(closed.parts.retry.hidden).toBe(false);
   });
 
-  it('une erreur au démarrage : le bouton, si l\'accueil n\'arrive toujours pas', () => {
-    const { listeners, parts } = launch();
-    listeners.error({ target: {}, message: 'cassé' });
-    vi.advanceTimersByTime(3 * SECOND);
-    expect(parts.retry.hidden).toBe(true);
-    vi.advanceTimersByTime(2 * SECOND);
-    expect(parts.retry.hidden).toBe(false);
+  it('une erreur du jeu au démarrage : le bouton, si l\'accueil n\'arrive toujours pas ; celle d\'une extension : rien', async () => {
+    for (const [filename, isHidden] of [[SCRIPT, false], ['', true], [undefined, true], ['safari-web-extension://a/b.js', true]]) {
+      const { crash, parts } = launch();
+      crash(filename);
+      await pass(3);
+      expect(parts.retry.hidden).toBe(true);
+      await pass(2);
+      expect(parts.retry.hidden, filename).toBe(isHidden);
+    }
   });
 });
 
@@ -145,28 +191,50 @@ describe('« Réessayer »', () => {
 
   it('le réseau répond : tout en vient, sans passer par ce qui est gardé', async () => {
     const registration = worker();
-    const { press, reload } = launch({ registration });
+    const { press, reload } = launch({ registration, isKept: true });
     press();
-    await vi.advanceTimersByTimeAsync(100);
+    await pass(0.1);
     expect(registration.unregister).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('pas de réseau, ou il se tait : on garde ce qu\'on a, et on réessaie quand même', async () => {
-    for (const fetch of [async () => { throw new TypeError('Failed to fetch'); }, () => new Promise(() => {})]) {
+  it('pas de réseau, un réseau qui se tait, ou l\'ancien service worker qui rend la page : on garde ce qu\'on a, et on réessaie', async () => {
+    for (const fetch of [offline, silent, answer('text/html; charset=utf-8')]) {
       const registration = worker();
-      const { press, reload } = launch({ registration, fetch });
+      const { press, arrive, reload } = launch({ registration, fetch, isKept: true });
+      arrive(SCRIPT);
       press();
-      await vi.advanceTimersByTimeAsync(5 * SECOND);
+      await pass(5);
       expect(registration.unregister).not.toHaveBeenCalled();
       expect(reload).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('pas de réseau et rien de gardé, ou réseau très lent et jeu encore en route : l\'écran reste, avec son bouton', async () => {
+    for (const [options, hasArrived] of [[{ fetch: offline }, true], [{ fetch: silent, isKept: true }, false]]) {
+      const { press, arrive, parts, reload } = launch(options);
+      if (hasArrived) arrive(SCRIPT);
+      press();
+      await pass(5);
+      expect(reload).not.toHaveBeenCalled();
+      expect(parts.retry.hidden).toBe(false);
+    }
+  });
+
+  it('l\'accueil arrive pendant qu\'on réessaie : on ne recharge plus rien', async () => {
+    const { start, press, arrive, reload } = launch({ fetch: silent, isKept: true });
+    arrive(SCRIPT);
+    press();
+    await pass(1);
+    start.dataset.done = '';
+    await pass(5);
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
 describe('src/ui/startScreen.js', () => {
   /** L'écran de lancement de la page, sans navigateur. isPainting : la fenêtre se dessine (cachée, non). */
-  async function screen({ isPainting = true } = {}) {
+  async function screen({ isPainting = true, styles = null } = {}) {
     const parts = { '.start-steps': { hidden: true }, '.start-slow': { hidden: false }, '.start-retry': { hidden: false } };
     const classes = new Set();
     const start = {
@@ -174,7 +242,7 @@ describe('src/ui/startScreen.js', () => {
       querySelector: (s) => parts[s], querySelectorAll: (s) => s.split(', ').map((one) => parts[one]),
     };
     const tab = fakeStorage({ 'animaleana.start': '2' });
-    vi.stubGlobal('document', { getElementById: () => start });
+    vi.stubGlobal('document', { getElementById: () => start, querySelector: () => styles });
     vi.stubGlobal('sessionStorage', tab);
     vi.stubGlobal('requestAnimationFrame', (fn) => { if (isPainting) setTimeout(fn, 16); });
     return { start, parts, classes, tab, ...await import('../src/ui/startScreen.js') };
@@ -183,6 +251,7 @@ describe('src/ui/startScreen.js', () => {
   it('l\'accueil est prêt : l\'écran s\'efface, oublie les relances, et revient tout propre pour une nouvelle version', async () => {
     const { start, parts, classes, tab, hideStartScreen, showStartScreen } = await screen();
     const hidden = hideStartScreen();
+    await vi.advanceTimersByTimeAsync(0);
     expect('done' in start.dataset).toBe(true);
     await vi.advanceTimersByTimeAsync(SECOND);
     await hidden;
@@ -194,6 +263,24 @@ describe('src/ui/startScreen.js', () => {
     await shown;
     expect(start.hidden).toBe(false);
     expect(classes.has('out')).toBe(false);
+  });
+
+  it('la feuille de style du jeu manque (dans Chrome, elle est là mais vide) : l\'écran reste, et les relances restent comptées', async () => {
+    for (const sheet of [null, { cssRules: [] }]) {
+      const styles = Object.assign(new EventTarget(), { sheet });
+      const { start, tab, hideStartScreen } = await screen({ styles });
+      hideStartScreen();
+      await vi.advanceTimersByTimeAsync(20 * SECOND);
+      expect([start.hidden, 'done' in start.dataset, tab.getItem('animaleana.start')]).toEqual([false, false, '2']);
+      styles.dispatchEvent(new Event('load')); // (elle était seulement en retard)
+      await vi.advanceTimersByTimeAsync(SECOND);
+      expect(start.hidden).toBe(true);
+    }
+  });
+
+  it('src/main.js l\'enlève dans tous les cas : le site, l\'appli, et un appareil sans 3D', () => {
+    const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    expect(main.match(/^\s+hideStartScreen\(\);/gm)).toHaveLength(3);
   });
 
   it('dans une fenêtre cachée, qui ne se dessine pas, il n\'attend pas pour toujours', async () => {

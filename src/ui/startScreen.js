@@ -10,10 +10,18 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const twoFrames = () => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
 const painted = () => Promise.race([twoFrames(), wait(PAINT_MS)]);
 
+/** La feuille de style du jeu est là : sans elle, l'accueil est une page noire. (Perdue : index.html relance la page.) */
+async function styled() {
+  const link = document.querySelector('link[rel="stylesheet"]');
+  if (!link || link.sheet?.cssRules.length) return;
+  await new Promise((resolve) => { link.addEventListener('load', resolve, { once: true }); });
+}
+
 /** L'accueil (ou l'écran « pas de 3D ») est là : l'écran de lancement s'efface dès la prochaine image. */
 export async function hideStartScreen() {
   const start = startEl();
   if (!start || start.hidden) return;
+  await styled();
   try {
     sessionStorage.removeItem(LOST_KEY);
   } catch {

@@ -28,9 +28,9 @@
     <style>
       html { background: #171c1a; }
       :root { --photo-floue: url('data:image/webp;base64,UklGRloBAABXRUJQVlA4IE4BAABwBwCdASowAB4APyWAtFOuKCSiqqwBwCSJZgCxHxPHLZ6C/fv9X1y4Lz9Fvo6SPdrxE2dKABP/aU1+s+tPeoA3ir00AADhbD1fGcavxiOiPB29BJsH9Z2Sw3pPL8qHiaSIkXpEdJzffv8mlvJobAa8+efpWJ/vV0AvgTsFrLc1MX6xRDJUD6UgcULfRTQRPOQ665gm9HFbc3EXaB3pfZ8vrcBTZ3ZX09tPc0CXjPxymD9gRJcOJQ+3CWfQzMepEZjyIQ+tRKfl22blqCoJVMwE+MT9fFBycqyPbeorthhI+SnQXaKXZz+dQQNl6CCSqy7sjs8Ea3O8CYOzWwjudqyRRZBXPBGAx8Df8rW5UK1QNpEhixygyBkRcXhjfHh07C1BERt67NIjzEsKHW+UDSOURyxYpG0LuMsZ0WDLq3lCMGe9xH+du3URN2x/wAAA'); }
-      #start { position: fixed; inset: 0; z-index: 1200; overflow: hidden; background: url('./src/ui/assets/accueil.webp') 70% 50% / cover no-repeat, #171c1a var(--photo-floue) 70% 50% / cover no-repeat; transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
-      #start.out { opacity: 0; pointer-events: none; }
-      #start[hidden], #start [hidden], :root:lang(en) #start [lang='fr'], :root:lang(fr) #start [lang='en'] { display: none; }
+      #start { position: fixed; inset: 0; z-index: 1200; overflow: auto; overscroll-behavior: none; background: url('./src/ui/assets/accueil.webp') 70% 50% / cover no-repeat, #171c1a var(--photo-floue) 70% 50% / cover no-repeat; transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+      #start.out { opacity: 0; }
+      #start[hidden], #start [hidden], :root:lang(en) #start [lang='fr'], :root:not(:lang(en)) #start [lang='en'] { display: none; }
       .start-card { box-sizing: border-box; position: relative; max-width: 440px; min-height: 100%; padding: calc(40px + env(safe-area-inset-top, 0px)) 36px 24px calc(36px + env(safe-area-inset-left, 0px)); background: rgba(23, 28, 26, 0.88); color: #f2eee6; font: 1.05rem / 1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
       .start-title { margin: 0; font-size: 2.5rem; font-weight: 700; line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
       .start-steps { display: flex; gap: 14px; height: 40px; margin: 26px 0 0; }
@@ -38,8 +38,9 @@
       .start-steps i:nth-child(even) { margin-top: 14px; }
       @keyframes start-step { 0% { opacity: 0.16; transform: scale(1.35); } 9% { opacity: 1; transform: none; } 55%, 100% { opacity: 0.16; transform: none; } }
       .start-text { margin: 14px 0 0; color: #a9b8b0; }
-      .start-again { width: 100%; min-height: 56px; margin: 18px 0 0; border: 0; border-radius: 10px; background: #2f6b4f; color: #fff; font: 600 1.1em system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-      .start-about { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+      #start .start-again { width: 100%; min-height: 56px; margin: 18px 0 0; border: 0; border-radius: 10px; background: #2f6b4f; color: #fff; font: 600 1.1em system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .start-about { position: absolute; top: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+      @media (min-width: 641px) and (orientation: portrait) { #start { background-position: 55% 50%; } }
       @media (max-width: 640px) {
         :root { --photo-floue: url('data:image/webp;base64,UklGRuIBAABXRUJQVlA4INYBAABQCwCdASokAE4APyF4sFGtJySnsRgNsaAkCWIAuZB3r5jOHDZzkFnH+VPt5XJjoA/dbgSNmluz3h7x02aLj6ZmhI91wY8hoqQ5iTe4JopHci98OCAAXYc6ToJfQYd5IoguzgAA/uqFFFFaTCpvyf4FqIP36h98OCSWKkek1pzcrANAWqfdtE7iIqHD66P1PLRjOo4u5hs8e9aLA+LcZ/z03sR0nRTsUyQxKnLoWt2nqrMA1SSH3Qbey7/M203H7AWWAtGlQMRkTdDc+56VflNwArlWZfMgesDLSB5g0EDXHyIZbtlw5WpgnkBRSGSo9Zb+oxc8NNFGvXKbMWTbRAC3W4sWmb2pZrdi+vX+vwt4sJ8MaIRVqWyo9m1/IcyHl1JnhrYRQOFbnWPxSlXPzZiu+fv2963Ar+QlO+xPOPY0Ubig1oaJgR9DhpT+0XHYPJLuDs6q/Uv9wWAA//uYzvkCFj9hJiApVdnjszNa1jR+hOKoaHKzUvRb7UTEMFIZE+3muD+aMtTQxNq7zrg+Uv5Fr1VzBOcxi7gTbGi6/pBku2IihEASNgcX6i6anz2wKZLqR/BoXaQNQkG28BVZe8IYkQ5YYDzEztr6EwEfMwjkDFA4jmgAAA=='); }
         #start { background: #171c1a; }
@@ -53,12 +54,16 @@
     <script>
       (() => {
         const SLOW_MS = 9000; // c'est long : on le dit
-        const STUCK_MS = 30000; // rien ne vient : un bouton pour réessayer
-        const CRASH_MS = 4000; // une erreur, et toujours pas d'accueil après ce temps : le bouton aussi
+        const STUCK_MS = 25000; // toujours rien : le réseau répond-il ? Sinon, un bouton pour réessayer
+        const PATIENCE_MS = 10000; // (un réseau lent, occupé à apporter le jeu, met du temps à répondre à autre chose)
+        const ASK_AGAIN_MS = 15000;
+        const LIMIT_MS = 120000; // après ce temps, le bouton dans tous les cas
+        const CRASH_MS = 4000; // une erreur du jeu, et toujours pas d'accueil après ce temps : le bouton aussi
         const ANSWER_MS = 4000;
         const RELOADS_MS = [1000, 3000, 6000]; // un fichier perdu : le jeu se relance tout seul, ce nombre de fois au plus
         const LOST_KEY = 'animaleana.start';
         const part = (name) => document.querySelector(`#start .start-${name}`);
+        const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
         // La langue du jeu (la même règle que src/i18n.js) : une seule des deux est affichée.
         let lang = null;
@@ -74,39 +79,67 @@
           part('slow').hidden = true;
           part('retry').hidden = false;
         };
+        /** Le réseau répond, pour de vrai : l'ancien service worker, lui, rend la page à la place de tout fichier perdu. */
+        const answers = (patience) => Promise.race([
+          fetch('./sw.js', { cache: 'no-store' }).then((r) => r.ok && /javascript/.test(r.headers.get('content-type')), () => false),
+          wait(patience).then(() => false),
+        ]);
+        /** La page est gardée sur l'appareil. Sinon, la recharger sans réseau mène à la page d'erreur du navigateur, sans retour. */
+        const isKept = () => Boolean(navigator.serviceWorker?.controller || location.protocol === 'file:' || window.Capacitor?.isNativePlatform?.());
+
+        // Le jeu est encore en route, rien de perdu : réessayer recommencerait tout depuis le début.
+        let hasArrived = false;
+        let isLost = false;
+        const isOnTheWay = () => !hasArrived && !isLost;
+        // Toujours pas d'accueil : tant qu'il est en route et que le réseau répond, on attend.
+        const checkProgress = async () => {
+          while (isWaiting() && isOnTheWay() && performance.now() < LIMIT_MS && await answers(PATIENCE_MS)) await wait(ASK_AGAIN_MS);
+          offerRetry();
+        };
         // Un fichier du jeu n'est pas arrivé. Sans mémoire de l'onglet, pas de relance toute seule : elle tournerait sans fin.
-        const relaunch = () => {
+        const relaunch = async () => {
+          if (isLost) return; // (deux fichiers perdus ensemble : une seule relance)
+          isLost = true;
           let count = RELOADS_MS.length;
           try {
             count = Number(sessionStorage.getItem(LOST_KEY)) || 0;
             sessionStorage.setItem(LOST_KEY, String(count + 1));
           } catch { /* pas de stockage */ }
-          if (count < RELOADS_MS.length) setTimeout(() => location.reload(), RELOADS_MS[count]);
-          else offerRetry();
+          if (count >= RELOADS_MS.length) {
+            offerRetry();
+            return;
+          }
+          await wait(RELOADS_MS[count]);
+          while (isWaiting() && !isKept() && !await answers(ANSWER_MS)) await wait(RELOADS_MS[1]);
+          if (isWaiting()) location.reload();
         };
         // « Réessayer ». Si le réseau répond, la page et ses fichiers en viennent tous, sans passer par ce qui est gardé ici (les
         // parties, elles, ne bougent pas) ; sans réseau, on garde ce qu'on a.
         const retry = async () => {
           part('steps').hidden = false;
           part('retry').hidden = true;
-          const late = new Promise((resolve) => setTimeout(resolve, ANSWER_MS));
-          const answer = await Promise.race([fetch('./sw.js', { cache: 'no-store' }).catch(() => null), late]);
-          if (answer && answer.ok) {
+          if (await answers(ANSWER_MS)) {
             const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
             await registration?.unregister().catch(() => false);
+          } else if (isOnTheWay() || !isKept()) {
+            offerRetry();
+            return;
           }
-          location.reload();
+          if (isWaiting()) location.reload();
         };
 
-        addEventListener('error', ({ target }) => {
+        // (l'erreur d'une extension, ou du navigateur d'une autre appli, n'est pas celle du jeu)
+        const isOfGame = (address) => Boolean(address?.includes('/assets/'));
+        addEventListener('error', ({ target, filename }) => {
           if (!isWaiting()) return;
-          const file = target instanceof Element ? target.src || target.href || '' : null;
-          if (file === null) setTimeout(offerRetry, CRASH_MS);
-          else if (file.includes('/assets/') && !(target instanceof HTMLImageElement)) relaunch();
+          if (!(target instanceof Element)) {
+            if (isOfGame(filename)) setTimeout(offerRetry, CRASH_MS);
+          } else if (isOfGame(target.src || target.href) && !(target instanceof HTMLImageElement)) relaunch();
         }, true);
+        document.addEventListener('load', ({ target }) => { hasArrived ||= isOfGame(target.src); }, true);
         addEventListener('click', ({ target }) => { if (target instanceof Element && target.closest('.start-again')) retry(); });
         setTimeout(saySlow, SLOW_MS);
-        setTimeout(offerRetry, STUCK_MS);
+        setTimeout(checkProgress, STUCK_MS);
       })();
     </script>
   </head>
@@ -129,7 +162,7 @@
     <div id="app">
       <div id="joystick" hidden><div class="knob"></div></div>
     </div>
-    <noscript>La ferme à Madichelle a besoin de JavaScript.</noscript>
+    <noscript><style>#start { display: none; }</style>La ferme à Madichelle a besoin de JavaScript.</noscript>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

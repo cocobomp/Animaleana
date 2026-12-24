@@ -1,6 +1,6 @@
 // Le ciel des scènes de soin : les mêmes vrais nuages qu'à la ferme (cloudSprites.js), et, sous la pluie, la neige ou le
-// brouillard, un plafond gris derrière eux : un bruit fractal projeté sur un plafond, qui dérive avec le temps du jeu
-// (gfx.time), éclairé dessus, ombré dessous. Le plafond se greffe sur la matière du dôme du ciel (outdoor.js skySphere),
+// brouillard, un plafond gris derrière eux : un voile sans bord, nuancé par un bruit fractal qui dérive avec le temps du
+// jeu (gfx.time). Le plafond se greffe sur la matière du dôme du ciel (outdoor.js skySphere),
 // qui garde ses couleurs de l'heure.
 
 import * as THREE from 'three';
@@ -89,18 +89,16 @@ float cloudFbm(vec2 p) {
 {
   vec3 dir = normalize(vSkyDir);
   if (uCloudCover > 0.001 && dir.y > 0.0) {
-    // (le plafond : plus serré vers l'horizon, comme vu en perspective ; il dérive avec le vent)
-    vec2 cUv = dir.xz / (dir.y + 0.1) * 0.55 + vec2(uCloudTime * 0.006, uCloudTime * 0.0022);
-    float cN = clamp((cloudFbm(cUv) - 0.5) * 2.4 + 0.5, 0.0, 1.0);
-    float edge = 1.0 - uCloudCover;
-    float cA = smoothstep(edge - 0.08, edge + 0.16, cN);
-    float thick = smoothstep(edge, edge + 0.3, cN);
-    vec3 cCol = mix(uCloudLit, uCloudShade * 0.8, thick);
-    diffuseColor.rgb = mix(diffuseColor.rgb, cCol, cA * smoothstep(0.0, 0.08, dir.y) * 0.92);
+    // (un voile continu, plus serré vers l'horizon, qui dérive avec le vent : à peine plus sombre ici que là — un bord
+    // franc y découpait une dalle grise au-dessus de l'animal)
+    vec2 cUv = dir.xz / (dir.y + 0.35) * 0.9 + vec2(uCloudTime * 0.006, uCloudTime * 0.0022);
+    float thick = smoothstep(0.25, 0.75, cloudFbm(cUv));
+    vec3 cCol = mix(uCloudLit, uCloudShade, 0.25 + 0.45 * thick);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cCol, uCloudCover * smoothstep(0.02, 0.4, dir.y));
   }
 }`);
   };
-  mat.customProgramCacheKey = () => `care-sky-clouds-${octaves}`;
+  mat.customProgramCacheKey = () => `care-sky-veil-${octaves}`;
   return {
     set(cover, lit, shade) {
       u.uCloudCover.value = cover >= CEILING_FROM ? cover : 0;

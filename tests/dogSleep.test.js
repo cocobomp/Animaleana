@@ -9,6 +9,10 @@ import { dogBuild } from '../src/sim/dogLook.js';
 import { loadRealDogGltf } from './fixtures/realDogGltf.js';
 
 const BREEDS = ['jack_russell', 'teckel', 'chihuahua', 'carlin', 'spitz_nain', 'basset', 'labrador', 'galgo', 'terre_neuve'];
+/** Celles dont les pattes couchées sont réglées de près (dogFinish.test.js) : petites races du jack, lévriers. */
+const FINE_PAWS = [
+  'teckel', 'corgi', 'carlin', 'bouledogue', 'yorkshire', 'spitz_nain', 'cavalier', 'cocker', 'chihuahua', 'jack_russell', 'galgo', 'whippet', 'labrador',
+];
 const FRAME = 1 / 30;
 
 describe('sommeil des chiens', () => {
@@ -60,6 +64,18 @@ describe('sommeil des chiens', () => {
     expect(nose.distanceTo(hips)).toBeLessThan(0.85 * standing.z);
     expect(nose.y).toBeGreaterThan(0);
     expect(nose.x).toBeLessThan(chest.x);
+    dog.dispose();
+  });
+
+  it.each(FINE_PAWS)('%s : une patte de chaque paire au sol, l\'autre posée dessus, rien d\'enfoui', (breed) => {
+    const dog = makeDog(breed);
+    dog.anim.staticPose('sleep');
+    for (const pair of [['toesL', 'toesR'], ['htoesL', 'htoesR']]) {
+      const [under, over] = pair.map((name) => skinOf(dog, new RegExp(`^${name}$`))).sort((a, b) => a.min.y - b.min.y);
+      expect(Math.abs(under.min.y), pair[0]).toBeLessThan(0.015);
+      expect(over.min.y - under.max.y, pair[0]).toBeLessThan(0.015);
+    }
+    expect(skinOf(dog).min.y).toBeGreaterThan(-0.015);
     dog.dispose();
   });
 

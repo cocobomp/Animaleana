@@ -270,58 +270,53 @@ describe('assis et couché des petits chiens', () => {
     }
   });
 
-  it('couchés et endormis des races du jack aux membres changés : postérieurs repliés au sol, antérieurs posés, poitrail jamais sous le sol', () => {
+  it('couchés des races du jack aux membres changés : postérieurs repliés au sol, antérieurs posés, poitrail jamais sous le sol', () => {
+    // (endormis, ils sont en rond sur le flanc : dogSleep.test.js)
     // (avant : pieds arrière à 4 à 6 cm ; finitions 2 — antérieurs allongés devant à 3,4 cm (teckel), 3,7 (corgi), 4,6
     // (carlin), 6,1 (bouledogue), 5,5 (yorkshire), 4,7 (spitz nain) du sol)
     for (const breed of ['teckel', 'corgi', 'carlin', 'bouledogue', 'yorkshire', 'spitz_nain']) {
-      for (const sleeping of [false, true]) {
-        const { md, s } = dog(breed);
-        for (let i = 0; i < 300; i++) md.anim.update(1 / 60, st({ size: s, posture: sleeping ? 'sleep' : 'lie', sleeping }));
-        const p = poseOf(md, s);
-        expect(Math.max(p.feet[2], p.feet[3]), breed).toBeLessThan(1.2);
-        expect(Math.max(p.feet[0], p.feet[1]), breed).toBeLessThan(1);
-        expect(Math.min(...p.feet), breed).toBeGreaterThan(-0.8);
-        expect(p.trunk, breed).toBeGreaterThan(-0.3);
-        md.dispose();
-      }
+      const { md, s } = dog(breed);
+      for (let i = 0; i < 300; i++) md.anim.update(1 / 60, st({ size: s, posture: 'lie' }));
+      const p = poseOf(md, s);
+      expect(Math.max(p.feet[2], p.feet[3]), breed).toBeLessThan(1.2);
+      expect(Math.max(p.feet[0], p.feet[1]), breed).toBeLessThan(1);
+      expect(Math.min(...p.feet), breed).toBeGreaterThan(-0.8);
+      expect(p.trunk, breed).toBeGreaterThan(-0.3);
+      md.dispose();
     }
   });
 
-  it('couchés et endormis des races du jack sans gabarit (cavalier, cocker, chihuahua, jack russell) : postérieurs repliés au sol', () => {
+  it('couchés des races du jack sans gabarit (cavalier, cocker, chihuahua, jack russell) : postérieurs repliés au sol', () => {
     // (avant : pieds arrière à 2,3 cm (cavalier), 2,8 (cocker), 0,9 (chihuahua), 0,8 (jack russell) — avant-bras posés
     // par le clip, gardés)
     for (const breed of ['cavalier', 'cocker', 'chihuahua', 'jack_russell']) {
-      for (const sleeping of [false, true]) {
-        const { md, s } = dog(breed);
-        for (let i = 0; i < 300; i++) md.anim.update(1 / 60, st({ size: s, posture: sleeping ? 'sleep' : 'lie', sleeping }));
-        const p = poseOf(md, s);
-        expect(Math.max(p.feet[2], p.feet[3]), breed).toBeLessThan(0.5);
-        expect(Math.min(p.feet[2], p.feet[3]), breed).toBeGreaterThan(-0.8);
-        expect(p.trunk, breed).toBeGreaterThan(-0.3);
-        md.dispose();
-      }
+      const { md, s } = dog(breed);
+      for (let i = 0; i < 300; i++) md.anim.update(1 / 60, st({ size: s, posture: 'lie' }));
+      const p = poseOf(md, s);
+      expect(Math.max(p.feet[2], p.feet[3]), breed).toBeLessThan(0.5);
+      expect(Math.min(p.feet[2], p.feet[3]), breed).toBeGreaterThan(-0.8);
+      expect(p.trunk, breed).toBeGreaterThan(-0.3);
+      md.dispose();
     }
   });
 
-  it('galgo et whippet couchés et endormis : posés comme le labrador, antérieurs en sphinx, hanches plus basses que les siennes', () => {
+  it('galgo et whippet couchés : posés comme le labrador, antérieurs en sphinx, hanches plus basses que les siennes', () => {
     // (avant : couché du gabarit long à genoux sur ses coudes, tronc à 4,2 cm du sol, hanches du galgo à 16,9 cm,
     // du whippet à 12,9, du labrador à 14,6 cm)
-    const hipOf = (breed, sleeping) => {
+    const hipOf = (breed) => {
       const { md, s } = dog(breed);
-      for (let i = 0; i < 300; i++) md.anim.update(1 / 60, st({ size: s, posture: sleeping ? 'sleep' : 'lie', sleeping }));
+      for (let i = 0; i < 300; i++) md.anim.update(1 / 60, st({ size: s, posture: 'lie' }));
       const p = poseOf(md, s);
       md.dispose();
       return p;
     };
-    for (const sleeping of [false, true]) {
-      const lab = hipOf('labrador', sleeping);
-      for (const breed of ['galgo', 'whippet']) {
-        const p = hipOf(breed, sleeping);
-        expect(p.hipY, breed).toBeLessThan(lab.hipY);
-        expect(p.trunk, breed).toBeLessThan(1.5);
-        expect(p.trunk, breed).toBeGreaterThan(-0.8);
-        for (const f of p.feet) expect(Math.abs(f), breed).toBeLessThan(1);
-      }
+    const lab = hipOf('labrador');
+    for (const breed of ['galgo', 'whippet']) {
+      const p = hipOf(breed);
+      expect(p.hipY, breed).toBeLessThan(lab.hipY);
+      expect(p.trunk, breed).toBeLessThan(1.5);
+      expect(p.trunk, breed).toBeGreaterThan(-0.8);
+      for (const f of p.feet) expect(Math.abs(f), breed).toBeLessThan(1);
     }
   });
 

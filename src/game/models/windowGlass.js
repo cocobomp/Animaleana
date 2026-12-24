@@ -29,25 +29,38 @@ float gNoise(vec2 p) {
   return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
+// Rideaux et fond de la pièce sont en retrait : ils glissent derrière la croisée quand on passe devant (m : distance à la
+// vitre ; pane : largeur et hauteur d'une fenêtre, à peu près).
+const DEPTH = { curtain: 0.13, room: 1.6, pane: [0.95, 1.05] };
+
 const GLASS = `#include <emissivemap_fragment>
 {
-  // La pièce : sombre au fond, plus claire vers le bas ; des rideaux clairs de chaque côté, à plis.
-  float side = abs(vGlassUv.x - 0.5) * 2.0;
-  float curtain = smoothstep(0.5, 0.6, side + (1.0 - vGlassUv.y) * 0.12);
-  float folds = 0.72 + 0.28 * sin(vGlassUv.x * 62.0);
-  vec3 room = mix(vec3(0.05, 0.04, 0.032), vec3(0.1, 0.075, 0.05), 1.0 - vGlassUv.y);
-  vec3 inside = mix(room, vec3(0.2, 0.18, 0.15) * folds, curtain) * gDay;
-  // Le reflet : le ciel en haut, les nuages, la cour en bas (un vieux verre, à peine ondulé).
   vec3 seen = normalize(vGlassPos - cameraPosition);
   vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+  float facing = clamp(-dot(seen, wN), 0.0, 1.0);
+  vec2 slide = vec2(dot(seen, vec3(wN.z, 0.0, -wN.x)), seen.y) / max(facing, 0.25) / vec2(${DEPTH.pane.map((v) => v.toFixed(2)).join(', ')});
+  vec2 drape = vGlassUv + slide * ${DEPTH.curtain.toFixed(2)};
+  vec2 far = vGlassUv + slide * ${DEPTH.room.toFixed(2)};
+  // La pièce : sombre au fond, plus claire vers le bas ; des rideaux clairs de chaque côté, à plis, dans l'ombre du linteau.
+  float side = abs(drape.x - 0.5) * 2.0;
+  float curtain = smoothstep(0.5, 0.58, side + (1.0 - drape.y) * 0.14);
+  float folds = 0.66 + 0.34 * sin(drape.x * 62.0 + sin(drape.y * 5.0) * 0.6);
+  float lintel = 0.35 + 0.65 * smoothstep(1.0, 0.68, drape.y);
+  vec3 room = mix(vec3(0.03, 0.025, 0.02), vec3(0.1, 0.075, 0.05), smoothstep(0.9, 0.0, far.y));
+  vec3 inside = mix(room, vec3(0.24, 0.215, 0.175) * folds * lintel, curtain) * gDay;
+  // Le reflet : le ciel et ses nuages, la cime des arbres d'en face, la cour en bas. Chaque carreau est posé un peu de
+  // travers dans son mastic : le reflet se casse de l'un à l'autre.
   vec3 back = reflect(seen, wN);
   float along = dot(vGlassPos.xz, vec2(-wN.z, wN.x));
-  float up = back.y + 0.34 + (gNoise(vec2(along * 1.7, vGlassPos.y * 2.3)) - 0.5) * 0.16;
-  vec3 sky = mix(gLow * 0.7, gTop * 0.6, smoothstep(0.05, 0.5, up));
-  sky = mix(sky, gLow * 1.15, smoothstep(0.5, 0.75, gNoise(back.xz * 3.0 + along * 0.4)) * 0.6);
-  vec3 mirror = mix(gGround, sky, smoothstep(-0.08, 0.12, up));
-  float facing = clamp(-dot(seen, wN), 0.0, 1.0);
-  float shine = 0.24 + 0.6 * pow(1.0 - facing, 3.0);
+  vec2 pane = floor(vGlassUv * vec2(2.0, 3.0));
+  float tilt = gHash(pane + floor(along * 0.4) * 3.0) - 0.5;
+  float up = back.y + 0.27 + tilt * 0.16 + (gNoise(vec2(along * 1.7, vGlassPos.y * 2.3)) - 0.5) * 0.1;
+  float crown = 0.2 + 0.16 * gNoise(vec2(along * 1.9 + tilt * 5.0, 2.0)) + 0.06 * gNoise(vec2(along * 9.0, 7.0));
+  vec3 sky = mix(gLow * 0.9, gTop * 0.7, smoothstep(0.1, 0.6, up));
+  sky = mix(sky, gLow * 1.25, smoothstep(0.45, 0.7, gNoise(back.xz * 3.0 + along * 0.5 + tilt)) * 0.7);
+  vec3 trees = mix(gGround, gTop * 0.3, 0.35);
+  vec3 mirror = mix(mix(gGround, trees, smoothstep(0.0, 0.1, up)), sky, smoothstep(crown - 0.03, crown + 0.03, up));
+  float shine = 0.3 + 0.55 * pow(1.0 - facing, 3.0);
   totalEmissiveRadiance *= mix(1.0, 0.62 * folds + 0.12, curtain) * (0.75 + 0.4 * vGlassUv.y);
   totalEmissiveRadiance += mix(inside, mirror, shine);
 }`;

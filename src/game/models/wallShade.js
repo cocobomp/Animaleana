@@ -65,7 +65,7 @@ const openingAround = (plan, [x, y, z]) => plan.openings.find((o) => {
   return o.hole && inWall < HALF_WALL - 0.005 && inWall > -HALF_WALL && u > o.hole.u0 - 0.01 && u < o.hole.u1 + 0.01 && y > o.hole.y0 - 0.01 && y < o.hole.y1 + 0.01;
 });
 
-/** La part de lumière d'ambiance qui atteint le point p, sur une face dressée. */
+/** La part de lumière d'ambiance qui atteint le point p, sur une face dressée ou un rebord. */
 function openness(plan, face, p) {
   const o = openingAround(plan, p);
   if (o) return RECESS.deep + (RECESS.edge - RECESS.deep) * skyUnder(o.hole.y1 - p[1], RECESS.reach);
@@ -137,12 +137,8 @@ function paint({ geometry, grain }, plan) {
     const at = [p.getX(i), p.getY(i), p.getZ(i)];
     const axis = Math.abs(nx) > Math.abs(nz) ? 0 : 2;
     const face = { axis, sign: (axis === 0 ? nx : nz) < 0 ? -1 : 1, at: at[axis] };
-    let [open, run] = [1, 0];
-    if (ny < -0.5) open = SOFFIT;
-    else if (ny < 0.5) {
-      open = openness(plan, face, at);
-      run = runs(plan, face, at[axis === 0 ? 2 : 0], at[1]);
-    }
+    const open = ny < -0.5 ? SOFFIT : openness(plan, face, at);
+    const run = Math.abs(ny) < 0.5 ? runs(plan, face, at[axis === 0 ? 2 : 0], at[1]) : 0;
     data.set([(1 - Math.min(1, open)) * 255, run * 255, grain[i] * 255, 255], i * 4);
   }
   geometry.setAttribute('wallShade', new THREE.BufferAttribute(data, 4, true));

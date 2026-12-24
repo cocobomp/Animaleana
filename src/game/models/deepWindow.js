@@ -61,9 +61,9 @@ function shutterPair(g, K, { w, h }) {
   for (const s of [-1, 1]) {
     const x = s * (w / 2 + FRAME.wood + FRAME.stone + SHUTTER.gap + sw / 2);
     add(g, new THREE.BoxGeometry(sw, sh, SHUTTER.thick), K.shutter, [x, 0, 0.035]);
-    for (const k of [-0.34, 0.34]) add(g, new THREE.BoxGeometry(sw - 0.06, 0.07, 0.03), K.shutter, [x, k * h, 0.07], null, false);
-    add(g, new THREE.BoxGeometry(0.06, h * 0.72, 0.028), K.shutter, [x, 0, 0.07], [0, 0, s * 0.6], false);
-    for (const k of [-0.34, 0.34]) add(g, new THREE.BoxGeometry(0.2, 0.03, 0.02), K.iron, [x - s * (sw / 2 - 0.08), k * h, 0.092], null, false);
+    for (const k of [-0.34, 0.34]) add(g, new THREE.BoxGeometry(sw - 0.06, 0.08, 0.036), K.shutter, [x, k * h, 0.075], null, false);
+    add(g, new THREE.BoxGeometry(0.075, h * 0.72, 0.034), K.shutter, [x, 0, 0.075], [0, 0, s * 0.6], false);
+    for (const k of [-0.34, 0.34]) add(g, new THREE.BoxGeometry(0.2, 0.03, 0.02), K.iron, [x - s * (sw / 2 - 0.08), k * h, 0.1], null, false);
   }
 }
 

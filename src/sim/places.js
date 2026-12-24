@@ -73,7 +73,7 @@ export const PLACES = {
     hills: 1.3, trees: 'cherry', treeCount: 120,
     far: { height: 1.35, woods: 0.07, hedges: false },
     plain: { x: -100, z: 20, hw: 20, hd: 30, soft: 16 }, // (la plaine des rizières : aplanie, src/sim/plain.js)
-    arrival: { x: -1.5, z: 38, turn: 0.1 },
+    arrival: { x: 0.6, z: 38, turn: 0.1 }, // (la caméra passe entre les deux piliers du premier torii)
     temp: { spring: 17, summer: 30, autumn: 19, winter: 6 },
     weather: {
       spring: { clear: 5, cloudy: 3, rain: 2 }, summer: { clear: 4, cloudy: 2, rain: 3, storm: 2 },

@@ -70,11 +70,15 @@ function treeSpots(landAt, { r0, seed, heightAt, fields, quality, sea }) {
   return lists;
 }
 
-/** Arbres lointains : éclairés pareil des deux côtés ; neige poudrée (snowy) sur leurs branches claires, l'ombre reste. */
+/**
+ * Arbres lointains : éclairés pareil des deux côtés, sans reflet (à contre-jour, un soleil bas les voilait de beige) ;
+ * neige poudrée (snowy) sur leurs branches claires, l'ombre reste.
+ */
 function dressFarTrees(mat, snowy) {
   mat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
       THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(0.0);\nmaterial.specularF90 = 0.0;')
       .replace('#include <fog_fragment>', clearHaze(HAZE_SHARE));
     if (!snowy) return;
     sh.uniforms.gSnowTop = gfx.snowTop;
@@ -83,7 +87,8 @@ function dressFarTrees(mat, snowy) {
       .replace('#include <map_fragment>', `#include <map_fragment>
 float lit = sampledDiffuseColor.g;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.76, 0.82), gSnowTop * 0.6 * smoothstep(0.25, 0.6, lit));`);
+// (l'ombre des branches reste sombre et froide)
+diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.0), vec3(0.7, 0.85, 1.0), gSnowTop), vec3(0.76, 0.79, 0.84), gSnowTop * 0.85 * smoothstep(0.3, 0.44, lit));`);
   };
 }
 

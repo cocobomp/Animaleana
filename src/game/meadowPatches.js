@@ -15,11 +15,12 @@ const smooth = (a, b, x) => {
 const PLAIN = 0.5;
 const GRAZED = 0.1;
 // Plaques : [échelle (par m), part] de chaque bruit ; les hautes herbes et l'herbe rase naissent à ses extrêmes.
-const PATCHES = [[0.027, 0.42], [0.075, 0.3], [0.2, 0.18], [0.55, 0.1]];
+const PATCHES = [[0.027, 0.44], [0.075, 0.32], [0.2, 0.18], [0.45, 0.06]];
 const TALL_FROM = [0.55, 0.74];
 const SHORT_FROM = [0.47, 0.36];
-const CLOVER = [[0.1, 0.45], [0.27, 0.35], [0.8, 0.2]];
-const CLOVER_FROM = [0.56, 0.7];
+// (rien de plus fin que deux pixels de la carte : au loin, on verrait son quadrillage ; le détail du sol s'en charge)
+const CLOVER = [[0.075, 0.5], [0.2, 0.36], [0.42, 0.14]];
+const CLOVER_FROM = [0.53, 0.72];
 // Prés de fauche : centre, demi-côtés (m), orientation (radians) ; au large de la cour, là où l'on regarde au loin.
 const HAYFIELDS = [
   { x: -13, z: 78, hw: 18, hd: 22, turn: 0.22 },
@@ -82,7 +83,7 @@ uniform float uEars;
 vec3 meadowTint(vec3 meadow, vec4 mid, vec4 wide, vec4 place) {
   vec3 tint = mix(${v3(TINT.lush)}, ${v3(TINT.dry)}, smoothstep(0.25, 0.75, wide.r * 0.6 + mid.r * 0.4));
   tint = mix(tint, ${v3(TINT.short)}, smoothstep(0.42, 0.12, place.b) * 0.8);
-  tint = mix(tint, ${v3(TINT.clover)}, place.a * smoothstep(0.75, 0.5, place.b) * 0.8);
+  tint = mix(tint, ${v3(TINT.clover)}, smoothstep(0.2, 0.8, place.a + (mid.g - 0.5) * 0.6) * smoothstep(0.75, 0.5, place.b) * 0.8);
   tint = mix(tint, ${v3(TINT.trail)}, place.g * 0.7);
   vec3 c = meadow * tint * (1.0 + (mid.r - 0.5) * 0.6 + (wide.r - 0.5) * 0.8);
   c = mix(c, uTall * (0.8 + mid.g * 0.4), smoothstep(0.55, 1.0, place.b) * uEars);

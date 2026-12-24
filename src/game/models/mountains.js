@@ -154,7 +154,8 @@ const colour = ({ treeless, bands }) => `
   float wood = smoothstep(0.42, 0.58, land.a + (crowns - 0.5) * 0.5) * (1.0 - rocky * 0.85);
   col = mix(col, uWood * (0.4 + 1.5 * crowns), wood);
   float held = 1.0 - wood * 0.75;`}
-  float snow = smoothstep(0.43, 0.57, land.b + (grit - 0.5) * 0.26 + gSnowTop * 0.62 * uCold) * held;
+  // (l'hiver, le vent dégarnit les rochers)
+  float snow = smoothstep(0.43, 0.57, land.b + (grit - 0.5) * 0.26 + gSnowTop * 0.62 * uCold * (1.0 - 0.5 * rocky)) * held;
   col = mix(col, ${SNOW_WHITE} * (0.92 + 0.12 * grit), snow);
   // (grain de la roche : la lumière accroche les ressauts)
   vec3 rough = vec3(hillVolume(at * 0.33), 0.5, hillVolume(at.zyx * 0.33 + 9.0)) - 0.5;

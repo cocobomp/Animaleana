@@ -268,7 +268,8 @@ if (packedBase > 0.004) {
   col = mix(col, packedCol, gPacked * (1.0 - wRock));
 }
 ${SUN_AT}
-col = fromAbove(col, vTUv, sunAt, dA, wGrass * (1.0 - gPacked), gPacked);
+float above = seenFromAbove();
+col = fromAbove(col, vTUv, sunAt, dA, vec2(wGrass * (1.0 - gPacked), gPacked), above);
 
 gLeafW = 0.0;
 gSnowW = 0.0;
@@ -295,7 +296,7 @@ col = mix(col, lT.rgb * 1.35, gLeafW);
   float sharp = 1.0 - smoothstep(0.2, 0.6, length(fwidth(fc)));
   vec3 fCol = mix(${vec3(FLOWER_WHITE)}, ${vec3(FLOWER_YELLOW)}, smoothstep(0.42, 0.52, kin + (fh2 - 0.5) * 0.5 * sharp));
   fCol = mix(fCol, ${vec3(FLOWER_PURPLE)}, max(step(0.93, fh2) * sharp, smoothstep(0.5, 0.9, place.a)));
-  float fW = mix(flowerCover * meadow * ${FLOWER_VEIL.toFixed(2)}, dotM * here, sharp) * wGrass * (1.0 - gPacked) * (1.0 - gLeafW);
+  float fW = mix(flowerCover * meadow * ${FLOWER_VEIL.toFixed(2)}, dotM * here, sharp) * wGrass * (1.0 - gPacked) * (1.0 - gLeafW) * (1.0 - 0.7 * above);
   col = mix(col, fCol, fW);
 }
 #endif

@@ -21,8 +21,8 @@
 @media (max-width: 380px) {
   .pb-colors { gap: 4px; }
 }
-/* Le bouton reste sous le pouce, même quand il faut défiler */
-.pb-sheet .ts-buy { position: sticky; bottom: 8px; z-index: 1; opacity: 1; box-shadow: 0 0 0 8px var(--bg), 0 26px 0 8px var(--bg); }
+/* Le bouton reste sous le pouce, même quand il faut défiler (bottom : compté depuis la marge intérieure du panneau) */
+.pb-sheet .ts-buy { position: sticky; bottom: 0; z-index: 1; opacity: 1; box-shadow: 0 0 0 8px var(--bg), 0 26px 0 8px var(--bg); }
 
 .pb-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 6px 14px 6px 6px; text-align: left;

@@ -1019,6 +1019,7 @@ export class Game {
     const w = this.world;
     const p = this.player.position;
     if (this.town.active) return this.town.surface(p); // 🏘️ les pavés
+    if ((w.stream?.waterAt(p.x, p.z) ?? null) !== null) return 'water'; // (le gué d'une balade)
     if (w.snowy) return 'snow';
     if (w.waterLevel !== null && w.waterLevel !== undefined && w.heightAt(p.x, p.z) < w.waterLevel - 0.03) return 'water';
     if (w.onBeach?.(p.x, p.z)) return 'sand';

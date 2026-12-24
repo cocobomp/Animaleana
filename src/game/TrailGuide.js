@@ -11,7 +11,10 @@ import { castGroup } from './models/avatarCast.js'; // (qui joue les visiteurs, 
 import { OtherRider } from './models/otherRider.js';
 import { disposeModel } from './models/animalModel.js';
 import { gfx } from './gfx.js';
-import { trailMarker, sightModel, guideArrow } from './models/course.js';
+// Le vrai décor de la balade : chemin balisé, ruisseau, repères, petites choses des événements
+import { RideGuide } from './trail/RideGuide.js';
+import { stageRide } from './trail/stageRide.js';
+import { TrailScenery } from './trail/TrailScenery.js';
 import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
@@ -658,6 +661,8 @@ export class TrailGuide {
 
 const FORWARD = (h) => new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** À combien de mètres du milieu de l'étape : selon l'événement, ou le repère à voir. */
+const SIDE_OF = { scare: 3, sight: 6, windmill: 10, oldTree: 10 };
 
 class GuidedRideSession extends ActivitySession {
   constructor(mgr, type, opts) {
@@ -731,9 +736,6 @@ class GuidedRideSession extends ActivitySession {
     };
     const plan = ridePlan(this.booking);
     this.points = plan.points.map(dry);
-    this.markers = this.points.map((pt, i) => this.put(trailMarker(i + 1, pt.kind !== 'marker'), pt.x, pt.z));
-    this.arrow = guideArrow(0xff8a1f);
-    this.group.add(this.arrow);
 
     // Événements du chemin, placés au milieu de leur étape.
     const mid = (leg, side = 0) => {
@@ -749,36 +751,13 @@ class GuidedRideSession extends ActivitySession {
     };
     this.events = plan.events.map((ev) => {
       // Le sac qui fait peur est au bord du chemin ; le point de vue (moulin, vieil arbre…) un peu à l'écart, pour
-      // qu'on le voie bien sans passer à travers.
-      const side = ev.type === 'scare' ? 3 : ev.type === 'sight' ? (ev.id === 'windmill' || ev.id === 'oldTree' ? 10 : 6) : 0;
-      const e = { ...ev, done: false, active: false, pos: dry(mid(ev.leg, side)) };
-      if (ev.type === 'scare') {
-        e.sprite = this.sprite('🛍️', e.pos, 1.1, 0.9);
-        e.sprite.visible = false;
-      } else if (ev.type === 'fall') {
-        e.pos = dry(along(ev.leg, 0.4)); // une grosse racine, un peu avant le milieu de l'étape
-        e.sprite = this.sprite('🪨', e.pos, 0.7, 0.8);
-      } else if (ev.type === 'stream') {
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(18, 5), new THREE.MeshBasicMaterial({ color: 0x5fb6ff, transparent: true, opacity: 0.55, depthWrite: false }));
-        plane.rotation.x = -Math.PI / 2;
-        plane.rotation.z = e.pos.dir; // en travers du chemin
-        plane.position.set(e.pos.x, this.y(e.pos.x, e.pos.z) + 0.06, e.pos.z);
-        this.group.add(plane);
-        e.plane = plane;
-        e.sprite = this.sprite('💧', e.pos, 2.6, 0.9);
-      } else if (ev.type === 'sight') {
-        const m = sightModel(ev.id);
-        this.put(m, e.pos.x, e.pos.z, Math.atan2(-e.pos.x, -e.pos.z));
-        e.sprite = this.sprite('📷', e.pos, ev.id === 'windmill' ? 8.6 : ev.id === 'oldTree' ? 8 : 3.4, 1.3);
-      } else if (ev.type === 'break') {
-        e.sprite = this.sprite('🧺', e.pos, 1.4, 1.1);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.8, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.6, depthWrite: false }));
-        ring.position.set(e.pos.x, this.y(e.pos.x, e.pos.z) + 0.08, e.pos.z);
-        this.group.add(ring);
-        e.ring = ring;
-      }
-      return e;
+      // qu'on le voie bien sans passer à travers ; une grosse racine, un peu avant le milieu de l'étape.
+      const spot = ev.type === 'fall' ? along(ev.leg, 0.4) : mid(ev.leg, SIDE_OF[ev.id] ?? SIDE_OF[ev.type] ?? 0);
+      return { ...ev, done: false, active: false, pos: dry(spot) };
     });
+    this.scenery = new TrailScenery(g, this.group, this.place);
+    stageRide(this.scenery, { start: STABLE_DOOR, points: this.points, events: this.events });
+    this.guide = new RideGuide(this.group, this.scenery);
     this.totalEvents = this.events.length;
     this.handled = 0;
     this.photos = 0;
@@ -930,7 +909,6 @@ class GuidedRideSession extends ActivitySession {
     r.avatar.root.rotation.y = r.e.heading + Math.PI / 2;
     this.group.add(r.avatar.root);
     // Bien visible de loin : 🤕 au-dessus de lui et un cercle orange par terre (on doit venir là).
-    ev.sprite.visible = false;
     ev.hurt = this.sprite('🤕', { x, z }, 1.5, 1.2);
     ev.ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.3, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.7, depthWrite: false }));
     ev.ring.position.set(x, this.y(x, z) + 0.08, z);
@@ -974,7 +952,6 @@ class GuidedRideSession extends ActivitySession {
     ev.active = false;
     this.photos++;
     this.handled++;
-    ev.sprite.material.map = emojiTexture('✅');
     for (const r of this.riders) {
       if (r.fallen) continue;
       r.poseUntil = this.time + 2.5; // (un bras levé : on pose !)
@@ -1046,8 +1023,6 @@ class GuidedRideSession extends ActivitySession {
     for (const r of this.riders) r.e.emit('🍎', 2);
     this.say(this.riders[Math.min(1, this.riders.length - 1)], 'tg_bubble_yum');
     this.burst('🍎', { x: ev.pos.x, y: this.y(ev.pos.x, ev.pos.z) + 1.5, z: ev.pos.z }, 5, 2);
-    ev.sprite.material.map = emojiTexture('✅');
-    if (ev.ring) ev.ring.visible = false;
     g.ui.toast(t('tg_ev_breakDone'), 3500);
     this.tg.tutorial('break');
     this.setMode(null);
@@ -1074,6 +1049,7 @@ class GuidedRideSession extends ActivitySession {
 
   update(dt) {
     this.updateCommon(dt);
+    this.scenery.update(dt, this.walkers(), this.time);
     const g = this.game;
     if (this.state === 'done' || this.state === 'finishing') return;
     if (g.player.mount !== this.mount) {
@@ -1088,19 +1064,11 @@ class GuidedRideSession extends ActivitySession {
       this.mount.position.copy(p);
     }
     const target = this.points[this.next];
-    // La flèche orange montre la balise suivante, ou le cavalier tombé / le cheval qui a peur (on doit y aller).
+    // Les panneaux montrent la suite ; la flèche orange, le cavalier tombé ou le cheval qui a peur (on doit y aller).
     const help = this.events.find((x) => (x.type === 'fall' || x.type === 'scare') && x.active && x.since && !x.done);
-    const focus = help ? (help.type === 'fall' ? help.rider.avatar.root.position : help.rider.e.position) : target;
-    if (focus) {
-      const lost = this.lostTimer > 2;
-      this.arrow.position.set(focus.x, this.y(focus.x, focus.z) + (help ? 3 : 3.6) + Math.sin(this.time * 4) * 0.25, focus.z);
-      this.arrow.scale.setScalar(lost || help ? 1.4 : 1);
-    }
-    this.markers.forEach((m, i) => {
-      // (l'arrivée est au point de départ : son panneau, planté dans notre cheval, ne se montre qu'au retour)
-      m.visible = i >= this.next && (this.points[i].kind !== 'finish' || i - this.next <= 1);
-      m.userData.ring.material.opacity = i === this.next ? 0.55 + Math.sin(this.time * 5) * 0.3 : 0.35;
-    });
+    const someone = help && (help.type === 'fall' ? help.rider.avatar.root : help.rider.e).position;
+    const isBusy = this.state !== 'run' || (!!this.mode && this.mainEnabled);
+    this.guide.update(dt, { position: p, speed: g.player.speed, next: this.next, someone, isBusy, time: this.time });
     this.updateConvoy(dt);
     for (const r of this.riders) {
       r.bubble.visible = this.time < r.bubbleUntil;
@@ -1183,7 +1151,19 @@ class GuidedRideSession extends ActivitySession {
   }
 
   inStream(x, z) {
-    return this.events.some((ev) => ev.type === 'stream' && this.inZone(ev, x, z));
+    return this.events.some((ev) => ev.type === 'stream' && this.inFord(ev, x, z));
+  }
+
+  /** Au gué, ou plus loin les pieds dans le ruisseau (il passe de biais). */
+  inFord(ev, x, z) {
+    return this.inZone(ev, x, z) || this.scenery.waterAt(x, z) !== null;
+  }
+
+  /** Les chevaux de la balade, pour les éclaboussures du gué (trail/HoofSplash.js). */
+  walkers() {
+    const { player } = this.game;
+    const ours = { id: 'player', position: player.position, heading: player.heading, speed: player.speed, scale: player.mount?.scale ?? 1, isOurs: true };
+    return [ours, ...this.riders.map(({ e }) => ({ id: e.data.id, position: e.position, heading: e.heading, speed: e.speed, scale: e.scale }))];
   }
 
   inZone(ev, x, z, halfLen = 9, halfW = 3) {
@@ -1264,7 +1244,7 @@ class GuidedRideSession extends ActivitySession {
           break;
         }
         case 'stream': {
-          const inside = this.inZone(ev, p.x, p.z);
+          const inside = this.inFord(ev, p.x, p.z);
           if (inside && !ev.inside) ev.inside = true;
           if (inside && g.player.speed > 3.4 && !ev.bad) {
             ev.bad = true;
@@ -1336,7 +1316,7 @@ class GuidedRideSession extends ActivitySession {
         break;
       case 'scare':
         ev.rider = this.riders.find((r) => r.rider.level !== 'confirmed') ?? this.riders[0];
-        ev.sprite.visible = true;
+        ev.bag.setScary(true);
         break;
       case 'fall': {
         // Pas le même que celui qui a peur ou qui traîne, si possible : le dernier de la file.
@@ -1400,6 +1380,7 @@ class GuidedRideSession extends ActivitySession {
       r.e.speed = 0;
     }
     for (const d of this.dogs ?? []) d.following = false;
+    this.scenery?.dispose();
     if (aborted && this.state !== 'done' && this.points) this.tg.abortRide(this);
   }
 }

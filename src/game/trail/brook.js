@@ -1,86 +1,121 @@
-// Le ruisseau de la balade guidée (avant : un rectangle bleu à plat sur l'herbe) : un lit de galets, une eau claire qui
-// court, des pierres et de l'herbe haute sur ses berges, des saules à ses deux bouts. Il se traverse au gué.
+// Le ruisseau de la balade guidée (avant : un rectangle bleu à plat sur l'herbe) : une eau claire sur des galets, des
+// pierres et de l'herbe haute sur ses berges, des saules à ses deux bouts. On le passe au gué.
 
 import * as THREE from 'three';
 
 import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
 import { boulders } from '../models/boulders.js';
-import { brookPath } from './brookPath.js';
-import { bedGeometry, crossings, waterGeometry } from './brookRibbon.js';
-import { brookWaterMaterial, pebbleMaterial } from './brookMaterials.js';
+import { brookCourse } from './brookCourse.js';
+import { brookMaterial } from './brookMaterial.js';
+import { brookRibbon } from './brookRibbon.js';
 
+const ORDER = 0.5; // (après le sol, avant les ombres de contact)
 const FORD = 2.8; // (m de part et d'autre du chemin : rien de plus gros qu'un galet)
-const STONE = { color: 0x8c857a, grain: 3.4, perMeter: { high: 2.6, low: 1.5 }, small: [0.05, 0.13], mid: [0.12, 0.3], flat: 0.62 };
-const ROCK = { size: [0.34, 0.72], share: 0.16, away: 4.5, detail: 3 };
-const SEDGE = { perMeter: { high: 1.5, low: 0.8 }, size: [0.5, 0.95] }; // (l'herbe haute du bord)
+const STONE = { grain: 3.4, flat: 0.62 };
+/** Les pierres : combien par mètre d'eau, leur rayon (m) et leur place hors de l'eau (m, négatif : dedans). */
+const SIZES = {
+  pebble: { perMeter: { high: 2.4, low: 1.2 }, size: [0.05, 0.14], out: [-0.35, 0.3] },
+  stone: { perMeter: { high: 1.5, low: 0.9 }, size: [0.14, 0.32], out: [-0.3, 0.35] },
+  rock: { perMeter: { high: 0.24, low: 0.16 }, size: [0.36, 0.66], out: [0.05, 0.7] },
+};
+const STEPS = { side: 2.15, every: 0.62, size: [0.22, 0.29], flat: 0.6 }; // (les pierres plates où l'on passe à pied sec, à côté du gué)
+const SEDGE = { perMeter: { high: 1, low: 0.6 }, size: [0.6, 1.15], out: [-0.12, 0.5], clump: 3, spread: 0.55 }; // (l'herbe haute du bord, par touffes)
 const WILLOWS = [[0.8, -1.6, 1.25], [2.6, 1.9, 1.05], [-0.8, 0.7, 0.9]]; // (à chaque bout : au fil de l'eau, en travers, taille)
-const EDGE = 0.3; // (m : on a les pieds dans l'eau un peu avant son milieu)
+const ANKLE = 0.95; // (part de la demi-largeur où l'on a les pieds dans l'eau)
 
 const between = ([a, b], k) => a + (b - a) * k;
+const perQuality = (each) => each[gfx.quality === 'high' ? 'high' : 'low'];
 
-/** Une place au bord de l'eau : row (crossings), side (-1 ou 1), out (m hors de l'eau). */
-function beside(row, side, out, heightAt) {
+/** Une place au bord de l'eau : row (brookLevel.js), side (-1 ou 1), out (m hors de l'eau). */
+function beside(row, side, out, ground) {
   const across = side * (row.half + out);
   const x = row.x + row.nx * across;
   const z = row.z + row.nz * across;
-  return { x, y: heightAt(x, z), z };
+  return { x, y: Math.max(ground(x, z), out < 0 ? row.level + row.lean * across - 0.1 : -Infinity), z };
 }
 
-/** Les pierres des berges (petites au gué) et quelques gros blocs plus loin. */
-function stonesOf(rows, heightAt, rng) {
-  const small = [];
-  const rocks = [];
-  const count = Math.round(rows[rows.length - 1].s * STONE.perMeter[gfx.quality === 'high' ? 'high' : 'low']);
+/** Des places au hasard le long de l'eau, hors du gué si isAway. */
+function alongside(rows, { perMeter, out, size }, isAway, { ground, rng }) {
+  const count = Math.round(rows[rows.length - 1].s * perQuality(perMeter));
+  const places = [];
   for (let i = 0; i < count; i++) {
     const row = rows[Math.floor(rng() * rows.length)];
-    const isFord = Math.abs(row.away) < FORD;
-    const isRock = Math.abs(row.away) > ROCK.away && rng() < ROCK.share;
-    const s = between(isRock ? ROCK.size : isFord ? STONE.small : STONE.mid, rng() ** 1.6);
-    const at = beside(row, rng() < 0.5 ? -1 : 1, isRock ? 0.1 + rng() * 0.8 : (rng() - 0.42) * 0.8, heightAt);
-    (isRock ? rocks : small).push({ ...at, y: at.y + s * 0.12, s, flat: STONE.flat, r: rng() * 6.28 });
+    if (isAway && Math.abs(row.away) < FORD) continue;
+    places.push({ ...beside(row, rng() < 0.5 ? -1 : 1, between(out, rng()), ground), s: between(size, rng() ** 1.6), r: rng() * 6.28 });
   }
-  return { small, rocks };
+  return places;
 }
 
-/** L'herbe haute des berges et les saules des deux bouts, pour les bois de la balade (models/grove.js). */
-function plantsOf(rows, heightAt, rng) {
-  const sedge = [];
-  const count = Math.round(rows[rows.length - 1].s * SEDGE.perMeter[gfx.quality === 'high' ? 'high' : 'low']);
-  for (let i = 0; i < count; i++) {
-    const row = rows[Math.floor(rng() * rows.length)];
-    if (Math.abs(row.away) < FORD) continue;
-    sedge.push({ ...beside(row, rng() < 0.5 ? -1 : 1, 0.25 + rng() * 0.7, heightAt), s: between(SEDGE.size, rng()), r: rng() * 6.28 });
-  }
-  const willows = [[rows[0], rows[1]], [rows[rows.length - 1], rows[rows.length - 2]]].flatMap(([end, next]) => {
+/** L'herbe haute et les joncs : des touffes de deux ou trois, les pieds dans l'eau ou juste au bord. */
+function sedgeOf(rows, tools) {
+  const { ground, rng } = tools;
+  return alongside(rows, SEDGE, true, tools).flatMap((spot) => Array.from({ length: SEDGE.clump }, (_, i) => {
+    const x = spot.x + (rng() - 0.5) * SEDGE.spread;
+    const z = spot.z + (rng() - 0.5) * SEDGE.spread;
+    return { x, y: ground(x, z), z, s: spot.s * (1 - i * 0.2), r: rng() * 6.28 };
+  }));
+}
+
+/** Les pierres plates d'un piéton : une rangée d'une berge à l'autre, à côté du chemin. */
+function steppingStones(rows, rng) {
+  const row = rows.reduce((best, r) => (Math.abs(r.away - STEPS.side) < Math.abs(best.away - STEPS.side) ? r : best));
+  const count = Math.max(2, Math.round((row.half * 2) / STEPS.every));
+  return Array.from({ length: count }, (_, i) => {
+    const across = ((i + 0.5) / count - 0.5) * row.half * 2;
+    const slip = (rng() - 0.5) * 0.24;
+    const s = between(STEPS.size, rng());
+    return { x: row.x + row.nx * across - row.nz * slip, y: row.level - s * STEPS.flat * 0.12, z: row.z + row.nz * across + row.nx * slip, s, flat: STEPS.flat, r: rng() * 6.28 };
+  });
+}
+
+/** Les saules qui cachent les deux bouts. */
+function willowsOf(rows, { ground, rng }) {
+  return [[rows[0], rows[1]], [rows[rows.length - 1], rows[rows.length - 2]]].flatMap(([end, next]) => {
     const out = { x: end.x - next.x, z: end.z - next.z };
     return WILLOWS.map(([along, across, s]) => {
       const x = end.x + out.x * along + end.nx * across;
       const z = end.z + out.z * along + end.nz * across;
-      return { x, y: heightAt(x, z), z, s, r: rng() * 6.28, species: 'willow' };
+      return { x, y: ground(x, z), z, s, r: rng() * 6.28, species: 'willow' };
     });
   });
-  return { sedge, willows };
+}
+
+function stonesOf(rows, { color, moss }, tools) {
+  const sunk = (p) => ({ flat: STONE.flat, ...p, y: p.y + p.s * 0.1 });
+  const small = [...alongside(rows, SIZES.pebble, false, tools), ...alongside(rows, SIZES.stone, true, tools)].map(sunk);
+  const look = { color: new THREE.Color(color), moss: new THREE.Color(moss), grain: STONE.grain };
+  return [
+    boulders([...small, ...steppingStones(rows, tools.rng)], { ...look, detail: 1, shapes: 1, shadow: false }),
+    boulders(alongside(rows, SIZES.rock, true, tools).map(sunk), { ...look, detail: 3, shapes: 1 }),
+  ];
+}
+
+/** La hauteur (m) de l'eau en (x, z), ou null au sec. */
+function waterUnder(rows, x, z) {
+  const near = (p) => (p.x - x) ** 2 + (p.z - z) ** 2;
+  const row = rows.reduce((best, p) => (near(p) < near(best) ? p : best));
+  const across = (x - row.x) * row.nx + (z - row.z) * row.nz;
+  if (Math.abs(across) > row.half * ANKLE || near(row) > (row.half + 1) ** 2) return null;
+  return row.level + row.lean * across;
 }
 
 /**
- * Le ruisseau qui coupe l'étape a → b : { group, ford { x, z, dir }, sedge, willows, contains(x, z), waterAt(x, z) }.
- * land : { heightAt, isFree } (brookPath.js). waterAt : la hauteur de l'eau, ou null au sec.
+ * Le ruisseau qui coupe l'étape a → b : { group, ford { x, z, dir }, rows, sedge, willows, waterAt(x, z), ripple(x, z) }.
+ * land : { heightAt, isFree, ground (le sol dessiné) } (brookCourse.js, drawnGround.js) ; stone : { color, moss }, la pierre
+ * du pays ; isCold : il gèle ici, l'hiver ; avoid : le gué n'est pas à côté. waterAt : la hauteur de l'eau, ou null au sec.
  */
-export function brook(land, a, b, seed = 1) {
-  const { heightAt } = land;
-  const path = brookPath(land, a, b);
-  const rows = crossings(path.points, heightAt);
-  const rng = mulberry32(seed);
+export function brook(land, a, b, { stone, seed = 1, isCold = false, avoid = [] }) {
+  const { ford, rows } = brookCourse(land, a, b, avoid);
+  const tools = { ground: land.ground, rng: mulberry32(seed) };
+  const material = brookMaterial(isCold);
+  const water = new THREE.Mesh(brookRibbon(rows, land.ground), material);
+  water.renderOrder = ORDER;
+  water.receiveShadow = true;
   const group = new THREE.Group();
-  const bed = new THREE.Mesh(bedGeometry(rows, heightAt), pebbleMaterial());
-  const water = new THREE.Mesh(waterGeometry(rows), brookWaterMaterial());
-  bed.renderOrder = 1;
-  water.renderOrder = 2;
-  for (const mesh of [bed, water]) mesh.receiveShadow = true;
-  const { small, rocks } = stonesOf(rows, heightAt, rng);
-  group.add(bed, water, boulders(small, { color: new THREE.Color(STONE.color), grain: STONE.grain, detail: 1, shapes: 2, shadow: false }),
-    boulders(rocks, { color: new THREE.Color(STONE.color), grain: STONE.grain, detail: ROCK.detail, shapes: 2 }));
-  const waterAt = (x, z) => rows.find((p) => Math.hypot(x - p.x, z - p.z) < p.half + EDGE)?.y ?? null;
-  return { group, ford: path.ford, ...plantsOf(rows, heightAt, rng), waterAt, contains: (x, z) => waterAt(x, z) !== null };
+  group.add(water, ...stonesOf(rows, stone, tools));
+  return {
+    group, ford, rows, sedge: sedgeOf(rows, tools), willows: willowsOf(rows, tools), ripple: material.userData.ripple,
+    waterAt: (x, z) => waterUnder(rows, x, z),
+  };
 }

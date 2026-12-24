@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import { TripVehicle } from '../Vehicle.js';
+import { enjoyRide } from '../dogMouth.js';
 import { crate, disposeVehicle } from '../models/vehicles.js';
 import { CAR_ACCENT, CAR_COLOR } from './bakedCar.js';
 import { cutWindow } from './openWindow.js';
@@ -22,6 +23,7 @@ const HEADROOM = 1.3; // (m) : plus haut, assis, il toucherait le toit : il se c
 const HEAD_UP = 0.2; // (m, à l'échelle 1) : du cou au haut du crâne
 const SIT_UP = 0.2; // … et ce que son cou gagne quand il s'assoit
 const SETTLE = { steps: 50, dt: 1 / 30 }; // le temps de s'asseoir, avant qu'on le voie
+const RIDE_S = 99; // (plus long que la route)
 const CRATE = { len: 0.56, y: 0.99, turn: 2.15, // (tournée vers la vitre et un peu vers l'arrière : de dehors, on voit le chat)
   colors: [0xd98a5a, 0x7fa7a0, 0xcf9db0, 0xb9a15c] };
 const CUSHION = { w: 0.5, h: 0.17, d: 0.54, round: 0.07, twist: 0.09, colors: [0xe6d6b8, 0x8fb3aa] };
@@ -80,7 +82,7 @@ export class TownCar extends TripVehicle {
     const side = Math.sign(seat.x);
     this.hold(e, this.main.group, { ...seat, y: FLOOR, heading: i < 2 ? HEAD_OUT * side : 0.25 * side });
     e.posing = 'sit';
-    e.panting = 99;
+    enjoyRide(e, RIDE_S);
     this.settle(e);
     if (i > 0 && !this.canSit(e)) {
       e.posing = 'down';
@@ -191,6 +193,7 @@ export class TownCar extends TripVehicle {
       e.posing = null;
       e.catPoseOverride = null;
       e.panting = 0;
+      e.happyFor = 0;
       e.isAboard = false;
       showShadow(e, true);
       this.game.scene.add(e.root);

@@ -7,6 +7,7 @@ import { t } from '../../i18n.js';
 import { planRoad, ROAD_MINUTES } from '../../sim/town.js';
 import { showBoarding, showRoad } from '../../ui/townRide.js';
 import { h } from '../../ui/dom.js';
+import { keepTongueIn } from '../dogMouth.js';
 import { warmScene } from '../farmWarmup.js';
 import { Boarding } from './Boarding.js';
 import { PetScript } from './petScript.js';
@@ -123,6 +124,7 @@ export class TownTrip {
   board() {
     const g = this.game;
     this.pets().filter((e) => e.inside).forEach((e) => e.leaveHouse());
+    this.pets().forEach(keepTongueIn);
     g.farmCar.hide(true);
     this.car = new TownCar(g, g.farmCar.spot ?? FALLBACK);
     this.boarding = new Boarding(g, this.car, this.pets());

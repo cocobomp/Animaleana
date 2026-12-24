@@ -17,6 +17,7 @@ import { buildAccessories, removeAccessories } from './models/salon.js'; // acce
 import { engraveWorn } from './models/nameMedal.js'; // 🏅 la médaille du collier
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
+import { keepTongueIn } from './dogMouth.js'; // 🏘️ en ville, on voit les chiens de près
 import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
 import { angleTo, steerStep, TURNING } from '../sim/turning.js';
 import { t } from '../i18n.js'; // (le cheval qui a faim t'appelle)
@@ -212,6 +213,7 @@ export class AnimalEntity {
     const sp = this.data.species;
     const look = sp === 'sheep' ? sheepLookOf(this.data) : sp === 'goat' ? goatLookOf(this.data) : sp === 'cow' ? cowLookOf(this.data) : stageLook(this.data);
     this.model = buildGltfAnimal(this.data.species, look) ?? buildAnimalModel(this.data.species, look, this.data.breed);
+    if (this.world?.place?.near) keepTongueIn(this);
     // (cheval en attente du modèle réaliste : l'ancien reste caché, voir setRealHorsePending)
     // (tout le cheval : modèle, selle et filet ; sa bulle et son nom aussi — updateStatus, Game.frame — et on ne peut
     // pas le monter — Game.ride : avant, son nom flottait au-dessus de rien, et la cavalière flottait en l'air)

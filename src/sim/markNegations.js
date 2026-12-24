@@ -135,6 +135,24 @@ function readDone(token, i, tokens) {
   return isDone ? { kind: 'not' } : token;
 }
 
+/** « enlève le noir, mets du marron à la place » : pas noir, mais marron. */
+function readInPlace(token, i, tokens) {
+  const isReplaced = token.kind === 'remove' && neighbour(tokens, i, 1)?.kind === 'colour';
+  return isReplaced && tokens.some(({ isInPlace }) => isInPlace) ? { kind: 'not' } : token;
+}
+
+/** « c'est la droite, mais tu as mis la gauche », « … alors que vous avez mis la gauche » : et pas la gauche. */
+const YOU = ['tu', 't', 'vous', 'you'];
+function readYouDid(token, i, tokens) {
+  const isLink = (at) => tokens[at]?.kind === 'but' || (tokens[at]?.typed === 'alors' && /^qu/.test(tokens[at + 1]?.typed ?? ''));
+  const link = tokens.findIndex((_, at) => at > 0 && isLink(at));
+  const you = tokens.findIndex(({ typed }, at) => at > link && YOU.includes(typed));
+  const verb = tokens.findIndex(({ typed }, at) => at > you && /^(?:mise?|fait|put|made|did)$/.test(typed ?? ''));
+  const isDone = link > 0 && you > 0 && you - link <= 2 && verb > 0 && verb - you <= 2 && tokens[verb + 1];
+  if (!isDone || i < link || i > verb) return token;
+  return i === link ? { kind: 'not' } : [];
+}
+
 /** « pourquoi tu as mis du noir sur sa queue ? », « why is his nose white? » : c'est faux (mais « pourquoi tu n'as pas mis… »). */
 const DOING = ['has', 'is', 'put', 'forgot'];
 function readWhy(token, i, tokens) {
@@ -177,7 +195,7 @@ function skipFine(token, i, tokens) {
 }
 
 const RULES = [
-  skipThat, readKeep, readPast, readDone, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
+  skipThat, readKeep, readPast, readDone, readYouDid, readInPlace, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
   readAbsent, skipForgotten, readNot, skipComparison, readThan,
 ];
 

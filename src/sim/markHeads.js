@@ -197,7 +197,9 @@ function readSize(state, { size, isCompared, isHeight }) {
   const isAhead = ['zone', 'colour', 'tone', 'mark'].includes(upcoming(state)?.kind);
   if (isCompared && next.isWorn && !isAhead) return; // « il a grossi »
   const target = (isAhead ? undefined : lastHead(state)) ?? next;
-  const isMeasured = !!(isCompared || degree || (next.isIs && !next.who)); // « elle est petite » : l'animal, pas sa tache
+  // « elle est petite » : l'animal, pas sa tache ; mais « la liste est trop large, elle est fine »
+  const isIt = !next.who || (next.who === 'elle' && state.heads.some((head) => head.isCompared));
+  const isMeasured = !!(isCompared || degree || (next.isIs && isIt));
   Object.assign(target, { size: degree === -1 ? OTHER_SIZE[size] : size, isCompared: isMeasured, isStep: !!(isCompared || degree) });
 }
 
@@ -221,7 +223,8 @@ function readTone(state, { tone, isCompared, isEnglish }) {
 /** « une oreille noire et une blanche », « deux pattes blanches et deux noires », « … sauf une noire » : d'autres, pas les mêmes. */
 function isSecondOne(state) {
   const { isNew, isAnd, isBut, isExcept, count } = state.next;
-  const before = lastHead(state);
+  const last = lastHead(state);
+  const before = last?.kind === 'zone' && last.isEnglish ? state.heads.at(-2) : last; // « one black ear one brown »
   const isPair = isNew && before?.kind === 'colour' && before.isNew && !before.hasMark; // « deux oreilles, une noire une blanche »
   const isPlacedAfter = ['zone', 'tip', 'mark', 'on', 'around', 'between'].includes(upcoming(state, ['tone', 'side', 'end'])?.kind);
   return (isNew || count) && (isPair || isAnd || isBut || isExcept) && lastZone(state) && !isPlacedAfter;

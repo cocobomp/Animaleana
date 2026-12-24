@@ -98,6 +98,7 @@ function placeMarking(state, token) {
   const { heads, next, isZoneApart } = state;
   const named = lastZone(state);
   if (!named || isZoneApart || (next.hasMark && !named.isMarking)) return false; // « … une tache sur la tête » : une autre
+  if (named.isMarking && token.isMarking && next.isNew && named.zone !== token.zone) return false; // « une étoile prolongée d'une liste » : les deux
   const since = heads.slice(heads.indexOf(named) + 1); // au plus sa couleur, et pas une autre tache
   const isApart = ({ hasMark, isClause, isRemoved }) => hasMark || isClause || !!isRemoved !== !!named.isRemoved;
   if (since.length > 1 || since.some(isApart)) return false;
@@ -148,11 +149,12 @@ function skipNearby(state) {
 /** « deux pattes blanches et deux pattes noires », « une oreille noire et une oreille blanche » : d'autres, pas les mêmes. */
 function readSecondOnes(state, token) {
   const { next, isTip } = state;
-  const isCounted = next.count || next.isNew;
+  const isMany = next.isMany ?? token.isMany;
+  const isCounted = next.count || next.isNew || (next.isOther && isMany); // « les autres pattes »
   const isExact = isTip || token.end || next.end || upcoming(state, ['of'])?.kind === 'end'; // « … et une patte arrière noire »
   const before = lastZone(state);
   if (!isCounted || isExact || before?.isReminder || before?.zone !== token.zone) return false;
-  pushOther(state, next.isMany ?? token.isMany);
+  pushOther(state, isMany);
   return true;
 }
 

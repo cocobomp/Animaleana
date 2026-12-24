@@ -85,6 +85,14 @@ function findPlace(part, before) {
   before.isIgnored = part.colours.some(({ color, eye }) => color || eye); // « pas noir, rose » : au moins, pas noir
 }
 
+/** « son nez est rose, pas noir » : le jeu n'a pas de rose, mais il peut enlever le noir. */
+function denyColour(part, before) {
+  const isUnknown = before.zones.length && before.colours.length && !before.colours.some(({ color, eye }) => color || eye);
+  if (!isUnknown || part.zones.length || !part.isRemoved || !part.colours.length) return;
+  Object.assign(part, { zones: before.zones, isIgnored: false });
+  before.isIgnored = true;
+}
+
 /** « … et sur le dos », « pas sur la droite » : la couleur est celle qu'on vient de dire, sauf si c'est celle de sa robe. */
 function findColour(part, before) {
   const { isAnd, isOn, isToo } = part.first;
@@ -145,6 +153,7 @@ function relate(part, i, parts) {
   readException(part, before);
   colourThem(part, parts.slice(0, i));
   findPlace(part, before);
+  denyColour(part, before);
   if (i === parts.length - 1) placeBefore(part, parts.slice(0, i));
   findColour(part, before);
   findMark(part, before);

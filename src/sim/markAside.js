@@ -34,9 +34,11 @@ function skipName(token, i, tokens) {
   return isYou || before?.isPerson || (token.isCapital && (isOf || BEFORE_NAME.includes(before?.kind))) ? { kind: 'unknown', isCapital: token.isCapital } : token;
 }
 
-/** « les chats noirs portent malheur » : tous les chats, pas le sien. */
+/** « les chats noirs portent malheur », « mon autre chat est noir » : tous les chats, ou un autre, pas celui-ci. */
 function skipOthers(token, i, tokens) {
-  const isMany = token.kind === 'subject' && !token.isPronoun && /s$/.test(token.typed) && token.typed !== token.word;
+  const isAnimal = token.kind === 'subject' && !token.isPronoun;
+  if (isAnimal && tokens[i - 1]?.kind === 'other') return { ...token, kind: 'unknown', isAside: true };
+  const isMany = isAnimal && /s$/.test(token.typed) && token.typed !== token.word;
   const before = neighbour(tokens, i, -1, ['size', 'colour']);
   return isMany && !before?.isOwn ? { ...token, kind: 'unknown', isAside: true } : token;
 }

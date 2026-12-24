@@ -165,6 +165,7 @@ const SMALL_WORDS = [
 // Ce qui parle d'une tache déjà posée (src/sim/markCorrections.js). isFix : elle est mal placée, ou pas de la bonne couleur ;
 // isCopy : il en veut une autre pareille ; isSwap : la gauche et la droite sont inversées.
 const CORRECTIONS = [
+  [{ kind: 'filler', isFix: true, isInPlace: true }, 'enechange', ''], // « mets du noir à la place »
   [{ kind: 'filler', isFix: true }, 'non nan nn nope plutot enfait finalement', 'nah rather actually'],
   [{ kind: 'unknown', isFix: true }, 'realite erreur trompe tromper tronpe tronper pardon oups voulais dit di dis', 'wrong sorry oops meant mean said'],
   [{ kind: 'unknown', isFix: true }, 'change changer deplace deplacer bouge bouger decale decaler', 'move moved'],

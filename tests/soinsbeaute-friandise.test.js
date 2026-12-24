@@ -179,8 +179,8 @@ describe('friandise 3D : la carotte entre ses lèvres quand il croque', () => {
         if (s.state === 'calm' && s.given === 0) ctx.buttons.filter((b) => !b.opts.cls?.includes('stop'))[0].opts.onTap();
         run(ctx, game, sc, 1 / 30, 1 / 30, () => {
           if (d !== null || !game.peek().bite) return;
-          // (la carotte croquée : le corps conique de treatModel, 0,17 m de long, couché le long de son axe x)
-          const tm = sc.scene.children.find((o) => o.visible && o.children[0]?.geometry?.type === 'CylinderGeometry' && o.children[0].geometry.parameters.height === 0.17);
+          // (la carotte croquée : 0,17 m de long, couchée le long de son axe x)
+          const tm = sc.scene.children.find((o) => o.visible && o.name === 'carotte');
           if (!tm) return;
           const mouth = sc.model.head.localToWorld(sc.model.mouth.clone());
           const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(tm.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(0.085 * tm.scale.x);

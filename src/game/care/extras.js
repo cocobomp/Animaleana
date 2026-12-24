@@ -1,20 +1,40 @@
-// Les petits objets du jour autour de l'animal, dans la scène de soin : une brouette, une fourche contre le mur, un oiseau sur la clôture, des fleurs, un seau renversé, une poule qui passe, une botte de paille, un
-// arrosoir, une balle, un papillon, un pot de fleurs. Lesquels : pickExtras (setting.js, tirés au sort de façon stable
+// Les petits objets du jour autour de l'animal, dans la scène de soin : une brouette, une fourche contre le mur, un oiseau
+// sur la clôture, des fleurs, un seau renversé, une poule qui passe, une botte de paille, un arrosoir, une balle, un
+// papillon, un pot de fleurs (leurs modèles : objects/). Lesquels : pickExtras (setting.js, tirés au sort de façon stable
 // pour la journée). Où : aux places que le décor propose (decor.spots : au sol, en haut d'un muret ou d'une clôture,
 // contre un mur) et sur les pans de mur qu'on voit (decor.hangAreas), choisies pour l'image — dans l'image, jamais
 // devant l'animal ni sur ce qu'on lui tend — et revues à chaque fois que le jeu recadre. Les gros plans ont en plus un
-// rouge-gorge, une souris, un escargot, des choses accrochées (pickLife). Tout est fait en code, léger (quelques
-// formes simples), et libéré à la fermeture — sauf les oiseaux, de vrais modèles dès que leurs GLB sont chargés (la
-// poule et le coq : henReal.js ; l'oiseau perché, le rouge-gorge, le vol d'oiseaux, l'hirondelle : smallBirdReal.js),
-// les dessinés en attendant.
+// rouge-gorge, une souris, un escargot, des choses accrochées (pickLife). Tout est libéré à la fermeture. Les oiseaux
+// sont de vrais modèles dès que leurs GLB sont chargés (la poule et le coq : henReal.js ; l'oiseau perché, le
+// rouge-gorge, le vol d'oiseaux, l'hirondelle : smallBirdReal.js), les dessinés en attendant.
 
 import * as THREE from 'three';
 import { PIECES_LAYER } from './fuseStill.js';
-import { strawBale, pitchfork, bag, lumpy } from './barnProps.js';
-import { canvasTex } from './textures.js';
+import { bag } from './barnProps.js';
 import { EXTRAS, seeded, hashSeed } from './setting.js';
 import { createHen } from '../models/henReal.js';
 import { createSmallBird } from '../models/smallBirdReal.js';
+import { amphora } from './objects/amphora.js';
+import { birdhouse } from './objects/birdhouse.js';
+import { boulder } from './objects/boulder.js';
+import { butterfly } from './objects/butterfly.js';
+import { hungCarrots } from './objects/carrot.js';
+import { cowbell } from './objects/cowbell.js';
+import { crab } from './objects/crab.js';
+import { gull } from './objects/gull.js';
+import { hungHalter } from './objects/hungHalter.js';
+import { luckyHorseshoe } from './objects/luckyHorseshoe.js';
+import { mouse } from './objects/mouse.js';
+import { picture } from './objects/picture.js';
+import { pitchfork } from './objects/pitchfork.js';
+import { seaShells } from './objects/seaShells.js';
+import { smallFir } from './objects/smallFir.js';
+import { snail } from './objects/snail.js';
+import { stoneLantern } from './objects/stoneLantern.js';
+import { strawBale } from './objects/strawBale.js';
+import { toyBall } from './objects/toyBall.js';
+import { wildflowers } from './objects/wildflowers.js';
+import { flowerPot, tippedBucket, wateringCan, wheelbarrow } from './objects/yardThings.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** La verticale (les poules au loin tournent autour). */
@@ -32,48 +52,7 @@ function shade(o) {
 
 const std = (keep, color, o = {}) => keep(new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o }));
 
-/** Les toutes petites choses (une souris, un escargot, des carottes au mur) : leur ombre ne se verrait pas, elle coûterait. */
-function lit(o) {
-  o.traverse((m) => {
-    if (m.isMesh) m.receiveShadow = true;
-  });
-  return o;
-}
-
 // ---------------------------------------------------------------- les modèles (origine au sol, ou sous les pattes)
-
-/** Une brouette verte (bac en tôle, roue, deux bras), tournée vers +x. ~1,3 m. */
-function wheelbarrow(keep) {
-  const g = new THREE.Group();
-  const green = std(keep, 0x3f8a4a, { roughness: 0.5, metalness: 0.3 });
-  const dark = std(keep, 0x2a2a2a);
-  const wood = std(keep, 0x9a7448);
-  // le bac : une boîte évasée (le haut plus large)
-  const tray = keep(new THREE.BoxGeometry(0.8, 0.32, 0.6, 1, 1, 1));
-  const p = tray.attributes.position;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * 1.18, p.getY(i), p.getZ(i) * 1.15);
-  tray.computeVertexNormals();
-  const t = new THREE.Mesh(tray, green);
-  t.position.set(0.05, 0.5, 0);
-  g.add(t);
-  const wheel = new THREE.Mesh(keep(new THREE.TorusGeometry(0.17, 0.05, 8, 20)), dark);
-  wheel.position.set(0.58, 0.2, 0);
-  g.add(wheel);
-  const hub = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.05, 0.05, 0.09, 10)), green);
-  hub.rotation.x = Math.PI / 2;
-  hub.position.copy(wheel.position);
-  g.add(hub);
-  for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.022, 0.022, 1.3, 8)), wood);
-    arm.rotation.z = Math.PI / 2 - 0.22;
-    arm.position.set(-0.05, 0.46, s * 0.24);
-    g.add(arm);
-    const leg = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 6)), dark);
-    leg.position.set(-0.32, 0.18, s * 0.22);
-    g.add(leg);
-  }
-  return shade(g);
-}
 
 /** Un rouge-gorge qui sautille et picore. ~0,1 m. */
 function bird(keep) {
@@ -122,58 +101,6 @@ function bird(keep) {
     head.rotation.z = k > 1.4 && k < 1.8 ? -0.7 * Math.sin(((k - 1.4) / 0.4) * Math.PI) : 0;
     head.rotation.y = Math.sin(t * 0.9) * 0.4;
   };
-  return shade(g);
-}
-
-/** Une touffe de fleurs des champs (tiges, feuilles, corolles de couleurs). ~0,3 m. */
-function flowers(keep, seed = 1) {
-  const g = new THREE.Group();
-  const r = seeded(seed);
-  const stem = std(keep, 0x4f8a3a);
-  const cols = [0xe84a6a, 0xf4c23c, 0xf6f2ea, 0x8a6ad8, 0xf08a3a];
-  const mats = cols.map((c) => std(keep, c, { roughness: 0.6 }));
-  const heart = std(keep, 0xf1c232);
-  const sg = keep(new THREE.CylinderGeometry(0.004, 0.005, 1, 5));
-  const pg = keep(new THREE.SphereGeometry(0.026, 8, 6));
-  const lg = keep(new THREE.SphereGeometry(0.03, 6, 4));
-  const hg = keep(new THREE.SphereGeometry(0.01, 6, 4));
-  for (let i = 0; i < 9; i++) {
-    const h = 0.16 + r() * 0.16;
-    const x = (r() - 0.5) * 0.18;
-    const z = (r() - 0.5) * 0.14;
-    const s = new THREE.Mesh(sg, stem);
-    s.scale.y = h;
-    s.position.set(x, h / 2, z);
-    g.add(s);
-    const f = new THREE.Mesh(pg, mats[Math.floor(r() * mats.length)]);
-    f.scale.set(1, 0.45, 1);
-    f.position.set(x, h, z);
-    g.add(f);
-    const c = new THREE.Mesh(hg, heart);
-    c.position.set(x, h + 0.01, z);
-    g.add(c);
-    const leaf = new THREE.Mesh(lg, stem);
-    leaf.scale.set(1.4, 0.25, 0.6);
-    leaf.position.set(x + 0.02, h * 0.35, z);
-    leaf.rotation.y = r() * 3;
-    g.add(leaf);
-  }
-  return shade(g);
-}
-
-/** Un seau en zinc renversé sur le côté. ~0,3 m. */
-function tippedBucket(keep) {
-  const g = new THREE.Group();
-  const zinc = std(keep, 0xaeb6bc, { roughness: 0.35, metalness: 0.75, side: THREE.DoubleSide });
-  const pts = [[0, 0], [0.12, 0], [0.155, 0.28], [0.162, 0.29]].map(([x, y]) => new THREE.Vector2(x, y));
-  const b = new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 24)), zinc);
-  b.rotation.z = Math.PI / 2 - 0.08;
-  b.position.set(0.14, 0.15, 0);
-  g.add(b);
-  const handle = new THREE.Mesh(keep(new THREE.TorusGeometry(0.155, 0.005, 5, 20, Math.PI)), zinc);
-  handle.position.set(0.0, 0.15, 0);
-  handle.rotation.set(0, Math.PI / 2, 1.1);
-  g.add(handle);
   return shade(g);
 }
 
@@ -243,509 +170,6 @@ function hen(keep, { far = false } = {}) {
     const peck = !walk ? Math.max(0, Math.sin(t * 6)) : 0;
     neck.rotation.z = walk ? Math.sin(t * 9) * 0.12 : -1.0 * peck;
   };
-  return shade(g);
-}
-
-/**
- * Une petite souris grise qui trottine dans la paille, s'arrête, renifle, repart (de RANGE.souris de part et d'autre
- * de sa place). ~0,05 m : on la voit même en gros plan sur un mouton ou un sabot, même la nuit.
- */
-function mouse(keep) {
-  const g = new THREE.Group();
-  const b = new THREE.Group();
-  g.add(b);
-  const fur = std(keep, 0x8a8078, { roughness: 0.95 });
-  const pink = std(keep, 0xe8a8a0, { roughness: 0.7 });
-  const dark = std(keep, 0x111111, { roughness: 0.3 });
-  const body = new THREE.Mesh(keep(new THREE.SphereGeometry(0.022, 12, 8)), fur);
-  body.scale.set(1.6, 1, 1);
-  body.position.y = 0.022;
-  b.add(body);
-  const head = new THREE.Group();
-  head.position.set(0.035, 0.026, 0);
-  b.add(head);
-  const snout = new THREE.Mesh(keep(new THREE.ConeGeometry(0.014, 0.034, 10)), fur);
-  snout.rotation.z = -Math.PI / 2;
-  snout.position.x = 0.012;
-  head.add(snout);
-  const nose = new THREE.Mesh(keep(new THREE.SphereGeometry(0.004, 6, 4)), pink);
-  nose.position.x = 0.03;
-  head.add(nose);
-  const ear = keep(new THREE.SphereGeometry(0.009, 8, 6));
-  const eye = keep(new THREE.SphereGeometry(0.003, 6, 4));
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(ear, pink);
-    e.scale.set(0.4, 1, 1);
-    e.position.set(-0.004, 0.012, s * 0.011);
-    head.add(e);
-    const ey = new THREE.Mesh(eye, dark);
-    ey.position.set(0.012, 0.006, s * 0.008);
-    head.add(ey);
-  }
-  const tail = new THREE.Mesh(keep(new THREE.TorusGeometry(0.03, 0.002, 4, 12, Math.PI * 0.8)), pink);
-  tail.rotation.x = Math.PI / 2;
-  tail.position.set(-0.06, 0.008, -0.012);
-  b.add(tail);
-  // (elle trottine un peu, s'arrête, renifle, repart dans l'autre sens)
-  let t = Math.random() * 7;
-  g.userData.step = (dt) => {
-    t += dt;
-    const k = t % 7;
-    const R = g.userData.range ?? 0.06;
-    const run = k < 0.6 || (k > 3.5 && k < 4.1);
-    const ph = k < 3.5 ? Math.min(1, k / 0.6) : Math.max(0, 1 - (k - 3.5) / 0.6);
-    b.position.x = (ph - 0.5) * 2 * R;
-    b.rotation.y = k < 3.5 ? 0 : Math.PI;
-    b.position.y = run ? Math.abs(Math.sin(t * 30)) * 0.003 : 0;
-    head.rotation.z = run ? 0 : Math.sin(t * 9) * 0.12;
-  };
-  return lit(g);
-}
-
-/**
- * Un escargot qui avance tout doucement (sa coquille rousse enroulée, ses cornes qui bougent) : il sort la nuit et
- * sous la pluie. ~0,05 m : on le voit même en gros plan sur un lapin.
- */
-function snail(keep) {
-  const g = new THREE.Group();
-  const b = new THREE.Group();
-  g.add(b);
-  const skin = std(keep, 0xb8a888, { roughness: 0.4 });
-  const shell = std(keep, 0xa8603a, { roughness: 0.5 });
-  const band = std(keep, 0xe0b878, { roughness: 0.5 });
-  const dark = std(keep, 0x2a2018, { roughness: 0.3 });
-  const foot = new THREE.Mesh(keep(new THREE.SphereGeometry(0.012, 10, 6)), skin);
-  foot.scale.set(3.2, 0.7, 1);
-  foot.position.y = 0.008;
-  b.add(foot);
-  const neck = new THREE.Mesh(keep(new THREE.SphereGeometry(0.008, 8, 6)), skin);
-  neck.scale.set(1.4, 1.2, 1);
-  neck.position.set(0.032, 0.016, 0);
-  b.add(neck);
-  const sh = new THREE.Mesh(keep(new THREE.SphereGeometry(0.018, 12, 10)), shell);
-  sh.scale.set(1, 1, 0.75);
-  sh.position.set(-0.006, 0.028, 0);
-  b.add(sh);
-  const sp = new THREE.Mesh(keep(new THREE.TorusGeometry(0.011, 0.0035, 6, 16, Math.PI * 1.6)), band);
-  sp.position.set(-0.006, 0.028, 0.0135);
-  b.add(sp);
-  const horn = keep(new THREE.CylinderGeometry(0.0012, 0.0015, 0.016, 4));
-  const tip = keep(new THREE.SphereGeometry(0.0025, 6, 4));
-  const horns = [];
-  for (const s of [-1, 1]) {
-    const h = new THREE.Group();
-    h.position.set(0.036, 0.022, s * 0.004);
-    h.rotation.set(s * 0.3, 0, -0.35);
-    b.add(h);
-    const c = new THREE.Mesh(horn, skin);
-    c.position.y = 0.008;
-    h.add(c);
-    const e = new THREE.Mesh(tip, dark);
-    e.position.y = 0.016;
-    h.add(e);
-    horns.push({ h, s });
-  }
-  // (il avance, s'arrête, fait demi-tour au bout de sa petite course)
-  let t = Math.random() * 20;
-  g.userData.step = (dt) => {
-    t += dt;
-    const k = t % 20;
-    const R = g.userData.range ?? 0.03;
-    const ph = k < 10 ? k / 10 : 1 - (k - 10) / 10;
-    b.position.x = (ph - 0.5) * 2 * R;
-    b.rotation.y = k < 10 ? 0 : Math.PI;
-    for (const { h, s } of horns) h.rotation.x = s * (0.3 + Math.sin(t * 1.7 + s) * 0.15);
-  };
-  return lit(g);
-}
-
-/** Un arrosoir en zinc (bec, anse). ~0,35 m. */
-function wateringCan(keep) {
-  const g = new THREE.Group();
-  const m = std(keep, 0x5aa070, { roughness: 0.45, metalness: 0.4 });
-  const body = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.1, 0.11, 0.22, 18)), m);
-  body.position.y = 0.11;
-  g.add(body);
-  const spout = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 8)), m);
-  spout.position.set(0.17, 0.2, 0);
-  spout.rotation.z = -0.95;
-  g.add(spout);
-  const rose = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.032, 0.016, 0.03, 10)), m);
-  rose.position.set(0.29, 0.29, 0);
-  rose.rotation.z = -0.95;
-  g.add(rose);
-  const handle = new THREE.Mesh(keep(new THREE.TorusGeometry(0.08, 0.011, 6, 16, Math.PI)), m);
-  handle.position.set(-0.01, 0.22, 0);
-  g.add(handle);
-  return shade(g);
-}
-
-/** Une balle de jeu (rouge, une bande). r : le rayon. */
-const BALL_WEAR = new THREE.Color(0x7a6a55);
-
-function ball(keep, color = 0xd8403a, r = 0.05) {
-  const g = new THREE.Group();
-  const m = new THREE.Mesh(keep(new THREE.SphereGeometry(r, 18, 12)), std(keep, new THREE.Color(color).lerp(BALL_WEAR, 0.3), { roughness: 0.85 }));
-  m.position.y = r;
-  g.add(m);
-  const band = new THREE.Mesh(keep(new THREE.TorusGeometry(r * 0.985, r * 0.05, 6, 32)), std(keep, 0xd9d0bf, { roughness: 0.85 }));
-  band.position.y = r;
-  band.rotation.x = 0.5;
-  g.add(band);
-  return shade(g);
-}
-
-/** Un pot en terre cuite et ses fleurs. ~0,35 m. */
-function flowerPot(keep, seed = 2) {
-  const g = new THREE.Group();
-  const pts = [[0, 0], [0.08, 0], [0.11, 0.17], [0.125, 0.18], [0.125, 0.2], [0.11, 0.2]].map(([x, y]) => new THREE.Vector2(x, y));
-  const pot = new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 20)), std(keep, 0xc0603a, { roughness: 0.9 }));
-  g.add(pot);
-  const f = flowers(keep, seed);
-  f.scale.setScalar(0.8);
-  f.position.y = 0.17;
-  g.add(f);
-  return shade(g);
-}
-
-/** Un papillon qui volette autour de sa place (deux ailes qui battent). */
-function butterfly(keep, color = 0xf4b23c) {
-  const g = new THREE.Group();
-  const fly = new THREE.Group();
-  g.add(fly);
-  const wm = keep(new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide }));
-  const wg = keep(new THREE.CircleGeometry(0.03, 10));
-  const wings = [];
-  for (const s of [-1, 1]) {
-    const pivot = new THREE.Group();
-    fly.add(pivot);
-    const w = new THREE.Mesh(wg, wm);
-    w.scale.set(1, 1.3, 1);
-    w.position.set(0, 0, s * 0.03);
-    w.rotation.x = Math.PI / 2;
-    pivot.add(w);
-    wings.push({ pivot, s });
-  }
-  const body = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.004, 0.004, 0.045, 5)), std(keep, 0x2a2018));
-  body.rotation.z = Math.PI / 2;
-  fly.add(body);
-  let t = Math.random() * 10;
-  g.userData.step = (dt) => {
-    t += dt;
-    for (const w of wings) w.pivot.rotation.x = w.s * (0.2 + Math.abs(Math.sin(t * 14)) * 1.1);
-    // (toujours au-dessus de sa place, ailes comprises : placeExtras vérifie de sa place à sa place + SIZE)
-    const R = g.userData.range ?? 0.24;
-    fly.position.set(Math.cos(t * 0.6) * R, Math.sin(t * 1.3) * 0.06 + 0.12, Math.sin(t * 0.6) * R * 0.5);
-    fly.rotation.y = -t * 0.6;
-  };
-  return g;
-}
-
-// ---------------------------------------------------------------- en voyage
-
-/** Deux ou trois coquillages sur le sable (coquilles Saint-Jacques, nacrées). */
-function shells(keep, seed = 1) {
-  const g = new THREE.Group();
-  const r = seeded(seed);
-  const geo = keep(new THREE.SphereGeometry(0.035, 12, 6, 0, Math.PI, 0, Math.PI / 2));
-  const cols = [0xf2d8c8, 0xf6e6d4, 0xe8b8a0];
-  for (let i = 0; i < 3; i++) {
-    const m = new THREE.Mesh(geo, std(keep, cols[i], { roughness: 0.45 }));
-    m.scale.set(1, 0.35, 1.1);
-    m.rotation.set(-Math.PI / 2 + 0.2, r() * 6, 0);
-    m.position.set((r() - 0.5) * 0.18, 0.005, (r() - 0.5) * 0.12);
-    g.add(m);
-  }
-  return shade(g);
-}
-
-/** Un petit crabe rouge qui marche de côté, s'arrête, repart. */
-function crab(keep) {
-  const g = new THREE.Group();
-  const b = new THREE.Group();
-  g.add(b);
-  const red = std(keep, 0xd2482a, { roughness: 0.5 });
-  const dark = std(keep, 0x1a1410, { roughness: 0.3 });
-  const body = new THREE.Mesh(keep(new THREE.SphereGeometry(0.035, 12, 8)), red);
-  body.scale.set(1.3, 0.55, 1);
-  body.position.y = 0.025;
-  b.add(body);
-  const claw = keep(new THREE.SphereGeometry(0.014, 8, 6));
-  const leg = keep(new THREE.CylinderGeometry(0.003, 0.003, 0.035, 4));
-  for (const s of [-1, 1]) {
-    const c = new THREE.Mesh(claw, red);
-    c.scale.set(1, 0.7, 1.4);
-    c.position.set(s * 0.045, 0.03, 0.035);
-    b.add(c);
-    const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.005, 6, 4)), dark);
-    e.position.set(s * 0.012, 0.048, 0.025);
-    b.add(e);
-    for (let i = 0; i < 3; i++) {
-      const l = new THREE.Mesh(leg, red);
-      l.position.set(s * 0.045, 0.012, -0.015 + i * 0.015);
-      l.rotation.z = s * 1.1;
-      b.add(l);
-    }
-  }
-  let t = Math.random() * 6;
-  g.userData.step = (dt) => {
-    t += dt;
-    const k = t % 6;
-    const walk = k < 1.6 || (k > 3 && k < 4.6);
-    const ph = k < 3 ? Math.min(1, k / 1.6) : Math.max(0, 1 - (k - 3) / 1.6);
-    b.position.x = (ph - 0.5) * 0.25;
-    b.position.y = walk ? Math.abs(Math.sin(t * 18)) * 0.004 : 0;
-  };
-  return shade(g);
-}
-
-/** Une mouette posée (blanche, ailes grises, bec jaune), qui tourne la tête. */
-function gull(keep) {
-  const g = new THREE.Group();
-  const white = std(keep, 0xf6f6f2);
-  const grey = std(keep, 0x9aa2aa);
-  const yel = std(keep, 0xf0c03a);
-  const orange = std(keep, 0xe8904a);
-  const dark = std(keep, 0x1a1410, { roughness: 0.3 });
-  const body = new THREE.Mesh(keep(new THREE.SphereGeometry(0.06, 12, 10)), white);
-  body.scale.set(1.6, 1, 1);
-  body.position.y = 0.09;
-  g.add(body);
-  for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(keep(new THREE.BoxGeometry(0.17, 0.02, 0.05)), grey);
-    w.position.set(-0.03, 0.11, s * 0.05);
-    w.rotation.z = 0.15;
-    g.add(w);
-    const l = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4)), orange);
-    l.position.set(0, 0.025, s * 0.02);
-    g.add(l);
-  }
-  const head = new THREE.Group();
-  head.position.set(0.09, 0.15, 0);
-  g.add(head);
-  head.add(new THREE.Mesh(keep(new THREE.SphereGeometry(0.035, 10, 8)), white));
-  const beak = new THREE.Mesh(keep(new THREE.ConeGeometry(0.009, 0.045, 6)), yel);
-  beak.rotation.z = -Math.PI / 2;
-  beak.position.x = 0.045;
-  head.add(beak);
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(keep(new THREE.SphereGeometry(0.005, 6, 4)), dark);
-    e.position.set(0.02, 0.01, s * 0.025);
-    head.add(e);
-  }
-  let t = Math.random() * 4;
-  g.userData.step = (dt) => {
-    t += dt;
-    head.rotation.y = Math.sin(t * 0.7) * 0.6;
-  };
-  return shade(g);
-}
-
-/** Un rocher (gris, ou rouge pour le bush). */
-function rock(keep, seed = 1, color = 0x8a8a86) {
-  const g = new THREE.Group();
-  const mt = std(keep, color, { roughness: 1, flatShading: true });
-  const m = new THREE.Mesh(keep(lumpy(new THREE.IcosahedronGeometry(0.2, 1), 0.035, seed % 7, 9)), mt);
-  m.scale.set(1.4, 0.8, 1.1);
-  m.position.y = 0.12;
-  g.add(m);
-  const m2 = new THREE.Mesh(keep(lumpy(new THREE.IcosahedronGeometry(0.1, 1), 0.02, seed % 5, 9)), mt);
-  m2.position.set(0.24, 0.06, 0.08);
-  g.add(m2);
-  return shade(g);
-}
-
-/** Un petit sapin (deux étages de branches). */
-function smallFir(keep) {
-  const g = new THREE.Group();
-  const green = std(keep, 0x2f5a3a, { flatShading: true });
-  const t = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.03, 0.04, 0.25, 6)), std(keep, 0x5b4330));
-  t.position.y = 0.12;
-  g.add(t);
-  for (const [y, r, h] of [[0.4, 0.32, 0.45], [0.68, 0.22, 0.4]]) {
-    const c = new THREE.Mesh(keep(new THREE.ConeGeometry(r, h, 8)), green);
-    c.position.y = y;
-    g.add(c);
-  }
-  return shade(g);
-}
-
-/** Une lanterne de pierre japonaise. */
-function stoneLantern(keep) {
-  const g = new THREE.Group();
-  const stone = std(keep, 0x9a968c, { roughness: 1 });
-  const add = (geo, y) => {
-    const m = new THREE.Mesh(keep(geo), stone);
-    m.position.y = y;
-    g.add(m);
-    return m;
-  };
-  add(new THREE.CylinderGeometry(0.13, 0.15, 0.08, 8), 0.04);
-  add(new THREE.CylinderGeometry(0.045, 0.05, 0.3, 8), 0.23);
-  add(new THREE.BoxGeometry(0.22, 0.05, 0.22), 0.4);
-  add(new THREE.BoxGeometry(0.15, 0.13, 0.15), 0.49);
-  const roof = add(new THREE.ConeGeometry(0.2, 0.12, 4), 0.61);
-  roof.rotation.y = Math.PI / 4;
-  add(new THREE.SphereGeometry(0.03, 8, 6), 0.69);
-  return shade(g);
-}
-
-/** Une amphore en terre cuite. */
-function amphora(keep) {
-  const pts = [[0, 0], [0.08, 0], [0.16, 0.12], [0.17, 0.25], [0.12, 0.38], [0.06, 0.44], [0.065, 0.5], [0.08, 0.52]].map(([x, y]) => new THREE.Vector2(x, y));
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 18)), std(keep, 0xc4683e, { roughness: 0.95, side: THREE.DoubleSide })));
-  return shade(g);
-}
-
-// ---------------------------------------------------------------- accrochés (au mur, à un poteau) : face vers +z
-
-/** Un fer à cheval porte-bonheur, cloué, les branches en haut. */
-function horseshoe(keep) {
-  const g = new THREE.Group();
-  const m = new THREE.Mesh(keep(new THREE.TorusGeometry(0.065, 0.014, 6, 18, Math.PI * 1.55)), std(keep, 0x5a5a5e, { roughness: 0.5, metalness: 0.6 }));
-  // (l'ouverture en haut : l'arc commence à droite, tourne par le bas)
-  m.rotation.z = Math.PI / 2 + Math.PI * 0.225;
-  m.position.set(0, 0.08, 0.016);
-  m.scale.set(1, 1.1, 1);
-  g.add(m);
-  const nail = new THREE.Mesh(keep(new THREE.SphereGeometry(0.008, 6, 4)), std(keep, 0x3a3a3e));
-  nail.position.set(0, 0.16, 0.012);
-  g.add(nail);
-  return shade(g);
-}
-
-/** Un licol pendu à son crochet, la longe enroulée dessous. */
-function halterHook(keep, seed = 1) {
-  const g = new THREE.Group();
-  const r = seeded(seed);
-  const strap = std(keep, [0x3a78d8, 0xd84a8a, 0x2a9a6a][Math.floor(r() * 3)], { roughness: 0.6 });
-  const rope = std(keep, 0xe8dcc0, { roughness: 0.9 });
-  const metal = std(keep, 0x9aa2aa, { roughness: 0.35, metalness: 0.8 });
-  const hook = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 6)), metal);
-  hook.rotation.x = Math.PI / 2;
-  hook.position.set(0, 0.48, 0.04);
-  g.add(hook);
-  const loop = new THREE.Mesh(keep(new THREE.TorusGeometry(0.11, 0.012, 5, 18)), strap);
-  loop.scale.set(0.8, 1.25, 0.4);
-  loop.position.set(0, 0.36, 0.05);
-  g.add(loop);
-  const nose = new THREE.Mesh(keep(new THREE.TorusGeometry(0.07, 0.012, 5, 16)), strap);
-  nose.scale.set(1, 0.7, 0.5);
-  nose.position.set(0, 0.24, 0.06);
-  g.add(nose);
-  const coil = new THREE.Mesh(keep(new THREE.TorusGeometry(0.08, 0.016, 5, 18)), rope);
-  coil.scale.set(1, 1.3, 0.5);
-  coil.position.set(0.02, 0.12, 0.07);
-  g.add(coil);
-  return shade(g);
-}
-
-/** Un nichoir en bois (toit à deux pans, trou rond, perchoir). */
-function birdhouse(keep) {
-  const g = new THREE.Group();
-  const wood = std(keep, 0xb08a5a, { roughness: 0.9 });
-  const roofM = std(keep, 0x7a3a2a, { roughness: 0.8 });
-  const b = new THREE.Mesh(keep(new THREE.BoxGeometry(0.15, 0.18, 0.13)), wood);
-  b.position.set(0, 0.1, 0.07);
-  g.add(b);
-  for (const s of [-1, 1]) {
-    const rf = new THREE.Mesh(keep(new THREE.BoxGeometry(0.12, 0.015, 0.16)), roofM);
-    rf.position.set(s * 0.045, 0.215, 0.07);
-    rf.rotation.z = -s * 0.6;
-    g.add(rf);
-  }
-  const hole = new THREE.Mesh(keep(new THREE.CircleGeometry(0.022, 12)), std(keep, 0x1a1410));
-  hole.position.set(0, 0.13, 0.137);
-  g.add(hole);
-  const perch = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 5)), wood);
-  perch.rotation.x = Math.PI / 2;
-  perch.position.set(0, 0.085, 0.155);
-  g.add(perch);
-  return shade(g);
-}
-
-/** Un petit tableau (un pré, une colline, le soleil). */
-function picture(keep, seed = 1) {
-  const g = new THREE.Group();
-  const r = seeded(seed);
-  const which = Math.floor(r() * 3);
-  const tex = keep(canvasTex(64, 48, (c) => {
-    c.fillStyle = ['#9ccbe8', '#f2c08a', '#b8d8f0'][which];
-    c.fillRect(0, 0, 64, 48);
-    c.fillStyle = ['#7ab050', '#d8884a', '#5a9a5a'][which];
-    c.beginPath();
-    c.ellipse(20, 48, 40, 20, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#5a8a3c';
-    c.beginPath();
-    c.ellipse(52, 50, 30, 14, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#f6d23c';
-    c.beginPath();
-    c.arc(48, 12, 6, 0, Math.PI * 2);
-    c.fill();
-  }, { repeat: false, key: `cadre|${which}` }));
-  const frame = new THREE.Mesh(keep(new THREE.BoxGeometry(0.32, 0.25, 0.02)), std(keep, [0x8a5a2a, 0xd8b24a, 0xf2ece0][which], { roughness: 0.6 }));
-  frame.position.set(0, 0.125, 0.01);
-  g.add(frame);
-  const canvas = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.27, 0.2)), std(keep, 0xffffff, { map: tex, roughness: 0.9 }));
-  canvas.position.set(0, 0.125, 0.021);
-  g.add(canvas);
-  return shade(g);
-}
-
-/** Une botte de carottes pendue à un clou par ses fanes, la ficelle autour (le lapin la regarde). */
-function carrots(keep, seed = 1) {
-  const g = new THREE.Group();
-  const r = seeded(seed);
-  const orange = std(keep, 0xf08a2a, { roughness: 0.7 });
-  const green = std(keep, 0x4f9a3a, { roughness: 0.8 });
-  const twine = std(keep, 0xc8b48a, { roughness: 1 });
-  const root = keep(new THREE.ConeGeometry(0.017, 0.11, 8));
-  const top = keep(new THREE.ConeGeometry(0.009, 0.06, 5));
-  // (en éventail sous la ficelle, la pointe en bas)
-  for (let i = 0; i < 4; i++) {
-    const a = (i - 1.5) * 0.24 + (r() - 0.5) * 0.08;
-    const pv = new THREE.Group();
-    pv.position.set(0, 0.135, 0.03);
-    pv.rotation.z = a;
-    g.add(pv);
-    const c = new THREE.Mesh(root, orange);
-    c.rotation.z = Math.PI;
-    c.position.y = -0.065;
-    pv.add(c);
-    const f = new THREE.Mesh(top, green);
-    f.position.set((r() - 0.5) * 0.01, 0.028, 0);
-    f.rotation.z = (r() - 0.5) * 0.5;
-    pv.add(f);
-  }
-  const knot = new THREE.Mesh(keep(new THREE.TorusGeometry(0.019, 0.004, 4, 12)), twine);
-  knot.rotation.x = Math.PI / 2;
-  knot.position.set(0, 0.145, 0.03);
-  g.add(knot);
-  const line = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.002, 0.002, 0.05, 4)), twine);
-  line.position.set(0, 0.18, 0.017);
-  line.rotation.x = 0.5;
-  g.add(line);
-  const nail = new THREE.Mesh(keep(new THREE.SphereGeometry(0.005, 6, 4)), std(keep, 0x3a3a3e));
-  nail.position.set(0, 0.203, 0.005);
-  g.add(nail);
-  return lit(g);
-}
-
-/** Une cloche de vache pendue à sa courroie de cuir. */
-function cowbell(keep) {
-  const g = new THREE.Group();
-  const strap = new THREE.Mesh(keep(new THREE.TorusGeometry(0.09, 0.012, 4, 16, Math.PI)), std(keep, 0x6a3a1a, { roughness: 0.8 }));
-  strap.rotation.z = Math.PI;
-  strap.position.set(0, 0.3, 0.04);
-  strap.scale.set(0.8, 1, 0.3);
-  g.add(strap);
-  const pts = [[0, 0.2], [0.035, 0.2], [0.05, 0.14], [0.065, 0.06], [0.07, 0.05]].map(([x, y]) => new THREE.Vector2(x, y));
-  const bell = new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 14)), std(keep, 0xb08a3a, { roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide }));
-  bell.position.set(0, 0.02, 0.07);
-  g.add(bell);
   return shade(g);
 }
 
@@ -845,6 +269,9 @@ function farHens(keep, seed = 1) {
   return g;
 }
 
+const BALLS = ['#b9c33a', '#c4523f', '#4f7fb5'];
+const BUTTERFLIES = ['tortue', 'azure', 'pieride'];
+
 /** Le modèle de cet objet. seed : les petites variations (la couleur de la balle, les fleurs). */
 export function extraModel(kind, keep, seed = 1, opts = {}) {
   const r = seeded(seed);
@@ -855,7 +282,7 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
       const f = pitchfork(keep);
       f.rotation.x = -0.22; // (appuyée contre le mur, les dents au sol)
       g.add(f);
-      return shade(g);
+      return g;
     }
     case 'oiseau': {
       const b = createSmallBird({ mode: 'perch', rand: r, keep });
@@ -867,27 +294,27 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
       g.userData.step = (dt) => b.userData.step(dt);
       return g;
     }
-    case 'fleurs': return flowers(keep, seed);
+    case 'fleurs': return wildflowers(keep, seed);
     case 'seau': return tippedBucket(keep);
     case 'poule': return createHen({ coat: r() < 0.6 ? 'rousse' : 'blanche', rand: r, keep }) ?? hen(keep);
-    case 'botte': return shade(strawBale(keep, { w: 0.9, h: 0.4, d: 0.48, seed: 4 + (seed % 5) }));
+    case 'botte': return strawBale(keep, { seed: 4 + (seed % 5) });
     case 'arrosoir': return wateringCan(keep);
-    case 'balle': return ball(keep, [0xd8403a, 0x3a78d8, 0xf0b42a][Math.floor(r() * 3)]);
-    case 'papillon': return butterfly(keep, [0xf4b23c, 0x6ab0f0, 0xf6f6f0][Math.floor(r() * 3)]);
+    case 'balle': return toyBall(keep, BALLS[Math.floor(r() * BALLS.length)]);
+    case 'papillon': return butterfly(keep, BUTTERFLIES[Math.floor(r() * BUTTERFLIES.length)]);
     case 'pot': return flowerPot(keep, seed);
-    case 'coquillage': return shells(keep, seed);
+    case 'coquillage': return seaShells(keep, seed);
     case 'crabe': return crab(keep);
     case 'mouette': return gull(keep);
-    case 'rocher': return rock(keep, seed, opts.red ? 0xb8603a : 0x8a8a86);
-    case 'sapin': return smallFir(keep);
+    case 'rocher': return boulder(keep, seed, { isRed: Boolean(opts.red) });
+    case 'sapin': return smallFir(keep, seed);
     case 'lanterne': return stoneLantern(keep);
     case 'amphore': return amphora(keep);
-    case 'fer': return horseshoe(keep);
-    case 'licol': return halterHook(keep, seed);
+    case 'fer': return luckyHorseshoe(keep);
+    case 'licol': return hungHalter(keep, seed);
     case 'nichoir': return birdhouse(keep);
     case 'cadre': return picture(keep, seed);
     case 'cloche': return cowbell(keep);
-    case 'carottes': return carrots(keep, seed);
+    case 'carottes': return hungCarrots(keep, seed);
     case 'souris': return mouse(keep);
     case 'escargot': return snail(keep);
     case 'poulailler': return farHens(keep, seed);
@@ -909,8 +336,8 @@ export function extraModel(kind, keep, seed = 1, opts = {}) {
       // (deux papillons qui volettent ensemble d'un bord à l'autre, juste derrière lui)
       const g = new THREE.Group();
       const birds = [];
-      for (const [i, c] of [0xf4b23c, 0x6ab0f0].entries()) {
-        const b = butterfly(keep, c);
+      for (const [i, kind] of BUTTERFLIES.slice(0, 2).entries()) {
+        const b = butterfly(keep, kind);
         b.userData.range = 0.08;
         b.userData.off = new THREE.Vector3(i * 0.18, i * 0.1, i * 0.12);
         b.userData.ph = 0;

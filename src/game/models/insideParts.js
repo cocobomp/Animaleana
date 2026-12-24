@@ -8,6 +8,7 @@ import { add } from './interiorKit.js';
 export const PANEL_H = 1.05; // hauteur du lambris (m)
 export const PANEL_TILE = 1.1; // largeur d'une répétition du lambris (m)
 export const ATTIC = 2.6; // (m) le mur continue au-dessus des solives, dans l'ombre du toit
+export const WINDOW = { w: 0.95, h: 1.0, y: 1.95 };
 export const UP = new THREE.Vector3(0, 1, 0);
 
 /** Les côtés : place du mur, et de combien il tourne pour que +z regarde la pièce. */

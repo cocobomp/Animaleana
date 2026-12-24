@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { treatGame, drawCountZone } from './food.js';
 import { withLogic } from './care3d.js';
 import { handModel, aimHand, avatarHand } from '../../game/care/props.js';
-import { farmTreat } from '../../game/care/barnProps.js';
+import { farmTreat } from '../../game/care/objects/farmTreats.js';
 import { callOut } from './farm3d.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

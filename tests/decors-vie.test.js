@@ -101,6 +101,7 @@ describe('le petit plus de chaque lieu (pur)', () => {
 
 describe('ce qui bouge tient toute sa course dans la place vérifiée', () => {
   it('la poule, le papillon, la souris, l\'escargot, le crabe, le rouge-gorge, les poules au loin : jamais plus loin de leur place que leur taille', () => {
+    fakeDocument();
     const keep = bag();
     const b = new THREE.Box3();
     // (le rouge-gorge et les poules au loin : les autres objets les comptent à leur vraie taille, sauts et promenade compris)

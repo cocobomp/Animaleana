@@ -11,9 +11,11 @@
 import * as THREE from 'three';
 import { mat, add, WallKit, gableRoof, gables, plateTexture } from './interiorKit.js';
 import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
-import { furnish, surfaceMaterial } from './furnitureKit.js';
+import { surfaceMaterial } from './furnitureKit.js';
+import { CHEST } from './house/bedroomThings.js';
+import { BOOKCASE, COATS, STOVE } from './house/livingThings.js';
+import { bedRoom, kitchenRoom, livingRoom } from './house/rooms.js';
 import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
-import { rugTexture } from './insideTextures.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
@@ -21,7 +23,6 @@ export const HOUSE_D = 7;
 const H = 2.8;
 const CUT = 1.3;
 const PANEL = 0xc9d3c4; // lambris peint, vert tilleul
-const BOOK_ROWS = [0.55, 0.92, 1.29]; // hauteur des rayons de la bibliothèque (m)
 
 export function houseRooms() {
   return [
@@ -126,128 +127,11 @@ export function houseModel(label) {
   roof.position.y = H;
   upper.add(roof);
 
-  // ------------------------------------------------ salon
-  const living = new THREE.Group();
-  detail.add(living);
-  add(living, new THREE.BoxGeometry(2.4, 0.02, 1.8), mat(0xa85c4a, 1, { map: rugTexture() }), [2.6, 0.15, 1.5], null, false); // tapis
-  // Canapé, fauteuil, table basse, bibliothèque et plantes : vrais meubles (Poly Haven), formes simples en attendant.
-  living.add(furnish(new THREE.Group(), [
-    { key: 'sofa', at: [4.5, 0.14, 1.5], rot: -Math.PI / 2, scale: 1.2 },
-    { key: 'armchair', at: [1.25, 0.14, 2.55], rot: 2.3, scale: 0.95 },
-    { key: 'coffee_table', at: [2.75, 0.14, 1.5], scale: [0.62, 0.95, 0.5] },
-    { key: 'bookshelf', at: [0.4, 0.14, -0.15], scale: [0.95, 0.9, 0.62] },
-    { key: 'plant', at: [4.55, 0.14, -0.1], scale: 3.2 },
-    { key: 'plant', at: [-1.15, 0.14, 3.1], scale: 2.6, rot: 1.2 },
-  ]));
-  // Livres sur les rayons de la bibliothèque (une rangée par rayon).
-  const bookColors = [0x8f3f34, 0x3d5f7a, 0xb08a42, 0x4f6f4c, 0x67486a, 0xcfc4ae];
-  const books = new THREE.Group();
-  living.add(books);
-  BOOK_ROWS.forEach((y, r) => {
-    for (let k = 0; k < 7; k++) {
-      const hh = 0.24 + ((k + r) % 3) * 0.03;
-      add(books, new THREE.BoxGeometry(0.1, hh, 0.2), mat(bookColors[(k + r * 2) % 6], 0.8), [-0.05 + k * 0.13 - (r % 2) * 0.1, y + hh / 2, -0.15], [0, 0, k === 6 ? 0.25 : 0], false);
-    }
-  });
-  bakeMeshes(books);
-  // Lampadaire.
-  add(living, new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), mat(0x333333, 0.4, { metalness: 0.6 }), [4.5, 0.88, 3.1]);
-  const lampMat = mat(0xfff3d0, 0.4, { emissive: 0xffd27a, emissiveIntensity: 0 });
-  add(living, new THREE.CylinderGeometry(0.15, 0.25, 0.3, 14, 1, true), lampMat, [4.5, 1.7, 3.1], null, false);
-  // Coin des animaux : panier (celui d'un de tes animaux : PetBedRoom.js homeBasket) et gamelles.
-  const basket = new THREE.Group();
-  living.add(basket);
-  basket.position.set(-0.9, 0.14, 0.14);
-  const bowls = new THREE.Group();
-  living.add(bowls);
-  for (const [x, c] of [[-0.05, 0xd94a3a], [0.35, 0x3a78d9]]) {
-    add(bowls, new THREE.CylinderGeometry(0.16, 0.12, 0.09, 14), mat(c, 0.5), [x, 0.18, -0.12]);
-  }
-  add(bowls, new THREE.CylinderGeometry(0.11, 0.11, 0.02, 12), mat(0x7a5532, 1), [-0.05, 0.22, -0.12], null, false);
-  add(bowls, new THREE.CylinderGeometry(0.11, 0.11, 0.02, 12), mat(0x7ab8e0, 0.1), [0.35, 0.22, -0.12], null, false);
-  // Saleté du salon : poils et jouets qui traînent.
-  const livingDirt = new THREE.Group();
-  detail.add(livingDirt);
-  const furMat = mat(0xb8a088, 1);
-  const toyMats = [mat(0xe0c040, 0.6), mat(0xd94a3a, 0.6), mat(0x4ab07a, 0.6)];
-  for (let k = 0; k < 12; k++) {
-    const x = -1.1 + ((k * 0.73) % 5.4);
-    const z = 0.0 + ((k * 1.37) % 3.2);
-    const toy = k % 4 === 0;
-    const m = toy
-      ? add(livingDirt, new THREE.SphereGeometry(0.09, 10, 8), toyMats[k % 3], [x, 0.23, z])
-      : add(livingDirt, new THREE.SphereGeometry(0.1, 6, 4), furMat, [x, 0.16, z], null, false);
-    if (!toy) m.scale.set(1.4, 0.3, 1);
-    m.userData.threshold = 20 + ((k * 37) % 70);
-  }
-
-  // ------------------------------------------------ cuisine
-  const kitchen = new THREE.Group();
-  detail.add(kitchen);
-  add(kitchen, new THREE.BoxGeometry(4.5, 0.9, 0.62), mat(0xe9e4da, 0.6), [2.45, 0.58, -3.12]);
-  // Façades des placards : une porte tous les 56 cm, sa moulure et son bouton ; crédence de carreaux.
-  const doorMat = mat(0xb9c6b8, 0.6);
-  const panelMat = mat(0xc9d3c6, 0.6);
-  const knobMat = mat(0xa8823e, 0.35, { metalness: 0.7 });
-  for (let k = 0; k < 8; k++) {
-    const x = 0.48 + k * 0.563;
-    add(kitchen, new THREE.BoxGeometry(0.53, 0.76, 0.03), doorMat, [x, 0.6, -2.8], null, false);
-    add(kitchen, new THREE.BoxGeometry(0.4, 0.6, 0.02), panelMat, [x, 0.6, -2.782], null, false);
-    add(kitchen, new THREE.SphereGeometry(0.018, 8, 6), knobMat, [x + (k % 2 ? -0.21 : 0.21), 0.86, -2.77], null, false);
-  }
-  add(kitchen, new THREE.BoxGeometry(4.6, 0.34, 0.02), surfaceMaterial('carrelage', 6, 0.45, { tint: 0xc9d6d2, roughness: 0.3 }), [2.45, 1.25, -3.36], null, false);
-  for (const y of [1.0, 1.75]) add(kitchen, new THREE.BoxGeometry(0.03, 0.3, 0.03), knobMat, [-0.64, y, -2.68], null, false); // poignées du frigo
-  add(kitchen, new THREE.BoxGeometry(4.6, 0.06, 0.68), mat(0x6e5a48, 0.5), [2.45, 1.05, -3.12]);
-  add(kitchen, new THREE.BoxGeometry(0.7, 0.05, 0.45), mat(0xb8c0c6, 0.2, { metalness: 0.8 }), [1.6, 1.07, -3.1], null, false); // évier
-  add(kitchen, new THREE.CylinderGeometry(0.02, 0.02, 0.35, 8), mat(0xb8c0c6, 0.2, { metalness: 0.8 }), [1.6, 1.25, -3.35]);
-  add(kitchen, new THREE.BoxGeometry(0.75, 0.04, 0.55), mat(0x222222, 0.4), [3.6, 1.09, -3.1], null, false); // plaques
-  for (const x of [3.42, 3.78]) add(kitchen, new THREE.CylinderGeometry(0.12, 0.12, 0.01, 14), mat(0x444444, 0.5), [x, 1.12, -3.1], null, false);
-  add(kitchen, new THREE.BoxGeometry(0.8, 1.9, 0.7), mat(0xf4f4f1, 0.4), [-0.95, 1.08, -3.05]); // frigo
-  bakeMeshes(kitchen);
-  const dining = furnish(new THREE.Group(), [
-    { key: 'table', at: [0.6, 0.14, -1.8], rot: Math.PI / 2, scale: [0.42, 0.75, 0.82] },
-    { key: 'chair', at: [0.6, 0.14, -1.12], rot: Math.PI, scale: 0.82 },
-    { key: 'chair', at: [0.6, 0.14, -2.5], scale: 0.82 },
-  ]);
-  kitchen.add(dining);
-  const kitchenDirt = new THREE.Group();
-  detail.add(kitchenDirt);
-  const plateMat = mat(0xf5f5f0, 0.3);
-  const crumbs = mat(0x9a6a3a, 1);
-  for (let k = 0; k < 5; k++) {
-    const m = add(kitchenDirt, new THREE.CylinderGeometry(0.16, 0.12, 0.03, 14), plateMat, [1.15 - (k % 2) * 0.05, 1.11 + k * 0.035, -2.85]);
-    m.userData.threshold = 25 + k * 14;
-  }
-  for (let k = 0; k < 2; k++) {
-    const m = add(kitchenDirt, new THREE.CylinderGeometry(0.16, 0.12, 0.03, 14), plateMat, [0.35 + k * 0.5, 0.85, -1.8]);
-    m.userData.threshold = 50 + k * 20;
-    const c = add(kitchenDirt, new THREE.SphereGeometry(0.06, 6, 4), crumbs, [0.35 + k * 0.5, 0.88, -1.8], null, false);
-    c.userData.threshold = 50 + k * 20;
-  }
-
-  // ------------------------------------------------ chambre
-  const bedroom = new THREE.Group();
-  detail.add(bedroom);
-  add(bedroom, new THREE.BoxGeometry(1.6, 0.4, 2.2), mat(0x7a5532, 0.7), [-3.4, 0.33, -2.3]);
-  add(bedroom, new THREE.BoxGeometry(1.6, 0.9, 0.1), mat(0x6a4426, 0.7), [-3.4, 0.6, -3.38]);
-  add(bedroom, new THREE.BoxGeometry(1.5, 0.16, 2.05), mat(0xf4f1ea, 1), [-3.4, 0.6, -2.28]);
-  add(bedroom, new THREE.BoxGeometry(0.6, 0.12, 0.35), mat(0xffffff, 1), [-3.75, 0.72, -3.05]);
-  add(bedroom, new THREE.BoxGeometry(0.6, 0.12, 0.35), mat(0xffffff, 1), [-3.05, 0.72, -3.05]);
-  const blanket = add(bedroom, new THREE.BoxGeometry(1.56, 0.06, 1.4), mat(0x3f7cc4, 0.95), [-3.4, 0.71, -1.95]);
-  bedroom.add(furnish(new THREE.Group(), [{ key: 'nightstand', at: [-4.5, 0.14, -3.05], scale: 0.85 }, { key: 'plant', at: [-1.95, 0.14, -3.1], scale: 3 }]));
-  const bedLamp = add(bedroom, new THREE.ConeGeometry(0.14, 0.22, 12, 1, true), lampMat, [-4.5, 0.85, -3.05], null, false);
-  bedLamp.userData.lamp = true;
-  const wardrobe = new THREE.Group();
-  bedroom.add(wardrobe);
-  furnish(wardrobe, [{ key: 'wardrobe', at: [-4.55, 0.14, 2.4], rot: Math.PI / 2, scale: [1.25, 0.8, 0.85] }]);
-  add(bedroom, new THREE.BoxGeometry(1.6, 0.02, 1.2), mat(0x8a9f7c, 1, { map: rugTexture() }), [-3.3, 0.15, 0.2], null, false); // tapis
-  const bedroomDirt = new THREE.Group();
-  detail.add(bedroomDirt);
-  const clothes = [mat(0xc23b2b, 1), mat(0x2d3a4f, 1), mat(0xe0b040, 1)];
-  for (let k = 0; k < 4; k++) {
-    const m = add(bedroomDirt, new THREE.BoxGeometry(0.45, 0.04, 0.3), clothes[k % 3], [-4.2 + k * 0.6, 0.17, -0.4 + (k % 2) * 1.1], [0, k * 0.7, 0], false);
-    m.userData.threshold = 25 + k * 15;
-  }
+  // Les pièces, meublées (house/rooms.js).
+  const lampMat = mat(0xfff3d0, 0.4, { emissive: 0xffd27a, emissiveIntensity: 0, side: THREE.DoubleSide });
+  const { living, basket, bowls, fire, dirt: livingDirt } = livingRoom(detail, lampMat);
+  const { kitchen, dirt: kitchenDirt } = kitchenRoom(detail);
+  const { bedroom, wardrobe, blanket, dirt: bedroomDirt } = bedRoom(detail, lampMat);
 
   // Radiateurs (amélioration « chauffage ») et robot aspirateur.
   const heaters = new THREE.Group();
@@ -264,11 +148,14 @@ export function houseModel(label) {
   kit.rects.push(
     { lx: 4.6, lz: 1.5, hx: 0.5, hz: 1.15 },
     { lx: 2.45, lz: -3.12, hx: 2.3, hz: 0.35 },
-    { lx: -0.95, lz: -3.05, hx: 0.42, hz: 0.38 },
+    { lx: -0.95, lz: -3.03, hx: 0.4, hz: 0.38 },
     { lx: 0.6, lz: -1.8, hx: 0.6, hz: 0.45 },
     { lx: -3.4, lz: -2.3, hx: 0.82, hz: 1.12 },
+    { lx: CHEST.x, lz: CHEST.z, hx: 0.6, hz: 0.24 },
     { lx: -4.6, lz: 2.4, hx: 0.33, hz: 0.67 },
-    { lx: 0.4, lz: -0.25, hx: 0.67, hz: 0.2 },
+    { lx: BOOKCASE.x, lz: BOOKCASE.z - 0.1, hx: 0.67, hz: 0.2 },
+    { lx: STOVE.x + 0.3, lz: STOVE.z, hx: 0.62, hz: 0.3 },
+    { lx: COATS.x, lz: COATS.z, hx: 0.24, hz: 0.24 },
   );
 
   bakeMeshes(inner);
@@ -291,7 +178,8 @@ export function houseModel(label) {
         { name: 'carrelage', x0: -1.5, x1: 5, z0: -3.5, z1: -0.5, tile: 1.08, tint: 0xd9d5cb },
       ],
       windows: windowsBySide(windows, D), caps: partitionCaps(partitions),
-      sconces: { back: [[0.55, 0, 1.95], [3.9, 0, 1.95]], left: [[0, 0.6, 1.95]], right: [[0, 0.1, 1.95], [0, 2.9, 1.95]] },
+      sconces: { back: [[3.16, 0, 1.95]], left: [[0, 0.6, 1.95]], right: [[0, -2.75, 1.95], [0, 2.9, 1.95]] },
+      pools: [[4.5, 3.0, 1.7], [STOVE.x, STOVE.z + 0.75, 1.3], [-4.3, -2.4, 1.1]], // (le lampadaire, le poêle, la lampe de chevet)
       pictures: {
         back: [{ x: -0.95, y: 2.35, size: 0.34, kind: 'clock' }, { x: -4.4, y: 1.9, size: 0.5, kind: 'horse' }],
         right: [{ z: -1.6, y: 1.85, size: 0.5, kind: 'hills' }], left: [{ z: 1.6, y: 1.85, size: 0.55, kind: 'hills' }],
@@ -302,15 +190,16 @@ export function houseModel(label) {
     doorHinge,
     basket,
     blanket,
+    fire,
     heaters,
     robot,
     dirt: { living: livingDirt, kitchen: kitchenDirt, bedroom: bedroomDirt },
     spots: {
       living: { obj: living, lx: 2.6, lz: 2.6 },
-      bowls: { obj: bowls, lx: 0.15, lz: 0.5 },
+      bowls: { obj: bowls, lx: 0.0, lz: 0.5 },
       basket: { obj: basket, lx: -0.6, lz: 0.7 },
       kitchen: { obj: kitchen, lx: 1.6, lz: -2.4 },
-      bed: { obj: bedroom, lx: -2.6, lz: -0.8 },
+      bed: { obj: bedroom, lx: -2.45, lz: -0.8 },
       wardrobe: { obj: wardrobe, lx: -3.8, lz: 2.4 },
     },
     rects: kit.rects,

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 import { getModel, instantiateGltf } from '../assets.js';
-import { handSleeve } from './handSleeve.js';
+import { endUnderCuff, handSleeve } from './handSleeve.js';
 
 export const HAND_KEY = 'hand';
 
@@ -86,6 +86,7 @@ export function realHand(keep, { skin, sleeve, size, forearm, fade }, gltf = get
   });
   keep(mesh.material); // (la copie faite par instantiateGltf)
   mesh.material = keep(skinMaterial(mesh, skin, gltf.scene.userData.gain ?? 1));
+  if (fade) endUnderCuff(mesh.material, forearm);
   mesh.frustumCulled = false; // (sa boîte est celle de la main ouverte)
   keep(mesh.skeleton);
   scene.scale.setScalar(size);

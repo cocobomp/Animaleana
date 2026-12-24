@@ -8,14 +8,16 @@ import * as THREE from 'three';
 import { add, indoorMaterial, mat } from './interiorKit.js';
 import { apron } from './insideApron.js';
 import { fadeTexture, wearTexture } from './insideFabrics.js';
-import { ATTIC, PANEL_H, PANEL_TILE, SIDES, UP, face } from './insideParts.js';
+import { daylight, lightPools, sconce } from './insideLights.js';
+import { ATTIC, PANEL_H, PANEL_TILE, SIDES, UP, WINDOW, face } from './insideParts.js';
 import {
   PICTURES, blotTexture, edgeTexture, glowTexture, outdoorTexture, panelTexture, pictureTexture, shaftTexture, sunPatchTexture,
 } from './insideTextures.js';
 import { bakeMeshes } from './tackModels.js';
 
 const JOIST_STEP = 1.05;
-const WINDOW = { w: 0.95, h: 1.0, y: 1.95 };
+const EAVES = ['back', 'front']; // les murs de façade (les deux autres : les pignons)
+const ROOF = { pitch: 0.92, len: 3 }; // la pente du toit vu de dessous (radians), et ce qu'on en voit (m)
 const BACKDROP = 0x1e1a17;
 const DUST = 14; // grains par fenêtre
 const CREASE = 1.1; // (m) l'ombre au pied d'un mur
@@ -31,6 +33,7 @@ function shellMaterials(o) {
     wall: (o.planks ? indoorMaterial('planks', o.paint, { rotate: true, relief: 0.8, roughness: 0.85 }) : indoorMaterial('plaster', o.paint, { relief: 0.35, roughness: 0.95 })) ?? mat(o.paint, 0.95),
     panel: new THREE.MeshStandardMaterial({ map: panelTexture(), color: o.panel ?? 0xffffff, roughness: 0.62 }),
     wood: indoorMaterial('planks', wood, { relief: 0.7, roughness: 0.75 }) ?? mat(wood, 0.75),
+    boards: indoorMaterial('planks', o.boards ?? 0xcba67c, { relief: 0.6, roughness: 0.85 }) ?? mat(o.boards ?? 0xcba67c, 0.85),
     trim: mat(o.trim ?? 0xf1eadc, 0.55),
     outdoor: new THREE.MeshBasicMaterial({ map: outdoorTexture(), fog: false }),
     ceiling: mat(0xf6eedd, 0.95, { emissive: 0xf6eedd, emissiveIntensity: 0.22 }), // (la lumière du sol y remonte)
@@ -74,42 +77,6 @@ function innerWindow(g, M, u, o) {
   }
 }
 
-/** Le jour d'une fenêtre dans la pièce : une tache au sol, et le rai qui y descend. */
-function daylight(g, M, u, o) {
-  const w = WINDOW.w;
-  const y = o.windowY ?? WINDOW.y;
-  const [near, far, lean] = [0.5, 2.5, 0.55];
-  const quad = (pts, m) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
-    geo.setIndex([0, 3, 2, 0, 2, 1]);
-    geo.computeVertexNormals();
-    add(g, geo, m, [0, 0, 0], null, false);
-  };
-  const f = o.floorY + 0.018;
-  quad([[u - w / 2 + near * lean, f, near], [u + w / 2 + near * lean, f, near], [u + w / 2 + far * lean, f, far], [u - w / 2 + far * lean, f, far]], M.sun);
-  if (o.shafts === false) return;
-  const top = y + WINDOW.h / 2;
-  quad([[u - w / 2, top, 0.05], [u + w / 2, top, 0.05], [u + w / 2 + far * lean, f, far], [u - w / 2 + far * lean, f, far]], M.shaft);
-}
-
-/** Applique : une coupelle de laiton, l'ampoule et son halo chaud sur le mur. */
-function sconce(g, M, [u, y], { L, top }) {
-  add(g, new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), M.brass, [u, y - 0.1, 0.02], [Math.PI / 2, 0, 0], false);
-  add(g, new THREE.CylinderGeometry(0.07, 0.03, 0.05, 12), M.brass, [u, y - 0.07, 0.1], null, false);
-  add(g, new THREE.CylinderGeometry(0.1, 0.075, 0.17, 14), M.lamp, [u, y + 0.03, 0.1], null, false);
-  // (le halo s'arrête aux bords du mur)
-  const r = 1.35;
-  const [x0, x1] = [Math.max(-r, -L / 2 - u), Math.min(r, L / 2 - u)];
-  const [y0, y1] = [-r, Math.min(r, top - y)];
-  const halo = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
-  const uv = halo.attributes.uv;
-  const crop = (v, from, to) => (from + v * (to - from) + r) / (r * 2);
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, crop(uv.getX(i), x0, x1), crop(uv.getY(i), y0, y1));
-  add(g, halo, M.glow, [u + (x0 + x1) / 2, y + (y0 + y1) / 2, 0.05], null, false);
-}
-
 /** Cadre accroché : une image de PICTURES dans un cadre de bois. */
 function framed(g, M, { u, y, size = 0.5, kind }) {
   const [cx, cy] = PICTURES[kind];
@@ -126,7 +93,28 @@ function wallRuns(L, door) {
   return [[-L / 2, door.at - door.w / 2], [door.at + door.w / 2, L / 2]];
 }
 
-/** Un côté entier : enduit, lambris, plinthe, corniche, solives, fenêtres, décor. */
+/** Au-dessus d'un mur de façade, le dessous du toit : des lames de bois et leurs chevrons, qui montent vers la pièce. */
+function underRoof(M, L, top) {
+  const slope = new THREE.Group(); // (y : le long de la pente ; z : vers la pièce)
+  slope.position.set(0, top + 0.06, 0.02);
+  slope.rotation.x = Math.PI / 2 - ROOF.pitch;
+  face(slope, M.boards, [-L / 2, L / 2, 0, ROOF.len], 0);
+  const n = Math.round(L / JOIST_STEP);
+  for (let k = 0; k <= n; k++) add(slope, new THREE.BoxGeometry(0.12, ROOF.len, 0.15), M.wood, [-L / 2 + 0.08 + (k * (L - 0.16)) / n, ROOF.len / 2, 0.07]);
+  add(slope, new THREE.BoxGeometry(L, 0.2, 0.2), M.wood, [0, ROOF.len * 0.52, 0.2]); // la panne
+  // (l'ombre du toit : elle finit pleine avant le bout des chevrons, et le dépasse)
+  const { uv } = face(slope, M.fade, [-L / 2, L / 2, 0.45, ROOF.len + 0.5], 0.32).geometry.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 1.4);
+  return slope;
+}
+
+/** Au-dessus d'un pignon : le mur continue, dans l'ombre du toit. */
+function gable(g, M, L, top) {
+  face(g, M.wall, [-L / 2, L / 2, top, top + ATTIC], 0);
+  face(g, M.fade, [-L / 2, L / 2, top - 0.25, top + ATTIC], 0.036);
+}
+
+/** Un côté entier : enduit, lambris, plinthe, corniche, dessous du toit, fenêtres, décor. */
 function wallSide(o, M, name) {
   const def = SIDES[name];
   const L = def.len(o) - o.inset * 2;
@@ -152,12 +140,9 @@ function wallSide(o, M, name) {
   face(g, M.edge, [-L / 2, L / 2, f, top], 0.034);
   // (le creux au pied du mur : une bande au sol, plus sombre contre lui)
   add(g, new THREE.PlaneGeometry(L, CREASE), M.corner, [0, f + 0.012, CREASE / 2], [-Math.PI / 2, 0, 0], false);
-  face(g, M.wall, [-L / 2, L / 2, top, top + ATTIC], 0);
-  face(g, M.fade, [-L / 2, L / 2, top - 0.25, top + ATTIC], 0.036);
-  // Sablière et solives : le plafond commence là.
-  add(g, new THREE.BoxGeometry(L + 0.12, 0.2, 0.2), M.wood, [0, top - 0.02, 0.06]);
-  const n = Math.round(L / JOIST_STEP);
-  for (let k = 0; k <= n; k++) add(g, new THREE.BoxGeometry(0.13, 0.17, 0.62), M.wood, [-L / 2 + 0.08 + (k * (L - 0.16)) / n, top - 0.03, 0.31]);
+  add(g, new THREE.BoxGeometry(L + 0.12, 0.2, 0.2), M.wood, [0, top - 0.02, 0.06]); // la sablière
+  if (EAVES.includes(name)) g.add(underRoof(M, L, top));
+  else gable(g, M, L, top);
   for (const [x, z] of o.windows[name] ?? []) {
     const u = def.along(x, z);
     innerWindow(g, M, u, o);
@@ -177,6 +162,7 @@ function groundWork(o, M) {
   const flat = (m, x, z, w, d, y) => add(g, new THREE.PlaneGeometry(w, d), m, [x, o.floorY + y, z], [-Math.PI / 2, 0, 0], false);
   for (const r of o.furniture ?? []) flat(M.blot, r.lx, r.lz, r.hx * 2 + 0.5, r.hz * 2 + 0.5, 0.015);
   wear(g, M, o);
+  lightPools(g, M, o);
   for (const c of o.caps ?? []) {
     const len = c.b - c.a;
     const size = c.axis === 'x' ? [len, 0.07, 0.24] : [0.24, 0.07, len];
@@ -240,7 +226,7 @@ function backdrop(o) {
  * windows: { back|front|left|right: [[x, z]] }, windowY, curtains (couleur), sconces: { côté: [[x, z, y]] },
  * pictures: { côté: [{ x|z, y, size, kind }] }, furniture: [{ lx, lz, hx, hz }],
  * caps: [{ axis, fixed, a, b, y }] (chaperon des cloisons), dress(g, M, côté, along) }.
- * floors: les sols de la pièce (roomShell.js), mounts: { côté: () => objet accroché au mur, dans son repère }.
+ * pools: [[x, z, rayon]] (lumière au pied d'une lampe, devant un poêle), floors: les sols de la pièce (roomShell.js), mounts: { côté: () => objet accroché au mur, dans son repère }.
  * Renvoie { group, sides et aprons: { back, front, left, right }, M, motes (la poussière), ceiling }.
  */
 export function insideShell(options) {
@@ -256,6 +242,7 @@ export function insideShell(options) {
   const aprons = {};
   for (const name of o.floors ? Object.keys(SIDES) : []) {
     aprons[name] = apron(o, M, name);
+    lightPools(aprons[name], M, o, name);
     group.add(aprons[name]);
   }
   const motes = dust(o, M);

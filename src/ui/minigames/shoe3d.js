@@ -64,7 +64,7 @@ export function shoe3dGame(ctx) {
   // (la forme du fer est dans le plan xy, épaisseur vers +z : couchée sur la sole, face vers +y)
   shoe.group.rotation.x = -Math.PI / 2;
   shoe.group.scale.set(1, -1, 1);
-  shoe.group.position.y = 0.065;
+  shoe.group.position.y = 0.045; // (posé sur la paroi)
   g.add(shoe.group);
   const steel = own(new THREE.MeshStandardMaterial({ color: 0xd2d7dc, roughness: 0.28, metalness: 0.9 }));
   const nailMats = { steel, headGeo: own(new THREE.BoxGeometry(0.09, 0.05, 0.06)), shankGeo: own(new THREE.BoxGeometry(0.03, 0.4, 0.022)) };

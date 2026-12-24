@@ -14,7 +14,9 @@
 import * as THREE from 'three';
 import { withLogic } from './care3d.js';
 import { finishGame, cutGame, cutKeepsSome } from './groomer.js';
-import { groomTool } from '../../game/care/props.js';
+import { GroomHand } from '../../game/care/groomHand.js';
+import { TOOL_SIZE, groomTool } from '../../game/care/groomTools.js';
+import { avatarHand } from '../../game/care/props.js';
 import { softDot } from '../../game/care/textures.js';
 import { ACC_COLORS } from '../../sim/groomer.js';
 import { coatGloss, bodyFrame, bodyTo2d, clothHand, handOnCoat, crestBraids } from './beauty3d.js';
@@ -25,6 +27,7 @@ import { audio } from '../../game/audio.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BODY = new Set(['body', 'shoulder', 'hip']);
+const COMB_GAP = { press: 0.02, hover: 0.03 }; // (le peigne, m au-dessus des crins)
 const WET = 1.45; // (robe trempée : le voile d'eau à fond)
 
 /** Ce que tous ces jeux partagent : la scène, ce qu'on libère, le cadrage de tout le cheval et de sa tête. */
@@ -378,9 +381,10 @@ export function gknots3dGame(ctx) {
   }
   const total = knots.length;
   const comb = groomTool('comb', own);
-  comb.scale.setScalar(1.7 * Math.max(0.8, S));
+  comb.scale.setScalar(TOOL_SIZE * Math.max(0.8, S));
   comb.visible = false;
   sc.scene.add(comb);
+  const combHand = new GroomHand(own, sc, { colors: avatarHand(sc.game?.profile), forearm: 0.045 });
   let tugs = 0;
   let last = null;
   let lastT = 0;
@@ -518,13 +522,8 @@ export function gknots3dGame(ctx) {
       }
       // le peigne sous le doigt, contre les crins
       const pp = ctx.pointer;
-      comb.visible = !ctx.done && (pp.down || pp.over);
-      if (comb.visible) {
-        const h = sc.pickAnimal(pp.x, pp.y);
-        const at = h ? h.point.clone().addScaledVector(h.normal, 0.03) : sc.pointAtDepth(pp.x, pp.y, sc.camera.position.distanceTo(sc.camTarget) * 0.85);
-        comb.position.lerp(at, Math.min(1, dt * 25));
-        comb.quaternion.setFromUnitVectors(v3(0, 1, 0), h ? h.normal : sc.camera.position.clone().sub(at).normalize());
-      }
+      if (!ctx.done && (pp.down || pp.over)) combHand.follow(comb, pp, { gap: COMB_GAP }, dt);
+      else comb.visible = false;
       m.ears = m.annoyed > 0 ? 'back' : 'forward';
       m.look = sc.camera.position;
       m.lookAmt = 0.2;

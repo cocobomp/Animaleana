@@ -10,9 +10,12 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval27';
+export const NEWS_ID = 'cheval28';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🛋️', key: 'homeInside', since: 28, look: true }, // la maison meublée, le plafond de bois, le refuge et la clinique
+  { icon: '🧽', key: 'careTools', since: 28, look: true }, // éponge, brosse, étrille, cure-pied ; dessous du sabot, onglons
+  { icon: '🥕', key: 'careTreats', since: 28, look: true }, // carotte, maïs, chou, pomme, sardine ; petits objets des soins
   { icon: '🤠', key: 'bigTackShop', horse: true, since: 27 }, // la sellerie en rayons, trois selles western, chapeaux, tapis tissés
   { icon: '🧺', key: 'petBeds', since: 27 }, // un panier par chien et par chat, six modèles, sept couleurs
   { icon: '🤚', key: 'realHand', since: 27, look: true }, // une vraie main articulée dans tous les soins

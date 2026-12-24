@@ -1,15 +1,15 @@
 // Accessoires 3D de la bergerie, de la chèvrerie et de l'étable (scène de soin des moutons, chèvres et vaches :
 // farmBarn.js) : le râtelier à foin en bois qui se remplit vraiment (et l'auge dessous), l'abreuvoir en tôle galvanisée
-// qui se remplit au tuyau, les bottes de paille, la pierre à sel, la fourche, la lanterne. Même forme que les
-// accessoires du box (props.js) : chaque fabrique renvoie { group, …, update(dt), dispose() } et libère ce qu'elle
+// qui se remplit au tuyau, la pierre à sel, la lanterne (les bottes de paille, la fourche, les friandises : objects/).
+// Même forme que les accessoires du box (props.js) : chaque fabrique renvoie { group, …, update(dt), dispose() } et libère ce qu'elle
 // crée. Tailles en mètres, données par le décor d'après l'animal (un agneau, une vache).
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { squareBale } from '../models/propKit.js';
+import { FAR_SLEEVE } from './handSleeve.js';
+import { flatUv, hayHeap } from './hayHeap.js';
+import { handModel, mergeSimple } from './props.js';
 import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
-import { FAR_SLEEVE, handModel, mergeSimple } from './props.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -131,23 +131,20 @@ export function hayRack({ w = 0.9, h = 0.55, d = 0.12, trough = 0.13, troughW = 
   g.add(bars);
   keep({ dispose: () => bars.dispose() });
   // Le foin : une masse bosselée entre le mur et les barreaux, qui monte avec le remplissage.
-  const hayTex = keep(hayTexture(5));
-  hayTex.repeat.set(2.5, 2);
-  const hayMat = keep(new THREE.MeshStandardMaterial({ map: hayTex, roughness: 1, color: 0xf4ecd0 }));
-  const hayGeo = keep(lumpy(wedgeGeometry(d * 0.96, h * 1.05, w * 0.97, 10, 8, 12), 0.02 * Math.max(1, h / 0.55), 3, 13));
+  const hayMat = keep(new THREE.MeshStandardMaterial({ map: keep(hayTexture(5)), roughness: 1 }));
+  const hayGeo = keep(flatUv(lumpy(wedgeGeometry(d * 0.96, h * 1.05, w * 0.97, 10, 8, 12), 0.02 * Math.max(1, h / 0.55), 3, 13)));
   const hayPivot = new THREE.Group();
   hayPivot.position.set(-0.01, 0.02, 0);
   g.add(hayPivot);
   const hay = shadowed(new THREE.Mesh(hayGeo, hayMat));
   hayPivot.add(hay);
   // Foin tombé dans l'auge (un petit tas qui grossit quand il mange, et avec le remplissage).
-  const loose = shadowed(new THREE.Mesh(keep(lumpy(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0.08, 4, 5)), hayMat));
-  loose.scale.set(tw * 0.42, 0.001, w * 0.42);
+  const strandMat = keep(new THREE.MeshStandardMaterial({ map: keep(hayStrandTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }));
+  const loose = hayHeap(keep, { w: tw * 0.42, d: w * 0.42, h: trough * 0.5, hay: hayMat, strands: strandMat });
+  loose.scale.y = 0.001;
   loose.position.set(-tw / 2, tY - trough * 0.88, 0);
   g.add(loose);
   // Brins qui dépassent entre les barreaux.
-  const strandTex = keep(hayStrandTexture());
-  const strandMat = keep(new THREE.MeshStandardMaterial({ map: strandTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }));
   const card = keep(crossCard(0.08 * Math.max(1, h / 0.55), 0.15 * Math.max(1, h / 0.55)));
   const N = high ? 150 : 90;
   const strands = new THREE.InstancedMesh(card, strandMat, N);
@@ -580,51 +577,6 @@ function galvanized() {
 
 // ---------------------------------------------------------------- petit décor
 
-/** Botte de paille rectangulaire, celle de la ferme (propKit.js), serrée par ses deux ficelles ; origine au sol, au milieu. */
-export function strawBale(keep, { w = 0.9, h = 0.4, d = 0.48, seed = 1 } = {}) {
-  const g = new THREE.Group();
-  const mat = keep(new THREE.MeshStandardMaterial({ map: keep(baleTexture()), roughness: 1, color: 0xe6dcc4 }));
-  g.add(shadowed(new THREE.Mesh(keep(squareBale(w, h, d, seed)), mat)));
-  const twine = keep(new THREE.MeshStandardMaterial({ color: 0x8a7350, roughness: 0.95 }));
-  // (enfoncées dans la paille : seule leur arête dépasse, comme une vraie ficelle tendue)
-  const ties = mergeGeometries([-1, 1].map((side) => new THREE.BoxGeometry(0.012, h * 0.965, d * 0.965).translate(side * w * 0.23, h / 2, 0)));
-  g.add(shadowed(new THREE.Mesh(keep(ties), twine), false));
-  return g;
-}
-
-/** Paille pressée vue de côté : brins fins couchés dans le même sens, creux sombres entre les tranches de la presse. */
-function baleTexture() {
-  const W = 256;
-  const H = 128;
-  return canvasTex(W, H, (c) => {
-    const r = rng(31);
-    c.fillStyle = '#a98f5a';
-    c.fillRect(0, 0, W, H);
-    const straw = (count, colors, width) => {
-      for (let i = 0; i < count; i++) {
-        const [x, y, len, tilt] = [r() * W, r() * H, 5 + r() * 17, (r() - 0.5) * (r() < 0.15 ? 2.4 : 0.5)];
-        c.strokeStyle = colors[Math.floor(r() * colors.length)];
-        c.globalAlpha = 0.35 + r() * 0.5;
-        c.lineWidth = width * (0.6 + r() * 0.7);
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + Math.cos(tilt) * len, y + Math.sin(tilt) * len);
-        c.stroke();
-      }
-    };
-    straw(900, ['#6e5630', '#7d6538', '#8f7544'], 1.3);
-    straw(1700, ['#c9b27a', '#d8c48f', '#b89e64', '#e4d4a6'], 0.9);
-    // tranches de la presse
-    for (let x = 6; x < W; x += 20 + r() * 12) {
-      c.globalAlpha = 0.22 + r() * 0.16;
-      c.fillStyle = '#4d3a1c';
-      c.fillRect(x, 0, 1.4, H);
-    }
-    straw(260, ['#efe2b8', '#e4d4a6'], 0.8);
-    c.globalAlpha = 1;
-  }, { key: 'bale-dense' });
-}
-
 /** Pierre à sel dans son support en métal, au mur (origine contre le mur, elle sort vers +z). */
 export function saltLick(keep) {
   const g = new THREE.Group();
@@ -640,26 +592,6 @@ export function saltLick(keep) {
   block.position.set(0, -0.01, 0.06);
   // (léché : un creux arrondi devant)
   g.add(block);
-  return g;
-}
-
-/** Fourche à foin en bois et métal (origine : au bout des dents, au sol ; le manche monte en +y). */
-export function pitchfork(keep) {
-  const g = new THREE.Group();
-  const wood = keep(new THREE.MeshStandardMaterial({ color: 0x9a7448, roughness: 0.6 }));
-  const metal = keep(new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.4, metalness: 0.8 }));
-  const shaft = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.016, 0.018, 1.25, 10)), wood));
-  shaft.position.y = 0.3 + 0.625;
-  g.add(shaft);
-  const neck = shadowed(new THREE.Mesh(keep(new THREE.BoxGeometry(0.14, 0.02, 0.02)), metal));
-  neck.position.y = 0.3;
-  g.add(neck);
-  for (const x of [-0.06, -0.02, 0.02, 0.06]) {
-    const tine = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.005, 0.003, 0.3, 6)), metal));
-    tine.position.set(x, 0.15, 0.01);
-    tine.rotation.x = 0.1;
-    g.add(tine);
-  }
   return g;
 }
 
@@ -685,116 +617,6 @@ export function lantern(keep) {
   const base = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 12)), metal), false);
   base.position.y = -0.2;
   g.add(base);
-  return g;
-}
-
-// ---------------------------------------------------------------- friandises de la ferme
-
-/**
- * La friandise de chaque espèce (comme le jeu dessiné : 🍏 pour le mouton, 🥬 pour la chèvre, 🌽 pour la vache) :
- * une pomme verte, des feuilles de chou, un épi de maïs. Origine au milieu ; posée à plat dans la main.
- */
-export function farmTreat(species, keep) {
-  const g = new THREE.Group();
-  if (species === 'goat') {
-    // trois feuilles de chou froissées, nervures claires
-    const tex = keep(canvasTex(64, 64, (c) => {
-      const r = rng(41);
-      c.fillStyle = '#5fae3e';
-      c.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 200; i++) {
-        c.fillStyle = r() < 0.5 ? 'rgba(20,70,10,0.12)' : 'rgba(220,255,180,0.14)';
-        c.fillRect(r() * 64, r() * 64, 2, 2);
-      }
-      c.strokeStyle = 'rgba(225,245,190,0.85)';
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(32, 64);
-      c.lineTo(32, 0);
-      c.stroke();
-      c.lineWidth = 1.5;
-      for (let y = 8; y < 60; y += 9) {
-        c.beginPath();
-        c.moveTo(32, y + 6);
-        c.quadraticCurveTo(18, y + 2, 4, y - 4);
-        c.moveTo(32, y + 6);
-        c.quadraticCurveTo(46, y + 2, 60, y - 4);
-        c.stroke();
-      }
-    }, { key: 'cabbageLeaf' }));
-    const mat = keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
-    for (let i = 0; i < 3; i++) {
-      const geo = keep(new THREE.SphereGeometry(0.055, 14, 10, 0, Math.PI * 1.1, 0, Math.PI * 0.55));
-      const p = geo.attributes.position;
-      for (let k = 0; k < p.count; k++) {
-        const x = p.getX(k);
-        const y = p.getY(k);
-        const z = p.getZ(k);
-        p.setXYZ(k, x * 1.25, y * 0.55 + Math.sin(x * 60 + z * 40) * 0.004, z);
-      }
-      geo.computeVertexNormals();
-      const leaf = shadowed(new THREE.Mesh(geo, mat));
-      leaf.rotation.set(-0.2 + i * 0.15, i * 2.1, 0.1 * i);
-      leaf.position.set((i - 1) * 0.012, 0.01 + i * 0.006, (i - 1) * 0.01);
-      g.add(leaf);
-    }
-  } else if (species === 'cow') {
-    // épi de maïs : grains en rangées, deux feuilles de l'enveloppe ouvertes
-    const tex = keep(canvasTex(64, 128, (c) => {
-      c.fillStyle = '#c98a14';
-      c.fillRect(0, 0, 64, 128);
-      for (let y = 0; y < 128; y += 7) {
-        for (let x = (y / 7) % 2 ? 0 : 4; x < 64; x += 8) {
-          const gr = c.createRadialGradient(x + 3, y + 3, 0, x + 3, y + 3, 4);
-          gr.addColorStop(0, '#ffe27a');
-          gr.addColorStop(0.7, '#f2bc2e');
-          gr.addColorStop(1, '#b07a10');
-          c.fillStyle = gr;
-          c.beginPath();
-          c.ellipse(x + 3.5, y + 3.2, 3.6, 3.2, 0, 0, Math.PI * 2);
-          c.fill();
-        }
-      }
-    }, { key: 'cornCob' }));
-    const corn = keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
-    const pts = [];
-    for (let i = 0; i <= 12; i++) {
-      const k = i / 12;
-      pts.push(new THREE.Vector2(Math.max(0.002, 0.021 * Math.sin(Math.min(1, k * 1.3 + 0.12) * Math.PI * 0.55) * (1 - 0.35 * k)), (k - 0.5) * 0.17));
-    }
-    const cob = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 18)), corn));
-    cob.rotation.z = Math.PI / 2;
-    g.add(cob);
-    const husk = keep(new THREE.MeshStandardMaterial({ color: 0xb7c27a, roughness: 0.7, side: THREE.DoubleSide }));
-    for (let i = 0; i < 3; i++) {
-      const geo = keep(new THREE.PlaneGeometry(0.11, 0.035, 6, 1));
-      const p = geo.attributes.position;
-      for (let k = 0; k < p.count; k++) {
-        const x = p.getX(k);
-        p.setXYZ(k, x, p.getY(k) * (0.5 + (x + 0.055) * 8), -Math.pow(Math.max(0, -x + 0.02), 2) * 6);
-      }
-      geo.computeVertexNormals();
-      const h = shadowed(new THREE.Mesh(geo, husk));
-      h.position.set(0.1, 0, 0);
-      h.rotation.set(i * 2.1, 0.5 - i * 0.3, 0.25);
-      g.add(h);
-    }
-  } else {
-    // pomme verte
-    const pts = [];
-    for (let i = 0; i <= 16; i++) {
-      const a = (i / 16) * Math.PI;
-      const r = Math.sin(a) * (0.038 + 0.006 * Math.sin(a * 2));
-      pts.push(new THREE.Vector2(Math.max(0.0001, r), -Math.cos(a) * 0.036 - (i < 3 || i > 13 ? 0.004 : 0)));
-    }
-    const skin = keep(new THREE.MeshStandardMaterial({ color: 0x9cc94a, roughness: 0.32, map: keep(noiseTexture('#a8d058', 0.2, 8, 64)) }));
-    const apple = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(pts, 24)), skin));
-    g.add(apple);
-    const stem = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.003, 0.004, 0.026, 6)), keep(new THREE.MeshStandardMaterial({ color: 0x5a3a1c }))));
-    stem.position.y = 0.04;
-    stem.rotation.z = 0.3;
-    g.add(stem);
-  }
   return g;
 }
 

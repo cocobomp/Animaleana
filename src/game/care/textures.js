@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { BUILDING_TEX, photoImage } from '../textureAssets.js';
-import { paintPhotoStraw } from './photoStraw.js';
+import { HAY, paintPhotoStraw } from './photoStraw.js';
 import { paintPhotoWood, WOOD_PHOTO } from './photoWood.js';
 
 /** Graine → nombres entre 0 et 1, toujours les mêmes (le décor ne change pas d'une fois à l'autre). */
@@ -20,6 +20,8 @@ export function rng(seed = 1) {
 
 /** Toiles déjà peintes (clé → toile) : voir paint. */
 const painted = new Map();
+/** Le côté de l'image du foin (points). */
+const PHOTO_HAY = 384;
 
 /**
  * Une toile w × h peinte par draw(ctx2d, w, h). key : la même clé redonne la même toile, peinte une seule fois
@@ -159,6 +161,8 @@ export function noiseTexture(base = '#7a5a3c', amount = 0.15, seed = 1, S = 128)
 /** Foin : brins vert-doré, plus fins et plus verts que la paille, avec des épis. */
 export function hayTexture(seed = 3) {
   const S = 256;
+  const photo = photoImage(BUILDING_TEX.hay.color);
+  if (photo) return canvasTex(PHOTO_HAY, PHOTO_HAY, (c) => paintPhotoStraw(c, photo, { size: PHOTO_HAY, r: rng(9), tone: HAY }), { key: 'photo-hay' });
   return canvasTex(S, S, (c) => {
     const r = rng(seed);
     c.fillStyle = '#9c8a3c';
@@ -189,7 +193,7 @@ export function hayStrandTexture() {
     c.clearRect(0, 0, W, H);
     for (let i = 0; i < 26; i++) {
       const x = 8 + r() * (W - 16);
-      c.strokeStyle = r() < 0.4 ? `rgb(${150 + r() * 40},${160 + r() * 30},${70 + r() * 30})` : `rgb(${215 + r() * 30},${195 + r() * 40},${110 + r() * 40})`;
+      c.strokeStyle = r() < 0.4 ? `rgb(${128 + r() * 30},${136 + r() * 26},${78 + r() * 24})` : `rgb(${176 + r() * 34},${166 + r() * 34},${108 + r() * 34})`;
       c.lineWidth = 1.2 + r() * 1.6;
       c.beginPath();
       c.moveTo(x, H);

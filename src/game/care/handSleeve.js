@@ -8,8 +8,12 @@ import { tube } from './tube.js';
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const SIDE = v3(0, 0, 1);
 
+/** Une main qui travaille loin de nous (foin, éponge) : sa manche s'efface, au lieu d'un bras de trois mètres. */
+export const FAR_SLEEVE = { from: 0.09, to: 0.24 };
 /** Une manche retroussée : part de sa largeur au poignet. */
 const ROLLED = 1.22;
+/** Où finit le bras nu, caché sous le bord-côte (m depuis le milieu de la paume, manche au poignet). */
+const UNDER_CUFF = 0.07;
 const CUFF = { from: -0.044, step: 0.008, rows: 6, r: [0.026, 0.0215], ribs: 20, depth: 0.06, segs: 80 };
 const CLOTH = { from: -0.087, length: 0.62, rows: 26, segs: 36, r: 0.03, grow: 0.011, flat: 0.86 };
 const GATHER = { r: 0.024, over: 0.014 }; // (froncé sur le bord-côte : il part de sa largeur, puis bouffe)
@@ -60,11 +64,21 @@ export function fadeSleeve(sh, { from, to }) {
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArm = -position.x;');
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying float vArm;')
-    .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 - smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, vArm);\n#include <alphatest_fragment>`);
+    .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 - smoothstep(${from.toFixed(3)}, ${to.toFixed(3)}, vArm);\n#include <alphatest_fragment>`);
+}
+
+/** La peau s'arrête sous le bord-côte : quand la manche s'efface, on ne voit pas le bras nu coupé net. bare : voir handSleeve. */
+export function endUnderCuff(material, bare) {
+  const from = bare + UNDER_CUFF;
+  material.alphaTest = 0.5;
+  material.onBeforeCompile = (sh) => fadeSleeve(sh, { from, to: from + 0.002 });
+  material.customProgramCacheKey = () => `hand-skin-${from.toFixed(3)}`;
 }
 
 function fadeAway(material, fade) {
   material.transparent = true;
+  // (presque invisible, elle ne compte plus dans la profondeur : sinon le fond resterait net derrière elle)
+  material.alphaTest = 0.06;
   material.onBeforeCompile = (sh) => fadeSleeve(sh, fade);
   material.customProgramCacheKey = () => `hand-sleeve-${fade.from}-${fade.to}`;
 }

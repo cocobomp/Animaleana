@@ -293,7 +293,7 @@ hNook = 0.0;
   c *= 0.93 + n1 * 0.14;
   // (teinte vivante, voir COAT_TINT : pas sur les gris, dont le fond reste gris acier)
   float hTintK = 1.0 - min(1.0, hGrey * 2.0);
-  {
+  if (hTintK > 0.0) {
     float n2 = hFbm(P * 0.9 + hSeed * 1.7 + 4.0);
     vec3 warm = vec3(1.0 + ${glf(COAT_TINT.shift)}, 1.0 - ${glf(COAT_TINT.shift * 0.5)}, 1.0 - ${glf(COAT_TINT.shift * 1.6)});
     vec3 cool = vec3(1.0 - ${glf(COAT_TINT.shift)}, 1.0 + ${glf(COAT_TINT.shift * 0.2)}, 1.0 + ${glf(COAT_TINT.shift)});
@@ -364,7 +364,8 @@ hNook = 0.0;
 ${NATURAL_BODY}
 
   // Bai, isabelle : crins noirs et bas des membres noirs ; pointes des oreilles noires.
-  float pts = isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1));
+  // (un bruit coûte cher par pixel : ceux qui ne servent qu'à un endroit ne sont calculés que là)
+  float pts = isLeg > 0.0 ? isLeg * (1.0 - smoothstep(0.42, 0.62, h + (hNoise(P * 24.0) - 0.5) * 0.1)) : 0.0;
   c = mix(c, hPointC * 0.95 + c * 0.05, pts * hPoints);
   c = mix(c, hPointC, isEar * smoothstep(0.84, 1.0, h) * max(hPoints * 0.8, 0.3));
 
@@ -468,7 +469,7 @@ ${NATURAL_BODY}
   if (sockH > 0.01 && isLeg > 0.5 && h < sockH + 0.1) {
     sock = isLeg * (1.0 - smoothstep(sockH - 0.015, sockH + 0.015, h + (hNoise(P * 35.0) - 0.5) * 0.07 + hHairTuft(aa) * 0.045));
   }
-  sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
+  if (sock > 0.0 && aa < 1.0) sock = clamp(sock + (hNoise(P * vec3(380.0, 90.0, 380.0)) - 0.5) * 1.6 * sock * (1.0 - sock) * (1.0 - aa), 0.0, 1.0);
   c = mix(c, hWhite, sock);
 
   // Marques en tête : étoile, liste, large liste, ladre (repère de la tête : z = 0 nuque, 1 bout du nez). Bords
@@ -615,7 +616,7 @@ ${NATURAL_MUZZLE}
   // Châtaignes : petites plaques de corne sur la face interne des membres, au-dessus du genou devant, sous le jarret
   // derrière (ovales, bord irrégulier, corne mate de la couleur de la peau, à peine plus sombre que la robe).
   float chest = 0.0;
-  {
+  if (isLeg > 0.0) {
     float front = step(legI, 1.5);
     float hC = mix(${glf(CHESTNUT.hindH)}, ${glf(CHESTNUT.frontH)}, front);
     float inner = dot(normalize(vHNrm.xz + vec2(1e-4)), vec2(-sign(hc.x + 1e-4), 0.0));
@@ -639,28 +640,30 @@ ${NATURAL_MUZZLE}
 #endif
   // Sabots : corne foncée, ou claire et propre sous une balzane, stries verticales de pousse bien marquées ;
   // appaloosa : corne rayée de bandes claires et foncées.
-  vec3 hoof = mix(hHoof, hHoofLight, step(0.01, sockH));
-  hoof *= 0.84 + 0.22 * hNoise(vec3(P.x * 260.0, P.y * 6.0, P.z * 260.0));
-  if (hHoofStripe > 0.0) {
-    // (bandes verticales : angle autour du centre du sabot)
-    float band = smoothstep(0.4, 0.6, hNoise(vec3(atan(P.x - hc.x, P.z - hc.y) * 4.5, P.y * 3.0, hSeed)));
-    hoof = mix(hoof, mix(hHoof, hHoofLight, band), hHoofStripe);
+  if (isHoof > 0.0) {
+    vec3 hoof = mix(hHoof, hHoofLight, step(0.01, sockH));
+    hoof *= 0.84 + 0.22 * hNoise(vec3(P.x * 260.0, P.y * 6.0, P.z * 260.0));
+    if (hHoofStripe > 0.0) {
+      // (bandes verticales : angle autour du centre du sabot)
+      float band = smoothstep(0.4, 0.6, hNoise(vec3(atan(P.x - hc.x, P.z - hc.y) * 4.5, P.y * 3.0, hSeed)));
+      hoof = mix(hoof, mix(hHoof, hHoofLight, band), hHoofStripe);
+    }
+    // Cheval réaliste : sous la couronne, le périople (bande de corne tendre, plus claire et mate) ; en bas, la corne
+    // usée et poussiéreuse au contact du sol ; des stries de pousse fines, du haut vers le bas.
+    float hPeri = 0.0;
+    if (hCor > 0.0) {
+      float fy = P.y / hCor;
+      // (de loin, cette bande devenait un liseré blanc au-dessus de chaque sabot : fondue)
+      hPeri = smoothstep(0.78, 0.9, fy) * (1.0 - fcFar);
+      float worn = 1.0 - smoothstep(0.0, 0.22, fy);
+      float ang = atan(P.x - hc.x, P.z - hc.y);
+      hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
+      hoof = mix(hoof, mix(hoof, vec3(0.42, 0.37, 0.31) * (0.6 + 0.4 * dot(hoof, vec3(1.2))), 0.55), worn);
+      hoof = mix(hoof, hoof * 0.75 + vec3(0.12, 0.11, 0.1), hPeri * 0.8);
+    }
+    c = mix(c, hoof, isHoof);
+    hHoofV = isHoof * (1.0 - 0.7 * hPeri);
   }
-  // Cheval réaliste : sous la couronne, le périople (bande de corne tendre, plus claire et mate) ; en bas, la corne
-  // usée et poussiéreuse au contact du sol ; des stries de pousse fines, du haut vers le bas.
-  float hPeri = 0.0;
-  if (hCor > 0.0) {
-    float fy = P.y / hCor;
-    // (de loin, cette bande devenait un liseré blanc au-dessus de chaque sabot : fondue)
-    hPeri = smoothstep(0.78, 0.9, fy) * (1.0 - fcFar);
-    float worn = 1.0 - smoothstep(0.0, 0.22, fy);
-    float ang = atan(P.x - hc.x, P.z - hc.y);
-    hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
-    hoof = mix(hoof, mix(hoof, vec3(0.42, 0.37, 0.31) * (0.6 + 0.4 * dot(hoof, vec3(1.2))), 0.55), worn);
-    hoof = mix(hoof, hoof * 0.75 + vec3(0.12, 0.11, 0.1), hPeri * 0.8);
-  }
-  c = mix(c, hoof, isHoof);
-  hHoofV = isHoof * (1.0 - 0.7 * hPeri);
 
   // Grain du poil (fin, couché vers l'arrière) et occlusion ambiante cuite.
 #ifdef H_REAL

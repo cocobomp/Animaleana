@@ -596,10 +596,13 @@ function openMinigame(ui, o) {
 
     ctx.scene = null; // (jeux 3D : la scène ; null pour les jeux dessinés)
     let play = null;
+    /** Une seule jauge à regarder : celle de la scène, quand elle en a une (sinon la barre du haut). */
+    const pickGauge = () => progressEl.classList.toggle('in-scene', !!play?.hasOwnGauge);
     /** Le jeu dessiné (pas de 3D, ou repli). */
     const start2d = () => {
       box.classList.remove('care3d');
       play = make(ctx);
+      pickGauge();
       resize();
     };
     /** Le code des soins 3D est là : la scène, puis le jeu 3D de ce soin. */
@@ -618,6 +621,7 @@ function openMinigame(ui, o) {
         ctx.progress(0);
         return start2d();
       }
+      pickGauge();
       resize();
       // Shaders préparés sans bloquer ; la scène apparaît en fondu quand elle est prête (le jeu attend jusque-là).
       const sc = scene3d;
@@ -657,6 +661,7 @@ function openMinigame(ui, o) {
       ctx.progress(0);
       ctx.time = 0;
       play = make(ctx);
+      pickGauge();
       resize();
     }
 

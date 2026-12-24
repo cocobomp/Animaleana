@@ -5,13 +5,14 @@
 // Il répond : oreilles en avant, tête qui se tourne vers nous et s'abaisse, détendu ; hennissement doux.
 
 import * as THREE from 'three';
-import { FAVORITE, SPEED_LIMIT, PET_AMOUNT, drawHeartGauge, HEART } from './fun.js';
+import { FAVORITE, SPEED_LIMIT, PET_AMOUNT } from './fun.js';
 import { stopLabel, nb, justMsgs, emojiOpaque as emoji } from './food.js';
 import { quirksOf, knows, QUIRK_SPOTS } from '../../sim/horseQuirks.js';
 import { keepsMemories } from '../../sim/memories.js';
-import { rrect, circle, clamp, lerp } from './draw.js';
+import { circle, clamp, lerp } from './draw.js';
 import { nicker, snort } from './feed3d.js';
 import { headShape, headFollow } from './headFrame.js';
+import { strokeSpeed, UNDER_SLIDER } from './strokeSpeed.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -49,6 +50,7 @@ export function pet3dGame(ctx) {
   const favR = 0.2 * sc.double.scale; // (mètres : son coin, sur le modèle)
   let prog = 0;
   let speed = 0;
+  const slider = strokeSpeed(); // (🐢 🐇 pendant la caresse ; la jauge du soin est en haut de la fenêtre)
   let last = null;
   let lastT = 0;
   let heartAcc = 0;
@@ -166,7 +168,7 @@ export function pet3dGame(ctx) {
     if (prog <= hi && atFav && ctx.time - lastLove > 1.2 && Math.random() < 0.08) {
       lastLove = ctx.time;
       const h = headAt();
-      fx.text(Math.max(70, h.x - 60), h.y - 20, t('mg_loves'), '#d6457a', 18);
+      fx.text(Math.max(70, h.x - 60), Math.max(ctx.view.y0 + UNDER_SLIDER, h.y - 20), t('mg_loves'), '#d6457a', 18);
     }
     if (atFav) purr = 0.6;
     if (!nickered && prog > 0.25) {
@@ -223,6 +225,7 @@ export function pet3dGame(ctx) {
       lip = Math.max(0, lip - dt);
       touchAge += dt;
       if (!ctx.pointer.down) speed = Math.max(0, speed - dt * 600);
+      slider.update(dt, touchAge < 0.3 && !ctx.done);
       const fedUp = prog > hi && !ctx.done;
       // Lui : il nous regarde, oreilles en avant ; détendu quand on le gratte à son coin (tête qui s'abaisse) ;
       // oreilles couchées s'il sursaute ou en a assez (il détourne la tête).
@@ -264,32 +267,7 @@ export function pet3dGame(ctx) {
         g.restore();
         emoji(g, '💡', c.x + Math.max(18, r) * 0.8, c.y - Math.max(18, r) * 0.8, 20);
       }
-      // Tortue (doux) / lièvre (trop vite), en haut à gauche ; le grand cœur en haut à droite.
-      const gx = v.x0 + 24;
-      const gy = v.y0 + 26;
-      const gw = 150;
-      g.fillStyle = 'rgba(255,255,255,0.88)';
-      rrect(g, gx - 10, gy - 16, gw + 60, 32, 16);
-      g.fill();
-      const k = clamp(speed / (limit * 1.4));
-      const okW = gw / 1.4;
-      g.fillStyle = '#c9ecd4';
-      rrect(g, gx + 18, gy - 6, okW, 12, 6);
-      g.fill();
-      g.fillStyle = '#f7c9c3';
-      rrect(g, gx + 18 + okW, gy - 6, gw - okW, 12, 6);
-      g.fill();
-      g.fillStyle = k * 1.4 > 1 ? '#e0574a' : '#3fae62';
-      circle(g, gx + 18 + gw * k, gy, 9);
-      g.fill();
-      emoji(g, '🐢', gx + 4, gy, 18);
-      emoji(g, '🐇', gx + gw + 34, gy, 18);
-      g.save();
-      g.fillStyle = 'rgba(255,255,255,0.88)';
-      circle(g, v.x1 - 34, v.y0 + 40, 32);
-      g.fill();
-      g.restore();
-      drawHeartGauge(g, v.x1 - 34, v.y0 + 42, HEART.r, prog, lo, hi);
+      slider.draw(g, v, speed, limit);
       // La main qui caresse (doigt posé sur lui : une lueur douce sur son poil) ; à la souris, elle montre où on va caresser.
       const pp = ctx.pointer;
       if (pp.down && touch && !ctx.done) {

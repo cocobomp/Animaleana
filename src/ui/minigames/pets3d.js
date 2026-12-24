@@ -8,8 +8,8 @@
 
 import * as THREE from 'three';
 import { feedGame, waterGame, treatGame, drawCountZone, stopLabel, nb, justMsgs, emojiOpaque as emoji } from './food.js';
-import { FAVORITE, SPEED_LIMIT, PET_AMOUNT, drawHeartGauge, HEART } from './fun.js';
-import { rrect, circle, clamp, lerp, distToSegment, fitAnimal, animalShape } from './draw.js';
+import { FAVORITE, SPEED_LIMIT, PET_AMOUNT } from './fun.js';
+import { circle, clamp, lerp, distToSegment, fitAnimal, animalShape } from './draw.js';
 import { justRule } from './grooming.js';
 import { petDirtTexture } from '../../game/care/petTextures.js';
 import { petBrush } from '../../game/care/petProps.js';
@@ -27,6 +27,7 @@ import { aimHand } from '../../game/care/props.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { audio } from '../../game/audio.js';
 import { bodyCues, cueClock } from './horse3dKit.js';
+import { strokeSpeed, UNDER_SLIDER } from './strokeSpeed.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /**
@@ -125,6 +126,7 @@ function pour3d(ctx, water) {
   let doneT = 0;
   let snd = 1.5;
   return {
+    hasOwnGauge: true, // (à côté du récipient : la barre du haut se cache)
     peek: () => {
       // (pour les tests : la gamelle à l'écran, et le bas du sac ou de la carafe, sans la main)
       const box = new THREE.Box3();
@@ -446,6 +448,7 @@ export function petPet3dGame(ctx) {
   const favR = Math.max(0.03, hl * 0.6);
   let prog = 0;
   let speed = 0;
+  const slider = strokeSpeed(); // (🐢 🐇 pendant la caresse ; la jauge du soin est en haut de la fenêtre)
   let last = null;
   let lastT = 0;
   let heartAcc = 0;
@@ -554,7 +557,7 @@ export function petPet3dGame(ctx) {
     if (prog <= hi && atFav && ctx.time - lastLove > 1.2 && Math.random() < 0.08) {
       lastLove = ctx.time;
       const h = headAt();
-      fx.text(Math.max(70, h.x - 60), h.y - 20, t(sp === 'cat' ? 'mg_purr' : 'mg_loves'), '#d6457a', 18);
+      fx.text(Math.max(70, h.x - 60), Math.max(ctx.view.y0 + UNDER_SLIDER, h.y - 20), t(sp === 'cat' ? 'mg_purr' : 'mg_loves'), '#d6457a', 18);
     }
     joy = Math.min(1.5, joy + (atFav ? 0.12 : 0.05));
     if (!saidHappy && prog > 0.25) {
@@ -608,6 +611,7 @@ export function petPet3dGame(ctx) {
       joy = Math.max(0, joy - dt * 0.35);
       touchAge += dt;
       if (!ctx.pointer.down) speed = Math.max(0, speed - dt * 600);
+      slider.update(dt, touchAge < 0.3 && !ctx.done);
       const fedUp = prog > hi && !ctx.done;
       const loved = (joy > 0.3 && flinch <= 0 && !fedUp) || (ctx.done && prog <= hi);
       // Lui : il nous regarde, content quand on le caresse bien ; il en a assez : oreilles en arrière, il détourne la tête.
@@ -664,32 +668,7 @@ export function petPet3dGame(ctx) {
         g.restore();
         emoji(g, '💡', c.x + r * 0.8, c.y - r * 0.8, 20);
       }
-      // Tortue (doux) / lièvre (trop vite), en haut à gauche ; le grand cœur en haut à droite.
-      const gx = v.x0 + 24;
-      const gy = v.y0 + 26;
-      const gw = 150;
-      g.fillStyle = 'rgba(255,255,255,0.88)';
-      rrect(g, gx - 10, gy - 16, gw + 60, 32, 16);
-      g.fill();
-      const k = clamp(speed / (limit * 1.4));
-      const okW = gw / 1.4;
-      g.fillStyle = '#c9ecd4';
-      rrect(g, gx + 18, gy - 6, okW, 12, 6);
-      g.fill();
-      g.fillStyle = '#f7c9c3';
-      rrect(g, gx + 18 + okW, gy - 6, gw - okW, 12, 6);
-      g.fill();
-      g.fillStyle = k * 1.4 > 1 ? '#e0574a' : '#3fae62';
-      circle(g, gx + 18 + gw * k, gy, 9);
-      g.fill();
-      emoji(g, '🐢', gx + 4, gy, 18);
-      emoji(g, '🐇', gx + gw + 34, gy, 18);
-      g.save();
-      g.fillStyle = 'rgba(255,255,255,0.88)';
-      circle(g, v.x1 - 34, v.y0 + 40, 32);
-      g.fill();
-      g.restore();
-      drawHeartGauge(g, v.x1 - 34, v.y0 + 42, HEART.r, prog, lo, hi);
+      slider.draw(g, v, speed, limit);
       // à la souris, sans toucher : la main montre où on va caresser
       const pp = ctx.pointer;
       if (!pp.down && pp.over && pp.type === 'mouse') emoji(g, '🤚', pp.x + 6, pp.y - 8, 40, -0.3);

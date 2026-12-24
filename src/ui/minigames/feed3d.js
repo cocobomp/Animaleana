@@ -89,6 +89,7 @@ export function ration3dGame(ctx) {
   }
 
   return {
+    hasOwnGauge: true, // (à côté du récipient : la barre du haut se cache)
     peek: () => play.peek(),
     down: (p) => play.down(p),
     up: (p) => play.up(p),
@@ -213,6 +214,7 @@ export function water3dGame(ctx) {
   let saidIn = false;
   let snortIn = 2;
   return {
+    hasOwnGauge: true, // (à côté du récipient : la barre du haut se cache)
     peek: () => play.peek(),
     down: (p) => play.down(p),
     up: (p) => play.up(p),

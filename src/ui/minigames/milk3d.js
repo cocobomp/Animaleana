@@ -147,6 +147,7 @@ export function milk3dGame(ctx) {
   let wasExpect = s0.expect;
   let callIn = 4;
   return {
+    hasOwnGauge: true, // (à côté du récipient : la barre du haut se cache)
     peek: () => ({ ...play.peek(), teats: Object.fromEntries(Object.entries(teat).map(([k, q]) => [k, sc.project(q.tip())])) }),
     down: (p) => play.down(p),
     key: (c, d) => play.key(c, d),

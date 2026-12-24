@@ -5,11 +5,12 @@
 // détourne la tête). Il répond : il nous regarde, rumine, la queue frétille, il bêle ou meugle doucement.
 
 import * as THREE from 'three';
-import { FAVORITE, SPEED_LIMIT, PET_AMOUNT, drawHeartGauge, HEART } from './fun.js';
+import { FAVORITE, SPEED_LIMIT, PET_AMOUNT } from './fun.js';
 import { stopLabel, nb, justMsgs, emojiOpaque as emoji } from './food.js';
-import { rrect, circle, clamp, lerp } from './draw.js';
+import { circle, clamp, lerp } from './draw.js';
 import { bodyFollow } from './bodyFrame.js';
 import { callOut } from './farm3d.js';
+import { strokeSpeed, UNDER_SLIDER } from './strokeSpeed.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -67,6 +68,7 @@ export function farmPet3dGame(ctx) {
   const favR = 0.17 * u;
   let prog = 0;
   let speed = 0;
+  const slider = strokeSpeed(); // (🐢 🐇 pendant la caresse ; la jauge du soin est en haut de la fenêtre)
   let last = null;
   let lastT = 0;
   let heartAcc = 0;
@@ -156,7 +158,7 @@ export function farmPet3dGame(ctx) {
     if (prog <= hi && atFav && ctx.time - lastLove > 1.2 && Math.random() < 0.08) {
       lastLove = ctx.time;
       const h = headAt();
-      fx.text(Math.max(70, h.x - 60), h.y - 20, t('mg_loves'), '#d6457a', 18);
+      fx.text(Math.max(70, h.x - 60), Math.max(ctx.view.y0 + UNDER_SLIDER, h.y - 20), t('mg_loves'), '#d6457a', 18);
     }
     if (atFav) purr = 0.6;
     if (!called && prog > 0.25) {
@@ -208,6 +210,7 @@ export function farmPet3dGame(ctx) {
       purr = Math.max(0, purr - dt);
       touchAge += dt;
       if (!ctx.pointer.down) speed = Math.max(0, speed - dt * 600);
+      slider.update(dt, touchAge < 0.3 && !ctx.done);
       const fedUp = prog > hi && !ctx.done;
       const happy = (ctx.pointer.down && flinch <= 0 && speed > 20 && !fedUp) || (ctx.done && prog <= hi);
       m.ears = fedUp ? 'back' : 'forward';
@@ -243,31 +246,7 @@ export function farmPet3dGame(ctx) {
         g.restore();
         emoji(g, '💡', c.x + Math.max(18, r) * 0.8, c.y - Math.max(18, r) * 0.8, 20);
       }
-      const gx = v.x0 + 24;
-      const gy = v.y0 + 26;
-      const gw = 150;
-      g.fillStyle = 'rgba(255,255,255,0.88)';
-      rrect(g, gx - 10, gy - 16, gw + 60, 32, 16);
-      g.fill();
-      const k = clamp(speed / (limit * 1.4));
-      const okW = gw / 1.4;
-      g.fillStyle = '#c9ecd4';
-      rrect(g, gx + 18, gy - 6, okW, 12, 6);
-      g.fill();
-      g.fillStyle = '#f7c9c3';
-      rrect(g, gx + 18 + okW, gy - 6, gw - okW, 12, 6);
-      g.fill();
-      g.fillStyle = k * 1.4 > 1 ? '#e0574a' : '#3fae62';
-      circle(g, gx + 18 + gw * k, gy, 9);
-      g.fill();
-      emoji(g, '🐢', gx + 4, gy, 18);
-      emoji(g, '🐇', gx + gw + 34, gy, 18);
-      g.save();
-      g.fillStyle = 'rgba(255,255,255,0.88)';
-      circle(g, v.x1 - 34, v.y0 + 40, 32);
-      g.fill();
-      g.restore();
-      drawHeartGauge(g, v.x1 - 34, v.y0 + 42, HEART.r, prog, lo, hi);
+      slider.draw(g, v, speed, limit);
       const pp = ctx.pointer;
       if (pp.down && touch && !ctx.done) {
         const gl = g.createRadialGradient(pp.x, pp.y, 2, pp.x, pp.y, 34);

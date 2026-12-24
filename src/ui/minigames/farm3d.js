@@ -47,6 +47,7 @@ export function farmFeed3dGame(ctx) {
   let saidIn = false;
   let eatT = 0;
   return {
+    hasOwnGauge: true, // (à côté du récipient : la barre du haut se cache)
     peek: () => play.peek(),
     down: (p) => play.down(p),
     up: (p) => play.up(p),
@@ -150,6 +151,7 @@ export function farmWater3dGame(ctx) {
   let drinkT = 0;
   let saidIn = false;
   return {
+    hasOwnGauge: true, // (à côté du récipient : la barre du haut se cache)
     peek: () => play.peek(),
     down: (p) => play.down(p),
     up: (p) => play.up(p),

@@ -191,7 +191,7 @@ const PAL = {
   fogDay: C(0.5, 0.67, 0.88), fogGrey: C(0.6, 0.66, 0.74), fogWinter: C(0.55, 0.68, 0.88), fogGold: C(1.0, 0.66, 0.4), fogDusk: C(0.32, 0.18, 0.3),
   fogNight: C(0.012, 0.018, 0.04), fogNightGrey: C(0.01, 0.011, 0.016),
   nightSky: C(0.012, 0.022, 0.055), nightTint: C(0.6, 0.75, 1.3),
-  cloudLit: C(1, 1, 1), cloudGrey: C(0.72, 0.73, 0.75), cloudShade: C(0.46, 0.54, 0.7), cloudShadeGrey: C(0.34, 0.39, 0.48),
+  cloudLit: C(1, 1, 1), cloudGrey: C(0.72, 0.73, 0.75), cloudShade: C(0.33, 0.395, 0.51), cloudShadeGrey: C(0.34, 0.39, 0.48),
   // (le dégradé du ciel qui éclaire, en haut et à l'horizon : plus pâle l'hiver ; celui qu'on voit : fairSky.js)
   topDay: C(0.03, 0.225, 0.66), topWinter: C(0.12, 0.3, 0.66), topGold: C(0.16, 0.26, 0.52),
   lowDay: C(0.42, 0.7, 0.96), lowWinter: C(0.62, 0.76, 0.92), lowGold: C(1.0, 0.68, 0.4),

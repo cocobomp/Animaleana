@@ -26,9 +26,12 @@ const DAY_TURN = 2.4; // (rad) chaque jour, le ciel commence par d'autres nuages
  */
 const ROWS = [
   { count: 12, height: [4, 8], width: [15, 30], speed: 2.2, kinds: ['bank', 'peaks', 'rise', 'isle', 'tuft', 'wing', 'hook'] },
-  { count: 9, height: [12, 21], width: [20, 38], speed: 3.6, kinds: ['hook', 'crown', 'tower', 'isle', 'bell', 'puff', 'whale', 'tuft'] },
+  { count: 9, height: [12, 21], width: [20, 38], speed: 3.6, kinds: ['hook', 'crown', 'tower', 'isle', 'bell', 'puff', 'giant', 'tuft'] },
   { count: 6, height: [30, 55], width: [44, 72], speed: 5, kinds: ['giant', 'flock', 'wing', 'crown', 'lace', 'tower'] },
 ];
+
+/** Grand nuage : demi-largeur (tangente) où il commence à l'être, où il l'est tout à fait. */
+const BIG = ['0.2', '0.33'];
 
 const between = ([low, high], t) => low + (high - low) * t;
 
@@ -78,6 +81,7 @@ varying vec2 vGrain;
 varying vec3 vDir;
 varying vec4 vSun;
 varying float vShow;
+varying float vBig;
 void main() {
   vShow = smoothstep(aTurn.x, aTurn.x + 0.08, cloudCrowd);
   if (vShow <= 0.0) {
@@ -91,6 +95,7 @@ void main() {
   vec3 upward = cross(right, axis);
   vec3 sun = normalize(sunPosition);
   vAt = position.xy;
+  vBig = smoothstep(${BIG[0]}, ${BIG[1]}, aPlace.z);
   vGrain = position.xy * aPlace.zw * 2.6 + aPlace.xy;
   vCell = aCell.xy + aCell.zw * vec2(0.5 + 0.5 * position.x * aTurn.y, 0.5 + 0.5 * position.y);
   vDir = axis + right * position.x * aPlace.z + upward * position.y * aPlace.w;
@@ -115,6 +120,7 @@ varying vec2 vGrain;
 varying vec3 vDir;
 varying vec4 vSun;
 varying float vShow;
+varying float vBig;
 void main() {
   vec4 photo = texture2D(cloudMap, vCell);
   if (photo.a < 0.01) discard;
@@ -122,11 +128,17 @@ void main() {
   // (de près, la photo est floue : un grain fin rend au bord ses petites boules et au dessus son relief)
   vec4 fine = texture2D(cloudGrain, vGrain);
   float grain = (fine.r + fine.g) - 1.0;
-  float body = smoothstep(0.14, 0.8, photo.a + grain * 3.2 * photo.a * (1.0 - photo.a));
+  // (les plus grands, au-dessus de la tête : ce grain les découpait en dents de scie. Leur bord s'effiloche, et de grosses
+  // bosses leur rendent un ventre)
+  vec4 wide = texture2D(cloudGrain, vGrain * 0.21 + 0.37);
+  float swell = (wide.r + wide.g - 1.0) * vBig;
+  float ragged = (grain * mix(3.2, 1.2, vBig) + swell * 2.6) * photo.a * (1.0 - photo.a);
+  float body = smoothstep(mix(0.14, 0.05, vBig), mix(0.8, 1.0, vBig), photo.a + ragged);
   float alpha = body * vShow * cloudIn * smoothstep(0.0, 0.05, dir.y);
   // Le côté du soleil : on retire celui de la photo, on ajoute celui de l'heure ; de face, tout s'éclaire.
   float lean = dot(vAt, vSun.xy) * 0.3 - vAt.x * vSun.w * 0.2 - vSun.z * 0.12;
-  float light = clamp(photo.r * 0.95 + 0.04 + lean + grain * 0.22, 0.0, 1.0);
+  float thick = (photo.a * photo.a - 0.45) * 0.3 * vBig;
+  float light = clamp((photo.r - 0.5) * mix(0.95, 1.3, vBig) + 0.515 + lean - thick + grain * mix(0.22, 0.12, vBig) + swell * 0.7, 0.0, 1.0);
   vec3 color = mix(cloudShade, cloudLit, light);
   // À contre-jour : le cœur s'assombrit, le bord s'allume.
   float atSun = pow(max(dot(dir, normalize(sunPosition)), 0.0), 10.0);

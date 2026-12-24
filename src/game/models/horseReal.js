@@ -3991,9 +3991,9 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     H = l > 1e-4 ? G * ${Math.cos(EYE_CAP).toFixed(5)} + s / l * ${Math.sin(EYE_CAP).toFixed(5)} : G;
   }
   float a = acos( clamp( dot( N, H ), -1.0, 1.0 ) );
-  // (de loin, le disque est élargi à un demi-pixel et assombri d'autant : la même lumière, pas un œil gris)
+  // (de loin, le disque est élargi à un demi-pixel et assombri un peu : l'œil garde un point de lumière, jamais un œil gris)
   float b = max( a1, a0 + 0.5 * fwidth( a ) );
-  return ( 1.0 - smoothstep( a0, b, a ) ) * ( a1 * a1 ) / ( b * b );
+  return ( 1.0 - smoothstep( a0, b, a ) ) * sqrt( a1 / b );
 }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
@@ -4018,12 +4018,19 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     vec3 eyeSky = mix( eyeLow, hemisphereLights[ 0 ].skyColor * ( 0.8 + 0.7 * saturate( eyeH ) ), smoothstep( -0.05, 0.55, eyeH ) );
     eyeSky *= 1.0 - 0.6 * exp( - pow( ( eyeH - 0.04 ) / 0.16, 2.0 ) );
     reflectedLight.indirectSpecular += eyeSky * eyeFr * ( 1.0 - eyeLid );
+    // (de loin, la fenêtre de ciel d'un œil mouillé, large d'un pixel au moins, sinon un trou noir dans la tête)
+    vec3 eyeW = normalize( vec3( -0.3, 0.52, 0.8 ) );
+    vec3 eyeWx = normalize( cross( eyeW, vec3( 0.0, 1.0, 0.0 ) ) );
+    vec2 eyeQ = vec2( dot( eyeR, eyeWx ), dot( eyeR, cross( eyeWx, eyeW ) ) );
+    vec2 eyeF = fwidth( eyeQ );
+    float eyeWin = 1.0 - smoothstep( 0.4, 1.0, length( eyeQ / max( vec2( 0.2, 0.15 ), 0.8 * eyeF ) ) );
+    reflectedLight.directSpecular += hemisphereLights[ 0 ].skyColor * ( 0.55 * eyeWin * step( 0.0, dot( eyeR, eyeW ) ) * smoothstep( 0.12, 0.3, eyeF.x + eyeF.y ) );
   #endif
   reflectedLight.directDiffuse *= 1.0 - 0.7 * eyeLid;
   reflectedLight.indirectDiffuse *= 1.0 - 0.7 * eyeLid;
 }`);
   };
-  m.customProgramCacheKey = () => 'horsereal-eye';
+  m.customProgramCacheKey = () => 'horsereal-eye2';
   return m;
 }
 

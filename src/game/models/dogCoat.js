@@ -1590,7 +1590,7 @@ export function coatMaterial(src, shared, opts) {
     addFarCoat(sh, { species: uniforms.cCurl.value.x > 0.3 ? 'curly' : 'dog', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v41|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v42|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

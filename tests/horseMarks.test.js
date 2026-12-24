@@ -158,15 +158,23 @@ describe('marques d\'un cheval déjà là (pie, léopard)', () => {
   });
 
   it('le shader garde le champ du pie et les cellules du léopard d\'avant l\'étape 8', () => {
-    const a = createAnimal({ species: 'horse', breed: 'appaloosa', colorIndex: 0, ageDays: 80, seed: 3 });
-    const m = coatMaterial(a.look, horseBuild(null, a.look), null, { detail: null, normalMap: null, normalSign: 1, hoofY: 0.12 });
-    const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
-    m.onBeforeCompile(sh);
-    const fs = sh.fragmentShader;
-    expect(fs).toContain('vec3 q = P * vec3(1.7, 1.4, 1.7) + hSeed * 3.1;');
-    expect(fs).toContain('smoothstep(0.5 - wdt, 0.5 + wdt, t)');
-    expect(fs).toContain('hCell(P * vec3(8.5, 8.5, 7.5) + hSeed)');
-    expect(fs).toContain('max(step(0.22, cl.z), step(mix(0.22, 0.04, rear) - hBlanket * 0.08, cl.z))');
+    const shaderOf = (colorIndex) => {
+      const a = createAnimal({ species: 'horse', breed: 'appaloosa', colorIndex, ageDays: 80, seed: 3 });
+      const m = coatMaterial(a.look, horseBuild(null, a.look), null, { detail: null, normalMap: null, normalSign: 1, hoofY: 0.12 });
+      const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+      m.onBeforeCompile(sh);
+      return sh.fragmentShader;
+    };
+    const leopard = shaderOf(0);
+    const blanket = shaderOf(1);
+    for (const fs of [leopard, blanket]) {
+      expect(fs).toContain('vec3 q = P * vec3(1.7, 1.4, 1.7) + hSeed * 3.1;');
+      expect(fs).toContain('smoothstep(0.5 - wdt, 0.5 + wdt, t)');
+      expect(fs).toContain('hCell(P * vec3(8.5, 8.5, 7.5) + hSeed)');
+    }
+    // (chaque robe a son programme, sans les réglages nuls : coatTrim.js — le léopard n'a pas de cape)
+    expect(leopard).toContain('max(step(0.22, cl.z), step(mix(0.22, 0.04, rear) - 0.0 * 0.08, cl.z))');
+    expect(blanket).toContain('max(step(0.22, cl.z), step(mix(0.22, 0.04, rear) - hBlanket * 0.08, cl.z))');
   });
 
   it('jonction tête-encolure : aucun effet « corps seulement » d\'après le numéro de partie (dents de scie sur la joue des gris)', () => {

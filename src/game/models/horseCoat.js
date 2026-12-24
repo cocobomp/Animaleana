@@ -6,6 +6,7 @@
 // Les crins ondulent au vent et à l'allure (vertex shader).
 
 import * as THREE from 'three';
+import { horseTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { addFarCoat } from './farCoat.js';
 import { maneTexture, eyeTexture } from '../textures.js';
@@ -1144,8 +1145,9 @@ ${real ? LID_SMOOTH : ''}
 ${real ? GRAIN_BUMP + HEAD_BUMP : ''}
 ${HAIR_BUMP}`);
     addFarCoat(sh, { species: 'horse' });
+    sh.fragmentShader = horseTrim.trim(sh.fragmentShader, u);
   };
-  m.customProgramCacheKey = () => `horsecoat5${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat6${high ? 'p' : 's'}${real ? 'r' : ''}|${horseTrim.keyOf(u)}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
+import { catTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
@@ -897,8 +898,9 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}\nfloat cmpDark = furDark(diffuseColor.rgb) * cRole;\n${darkGlossF({ dark: 'cmpDark' })}`);
     addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
+    sh.fragmentShader = catTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v26';
+  mat.customProgramCacheKey = () => `cat-coat-v27|${catTrim.keyOf(uniforms)}`;
   return mat;
 }
 
@@ -915,6 +917,7 @@ export function catLidMaterial(coatMat) {
   mat.normalMap = null;
   mat.aoMap = null;
   const coatCompile = coatMat.onBeforeCompile;
+  const coatKey = coatMat.customProgramCacheKey;
   mat.onBeforeCompile = (sh, r) => {
     coatCompile(sh, r);
     sh.vertexShader = sh.vertexShader
@@ -924,7 +927,7 @@ export function catLidMaterial(coatMat) {
       .replace('#include <common>', '#include <common>\nvarying float vLidRim;')
       .replace('#include <alphamap_fragment>', `diffuseColor.rgb *= ${LID_FUR_F} * mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'cat-lid-v9';
+  mat.customProgramCacheKey = () => `cat-lid-v10|${coatKey()}`;
   return mat;
 }
 
@@ -954,9 +957,10 @@ const CAT_LEN_V = /* glsl */ `
  * commun aux chats, chiens et lapins).
  */
 export function catShellMaterial(coatMat, shared, k, furMap, cell = 520) {
+  const coatKey = coatMat.customProgramCacheKey;
   // (cell : brins par mètre du repère de repos — 520, un brin par 1,9 mm ; le pompon du bobtail en prend de plus gros)
   return furShellMaterial(coatMat, {
-    k, cell, len: CAT_LEN_V, anchor: PUSH_ANCHOR, key: 'cat-shell-v14', define: 'CAT_SHELL',
+    k, cell, len: CAT_LEN_V, anchor: PUSH_ANCHOR, key: () => `cat-shell-v15|${coatKey()}`, define: 'CAT_SHELL',
     uniforms: { cFurMap: { value: furMap } },
     vertexHead: 'uniform vec4 cFurMap;',
   });

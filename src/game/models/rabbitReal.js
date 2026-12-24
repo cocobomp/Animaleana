@@ -1435,6 +1435,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   model.photoPose = () => model.anim.staticPose('crouch');
   model.setCoat = (lk2) => {
     setRabbitCoat(uniforms, rabbitCoatPlan(lk2, B));
+    root.traverse((o) => o.material && Object.assign(o.material, { needsUpdate: true })); // (autre motif, autre programme : coatTrim.js)
     model.cards?.refresh();
   };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader (styles du lapin :

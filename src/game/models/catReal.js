@@ -1773,6 +1773,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => {
     setCatCoat(uniforms, catCoatPlan(lk2, breedById(lk2.breed ?? look.breed), B.kitten));
+    root.traverse((o) => o.material && Object.assign(o.material, { needsUpdate: true })); // (autre motif, autre programme : coatTrim.js)
     model.cards?.refresh();
   };
   // Coupe du salon de toilettage (Groomer.refreshCutVisuals) : poil raccourci ou gonflé par le shader, coupe « lion »

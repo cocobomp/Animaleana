@@ -107,7 +107,7 @@ export function makeDogShells(o) {
   const shells = buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell', define: 'DOG_SHELL' });
   // (un programme par jeu de détails de robe, comme la peau : dogFeatures.js)
   const keyed = (mat) => {
-    mat.customProgramCacheKey = () => `dog-shell-v7|${coatFeatures(o.uniforms)}`;
+    mat.customProgramCacheKey = () => `dog-shell-v8|${coatFeatures(o.uniforms)}`;
     return mat;
   };
   const { material } = shells;

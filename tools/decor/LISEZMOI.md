@@ -40,3 +40,16 @@ outils), puis :
 - Tous les objets partagent un atlas de 1536 px (cases de 384 px) : un seul appel de dessin, plus un pour les plantes.
 - Le jeu les lit dans `src/game/models/yardKit.js` ; recopier dans `BUILDING_TEX` la couleur moyenne affichée si le foin
   ou la tôle changent.
+
+## Nuages
+
+`nuages.mjs` (contours : `nuages-contours.mjs`) découpe seize cumulus dans trois photos de ciel
+[Poly Haven](https://polyhaven.com/hdris) (CC0) : `kloofendal_48d_partly_cloudy_puresky`, `rural_asphalt_road`,
+`rosendal_plains_2`, un dossier par ciel avec `ciel.jpg`, l'image « Tonemapped JPG » de 8192 × 4096. Il écrit
+`public/textures/nuages.webp` (ordinateur) et `nuages-1024.webp` (téléphone). Le script a besoin de `sharp` :
+
+    cp tools/decor/nuages*.mjs "$GT/" && node "$GT/nuages.mjs" <dossier des ciels> public/textures
+
+- La couleur ne garde que la clarté, de l'ombre (0) au plein soleil (1) : la teinte vient de l'heure et de la météo
+  (`src/game/cloudSprites.js`, `src/game/dullSky.js`).
+- Il affiche le tableau `CLOUDS`, à recopier dans `src/game/cloudAtlas.js` si une découpe change.

@@ -9,6 +9,8 @@ import { t, L } from '../i18n.js';
 import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
+import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages de beau temps
+import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des mauvais jours
 import { groundLight } from './groundLight.js';
 import { paintSky } from './skyShader.js';
 import { groundFacades } from './models/facade.js';
@@ -177,8 +179,11 @@ function sunlightColor(out, elev, hour) {
 // Brume de beau temps (m) : elle commence loin de la ferme et ne noie que les montagnes ; voile de l'horizon du ciel.
 const CLEAR_FOG = { near: 75, far: 560 };
 const CLEAR_HAZE = 0.12;
-// Part du ciel couverte par le voile de nuages peint dans le ciel, selon la météo (le brouillard le noie).
-const CLOUD_COVER = { clear: 0.36, cloudy: 0.56, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.5 };
+// Selon la météo : part du ciel couverte par le plafond de nuages peint dans le ciel (le brouillard le noie), et part des
+// nuages de beau temps (cloudSprites.js) qui se montrent.
+const CLOUD_COVER = { clear: 0, cloudy: 0, rain: 1, storm: 1, snow: 1, fog: 0.8 };
+const CLOUD_CROWD = { clear: 0.46, cloudy: 1 };
+const DRY_SKY = { andalousie: 0.5, australie: 0.45, pampa: 0.8 }; // (au soleil du sud, bien moins de nuages)
 // Ciel couvert (0 à 1) selon la météo, pour la lumière : « nuageux », le soleil passe entre de gros nuages.
 const OVERCAST = { clear: 0, cloudy: 0.24, rain: 0.8, storm: 0.95, snow: 0.62, fog: 0.7 };
 // Gris du ciel couvert : le ciel vu (par unité de ciel couvert), la lumière du ciel (toujours un peu : un ciel bleu
@@ -308,7 +313,10 @@ export class World {
     this.envScene = new THREE.Scene();
     // (le dégradé, les nuages, la brume et la nuit du ciel : src/game/skyShader.js)
     const envSkyMat = paintSky(this.sky.material, quality);
+    this.clouds = createClouds(this.sky.material.uniforms);
+    scene.add(this.clouds.mesh);
     this.moon = this.makeMoon();
+    this.moon.renderOrder = STARS_ORDER; // (les nuages passent devant)
     scene.add(this.moon);
     const envSky = new THREE.Mesh(this.sky.geometry, envSkyMat);
     envSky.scale.setScalar(400);
@@ -323,6 +331,7 @@ export class World {
     this.envKey = null;
     this.envTime = 0;
     this.stars = this.makeStars();
+    this.stars.renderOrder = STARS_ORDER;
     scene.add(this.stars);
     this.windowGlow = null;
     this.life = new AmbientLife(scene, quality);
@@ -1109,6 +1118,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const u = this.sky.material.uniforms;
     u.sunPosition.value.copy(this.sunDir);
     const overcast = OVERCAST[weather] ?? 0;
+    const away = dullWeather(weather);
     const wind = { clear: 0.6, cloudy: 1, rain: 1.4, storm: 2.2, snow: 0.8, fog: 0.3 }[weather] ?? 0.8;
     gfx.wind.value += (wind - gfx.wind.value) * 0.02;
     // Le sol se mouille vite sous la pluie et sèche lentement.
@@ -1166,6 +1176,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       this.sun.intensity = 0.55 * (1 - overcast * 0.7) * smooth(0, -4, elev);
       this.sun.color.copy(PAL.moon);
     }
+    // (l'orage assombrit tout, un peu la pluie)
+    for (const l of [this.sun, this.hemi]) l.intensity *= away.light;
+    this.scene.environmentIntensity *= away.light;
     this.placeShadowLight(focus, lightDir);
     // Ombres : franches au soleil, à peine marquées sous un ciel couvert (la lumière vient de tout le ciel) ; un
     // soleil d'hiver bas les étire en longues bandes : elles pâlissent aussi.
@@ -1174,7 +1187,7 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     // Brume de distance : sa couleur suit celle de l'horizon (bleutée, grise sous les nuages,
     // dorée le soir, violette au crépuscule, bleu nuit la nuit — jamais noire).
     const winter = this.season === 'winter' || this.snowy ? 1 : 0;
-    const fogDay = scratch.fogDay.copy(PAL.fogDay).lerp(PAL.fogWinter, winter * 0.8).lerp(PAL.fogGrey, overcast);
+    const fogDay = scratch.fogDay.copy(PAL.fogDay).lerp(PAL.fogWinter, winter * 0.8).lerp(away.haze ?? PAL.fogGrey, away.haze ? 1 : overcast);
     const fogNight = scratch.fogNight.copy(PAL.fogNight).lerp(PAL.fogNightGrey, overcast * 0.7);
     const fogColor = this.fogColor.copy(fogNight).lerp(fogDay, day)
       .lerp(PAL.fogGold, goldenSky * 0.62 * clear)
@@ -1182,10 +1195,10 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     this.scene.fog.color.copy(fogColor);
     // Perspective aérienne : les lointains (montagnes) se fondent doucement dans l'horizon ;
     // plus dense sous la pluie et la neige, épaisse par temps de brouillard.
-    const foggy = weather === 'fog' ? 1 : weather === 'snow' ? 0.6 : weather === 'rain' || weather === 'storm' ? 0.5 : 0;
+    const foggy = away.veil;
     // (beau temps : rien de voilé dans la ferme, la brume ne prend que les lointains)
-    this.scene.fog.near = THREE.MathUtils.lerp(CLEAR_FOG.near - overcast * 50, 8, foggy);
-    this.scene.fog.far = THREE.MathUtils.lerp(CLEAR_FOG.far - overcast * 260, 80, foggy);
+    this.scene.fog.near = Math.min(away.near, CLEAR_FOG.near - overcast * 50);
+    this.scene.fog.far = Math.min(away.far, CLEAR_FOG.far - overcast * 120);
     this.foggy = foggy;
 
     // Ciel : lueur du crépuscule, fond de nuit bleu, horizon fondu dans la brume (toujours un peu,
@@ -1211,8 +1224,10 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     const lit = scratch.lit.copy(PAL.cloudLit).lerp(PAL.cloudGrey, overcast * 0.8).lerp(sunCol, goldenSky * 0.6 * clear);
     const shade = scratch.shade.copy(PAL.cloudShade).lerp(PAL.cloudShadeGrey, overcast).lerp(PAL.cloudShadeGold, goldenSky * 0.5 * clear);
     u.cloudCover.value = CLOUD_COVER[weather] ?? CLOUD_COVER.cloudy;
+    u.cloudCrowd.value = (CLOUD_CROWD[weather] ?? 0) * (DRY_SKY[this.place?.id] ?? 1);
     u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, day);
     u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
+    paintDullSky(u, weather, { day, night: { lit: PAL.cloudNight, shade: PAL.cloudNightShade } });
 
     glassLight.top.value.copy(u.skyTop.value).multiplyScalar(day * 0.9);
     glassLight.low.value.copy(fogColor).lerp(u.skyLow.value, day * 0.7).multiplyScalar(0.35 + 0.5 * day);
@@ -1269,7 +1284,8 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
   }
 
   updateClouds(dt) {
-    gfx.time.value += dt; // (la couche de nuages du ciel dérive avec cette horloge)
+    gfx.time.value += dt; // (les nuages du ciel dérivent avec cette horloge)
+    this.clouds.update(dt);
     if (this.detail.frame(dt)) {
       this.carpet?.setDetail(this.detail.share);
       this.life.setDetail(this.detail.share);

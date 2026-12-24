@@ -1,17 +1,16 @@
 // Les lointains, au-delà du pré : un anneau de collines (campagne) ou de montagnes. En campagne, un bocage : prés et
 // labours en parcelles, haies, bois sombres sur les pentes. Le plan des bois et des champs est tiré une fois dans une
-// petite carte (landMap), lue par la matière et par les arbres : des centaines d'arbres très simples donnent leur
-// silhouette aux bois et aux crêtes, en deux appels de dessin. La neige (gfx.snowTop) blanchit les champs, moins les bois.
+// petite carte (landMap), lue par la matière et par les arbres : des centaines de silhouettes (treeFar.js), aux essences
+// du pays, donnent leur relief aux bois et aux crêtes. La neige (gfx.snowTop) blanchit les champs, moins les bois.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
-import { farTreeTexture } from './farTreeTextures.js';
-import { keepCrownAtDistance } from './foliageAlpha.js';
+import { pickByWeight, SPECIES, tintOf, woodsOf } from './essences.js';
 import { noise3 } from './shapes.js';
+import { farCellOf, farTreeMaterial, farTreeMesh } from './treeFar.js';
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (a, b, x) => {
@@ -38,13 +37,13 @@ const SECTORS = 6;
 const EDGE_SPILL = 11;
 // En montagne, plus d'arbres au-dessus de cette hauteur (m).
 const TREE_LINE = 62;
-// Part des sapins dans un bois (en montagne : presque que des sapins).
-const FIR_SHARE = 0.45;
-const FIR_SHARE_HIGH = 0.9;
+// Un arbre d'une haie, parmi ceux des bois ; hauteur (m) d'une silhouette à l'échelle 1.
+const HEDGE_TREE = 0.6;
+const MODEL_HEIGHT = 9;
+// Dans un bois, on ne voit pas les fûts : les feuillus s'enfoncent de cette part de leur taille.
+const TRUNK_SUNK = 0.2;
 // En montagne, la forêt couvre le bas des pentes : part de bois ajoutée au pied (relief 0), qui se perd en montant.
 const FOREST_BELT = 0.16;
-const FIR = 0x5f7a5a;
-const LEAFY = { spring: 0x8fb257, summer: 0x618a3f, autumn: 0xd08a44, winter: 0x9a8272 };
 // Sous-bois : la teinte des pentes boisées, entre les arbres.
 const UNDERWOOD = { spring: 0x40552c, summer: 0x2f4524, autumn: 0x57401f, winter: 0x4f463e };
 // Couleur des prés (sRGB) selon la saison ; la montagne garde les siens.
@@ -173,26 +172,26 @@ float hillVolume(vec3 p) {
   mat.customProgramCacheKey = () => `far-hills-${fields}-${snowy}-${white}`;
 }
 
-/** Arbre lointain de 1 m : deux cartes croisées, éclairées d'en haut (sombres au pied). */
-function farTree() {
-  const card = () => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const geo = mergeGeometries([card(), card().rotateY(Math.PI / 2)]);
-  const { position: p, normal: n } = geo.attributes;
-  const col = [];
-  for (let i = 0; i < p.count; i++) {
-    n.setXYZ(i, p.getX(i) * 0.9, 0.75, p.getZ(i) * 0.9);
-    const v = 0.55 + 0.55 * p.getY(i);
-    col.push(v, v, v);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return geo;
+/** Une essence du pays et sa silhouette, de size m de haut ; x, z, y : sa place ; rng : le hasard du lieu. */
+function farTree({ x, y, z, size }, { mix, season, rng }) {
+  const species = pickByWeight(mix, rng());
+  const { form, shapes, size: [w, h] } = SPECIES[species];
+  const shape = shapes[Math.floor(rng() * shapes.length)];
+  const t = rng();
+  const k = size / MODEL_HEIGHT;
+  return {
+    x, y: y - 0.7 - (form === 'broad' ? TRUNK_SUNK * size * h : 0), z, wide: k * w * (0.95 + t * 0.35), high: k * h,
+    cell: farCellOf(species, shape, season),
+    color: new THREE.Color(tintOf(species, season, rng())).multiplyScalar(0.6 + t * 0.45),
+  };
 }
 
 /** Sème les arbres des bois et des haies sur les pentes tournées vers la ferme. */
-function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quality }) {
+function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quality, woods }) {
   const rng = mulberry32(Math.floor(seed * 1000) + 5);
+  const mix = woodsOf(woods).far;
   const { data, width: n } = map.image;
-  const lists = Array.from({ length: SECTORS * 2 }, () => []);
+  const lists = Array.from({ length: SECTORS }, () => []);
   for (let k = 0; k < TREES[quality]; k++) {
     for (let guard = 0; guard < TREE_TRIES; guard++) {
       const a = rng() * Math.PI * 2;
@@ -202,62 +201,25 @@ function farWoods(map, { r0, reach, seed, heightAt, fields, season, snowy, quali
       const z = Math.sin(a) * r;
       const sx = x + (rng() - 0.5) * 2 * EDGE_SPILL * rng();
       const sz = z + (rng() - 0.5) * 2 * EDGE_SPILL * rng();
-      const k = (Math.floor((sz / (2 * reach) + 0.5) * n) * n + Math.floor((sx / (2 * reach) + 0.5) * n)) * 4;
-      if (data[k] < 127) continue;
-      const isHedge = data[k + 2] > 127;
+      const o = (Math.floor((sz / (2 * reach) + 0.5) * n) * n + Math.floor((sx / (2 * reach) + 0.5) * n)) * 4;
+      if (data[o] < 127) continue;
       const y = heightAt(x, z);
       if (!fields && y > TREE_LINE) continue;
-      const size = TREE_SIZE[0] + rng() * (TREE_SIZE[1] - TREE_SIZE[0]);
-      const isFir = !isHedge && rng() < (fields ? FIR_SHARE : FIR_SHARE_HIGH);
-      lists[Math.floor((a / (Math.PI * 2)) * SECTORS) * 2 + (isFir ? 1 : 0)].push({ x, z, y, s: isHedge ? size * 0.6 : size, r: rng() * 6.283, t: rng() });
+      const size = (TREE_SIZE[0] + rng() * (TREE_SIZE[1] - TREE_SIZE[0])) * (data[o + 2] > 127 ? HEDGE_TREE : 1);
+      lists[Math.floor((a / (Math.PI * 2)) * SECTORS)].push(farTree({ x, y, z, size }, { mix, season, rng }));
       break;
     }
   }
   const g = new THREE.Group();
-  if (typeof document === 'undefined') return g; // (tests sans page : pas d'image à peindre)
-  const kinds = [season === 'winter' ? 'bare' : 'leafy', 'fir'];
-  const geo = farTree();
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const c = new THREE.Color();
-  const mats = kinds.map((kind, isFir) => {
-    const mat = new THREE.MeshStandardMaterial({ map: farTreeTexture(kind), alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 1 });
-    dressFarTrees(mat, snowy);
-    if (isFir || season !== 'winter') keepCrownAtDistance(mat);
-    return mat;
-  });
-  lists.forEach((list, i) => {
-    if (!list.length) return;
-    const isFir = i % 2;
-    const mat = mats[isFir];
-    const im = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((p, i) => {
-      const wide = p.s * (0.85 + p.t * 0.4);
-      m4.compose(new THREE.Vector3(p.x, p.y - 0.8, p.z), q.setFromAxisAngle(up, p.r), new THREE.Vector3(wide, p.s, wide));
-      im.setMatrixAt(i, m4);
-      im.setColorAt(i, c.setHex(isFir ? FIR : LEAFY[season] ?? LEAFY.summer).multiplyScalar(0.75 + p.t * 0.55));
-    });
+  const mat = farTreeMaterial({ capped: snowy });
+  for (const list of lists) {
+    if (!list.length) continue;
+    const im = farTreeMesh(list.length, mat);
+    list.forEach((t, i) => im.userData.put(i, t));
     im.userData.noOccluder = true;
     g.add(im);
-  });
+  }
   return g;
-}
-
-/** Arbres lointains : éclairés pareil des deux côtés ; neige poudrée (snowy) sur leurs branches claires, l'ombre reste. */
-function dressFarTrees(mat, snowy) {
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
-      THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'));
-    if (!snowy) return;
-    sh.uniforms.gSnowTop = gfx.snowTop;
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float gSnowTop;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-float lit = sampledDiffuseColor.g;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.76, 0.82), gSnowTop * 0.6 * smoothstep(0.25, 0.6, lit));`);
-  };
 }
 
 /** Hauteur (m) du relief, 0 à 1 environ : crêtes en montagne, collines rondes avec combes et bosses en campagne. */
@@ -283,7 +245,8 @@ function reliefOf(isMountain, seed) {
 /**
  * L'anneau des lointains, de rayon radius (m). isMountain : crêtes rocheuses enneigées en haut ; sinon collines et
  * bocage. rockColor : la roche. look : { snowable (la neige peut y tenir), snow (enneigé d'office), season, winter
- * (hiver sans neige d'office : prés jaunis), meadow (couleur du pré du lieu, sRGB), treeless (aucun bois : l'Islande) }.
+ * (hiver sans neige d'office : prés jaunis), meadow (couleur du pré du lieu, sRGB), treeless (aucun bois : l'Islande),
+ * woods (les bois du pays : essences.js) }.
  */
 export function mountainRing(radius, isMountain, rockColor, rng, look = {}) {
   const quality = gfx.quality === 'high' ? 'high' : 'low';
@@ -340,7 +303,7 @@ export function mountainRing(radius, isMountain, rockColor, rng, look = {}) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  const opts = { seed, relief, heightAt, r0, reach, quality, fields: !isMountain, snowy: !!look.snowable, season: look.season, rock, white: !!look.snow, base, peak, treeless: !!look.treeless };
+  const opts = { seed, relief, heightAt, r0, reach, quality, fields: !isMountain, snowy: !!look.snowable, season: look.season, rock, white: !!look.snow, base, peak, treeless: !!look.treeless, woods: look.woods };
   const map = landMap(relief, opts);
   dressHills(mat, { map, ...opts });
   const mesh = new THREE.Mesh(geo, mat);

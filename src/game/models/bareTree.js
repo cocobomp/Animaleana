@@ -1,43 +1,52 @@
 // Arbres nus de l'hiver (feuillus) : une vraie ramure, faite par le code. Un tronc droit qui se partage en charpentières
 // montant en coupe, puis en branches et en rameaux de plus en plus fins, tous tournés vers le ciel : de près, une
-// silhouette branchue gris-brun ; vue d'en haut, une couronne ronde et fine (pas un bâton couché). Trois formes,
-// posées en instances ; au loin et sur téléphone, les rameaux les plus fins sont retirés. La neige tient sur le dessus
-// des branches (snowCap.js).
+// silhouette branchue gris-brun ; vue d'en haut, une couronne ronde et fine (pas un bâton couché). Trois formes, que
+// broadTrees.js habille de brindilles ou de feuilles et que grove.js pose en instances. La neige tient sur le dessus des
+// branches (snowCap.js).
 
 import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
-import { gfx } from '../gfx.js';
 import { BARK_TEX, sharedTexture } from '../textureAssets.js';
+import { barkRun } from './barkRun.js';
 import { snowCap } from './snowCap.js';
 
 // Hauteur (m) d'un arbre à l'échelle 1 du spot, comme les chênes du kit (natureKit.js HEIGHT).
 const TREE_HEIGHT = 8;
-// Niveaux de ramification : tronc (0), charpentières (1), branches (2), rameaux (3), brindilles (4).
-const LEVELS = { near: 4, far: 3, low: 3 };
-// Côtés des tubes par niveau (les brindilles : un prisme à trois faces) et tronçons le long de chaque branche.
-const SIDES = [9, 5, 4, 3, 3];
-const SEGMENTS = [4, 4, 3, 2, 2];
+// Niveaux de ramification : tronc (0), charpentières (1), branches (2), rameaux (3, le plus fin en volume).
+export const FINEST_LEVEL = 3;
+// Côtés des tubes par niveau (les rameaux : un prisme à trois faces) et tronçons le long de chaque branche.
+const SIDES = [9, 5, 4, 3];
+const SEGMENTS = [4, 4, 3, 2];
 // Au loin sur téléphone (quelques points d'écran de large) : moitié moins de triangles, même ramure.
-const LIGHT = { sides: [6, 4, 3, 3, 3], segments: [3, 3, 2, 1, 1] };
+const LIGHT = { sides: [6, 4, 3, 3], segments: [3, 3, 2, 1] };
 // Branches filles par niveau, et rayon le plus fin (m) : en dessous, un rameau scintille de loin.
-const CHILDREN = [4, 3, 4, 5];
+const CHILDREN = [4, 3, 4];
 const MIN_RADIUS = 0.02;
-// Longueur d'une fille par rapport à sa mère, par niveau de la mère (les brindilles : courtes).
-const TWIG_LENGTH = [0, 0.55, 0.5, 0.4];
-// Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net.
+// Longueur d'une fille par rapport à sa mère, par niveau de la mère.
+const TWIG_LENGTH = [0, 0.55, 0.5];
+// Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net. Le tronc finit dans sa maîtresse
+// branche, qui le prolonge avec la même épaisseur.
 const TIP_RADIUS = 0.15;
+const LEADER_RADIUS = 0.38;
 // Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
 const BARK_BASE = new THREE.Color(0x988d82);
 const BARK_TIP = new THREE.Color(0xb3a698);
+const redOf = ({ r, g, b }) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace).r;
+/** Leur rouge, une fois dans la géométrie : l'ombre y lit l'âge du bois, donc sa finesse (treeShade.js). */
+export const BARK_TONE = { foot: redOf(BARK_BASE), tip: redOf(BARK_TIP) };
 // Photo de l'écorce : répétitions par mètre, autour et le long du bois (GLSL).
 const BARK_ACROSS = '1.5';
 const BARK_ALONG = '0.75';
+// La même, peinte dans l'atlas des arbres plus lointains (images par mètre).
+const ATLAS_ALONG = 0.8;
 // Empattement : le pied du tronc s'évase (part du rayon en plus) sur cette hauteur (m).
 const FLARE = { wider: 0.75, height: 0.55 };
+// Une branche fine n'a pas une face au soleil et une face noire : sa normale penche vers le ciel, jusqu'à SOFT_TWIG au
+// bout ; l'âge du bois où cela commence, puis où c'est plein.
+const SOFT_TWIG = 0.6;
+const SOFT_AGE = [0.3, 0.8];
 // Graines des trois formes.
 const SEEDS = [11, 29, 47];
-// Arbres au-delà de FAR_FROM (m) du centre de la ferme : version sans brindilles, sans ombre portée.
-const FAR_FROM = 62;
 
 // Les feuilles poussent à partir de ce niveau de branches.
 const LEAF_LEVEL = 2;
@@ -53,6 +62,7 @@ function tube(out, points, radii, sides, shade) {
   const dir = new THREE.Vector3();
   const ref = new THREE.Vector3();
   const c = new THREE.Color();
+  const run = barkRun(points, ATLAS_ALONG);
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
     dir.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
@@ -60,14 +70,16 @@ function tube(out, points, radii, sides, shade) {
     n.crossVectors(dir, ref).normalize();
     b.crossVectors(dir, n).normalize();
     c.copy(BARK_BASE).lerp(BARK_TIP, Math.min(1, shade[i]));
+    const soft = SOFT_TWIG * THREE.MathUtils.smoothstep(shade[i], ...SOFT_AGE);
     for (let s = 0; s < sides; s++) {
       const a = (s / sides) * Math.PI * 2;
       const nx = Math.cos(a) * n.x + Math.sin(a) * b.x;
       const ny = Math.cos(a) * n.y + Math.sin(a) * b.y;
       const nz = Math.cos(a) * n.z + Math.sin(a) * b.z;
       out.pos.push(p.x + nx * radii[i], p.y + ny * radii[i], p.z + nz * radii[i]);
-      out.nor.push(nx, ny, nz);
+      out.nor.push(nx * (1 - soft), ny * (1 - soft) + soft, nz * (1 - soft));
       out.col.push(c.r, c.g, c.b);
+      out.run.push(run[i]);
     }
   }
   for (let i = 0; i < points.length - 1; i++) {
@@ -87,10 +99,14 @@ function childDir(parent, angle, az, rise) {
   return d.lerp(UP, rise).normalize();
 }
 
-/** Une branche (et ses filles) : start, dir, length, radius, level. */
-function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) {
-  const sides = (out.isLight ? LIGHT.sides : SIDES)[level];
-  const segs = (out.isLight ? LIGHT.segments : SEGMENTS)[level];
+/** Ce qu'il reste d'une branche allégée : parts + 1 points pris le long de la vraie (la même ramure, en plus simple). */
+function lighter(list, parts) {
+  return Array.from({ length: parts + 1 }, (_, i) => list[Math.round((i / parts) * (list.length - 1))]);
+}
+
+/** Le chemin d'une branche : ses points, ses rayons et l'âge du bois (0 au pied du tronc, 1 aux rameaux). */
+function pathOf(rng, { start, dir, length, radius, level, age }) {
+  const segs = SEGMENTS[level];
   const points = [start.clone()];
   const radii = [radius];
   const shade = [age];
@@ -106,38 +122,59 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
     p.addScaledVector(d, length / segs);
     points.push(p.clone());
     // (le dernier anneau, plus fin que tout : la branche finit en pointe)
-    radii.push(i === segs ? radius * TIP_RADIUS : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
+    radii.push(i === segs ? radius * (level ? TIP_RADIUS : LEADER_RADIUS) : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
     shade.push(age + (i / segs) * 0.22);
   }
-  if (level === 0) {
-    // (deux anneaux de plus, serrés au pied : les racines évasent le tronc)
-    const foot = points[0].clone().lerp(points[1], FLARE.height / points[0].distanceTo(points[1]));
-    const mid = points[0].clone().lerp(foot, 0.4);
-    tube(out, [points[0], mid, foot, ...points.slice(1)], [radius * (1 + FLARE.wider), radius * (1 + FLARE.wider * 0.32), radius, ...radii.slice(1)], sides, [age, age, ...shade]);
-  } else {
+  return [points, radii, shade];
+}
+
+/** Le bois d'une branche, le long de son chemin ; au tronc, deux anneaux de plus : les racines l'évasent. */
+function wood(out, path, { radius, level, age }) {
+  const sides = (out.isLight ? LIGHT.sides : SIDES)[level];
+  const [points, radii, shade] = out.isLight ? path.map((l) => lighter(l, LIGHT.segments[level])) : path;
+  if (level > 0) {
     tube(out, points, radii, sides, shade);
+    return;
   }
-  // (où poussent les feuilles : le bout et le milieu des branches fines ; voir leafyTree.js)
+  const [p0, p1] = points;
+  const foot = p0.clone().lerp(p1, FLARE.height / p0.distanceTo(p1));
+  const mid = p0.clone().lerp(foot, 0.4);
+  tube(out, [p0, mid, foot, ...points.slice(1)], [radius * (1 + FLARE.wider), radius * (1 + FLARE.wider * 0.32), radius, ...radii.slice(1)], sides, [age, age, ...shade]);
+}
+
+/**
+ * Une branche (et ses filles) : start, dir, length, radius, level. Chacune a son propre hasard (seed) : retirer les
+ * rameaux fins ou alléger les tubes ne déplace pas les autres branches (l'arbre ne change pas en s'éloignant).
+ */
+function branch(out, seed, maxLevel, o) {
+  const { length, level, age } = o;
+  const rng = mulberry32(seed);
+  const segs = SEGMENTS[level];
+  const path = pathOf(rng, o);
+  const [points, radii] = path;
+  wood(out, path, o);
+  // (où poussent les feuilles : le bout et le milieu des branches fines ; voir broadTrees.js)
   if (level >= LEAF_LEVEL) out.tips.push(points[segs].clone(), points[Math.ceil(segs / 2)].clone());
   if (level >= maxLevel) return;
   const count = CHILDREN[level] + (rng() < 0.4 ? 1 : 0);
   const az0 = rng() * Math.PI * 2;
   for (let k = 0; k < count; k++) {
     // (tronc : la fourche en haut du fût ; ailleurs, les filles réparties sur la moitié haute de la mère)
-    const t = level === 0 ? 0.62 + 0.38 * (k / count) : 0.35 + 0.65 * ((k + rng() * 0.6) / count);
+    const isLeader = level === 0 && k === count - 1;
+    const t = level === 0 ? 0.62 + 0.38 * (k / (count - 1)) : 0.35 + 0.65 * ((k + rng() * 0.6) / count);
     const at = Math.min(segs, t * segs);
     const i0 = Math.floor(at);
     const i1 = Math.min(segs, i0 + 1);
     const from = points[i0].clone().lerp(points[i1], at - i0);
     const r = radii[i0] + (radii[i1] - radii[i0]) * (at - i0);
     const parentDir = points[i1].clone().sub(points[Math.max(0, i1 - 1)]).normalize();
-    const angle = level === 0 ? 0.5 + rng() * 0.35 : 0.45 + rng() * 0.5;
+    const angle = (level === 0 ? 0.5 + rng() * 0.35 : 0.45 + rng() * 0.5) * (isLeader ? 0.4 : 1);
     const az = az0 + k * 2.4 + (rng() - 0.5) * 0.6;
-    branch(out, rng, maxLevel, {
+    branch(out, (seed * 16807 + k * 7919 + 1) % 2147483647, maxLevel, {
       start: from,
       dir: childDir(parentDir, angle, az, level === 0 ? 0.12 : 0.22),
       length: length * (level === 0 ? 0.62 + rng() * 0.18 : TWIG_LENGTH[level] + rng() * 0.2) * (1.15 - t * 0.35),
-      radius: Math.max(MIN_RADIUS, r * (level === 0 ? 0.62 : 0.6)),
+      radius: isLeader ? r : Math.max(MIN_RADIUS, r * (level === 0 ? 0.62 : 0.6)),
       level: level + 1,
       age: Math.min(1, age + 0.25),
     });
@@ -148,10 +185,10 @@ function branch(out, rng, maxLevel, { start, dir, length, radius, level, age }) 
 export function bareTreeGeometry(variant, maxLevel, isLight = false) {
   const key = `${variant}-${maxLevel}-${isLight}`;
   if (cache.has(key)) return cache.get(key);
-  const rng = mulberry32(SEEDS[variant % SEEDS.length]);
-  const out = { pos: [], nor: [], col: [], idx: [], tips: [], isLight };
-  branch(out, rng, maxLevel, {
-    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + rng() * 0.6, radius: 0.2, level: 0, age: 0,
+  const seed = SEEDS[variant % SEEDS.length];
+  const out = { pos: [], nor: [], col: [], run: [], idx: [], tips: [], isLight };
+  branch(out, seed, maxLevel, {
+    start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + mulberry32(seed + 1)() * 0.6, radius: 0.2, level: 0, age: 0,
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
@@ -166,10 +203,14 @@ export function bareTreeGeometry(variant, maxLevel, isLight = false) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(out.idx);
   geo.computeBoundingBox();
-  const s = TREE_HEIGHT / (geo.boundingBox.max.y - geo.boundingBox.min.y);
+  // (tous les détails d'un arbre à la même échelle : une version allégée n'est pas plus grande)
+  const isModel = maxLevel === FINEST_LEVEL && !isLight;
+  const s = isModel ? TREE_HEIGHT / (geo.boundingBox.max.y - geo.boundingBox.min.y) : bareTreeGeometry(variant, FINEST_LEVEL).userData.scale;
   geo.scale(s, s, s);
+  geo.userData.scale = s;
   geo.computeBoundingSphere();
   geo.userData.tips = out.tips.map((p) => p.multiplyScalar(s));
+  geo.userData.run = out.run;
   cache.set(key, geo);
   return geo;
 }
@@ -224,9 +265,6 @@ float barkNoise(vec3 p) {
 }`);
 }
 
-/** Les trois formes d'arbres (été et hiver : la même ramure, avec ou sans feuilles). */
-export const TREE_SHAPES = SEEDS.length;
-
 /** Matière de l'écorce nue (couleurs des sommets), avec la neige sur le dessus des branches si capped. */
 export function barkMaterial(capped) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -234,38 +272,4 @@ export function barkMaterial(capped) {
   m.customProgramCacheKey = () => `bark-${!!sharedTexture(BARK_TEX)}`;
   if (capped) snowCap(m, { threshold: 0.3 });
   return m;
-}
-
-/** Instances d'une géométrie pour des spots (lacet, échelle, un arbre sur deux un peu plus élancé). */
-export function treeInstances(geo, mat, spots, shadow) {
-  const im = new THREE.InstancedMesh(geo, mat, spots.length);
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const pos = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  spots.forEach((p, i) => {
-    q.setFromAxisAngle(UP, p.r);
-    const slim = 0.88 + ((p.r * 13) % 0.24);
-    m4.compose(pos.set(p.x, p.y - 0.05, p.z), q, scale.set(p.s * slim, p.s, p.s * slim));
-    im.setMatrixAt(i, m4);
-  });
-  im.castShadow = shadow;
-  im.receiveShadow = true;
-  return im;
-}
-
-/** Feuillus nus de l'hiver : spots { x, y, z, s, r } ; capped : la neige peut tenir sur les branches ; farFrom : distance (m) au-delà de laquelle les brindilles fines tombent. */
-export function bareForest(spots, capped, farFrom = FAR_FROM) {
-  const g = new THREE.Group();
-  if (!spots.length) return g;
-  const high = gfx.quality === 'high';
-  const mat = barkMaterial(capped);
-  SEEDS.forEach((_, v) => {
-    const mine = spots.filter((_, i) => i % SEEDS.length === v);
-    const near = mine.filter((p) => Math.hypot(p.x, p.z) < farFrom);
-    const far = mine.filter((p) => Math.hypot(p.x, p.z) >= farFrom);
-    if (near.length) g.add(treeInstances(bareTreeGeometry(v, high ? LEVELS.near : LEVELS.low), mat, near, true));
-    if (far.length) g.add(treeInstances(bareTreeGeometry(v, LEVELS.far, !high), mat, far, false));
-  });
-  return g;
 }

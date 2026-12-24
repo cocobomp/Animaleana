@@ -20,7 +20,10 @@ import { forest, rocks, groundCover, bushes, tintHSL } from './models/nature.js'
 import { mountainRing } from './models/farHills.js';
 import { strawLitter } from './models/strawLitter.js';
 import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
-import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
+import { hasNatureKit, kitRocks } from './models/natureKit.js'; // Stylized Nature MegaKit
+import { Grove } from './models/grove.js';
+import { woodsOf } from './models/essences.js';
+import { clumps, drifts, firstSight, footSpots } from './models/treePlan.js';
 import { grassField } from './models/grassField.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
@@ -78,15 +81,17 @@ export const GROUND = {
 const FARM_GROUND = 0x6f9a44; // (l'herbe et la cour de la ferme)
 
 // Habits de la saison, rien que pour les yeux (la neige du jeu, qui change les pas et le pâturage, reste world.snowy) :
-// neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu.
+// neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu (models/essences.js).
 export const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
-const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine: 0.15 };
 
+// Arbres en bosquets autour de la cour : part de ceux de la ferme ; nombre en voyage (ou clumps du lieu).
+const HOME_CLUMPS = 0.3;
+const TRAVEL_CLUMPS = 26;
 // Tirage des touffes d'herbe ; brins secs qui percent la neige.
 const GRASS_SEED = 4242;
 const DRY_GRASS = 0xb9a774;
-// Conifères parmi les feuillus l'hiver (part du nombre d'arbres ; 0,15 le reste de l'année).
-const WINTER_PINES = 0.4;
+// Herbe haute, sèche, dans un lieu enneigé : plus grise que les brins.
+const SNOW_STRAW = 0x9f9781;
 // Part des touffes d'herbe sèches (paille) selon la saison : l'hiver, le pré jaunit.
 const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 
@@ -102,7 +107,9 @@ const DRY_ZONES = { summer: 0.7, autumn: 0.35 };
 const STRAW_ZONE = 0xa89c5e;
 // Fleurs des champs semées dans l'herbe (terrainMaterial.js) et bouquets de fleurs du kit, selon la saison.
 const FIELD_FLOWERS = { spring: 0.6, summer: 0.45 };
-const KIT_FLOWERS = { spring: { high: 140, low: 50 }, summer: { high: 160, low: 56 }, other: { high: 90, low: 36 } };
+// Fleurs des champs (touffes, par plaques) selon la saison et la qualité ; herbe haute au pied des arbres jusqu'à (m).
+const MEADOW_FLOWERS = { spring: { high: 150, low: 70 }, summer: { high: 170, low: 80 } };
+const TALL_GRASS_REACH = 75;
 
 // Ombre de contact au pied des arbres, des arbustes et des rochers : rayon (m à l'échelle 1), jusqu'à CONTACT_REACH m.
 const TREE_CONTACT = 1.7;
@@ -268,6 +275,8 @@ export class World {
     this.scene = scene;
     this.quality = quality;
     this.group = null;
+    this.grove = null; // (les arbres du lieu : ils changent de forme selon leur distance à la caméra)
+    scene.onBeforeRender = (_renderer, _scene, camera) => this.grove?.frame(camera);
     this.colliders = [];
     this.interactables = [];
     this.place = null;
@@ -629,7 +638,7 @@ void main() {
     // src/game/seasonGround.js) blanchit le sol, l'herbe, les toits, les branches et les rochers.
     this.snowCover = snowy ? 1 : 0;
     this.snowable = snowy || WINTER_SNOW.has(p.biome);
-    this.leafCover = season === 'autumn' ? LEAF_FALL[p.trees] ?? 0.3 : 0;
+    this.leafCover = season === 'autumn' ? woodsOf(p.trees).leafFall : 0;
     const white = snowy; // (arbres et buissons blanchis d'office)
     const capped = this.snowable; // (neige possible sur le dessus des arbres, rochers et toits)
 
@@ -721,12 +730,16 @@ void main() {
     }
 
     // Montagnes au loin
-    const hillLook = { treeless: !!p.volcano, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
+    const hillLook = { treeless: !!p.volcano, woods: p.trees, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
 
     // Végétation, posée en dehors de la cour et de l'eau.
+    const isFree = (x, z) => !this.isWater(x, z)
+      && !this.colliders.some((c) => Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2)
+      && !(Math.abs(x - padE.x) < padE.hw + 2 && Math.abs(z - padE.z) < padE.hd + 2) // paddock (même absent : sa place est gardée)
+      && !this.clearZones.some((c) => Math.hypot(x - c.x, z - c.z) < c.r); // bergerie et pré
     const spots = (count, rMin, rMax, sMin, sMax) => {
       const out = [];
       let guard = 0;
@@ -735,10 +748,7 @@ void main() {
         const r = rMin + rng() * (rMax - rMin);
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        if (this.isWater(x, z)) continue;
-        if (this.colliders.some((c) => Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2)) continue;
-        if (Math.abs(x - padE.x) < padE.hw + 2 && Math.abs(z - padE.z) < padE.hd + 2) continue; // paddock (même absent : sa place est gardée)
-        if (this.clearZones.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // bergerie et pré
+        if (!isFree(x, z)) continue;
         out.push({ x, y: this.heightAt(x, z), z, s: sMin + rng() * (sMax - sMin), r: rng() * Math.PI * 2 });
       }
       return out;
@@ -748,19 +758,27 @@ void main() {
     // Le MegaKit de Quaternius s'il est chargé, sinon l'ancien pack GLB, sinon la végétation procédurale.
     const kit = hasNatureKit();
     const gl = hasGltfTrees();
-    const woods = kit ? kitForest : gl ? gltfForest : forest;
+    this.grove = kit ? new Grove({ season, capped: capped || white }) : null;
+    const sow = gl ? gltfForest : forest;
+    const woods = (type, list, others) => (kit ? this.grove.plant(type, list, others) : sow(others ? 'pine' : type, list, season, white, capped));
     const trees = spots(treeCount, 30, 190, 0.8, 1.5);
+    // (à la ferme, autant d'arbres qu'avant, mais une part en bosquets ; en voyage, des bosquets en plus près de la cour)
+    const grouped = isHome ? Math.round(treeCount * HOME_CLUMPS) : p.clumps ?? TRAVEL_CLUMPS;
+    const heightAt = (x, z) => this.heightAt(x, z);
+    const { mix, besides, like } = woodsOf(p.trees);
+    const first = firstSight({ species: Object.keys({ ...mix, ...besides?.mix }), isFree, heightAt });
+    if (isHome) trees.length -= grouped + first.length;
+    trees.push(...first, ...clumps({ count: grouped, seed: placeId.length * 431 + 7, isFree, heightAt, planted: first }));
     // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
-    g.add(woods(p.trees, trees, season, white, capped));
-    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
+    g.add(woods(kit ? p.trees : like, trees));
     // (le verger : des cerisiers, roses au printemps, nus l'hiver comme les autres feuillus)
     const orchard = (west?.trees ?? []).map(grounded3);
-    if (orchard.length) g.add(woods('cherry', orchard, season, white, capped, { variants: 1 }));
-    if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], season, white, capped));
-    // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
-    const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
-    if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));
+    if (orchard.length) g.add(woods('cherry', orchard));
+    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
+    if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], kit ? { oak: 1 } : undefined));
+    // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
+    if (besides) g.add(woods('pine', spots(Math.round(treeCount * (season === 'winter' ? besides.winter : besides.share)), 60, 190, 0.9, 1.4), besides.mix));
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
     const rockTint = p.biome === 'tundra' ? 0x403c3a : 0x8c8a86;
     g.add(kit ? kitRocks(rockSpots, rockTint, white, capped) : (gl ? gltfRocks : rocks)(rockSpots, rockTint));
@@ -782,7 +800,7 @@ void main() {
       }
     }
     bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
-    g.add(kit ? kitBushes(bushSpots, bushColor, season, white, capped) : bushes(bushSpots, bushColor, white));
+    g.add(kit ? woods(p.trees, bushSpots, woodsOf(p.trees).shrubs) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [
       ...[...trees, ...orchard].map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
@@ -807,8 +825,10 @@ void main() {
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
-      const bouquets = KIT_FLOWERS[season] ?? KIT_FLOWERS.other;
-      if (!white) g.add(kitFlowers(spots(high ? bouquets.high : bouquets.low, 8, 70, 0.7, 1.2).filter(grassy), season));
+      // (l'hiver, là où il gèle, l'herbe haute n'est plus que de la paille)
+      const isStraw = white || (season === 'winter' && this.snowable);
+      this.plantMeadow({ trees: [...trees, ...orchard], color: isStraw ? SNOW_STRAW : tuftColor, isFree, grassy });
+      this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
     }
@@ -820,6 +840,17 @@ void main() {
     this.dressForSeason(g);
     this.scene.add(g);
     this.snowy = snowy;
+  }
+
+  /** Herbe haute au pied des clôtures et des arbres, fleurs des champs par plaques. */
+  plantMeadow({ trees, color, isFree, grassy }) {
+    const heightAt = (x, z) => this.heightAt(x, z);
+    const seed = this.place.id.length * 211 + 3;
+    const grows = (x, z) => grassy({ x, y: heightAt(x, z), z });
+    this.grove.plant('meadow', footSpots({ fences: this.fences, trees, seed, reach: TALL_GRASS_REACH, grows, heightAt }), { tallGrass: 1 }, color);
+    const count = MEADOW_FLOWERS[this.season]?.[this.quality === 'high' ? 'high' : 'low'];
+    if (!count || this.snowCover) return;
+    this.grove.plant('meadow', drifts({ count, seed: seed + 1, near: 11, far: 62, grows: (x, z) => isFree(x, z) && grows(x, z), heightAt }), { daisies: 3, poppies: 2 });
   }
 
   /** La neige se pose sur les toits, les murets et les barrières (matières marquées userData.snow), selon gfx.snowTop. */
@@ -1273,8 +1304,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       camera.bottom = -band;
       camera.updateProjectionMatrix();
     }
-    const texel = (SHADOW_HALF * 2) / mapSize.x;
-    const texelUp = (band * 2) / mapSize.y;
+    // (de deux texels en deux : la trame des ombres d'arbres, treeShade.js, reste en place)
+    const texel = (SHADOW_HALF * 4) / mapSize.x;
+    const texelUp = (band * 4) / mapSize.y;
     const f = this._tmpV.copy(focus).applyMatrix4(inv);
     f.x = Math.round(f.x / texel) * texel;
     f.y = Math.round(f.y / texelUp) * texelUp;

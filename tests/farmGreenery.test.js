@@ -1,44 +1,22 @@
-// Arbres, sapins et arbustes faits par le code (src/game/models/leafyTree.js), tapis d'herbe (nearGrass.js) et qualité
-// graphique automatique (src/game/webgl.js).
+// Ramure des feuillus (src/game/models/bareTree.js), tapis d'herbe (nearGrass.js) et qualité graphique automatique
+// (src/game/webgl.js). Les bois : tests/grove.test.js.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
 import { fakeDocument } from './fixtures/careCtx.js';
 
-let leafy;
 let bare;
 let grass;
 let webgl;
 beforeAll(async () => {
   fakeDocument();
-  leafy = await import('../src/game/models/leafyTree.js');
   bare = await import('../src/game/models/bareTree.js');
   grass = await import('../src/game/models/nearGrass.js');
   webgl = await import('../src/game/webgl.js');
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const spots = (n, far = 0) => Array.from({ length: n }, (_, i) => ({ x: far + i, y: 0, z: 0, s: 1, r: i }));
-const look = { tint: (p, i, c) => c.setHex(0x558f36), capped: true, lodFrom: 62 };
-const meshes = (g) => {
-  const out = [];
-  g.traverse((o) => o.isInstancedMesh && out.push(o));
-  return out;
-};
-const triangles = (g) => meshes(g).reduce((n, m) => n + (m.geometry.index.count / 3) * m.count, 0);
-
-describe('arbres', () => {
-  it('un arbre par place ; au loin, au moins moitié moins de triangles et pas d\'ombre portée', () => {
-    for (const grow of [leafy.leafyForest, leafy.firForest]) {
-      const near = grow(spots(6), look);
-      const far = grow(spots(6, 100), look);
-      expect(meshes(near).at(-1).count).toBeGreaterThan(0);
-      expect(triangles(far)).toBeLessThan(triangles(near) * 0.8);
-      expect(meshes(far).every((m) => !m.castShadow)).toBe(true);
-    }
-    expect(triangles(leafy.leafyForest(spots(6, 100), look))).toBeLessThan(triangles(leafy.leafyForest(spots(6), look)) / 2);
-  });
-
+describe('ramure', () => {
   it('les branches tournent leurs faces vers l\'extérieur (on ne voit pas dedans)', () => {
     const geo = bare.bareTreeGeometry(0, 2);
     const [p, n, idx] = [geo.attributes.position, geo.attributes.normal, geo.index.array];
@@ -50,10 +28,6 @@ describe('arbres', () => {
       if (b.sub(a).cross(c.sub(a)).dot(m) > 0) outward += 1;
     }
     expect(outward / (idx.length / 3)).toBeGreaterThan(0.95);
-  });
-
-  it('aucun arbuste : un groupe vide', () => {
-    expect(leafy.leafyShrubs([], look).children.length).toBe(0);
   });
 });
 

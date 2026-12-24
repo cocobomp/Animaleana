@@ -7,6 +7,7 @@ import { mulberry32 } from '../../sim/rng.js';
 import { CONTACT_OPACITY, contactShadows } from '../contactShadows.js';
 import { gfx } from '../gfx.js';
 import { grassField } from '../models/grassField.js';
+import { woodsOf } from '../models/essences.js';
 import { hasNatureKit, kitBushes, kitForest } from '../models/natureKit.js';
 import { bushes, forest, tintHSL } from '../models/nature.js';
 import { snowCap } from '../models/snowCap.js';
@@ -100,32 +101,33 @@ export class Roadside {
     return out;
   }
 
-  woods(type, list, land, near) {
+  woods(list, land, { near, mix }) {
     if (!list.length) return new THREE.Group();
     const { season } = this.opts;
-    if (!hasNatureKit()) return forest(type, list, season, land.white);
-    return kitForest(type, list, season, land.white, land.snowable, { lodFrom: near ? Infinity : 0, variants: near ? 0 : 2 });
+    const type = land.place.trees;
+    if (!hasNatureKit()) return forest(mix ? 'pine' : woodsOf(type).like, list, season, land.white);
+    return kitForest(type, list, season, land.white, land.snowable, { lodFrom: near ? Infinity : 0, variants: near ? 0 : 2, mix });
   }
 
   plantTrees(root, stopSide, land) {
     const { season, clearSide, isTrail } = this.opts;
     const count = COUNT[gfx.quality === 'high' ? 'high' : 'low'];
-    const type = land.place.trees;
-    const pines = type === 'pine' ? 0 : PINES[season] ?? PINES.other;
+    const { besides } = woodsOf(land.place.trees);
+    const others = besides ? PINES[season] ?? PINES.other : 0;
     const near = isTrail ? [6, 24] : [10.5, 28];
     const contacts = [];
     for (const side of [-1, 1]) {
       const parent = side === clearSide ? stopSide : root;
       const list = this.spots(Math.round((count.near / 2) * land.tree), near, [0.8, 1.35], side);
-      const cut = Math.round(list.length * pines);
-      parent.add(this.woods('pine', list.slice(0, cut), land, true), this.woods(type, list.slice(cut), land, true));
+      const cut = Math.round(list.length * others);
+      parent.add(this.woods(list.slice(0, cut), land, { near: true, mix: besides?.mix }), this.woods(list.slice(cut), land, { near: true }));
       if (list.length) parent.add(contactShadows(list.map((p) => ({ x: p.x, z: p.z, radius: p.s * 1.7 })), (x) => roadsideHeight(x, isTrail)));
     }
     root.traverse((o) => { if (o.material?.opacity === CONTACT_OPACITY) contacts.push(o); });
     for (const o of contacts) o.material.opacity = CONTACT_OPACITY * (1 - 0.6 * gfx.snow.value);
     const far = this.spots(Math.round(count.far * land.tree), [30, 150], [0.9, 1.5]);
-    const cut = Math.round(far.length * pines);
-    root.add(this.woods('pine', far.slice(0, cut), land, false), this.woods(type, far.slice(cut), land, false));
+    const cut = Math.round(far.length * others);
+    root.add(this.woods(far.slice(0, cut), land, { near: false, mix: besides?.mix }), this.woods(far.slice(cut), land, { near: false }));
   }
 
   plantEdges(root, stopSide, land, n) {

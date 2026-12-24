@@ -10,6 +10,7 @@ const HEAD = { adult: 1.95, child: 1.62 }; // (m) : au-dessus de la tête
 const BYE_S = 2.4; // (s)
 const HAPPY_S = 5;
 const CALL_S = 9; // (s) : touché du doigt de loin, il l'attend
+const FINGER = 0.35; // (m) : autour de lui, le toucher compte aussi (un passant est plus mince qu'un doigt)
 const IN_VIEW = 0.82; // (part de l'écran, du milieu au bord) : on ne parle qu'à quelqu'un qu'on voit
 
 export class TownTalk {
@@ -116,10 +117,23 @@ export class TownTalk {
     this.called = null;
   }
 
+  /** Le passant sous le doigt, ou juste à côté. */
+  under({ ray }) {
+    let best = null;
+    let bestD = FINGER ** 2;
+    for (const w of this.people) {
+      this.at.copy(w.position);
+      this.at.y += w.isAdult ? HEAD.adult : HEAD.child;
+      const d = ray.distanceSqToSegment(w.position, this.at);
+      if (d < bestD) [best, bestD] = [w, d];
+    }
+    return best;
+  }
+
   /** Touché du doigt : il s'arrête et lui répond ; elle s'approche. */
   onTap(raycaster) {
     if (this.now) return false;
-    const who = this.people.find((w) => raycaster.intersectObject(w.root, true).length);
+    const who = this.under(raycaster);
     if (!who) return false;
     if (who.seat) {
       who.wave(2);

@@ -315,13 +315,17 @@ describe('🚶 les gens de la ville', () => {
     const folk = new TownFolk(game);
     const run = (seconds) => { for (let t = 0; t < seconds; t += STEP) folk.update(STEP); };
     const who = folk.people.find((w) => !w.seat && !w.dog);
-    const touch = () => folk.onTap({ intersectObject: (o) => (o === who.root ? [{}] : []) });
     const p = who.position;
+    const touch = (beside = 0) => { // (le doigt, vu d'une caméra derrière elle ; beside : à côté de lui, en m)
+      const eye = new THREE.Vector3(p.x, 3.4, p.z + 14);
+      return folk.onTap(new THREE.Raycaster(eye, new THREE.Vector3(p.x + beside, 1, p.z).sub(eye).normalize()));
+    };
     const standAt = (dz) => game.player.position.set(p.x, 0, p.z + dz);
     who.walk([new THREE.Vector3(p.x, 0, p.z - 30)]); // (il lui tourne le dos et s'éloigne)
     run(1);
     standAt(8);
-    expect(touch()).toBe(true);
+    expect(touch(1.2)).toBe(false);
+    expect(touch(0.3)).toBe(true);
     run(2);
     const stop = p.clone();
     run(1);

@@ -1,6 +1,9 @@
 // 🏘️ La voiture, la route et la petite ville : les textes (town_*). Branchés dans src/i18n.js.
 
-export const TOWN_FR = {
+// (« ? », « ! » et « : » restent avec leur mot : dans une petite bulle, ils partaient seuls à la ligne)
+const tied = (texts) => Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, text.replace(/ (?=[?!:])/g, '\u00a0')]));
+
+export const TOWN_FR = tied({
   town_go: 'En ville',
   town_name: 'La petite ville',
   town_petmarket: 'Animalerie',
@@ -16,6 +19,9 @@ export const TOWN_FR = {
   town_full: '{n} au maximum dans ta voiture.',
   town_letsGo: 'On y va !',
   town_near: 'Tout près, avec tes chiens et tes chats',
+  town_onWay: 'En route !',
+  town_nearly: 'On arrive !',
+  town_heading: 'On rentre !',
   town_skip: 'Passer',
   town_arrive: 'Arriver',
   town_view: 'Changer de vue',
@@ -45,7 +51,7 @@ export const TOWN_FR = {
   town_say_market: "Tu cherches l'animalerie ? C'est la grande vitrine, juste là !",
   town_re_market: 'Merci !',
   town_bye_market: 'De rien !',
-};
+});
 
 export const TOWN_EN = {
   town_go: 'Into town',
@@ -63,6 +69,9 @@ export const TOWN_EN = {
   town_full: 'Your car holds {n} at most.',
   town_letsGo: "Let's go!",
   town_near: 'Just down the road, with your dogs and cats',
+  town_onWay: 'On our way!',
+  town_nearly: 'Nearly there!',
+  town_heading: 'Heading home!',
   town_skip: 'Skip',
   town_arrive: 'Arrive',
   town_view: 'Change view',

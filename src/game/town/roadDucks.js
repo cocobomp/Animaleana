@@ -47,7 +47,7 @@ export class DuckCrossing extends RoadEvent {
   constructor(o) {
     super(o);
     this.stopGap = 3.6;
-    this.view = { pos: [1.6, 2.45, -2.6], look: [-0.35, 0.3, 6], fov: 58 };
+    this.view = { pos: [2.1, 2.2, -0.9], look: [0.95, 0.1, 6.2], fov: 54 };
     this.lead = duckModel(BROWN, SIZE.duck);
     this.family = [this.lead, ...this.brood()];
     this.family.forEach((d, i) => {
@@ -66,7 +66,7 @@ export class DuckCrossing extends RoadEvent {
   }
 
   get startsAt() {
-    return 46;
+    return 34; // (on les voit passer presque tous, arrêté devant eux)
   }
 
   isBlocking() {

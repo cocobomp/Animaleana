@@ -1,9 +1,13 @@
 // 🚗 Aller en ville et en revenir (game.townTrip) : l'embarquement dans la cour, la route, l'arrivée au parking ; puis le
 // retour, tout court. Entre deux scènes, un voile se ferme et se rouvre.
 
+import * as THREE from 'three';
+
+import { t } from '../../i18n.js';
 import { planRoad, ROAD_MINUTES } from '../../sim/town.js';
 import { showBoarding, showRoad } from '../../ui/townRide.js';
 import { h } from '../../ui/dom.js';
+import { warmScene } from '../farmWarmup.js';
 import { Boarding } from './Boarding.js';
 import { PetScript } from './petScript.js';
 import { TownCar } from './TownCar.js';
@@ -11,7 +15,12 @@ import { TownRoad } from './TownRoad.js';
 import { doorThunk } from './townSounds.js';
 
 const VEIL_S = 0.34; // (s) : le voile se ferme
+const DRAWN = 3; // (images) : la nouvelle scène a sa caméra et sa lumière avant que le voile se rouvre
+const FIRST_STEP = 1 / 60; // (s) : la route se pose (ciel, bas-côtés) avant qu'on la prépare
 const FALLBACK = { x: 7.5, z: -13, heading: Math.PI }; // (aucune place dans la cour : la voiture passe la prendre)
+// Au retour, où chacun vient autour d'elle (m) : à sa gauche, devant ; on les voit tous.
+const GREET = [[0.8, 1.15], [-0.8, 1.15], [1.5, 0.5], [-1.5, 0.5]];
+const PET_ROOM = 0.3; // (m)
 
 export class TownTrip {
   constructor(game) {
@@ -19,6 +28,7 @@ export class TownTrip {
     this.phase = null; // 'board', 'road', 'home'
     this.veil = null;
     this.next = null;
+    this.toDraw = 0; // images à dessiner avant de rouvrir le voile
   }
 
   get active() {
@@ -36,28 +46,57 @@ export class TownTrip {
     this.fromHome = g.profile.place;
     if (g.player.mount) g.dismount();
     g.ui.closePanel();
-    this.curtain(() => this.board());
+    this.curtain(() => this.board(), 'town_letsGo');
     return true;
   }
 
-  /** Le voile se ferme, then() change la scène, il se rouvre. */
-  curtain(then) {
+  /** Le voile se ferme, then() change la scène, il se rouvre ; words : ce qu'on y lit si l'appareil est lent. */
+  curtain(then, words) {
     this.takeScreen(true);
-    this.veil ??= document.body.appendChild(h('div', { class: 'tw-veil', 'aria-hidden': 'true' }));
+    this.veil ??= document.body.appendChild(h('div', { class: 'tw-veil', role: 'status' }, h('span', { 'aria-hidden': 'true' }, '🚗'), h('b', {})));
+    this.veil.lastChild.textContent = t(words);
     this.veil.getBoundingClientRect(); // (le navigateur note le départ de la transition)
     this.veil.classList.add('is-shut');
     this.next = then;
+    this.toDraw = 0;
     this.wait = VEIL_S;
   }
 
   tick(dt) {
+    if (this.toDraw && --this.toDraw === 0) this.unveil();
     if (!this.next) return;
     this.wait -= dt;
     if (this.wait > 0) return;
     const { next } = this;
     this.next = null;
     next();
-    this.veil?.classList.remove('is-shut');
+    if (this.boarding) this.toDraw = DRAWN; // (l'embarquement : toujours la ferme, déjà prête)
+    else this.prepare();
+  }
+
+  /** La scène est prête et dessinée : on la montre, les compteurs déjà à l'heure. */
+  unveil() {
+    this.game.ui.refresh();
+    this.veil.classList.remove('is-shut');
+  }
+
+  /**
+   * Derrière le voile, la carte graphique prépare la nouvelle scène par petits lots (farmWarmup.js) : l'écran ne se fige
+   * pas à la première image. Pendant ce temps, ni temps de jeu ni image (game.warming).
+   */
+  prepare() {
+    const g = this.game;
+    const token = {};
+    g.warming = token;
+    if (!this.road) g.world.updateSky(g.hour, g.weather, g.player.position, g.sun);
+    const { scene, camera } = this.road ?? g;
+    const open = () => {
+      if (g.warming !== token) return;
+      g.warming = null;
+      g.clock.getDelta(); // (la préparation ne compte pas dans le temps de jeu)
+      this.toDraw = DRAWN;
+    };
+    warmScene(g.renderer, scene, camera, { isCancelled: () => g.warming !== token }).then(open);
   }
 
   /** L'écran est à la scène : ni boutons ni joystick de la ferme. */
@@ -83,7 +122,7 @@ export class TownTrip {
 
   leaveYard() {
     if (this.next) return;
-    this.curtain(() => this.startRoad());
+    this.curtain(() => this.startRoad(), 'town_onWay');
   }
 
   // ---------------------------------------------------------------- la route
@@ -96,13 +135,14 @@ export class TownTrip {
     this.car.seatAll(this.pets());
     this.phase = 'road';
     this.road = new TownRoad(g, this.car, { from: g.profile.place, to: 'ville', kind: this.event });
+    this.road.drive(FIRST_STEP, g.input.poll(), { x: 0, y: 0 });
     this.panel = showRoad(this.road, () => this.arrive());
   }
 
   /** On y est (ou « Arriver »). */
   arrive() {
     if (this.next) return;
-    this.curtain(() => this.reachTown());
+    this.curtain(() => this.reachTown(), 'town_nearly');
   }
 
   reachTown() {
@@ -132,7 +172,7 @@ export class TownTrip {
     if (this.active || !g.town.active) return;
     this.phase = 'home';
     [0, 180, 420].forEach((ms) => setTimeout(() => doorThunk(0.24), ms));
-    this.curtain(() => this.reachYard());
+    this.curtain(() => this.reachYard(), 'town_heading');
   }
 
   /** Dans la cour : tout le monde descend, content. */
@@ -146,17 +186,19 @@ export class TownTrip {
     this.greet(ids);
   }
 
-  /** Ils sautent de la voiture et viennent autour d'elle. */
+  /** Ils sautent de la voiture et viennent devant elle, de chaque côté. */
   greet(ids) {
     const g = this.game;
+    const { position: p } = g.player;
     this.scripts = ids.map((id) => g.entities.get(id)).filter(Boolean).map((e, i) => {
-      const goal = { x: e.position.x, z: e.position.z };
-      const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? 1 : -1), -3) : goal;
+      const goal = this.greetSpot(i);
+      const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? -1 : 1), -3) : goal;
       e.scripted = true;
       e.position.set(out.x, g.world.heightAt(out.x, out.z), out.z);
       return new PetScript(e, (x, z) => g.world.heightAt(x, z))
         .wait(0.25 + i * 0.3)
         .walk(goal, e.data.species === 'dog' ? 3.4 : 2)
+        .turn(Math.atan2(p.x - goal.x, p.z - goal.z))
         .run(() => {
           e.scripted = false;
           e.happyFor = 4;
@@ -164,6 +206,15 @@ export class TownTrip {
           e.speak('happy', 2);
         });
     });
+  }
+
+  greetSpot(i) {
+    const { player, world } = this.game;
+    const [left, ahead] = GREET[i % GREET.length];
+    const [s, c] = [Math.sin(player.heading), Math.cos(player.heading)];
+    const spot = new THREE.Vector3(player.position.x + s * ahead + c * left, 0, player.position.z + c * ahead - s * left);
+    world.resolveCollisions(spot, PET_ROOM);
+    return spot;
   }
 
   /** On quitte la partie en route : tout est rangé (elle est encore à la ferme dans la partie enregistrée). */
@@ -177,6 +228,7 @@ export class TownTrip {
     this.boarding = null;
     this.scripts = null;
     this.next = null;
+    this.toDraw = 0;
     this.veil?.classList.remove('is-shut');
     if (this.active) this.end();
     this.game.farmCar.hide(false);

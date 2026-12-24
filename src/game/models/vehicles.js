@@ -926,23 +926,22 @@ export function car(color = 0x2b527c, accent = 0x1d1d1f, { isPlain = false } = {
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.accent, 0, 0.42, -2.12, true));
   g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.42, 2.36));
   for (const [x, z] of [[-0.84, 1.44], [0.84, 1.44], [-0.84, -1.4], [0.84, -1.4]]) g.add(wheel(P, 0.35, 0.24, x, z, Math.sign(x)));
-  // Hayon : charnière en haut, à l'arrière du toit ; il se soulève pour ouvrir le coffre.
+  // Hayon : charnière en haut, à l'arrière du toit ; il se soulève pour ouvrir le coffre. Un bas, un haut et deux montants
+  // autour d'une vraie vitre : on voit les voyageurs.
   const tailgate = pivot(0, 1.44, -1.9);
-  const tw = profile((s) => {
-    s.moveTo(-0.0, 0.0);
-    s.lineTo(-0.22, -0.46);
-    s.lineTo(-0.26, -1.04);
-    s.lineTo(-0.16, -1.04);
-    s.lineTo(-0.12, -0.46);
-    s.lineTo(0.06, 0.0);
-    s.closePath();
-  }, W - 0.04, P.paint, { bevel: 0.03, segs: 2 });
-  tailgate.add(tw);
-  const rw = mesh(box(W - 0.3, 0.42, 0.02), P.glass, 0, -0.22, -0.13);
+  const hatch = (points, width, x) => {
+    const m = profile((s) => s.setFromPoints(points.map((p) => new THREE.Vector2(...p))).closePath(), width, P.paint, { bevel: 0.03, segs: 2 });
+    m.position.x = x;
+    tailgate.add(m);
+  };
+  hatch([[-0.22, -0.46], [-0.26, -1.04], [-0.16, -1.04], [-0.12, -0.46]], W - 0.04, 0);
+  hatch([[0, 0], [-0.04, -0.084], [0.028, -0.084], [0.06, 0]], W - 0.04, 0);
+  for (const x of [-1, 1]) hatch([[0, 0], [-0.22, -0.46], [-0.12, -0.46], [0.06, 0]], 0.15, x * (W / 2 - 0.095));
+  const rw = mesh(box(W - 0.3, 0.42, 0.02), P.glass, 0, -0.23, -0.1);
   rw.rotation.x = 0.44;
   tailgate.add(rw);
   for (const x of [-1, 1]) tailgate.add(mesh(rbox(0.32, 0.12, 0.04, 0.02), P.tail, x * 0.62, -0.62, -0.26));
-  const tp = mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, -0.82, -0.282);
+  const tp = mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, -0.82, -0.298);
   tp.rotation.y = Math.PI;
   tailgate.add(tp);
   g.add(tailgate);
@@ -1017,8 +1016,9 @@ export function crate(size = 0.6, color = 0x3f8fd0) {
   g.add(mesh(shell, plastic, 0, 0, 0, true));
   g.add(mesh(box(w - 0.03, 0.02, d - 0.04), base, 0, 0.03, 0));
   g.add(mesh(box(w - 0.02, h - 0.02, 0.02), plastic, 0, h / 2, -d / 2 + 0.01));
-  // Jonction des deux moitiés, fentes d'aération, poignée.
-  g.add(mesh(box(w + 0.02, 0.025, d + 0.01), base, 0, h * 0.45, 0));
+  // Jonction des deux moitiés (sur les côtés et derrière : rien ne traverse l'intérieur), fentes d'aération, poignée.
+  for (const s of [-1, 1]) g.add(mesh(box(0.014, 0.025, d + 0.01), base, s * (w / 2 + 0.004), h * 0.45, 0));
+  g.add(mesh(box(w, 0.025, 0.012), base, 0, h * 0.45, -d / 2 - 0.002));
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.add(mesh(box(0.01, h * 0.08, d * 0.12), std(0x1d2a33, 0.6), s * (w / 2 + 0.005), h * 0.68, -d * 0.3 + i * d * 0.2));
   g.add(mesh(rbox(w * 0.45, 0.035, 0.06, 0.015), std(0x2a2a2a, 0.6), 0, h + 0.05, 0));
   for (const s of [-1, 1]) g.add(mesh(box(0.02, 0.05, 0.02), std(0x2a2a2a, 0.6), s * w * 0.2, h + 0.025, 0));

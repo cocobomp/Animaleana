@@ -22,8 +22,15 @@ const BRAKE = 4.2; // (m/s²)
 const CLEARING = 14; // (m) : ni haie ni clôture autour de l'événement
 const LANE_X = -1.9;
 // Dehors : derrière à gauche, au-dessus du toit ; [x, y, z] autour de la voiture.
-const OUTSIDE = { tall: { pos: [2.1, 2.55, -6.2], look: [-0.05, 0.9, 4.5], fov: 67 }, wide: { pos: [2.6, 2.1, -5.4], look: [0.4, 0.95, 4], fov: 50 } };
-const GLIDE = 1.6; // (par seconde) : la caméra va doucement
+const OUTSIDE = { tall: { pos: [1.6, 2.5, -7.6], look: [-0.1, 0.95, 2.5], fov: 62 }, wide: { pos: [2.6, 2.1, -5.4], look: [0.4, 0.95, 4], fov: 50 } };
+// Au départ : tout près de la fenêtre, pour voir qui regarde dehors (le chien, sinon le chat dans sa caisse) ; puis la
+// caméra recule.
+const HELLO_S = 3.4;
+const HELLO = {
+  dog: { tall: { pos: [3.1, 1.75, -3.1], look: [0.7, 1.1, -0.4], fov: 46 }, wide: { pos: [3.3, 1.7, -2.9], look: [0.6, 1.1, -0.2], fov: 38 } },
+  cat: { tall: { pos: [3.2, 1.7, -2.1], look: [0.5, 1.05, -0.8], fov: 44 }, wide: { pos: [3.4, 1.65, -2.1], look: [0.4, 1.1, -0.6], fov: 36 } },
+};
+const GLIDE = { goal: 2.6, eye: 3.2 }; // (par seconde) : la caméra part et arrive en douceur
 const ARRIVE_AT = 0.985; // (part du chemin)
 const BARK_NEAR = 26; // (m)
 
@@ -41,8 +48,8 @@ export class TownRoad extends RoadView {
     this.accel = 0.9;
     this.brake = 2.4;
     this.speed = CRUISE * 0.7;
-    this.eye = new THREE.Vector3();
-    this.aim = new THREE.Vector3();
+    this.now = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 0 }; // la caméra, autour de la voiture
+    this.goal = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 0 }; // (où elle va : lissé lui aussi)
     this.event = kind ? new EVENTS[kind]({ game, scene: this.scene }) : null;
     if (this.event) this.event.at = LENGTH * ROAD_EVENT_AT;
     this.barkIn = 0;
@@ -109,19 +116,32 @@ export class TownRoad extends RoadView {
     const cam = this.camera;
     cam.aspect = window.innerWidth / window.innerHeight;
     cam.near = 0.25;
-    const shot = cam.aspect < 1 ? OUTSIDE.tall : OUTSIDE.wide;
-    const { pos, look, fov } = this.event?.isWatched(this.speed) ? this.event.view : shot;
-    const x = this.vehicle.root.position.x;
-    const k = this.hasEye ? Math.min(1, dt * GLIDE) : 1;
-    this.eye.lerp(this.v1.set(...pos), k);
-    this.aim.lerp(this.v2.set(...look), k);
-    this.fov = THREE.MathUtils.lerp(this.fov ?? fov, fov, k);
+    const { pos, look, fov } = this.shotNow(cam.aspect < 1 ? 'tall' : 'wide');
+    const { now, goal } = this;
+    this.glide(goal, { eye: this.v1.set(...pos), aim: this.v2.set(...look), fov }, dt * GLIDE.goal);
+    this.glide(now, goal, dt * GLIDE.eye);
     this.hasEye = true;
-    cam.position.set(x + this.eye.x, this.eye.y + Math.sin(this.time * 7) * 0.006 * Math.min(1, this.speed / 10), this.eye.z);
-    this.lookAt.set(x + this.aim.x, this.aim.y, this.aim.z);
+    const { x } = this.vehicle.root.position;
+    cam.position.set(x + now.eye.x, now.eye.y + Math.sin(this.time * 7) * 0.006 * Math.min(1, this.speed / 10), now.eye.z);
+    this.lookAt.set(x + now.aim.x, now.aim.y, now.aim.z);
     this.focus.set(x, 0, 2);
-    cam.fov = this.fov;
+    cam.fov = now.fov;
     this.finishCamera(dt);
+  }
+
+  /** Le cadrage du moment : ce qu'on rencontre, celui qui est à la fenêtre (au départ), ou la voiture de derrière. */
+  shotNow(kind) {
+    if (this.event?.isWatched(this.speed)) return this.event.view;
+    const { atWindow } = this.vehicle;
+    return (atWindow && this.time < HELLO_S ? HELLO[atWindow] : OUTSIDE)[kind];
+  }
+
+  /** at avance vers to (la première fois : tout de suite). */
+  glide(at, to, amount) {
+    const k = this.hasEye ? Math.min(1, amount) : 1;
+    at.eye.lerp(to.eye, k);
+    at.aim.lerp(to.aim, k);
+    at.fov += (to.fov - at.fov) * k;
   }
 
   honk() {

@@ -14,7 +14,7 @@ const EMOJI_OF = {
   horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', cow: '🐄 🐮', paw: '🐾', ribbon: '🎀 🏵️',
   brush: '🧽 🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🤕 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
   home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ ⚒️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
-  van: '🚐 🚗 🚙 🚚', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',
+  van: '🚐 🚙 🚚', car: '🚗', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',
   check: '✓ ✔️', checkbox: '✅', square: '⬜', alert: '⚠️ ❗ 🆘', info: 'ℹ️', help: '❓', lock: '🔒', close: '❌ ✖️ ✕', plus: '➕', minus: '➖',
   right: '➡️ ➜', left: '⬅️', up: '⬆️ ⤴️', down: '⬇️', undo: '↩️ ↩', refresh: '🔄 🔁', turnL: '⟲', turnR: '⟳',
   play: '▶️ ▶', pause: '⏸️ ⏸', forward: '⏩', skip: '⏭️ ⏭', stop: '⏹️ ⏹', menu: '⋯', book: '📖 📒 📚', list: '📋 📝', calendar: '📅 🗓️', clock: '🕐', timer: '⏱️ ⏳ ⌛',

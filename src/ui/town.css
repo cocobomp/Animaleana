@@ -3,12 +3,12 @@
 .tw-ask { position: relative; display: grid; gap: 16px; padding: 4px 0 2px; text-align: center; }
 .tw-ask h2 { margin: 6px 40px 0; font-size: var(--fs-xl); text-wrap: balance; }
 .tw-close { position: absolute; top: -6px; right: -8px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; }
-.tw-faces { display: grid; grid-template-columns: repeat(auto-fit, 96px); justify-content: center; gap: 12px 10px; max-height: 46dvh; padding: 6px 2px; overflow-y: auto; }
+.tw-faces { display: grid; grid-template-columns: repeat(auto-fit, 96px); grid-auto-rows: max-content; justify-content: center; gap: 12px 10px; max-height: 46dvh; padding: 6px 2px; overflow-y: auto; }
 .tw-face { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 0; border: none; background: none; color: var(--ink); opacity: 0.62; transition: opacity var(--dur-micro) var(--ease-out), transform 0.22s var(--ease-spring); }
 .tw-face:active { transform: scale(0.94); }
 .tw-face b { max-width: 96px; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .tw-pic { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2px var(--line); --thumb-bg: transparent; }
-.tw-pic > * { border-radius: 50%; }
+.tw-pic > * { max-width: 100%; max-height: 100%; border-radius: 50%; }
 .tw-face.is-on { opacity: 1; }
 .tw-face.is-on .tw-pic { background: #dcebe1; box-shadow: 0 0 0 4px var(--primary); animation: tw-pick 0.32s var(--ease-spring); }
 .tw-face.is-on .tw-pic::after { content: '✓'; position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; }
@@ -22,25 +22,33 @@ body.town-ride :is(#hud, #action, #status-bar, #help, #labels, #task-list, #joys
 /* En ville : ni quêtes, ni tâches de la ferme, ni « X te suit ». */
 body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display: none !important; }
 
-.tw-veil { position: fixed; inset: 0; z-index: 60; background: #14201b; opacity: 0; pointer-events: none; transition: opacity 0.3s var(--ease-out); }
+.tw-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 12px; background: #14201b; color: #fff; font-size: var(--fs-lg); opacity: 0; pointer-events: none; transition: opacity 0.3s var(--ease-out); }
 .tw-veil.is-shut { opacity: 1; pointer-events: auto; }
+/* (il dure : une petite voiture et un mot ; bref, rien ne clignote) */
+.tw-veil > * { opacity: 0; }
+.tw-veil > span { font-size: 3rem; }
+.tw-veil.is-shut > * { animation: tw-late 0.3s var(--ease-out) 0.7s forwards, tw-bob 0.9s ease-in-out 0.7s infinite alternate; }
+.tw-veil.is-shut > b { animation: tw-late 0.3s var(--ease-out) 0.7s forwards; }
+@keyframes tw-late { to { opacity: 1; } }
+@keyframes tw-bob { from { transform: translateY(3px) rotate(-1.5deg); } to { transform: translateY(-4px) rotate(1.5deg); } }
 .tw-pass { position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; width: 100%; min-height: 0; padding: 0 0 calc(28px + var(--safe-b)); border: none; border-radius: 0; background: none; }
 .tw-pill { display: grid; place-items: center; min-height: 48px; padding: 0 20px; border: none; border-radius: var(--r-pill); background: rgba(23, 28, 26, 0.62); color: #fff; font-size: var(--fs-md); font-weight: 700; }
 .tw-road { position: fixed; inset: 0; z-index: 20; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tw-arrive { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); }
 .tw-tools { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); display: grid; justify-items: center; gap: 14px; }
-.tw-round { display: grid; place-items: center; width: 52px; height: 52px; min-height: 52px; padding: 0; border: none; border-radius: 50%; background: rgba(23, 28, 26, 0.62); font-size: 1.4rem; transition: transform 0.22s var(--ease-spring); }
+.tw-round { display: grid; place-items: center; width: 52px; height: 52px; min-height: 52px; padding: 0; border: none; border-radius: 50%; background: rgba(23, 28, 26, 0.62); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.3); color: #fff; font-size: 1.4rem; transition: transform 0.22s var(--ease-spring); }
 .tw-round.is-big { width: 76px; height: 76px; background: var(--primary); font-size: 2rem; }
 .tw-round:active, .tw-pill:active { transform: scale(0.92); transition-duration: var(--dur-press); }
 .tw-ring { position: absolute; top: -46px; left: -46px; width: 92px; height: 92px; border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 50%; background: rgba(255, 255, 255, 0.14); opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); pointer-events: none; }
 .tw-ring.is-on { opacity: 1; }
 .tw-ring i { position: absolute; inset: 24px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); }
-.tw-hint { position: absolute; left: 50%; bottom: calc(150px + var(--safe-b)); width: min(300px, 74vw); margin: 0; padding: 12px 16px; border-radius: var(--r-lg); background: rgba(23, 28, 26, 0.72); color: #fff; font-size: var(--fs-md); line-height: 1.35; text-align: center; text-wrap: balance; translate: -50% 0; animation: tw-hint 5.2s var(--ease-out) forwards; pointer-events: none; }
+.tw-hint { position: absolute; left: 50%; bottom: calc(196px + var(--safe-b)); width: min(300px, 74vw); margin: 0; padding: 12px 16px; border-radius: var(--r-lg); background: rgba(23, 28, 26, 0.72); color: #fff; font-size: var(--fs-md); line-height: 1.35; text-align: center; text-wrap: balance; translate: -50% 0; animation: tw-hint 5.2s var(--ease-out) forwards; pointer-events: none; }
 @keyframes tw-hint { 0% { opacity: 0; transform: translateY(12px); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .tw-face, .tw-round, .tw-pill { transition: none; }
   .tw-face.is-on .tw-pic { animation: none; }
+  .tw-veil.is-shut > span { animation: tw-late 0.3s var(--ease-out) 0.7s forwards; }
 }
 
 /* La bulle d'un passant : au-dessus de sa tête. */
@@ -50,3 +58,11 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 .tw-say p { margin: 0; font-size: var(--fs-md); line-height: 1.32; text-wrap: balance; }
 .tw-say button { position: relative; z-index: 1; min-height: 44px; margin: 0; padding: 0 16px; border: none; border-radius: var(--r-pill); background: var(--primary); color: #fff; font-size: var(--fs-md); font-weight: 700; }
 .tw-say button:active { transform: scale(0.95); }
+
+/* 📱 Le téléphone couché : de plus petits portraits, l'aide de conduite tout en bas. */
+@media (max-height: 480px) {
+  .tw-ask { gap: 10px; }
+  .tw-faces { grid-template-columns: repeat(auto-fit, 84px); gap: 8px; max-height: 50dvh; }
+  .tw-pic { width: 62px; height: 62px; }
+  .tw-hint { bottom: calc(18px + var(--safe-b)); }
+}

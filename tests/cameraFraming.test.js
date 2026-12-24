@@ -78,6 +78,25 @@ describe('caméra du jeu', () => {
     expect(Math.abs(back.dot(lw))).toBeLessThan(0.05);
   });
 
+  it('après un voyage, chien en laisse : dès la première image elle est derrière elle, sans glisser depuis l\'ancien lieu', () => {
+    const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500);
+    const rig = new CameraRig(cam);
+    const p = { ...rider(null), speed: 0, heading: 0 };
+    rig.yaw = 0;
+    p.position.set(4, 0, 30);
+    for (let i = 0; i < 90; i++) {
+      rig.focus = { pair: new THREE.Vector3(3, 0, 30) };
+      rig.update(1 / 30, still(), p, world);
+    }
+    p.position.set(9, 0, -14);
+    rig.reset();
+    rig.update(1 / 30, still(), p, world);
+    const first = cam.position.clone();
+    expect(first.distanceTo(p.position)).toBeLessThan(9);
+    for (let i = 0; i < 60; i++) rig.update(1 / 30, still(), p, world);
+    expect(cam.position.distanceTo(first)).toBeLessThan(0.1);
+  });
+
   it('concours de beauté : la caméra vise entre l\'enfant et l\'animal mené, et recule', () => {
     const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500);
     const rig = new CameraRig(cam);
@@ -139,6 +158,28 @@ describe('caméra du jeu', () => {
     rig2.yaw = 0;
     for (let i = 0; i < 900; i++) rig2.update(1 / 30, still(), p, world);
     expect(rig2.camera.position.x).toBeLessThan(-1.2);
+  });
+
+  it('en ville : elle marche devant un arbre de la place, la caméra ne passe jamais dans les feuilles', async () => {
+    const { treeCrowns } = await import('../src/game/town/treeCrowns.js');
+    const crowns = treeCrowns('summer');
+    const [{ position: at, scale }] = crowns;
+    const inLeaves = (q) => Math.hypot((q.x - at.x) / scale.x, (q.y - at.y) / scale.y, (q.z - at.z) / scale.z) < 1;
+    const walk = (occluders) => {
+      const rig = new CameraRig(new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500));
+      Object.assign(rig, { yaw: 0, occluders });
+      const p = { ...rider(null), eyeHeight: 1.6, heading: 0, position: new THREE.Vector3(at.x, 0, at.z + 1.7) };
+      let n = 0;
+      for (let i = 0; i < 180; i++) {
+        p.position.z += 1.4 / 30;
+        rig.update(1 / 30, still(), p, world);
+        if (i > 10 && inLeaves(rig.camera.position)) n += 1;
+      }
+      return n;
+    };
+    expect(walk(null)).toBeGreaterThan(30);
+    expect(walk(crowns)).toBe(0);
+    expect(treeCrowns('winter')).toHaveLength(1);
   });
 
   it('concours de beauté : un grand décor entre la caméra et l\'enfant (arche, panneau) la fait passer devant, pas derrière', () => {

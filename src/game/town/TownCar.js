@@ -13,7 +13,7 @@ import { showShadow } from './petShadow.js';
 export const FLOOR = 0.64;
 // Quatre places : à la fenêtre de gauche, de droite, puis derrière.
 const SEATS = [{ x: 0.42, z: -0.92 }, { x: -0.42, z: -0.92 }, { x: 0.4, z: -1.62 }, { x: -0.4, z: -1.62 }];
-const WINDOW = { side: 1, z0: -1.3, z1: -0.5, x: 0.87, z: -0.86, neckY: 1.12 };
+const WINDOW = { side: 1, z0: -1.3, z1: -0.5, x: 0.8, z: -0.86, neckY: 1.16 };
 const HEAD_OUT = 0.85; // (rad) : le chien tourné vers la fenêtre
 const HEADROOM = 1.3; // (m) : plus haut, assis, il toucherait le toit : il se couche
 const SETTLE = { steps: 50, dt: 1 / 30 }; // le temps de s'asseoir, avant qu'on le voie
@@ -104,6 +104,12 @@ export class TownCar extends TripVehicle {
     p.y = Math.max(FLOOR, p.y + WINDOW.neckY - neck.y);
     this.headOut = e;
     if (p.y > FLOOR + 0.03) this.addCushion(p.x - 0.12, p.z, p.y - FLOOR);
+  }
+
+  /** Qui regarde dehors de ce côté-là : 'dog', 'cat', ou null si personne n'est venu. */
+  get atWindow() {
+    if (this.headOut) return 'dog';
+    return this.crates.size ? 'cat' : null;
   }
 
   addCushion(x, z, h) {

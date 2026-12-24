@@ -130,6 +130,7 @@ export function shadowSkeleton(kind, root, model = null) {
   root.traverse((o) => { if (o.isBone && !bones.has(o.name)) bones.set(o.name, o); });
   const [from, to] = spec.span.map((name) => bones.get(name));
   if (!from || !to) return null;
+  root.updateWorldMatrix(true, true); // (tout juste arrivé, jamais dessiné : ses os ont encore la place du modèle copié)
   const scale = at(from, _a).distanceTo(at(to, _b)) / spec.size / sizeOf(from);
   const parts = spec.parts
     .map((part) => ({ ...part, a: pointOf(part.from, bones, model), b: pointOf(part.to ?? part.from, bones, model) }))

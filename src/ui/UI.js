@@ -634,7 +634,7 @@ export class UI {
     const items = [];
     for (const e of entities) {
       e.labelMoved = false; // (sa bulle « il te demande » pend sous son nom : cachée si le nom est écarté)
-      if (e.ridden || e.inside) continue; // (dans la maison des animaux : on ne le voit pas)
+      if (e.ridden || e.inside || e.bagged) continue; // (dans la maison des animaux : on ne le voit pas ; 🎒 dans le sac à dos : on voit sa tête)
       const d = e.position.distanceTo(playerPos);
       if (d > 14) continue;
       const v = e.position.clone();

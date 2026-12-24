@@ -32,7 +32,7 @@ const SIGN = { w: 3.1, h: 0.62, y: 3.62, out: 0.16 };
 function townTrees(world, rng) {
   const p = world.place;
   const count = world.quality === 'high' ? p.treeCount : Math.round(p.treeCount * TREES.share);
-  const out = BENCH_TREES.map(({ x, z }, i) => ({ x, y: 0, z, s: 0.62 + i * 0.05, r: i * 2.1 }));
+  const out = BENCH_TREES.map((tree, i) => ({ ...tree, y: 0, r: i * 2.1 }));
   for (let guard = 0; out.length < count && guard < count * 20; guard++) {
     const a = rng() * Math.PI * 2;
     const r = TREES.near + rng() * (TREES.far - TREES.near);

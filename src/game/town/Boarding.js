@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 
+import { clearest } from './clearView.js';
 import { FLOOR } from './TownCar.js';
 import { PetScript } from './petScript.js';
 import { doorThunk, latch } from './townSounds.js';
@@ -19,7 +20,10 @@ const RUN = { dog: 4.6, cat: 2.2, inside: 1.5, her: 1.5 }; // (m/s)
 const LEAP = { dog: { from: -3.35, seconds: 0.46, high: 0.42 }, cat: { from: -2.75, seconds: 0.42, high: 0.34 } };
 const LANDING = { dip: 0.045, back: 0.16 }; // la voiture s'enfonce un peu quand un chien atterrit
 const VIEW = { tall: { pos: [3.2, 1.95, -8.5], look: [0.12, 0.8, -2.2], fov: 46 }, wide: { pos: [3.6, 1.9, -7.2], look: [0, 0.85, -2.0], fov: 44 } };
-const AIM_SPEED = 3.2; // (par seconde)
+// Un mur dans le champ ? L'autre côté, puis plus droit derrière, puis de plus près (parts de x et de z de VIEW).
+const ASIDE = [[1, 1], [-1, 1], [0.45, 1.06], [-0.45, 1.06], [1, 0.76], [-1, 0.76], [0.2, 0.8]];
+const EDGES = [-1.5, 0, 1.5]; // (m) : ce que l'image montre de part et d'autre du hayon
+const TOWARDS_HER = 0.38; // (m) : vue de l'autre côté, elle est plus loin du milieu
 
 export class Boarding {
   /** car : TownCar garée ; pets : les entités qui viennent. */
@@ -36,7 +40,7 @@ export class Boarding {
     const dogs = pets.filter((e) => e.data.species === 'dog');
     this.scripts = [...cats.map((e, i) => this.catScript(e, i, ROWS[i])), ...dogs.map((e, i) => this.dogScript(e, i, ROWS[cats.length + i], cats.length))];
     this.setHer();
-    this.look = new THREE.Vector3();
+    this.shot = null; // le cadrage en cours (il change si l'on tourne le téléphone)
   }
 
   get isDone() {
@@ -153,18 +157,21 @@ export class Boarding {
     this.her.turn(this.car.heading - Math.PI / 2).run(() => doorThunk(0.22)).wait(0.12);
   }
 
-  /** La caméra : derrière la voiture, un peu de côté ; elle arrive en douceur. */
-  viewCamera(dt) {
+  /** D'où l'on regarde : derrière la voiture, un peu de côté, du côté où aucun mur ne cache la scène. */
+  pickView({ pos: [x, y, z], look }) {
+    const targets = EDGES.map((side) => this.at(look[0] + side, look[2], look[1]));
+    const [kx, kz] = clearest(this.game.world, ASIDE, ([ax, az]) => ({ eye: this.at(x * ax, z * az, y), targets }));
+    return { eye: this.at(x * kx, z * kz, y), aim: this.at(look[0] + (kx < 0 ? TOWARDS_HER : 0), look[2], look[1]) };
+  }
+
+  viewCamera() {
     const cam = this.game.camera;
     const shot = window.innerWidth < window.innerHeight ? VIEW.tall : VIEW.wide;
-    const pos = this.at(...[shot.pos[0], shot.pos[2], shot.pos[1]]);
-    const look = this.at(shot.look[0], shot.look[2], shot.look[1]);
-    const k = this.hasView ? Math.min(1, dt * AIM_SPEED) : 1;
-    this.hasView = true;
-    cam.position.lerp(pos, k);
-    this.look.lerp(look, k);
+    if (this.shot !== shot) this.view = this.pickView(shot);
+    this.shot = shot;
+    cam.position.copy(this.view.eye);
     cam.fov = shot.fov;
     cam.updateProjectionMatrix();
-    cam.lookAt(this.look);
+    cam.lookAt(this.view.aim);
   }
 }

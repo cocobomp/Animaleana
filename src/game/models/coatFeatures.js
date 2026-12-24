@@ -10,14 +10,14 @@ export const catTrim = coatTrimmer([
   ['plis', 'cHair.w'],
   ['pompon', 'cStub'],
   ['blanc', 'cWhiteT'],
-], 'cPat');
+], [['motif', 'cPat']]);
 
 /** Lapin (rabbitCoat.js) : son motif et son poil. */
 export const rabbitTrim = coatTrimmer([
   ['velours', 'cHair.x'],
   ['peluche', 'cHair.y'],
   ['criniere', 'cHair.z'],
-], 'cPat');
+], [['motif', 'cPat']]);
 
 /** Cheval (horseCoat.js) : gris, isabelle, rouan, pie, appaloosa… et ses marques. */
 export const horseTrim = coatTrimmer([

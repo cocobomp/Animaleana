@@ -6,7 +6,7 @@ import { coatTrimmer } from '../src/game/models/coatTrim.js';
 
 const value = (v) => ({ value: v });
 const SOURCE = 'uniform float cSpot;\nuniform float cPat;\nuniform vec4 cHair;\nif (cPat < 0.5) c = a; else if (cSpot > 0.0) c = cSpotC * cHair.x + cHair.y;';
-const trimmer = coatTrimmer([['taches', 'cSpot'], ['poil', 'cHair.x', 'cHair.y']], 'cPat');
+const trimmer = coatTrimmer([['taches', 'cSpot'], ['poil', 'cHair.x', 'cHair.y']], [['motif', 'cPat']]);
 
 describe('tri des détails de robe', () => {
   it('écrit 0.0 à la place d\'un détail absent, sans toucher aux déclarations ni aux noms plus longs', () => {

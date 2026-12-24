@@ -8,7 +8,6 @@
 // (caniche, labradoodle, lagotto) : des brins groupés en bouclettes, qui ne retombent pas ; soyeux (yorkshire) : longs
 // et couchés. Face, tour des yeux, bas des pattes et coussinets : poil court ou aucun.
 
-import { coatFeatures } from './dogFeatures.js';
 import { buildFurShells } from './furShells.js';
 
 /** Poil ras : B.fur au plus (m). */
@@ -106,8 +105,9 @@ const DOG_KEEP_F = /* glsl */ `
 export function makeDogShells(o) {
   const shells = buildFurShells({ ...o, len: DOG_LEN_V, keep: DOG_KEEP_F, key: 'dog-shell', define: 'DOG_SHELL' });
   // (un programme par jeu de détails de robe, comme la peau : dogFeatures.js)
+  const coatKey = o.coatMat.customProgramCacheKey;
   const keyed = (mat) => {
-    mat.customProgramCacheKey = () => `dog-shell-v8|${coatFeatures(o.uniforms)}`;
+    mat.customProgramCacheKey = () => `dog-shell-v9|${coatKey()}`;
     return mat;
   };
   const { material } = shells;

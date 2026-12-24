@@ -564,6 +564,7 @@ uniform vec3 cMeans;
 uniform vec4 cKeepS[${MAX_KEEP}];
 uniform float cKeepL[${MAX_KEEP}];
 uniform vec4 cKeepUv[${MAX_UV}];
+uniform vec2 cKeepN; // (sphères et rectangles à lire : écrits en toutes lettres par dogFeatures.js)
 uniform vec4 cKeepOpt;
 uniform sampler2D cDetail;
 uniform sampler2D cRelief;
@@ -1035,7 +1036,7 @@ if (cOn > 0.5) {
   if (cKeepOpt.w > 0.0) keep = max(keep, (1.0 - smoothstep(0.025, 0.05, vCmpPos.y)) * (1.0 - smoothstep(cKeepOpt.w * 0.5, cKeepOpt.w, lum0)));
   // Sombre partout (truffe, yeux peints) au-dessous d'une luminance.
   if (cKeepOpt.x > 0.0) keep = max(keep, vCmpPart.z * (1.0 - smoothstep(cKeepOpt.x * 0.6, cKeepOpt.x, lum0)));
-  for (int i = 0; i < ${MAX_KEEP}; i++) {
+  for (int i = 0; i < int(cKeepN.x); i++) {
     vec4 s = cKeepS[i];
     if (s.w > 0.0) {
       float inS = 1.0 - smoothstep(s.w * 0.65, s.w, distance(vCmpPos, s.xyz));
@@ -1051,7 +1052,7 @@ if (cOn > 0.5) {
   }
   float eyeK = 0.0;
   #ifdef USE_MAP
-  for (int i = 0; i < ${MAX_UV}; i++) {
+  for (int i = 0; i < int(cKeepN.y); i++) {
     vec4 r = cKeepUv[i];
     if (r.z > r.x && vMapUv.x >= r.x && vMapUv.x <= r.z && vMapUv.y >= r.y && vMapUv.y <= r.w) {
       keep = 1.0;
@@ -1544,6 +1545,7 @@ export function coatMaterial(src, shared, opts) {
     cKeepS: { value: spheres.slice(0, MAX_KEEP).map((x) => x.s) },
     cKeepL: { value: spheres.slice(0, MAX_KEEP).map((x) => x.l) },
     cKeepUv: { value: uvs.slice(0, MAX_UV) },
+    cKeepN: { value: new THREE.Vector2(Math.min(MAX_KEEP, keep.spheres?.length ?? 0), Math.min(MAX_UV, keep.uv?.length ?? 0)) },
     cKeepOpt: { value: new THREE.Vector4(keep.dark ?? 0, keep.pink ? 1 : 0, keep.darkLips ? 1 : 0, keep.pads ?? 0) },
   };
   const uniforms = { ...shared, ...own };
@@ -1590,7 +1592,7 @@ export function coatMaterial(src, shared, opts) {
     addFarCoat(sh, { species: uniforms.cCurl.value.x > 0.3 ? 'curly' : 'dog', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v42|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v43|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

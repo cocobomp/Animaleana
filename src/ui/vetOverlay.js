@@ -46,9 +46,9 @@ function drawZones(g, scene, o) {
   for (const q of scene.screenZones()) {
     const done = o.doneOf?.(measureFor(scene.tool, q.id)) ?? null;
     const r = q.r * (1 + Math.sin(time * PULSE_SPEED + q.x * 0.05) * PULSE_AMP);
-    g.fillStyle = active === q.id ? 'rgba(255, 210, 63, 0.45)' : 'rgba(255, 255, 255, 0.26)';
+    g.fillStyle = 'rgba(255, 255, 255, 0.26)';
     circle(g, q.x, q.y, r);
-    g.fill();
+    if (active !== q.id) g.fill(); // (sous le doigt : on voit notre main)
     g.setLineDash([6, 5]);
     g.lineDashOffset = -time * DASH_SPEED;
     g.strokeStyle = done === 'bad' ? BAD_COLOR : done ? OK_COLOR : ZONE_COLOR;

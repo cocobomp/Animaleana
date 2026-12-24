@@ -89,7 +89,8 @@ export function clinicSet(stage, opts = {}) {
   wall.add(clinicWindow(keep, { ...place.window, amb: gameAmbience(stage.game) }), clinicThings(place.things));
   // 📱 Seuls la table ou le travail (et l'animal) font de l'ombre : pas les murs, le sol ni les meubles.
   const table = small ? examTable(keep, { len, width }) : null;
-  g.add(table?.group ?? weighingStocks(keep, { len, width, height: H }));
+  const stand = table?.group ?? weighingStocks(keep, { len, width, height: H });
+  g.add(stand);
   const shade = standShade(keep, stage, { y: floorY, len, width });
   g.add(shade.group);
   const screen = scaleScreen(g, keep, { y: small ? TABLE_H + 1.0 : Math.min(WALL_H - 0.4, floorY + H + 0.55), z: back });
@@ -120,8 +121,7 @@ export function clinicSet(stage, opts = {}) {
       env?.dispose();
       for (const x of own) x.dispose?.();
       // (les meubles : leurs formes seulement, leurs matières servent à toutes les pièces du jeu)
-      wall.traverse((o) => o.geometry?.dispose());
-      table?.group.traverse((o) => o.geometry?.dispose());
+      for (const part of [wall, stand]) part.traverse((o) => o.geometry?.dispose());
     },
   };
 }

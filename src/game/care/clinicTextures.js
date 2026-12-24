@@ -1,5 +1,5 @@
 // Textures peintes du cabinet vétérinaire en 3D (src/game/care/clinic.js) : les carreaux émaillés, le granito du sol,
-// le tapis en caoutchouc, et l'écran de la balance (peint à la demande).
+// le tapis en caoutchouc, et les petits écrans (peints à la demande).
 
 import * as THREE from 'three';
 import { canvasTex, rng } from './textures.js';
@@ -77,31 +77,36 @@ export function rubberTexture() {
   }, { key: 'clinic-rubber' });
 }
 
-const SCREEN_W = 256;
-const SCREEN_H = 112;
+/** Les écrans : taille (px), écriture, couleurs du fond et du texte (éteint, allumé), et ce qu'ils montrent au repos. */
+const SCREENS = {
+  scale: { w: 256, h: 112, font: '900 58px system-ui, sans-serif', off: ['#1c2a30', '#5b7f8a'], lit: ['#123b2c', '#7dffa8'], rest: '⚖️' },
+  thermo: { w: 192, h: 74, font: '700 60px ui-monospace, Menlo, monospace', off: ['#8f9a8a', '#5f6a5c'], lit: ['#a9cfae', '#13251b'], rest: '--.-' },
+};
 
 /**
- * L'écran de la balance : une toile qu'on repeint (setText) et sa texture. Renvoie { texture, setText(text, lit) }.
+ * Un petit écran (la balance, le thermomètre) : une toile qu'on repeint. Renvoie { texture, setText(text, lit) }.
  * Sans navigateur (tests), la toile ne dessine rien.
  */
-export function screenDisplay() {
+export function screenDisplay(kind = 'scale') {
+  const { w, h, font, off, lit: on, rest } = SCREENS[kind];
   const canvas = document.createElement('canvas');
-  canvas.width = SCREEN_W;
-  canvas.height = SCREEN_H;
+  canvas.width = w;
+  canvas.height = h;
   const g = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const setText = (text, lit = false) => {
     if (!g) return;
-    g.fillStyle = lit ? '#123b2c' : '#1c2a30';
-    g.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    g.fillStyle = lit ? '#7dffa8' : '#5b7f8a';
-    g.font = '900 58px system-ui, sans-serif';
+    const [paper, ink] = lit ? on : off;
+    g.fillStyle = paper;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = ink;
+    g.font = font;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(text, SCREEN_W / 2, SCREEN_H / 2 + 3);
+    g.fillText(text, w / 2, h / 2 + 3);
     texture.needsUpdate = true;
   };
-  setText('⚖️');
+  setText(rest);
   return { texture, setText };
 }

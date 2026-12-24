@@ -1,6 +1,6 @@
 // L'examen vétérinaire en 3D : le vrai animal du joueur (même modèle que dans les scènes de soin : stage.js,
 // petStage.js, ruminant.js) dans le cabinet du vétérinaire (clinic.js), les zones à examiner posées sur son corps
-// (vetZones.js), les outils en 3D (vetProps.js) et les gestes du véto (vetGestures.js).
+// (vetZones.js), les outils que tient notre main (vetTools.js, gumLens.js, vetHand.js, vetHolds.js) et les gestes du véto (vetGestures.js).
 //
 // La scène montre et mesure ; ce qui est normal ou non vient de src/sim/vetExam.js, appelé par le contrôleur
 // (src/ui/vetExam.js) à travers hooks.measure(id, input). Pas de DOM ici : le cadre (src/ui/vetStage.js) pose la
@@ -14,9 +14,12 @@ import { PetStage } from './petStage.js';
 import { care3dPossible } from './which.js';
 import { RUMINANTS, RUMINANT_FIT } from './ruminant.js';
 import { clinicSet } from './clinic.js';
-import { handModel, avatarHand, aimHand } from './props.js';
-import { propKit, stethoscope, thermometer, penLight, gumView } from './vetProps.js';
+import { gumLens } from './gumLens.js';
+import { nearEye } from './nearEye.js';
+import { VetHand } from './vetHand.js';
+import { propKit } from './vetProps.js';
 import { buildSigns, lifeSigns } from './vetSigns.js';
+import { penLight, stethoscope, thermometer } from './vetTools.js';
 import { zoneSpots, pickZone, HEAD_ZONES, MIN_ZONE_R } from './vetZones.js';
 import { GESTURES, startGesture } from './vetGestures.js';
 import { TOOL_ZONES } from '../../sim/vetExam.js';
@@ -29,11 +32,7 @@ const VIEW_DIR = [0.28, 0.2, 1];
 const WHOLE_PAD = 1.18;
 const CAMERA_HALF = 0.45;
 const CAMERA_HALF_REDUCED = 0.12;
-const HAND_REF = 0.3;
-const HAND_MIN = 0.45;
-const HAND_MAX = 1.2;
-const HAND_LIFT = 0.014;
-const GUM_SIZE = 0.42;
+const LENS = { ofHead: 0.3, min: 0.034, max: 0.095 }; // (le verre de la loupe : part de la tête, bornes en m)
 
 /** La scène de soin qui convient à cet animal (vrai modèle s'il est chargé ; sinon le modèle sculpté du jeu). */
 function makeStage(o) {
@@ -88,6 +87,8 @@ export class VetScene {
     this.floorY = sc.decor?.floorY ?? 0;
     this.home = { x: sc.holder.position.x, y: sc.holder.position.y, z: sc.holder.position.z, scale: sc.holder.scale.clone() };
     this.spots = zoneSpots(L);
+    const eye = nearEye(sc.model);
+    if (eye) Object.assign(this.spots.eye, { x: eye.x, y: eye.y, z: eye.z });
     // Chaque zone suit l'animal : celles de la tête suivent la tête, les autres le corps.
     const head = sc.model.head ?? null;
     this.anchors = {};
@@ -103,13 +104,14 @@ export class VetScene {
   }
 
   buildTools() {
-    const k = this.bh;
     const headLen = Math.max(0.04, this.L.nose.distanceTo(this.L.poll ?? this.L.head));
+    this.hand = new VetHand(this.sc, Math.max(0.15, this.L.nose.x - this.L.tail.x));
+    const { size } = this.hand;
     this.props = {
-      stetho: stethoscope(this.kit, k),
-      thermo: thermometer(this.kit, k),
-      light: penLight(this.kit, k),
-      gum: gumView(this.kit, headLen * GUM_SIZE, this.cs.gums === 'pale'),
+      stetho: stethoscope(this.kit, size),
+      thermo: thermometer(this.kit, size),
+      light: penLight(this.kit, size),
+      gum: gumLens(this.kit, { species: this.a.species, r: THREE.MathUtils.clamp(headLen * LENS.ofHead, LENS.min, LENS.max), isPale: this.cs.gums === 'pale' }),
     };
     for (const p of Object.values(this.props)) this.sc.scene.add(p.group);
     this.sc.pickable(this.props.gum.gum, 'gum');
@@ -148,17 +150,11 @@ export class VetScene {
     return pickZone(this.screenZones(TOOL_ZONES[tool] ?? []), p);
   }
 
-  /** Notre main posée à plat sur la zone (palper). */
-  showHand(id) {
-    if (!this.hand) {
-      this.hand = handModel(this.kit.keep, avatarHand(this.profile));
-      this.hand.scale.setScalar(THREE.MathUtils.clamp(this.bh / HAND_REF, HAND_MIN, HAND_MAX));
-    }
-    const s = this.surface(id);
-    const from = s.point.clone().add(new THREE.Vector3(-this.bh, this.bh * 1.5, this.bh));
-    aimHand(this.hand, from, s.point, false, s.normal);
-    this.hand.position.copy(s.point).addScaledVector(s.normal, HAND_LIFT * this.hand.scale.x);
-    if (!this.hand.parent) this.sc.scene.add(this.hand);
+  /** Notre main à plat sous le doigt (p), ou au milieu de la zone si le doigt est à côté de l'animal (palper). */
+  palm(id, p, dt = null) {
+    const hit = this.sc.pickAnimal(p.x, p.y);
+    const near = hit && hit.point.distanceTo(this.spot(id)) < this.anchors[id].r * 2 ? hit : this.surface(id);
+    this.hand.lay(near.point, near.normal, { dt });
   }
 
   // ------------------------------------------------------------ caméra
@@ -184,9 +180,10 @@ export class VetScene {
     return [new THREE.Vector3(b.min.x, mid.y, mid.z), new THREE.Vector3(b.max.x, mid.y, mid.z), new THREE.Vector3(mid.x, b.max.y, mid.z)];
   }
 
-  /** Gros plan sur une zone ; span : la moitié de ce qu'on voit, en hauteurs de tronc. */
-  frameZone(id, span = 1.2) {
+  /** Gros plan sur une zone ; span : la moitié de ce qu'on voit, en hauteurs de tronc ; lift : elle remonte dans l'image (m). */
+  frameZone(id, span = 1.2, lift = 0) {
     const c = this.spot(id);
+    c.y -= lift;
     const d = this.bh * span;
     const pts = [c.clone().add(new THREE.Vector3(-d, -d * 0.7, 0)), c.clone().add(new THREE.Vector3(d, d * 0.7, 0))];
     this.sc.frame(pts, { dir: [0.12, 0.12, 1], pad: 1.05, half: this.cameraHalf() });
@@ -235,7 +232,7 @@ export class VetScene {
     this.g = {};
     for (const p of Object.values(this.props)) p.group.visible = false;
     this.props.light.spot.intensity = 0;
-    this.hand?.removeFromParent();
+    this.hand.hide();
     this.resetPose();
     this.buttons(null);
     this.frameWhole();
@@ -335,6 +332,7 @@ export class VetScene {
       p.dispose?.();
       p.group.removeFromParent();
     }
+    this.hand.dispose();
     this.kit.dispose();
     this.sc.dispose();
   }

@@ -4335,6 +4335,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     // (plus longue mèche de la queue, de la racine à la pointe : jusqu'où sa courbure l'écarte)
     tailLen: S.tailLen ??= tailLength(S.hairGeo),
     coatMesh: coat,
+    eyes,
     // (crinière, toupet et queue en cartes de crins)
     hairMesh: mane,
     y0: belly + R,

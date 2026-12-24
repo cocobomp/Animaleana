@@ -59,6 +59,7 @@ import { todayDaily, dailyJustDone, DAILY, chestGolden } from '../sim/dailyChall
 import { localDay } from '../sim/saveFile.js'; // (☀️ bon retour : la date du calendrier)
 import {
   NEEDS, createAnimal, tickAnimal, applyCare, careFull, bondStage, CARE, trainTrick, trainSkill, canRide, cure, checkup, mood, ageYears,
+  namesInUse,
 } from '../sim/animal.js';
 import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } from '../sim/time.js';
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison

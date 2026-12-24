@@ -15,7 +15,7 @@ const SOUNDS = [
 const ENGLISH_SOUNDS = [[/wh/g, 'w'], [/ck|c(?![eiyh])/g, 'k'], [/[cz]/g, 's'], [/y/g, 'i'], [/([^aeiou])\1+/g, '$1'], [/s$/, ''], [/e$/, '']];
 /** « blanc », « front », « foncer » : la dernière consonne ne s'entend pas, un enfant l'oublie ou l'ajoute. */
 const SILENT_ENDINGS = [[/[tdpcxz]$/, ''], [/er$/, 'e']];
-const GLUED_ARTICLE = /^[ldz](?=[aeiouyh])/;
+const GLUED_ARTICLE = /^[ldzn](?=[aeiouyh])/; // « loreille », « lé zoreil », « son neuil »
 /** Les seuls mots qu'on corrige : les autres (« pas », « est », « le »…) doivent être écrits juste. */
 const FIXABLE = new Set(['zone', 'colour', 'tone', 'side', 'size', 'end', 'tip', 'mark', 'remove', 'other']);
 // Plus un mot est court, plus il ressemble à de vrais mots : il doit alors être mieux écrit.

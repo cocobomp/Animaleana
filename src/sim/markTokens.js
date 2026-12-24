@@ -31,10 +31,13 @@ const EXPRESSIONS = [
   [/\b(?:trop )?en (?:arriere|avant)\b/g, ' '], [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bqu['’ ](?=une?\b)/g, 'que '], [/\bin the dark\b/g, 'elsewhere'],
   [/\b(?:dont|do(?:e?s|se)nt)(?= (?:have|put|want|paint|make|add|need|get)\b)/g, 'not'],
   [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?(?:est|etait|e)?|(?:il|elle) e(?:st|tait)?)\b/g, 'au lieu de'],
-  [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
+  [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)|\bun (?:tout )?(?:petit )?peu\b(?! d)/g, ' '], [/\bn['’ ]?importe quoi\b/g, 'non'],
   [/\bau? partir d/g, 'sous d'],
+  [/\b(?:est|sont|etait) censee?s?\b/g, 'doit'], [/\bpar contre\b|\ben revanche\b|\bhowever\b/g, 'mais'],
+  [/\brien au? (?:changer|modifier|dire|redire|toucher|signaler)\b|\bnothing to change\b/g, 'garde'],
+  [/\b(?:au|a (?:la|cet?)) meme (?:endroit|place)\b|\bin the same (?:place|spot|area)\b/g, 'aumemeendroit'],
   // « … doit partir », « … needs to go » : à enlever
-  [/\b(?:doi(?:ven)?t|devrai(?:en)?t) (?:partir|disparaitre)\b(?! d)|\bn['’ ]?(?:a|ont) rien a (?:faire|foutre) (?:la|ici)\b/g, 'aenlever'],
+  [/\b(?:doi(?:ven)?t|devrai(?:en)?t) (?:partir|disparaitre)\b(?! d)|\bn['’ ]?(?:a|ont) rien au? (?:faire|foutre) (?:la|ici)\b/g, 'aenlever'],
   [/\b(?:should|must|(?:has|have|needs?) to|gotta) (?:go(?= away| and|\s*(?:$|[.,;:!?]))|disappear|be (?:gone|removed|deleted|erased))\b(?: away\b)?|\b(?:does|do) not belong (?:there|here)\b/g, 'aenlever'],
   [/\ben forme d['’e] ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
   [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\ball over\b/g, 'everywhere'],
@@ -51,7 +54,7 @@ const EXPRESSIONS = [
 /** Les petits mots écrits au son, dont les règles ont besoin tels quels. */
 const SHORT_WORDS = {
   ke: 'que', ki: 'qui', kil: 'qu il', quil: 'qu il', kel: 'qu elle', kelle: 'qu elle', koi: 'quoi', alor: 'alors', mintenan: 'maintenant', mtn: 'maintenant',
-  san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi', oci: 'aussi', osi: 'aussi', teh: 'the', th: 'the', da: 'the',
+  pk: 'pourquoi', pq: 'pourquoi', pkoi: 'pourquoi', pourkoi: 'pourquoi', san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi', oci: 'aussi', osi: 'aussi', teh: 'the', th: 'the', da: 'the',
 };
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
 const NOUNS = ['zone', 'mark', 'other', 'tip'];

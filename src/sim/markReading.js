@@ -26,9 +26,14 @@ export function upcoming({ tokens, at }, skipped = []) {
   return tokens[i];
 }
 
-/** (« l'autre », « à droite », sans rien d'autre avant : il s'agit de l'endroit de la dernière tache, isReminder.) */
-const zonesOf = ({ heads }) => heads.filter(({ kind, isReminder }) => kind === 'zone' && (!isReminder || heads.length === 1));
+/** (« l'autre », « à droite », « la tache noire est à droite » : il s'agit de l'endroit de la dernière tache, isReminder.) */
+function zonesOf({ heads }) {
+  const isAlone = heads.every(({ isReminder, isKnownMark, kind }) => isReminder || (kind === 'colour' && isKnownMark));
+  return heads.filter(({ kind, isReminder }) => kind === 'zone' && (!isReminder || isAlone));
+}
 export const lastZone = (state) => zonesOf(state).at(-1);
+/** « des chaussettes et une liste, celle de devant… » : devant, c'est une patte. */
+export const lastLeg = (state) => zonesOf(state).filter(isLeg).at(-1) ?? lastZone(state);
 /** Le dernier mot important, si rien ne le sépare de ce qu'on lit. */
 export const lastHead = (state) => (state.isApart ? undefined : state.heads.at(-1));
 
@@ -54,8 +59,8 @@ export function push(state, said) {
 }
 
 /** Le même endroit, de l'autre côté ou à l'autre bout : « … et la droite », « … avec le bout blanc ». */
-export function pushAgain(state, changes) {
-  const { zone, end, isAround, isMany, isNone, usual } = lastZone(state); // (isNone : « pas de balzane devant, seulement derrière »)
+export function pushAgain(state, changes, place = lastZone(state)) {
+  const { zone, end, isAround, isMany, isNone, usual } = place; // (isNone : « pas de balzane devant, seulement derrière »)
   push(state, { kind: 'zone', zone, end, isAround, usual, isAgain: true, isMany: state.next.isMany ?? (isNone || isMany), ...changes });
 }
 

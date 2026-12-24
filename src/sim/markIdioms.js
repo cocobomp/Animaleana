@@ -36,6 +36,15 @@ function readPart(token, i, tokens) {
   return token.isBehind && !SMALL.includes(tokens[i - 1]?.kind) ? { kind: 'on' } : token;
 }
 
+/** « de l'autre côté du visage », « the other side of his body » : de l'autre côté, tout court. */
+function skipWhole(token, i, tokens) {
+  const side = tokens.findIndex(({ isSideWord }, at) => isSideWord && tokens[at - 1]?.kind === 'other');
+  const isAfter = side >= 0 && i > side && tokens[side + 1].kind === 'of';
+  const whole = tokens.find(({ kind }, at) => at > side && !['of', 'article'].includes(kind));
+  const isBody = whole?.zone === 'head' || ['coat', 'subject'].includes(whole?.kind);
+  return isAfter && isBody && i <= tokens.indexOf(whole) ? [] : token;
+}
+
 /** « le côté gauche de la tête », « à côté de l'œil », « du mauvais côté » : ce n'est pas son flanc. */
 function skipSideWord(token, i, tokens) {
   if (!token.isSideWord) return token;
@@ -102,7 +111,7 @@ function readLegEnd(token, i, tokens) {
   // « derrière, pas devant », quand la dernière tache est à une patte
   const isAlone = tokens[legAt]?.isReminder && !tokens.some(({ kind }) => ['colour', 'mark', 'size'].includes(kind));
   const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt || isAlone);
-  const isThatOne = legAt >= 0 && next?.typed === 'one'; // « wrong leg, it's the back one »
+  const isThatOne = legAt >= 0 && (next?.typed === 'one' || (tokens[i - 1]?.kind === 'is' && !isPlace(next))); // « wrong leg, it's the back one », « les chaussettes, c'est derrière »
   const isOneMore = legAt >= 0 && near?.isNew && isEndWord(tokens[legAt + 1]); // « une balzane devant et une derrière »
   if (near?.kind === 'same' || isThatOne || isOneMore || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
   return isSided ? { ...token, zone: 'leg' } : token;
@@ -140,7 +149,7 @@ function skipOtherThings(token, i, tokens) {
   return isFrenchThing || isEnglishThing ? [] : token;
 }
 
-const RULES = [skipRelative, readHalves, readMiddle, readPart, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
+const RULES = [skipRelative, readHalves, readMiddle, readPart, skipWhole, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
 
 /** Les mots d'une phrase, une fois les tournures comprises. */
 export function settleIdioms(tokens) {

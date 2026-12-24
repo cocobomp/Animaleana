@@ -67,7 +67,7 @@ export function addOrders(part) {
     const eye = eyeColour(spot, colour, part);
     if (eye) return { do: 'eyes', side: spot.side, color: eye };
     const layer = i === 0 ? 'l' : 's';
-    return { do: 'add', ...spot, color: toned(colour.color, colour.tone ?? tone), size: colours.length > 1 ? layer : part.size };
+    return { do: 'add', ...spot, color: toned(colour.color, colour.tone ?? (colour.isIs ? undefined : tone)), size: colours.length > 1 ? layer : part.size };
   })).filter(({ color }) => color);
 }
 

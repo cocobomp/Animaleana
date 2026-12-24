@@ -87,8 +87,9 @@ function hasOwnColour(part) {
 /** « c'est bon pour les oreilles, la queue, elle, est blanche », « une balzane, et sur le dos il y a du noir » : le dernier seul. */
 const isOnlyLast = (part) => part.some((head, i) => {
   const [first, before] = [part[i - 2], part[i - 1]];
-  const isTwo = first?.kind === 'zone' && before.kind === 'zone' && head.kind === 'colour';
-  return isTwo && (isOpening(before, head) || (!!head.who && !before.isAnd));
+  if (first?.kind !== 'zone' || before.kind !== 'zone' || head.kind !== 'colour') return false;
+  const isSubject = !!head.who || (!!head.isIs && before.isApart && !!first.usual); // « une liste, la patte avant est noire »
+  return isOpening(before, head) || (isSubject && !before.isAnd);
 });
 
 /** links : ce que coûte de lire chaque mot avec celui d'avant. */

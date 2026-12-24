@@ -2,7 +2,7 @@
 // nommé, ou en ajoute un. (src/sim/markHeads.js)
 
 import {
-  endNot, face, forgetArticle, hasSides, isHalf, isLeg, lastHead, lastZone, push, pushAgain, pushOther, readNewSentence, upcoming,
+  endNot, face, forgetArticle, hasSides, isHalf, isLeg, lastHead, lastLeg, lastZone, push, pushAgain, pushOther, readNewSentence, upcoming,
 } from './markReading.js';
 import { otherSide } from './ownMarks.js';
 
@@ -51,11 +51,11 @@ function readOther(state, token) {
 
 /** « patte avant », « front leg » ; tout seul, c'est une autre patte (« … et arrière »). */
 function readEnd(state, { end }) {
-  const zone = lastZone(state);
+  const zone = lastLeg(state);
   const after = upcoming(state, ['side', 'size', 'colour', 'article']);
   if (state.next.isAt) forgetArticle(state.next); // « … et blanches à l'arrière » : les deux pattes
   if (!zone || (after?.isEnglish && isLeg(after))) state.next.end = end;
-  else if ((state.isZoneApart && !isPrecision(state) && (!zone.isGuess || state.next.isAnd)) || (zone.end && !zone.isGuess)) pushAgain(state, { end });
+  else if ((state.isZoneApart && !isPrecision(state) && (!zone.isGuess || state.next.isAnd)) || (zone.end && !zone.isGuess)) pushAgain(state, { end }, zone);
   else {
     if (zone.isGuess && zone.end !== end) zone.side = otherSide(zone.side); // « l'autre patte, celle de derrière » : du même côté
     zone.end = end;
@@ -215,5 +215,11 @@ function readZone(state, token) {
   state.isTip = false;
 }
 
+/** « … une tache blanche au même endroit » : à celui de la dernière. */
+function readAgain(state) {
+  const zone = state.heads.filter(({ kind }) => kind === 'zone').at(-1);
+  if (zone) pushAgain(state, { side: zone.side, isOn: true }, zone);
+}
+
 /** Ce qu'on fait de chaque genre de mot qui dit où. */
-export const PLACE_READERS = { side: readSide, other: readOther, end: readEnd, tip: readTip, zone: readZone };
+export const PLACE_READERS = { side: readSide, other: readOther, end: readEnd, tip: readTip, zone: readZone, again: readAgain };

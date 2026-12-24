@@ -98,7 +98,7 @@ const COLOURS = [
 ];
 
 const SIZES = [
-  [size('s'), 'petit petite ptit ptite tite pt pte minuscule mini fin fine court courte etroit etroite', 'small smol smoll tiny little mini thin narrow short'],
+  [size('s'), 'petit petite ptit ptite tite pt pte minuscule mini fin fine court courte etroit etroite', 'small smol smoll lil tiny teeny little mini thin narrow short'],
   [size('m'), 'moyen moyenne', 'medium'],
   [size('l'), 'grand grande gd gde gros grosse enorme geant geante large immense long longue', 'big huge giant wide large long'],
   // La hauteur d'une balzane (« trop haute », d'une autre tache : c'est sa place, et le jeu ne la choisit pas si finement).
@@ -156,10 +156,11 @@ const SMALL_WORDS = [
   [{ kind: 'enough' }, 'assez ase asez', 'enough'],
   [{ kind: 'ne' }, 'n ne', ''],
   [{ kind: 'only' }, 'que', ''],
+  [{ kind: 'again' }, 'aumemeendroit', ''], // « mets une tache blanche au même endroit »
   [{ kind: 'only', isFix: true }, 'seulement juste', 'only just'],
   [{ kind: 'filler' }, 'qui tres si vraiment bien presque surtout peu', 'very really quite that almost mostly so'],
   [{ kind: 'filler', isNoun: true }, 'couleur peinture interieur exterieur partie', 'color colour colored coloured part'],
-  [{ kind: 'filler' }, 'tricolore bicolore faire peindre peux peut pouvez pourrai pourrais pourrait pourriez', 'can could would should must'],
+  [{ kind: 'filler' }, 'tricolore bicolore faire peindre peux peut pouvez pourrai pourrais pourrait pourriez devrais', 'can could would should must'],
   [{ kind: 'filler' }, 'alors moi ca cela dernier derniere', 'last'],
   // Des mots de politesse ou d'hésitation : la phrase se lit sans eux.
   [{ kind: 'silent' }, 'euh heu ben bah donc oui ok okay bonjour salut coucou ecoute attends stp svp merci voila hein genre bref mdr lol', 'well yes yeah hello hi hey um uh please pls plz thanks thank thx'],
@@ -192,7 +193,7 @@ const VERBS = [
   [{ kind: 'remove' }, 'efface effacer effacez ote oter', ''],
   [{ kind: 'remove', isAfter: true }, '', 'off away rid'], // « take the white off his paws »
   [{ kind: 'remove', isBackward: true }, 'aenlever', ''], // « la tache du dos doit partir »
-  [{ kind: 'put' }, 'mets met mettez mette mettes mettre metre ajoute ajoutez ajouter rajoute rajouter pose poser veux veut voudrais voudrait voulait aimerais', 'put add'],
+  [{ kind: 'put' }, 'mets met mettez mette mettes mettre metre ajoute ajoutez ajouter rajoute rajouter pose poser veux veut voudrais voudrait voulait aimerais faut faudrait faudra fau', 'put add'],
   [{ kind: 'put' }, 'fais fait fasse fasses peins peint colorie dessine', 'make made paint painted draw drawn'],
   [{ kind: 'forgot' }, 'oublie oublier oublies oubliez manque', 'forget forgot forgotten missed missing didnt havent'],
   [{ kind: 'forgot' }, 'mis mi mise vu voit vois voi', 'see seen'],

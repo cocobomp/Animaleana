@@ -33,7 +33,7 @@ function skipName(token, i, tokens) {
   if (token.kind !== 'colour') return token;
   const before = tokens[i - 1];
   const isYou = ['tu', 'je', 't', 'you', 'i'].includes(tokens[i - 2]?.typed) && before.kind === 'is'; // « tu es rouge »
-  const isOf = before?.kind === 'of' && tokens[i - 2]?.kind === 'unknown'; // « l'anniversaire de Noisette »
+  const isOf = before?.kind === 'of' && ['unknown', 'subject'].includes(tokens[i - 2]?.kind); // « l'anniversaire de Noisette », « le chien de Blanche »
   return isYou || before?.isPerson || (token.isCapital && (isOf || BEFORE_NAME.includes(before?.kind))) ? { kind: 'unknown', isCapital: token.isCapital } : token;
 }
 
@@ -89,10 +89,13 @@ function readPetName(token, i, tokens) {
   return ['unknown', 'subject'].includes(neighbour(tokens, i + 1, 1)?.kind) ? { kind: 'unknown' } : token; // « Blanche est ma lapine »
 }
 
-/** « mon alezan a une liste », « my golden has… » : l'animal, de cette couleur. */
+/** « mon alezan a une liste », « my golden has… », « mon chat c'est un noir et blanc » : l'animal, de cette couleur. */
 function readColouredPet(token, i, tokens) {
-  const isPet = token.kind === 'colour' && tokens[i - 1]?.isOwn && ['a', 'has'].includes(tokens[i + 1]?.typed);
-  return isPet ? [{ kind: 'subject' }, token] : token;
+  if (token.kind !== 'colour') return token;
+  const isOwner = tokens[i - 1]?.isOwn && ['a', 'has'].includes(tokens[i + 1]?.typed);
+  const isThis = tokens[i - 2]?.typed === 'c' || (tokens[i - 2]?.kind === 'is' && tokens[i - 3]?.typed === 'c');
+  const isOne = tokens[i - 1]?.isNew && isThis && tokens.slice(0, i).some(({ kind, isPronoun }) => kind === 'subject' && !isPronoun);
+  return isOwner || isOne ? [{ kind: 'subject' }, token] : token;
 }
 
 const PEOPLE = ['j', 'je', 'i', 'tu', 'you'];

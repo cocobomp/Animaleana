@@ -3,7 +3,7 @@
 
 import { SMALL, applyRules, isEndWord, isPlace, neighbour } from './markRules.js';
 
-const GOOD = ['bon', 'bonne', 'bons', 'bonnes'];
+const GOOD = ['bon', 'bonne', 'bone', 'bons', 'bonnes'];
 const BAD = ['mauvais', 'mauvaise', 'mauve', 'wrong']; // (« mauve oreille » : « mauvaise », mal écrit)
 
 /** « à gauche et non à droite » : « et pas ». */
@@ -105,15 +105,16 @@ function skipWrong(token, i, tokens) {
   const after = tokens[i + 1];
   const thing = neighbour(tokens, i, 1, ['article', 'same', 'filler']);
   const isThat = (['same', 'there'].includes(after?.kind) || THAT.includes(after?.typed)) && !isPlace(thing) && !['of', 'on', 'colour', 'mark', 'tone', 'size'].includes(thing?.kind);
-  const isNo = token.typed === 'no' && ['article', 'stop', 'on', 'side', 'subject', 'other', 'not', 'is'].includes(after?.kind);
+  const isNo = token.typed === 'no' && !['colour', 'mark', 'zone', 'size', 'tone', 'coat', 'degree', 'filler'].includes(after?.kind); // « no I said the ear »
   return isThat || isNo ? { kind: 'filler', isFix: true } : token;
 }
 
 /** « pas la bonne oreille », « the wrong side » : l'autre. (Et « pas que noir » : ce n'est pas tout.) */
 function readWrong(token, i, tokens) {
-  const isBad = BAD.includes(token.typed) || (GOOD.includes(token.typed) && neighbour(tokens, i, -1)?.kind === 'not');
+  const skipped = [...SMALL, 'on']; // « pas sur la bonne patte »
+  const isBad = BAD.includes(token.typed) || (GOOD.includes(token.typed) && neighbour(tokens, i, -1, skipped)?.kind === 'not');
   if (isBad) return isPlace(tokens[i + 1]) ? { kind: 'other', isFix: true } : token;
-  const isEmpty = tokens[i + 1]?.kind === 'only' || GOOD.includes(neighbour(tokens, i, 1)?.typed);
+  const isEmpty = tokens[i + 1]?.kind === 'only' || GOOD.includes(neighbour(tokens, i, 1, skipped)?.typed);
   return token.kind === 'not' && isEmpty ? { kind: 'filler', isFix: tokens[i + 1].kind !== 'only' } : token;
 }
 
@@ -204,6 +205,13 @@ function readArrow(token, i, tokens) {
 /** « je crois que la patte est noire » : ce n'est pas « seulement » (mais « garde que la noire »). */
 const skipThat = (token, i, tokens) => (token.typed === 'que' && tokens[i - 1]?.kind === 'unknown' && !tokens[i - 1].isKeep ? { ...token, kind: 'filler' } : token);
 
+/** « il n'en a qu'à l'avant », « seule la gauche est noire » : seulement. */
+function readOnly(token, i, tokens) {
+  const isExact = token.typed === 'qu' && ['on', 'has', 'article', 'of'].includes(tokens[i + 1]?.kind) && tokens.slice(0, i).some(({ kind }) => kind === 'ne');
+  const isAlone = /^seule?s?$/.test(token.typed ?? '') && tokens[i + 1]?.kind === 'article';
+  return isExact || isAlone ? { kind: 'only', isFix: true } : token;
+}
+
 /** « mais que derrière », « but only the front ones » : comme « que derrière ». */
 const skipButOnly = (token, i, tokens) => (token.kind === 'but' && tokens[i + 1]?.kind === 'only' ? [] : token);
 
@@ -220,7 +228,7 @@ function skipFine(token, i, tokens) {
 }
 
 const RULES = [
-  readArrow, readRemoveIt, skipThat, readKeep, readPast, readDone, readYouDid, readInPlace, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
+  readArrow, readRemoveIt, readOnly, skipThat, readKeep, readPast, readDone, readYouDid, readInPlace, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
   readAbsent, skipForgotten, readNot, skipComparison, readThan,
 ];
 

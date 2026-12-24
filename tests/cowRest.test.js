@@ -12,6 +12,9 @@ const BREEDS = ['holstein', 'highland', 'charolaise', 'herens'];
 /** Os suivis pendant le mouvement, et leur plus grand pas en une image à 30 images/s (m). */
 const WATCHED = ['toesL', 'toesR', 'htoesL', 'htoesR', 'metacarpusL', 'metatarsusR', 'head', 'tail6'];
 const MAX_STEP = 0.07;
+/** Pli le plus fort entre deux os de la queue couchée (rad), et hauteur de son bout (m). */
+const MAX_TAIL_BEND = 0.45;
+const TAIL_TIP_HEIGHT = 0.06;
 let gltf;
 
 beforeAll(async () => {
@@ -70,6 +73,18 @@ describe('la vache couchée s\'affaisse sur son ventre', () => {
         expect(lowest(md), `${breed} ${posture}`).toBeGreaterThan(-0.025);
         md.dispose();
       }
+    }
+  });
+
+  it('la queue tombe de la croupe et s\'allonge dans l\'herbe en courbe, sans pli marqué', () => {
+    for (const breed of BREEDS) {
+      const md = resting(breed);
+      md.root.updateMatrixWorld(true);
+      const at = md.tailBones.map((b) => b.getWorldPosition(new THREE.Vector3()));
+      const parts = at.slice(1).map((p, i) => p.clone().sub(at[i]).normalize());
+      for (let i = 1; i < parts.length; i++) expect(parts[i - 1].angleTo(parts[i]), `${breed} ${i}`).toBeLessThan(MAX_TAIL_BEND);
+      expect(at.at(-1).y, breed).toBeLessThan(TAIL_TIP_HEIGHT);
+      md.dispose();
     }
   });
 

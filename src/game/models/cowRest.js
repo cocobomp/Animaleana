@@ -11,8 +11,10 @@ const BELLY_GAP = 0.25;
 /** L'encolure garde sa ligne ; endormie, elle descend en plus de ce que le poitrail a monté. */
 const NECK_KEEP = 1;
 const NECK_SLEEP = 1.45;
-/** Le toupillon reste un peu au-dessus de l'herbe (m). */
+/** Le toupillon reste un peu au-dessus de l'herbe (m) ; pli le plus fort d'un os de la queue, et pas de la recherche (rad). */
 const TAIL_CLEAR = 0.025;
+const MAX_CURL = 0.45;
+const CURL_STEP = 0.01;
 
 /** Le ventre posé au sol s'élargit (part de celui d'une vache à terme, roundBelly.js). */
 export const BELLY_SPREAD = 0.6;
@@ -46,12 +48,27 @@ function trunkProfile(anim) {
   return out;
 }
 
-/** De combien la queue s'allonge derrière (rad) pour ne pas passer sous l'herbe quand son attache descend avec la croupe. */
-function tailTrail({ model }, { y, z, pitch }) {
-  const [from, end, tip] = [model.tailBones[1], model.tailBones.at(-2), model.tailBones.at(-1)]
-    .map((b) => model.root.worldToLocal(place(b)));
-  const drop = Math.sin(pitch) * (z - from.z) - Math.max(0, tip.y - y) + TAIL_CLEAR;
-  return Math.acos(THREE.MathUtils.clamp(1 - drop / from.distanceTo(end), 0, 1));
+/** De combien le bout de la queue monte (m) quand chacun de ses os, à partir du deuxième, plie de curl vers l'arrière. */
+function tailLift(joints, curl) {
+  let lift = 0;
+  for (let i = 2; i < joints.length; i++) {
+    const part = joints[i].clone().sub(joints[i - 1]);
+    const turned = (i - 1) * curl;
+    lift += part.y * (Math.cos(turned) - 1) - part.z * Math.sin(turned);
+  }
+  return lift;
+}
+
+/**
+ * Pli de chaque os de la queue (rad) quand son attache descend avec la croupe : elle tombe, puis s'allonge derrière en une
+ * courbe régulière, au lieu de passer sous l'herbe.
+ */
+function tailCurl({ model }, { y, z, pitch }) {
+  const joints = model.tailBones.map((b) => model.root.worldToLocal(place(b)));
+  const drop = Math.sin(pitch) * (z - joints[0].z) - Math.max(0, joints.at(-1).y - y) + TAIL_CLEAR;
+  let curl = 0;
+  while (curl < MAX_CURL && tailLift(joints, curl) < drop) curl += CURL_STEP;
+  return curl;
 }
 
 /** Mesuré une fois sur la pose couchée du clip : le poitrail { y, z }, la bascule qui pose le ventre, la queue (rad). */
@@ -64,7 +81,7 @@ export function measureRest(anim) {
     if (back > BELLY_GAP) pitch = Math.min(pitch, Math.atan2(y - chest[0], back));
   }
   const rest = { y: chest[0], z: chest[1], pitch: Math.max(0, pitch) };
-  return { ...rest, trail: tailTrail(anim, rest) };
+  return { ...rest, curl: tailCurl(anim, rest) };
 }
 
 /** Oriente un os : sa direction from devient to (repère du monde). */
@@ -93,6 +110,14 @@ function bendLeg({ upper, mid, cannon, at, spin }) {
   cannon.updateWorldMatrix(false, true);
 }
 
+/** Plie la queue ; le toupillon garde sa direction, à plat. */
+function curlTail(anim, a, curl) {
+  const tail = anim.model.tailBones;
+  anim.turn(tail[1], X, a + curl);
+  for (let i = 2; i < tail.length - 1; i++) anim.turn(tail[i], X, curl);
+  anim.turn(tail.at(-1), X, -curl * (tail.length - 2));
+}
+
 /** Affaisse la vache couchée (k : 0 debout, 1 couchée ; sleep : 0-1, endormie) ; à appeler avant de la poser au sol. */
 export function settleCow(anim, rest, k, sleep = 0) {
   const a = rest.pitch * k;
@@ -113,8 +138,7 @@ export function settleCow(anim, rest, k, sleep = 0) {
   rootBone.position.y += dy - (dy * Math.cos(a) + dz * Math.sin(a));
   rootBone.position.z += dz - (dz * Math.cos(a) - dy * Math.sin(a));
   anim.turn(model.bones[base.index.get('neck1')], X, a * (NECK_KEEP + (NECK_SLEEP - NECK_KEEP) * sleep));
-  anim.turn(model.tailBones[1], X, a + rest.trail * k);
-  anim.turn(model.tailBones.at(-2), X, -a - rest.trail * k);
+  curlTail(anim, a, rest.curl * k);
   model.root.updateMatrixWorld(true);
   held.forEach(bendLeg);
 }

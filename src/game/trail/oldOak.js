@@ -13,9 +13,9 @@ const TURN = Math.PI * 2;
 const OAK = { species: 'oak', s: 1.9, r: 0.01 };
 /** Sa grosse branche basse, du milieu du tronc jusqu'au bout (m). */
 const LIMB = { points: [[-0.28, 2.5, -0.34], [0.75, 2.98, -0.24], [2.4, 3.3, 0.08], [4.5, 3.62, -0.2]], thick: 0.25, thin: 0.07 };
-/** Les bouquets de feuilles au bout de la branche : part de sa longueur, taille, tour. */
-const LEAVES = [[0.74, 0.62, 2.1], [0.87, 0.85, 4.2], [0.99, 0.95, 0.9]];
-const LEAVES_LOW = 0.45; // (m sous la branche : le bouquet l'entoure)
+/** Les bouquets de feuilles qui poussent sur la branche : part de sa longueur, taille, tour. */
+const LEAVES = [[0.42, 0.38, 5.1], [0.76, 0.5, 2.1], [0.88, 0.62, 4.2], [0.99, 0.72, 0.9]];
+const LEAVES_LOW = 0.12; // (leur pied est dans la branche)
 const SWING = { along: 0.63, seat: 0.56, wide: 0.62, sway: 0.05, pace: 1.35 }; // (along : part de la branche ; seat : m du sol)
 const ROPE = { radius: 0.014, loop: 0.185, color: 0xb79f74 };
 const ROOTS = 7;
@@ -26,7 +26,7 @@ function roots(floor) {
     const a = (i / ROOTS) * TURN + Math.sin(i * 5) * 0.25;
     const far = 1.5 + 0.7 * Math.abs(Math.sin(i * 3.7));
     const spot = (r, up, slip = 0) => { const [x, z] = [Math.sin(a + slip) * r, Math.cos(a + slip) * r]; return [x, floor(x, z) + up, z]; };
-    return barkTube([spot(0.3, 0.5), spot(0.62, 0.14), spot(far * 0.6, 0.06, 0.16), spot(far, -0.08, -0.05)], 0.17, 0.05, 7);
+    return barkTube([spot(0.3, 0.5), spot(0.62, 0.14), spot(far * 0.6, 0.06, 0.16), spot(far, -0.08, -0.05)], { thick: 0.17, thin: 0.05, sides: 7 });
   });
 }
 
@@ -62,7 +62,7 @@ export function oldOak({ x, z, turn }, ground) {
   const on = (part) => there(limb.getPointAt(part).toArray());
   const leaves = LEAVES.map(([part, s, r]) => { const p = on(part); return { species: 'hazel', ...p, y: p.y - LEAVES_LOW * s, s, r }; });
   const trees = [{ ...OAK, x, y: top, z, turn }, ...leaves];
-  const bark = [barkTube(LIMB.points, LIMB.thick, LIMB.thin, 9), ...roots(floor)].map((g) => g.rotateY(turn).translate(x, top, z));
+  const bark = [barkTube(LIMB.points, { ...LIMB, sides: 9, isBranch: true }), ...roots(floor)].map((g) => g.rotateY(turn).translate(x, top, z));
   const knot = on(SWING.along);
   const hung = new THREE.Group();
   hung.position.set(knot.x, knot.y, knot.z);

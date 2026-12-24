@@ -1,4 +1,4 @@
-// Les repères d'une balade, pays par pays, purs (tests/landmarkLooks.test.js). Les grands (le moulin, le vieux chêne) se
+// Les repères d'une balade, pays par pays, purs (tests/stageRide.test.js). Les grands (le moulin, le vieux chêne) se
 // voient de loin, à dix mètres du chemin ; les petits (le banc et son point de vue, le cairn) sont tout près.
 
 /** Les moulins : de pierre et d'ardoise, blancs, de bois, ou l'éolienne des grandes plaines. */

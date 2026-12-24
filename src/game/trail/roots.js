@@ -27,7 +27,7 @@ function root([across, along, thick], floor) {
     const hump = [0.26, 0.05, -0.02 - 0.03 * Math.cos(across * 4), 0.025, -0.1][i];
     return [x, floor(x, z) + hump, z];
   });
-  return barkTube(points, thick, thick * 0.3, 7);
+  return barkTube(points, { thick, thin: thick * 0.3, sides: 7 });
 }
 
 /** Une radicelle, à fleur de terre. */
@@ -36,7 +36,7 @@ function runner([fromX, fromZ, toX, toZ, thick], floor) {
     const [x, z] = [fromX + (toX - fromX) * t, fromZ + (toZ - fromZ) * t + Math.sin(t * Math.PI) * 0.12];
     return [x, floor(x, z) + (t === 0.5 ? 0.012 : -0.05), z];
   });
-  return barkTube(points, thick, thick * 0.5, 5);
+  return barkTube(points, { thick, thin: thick * 0.5, sides: 5 });
 }
 
 /** La souche : son écorce côtelée. */

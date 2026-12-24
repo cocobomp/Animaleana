@@ -11,6 +11,7 @@ const MOSS = new THREE.Color(0x56602f);
 const UNDER = 0.42; // (part de lumière contre terre)
 const MOSSY = 0.55;
 const STEPS = 4; // (tronçons entre deux points)
+const COLLAR = { part: 0.1, narrow: 0.45 }; // (une branche part du cœur du tronc : fine jusqu'à l'écorce)
 
 export const barkCurve = (points) => new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
 
@@ -34,8 +35,8 @@ export function barkPaint(geo) {
   return geo;
 }
 
-/** Le tuyau le long de points [[x, y, z]], de thick à thin (rayons, m). */
-export function barkTube(points, thick, thin, sides = 8) {
+/** Le tuyau le long de points [[x, y, z]], de thick à thin (rayons, m) ; isBranch : son début est caché dans un tronc. */
+export function barkTube(points, { thick, thin, sides = 8, isBranch = false }) {
   const curve = barkCurve(points);
   const steps = Math.max(6, points.length * STEPS);
   const long = curve.getLength();
@@ -46,7 +47,8 @@ export function barkTube(points, thick, thin, sides = 8) {
     const t = i / steps;
     const middle = curve.getPointAt(t);
     const knot = 0.13 * Math.sin(t * steps * 1.9 + points[0][0] * 5);
-    const radius = thick + (thin - thick) * t;
+    const collar = isBranch ? THREE.MathUtils.lerp(COLLAR.narrow, 1, THREE.MathUtils.smoothstep(t, 0, COLLAR.part)) : 1;
+    const radius = (thick + (thin - thick) * t) * collar;
     for (let j = 0; j <= sides; j++) {
       const k = i * (sides + 1) + j;
       const lump = 1 + 0.16 * Math.sin((j % sides) * 2.1 + t * 9) + knot;

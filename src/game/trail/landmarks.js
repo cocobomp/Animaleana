@@ -10,7 +10,7 @@ import { oldMill } from './oldMill.js';
 
 const PUMP = { size: 1.2, room: 1.5 }; // (l'éolienne : taille, et demi-largeur à contourner, m)
 const TRUNK = 0.75;
-const BENCH = { wide: 1.2, shade: [-2.1, -1.5] }; // (m ; l'arbre du banc : à gauche et derrière)
+const BENCH = { wide: 1.2, shade: [-3, -2] }; // (m ; l'arbre du banc : à gauche et derrière)
 const CAIRN = 1.25;
 
 /** Un point du repère local (x à droite, z devant) de { x, z, turn }. */
@@ -51,7 +51,7 @@ const POSE = {
     const { group, flowers } = cairn(spot, scenery);
     scenery.root.add(group);
     const isWinter = scenery.world.season === 'winter';
-    scenery.plant('meadow', flowers, isWinter ? { heather: 1 } : { daisies: 3, poppies: 2, heather: 1 });
+    if (!scenery.isFrozen) scenery.plant('meadow', flowers, isWinter ? { heather: 1 } : { daisies: 3, poppies: 2, heather: 1 });
     scenery.block(spot, CAIRN);
   },
 };

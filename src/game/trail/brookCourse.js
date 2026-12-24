@@ -4,10 +4,10 @@
 import { brookLevel } from './brookLevel.js';
 import { brookPath, fords } from './brookPath.js';
 
-const SLOPE = 1.6; // (ce que coûte un gué en pente, par m/m)
+const SLOPE = 2.4; // (ce que coûte un gué en pente, par m/m)
 const PROBE = 1.5; // (m avant et après le gué)
 const LONG = 60; // (m : au-delà, plus long ne vaut pas mieux)
-const SHORT = 0.004; // (ce que coûte chaque mètre qui lui manque)
+const SHORT = 0.00016; // (ce que coûte ce qui lui manque, par m² : très court, c'est une flaque)
 const MARGIN = 2.2; // (m libres autour du gué)
 const CLOSED = 1; // (ce que coûte un gué barré par un arbre)
 const APART = 9; // (m entre le gué et ce qu'il y a d'autre à voir sur l'étape)
@@ -17,7 +17,7 @@ function flaws({ heightAt, isFree }, ford, rows) {
   const [before, after] = [-PROBE, PROBE].map((d) => heightAt(ford.x + Math.sin(ford.dir) * d, ford.z + Math.cos(ford.dir) * d));
   const float = Math.max(...rows.map((r) => r.level - heightAt(r.x, r.z)));
   const missing = Math.max(0, LONG - rows[rows.length - 1].s);
-  return float + (Math.abs(after - before) / (2 * PROBE)) * SLOPE + missing * SHORT + (isFree(ford.x, ford.z, MARGIN) ? 0 : CLOSED);
+  return float + (Math.abs(after - before) / (2 * PROBE)) * SLOPE + missing * missing * SHORT + (isFree(ford.x, ford.z, MARGIN) ? 0 : CLOSED);
 }
 
 /** Les gués possibles loin des places avoid ; tous, s'il n'en reste aucun. */

@@ -36,6 +36,18 @@ const value = (v = null) => ({ value: v });
 const AO_SAMPLES = { full: 10, light: 6 };
 const FADE_S = 1.6;
 
+/** 1 pendant le dessin de la ferme par la finition : ce qui éclaire se marque dans l'image (LIGHT_MARK). */
+const lightMark = new Float32Array(1);
+
+/** Ajoute la marque aux matières éclairées : une fois, avant la première compilée. */
+function markLights() {
+  const lit = [THREE.ShaderLib.standard, THREE.ShaderLib.physical];
+  if (lit[0].uniforms.uLightMark) return;
+  THREE.ShaderChunk.opaque_fragment += LIGHT_MARK;
+  THREE.ShaderChunk.lights_physical_pars_fragment = `uniform float uLightMark[ 1 ];\n${THREE.ShaderChunk.lights_physical_pars_fragment}`;
+  for (const { uniforms } of lit) uniforms.uLightMark = { value: lightMark };
+}
+
 export class ImageFinish {
   constructor(renderer) {
     this.renderer = renderer;

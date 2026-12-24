@@ -106,10 +106,14 @@ export const TALK = { near: 5, beside: 1.7, first: 14, every: 50, shown: 12, lea
 export function pickTalk({ pets, last = null, isLost = false }, rng = Math.random) {
   if (isLost) return { id: 'market', pet: null };
   if (!pets.length) return { id: 'hello', pet: null };
-  const pet = pets[Math.min(pets.length - 1, Math.floor(rng() * pets.length))];
-  const list = (pet.species === 'cat' ? ['cat', 'breed', 'name'] : ['breed', 'name', 'soft']).filter((id) => id !== last);
-  return { id: list[Math.min(list.length - 1, Math.floor(rng() * list.length))], pet };
+  const hasDog = pets.some((a) => a.species === 'dog');
+  // (« il est mignon », avec un chien à côté : on croirait qu'on parle de lui ; du chat dans le sac, on dit que c'est un chat)
+  const linesOf = (a) => (a.species === 'cat' && hasDog ? ['cat'] : LINES[a.species]).filter((id) => id !== last);
+  const pick = (list) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+  const pet = pick(pets.filter((a) => linesOf(a).length));
+  return { id: pick(linesOf(pet)), pet };
 }
+const LINES = { cat: ['cat', 'breed', 'name'], dog: ['breed', 'name', 'soft'] };
 
 /** On lui a dit qu'il était beau : il est content. */
 export function pleasePet(a) {

@@ -7,7 +7,8 @@ import { createProfile, loadProfile, migrate, saveProfile } from '../src/sim/pro
 import { memoryStore } from '../src/sim/saveStore.js';
 import { seeded } from '../src/sim/rng.js';
 import {
-  arriveInTown, canComeToTown, chosenPets, comeHome, inTown, pickRoadEvent, planRoad, ROAD_EVENTS, togglePet, TOWN_ID, TOWN_PETS_MAX, townHomeCopy, townPets,
+  ROAD_EVENTS, TOWN_ID, TOWN_PETS_MAX, arriveInTown, canComeToTown, chosenPets, comeHome, inTown, pickRoadEvent,
+  pickTalk, planRoad, togglePet, townHomeCopy, townPets,
 } from '../src/sim/town.js';
 
 const pet = (species, id, extra = {}) => ({ ...createAnimal({ species, name: id, rng: seeded(id) }), id, ...extra });
@@ -86,6 +87,30 @@ describe('🏘️ la petite ville : qui vient', () => {
       last = next;
     }
     expect([...seen].sort()).toEqual([...ROAD_EVENTS].sort());
+  });
+});
+
+describe('🏘️ ce que disent les passants', () => {
+  const pets = (...species) => species.map((sp, i) => ({ id: `${sp}${i}`, species: sp }));
+
+  it("avec un chien à côté, on ne demande pas la race du chat caché dans le sac ; deux fois de suite, jamais le même mot", () => {
+    const rng = seeded(7);
+    let last = null;
+    for (let i = 0; i < 200; i++) {
+      const { id, pet } = pickTalk({ pets: pets('dog', 'cat', 'cat'), last }, rng);
+      expect(id).not.toBe(last);
+      if (pet.species === 'cat') expect(id).toBe('cat');
+      else expect(['breed', 'name', 'soft']).toContain(id);
+      last = id;
+    }
+  });
+
+  it('un chat tout seul : on parle de lui ; personne : bonjour ; première visite : le chemin', () => {
+    const rng = seeded(8);
+    const said = new Set(Array.from({ length: 60 }, () => pickTalk({ pets: pets('cat') }, rng).id));
+    expect([...said].sort()).toEqual(['breed', 'cat', 'name']);
+    expect(pickTalk({ pets: [] }, rng).id).toBe('hello');
+    expect(pickTalk({ pets: pets('dog'), isLost: true }, rng).id).toBe('market');
   });
 });
 

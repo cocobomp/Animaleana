@@ -159,7 +159,7 @@ export const TRAIL_FR = {
   tg_ev_scareOk: '{horse} est rassuré ❤️ On repart doucement.',
   tg_ev_scareOk_f: '{horse} est rassurée ❤️ On repart doucement.',
   tg_ev_scareFar: 'Approche-toi de {horse} au pas, puis touche-le.',
-  tg_ev_stream: 'Un ruisseau 💧 : on le passe au pas, pas au trot !',
+  tg_ev_stream: 'Un ruisseau 💧 : on le passe au pas, pas au trot\u00a0!',
   tg_ev_streamBad: 'Trop vite dans l\'eau ! Ça éclabousse tout le monde 💦',
   tg_ev_streamOk: 'Bien passé, au pas 👍',
   tg_ev_sight: 'Un point de vue ! Arrête-toi et touche 📷 : tout le monde pose.',

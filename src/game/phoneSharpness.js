@@ -4,6 +4,7 @@
 // surveillées (pixelBudget.js) ; trop lent deux parties de suite, il est noté et repart allégé, sans anticrénelage, jusqu'à ce
 // qu'il montre qu'il tient tout le décor. Un écran bridé à 30 images par seconde pour la batterie, même en pleine partie,
 // n'est pas pris pour un téléphone lent.
+import { settleFine } from './fineEffects.js';
 import { FrameCadence } from './frameCadence.js';
 import { gfx } from './gfx.js';
 import { isProven, keepLevel } from './phoneDetail.js';
@@ -53,6 +54,7 @@ export class PhoneSharpness {
     const show = (level) => {
       detail.level = level;
       this.world.matchDetail();
+      settleFine();
       this.apply();
     };
     const draw = (level) => {

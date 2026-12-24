@@ -15,6 +15,7 @@ export const gfx = {
   time: { value: 0 },
   wind: { value: 1 },
   wet: { value: 0 },
+  fine: { value: 1 }, // effets fins de la lumière et des matières (0 à 1, fineEffects.js) : éteints quand l'appareil peine
   snow: { value: 0 }, // ❄️ neige tombée ou givre sur l'herbe (0 à 1, src/game/seasonGround.js)
   snowTop: { value: 0 }, // ❄️ neige sur les toits, branches et rochers (snowCap.js) : gfx.snow, ou 1 dans un lieu enneigé
   winterCoat: { value: 0 }, // poil d'hiver des animaux (0 à 1) : plus long et plus mat, fixé par World.build selon la saison

@@ -11,6 +11,7 @@ import { mulberry32 } from '../sim/rng.js';
 import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore.js';
 import { t, L } from '../i18n.js';
 import { noise3 } from './models/shapes.js';
+import { aimFine, easeFine, settleFine } from './fineEffects.js';
 import { gfx } from './gfx.js';
 import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages de beau temps
 import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des mauvais jours
@@ -382,6 +383,7 @@ export class World {
     this.life = new AmbientLife(scene, quality);
     this.detail = quality === 'high' ? new SceneryDetail({ isAuto: isQualityAuto() }) : phoneDetail();
     this.matchDetail();
+    settleFine();
   }
 
   /** Donne au monde l'accès au moteur de rendu (pour l'éclairage par le ciel). */
@@ -1324,6 +1326,7 @@ void main() {
   /** Ce qui est dessiné suit le palier du décor (sceneryDetail.js). */
   matchDetail() {
     const { share } = this.detail;
+    aimFine(share);
     this.carpet?.setDetail(share);
     // (au-delà de 1 : l'herbe seulement)
     const plain = Math.min(1, share);
@@ -1333,6 +1336,7 @@ void main() {
 
   updateClouds(dt) {
     gfx.time.value += dt; // (les nuages du ciel dérivent avec cette horloge)
+    easeFine(dt);
     this.clouds.update(dt);
     if (this.detail.frame(dt)) {
       this.matchDetail();

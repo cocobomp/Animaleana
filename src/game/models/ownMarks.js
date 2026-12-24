@@ -86,18 +86,21 @@ float markNoise(vec3 x) {
 }
 vec4 ownMarks(vec3 p, vec4 part) {
   vec4 own = vec4(0.0, 0.0, 0.0, 1.0);
-  float gates[8] = float[8](1.0, part.x, part.y, part.z * (1.0 - part.x), part.w, (1.0 - part.y) * (1.0 - part.z), max(part.x, part.z), 1.0);
+  // (deux vec4, pas un tableau : les puces Mali, celles de beaucoup de téléphones Samsung, refusent un tableau écrit dans le
+  // programme, et l'animal n'avait plus de corps ; tests/shaderArrays.test.js)
+  vec4 gatesLow = vec4(1.0, part.x, part.y, part.z * (1.0 - part.x));
+  vec4 gatesHigh = vec4(part.w, (1.0 - part.y) * (1.0 - part.z), max(part.x, part.z), 1.0);
   float x = p.x - mBody.x;
   // (bord irrégulier à trois échelles, en part du tronc : la forme, les mèches, les poils)
   vec3 g = p / mBody.y;
   float tuft = markNoise(g * 34.0 + 5.0) - 0.5;
   float rag = (markNoise(g * 9.0) - 0.5) * 0.1 + tuft * 0.045 + (markNoise(g * 130.0 + 9.0) - 0.5) * 0.02;
   for (int i = 0; i < int(mMarks); i++) {
-    int part = int(abs(mAt[i].w) + 0.5);
-    float gate = smoothstep(0.3, 0.6, gates[part] + tuft * 0.25);
+    int gateAt = int(abs(mAt[i].w) + 0.5);
+    float gate = smoothstep(0.3, 0.6, (gateAt < 4 ? gatesLow[gateAt] : gatesHigh[gateAt - 4]) + tuft * 0.25);
     vec3 q = vec3(mAt[i].w < 0.0 ? abs(x) : x, p.yz);
     // (un membre : le sien seulement)
-    if (part == ${GATES.leg}) gate *= step(0.0, q.x * mAt[i].x) * step(0.0, (q.z - mBody.z) * (mAt[i].z - mBody.z));
+    if (gateAt == ${GATES.leg}) gate *= step(0.0, q.x * mAt[i].x) * step(0.0, (q.z - mBody.z) * (mAt[i].z - mBody.z));
     if (gate <= 0.0) continue;
     q -= mAt[i].xyz;
     float lean = mBy[i].w;

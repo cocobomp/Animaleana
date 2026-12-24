@@ -1,9 +1,11 @@
 // Dernière étape d'un bâtiment où l'on entre : ses pièces fusionnées par matière (une dizaine d'appels de dessin), ses
-// fenêtres percées dans les murs et son ombre douce cuite (wallShade.js). À appeler une fois tout ajouté.
+// fenêtres percées dans les murs, son ombre douce cuite (wallShade.js) et ses normales serrées (packNormals.js). À
+// appeler une fois tout ajouté.
 
 import * as THREE from 'three';
 
 import { oneFoot } from './facade.js';
+import { packNormals } from './packNormals.js';
 import { bakeMeshes } from './tackModels.js';
 import { shadeWalls } from './wallShade.js';
 
@@ -36,4 +38,5 @@ export function finishBuilding({ lower, upper, half = null, hinges = [] }, { gla
   for (const root of roots) root.traverse((o) => o.isMesh && materials.add(o.material));
   oneFoot([...materials]);
   shadeWalls(roots, plan, walls);
+  for (const root of half ? [...roots, half] : roots) packNormals(root);
 }

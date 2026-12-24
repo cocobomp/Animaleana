@@ -12,6 +12,7 @@ let cuts;
 let windows;
 let roofs;
 let finish;
+let pack;
 let fences;
 let facade;
 let kit;
@@ -22,6 +23,7 @@ beforeAll(async () => {
   windows = await import('../src/game/models/deepWindow.js');
   roofs = await import('../src/game/models/oldRoof.js');
   finish = await import('../src/game/models/finishBuilding.js');
+  pack = await import('../src/game/models/packNormals.js');
   fences = await import('../src/game/models/boardFence.js');
   facade = await import('../src/game/models/facade.js');
   kit = await import('../src/game/models/exteriorKit.js');
@@ -104,6 +106,19 @@ describe('un bâtiment entier', () => {
     const { panes } = meshes.find((m) => m.material === K.glass).userData;
     expect(panes.map(({ at }) => at.x)).toEqual([-3, 3]);
     for (const { out } of panes) expect(out.z).toBeCloseTo(1);
+  });
+
+  it('ses normales tiennent sur quatre octets et regardent toujours du même côté', () => {
+    const { root, wall } = frontWall();
+    wall.rotation.y = 0.3;
+    wall.updateMatrix();
+    wall.geometry.applyMatrix4(wall.matrix);
+    const before = wall.geometry.attributes.normal.clone();
+    pack.packNormals(root);
+    const { normal } = wall.geometry.attributes;
+    expect(normal.array.byteLength).toBe(before.count * 4);
+    const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < before.count; i++) expect(a.fromBufferAttribute(normal, i).angleTo(b.fromBufferAttribute(before, i))).toBeLessThan(0.006);
   });
 
   it('le toit a fléchi au milieu, pas aux pignons, et son bord a une épaisseur', () => {

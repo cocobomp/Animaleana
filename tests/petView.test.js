@@ -72,6 +72,20 @@ describe('le doigt sur sa peau', () => {
 });
 
 describe('aller voir une tache', () => {
+  it('un petit a une grosse tête : on s\'en approche moins', () => {
+    const ear = { zone: 'ear', side: 'left', size: 'm', color: 0x1b1817 };
+    const [far, near] = ['baby', 'adult'].map((stage) => {
+      const view = viewOf(jack(stage));
+      view.visit(ear);
+      run(view, 1.5);
+      const { zoom } = view.orbit;
+      view.dispose();
+      return zoom;
+    });
+    expect(far).toBeGreaterThan(1.2);
+    expect(far).toBeLessThan(near * 0.85);
+  });
+
   it('en ouvrant, on le voit du côté de ses taches', () => {
     const animal = jack();
     animal.look.marks = [{ zone: 'side', side: 'right', size: 'm', color: 0x1b1817 }];

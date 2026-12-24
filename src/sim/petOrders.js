@@ -23,19 +23,23 @@ const DARKEST = 0x17110d;
 const isNear = (a, b, gap) => colourGap(a, b) < gap && isWhiteCoat(a) === isWhiteCoat(b);
 const toColour = (color) => MARK_COLOURS[color] ?? color;
 
-/** La couleur nommée, dans la nuance de cet animal ; assez loin de son poil pour se voir s'il est uni. */
-function paintFor(look, wanted) {
+/**
+ * La couleur nommée, dans la nuance de cet animal ; assez loin de son poil pour se voir s'il est uni. isOnMark : elle couvre une
+ * tache d'une autre couleur, elle se voit de toute façon.
+ */
+function paintFor(look, wanted, isOnMark) {
   const isIt = (c) => Number.isInteger(c) && isNear(c, wanted, OWN_SHADE) && colourKey(c) === colourKey(wanted);
   const own = [look.coat, look.secondary, look.third].filter(isIt);
-  if (own.length && !isPlain(look)) return own.reduce((best, c) => (colourGap(c, wanted) < colourGap(best, wanted) ? c : best));
-  return colourGap(wanted, look.coat) < TOO_CLOSE ? mixColors(wanted, DARKEST, DEEPER) : wanted;
+  if (own.length && (isOnMark || !isPlain(look))) return own.reduce((best, c) => (colourGap(c, wanted) < colourGap(best, wanted) ? c : best));
+  return !isOnMark && colourGap(wanted, look.coat) < TOO_CLOSE ? mixColors(wanted, DARKEST, DEEPER) : wanted;
 }
 
 const withMarks = (look, marks) => ({ ...look, marks, isOwnCoat: true });
 
 function add(look, { zone, side, color, size, at, isOver }) {
   const before = look.marks ?? [];
-  const mark = { zone, side, color: Number.isInteger(color) ? color : paintFor(look, MARK_COLOURS[color]), size, at };
+  const isOnMark = before.some((mark) => isSamePlace(mark, { zone, side }) && colourKey(mark.color) !== color);
+  const mark = { zone, side, color: Number.isInteger(color) ? color : paintFor(look, MARK_COLOURS[color], isOnMark), size, at };
   const marks = addMark(before, mark, { isOver });
   return JSON.stringify(marks) === JSON.stringify(before) ? null : withMarks(look, marks);
 }

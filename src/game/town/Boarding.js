@@ -29,6 +29,9 @@ const VIEW = { tall: { pos: [1.55, 2.3, -9.4], look: [0.3, 1, -3], fov: 48 }, wi
 const ASIDE = [[1, 1], [-1, 1], [0.45, 1.06], [-0.45, 1.06], [1, 0.76], [-1, 0.76], [0.2, 0.8]];
 const EDGES = [-1.5, 0, 1.5]; // (m) : ce que l'image montre de part et d'autre du hayon
 
+/** Dans le coffre : son ombre ne reste pas par terre, derrière la voiture (castBlobs.js). */
+const leaveGround = (e) => { e.isAboard = true; };
+
 export class Boarding {
   /** car : TownCar garée ; pets : les entités qui viennent. */
   constructor(game, car, pets) {
@@ -108,6 +111,7 @@ export class Boarding {
       .walk(this.at(seat.x, hop.from), RUN.cat)
       .wait(0.16)
       .jump(this.at(seat.x, LIP_Z + 0.12, FLOOR), hop)
+      .run(leaveGround)
       .walk(this.at(seat.x, seat.z - 0.12), RUN.inside * 0.7, { floor })
       .run(() => {
         car.lieInCrate(e, crate);
@@ -145,6 +149,7 @@ export class Boarding {
 
   /** Il atterrit : la voiture s'enfonce et remonte. */
   land(e) {
+    leaveGround(e);
     this.dip = LANDING.dip * Math.min(1.3, e.scale + 0.3);
     doorThunk(0.12);
   }

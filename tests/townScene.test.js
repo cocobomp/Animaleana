@@ -77,17 +77,23 @@ describe('🛣️ la route', () => {
 });
 
 describe("🚗 l'embarquement", () => {
+  const IN_TRUNK = -1.65; // (m, le long de la voiture) : plus loin que là où il atterrit
   const board = (...pets) => {
     const game = fakeGame();
     const list = pets.map((s, i) => petOf(game, s, `${s}${i}`));
     const car = new TownCar(game, { x: 7.5, z: -14.5, heading: Math.PI });
     const scene = new Boarding(game, car, list);
     let t = 0;
+    let ghosts = 0; // (images où un animal marche dans le coffre et garde son ombre au sol)
     for (; !scene.isDone && t < 30; t += STEP) {
       scene.update(STEP);
-      for (const e of list) expect(Number.isFinite(e.position.x + e.position.y + e.position.z)).toBe(true);
+      for (const e of list) {
+        expect(Number.isFinite(e.position.x + e.position.y + e.position.z)).toBe(true);
+        const { z } = car.root.worldToLocal(e.root.getWorldPosition(new THREE.Vector3()));
+        if (z > IN_TRUNK && !e.isAboard) ghosts++;
+      }
     }
-    return { game, car, list, t };
+    return { game, car, list, t, ghosts };
   };
 
   for (const pets of [['dog'], ['dog', 'dog', 'cat'], ['cat', 'cat', 'cat'], []]) {
@@ -101,6 +107,12 @@ describe("🚗 l'embarquement", () => {
       car.dispose();
     });
   }
+
+  it('dans le coffre, son ombre ne reste pas par terre derrière la voiture', () => {
+    const { car, ghosts } = board('dog', 'cat');
+    expect(ghosts).toBe(0);
+    car.dispose();
+  });
 
   it('toute seule : le coffre reste fermé, elle va droit au volant', () => {
     const spy = vi.spyOn(TownCar.prototype, 'setOpen');

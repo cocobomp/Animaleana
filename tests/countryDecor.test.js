@@ -131,7 +131,7 @@ describe('l\'arrivée en voyage', () => {
   });
 
   it('en montagne, on arrive face au grand sommet du pays', () => {
-    for (const { arrival, range } of Object.values(PLACES).filter((p) => p.range)) {
+    for (const { arrival, range } of PLACE_IDS.map((id) => PLACES[id]).filter((p) => p.range)) {
       const seen = RANGES[range].summits.some((s) => {
         const off = Math.atan2(s.x - arrival.x, s.z - arrival.z) - arrival.turn;
         return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < AHEAD;

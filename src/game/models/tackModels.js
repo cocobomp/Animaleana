@@ -984,7 +984,7 @@ export function helmetStrapsModel(style, fit = helmetFit(style)) {
 export function collarModel(color) {
   const g = new THREE.Group();
   mesh(g, shared('collarRing', () => new THREE.TorusGeometry(0.07, 0.012, 6, 22)), nylonMat(color ?? 'red'), [0, 0.012, 0], [Math.PI / 2, 0, 0], [1, 1, 0.5]);
-  mesh(g, shared('tag', () => new THREE.CylinderGeometry(0.016, 0.016, 0.004, 14)), brassMat(), [0, 0.016, 0.085], [0, 0, 0]);
+  mesh(g, shared('tag', () => new THREE.CylinderGeometry(0.016, 0.016, 0.004, 14)), brassMat(), [0, 0.016, 0.085], [0, 0, 0]).userData.collarMedal = true;
   return g;
 }
 

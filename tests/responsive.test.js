@@ -171,6 +171,20 @@ describe('fenêtres (suite)', () => {
     UI.prototype.flushModals.call(ui);
     expect(shown).toEqual(['a', 'b']);
   });
+
+  it('un rayon de l\'animalerie est ouvert : la fenêtre attend qu\'elle le ferme', () => {
+    const shown = [];
+    const petMarket = { active: true };
+    const ui = { game: { petMarket }, modalQueue: [], modal: { querySelector: () => null } };
+    UI.prototype.showModal.call(ui, ['💼 Un nouveau métier ?']);
+    expect(ui.modalQueue).toHaveLength(1);
+    ui.showModal = (c) => shown.push(c);
+    UI.prototype.flushModals.call(ui);
+    expect(shown).toEqual([]);
+    petMarket.active = false;
+    UI.prototype.flushModals.call(ui);
+    expect(shown).toEqual([['💼 Un nouveau métier ?']]);
+  });
 });
 
 describe('écran « Nouveau profil »', () => {

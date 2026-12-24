@@ -17,11 +17,12 @@ export class PaintedSet {
     if (Array.isArray(scale)) at.scale.set(...scale);
     else at.scale.setScalar(scale);
     at.updateMatrix();
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    const g = geo.clone();
     geo.dispose();
     g.applyMatrix4(at.matrix);
     const c = new THREE.Color(color);
     const n = g.attributes.position.count;
+    if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i)); // (tous indexés : quatre fois moins de sommets à garder)
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));

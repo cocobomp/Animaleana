@@ -16,6 +16,7 @@ import { own, shadowed } from '../../game/care/petProps.js';
 import { petHand, shoulderFor } from '../../game/care/petHand.js';
 import { paint } from '../../game/care/textures.js';
 import { audio } from '../../game/audio.js';
+import { CareToy, careToys, toyHint } from './petToyCare.js';
 import { purr } from './pets3d.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -76,7 +77,12 @@ export function petFeather3dGame(ctx) {
     const t = (z0 - ray.origin.z) / ray.direction.z;
     return t > 0 ? fromWorld(ray.origin.clone().addScaledVector(ray.direction, t)) : null;
   };
-  const play = withLogic(ctx, playGame, () => sc.project(sc.live('poll').add(v3(0, S.headLen * 0.8, 0))));
+  // (🎾 au bout du fil : la souris ou la balle à grelot achetée pour lui, ou la plume)
+  const mine = careToys(sc.game?.profile, a ?? { species: 'cat' });
+  const toy = mine.length ? new CareToy(mine, { hang: true }) : null;
+  const words = [['mg_feather_hint', 'pm_danceToy'], ['mg_feather_move', 'pm_moveToy']].map((pair) => pair.map((k) => ctx.t(k, { name: a?.name ?? ctx.name })));
+  const lctxHint = (text) => (toy?.mesh ? toyHint(text, words, { from: '🪶', icon: toy.emoji }) : text);
+  const play = withLogic(ctx, playGame, () => sc.project(sc.live('poll').add(v3(0, S.headLen * 0.8, 0))), { hints: { get: lctxHint } });
   let s = play.peek();
   // il part de la place du jeu dessiné
   m.drive = { x: toX(s.x) - bodyOff, z: z0, speed: 0, heading: Math.PI / 2 };
@@ -88,6 +94,8 @@ export function petFeather3dGame(ctx) {
   const stick = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.0045, 0.007, stickLen, 10)), wood));
   sc.scene.add(stick);
   const fGroup = new THREE.Group();
+  const plume = new THREE.Group();
+  fGroup.add(plume);
   const fs = Math.max(0.6, Math.min(1.2, S.len / 0.45));
   const fMats = [['236,120,160', '170,100,210', 'pinkFeather'], ['90,190,190', '70,130,200', 'tealFeather']].map(([c1, c2, k]) => {
     const t = keep(new THREE.CanvasTexture(featherTexture(c1, c2, k)));
@@ -100,10 +108,12 @@ export function petFeather3dGame(ctx) {
   [[0, 0.25, 0], [1, -0.3, 0.8], [0, 0.05, 1.7]].forEach(([mi, tilt, rot]) => {
     const f = new THREE.Mesh(fGeo, fMats[mi]);
     f.rotation.set(0, rot, tilt);
-    fGroup.add(f);
+    plume.add(f);
   });
   const bead = shadowed(new THREE.Mesh(keep(new THREE.SphereGeometry(0.011 * fs, 12, 8)), keep(new THREE.MeshStandardMaterial({ color: 0xf2c84b, metalness: 0.6, roughness: 0.3 }))));
-  fGroup.add(bead);
+  plume.add(bead);
+  if (toy) fGroup.add(toy.group);
+  plume.visible = !toy?.mesh;
   sc.scene.add(fGroup);
   const lineGeo = keep(new THREE.BufferGeometry().setFromPoints(new Array(16).fill(0).map(() => v3())));
   const line = new THREE.Line(lineGeo, keep(new THREE.LineBasicMaterial({ color: 0x4a4a4a, transparent: true, opacity: 0.8 })));
@@ -136,6 +146,11 @@ export function petFeather3dGame(ctx) {
     peek: () => ({ ...play.peek(), feather3d: fGroup.position.clone(), toScreen: (lx, ly) => sc.project(v3(toX(lx), toY(ly), z0)) }),
     key: (c, d) => play.key?.(c, d),
     down(p) {
+      if (!ctx.done && toy?.press(p, ctx.view)) {
+        plume.visible = !toy.mesh;
+        audio.ui('tap');
+        return;
+      }
       const q = fromScreen(p);
       if (q) play.down(q);
     },
@@ -221,11 +236,14 @@ export function petFeather3dGame(ctx) {
       g.roundRect(v.x0 + 8, v.y0 + 8, 30 * st.max + 18, 46, 16);
       g.fill();
       g.restore();
-      drawCountZone(g, v.x0 + 28, v.y0 + 31, st.catches, st.n, st.max, '🪶', 30);
+      drawCountZone(g, v.x0 + 28, v.y0 + 31, st.catches, st.n, st.max, toy?.mesh ? toy.emoji : '🪶', 30);
+      if (!ctx.done) toy?.draw(g, v);
     },
     destroy() {
       m.drive = null;
       sc.holder.position.y = 0;
+      if (toy && ctx.done && a) toy.played(a);
+      toy?.drop();
       sc.scene.remove(stick, fGroup, line, hand);
       keep.dispose();
     },

@@ -146,6 +146,8 @@ import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients e
 import { HenHouse } from './HenHouse.js'; // 🐔 le poulailler : ses poules, la ponte, leurs caquètements
 import { FarmCar } from './town/FarmCar.js'; // 🚗 sa voiture, garée dans la cour ou au parking
 import { Town } from './town/Town.js'; // 🏘️ la petite ville, en voiture avec ses chiens et ses chats
+import { PetMarket } from './town/PetMarket.js'; // 🛍️ la grande animalerie : rayons, essais, achats
+import { PetToys } from './PetToys.js'; // 🎾 les jouets achetés, à la maison
 import { TownTrip } from './town/TownTrip.js'; // 🚗 l'embarquement, la route, le retour
 
 // Animaux qu'on range dans la maison des animaux.
@@ -330,6 +332,8 @@ export class Game {
     this.groomer = new Groomer(this); // salon de toilettage (métier Toiletteur)
     this.henHouse = new HenHouse(this); // 🐔 le poulailler
     this.town = new Town(this); // 🏘️ la petite ville
+    this.petMarket = new PetMarket(this); // 🛍️ la grande animalerie
+    this.petToys = new PetToys(this); // 🎾 ses jouets, à la maison
     this.farmCar = new FarmCar(this);
     this.townTrip = new TownTrip(this);
 
@@ -1649,7 +1653,7 @@ export class Game {
     p.clock += dt * mps;
     const night = isNight(p.clock, this.sun);
 
-    const ctrl = this.input.poll();
+    const ctrl = this.petMarket.control(this.input.poll()); // (🛍️ un rayon ouvert : glisser change d'article)
     if (ctrl.look.dx || ctrl.look.dy || ctrl.zoom) this.ui.hideHelp?.();
     // En pause, personne ne bouge (on peut seulement tourner la vue et ouvrir les menus).
     // En ×2 / ×4, le monde est simulé en plusieurs petits pas : tout le monde va plus vite.
@@ -1701,6 +1705,8 @@ export class Game {
       this.valley.update(wdt); // 🏮 (personnages, courses, grille)
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
+      if (i === 0) this.petMarket.update(dt); // 🛍️ (en ville : toujours à la vitesse normale, même en pause)
+      this.petToys.update(wdt); // 🎾 (à la ferme)
     }
     this.player.afterSessions?.(); // rênes : à la place finale du cheval et du cavalier (saut soulevé)
     if (mgmt) this.mgmt.update(dt, ctrl);
@@ -2012,6 +2018,7 @@ export class Game {
     }
     if (this.dogTrainer.onTap(this.raycaster, paused)) return; // un maître en visite (éducateur canin)
     if (this.clients.onTap(this.raycaster)) return; // un visiteur (client) : on va lui parler
+    if (this.petMarket.onTap(this.raycaster)) return; // 🛍️ un article de la grande animalerie
     if (this.shelterPets.onTap(this.raycaster) || this.shopPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
     const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside && !e.bagged).map((e) => e.root); // (🎒 sur son dos, il prenait les touchers d'à côté)
     const hitA = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
@@ -2607,7 +2614,7 @@ export class Game {
     } else if (this.player.mount) {
       best = this.valley.focusNear(pp) ?? { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.town?.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+      best = this.tripFlow.focusNear(pp) ?? this.town?.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp) ?? this.petMarket.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
         if (e.inside || e.bagged) continue; // rangé dans la maison des animaux ; 🎒 le chat dans le sac à dos
@@ -2650,6 +2657,7 @@ export class Game {
   onKey(code) {
     if (!this.running || this.ui.isBlocking()) return;
     if (this.photoMode.onKey(code)) return;
+    if (this.petMarket.onKey(code)) return;
     // ⌨️ J le journal, P la pause, H les touches, Échap le menu (src/ui/controls.js) ; dans le véhicule, Échap n'ouvre
     // pas le menu : on en sort, juste dessous.
     if (MENU_KEYS.has(code) && runMenuKey(this.ui, code)) return;
@@ -3060,6 +3068,7 @@ export class Game {
     const seen = new Set();
     for (const e of entities) {
       if (!(e.data.following && e.data.leashed && canLeash(e.data))) continue;
+      if (e.careHold) continue; // (🛍️ il essaie un panier ou un jouet : détaché un moment)
       seen.add(e.data.id);
       let leash = this.leashLines.get(e.data.id);
       if (!leash) this.leashLines.set(e.data.id, leash = new SoftLeash(this.scene));

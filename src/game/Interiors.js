@@ -196,7 +196,7 @@ export function buildInteriors(world, group, isHome) {
       hall: HALLS[id](),
     };
     b.entry = id === 'stable' ? b.rooms.find((r) => r.id === 'passage') : null;
-    const y = world.heightAt(def.x, def.z);
+    const y = world.heightAt(def.x, def.z) - (def.sink ?? 0); // (sink : un magasin de plain-pied avec la rue)
     model.group.position.set(def.x, y, def.z);
     model.group.rotation.y = def.rot;
     model.group.userData.building = id;
@@ -355,12 +355,21 @@ export class Interiors {
     return this.profile.animals.filter((a) => a.species === 'horse' && (a.location === this.profile.home || Number.isInteger(a.box)));
   }
 
+  /** Le lieu se recharge pendant qu'on est dans un bâtiment (retour à la ferme, langue changée) : on en sort, sinon l'écran reste noir. */
+  leaveRoom() {
+    this.view.show(null);
+    if (this.outdoorView) Object.assign(this.game.rig, this.outdoorView);
+    this.outdoorView = null;
+    this.camTurn = null;
+    this.inside = null;
+  }
+
   /** Après World.build() : coins où l'on fait quelque chose, état visuel. */
   onPlaceLoaded() {
     const w = this.world;
     w.stallOf = (a) => this.stallOf(a);
     this.spots = [];
-    this.inside = null;
+    this.leaveRoom();
     this.plates = new Map();
     this.sinceLoad = 0;
     if (!this.here) return;

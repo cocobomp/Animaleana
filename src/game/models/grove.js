@@ -15,7 +15,7 @@ import { treeMaterial } from './treeMaterial.js';
 import { lookOf, meshesOf, plantOne } from './treeMeshes.js';
 
 // Distances (m) à la caméra où l'arbre se simplifie ; il garde sa forme jusqu'à HOLD m de part et d'autre.
-const REACH = { low: { near: 29, mid: 78 }, high: { near: 46, mid: 130 } };
+const REACH = { low: { near: 25, mid: 68 }, high: { near: 46, mid: 130 } };
 const HOLD = 1.2;
 // Les petites plantes (touffes, bruyère, agaves), sans silhouette lointaine, s'effacent plus tôt : part de ces distances.
 const SMALL = 0.45;

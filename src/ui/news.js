@@ -10,9 +10,10 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval24';
+export const NEWS_ID = 'cheval25';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '⛅', key: 'realSky', since: 25, look: true }, // vrais nuages, autre ciel chaque jour, ciel de pluie et d'orage
   { icon: '🐴', key: 'groundwork', horse: true, since: 24 }, // le travail à pied, en longe ou en liberté, partout à la ferme
   { icon: '🤠', key: 'western', horse: true, since: 24 }, // tonneaux, lasso, country ; et le cross dans les activités
   { icon: '☀️', key: 'newLight', since: 23, look: true }, // lumière du ciel, relief des blancs, ombre plus claire

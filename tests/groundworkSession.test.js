@@ -1,15 +1,25 @@
 // Une séance de travail à pied jouée du début à la fin, sans écran (vrai cheval, vrai personnage, vraies collisions) : les
 // ordres, la longe entre ta main et sa tête, les barrières qu'il ne traverse jamais, le matériel, et rien ne reste après.
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
 import { bodyGap } from '../src/sim/herdSpace.js';
+import { mulberry32 } from '../src/sim/rng.js';
 import { insidePen, intoFences, loadGroundwork, stage } from './fixtures/groundworkStage.js';
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 120000 });
 
 beforeAll(async () => {
   await loadGroundwork();
+});
+
+// (ses petites hésitations sont tirées au sort : ici, toujours le même tirage)
+const DRAW = 7;
+beforeEach(() => {
+  vi.spyOn(Math, 'random').mockImplementation(mulberry32(DRAW));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 /** Un ordre, dit et entendu, puis t secondes. */

@@ -26,6 +26,7 @@ import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './mode
 import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
 import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
+import { followPull } from './cameraFollow.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 const TAU = Math.PI * 2; // (un tour de foulée)
 
@@ -1357,7 +1358,7 @@ export class CameraRig {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       // (séance à cheval : le lacet suit le cheval plus vite — COURSE_CAM.follow — dans un virage vers un obstacle,
       // on le voyait de côté, l'obstacle hors de l'écran)
-      this.yaw += diff * Math.min(1, dt * (0.8 + ((player.handling?.follow ?? COURSE_CAM.follow) - 0.8) * (this.courseK ?? 0)));
+      this.yaw += followPull(diff, ck) * Math.min(1, dt * (0.8 + ((player.handling?.follow ?? COURSE_CAM.follow) - 0.8) * ck));
     }
     // 🎥 Entre les oreilles (src/game/rideCamera.js) : sans toucher à la vue, le regard revient dans l'axe du cheval.
     if (this.mode === 'first' && mount && this.idleLook > FP_RIDE_FOLLOW.idle) {

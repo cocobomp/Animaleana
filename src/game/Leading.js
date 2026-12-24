@@ -79,8 +79,9 @@ export class Leading {
     return out;
   }
 
-  /** Pourquoi on ne peut pas prendre ce cheval en main maintenant (texte), ou null. */
+  /** Pourquoi on ne peut pas prendre ce cheval en main maintenant (texte), ou null (un autre animal suit librement). */
   refusal(a) {
+    if (a.species !== 'horse') return null;
     const mounted = !!this.game.player.mount;
     const r = canLeadInHand(a, { led: this.led().length, mounted });
     if (r.ok || r.reason === 'needHalter') return null; // (sans licol : Game.toggleFollow le dit, ou il suit en liberté)

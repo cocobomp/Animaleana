@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import { TONE_EXPOSURE } from './gfx.js';
+import { TONE_EXPOSURE, writeAlpha } from './gfx.js';
 
 // ---------------------------------------------------------------- logique pure
 
@@ -1283,9 +1283,11 @@ export class Thumbs {
     const t0 = now() - buildMs;
     const parent = built.object.parent;
     let placed = false;
+    let restoreEdges = null;
     const unplace = () => {
       if (!placed) return;
       placed = false;
+      restoreEdges();
       this.scene.remove(built.object);
       if (parent && built.restore) parent.add(built.object);
       this.cleanup(built);
@@ -1294,6 +1296,7 @@ export class Thumbs {
       // 1. Cadrage.
       let t = now();
       this.scene.add(built.object);
+      restoreEdges = writeAlpha(built.object);
       placed = true;
       this.frame(built, W, H);
       this.targets(W, H);

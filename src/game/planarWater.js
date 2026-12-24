@@ -1,5 +1,5 @@
 // Un vrai miroir pour l'eau la plus proche (ordinateur seulement) : la joueuse, ses animaux et les murs s'y voient. La scène
-// est redessinée depuis l'autre côté de l'eau, dans une petite image recadrée sur le bassin, une image sur deux.
+// est redessinée depuis l'autre côté de l'eau, dans une petite image recadrée sur le bassin, une image sur trois.
 // Au téléphone, une photo figée des alentours suffit (waterPhotos.js) : ce deuxième dessin y coûterait trop cher.
 
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import { waterWatch } from './stillWater.js';
 
 const SIZE = { w: 256, h: 128 };
 const REACH = { full: 8, none: 12 }; // (m de la caméra : reflet entier, plus de reflet)
-const EVERY = 2; // (images)
+const EVERY = 3; // (images : entre deux, le reflet glisse avec la caméra ; une image sur deux coûtait 0,7 ms)
 const MARGIN = 0.05; // (autour du bassin, en part de demi-écran : les rides lisent un peu à côté)
 const FAR = 160; // (m)
 const EDGE = 0.003; // (un cheveu sous l'eau : pas de fente au bord)

@@ -79,10 +79,10 @@ describe('vrai miroir d\'eau', () => {
     expect(below.z).toBeLessThan(-below.w);
   });
 
-  it('une image sur deux, seulement l\'eau proche et à l\'écran, rien quand les effets fins sont éteints', () => {
+  it('une image sur trois, seulement l\'eau proche et à l\'écran, rien quand les effets fins sont éteints', () => {
     const { water, see } = pool(game);
-    for (let i = 0; i < 4; i++) { see(); mirror.update(game); }
-    expect(game.renderer.drawn.length).toBeLessThanOrEqual(3);
+    for (let i = 0; i < 9; i++) { see(); mirror.update(game); }
+    expect(game.renderer.drawn.length).toBeLessThanOrEqual(4);
     mirror.update(game); // (elle n'est plus à l'écran)
     expect(water.userData.basin.uPlanar.value).toBe(0);
     const count = game.renderer.drawn.length;

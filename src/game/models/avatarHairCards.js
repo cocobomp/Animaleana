@@ -41,8 +41,8 @@ export const HAIR_SKY = /* glsl */ `
 if (skinHairK > 0.01) {
   vec3 hairUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float along = dot(hairTangent, normalize(hairUp + normalize(vViewPosition)));
-  float ring = pow(max(0.0, 1.0 - along * along), 11.0) * smoothstep(-0.2, 0.7, dot(normal, hairUp));
-  reflectedLight.indirectSpecular += skinHairK * ring * hairStrand * hairStrand * clothSky * (vec3(0.09) + diffuseColor.rgb * 0.8);
+  float ring = pow(max(0.0, 1.0 - along * along), 16.0) * smoothstep(-0.2, 0.7, dot(normal, hairUp));
+  reflectedLight.indirectSpecular += skinHairK * ring * hairStrand * hairStrand * clothSky * (vec3(0.03) + diffuseColor.rgb * 0.9);
 }`;
 
 /**

@@ -7,8 +7,8 @@
 import { gfx } from '../gfx.js';
 
 const LUMA = 'vec3(0.2126, 0.7152, 0.0722)';
-/** Plus sombre que ça (luminance), une étoffe est éclaircie d'une part de l'écart, un peu vers le bleu du ciel. */
-const DARK = 0.055;
+/** Plus sombre que ça (luminance), une étoffe est éclaircie d'une part de l'écart. */
+const DARK = 0.062;
 const DARK_LIFT = 0.8;
 /** Relief des plis (× celui de la texture). */
 const RELIEF = 2.1;
@@ -29,15 +29,20 @@ float clothGrain(vec2 p) {
   vec2 w = fwidth(p);
   return clothNoise(p) * (1.0 - smoothstep(0.35, 1.1, max(w.x, w.y)));
 }
-/** Étoffe presque noire : jamais tout à fait. */
+/** Ce qu'une étoffe de couleur c (dans son ensemble) renvoie en plus si elle est presque noire : de sa propre teinte. */
 vec3 clothLift(vec3 c, float k) {
-  return c + vec3(0.94, 1.0, 1.1) * (${DARK_LIFT.toFixed(2)} * k * max(0.0, ${DARK.toFixed(3)} - dot(c, ${LUMA})));
+  float l = dot(c, ${LUMA});
+  vec3 hue = mix(vec3(0.95, 1.0, 1.08), c / max(l, 0.002), smoothstep(0.0, 0.012, l) * 0.75);
+  return hue * (${DARK_LIFT.toFixed(2)} * k * max(0.0, ${DARK.toFixed(3)} - l));
 }
 /** Plis et fil. d : détail du pixel (moyenne 1) ; around : son voisinage ; dark : étoffe foncée ; denim : jean. */
 vec3 clothDetail(vec3 d, float around, vec2 uv, float dark, float denim) {
   float l = dot(d, ${LUMA});
-  float fold = clamp(l / max(around, 0.08), 0.45, 1.9);
-  float shade = pow(fold, mix(0.5, 1.1, dark)) * pow(clamp(around, 0.35, 1.7), 0.35 * dark);
+  float fold = clamp(l / max(around, 0.08), 0.5, 1.55);
+  float shade = pow(fold, mix(0.3, 0.9, dark)) * pow(clamp(around, 0.35, 1.7), 0.3 * dark);
+  // (les ombres peintes d'un tissu foncé, reteint en clair, faisaient des taches : les écarts se tassent)
+  d *= (1.0 + (l - 1.0) / (1.0 + abs(l - 1.0) * mix(1.8, 0.4, dark))) / max(l, 0.04);
+  l = dot(d, ${LUMA});
   float thread = mix(clothGrain(uv * vec2(150.0, 150.0)) * 0.2 + clothGrain(uv * 420.0) * 0.22, clothGrain(uv * vec2(340.0, 46.0)) * 0.34 + clothGrain(uv * vec2(700.0, 160.0)) * 0.22, denim);
   return mix(d, vec3(l), 0.9 * denim) * shade * (1.0 + thread * mix(0.6, 1.0, dark));
 }
@@ -49,6 +54,10 @@ export const CLOTH_DARK = `(1.0 - smoothstep(0.03, 0.3, dot(tint, ${LUMA})))`;
 /** Après la normale de la carte : plis plus marqués. */
 export const CLOTH_NORMAL = /* glsl */ `
 normal = normalize(nonPerturbedNormal + (normal - nonPerturbedNormal) * mix(1.0, ${RELIEF.toFixed(2)}, clothK));`;
+
+/** Coton et jean sont mats : un pli luisant, sur une couleur foncée, faisait du cuir. */
+export const CLOTH_ROUGHNESS = `
+roughnessFactor = max(roughnessFactor, 0.95 * clothK);`;
 
 /** Après l'éclairage : le bord des étoffes, dans la lumière du ciel. */
 export const CLOTH_LIGHT = /* glsl */ `
@@ -65,11 +74,11 @@ export const clothUniforms = () => ({ clothSky: gfx.skyRim });
 const PLAIN_COLOR = /* glsl */ `
 {
   clothK = 1.0;
-  float bright = dot(diffuseColor.rgb, ${LUMA});
-  float around = dot(texture2D(map, vMapUv, ${AROUND.toFixed(1)}).rgb, ${LUMA});
-  float dark = 1.0 - smoothstep(0.03, 0.3, around);
-  float fold = clamp(bright / max(around, 0.004), 0.45, 1.9);
-  diffuseColor.rgb = clothLift(diffuseColor.rgb * pow(fold, mix(0.2, 0.8, dark)) * (1.0 + clothGrain(vMapUv * 260.0) * 0.16 * dark), 1.0);
+  vec3 around = texture2D(map, vMapUv, ${AROUND.toFixed(1)}).rgb;
+  float mean = dot(around, ${LUMA});
+  float dark = 1.0 - smoothstep(0.03, 0.3, mean);
+  float fold = clamp(dot(diffuseColor.rgb, ${LUMA}) / max(mean, 0.004), 0.5, 1.6);
+  diffuseColor.rgb = (diffuseColor.rgb + clothLift(around, 1.0) * fold) * pow(fold, mix(0.15, 0.55, dark)) * (1.0 + clothGrain(vMapUv * 260.0) * 0.16 * dark);
 }`;
 
 /** Voisinage d'un pixel dans la texture de détail (gain : sa moyenne). */
@@ -82,6 +91,7 @@ export function clothMaterial(material) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${CLOTH_HEAD}`)
       .replace('#include <map_fragment>', `#include <map_fragment>${PLAIN_COLOR}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${CLOTH_ROUGHNESS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${CLOTH_NORMAL}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${CLOTH_LIGHT}`);
   };

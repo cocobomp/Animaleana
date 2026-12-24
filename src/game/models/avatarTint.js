@@ -7,7 +7,7 @@
 // aZone (avatarOutfit.js) : x bras et poitrine (ce que couvre un manteau), y jambe, z main (sur la tête : écart au milieu), w hauteur au repos / ZONE_HEIGHT.
 import * as THREE from 'three';
 
-import { CLOTH_AROUND, CLOTH_DARK, CLOTH_HEAD, CLOTH_LIGHT, CLOTH_NORMAL, clothUniforms } from './avatarCloth.js';
+import { CLOTH_AROUND, CLOTH_DARK, CLOTH_HEAD, CLOTH_LIGHT, CLOTH_NORMAL, CLOTH_ROUGHNESS, clothUniforms } from './avatarCloth.js';
 import { HAIR_SKY } from './avatarHairCards.js';
 import { RIDING, WINTER } from './avatarTeen.js';
 import { SKIN_FINISH, SKIN_HEAD, SKIN_ROUGHNESS, SKIN_NORMAL, skinLights } from './avatarSkin.js';
@@ -79,7 +79,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     detail *= 1.0 - 0.34 * cloth * smoothstep(0.2, 0.0, seam);
     tintQuilt = cloth * (k - 0.5) * 2.0;
   }
-  diffuseColor.rgb = detail * clothLift(tint, max(clothK, 0.6 * max(skinHair, skinHead) * r));
+  diffuseColor.rgb = detail * (tint + clothLift(tint, max(clothK, 0.6 * max(skinHair, skinHead) * r)));
 ${SKIN_FINISH}
 }
 `;
@@ -94,7 +94,7 @@ function patch(material, uniforms) {
       .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}`)
       .replace('#include <lights_physical_pars_fragment>', skinLights())
       .replace('#include <map_fragment>', `#include <map_fragment>${FRAGMENT_COLOR}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, tintLeather);\nroughnessFactor = mix(roughnessFactor, 0.6, abs(tintQuilt));${SKIN_ROUGHNESS}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, tintLeather);\nroughnessFactor = mix(roughnessFactor, 0.6, abs(tintQuilt));${CLOTH_ROUGHNESS}${SKIN_ROUGHNESS}`)
       // Boudins : la normale s'incline vers le haut en haut du boudin, vers le bas en bas.
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * tintQuilt * 0.55);${CLOTH_NORMAL}${SKIN_NORMAL}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${CLOTH_LIGHT}${HAIR_SKY}`);

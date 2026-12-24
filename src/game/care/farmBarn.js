@@ -12,11 +12,11 @@
 
 import * as THREE from 'three';
 import { plateTexture } from '../models/interiorKit.js';
-import { cowBrushModel } from './stableChores.js';
 import { waterTap, avatarHand } from './props.js';
 import { canvasTex, strawApron, strawFloorTexture, noiseTexture, rng } from './textures.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { hayRack, waterTrough, saltLick, lantern, barnWood, bag } from './barnProps.js';
+import { cowBrush } from './objects/cowBrush.js';
 import { pitchfork } from './objects/pitchfork.js';
 import { strawBale } from './objects/strawBale.js';
 import { BUILDING_TEX, photoImage } from '../textureAssets.js';
@@ -142,7 +142,7 @@ export function barnSet(stage, opts = {}) {
   let fitRail = null; // (au pré : la plaque glisse le long de la lisse)
   let plateX = 0;
   let plateY = 1;
-  let cowBrush = null;
+  let brush = null;
   let outside = null;
   if (out) outside = buildPre();
   else {
@@ -332,10 +332,10 @@ export function barnSet(stage, opts = {}) {
     into = walls.back;
     const by = clamp(u * 0.95, 0.9, 1.6);
     const bxp = clamp(L.croup.x - 0.2, -S.halfW + 0.6, S.halfW - 0.8);
-    // (le rouleau de poils jaunes et noirs sous son capot rouge, au bout de son bras : il tourne doucement)
-    cowBrush = cowBrushModel(keep);
-    cowBrush.group.position.set(bxp, by, S.back + 0.52);
-    walls.back.add(cowBrush.group);
+    // (le rouleau de crins sous son moteur, au bout de son bras : il tourne doucement)
+    brush = cowBrush(keep);
+    brush.group.position.set(bxp, by, S.back + 0.52);
+    walls.back.add(brush.group);
   }
   into = g;
   }
@@ -640,7 +640,7 @@ export function barnSet(stage, opts = {}) {
       // murs entre la caméra et l'animal, voir fitPlate)
       if (st.ready && st.settled?.(0.02)) (fitRail ?? fitPlate)(st);
       motes?.update(dt);
-      cowBrush?.spin(dt);
+      brush?.spin(dt);
       if (shaft) shaft.material.uniforms.uTime.value += dt;
       for (const p of Object.values(props)) p.update?.(dt, st);
     },

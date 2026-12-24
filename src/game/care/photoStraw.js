@@ -1,4 +1,4 @@
-// La paille des soins, faite d'une vraie image de brins (textures/bld-hay.webp, celle des bottes de la cour, où ils sont
+// La paille et le foin des soins, faits d'une vraie image de brins (textures/bld-hay.webp, celle des bottes de la cour, où ils sont
 // tous couchés du même côté) : des poignées en sont reprises, tournées au hasard et posées les unes sur les autres. Seuls
 // les brins clairs se posent ; entre eux, on voit ceux du dessous. Sans l'image, textures.js peint des traits.
 
@@ -6,8 +6,9 @@
 const HANDFULS = 30;
 const HANDFUL = 0.5;
 const STRAND = { from: 0.5, to: 0.6 };
-// La couleur de la paille (0 à 255) pour un brin de clarté moyenne, ce qui reste de celle de l'image, son contraste.
-const STRAW = [198, 172, 126];
+// Leur couleur (0 à 255) pour un brin de clarté moyenne ; ce qui reste de celle de l'image, son contraste.
+export const STRAW = [198, 172, 126];
+export const HAY = [160, 156, 104];
 const MEAN = 0.56;
 const KEEP = 0.35;
 const CONTRAST = 1.5;
@@ -27,8 +28,8 @@ const canvasOf = (size) => {
   return canvas;
 };
 
-/** L'image aux couleurs de la paille ; isLoose : seulement les brins clairs (le fond devient transparent). */
-function strandsOf(photo, size, isLoose) {
+/** L'image à la couleur tone ; isLoose : seulement les brins clairs (le fond devient transparent). */
+function strandsOf(photo, { size, tone, isLoose }) {
   const canvas = canvasOf(size);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(photo, 0, 0, size, size);
@@ -37,7 +38,7 @@ function strandsOf(photo, size, isLoose) {
   for (let i = 0; i < px.length; i += 4) {
     const luma = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255;
     const k = (luma / MEAN) ** CONTRAST * (isLoose ? 1 : UNDER);
-    for (let c = 0; c < 3; c++) px[i + c] = STRAW[c] * k * (1 - KEEP) + px[i + c] * KEEP * (isLoose ? 1 : UNDER);
+    for (let c = 0; c < 3; c++) px[i + c] = tone[c] * k * (1 - KEEP) + px[i + c] * KEEP * (isLoose ? 1 : UNDER);
     if (isLoose) px[i + 3] = 255 * smooth(STRAND.from, STRAND.to, luma);
   }
   ctx.putImageData(image, 0, 0);
@@ -74,10 +75,13 @@ function shadeOf(shade, hand) {
   ctx.fillRect(0, 0, shade.width, shade.height);
 }
 
-/** Peint size × size points de litière dans ctx (raccord d'un bord à l'autre) : photo (l'image des brins), r (hasard). */
-export function paintPhotoStraw(ctx, photo, { size, r }) {
-  ctx.drawImage(strandsOf(photo, size, false), 0, 0);
-  const loose = strandsOf(photo, size, true);
+/**
+ * Peint size × size points de litière dans ctx (raccord d'un bord à l'autre) : photo (l'image des brins), r (hasard),
+ * tone (STRAW ou HAY).
+ */
+export function paintPhotoStraw(ctx, photo, { size, r, tone = STRAW }) {
+  ctx.drawImage(strandsOf(photo, { size, tone, isLoose: false }), 0, 0);
+  const loose = strandsOf(photo, { size, tone, isLoose: true });
   const [hand, shade] = [0, 1].map(() => canvasOf(Math.round(size * HANDFUL)));
   for (let i = 0; i < HANDFULS; i++) {
     takeHandful(hand, loose, r);

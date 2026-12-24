@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 
 import { FAR_SLEEVE } from './handSleeve.js';
+import { flatUv, hayHeap } from './hayHeap.js';
 import { handModel, mergeSimple } from './props.js';
 import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
 
@@ -130,23 +131,20 @@ export function hayRack({ w = 0.9, h = 0.55, d = 0.12, trough = 0.13, troughW = 
   g.add(bars);
   keep({ dispose: () => bars.dispose() });
   // Le foin : une masse bosselée entre le mur et les barreaux, qui monte avec le remplissage.
-  const hayTex = keep(hayTexture(5));
-  hayTex.repeat.set(2.5, 2);
-  const hayMat = keep(new THREE.MeshStandardMaterial({ map: hayTex, roughness: 1, color: 0xf4ecd0 }));
-  const hayGeo = keep(lumpy(wedgeGeometry(d * 0.96, h * 1.05, w * 0.97, 10, 8, 12), 0.02 * Math.max(1, h / 0.55), 3, 13));
+  const hayMat = keep(new THREE.MeshStandardMaterial({ map: keep(hayTexture(5)), roughness: 1 }));
+  const hayGeo = keep(flatUv(lumpy(wedgeGeometry(d * 0.96, h * 1.05, w * 0.97, 10, 8, 12), 0.02 * Math.max(1, h / 0.55), 3, 13)));
   const hayPivot = new THREE.Group();
   hayPivot.position.set(-0.01, 0.02, 0);
   g.add(hayPivot);
   const hay = shadowed(new THREE.Mesh(hayGeo, hayMat));
   hayPivot.add(hay);
   // Foin tombé dans l'auge (un petit tas qui grossit quand il mange, et avec le remplissage).
-  const loose = shadowed(new THREE.Mesh(keep(lumpy(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0.08, 4, 5)), hayMat));
-  loose.scale.set(tw * 0.42, 0.001, w * 0.42);
+  const strandMat = keep(new THREE.MeshStandardMaterial({ map: keep(hayStrandTexture()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }));
+  const loose = hayHeap(keep, { w: tw * 0.42, d: w * 0.42, h: trough * 0.5, hay: hayMat, strands: strandMat });
+  loose.scale.y = 0.001;
   loose.position.set(-tw / 2, tY - trough * 0.88, 0);
   g.add(loose);
   // Brins qui dépassent entre les barreaux.
-  const strandTex = keep(hayStrandTexture());
-  const strandMat = keep(new THREE.MeshStandardMaterial({ map: strandTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }));
   const card = keep(crossCard(0.08 * Math.max(1, h / 0.55), 0.15 * Math.max(1, h / 0.55)));
   const N = high ? 150 : 90;
   const strands = new THREE.InstancedMesh(card, strandMat, N);

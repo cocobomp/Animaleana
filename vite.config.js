@@ -153,7 +153,7 @@ export default defineConfig(({ mode }) => {
     // « Timeout calling onTaskUpdate » sur une machine saturée — empêchait alors le second de tourner du tout.)
     test: {
       exclude: TEST_EXCLUDE,
-      setupFiles: ['./tests/helpers/frenchDevice.js'],
+      setupFiles: ['./tests/helpers/frenchDevice.js', './tests/helpers/breathingSpace.js'],
       projects: [
         { extends: true, test: { name: 'rapides', exclude: [...TEST_EXCLUDE, ...HEAVY_TESTS], testTimeout: TEST_TIMEOUT_MS } },
         {

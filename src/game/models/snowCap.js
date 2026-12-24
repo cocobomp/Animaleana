@@ -17,6 +17,8 @@ const ROOF_BLANKET = `
     // (le dessin des tuiles, 1 en moyenne : la neige reste dans leurs joints)
     float tone = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / max(dot(diffuse, vec3(0.3, 0.59, 0.11)), 0.001), 0.4, 1.5);
     float deep = gSnowTop * 1.2 - hole * 0.9 + keeps + (1.0 - tone) * 0.09;
+    // (elle ne perce qu'en fondant pour de bon : une trouée seule au milieu d'un toit blanc avait l'air d'une tache)
+    deep = max(deep, (gSnowTop - 0.4) * 1.5);
     float snowK = smoothstep(-0.03, 0.03, deep) * lies;
     diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(-0.13, -0.01, deep) * lies * (1.0 - snowK);
     // (le vent y creuse de longues vagues)

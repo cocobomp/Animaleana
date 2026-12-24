@@ -1,7 +1,7 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Douze listes : jusqu'à onze
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Treize listes : jusqu'à douze
 // versions en une nuit ; avec moins, une partie ne voyait jamais les croisements de races.)
 
 import { h } from './dom.js';
@@ -10,9 +10,10 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval32';
+export const NEWS_ID = 'cheval33';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '❄️', key: 'whiteRoofs', since: 33, look: true }, // toits sans tache sombre au cœur de l'hiver ; étoile à facettes
   { icon: '🎄', key: 'christmas', since: 32 }, // du 1er décembre aux Rois : sapin, lumières du toit, couronne de la porte
   { icon: '⏱️', key: 'quickOpen', since: 32, look: true }, // « La ferme se prépare… » dès qu'on touche sa partie
   { icon: '🐶', key: 'closeUp', since: 31, look: true }, // la langue des chiens essoufflés, les coussinets des chats et des petits chiens
@@ -120,7 +121,7 @@ export const NEWS = [
 const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 
 /** Les nouveautés venues après la liste vue seen (au plus celles des RECENT_LISTS dernières listes). */
-const RECENT_LISTS = 12;
+const RECENT_LISTS = 13;
 export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - RECENT_LISTS));
 
 /** Au plus MAX_LINES nouveautés : celles à jouer d'abord, puis les retouches de l'image (look), s'il reste de la place. */

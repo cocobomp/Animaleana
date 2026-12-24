@@ -48,18 +48,19 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const last = ['christmas', 'quickOpen'];
-    const before = ['closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'mix', 'myPet', 'moreBreeds'];
-    expect(news.NEWS_ID).toBe('cheval32');
-    expect(keys('cheval31')).toEqual(last);
-    expect(keys('cheval30')).toEqual([...last, ...before.slice(0, 1)]);
-    expect(keys('cheval29')).toEqual([...last, ...before.slice(0, 6)]);
-    expect(keys('cheval28')).toEqual([...last, ...before.slice(0, 13)]);
-    expect(keys('cheval27')).toEqual([...last, ...before.slice(0, 16)]);
-    expect(keys('cheval26')).toEqual([...last, ...before.slice(0, 20)]);
-    expect(keys('cheval25')).toEqual([...last, ...before.slice(0, 22)]);
-    expect(keys('cheval24')).toEqual([...last, ...before.slice(0, 23)]);
-    // (plus ancienne, ou jamais vue : au plus les douze dernières listes)
+    const last = ['whiteRoofs'];
+    const before = ['christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'mix', 'myPet', 'moreBreeds'];
+    expect(news.NEWS_ID).toBe('cheval33');
+    expect(keys('cheval32')).toEqual(last);
+    expect(keys('cheval31')).toEqual([...last, ...before.slice(0, 2)]);
+    expect(keys('cheval30')).toEqual([...last, ...before.slice(0, 3)]);
+    expect(keys('cheval29')).toEqual([...last, ...before.slice(0, 8)]);
+    expect(keys('cheval28')).toEqual([...last, ...before.slice(0, 15)]);
+    expect(keys('cheval27')).toEqual([...last, ...before.slice(0, 18)]);
+    expect(keys('cheval26')).toEqual([...last, ...before.slice(0, 22)]);
+    expect(keys('cheval25')).toEqual([...last, ...before.slice(0, 24)]);
+    expect(keys('cheval24')).toEqual([...last, ...before.slice(0, 25)]);
+    // (plus ancienne, ou jamais vue : au plus les treize dernières listes)
     const recent = [...last, ...before];
     for (const seen of ['cheval10', 'cheval2', undefined]) expect(keys(seen)).toEqual(recent);
     expect(keys(news.NEWS_ID)).toEqual([]);
@@ -68,10 +69,10 @@ describe('quoi de neuf', () => {
   it('au plus six lignes, pas un mur de texte : les nouveautés à jouer d\'abord, puis les retouches de l\'image', () => {
     const keys = (seen) => news.briefNews(news.freshNews(seen)).map((n) => n.key);
     expect(keys(undefined)).toEqual(['christmas', 'town', 'petMarket', 'bigTackShop', 'petBeds', 'groundwork']);
-    expect(keys('cheval26')).toEqual(['christmas', 'town', 'petMarket', 'bigTackShop', 'petBeds', 'quickOpen']);
-    expect(keys('cheval28')).toEqual(['christmas', 'town', 'petMarket', 'quickOpen', 'closeUp', 'driver']);
-    expect(keys('cheval29')).toEqual(['christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet']);
-    expect(keys('cheval31')).toEqual(['christmas', 'quickOpen']);
+    expect(keys('cheval26')).toEqual(['christmas', 'town', 'petMarket', 'bigTackShop', 'petBeds', 'whiteRoofs']);
+    expect(keys('cheval28')).toEqual(['christmas', 'town', 'petMarket', 'whiteRoofs', 'quickOpen', 'closeUp']);
+    expect(keys('cheval29')).toEqual(['christmas', 'whiteRoofs', 'quickOpen', 'closeUp', 'driver', 'crowd']);
+    expect(keys('cheval31')).toEqual(['christmas', 'whiteRoofs', 'quickOpen']);
     expect(news.MAX_LINES).toBe(6);
   });
 
@@ -117,11 +118,11 @@ describe('quoi de neuf', () => {
     globalThis.location = site;
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval32 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval33 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
+      for (const k of ['whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

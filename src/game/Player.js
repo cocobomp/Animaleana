@@ -1473,7 +1473,9 @@ export class CameraRig {
     camYaw = this.yaw + (mount ? off * ride : off) * Math.min(sideF, this.sideF);
     if (blocked(basePitch, dist)) {
       let pitch = basePitch;
-      while (pitch < 1.35 && blocked(pitch, dist)) pitch += 0.1;
+      // (elle vient de passer une porte, leaving : la caméra reste juste derrière elle au lieu de monter sur le toit)
+      const isLeaving = this.leaving && Math.hypot(p.x - this.leaving.x, p.z - this.leaving.z) < this.dist;
+      while (!isLeaving && pitch < 1.35 && blocked(pitch, dist)) pitch += 0.1;
       if (!blocked(pitch, dist)) {
         this.autoPitch = pitch;
       } else {
@@ -1582,5 +1584,6 @@ export class CameraRig {
     this.pairK = 0;
     this.shotK = 0;
     this.frameAmt = 0;
+    this.leaving = null;
   }
 }

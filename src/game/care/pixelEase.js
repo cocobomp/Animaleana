@@ -8,8 +8,11 @@ const PAUSE = 250; // ms : au-delà, l'onglet dormait ou un chargement passait, 
 const STEP = 0.8;
 const MIN_RATIO = 1;
 
-/** ratio : la définition de départ. Renvoie tick(now) → la nouvelle définition quand il faut baisser, sinon null. */
-export function pixelEase(ratio) {
+/**
+ * ratio : la définition de départ ; stretch : rythme de l'écran (frameCadence.js). Renvoie tick(now) → la nouvelle définition
+ * quand il faut baisser, sinon null.
+ */
+export function pixelEase(ratio, stretch = 1) {
   let last = null;
   let times = [];
   return (now) => {
@@ -20,7 +23,7 @@ export function pixelEase(ratio) {
     if (times.length < WINDOW) return null;
     const median = times.sort((a, b) => a - b)[WINDOW >> 1];
     times = [];
-    if (median < SLOW_FRAME) return null;
+    if (median < SLOW_FRAME * stretch) return null;
     ratio = Math.max(MIN_RATIO, ratio * STEP);
     return ratio;
   };

@@ -15,7 +15,9 @@ import { REAL_SHEEP_KEY, realSheepBase } from './models/sheepReal.js'; // mouton
 import { REAL_GOAT_KEY, realGoatBase } from './models/goatReal.js'; // chèvre réaliste : chargée après le mouton
 import { REAL_COW_KEY, REAL_BULL_KEY, realCowBase } from './models/cowReal.js'; // vache et taureau réalistes : après la chèvre
 import { hairTexture } from './models/horseHair.js';
+import { PhoneSharpness } from './phoneSharpness.js'; // netteté de l'image réglée sur le téléphone
 import { renderSetup, PixelBudget, SLOW_KEY, HIGH_SLOW_KEY, HIGH_SLOW_GAMES, slowHighGames } from './pixelBudget.js'; // définition et anticrénelage selon la qualité
+import { SLOW_GAMES, slowGames } from './slowGames.js';
 import { createRenderer, readQuality, watchContext, POWER_PREFERENCE, QUALITY_KEY } from './webgl.js'; // WebGL 2, contexte perdu, qualité de départ
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores
 import { REAL_CAT_KEYS, realCatBase } from './models/catReal.js'; // chats réalistes : chargés après les chiens
@@ -229,17 +231,17 @@ export class Game {
     this.quality = readQuality();
     gfx.quality = this.quality;
     // Définition et anticrénelage (src/game/pixelBudget.js) : en qualité basse sur un écran fin, 1,25 pixel par
-    // point et MSAA, avec repli à 1 si les premières secondes de jeu sont trop lentes (retenu pour la suite : 1,25
-    // sans MSAA aux parties suivantes).
+    // point et MSAA au départ, puis selon ce que tient le téléphone (src/game/phoneSharpness.js).
     // 📱 Dans l'appli, la qualité haute est surveillée aussi (moins de pixels et plus d'ombres si c'est trop lent ;
     // retenu après HIGH_SLOW_GAMES parties lentes de suite).
     const highSlow = slowHighGames(readItem(HIGH_SLOW_KEY)) >= HIGH_SLOW_GAMES;
-    const setup = renderSetup(this.quality, window.devicePixelRatio, readFlag(SLOW_KEY), APP.native ? { highSlow } : null);
+    const isNotedSlow = slowGames(SLOW_KEY) >= SLOW_GAMES;
+    const setup = renderSetup(this.quality, window.devicePixelRatio, isNotedSlow, APP.native ? { highSlow } : null);
     // Sans WebGL 2 (ou rendu refusé) : une erreur avec son code, que src/main.js montre (src/ui/noWebGL.js).
     const renderer = createRenderer(THREE.WebGLRenderer, { antialias: setup.msaa, powerPreference: POWER_PREFERENCE });
     renderer.setPixelRatio(setup.ratio);
     gfx.msaa = setup.msaa && renderer.getContextAttributes?.()?.antialias !== false;
-    this.pixelBudget = setup.budget ? new PixelBudget(setup.high ? { fallback: setup.fallback, high: true } : undefined) : null;
+    this.pixelBudget = setup.budget && setup.high ? new PixelBudget({ fallback: setup.fallback, high: true }) : null;
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = this.quality === 'high' && setup.shadows !== false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -258,6 +260,7 @@ export class Game {
     this.world = new World(this.scene, this.quality);
     if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
+    this.sharpness = this.quality === 'low' ? new PhoneSharpness({ renderer, world: this.world, setup, isNotedSlow }) : null;
     // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)
     this.stillShadows = this.quality === 'low' && setup.msaa ? new StillShadows(renderer, this.world) : null;
     this.castBlobs = this.stillShadows ? new CastBlobs(this.scene, this.world) : null;
@@ -348,7 +351,7 @@ export class Game {
     });
     window.addEventListener('pagehide', () => this.save());
     this.clock = new THREE.Clock();
-    renderer.setAnimationLoop(() => this.frame());
+    renderer.setAnimationLoop((now) => this.frame(now));
     // Modèles 3D (GLB) : chargés pendant l'écran des profils ; start() attend les petits (arbres, rochers…).
     // Le cheval réaliste (≈ 0,75 Mo) n'est attendu qu'un court instant après l'ouverture de la page (assez pour
     // un fichier déjà en cache) : sur un réseau lent, la partie s'ouvre avec le cheval sculpté (horseModel.js)
@@ -874,6 +877,7 @@ export class Game {
       cover.close();
       if (this.warming !== token) return;
       this.warming = null;
+      this.sharpness?.begin();
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
       this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
     };
@@ -1624,7 +1628,8 @@ export class Game {
 
   // ---------------------------------------------------------------- boucle
 
-  frame() {
+  /** now : l'instant de l'image (ms, requestAnimationFrame). */
+  frame(now) {
     const dt = Math.min(0.1, this.clock.getDelta());
     horseView.frame++; // (une image : les chevaux dessinés à la précédente sont vus pour tous ses pas)
     if (!this.running) {
@@ -1635,29 +1640,14 @@ export class Game {
       return;
     }
     // ⏳ La ferme se prépare (warmUp) : ni temps de jeu ni image, le voile « La ferme se prépare… » est devant.
-    if (this.warming) return;
-    // Premières secondes de jeu en qualité basse : trop lentes avec l'anticrénelage, on redescend.
+    if (this.warming) {
+      this.sharpness?.rest(now);
+      return;
+    }
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).
-    if (this.pixelBudget?.high) {
-      this.measureHigh(dt);
-    } else if (this.pixelBudget) {
-      const r = this.pixelBudget.frame(dt, this.renderer.getPixelRatio());
-      if (r) {
-        this.renderer.setPixelRatio(r);
-        this.stillShadows?.stop();
-        this.stillShadows = null;
-        this.castBlobs?.dispose();
-        this.castBlobs = null;
-        // (retenu : aux parties suivantes, l'ancien réglage, 1,25 sans anticrénelage)
-        try {
-          localStorage.setItem(SLOW_KEY, '1');
-        } catch {
-          /* rien */
-        }
-      }
-      if (this.pixelBudget.done) this.pixelBudget = null;
-    }
+    if (this.pixelBudget) this.measureHigh(dt);
+    if (this.sharpness?.frame(dt)) this.dropPhoneShadows();
     if (this.photoMode.frame(dt)) return; // (mode photo : tout s'arrête, seule la caméra bouge)
     // Pendant le trajet (écran du voyage), la ferme est en pause : TripFlow fait avancer le voyage et dessine la 3D.
     if (this.tripFlow.frame(dt) || this.townTrip.frame(dt)) return; // (🚗 la route vers la ville : TownTrip)
@@ -2768,6 +2758,14 @@ export class Game {
     }
   }
 
+  /** Téléphone trop lent : plus d'ombres au sol pour la partie en cours. */
+  dropPhoneShadows() {
+    this.stillShadows?.stop();
+    this.stillShadows = null;
+    this.castBlobs?.dispose();
+    this.castBlobs = null;
+  }
+
   /**
    * 📱 Qualité haute trop lente dans l'appli, pour la partie en cours : la définition de repli (ratio, s'il y en a
    * une) et plus d'ombres du soleil (les matériaux se recompilent une fois).
@@ -3667,15 +3665,6 @@ export class Game {
         return (xp - a) / (b - a);
       })(),
     };
-  }
-}
-
-/** Drapeau du stockage local ('1'), faux si le stockage est indisponible. */
-function readFlag(key) {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
   }
 }
 

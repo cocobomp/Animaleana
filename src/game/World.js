@@ -55,7 +55,8 @@ import { tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes her
 import { swellNormals } from './meadowSwell.js';
 import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
 import { AmbientLife, lampHalos } from './ambientLife.js';
-import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
+import { keepLevel, phoneDetail } from './phoneDetail.js';
+import { SceneryDetail } from './sceneryDetail.js';
 import { isQualityAuto } from './webgl.js';
 import { ENV_GROUND } from './care/bounce.js';
 
@@ -368,7 +369,7 @@ export class World {
     scene.add(this.stars);
     this.windowGlow = null;
     this.life = new AmbientLife(scene, quality);
-    this.detail = new SceneryDetail({ level: quality === 'high' ? DETAIL_LEVELS.length - 1 : 1, isAuto: isQualityAuto() });
+    this.detail = quality === 'high' ? new SceneryDetail({ isAuto: isQualityAuto() }) : phoneDetail();
     this.life.setDetail(this.detail.share);
   }
 
@@ -376,8 +377,14 @@ export class World {
   setRenderer(renderer) {
     this.renderer = renderer;
     this.pmrem = reusingPmrem(renderer);
-    this.stars.material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
-    this.scene.userData.pixelRatio = renderer.getPixelRatio();
+    this.matchPixelRatio();
+  }
+
+  /** Les étoiles et les flocons gardent leur taille quand la définition de l'image change. */
+  matchPixelRatio() {
+    const ratio = this.renderer.getPixelRatio();
+    this.stars.material.uniforms.uPixelRatio.value = ratio;
+    this.scene.userData.pixelRatio = ratio;
   }
 
   /** Recalcule l'environnement lumineux quand le soleil a assez bougé (ou que la météo change). */
@@ -1294,6 +1301,7 @@ void main() {
     if (this.detail.frame(dt)) {
       this.carpet?.setDetail(this.detail.share);
       this.life.setDetail(this.detail.share);
+      if (this.quality === 'low') keepLevel(this.detail.level);
     }
     // (une construction posée ou retirée : le tapis d'herbe s'arrête autour)
     if (this.carpet && this.builtOn !== this.colliders.length) {

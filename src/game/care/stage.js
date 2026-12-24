@@ -333,7 +333,7 @@ export class CareStage {
     this.renderer = renderer;
     this.pixelRatio = o.pixelRatio ?? ratio;
     renderer.setPixelRatio(this.pixelRatio);
-    this.easePixels = this.high ? null : pixelEase(this.pixelRatio);
+    this.easePixels = this.high ? null : pixelEase(this.pixelRatio, gfx.screenStretch);
     applyToneMapping(renderer, CARE_EXPOSURE);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = this.high ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;

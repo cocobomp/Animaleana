@@ -9,8 +9,9 @@
 // mesurer (le reste des changements du cheval : dans le bruit). Si les premières secondes de jeu sont trop lentes,
 // on redescend à FALLBACK_RATIO pour la partie en cours (l'anticrénelage, lui, ne peut plus changer : il est
 // choisi à la création du contexte WebGL ; à 1 pixel par point avec MSAA, le coût revient à celui de l'ancien
-// réglage) et l'appareil est noté lent (SLOW_KEY) : aux parties suivantes, on reprend l'ancien réglage, 1,25
-// sans anticrénelage — un téléphone lent ne paie jamais plus que quelques secondes.
+// réglage). Deux parties lentes de suite, et l'appareil est noté lent (SLOW_KEY, slowGames.js) : aux parties suivantes, on
+// reprend l'ancien réglage, 1,25 sans anticrénelage, jusqu'à ce qu'il tienne tout le décor. Un téléphone à l'aise, lui,
+// monte jusqu'à 2 pixels par point (phoneSharpness.js).
 // 📱 Dans l'appli des stores, la qualité haute est surveillée aussi (tablettes Android à bas prix, vieux iPad) : trop
 // lente, elle passe à HIGH_FALLBACK_RATIO pixel par point et sans ombres du soleil pour la partie en cours
 // (Game.lightenHigh). Ce n'est retenu (HIGH_SLOW_KEY) qu'après HIGH_SLOW_GAMES parties lentes de suite : les temps
@@ -25,8 +26,9 @@
 export const SHARP_RATIO = 1.25;
 export const SAFE_RATIO = 1.25;
 export const FALLBACK_RATIO = 1;
-/** Clé du stockage local : cet appareil a été trop lent à 1,5 pixel par point (voir Game). */
-export const SLOW_KEY = 'animaleana.pixelSlow';
+/** Clé du stockage local : combien de parties de suite ce téléphone a été trop lent (slowGames.js). L'ancienne clé,
+ * « pixelSlow », notait un appareil pour toujours dès sa première partie, même s'il économisait seulement sa batterie. */
+export const SLOW_KEY = 'animaleana.slowGames';
 /** 📱 Qualité haute trop lente dans l'appli : définition de repli (pixels par point) et clé du stockage local (le
  * nombre de parties de suite trouvées trop lentes). À partir de HIGH_SLOW_GAMES, elle démarre allégée. */
 export const HIGH_FALLBACK_RATIO = 1.25;

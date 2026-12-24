@@ -28,4 +28,7 @@ installer :
 
     node tools/nature/prune.mjs public/models/nature.glb stone_1 stone_2 stone_3
 
+Leur image, vert sombre et lisse, ne donne plus que les creux : la pierre, le lichen et la mousse viennent de
+`src/game/models/rockFace.js`.
+
 Les arbres, les arbustes et les fleurs : voir `tools/arbres/LISEZMOI.md`.

@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { gfx } from '../gfx.js';
 import { getModel } from '../assets.js';
 import { woodsOf } from './essences.js';
-import { stillWoods } from './stillWoods.js';
+import { rockFace } from './rockFace.js';
 import { snowCap } from './snowCap.js';
+import { stillWoods } from './stillWoods.js';
 
 const KIT = 'nature';
 // Hauteur (m) de chaque modèle à l'échelle 1 du spot (le spot varie de 0,8 à 1,5).
@@ -138,7 +139,7 @@ export function kitRocks(spots, tint = 0x8c8a86, white = false, capped = white) 
     const model = kitModel(key);
     if (!model || !mine.length) return;
     for (const part of model.parts) {
-      const mat = solidMaterial(part.src, { color: 0xffffff });
+      const mat = rockFace(solidMaterial(part.src, { color: 0xffffff }));
       if (capped) snowCap(mat, { threshold: 0.4 });
       const im = new THREE.InstancedMesh(part.geo, mat, mine.length);
       placeInstances(im, mine, (p, i, c) => c.copy(base).multiplyScalar(0.85 + ((p.r * 5) % 0.3)), { sink: 0.2 });

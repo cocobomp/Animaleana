@@ -13,7 +13,7 @@ import { strawGrass, GRASS_LUMA } from './winterGrass.js';
 import { kitBackdrop } from './backdrop.js';
 import { hasNatureKit } from '../models/natureKit.js';
 import { bladeTuft } from '../models/nearGrass.js';
-import { addSkyClouds } from './skyClouds.js';
+import { addSkyClouds, careCumulus } from './skyClouds.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -292,7 +292,8 @@ function paintedFarAway(keep, { xC = 0, zFar = -8, season = 'summer', seed = 7, 
 
 /**
  * Le ciel : une grande sphère vue de dedans, dégradé du haut vers l'horizon ; setColors(top, low) le repeint (l'heure,
- * la météo : ambience.js) ; setClouds(cover, lit, shade) règle sa couche de nuages (skyClouds.js).
+ * la météo : ambience.js) ; setClouds(cover, lit, shade, crowd) règle ses nuages (skyClouds.js) ; startDay(day) : un
+ * autre ciel chaque jour, comme à la ferme.
  */
 export function skySphere(keep, r = 40) {
   const geo = keep(new THREE.SphereGeometry(r, 24, 12));
@@ -303,8 +304,14 @@ export function skySphere(keep, r = 40) {
   const m = new THREE.Mesh(geo, mat);
   m.renderOrder = -1;
   m.userData.sky = true;
-  const clouds = addSkyClouds(mat);
-  m.setClouds = clouds.set;
+  const ceiling = addSkyClouds(mat);
+  const cumulus = careCumulus(keep);
+  m.add(cumulus.mesh);
+  m.startDay = cumulus.startDay;
+  m.setClouds = (cover, lit, shade, crowd = cover) => {
+    ceiling.set(cover, lit, shade);
+    cumulus.set({ crowd, lit, shade });
+  };
   const top = new THREE.Color();
   const low = new THREE.Color();
   const mid = new THREE.Color();
@@ -320,6 +327,7 @@ export function skySphere(keep, r = 40) {
       c.toArray(col, i * 3);
     }
     geo.attributes.color.needsUpdate = true;
+    cumulus.set({ haze: low });
   };
   m.setColors(0x6fa6dc, 0xe6eef2);
   return m;

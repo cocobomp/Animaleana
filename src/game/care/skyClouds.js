@@ -1,16 +1,49 @@
-// La couche de nuages du ciel des scènes de soin, peinte comme celle du ciel de la ferme (World.js) : un bruit fractal
-// projeté sur un plafond, qui dérive avec le temps du jeu (gfx.time) ; quelques traînées par beau temps, un ciel
-// pommelé quand c'est nuageux, couvert sous la pluie et la neige. Éclairé dessus, ombré dessous. Se greffe sur la
-// matière du dôme du ciel (outdoor.js skySphere), qui garde ses couleurs de l'heure.
+// Le ciel des scènes de soin : les mêmes vrais nuages qu'à la ferme (cloudSprites.js), et, sous la pluie, la neige ou le
+// brouillard, un plafond gris derrière eux : un bruit fractal projeté sur un plafond, qui dérive avec le temps du jeu
+// (gfx.time), éclairé dessus, ombré dessous. Le plafond se greffe sur la matière du dôme du ciel (outdoor.js skySphere),
+// qui garde ses couleurs de l'heure.
 
 import * as THREE from 'three';
+
+import { createClouds } from '../cloudSprites.js';
 import { gfx } from '../gfx.js';
 
 // Octaves du bruit (moins en qualité basse : le téléphone).
 const OCTAVES = { high: 5, low: 3 };
+// Part du ciel couverte à partir de laquelle il y a un plafond ; en dessous, des nuages dans le bleu.
+const CEILING_FROM = 0.7;
+// Le soleil des soins est de notre côté (outdoorLights) : les nuages du fond sont éclairés de face. Brume de l'horizon.
+const SUN = new THREE.Vector3(-3.2, 6.5, 4).normalize();
+const HAZE = 0.2;
 
 /**
- * Ajoute les nuages à mat (MeshBasicMaterial du dôme, sommets autour de l'origine). Renvoie ses réglages :
+ * Les vrais nuages du ciel de soin : { mesh, set({ crowd (0 à 1 : combien), lit, shade, haze (couleur de l'horizon) }),
+ * startDay(day) }. keep : ce que la scène libère en se fermant.
+ */
+export function careCumulus(keep) {
+  const u = {
+    cloudTime: gfx.time,
+    cloudCrowd: { value: 0 },
+    cloudLit: { value: new THREE.Color(1, 1, 1) },
+    cloudShade: { value: new THREE.Color(0.62, 0.64, 0.7) },
+    hazeColor: { value: new THREE.Color(1, 1, 1) },
+    hazeAmount: { value: HAZE },
+    sunPosition: { value: SUN },
+  };
+  const { mesh, startDay } = createClouds(u, { isFading: false });
+  keep(mesh.geometry);
+  keep(mesh.material);
+  const set = ({ crowd, lit, shade, haze }) => {
+    if (crowd !== undefined) u.cloudCrowd.value = crowd;
+    if (lit !== undefined) u.cloudLit.value.set(lit);
+    if (shade !== undefined) u.cloudShade.value.set(shade);
+    if (haze !== undefined) u.hazeColor.value.set(haze);
+  };
+  return { mesh, startDay, set };
+}
+
+/**
+ * Ajoute le plafond de nuages à mat (MeshBasicMaterial du dôme, sommets autour de l'origine). Renvoie ses réglages :
  * { cover (0 à 1 : la part du ciel couverte), lit (couleur du dessus), shade (du dessous) }.
  */
 export function addSkyClouds(mat, high = gfx.quality === 'high') {
@@ -70,7 +103,7 @@ float cloudFbm(vec2 p) {
   mat.customProgramCacheKey = () => `care-sky-clouds-${octaves}`;
   return {
     set(cover, lit, shade) {
-      u.uCloudCover.value = cover;
+      u.uCloudCover.value = cover >= CEILING_FROM ? cover : 0;
       if (lit !== undefined) u.uCloudLit.value.set(lit);
       if (shade !== undefined) u.uCloudShade.value.set(shade);
     },

@@ -449,7 +449,7 @@ describe('la longe et la liberté, au rond', () => {
       const { F, R } = pen.dims;
       if (amb.wet) {
         // (les gouttes : sur tout le rond, la caméra en fait le tour)
-        const p = A.rain.geometry.attributes.position;
+        const p = A.rain.geometry.attributes.aDrop;
         let x0 = Infinity;
         let x1 = -Infinity;
         for (let i = 0; i < p.count; i++) {

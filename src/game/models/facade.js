@@ -27,16 +27,18 @@ const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } }
 const COURSES = { slate: { rows: 34, cols: 18 } };
 // Nuances (à deux échelles : 2 m et 30 cm), par couleur : les parties sombres tirent vers l'ocre.
 const NUANCE = {
-  plaster: [0.5, 0.58, 0.72], siding: [0.75, 0.75, 0.7], stone: [0.5, 0.5, 0.5], planks: [0.4, 0.42, 0.45], paint: [0.3, 0.34, 0.42],
+  plaster: [0.66, 0.74, 0.88], siding: [0.75, 0.75, 0.7], stone: [0.5, 0.5, 0.5], planks: [0.4, 0.42, 0.45], paint: [0.3, 0.34, 0.42],
   slate: [0.6, 0.6, 0.58], tiles: [0.62, 0.6, 0.55],
 };
 const PLAIN = [0.25, 0.25, 0.25];
 // Salissures (0 à 1) : coulures de pluie et terre éclaboussée au bas des murs. La base du mur (userData.base) est donnée
 // par groundFacades, une fois le bâtiment posé. Les planches (niche, clapier, portes) sont petites : la terre y monte
 // moins haut (GRIME_REACH, 1 pour un mur).
-const GRIME = { plaster: 0.7, siding: 0.62, stone: 0.5, planks: 0.55, paint: 0.6 };
+const GRIME = { plaster: 0.8, siding: 0.66, stone: 0.5, planks: 0.55, paint: 0.6 };
 const GRIME_REACH = { planks: 0.4, paint: 0.5 };
 const NO_BASE = -1000;
+// Couleur usée par plaques : ce qui paraît dessous (la chaux, le bois gris ; linéaire) et jusqu'où (0 à 1).
+const WORN = { plaster: { under: [0.47, 0.43, 0.35], amount: 0.5 }, siding: { under: [0.2, 0.165, 0.13], amount: 0.5 } };
 // Mousse et lichen (0 à 1).
 const MOSS = { plaster: 0.5, siding: 0.4, stone: 0.75, planks: 0.4, paint: 0.3, slate: 0.5, tiles: 0.72 };
 const LICHEN = { slate: 0.5, tiles: 0.45 };
@@ -78,7 +80,7 @@ function wearOf(kind, scale) {
     isRoof: ROOFS.has(kind), isGrained: kind === 'paint',
     tile: (TILE[kind] ?? [2, 2]).map((size) => size * scale),
     mean: BUILDING_TEX[kind].mean, courses: COURSES[kind] ?? null, chroma: CHROMA[kind] ?? 1, nuance: NUANCE[kind] ?? PLAIN,
-    grime: GRIME[kind] ?? 0, reach: GRIME_REACH[kind] ?? 1, moss: MOSS[kind] ?? 0, lichen: LICHEN[kind] ?? 0,
+    grime: GRIME[kind] ?? 0, reach: GRIME_REACH[kind] ?? 1, worn: WORN[kind] ?? null, moss: MOSS[kind] ?? 0, lichen: LICHEN[kind] ?? 0,
   };
 }
 

@@ -92,10 +92,15 @@ const BARE = `
   float fBare = 0.85 * smoothstep(0.54, 0.63, fPeel * 0.7 + vWall.y * 0.3 + (1.0 - fLum) * 0.35);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.215, 0.165) * (0.35 + 0.65 * fLum), fBare);`;
 
+/** Un enduit ou un bardage : par plaques, là où l'eau passe et en bas, la couleur s'est usée et le dessous paraît. */
+const wornPaint = ({ under, amount }) => `
+  float fWorn = fPat.b * (0.3 + 0.7 * max(vWall.y, smoothstep(1.9, 0.5, fUp))) * ${f(amount)} * fSeen;
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${vec(under)} * (0.3 + 0.7 * fLum), fWorn);`;
+
 /** Un mur : la terre éclaboussée au pied, les coulures de pluie, la mousse du côté qui ne voit pas le soleil (+Z). */
-const wallWear = ({ grime, reach, moss }) => `
+const wallWear = ({ grime, reach, moss, worn }) => `
   float fUp = vFacadePos.y - facadeBase;
-  float fSeen = step(-10.0, fUp) * step(fUp, 30.0);
+  float fSeen = step(-10.0, fUp) * step(fUp, 30.0);${worn ? wornPaint(worn) : ''}
   float fMud = smoothstep(0.5, 0.06, fUp * ${f(1 / reach)} + fTone * 0.7) + 0.4 * smoothstep(1.35, 0.1, fUp * ${f(1 / reach)} + fTone * 1.6);
   float fRun = fPat.g * mix(0.14, 1.0, vWall.y);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.46, 0.44, 0.41), min(1.0, fRun * 1.25) * ${f(grime)} * fSeen);
@@ -133,8 +138,8 @@ const RELIEF = `{
 
 /**
  * Pose le dessin sur le programme sh d'une MeshStandardMaterial. o : { base, span (uniformes : pied du mur, gouttière et
- * faîte du toit), tile, mean, patina (texture), rotate, isGrained, isRoof, courses, chroma, nuance, grime, reach, moss,
- * lichen }.
+ * faîte du toit), tile, mean, patina (texture), rotate, isGrained, isRoof, courses, chroma, nuance, grime, reach, worn,
+ * moss, lichen }.
  */
 export function drawFacade(sh, o) {
   Object.assign(sh.uniforms, {

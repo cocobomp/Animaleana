@@ -53,14 +53,14 @@ export function houseModel() {
   const W = HOUSE_W;
   const D = HOUSE_D;
 
+  // Façade (exteriorKit.js) : enduit crème, soubassement en moellons, ardoises, volets bleu-vert, sur une dalle.
+  const K = facadeKit({ wall: 0xf3e7d3, shutter: 0x4f8796, door: 0x7a4a2c, roof: 0x5d6670, roofKind: 'slate' });
+  add(lower, new THREE.BoxGeometry(W + 0.3, 0.12, D + 0.3), K.slab, [0, 0.06, 0], null, false);
   // Sols photographiés : parquet dans le salon et la chambre, carrelage dans la cuisine (furnitureKit.js).
-  add(lower, new THREE.BoxGeometry(W + 0.3, 0.12, D + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
   add(inner, new THREE.BoxGeometry(3.5, 0.02, 7), surfaceMaterial('parquet', 2.2, 4.4, { tint: 0xe8d2b8 }), [-3.25, 0.13, 0], null, false);
   add(inner, new THREE.BoxGeometry(6.5, 0.02, 4), surfaceMaterial('parquet', 4, 2.5), [1.75, 0.13, 1.5], null, false);
   add(inner, new THREE.BoxGeometry(6.5, 0.02, 3), surfaceMaterial('carrelage', 6, 2.8, { tint: 0xd9d5cb, roughness: 0.45 }), [1.75, 0.13, -2], null, false);
 
-  // Façade (exteriorKit.js) : enduit crème, soubassement en moellons, ardoises, volets bleu-vert.
-  const K = facadeKit({ wall: 0xf3e7d3, shutter: 0x4f8796, door: 0x7a4a2c, roof: 0x5d6670, roofKind: 'slate' });
   const wallMat = K.wall;
   const innerMat = mat(0xf6efe0, 0.9);
   kit.segment('x', -D / 2, -W / 2, W / 2, wallMat);

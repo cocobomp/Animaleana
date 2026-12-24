@@ -198,7 +198,7 @@ export function roomShell(o) {
     }
   }
   // Sols : dalle de fondation, puis les sols photographiés de chaque pièce.
-  add(lower, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), mat(0x8a8178), [0, 0.06, 0], null, false);
+  add(lower, new THREE.BoxGeometry(o.w + 0.3, 0.12, o.d + 0.3), K.slab, [0, 0.06, 0], null, false);
   for (const f of o.floors) {
     const fw = f.x1 - f.x0;
     const fd = f.z1 - f.z0;

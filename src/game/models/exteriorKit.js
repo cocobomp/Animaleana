@@ -29,6 +29,7 @@ function plant(m, kind) {
 const CREAM = 0xe6dcc8; // la peinture des boiseries : un blanc cassé qui a pris le soleil
 const RIDGE_CLAY = 0x7d5a4a; // les faîtières, en terre cuite passée sur tous les toits (l'usage en Normandie)
 const DRESSED_STONE = 0xc4b9a3; // la pierre taillée des fenêtres, des seuils et des appuis
+const SLAB = 0x8a8178; // la dalle qui dépasse au pied des murs
 
 /** Boiserie peinte et un peu usée (facade.js « paint »), ou une peinture unie sans les photos. */
 export const paintedWood = (color = CREAM) => facadeMaterial('paint', color, { roughness: 0.75 }) ?? bounceInShade(mat(color, 0.7));
@@ -44,6 +45,7 @@ export function facadeKit({ wall = 0xf3e7d3, shutter = 0x4f8796, door = 0x7a4a2c
     door: facadeMaterial('planks', door, { rotate: true, roughness: 0.65 }) ?? mat(door, 0.6),
     trim: paintedWood(),
     sill: facadeMaterial('plaster', DRESSED_STONE, { scale: 0.6 }) ?? mat(DRESSED_STONE, 0.9),
+    slab: facadeMaterial('plaster', SLAB, { scale: 0.6 }) ?? mat(SLAB, 0.95),
     glass: glassMaterial(),
     soil: mat(0x4a3424, 1),
     leaf: plant(mat(0x3f7a36, 0.8), 'leaf'),

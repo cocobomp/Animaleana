@@ -25,7 +25,7 @@ const GABLE_STEPS = 6;
 const MIN_GAP = 0.045; // (m) : deux lignes plus proches n'en font qu'une
 const NO_LINES = { u: [], y: [] };
 // Coulures : partout un peu, sous la gouttière, et surtout sous le bout des appuis.
-const RUN = { long: 0.8, wide: 0.13, eave: 0.4, base: 0.16, middle: 0.5 };
+const RUN = { long: 0.95, wide: 0.13, eave: 0.55, base: 0.2, middle: 0.55 };
 
 /** La part de ciel qui reste sous un bord qui avance de out, à down (m) dessous. */
 const skyUnder = (down, out) => (down <= 0 ? 0 : down / Math.hypot(down, out));
@@ -77,7 +77,9 @@ function openness(plan, face, p) {
   if (beyond > plan.overhang * 0.6 || down < -0.02) return 1;
   let open = YARD_LIGHT + (1 - YARD_LIGHT) * skyUnder(down, plan.overhang - beyond);
   open *= 1 - FOOT.dark * Math.exp(-Math.max(0, y) / FOOT.reach);
-  for (const q of plan.openings) if (isSide(q, face)) open *= besides(q, u, y);
+  // (l'encadrement et les volets eux-mêmes dépassent du mur : ils ne sont pas dans leur propre ombre)
+  const isProud = (q) => beyond > HALF_WALL + 0.01 && u > q.u0 && u < q.u1 && y > q.y0 && y < q.y1;
+  for (const q of plan.openings) if (isSide(q, face) && !isProud(q)) open *= besides(q, u, y);
   for (const c of plan.canopies) if (isSide(c, face)) open *= underCanopy(c, u, y);
   return open;
 }

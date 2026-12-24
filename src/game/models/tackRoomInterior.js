@@ -169,15 +169,15 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   const W = TACK_W;
   const D = TACK_D;
 
-  // Sol en planches.
-  add(lower, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), mat(0x8a8178), [0, 0.05, 0], null, false);
+  const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles' });
+  // Sol en planches, sur une dalle.
+  add(lower, new THREE.BoxGeometry(W + 0.3, 0.1, D + 0.3), K.slab, [0, 0.05, 0], null, false);
   // (vieux plancher photographié : furnitureKit.js ; couleur unie tant qu'il n'est pas chargé)
   const floor = add(g, new THREE.BoxGeometry(W - 0.2, 0.02, D - 0.2), surfaceMaterial('planches', W / 1.6, D / 1.6, { tint: 0xe6c8a8 }), [0, 0.11, 0], null, false);
   floor.receiveShadow = true;
 
   // Murs : planches foncées dehors, doublage en bois clair dedans.
   // Bardage et toit de tuiles comme l'écurie (photos : facade.js), sinon les planches peintes.
-  const K = facadeKit({ roof: 0xa0583a, roofKind: 'tiles' });
   const siding = facadeMaterial('siding', 0x8a5232, { rotate: true });
   const outer = siding ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1.6);
   const outerUp = siding ?? texturedMat(plankTexture('#7b4a2b', true, 'tackOut'), W / 2, 1);

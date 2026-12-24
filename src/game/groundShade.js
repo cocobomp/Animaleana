@@ -92,7 +92,7 @@ void main() {
 export const GROUND_SHADE_HEAD = `uniform sampler2D ${NAME}[ 1 ];
     float gsContact = 1.0;`;
 
-/** À écrire en tête du shader de pixels de ce qui coûte cher et ne se couche pas au sol (les robes) : la carte seule. */
+/** À écrire en tête du shader de pixels de ce qui n'est jamais couché au sol (les robes, les toits) : la carte seule. */
 export const OFF_GROUND = '#define OFF_GROUND\n';
 
 /**

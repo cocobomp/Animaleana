@@ -19,7 +19,7 @@ const ROOFS = new Set(['tiles', 'slate']);
 // l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; clarté entre lMin et lMax, jamais bleu nuit).
 // Tuiles : terre cuite patinée, moins vive qu'une tuile neuve (teinte gardée entre hMin et hMax, saturation au plus
 // s, clarté entre lMin et lMax).
-const GREY = { slate: { h: 0.6, s: 0.02, lMin: 0.355, lMax: 0.375 } };
+const GREY = { slate: { h: 0.6, s: 0.02, lMin: 0.385, lMax: 0.4 } };
 const TERRACOTTA = { tiles: { hMin: 0.045, hMax: 0.058, s: 0.34, lMin: 0.275, lMax: 0.31 } };
 // Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets, relief au plus).
 const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } };

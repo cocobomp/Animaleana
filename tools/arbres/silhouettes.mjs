@@ -14,6 +14,8 @@ import { render, texture } from './rendu.mjs';
 // Rien au bord d'une case (pixels) : la voisine ne déborde pas chez elle quand l'image se réduit.
 const EDGE = { side: 2, top: 3, foot: 5 };
 const BLEED_PASSES = 6;
+// Points pleins tolérés au bord d'une case : au-delà, l'arbre est coupé (agrandir wide ou high dans FAR_CELLS).
+const CUT_MAX = 6;
 const FORMS = {
   spruce: (k) => spruceGeometry(k, 'near'),
   pine: (k) => pineGeometry(k, 'near'),
@@ -39,6 +41,7 @@ function drawCell(name, cell) {
   const camera = new THREE.OrthographicCamera(-wide / 2, wide / 2, high - foot, -foot, 0.1, 60);
   camera.position.set(0, 0, 30);
   const { px } = render(FORMS[form](Number(shape)), mips, camera, { w, h });
+  let cut = 0;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const o = (j * w + i) * 4;
@@ -47,8 +50,10 @@ function drawCell(name, cell) {
       const isEdge = i < EDGE.side || i >= w - EDGE.side || j < EDGE.top || j >= h - EDGE.foot;
       if (cover > 0) [Math.sqrt(px[o] / cover), px[o + 1] / cover, px[o + 2] / cover].forEach((v, c) => { data[d + c] = Math.round(255 * Math.min(1, v)); });
       data[d + 3] = isEdge ? 0 : Math.round(255 * Math.min(1, cover));
+      if (cover > 0.5 && (i === EDGE.side || i === w - EDGE.side - 1 || j === EDGE.top)) cut++;
     }
   }
+  if (cut > CUT_MAX) console.warn(`${name} : coupé au bord de sa case (${cut} points)`);
 }
 
 /** Sous les pixels vides, les mesures du voisin le plus proche : pas de liseré sombre. */

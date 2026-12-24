@@ -38,8 +38,8 @@ const smooth = (a, b, x) => {
 function snowAt(p, { snow, leaf, green, under }) {
   const [x, y, z] = [p.x * 2.6, p.y * 2.6, p.z * 2.6];
   const drift = 0.5 + 0.28 * Math.sin(x + 1.7 * Math.sin(z * 0.8)) * Math.sin(z * 1.1 + y) + 0.22 * Math.sin(x * 2.7 + y * 3.1) * Math.sin(z * 2.9);
-  const holds = -0.42 + ((green - 0.42) * 1.5 - 0.18) * leaf;
-  return smooth(0, 0.3, snow * (1 - 0.8 * under) * 1.05 - drift * 0.55 + holds);
+  const holds = -0.42 + ((green - 0.42) * 1.5 - 0.08) * leaf;
+  return smooth(0, 0.3, snow * (1 - 0.55 * under) * 1.05 - drift * 0.55 + holds);
 }
 
 /** À quel point une carte (coins a, b, c) montre son dessous à une caméra qui regarde vers -z (0 : dessus ou debout). */

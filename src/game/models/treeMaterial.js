@@ -65,10 +65,11 @@ const SNOW = `
 if (gSnowTop > 0.01) {
   vec3 q = vTreeAt * 2.6;
   float drift = 0.5 + 0.28 * sin(q.x + 1.7 * sin(q.z * 0.8)) * sin(q.z * 1.1 + q.y) + 0.22 * sin(q.x * 2.7 + q.y * 3.1) * sin(q.z * 2.9);
-  float holds = mix(-0.42, (sampledDiffuseColor.g - 0.42) * 1.5 - 0.6, vTree.b);
+  float holds = mix(-0.42, (sampledDiffuseColor.g - 0.42) * 1.5 - 0.5, vTree.b);
   float fall = gSnowTop * (2.0 - gSnowTop);
-  float lies = smoothstep(0.0, 0.3, fall * vTree.g * (1.0 - 0.8 * under) * 1.05 - drift * 0.55 + holds);
-  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.5 + 0.5 * clamp(vTree.r, 0.0, 1.0)), lies);
+  float lies = smoothstep(0.0, 0.3, fall * vTree.g * (1.0 - 0.55 * under) * 1.05 - drift * 0.55 + holds);
+  float clump = 0.72 + 0.75 * sampledDiffuseColor.g; // (les rameaux se devinent dessous)
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.5 + 0.5 * clamp(vTree.r, 0.0, 1.0)) * clump, lies);
 }`;
 
 const THROUGH_LEAVES = `#include <lights_fragment_end>

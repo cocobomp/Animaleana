@@ -20,18 +20,18 @@ export const FAR_CELLS = {
   spruce0: { at: [0, 0, 136, 256], wide: 5.1, high: 9.6 },
   spruce1: { at: [136, 0, 120, 256], wide: 4.5, high: 9.6 },
   spruce2: { at: [256, 0, 84, 256], wide: 3.15, high: 9.6 },
-  pine0: { at: [340, 0, 140, 256], wide: 5.25, high: 9.6 },
-  pine1: { at: [480, 0, 140, 256], wide: 5.25, high: 9.6 },
-  pine2: { at: [620, 0, 244, 256], wide: 9.15, high: 9.6 },
-  cypress0: { at: [864, 0, 64, 256], wide: 2.4, high: 9.6 },
+  pine0: { at: [340, 0, 140, 256], wide: 5.5, high: 10 },
+  pine1: { at: [480, 0, 140, 256], wide: 5.7, high: 9.8 },
+  pine2: { at: [620, 0, 244, 256], wide: 10.8, high: 10.2 },
+  cypress0: { at: [864, 0, 64, 256], wide: 2.4, high: 9.8 },
   leafy0: { at: [0, 256, 170, 170], wide: 9.4, high: 9.4 },
   leafy1: { at: [170, 256, 170, 170], wide: 9.4, high: 9.4 },
   leafy2: { at: [340, 256, 170, 170], wide: 9.4, high: 9.4 },
-  bare0: { at: [510, 256, 170, 170], wide: 9.4, high: 9.4 },
-  bare1: { at: [680, 256, 170, 170], wide: 9.4, high: 9.4 },
-  bare2: { at: [850, 256, 170, 170], wide: 9.4, high: 9.4 },
-  gum: { at: [928, 0, 96, 256], wide: 7.1, high: 9.4 },
-  bamboo0: { at: [0, 426, 86, 86], wide: 8.4, high: 8.4 },
+  bare0: { at: [510, 256, 170, 170], wide: 9.8, high: 9.8 },
+  bare1: { at: [680, 256, 170, 170], wide: 9.8, high: 9.8 },
+  bare2: { at: [850, 256, 170, 170], wide: 9.8, high: 9.8 },
+  gum: { at: [928, 0, 96, 256], wide: 7.1, high: 9.6 },
+  bamboo0: { at: [0, 426, 86, 86], wide: 8.4, high: 8.9 },
   bush0: { at: [86, 426, 86, 86], wide: 2.5, high: 2.1 },
   bareBush0: { at: [172, 426, 86, 86], wide: 2.5, high: 2.1 },
 };
@@ -91,7 +91,9 @@ vTint = vec3(1.0);
 vec4 tree = texture2D(map, vMapUv);
 float clear = tree.r * tree.r;
 diffuseColor.rgb = mix(${WOOD}, vTint * ${LEAF_MEAN}, tree.b) * clear * (0.55 + 0.6 * vUp);
-${capped ? `diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.45 + 0.75 * tree.r), tree.g * gSnowTop);` : ''}
+${capped ? `// (sur les feuilles, seules les plaques franches : au loin, une forêt de sapins reste verte et blanche)
+float laid = tree.g * mix(1.0, tree.g, tree.b) * gSnowTop * (1.5 - 0.65 * gSnowTop);
+diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.45 + 0.75 * tree.r), laid);` : ''}
 diffuseColor.a = tree.a;`)
       .replace('#include <color_fragment>', '')
       .replace('#include <alphatest_fragment>', `{

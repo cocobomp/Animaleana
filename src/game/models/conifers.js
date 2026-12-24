@@ -23,7 +23,8 @@ const SPRUCE_SHAPES = [
   { seed: 23, radius: 1.75, foot: 1.15, lean: -0.2, droop: 1.15 },
   { seed: 41, radius: 1.12, foot: 0.9, lean: 0.16, droop: 1.5 },
 ];
-const SNOW = { top: 1, curtain: 1.45 };
+// Neige possible (mesure G) : sur la palme, au bord haut du rideau (plus vers la cime, qu'on voit d'en bas), au cœur.
+const SNOW = { top: 1, curtain: 1.75, crest: 0.5, core: 1.3 };
 
 const cache = new Map();
 
@@ -54,7 +55,7 @@ function spruceArm(cards, rng, { root, a, len, rise, sag, tier, bend, axis }) {
     const down = out.clone().multiplyScalar(0.85).addScaledVector(UP, 0.35).addScaledVector(axis, 0.3).normalize();
     curtain.push({
       at: at.clone().addScaledVector(UP, deep * -0.36), side: UP.clone().multiplyScalar(deep / 2), t, normal: down,
-      look: [[lit * 0.58, 0, 1], [lit * 0.92, SNOW.curtain, 1]],
+      look: [[lit * 0.58, 0, 1], [lit * 0.92, SNOW.curtain * (1 + SNOW.crest * tier), 1]],
     });
   }
   cards.strip('spruceTop', top, 'v');
@@ -76,7 +77,7 @@ function spruceCore(cards, rng, { spine, radius, foot, rows }) {
       const normal = out.clone().addScaledVector(UP, 0.5).normalize();
       cards.strip('spruceSide', [0, 1].map((s) => ({
         at: heart.clone().addScaledVector(along, reach * (s * 0.95 - 0.3)).addScaledVector(UP, 0.1 - 0.24 * s),
-        side: UP.clone().multiplyScalar(deep / 2), t: s, normal, look: [0.18 + 0.14 * s, 0.1, 1],
+        side: UP.clone().multiplyScalar(deep / 2), t: s, normal, look: [[0.16 + 0.12 * s, 0, 1], [0.24 + 0.16 * s, SNOW.core, 1]],
       })), 'u');
     }
   }

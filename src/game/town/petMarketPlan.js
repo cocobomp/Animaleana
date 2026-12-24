@@ -6,7 +6,8 @@ export const PET_MARKET = { w: 14, d: 10, h: 3.8 };
 export const PET_MARKET_HALL = { x0: -6.8, x1: 6.8, z0: -4.8, z1: 4.8 };
 /** Vue en entrant : droit sur l'estrade des paniers. */
 export const PET_MARKET_VIEW = { dir: [0.1, -1], dist: 5.4, pitch: 0.4, tall: { dir: [0.04, -1], dist: 6.4, pitch: 0.44 } };
-export const PET_MARKET_LIGHT = { at: [0, 0.6], y: 3.4, day: 5 };
+/** bright : la nuit, ses plafonniers valent cette part du jour (insideView.js) : les vraies couleurs, à toute heure. */
+export const PET_MARKET_LIGHT = { at: [0, 0.6], y: 3.4, day: 5, night: { power: 5, color: 0xfff2e4 }, bright: 0.85 };
 
 export const FLOOR = 0.14;
 /** Le magasin est de plain-pied avec la rue : le bâtiment est posé plus bas de SINK, son plancher arrive au sol. */

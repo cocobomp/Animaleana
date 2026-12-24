@@ -9,7 +9,7 @@ import { glassOptions } from '../models/petBowlModels.js';
 import { PaintedSet } from '../models/paintedSet.js';
 import { bakeShell, roomShell } from '../models/roomShell.js';
 import { bedPodium, catCorner, checkout, entrance } from './petMarketDecor.js';
-import { DESK, FLOOR, PET_MARKET, PODIUM, SELLER, SHELF_PLAN, TANK } from './petMarketPlan.js';
+import { DESK, FLOOR, PET_MARKET, PET_MARKET_LIGHT, PODIUM, SELLER, SHELF_PLAN, TANK } from './petMarketPlan.js';
 import { marketSeller } from './petMarketSeller.js';
 import { wallShelf } from './petMarketShelves.js';
 import { SignSet } from './petMarketSigns.js';
@@ -82,6 +82,7 @@ export function petMarketModel(label) {
     host,
     seller: host.avatar, // (Interiors.sellerLooks : elle te suit des yeux)
     stands: { hall: [0, 2.9] },
+    bright: PET_MARKET_LIGHT.bright,
     spots: {},
     update: (t) => tank.update(t),
   };

@@ -233,6 +233,7 @@ const STRAW_OLD = new THREE.Color(0x9a8058);
 // Lampe de chaque pièce (repère du bâtiment) ; day : intensité de la petite lampe de jour (dayAt : sa place).
 // De jour, la sellerie n'était éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage de
 // la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
+const LAMP = { power: 9, color: 0xffdcaa }; // le soir
 const LIGHTS = {
   stable: { at: [0, 0] },
   house: { at: [1.5, 0.5] },
@@ -294,7 +295,7 @@ export class Interiors {
     this.game = game;
     this.view = new InsideView(game); // la pièce vue en coupe, sa lumière
     this.warmup = new InteriorWarmup(game); // la pièce préparée avant qu'on y entre
-    this.light = new THREE.PointLight(0xffdcaa, 0, 14, 1.4);
+    this.light = new THREE.PointLight(LAMP.color, 0, 14, 1.4);
     game.scene.add(this.light);
     this.inside = null;
     this.veil = new RoomVeil(game.renderer?.domElement);
@@ -815,7 +816,9 @@ export class Interiors {
     const lamp = inside ? LIGHTS[inside] : null;
     const lit = !!lamp && night && (inside !== 'stable' || stableLit);
     const day = !!lamp && !night ? lamp.day ?? 0 : 0;
-    this.light.intensity = lit ? 9 : day;
+    const { power, color } = (lit && lamp.night) || LAMP; // (night : un magasin, plus blanc)
+    this.light.intensity = lit ? power : day;
+    this.light.color.setHex(color);
     if (lit || day) {
       const b = w.interiors[inside];
       const [lx, lz] = lit ? lamp.at : lamp.dayAt ?? lamp.at;
@@ -953,6 +956,8 @@ export class Interiors {
       this.outdoorView = null;
       this.camTurn = null;
     }
+    const { x, z } = this.game.player.position;
+    rig.leaving = inside ? null : { x, z };
   }
 
   turnCamera(dt) {

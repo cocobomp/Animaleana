@@ -179,16 +179,17 @@ export class InsideView {
     const { sun, hemi } = world;
     const mix = THREE.MathUtils.lerp;
     const low = gfx.quality === 'low' ? 1.12 : 1; // (téléphone : pas d'ombres portées, un peu plus d'ambiance)
-    sun.color.copy(NIGHT.key).lerp(DAY.key, day);
-    sun.intensity = mix(KEY.night, KEY.day, day);
+    const lit = Math.max(day, b.model.bright ?? 0); // (un magasin est bien éclairé, même la nuit)
+    sun.color.copy(NIGHT.key).lerp(DAY.key, lit);
+    sun.intensity = mix(KEY.night, KEY.day, lit);
     sun.shadow.intensity = KEY.shadow;
     world.placeShadowLight(player.position, this.tmp.copy(KEY.dir).applyAxisAngle(this.up, b.rot));
-    hemi.color.copy(NIGHT.sky).lerp(DAY.sky, day);
-    hemi.groundColor.copy(NIGHT.ground).lerp(DAY.ground, day);
+    hemi.color.copy(NIGHT.sky).lerp(DAY.sky, lit);
+    hemi.groundColor.copy(NIGHT.ground).lerp(DAY.ground, lit);
     const lamps = this.isLit ? 1 : day; // (sans éclairage, la nuit : juste assez pour s'y retrouver)
     if (!this.isLit) hemi.color.lerp(UNLIT.sky, 1 - day);
-    hemi.intensity = mix(this.isLit ? HEMI.night : UNLIT.hemi, HEMI.day, day) * low;
-    scene.environmentIntensity = mix(SKY_LIGHT.night, SKY_LIGHT.day, day);
+    hemi.intensity = mix(this.isLit ? HEMI.night : UNLIT.hemi, HEMI.day, lit) * low;
+    scene.environmentIntensity = mix(SKY_LIGHT.night, SKY_LIGHT.day, lit);
     Object.assign(scene.fog, FOG_FREE);
     const M = b.shell?.M;
     if (!M) return;

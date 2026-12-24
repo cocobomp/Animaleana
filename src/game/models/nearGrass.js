@@ -44,9 +44,11 @@ const MELT = { most: 0.8, from: 0.45, to: 1.0 };
 // Part des brins secs ; élargissement d'un brin par mètre de recul (un brin de 7 mm ferait moins d'un pixel).
 const DRY_SHARE = 0.07;
 const WIDEN = 0.12;
+// L'herbe mouillée perd autant de sa clarté (comme dans terrainMaterial.js).
+const WET_SHADE = 0.32;
 // Reflets du ciel gardés sur un brin ; lumière en plus à contre-jour (le soleil traverse les pointes).
 const SHEEN = 0.35;
-const GLOW = 1.1;
+const GLOW = 0.7;
 
 /** Une touffe : des brins effilés et penchés, sur spread m de large ; isPlain : un triangle par brin, sinon trois, courbés. */
 export function bladeTuft({ blades, wide, tall, spread = 0.3, isPlain = false }) {
@@ -94,6 +96,7 @@ uniform vec4 maskRect;
 uniform float gTime;
 uniform float gWind;
 uniform float gSnow;
+uniform float gWet;
 uniform sampler2D tMask;
 uniform sampler2D tMeadow;
 uniform sampler2D tGroundY;
@@ -158,6 +161,8 @@ const PLANT_BLADE = `vec3 transformed;
   vBlade.rgb = mix(turf, dry, max(max(isDry * 0.85, buried * 0.85), min(gSnow * 1.3, 0.6))) * mix(mix(${f2(BLADE_LIGHT.root)}, ${f2(BLADE_LIGHT.tip)}, own.z), 1.0, melt);
   // (givre au bout des brins)
   vBlade.rgb = mix(vBlade.rgb, vec3(0.7, 0.73, 0.78), smoothstep(0.45, 1.1, tip) * min(gSnow * 1.1, 0.6));
+  // (mouillée, elle fonce comme le sol)
+  vBlade.rgb *= 1.0 - gWet * ${f2(WET_SHADE)};
   vBlade.a = tip * (1.0 - buried);
 }`;
 
@@ -229,7 +234,7 @@ export function nearGrass(world, quality) {
   const map = new MeadowMap(world, quality, world.ground?.look?.mask?.rect);
   const eye = { value: new THREE.Vector2() };
   const shared = {
-    ...meadowUniforms(world.season), uTread: tread, gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, uEye: eye, uCarpet: carpetReach, maskRect: { value: mask.rect }, tMask: { value: mask.texture },
+    ...meadowUniforms(world.season), uTread: tread, gTime: gfx.time, gWind: gfx.wind, gSnow: gfx.snow, gWet: gfx.wet, uEye: eye, uCarpet: carpetReach, maskRect: { value: mask.rect }, tMask: { value: mask.texture },
     tMeadow: { value: map.look }, tGroundY: { value: map.height }, terrainDetail: { value: terrainDetail() }, tSnowMap: { value: snowMap() },
   };
   const swards = [new Sward(near, map, shared), new Sward(far, map, shared)];

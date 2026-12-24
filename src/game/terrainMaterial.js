@@ -31,11 +31,14 @@ const PACKED_TONE = [0.7, 1.2];
 const GRASS_CHROMA = 0.7;
 // Lisière herbe / sol tassé (groundEdge.js), de près puis de loin (m) : netteté (pente du mélange) et part qu'y prend le
 // relief des photos. De près, elle se découpe brin par brin ; de loin, chaque brin grésillerait sur un écran de téléphone.
-const EDGE = { near: 7, far: 26, sharp: [7.5, 3.2], grain: [2.1, 0.7] };
+const EDGE = { near: 9, far: 42, sharp: [8.5, 5], grain: [2.1, 0.8] };
 // L'herbe qui surplombe la terre lui fait de l'ombre.
 const EDGE_SHADE = 0.34;
 // Entre les brins du tapis (nearGrass.js), le sol est à l'ombre d'autant.
 const CARPET_SHADE = 0.42;
+// Au-delà du tapis, la photo s'efface et le pré devenait lisse : ses touffes y sont dessinées par le grain du détail
+// (contraste de près, puis au loin ; distances en m).
+const TUFTS = { near: 7, far: 17, contrast: [0.25, 1.15] };
 // Reflets du ciel gardés par l'herbe : vue en biais, un sol lisse les renvoie et pâlit ; des brins les avalent.
 const GRASS_SHEEN = 0.3;
 // Lumière en plus à contre-jour : le soleil traverse les brins.
@@ -262,7 +265,7 @@ vec3 gChroma = clamp(gT.rgb / ${vec3(GROUND_TEX.grass.mean)} / max(gLum, 0.05), 
 vec3 gDetail = mix(1.0, pow(gLum, 1.15), 0.92) * mix(vec3(1.0), gChroma, ${GRASS_CHROMA.toFixed(2)});
 // (la couleur du pré et ses plaques : meadowTint, la même que pour les brins qui le couvrent)
 ${look.sea ? '// (bord de mer : ni dégradé ni vert citron, des touffes sur le sable)\nwSand = shoreEdge(wSand, dA, dB);\n' : ''}float wGrass = max(0.0, 1.0 - wSand - wRock);
-vec3 meadow = meadowTint(diffuseColor.rgb, dA, dB, dC, place);
+vec3 meadow = meadowTint(diffuseColor.rgb, dA, dB, dC, place) * (1.0 + (dA.r - 0.5) * mix(${TUFTS.contrast.map((v) => v.toFixed(2)).join(', ')}, smoothstep(${TUFTS.near.toFixed(1)}, ${TUFTS.far.toFixed(1)}, length(vViewPosition))));
 vec3 turf = meadow * gDetail;
 vec3 col = mix(diffuseColor.rgb, turf, wGrass);
 ${look.sea ? `gShoreWet = 0.0;

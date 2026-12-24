@@ -13,6 +13,6 @@ export const carpetReach = { value: new THREE.Vector2(...NO_CARPET) };
  */
 export const GROUND_EDGE = `
 float groundEdge(float packedBase, vec4 fine, vec4 mid) {
-  float fray = (fine.g - 0.47) * 1.0 + (fine.r - 0.5) * 0.7 + (mid.g - 0.47) * 0.9;
+  float fray = (fine.g - 0.47) * 1.3 + (fine.r - 0.5) * 1.5 + (mid.g - 0.47) * 0.9;
   return packedBase + fray * (1.0 - abs(packedBase * 2.0 - 1.0));
 }`;

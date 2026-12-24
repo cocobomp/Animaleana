@@ -63,7 +63,7 @@ export class TownTrip {
   }
 
   tick(dt) {
-    if (this.toDraw && --this.toDraw === 0) this.veil.classList.remove('is-shut');
+    if (this.toDraw && --this.toDraw === 0) this.unveil();
     if (!this.next) return;
     this.wait -= dt;
     if (this.wait > 0) return;
@@ -72,6 +72,12 @@ export class TownTrip {
     next();
     if (this.boarding) this.toDraw = DRAWN; // (l'embarquement : toujours la ferme, déjà prête)
     else this.prepare();
+  }
+
+  /** La scène est prête et dessinée : on la montre, les compteurs déjà à l'heure. */
+  unveil() {
+    this.game.ui.refresh();
+    this.veil.classList.remove('is-shut');
   }
 
   /**

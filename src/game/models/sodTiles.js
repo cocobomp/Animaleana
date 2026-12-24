@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 
-/** Mottes au plus par tapis (la taille du tableau que lit le shader). */
+/** Mottes au plus par tapis : deux par case du tableau que lit le shader (certains téléphones n'ont que 256 cases en tout). */
 export const MAX_TILES = 150;
 // Ce qu'une motte prend en plus de son carré (m) : brins penchés au-dehors, terrain en pente, hauteur des brins.
 const ROOM = { side: 0.1, slope: 0.18, tall: 0.3 };
@@ -12,10 +12,6 @@ const ROOM = { side: 0.1, slope: 0.18, tall: 0.3 };
 const _frustum = new THREE.Frustum();
 const _view = new THREE.Matrix4();
 const _box = new THREE.Box3();
-/** Quart de tour d'une motte (toujours le même à la même place) : [cosinus, sinus]. */
-const TURNS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-const turnOf = (i, j) => TURNS[(((i * 7 + j * 13 + i * j) % 4) + 4) % 4];
-
 /** Demi-largeur de la vue à un mètre de la caméra : 0,27 au téléphone debout, 1 sur un écran large. */
 export const halfWidth = (camera) => 1 / camera.projectionMatrix.elements[0];
 
@@ -25,8 +21,8 @@ export class SodTiles {
     this.side = side;
     this.heightAt = heightAt;
     this.count = 0;
-    /** Quatre nombres par motte : x, z de son milieu, cosinus et sinus de son quart de tour. */
-    this.data = new Float32Array(MAX_TILES * 4);
+    /** Deux nombres par motte : x, z de son milieu. */
+    this.data = new Float32Array(MAX_TILES * 2);
   }
 
   /** Range les mottes que voit camera, de from à to mètres d'elle. */
@@ -49,8 +45,8 @@ export class SodTiles {
         _box.min.set(x - wide, y - slope, z - wide);
         _box.max.set(x + wide, y + slope + ROOM.tall, z + wide);
         if (!_frustum.intersectsBox(_box)) continue;
-        const [c, s] = turnOf(i, j);
-        data.set([x, z, c, s], this.count * 4);
+        data[this.count * 2] = x;
+        data[this.count * 2 + 1] = z;
         this.count += 1;
       }
     }

@@ -88,7 +88,8 @@ const CARPET_HEAD = `#include <common>
 attribute vec2 blade;
 attribute vec2 seat;
 attribute vec3 own;
-uniform vec4 uTiles[${MAX_TILES}];
+uniform vec4 uTiles[${MAX_TILES / 2}];
+uniform float uSide;
 uniform vec2 uEye;
 uniform vec4 uRing;
 uniform vec2 uCarpet;
@@ -107,16 +108,20 @@ ${GROUND_EDGE}
 ${TREAD_GLSL}
 varying vec4 vBlade;`;
 
-/** La motte de cette copie : son milieu et son quart de tour (la normale tourne avec elle). */
-const TURN_SOD = `vec4 sod = uTiles[gl_InstanceID];
-mat2 turn = mat2(sod.z, sod.w, -sod.w, sod.z);
+/** La motte de cette copie : son milieu et son quart de tour, toujours le même à la même place (la normale tourne avec elle). */
+const TURN_SOD = `vec4 sods = uTiles[gl_InstanceID >> 1];
+vec2 sod = (gl_InstanceID & 1) == 0 ? sods.xy : sods.zw;
+ivec2 cell = ivec2(floor(sod / uSide));
+int quarter = (cell.x * 7 + cell.y * 13 + cell.x * cell.y) & 3;
+vec2 facing = vec2(float((1 - (quarter & 1)) * (1 - (quarter & 2))), float((quarter & 1) * (2 - quarter)));
+mat2 turn = mat2(facing.x, facing.y, -facing.y, facing.x);
 vec2 lean = turn * normal.xz;
 vec3 objectNormal = normalize(vec3(lean.x, normal.y, lean.y));`;
 
 /** Un brin (GLSL) : sa place, sa hauteur, le vent, les pas, la neige et sa couleur. */
 const PLANT_BLADE = `vec3 transformed;
 {
-  vec2 at = sod.xy + turn * seat;
+  vec2 at = sod + turn * seat;
   vec2 mUv = at / ${MAP_SPAN.toFixed(1)} + 0.5;
   vec4 meadow = textureLod(tMeadow, mUv, 0.0);
   float inside = step(0.0, mUv.x) * step(mUv.x, 1.0) * step(0.0, mUv.y) * step(mUv.y, 1.0);
@@ -208,7 +213,7 @@ class Sward {
     this.blades = perM2 * side * side;
     this.ring = { value: new THREE.Vector4() };
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: 0.9 });
-    mat.onBeforeCompile = (sh) => carpetShader(sh, { ...shared, uTiles: { value: this.tiles.data }, uRing: this.ring });
+    mat.onBeforeCompile = (sh) => carpetShader(sh, { ...shared, uTiles: { value: this.tiles.data }, uSide: { value: side }, uRing: this.ring });
     mat.customProgramCacheKey = () => 'near-grass';
     this.mesh = new THREE.Mesh(sodPatch({ blades: this.blades * RICHEST, side, wide, isPlain }), mat);
     this.mesh.frustumCulled = false;

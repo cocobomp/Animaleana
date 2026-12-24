@@ -63,13 +63,13 @@ describe('une motte de pré', () => {
 
 describe('les mottes dessinées', () => {
   const tiles = new SodTiles({ side: 1, heightAt: () => 0 });
-  const places = () => Array.from({ length: tiles.count }, (_, k) => [...tiles.data.slice(k * 4, k * 4 + 2)].join());
+  const places = () => Array.from({ length: tiles.count }, (_, k) => [...tiles.data.slice(k * 2, k * 2 + 2)].join());
 
   it('devant la caméra seulement, dans la limite du tableau du shader', () => {
     tiles.aim(cameraAt(0, 0), 0, 9);
     expect(tiles.count).toBeGreaterThan(10);
     expect(tiles.count).toBeLessThan(80);
-    for (let k = 0; k < tiles.count; k++) expect(tiles.data[k * 4 + 1]).toBeLessThan(1);
+    for (let k = 0; k < tiles.count; k++) expect(tiles.data[k * 2 + 1]).toBeLessThan(1);
     tiles.aim(cameraAt(0, 0, { aspect: 2.2 }), 0, 40);
     expect(tiles.count).toBe(MAX_TILES);
   });

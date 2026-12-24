@@ -130,7 +130,8 @@ class Birth {
 
   frameNurse(o = {}) {
     const y = this.mum.nest.floor;
-    this.sc.frame([...this.mum.points(0.35), ...around(this.babies.filter(Boolean).map((b) => ({ x: b.x, z: b.z, len: b.len, y })), { side: 0.45, top: 0.5 })], { dir: VIEW.nurse, pad: 1.02, half: 0.6, ...o });
+    const babies = this.babies.filter(Boolean).map((b) => ({ x: b.x, z: b.z, len: b.len, y }));
+    this.sc.frame([...this.mum.points(0.35), ...around(babies, { side: 0.45, top: 0.5 })], { dir: VIEW.nurse, pad: 1.02, half: 0.6, ...o });
   }
 
   // ---------------------------------------------------------------- elle respire fort : on la caresse

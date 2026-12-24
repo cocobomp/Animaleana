@@ -137,6 +137,7 @@ const RULES = {
     { id: 'actvLesson', icon: '🎓', when: horseOnly((c) => need(c.count.horse) ?? dayOnly(c, 7, 21)) },
     { id: 'galops', icon: '🏅', when: horseOnly(() => null) }, // 🎓 les Galops (src/ui/galops.js), à toute heure
     { id: 'actvJumping', icon: '🏇', when: horseOnly((c) => need(c.count.horse) ?? dayOnly(c, 7, 21)) },
+    { id: 'actvWestern', icon: '🤠', when: horseOnly((c) => need(c.count.horse) ?? dayOnly(c, 7, 23)) }, // (le soir, les guirlandes)
     { id: 'actvAgility', icon: '🐕', when: (c) => dayOnly(c, 7, 21) },
     // (lapin-hop : caché tant que les lapins ne sont pas proposés, sauf s'il y a déjà un lapin ici)
     { id: 'actvHop', icon: '🐇', when: (c) => (!c.count.rabbit && !isOffered('rabbit') ? { reason: 'notHere' } : need(c.count.rabbit) ?? dayOnly(c, 7, 21)) },

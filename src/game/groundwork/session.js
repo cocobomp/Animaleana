@@ -166,7 +166,7 @@ export class Session {
     this.leaveT = 0;
     sendBeside(this.move);
     this.handler.gesture('join');
-    say('soft');
+    say('join');
     this.pad.close();
   }
 

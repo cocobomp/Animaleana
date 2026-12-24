@@ -77,6 +77,13 @@ const NOTE = {
 };
 const BELL_PARTIALS = [[1, 1], [2, 0.35], [3.01, 0.12]];
 
+// Hauteur de la voix : un chiot ou un chaton (AnimalEntity.speak : bébé 1,6, jeune 1,25), un nouveau-né (birthFamily.js : 1,75).
+const YOUNG_VOICE = 1.2;
+const KITTEN_VOICE = 1.5;
+const NEWBORN_VOICE = 1.7;
+// Mouettes de la plage : une voix de temps en temps (s), jamais deux à la fois.
+const GULL_WAIT = { least: 6, more: 14 };
+
 // Bruits des corvées : famille, volume, vitesse, intervalle minimal (s) entre deux.
 const CHORES = {
   sweep: { family: 'broom', gain: 0.5, rate: 1, every: 0.45 },
@@ -100,8 +107,11 @@ function voiceSample(species, mood, r, p) {
       if (r < 0.45) return { family: 'horse-nicker', gain: 0.55 };
       return r < 0.6 ? { family: 'horse-snort', gain: 0.45 } : { family: 'horse-neigh', gain: 0.4 };
     case 'dog':
-      return sad ? { family: 'dog-whine', gain: 0.45 } : { family: 'dog-bark', gain: 0.42 };
+      if (p > NEWBORN_VOICE) return { family: 'dog-whine', gain: 0.3, rate: 0.85 }; // (il geint, il n'aboie pas encore)
+      if (sad) return { family: 'dog-whine', gain: 0.45 };
+      return p > YOUNG_VOICE ? { family: 'dog-small', gain: 0.32, rate: 0.87 } : { family: 'dog-bark', gain: 0.42 };
     case 'cat':
+      if (p >= KITTEN_VOICE) return { family: 'kitten', gain: 0.3, rate: 0.76 };
       if (sad) return { family: 'cat-sad', gain: 0.45 };
       if (happy && r < 0.5) return { family: 'cat-purr', gain: 0.55 };
       return { family: 'cat-meow', gain: 0.42 };
@@ -951,42 +961,26 @@ export class Audio {
     return { g, filter, nodes: [filter] };
   }
 
-  /** Oiseaux : petits sifflets programmés au fil du temps (aucun nœud permanent à part le volume). */
+  /** Oiseaux du jour, ou mouettes à la plage. Tant que l'enregistrement n'est pas là : le silence, pas de sifflets de synthèse. */
   makeBirds(c, s) {
     const real = s.biome === 'beach' ? null : this.makeLoop(c, 'amb-birds', 0.55);
     if (real) return real;
     const g = this.track(c.createGain());
     g.gain.value = 0;
-    const l = { g, nodes: [], density: 0.5, gull: s.biome === 'beach' };
-    const next = () => {
-      l.timer = this.after(600 + ((this.clock() * 97) % 1) * 3400 / Math.max(0.2, l.density), () => {
-        if (this.layers.birds !== l) return;
-        if (this.ready()) this.chirp(l);
-        next();
-      });
-    };
-    next();
+    const l = { g, nodes: [], density: 0.5 };
+    if (s.biome === 'beach') this.planGull(l);
     return l;
   }
 
-  chirp(l) {
-    const c = this.ctx;
-    const t = c.currentTime;
-    const r = (k) => ((this.clock() * k) % 1);
-    const pan = r(5.3) * 1.6 - 0.8;
-    const vol = 0.35 + r(7.7) * 0.65;
-    if (l.gull && r(2.9) < 0.5) { // mouette : « kyaa » descendant
-      this.tone(l.g, { type: 'sawtooth', f: 1100, curve: [[0.08, 1400], [0.45, 800]], dur: 0.45, gain: 0.07 * vol, t, attack: 0.03, release: 0.2, pan, filter: { type: 'bandpass', f: 1800, q: 1.5 } });
-      return;
-    }
-    // Un sifflet de 2 à 4 notes aiguës, chacune avec un petit glissando.
-    const base = 2300 + r(3.7) * 1800;
-    const n = 2 + Math.floor(r(1.9) * 3);
-    for (let i = 0; i < n; i++) {
-      const f = base * (1 + (r(11.1 + i) - 0.5) * 0.3);
-      const up = r(4.4 + i) < 0.5;
-      this.tone(l.g, { f, curve: [[0.07, up ? f * 1.25 : f * 0.8]], dur: 0.08 + r(6.1 + i) * 0.05, gain: 0.08 * vol, t: t + i * 0.13, attack: 0.01, release: 0.03, pan });
-    }
+  /** La prochaine mouette, un peu partout autour de la joueuse. */
+  planGull(l) {
+    const r = (k) => (this.clock() * k) % 1;
+    const wait = (GULL_WAIT.least + r(97) * GULL_WAIT.more) / Math.max(0.3, l.density);
+    l.timer = this.after(wait * 1000, () => {
+      if (this.layers.birds !== l) return;
+      if (this.ready()) this.sample(l.g, 'gull', { gain: 0.16 + r(7.7) * 0.22, rate: 0.95 + r(3.7) * 0.1, pan: r(5.3) * 1.6 - 0.8 });
+      this.planGull(l);
+    });
   }
 
   /** Grillons : deux sifflets aigus continus hachés en petites impulsions (programmées, sans nœud en plus). */

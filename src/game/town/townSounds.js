@@ -45,7 +45,5 @@ export const trainWheels = () => sound((c, out, t) => {
   for (const at of [0, 0.09]) audio.burst(out, { dur: 0.06, gain: 0.12, t: t + at, filter: { type: 'lowpass', f: 420 } });
 });
 
-export const quack = (isSmall = false) => sound((c, out, t) => {
-  const f = isSmall ? 1500 + Math.random() * 500 : 430 + Math.random() * 60;
-  audio.tone(out, { type: isSmall ? 'sine' : 'sawtooth', f, curve: [[0.05, f * 1.15], [0.12, f * 0.8]], dur: isSmall ? 0.08 : 0.15, gain: isSmall ? 0.03 : 0.045, t, attack: 0.008, release: 0.05 });
-});
+/** La cane (vrai enregistrement ; ses petits la suivent sans rien dire). */
+export const quack = () => sound((c, out) => audio.sample(out, 'duck', { gain: 0.28, rate: 0.95 + Math.random() * 0.1 }));

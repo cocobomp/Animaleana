@@ -1,26 +1,25 @@
-// Au travail à pied, le claquement de langue : plus vite, ou change de main. Les autres ordres se donnent du geste, et
-// c'est le cheval qui répond : une voix de synthèse sonnait faux (« Ho… », « viens »).
+// Au travail à pied, ta bouche : un claquement de langue pour aller plus vite ou changer de main, un petit bisou pour qu'il
+// vienne. De vrais enregistrements ; les autres ordres se donnent du geste (une voix de synthèse sonnait faux : « Ho… »).
 import { audio } from '../audio.js';
 
-/** Un claquement de langue : un « toc » de bouche creuse, très court. */
-function click(t, f, gain) {
-  audio.burst(audio.sfx, { t, dur: 0.03, gain: gain * 1.6, attack: 0.001, filter: { type: 'bandpass', f, q: 5 }, decay: 'exp' });
-  audio.tone(audio.sfx, { t, type: 'sine', f: f * 0.72, curve: [[0.028, f * 0.4]], dur: 0.034, gain, attack: 0.001, release: 0.018 });
-}
-
-const SAY = {
-  faster: (t, power) => {
-    click(t, 1750, 0.14);
-    click(t + 0.15, 1950, 0.17);
-    if (power > 1) click(t + 0.29, 2150, 0.2);
-  },
-  change: (t) => click(t, 1500, 0.13),
+const CLICK = { family: 'tongue-click', gain: 0.4, every: 0.16 }; // (every : d'un claquement au suivant, s)
+const KISS = { family: 'kiss', gain: 0.45 };
+/** Ce qu'on fait pour chaque ordre : le son, et combien de fois. */
+const CUES = {
+  faster: { ...CLICK, times: 2 },
+  change: { ...CLICK, times: 1 },
+  come: { ...KISS, times: 1 },
+  join: { ...KISS, times: 1 },
 };
 
-/** Claque la langue pour un ordre ; power 2 : pour le galop, un clic de plus. Renvoie vrai si on l'a entendu. */
-export function say(cue, power = 1) {
+/** Le son d'un ordre ; power 2 : pour le galop, un claquement de plus. Renvoie vrai si on l'a entendu. */
+export function say(order, power = 1) {
+  const cue = CUES[order];
   const c = audio.ready();
-  if (!c || !SAY[cue] || !audio.gate('groundworkVoice', 0.12)) return false;
-  SAY[cue](c.currentTime + 0.01, power);
-  return true;
+  if (!c || !cue || !audio.gate('groundworkVoice', 0.12)) return false;
+  let heard = 0;
+  for (let i = 0; i < cue.times + power - 1; i++) {
+    heard += audio.sample(audio.sfx, cue.family, { t: c.currentTime + i * (cue.every ?? 0), gain: cue.gain });
+  }
+  return heard > 0;
 }

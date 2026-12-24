@@ -1,6 +1,7 @@
 # Fabrique public/sounds/*.mp3 à partir des enregistrements CC0 de BigSoundBank (Joseph Sardin).
-# Usage : uv run --with numpy python3 tools/sons/build.py <dossier cache> (depuis la racine du dépôt)
-# Chaque son : (nom, numéro BigSoundBank, début s, durée s, fondu de fin s). Les nappes (LOOPS) bouclent sans à-coup.
+# Usage : uv run --with numpy python3 tools/sons/build.py <dossier cache> [noms…] (depuis la racine du dépôt ; sans nom : tous)
+# Chaque son : (nom, numéro BigSoundBank, début s, durée s, fondu de fin s, et s'il y a du vent ou un moteur derrière, la
+# fréquence en Hz sous laquelle on coupe). Les nappes (LOOPS) bouclent sans à-coup.
 import os
 import subprocess
 import sys
@@ -48,6 +49,38 @@ CUTS = [
     ('cat-meow-4', '1898', 0, 1.76, 0.2),
     ('cat-sad', '0098', 2.15, 0.55, 0.1),
     ('cat-purr', '0436', 2.0, 2.4, 0.5),
+    # petit chien (chiots, petites races), chaton de trois semaines
+    ('dog-small-1', '0612', 0.14, 0.66, 0.08),
+    ('dog-small-2', '0612', 7.33, 0.6, 0.08),
+    ('dog-small-3', '0612', 9.27, 0.28, 0.06),
+    ('dog-small-4', '0612', 25.76, 0.27, 0.06),
+    ('kitten-1', '0390', 0.03, 0.66, 0.06, 300),
+    ('kitten-2', '0390', 2.42, 0.78, 0.06, 300),
+    ('kitten-3', '0390', 5.82, 0.44, 0.05, 300),
+    ('kitten-4', '0390', 7.08, 0.46, 0.05, 300),
+    # poules : tranquilles, l'œuf du matin (« cot cot cot codêt »), dérangées ; coq
+    ('hen-calm-1', '1039', 1.02, 1.05, 0.12, 250),
+    ('hen-calm-2', '1039', 3.2, 1.12, 0.12, 250),
+    ('hen-calm-3', '0282', 16.32, 1.1, 0.12, 250),
+    ('hen-proud-1', '0282', 13.48, 1.72, 0.15, 250),
+    ('hen-proud-2', '0282', 9.24, 1.45, 0.15, 250),
+    ('hen-fuss-1', '0453', 0, 0.98, 0.06),
+    ('hen-fuss-2', '0453', 1.9, 1.3, 0.06),
+    ('rooster-1', '0283', 0, 2.35, 0.2, 250),
+    ('rooster-2', '0440', 0.18, 2.0, 0.2, 250),
+    # canard, goélands du port
+    ('duck-1', '0276', 5.62, 0.31, 0.06, 350),
+    ('duck-2', '0276', 6.08, 0.24, 0.06, 350),
+    ('duck-3', '0276', 2.84, 0.24, 0.06, 350),
+    ('gull-1', '2573', 110.2, 4.5, 0.4, 500),
+    ('gull-2', '2573', 15.2, 1.1, 0.25, 500),
+    # sa bouche : claquements de langue, petits bisous
+    ('tongue-click-1', '1038', 0.84, 0.16, 0.05),
+    ('tongue-click-2', '1038', 3.52, 0.16, 0.05),
+    ('tongue-click-3', '1038', 5.07, 0.16, 0.05),
+    ('tongue-click-4', '1038', 0.1, 0.16, 0.05),
+    ('kiss-1', '2198', 0, 0.25, 0.05),
+    ('kiss-2', '2201', 0, 0.32, 0.05),
     # lapin : un coup de patte
     ('rabbit-thump', '1376', 7.0, 0.22, 0.06),
     # pas
@@ -106,9 +139,10 @@ def fetch(cache, num):
     raise RuntimeError(f'son {num} introuvable sur BigSoundBank')
 
 
-def read(path, start, dur):
+def read(path, start, dur, low=20):
     raw = subprocess.run(
-        ['ffmpeg', '-v', 'error', '-ss', str(start), '-t', str(dur), '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
+        ['ffmpeg', '-v', 'error', '-ss', str(start), '-t', str(dur), '-i', path, '-ac', '1', '-ar', str(SR),
+         '-af', f'highpass=f={low},highpass=f={low}', '-f', 'f32le', '-'],
         capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).copy()
 
@@ -127,8 +161,8 @@ def lead_in(x):
     return max(0, int(loud[0]) - int(0.01 * SR)) if len(loud) else 0
 
 
-def one_shot(cache, name, num, start, dur, fade):
-    x = read(fetch(cache, num), start, dur)
+def one_shot(cache, name, num, start, dur, fade, low=20):
+    x = read(fetch(cache, num), start, dur, low)
     x = x[lead_in(x):]
     fin = min(len(x), int(0.004 * SR))
     x[:fin] *= np.linspace(0, 1, fin)
@@ -147,14 +181,16 @@ def loop(cache, name, num, start, dur, xfade):
 
 
 def main():
-    cache = sys.argv[1]
+    cache, wanted = sys.argv[1], set(sys.argv[2:])
     os.makedirs(cache, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
-    for c in CUTS:
+    cuts = [c for c in CUTS if not wanted or c[0] in wanted]
+    loops = [c for c in LOOPS if not wanted or c[0] in wanted]
+    for c in cuts:
         one_shot(cache, *c)
-    for c in LOOPS:
+    for c in loops:
         loop(cache, *c)
-    print(f'{len(CUTS) + len(LOOPS)} sons dans {OUT}')
+    print(f'{len(cuts) + len(loops)} sons dans {OUT}')
 
 
 if __name__ == '__main__':

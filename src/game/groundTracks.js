@@ -14,10 +14,12 @@ import { snowPlace } from './groundSnow.js';
 import { enclosure, inside } from './nav.js';
 
 const CELL = 48; // (pixels par forme : de près, une trace en couvre une centaine)
-const KINDS = 3;
+const KINDS = 4;
 const LIFT = 0.012; // (m au-dessus du sol)
 const NEAR = 30; // (m : plus loin, une trace ne se voit pas)
 const PAW_NEAR = 14;
+/** Taille des onglons (1 : la vache) des bêtes à pied fourchu. */
+const CLOVEN = { cow: 1, sheep: 0.5, goat: 0.5 };
 const UP = 0.25; // (m au-dessus du terrain : il n'y pose pas les pieds)
 const SURFACE_ID = { snow: 0, sand: 1, dirt: 2 };
 
@@ -46,6 +48,11 @@ const SHAPES = [
     let d = soft(ellipse(x, y, 0, -0.3, 0.44, 0.36), 0.2);
     for (const [cx, cy] of [[-0.52, 0.14], [-0.2, 0.52], [0.2, 0.52], [0.52, 0.14]]) d = Math.max(d, soft(ellipse(x, y, cx, cy, 0.19, 0.26), 0.3));
     return d;
+  },
+  // Pied fourchu (vache, mouton, chèvre) : deux onglons en amande, plus profonds à la pointe.
+  (x, y) => {
+    const toe = Math.abs(x) - 0.3 + 0.06 * y;
+    return soft(ellipse(toe, y, 0, 0, 0.27, 0.78), 0.3) * (0.85 + 0.15 * y);
   },
 ];
 
@@ -199,7 +206,7 @@ export class GroundTracks {
     this.lastBorn = this.time;
     if (!speed || reducedMotion()) return;
     for (let k = kickUp(kind, surface, speed / size); k > 0; k--) {
-      this.game.rideFeel?.dust.add({ x, y, z, heading: yaw, surface, force: (kind === 'hoof' ? 0.8 : 0.4) * size, speed });
+      this.game.rideFeel?.dust.add({ x, y, z, heading: yaw, surface, force: (kind === 'shoe' ? 0.4 : 0.8) * size, speed });
     }
   }
 
@@ -226,7 +233,8 @@ export class GroundTracks {
           this.add('hoof', s.x, s.z, s.yaw, e.scale, e === mount ? 0 : e.speed);
         }
         steps.landed.length = 0;
-      } else if (!isUp && (e.model?.realDog || e.model?.realCat)) this.paws(e);
+      } else if (!isUp && (e.model?.realDog || e.model?.realCat)) this.heldFeet(e, 'paw', e.scale);
+      else if (!isUp && CLOVEN[e.data?.species]) this.heldFeet(e, 'cloven', e.scale * CLOVEN[e.data.species]);
     }
     this.mesh.visible = this.time - this.lastBorn < TRACKS.life.snow || this.used === 0;
     const u = this.material.uniforms;
@@ -234,15 +242,15 @@ export class GroundTracks {
     if (game.world.sunDir) u.uSun.value.copy(game.world.sunDir);
   }
 
-  /** Pattes des chiens et des chats : une trace quand une patte vient d'être tenue au sol. */
-  paws(e) {
+  /** Pattes des chiens et des chats, pieds fourchus : une trace quand un pied vient d'être tenu au sol. */
+  heldFeet(e, kind, size) {
     const { plant } = e.model.anim ?? {};
     if (!plant) return;
     let was = this.planted.get(e);
     if (!was) this.planted.set(e, was = [true, true, true, true]);
     for (let l = 0; l < 4; l++) {
       const p = plant[l];
-      if (p && !was[l] && e.speed > 0.1) this.add('paw', p.x, p.z, e.heading, e.scale);
+      if (p && !was[l] && e.speed > 0.1) this.add(kind, p.x, p.z, e.heading, size, kind === 'paw' ? 0 : e.speed);
       was[l] = !!p;
     }
   }

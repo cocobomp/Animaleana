@@ -32,6 +32,8 @@ describe('le sol garde les traces', () => {
     expect(kickUp('hoof', 'snow', 1.5)).toBe(0);
     expect(kickUp('hoof', 'snow', 8)).toBeGreaterThan(kickUp('hoof', 'snow', 3));
     expect(kickUp('paw', 'snow', 8)).toBe(0);
+    expect(kickUp('cloven', 'sand', 1)).toBe(0);
+    expect(kickUp('cloven', 'sand', 6)).toBeGreaterThan(0);
   });
 });
 
@@ -67,6 +69,24 @@ describe('GroundTracks', () => {
     t.add('hoof', 1, 60, 0, 1);
     gfx.snow.value = snow;
     expect(t.used).toBe(0);
+  });
+
+  it('vaches, moutons et chèvres marquent aussi leurs pas, à leur taille', () => {
+    const sizes = {};
+    for (const species of ['cow', 'sheep', 'goat']) {
+      const game = fakeGame();
+      const t = new GroundTracks(game);
+      const plant = [null, null, null, null];
+      const position = new THREE.Vector3(1, 0, 1);
+      const e = { data: { species }, root: { visible: true, position }, position, heading: 0, scale: 1, speed: 0.6, model: { anim: { plant } } };
+      t.update(0.1, [e]); // (posée depuis avant : rien de neuf)
+      plant[0] = new THREE.Vector3(1.2, 0, 1.6);
+      t.update(0.1, [e]);
+      t.update(0.1, [e]);
+      expect(t.used, species).toBe(1);
+      sizes[species] = t.attrs[1].getZ(0);
+    }
+    expect(sizes.sheep).toBeLessThan(sizes.cow);
   });
 
   it('« Moins d’animations » : la trace reste, la neige soulevée non', () => {

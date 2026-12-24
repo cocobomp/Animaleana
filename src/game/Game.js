@@ -1698,7 +1698,7 @@ export class Game {
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.interiors.update(dt);
     this.tracks.update(wdt, entities);
-    updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
+    updateTread(this.player, entities); // 🌿 l'herbe s'écarte sous les pas, et se couche sous les bêtes
     this.rideFeel.draw(wdt); // 🐎 la poussière des sabots
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients

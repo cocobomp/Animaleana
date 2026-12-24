@@ -4,6 +4,7 @@
 // (src/game/models/riderFit.js). Avant : bassin 6 à 8 cm dans le dos, jambes 5 à 13 cm dans les flancs au saut.
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
+import { loadHumanGltf } from './fixtures/humanGltf.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 
 let gltf;
@@ -38,6 +39,7 @@ beforeAll(async () => {
     ...(await import('../src/sim/species.js')),
     ...(await import('../src/game/gearModels.js')),
     ...(await import('../src/game/models/avatarModel.js')),
+    ...(await import('../src/game/models/avatarBody.js')),
     ...(await import('../src/game/Player.js')),
     ...(await import('../src/game/Activities.js')),
     ...(await import('../src/sim/profile.js')),
@@ -69,6 +71,18 @@ function mounted(breed, saddle = 'saddle', bridle = 'bridle') {
   pl.root.add(pl.avatar.root);
   pl.ride(e);
   return { a, md, sc, scene, e, pl, gearGroup };
+}
+
+/** Au plus, à l'arrêt : genou écarté (rad ; 1,45 : à l'horizontale), pied du flanc (m, au milieu du pied). */
+const WIDEST_KNEE = 1.15;
+const WIDEST_FOOT = 0.16;
+
+/** Le corps d'un vrai personnage à la place du corps dessiné (comme avatarBody.upgrade quand son modèle arrive). */
+function dressAs(avatar, character, gltf) {
+  const drawn = [];
+  avatar.root.traverse((o) => { if (o.userData.avatarBody) drawn.push(o); });
+  for (const o of drawn) o.parent?.remove(o);
+  expect(M.attachAvatarBody(avatar, { ...M.DEFAULT_AVATAR, character }, null, gltf)).toBe(true);
 }
 
 /** Points du bassin et des jambes de l'avatar (meshes → nom de la partie). */
@@ -346,6 +360,28 @@ describe('cavalier sur le cheval réaliste', () => {
     }
     md.dispose();
   }, 120000);
+
+  it.each(['ado_fille2', 'ado_garcon1'])('vrai personnage (%s) : assis sur la selle, pas dedans, et les genoux ne s\'ouvrent pas', async (character) => {
+    const human = await loadHumanGltf(character);
+    for (const [breed, saddle] of [['selle_francais', 'saddleWestern'], ['quarter', 'saddleBarrel'], ['shetland', 'saddleShow'], ['selle_francais', 'saddle']]) {
+      const { md, sc, e, pl } = mounted(breed, saddle);
+      dressAs(pl.avatar, character, human);
+      pl.seat();
+      const name = `${breed}, ${saddle}`;
+      // (sans ses mesures : bassin compté à 0,74, 3 à 5 cm trop haut, donc enfoncé d'autant)
+      expect(pl.fit.pelvisLow, name).toBeLessThan(0.73);
+      expect(pl.fit.pelvis.length, name).toBeGreaterThan(40);
+      const st = { v: 0, moving: false, graze: 0, feeder: 0, turn: 0, fat: 1 };
+      for (let f = 0; f < 60; f++) md.anim.update(1 / 60, st, {});
+      pl.speed = e.speed = 0;
+      pl.lateUpdate(1 / 60);
+      pl.afterSessions();
+      for (const phi of pl.fit.phi) expect(phi, `${name} : genou écarté`).toBeLessThan(WIDEST_KNEE);
+      const flank = pl.fit.feet.map((f) => Math.abs(f.x) * sc - md.dims.R * sc);
+      for (const gap of flank) expect(gap, `${name} : pied loin du flanc`).toBeLessThan(WIDEST_FOOT);
+      md.dispose();
+    }
+  }, 60000);
 
   it('en selle sur un cheval qui penche (hanche au repos, sortie de virage) : un pied aussi loin du flanc que l\'autre', () => {
     for (const saddle of ['saddle', 'saddleWestern']) {

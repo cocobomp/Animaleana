@@ -58,7 +58,7 @@ export function tryGear(a, id, color) {
 }
 
 /** Boîte de cadrage : tout l'animal, ou l'objet seul un peu agrandi (jamais sous le sol). */
-function frame(meshes, view, k) {
+export function frame(meshes, view, k) {
   const box = new THREE.Box3();
   for (const m of meshes) {
     m.traverse((o) => {
@@ -99,7 +99,7 @@ function buildTryOn(game, spec) {
 }
 
 /** Ce qui change la photo : sa robe, sa crinière, son âge (à la journée près) et ce qu'il porte déjà. */
-function lookOf(a) {
+export function lookOf(a) {
   const worn = Object.entries(a.gear ?? {}).map(([slot, g]) => `${slot}:${g.item}:${g.color}`).sort().join(',');
   return `${lookSig(a.look)}|${Math.floor(a.ageDays ?? 0)}|${worn}`;
 }

@@ -197,6 +197,10 @@ export class Player {
     // Avec la bombe, les mèches sont rentrées dessous (coiffure « sous un chapeau ») : les boucles ne
     // traversent plus la coque.
     this.avatar = buildAvatar(this.helmet ? { ...look, helmet: true } : look);
+    this.avatar.onBody = () => { // (personnage réaliste arrivé après coup : la bombe sur son vrai crâne, en selle à sa taille)
+      if (this.helmet) this.wearHelmet();
+      if (this.mount) this.seat();
+    };
     this.avatar.tracks = true; // 👣 (ses pas marquent la neige et le sable, groundTracks.js)
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root); // (au sol : le personnage ne flotte pas, même sans ombres portées)
@@ -327,7 +331,6 @@ export class Player {
    * sourcils (plus basse, elle cachait les yeux vus de la caméra, au-dessus du personnage).
    */
   wearHelmet() {
-    this.avatar.onBody = () => this.helmet && this.wearHelmet(); // (personnage réaliste arrivé après coup)
     this.helmetStraps?.parent?.remove(this.helmetStraps);
     this.helmetStraps = wearRealHelmet(this.avatar, this.helmet);
     if (this.helmetStraps) return;

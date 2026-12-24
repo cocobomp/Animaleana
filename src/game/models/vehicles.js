@@ -1016,8 +1016,9 @@ export function crate(size = 0.6, color = 0x3f8fd0) {
   g.add(mesh(shell, plastic, 0, 0, 0, true));
   g.add(mesh(box(w - 0.03, 0.02, d - 0.04), base, 0, 0.03, 0));
   g.add(mesh(box(w - 0.02, h - 0.02, 0.02), plastic, 0, h / 2, -d / 2 + 0.01));
-  // Jonction des deux moitiés, fentes d'aération, poignée.
-  g.add(mesh(box(w + 0.02, 0.025, d + 0.01), base, 0, h * 0.45, 0));
+  // Jonction des deux moitiés (sur les côtés et derrière : rien ne traverse l'intérieur), fentes d'aération, poignée.
+  for (const s of [-1, 1]) g.add(mesh(box(0.014, 0.025, d + 0.01), base, s * (w / 2 + 0.004), h * 0.45, 0));
+  g.add(mesh(box(w, 0.025, 0.012), base, 0, h * 0.45, -d / 2 - 0.002));
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.add(mesh(box(0.01, h * 0.08, d * 0.12), std(0x1d2a33, 0.6), s * (w / 2 + 0.005), h * 0.68, -d * 0.3 + i * d * 0.2));
   g.add(mesh(rbox(w * 0.45, 0.035, 0.06, 0.015), std(0x2a2a2a, 0.6), 0, h + 0.05, 0));
   for (const s of [-1, 1]) g.add(mesh(box(0.02, 0.05, 0.02), std(0x2a2a2a, 0.6), s * w * 0.2, h + 0.025, 0));

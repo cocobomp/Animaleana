@@ -28,6 +28,8 @@ export class RideSettle {
     if (!this.isOn) return 0;
     const before = smooth(1 - this.left / TIME);
     this.left = Math.max(0, this.left - dt);
+    // (un reste d'arrondi, des milliardièmes de seconde : 0 / 0 perdait la vue pour toujours, l'écran restait noir)
+    if (before >= 1) return 1;
     return (smooth(1 - this.left / TIME) - before) / (1 - before);
   }
 }

@@ -1372,8 +1372,22 @@ export class CameraRig {
     this.settle = new RideSettle(); // (en selle, elle passe derrière le cheval : rideSettle.js)
   }
 
+  /** Une valeur perdue (NaN) ne se répare jamais toute seule, et l'écran resterait noir : la vue repart derrière elle. */
+  recover(player) {
+    const { pos, aimAt } = this;
+    const eased = (this.curPitch ?? 0) + (this.ride ?? 0) + (this.courseK ?? 0) + (this.shotK ?? 0);
+    const sum = this.yaw + this.pitch + this.dist + this.short + this.aside + eased + pos.x + pos.y + pos.z + aimAt.x + aimAt.y + aimAt.z;
+    if (Number.isFinite(sum)) return;
+    this.settle.stop();
+    pos.set(0, 0, 0); // (elle va tout de suite à sa place)
+    aimAt.set(0, 0, 0);
+    const yaw = Number.isFinite(player.heading) ? player.heading : 0;
+    Object.assign(this, { yaw, pitch: WALK_PITCH, dist: 7, short: 0, aside: 0, curPitch: undefined, ride: 0, courseK: 0, shotK: 0 });
+  }
+
   update(dt, ctrl, player, world) {
     const { look, zoom, keyLook = { x: 0, y: 0 } } = ctrl;
+    this.recover(player);
     const touch = matchMedia('(pointer: coarse)').matches;
     this.yaw -= look.dx * (touch ? 0.009 : 0.006);
     this.yaw -= keyLook.x * dt * 2.2;

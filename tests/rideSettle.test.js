@@ -64,6 +64,32 @@ describe('la vue rejoint le cheval', () => {
     expect(settle.step(FRAME)).toBe(0);
   });
 
+  it("l'horloge d'un iPhone, arrondie au millième : la vue arrive toujours, sans jamais se perdre", () => {
+    const tick = (s) => Math.round(s * 1000) / 1000;
+    for (let start = 0; start < 400; start++) {
+      const settle = new RideSettle();
+      settle.start();
+      let gap = 2;
+      let now = start * 0.000371;
+      for (let i = 0; i < 120; i++) {
+        const next = now + FRAME + (((start * 7 + i * 13) % 10) - 5) * 0.0001;
+        gap -= gap * settle.step(tick(next) - tick(now));
+        now = next;
+      }
+      expect(gap, `départ ${start}`).toBeCloseTo(0, 6);
+    }
+  });
+
+  it("une valeur perdue ne garde pas l'écran noir : la vue repart derrière elle", () => {
+    for (const lose of [(rig) => { rig.yaw = NaN; }, (rig) => { rig.pos.x = NaN; }, (rig) => { rig.aimAt.y = NaN; }]) {
+      const ride = rideWith(0);
+      lose(ride.rig);
+      ride.play(1);
+      expect(ride.gap()).toBeLessThan(0.01);
+      expect(Number.isFinite(ride.rig.camera.position.length() + ride.rig.camera.quaternion.x)).toBe(true);
+    }
+  });
+
   it("on vient de monter, le cheval regardant ailleurs : pas de coup de fouet, et le joystick pousse là où il regarde", () => {
     const ride = rideWith(2.2);
     ride.rig.settle.start();

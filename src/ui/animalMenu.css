@@ -69,12 +69,14 @@
   .am > * { grid-column: 1 / -1; }
   .am:not(.no-bar) > .am-main { grid-column: span 5; }
   .am:not(.no-bar) > .am-row { grid-column: span 7; }
+  /* (cinq petites tuiles : la barre leur laisse un peu de place, « Activities » se coupait) */
+  .am:not(.no-bar) > .am-main:has(+ .am-row.n5) { grid-column: span 4; }
+  .am:not(.no-bar) > .am-row.n5 { grid-column: span 8; }
   .am > .am-ways + .am-rest { display: none; }
   .am-coop > .am-care { grid-column: span 7; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 🐔 (poulailler) */
   .am-row, .am-row.n5 { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* (une seule rangée) */
   .am-row.n5 > *, .am-row.n5 > :nth-child(n + 4) { grid-column: auto; }
-  .am-row.n5 > .am-tile.small { padding-inline: 1px; }
-  .am-row.n5 > .am-tile.small > b { font-size: 0.75rem; letter-spacing: -0.01em; } /* (« Activities » se coupait) */
+  .am-row.n5 > .am-tile.small { padding-inline: 2px; }
   .am-care.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .am-care > *, .am-care.n5 > :nth-child(n + 4) { grid-column: span 1; }
   .big-action.am-tile { min-height: 76px; padding: 6px 3px; gap: 5px; }

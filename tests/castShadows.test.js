@@ -3,12 +3,16 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 
 import { CastBlobs, castArea, sunFrame } from '../src/game/castBlobs.js';
+import { contactArea } from '../src/game/castContact.js';
+import { castLight } from '../src/game/castLight.js';
 import { MAX_PARTS, PART_SIZE, plainParts, readParts, shadowSkeleton } from '../src/game/castParts.js';
 import { castMaterial } from '../src/game/castShade.js';
 import { contactShadows } from '../src/game/contactShadows.js';
+import { gfx } from '../src/game/gfx.js';
 import { SAND_OFFSET } from '../src/game/models/buildings.js';
 import { contactShadow as petContact } from '../src/game/models/petReal.js';
 import { contactShadow as sheepContact } from '../src/game/models/sheepReal.js';
+import { unrollLoops } from '../src/game/shaderLoops.js';
 import { fakeDocument } from './fixtures/careCtx.js';
 
 const HORSE = { heading: 0, len: 1.8, height: 1.3, thick: 0.6 };
@@ -57,6 +61,55 @@ describe("la place de l'ombre", () => {
   it('un soleil au ras du sol ne l’étire pas à l’infini', () => {
     const low = areaOf(HORSE, { x: 0.999, y: 0.02, z: 0 });
     expect(low.length).toBeLessThan(HORSE.height * 6);
+  });
+});
+
+describe('la lumière qui fait l’ombre', () => {
+  const shareAt = (y, clear = 1) => castLight({ sunDir: new THREE.Vector3(Math.sqrt(1 - y * y), y, 0), sun: { shadow: { intensity: clear } } }).share;
+
+  it('le soleil le jour, et presque rien sous les nuages', () => {
+    expect(shareAt(0.8)).toBe(0.62);
+    expect(shareAt(0.8, 0.07)).toBeLessThan(0.05);
+  });
+
+  it('elle s’éteint sans à-coup avant le coucher', () => {
+    expect(shareAt(0.001)).toBe(0);
+    for (let y = 0.2; y > -0.2; y -= 0.002) expect(Math.abs(shareAt(y) - shareAt(y - 0.002)), `${y}`).toBeLessThan(0.03);
+  });
+
+  it('dans une pièce, la lampe', () => {
+    const lamp = new THREE.Vector3(0, 1, 0);
+    expect(castLight({ sunDir: NOON, sun: { shadow: { intensity: 0.62 } } }, lamp).from).toBe(lamp);
+  });
+});
+
+describe('le contact avec le sol', () => {
+  const contactOf = (body, sun = EVENING) => {
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    return contactArea(parts, plainParts(body, parts), sunFrame(sun));
+  };
+
+  it('le sol s’assombrit tout autour des pieds, à quelques dizaines de centimètres', () => {
+    const { left, right, from, to } = contactOf(HORSE);
+    expect(right - left).toBeGreaterThan(HORSE.len * 0.8);
+    for (const beyond of [-from - HORSE.thick / 2, to - HORSE.thick / 2]) {
+      expect(beyond).toBeGreaterThan(0.1);
+      expect(beyond).toBeLessThan(1.3);
+    }
+  });
+
+  it('le soir, il reste au pied de la bête quand l’ombre s’allonge ; un petit en a un petit', () => {
+    expect(contactOf(HORSE).to).toBeLessThan(areaOf(HORSE, EVENING).to / 2);
+    const kitten = contactOf({ heading: 0, len: 0.3, height: 0.2, thick: 0.08 });
+    expect(kitten.right - kitten.left).toBeLessThan(0.7);
+  });
+
+  it('un corps haut dans les airs n’en a pas', () => {
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    const count = plainParts({ heading: 0, len: 0.3, height: 0.2, thick: 0.08 }, parts);
+    for (let i = 0; i < count; i++) for (const y of [1, 4]) parts[i * PART_SIZE + y] += 2;
+    const { left, right } = contactArea(parts, count, sunFrame(NOON));
+    expect(left).toBeGreaterThan(right);
   });
 });
 
@@ -193,6 +246,92 @@ describe("l'ombre posée sur le sol", () => {
   });
 });
 
+describe('de jour comme de nuit', () => {
+  beforeAll(() => fakeDocument());
+  const disc = () => petContact(0.1, 0.4);
+  /** La joueuse et une bête à away mètres d'elle, chacune avec son disque flou. */
+  const scene = ({ sunY = 0.8, clear = 1, away = 5, species = 'cat' } = {}) => {
+    const world = {
+      heightAt: () => 0, sunDir: new THREE.Vector3(Math.sqrt(1 - sunY * sunY), sunY, 0), sun: { shadow: { intensity: clear } },
+    };
+    const root = new THREE.Group();
+    const avatar = { root: new THREE.Group() };
+    const own = disc();
+    root.add(avatar.root, own);
+    const pet = { root: new THREE.Group(), position: new THREE.Vector3(away, 0, 0), heading: 0, scale: 1, data: { species, look: { bodyLen: 0.5 } } };
+    pet.model = { root: new THREE.Group() };
+    pet.model.root.add(disc());
+    pet.root.add(pet.model.root);
+    const game = { entities: new Map([[1, pet]]), helpers: new Map(), player: { root, avatar, position: root.position, heading: 0 }, scene: { children: [] } };
+    return { blobs: new CastBlobs({ add: () => {} }, world), game, own, pet, petDisc: pet.model.root.children[0] };
+  };
+  const shares = (blobs, i) => [blobs.each.castShare.getX(i), blobs.each.castShare.getY(i)];
+
+  it('la nuit et sous la pluie aussi, chaque corps proche assombrit le sol', () => {
+    for (const light of [{ sunY: -0.5 }, { clear: 0.02 }, { sunY: 0.01 }]) {
+      const { blobs, game } = scene(light);
+      blobs.update(game);
+      expect(blobs.mesh.visible).toBe(true);
+      expect(blobs.mesh.count).toBe(2);
+      expect(shares(blobs, 0)[1]).toBe(1);
+    }
+  });
+
+  it('au loin : le contact s’efface, puis l’ombre du soleil', () => {
+    const farShares = (o) => {
+      const { blobs, game } = scene(o);
+      blobs.update(game);
+      return blobs.mesh.count > 1 ? shares(blobs, 0) : null; // (les bêtes d'abord, puis la joueuse)
+    };
+    expect(farShares({ away: 17 })[1]).toBeCloseTo(0.5);
+    expect(farShares({ away: 25 })).toEqual([1, 0]);
+    expect(farShares({ away: 33 })).toBeNull();
+  });
+
+  it('le contact remplace les disques flous, qui reviennent quand l’appareil peine, au loin et quand tout s’arrête', () => {
+    const { blobs, game, own, pet, petDisc } = scene();
+    const [before, petBefore] = [own.material.opacity, petDisc.material.opacity];
+    blobs.update(game);
+    for (const { material } of [own, petDisc]) expect(material.visible).toBe(false);
+    gfx.fine.value = 0.5;
+    blobs.update(game);
+    expect(own.material.opacity).toBeCloseTo(before / 2);
+    own.material.opacity = before * 0.8; // (un saut : son modèle l'éclaircit)
+    blobs.update(game);
+    expect(own.material.opacity).toBeCloseTo(before * 0.4);
+    gfx.fine.value = 1;
+    pet.position.x = 40;
+    blobs.update(game);
+    expect(petDisc.material).toMatchObject({ visible: true, opacity: petBefore });
+    blobs.dispose();
+    expect(own.material).toMatchObject({ visible: true, opacity: before * 0.8 });
+  });
+
+  it('dans un nid ou sur une table, plus haut que le sol, le disque reste', () => {
+    const { blobs, game, pet, petDisc } = scene();
+    pet.position.y = 0.12;
+    blobs.update(game);
+    expect(petDisc.material.visible).toBe(true);
+    expect(shares(blobs, 0)[1]).toBe(0);
+  });
+
+  it('le cheval garde le sien, avec l’ombre de ses sabots', () => {
+    const { blobs, game, petDisc } = scene({ species: 'horse' });
+    petDisc.name = 'soleShadows';
+    blobs.update(game);
+    expect(petDisc.material.visible).toBe(true);
+  });
+
+  it('sur un téléphone qui peine, ni contact, ni ombre de nuage : rien n’est dessiné', () => {
+    gfx.fine.value = 0;
+    const { blobs, game, own } = scene({ clear: 0.02 });
+    blobs.update(game);
+    gfx.fine.value = 1;
+    expect(blobs.mesh.visible).toBe(false);
+    expect(own.material.visible).toBe(true);
+  });
+});
+
 describe('un personnage refait', () => {
   it("l'ombre suit le personnage du moment : celui d'avant la bombe ne laisse pas la sienne plantée au sol", () => {
     const [before, after] = [new THREE.Group(), new THREE.Group()];
@@ -205,14 +344,26 @@ describe('un personnage refait', () => {
 });
 
 describe("la matière de l'ombre", () => {
-  it("elle compte les volumes devant le soleil et s'efface dans l'ombre d'un bâtiment", () => {
-    const material = castMaterial({ castData: { value: null }, sunFrame: { value: new THREE.Matrix3() } });
+  const compiled = () => {
+    const material = castMaterial({ castData: { value: null }, sunFrame: { value: new THREE.Matrix3() }, upInSun: { value: null }, sunShare: { value: 0 } });
     const { vertexShader, fragmentShader } = THREE.ShaderLib.shadow;
     const shader = { uniforms: {}, vertexShader, fragmentShader };
     material.onBeforeCompile(shader);
+    return shader;
+  };
+
+  it("elle compte les volumes devant le soleil et s'efface dans l'ombre d'un bâtiment, où reste le contact", () => {
+    const shader = compiled();
     expect(shader.vertexShader).toContain('vCast = gl_InstanceID;');
-    expect(shader.fragmentShader).toContain('opacity * castShade() * inSun');
+    expect(shader.fragmentShader).toContain('vec2( sunShare * inSun, 1.0 - sunShare )');
     expect(shader.fragmentShader).toContain('directionalLightShadows[ 0 ].shadowIntensity');
     expect(shader.uniforms.castData).toBeDefined();
+  });
+
+  it("le contact suit l'aisance de l'appareil sans recompiler, et la boucle s'écrit tour par tour", () => {
+    const shader = compiled();
+    expect(shader.uniforms.uFine).toBe(gfx.fine);
+    expect(shader.fragmentShader).toContain('if (contact > 0.0)');
+    expect(unrollLoops(shader.fragmentShader).match(/texelFetch\(castData/g)).toHaveLength(MAX_PARTS);
   });
 });

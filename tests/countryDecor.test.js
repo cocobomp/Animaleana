@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 import { gfx } from '../src/game/gfx.js';
 import { groundSample } from '../src/game/groundMask.js';
+import { sectorOf } from '../src/game/models/country/sectorBatch.js';
 import { edgeStoneSpots } from '../src/game/models/edgeStones.js';
 import { mountainRelief, RANGES } from '../src/game/models/peaks.js';
 import { addPlaceDecor } from '../src/game/models/placeDecor.js';
@@ -69,6 +70,27 @@ describe('le décor des pays', () => {
       for (const c of world.colliders) expect(Math.hypot(c.x, c.z) + Math.max(c.hw, c.hd)).toBeGreaterThan(26);
     });
   }
+});
+
+describe('le décor par quart d\'horizon', () => {
+  it('ce qui est dans le dos n\'est pas dessiné', () => {
+    const camera = new THREE.PerspectiveCamera(60, 390 / 844, 0.3, 900);
+    const { group } = decorOf('japon');
+    const meshes = [];
+    group.traverse((o) => o.isMesh && meshes.push(o));
+    for (const turn of [0, 1, 2, 3]) {
+      camera.position.set(0, 3, 8);
+      camera.lookAt(Math.sin((turn * Math.PI) / 2) * 50, 2, 8 + Math.cos((turn * Math.PI) / 2) * 50);
+      camera.updateMatrixWorld();
+      const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      expect(meshes.filter((m) => view.intersectsObject(m)).length).toBeLessThan(meshes.length * 0.6);
+    }
+  });
+
+  it('la cour reste d\'un seul bloc', () => {
+    expect(sectorOf(3, -12)).toBe(4);
+    expect([sectorOf(0, 80), sectorOf(80, 0), sectorOf(0, -80), sectorOf(-80, 0)]).toEqual([0, 1, 2, 3]);
+  });
 });
 
 describe('l\'arrivée en voyage', () => {

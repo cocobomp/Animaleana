@@ -1043,7 +1043,7 @@ export class Game {
     this.player.spawn(x, z);
     this.player.heading = turn;
     this.rig.yaw = turn;
-    if (arrival) this.rig.pitch = ARRIVAL_PITCH;
+    if (arrival && !opts.keepView) this.rig.pitch = ARRIVAL_PITCH;
     this.rig.reset();
     // (les animaux du voyage descendent avec toi : un peu devant, sur le côté)
     const beside = arrival && { x: x + Math.sin(turn) * 3.4 - Math.cos(turn) * 1.8, z: z + Math.cos(turn) * 3.4 + Math.sin(turn) * 1.8 };

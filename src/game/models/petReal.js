@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { gfx } from '../gfx.js';
-import { CONTACT_OFFSET } from './contactOffset.js';
+import { CONTACT_LIFT, CONTACT_OFFSET } from './contactOffset.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const smooth = (a, b, x) => {
@@ -408,7 +408,7 @@ export function contactShadow(R, L) {
     map: contactTex, transparent: true, depthWrite: false, opacity: gfx.quality === 'high' ? 0.5 : 0.65, toneMapped: false, ...CONTACT_OFFSET,
   }));
   m.scale.set(R * 3.0, 1, L * 1.45);
-  m.position.y = 0.006;
+  m.position.y = CONTACT_LIFT;
   m.renderOrder = -1;
   m.userData.contactShadow = true;
   return m;

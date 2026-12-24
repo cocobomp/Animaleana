@@ -12,7 +12,7 @@ function readRiderSide(token, i, tokens) {
 
 /** « une tache noire a l'oreille » : « à », sans son accent (mais « il a l'oreille noire »). */
 function fixAt(token, i, tokens) {
-  const place = neighbour(tokens, i, 1);
+  const place = neighbour(tokens, i, 1, [...SMALL, 'whole']); // « a toutes ses pattes »
   const isPlace = place?.kind === 'zone' && !place.isMarking; // mais « sa patte a une chaussette »
   return token.typed === 'a' && tokens[i - 1]?.kind !== 'subject' && isPlace ? { kind: 'on', isAt: true } : token;
 }

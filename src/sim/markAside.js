@@ -40,7 +40,8 @@ function skipOthers(token, i, tokens) {
 
 /** « il s'appelle Blanche », « un harnais rouge » : jusqu'à la suite de la phrase, ce n'est pas la couleur de son poil. */
 function skipAside(token, i, tokens) {
-  const isEnd = ({ kind, isPronoun }) => ['stop', 'and', 'but'].includes(kind) || isPronoun;
+  const isEnd = ({ kind, isPronoun }, at) => ['stop', 'and', 'but'].includes(kind) || isPronoun
+    || (kind === 'article' && tokens[at - 1]?.kind === 'colour'); // « un manteau rouge le ventre blanc »
   const start = tokens.slice(0, i + 1).map(isEnd).lastIndexOf(true) + 1;
   const isBefore = token.kind === 'colour' && token.isEnglish && tokens[i + 1]?.isAside; // « a red blanket »
   return isBefore || tokens.slice(start, i).some(({ isAside }) => isAside) ? [] : token;

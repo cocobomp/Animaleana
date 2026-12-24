@@ -28,7 +28,9 @@ const PLACE_PRONOUNS = ['il', ...MARK_PRONOUNS];
 function describe(heads) {
   const has = (key) => heads.some((head) => head[key]);
   const [first, last] = [heads[0], heads.at(-1)];
-  const [zones, colours] = ['zone', 'colour'].map((kind) => heads.filter((head) => head.kind === kind));
+  const isRepeated = (head, i) => heads.findIndex(({ color, tone }) => color === head.color && tone === head.tone) < i; // « blanc, les pattes blanches »
+  const zones = heads.filter(({ kind }) => kind === 'zone');
+  const colours = heads.filter((head, i) => head.kind === 'colour' && !isRepeated(head, i));
   const size = heads.map((head) => head.size).filter(Boolean).at(-1);
   // « toute l'oreille » en grand, « le bout de l'oreille » en petit.
   const saidSize = size ?? ((has('isWhole') && 'l') || (has('isSmallTip') && 's') || undefined);
@@ -76,7 +78,7 @@ function findPlace(part, before) {
   const isSamePlace = part.isCoat ? before.isRemoved && (!before.isNone || isAboutPlace(part, before)) : isIs || before.isRemoved;
   if (!before.zones.length || !isSamePlace) return;
   part.zones = before.zones;
-  before.isIgnored = before.isRemoved || isIs;
+  before.isIgnored = part.colours.some(({ color, eye }) => color || eye); // « pas noir, rose » : au moins, pas noir
 }
 
 /** « … et sur le dos », « pas sur la droite » : la couleur est celle qu'on vient de dire, sauf si c'est celle de sa robe. */
@@ -100,13 +102,22 @@ function findMark(part, before) {
 function readException(part, before) {
   const isLeftOut = part.isRemoved && !part.colours.length && before.zones.some(({ count }) => count); // « 3 balzanes, pas devant à droite »
   if (!part.first.isExcept && !isLeftOut) return;
-  if (before.isRemoved) {
-    before.isIgnored = true;
+  const isNothing = !before.zones.length && !before.isCoat; // « des taches partout sauf sur la tête » : le jeu demandera où
+  if (before.isRemoved || isNothing) {
+    before.isIgnored = before.isRemoved;
     part.isIgnored = true;
   } else {
     part.isRemoved = !part.colours.length && !before.isCoat;
     if (part.isRemoved) before.zones.forEach((zone) => { zone.count = undefined; }); // « trois balzanes sauf devant à droite » : toutes, sauf elle
   }
+}
+
+/** « c'est marron, pas noir, la tache du dos » : l'endroit, dit à la fin, est celui de la couleur d'avant. */
+function placeBefore(part, before) {
+  const [colour] = before.filter(({ zones, colours, isRemoved }) => !zones.length && colours.length && !isRemoved);
+  if (!colour || !part.isKnownMark || part.colours.length || part.isRemoved || !before.at(-1).isRemoved) return;
+  Object.assign(colour, { zones: part.zones, isCoat: false, isKnownMark: true });
+  part.isIgnored = true;
 }
 
 /** « la queue est blanche au bout » : la queue annonce seulement l'endroit, elle n'attend pas de couleur. */
@@ -130,6 +141,7 @@ function relate(part, i, parts) {
   readException(part, before);
   colourThem(part, parts.slice(0, i));
   findPlace(part, before);
+  if (i === parts.length - 1) placeBefore(part, parts.slice(0, i));
   findColour(part, before);
   findMark(part, before);
 }

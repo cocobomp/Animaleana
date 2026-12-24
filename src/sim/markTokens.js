@@ -7,7 +7,7 @@ const MAX_LENGTH = 300;
 const CODE = /<[a-z!/?]|[{}]|\(\)|=>|==|=["']|:\/\//i;
 const WORDS_AND_SIGNS = /\^?[a-z0-9]+|[.,;:!?\n&+=]/g;
 /** Une majuscule au milieu d'une phrase, peut-être un prénom : marquée d'un « ^ » avant de passer en minuscules. */
-const CAPITALS = /(?<=[^\s.!?\n] ?)\p{Lu}(?=\p{Ll})/gu;
+const CAPITALS = /([^\s.!?] ?)(\p{Lu}\p{Ll})/gu;
 const SIGNS = {
   ',': { kind: 'stop' }, '&': { kind: 'and' }, '+': { kind: 'and' }, ':': { kind: 'is' }, '=': { kind: 'is' },
 };
@@ -21,6 +21,7 @@ const EXPRESSIONS = [
   [/\b(?:dont|do(?:e?s|se)nt)(?= (?:have|put|want|paint|make|add|need|get)\b)/g, 'not'],
   [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?|il |elle )e(?:st|tait)\b/g, 'au lieu de'],
   [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
+  [/\ben forme d['’e] ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
   [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
   [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
@@ -32,7 +33,7 @@ const NOUNS = ['zone', 'mark', 'other', 'tip'];
 
 /** Sans accents ni majuscules ; mais « à » n'est pas « a », « lé » veut dire « les », « cé » « c'est », et « don't » « do not ». */
 function plain(text) {
-  return text.replaceAll('^', ' ').replace(CAPITALS, '^$&').toLowerCase()
+  return text.replaceAll('^', ' ').replace(CAPITALS, '$1^$2').toLowerCase()
     .replace(/(^|\s)à(?=\s)/g, '$1au')
     .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
     .replace(/(^|\s)([dls])[éè](?=\s)/g, '$1$2es')

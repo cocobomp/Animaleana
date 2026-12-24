@@ -107,6 +107,8 @@ function placeMarking(state, token) {
     isMany: named.isMany || next.isMany || token.isMany, // « une chaussette à chaque patte »
     usual: named.usual ?? token.usual,
     isMarking: named.isMarking || token.isMarking,
+    isOnly: named.isOnly || next.isOnly, // « ses chaussettes sont seulement derrière »
+    isSettled: !since.length,
   });
   if (isPlaced) { // « avec une étoile blanche sur le front » se lit comme « avec une tache blanche sur le front »
     const { isAnd, isWith, isCut, isBut } = named;

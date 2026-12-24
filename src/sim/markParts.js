@@ -38,7 +38,8 @@ function linkCost(before, head) {
     if (head.kind === 'colour') return COST.layered + (head.hasMark ? COST.newMark : 0);
     return (head.hasMark ? Infinity : 0) + (head.isAnd ? 0 : COST.gap);
   }
-  if (head.usual && !isPlaced(head) && (head.isApart || !before.isEnglish)) return Infinity; // « bai, trois balzanes » : elles sont blanches
+  // « bai trois balzanes », « bai liste en tête » : elles sont blanches
+  if (head.usual && (!isPlaced(head) || head.isSettled) && (head.isApart || !before.isEnglish)) return Infinity;
   if (head.kind === 'zone' && head.isHas && !isPlaced(head) && !before.isEnglish) return Infinity; // « mon akita roux a le ventre blanc »
   const isMisplaced = head.kind === 'zone' && !isPlaced(head) && !head.isRemoved && (!before.isEnglish || head.hasArticle || head.isApart);
   const isNewMark = head.hasMark && (!head.isHas || head.isClause); // mais « l'oreille a une tache noire »

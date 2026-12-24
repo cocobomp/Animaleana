@@ -139,7 +139,9 @@ function remove(part, { marks, added }) {
   const found = read.orders.flatMap((order) => (order.zone ? marksAt(marks, order, isEvery).map((mark) => ({ ...order, zone: mark.zone })) : [order]));
   if (found.length) return { orders: found };
   // « blanche derrière mais pas devant » : devant, il n'y a rien à enlever ; mais « toutes blanches sauf devant ».
-  const isElsewhere = added.length > 0 && !added.some((spot) => read.orders.some((order) => isSameLimb(spot, order) && isMet(spot, order)));
+  // « les pieds blancs mais pas la jambe » : là non plus.
+  const isIn = (spot, order) => isSameLimb(spot, order) && isMet(spot, order) && !(legOf(spot)[2] === 'paw' && legOf(order)[2] === 'leg');
+  const isElsewhere = added.length > 0 && !added.some((spot) => read.orders.some((order) => isIn(spot, order)));
   return isDenied(part) && isElsewhere ? { orders: [] } : read;
 }
 
@@ -179,12 +181,13 @@ function isRecolouring(part, { isFix, isCopy, isGoingOn, isMarkSaid, isEvery }) 
 }
 
 /** « change la joue en blanc », « non, c'est la droite qui est noire » : la marque qui y est déjà, ou celle qui était du mauvais côté. */
-function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial }) {
+function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial, isRemoving }) {
   const read = readPart(part);
   // « la tache noire est sur le dos », « … plutôt sur le dos » : et pas là où elle est
   const isMoved = part.isKnownMark && part.zones.length > 0 && (part.zones[0].isIs || (isFix && !marksOf(part, marks).length));
-  if (isMoved && !isDenial && !isCopy) {
-    const moved = meant.filter((mark) => part.colours.some(({ color }) => isColoured(mark, color)));
+  if ((isMoved || (!isRemoving && part.usual.some(({ isOnly }) => isOnly))) && !isDenial && !isCopy) {
+    const colours = [...part.colours.map(({ color }) => color), ...part.usual.map(({ usual }) => usual)];
+    const moved = meant.filter((mark) => colours.some((color) => isColoured(mark, color)));
     return { ...read, orders: [...moved.map(takeOff), ...read.orders] };
   }
   if (isCopy || part.isNewMark || !(isFix || isPut)) return read;
@@ -222,10 +225,11 @@ export function readCorrections(parts, { marks, words, isUndone }) {
   const isEvery = isMarkSaid(true); // « les taches »
   const talk = {
     marks, meant: findMeant(marks, parts, isEvery), added: [], isDenial: parts.some(isDenied), isFix: has('isFix') || parts.some(isDenied),
-    isCopy: has('isCopy'), isAlike: has('isAlike'), isPut: words.some(({ kind }) => kind === 'put'),
+    isRemoving: parts.some(({ isRemoved }) => isRemoved), isCopy: has('isCopy'), isAlike: has('isAlike'), isPut: words.some(({ kind }) => kind === 'put'),
     isEvery, isMarkSaid: isEvery || isMarkSaid(false),
   };
-  talk.isReplaced = parts.some((part) => isPlaceOnly(part, talk.isAlike) || isRecolouring(part, talk));
+  const isPaintable = ({ colours }) => !colours.length || colours.some(({ color }) => color); // « pas noir, rose » : au moins, pas noir
+  talk.isReplaced = parts.some((part) => isPlaceOnly(part, talk.isAlike) || (isRecolouring(part, talk) && isPaintable(part)));
   if (isUndone) return [{ orders: talk.meant.map(takeOff) }];
   const places = parts.filter((part) => isPlaceOnly(part));
   const isPlaced = words.some((word) => word.isSwap && word.isFix) && places.length === 1 && !places[0].zones[0].isMany; // « swap it to the right »

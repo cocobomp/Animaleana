@@ -90,9 +90,12 @@ function readPut(state) {
 /** Un mot inconnu : on ne parle plus de l'animal, sauf dans « il est beau et noir » (mais pas « afraid of the black cat »). */
 function readUnknown(state) {
   const { next, tokens, at } = state;
+  const before = tokens[at - 1];
+  const after = upcoming(state)?.kind;
+  const isBreed = before?.kind === 'subject' && !before.isPronoun && after === 'colour'; // « un chat européen gris »
   if (next.who && next.isOf) next.isOf = false; // « le chat de mamie est noir »
-  else if (tokens[at - 1]?.kind !== 'is' || upcoming(state)?.kind === 'of') next.who = undefined;
-  if (tokens[at - 1]?.kind === 'size' && tokens[at - 2]?.isOwn) next.size = undefined; // « mon petit garçon »
+  else if (!isBreed && (before?.kind !== 'is' || after === 'of')) next.who = undefined;
+  if (before?.kind === 'size' && !next.isCompared && after !== 'colour') next.size = undefined; // « mon petit garçon », « petite précision »
   Object.assign(next, { degree: undefined, isWorn: false });
   forgetArticle(next);
 }
@@ -101,6 +104,7 @@ function readUnknown(state) {
 function readMark(state, { isLine, size, isMany }) {
   const { next, tokens, at } = state;
   readNewSentence(state);
+  if (next.hasArticle && !next.isNew && !next.isOn && !next.isOf) endNot(state); // « marron, pas noir, la tache du dos »
   const before = tokens[at - 1];
   const isAfterColour = before?.kind === 'colour' && before.isEnglish; // « a black spot »
   const isAfterPlace = before?.kind === 'zone' && before.isEnglish; // « the ear patch »
@@ -120,11 +124,11 @@ function markCoat({ heads }) {
 /** Ce qui peut précéder son animal : « c'est un chat noir », « j'ai un chat noir », « i have a black cat ». */
 const PRESENTING = ['c', 'j', 'nous', 'i', 'we'];
 
-/** « mon chat noir », « j'ai un chat noir », mais pas « il a peur du chat noir », ni « j'ai vu un chat noir ». */
-function isThePet({ tokens, at }) {
+/** « mon chat noir », « j'ai un chat noir », mais pas « il a peur du chat noir », ni « j'ai vu un chat noir », ni « I have brown hair ». */
+function isThePet({ tokens, at }, { kind: thing }) {
   const start = tokens.slice(0, at).map(({ kind, typed }) => kind === 'stop' || typed === 'que').lastIndexOf(true) + 1; // « elle dit que… »
   const before = tokens.slice(start, at);
-  const isPresented = before.every(({ kind, typed }) => PRESENTING.includes(typed) || !['unknown', 'forgot'].includes(kind));
+  const isPresented = before.every(({ kind, typed }) => (thing !== 'coat' && PRESENTING.includes(typed)) || !['unknown', 'forgot'].includes(kind));
   return isPresented || !!neighbour(tokens, at, -1, ['size', 'colour', 'tone', 'filler', 'subject'])?.isOwn; // mais « ma sœur veut un chat noir »
 }
 
@@ -139,7 +143,10 @@ function isAboutMark({ tokens, at }, { typed }) {
 /** L'animal ou son poil : la couleur qui suit (ou l'adjectif anglais qui précède) est celle de sa robe. (« elles » : ses oreilles.) */
 function readSubject(state, token) {
   const before = state.tokens[state.at - 1];
-  if (isAboutMark(state, token)) return;
+  if (isAboutMark(state, token)) {
+    endRemove(state); // « efface cette tache, elle… »
+    return;
+  }
   if (state.next.isOf && lastHead(state)?.kind === 'zone') { // « les pattes de mon chat » : on parle toujours des pattes
     state.next = {};
     return;
@@ -151,7 +158,7 @@ function readSubject(state, token) {
   if (token.isPronoun && !['qu', 'que', 'that'].includes(before?.typed)) endRemove(state);
   const isMany = !!token.isMany || state.tokens[state.at + 1]?.typed === 'sont'; // « ses pattes elle sont noires »
   state.next.isThey = !!token.isPronoun && isMany;
-  const isIt = token.isPronoun ? !isMany : isThePet(state);
+  const isIt = token.isPronoun ? !isMany : isThePet(state, token);
   const who = token.isPronoun ? token.typed : 'animal';
   if (isIt && !token.isPronoun && before?.kind === 'colour') markCoat(state); // « a black cat »
   state.next.who = isIt ? who : undefined;
@@ -216,7 +223,9 @@ function isBackground(state, { isEnglish }) {
   const { heads, next, tokens, at } = state;
   const last = lastHead(state);
   const after = upcoming(state, ['tone', 'side', 'end'])?.kind;
-  if (isEnglish) return (next.isOn || next.isAround) && (last?.hasMark || last?.isMarking) && after === 'zone';
+  const isOnMark = last?.hasMark || last?.isMarking;
+  if (isEnglish) return (next.isOn || next.isAround) && isOnMark && after === 'zone';
+  if (next.isOn && isOnMark && after === 'of') return true; // « une tache noire dans le blanc de son ventre »
   const isAfterPlace = ['zone', 'side', 'end'].includes(tokens[at - 1]?.kind);
   return isAfterPlace && last?.isOn && heads.at(-2)?.hasMark && after !== 'on'; // mais « … sur le front, blanche sur le dos »
 }

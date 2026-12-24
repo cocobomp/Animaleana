@@ -218,7 +218,7 @@ const SHAPES = [
 // isStory : ce qu'on lui fait (« caresse son oreille ») ; isPerson : pareil, s'il s'agit d'elle (« ma sœur a les yeux bleus », mais « le chat de ma sœur a les yeux bleus »).
 const OTHER_WORDS = [
   [{ kind: 'unknown', isAside: true }, 'appelle appele apelle nomme nom prenom quoi', 'name named called what'],
-  [{ kind: 'unknown', isAside: true }, 'balle ballon harnais selle couverture ruban noeud', 'ball harness blanket ribbon'],
+  [{ kind: 'unknown', isAside: true }, 'balle ballon harnais selle couverture manteau ruban noeud', 'ball harness blanket ribbon'],
   [{ kind: 'unknown', isAside: true }, 'mange manger boue neige peur montre montrer tourne tourner', 'eat eats eating ate mud afraid scared show turn'],
   [{ kind: 'unknown', isAside: true }, 'coussinet coussinets griffe griffes', 'pad pads claw claws'],
   [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash ride hug nap'],

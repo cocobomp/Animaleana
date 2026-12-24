@@ -268,7 +268,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     tmp.decompose(b.position, b.quaternion, b.scale);
   }
   const hands = real ? curlFingers(skeleton, boneRest) : null;
-  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp || gfx.msaa) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
+  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   const hairEdge = real?.tint && mats.hair ? softHairEdge(mats.hair) : null;
   const lod = bodyLevels(meshes, levelsFor(look, !!real), mats, hairEdge);
   a.root.add(lod);
@@ -424,7 +424,7 @@ function realLids(skeleton) {
 }
 
 /** Matières d'un personnage réaliste : celles du GLB (textures partagées, jamais libérées avec lui). */
-function realMaterials(src, tint, isSmooth) {
+function realMaterials(src, tint, isOnPage) {
   const out = {};
   for (const [k, m] of Object.entries(src)) {
     if (tint) {
@@ -437,9 +437,9 @@ function realMaterials(src, tint, isSmooth) {
     out[k] = k === 'body' && c.map ? clothMaterial(c) : c;
   }
   // Mèches : bords fondus par l'anticrénelage, au lieu de marches d'escalier (celles des ados ont leur frange).
-  if (out.hair && !tint && isSmooth) {
+  if (out.hair && !tint && (isOnPage || gfx.msaa)) {
     out.hair.alphaToCoverage = true;
-    keepFrameAlpha(out.hair);
+    if (!isOnPage) keepFrameAlpha(out.hair); // (l'écran du personnage, lui, est posé sur la page : il a besoin de cet alpha)
   }
   out.skin ??= out.body;
   return out;

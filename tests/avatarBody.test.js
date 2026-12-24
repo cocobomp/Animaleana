@@ -268,11 +268,18 @@ describe('personnages réalistes (Microsoft Rocketbox)', () => {
     hair.bind(body.skeleton);
     try {
       gfx.msaa = true;
-      const a = mockAvatar();
-      attachAvatarBody(a, LOOK, null, gltf);
-      const m = a.body.materials.hair;
+      const hairOf = (look) => {
+        const a = mockAvatar();
+        attachAvatarBody(a, look, null, gltf);
+        return a.body.materials.hair;
+      };
+      const m = hairOf(LOOK);
       expect(m.alphaToCoverage).toBe(true);
       expect([m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha]).toEqual([THREE.OneFactor, THREE.ZeroFactor, THREE.ZeroFactor, THREE.OneFactor]);
+      // Écran du personnage : toile transparente posée sur la page, les mèches y gardent leur alpha.
+      const page = hairOf({ ...LOOK, closeUp: true });
+      expect(page.alphaToCoverage).toBe(true);
+      expect(page.blending).toBe(THREE.NormalBlending);
     } finally {
       gfx.msaa = msaa;
     }

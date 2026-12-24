@@ -90,6 +90,15 @@ describe('ombres fixes du téléphone', () => {
     expect(redone(5000)).toBe(false);
   });
 
+  it('la carte couvre toute l\'étendue voulue dès le départ, pas les 5 m de three.js', () => {
+    const sun = new THREE.DirectionalLight();
+    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
+    const renderer = { shadowMap: { render() {} } };
+    new shadowsMod.StillShadows(renderer, { group: new THREE.Group(), colliders: [], sun });
+    const edge = new THREE.Vector3(29, 0, -50).applyMatrix4(sun.shadow.camera.projectionMatrix);
+    expect(Math.abs(edge.x)).toBeLessThan(1);
+  });
+
   it('seul le décor porte une ombre, et tout est remis visible ensuite', () => {
     const { drawn, renderer, world } = setup();
     const scene = new THREE.Scene();

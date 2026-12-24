@@ -26,7 +26,7 @@ export const TOWN_FR = tied({
   town_arrive: 'Arriver',
   town_view: 'Changer de vue',
   town_horn: 'Klaxonner',
-  town_drive: 'Pose ton pouce : vers le haut tu accélères, vers le bas tu ralentis.',
+  town_drive: 'Glisse ton pouce vers le haut : tu vas plus vite !',
   // Les passants : ce qu'ils disent, ta réponse, leur dernier mot.
   town_say_breed: "Oh, qu'il est mignon ! C'est quoi comme race ?",
   town_say_breed_f: "Oh, qu'elle est mignonne ! C'est quoi comme race ?",
@@ -76,7 +76,7 @@ export const TOWN_EN = {
   town_arrive: 'Arrive',
   town_view: 'Change view',
   town_horn: 'Honk',
-  town_drive: 'Put your thumb down: up to speed up, down to slow down.',
+  town_drive: 'Slide your thumb up to go faster!',
   town_say_breed: "Oh, he's so cute! What breed is he?",
   town_say_breed_f: "Oh, she's so cute! What breed is she?",
   town_re_breed: '{breed}!',

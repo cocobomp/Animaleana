@@ -125,3 +125,17 @@ export function keepFrameAlpha(m) {
   m.blendDstAlpha = THREE.OneFactor;
   return m;
 }
+
+const keepsFrameAlpha = (m) => m.blending === THREE.CustomBlending && m.blendSrcAlpha === THREE.ZeroFactor;
+
+/**
+ * Photo sur fond transparent (vignettes, fiches) : aucun alpha n'y est posé d'avance, une matière de keepFrameAlpha y
+ * serait invisible. Le temps de la photo, ses bords sont découpés net, comme sur téléphone, et elle écrit un alpha plein.
+ * Renvoie de quoi la remettre comme avant (l'objet photographié peut être celui du jeu).
+ */
+export function writeAlpha(object) {
+  const soft = new Set();
+  object.traverse((o) => [o.material].flat().forEach((m) => m && keepsFrameAlpha(m) && soft.add(m)));
+  soft.forEach((m) => Object.assign(m, { blending: THREE.NormalBlending, alphaToCoverage: false, needsUpdate: true }));
+  return () => soft.forEach((m) => Object.assign(keepFrameAlpha(m), { alphaToCoverage: true, needsUpdate: true }));
+}

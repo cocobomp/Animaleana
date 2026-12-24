@@ -12,6 +12,7 @@ import { beam, hay, painted, PAINT, plain, rod, roofing, roundBale, wood as wood
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
 import { facadeMaterial } from './facade.js';
+import { bounceInShade } from './shadeBounce.js';
 import { roofSnowEdges, snowEdgeMaterial, snowLedge } from './snowEdges.js';
 import { windowGlass } from './windowGlass.js';
 
@@ -145,7 +146,7 @@ function materials({ wall, roof, wallTex, roofTex, doorColor, shutters, trimColo
   const M = {
     wall: photo(WALL_PHOTO[wallTex] ?? 'plaster', wall, { rotate: planks }) ?? mat(wall, 0.9, wallSurf),
     stone: photo('stone', 0xb3aa9b) ?? mat(0xd8d2c8, 0.95, surface('stone', stoneTexture(), 1, 1, 0, 0.9)),
-    trim: mat(trimColor, 0.7),
+    trim: bounceInShade(mat(trimColor, 0.7)),
     roof: photo(ROOF_PHOTO[roofTex] ?? 'slate', roof, { relief: 1.1, roughness: roofTex === 'turf' ? 1 : 0.75 })
       ?? mat(roof, 0.8, surface('roof-slate', roofTexture(roofTex === 'tiles' ? 'tiles' : 'slate'), 0.5, 0.5, Math.PI / 2, 0.8)),
     ridge: mat(new THREE.Color(roof).multiplyScalar(0.8).getHex(), 0.7),

@@ -13,3 +13,15 @@ export const shadeBounce = (upright) => `{
   iblIrradiance = mix(iblIrradiance, dot(iblIrradiance, luma) * fromGround, share);
 }
 #include <lights_fragment_end>`;
+
+// Les planches de rive et les encadrements sont presque tous dressés.
+const BOARDS_UPRIGHT = '0.85';
+
+/** Boiserie unie (encadrements, bandeaux, planches de rive) : à l'ombre, la même lumière que le mur qui la porte. */
+export function bounceInShade(material) {
+  material.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', shadeBounce(BOARDS_UPRIGHT));
+  };
+  material.customProgramCacheKey = () => 'shade-bounce';
+  return material;
+}

@@ -61,7 +61,8 @@ varying vec3 vFace;
 float gDamp;`;
 const STONE_COLOUR = `#include <color_fragment>
 vec3 face = abs(normalize(vFace));
-vec2 flat2 = face.y > 0.6 ? vStone.xz : (face.x > face.z ? vStone.zy : vStone.xy);
+vec2 flat2 = face.x > face.z ? vStone.zy : vStone.xy;
+if (face.y > 0.6) flat2 = vStone.xz;
 vec4 big = texture2D(tGrain, flat2 * 0.11);
 vec4 grain = texture2D(tGrain, flat2 * 0.55 + 0.3);
 float stoneTone = 0.55 + big.g * 0.5 + (grain.g - 0.47) * 0.7;

@@ -131,7 +131,9 @@ export function endRemove(state) {
   const { scope, heads, tokens, at } = state;
   const last = heads.at(-1);
   const said = tokens.slice(0, at);
-  const isElse = last?.isReminder && said.slice(said.map(({ kind }) => kind).lastIndexOf('remove')).some(({ kind }) => kind === 'unknown'); // « enlève sa laisse »
+  const removed = said.slice(said.map(({ kind }) => kind).lastIndexOf('remove'));
+  const isThing = ({ kind }, i) => kind === 'unknown' && removed[i - 1]?.kind === 'article'; // « enlève sa laisse »
+  const isElse = last?.isReminder && removed.some(isThing) && !removed.some(({ kind }) => kind === 'mark');
   if (last && !isElse && scope && !scope.isShort) {
     Object.assign(last, { isRemoved: true, isNone: true });
     state.next = {};

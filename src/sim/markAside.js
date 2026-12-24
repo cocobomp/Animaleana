@@ -1,7 +1,7 @@
 // Ce qui ne parle pas de son poil : les gens et leurs noms (« ma sœur a les yeux bleus », « chez Blanche »), le sien
 // (« il s'appelle Caramel »), les autres animaux (« les chats noirs »), ce qu'il porte ou ce qu'il mange. (src/sim/markIdioms.js)
 
-import { SMALL, applyRules, neighbour } from './markRules.js';
+import { SMALL, applyRules, isPlace, neighbour } from './markRules.js';
 
 const STARTS = ['a', 'has', 'est', 'is'];
 /** Ce qui peut précéder un prénom, mais pas une couleur : « chez Blanche », « avec Caramel », « docteur Roux ». */
@@ -9,8 +9,9 @@ const BEFORE_NAME = ['unknown', 'and', 'on', 'forgot'];
 
 const isStart = (tokens, i) => !!tokens[i - 1]?.isHard || tokens.slice(0, i).every(({ kind }) => kind === 'filler'); // « alors Blanche est… »
 
-/** « ma sœur a les yeux bleus » : ce n'est pas l'animal ; mais « le chat de ma sœur a… », « my sister's cat has… ». */
+/** « ma sœur a les yeux bleus » : ce n'est pas l'animal ; mais « le chat de ma sœur a… », « frère, il a… ». */
 function skipPerson(token, i, tokens) {
+  if (token.isCall && neighbour(tokens, i, -1, ['size'])?.kind !== 'article') return [];
   const after = tokens[tokens[i + 1]?.kind === 'colour' ? i + 2 : i + 1]; // « ma sœur Blanche a… »
   const isSaid = ['is', 'has'].includes(after?.kind) && after.typed !== 's';
   return token.isPerson && isSaid && neighbour(tokens, i, -1, [...SMALL, 'size'])?.kind !== 'subject' ? { ...token, isAside: true } : token;
@@ -26,6 +27,17 @@ function skipMine(token, i, tokens) {
   if (isStolen) return { ...token, kind: 'unknown', isAside: true }; // « il a volé une chaussette rouge »
   const isOwned = (token.isEveryday && isMine) || (isMyBody && tokens[i - 1].typed !== 'une');
   return isOwned && !before.some(({ kind }) => kind === 'subject') ? { ...token, kind: 'unknown', isAside: true } : token;
+}
+
+/** « le dos de Caramel est noir », « Ginger's back », « mon chat Chaussette a… » : le nom de l'animal, et non une couleur ou une marque. */
+function skipOwner(token, i, tokens) {
+  const isName = (word) => word?.kind === 'colour' || word?.isMarking;
+  const [before, next] = [tokens[i - 1], tokens[i + 1]];
+  if (token.typed === 's' && isName(before) && next?.kind === 'zone') return [];
+  const isOwner = next?.typed === 's' && tokens[i + 2]?.kind === 'zone';
+  const isOf = before?.typed === 'de' && isPlace(tokens[i - 2]) && (token.isCapital || ['is', 'has'].includes(next?.kind));
+  const isPet = token.isMarking && before?.kind === 'subject' && ['a', 'has', 'est', 'is'].includes(next?.typed);
+  return isName(token) && (isOwner || isOf || isPet) ? [] : token;
 }
 
 /** « ma sœur Ginger », « chez Blanche » : un prénom. */
@@ -77,6 +89,16 @@ function skipItsName(token, i, tokens) {
   return isName && tokens[i - 1]?.kind === 'subject' && ['is', 'has'].includes(tokens[i + 1]?.kind) ? [] : token;
 }
 
+/** « Rex est noir », « Luna has… », « Chaussette a… » : un mot sans article en tête de phrase, c'est le nom de l'animal. */
+const NOT_NAMES = ['y', 'c', 'ceci', 'lequel', 'laquelle', 'ou', 'quand', 'comment', 'there', 'here', 'where', 'why', 'how', 'who', 'something', 'someone', 'which'];
+function readItsName(token, i, tokens) {
+  const [next, after] = tokens.slice(i + 1);
+  if (!isStart(tokens, i)) return token;
+  const isWord = STARTS.includes(next?.typed) && token.kind === 'unknown' && !token.isPerson && !token.isFix && !NOT_NAMES.includes(token.typed);
+  const isOwner = ['a', 'has'].includes((next?.isPronoun ? after : next)?.typed) || (next?.typed === 'is' && /s$/.test(token.typed)); // « Socks is black »
+  return isWord || (token.isMarking && isOwner) ? { kind: 'subject' } : token; // mais « liste est trop large »
+}
+
 /** « Caramel a le dos noir » : une couleur en tête de phrase, qui « a » ou « est » d'une autre, c'est l'animal. */
 function readPetName(token, i, tokens) {
   const isThis = tokens[i + 1]?.typed === 'c' && tokens[i + 2]?.kind === 'is'; // « Roux c'est mon voisin »
@@ -112,7 +134,7 @@ export function isStory(words) {
   return words.some((word, i) => word.isStory || isDone(i) || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
 }
 
-const RULES = [skipPerson, skipName, skipMine, skipOthers, skipNight, skipClothes, skipAside, skipItsName, readPetName, readColouredPet];
+const RULES = [skipOwner, skipPerson, skipName, skipMine, skipOthers, skipNight, skipClothes, readItsName, skipItsName, skipAside, readPetName, readColouredPet];
 
 /** Les mots d'une phrase, sans ce qui se dit de quelqu'un ou de quelque chose d'autre. */
 export const settleAside = (tokens) => applyRules(tokens, RULES);

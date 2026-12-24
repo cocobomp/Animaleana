@@ -171,9 +171,11 @@ const PRESENTING = ['c', 'j', 'nous', 'i', 'we'];
 /** « mon chat noir », « j'ai un chat noir », mais pas « il a peur du chat noir », ni « j'ai vu un chat noir », ni « I have brown hair ». */
 function isThePet({ tokens, at }, { kind: thing }) {
   const isCompared = tokens.slice(0, at).some(({ kind }) => kind === 'degree'); // « il court plus vite que le chat noir »
-  const start = tokens.slice(0, at).map(({ kind, typed }) => kind === 'stop' || (typed === 'que' && !isCompared)).lastIndexOf(true) + 1; // « elle dit que… »
-  const before = tokens.slice(start, at);
-  const isPresented = before.every(({ kind, typed }) => (thing !== 'coat' && PRESENTING.includes(typed)) || !['unknown', 'forgot'].includes(kind));
+  // « elle dit que… », « … et le reste blanc »
+  const isEnd = ({ kind, typed }) => kind === 'stop' || (typed === 'que' && !isCompared) || (thing === 'coat' && ['and', 'but'].includes(kind));
+  const start = tokens.slice(0, at).map(isEnd).lastIndexOf(true) + 1;
+  const isPresenting = ({ kind, typed }, i) => kind === 'unknown' && (PRESENTING.includes(typed) || i === 0); // « voici un chat noir »
+  const isPresented = tokens.slice(start, at).every((word, i) => (thing !== 'coat' && isPresenting(word, i)) || !['unknown', 'forgot'].includes(word.kind));
   return isPresented || !!neighbour(tokens, at, -1, ['size', 'colour', 'tone', 'filler', 'subject'])?.isOwn; // mais « ma sœur veut un chat noir »
 }
 

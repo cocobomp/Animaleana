@@ -27,9 +27,9 @@ const ZONES = [
   [zone('blaze', { isMarking: true, usual: 'white', isEveryday: true }), 'liste', ''],
   [zone('blaze', { isMarking: true, usual: 'white' }), '', 'blaze'],
   [zone('blaze', { isMarking: true, usual: 'white', size: 'l' }), 'belleface', 'baldface'],
-  [zone('muzzle'), 'museau nez truffe moustache babine bouche levre naseau narine mufle gueule', 'muzzle nose snout mouth whisker lip nostril'],
+  [zone('muzzle'), 'museau nez truffe babine bouche levre naseau narine mufle gueule', 'muzzle nose snout mouth whisker lip nostril'],
   [zone('muzzle', { isMarking: true, usual: 'white' }), 'ladre buvant', 'snip'],
-  [zone('muzzle', { isMarking: true }), 'masque', 'mask'],
+  [zone('muzzle', { isMarking: true }), 'masque moustache', 'mask'],
   [zone('eye', { isAround: true, isMarking: true }), 'sourcil', 'eyebrow'],
   [zone('chin'), 'menton gorge barbe barbiche barbichette', 'chin throat beard goatee'],
   [zone('head'), 'tete visage figure face crane frimousse bouille', 'head hed face'],
@@ -107,7 +107,7 @@ const SIZES = [
   [size('s', { isCompared: true }), 'reduis reduire retrecis rapetisse diminue diminuer', 'smaller shorter thinner narrower shrink'],
   [size('l', { isCompared: true }), 'agrandis agrandir grossis elargis', 'bigger larger longer wider enlarge'],
   [{ kind: 'whole' }, 'tout tou toute tous tt tte entier entiere entierement completement', 'all whole entire entirely completely'],
-  [{ kind: 'whole', isEverywhere: true }, 'partout', 'everywhere everything'],
+  [{ kind: 'whole', isEverywhere: true }, 'partout zain', 'everywhere everything'], // (« noir zain » : sans une tache)
   // degree : « plus grand » va dans le sens du mot, « trop grand » dans l'autre.
   [{ kind: 'degree', degree: 1 }, 'plus plu pluss plusse encore', 'more'],
   [{ kind: 'degree', degree: -1 }, 'trop tro trot trp moins', 'too less'],
@@ -163,7 +163,8 @@ const SMALL_WORDS = [
   [{ kind: 'filler' }, 'tricolore bicolore faire peindre peux peut pouvez pourrai pourrais pourrait pourriez devrais', 'can could would should must'],
   [{ kind: 'filler' }, 'alors moi ca cela dernier derniere', 'last'],
   // Des mots de politesse ou d'hésitation : la phrase se lit sans eux.
-  [{ kind: 'silent' }, 'euh heu ben bah donc oui ok okay bonjour salut coucou ecoute attends stp svp merci voila hein genre bref mdr lol', 'well yes yeah hello hi hey um uh please pls plz thanks thank thx'],
+  [{ kind: 'silent' }, 'euh heu ben bah donc oui ouais ok okay bonjour salut coucou ecoute attends stp svp merci voila hein genre bref mdr ptdr lol xd', 'well yes yeah hello hi hey um uh please pls plz thanks thank thx tbh irl haha'],
+  [{ kind: 'silent' }, 'ah oh eh zut mince wesh frr bro mec attention promis franchement serieux enfin premierement', 'wow dude mate'],
 ];
 
 // Ce qui parle d'une tache déjà posée (src/sim/markCorrections.js). isFix : elle est mal placée, ou pas de la bonne couleur ;
@@ -193,7 +194,7 @@ const VERBS = [
   [{ kind: 'remove' }, 'efface effacer effacez ote oter', ''],
   [{ kind: 'remove', isAfter: true }, '', 'off away rid'], // « take the white off his paws »
   [{ kind: 'remove', isBackward: true }, 'aenlever', ''], // « la tache du dos doit partir »
-  [{ kind: 'put' }, 'mets met mettez mette mettes mettre metre ajoute ajoutez ajouter rajoute rajouter pose poser veux veut voudrais voudrait voulait aimerais faut faudrait faudra fau', 'put add'],
+  [{ kind: 'put' }, 'mets met mettez mette mettes mettre metre cree creer ajoute ajoutez ajouter rajoute rajouter pose poser veux veut voudrais voudrait voulait aimerais faut faudrait faudra fau', 'put add'],
   [{ kind: 'put' }, 'fais fait fasse fasses peins peint colorie dessine', 'make made paint painted draw drawn'],
   [{ kind: 'forgot' }, 'oublie oublier oublies oubliez manque', 'forget forgot forgotten missed missing didnt havent'],
   [{ kind: 'forgot' }, 'mis mi mise vu voit vois voi', 'see seen'],
@@ -233,12 +234,13 @@ const OTHER_WORDS = [
   [{ kind: 'unknown', isAside: true }, 'mange manger boue neige peur montre montrer tourne tourner', 'eat eats eating ate mud afraid scared show turn'],
   [{ kind: 'unknown', isAside: true }, 'coussinet coussinets griffe griffes', 'pad pads claw claws'],
   [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash ride hug nap'],
-  [{ kind: 'unknown', isPerson: true }, 'garcon fille fils mere pere maman papa soeur frere mamie papi papy tonton tata cousin cousine copain copine voisin voisine monsieur madame docteur', 'boy girl daughter mother father mum mom dad sister brother grandma grandpa uncle aunt man woman mr mrs miss doctor'],
+  [{ kind: 'unknown', isPerson: true, isCall: true }, 'frere monsieur madame', 'man miss'], // « frère, il a une tache »
+  [{ kind: 'unknown', isPerson: true }, 'garcon fille fils mere pere maman papa soeur mamie papi papy tonton tata cousin cousine copain copine voisin voisine docteur', 'boy girl daughter mother father mum mom dad sister brother grandma grandpa uncle aunt woman mr mrs doctor'],
   [{ kind: 'unknown', isHalf: true }, 'moitie', 'half'],
   [{ kind: 'unknown' }, 'ans banc beaute bond boucher branche brin cane canne coller chasse chasser code coup cour cours cran cuire', 'bake bare beast bear bell blank blend bottle chess choose core cot'],
-  [{ kind: 'unknown' }, 'doit dors dort ecrase eleve elever faisait faisais fete feux foi fois font', 'dear deer door fast for forest jar mile'],
-  [{ kind: 'unknown' }, 'grain grandir hache jean jouait jouer jouet lever leve lievre linge livre mauvais', 'hate haze list listen live moth nest otter pal'],
-  [{ kind: 'unknown' }, 'orage oreiller patate phase pont roue russe sale seuil sort stable vente ver verre volet', 'path retired sand shine shot spin stare strip teeth true type'],
+  [{ kind: 'unknown' }, 'doit dors dort ecrase eleve elever faisait faisais fete feux foi fois font james', 'dear deer door fast for forest jar mile'],
+  [{ kind: 'unknown' }, 'grain grandir hache jean jouait jouer jouet lever leve lievre linge livre longe loutre mauvais', 'hate haze list listen live moth nest otter pal'],
+  [{ kind: 'unknown' }, 'orage oreiller patate pause phase pont posait posee roue russe sale seuil sort stable super vente ver verre volet', 'path retired sand shine shot spin stare strip teeth true type'],
 ];
 
 /** isShared : écrit pareil dans les deux langues (« orange », « face ») ; la phrase dit laquelle. */

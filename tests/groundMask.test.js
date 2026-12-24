@@ -2,7 +2,7 @@
 // ou en terre, et assombrit le pied des murs ; sans les photos (ici, en node), le sol et les murs peints restent.
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { groundSample, buildGroundMask } from '../src/game/groundMask.js';
+import { groundSample, buildGroundMask, shadeFeet } from '../src/game/groundMask.js';
 import { snowPlace } from '../src/game/groundSnow.js';
 import { terrainMaterial } from '../src/game/terrainMaterial.js';
 import { facadeMaterial } from '../src/game/models/facade.js';
@@ -31,6 +31,33 @@ describe('la carte fine du sol', () => {
     expect(lane.packed).toBeGreaterThan(0.5);
     expect(lane.gravel).toBeLessThan(0.85);
     expect(groundSample(fakeWorld(), 30, 30).packed).toBe(0);
+  });
+
+  it('au pied des murs, l\'herbe folle reprend le gravier par plaques, jamais au bout d\'un chemin ni dans le bâtiment', () => {
+    // (le long du mur sud, d'un bout à l'autre : à z m de lui)
+    const along = (parts, z) => {
+      const w = { ...fakeWorld(), groundParts: () => ({ yard: 0, path: 0, apron: 1, ...parts }) };
+      return Array.from({ length: 40 }, (_, k) => groundSample(w, -5 + k * 0.25, -16 + 3.8 + z).packed);
+    };
+    const wild = (list) => list.filter((packed) => packed < 0.3).length / list.length;
+    expect(wild(along({}, 0.1))).toBeGreaterThan(0.25);
+    expect(wild(along({}, 0.1))).toBeLessThan(1);
+    expect(wild(along({}, 1.5))).toBe(0);
+    expect(wild(along({}, -1))).toBe(0);
+    expect(wild(along({ path: 0.9 }, 0.1))).toBe(0);
+  });
+
+  it('un peu d\'ombre au pied d\'une clôture ou d\'un tronc, et nulle part ailleurs', () => {
+    const mask = buildGroundMask(fakeWorld(), 'low');
+    const { data, width } = mask.texture.image;
+    const lightAt = (x, z) => {
+      const at = (v, from, size) => Math.round((v - from) * size * (width - 1));
+      return data[(at(z, mask.rect.y, mask.rect.w) * width + at(x, mask.rect.x, mask.rect.z)) * 4 + 2] / 255;
+    };
+    shadeFeet(mask, [{ x: 10, z: 8, hw: 3, hd: 0.05 }, { x: 900, z: 900, hw: 1, hd: 1 }]);
+    expect(lightAt(9, 8)).toBeLessThan(0.85);
+    expect(lightAt(9, 11)).toBe(1);
+    mask.texture.dispose();
   });
 
   it('les roues creusent deux ornières le long du chemin, plus sombres que son milieu', () => {

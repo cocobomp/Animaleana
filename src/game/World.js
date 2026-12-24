@@ -32,7 +32,7 @@ import { grassField } from './models/grassField.js';
 import { tallGrass } from './models/tallGrass.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
-import { groundSample } from './groundMask.js';
+import { groundSample, shadeFeet } from './groundMask.js';
 import { topOf } from './cameraClear.js';
 import { buildFarm, rebuildCores } from './farmLayout.js';
 import { addFarmChristmas } from './farmChristmas.js'; // 🎄 le sapin, les lumières et la couronne, en décembre
@@ -138,6 +138,8 @@ const TALL_GRASS_REACH = 75;
 
 // Ombre de contact au pied des arbres, des arbustes et des rochers : rayon (m à l'échelle 1), jusqu'à CONTACT_REACH m.
 const TREE_CONTACT = 1.7;
+// Demi-largeur au sol d'un tronc et d'un rocher (part de leur taille).
+const FOOT_SIZE = { trunk: 0.16, rock: 0.7 };
 const BUSH_CONTACT = 1.15;
 const ROCK_CONTACT = 1.5;
 const CONTACT_REACH = 120;
@@ -889,6 +891,7 @@ void main() {
       };
       g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15, colorAt }));
       if (!white) {
+        this.shadeFeet({ trees: [...standing, ...orchard], rocks: rockSpots });
         g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
         this.carpet = nearGrass(this, this.quality);
         this.carpet.setDetail(this.detail.share);
@@ -909,6 +912,14 @@ void main() {
     groundFacades(g);
     this.dressForSeason(g);
     this.scene.add(g);
+  }
+
+  /** Un peu d'ombre et de l'herbe plus haute au pied des clôtures, des arbres et des pierres (carte du sol : groundMask.js). */
+  shadeFeet({ trees, rocks }) {
+    const mask = this.ground.look?.mask;
+    if (!mask) return;
+    const foot = (share) => ({ x, z, s }) => ({ x, z, hw: s * share, hd: s * share });
+    shadeFeet(mask, [...this.fences, ...trees.map(foot(FOOT_SIZE.trunk)), ...rocks.map(foot(FOOT_SIZE.rock))]);
   }
 
   /** Herbe haute au pied des clôtures et des arbres, fleurs des champs par plaques. */

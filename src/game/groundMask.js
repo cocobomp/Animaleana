@@ -19,6 +19,12 @@ const RUT = { side: 0.72, half: 0.34, loop: 8.6 };
 // Entre les ornières d'un chemin de terre, l'herbe repousse : demi-largeur de la bande (m), part d'herbe au plus.
 const CROWN = { half: 0.44, grass: 0.9 };
 
+// Au pied des murs, ni les pas ni les roues ne passent : l'herbe folle reprend le gravier, par plaques (distances au mur, m).
+const WEEDS = { inside: -0.15, full: 0.3, reach: 0.85 };
+// Au pied des clôtures, des troncs et des pierres : un peu d'ombre (lumière gardée au contact), sur tant de mètres ;
+// l'herbe qu'on n'y fauche pas y monte (models/nearGrass.js).
+const FOOT = { light: 0.78, reach: 0.75 };
+
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -57,6 +63,12 @@ function wallDistance(world, x, z) {
   return d;
 }
 
+/** Part d'herbe folle au pied d'un mur, à wall m de lui : par plaques, jamais dans le bâtiment. */
+function weedsAt(x, z, wall) {
+  if (wall < WEEDS.inside || wall > WEEDS.reach) return 0;
+  return (1 - smooth(WEEDS.full, WEEDS.reach, wall)) * smooth(0.36, 0.5, noise3(x * 0.55, z * 0.55 + 3, 6.6));
+}
+
 /** Ornières en (x, z), de 0 à 1 : là où passent les roues, la terre est creusée, sombre et nue. lane : distance (m) au milieu du chemin. */
 function rutAt(world, x, z, lane) {
   const sway = (noise3(x * 0.12, z * 0.12, 4.4) - 0.5) * 1.6;
@@ -77,7 +89,8 @@ function rutAt(world, x, z, lane) {
 export function groundSample(world, x, z) {
   const { yard, apron, path, lane = Infinity } = world.groundParts(x, z);
   const w = Math.max(yard, apron, path);
-  const ao = AO_FLOOR + (1 - AO_FLOOR) * smooth(0, AO_REACH, wallDistance(world, x, z));
+  const wall = wallDistance(world, x, z);
+  const ao = AO_FLOOR + (1 - AO_FLOOR) * smooth(0, AO_REACH, wall);
   if (w < BARE) return { packed: 0, gravel: 0, ao, tone: 0.5 }; // (le pré : rien d'autre à calculer)
   // Bord irrégulier, plus fin que les sommets : des touffes d'herbe mordent sur le chemin.
   const edge = noise3(x * 0.9, z * 0.9, 2.3) * 0.55 + noise3(x * 0.23, z * 0.23, 6.1) * 0.45;
@@ -96,6 +109,8 @@ export function groundSample(world, x, z) {
   // (une bande d'herbe au milieu des chemins, hors de la cour ; elle manque par endroits)
   const crown = (1 - smooth(CROWN.half * 0.5, CROWN.half, lane)) * (1 - smooth(0.1, 0.4, Math.max(yard, apron)));
   packed *= 1 - crown * CROWN.grass * smooth(0.36, 0.5, noise3(x * 0.35 + 4, z * 0.35, 8.8));
+  // (sauf au bout d'un chemin : il mène à une porte)
+  packed *= 1 - weedsAt(x, z, wall) * (1 - smooth(0.2, 0.5, path));
   return { packed, gravel, ao, tone: tone * (1 - rut * 0.75) };
 }
 
@@ -129,4 +144,23 @@ export function buildGroundMask(world, quality) {
   tex.needsUpdate = true;
   const rect = new THREE.Vector4(b.x0, b.z0, 1 / (b.x1 - b.x0), 1 / (b.z1 - b.z0));
   return { texture: tex, rect };
+}
+
+/** Assombrit la carte au pied de ce qui est planté au sol : feet, des rectangles { x, z, hw, hd } (clôtures, troncs, pierres). */
+export function shadeFeet({ texture, rect }, feet) {
+  const { data, width: n } = texture.image;
+  const step = [1 / rect.z / (n - 1), 1 / rect.w / (n - 1)];
+  const span = (at, half, from, size) => [Math.max(0, Math.ceil((at - half - FOOT.reach - from) / size)), Math.min(n - 1, Math.floor((at + half + FOOT.reach - from) / size))];
+  for (const f of feet) {
+    const [i0, i1] = span(f.x, f.hw, rect.x, step[0]);
+    const [j0, j1] = span(f.z, f.hd, rect.y, step[1]);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const away = Math.hypot(Math.max(0, Math.abs(rect.x + i * step[0] - f.x) - f.hw), Math.max(0, Math.abs(rect.y + j * step[1] - f.z) - f.hd));
+        const k = (j * n + i) * 4 + 2;
+        data[k] = Math.min(data[k], Math.round((FOOT.light + (1 - FOOT.light) * smooth(0, FOOT.reach, away)) * 255));
+      }
+    }
+  }
+  texture.needsUpdate = true;
 }

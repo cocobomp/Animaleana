@@ -28,18 +28,26 @@ function leadLoops(halter) {
   }
 }
 
+/** Un licol pendu et sa longe en boucles ; color : sa sangle. Origine en haut de la têtière. */
+export function halterOnHook(color) {
+  return withLite(() => {
+    const halter = halterModel('halter', color);
+    leadLoops(halter);
+    return halter;
+  });
+}
+
 /** Un licol par box, pendu à côté de sa porte. spots : [{ x, z, face (côté de l'allée : +1 ou -1) }]. */
 export function halters(parent, spots) {
   const g = new THREE.Group();
   parent.add(g);
-  withLite(() => spots.forEach(({ x, z, face }, i) => {
-    const h = halterModel('halter', STRAPS[i % STRAPS.length]);
-    leadLoops(h);
+  spots.forEach(({ x, z, face }, i) => {
+    const h = halterOnHook(STRAPS[i % STRAPS.length]);
     h.position.set(x, HALTER.y, z + face * 0.03);
     h.rotation.y = face > 0 ? 0 : Math.PI;
     h.scale.setScalar(HALTER.scale);
     g.add(h);
-  }));
+  });
   bakeMeshes(g);
   return g;
 }

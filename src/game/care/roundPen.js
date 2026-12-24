@@ -16,7 +16,8 @@
 
 import * as THREE from 'three';
 import { canvasTex, rng } from './textures.js';
-import { bag, barnWood, strawBale, lumpy } from './barnProps.js';
+import { bag, barnWood, lumpy } from './barnProps.js';
+import { strawBale } from './objects/strawBale.js';
 import { grassGround } from './careGrass.js';
 import { skySphere, LEAVES } from './outdoor.js';
 import { penSand } from './penSand.js';

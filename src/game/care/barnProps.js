@@ -5,9 +5,7 @@
 // crée. Tailles en mètres, données par le décor d'après l'animal (un agneau, une vache).
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { squareBale } from '../models/propKit.js';
 import { FAR_SLEEVE } from './handSleeve.js';
 import { handModel, mergeSimple } from './props.js';
 import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
@@ -581,51 +579,6 @@ function galvanized() {
 
 // ---------------------------------------------------------------- petit décor
 
-/** Botte de paille rectangulaire, celle de la ferme (propKit.js), serrée par ses deux ficelles ; origine au sol, au milieu. */
-export function strawBale(keep, { w = 0.9, h = 0.4, d = 0.48, seed = 1 } = {}) {
-  const g = new THREE.Group();
-  const mat = keep(new THREE.MeshStandardMaterial({ map: keep(baleTexture()), roughness: 1, color: 0xe6dcc4 }));
-  g.add(shadowed(new THREE.Mesh(keep(squareBale(w, h, d, seed)), mat)));
-  const twine = keep(new THREE.MeshStandardMaterial({ color: 0x8a7350, roughness: 0.95 }));
-  // (enfoncées dans la paille : seule leur arête dépasse, comme une vraie ficelle tendue)
-  const ties = mergeGeometries([-1, 1].map((side) => new THREE.BoxGeometry(0.012, h * 0.965, d * 0.965).translate(side * w * 0.23, h / 2, 0)));
-  g.add(shadowed(new THREE.Mesh(keep(ties), twine), false));
-  return g;
-}
-
-/** Paille pressée vue de côté : brins fins couchés dans le même sens, creux sombres entre les tranches de la presse. */
-function baleTexture() {
-  const W = 256;
-  const H = 128;
-  return canvasTex(W, H, (c) => {
-    const r = rng(31);
-    c.fillStyle = '#a98f5a';
-    c.fillRect(0, 0, W, H);
-    const straw = (count, colors, width) => {
-      for (let i = 0; i < count; i++) {
-        const [x, y, len, tilt] = [r() * W, r() * H, 5 + r() * 17, (r() - 0.5) * (r() < 0.15 ? 2.4 : 0.5)];
-        c.strokeStyle = colors[Math.floor(r() * colors.length)];
-        c.globalAlpha = 0.35 + r() * 0.5;
-        c.lineWidth = width * (0.6 + r() * 0.7);
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(x + Math.cos(tilt) * len, y + Math.sin(tilt) * len);
-        c.stroke();
-      }
-    };
-    straw(900, ['#6e5630', '#7d6538', '#8f7544'], 1.3);
-    straw(1700, ['#c9b27a', '#d8c48f', '#b89e64', '#e4d4a6'], 0.9);
-    // tranches de la presse
-    for (let x = 6; x < W; x += 20 + r() * 12) {
-      c.globalAlpha = 0.22 + r() * 0.16;
-      c.fillStyle = '#4d3a1c';
-      c.fillRect(x, 0, 1.4, H);
-    }
-    straw(260, ['#efe2b8', '#e4d4a6'], 0.8);
-    c.globalAlpha = 1;
-  }, { key: 'bale-dense' });
-}
-
 /** Pierre à sel dans son support en métal, au mur (origine contre le mur, elle sort vers +z). */
 export function saltLick(keep) {
   const g = new THREE.Group();
@@ -641,26 +594,6 @@ export function saltLick(keep) {
   block.position.set(0, -0.01, 0.06);
   // (léché : un creux arrondi devant)
   g.add(block);
-  return g;
-}
-
-/** Fourche à foin en bois et métal (origine : au bout des dents, au sol ; le manche monte en +y). */
-export function pitchfork(keep) {
-  const g = new THREE.Group();
-  const wood = keep(new THREE.MeshStandardMaterial({ color: 0x9a7448, roughness: 0.6 }));
-  const metal = keep(new THREE.MeshStandardMaterial({ color: 0x6d7378, roughness: 0.4, metalness: 0.8 }));
-  const shaft = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.016, 0.018, 1.25, 10)), wood));
-  shaft.position.y = 0.3 + 0.625;
-  g.add(shaft);
-  const neck = shadowed(new THREE.Mesh(keep(new THREE.BoxGeometry(0.14, 0.02, 0.02)), metal));
-  neck.position.y = 0.3;
-  g.add(neck);
-  for (const x of [-0.06, -0.02, 0.02, 0.06]) {
-    const tine = shadowed(new THREE.Mesh(keep(new THREE.CylinderGeometry(0.005, 0.003, 0.3, 6)), metal));
-    tine.position.set(x, 0.15, 0.01);
-    tine.rotation.x = 0.1;
-    g.add(tine);
-  }
   return g;
 }
 

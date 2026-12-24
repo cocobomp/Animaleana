@@ -37,7 +37,9 @@ describe('robe', () => {
     mat.onBeforeCompile(sh);
     expect(sh.fragmentShader).toMatch(/mix\(cGrain\.x, cGrain\.y, smoothstep\(0\.4, 0\.6, mk\.r\)\)/);
     // (ventre blanc par une ligne nette — plus de rampe grise de 28 % de la hauteur du tronc, tache effacée à 80 %)
-    expect(sh.fragmentShader).toMatch(/bellyW = smoothstep\(-0\.012, 0\.012, wb\)/);
+    // (bord net de près, fondu sur quelques centimètres de loin : farCoat.js)
+    expect(sh.fragmentShader).toContain('bellyEdge = mix(0.012, 0.045, fcFar);');
+    expect(sh.fragmentShader).toContain('bellyW = smoothstep(-bellyEdge, bellyEdge, wb)');
     expect(sh.fragmentShader).not.toMatch(/belly \* 0\.8/);
   });
 });

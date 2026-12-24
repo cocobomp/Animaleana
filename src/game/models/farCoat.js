@@ -28,10 +28,10 @@ export const FAR_COATS = {
   cow: { tuft: 0.036, long: 0.68, relief: 0.0024, muscle: 0.013, fringe: 0, puff: 0.003, tint: 0.15, patch: 0.09, white: 0.08 },
   goat: { tuft: 0.03, long: 0.7, relief: 0.0032, muscle: 0.006, fringe: 0, puff: 0.005, tint: 0.15, patch: 0.09, white: 0.08 },
   sheep: { tuft: 0.05, long: 0.15, relief: 0.011, muscle: 0.012, fringe: 0.22, puff: 0.012, tint: 0.16, patch: 0.12, white: 0.1, isCurly: true },
-  dog: { tuft: 0.024, long: 0.66, relief: 0.0026, muscle: 0.004, fringe: 0.32, puff: 0.006, tint: 0.16, patch: 0.09, white: 0.08 },
-  curly: { tuft: 0.03, long: 0.1, relief: 0.006, muscle: 0.003, fringe: 0.3, puff: 0.007, tint: 0.2, patch: 0.08, white: 0.08, isCurly: true },
-  cat: { tuft: 0.018, long: 0.6, relief: 0.0016, muscle: 0.002, fringe: 0.36, puff: 0.004, tint: 0.13, patch: 0.08, white: 0.08 },
-  rabbit: { tuft: 0.018, long: 0.55, relief: 0.0018, muscle: 0.002, fringe: 0.38, puff: 0.004, tint: 0.15, patch: 0.09, white: 0.08 },
+  dog: { tuft: 0.024, long: 0.66, relief: 0.002, muscle: 0.003, fringe: 0.32, puff: 0.006, tint: 0.14, patch: 0.05, white: 0.02 },
+  curly: { tuft: 0.03, long: 0.1, relief: 0.006, muscle: 0.003, fringe: 0.3, puff: 0.007, tint: 0.2, patch: 0.08, white: 0.03, isCurly: true },
+  cat: { tuft: 0.018, long: 0.6, relief: 0.0016, muscle: 0.002, fringe: 0.36, puff: 0.004, tint: 0.13, patch: 0.08, white: 0.03 },
+  rabbit: { tuft: 0.018, long: 0.55, relief: 0.0018, muscle: 0.002, fringe: 0.38, puff: 0.004, tint: 0.15, patch: 0.09, white: 0.04 },
 };
 
 /** Cellules de bruit d'une période de la texture (farNoise.js). */
@@ -128,20 +128,25 @@ void fcPaint(inout vec3 c) {
   float w = k * fcWhite;
   c *= 1.0 + k * (fcLook.x * t * (1.0 - 0.45 * fcWhite) + fcLook.y * b);
   // (blanc : crème au creux des touffes, rosé sous le ventre, un peu retenu — un vrai poil blanc n'est pas du papier)
-  c *= mix(vec3(1.0), vec3(1.0, 0.93, 0.815), w * (0.8 - 0.3 * t - 0.25 * b));
+  c *= mix(vec3(1.0), vec3(1.0, 0.925, 0.83), w * (0.8 - 0.3 * t - 0.25 * b));
   c *= mix(vec3(1.0), vec3(1.0, 0.865, 0.79), w * fcBody.z * fcTone.x);
   c *= 1.0 - w * fcLook.z;
   // (robe de couleur : dos plus soutenu, ventre plus terne et plus clair)
   float dark = k * (1.0 - fcWhite);
   c *= 1.0 - dark * fcTone.z * fcBody.w;
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.16, 1.02, 0.86), dark * fcTone.w * fcBody.z);
+  // (robe noire d'une bête poilue, fringe : ses mèches prennent la lumière, un peu rousses ; multipliée, une nuance ne se
+  // verrait pas sur du noir. Cheval et vache ont leur propre lustre.)
+  float lock = clamp(0.5 + 0.7 * t, 0.0, 1.0);
+  float night = k * step(1e-4, fcForm.z) * (1.0 - smoothstep(0.015, 0.07, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+  c += night * lock * lock * vec3(0.021, 0.0172, 0.0142);
   // (poussière du sol, en remontant du sabot)
   c = mix(c, vec3(0.3, 0.232, 0.155) * (0.8 + 0.3 * b), k * fcTone.y * fcBody.y * (0.55 + 0.45 * t));
 }
 // Robe très claire ramenée dans le vrai (espèces sans la retenue de ruminantLook.js).
 void fcKnee(inout vec3 c) {
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  if (l > 0.3) c *= mix(1.0, (0.3 + (l - 0.3) * 0.62) / l, fcFar * fcBody.x);
+  if (l > 0.3) c *= mix(1.0, (0.3 + (l - 0.3) * 0.74) / l, fcFar * fcBody.x);
 }`;
 
 // Relief des touffes et des muscles : la normale penche selon la pente de leur hauteur (comme une bumpMap).

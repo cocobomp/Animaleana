@@ -145,6 +145,11 @@ export class MountMove {
     this.isLive = true; // (une image du jeu a passé depuis le dernier dessin : sinon, le jeu montre autre chose)
   }
 
+  /** Pas encore assise : ses mains la hissent, personne ne tient les rênes (Player.updateReins). */
+  get isClimbing() {
+    return this.isUp && !!this.path && this.t / this.path.time < ARRIVE.up;
+  }
+
   /** Avant l'image : le personnage retrouve sa place, le temps avance ; le geste s'efface si quelqu'un d'autre décide. */
   step(dt, player) {
     this.undo(player.avatar);

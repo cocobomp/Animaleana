@@ -365,8 +365,9 @@ export class Player {
   updateReins(m) {
     const { reins, neckRope } = m.gearGroup?.userData ?? {};
     const inRope = ridesInNeckRope(m.data);
-    const R = inRope ? null : reins;
-    this.holdNeckRope(inRope ? neckRope : null);
+    const isHeld = !this.mountMove?.isClimbing; // (elle monte encore : elles se dressaient toutes seules au-dessus du garrot)
+    const R = inRope || !isHeld ? null : reins;
+    this.holdNeckRope(inRope && isHeld ? neckRope : null);
     if (!R) {
       if (this.reins) this.reins.visible = false;
       return;
@@ -420,8 +421,8 @@ export class Player {
     if (this.mount && this.sideSaddle) sideSaddlePose(this.avatar, this.sideSaddle, !!this.fit);
     if (this.mount && this.ride0 && this.mount.gearGroup?.userData.reins?.oneHand) holdWithOneHand(this.avatar, this.reinHand !== undefined);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
+    this.mountMove?.draw(this); // (avant les rênes : elles suivent ses mains)
     if (this.mount && (this.reins?.visible || this.heldRope?.visible)) this.updateReins(this.mount);
-    this.mountMove?.draw(this); // (après les rênes : posées sur l'encolure, elles l'attendent)
   }
 
   /**

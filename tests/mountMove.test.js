@@ -94,6 +94,17 @@ function play(player, max = 150) {
   return seen;
 }
 
+/** Le bout de chacune des deux rênes, côté mains (reinRibbons.js : quatre brins de deux rubans, deux sommets par point). */
+function reinEnds(mesh) {
+  const { position } = mesh.geometry.attributes;
+  const perRibbon = position.count / 8;
+  return [0, 1].map((rein) => {
+    const last = (rein * 2 + 1) * perRibbon - 2;
+    const [top, low] = [last, last + 1].map((i) => new THREE.Vector3().fromBufferAttribute(position, i));
+    return top.add(low).multiplyScalar(0.5);
+  });
+}
+
 /** Le plus grand déplacement (m) d'un point du corps d'une image à la suivante. */
 const jump = (seen) => Math.max(...seen.slice(1).flatMap((now, i) => now.map((p, k) => p.distanceTo(seen[i][k]))));
 
@@ -157,6 +168,24 @@ describe('monter à cheval', () => {
       if (y < seat - 0.3) expect(Math.abs(x) > 0.3 || Math.abs(z) > 0.8).toBe(true);
     }
     expect(jump(play(player))).toBeLessThan(0.24);
+  });
+
+  it('les rênes attendent ses mains : jamais dressées toutes seules au-dessus du garrot', () => {
+    const { player, horse } = stage();
+    player.ride(horse, { gesture: true });
+    let held = 0;
+    while (player.mountMove) {
+      player.mountMove.step(FRAME, player);
+      player.seat();
+      player.updateReins(horse); // (Player.lateUpdate, puis la fin de l'image)
+      player.afterSessions();
+      if (!player.reins.visible) continue;
+      held += 1;
+      const hands = player.avatar.hands.map(world);
+      reinEnds(player.reins).forEach((end) => expect(Math.min(...hands.map((h) => h.distanceTo(end)))).toBeLessThan(0.02));
+    }
+    expect(held).toBeGreaterThan(5);
+    expect(player.reins.visible).toBe(true);
   });
 
   it('en selle sans geste : mouvements réduits, trop loin, ou monté par une séance', () => {

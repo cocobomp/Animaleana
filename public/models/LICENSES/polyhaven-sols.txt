@@ -4,7 +4,7 @@ Sandy Gravel : Charlotte Baglioni — https://polyhaven.com/a/sandy_gravel
 Stadium Limestone Gravel Floor : Dimitrios Savva — https://polyhaven.com/a/stadium_limestone_gravel_floor
 Park Sand : Amal Kumar — https://polyhaven.com/a/park_sand
 Bark Brown 01 : Rob Tuytel — https://polyhaven.com/a/bark_brown_01
-Fichiers du jeu : public/textures/ground-path.webp, ground-gravel.webp, ground-normal-a.webp, ground-normal-b.webp,
+Fichiers du jeu : public/textures/ground-path.webp, ground-gravel.webp, ground-normal-m.webp (bleu et alpha), ground-normal-b.webp,
                   sand-arena.webp, sand-arena-n.webp, bark-lnr.webp
                   (versions 1K JPG réduites et transformées par tools/decor/sols.mjs)
 

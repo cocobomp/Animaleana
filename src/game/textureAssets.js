@@ -17,12 +17,12 @@ export const GRASS_PHOTO = { color: 'grass004-color.webp', normal: 'grass004-nor
  * pour en faire un « détail » qui garde la teinte de la saison.
  */
 export const GROUND_TEX = {
-  grass: { file: 'ground-grass.webp', srgb: true, mean: [0.0984, 0.125, 0.0275] },
+  grass: { file: 'ground-meadow.webp', srgb: true, mean: [0.0964, 0.1292, 0.0291] }, // (tools/decor/herbe.py)
   path: { file: 'ground-path.webp', srgb: true, mean: [0.1062, 0.0727, 0.0421] },
   gravel: { file: 'ground-gravel.webp', srgb: true, mean: [0.3397, 0.2757, 0.1964] },
   snow: { file: 'ground-snow.webp', srgb: true, mean: [0.5585, 0.5681, 0.5703] },
   leaves: { file: 'ground-leaves.webp', srgb: true, mean: [0.196, 0.1102, 0.034] },
-  normalA: { file: 'ground-normal-a.webp' }, // herbe (RG) + chemin (BA)
+  normalA: { file: 'ground-normal-m.webp' }, // herbe (RG) + chemin (BA)
   normalB: { file: 'ground-normal-b.webp' }, // gravier (RG) + neige (BA)
 };
 

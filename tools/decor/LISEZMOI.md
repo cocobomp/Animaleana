@@ -26,6 +26,13 @@ outils), puis :
 
       cp tools/decor/sols.mjs "$GT/" && node "$GT/sols.mjs" <dossier des sources> public/textures
 
+- L'herbe n'est pas une photo : `herbe.py` (Blender) cuit une tuile de prairie de 2,4 m sans couture (touffes, trèfle,
+  brins secs, terre au fond) et `herbe.sh` la range. À lancer APRÈS `sols.mjs` : il reprend le relief du chemin dans
+  `ground-normal-a.webp` et écrit `ground-meadow.webp` et `ground-normal-m.webp`, les seuls que charge le jeu
+  (`ground-grass.webp` et `ground-normal-a.webp` ne servent qu'à la fabrication : ne pas les garder dans `public/`).
+
+      tools/decor/herbe.sh <dossier de travail> <ground-normal-a.webp> public/textures
+
 - Si une image change, recopier sa couleur moyenne (linéaire) dans `GROUND_TEX` (`src/game/textureAssets.js`).
 
 ## Objets de la cour

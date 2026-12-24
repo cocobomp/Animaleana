@@ -809,10 +809,6 @@ export class Interiors {
       box.hay.parent.visible = !locked;
       box.waterer.visible = !locked && waterers;
       box.strawMat.color.copy(STRAW_OLD).lerp(STRAW_FRESH, s.straw / 100);
-      box.tuftMat.color.copy(box.strawMat.color).offsetHSL(0, 0, -0.04);
-      box.group.children.forEach((c) => {
-        if (c.geometry?.type === 'SphereGeometry' && c.userData.box === box.i && c !== box.waterer) c.visible = !locked;
-      });
       box.stains.forEach((m, k) => { m.visible = !locked && 100 - s.clean > 15 + k * 20; });
       const text = locked ? '🔒' : occ[box.i]?.name ?? '—';
       if (text !== box.plateText) {

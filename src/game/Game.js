@@ -2010,7 +2010,7 @@ export class Game {
     if (this.dogTrainer.onTap(this.raycaster, paused)) return; // un maître en visite (éducateur canin)
     if (this.clients.onTap(this.raycaster)) return; // un visiteur (client) : on va lui parler
     if (this.shelterPets.onTap(this.raycaster) || this.shopPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
-    const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside).map((e) => e.root);
+    const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside && !e.bagged).map((e) => e.root); // (🎒 sur son dos, il prenait les touchers d'à côté)
     const hitA = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
     if (hitA) {
       let o = hitA.object;

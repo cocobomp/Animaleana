@@ -681,3 +681,33 @@ describe('la faim d\'un cheval, c\'est 🌾 (UI.needIcon, UI.showDeltas)', () =>
     expect(toasts[0]).not.toContain('🍖');
   });
 });
+
+describe('🎒 le chat dans le sac à dos (Game.onTap)', () => {
+  /** Elle, un chat devant elle (ses moustaches sont des traits), et une façade au fond : où va le doigt ? */
+  function tapBeside(cat) {
+    const touched = [];
+    const nobody = { onTap: () => false };
+    const facade = new THREE.Mesh(new THREE.PlaneGeometry(20, 20));
+    facade.position.z = -4;
+    const root = new THREE.Group();
+    root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0.07, 0, 0)])));
+    const camera = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 100);
+    camera.position.z = 6;
+    for (const o of [facade, root, camera]) o.updateMatrixWorld(true);
+    const e = { root, data: { name: 'Pixel' }, position: root.position, radius: 0.2, ...cat };
+    root.userData.entity = e;
+    const game = {
+      running: true, paused: false, player: {}, camera, raycaster: new THREE.Raycaster(), helpers: new Map(), droppingMeshes: new Map(),
+      entities: new Map([['pixel', e]]), mgmt: { active: false }, world: { group: facade }, walkTo: () => touched.push('chat'),
+      interiors: { onTap: () => touched.push('façade') }, ui: { isBlocking: () => false },
+    };
+    for (const k of ['photoMode', 'activities', 'tripFlow', 'farmCar', 'town', 'trailGuide', 'ridingSchool', 'dogTrainer', 'clients', 'shelterPets', 'shopPets', 'groomer', 'openDay']) game[k] = nobody;
+    Game.prototype.onTap.call(game, 250, 422); // (à une cinquantaine de pixels du chat)
+    return touched;
+  }
+
+  it('sur son dos, il ne prend pas le doigt : la porte à côté répond', () => {
+    expect(tapBeside({ bagged: true })).toEqual(['façade']);
+    expect(tapBeside({})).toEqual(['chat']); // (par terre, un petit chat se touche large)
+  });
+});

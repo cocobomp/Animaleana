@@ -212,7 +212,7 @@ kbd.kc { background: rgba(242, 238, 230, 0.92); color: var(--ink); box-shadow: n
 
 /* ---------- accueil et création de partie */
 #screen { background: linear-gradient(160deg, #2b3632, var(--night) 70%); }
-#screen:has(> .menu:not(.avatar-editor)) { background: var(--night) url('./assets/accueil.webp') 60% 50% / cover no-repeat; }
+#screen:has(> .menu:not(.avatar-editor)) { background: var(--night) url('./assets/accueil.webp') 70% 50% / cover no-repeat; }
 #screen:has(> .menu.home) { padding: 0; }
 .menu.home {
   max-width: 440px; min-height: 100%; margin: 0; padding: calc(40px + var(--safe-t)) 36px calc(24px + var(--safe-b)) calc(36px + var(--safe-l)); border-radius: 0;
@@ -249,14 +249,14 @@ kbd.kc { background: rgba(242, 238, 230, 0.92); color: var(--ink); box-shadow: n
 .menu:not(.home) h1 { text-align: left; font-size: 1.7rem; margin-top: 0; }
 .menu:not(.home) .tagline { text-align: left; }
 @media (min-width: 641px) and (orientation: portrait) {
-  #screen:has(> .menu.home) { background-position: 76% 50%; } /* (tablette debout : le cheval à côté du menu) */
+  #screen:has(> .menu.home) { background-position: 55% 50%; } /* (tablette debout : le cheval et le chien à côté du menu) */
 }
 @media (max-width: 640px) {
-  /* (le portrait du cheval, cadré pour le haut d'un téléphone tenu debout, au-dessus du menu) */
+  /* (le cheval et le chien, cadrés pour le haut d'un téléphone tenu debout, au-dessus du menu) */
   #screen:has(> .menu.home) { background: var(--night); }
   #screen:has(> .menu.home)::before {
     content: ''; position: absolute; inset: 0 0 auto; height: calc(40dvh + 32px);
-    background: url('./assets/accueil-tel.webp') 58% 62% / cover no-repeat;
+    background: url('./assets/accueil-tel.webp') 50% 58% / cover no-repeat;
   }
   .menu.home { max-width: none; min-height: 60%; margin: 40dvh 0 0; padding: 22px 20px calc(16px + var(--safe-b)); background: rgba(23, 28, 26, 0.94); border-radius: var(--r-lg) var(--r-lg) 0 0; }
   .menu.home h1 { font-size: 2.1rem; }

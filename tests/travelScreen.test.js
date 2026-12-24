@@ -25,9 +25,10 @@ const words = (el) => flat(el).map((n) => n?.textContent ?? '').join(' ');
 describe('🧭 les lieux en photos', () => {
   it('chaque lieu a sa photo, assez légère pour un téléphone', () => {
     for (const id of PLACE_IDS) {
-      const file = new URL(`../public/places/${id}.webp`, import.meta.url);
+      const file = new URL(`../src/ui/assets/places/${id}.webp`, import.meta.url);
       expect(existsSync(file), id).toBe(true);
       expect(statSync(file).size, id).toBeLessThan(MAX_PHOTO_BYTES);
+      expect(flat(placeCard(id, {})).find((el) => el?.tagName?.toLowerCase() === 'img').getAttribute('src'), id).toContain(id);
     }
   });
 

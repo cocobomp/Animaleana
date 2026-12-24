@@ -1,4 +1,4 @@
-// ⏳ « La ferme se prépare… » : un voile avec une barre de progression pendant que la ferme se construit
+// ⏳ « La ferme se prépare… » : le portrait de l'accueil et une barre de progression pendant que la ferme se construit
 // (src/ui/playProfile.js), puis pendant qu'elle prépare sa première image (src/game/farmWarmup.js, Game.warmUp). Un seul
 // voile pour les deux : il reste tant que l'un des deux en a besoin, et sa barre ne recule jamais. Il bloque les touches.
 // Il n'apparaît qu'au-delà d'un court instant (une préparation rapide ne fait pas clignoter l'écran), sauf « now » : la
@@ -6,9 +6,11 @@
 
 import { t } from '../i18n.js';
 import { h, reducedMotion } from './dom.js';
+import './warmCover.css';
 
 const SHOW_AFTER_MS = 150; // plus court : pas de voile du tout (seuil de Doherty)
 const FADE_MS = 250;
+const HOLD = 'warm-on'; // (body) les petits messages attendent que le voile parte : UI.toast
 
 let current = null; // le voile ouvert : { users, part, glideMs, timer, el, bar }
 
@@ -21,10 +23,10 @@ function drawBar(cover) {
 function show(cover) {
   cover.bar = h('div', { class: 'warm-cover-bar' });
   cover.el = h('div', { class: 'warm-cover', role: 'status', 'aria-live': 'polite' },
-    h('div', { class: 'warm-cover-emoji', 'aria-hidden': 'true' }, '🐴'),
     h('div', { class: 'warm-cover-title' }, t('gl_warm')),
     h('div', { class: 'warm-cover-track', 'aria-hidden': 'true' }, cover.bar));
   document.body.append(cover.el);
+  document.body.classList.add(HOLD);
   void cover.el.offsetWidth; // (l'état de départ est posé : le fondu et la barre partent dès la première image)
   cover.el.classList.add('in');
   drawBar(cover);
@@ -44,6 +46,7 @@ function release(cover) {
   clearTimeout(cover.timer);
   if (current === cover) current = null;
   if (!cover.el) return;
+  document.body.classList.remove(HOLD);
   cover.el.classList.remove('in');
   setTimeout(() => cover.el.remove(), FADE_MS);
 }

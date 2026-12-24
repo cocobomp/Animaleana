@@ -80,8 +80,8 @@ export function labelsUnder(box, placed, margin = 0) {
 }
 
 const hasMode = (c) => !!document.body.classList?.contains?.(c);
-/** Une séance garde les messages pour sa fin : la voltige, une épreuve western, le trajet en ville. */
-const toastsHeld = () => ['vt-on', 'we-on', 'town-ride'].some(hasMode);
+/** Une séance garde les messages pour sa fin : la voltige, une épreuve western, le trajet en ville, la ferme qui se prépare. */
+const toastsHeld = () => ['vt-on', 'we-on', 'town-ride', 'warm-on'].some(hasMode);
 
 export class UI {
   constructor(root) {

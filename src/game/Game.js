@@ -852,7 +852,7 @@ export class Game {
     // neuf ? » (1,2 s) ou une autre (on réessaie chaque seconde, une minute au plus) : le message se voit, et la fête part.
     const welcome = (tries = 60) => {
       if (!this.running || this.profile !== profile) return;
-      if (this.ui.isBlocking?.() && tries > 0) return void setTimeout(() => welcome(tries - 1), 1000);
+      if ((this.warming || this.ui.isBlocking?.()) && tries > 0) return void setTimeout(() => welcome(tries - 1), 1000);
       this.welcomeBack();
     };
     setTimeout(welcome, 2500);

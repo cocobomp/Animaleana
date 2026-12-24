@@ -3293,23 +3293,6 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .piggy-main small.dc-chest.open { color: var(--primary); }
 .note.wd-line b { color: #7a4a1c; }
 
-/* ⏳ La ferme se prépare avant sa première image (src/ui/warmCover.js) : un voile doux et une barre qui avance. */
-.warm-cover {
-  position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 14px; background: rgba(20, 28, 24, 0.72); color: #fff; text-align: center;
-  padding: 16px; opacity: 0; transition: opacity 0.25s var(--ease-out);
-}
-.warm-cover.in { opacity: 1; }
-.warm-cover-emoji { font-size: 3rem; animation: warm-bob 1.2s var(--ease-spring) infinite alternate; }
-.warm-cover-title { font-size: 1.4rem; font-weight: 600; }
-.warm-cover-track { width: min(280px, 70vw); height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
-.warm-cover-bar { height: 100%; background: var(--good); border-radius: 6px; transform-origin: left center; transform: scaleX(0); transition: transform 0.3s var(--ease-out); }
-@keyframes warm-bob { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-8px) scale(0.96, 1.04); } }
-@media (prefers-reduced-motion: reduce) {
-  .warm-cover-emoji { animation: none; }
-  .warm-cover-bar { transition: none; }
-}
-
 /* ---------- 🐢 Moins d'animations (réglage du système) : plus de rebonds, de secousses ni de mouvements en boucle.
    Les fondus restent ; l'appui se voit encore (le bouton s'assombrit au lieu de rapetisser). */
 @media (prefers-reduced-motion: reduce) {

@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 import { getModel, loadModel } from '../assets.js';
-import { gfx } from '../gfx.js';
+import { gfx, keepFrameAlpha } from '../gfx.js';
 import { CHARACTERS, characterKey, characterOf } from './avatarCharacters.js';
 import { clothMaterial } from './avatarCloth.js';
 import { fineGeometry } from './avatarFine.js';
@@ -436,8 +436,11 @@ function realMaterials(src, tint, isSmooth) {
     c.metalness = 0;
     out[k] = k === 'body' && c.map ? clothMaterial(c) : c;
   }
-  // Mèches : bords fondus par l'anticrénelage, au lieu de marches d'escalier.
-  if (out.hair) out.hair.alphaToCoverage = isSmooth;
+  // Mèches : bords fondus par l'anticrénelage, au lieu de marches d'escalier (celles des ados ont leur frange).
+  if (out.hair && !tint && isSmooth) {
+    out.hair.alphaToCoverage = true;
+    keepFrameAlpha(out.hair);
+  }
   out.skin ??= out.body;
   return out;
 }

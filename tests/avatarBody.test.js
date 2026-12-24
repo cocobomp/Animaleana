@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { describe, it, expect } from 'vitest';
 
 import { MODELS } from '../src/game/assets.js';
+import { gfx } from '../src/game/gfx.js';
 import { attachAvatarBody, updateAvatarBody, bodyKind, bodyModelKey, AVATAR_BODY_KEY, BODY_KEYS } from '../src/game/models/avatarBody.js';
 import { CHARACTERS, DRAWN, PLAYER_CHARACTERS, TEEN_CHARACTERS, characterKey, characterOf } from '../src/game/models/avatarCharacters.js';
 import { LID_CLOSED } from '../src/game/models/avatarRig.js';
@@ -255,6 +256,26 @@ describe('personnages réalistes (Microsoft Rocketbox)', () => {
     updateAvatarBody(a);
     expect(open - lid.position.y).toBeGreaterThan(0.01);
     expect(a.body.materials.body.name).toBe('body');
+  });
+
+  it("les mèches n'écrivent pas leur alpha dans l'image (pas de points clairs au bord, sur téléphone)", () => {
+    const { msaa } = gfx;
+    const gltf = fakeRealGltf();
+    const body = gltf.scene.getObjectByName('Body');
+    const hair = new THREE.SkinnedMesh(body.geometry, Object.assign(new THREE.MeshStandardMaterial(), { name: 'hair' }));
+    hair.name = 'BodyHair';
+    gltf.scene.add(hair);
+    hair.bind(body.skeleton);
+    try {
+      gfx.msaa = true;
+      const a = mockAvatar();
+      attachAvatarBody(a, LOOK, null, gltf);
+      const m = a.body.materials.hair;
+      expect(m.alphaToCoverage).toBe(true);
+      expect([m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha]).toEqual([THREE.OneFactor, THREE.ZeroFactor, THREE.ZeroFactor, THREE.OneFactor]);
+    } finally {
+      gfx.msaa = msaa;
+    }
   });
 
   it('les GLB des personnages réalistes sont dans la liste des modèles, assez légers et crédités (MIT, Microsoft)', () => {

@@ -12,7 +12,7 @@
 
 import { DAY_TASKS } from './horseDay.js';
 import { keepsMemories } from './memories.js';
-import { canRide, careFull } from './animal.js';
+import { canRide, careFull, isSuckling } from './animal.js';
 
 /** À 10 m ; faim ou soif sous 45 ; le travail de 8 h à 19 h ; la nuit de 21 h à 6 h. */
 export const WISH = { near: 10, hungry: 45, thirsty: 45, workFrom: 8, workTo: 19, nightFrom: 21, nightTo: 6 };
@@ -44,6 +44,7 @@ export function wishOf(a, { day, hour, sleeping = false } = {}) {
   if (!keepsMemories(a) || a.sick || a.lame || sleeping) return null;
   if (hour < WISH.nightTo || hour >= WISH.nightFrom) return null; // (la nuit, il se repose)
   const done = doneToday(a, day);
+  if (isSuckling(a)) return asks(a, done, 'pet', 'pet') ? BY_TASK.pet : null; // (un poulain qui vient de naître : ni foin, ni pansage)
   // (descendu : 🧰 d'abord ; sellé à nouveau pour plus tard, pas encore monté : non)
   if (done.includes('work') && !a.freshTack && (a.gear?.saddle || a.gear?.bridle)) return BY_TASK.untack;
   const n = a.needs ?? {};

@@ -38,6 +38,7 @@ function tower(b, M, { sides, cap }) {
   b.add(new THREE.CylinderGeometry(HIGH + 0.12, HIGH + 0.02, 0.22, sides), M.timber, [0, TALL - 0.02, 0]);
   if (cap === 'dome') {
     b.add(new THREE.SphereGeometry(HIGH * 1.1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.02, 1.14), M.roof, [0, TALL + 0.05, 0]);
+    b.add(new THREE.CylinderGeometry(HIGH * 1.13, HIGH * 1.13, 0.1, 18).scale(1, 1, 1.14), M.timber, [0, TALL + 0.05, 0]); // (le dessous du dôme)
     b.add(new THREE.SphereGeometry(0.14, 8, 6), M.timber, [0, TALL + HIGH * 1.18, 0]);
     return;
   }

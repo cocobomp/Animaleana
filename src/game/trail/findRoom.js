@@ -2,6 +2,7 @@
 // bâtiment du pays occupe parfois la place prévue. Fonctions pures (tests/findRoom.test.js).
 
 const RINGS = { every: 1.5, count: 14, sides: 12 }; // (m entre deux ronds de places essayées)
+const STOP = { every: 0.75, count: 3, sides: 12, room: 1.7 }; // (m : une balise se valide de plus loin que ça)
 const LEG = { every: 1.5, from: 0.14, to: 0.86 }; // (m ; part de l'étape)
 /** La place qu'il faut autour de chacun (m) : repère, ou événement. */
 const ROOM = { windmill: 4.4, oldTree: 3, viewpoint: 2.6, cairn: 2.4, scare: 1.1, fall: 2.8, break: 2.4 };
@@ -24,13 +25,16 @@ export function nearestWay(line, p) {
 }
 
 /** Les places autour de p, de la plus proche à la plus lointaine. */
-function around(p) {
-  const rings = Array.from({ length: RINGS.count }, (_, i) => (i + 1) * RINGS.every);
-  return [p, ...rings.flatMap((r) => Array.from({ length: RINGS.sides }, (_, k) => {
-    const a = (k / RINGS.sides) * Math.PI * 2 + r;
+function around(p, { every, count, sides }) {
+  const rings = Array.from({ length: count }, (_, i) => (i + 1) * every);
+  return [p, ...rings.flatMap((r) => Array.from({ length: sides }, (_, k) => {
+    const a = (k / sides) * Math.PI * 2 + r;
     return { ...p, x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r };
   }))];
 }
+
+/** Où passe le chemin à la balise p : tout contre elle, là où l'on ne frôle ni mur ni arbre. */
+export const roomyStop = (p, isFree) => around(p, STOP).find((q) => isFree(q.x, q.z, STOP.room)) ?? p;
 
 /** Les places le long d'une étape (des points), de la plus proche de p à la plus lointaine. */
 function alongLeg(p, leg) {
@@ -69,6 +73,6 @@ export function findRoom({ type, id, pos, leg }, legs, { isFree, isKept }) {
     const way = nearestWay(own, p);
     return gap(p, nearestWay(line, p)) > room + APART && gap(p, way) < SEEN && isInSight(p, way, isFree);
   };
-  const spots = (isOnTheWay ? alongLeg(pos, own) : around(pos)).filter((p) => isFree(p.x, p.z, room) && (isOnTheWay || isBeside(p)));
+  const spots = (isOnTheWay ? alongLeg(pos, own) : around(pos, RINGS)).filter((p) => isFree(p.x, p.z, room) && (isOnTheWay || isBeside(p)));
   return spots.find((p) => !isKept(p.x, p.z)) ?? spots[0] ?? pos;
 }

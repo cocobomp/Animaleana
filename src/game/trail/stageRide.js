@@ -1,7 +1,7 @@
 // Monter le décor d'une balade : chaque événement a sa vraie chose au bord du chemin (un sac dans un buisson, des racines,
 // un ruisseau, un repère, un pique-nique), puis le chemin les relie, balisé d'étape en étape.
 
-import { findRoom, gap, nearestWay } from './findRoom.js';
+import { findRoom, gap, nearestWay, roomyStop } from './findRoom.js';
 import { wayRound } from './wayRound.js';
 
 const STAGE = {
@@ -31,8 +31,10 @@ const signOf = ({ kind }, i) => {
  * id, pos }] (leg : l'étape où l'on va ; pos : la place voulue, puis la vraie, là où il y a de la place).
  */
 export function stageRide(scenery, { start, points, events }) {
-  const line = [start, ...points];
-  const legs = points.map((pt, i) => wayRound(line[i], pt, scenery.open.isFree));
+  const { isFree } = scenery.open;
+  const drawn = points.map((pt) => (pt.kind === 'marker' ? roomyStop(pt, isFree) : pt));
+  const line = [start, ...drawn];
+  const legs = drawn.map((pt, i) => wayRound(line[i], pt, isFree));
   const way = (p) => nearestWay(legs.flat(), p);
   // (les ruisseaux en dernier : ils évitent les autres)
   const ordered = events.filter((e) => STAGE[e.type]).sort((e, f) => (e.type === 'stream') - (f.type === 'stream'));
@@ -40,7 +42,7 @@ export function stageRide(scenery, { start, points, events }) {
     if (e.type !== 'stream') e.pos = findRoom(e, legs, scenery.open);
     STAGE[e.type](scenery, e, { legs, way, events });
   }
-  const stops = points.flatMap((pt, i) => {
+  const stops = drawn.flatMap((pt, i) => {
     const between = events.filter((e) => e.leg === i && ON_THE_WAY.has(e.type)).map((e) => ({ x: e.pos.x, z: e.pos.z }));
     between.sort((p, q) => gap(line[i], p) - gap(line[i], q));
     return [...between, { x: pt.x, z: pt.z, sign: signOf(pt, i) }];

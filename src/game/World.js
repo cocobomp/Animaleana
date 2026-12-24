@@ -679,6 +679,7 @@ void main() {
     this.interactables = [];
     this.clearZones = [];
     this.decorTrees = []; // (arbres voulus par le décor du pays : placeDecor.js)
+    this.fieldLines = []; // (murets et clôtures des champs, sans collision : une balade les contourne)
     this.fences = [];
     this.valley = null;
     this.waterLevel = p.sea ? WATER_LEVEL : null;

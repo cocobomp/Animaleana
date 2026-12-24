@@ -1,23 +1,31 @@
 // Ce qui prend déjà de la place dans le pays, pour ne rien poser dedans : murs, clôtures, étangs, troncs, buissons,
-// rochers des champs, puis ce que la balade y ajoute.
+// rochers et murets des champs, puis ce que la balade y ajoute.
 
 import { SPECIES } from '../models/essences.js';
 
 const CELL = 8; // (m : tout est rangé par cases)
 const STEM = { bush: 0.55, tree: 0.4 }; // (rayon, en parts de la taille de la plante)
 const ROCK = 0.9; // (de même pour un rocher)
+const LINE = { every: 0.8, r: 0.35 }; // (m : un muret, une clôture ; un point tous les 80 cm)
 const WIDEST = 1.6; // (m : le plus gros de tous)
 
 const isInBox = (c, x, z, margin) => Math.abs(x - c.x) < c.hw + margin && Math.abs(z - c.z) < c.hd + margin;
 
-/** Les troncs, les buissons et les rochers du pays : [{ x, z, r }]. */
-function standing({ grove, fieldRocks = [] }) {
+/** Une ligne des champs [[x, z]] en points serrés. */
+const pointsOn = (line) => line.flatMap(([x, z], i) => {
+  const [bx, bz] = line[i + 1] ?? [x, z];
+  const count = Math.max(1, Math.ceil(Math.hypot(bx - x, bz - z) / LINE.every));
+  return Array.from({ length: count }, (_, k) => ({ x: x + ((bx - x) * k) / count, z: z + ((bz - z) * k) / count, r: LINE.r }));
+});
+
+/** Les troncs, les buissons, les rochers et les murets du pays : [{ x, z, r }]. */
+function standing({ grove, fieldRocks = [], fieldLines = [] }) {
   const solid = [...(grove?.kinds.values() ?? [])].filter(({ species }) => SPECIES[species].form !== 'tuft');
   const plants = solid.flatMap(({ species, trees }) => {
     const stem = SPECIES[species].form === 'bush' ? STEM.bush : STEM.tree;
     return trees.map((t) => ({ x: t.x, z: t.z, r: stem * t.s }));
   });
-  return [...plants, ...fieldRocks.map((s) => ({ x: s.x, z: s.z, r: s.s * ROCK }))];
+  return [...plants, ...fieldRocks.map((s) => ({ x: s.x, z: s.z, r: s.s * ROCK })), ...fieldLines.flatMap(pointsOn)];
 }
 
 export class OpenGround {

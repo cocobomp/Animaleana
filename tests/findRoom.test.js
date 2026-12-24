@@ -1,6 +1,6 @@
 // 🌲 La place de chaque chose d'une balade (src/game/trail/findRoom.js) : jamais dans un mur, assez près pour la photo.
 import { describe, it, expect } from 'vitest';
-import { findRoom, gap, nearestWay } from '../src/game/trail/findRoom.js';
+import { findRoom, gap, nearestWay, roomyStop } from '../src/game/trail/findRoom.js';
 
 const LEGS = [[{ x: 0, z: 0 }, { x: 0, z: 50 }], [{ x: 0, z: 50 }, { x: 40, z: 70 }]];
 const open = { isFree: () => true, isKept: () => false };
@@ -52,5 +52,25 @@ describe('la place des choses d\'une balade', () => {
   it('sans aucune place, garde celle qu\'on voulait', () => {
     const pos = { x: 3, z: 25, dir: 0 };
     expect(findRoom({ type: 'scare', pos, leg: 0 }, LEGS, { isFree: () => false, isKept: () => false })).toBe(pos);
+  });
+});
+
+describe('la balise d\'une étape', () => {
+  const BY_A_WALL = { x: 0.6, z: 5 };
+  const besideWall = (x, z, margin) => Math.abs(x) > 0.35 + margin;
+
+  it('ne bouge pas en terrain libre', () => {
+    expect(roomyStop({ x: 3, z: 4 }, () => true)).toEqual({ x: 3, z: 4 });
+  });
+
+  it('contre un mur, le chemin passe un peu à côté, assez près pour la valider', () => {
+    const stop = roomyStop({ ...BY_A_WALL, kind: 'marker' }, besideWall);
+    expect(besideWall(stop.x, stop.z, 1.7)).toBe(true);
+    expect(gap(stop, BY_A_WALL)).toBeLessThan(2.5);
+    expect(stop.kind).toBe('marker');
+  });
+
+  it('sans place, elle reste où elle est', () => {
+    expect(roomyStop(BY_A_WALL, () => false)).toEqual(BY_A_WALL);
   });
 });

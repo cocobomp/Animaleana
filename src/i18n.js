@@ -1143,6 +1143,8 @@ const fr = {
   onScreenOff: 'Cacher',
   runBtn: 'Courir',
   more: 'Plus…',
+  am_rideMore: 'Autres façons de monter', // (la flèche du menu, lue par les lecteurs d'écran)
+  icon_coin: 'pièces', // (la pièce dorée, lue par les lecteurs d'écran : « 1260 pièces »)
   bld_stable: 'Écurie',
   bld_pen: 'Bergerie',
   bld_house: 'Maison',
@@ -3740,6 +3742,8 @@ const en = {
   onScreenOff: 'Hide',
   runBtn: 'Run',
   more: 'More…',
+  am_rideMore: 'Other ways to ride',
+  icon_coin: 'coins',
   bld_stable: 'Stable',
   bld_pen: 'Sheepfold',
   bld_house: 'House',

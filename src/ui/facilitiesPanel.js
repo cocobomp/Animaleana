@@ -199,12 +199,12 @@ export function openBed(ui) {
   }, null, true);
 }
 
-/** Dans le menu d'un cheval : « Rentrer au box » ou « Sortir au paddock ». */
+/** Dans le menu d'un cheval (au téléphone, dans sa fiche : rare) : « Rentrer au box » ou « Sortir au paddock ». */
 export function horseBoxItems(ui, a) {
   const g = ui.game;
   if (a.species !== 'horse' || !g.interiors.here || !g.isHome) return [];
   if (a.stalled) {
-    return [{ icon: '🌳', label: t('fac_do_out', { name: a.name }), run: () => { g.interiors.unstall(a); ui.closePanel(); } }];
+    return [{ act: 'box', rare: true, icon: '🌳', label: t('fac_do_out', { name: a.name }), run: () => { g.interiors.unstall(a); ui.closePanel(); } }];
   }
-  return [{ icon: '🏠', label: t('fac_do_in', { name: a.name }), run: () => { g.interiors.stall(a); ui.closePanel(); } }];
+  return [{ act: 'box', rare: true, icon: '🏠', label: t('fac_do_in', { name: a.name }), run: () => { g.interiors.stall(a); ui.closePanel(); } }];
 }

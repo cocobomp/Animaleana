@@ -11,7 +11,7 @@
 //   Moins d'animations : le mot seul, sur place. Bac à sable : le mot, sans pièces.
 // - Le bouton « 🎯 Mon objectif » des boutiques (sellerie, outils, animalerie) et la carte de la tirelire.
 
-import { h, reducedMotion } from './dom.js';
+import { h, isPhone, reducedMotion } from './dom.js';
 import { t, L } from '../i18n.js';
 import { SPECIES } from '../sim/species.js';
 import { PLACES } from '../sim/places.js';
@@ -169,6 +169,20 @@ function startPoint(from) {
   return { x: innerWidth / 2, y: innerHeight * 0.45 };
 }
 
+/**
+ * La place libre pour un mot de fête : tout l'écran ; au téléphone, ce que laisse un panneau ouvert (au-dessus de lui et
+ * de ses messages, ou à sa gauche en paysage) : « Bravo ! » s'écrivait par-dessus les boutons du menu.
+ */
+function freeArea() {
+  const area = { right: innerWidth, bottom: innerHeight };
+  const box = (id) => { const el = isPhone() ? document.getElementById?.(id) : null; return el && !el.hidden ? el.getBoundingClientRect() : null; };
+  const panel = box('panel');
+  if (!panel?.height) return area;
+  if (innerWidth > innerHeight) return { ...area, right: panel.left };
+  const toasts = box('toasts');
+  return { ...area, bottom: toasts?.height ? Math.min(panel.top, toasts.top) : panel.top };
+}
+
 let wordEl = null; // le mot à l'écran (un seul à la fois : le suivant le remplace)
 /** Un grand moment à l'écran garde sa place si peu de temps : un petit mot qui arrive juste après ne le chasse pas. */
 export const BIG_HOLD_MS = 1400;
@@ -185,8 +199,9 @@ function showWord({ word, big }, at, to = null) {
   if (big) el.bigAt = now();
   wordEl = el;
   document.body.append(el);
-  const x = clamp(at.x, el.offsetWidth / 2 + 8, innerWidth - el.offsetWidth / 2 - 8);
-  const y = clamp(at.y, el.offsetHeight / 2 + 8, innerHeight - el.offsetHeight / 2 - 8);
+  const area = freeArea();
+  const x = clamp(at.x, el.offsetWidth / 2 + 8, area.right - el.offsetWidth / 2 - 8);
+  const y = clamp(at.y, el.offsetHeight / 2 + 8, area.bottom - el.offsetHeight / 2 - 8);
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   const done = () => { el.remove(); if (wordEl === el) wordEl = null; };
@@ -258,8 +273,9 @@ export function coinBurst(ui, n, { word = '', big = false, from = null } = {}) {
   const bump = () => { target.classList.remove('bump'); void target.offsetWidth; target.classList.add('bump'); };
   if (word) showWord({ word, big }, at, anim ? { x: tx, y: ty } : null);
   if (!anim) return bump();
-  const sx = at.x;
-  const sy = at.y;
+  const area = freeArea();
+  const sx = clamp(at.x, 24, area.right - 24);
+  const sy = clamp(at.y, 24, area.bottom - 24); // (les pièces partent avec le mot, pas des boutons du panneau)
   const count = burstCount(n);
   for (let i = 0; i < count; i++) {
     const c = h('span', { class: 'coin-fly', 'aria-hidden': 'true', style: { left: `${sx - 12}px`, top: `${sy - 12}px` } }, '🪙');

@@ -49,7 +49,7 @@ export function babiesWaitCard(ui, a) {
 export function birthItem(ui, a) {
   const g = ui.game;
   if (!a.pregnant || !g.babies?.wait(a)?.ready || a.location !== g.profile.place) return null;
-  return { icon: '🍼', label: t('bb_go'), effect: readyText(a), primary: true, run: () => g.babies.go(a) };
+  return { act: 'birth', icon: '🍼', label: t('bb_go'), effect: readyText(a), primary: true, run: () => g.babies.go(a) };
 }
 
 /** Dans la liste des animaux : « 🍼 Attend des petits · 12 min » et sa petite barre. */

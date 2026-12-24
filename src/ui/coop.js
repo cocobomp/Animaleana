@@ -1,8 +1,10 @@
 // 🐔 La fiche du poulailler : ramasser les œufs (le mini-jeu, la grosse action du haut), ce qu'il faut aux poules
 // (grain, eau, litière), le stock d'œufs et leur vente (au marché, ou au client du jour), les poules et le coq, et
 // l'achat de nouvelles poules. La logique est dans src/sim/hens.js ; les poules en 3D dans src/game/HenHouse.js.
+// Au téléphone, le haut ressemble au menu d'un animal (src/ui/animalMenu.js) : l'humeur, une barre, trois tuiles.
 
-import { h, bar } from './dom.js';
+import { h, bar, isPhone } from './dom.js';
+import { FACE, LOW, gauge, moodBar, tile } from './animalMenu.js';
 import { t } from '../i18n.js';
 import { isSandbox, canAfford, addStat } from '../sim/profile.js';
 import {
@@ -32,55 +34,86 @@ function bigAction({ icon, text, small = null, primary = false, off = false, onC
 }
 
 const price = (p, n) => (isSandbox(p) ? t('hen_free') : `${n} 🪙`);
+const flockChip = (st) => h('span', { class: 'chip' }, t('hen_flockChip', { n: st.flock.length, max: COOP_CAPACITY }));
 
 function renderCoop(ui) {
   const g = ui.game;
   const p = g.profile;
   const st = p.hens;
   if (!g.henHouse?.hasCoop()) return [h('p', { class: 'note' }, t('hen_noCoop'))];
-  const out = [h('div', { class: 'chips' },
-    h('span', { class: 'chip' }, t('hen_flockChip', { n: st.flock.length, max: COOP_CAPACITY })),
+  const phone = isPhone(); // (📱 les œufs du nid sont sur la barre, le stock avec la vente, les places avec les poules)
+  const out = phone ? [] : [h('div', { class: 'chips' },
+    flockChip(st),
     h('span', { class: 'chip' }, t('hen_nestChip', { n: st.nest })),
     h('span', { class: 'chip' }, t('hen_stockChip', { n: st.stock })))];
   if (!st.flock.length) out.push(h('p', { class: 'note' }, t('hen_none')));
+  else if (phone) out.push(phoneCare(ui));
   else out.push(...careBlock(ui));
   out.push(...salesBlock(ui), ...flockBlock(ui));
   return out;
+}
+
+/** Ramasser les œufs, et les trois soins (grisé, un bouton touché dit pourquoi). */
+function careItems(ui) {
+  const p = ui.game.profile;
+  const st = p.hens;
+  const eggs = st.nest;
+  const care = (need, icon, [label, short], cost, fn) => ({
+    need, icon, label: t(label), short: t(short), cost, enabled: !isFull(st, need), run: () => doCare(ui, need, fn),
+  });
+  return {
+    collect: {
+      icon: '🥚',
+      label: t('hen_collect'),
+      small: eggs ? t('hen_collectN', { n: eggs }) : t('hen_collectNone'),
+      primary: eggs > 0,
+      enabled: eggs > 0,
+      run: () => (eggs ? collectWithGame(ui) : ui.toast(t('hen_collectNone'))),
+    },
+    // (short : au téléphone, les mots des autres animaux)
+    care: [
+      care('grain', '🌾', ['hen_feed', 'act_feed'], GRAIN_PRICE, () => giveGrain(p, st)),
+      care('water', '💧', ['hen_water', 'act_water'], 0, () => fillWater(st)),
+      care('litter', '🧹', ['hen_litter', 'act_cat_clean'], 0, () => cleanLitter(st)),
+    ],
+  };
 }
 
 /** Ramasser les œufs (la grosse action), puis les besoins et les soins. */
 function careBlock(ui) {
   const p = ui.game.profile;
   const st = p.hens;
-  const w = wellBeing(st);
-  const eggs = st.nest;
-  const collect = bigAction({
-    icon: '🥚',
-    text: t('hen_collect'),
-    small: eggs ? t('hen_collectN', { n: eggs }) : t('hen_collectNone'),
-    primary: eggs > 0,
-    off: !eggs,
-    onClick: () => (eggs ? collectWithGame(ui) : ui.toast(t('hen_collectNone'))),
-  });
-  const care = (key, fn, cost) => bigAction({
-    icon: { grain: '🌾', water: '💧', litter: '🧹' }[key],
-    text: t({ grain: 'hen_feed', water: 'hen_water', litter: 'hen_litter' }[key]),
-    small: cost,
-    off: isFull(st, key),
-    onClick: () => doCare(ui, key, fn),
-  });
+  const { collect, care } = careItems(ui);
+  const action = (it, small) => bigAction({ icon: it.icon, text: it.label, small, primary: it.primary, off: !it.enabled, onClick: it.run });
   return [
-    h('div', { class: 'action-sheet' }, collect),
+    h('div', { class: 'action-sheet' }, action(collect, collect.small)),
     h('h3', {}, t('hen_needs')),
     bar(t('hen_need_grain'), st.grain),
     bar(t('hen_need_water'), st.water),
     bar(t('hen_need_litter'), st.litter),
-    h('p', { class: 'note' }, t(`hen_mood_${henMood(w)}`)),
-    h('div', { class: 'action-sheet' },
-      care('grain', () => giveGrain(p, st), price(p, GRAIN_PRICE)),
-      care('water', () => fillWater(st), t('hen_free')),
-      care('litter', () => cleanLitter(st), t('hen_free'))),
+    h('p', { class: 'note' }, t(`hen_mood_${henMood(wellBeing(st))}`)),
+    h('div', { class: 'action-sheet' }, care.map((it) => action(it, it.cost ? price(p, it.cost) : t('hen_free')))),
   ];
+}
+
+/** 📱 La même chose sans rien à lire : leur humeur, la barre des œufs, trois tuiles (une jauge si c'est bas). */
+function phoneCare(ui) {
+  const p = ui.game.profile;
+  const st = p.hens;
+  const { collect, care } = careItems(ui);
+  const press = (it) => it.run();
+  const w = wellBeing(st);
+  const m = henMood(w);
+  return h('div', { class: 'am am-coop' },
+    moodBar(FACE[m], t(`hen_word_${m}`), w),
+    h('div', { class: 'am-main' }, tile(collect, { cls: 'am-bar am-top', press, extra: collect.enabled ? h('small', {}, collect.small) : null })),
+    h('div', { class: 'am-care n3' }, care.map((it) => tile({ ...it, label: it.short }, {
+      press,
+      extra: [
+        it.cost && it.enabled && !isSandbox(p) ? h('small', {}, price(p, it.cost)) : null,
+        st[it.need] < LOW ? gauge(`hen_need_${it.need}`, st[it.need]) : null,
+      ],
+    }))));
 }
 
 /** Un soin du poulailler : le message, un petit « cot cot », la fiche redessinée. */
@@ -120,11 +153,12 @@ function salesBlock(ui) {
   const p = g.profile;
   const st = p.hens;
   const boxes = boxesInStock(st);
+  const phone = isPhone(); // (📱 sous chaque vente, seulement ce qu'elle rapporte)
   const out = [h('h3', {}, t('hen_eggs')), h('p', { class: 'note' }, t('hen_stock', { n: st.stock, boxes }))];
   const sell = bigAction({
     icon: '🧺',
     text: t('hen_sell'),
-    small: t('hen_sellPrice', { price: MARKET_BOX_PRICE }),
+    small: phone ? `${MARKET_BOX_PRICE} 🪙` : t('hen_sellPrice', { price: MARKET_BOX_PRICE }),
     off: boxes < 1,
     onClick: () => {
       const r = sellBoxes(p, st, 1);
@@ -143,7 +177,7 @@ function salesBlock(ui) {
     : bigAction({
       icon: '📦',
       text: t('hen_order', { who, n: o.boxes }),
-      small: `${t('hen_orderGive')} · ${t('hen_orderPrice', { price: o.price })}`,
+      small: phone ? `${o.boxes * o.price} 🪙` : `${t('hen_orderGive')} · ${t('hen_orderPrice', { price: o.price })}`,
       off: boxes < o.boxes,
       onClick: () => {
         const r = fillOrder(p, st, g.day ?? 1);
@@ -168,7 +202,7 @@ function flockBlock(ui) {
   const out = [];
   if (st.flock.length) {
     out.push(h('h3', {}, t('hen_flock')));
-    out.push(h('div', { class: 'chips' }, st.flock.map((hen) => h('span', { class: 'chip' }, `${HEN_KINDS[hen.kind].emoji} ${hen.name}`))));
+    out.push(h('div', { class: 'chips' }, isPhone() ? flockChip(st) : null, st.flock.map((hen) => h('span', { class: 'chip' }, `${HEN_KINDS[hen.kind].emoji} ${hen.name}`))));
   }
   out.push(h('h3', {}, t('hen_buyTitle')), h('p', { class: 'note' }, t('hen_buyHelp')));
   out.push(h('div', { class: 'cards' }, HEN_KIND_IDS.map((kind) => buyCard(ui, kind))));

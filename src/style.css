@@ -2152,20 +2152,19 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-stars span { animation: mg-star 0.4s ease-out both; }
 .mg-stars .on { color: #c98f4e; text-shadow: 0 2px 0 #c98a10; }
 .mg-stars .off { color: #d9d2c2; }
-@keyframes mg-star { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
-/* ⭐ La prime du travail bien fait (src/sim/wellDone.js) : une pastille « +5 🪙 » collée sur les étoiles, en position
-   absolue (la carte ne grandit ni en hauteur ni en largeur : 320 px, carte compacte, carte de la scène 3D). Avec une
-   pastille, la ligne des étoiles prend la largeur de ses étoiles (toujours centrée) pour qu'elle s'y accroche ; les
-   autres cartes à étoiles (métiers, vétérinaire) ne changent pas. */
-.mg-stars.has-prime { position: relative; width: max-content; max-width: 100%; margin-inline: auto; }
+/* (une par une, chacune avec un petit rebond : elle grossit, dépasse, se pose) */
+@keyframes mg-star { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 55% { transform: scale(1.28) rotate(6deg); opacity: 1; } 78% { transform: scale(0.94); } 100% { transform: none; opacity: 1; } }
+/* ⭐ La prime du travail bien fait (src/sim/wellDone.js) : une pastille « +5 🪙 » à côté des étoiles, jamais dessus (elle
+   cachait la troisième) ; elle arrive après elles. Sur la carte de la scène 3D, sans la place, la ligne des étoiles
+   passe sous le titre. Les autres cartes à étoiles (métiers, vétérinaire) ne changent pas. */
+.mg-stars.has-prime { align-items: center; width: max-content; max-width: 100%; margin-inline: auto; }
 .mg-stars .mg-prime {
-  position: absolute; right: -16px; bottom: -5px; z-index: 1; font-size: 0.95rem; line-height: 1.2; font-weight: 900;
-  padding: 2px 7px; border-radius: 999px; white-space: nowrap; color: #7a4a1c; background: #c98f4e;
-  border: 2px solid #e0a800; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18); transform: rotate(-6deg);
-  animation: mg-prime 0.45s ease-out 0.95s both;
+  margin-left: 4px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; font-size: 0.95rem; line-height: 1.2; font-weight: 800;
+  color: #7a4a1c; background: #fff3d2; box-shadow: inset 0 0 0 1.5px #e6b23a;
+  animation: mg-prime 0.4s var(--ease-out) 0.95s both;
 }
-@keyframes mg-prime { from { transform: rotate(-6deg) scale(0); opacity: 0; } 70% { transform: rotate(-6deg) scale(1.2); opacity: 1; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .mg-stars .mg-prime { animation: none; } }
+@keyframes mg-prime { 0% { transform: scale(0); opacity: 0; } 65% { transform: scale(1.15); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mg-stars span, .mg-stars .mg-prime { animation: none; } }
 .mg-continue { width: 100%; min-height: 56px; font-size: 1.2rem; }
 /* Carte trop haute pour la scène (360 × 780 avec un message de 3 lignes, long prénom) : version
    compacte, posée par le cadre (minigames.js, fitEnd) seulement quand la carte normale ne tient pas. */
@@ -2188,8 +2187,9 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-box.care3d .mg-end { z-index: 2; background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.12) 35%, rgba(255, 248, 236, 0.6) 100%); backdrop-filter: none; }
 /* (carte compacte : l'animal est là, au-dessus d'elle, donc pas d'emoji ; le titre et les étoiles sur une ligne ;
    la scène se recadre dans ce que la carte laisse voir, voir CareStage.setFocus) */
-.mg-box.care3d .mg-end-card { margin: auto 0 0; padding: 10px 14px 10px; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 12px; }
-.mg-box.care3d .mg-end-card > :not(h2):not(.mg-stars) { grid-column: 1 / -1; }
+.mg-box.care3d .mg-end-card { margin: auto 0 0; padding: 10px 14px 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 12px; }
+.mg-box.care3d .mg-end-card > :not(h2):not(.mg-stars) { flex: 0 0 100%; min-width: 0; }
+.mg-box.care3d .mg-stars.has-prime { margin-inline: 0; }
 .mg-box.care3d .mg-end-emoji { display: none; }
 .mg-box.care3d .mg-end-card h2 { font-size: 1.45rem; }
 .mg-box.care3d .mg-stars { font-size: 1.8rem; }

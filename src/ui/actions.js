@@ -1,7 +1,7 @@
 // Menus d'actions qui apparaissent quand on touche un bâtiment ou un animal :
 // de gros boutons faciles pour les enfants, avec la raison quand une action est impossible.
 
-import { h } from './dom.js';
+import { h, isPhone } from './dom.js';
 import { t, ta, hourParams } from '../i18n.js';
 import { SPECIES, speciesAvailable, CORE_SPECIES, coreShown } from '../sim/species.js';
 import { canRide } from '../sim/animal.js';
@@ -25,6 +25,7 @@ import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il d
 import { petBedButton } from './petBed.js'; // 🧺 choisir son panier
 import { leadItem, sideSaddleItem, rideLabel, miniNote, isMiniPony } from './leadActions.js'; // 🐴 licol, 👒 amazone, poneys miniatures
 import { birthItem } from './babiesSheet.js'; // 🍼 l'heure de la naissance
+import { openAnimalMenu, openTiles, pressItem, queueItem } from './animalMenu.js'; // 📱 au téléphone : de grosses tuiles, sans calculs
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
 const careLabel = (a, x) => (x === 'clean' || (x === 'brush' && a.species === 'horse') ? t(`act_${a.species}_${x}`) : t(`act_${x}`));
@@ -41,14 +42,7 @@ export function sheet(ui, title, subtitle, items, header = null, live = false) {
       header ? header() : null,
       h('div', { class: 'action-sheet' }, items().map((it) => h('div', { class: 'ba-wrap' }, h('button', {
         class: `big-action ${it.enabled === false ? 'off' : ''} ${it.primary ? 'primary' : ''} ${it.cls ?? ''}`,
-        onClick: () => {
-          if (it.enabled === false) {
-            ui.toast(it.why);
-            return;
-          }
-          if (!it.free && ui.game.blockedByPause()) return;
-          it.run();
-        },
+        onClick: () => pressItem(ui, it),
       }, h('span', { class: 'ba-icon' }, it.icon), h('span', { class: 'ba-text' }, h('b', {}, it.label),
         it.enabled === false && it.why ? h('small', {}, it.why) : it.effect ? h('small', { class: 'effect' }, it.effect) : null)),
       // 📝 : ajouter cette action à « Ma liste de tâches »
@@ -56,7 +50,7 @@ export function sheet(ui, title, subtitle, items, header = null, live = false) {
         class: 'ba-queue',
         title: t('addToTasks'),
         'aria-label': t('addToTasks'),
-        onClick: (e) => { e.stopPropagation(); ui.game.tasks.add(it.queue); ui.toast(t('addedToTasks', { what: it.queue.label })); },
+        onClick: (e) => { e.stopPropagation(); queueItem(ui, it); },
       }, '📝') : null))),
     ],
   });
@@ -165,38 +159,52 @@ function petHouseList(ui) {
   }));
 }
 
+/** Les soins courants d'un animal, en boutons de menu. */
+function careItems(ui, a) {
+  const g = ui.game;
+  const icons = {
+    feed: a.species === 'horse' ? '🌾' : '🍖', // (le foin, comme sa bulle)
+    water: '💧', brush: '🧽', wash: '🧼', clean: '🧹', pet: '🤚', treat: '🍪', play: '⚽',
+  };
+  const acts = ['feed', 'water', 'pet', 'brush', 'play', 'wash', 'clean', 'treat'].filter((x) => SPECIES[a.species].actions.includes(x));
+  return acts.map((x) => {
+    const allowed = g.animalActionAllowed(a, x);
+    return {
+      act: x,
+      icon: icons[x],
+      label: careLabel(a, x),
+      enabled: allowed.ok,
+      why: allowed.ok ? '' : ta(`why_${allowed.reason}`, a),
+      effect: effectText(x, a),
+      run: () => ui.careWithGame(a, x),
+      queue: {
+        label: `${careLabel(a, x)} · ${a.name}`,
+        icon: icons[x],
+        target: () => g.entities.get(a.id)?.position ?? null,
+        radius: 1.8,
+        auto: () => g.autoCare(a, x),
+        manual: () => ui.careWithGame(a, x),
+      },
+    };
+  });
+}
+
+/** 📱 « Ajouter à ma liste » (la fiche au téléphone) : quel soin noter ? */
+export function openTaskPicker(ui, a) {
+  const items = () => careItems(ui, a).map((it) => ({ ...it, enabled: true })); // (il dort : on peut le noter pour plus tard)
+  openTiles(ui, { title: `📝 ${t('addToTasks')} · ${a.name}`, items, press: (it) => queueItem(ui, it) });
+}
+
 /** Menu rapide d'un animal touché : les soins les plus courants + « Plus… » pour la fiche complète. */
 export function openAnimalActions(ui, a) {
   const g = ui.game;
   const sp = SPECIES[a.species];
-  const icons = {
-    feed: '🍖', water: '💧', brush: '🧽', wash: '🧼', clean: '🧹', nails: '✂️', shoe: '🔨', pet: '🤚', treat: '🍪', play: '⚽', lunge: '🌀', liberty: '💛',
-  };
-  if (a.species === 'horse') icons.feed = '🌾'; // (le foin, comme sa bulle)
-  const main = ['feed', 'water', 'pet', 'brush', 'play', 'wash', 'clean', 'treat'].filter((x) => sp.actions.includes(x));
-  sheet(ui, `${sp.emoji} ${a.name}`, `${speciesName(a)} · ${ta('mood_' + g.moodOf(a), a)}${miniNote(a)}`, () => {
-    const items = main.map((x) => {
-      const allowed = g.animalActionAllowed(a, x);
-      return {
-        act: x,
-        icon: icons[x],
-        label: careLabel(a, x),
-        enabled: allowed.ok,
-        why: allowed.ok ? '' : ta(`why_${allowed.reason}`, a),
-        effect: effectText(x, a),
-        run: () => ui.careWithGame(a, x),
-        queue: {
-          label: `${careLabel(a, x)} · ${a.name}`,
-          icon: icons[x],
-          target: () => g.entities.get(a.id)?.position ?? null,
-          radius: 1.8,
-          auto: () => g.autoCare(a, x),
-          manual: () => ui.careWithGame(a, x),
-        },
-      };
-    });
+  const title = `${sp.emoji} ${a.name}`;
+  const menuItems = () => {
+    const items = careItems(ui, a);
     if (sp.product && canProduce(a)) {
       items.push({
+        act: 'produce',
         icon: sp.product.id === 'wool' ? '🧶' : '🥛',
         label: t(`act_${sp.product.action}`),
         enabled: !!a.produceReady,
@@ -219,6 +227,7 @@ export function openAnimalActions(ui, a) {
         enabled: r.ok && !asleep,
         why: asleep ? ta('why_animalAsleep', a) : ta(`r_${r.reason}`, a),
         primary: true,
+        rare: r.reason === 'tooYoung', // (📱 un poulain : sa barre est « Mener au licol »)
         run: canSaddle
           ? () => { ui.closePanel(); ui.saddleWithGame(a, true); }
           : () => { if (g.ride(a)) ui.closePanel(); },
@@ -231,6 +240,7 @@ export function openAnimalActions(ui, a) {
     if (rideable && (saddled || canSaddle)) {
       const r = canRide(a);
       items.push({
+        act: 'bareback',
         icon: '🐎',
         label: t('rideBareback'),
         enabled: r.ok,
@@ -240,7 +250,7 @@ export function openAnimalActions(ui, a) {
     }
     // Seller sans monter (pour un concours, une balade plus tard…), ou desseller après la balade.
     if (canSaddle) {
-      items.push({ icon: '🐴', label: t('act_saddle'), run: () => { ui.closePanel(); ui.saddleWithGame(a, false); } });
+      items.push({ act: 'saddle', icon: '🐴', label: t('act_saddle'), run: () => { ui.closePanel(); ui.saddleWithGame(a, false); } });
     } else if (sp.rideable && saddled && g.player.mount?.data !== a) {
       items.push({ act: 'unsaddle', icon: '🧰', label: t('act_unsaddle'), effect: ta('unsaddleHint', a), run: () => { g.unsaddle(a); ui.closePanel(); } });
     }
@@ -254,6 +264,7 @@ export function openAnimalActions(ui, a) {
     }
     if (a.species === 'dog') {
       items.push({
+        act: 'leash',
         icon: '🦮',
         label: a.following && a.leashed ? t('leashStop') : t('leashWalk'),
         enabled: canLeashNow(a),
@@ -265,6 +276,7 @@ export function openAnimalActions(ui, a) {
     if (a.species === 'horse') items.push(leadItem(ui, a)); // 🐴 au licol (src/game/Leading.js)
     else {
       items.push({
+        act: 'follow',
         icon: a.following ? '✋' : '🐾',
         label: a.following ? t('act_stay') : t('act_follow'),
         run: () => { g.toggleFollow(a); ui.closePanel(); },
@@ -275,13 +287,14 @@ export function openAnimalActions(ui, a) {
       const e = g.entities.get(a.id);
       const pp = g.player.position;
       const near = e && Math.hypot(e.position.x - pp.x, e.position.z - pp.z) < CALL.near; // (trop près : il est déjà là)
-      items.push({ icon: '📣', label: t('act_call', { name: a.name }), effect: t(a.following ? 'call_following' : near ? 'callTooNear' : 'callHint', { name: a.name, g: a.sex }), free: true, run: () => { ui.closePanel(); g.callHorse(a); } });
+      items.push({ act: 'call', rare: near || a.following, icon: '📣', label: t('act_call', { name: a.name }), effect: t(a.following ? 'call_following' : near ? 'callTooNear' : 'callHint', { name: a.name, g: a.sex }), free: true, run: () => { ui.closePanel(); g.callHorse(a); } });
     }
     items.push(...horseBoxItems(ui, a)); // box à l'écurie
     // Longe, liberté, saut d'obstacles, balade, agility… : un sous-menu qui dit ce qui est possible.
     const acts = activityItems(ui, a);
     if (acts.length) {
       items.push({
+        act: 'activities',
         icon: '🎯',
         label: t('actv_hud'),
         effect: acts.map((it) => it.label).join(' · '),
@@ -296,6 +309,7 @@ export function openAnimalActions(ui, a) {
     if (lesson) {
       const can = canSession(a, g.day);
       items.unshift({
+        act: 'lesson',
         icon: PROBLEMS[lesson].emoji,
         label: t('dt_quickSession', { what: t(`dt_session_${lesson}`) }),
         enabled: can.ok,
@@ -306,9 +320,11 @@ export function openAnimalActions(ui, a) {
         run: () => g.dogTrainer.session(a, lesson),
       });
     }
-    items.push({ icon: '📋', label: t('more'), free: true, run: () => ui.openAnimal(a) });
+    items.push({ act: 'more', icon: '📋', label: t('more'), free: true, run: () => ui.openAnimal(a) });
     return wishFirst(items, WISH_ACTION[g.entities.get(a.id)?.wish?.id] ?? null); // (🧼 ce qu'il demande, cerclé d'or)
-  }, () => h('div', { class: 'bars compact' },
+  };
+  if (isPhone()) return openAnimalMenu(ui, a, { title, items: menuItems });
+  return sheet(ui, title, `${speciesName(a)} · ${ta('mood_' + g.moodOf(a), a)}${miniNote(a)}`, menuItems, () => h('div', { class: 'bars compact' },
     bar(t('happiness'), happiness(a), 'big'),
     NEEDS.map((n) => bar(`${needIcon(n, a)} ${t(`need_${n}`)}`, a.needs[n]))), true);
 }
@@ -379,8 +395,10 @@ export function activityItems(ui, a) {
 
 /** Sous-menu « Activités » d'un animal (depuis son menu rapide). */
 export function openAnimalActivities(ui, a) {
-  const sp = SPECIES[a.species];
-  sheet(ui, `🎯 ${t('actv_hud')} · ${a.name}`, `${sp.emoji} ${t('actv_sheetHelp')}`, () => activityItems(ui, a));
+  const title = `🎯 ${t('actv_hud')} · ${a.name}`;
+  const items = () => activityItems(ui, a);
+  if (isPhone()) return openTiles(ui, { title, items }); // (📱 grisée, la tuile touchée dit pourquoi)
+  return sheet(ui, title, `${SPECIES[a.species].emoji} ${t('actv_sheetHelp')}`, items);
 }
 
 /** « 🍖 Faim +45 · ❤️ +6 » : ce que remplit chaque soin (pour un cheval, « 🌾 Faim +45 »). */

@@ -36,7 +36,7 @@ Un vrai lieu, une vraie progression de cavalier, une interface discrète qui s'e
   d'action par écran. Le jaune vif disparaît. Contraste du texte : 4,5:1 au moins, à mesurer sur chaque couple réel.
 - **Typographie** : une police variable libre (OFL), auto-hébergée en woff2 et présente hors ligne ; titres serrés en 600-700,
   textes en 400-500, chiffres à chasse fixe pour les chronos. Pas de police ronde ni manuscrite. Sinon, police système.
-- **Icônes** : un seul jeu au trait, SVG, 24 px, trait 1,75, `currentColor`. Plus d'emoji dans les boutons, titres et HUD ;
+- **Icônes** : un seul jeu au trait, SVG, 24 px, trait 1,75, `currentColor` (sauf la pièce, en or : `src/ui/coinIcon.js`). Plus d'emoji dans les boutons, titres et HUD ;
   drapeaux tolérés dans le choix du lieu. Allures : des silhouettes de cheval, ou juste le mot.
 - **Formes** : rayons 6, 10 et 14 px, boutons plats sans « pied », une ombre légère. Cibles d'au moins 44 px.
 - **Ton** : tutoiement, phrases courtes, faits utiles. Un compliment seulement pour un vrai résultat, et avec le détail.

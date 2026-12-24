@@ -8,6 +8,7 @@ import { signTexture } from '../textures.js';
 import { ACCESSORIES, ACC_COLORS } from '../../sim/groomer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatBand } from '../gearModels.js';
+import { tieCollar } from './collarSkin.js';
 
 const mat = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
@@ -362,8 +363,8 @@ export function buildAccessories(model, look, accessories = {}) {
           out.push(sk);
         }
         model.neck.add(frame);
-        // (chat réaliste : la bande aussi est liée au squelette, comme le collier — gearModels.js)
-        if (model.skinCollar) out.push(...model.skinCollar(frame, rx, ry));
+        // (chat et chien réalistes : la bande aussi est liée au squelette, comme le collier — gearModels.js)
+        out.push(...tieCollar(model, frame, { collar: ring, rx, ry }));
         out.push(frame);
         continue;
       }
@@ -400,7 +401,7 @@ export function buildAccessories(model, look, accessories = {}) {
         }
       }
       model.neck.add(frame);
-      if (model.skinCollar) out.push(...model.skinCollar(frame, rx, ry));
+      out.push(...tieCollar(model, frame, { collar: ring, rx, ry }));
       out.push(frame);
       continue;
     }

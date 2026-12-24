@@ -16,7 +16,10 @@ beforeAll(async () => {
 
 const dog = (breed) => {
   const look = { ...resolveLook('dog', breed, 0), seed: 4242 };
-  return { look, md: buildRealDogModel(look, breed, G[dogModelOf(look)]), s: look.scale ?? 1 };
+  const md = buildRealDogModel(look, breed, G[dogModelOf(look)]);
+  // (son souffle part d'un instant tiré du numéro de son objet, qui dépend des tests passés avant : toujours le même ici)
+  md.anim.t = 0;
+  return { look, md, s: look.scale ?? 1 };
 };
 const st = (o = {}) => ({ v: 0, moving: false, posture: 'stand', action: null, sleeping: false, happy: 0.25, sad: false, pull: 0, size: 1, ...o });
 

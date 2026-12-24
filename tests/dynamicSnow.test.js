@@ -61,6 +61,21 @@ describe('la neige du décor suit la météo', () => {
     expect(gfx.snowTop.value).toBe(1);
   });
 
+  it('on arrive dans un lieu : il a tout de suite son blanc, rien ne change sous les yeux', () => {
+    const game = { world: { snowy: true, place: 'alpes' }, weather: 'sun', temperature: 1, season: 'winter', hour: 12, sun: { ...SUN, swing: -1 } };
+    updateSeasonGround(game, 1);
+    game.world = { place: 'ferme' };
+    showSeasonGround(game, 0.016);
+    const farm = gfx.snow.value;
+    expect(farm).toBeGreaterThan(0.4); // (la vieille neige du cœur de l'hiver)
+    for (let i = 0; i < 20; i++) showSeasonGround(game, 0.1);
+    expect(gfx.snow.value).toBeCloseTo(farm);
+    game.world = { place: 'andalousie', snowable: false };
+    game.temperature = 12;
+    showSeasonGround(game, 0.016);
+    expect(gfx.snow.value).toBe(0);
+  });
+
   it('le sol en photos lit gfx.snow (pas de neige figée par saison)', () => {
     const mat = terrainMaterial({ high: true, dirt: new THREE.Color(0x8a6a4a), look: { mask: mask(), leaves: 0, snow: 0 } });
     expect(mat.defines?.GROUND_SNOW).toBeUndefined();

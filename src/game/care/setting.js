@@ -209,7 +209,9 @@ export function careTime(hour = 12, sun = null) {
 
 const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog'];
 // Part du ciel couverte par la couche de nuages, selon la météo (comme le ciel de la ferme, World.js).
-const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.5 };
+const CLOUD_COVER = { clear: 0.3, cloudy: 0.6, rain: 0.88, storm: 0.95, snow: 0.85, fog: 0.75 };
+// Vrais nuages (cloudSprites.js) qui s'y montrent, 0 à 1.
+const CLOUD_CROWD = { clear: 0.6, cloudy: 1, rain: 1, storm: 1, snow: 0.7, fog: 0 };
 // Couleur des nuages, dessus (éclairés) et dessous (ombrés), selon l'heure.
 const CLOUD_LIGHT = {
   matin: { lit: 0xfff0e0, shade: 0xaaa2a8 },
@@ -223,13 +225,14 @@ const SNOW_GROUND_FROM = 0.75;
 
 /**
  * L'ambiance d'un soin : { time, weather, season, lamp, wet, snowy, snowGround, sun, sky, tint, skyTop, skyLow, fog,
- * clouds, cloudLit, cloudShade }
+ * clouds, cloudCrowd, cloudLit, cloudShade, day }
  * où sun est la force du soleil (0 à 1,1), sky celle du ciel (lumière douce), tint la couleur du soleil, skyTop /
  * skyLow celles du ciel (en haut, à l'horizon), lamp : une lampe est allumée (la nuit, ou le soir par gros temps),
  * snowy : il neige, snowGround : le sol est blanc (il neige, ou la neige tombée tient encore : snowCover, 0 à 1) ;
- * clouds : la part du ciel couverte de nuages (0 à 1), cloudLit / cloudShade : leurs couleurs dessus et dessous.
+ * clouds : la part du ciel couverte de nuages (0 à 1), cloudCrowd : combien de nuages s'y détachent (0 à 1),
+ * cloudLit / cloudShade : leurs couleurs dessus et dessous ; day : le jour du jeu (un autre ciel chaque jour).
  */
-export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', sun = null, snowCover = 0 } = {}) {
+export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', sun = null, snowCover = 0, day = 0 } = {}) {
   const time = careTime(hour, sun);
   const w = weather === 'heat' ? 'clear' : WEATHERS.includes(weather) ? weather : 'clear';
   const L = {
@@ -270,8 +273,10 @@ export function careAmbience({ hour = 12, weather = 'clear', season = 'summer', 
     skyTop: mix(L.skyTop, greyOf, grey),
     skyLow: mix(L.skyLow, greyOf, grey),
     clouds: CLOUD_COVER[w],
-    cloudLit: mix(CLOUD_LIGHT[time].lit, greyOf, grey * 0.5),
-    cloudShade: mix(CLOUD_LIGHT[time].shade, greyOf, grey * 0.4),
+    cloudCrowd: CLOUD_CROWD[w],
+    day,
+    cloudLit: mix(CLOUD_LIGHT[time].lit, greyOf, grey * 0.75),
+    cloudShade: mix(CLOUD_LIGHT[time].shade, greyOf, grey * 0.6),
   };
 }
 
@@ -282,19 +287,21 @@ export function gameAmbience(game) {
   let season = 'summer';
   let sun = null;
   let snowCover = 0;
+  let day = 0;
   try {
     if (game) {
       hour = game.hour ?? 12;
       weather = game.weather ?? 'clear';
       season = game.season ?? 'summer';
       sun = game.sun ?? null;
+      day = game.day ?? 0;
       // (lieu enneigé : blanc d'office ; ailleurs, la neige tombée qui tient encore au sol)
       snowCover = game.world?.snowy ? 1 : Math.max(game.snowCover ?? 0, game.settledSnow ?? 0);
     }
   } catch {
     /* jeu incomplet (tests) */
   }
-  return careAmbience({ hour, weather, season, sun, snowCover });
+  return careAmbience({ hour, weather, season, sun, snowCover, day });
 }
 
 // ---------------------------------------------------------------- les objets du jour

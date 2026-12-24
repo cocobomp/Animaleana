@@ -81,6 +81,21 @@ describe('les volumes du corps', () => {
     expect(parts[PART_SIZE + 5]).toBeGreaterThan(before + 0.2);
   });
 
+  it('un petit mis à sa taille après coup a une petite ombre, qui grandit avec lui', () => {
+    const root = boneCat();
+    const skeleton = shadowSkeleton('cat', root);
+    const parts = new Float32Array(MAX_PARTS * PART_SIZE);
+    const trunkAt = (size) => {
+      root.scale.setScalar(size);
+      root.updateMatrixWorld(true);
+      readParts(skeleton, root, parts);
+      return parts[6];
+    };
+    const adult = trunkAt(1);
+    expect(trunkAt(0.3)).toBeCloseTo(adult * 0.3, 5);
+    expect(trunkAt(0.6)).toBeCloseTo(adult * 0.6, 5);
+  });
+
   it('un modèle sans os connus reçoit un corps simple, une espèce inconnue aussi', () => {
     expect(shadowSkeleton('cat', new THREE.Group())).toBeNull();
     expect(shadowSkeleton('chicken', boneCat())).toBeNull();

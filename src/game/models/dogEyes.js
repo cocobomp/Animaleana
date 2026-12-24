@@ -136,13 +136,15 @@ export function lidShape(base, B, P) {
 }
 
 /** Rayon de l'iris et de la pupille (radians, vus du centre du globe) ; regard à peine tourné vers le dehors. */
-const IRIS = 0.76;
-const PUPIL = 0.35;
+const IRIS = 0.8;
+const PUPIL = 0.43;
+/** Fondu du bord de la pupille (rad) : net, il faisait un œil de verre. */
+const PUPIL_EDGE = 0.07;
 const GAZE = [0.2, 0.03];
 /** Bombé de la cornée : pente ajoutée par radian d'écart au regard. */
 const CORNEA = 0.55;
-/** Brun chaud d'un œil de chien (linéaire), quand la robe ne donne pas la couleur de l'iris. */
-const BROWN = [0.16, 0.06, 0.017];
+/** Brun sombre et chaud d'un œil de chien (linéaire), quand la robe ne donne pas la couleur de l'iris : presque la pupille. */
+const BROWN = [0.088, 0.034, 0.011];
 /** L'iris renvoie un peu de lumière même dans l'ombre de la tête : le regard se lit sur une robe noire. */
 const EYE_GLOW = 0.3;
 const f3 = (x) => x.toFixed(3);
@@ -162,7 +164,7 @@ vec3 cmpEyePaint(vec3 d, float s, vec4 robe, out float th) {
   // (la lumière traverse la cornée et éclaire l'iris du côté opposé : plus clair en bas, sombre sous la paupière)
   c *= 0.62 + 0.95 * smoothstep(0.25, -0.5, q.y);
   c *= 1.0 - 0.82 * smoothstep(0.76, 1.0, r);
-  c = mix(vec3(0.0035, 0.003, 0.003), c, smoothstep(${f3(PUPIL - 0.03)}, ${f3(PUPIL + 0.03)}, th));
+  c = mix(vec3(0.0035, 0.003, 0.003), c, smoothstep(${f3(PUPIL - PUPIL_EDGE)}, ${f3(PUPIL + PUPIL_EDGE)}, th));
   c = mix(c, vec3(0.045, 0.03, 0.024), smoothstep(0.98, 1.12, r));
   // ombre de la paupière du haut
   return c * (1.0 - 0.6 * smoothstep(0.3, 0.62, d.y));
@@ -180,7 +182,7 @@ export const eyeNormalF = (th) => /* glsl */ `
   normal = normalize(normal + normalize(eg + 1e-9) * tan(tilt));
 }`;
 
-/** Reflets de l'œil mouillé : une fenêtre de ciel franche en haut, un petit éclat en bas, le ciel sur le haut du globe. */
+/** Reflets de l'œil mouillé : une fenêtre de ciel franche en haut (une seule : une deuxième se lisait en rond gris dans la pupille), le ciel sur le haut du globe. */
 export const EYE_WET_F = /* glsl */ `
 {
   vec3 eV = normalize(vViewPosition);
@@ -191,10 +193,9 @@ export const EYE_WET_F = /* glsl */ `
   vec2 w = vec2(dot(eR, eX), dot(eR, cross(eX, eW)));
   w /= max(vec2(0.34, 0.27), 0.8 * fwidth(w));
   float g1 = (1.0 - smoothstep(0.7, 1.0, length(w))) * step(0.0, dot(eR, eW));
-  float g2 = smoothstep(0.93, 1.0, dot(eR, normalize(vec3(0.4, -0.45, 0.8))));
   float rim = pow(1.0 - clamp(dot(normal, eV), 0.0, 1.0), 3.0);
   reflectedLight.indirectSpecular *= 0.45;
-  reflectedLight.directSpecular += vec3(1.9, 1.95, 2.0) * g1 + vec3(0.08, 0.075, 0.065) * g2
+  reflectedLight.directSpecular += vec3(1.9, 1.95, 2.0) * g1
     + vec3(0.62, 0.7, 0.8) * 0.05 * smoothstep(0.0, 0.8, eR.y) + vec3(0.08) * rim;
 }`;
 

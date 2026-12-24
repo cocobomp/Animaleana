@@ -17,55 +17,17 @@
 import * as THREE from 'three';
 import { canvasTex, rng } from './textures.js';
 import { bag, barnWood, strawBale, lumpy } from './barnProps.js';
-import { skySphere, GRASS_TINT, LEAVES } from './outdoor.js';
-import { daisies } from './paddock.js';
+import { grassGround } from './careGrass.js';
+import { skySphere, LEAVES } from './outdoor.js';
+import { penSand } from './penSand.js';
+import { daisies, tuftTexture } from './paddock.js';
 import { fogFromCamera } from './ambience.js';
 import { hedgeColor } from './backdrop.js';
 import { hasNatureKit, kitBushes, kitForest } from '../models/natureKit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-
-/** Le sable du rond : beige clair, des grains plus clairs et plus foncés, de petits cailloux, des traces de râteau. */
-export function sandTexture(seed = 4) {
-  return canvasTex(256, 256, (c) => {
-    const r = rng(seed);
-    c.fillStyle = '#d9c39a';
-    c.fillRect(0, 0, 256, 256);
-    // (taches douces : le sable n'est jamais d'une seule couleur)
-    for (let i = 0; i < 30; i++) {
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-      const light = r() < 0.5;
-      g.addColorStop(0, light ? 'rgba(240,226,196,0.18)' : 'rgba(176,148,104,0.12)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.save();
-      c.translate(r() * 256, r() * 256);
-      c.scale(14 + r() * 30, 10 + r() * 24);
-      c.fillStyle = g;
-      c.fillRect(-1, -1, 2, 2);
-      c.restore();
-    }
-    // traces de râteau, très légères
-    c.strokeStyle = 'rgba(150,122,84,0.12)';
-    c.lineWidth = 1.2;
-    for (let y = 6; y < 256; y += 9) {
-      c.beginPath();
-      c.moveTo(0, y);
-      for (let x = 0; x <= 256; x += 16) c.lineTo(x, y + Math.sin(x * 0.03 + y) * 1.5);
-      c.stroke();
-    }
-    for (let i = 0; i < 9000; i++) {
-      const k = r();
-      c.fillStyle = k < 0.5 ? `rgba(${120 + r() * 40},${96 + r() * 30},${62 + r() * 20},${0.25 + r() * 0.35})` : `rgba(${238 + r() * 17},${222 + r() * 25},${190 + r() * 30},${0.3 + r() * 0.4})`;
-      c.fillRect(r() * 256, r() * 256, 1, 1);
-    }
-    for (let i = 0; i < 70; i++) {
-      c.fillStyle = `rgba(${140 + r() * 60},${130 + r() * 50},${110 + r() * 40},0.8)`;
-      c.beginPath();
-      c.ellipse(r() * 256, r() * 256, 0.8 + r() * 1.4, 0.6 + r() * 1, r() * 3, 0, Math.PI * 2);
-      c.fill();
-    }
-  }, { key: `pen-sand|${seed}` });
-}
+// Le côté du sol d'herbe (m).
+const GROUND_SIZE = 90;
 
 /**
  * La piste foulée : en travers (x, de l'intérieur vers l'extérieur), plus foncée au milieu et fondue sur les bords ; le
@@ -105,72 +67,6 @@ function trackTexture(seed = 6) {
       c.restore();
     }
   }, { key: `pen-track|${seed}` });
-}
-
-/** L'herbe du pré autour du rond. */
-function grassTexture(seed = 11) {
-  return canvasTex(256, 256, (c) => {
-    const r = rng(seed);
-    c.fillStyle = '#6f8f4c';
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 24; i++) {
-      c.fillStyle = `rgba(${140 + r() * 50},${150 + r() * 40},${70 + r() * 20},0.15)`;
-      c.beginPath();
-      c.arc(r() * 256, r() * 256, 10 + r() * 28, 0, Math.PI * 2);
-      c.fill();
-    }
-    for (let i = 0; i < 6000; i++) {
-      // (le vert du pré de la ferme, pas celui d'un gazon de stade)
-      const gg = 78 + r() * 64;
-      c.strokeStyle = `rgba(${46 + r() * 52},${gg},${28 + r() * 30},${0.45 + r() * 0.5})`;
-      c.lineWidth = 0.8 + r() * 0.8;
-      const x = r() * 256;
-      const y = r() * 256;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + (r() - 0.5) * 4, y - 3 - r() * 6);
-      c.stroke();
-    }
-  }, { key: `pen-grass|${seed}` });
-}
-
-/** Une touffe d'herbe (brins effilés, alpha découpé). */
-function tuftTexture() {
-  return canvasTex(64, 64, (c) => {
-    const r = rng(9);
-    c.clearRect(0, 0, 64, 64);
-    for (let i = 0; i < 26; i++) {
-      const x = 32 + (r() - 0.5) * 34;
-      const h = 30 + r() * 32;
-      const lean = (r() - 0.5) * 22;
-      c.fillStyle = `rgb(${60 + r() * 50},${110 + r() * 60},${40 + r() * 30})`;
-      c.beginPath();
-      c.moveTo(x - 1.6, 64);
-      c.quadraticCurveTo(x + lean * 0.4, 64 - h * 0.6, x + lean, 64 - h);
-      c.quadraticCurveTo(x + lean * 0.4 + 1, 64 - h * 0.6, x + 1.6, 64);
-      c.fill();
-    }
-  }, { repeat: false, key: 'pen-tuft' });
-}
-
-/** Le ciel : bleu en haut, pâle et doré vers l'horizon (une grande sphère vue de dedans). */
-function skyDome(keep, r = 60) {
-  const geo = keep(new THREE.SphereGeometry(r, 24, 12));
-  const col = new Float32Array(geo.attributes.position.count * 3);
-  const top = new THREE.Color(0x6aa2dc);
-  const mid = new THREE.Color(0xbcd8ee);
-  const low = new THREE.Color(0xf2e6c8);
-  const c = new THREE.Color();
-  for (let i = 0; i < geo.attributes.position.count; i++) {
-    const y = geo.attributes.position.getY(i) / r;
-    if (y > 0.15) c.copy(mid).lerp(top, Math.min(1, (y - 0.15) / 0.6));
-    else c.copy(low).lerp(mid, Math.max(0, (y + 0.05) / 0.2));
-    c.toArray(col, i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-  m.renderOrder = -1;
-  return m;
 }
 
 /**
@@ -295,15 +191,11 @@ export function roundPenSet(stage, pen) {
   };
 
   // ---------------------------------------------------------------- le sol : l'herbe, le sable du rond, la piste
-  const grass = keep(grassTexture());
-  grass.repeat.set(26, 26);
-  const grassMat = keep(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, color: GRASS_TINT[season] ?? 0xdfe8cf }));
+  const grassMat = keep(grassGround(keep, GROUND_SIZE, season));
   grassMat.userData.main = true;
-  mesh(new THREE.PlaneGeometry(90, 90), grassMat, [0, 0, 0], [-Math.PI / 2, 0, 0], false);
-  const sand = keep(sandTexture());
-  sand.repeat.set(F / 1.6, F / 1.6);
+  mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), grassMat, [0, 0, 0], [-Math.PI / 2, 0, 0], false);
   const sandGeo = new THREE.CircleGeometry(F + 0.35, 72);
-  const sandMat = keep(new THREE.MeshStandardMaterial({ map: sand, roughness: 1, color: 0xf4ece0 }));
+  const sandMat = penSand(keep, 2 * (F + 0.35));
   mesh(sandGeo, sandMat, [0, 0.004, 0], [-Math.PI / 2, 0, 0], false);
   // un liseré d'herbe foulée et de sable mêlés tout autour (le bord du sable n'est pas une coupe nette)
   const edge = new THREE.RingGeometry(F + 0.2, F + 0.75, 72, 1);

@@ -1,10 +1,11 @@
 // 🍼 Les petits (src/sim/babies.js) : qui peut se rencontrer, l'attente d'un jour, les places, la portée gardée.
 import { describe, it, expect } from 'vitest';
-import { createAnimal, growthScale } from '../src/sim/animal.js';
+import { createAnimal, growthScale, tickAnimal } from '../src/sim/animal.js';
 import {
   FARM_MAX, WAIT_MINUTES, bellyOf, daysToAdult, drawLitter, expectBabies, litterRange, meetBlock, placesFor, realMinutes,
   settleWait, waitView, welcomeLitter,
 } from '../src/sim/babies.js';
+import { wishOf } from '../src/sim/horseWish.js';
 import { createProfile } from '../src/sim/profile.js';
 import { SPECIES } from '../src/sim/species.js';
 import { seeded } from '../src/sim/rng.js';
@@ -184,6 +185,20 @@ describe('🍼 la portée', () => {
     expect(why(p, m, f)).toMatchObject({ id: 'rest', who: f });
     const other = add(p, 'cat', 'f');
     expect(why(p, m, other)).toBeNull();
+  });
+
+  it('un nouveau-né tète : ni faim ni soif, un poulain d\'un jour ne demande que des câlins', () => {
+    const p = farm();
+    const [m, f] = pair(p, 'horse');
+    expectBabies(m, f, p.clock);
+    drawLitter(p, f, { day: 11 });
+    welcomeLitter(p, f, p.clock);
+    const foal = p.animals.find((a) => a.parents);
+    tickAnimal(foal, 20, { rng: seeded('lait') });
+    expect(Math.min(foal.needs.hunger, foal.needs.thirst)).toBeGreaterThanOrEqual(80);
+    expect(wishOf(foal, { day: 11, hour: 10 })).toMatchObject({ id: 'pet' });
+    foal.ageDays = 3;
+    expect(wishOf(foal, { day: 13, hour: 10 })).toMatchObject({ id: 'hay' });
   });
 
   it('un nouveau-né est vraiment petit, et grandit sans à-coup', () => {

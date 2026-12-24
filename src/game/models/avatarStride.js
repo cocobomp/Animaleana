@@ -16,6 +16,8 @@ const SWAY_AT = 1.85;
 /** Retard de l'avant-bras, puis de la main (rad de foulée). */
 const ELBOW_LATE = 0.55;
 const HAND_LATE = 1;
+/** La main passe vers le milieu du corps en allant devant ; derrière, elle reste le long de la hanche. */
+const INWARD = 0.7;
 /** Bras pendants, coudes souples. */
 const REST_ARM = { out: 0.1, elbow: 0.2 };
 /** Hauteur des hanches (m) : penché dans un virage, le bassin passe à l'intérieur de l'appui. */
@@ -65,7 +67,8 @@ function arms(a, phase, k, mom) {
     const bend = REST_ARM.elbow * rest + mix(k, ELBOW.bend);
     // (en partant, les bras traînent ; en freinant, ils passent devant)
     const drag = mom.pitch * 0.9;
-    a.arms[i].rotation.set(back * swing + mix(k, ARM.back) + drag, -side * mix(k, ARM.turn), side * (REST_ARM.out * rest + mix(k, ARM.out)));
+    const inward = mix(k, ARM.turn) * INWARD * (1 - back);
+    a.arms[i].rotation.set(back * swing + mix(k, ARM.back) + drag, -side * inward, side * (REST_ARM.out * rest + mix(k, ARM.out)));
     a.elbows?.[i].rotation.set(-bend + late * mix(k, ELBOW.swing), 0, 0);
     a.hands?.[i].rotation.set(0.12 * (k.walk + k.run) * Math.cos(at - HAND_LATE), 0, 0);
   }

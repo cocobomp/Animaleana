@@ -56,6 +56,13 @@ describe('le relief des façades', () => {
     expect(compiled(facade.facadeMaterial('paint', RED)).fragmentShader).toContain('if (vWall.z > 0.5) nm = nm.yx;');
   });
 
+  it('la neige comble les pavés ; un toit garde son relief là où la sienne ne tient pas', () => {
+    const cobble = compiled(facade.facadeMaterial('cobble', RED));
+    expect(cobble.uniforms.uSnowTop).toBe(gfx.snowTop);
+    expect(cobble.fragmentShader).toContain('nm *= 1.0 - smoothstep(0.0, 0.500, uSnowTop)');
+    expect(compiled(facade.facadeMaterial('slate', RED)).fragmentShader).not.toContain('uSnowTop');
+  });
+
   it("s'éteint avec les effets fins : rien n'est calculé à zéro", () => {
     const { uniforms, fragmentShader } = compiled(facade.facadeMaterial('slate', RED));
     expect(uniforms.uFine).toBe(gfx.fine);

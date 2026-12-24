@@ -299,7 +299,7 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Réduite à 256 × 128 px.', en: 'Downscaled to 256 × 128 px.' },
   },
   {
-    id: 'clouds', file: 'textures/nuages*.webp',
+    id: 'clouds', file: 'textures/ciel-nuages*.webp',
     what: { fr: 'Nuages du ciel', en: 'Clouds in the sky' },
     title: 'Kloofendal 48d Partly Cloudy (Greg Zaal, Jarod Guest), Rural Asphalt Road (Alexander Scholten), Rosendal Plains 2 (Dimitrios Savva, Jarod Guest)',
     author: 'Poly Haven', url: 'https://polyhaven.com/hdris', license: CC0,

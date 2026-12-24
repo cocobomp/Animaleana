@@ -1,5 +1,5 @@
 Nuages du ciel — découpés dans trois photos de ciel de Poly Haven (https://polyhaven.com)
-Fichiers du jeu : public/textures/nuages.webp et nuages-1024.webp (tools/decor/nuages.mjs)
+Fichiers du jeu : public/textures/ciel-nuages.webp et ciel-nuages-1024.webp (tools/decor/nuages.mjs)
 
 - Kloofendal 48d Partly Cloudy (Pure Sky) : Greg Zaal, ciel retouché par Jarod Guest
   https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky

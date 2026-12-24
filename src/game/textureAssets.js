@@ -4,6 +4,7 @@
 // Version « à emporter » (un seul fichier HTML) : les textures y sont incluses en data: URI (vite.config.js).
 import * as THREE from 'three';
 
+import { WOOD_PHOTO } from './care/photoWood.js';
 import { CLOUD_SHEET } from './cloudAtlas.js';
 import { gfx } from './gfx.js';
 
@@ -100,7 +101,12 @@ export const FUR_ATLAS = 'poil-meches.webp';
 
 /** Pré-charge les textures des scènes de soin (au démarrage du jeu). */
 export function preloadTextures() {
-  return Promise.all([loadTexture(GRASS_PHOTO.color, { srgb: true }), loadTexture(GRASS_PHOTO.normal), loadTexture(FUR_ATLAS)]);
+  return Promise.all([
+    loadTexture(GRASS_PHOTO.color, { srgb: true }),
+    loadTexture(GRASS_PHOTO.normal),
+    loadTexture(FUR_ATLAS),
+    loadTexture(WOOD_PHOTO, { srgb: true }),
+  ]);
 }
 
 /**
@@ -166,3 +172,6 @@ export function lateTexture(file, { srgb = false } = {}) {
   });
   return tex;
 }
+
+/** L'image d'une texture déjà chargée (synchrone ; null sinon), pour la reprendre dans une toile (care/textures.js). */
+export const photoImage = (file) => loaded.get(file)?.image ?? null;

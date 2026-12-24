@@ -16,8 +16,9 @@ import * as THREE from 'three';
 import { PIECES_LAYER } from './fuseStill.js';
 import { canvasTex, rng, softDot } from './textures.js';
 import { bag, barnWood, lumpy } from './barnProps.js';
-import { PHOTO_BOOST, stoneTexture } from './outdoor.js';
-import { sandTexture } from './roundPen.js';
+import { PHOTO_BOOST } from './careGrass.js';
+import { stoneTexture } from './outdoor.js';
+import { sandTexture } from './penSand.js';
 import { animalBox } from './extras.js';
 import { AWAY_LOOKS, WHITE_WINTER } from './setting.js';
 
@@ -354,7 +355,7 @@ export function dressAway(stage, decor, look, amb = null) {
     const st = keep(sandTexture(look === 'bush' ? 9 : 4));
     st.repeat.set(14, 14);
     main.map = st;
-    main.normalMap = null; // (pas le relief des brins d'herbe photographiés dans le sable : outdoor.js)
+    main.normalMap = null; // (pas le relief des brins d'herbe photographiés dans le sable : careGrass.js)
     main.color.set(G.sand);
     main.needsUpdate = true;
   } else if (main && G.tint) {

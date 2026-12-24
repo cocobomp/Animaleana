@@ -92,10 +92,10 @@ describe('l\'ambiance dans la scène (pré du bétail)', () => {
     const { sc } = farmStage({ species: 'sheep', set: decorFor('sheep', 'pre', { amb: careAmbience({ hour: 13, weather: 'rain' }), kinds: [] }) });
     const A = sc.decor.ambienceParts;
     expect(A.rain).toBeTruthy();
-    const pos = A.rain.geometry.attributes.position;
-    const y0 = pos.getY(0);
+    const { time } = A.rain.material.uniforms; // (les gouttes tombent dans leur shader : careRain.js)
+    const t0 = time.value;
     sc.update(0.1);
-    expect(pos.getY(0)).not.toBe(y0);
+    expect(time.value).toBeGreaterThan(t0);
     const g = sc.decor.ground[0];
     expect(g.color.r).toBeLessThan(0.8);
     expect(g.roughness).toBeLessThanOrEqual(0.55);

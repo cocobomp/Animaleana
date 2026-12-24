@@ -30,10 +30,11 @@ export const ONE = {
 
 // Proportions par race (relatives au lapin de Dakota).
 export const RABBIT_BUILDS = {
-  // Nain (néerlandais) : tout rond, grosse tête ronde et courte, toutes petites oreilles, pattes courtes, gros yeux.
-  nain: { legs: 0.8, back: 0.76, girth: 1.14, head: 1.4, headW: 1.26, snout: 0.66, muzzleW: 1.08, neck: 0.62, eyes: 1, earLen: 0.42, earW: 1, earOut: 0.16, tail: 0.85 },
+  // Nain (néerlandais) : tout rond, grosse tête ronde et courte, petites oreilles étroites (larges, elles en faisaient
+  // une souris), pattes courtes, yeux à la taille d'un lapin (la tête les a déjà grossis).
+  nain: { legs: 0.8, back: 0.76, girth: 1.14, head: 1.28, headW: 1.2, snout: 0.56, muzzleW: 1.04, neck: 0.62, eyes: 0.8, earLen: 0.56, earW: 0.66, earOut: 0.05, tail: 0.85 },
   // Bélier : longues oreilles tombantes, tête large et forte au museau court, corps trapu.
-  belier: { legs: 0.84, back: 0.74, girth: 1.36, head: 1.32, headW: 1.16, snout: 0.58, muzzleW: 0.94, neck: 0.5, eyes: 0.95, earLen: 1.19, earW: 0.66, earDrop: 1 },
+  belier: { legs: 0.84, back: 0.74, girth: 1.36, head: 1.32, headW: 1.16, snout: 0.58, muzzleW: 0.94, neck: 0.5, eyes: 0.86, earLen: 1.19, earW: 0.66, earDrop: 1 },
   // Angora : une boule de poils longs (corps, pattes, joues), pinceaux au bout des oreilles.
   angora: { girth: 1.04, head: 1.1, headW: 1.1, snout: 0.86, neck: 0.88, earLen: 0.94, fur: 0.03, cards: 1, cardLen: 0.045, tassels: 1, plush: 0.5 },
   // Rex : poil ras et velouté (comme une peluche rase), oreilles épaisses, corps bien rond.

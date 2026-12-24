@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { fabricTexture } from './care/petTextures.js';
 import { strawFloorTexture } from './care/textures.js';
+import { fitShade } from './softShade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Rayon du nid, hauteur du bord et creux (parts de la longueur de l'animal). La lapine s'y allonge, les pattes derrière. */
@@ -14,6 +15,7 @@ const STRAW_COLORS = [0xe2b648, 0xd9a83c, 0xf0c95e, 0xc99634, 0xeccb6a];
 const FRONT = { from: 0.62, to: 1.02, dip: 0.55 };
 /** Le coussin du panier, du milieu au bord (rayon, hauteur : parts du panier). */
 const CUSHION = [[0, 0.42], [0.3, 0.44], [0.62, 0.54], [0.84, 0.7], [0.94, 0.64], [0.96, 0.4]];
+const CUSHION_FLAT = 0.34; // (son milieu, presque plat : en parts du panier)
 const BASKET = { dog: { wicker: 0xa9753f, wool: ['#cdbd9f', '#c0ae8c'] }, cat: { wicker: 0xb98a58, wool: ['#d6bcb0', '#c9aa9e'] } };
 const KNIT = 2.2; // (le tricot du coussin : carrés de motif par mètre)
 const STRAW = 1.6;
@@ -159,8 +161,8 @@ function basket(species, r, keep) {
 }
 
 /**
- * Le nid : { group, r, floor (la hauteur où l'animal se couche), heightAt(x, z) (celle de sa surface), dispose }. len : la
- * longueur de l'animal ; k : la densité des brins ; thick : l'épaisseur de paille, au moins (m).
+ * Le nid : { group, r, floor (la hauteur où l'animal se couche), flat (le rayon de son milieu plat), heightAt(x, z) (la
+ * hauteur de sa surface), dispose }. len : la longueur de l'animal ; k : la densité des brins ; thick : l'épaisseur de paille, au moins (m).
  */
 export function buildNest(species, len, { seed = 3, k = 1, thick = 0 } = {}) {
   const trash = [];
@@ -196,7 +198,8 @@ export function buildNest(species, len, { seed = 3, k = 1, thick = 0 } = {}) {
     m.receiveShadow = true;
     m.castShadow = true;
   });
-  return { group, r, floor, heightAt, dispose: () => trash.forEach((x) => x.dispose?.()) };
+  const flat = r * (BASKET[species] ? CUSHION_FLAT : HOLLOW);
+  return { group, r, floor, flat, heightAt, dispose: () => trash.forEach((x) => x.dispose?.()) };
 }
 
 /** L'endroit du nid : son box, sinon un coin tranquille de chez elle, sinon là où elle est. */
@@ -220,13 +223,14 @@ export function layNest(game, e) {
   put(spot.x, spot.z);
   game.scene.add(nest.group);
   e.data.housed = false;
-  e.nest = { x: spot.x, z: spot.z, floor: nest.floor, there: false, waited: 0, put };
+  e.nest = { x: spot.x, z: spot.z, floor: nest.floor, flat: nest.flat, there: false, waited: 0, put };
   return {
     entity: e,
     dispose() {
       nest.group.removeFromParent();
       nest.dispose();
       e.nest = null;
+      fitShade(e.model);
       if (e.posing === 'down') e.posing = null;
     },
   };
@@ -255,6 +259,7 @@ export function nestStep(e, dt) {
     }
     n.there = true;
     n.waited = 0;
+    if (n.flat) fitShade(e.model, n.flat * 2);
   }
   e.targetSpeed = 0;
   n.up = (n.up ?? 0) + (n.floor - (n.up ?? 0)) * Math.min(1, dt * 2);

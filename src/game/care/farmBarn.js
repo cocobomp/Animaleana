@@ -17,8 +17,12 @@ import { waterTap, avatarHand } from './props.js';
 import { canvasTex, strawApron, strawFloorTexture, noiseTexture, rng } from './textures.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
 import { hayRack, waterTrough, strawBale, saltLick, pitchfork, lantern, barnWood, bag } from './barnProps.js';
+import { BUILDING_TEX, photoImage } from '../textureAssets.js';
+import { paintPhotoLime } from './photoLime.js';
 import { railPlateFitter } from './railPlate.js';
-import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
+import { grassField } from './careGrass.js';
+import { closeGround } from './closeGround.js';
+import { fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
 
 // Reflets, dedans (ou dehors sans monde) : le bois et la paille de l'étable (environment.js).
 const BARN_TINT = new THREE.Color(1.0, 0.86, 0.66);
@@ -102,7 +106,7 @@ export function barnSet(stage, opts = {}) {
   const sideMat = keep(new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.9 }));
   const beamMat = keep(new THREE.MeshStandardMaterial({ map: beamTex, roughness: 0.88, color: 0xc9b39a }));
   const railMat = keep(new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.8 }));
-  const strawMat = keep(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 }));
+  const strawMat = keep(closeGround(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 })));
   const iron = keep(new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.45, metalness: 0.7 }));
   const lime = kind === 'bergerie' ? null : keep(limeWallTexture(etable ? 4 : 6));
   if (lime) lime.repeat.set(1.3, 0.9);
@@ -699,6 +703,10 @@ export function litterHeight(S, x, z) {
 
 /** Mur chaulé : des moellons irréguliers sous la chaux blanche, la chaux usée par endroits, des coulures en bas. */
 export function limeWallTexture(seed = 4) {
+  const [stone, plaster] = [BUILDING_TEX.stone, BUILDING_TEX.plaster].map((d) => photoImage(d.color));
+  if (stone && plaster) {
+    return canvasTex(512, 512, (c) => paintPhotoLime(c, { stone, plaster }, { size: 512, r: rng(seed) }), { key: `photo-lime|${seed}` });
+  }
   return canvasTex(512, 512, (c) => {
     const r = rng(seed);
     const S = 512;
@@ -789,7 +797,7 @@ function strawStrands(keep, n, S) {
   const e = new THREE.Euler();
   const c = new THREE.Color();
   const rnd = rng(13);
-  const palette = [0xe6c66e, 0xd8b45a, 0xf0d88e, 0xc49a48, 0xe9cf86, 0xb88d40];
+  const palette = [0xdcc58a, 0xcdb273, 0xe8d8a6, 0xb99a5c, 0xdfcb94, 0xab8a52];
   for (let i = 0; i < n; i++) {
     const x = (rnd() * 2 - 1) * (S.halfW - 0.05);
     const z = S.back + 0.05 + rnd() * (S.front - S.back - 0.1);

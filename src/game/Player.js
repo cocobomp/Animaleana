@@ -26,6 +26,7 @@ import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './mode
 import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
 import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
+import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 const TAU = Math.PI * 2; // (un tour de foulée)
 
 const WALK = 3.2;
@@ -869,7 +870,7 @@ export class Player {
       p.z += this.pull.z * dt * 1.4;
       this.world.resolveCollisions(p, 0.35);
     }
-    p.y = this.world.heightAt(p.x, p.z);
+    p.y = walkHeight(this, this.world, p, dt);
     this.root.rotation.y = this.heading;
 
     if (mount) {

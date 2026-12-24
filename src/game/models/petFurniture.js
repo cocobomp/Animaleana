@@ -169,6 +169,6 @@ export function roundRug(set, [x, y, z], r = 1.1) {
   const bands = [[0.3, 0xb7a68c], [0.34, 0x8a7560], [0.62, 0xc2b299], [0.66, 0x8a7560], [0.86, 0xb7a68c], [0.94, 0x7d8480], [1, 0xc2b299]];
   bands.forEach(([edge, c], k) => {
     const [a, b] = [k ? r * bands[k - 1][0] : 0, r * edge];
-    set.add(new THREE.RingGeometry(Math.max(0.001, a), b, 44, 1, 0, TAU), c, [x, y + 0.012, z], [-Math.PI / 2, 0, 0]);
+    set.add(new THREE.RingGeometry(Math.max(0.001, a), b, 44, 1, 0, TAU), c, [x, y + 0.0035, z], [-Math.PI / 2, 0, 0]);
   });
 }

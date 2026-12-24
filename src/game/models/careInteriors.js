@@ -77,7 +77,7 @@ export function refugeModel(label) {
       return wall.build();
     },
   };
-  add(s.detail, new THREE.BoxGeometry(2.7, 0.02, 1.95), mat(0xffffff, 1, { map: kilimTexture('sage') }), [0.1, 0.15, 1.15], null, false);
+  add(s.detail, new THREE.BoxGeometry(2.7, 0.02, 1.95), mat(0xffffff, 1, { map: kilimTexture('sage') }), [0.1, 0.1335, 1.15], null, false); // (fin)
   s.detail.add(
     kennelSlates(kennels.centers.map((x) => [x - 0.72, 1.02, KENNEL_FRONT + 0.045])),
     waterCooler([-3.95, 2.45], Math.PI / 2),

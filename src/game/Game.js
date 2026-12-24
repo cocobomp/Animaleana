@@ -1094,7 +1094,7 @@ export class Game {
   /** Crottin ou flaque de pipi (models/droppings.js). */
   spawnDropping(d) {
     const g = droppingModel(d);
-    g.position.set(d.x, this.world.heightAt(d.x, d.z), d.z);
+    g.position.set(d.x, this.world.standHeight(d.x, d.z), d.z);
     g.userData.dropping = d;
     this.world.group.add(g);
     this.droppingMeshes.set(d.id, g);
@@ -2100,7 +2100,7 @@ export class Game {
 
   walkTo(point, radius, onArrive = null, follow = false) {
     const target = point.clone ? point : new THREE.Vector3(point.x, 0, point.z);
-    this.tapRing.position.set(target.x, this.world.heightAt(target.x, target.z) + 0.05, target.z);
+    this.tapRing.position.set(target.x, this.world.standHeight(target.x, target.z) + 0.05, target.z);
     this.tapRing.visible = !follow;
     // Si on vise un animal qui bouge, on vise sa position actuelle.
     this.player.goTo(follow ? target.clone() : target, radius, onArrive);

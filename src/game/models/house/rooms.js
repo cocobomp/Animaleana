@@ -16,7 +16,8 @@ const FLOOR = 0.14;
 const WORKTOP = 1.08;
 const { PI } = Math;
 
-const rug = (g, palette, [x, z], [w, d], turn = 0) => add(g, new THREE.BoxGeometry(w, 0.02, d), mat(0xffffff, 1, { map: kilimTexture(palette) }), [x, FLOOR + 0.01, z], [0, turn, 0], false);
+// (un tapis fin : l'ombre de qui marche dessus et le soleil de la fenêtre s'y voient)
+const rug = (g, palette, [x, z], [w, d], turn = 0) => add(g, new THREE.BoxGeometry(w, 0.02, d), mat(0xffffff, 1, { map: kilimTexture(palette) }), [x, FLOOR - 0.0065, z], [0, turn, 0], false);
 
 /** Un abat-jour : il brille la nuit (lampMat). */
 const shade = (g, lampMat, [x, y, z], [top, bottom, h]) => add(g, new THREE.CylinderGeometry(top, bottom, h, 24, 1, true), lampMat, [x, y, z], null, false);

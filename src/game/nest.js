@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { fabricTexture } from './care/petTextures.js';
 import { strawFloorTexture } from './care/textures.js';
+import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 import { fitShade } from './softShade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -219,7 +220,7 @@ export function layNest(game, e) {
   const spot = nestSpot(game, e);
   const len = (e.data.look?.bodyLen ?? 1) * e.scale * (ROOMY[e.data.species] ?? 1);
   const nest = buildNest(e.data.species, len, { seed: (e.data.look?.seed ?? 3) % 97 + 1, k: 0.6, thick: THICK });
-  const put = (x, z) => nest.group.position.set(x, game.world.heightAt(x, z), z);
+  const put = (x, z) => nest.group.position.set(x, walkHeight({}, game.world, { x, z }, 0), z);
   put(spot.x, spot.z);
   game.scene.add(nest.group);
   e.data.housed = false;

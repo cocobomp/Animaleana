@@ -7,6 +7,7 @@ import { nameTagTexture } from './textures.js';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { gestureHeight } from './models/avatarMotion.js';
 import { disposeModel } from './models/animalModel.js';
+import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 import { navTarget } from './nav.js';
 
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
@@ -135,7 +136,7 @@ export class HelperEntity {
       p.z += Math.cos(this.heading) * this.speed * dt;
       this.world.resolveCollisions(p, 0.35);
     }
-    p.y = this.world.heightAt(p.x, p.z);
+    p.y = walkHeight(this, this.world, p, dt);
     this.root.rotation.y = this.heading;
     this.tag.visible = p.distanceTo(game.player.position) < 14;
 

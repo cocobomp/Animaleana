@@ -1,18 +1,20 @@
 // Ombres au sol des animaux et des personnages en qualité basse (téléphone) : la carte d'ombre du téléphone ne garde que
 // le décor (farmShadows.js) ; ce qui bouge projette l'ombre de ses propres volumes (castParts.js), couchée au sol à
 // l'opposé du soleil. Un seul appel de dessin pour tous. Dans l'ombre d'un bâtiment, elle disparaît (castShade.js lit la
-// carte d'ombre du décor).
+// carte d'ombre du décor). Dans une pièce, la lampe remplace le soleil (insideView.js) et l'ombre se pose au plancher.
 
 import * as THREE from 'three';
 
 import { MAX_PARTS, PART_SIZE, plainParts, readParts, shadowSkeleton } from './castParts.js';
 import { castMaterial, SOFT } from './castShade.js';
+import { INSIDE_LAYER } from './insideView.js';
 
 const MAX = 48;
 const REACH = 32; // (m autour du joueur)
 const LIFT = 0.03;
 const LONGEST = 3.2; // (ombre la plus longue, en hauteurs de ce qui la fait)
 const STRENGTH = 0.62;
+const ROOM_STRENGTH = 0.85; // (dans une pièce, pour une ombre portée plus légère : KEY.shadow)
 const LOWEST_SUN = 0.06;
 const LOOK_AGAIN = 90; // (images entre deux recherches des os d'un personnage : il change de tenue)
 const PERSON = { height: 1.65, len: 0.42, thick: 0.42 };
@@ -65,6 +67,8 @@ export class CastBlobs {
     this.mesh = new THREE.InstancedMesh(plane, castMaterial(this.uniforms), MAX);
     Object.assign(this.mesh, { count: 0, receiveShadow: true, frustumCulled: false, renderOrder: 1 });
     this.mesh.userData.noOccluder = true;
+    this.mesh.layers.enable(INSIDE_LAYER);
+    this.toSun = new THREE.Vector3();
     this.parts = new Float32Array(MAX_PARTS * PART_SIZE);
     this.skeletons = new WeakMap();
     this.frame = 0;
@@ -80,15 +84,17 @@ export class CastBlobs {
   bodies(game) {
     const out = [];
     const person = (o, anchor = o) => out.push({ kind: 'person', root: o.root ?? o, anchor: anchor.root ?? anchor, position: anchor.position, heading: o.heading ?? 0, ...PERSON });
+    const room = game.interiors?.inside ? game.interiors.view : null;
     for (const e of animalsOf(game)) {
-      if (e.inside || e.isAboard || !e.root.visible) continue; // (en voiture, il est dans le repère de la voiture)
+      // (en voiture, il est dans le repère de la voiture ; de la pièce, on ne voit pas ceux du dehors)
+      if (e.inside || e.isAboard || !e.root.visible || room?.hides(e)) continue;
       const len = e.data.look.bodyLen * e.scale * TRUNK_TO_BODY;
       out.push({ kind: e.data.species, root: e.root, anchor: e.root, model: e.model, position: e.position, heading: e.heading, len, height: len * ANIMAL.height, thick: len * ANIMAL.thick });
     }
     const { mount, root } = game.player;
     if (root?.visible !== false) person(game.player, mount?.root ? mount : game.player);
-    for (const h of game.helpers.values()) if (h.root.visible) person(h);
-    for (const o of game.scene.children) if (o.userData.visitor && o.visible) person({ root: o, position: o.position, heading: o.rotation.y });
+    for (const h of game.helpers.values()) if (h.root.visible && !room?.hides(h)) person(h);
+    for (const o of game.scene.children) if (o.userData.visitor && o.visible && !room?.hides({ root: o })) person({ root: o, position: o.position, heading: o.rotation.y });
     return out;
   }
 
@@ -104,8 +110,9 @@ export class CastBlobs {
 
   update(game) {
     const { world, mesh } = this;
-    const sun = world.sunDir;
-    const strength = sun.y > LOWEST_SUN && !game.interiors?.inside ? STRENGTH * world.sun.shadow.intensity : 0;
+    this.isInside = !!game.interiors?.inside;
+    const sun = this.isInside ? this.toSun.subVectors(world.sun.position, world.sun.target.position).normalize() : world.sunDir;
+    const strength = sun.y > LOWEST_SUN ? (this.isInside ? ROOM_STRENGTH : STRENGTH) * world.sun.shadow.intensity : 0;
     mesh.visible = strength > 0.03;
     if (!mesh.visible) return;
     this.frame += 1;
@@ -139,11 +146,18 @@ export class CastBlobs {
     this.castAt.setXYZ(n, x, y, z);
     const side = (left + right) / 2;
     const [footX, footZ] = [x + across.x * side + down.x * from, z + across.z * side + down.z * from];
-    const ground = this.world.heightAt(footX, footZ);
-    const slope = Math.atan2(this.world.heightAt(footX + down.x * (to - from), footZ + down.z * (to - from)) - ground, to - from);
+    const [ground, slope] = this.groundUnder({ x, z }, { x: footX, z: footZ }, { x: down.x * (to - from), z: down.z * (to - from) });
     this.tilt.setFromAxisAngle(this.vector.set(1, 0, 0), -slope).premultiply(this.turn);
     this.matrix.compose(this.vector.set(footX, ground + LIFT, footZ), this.tilt, this.size.set(right - left, 1, to - from));
     this.mesh.setMatrixAt(n, this.matrix);
+  }
+
+  /** Hauteur et pente du sol sous l'ombre, de son pied jusqu'à son bout (along) ; dans une pièce : le plancher, plat. */
+  groundUnder(body, foot, along) {
+    const { world } = this;
+    if (this.isInside) return [world.standHeight(body.x, body.z), 0];
+    const ground = world.heightAt(foot.x, foot.z);
+    return [ground, Math.atan2(world.heightAt(foot.x + along.x, foot.z + along.z) - ground, Math.hypot(along.x, along.z))];
   }
 
   /** Les capsules du corps n dans le repère du soleil, deux nombres par case. */

@@ -28,6 +28,7 @@ import { addStat } from '../sim/profile.js';
 import { showRequest, showResult } from '../ui/clients.js';
 import { showCareerOffer } from '../ui/careers.js';
 import { t, ta } from '../i18n.js';
+import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 
 // Le chemin des visiteurs : ils arrivent par la route à l'est, passent entre le refuge et le
 // vétérinaire, et s'arrêtent dans la cour, près de la maison. (GATE et WAY : aussi la route des
@@ -142,7 +143,7 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
       p.z += Math.cos(this.heading) * this.speed * dt;
       this.game.world.resolveCollisions(p, 0.35);
     }
-    p.y = this.game.world.heightAt(p.x, p.z);
+    p.y = walkHeight(this, this.game.world, p, dt);
     this.root.rotation.y = this.heading;
     // Marche articulée, puis la vie (respiration, regard, gestes d'attente, chacun à son rythme).
     this.phase += stridePhase(this.speed, dt);

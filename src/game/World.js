@@ -37,6 +37,7 @@ import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { trackAroundPen, trackToYard } from '../sim/farmDecor.js'; // chemins de terre de la bergerie et du poulailler
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
+import { floorRise } from './interiorFloor.js';
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildValley, GREAT_OAK } from './valleyModels.js'; // 🏮 la vallée
@@ -587,6 +588,17 @@ void main() {
       const hit = (c, m) => Math.abs(r.x - c.x) < r.hw + c.hw + m && Math.abs(r.z - c.z) < r.hd + c.hd + m;
       return !this.isWater(sp.x, sp.z) && !fenced.some((e) => hit(e, 0.8)) && !this.colliders.some((c) => hit(c, 0.3));
     }) ?? null;
+  }
+
+  /** Dans un bâtiment, ce que son plancher ajoute au sol (interiorFloor.js, walkHeight). */
+  floorRise(x, z, ground = this.heightAt(x, z)) {
+    return floorRise(this.interiors, x, z, ground);
+  }
+
+  /** Là où l'on pose le pied en (x, z) : le sol, ou le plancher du bâtiment. */
+  standHeight(x, z) {
+    const ground = this.heightAt(x, z);
+    return ground + this.floorRise(x, z, ground);
   }
 
   /** Hauteur du sol en (x, z), la même pour le terrain et pour tout ce qui marche dessus. */

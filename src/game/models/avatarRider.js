@@ -21,12 +21,19 @@ function bodyToRoot(e) {
   return _m;
 }
 
-/** Le dos monte, descend et avance sous la selle, le cavalier avec lui (sa place est prise à la première image). */
+/**
+ * Le dos monte, descend et avance sous la selle, le cavalier avec lui. Sa place sur le tronc est prise à la première
+ * image, et reprise si le modèle du cheval est remplacé.
+ */
 function sitOnBack(ride, e) {
   if (!e.model.body || !e.root) return;
   const m = bodyToRoot(e);
   const y = ride.seatY + HIP_HEIGHT;
-  ride.inBody ??= new Vector3(0, y, ride.seatZ).applyMatrix4(_inv.copy(m).invert());
+  if (ride.model !== e.model) {
+    ride.model = e.model;
+    ride.restZ ??= ride.seatZ;
+    ride.inBody = new Vector3(0, y, ride.restZ).applyMatrix4(_inv.copy(m).invert());
+  }
   _seat.copy(ride.inBody).applyMatrix4(m);
   ride.bob = _seat.y - y;
   ride.seatZ = _seat.z;

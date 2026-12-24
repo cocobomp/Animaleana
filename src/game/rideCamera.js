@@ -30,8 +30,10 @@ export class RideCamera {
     if (riding === this.riding) return;
     this.riding = riding;
     const rig = this.game.rig;
-    if (riding) this.apply(this.view);
-    else {
+    if (riding) {
+      this.apply(this.view);
+      rig.settle?.start(); // (elle passe derrière le cheval, en douceur)
+    } else {
       rig.mode = this.game.profile?.settings?.camera ?? 'third';
       rig.sideRide = false;
     }

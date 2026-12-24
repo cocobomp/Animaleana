@@ -76,10 +76,13 @@ function settle(h, aspect, { heading = 0, yawLag = 0, frames = 600 } = {}) {
   const cam = new THREE.PerspectiveCamera(60, aspect, 0.1, 500);
   const rig = new P.CameraRig(cam);
   const p = { position: V(0, 0, 0), eyeHeight: h.seat + P.RIDER_EYE, heading, speed: 4, auto: false, mount: { scale: h.sc, position: V(0, 0, 0) }, avatar: { root: { visible: true } } };
-  rig.yaw = heading + yawLag;
-  // (pendant un virage, le lacet reste en retard : on ne le laisse pas rattraper le cheval)
+  rig.yaw = heading;
   if (yawLag) p.speed = 0;
-  for (let i = 0; i < frames; i++) rig.update(1 / 30, still(), p, world);
+  for (let i = 0; i < frames; i++) {
+    // (en plein virage, le lacet reste en retard : on ne le laisse pas rattraper le cheval)
+    if (yawLag && i > frames / 2) rig.yaw = heading + yawLag;
+    rig.update(1 / 30, still(), p, world);
+  }
   cam.updateMatrixWorld(true);
   return { cam, rig, p };
 }

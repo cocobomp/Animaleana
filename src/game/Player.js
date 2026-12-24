@@ -28,6 +28,7 @@ import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
 import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
+import { RideSettle } from './rideSettle.js';
 import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 import { leaveSeat, mountDown, mountUp } from './mountMove.js'; // 🐎 le geste de monter et de descendre
@@ -1367,6 +1368,7 @@ export class CameraRig {
     // (devant un mur ou une bête : cameraClear.js) de combien elle s'est approchée (m) et décalée (rad)
     this.short = 0;
     this.aside = 0;
+    this.settle = new RideSettle(); // (en selle, elle passe derrière le cheval : rideSettle.js)
   }
 
   update(dt, ctrl, player, world) {
@@ -1381,6 +1383,8 @@ export class CameraRig {
     const mount = player.mount;
     const sc = mount?.scale ?? 1;
     const riding = mount && this.mode === 'third' ? 1 : 0;
+    if (!riding || !this.idleLook) this.settle.stop(); // (le doigt sur la vue : elle est à lui)
+    if (this.settle.isOn) this.yaw += wrapAngle(player.heading - this.yaw) * this.settle.step(dt);
     this.ride = (this.ride ?? 0) + (riding - (this.ride ?? 0)) * Math.min(1, dt * 2);
     // (séance à cheval vers des repères : COURSE_CAM, en fondu ; rig.course, remis à zéro après usage)
     const course = riding && this.course ? 1 : 0;
@@ -1458,13 +1462,19 @@ export class CameraRig {
     const azWant = mount && this.mode === 'third' ? rideAz : follow ? FOLLOW_CAM.az * (this.followSide ?? 1) : 0;
     this.azOff = (this.azOff ?? 0) + (azWant - (this.azOff ?? 0)) * Math.min(1, dt * (follow ? 1.5 : 3));
     let off = this.azOff;
-    if (mount && azWant && this.idleLook > 1.5) {
+    const isHeld = !!mount && !!azWant && this.idleLook > 1.5 && !this.settle.isOn;
+    if (isHeld) {
       // (pas lissé : le cheval tourne vite, jusqu'à 3 rad/s ; la position de la caméra, elle, est lissée plus bas)
       const lag = wrapAngle(this.yaw - player.heading);
       const rel = lag + off;
-      if (rel < azWant - RIDE_CAM.slack) off = azWant - RIDE_CAM.slack - lag;
-      else if (rel > azWant + RIDE_CAM.slackOut) off = azWant + RIDE_CAM.slackOut - lag;
+      const near = THREE.MathUtils.clamp(rel, azWant - RIDE_CAM.slack, azWant + RIDE_CAM.slackOut);
+      if (near !== rel && !this.wasHeld) this.settle.start(); // (la vue lâchée loin de lui : elle le rejoint)
+      else off = near - lag;
     }
+    // (le doigt reprend la vue en plein virage : elle part d'où elle est)
+    if (mount && this.wasHeld && !this.idleLook) this.yaw += this.heldOff;
+    this.wasHeld = isHeld && !this.settle.isOn;
+    this.heldOff = off - this.azOff;
     // (à cheval, l'angle vient avec ride ; à pied, il s'éteint de lui-même avec azOff)
     let camYaw = this.yaw + (mount ? off * ride : off);
     // Angle de vue et distance : ceux de la joueuse à pied ; à cheval, ceux de RIDE_CAM (le réglage de la joueuse,

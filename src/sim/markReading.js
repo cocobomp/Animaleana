@@ -8,7 +8,7 @@ import { MARK_ZONES, otherSide } from './ownMarks.js';
  * ou un « et » depuis le dernier mot important, depuis le dernier endroit ; isSentence : un point ; skippedAt : la dernière couleur laissée de côté.
  */
 export const startReading = (tokens) => ({
-  tokens, at: 0, heads: [], next: {}, scope: null, isTip: false, isApart: false, isZoneApart: false, isSentence: false, skippedAt: null,
+  tokens, at: 0, heads: [], next: {}, scope: null, isTip: false, isApart: true, isZoneApart: false, isSentence: false, skippedAt: null,
 });
 
 /** Quatre pattes, sauf une. */
@@ -134,14 +134,15 @@ export function endRemove(state) {
   state.scope = null;
 }
 
-/** Où, dit à moitié (« blanche jusqu'en haut, et… ») : cela ne compte plus. */
-const NOWHERE = Object.fromEntries(['isOn', 'isOf', 'isAt', 'isNear', 'isUpTo', 'isAround', 'isBetween'].map((key) => [key, undefined]));
+/** Où et combien, dits à moitié (« blanche jusqu'en haut, et… », « the left one, … ») : cela ne compte plus. */
+const UNFINISHED = ['isOn', 'isOf', 'isAt', 'isNear', 'isUpTo', 'isAround', 'isBetween', 'isWhole', 'hasMarks', 'isMany', 'count', 'isNew'];
+const NOTHING_SAID = Object.fromEntries(UNFINISHED.map((key) => [key, undefined]));
 
 /** Une séparation : ce qui suit ne se rapporte plus au mot d'avant. */
 export function separate(state, link) {
   pushBare(state);
   if (state.scope) state.scope.isPassed = true;
-  Object.assign(state.next, NOWHERE);
+  Object.assign(state.next, NOTHING_SAID);
   if (startsStatement(state)) state.scope = null;
   Object.assign(state.next, link);
   state.isApart = true;

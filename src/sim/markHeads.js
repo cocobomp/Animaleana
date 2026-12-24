@@ -22,14 +22,22 @@ function readArticle(state, { kind, isMany, count, isNew }) {
   next.count ??= count;
 }
 
+/** « both of his paws », « le tour de l'œil », « right side of his face » : le même endroit, et non « … de ses pattes ». */
+function isPartOf({ tokens, at }) {
+  const before = tokens[at - 1];
+  if (before?.isEnglish && (before.kind === 'whole' || before.count || before.typed === 'one' || before.isMany)) return true;
+  const isNoun = ['article', 'side', undefined].includes(tokens[at - 2]?.kind); // mais « noir autour de l'œil »
+  return before?.kind === 'side' || (['around', 'coat'].includes(before?.kind) && isNoun);
+}
+
 function readOf(state, token) {
   const before = state.tokens[state.at - 1];
   if (token.typed === 'en' && before?.kind === 'article' && !before.isNew) { // « mets-la en marron »
     forgetArticle(state.next);
     return;
   }
-  const isPartOf = before?.isEnglish && (before.kind === 'whole' || before.count || before.typed === 'one' || before.isMany); // « both of his paws »
-  if (!state.isTip && !isPartOf) state.next.isOf = true; // « le bout de la queue » : le « de » est celui du bout
+  state.next.isSome = ['has', 'put', 'forgot'].includes(before?.kind); // « il a des chaussettes »
+  if (!state.isTip && !isPartOf(state)) state.next.isOf = true; // « le bout de la queue » : le « de » est celui du bout
   readArticle(state, token);
 }
 
@@ -52,7 +60,8 @@ function readHas(state, token) {
     return;
   }
   if (token.typed !== 'a') next.isIs = false;
-  Object.assign(next, { isHas: true, isWorn: !!next.who, isClause: next.isClause || !!next.who });
+  const isSubject = !!next.who || state.tokens[state.at - 1]?.kind === 'unknown'; // « mon haflinger a… »
+  Object.assign(next, { isHas: true, isWorn: !!next.who, isClause: next.isClause || isSubject });
   if (!next.isIs) next.who = undefined; // mais « he is a light brown colour »
   readArticle(state, token);
 }
@@ -77,7 +86,7 @@ function readStop(state, { isHard }) {
 /** « noir avec les pattes blanches » : la couleur seule avant « avec » n'est pas pour les pattes. */
 function readAnd(state, { isWith, isCopy }) {
   const isCut = isWith && state.heads.every(({ kind, hasMark, isReminder }) => isReminder || (kind === 'colour' && !hasMark));
-  separate(state, { isAnd: true, isWith, isCut, isSame: isCopy }); // « … qui descend sur le nez » : la même
+  separate(state, { isAnd: true, isWith, isCut, isSame: isCopy, ...(isWith ? { isIs: false, who: undefined } : {}) }); // « … qui descend sur le nez » : la même
 }
 
 /** « mais », « sauf » : et « enlève » ou « pas » ne portent plus. */
@@ -89,7 +98,8 @@ function turn(state, link) {
 /** « mets », « fait » : ce n'est plus enlever (sauf « don't put »), et ce n'est pas lui (« il fait noir » : la nuit). */
 function readPut(state) {
   if (state.scope?.isUsed) state.scope = null;
-  Object.assign(state.next, { who: undefined, isClause: !state.next.isOnly }); // mais « l'oreille que t'as faite en noir »
+  const isRelative = state.next.isOnly || tokensBefore(state, 1)?.typed === 'qui'; // « l'oreille que t'as faite en noir », « … qui fait le tour du cou »
+  Object.assign(state.next, { who: undefined, isClause: !isRelative });
 }
 
 /** « pas noire » ; mais « l'œil droit, rien », « right eye nothing » : ce qui précède. */
@@ -203,9 +213,11 @@ function readSize(state, { size, isCompared, isHeight }) {
   const { next } = state;
   if (isHeight && lastZone(state)?.zone !== 'paw') return;
   const degree = takeDegree(next);
-  const isAhead = ['zone', 'colour', 'tone', 'mark'].includes(upcoming(state)?.kind);
+  const after = upcoming(state)?.kind;
+  const isAhead = ['zone', 'colour', 'tone', 'mark'].includes(after);
   if (isCompared && next.isWorn && !isAhead) return; // « il a grossi »
-  const target = (isAhead ? undefined : lastHead(state)) ?? next;
+  const isAlone = !isCompared && !degree && tokensBefore(state, 1)?.kind === 'stop' && ['stop', undefined].includes(after); // « une tache noire (petite) »
+  const target = (isAhead ? undefined : lastHead(state)) ?? (isAlone ? state.heads.at(-1) : undefined) ?? next;
   // « elle est petite » : l'animal, pas sa tache ; mais « la liste est trop large, elle est fine »
   const isIt = !next.who || (next.who === 'elle' && state.heads.some((head) => head.isCompared));
   const isMade = next.who === 'it' && tokensBefore(state, 2)?.kind === 'put'; // « make it tiny »
@@ -293,9 +305,9 @@ const READERS = {
     endNot(state);
     state.next.isOnly = true;
   },
-  forgot: ({ next }) => { Object.assign(next, { isWorn: false, isClause: true }); }, // « il a mis ses bottes », « il manque… »
+  forgot: ({ next }) => { Object.assign(next, { isWorn: false, who: undefined, isClause: true }); }, // « il a mis ses bottes », « il manque… »
   there: (state) => { state.isZoneApart = false; }, // « pas de tache là » : à l'endroit de la dernière
-  too: (state) => { Object.assign(lastHead(state) ?? {}, { isToo: true }); },
+  too: (state) => { Object.assign(lastHead(state) ?? state.next, { isToo: true }); },
   degree: ({ next }, { degree }) => { next.degree = degree; },
   filler: (state, { isNoun, isFix }) => {
     if (isNoun) forgetArticle(state.next); // « la couleur de ses yeux » : deux yeux

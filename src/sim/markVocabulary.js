@@ -172,6 +172,7 @@ const CORRECTIONS = [
   [{ kind: 'unknown', isFix: true }, 'realite erreur trompe tromper tronpe tronper pardon oups voulais dit di dis', 'wrong sorry oops meant mean said'],
   [{ kind: 'unknown', isFix: true }, 'change changer deplace deplacer bouge bouger decale decaler', 'move moved'],
   [{ kind: 'filler', isCopy: true }, 'aussi egalement', 'also'],
+  [{ kind: 'too' }, '', 'likewise'], // « … and so is his chest »
   [{ kind: 'filler', isCopy: true, isAlike: true }, 'pareil pareille meme mm idem identique', 'same'], // « une tache pareille »
   [{ kind: 'unknown', isCopy: true }, 'descend monte remonte continue etend deborde', 'goes extends covers'], // « elle descend sur la joue »
   [{ kind: 'unknown', isKeep: true }, 'garde garder gardez laisse laisser laissez', 'keep leave'], // « garde que la tache du dos »

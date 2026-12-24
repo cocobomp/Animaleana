@@ -23,7 +23,7 @@ const EXPRESSIONS = [
   [/\b(?:(?:ma|mon|notre|la|le|my|his|her) )?\w+ (?:a |me |m ['’]?a |has )?(?:dit?|says?|said|thinks?) (?:que?\b|that\b)/g, ' '], [/\bd ?['’]?accord\b|\bnormalement\b/g, ' '], [/^\s*au fait\b/g, ' '],
   [/\b(av|avant|arr?|arriere|ant|post)\.? g\b/g, '$1 gauche'], [/\b(av|avant|arr?|arriere|ant|post)\.? d\b/g, '$1 droite'],
   [/\b(av|arr?|ant|post|gche?|drt?e?|gde?|pte?)\./g, '$1 '], // « patte arr. gauche »
-  [/\bmarque (?:blanche )?en[ -]tete\b/g, 'entete'], [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
+  [/\bmarque (?:blanche )?en[ -]tete\b/g, 'entete'], [/(^\s*|[.,;:!?\n]\s*|\bet )en[ -]tete\b/g, '$1entete'], [/\ben[ -]tete\b/g, 'sur entete'], [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'],
   [/\braie[ -]de[ -]mulet\b/g, 'raiedemulet'], [/\ben fait?e?\b/g, 'enfait'], [/\bother way (?:a)?round\b/g, 'opposite'],
   [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\blaisse tomber\b/g, 'enleve'], [/\bdans le noir\b/g, 'ailleurs'],
   [/\b(?:trop )?en (?:arriere|avant)\b/g, ' '], [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bqu['’ ](?=une?\b)/g, 'que '], [/\bin the dark\b/g, 'elsewhere'],
@@ -32,9 +32,9 @@ const EXPRESSIONS = [
   [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
   [/\ben forme d['’e] ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
   [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\ball over\b/g, 'everywhere'],
-  [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '], [/\bat the bottom\b/g, 'tip'], [/\bbottom of\b/g, 'tip of'],
+  [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'], [/\bat the top\b/g, ' '], [/\bat the bottom\b/g, 'at tip'], [/\bbottom of\b/g, 'tip of'],
   [/\btout au? fait\b/g, 'vraiment'], [/\b[cs]ett?e\b/g, 'cette'], [/\bau? la place\b(?! d)|\binstead\b(?! of)/g, 'enechange'],
-  [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
+  [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\bso (?:is|are|does|do|has|have)\b/g, 'likewise'], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
   [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
   // Le blanc de sa liste descend jusqu'aux lèvres.
@@ -44,7 +44,7 @@ const EXPRESSIONS = [
 ];
 /** Les petits mots écrits au son, dont les règles ont besoin tels quels. */
 const SHORT_WORDS = {
-  ke: 'que', ki: 'qui', kil: 'qu il', kel: 'qu elle', kelle: 'qu elle', koi: 'quoi', alor: 'alors', mintenan: 'maintenant', mtn: 'maintenant',
+  ke: 'que', ki: 'qui', kil: 'qu il', quil: 'qu il', kel: 'qu elle', kelle: 'qu elle', koi: 'quoi', alor: 'alors', mintenan: 'maintenant', mtn: 'maintenant',
   san: 'sans', fair: 'faire', fer: 'faire', ossi: 'aussi', teh: 'the', th: 'the', da: 'the',
 };
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */

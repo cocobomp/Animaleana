@@ -6,7 +6,10 @@ import { SMALL, applyRules, isPlace, neighbour } from './markRules.js';
 /** « near fore », « off hind » : les cavaliers anglais disent ainsi la gauche et la droite. */
 const RIDER_SIDES = { near: 'left', off: 'right' };
 function readRiderSide(token, i, tokens) {
-  const isLegNext = tokens[i + 1]?.isEnglish && /^(?:fore|hind)/.test(tokens[i + 1].typed);
+  const isLegEnd = (word) => word?.isEnglish && /^(?:fore|hind)/.test(word.typed);
+  const isLegNext = isLegEnd(tokens[i + 1]);
+  const isFirstLeg = tokens[i + 1]?.kind !== 'zone' && !tokens.slice(0, i).some(({ zone }) => ['leg', 'paw'].includes(zone)); // « near fore white »
+  if (token.kind === 'end' && isLegEnd(token) && Object.hasOwn(RIDER_SIDES, tokens[i - 1]?.typed ?? '') && isFirstLeg) return { ...token, kind: 'zone', zone: 'leg' };
   return Object.hasOwn(RIDER_SIDES, token.typed ?? '') && isLegNext ? { kind: 'side', side: RIDER_SIDES[token.typed], isEnglish: true } : token;
 }
 
@@ -14,7 +17,8 @@ function readRiderSide(token, i, tokens) {
 function fixAt(token, i, tokens) {
   const place = neighbour(tokens, i, 1, [...SMALL, 'whole']); // « a toutes ses pattes »
   const isThere = (place?.kind === 'zone' && !place.isMarking) || tokens[i + 1]?.kind === 'side'; // mais « sa patte a une chaussette »
-  return token.typed === 'a' && tokens[i - 1]?.kind !== 'subject' && isThere ? { kind: 'on', isAt: true } : token;
+  const isOwner = tokens[i - 1]?.kind === 'subject' || (tokens[i - 1]?.kind === 'unknown' && tokens[i - 2]?.isOwn); // « mon haflinger a la queue noire »
+  return token.typed === 'a' && !isOwner && isThere ? { kind: 'on', isAt: true } : token;
 }
 
 /** « son né », « le do » : un petit mot qui, après « le » ou « son », en cache un autre. */
@@ -99,7 +103,14 @@ function readCleft(token, i, tokens) {
 const THERE = ['ici', 'la', 'there', 'here'];
 const readThere = (token, i, tokens) => (THERE.includes(token.typed) && ['stop', undefined].includes(tokens[i + 1]?.kind) ? { kind: 'there' } : token);
 
-const RULES = [readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixEnglish, fixItIs, readTooFar, readMove, readCleft, readThere];
+/** « … l'oreille gauche point la queue est noire » : la fin d'une phrase dictée, et non un petit rond. */
+function readFullStop(token, i, tokens) {
+  const isAfterAll = ['zone', 'side', 'end', 'tip', 'colour', 'tone'].includes(tokens[i - 1]?.kind);
+  const isDescribed = ['colour', 'on', 'of'].includes(tokens[i + 1]?.kind);
+  return token.typed === 'point' && isAfterAll && !isDescribed ? { kind: 'stop', isHard: true } : token;
+}
+
+const RULES = [readFullStop, readRiderSide, fixAt, fixShortWord, fixToo, fixThe, fixIs, fixEnglish, fixItIs, readTooFar, readMove, readCleft, readThere];
 
 /** Les mots d'une phrase, avec les petits mots qu'on a voulu dire. */
 export const settleHomophones = (tokens) => applyRules(tokens, RULES);

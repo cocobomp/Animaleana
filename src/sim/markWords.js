@@ -101,6 +101,7 @@ function denyColour(part, before) {
 
 /** « … et sur le dos », « pas sur la droite » : la couleur est celle qu'on vient de dire, sauf si c'est celle de sa robe. */
 function findColour(part, before) {
+  if (part.isIgnored) return;
   const { isAnd, isOn, isToo } = part.first;
   const isOthersTip = part.zones.every(({ isOther, isAgain, zone }) => (isOther || isAgain) && zone === 'paw'); // « les autres juste au bout »
   const isGoingOn = (isAnd && !part.isShaped) || isOn || isToo || part.isRemoved || before.isRemoved || isOthersTip; // « … et les oreilles tombantes »
@@ -139,8 +140,8 @@ function placeBefore(part, before) {
 }
 
 /** « la queue est blanche au bout » : la queue annonce seulement l'endroit, elle n'attend pas de couleur. */
-const isTopic = ({ colours, hasMark, isRemoved }, { first, zones }) => (
-  !colours.length && !hasMark && !isRemoved && ((first.kind === 'colour' && !first.isAnd) || zones.some(({ isOneHalf }) => isOneHalf))
+const isTopic = ({ colours, hasMark, isRemoved, first: { isToo: isSame } }, { first, zones }) => (
+  !colours.length && !hasMark && !isRemoved && !isSame && ((first.kind === 'colour' && !first.isAnd) || zones.some(({ isOneHalf }) => isOneHalf))
 );
 
 /** « noir, le ventre blanc », « blanc avec des taches noires » : la couleur seule qui vient en premier est celle de sa robe. */
@@ -155,7 +156,6 @@ function relate(part, i, parts) {
     return;
   }
   const before = parts[i - 1];
-  if (isTopic(before, part)) before.isIgnored = true;
   readException(part, before);
   colourThem(part, parts.slice(0, i));
   findPlace(part, before);
@@ -176,6 +176,7 @@ export function readWords(text, marks = null) {
   const words = settleIdioms([...remind(known), ...said]);
   const heads = readHeads(words);
   const parts = splitParts(heads.filter(({ isReminder }) => !isReminder)).map(describe);
+  parts.forEach((part, i) => { part.isIgnored ||= !!parts[i + 1] && isTopic(part, parts[i + 1]); });
   parts.forEach(relate);
   settleUsual(parts);
   const isUndone = heads.some(({ isReminder, isRemoved }) => isReminder && isRemoved);

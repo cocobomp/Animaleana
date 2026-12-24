@@ -12,6 +12,13 @@ const BETWEEN = { eye: 'forehead', ear: 'forehead', leg: 'chest' };
 /** « une chaussette à la patte droite », « une liste sur le nez » : la marque fait partie d'un endroit plus grand. */
 const WITHIN = { paw: ['leg'], blaze: ['muzzle', 'forehead', 'head'], muzzle: ['head'], forehead: ['head'] };
 
+/** « une oreille noire, la droite », « one white foot, the back left » : laquelle, et non une de plus. */
+function isPrecision(state) {
+  const { next, heads } = state;
+  const after = upcoming(state, ['side', 'end', 'article'])?.kind;
+  return !next.isAnd && !next.isCut && !heads.at(-1).isAnd && ['stop', undefined].includes(after); // mais « … sauf la droite »
+}
+
 /** « oreille gauche », « left ear » ; tout seul, c'est le même endroit de ce côté (« … et la droite »). */
 function readSide(state, { side, isEnglish, isHalf: isOneHalf }) {
   const zone = lastZone(state);
@@ -24,7 +31,7 @@ function readSide(state, { side, isEnglish, isHalf: isOneHalf }) {
   const isItsOwn = zone && (hasSides(zone) || lastHead(state) === zone); // « la fesse gauche » : ce n'est pas le côté de la suite
   const isSame = !!state.scope === !!zone?.isRemoved; // « l'autre oreille, pas la gauche »
   if (isAhead || !isItsOwn) state.next.side = side;
-  else if (state.isZoneApart || !isSame || (zone.side && !zone.isGuess)) pushAgain(state, { side });
+  else if ((state.isZoneApart && !isPrecision(state)) || !isSame || (zone.side && !zone.isGuess)) pushAgain(state, { side });
   else {
     zone.side = side;
     // « une balzane au postérieur droit et une au gauche » : au postérieur gauche
@@ -48,7 +55,7 @@ function readEnd(state, { end }) {
   const after = upcoming(state, ['side', 'size', 'colour', 'article']);
   if (state.next.isAt) forgetArticle(state.next); // « … et blanches à l'arrière » : les deux pattes
   if (!zone || (after?.isEnglish && isLeg(after))) state.next.end = end;
-  else if ((state.isZoneApart && (!zone.isGuess || state.next.isAnd)) || (zone.end && !zone.isGuess)) pushAgain(state, { end });
+  else if ((state.isZoneApart && !isPrecision(state) && (!zone.isGuess || state.next.isAnd)) || (zone.end && !zone.isGuess)) pushAgain(state, { end });
   else {
     if (zone.isGuess && zone.end !== end) zone.side = otherSide(zone.side); // « l'autre patte, celle de derrière » : du même côté
     zone.end = end;
@@ -63,10 +70,11 @@ function readTip(state, { isEnglish, isMany }) {
   const named = lastZone(state);
   const tip = TIPS[named?.zone];
   const isOnly = !state.heads.at(-1)?.isRemoved && [at - 2, at - 1].some((i) => tokens[i]?.kind === 'only'); // « … noire, mais juste le bout »
+  const isThere = state.next.isOn && lastHead(state)?.kind === 'colour' && state.heads.at(-2) === named && after?.kind !== 'colour'; // « … noire au bout »
   forgetArticle(state.next);
   if (after?.kind === 'zone' && (between.includes('of') || !between.includes('colour'))) state.isTip = true;
   // « ear tips », « sa queue a le bout blanc », « les trois autres, juste le bout »
-  else if (tip && (lastHead(state) === named || isOnly)) {
+  else if (tip && (lastHead(state) === named || isOnly || isThere)) {
     if (named.isGuess) state.heads.slice(-2).filter((head) => head.isGuess).forEach((head) => Object.assign(head, tip));
     Object.assign(named, tip, { isMany: named.isMany || isMany });
   }
@@ -153,7 +161,7 @@ function readSecondOnes(state, token) {
   const isCounted = next.count || next.isNew || (next.isOther && isMany); // « les autres pattes »
   const isExact = isTip || token.end || next.end || upcoming(state, ['of'])?.kind === 'end'; // « … et une patte arrière noire »
   const before = lastZone(state);
-  if (!isCounted || isExact || state.scope?.isShort || before?.isReminder || before?.zone !== token.zone) return false;
+  if (!isCounted || isExact || next.isBetween || state.scope?.isShort || before?.isReminder || before?.zone !== token.zone) return false;
   pushOther(state, isMany);
   return true;
 }
@@ -174,7 +182,7 @@ function fillBetween({ heads }) {
 function readHeight(state, { isJoint }) {
   const paw = lastZone(state);
   const isToo = state.isHeight && state.next.isAnd; // « jusqu'aux genoux et aux jarrets »
-  const isTold = !!paw && !state.heads.slice(state.heads.indexOf(paw) + 1).some(({ isSentence }) => isSentence);
+  const isTold = (paw?.isReminder || isLeg({ ...paw })) && !state.heads.slice(state.heads.indexOf(paw) + 1).some(({ isApart }) => isApart);
   if (!isJoint || !(state.next.isUpTo || isToo) || !isTold) return false;
   const isHigher = paw.hasArticle && !paw.isNew && !paw.isMany; // « la balzane » : celle qu'il a déjà
   if (paw.isReminder) push(state, { kind: 'bare', size: 'l', isCompared: true });
@@ -199,6 +207,7 @@ function readZone(state, token) {
   if (usual && next.isOf) next.hasMark = undefined; // « une trace de balzane »
   push(state, {
     kind: 'zone', zone, end, side, isTip, isAround, isMarking, isEnglish, usual, isEveryday, isMany, isWhole,
+    isOn: next.isOn || (token.isBehind && !next.hasArticle), // « noir dessus, blanc dessous »
     size: next.size ?? token.size, isReminder: token.isReminder, ...(isTip ? TIPS[zone] : {}),
   });
   if (state.heads.length > 1) fillBetween(state);

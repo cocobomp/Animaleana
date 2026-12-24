@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { gfx } from '../gfx.js';
-import { BUILDING_PATINA, BUILDING_TEX, sharedTexture } from '../textureAssets.js';
+import { BUILDING_PATINA, BUILDING_TEX, hasRelief, sharedTexture } from '../textureAssets.js';
 import { drawFacade } from './facadeShader.js';
 
 // Pente à partir de laquelle la neige tient l'hiver (World.dressForSeason) : les toits la gardent, les murs seulement
@@ -21,10 +21,12 @@ const ROOFS = new Set(['tiles', 'slate']);
 // s, clarté entre lMin et lMax).
 const GREY = { slate: { h: 0.6, s: 0.02, lMin: 0.385, lMax: 0.4 } };
 const TERRACOTTA = { tiles: { hMin: 0.045, hMax: 0.058, s: 0.34, lMin: 0.275, lMax: 0.31 } };
-// Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets, relief au plus).
-const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } };
-// Rangs et ardoises par répétition de l'image (tools/decor/batiments.mjs) : chaque rang glisse au hasard.
-const COURSES = { slate: { rows: 34, cols: 18 } };
+// Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets).
+const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38 } };
+// Force du relief au plus.
+const RELIEF_MOST = { slate: 0.85, cobble: 0.75, paint: 0.3 };
+// Rangs et pièces par répétition de l'image (tools/decor/batiments.mjs) ; slides : chaque rang d'ardoises glisse au hasard.
+const COURSES = { slate: { rows: 34, cols: 18, slides: true }, tiles: { rows: 36, cols: 24 } };
 // Nuances (à deux échelles : 2 m et 30 cm), par couleur : les parties sombres tirent vers l'ocre.
 const NUANCE = {
   plaster: [0.66, 0.74, 0.88], siding: [0.75, 0.75, 0.7], stone: [0.5, 0.5, 0.5], planks: [0.4, 0.42, 0.45], paint: [0.3, 0.34, 0.42],
@@ -55,6 +57,13 @@ const TILE = {
   plaster: [2.4, 2.4], tiles: [4, 3.4], slate: [4, 3.4], siding: [2.6, 2.6], planks: [1.6, 1.6], paint: [1.2, 1.2],
   stone: [2.2, 1.1], cobble: [1.6, 1.6], hay: [0.95, 0.95], metal: [0.8, 0.8],
 };
+
+// La pluie sur les façades, telle que la caméra la voit : il ne pleut pas dans une pièce (INSIDE_LAYER d'insideView.js, qui
+// construit les intérieurs : l'importer ici tournerait en rond), et jamais sur un mur du dedans.
+const INSIDE_LAYER = 2;
+const rain = { value: 0 };
+const DRY = { value: 0 };
+const watchRain = (_renderer, _scene, camera) => { rain.value = camera.layers.isEnabled(INSIDE_LAYER) ? 0 : gfx.wet.value; };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -87,8 +96,8 @@ function wearOf(kind, scale) {
 
 /**
  * Matière photographique kind (plaster, tiles, slate, siding, planks, paint, stone, cobble) de couleur moyenne color (la
- * photo n'apporte que ses variations : joints, veines, ombres), ou null sans les photos. opts : roughness, relief (force
- * du relief, qualité haute), rotate (photo tournée), scale (taille de la photo : en dessous de 1 pour un petit objet),
+ * photo n'apporte que ses variations : joints, veines, ombres), ou null sans les photos. opts : roughness, relief (sa
+ * force ; 0 : aucun), rotate (photo tournée), scale (taille de la photo : en dessous de 1 pour un petit objet),
  * isWorn (faux : ni coulures, ni terre, ni mousse, pour un sol, un champ, un rocher), isFaded (faux : la couleur ne passe
  * pas par plaques, pour une porte ou un petit objet), et toute option de MeshStandardMaterial.
  * userData.isShaded : elle lit l'ombre cuite des bâtiments (wallShade.js).
@@ -98,27 +107,24 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
   const map = def && sharedTexture(def.color);
   const patina = sharedTexture(BUILDING_PATINA);
   if (!map || !patina) return null;
-  const normalMap = gfx.quality === 'high' && def.normal ? sharedTexture(def.normal) : null;
   const matte = MATTE[kind];
   if (matte) {
     roughness = Math.max(roughness, matte.roughness);
-    relief = Math.min(relief, matte.relief);
     extra.envMapIntensity ??= matte.envMapIntensity;
   }
   const m = new THREE.MeshStandardMaterial({ color: familyColor(kind, color), map, roughness, ...extra });
-  if (normalMap) {
-    m.normalMap = normalMap;
-    m.normalScale = new THREE.Vector2(relief, relief);
-    m.defines = { ...(m.defines ?? {}), FACADE_RELIEF: '' };
-  }
-  const wear = { ...wearOf(kind, scale), ...(isWorn ? {} : CLEAN), isFaded };
+  const bumps = relief > 0 && hasRelief(def) ? sharedTexture(def.normal) : null; // (pas encore là : sans relief)
+  const surface = { relief: bumps, force: Math.min(relief, RELIEF_MOST[kind] ?? relief), isPacked: !!def.isPacked && !!bumps };
+  const wear = { ...wearOf(kind, scale), ...(isWorn ? {} : CLEAN), isFaded, ...surface };
   const base = { value: NO_BASE };
   const span = { value: new THREE.Vector2(0, -1) }; // (gouttière et faîte : groundFacades)
   Object.assign(m.userData, { snow: SNOW[kind] ?? SNOW_LEDGES, isShaded: true });
   if (wear.grime > 0) m.userData.base = base;
   if (wear.isRoof) m.userData.roofSpan = span;
-  m.onBeforeCompile = (sh) => drawFacade(sh, { ...wear, base: m.userData.base ?? base, span, patina, rotate });
-  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${isWorn}`;
+  // (une matière du dedans n'a pas de neige : interiorKit.js, indoorMaterial)
+  m.onBeforeCompile = (sh) => drawFacade(sh, { ...wear, base: m.userData.base ?? base, span, patina, rotate, rain: m.userData.snow === undefined ? DRY : rain });
+  m.onBeforeRender = watchRain;
+  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!bumps}-${isWorn}`;
   return m;
 }
 

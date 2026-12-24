@@ -29,21 +29,25 @@ export const GROUND_TEX = {
 /**
  * Murs et toits des bâtiments (ambientCG, CC0 ; tools/decor/textures.mjs) : couleur (AO comprise), relief et couleur
  * moyenne (linéaire) de la photo : les façades la divisent par cette moyenne et prennent la couleur voulue (facade.js).
- * Tuiles plates, ardoises et bois peint : calculés par tools/decor/batiments.mjs.
+ * Tuiles plates, ardoises et bois peint : calculés par tools/decor/batiments.mjs. isPacked : le relief porte aussi la
+ * brillance (bleu ; tools/decor/reliefs.mjs). isComputerOnly : au téléphone, ce relief ne se voit pas ; il ne le télécharge pas.
  */
 export const BUILDING_TEX = {
-  plaster: { color: 'bld-plaster.webp', normal: 'bld-plaster-n.webp', mean: [0.6837, 0.6607, 0.6366] },
+  plaster: { color: 'bld-plaster.webp', normal: 'bld-plaster-n.webp', isComputerOnly: true, mean: [0.6837, 0.6607, 0.6366] },
   tiles: { color: 'bld-tuile-plate.webp', normal: 'bld-tuile-plate-n.webp', mean: [0.1714, 0.0638, 0.0377] },
   slate: { color: 'bld-ardoise.webp', normal: 'bld-ardoise-n.webp', mean: [0.0808, 0.0854, 0.0922] },
-  paint: { color: 'bld-bois-peint.webp', normal: null, mean: [0.6424, 0.6207, 0.5721] },
+  paint: { color: 'bld-bois-peint.webp', normal: 'bld-bois-peint-nr.webp', isPacked: true, isComputerOnly: true, mean: [0.6424, 0.6207, 0.5721] },
   siding: { color: 'bld-siding.webp', normal: 'bld-siding-n.webp', mean: [0.0937, 0.0611, 0.0402] },
-  planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', mean: [0.0945, 0.0562, 0.0317] },
+  planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', isComputerOnly: true, mean: [0.0945, 0.0562, 0.0317] },
   stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
-  cobble: { color: 'bld-cobble.webp', normal: null, mean: [0.2597, 0.2519, 0.2307] },
+  cobble: { color: 'bld-cobble.webp', normal: 'bld-cobble-nr.webp', isPacked: true, mean: [0.2597, 0.2519, 0.2307] },
   // (foin pressé et tôle galvanisée : calculés par tools/decor/objets.mjs)
-  hay: { color: 'bld-hay.webp', normal: 'bld-hay-n.webp', mean: [0.3835, 0.2756, 0.0943] },
-  metal: { color: 'bld-metal.webp', normal: 'bld-metal-n.webp', mean: [0.3353, 0.3478, 0.3592] },
+  hay: { color: 'bld-hay.webp', normal: 'bld-hay-n.webp', isComputerOnly: true, mean: [0.3835, 0.2756, 0.0943] },
+  metal: { color: 'bld-metal.webp', normal: 'bld-metal-n.webp', isComputerOnly: true, mean: [0.3353, 0.3478, 0.3592] },
 };
+
+/** Cet appareil lit-il le relief de cette matière ? */
+export const hasRelief = ({ normal, isComputerOnly }) => !!normal && (gfx.quality === 'high' || !isComputerOnly);
 
 /** Patine commune à tous les murs et tous les toits : R nuances, V coulures de pluie, B colonies de mousse et de lichen. */
 export const BUILDING_PATINA = 'bld-patine.webp';
@@ -128,7 +132,7 @@ export function preloadWorldTextures({ hasLeaves = true } = {}) {
   const ground = Object.values(GROUND_TEX).filter((d) => hasLeaves || d !== GROUND_TEX.leaves).map((d) => loadTexture(d.file, { srgb: !!d.srgb }));
   const walls = Object.values(BUILDING_TEX).flatMap((d) => [
     loadTexture(d.color, { srgb: true }),
-    d.normal ? loadTexture(d.normal) : null,
+    hasRelief(d) ? loadTexture(d.normal) : null,
   ]).concat(loadTexture(BUILDING_PATINA));
   const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
   const trees = [loadTexture(TREE_TEX.near, { srgb: true }), loadTexture(TREE_TEX.far)];

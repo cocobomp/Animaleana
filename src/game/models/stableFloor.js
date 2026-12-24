@@ -17,17 +17,10 @@ const STRAW_Y = 0.0825;
 // La frange de paille au pied des cloisons : sa largeur (m) et la longueur de mur que couvre l'image (m).
 const FRINGE = { depth: 0.62, span: 2.4 };
 const TUFTS = 16;
+const RELIEF = { low: 0, high: 0.8 }; // (téléphone : sans, sous cette lumière douce il ne se voit pas)
 const STRANDS = 70; // brins par litière
 const BANK = { reach: 0.6, height: 0.13 }; // la litière remonte contre les murs (m)
 const STRAW_COLORS = ['#d9bd7a', '#b8975a', '#ecd9a4', '#8f7444'];
-
-/** Le grain des pavés : deux lectures de plus de la photo (téléphone : sans, à cette distance il ne se voit pas). */
-const RELIEF = `
-  vec3 pvLum = vec3(0.2126, 0.7152, 0.0722);
-  float pvH = dot(pvTex, pvLum);
-  float pvU = dot(textureGrad(map, fUv + vec2(0.004, 0.0), fGx, fGy).rgb, pvLum);
-  float pvV = dot(textureGrad(map, fUv + vec2(0.0, 0.004), fGx, fGy).rgb, pvLum);
-  pvSlope = vec2(pvH - pvU, pvH - pvV) * 2.6 * (1.0 - pvDirt);`;
 
 /** Bruit doux (0 à 1), à ajouter en tête du programme. */
 const NOISE = `#include <common>
@@ -39,9 +32,11 @@ float pvNoise(vec2 p) {
   return mix(mix(pvHash(i), pvHash(i + vec2(1.0, 0.0)), f.x), mix(pvHash(i + vec2(0.0, 1.0)), pvHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
-/** Terre, paille et usure, posées sur la photo (coordonnées du bâtiment dans vMapUv, en mètres). */
-const dirtShader = ({ aisle, passage, hasRelief }) => `
-vec2 pvSlope = vec2(0.0);
+/**
+ * Terre, paille et usure, posées sur la photo (coordonnées du bâtiment dans vMapUv, en mètres). La terre comble les joints :
+ * elle efface le relief et la brillance des pierres (fNear, fRough : facadeSurface.js).
+ */
+const dirtShader = ({ aisle, passage }) => `
 float pvDirt = 0.0;
 {
   vec2 p = vMapUv;
@@ -59,32 +54,30 @@ float pvDirt = 0.0;
   pvDirt = clamp(max(max(moss, joint * 0.85), heap * 0.8 + smoothstep(0.62, 0.85, patches) * 0.35), 0.0, 1.0);
   vec3 earth = mix(vec3(0.13, 0.092, 0.055), vec3(0.3, 0.215, 0.105), pvNoise(p * 26.0) * (0.35 + 0.65 * heap));
   float worn = smoothstep(0.35, 1.2, wall) * (0.7 + 0.3 * patches);
-  diffuseColor.rgb = mix(diffuseColor.rgb * (0.82 + 0.26 * worn), earth, pvDirt);${hasRelief ? RELIEF : ''}
+  diffuseColor.rgb = mix(diffuseColor.rgb * (0.82 + 0.26 * worn), earth, pvDirt);
+  fNear *= 1.0 - pvDirt;
+  fRough *= 1.0 - pvDirt;
 }
 #include <color_fragment>`;
 
 const POLISH = `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor * 0.8, 1.0, pvDirt);`;
 
-const BUMP = `#include <normal_fragment_maps>
-normal = normalize(normal + (viewMatrix * vec4(pvSlope.x, 0.0, pvSlope.y, 0.0)).xyz);`;
-
 /** La matière des pavés, ou null sans les photos. */
 function pavedMaterial({ aisle, passage }) {
-  const m = indoorMaterial('cobble', PAVES, { roughness: 0.92 });
+  const m = indoorMaterial('cobble', PAVES, { roughness: 0.92, relief: RELIEF[gfx.quality] });
   if (!m) return null;
-  const hasRelief = gfx.quality === 'high';
   const project = m.onBeforeCompile;
-  const shader = dirtShader({ aisle: aisle.toFixed(2), passage: passage.toFixed(2), hasRelief });
+  const facadeKey = m.customProgramCacheKey();
+  const shader = dirtShader({ aisle: aisle.toFixed(2), passage: passage.toFixed(2) });
   m.onBeforeCompile = (sh) => {
     project(sh);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', NOISE)
       .replace('#include <color_fragment>', shader)
       .replace('#include <roughnessmap_fragment>', POLISH);
-    if (hasRelief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', BUMP);
   };
-  m.customProgramCacheKey = () => `stable-paves-${hasRelief}`;
+  m.customProgramCacheKey = () => `${facadeKey}-stable`;
   return m;
 }
 

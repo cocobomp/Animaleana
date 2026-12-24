@@ -1,0 +1,90 @@
+// Le relief, la brillance et la pluie des façades (facadeSurface.js) : qui lit un relief, dans quel sens, et où il pleut.
+import * as THREE from 'three';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { gfx } from '../src/game/gfx.js';
+import { BUILDING_TEX, hasRelief } from '../src/game/textureAssets.js';
+import { fakeDocument } from './fixtures/careCtx.js';
+
+vi.mock('../src/game/textureAssets.js', async (original) => ({ ...(await original()), sharedTexture: (file) => Object.assign(new THREE.Texture(), { name: file }) }));
+
+const RED = 0x9a4a38;
+const INSIDE_LAYER = 2;
+let facade;
+let interior;
+
+/** Les codes et les uniformes d'une matière après ses greffes, sur ceux de three. */
+const compiled = (material) => {
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  material.onBeforeCompile(sh);
+  return sh;
+};
+
+/** Ce que three appelle juste avant de dessiner une matière. */
+const drawFrom = (material, camera) => material.onBeforeRender(null, null, camera);
+
+beforeAll(async () => {
+  fakeDocument();
+  facade = await import('../src/game/models/facade.js');
+  interior = await import('../src/game/models/interiorKit.js');
+});
+
+afterEach(() => {
+  gfx.quality = 'high';
+  gfx.wet.value = 0;
+});
+
+describe('le relief des façades', () => {
+  it('au téléphone, seulement là où il se voit, sans télécharger les autres', () => {
+    gfx.quality = 'low';
+    const read = Object.keys(BUILDING_TEX).filter((kind) => hasRelief(BUILDING_TEX[kind]));
+    expect(read.sort()).toEqual(['cobble', 'siding', 'slate', 'stone', 'tiles']);
+    expect(compiled(facade.facadeMaterial('stone', RED)).uniforms.tRelief.value.name).toBe(BUILDING_TEX.stone.normal);
+    const plaster = compiled(facade.facadeMaterial('plaster', RED));
+    expect(plaster.uniforms.tRelief).toBeUndefined();
+    expect(plaster.fragmentShader).not.toContain('tRelief');
+  });
+
+  it("à l'ordinateur, chaque photo a le sien", () => {
+    gfx.quality = 'high';
+    for (const kind of Object.keys(BUILDING_TEX)) expect(compiled(facade.facadeMaterial(kind, RED)).fragmentShader, kind).toContain('uniform sampler2D tRelief;');
+  });
+
+  it('tourne avec sa photo, et suit le fil de chaque planche peinte', () => {
+    expect(compiled(facade.facadeMaterial('siding', RED)).fragmentShader).toContain('fT * nm.x + fB * nm.y');
+    expect(compiled(facade.facadeMaterial('siding', RED, { rotate: true })).fragmentShader).toContain('fB * nm.x + fT * nm.y');
+    expect(compiled(facade.facadeMaterial('paint', RED)).fragmentShader).toContain('if (vWall.z > 0.5) nm = nm.yx;');
+  });
+
+  it("s'éteint avec les effets fins : rien n'est calculé à zéro", () => {
+    const { uniforms, fragmentShader } = compiled(facade.facadeMaterial('slate', RED));
+    expect(uniforms.uFine).toBe(gfx.fine);
+    expect(fragmentShader).toContain('if (uFine > 0.0) {');
+    expect(fragmentShader).toContain('fNear = uFine *');
+  });
+});
+
+describe('la pluie sur les façades', () => {
+  const outside = new THREE.PerspectiveCamera();
+  const inside = new THREE.PerspectiveCamera();
+  inside.layers.enable(INSIDE_LAYER);
+
+  it('mouille ce qui est dehors, pas ce que l\'on voit depuis une pièce', () => {
+    const wall = facade.facadeMaterial('stone', RED);
+    const { uRain } = compiled(wall).uniforms;
+    gfx.wet.value = 0.8;
+    drawFrom(wall, outside);
+    expect(uRain.value).toBe(0.8);
+    drawFrom(wall, inside);
+    expect(uRain.value).toBe(0);
+  });
+
+  it("ne mouille jamais un mur du dedans, même vu du dehors", () => {
+    const wall = interior.indoorMaterial('planks', RED);
+    const { uRain } = compiled(wall).uniforms;
+    gfx.wet.value = 1;
+    drawFrom(facade.facadeMaterial('stone', RED), outside);
+    drawFrom(wall, outside);
+    expect(uRain.value).toBe(0);
+  });
+});

@@ -10,6 +10,7 @@ import { FADES_FROM, isMarked, kickUp, printOn, snowDepth, TRACKS, TRACK_KIND, T
 import { reducedMotion } from '../ui/dom.js';
 import { drainFootfalls } from './footfalls.js';
 import { gfx } from './gfx.js';
+import { groundSample } from './groundMask.js';
 import { snowPlace } from './groundSnow.js';
 import { enclosure, inside } from './nav.js';
 
@@ -130,7 +131,8 @@ const FRAGMENT = `
     #endif
     if (shade < 0.01) discard;
     // La trace assombrit le sol qu'elle marque (il est multiplié) : juste au soleil, à l'ombre et la nuit.
-    vec3 tint = vGround < 0.5 ? vec3(0.22, 0.26, 0.36) : vGround < 1.5 ? vec3(0.50, 0.42, 0.35) : vec3(0.55, 0.5, 0.46);
+    // (dans la neige, un creux bleuté, jamais noir)
+    vec3 tint = vGround < 0.5 ? vec3(0.46, 0.53, 0.66) : vGround < 1.5 ? vec3(0.50, 0.42, 0.35) : vec3(0.55, 0.5, 0.46);
     gl_FragColor = vec4(mix(vec3(1.0), tint, shade), 1.0);
   }`;
 
@@ -176,7 +178,8 @@ export class GroundTracks {
   groundAt(x, z) {
     const { world } = this.game;
     const cover = world.snowy ? 1 : gfx.snow.value;
-    const snow = cover > 0.2 ? snowDepth(cover, snowPlace(x, z).more) : 0;
+    const packed = cover > 0.2 && world.groundParts ? groundSample(world, x, z).packed : 0;
+    const snow = cover > 0.2 ? snowDepth(cover, snowPlace(x, z).more, packed) : 0;
     const paddock = enclosure('paddock');
     const isSand = (paddock && !paddock.absent && inside(paddock, x, z)) || inShowground(x, z) || !!world.onBeach?.(x, z);
     return printOn({ snow, isSand, dirt: world.dirtAt?.(x, z) ?? 0 }, _print);

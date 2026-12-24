@@ -50,28 +50,34 @@ stoneAt = instanceMatrix * stoneAt;
 stoneN = mat3(instanceMatrix) * stoneN;
 #endif
 vStone = (modelMatrix * stoneAt).xyz;
-vFace = mat3(modelMatrix) * stoneN;`;
+vFace = mat3(modelMatrix) * stoneN;
+vBase = position.y;`;
 const STONE_HEAD = `#include <common>
 uniform sampler2D tGrain;
 uniform float gSnowTop;
 uniform float uTide;
 uniform vec3 uMoss;
+uniform float uGrain;
 varying vec3 vStone;
 varying vec3 vFace;
+varying float vBase;
 float gDamp;`;
 const STONE_COLOUR = `#include <color_fragment>
 vec3 face = abs(normalize(vFace));
 vec2 flat2 = face.x > face.z ? vStone.zy : vStone.xy;
 if (face.y > 0.6) flat2 = vStone.xz;
+flat2 *= uGrain;
 vec4 big = texture2D(tGrain, flat2 * 0.11);
 vec4 grain = texture2D(tGrain, flat2 * 0.55 + 0.3);
 float stoneTone = 0.55 + big.g * 0.5 + (grain.g - 0.47) * 0.7;
 stoneTone *= mix(0.45, 1.0, smoothstep(0.2, 0.36, grain.a * 0.6 + big.a * 0.4));
 // (le granit se fend en gros blocs : joints presque verticaux, et bancs presque plats)
-vec2 split = vec2(flat2.x * 0.42 + big.r * 0.5, vStone.y * 0.6 + big.b * 0.45 + flat2.x * 0.07);
+vec2 split = vec2(flat2.x * 0.42 + big.r * 0.5, vStone.y * uGrain * 0.6 + big.b * 0.45 + flat2.x * 0.07);
 vec2 joint = abs(fract(split) - 0.5);
 stoneTone *= mix(1.0, 0.42, max(smoothstep(0.462, 0.494, joint.x), smoothstep(0.455, 0.49, joint.y)) * smoothstep(0.42, 0.56, big.a * 0.5 + grain.r * 0.5));
 diffuseColor.rgb *= stoneTone;
+// (au pied, le sol lui prend la lumière : sans ça, la pierre a l'air posée sur l'image)
+diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(-0.5, 0.35, vBase));
 float lichen = smoothstep(0.56, 0.66, big.r * 0.7 + grain.r * 0.3) * smoothstep(0.3, 0.8, vFace.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, uMoss * stoneTone, lichen * 0.6);
 // (la frange des algues : noire et luisante)
@@ -80,12 +86,12 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028, 0.034, 0.018) * (0.6 + grai
 diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE}, gSnowTop * smoothstep(0.55, 0.85, normalize(vFace).y + (grain.r - 0.5) * 0.4) * (1.0 - gDamp));`;
 
 /** La matière des rochers. waterline : hauteur (m) de l'eau, sous laquelle et juste au-dessus la pierre est noire et luisante. */
-function stoneMaterial(waterline, color, moss) {
+function stoneMaterial({ waterline, color, moss, grain }) {
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tGrain: { value: terrainDetail() }, gSnowTop: gfx.snowTop, uTide: { value: waterline }, uMoss: { value: moss } });
+    Object.assign(sh.uniforms, { tGrain: { value: terrainDetail() }, gSnowTop: gfx.snowTop, uTide: { value: waterline }, uMoss: { value: moss }, uGrain: { value: grain } });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vStone;\nvarying vec3 vFace;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vStone;\nvarying vec3 vFace;\nvarying float vBase;')
       .replace('#include <begin_vertex>', STONE_VERTEX);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', STONE_HEAD)
@@ -99,11 +105,11 @@ function stoneMaterial(waterline, color, moss) {
 /**
  * Des rochers. list : { x, y, z, s (rayon, m), flat (hauteur / largeur), r (lacet) } ; waterline : niveau de l'eau (m) ;
  * color : la pierre ; moss : le lichen (ou la mousse) sur le dessus ; detail : finesse des blocs ;
- * shapes : nombre de formes ; shadow : ombre portée. Renvoie un groupe (une instance par rocher, un appel de dessin par forme).
+ * shapes : nombre de formes ; shadow : ombre portée ; grain : finesse du dessin de la pierre (1 : un gros rocher). Renvoie un groupe (une instance par rocher, un appel de dessin par forme).
  */
-export function boulders(list, { waterline = NO_WATER, color = GRANITE, moss = LICHEN, detail = DETAIL[gfx.quality === 'high' ? 'high' : 'low'], shapes = SHAPES, shadow = true } = {}) {
+export function boulders(list, { waterline = NO_WATER, color = GRANITE, moss = LICHEN, detail = DETAIL[gfx.quality === 'high' ? 'high' : 'low'], shapes = SHAPES, shadow = true, grain = 1 } = {}) {
   const g = new THREE.Group();
-  const mat = stoneMaterial(waterline, color, moss);
+  const mat = stoneMaterial({ waterline, color, moss, grain });
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   for (let k = 0; k < shapes; k++) {

@@ -69,6 +69,14 @@ describe('le sol garde les traces', () => {
     expect(snowDepth(0.2, 0)).toBe(0);
   });
 
+  it('cour dégagée en hiver : le pas marque la terre, pas une neige qui n’y est plus (il y laissait un trou noir)', () => {
+    const [cover, more] = [0.56, 0.31]; // (la cour de la ferme un matin de neige)
+    const at = (packed) => printOn({ snow: snowDepth(cover, more, packed), isSand: false, dirt: 0.6 });
+    expect(at(0).surface).toBe('snow');
+    expect(at(0.8).surface).toBe('dirt');
+    expect(at(0.8).strength).toBeLessThan(0.3);
+  });
+
   it('rien de soulevé au pas ; plus au galop qu’au trot', () => {
     expect(kickUp('hoof', 'snow', 1.5)).toBe(0);
     expect(kickUp('hoof', 'snow', 8)).toBeGreaterThan(kickUp('hoof', 'snow', 3));

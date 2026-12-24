@@ -12,7 +12,9 @@ const COUNT = { high: 150, low: 80 };
 const TRIES = 30; // (essais par caillou)
 const ACROSS = 5; // (m : largeur explorée autour du milieu du chemin)
 const EDGE = [0.18, 0.6]; // (part de terre tassée au bord : ni en plein chemin, ni en plein pré)
-const SIZE = [0.045, 0.16]; // (m : rayon, la plupart petits)
+const SIZE = [0.035, 0.1]; // (m : rayon, la plupart petits)
+const EARTHY = 0.6; // (salis de terre : plus sombres que les rochers du pays)
+const GRAIN = 7; // (dessin de la pierre : fin comme sa taille)
 const CLEAR = 1.4; // (m : place libre autour de ce qu'on touche)
 
 /** Où sont les cailloux : { x, y, z, s, r, flat }. */
@@ -29,7 +31,7 @@ export function edgeStoneSpots(world, count) {
     if (packed < EDGE[0] || packed > EDGE[1]) continue;
     if (world.interactables.some((i) => Math.hypot(x - i.x, z - i.z) < CLEAR)) continue;
     const s = SIZE[0] + rng() ** 3 * SIZE[1];
-    out.push({ x, y: world.heightAt(x, z) + s * 0.15, z, s, r: rng() * 6.283, flat: 0.75 });
+    out.push({ x, y: world.heightAt(x, z) + s * 0.05, z, s, r: rng() * 6.283, flat: 0.72 });
   }
   return out;
 }
@@ -37,6 +39,6 @@ export function edgeStoneSpots(world, count) {
 /** Les cailloux du lieu, de la pierre du pays (stone, sRGB). */
 export function edgeStones(world, stone) {
   const spots = edgeStoneSpots(world, COUNT[gfx.quality === 'high' ? 'high' : 'low']);
-  const color = new THREE.Color(stone);
-  return boulders(spots, { color, moss: color, detail: 1, shapes: 1, shadow: false });
+  const color = new THREE.Color(stone).multiplyScalar(EARTHY);
+  return boulders(spots, { color, moss: color, detail: 1, shapes: 1, shadow: false, grain: GRAIN });
 }

@@ -12,6 +12,7 @@ export const TRACK_SIZE = { hoof: 0.23, shoe: 0.36, paw: 0.12, cloven: 0.2 };
 /** (part de sa vie) à partir de là, une trace s'efface. */
 export const FADES_FROM = 0.55;
 
+const TROD = 0.5; // (ce que la terre battue retire à la neige, comme le sol dessiné : terrainMaterial.js, trod)
 const SAME_PLACE = { shoe: 0.15, hoof: 0.11 }; // (m, taille 1) deux traces si proches se recouvrent
 const ON_THE_SPOT = 0.6; // (m/s) plus lent que ça, on piétine ou on se tourne presque sur place
 const KEPT = { still: 1, moving: 3 }; // (traces au même endroit)
@@ -26,9 +27,10 @@ export function isMarked(kind, { size = 1, speed = 0 }, countNear) {
 
 /**
  * L'épaisseur de neige à cette place (0 à 1), d'après la même règle que le sol (groundSnow.js, SNOW_FIELD) sans son détail
- * fin : cover, la neige qui tient partout ; more, ce que la place y change (snowPlace).
+ * fin : cover, la neige qui tient partout ; more, ce que la place y change (snowPlace) ; packed, la part de terre battue
+ * (0 à 1), où la neige est foulée puis dégagée.
  */
-export const snowDepth = (cover, more) => clamp01((cover * 1.6 - 0.86 + more) * 2.2 + 0.35);
+export const snowDepth = (cover, more, packed = 0) => clamp01((cover * 1.6 - 0.86 + more - packed * TROD) * 2.2 + 0.35);
 
 /** Ce que garde le sol : { surface, strength } ; surface nulle quand un pas n'y laisse rien. */
 export function printOn({ snow, isSand, dirt }, out = {}) {

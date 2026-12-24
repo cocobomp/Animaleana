@@ -25,6 +25,8 @@ const snowy = (m, slope = LEDGE_SNOW) => {
 
 /** Bois brut (rotate : le fil à la verticale ; scale : planches plus fines pour un petit objet). */
 export const wood = (color = WOOD.mid, opts = {}) => facadeMaterial('planks', color, { roughness: 0.86, relief: 0.7, ...opts }) ?? snowy(plain(color));
+/** Planche peinte, le fil et les écailles bien visibles (clôture, obstacle, encadrement). */
+export const paintedBoard = (color = PAINT.white, opts = {}) => facadeMaterial('paint', color, { roughness: 0.75, relief: 0.5, ...opts }) ?? painted(color, opts);
 /** Bois peint : les petites taches et l'usure de l'enduit, sans les joints des planches. */
 export const painted = (color = PAINT.white, opts = {}) => facadeMaterial('plaster', color, { roughness: 0.62, relief: 0.35, ...opts }) ?? snowy(plain(color, 0.65));
 export const hay = (color = 0xab9768, opts = {}) => facadeMaterial('hay', color, { roughness: 1, relief: 1, ...opts }) ?? snowy(plain(color, 1));

@@ -66,8 +66,8 @@ const axes = (isRoof) => `
 
 /** Le fil du bois : celui de la matière (rotate) ou, pour une boiserie (isGrained), celui de chaque planche. */
 function turn({ rotate, isGrained }) {
-  if (isGrained) return 'if (vWall.z > 0.5) fUv = fUv.yx;';
-  return rotate ? 'fUv = fUv.yx;' : '';
+  if (rotate) return 'fUv = fUv.yx;';
+  return isGrained ? 'if (vWall.z > 0.5) fUv = fUv.yx;' : '';
 }
 
 /** La photo, divisée par sa couleur moyenne : la matière prend en moyenne la couleur demandée. */
@@ -85,6 +85,12 @@ const photo = ({ courses, chroma }) => `
   // Les nuances : les parties sombres sont aussi un peu plus chaudes.
   vec3 fPat = texture2D(facadePatina, fAt * ${f(1 / PATINA_SIZE)}).rgb;
   float fTone = fPat.r - 0.5;`;
+
+/** Une boiserie : par bandes, dans le sens du fil, la peinture s'en est allée et le bois gris paraît (vWall.y : l'usure). */
+const BARE = `
+  float fPeel = texture2D(facadePatina, fUv * vec2(0.3, 1.1) + 0.2).r;
+  float fBare = 0.85 * smoothstep(0.54, 0.63, fPeel * 0.7 + vWall.y * 0.3 + (1.0 - fLum) * 0.35);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.215, 0.165) * (0.35 + 0.65 * fLum), fBare);`;
 
 /** Un mur : la terre éclaboussée au pied, les coulures de pluie, la mousse du côté qui ne voit pas le soleil (+Z). */
 const wallWear = ({ grime, reach, moss }) => `
@@ -112,7 +118,7 @@ const roofWear = ({ lichen, moss }) => `
 /** Le morceau du fragment qui remplace <map_fragment>. */
 const paint = (o) => `{${axes(o.isRoof)}
   ${turn(o)}${photo(o)}
-  diffuseColor.rgb *= vec3(1.0) + fTone * ${vec(o.nuance)};
+  diffuseColor.rgb *= vec3(1.0) + fTone * ${vec(o.nuance)};${o.isGrained ? BARE : ''}
   ${o.grime > 0 ? wallWear(o) : ''}${o.isRoof ? roofWear(o) : ''}
   diffuseColor.rgb *= 1.0 - ${f(SHADE.color)} * vWall.x;
 }`;

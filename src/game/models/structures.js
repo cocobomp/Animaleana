@@ -7,9 +7,11 @@
 import * as THREE from 'three';
 import { signTexture } from '../textures.js';
 import { MeshBatch } from './shapes.js';
+import { boardFence, fencePosts } from './boardFence.js';
+import { boardGrain } from './boardGrain.js';
 import { hutch as hutchModel, kennel as kennelModel } from './equipment.js';
 import { facadeMaterial } from './facade.js';
-import { beam, dryHay, hay, hayPatch, iron, painted, PAINT, plain, rod, roofing as smallRoof, roundBale, stone as propStone, tub, wood, WOOD, zinc } from './propKit.js';
+import { beam, dryHay, hay, hayPatch, iron, painted, paintedBoard, PAINT, plain, rod, roofing as smallRoof, roundBale, stone as propStone, tub, wood, WOOD, zinc } from './propKit.js';
 import { yardKit } from './yardKit.js';
 import { STRUCTURES } from '../../sim/construction.js';
 import { salonModel } from './salon.js'; // salon de toilettage (métier Toiletteur)
@@ -100,29 +102,15 @@ function foundation(parent, w, d) {
   add(parent, box(w + 0.3, 1.4, d + 0.3, 1.6), stone(0x9c948a), [0, -0.55, 0]);
 }
 
-/**
- * Clôture rectangulaire avec une ouverture au milieu du côté avant (+z).
- * Les poteaux suivent le sol (instances), les lisses relient les poteaux (un seul maillage).
- */
-function fenceRect(parent, w, d, gate, ground, style = 'white') {
-  const wood = style === 'white' ? painted() : planks(0x7f6c55);
-  const rails = style === 'ranch' ? [0.35, 0.75, 1.15] : [0.5, 1.05];
-  const postH = style === 'ranch' ? 1.45 : 1.3;
-  const postGeo = new THREE.CylinderGeometry(style === 'ranch' ? 0.1 : 0.075, style === 'ranch' ? 0.12 : 0.09, postH, 8);
-  const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
-  // Chemin : avant-droite de l'ouverture → coins → avant-gauche de l'ouverture.
-  const path = [[gate / 2, d / 2], corners[2], corners[1], corners[0], corners[3], [-gate / 2, d / 2]];
-  const pts = [];
-  for (let i = 0; i < path.length - 1; i++) {
-    const [ax, az] = path[i];
-    const [bx, bz] = path[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.round(len / 2.5));
-    for (let k = i === 0 ? 0 : 1; k <= n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
-  }
-  const posts = new THREE.InstancedMesh(postGeo, wood, pts.length);
+const GATE_POST = { tall: 0.3, wide: 0.2, cap: 0.28 }; // (m) : de plus que les autres poteaux, son côté, son chapeau
+const RANCH_POST = 1.45;
+const WHITE_POST = 1.36;
+
+/** Clôture de ranch : poteaux ronds en instances, trois lisses de bois brut. */
+function ranchFence(parent, pts, wood, ground) {
+  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.12, RANCH_POST, 8), wood, pts.length);
   const m4 = new THREE.Matrix4();
-  pts.forEach(([x, z], i) => posts.setMatrixAt(i, m4.makeTranslation(x, ground(x, z) + postH / 2 - 0.05, z)));
+  pts.forEach(([x, z], i) => posts.setMatrixAt(i, m4.makeTranslation(x, ground(x, z) + RANCH_POST / 2 - 0.05, z)));
   posts.castShadow = true;
   posts.receiveShadow = true;
   parent.add(posts);
@@ -131,16 +119,30 @@ function fenceRect(parent, w, d, gate, ground, style = 'white') {
     const [bx, bz] = pts[i + 1];
     const ya = ground(ax, az);
     const yb = ground(bx, bz);
-    const len = Math.hypot(bx - ax, bz - az, yb - ya);
-    const rot = new THREE.Euler(0, -Math.atan2(bz - az, bx - ax), Math.atan2(yb - ya, Math.hypot(bx - ax, bz - az)), 'YZX');
-    for (const y of rails) {
-      add(parent, beam(len, 0.12, 0.05), wood, [(ax + bx) / 2, (ya + yb) / 2 + y, (az + bz) / 2], rot);
-    }
+    const flat = Math.hypot(bx - ax, bz - az);
+    const rot = new THREE.Euler(0, -Math.atan2(bz - az, bx - ax), Math.atan2(yb - ya, flat), 'YZX');
+    for (const y of [0.35, 0.75, 1.15]) add(parent, beam(Math.hypot(flat, yb - ya), 0.12, 0.05), wood, [(ax + bx) / 2, (ya + yb) / 2 + y, (az + bz) / 2], rot);
   }
+}
+
+/**
+ * Clôture rectangulaire avec une ouverture au milieu du côté avant (+z) : planches peintes en blanc (boardFence.js) ou
+ * bois brut (style ranch). Les poteaux et les lisses suivent le sol.
+ */
+function fenceRect(parent, w, d, gate, ground, style = 'white') {
+  const isWhite = style === 'white';
+  const wood = isWhite ? paintedBoard() : planks(0x7f6c55);
+  // Chemin : avant-droite de l'ouverture → coins → avant-gauche de l'ouverture.
+  const pts = fencePosts([[gate / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2], [-gate / 2, d / 2]]);
+  if (isWhite) boardFence(parent, batchOf(parent), { posts: pts, rails: [0.5, 1.05], ground, wood });
+  else ranchFence(parent, pts, wood, ground);
   // Poteaux de l'ouverture un peu plus hauts, avec un chapeau.
+  const tall = (isWhite ? WHITE_POST : RANCH_POST) + GATE_POST.tall;
+  const upright = (geo) => (isWhite ? boardGrain(geo, { isUpright: true }) : geo);
   for (const sx of [-1, 1]) {
-    add(parent, beam(0.2, postH + 0.3, 0.2), wood, [sx * gate / 2, ground(sx * gate / 2, d / 2) + (postH + 0.3) / 2 - 0.05, d / 2]);
-    add(parent, beam(0.28, 0.06, 0.28), wood, [sx * gate / 2, ground(sx * gate / 2, d / 2) + postH + 0.27, d / 2]);
+    const foot = ground((sx * gate) / 2, d / 2) - 0.05;
+    add(parent, upright(beam(GATE_POST.wide, tall, GATE_POST.wide)), wood, [(sx * gate) / 2, foot + tall / 2, d / 2]);
+    add(parent, upright(beam(GATE_POST.cap, 0.06, GATE_POST.cap)), wood, [(sx * gate) / 2, foot + tall + 0.02, d / 2]);
   }
 }
 

@@ -52,7 +52,7 @@ function fakeGame() {
   const light = () => new THREE.Object3D();
   const world = {
     heightAt: () => 0, isWater: () => false, colliders: [], interactables: [], fences: [], group: new THREE.Group(), resolveCollisions() {}, insideBuilding: () => false,
-    sky: light(), hemi: light(), sun: Object.assign(light(), { target: light() }), moon: light(), stars: light(), updateSky: () => ({ day: 1 }), updateClouds() {}, structureHomes: new Map(),
+    sky: light(), clouds: { mesh: light() }, hemi: light(), sun: Object.assign(light(), { target: light() }), moon: light(), stars: light(), updateSky: () => ({ day: 1 }), updateClouds() {}, structureHomes: new Map(),
   };
   const player = { root: new THREE.Object3D(), heading: 0, speed: 0, get position() { return this.root.position; } };
   return { scene, world, player, camera: new THREE.PerspectiveCamera(), season: 'summer', weather: 'clear', ui: {}, hour: 12, temperature: 20, profile: { clock: 720, settings: {} }, entities: new Map() };

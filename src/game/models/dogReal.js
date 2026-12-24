@@ -33,6 +33,8 @@ import { applyCorps } from './dogCorps.js';
 import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './dogForme.js';
 import { restSeedOf } from './ruminantRest.js';
 import { sculptDogHead, withoutTexels } from './dogSculpt.js';
+import { neckShave, shaveCoat } from './dogShave.js';
+import { shapeTail } from './dogTail.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
 /** Clés des deux GLB (assets.js) : jamais « dog » (gltfAnimal.js le prendrait pour un animal GLB générique). */
@@ -606,6 +608,7 @@ function weldGroups(pos, n) {
 function tailShape(base, B, P, H, n, wTail) {
   const rad = new Float32Array(n);
   const frac = new Float32Array(n);
+  const mid = new Float32Array(n * 3);
   const tb = base.tailBones;
   const m = tb.length;
   const coat = base.prims.coat;
@@ -741,8 +744,10 @@ function tailShape(base, B, P, H, n, wTail) {
     if (B.tailTaper > 0) o2.multiplyScalar(1 - B.tailTaper * Math.pow(clamp(s / tot, 0, 1), 1.15));
     rad[i] = o2.length();
     frac[i] = clamp(s / tot, 0, 1);
-    _w.copy(q).sub(C0).multiplyScalar(kl).add(C0).add(o2);
-    x.lerp(_w, w);
+    _w.copy(q).sub(C0).multiplyScalar(kl).add(C0);
+    q.lerp(_w, w);
+    mid.set([q.x, q.y, q.z], i * 3);
+    x.lerp(_w.add(o2), w);
     P.set([x.x, x.y, x.z], i * 3);
   }
   for (let k = 1; k < m; k++) {
@@ -751,6 +756,7 @@ function tailShape(base, B, P, H, n, wTail) {
     H[tb[k]].copy(C[k]).sub(C0).multiplyScalar(kl).add(C0);
   }
   rad.frac = frac;
+  rad.mid = mid;
   return rad;
 }
 
@@ -1107,43 +1113,12 @@ export function deformDog(base, B) {
     p.y -= dy + (1 - lw) * dropAt(p.z);
     set(j, p);
   }
+  if (tailR) for (let i = 0; i < n; i++) if (W.tail[i] > 0) tailR.mid[i * 3 + 1] -= dropAt(tailR.mid[i * 3 + 2]);
   // 9. Poil long : la surface est poussée le long de sa normale (plus sur le cou et le poitrail : collerette ; à
   //    l'arrière des membres, sous le ventre, sur la queue et les oreilles : franges ; frisé : en touffes).
   if (B.fur < -0.0005) {
-    // Poil ras : le double poil du shiba est raccourci (surtout la collerette du cou et du poitrail, les joues et
-    // la queue en brosse ; peu sur les membres, jamais sur les pieds ni le museau).
-    const nr = weldedNormals(P, coat.index, coat.weld, n);
-    for (let i = 0; i < n; i++) {
-      p.fromArray(P, i * 3);
-      _w.fromArray(nr, i * 3);
-      const legSum = Math.min(1, W.leg[i * 4] + W.leg[i * 4 + 1] + W.leg[i * 4 + 2] + W.leg[i * 4 + 3]);
-      const ear = Math.min(1, W.ear[i * 2] + W.ear[i * 2 + 1]);
-      const head = W.head[i] * (1 - ear);
-      const tail = W.tail[i];
-      const neck = W.neck[i] * (1 - W.head[i]);
-      const r0 = coat.pos;
-      const x0 = r0[i * 3] - L.midX;
-      const y0 = r0[i * 3 + 1];
-      const z0 = r0[i * 3 + 2];
-      const h = (y0 - L.bellyY) / Math.max(0.05, L.topY - L.bellyY);
-      const front = smooth(L.shZ - 0.08, L.shZ + 0.04, z0);
-      let k = (1 - legSum) * (1 - head) * (1 - tail) * (1 - ear) * (0.75 + 0.6 * front * (1 - smooth(0.25, 0.85, h)));
-      k += neck * 1.1;
-      k += ownCheek * head * 0.8 * (1 - smooth(L.eyeY - 0.06, L.eyeY - 0.01, y0)) * smooth(L.eyeX * 0.8, L.eyeX * 1.6, Math.abs(x0))
-        * (1 - smooth(0.45, 0.65, (z0 - L.head.z) / Math.max(0.05, L.noseZ - L.head.z)));
-      k += legSum * 0.3 * smooth(L.elbowY * 0.6, L.elbowY * 1.3, y0);
-      // Encolure et poitrail lisses (labrador, dogue, boxer, lévriers…) : la collerette de spitz du shiba, même
-      // raccourcie, gardait une crinière autour du cou et un poitrail de pigeon.
-      if (B.neckSlim) {
-        k += B.neckSlim * (neck * 1.5 + (1 - legSum) * (1 - head) * (1 - tail) * (1 - ear) * front * 1.1 * (1 - smooth(0.3, 0.95, h))
-          + ownCheek * head * 0.5 * (1 - smooth(L.eyeY - 0.07, L.eyeY - 0.02, y0)) * (1 - smooth(0.3, 0.5, (z0 - L.head.z) / Math.max(0.05, L.noseZ - L.head.z))));
-      }
-      // (queue : au plus 30 % de son rayon — amincie, la brosse du shiba rasée de 2 cm passait à travers elle-même
-      // et devenait une lame plate)
-      const tr = tailR?.[i] || 0.05;
-      p.addScaledVector(_w, (B.fur * k - Math.min(-B.fur * 1.4, 0.3 * tr) * tail) * (1 - hidden[i]));
-      P.set([p.x, p.y, p.z], i * 3);
-    }
+    // Poil ras : le double poil du shiba est raccourci (dogShave.js).
+    shaveCoat(base, B, { P, nr: weldedNormals(P, coat.index, coat.weld, n), hidden, tailR, ownCheek });
   } else if (B.fur > 0.0005) {
     const nr = weldedNormals(P, coat.index, coat.weld, n);
     // (bouclettes serrées : touffes de boucles, lissées de proche en proche sur la peau — sans lissage, les grands
@@ -1270,6 +1245,7 @@ export function deformDog(base, B) {
       }
     }
   }
+  if (tailR && base.kind === 'shiba') shapeTail(B, P, W.tail, tailR);
   // 10. Oreilles d'origine cachées (voir 0) : rentrées de nouveau sous le crâne déformé — elles le suivaient de loin,
   //     et la grosse tête du chiot chihuahua en faisait ressortir des échardes et un bourrelet à la base de l'oreille.
   //     (jack seulement : chez le shiba, l'oreille modelée recouvre la place de l'oreille d'origine)
@@ -2108,7 +2084,7 @@ function measureDog(base, D, B) {
     // l'encolure lisse) et poil ajouté de la race (voir deformDog, étape 9).
     const kNeck = Math.max(0, 0.3 + 0.5 * B.ruff - 0.6 * (1 - B.ruff));
     const ruff0 = base.kind === 'shiba' ? 0.031 : 0;
-    const fur = Math.max(0, B.fur < 0 ? ruff0 + B.fur * (1.1 + 1.5 * B.neckSlim) : ruff0 + B.fur * kNeck);
+    const fur = Math.max(0, B.fur < 0 ? ruff0 + B.fur * neckShave(B) : ruff0 + B.fur * kNeck);
     const sink = 0.55 * fur;
     const center = c.clone().addScaledVector(lx, (x0 + x1) / 2).addScaledVector(ly, top - half);
     const rx = Math.max(side * 0.6, side - sink);
@@ -3678,12 +3654,14 @@ class RealDogAnim {
       // (panache relevé haut en action — trot, galop, jeu — : toller ; pas quand il est triste)
       const action = B.tailAction * (st.sad ? 0 : (moving ? 0.6 * Math.min(1, st.v / 2.2) : 0) + 0.35 * happy);
       const lift = (moving ? Math.min(1, st.v / 3) * run : 0) + happy * 0.15 + action - (st.sad ? 0.5 : 0) - (sleeping ? 0.2 : 0);
-      const low = this.posture !== 'stand' ? 1 : 0;
+      const seat = SEAT_TAILS.has(B.tail) ? Math.min(1, (this.w.sit ?? 0) + (this.w.paw ?? 0)) : 0;
+      const low = this.posture !== 'stand' ? 1 - seat : 0;
       for (let i = 0; i < tb.length; i++) {
         const b = tb[i];
         b.quaternion.copy(this.tailRest[i]);
         const f = 1 - i / tb.length;
-        if (i === 0) this.turn(b, AX, lift - low * 0.35); // (positif : queue relevée)
+        if (i === 0) this.turn(b, AX, lift - low * 0.35 + seat * TAIL_SEAT); // (positif : queue relevée)
+        else if (seat > 0) this.turn(b, AX, -seat * TAIL_FLAT);
         // Battement de côté : autour de l'axe perpendiculaire à l'os et au côté du chien (dans le repère du parent : la
         // direction de l'os après son port, le côté par le repos du parent — le port courbe la queue dans le plan du dos,
         // le côté n'en change pas). Autour de la verticale, une queue dressée (jack, chihuahua, yorkshire), en
@@ -4457,6 +4435,10 @@ const AX = V(1, 0, 0); // (tourner autour de x du chien, positif : vers le bas p
 // (assis des pattes courtes, voir sitHead : encolure du jack russell assis, 104°, tête 2° au-dessus de son port debout)
 const SIT_NECK = (104 * Math.PI) / 180;
 const SIT_HEAD = (2 * Math.PI) / 180;
+// Queues portées bas : posées derrière le chien assis (bassin redressé, elles passaient dessous et disparaissaient).
+const SEAT_TAILS = new Set(['sabre', 'otter', 'plume', 'whip', 'brush', 'level', 'flag']);
+const TAIL_SEAT = 1.1;
+const TAIL_FLAT = 0.07;
 const JAW_CLOSED = -0.12;
 /** Petites races remodelées : mâchoire serrée d'autant au repos (rad). */
 const JAW_SHAPED = 0.07;
@@ -4489,7 +4471,7 @@ function tailCarriage(model, base, B) {
   // golden, le labrador, le bernois, le berger allemand n'avaient plus de queue de profil, celle des lévriers passait
   // entre les jarrets.)
   const shapes = {
-    sabre: [0.66, 0.26, 1.6], otter: [0.62, 0.16, 1], plume: [0.64, 0.25, 1.4], whip: [0.8, 0.55, 2.2], sickle: [-0.6, 0.55],
+    sabre: [0.66, 0.26, 1.6], otter: [0.3, 0.14, 1.2], plume: [0.64, 0.25, 1.4], whip: [0.8, 0.55, 2.2], sickle: [-0.6, 0.55],
     carrot: [-1.0, 0.15], stub: [-0.2, 0], curl: [-1.1, 0.9],
     // (tire-bouchon serré sur la hanche : carlin ; panache couché à plat sur le dos : spitz nain ; drapeau à
     // l'horizontale : setter ; droite dans l'axe du dos : cocker)

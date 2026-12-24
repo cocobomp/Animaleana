@@ -15,7 +15,8 @@ import { TOWN_CAR } from './townPlaces.js';
 const CHECK_S = 1; // (s) : une construction posée sur la voiture ? elle se gare ailleurs
 const RETRY_S = 12; // (s) : la cour est pleine : elle cherche de nouveau un peu plus tard
 const SIDE = 1.75; // (m) : du milieu de la voiture à celle qui est à côté
-const BACK = 3.1; // (m) : … ou derrière le hayon
+const BACK = 3.1; // (m) : … derrière le hayon
+const FRONT = 2.9; // (m) : … ou devant le capot
 // Où elle descend en rentrant (x à gauche de la voiture, z devant) ; la caméra est derrière elle, face à la voiture.
 const HOME_SPOTS = [[1.7, -4.3], [-1.7, -4.3], [0, -4.8], [2.9, -2], [-2.9, -2], [2.9, 1.5], [-2.9, 1.5]];
 const HOME_VIEW = { back: 6.5, high: 3, eyes: 1.4 }; // (m)
@@ -63,9 +64,9 @@ export class FarmCar {
     g.world.interactables.push(...this.items);
   }
 
-  /** Où l'on se tient à côté d'elle : à gauche, à droite, derrière. */
+  /** Où l'on se tient à côté d'elle : à gauche, à droite, derrière, devant. */
   sides() {
-    return [this.at(SIDE, 0.3), this.at(-SIDE, 0.3), this.at(0, -BACK)];
+    return [this.at(SIDE, 0.3), this.at(-SIDE, 0.3), this.at(0, -BACK), this.at(0, FRONT)];
   }
 
   /** Un point autour d'elle : x à sa gauche, z devant (m). */

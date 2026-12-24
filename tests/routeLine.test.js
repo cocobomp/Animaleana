@@ -43,6 +43,23 @@ describe('le chemin d\'une balade', () => {
     expect(points[points.length - 1].s).toBeLessThan(55); // (par le côté le plus court)
   });
 
+  it.each([
+    ['libre', [], 0.5],
+    ['où un rocher dépasse', [{ x: -1, z: -0.4, r: 0.77 }], 0.25],
+  ])('prend l\'ouverture d\'un mur, %s, sans rien toucher, d\'où qu\'il vienne', (_, rocks, least) => {
+    const [half, thick] = [2.2, 0.35]; // (m)
+    const wall = ({ x, z }) => Math.hypot(Math.max(0, half - Math.abs(x)), z) - thick;
+    const away = (p) => Math.min(wall(p), ...rocks.map((rock) => gap(p, rock) - rock.r));
+    const isFree = (x, z, margin) => away({ x, z }) >= margin;
+    for (let turn = -0.8; turn <= 0.81; turn += 0.2) {
+      for (let before = 5; before < 28; before += 1.7) { // (plus ou moins loin du départ, il ne serpente pas pareil)
+        const [from, to] = [-20, 22].map((far) => ({ x: Math.sin(turn) * far, z: Math.cos(turn) * far }));
+        const { points } = routeLine([{ x: from.x - before, z: from.z }, from, to], isFree);
+        expect(Math.min(...points.map(away))).toBeGreaterThan(least);
+      }
+    }
+  });
+
   it('dit où l\'on en est', () => {
     const { points } = routeLine(STOPS, open);
     const { i, away } = nearestOn(points, points[12].x + 3, points[12].z);

@@ -10,12 +10,15 @@ const SHORTEST = 1; // (m : un bout de mur plus court ne se construit pas)
 
 const legsOf = (stops) => stops.slice(1).map((b, i) => [stops[i], b]);
 
-/** Les étapes, tout droit, de toutes les balades du lieu place (src/sim/places.js) : [[a, b]]. */
-export function rideLegs({ id, biome }) {
+/** Par où passe chaque balade du lieu place (src/sim/places.js), du départ à l'arrivée : [[{ x, z }]]. */
+export function rideStops({ id, biome }) {
   const routes = [...(BIOME_ROUTES[biome] ?? []), SPECIAL_ROUTES[id]].filter(Boolean);
   const guided = routes.flatMap((route) => Object.keys(DURATIONS).map((duration) => [STABLE_DOOR, ...ridePlan({ route, duration, place: id }).points]));
-  return [[TRAIL.start, ...TRAIL.checkpoints], ...guided].flatMap(legsOf);
+  return [[TRAIL.start, ...TRAIL.checkpoints], ...guided];
 }
+
+/** Leurs étapes, tout droit : [[a, b]]. */
+export const rideLegs = (place) => rideStops(place).flatMap(legsOf);
 
 /** Les côtés d'une ligne points [[x, z]] : { a, b, from (m depuis son début), length }. */
 function sidesOf(points) {
@@ -53,8 +56,9 @@ function middles(spots, total) {
 }
 
 /**
- * La ligne points [[x, z]] ouverte là où passent les étapes legs : { runs (ses morceaux [[x, z]]), ends [{ x, z, turn,
- * side }] (les bords des ouvertures ; turn : le lacet de la ligne ; side : -1 si le mur est avant, 1 s'il est après) }.
+ * La ligne points [[x, z]] ouverte là où passent les étapes legs : { runs (ses morceaux [[x, z]]), gates [{ x, z }] (le
+ * milieu des ouvertures), ends [{ x, z, turn, side }] (leurs bords ; turn : le lacet de la ligne ; side : -1 si le mur est
+ * avant, 1 s'il est après) }.
  */
 export function openLine(points, legs) {
   const sides = sidesOf(points);
@@ -64,7 +68,8 @@ export function openLine(points, legs) {
     const t = (s - from) / length;
     return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, turn: -Math.atan2(b[1] - a[1], b[0] - a[0]) };
   };
-  const cuts = middles(sides.flatMap((side) => crossings(side, legs)), total).flatMap((s) => [s - GATE.half, s + GATE.half]);
+  const spots = middles(sides.flatMap((side) => crossings(side, legs)), total);
+  const cuts = spots.flatMap((s) => [s - GATE.half, s + GATE.half]);
   const edges = [0, ...cuts, total];
   const runs = [];
   for (let i = 0; i < edges.length; i += 2) {
@@ -74,5 +79,6 @@ export function openLine(points, legs) {
     runs.push([first, ...sides.filter((side) => side.from > from && side.from < to).map(({ a }) => a), last]);
   }
   const borders = cuts.map((s, i) => ({ s, side: i % 2 ? 1 : -1 })).filter(({ s }) => s > SHORTEST && s < total - SHORTEST);
-  return { runs, ends: borders.map(({ s, side }) => ({ ...at(s), side })) };
+  const gates = spots.map((s) => ({ x: at(s).x, z: at(s).z }));
+  return { runs, gates, ends: borders.map(({ s, side }) => ({ ...at(s), side })) };
 }

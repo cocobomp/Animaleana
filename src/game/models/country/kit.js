@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { stoneBlock } from '../../valleyShapes.js';
 import { windowMaterials } from '../buildings.js';
 import { beam, iron, painted, plain } from '../propKit.js';
-import { openLine, rideLegs } from './fieldGates.js';
+import { GATE, openLine, rideLegs } from './fieldGates.js';
 import { houseShade, towerShade } from './houseShade.js';
 import { sails } from './movers.js';
 
@@ -158,6 +158,7 @@ export function church(b, M, { nave: [w, len, h], roofH, tower: [tw, th], top, t
 export function fieldLine(world, points) {
   const line = openLine(points, rideLegs(world.place));
   world.fieldLines?.push(...line.runs);
+  world.clearZones?.push(...line.gates.map((gate) => ({ ...gate, r: GATE.half + 1 }))); // (rien ne pousse au milieu)
   return line;
 }
 

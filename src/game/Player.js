@@ -26,7 +26,7 @@ import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './mode
 import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
 import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
-import { clearSpot, roomBack } from './cameraClear.js';
+import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
 const TAU = Math.PI * 2; // (un tour de foulée)
@@ -1322,8 +1322,8 @@ const AIM_RATE = 14;
 const WATCHED = { walk: 0.15, ride: 0.6 }; // (m) demi-largeur du sujet : elle, ou son cheval (× sa taille)
 const CAM_JUMP = 6; // (m)
 const CAM_CLOSEST = 1.5; // (m) la caméra la plus proche du personnage quand un bâtiment est juste derrière
-// (part/s) Devant un mur, elle s'approche vite et recule doucement.
-const CLEAR = { closer: 12, back: 2.5, wall: 5 };
+// (part/s) Devant un mur, elle s'approche vite et recule doucement ; elle contourne une bête sans se presser.
+const CLEAR = { closer: 12, back: 2.5, wall: 5, beast: 2.2 };
 const ASIDE_KEPT = 0.08; // (rad) : décalée de plus que ça, elle garde son côté
 const SILL = 1.55; // (m) au-dessus du sol : ce qui est plus bas ne la gêne pas
 const WALL_SLACK = 0.3; // (m) sur le pas d'une porte, elle se met au ras de la façade
@@ -1349,7 +1349,8 @@ export class CameraRig {
     this.pos = new THREE.Vector3();
     this.aimAt = new THREE.Vector3();
     this.watched = { at: this.aimAt, wide: WATCHED.walk }; // (ce qu'un arbre ne doit pas cacher : models/treeVeil.js)
-    // (devant un mur : cameraClear.js) de combien elle s'est approchée (m) et décalée (rad)
+    this.beasts = null; // (les animaux du lieu, posés par Game : ils ne doivent pas la cacher)
+    // (devant un mur ou une bête : cameraClear.js) de combien elle s'est approchée (m) et décalée (rad)
     this.short = 0;
     this.aside = 0;
   }
@@ -1519,7 +1520,7 @@ export class CameraRig {
     }
     // (un mur : pas sous low, d'où l'on voit par-dessus un muret et le bas des murs d'une pièce vue en coupe)
     const isWall = (q, slack) => world.insideBuilding(q.x, Math.max(q.y, p.y + SILL), q.z, slack);
-    const back = this.clearView({ dt, isWall, target, camYaw, pitch: basePitch, dist, grow: ride * sc, heading: player.speed > 0.5 ? player.heading : camYaw });
+    const back = this.clearView({ dt, isWall, target, camYaw, pitch: basePitch, dist, grow: ride * sc, beasts: mount || follow ? null : this.beasts, heading: player.speed > 0.5 ? player.heading : camYaw });
     dist -= this.short;
     dist = Math.min(dist, world.roomBehind?.(target, back) ?? dist); // (elle sort d'un bâtiment : jamais derrière le mur du fond)
     const want = target.clone().addScaledVector(back, dist);
@@ -1574,10 +1575,10 @@ export class CameraRig {
   }
 
   /**
-   * La direction de la caméra (depuis target) qui montre le personnage : devant les murs (cameraClear.js) ;
-   * this.short : de combien de mètres elle s'est approchée. Tout est lissé.
+   * La direction de la caméra (depuis target) qui montre le personnage : devant les murs, à côté d'une grande bête
+   * arrêtée là (cameraClear.js) ; this.short : de combien de mètres elle s'est approchée. Tout est lissé.
    */
-  clearView({ dt, isWall, target, camYaw, pitch, dist, grow, heading }) {
+  clearView({ dt, isWall, target, camYaw, pitch, dist, grow, beasts, heading }) {
     const isInside = (slack) => (p, aside, away) => {
       const flat = Math.cos(p) * away;
       return isWall(_pv.set(target.x - Math.sin(camYaw + aside) * flat, target.y + Math.sin(p) * away, target.z - Math.cos(camYaw + aside) * flat), slack);
@@ -1587,11 +1588,13 @@ export class CameraRig {
     const wanted = { pitch, dist, grow, side };
     let spot = clearSpot(wanted, isInside(0));
     if (spot.dist < CAM_CLOSEST) spot = clearSpot(wanted, isInside(WALL_SLACK));
+    let { aside } = spot;
+    if (!aside && beasts) aside = dodgeBeasts(beasts, { from: target, yaw: camYaw, pitch: spot.pitch, dist: spot.dist }, side || 1);
     const short = dist - spot.dist;
     const isArriving = this.pos.lengthSq() === 0;
     const ease = (from, to, rate) => (isArriving ? to : from + (to - from) * Math.min(1, dt * rate));
     this.short = ease(this.short, short, short > this.short ? CLEAR.closer : CLEAR.back);
-    this.aside = ease(this.aside, spot.aside, CLEAR.wall);
+    this.aside = ease(this.aside, aside, spot.aside ? CLEAR.wall : CLEAR.beast);
     this.curPitch = ease(this.curPitch ?? pitch, spot.pitch, CLEAR.wall);
     const yaw = camYaw + this.aside;
     return new THREE.Vector3(-Math.sin(yaw) * Math.cos(this.curPitch), Math.sin(this.curPitch), -Math.cos(yaw) * Math.cos(this.curPitch));

@@ -1,8 +1,9 @@
-// 🎥 Le personnage reste en vue (src/game/cameraClear.js, CameraRig) : l'horizon à l'écran, un mur derrière lui.
+// 🎥 Le personnage reste en vue (src/game/cameraClear.js, CameraRig) : l'horizon à l'écran, un mur derrière lui, une
+// grande bête arrêtée devant l'objectif.
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
-import { clearSpot, roomBack, topOf } from '../src/game/cameraClear.js';
+import { clearSpot, dodgeBeasts, roomBack, topOf } from '../src/game/cameraClear.js';
 
 const PHONE = 390 / 844;
 const DEG = 180 / Math.PI;
@@ -28,11 +29,12 @@ const walker = (over = {}) => ({
   position: new THREE.Vector3(), eyeHeight: 1.5, heading: 0, speed: 0, auto: false, mount: null, avatar: { root: { visible: true } }, ...over,
 });
 /** La caméra derrière elle (elle regarde vers +z) après s secondes ; each(i) à chaque image. */
-function play({ world = free, player = walker(), s = 6, each = null }) {
+function play({ world = free, player = walker(), s = 6, beasts = null, each = null }) {
   const rig = new CameraRig(new THREE.PerspectiveCamera(60, PHONE, 0.1, 500));
   rig.yaw = 0;
   for (let i = 0; i < s * 30; i++) {
     each?.(i, player);
+    rig.beasts = beasts;
     rig.update(1 / 30, still(), player, world);
     each?.(i, player, rig);
   }
@@ -114,5 +116,43 @@ describe('un mur derrière elle', () => {
     const kennel = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 1));
     kennel.position.y = 3;
     expect(topOf(kennel)).toBeCloseTo(0.6);
+  });
+});
+
+describe('une grande bête arrêtée devant l\'objectif', () => {
+  const beast = (over = {}) => ({
+    data: { species: 'horse' }, position: new THREE.Vector3(0, 0, -4), heading: Math.PI / 2, scale: 1, speed: 0, root: { visible: true }, ...over,
+  });
+  const view = { from: new THREE.Vector3(0, 1.3, 0), yaw: 0, pitch: 0.2, dist: 7 };
+
+  it('elle se décale pour voir à côté, du côté où elle est déjà', () => {
+    expect(dodgeBeasts([beast()], view, 1)).toBeGreaterThan(0.2);
+    expect(dodgeBeasts([beast()], view, -1)).toBeLessThan(-0.2);
+  });
+
+  it('elle ne bouge pas pour une bête devant elle, loin, qui passe, ou petite', () => {
+    const others = [
+      beast({ position: new THREE.Vector3(0, 0, 3) }), beast({ position: new THREE.Vector3(0, 0, -20) }), beast({ speed: 1.4 }),
+      beast({ data: { species: 'dog' } }), beast({ data: { species: 'horse', following: true } }), beast({ root: { visible: false } }),
+    ];
+    for (const b of others) expect(dodgeBeasts([b], view, 1)).toBe(0);
+  });
+
+  it('un cheval arrêté entre elles : le personnage revient en vue en douceur', () => {
+    const horse = beast();
+    let last = null;
+    let fastest = 0;
+    const rig = play({
+      beasts: [horse],
+      each: (i, player, r) => {
+        if (!r) return;
+        if (last !== null) fastest = Math.max(fastest, Math.abs(r.aside - last) * 30);
+        last = r.aside;
+      },
+    });
+    const line = new THREE.Line3(rig.camera.position.clone().setY(0), new THREE.Vector3());
+    const nearest = line.closestPointToPoint(horse.position, true, new THREE.Vector3());
+    expect(Math.abs(nearest.x)).toBeGreaterThan(1.3); // (le regard passe après la tête ou la croupe)
+    expect(fastest).toBeLessThan(2.5); // (rad/s)
   });
 });

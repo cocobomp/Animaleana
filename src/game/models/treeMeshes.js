@@ -71,12 +71,15 @@ export function plantOne(p, { species, shape, season, tint = null }) {
   return { x: p.x, y: p.y, z: p.z, s: p.s, matrix, color, farColor, wide, high, cell: farCellOf(species, shape, season) };
 }
 
-/** Un maillage instancié à remplir : place pour count arbres. */
-function instances(geo, mat, count, shadow) {
+/**
+ * Un maillage instancié à remplir : place pour count arbres. Le feuillage ne reçoit pas d'ombre : la sienne est déjà dans
+ * ses couleurs (crownShape.js), et celle du soleil y faisait des taches noires.
+ */
+function instances(geo, mat, count, { shadow, isLeafy }) {
   const im = new THREE.InstancedMesh(geo, mat, count);
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
   im.castShadow = shadow;
-  im.receiveShadow = true;
+  im.receiveShadow = !isLeafy;
   im.visible = false;
   return im;
 }
@@ -85,7 +88,7 @@ function instances(geo, mat, count, shadow) {
 export function meshesOf({ species, shape, count, season }, detail, mats) {
   return partsOf(species, shape, detail, season).map(([geo, kind, shade]) => {
     const isGrass = SPECIES[species].form === 'tuft';
-    const im = instances(geo, mats[kind], count, detail === 'near' && !isGrass);
+    const im = instances(geo, mats[kind], count, { shadow: detail === 'near' && !isGrass, isLeafy: kind === 'cards' && !isGrass });
     im.userData.isBark = kind === 'bark';
     im.userData.noOccluder = isGrass; // (de l'herbe devant les sabots ne gâche pas une photo)
     im.customDepthMaterial = treeShade(geo, shade);

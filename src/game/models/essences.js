@@ -2,7 +2,8 @@
 // par saison ; et les bois de chaque pays (la clé « trees » de src/sim/places.js) : quelles essences, en quelles
 // proportions, et lesquelles gardent du vert l'hiver. Teinte null : l'essence perd ses feuilles à cette saison.
 
-const GREENS = { spring: 0x83a548, summer: 0x5c7c38 };
+// (un chêne en été est vert olive sombre, bien plus sombre que le pré à son pied : mesuré sur des photos du bocage)
+const GREENS = { spring: 0x738241, summer: 0x4d582e };
 const EVER = (summer, winter = summer, spring = summer) => ({ spring, summer, autumn: summer, winter });
 
 /**
@@ -12,20 +13,20 @@ const EVER = (summer, winter = summer, spring = summer) => ({ spring, summer, au
  * des grappes ; tint : couleurs par saison (une liste : au hasard).
  */
 export const SPECIES = {
-  oak: { form: 'broad', shapes: [0, 1, 2], size: [1, 1], leaves: 'small', tint: { ...GREENS, autumn: [0xb8792e, 0xc98a34, 0x9a8a3a, 0xa8602a], winter: null } },
-  beech: { form: 'broad', shapes: [2, 0], size: [0.92, 1.16], leaves: 'small', tint: { spring: 0x94b552, summer: 0x567a36, autumn: [0xd2742a, 0xc95f26, 0xe0a531], winter: null } },
-  maple: { form: 'broad', shapes: [2, 0], size: [0.95, 1.05], leaves: 'maple', tint: { spring: 0x88a84c, summer: 0x5d803a, autumn: [0xc8452a, 0xd9682a, 0xe0a531, 0xb8332a], winter: null } },
-  apple: { form: 'broad', shapes: [1], size: [0.8, 0.62], leaves: { spring: 'blossom', other: 'small' }, full: 0.8, tint: { spring: 0xf6e2e2, summer: 0x668a42, autumn: [0xb5a03c, 0xc98a34], winter: null } },
-  cherry: { form: 'broad', shapes: [1, 0], size: [0.95, 0.78], leaves: { spring: 'blossom', other: 'small' }, tint: { spring: [0xf2b6c8, 0xf6cfd9, 0xeea6bd], summer: 0x62843e, autumn: [0xd0702e, 0xc4502c], winter: null } },
-  birch: { form: 'broad', shapes: [2, 0], size: [0.66, 1.05], leaves: 'small', bark: 'birchBark', full: 0.62, tint: { spring: 0x9fbb5e, summer: 0x7a9a4c, autumn: [0xe0b33a, 0xeac24a], winter: null } },
+  oak: { form: 'broad', shapes: [0, 1], size: [1, 1], leaves: 'oakBough', tint: { ...GREENS, autumn: [0x9a6a30, 0xa87832, 0x827638, 0x8e562a], winter: null } },
+  beech: { form: 'broad', shapes: [2, 0], size: [1.02, 1.12], leaves: 'ovalBough', tint: { spring: 0x7f9146, summer: 0x4a5a30, autumn: [0xb0642a, 0xa85426, 0xbd8a34], winter: null } },
+  maple: { form: 'broad', shapes: [2, 0], size: [0.95, 1.05], leaves: 'ovalBough', tint: { spring: 0x788a44, summer: 0x505e32, autumn: [0xa83f2a, 0xb85a2a, 0xbd8a34, 0x9a322a], winter: null } },
+  apple: { form: 'broad', shapes: [1], size: [0.8, 0.62], leaves: { spring: 'blossom', other: 'ovalBough' }, tint: { spring: 0xf6e2e2, summer: 0x59663a, autumn: [0x9a883a, 0xa87832], winter: null } },
+  cherry: { form: 'broad', shapes: [1, 0], size: [0.95, 0.78], leaves: { spring: 'blossom', other: 'ovalBough' }, tint: { spring: [0xf2b6c8, 0xf6cfd9, 0xeea6bd], summer: 0x536234, autumn: [0xae602c, 0xa4482a], winter: null } },
+  birch: { form: 'broad', shapes: [2, 0], size: [0.72, 1.05], leaves: 'smallBough', bark: 'birchBark', full: 0.8, tint: { spring: 0x8a9a50, summer: 0x66763e, autumn: [0xbe9838, 0xc8a642], winter: null } },
   // (l'Islande : de petits bouleaux tordus par le vent, à peine plus hauts qu'un cheval)
-  dwarfBirch: { form: 'broad', shapes: [1, 0], size: [0.62, 0.4], leaves: 'small', bark: 'birchBark', full: 0.8, lean: 0.22, tint: { spring: 0x93b258, summer: 0x6f9544, autumn: [0xd9a236, 0xc9782e], winter: null } },
-  aspen: { form: 'broad', shapes: [2], size: [0.6, 1.2], leaves: 'small', bark: 'birchBark', full: 0.66, tint: { spring: 0x9cba5a, summer: 0x74964c, autumn: [0xf0b92c, 0xf4c93e, 0xe8a526], winter: null } },
+  dwarfBirch: { form: 'broad', shapes: [1, 0], size: [0.62, 0.4], leaves: 'smallBough', bark: 'birchBark', full: 0.8, lean: 0.22, tint: { spring: 0x80924c, summer: 0x5f723a, autumn: [0xb88a36, 0xaa682e], winter: null } },
+  aspen: { form: 'broad', shapes: [2], size: [0.62, 1.2], leaves: 'smallBough', bark: 'birchBark', full: 0.8, tint: { spring: 0x88984e, summer: 0x627440, autumn: [0xcc9e30, 0xd2ac3c, 0xc48e2a], winter: null } },
   redMaple: { form: 'broad', shapes: [1, 2], size: [0.8, 0.62], leaves: 'maple', tint: { spring: [0xa8402e, 0x8fb04a], summer: [0x8e3428, 0x5f8f3e], autumn: [0xd2301e, 0xe0481f, 0xc4231c], winter: null } },
   olive: { form: 'broad', shapes: [2, 1], size: [1.2, 0.68], leaves: 'narrow', full: 0.9, tint: EVER(0x6a7358, 0x666f55) },
   gum: { form: 'broad', shapes: [2, 0], size: [0.86, 1.45], leaves: 'hanging', bark: 'paleBark', full: 0.55, hang: true, tint: EVER(0x74896a, 0x74896a, 0x7c9068) },
   wattle: { form: 'broad', shapes: [1, 0], size: [0.8, 0.68], leaves: { spring: 'mimosa', winter: 'mimosa', other: 'narrow' }, full: 0.85, tint: { spring: 0xffffff, summer: 0x76905c, autumn: 0x76905c, winter: 0xffffff } },
-  ombu: { form: 'broad', shapes: [0], size: [1.7, 1.12], leaves: 'broad', full: 1.25, tint: EVER(0x527638, 0x5d7a40) },
+  ombu: { form: 'broad', shapes: [0], size: [1.7, 1.12], leaves: 'ovalBough', full: 1.25, tint: EVER(0x475830, 0x4f5f38) },
   spruce: { form: 'spruce', shapes: [0, 1], size: [1, 1], tint: EVER(0x4d6c3e, 0x486545, 0x587c46) },
   slimSpruce: { form: 'spruce', shapes: [2, 1], size: [1, 1.12], tint: EVER(0x496947, 0x45614a) },
   larch: { form: 'spruce', shapes: [1, 0], size: [0.95, 1.05], tint: { spring: 0x86b250, summer: 0x5c8a40, autumn: [0xe0a02a, 0xd9912a, 0xe8b23c], winter: 0x948269 } },

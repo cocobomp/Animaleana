@@ -69,6 +69,15 @@ describe('les volumes du corps', () => {
     expect(foreleg[6]).toBeGreaterThan(foreleg[7]);
   });
 
+  it("un animal qui vient d'arriver, pas encore dessiné, a déjà la bonne taille d'ombre", () => {
+    const root = new THREE.Group();
+    const body = boneCat();
+    body.scale.setScalar(0.01);
+    body.children.forEach((bone) => bone.matrixWorld.makeScale(100, 100, 100).setPosition(bone.position.clone().multiplyScalar(100)));
+    root.add(body);
+    expect(shadowSkeleton('cat', root).scale).toBeCloseTo(0.02);
+  });
+
   it('ils bougent avec le corps', () => {
     const root = boneCat();
     const skeleton = shadowSkeleton('cat', root);

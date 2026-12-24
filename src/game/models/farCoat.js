@@ -78,7 +78,7 @@ export const hasFringe = (quality = gfx.quality) => quality === 'high';
  * blanc crème et rosé, mèches du poil noir, poussière. Valeurs : bosses du contour, de part et d'autre de la peau (0 :
  * aucune, un chat ou un lapin est trop petit pour qu'on les voie).
  */
-const LIGHT_LUMPS = { dog: 1.4, curly: 1.4, cat: 0, rabbit: 0 };
+const LIGHT_LUMPS = { dog: 0.8, curly: 1.4, cat: 0, rabbit: 0 };
 export const isLightCoat = (species, quality = gfx.quality) => species in LIGHT_LUMPS && !hasFringe(quality);
 
 /**

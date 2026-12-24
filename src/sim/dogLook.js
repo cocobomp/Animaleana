@@ -44,7 +44,9 @@ export const DOG_BUILDS = {
   // ---- moyens et grands (shiba) ; fur < 0 : le double poil du shiba est raccourci (races à poil ras)
   // (forme : tête relevée sur de vrais modèles de chiens, mélangée — dogForme.js — ; snout, headW et muzzleW ne font plus que
   // l'ajuster à la race)
-  labrador: { legs: 1.02, legW: 1.18, back: 1.08, girth: 1.16, headW: 1.02, head: 1.0, snout: 1.0, neck: 1.05, ears: 'floppy', earSize: 1.1, tail: 'otter', tailThick: 0.95, fur: -0.012, earLen: 1.0, neckSlim: 1, forme: 'retriever:0.6 courant:0.4', corps: 'sport:1' },
+  // (labrador : un peu plus long que haut, poitrine plus large que la croupe, queue de loutre dans le prolongement du dos —
+  // court, rond et la croupe large, il ressemblait à un cochon)
+  labrador: { legs: 1.02, legW: 1.12, back: 1.12, girth: 1.08, pear: 0.5, headW: 1.02, head: 1.0, snout: 1.0, neck: 1.05, ears: 'floppy', earSize: 1.1, tail: 'otter', fur: -0.012, earLen: 1.0, neckSlim: 1, forme: 'retriever:0.6 courant:0.4', corps: 'sport:1' },
   // (berger : comparé au berger allemand de Rocketbox — un vrai chien de travail —, pattes et encolure plus longues)
   berger_allemand: { legs: 1.08, back: 1.12, girth: 1.0, headW: 1.0, head: 0.98, snout: 1.0, neck: 1.1, ears: 'pointed', earSize: 1.25, tail: 'sabre', tailLen: 1.15, fur: 0.004, slope: 1.5, forme: 'berger:1', corps: 'berger:1' },
   golden: { legs: 1.02, legW: 1.12, back: 1.07, girth: 1.08, head: 0.99, snout: 1.06, neck: 1.04, ears: 'floppy', earSize: 1.1, tail: 'plume', tailThick: 1.0, tailFur: 1.3, fur: 0.012, feather: 1, ruff: 0.4, earLen: 1.05, forme: 'retriever:0.75 courant:0.25', corps: 'sport:0.9' },
@@ -77,7 +79,7 @@ export const DOG_BUILDS = {
   whippet: { legs: 1.22, legW: 0.82, back: 1.02, girth: 0.82, headW: 0.74, head: 0.92, snout: 1.15, muzzleW: 0.78, neck: 1.15, ears: 'rose', earSize: 0.9, tail: 'whip', tailLen: 1.15, tailThick: 0.35, fur: -0.02, tuck: 1, chest: 1, neckSlim: 0.5, forme: 'berger:0.6 courant:0.4', corps: 'levrier:0.9' },
   setter: { legs: 1.05, back: 1.05, girth: 0.95, headW: 0.92, head: 1.0, snout: 1.12, muzzleW: 0.95, neck: 1.08, ears: 'long', earSize: 1.15, tail: 'flag', tailLen: 1.1, tailThick: 0.45, fur: 0.012, feather: 1, earLen: 1.15, forme: 'courant:0.7 retriever:0.3', corps: 'sport:0.8' },
   // (terre-neuve : grosse tête mais museau entier et large — raccourci, il lui faisait une face de bouledogue)
-  terre_neuve: { legs: 0.95, legW: 1.25, back: 1.08, girth: 1.34, head: 1.15, snout: 0.94, muzzleW: 1.15, neck: 0.95, ears: 'floppy', earSize: 0.95, tail: 'plume', fur: 0.025, ruff: 0.8, feather: 1, earLen: 0.8, tailThick: 0.95, tailFur: 1.3, headW: 1.12, forme: 'retriever:0.7 courant:0.3', corps: 'molosse:1' },
+  terre_neuve: { legs: 1.0, legW: 1.12, back: 1.08, girth: 1.2, pear: 0.7, head: 1.15, snout: 0.94, muzzleW: 1.15, neck: 0.95, ears: 'floppy', earSize: 0.95, tail: 'plume', fur: 0.025, ruff: 0.8, feather: 1, earLen: 0.8, tailThick: 1.25, tailFur: 1.3, headW: 1.12, forme: 'retriever:0.7 courant:0.3', corps: 'molosse:0.3' },
   labradoodle: { legs: 1.0, back: 1.0, girth: 1.04, head: 1.0, snout: 0.98, ears: 'long', earSize: 1.15, tail: 'plume', fur: 0.022, curly: 1, earLen: 1.0, beard: 0.5, forme: 'retriever:0.8 courant:0.2', corps: 'sport:0.4' },
   berger_blanc: { legs: 1.02, back: 1.1, girth: 1.0, head: 1.02, snout: 1.0, ears: 'pointed', earSize: 1.2, tail: 'sabre', tailLen: 1.1, fur: 0.008, forme: 'berger:0.9', corps: 'berger:0.9' },
   // (retriever de la Nouvelle-Écosse : plus petit et plus compact que le golden, poitrine profonde, tête en coin — crâne
@@ -92,7 +94,7 @@ export const DOG_BUILDS = {
   // (shih tzu : tête ronde au nez court, poil long partout, barbe, oreilles tombantes noyées dans le poil, panache relevé)
   shih_tzu: { legs: 0.7, legW: 1.2, back: 0.95, girth: 1.2, head: 1.18, snout: 0.62, neck: 0.8, ears: 'long', earSize: 1.3, earW: 1.3, tail: 'flat', tailLen: 0.9, tailThick: 1.1, tailFur: 1.6, fur: 0.026, feather: 1.2, beard: 0.7, forme: 'bouledogue:0.45 retriever:0.35', corps: 'trapu:0.4' },
   // (berger des Shetland : le colley en petit — tête en coin longue et fine, oreilles au bout replié, énorme collerette)
-  sheltie: { legs: 0.98, legW: 0.95, back: 1.06, girth: 0.98, head: 0.92, headW: 0.86, snout: 1.14, muzzleW: 0.86, neck: 1.05, ears: 'semi', earSize: 0.9, tail: 'plume', tailLen: 1.05, tailThick: 0.95, tailFur: 1.5, fur: 0.026, ruff: 1.15, feather: 1, forme: 'berger:0.6 courant:0.3', corps: 'berger:0.3' },
+  sheltie: { legs: 0.98, legW: 0.95, back: 1.06, girth: 0.98, head: 0.92, headW: 0.86, snout: 1.14, muzzleW: 0.86, neck: 1.05, ears: 'semi', earSize: 0.9, tail: 'plume', tailLen: 0.9, tailThick: 0.95, tailFur: 1.5, fur: 0.026, ruff: 1.15, feather: 1, forme: 'berger:0.6 courant:0.3', corps: 'berger:0.3' },
   // (dobermann : carré et sec, encolure longue, poitrine profonde, ventre relevé, tête en coin allongée)
   dobermann: { legs: 1.1, legW: 1.02, back: 1.0, girth: 0.95, headW: 0.86, head: 0.95, snout: 1.16, muzzleW: 0.9, neck: 1.1, ears: 'floppy', earSize: 0.9, tail: 'sabre', tailLen: 1.05, tailThick: 0.42, fur: -0.018, tuck: 0.15, earLen: 0.78, earSet: 0.008, neckSlim: 1, forme: 'courant:0.6 berger:0.35', corps: 'sport:0.5 muscle:0.5' },
   // (dogue allemand : le géant élégant — très haut, encolure longue, tête longue et carrée aux babines nettes)

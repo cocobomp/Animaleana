@@ -296,10 +296,11 @@ export function coatPlan(look = {}, breedId = null) {
   }
   if (hound && pattern === 'patches' && !white(coat)) P.headPatch = 0;
   // Noirs très sombres : relevés et réchauffés (brun-noir), sinon plus aucun modelé ni reflet du poil à l'écran — le
-  // terre-neuve, le labrador ou le caniche noirs n'étaient plus qu'une silhouette avec une truffe.
+  // terre-neuve, le labrador ou le caniche noirs n'étaient plus qu'une silhouette avec une truffe. Relevés d'un tiers
+  // seulement : au-delà, un chien noir sortait gris au soleil.
   for (const k of ['base', 'saddleColor', 'patchColor', 'blobColor', 'merleColor', 'brindleColor', 'maskColor']) {
     const l = lum(P[k]);
-    if (l < 0.13) P[k] = mixHex(P[k], 0x4d3f35, 0.75 * (1 - l / 0.13));
+    if (l < 0.13) P[k] = mixHex(P[k], 0x4d3f35, 0.34 * (1 - l / 0.13));
   }
   P.dark = lum(P.base) < 0.16;
   // (lustre et lisière claire des robes sombres : voir cSheen ; la laine bouclée du lagotto reste mate)

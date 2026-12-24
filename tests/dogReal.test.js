@@ -676,6 +676,7 @@ describe('robes', () => {
       const c = new THREE.Color(P.base);
       const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
       expect(l, b).toBeGreaterThan(0.012);
+      expect(l, b).toBeLessThan(0.016); // (un noir : plus relevé, il sortait gris au soleil)
       expect(c.r, b).toBeGreaterThan(c.b); // (brun chaud, pas gris bleuté)
       expect(P.sheen, b).toBe(1);
       const md = dog(b, { colorIndex: i });

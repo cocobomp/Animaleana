@@ -57,7 +57,8 @@ export const SPECIES = {
 /**
  * Les bois d'un pays. mix : poids des essences ; besides : d'autres arbres semés plus loin, leur part du compte (share ;
  * winter : l'hiver, quand les feuillus sont nus et que la campagne a besoin de vert) ; far : la lisière à l'horizon ;
- * shrubs : les buissons ; leafFall : feuilles mortes au sol l'automne ; like : l'ancien nom, pour les décors sans l'atlas (nature.js).
+ * shrubs : les buissons ; leafFall : feuilles mortes au sol l'automne ; like : l'ancien nom, pour les décors dessinés
+ * sans l'atlas (nature.js).
  */
 export const WOODS = {
   deciduous: { mix: { oak: 4, beech: 2, maple: 1 }, far: { oak: 3, beech: 2, spruce: 2 }, shrubs: { hazel: 3, holly: 2 }, leafFall: 0.65, like: 'deciduous' },

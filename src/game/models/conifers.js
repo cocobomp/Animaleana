@@ -1,6 +1,6 @@
 // Conifères : épicéa (étages de branches qui retombent puis se relèvent au bout, rameaux pendants), pin (fût nu, bouquets
 // d'aiguilles en coussins au bout de grosses branches) et cyprès (colonne serrée). Aucun n'est symétrique : un côté plus
-// fourni, des branches qui manquent, la cime qui penche. Trois détails : near, mid, et l'image à plat (treeLod.js).
+// fourni, des branches qui manquent, la cime qui penche. Trois détails : near, mid, et l'image à plat (treeFar.js).
 
 import * as THREE from 'three';
 

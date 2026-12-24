@@ -27,6 +27,7 @@ const { farAway, skySphere, grassField } = await import('../src/game/care/outdoo
 const { strawGrass } = await import('../src/game/care/winterGrass.js');
 const { careAmbience } = await import('../src/game/care/setting.js');
 const { buildRain } = await import('../src/game/care/careRain.js');
+const { closeGround } = await import('../src/game/care/closeGround.js');
 const { buildPuddles } = await import('../src/game/care/puddles.js');
 const { bag } = await import('../src/game/care/barnProps.js');
 const { fakeDocument } = await import('./fixtures/careCtx.js');
@@ -156,6 +157,18 @@ describe('le ciel et ses nuages', () => {
     expect(uniforms.cloudTurn.value).not.toBeCloseTo(third, 1);
     expect(careAmbience({ weather: 'fog' }).cloudCrowd).toBe(0);
     keep.dispose();
+  });
+});
+
+describe('le sol vu de près', () => {
+  it('la photo relue plus serrée dans main seulement, et l\'herbe d\'hiver se greffe par-dessus', () => {
+    const mat = strawGrass(closeGround(new THREE.MeshStandardMaterial({ map: new THREE.Texture() })));
+    const { fragmentShader } = compile(mat, THREE.ShaderLib.standard);
+    const [shared, main] = fragmentShader.split('#define texture2D(photo, at)');
+    expect(shared).toContain('vec4 closeGround(sampler2D photo, vec2 at)');
+    expect(main).toContain('void main() {');
+    expect(main).toContain('strawNoise(sp)');
+    expect(mat.customProgramCacheKey()).toContain('-close');
   });
 });
 

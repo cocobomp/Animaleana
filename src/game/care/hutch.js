@@ -23,6 +23,8 @@ import { grassField, skySphere } from './outdoor.js';
 
 // Reflets, dedans (ou dehors sans monde) : une pièce claire, un peu verte (environment.js).
 const HUTCH_TINT = new THREE.Color(0.95, 1.0, 0.92);
+// Les brins d'herbe autour de lui, à sa taille : hauts comme pour un cheval, ils lui faisaient des piques éparses.
+const BLADE_SIZE = 0.42;
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -95,7 +97,7 @@ export function hutchSet(stage, opts = {}) {
   if (opts.grass) {
     // dans son enclos : l'herbe courte (il la broute), quelques fleurs
     // (en voyage, le sol va jusqu'au fond du lieu, loin derrière)
-    field = grassField(keep, { x0: R.left - 1, x1: R.side + 1, z0: R.back - 1, z1: 2.4, season: opts.season ?? 'summer', high, flowers: 30, size: travel ? 60 : 16, keepOut: { x0: L.tail.x - 0.1, x1: L.nose.x + 0.3, z0: -0.25, z1: 0.25 } });
+    field = grassField(keep, { x0: R.left - 1, x1: R.side + 1, z0: R.back - 1, z1: 2.4, season: opts.season ?? 'summer', high, flowers: 30, size: travel ? 60 : 16, blades: { zone: { x0: L.tail.x - 0.7, x1: L.nose.x + 0.8, z0: R.back, z1: 0.8 }, size: BLADE_SIZE }, keepOut: { x0: L.tail.x - 0.1, x1: L.nose.x + 0.3, z0: -0.25, z1: 0.25 } });
     g.add(field.group);
     bed.dispose();
   } else {

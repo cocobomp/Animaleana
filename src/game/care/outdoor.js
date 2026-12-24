@@ -13,6 +13,7 @@ import { strawGrass, GRASS_LUMA } from './winterGrass.js';
 import { kitBackdrop } from './backdrop.js';
 import { hasNatureKit } from '../models/natureKit.js';
 import { bladeTuft } from '../models/nearGrass.js';
+import { closeGround } from './closeGround.js';
 import { addSkyClouds, careCumulus } from './skyClouds.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -41,10 +42,11 @@ export const LEAVES = { spring: [0x6a9a3e, 0x7aa848, 0xe8b8c8], summer: [0x4f7a3
 /**
  * L'herbe : un grand sol, des touffes (cartes en croix, une seule instance) et des fleurs. o : { x0, x1, z0, z1 }
  * (la zone où semer), keepOut (rectangle sans touffes hautes : là où il se tient), season, high, seed, flowers, bladesFrom (z à
- * partir duquel poussent les vrais brins : devant des dalles).
+ * partir duquel poussent les vrais brins : devant des dalles), blades ({ zone: { x0, x1, z0, z1 }, size } : les vrais
+ * brins serrés autour d'un petit animal, à sa taille).
  * Renvoie { group, mats } (mats : les matières du sol, que la pluie mouille et que la neige blanchit).
  */
-export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = null, season = 'summer', high = true, seed = 12, flowers = 60, size = 60, bladesFrom = z0 } = {}) {
+export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = null, season = 'summer', high = true, seed = 12, flowers = 60, size = 60, bladesFrom = z0, blades: near = {} } = {}) {
   const g = new THREE.Group();
   const r = rng(seed);
   const groundMat = keep(grassGround(keep, size, season));
@@ -72,6 +74,8 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
     const z = z0 + r() * (z1 - z0);
     const inside = keepOut && x > keepOut.x0 && x < keepOut.x1 && z > keepOut.z0 && z < keepOut.z1;
     if (inside && r() < 0.8) continue;
+    // (cartes découpées : de trop près, autour d'un petit animal, seulement les vrais brins)
+    if (near.zone && z > near.zone.z0) continue;
     const h = (0.05 + r() * 0.09) * (inside ? 0.6 : 1);
     for (const a of [0, Math.PI / 2]) {
       e.set(0, r() * 3 + a, 0);
@@ -85,7 +89,7 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
   tufts.receiveShadow = true;
   tufts.userData.grass = true; // (sous la neige, l'herbe disparaît : ambience.js)
   g.add(tufts);
-  const blades = bladeMeadow(keep, { x0, x1, z0: bladesFrom, z1, keepOut, season, high, seed: seed + 100 });
+  const blades = bladeMeadow(keep, { x0, x1, z0: bladesFrom, z1, ...near.zone, bladeSize: near.size, keepOut, season, high, seed: seed + 100 });
   g.add(blades);
   // fleurs : pâquerettes au printemps et l'été, boutons d'or, quelques feuilles mortes l'automne
   const nF = season === 'winter' ? 0 : season === 'autumn' ? Math.round(flowers * 0.6) : season === 'spring' ? Math.round(flowers * 1.4) : flowers;
@@ -112,7 +116,7 @@ export function grassField(keep, { x0 = -6, x1 = 6, z0 = -6, z1 = 4, keepOut = n
 }
 
 /** Des touffes de vrais brins sur la zone (plus rases sous lui) : sombres au pied, claires au bout, chacune sa teinte. */
-function bladeMeadow(keep, { x0, x1, z0, z1, keepOut, season, high, seed }) {
+function bladeMeadow(keep, { x0, x1, z0, z1, bladeSize = 1, keepOut, season, high, seed }) {
   const r = rng(seed);
   const geo = keep(bladeTuft(season === 'winter' ? BLADE_SHAPE_WINTER : BLADE_SHAPE));
   const p = geo.attributes.position;
@@ -138,7 +142,7 @@ function bladeMeadow(keep, { x0, x1, z0, z1, keepOut, season, high, seed }) {
     const x = x0 + r() * (x1 - x0);
     const z = z0 + r() * (z1 - z0);
     const isTrodden = keepOut && x > keepOut.x0 && x < keepOut.x1 && z > keepOut.z0 && z < keepOut.z1;
-    const s = (0.65 + r() * 0.6) * (isTrodden ? 0.45 : 1);
+    const s = (0.65 + r() * 0.6) * (isTrodden ? 0.45 : 1) * bladeSize;
     im.setMatrixAt(i, m4.compose(V(x, -0.004, z), q.setFromAxisAngle(up, r() * 6.283), V(s, s, s)));
     im.setColorAt(i, c.setHex(BLADE_TINT[season] ?? BLADE_TINT.summer).multiplyScalar(0.72 + r() * 0.5));
   }
@@ -164,13 +168,13 @@ function grassGround(keep, size, season) {
     return winter ? strawGrass(painted, { luma: GRASS_LUMA.painted }) : painted;
   }
   for (const tex of [keep(photo), keep(relief)]) tex.repeat.set(size / PHOTO_TILE, size / PHOTO_TILE);
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = closeGround(new THREE.MeshStandardMaterial({
     map: photo,
     normalMap: relief,
     normalScale: new THREE.Vector2(PHOTO_RELIEF, PHOTO_RELIEF),
     roughness: 1,
     color: winter ? new THREE.Color(0xffffff) : tint.multiply(photoBoost(season)),
-  });
+  }));
   return winter ? strawGrass(mat, { luma: GRASS_LUMA.photo }) : mat;
 }
 

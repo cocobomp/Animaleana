@@ -58,12 +58,16 @@ const TILE = {
   stone: [2.2, 1.1], cobble: [1.6, 1.6], hay: [0.95, 0.95], metal: [0.8, 0.8],
 };
 
-// La pluie sur les façades, telle que la caméra la voit : il ne pleut pas dans une pièce (INSIDE_LAYER d'insideView.js, qui
-// construit les intérieurs : l'importer ici tournerait en rond), et jamais sur un mur du dedans.
+// La pluie sur les façades, telle que la caméra la voit : il ne pleut ni dans une pièce (INSIDE_LAYER d'insideView.js, qui
+// construit les intérieurs : l'importer ici tournerait en rond), ni sur une vignette (thumbs.js : sa scène n'a pas de brume,
+// et l'image reste), ni jamais sur un mur du dedans.
 const INSIDE_LAYER = 2;
 const rain = { value: 0 };
 const DRY = { value: 0 };
-const watchRain = (_renderer, _scene, camera) => { rain.value = camera.layers.isEnabled(INSIDE_LAYER) ? 0 : gfx.wet.value; };
+const watchRain = (_renderer, scene, camera) => {
+  const isOutside = !!scene.fog && !camera.layers.isEnabled(INSIDE_LAYER);
+  rain.value = isOutside ? gfx.wet.value : 0;
+};
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 

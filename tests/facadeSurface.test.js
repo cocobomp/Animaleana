@@ -20,8 +20,9 @@ const compiled = (material) => {
   return sh;
 };
 
+const WORLD = Object.assign(new THREE.Scene(), { fog: new THREE.Fog(0xffffff) });
 /** Ce que three appelle juste avant de dessiner une matière. */
-const drawFrom = (material, camera) => material.onBeforeRender(null, null, camera);
+const drawFrom = (material, camera, scene = WORLD) => material.onBeforeRender(null, scene, camera);
 
 beforeAll(async () => {
   fakeDocument();
@@ -83,6 +84,15 @@ describe('la pluie sur les façades', () => {
     drawFrom(wall, outside);
     expect(uRain.value).toBe(0.8);
     drawFrom(wall, inside);
+    expect(uRain.value).toBe(0);
+  });
+
+  it('laisse sèche la vignette d\'un bâtiment, dessinée un jour de pluie', () => {
+    const wall = facade.facadeMaterial('stone', RED);
+    const { uRain } = compiled(wall).uniforms;
+    gfx.wet.value = 1;
+    drawFrom(wall, outside);
+    drawFrom(wall, outside, new THREE.Scene());
     expect(uRain.value).toBe(0);
   });
 

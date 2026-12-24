@@ -28,7 +28,7 @@ function skipName(token, i, tokens) {
   if (token.kind !== 'colour') return token;
   const before = tokens[i - 1];
   const isYou = ['tu', 'je', 't', 'you', 'i'].includes(tokens[i - 2]?.typed) && before.kind === 'is'; // « tu es rouge »
-  return isYou || before?.isPerson || (token.isCapital && BEFORE_NAME.includes(before?.kind)) ? { kind: 'unknown' } : token;
+  return isYou || before?.isPerson || (token.isCapital && BEFORE_NAME.includes(before?.kind)) ? { kind: 'unknown', isCapital: token.isCapital } : token;
 }
 
 /** « les chats noirs portent malheur » : tous les chats, pas le sien. */
@@ -57,11 +57,12 @@ function skipItsName(token, i, tokens) {
 function readPetName(token, i, tokens) {
   const isThis = tokens[i + 1]?.typed === 'c' && tokens[i + 2]?.kind === 'is'; // « Roux c'est mon voisin »
   const isDoing = i === 0 && tokens[1]?.kind === 'unknown' && !tokens.some(({ kind }) => ['zone', 'mark'].includes(kind)); // « Caramel dort »
-  if (isDoing && token.kind === 'colour') return { kind: 'unknown' };
+  const isWithName = isStart(tokens, i) && tokens[i + 1]?.kind === 'and' && tokens[i + 2]?.isCapital; // « Roux et Blanche sont mes chats »
+  if ((isDoing || isWithName) && token.kind === 'colour') return { kind: 'unknown' };
   if (!isStart(tokens, i) || token.kind !== 'colour' || !(isThis || STARTS.includes(tokens[i + 1]?.typed))) return token;
   if (isThis) return neighbour(tokens, i + 2, 1)?.kind === 'unknown' ? { kind: 'unknown' } : token;
   if (tokens.slice(i + 2).some(({ kind }) => kind === 'colour')) return { kind: 'subject' };
-  return neighbour(tokens, i + 1, 1)?.kind === 'unknown' ? { kind: 'unknown' } : token; // « Blanche est ma meilleure amie »
+  return ['unknown', 'subject'].includes(neighbour(tokens, i + 1, 1)?.kind) ? { kind: 'unknown' } : token; // « Blanche est ma lapine »
 }
 
 const PEOPLE = ['j', 'je', 'i', 'tu', 'you'];

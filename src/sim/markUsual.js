@@ -6,7 +6,7 @@ import { isLeg } from './markReading.js';
 /** « des étoiles dans le ciel », « j'ai mis mes bottes » : un mot de tous les jours, si rien ne montre qu'on parle de son corps. */
 function isElsewhere(place, { places, isCoatSaid }) {
   if (!place.isEveryday || isCoatSaid) return false;
-  const isPlaced = place.isWorn || place.who || place.isOn || place.end || place.side;
+  const isPlaced = place.isPlaced || place.isWorn || place.who || place.isOn || place.end || place.side;
   return !isPlaced && !places.some(({ zone }) => zone && zone !== place.zone);
 }
 

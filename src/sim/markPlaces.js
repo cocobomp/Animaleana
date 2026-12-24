@@ -127,6 +127,7 @@ function skipNearby(state) {
   const named = lastZone(state);
   const isFurther = next.isUpTo && (named?.isOn || named?.isOf); // « du dos jusqu'à la queue » : les deux
   if (isZoneApart || !named || isFurther || !(next.isNear || next.isBetween)) return false;
+  named.isPlaced = true; // « une liste jusqu'au nez » : c'est bien sa liste
   Object.assign(state, { next: {}, isTip: false });
   return true;
 }

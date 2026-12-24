@@ -223,7 +223,7 @@ const OTHER_WORDS = [
   [{ kind: 'unknown', isAside: true }, 'coussinet coussinets griffe griffes', 'pad pads claw claws'],
   [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash ride hug nap'],
   [{ kind: 'unknown', isPerson: true }, 'garcon fille fils mere pere maman papa soeur frere mamie papi papy tonton tata cousin cousine copain copine voisin voisine monsieur madame docteur', 'boy girl daughter mother father mum mom dad sister brother grandma grandpa uncle aunt man woman mr mrs miss doctor'],
-  [{ kind: 'unknown' }, 'banc beaute bond boucher branche brin cane canne coller chasse chasser code coup cour cours cran cuire', 'bake bare beast bear bell blank blend bottle chess choose core cot'],
+  [{ kind: 'unknown' }, 'ans banc beaute bond boucher branche brin cane canne coller chasse chasser code coup cour cours cran cuire', 'bake bare beast bear bell blank blend bottle chess choose core cot'],
   [{ kind: 'unknown' }, 'doit dors dort ecrase eleve elever faisait faisais fete feux foi fois font', 'dear deer door fast for forest jar mile'],
   [{ kind: 'unknown' }, 'grain grandir hache jean jouait jouer jouet lever leve lievre linge livre mauvais', 'hate haze list listen live moth nest otter pal'],
   [{ kind: 'unknown' }, 'orage oreiller patate phase pont roue russe sale seuil sort stable vente ver verre volet', 'path retired sand shine shot spin stare strip teeth true type'],

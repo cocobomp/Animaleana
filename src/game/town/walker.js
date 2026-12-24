@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 
+import { HelloWave } from '../helloWave.js';
 import { disposeModel } from '../models/animalModel.js';
 import { CHARACTERS } from '../models/avatarCharacters.js';
 import {
@@ -12,7 +13,6 @@ import {
 const PACE = 1.15; // (m/s) : on se promène
 const TURN = 4.5; // (rad/s)
 const ARRIVED = 0.25; // (m)
-const WAVE_UP = 2.5; // (rad) : le bras levé
 // Assis : la hanche d'un adulte debout (m), et où vont les pieds et les mains (m, repère du personnage).
 const HIP = { adult: 0.9, child: 0.82 };
 const SEATED = { gait: 0, phase: 0, posting: false, bob: 0, seatZ: 0, footX: 0.11, footZ: 0.44, kneeOut: 0.12, reinsY: 0.98, reinsZ: 0.3 };
@@ -22,15 +22,18 @@ const TROUSERS = [0x3a3f4a, 0x5a4a3f, 0x46566b];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Walker {
-  /** scene, world (heightAt), character : un des personnages réalistes du jeu ; seed : ses couleurs de repli. */
-  constructor({ scene, world, character, seed = 1 }) {
+  /**
+   * scene, world (heightAt), character : un des personnages réalistes du jeu ; wear : la couleur de son haut (null :
+   * celle d'origine) ; seed : ses couleurs de repli.
+   */
+  constructor({ scene, world, character, wear = null, seed = 1 }) {
     this.scene = scene;
     this.world = world;
     const { body, girl } = CHARACTERS[character];
     this.isAdult = body !== 'child';
     this.avatar = buildAvatar({
       skin: 0xe0ac86, hair: 0x4a3222, hairStyle: girl ? 'long' : 'short', top: CLOTHES[seed % CLOTHES.length], bottom: TROUSERS[seed % TROUSERS.length],
-      shoes: 0x3b2a20, hat: false, character, body,
+      shoes: 0x3b2a20, hat: false, character, body, wear,
     }, seed);
     this.root = new THREE.Group();
     this.root.userData.visitor = this; // (son ombre au sol, sur téléphone : castBlobs.js)
@@ -41,11 +44,10 @@ export class Walker {
     this.heading = 0;
     this.speed = 0;
     this.phase = seed;
-    this.time = seed;
     this.pace = PACE * (this.isAdult ? 1 : 1.12) * (0.92 + (seed % 5) * 0.04);
     this.life = { speed: 0, busy: false };
     this.seat = null;
-    this.waveFor = 0;
+    this.hello = new HelloWave(1); // (la main droite : la gauche tient la laisse)
   }
 
   get position() {
@@ -86,7 +88,7 @@ export class Walker {
   }
 
   wave(seconds = 2) {
-    this.waveFor = seconds;
+    this.hello.greet({ seconds });
   }
 
   /** Se tourne vers un point, à l'arrêt. */
@@ -129,8 +131,7 @@ export class Walker {
   }
 
   update(dt) {
-    this.time += dt;
-    this.waveFor = Math.max(0, this.waveFor - dt);
+    this.hello.update(dt);
     const { avatar } = this;
     if (this.seat) {
       const seatY = this.seat.y - (this.isAdult ? HIP.adult : HIP.child);
@@ -142,15 +143,9 @@ export class Walker {
     }
     this.root.rotation.y = this.heading;
     this.life.speed = this.speed;
-    this.life.busy = this.waveFor > 0 || !!this.seat;
+    this.life.busy = this.hello.isOn || !!this.seat;
     updateAvatarLife(avatar, dt, this.life);
-    if (this.waveFor > 0) this.raiseHand();
-  }
-
-  raiseHand() {
-    const k = Math.min(1, this.waveFor * 3);
-    this.avatar.arms[0].rotation.set(0, 0, (WAVE_UP + Math.sin(this.time * 7) * 0.32) * k);
-    this.avatar.elbows[0].rotation.set(-0.35, 0, 0);
+    this.hello.pose(avatar);
   }
 
   dispose() {

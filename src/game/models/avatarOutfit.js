@@ -5,6 +5,7 @@
 // - sous une bombe ou un bonnet, les cheveux sont rentrés : tout ce qui dépasse de la coque y est ramené.
 import * as THREE from 'three';
 
+import { widenHeel } from './avatarHeel.js';
 import { BOOT_TOP, ZONE_HEIGHT } from './avatarTint.js';
 import { WINTER } from './avatarTeen.js';
 
@@ -134,12 +135,12 @@ function clothThickness(outfit, w, y) {
 
 /**
  * Géométrie d'une variante : outfit ('stable', 'riding', 'western', 'winter'), hat (coiffe posée, ou null), zones
- * (teinture), hem (pantalon rallongé, m).
+ * (teinture), hem (pantalon rallongé, m), isSpiked (talons aiguilles à élargir).
  * mesh : maillage du GLB au repos, avant que ses os soient accrochés au squelette du jeu.
  */
-export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = false, hem = 0 } = {}) {
+export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = false, hem = 0, isSpiked = false } = {}) {
   const src = mesh.geometry;
-  const key = `${outfit}:${hat?.key ?? ''}:${zones}:${hem}`;
+  const key = `${outfit}:${hat?.key ?? ''}:${zones}:${hem}:${isSpiked}`;
   if (!variants.has(src)) variants.set(src, new Map());
   const known = variants.get(src);
   if (known.has(key)) return known.get(key);
@@ -162,6 +163,7 @@ export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = fa
     if (zone) zone.set([w.arm + w.chest, w.leg, isHead ? Math.abs(v.x) : w.hand, v.y / ZONE_HEIGHT], i * 4);
     if (BOOTED.includes(outfit) && w.leg > 0.5 && (w.calf > 0.3 || v.y > 0.13)) tuckBoot(v);
     else if (hem && w.calf > 0.7) lowerHem(v, hem);
+    if (isSpiked && w.leg > 0.5) widenHeel(v);
     const thick = normals ? clothThickness(outfit, w, v.y) : 0;
     if (thick) v.addScaledVector(n.fromBufferAttribute(normals, i).normalize(), thick);
     if (hat) tuckHair(v, hat);

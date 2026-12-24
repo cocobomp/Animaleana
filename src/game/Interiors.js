@@ -244,6 +244,7 @@ const LIGHTS = {
 };
 // Vue en entrant (faceRoom) : la sellerie montre son mur des selles, de près.
 const VIEWS = { tackroom: { dir: [-1, -0.12], dist: 4.3, pitch: 0.48, closer: true }, ...PLACE_VIEWS, ...TOWN_VIEWS };
+const INDOOR_PITCH = 0.35; // (rad) : dans l'écurie, on regarde par-dessus les cloisons des box
 const TALL_SCREEN = 0.8; // (largeur / hauteur) : en dessous, écran de téléphone en hauteur
 const DOOR_SWING = 1.5; // ouverture des portes d'entrée (rad)
 const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on approche d'une porte…
@@ -773,7 +774,7 @@ export class Interiors {
       if (m.setDetail) m.setDetail(near);
       else if (m.detail) m.detail.visible = near;
       if (near && m.update) m.update(reducedMotion() ? 0 : now);
-      if (near && m.seller) keepShop(m.seller, dt, inside === b.id ? pp : null);
+      if (near && m.seller) keepShop(m.seller, dt, inside === b.id ? pp : null, m.hello);
     }
     this.warmup.update(active, inside);
     const ph = this.world.interiors.pethouse;
@@ -940,6 +941,7 @@ export class Interiors {
     this.veil.drop();
     if (inside) {
       if (!this.inside) this.outdoorView = { dist: rig.dist, pitch: rig.pitch };
+      if (!this.game.player.mount) rig.pitch = Math.max(rig.pitch, INDOOR_PITCH);
       this.faceRoom(inside); // comme dans un magasin : on voit tout de suite la pièce
       if (this.camTurn) this.camTurn.t = 0;
     } else if (this.outdoorView) {
@@ -947,6 +949,7 @@ export class Interiors {
       this.outdoorView = null;
       this.camTurn = null;
     }
+    if (!inside) rig.cut?.();
   }
 
   turnCamera(dt) {

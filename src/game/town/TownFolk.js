@@ -4,6 +4,7 @@
 import { mulberry32 } from '../../sim/rng.js';
 import { preloadModels } from '../assets.js';
 import { isHigh } from '../gfx.js';
+import { WEAR_COLORS } from '../models/avatarCast.js';
 import { FolkDog } from './folkDog.js';
 import { TownTalk } from './TownTalk.js';
 import { SEATS, STOPS, WAYS } from './townWays.js';
@@ -22,6 +23,7 @@ const FOLK = [
   { character: 'fille1', at: 'gate' },
 ];
 const COUNT = { low: 6, high: 8 };
+const WEAR_STEP = 2; // (deux passants n'ont pas la même couleur : neuf couleurs, huit passants)
 const STOP = { chance: 0.55, min: 4, more: 6 }; // part des carrefours où l'on s'arrête ; secondes
 export const SPREAD = 0.55; // (m) : on ne marche pas tous sur la même ligne
 const ROOM = 0.78; // (m) : ils s'écartent devant elle
@@ -47,7 +49,8 @@ export class TownFolk {
 
   add({ character, at, seat, dog }, i) {
     const { game } = this;
-    const w = new Walker({ scene: game.scene, world: game.world, character, seed: i + 1 });
+    const wear = WEAR_COLORS[(i * WEAR_STEP + game.day) % WEAR_COLORS.length]; // (un autre haut chaque jour)
+    const w = new Walker({ scene: game.scene, world: game.world, character, wear, seed: i + 1 });
     if (seat !== undefined) {
       w.sit({ ...SEATS[seat], floor: 0 });
       return w;

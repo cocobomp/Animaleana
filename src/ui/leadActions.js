@@ -21,6 +21,8 @@ export function leadItem(ui, a) {
   if (led) label = t('lead_drop');
   else if (free) label = t('act_stay');
   return {
+    act: 'lead',
+    on: !!a.following,
     icon: a.following ? '✋' : '🐴',
     label,
     effect: a.following ? '' : ta('lead_takeHint', a),
@@ -40,6 +42,7 @@ export function sideSaddleItem(ui, a, { canSaddle, rideOk }) {
   const g = ui.game;
   if (!canSaddle || !sideSaddleFree(g, a) || a.lastSaddle?.item === SIDE_SADDLE_ITEM) return null;
   return {
+    act: 'rideSide',
     icon: '👒',
     label: `${t('act_saddleRide')} · ${t('ride_side')}`,
     enabled: rideOk.ok,

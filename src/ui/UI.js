@@ -9,6 +9,7 @@ import { WEATHER_EMOJI } from '../sim/places.js';
 import * as panels from './panels.js';
 import { openTackItem } from './tack.js'; // sellerie : fiche d'un objet
 import { openCoop } from './coop.js'; // 🐔 le poulailler
+import { showLevelCard } from './levelCard.js'; // ⭐ un niveau de plus
 import { updateCoinChip, celebrate, resetCoins } from './piggy.js'; // 🐷 tirelire : compteur de pièces, objectif, pièces qui volent, mots de fête
 import { openVet } from './vet.js';
 import { openVetSchool } from './vetSchool.js'; // 🎓 école vétérinaire
@@ -79,8 +80,8 @@ export function labelsUnder(box, placed, margin = 0) {
 }
 
 const hasMode = (c) => !!document.body.classList?.contains?.(c);
-/** Une séance garde les messages pour sa fin : la voltige, une épreuve western, le trajet en ville. */
-const toastsHeld = () => ['vt-on', 'we-on', 'town-ride'].some(hasMode);
+/** Une séance garde les messages pour sa fin : la voltige, une épreuve western, le trajet en ville, la ferme qui se prépare. */
+const toastsHeld = () => ['vt-on', 'we-on', 'town-ride', 'warm-on'].some(hasMode);
 
 export class UI {
   constructor(root) {
@@ -823,7 +824,7 @@ export class UI {
     const chip = (text, label, fn) => h('div', { class: 'status-chip' }, h('span', {}, text), h('button', { class: 'small', onClick: fn }, label));
     if (g.player.mount) {
       const a = g.player.mount.data;
-      const c = chip(`🏇 ${t('statusRiding', { name: a.name, g: a.sex })}`, t('dismount'), () => { g.dismount(); this.renderStatus(); });
+      const c = chip(`🏇 ${t('statusRiding', { name: a.name, g: a.sex })}`, t('dismount'), () => { g.dismount({ gesture: true }); this.renderStatus(); });
       c.classList.add('ride-chip'); // (⏱️ le chrono du cross s'y ajoute : updatePostBtn)
       if (g.freeJumps?.cross) c.classList.add('timing');
       c.dataset.base = c.firstChild.textContent;
@@ -992,18 +993,17 @@ export class UI {
   }
 
   /**
-   * « ⭐ Tu passes au niveau 2 ! » : annoncé un instant après ce qui l'a fait gagner (LEVEL_UP_DELAY), pour
-   * qu'on voie d'abord l'achat ou le soin (l'animal acheté qui arrive, « Tu as adopté Pompon ! ») au lieu
-   * d'une fenêtre qui le cache. Plusieurs niveaux d'un coup : une fenêtre par niveau, à la suite.
+   * ⭐ Un niveau de plus : annoncé un instant après ce qui l'a fait gagner (LEVEL_UP_DELAY), pour qu'on voie d'abord
+   * l'achat ou le soin (l'animal acheté qui arrive, « Tu as adopté Pompon ! ») au lieu d'une fenêtre qui le cache.
+   * unlocked : [{ key, name }], ce que ce niveau débloque.
    */
-  levelUp(level, names) {
-    const msg = names ? t('levelUp', { n: level, names }) : t('levelUpPlain', { n: level });
-    (this.levelQueue ??= []).push(msg);
+  levelUp(level, unlocked = []) {
+    (this.levelQueue ??= []).push({ level, unlocked });
     clearTimeout(this.levelTimer);
     this.levelTimer = setTimeout(() => this.flushLevelUps(), LEVEL_UP_DELAY);
   }
 
-  /** Montre les passages de niveau en attente (voir levelUp). */
+  /** Montre les passages de niveau en attente (voir levelUp) : une seule carte, même pour plusieurs niveaux d'un coup. */
   flushLevelUps() {
     clearTimeout(this.levelTimer);
     this.levelTimer = null;
@@ -1013,14 +1013,19 @@ export class UI {
     const list = (this.levelQueue ?? []).splice(0);
     if (!list.length || !this.game?.running) return;
     audio.ui('levelUp');
+    const level = Math.max(...list.map((up) => up.level));
+    const unlocked = list.flatMap((up) => up.unlocked);
     // Une fenêtre est ouverte (résultats d'un concours…), une activité est en cours (reprise de dressage,
     // parcours : la fenêtre cachait la carrière et mettait les résultats en attente) ou un panneau est ouvert
     // (on est retourné à l'animalerie juste après un achat : la fenêtre arrivait par-dessus) : en bulle.
-    const quiet = this.modalOpen || !!this.panel || !!this.game.activities?.active || !!this.game.groundwork?.active;
-    for (const msg of list) {
-      if (quiet) this.toast(msg, 8000); // (le texte commence déjà par ⭐)
-      else this.alert(msg); // (la deuxième attend que l'on ferme la première, voir showModal)
-    }
+    const isQuiet = this.modalOpen || !!this.panel || !!this.game.activities?.active || !!this.game.groundwork?.active;
+    if (!isQuiet) return this.levelCard(level, unlocked);
+    const names = unlocked.map((u) => u.name).join(', ');
+    this.toast(names ? t('levelUp', { n: level, names }) : t('levelUpPlain', { n: level }), 8000); // (le texte commence par ⭐)
+  }
+
+  levelCard(level, unlocked) {
+    showLevelCard(this, level, unlocked);
   }
 
   // ------------------------------------------------------------ notifications

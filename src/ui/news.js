@@ -1,7 +1,7 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Quinze listes : jusqu'à quatorze
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Seize listes : jusqu'à quinze
 // versions en une nuit ; avec moins, une partie ne voyait jamais les croisements de races.)
 
 import { h } from './dom.js';
@@ -10,9 +10,18 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval35';
+export const NEWS_ID = 'cheval36';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🤚', key: 'pictureMenu', since: 36 }, // le menu d'un animal en images, sur téléphone (animalMenu.js)
+  { icon: '🏇', key: 'realMount', horse: true, since: 36 }, // il monte et descend de cheval pour de vrai (mountMove.js)
+  { icon: '⭐', key: 'levelCard', since: 36 }, // la carte de chaque niveau, et ce qu'il débloque (levelCard.js)
+  { icon: '✈️', key: 'tripPhotos', since: 36 }, // onze photos des lieux dans « Voyager »
+  { icon: '🐾', key: 'realPrints', since: 36, look: true }, // l'empreinte de chaque animal : neige, sable, terre (trackShapes.js)
+  { icon: '🐶', key: 'curledUp', since: 36, look: true }, // chiens endormis en boule, queues et poitrails, regard des chats
+  { icon: '🎥', key: 'clearView', since: 36, look: true }, // arbres et murs s'effacent devant la joueuse (treeVeil.js, seeThrough.js)
+  { icon: '📱', key: 'sharpPhone', since: 36, look: true }, // image plus nette sur un téléphone qui suit (phoneSharpness.js)
+  { icon: '👥', key: 'variedPeople', since: 36, look: true }, // visiteurs et clients tous différents, bombe des élèves
   { icon: '🐾', key: 'followMe', since: 35 }, // « Me suivre » marche de nouveau avec toutes les espèces (Leading.js)
   { icon: '🎥', key: 'calmView', since: 35, look: true }, // la vue ne tourne plus sans fin, joystick tiré vers soi (cameraFollow.js)
   { icon: '🌳', key: 'sunnyLeaves', since: 34, look: true }, // plus de reflet blanc sur les feuilles à contre-jour (treeMaterial.js)
@@ -124,7 +133,7 @@ export const NEWS = [
 const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 
 /** Les nouveautés venues après la liste vue seen (au plus celles des RECENT_LISTS dernières listes). */
-const RECENT_LISTS = 15;
+const RECENT_LISTS = 16;
 export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - RECENT_LISTS));
 
 /** Au plus MAX_LINES nouveautés : celles à jouer d'abord, puis les retouches de l'image (look), s'il reste de la place. */

@@ -26,8 +26,12 @@ import { prepareRiderFit, fitRider, seatOnSaddle, releaseRiderFit } from './mode
 import { leadCap } from '../sim/leading.js'; // 🐴 au pas du cheval qu'on mène
 import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
+import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
+import { RideSettle } from './rideSettle.js';
+import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
+import { leaveSeat, mountDown, mountUp } from './mountMove.js'; // 🐎 le geste de monter et de descendre
 const TAU = Math.PI * 2; // (un tour de foulée)
 
 const WALK = 3.2;
@@ -226,8 +230,9 @@ export class Player {
     this.heading = Math.PI;
   }
 
-  /** Monter à cheval : l'avatar s'assoit sur le dos de l'animal. */
-  ride(entity) {
+  /** Monter à cheval, tout de suite ; gesture : on voit l'avatar mettre le pied à l'étrier et s'asseoir (mountMove.js). */
+  ride(entity, { gesture = false } = {}) {
+    const from = { at: this.root.position.clone(), heading: this.heading };
     this.mount = entity;
     // En selle, on part au pas (boutons d'allure : src/ui/UI.js ; touches 0 1 2 3 : Game.onKey).
     this.gait = 'walk';
@@ -253,6 +258,7 @@ export class Player {
     this.root.rotation.y = this.heading;
     if (entity.root) entity.root.rotation.y = this.heading;
     this.seat();
+    this.mountMove = gesture ? mountUp(this, from) : null;
   }
 
   /**
@@ -262,6 +268,7 @@ export class Player {
    */
   seat() {
     const a = this.avatar;
+    this.mountMove?.undo(a); // (en plein geste : droit, avant de le mesurer)
     const e = this.mount;
     const md = e.model;
     const sc = e.scale;
@@ -361,8 +368,9 @@ export class Player {
   updateReins(m) {
     const { reins, neckRope } = m.gearGroup?.userData ?? {};
     const inRope = ridesInNeckRope(m.data);
-    const R = inRope ? null : reins;
-    this.holdNeckRope(inRope ? neckRope : null);
+    const isHeld = !this.mountMove?.isClimbing; // (elle monte encore : elles se dressaient toutes seules au-dessus du garrot)
+    const R = inRope || !isHeld ? null : reins;
+    this.holdNeckRope(inRope && isHeld ? neckRope : null);
     if (!R) {
       if (this.reins) this.reins.visible = false;
       return;
@@ -416,6 +424,7 @@ export class Player {
     if (this.mount && this.sideSaddle) sideSaddlePose(this.avatar, this.sideSaddle, !!this.fit);
     if (this.mount && this.ride0 && this.mount.gearGroup?.userData.reins?.oneHand) holdWithOneHand(this.avatar, this.reinHand !== undefined);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
+    this.mountMove?.draw(this); // (avant les rênes : elles suivent ses mains)
     if (this.mount && (this.reins?.visible || this.heldRope?.visible)) this.updateReins(this.mount);
   }
 
@@ -500,9 +509,12 @@ export class Player {
     a.root.updateMatrixWorld(true);
   }
 
-  dismount() {
+  /** Descendre, tout de suite ; gesture : on voit l'avatar repasser la jambe et se laisser glisser (mountMove.js). */
+  dismount({ gesture = false } = {}) {
     const e = this.mount;
     if (!e) return null;
+    const from = gesture && !this.mountMove ? leaveSeat(this) : null;
+    this.mountMove?.undo(this.avatar);
     this.stopGrazing();
     if (this.reins) this.reins.visible = false;
     this.heldRope?.release();
@@ -528,6 +540,7 @@ export class Player {
     this.root.position.add(side);
     this.world.resolveCollisions(this.root.position);
     this.root.position.y = this.world.heightAt(this.root.position.x, this.root.position.z);
+    this.mountMove = from ? mountDown(this, from) : null;
     return e;
   }
 
@@ -723,6 +736,7 @@ export class Player {
   }
 
   update(dt, ctrl, camYaw, firstPerson) {
+    this.mountMove?.step(dt, this);
     // scripted : déplacé par le jeu (on fait monter un cheval dans le van, src/game/Vehicle.js) ; on anime seulement la marche.
     if (this.scripted) {
       this.root.rotation.y = this.heading;
@@ -1083,6 +1097,14 @@ export class Player {
 }
 
 /**
+ * L'angle (rad) dont la caméra regarde vers le bas, à pied (la joueuse le change en glissant le doigt ; à cheval, ce
+ * réglage s'ajoute à RIDE_CAM.pitch). À 0,35, le sol remplissait un téléphone debout ; ici, le ciel et les collines
+ * prennent le tiers du haut, et on voit encore par-dessus les barrières.
+ */
+export const WALK_PITCH = 0.2;
+/** Sur un écran en hauteur, à pied, elle vise un peu au-dessus de lui (part de la distance) : plus de ciel, moins de sol. */
+const LOOK_UP = 0.045;
+/**
  * Caméra à cheval (3e personne), au téléphone en hauteur comme en largeur : de trois quarts arrière, du côté droit du
  * cheval, assez bas, qui vise devant la selle. La tête et l'encolure sortent à droite de la cavalière (de dos ou à
  * gauche, elle les cachait : on ne voyait qu'une oreille) ; la croupe et les postérieurs restent au-dessus du joystick,
@@ -1099,10 +1121,11 @@ export class Player {
  * (Réglages cherchés sur des chevaux mesurés dans le jeu, du Falabella au Percheron, au pas et au galop, et un modèle
  * de la cavalière : tête dégagée d'au moins 12 cm, cheval entier dans la zone libre de l'écran, tête hors du bouton
  * « ⬆️ Debout » du trot enlevé (et « Bravo », « Saute », au même endroit), tête la plus grande possible.)
- * shift : sur un écran en hauteur, la visée glisse à droite de shift × la distance (le cheval glisse à gauche, ≈ 6 % de
- * la largeur) : dans un virage, la tête du Percheron passait sous la colonne des allures (Arrêt, Pas, Trot, Galop).
+ * shift : sur un écran en hauteur, la visée glisse vers la colonne des allures (Arrêt, Pas, Trot, Galop) de shift × la
+ * distance, et le cheval s'en éloigne. Joystick à gauche (left) : la colonne est à droite, la tête du Percheron y
+ * passait dans un virage ; joystick à droite (right) : elle est à gauche, et couvrait la croupe et la queue.
  */
-export const RIDE_CAM = { az: 0.75, azSmall: 1.2, slack: 0.1, slackOut: 0.15, pitch: 0.14, near: 2, nearWide: 1.2, far: 5, ahead: 0.3, aimK: 0.34, shift: 0.035 };
+export const RIDE_CAM = { az: 0.75, azSmall: 1.2, slack: 0.1, slackOut: 0.15, pitch: 0.14, near: 2, nearWide: 1.2, far: 5, ahead: 0.3, aimK: 0.34, shift: { left: 0.035, right: -0.05 } };
 /**
  * Caméra à cheval pendant une séance où l'on dirige son cheval vers des repères (saut d'obstacles, leçon, dressage,
  * balade : rig.course, posé par Game.frame) : il faut voir ce qui arrive devant. La caméra de balade (RIDE_CAM, de
@@ -1146,6 +1169,7 @@ export const FOLLOW_CAM = { az: 0.55, aimY: 0.9, near: 2.5, far: 3.3, sep: 0.7, 
 export const RIDER_EYE = 1.15;
 // (vecteurs de travail du cadrage, voir CameraRig.focus)
 const _pv = new THREE.Vector3();
+const _nv = new THREE.Vector3();
 const _sv = new THREE.Vector3();
 const _lv = new THREE.Vector3();
 const _rv = new THREE.Vector3();
@@ -1310,8 +1334,15 @@ export function restorePhotoCamera(cam, saved) {
 const NO_FEEL = { fov: 0, pull: 0, lift: 0, aim: 0, lean: 0 };
 const NEAR = { close: 0.1, ride: 1.5, margin: 0.7 };
 const AIM_RATE = 14;
+const WATCHED = { walk: 0.15, ride: 0.6 }; // (m) demi-largeur du sujet : elle, ou son cheval (× sa taille)
 const CAM_JUMP = 6; // (m)
-const CAM_CLOSEST = 0.7; // (m) la caméra la plus proche du personnage quand un bâtiment est juste derrière
+const CAM_CLOSEST = 1.5; // (m) la caméra la plus proche du personnage quand un bâtiment est juste derrière
+// (part/s) Devant un mur, elle s'approche vite et recule doucement ; elle contourne une bête sans se presser.
+const CLEAR = { closer: 12, back: 2.5, wall: 5, beast: 2.2 };
+const ASIDE_KEPT = 0.08; // (rad) : décalée de plus que ça, elle garde son côté
+const SILL = 1.55; // (m) au-dessus du sol : ce qui est plus bas ne la gêne pas
+const WALL_SLACK = 0.3; // (m) sur le pas d'une porte, elle se met au ras de la façade
+const SOON = 0.35; // (s) : elle s'approche déjà pour l'endroit où le personnage sera bientôt (le coin d'un bâtiment)
 
 /**
  * La distance (m) sous laquelle la caméra montée ne dessine rien : assez pour effacer un poteau devant l'objectif, jamais
@@ -1327,12 +1358,18 @@ export class CameraRig {
   constructor(camera) {
     this.camera = camera;
     this.yaw = Math.PI;
-    this.pitch = 0.35;
+    this.pitch = WALK_PITCH;
     this.fpPitch = 0;
     this.dist = 7;
     this.mode = 'third';
     this.pos = new THREE.Vector3();
     this.aimAt = new THREE.Vector3();
+    this.watched = { at: this.aimAt, wide: WATCHED.walk }; // (ce qu'un arbre ne doit pas cacher : models/treeVeil.js)
+    this.beasts = null; // (les animaux du lieu, posés par Game : ils ne doivent pas la cacher)
+    // (devant un mur ou une bête : cameraClear.js) de combien elle s'est approchée (m) et décalée (rad)
+    this.short = 0;
+    this.aside = 0;
+    this.settle = new RideSettle(); // (en selle, elle passe derrière le cheval : rideSettle.js)
   }
 
   update(dt, ctrl, player, world) {
@@ -1347,6 +1384,8 @@ export class CameraRig {
     const mount = player.mount;
     const sc = mount?.scale ?? 1;
     const riding = mount && this.mode === 'third' ? 1 : 0;
+    if (!riding || !this.idleLook) this.settle.stop(); // (le doigt sur la vue : elle est à lui)
+    if (this.settle.isOn) this.yaw += wrapAngle(player.heading - this.yaw) * this.settle.step(dt);
     this.ride = (this.ride ?? 0) + (riding - (this.ride ?? 0)) * Math.min(1, dt * 2);
     // (séance à cheval vers des repères : COURSE_CAM, en fondu ; rig.course, remis à zéro après usage)
     const course = riding && this.course ? 1 : 0;
@@ -1424,22 +1463,26 @@ export class CameraRig {
     const azWant = mount && this.mode === 'third' ? rideAz : follow ? FOLLOW_CAM.az * (this.followSide ?? 1) : 0;
     this.azOff = (this.azOff ?? 0) + (azWant - (this.azOff ?? 0)) * Math.min(1, dt * (follow ? 1.5 : 3));
     let off = this.azOff;
-    if (mount && azWant && this.idleLook > 1.5) {
+    const isHeld = !!mount && !!azWant && this.idleLook > 1.5 && !this.settle.isOn;
+    if (isHeld) {
       // (pas lissé : le cheval tourne vite, jusqu'à 3 rad/s ; la position de la caméra, elle, est lissée plus bas)
       const lag = wrapAngle(this.yaw - player.heading);
       const rel = lag + off;
-      if (rel < azWant - RIDE_CAM.slack) off = azWant - RIDE_CAM.slack - lag;
-      else if (rel > azWant + RIDE_CAM.slackOut) off = azWant + RIDE_CAM.slackOut - lag;
+      const near = THREE.MathUtils.clamp(rel, azWant - RIDE_CAM.slack, azWant + RIDE_CAM.slackOut);
+      if (near !== rel && !this.wasHeld) this.settle.start(); // (la vue lâchée loin de lui : elle le rejoint)
+      else off = near - lag;
     }
+    // (le doigt reprend la vue en plein virage : elle part d'où elle est)
+    if (mount && this.wasHeld && !this.idleLook) this.yaw += this.heldOff;
+    this.wasHeld = isHeld && !this.settle.isOn;
+    this.heldOff = off - this.azOff;
     // (à cheval, l'angle vient avec ride ; à pied, il s'éteint de lui-même avec azOff)
     let camYaw = this.yaw + (mount ? off * ride : off);
     // Angle de vue et distance : ceux de la joueuse à pied ; à cheval, ceux de RIDE_CAM (le réglage de la joueuse,
     // pincer et glisser, s'y ajoute).
-    const ridePitch = THREE.MathUtils.clamp(RIDE_CAM.pitch + this.pitch - 0.35, 0.02, 1.1);
+    const ridePitch = THREE.MathUtils.clamp(RIDE_CAM.pitch + this.pitch - WALK_PITCH, 0.02, 1.1);
     const basePitch = this.pitch + (ridePitch - this.pitch) * ride;
     const rideDist = rideDistance(sc, this.camera.aspect) + (this.dist - 7) * 0.6 + feel.pull;
-    // Si un mur se trouve entre la caméra et le joueur, la caméra monte pour regarder
-    // par-dessus (au lieu de se coller au mur) ; en dernier recours, elle se rapproche.
     let dist = this.dist + (Math.max(1.5, rideDist) - this.dist) * ride;
     // Animal mené à cadrer avec le joueur (concours de beauté : rig.frameWith) : on vise entre eux deux, un peu
     // plus loin, plus encore sur un écran en hauteur (avant, le cheval était coupé au bord de l'écran).
@@ -1455,47 +1498,6 @@ export class CameraRig {
       target.y += (Math.min(target.y, q.y) - target.y) * this.frameAmt;
       dist += this.frameAmt * (gap * 0.8 + (this.camera.aspect < 0.8 ? 1.6 : 0.4));
     }
-    const blocked = (pitch, d, yaw = camYaw) => {
-      const b = _sv.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-      for (let i = 1; i <= 12; i++) {
-        const q = _pv.copy(target).addScaledVector(b, (d * i) / 12);
-        if (world.insideBuilding(q.x, q.y, q.z)) return true;
-      }
-      return false;
-    };
-    // À cheval le long d'un mur (écurie, maison) : la caméra revient vers l'arrière du cheval jusqu'à ne plus entrer
-    // dans le bâtiment (avant de monter ou de se rapprocher) ; lissé.
-    let sideF = 1;
-    if ((ride > 0.001 || !mount) && Math.abs(off) > 0.01) {
-      for (let i = 8; i >= 0; i--) {
-        sideF = i / 8;
-        if (!blocked(basePitch, dist, this.yaw + (mount ? off * ride : off) * sideF)) break;
-      }
-    }
-    this.sideF = (this.sideF ?? sideF) + (sideF - (this.sideF ?? sideF)) * Math.min(1, dt * 6);
-    camYaw = this.yaw + (mount ? off * ride : off) * Math.min(sideF, this.sideF);
-    if (blocked(basePitch, dist)) {
-      let pitch = basePitch;
-      while (pitch < 1.35 && blocked(pitch, dist)) pitch += 0.1;
-      if (!blocked(pitch, dist)) {
-        this.autoPitch = pitch;
-      } else {
-        this.autoPitch = basePitch;
-        // (jamais dans le bâtiment : tout près du personnage s'il le faut — dos à une porte, le mur est à 1 m)
-        let free = CAM_CLOSEST;
-        for (let i = 12; i >= 1; i--) {
-          if (!blocked(basePitch, (dist * i) / 12)) {
-            free = (dist * i) / 12;
-            break;
-          }
-        }
-        dist = free;
-      }
-    } else {
-      this.autoPitch = basePitch;
-    }
-    this.curPitch = (this.curPitch ?? basePitch) + (this.autoPitch - (this.curPitch ?? basePitch)) * Math.min(1, dt * 4);
-    const back = new THREE.Vector3(-Math.sin(camYaw) * Math.cos(this.curPitch), Math.sin(this.curPitch), -Math.cos(camYaw) * Math.cos(this.curPitch));
     // Cadrage demandé pour cette image (this.focus, remis à zéro après usage) : « pair » — la joueuse et son chien en
     // laisse ensemble (viser entre les deux, reculer selon l'écart) ; « shot » — plan rapproché sur un animal (tour du
     // spectacle, photo du podium : de trois quarts ou de face, à quelques mètres), en fondu à l'aller et au retour.
@@ -1516,12 +1518,34 @@ export class CameraRig {
       const far = (FOLLOW_CAM.near + FOLLOW_CAM.far * ps + FOLLOW_CAM.sep * Math.min(5, sep)) * (this.camera.aspect < 0.8 ? FOLLOW_CAM.tall : 1);
       dist += (Math.min(2.4, sep * 0.9) * (1 - s2) + (far - dist) * s2) * this.pairK;
     }
+    const blocked = (pitch, d, yaw = camYaw) => {
+      const b = _sv.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      for (let i = 1; i <= 12; i++) {
+        const q = _pv.copy(target).addScaledVector(b, (d * i) / 12);
+        if (world.insideBuilding(q.x, q.y, q.z)) return true;
+      }
+      return false;
+    };
+    // À cheval le long d'un mur (écurie, maison) : la caméra revient vers l'arrière du cheval jusqu'à ne plus entrer
+    // dans le bâtiment (avant de monter ou de se rapprocher) ; lissé.
+    let sideF = 1;
+    if ((ride > 0.001 || !mount) && Math.abs(off) > 0.01) {
+      for (let i = 8; i >= 0; i--) {
+        sideF = i / 8;
+        if (!blocked(basePitch, dist, this.yaw + (mount ? off * ride : off) * sideF)) break;
+      }
+    }
+    this.sideF = (this.sideF ?? sideF) + (sideF - (this.sideF ?? sideF)) * Math.min(1, dt * 6);
+    camYaw = this.yaw + (mount ? off * ride : off) * Math.min(sideF, this.sideF);
     if (mount && ride > 0.001 && cam.aspect < 0.8) {
-      // (à droite de l'écran : la colonne des allures ; le cheval glisse un peu à gauche — RIDE_CAM.shift)
-      const k = RIDE_CAM.shift * dist * ride * (1 - ck);
+      const k = RIDE_CAM.shift[shownHand()] * dist * ride * (1 - ck); // (loin de la colonne des allures)
       target.x -= Math.cos(camYaw) * k;
       target.z += Math.sin(camYaw) * k;
     }
+    // (un mur : pas sous SILL, d'où l'on voit par-dessus un muret et le bas des murs d'une pièce vue en coupe)
+    const isWall = (q, slack) => world.insideBuilding(q.x, Math.max(q.y, p.y + SILL), q.z, slack);
+    const back = this.clearView({ dt, isWall, target, camYaw, pitch: basePitch, dist, grow: ride * sc, beasts: mount || follow ? null : this.beasts, heading: player.speed > 0.5 ? player.heading : camYaw, speed: Math.max(0, player.speed ?? 0) });
+    dist -= this.short;
     dist = Math.min(dist, world.roomBehind?.(target, back) ?? dist); // (elle sort d'un bâtiment : jamais derrière le mur du fond)
     const want = target.clone().addScaledVector(back, dist);
     // Décor qui coupe la vue (concours de beauté : arche d'arrivée, panneau du terrain, cabane du jury, barrières —
@@ -1544,13 +1568,14 @@ export class CameraRig {
     this.shotK = (this.shotK ?? 0) + ((f?.shot ? 1 : 0) - (this.shotK ?? 0)) * Math.min(1, dt * 2.5);
     if (f?.shot) this.shot = f.shot;
     let aim = target;
+    if (cam.aspect < 0.8) aim = _lv.copy(target).setY(target.y + LOOK_UP * dist * (1 - ride) * (1 - this.frameAmt) * (1 - this.pairSide));
     if (ck > 0.001) {
       // (séance : derrière le cheval, un peu à droite, le regard loin devant — coursePose)
       coursePose(p, this.yaw, sc, seatOf(player), cam.aspect, _cv, _ca, player.handling?.view);
       const g2 = world.heightAt(_cv.x, _cv.z) + 0.4;
       if (_cv.y < g2) _cv.y = g2;
       want.lerp(_cv, ck);
-      aim = _lv.copy(target).lerp(_ca, ck);
+      aim = _lv.copy(aim).lerp(_ca, ck);
     }
     if (this.shotK > 0.001 && this.shot) {
       const s = this.shot;
@@ -1561,14 +1586,56 @@ export class CameraRig {
     }
     const snap = this.pos.lengthSq() === 0 || this.pos.distanceToSquared(want) > CAM_JUMP * CAM_JUMP; // (déplacé d'un coup)
     this.pos.lerp(want, this.pos.lengthSq() === 0 ? 1 : Math.min(1, dt * 10));
+    if (this.shotK < 0.01 && ck < 0.01) this.leaveWalls(target, want, isWall);
     cam.position.copy(this.pos);
     cam.position.y += feel.lift;
     // À pied, le regard rejoint le personnage en douceur quand il part, s'arrête ou tourne (à cheval : l'élan du cheval suffit).
     if (mount || snap) this.aimAt.copy(aim);
     else this.aimAt.lerp(aim, 1 - Math.exp(-AIM_RATE * dt));
+    this.watched.wide = WATCHED.walk + (WATCHED.ride * sc - WATCHED.walk) * ride;
     cam.lookAt(_rv.copy(this.aimAt).setY(this.aimAt.y + feel.aim));
     cam.rotateZ(feel.lean);
     this.setNear(mount && this.mode === 'third' ? rideNear(cam.position.y - world.heightAt(cam.position.x, cam.position.z), this.curPitch, cam.fov) * ride : NEAR.close);
+  }
+
+  /**
+   * La direction de la caméra (depuis target) qui montre le personnage : devant les murs, à côté d'une grande bête
+   * arrêtée là (cameraClear.js) ; this.short : de combien de mètres elle s'est approchée. Tout est lissé.
+   */
+  clearView({ dt, isWall, target, camYaw, pitch, dist, grow, beasts, heading, speed }) {
+    const isInside = (slack, from = target) => (p, aside, away) => {
+      const flat = Math.cos(p) * away;
+      return isWall(_pv.set(from.x - Math.sin(camYaw + aside) * flat, from.y + Math.sin(p) * away, from.z - Math.cos(camYaw + aside) * flat), slack);
+    };
+    // (le côté où elle est déjà ; sinon celui d'où l'on voit le personnage de dos, s'il marche)
+    const side = Math.abs(this.aside) > ASIDE_KEPT ? Math.sign(this.aside) : Math.sign(wrapAngle(heading - camYaw));
+    const wanted = { pitch, dist, grow, side };
+    let spot = clearSpot(wanted, isInside(0));
+    if (spot.dist < CAM_CLOSEST) spot = clearSpot(wanted, isInside(WALL_SLACK));
+    if (speed > 0.5) {
+      const ahead = roomBack(speed * SOON, (d) => isWall(_pv.set(target.x + Math.sin(heading) * d, target.y, target.z + Math.cos(heading) * d)));
+      const soon = clearSpot(wanted, isInside(0, _nv.set(target.x + Math.sin(heading) * ahead, target.y, target.z + Math.cos(heading) * ahead)));
+      if (soon.dist < spot.dist && soon.dist > CAM_CLOSEST) spot = soon;
+    }
+    let { aside } = spot;
+    if (!aside && beasts) aside = dodgeBeasts(beasts, { from: target, yaw: camYaw, pitch: spot.pitch, dist: spot.dist }, side || 1);
+    const short = dist - spot.dist;
+    const isArriving = this.pos.lengthSq() === 0;
+    const ease = (from, to, rate) => (isArriving ? to : from + (to - from) * Math.min(1, dt * rate));
+    this.short = ease(this.short, short, short > this.short ? CLEAR.closer : CLEAR.back);
+    this.aside = ease(this.aside, aside, spot.aside ? CLEAR.wall : CLEAR.beast);
+    this.curPitch = ease(this.curPitch ?? pitch, spot.pitch, CLEAR.wall);
+    const yaw = camYaw + this.aside;
+    return new THREE.Vector3(-Math.sin(yaw) * Math.cos(this.curPitch), Math.sin(this.curPitch), -Math.cos(yaw) * Math.cos(this.curPitch));
+  }
+
+  /** La place réelle, après le glissement : si un mur la sépare du personnage, elle revient devant lui, ou saute à sa place. */
+  leaveWalls(target, want, isWall) {
+    const away = this.pos.distanceTo(target);
+    const room = roomBack(away, (d) => isWall(_pv.lerpVectors(target, this.pos, d / away), WALL_SLACK));
+    if (room >= away) return;
+    if (room < CAM_CLOSEST && want.distanceTo(target) > room) this.pos.copy(want); // (jamais collée à son visage)
+    else this.pos.lerpVectors(target, this.pos, room / away);
   }
 
   /** À cheval, un poteau ou une lice collés à l'objectif sont coupés au lieu de boucher l'écran (rideNear). */
@@ -1580,9 +1647,14 @@ export class CameraRig {
     cam.updateProjectionMatrix();
   }
 
+  /** Elle passe une porte (un voile noir le cache) : la caméra est tout de suite à sa place, sans traverser le mur. */
+  cut() {
+    this.pos.set(0, 0, 0);
+  }
+
   /** Après un voyage : la caméra se replace sans glisser à travers la carte, ni vers l'animal qu'elle cadrait là-bas. */
   reset() {
-    this.pos.set(0, 0, 0);
+    this.cut();
     this.pairK = 0;
     this.shotK = 0;
     this.frameAmt = 0;

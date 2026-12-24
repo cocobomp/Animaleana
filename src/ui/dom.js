@@ -59,9 +59,15 @@ export const isDesk = () => typeof matchMedia === 'function' && matchMedia('(poi
  */
 export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** La couleur d'une jauge : verte, orange sous 60, rouge sous 30. */
+export function barLevel(v) {
+  if (v >= 60) return 'good';
+  return v >= 30 ? 'mid' : 'low';
+}
+
 export function bar(label, value, kind = '') {
   const v = Math.round(value);
-  const level = v >= 60 ? 'good' : v >= 30 ? 'mid' : 'low';
+  const level = barLevel(v);
   return h('div', { class: `bar ${kind}` },
     h('span', { class: 'bar-label' }, label),
     h('span', { class: 'bar-track' }, h('span', { class: `bar-fill ${level}`, style: { width: `${v}%` } })),

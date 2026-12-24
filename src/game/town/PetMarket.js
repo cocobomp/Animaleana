@@ -250,7 +250,6 @@ export class PetMarket {
     if (!this.building) this.leave();
     this.home.update(dt);
     this.bag.update(dt);
-    if (isInside) this.building.model.host.update(dt);
     if (!this.shelf) return;
     if (!isInside) {
       this.close();

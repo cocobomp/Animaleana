@@ -10,11 +10,13 @@
 
 import * as THREE from 'three';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
+import { castPerson, freshSeed } from './models/avatarCast.js'; // (qui joue ce visiteur, et la couleur de son haut)
 import { disposeModel } from './models/animalModel.js';
 import { tagSprite } from './tagSprite.js';
 import { nameTagTexture, talkTexture } from './textures.js';
-import { navTarget } from './nav.js';
+import { walkStep } from './arriveWalk.js'; // (leur marche jusqu'à la ferme)
 import { AnimalEntity } from './AnimalEntity.js';
+import { UNDER_HELMET, lendHelmet } from './riderHelmet.js';
 import {
   clientState, shouldVisitorArrive, scheduleNextVisit, createVisit, setVisitor, acceptVisit, refuseVisit,
   visitorExpired, clearVisitor, clientAnimals, isPickupDue, completeClient, advanceClientDays, noteCure,
@@ -30,6 +32,7 @@ import { showRequest, showResult } from '../ui/clients.js';
 import { showCareerOffer } from '../ui/careers.js';
 import { t, ta } from '../i18n.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
+import { HELLO_NEAR, HelloWave, bearingOf, turnToSee } from './helloWave.js'; // 👋
 
 // Le chemin des visiteurs : ils arrivent par la route à l'est, passent entre le refuge et le
 // vétérinaire, et s'arrêtent dans la cour, près de la maison. (GATE et WAY : aussi la route des
@@ -45,6 +48,7 @@ const CAREER_AFTER_RIDE = 8000; // ms après la descente de cheval (le petit mot
 /** Le chemin des visiteurs (réutilisé par les maîtres de l'éducateur canin, src/game/DogTrainer.js). */
 export const VISITOR_PATH = { GATE, WAY, MEET };
 
+const CLIENT_RUN = 3.6; // (m/s : il trottine de loin et finit au pas, src/game/arriveWalk.js)
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xa63a1f, 0x9a9a9a];
 const TOPS = [0xd9643a, 0x3f7cc4, 0x7a4b8f, 0x2f8f6b, 0xc43f6a, 0xe0b030];
@@ -56,18 +60,22 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.owner = owner;
     const seed = owner.seed ?? 0;
     const female = owner.sex === 'f';
+    const isChild = owner.body === 'child'; // (un petit élève)
     const styles = female ? ['ponytail', 'long', 'curly', 'bun', 'braid'] : ['short', 'curly', 'bald'];
+    const hairStyle = styles[seed % styles.length];
     this.avatar = buildAvatar({
       skin: SKINS[seed % SKINS.length],
       hair: HAIRS[Math.floor(seed / 7) % HAIRS.length],
-      hairStyle: styles[seed % styles.length],
+      hairStyle,
       top: TOPS[Math.floor(seed / 3) % TOPS.length],
       bottom: seed % 2 ? 0x5a4a6a : 0x3a3f4a,
       shoes: 0x3b2a20,
       hat: !female && seed % 3 === 0,
-      character: owner.character, // (un personnage choisi ; sinon, d'après l'apparence)
-      body: owner.body ?? (female ? 'woman' : 'man'), // un enfant (petit élève) : owner.body = 'child'
+      ...(owner.character ? { character: owner.character } : castPerson({ sex: owner.sex, isChild, seed }, game.profile?.avatar?.character)),
+      body: owner.body ?? (female ? 'woman' : 'man'),
+      ...(owner.isRiding ? UNDER_HELMET : {}), // (un élève sur son cheval : src/game/TeachSession.js)
     });
+    if (owner.isRiding) lendHelmet(this.avatar, { seed, hairStyle });
     this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
     this.root = new THREE.Group();
@@ -92,7 +100,8 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.speed = 0;
     this.phase = 0;
     this.time = Math.random() * 10;
-    this.waving = false;
+    this.waving = false; // il attend la joueuse : il lui dit bonjour quand elle est près
+    this.hello = new HelloWave(seed % 2);
     game.scene.add(this.root);
   }
 
@@ -115,50 +124,50 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.heading = Math.atan2(x - p.x, z - p.z);
   }
 
+  /** Arrêté près de la joueuse, il la regarde ; s'il l'attend, il lui dit bonjour. Renvoie de quel côté elle est (rad). */
+  seePlayer(dt) {
+    const { position } = this.game.player;
+    const distance = this.position.distanceTo(position);
+    const isStill = !this.path.length && this.speed < 0.3;
+    this.hello.update(dt, this.waving && isStill, distance);
+    if (!isStill) this.hello.stop();
+    if (!isStill || distance > HELLO_NEAR) return 0;
+    return this.waving || this.hello.isOn ? turnToSee(this, position, dt) : bearingOf(position, this.position, this.heading);
+  }
+
+  /** Le prochain point de son chemin ; null : arrivé (onArrive, une fois) ou à l'instant sur un point. */
+  nextStop() {
+    const [goal] = this.path;
+    if (!goal || Math.hypot(goal.x - this.position.x, goal.z - this.position.z) >= 0.7) return goal ?? null;
+    this.path.shift();
+    if (!this.path.length) {
+      const fn = this.onArrive;
+      this.onArrive = null;
+      fn?.();
+    }
+    return null;
+  }
+
+  /** Ce qu'il lui restera à marcher une fois au prochain point (m) : il ne ralentit qu'à la fin du chemin. */
+  wayAfterNext() {
+    return this.path.reduce((sum, stop, i) => (i ? sum + stop.distanceTo(this.path[i - 1]) : 0), 0);
+  }
+
   update(dt) {
     this.time += dt;
     const p = this.root.position;
-    let targetSpeed = 0;
-    if (this.path.length) {
-      const goal = this.path[0];
-      const d = Math.hypot(goal.x - p.x, goal.z - p.z);
-      if (d < 0.7) {
-        this.path.shift();
-        if (!this.path.length) {
-          const fn = this.onArrive;
-          this.onArrive = null;
-          fn?.();
-        }
-      } else {
-        targetSpeed = d > 10 ? 3.6 : 2.2;
-        const way = navTarget(p, goal);
-        const want = Math.atan2(way.x - p.x, way.z - p.z);
-        let diff = want - this.heading;
-        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-        this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 6);
-      }
-    }
-    this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 6);
-    if (this.speed > 0.02) {
-      p.x += Math.sin(this.heading) * this.speed * dt;
-      p.z += Math.cos(this.heading) * this.speed * dt;
-      this.game.world.resolveCollisions(p, 0.35);
-    }
+    walkStep(this, this.nextStop(), { dt, world: this.game.world, run: CLIENT_RUN, beyond: this.wayAfterNext() });
     p.y = walkHeight(this, this.game.world, p, dt);
     this.root.rotation.y = this.heading;
     // Marche articulée, puis la vie (respiration, regard, gestes d'attente, chacun à son rythme).
     this.phase += stridePhase(this.speed, dt);
-    const wave = this.waving && this.speed < 0.3;
     animateAvatarWalk(this.avatar, this.phase, this.speed);
     const o = this.lifeOpts;
     o.speed = this.speed;
-    o.busy = wave;
+    o.busy = this.hello.isOn;
+    o.face = this.seePlayer(dt);
     updateAvatarLife(this.avatar, dt, o);
-    if (wave) {
-      // Coucou : bras levé, la main se balance.
-      this.avatar.arms[0].rotation.set(0, 0, 2.5 + Math.sin(this.time * 6) * 0.35);
-      this.avatar.elbows[0].rotation.set(-0.35, 0, 0);
-    }
+    this.hello.pose(this.avatar);
     if (this.bubble.visible) this.bubble.position.y = 2.75 + Math.sin(this.time * 3) * 0.08;
     this.tag.visible = p.distanceTo(this.game.player.position) < 18;
   }
@@ -333,6 +342,7 @@ export class Clients {
       return null;
     }
     const visit = createVisit(p, { day: g.day, clock: p.clock, place: p.place, species: this.speciesHere() }, Math.random, kind);
+    visit.owner.seed = freshSeed(visit.owner); // (pas le même visage que les deux d'avant)
     setVisitor(p, visit);
     scheduleNextVisit(p, g.day);
     g.arrivals?.note();

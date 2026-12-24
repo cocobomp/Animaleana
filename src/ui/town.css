@@ -4,18 +4,9 @@
 .tw-ask h2 { margin: 6px 40px 0; font-size: var(--fs-xl); text-wrap: balance; }
 .tw-close { position: absolute; top: -6px; right: -8px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; }
 .tw-faces { display: grid; grid-template-columns: repeat(auto-fit, 96px); grid-auto-rows: max-content; justify-content: center; gap: 12px 10px; max-height: 46dvh; padding: 6px 2px; overflow-y: auto; }
-.tw-face { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 0; border: none; background: none; color: var(--ink); opacity: 0.62; transition: opacity var(--dur-micro) var(--ease-out), transform 0.22s var(--ease-spring); }
-.tw-face:active { transform: scale(0.94); }
-.tw-face b { max-width: 96px; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
-.tw-pic { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2px var(--line); --thumb-bg: transparent; }
-.tw-pic > * { max-width: 100%; max-height: 100%; border-radius: 50%; }
-.tw-face.is-on { opacity: 1; }
-.tw-face.is-on .tw-pic { background: #dcebe1; box-shadow: 0 0 0 4px var(--primary); animation: tw-pick 0.32s var(--ease-spring); }
-.tw-face.is-on .tw-pic::after { content: '✓'; position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; }
 .tw-full { margin: -6px 0; color: var(--muted); font-size: var(--fs-sm); }
 .tw-go { width: 100%; min-height: 58px; margin: 0; font-size: var(--fs-lg); }
 .tw-card { margin-bottom: 10px; border-color: var(--primary); background: #e4ede7; }
-@keyframes tw-pick { from { transform: scale(0.86); } 60% { transform: scale(1.07); } to { transform: none; } }
 
 /* Le trajet : l'écran est à la scène. */
 body.town-ride :is(#hud, #action, #status-bar, #help, #labels, #task-list, #joystick, #touch-pad, #cam-btn, #pause-banner, #quest-tracker, #ev-banner, #key-strip, #run-btn, .marker-edge) { display: none !important; }
@@ -35,7 +26,7 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 .tw-pass { position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; width: 100%; min-height: 0; padding: 0 0 calc(28px + var(--safe-b)); border: none; border-radius: 0; background: none; }
 .tw-pill { display: grid; place-items: center; min-height: 48px; padding: 0 20px; border: none; border-radius: var(--r-pill); background: rgba(23, 28, 26, 0.62); color: #fff; font-size: var(--fs-md); font-weight: 700; }
 .tw-pass.is-asleep:focus { outline: none; }
-.tw-pass.is-asleep .tw-pill { min-height: 58px; padding: 0 28px; background: var(--primary); font-size: var(--fs-lg); animation: tw-pick 0.32s var(--ease-spring); }
+.tw-pass.is-asleep .tw-pill { min-height: 58px; padding: 0 28px; background: var(--primary); font-size: var(--fs-lg); animation: pet-pick 0.32s var(--ease-spring); }
 .tw-pass.is-asleep:focus-visible .tw-pill { outline: 3px solid #fff; outline-offset: 3px; }
 .tw-road { position: fixed; inset: 0; z-index: 20; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tw-arrive { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); }
@@ -50,8 +41,8 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 @keyframes tw-hint { 0% { opacity: 0; transform: translateY(12px); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tw-face, .tw-round, .tw-pill { transition: none; }
-  .tw-face.is-on .tw-pic, .tw-pass.is-asleep .tw-pill { animation: none; }
+  .tw-round, .tw-pill { transition: none; }
+  .tw-pass.is-asleep .tw-pill { animation: none; }
   .tw-veil.is-shut > span { animation: tw-late 0.3s var(--ease-out) 0.7s forwards; }
 }
 
@@ -67,6 +58,5 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 @media (max-height: 480px) {
   .tw-ask { gap: 10px; }
   .tw-faces { grid-template-columns: repeat(auto-fit, 84px); gap: 8px; max-height: 50dvh; }
-  .tw-pic { width: 62px; height: 62px; }
   .tw-hint { bottom: calc(18px + var(--safe-b)); }
 }

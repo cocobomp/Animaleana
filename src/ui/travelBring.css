@@ -1,0 +1,9 @@
+/* Les animaux du voyage (travelBring.js) : une bande de portraits, sur deux rangs à partir de six. */
+
+.tb-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 78px; justify-content: start; gap: 12px 4px; margin: 4px -12px 0; padding: 6px 12px 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.tb-strip::-webkit-scrollbar { display: none; }
+.tb-strip.is-double { grid-template-rows: repeat(2, auto); }
+.tb-strip .pet-pic { width: 62px; height: 62px; }
+.tb-strip .pet-face b { max-width: 76px; }
+.tb-strip .pet-face.is-on .pet-pic::after { width: 24px; height: 24px; font-size: 0.85rem; }
+.tb-strip .pet-face:not(.is-new) .pet-pic { animation: none; } /* (seul celui qu'on vient de toucher saute) */

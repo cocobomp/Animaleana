@@ -48,7 +48,10 @@ describe('caméra du jeu', () => {
     expect(c.dot(left)).toBeLessThan(-2.5);
     expect(c.dot(fwd)).toBeLessThan(-3.5);
     // angle depuis l'arrière ≈ RIDE_CAM.az (vu de la visée, un peu devant la selle)
+    // (sans le glissement qui éloigne le cheval de la colonne des allures, RIDE_CAM.shift : ici, joystick à droite)
+    const screenRight = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
     const aim = fwd.clone().multiplyScalar(RIDE_CAM.ahead);
+    aim.addScaledVector(screenRight, RIDE_CAM.shift.right * c.distanceTo(aim));
     const rel = Math.atan2(-c.clone().sub(aim).dot(left), -c.clone().sub(aim).dot(fwd));
     expect(rel).toBeCloseTo(rideAzimuth(1), 1);
     // plus près qu'avant (9 m) : vers 7 m de l'œil du cavalier
@@ -119,12 +122,14 @@ describe('caméra du jeu', () => {
     expect(cam.position.distanceTo(alone)).toBeLessThan(0.05);
   });
 
-  it('à cheval en portrait : le cheval entier à l\'écran, au-dessus des boutons du bas (croupe et queue au-dessus du joystick)', () => {
+  for (const hand of ['right', 'left']) it(`à cheval en portrait, joystick ${hand === 'right' ? 'à droite' : 'à gauche'} : le cheval entier à l'écran, au-dessus des boutons du bas, loin de la colonne des allures`, () => {
+    localStorage.setItem('animaleana.hand', hand);
     const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500);
     const rig = new CameraRig(cam);
     rig.yaw = 0.4;
     const p = rider({ scale: 1, position: new THREE.Vector3() });
     for (let i = 0; i < 900; i++) rig.update(1 / 30, still(), p, world);
+    localStorage.removeItem('animaleana.hand');
     cam.updateMatrixWorld(true);
     const fwd = new THREE.Vector3(Math.sin(p.heading), 0, Math.cos(p.heading));
     const at = (back, y) => new THREE.Vector3(0, y, 0).addScaledVector(fwd, -back).project(cam);
@@ -135,9 +140,10 @@ describe('caméra du jeu', () => {
     const head = at(-1.6, 1.8);
     const helmet = at(0, p.eyeHeight - 1.15 + 1.05); // (haut du casque : la selle + 1,05 m)
     for (const q of [rump, tail, head, hoof]) expect(Math.abs(q.x)).toBeLessThan(0.9);
-    // (la tête à droite de la cavalière, pas sous la colonne des boutons d'allure : x < 0,56)
-    expect(head.x).toBeGreaterThan(helmet.x);
-    expect(head.x).toBeLessThan(0.56);
+    expect(head.x).toBeGreaterThan(helmet.x); // (la tête à droite de la cavalière)
+    // (la colonne des allures : à droite, x > 0,56, elle couvrait la tête ; à gauche, x < −0,6, la croupe et la queue)
+    if (hand === 'left') expect(head.x).toBeLessThan(0.56);
+    else for (const q of [tail, rump, hoof]) expect(q.x).toBeGreaterThan(-0.6);
     // (rangée des boutons ronds et du joystick : le bas de l'écran, ndc y < −0,6 ; bandeau du haut : y > 0,5)
     expect(hoof.y).toBeGreaterThan(-0.6);
     expect(helmet.y).toBeLessThan(0.48);

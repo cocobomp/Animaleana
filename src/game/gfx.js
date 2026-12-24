@@ -22,6 +22,7 @@ export const gfx = {
   msaa: false,
   skyRim: { value: [0.28, 0.36, 0.5] },
   horseFill: { value: 0 },
+  screenStretch: 1, // (écran bridé à 30 images par seconde pour économiser la batterie : 2, frameCadence.js)
   // « Moins d'animations » demandé au système (prefers-reduced-motion) : petits gestes de vie (nez qui frémit…) adoucis
   calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
 };

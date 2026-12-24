@@ -15,7 +15,9 @@ import { REAL_SHEEP_KEY, realSheepBase } from './models/sheepReal.js'; // mouton
 import { REAL_GOAT_KEY, realGoatBase } from './models/goatReal.js'; // chèvre réaliste : chargée après le mouton
 import { REAL_COW_KEY, REAL_BULL_KEY, realCowBase } from './models/cowReal.js'; // vache et taureau réalistes : après la chèvre
 import { hairTexture } from './models/horseHair.js';
+import { PhoneSharpness } from './phoneSharpness.js'; // netteté de l'image réglée sur le téléphone
 import { renderSetup, PixelBudget, SLOW_KEY, HIGH_SLOW_KEY, HIGH_SLOW_GAMES, slowHighGames } from './pixelBudget.js'; // définition et anticrénelage selon la qualité
+import { SLOW_GAMES, slowGames } from './slowGames.js';
 import { createRenderer, readQuality, watchContext, POWER_PREFERENCE, QUALITY_KEY } from './webgl.js'; // WebGL 2, contexte perdu, qualité de départ
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores
 import { REAL_CAT_KEYS, realCatBase } from './models/catReal.js'; // chats réalistes : chargés après les chiens
@@ -62,6 +64,7 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { SeeThrough } from './seeThrough.js'; // murs et toits devant le personnage
 import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
@@ -170,7 +173,7 @@ const CARE_EMOJI = {
 const careEmoji = (action, a) => (action === 'feed' && a.species === 'horse' ? '🌾' : CARE_EMOJI[action] ?? '❤️');
 // (ce qu'il a pris seul à une mangeoire, un abreuvoir, une brosse : la faim d'un cheval, 🌾)
 const USE_EMOJI = { hunger: '🍖', thirst: '💧', grooming: '✨' };
-const ARRIVAL_PITCH = 0.14; // (rad : au lieu de 0,35, pour voir le pays plutôt que le sol en descendant du van)
+const ARRIVAL_PITCH = 0.14; // (rad : encore moins que WALK_PITCH, Player.js, pour voir le pays plutôt que le sol en descendant du van)
 // Hors partie (écran des profils, avatar) : la ferme derrière est presque immobile, une image tous les 0,1 s suffit
 // (batterie, chaleur du téléphone).
 const IDLE_FRAME_S = 0.1;
@@ -229,17 +232,17 @@ export class Game {
     this.quality = readQuality();
     gfx.quality = this.quality;
     // Définition et anticrénelage (src/game/pixelBudget.js) : en qualité basse sur un écran fin, 1,25 pixel par
-    // point et MSAA, avec repli à 1 si les premières secondes de jeu sont trop lentes (retenu pour la suite : 1,25
-    // sans MSAA aux parties suivantes).
+    // point et MSAA au départ, puis selon ce que tient le téléphone (src/game/phoneSharpness.js).
     // 📱 Dans l'appli, la qualité haute est surveillée aussi (moins de pixels et plus d'ombres si c'est trop lent ;
     // retenu après HIGH_SLOW_GAMES parties lentes de suite).
     const highSlow = slowHighGames(readItem(HIGH_SLOW_KEY)) >= HIGH_SLOW_GAMES;
-    const setup = renderSetup(this.quality, window.devicePixelRatio, readFlag(SLOW_KEY), APP.native ? { highSlow } : null);
+    const isNotedSlow = slowGames(SLOW_KEY) >= SLOW_GAMES;
+    const setup = renderSetup(this.quality, window.devicePixelRatio, isNotedSlow, APP.native ? { highSlow } : null);
     // Sans WebGL 2 (ou rendu refusé) : une erreur avec son code, que src/main.js montre (src/ui/noWebGL.js).
     const renderer = createRenderer(THREE.WebGLRenderer, { antialias: setup.msaa, powerPreference: POWER_PREFERENCE });
     renderer.setPixelRatio(setup.ratio);
     gfx.msaa = setup.msaa && renderer.getContextAttributes?.()?.antialias !== false;
-    this.pixelBudget = setup.budget ? new PixelBudget(setup.high ? { fallback: setup.fallback, high: true } : undefined) : null;
+    this.pixelBudget = setup.budget && setup.high ? new PixelBudget({ fallback: setup.fallback, high: true }) : null;
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = this.quality === 'high' && setup.shadows !== false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -258,6 +261,7 @@ export class Game {
     this.world = new World(this.scene, this.quality);
     if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
+    this.sharpness = this.quality === 'low' ? new PhoneSharpness({ renderer, world: this.world, setup, isNotedSlow }) : null;
     // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)
     this.stillShadows = this.quality === 'low' && setup.msaa ? new StillShadows(renderer, this.world) : null;
     this.castBlobs = this.stillShadows ? new CastBlobs(this.scene, this.world) : null;
@@ -281,6 +285,7 @@ export class Game {
     this.bus = new Emitter(); // (game.events = événements spéciaux)
     this.marker = new Marker(this);
     this.entities = new Map();
+    this.seeThrough = new SeeThrough(); // (murs et toits devant le personnage)
     this.helpers = new Map();
     this.equipment = [];
     this.herding = new Herding(this);
@@ -348,7 +353,7 @@ export class Game {
     });
     window.addEventListener('pagehide', () => this.save());
     this.clock = new THREE.Clock();
-    renderer.setAnimationLoop(() => this.frame());
+    renderer.setAnimationLoop((now) => this.frame(now));
     // Modèles 3D (GLB) : chargés pendant l'écran des profils ; start() attend les petits (arbres, rochers…).
     // Le cheval réaliste (≈ 0,75 Mo) n'est attendu qu'un court instant après l'ouverture de la page (assez pour
     // un fichier déjà en cache) : sur un réseau lent, la partie s'ouvre avec le cheval sculpté (horseModel.js)
@@ -852,7 +857,7 @@ export class Game {
     // neuf ? » (1,2 s) ou une autre (on réessaie chaque seconde, une minute au plus) : le message se voit, et la fête part.
     const welcome = (tries = 60) => {
       if (!this.running || this.profile !== profile) return;
-      if (this.ui.isBlocking?.() && tries > 0) return void setTimeout(() => welcome(tries - 1), 1000);
+      if ((this.warming || this.ui.isBlocking?.()) && tries > 0) return void setTimeout(() => welcome(tries - 1), 1000);
       this.welcomeBack();
     };
     setTimeout(welcome, 2500);
@@ -874,7 +879,9 @@ export class Game {
       cover.close();
       if (this.warming !== token) return;
       this.warming = null;
+      this.sharpness?.begin();
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
+      this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
     try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
@@ -1623,7 +1630,8 @@ export class Game {
 
   // ---------------------------------------------------------------- boucle
 
-  frame() {
+  /** now : l'instant de l'image (ms, requestAnimationFrame). */
+  frame(now) {
     const dt = Math.min(0.1, this.clock.getDelta());
     horseView.frame++; // (une image : les chevaux dessinés à la précédente sont vus pour tous ses pas)
     if (!this.running) {
@@ -1634,29 +1642,14 @@ export class Game {
       return;
     }
     // ⏳ La ferme se prépare (warmUp) : ni temps de jeu ni image, le voile « La ferme se prépare… » est devant.
-    if (this.warming) return;
-    // Premières secondes de jeu en qualité basse : trop lentes avec l'anticrénelage, on redescend.
+    if (this.warming) {
+      this.sharpness?.rest(now);
+      return;
+    }
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).
-    if (this.pixelBudget?.high) {
-      this.measureHigh(dt);
-    } else if (this.pixelBudget) {
-      const r = this.pixelBudget.frame(dt, this.renderer.getPixelRatio());
-      if (r) {
-        this.renderer.setPixelRatio(r);
-        this.stillShadows?.stop();
-        this.stillShadows = null;
-        this.castBlobs?.dispose();
-        this.castBlobs = null;
-        // (retenu : aux parties suivantes, l'ancien réglage, 1,25 sans anticrénelage)
-        try {
-          localStorage.setItem(SLOW_KEY, '1');
-        } catch {
-          /* rien */
-        }
-      }
-      if (this.pixelBudget.done) this.pixelBudget = null;
-    }
+    if (this.pixelBudget) this.measureHigh(dt);
+    if (this.sharpness?.frame(dt)) this.dropPhoneShadows();
     if (this.photoMode.frame(dt)) return; // (mode photo : tout s'arrête, seule la caméra bouge)
     // Pendant le trajet (écran du voyage), la ferme est en pause : TripFlow fait avancer le voyage et dessine la 3D.
     if (this.tripFlow.frame(dt) || this.townTrip.frame(dt)) return; // (🚗 la route vers la ville : TownTrip)
@@ -1722,6 +1715,7 @@ export class Game {
       this.petToys.update(wdt); // 🎾 (à la ferme)
     }
     this.player.afterSessions?.(); // rênes : à la place finale du cheval et du cavalier (saut soulevé)
+    this.world.watched = null; // (l'arbre qui cache le personnage s'efface : seulement dans la vue derrière lui)
     if (mgmt) this.mgmt.update(dt, ctrl);
     else if (!this.tripFlow.viewCamera(dt, ctrl) && !this.townTrip.viewCamera(dt)) { // (vue dans le véhicule : TripFlow place la caméra)
       // (chien en laisse : la caméra cadre la joueuse et le chien ensemble — le teckel sortait de l'écran en courant ;
@@ -1743,9 +1737,11 @@ export class Game {
       // (séance à cheval vers des repères — saut, leçon, dressage, balade : la caméra montre ce qui arrive devant)
       const ses = this.activities.session;
       this.rig.course = !!(ses?.mount && this.player.mount === ses.mount);
+      this.rig.beasts = entities;
       this.rideCamera.update();
       this.rig.update(dt, ctrl, this.player, this.world);
-      this.fadeOccluders();
+      this.world.watched = this.rig.mode === 'third' ? this.rig.watched : null;
+      this.seeThrough.frame(dt, { camera: this.camera, player: this.player, world: this.world, isOn: this.rig.mode === 'third' });
     }
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)
     const isUnseen = (e) => e.waitingReal || this.interiors.view.hides(e); // (dans un bâtiment : pas de nom à travers les murs)
@@ -1939,66 +1935,9 @@ export class Game {
     return out;
   }
 
-  /** Les murs et toits qui cachent le personnage deviennent transparents. */
-  fadeOccluders() {
-    if (this.rig.mode !== 'third') {
-      // 1re personne : on rend aux murs leur aspect normal.
-      for (const o of this.faded ?? []) {
-        o.material = o.userData.solidMat;
-        o.castShadow = true;
-      }
-      this.faded?.clear();
-      return;
-    }
-    if (this.occluderGroup !== this.world.group) {
-      // Liste des objets qui peuvent cacher la vue (bâtiments), calculée une fois par lieu.
-      this.occluderGroup = this.world.group;
-      this.occluders = [];
-      this.world.group.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o.userData.noOccluder || o.geometry.type === 'PlaneGeometry') return;
-        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-        if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.8) this.occluders.push(o);
-      });
-      this.roofs = this.occluders.filter((o) => o.userData.noOccluder === false); // (murs et toits des bâtiments : bakeMeshes)
-      this.occluderHits = [[], []];
-      this.faded = new Set();
-    }
-    // Une image sur deux, la tête (tout ce qui est grand) ou les hanches (murs et toits seulement : un toit bas cachait
-    // le corps et laissait dépasser la tête).
-    const isHips = (this.occluderTurn = !this.occluderTurn);
-    const target = this.player.position.clone();
-    target.y += this.player.eyeHeight * (isHips ? 0.5 : 0.8);
-    const dir = target.sub(this.camera.position);
-    const len = dir.length();
-    this.raycaster.set(this.camera.position, dir.normalize());
-    this.raycaster.far = len - 0.3;
-    this.occluderHits[isHips ? 1 : 0] = this.raycaster.intersectObjects(isHips ? this.roofs : this.occluders, false).map((h) => h.object);
-    this.raycaster.far = Infinity;
-    const hits = new Set(this.occluderHits.flat());
-    // (un toit touché s'efface en entier : ses rives, son faîtage et sa neige restaient en travers de l'image)
-    for (const o of [...hits]) {
-      if (o.userData.noOccluder !== false) continue;
-      for (const part of o.parent.children) if (part.userData.noOccluder === false) hits.add(part);
-    }
-    for (const o of hits) {
-      if (this.faded.has(o)) continue;
-      if (!o.userData.fadeMat) {
-        o.userData.solidMat = o.material;
-        o.userData.fadeMat = o.material.clone();
-        o.userData.fadeMat.transparent = true;
-        o.userData.fadeMat.opacity = 0.18;
-        o.userData.fadeMat.depthWrite = false;
-      }
-      o.material = o.userData.fadeMat;
-      o.castShadow = false;
-      this.faded.add(o);
-    }
-    for (const o of this.faded) {
-      if (hits.has(o)) continue;
-      o.material = o.userData.solidMat;
-      o.castShadow = true;
-      this.faded.delete(o);
-    }
+  /** Ce que la caméra a rendu transparent devant le personnage (seeThrough.js) : le doigt passe au travers. */
+  get faded() {
+    return this.seeThrough.faded;
   }
 
   // ---------------------------------------------------------------- toucher l'écran
@@ -2367,8 +2306,7 @@ export class Game {
     this.checkAcc = Infinity;
     if (!up) return;
     // (pas d'annonce pour ce qui est caché : clapier, litière, berger… tant que leurs espèces ne sont pas proposées)
-    const names = up.unlocked.filter((k) => this.unlockShown(k)).map((k) => this.unlockName(k)).join(', ');
-    this.ui.levelUp(up.level, names);
+    this.ui.levelUp(up.level, up.unlocked.filter((k) => this.unlockShown(k)).map((key) => ({ key, name: this.unlockName(key) })));
   }
 
   /** Ce qu'un niveau débloque est-il montré ? (équipement, aide ou construction pour une espèce proposée) */
@@ -2714,7 +2652,7 @@ export class Game {
       case 'hutch':
       case 'showground':
       case 'pen': this.ui.openBuilding(f.kind); break;
-      case 'dismount': this.dismount(); break;
+      case 'dismount': this.dismount({ gesture: true }); break;
       case 'spot': f.run(); break; // un coin de l'écurie ou de la maison
       case 'vehicle': this.tripFlow.interact(); break;
       case 'salon': this.groomer.open(); break; // salon de toilettage
@@ -2766,6 +2704,14 @@ export class Game {
     } catch {
       /* rien */
     }
+  }
+
+  /** Téléphone trop lent : plus d'ombres au sol pour la partie en cours. */
+  dropPhoneShadows() {
+    this.stillShadows?.stop();
+    this.stillShadows = null;
+    this.castBlobs?.dispose();
+    this.castBlobs = null;
   }
 
   /**
@@ -2976,7 +2922,9 @@ export class Game {
     }
     e.stopRoll?.(); // (il se roulait : debout d'abord, avant de mesurer la selle)
     this.player.riderLevel = galopLevel(this.profile); // (Galops obtenus : il s'effraie moins)
-    this.mountRider(e);
+    // (séance, voyage, vue de la selle : en selle tout de suite)
+    const isBusy = this.activities?.starting || this.activities?.active || this.tripFlow?.active;
+    this.mountRider(e, { gesture: !isBusy && this.rig?.mode !== 'first' });
     // 🐢 il vient de travailler (une leçon, une balade…) : déjà chaud, pas besoin de le réchauffer (src/sim/warmup.js)
     if ((this.profile.clock ?? 0) - (a.warmAt ?? -1e9) < WARM_FOR) this.player.session = warmSession();
     this.rideLog = newRideLog(a, this.profile.stats, this.player.session); // 🏇 (la carte en descendant)
@@ -3019,16 +2967,20 @@ export class Game {
    * selle à l'arrivée). Mise avant de monter : setHelmet refait l'avatar (mèches rentrées), qui n'est ainsi posé en
    * selle (et ajusté au cheval, riderFit) qu'une fois. La carte « Ta balade » d'avant s'en va : cachée en selle, elle
    * revenait après une balade trop courte pour avoir la sienne, avec le temps et le cheval d'avant.
+   * gesture : elle met le pied à l'étrier et passe la jambe (src/game/mountMove.js) ; sinon, déjà assise.
    */
-  mountRider(e) {
+  mountRider(e, { gesture = false } = {}) {
     closeRideCard();
     this.player.setHelmet(riderHelmet(this.profile));
-    this.player.ride(e);
+    this.player.ride(e, { gesture });
     delete e.data.freshTack; // (🧰 sa selle toute neuve sert, aussi en voyage : après, il demandera qu'on la lui enlève)
   }
 
-  /** Descendre de cheval. card : false pour changer de cheval (pas de carte « Ta balade », les petits mots d'avant). */
-  dismount({ card = true } = {}) {
+  /**
+   * Descendre de cheval. card : false pour changer de cheval (pas de carte « Ta balade », les petits mots d'avant) ;
+   * gesture : la joueuse l'a demandé, on voit le geste (src/game/mountMove.js) ; le jeu, lui, descend tout de suite.
+   */
+  dismount({ card = true, gesture = false } = {}) {
     this.freeJumps?.cancel(); // (en plein saut : droit d'abord)
     const e = this.player.mount;
     const log = this.rideLog; // 🏇 ta balade
@@ -3038,7 +2990,7 @@ export class Game {
     // 🐢 Le retour au calme (src/sim/warmup.js) : il a galopé, puis marché un moment au pas avant qu'on descende ?
     const calm = e && this.player.gaitEnabled !== false && !this.tripFlow?.active ? dismountVerdict(this.player.session) : null;
     if (e && this.player.session?.started) e.data.warmAt = this.profile.clock ?? 0; // (encore chaud un moment)
-    this.player.dismount();
+    this.player.dismount({ gesture: gesture && this.rig.mode !== 'first' });
     // 🏇 Ta balade (src/sim/rideLog.js) : une balade libre d'au moins 40 s, la carte dit tout (à la place des petits mots)
     const h = e?.data;
     const rep = card && log && h && this.player.gaitEnabled !== false && !this.tripFlow?.active && !this.activities?.starting && this.profile.tutorial?.done !== false
@@ -3667,15 +3619,6 @@ export class Game {
         return (xp - a) / (b - a);
       })(),
     };
-  }
-}
-
-/** Drapeau du stockage local ('1'), faux si le stockage est indisponible. */
-function readFlag(key) {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
   }
 }
 

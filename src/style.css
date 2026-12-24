@@ -146,7 +146,7 @@ h3 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; colo
 .field { display: grid; gap: 6px; margin: 10px 0; }
 .field span { font-weight: 600; }
 .check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 3px 0; cursor: pointer; }
-.check input { width: 20px; height: 20px; }
+.check input { width: 20px; height: 20px; accent-color: var(--primary); }
 
 /* ---------- écrans */
 #screen {
@@ -2040,7 +2040,10 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 @keyframes mg-good { 0% { transform: scale(0.92); } 45% { transform: scale(1.07); } 100% { transform: none; } }
 @keyframes mg-warn { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
 /* Une seule jauge par mini-jeu (pas de cadran en plus dans la scène) : bien épaisse, avec l'outil du jeu qui avance. */
-.mg-progress { position: relative; height: 26px; background: #ded8cb; border-radius: 999px; overflow: visible; margin-right: 22px; }
+/* (de la place à chaque bout : au départ, l'outil dépassait de la fenêtre ; à la fin, il couvrait le drapeau) */
+.mg-progress { position: relative; height: 26px; background: #ded8cb; border-radius: 999px; overflow: visible; margin-inline: 14px 38px; }
+/* La scène montre déjà sa jauge (à côté du seau, du filet) : celle-ci ne reste que pour les lecteurs d'écran. */
+.mg-progress.in-scene { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .mg-progress-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #3fae62, #8fd36a); transition: width 0.25s var(--ease-out); }
 /* Jauge « en direct » (ciseaux des griffes, nœud…) : pas de transition, elle suit le jeu sans retard. */
 .mg-progress-fill.live { transition: none; }
@@ -2060,7 +2063,7 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-progress-tool.live { transition: none; }
 .mg-progress-tool.hit { animation: mg-tool-hit 0.32s var(--ease-out); }
 @keyframes mg-tool-hit { 0% { scale: 1; } 35% { scale: 1.3 0.75; } 70% { scale: 0.9 1.12; } 100% { scale: 1; } }
-.mg-progress-goal { position: absolute; right: -24px; top: 50%; transform: translateY(-50%); font-size: 1.1rem; }
+.mg-progress-goal { position: absolute; right: -36px; top: 50%; transform: translateY(-50%); font-size: 1.1rem; }
 /* Zone « juste ce qu'il faut » : bande verte translucide, bord foncé pour rester visible quand
    le remplissage passe dessous, et un petit ✓ au milieu. left / width sont posés par ctx.zone(). */
 .mg-progress-zone {
@@ -2088,7 +2091,7 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 }
 /* Toujours la place de la bande verte au-dessus et en dessous (même cachée) : rien ne bouge
    quand un jeu la montre ou la cache en cours de route (laver : savon, puis rinçage). */
-.mg-progress { margin-top: 4px; margin-bottom: 4px; }
+.mg-progress:not(.in-scene) { margin-block: 4px; }
 .mg-stage { position: relative; flex: 1; min-height: 0; border-radius: var(--r-lg); overflow: hidden; background: #dfeee4; }
 .mg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
 /* La rangée de boutons garde sa place (66 px, la hauteur de « C'est bon ! ») même vide : quand un
@@ -2149,20 +2152,19 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-stars span { animation: mg-star 0.4s ease-out both; }
 .mg-stars .on { color: #c98f4e; text-shadow: 0 2px 0 #c98a10; }
 .mg-stars .off { color: #d9d2c2; }
-@keyframes mg-star { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
-/* ⭐ La prime du travail bien fait (src/sim/wellDone.js) : une pastille « +5 🪙 » collée sur les étoiles, en position
-   absolue (la carte ne grandit ni en hauteur ni en largeur : 320 px, carte compacte, carte de la scène 3D). Avec une
-   pastille, la ligne des étoiles prend la largeur de ses étoiles (toujours centrée) pour qu'elle s'y accroche ; les
-   autres cartes à étoiles (métiers, vétérinaire) ne changent pas. */
-.mg-stars.has-prime { position: relative; width: max-content; max-width: 100%; margin-inline: auto; }
+/* (une par une, chacune avec un petit rebond : elle grossit, dépasse, se pose) */
+@keyframes mg-star { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 55% { transform: scale(1.28) rotate(6deg); opacity: 1; } 78% { transform: scale(0.94); } 100% { transform: none; opacity: 1; } }
+/* ⭐ La prime du travail bien fait (src/sim/wellDone.js) : une pastille « +5 🪙 » à côté des étoiles, jamais dessus (elle
+   cachait la troisième) ; elle arrive après elles. Sur la carte de la scène 3D, sans la place, la ligne des étoiles
+   passe sous le titre. Les autres cartes à étoiles (métiers, vétérinaire) ne changent pas. */
+.mg-stars.has-prime { align-items: center; width: max-content; max-width: 100%; margin-inline: auto; }
 .mg-stars .mg-prime {
-  position: absolute; right: -16px; bottom: -5px; z-index: 1; font-size: 0.95rem; line-height: 1.2; font-weight: 900;
-  padding: 2px 7px; border-radius: 999px; white-space: nowrap; color: #7a4a1c; background: #c98f4e;
-  border: 2px solid #e0a800; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18); transform: rotate(-6deg);
-  animation: mg-prime 0.45s ease-out 0.95s both;
+  margin-left: 4px; padding: 4px 9px; border-radius: 999px; white-space: nowrap; font-size: 0.95rem; line-height: 1.2; font-weight: 800;
+  color: #7a4a1c; background: #fff3d2; box-shadow: inset 0 0 0 1.5px #e6b23a;
+  animation: mg-prime 0.4s var(--ease-out) 0.95s both;
 }
-@keyframes mg-prime { from { transform: rotate(-6deg) scale(0); opacity: 0; } 70% { transform: rotate(-6deg) scale(1.2); opacity: 1; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .mg-stars .mg-prime { animation: none; } }
+@keyframes mg-prime { 0% { transform: scale(0); opacity: 0; } 65% { transform: scale(1.15); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mg-stars span, .mg-stars .mg-prime { animation: none; } }
 .mg-continue { width: 100%; min-height: 56px; font-size: 1.2rem; }
 /* Carte trop haute pour la scène (360 × 780 avec un message de 3 lignes, long prénom) : version
    compacte, posée par le cadre (minigames.js, fitEnd) seulement quand la carte normale ne tient pas. */
@@ -2185,8 +2187,9 @@ body.actv-running #quest-tracker { display: none !important; } /* pendant une ac
 .mg-box.care3d .mg-end { z-index: 2; background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.12) 35%, rgba(255, 248, 236, 0.6) 100%); backdrop-filter: none; }
 /* (carte compacte : l'animal est là, au-dessus d'elle, donc pas d'emoji ; le titre et les étoiles sur une ligne ;
    la scène se recadre dans ce que la carte laisse voir, voir CareStage.setFocus) */
-.mg-box.care3d .mg-end-card { margin: auto 0 0; padding: 10px 14px 10px; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 12px; }
-.mg-box.care3d .mg-end-card > :not(h2):not(.mg-stars) { grid-column: 1 / -1; }
+.mg-box.care3d .mg-end-card { margin: auto 0 0; padding: 10px 14px 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 12px; }
+.mg-box.care3d .mg-end-card > :not(h2):not(.mg-stars) { flex: 0 0 100%; min-width: 0; }
+.mg-box.care3d .mg-stars.has-prime { margin-inline: 0; }
 .mg-box.care3d .mg-end-emoji { display: none; }
 .mg-box.care3d .mg-end-card h2 { font-size: 1.45rem; }
 .mg-box.care3d .mg-stars { font-size: 1.8rem; }
@@ -2220,7 +2223,7 @@ body.mg-open #tuto-ring { display: none !important; }
   .mg-box.care3d { gap: 6px; padding: 6px 8px 8px; }
   .mg-box.care3d .mg-close { width: 44px; height: 44px; }
   .mg-box.care3d .mg-hint { padding: 5px 10px; min-height: calc(2.5em + 10px); font-size: 0.95rem; line-height: 1.25; text-wrap: balance; }
-  .mg-box.care3d .mg-progress { height: 18px; }
+  .mg-box.care3d .mg-progress:not(.in-scene) { height: 18px; }
   .mg-box.care3d .mg-controls { min-height: 56px; }
   .mg-box.care3d .mg-btn { min-height: 52px; }
   .mg-box.care3d .mg-btn.stop { min-height: 52px; margin-bottom: 4px; }
@@ -3292,23 +3295,6 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .piggy-main small.dc-chest { font-weight: 700; color: #7a4a1c; }
 .piggy-main small.dc-chest.open { color: var(--primary); }
 .note.wd-line b { color: #7a4a1c; }
-
-/* ⏳ La ferme se prépare avant sa première image (src/ui/warmCover.js) : un voile doux et une barre qui avance. */
-.warm-cover {
-  position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 14px; background: rgba(20, 28, 24, 0.72); color: #fff; text-align: center;
-  padding: 16px; opacity: 0; transition: opacity 0.25s var(--ease-out);
-}
-.warm-cover.in { opacity: 1; }
-.warm-cover-emoji { font-size: 3rem; animation: warm-bob 1.2s var(--ease-spring) infinite alternate; }
-.warm-cover-title { font-size: 1.4rem; font-weight: 600; }
-.warm-cover-track { width: min(280px, 70vw); height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
-.warm-cover-bar { height: 100%; background: var(--good); border-radius: 6px; transform-origin: left center; transform: scaleX(0); transition: transform 0.3s var(--ease-out); }
-@keyframes warm-bob { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-8px) scale(0.96, 1.04); } }
-@media (prefers-reduced-motion: reduce) {
-  .warm-cover-emoji { animation: none; }
-  .warm-cover-bar { transition: none; }
-}
 
 /* ---------- 🐢 Moins d'animations (réglage du système) : plus de rebonds, de secousses ni de mouvements en boucle.
    Les fondus restent ; l'appui se voit encore (le bouton s'assombrit au lieu de rapetisser). */

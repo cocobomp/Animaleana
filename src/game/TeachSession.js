@@ -77,7 +77,7 @@ class TeachSession extends ActivitySession {
   seatStudent() {
     const g = this.game;
     const e = this.e;
-    this.npc = new VisitorEntity(g, studentOwner(this.student));
+    this.npc = new VisitorEntity(g, { ...studentOwner(this.student), isRiding: true });
     g.scene.remove(this.npc.root);
     const avatar = this.npc.avatar;
     const s = studentScale(this.student);

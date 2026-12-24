@@ -81,13 +81,9 @@ export class PhotoMode {
     this.panel = null;
   }
 
-  /** Les murs rendus transparents devant la joueuse (Game.fadeOccluders) redeviennent pleins. */
+  /** Les murs rendus transparents devant la joueuse redeviennent pleins. */
   unfade() {
-    for (const o of this.game.faded ?? []) {
-      o.material = o.userData.solidMat;
-      o.castShadow = true;
-    }
-    this.game.faded?.clear();
+    this.game.seeThrough?.restore();
   }
 
   set(key, value) {

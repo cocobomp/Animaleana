@@ -22,6 +22,9 @@ describe('la définition des scènes de soin sur un téléphone à la peine', ()
     expect(asked.at(-1)).toBe(1);
     expect(asked.length).toBe(4);
   });
+  it('bridé à 30 images par seconde pour économiser la batterie : rien ne change', () => {
+    expect(play(pixelEase(2, 2), 300, 33.3)).toEqual([]);
+  });
   it('un long arrêt (onglet caché) ne compte pas', () => {
     expect(play(pixelEase(2), 100, 5000)).toEqual([]);
   });

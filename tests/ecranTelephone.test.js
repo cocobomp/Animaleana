@@ -324,7 +324,7 @@ describe('« ⭐ Niveau 2 » et la bulle du guide (P6, tutoriel)', () => {
       tutorial: { bubble: { hidden: !bubbleShown } },
       game: { running: true, activities: { active: null }, input: {} },
       toast: (msg) => shown.push(['toast', msg]),
-      alert: (msg) => shown.push(['alert', msg]),
+      levelCard: (level) => shown.push(['card', level]),
     };
     for (const k of ['levelUp', 'flushLevelUps', 'closePanel']) ui[k] = UI.prototype[k].bind(ui);
     return { ui, shown };
@@ -333,14 +333,13 @@ describe('« ⭐ Niveau 2 » et la bulle du guide (P6, tutoriel)', () => {
   it('téléphone, le refuge ouvert sous la bulle du guide : il attend, puis vient en grand quand on ferme', () => {
     window.innerWidth = 390;
     const { ui, shown } = fakeUi(true);
-    ui.levelUp(2, 'Niche');
+    ui.levelUp(2);
     vi.advanceTimersByTime(5000);
     expect(shown).toEqual([]);
     expect(ui.levelQueue.length).toBe(1);
     ui.closePanel(); // (le ✕ que le guide montre)
     vi.advanceTimersByTime(400);
-    expect(shown.map((s) => s[0])).toEqual(['alert']);
-    expect(shown[0][1]).toMatch(/2/);
+    expect(shown).toEqual([['card', 2]]);
   });
 
   it('fermer un panneau sans rien en attente : pas d\'annonce', () => {
@@ -353,13 +352,13 @@ describe('« ⭐ Niveau 2 » et la bulle du guide (P6, tutoriel)', () => {
   it('sans la bulle du guide, en paysage ou sur un ordinateur (les messages passent sous la bulle) : une bulle tout de suite', () => {
     window.innerWidth = 390;
     const a = fakeUi(false);
-    a.ui.levelUp(2, '');
+    a.ui.levelUp(2);
     vi.advanceTimersByTime(1200);
     expect(a.shown.map((s) => s[0])).toEqual(['toast']);
     for (const w of [844, 1280]) {
       window.innerWidth = w;
       const b = fakeUi(true);
-      b.ui.levelUp(2, '');
+      b.ui.levelUp(2);
       vi.advanceTimersByTime(1200);
       expect(b.shown.map((s) => s[0])).toEqual(['toast']);
     }

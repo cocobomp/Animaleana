@@ -4,15 +4,16 @@
 
 import * as THREE from 'three';
 
-import { fadeCode } from './treeFade.js';
+import { codeOf } from './treeVeil.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
 const isAnywhere = () => true;
-// Ce que porte chaque forme (par son premier maillage) : { list, seen, isFading }.
+// Ce que porte chaque forme (par son premier maillage) : { list, codes, seen }.
 const filled = new WeakMap();
-// Listes de travail, réutilisées à chaque image.
+// Listes de travail, réutilisées à chaque image : les arbres, et où en est leur fondu.
 const list = [];
 const hidden = [];
+const codes = [];
 
 /** Remplit list : les arbres qui ont cette forme (level) ou la quittent (left, fondu en cours) ; rend combien sont en vue. */
 function collect(trees, { level, isSeen, hasShadow }) {
@@ -28,7 +29,7 @@ function collect(trees, { level, isSeen, hasShadow }) {
   return seen;
 }
 
-const isSame = (was, seen) => was && !was.isFading && was.seen === seen && was.list.length === list.length && was.list.every((t, i) => t === list[i]);
+const isSame = (was, seen) => was && was.seen === seen && was.list.length === list.length && was.list.every((t, i) => t === list[i] && was.codes[i] === codes[i]);
 
 /** Écrit l'arbre t à la place i des maillages (le bois en photo garde sa couleur) ; code : son fondu (treeFade.js). */
 function write(meshes, i, t, code) {
@@ -42,10 +43,11 @@ function write(meshes, i, t, code) {
 /** Remplit les maillages d'une forme avec les arbres de trees qui l'ont en ce moment ; isSeen(arbre) : la caméra le voit ? */
 export function fill(meshes, trees, level, isSeen = isAnywhere) {
   const seen = collect(trees, { level, isSeen, hasShadow: meshes[0].castShadow });
-  const isFading = list.some((t) => t.part < 1);
-  if (!isFading && isSame(filled.get(meshes[0]), seen)) return;
-  filled.set(meshes[0], { list: [...list], seen, isFading });
-  list.forEach((t, i) => write(meshes, i, t, fadeCode(t.part, t.level !== level)));
+  codes.length = 0;
+  for (const t of list) codes.push(codeOf(t, t.level !== level));
+  if (isSame(filled.get(meshes[0]), seen)) return;
+  filled.set(meshes[0], { list: [...list], codes: [...codes], seen });
+  list.forEach((t, i) => write(meshes, i, t, codes[i]));
   for (const im of meshes) show(im, list.length, seen);
 }
 

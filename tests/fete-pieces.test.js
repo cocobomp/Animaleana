@@ -1,6 +1,6 @@
 // 🎉 Pièces qui volent avec « Bravo ! » (src/ui/piggy.js) : la volée, le mot de fête, le compteur caché, la partie
 // rouverte, le bac à sable, moins d'animations. Un petit faux DOM suffit (pas de navigateur).
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, beforeEach } from 'vitest';
 import { installFakeDom, animations } from './helpers/fakeDom.js';
 
 let dom; // (dom.reduced : moins d'animations ; dom.tap : un doigt qui touche l'écran)
@@ -100,6 +100,40 @@ describe('🎉 un seul mot à la fois (pickNote)', () => {
   it('un mot trop vieux ne compte plus', () => {
     expect(P.pickNote(n('Journée complète !', true, 0), n('Bravo !', false, P.NOTE_MS + 5), P.NOTE_MS + 5).word).toBe('Bravo !');
     expect(P.pickNote(n('Bravo !', false, 0), null, P.NOTE_MS + 1)).toBe(null);
+  });
+});
+
+describe('📱 un panneau ouvert : « Bravo ! » et les pièces restent à côté, jamais sur ses boutons', () => {
+  const HALF = { w: 60, h: 18 }; // (la moitié d'un mot du faux DOM : 120 × 36)
+  const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+  /** Fêter un soin, le doigt sur un bouton du panneau ; renvoie où est le mot. */
+  function cheer({ panel, toasts = null, tap }) {
+    const boxes = { panel, toasts };
+    document.getElementById = (id) => (boxes[id] ? { hidden: false, getBoundingClientRect: () => boxes[id] } : null);
+    const { p, ui } = setup();
+    dom.tap(tap);
+    p.money += 5;
+    P.celebrate(ui, { word: 'Bravo !' });
+    const at = (el) => ({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) });
+    return { word: at(all('coin-word')[0]), coin: at(all('coin-fly')[0]) };
+  }
+  afterEach(() => { delete document.getElementById; [innerWidth, innerHeight] = [360, 640]; });
+
+  it('debout : au-dessus du panneau et de ses messages', () => {
+    const tap = { clientX: 80, clientY: 500 };
+    const { word, coin } = cheer({ panel: rect(0, 300, 360, 640), tap });
+    expect(word.y + HALF.h).toBeLessThanOrEqual(300);
+    expect(coin.y + 24).toBeLessThanOrEqual(300);
+    document.body.replaceChildren();
+    expect(cheer({ panel: rect(0, 300, 360, 640), toasts: rect(20, 250, 350, 290), tap }).word.y + HALF.h).toBeLessThanOrEqual(250);
+  });
+  it('couché : à gauche du panneau', () => {
+    [innerWidth, innerHeight] = [844, 390];
+    const { word } = cheer({ panel: rect(201, 102, 834, 380), tap: { clientX: 600, clientY: 340 } });
+    expect(word.x + HALF.w).toBeLessThanOrEqual(201);
+  });
+  it('sans panneau : là où le doigt a touché', () => {
+    expect(cheer({ panel: null, tap: { clientX: 180, clientY: 500 } }).word).toEqual({ x: 180, y: 500 });
   });
 });
 

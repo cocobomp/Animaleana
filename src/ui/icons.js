@@ -6,6 +6,7 @@
 
 import { setTextMaker } from './dom.js';
 import { ICON_SHAPES } from './iconShapes.js';
+import { t } from '../i18n.js';
 
 /** Icône → les emoji qu'elle remplace. */
 const EMOJI_OF = {
@@ -53,11 +54,17 @@ export function splitIcons(text) {
   return out;
 }
 
+/** Les icônes qui disent quelque chose que le texte ne dit pas : « 1260 » (pièces). Les autres sont décoratives. */
+const SPOKEN = { coin: 'icon_coin' };
+
 /** Une icône (glyph : l'emoji gardé dans le texte, invisible ; sinon vide). */
 export function iconEl(name, glyph = '') {
   const el = document.createElement(ELEMENT);
   el.setAttribute('n', name);
-  el.setAttribute('aria-hidden', 'true');
+  if (SPOKEN[name]) {
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', t(SPOKEN[name]));
+  } else el.setAttribute('aria-hidden', 'true');
   if (glyph) el.append(document.createTextNode(glyph));
   return el;
 }
@@ -73,9 +80,11 @@ export function withIcons(text) {
   return group;
 }
 
-/** Les tracés d'une icône en SVG (masque : seule l'opacité compte). */
+/** Les tracés d'une icône en SVG (masque : seule l'opacité compte ; la pièce est déjà un dessin en couleurs). */
 export function iconSvg(name) {
-  const paths = ICON_SHAPES[name].map((d) => (d.startsWith('●') ? `<path fill="#000" stroke="none" d="${d.slice(1)}"/>` : `<path d="${d}"/>`)).join('');
+  const shape = ICON_SHAPES[name];
+  if (typeof shape === 'string') return shape;
+  const paths = shape.map((d) => (d.startsWith('●') ? `<path fill="#000" stroke="none" d="${d.slice(1)}"/>` : `<path d="${d}"/>`)).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 }
 

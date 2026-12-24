@@ -1,0 +1,7 @@
+/* Le suivi de quête se range en pastille et se rouvre, contre le bord droit (src/ui/questTuck.js). */
+@media (prefers-reduced-motion: no-preference) {
+  #quest-tracker.side-right.settle { transform-origin: 100% 50%; animation: qt-open 0.26s var(--ease-out); }
+  #quest-tracker.side-right.settle.folded { animation-name: qt-tuck; }
+}
+@keyframes qt-open { from { transform: scaleX(0.6); opacity: 0; } }
+@keyframes qt-tuck { from { transform: scaleX(1.6); opacity: 0.3; } }

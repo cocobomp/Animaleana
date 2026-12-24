@@ -1,0 +1,19 @@
+/* Un portrait rond à toucher (petFace.js) : la fenêtre de la ville, la bande des voyages. */
+
+.pet-face { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 0; border: none; background: none; color: var(--ink); opacity: 0.62; transition: opacity var(--dur-micro) var(--ease-out), transform 0.22s var(--ease-spring); }
+.pet-face:active { transform: scale(0.94); }
+.pet-face b { max-width: 96px; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.pet-pic { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2px var(--line); --thumb-bg: transparent; }
+.pet-pic > * { max-width: 100%; max-height: 100%; border-radius: 50%; }
+.pet-face.is-on { opacity: 1; }
+.pet-face.is-on .pet-pic { background: #dcebe1; box-shadow: 0 0 0 4px var(--primary); animation: pet-pick 0.32s var(--ease-spring); }
+.pet-face.is-on .pet-pic::after { content: '✓'; position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; }
+@keyframes pet-pick { from { transform: scale(0.86); } 60% { transform: scale(1.07); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-face { transition: none; }
+  .pet-face.is-on .pet-pic { animation: none; }
+}
+@media (max-height: 480px) { /* 📱 couché : de plus petits portraits */
+  .pet-pic { width: 62px; height: 62px; }
+}

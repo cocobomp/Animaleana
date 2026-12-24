@@ -21,6 +21,11 @@ const TREE_FOOT = [0.35, 0.85];
 // Fleurs : touffes par plaque, et rayon (m) d'une plaque.
 const DRIFT = [6, 14];
 const DRIFT_RADIUS = 1.9;
+// À l'arrivée d'un voyage : rien ne pousse jusqu'à BEHIND m derrière elle, à moins de ASIDE m (× la taille) de la vue, et de
+// FAN m de plus par mètre de recul (avec un cheval qui la suit, la caméra se met de côté).
+const BEHIND = 10;
+const ASIDE = 2.6;
+const FAN = 0.4;
 
 // Les arbres de la première image : la joueuse arrive dans la cour face au +z, et un téléphone debout ne montre que 13° de
 // part et d'autre. [x, z, taille], hors de la carrière, du paddock et de la vallée.
@@ -30,6 +35,17 @@ const FIRST_SIGHT = [[-6.6, 46, 1.35], [11, 76, 1.35], [-12.5, 41.5, 1.1], [-10,
 export function firstSight({ species, isFree, heightAt }) {
   return FIRST_SIGHT.filter(([x, z]) => isFree(x, z))
     .map(([x, z, s], i) => ({ x, y: heightAt(x, z), z, s, r: 0.6 + i * 1.7, species: species[i % species.length] }));
+}
+
+/** Les arbres et buissons qui laissent la vue libre à l'arrivée ({ x, z, turn }, ou rien) : la caméra est derrière elle. */
+export function openArrival(spots, arrival) {
+  if (!arrival) return spots;
+  const [ahead, side] = [Math.sin(arrival.turn), Math.cos(arrival.turn)];
+  return spots.filter(({ x, z, s }) => {
+    const [dx, dz] = [x - arrival.x, z - arrival.z];
+    const behind = Math.max(0, Math.min(BEHIND, -(dx * ahead + dz * side)));
+    return Math.hypot(dx + ahead * behind, dz + side * behind) > ASIDE * s + FAN * behind;
+  });
 }
 
 /** Des arbres en bosquets : count, seed (le hasard du lieu), isFree(x, z) (place libre ?), planted (arbres déjà là). */

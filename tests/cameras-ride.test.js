@@ -76,10 +76,13 @@ function settle(h, aspect, { heading = 0, yawLag = 0, frames = 600 } = {}) {
   const cam = new THREE.PerspectiveCamera(60, aspect, 0.1, 500);
   const rig = new P.CameraRig(cam);
   const p = { position: V(0, 0, 0), eyeHeight: h.seat + P.RIDER_EYE, heading, speed: 4, auto: false, mount: { scale: h.sc, position: V(0, 0, 0) }, avatar: { root: { visible: true } } };
-  rig.yaw = heading + yawLag;
-  // (pendant un virage, le lacet reste en retard : on ne le laisse pas rattraper le cheval)
+  rig.yaw = heading;
   if (yawLag) p.speed = 0;
-  for (let i = 0; i < frames; i++) rig.update(1 / 30, still(), p, world);
+  for (let i = 0; i < frames; i++) {
+    // (en plein virage, le lacet reste en retard : on ne le laisse pas rattraper le cheval)
+    if (yawLag && i > frames / 2) rig.yaw = heading + yawLag;
+    rig.update(1 / 30, still(), p, world);
+  }
   cam.updateMatrixWorld(true);
   return { cam, rig, p };
 }
@@ -128,11 +131,11 @@ describe('🐴 à cheval, la tête de son cheval à côté de la cavalière', ()
       const { cam, rig } = settle(h, PORTRAIT, { yawLag: lag });
       // (le lacet du joystick n'a pas bougé : seule la caméra tourne autour du cheval)
       expect(rig.yaw).toBeCloseTo(lag, 5);
-      // (sans le glissement à droite de l'écran en hauteur, RIDE_CAM.shift : la caméra a glissé avec sa visée)
+      // (sans le glissement qui l'éloigne de la colonne des allures, RIDE_CAM.shift : la caméra a glissé avec sa visée)
       cam.updateMatrixWorld(true);
       const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
       const c0 = cam.position.clone().sub(V(0, 0, P.RIDE_CAM.ahead));
-      const c = c0.addScaledVector(right, -P.RIDE_CAM.shift * c0.length()).setY(0);
+      const c = c0.addScaledVector(right, -P.RIDE_CAM.shift.right * c0.length()).setY(0); // (joystick à droite : par défaut)
       const rel = Math.atan2(-c.x, -c.z);
       expect(rel, `retard ${lag}`).toBeGreaterThan(P.rideAzimuth(1) - P.RIDE_CAM.slack - 0.02);
       expect(rel, `retard ${lag}`).toBeLessThan(P.rideAzimuth(1) + P.RIDE_CAM.slackOut + 0.02);

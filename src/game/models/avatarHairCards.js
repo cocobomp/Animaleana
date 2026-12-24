@@ -9,6 +9,8 @@ import * as THREE from 'three';
 const CORE = 0.5;
 /** Couverture en dessous de laquelle rien n'est dessiné. */
 const FAINT = 0.03;
+/** Part de lumière perdue entre les cheveux, au sommet du crâne. */
+const CROWN_SHADE = 0.45;
 
 /** Couleurs et éclairage : tangente des cheveux (posée après la normale) et reflet, dans l'éclairage direct. */
 export const HAIR_LIGHT_PARS = /* glsl */ `
@@ -32,6 +34,8 @@ if (skinHairK > 0.01) {
   vec3 hairDown = (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
   vec3 along = hairDown - normal * dot(hairDown, normal);
   hairTangent = normalize(along + vec3(1e-4));
+  // (en haut du crâne, les cheveux se font de l'ombre entre eux ; éclairés comme une peau lisse, ils faisaient une calvitie)
+  diffuseColor.rgb *= 1.0 - ${CROWN_SHADE.toFixed(2)} * skinHead * skinHairK * smoothstep(0.1, 0.9, -dot(normal, hairDown));
 }`;
 
 /**

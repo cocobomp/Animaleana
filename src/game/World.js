@@ -21,7 +21,7 @@ import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; //
 import { hasNatureKit, kitRocks } from './models/natureKit.js'; // Stylized Nature MegaKit
 import { Grove } from './models/grove.js';
 import { woodsOf } from './models/essences.js';
-import { clumps, drifts, footSpots } from './models/treePlan.js';
+import { clumps, drifts, firstSight, footSpots } from './models/treePlan.js';
 import { grassField } from './models/grassField.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
@@ -88,6 +88,8 @@ const TRAVEL_CLUMPS = 26;
 // Tirage des touffes d'herbe ; brins secs qui percent la neige.
 const GRASS_SEED = 4242;
 const DRY_GRASS = 0xb9a774;
+// Herbe haute, sèche, dans un lieu enneigé : plus grise que les brins.
+const SNOW_STRAW = 0x9f9781;
 // Part des touffes d'herbe sèches (paille) selon la saison : l'hiver, le pré jaunit.
 const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 
@@ -748,21 +750,23 @@ void main() {
     const kit = hasNatureKit();
     const gl = hasGltfTrees();
     this.grove = kit ? new Grove({ season, capped: capped || white }) : null;
-    const { besides, like } = woodsOf(p.trees);
     const sow = gl ? gltfForest : forest;
-    const woods = (type, list, mix) => (kit ? this.grove.plant(type, list, mix) : sow(mix ? 'pine' : type, list, season, white, capped));
+    const woods = (type, list, others) => (kit ? this.grove.plant(type, list, others) : sow(others ? 'pine' : type, list, season, white, capped));
     const trees = spots(treeCount, 30, 190, 0.8, 1.5);
     // (à la ferme, autant d'arbres qu'avant, mais une part en bosquets ; en voyage, des bosquets en plus près de la cour)
     const grouped = isHome ? Math.round(treeCount * HOME_CLUMPS) : p.clumps ?? TRAVEL_CLUMPS;
-    if (isHome) trees.length -= grouped;
-    trees.push(...clumps({ count: grouped, seed: placeId.length * 431 + 7, isFree, heightAt: (x, z) => this.heightAt(x, z) }));
+    const heightAt = (x, z) => this.heightAt(x, z);
+    const { mix, besides, like } = woodsOf(p.trees);
+    const first = firstSight({ species: Object.keys({ ...mix, ...besides?.mix }), isFree, heightAt });
+    if (isHome) trees.length -= grouped + first.length;
+    trees.push(...first, ...clumps({ count: grouped, seed: placeId.length * 431 + 7, isFree, heightAt, planted: first }));
     // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
     g.add(woods(kit ? p.trees : like, trees));
-    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
     // (le verger : des cerisiers, roses au printemps, nus l'hiver comme les autres feuillus)
     const orchard = (west?.trees ?? []).map(grounded3);
     if (orchard.length) g.add(woods('cherry', orchard));
+    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
     if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], kit ? { oak: 1 } : undefined));
     // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
     if (besides) g.add(woods('pine', spots(Math.round(treeCount * (season === 'winter' ? besides.winter : besides.share)), 60, 190, 0.9, 1.4), besides.mix));
@@ -812,7 +816,7 @@ void main() {
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
-      this.plantMeadow({ trees: [...trees, ...orchard], color: tuftColor, isFree, grassy });
+      this.plantMeadow({ trees: [...trees, ...orchard], color: white ? SNOW_STRAW : tuftColor, isFree, grassy });
       this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));

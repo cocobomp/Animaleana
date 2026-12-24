@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 
+import { barkRun } from './barkRun.js';
 import { cellOf } from './treeAtlas.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -67,17 +68,16 @@ export class TreeCards {
     const n = new THREE.Vector3();
     const b = new THREE.Vector3();
     const wave = (x) => 1 - Math.abs(((x % 2) + 2) % 2 - 1); // (l'image se retourne au lieu de se répéter)
-    let far = 0;
+    const run = barkRun(points, along);
     const lit = Array.isArray(shade) ? shade : points.map(() => shade);
     points.forEach((p, i) => {
       dir.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
       n.crossVectors(dir, Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : UP).normalize();
       b.crossVectors(dir, n).normalize();
-      if (i) far += p.distanceTo(points[i - 1]);
       for (let s = 0; s <= sides; s++) {
         const a = (s / sides) * Math.PI * 2;
         const out = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a));
-        this.vertex(p.clone().addScaledVector(out, radii[i]), out, c.u + wave((s / sides) * 2 * turns) * c.w, c.v + wave(far * along) * c.h, [lit[i], snow, 0]);
+        this.vertex(p.clone().addScaledVector(out, radii[i]), out, c.u + wave((s / sides) * 2 * turns) * c.w, c.v + run[i] * c.h, [lit[i], snow, 0]);
       }
     });
     const row = sides + 1;

@@ -6,9 +6,10 @@ const GREENS = { spring: 0x83a548, summer: 0x5c7c38 };
 const EVER = (summer, winter = summer, spring = summer) => ({ spring, summer, autumn: summer, winter });
 
 /**
- * form : 'spruce', 'pine', 'cypress', 'bamboo', 'broad', et pour les arbustes 'bush', 'heather', 'agave', 'pampas',
- * 'tuft' ; shapes : formes de cette famille ; size : largeur et hauteur à l'échelle 1 ; leaves : case de l'atlas (par saison au besoin) ; bark : écorce de l'atlas (absente : la photo
- * d'écorce des arbres proches) ; full : part des grappes ; tint : couleurs par saison (une liste : au hasard).
+ * form : 'spruce', 'pine', 'cypress', 'bamboo', 'broad', et pour les arbustes et les herbes 'bush', 'heather', 'agave',
+ * 'pampas', 'tuft' ; shapes : formes de cette famille ; size : largeur et hauteur à l'échelle 1 ; leaves : case de
+ * l'atlas (par saison au besoin) ; bark : écorce de l'atlas (absente : la photo d'écorce des arbres proches) ; full : part
+ * des grappes ; tint : couleurs par saison (une liste : au hasard).
  */
 export const SPECIES = {
   oak: { form: 'broad', shapes: [0, 1, 2], size: [1, 1], leaves: 'small', tint: { ...GREENS, autumn: [0xb8792e, 0xc98a34, 0x9a8a3a, 0xa8602a], winter: null } },
@@ -21,7 +22,7 @@ export const SPECIES = {
   dwarfBirch: { form: 'broad', shapes: [1, 0], size: [0.62, 0.4], leaves: 'small', bark: 'birchBark', full: 0.8, lean: 0.22, tint: { spring: 0x93b258, summer: 0x6f9544, autumn: [0xd9a236, 0xc9782e], winter: null } },
   aspen: { form: 'broad', shapes: [2], size: [0.6, 1.2], leaves: 'small', bark: 'birchBark', full: 0.66, tint: { spring: 0x9cba5a, summer: 0x74964c, autumn: [0xf0b92c, 0xf4c93e, 0xe8a526], winter: null } },
   redMaple: { form: 'broad', shapes: [1, 2], size: [0.8, 0.62], leaves: 'maple', tint: { spring: [0xa8402e, 0x8fb04a], summer: [0x8e3428, 0x5f8f3e], autumn: [0xd2301e, 0xe0481f, 0xc4231c], winter: null } },
-  olive: { form: 'broad', shapes: [0, 1], size: [1.05, 0.6], leaves: 'narrow', full: 0.9, tint: EVER(0x8c9a86, 0x84917e) },
+  olive: { form: 'broad', shapes: [0, 1], size: [1.05, 0.6], leaves: 'narrow', full: 0.9, tint: EVER(0x7c8b73, 0x76846c) },
   gum: { form: 'broad', shapes: [2, 0], size: [0.86, 1.45], leaves: 'hanging', bark: 'paleBark', full: 0.55, hang: true, tint: EVER(0x74896a, 0x74896a, 0x7c9068) },
   wattle: { form: 'broad', shapes: [1, 0], size: [0.8, 0.68], leaves: { spring: 'mimosa', winter: 'mimosa', other: 'narrow' }, full: 0.85, tint: { spring: 0xffffff, summer: 0x76905c, autumn: 0x76905c, winter: 0xffffff } },
   ombu: { form: 'broad', shapes: [0], size: [1.7, 1.12], leaves: 'broad', full: 1.25, tint: EVER(0x527638, 0x5d7a40) },
@@ -34,8 +35,8 @@ export const SPECIES = {
   cypress: { form: 'cypress', shapes: [0, 1], size: [1, 1], tint: EVER(0x46633a, 0x435e3c) },
   bamboo: { form: 'bamboo', shapes: [0, 1], size: [1.1, 0.95], tint: EVER(0x76964a, 0x6f8c4c) },
   // Arbustes : ceux des haies, puis ceux de chaque pays (blanc : l'atlas les montre à leurs vraies couleurs)
-  hazel: { form: 'bush', shapes: [0, 1, 2], size: [1, 1], leaves: 'small', tint: { spring: 0x88a850, summer: 0x5a7a3c, autumn: [0xc9a23a, 0xb8862e, 0x8f9a3e], winter: null } },
-  holly: { form: 'bush', shapes: [1, 2], size: [0.92, 1.02], leaves: 'broad', tint: EVER(0x46683e, 0x41603c) },
+  hazel: { form: 'bush', shapes: [0, 2], size: [1, 1], leaves: 'small', tint: { spring: 0x88a850, summer: 0x5a7a3c, autumn: [0xc9a23a, 0xb8862e, 0x8f9a3e], winter: null } },
+  holly: { form: 'bush', shapes: [1], size: [0.92, 1.02], leaves: 'broad', tint: EVER(0x46683e, 0x41603c) },
   gorse: { form: 'bush', shapes: [0, 1], size: [1.05, 0.85], leaves: 'gorse', tint: EVER(0xffffff) },
   heather: { form: 'heather', shapes: [0, 1], size: [1.5, 1], tint: EVER(0xffffff) },
   oleander: { form: 'bush', shapes: [0, 2], size: [1.05, 1.25], leaves: { spring: 'oleander', summer: 'oleander', other: 'narrow' }, tint: { spring: 0xffffff, summer: 0xffffff, autumn: 0x5d7a50, winter: 0x5d7a50 } },
@@ -46,18 +47,17 @@ export const SPECIES = {
   mugo: { form: 'bush', shapes: [0, 1], size: [1.1, 0.72], leaves: 'pine', tint: EVER(0x4f6e42, 0x4a6644) },
   alpenrose: { form: 'bush', shapes: [1, 2], size: [0.9, 0.55], leaves: { summer: 'oleander', other: 'small' }, tint: { spring: 0x5a7c42, summer: 0xffffff, autumn: 0x5a7440, winter: 0x4d6a42 } },
   azalea: { form: 'bush', shapes: [0, 1], size: [0.95, 0.7], leaves: { spring: 'blossom', other: 'small' }, tint: { spring: [0xe58ab0, 0xf0c0d4, 0xd9507e], summer: 0x52753a, autumn: 0x6a7038, winter: 0x4b6638 } },
-  // Herbes hautes (la couleur du pré du lieu) et fleurs des champs
-  tallGrass: { form: 'tuft', shapes: [0, 1], size: [1, 1], leaves: 'grass', tint: EVER(0xa8a860) },
-  daisies: { form: 'tuft', shapes: [0], size: [0.8, 0.62], leaves: 'daisies', tint: EVER(0xffffff) },
-  poppies: { form: 'tuft', shapes: [1], size: [0.8, 0.7], leaves: 'poppies', tint: EVER(0xffffff) },
   willow: { form: 'bush', shapes: [0, 2], size: [1, 0.55], leaves: 'narrow', tint: { spring: 0x9db07c, summer: 0x889c74, autumn: 0xc9a040, winter: null } },
+  // Herbes hautes (la couleur du pré du lieu) et fleurs des champs
+  tallGrass: { form: 'tuft', shapes: [0], size: [1, 1], leaves: 'grass', tint: EVER(0xa8a860) },
+  daisies: { form: 'tuft', shapes: [0], size: [1, 0.8], leaves: 'daisies', tint: EVER(0xffffff) },
+  poppies: { form: 'tuft', shapes: [1], size: [1, 0.95], leaves: 'poppies', tint: EVER(0xffffff) },
 };
 
 /**
  * Les bois d'un pays. mix : poids des essences ; besides : d'autres arbres semés plus loin, leur part du compte (share ;
  * winter : l'hiver, quand les feuillus sont nus et que la campagne a besoin de vert) ; far : la lisière à l'horizon ;
- * shrubs : les buissons ;
- * leafFall : feuilles mortes au sol l'automne ; like : l'ancien nom, pour les décors sans l'atlas (nature.js).
+ * shrubs : les buissons ; leafFall : feuilles mortes au sol l'automne ; like : l'ancien nom, pour les décors sans l'atlas (nature.js).
  */
 export const WOODS = {
   deciduous: { mix: { oak: 4, beech: 2, maple: 1 }, far: { oak: 3, beech: 2, spruce: 2 }, shrubs: { hazel: 3, holly: 2 }, leafFall: 0.65, like: 'deciduous' },

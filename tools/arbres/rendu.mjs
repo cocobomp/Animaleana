@@ -3,13 +3,9 @@
 import sharp from 'sharp';
 import * as THREE from 'three';
 
+import { ALPHA_CUT, ALPHA_MIP_BOOST, UNDER_SHADE } from '../../src/game/models/treeMaterial.js';
 import { half, toLinear } from './toile.mjs';
 
-// Comme dans le jeu (src/game/models/treeMaterial.js) : seuil de transparence, et ce qu'il gagne à chaque réduction ; ce
-// que perd de clarté le dessous d'une branche.
-const ALPHA_CUT = 0.42;
-const ALPHA_MIP_BOOST = 0.18;
-const UNDER_SHADE = 0.42;
 const LUMA = [0.2126, 0.7152, 0.0722];
 
 /** Une image et ses réductions, en flottants linéaires. */

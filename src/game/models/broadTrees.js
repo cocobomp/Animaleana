@@ -28,10 +28,10 @@ const MASS_REACH = 1.6;
 const LONELY = 0.62;
 const GATHER = 0.6;
 // Ombre au cœur du feuillage (0 : noir), et relief de lumière d'une grappe à l'autre.
-const CORE_SHADE = 0.34;
+const CORE_SHADE = 0.42;
 const RUFFLE = 0.55;
-// Bois peint dans l'atlas : clarté, et répétition de l'écorce par mètre.
-const WOOD = { shade: 0.8, along: 0.8 };
+// Bois peint dans l'atlas : clarté.
+const WOOD_SHADE = 0.8;
 
 const cache = new Map();
 
@@ -40,8 +40,6 @@ function cached(key, make) {
   if (!cache.has(key)) cache.set(key, make());
   return cache.get(key);
 }
-
-const wave = (x) => 1 - Math.abs((((x % 2) + 2) % 2) - 1);
 
 /** La ramure (bareTree.js), habillée de l'écorce cell de l'atlas, ajoutée aux cartes. */
 function addWood(cards, geo, cell) {
@@ -55,7 +53,7 @@ function addWood(cards, geo, cell) {
     nor.fromBufferAttribute(n, i);
     const u = Math.abs(Math.atan2(nor.z, nor.x)) / Math.PI;
     const high = Math.min(1, at.y / 8);
-    cards.vertex(at, nor, c.u + u * c.w, c.v + wave(at.y * WOOD.along) * c.h, [WOOD.shade * (1 - 0.25 * high), Math.max(0, nor.y), 0]);
+    cards.vertex(at, nor, c.u + u * c.w, c.v + geo.userData.run[i] * c.h, [WOOD_SHADE * (1 - 0.25 * high), Math.max(0, nor.y), 0]);
   }
   for (const i of geo.index.array) cards.idx.push(base + i);
 }
@@ -65,7 +63,7 @@ function crownLight(tips, seed) {
   const box = new THREE.Box3().setFromPoints(tips);
   const center = box.getCenter(new THREE.Vector3());
   const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  center.y -= half.y * 0.25; // (les normales s'ouvrent depuis le bas de la couronne)
+  center.y -= half.y * 0.5; // (les normales s'ouvrent depuis le bas de la couronne)
   const spread = (p) => new THREE.Vector3((p.x - center.x) / half.x, (p.y - center.y) / (half.y * 1.25), (p.z - center.z) / half.z);
   return {
     normalOf: (p) => spread(p).normalize(),

@@ -22,8 +22,18 @@ const TREE_FOOT = [0.35, 0.85];
 const DRIFT = [6, 14];
 const DRIFT_RADIUS = 1.9;
 
-/** Des arbres en bosquets : count, seed (le hasard du lieu), isFree(x, z) (place libre ?), heightAt(x, z). */
-export function clumps({ count, seed, isFree, heightAt }) {
+// Les arbres de la première image : la joueuse arrive dans la cour face au +z, et un téléphone debout ne montre que 13° de
+// part et d'autre. [x, z, taille], hors de la carrière, du paddock et de la vallée.
+const FIRST_SIGHT = [[-6.6, 46, 1.35], [11, 76, 1.35], [-12.5, 41.5, 1.1], [-10, 74, 1.25], [15.8, 63.5, 1.2]];
+
+/** Ceux-là : les essences du pays l'une après l'autre (species, la plus typique d'abord). Voir clumps pour le reste. */
+export function firstSight({ species, isFree, heightAt }) {
+  return FIRST_SIGHT.filter(([x, z]) => isFree(x, z))
+    .map(([x, z, s], i) => ({ x, y: heightAt(x, z), z, s, r: 0.6 + i * 1.7, species: species[i % species.length] }));
+}
+
+/** Des arbres en bosquets : count, seed (le hasard du lieu), isFree(x, z) (place libre ?), planted (arbres déjà là). */
+export function clumps({ count, seed, isFree, heightAt, planted = [] }) {
   const rng = mulberry32(seed);
   const out = [];
   let around = rng() * Math.PI * 2;
@@ -38,7 +48,7 @@ export function clumps({ count, seed, isFree, heightAt }) {
       const z = Math.sin(around) * far + Math.sin(a) * d;
       const s = SIZES[0] + rng() * (SIZES[1] - SIZES[0]);
       const r = rng() * Math.PI * 2;
-      if (!isFree(x, z) || out.some((o) => Math.hypot(o.x - x, o.z - z) < APART)) continue;
+      if (!isFree(x, z) || [...planted, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < APART)) continue;
       out.push({ x, y: heightAt(x, z), z, s, r });
     }
   }

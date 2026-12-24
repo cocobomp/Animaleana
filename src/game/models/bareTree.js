@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
 import { BARK_TEX, sharedTexture } from '../textureAssets.js';
+import { barkRun } from './barkRun.js';
 import { snowCap } from './snowCap.js';
 
 // Hauteur (m) d'un arbre à l'échelle 1 du spot, comme les chênes du kit (natureKit.js HEIGHT).
@@ -23,14 +24,18 @@ const CHILDREN = [4, 3, 4];
 const MIN_RADIUS = 0.02;
 // Longueur d'une fille par rapport à sa mère, par niveau de la mère.
 const TWIG_LENGTH = [0, 0.55, 0.5];
-// Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net.
+// Bout de chaque branche, en part de son rayon de départ : effilé, pas coupé net. Le tronc finit dans sa maîtresse
+// branche, qui le prolonge avec la même épaisseur.
 const TIP_RADIUS = 0.15;
+const LEADER_RADIUS = 0.38;
 // Écorce en sRGB : gris-brun au pied, plus gris et plus clair vers les rameaux (bois exposé à l'air, lichen).
 const BARK_BASE = new THREE.Color(0x988d82);
 const BARK_TIP = new THREE.Color(0xb3a698);
 // Photo de l'écorce : répétitions par mètre, autour et le long du bois (GLSL).
 const BARK_ACROSS = '1.5';
 const BARK_ALONG = '0.75';
+// La même, peinte dans l'atlas des arbres plus lointains (images par mètre).
+const ATLAS_ALONG = 0.8;
 // Empattement : le pied du tronc s'évase (part du rayon en plus) sur cette hauteur (m).
 const FLARE = { wider: 0.75, height: 0.55 };
 // Graines des trois formes.
@@ -50,6 +55,7 @@ function tube(out, points, radii, sides, shade) {
   const dir = new THREE.Vector3();
   const ref = new THREE.Vector3();
   const c = new THREE.Color();
+  const run = barkRun(points, ATLAS_ALONG);
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
     dir.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(i - 1, 0)]).normalize();
@@ -65,6 +71,7 @@ function tube(out, points, radii, sides, shade) {
       out.pos.push(p.x + nx * radii[i], p.y + ny * radii[i], p.z + nz * radii[i]);
       out.nor.push(nx, ny, nz);
       out.col.push(c.r, c.g, c.b);
+      out.run.push(run[i]);
     }
   }
   for (let i = 0; i < points.length - 1; i++) {
@@ -107,7 +114,7 @@ function pathOf(rng, { start, dir, length, radius, level, age }) {
     p.addScaledVector(d, length / segs);
     points.push(p.clone());
     // (le dernier anneau, plus fin que tout : la branche finit en pointe)
-    radii.push(i === segs ? radius * TIP_RADIUS : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
+    radii.push(i === segs ? radius * (level ? TIP_RADIUS : LEADER_RADIUS) : Math.max(MIN_RADIUS, radius * (1 - (1 - tip) * (i / segs))));
     shade.push(age + (i / segs) * 0.22);
   }
   return [points, radii, shade];
@@ -145,20 +152,21 @@ function branch(out, seed, maxLevel, o) {
   const az0 = rng() * Math.PI * 2;
   for (let k = 0; k < count; k++) {
     // (tronc : la fourche en haut du fût ; ailleurs, les filles réparties sur la moitié haute de la mère)
-    const t = level === 0 ? 0.62 + 0.38 * (k / count) : 0.35 + 0.65 * ((k + rng() * 0.6) / count);
+    const isLeader = level === 0 && k === count - 1;
+    const t = level === 0 ? 0.62 + 0.38 * (k / (count - 1)) : 0.35 + 0.65 * ((k + rng() * 0.6) / count);
     const at = Math.min(segs, t * segs);
     const i0 = Math.floor(at);
     const i1 = Math.min(segs, i0 + 1);
     const from = points[i0].clone().lerp(points[i1], at - i0);
     const r = radii[i0] + (radii[i1] - radii[i0]) * (at - i0);
     const parentDir = points[i1].clone().sub(points[Math.max(0, i1 - 1)]).normalize();
-    const angle = level === 0 ? 0.5 + rng() * 0.35 : 0.45 + rng() * 0.5;
+    const angle = (level === 0 ? 0.5 + rng() * 0.35 : 0.45 + rng() * 0.5) * (isLeader ? 0.4 : 1);
     const az = az0 + k * 2.4 + (rng() - 0.5) * 0.6;
     branch(out, (seed * 16807 + k * 7919 + 1) % 2147483647, maxLevel, {
       start: from,
       dir: childDir(parentDir, angle, az, level === 0 ? 0.12 : 0.22),
       length: length * (level === 0 ? 0.62 + rng() * 0.18 : TWIG_LENGTH[level] + rng() * 0.2) * (1.15 - t * 0.35),
-      radius: Math.max(MIN_RADIUS, r * (level === 0 ? 0.62 : 0.6)),
+      radius: isLeader ? r : Math.max(MIN_RADIUS, r * (level === 0 ? 0.62 : 0.6)),
       level: level + 1,
       age: Math.min(1, age + 0.25),
     });
@@ -170,7 +178,7 @@ export function bareTreeGeometry(variant, maxLevel, isLight = false) {
   const key = `${variant}-${maxLevel}-${isLight}`;
   if (cache.has(key)) return cache.get(key);
   const seed = SEEDS[variant % SEEDS.length];
-  const out = { pos: [], nor: [], col: [], idx: [], tips: [], isLight };
+  const out = { pos: [], nor: [], col: [], run: [], idx: [], tips: [], isLight };
   branch(out, seed, maxLevel, {
     start: new THREE.Vector3(0, -0.15, 0), dir: UP.clone(), length: 3.4 + mulberry32(seed + 1)() * 0.6, radius: 0.2, level: 0, age: 0,
   });
@@ -194,6 +202,7 @@ export function bareTreeGeometry(variant, maxLevel, isLight = false) {
   geo.userData.scale = s;
   geo.computeBoundingSphere();
   geo.userData.tips = out.tips.map((p) => p.multiplyScalar(s));
+  geo.userData.run = out.run;
   cache.set(key, geo);
   return geo;
 }

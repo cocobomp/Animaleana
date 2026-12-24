@@ -9,7 +9,6 @@ import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { lateTexture, TREE_TEX } from '../textureAssets.js';
 import { leavesOf, SPECIES } from './essences.js';
-import { fadeByDistance } from './treeMaterial.js';
 
 export const FAR_SIZE = [1024, 512];
 const INSET = 2;
@@ -64,10 +63,10 @@ float mirror = fract(treeAt.x * 0.37 + treeAt.z * 0.71) < 0.5 ? -1.0 : 1.0;`;
 
 // Le bois (l'image n'en garde que la clarté) ; clarté moyenne des feuilles dans l'image.
 const WOOD = 'vec3(1.12, 0.98, 0.84)';
-const LEAF_MEAN = '2.1';
+const LEAF_MEAN = '1.9';
 
-/** Matière des silhouettes ; band : voir fadeByDistance (null : toujours là). */
-export function farTreeMaterial({ capped, band = null, haze = 0 }) {
+/** Matière des silhouettes ; capped : la neige peut s'y poser. */
+export function farTreeMaterial({ capped }) {
   const m = new THREE.MeshStandardMaterial({ map: lateTexture(TREE_TEX.far), alphaTest: 0.36, roughness: 1, envMapIntensity: 0.85 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.gSnowTop = gfx.snowTop;
@@ -91,7 +90,7 @@ vTint = vec3(1.0);
       .replace('#include <map_fragment>', `
 vec4 tree = texture2D(map, vMapUv);
 float clear = tree.r * tree.r;
-diffuseColor.rgb = mix(${WOOD}, vTint * ${LEAF_MEAN}, tree.b) * clear * (0.55 + 0.6 * vUp) * ${(1 + haze).toFixed(2)};
+diffuseColor.rgb = mix(${WOOD}, vTint * ${LEAF_MEAN}, tree.b) * clear * (0.55 + 0.6 * vUp);
 ${capped ? `diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.45 + 0.75 * tree.r), tree.g * gSnowTop);` : ''}
 diffuseColor.a = tree.a;`)
       .replace('#include <color_fragment>', '')
@@ -103,13 +102,13 @@ diffuseColor.a = tree.a;`)
 }
 #include <alphatest_fragment>`);
   };
-  m.customProgramCacheKey = () => `arbre-loin-${capped}-${haze}`;
-  return band ? fadeByDistance(m, band) : m;
+  m.customProgramCacheKey = () => `arbre-loin-${capped}`;
+  return m;
 }
 
 /**
- * Le maillage des silhouettes : place pour count arbres (put(i, arbre) en pose un). Un arbre : { x, y, z, wide, high
- * (échelle), cell, color }.
+ * Le maillage des silhouettes : place pour count arbres (put(i, arbre) en pose un ; code : son fondu, treeFade.js). Un
+ * arbre : { x, y, z, wide, high (échelle), cell, color }.
  */
 export function farTreeMesh(count, material) {
   const geo = new THREE.BufferGeometry();
@@ -121,11 +120,12 @@ export function farTreeMesh(count, material) {
   geo.setAttribute('aCell', cells);
   const mesh = new THREE.InstancedMesh(geo, material, count);
   const m4 = new THREE.Matrix4();
-  mesh.userData.put = (i, t) => {
+  mesh.userData.put = (i, t, code = 0) => {
     const c = FAR_CELLS[t.cell];
     m4.makeScale(c.wide * t.wide, c.high * t.high, c.wide * t.wide).setPosition(t.x, t.y - footOf(c) * t.high, t.z);
     mesh.setMatrixAt(i, m4);
     mesh.setColorAt(i, t.farColor ?? t.color);
+    mesh.instanceColor.array[i * 3] += code;
     cells.set(uvOf(c.at), i * 4);
     cells.needsUpdate = true;
   };

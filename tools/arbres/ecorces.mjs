@@ -3,6 +3,9 @@ import sharp from 'sharp';
 
 import { mulberry32 } from './toile.mjs';
 
+// Rangées de part et d'autre qui font la clarté moyenne d'une rangée.
+const ROWS = 14;
+
 /** Écorces (bandes de 64 px, le tronc dans la hauteur) : conifère, eucalyptus, bouleau, bambou. */
 export async function barks(T, file) {
   const crop = await sharp(file).extract({ left: 1400, top: 700, width: 560, height: 1340 }).resize(64 * 2, 128 * 2, { fit: 'fill' }).removeAlpha().raw().toBuffer();
@@ -14,10 +17,18 @@ export async function barks(T, file) {
     const g = (i, j) => noise[(((iy + j) % 64) + 64) % 64 * 64 + ((((ix + i) % 64) + 64) % 64)];
     return (g(0, 0) * (1 - fx) + g(1, 0) * fx) * (1 - fy) + (g(0, 1) * (1 - fx) + g(1, 1) * fx) * fy;
   };
-  let mean = 0;
-  for (let i = 0; i < crop.length; i += 3) mean += (crop[i + 1] / 255) ** 2.2;
-  mean /= crop.length / 3;
+  // (le pied de la photo est plus sombre : chaque rangée ramenée à la même clarté, sinon le tronc a des anneaux)
+  const rows = Array.from({ length: 256 }, (_, y) => {
+    let sum = 0;
+    for (let x = 0; x < 128; x++) sum += (crop[(y * 128 + x) * 3 + 1] / 255) ** 2.2;
+    return sum / 128;
+  });
+  const meanAt = (y) => {
+    const near = rows.slice(Math.max(0, y - ROWS), y + ROWS + 1);
+    return near.reduce((sum, v) => sum + v, 0) / near.length;
+  };
   for (let y = 0; y < 256; y++) {
+    const mean = meanAt(y);
     for (let x = 0; x < 128; x++) {
       const o = (y * 128 + x) * 3;
       const l = ((crop[o + 1] / 255) ** 2.2) / mean;

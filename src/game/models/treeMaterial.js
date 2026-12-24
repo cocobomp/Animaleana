@@ -1,7 +1,6 @@
 // La matière commune des arbres en cartes (treeCards.js, atlas treeAtlas.js) : teinte de l'arbre sur les feuilles seules,
 // neige posée sur le dessus des branches, soleil à travers les feuilles, ondulation au vent (le fût ploie à peine, les
-// bouts frémissent), et fondu tramé d'une distance à l'autre (grove.js) : jamais d'arbre qui saute d'une forme à la
-// suivante.
+// bouts frémissent).
 
 import * as THREE from 'three';
 
@@ -9,56 +8,18 @@ import { gfx, keepFrameAlpha } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { treeAtlas } from './treeAtlas.js';
 
-const ALPHA_CUT = 0.42;
+// (exportés : l'outil des silhouettes, tools/arbres/rendu.mjs, dessine comme le jeu)
+export const ALPHA_CUT = 0.42;
 // Au loin, les réductions de l'image moyennent les trous : l'alpha remonte d'autant par niveau, la couronne garde sa masse.
-const ALPHA_MIP_BOOST = 0.18;
+export const ALPHA_MIP_BOOST = 0.18;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés.
 const THROUGH = { against: 0.5, wrap: 0.12 };
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
 const EDGE_ON = [0.1, 0.34];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
-const UNDER_SHADE = 0.42;
+export const UNDER_SHADE = 0.3;
 // Vent : flexion du haut du fût et frémissement du bout des branches (m).
 const SWAY = { bend: 0.05, flutter: 0.045 };
-
-/** Trame fixe à l'écran (bruit en dégradé entrelacé) : un fondu sans transparence. */
-const DITHER = `
-float treeDither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`;
-
-/**
- * Fondu tramé entre deux distances : band = { value: Vector4(début et fin d'entrée, début et fin de sortie) } en mètres
- * de la caméra. Se greffe sur n'importe quelle matière d'arbres instanciés (l'écorce des arbres proches aussi).
- */
-export function fadeByDistance(m, band) {
-  const before = m.onBeforeCompile;
-  const beforeKey = m.customProgramCacheKey;
-  m.onBeforeCompile = (sh, renderer) => {
-    before.call(m, sh, renderer);
-    sh.uniforms.uBand = band;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uBand;\nvarying float vShown;')
-      .replace('#include <fog_vertex>', `#include <fog_vertex>
-#ifdef USE_INSTANCING
-{
-  float treeFar = distance((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz, cameraPosition);
-  vShown = smoothstep(uBand.x, uBand.y, treeFar) - smoothstep(uBand.z, uBand.w, treeFar);
-  // (la forme qui part et celle qui arrive se partagent les points de l'écran : la trame de l'une est l'envers de l'autre)
-  if (treeFar < (uBand.y + uBand.z) * 0.5) vShown = -vShown;
-}
-#else
-  vShown = 1.0;
-#endif`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vShown;${DITHER}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-{
-  float grain = treeDither(gl_FragCoord.xy);
-  if (vShown < 0.0 ? 1.0 - grain > -vShown : grain > vShown) discard;
-}`);
-  };
-  m.customProgramCacheKey = () => `${beforeKey.call(m)}-fondu`;
-  return m;
-}
 
 const VERTEX_COLOR = `
 vTree = color;
@@ -157,8 +118,8 @@ ${capped ? 'uniform float gSnowTop;' : ''}`)
     .replace('#include <lights_fragment_end>', THROUGH_LEAVES);
 }
 
-/** Matière des arbres en cartes. capped : la neige peut s'y poser ; band : voir fadeByDistance (null : toujours là). */
-export function treeMaterial({ capped, band = null }) {
+/** Matière des arbres en cartes. capped : la neige peut s'y poser. */
+export function treeMaterial({ capped }) {
   const m = new THREE.MeshStandardMaterial({
     map: treeAtlas(), alphaTest: ALPHA_CUT, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9, envMapIntensity: 0.85,
   });
@@ -169,5 +130,5 @@ export function treeMaterial({ capped, band = null }) {
   const sway = gfx.calm ? new THREE.Vector2(0, 0) : new THREE.Vector2(SWAY.bend, SWAY.flutter);
   m.onBeforeCompile = (sh) => dress(sh, { capped, sway });
   m.customProgramCacheKey = () => `arbre-${capped}`;
-  return band ? fadeByDistance(m, band) : m;
+  return m;
 }

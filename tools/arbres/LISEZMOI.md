@@ -32,7 +32,9 @@ Images de couleur et de transparence (JPG 1k ou 2k) des modèles `fir_tree_01`, 
 | Fichier | Rôle |
 | --- | --- |
 | `essences.js` | les essences (forme, taille, teinte par saison) et les bois de chaque pays |
-| `grove.js` | un bois : trois distances (entier, allégé, image à plat) qui se fondent l'une dans l'autre |
-| `conifers.js`, `broadTrees.js`, `shrubs.js` | les formes, en cartes (`treeCards.js`) |
+| `grove.js`, `treeFade.js` | un bois où l'on se promène : trois distances (entier, allégé, image à plat) et leur fondu |
+| `stillWoods.js` | des arbres immobiles : fond des soins, bord de route |
+| `treeMeshes.js` | un arbre planté, et les maillages qui le dessinent |
+| `bareTree.js`, `broadTrees.js`, `conifers.js`, `shrubs.js` | les formes : la ramure, et ses cartes (`treeCards.js`) |
 | `treeMaterial.js`, `treeShade.js`, `treeFar.js` | la matière des cartes, leur ombre tachetée, les silhouettes |
 | `treePlan.js` | où poussent les bosquets, l'herbe haute et les fleurs |

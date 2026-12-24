@@ -4,12 +4,16 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { gfx } from '../src/game/gfx.js';
+import { barkMaterial } from '../src/game/models/bareTree.js';
+import { barkRun } from '../src/game/models/barkRun.js';
 import { isBare, leavesOf, SPECIES, WOODS, woodsOf } from '../src/game/models/essences.js';
-import { Grove, stillWoods } from '../src/game/models/grove.js';
+import { Grove } from '../src/game/models/grove.js';
+import { stillWoods } from '../src/game/models/stillWoods.js';
 import { CELLS, SIZE } from '../src/game/models/treeAtlas.js';
+import { fadeByInstance, fadeCode } from '../src/game/models/treeFade.js';
 import { FAR_CELLS, FAR_SIZE, farCellOf, farTreeMaterial } from '../src/game/models/treeFar.js';
 import { treeMaterial } from '../src/game/models/treeMaterial.js';
-import { clumps, drifts, footSpots } from '../src/game/models/treePlan.js';
+import { clumps, drifts, firstSight, footSpots } from '../src/game/models/treePlan.js';
 import { dappledShade } from '../src/game/models/treeShade.js';
 import { PLACES } from '../src/sim/places.js';
 
@@ -81,13 +85,14 @@ describe('les matières', () => {
   };
 
   it('chaque greffe trouve sa place dans les codes de three', () => {
-    const band = { value: new THREE.Vector4(0, 1, 20, 24) };
-    const near = grafted(treeMaterial({ capped: true, band }), 'standard');
-    for (const word of ['vTree = color', 'uSway.x', 'vTreeAt = position', 'vShown =']) expect(near.vertexShader).toContain(word);
+    const near = grafted(fadeByInstance(treeMaterial({ capped: true })), 'standard');
+    for (const word of ['vTree = color', 'uSway.x', 'vTreeAt = position', 'treeTint = shownTint', 'vShown =']) expect(near.vertexShader).toContain(word);
     for (const word of ['gSnowTop * vTree.g', 'edgeOn', 'vec3 glow', 'float grain']) expect(near.fragmentShader).toContain(word);
+    const bark = grafted(fadeByInstance(barkMaterial(true)), 'standard');
+    expect(bark.vertexShader).toContain('vColor.xyz *= shownTint.xyz');
     expect(near.fragmentShader).toContain('float faceDirection = 1.0');
-    const far = grafted(farTreeMaterial({ capped: true, band }), 'standard');
-    for (const word of ['treeRight.x * position.x', 'vMapUv = aCell.xy', 'normalMatrix * objectNormal', 'vShown =']) expect(far.vertexShader).toContain(word);
+    const far = grafted(fadeByInstance(farTreeMaterial({ capped: true })), 'standard');
+    for (const word of ['treeRight.x * position.x', 'vMapUv = aCell.xy', 'normalMatrix * objectNormal', 'vTint = shownTint', 'vShown =']) expect(far.vertexShader).toContain(word);
     for (const word of ['tree.b', 'mipUv', 'float grain']) expect(far.fragmentShader).toContain(word);
     const shade = grafted(dappledShade(new THREE.BoxGeometry()), 'depth');
     for (const word of ['uniform vec4 uCrown', 'vRay = ']) expect(shade.vertexShader).toContain(word);
@@ -123,12 +128,37 @@ describe('les distances', () => {
     expect(triangles(far[0])).toBe(12);
   });
 
-  it('la caméra avance : à toute distance, un arbre se dessine', () => {
+  it('la caméra avance : à toute distance, un arbre se dessine, une forme fondue dans la suivante', () => {
     const g = grow([{ x: 0, y: 0, z: 0, s: 1, r: 1 }]);
-    for (let d = 5; d < 220; d += 3) {
-      g.frame(camera(0, d));
+    const forms = new Set();
+    for (let [d, now] = [5, 0]; d < 220; [d, now] = [d + 3, now + 1000]) {
+      g.frame(camera(0, d), now);
       expect(shown(g.group).length, `${d} m`).toBeGreaterThan(0);
+      const wasFading = g.isFading;
+      const both = shown(g.group).length;
+      g.frame(camera(0, d), now + 900); // (un tiers de seconde plus tard, il n'en reste qu'une, entière)
+      expect(g.isFading).toBe(false);
+      if (wasFading) expect(shown(g.group).length).toBeLessThan(both);
+      forms.add(shown(g.group)[0].uuid);
     }
+    expect(forms.size).toBe(3);
+  });
+
+  it('les deux formes d\'un fondu se partagent les points de l\'écran', () => {
+    expect(fadeCode(1)).toBe(0);
+    expect(fadeCode(0, true)).toBe(0);
+    for (const part of [0.1, 0.35, 0.5, 0.8, 0.99]) {
+      const [come, go] = [fadeCode(part), fadeCode(part, true)].map((code) => (code / 8 - 16) / 16);
+      expect(come).toBeCloseTo(-go);
+      expect(come).toBeGreaterThan(0);
+    }
+  });
+
+  it('un changement de lieu ou une photo prise de loin : pas de fondu', () => {
+    const g = grow([{ x: 0, y: 0, z: 0, s: 1, r: 1 }]);
+    g.frame(camera(0, 10), 0);
+    g.frame(camera(0, 60), 16);
+    expect(g.isFading).toBe(false);
   });
 
   it('un bois immobile (soins, route) : simple au-delà de la limite, sans ombre', () => {
@@ -147,6 +177,21 @@ describe('la place des arbres et des herbes', () => {
     expect(list.length).toBeGreaterThan(20);
     expect(list.every((p) => p.x > -20)).toBe(true);
     list.forEach((p, i) => list.slice(i + 1).forEach((o) => expect(Math.hypot(o.x - p.x, o.z - p.z)).toBeGreaterThan(4)));
+  });
+
+  it('la première image montre les essences du pays, la plus typique d\'abord, dans le champ d\'un téléphone debout', () => {
+    const list = firstSight({ species: Object.keys(WOODS.groves.mix), isFree: () => true, heightAt });
+    expect(list.slice(0, 2).map((p) => p.species)).toEqual(['olive', 'cypress']);
+    const seen = list.filter((p) => Math.abs(Math.atan2(p.x, p.z + 12)) < (13 * Math.PI) / 180);
+    expect(seen.length).toBeGreaterThan(3);
+    expect(firstSight({ species: ['oak'], isFree: (x) => x > 0, heightAt }).every((p) => p.x > 0)).toBe(true);
+  });
+
+  it('l\'écorce ne s\'étire nulle part : l\'image avance à chaque anneau', () => {
+    const run = barkRun([0, 0.2, 0.55, 1.6, 2.7, 3.8].map((y) => new THREE.Vector3(0, y, 0)), 0.8);
+    run.slice(1).forEach((v, i) => expect(Math.abs(v - run[i])).toBeGreaterThan(0.1));
+    expect(Math.min(...run)).toBeGreaterThan(0);
+    expect(Math.max(...run)).toBeLessThan(1);
   });
 
   it('l\'herbe haute suit la clôture et entoure les fûts, jamais sur un chemin', () => {

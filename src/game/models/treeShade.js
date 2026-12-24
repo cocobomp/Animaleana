@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 
 // Le voile de feuilles vu du soleil : deux bruits, un gros et un fin (taches par mètre).
-const GRAIN = { big: 2.6, fine: 6.5 };
+const GRAIN = { big: 3.4, fine: 8 };
 // Une trouée là où le bruit dépasse ce seuil, du cœur au bord du houppier.
-const OPEN = { heart: 0.6, edge: 0.34 };
+const OPEN = { heart: 0.62, edge: 0.42 };
 
 const shades = new WeakMap();
 

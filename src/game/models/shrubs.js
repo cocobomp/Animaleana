@@ -21,7 +21,9 @@ const TWIG_SIZE = 1.35;
 const HEATHER = { near: { sprigs: 14, size: 0.5 }, mid: { sprigs: 5, size: 0.8 } };
 const AGAVE = { near: 19, mid: 9 };
 const PAMPAS = { near: { blades: 12, plumes: 9 }, mid: { blades: 5, plumes: 5 } };
-const TUFT = { near: 5, mid: 2 };
+// Touffe d'herbe haute, serrée ; fleurs des champs, éparses : cartes, leur taille et leur écart (m).
+const GRASS = { near: 5, mid: 2, size: 0.72, spread: 0.35 };
+const FLOWERS = { near: 7, mid: 4, size: 0.5, spread: 1.15 };
 
 const cache = new Map();
 const cached = (key, make) => {
@@ -175,14 +177,14 @@ export function pampasGeometry(shape, detail) {
 /** Une touffe d'herbe haute ou de fleurs des champs (0,7 m) ; cell : la case de l'atlas. */
 export function tuftGeometry(shape, detail, cell) {
   return cached(`tuft-${shape}-${detail}-${cell}`, () => {
-    const count = TUFT[detail];
+    const { [detail]: count, size, spread } = cell === 'grass' ? GRASS : FLOWERS;
     const rng = mulberry32(601 + shape * 29);
     const cards = new TreeCards();
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI + rng() * 0.5;
       const u = v3(Math.cos(a), 0, Math.sin(a));
-      const s = 0.72 * (0.8 + rng() * 0.45);
-      const at = wobble(rng, 0).multiplyScalar(0.35).add(v3(0, s * 0.45, 0));
+      const s = size * (0.8 + rng() * 0.45);
+      const at = wobble(rng, 0).multiplyScalar(spread).add(v3(0, s * 0.45, 0));
       cards.card(cell, at, u.multiplyScalar(s * 1.15), UP.clone().multiplyScalar(s), {
         normalOf: () => UP.clone().add(wobble(rng, 0).multiplyScalar(0.6)).normalize(), look: (p) => [p.y < 0.15 ? 0.5 : 1, clamp(p.y, 0, 0.6), 1],
       });

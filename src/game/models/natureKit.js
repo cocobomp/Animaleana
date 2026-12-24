@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { gfx } from '../gfx.js';
 import { getModel } from '../assets.js';
 import { woodsOf } from './essences.js';
-import { stillWoods } from './grove.js';
+import { stillWoods } from './stillWoods.js';
 import { snowCap } from './snowCap.js';
 
 const KIT = 'nature';

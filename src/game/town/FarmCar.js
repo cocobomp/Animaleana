@@ -111,8 +111,15 @@ export class FarmCar {
     if (this.group) this.group.visible = !on;
   }
 
+  /** En pleine séance (une activité, un cheval en longe) : la voiture attend. */
+  get isBusy() {
+    const { activities, groundwork } = this.game;
+    return !!(activities?.active || groundwork?.active);
+  }
+
   use() {
     const g = this.game;
+    if (this.isBusy) return;
     if (inTown(g.profile)) g.townTrip.goHome();
     else openTownInvite(g.ui);
   }
@@ -120,7 +127,7 @@ export class FarmCar {
   /** Touchée du doigt : on va à côté, puis comme avec le bouton. */
   onTap(raycaster) {
     const g = this.game;
-    if (!this.group?.parent || !this.group.visible || !raycaster.intersectObject(this.group, true)[0]) return false;
+    if (this.isBusy || !this.group?.parent || !this.group.visible || !raycaster.intersectObject(this.group, true)[0]) return false;
     const p = g.player.position;
     const near = this.sides().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     g.walkTo(new THREE.Vector3(near.x, 0, near.z), 0.8, () => this.use());

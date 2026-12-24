@@ -128,7 +128,8 @@ export class StillShadows {
         target.isDrawing = false;
         for (const o of hidden) o.visible = true;
       }
-      this.ground.cook(world.ground?.mesh, world.sun, { group: world.group, key: this.built });
+      // (three.js baisse needsUpdate une fois la carte dessinée ; sur la route, le soleil n'a pas d'ombre : rien à cuire)
+      if (!map.needsUpdate) this.ground.cook(world.ground?.mesh, world.sun, { group: world.group, key: this.built });
     };
   }
 

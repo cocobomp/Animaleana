@@ -1,6 +1,6 @@
 // 🌥️ L'ombre du décor sur le sol du téléphone : cuite une fois, douce loin des murs, bleutée comme l'ombre d'un beau jour.
 import * as THREE from 'three';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StillShadows } from '../src/game/farmShadows.js';
 import { GroundShade } from '../src/game/groundShade.js';
@@ -61,6 +61,27 @@ describe('la cuisson de l\'ombre du sol', () => {
     const { standard, lambert } = THREE.ShaderLib;
     expect(standard.uniforms.groundShade.value[0]).toBe(shade.target.texture);
     expect(THREE.UniformsUtils.clone(lambert.uniforms).groundShade.value[0]).toBe(shade.target.texture);
+  });
+});
+
+describe('la ferme et l\'ombre du sol', () => {
+  it('le sol n\'est recuit que si la carte vient d\'être dessinée : sur la route, le soleil n\'a pas d\'ombre', () => {
+    const renderer = fakeRenderer();
+    let hasShadow = false;
+    renderer.shadowMap.render = function render() {
+      if (hasShadow) this.needsUpdate = false;
+    };
+    const { ground } = new StillShadows(renderer, { group: new THREE.Group(), colliders: [], sun: sunAt(1, 1, 0) });
+    const cook = vi.spyOn(ground, 'cook').mockImplementation(() => {});
+    const frame = () => renderer.shadowMap.render([], new THREE.Scene(), null);
+    renderer.shadowMap.needsUpdate = true;
+    frame();
+    frame();
+    expect(cook).not.toHaveBeenCalled();
+    hasShadow = true;
+    frame();
+    frame();
+    expect(cook).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -118,16 +118,24 @@ describe("🚗 l'embarquement", () => {
 });
 
 describe('🅿️ la voiture dans la cour', () => {
-  const yard = (extra = {}) => ({ solid: [{ x: 0, z: -16, hw: 5, hd: 4 }], doors: [], paths: [], heightAt: () => 0, isWater: () => false, ...extra });
+  const yard = (extra = {}) => ({ solid: [{ x: 0, z: -16, hw: 5, hd: 4 }], doors: [], paths: [], heightAt: () => 0, isWater: () => false, isHidden: () => false, ...extra });
 
   it('se gare près de la maison, jamais sur une construction, une porte ou un chemin', () => {
     const spot = findCarSpot(yard());
-    expect(Math.hypot(spot.x, spot.z + 16)).toBeLessThan(12);
+    expect(Math.hypot(spot.x, spot.z + 16)).toBeLessThan(14);
     const busy = yard({ solid: [...yard().solid, { x: spot.x, z: spot.z, hw: 1.5, hd: 1.5 }] });
     expect(isFreeSpot(spot, busy)).toBe(false);
     expect(isFreeSpot(findCarSpot(busy), busy)).toBe(true);
     expect(isFreeSpot(spot, yard({ doors: [{ x: spot.x, z: spot.z }] }))).toBe(false);
     expect(isFreeSpot(spot, yard({ paths: [{ x0: spot.x - 5, z0: spot.z, x1: spot.x + 5, z1: spot.z }] }))).toBe(false);
+  });
+
+  it('se gare où on la voit de la cour, même un peu plus loin ; derrière un mur seulement s\'il n\'y a rien d\'autre', () => {
+    const isBehind = (x) => x > 8;
+    const spot = findCarSpot(yard({ isHidden: isBehind }));
+    expect(isBehind(findCarSpot(yard()).x)).toBe(true);
+    expect(isBehind(spot.x)).toBe(false);
+    expect(findCarSpot(yard({ isHidden: () => true }))).not.toBe(null);
   });
 
   it('une cour pleine : pas de voiture plutôt qu\'une voiture dans un mur', () => {

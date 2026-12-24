@@ -1,12 +1,18 @@
-// 🚗 Où la voiture se gare dans la cour : une place libre près de la maison, jamais dans un chemin, devant une porte, dans
-// un enclos ou sur une construction de la joueuse, avec la place de prendre son élan derrière le hayon.
+// 🚗 Où la voiture se gare dans la cour : une place libre près de la maison, que l'on voit de la cour, jamais dans un
+// chemin, devant une porte, dans un enclos ou sur une construction de la joueuse, avec la place de prendre son élan
+// derrière le hayon.
 
 import { footprintOf, structuresAt } from '../../sim/construction.js';
 import { ENCLOSURES } from '../nav.js';
 import { CAR_SIZE } from './bakedCar.js';
+import { wallsBetween } from './clearView.js';
 
-/** La place préférée : à droite de la maison, le hayon vers la cour. */
-const BEST = { x: 7.5, z: -14.5, heading: Math.PI };
+/** La place préférée : devant, à droite de la maison, le hayon vers la cour. */
+const BEST = { x: 11.6, z: -10.8, heading: Math.PI };
+/** Là où elle est quand elle la cherche des yeux : au milieu de la cour, devant la maison (m). */
+const EYES = { x: 0, y: 1.5, z: -5 };
+const SEEN = { y: 1.1, ends: [-1.9, 1.9] }; // (m) : l'avant et l'arrière de la voiture
+const HIDDEN_COST = 14; // (m) : cachée par un mur, on ne la trouverait pas
 const SEARCH = { step: 1, rings: 34, turns: 28 };
 const HALF = { l: CAR_SIZE.length / 2, w: CAR_SIZE.width / 2 };
 const GAP = 0.75; // (m) : autour de la voiture, on passe à pied
@@ -57,7 +63,13 @@ export function yardOf(world, profile) {
     paths: [...(world.paths ?? []), ...VISITORS],
     heightAt: (x, z) => world.heightAt(x, z),
     isWater: (x, z) => world.isWater(x, z),
+    isHidden: (x, z) => !!wallsBetween(world, EYES, { x, y: SEEN.y, z }),
   };
+}
+
+/** Un mur la cache-t-il, vue du milieu de la cour ? */
+function isOutOfSight({ x, z, heading }, yard) {
+  return SEEN.ends.some((k) => yard.isHidden(x + Math.sin(heading) * k, z + Math.cos(heading) * k));
 }
 
 /** La voiture tient-elle ici sans gêner ? */
@@ -84,9 +96,11 @@ export function findCarSpot(yard) {
     for (let i = 0; i < (ring ? SEARCH.turns : 1); i++) {
       const a = (i / SEARCH.turns) * Math.PI * 2;
       for (const heading of HEADINGS) {
-        const cost = r + (heading === BEST.heading ? 0 : TURN_COST);
+        const near = r + (heading === BEST.heading ? 0 : TURN_COST);
         const spot = { x: BEST.x + Math.cos(a) * r, z: BEST.z + Math.sin(a) * r, heading };
-        if (cost < bestCost && isFreeSpot(spot, yard)) [best, bestCost] = [spot, cost];
+        if (near >= bestCost || !isFreeSpot(spot, yard)) continue;
+        const cost = near + (isOutOfSight(spot, yard) ? HIDDEN_COST : 0);
+        if (cost < bestCost) [best, bestCost] = [spot, cost];
       }
     }
   }

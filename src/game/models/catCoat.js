@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { catTraits } from '../../sim/catBreeds.js';
 import { BARE_SKIN_F } from './catBareSkin.js';
+import { LID_COLOR_F, LID_COMMON_F, LID_COMMON_V } from './catLids.js';
 import { catTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
@@ -122,6 +123,7 @@ export function makeCatCoatUniforms() {
     // poil du bout de la queue partout sur la boule, grain du pelage tiré des repères (la texture y converge en étoile)
     cStub: { value: 0 },
     cWet: { value: 0 },
+    cShut: { value: 0 }, // paupières closes (0 à 1)
     // 1 : robe peinte à la racine des mèches (catCards.js) — sans poils peints, et les poils de l'oreille clairs
     cPlain: { value: 0 },
     // Coupe du salon (m, le long de la normale) : tronc, collerette, bas des pattes, bout de la queue.
@@ -271,6 +273,7 @@ uniform vec2 cPoint;
 uniform vec4 cHair;
 uniform float cSeed;
 uniform float cWet;
+uniform float cShut;
 uniform float cPlain;
 uniform float cStub;
 uniform vec4 cLand;
@@ -746,7 +749,8 @@ if (cOn > 0.5) {
     float rest = (1.0 - keep) * front;
     diffuseColor.rgb = mix(diffuseColor.rgb, pale, rest * wild * max(muz * 0.8, halo * 0.8));
     // (bord des paupières noir, comme un trait de crayon ; truffe cernée de sombre)
-    diffuseColor.rgb *= 1.0 - 0.85 * (1.0 - smoothstep(1.04, 1.18, eR));
+    // (les yeux clos, il s'efface : il ne reste que la ligne de la paupière, catLids.js)
+    diffuseColor.rgb *= 1.0 - 0.85 * (1.0 - 0.7 * cShut) * (1.0 - smoothstep(1.04, 1.18, eR));
     diffuseColor.rgb *= 1.0 - 2.6 * wild * noseK * (1.0 - noseK);
     // (creux du museau : assombris comme une ombre, sans trait ; fondus au loin)
     float near = cmpReliefK;
@@ -891,17 +895,14 @@ export function catCoatMaterial(src, shared, opts) {
     addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     sh.fragmentShader = catTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `cat-coat-v27|${catTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `cat-coat-v28|${catTrim.keyOf(uniforms)}`;
   return mat;
 }
 
-/** Paupière fermée : à l'ombre du sourcil, et du grain comme le poil autour (lisse et claire, c'était une coquille d'œuf). */
-const LID_FUR_F = '0.72 * (0.8 + 0.4 * cmpNoise(vCmpPos * 1400.0))';
-
 /**
  * Matière des paupières : celle du pelage (même robe), sans carte de normales ni d'occlusion (la paupière n'a pas de
- * coordonnées de texture propres), avec un liseré sombre au bord (attribut lidRim : 1 au bord), comme le contour des
- * yeux du chat ; fermée, il ne reste qu'une fente sombre.
+ * coordonnées de texture propres), avec un liseré sombre au bord, comme le contour des yeux du chat ; fermée, il ne
+ * reste qu'une ligne sombre (catLids.js).
  */
 export function catLidMaterial(coatMat) {
   const mat = coatMat.clone();
@@ -912,13 +913,13 @@ export function catLidMaterial(coatMat) {
   mat.onBeforeCompile = (sh, r) => {
     coatCompile(sh, r);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lidRim;\nvarying float vLidRim;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidRim = lidRim;');
+      .replace('#include <common>', `#include <common>\n${LID_COMMON_V}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidAt = lidAt;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLidRim;')
-      .replace('#include <alphamap_fragment>', `diffuseColor.rgb *= ${LID_FUR_F} * mix(1.0, 0.1, smoothstep(0.0, 1.0, vLidRim));\n#include <alphamap_fragment>`);
+      .replace('#include <common>', `#include <common>\n${LID_COMMON_F}`)
+      .replace('#include <alphamap_fragment>', `${LID_COLOR_F}\n#include <alphamap_fragment>`);
   };
-  mat.customProgramCacheKey = () => `cat-lid-v10|${coatKey()}`;
+  mat.customProgramCacheKey = () => `cat-lid-v11|${coatKey()}`;
   return mat;
 }
 

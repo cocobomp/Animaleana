@@ -30,6 +30,8 @@ import {
   V, smooth, clamp, WindowMin, addWhiskers, restPrims, weldGroups, weldedNormals, furLow, fbm, emptyBoneBoxes, growBoneBoxes, PetMesh, contactShadow, raiseAngle,
 } from './petReal.js';
 import { catCardLand, catTrim, makeCatCards } from './catCards.js';
+import { LID_HALF } from './catLids.js';
+import { CURL_CHANCE, lowerHead, raiseHead } from './catSleep.js';
 import { freeCardShapes } from './furCards.js';
 import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
 
@@ -1273,13 +1275,12 @@ function lidGeometry(base, D, B, bone0) {
   const rest = [];
   const si = [];
   const sw = [];
-  const rim = [];
+  const at = []; // bord sombre, écart du milieu vers le coin extérieur, hauteur (catLids.js)
   const idx = [];
   const NU = 12;
   // rangées de la paupière (angle depuis le haut du globe vers l'avant ; π/2 : bord, à la hauteur du centre)
   const PH = [-0.55, -0.15, 0.25, 0.6, 0.9, 1.15, 1.33, 1.46, 1.53, Math.PI / 2];
   const RIM = [0, 0, 0, 0, 0, 0, 0, 0.25, 0.7, 1];
-  const PSI = 1.15; // demi-largeur (rad) : jusqu'aux coins de l'œil
   const q = new THREE.Quaternion();
   // (texture et grain du poil : ceux du sommet de la peau le plus proche, au repos du modèle d'origine — avec une
   // coordonnée de texture commune, la paupière prenait la couleur d'un endroit quelconque de la texture : un fard pâle)
@@ -1298,7 +1299,7 @@ function lidGeometry(base, D, B, bone0) {
     const C = D.eyeCenters[s];
     q.setFromAxisAngle(AXIS_Y, side * LID_YAW);
     const start = pos.length / 3;
-    const add = (dir, k, coatK, bone, dark) => {
+    const add = (dir, k, coatK, bone) => {
       const P = C.clone().addScaledVector(dir, e0.r * B.head * (B.eyeSize ?? 1) * k);
       const R0 = e0.c.clone().addScaledVector(dir, e0.r * coatK);
       pos.push(P.x, P.y, P.z);
@@ -1317,16 +1318,16 @@ function lidGeometry(base, D, B, bone0) {
       lows.push(best >= 0 ? lowA[best] : 0);
       si.push(bone, 0, 0, 0);
       sw.push(1, 0, 0, 0);
-      rim.push(dark);
     };
     for (let v = 0; v < PH.length; v++) {
       const ph = PH[v];
       // (tout contre le globe : elle glisse sous le bord de l'orbite)
       const k = (v === PH.length - 1 ? 1.02 : 1.035) + (B.kitten ? 0.03 : 0);
       for (let u = 0; u <= NU; u++) {
-        const ps = -PSI + (2 * PSI * u) / NU;
+        const ps = -LID_HALF + (2 * LID_HALF * u) / NU;
         const dir = V(Math.sin(ps), Math.cos(ps) * Math.cos(ph), Math.cos(ps) * Math.sin(ph)).applyQuaternion(q);
-        add(dir, k, LID_COAT, bone0 + s, RIM[v]);
+        add(dir, k, LID_COAT, bone0 + s);
+        at.push(RIM[v], side * ps, ph);
       }
     }
     const row = NU + 1;
@@ -1350,7 +1351,7 @@ function lidGeometry(base, D, B, bone0) {
   g.setAttribute('cmpRest', new THREE.Float32BufferAttribute(rest, 3));
   g.setAttribute('cmpPart', new THREE.BufferAttribute(part, 4));
   g.setAttribute('cmpLow', new THREE.Float32BufferAttribute(lows, 1));
-  g.setAttribute('lidRim', new THREE.Float32BufferAttribute(rim, 1));
+  g.setAttribute('lidAt', new THREE.Float32BufferAttribute(at, 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
   g.userData.shared = true;
@@ -2429,6 +2430,7 @@ class RealCatAnim {
     this.tailUp = 0;
     this.puff = 0;
     this.earBack = 0;
+    this.doze = 0; // endormi en miche (0 à 1, catSleep.js)
     this.trick = null;
     this.oneShot = null;
     this.lead = 'walk';
@@ -2665,6 +2667,13 @@ class RealCatAnim {
     this.model.root.updateMatrixWorld(true);
   }
 
+  /** Où il en est de se rouler en rond (0 à 1) : la tête ne se redresse qu'une fois sur le flanc. */
+  curled() {
+    const rolling = this.actions.curl_up;
+    const share = rolling ? rolling.time / rolling.getClip().duration : 0;
+    return Math.min(1, (this.w.sleep ?? 0) + (this.w.curl_up ?? 0) * smooth(0.3, 1, share));
+  }
+
   /** Tourne un os de ang autour d'un axe du chat (axe vu par son parent au repos ; il suit le parent animé). */
   turn(b, axis, ang) {
     if (!b || !ang) return;
@@ -2868,6 +2877,9 @@ class RealCatAnim {
       this.turn(head, AX, this.look.y * 0.5);
     }
     if (st.sad && !moving && !sleeping) this.turn(neck, AX, 0.2);
+    const dozing = sleeping && !this.trans && this.posture === 'lie' ? 1 : 0;
+    this.doze += (dozing - this.doze) * (still ? 1 : Math.min(1, dt * (dozing ? 1.4 : 4)));
+    if (this.doze > 0.002) lowerHead(this, this.doze);
     // Paupières : clignement ; mi-closes pendant la toilette et couché (par moments), un peu dans les bras ; fermées
     // en boule. Le bord descend du haut de l'œil (voir lidGeometry).
     this.blinkT -= dt;
@@ -2879,6 +2891,8 @@ class RealCatAnim {
     const drowse = Math.max(0, Math.sin(t * 0.2));
     const half = this.posture === 'groom' ? 0.5 : st.carried ? 0.1 + 0.2 * drowse : this.posture === 'lie' ? 0.12 + 0.36 * drowse : 0;
     const closed = sleeping ? 1 : Math.max(half, Math.sin(Math.PI * this.blink));
+    u.cShut.value = smooth(0.75, 1, closed);
+    if (md.eyeMesh) md.eyeMesh.visible = !(sleeping && u.cShut.value === 1); // (le globe du persan traversait la paupière)
     for (const lid of md.lids) {
       const on = closed > 0.02;
       lid.scale.setScalar(on ? 1 : 0.0001);
@@ -2919,6 +2933,9 @@ class RealCatAnim {
   ground(st, dt = 0) {
     const md = this.model;
     md.root.updateMatrixWorld(true);
+    // (roulé en rond : la tête sortie du flanc, catSleep.js)
+    const curled = this.curled();
+    if (curled > 0.002) raiseHead(this, curled);
     _m.copy(md.root.matrixWorld).invert();
     const air = (this.trick?.clip === 'jump' && this.trick.age < 0.25) || (this.w.jump ?? 0) > 0.3;
     // Aux allures posées (pas, trot, équilibre) : avant et arrière à la même hauteur (voir levelPairs), puis pieds en
@@ -2995,10 +3012,11 @@ class RealCatAnim {
       }
       target = Math.max(-low, Number.isFinite(lowB) ? -(lowB + this.bodyAllow) : -Infinity);
       floor = target;
-      // (en boule <-> couché : le chaton roule du flanc au ventre, le corps suit le sol sans retard — il flottait
-      // jusqu'à 13 mm au-dessus en se déroulant)
+      // (en boule <-> couché : le chaton roule du flanc au ventre et son cou se relève, le corps suit le sol sans
+      // retard — il flottait jusqu'à 13 mm au-dessus en se déroulant)
       const sw = (this.w.sleep ?? 0) + (this.w.curl_up ?? 0);
-      if (sw > 0.02 && sw < 0.98) rate = 24;
+      const isRolling = (sw > 0.02 && sw < 0.98) || (curled > 0.002 && curled < 0.998);
+      if (isRolling) rate = 24;
     }
     let off = dt > 0 ? this.gOff + (target - this.gOff) * Math.min(1, dt * rate) : target;
     off = Math.max(off, floor);
@@ -3644,10 +3662,12 @@ export function animateRealCat(e, dt, sad) {
     anim.oneShot = 'stretch';
     anim.oneShotAge = 0;
   }
+  // (endormi : le plus souvent en miche, la tête sur les pattes ; parfois roulé en rond — choisi en s'endormant)
+  if (asleep && !rs.wasAsleep) rs.sleepPose = Math.random() < CURL_CHANCE ? 'curl' : 'lie';
   rs.wasAsleep = asleep;
   rs.still = moving ? 0 : rs.still + dt;
   let posture = 'stand';
-  if (asleep) posture = 'curl';
+  if (asleep) posture = rs.sleepPose;
   else if (e.carried) posture = 'lie';
   else if (e.onTable || e.posing === 'sit') posture = 'sit';
   else if (e.posing === 'down') posture = 'lie';

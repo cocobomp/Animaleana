@@ -2,6 +2,7 @@
 // essaie, dire qu'il le porte déjà, ou combien de pièces il manque. Règles pures ; l'écran : src/ui/tackBuy.js.
 
 import { GEAR, defaultSize, freeStock, gearPrice, isAway, ownedVariant, riderHelmet, sizeFor } from './gear.js';
+import { isHandTool } from './groundworkGear.js';
 import { canAfford } from './profile.js';
 
 /** Un exemplaire libre pour cet animal : à sa taille, ou (à la maison) d'une taille que la sellière échange. */
@@ -19,13 +20,15 @@ function wornState(p, id, a, color) {
 }
 
 /**
- * L'action du bouton : { kind, price, missing } — kind : 'worn' (il le porte), 'wear' (à toi : le mettre), 'reward' (ne
- * se vend pas), 'short' (il manque des pièces), 'buy'. a : l'animal qui essaie (null : aucun à qui ça va).
+ * L'action du bouton : { kind, price, missing } — kind : 'worn' (il le porte), 'wear' (à toi : le mettre), 'mine' (à toi,
+ * dans ta main : un stick, des plots…), 'reward' (ne se vend pas), 'short' (il manque des pièces), 'buy'. a : l'animal qui
+ * essaie (null : aucun à qui ça va).
  */
 export function tackAction(p, id, { a = null, color = null, size = null } = {}) {
   const def = GEAR[id];
   const price = gearPrice(id, size ?? defaultSize(id));
   const out = (kind, missing = 0) => ({ kind, price, missing });
+  if (isHandTool(def) && ownedVariant(p, id) > 0) return out('mine');
   const state = wornState(p, id, a, color);
   if (state === 'worn') return out('worn');
   if (state === 'same') return out('wear');

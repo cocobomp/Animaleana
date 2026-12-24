@@ -21,15 +21,16 @@ const TAIL = { ahead: 0.3, drop: 0.36, inside: 0.6 };
 /** On suit le pelage un peu plus loin que ces bouts (m). */
 const AROUND = 0.12;
 
-/** Les bras, après la pose de l'allure : à refaire à chaque image. */
-export function holdWithOneHand(a) {
+/** Les bras, après la pose de l'allure : à refaire à chaque image. isRightTaken : une épreuve mène le bras droit (lasso). */
+export function holdWithOneHand(a, isRightTaken = false) {
   a.root.updateWorldMatrix(true, true);
   const local = (o, v) => a.root.worldToLocal(o.getWorldPosition(v));
   local(a.hands[0], _l);
-  local(a.hands[1], _r);
+  if (isRightTaken) _r.copy(_l).setX(-_l.x); // (la droite est en l'air : le milieu se lit sur la gauche seule)
+  else local(a.hands[1], _r);
   _t.set((_l.x + _r.x) / 2 + HOLD.x, Math.max(_l.y, _r.y) + HOLD.y, (_l.z + _r.z) / 2 + HOLD.z);
   armIK(a, REIN_HAND, rootToTorso(a, _t), _pole.set(0.55, -1, -0.7), 1);
-  if (avatarBusy(a)) return; // (il le caresse : la main droite est prise)
+  if (isRightTaken || avatarBusy(a)) return; // (busy : il le caresse, la main droite est prise)
   local(a.legs[1], _l);
   local(a.knees[1], _r);
   _t.lerpVectors(_l, _r, THIGH.at);

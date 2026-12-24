@@ -210,6 +210,10 @@ export function lifeStage(a) {
 /** Un nouveau-né est vraiment petit (part de la taille adulte) ; il rattrape la courbe d'un petit en quelques jours. */
 const NEWBORN = { dog: 0.27, cat: 0.29, rabbit: 0.27, sheep: 0.38, goat: 0.38 };
 const NEWBORN_DAYS = 1.5;
+const MILK = 80; // (faim et soif d'un petit qui tète, au moins)
+
+/** Un nouveau-né tète sa mère : ni faim ni soif, il ne demande que des câlins. */
+export const isSuckling = (a) => !!a.parents && a.ageDays < NEWBORN_DAYS;
 
 /** Taille relative à l'âge : un nouveau-né tient dans les mains, un petit fait environ la moitié d'un adulte. */
 export function growthScale(a) {
@@ -302,6 +306,7 @@ export function tickAnimal(a, hours, ctx = {}) {
     if (n === 'hygiene' && ctx.dirt) rate *= 1 + Math.min(2, ctx.dirt * 0.25);
     a.needs[n] = clamp(a.needs[n] - rate * hours);
   }
+  if (isSuckling(a)) for (const n of ['hunger', 'thirst']) a.needs[n] = Math.max(MILK, a.needs[n]);
   // Les pieds du cheval (HOOF) : la terre se tasse, puis un caillou… puis un abcès.
   if (a.species === 'horse') {
     // (la sueur sèche en une heure environ ; en balade libre, seulement au pas : src/sim/riding.js rideEffort)

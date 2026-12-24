@@ -11,6 +11,7 @@ import { flatBirthGame } from './minigames/babiesFlat.js';
 import { birth3dGame } from './minigames/birth3d.js';
 import { openCareScene } from './minigames/care3d.js';
 import { savePhoto } from './photoStore.js';
+import { ofKind } from './babiesWords.js';
 import './babies.css';
 
 /** La photo : largeur au plus (px) ; sa hauteur, son bord blanc et la bande du bas, où sont les prénoms (parts de la largeur). */
@@ -24,9 +25,9 @@ export function joinNames(names) {
   return list.length ? `${list.join(', ')} ${t('bbb_and')} ${last}` : last;
 }
 
-/** « Portée de 3 ! », « Un poulain est né ! » */
+/** « Portée de 3 ! », « Un poulain est né ! », « Un agneau est né ! » */
 export function familyTitle(species, n) {
-  return ['horse', 'cow'].includes(species) ? t(`bbb_family_${species}`) : t('bbb_family', { n });
+  return ofKind('bbb_family', species, { n });
 }
 
 /** La toile de la scène, recadrée sur la famille (at : sa hauteur dans l'image, 0 à 1), son bord blanc, les prénoms dessous. */

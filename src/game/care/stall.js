@@ -13,7 +13,9 @@ import { railPlateFitter } from './railPlate.js'; // (la plaque à son nom, là 
 import { canvasTex, strawApron, woodTexture, strawFloorTexture } from './textures.js';
 import { waterTrough } from './barnProps.js';
 import { careEnvironment, OUTDOOR_ENV_INTENSITY } from './environment.js';
-import { grassField, fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
+import { grassField } from './careGrass.js';
+import { closeGround } from './closeGround.js';
+import { fenceMats, fenceLine, farAway, skySphere, outdoorLights, plankPanel } from './outdoor.js';
 
 // Reflets, dedans (ou dehors sans monde) : le bois chaud du box (environment.js).
 const STALL_TINT = new THREE.Color(1.0, 0.86, 0.68);
@@ -72,7 +74,7 @@ export function stallSet(stage, opts = {}) {
   const plankSideMat = keep(new THREE.MeshStandardMaterial({ map: woodSide, roughness: 0.82 }));
   const beamMat = keep(new THREE.MeshStandardMaterial({ map: woodBeam, roughness: 0.9 }));
   const metal = keep(new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.38, metalness: 0.75 }));
-  const strawMat = keep(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 }));
+  const strawMat = keep(closeGround(new THREE.MeshStandardMaterial({ map: straw, roughness: 1, color: 0xf2e2b8 })));
   const plaster = keep(new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.95 }));
 
   // Murs en groupes : un mur entre la caméra et le cheval disparaît (la caméra peut se placer hors du box).
@@ -545,7 +547,7 @@ function strawStrands(keep, n, S) {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  const palette = [0xe6c66e, 0xd8b45a, 0xf0d88e, 0xc49a48, 0xe9cf86, 0xb88d40];
+  const palette = [0xdcc58a, 0xcdb273, 0xe8d8a6, 0xb99a5c, 0xdfcb94, 0xab8a52];
   for (let i = 0; i < n; i++) {
     const x = (rnd() * 2 - 1) * (S.halfW - 0.05);
     const z = S.back + 0.05 + rnd() * (S.front - S.back - 0.1);

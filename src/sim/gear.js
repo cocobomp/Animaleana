@@ -16,6 +16,8 @@ import { getBreed } from './species.js';
 import { crossBreeds } from './crossBreed.js';
 import { canRide } from './animal.js';
 import { CLASSIC_COLORS, CLASSIC_GEAR, CLASSIC_ORDER } from './classicGear.js';
+import { hasJoined } from './groundwork.js';
+import { GROUNDWORK_GEAR, GROUNDWORK_ORDER, isHandTool } from './groundworkGear.js';
 import { WESTERN_COLORS, WESTERN_GEAR, WESTERN_ORDER, WESTERN_SECOND, WESTERN_THIRD } from './westernGear.js';
 
 /** Couleurs des couvertures, licols et colliers (les anciennes sauvegardes utilisent ces clés). */
@@ -111,9 +113,10 @@ export const GEAR = {
   collar: { emoji: '📿', price: 15, species: ['dog', 'cat'], slot: 'neck', type: 'collar', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {} },
   harness: { emoji: '🎽', price: 28, species: ['dog'], slot: 'harness', type: 'harness', discipline: 'pets', colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {} },
   leash: { emoji: '🦮', price: 15, species: ['dog'], slot: 'leash', type: 'leash', discipline: 'pets', fx: {} },
-  // --- Le western complet, et ce qui manquait au classique (un fichier chacun)
+  // --- Le western complet, ce qui manquait au classique, et le travail à pied (un fichier chacun)
   ...WESTERN_GEAR,
   ...CLASSIC_GEAR,
+  ...GROUNDWORK_GEAR,
 };
 
 /** Les objets d'un rayon, suivis de ceux du western et du classique. */
@@ -129,6 +132,7 @@ export const TACK_CATEGORIES = [
   { id: 'legs', emoji: '🧦', items: withMore('legs', ['boots', 'bellBoots']) },
   { id: 'blanket', emoji: '🧣', items: withMore('blanket', ['blanketSummer', 'blanketRain', 'blanket', 'flyMask']) },
   { id: 'halter', emoji: '🔗', items: withMore('halter', ['halter', 'halterLeather', 'halterRope', 'neckRope']) },
+  { id: 'groundwork', emoji: '🐴', items: GROUNDWORK_ORDER },
   { id: 'helmet', emoji: '⛑️', items: withMore('helmet', ['helmet', 'helmetSparkle']) },
   { id: 'pets', emoji: '🐶', items: ['collar', 'leash', 'dogCoat', 'harness'] },
 ];
@@ -206,7 +210,7 @@ export const tooYoungForTack = (id, a) => RIDE_SLOTS.includes(GEAR[id]?.slot) &&
 /** L'objet est-il fait pour cet animal (espèce et taille) ? Renvoie null ou la raison. */
 export function fitReason(id, a) {
   const def = GEAR[id];
-  if (!def || !def.species.includes(a.species)) return 'wrongSpecies';
+  if (!def || isHandTool(def) || !def.species.includes(a.species)) return 'wrongSpecies';
   const s = sizeOf(a);
   if (def.sizes && s && !def.sizes.includes(s)) return 'noSize';
   return null;
@@ -353,6 +357,7 @@ export function buyGear(profile, item, size = defaultSize(item)) {
   if (!def) return { ok: false, reason: 'unknown' };
   if (def.reward) return { ok: false, reason: 'reward' }; // (il se gagne)
   if (def.sizes && !def.sizes.includes(size)) return { ok: false, reason: 'noSize' };
+  if (isHandTool(def) && ownedVariant(profile, item) > 0) return { ok: false, reason: 'owned' }; // (un seul suffit)
   if (!spend(profile, gearPrice(item, size))) return { ok: false, reason: 'money' };
   profile.items = profile.items ?? {};
   const key = stockKey(item, def.sizes ? size : null);
@@ -671,7 +676,8 @@ export const LIBERTY_BOND = 75;
 export function canLead(a, { strict = false } = {}) {
   if (a.species !== 'horse') return { ok: true };
   if (!strict && wears(a, 'neckRope')) return { ok: true };
-  if (!strict && (a.bond ?? 0) >= LIBERTY_BOND && !(wears(a, 'halter') || wears(a, 'bridle'))) return { ok: true, liberty: true };
+  // (le join-up appris à pied : il te suit partout, même avant d'être ton meilleur ami)
+  if (!strict && ((a.bond ?? 0) >= LIBERTY_BOND || hasJoined(a)) && !(wears(a, 'halter') || wears(a, 'bridle'))) return { ok: true, liberty: true };
   return wears(a, 'halter') || wears(a, 'bridle') ? { ok: true } : { ok: false, reason: 'needHalter' };
 }
 

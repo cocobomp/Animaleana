@@ -1,8 +1,8 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. Avant, seulement les deux
-// dernières listes : quatre versions en une soirée, et une partie ne voyait jamais les croisements de races.
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Dix listes : jusqu'à six
+// versions en une nuit ; avec moins, une partie ne voyait jamais les croisements de races.)
 
 import { h } from './dom.js';
 import { t } from '../i18n.js';
@@ -10,9 +10,14 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval23';
+export const NEWS_ID = 'cheval26';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🌾', key: 'careScenery', since: 26, look: true }, // vrai bois, paille, chaux, sable et herbe des soins ; nuages et flaques
+  { icon: '🐶', key: 'petFaces', since: 26, look: true }, // regard des chiens, robe du golden, tête des lapins nains et béliers
+  { icon: '⛅', key: 'realSky', since: 25, look: true }, // vrais nuages, autre ciel chaque jour, ciel de pluie et d'orage
+  { icon: '🐴', key: 'groundwork', horse: true, since: 24 }, // le travail à pied, en longe ou en liberté, partout à la ferme
+  { icon: '🤠', key: 'western', horse: true, since: 24 }, // tonneaux, lasso, country ; et le cross dans les activités
   { icon: '☀️', key: 'newLight', since: 23, look: true }, // lumière du ciel, relief des blancs, ombre plus claire
   { icon: '🐎', key: 'trueShadows', since: 23, look: true }, // ombres des corps sur téléphone (castBlobs.js)
   { icon: '💩', key: 'droppings', since: 23, look: true }, // crottins, bouses et flaques de chaque espèce
@@ -93,7 +98,7 @@ export const NEWS = [
 const listN = (id) => Number(/\d+$/.exec(String(id ?? ''))?.[0] ?? 0);
 
 /** Les nouveautés venues après la liste vue seen (au plus celles des RECENT_LISTS dernières listes). */
-const RECENT_LISTS = 5;
+const RECENT_LISTS = 10;
 export const freshNews = (seen) => NEWS.filter((n) => (n.since ?? 0) > Math.max(listN(seen), listN(NEWS_ID) - RECENT_LISTS));
 
 /** Au plus MAX_LINES nouveautés : celles à jouer d'abord, puis les retouches de l'image (look), s'il reste de la place. */

@@ -9,6 +9,21 @@ export const TRACKS = { low: 260, high: 520, life: { snow: 110, sand: 70, dirt: 
 /** Taille d'une trace (m, longueur du carré dessiné) pour un animal de taille 1. */
 export const TRACK_SIZE = { hoof: 0.23, shoe: 0.36, paw: 0.12 };
 
+/** (part de sa vie) à partir de là, une trace s'efface. */
+export const FADES_FROM = 0.55;
+
+const SAME_PLACE = { shoe: 0.15, hoof: 0.11 }; // (m, taille 1) deux traces si proches se recouvrent
+const ON_THE_SPOT = 0.6; // (m/s) plus lent que ça, on piétine ou on se tourne presque sur place
+const KEPT = { still: 1, moving: 3 }; // (traces au même endroit)
+
+/**
+ * Le sol est assez marqué ici : une trace de plus y creuserait un rond noir (tu pivotes au milieu du cercle,
+ * src/game/Groundwork.js, ou il tourne sur un sabot). countNear(r) : les traces pareilles à moins de r mètres.
+ */
+export function isMarked(kind, { size = 1, speed = 0 }, countNear) {
+  return countNear(SAME_PLACE[kind] * size) >= (speed < ON_THE_SPOT ? KEPT.still : KEPT.moving);
+}
+
 /**
  * L'épaisseur de neige à cette place (0 à 1), d'après la même règle que le sol (groundSnow.js, SNOW_FIELD) sans son détail
  * fin : cover, la neige qui tient partout ; more, ce que la place y change (snowPlace).

@@ -19,11 +19,14 @@ import * as THREE from 'three';
 import { canvasTex, rng } from './textures.js';
 import { bag, barnWood, strawBale, lumpy } from './barnProps.js';
 import { limeWallTexture } from './farmBarn.js';
-import { farAway, skySphere, GRASS_TINT } from './outdoor.js';
+import { bladeMeadow, grassGround } from './careGrass.js';
+import { farAway, skySphere } from './outdoor.js';
 import { fogFromCamera } from './ambience.js';
 import { GRASS_LUMA, strawGrass } from './winterGrass.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+// Le côté du sol d'herbe (m).
+const GROUND_SIZE = 60;
 
 /** L'herbe du pré : vert tendre, des brins plus clairs et plus sombres, quelques taches jaunies. */
 export function grassTexture(seed = 3) {
@@ -134,27 +137,6 @@ export function daisies(keep, { n, season = 'summer', r, at, size = 0.012 }) {
   return g;
 }
 
-/** Le ciel : bleu en haut, pâle et un peu doré vers l'horizon (une grande sphère vue de dedans). */
-export function skyDome(keep, r = 40) {
-  const geo = keep(new THREE.SphereGeometry(r, 24, 12));
-  const col = new Float32Array(geo.attributes.position.count * 3);
-  const top = new THREE.Color(0x6fa6dc);
-  const mid = new THREE.Color(0xbcd8ee);
-  const low = new THREE.Color(0xf3e6c8);
-  const c = new THREE.Color();
-  for (let i = 0; i < geo.attributes.position.count; i++) {
-    const y = geo.attributes.position.getY(i) / r;
-    if (y > 0.18) c.copy(mid).lerp(top, Math.min(1, (y - 0.18) / 0.6));
-    else c.copy(low).lerp(mid, Math.max(0, (y + 0.05) / 0.23));
-    c.toArray(col, i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-  const m = new THREE.Mesh(geo, mat);
-  m.renderOrder = -1;
-  return m;
-}
-
 /**
  * Le pré. stage : la scène (pour la taille de l'animal) ; yard : le terrain de jeu (yard.travel : en voyage, sans la
  * chèvrerie). Renvoie le décor (voir plus haut).
@@ -181,16 +163,10 @@ export function paddockSet(stage, yard) {
   };
 
   // ---------------------------------------------------------------- sol : l'herbe, la terre battue devant la porte
-  const grass = keep(grassTexture());
-  grass.repeat.set(16, 16);
-  const groundMat = keep(new THREE.MeshStandardMaterial({ map: grass, roughness: 1, color: GRASS_TINT[season] ?? 0xdfe8cf }));
   // (l'hiver, un pré jauni et sa vieille neige, comme les autres scènes dehors)
-  if (season === 'winter') {
-    groundMat.color.set(0xffffff);
-    strawGrass(groundMat, { luma: GRASS_LUMA.painted });
-  }
+  const groundMat = keep(grassGround(keep, GROUND_SIZE, season));
   groundMat.userData.main = true;
-  mesh(new THREE.PlaneGeometry(60, 60), groundMat, [xC, 0, zFar], [-Math.PI / 2, 0, 0], false);
+  mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE), groundMat, [xC, 0, zFar], [-Math.PI / 2, 0, 0], false);
   const door = V(F.x0 + 1.6, 0, F.z0 - 0.35);
   // (en voyage, pas de porte : pas de terre battue)
   const dirtMat = travel ? null : keep(new THREE.MeshStandardMaterial({ map: keep(dirtTexture()), transparent: true, depthWrite: false, roughness: 1 }));
@@ -233,6 +209,7 @@ export function paddockSet(stage, yard) {
   tufts.receiveShadow = true;
   tufts.userData.grass = true; // (sous la neige, l'herbe disparaît : ambience.js)
   g.add(tufts);
+  g.add(bladeMeadow(keep, { x0: F.x0, x1: F.x1, z0: F.z0, z1: F.z1, keepOut: { x0: xC - half * 0.8, x1: xC + half * 0.8, z0: zFar + 0.2, z1: zNear - 0.1 }, season, high, seed: 112 }));
   // pâquerettes (des feuilles mortes l'automne, rien l'hiver)
   g.add(daisies(keep, { n: 70, season, r, size: 0.012, at: () => [xC + (r() - 0.5) * (half * 2 + 3), zFar - 0.6 + r() * (depth + 2)] }));
 

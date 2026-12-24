@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { inShowground } from '../sim/activities.js';
-import { kickUp, printOn, snowDepth, TRACKS, TRACK_KIND, TRACK_SIZE } from '../sim/tracks.js';
+import { FADES_FROM, isMarked, kickUp, printOn, snowDepth, TRACKS, TRACK_KIND, TRACK_SIZE } from '../sim/tracks.js';
 import { reducedMotion } from '../ui/dom.js';
 import { drainFootfalls } from './footfalls.js';
 import { gfx } from './gfx.js';
@@ -20,6 +20,7 @@ const NEAR = 30; // (m : plus loin, une trace ne se voit pas)
 const PAW_NEAR = 14;
 const UP = 0.25; // (m au-dessus du terrain : il n'y pose pas les pieds)
 const SURFACE_ID = { snow: 0, sand: 1, dirt: 2 };
+const LIVES = Object.keys(SURFACE_ID).map((surface) => TRACKS.life[surface]);
 
 const ellipse = (x, y, cx, cy, rx, ry) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry);
 const soft = (v, w) => Math.max(0, Math.min(1, v / w + 0.5));
@@ -82,7 +83,7 @@ const VERTEX = `
   void main() {
     float life = aGround.w < 0.5 ? uLife.x : aGround.w < 1.5 ? uLife.y : uLife.z;
     float age = (uTime - aPlace.w) / life;
-    vFade = aGround.z * (1.0 - smoothstep(0.55, 1.0, age));
+    vFade = aGround.z * (1.0 - smoothstep(${FADES_FROM}, 1.0, age));
     vUv = position.xz + 0.5;
     vKind = aShape.w;
     vGround = aGround.w;
@@ -212,7 +213,7 @@ export class GroundTracks {
       return;
     }
     const mount = game.player?.mount;
-    drainFootfalls((f) => this.add('shoe', f.x, f.z, f.yaw, f.size, f.speed));
+    drainFootfalls((f) => { if (!this.isMarked('shoe', f, f)) this.add('shoe', f.x, f.z, f.yaw, f.size, f.speed); });
     for (const e of entities) {
       if (e.inside || !e.root.visible) continue;
       const steps = e.model?.steps;
@@ -223,6 +224,7 @@ export class GroundTracks {
         // (monté : ses nuages de poussière viennent déjà de rideFeel.js, au rythme de la foulée)
         for (const i of steps.landed) {
           const s = steps.legs[i];
+          if (this.isMarked('hoof', s, { size: e.scale, speed: e.speed })) continue;
           this.add('hoof', s.x, s.z, s.yaw, e.scale, e === mount ? 0 : e.speed);
         }
         steps.landed.length = 0;
@@ -232,6 +234,19 @@ export class GroundTracks {
     const u = this.material.uniforms;
     u.uTime.value = this.time;
     if (game.world.sunDir) u.uSun.value.copy(game.world.sunDir);
+  }
+
+  /** Vrai si le sol est déjà marqué là : la même forme, pas encore effacée, à la même place. */
+  isMarked(kind, { x, z }, walker) {
+    const [{ array: place }, { array: shape }, { array: ground }] = this.attrs;
+    return isMarked(kind, walker, (r) => {
+      let n = 0;
+      for (let i = 0; i < this.used * 4; i += 4) {
+        const isSame = shape[i + 3] === TRACK_KIND[kind] && (place[i] - x) ** 2 + (place[i + 2] - z) ** 2 < r * r;
+        if (isSame && this.time - place[i + 3] < LIVES[ground[i + 3]] * FADES_FROM) n += 1;
+      }
+      return n;
+    });
   }
 
   /** Pattes des chiens et des chats : une trace quand une patte vient d'être tenue au sol. */

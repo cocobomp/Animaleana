@@ -122,6 +122,12 @@ export function coatPlan(look = {}, breedId = null) {
       P.light = 0.5;
       P.lightColor = mixHex(coat, 0xf2cf9a, 0.45);
     }
+    // (golden : d'un or clair au soleil, franges, culotte et dessous de la queue crème ; le roux foncé reste roux)
+    if (breed === 'golden') {
+      P.base = mixHex(coat, 0xe9bd7c, lum(coat) < 0.42 ? 0.18 : 0.45);
+      P.light = 0.6;
+      P.lightColor = mixHex(coat, 0xf6e3c2, 0.6);
+    }
     if (/Fauve|Fawn/.test(name) && MASKED.includes(breed)) {
       P.mask = breed === 'malinois' ? 1 : 0.9;
       P.maskEars = breed === 'malinois' ? 1 : 0.3;
@@ -1190,7 +1196,9 @@ if (cOn > 0.5) {
   }
 #endif
   // Lèvres : trait de peau noire le long de la gueule fermée.
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.017, 0.016), 0.88 * smoothstep(0.3, 0.65, vCmpLip) * (1.0 - tng));
+  // (bord des paupières : au plus près du globe — étiré jusqu'au sommet voisin, il faisait des pointes noires sous l'œil)
+  float lidK = 1.0 - smoothstep(0.03, 0.045, distance(vec3(abs(vCmpPos.x - cMisc.x), vCmpPos.yz), cEye.xyz));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.017, 0.016), 0.88 * smoothstep(mix(0.3, 0.62, lidK), mix(0.65, 0.9, lidK), vCmpLip) * (1.0 - tng));
   // Creux des oreilles dressées modelées (lèvre négative, dogReal.js erectEars) : peau rose brun, ombrée au fond.
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.36, 0.17, 0.14), diffuseColor.rgb, 0.35) * (1.0 + 0.45 * vCmpLip), 0.85 * smoothstep(0.05, 0.6, -vCmpLip));
   // Bord des paupières : peau noire, un trait autour de l'œil — le regard se lit, sur une robe claire comme sur une noire.
@@ -1541,7 +1549,7 @@ export function coatMaterial(src, shared, opts) {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${eyeGlowF('1.0')}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${EYE_WET_F}`);
     };
-    mat.customProgramCacheKey = () => 'dog-eye-v5';
+    mat.customProgramCacheKey = () => 'dog-eye-v6';
     return mat;
   }
   mat.onBeforeCompile = (sh) => {
@@ -1562,7 +1570,7 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (cmpEyeK > 0.5) ${EYE_WET_F.trim()}\nelse if (cmpNoseK > 0.0) {\nreflectedLight.indirectSpecular *= 1.0 - 0.55 * cmpNoseK;\n${eyeShineF('0.07 * cmpNoseK').trim()}\n}\n#endif`);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v38|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v39|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

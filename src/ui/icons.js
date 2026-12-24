@@ -18,7 +18,7 @@ const EMOJI_OF = {
   check: '✓ ✔️', checkbox: '✅', square: '⬜', alert: '⚠️ ❗ 🆘', info: 'ℹ️', help: '❓', lock: '🔒', close: '❌ ✖️ ✕', plus: '➕', minus: '➖',
   right: '➡️ ➜', left: '⬅️', up: '⬆️ ⤴️', down: '⬇️', undo: '↩️ ↩', refresh: '🔄 🔁', turnL: '⟲', turnR: '⟳',
   play: '▶️ ▶', pause: '⏸️ ⏸', forward: '⏩', skip: '⏭️ ⏭', stop: '⏹️ ⏹', menu: '⋯', book: '📖 📒 📚', list: '📋 📝', calendar: '📅 🗓️', clock: '🕐', timer: '⏱️ ⏳ ⌛',
-  briefcase: '💼', cap: '🎓', shirt: '👕', gear: '⚙️', user: '👤 🧑 🧒 🧍 🧑‍🌾 👩‍🌾 👨‍🌾 🧑‍🏫 👩‍🏫 🧑‍⚕️ 🤠', link: '🤝', strength: '💪', ear: '👂', apple: '🍎 🥕 🍪', egg: '🥚', letters: '🔤', image: '🖼️', trunk: '🪵', gait1: '🐢', users: '👥 👪 🏷️', chat: '💬', mail: '💌', hand: '✋ 🤚 🤲 👋', point: '👉', pointUp: '👆', pointDown: '👇', pointLeft: '👈', thumb: '👍',
+  briefcase: '💼', cap: '🎓', shirt: '👕', gear: '⚙️', user: '👤 🧑 🧒 🧍 🧑‍🌾 👩‍🌾 👨‍🌾 🧑‍🏫 👩‍🏫 🧑‍⚕️', cowboyHat: '🤠', barrel: '🛢️', link: '🤝', strength: '💪', ear: '👂', apple: '🍎 🥕 🍪', egg: '🥚', letters: '🔤', image: '🖼️', trunk: '🪵', gait1: '🐢', users: '👥 👪 🏷️', chat: '💬', mail: '💌', hand: '✋ 🤚 🤲 👋', point: '👉', pointUp: '👆', pointDown: '👇', pointLeft: '👈', thumb: '👍',
   eye: '👀 👁️', search: '🔍', camera: '📷 📸', video: '🎥 🎬', bulb: '💡 🔦', bell: '🔔', sound: '🔊 🔉 🔈 🎵', mute: '🔇', horn: '📣', save: '💾', folder: '📂 📁', box: '📦 🧳 🧻', basket: '🧺', trash: '🗑️',
   cart: '🛒 🛍️', phone: '📱', offline: '📴', keyboard: '⌨️', mouse: '🖱️', robot: '🤖', scale: '⚖️', swap: '⇄', walk: '🚶', run: '🏃 🤸',
   smile: '😄 😀 😊 😌 🙂 😋', neutral: '😮‍💨 😐 😕', sad: '😣 💢 😢 😟 😞 😨', sun: '☀️ 🏖️', sunset: '🌅 🌇', cloud: '☁️ ⛅', rain: '🌧️ 🌦️', storm: '⛈️ 🌩️', snow: '❄️ 🌨️', fog: '🌫️', moon: '🌙 💤', wind: '💨',

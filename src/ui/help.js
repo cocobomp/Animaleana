@@ -15,6 +15,7 @@ import { farmWording } from './farmWords.js'; // « à l'étable » dans une fer
 import { cloudSupported } from '../cloud/firebase.js'; // (fiches web : seulement dans le jeu en ligne)
 import { feedbackShown } from '../cloud/feedback.js'; // (la fiche 💌 : seulement quand le bouton est là)
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents (en bas de l'aide)
+import { GROUNDWORK_HELP } from './groundworkTexts.js';
 
 // where : bâtiment ('refuge', 'petshop', 'stable', 'tackroom', 'pen', 'paddock', 'kennel', 'hutch', 'vet', 'house', 'jobs')
 //         ou bouton de l'écran ('hud:farm', 'hud:travel', 'hud:journal', 'hud:animals', 'hud:time')
@@ -145,6 +146,7 @@ const TOPICS = [
     keys: 'mener licol cordelette longe pré paddock box rentrer sortir chien rassembler mini falabella poney lead halter rope field stall bring in turn out dog gather miniature pony',
     steps: { fr: ['Mets un licol ou une cordelette à ton cheval (fiche → Équipement).', 'Touche-le → « Mener au licol » : il marche à ta droite. Marche : il va au pas. Cours : il trotte.', 'Au paddock, le gros bouton « Lâcher au pré » : il broute, se roule et joue. Dans l\'écurie : « Mettre au box ».', 'À cheval, tu peux en mener deux de plus. Ou demande au chien : paddock → « Le chien rentre les chevaux ».', 'Les poneys miniatures (Falabella, Mini-Shetland) ne se montent pas, mais ils adorent être menés.'],
       en: ['Put a halter or a neck rope on your horse (card → Equipment).', 'Tap it → "Lead on the halter": it walks on your right. Walk: it walks. Run: it trots.', 'In the paddock, the big "Turn out" button: it grazes, rolls and plays. In the stable: "Put in the stall".', 'On horseback you can lead two more. Or ask the dog: paddock → "The dog brings the horses in".', 'Miniature ponies (Falabella, Mini Shetland) are not ridden, but they love being led.'] } },
+  GROUNDWORK_HELP, // 🐴 il tourne autour de toi (src/game/Groundwork.js)
   { id: 'sidesaddle', icon: '👒', where: 'tackroom', needs: HORSE,
     title: { fr: 'Monter en amazone', en: 'Ride side saddle' },
     keys: 'amazone selle d\'amazone jambes côté monter side saddle sidesaddle ride legs',
@@ -171,6 +173,27 @@ const TOPICS = [
         'Your horse goes round in a circle on the lunge line. Tap the big round button when the ring touches it: that\'s the rhythm of the stride.',
         'When a move is held (seat, flag, stand), slide your finger to keep the bubble in the green: that\'s your balance.',
         'Three judges mark each move out of 10. A horse that is too young, too small (a Shetland), hurt or tired can\'t do vaulting.'],
+    } },
+  // 🤠 Le western et le cross (src/game/western/, src/sim/crossCourse.js)
+  { id: 'western', icon: '🤠', where: 'showground', needs: HORSE,
+    title: { fr: 'Faire du western (tonneaux, lasso, country)', en: 'Go western (barrels, lasso, country)' },
+    keys: 'western cow-boy cowboy cow-girl rodéo tonneau tonneaux lasso corde veau veaux vache attraper country musique portail pont slalom spin arrêt glissé chapeau barrel racing calf calves cattle roping catch rodeo music gate bridge sliding stop hat',
+    steps: {
+      fr: ['Touche 🏆 Activités → 🤠 Western, puis une des trois cartes. La selle et le chapeau sont prêtés.',
+        'Les tonneaux : fais le tour des trois sans les toucher, puis rentre au galop.',
+        'Le lasso : galope derrière le veau, tiens le bouton pour faire tourner la corde, lâche quand le cercle est vert, puis ramène-le au parc.',
+        'Le country : suis le chemin doré, une figure après l\'autre.'],
+      en: ['Tap 🏆 Activities → 🤠 Western, then one of the three cards. The saddle and the hat are lent.',
+        'Barrels: ride around all three without touching them, then gallop home.',
+        'Lasso: gallop behind the calf, hold the button to swing the rope, let go when the circle is green, then lead it to the pen.',
+        'Country: follow the golden path, one move after another.'],
+    } },
+  { id: 'crossCountry', icon: '🌲', where: 'hud:actv_hud', needs: HORSE,
+    title: { fr: 'Faire du cross', en: 'Ride the cross-country course' },
+    keys: 'cross troncs tronc rondins sauter chrono médaille record galop cross-country logs jump timer medal gallop',
+    steps: {
+      fr: ['Touche 🏆 Activités → Cross : tu es en selle, devant le tronc n° 1.', 'Le chrono part quand tu le sautes. Suis les numéros et galope !'],
+      en: ['Tap 🏆 Activities → Cross-country: you are in the saddle, facing log no. 1.', 'The timer starts when you jump it. Follow the numbers and gallop!'],
     } },
   { id: 'shows', icon: '🚐', where: 'hud:actv_hud',
     title: { fr: 'Aller à un concours ailleurs', en: 'Go to a show elsewhere' },
@@ -326,10 +349,13 @@ export function searchHelp(query, profile = null) {
       const hay = hayOf(topic);
       const keys = wordsOf(topic.keys);
       const score = words.reduce((n, w) => n + (has(hay, w) ? weight(w) * (has(keys, w) ? 2 : 1) : 0), 0);
-      return { topic, score };
+      const title = wordsOf(`${topic.title.fr} ${topic.title.en}`);
+      // (le mot entier compte double : « cross » est le parcours de troncs avant « crossbreed »)
+      const inTitle = words.filter((w) => has(title, w)).length + words.filter((w) => title.includes(w)).length;
+      return { topic, score, inTitle };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || b.inTitle - a.inTitle) // (à égalité : celle dont c'est le titre)
     .map((x) => x.topic);
 }
 

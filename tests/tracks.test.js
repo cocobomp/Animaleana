@@ -1,6 +1,7 @@
 // Traces de pas : où elles se marquent, et jamais plus que prévu, en nombre comme en mémoire.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
+import { pushFootfall } from '../src/game/footfalls.js';
 import { GroundTracks } from '../src/game/groundTracks.js';
 import { gfx } from '../src/game/gfx.js';
 import { kickUp, printOn, snowDepth, TRACKS } from '../src/sim/tracks.js';
@@ -19,6 +20,46 @@ function fakeGame() {
 afterEach(() => { delete globalThis.matchMedia; });
 
 describe('le sol garde les traces', () => {
+  it('tu pivotes au milieu du cercle pendant que des visiteurs passent : quelques traces, pas un rond noir', () => {
+    const t = new GroundTracks(fakeGame());
+    const placed = [];
+    const add = t.add.bind(t);
+    t.add = (kind, x, z, ...rest) => { placed.push(Math.hypot(x, z)); add(kind, x, z, ...rest); };
+    for (let i = 0; i < 200; i++) {
+      pushFootfall(Math.cos(i * 0.5) * 0.14, Math.sin(i * 0.5) * 0.14, i * 0.5, 1, 0);
+      for (const x of [3, 5, 7]) pushFootfall(x, -20 + ((i * 0.35) % 40), 0, 1, 1.4);
+      t.update(0.15, []);
+    }
+    expect(placed.filter((far) => far < 0.5).length).toBeLessThan(12);
+    expect(placed.filter((far) => far > 2).length).toBeGreaterThan(400);
+    t.dispose();
+  });
+
+  it('en marchant, tous ses pas se marquent', () => {
+    const t = new GroundTracks(fakeGame());
+    for (let i = 0; i < 60; i++) {
+      pushFootfall(i % 2 ? 0.1 : -0.1, i * 0.35, 0, 1, 1.4);
+      t.update(0.3, []);
+    }
+    expect(t.used).toBe(60);
+    t.dispose();
+  });
+
+  it('un cheval qui pivote sur un sabot : une trace par sabot, pas un rond noir', () => {
+    const t = new GroundTracks(fakeGame());
+    const legs = [{ x: 0.2, z: 0.6 }, { x: -0.2, z: 0.6 }, { x: 0.2, z: -0.6 }, { x: -0.2, z: -0.6 }];
+    const steps = { landed: [], legs: legs.map((l) => ({ ...l, yaw: 0 })) };
+    const e = { root: { visible: true, position: new THREE.Vector3() }, position: { x: 0, z: 0 }, scale: 1.05, speed: 0.2, model: { steps } };
+    for (let i = 0; i < 40; i++) {
+      steps.landed.push(i % 4);
+      steps.legs[i % 4].yaw = i * 0.1;
+      steps.legs[i % 4].x += i % 8 < 4 ? 0.02 : -0.02;
+      t.update(1 / 30, [e]);
+    }
+    expect(t.used).toBe(4);
+    t.dispose();
+  });
+
   it('neige, sable, terre un peu ; herbe et neige trop mince, non', () => {
     expect(printOn({ snow: 1, isSand: false, dirt: 0 }).surface).toBe('snow');
     expect(printOn({ snow: 0, isSand: true, dirt: 0 }).surface).toBe('sand');

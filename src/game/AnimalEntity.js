@@ -237,10 +237,15 @@ export class AnimalEntity {
     this.placeLabels();
   }
 
+  /** L'équipement qu'il porte : le sien, ou celui prêté pour une épreuve (lentGear, jamais enregistré). */
+  get worn() {
+    return this.lentGear ?? this.data.gear ?? {};
+  }
+
   /** Met à jour l'équipement visible (selle, couverture…). override : essayage à la sellerie. */
   applyGear(override = null) {
     if (this.gearGroup) removeGear(this.gearGroup);
-    this.gearGroup = buildGear(this.model, this.data.look, override ?? this.data.gear ?? {});
+    this.gearGroup = buildGear(this.model, this.data.look, override ?? this.worn);
     engraveWorn(this.gearGroup, this.data.name); // 🏅 son nom sur la médaille du collier
     // Accessoires du salon de toilettage (nœud, bandana… : src/game/models/salon.js)
     removeAccessories(this.accessoryMeshes);
@@ -1023,7 +1028,7 @@ export class AnimalEntity {
         const can = gm?.profile && gm.profile.tutorial?.done !== false && distPlayer < WISH.near && !this.ridden && !this.scripted
           && gm.player?.mount !== this && gm.entities?.get(d.id) === this && !gm.mgmt?.active
           && !gm.activities?.active && !gm.tripFlow?.active;
-        this.wish = can ? wishOf(d, { day: gm.day, hour: gm.hour, sleeping: this.sleeping }) : null;
+        if (!this.nest) this.wish = can ? wishOf(d, { day: gm.day, hour: gm.hour, sleeping: this.sleeping }) : null; // (🍼 au nid : Babies.js)
       }
     }
     if (d.species === 'horse' && !d.client && !d.guest) this.horseLife(dt, ctx, distPlayer);

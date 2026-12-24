@@ -4,6 +4,8 @@
 // Version « à emporter » (un seul fichier HTML) : les textures y sont incluses en data: URI (vite.config.js).
 import * as THREE from 'three';
 
+import { WOOD_PHOTO } from './care/photoWood.js';
+import { CLOUD_SHEET } from './cloudAtlas.js';
 import { gfx } from './gfx.js';
 
 /** L'herbe des scènes de soin dehors : « Grass 004 » d'ambientCG (CC0), couleur et relief, 512 px. */
@@ -49,7 +51,11 @@ export const BARK_TEX = 'bark-lnr.webp';
 
 // Téléphone : ces sols de 1024 px existent aussi en 512 (12 Mo de moins à quatre ; à l'écran, on ne voit pas la différence).
 const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp']);
-const fileFor = (file) => (gfx.quality === 'low' && PHONE_HALF.has(file) ? file.replace('.webp', '-512.webp') : file);
+const PHONE_FILES = new Map([['nuages.webp', 'nuages-1024.webp']]);
+function fileFor(file) {
+  if (gfx.quality !== 'low') return file;
+  return PHONE_HALF.has(file) ? file.replace('.webp', '-512.webp') : PHONE_FILES.get(file) ?? file;
+}
 
 const BASE = `${import.meta.env?.BASE_URL ?? './'}textures/`;
 const loaded = new Map(); // fichier -> texture prête (ou null : indisponible)
@@ -92,7 +98,12 @@ export const FUR_ATLAS = 'poil-meches.webp';
 
 /** Pré-charge les textures des scènes de soin (au démarrage du jeu). */
 export function preloadTextures() {
-  return Promise.all([loadTexture(GRASS_PHOTO.color, { srgb: true }), loadTexture(GRASS_PHOTO.normal), loadTexture(FUR_ATLAS)]);
+  return Promise.all([
+    loadTexture(GRASS_PHOTO.color, { srgb: true }),
+    loadTexture(GRASS_PHOTO.normal),
+    loadTexture(FUR_ATLAS),
+    loadTexture(WOOD_PHOTO, { srgb: true }),
+  ]);
 }
 
 /**
@@ -102,7 +113,7 @@ export function preloadTextures() {
 export const WORLD_TEX_WAIT_MS = 2500;
 
 /**
- * Pré-charge les textures du décor de la ferme (sol, murs, toits) : la ferme les attend au plus WORLD_TEX_WAIT_MS.
+ * Pré-charge les textures du décor de la ferme (sol, murs, toits, nuages) : la ferme les attend au plus WORLD_TEX_WAIT_MS.
  * hasLeaves : aussi les feuilles mortes (l'automne) ; sinon, elles viennent plus tard (preloadLeaves).
  */
 export function preloadWorldTextures({ hasLeaves = true } = {}) {
@@ -112,7 +123,7 @@ export function preloadWorldTextures({ hasLeaves = true } = {}) {
     d.normal ? loadTexture(d.normal) : null,
   ]);
   const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
-  return Promise.all([...ground, ...walls, ...arena]);
+  return Promise.all([...ground, ...walls, ...arena, loadTexture(CLOUD_SHEET, { srgb: true })]);
 }
 
 /** Les feuilles mortes du sol : pour un voyage dans un lieu en automne. */
@@ -136,3 +147,6 @@ export function textureCopy(file) {
   copy.userData = {}; // (la copie appartient au décor qui la demande : il la libère)
   return copy;
 }
+
+/** L'image d'une texture déjà chargée (synchrone ; null sinon), pour la reprendre dans une toile (care/textures.js). */
+export const photoImage = (file) => loaded.get(file)?.image ?? null;

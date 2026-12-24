@@ -44,6 +44,7 @@ import { vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { cowFurPlan, makeCowShells } from './ruminantFur.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { isAlert, isWatching } from './attention.js';
 import { holdShape, releaseShape } from './shapeCache.js';
 
 /** Clés des GLB (assets.js) : jamais « cow » (gltfAnimal.js la prendrait pour un animal GLB générique). */
@@ -1725,7 +1726,7 @@ export function animateRealCow(e, dt, sad) {
     // (deux vaches se lèchent l'encolure : la tête tournée vers la copine)
     action = 'groom';
   } else if (idle && (calf || e.stage === 'young') && Math.sin(t * 0.35 + e.restSeed * 1.3) > 0.8) action = 'play';
-  else if (idle && (isGrazingOn(e) || Math.sin(t * 0.27 + (e.phase ?? 0)) > -0.15)) action = 'graze';
+  else if (idle && !isAlert(e) && (isGrazingOn(e) || Math.sin(t * 0.27 + (e.phase ?? 0)) > -0.15)) action = 'graze';
   st.action = action;
   st.grazeWalk = isGrazeStepping(e);
   if (nurseV > 0.06) {
@@ -1739,7 +1740,8 @@ export function animateRealCow(e, dt, sad) {
   st.fly = idle && !action && Math.sin(t * 0.21 + e.restSeed * 2.1) > 0.97;
   // Regard : la joueuse proche (ou la copine qu'elle lèche), dans le repère de la vache.
   st.look = null;
-  const lookAt = action === 'groom' ? e.partner?.position : e.playerAt && e.distPlayer < 6 && !e.scripted ? e.playerAt : null;
+  const seen = isWatching(e, dt) ? e.playerAt : null;
+  const lookAt = action === 'groom' ? e.partner?.position : seen;
   if (lookAt) {
     _iv.copy(e.root.matrixWorld).invert();
     st.look = (st.lookV ??= V()).copy(lookAt).setY(lookAt.y + (action === 'groom' ? 1.0 : 1.4)).applyMatrix4(_iv);

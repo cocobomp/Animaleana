@@ -802,7 +802,7 @@ const RIM_FRAGMENT = /* glsl */ `
  * faisait des plis ; moins sur une robe noire, où il accroche la lumière en plaques) et creux plus sombres, un peu
  * chauds (0 à 1). Sans eux, un cheval blanc est une découpe.
  */
-const FAR_MUSCLES = { relief: 1.7, hollow: 0.85 };
+const FAR_MUSCLES = { relief: 1.25, hollow: 0.78 };
 
 const FAR_HOLLOWS = /* glsl */ `
 {

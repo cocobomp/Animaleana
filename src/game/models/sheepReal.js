@@ -32,6 +32,7 @@ import { GrazeNeck } from './grazeWalk.js';
 import { IdleGestures } from './idleGestures.js';
 import { GO_HOLD, restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { isAlert, isWatching } from './attention.js';
 import { holdShape, releaseShape } from './shapeCache.js';
 import { makeSheepShells, sheepFurPlan } from './ruminantFur.js';
 
@@ -2813,7 +2814,7 @@ export function animateRealSheep(e, dt, sad) {
     e.heading += diff * Math.min(1, dt * 3);
     e.root.rotation.y = e.heading;
   } else if (idle && (lamb || e.stage === 'young') && Math.sin(t * 0.37 + e.restSeed * 1.3) > 0.82) action = 'play';
-  else if (idle && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > 0.0)) action = 'graze';
+  else if (idle && !isAlert(e) && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > 0.0)) action = 'graze';
   st.action = action;
   st.grazeWalk = isGrazeStepping(e);
   // (en se glissant à sa place pour téter, il marche : sabots posés, pas glissés)
@@ -2829,7 +2830,8 @@ export function animateRealSheep(e, dt, sad) {
   st.look = null;
   // (ou la copine qu'il renifle)
   const friend = e.state === 'groom' && e.partner ? e.partner.position : null;
-  if (friend || (e.playerAt && e.distPlayer < 6 && !e.scripted)) {
+  const isSeen = isWatching(e, dt);
+  if (friend || isSeen) {
     _iv.copy(e.root.matrixWorld).invert();
     st.look = (st.lookV ??= V()).copy(friend ?? e.playerAt);
     st.look.setY(st.look.y + (friend ? 0.6 : 1.1)).applyMatrix4(_iv);

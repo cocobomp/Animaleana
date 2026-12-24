@@ -62,14 +62,17 @@ function actionsOf(mixer, clips) {
  * Éclat des plumes : les textures de Rocketbox sont peintes pour une lumière plus forte que celle du jeu. La poule
  * blanche et le coq sont repeints dans leur fichier (tools/oiseaux/robes.mjs : blanc vrai, queue noire, crête vive).
  */
-const BRIGHT = { rousse: 1.12, blanche: 1.04, coq: 1.1 };
+const BRIGHT = { rousse: 1.12, blanche: 0.87, coq: 1.1 };
+/** Blanc des plumes, un peu crème : en plein soleil, un blanc pur perdait ses plumes et faisait papier découpé. */
+const WHITE_PLUMES = new THREE.Color(1, 0.965, 0.9);
 
 /** Matières de cette copie : éclat de la robe, sans carte de normales en qualité basse (téléphone). */
-function dress(scene, { keep, bright }) {
+function dress(scene, { keep, bright, isWhite }) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
     m.color.multiplyScalar(bright);
+    if (isWhite) m.color.multiply(WHITE_PLUMES);
     if (!isHigh()) m.normalMap = null;
     m.needsUpdate = true;
     keep?.(m);
@@ -126,7 +129,7 @@ export function createHen({ rooster = false, coat = 'rousse', area = null, rand 
   const inst = gltf ? instantiateGltf(gltf) : instantiate(keyOf(rooster, coat));
   if (!inst) return null;
   const kind = rooster ? 'rooster' : 'hen';
-  dress(inst.scene, { keep, bright: rooster ? BRIGHT.coq : BRIGHT[coat] ?? BRIGHT.rousse });
+  dress(inst.scene, { keep, bright: rooster ? BRIGHT.coq : BRIGHT[coat] ?? BRIGHT.rousse, isWhite: !rooster && coat === 'blanche' });
   fixBounds(inst.scene);
   const g = new THREE.Group();
   g.name = rooster ? 'coq' : 'poule';

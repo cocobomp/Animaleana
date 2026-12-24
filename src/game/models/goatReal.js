@@ -35,6 +35,7 @@ import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { isAlert, isWatching } from './attention.js';
 import { holdShape, releaseShape } from './shapeCache.js';
 import { goatFurPlan, makeGoatShells } from './ruminantFur.js';
 import {
@@ -1477,7 +1478,7 @@ export function animateRealGoat(e, dt, sad) {
     const pd = Math.hypot(e.partner.position.x - e.root.position.x, e.partner.position.z - e.root.position.z);
     if (pd < 2.4 * Math.max(0.6, scale) && Math.sin(t * 1.9 + e.restSeed) > 0.93) st.butt = true;
   } else if (idle && !br && (kid || e.stage === 'young') && Math.sin(t * 0.37 + e.restSeed * 1.3) > 0.8) action = 'play';
-  else if (idle && !br && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > -0.1)) action = 'graze';
+  else if (idle && !br && !isAlert(e) && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > -0.1)) action = 'graze';
   st.action = action;
   st.grazeWalk = isGrazeStepping(e);
   if (nurseV > 0.06) {
@@ -1490,7 +1491,7 @@ export function animateRealGoat(e, dt, sad) {
   anim.spokeSeen = e.spokeAt;
   // Regard : la joueuse proche, dans le repère de la chèvre.
   st.look = null;
-  if (e.playerAt && e.distPlayer < 5 && !e.scripted) {
+  if (isWatching(e, dt, { near: 5 })) {
     _iv.copy(e.root.matrixWorld).invert();
     st.look = (st.lookV ??= V()).copy(e.playerAt).setY(e.playerAt.y + 1.1).applyMatrix4(_iv);
   }

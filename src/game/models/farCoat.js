@@ -141,7 +141,7 @@ void fcPaint(inout vec3 c) {
 // Robe très claire ramenée dans le vrai (espèces sans la retenue de ruminantLook.js).
 void fcKnee(inout vec3 c) {
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  if (l > 0.3) c *= mix(1.0, (0.3 + (l - 0.3) * 0.5) / l, fcFar * fcBody.x);
+  if (l > 0.3) c *= mix(1.0, (0.3 + (l - 0.3) * 0.62) / l, fcFar * fcBody.x);
 }`;
 
 // Relief des touffes et des muscles : la normale penche selon la pente de leur hauteur (comme une bumpMap).

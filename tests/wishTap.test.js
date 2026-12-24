@@ -176,7 +176,7 @@ describe('ce qu\'il demande, en un geste (UI.doWish)', () => {
     expect(calls.map((c) => c[0])).toEqual(['walkTo']);
   });
 
-  it('🧰 : desseller ; plus de bulle (il a bu seul en chemin) : son menu ; en pause : rien', () => {
+  it('💺 : desseller ; plus de bulle (il a bu seul en chemin) : son menu ; en pause : rien', () => {
     const a = horse();
     const { ui, e, calls } = fakeUi(a, wish('untack'));
     ui.doWish(a);
@@ -208,7 +208,7 @@ describe('ce qu\'il demande, en un geste (UI.doWish)', () => {
 });
 
 describe('le bouton vert près de lui (UI.setFocus, Game.interact)', () => {
-  it('« 🌾 Pomme a faim », « 🧰 Desselle Pomme » ; sans bulle : « S\'occuper de Pomme »', () => {
+  it('« 🌾 Pomme a faim », « 💺 Desselle Pomme » ; sans bulle : « S\'occuper de Pomme »', () => {
     const a = horse();
     const btn = new FakeEl('button');
     const ui = { actionBtn: btn, game: {} };
@@ -220,10 +220,10 @@ describe('le bouton vert près de lui (UI.setFocus, Game.interact)', () => {
     e.wish = wish('untack');
     a.gear = { saddle: { item: 'saddle' }, bridle: { item: 'bridle' } };
     UI.prototype.setFocus.call(ui, { kind: 'animal', entity: e });
-    expect(btn.textContent).toContain('🧰 Desselle Pomme');
-    delete a.gear.saddle; // (monté à cru : seulement son filet, comme « 🧰 Débrider » dans son menu)
+    expect(btn.textContent).toContain('💺 Desselle Pomme');
+    delete a.gear.saddle; // (monté à cru : seulement son filet, comme « 💺 Débrider » dans son menu)
     UI.prototype.setFocus.call(ui, { kind: 'animal', entity: e });
-    expect(btn.textContent).toContain('🧰 Débride Pomme');
+    expect(btn.textContent).toContain('💺 Débride Pomme');
     e.wish = null;
     UI.prototype.setFocus.call(ui, { kind: 'animal', entity: e });
     expect(btn.textContent).toContain(t('interact', { name: 'Pomme' }));
@@ -376,7 +376,7 @@ describe('seller un autre cheval, en selle sur le premier (UI.saddleWithGame)', 
   });
 });
 
-describe('changer de cheval en selle (Game.ride) ; 🧰 pas pour une selle toute neuve (a.freshTack)', () => {
+describe('changer de cheval en selle (Game.ride) ; 💺 pas pour une selle toute neuve (a.freshTack)', () => {
   const rideGame = () => {
     const p = createProfile('Lou');
     const a = horse();

@@ -256,15 +256,15 @@ export function openAnimalActions(ui, a) {
     if (canSaddle) {
       items.push({ act: 'saddle', icon: '🐴', label: t('act_saddle'), run: () => { ui.closePanel(); ui.saddleWithGame(a, false); } });
     } else if (sp.rideable && saddled && g.player.mount?.data !== a) {
-      items.push({ act: 'unsaddle', icon: '🧰', label: t('act_unsaddle'), effect: ta('unsaddleHint', a), run: () => { g.unsaddle(a); ui.closePanel(); } });
+      items.push({ act: 'unsaddle', icon: '💺', label: t('act_unsaddle'), effect: ta('unsaddleHint', a), run: () => { g.unsaddle(a); ui.closePanel(); } });
     }
     // 🤸 Après la voltige : enlever le surfaix et le tapis de voltige (sinon une selle se posait sur le tapis épais).
     if (a.species === 'horse' && (a.gear?.surcingle || a.gear?.pad?.item === 'vaultPad') && g.player.mount?.data !== a) {
-      items.push({ act: 'vaultGearOff', icon: '🧰', label: t('vt_gearOffBtn'), effect: ta('vt_gearOffHint', a), run: () => { g.removeVaultGear(a); ui.closePanel(); } });
+      items.push({ act: 'vaultGearOff', icon: '💺', label: t('vt_gearOffBtn'), effect: ta('vt_gearOffHint', a), run: () => { g.removeVaultGear(a); ui.closePanel(); } });
     }
     // Monté à cru avec le filet : on le lui enlève aussi (il ne le garde pas au pré).
     if (sp.rideable && !saddled && a.gear?.bridle && g.player.mount?.data !== a) {
-      items.push({ act: 'unsaddle', icon: '🧰', label: t('act_unbridle'), effect: t('bridleOff'), run: () => { g.unsaddle(a); ui.closePanel(); } });
+      items.push({ act: 'unsaddle', icon: '💺', label: t('act_unbridle'), effect: t('bridleOff'), run: () => { g.unsaddle(a); ui.closePanel(); } });
     }
     if (a.species === 'dog') {
       items.push({

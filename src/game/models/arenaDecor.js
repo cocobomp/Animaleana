@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 import { signTexture } from '../textures.js';
 import { sandMaterial } from './buildings.js';
+import { veilFence } from './fenceVeil.js';
 import { beam, canvasCloth, iron, painted, PAINT, plain, rod, roofing, wood, WOOD } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 
@@ -172,7 +173,7 @@ export function showgroundModel(hw, hd, label) {
   g.userData.sand = sand;
   const b = new MeshBatch();
   const white = painted();
-  rails(b, hw, hd, white);
+  rails(b, hw, hd, veilFence(painted()));
   gateway(g, b, hw + 0.4, label);
   const stand = grandstand(hw * 1.3);
   stand.position.set(-2, 0, hd + 1.4);

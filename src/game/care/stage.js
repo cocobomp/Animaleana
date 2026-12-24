@@ -24,6 +24,7 @@ import { buildGltfAnimal } from '../models/gltfAnimal.js';
 import { buildGear, removeGear } from '../gearModels.js';
 import { stageLook, growthScale } from '../../sim/animal.js';
 import { bellyOf } from '../../sim/babies.js';
+import { readableGear } from '../../sim/saddleLeather.js';
 import { applyToneMapping, gfx } from '../gfx.js';
 import { releaseCareRenderer, takeCareRenderer } from './careRenderer.js';
 import { CareLens } from './lens.js'; // la profondeur de champ
@@ -116,7 +117,7 @@ export function buildDouble(a, entity = null, built = null, { game = null } = {}
   holder.scale.setScalar(scale);
   let gear = null;
   try {
-    gear = buildGear(model, a.look, a.gear ?? {});
+    gear = buildGear(model, a.look, readableGear(a.gear ?? {}, a.look?.coat, game?.profile?.tackColors));
   } catch {
     gear = null; // (un équipement qui ne se pose pas : l'animal sans, plutôt qu'aucune scène)
   }

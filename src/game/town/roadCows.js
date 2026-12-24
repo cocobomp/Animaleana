@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createAnimal } from '../../sim/animal.js';
 import { AnimalEntity } from '../AnimalEntity.js';
 import { audio } from '../audio.js';
+import { wearBell } from '../models/cowBell.js';
 import { cowbell } from './townSounds.js';
 import { ROADSIDE, RoadEvent } from './roadEvent.js';
 import { Walker } from './walker.js';
@@ -22,18 +23,6 @@ const CLEAR_X = 2.4; // (m) : la dernière a quitté notre voie
 const PACE = 1.35; // (m/s)
 const BELL_EVERY = 0.42; // (s)
 const COW_DAYS = 1600;
-const BELL_AT = { y: -0.16, z: 0.02 };
-
-function bellMesh() {
-  const g = new THREE.Group();
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 18), new THREE.MeshStandardMaterial({ color: 0x6b2f22, roughness: 0.8 }));
-  strap.rotation.x = 0.5;
-  strap.scale.y = 1.25;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.15, 10), new THREE.MeshStandardMaterial({ color: 0xb98a3a, roughness: 0.35, metalness: 0.75 }));
-  cup.position.set(0, -0.28, 0.1);
-  g.add(strap, cup);
-  return g;
-}
 
 export class CowCrossing extends RoadEvent {
   constructor(o) {
@@ -54,9 +43,7 @@ export class CowCrossing extends RoadEvent {
     e.heading = Math.PI / 2;
     e.position.set(x, ROADSIDE.heightAt(x), z);
     e.pace = PACE * (0.94 + i * 0.03);
-    const bell = bellMesh();
-    bell.position.set(0, BELL_AT.y, BELL_AT.z);
-    (e.model.leashPoint ?? e.model.head ?? e.model.root).add(bell);
+    wearBell(e.model);
     return e;
   }
 

@@ -153,14 +153,14 @@ describe('ce que ton cheval te demande', () => {
     expect(JSON.stringify(a.today)).toBe(before);
   });
 
-  it('descendu, encore sellé : 🧰 d\'abord, même affamé ; dessellé et débridé : exaucé', () => {
+  it('descendu, encore sellé : 💺 d\'abord, même affamé ; dessellé et débridé : exaucé', () => {
     const a = horse();
     a.gear = { saddle: { item: 'x' } };
     expect(at(a, 10).id).not.toBe('untack'); // (sellé pour plus tard : pas encore travaillé)
     markHorseDay(a, 'ride', 10, DAY);
     a.needs.hunger = 30;
     const w = at(a, 11);
-    expect(w).toMatchObject({ id: 'untack', icon: '🧰', task: 'untack' });
+    expect(w).toMatchObject({ id: 'untack', icon: '💺', task: 'untack' });
     a.gear.bridle = { item: 'y' };
     delete a.gear.saddle;
     expect(wishDone(a, w, DAY)).toBe(false); // (le filet encore)
@@ -172,7 +172,7 @@ describe('ce que ton cheval te demande', () => {
     expect(at(a, 11).id).toBe('hay'); // (son licol, il le garde au pré)
   });
 
-  it('sellé à nouveau pour une deuxième balade (a.freshTack) : pas de 🧰 avant d\'être monté ; une vieille partie : comme avant', () => {
+  it('sellé à nouveau pour une deuxième balade (a.freshTack) : pas de 💺 avant d\'être monté ; une vieille partie : comme avant', () => {
     const a = horse();
     markHorseDay(a, 'ride', 9, DAY); // (la balade du matin, puis dessellé)
     a.gear = { saddle: { item: 'x' }, bridle: { item: 'y' } };

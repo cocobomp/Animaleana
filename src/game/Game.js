@@ -68,6 +68,7 @@ import { RideCamera } from './rideCamera.js'; // 🎥
 import { AfterRide } from './afterRide.js'; // 🎥 elle et son cheval dans l'image, une fois descendue
 import { SeeThrough } from './seeThrough.js'; // murs et toits devant le personnage
 import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
+import { photoFlash } from './photoFlash.js'; // l'éclair de la photo d'un souvenir
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
@@ -1139,7 +1140,7 @@ export class Game {
   }
 
   spawnEntity(a, near = null) {
-    const e = new AnimalEntity(a, this.world, this.scene);
+    const e = new AnimalEntity(a, this.world, this.scene, { pickedColors: () => this.profile.tackColors });
     if (near) {
       e.position.set(near.x + (Math.random() - 0.5) * 3, 0, near.z + (Math.random() - 0.5) * 3);
       this.world.resolveCollisions(e.position);
@@ -1393,7 +1394,7 @@ export class Game {
   /**
    * 📸 La photo d'un souvenir (src/sim/memories.js attachPhoto) : l'écran tel quel, s'il montre bien le cheval (monté,
    * ou en vue à moins de 25 m) et que rien ne cache la 3D (fiche, fenêtre, mini-jeu, vue d'en haut, trajet…). Sinon,
-   * pas de photo : le souvenir garde son icône. Gardée : 📸 au-dessus de lui. Seulement une fenêtre (« ⭐ Tu passes au
+   * pas de photo : le souvenir garde son icône. Gardée : un éclair (photoFlash.js). Seulement une fenêtre (« ⭐ Tu passes au
    * niveau 2 ! » juste après la première balade) : on réessaie chaque seconde (tries fois au plus), jusqu'à sa fermeture.
    */
   memoryPhoto(a, id, prof, tries = 10) {
@@ -1452,7 +1453,7 @@ export class Game {
         if (hidden) avatar.visible = false;
       }
       if (!attachPhoto(prof, a, id, c.toDataURL('image/jpeg', PHOTO.q))) return;
-      e.emit('📸', 2);
+      photoFlash(src);
       this.save();
     } catch {
       /* pas de photo possible : tant pis */

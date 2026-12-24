@@ -4,11 +4,30 @@
 
 import * as THREE from 'three';
 
+import { ICONS } from '../sim/horseWish.js';
+import { ICON_SHAPES } from '../ui/iconShapes.js';
+
 /** Hauteur de la bulle à l'écran (px CSS), de près comme de loin : un peu plus que l'étiquette du nom (28 px). */
 export const BUBBLE_PX = 52;
 
 /** Échelle du sprite de la bulle (sizeAttenuation: false) : BUBBLE_PX de haut, caméra de fov degrés, écran de h px. */
 export const bubbleScale = (fov, h) => (2 * BUBBLE_PX * Math.tan((fov * Math.PI) / 360)) / h;
+
+/** La petite selle de « enlève-moi ma selle » (elle n'a pas d'emoji) : l'icône du bouton (grille de 24), en cuir. */
+const SADDLE = { zoom: 3.4, x: 25, y: 12, leather: '#b9794a', ink: '#4a2c17', line: 1.75 };
+function drawSaddle(ctx) {
+  const [seat, flap, stirrup] = ICON_SHAPES.saddle.map((d) => new Path2D(d));
+  ctx.save();
+  ctx.translate(SADDLE.x, SADDLE.y);
+  ctx.scale(SADDLE.zoom, SADDLE.zoom);
+  Object.assign(ctx, { fillStyle: SADDLE.leather, strokeStyle: SADDLE.ink, lineWidth: SADDLE.line, lineCap: 'round' });
+  for (const leather of [flap, seat]) {
+    ctx.fill(leather);
+    ctx.stroke(leather);
+  }
+  ctx.stroke(stirrup);
+  ctx.restore();
+}
 
 const cache = new Map();
 
@@ -41,10 +60,13 @@ export function bubbleTexture(icon) {
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#c3c9d1';
   ctx.stroke();
-  ctx.font = '64px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(icon, 64, 60);
+  if (icon === ICONS.untack) drawSaddle(ctx);
+  else {
+    ctx.font = '64px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(icon, 64, 60);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   cache.set(icon, tex);

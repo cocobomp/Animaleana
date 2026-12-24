@@ -8,13 +8,15 @@ import * as THREE from 'three';
 import { BLANKET_COLORS, COLORS, GEAR } from '../sim/gear.js';
 import { loft, solid } from './models/shapes.js';
 import { rayHit, sdfNormal } from './models/sdf.js';
-import { SADDLE_STYLES, TACK_PARTS, flapOutline, sideHorns } from './models/tackModels.js';
+import { padEdge, padOutline, padSheet } from './models/saddlePad.js';
+import { englishSaddleWorn } from './models/saddleWorn.js';
+import { SADDLE_STYLES, TACK_PARTS } from './models/tackModels.js';
 import { cavessonNose } from './models/cavesson.js';
 import { tieCollar } from './models/collarSkin.js';
 import { neckRopeGeometry } from './models/neckRope.js';
 import { shellGeometry } from './models/ruminantGear.js';
 import { breastplate } from './models/breastplates.js';
-import { colorStirrup, fleeceCloth, gemLine, girthLine, glitterCloth, innerBraid, shineBrow, softLining } from './models/classicWorn.js';
+import { fleeceCloth, gemLine, glitterCloth, innerBraid, shineBrow, softLining } from './models/classicWorn.js';
 import { earNet } from './models/earNet.js';
 import { poloWrap, westernBell, westernBoot } from './models/legWear.js';
 import { wearHarness } from './models/petHarness.js';
@@ -350,7 +352,7 @@ function buildHorseGear(model, look, gear, add) {
   // Tapis de voltige : épais, du garrot aux reins (sous le surfaix, ou sous une selle) ; voir horseVaultPad.
   const vaultPadT = gear.pad?.item === 'vaultPad' ? horseVaultPad(model, gear, add) : 0;
   if (SADDLE_STYLES[gear.saddle?.item]?.western) westernSaddleWorn(model, look, gear, add);
-  else if (gear.saddle) horseSaddle(model, gear, add);
+  else if (gear.saddle) englishSaddleWorn(model, gear, add);
   else if (gear.pad && !vaultPadT) horsePad(model, gear, add, SADDLE_STYLES.saddle); // tapis seul (sans selle) : il se voit
   if (gear.surcingle && !gear.saddle) horseSurcingle(model, gear, add, vaultPadT);
   if (gear.chest) {
@@ -611,7 +613,7 @@ function buildHorseGear(model, look, gear, add) {
 }
 
 /** Étrivière : bande de cuir mince le long des points (repère de body). */
-function stirrupLeather(pts, k) {
+export function stirrupLeather(pts, k) {
   return loft(pts.map((p) => ({ p: Array.isArray(p) ? p : p.toArray(), rx: 0.013 * k, ry: 0.0025 })), { radial: 6, sub: 2, side: [0, 0, 1], exp: 4 });
 }
 
@@ -650,12 +652,13 @@ export function fitStirrup(s, at = null, light = false) {
   s.leather.userData.homeGeo = s.home.geo; // (libérée avec le harnachement : removeGear)
 }
 
-/**
- * Tapis (ou amortisseur) sous la selle de style st : celui qu'on a mis, sinon un tapis blanc tout simple.
- * Aussi seul (sans selle). Renvoie son épaisseur (la selle se pose dessus).
- */
-/** Passepoil du tapis de selle sans tapis choisi (tapis blanc) : gris chaud. */
-const PAD_TRIM = 0xb9ae9c;
+/** Passepoil du tapis de selle sans tapis choisi (tapis blanc) : brun, comme la selle. */
+const PAD_TRIM = 0x7d5f43;
+/** Épaisseur (m) : à moins, la robe arrondie de près (horseFine.js) perce le tissu quand le cheval respire ou galope. */
+const PAD_THICK = { cloth: 0.02, gel: 0.025 };
+/** Rayon (m) du passepoil ; répétition de la photo du matelassé (la grille du tapis en tient compte). */
+const PAD_CORD = 0.0065;
+const PAD_REPEAT = [10, 5];
 
 /** Bord d'une nappe posée sur le dos (comme shell) : rangées de devant et de derrière, bas des deux côtés. */
 export function padRim(sdf, yc, [z0, z1], [a0, a1], out, nz = 8, na = 14) {
@@ -664,32 +667,30 @@ export function padRim(sdf, yc, [z0, z1], [a0, a1], out, nz = 8, na = 14) {
   return [...rows[0], ...rows.slice(1, -1).map((r) => r[na - 1]), ...rows[nz - 1].slice().reverse(), ...rows.slice(1, -1).reverse().map((r) => r[0])];
 }
 
+/**
+ * Tapis (ou amortisseur) sous la selle de style st : celui qu'on a mis, sinon un tapis blanc tout simple.
+ * Aussi seul (sans selle). Renvoie son épaisseur (la selle se pose dessus).
+ */
 export function horsePad(model, gear, add, st) {
   // (tapis de voltige sous une selle : déjà posé par horseVaultPad, la selle se pose dessus)
   if (gear.pad?.item === 'vaultPad') return (model.skinGear ? 0.009 : 0.002) + 0.028;
-  if (gear.pad?.item === 'padWestern' || (st.western && !gear.pad)) return westernPad(model, gear, add);
-  const { torso } = model.sdf;
+  // (pièces marquées : la scène où l'on selle pose le tapis avant la selle — src/ui/minigames/saddlePieces.js)
+  const put = (...piece) => { add(...piece).userData.isPad = true; };
+  if (gear.pad?.item === 'padWestern' || (st.western && !gear.pad)) return westernPad(model, gear, put);
   const { L, R } = model.dims;
-  const y0 = model.y0;
-  const deg = (d) => (d * Math.PI) / 180;
   const P = TACK_PARTS;
   const k = L / 1.5;
-  const zSeat = -L * 0.05;
   const pad = gear.pad;
   const padColor = pad ? gearColor(pad, 0xe9e2d4) : st.western ? 0x9a3b2a : 0xe9e2d4;
   // (tapis matelassé en losanges, même sans tapis choisi : un aplat blanc se lisait comme un papier collé)
-  const padMat = { gelPad: P.rubberMat, padGlitter: glitterCloth }[pad?.item]?.(padColor) ?? P.padQuiltMat(padColor);
-  const padHalf = (st.western ? 0.3 : st.race ? 0.16 : 0.24) * k;
-  const padDrop = st.western ? 15 : st.race ? 40 : 18;
-  const padT = pad?.item === 'gelPad' ? 0.02 : st.western ? 0.016 : 0.01; // épaisseur : la selle se pose dessus
-  const [pz0, pz1, a0, a1] = [zSeat - padHalf * 0.9, zSeat + padHalf, deg(180 - padDrop), deg(padDrop)];
-  add(model.body, shell(torso, y0 - R * 0.2, pz0, pz1, 8, a0, a1, 14, padT), padMat);
-  // Passepoil tout autour du tapis (devant, bas des deux côtés, derrière), d'une couleur qui le détache de la robe.
+  const padMat = { gelPad: P.rubberMat, padGlitter: glitterCloth }[pad?.item]?.(padColor) ?? P.padQuiltMat(padColor, PAD_REPEAT);
+  const padT = pad?.item === 'gelPad' ? PAD_THICK.gel : PAD_THICK.cloth; // (la selle se pose dessus)
+  const { geometry, edge } = padSheet(model, padOutline(st, { k, R }), { out: padT, repeat: PAD_REPEAT });
+  put(model.body, geometry, padMat);
+  // Passepoil tout autour du tapis, d'une couleur qui le détache de la robe : un cordon rond, à demi enfoncé dans le bord.
   const trim = pad ? GEAR[pad.item]?.trim ?? (pad.item === 'gelPad' ? padColor : padColor === COLORS.white ? COLORS.navy : 0xf1ede4) : PAD_TRIM;
-  // (cordon rond : la bande plate d'avant se tournait sur la tranche le long des côtés, parallèles à sa largeur ; à
-  // demi enfoncé dans le bord, il passe sous le quartier de la selle au lieu de le traverser en pointillés)
-  add(model.body, P.tube(padRim(torso, y0 - R * 0.2, [pz0, pz1], [a0, a1], padT - 0.002).map((p) => p.toArray()), 0.0055, true, 5), P.clothMat(trim));
-  if (pad?.item === 'padShaped') innerBraid(model, y0 - R * 0.2, [pz0, pz1], [a0, a1], padT, k, add);
+  put(model.body, P.tube(edge.map((p) => p.toArray()), PAD_CORD, true, 5), P.clothMat(trim));
+  if (pad?.item === 'padShaped') innerBraid(model, padEdge(model, padOutline(st, { k, R, inset: 0.028 * k }), padT + 0.004), put);
   return padT;
 }
 
@@ -954,134 +955,6 @@ function horseSurcingle(model, gear, add, padT = 0) {
   }
   batch.flush();
   add.surcingle = { parent: body, grips, rings, loop: mid.p.clone(), z: zTop };
-}
-
-/**
- * Selle sur le cheval : siège creusé (pommeau, troussequin), tapis, quartiers qui épousent le flanc,
- * étrivières et étriers, sangle. La forme vient du modèle : obstacle, dressage, randonnée… (western : westernWorn.js)
- */
-function horseSaddle(model, gear, add) {
-  const { torso } = model.sdf;
-  const { L, R } = model.dims;
-  const y0 = model.y0;
-  const body = model.body;
-  const PI = Math.PI;
-  const deg = (d) => (d * PI) / 180;
-  const P = TACK_PARTS;
-  const id = gear.saddle.item;
-  const st = SADDLE_STYLES[id] ?? SADDLE_STYLES.saddle;
-  const color = gearColor(gear.saddle, 0x5a3418);
-  const leather = P.leatherMat(color);
-  const edgeM = P.edgeMat(color);
-  const k = L / 1.5; // les cotes des selles sont pour un cheval de 1,5 m de corps (repère du modèle)
-  const zSeat = -L * 0.05; // là où s'assoit le cavalier (src/game/Player.js)
-  const len = st.len * k;
-  const z0 = zSeat - len * 0.55;
-  const z1 = zSeat + len * 0.45;
-
-  const padT = horsePad(model, gear, add, st);
-
-  // Siège : le profil du modèle, posé sur le dos du cheval.
-  const secs = P.seatSections(st, 0).map((sec) => {
-    const z = zSeat + (sec.p[2] / st.len) * len;
-    const h = (sec.p[1] - st.dip) * k; // hauteur au-dessus du creux
-    return { p: [0, model.backTop(z) + 0.02 + h, z], rx: sec.rx * k, ry: 0.02 * k, ryb: 0.03 * k + h };
-  });
-  // Pour le cavalier (src/game/models/riderFit.js) : dessus du siège le long de z (repère de body) et étriers.
-  // (siège : coupes de centre y, de demi-largeur rx, le dessus ry au-dessus du centre, en superellipse d'exposant 2,6)
-  add.saddle = { parent: body, seat: secs.map((sec) => ({ z: sec.p[2], y: sec.p[1], ry: sec.ry, rx: sec.rx })), stirrups: [] };
-  add(body, solid(loft(secs, { radial: 14, sub: 2, exp: 2.6, round: [0.6, 0.5] })), leather); // (solid : siège plein, pas deux arcs)
-  // (siège en daim posé 6 mm au-dessus du cuir : à 2 mm, les deux surfaces se mêlaient en plaques claires et foncées)
-  const inner = secs.slice(1, 7).map((sec) => ({ ...sec, p: [0, sec.p[1] + 0.016, sec.p[2]], rx: sec.rx * 0.8, ry: 0.01, ryb: 0.01 }));
-  add(body, solid(loft(inner, { radial: 12, sub: 2, round: [0.3, 0.3] })), st.quilted ? P.quiltMat(0x2b2522) : P.suedeMat(color));
-
-  // Quartiers (ou jupes western) posés sur le flanc : grille qui suit le corps sculpté.
-  const th0 = 0.5;
-  const onFlank = (side, out, zc, a0 = th0) => (sv, t) => {
-    const a = a0 + t / R;
-    const p = rayHit(torso, [0, y0 - R * 0.15, zc + sv], [side * Math.sin(a), Math.cos(a), 0], 1.5);
-    const n = sdfNormal(torso, p, 0.004);
-    return [p.x + n.x * out, p.y + n.y * out, p.z + n.z * out];
-  };
-  const zc = zSeat + len * 0.1;
-  for (const side of [1, -1]) {
-    const outline = flapOutline(st, k);
-    const fl = st.flap[0] * k;
-    const map = onFlank(side, padT + 0.006, zc);
-    add(body, P.plate(outline, fl, map), P.leatherDS(color));
-    add(body, P.tube(P.plateEdge(outline, fl, map), 0.0035, true, 4), edgeM);
-    // (surpiqûre à un centimètre du bord du quartier, fil posé sur le cuir)
-    add(body, P.stitchGeometry(P.plateStitchPath(outline, fl, onFlank(side, padT + 0.0072, zc))), P.stitchMat(color));
-    const mapOut = onFlank(side, padT + 0.018, zc);
-    if (st.knee) {
-      const pts = [];
-      for (let i = 0; i <= 4; i++) {
-        const v = 0.06 + i * 0.13 * (0.6 + st.knee * 0.4);
-        pts.push(mapOut(outline(v)[1] - 0.04 * k, v * fl));
-      }
-      add(body, loft(pts.map((p, i) => ({ p, rx: (0.016 + st.knee * 0.008) * k, ry: (0.01 + st.knee * 0.006 * Math.sin((i / 4) * PI)) * k })), { radial: 8, sub: 2, round: [0.8, 0.8] }), leather);
-    }
-    if (st.blocks) {
-      const pts = [0.05, 0.15, 0.25, 0.32].map((v) => mapOut(outline(v)[0] + 0.045 * k, v * fl));
-      add(body, loft(pts.map((p) => ({ p, rx: 0.02 * k, ry: 0.014 * k })), { radial: 8, sub: 2, round: [0.8, 0.8] }), leather);
-    }
-    if (st.side && side < 0) continue; // (amazone : un seul étrier, à gauche)
-    // Étrivière le long du quartier, puis l'étrier qui pend.
-    const sl = st.race ? 0.6 : 0.85;
-    const sMap = onFlank(side, padT + 0.022, zc);
-    const spts = [];
-    for (let i = 0; i <= 6; i++) {
-      const v = 0.04 + (i / 6) * (sl - 0.04);
-      spts.push(sMap(outline(v)[0] * 0.3 + outline(v)[1] * 0.7 - 0.02 * k, v * fl));
-    }
-    const strap = add(body, stirrupLeather(spts, k), edgeM);
-    const end = spts[spts.length - 1];
-    const ironK = (st.race ? 0.75 : 1) * k;
-    const ironSize = Math.round(ironK * 100) / 100;
-    const iron = gear.stirrups ? colorStirrup(ironSize, gearColor(gear.stirrups)) : P.stirrupIron(ironSize);
-    iron.position.set(end[0] + side * 0.014, end[1] - 0.055 * ironK, end[2]);
-    iron.rotation.z = side * 0.25;
-    add.group(body, iron);
-    add.saddle.stirrups.push({
-      side, iron, leather: strap, pts: spts.map((p) => new THREE.Vector3(...p)), k, ironK,
-      // (dessus de la grille de l'étrier, repère de l'étrier ; bout de l'étrivière, depuis l'étrier)
-      tread: new THREE.Vector3(0, -0.012 * ironK, 0), hang: new THREE.Vector3(-side * 0.014, 0.055 * ironK, 0),
-    });
-  }
-  // Amazone : les deux cornes, à gauche du pommeau (src/game/models/tackModels.js, sideHorns).
-  if (st.side) {
-    const zH = z1 - 0.03 * k;
-    sideHorns(body, (p, geo, mat, pos, rot) => add(p, geo, mat, pos, rot), leather, [0, model.backTop(zH) + 0.02 + (st.pommel - st.dip) * k, zH], k);
-  }
-  // Sacoches et paquetage (randonnée).
-  if (st.bags) {
-    for (const s of [1, -1]) {
-      const p = rayHit(torso, [0, y0, z0 - 0.02 * k], [s * 0.75, 0.66, 0], 1.2);
-      add(body, P.shared('gearBag', () => new THREE.BoxGeometry(0.05, 0.12, 0.14)), leather, [p.x + s * 0.022, p.y - 0.045, p.z], [0, 0, s * 0.75]);
-      add(body, P.shared('gearBagLid', () => new THREE.BoxGeometry(0.056, 0.04, 0.145)), edgeM, [p.x + s * 0.008, p.y - 0.005, p.z], [0, 0, s * 0.75]);
-    }
-    add(body, P.shared('gearRoll', () => new THREE.CylinderGeometry(0.045, 0.045, 0.32, 12)), P.clothMat(0x4f6b3a), [0, model.backTop(z0) + 0.02 + (st.cantle - st.dip) * k + 0.03, z0 - 0.05 * k], [0, 0, PI / 2]);
-  }
-  // Sangle sous le ventre, juste derrière les coudes.
-  // (en mouton : plus large, toute douce)
-  const soft = gear.girth?.item === 'girthSheep';
-  const girthMat = soft ? P.fleeceMat(0xf3ece0) : P.leatherMat(0x3b2110);
-  const zLow = model.dims.zGirth ?? zSeat + L * 0.13;
-  const girth = soft ? girthLine(model, { zTop: zSeat + 0.1 * k, zLow: zLow - 0.05 * k, from: -6 }) : loop(torso, [0, y0 - R * 0.2, zLow], 22, 0.014, deg(30), deg(-210), 0.3);
-  // Boucles de la sangle aux deux bouts (sous le quartier) : le bout de la sangle ne s'arrête plus net sur le flanc.
-  // (posées avant la sangle : elle reste la dernière pièce de la selle, que la scène de sellage refait sur la peau)
-  const bits = pieceBatch(body, add);
-  const outOf = (p) => sdfNormal(torso, p, 0.004);
-  for (const at of [0.03, 0.97]) {
-    // (deux boucles côte à côte, une par contre-sanglon)
-    for (const dx of [-0.015, 0.015]) {
-      const f = strapFrame(girth, at, outOf, 0.007);
-      f.pos.add(new THREE.Vector3(dx, 0, 0).applyQuaternion(f.quat));
-      bits.put(buckleGeometry(), P.steelMat(), f);
-    }
-  }
-  for (const m of bits.flush()) m.userData.girthBuckle = true; // (la scène de sellage refait sangle et boucles)
-  add(body, strap(girth, soft ? 0.042 : 0.03, soft ? 0.011 : 0.005), girthMat);
 }
 
 // ------------------------------------------------------------------ chien réaliste

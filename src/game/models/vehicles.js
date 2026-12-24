@@ -14,6 +14,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { strawTexture, emojiTexture } from '../textures.js';
 import { isHigh } from '../gfx.js';
+import { doorSeams } from './doorSeams.js';
 import { alloyWheel, carCurve, carPaint, mirrorMaterial, roofLining, shapeBody, trailerCurve, underShadow } from './vehicleBody.js';
 
 const V2 = THREE.Vector2;
@@ -595,10 +596,9 @@ export function towCar(color = 0x1f4a3a, accent = 0xd8d2c0) {
       g.add(fender(P, 0.56, 0.09, x * 0.985, z, 0.44));
       g.add(...wheelWell(P, 0.535, x * 0.77, z, 0.42));
     }
-    // Poignées et lignes des portières.
-    for (const z of [-0.28, -1.0]) g.add(mesh(box(0.012, 0.7, 0.012), P.black, x * 0.995, 0.81, z));
-    for (const z of [0.12, -0.7]) g.add(mesh(rbox(0.03, 0.03, 0.14, 0.01), P.chrome, x * 1.0, 1.05, z));
+    for (const z of [-1.05, -0.15]) g.add(mesh(rbox(0.03, 0.03, 0.14, 0.01), P.chrome, x * (W / 2 + 0.01), 1.05, z)); // poignées
   }
+  g.add(doorSeams(P.black, W / 2, { front: 0.8, middle: -0.28, back: -1.2, sill: 0.5, belt: 1.19, arch: { z: -1.42, y: 0.44, r: 0.62 } }));
   g.add(mesh(rbox(W + 0.06, 0.2, 0.24, 0.05), P.black, 0, 0.47, 2.28, true));
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.black, 0, 0.47, -2.28, true));
   g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.48, 2.44));
@@ -933,9 +933,9 @@ export function car(color = 0x2b527c, accent = 0x1d1d1f, { isPlain = false } = {
     g.add(mesh(rbox(0.3, 0.08, 0.05, 0.02), P.lamp, x * 0.62, 0.74, 2.25));
     g.add(mesh(rbox(0.1, 0.04, 0.04, 0.01), P.amber, x * 0.82, 0.66, 2.24));
     for (const z of [-1.4, 1.44]) g.add(...wheelWell(P, 0.455, x * 0.73, z, 0.36));
-    for (const z of [-0.45, 0.4]) g.add(mesh(rbox(0.03, 0.025, 0.13, 0.01), P.chrome, x * 0.965, 0.9, z));
-    for (const z of [0.95, -0.44, -1.3]) g.add(mesh(box(0.01, 0.55, 0.01), P.black, x * 0.97, 0.7, z));
+    for (const z of [-1.05, -0.32]) g.add(mesh(rbox(0.03, 0.025, 0.13, 0.01), P.chrome, x * (W / 2 + 0.01), 0.9, z)); // poignées, au bout de chaque portière
   }
+  g.add(doorSeams(P.black, W / 2, { front: 0.86, middle: -0.45, back: -1.2, sill: 0.46, belt: 0.985, arch: { z: -1.4, y: 0.38, r: 0.52 } }));
   g.add(mesh(rbox(0.9, 0.16, 0.06, 0.03), P.black, 0, 0.55, 2.27));
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.accent, 0, 0.42, 2.22, true));
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.accent, 0, 0.42, -2.12, true));

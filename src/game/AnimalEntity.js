@@ -29,6 +29,7 @@ import { animateRealDog } from './models/dogReal.js'; // chien réaliste (GLB) :
 import { animateRealCat } from './models/catReal.js'; // chat réaliste (GLB) : allures, postures, gestes
 import { animateRealRabbit } from './models/rabbitReal.js'; // lapin réaliste (GLB) : allures, postures, gestes
 import { animateRealSheep } from './models/sheepReal.js'; // mouton réaliste (GLB) : allures, couché, brouter, toison
+import { readableGear } from '../sim/saddleLeather.js';
 import { sheepLookOf, sheepStage } from '../sim/sheepLook.js';
 import { animateRealGoat } from './models/goatReal.js'; // chèvre réaliste (GLB) : allures, dressée, traite, chevreau
 import { goatLookOf, goatStage } from '../sim/goatLook.js';
@@ -175,8 +176,10 @@ export function setRealHorsePending(on) {
 }
 
 export class AnimalEntity {
-  constructor(data, world, scene) {
+  /** pickedColors() : les couleurs d'équipement choisies par la joueuse (profil.tackColors). */
+  constructor(data, world, scene, { pickedColors } = {}) {
     this.data = data;
+    this.pickedColors = pickedColors;
     this.world = world;
     this.scene = scene;
     this.sp = SPECIES[data.species];
@@ -254,7 +257,8 @@ export class AnimalEntity {
   /** Met à jour l'équipement visible (selle, couverture…). override : essayage à la sellerie. */
   applyGear(override = null) {
     if (this.gearGroup) removeGear(this.gearGroup);
-    this.gearGroup = buildGear(this.model, this.data.look, override ?? this.worn);
+    const gear = readableGear(override ?? this.worn, this.data.look.coat, this.pickedColors?.());
+    this.gearGroup = buildGear(this.model, this.data.look, gear);
     engraveWorn(this.gearGroup, this.data.name); // 🏅 son nom sur la médaille du collier
     // Accessoires du salon de toilettage (nœud, bandana… : src/game/models/salon.js)
     removeAccessories(this.accessoryMeshes);

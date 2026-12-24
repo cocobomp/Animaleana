@@ -1,7 +1,10 @@
 // 🎥 Un mur, un toit, un panneau entre la caméra et le personnage : il devient transparent en douceur et garde son
-// ombre. La caméra évite d'abord les bâtiments elle-même (cameraClear.js) ; les arbres ont leur fondu (models/treeVeil.js).
+// ombre. La caméra évite d'abord les bâtiments elle-même (cameraClear.js) ; les arbres et les clôtures ont leur fondu
+// (models/treeVeil.js, models/fenceVeil.js).
 
 import * as THREE from 'three';
+
+import { veilFencesBefore } from './models/fenceVeil.js';
 
 const FADE_S = 0.25;
 const LEFT = 0.18; // (opacité qui reste)
@@ -51,6 +54,7 @@ export class SeeThrough {
   /** À chaque image : camera regarde player (à la 3e personne ; isOn faux : tout redevient plein). */
   frame(dt, { camera, player, world, isOn = true }) {
     if (!isOn) return this.restore();
+    veilFencesBefore(world, player);
     if (this.group !== world.group) this.enter(world.group);
     this.wait -= dt;
     if (this.wait <= 0) {
@@ -71,6 +75,7 @@ export class SeeThrough {
 
   /** Tout redevient plein d'un coup (1re personne, photo). */
   restore() {
+    veilFencesBefore(null);
     for (const o of this.faded) this.setVeil(o, 0);
     this.faded.clear();
     this.hits = { head: [], hips: [] };

@@ -19,6 +19,7 @@ const REACH = { side: 460, back: 130, ahead: 460 };
 // Carte des bords (en x seulement) : demi-largeur (m) et pixels.
 const EDGE_MAP = { half: 12, size: 256 };
 const DITCH = { at: 6.4, half: 1.3, deep: 0.5 };
+const KERB = 0.4; // (m) : de l'enrobé à la terre, sans marche
 const FLAT_UNTIL = 14;
 
 const smooth = (a, b, v) => {
@@ -34,6 +35,11 @@ export function roadsideHeight(x, isTrail = false) {
   if (d < ROAD_HALF) return -0.03 - smooth(ROAD_HALF, ROAD_HALF - 0.6, d) * 0.25;
   const ditch = Math.max(0, 1 - ((d - DITCH.at) / DITCH.half) ** 2) * DITCH.deep;
   return hills - 0.03 - ditch + smooth(7.4, 12, d) * 0.35;
+}
+
+/** Hauteur (m) où l'on marche quand on traverse la route : l'enrobé est posé à 0, la terre passe dessous. */
+export function walkingHeight(x) {
+  return roadsideHeight(x) * smooth(ROAD_HALF, ROAD_HALF + KERB, Math.abs(x));
 }
 
 /** Terre battue et gravier selon l'écart au milieu : { packed, gravel, tone }. */

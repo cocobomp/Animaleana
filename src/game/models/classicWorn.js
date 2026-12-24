@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 
-import { padRim, pieceBatch, skinPoint, strap } from '../gearModels.js';
+import { pieceBatch, skinPoint, strap } from '../gearModels.js';
 import { rayHit, sdfNormal } from './sdf.js';
 import { TACK_PARTS as P, cachedMat } from './tackModels.js';
 
@@ -59,9 +59,10 @@ export function gemLine(parent, pts, step, yc, add) {
 
 /**
  * Ligne d'une sangle sous le ventre : elle part sous le quartier, au ras du poil, à l'angle from (degrés au-dessus de
- * l'horizontale) et à la profondeur zTop, puis descend en biais jusqu'à zLow, derrière les coudes.
+ * l'horizontale) et à la profondeur zTop, puis descend en biais jusqu'à zLow, derrière les coudes. ends : l'écart à la robe
+ * de ses deux bouts (sur un tapis).
  */
-export function girthLine(model, { zTop, zLow, from }) {
+export function girthLine(model, { zTop, zLow, from, ends = 0.001 }) {
   const { torso } = model.sdf;
   const yc = model.y0 - model.dims.R * 0.2;
   const n = 24;
@@ -72,7 +73,7 @@ export function girthLine(model, { zTop, zLow, from }) {
     const f = Math.min(1, Math.max(0, (Math.sin(a) + 0.75) / (0.75 + Math.sin(deg(from))))); // (0 sous le ventre, 1 en haut)
     const p = rayHit(torso, [0, yc, zLow + (zTop - zLow) * ease(f)], [Math.cos(a), Math.sin(a), 0], 1.2);
     const free = ease(Math.min(1, Math.min(t, 1 - t) / 0.16)); // (les deux bouts restent cachés sous le quartier)
-    return p.addScaledVector(sdfNormal(torso, p, 0.004), 0.001 + 0.013 * free);
+    return p.addScaledVector(sdfNormal(torso, p, 0.004), ends + (0.014 - ends) * free);
   });
   // (lissée : la sangle est tendue, elle ne suit pas chaque creux des muscles)
   for (let pass = 0; pass < 2; pass++) {
@@ -96,10 +97,7 @@ export function colorStirrup(k, color) {
 
 export const paintedMetal = (color) => cachedMat(`painted:${color}`, () => new THREE.MeshStandardMaterial({ color, metalness: 0.62, roughness: 0.3 }));
 
-/** Le deuxième galon du tapis à galon : un trait fin, en retrait du bord. */
-export function innerBraid(model, yc, [z0, z1], [a0, a1], out, k, add) {
-  const inset = 0.028 * k;
-  const da = inset / model.dims.R;
-  const line = padRim(model.sdf.torso, yc, [z0 + inset, z1 - inset], [a0 - da, a1 + da], out).map((p) => p.toArray());
-  add(model.body, P.tube(line, 0.0032, true, 5), P.clothMat(0xd9b25a));
+/** Le deuxième galon du tapis à galon : un trait fin, en retrait du bord (edge : ses points). */
+export function innerBraid(model, edge, add) {
+  add(model.body, P.tube(edge.map((p) => p.toArray()), 0.0032, true, 5), P.clothMat(0xd9b25a));
 }

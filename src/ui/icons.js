@@ -15,7 +15,7 @@ import { t } from '../i18n.js';
 const EMOJI_OF = {
   coin: '🪙 💰', star: '⭐ 🌟', spark: '✨ 🎉 🎊', target: '🎯', trophy: '🏆', medal: '👑 🏅 🎖️ 🥇 🥈 🥉', gift: '🎁', flag: '🏁 🚩 🎈',
   heart: '❤️ ❤️‍🩹 💚 💛 💞 💕 💖 💗 💙', flame: '🔥', bolt: '⚡',
-  horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', cow: '🐄 🐮', paw: '🐾', ribbon: '🎀 🏵️',
+  saddle: '💺', horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', cow: '🐄 🐮', paw: '🐾', ribbon: '🎀 🏵️',
   brush: '🧽', palette: '🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
   home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ ⚒️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
   van: '🚐 🚙 🚚', car: '🚗', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',

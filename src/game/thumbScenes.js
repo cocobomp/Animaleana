@@ -22,6 +22,7 @@ import { buildGltfAnimal } from './models/gltfAnimal.js';
 import { resolveLook, growthScale, lifeStage, stageLook } from '../sim/animal.js';
 import { stageAgeDays } from '../sim/adoption.js';
 import { STRUCTURES } from '../sim/construction.js';
+import { readableGear } from '../sim/saddleLeather.js';
 import { SPECIES, isOffered } from '../sim/species.js';
 import { sheepFleece } from '../sim/sheepLook.js';
 import { goatLookOf, goatUdderFill } from '../sim/goatLook.js';
@@ -475,7 +476,7 @@ export function photoDouble(e) {
   let worn = null;
   const wear = (gear) => {
     if (worn) removeGear(worn);
-    worn = buildGear(model, data.look, gear ?? {});
+    worn = buildGear(model, data.look, readableGear(gear ?? {}, data.look.coat, e.pickedColors?.()));
     holder.updateMatrixWorld(true);
     return worn.userData.meshes ?? [];
   };

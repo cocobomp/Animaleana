@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CAR_ACCENT, CAR_COLOR, carForms } from '../src/game/town/bakedCar.js';
+import { ROAD_HALF } from '../src/game/road/roadGround.js';
 import { Boarding } from '../src/game/town/Boarding.js';
 import { catBackpack } from '../src/game/town/catBackpack.js';
 import { findCarSpot, isFreeSpot } from '../src/game/town/carSpot.js';
@@ -50,6 +51,22 @@ describe('🛣️ la route', () => {
       event.dispose();
       expect(scene.children, kind).toHaveLength(0);
     }
+  });
+
+  it('le troupeau et le vacher traversent sur l\'enrobé, jamais dedans', () => {
+    const event = new CowCrossing({ game: fakeGame(), scene: new THREE.Scene() });
+    const onRoad = (e) => Math.abs(e.position.x) < ROAD_HALF;
+    const SOLE = 0.02; // (m) : le vacher monte sur la route en douceur
+    let crossed = 0;
+    for (let t = 0; t < 14; t += STEP) {
+      event.update(STEP, 10, 0);
+      for (const e of [...event.cows, event.herder].filter(onRoad)) {
+        crossed++;
+        expect(Math.abs(e.position.y)).toBeLessThan(SOLE);
+      }
+    }
+    expect(crossed).toBeGreaterThan(0);
+    event.dispose();
   });
 
   for (const kind of ROAD_EVENTS) {

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 import { landOf } from '../src/game/RoadView.js';
 import { CHUNK, Roadside } from '../src/game/road/roadside.js';
-import { ROAD_HALF, roadsideHeight } from '../src/game/road/roadGround.js';
+import { ROAD_HALF, roadsideHeight, walkingHeight } from '../src/game/road/roadGround.js';
 import { carCurve } from '../src/game/models/vehicleBody.js';
 import { PLACES } from '../src/sim/places.js';
 import { fakeDocument } from './fixtures/careCtx.js';
@@ -19,6 +19,13 @@ describe('le sol', () => {
     expect(roadsideHeight(6.4)).toBeLessThan(-0.3);
     expect(roadsideHeight(-6.4)).toBeLessThan(-0.3);
     expect(roadsideHeight(0, true)).toBeCloseTo(-0.02, 3); // (le chemin : presque plat, les sabots dessus)
+  });
+
+  it('qui traverse marche sur l\'enrobé (à 0), pas sur la terre qui passe dessous', () => {
+    for (let x = -ROAD_HALF; x <= ROAD_HALF; x += 0.2) expect(walkingHeight(x)).toBeCloseTo(0, 6);
+    for (const x of [-6.4, 6.4, 13, -16]) expect(walkingHeight(x)).toBeCloseTo(roadsideHeight(x), 6);
+    // (de l'un à l'autre, sans marche)
+    for (let x = 3; x < 8; x += 0.05) expect(Math.abs(walkingHeight(x + 0.05) - walkingHeight(x))).toBeLessThan(0.06);
   });
 });
 

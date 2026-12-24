@@ -1,10 +1,9 @@
-// 🌳 L'arbre qui passe entre la caméra et le personnage, ou qui a la caméra dans ses branches, s'efface en douceur : il
-// n'en reste qu'un point sur cinq, par la trame de ses fondus (treeFade.js). Ni matière ni dessin en plus, et son ombre
-// au sol reste entière (treeShade.js ne connaît pas cette trame).
+// 🌳 L'arbre qui passe entre la caméra et le personnage, ou qui a la caméra dans ses branches, s'efface en un quart de
+// seconde, par la trame de ses fondus (treeFade.js) : il n'en reste rien (un point sur cinq faisait un voile sur tout
+// l'écran). Ni matière ni dessin en plus, et son ombre au sol reste entière (treeShade.js ne connaît pas cette trame).
 
 import { fadeCode } from './treeFade.js';
 
-const SHOWN = 0.2;
 const FADE_MS = 250;
 // La silhouette : une demi-largeur par tranche de SLICE m de haut, sans les quelques feuilles qui dépassent (part gardée).
 const SLICE = 0.5;
@@ -57,5 +56,5 @@ export function veilTree(t, isHiding, ms) {
 /** Le code du fondu (treeFade.js) d'un arbre : sa forme qui arrive ou s'en va, et son effacement. */
 export function codeOf(t, isLeaving) {
   if (!t.veil || isLeaving) return fadeCode(t.part, isLeaving);
-  return fadeCode(Math.min(t.part, 1 - t.veil * (1 - SHOWN)));
+  return fadeCode(Math.min(t.part, 1 - t.veil));
 }

@@ -9,6 +9,7 @@ import { signTexture } from '../textures.js';
 import { MeshBatch } from './shapes.js';
 import { hutch as hutchModel, kennel as kennelModel } from './equipment.js';
 import { facadeMaterial } from './facade.js';
+import { veilFence } from './fenceVeil.js';
 import { beam, dryHay, hay, hayPatch, iron, painted, PAINT, plain, rod, roofing as smallRoof, roundBale, stone as propStone, tub, wood, WOOD, zinc } from './propKit.js';
 import { yardKit } from './yardKit.js';
 import { STRUCTURES } from '../../sim/construction.js';
@@ -105,7 +106,7 @@ function foundation(parent, w, d) {
  * Les poteaux suivent le sol (instances), les lisses relient les poteaux (un seul maillage).
  */
 function fenceRect(parent, w, d, gate, ground, style = 'white') {
-  const wood = style === 'white' ? painted() : planks(0x7f6c55);
+  const wood = veilFence(style === 'white' ? painted() : planks(0x7f6c55));
   const rails = style === 'ranch' ? [0.35, 0.75, 1.15] : [0.5, 1.05];
   const postH = style === 'ranch' ? 1.45 : 1.3;
   const postGeo = new THREE.CylinderGeometry(style === 'ranch' ? 0.1 : 0.075, style === 'ranch' ? 0.12 : 0.09, postH, 8);
@@ -396,7 +397,7 @@ function bench() {
 
 function fenceSegment(ground) {
   const g = new THREE.Group();
-  const wood = planks(0x7f6c55);
+  const wood = veilFence(planks(0x7f6c55));
   for (const x of [-2, 0, 2]) add(g, beam(0.14, 1.2, 0.14), wood, [x, ground(x, 0) + 0.55, 0]);
   for (const y of [0.45, 0.95]) {
     for (const [a, b] of [[-2, 0], [0, 2]]) {

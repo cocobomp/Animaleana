@@ -747,7 +747,7 @@ export class UI {
 
   /**
    * 🧼 Ce qu'il te demande (sa bulle touchée, ou E près de lui) : le soin et son mini-jeu (🌾 💧 🧽 ❤️), monter (sellé
-   * d'abord s'il le faut, comme « Seller et monter » de son menu), ou 🧰 desseller. Plus rien (il a bu seul en
+   * d'abord s'il le faut, comme « Seller et monter » de son menu), ou 💺 desseller. Plus rien (il a bu seul en
    * chemin…) : son menu.
    */
   doWish(a) {
@@ -947,7 +947,7 @@ export class UI {
     const wish = f.kind === 'animal' ? f.entity.wish : null;
     if (wish) {
       const a = f.entity.data;
-      // (🧰 avec seulement son filet, après « Monter à cru » : « Débride Pomme », comme son menu ; sa routine, ses
+      // (💺 avec seulement son filet, après « Monter à cru » : « Débride Pomme », comme son menu ; sa routine, ses
       // barres presque pleines : « Le foin du soir de Pomme », pas « Pomme a faim »)
       const key = wish.id === 'untack' && !a.gear?.saddle ? 'wish_btn_unbridle' : WISH_BTN_TASK[wish.task] ?? `wish_btn_${wish.id}`;
       this.actionBtn.replaceChildren(h('span', {}, wish.icon), ` ${t(key, { name: a.name, g: a.sex })}`, h('kbd', {}, 'E'));

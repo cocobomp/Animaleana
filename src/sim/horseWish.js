@@ -3,7 +3,7 @@
 // pansage, 🏇 le travail (de 8 h à 19 h, s'il peut être monté), 🌾 le foin du soir (dès 14 h, comme dans sa journée, mais
 // après le travail : sa ration du soir dépend de sa journée), ❤️ un câlin. Tout est fait : plus de bulle (« Journée
 // parfaite »). Rien la nuit, ni pour un cheval confié ; malade, boiteux ou endormi, son 🤒, son 🩹 ou son 💤 passent avant.
-// Après le travail, encore sellé ou bridé : 🧰 d'abord (même s'il a faim : on le desselle avant de le nourrir) ; pas
+// Après le travail, encore sellé ou bridé : 💺 d'abord (même s'il a faim : on le desselle avant de le nourrir) ; pas
 // pour une selle qu'on vient de lui mettre et qui n'a pas encore servi (a.freshTack : src/game/Game.js saddle, bridle,
 // equip ; servi : mountRider).
 // Toucher la bulle (ou E près de lui) fait ce qu'il demande : WISH_ACTION, src/ui/UI.js (doWish).
@@ -16,7 +16,7 @@ import { canRide, careFull, isSuckling } from './animal.js';
 
 /** À 10 m ; faim ou soif sous 45 ; le travail de 8 h à 19 h ; la nuit de 21 h à 6 h. */
 export const WISH = { near: 10, hungry: 45, thirsty: 45, workFrom: 8, workTo: 19, nightFrom: 21, nightTo: 6 };
-export const ICONS = { hay: '🌾', water: '💧', brush: '🧽', work: '🏇', pet: '❤️', untack: '🧰' };
+export const ICONS = { hay: '🌾', water: '💧', brush: '🧽', work: '🏇', pet: '❤️', untack: '💺' }; // (💺 : dessiné en petite selle, src/ui/icons.js)
 /** Le geste qui l'exauce : un soin (src/sim/animal.js, CARE), 'ride' (monter) ou 'unsaddle' (desseller). */
 export const WISH_ACTION = { hay: 'feed', water: 'water', brush: 'brush', work: 'ride', pet: 'pet', untack: 'unsaddle' };
 
@@ -45,7 +45,7 @@ export function wishOf(a, { day, hour, sleeping = false } = {}) {
   if (hour < WISH.nightTo || hour >= WISH.nightFrom) return null; // (la nuit, il se repose)
   const done = doneToday(a, day);
   if (isSuckling(a)) return asks(a, done, 'pet', 'pet') ? BY_TASK.pet : null; // (un poulain qui vient de naître : ni foin, ni pansage)
-  // (descendu : 🧰 d'abord ; sellé à nouveau pour plus tard, pas encore monté : non)
+  // (descendu : 💺 d'abord ; sellé à nouveau pour plus tard, pas encore monté : non)
   if (done.includes('work') && !a.freshTack && (a.gear?.saddle || a.gear?.bridle)) return BY_TASK.untack;
   const n = a.needs ?? {};
   if ((n.hunger ?? 100) < WISH.hungry) return BY_TASK.hunger;
@@ -59,7 +59,7 @@ export function wishOf(a, { day, hour, sleeping = false } = {}) {
   return null;
 }
 
-/** Le vœu est-il exaucé ? La faim ou la soif : rassasié (60) ; 🧰 : ni selle ni filet ; sinon, la tâche est cochée. */
+/** Le vœu est-il exaucé ? La faim ou la soif : rassasié (60) ; 💺 : ni selle ni filet ; sinon, la tâche est cochée. */
 export function wishDone(a, wish, day) {
   if (!wish) return false;
   if (wish.task === 'untack') return !a.gear?.saddle && !a.gear?.bridle;

@@ -34,13 +34,13 @@ function scene(x, z, camera = [0, 2.8, 7]) {
 }
 
 describe('🌳 l\'arbre devant le personnage', () => {
-  it('son fût passe entre la caméra et elle : il s\'efface en un quart de seconde, puis revient', () => {
+  it('son fût passe entre la caméra et elle : il s\'efface en un quart de seconde, sans laisser de voile, puis revient', () => {
     const { pass, near } = scene(0, 3.5);
     pass(FRAME, null); // (arrivée : la vue vient de se poser)
     const half = pass(130);
     expect(half).toBeGreaterThan(0.3);
     expect(half).toBeLessThan(0.8);
-    expect(pass(200)).toBeCloseTo(0.2, 1);
+    expect(pass(200)).toBe(0);
     expect(near.every((m) => m.visible && m.count === 1)).toBe(true); // (ni retiré, ni dessiné deux fois)
     pass(130, null);
     expect(pass(200, null)).toBe(1);
@@ -53,7 +53,7 @@ describe('🌳 l\'arbre devant le personnage', () => {
   });
 
   it('la caméra dans ses branches : il s\'efface', () => {
-    expect(scene(1.6, 7, [0, 6, 7]).pass(600)).toBeCloseTo(0.2, 1);
+    expect(scene(1.6, 7, [0, 6, 7]).pass(600)).toBe(0);
     expect(scene(1.6, 7).pass(600)).toBe(1); // (sous les branches, à côté du fût : on le voit)
   });
 
@@ -62,7 +62,7 @@ describe('🌳 l\'arbre devant le personnage', () => {
     const at = new THREE.Vector3(40, 1.3, 0);
     eye.lookAt(at);
     eye.updateMatrixWorld();
-    expect(pass(FRAME, { at, wide: WIDE })).toBeCloseTo(0.2, 1);
+    expect(pass(FRAME, { at, wide: WIDE })).toBe(0);
   });
 
   it('une fois effacé, plus rien ne repart vers la carte graphique', () => {
@@ -77,6 +77,6 @@ describe('🌳 l\'arbre devant le personnage', () => {
     const at = PERSON;
     const beside = [0.9, 2.2];
     expect(scene(...beside).pass(600, { at, wide: WIDE })).toBe(1);
-    expect(scene(...beside).pass(600, { at, wide: 1.2 })).toBeCloseTo(0.2, 1);
+    expect(scene(...beside).pass(600, { at, wide: 1.2 })).toBe(0);
   });
 });

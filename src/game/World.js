@@ -54,6 +54,7 @@ const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
+const ROOM_BEHIND_MIN = 3.5; // (m) : la caméra ne se colle pas à elle pour rester dans la pièce qu'elle quitte
 export const WATER_LEVEL = -1.1;
 const VALLEY_HILLS = 1.3;
 const VALLEY_DRY = -0.4; // m : au-dessus de l'eau
@@ -1340,12 +1341,26 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     for (const v of this.camVolumes ?? []) {
       const dx = Math.abs(x - v.x);
       const dz = Math.abs(z - v.z);
-      if (dx >= v.hw || dz >= v.hd) continue;
+      if (dx >= v.hw || dz >= v.hd || v.id === this.passing) continue;
       if (v.id !== this.cutaway) {
         if (y < v.top) return true;
       } else if (y < (v.floor ?? 0) + CUT_WALL && (dx > v.hw - CUT_WALL_BAND || dz > v.hd - CUT_WALL_BAND)) return true;
     }
     return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + 7);
+  }
+
+  /** Elle vient de sortir d'un bâtiment (passing) : jusqu'où (m) la caméra recule de from vers dir en restant dans la pièce. */
+  roomBehind(from, dir) {
+    const v = this.passing && (this.camVolumes ?? []).find((o) => o.id === this.passing);
+    if (!v) return Infinity;
+    const wall = (at, d, middle, half) => (Math.abs(d) < 1e-4 ? Infinity : (middle - at + Math.sign(d) * half) / d);
+    const far = Math.min(wall(from.x, dir.x, v.x, v.hw - CUT_WALL_BAND), wall(from.z, dir.z, v.z, v.hd - CUT_WALL_BAND));
+    const isThrough = this.insideVolume(v, from.x + dir.x * far, from.z + dir.z * far);
+    return isThrough ? Math.max(ROOM_BEHIND_MIN, far) : Infinity;
+  }
+
+  insideVolume(v, x, z) {
+    return Math.abs(x - v.x) < v.hw && Math.abs(z - v.z) < v.hd;
   }
 
   /** Repousse un point (x, z, rayon) hors des bâtiments. */

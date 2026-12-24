@@ -359,6 +359,7 @@ export class Interiors {
   /** Le lieu se recharge pendant qu'on est dans un bâtiment (retour à la ferme, langue changée) : on en sort, sinon l'écran reste noir. */
   leaveRoom() {
     this.view.show(null);
+    this.view.shutFront();
     if (this.outdoorView) Object.assign(this.game.rig, this.outdoorView);
     this.outdoorView = null;
     this.camTurn = null;
@@ -680,6 +681,7 @@ export class Interiors {
       this.view.show(cut ? w.interiors[cut] : null);
       w.cutaway = cut;
     }
+    w.passing = this.view.front?.id ?? null; // (elle vient de sortir : la caméra traverse encore ce bâtiment)
     this.updateDoors(dt, pp);
     this.updateRooms(inside, pp, dt);
     // Robot aspirateur.
@@ -956,8 +958,6 @@ export class Interiors {
       this.outdoorView = null;
       this.camTurn = null;
     }
-    const { x, z } = this.game.player.position;
-    rig.leaving = inside ? null : { x, z };
   }
 
   turnCamera(dt) {

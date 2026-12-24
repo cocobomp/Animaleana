@@ -1473,9 +1473,7 @@ export class CameraRig {
     camYaw = this.yaw + (mount ? off * ride : off) * Math.min(sideF, this.sideF);
     if (blocked(basePitch, dist)) {
       let pitch = basePitch;
-      // (elle vient de passer une porte, leaving : la caméra reste juste derrière elle au lieu de monter sur le toit)
-      const isLeaving = this.leaving && Math.hypot(p.x - this.leaving.x, p.z - this.leaving.z) < this.dist;
-      while (!isLeaving && pitch < 1.35 && blocked(pitch, dist)) pitch += 0.1;
+      while (pitch < 1.35 && blocked(pitch, dist)) pitch += 0.1;
       if (!blocked(pitch, dist)) {
         this.autoPitch = pitch;
       } else {
@@ -1521,6 +1519,7 @@ export class CameraRig {
       target.x -= Math.cos(camYaw) * k;
       target.z += Math.sin(camYaw) * k;
     }
+    dist = Math.min(dist, world.roomBehind?.(target, back) ?? dist); // (elle sort d'un bâtiment : jamais derrière le mur du fond)
     const want = target.clone().addScaledVector(back, dist);
     // Décor qui coupe la vue (concours de beauté : arche d'arrivée, panneau du terrain, cabane du jury, barrières —
     // rig.occluders, posé par Beauty.js) : la caméra se place devant lui au lieu de reculer derrière (avant, l'arche
@@ -1584,6 +1583,5 @@ export class CameraRig {
     this.pairK = 0;
     this.shotK = 0;
     this.frameAmt = 0;
-    this.leaving = null;
   }
 }

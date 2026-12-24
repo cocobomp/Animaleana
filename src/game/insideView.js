@@ -17,6 +17,11 @@ const REFRESH = 0.5; // (s) : les meubles arrivent, des objets s'ajoutent : on r
 const SHADOW_REFRESHES = 6;
 const REACH = 0.5; // (m) autour du bâtiment : ce qui passe la porte se voit encore
 const SIDE_SLACK = 1.4; // (m) : un mur à côté de la caméra s'efface avant qu'elle ne soit dans ses solives
+// En sortant d'ici, la caméra suit la joueuse à travers la pièce (rien de haut ne la cache) ; ailleurs, elle monte.
+const WALK_OUT = ['petmarket', 'pethouse'];
+const PORCH = { ahead: 1.3, side: 0.3, high: 7 }; // (m) : la caméra a passé la façade, puis son auvent
+const NEAR_DOOR = 7.5; // (m) : plus loin, le bâtiment redevient un mur pour la caméra
+const LOOKS = 8; // (points regardés entre la caméra et elle)
 
 // La clé (elle porte les ombres) : direction dans le repère du bâtiment, de l'épaule de la caméra vers le fond.
 const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.8, shadow: 0.62 };
@@ -38,6 +43,8 @@ export class InsideView {
   constructor(game) {
     this.game = game;
     this.building = null;
+    this.front = null; // le bâtiment d'où elle vient de sortir
+    this.isFrontOff = false; // … et sa façade, effacée ?
     this.isLit = true; // les lampes de la pièce (l'écurie : seulement avec l'éclairage acheté, Interiors.js)
     this.guests = new Set(); // ce qui est dans la pièce sans être du bâtiment : animaux, gens, étiquettes
     this.wait = 0;
@@ -48,6 +55,7 @@ export class InsideView {
   /** Passe à l'intérieur du bâtiment b (null : on ressort, tout redevient comme avant). */
   show(b) {
     if (b === this.building) return;
+    this.shutFront();
     this.leave();
     this.building = b;
     if (!b) return;
@@ -74,11 +82,60 @@ export class InsideView {
     this.game.camera.layers.set(0);
     this.building = null;
     if (!b) return;
-    this.redrawShadows();
     if (b.shell) b.shell.group.visible = false;
-    if (b.model.doorHinge) b.model.doorHinge.visible = true;
     b.model.group.traverse((m) => m.layers.disable(INSIDE_LAYER));
-    this.hideOuter(b, false);
+    this.showFront(b, false);
+    if (!WALK_OUT.includes(b.id)) return;
+    this.front = b;
+    this.passDoor();
+  }
+
+  showFront(b, isOff) {
+    this.isFrontOff = isOff;
+    if (b.model.doorHinge) b.model.doorHinge.visible = !isOff;
+    this.hideOuter(b, isOff);
+    this.redrawShadows();
+  }
+
+  /**
+   * Elle vient de sortir : tant qu'elle est près de la porte, la caméra passe à travers la pièce au lieu de grimper sur
+   * le toit (World.passing). Quand elle y est, ni façade ni toit : on voit la joueuse partir, comme par une vitrine.
+   */
+  passDoor() {
+    const b = this.front;
+    if (!b) return;
+    const isOff = this.isInTheWay(b);
+    if (isOff !== this.isFrontOff) this.showFront(b, isOff);
+    if (!isOff && !this.isNearDoor(b)) this.front = null;
+  }
+
+  /** Plus rien d'effacé (elle entre ailleurs, le lieu change). */
+  shutFront() {
+    const b = this.front;
+    this.front = null;
+    if (b && this.isFrontOff) this.showFront(b, false);
+  }
+
+  isNearDoor(b) {
+    const { x, z } = this.game.player.position;
+    const [dx, dz] = [x - b.x, z - b.z];
+    return Math.hypot(dx * b.c - dz * b.s, dx * b.s + dz * b.c - b.d / 2) < NEAR_DOOR;
+  }
+
+  /** La caméra est-elle dans ce bâtiment, sous son auvent, ou la regarde-t-elle au travers ? */
+  isInTheWay(b) {
+    const cam = this.game.camera.position;
+    const p = this.game.player.position;
+    if (cam.y > (this.game.world?.heightAt?.(b.x, b.z) ?? 0) + PORCH.high) return false;
+    const isIn = (x, z, side, ahead) => {
+      const [dx, dz] = [x - b.x, z - b.z];
+      return Math.abs(dx * b.c - dz * b.s) < b.w / 2 + side && Math.abs(dx * b.s + dz * b.c) < b.d / 2 + ahead;
+    };
+    if (isIn(cam.x, cam.z, PORCH.side, this.game.rig?.mode === 'first' ? 0 : PORCH.ahead)) return true;
+    for (let i = 1; i < LOOKS; i++) {
+      if (isIn(cam.x + ((p.x - cam.x) * i) / LOOKS, cam.z + ((p.z - cam.z) * i) / LOOKS, 0, 0)) return true;
+    }
+    return false;
   }
 
   /** Vrai si e (un animal, quelqu'un) n'est pas dessiné : il est dehors et on est dedans (pas d'étiquette non plus). */
@@ -115,6 +172,7 @@ export class InsideView {
     const b = this.building;
     const { game } = this;
     const isOn = !!b && !game.mgmt.active; // (vue d'en haut : tout le lieu)
+    this.passDoor();
     game.camera.layers.set(isOn ? INSIDE_LAYER : 0);
     if (!isOn) return;
     this.wait -= dt;

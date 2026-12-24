@@ -14,6 +14,7 @@ import { buildGear, removeGear } from './gearModels.js';
 import { applyCoatState } from './careLook.js'; // 🪞 même robe qu'au soin
 import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
+import { engraveWorn } from './models/nameMedal.js'; // 🏅 la médaille du collier
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
 import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
@@ -107,6 +108,7 @@ function calfApproach(e, mother, out) {
 
 const MOOD_EMOJI = { sick: '🤒', sad: '😢' };
 const HERD = ['horse', 'sheep', 'goat', 'cow'];
+const HEEL = { left: 0.75, fwd: 0.35, calm: 0 }; // la place « au pied » (m, à gauche et devant)
 const HORSE_BODY = { half: 0.72, r: 0.42, room: 1.5 }; // (m, cheval de taille 1 : demi-axe, demi-largeur, place pour passer)
 const _gap = {};
 const _around = {};
@@ -244,6 +246,7 @@ export class AnimalEntity {
   applyGear(override = null) {
     if (this.gearGroup) removeGear(this.gearGroup);
     this.gearGroup = buildGear(this.model, this.data.look, override ?? this.worn);
+    engraveWorn(this.gearGroup, this.data.name); // 🏅 son nom sur la médaille du collier
     // Accessoires du salon de toilettage (nœud, bandana… : src/game/models/salon.js)
     removeAccessories(this.accessoryMeshes);
     this.accessoryMeshes = buildAccessories(this.model, this.data.look, this.data.accessories);
@@ -310,6 +313,7 @@ export class AnimalEntity {
   rename() {
     this.label.material.map.dispose();
     this.label.material.map = nameTexture(this.data.name);
+    this.applyGear(); // (la médaille de son collier aussi)
   }
 
   /** Passe par la barrière pour entrer dans l'enclos ou en sortir. */
@@ -730,6 +734,9 @@ export class AnimalEntity {
       }
     }
 
+    // 🎾 Un de ses jouets traîne dans la cour : il va jouer tout seul un moment (src/game/PetToys.js).
+    if (g.petToys?.invite(this)) return;
+
     // Les chiens jouent avec un autre chien ou courent après un chat.
     if (d.species === 'dog' && d.needs.energy > 40 && Math.random() < 0.35) {
       const mate = others.find((o) => (o.data.species === 'dog' || o.data.species === 'cat') && near(o, 12) && !o.herdCtrl);
@@ -801,16 +808,18 @@ export class AnimalEntity {
     const h = pl.heading;
     // Place « au pied » : à gauche, un peu devant (il prend du retard en marchant : il reste à côté de la joueuse, dans
     // le champ de la caméra, au lieu de traîner derrière elle).
-    const heel = { x: pl.position.x + Math.cos(h) * 0.75 + Math.sin(h) * 0.35, z: pl.position.z - Math.sin(h) * 0.75 + Math.cos(h) * 0.35 };
+    // (🏘️ plusieurs chiens en ville : chacun la sienne, src/game/town/Town.js)
+    const { left: side, fwd: ahead, calm } = this.heelSlot ?? HEEL;
+    const heel = { x: pl.position.x + Math.cos(h) * side + Math.sin(h) * ahead, z: pl.position.z - Math.sin(h) * side + Math.cos(h) * ahead };
     this.sniff = (this.sniff ?? 0) - dt;
     if (this.sniff <= 0) {
       // Plus il est dressé, moins il est distrait.
-      this.sniffing = Math.random() > skill;
+      this.sniffing = Math.random() > Math.max(skill, calm);
       if (leashed) {
         // (en laisse : il renifle devant la joueuse, de son côté gauche — dans un carré de 10 m autour d'elle, le
         // teckel partait renifler hors de l'écran, à droite)
         const fwd = 0.4 + Math.random() * 1.4;
-        const left = 0.2 + Math.random() * 1.2;
+        const left = (0.2 + Math.random() * 1.2) * Math.sign(side);
         this.sniffSpot = { x: pl.position.x + Math.sin(h) * fwd + Math.cos(h) * left, z: pl.position.z + Math.cos(h) * fwd - Math.sin(h) * left };
       } else this.sniffSpot = { x: pl.position.x + (Math.random() - 0.5) * 10, z: pl.position.z + (Math.random() - 0.5) * 10 };
       this.sniff = 1.5 + Math.random() * 3;

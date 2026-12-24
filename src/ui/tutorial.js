@@ -204,6 +204,12 @@ export class Tutorial {
       if (!this.bubble.hidden || !this.tracker.hidden) this.end();
       return;
     }
+    // 🏘️ En ville : le guide se tait (sa flèche montrerait la ferme) ; il reprend au retour.
+    if (this.game.town?.active) {
+      this.bubble.hidden = true;
+      this.releaseMarker();
+      return;
+    }
     if (this.active && performance.now() > this.cheerUntil) {
       const r = updateTutorial(p, this.context());
       if (r?.completed.length) this.cheer();

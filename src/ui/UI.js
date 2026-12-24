@@ -634,7 +634,7 @@ export class UI {
     const items = [];
     for (const e of entities) {
       e.labelMoved = false; // (sa bulle « il te demande » pend sous son nom : cachée si le nom est écarté)
-      if (e.ridden || e.inside) continue; // (dans la maison des animaux : on ne le voit pas)
+      if (e.ridden || e.inside || e.bagged || e.isNameless) continue; // (dans la maison des animaux : on ne le voit pas ; 🎒 dans le sac à dos : on voit sa tête ; 🚗 en ville, devant la voiture)
       const d = e.position.distanceTo(playerPos);
       if (d > 14) continue;
       const v = e.position.clone();
@@ -932,7 +932,7 @@ export class UI {
       return;
     }
     // Coin de l'écurie ou de la maison (src/game/Interiors.js).
-    if (f.kind === 'spot' || f.kind === 'coop') { // (🐔 et la porte du poulailler : src/game/HenHouse.js)
+    if (f.kind === 'spot' || f.kind === 'coop' || f.kind === 'act') { // (🐔 la porte du poulailler : HenHouse.js ; 🏘️ la voiture, les boutiques : town/)
       this.actionBtn.replaceChildren(h('span', {}, f.icon), ` ${f.label()}`, h('kbd', {}, 'E'));
       this.actionBtn.hidden = false;
       return;
@@ -1159,7 +1159,8 @@ export class UI {
     // fenêtres appellent hideModal avant d'en ouvrir une autre : cette suite-là passe tout de suite.
     // Pas non plus par-dessus l'examen ou une leçon vétérinaire (vxOpen, .vx-overlay sous #modal) : la
     // fenêtre attend leur fermeture (openOverlay de src/ui/vetExam.js appelle flushModals).
-    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0) {
+    // Ni devant un rayon de la grande animalerie (PetMarket.close appelle flushModals).
+    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0 || this.game?.petMarket?.active) {
       this.modalQueue.push(content);
       return;
     }
@@ -1347,7 +1348,7 @@ export class UI {
 
   /** Montre la prochaine fenêtre mise en attente pendant un mini-jeu ou un examen véto (une à la fois). */
   flushModals() {
-    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0 || !this.modalQueue.length) return;
+    if (this.minigameOpen || this.modalOpen || this.vxOpen > 0 || this.game?.petMarket?.active || !this.modalQueue.length) return;
     this.showModal(this.modalQueue.shift());
   }
 
@@ -1633,7 +1634,11 @@ export class UI {
     this.game?.emit('animalActions', a);
     return r;
   }
-  openActivities(opts) { openActivities(this, opts); this.game?.emit('panel', 'activities'); }
+  openActivities(opts) {
+    if (this.game?.town?.refuses()) return; // (🏘️ à la ferme)
+    openActivities(this, opts);
+    this.game?.emit('panel', 'activities');
+  }
   openHelper(h) { openHelperChat(this, h); this.game?.emit('panel', 'helper'); }
   openDogTrainer() { openDogTrainerPanel(this); this.game?.emit('panel', 'dogTrainer'); }
   openTrailGuide() { openTrailCarnet(this); this.game?.emit('panel', 'trailGuide'); } // 🧭 carnet du guide

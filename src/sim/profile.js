@@ -20,6 +20,7 @@ import { defaultHens, normalizeHens } from './hens.js'; // 🐔 le poulailler : 
 import { modernAvatar } from '../game/models/avatarCharacters.js'; // l'ancien personnage dessiné devient un ado
 import { normalizeDifficulty } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 import { normalizeFarmKinds } from './farmKinds.js'; // les élevages choisis (« Ta ferme »)
+import { comeHome, townHomeCopy } from './town.js'; // 🏘️ une partie enregistrée n'est jamais en ville
 
 const INDEX_KEY = 'animaleana.profiles';
 const PROFILE_PREFIX = 'animaleana.profile.';
@@ -227,6 +228,7 @@ export function migrate(p, hint = {}) {
     : q;
   migrateQuests(out);
   if (out.avatar) out.avatar = modernAvatar(out.avatar);
+  comeHome(out); // 🏘️ (une partie s'ouvre toujours à la ferme, jamais en ville)
   // Paddock, bergerie et enclos des lapins plus grands : on agrandit sans casser les déplacements enregistrés.
   return migrateCoreSizes(out);
 }
@@ -251,7 +253,7 @@ export function saveProfile(p, { touch = true } = {}) {
   try {
     if (touch || typeof p.updatedAt !== 'number') p.updatedAt = Date.now();
     if (touch) dropBackupMark(p);
-    const json = JSON.stringify(p);
+    const json = JSON.stringify(townHomeCopy(p)); // (🏘️ en ville : la copie écrite est à la ferme)
     s.setItem(PROFILE_KEY(p.id), json);
     if (saveWatchers.size) saveWritten(PROFILE_KEY(p.id), json);
     const index = listProfiles().filter((e) => e.id !== p.id);

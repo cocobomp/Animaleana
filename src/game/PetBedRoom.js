@@ -26,6 +26,7 @@ export class PetBedRoom {
     this.key = null;
     this.wait = 0;
     this.spots = new Map(); // animal → { lx, lz, y, turn } (repère du bâtiment)
+    this.beds = []; // [{ group, model, w, d, lx, lz, turn, top }] : les paniers posés
     this.group = null;
     this.colliders = [];
   }
@@ -55,9 +56,15 @@ export class PetBedRoom {
     this.group = group;
     (this.b.model.detail ?? this.b.model.group).add(group);
     nests.forEach((n, i) => this.settle(n, tops[i], i));
+    this.beds = nests.map((n, i) => ({ ...n, top: tops[i] }));
     const isFull = nests.some((n) => n.lz > MIDDLE && Math.abs(n.lx) < 2);
     if (this.b.model.stands) this.b.model.stands.hall = isFull ? STAND_DOOR : [lookingSpot(nests), STAND_NEAR];
     this.block(nests);
+  }
+
+  /** Le panier où dort cet animal. */
+  bedFor(id) {
+    return this.beds.find((n) => n.group.some((a) => a.id === id)) ?? null;
   }
 
   /** La place de chacun dans ce panier. */
@@ -104,6 +111,7 @@ export class PetBedRoom {
   clear() {
     if (this.group) disposePetBeds(this.group);
     this.group = null;
+    this.beds = [];
     this.spots.clear();
     const { world } = this.game;
     if (this.colliders.length) world.colliders = world.colliders.filter((c) => !this.colliders.includes(c));

@@ -208,6 +208,23 @@ describe('caméra autour des bâtiments où l\'on entre', () => {
       expect(inside(world, id, wall.x, 2.5, wall.z), id).toBe(false); // au-dessus de la coupe
     }
   });
+
+  it('elle sort : la caméra la suit à travers la pièce, sans reculer derrière le mur du fond ; de côté, elle est libre', () => {
+    const world = farm();
+    const b = world.interiors.pethouse;
+    const leaving = Object.assign(Object.create(World.prototype), world, { passing: 'pethouse' });
+    const mid = toWorld(b, 0, 0);
+    expect(leaving.insideBuilding(mid.x, 2, mid.z)).toBe(false);
+    const door = toWorld(b, 0, b.d / 2 + 1);
+    const back = toWorld(b, 0, -b.d / 2);
+    const length = Math.hypot(back.x - door.x, back.z - door.z);
+    const dir = { x: (back.x - door.x) / length, z: (back.z - door.z) / length };
+    const reach = leaving.roomBehind(door, dir);
+    expect(reach).toBeGreaterThan(b.d / 2 + 1);
+    expect(reach).toBeLessThan(length);
+    expect(leaving.roomBehind(door, { x: -dir.z, z: dir.x })).toBe(Infinity); // (le long de la façade)
+    expect(Object.assign(leaving, { passing: null }).roomBehind(door, dir)).toBe(Infinity);
+  });
 });
 
 describe('crédits des meubles et des sols', () => {

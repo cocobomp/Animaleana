@@ -65,6 +65,20 @@ describe('la pièce vue en coupe', () => {
     }
   });
 
+  it('le lieu rechargé pendant qu\'on est dedans (retour à la ferme, langue changée) : on voit le dehors', () => {
+    const g = game();
+    const view = new InsideView(g);
+    view.show(g.world.interiors.petshop);
+    view.frame(0.016, NOON);
+    const rig = { dist: 3, pitch: 0.3 };
+    const { onPlaceLoaded, leaveRoom } = interiors.Interiors.prototype;
+    onPlaceLoaded.call({ world: {}, view, game: { rig }, inside: 'petshop', outdoorView: { dist: 7, pitch: 0.5 }, leaveRoom });
+    view.frame(0.016, NOON);
+    const tree = new THREE.Mesh();
+    expect(shown(g, tree)).toBe(true);
+    expect(rig).toEqual({ dist: 7, pitch: 0.5 });
+  });
+
   it('les murs entre la caméra et la pièce s\'effacent, les autres montent jusqu\'au plafond', () => {
     const g = game();
     const view = new InsideView(g);
@@ -130,5 +144,64 @@ describe('la pièce vue en coupe', () => {
     expect(b.shell.group.visible).toBe(false);
     b.model.group.traverse((o) => expect(o.layers.mask & (1 << INSIDE_LAYER)).toBe(0));
     b.model.upper.traverse((o) => expect(o.layers.mask).toBe(1));
+  });
+
+  it('elle sort par la porte : la façade reste effacée tant que la caméra est dans la pièce, puis revient derrière nous', () => {
+    const g = game();
+    const view = new InsideView(g);
+    const b = g.world.interiors.pethouse;
+    const isFrontShown = () => b.model.upper.visible && (b.model.outer ?? []).every((o) => o.visible) && (b.model.doorHinge?.visible ?? true);
+    const street = toWorld(b, 0, b.d / 2 + 9);
+    g.player.position.set(street.x, 0, street.z);
+    view.show(b);
+    look(g, b, 0, 0);
+    view.frame(0.016, NOON);
+    view.show(null);
+    view.frame(0.016, NOON);
+    expect(view.front).toBe(b);
+    expect(isFrontShown()).toBe(false);
+    expect(g.camera.layers.mask).toBe(1); // (la rue, elle, se voit)
+    look(g, b, 0, b.d / 2 + 0.8);
+    view.frame(0.016, NOON);
+    expect(isFrontShown()).toBe(false); // (sous l'auvent)
+    look(g, b, 0, b.d / 2 + 2);
+    view.frame(0.016, NOON);
+    expect(view.front).toBeNull();
+    expect(isFrontShown()).toBe(true);
+    view.show(b); // (elle rentre aussitôt, puis va ailleurs : rien ne reste effacé)
+    look(g, b, 0, 0);
+    view.show(null);
+    view.show(g.world.interiors.house);
+    expect(isFrontShown()).toBe(true);
+  });
+
+  it('près de la porte, la caméra peut encore passer dans la pièce ; plus loin, le bâtiment est un mur ; une écurie, toujours', () => {
+    const g = game();
+    const view = new InsideView(g);
+    const b = g.world.interiors.pethouse;
+    const walkTo = (lz) => {
+      const p = toWorld(b, 0, lz);
+      g.player.position.set(p.x, 0, p.z);
+    };
+    view.show(b);
+    walkTo(b.d / 2 + 1);
+    look(g, b, 0, b.d / 2 + 5); // (elle est sortie en marchant vers la caméra)
+    view.show(null);
+    expect(view.front).toBe(b);
+    expect(b.model.upper.visible).toBe(true);
+    look(g, b, 0, 0); // (… qui se remet derrière elle)
+    view.frame(0.016, NOON);
+    expect(b.model.upper.visible).toBe(false);
+    walkTo(b.d / 2 + 9);
+    look(g, b, 0, b.d / 2 + 2.5);
+    view.frame(0.016, NOON);
+    expect(view.front).toBeNull();
+    expect(b.model.upper.visible).toBe(true);
+    const stable = g.world.interiors.stable;
+    view.show(stable);
+    look(g, stable, 0, 0);
+    view.show(null);
+    expect(view.front).toBeNull();
+    expect(stable.model.upper.visible).toBe(true);
   });
 });

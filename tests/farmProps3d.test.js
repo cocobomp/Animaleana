@@ -12,7 +12,7 @@ import { beam, hayPatch, roundBale, squareBale } from '../src/game/models/propKi
 import { buildStructureModel } from '../src/game/models/structures.js';
 import { HUTCH_TOYS } from '../src/sim/activities.js';
 import { STRUCTURES } from '../src/sim/construction.js';
-import { PLACES } from '../src/sim/places.js';
+import { PLACE_IDS, PLACES } from '../src/sim/places.js';
 
 // (tests sans page : les enseignes n'ont pas d'image à peindre)
 const written = vi.hoisted(() => []);
@@ -83,7 +83,7 @@ describe('les modèles de la ferme', () => {
 describe('le décor des lieux de voyage', () => {
   const COURT = 20; // (m : la cour et ses passages restent libres)
 
-  it.each(Object.keys(PLACES).filter((id) => id !== 'maison'))('%s : un gîte à la mode du pays et son repère, hors de la cour', (id) => {
+  it.each(PLACE_IDS.filter((id) => id !== 'maison'))('%s : un gîte à la mode du pays et son repère, hors de la cour', (id) => {
     expect(isSound(lodge('Gîte', id).group)).toBe(true);
     const world = { place: PLACES[id], heightAt: (x, z) => Math.sin(x * 0.05) + z * 0.01, colliders: [], clearZones: [] };
     const group = new THREE.Group();

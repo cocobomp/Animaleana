@@ -594,9 +594,12 @@ export class Clients {
     // Pas au milieu d'une activité (reprise de dressage, parcours, barrage…) : la fenêtre cachait la carrière
     // et mettait les résultats en attente. Elle reviendra plus tard.
     if (g.activities?.active || g.groundwork?.active) return; // (🐴 ni pendant le travail à pied)
+    // Ni en ville : elle fait ses achats, le métier se proposera à la ferme.
+    if (g.town?.active) return;
     // Ni à cheval (la fenêtre arrivait pile quand on montait et bloquait le cheval), ni pendant qu'on charge
     // un voyage, ni tout de suite après une autre fenêtre (on vient d'en fermer une : on souffle un peu).
     if (g.player?.mount || g.tripFlow?.loading || g.tripFlow?.journey) return;
+    if (g.town?.active) return; // 🏘️ (en ville, la ferme attend)
     // (juste descendu : le petit mot du retour au calme se lit d'abord)
     if (performance.now() - (this.rodeAt ?? -Infinity) < CAREER_AFTER_RIDE) return;
     if (g.ui.sinceModal?.() < CAREER_OFFER_PAUSE) return;

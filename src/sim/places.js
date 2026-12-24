@@ -126,9 +126,24 @@ export const PLACES = {
       autumn: { clear: 6, cloudy: 2, rain: 2 }, winter: { clear: 6, cloudy: 3, rain: 1, fog: 1 },
     },
   },
+  // 🏘️ La petite ville tout près de la ferme (src/sim/town.js) : on y va en voiture, sans bagages ni voyage. near : ce
+  // n'est pas une destination (PLACE_IDS ne la contient pas) ; la saison, l'heure et la météo y sont celles de la ferme.
+  // flat : jusqu'où le sol est plat, et d'où montent les collines (m du centre) ; peaks : d'où montent les montagnes.
+  ville: {
+    id: 'ville', near: true, flag: '🏘️', lat: 46.58, lon: 7.08, landmass: 'europe', biome: 'countryside', country: 'ch',
+    name: { fr: 'La petite ville', en: 'The little town' }, region: { fr: 'Au pied des Préalpes', en: 'At the foot of the Alps' },
+    climate: { fr: 'Une rue pavée, une fontaine, des boutiques.', en: 'A cobbled street, a fountain, shops.' },
+    hills: 1.6, trees: 'deciduous', treeCount: 90, mountains: true, flat: [62, 100], peaks: [112, 196],
+    temp: { spring: 12, summer: 22, autumn: 12, winter: 1 },
+    weather: {
+      spring: { clear: 4, cloudy: 3, rain: 3 }, summer: { clear: 6, cloudy: 2, rain: 1, storm: 1 },
+      autumn: { clear: 3, cloudy: 3, rain: 3, fog: 2 }, winter: { clear: 3, cloudy: 3, snow: 3, fog: 1 },
+    },
+  },
 };
 
-export const PLACE_IDS = Object.keys(PLACES);
+/** Les destinations de voyage (la petite ville d'à côté n'en est pas une : near). */
+export const PLACE_IDS = Object.keys(PLACES).filter((id) => !PLACES[id].near);
 
 // Le bétail (comme les chevaux) ne rentre pas dans une voiture : même liste que TRAILER_SPECIES (sim/trip.js).
 const LIVESTOCK = ['cow', 'sheep', 'goat'];

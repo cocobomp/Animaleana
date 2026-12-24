@@ -213,7 +213,7 @@ export class ManagementView {
 
   enter(mode = 'overview') {
     const g = this.game;
-    if (!g.running || this.active) return;
+    if (!g.running || this.active || g.town?.refuses()) return; // (🏘️ on construit à la ferme)
     g.player.cancelGoTo();
     g.player.speed = 0;
     g.tapRing.visible = false;

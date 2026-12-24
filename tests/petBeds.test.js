@@ -105,6 +105,15 @@ describe('la maison des animaux', () => {
     }
   });
 
+  it('un petit à qui l\'on a offert un panier dort dans le sien, plus dans celui de sa mère', () => {
+    const [mum, gifted, ...others] = family();
+    usePetBed(gifted, { model: 'wicker', color: 'rose' });
+    const groups = bedGroups([mum, gifted, ...others]);
+    expect(groups).toHaveLength(2);
+    expect(groups.find((g) => g.includes(gifted))).toEqual([gifted]);
+    expect(bedRoom([mum, gifted, ...others]).find((n) => n.group[0] === gifted).w).toBeCloseTo(bedSize(gifted).w);
+  });
+
   it('sept chiens et chats, dont des petits : un panier chacun, aucun ne se touche, tous dans la pièce', () => {
     const list = [...family(), pet('dog', 'saint_bernard'), pet('dog', 'chihuahua'), pet('dog', 'teckel'), pet('cat', 'maine_coon'), pet('cat', 'europeen'), pet('cat', 'siamois', { days: 3 })];
     const room = bedRoom(list);

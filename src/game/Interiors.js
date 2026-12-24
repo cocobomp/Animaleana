@@ -32,6 +32,7 @@ import { reducedMotion } from '../ui/dom.js';
 import {
   PLACE_DEFS, PLACE_MODELS, PLACE_ROOMS, PLACE_HALLS, PLACE_SPOTS, PLACE_VIEWS, PLACE_LIGHTS, followPetHouse,
 } from './interiorPlaces.js';
+import { TOWN_DEFS, TOWN_MODELS, TOWN_ROOMS, TOWN_HALLS, TOWN_SPOTS, TOWN_VIEWS, TOWN_LIGHTS } from './town/townPlaces.js'; // 🏘️ ceux de la ville
 import { requestFurniture } from './models/furnitureKit.js';
 import { tackMount } from './models/tackModels.js';
 import { InteriorWarmup } from './interiorWarmup.js';
@@ -142,6 +143,7 @@ const DEFS = {
   // Sellerie : à côté de l'écurie, la porte regarde vers la cour.
   tackroom: { kind: 'tackroom', x: TACKROOM.x, z: TACKROOM.z, rot: Math.PI / 2, w: TACK_W, d: TACK_D, top: 4.8, door: 1.6 },
   ...PLACE_DEFS,
+  ...TOWN_DEFS,
 };
 let stableExtNow = 0;
 const MODELS = {
@@ -149,9 +151,10 @@ const MODELS = {
   house: () => houseModel(t('title')),
   tackroom: () => tackRoomModel(t('bld_tackroom'), t('tk_board')),
   ...PLACE_MODELS,
+  ...TOWN_MODELS,
 };
-const ROOMS = { stable: () => stableRooms(stableExtNow), house: houseRooms, tackroom: () => [], ...PLACE_ROOMS };
-const HALLS = { stable: () => stableHall(stableExtNow), house: () => HOUSE_HALL, tackroom: () => TACK_HALL, ...PLACE_HALLS };
+const ROOMS = { stable: () => stableRooms(stableExtNow), house: houseRooms, tackroom: () => [], ...PLACE_ROOMS, ...TOWN_ROOMS };
+const HALLS = { stable: () => stableHall(stableExtNow), house: () => HOUSE_HALL, tackroom: () => TACK_HALL, ...PLACE_HALLS, ...TOWN_HALLS };
 
 /**
  * Taille de l'écurie (0 : 8 box, 1 : 12, 2 : 16) : son bout nord reste contre le paddock, elle s'allonge
@@ -167,8 +170,8 @@ export function setStableExt(ext) {
 }
 
 /**
- * Ajoute l'écurie et la maison (à la maison seulement) au monde, à la place des anciens bâtiments fermés.
- * Appelé par World.build().
+ * Ajoute les bâtiments où l'on entre au monde : ceux de la ferme à la maison (à la place des anciens bâtiments
+ * fermés), ceux de la petite ville quand on y est ; ailleurs, aucun. Appelé par World.build() et buildTown().
  */
 export function buildInteriors(world, group, isHome) {
   world.interiors = {};
@@ -176,8 +179,10 @@ export function buildInteriors(world, group, isHome) {
   world.cutaway = null;
   active = [];
   for (let i = ENCLOSURES.length - 1; i >= 0; i--) if (ENCLOSURES[i].interior) ENCLOSURES.splice(i, 1);
-  if (!isHome) return;
+  const isTown = !!world.place?.near;
+  if (!isHome && !isTown) return;
   for (const [id, def] of Object.entries(DEFS)) {
+    if (!!def.town !== isTown) continue;
     if (!corePresent(id)) continue; // (ferme sans chevaux : pas d'écurie ; sans chien, chat ni lapin : pas de maison des animaux)
     const model = MODELS[id]();
     const b = {
@@ -191,7 +196,7 @@ export function buildInteriors(world, group, isHome) {
       hall: HALLS[id](),
     };
     b.entry = id === 'stable' ? b.rooms.find((r) => r.id === 'passage') : null;
-    const y = world.heightAt(def.x, def.z);
+    const y = world.heightAt(def.x, def.z) - (def.sink ?? 0); // (sink : un magasin de plain-pied avec la rue)
     model.group.position.set(def.x, y, def.z);
     model.group.rotation.y = def.rot;
     model.group.userData.building = id;
@@ -228,14 +233,16 @@ const STRAW_OLD = new THREE.Color(0x9a8058);
 // Lampe de chaque pièce (repère du bâtiment) ; day : intensité de la petite lampe de jour (dayAt : sa place).
 // De jour, la sellerie n'était éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage de
 // la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
+const LAMP = { power: 9, color: 0xffdcaa }; // le soir
 const LIGHTS = {
   stable: { at: [0, 0] },
   house: { at: [1.5, 0.5] },
   tackroom: { at: [0, -0.4], dayAt: [1.7, 1.1], y: 2.5, day: 3.2 },
   ...PLACE_LIGHTS,
+  ...TOWN_LIGHTS,
 };
 // Vue en entrant (faceRoom) : la sellerie montre son mur des selles, de près.
-const VIEWS = { tackroom: { dir: [-1, -0.12], dist: 4.3, pitch: 0.48, closer: true }, ...PLACE_VIEWS };
+const VIEWS = { tackroom: { dir: [-1, -0.12], dist: 4.3, pitch: 0.48, closer: true }, ...PLACE_VIEWS, ...TOWN_VIEWS };
 const TALL_SCREEN = 0.8; // (largeur / hauteur) : en dessous, écran de téléphone en hauteur
 const DOOR_SWING = 1.5; // ouverture des portes d'entrée (rad)
 const FURNITURE_REACH = 22; // (m) : les vrais meubles se chargent quand on approche d'une porte…
@@ -288,7 +295,7 @@ export class Interiors {
     this.game = game;
     this.view = new InsideView(game); // la pièce vue en coupe, sa lumière
     this.warmup = new InteriorWarmup(game); // la pièce préparée avant qu'on y entre
-    this.light = new THREE.PointLight(0xffdcaa, 0, 14, 1.4);
+    this.light = new THREE.PointLight(LAMP.color, 0, 14, 1.4);
     game.scene.add(this.light);
     this.inside = null;
     this.veil = new RoomVeil(game.renderer?.domElement);
@@ -312,8 +319,9 @@ export class Interiors {
     return ensureFacilities(this.profile);
   }
 
+  /** Des bâtiments où l'on entre, ici ? (la ferme, ou la petite ville) */
   get here() {
-    return !!this.world.interiors?.house;
+    return Object.keys(this.world.interiors ?? {}).length > 0;
   }
 
   /** Point du monde d'un point (lx, lz) du repère du bâtiment b. */
@@ -348,20 +356,27 @@ export class Interiors {
     return this.profile.animals.filter((a) => a.species === 'horse' && (a.location === this.profile.home || Number.isInteger(a.box)));
   }
 
+  /** Le lieu se recharge pendant qu'on est dans un bâtiment (retour à la ferme, langue changée) : on en sort, sinon l'écran reste noir. */
+  leaveRoom() {
+    this.view.show(null);
+    this.view.shutFront();
+    if (this.outdoorView) Object.assign(this.game.rig, this.outdoorView);
+    this.outdoorView = null;
+    this.camTurn = null;
+    this.inside = null;
+  }
+
   /** Après World.build() : coins où l'on fait quelque chose, état visuel. */
   onPlaceLoaded() {
     const w = this.world;
     w.stallOf = (a) => this.stallOf(a);
     this.spots = [];
-    this.inside = null;
+    this.leaveRoom();
     this.plates = new Map();
     this.sinceLoad = 0;
     if (!this.here) return;
-    const f = this.f;
     const g = this.game;
     const ui = g.ui;
-    const st = this.stable;
-    const hs = w.interiors.house;
     const spot = (b, id, obj, lx, lz, icon, label, run, radius = 1) => {
       const p = toWorld(b, lx, lz);
       const s = { kind: 'spot', id, building: b.id, x: p.x, z: p.z, icon, label, run, radius };
@@ -370,6 +385,15 @@ export class Interiors {
       this.spots.push(s);
       return s;
     };
+    for (const [id, key, icon, label, radius, run] of TOWN_SPOTS) {
+      const b = w.interiors[id];
+      const sp = b?.model.spots[key];
+      if (sp) spot(b, `${id}_${key}`, sp.obj, sp.lx, sp.lz, icon, () => t(label), () => run(g), radius);
+    }
+    const hs = w.interiors.house;
+    if (!hs) return; // (🏘️ en ville : ni maison, ni écurie, ni sellerie de la ferme)
+    const f = this.f;
+    const st = this.stable;
     if (st) this.stableSpots(st, spot);
     const H = hs.model.spots;
     spot(hs, 'living', H.living.obj, H.living.lx, H.living.lz, '🧽', () => t('fac_spot_living'), () => this.chore('living'));
@@ -657,11 +681,12 @@ export class Interiors {
       this.view.show(cut ? w.interiors[cut] : null);
       w.cutaway = cut;
     }
+    w.passing = this.view.front?.id ?? null; // (elle vient de sortir : la caméra traverse encore ce bâtiment)
     this.updateDoors(dt, pp);
     this.updateRooms(inside, pp, dt);
     // Robot aspirateur.
     const hs = w.interiors.house;
-    if (hs.model.robot.visible) {
+    if (hs?.model.robot.visible) {
       const tt = performance.now() / 4000;
       hs.model.robot.position.set(1.8 + Math.cos(tt) * 1.6, 0.18, 1.5 + Math.sin(tt * 1.3) * 1.2);
     }
@@ -793,7 +818,9 @@ export class Interiors {
     const lamp = inside ? LIGHTS[inside] : null;
     const lit = !!lamp && night && (inside !== 'stable' || stableLit);
     const day = !!lamp && !night ? lamp.day ?? 0 : 0;
-    this.light.intensity = lit ? 9 : day;
+    const { power, color } = (lit && lamp.night) || LAMP; // (night : un magasin, plus blanc)
+    this.light.intensity = lit ? power : day;
+    this.light.color.setHex(color);
     if (lit || day) {
       const b = w.interiors[inside];
       const [lx, lz] = lit ? lamp.at : lamp.dayAt ?? lamp.at;
@@ -841,7 +868,7 @@ export class Interiors {
 
   /** Met à jour ce qu'on voit : paille, saleté, plaques des box, améliorations. */
   refreshVisuals() {
-    if (!this.here || !this.profile) return;
+    if (!this.world.interiors?.house || !this.profile) return;
     const f = this.f;
     if (this.stable) this.refreshStable(this.stable, f);
 
@@ -982,6 +1009,10 @@ export class Interiors {
     }
     if (this.inside === id) {
       g.walkTo(hit.point, 0.5);
+      return true;
+    }
+    if (DEFS[id].town) {
+      g.town.onTapBuilding(id); // 🏘️
       return true;
     }
     const door = this.world.interactables.find((i) => i.kind === DEFS[id].kind);

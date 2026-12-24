@@ -5,7 +5,7 @@
 //
 //   game.marker.show(cible, options) — cible : Vector3, { x, z }, entité (avec .position) ou fonction
 //   game.marker.hide()
-// options : { height, hideNear, onEdgeTap, color }
+// options : { height, hideNear, onEdgeTap, color, isRingBehind (le cercle passe derrière les gens) }
 
 import * as THREE from 'three';
 
@@ -91,6 +91,7 @@ export class Marker {
     this.opts = opts;
     this.mats[0].color.setHex(opts.color ?? AMBER);
     this.mats[2].color.setHex(opts.color ?? AMBER);
+    this.mats[2].depthTest = !!opts.isRingBehind;
     this.group.visible = !!this.resolve();
   }
 

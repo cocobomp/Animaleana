@@ -34,6 +34,7 @@ import { coreAt, corePresent } from './coreLayout.js'; // installations déplaç
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
 import { buildValley, GREAT_OAK } from './valleyModels.js'; // 🏮 la vallée
 import { buildShowground } from './showground.js'; // activités : terrain de concours
+import { buildTown } from './town/townWorld.js'; // 🏘️ la petite ville
 import { SHOWGROUND, showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
@@ -53,10 +54,14 @@ const UNDER_SAND = 0.03; // (m)
 // Bas des murs d'un bâtiment vu en coupe (m) : hauteur (coupe à 1,3 m, et un peu d'air), bande le long des murs.
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
+const ROOM_BEHIND_MIN = 3.5; // (m) : la caméra ne se colle pas à elle pour rester dans la pièce qu'elle quitte
 export const WATER_LEVEL = -1.1;
 const VALLEY_HILLS = 1.3;
 const VALLEY_DRY = -0.4; // m : au-dessus de l'eau
 const VALLEY_MOUNTAINS = [176, 212]; // m : après la dernière course
+// Autour de la cour : jusqu'où le sol est plat et où les collines ont toute leur hauteur ; d'où montent les montagnes (m).
+const FLAT_YARD = [34, 75];
+const PEAKS = [100, 190];
 
 const smooth = (a, b, x) => {
   const t2 = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -114,6 +119,8 @@ const CONTACT_REACH = 120;
 const FARM_REACH = 75;
 // Paille éparpillée devant la porte de l'écurie : rayon (m).
 const STRAW_SPREAD = 3.6;
+// Sol sans cour ni chemin de terre (la ville : ses pavés sont posés dessus).
+const NO_PATH = { yard: 0, apron: 0, path: 0 };
 
 const FLOWERS = {
   spring: [0xf5e663, 0xffffff, 0xe86a8a, 0x9d7de0],
@@ -571,10 +578,10 @@ void main() {
       + Math.sin(x * 0.017 + 1.3) * Math.sin(z * 0.021 + 0.7) * 4
       + Math.sin((x + z) * 0.09) * 0.4
     );
-    h *= smooth(34, 75, r);
+    h *= smooth(...(p.flat ?? FLAT_YARD), r);
     h *= 1 - showgroundFlat(x, z); // activités : terrain de concours bien plat
     if (this.hasValley && p.sea) h = Math.max(h, VALLEY_DRY); // (pas d'étangs dans les creux)
-    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : [100, 190];
+    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : p.peaks ?? PEAKS;
     if (p.mountains) h += smooth(from, to, r) * (30 + 14 * Math.sin(Math.atan2(z, x) * 5));
     if (p.sea) h -= smooth(42, 80, x) * 7;
     if (p.lake) {
@@ -632,6 +639,12 @@ void main() {
     this.leafCover = season === 'autumn' ? LEAF_FALL[p.trees] ?? 0.3 : 0;
     const white = snowy; // (arbres et buissons blanchis d'office)
     const capped = this.snowable; // (neige possible sur le dessus des arbres, rochers et toits)
+
+    this.snowy = snowy;
+    this.paved = null;
+    // 🏘️ La petite ville : ni ferme, ni carrière, ni refuge (src/game/town/townWorld.js).
+    enclosure('showground').absent = !!p.near;
+    if (p.near) return buildTown(this, g, { season, rng });
 
     if (this.waterLevel !== null) g.add(this.makeWater(snowy && p.lake));
 
@@ -819,7 +832,6 @@ void main() {
     groundFacades(g);
     this.dressForSeason(g);
     this.scene.add(g);
-    this.snowy = snowy;
   }
 
   /** La neige se pose sur les toits, les murets et les barrières (matières marquées userData.snow), selon gfx.snowTop. */
@@ -895,6 +907,7 @@ void main() {
 
   /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins). */
   groundParts(x, z) {
+    if (this.place.near) return NO_PATH; // (🏘️ en ville : des pavés, et de l'herbe autour)
     const r = Math.hypot(x, z);
     const n = noise3(x * 0.15, z * 0.15, 8) - 0.5;
     const yard = (1 - smooth(13, 24, r + n * 8)) * (0.32 + 0.3 * (1 - smooth(3, 15, r)));
@@ -968,7 +981,8 @@ void main() {
       const z = pos.getZ(i);
       const y = this.heightAt(x, z);
       // (sous le sable du paddock, plus fin que le terrain : à peine plus bas, sinon il le perçait par plaques)
-      pos.setY(i, !pad.absent && Math.abs(x - pad.x) < pad.hw + 0.3 && Math.abs(z - pad.z) < pad.hd + 0.3 ? y - UNDER_SAND : y);
+      const isUnder = (!pad.absent && Math.abs(x - pad.x) < pad.hw + 0.3 && Math.abs(z - pad.z) < pad.hd + 0.3) || this.paved?.(x, z);
+      pos.setY(i, isUnder ? y - UNDER_SAND : y);
       const n = this.meadowColor(x, z, c);
       let wSand = 0;
       let wRock = 0;
@@ -1327,12 +1341,26 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
     for (const v of this.camVolumes ?? []) {
       const dx = Math.abs(x - v.x);
       const dz = Math.abs(z - v.z);
-      if (dx >= v.hw || dz >= v.hd) continue;
+      if (dx >= v.hw || dz >= v.hd || v.id === this.passing) continue;
       if (v.id !== this.cutaway) {
         if (y < v.top) return true;
       } else if (y < (v.floor ?? 0) + CUT_WALL && (dx > v.hw - CUT_WALL_BAND || dz > v.hd - CUT_WALL_BAND)) return true;
     }
     return this.colliders.some((c) => !c.fence && !c.equip && !c.wire && !c.jump && !c.small && !c.room && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < this.heightAt(c.x, c.z) + 7);
+  }
+
+  /** Elle vient de sortir d'un bâtiment (passing) : jusqu'où (m) la caméra recule de from vers dir en restant dans la pièce. */
+  roomBehind(from, dir) {
+    const v = this.passing && (this.camVolumes ?? []).find((o) => o.id === this.passing);
+    if (!v) return Infinity;
+    const wall = (at, d, middle, half) => (Math.abs(d) < 1e-4 ? Infinity : (middle - at + Math.sign(d) * half) / d);
+    const far = Math.min(wall(from.x, dir.x, v.x, v.hw - CUT_WALL_BAND), wall(from.z, dir.z, v.z, v.hd - CUT_WALL_BAND));
+    const isThrough = this.insideVolume(v, from.x + dir.x * far, from.z + dir.z * far);
+    return isThrough ? Math.max(ROOM_BEHIND_MIN, far) : Infinity;
+  }
+
+  insideVolume(v, x, z) {
+    return Math.abs(x - v.x) < v.hw && Math.abs(z - v.z) < v.hd;
   }
 
   /** Repousse un point (x, z, rayon) hors des bâtiments. */

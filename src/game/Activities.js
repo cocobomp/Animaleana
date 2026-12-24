@@ -61,6 +61,7 @@ export class Activities {
    */
   start(type, opts = {}) {
     const g = this.game;
+    if (g.town?.refuses()) return null; // (🏘️ les séances, c'est à la ferme)
     if (this.session) this.session.end(true);
     const comp = opts.comp ?? null;
     if (comp && !opts.prepaid) {

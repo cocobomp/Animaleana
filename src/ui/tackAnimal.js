@@ -12,7 +12,7 @@ import { colorOf, gearName, shop, swatch } from './tackCommon.js';
 import { openTackItem, openTackShop } from './tackShop.js';
 
 export const SLOT_ORDER = [
-  'saddle', 'surcingle', 'pad', 'girth', 'stirrups', 'chest', 'bridle', 'halter', 'neckRope', 'blanket', 'legs', 'bells', 'head', 'neck', 'leash',
+  'saddle', 'surcingle', 'pad', 'girth', 'stirrups', 'chest', 'bridle', 'halter', 'neckRope', 'blanket', 'legs', 'bells', 'head', 'neck', 'harness', 'leash',
 ];
 const SPARE_MAX = 3;
 const HOME_MAX = 2;

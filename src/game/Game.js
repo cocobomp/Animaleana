@@ -67,6 +67,7 @@ import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
 import { GroundTracks } from './groundTracks.js';
+import { SoftLeash } from './models/softLeash.js'; // 🦮
 import { updateTread } from './models/treadGrass.js';
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
@@ -143,6 +144,11 @@ import { Emitter } from './emitter.js'; // petit système d'événements (on / e
 import { audio } from './audio.js'; // sons synthétisés : voix, pas, ambiance, interface
 import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients et leurs animaux
 import { HenHouse } from './HenHouse.js'; // 🐔 le poulailler : ses poules, la ponte, leurs caquètements
+import { FarmCar } from './town/FarmCar.js'; // 🚗 sa voiture, garée dans la cour ou au parking
+import { Town } from './town/Town.js'; // 🏘️ la petite ville, en voiture avec ses chiens et ses chats
+import { PetMarket } from './town/PetMarket.js'; // 🛍️ la grande animalerie : rayons, essais, achats
+import { PetToys } from './PetToys.js'; // 🎾 les jouets achetés, à la maison
+import { TownTrip } from './town/TownTrip.js'; // 🚗 l'embarquement, la route, le retour
 
 // Animaux qu'on range dans la maison des animaux.
 const PET_HOUSED = ['dog', 'cat', 'rabbit'];
@@ -209,6 +215,8 @@ export function jobsStillToday(profile, jobs, day, hour) {
 export const VET_COST = { clinic: 30, home: 50 };
 
 const _occScale = new THREE.Vector3();
+const LEASH_HAND = new THREE.Vector3(); // (updateLeashes)
+const LEASH_NECK = new THREE.Vector3();
 
 // Part du détail du décor (sceneryDetail.js) à partir de laquelle la finition d'image est complète, puis légère ; en
 // dessous, elle s'efface en fondu.
@@ -281,7 +289,7 @@ export class Game {
     this.tasks = new TaskQueue(this);
     this.interiors = new Interiors(this);
     this.events = new Events(this);
-    this.arrivals = new Arrivals({ clock: () => this.profile?.clock ?? 0 }); // (avant les métiers qui l'utilisent)
+    this.arrivals = new Arrivals({ clock: () => this.profile?.clock ?? 0, isQuiet: () => !!this.town?.active }); // (avant les métiers qui l'utilisent)
     this.clients = new Clients(this); // visiteurs, animaux confiés, métiers
     this.activities = new Activities(this);
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
@@ -323,6 +331,11 @@ export class Game {
     this.venue = new CompetitionVenue(this); // concours à l'extérieur (site, épreuve, podium)
     this.groomer = new Groomer(this); // salon de toilettage (métier Toiletteur)
     this.henHouse = new HenHouse(this); // 🐔 le poulailler
+    this.town = new Town(this); // 🏘️ la petite ville
+    this.petMarket = new PetMarket(this); // 🛍️ la grande animalerie
+    this.petToys = new PetToys(this); // 🎾 ses jouets, à la maison
+    this.farmCar = new FarmCar(this);
+    this.townTrip = new TownTrip(this);
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -904,6 +917,7 @@ export class Game {
     this.activities.abort();
     const saved = this.save(); // avant d'annuler un trajet en cours : on ne sauvegarde pas un voyage à moitié fait
     this.tripFlow.reset();
+    this.townTrip?.reset(); // 🚗
     this.groomer?.clear(); // salon de toilettage : clients et animaux en visite repartent
     audio.setActive(false); // écran des profils : silence
     this.marker.hide();
@@ -967,13 +981,18 @@ export class Game {
     return hourOf(this.profile.clock);
   }
 
+  /** Le lieu qui donne la saison, le soleil et la météo : ici ; dans la petite ville, ceux de la ferme. */
+  get skyPlace() {
+    return this.town?.active ? this.profile.home : this.profile?.place ?? 'maison';
+  }
+
   get season() {
-    return placeSeason(this.profile?.place ?? 'maison', seasonOf(new Date()));
+    return placeSeason(this.skyPlace, seasonOf(new Date()));
   }
 
   /** 🌅 Lever et coucher du soleil aujourd'hui, ici (src/sim/daylight.js) : nuit tôt en hiver, tard en été. */
   get sun() {
-    return sunOfPlace(this.placeDef);
+    return sunOfPlace(PLACES[this.skyPlace]);
   }
 
   get isHome() {
@@ -987,6 +1006,7 @@ export class Game {
     if (this.player.handling?.surface) return this.player.handling.surface; // 🤠 (les planches du petit pont, western)
     const w = this.world;
     const p = this.player.position;
+    if (this.town.active) return this.town.surface(p); // 🏘️ les pavés
     if (w.snowy) return 'snow';
     if (w.waterLevel !== null && w.waterLevel !== undefined && w.heightAt(p.x, p.z) < w.waterLevel + 0.9) return 'sand';
     if (inShowground(p.x, p.z)) return 'sand'; // (la carrière : le cheval n'y broute pas, les pas sonnent sur le sable)
@@ -1013,7 +1033,7 @@ export class Game {
     this.dogTrainer.onPlaceLoaded(); // éducateur canin : les maîtres en visite repartent
     this.shopPets.clear();
     this.shelterPets.clear(); // (les box du refuge se remplissent quand on y entre)
-    setCorePresence((id) => coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
+    setCorePresence((id) => !this.town?.active && coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
     applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
     setStableExt(stableExt(ensureFacilities(this.profile))); // écurie rallongée (8, 12 ou 16 box)
     this.world.build(placeId, this.season, placeId === this.profile.home, farmDecor(this.profile, placeId));
@@ -1040,6 +1060,7 @@ export class Game {
       if (a.location === placeId) this.spawnEntity(a);
     }
     this.venue.onPlaceLoaded(); // un concours ici aujourd'hui ? on installe le site
+    this.farmCar?.park(); // 🚗
     this.gpuTidy?.ask();
   }
 
@@ -1110,12 +1131,12 @@ export class Game {
     const key = `${this.day}-${Math.floor(this.hour / 6)}${forced ? `-${forced.weather}` : ''}`;
     if (key === this.weatherKey) return;
     this.weatherKey = key;
-    this.weather = forced?.weather ?? rollWeather(this.profile.place, this.season, key);
+    this.weather = forced?.weather ?? rollWeather(this.skyPlace, this.season, key);
     this.weather3d.set(this.weather);
   }
 
   get temperature() {
-    return temperature(this.profile.place, this.season, this.hour, this.weather) + (this.events?.weatherOverride()?.tempDelta ?? 0);
+    return temperature(this.skyPlace, this.season, this.hour, this.weather) + (this.events?.weatherOverride()?.tempDelta ?? 0);
   }
 
   simWeather() {
@@ -1184,6 +1205,15 @@ export class Game {
   workedUnder(a) {
     a.warmAt = this.profile.clock ?? 0;
     if (this.player?.mount?.data === a) this.player.session = workedSession();
+  }
+
+  /** Les nouvelles de la ferme, toutes les deux secondes (pas en ville). */
+  farmNews() {
+    this.galopNews();
+    this.challengeTick();
+    this.dailyTick(); // (après le défi du cheval : jamais sur la même chose que lui)
+    this.starsTick();
+    this.stableProjects.tick();
   }
 
   /** 🏅 Toute la pratique du prochain Galop est faite : on le dit une fois (src/sim/galops.js). */
@@ -1616,14 +1646,14 @@ export class Game {
     }
     if (this.photoMode.frame(dt)) return; // (mode photo : tout s'arrête, seule la caméra bouge)
     // Pendant le trajet (écran du voyage), la ferme est en pause : TripFlow fait avancer le voyage et dessine la 3D.
-    if (this.tripFlow.frame(dt)) return;
+    if (this.tripFlow.frame(dt) || this.townTrip.frame(dt)) return; // (🚗 la route vers la ville : TownTrip)
     const p = this.profile;
     // Vitesse : réglage de la durée d'une journée × boutons pause / ×1 / ×2 / ×4.
     const mps = minutesPerSecond(p.settings.timeSpeed) * this.timeScale;
     p.clock += dt * mps;
     const night = isNight(p.clock, this.sun);
 
-    const ctrl = this.input.poll();
+    const ctrl = this.petMarket.control(this.input.poll()); // (🛍️ un rayon ouvert : glisser change d'article)
     if (ctrl.look.dx || ctrl.look.dy || ctrl.zoom) this.ui.hideHelp?.();
     // En pause, personne ne bouge (on peut seulement tourner la vue et ouvrir les menus).
     // En ×2 / ×4, le monde est simulé en plusieurs petits pas : tout le monde va plus vite.
@@ -1668,17 +1698,19 @@ export class Game {
       this.dogTrainer.update(wdt); // maîtres en visite, promenade-séance, démonstration
       this.herding.update(wdt);
       this.horseRoundup.update(wdt); // 🐕 le chien et les chevaux
-      this.tasks?.update();
+      if (!this.town.active) this.tasks?.update(); // (🏘️ en ville, la ferme attend)
       this.activities.update(wdt); // après les animaux : l'activité ajuste leur pose (sauts, tours)
       this.freeJumps.update(wdt); // ⤴️ en balade libre, le saut d'un tronc (même pose)
       if (!mgmt) this.rideFeel.update(); // 🐎 les sabots qui se posent
       this.valley.update(wdt); // 🏮 (personnages, courses, grille)
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
+      if (i === 0) this.petMarket.update(dt); // 🛍️ (en ville : toujours à la vitesse normale, même en pause)
+      this.petToys.update(wdt); // 🎾 (à la ferme)
     }
     this.player.afterSessions?.(); // rênes : à la place finale du cheval et du cavalier (saut soulevé)
     if (mgmt) this.mgmt.update(dt, ctrl);
-    else if (!this.tripFlow.viewCamera(dt, ctrl)) { // (vue dans le véhicule : TripFlow place la caméra)
+    else if (!this.tripFlow.viewCamera(dt, ctrl) && !this.townTrip.viewCamera(dt)) { // (vue dans le véhicule : TripFlow place la caméra)
       // (chien en laisse : la caméra cadre la joueuse et le chien ensemble — le teckel sortait de l'écran en courant ;
       // cheval qui suit ou mené en main : de côté, eux deux entiers — il marchait entre elle et la caméra)
       if (!this.rig.focus) {
@@ -1706,6 +1738,9 @@ export class Game {
     const isUnseen = (e) => e.waitingReal || this.interiors.view.hides(e); // (dans un bâtiment : pas de nom à travers les murs)
     this.ui.updateLabels(entities.some(isUnseen) ? entities.filter((e) => !isUnseen(e)) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
+    this.farmCar.update(dt); // 🚗
+    this.townTrip.update(dt);
+    this.town.update(wdt); // 🏘️
     this.leading.update(dt); // 🐴 longes, place des chevaux menés, bouton « au pré » / « au box »
     this.groundwork.update(dt); // 🐴 (tes bras, sa longe, le bruit de ses sabots)
     this.interiors.update(dt);
@@ -1760,7 +1795,7 @@ export class Game {
           if (kind && e.inside) {
             // Dans la maison des animaux : ça salit les paniers (à nettoyer).
             this.profile.petHouse = { ...(this.profile.petHouse ?? {}), dirt: Math.min(9, (this.profile.petHouse?.dirt ?? 0) + (kind === 'poop' ? 1 : 0.5)) };
-          } else if (kind) {
+          } else if (kind && !this.town.active) { // (🏘️ jamais sur les pavés)
             const back = 0.5 * (a.look.bodyLen * e.scale);
             const d = addDropping(this.profile, this.profile.place, e.position.x - Math.sin(e.heading) * back, e.position.z - Math.cos(e.heading) * back, kind, this.profile.clock, a.species);
             this.spawnDropping(d);
@@ -1800,11 +1835,7 @@ export class Game {
     this.checkAcc += dt;
     if (this.checkAcc > 2) {
       this.checkAcc = 0;
-      this.galopNews();
-      this.challengeTick();
-      this.dailyTick(); // (après le défi du cheval : jamais sur la même chose que lui)
-      this.starsTick();
-      this.stableProjects.tick();
+      if (!this.town.active) this.farmNews();
       // Toute quête finie est récompensée, rejointe ou non ; une quête rejointe et finie quitte « Mes quêtes », et
       // la fin du chapitre en cours de l'histoire est fêtée par le guide, qui annonce le suivant (src/sim/quests.js).
       const chapterBefore = mainQuest(p);
@@ -1972,6 +2003,7 @@ export class Game {
     const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
     if (this.tripFlow.onTap(this.raycaster)) return; // chargement du véhicule de voyage
+    if (this.farmCar.onTap(this.raycaster) || this.town.onTap(this.raycaster)) return; // 🚗 sa voiture ; 🏘️ les gens de la ville
     if (this.trailGuide.onTap(this.raycaster)) return; // 🧭 des visiteurs : on va leur parler
     if (this.ridingSchool.onTap(this.raycaster)) return; // 🧑‍🏫 un élève : on va lui parler
     // Une aide : on va la voir et on discute (src/ui/helperChat.js).
@@ -1986,8 +2018,9 @@ export class Game {
     }
     if (this.dogTrainer.onTap(this.raycaster, paused)) return; // un maître en visite (éducateur canin)
     if (this.clients.onTap(this.raycaster)) return; // un visiteur (client) : on va lui parler
+    if (this.petMarket.onTap(this.raycaster)) return; // 🛍️ un article de la grande animalerie
     if (this.shelterPets.onTap(this.raycaster) || this.shopPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
-    const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside).map((e) => e.root);
+    const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside && !e.bagged).map((e) => e.root); // (🎒 sur son dos, il prenait les touchers d'à côté)
     const hitA = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
     if (hitA) {
       let o = hitA.object;
@@ -2581,10 +2614,10 @@ export class Game {
     } else if (this.player.mount) {
       best = this.valley.focusNear(pp) ?? { kind: 'dismount' };
     } else {
-      best = this.tripFlow.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
+      best = this.tripFlow.focusNear(pp) ?? this.town?.focusNear(pp) ?? this.clients.focusNear(pp) ?? this.trailGuide.focusNear(pp) ?? this.ridingSchool.focusNear(pp) ?? this.valley.focusNear(pp) ?? this.petMarket.focusNear(pp); // véhicule de voyage, visiteur (client) ou 🧭 visiteurs
       let bestD = best ? -1 : Infinity;
       for (const e of this.entities.values()) {
-        if (e.inside) continue; // rangé dans la maison des animaux
+        if (e.inside || e.bagged || e.isNameless) continue; // rangé dans la maison des animaux ; 🎒 le chat dans le sac à dos ; 🏘️ en promenade en ville
         const d = Math.hypot(e.position.x - pp.x, e.position.z - pp.z) - e.radius;
         if (d < 1.6 && d < bestD) {
           bestD = d;
@@ -2624,6 +2657,7 @@ export class Game {
   onKey(code) {
     if (!this.running || this.ui.isBlocking()) return;
     if (this.photoMode.onKey(code)) return;
+    if (this.petMarket.onKey(code)) return;
     // ⌨️ J le journal, P la pause, H les touches, Échap le menu (src/ui/controls.js) ; dans le véhicule, Échap n'ouvre
     // pas le menu : on en sort, juste dessous.
     if (MENU_KEYS.has(code) && runMenuKey(this.ui, code)) return;
@@ -2674,7 +2708,8 @@ export class Game {
       case 'client': this.clients.talk(); break; // parler au visiteur (src/game/Clients.js)
       case 'trailVisitor': this.trailGuide.talk(); break; // 🧭 parler aux visiteurs (src/game/TrailGuide.js)
       case 'ridingStudent': openRidingSchool(this.ui); break; // 🧑‍🏫 parler à l'élève (src/ui/ridingSchool.js)
-      case 'coop': f.run(); break; // 🐔 la porte de l'enclos des poules (src/game/HenHouse.js)
+      case 'coop': // 🐔 la porte de l'enclos des poules (src/game/HenHouse.js)
+      case 'act': f.run(); break; // 🏘️ la voiture, les portes de la ville (src/game/town/)
       default:
     }
   }
@@ -3026,51 +3061,30 @@ export class Game {
     this.ui.updateGaitPad?.();
   }
 
-  /** Laisses : un trait entre la main du joueur et le collier ; le chien qui tire entraîne le joueur. */
+  /** Laisses : souples, de sa main au collier (models/softLeash.js) ; le chien qui tire entraîne le joueur. */
   updateLeashes(entities) {
     this.leashLines = this.leashLines ?? new Map();
     let pull = null;
     const seen = new Set();
     for (const e of entities) {
       if (!(e.data.following && e.data.leashed && canLeash(e.data))) continue;
+      if (e.careHold) continue; // (🛍️ il essaie un panier ou un jouet : détaché un moment)
       seen.add(e.data.id);
-      let line = this.leashLines.get(e.data.id);
-      if (!line) {
-        const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 10 }, () => new THREE.Vector3()));
-        line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xc0392b }));
-        line.frustumCulled = false;
-        line.userData.handheld = true; // (dans un bâtiment aussi : src/game/insideView.js)
-        this.scene.add(line);
-        this.leashLines.set(e.data.id, line);
-      }
-      const pl = this.player.position;
-      const h = this.player.heading;
-      const hand = new THREE.Vector3(pl.x + Math.cos(h) * 0.3, pl.y + 0.85, pl.z - Math.sin(h) * 0.3);
-      const neck = e.position.clone();
-      // (chien réaliste : l'anneau de son collier, qui suit l'encolure)
-      if (e.model.leashPoint) e.model.leashPoint.getWorldPosition(neck);
-      else neck.y += (e.model.y0 + e.data.look.bodyR) * e.scale;
-      const dist = hand.distanceTo(neck);
-      // (mou d'après la longueur réelle de la laisse : tendue quand le chien tire au bout — calculé pour 2,8 m, elle
-      // pendait en U jusqu'au sol)
-      const slack = Math.max(0, LEASH_LEN + 0.2 - dist) * 0.35;
-      const pos = line.geometry.attributes.position;
-      for (let i = 0; i < 10; i++) {
-        const tt = i / 9;
-        pos.setXYZ(i, hand.x + (neck.x - hand.x) * tt, hand.y + (neck.y - hand.y) * tt - Math.sin(tt * Math.PI) * slack, hand.z + (neck.z - hand.z) * tt);
-      }
-      pos.needsUpdate = true;
+      let leash = this.leashLines.get(e.data.id);
+      if (!leash) this.leashLines.set(e.data.id, leash = new SoftLeash(this.scene));
+      // (de la main du côté du chien à l'anneau du collier, qui suit l'encolure ; elle pend d'après la longueur de la laisse)
+      this.player.avatar.hands[(e.heelSlot?.left ?? 1) > 0 ? 0 : 1].getWorldPosition(LEASH_HAND);
+      if (e.model.leashPoint) e.model.leashPoint.getWorldPosition(LEASH_NECK);
+      else LEASH_NECK.copy(e.position).setY(e.position.y + (e.model.y0 + e.data.look.bodyR) * e.scale);
+      leash.hold(LEASH_HAND, LEASH_NECK, LEASH_LEN, this.player.position.y);
       if (e.leashPull > 0) pull = { x: e.leashDir.x * e.leashPull, z: e.leashDir.z * e.leashPull };
     }
-    for (const [id, line] of this.leashLines) {
-      if (!seen.has(id)) {
-        this.scene.remove(line);
-        line.geometry.dispose();
-        line.material.dispose();
-        this.leashLines.delete(id);
-      }
+    for (const [id, leash] of this.leashLines) {
+      if (seen.has(id)) continue;
+      leash.dispose();
+      this.leashLines.delete(id);
     }
-    this.player.pull = pull;
+    this.player.pull = this.town?.active ? null : pull; // (🏘️ plusieurs chiens en ville : aucun ne l'entraîne)
   }
 
   /**
@@ -3608,6 +3622,15 @@ export class Game {
     this.ui.toast(t('arrived', { flag: def.flag, place: L(def.name) }), 5000);
     this.save();
     return check;
+  }
+
+  /** 🏘️ En ville avec ces animaux, et retour à la ferme (src/game/town/Town.js). */
+  goToTown(ids) {
+    this.town.arrive(ids);
+  }
+
+  leaveTown() {
+    this.town.leave();
   }
 
   hud() {

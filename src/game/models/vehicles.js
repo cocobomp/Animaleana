@@ -851,8 +851,28 @@ export function horseTrailer(rows = 1, color = 0xf4f1ea, accent = 0x2f6b4f) {
 
 // ---------------------------------------------------------------- voiture break
 
-/** Voiture break : hayon, banquette, caisses dans le coffre, coffre de toit. */
-export function car(color = 0x2b527c, accent = 0x1d1d1f) {
+/** Coffre de toit (s'ouvre sur le côté gauche) : le matériel du voyage. Rend son couvercle. */
+function roofCase(g, P) {
+  const roofBox = new THREE.Group();
+  roofBox.position.set(0, 1.56, -0.9);
+  // Un bac creux (fond et bords) : quand le couvercle est ouvert, on voit le matériel rangé dedans.
+  roofBox.add(mesh(rbox(0.86, 0.05, 1.7, 0.02), P.black, 0, 0.025, 0, true));
+  for (const x of [-1, 1]) roofBox.add(mesh(rbox(0.04, 0.2, 1.66, 0.015), P.black, x * 0.41, 0.1, 0, true));
+  for (const z of [-1, 1]) roofBox.add(mesh(rbox(0.82, 0.2, 0.04, 0.015), P.black, 0, 0.1, z * 0.83, true));
+  roofBox.add(mesh(box(0.78, 0.01, 1.58), P.carpet, 0, 0.052, 0));
+  const lid = pivot(-0.43, 0.2, 0);
+  lid.add(mesh(rbox(0.88, 0.14, 1.72, 0.09), P.black, 0.44, 0.04, 0, true));
+  lid.add(mesh(box(0.5, 0.01, 1.2), P.plastic, 0.44, 0.115, 0));
+  roofBox.add(lid);
+  g.add(roofBox);
+  return lid;
+}
+
+/**
+ * Voiture break : hayon, banquette, caisses dans le coffre, coffre de toit. isPlain : la voiture de tous les jours (sans
+ * coffre de toit, la banquette rabattue pour ses animaux : src/game/town/TownCar.js).
+ */
+export function car(color = 0x2b527c, accent = 0x1d1d1f, { isPlain = false } = {}) {
   const P = palette(color, accent);
   const g = new THREE.Group();
   const W = 1.84;
@@ -906,46 +926,34 @@ export function car(color = 0x2b527c, accent = 0x1d1d1f) {
   g.add(mesh(rbox(W + 0.04, 0.18, 0.2, 0.05), P.accent, 0, 0.42, -2.12, true));
   g.add(mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, 0.42, 2.36));
   for (const [x, z] of [[-0.84, 1.44], [0.84, 1.44], [-0.84, -1.4], [0.84, -1.4]]) g.add(wheel(P, 0.35, 0.24, x, z, Math.sign(x)));
-  // Hayon : charnière en haut, à l'arrière du toit ; il se soulève pour ouvrir le coffre.
+  // Hayon : charnière en haut, à l'arrière du toit ; il se soulève pour ouvrir le coffre. Un bas, un haut et deux montants
+  // autour d'une vraie vitre : on voit les voyageurs.
   const tailgate = pivot(0, 1.44, -1.9);
-  const tw = profile((s) => {
-    s.moveTo(-0.0, 0.0);
-    s.lineTo(-0.22, -0.46);
-    s.lineTo(-0.26, -1.04);
-    s.lineTo(-0.16, -1.04);
-    s.lineTo(-0.12, -0.46);
-    s.lineTo(0.06, 0.0);
-    s.closePath();
-  }, W - 0.04, P.paint, { bevel: 0.03, segs: 2 });
-  tailgate.add(tw);
-  const rw = mesh(box(W - 0.3, 0.42, 0.02), P.glass, 0, -0.22, -0.13);
+  const hatch = (points, width, x) => {
+    const m = profile((s) => s.setFromPoints(points.map((p) => new THREE.Vector2(...p))).closePath(), width, P.paint, { bevel: 0.03, segs: 2 });
+    m.position.x = x;
+    tailgate.add(m);
+  };
+  hatch([[-0.22, -0.46], [-0.26, -1.04], [-0.16, -1.04], [-0.12, -0.46]], W - 0.04, 0);
+  hatch([[0, 0], [-0.04, -0.084], [0.028, -0.084], [0.06, 0]], W - 0.04, 0);
+  for (const x of [-1, 1]) hatch([[0, 0], [-0.22, -0.46], [-0.12, -0.46], [0.06, 0]], 0.15, x * (W / 2 - 0.095));
+  const rw = mesh(box(W - 0.3, 0.42, 0.02), P.glass, 0, -0.23, -0.1);
   rw.rotation.x = 0.44;
   tailgate.add(rw);
   for (const x of [-1, 1]) tailgate.add(mesh(rbox(0.32, 0.12, 0.04, 0.02), P.tail, x * 0.62, -0.62, -0.26));
-  const tp = mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, -0.82, -0.282);
+  const tp = mesh(new THREE.PlaneGeometry(0.52, 0.115), P.plate, 0, -0.82, -0.298);
   tp.rotation.y = Math.PI;
   tailgate.add(tp);
   g.add(tailgate);
-  // Coffre de toit (s'ouvre sur le côté gauche) : le matériel du voyage.
-  const roofBox = new THREE.Group();
-  roofBox.position.set(0, 1.56, -0.9);
-  // Un bac creux (fond et bords) : quand le couvercle est ouvert, on voit le matériel rangé dedans.
-  roofBox.add(mesh(rbox(0.86, 0.05, 1.7, 0.02), P.black, 0, 0.025, 0, true));
-  for (const x of [-1, 1]) roofBox.add(mesh(rbox(0.04, 0.2, 1.66, 0.015), P.black, x * 0.41, 0.1, 0, true));
-  for (const z of [-1, 1]) roofBox.add(mesh(rbox(0.82, 0.2, 0.04, 0.015), P.black, 0, 0.1, z * 0.83, true));
-  roofBox.add(mesh(box(0.78, 0.01, 1.58), P.carpet, 0, 0.052, 0));
-  const lid = pivot(-0.43, 0.2, 0);
-  lid.add(mesh(rbox(0.88, 0.14, 1.72, 0.09), P.black, 0.44, 0.04, 0, true));
-  lid.add(mesh(box(0.5, 0.01, 1.2), P.plastic, 0.44, 0.115, 0));
-  roofBox.add(lid);
-  g.add(roofBox);
+  const lid = isPlain ? null : roofCase(g, P);
   // Intérieur.
   const inside = cabin(P, {
     W, driverX: 0.42, floorY: 0.42, floorZ: -0.3, floorLen: 3.4, dashZ: 0.82, dashY: 0.98, dashDeep: 0.16, seatY: 0.56, seatZ: -0.15,
-    rear: -1.05, roofY: 1.43, roofFrontZ: 0.25,
+    rear: isPlain ? undefined : -1.05, roofY: 1.43, roofFrontZ: 0.25,
   });
   g.add(inside.group);
-  g.add(mesh(box(W - 0.24, 0.04, 0.95), P.carpet, 0, 0.62, -1.62)); // plancher du coffre
+  const boot = isPlain ? { len: 1.52, z: -1.34 } : { len: 0.95, z: -1.62 };
+  g.add(mesh(box(W - 0.24, 0.04, boot.len), P.carpet, 0, 0.62, boot.z)); // plancher du coffre
   shapeBody(g, carCurve({ half: W / 2, belt: 1.0, roof: 1.505, front: 2.33, rear: -2.2, lean: 0.14 }), (m) => m === P.paint || m === P.glass || m === P.accent);
   mergeStatic(g);
   g.add(underShadow(W, L));
@@ -1008,8 +1016,9 @@ export function crate(size = 0.6, color = 0x3f8fd0) {
   g.add(mesh(shell, plastic, 0, 0, 0, true));
   g.add(mesh(box(w - 0.03, 0.02, d - 0.04), base, 0, 0.03, 0));
   g.add(mesh(box(w - 0.02, h - 0.02, 0.02), plastic, 0, h / 2, -d / 2 + 0.01));
-  // Jonction des deux moitiés, fentes d'aération, poignée.
-  g.add(mesh(box(w + 0.02, 0.025, d + 0.01), base, 0, h * 0.45, 0));
+  // Jonction des deux moitiés (sur les côtés et derrière : rien ne traverse l'intérieur), fentes d'aération, poignée.
+  for (const s of [-1, 1]) g.add(mesh(box(0.014, 0.025, d + 0.01), base, s * (w / 2 + 0.004), h * 0.45, 0));
+  g.add(mesh(box(w, 0.025, 0.012), base, 0, h * 0.45, -d / 2 - 0.002));
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.add(mesh(box(0.01, h * 0.08, d * 0.12), std(0x1d2a33, 0.6), s * (w / 2 + 0.005), h * 0.68, -d * 0.3 + i * d * 0.2));
   g.add(mesh(rbox(w * 0.45, 0.035, 0.06, 0.015), std(0x2a2a2a, 0.6), 0, h + 0.05, 0));
   for (const s of [-1, 1]) g.add(mesh(box(0.02, 0.05, 0.02), std(0x2a2a2a, 0.6), s * w * 0.2, h + 0.025, 0));

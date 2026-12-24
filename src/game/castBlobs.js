@@ -22,8 +22,8 @@ const ANIMAL = { height: 0.72, thick: 0.3 };
 const half = THREE.DataUtils.toHalfFloat;
 const packHalves = (x, y) => (half(x) | (half(y) << 16)) >>> 0;
 
-/** Les animaux du lieu, et ceux qu'une épreuve prête le temps d'une partie (les veaux du lasso). */
-const animalsOf = (game) => [...game.entities.values(), ...(game.activities?.session?.lentAnimals ?? [])];
+/** Les animaux du lieu, ceux qu'une épreuve prête le temps d'une partie (les veaux du lasso), et en ville les chiens des passants. */
+const animalsOf = (game) => [...game.entities.values(), ...(game.activities?.session?.lentAnimals ?? []), ...(game.town?.otherDogs() ?? [])];
 
 /** Le repère du soleil (sun : vers lui) : à travers et le long de l'ombre au sol, et le rayon. Jamais plus bas que LONGEST. */
 export function sunFrame(sun) {
@@ -81,7 +81,7 @@ export class CastBlobs {
     const out = [];
     const person = (o, anchor = o) => out.push({ kind: 'person', root: o.root ?? o, anchor: anchor.root ?? anchor, position: anchor.position, heading: o.heading ?? 0, ...PERSON });
     for (const e of animalsOf(game)) {
-      if (e.inside || !e.root.visible) continue;
+      if (e.inside || e.isAboard || !e.root.visible) continue; // (en voiture, il est dans le repère de la voiture)
       const len = e.data.look.bodyLen * e.scale * TRUNK_TO_BODY;
       out.push({ kind: e.data.species, root: e.root, anchor: e.root, model: e.model, position: e.position, heading: e.heading, len, height: len * ANIMAL.height, thick: len * ANIMAL.thick });
     }

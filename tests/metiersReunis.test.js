@@ -2,7 +2,11 @@
 // pension, le cavalier de concours, le handler de beauté, l'éducateur canin, le toiletteur et le guide de
 // randonnée ; leurs textes FR et EN ; qui reçoit les visiteurs de src/sim/clients.js ; les migrations de
 // profil qui s'additionnent ; un seul registre des séances et un seul « 👉 Montre-moi ».
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
+
+// (la fenêtre est de la page : ici, on retient seulement le métier proposé)
+const offered = vi.hoisted(() => []);
+vi.mock('../src/ui/careers.js', async (original) => ({ ...(await original()), showCareerOffer: (ui, id) => offered.push(id) }));
 
 const mem = new Map();
 let i18n;
@@ -141,6 +145,17 @@ describe('un seul registre des séances et un seul « 👉 Montre-moi »', () =>
     const ctx = { game, guides: Object.fromEntries(Object.keys(fake.guides).map((id) => [id, (action) => seen.push(`${id}:${action}`)])) };
     for (const id of Object.keys(fake.guides)) Clients.prototype.showMe.call(ctx, id, CAREERS[id].actions[0].id);
     expect(seen).toEqual(Object.keys(fake.guides).map((id) => `${id}:${CAREERS[id].actions[0].id}`));
+  });
+
+  it('aucun métier ne se propose en ville : la question attend la ferme', async () => {
+    const { Clients } = await import('../src/game/Clients.js');
+    const game = { profile: profile.createProfile('Lou'), level: 9, day: 3, town: { active: true }, ui: { isBlocking: () => false } };
+    const offer = () => Clients.prototype.maybeProposeCareer.call({ game }, 'vet');
+    offer();
+    expect(offered).toEqual([]);
+    game.town.active = false;
+    offer();
+    expect(offered).toEqual(['vet']);
   });
 });
 

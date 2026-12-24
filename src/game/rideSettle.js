@@ -2,32 +2,38 @@
 // ou quand le doigt a lâché la vue tournée loin de lui. Le joystick tourne avec elle (CameraRig.yaw) : pousser en avant,
 // c'est aller là où le cheval regarde.
 
-const TIME = 1.4; // (s) la durée du geste de monter
+// (s) Un quart de tour dure à peu près le geste de monter ; un demi-tour prend son temps.
+const TIME = { least: 0.9, perRadian: 0.45 };
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
 export class RideSettle {
   constructor() {
+    this.isStarting = false;
+    this.time = 0;
     this.left = 0;
   }
 
   get isOn() {
-    return this.left > 0;
+    return this.isStarting || this.left > 0;
   }
 
   start() {
-    this.left = TIME;
+    this.isStarting = true;
   }
 
   stop() {
+    this.isStarting = false;
     this.left = 0;
   }
 
-  /** La part de l'écart qui reste à parcourir pendant cette image (0 à 1) : le cheval peut tourner pendant ce temps. */
-  step(dt) {
+  /** gap : l'écart (rad). La part de cet écart à parcourir pendant cette image (0 à 1) : le cheval peut tourner entre-temps. */
+  step(dt, gap) {
     if (!this.isOn) return 0;
-    const before = smooth(1 - this.left / TIME);
+    if (this.isStarting) this.left = this.time = TIME.least + TIME.perRadian * Math.abs(gap);
+    this.isStarting = false;
+    const before = smooth(1 - this.left / this.time);
     this.left = Math.max(0, this.left - dt);
-    return (smooth(1 - this.left / TIME) - before) / (1 - before);
+    return (smooth(1 - this.left / this.time) - before) / (1 - before);
   }
 }

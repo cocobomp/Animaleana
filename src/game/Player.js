@@ -28,6 +28,7 @@ import { seatStyle } from '../sim/sideSaddle.js';
 import { sideSaddlePose } from './models/sideSaddlePose.js'; // 👒 en amazone
 import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
+import { PlaceGlide } from './placeGlide.js';
 import { RideSettle } from './rideSettle.js';
 import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
@@ -1370,6 +1371,7 @@ export class CameraRig {
     this.short = 0;
     this.aside = 0;
     this.settle = new RideSettle(); // (en selle, elle passe derrière le cheval : rideSettle.js)
+    this.glide = new PlaceGlide(); // (elle suit sans à-coup celle qui monte ou descend : placeGlide.js)
   }
 
   update(dt, ctrl, player, world) {
@@ -1385,7 +1387,10 @@ export class CameraRig {
     const sc = mount?.scale ?? 1;
     const riding = mount && this.mode === 'third' ? 1 : 0;
     if (!riding || !this.idleLook) this.settle.stop(); // (le doigt sur la vue : elle est à lui)
-    if (this.settle.isOn) this.yaw += wrapAngle(player.heading - this.yaw) * this.settle.step(dt);
+    if (this.settle.isOn) {
+      const lag = wrapAngle(player.heading - this.yaw);
+      this.yaw += lag * this.settle.step(dt, lag);
+    }
     this.ride = (this.ride ?? 0) + (riding - (this.ride ?? 0)) * Math.min(1, dt * 2);
     // (séance à cheval vers des repères : COURSE_CAM, en fondu ; rig.course, remis à zéro après usage)
     const course = riding && this.course ? 1 : 0;
@@ -1412,6 +1417,7 @@ export class CameraRig {
 
     const p = player.position;
     const eye = new THREE.Vector3(p.x, p.y + player.eyeHeight, p.z);
+    this.glide.step(dt, eye, !!mount);
     const cam = this.camera;
     // Champ de vision : 60°, sauf dans la vue de la selle sur un écran en hauteur (RIDE_FP.fovTall).
     // (au galop, il s'ouvre ; la caméra respire avec la foulée : src/game/rideFeel.js, branché par Game)
@@ -1447,6 +1453,7 @@ export class CameraRig {
       _rv.set(p.x + Math.sin(player.heading) * ahead, p.y + RIDE_CAM.aimK * (seatOf(player) + RIDER_TOP), p.z + Math.cos(player.heading) * ahead);
       target.lerp(_rv, ride);
     }
+    target.add(this.glide.gap);
     // Azimut de la caméra autour de la cible : derrière (le lacet) ; à cheval, de trois quarts à droite du cheval,
     // gardé près de cet angle par rapport au cheval quand on ne touche pas à la vue (dans un virage, le lacet suit
     // le cheval avec retard).

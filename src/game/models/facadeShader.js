@@ -115,8 +115,8 @@ const roofWear = ({ lichen, moss }) => `
   vec3 fFine = texture2D(facadePatina, fAt * ${f(FINE / PATINA_SIZE)} + 0.37).rgb;
   float fCrust = smoothstep(0.7, 0.92, fPat.b * 0.36 + fFine.b * 0.36 + fFine.r * 0.42) * ${f(lichen)};
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.27, 0.2) * (0.4 + 0.6 * fLum), fCrust);
-  // (le motif se décale : la mousse et le lichen ne poussent pas aux mêmes places)
-  float fDamp = smoothstep(0.62, 0.3, texture2D(facadePatina, fAt * ${f(0.7 / PATINA_SIZE)} + 0.61).r + fHigh * 0.3 - (1.0 - fLum) * 0.24);
+  // (la mousse tient aux places sombres, donc humides, et le lichen aux claires)
+  float fDamp = smoothstep(0.62, 0.3, fPat.r + fHigh * 0.3 - (1.0 - fLum) * 0.24);
   float fMoss = fDamp * (0.35 + 0.65 * smoothstep(1.0, 0.45, fLum)) * ${f(moss)};
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.085, 0.032) * (0.6 + 0.6 * fFine.r), fMoss);`;
 

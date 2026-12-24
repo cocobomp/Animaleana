@@ -29,11 +29,13 @@ export const GROUND_TEX = {
 /**
  * Murs et toits des bâtiments (ambientCG, CC0 ; tools/decor/textures.mjs) : couleur (AO comprise), relief et couleur
  * moyenne (linéaire) de la photo : les façades la divisent par cette moyenne et prennent la couleur voulue (facade.js).
+ * Tuiles plates, ardoises et bois peint : calculés par tools/decor/batiments.mjs.
  */
 export const BUILDING_TEX = {
   plaster: { color: 'bld-plaster.webp', normal: 'bld-plaster-n.webp', mean: [0.6837, 0.6607, 0.6366] },
-  tiles: { color: 'bld-tiles.webp', normal: 'bld-tiles-n.webp', mean: [0.1886, 0.0746, 0.041] },
-  slate: { color: 'bld-slate.webp', normal: 'bld-slate-n.webp', mean: [0.035, 0.034, 0.0402] },
+  tiles: { color: 'bld-tuile-plate.webp', normal: 'bld-tuile-plate-n.webp', mean: [0.1714, 0.0638, 0.0377] },
+  slate: { color: 'bld-ardoise.webp', normal: 'bld-ardoise-n.webp', mean: [0.0808, 0.0854, 0.0922] },
+  paint: { color: 'bld-bois-peint.webp', normal: null, mean: [0.6424, 0.6207, 0.5721] },
   siding: { color: 'bld-siding.webp', normal: 'bld-siding-n.webp', mean: [0.0937, 0.0611, 0.0402] },
   planks: { color: 'bld-planks.webp', normal: 'bld-planks-n.webp', mean: [0.0945, 0.0562, 0.0317] },
   stone: { color: 'bld-stone.webp', normal: 'bld-stone-n.webp', mean: [0.1749, 0.1509, 0.0806] },
@@ -42,6 +44,9 @@ export const BUILDING_TEX = {
   hay: { color: 'bld-hay.webp', normal: 'bld-hay-n.webp', mean: [0.3835, 0.2756, 0.0943] },
   metal: { color: 'bld-metal.webp', normal: 'bld-metal-n.webp', mean: [0.3353, 0.3478, 0.3592] },
 };
+
+/** Patine commune à tous les murs et tous les toits : R nuances, V coulures de pluie, B colonies de mousse et de lichen. */
+export const BUILDING_PATINA = 'bld-patine.webp';
 
 /** Sable piétiné des carrières (tools/decor/sols.mjs) : clarté (alpha = hauteur), relief et clarté moyenne (linéaire). */
 export const ARENA_TEX = { color: 'sand-arena.webp', normal: 'sand-arena-n.webp', mean: 0.3061 };
@@ -53,7 +58,7 @@ export const BARK_TEX = 'bark-lnr.webp';
 export const TREE_TEX = { near: 'arbres.webp', far: 'arbres-loin.webp' };
 
 // Téléphone : ces sols de 1024 px existent aussi en 512 (12 Mo de moins à quatre ; à l'écran, on ne voit pas la différence).
-const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp']);
+const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp', 'bld-ardoise.webp', 'bld-tuile-plate.webp']);
 const PHONE_FILES = new Map([['ciel-nuages.webp', 'ciel-nuages-1024.webp']]);
 function fileFor(file) {
   if (gfx.quality !== 'low') return file;
@@ -124,7 +129,7 @@ export function preloadWorldTextures({ hasLeaves = true } = {}) {
   const walls = Object.values(BUILDING_TEX).flatMap((d) => [
     loadTexture(d.color, { srgb: true }),
     d.normal ? loadTexture(d.normal) : null,
-  ]);
+  ]).concat(loadTexture(BUILDING_PATINA));
   const arena = [loadTexture(ARENA_TEX.color, { srgb: true }), loadTexture(ARENA_TEX.normal), loadTexture(BARK_TEX)];
   const trees = [loadTexture(TREE_TEX.near, { srgb: true }), loadTexture(TREE_TEX.far)];
   return Promise.all([...ground, ...walls, ...arena, ...trees, loadTexture(CLOUD_SHEET, { srgb: true })]);

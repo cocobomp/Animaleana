@@ -40,7 +40,7 @@ export const zinc = (color = 0x9aa3a6, opts = {}) => facadeMaterial('metal', col
 export const stone = (color = 0x9a9488, opts = {}) => facadeMaterial('stone', color, { roughness: 0.95, ...opts }) ?? snowy(plain(color, 0.95));
 /** Pierre d'un seul bloc (sans joints). */
 export const rawStone = (color = 0x9b968b) => facadeMaterial('plaster', color, { roughness: 0.96, relief: 1.6 }) ?? snowy(plain(color, 0.96));
-export const roofing = (color, kind = 'slate', opts = {}) => facadeMaterial(kind, color, { roughness: 0.8, scale: 0.45, ...opts }) ?? snowy(plain(color, 0.8), 0.3);
+export const roofing = (color, kind = 'slate', opts = {}) => facadeMaterial(kind, color, { roughness: 0.8, scale: 0.62, ...opts }) ?? snowy(plain(color, 0.8), 0.3);
 export const iron = () => snowy(plain(0x35363a, 0.55, { metalness: 0.5 }));
 export const canvasCloth = (color) => snowy(plain(color, 0.92, { side: THREE.DoubleSide }), 0.5);
 

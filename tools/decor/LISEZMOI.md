@@ -6,8 +6,8 @@
 ## Sources
 
 Une matière par dossier, telle que décompressée depuis `https://ambientcg.com/get?file=<Id>_1K-JPG.zip` :
-`Grass004`, `Ground079S`, `Gravel022`, `Snow006`, `ScatteredLeaves009`, `Plaster003`, `RoofingTiles014A`,
-`RoofingTiles013A`, `WoodSiding008`, `Planks037A`, `Bricks089`, `PavingStones070`.
+`Grass004`, `Ground079S`, `Gravel022`, `Snow006`, `ScatteredLeaves009`, `Plaster003`, `WoodSiding008`, `Planks037A`,
+`Bricks089`, `PavingStones070`.
 
 ## Fabrication
 
@@ -27,6 +27,19 @@ outils), puis :
       cp tools/decor/sols.mjs "$GT/" && node "$GT/sols.mjs" <dossier des sources> public/textures
 
 - Si une image change, recopier sa couleur moyenne (linéaire) dans `GROUND_TEX` (`src/game/textureAssets.js`).
+
+## Bâtiments : toits, bois peint et patine
+
+`batiments.mjs` calcule tout, sans aucune photo : les ardoises et les tuiles plates posées une à une (`bld-ardoise*.webp`,
+`bld-tuile-plate*.webp`), le bois peint usé (`bld-bois-peint.webp`) et la patine commune à tous les murs et à tous les
+toits (`bld-patine.webp` : R nuances et fêlures, V coulures de pluie, B colonies de mousse et de lichen). Le script a
+besoin de `sharp` :
+
+    node tools/decor/batiments.mjs public/textures
+
+- Il affiche la couleur moyenne (linéaire) de chaque image, à recopier dans `BUILDING_TEX` (`src/game/textureAssets.js`).
+- Les ardoises glissent rang par rang dans la matière (`COURSES`, `src/game/models/facade.js`) : garder le même nombre de
+  rangs et d'ardoises des deux côtés.
 
 ## Objets de la cour
 

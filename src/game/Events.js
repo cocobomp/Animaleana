@@ -12,6 +12,7 @@ import { buildAvatar, animateAvatarWalk, updateAvatarLife, addAvatarShadow } fro
 import { disposeModel } from './models/animalModel.js';
 import { PAINT } from './models/propKit.js';
 import { tent } from './models/venue.js';
+import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
 import { PEN, FIELD, HOME } from './AnimalEntity.js';
@@ -697,7 +698,7 @@ export class Events {
     const root = new THREE.Group();
     root.add(av.root);
     addAvatarShadow(av, root); // (libérée avec le reste du décor : clearProps)
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(n.name), depthTest: false, transparent: true }));
+    const tag = tagSprite(nameTagTexture(n.name));
     tag.position.y = 2.15;
     tag.scale.set(1.8, 0.45, 1);
     tag.renderOrder = 10;

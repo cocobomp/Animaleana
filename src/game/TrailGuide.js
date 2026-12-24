@@ -11,6 +11,7 @@ import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étrier
 import { rideAlong } from './models/avatarRider.js';
 import { disposeModel } from './models/animalModel.js';
 import { trailMarker, sightModel, guideArrow } from './models/course.js';
+import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
 import { TACKROOM } from './farmLayout.js';
@@ -93,7 +94,7 @@ class Visitor {
     this.root.userData.visitor = this;
     this.avatar.root.scale.setScalar(riderScale(rider));
     this.root.add(this.avatar.root);
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(rider.name), depthTest: false, transparent: true }));
+    this.tag = tagSprite(nameTagTexture(rider.name));
     this.tag.position.y = 2.05 * riderScale(rider);
     this.tag.scale.set(1.8, 0.45, 1);
     this.tag.renderOrder = 10;
@@ -106,7 +107,7 @@ class Visitor {
     this.time = Math.random() * 10;
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
     // Bulle 💬 au-dessus du premier visiteur : « viens nous parler » (comme les clients, src/game/Clients.js).
-    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: talkTexture(), depthTest: false, transparent: true }));
+    this.bubble = tagSprite(talkTexture());
     this.bubble.position.y = 2.7 * riderScale(rider);
     this.bubble.scale.setScalar(0.9);
     this.bubble.renderOrder = 11;
@@ -684,7 +685,7 @@ class GuidedRideSession extends ActivitySession {
       this.script(e);
       const avatar = buildAvatar(riderLook(rider));
       avatar.root.scale.setScalar(riderScale(rider));
-      const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(rider.name), depthTest: false, transparent: true }));
+      const bubble = tagSprite(nameTagTexture(rider.name));
       bubble.position.y = e.label.position.y + 0.5;
       bubble.scale.set(2.2, 0.55, 1);
       bubble.renderOrder = 11;

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { HELPERS, helperTask } from '../sim/farm.js';
 import { helperLevel, helperSpeed, onBreak } from '../sim/helpers.js';
+import { tagSprite } from './tagSprite.js';
 import { nameTagTexture } from './textures.js';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, startAvatarGesture, stopAvatarGesture, careGestureFor, addAvatarShadow, removeAvatarShadow } from './models/avatarModel.js';
 import { gestureHeight } from './models/avatarMotion.js';
@@ -37,7 +38,7 @@ export class HelperEntity {
     this.root = new THREE.Group();
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root);
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTagTexture(this.tagText()), depthTest: false, transparent: true }));
+    this.tag = tagSprite(nameTagTexture(this.tagText()));
     this.tag.position.y = 2.05;
     this.tag.scale.set(1.6, 0.4, 1);
     this.tag.renderOrder = 10;

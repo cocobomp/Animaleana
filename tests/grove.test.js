@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { gfx } from '../src/game/gfx.js';
 import { barkMaterial } from '../src/game/models/barkMaterial.js';
 import { barkRun } from '../src/game/models/barkRun.js';
+import { broadGeometry } from '../src/game/models/broadTrees.js';
 import { farTintOf, isBare, leavesOf, SPECIES, tintOf, TRUE_COLORS, WOODS, woodsOf } from '../src/game/models/essences.js';
 import { Grove } from '../src/game/models/grove.js';
 import { stillWoods } from '../src/game/models/stillWoods.js';
@@ -123,6 +124,17 @@ describe('les matières', () => {
       expect(shade.fragmentShader).toContain(word);
       expect(shade.fragmentShader).toContain('ivec2(gl_FragCoord.xy) & 1'); // (la trame tient dans le filtre des ombres : aucun grain au sol)
     }
+  });
+
+  it('nu et dessiné en cartes, un arbre garde l’ombre franche de son bois : seuls ses rameaux laissent passer le soleil', () => {
+    const bare = broadGeometry(0, 'mid', { leaves: null, bark: 'bark' });
+    const shade = grafted(treeShade(bare, 'twigs'), 'depth');
+    const limit = Number(shade.vertexShader.match(/step\(([\d.]+), uv\.x\)/)[1]);
+    const across = Array.from({ length: bare.attributes.uv.count }, (_, i) => bare.attributes.uv.getX(i));
+    const isIn = (name) => (u) => u * SIZE[0] >= CELLS[name][0] && u * SIZE[0] <= CELLS[name][0] + CELLS[name][2];
+    expect(across.filter((u) => u >= limit).every(isIn('brushwood'))).toBe(true);
+    expect(across.filter((u) => u < limit).every(isIn('bark'))).toBe(true);
+    expect(across.some((u) => u >= limit) && across.some((u) => u < limit)).toBe(true);
   });
 
   it('sans mouvement demandé (gfx.calm), les branches ne bougent pas', () => {

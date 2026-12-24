@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 
 import { BARK_TONE } from './bareTree.js';
+import { cellOf } from './treeAtlas.js';
 
 // Le voile de feuilles vu du soleil : deux bruits, un gros et un fin (taches par mètre).
 const GRAIN = { big: 5, fine: 12 };
@@ -21,8 +22,8 @@ const THIN = 0.6;
 // Âge du bois (0 au pied, 1 aux rameaux) d'une branche assez grosse pour une ombre franche, puis d'un rameau.
 const AGE = { branch: 0.45, twig: 0.8 };
 
-// Clarté peinte (rouge des couleurs) à partir de laquelle, dans un arbre nu dessiné en cartes, c'est du bois et non un rameau.
-const WOOD_FROM = 0.55;
+// Dans un arbre nu dessiné en cartes : 1 sur un rameau, 0 sur le bois. La case des rameaux est tout à droite de l'atlas.
+const ON_TWIG = `step(${(cellOf('brushwood').u - 0.01).toFixed(3)}, uv.x)`;
 
 /** Part du soleil qui passe (GLSL), par sorte de maillage ; gap : une trouée, de 0 à 1. (Le fût garde une ombre franche.) */
 const SUNNY = {
@@ -31,7 +32,7 @@ const SUNNY = {
   bark: `${THIN.toFixed(2)} * vThin`,
 };
 /** Ce qui laisse passer le soleil, d'après les couleurs du maillage (GLSL) : les feuilles ; nu, tout sauf le bois. */
-const LEAFY = { leaves: 'color.b', twigs: `max(color.b, 1.0 - step(${WOOD_FROM.toFixed(2)}, color.r))`, bark: 'color.b' };
+const LEAFY = { leaves: 'color.b', twigs: `max(color.b, ${ON_TWIG})`, bark: 'color.b' };
 
 const shades = new WeakMap();
 

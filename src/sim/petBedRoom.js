@@ -33,13 +33,18 @@ const otherStrips = (front) => [
   { along: 'x', from: 0.85, to: 2.15, back: DOOR_WALL, turn: Math.PI, deep: DOOR_WALL - FRONT_LINE - GAP },
 ];
 
-/** Les groupes qui partagent un panier : la mère et ses petits d'abord, puis chacun le sien. */
+const isPupOf = (a, mother) => lifeStage(a) === 'baby' && !!a.parents?.includes(mother.id);
+
+/**
+ * Les groupes qui partagent un panier : la mère et ses petits d'abord, puis chacun le sien. Un petit à qui l'on a choisi
+ * un panier (bed) dort dans le sien.
+ */
 export function bedGroups(animals) {
   const left = new Set(animals);
   const groups = [];
   for (const mother of animals) {
     if (mother.sex !== 'f' || !left.has(mother)) continue;
-    const babies = animals.filter((b) => left.has(b) && b !== mother && lifeStage(b) === 'baby' && b.parents?.includes(mother.id));
+    const babies = animals.filter((b) => left.has(b) && b !== mother && !b.bed && isPupOf(b, mother));
     if (!babies.length) continue;
     groups.push([mother, ...babies]);
     for (const one of [mother, ...babies]) left.delete(one);
@@ -49,7 +54,6 @@ export function bedGroups(animals) {
 }
 
 const PUP_GAP_SIDES = PUP_GAP * 3;
-const isPupOf = (a, mother) => lifeStage(a) === 'baby' && !!a.parents?.includes(mother.id);
 
 /** Coupe la liste en rangées : une nouvelle rangée quand la précédente est pleine. */
 function rowsOf(list, length, max) {

@@ -33,6 +33,9 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 @keyframes tw-bob { from { transform: translateY(3px) rotate(-1.5deg); } to { transform: translateY(-4px) rotate(1.5deg); } }
 .tw-pass { position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; width: 100%; min-height: 0; padding: 0 0 calc(28px + var(--safe-b)); border: none; border-radius: 0; background: none; }
 .tw-pill { display: grid; place-items: center; min-height: 48px; padding: 0 20px; border: none; border-radius: var(--r-pill); background: rgba(23, 28, 26, 0.62); color: #fff; font-size: var(--fs-md); font-weight: 700; }
+.tw-pass.is-asleep:focus { outline: none; }
+.tw-pass.is-asleep .tw-pill { min-height: 58px; padding: 0 28px; background: var(--primary); font-size: var(--fs-lg); animation: tw-pick 0.32s var(--ease-spring); }
+.tw-pass.is-asleep:focus-visible .tw-pill { outline: 3px solid #fff; outline-offset: 3px; }
 .tw-road { position: fixed; inset: 0; z-index: 20; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tw-arrive { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); }
 .tw-tools { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); display: grid; justify-items: center; gap: 14px; }
@@ -47,7 +50,7 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 
 @media (prefers-reduced-motion: reduce) {
   .tw-face, .tw-round, .tw-pill { transition: none; }
-  .tw-face.is-on .tw-pic { animation: none; }
+  .tw-face.is-on .tw-pic, .tw-pass.is-asleep .tw-pill { animation: none; }
   .tw-veil.is-shut > span { animation: tw-late 0.3s var(--ease-out) 0.7s forwards; }
 }
 

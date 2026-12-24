@@ -13,7 +13,7 @@ import { PaintedSet } from '../models/paintedSet.js';
 import { TOY_SIZE, disposeToy, petToyModel } from '../models/petToyModels.js';
 import { tackModel } from '../models/tackModels.js';
 import { SoftShadow } from '../softShadow.js';
-import { SHELF_PLAN, showHeight } from './petMarketPlan.js';
+import { DISC, SHELF_PLAN, showHeight } from './petMarketPlan.js';
 
 const SPIN = 0.55; // (rad/s)
 const POP = 0.34; // (s) : il apparaît d'un petit bond
@@ -135,6 +135,11 @@ export class MarketShow {
     this.isTurning = true;
     this.turn = plan.turn - 0.5;
     this.pop = 0;
+  }
+
+  /** Où l'on se couche dans ce panier (m au-dessus du plancher). */
+  get top() {
+    return DISC.h + this.model.top;
   }
 
   update(dt) {

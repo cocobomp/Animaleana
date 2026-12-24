@@ -15,6 +15,19 @@ export function showBoarding(onSkip) {
   return el;
 }
 
+/** Il se couche dans son panier neuf : tout l'écran passe la scène ; quand il dort, un seul bouton lui dit bonne nuit. */
+export function showBedtime(onDone) {
+  const el = showBoarding(onDone);
+  return {
+    asleep(words) {
+      el.firstChild.textContent = words;
+      el.classList.add('is-asleep');
+      el.focus({ preventScroll: true });
+    },
+    remove: () => el.remove(),
+  };
+}
+
 /** Le pouce : là où il se pose est le milieu ; il pousse vers le haut pour aller plus vite. */
 function thumbPad(el, ring) {
   const pad = { x: 0, y: 0 };

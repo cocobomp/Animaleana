@@ -11,6 +11,7 @@ import { warmScene } from '../farmWarmup.js';
 import { Boarding } from './Boarding.js';
 import { PetScript } from './petScript.js';
 import { TownCar } from './TownCar.js';
+import { preloadFolk } from './TownFolk.js';
 import { TownRoad } from './TownRoad.js';
 import { doorThunk } from './townSounds.js';
 
@@ -25,7 +26,7 @@ const PET_ROOM = 0.3; // (m)
 export class TownTrip {
   constructor(game) {
     this.game = game;
-    this.phase = null; // 'board', 'road', 'home'
+    this.phase = null; // 'board', 'road', 'home', 'bed' (son panier neuf : firstSleep.js)
     this.veil = null;
     this.next = null;
     this.toDraw = 0; // images à dessiner avant de rouvrir le voile
@@ -60,6 +61,14 @@ export class TownTrip {
     this.next = then;
     this.toDraw = 0;
     this.wait = VEIL_S;
+  }
+
+  /** Une autre scène plein écran derrière le même voile, jusqu'à end(). */
+  showScene(phase, open, words) {
+    if (this.active) return;
+    this.phase = phase;
+    this.stopGreeting();
+    this.curtain(open, words);
   }
 
   tick(dt) {
@@ -134,6 +143,7 @@ export class TownTrip {
     this.car.release();
     this.car.seatAll(this.pets());
     this.phase = 'road';
+    preloadFolk(g);
     this.road = new TownRoad(g, this.car, { from: g.profile.place, to: 'ville', kind: this.event });
     this.road.drive(FIRST_STEP, g.input.poll(), { x: 0, y: 0 });
     this.panel = showRoad(this.road, () => this.arrive());
@@ -206,6 +216,11 @@ export class TownTrip {
           e.speak('happy', 2);
         });
     });
+  }
+
+  stopGreeting() {
+    for (const s of this.scripts ?? []) s.who.scripted = false;
+    this.scripts = null;
   }
 
   greetSpot(i) {

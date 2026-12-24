@@ -2,17 +2,19 @@
 // étal, s'assoient au café ; deux ont leur chien. Ils s'écartent pour te laisser passer, et parfois l'un te parle.
 
 import { mulberry32 } from '../../sim/rng.js';
+import { preloadModels } from '../assets.js';
 import { isHigh } from '../gfx.js';
 import { FolkDog } from './folkDog.js';
 import { TownTalk } from './TownTalk.js';
 import { SEATS, STOPS, WAYS } from './townWays.js';
 import { Walker } from './walker.js';
 
-// Qui : personnage, d'où il part, son chien, sa place assise. Les premiers sont là même sur un petit téléphone.
+// Qui : personnage, d'où il part, son chien, sa place assise ; isLight : en short ou jambes nues, pas là l'hiver. Les
+// premiers sont là même sur un petit téléphone.
 const FOLK = [
-  { character: 'femme2', at: 'square', dog: { breed: 'cavalier', sex: 'f', colorIndex: 0, collar: 'green', lead: 0x3f6b52 } },
-  { character: 'homme1', at: 'front' },
-  { character: 'femme1', at: 'middle' },
+  { character: 'femme1', at: 'square', dog: { breed: 'cavalier', sex: 'f', colorIndex: 0, collar: 'green', lead: 0x3f6b52 } },
+  { character: 'homme1', at: 'front', isLight: true },
+  { character: 'femme2', at: 'middle', isLight: true },
   { character: 'homme3', seat: 1 },
   { character: 'homme2', at: 'upper', dog: { breed: 'labrador', sex: 'm', colorIndex: 1, collar: 'navy', lead: 0x35507a } },
   { character: 'femme3', seat: 0 },
@@ -26,12 +28,20 @@ const ROOM = 0.78; // (m) : ils s'écartent devant elle
 const PET_ROOM = 0.62; // (m) : et devant ses chiens
 const GREET_NEAR = 6; // (m) : assis, on lui fait coucou
 
+/** Ceux qu'elle croise aujourd'hui (jamais son propre personnage). */
+function folkOf(game) {
+  const list = FOLK.filter((f) => f.character !== game.profile.avatar?.character && !(f.isLight && game.season === 'winter'));
+  return list.slice(0, isHigh() ? COUNT.high : COUNT.low);
+}
+
+/** Pendant le trajet : leurs corps se chargent, ils sont prêts quand elle arrive. */
+export const preloadFolk = (game) => preloadModels(folkOf(game).map((f) => `human_${f.character}`));
+
 export class TownFolk {
   constructor(game) {
     this.game = game;
     this.rng = mulberry32((game.profile.clock | 0) + 7);
-    const mine = game.profile.avatar?.character;
-    this.people = FOLK.filter((f) => f.character !== mine).slice(0, isHigh() ? COUNT.high : COUNT.low).map((f, i) => this.add(f, i));
+    this.people = folkOf(game).map((f, i) => this.add(f, i));
     this.talk = new TownTalk(game, this.people);
   }
 

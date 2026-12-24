@@ -30,11 +30,12 @@ export function buyShown(market) {
   celebrate(market, { isNew: action.kind === 'buy', sleeper });
 }
 
-/** De retour à la ferme, une ligne dit où sont ses achats (le panier d'abord). */
+/** De retour à la ferme : son panier à voir tout de suite (firstSleep.js), ou une ligne dit où sont ses achats. */
 export function tellAtHome(market) {
   const { game, brought } = market;
   market.brought = null;
   if (brought?.profile !== game.profile || !game.world.interiors?.pethouse) return;
+  if (brought.sleeper && market.home.offer(brought.sleeper)) return;
   game.ui.toast(brought.sleeper ? ta('pm_homeBed', brought.sleeper) : t('pm_homeReady'), HOME_NOTE);
 }
 

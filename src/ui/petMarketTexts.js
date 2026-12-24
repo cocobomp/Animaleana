@@ -1,8 +1,8 @@
 // 🛍️ La grande animalerie : les textes (pm_*). Branchés dans src/i18n.js.
 
 export const PET_MARKET_FR = {
-  pm_hello: 'Bonjour ! Regarde, touche, essaie tout ce que tu veux !',
-  pm_helloPet: 'Bonjour ! Oh, salut {name} ! Vous pouvez tout essayer.',
+  pm_hello: 'Bonjour ! Touche ce qui te plaît !',
+  pm_helloPet: 'Bonjour ! Oh, salut {name} !',
   pm_shelf_beds: 'Paniers',
   pm_shelf_toys: 'Jouets',
   pm_shelf_bowls: 'Gamelles',
@@ -31,11 +31,14 @@ export const PET_MARKET_FR = {
   pm_loves: "{name} l'adore !",
   pm_likes: '{name} est bien dedans.',
   pm_likesToy: "Ça l'amuse, {name} !",
-  pm_bought: "C'est à {name} !",
+  pm_bought: 'Ça attend {name} à la maison !',
   pm_boughtToy: "C'est à toi ! Il t'attend à la maison.",
   pm_worn: 'Ça lui va trop bien !',
   pm_yum: 'Miam !',
   pm_homeBed: 'Le panier de {name} est prêt, dans la maison des animaux !',
+  pm_seeBed: 'Voir le panier de {name}',
+  pm_shh: 'Chut…',
+  pm_sleepWell: 'Dors bien, {name}\u00a0!',
   // le soin « Jouer » avec un de ses jouets
   pm_throwToy: 'Touche le sol près de {name} pour lancer son jouet !',
   pm_danceToy: "Fais danser le jouet. Laisse {name} l'attraper !",
@@ -68,8 +71,8 @@ export const PET_MARKET_FR = {
 };
 
 export const PET_MARKET_EN = {
-  pm_hello: 'Hello! Look around, touch, try anything you like!',
-  pm_helloPet: 'Hello! Oh, hi {name}! You can try everything.',
+  pm_hello: 'Hello! Tap anything you like!',
+  pm_helloPet: 'Hello! Oh, hi {name}!',
   pm_shelf_beds: 'Beds',
   pm_shelf_toys: 'Toys',
   pm_shelf_bowls: 'Bowls',
@@ -98,11 +101,14 @@ export const PET_MARKET_EN = {
   pm_loves: '{name} loves it!',
   pm_likes: '{name} looks comfy.',
   pm_likesToy: '{name} is having fun!',
-  pm_bought: "It's {name}'s now!",
+  pm_bought: "It's waiting for {name} at home!",
   pm_boughtToy: "It's yours! It's waiting for you at home.",
   pm_worn: 'It looks so good!',
   pm_yum: 'Yum!',
   pm_homeBed: "{name}'s bed is ready, in the pet house!",
+  pm_seeBed: "See {name}'s bed",
+  pm_shh: 'Shh…',
+  pm_sleepWell: 'Sleep tight, {name}!',
   pm_throwToy: 'Tap the floor near {name} to throw the toy!',
   pm_danceToy: 'Make the toy dance. Let {name} catch it!',
   pm_moveToy: 'Wiggle the toy!',

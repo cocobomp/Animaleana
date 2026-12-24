@@ -8,7 +8,7 @@ import { audio } from '../audio.js';
 import { emojiTexture } from '../textures.js';
 import { INSIDE_LAYER } from '../insideView.js';
 import { PetActor, Steps, during, once, smooth } from '../petActor.js';
-import { DISC, FLOOR, SINK } from './petMarketPlan.js';
+import { FLOOR, SINK } from './petMarketPlan.js';
 
 const FRAME = { extra: 0.06, lift: 0.1, sheet: 0.08 }; // (pendant l'essai la fiche est petite : on s'approche)
 const FAR = 2.6; // (m) : plus loin, il arrive par le bord de l'image
@@ -16,6 +16,8 @@ const ASLEEP = 1.15; // (couché en travers, la tête vers toi)
 const BACK = { dog: 0.07, cat: 0.08, rabbit: 0 }; // (m, à l'échelle 1 : couché, son corps est devant ses hanches ; il recule au milieu)
 // Sous la tente, la toile est basse : il se fait petit pour tourner, puis se couche la tête à l'entrée, un peu au fond (m).
 const TENT = { slim: 0.8, turns: 1.5, sec: 2.1, look: 0.18, back: 0.06 };
+
+const HOME_TURN = 1.7; // (s)
 
 /** Un soupir : un souffle qui descend. */
 export function sigh() {
@@ -45,19 +47,26 @@ export function floatUp(parent, emoji, at, { size = 0.2, delay = 0 } = {}) {
   };
 }
 
+/** Au magasin : son repère, et son plancher au-dessus de la rue (m). */
+const atMarket = (game) => ({ group: game.world.interiors.petmarket.model.group, floor: FLOOR - SINK });
+
 export class BedTrial {
-  /** o : { game, entity, show (MarketShow), isLoved, onDone(isLoved) }. */
-  constructor({ game, entity, show, isLoved, onDone }) {
-    Object.assign(this, { game, show, isLoved, onDone });
+  /**
+   * o : { game, entity, show (MarketShow), isLoved, onDone(isLoved), home }. home (firstSleep.js) : { group, floor }, la
+   * maison des animaux et la hauteur de son plancher ; il connaît déjà ce panier : il y va tout droit et tourne une fois.
+   */
+  constructor({ game, entity, show, isLoved, onDone, home }) {
+    const place = home ?? atMarket(game);
+    Object.assign(this, { show, isLoved, onDone, floor: place.floor, isHome: !!home });
     this.actor = new PetActor(entity);
     this.isPuppy = lifeStage(entity.data) === 'baby';
     this.isTent = show.item.id === 'tent';
     this.frame = FRAME;
     this.floats = [];
-    this.root = game.world.interiors.petmarket.model.group;
+    this.root = place.group;
     this.turn = show.plan.turn + 0.16;
     this.center = this.root.localToWorld(new THREE.Vector3(show.root.position.x, 0, show.root.position.z));
-    this.top = DISC.h + show.model.top; // (au-dessus du plancher)
+    this.top = show.top; // (au-dessus du plancher)
     this.steps = new Steps(this.script());
   }
 
@@ -80,9 +89,7 @@ export class BedTrial {
       (dt, t) => this.show.face(this.turn, dt) && t > 0.2,
       (dt, t) => actor.go(door, actor.trot, dt) || t > 5,
       (dt) => actor.face(this.turn + Math.PI, dt),
-      once(() => { actor.pose = 'sniff'; }),
-      during(isPuppy ? 0.8 : 1.15),
-      once(() => { actor.pose = 'stand'; }),
+      ...(this.isHome ? [] : this.sniff()),
       during(isPuppy ? 0.62 : 0.5, (k) => actor.hop(door, bed, k, isPuppy ? 0.04 : 0.1)),
       ...(this.isTent ? [this.squeeze(bed, start)] : this.circles(bed, start, r)),
       (dt) => actor.face(this.lying, dt, 6),
@@ -97,9 +104,20 @@ export class BedTrial {
     return [...steps, ...(isLoved ? this.sleep(bed) : [once(() => { actor.e.happyFor = 3; })]), once(() => this.onDone(isLoved)), () => false];
   }
 
-  /** Deux tours ; le chiot s'assoit par surprise au milieu, puis reprend. */
+  /** Il fait connaissance avec le panier. */
+  sniff() {
+    const { actor, isPuppy } = this;
+    return [
+      once(() => { actor.pose = 'sniff'; }),
+      during(isPuppy ? 0.8 : 1.15),
+      once(() => { actor.pose = 'stand'; }),
+    ];
+  }
+
+  /** Deux tours (un seul à la maison) ; le chiot s'assoit par surprise au milieu, puis reprend. */
   circles(bed, start, r) {
     const { actor, isPuppy } = this;
+    if (this.isHome) return [during(HOME_TURN, (k, dt) => actor.circle(bed, start, k, { turns: 1, r, dt }))];
     const legs = isPuppy ? [[0, 1.1, 1.9], [1.1, 2, 1.5]] : [[0, 2, 2.6]];
     const list = legs.map(([from, to, sec]) => during(sec, (k, dt) => actor.circle(bed, start + from * Math.PI * 2, k, { turns: to - from, r, dt })));
     if (isPuppy) {
@@ -123,7 +141,7 @@ export class BedTrial {
 
   /** Dans quel sens il se couche. */
   get lying() {
-    return this.turn + (this.isTent ? TENT.look : ASLEEP);
+    return this.show.lying ?? this.turn + (this.isTent ? TENT.look : ASLEEP);
   }
 
   /** En se couchant, il se met bien au milieu (k de 0 à 1). */
@@ -181,14 +199,14 @@ export class BedTrial {
 
   update(dt) {
     this.steps.update(dt);
-    this.actor.update(dt, () => FLOOR - SINK);
+    this.actor.update(dt, () => this.floor);
     this.floats = this.floats.filter((f) => !f(dt));
   }
 
-  /** Fini, ou on passe à autre chose : il descend devant le panier. */
-  stop() {
+  /** Fini, ou on passe à autre chose : il descend devant le panier (stays : il y reste). */
+  stop(stays = false) {
     const p = this.spot(this.show.radius + this.actor.reach + 0.25, 0.35);
-    if (this.actor.lift) this.actor.pos.set(p.x, 0, p.z);
+    if (this.actor.lift && !stays) this.actor.pos.set(p.x, 0, p.z);
     this.size(1);
     this.actor.release();
     for (const f of this.floats) while (!f(0.2));

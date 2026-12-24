@@ -9,11 +9,12 @@ import { SHELVES, SHELF_IDS, canTry, fitsPet, isLoved, isShared, shownColor } fr
 import { PET_TOYS, toyPlayed } from '../../sim/petToys.js';
 import { MarketSheet } from '../../ui/petMarketSheet.js';
 import { audio } from '../audio.js';
+import { FirstSleep } from './firstSleep.js';
 import { buyShown, tellAtHome } from './petMarketBuy.js';
 import { HandBag } from './petMarketMoments.js';
 import { SHELF_PLAN } from './petMarketPlan.js';
 import { MarketShow } from './petMarketShow.js';
-import { MarketSwipe, MarketTouch, nearShelf } from './petMarketTouch.js';
+import { MarketSwipe, MarketTouch, isPetInFront, nearShelf } from './petMarketTouch.js';
 import { ToyTrial } from './petMarketToyTrial.js';
 import { BedTrial } from './petMarketTry.js';
 
@@ -32,6 +33,7 @@ export class PetMarket {
     this.moment = null; // (essai, sac, collier qu'on montre)
     this.note = '';
     this.brought = null; // (ce qu'on rapporte à la maison)
+    this.home = new FirstSleep(game); // (son panier neuf, à la maison)
     this.swipe = new MarketSwipe((by) => this.step(by));
     this.tried = new Set();
     this.bag = new HandBag(game);
@@ -50,7 +52,7 @@ export class PetMarket {
   }
 
   get active() {
-    return !!this.shelf;
+    return !!this.shelf || this.home.active;
   }
 
   /** Quelque chose se joue ? (un panier essayé garde son animal couché dedans : là, c'est fini) */
@@ -82,7 +84,8 @@ export class PetMarket {
 
   /** Le rayon à portée de main (Game.updateFocus). */
   focusNear(pp) {
-    if (!this.isInside || this.active) return null;
+    if (this.active) return null;
+    if (!this.isInside) return this.home.focusNear(pp);
     const id = nearShelf(this.building.model.group.worldToLocal(_v.set(pp.x, 0, pp.z)));
     return id && this.spots[id];
   }
@@ -94,15 +97,9 @@ export class PetMarket {
     const hit = this.touch.hit(raycaster);
     if (this.active && !this.isBusy && hit?.shelf === this.shelf && this.shelf === 'beds') this.select(hit.index);
     if (this.active) return true;
-    if (!hit || this.isPetInFront(raycaster, hit.distance)) return false;
+    if (!hit || isPetInFront(this.game, raycaster, hit.distance)) return false;
     this.open(hit.shelf, hit.index);
     return true;
-  }
-
-  isPetInFront(raycaster, distance) {
-    const roots = [...this.game.entities.values()].filter((e) => !e.inside).map((e) => e.root);
-    const first = raycaster.intersectObjects(roots, true)[0];
-    return !!first && first.distance < distance;
   }
 
   open(shelf, index = 0) {
@@ -122,7 +119,7 @@ export class PetMarket {
   }
 
   close() {
-    if (!this.active) return;
+    if (!this.shelf) return;
     this.endMoment();
     this.show.dispose();
     this.show = null;
@@ -232,12 +229,12 @@ export class PetMarket {
   /** Un rayon ouvert : on ne marche pas, et glisser le doigt passe à l'article suivant (Game.frame). */
   control(ctrl) {
     if (!this.active) return ctrl;
-    this.swipe.move(ctrl.look.dx);
+    if (this.shelf) this.swipe.move(ctrl.look.dx);
     return { ...ctrl, move: { x: 0, y: 0 }, run: false, look: { dx: 0, dy: 0 }, zoom: 0, keyLook: { x: 0, y: 0 } };
   }
 
   onKey(code) {
-    if (!this.active) return false;
+    if (!this.shelf) return false;
     const run = { Escape: () => this.close(), ArrowRight: () => this.step(1), ArrowLeft: () => this.step(-1), Enter: () => this.buy(), KeyE: () => this.buy() }[code];
     run?.();
     return true;
@@ -251,9 +248,10 @@ export class PetMarket {
       if (isInside) this.welcome();
     }
     if (!this.building) this.leave();
+    this.home.update(dt);
     this.bag.update(dt);
     if (isInside) this.building.model.host.update(dt);
-    if (!this.active) return;
+    if (!this.shelf) return;
     if (!isInside) {
       this.close();
       return;

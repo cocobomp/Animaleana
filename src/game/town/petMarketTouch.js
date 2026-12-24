@@ -7,7 +7,6 @@ import { SHELVES } from '../../sim/petMarket.js';
 import { BED_PLACES } from './petMarketDecor.js';
 import { SHELF_PLAN } from './petMarketPlan.js';
 
-const NEAR = 1.7; // (m) : le bouton du rayon le plus proche
 const SWIPE = 46; // (px)
 const SWIPE_REST = 160; // (ms) : le doigt s'est reposé
 const BED_BOX = [1.15, 0.8, 0.95];
@@ -39,10 +38,10 @@ export function stockedAt(shelf, { x, y, z }) {
   return indexOf(shelf, STOCKED[shelf](u, y));
 }
 
-/** Le rayon à portée de main de (x, z), repère du bâtiment, ou null. */
+/** Le rayon le plus proche de (x, z), repère du bâtiment. */
 export function nearShelf({ x, z }) {
   let best = null;
-  let bestD = NEAR;
+  let bestD = Infinity;
   for (const [id, { box: [[bx, , bz], [w, , d]] }] of Object.entries(SHELF_PLAN)) {
     const dist = Math.hypot(Math.max(0, Math.abs(x - bx) - w / 2), Math.max(0, Math.abs(z - bz) - d / 2));
     if (dist < bestD) {
@@ -110,4 +109,11 @@ export class MarketTouch {
     for (const mesh of this.boxes) mesh.geometry.dispose();
     this.boxes = [];
   }
+}
+
+/** Un de ses animaux est-il devant l'article touché ? (c'est lui qu'elle touche) */
+export function isPetInFront(game, raycaster, distance) {
+  const roots = [...game.entities.values()].filter((e) => !e.inside).map((e) => e.root);
+  const first = raycaster.intersectObjects(roots, true)[0];
+  return !!first && first.distance < distance;
 }

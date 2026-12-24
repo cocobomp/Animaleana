@@ -63,7 +63,7 @@ const KINDS = {
   gear: {
     species: (id) => GEAR[id].species,
     colors: (id) => Object.fromEntries((GEAR[id].colors ?? []).map((c) => [c, COLORS[c]])),
-    now: (p, a, id) => (a.gear?.[GEAR[id].slot]?.item === id ? a.gear[GEAR[id].slot].color : null),
+    now: (p, a, id) => wornGear(a, id)?.color ?? null,
     action: gearAction,
     buy: buyForPet,
   },
@@ -86,9 +86,15 @@ function spareGear(profile, id) {
   return ownedStock(profile, id) - worn > 0;
 }
 
+/** Celui qu'il porte, s'il est à lui (le collier prêté pour la ville sera rendu : lendLead, town.js). */
+function wornGear(a, id) {
+  const worn = a.gear?.[GEAR[id].slot];
+  return worn?.item === id && !worn.lent ? worn : null;
+}
+
 function gearAction(profile, a, id, color) {
-  const slot = a.gear?.[GEAR[id].slot];
-  if (slot?.item === id) return { kind: !color || slot.color === color ? 'using' : 'use', price: 0, missing: 0 };
+  const worn = wornGear(a, id);
+  if (worn) return { kind: !color || worn.color === color ? 'using' : 'use', price: 0, missing: 0 };
   return spareGear(profile, id) ? { kind: 'use', price: 0, missing: 0 } : priced(profile, gearPrice(id));
 }
 

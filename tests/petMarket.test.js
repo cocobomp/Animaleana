@@ -9,6 +9,7 @@ import {
 import { favouriteBed, favouriteToy } from '../src/sim/petTastes.js';
 import { PET_TOYS, buyToy, hasToy, ownedToys, playedAlone, toyPlayed, toysFor } from '../src/sim/petToys.js';
 import { createProfile } from '../src/sim/profile.js';
+import { lendLead } from '../src/sim/town.js';
 
 const pet = (species, breed, more = {}) => createAnimal({ species, breed, ageDays: 900, name: 'Rosie', sex: 'f', ...more });
 const withMoney = (money) => Object.assign(createProfile('Test', 'manage'), { money });
@@ -53,6 +54,20 @@ describe('les jouets', () => {
     expect(playedAlone(a, 1000)).toBe(true);
     expect(playedAlone(a, 1060)).toBe(false);
     expect(playedAlone(a, 1121)).toBe(true);
+  });
+});
+
+describe('les colliers', () => {
+  it('un collier prêté pour la ville n’est pas à lui : elle lui en met un, il le garde', () => {
+    const p = withMoney(500);
+    const a = pet('dog', 'golden');
+    p.animals.push(a);
+    lendLead(a);
+    const collar = { kind: 'gear', id: 'collar' };
+    expect(marketAction(p, collar, { a, color: 'red' }).kind).not.toBe('using');
+    expect(marketBuy(p, collar, { a, color: 'red' }).ok).toBe(true);
+    expect(marketAction(p, collar, { a, color: 'red' }).kind).toBe('using');
+    expect(a.gear.neck.lent).toBeUndefined();
   });
 });
 

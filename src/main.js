@@ -8,6 +8,7 @@ import { Game } from './game/Game.js';
 import { Tutorial } from './ui/tutorial.js';
 import { initUpdates } from './ui/updates.js'; // la nouvelle version s'ouvre toute seule, sur l'accueil
 import { hideStartScreen } from './ui/startScreen.js'; // l'écran de lancement (index.html)
+import { watchWebBack } from './ui/webBack.js'; // ⬅️ le bouton « retour » du navigateur ferme d'abord ce qui est ouvert
 import { startCloud, syncNow, onCloudChange, cloudState, isConnecting } from './cloud/account.js'; // compte Google facultatif (src/cloud/)
 import { chooseClaims } from './ui/cloudAccount.js';
 import { isPickingFile } from './ui/saveGame.js';
@@ -22,6 +23,7 @@ import { watchEmojiFallback } from './ui/emojiFallback.js'; // 🪙 → 💰 là
 import './ui/hud.css'; // barre du haut, menu, messages, accueil (après les feuilles des autres écrans)
 import './ui/handedness.css'; // 🤚 joystick à droite ou à gauche (src/ui/handedness.js)
 import './ui/phone.css'; // 📱 téléphone : haut d'écran sur une ligne, bulle du guide et suivi courts
+import './ui/topStack.css'; // 📱 téléphone : une carte et un message court à la fois, en haut (src/ui/topStack.js)
 import './ui/farmPicker.css'; // « Ta ferme » : les élevages choisis à la création (src/ui/farmPicker.js)
 import { installIcons } from './ui/icons.js'; // les icônes au trait à la place des emoji de l'interface
 
@@ -64,6 +66,7 @@ if (APP.native) {
   ui.showProfiles();
   hideStartScreen();
   initUpdates({ isHome: isHomeFree, onSave: () => game.running && game.save() });
+  watchWebBack({ ui, game });
 }
 
 // Parties ouvertes : celle de cet onglet (aussi pendant qu'elle s'ouvre), et celles des autres onglets

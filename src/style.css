@@ -532,7 +532,7 @@ kbd.kb-badge { display: none; }
   #toasts { top: calc(210px + var(--safe-t)); }
 }
 /* À cheval sur un téléphone en portrait (body.riding, UI.updateGaitPad) : à gauche de la colonne des allures (68 px à
-   14 px du bord), pas dessus ; deux au plus à la fois (UI.toast), jamais sur ⤴️ Sauter (UI.fitToasts). */
+   14 px du bord), pas dessus. */
 @media (pointer: coarse) and (max-width: 640px) {
   body.riding #toasts { left: calc(12px + var(--safe-l)); transform: none; width: calc(100vw - 104px - var(--safe-l) - var(--safe-r)); }
 }
@@ -960,22 +960,15 @@ kbd.kb-badge { display: none; }
   font-weight: 600;
 }
 .status-chip button { min-height: 44px; }
-.status-chip.status-more { padding: 4px; background: transparent; backdrop-filter: none; justify-self: center; }
-.status-chip.status-more button { background: var(--glass); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35); padding: 0 16px; }
-/* En transparence (UI.updateLabels) : le nom d'un animal ou sa bulle 💬 dessous (on touche le nom à travers), ou la vue
-   devant le cheval quand on monte en portrait (le chrono du cross reste lisible). */
+.status-chip .status-next { min-width: 44px; padding: 0 8px; } /* (« +2 » : la pastille suivante) */
+/* Effacées tout à fait (UI.updateLabels) : le nom d'un animal ou sa bulle 💬 dessous (on touche le nom), ou la vue devant
+   le cheval quand on monte en portrait. */
 #status-bar > .status-chip { transition: opacity 0.2s; }
 #status-bar.under { pointer-events: none; }
-#status-bar.under > .status-chip { opacity: 0.2; }
-#status-bar.ahead:not(.under) > .status-chip:not(.timing) { opacity: 0.35; }
+#status-bar:is(.under, .ahead) > .status-chip { opacity: 0; pointer-events: none; }
 @media (pointer: coarse), (max-width: 640px) {
   #status-bar { bottom: auto; top: calc(200px + var(--safe-t)); left: auto; right: calc(10px + var(--safe-r)); transform: none; justify-items: end; }
   .status-chip { font-size: 0.9rem; padding: 3px 4px 3px 12px; }
-  /* (« 🏇 Tu montes… / Descendre » : le gros bouton « ⬇️ Descendre » le dit déjà ; reste pour le chrono du cross) */
-  #status-bar .ride-chip:not(.timing) { display: none; }
-  /* (le chrono seul, petit à droite : la pastille large et opaque cachait le tronc suivant) */
-  #status-bar .ride-chip.timing { padding: 6px 12px; }
-  #status-bar .ride-chip.timing button { display: none; }
 }
 
 /* ---------- équipement */
@@ -1347,6 +1340,9 @@ body.construct #quest-tracker, body.construct #tuto-bubble, body.construct #tuto
   padding: 14px 16px 18px;
 }
 .trip-sheet.enter { animation: pop 0.25s ease-out; }
+/* (le bouton de la fiche d'arrivée reste en bas, la liste défile derrière lui) */
+.trip-foot { position: sticky; bottom: -18px; z-index: 1; margin: 0 -16px -18px; padding: 6px 16px 18px; background: var(--bg); }
+@media (max-width: 640px) { .trip-foot { bottom: calc(-18px - var(--safe-b)); margin-bottom: calc(-18px - var(--safe-b)); padding-bottom: calc(18px + var(--safe-b)); } }
 .trip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .trip-title { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; line-height: 1.25; }
 .trip-mode { font-size: 1.8rem; }
@@ -1574,6 +1570,10 @@ body.trip-road #pause-banner, body.trip-road #quest-tracker, body.veh-view #ev-b
   color: var(--ink);
 }
 #ev-banner[hidden] { display: none; }
+/* (ordinateur, en selle : au-dessus des boutons d'allure, que la carte cachait) */
+@media (min-width: 641px) and (min-height: 481px) and (pointer: fine) {
+  body.riding #ev-banner { bottom: calc(88px + var(--safe-b) + var(--keys-b)); }
+}
 /* Le contenu du bandeau est dans une carte (src/ui/events.js) ; elle hérite de l'écart entre les lignes. */
 #ev-banner > .ev-card { display: grid; gap: inherit; min-width: 0; }
 #ev-banner.flash { animation: ev-pop 0.45s ease-out; }
@@ -1768,9 +1768,9 @@ body.trip-road #pause-banner, body.trip-road #quest-tracker, body.veh-view #ev-b
 #quest-tracker[hidden] { display: none; }
 #quest-tracker.following { border-color: var(--primary); }
 #quest-tracker.bump { animation: qt-bump 0.6s ease-out; }
-/* (le nom d'un animal proche dessous : il pâlit et on touche le nom à travers, UI.dodgeStatus) */
+/* (le nom d'un animal proche dessous : il s'efface et on touche le nom, UI.dodgeStatus) */
 #quest-tracker { transition: opacity 0.2s; }
-#quest-tracker.under { opacity: 0.2; pointer-events: none; }
+#quest-tracker.under { opacity: 0; pointer-events: none; }
 @keyframes qt-bump { 35% { transform: scale(1.07); } }
 body.actv-running #quest-tracker { display: none !important; } /* pendant une activité, l'écran est à elle */
 .qt-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -2836,11 +2836,10 @@ body:has(input[type='text']:focus, input[type='search']:focus, textarea:focus) :
 
 /* Téléphone en portrait, fenêtre ouverte : les messages se posent juste au-dessus du panneau (--panel-space, sa
    hauteur depuis le bas de l'écran, posée par UI.syncPanelSpace) : ni sur son titre, sa croix ✕ et ses onglets, ni
-   sur ses boutons du bas (« ✅ Accepter / ❌ Refuser » des visiteurs restaient cachés 5 s) ; deux au plus.
+   sur ses boutons du bas (« ✅ Accepter / ❌ Refuser » des visiteurs restaient cachés 5 s).
    Le gros bouton vert d'action, lui, passait sous le panneau (une bande verte de 13 px dépassait) : on le cache. */
 @media (max-width: 640px) {
   body.panel-open #toasts { top: auto !important; bottom: calc(var(--panel-space, 0px) + 8px) !important; }
-  body.panel-open #toasts .toast:nth-last-child(n + 3) { display: none; }
   body.panel-open #action { display: none; }
 }
 
@@ -2907,49 +2906,9 @@ body.vv-short.kb-open .menu:has(input[type='text']) > .row.end:last-child { bott
     max-height: calc(100vh - var(--hud-tools-bottom, 50px) - 168px - var(--safe-b));
   }
 
-  /* Le bandeau d'événement : le bandeau lui-même ne prend plus de place (display: contents), tutorial.layoutTop
-     n'empile donc plus rien sous lui hors de l'écran ; sa carte se pose en bas de la colonne du milieu, entre le
-     joystick et les boutons de vue. Le bouton « 👉 Y aller », en bas de la carte, reste visible même quand la
-     bulle du guide (au-dessus, en haut de la colonne) est grande. */
-  #ev-banner:not([hidden]) { display: contents; }
-  #ev-banner > .ev-card {
-    --col-w: min(400px, calc(100vw - var(--safe-l) - var(--safe-r) - 406px));
-    position: fixed;
-    z-index: 12;
-    left: calc(var(--safe-l) + 182px + (100vw - var(--safe-l) - var(--safe-r) - 406px - var(--col-w)) / 2);
-    width: var(--col-w);
-    bottom: calc(8px + var(--safe-b));
-    max-height: calc(100vh - var(--hud-bottom, 107px) - 14px - var(--safe-b));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 4px 8px;
-    padding: 6px 10px 8px;
-    background: inherit;
-    border: 3px solid;
-    border-color: inherit; /* (couleur selon l'événement : #ev-banner[data-type]) */
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow);
-  }
-  #ev-banner.flash > .ev-card { animation: ev-pop 0.45s ease-out; }
-  .ev-card > .ev-head, .ev-card > .ev-text { grid-column: 1 / -1; }
-  .ev-card > .ev-go { grid-column: 2; min-height: 44px; padding: 0 14px; gap: 8px; font-size: 1rem; }
-  .ev-card > .ev-prog[hidden] + .ev-go { grid-column: 1 / -1; }
-  .ev-emoji { font-size: 1.5rem; }
-  .ev-title { font-size: 0.95rem; }
-  .ev-left { font-size: 0.8rem; }
-  .ev-text { font-size: 0.9rem; line-height: 1.3; }
-  .ev-prog { gap: 6px; font-size: 0.85rem; }
-  /* Gros bouton vert d'action affiché (au milieu, en bas) : la carte monte au-dessus de lui. */
-  body:not(.panel-open):has(#action:not([hidden])) #ev-banner > .ev-card {
-    bottom: calc(78px + var(--safe-b));
-    max-height: calc(100vh - var(--hud-bottom, 107px) - 84px - var(--safe-b));
-  }
-  /* Fenêtre ouverte : la carte passe à gauche, sous la carte d'infos, comme la bulle et les messages ; le joystick
-     s'efface (comme en portrait, où le panneau le recouvre) : la colonne de gauche leur laisse toute sa hauteur,
-     la bulle du guide et les messages ne se posent plus sur lui. */
-  body.panel-open #ev-banner > .ev-card { left: calc(8px + var(--safe-l)); width: calc(var(--hud-info-right, 348px) - 8px - var(--safe-l)); }
+  /* (fenêtre ouverte : le bandeau d'événement à gauche, sous la carte d'infos, comme la bulle et les messages ; le joystick
+     s'efface ; sa mise en page : src/ui/topStack.css) */
+  body.panel-open #ev-banner { left: calc(8px + var(--safe-l)) !important; width: calc(var(--hud-info-right, 348px) - 8px - var(--safe-l)) !important; }
   body.panel-open #joystick { display: none; }
 }
 
@@ -3133,8 +3092,8 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .bond-perks { list-style: none; margin: 2px 0 8px; padding: 0; font-size: 0.9rem; display: flex; flex-direction: column; gap: 2px; }
 .bond-perks .next { opacity: 0.7; }
 
-/* 🏇 « Ta balade » : la carte en descendant de cheval (src/ui/rideCard.js) ; au téléphone, au-dessus du gros bouton vert
-   (à droite, à 182 px du bord) ; en paysage, en haut ; cachée en selle, sous une fenêtre, pendant une activité */
+/* 🏇 « Ta balade » : la carte en descendant de cheval (src/ui/rideCard.js) ; au téléphone, en haut (src/ui/topStack.css) ;
+   cachée en selle, sous une fenêtre, pendant une activité */
 .ride-card {
   position: fixed; left: 50%; bottom: calc(150px + var(--safe-b) + var(--keys-b)); transform: translateX(-50%); width: min(92vw, 360px); z-index: 30;
   display: grid; gap: 5px; padding: 10px 14px 12px; background: rgba(255, 255, 255, 0.97); color: var(--ink);
@@ -3156,35 +3115,7 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .rc-line.hot { color: #a8551b; }
 .rc-star { height: 8px; margin: 0 24px 2px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
 .rc-star-fill { display: block; height: 100%; width: 0; background: #c98f4e; transition: width 0.8s ease-out; }
-@media (pointer: coarse) { .ride-card { bottom: calc(244px + var(--safe-b)); } }
-@media (pointer: coarse) and (max-height: 760px) { .ride-card { gap: 3px; padding: 8px 12px 10px; font-size: 0.85rem; } }
-/* (paysage : sous les boutons du temps, au-dessus du gros bouton vert du milieu — « 🧰 Desselle Prune » — : plus serrée,
-   et jamais à moins de 8 px de lui ; sa journée parfaite, que sa bulle et son message disent déjà, s'efface, et 🧰 passe
-   avant l'étoile et le record : si elle est encore trop haute (petit écran, tout à la fois), c'est le record ou le bas
-   de l'étoile qui est coupé, jamais 🧰) */
-@media (max-height: 500px) {
-  .ride-card {
-    top: calc(104px + var(--safe-t)); bottom: auto; gap: 1px; padding: 6px 12px 8px; font-size: 0.8rem; line-height: 1.15;
-    max-height: calc(100vh - 182px - var(--safe-t) - var(--safe-b)); max-height: calc(100dvh - 182px - var(--safe-t) - var(--safe-b));
-    overflow: hidden;
-  }
-  .ride-card .rc-bar { height: 14px; margin: 1px 0; }
-  .ride-card .rc-bar span { line-height: 14px; font-size: 0.7rem; }
-  .ride-card .rc-stamps { margin: 0; gap: 4px; }
-  .ride-card .rc-stamp { padding: 0 8px; }
-  .ride-card .rc-later { order: 1; }
-  .ride-card .rc-day { display: none; }
-}
 :is(body.riding, body.panel-open, body.modal-open, body.actv-running, body.mgmt) .ride-card { display: none; }
-/* (paysage : la carte prend la colonne du milieu ; tant qu'elle est là, les messages passent à sa gauche, sous la carte
-   d'infos, comme avec une fenêtre ouverte, au lieu de se poser dessus) */
-@media (max-height: 500px) {
-  body:has(.ride-card:not(.out)):not(.riding, .panel-open, .modal-open, .actv-running, .mgmt) #toasts {
-    left: calc(8px + var(--safe-l)); right: auto; transform: none; width: max(160px, calc(50vw - 196px - var(--safe-l)));
-  }
-  body:has(.ride-card:not(.out)):not(.riding, .panel-open, .modal-open, .actv-running, .mgmt) #toasts .toast { font-size: 0.85rem; padding: 6px 10px; }
-}
-
 /* 🐷 La tirelire (src/ui/piggy.js) : le compteur de pièces se remplit vers l'objectif choisi ; on le touche pour
    les petits boulots. Pièces qui volent jusqu'au compteur quand on en gagne. */
 .hud-info .coin { cursor: pointer; padding: 1px 7px; margin: -1px -4px; border-radius: 999px; transition: background-color 0.3s; }
@@ -3200,25 +3131,32 @@ span.card-emoji.list-thumb { width: 64px; height: auto; border-radius: 0; }
 .coin-fly { position: fixed; z-index: 60; font-size: 24px; line-height: 1; pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
 /* (both : avec un mot de fête, le « +n » attend que les pièces partent, sans se montrer avant) */
 .coin-plus {
-  position: fixed; z-index: 60; pointer-events: none; font-weight: 800; font-size: 1.05rem; color: #c98f4e; white-space: nowrap;
-  text-shadow: 0 1px 0 #7a4a1c, 0 0 6px rgba(0, 0, 0, 0.5); animation: coin-plus 1.7s ease-out both;
+  position: fixed; z-index: 60; pointer-events: none; padding: 4px 7px; border-radius: 999px; white-space: nowrap;
+  background: var(--leather); color: var(--night); font-weight: 750; font-size: 0.875rem; line-height: 1.3;
+  transform: translateY(-50%); transform-origin: left center; animation: coin-plus 1.9s ease-out both;
 }
-@keyframes coin-plus { 0% { transform: translateY(6px) scale(0.7); opacity: 0; } 15% { transform: translateY(0) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-14px) scale(1); opacity: 0; } }
+@keyframes coin-plus {
+  0% { transform: translate(-10px, -50%) scale(0.6); opacity: 0; }
+  14% { transform: translate(0, -50%) scale(1.12); opacity: 1; }
+  24%, 82% { transform: translate(0, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(0, -50%) scale(0.96); opacity: 0; }
+}
 /* 🎉 Le mot de fête (« Bravo ! », « Journée complète ! ») : il part de l'endroit touché et vole avec les pièces ; centré
-   sur son point de départ (piggy.js le garde dans l'écran), il passe à la ligne plutôt que de déborder à 320 px. */
+   sur son point de départ (piggy.js le garde dans l'écran), il passe à la ligne plutôt que de déborder à 320 px. Sur son
+   propre fond sombre : en orange sur l'enseigne du refuge ou un mur clair, il ne se lisait pas. */
 .coin-word {
   position: fixed; z-index: 61; left: 50%; top: 45%; transform: translate(-50%, -50%); pointer-events: none;
-  width: max-content; max-width: calc(100vw - 24px); text-align: center; white-space: normal; overflow-wrap: break-word;
-  font-weight: 900; font-size: clamp(24px, 8vw, 34px); line-height: 1.1; color: #c98f4e;
-  text-shadow: 0 2px 0 #7a4a1c, 0 0 3px #7a4a1c, 0 0 12px rgba(0, 0, 0, 0.45);
+  width: max-content; max-width: calc(100vw - 24px); padding: 0.32em 0.8em; border-radius: 1.1em;
+  background: rgba(23, 28, 26, 0.92); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); color: var(--paper);
+  text-align: center; white-space: normal; overflow-wrap: break-word; font-weight: 750; font-size: clamp(22px, 6.6vw, 28px); line-height: 1.15;
 }
-.coin-word.big { font-size: clamp(28px, 10.5vw, 44px); color: #f5ebdd; }
+.coin-word.big { font-size: clamp(26px, 8.4vw, 36px); }
 .coin-word.still { animation: coin-word-still 1.9s ease-out both; } /* (moins d'animations : sur place, en fondu) */
 @keyframes coin-word-still { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .coin-spark { position: fixed; z-index: 61; pointer-events: none; font-size: 20px; line-height: 1; }
 @media (prefers-reduced-motion: reduce) {
   .hud-info .coin.ready, .hud-info .coin.bump { animation: none; }
-  .coin-plus { animation-duration: 2.2s; }
+  .coin-plus { animation: coin-word-still 2.2s ease-out both; }
 }
 /* 📱 Le compteur au doigt : 44 px de haut à toucher (une zone invisible autour), jamais coupé par un long prénom
    (c'est le prénom qui se raccourcit « Marie-Léana Dup… ») ; au téléphone, « 🪙 512 🐴 » sans « /prix » (la jauge

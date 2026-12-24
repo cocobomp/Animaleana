@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { h } from '../ui/dom.js';
+import { nbsp } from '../ui/minigames/frame.js'; // (typographie française, comme à l'affichage : sinon le texte est récrit à chaque image)
 import { t } from '../i18n.js';
 import { SPECIES, coreShown } from '../sim/species.js';
 import { STRUCTURES, RESIZABLE_CORE, footprintOf, capacityOf } from '../sim/construction.js';
@@ -560,7 +561,7 @@ export class ManagementView {
         this.labelEls.set(it.key, el);
       }
       el.tapFn = it.tap;
-      if (el.textContent !== it.text) el.textContent = it.text;
+      if (el.textContent !== nbsp(it.text)) el.textContent = nbsp(it.text);
       if (el.className !== it.cls) el.className = it.cls;
       if (el.offsetWidth) el.labelW = el.offsetWidth;
       if (el.offsetHeight) el.labelH = el.offsetHeight;

@@ -10,6 +10,7 @@ import { bondStage, canRide } from '../sim/animal.js';
 import { boxOccupants } from '../sim/facilities.js';
 import { keepsMemories } from '../sim/memories.js'; // (tes chevaux : pas ceux qu'on te confie)
 import { LUCKY, SHOE_KINDS, SHOE_SHAPES, dayKey, shoeOfDay, findShoe } from '../sim/luckyShoes.js';
+import { RIDE_TIP } from '../ui/toastQueue.js';
 import { audio } from './audio.js';
 
 const R = 0.075; // (le rayon d'un fer de taille 1 : 15 cm de large)
@@ -189,7 +190,7 @@ export class LuckyShoes {
     const own = keepsMemories(pl.mount?.data); // (un cheval de client ou invité : le fer reste par terre pour le tien)
     if (own && this.toldKey !== this.key) {
       this.toldKey = this.key; // (la première fois en selle, ce jour-là)
-      g.ui.toast(t('ls_today'), 6000);
+      g.ui.toast(t('ls_today'), 6000, RIDE_TIP);
     }
     const p = pl.root.position;
     if (Math.hypot(it.model.position.x - p.x, it.model.position.z - p.z) > LUCKY.reach) return;

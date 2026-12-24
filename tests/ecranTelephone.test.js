@@ -3,6 +3,7 @@
 // toute sa liste ; « Monter » grisé se lit ; « ⭐ Niveau 2 » ne passe plus sous la bulle du guide.
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { RIDE_TIP } from '../src/ui/toastQueue.js';
 
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
 
@@ -32,6 +33,7 @@ class FakeEl extends FakeNode {
   get childNodes() { return this.children; }
   get parentNode() { return this.parent; }
   get firstChild() { return this.children[0] ?? null; }
+  get lastChild() { return this.children.at(-1) ?? null; }
   get textContent() { return this.text + this.children.map((c) => c.textContent).join(''); }
   append(...xs) {
     for (const x of xs) {
@@ -40,7 +42,11 @@ class FakeEl extends FakeNode {
       this.children.push(x);
     }
   }
-  replaceChildren(...xs) { this.children = []; this.append(...xs); }
+  replaceChildren(...xs) {
+    for (const c of this.children) c.parent = null;
+    this.children = [];
+    this.append(...xs);
+  }
   remove() {
     if (!this.parent) return;
     this.parent.children.splice(this.parent.children.indexOf(this), 1);
@@ -132,7 +138,7 @@ describe('pastilles d\'état et noms des animaux (P1)', () => {
     expect(foot.statusBar.classList.contains('ahead')).toBe(false);
   });
 
-  it('le suivi de quête aussi : Praline à 8 m, son nom dessous ; il pâlit, puis revient (sa place : tutorial.trackerBox)', () => {
+  it('le suivi de quête aussi : Praline à 8 m, son nom dessous ; il s\'efface, puis revient (sa place : tutorial.trackerBox)', () => {
     const tracker = { left: 140, right: 382, top: 156, bottom: 204 }; // (mesuré à 390 × 844 ; placeTracker ne garde pas height)
     const praline = label(211); // (son nom de y 173 à 217)
     expect(labelsUnder(tracker, [praline])).toBe(true);
@@ -148,15 +154,34 @@ describe('pastilles d\'état et noms des animaux (P1)', () => {
     expect(faded()).toBe(false);
   });
 
-  it('CSS : transparentes, on touche le nom à travers ; le chrono du cross reste lisible ; « Tu montes » caché au doigt', () => {
+  it('CSS : effacées tout à fait, on touche le nom', () => {
     expect(css).toMatch(/#status-bar\.under \{ pointer-events: none; \}/);
-    expect(css).toMatch(/#status-bar\.under > \.status-chip \{ opacity: 0\.2; \}/);
-    expect(css).toMatch(/#status-bar\.ahead:not\(\.under\) > \.status-chip:not\(\.timing\) \{ opacity: 0\.35; \}/);
-    const phone = css.match(/@media \(pointer: coarse\), \(max-width: 640px\) \{\s*#status-bar \{[^}]*\}[\s\S]*?\n\}/)[0];
-    expect(phone).toMatch(/#status-bar \.ride-chip:not\(\.timing\) \{ display: none; \}/);
-    // (pendant le cross : le chrono seul, sans son « Descendre » qui l'élargissait sur le tronc suivant)
-    expect(phone).toMatch(/#status-bar \.ride-chip\.timing button \{ display: none; \}/);
-    expect(css).toMatch(/#quest-tracker\.under \{ opacity: 0\.2; pointer-events: none; \}/);
+    expect(css).toMatch(/#status-bar:is\(\.under, \.ahead\) > \.status-chip \{ opacity: 0; pointer-events: none; \}/);
+    expect(css).toMatch(/#quest-tracker\.under \{ opacity: 0; pointer-events: none; \}/);
+  });
+});
+
+describe('une seule pastille à la fois', () => {
+  const chipsUi = ({ mount = null, waiting = [] } = {}) => {
+    const game = {
+      player: { mount }, profile: {}, animalsHere: () => [], herding: {},
+      trailGuide: { statusChips: (chip) => waiting.map(([text, label]) => chip(text, label)) },
+    };
+    return Object.assign(Object.create(UI.prototype), { game, statusBar: new FakeEl('div') });
+  };
+  const texts = (ui) => ui.statusBar.children.map((c) => c.children.map((x) => x.textContent));
+  const TWO = [["Des visiteurs t'attendent", 'Parler'], ['Un orage arrive', 'Voir']];
+
+  it('la plus pressée d\'abord, et « +1 » qui montre la suivante', () => {
+    const ui = chipsUi({ waiting: TWO });
+    ui.renderStatus();
+    expect(texts(ui)).toEqual([["Des visiteurs t'attendent", 'Parler', '+1']]);
+  });
+
+  it('en selle aussi : ce qui attend reste visible, et « Tu montes… » n\'en prend plus la place', () => {
+    const ui = chipsUi({ mount: { data: { name: 'Tempête', sex: 'f' } }, waiting: TWO.slice(0, 1) });
+    ui.renderStatus();
+    expect(texts(ui)).toEqual([["Des visiteurs t'attendent", 'Parler']]);
   });
 });
 
@@ -170,22 +195,25 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
   afterEach(() => vi.useRealTimers());
 
   const fakeUi = () => {
-    const ui = { toasts: new FakeEl('div'), fitToasts() {} };
-    for (const k of ['toast', 'toastTimers', 'toastsFull', 'nextToast']) ui[k] = UI.prototype[k];
+    const ui = { toasts: new FakeEl('div') };
+    for (const k of ['toast', 'showToast', 'addToastLine', 'toastTimers', 'nextToast', 'dropToasts']) ui[k] = UI.prototype[k];
     return ui;
   };
   const visible = (ui) => ui.toasts.children.filter((x) => !x.classList.contains('out')).map((x) => x.textContent);
 
-  it('à pied, sur un grand écran : deux à la fois, les autres à leur tour (téléphone : un seul, tests/telephone.test.js)', () => {
+  it('à pied, sur un grand écran aussi : un seul à la fois, le plus important d\'abord', () => {
     window.innerWidth = 1280;
     window.innerHeight = 720;
     const ui = fakeUi();
-    for (let i = 1; i <= 5; i++) ui.toast(`m${i}`, 3200);
-    expect(visible(ui)).toEqual(['m1', 'm2']);
-    vi.advanceTimersByTime(3200);
-    expect(visible(ui)).toEqual(['m3', 'm4']);
-    vi.advanceTimersByTime(3200);
-    expect(visible(ui)).toEqual(['m5']);
+    for (let i = 1; i <= 3; i++) ui.toast(`m${i}`, 3200);
+    ui.toast('⭐ Chapitre réussi', 3200, { rank: 'alert' });
+    const seen = [];
+    for (let k = 0; k < 4; k++) {
+      expect(visible(ui)).toHaveLength(1);
+      seen.push(visible(ui)[0]);
+      vi.advanceTimersByTime(3200);
+    }
+    expect(seen).toEqual(['m1', '⭐ Chapitre réussi', 'm2', 'm3']);
   });
 
   it('à cheval : un seul à la fois, les suivants viennent quand un message s\'en va ; aucun perdu', () => {
@@ -222,25 +250,81 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(ui.toastWait.map((x) => x[0])).toEqual(['m5', 'm6', 'm7', 'm8']);
   });
 
-  it('en route vers la ville : les messages attendent la fin de la scène, aucun perdu', () => {
-    document.body.classList.add('town-ride');
+  it.each(['town-ride', 'trip-report'])('en route vers la ville, fiche d\'arrivée d\'un voyage (%s) : les messages attendent la fin, aucun perdu', (mode) => {
+    document.body.classList.add(mode);
     const ui = fakeUi();
     ui.toast('m1');
     expect(visible(ui)).toEqual([]);
-    document.body.classList.remove('town-ride');
+    document.body.classList.remove(mode);
     ui.nextToast();
     expect(visible(ui)).toEqual(['m1']);
   });
 
-  it('on descend : un de plus vient tout de suite', () => {
+  it('on descend : « Un tronc devant ! » s\'en va, à l\'écran comme dans la file ; le suivant vient tout de suite', () => {
     document.body.classList.add('riding');
     const ui = fakeUi();
-    for (let i = 1; i <= 4; i++) ui.toast(`m${i}`);
-    window.innerWidth = 1280; // (grand écran : deux à pied ; sur téléphone, un seul)
-    window.innerHeight = 720;
+    ui.toast('⤴️ Un tronc devant !', 7000, { now: true, ...RIDE_TIP });
+    ui.toast('Un souvenir avec Ténor');
+    ui.toast('En selle sur Ténor.', 3200, RIDE_TIP);
     document.body.classList.remove('riding');
-    ui.nextToast();
-    expect(visible(ui)).toEqual(['m1', 'm2']);
+    ui.dropToasts((opts) => opts.isRiding); // (UI.updateGaitPad)
+    expect(visible(ui)).toEqual(['Un souvenir avec Ténor']);
+    expect(ui.toastWait).toEqual([]);
+  });
+
+  it('un message qui ne tient pas sous la carte affichée attend ; une alerte prend sa place', () => {
+    const ui = fakeUi();
+    const asked = [];
+    ui.tutorial = { hasNoRoomFor: (el, isUrgent) => { asked.push([el.textContent, isUrgent]); return !isUrgent; } };
+    ui.toast('Un souvenir avec Ténor');
+    expect(visible(ui)).toEqual([]);
+    expect(ui.toastWait.map((x) => x[0])).toEqual(['Un souvenir avec Ténor']);
+    ui.toast('Ténor est malade', 4000, { rank: 'alert' });
+    expect(visible(ui)).toEqual(['Ténor est malade']);
+    expect(asked).toEqual([['Un souvenir avec Ténor', false], ['Ténor est malade', true]]);
+  });
+
+  it('la réponse à un toucher n\'attend pas les messages d\'avant ; celui qu\'on n\'a pas eu le temps de lire revient', () => {
+    const ui = fakeUi();
+    const touch = () => { ui.lastTap = { from: Date.now(), at: Date.now() }; vi.advanceTimersByTime(50); };
+    ui.toast('Un souvenir avec Tempête', 6000);
+    ui.toast('Zoé arrive', 6000);
+    vi.advanceTimersByTime(1000);
+    touch();
+    ui.toast('Le jeu est en pause');
+    expect(visible(ui)).toEqual(['Le jeu est en pause']);
+    ui.toast('Il n\'a plus faim'); // (le même toucher : à son tour)
+    expect(visible(ui)).toEqual(['Le jeu est en pause']);
+    expect(ui.toastWait.map((x) => x[0])).toEqual(['Zoé arrive', 'Un souvenir avec Tempête', 'Il n\'a plus faim']);
+    vi.advanceTimersByTime(3200);
+    expect(visible(ui)).toEqual(['Zoé arrive']);
+    vi.advanceTimersByTime(2000); // (lu)
+    touch();
+    ui.toast('Le jeu est en pause');
+    expect(visible(ui)).toEqual(['Le jeu est en pause']);
+    expect(ui.toastWait.map((x) => x[0])).toEqual(['Un souvenir avec Tempête', 'Il n\'a plus faim']);
+  });
+
+  it('touché deux fois : la même réponse, une seule fois', () => {
+    const ui = fakeUi();
+    for (let i = 0; i < 2; i++) {
+      ui.lastTap = { from: Date.now(), at: Date.now() };
+      vi.advanceTimersByTime(20);
+      ui.toast('Le jeu est en pause');
+      vi.advanceTimersByTime(300);
+    }
+    expect(visible(ui)).toEqual(['Le jeu est en pause']);
+    expect(ui.toastWait ?? []).toEqual([]);
+  });
+
+  it('une carte ne laisse pas la place : la réponse à un toucher passe quand même, une nouvelle attend', () => {
+    const ui = fakeUi();
+    ui.tutorial = { hasNoRoomFor: (el, isUrgent) => !isUrgent };
+    ui.toast('Un souvenir avec Tempête');
+    expect(visible(ui)).toEqual([]);
+    ui.lastTap = { from: Date.now(), at: Date.now() };
+    ui.toast('Il faut un filet');
+    expect(visible(ui)).toEqual(['Il faut un filet']);
   });
 
   it('téléphone en portrait ou en paysage, ordinateur : un seul à la fois, les autres à leur tour', () => {
@@ -298,17 +382,16 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     }
   });
 
-  it('CSS paysage (test de jeu 4) : ⤴️ / 🤚 / ⬆️ par-dessus les pastilles d\'état ; « Ta balade » jamais sur le bouton vert, 🧰 jamais coupé', () => {
+  it('CSS paysage (test de jeu 4) : ⤴️ / 🤚 / ⬆️ par-dessus les pastilles d\'état ; « Ta balade » jamais sur le bouton vert', () => {
     const z = (re) => +css.match(re)[1];
     const bar = z(/#status-bar \{[^}]*z-index: (\d+);/);
     const ride = z(/@media \(pointer: coarse\) and \(max-height: 480px\) \{[^}]*#post-btn, #jump-btn, #praise-btn \{ right: calc\(84px[^}]*z-index: (\d+); \}/);
     expect(ride).toBeGreaterThan(bar);
     expect(ride).toBeLessThan(z(/#tuto-bubble \{[^}]*z-index: (\d+);/)); // (la bulle du guide, une fenêtre, restent dessus)
-    // (la carte : en haut, 104 px ; le bouton vert : 20 px du bas + 49 px ; 8 px d'écart → 104 + 69 + 8 = 181 au moins)
-    const cap = +css.match(/\.ride-card \{\s*top: calc\(104px \+ var\(--safe-t\)\);[^}]*max-height: calc\(100dvh - (\d+)px/)[1];
-    expect(cap).toBeGreaterThanOrEqual(181);
-    expect(css).toMatch(/\.ride-card \.rc-later \{ order: 1; \}/); // (🧰 avant l'étoile et le record)
-    expect(css).toMatch(/\.ride-card \.rc-day \{ display: none; \}/); // (sa journée parfaite : sa bulle la dit déjà)
+    // (la carte : en haut, comme les autres, placée par src/ui/topStack.js ; courte : 🧰 est déjà sur le gros bouton vert)
+    const top = readFileSync(new URL('../src/ui/topStack.css', import.meta.url), 'utf8');
+    expect(top).toMatch(/\.ride-card \{ bottom: auto;/);
+    expect(top).toMatch(/\.ride-card :is\(\.rc-goal, \.rc-day, \.rc-untack\)[^{]*\{ display: none; \}/);
   });
 });
 

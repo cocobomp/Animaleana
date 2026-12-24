@@ -154,6 +154,18 @@ describe('🎉 celebrate : le mot part de l\'endroit touché et accompagne les p
     // Les pièces partent après le mot (il apparaît d'abord).
     expect(animations.find((x) => x.el.classList.contains('coin-fly')).opts.delay).toBeGreaterThan(0);
   });
+  it('le « +n » est dans la barre, à droite du compteur ; deux gains de suite s\'additionnent', () => {
+    const { p, ui } = setup();
+    const r = ui.hudCoin.getBoundingClientRect();
+    p.money += 10;
+    ui.refresh();
+    p.money += 60;
+    ui.refresh();
+    expect(plus()).toEqual(['+70 🪙']);
+    const pill = all('coin-plus')[0];
+    expect(parseFloat(pill.style.top)).toBe(r.top + r.height / 2);
+    expect(parseFloat(pill.style.left) + pill.offsetWidth).toBeLessThanOrEqual(innerWidth); // (sans sortir de l'écran)
+  });
   it('typographie française : espace insécable avant « ! »', () => {
     const { p, ui } = setup();
     p.money += 30;
@@ -175,7 +187,7 @@ describe('🎉 celebrate : le mot part de l\'endroit touché et accompagne les p
     p.money += 30;
     P.celebrate(ui, { word: 'Défi réussi !' });
     expect(words()).toEqual(['Journée complète !']);
-    expect(plus()).toEqual(['+50 🪙', '+30 🪙']);
+    expect(plus()).toEqual(['+80 🪙']); // (un seul « +n » à la fois : les deux gains)
     P.celebrate(ui, { word: 'Tu as assez !', big: true }); // (un autre grand moment, lui, prend la place)
     expect(words()).toEqual(['Tu as assez !']);
   });

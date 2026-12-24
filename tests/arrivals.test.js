@@ -3,7 +3,7 @@
 // recevaient quelqu'un à la même seconde.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { Arrivals, ARRIVAL_GAP_MINUTES, ARRIVAL_GAP_MS } from '../src/game/arrivals.js';
+import { Arrivals, isBadTime, ARRIVAL_GAP_MINUTES, ARRIVAL_GAP_MS } from '../src/game/arrivals.js';
 
 describe('arrivées des visiteurs', () => {
   it('après une arrivée, la suivante attend des minutes de jeu ET des secondes réelles', () => {
@@ -34,6 +34,20 @@ describe('arrivées des visiteurs', () => {
     expect(arr.free()).toBe(true);
   });
 
+  it('personne pendant le guide d\'une partie neuve, un mini-jeu ou la ville ; ils viennent après', () => {
+    const farm = { profile: { tutorial: { done: false } }, ui: { minigameOpen: false }, town: { active: false } };
+    const arr = new Arrivals({ clock: () => 600, now: () => 0, isQuiet: () => isBadTime(farm) });
+    expect(arr.free()).toBe(false);
+    farm.profile.tutorial.done = true;
+    expect(arr.free()).toBe(true);
+    farm.ui.minigameOpen = true;
+    expect(arr.free()).toBe(false);
+    farm.ui.minigameOpen = false;
+    farm.town.active = true;
+    expect(arr.free()).toBe(false);
+    expect(isBadTime({ profile: {}, ui: null })).toBe(false); // (une vieille partie, sans guide)
+  });
+
   it('chaque métier demande son tour et note son arrivée', () => {
     for (const f of ['Clients', 'DogTrainer', 'Groomer', 'TrailGuide']) {
       const src = readFileSync(new URL(`../src/game/${f}.js`, import.meta.url), 'utf8');
@@ -42,6 +56,7 @@ describe('arrivées des visiteurs', () => {
       // (le guide de randonnée n'a pas de message : sa pastille « Des visiteurs t'attendent » reste à l'écran)
       if (f !== 'TrailGuide') expect(src, f).toMatch(/group: 'visitors'/);
     }
+    expect(readFileSync(new URL('../src/game/RidingSchool.js', import.meta.url), 'utf8')).toMatch(/arrivals\?\.free\(\)/); // (l'élève aussi)
   });
 
   it('les visiteurs du guide de randonnée s\'annoncent une seule fois : la pastille, sans message en plus', () => {

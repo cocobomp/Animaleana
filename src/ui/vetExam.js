@@ -7,6 +7,7 @@
 
 import { h } from './dom.js';
 import { t, ta, getLang, speciesKey } from '../i18n.js';
+import { nbsp } from './minigames/frame.js'; // (typographie française, comme à l'affichage : sinon le texte est récrit à chaque image)
 import { SPECIES } from '../sim/species.js';
 import { canAfford } from '../sim/profile.js';
 import { isStarted } from '../sim/careers.js';
@@ -100,7 +101,8 @@ export function createExamView(ui, o) {
   let tasksDone = false;
   let current = null;
 
-  const setHint = (text, kind = '') => {
+  const setHint = (raw, kind = '') => {
+    const text = nbsp(raw);
     if (hintEl.textContent !== text) {
       hintEl.textContent = text;
       hintEl.classList.remove('flash');

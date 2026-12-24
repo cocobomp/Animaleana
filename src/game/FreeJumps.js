@@ -8,6 +8,7 @@ import { crossTargets, finishCross, MEDALS, splitGap } from '../sim/crossCourse.
 import { addStat } from '../sim/profile.js';
 import { LOG, logSpots, logView, jumpAhead, jumpNow, logRefusal, crossJump, crossTick } from '../sim/freeJumps.js';
 import { CrossHud } from '../ui/crossHud.js';
+import { RIDE_TIP } from '../ui/toastQueue.js';
 import { poseJump, resetPose } from './Activities.js';
 import { contactShadows } from './contactShadows.js';
 import { gfx } from './gfx.js';
@@ -160,7 +161,7 @@ export class FreeJumps {
     // (même en comptant le petit moment où l'appel reste valable, il serait encore trop loin)
     if (view.u + pl.speed * 0.45 < LOG.early && this.time - (this.earlyAt ?? -99) > 2) {
       this.earlyAt = this.time;
-      this.game.ui.toast(t('fj_early', { m: Math.round(-view.u) }), 2200);
+      this.hud?.say(t('fj_early', { m: Math.round(-view.u) }), { ms: 2200 });
     }
   }
 
@@ -213,7 +214,7 @@ export class FreeJumps {
     // (le premier galop à la ferme, sans avoir encore sauté : où sont les troncs)
     if (v >= LOG.minSpeed && !this.whereHint && !(g.profile.stats?.freeJumps > 0)) {
       this.whereHint = true;
-      g.ui.toast(t('fj_where', { n: this.logs.length }), 7000);
+      g.ui.toast(t('fj_where', { n: this.logs.length }), 7000, RIDE_TIP);
     }
     for (const o of this.logs) {
       const view = logView(o, p.x, p.z, pl.heading);
@@ -248,7 +249,7 @@ export class FreeJumps {
     for (const x of this.logs) x.prev = null;
     this.wantAt = -99;
     e.emit('😨', 1.5);
-    g.ui.toast(t('fj_refuse', { name: e.data.name, g: e.data.sex }), 5000);
+    this.hud?.say(t('fj_refuse', { name: e.data.name, g: e.data.sex }), { ms: 4000 });
   }
 
   start(o, heading, r) {

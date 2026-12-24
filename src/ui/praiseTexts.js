@@ -5,7 +5,7 @@ export const PRAISE_FR = {
   pr_btn: 'Bravo !',
   pr_btnCalm: 'Rassure-le',
   pr_btnCalm_f: 'Rassure-la',
-  pr_btnHelp: 'Gratte-lui le garrot (ou Espace)',
+  pr_btnHelp: 'Gratte-lui le garrot',
   pr_tip: '🤚 Il adore les gratouilles au garrot : les chevaux se grattent là entre eux.',
   pr_tip_f: '🤚 Elle adore les gratouilles au garrot : les chevaux se grattent là entre eux.',
   pr_fav: '💖 Son coin préféré !',
@@ -22,7 +22,7 @@ export const PRAISE_FR = {
 export const PRAISE_EN = {
   pr_btn: 'Well done!',
   pr_btnCalm: 'Calm them',
-  pr_btnHelp: 'Scratch their withers (or Space)',
+  pr_btnHelp: 'Scratch their withers',
   pr_tip: '🤚 They love a scratch on the withers: horses scratch each other there.',
   pr_fav: '💖 Their favourite spot!',
   pr_calm: '💚 You reassure them: they calm down.',

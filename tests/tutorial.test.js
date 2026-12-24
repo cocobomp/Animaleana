@@ -4,6 +4,7 @@ import {
   TUTORIAL_STEPS, updateTutorial, noteEvent, tutorialStep, skipTutorial, restartTutorial,
   questGuide, questBlock, followBlock, QUEST_GUIDE, stepNumber,
   followQuest, updateFollow, noteFollowEvent, followView, stopFollow, QUEST_STEPS, FOLLOW_STEPS, stepWindow,
+  fastUntil,
 } from '../src/sim/tutorial.js';
 import { OBJECTIVES } from '../src/sim/objectives.js';
 import { createAnimal } from '../src/sim/animal.js';
@@ -229,6 +230,20 @@ describe('suivre une quête', () => {
     expect(followView(p, OBJECTIVES).current.id).toBe('goTravel');
     stopFollow(p);
     expect(followView(p, OBJECTIVES)).toBeNull();
+  });
+});
+
+describe('le temps accéléré pour une étape reprend sa vitesse normale', () => {
+  it('tant que l\'étape demande ⏩, il file ; une fois faite, trois secondes pour le voir, puis retour à la normale', () => {
+    let until = fastUntil(0, true, 1000);
+    expect(until).toBe(Infinity);
+    until = fastUntil(until, false, 5000); // (⏩ touché : l'étape suivante)
+    expect(until).toBe(8000);
+    expect(fastUntil(until, false, 6000)).toBe(8000); // (l'heure du retour ne recule pas)
+  });
+
+  it('accéléré tout seul, hors du guide : le jeu n\'y touche pas', () => {
+    expect(fastUntil(0, false, 1000)).toBe(0);
   });
 });
 

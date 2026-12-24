@@ -2,10 +2,13 @@
 // - iconEl(nom) : une icône seule ; withIcons(texte) : le texte, ses emoji connus remplacés par leur icône.
 // - installIcons : h() (src/ui/dom.js) et les textes posés autrement (textContent) passent par withIcons. L'emoji reste
 //   dans la page, invisible : textContent, la recherche d'un bouton par son texte et les tests ne changent pas.
+// - Au même endroit, la typographie française : l'espace devant « ! ? : ; » devient insécable (nbsp), pour qu'aucun de ces
+//   signes ne commence une ligne. Les textes du jeu gardent de simples espaces.
 // - Un emoji sans icône reste tel quel (drapeaux, objets d'un mini-jeu…). Sans installIcons (tests), rien ne change.
 
 import { setTextMaker } from './dom.js';
 import { ICON_SHAPES } from './iconShapes.js';
+import { nbsp } from './minigames/frame.js';
 import { t } from '../i18n.js';
 
 /** Icône → les emoji qu'elle remplace. */
@@ -13,7 +16,7 @@ const EMOJI_OF = {
   coin: '🪙 💰', star: '⭐ 🌟', spark: '✨ 🎉 🎊', target: '🎯', trophy: '🏆', medal: '👑 🏅 🎖️ 🥇 🥈 🥉', gift: '🎁', flag: '🏁 🚩 🎈',
   heart: '❤️ ❤️‍🩹 💚 💛 💞 💕 💖 💗 💙', flame: '🔥', bolt: '⚡',
   horse: '🐴 🐎 🏇 🎠', dog: '🐕 🐶 🦮 🐩', cat: '🐱 🐈 🐈‍⬛', rabbit: '🐰 🐇', hen: '🐔 🐓', sheep: '🐑 🐐', cow: '🐄 🐮', paw: '🐾', ribbon: '🎀 🏵️',
-  brush: '🧽', palette: '🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🤕 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
+  brush: '🧽', palette: '🎨', broom: '🧹 💩', drop: '💧 💦 🚿 ⛲', wheat: '🌾', bowl: '🍖 🥣 🍽️', steth: '🩺', bandage: '🩹', thermo: '🤒 🌡️', syringe: '💉', scissors: '✂️', bubbles: '🧼 🧴',
   home: '🏠 🏡 🏚️', tractor: '🚜', build: '🏗️ ⚒️ 🔨 🔧 🛠️', fence: '🚧', tools: '🧰', tree: '🌳 🌲', leaf: '🌱 🌿 🍀', tent: '🎪', bed: '🛏️', door: '🚪',
   van: '🚐 🚙 🚚', car: '🚗', plane: '✈️', compass: '🧭', map: '🗺️', pin: '📍 📌',
   check: '✓ ✔️', checkbox: '✅', square: '⬜', alert: '⚠️ ❗ 🆘', info: 'ℹ️', help: '❓', lock: '🔒', close: '❌ ✖️ ✕', plus: '➕', minus: '➖',
@@ -22,7 +25,7 @@ const EMOJI_OF = {
   briefcase: '💼', cap: '🎓', shirt: '👕', gear: '⚙️', user: '👤 🧑 🧒 🧍 🧑‍🌾 👩‍🌾 👨‍🌾 🧑‍🏫 👩‍🏫 🧑‍⚕️', cowboyHat: '🤠', barrel: '🛢️', link: '🤝', strength: '💪', ear: '👂', apple: '🍎 🥕 🍪', egg: '🥚', letters: '🔤', image: '🖼️', trunk: '🪵', gait1: '🐢', users: '👥 👪 🏷️', chat: '💬', mail: '💌', hand: '✋ 🤚 🤲 👋', point: '👉', pointUp: '👆', pointDown: '👇', pointLeft: '👈', thumb: '👍',
   eye: '👀 👁️', search: '🔍', camera: '📷 📸', video: '🎥 🎬', bulb: '💡 🔦', bell: '🔔', sound: '🔊 🔉 🔈 🎵', mute: '🔇', horn: '📣', save: '💾', folder: '📂 📁', box: '📦 🧳 🧻', basket: '🧺', trash: '🗑️',
   cart: '🛒 🛍️', phone: '📱', offline: '📴', keyboard: '⌨️', mouse: '🖱️', robot: '🤖', scale: '⚖️', swap: '⇄', walk: '🚶', run: '🏃 🤸',
-  smile: '😄 😀 😊 😌 🙂 😋', neutral: '😮‍💨 😐 😕', sad: '😣 💢 😢 😟 😞 😨', sun: '☀️ 🏖️', sunset: '🌅 🌇', cloud: '☁️ ⛅', rain: '🌧️ 🌦️', storm: '⛈️ 🌩️', snow: '❄️ 🌨️', fog: '🌫️', moon: '🌙 💤', wind: '💨',
+  smile: '😄 😀 😊 😌 🙂 😋', neutral: '😮‍💨 😐 😕', sad: '😣 💢 😢 😟 😞 😨 🤕', sun: '☀️ 🏖️', sunset: '🌅 🌇', cloud: '☁️ ⛅', rain: '🌧️ 🌦️', storm: '⛈️ 🌩️', snow: '❄️ 🌨️', fog: '🌫️', moon: '🌙 💤', wind: '💨',
 };
 
 const NAME = new Map();
@@ -36,6 +39,8 @@ for (const [name, list] of Object.entries(EMOJI_OF)) {
 const PATTERN = new RegExp(`(?<!\\u200D)(?:${[...NAME.keys()].sort((a, b) => b.length - a.length).join('|')})(?![\\uFE0F\\u200D\\u{1F3FB}-\\u{1F3FF}])`, 'gu');
 const ELEMENT = 'i-ico';
 const GROUP = 'i-txt';
+const TIGHT = 'i-nb'; // (jamais coupé par un retour à la ligne)
+const FIRST_MARK = /^\u00a0?[!?:;».,…)]+/;
 
 /** Le nom de l'icône d'un emoji (null s'il n'en a pas). */
 export const iconName = (emoji) => NAME.get(emoji) ?? null;
@@ -69,11 +74,31 @@ export function iconEl(name, glyph = '') {
   return el;
 }
 
+/** Les nœuds d'un texte découpé. Le signe qui suit une icône (« 🤕 ! ») est tenu avec elle : il partait seul à la ligne. */
+function partNodes(parts) {
+  const nodes = [];
+  for (const { name, emoji, text } of parts) {
+    if (name) {
+      nodes.push(iconEl(name, emoji));
+      continue;
+    }
+    const mark = nodes.length ? text.match(FIRST_MARK)?.[0] ?? '' : '';
+    if (mark) {
+      const tight = document.createElement(TIGHT);
+      tight.append(nodes.pop(), document.createTextNode(mark));
+      nodes.push(tight);
+    }
+    if (text.length > mark.length) nodes.push(document.createTextNode(text.slice(mark.length)));
+  }
+  return nodes;
+}
+
 /** Un texte prêt à poser : un nœud (les emoji connus en icônes ; texte et icônes tenus ensemble dans un groupe). */
-export function withIcons(text) {
+export function withIcons(raw) {
+  const text = nbsp(raw);
   const parts = splitIcons(text);
   if (!parts) return document.createTextNode(text);
-  const nodes = parts.map((p) => (p.name ? iconEl(p.name, p.emoji) : document.createTextNode(p.text)));
+  const nodes = partNodes(parts);
   if (nodes.length === 1) return nodes[0];
   const group = document.createElement(GROUP);
   group.append(...nodes);
@@ -95,8 +120,10 @@ const SKIP = new Set(['I-ICO', 'SCRIPT', 'STYLE', 'TEXTAREA', 'OPTION', 'TITLE']
 
 function swapText(node) {
   const parent = node.parentNode;
-  if (!parent || SKIP.has(parent.nodeName) || !splitIcons(node.data)) return;
-  parent.replaceChild(withIcons(node.data), node);
+  if (!parent || SKIP.has(parent.nodeName)) return;
+  const text = nbsp(node.data);
+  if (splitIcons(text)) parent.replaceChild(withIcons(text), node);
+  else if (text !== node.data) node.data = text;
 }
 
 function swapTree(root) {

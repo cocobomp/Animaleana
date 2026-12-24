@@ -66,12 +66,11 @@ describe('un seul registre des métiers', () => {
     expect(t('title')).toBe('La ferme à Madichelle');
   });
 
-  it('les pastilles d\'état repliées ont leurs textes', () => {
+  it('la pastille d\'état suivante (« +3 ») a son texte', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
       expect(t('statusMore', { n: 3 })).toMatch(/3/);
-      expect(t('statusLess')).not.toBe('statusLess');
     }
     setLang('fr');
   });

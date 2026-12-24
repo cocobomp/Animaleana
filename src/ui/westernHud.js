@@ -4,6 +4,7 @@ import './western.css';
 
 import { getLang, t } from '../i18n.js';
 import { h } from './dom.js';
+import { nbsp } from './minigames/frame.js'; // (typographie française, comme à l'affichage : sinon le texte est récrit à chaque image)
 
 const NOTE_MS = 1700;
 
@@ -94,7 +95,7 @@ export class WesternHud {
     button.addEventListener('contextmenu', (e) => e.preventDefault());
     this.hud.mainEl.replaceChildren(button);
     const set = ({ label: next, ready = false, disabled = false, hidden = false, power = 0 }) => {
-      if (next !== undefined && text.textContent !== next) text.textContent = next;
+      if (next !== undefined && text.textContent !== nbsp(next)) text.textContent = nbsp(next);
       button.classList.toggle('ready', ready);
       if (button.disabled !== disabled) button.disabled = disabled;
       if (button.hidden !== hidden) button.hidden = hidden;

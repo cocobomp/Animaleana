@@ -137,6 +137,7 @@ export function openJourney(ui, flow) {
 }
 
 export function closeJourney(ui) {
+  document.body.classList.remove('trip-report');
   if (!ui.tripEl) return;
   ui.tripEl.hidden = true;
   ui.tripEl.replaceChildren();
@@ -425,8 +426,8 @@ export function showReport(ui, flow, report) {
       report.animals.length ? h('span', { class: 'chip' }, t('trip_reportCare', { n: report.cares })) : null),
     report.animals.length ? h('ul', { class: 'trip-rep-list' }, lines) : h('p', {}, t('trip_rep_none')),
     luggageLine(report),
-    (report.tips ?? []).map((k) => tipBox(k)),
-    h('button', { class: 'primary big', onClick: () => flow.close() }, 'OK')));
+    tipBox(report.tip),
+    h('div', { class: 'trip-foot' }, h('button', { class: 'primary big', onClick: () => flow.close() }, 'OK'))));
 }
 
 /** Le coffre est arrivé avec nous : ce qu'on a emporté (utilisable ici), le reste est à la maison. */

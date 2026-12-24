@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { h, safeInsets } from '../ui/dom.js';
+import { nbsp } from '../ui/minigames/frame.js'; // (typographie française, comme à l'affichage : sinon le texte est récrit à chaque image)
 import { t, getLang } from '../i18n.js';
 import {
   STRUCTURES, CORE_ITEMS, RESIZABLE_CORE, BOUNDS, coreRect, coreRects, footprintOf, apron, isEnclosure, EQUIP_SIZE, capacityOf,
@@ -355,7 +356,7 @@ export class ConstructionView {
       if (!this.check.ok) lines.push(`⛔ ${this.reasonText(this.check)}`);
       else if (this.costText()) lines.push(this.costText());
     }
-    const text = lines.join(' · ');
+    const text = nbsp(lines.join(' · '));
     this.tag.hidden = !lines.length || !!this.game.mgmt.build.active;
     if (this.tag.textContent !== text) {
       this.tag.textContent = text;

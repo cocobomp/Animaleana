@@ -20,13 +20,14 @@ import { earn, isSandbox } from '../sim/profile.js';
 import {
   tutorialStep, stepNumber, noteEvent, updateTutorial, skipTutorial, restartTutorial,
   questGuide, followBlock, TUTORIAL_REWARD,
-  followQuest, stopFollow, noteFollowEvent, updateFollow, followView, stepWindow,
+  followQuest, stopFollow, noteFollowEvent, updateFollow, followView, stepWindow, fastUntil,
 } from '../sim/tutorial.js';
 import {
   trackerQuest, questKind, storyView, joinQuest, leaveQuest, resumeChapter, chapterEnd, joinedQuests, canFollow, questState, STORY, MAX_JOINED,
   activeQuests, nextQuest, holdFollow, heldFollow, setFront, passQuest, resumeAside as resumeAsideQuest, mainQuest,
 } from '../sim/quests.js';
 import { hintText, blockText, shortBlockText, feedIcon } from './quests.js';
+import { bareName, buttonName } from './wording.js'; // un titre ou un bouton repris dans une phrase
 import { questTuck } from './questTuck.js'; // 📱 il se range tout seul en pastille
 import { NoticeQueue } from './questNotices.js'; // les petits mots du guide, qui attendent qu'aucune fenêtre ne soit ouverte
 import { ringSpot } from './ringSpot.js'; // où poser le cercle et le doigt
@@ -38,6 +39,7 @@ import { readHand } from './handedness.js'; // 🤚 où est le joystick
 import { offeredSpeciesIds } from '../sim/species.js'; // (ferme sans chevaux : le premier animal n'est pas un cheval)
 import { farmTextKey } from './farmKindsTexts.js';
 import { hudMoreBox } from './phoneHud.js'; // 📱 le détail du temps déplié sous la barre du haut
+import { layoutPhoneTop, layoutWideTop } from './topStack.js'; // une carte et un message court à la fois
 
 const GUIDE = '🐶';
 /** Nom d'une quête (« Adopte {n} espèces… » : le total suit les espèces proposées). */
@@ -53,6 +55,12 @@ const keepLast = (s) => s.replace(/\s+(\S+)\s*$/u, '\u00a0$1');
 // Texte de la bulle : en plus, « » ! ? : ; restent collés à leur mot (« touche « / Adopter » ! » se coupait
 // après le guillemet ouvrant, sur téléphone).
 const bubbleText = (s) => keepLast(nbsp(s));
+
+/** Une fenêtre à lire ou à remplir : son bouton, par son vrai nom (« Super ! », « Commencer »…). Sans bouton principal : rien. */
+function modalHint(modal) {
+  const ok = buttonName(modal.querySelector('button.primary'));
+  return ok ? t(modal.querySelector('input') ? 'tuto_hint_modal' : 'tuto_hint_modalOk', { ok }) : '';
+}
 
 /** Au doigt : « pousse le joystick, en bas à droite » (ou à gauche, src/ui/handedness.js) ; joystick caché : le sol. */
 function touchMoveKey(ui) {
@@ -152,6 +160,7 @@ export class Tutorial {
     this.questFocus = null;
     this.animalId = null;
     this.trackerKey = '';
+    this.fastUntil = 0; // (l'heure de rendre au temps sa vitesse normale : giveTimeBack)
     this.recent = null; // le suivi arrêté avec ✋ (🧭 sur la même quête reprend à la même étape)
     this.questBubble = null;
     this.notices.clear();
@@ -220,6 +229,7 @@ export class Tutorial {
       if (r?.completed.length) this.cheer();
     }
     const step = tutorialStep(p.tutorial);
+    let target = step?.target;
     if (step?.id !== this.stepId) this.enterStep(step);
     if (step && this.ui.minigameOpen) {
       // Un mini-jeu a tout l'écran : la bulle (« touche 🍖 Nourrir ») cachait sa consigne et son ✕,
@@ -239,12 +249,25 @@ export class Tutorial {
       if (this.questBubble) this.renderQuestBubble();
       else if (n) this.renderQuestBubble(n);
       else this.hideQuestBubble();
-      if (p.questFollow) this.updateFollowing();
+      if (p.questFollow) target = this.updateFollowing();
       else this.updateQuestFocus();
     }
+    this.giveTimeBack(target);
     this.renderTracker();
     this.moveToasts();
+    this.ui.nextToast(); // (un message qui attendait la place de la carte)
     this.placeRing(); // aussi ici : sur un appareil lent, les images 3D peuvent être rares
+  }
+
+  /** L'étape qui demandait ⏩ est faite : le temps revient à sa vitesse normale (il filait à ×3 jusqu'au soir). */
+  giveTimeBack(target) {
+    const now = performance.now();
+    const until = fastUntil(this.fastUntil ?? 0, target?.id === 'timeFast', now);
+    const isOver = until > 0 && now >= until;
+    this.fastUntil = isOver ? 0 : until;
+    if (!isOver) return;
+    if (this.game.timeScale > 1) this.game.setTimeScale(1);
+    if (isNarrow()) this.ui.toggleTime(false); // (les commandes dépliées pour montrer ⏩ se replient)
   }
 
   enterStep(step) {
@@ -354,7 +377,7 @@ export class Tutorial {
     const why = this.targetWhy;
     // (le menu ouvert n'est pas un message à lire : le cercle y montre le bouton)
     if (this.ui.modalOpen && this.ui.modal.querySelector('.more-sheet')) return '';
-    if (this.ui.modalOpen) return t(this.ui.modal.querySelector('input') ? 'tuto_hint_modal' : 'tuto_hint_modalOk');
+    if (this.ui.modalOpen) return modalHint(this.ui.modal);
     if (why) return t(`tuto_hint_${why}`, params);
     if (step.id === 'end' && this.profile.mode === 'manage') return t(tutoKey('tuto_end_money'), params);
     // 📱 Téléphone : une seule phrase dans la bulle ; il ne reste que l'aide qui débloque (plus haut) et le mot de la fin.
@@ -384,7 +407,7 @@ export class Tutorial {
           (sel ? this.bubble.querySelector(`button${sel}`) : null)?.focus({ preventScroll: true });
         });
       }
-      this.bubble.classList.remove('quest-bubble', 'menu-open'); // (la bulle servait peut-être à une quête)
+      this.bubble.classList.remove('quest-bubble', 'is-note', 'menu-open'); // (la bulle servait peut-être à une quête)
       const canSkip = step.id !== 'end';
       const skipLabel = step.id === 'welcome' ? t('tuto_skipAll') : t('tuto_skip');
       // 📱 Téléphone (src/ui/phone.css) : « 1/12 » en petit et « ⋯ », qui déplie Passer ; plus de rangée de tirets.
@@ -425,7 +448,7 @@ export class Tutorial {
   }
 
   sheetButton(label) {
-    return [...this.ui.panelEl.querySelectorAll('.big-action')].find((b) => b.querySelector('b')?.textContent === label) ?? null;
+    return [...this.ui.panelEl.querySelectorAll('.big-action')].find((b) => nbsp(b.querySelector('b')?.textContent) === nbsp(label)) ?? null;
   }
 
   closeBtn() {
@@ -434,7 +457,7 @@ export class Tutorial {
 
   /** Premier bouton utilisable sous un titre de la fiche (ex. « Tours », « Avoir des bébés »). */
   sectionButton(titleKey) {
-    const h3 = [...this.ui.panelEl.querySelectorAll('h3')].find((x) => x.textContent === t(titleKey));
+    const h3 = [...this.ui.panelEl.querySelectorAll('h3')].find((x) => nbsp(x.textContent) === nbsp(t(titleKey)));
     let el = h3?.nextElementSibling;
     while (el && el.tagName !== 'H3') {
       const b = el.querySelector?.('button:not([disabled])');
@@ -872,82 +895,23 @@ export class Tutorial {
     return this.trackerBox;
   }
 
-  /**
-   * Place ce qui s'affiche en haut de l'écran.
-   * - Le suivi de quête se pose contre son bord (placeTracker) ; ce qui passerait dessus va juste en dessous.
-   * - Ordinateur : la bulle sous la carte d'infos (en haut à gauche), le reste via le CSS. Tablette (au doigt) :
-   *   le CSS met aussi en haut le bandeau d'événement et les pastilles d'état ; dans la colonne du suivi, ils
-   *   passent sous lui (et les messages sous eux).
-   * - Téléphone : rien ne doit recouvrir la barre du haut ni ses boutons. Sous le bloc HUD + outils, on empile
-   *   la bulle du guide, le bandeau d'événement, les pastilles d'état, l'aide puis les messages.
-   *   Quand une fenêtre (fiche) est ouverte, elle commence sous la bulle (renderTracker range le suivi).
-   */
+  /** Place ce qui s'affiche en haut de l'écran : une carte et un message court à la fois (src/ui/topStack.js). */
   layoutTop() {
-    const ui = this.ui;
-    const hud = ui.hud;
-    const panel = ui.panelEl;
-    const ev = document.getElementById('ev-banner');
-    const stacked = [ev, ui.statusBar, ui.help, ui.toasts];
-    // Remet un élément à sa place CSS (top ET bottom : #help a un `bottom` dans le CSS).
-    const reset = (el) => { if (el && (el.style.top || el.style.bottom)) { el.style.top = ''; el.style.bottom = ''; } };
-    // Un élément dans la même colonne que le suivi de quête ?
-    const besideSide = (side, r) => !!side && r.width > 0 && r.left < side.right && r.right > side.left;
-    if (!isNarrow() || hud.hidden) {
-      const info = hud.querySelector('.hud-info');
-      const base = info ? info.getBoundingClientRect().bottom : 148;
-      this.bubble.style.top = `${Math.round(base + 12)}px`;
-      const side = this.placeTracker();
-      reset(ui.help);
-      // Au doigt (tablette), le bandeau d'événement et les pastilles d'état sont en haut (CSS, `top`) : dans la colonne
-      // du suivi, ils se posent sous lui. À la souris, ils sont en bas de l'écran : rien à faire.
-      const topped = matchMedia('(pointer: coarse)').matches;
-      let low = side; // le bas de ce qui est déjà posé dans la colonne du suivi
-      for (const el of [ev, ui.statusBar]) {
-        if (!el) continue;
-        const top = topped && !el.hidden && besideSide(low, el.getBoundingClientRect()) ? `${Math.round(low.bottom + 8)}px` : '';
-        if (el.style.top !== top) el.style.top = top;
-        if (el.style.bottom) el.style.bottom = '';
-        const b = top ? el.getBoundingClientRect() : null;
-        if (b?.height > 0) low = { left: Math.min(low.left, b.left), right: Math.max(low.right, b.right), top: low.top, bottom: b.bottom };
-      }
-      // Les messages (au milieu, en haut) passent dessous si la fenêtre est trop étroite pour les deux.
-      const toasts = ui.toasts;
-      const top = besideSide(low, toasts.getBoundingClientRect()) ? `${Math.round(low.bottom + 8)}px` : '';
-      if (toasts.style.top !== top) toasts.style.top = top;
-      if (toasts.style.bottom) toasts.style.bottom = '';
-      if (panel.style.maxHeight) panel.style.maxHeight = '';
-      return;
-    }
-    let y = hud.getBoundingClientRect().bottom + 6;
-    let side = null;
-    const more = hudMoreBox(hud); // 📱 le détail du temps, déplié par-dessus la scène
-    const place = (el, gap = 6) => {
-      if (!el || el.hidden) return;
-      // Dans la colonne du suivi de quête, ou du détail du temps déplié : on commence juste dessous.
-      // (rien d'affiché dedans pour l'instant — pastilles d'état effacées à cheval — : aussi, sinon elles revenaient
-      // derrière le suivi de quête)
-      const at = el.getBoundingClientRect();
-      const isEmpty = el === ui.statusBar && at.width === 0;
-      for (const box of [side, more]) {
-        if ((besideSide(box, at) || (isEmpty && !!box)) && y < box.bottom + gap) y = box.bottom + gap;
-      }
-      const top = `${Math.round(y)}px`;
-      if (el.style.top !== top) el.style.top = top;
-      // Posé par le haut seulement : un `bottom` venu du CSS l'étirerait jusqu'en bas de l'écran.
-      if (el.style.bottom !== 'auto') el.style.bottom = 'auto';
-      // (la bulle : sa vraie place, sans son animation d'entrée, voir bubbleBox)
-      const r = el === this.bubble ? this.bubbleBox() : el.getBoundingClientRect();
-      if (r?.height > 0) y = r.bottom + gap;
-    };
-    place(this.bubble);
-    side = this.placeTracker();
-    // La fiche ouverte commence sous la bulle (sinon elle cacherait le bouton ✕ que le guide montre).
-    const panelOpen = !!ui.panel && !panel.hidden;
-    const maxH = panelOpen && !this.bubble.hidden ? `${Math.max(Math.round(window.innerHeight * 0.4), Math.round(window.innerHeight - y))}px` : '';
-    if (panel.style.maxHeight !== maxH) panel.style.maxHeight = maxH;
-    // Les messages viennent en dernier ; fenêtre ouverte, ils se posent entre la barre du haut et la fenêtre
-    // (ils peuvent déborder sur son titre quelques secondes, jamais sur les boutons du haut).
-    for (const el of stacked) place(el);
+    if (isNarrow() && !this.ui.hud.hidden) layoutPhoneTop(this);
+    else layoutWideTop(this);
+  }
+
+  /**
+   * Téléphone : ce message (déjà dans #toasts) doit-il attendre que la carte affichée s'en aille ? Pressé, il prend sa
+   * place le temps de le lire ; celle d'un événement aussi (elle reste des minutes).
+   */
+  hasNoRoomFor(toast, isUrgent) {
+    if (!this.profile || !isNarrow() || this.ui.hud.hidden) return false;
+    const card = layoutPhoneTop(this, { isTrial: true });
+    if (!card) return false;
+    if (!isUrgent && card !== 'event') return true;
+    toast.classList.add('urgent');
+    return false;
   }
 
   moveToasts() {
@@ -1169,7 +1133,7 @@ export class Tutorial {
     // Devenue impossible (plus assez d'argent pour le voyage…) : on ne guide plus, le suivi dit ce qu'il faut d'abord.
     if (followBlock(p.questFollow.id, p)) {
       this.applyTarget({});
-      return;
+      return null;
     }
     const r = updateFollow(p, OBJECTIVES, this.context());
     if (r?.questDone) {
@@ -1177,16 +1141,16 @@ export class Tutorial {
       this.releaseMarker();
       // (le chapitre en cours — un chapitre suivi et pas passé — : le guide fête sa fin et annonce le suivant,
       // chapterDone ; pas deux messages)
-      if (!STORY.includes(r.id) || questState(p).skipped.includes(r.id)) this.ui.toast(`🏆 ${t('quest_followDone', { name: questTitle(p, r.id) })}`, 5000);
-      return;
+      if (!STORY.includes(r.id) || questState(p).skipped.includes(r.id)) this.ui.toast(`🏆 ${t('quest_followDone', { name: bareName(questTitle(p, r.id)) })}`, 5000);
+      return null;
     }
     if (r?.stepDone) {
       const v = followView(p, OBJECTIVES);
       if (v?.current) this.ui.toast(`✅ → 👉 ${this.stepLabel(v.current.id)}`, 3500);
     }
-    const v = followView(p, OBJECTIVES);
-    const res = this.resolve(v?.current?.target);
-    this.applyTarget(res);
+    const target = followView(p, OBJECTIVES)?.current?.target;
+    this.applyTarget(this.resolve(target));
+    return target;
   }
 
   // --- « Montre-moi » et la bulle de la quête
@@ -1277,17 +1241,19 @@ export class Tutorial {
     const p = this.profile;
     if (!p) return;
     const end = chapterEnd(r);
-    const text = `${t('qj_chapterDone', { name: questTitle(p, id) })}${reward ? ` ${reward}` : ''}`;
+    const text = `${t('qj_chapterDone', { name: bareName(questTitle(p, id)) })}${reward ? ` ${reward}` : ''}`;
     // (le premier concours fini : la partie 2 de l'histoire commence)
     let n;
     if (end.kind === 'next' && id === 'actvCompete1') n = { emoji: '📖', text, hint: `${t('qj_part2')} ${t('qj_nextChapter', { name: questTitle(p, end.next) })}`, follow: end.next };
     else if (end.kind === 'next') n = { emoji: '⭐', text, hint: t('qj_nextChapter', { name: questTitle(p, end.next) }), follow: end.next };
     else if (end.kind === 'finished') n = { emoji: '🎉', text, hint: t('qj_storyFinished'), journal: true };
     else n = { emoji: '⭐', text, hint: t('qj_skippedLeft', { n: end.n }), journal: true };
+    n.short = `${t('qj_chapterShort')}${reward ? ` ${reward}` : ''}`; // (📱 la bulle, sans le nom : elle dit surtout la suite)
     // (le petit mot pas encore vu qui annonçait ce chapitre-ci : fini pendant la balade, il ne dit plus rien)
     this.notices.drop((x) => x.follow === id);
-    if (!this.active && this.riding()) this.ui.toast(isNarrow() ? `${n.emoji} ${text}` : `${n.emoji} ${text} ${n.hint}`, 8000);
-    else if (!this.active && this.busy()) this.ui.toast(`⭐ ${text}`, 5000);
+    const news = { rank: 'alert', topic: 'chapter' }; // (la bulle, quand elle vient, le remplace : renderQuestBubble)
+    if (!this.active && this.riding()) this.ui.toast(isNarrow() ? `${n.emoji} ${text}` : `${n.emoji} ${text} ${n.hint}`, 8000, news);
+    else if (!this.active && this.busy()) this.ui.toast(`⭐ ${text}`, 5000, news);
     this.notice(n);
   }
 
@@ -1330,8 +1296,8 @@ export class Tutorial {
       // (🧭 seulement si le chapitre suivant est possible : sinon il dira lui-même ce qu'il faut d'abord)
       if (n.follow && questKind(p, n.follow) !== 'done' && !blockText(p, n.follow)) buttons.push(btn(`🧭 ${t('quest_follow')}`, () => this.startFollow(n.follow), 'primary'));
       if (n.journal) buttons.push(journal());
-      buttons.push(btn('OK', () => this.closeQuestBubble(), n.follow || n.journal ? '' : 'primary'));
-      parts = { emoji: n.emoji, label: '', title: n.text, lines: n.hint ? [h('p', { class: 'tuto-hint' }, bubbleText(n.hint))] : [], buttons };
+      buttons.push(btn('OK', () => this.closeQuestBubble(), n.follow || n.journal ? 'qb-ok' : 'primary'));
+      parts = { emoji: n.emoji, label: '', title: (isNarrow() && n.short) || n.text, lines: n.hint ? [h('p', { class: 'tuto-hint' }, bubbleText(n.hint))] : [], buttons };
     } else {
       const id = b.id;
       const kind = questKind(p, id);
@@ -1403,6 +1369,8 @@ export class Tutorial {
           h('div', { class: 'qb-actions' }, parts.buttons)),
       );
       this.bubble.classList.add('quest-bubble');
+      this.bubble.classList.toggle('is-note', !!b.notice);
+      if (b.notice) this.ui.dropToasts((opts) => opts.topic === 'chapter'); // (le message disait la même chose)
     }
     this.bubble.hidden = false;
     this.layoutTop();

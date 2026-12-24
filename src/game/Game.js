@@ -133,6 +133,7 @@ import { ManagementView } from './ManagementView.js';
 import { openStructure } from '../ui/construction.js';
 import { runMenuKey } from '../ui/controls.js'; // ⌨️ J le journal, P la pause, H les touches, Échap le menu
 import { isDesk } from '../ui/dom.js';
+import { RIDE_TIP } from '../ui/toastQueue.js'; // 💬 un conseil qui ne vaut qu'en selle
 import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépare… » pendant warmUp
 import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
 import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte graphique rendue quand elle ne sert plus
@@ -146,7 +147,7 @@ import './Dressage.js'; // séances de dressage (s'enregistrent dans Activities)
 import './Vaulting.js'; // 🤸 voltige (s'enregistre dans Activities)
 import './western/index.js'; // 🤠 western : tonneaux, lasso, country (idem)
 import { Marker } from './Marker.js';
-import { Arrivals } from './arrivals.js'; // les visiteurs des métiers arrivent chacun leur tour
+import { Arrivals, isBadTime } from './arrivals.js'; // les visiteurs des métiers arrivent chacun leur tour
 import { Emitter } from './emitter.js'; // petit système d'événements (on / emit)
 import { audio } from './audio.js'; // sons synthétisés : voix, pas, ambiance, interface
 import { Groomer } from './Groomer.js'; // métier Toiletteur : salon, clients et leurs animaux
@@ -304,7 +305,7 @@ export class Game {
     this.tasks = new TaskQueue(this);
     this.interiors = new Interiors(this);
     this.events = new Events(this);
-    this.arrivals = new Arrivals({ clock: () => this.profile?.clock ?? 0, isQuiet: () => !!this.town?.active }); // (avant les métiers qui l'utilisent)
+    this.arrivals = new Arrivals({ clock: () => this.profile?.clock ?? 0, isQuiet: () => isBadTime(this) }); // (avant les métiers qui l'utilisent)
     this.clients = new Clients(this); // visiteurs, animaux confiés, métiers
     this.activities = new Activities(this);
     this.freeJumps = new FreeJumps(this); // ⤴️ les troncs du chemin de balade
@@ -818,15 +819,15 @@ export class Game {
       const m = this.player.mount?.data;
       if (!m) return;
       if (why === 'tired' || why === 'exhausted') this.ui.toast(t(`ride_${why}`, { name: m.name, g: m.sex }), 4500);
-      else if (why === 'graze') this.ui.toast(t('ride_graze', { name: m.name, g: m.sex }), 6000);
-      else if (why === 'sitTrot') this.ui.toast(t('ride_sitTrot', { name: m.name, g: m.sex }), 6000);
+      else if (why === 'graze') this.ui.toast(t('ride_graze', { name: m.name, g: m.sex }), 6000, RIDE_TIP);
+      else if (why === 'sitTrot') this.ui.toast(t('ride_sitTrot', { name: m.name, g: m.sex }), 6000, RIDE_TIP);
       // 🐢 la détente (src/sim/warmup.js) : dit les premières fois seulement
       else if (why === 'cold' || why === 'warm') {
         const k = why === 'cold' ? 'warmTipCold' : 'warmTipOk';
         const n = this.profile[k] ?? 0;
         if (n < 3) {
           this.profile[k] = n + 1;
-          this.ui.toast(t(`ride_${why}`, { name: m.name, g: m.sex }), why === 'cold' ? 6500 : 3500);
+          this.ui.toast(t(`ride_${why}`, { name: m.name, g: m.sex }), why === 'cold' ? 6500 : 3500, RIDE_TIP);
         }
       }
       else if (why === 'spook') {
@@ -1618,8 +1619,8 @@ export class Game {
   }
 
   handleEvents(a, events) {
-    if (events.includes('sick')) this.ui.toast(t(a.lame?.cause === 'abscess' ? 'gotAbscess' : 'gotSick', { name: a.name, g: a.sex }), 6000);
-    if (events.includes('lame')) this.ui.toast(t('gotLame', { name: a.name, g: a.sex }), 7000);
+    if (events.includes('sick')) this.ui.toast(t(a.lame?.cause === 'abscess' ? 'gotAbscess' : 'gotSick', { name: a.name, g: a.sex }), 6000, { rank: 'alert' });
+    if (events.includes('lame')) this.ui.toast(t('gotLame', { name: a.name, g: a.sex }), 7000, { rank: 'alert' });
     if (events.includes('died') && deathAllowed(this)) this.animalDied(a);
     else vitalEvents(this, a, events); // 🌱/🔥 alertes, doyen à la retraite, mort en Hardcore (src/game/vitals.js)
   }
@@ -1874,7 +1875,7 @@ export class Game {
           continue;
         }
         const msg = o.kind === 'quest' ? t('questDone', { name }) : t('achievementDone', { name });
-        this.ui.toast(reward ? `${msg} ${reward}` : msg, 5000);
+        this.ui.toast(reward ? `${msg} ${reward}` : msg, 5000, { rank: 'alert' });
       }
     }
     this.saveAcc += dt;
@@ -2769,7 +2770,7 @@ export class Game {
     if (action === 'feed' && opts.colic && a.species === 'horse' && !a.sick && Math.random() < 0.5) {
       a.sick = 'belly';
       this.entities.get(a.id)?.emit('🤢', 3);
-      this.ui.toast(t('colicSick', { name: a.name, g: a.sex }), 7000);
+      this.ui.toast(t('colicSick', { name: a.name, g: a.sex }), 7000, { rank: 'alert' });
     }
     // Ferrer : les fers neufs (carnet de santé) ; il avait perdu un fer : il ne boite plus.
     if (action === 'shoe' && a.species === 'horse') {
@@ -2930,7 +2931,7 @@ export class Game {
     this.xp('ride');
     // 👒 sur la selle d'amazone : les deux jambes du même côté (src/sim/sideSaddle.js)
     const side = seatStyle(a, gear.bareback) === 'side';
-    this.ui.toast(side ? t('ride_sideOn') : t(gear.bareback ? 'ridingBareback' : 'ridingHint', { name: a.name, g: a.sex }));
+    this.ui.toast(side ? t('ride_sideOn') : t(gear.bareback ? 'ridingBareback' : 'ridingHint', { name: a.name, g: a.sex }), undefined, RIDE_TIP);
     return r;
   }
 
@@ -3568,7 +3569,7 @@ export class Game {
       a.following = true;
       delete a.pos;
       if (events.includes('died') && deathAllowed(this)) this.animalDied(a);
-      else if (!vitalEvents(this, a, events) && events.includes('sick')) this.ui.toast(t('gotSick', { name: a.name, g: a.sex }), 6000); // (🌱/🔥)
+      else if (!vitalEvents(this, a, events) && events.includes('sick')) this.ui.toast(t('gotSick', { name: a.name, g: a.sex }), 6000, { rank: 'alert' }); // (🌱/🔥)
     }
     for (const a of travelers) if (a.species === 'horse') this.remember(a, 'firstTrip'); // 📸 (à cheval, en van…)
     p.place = destId;

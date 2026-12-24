@@ -11,7 +11,8 @@ i-ico[n='pointUp'] { transform: rotate(-90deg); }
 i-ico[n='pointDown'] { transform: rotate(90deg); }
 i-ico[n='pointLeft'] { transform: scaleX(-1); }
 .tuto-finger { color: #c98f4e; }
-i-txt { font: inherit; }
+i-txt, i-nb { font: inherit; }
+i-nb { white-space: nowrap; } /* (une icône et le « ! » qui la suit) */
 i-ico[n='checkbox'] { background: var(--good); }
 i-ico[n='star'], i-ico[n='medal'], i-ico[n='trophy'] { background: var(--leather-ink, #a3662b); }
 i-ico[n='heart'] { background: #b8505a; }
@@ -49,6 +50,9 @@ button.primary { font-weight: 650; }
   background: none; color: var(--paper); font-size: inherit; font-weight: 500; text-align: left; white-space: nowrap;
 }
 .hud-clock > i-ico { color: var(--mist); }
+/* (temps accéléré : « 10:46 ×3 » en couleur ; un toucher, et il redevient normal) */
+#hud .hud-clock.fast { padding-left: 8px; background: var(--leather); color: var(--night); font-weight: 650; }
+#hud .hud-clock.fast :is(i-ico, .clock-chev) { color: inherit; }
 .clock-chev { margin-left: auto; padding: 0 6px; font-size: 1.2rem; line-height: 1; color: var(--mist); transform: rotate(90deg); transition: transform var(--dur-micro) var(--ease-out); }
 .hud-info.open .clock-chev { transform: rotate(-90deg); }
 .hud-more { display: none; padding: 0 6px 6px 0; }
@@ -172,8 +176,6 @@ body.modal-open :is(.coin-word, .coin-fly, .coin-plus, .coin-spark) { visibility
 #quest-tracker .qt-switch-dots i, #quest-tracker .qt-dots i { background: rgba(242, 238, 230, 0.3); }
 #quest-tracker .qt-switch-dots i.on, #quest-tracker .qt-dots i.now { background: var(--leather); }
 @media (hover: hover) { .qt-head:hover, .qt-switch:hover { background: rgba(242, 238, 230, 0.08); } }
-/* (« Tu montes… Descendre » répète le bouton vert : seulement le chrono du cross) */
-#status-bar .ride-chip:not(.timing) { display: none; }
 .status-chip { border-radius: var(--r-md); font-weight: 500; padding-left: 12px; }
 .status-chip button { border: 0; border-radius: var(--r-sm); background: rgba(242, 238, 230, 0.16); color: var(--paper); }
 .animal-label { font-weight: 600; background-color: rgba(23, 28, 26, 0.66); }

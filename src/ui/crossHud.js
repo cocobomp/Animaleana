@@ -33,6 +33,7 @@ export class CrossHud {
     this.target.textContent = t('cx_targets', { gold: fmtChrono(targets.gold), silver: fmtChrono(targets.silver) });
     this.gap.textContent = '';
     this.bar.hidden = false;
+    document.body.classList.add('cx-on'); // (les petits messages attendent la fin : src/ui/UI.js toastsHeld)
   }
 
   tick(time, next, total, stepKey = 'cx_step') {
@@ -50,6 +51,7 @@ export class CrossHud {
 
   stop() {
     this.bar.hidden = true;
+    document.body.classList.remove('cx-on');
   }
 
   say(text, { ms = NOTE_MS, tone = '' } = {}) {

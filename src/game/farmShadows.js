@@ -35,17 +35,20 @@ const SAMPLER = `#ifdef SHADOWMAP_TYPE_BASIC
 
 // À l'ombre, le sol n'est plus éclairé que par le ciel, dont le mur cache une part : moins de rouge, et un reflet bleu sur les
 // brins. Sans cela, l'ombre sur le pré était le même vert, en plus sombre. (tint : l'ambiance ; sheen : part du soleil)
-const SKY_SHADE = { tint: 'vec3( 0.74, 0.79, 0.92 )', sheen: 'vec3( 0.0005, 0.0011, 0.004 )' };
+const SKY_SHADE = { tint: 'vec3( 0.76, 0.8, 0.9 )', sheen: 'vec3( 0.0005, 0.0011, 0.0032 )' };
+// Au pied des choses (groundShade.js), le ciel est caché ; le soleil passe encore en partie.
+const SUN_AT_FOOT = 0.75;
 const SUN_CALL = /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap\[ i \].*?\)) : 1\.0;/;
 const SUN_SHADE = `float skyShade = directLight.visible && receiveShadow ? 1.0 - $1 : 0.0;
 		directLight.color *= 1.0 - skyShade;
 		#if defined( SHADOWMAP_TYPE_BASIC ) && defined( STANDARD )
+			directLight.color *= mix( 1.0, gsContact, ${SUN_AT_FOOT.toFixed(2)} );
 			skyShade *= smoothstep( 0.3, 0.8, dot( geometryNormal, viewMatrix[ 1 ].xyz ) );
-			shadeTint = mix( vec3( 1.0 ), ${SKY_SHADE.tint}, skyShade );
+			shadeTint = mix( vec3( 1.0 ), ${SKY_SHADE.tint}, skyShade ) * gsContact;
 			reflectedLight.directSpecular += skyShade * dot( directionalLight.color, vec3( 0.33 ) ) * ${SKY_SHADE.sheen};
 		#endif`;
 
-/** L'éclairage de three.js (GLSL), le sol bleui à l'ombre. */
+/** L'éclairage de three.js (GLSL), le sol bleui à l'ombre et assombri au pied des choses. */
 const skyShaded = (lights) => `vec3 shadeTint = vec3( 1.0 );
 ${lights.replace(SUN_CALL, SUN_SHADE)}
 #ifdef STANDARD
@@ -125,7 +128,7 @@ export class StillShadows {
         target.isDrawing = false;
         for (const o of hidden) o.visible = true;
       }
-      this.ground.cook(world.ground?.mesh, world.sun);
+      this.ground.cook(world.ground?.mesh, world.sun, { group: world.group, key: this.built });
     };
   }
 

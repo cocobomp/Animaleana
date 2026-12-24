@@ -37,7 +37,7 @@ describe('la cuisson de l\'ombre du sol', () => {
   it('dessine le terrain une fois, vu du soleil, puis rend l\'écran', () => {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(10, 10));
     const sun = sunAt(1, 1, 0);
-    shade.cook(ground, sun);
+    shade.cook(ground, sun, { group: null, key: 'a' });
     expect(renderer.drawn).toHaveLength(1);
     expect(renderer.drawn[0].camera).toBe(sun.shadow.camera);
     expect(renderer.drawn[0].scene.children[0].geometry).toBe(ground.geometry);
@@ -46,14 +46,14 @@ describe('la cuisson de l\'ombre du sol', () => {
   });
 
   it('un mètre au sol vaut autant dans les deux sens, même quand la carte se resserre', () => {
-    shade.cook(new THREE.Mesh(new THREE.PlaneGeometry(10, 10)), sunAt(1, 0.2, 0));
+    shade.cook(new THREE.Mesh(new THREE.PlaneGeometry(10, 10)), sunAt(1, 0.2, 0), { group: null, key: 'a' });
     const { uMetre } = shade.material.uniforms;
     expect(uMetre.value.x).toBeCloseTo(1 / 60);
     expect(uMetre.value.y).toBeCloseTo(1 / 36);
   });
 
   it('sans terrain (un lieu qui se charge), rien', () => {
-    shade.cook(undefined, sunAt(1, 1, 0));
+    shade.cook(undefined, sunAt(1, 1, 0), { group: null, key: 'a' });
     expect(renderer.drawn).toHaveLength(0);
   });
 

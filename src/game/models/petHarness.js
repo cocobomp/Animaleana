@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { BLANKET_COLORS } from '../../sim/gear.js';
+import { skinCount } from './furLocks.js';
 import { PaintedSet } from './paintedSet.js';
 import { shade } from './petToyShapes.js';
 import { loft, solid } from './shapes.js';
@@ -71,10 +72,11 @@ function trunkCut(fit, z) {
 function chestCut(model, [side, y, z]) {
   const { midX, collar } = model.dogFit;
   const { center, axis } = collar.rest;
-  const pos = model.coatMesh.geometry.attributes.position;
+  const geo = model.coatMesh.geometry;
+  const pos = geo.attributes.position;
   const p = new THREE.Vector3();
   const points = [[-side, 0], [side, 0]];
-  for (let i = 0; i < pos.count; i++) {
+  for (let i = 0, n = skinCount(geo); i < n; i++) {
     p.fromBufferAttribute(pos, i);
     if (Math.abs(p.y - y) > SLICE || p.z < z || p.sub(center).dot(axis) > 0) continue;
     points.push([p.x + center.x - midX, p.z + center.z - z]);

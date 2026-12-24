@@ -47,13 +47,14 @@ function addBones(geo, i, share, into) {
 export function cutCoat(geo, { C, up, axis }) {
   const pos = geo.attributes.position;
   const idx = geo.index.array;
+  const end = geo.userData.locks?.from ?? idx.length; // (la peau seule, sans les mèches du contour)
   const side = new Float32Array(pos.count);
   const p = V();
   for (let i = 0; i < pos.count; i++) side[i] = p.fromBufferAttribute(pos, i).sub(C).dot(axis);
   const seen = new Set();
   const out = [];
   const q = V();
-  for (let t = 0; t < idx.length; t += 3) {
+  for (let t = 0; t < end; t += 3) {
     for (let e = 0; e < 3; e++) {
       const a = Math.min(idx[t + e], idx[t + ((e + 1) % 3)]);
       const b = Math.max(idx[t + e], idx[t + ((e + 1) % 3)]);

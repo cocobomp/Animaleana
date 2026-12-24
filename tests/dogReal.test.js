@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { buildRealDogModel, pickDogGait, realDogPose, REAL_DOG_KEYS, realDogBase, deformDog, pickGabarit, dogClips } from '../src/game/models/dogReal.js';
 import { coatPlan } from '../src/game/models/dogCoat.js';
 import { ringAtRest } from '../src/game/models/collarSkin.js';
+import { skinCount } from '../src/game/models/furLocks.js';
 import { buildGear, removeGear } from '../src/game/gearModels.js';
 import { buildAccessories } from '../src/game/models/salon.js';
 import { dogLookWithBreed } from '../src/game/models/animalModel.js';
@@ -40,9 +41,9 @@ function lowest(md, { noTail = false, step = 2 } = {}) {
   const si = m.geometry.attributes.skinIndex;
   const sw = m.geometry.attributes.skinWeight;
   const tail = new Set(md.tailBones.map((b) => md.bones.indexOf(b)));
-  // (mèches de la robe soyeuse : le shader les fait pendre et les pose sur le sol, voir dogCoat.js — pas la peau)
+  // (la peau seule : pas les mèches du contour, ni celles de la robe soyeuse, que le shader fait pendre et pose sur le sol)
   let lo = Infinity;
-  for (let i = 0; i < m.geometry.attributes.position.count; i += step) {
+  for (let i = 0; i < skinCount(m.geometry); i += step) {
     if (noTail) {
       let wt = 0;
       for (let k = 0; k < 4; k++) if (tail.has(si.getComponent(i, k))) wt += sw.getComponent(i, k);

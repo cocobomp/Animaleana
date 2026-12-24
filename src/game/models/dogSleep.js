@@ -3,6 +3,8 @@
 // La pose se calcule une fois par forme de race, sur le squelette au repos, puis se fond par-dessus les clips.
 import * as THREE from 'three';
 
+import { skinCount } from './furLocks.js';
+
 const DEG = Math.PI / 180;
 /** Inclinaison de chaque os du tronc dans le plan du chien (degrés, positif : vers le ventre), par modèle. */
 const BEND = {
@@ -134,10 +136,11 @@ function wrapTail(poser, floor, carried) {
 function skinPoints(model, step, only = null) {
   const mesh = model.coatMesh;
   const toModel = model.root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
-  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  const count = skinCount(mesh.geometry); // (sans les mèches du contour : elles s'écrasent sous lui)
   const isWanted = (i) => !only || [0, 1, 2, 3].some((k) => skinWeight.getComponent(i, k) > 0.6 && only.has(skinIndex.getComponent(i, k)));
   const points = [];
-  for (let i = 0; i < position.count; i += step) if (isWanted(i)) points.push(mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(toModel));
+  for (let i = 0; i < count; i += step) if (isWanted(i)) points.push(mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(toModel));
   return points;
 }
 

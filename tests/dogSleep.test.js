@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
 import { buildRealDogModel } from '../src/game/models/dogReal.js';
+import { skinCount } from '../src/game/models/furLocks.js';
 import { horseView } from '../src/game/models/horseReal.js';
 import { resolveLook } from '../src/sim/animal.js';
 import { dogBuild } from '../src/sim/dogLook.js';
@@ -27,9 +28,9 @@ describe('sommeil des chiens', () => {
   const skinOf = (dog, only = /./) => {
     dog.root.updateMatrixWorld(true);
     const mesh = dog.coatMesh;
-    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const { skinIndex, skinWeight } = mesh.geometry.attributes;
     const points = [];
-    for (let i = 0; i < position.count; i += 2) {
+    for (let i = 0; i < skinCount(mesh.geometry); i += 2) {
       const main = [0, 1, 2, 3].reduce((a, k) => (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, a) ? k : a), 0);
       if (only.test(dog.bones[skinIndex.getComponent(i, main)].name)) points.push(mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld));
     }

@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 
+import { skinCount } from './furLocks.js';
+
 /** Où : le centre (part de hanches → épaules ; du ventre → dos) et les rayons (mêmes unités ; en demi-largeurs). */
 const FIELD = { at: 0.42, up: 0.14, long: 0.6, tall: 0.88, wide: 3.2 };
 /** De combien, à la fin de l'attente : les flancs (part de leur largeur), le ventre qui descend (part du tronc). */
@@ -92,7 +94,7 @@ export function trunkOf(mesh) {
   const isTrunk = mesh.skeleton.bones.map((b) => TRUNK.test(b.name));
   const [from, to] = SLICE.map((k) => hip.z + (shoulder.z - hip.z) * k);
   const out = { hip: hip.z, shoulder: shoulder.z, belly: Infinity, back: -Infinity, half: 0 };
-  for (let i = 0; i < p.count; i++) {
+  for (let i = 0, n = skinCount(mesh.geometry); i < n; i++) {
     const z = p.getZ(i);
     if (z < from || z > to) continue;
     let w = 0;

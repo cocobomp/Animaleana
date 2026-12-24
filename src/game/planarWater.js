@@ -1,6 +1,7 @@
-// Un vrai miroir pour l'eau la plus proche (ordinateur seulement) : la joueuse, ses animaux et les murs s'y voient. La scène
-// est redessinée depuis l'autre côté de l'eau, dans une petite image recadrée sur le bassin, une image sur trois.
-// Au téléphone, une photo figée des alentours suffit (waterPhotos.js) : ce deuxième dessin y coûterait trop cher.
+// Un vrai miroir pour l'eau la plus proche (ordinateur seulement) : la joueuse, ses animaux et les passants s'y voient, posés
+// sur la photo des alentours (waterPhotos.js). Eux seuls sont redessinés, depuis l'autre côté de l'eau, dans une petite image
+// transparente recadrée sur le bassin, une image sur deux, quand l'un d'eux est au bord. Redessiner aussi le décor coûtait
+// quatre fois plus, pour une eau moins belle. Au téléphone, la photo suffit.
 
 import * as THREE from 'three';
 
@@ -10,14 +11,16 @@ import { waterWatch } from './stillWater.js';
 
 const SIZE = { w: 256, h: 128 };
 const REACH = { full: 8, none: 12 }; // (m de la caméra : reflet entier, plus de reflet)
-const EVERY = 3; // (images : entre deux, le reflet glisse avec la caméra ; une image sur deux coûtait 0,7 ms)
+const BESIDE = 6; // (m du bord : plus loin, on ne se reflète pas)
+const EVERY = 2; // (images : entre deux, le reflet suit la caméra)
+const SORTED_FOR = 90; // (dessins : des bêtes arrivent, on change de lieu)
 const MARGIN = 0.05; // (autour du bassin, en part de demi-écran : les rides lisent un peu à côté)
-const FAR = 160; // (m)
+const FAR = 60; // (m)
 const EDGE = 0.003; // (un cheveu sous l'eau : pas de fente au bord)
 const FLAT = new THREE.Matrix4().makeScale(1, -1, 1);
 const TO_PICTURE = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
-const scratch = { corner: new THREE.Vector4(), plane: new THREE.Plane(), up: new THREE.Vector3(0, 1, 0), clip: new THREE.Vector4(), q: new THREE.Vector4(), flip: new THREE.Matrix4(), view: new THREE.Matrix4(), crop: new THREE.Matrix4() };
+const scratch = { spot: new THREE.Vector3(), corner: new THREE.Vector4(), plane: new THREE.Plane(), up: new THREE.Vector3(0, 1, 0), clip: new THREE.Vector4(), q: new THREE.Vector4(), flip: new THREE.Matrix4(), view: new THREE.Matrix4(), crop: new THREE.Matrix4() };
 
 /** Les quatre coins d'un bassin, dans le monde. */
 function cornersOf({ uAt, uTurn, uBasin }, mesh) {
@@ -83,13 +86,25 @@ const inScene = (scene) => ([, mesh]) => {
   return top === scene; // (l'auge des soins est dans un autre décor)
 };
 
-const GRASS = /near-grass|tall-grass/;
+const writesNoAlpha = (m) => m.blending === THREE.CustomBlending && m.blendSrcAlpha === THREE.ZeroFactor;
 
-/** Ce qui ne vaut pas un deuxième dessin : le terrain, vu par la tranche, et l'herbe. */
-function lowThings(world) {
-  const low = [world.ground?.mesh].filter(Boolean);
-  world.group?.traverse((o) => { if (GRASS.test(o.material?.customProgramCacheKey?.() ?? '')) low.push(o); });
-  return low;
+/**
+ * La scène en deux : alive, ceux qui ont un squelette, avec ce qu'ils portent ; still, tout le reste, que la photo montre déjà.
+ * hair : leurs crins et leurs cheveux, qui n'écrivent pas leur alpha dans l'image du jeu (gfx.keepFrameAlpha).
+ */
+export function sortScene({ scene, world }) {
+  const alive = new Set();
+  const still = [];
+  const hair = new Set();
+  scene.traverse((o) => { if (o.isSkinnedMesh) alive.add(o.parent === scene || o.parent === world.group ? o : o.parent); });
+  const walk = (o) => {
+    if (alive.has(o)) return;
+    if (o.isMesh || o.isPoints || o.isSprite || o.isLine) still.push(o);
+    o.children.forEach(walk);
+  };
+  walk(scene);
+  for (const root of alive) root.traverse((o) => [o.material].flat().forEach((m) => m && writesNoAlpha(m) && hair.add(m)));
+  return { still, alive: [...alive], hair: [...hair] };
 }
 
 export class PlanarWater {
@@ -100,13 +115,14 @@ export class PlanarWater {
     this.eye.matrixWorldAutoUpdate = false;
     this.shown = null; // (les réglages de l'eau qui a le miroir)
     this.turn = 0;
-    this.low = { of: null, list: [] };
+    this.sorted = { of: null, left: 0, still: [], alive: [], hair: [] };
     waterWatch.seen = new Map();
   }
 
   /** Avant chaque image du jeu. */
   update(game) {
-    const near = gfx.fine.value > 0 ? this.nearest(game) : null;
+    let near = gfx.fine.value > 0 ? this.nearest(game) : null;
+    if (near && !this.isSomeoneBeside(game, near.shore)) near = null;
     waterWatch.seen.clear();
     if (this.shown && this.shown !== near?.basin) this.shown.uPlanar.value = 0;
     this.shown = near?.basin ?? null;
@@ -121,42 +137,54 @@ export class PlanarWater {
     for (const [water, mesh] of [...waterWatch.seen].filter(inScene(scene))) {
       const { basin } = water.userData;
       const corners = cornersOf(basin, mesh);
-      const distance = new THREE.Box3().setFromPoints(corners).distanceToPoint(camera.position);
-      if (distance < REACH.none && distance < (best?.distance ?? Infinity)) best = { basin, mesh, corners, distance };
+      const shore = new THREE.Box3().setFromPoints(corners);
+      const distance = shore.distanceToPoint(camera.position);
+      if (distance < REACH.none && distance < (best?.distance ?? Infinity)) best = { basin, corners, shore, distance };
     }
     return best;
   }
 
-  reflect(game, { basin, mesh, corners, distance }) {
-    const { eye, target, low } = this;
-    const { world } = game;
+  isSomeoneBeside(game, shore) {
+    const { sorted } = this;
+    const { group } = game.world;
+    sorted.left -= 1;
+    if (sorted.of !== group || sorted.left < 0) Object.assign(sorted, sortScene(game), { of: group, left: SORTED_FOR });
+    const around = shore.clone().expandByScalar(BESIDE);
+    return sorted.alive.some((o) => around.containsPoint(scratch.spot.setFromMatrixPosition(o.matrixWorld)));
+  }
+
+  reflect(game, { basin, corners, distance }) {
+    const { eye, target, sorted } = this;
     if (!aimMirror(eye, game.camera, { height: corners[0].y, corners })) return;
-    if (low.of !== world.group) Object.assign(low, { of: world.group, list: lowThings(world) });
-    drawApart(game, { eye, target, without: [mesh, ...low.list] });
+    drawAlive(game, { eye, target, ...sorted });
     basin.tPlane.value = target.texture;
     basin.uPlane.value.copy(TO_PICTURE).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     basin.uPlanar.value = 1 - THREE.MathUtils.smoothstep(distance, REACH.full, REACH.none);
   }
 }
 
-/** Dessine la scène dans une image à part, sans rien faire avancer ni recalculer dans le jeu. */
-function drawApart({ renderer, scene }, { eye, target, without }) {
-  const { onBeforeRender, matrixWorldAutoUpdate } = scene;
+/** Dessine les vivants dans une image à part, sur un fond transparent, sans rien faire avancer ni recalculer dans le jeu. */
+function drawAlive({ renderer, scene }, { eye, target, still, hair }) {
+  const { background, onBeforeRender, matrixWorldAutoUpdate } = scene;
   const { shadowMap } = renderer;
   const { autoUpdate } = shadowMap;
-  const before = renderer.getRenderTarget();
-  const hidden = without.filter((o) => o.visible);
-  scene.onBeforeRender = () => {}; // (les arbres ne changent pas de forme pour cet œil-là)
-  scene.matrixWorldAutoUpdate = false;
+  const before = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+  const hidden = still.filter((o) => o.visible);
+  // (les arbres ne changent pas de forme pour cet œil-là)
+  Object.assign(scene, { background: null, onBeforeRender: () => {}, matrixWorldAutoUpdate: false });
   shadowMap.autoUpdate = false;
   for (const o of hidden) o.visible = false;
+  for (const m of hair) m.blendSrcAlpha = THREE.OneFactor;
   try {
+    renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(target);
     renderer.render(scene, eye);
   } finally {
-    renderer.setRenderTarget(before);
+    renderer.setRenderTarget(before.target);
+    renderer.setClearColor(before.color, before.alpha);
     for (const o of hidden) o.visible = true;
-    Object.assign(scene, { onBeforeRender, matrixWorldAutoUpdate });
+    for (const m of hair) m.blendSrcAlpha = THREE.ZeroFactor;
+    Object.assign(scene, { background, onBeforeRender, matrixWorldAutoUpdate });
     shadowMap.autoUpdate = autoUpdate;
   }
 }

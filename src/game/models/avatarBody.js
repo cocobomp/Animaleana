@@ -269,7 +269,8 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   }
   const hands = real ? curlFingers(skeleton, boneRest) : null;
   const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
-  const hairEdge = real?.tint && mats.hair ? softHairEdge(mats.hair) : null;
+  // (au téléphone, en jeu, la frange tient dans un point : un dessin de moins par personnage)
+  const hairEdge = isFine && mats.hair ? softHairEdge(mats.hair) : null;
   const lod = bodyLevels(meshes, levelsFor(look, !!real), mats, hairEdge);
   a.root.add(lod);
   for (const [part, group] of dress?.parts ?? []) {

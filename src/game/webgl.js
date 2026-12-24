@@ -12,6 +12,7 @@
 
 import { appPlatform } from '../native/platform.js';
 import { showGlWait, showGlStuck } from '../ui/noWebGL.js';
+import { unrollShaderLoops } from './shaderLoops.js';
 
 /** Codes des erreurs de création du rendu (err.code), lus par l'écran « pas de 3D ». */
 export const NO_WEBGL2 = 'NO_WEBGL2';
@@ -53,11 +54,11 @@ export function hasWebGL2({ probe = false, doc = globalThis.document } = {}) {
 export function createRenderer(Renderer, options, { doc = globalThis.document } = {}) {
   if (!hasWebGL2({ doc })) throw glError(NO_WEBGL2);
   try {
-    return new Renderer(options);
+    return unrollShaderLoops(new Renderer(options));
   } catch (first) {
     if (options?.antialias) {
       try {
-        return new Renderer({ ...options, antialias: false });
+        return unrollShaderLoops(new Renderer({ ...options, antialias: false }));
       } catch {
         /* même erreur : voir plus bas */
       }

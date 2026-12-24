@@ -15,6 +15,7 @@
 //   chaque retour (prune), et tous sont retirés si le contexte repart à neuf (les objets WebGL visés sont morts).
 
 import { gfx } from '../gfx.js';
+import { unrollShaderLoops } from '../shaderLoops.js';
 
 const EMPTY_AFTER_MS = 6000; // (téléphone) sans nouveau soin d'ici là, ses images et ses formes sont rendues
 
@@ -84,7 +85,7 @@ function discard() {
 function make(msaa, create) {
   const canvas = document.createElement('canvas');
   const listeners = [];
-  const renderer = create(canvas, listeners);
+  const renderer = unrollShaderLoops(create(canvas, listeners));
   // (perdu au repos : on laisse le navigateur le rendre ; revenu, three.js repart de zéro → écouteurs périmés)
   const onLost = (e) => e.preventDefault();
   const onRestored = () => dropListeners(listeners);

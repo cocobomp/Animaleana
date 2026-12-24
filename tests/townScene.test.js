@@ -216,16 +216,19 @@ describe('🎥 une vue dégagée', () => {
     expect(clearest({ insideBuilding: () => true }, [0, 9], view)).toBe(0);
   });
 
-  it('l\'embarquement se regarde du côté sans maison ; en rentrant, elle descend en vue', () => {
+  it('à l\'embarquement, aucun mur ne cache la voiture, elle, ni ceux qui attendent ; en rentrant, elle descend en vue', () => {
     const game = { ...fakeGame(), isHome: true };
     Object.assign(game.world, { insideBuilding: wall, colliders: [{ ...house }] });
     const car = new TownCar(game, spot);
     const board = new Boarding(game, car, []);
+    const waiting = ['cat', 'dog'].flatMap((species) => [0, 1, 2, 3].map((i) => board.waitSpot(species, i)));
+    const scene = [game.player.position, board.at(0, -2), ...waiting.map(({ x, z }) => board.at(x, z))];
     for (const width of [390, 1200]) {
       window.innerWidth = width;
       board.viewCamera();
-      expect(game.camera.position.x, `${width} px`).toBeGreaterThan(spot.x);
+      for (const p of scene) expect(wallsBetween(game.world, game.camera.position, p), `${width} px`).toBe(0);
     }
+    expect(game.camera.position.x, 'en largeur, de côté : pas côté maison').toBeGreaterThan(spot.x);
     window.innerWidth = 390;
     car.dispose();
     const farmCar = new FarmCar(game);

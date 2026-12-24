@@ -1,6 +1,7 @@
-// Le sol des scènes de soin vu de près : la photo de l'herbe (512 points pour 2,4 m) se lisait en taches floues sous un
-// lapin ou un chat. Là où ses points seraient plus gros que ceux de l'écran, la même photo est relue plus serrée (des
-// brins de deux centimètres au lieu de sept) ; de loin, rien ne change et la répétition ne se voit pas.
+// Le sol des scènes de soin vu de près, l'herbe comme la paille : la photo de l'herbe (512 points pour 2,4 m) se lisait
+// en taches floues sous un lapin ou un chat. Là où ses points seraient plus gros que ceux de l'écran, la même image est
+// relue plus serrée (des brins de deux centimètres au lieu de sept) ; de loin, rien ne change et la répétition ne se
+// voit pas.
 
 /** Resserrement de la photo de près, et son décalage (les deux lectures ne tombent jamais l'une sur l'autre). */
 const CLOSER = 3.7;

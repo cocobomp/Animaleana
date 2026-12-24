@@ -23,7 +23,8 @@ vi.mock('../src/game/models/natureKit.js', () => ({
 }));
 
 const { kitBackdrop, hillHeight } = await import('../src/game/care/backdrop.js');
-const { farAway, skySphere, grassField } = await import('../src/game/care/outdoor.js');
+const { grassField } = await import('../src/game/care/careGrass.js');
+const { farAway, skySphere } = await import('../src/game/care/outdoor.js');
 const { strawGrass } = await import('../src/game/care/winterGrass.js');
 const { careAmbience } = await import('../src/game/care/setting.js');
 const { buildRain } = await import('../src/game/care/careRain.js');

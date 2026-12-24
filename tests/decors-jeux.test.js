@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { careAmbience, hashSeed, pickExtras, extrasPlace } from '../src/game/care/setting.js';
-import { GRASS_TINT } from '../src/game/care/outdoor.js';
+import { GRASS_TINT } from '../src/game/care/careGrass.js';
 import { fakeCtx as fakeCtxOf } from './fixtures/careCtx.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 import { loadFarm, farmStage, run } from './fixtures/farmStage.js';

@@ -10,7 +10,7 @@ let envMod;
 let avatar;
 let rig;
 let nature;
-let outdoor;
+let careGrass;
 let dogCoat;
 beforeAll(async () => {
   fakeDocument();
@@ -19,7 +19,7 @@ beforeAll(async () => {
   avatar = await import('../src/game/models/avatarModel.js');
   rig = await import('../src/game/models/avatarRig.js');
   nature = await import('../src/game/models/gltfNature.js');
-  outdoor = await import('../src/game/care/outdoor.js');
+  careGrass = await import('../src/game/care/careGrass.js');
   dogCoat = await import('../src/game/models/dogCoat.js');
 });
 
@@ -136,7 +136,7 @@ describe('herbe des scènes de soin', () => {
       own.push(x);
       return x;
     };
-    const field = outdoor.grassField(keep, { size: 20, high: false, flowers: 0 });
+    const field = careGrass.grassField(keep, { size: 20, high: false, flowers: 0 });
     const ground = field.mats[0];
     expect(ground.map).toBeTruthy();
     expect(ground.normalMap).toBeNull();

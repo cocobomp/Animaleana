@@ -266,7 +266,7 @@ export function applyAmbience(stage, decor, amb) {
     // (la neige recouvre l'herbe : le sol blanc, les touffes et les fleurs dessous)
     for (const m of grounds) {
       m.map = null;
-      m.normalMap = null; // (la neige lisse le relief des brins d'herbe : outdoor.js)
+      m.normalMap = null; // (la neige lisse le relief des brins d'herbe : careGrass.js)
       m.color.set(0xe6ecf2);
       m.needsUpdate = true;
     }

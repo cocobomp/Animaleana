@@ -7,9 +7,8 @@
 import * as THREE from 'three';
 import { ActivitySession, fmtActivityTime } from './Activities.js';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, poseAvatar } from './models/avatarModel.js';
-import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étriers (comme le joueur, src/game/Player.js)
 import { castGroup } from './models/avatarCast.js'; // (qui joue les visiteurs, et la couleur de leur haut)
-import { rideAlong } from './models/avatarRider.js';
+import { OtherRider } from './models/otherRider.js';
 import { disposeModel } from './models/animalModel.js';
 import { gfx } from './gfx.js';
 import { trailMarker, sightModel, guideArrow } from './models/course.js';
@@ -88,7 +87,7 @@ function riderLook(rider, cast) {
 
 /** Qui joue chaque cavalier d'une balade (rider.id → personnage et haut) : à pied comme à cheval, tous différents. */
 function castRiders(riders, game) {
-  const people = riders.map((r) => ({ sex: r.sex, isChild: r.age === 'child', seed: hashString(`${r.name}:${r.id ?? ''}`) }));
+  const people = riders.map((r) => ({ sex: r.sex, isChild: r.age === 'child', rides: true, seed: hashString(`${r.name}:${r.id ?? ''}`) }));
   const cast = castGroup(people, game.profile.avatar?.character);
   return new Map(riders.map((r, i) => [r.id, cast[i]]));
 }
@@ -706,9 +705,8 @@ class GuidedRideSession extends ActivitySession {
       bubble.scale.set(2.2, 0.55, 1);
       bubble.renderOrder = 11;
       e.root.add(bubble);
-      const r = { rider, animal, e, avatar, bubble, gap: 3.6, lag: null, scared: null, fallen: null, bubbleUntil: 0, lastGood: 0 };
-      this.seatRider(r);
-      return r;
+      const seat = new OtherRider(e, avatar, this.group);
+      return { rider, animal, e, avatar, seat, bubble, gap: 3.6, lag: null, scared: null, fallen: null, bubbleUntil: 0, lastGood: 0 };
     });
 
     // Les chiens qui viennent (rang confirmé).
@@ -912,27 +910,6 @@ class GuidedRideSession extends ActivitySession {
     return true;
   }
 
-  /** Assied un cavalier sur son cheval : pieds dans les étriers, mains aux rênes (comme le joueur). */
-  seatRider(r) {
-    const { e, animal, avatar } = r;
-    const md = e.model;
-    const sc = e.scale;
-    const s = riderScale(r.rider);
-    const look = animal.look;
-    const seatY = md.saddleY * sc - 0.78 * s;
-    const seatZ = -look.bodyLen * sc * 0.05;
-    const R = ((md.dims?.R ?? look.bodyR * (look.fluff ?? 1)) * sc) / s; // dans le repère de l'avatar (enfant plus petit)
-    const saddle = !!animal.gear?.saddle;
-    const foot = stirrupFor(R, saddle, {});
-    e.root.add(avatar.root);
-    avatar.root.rotation.set(0, 0, 0);
-    r.ride = {
-      gait: 0, phase: Math.random() * 6, bob: 0, posting: saddle,
-      seatY, seatZ, reinsY: 1.02, reinsZ: 0.36, footX: foot.x, footY: foot.y, footZ: foot.z, kneeOut: foot.out,
-    };
-    poseAvatar(avatar, 'ride', r.ride);
-  }
-
   /** Le cheval trébuche : son cavalier tombe à côté, assis dans l'herbe. */
   fallOff(ev) {
     const g = this.game;
@@ -944,7 +921,7 @@ class GuidedRideSession extends ActivitySession {
     const side = FORWARD(r.e.heading + Math.PI / 2).multiplyScalar(1.8);
     const x = r.e.position.x + side.x;
     const z = r.e.position.z + side.z;
-    r.e.root.remove(r.avatar.root);
+    r.seat.leave();
     poseAvatar(r.avatar, 'stand');
     // Couché sur le dos, la tête vers le cheval : il a juste eu peur.
     r.avatar.root.position.set(x, this.y(x, z) + 0.14 * riderScale(r.rider), z);
@@ -980,8 +957,7 @@ class GuidedRideSession extends ActivitySession {
     this.helped++;
     const res = helpFallen(r.rider, { kit: this.kit, waited: this.time - ev.since });
     this.everyone(FUN.eventGood / 2);
-    this.group.remove(r.avatar.root);
-    this.seatRider(r);
+    r.seat.sit();
     if (ev.hurt) ev.hurt.material.map = emojiTexture(this.kit ? '🩹' : '✅');
     if (ev.ring) ev.ring.visible = false;
     this.burst(this.kit ? '🩹' : '❤️', { x: r.e.position.x, y: r.e.position.y + 2, z: r.e.position.z }, 4, 1.4);
@@ -1001,9 +977,7 @@ class GuidedRideSession extends ActivitySession {
     ev.sprite.material.map = emojiTexture('✅');
     for (const r of this.riders) {
       if (r.fallen) continue;
-      r.avatar.arms.forEach((arm) => arm.rotation.set(-2.8, 0, 0)); // bras levés : on pose !
-      r.avatar.elbows?.forEach((el) => el.rotation.set(0, 0, 0));
-      r.poseUntil = this.time + 2.5;
+      r.poseUntil = this.time + 2.5; // (un bras levé : on pose !)
       r.e.speed = 0;
     }
     this.say(this.riders[0], 'tg_bubble_cheese');
@@ -1198,11 +1172,7 @@ class GuidedRideSession extends ActivitySession {
       }
       e.snap(dt);
       // Le cavalier suit les allures de son cheval (pas, trot enlevé, galop), sauf pendant la photo.
-      if (!r.fallen && !r.poseUntil && r.ride) {
-        r.ride.gait = e.speed > 7 ? 2 : e.speed > 3.4 ? 1 : 0;
-        r.ride.phase += dt * (1.5 + e.speed * 1.1);
-        rideAlong(r.avatar, r.ride, e, dt);
-      }
+      if (!r.fallen) r.seat.step(dt, { isCheering: !!r.poseUntil });
       // Trop loin derrière (bloqué derrière un arbre) : petit saut pour rattraper.
       // Pas pour le retardataire (c'est le jeu), ni pour un cheval qui a peur, qui pose ou dont le cavalier est tombé.
       if (d > 14 && !r.lag && !r.scared && !r.poseUntil && !r.fallen) {
@@ -1422,7 +1392,7 @@ class GuidedRideSession extends ActivitySession {
   cleanup(aborted) {
     const g = this.game;
     for (const r of this.riders ?? []) {
-      r.avatar.root.parent?.remove(r.avatar.root); // sur son cheval, ou par terre (tombé)
+      r.seat.dispose(); // (sur son cheval, ou par terre)
       disposeModel(r.avatar.root);
       r.e.root.remove(r.bubble);
       r.bubble.material.map.dispose();

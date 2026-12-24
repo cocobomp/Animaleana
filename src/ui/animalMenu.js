@@ -120,7 +120,7 @@ function careGrid(a, care, press) {
 function mainBar({ main, fold }, state, { press, redraw }) {
   const toggle = () => { state.open = !state.open; state.fresh = state.open; redraw(); };
   const arrow = fold.length ? h('button', {
-    class: `am-fold ${look({ ...main, cls: '' })}`,
+    class: `am-fold ${isOff(main) ? 'off' : 'primary'}`, // (barre grisée : la flèche marche encore, elle reste claire)
     'aria-expanded': String(state.open),
     'aria-label': t('am_rideMore'),
     onClick: toggle,

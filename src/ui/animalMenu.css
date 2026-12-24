@@ -34,7 +34,7 @@
 .am-fold { display: grid; place-items: center; width: 54px; padding: 0; border-radius: 0 var(--r-lg) var(--r-lg) 0; border-left-width: 0; }
 .am-fold.primary { border-left: 1px solid rgba(255, 255, 255, 0.35); }
 .big-action.am-bar.off { border-color: var(--line); }
-.am-fold.off { border-left-width: 1px; color: var(--primary); } /* (grisée, « Seller » reste possible derrière la flèche) */
+.am-fold.off { color: var(--primary); } /* (la barre est grisée, « Seller » reste possible derrière la flèche) */
 .am-fold svg { transition: transform var(--dur-micro) var(--ease-out); }
 .am-fold[aria-expanded='true'] svg { transform: rotate(180deg); }
 .am-main.wished { box-shadow: 0 0 0 3px var(--leather); }

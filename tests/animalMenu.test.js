@@ -144,6 +144,19 @@ describe('le menu au téléphone', () => {
     expect(find(ui, t('rideBareback'))).toBeUndefined();
   });
 
+  it('la nuit, la barre grisée garde une flèche visible (vert sur clair, jamais vert sur vert)', () => {
+    const { ui, a } = setup('horse', {}, { gear: { saddle: { item: 'saddle' } } });
+    const arrow = () => ui.body.findAll('am-fold')[0];
+    openAnimalActions(ui, a);
+    expect(arrow().classes.has('primary')).toBe(true);
+    ui.game.entities.get(a.id).sleeping = true;
+    openAnimalActions(ui, a);
+    expect(find(ui, t('act_ride')).classes.has('off')).toBe(true);
+    expect(arrow().classes.has('primary')).toBe(false);
+    press(arrow());
+    expect(arrow().getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('une tuile grisée touchée dit pourquoi, sans rien faire', () => {
     const { ui, calls } = setup('horse');
     ui.game.animalActionAllowed = () => ({ ok: false, reason: 'animalAsleep' });

@@ -42,7 +42,7 @@ function renderBed(ui, a) {
   const group = nestOf(ui.game, a);
   return [h('div', { class: 'ts-sheet pb-sheet' },
     h('figure', { class: 'ts-photo' },
-      petBedThumb(ui.game, { model, color, group }, { w: 360, h: 250, cls: 'ts-pic', urgent: true, hold: 'pb-photo', alt: t(`pb_${model}`) })),
+      petBedThumb(ui.game, { model, color, group }, { w: 360, h: 170, cls: 'ts-pic', urgent: true, hold: 'pb-photo', alt: t(`pb_${model}`) })),
     h('div', { class: 'pb-models' }, Object.keys(BED_MODELS).map((id) => modelTile(ui, a, id))),
     h('div', { class: 'ts-colors pb-colors' }, Object.entries(BED_COLORS).map(([id, hex]) => h('button', {
       class: `swatch-btn ${id === color ? 'selected' : ''}`,

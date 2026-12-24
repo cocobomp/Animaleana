@@ -73,22 +73,31 @@ export const MEADOW_LOOK = {
   winter: { tall: rgb(0x8f8258), ears: 0.5, relief: 0.25 },
 };
 
-// Teintes (sur la couleur du pré) : herbe grasse, herbe sèche, herbe rase, trèfle, sente ; vert un peu moins cru d'autant.
-const TINT = { lush: [0.58, 0.61, 0.25], dry: [0.76, 0.74, 0.37], short: [0.96, 0.98, 0.44], clover: [0.46, 0.55, 0.26], trail: [0.98, 0.84, 0.52] };
-const VIVID = 0.84;
+// Teintes (sur la couleur du pré) : herbe grasse, herbe sèche, herbe rase, trèfle, sente ; puis, à hauteur d'œil, les
+// touffes drues et sombres et les plaques jaunies d'un à trois mètres ; vert un peu moins cru d'autant.
+const TINT = {
+  lush: [0.66, 0.57, 0.23], dry: [0.96, 0.74, 0.35], short: [1.12, 0.92, 0.42], clover: [0.46, 0.52, 0.24], trail: [1.1, 0.82, 0.5],
+  rank: [0.4, 0.44, 0.17], straw: [1.34, 0.94, 0.46],
+};
+const RANK_SHARE = 0.75;
+const STRAW_SHARE = 0.6;
+const VIVID = 0.9;
 const v3 = (a) => `vec3(${a.map((v) => v.toFixed(3)).join(', ')})`;
 
 /**
- * GLSL : meadowTint(pré, détail à 14 m, détail à 53 m, carte) — la couleur de l'herbe vue d'ici : c'est la même pour le
+ * GLSL : meadowTint(pré, détail à 5 m, détail à 14 m, détail à 53 m, carte) — la couleur de l'herbe vue d'ici : c'est la même pour le
  * sol et pour les brins qui le couvrent, sinon le tapis d'herbe se découpe sur le pré.
  */
 export const MEADOW_TINT = `
 uniform vec3 uTall;
 uniform float uEars;
-vec3 meadowTint(vec3 meadow, vec4 mid, vec4 wide, vec4 place) {
+vec3 meadowTint(vec3 meadow, vec4 fine, vec4 mid, vec4 wide, vec4 place) {
   vec3 tint = mix(${v3(TINT.lush)}, ${v3(TINT.dry)}, smoothstep(0.25, 0.75, wide.r * 0.6 + mid.r * 0.4));
   tint = mix(tint, ${v3(TINT.short)}, smoothstep(0.42, 0.12, place.b) * 0.8);
   tint = mix(tint, ${v3(TINT.clover)}, smoothstep(0.2, 0.8, place.a + (mid.g - 0.5) * 0.6) * smoothstep(0.75, 0.5, place.b) * 0.8);
+  float patchy = fine.r * 0.5 + mid.r * 0.5;
+  tint = mix(tint, ${v3(TINT.rank)}, smoothstep(0.52, 0.62, patchy) * ${RANK_SHARE.toFixed(2)});
+  tint = mix(tint, ${v3(TINT.straw)}, smoothstep(0.47, 0.37, patchy + (wide.g - 0.47) * 0.3) * ${STRAW_SHARE.toFixed(2)});
   tint = mix(tint, ${v3(TINT.trail)}, place.g * 0.7);
   vec3 c = meadow * tint * (1.0 + (mid.r - 0.5) * 0.6 + (wide.r - 0.5) * 0.8);
   c = mix(c, uTall * (0.8 + mid.g * 0.4), smoothstep(0.55, 1.0, place.b) * uEars);

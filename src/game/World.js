@@ -955,11 +955,11 @@ void main() {
   }
 
 
-  /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
-  grassShare(x, z) {
+  /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé (sauf si withPaths est faux), ni sable de la plage, ni eau (meadowMap.js). */
+  grassShare(x, z, withPaths = true) {
     if (this.isWater(x, z) || this.onBeach(x, z)) return 0;
     if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
-    if (Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
+    if (!withPaths || Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
   }
 

@@ -61,7 +61,8 @@ export class TownTrip {
     const { next } = this;
     this.next = null;
     next();
-    this.prepare();
+    if (this.boarding) this.veil.classList.remove('is-shut'); // (l'embarquement : toujours la ferme, déjà prête)
+    else this.prepare();
   }
 
   /**
@@ -74,12 +75,13 @@ export class TownTrip {
     g.warming = token;
     if (!this.road) g.world.updateSky(g.hour, g.weather, g.player.position, g.sun);
     const { scene, camera } = this.road ?? g;
-    warmScene(g.renderer, scene, camera, { isCancelled: () => g.warming !== token }).finally(() => {
+    const open = () => {
       if (g.warming !== token) return;
       g.warming = null;
       g.clock.getDelta(); // (la préparation ne compte pas dans le temps de jeu)
       this.veil.classList.remove('is-shut');
-    });
+    };
+    warmScene(g.renderer, scene, camera, { isCancelled: () => g.warming !== token }).then(open);
   }
 
   /** L'écran est à la scène : ni boutons ni joystick de la ferme. */

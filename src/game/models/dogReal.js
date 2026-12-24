@@ -34,6 +34,7 @@ import { applyForme, formeNose, formeShare, readFormes, smoothBelly } from './do
 import { restSeedOf } from './ruminantRest.js';
 import { sculptDogHead, withoutTexels } from './dogSculpt.js';
 import { neckShave, shaveCoat } from './dogShave.js';
+import { curlPose, layCurl } from './dogSleep.js';
 import { shapeTail } from './dogTail.js';
 import { FUR_SHELL_DIST, furShellCount, furShellCut, makeFurUniforms } from './furShells.js';
 
@@ -3114,6 +3115,8 @@ class RealDogAnim {
     this.lockAng = [0, 0, 0, 0];
     this.lockSide = [0, 0, 0, 0];
     this.sitTilt = 0;
+    this.curlK = 0;
+    this.curlSide = 1;
     this.tailRaise = [];
     // Les os à translation animée repartent de leur position du modèle d'origine (celle que le mixeur a notée, voir
     // plus haut) ; le décalage de la race est ajouté après chaque mise à jour. Fait en dernier : les repères
@@ -3389,6 +3392,30 @@ class RealDogAnim {
     const st = { moving: false, v: 0, sleeping: kind === 'sleep', happy: 0, sad: false };
     this.overlay(0, st, true);
     this.ground(st);
+    if (kind === 'sleep') this.curlUp(1);
+    this.model.root.updateMatrixWorld(true);
+  }
+
+  /**
+   * Endormi pour de bon : il se met en rond (dogSleep.js), ventre et museau du côté de la caméra (il change de flanc quand
+   * on ne le regarde pas) ; au réveil, il se déroule. Renvoie vrai quand la pose tient seule (rien à reposer au sol).
+   */
+  curlTime(dt, st) {
+    const isAsleep = this.posture === 'sleep' && !this.trans && !this.trick && !st.moving;
+    if (isAsleep && (this.curlK === 0 || !this.seenNow)) this.curlSide = this.model.root.worldToLocal(_v.copy(horseView.eye)).x > 0 ? -1 : 1;
+    this.curlK = clamp(this.curlK + (isAsleep ? dt / CURL_TIME.asleep : -dt / CURL_TIME.awake), 0, 1);
+    return this.curlK === 1;
+  }
+
+  /** En rond sur le flanc side (1 : gauche du modèle), au poids k (une pose par forme de race). */
+  curlUp(k, side = 1) {
+    this.S.curls ??= new Map();
+    if (!this.S.curls.has(side)) this.S.curls.set(side, curlPose(this.model, { side, carried: this.tailRest }));
+    layCurl(this.model, this.S.curls.get(side), k);
+    // (en se mettant en rond ou en se déroulant : relevé de ce qui passerait sous le sol)
+    const low = k < 1 ? this.skinLow(CURL_STEP) : 0;
+    if (!(low < -this.bodyAllow)) return;
+    this.model.body.position.y -= low + this.bodyAllow;
     this.model.root.updateMatrixWorld(true);
   }
 
@@ -3526,7 +3553,8 @@ class RealDogAnim {
     this.savePose();
     this.applyShift();
     this.overlay(dt, st, false);
-    this.ground(st, dt);
+    if (!this.curlTime(dt, st)) this.ground(st, dt);
+    if (this.curlK > 0) this.curlUp(smooth(0, 1, this.curlK), this.curlSide);
   }
 
   /** Procédural par-dessus les clips. */
@@ -4441,6 +4469,9 @@ const SIT_HEAD = (2 * Math.PI) / 180;
 const SEAT_TAILS = new Set(['sabre', 'otter', 'plume', 'whip', 'brush', 'level', 'flag']);
 const TAIL_SEAT = 1.1;
 const TAIL_FLAT = 0.07;
+// Se mettre en rond pour dormir, se dérouler au réveil (s) ; un sommet de la peau sur tant, mesuré au sol entre-temps.
+const CURL_TIME = { asleep: 1.4, awake: 0.7 };
+const CURL_STEP = 9;
 const JAW_CLOSED = -0.12;
 /** Petites races remodelées : mâchoire serrée d'autant au repos (rad). */
 const JAW_SHAPED = 0.07;

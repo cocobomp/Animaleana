@@ -1,6 +1,8 @@
 // Outils de carte graphique des lointains (collines, montagnes, bois) : une nappe de bruit (hillNoise), un volume
 // (hillVolume : pas de traînées sur les pentes raides), et la brume qui sépare les plans.
 
+import { airFragment } from '../airLight.js';
+
 export const HILL_NOISE = `
 float hillHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hillNoise(vec2 p) {
@@ -16,11 +18,7 @@ float hillVolume(vec3 p) {
 }`;
 
 /**
- * Remplace fog_fragment : par beau temps, la brume plafonne au loin — sinon les collines pâlissent jusqu'au pastel ; sous la
- * pluie et dans le brouillard, rien ne change. share : expression GLSL, la part de brume gardée par beau temps.
+ * Remplace fog_fragment sur les lointains (airLight.js) : share (expression GLSL) est la part de brume qu'ils gardent par
+ * beau temps ; sous la pluie et dans le brouillard, rien ne change.
  */
-export const clearHaze = (share) => `#ifdef USE_FOG
-  float veil = smoothstep(fogNear, fogFar, vFogDepth);
-  veil *= mix(1.0, ${share}, smoothstep(320.0, 540.0, fogFar));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, veil);
-#endif`;
+export const clearHaze = (share) => airFragment(share);

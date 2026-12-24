@@ -52,10 +52,13 @@ export function sunFrame(sun) {
 /** Le rectangle du sol que couvre l'ombre de count capsules : à travers (left, right) et le long (from, to), en m. */
 export function castArea(parts, count, { across, down, ray, stretch }) {
   const area = { left: Infinity, right: -Infinity, from: Infinity, to: -Infinity };
-  for (let i = 0; i < count; i++) {
-    for (const end of [0, 1]) {
-      const [x, y, z] = [0, 1, 2].map((k) => parts[i * PART_SIZE + end * 3 + k]);
-      const r = parts[i * PART_SIZE + 6 + end] + SOFT.ground + (SOFT.perMetre * y) / ray.y;
+  // (à chaque image, pour chaque corps : aucun tableau de passage)
+  for (let part = 0; part < count * PART_SIZE; part += PART_SIZE) {
+    for (let end = 0; end < 2; end++) {
+      const x = parts[part + end * 3];
+      const y = parts[part + end * 3 + 1];
+      const z = parts[part + end * 3 + 2];
+      const r = parts[part + 6 + end] + SOFT.ground + (SOFT.perMetre * y) / ray.y;
       const side = x * across.x + z * across.z;
       const far = x * down.x + z * down.z + y * stretch;
       area.left = Math.min(area.left, side - r);

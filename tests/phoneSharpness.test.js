@@ -20,7 +20,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** Une partie sur un téléphone à 3 pixels par point. cadence : écart entre deux images derrière le voile (ms). */
 function openGame({ setup = SETUP, isNotedSlow = false, cadence = 16.7 } = {}) {
-  const renderer = { ratio: setup.ratio, getPixelRatio() { return this.ratio; }, setPixelRatio(r) { this.ratio = r; } };
+  const renderer = {
+    ratio: setup.ratio,
+    getPixelRatio() { return this.ratio; },
+    setPixelRatio(r) { this.ratio = r; },
+  };
   const world = { detail: phoneDetail(3), matchPixelRatio: vi.fn() };
   const sharpness = new PhoneSharpness({ renderer, world, setup, isNotedSlow });
   for (let i = 0; i < 20; i++) sharpness.rest(i * cadence);
@@ -62,6 +66,19 @@ describe('netteté sur téléphone', () => {
     expect([...seen]).toEqual([1.5]);
   });
 
+  it('reprend le palier retenu par l\'ancienne version, à la même finesse', () => {
+    for (const [i, ratio] of SHARP_RATIOS.entries()) {
+      store.clear();
+      store.set('animaleana.detail', String(FULL_SCENERY + 1 + i));
+      expect(phoneDetail(3).ratio).toBe(ratio);
+      expect(phoneDetail(3).isUnknown).toBe(false);
+    }
+    store.set('animaleana.detail', '2');
+    expect(phoneDetail(3).level).toBe(2);
+    keepLevel(1);
+    expect([phoneDetail(3).level, store.has('animaleana.detail')]).toEqual([1, false]);
+  });
+
   it('bridé à 30 images par seconde pour sa batterie : ni lent, ni plus fin', () => {
     const { renderer, play, world } = openGame({ cadence: 33.3 });
     expect(play(90, always(33.3))).toBe(false);
@@ -93,8 +110,9 @@ describe('netteté sur téléphone', () => {
 
   it('« Économie » choisi dans les réglages : l\'image et le décor restent au minimum', () => {
     store.set('animaleana.quality', 'low');
-    const { renderer, play } = openGame();
+    const { renderer, world, play } = openGame();
+    const { level } = world.detail;
     play(60, always(16.7));
-    expect(renderer.ratio).toBe(SHARP_RATIO);
+    expect([world.detail.level, renderer.ratio]).toEqual([level, SHARP_RATIO]);
   });
 });

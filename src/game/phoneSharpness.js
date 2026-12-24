@@ -17,7 +17,7 @@ export class PhoneSharpness {
     this.isNotedSlow = isNotedSlow;
     this.budget = setup.budget && !isProven(world.detail) ? new PixelBudget() : null;
     this.cadence = new FrameCadence();
-    if (!setup.msaa) world.detail.keepRatio();
+    if (!setup.msaa) world.detail.stayPlain();
     this.apply();
   }
 
@@ -62,7 +62,7 @@ export class PhoneSharpness {
     this.budget = null;
     if (!fallback) return false;
     this.ratio = fallback;
-    this.world.detail.keepRatio();
+    this.world.detail.stayPlain();
     return true;
   }
 }

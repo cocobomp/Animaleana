@@ -15,6 +15,7 @@ import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages
 import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des mauvais jours
 import { groundLight } from './groundLight.js';
 import { paintSky } from './skyShader.js';
+import { raiseVault } from './skyVault.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
 import * as B from './models/buildings.js';
@@ -358,6 +359,7 @@ export class World {
     const envSky = new THREE.Mesh(this.sky.geometry, envSkyMat);
     envSky.scale.setScalar(400);
     this.envScene.add(envSky);
+    raiseVault(this.sky); // (après la copie qui éclaire : elle garde le dessin entier)
     this.envGround = new THREE.Mesh(new THREE.CircleGeometry(300, 32), new THREE.MeshBasicMaterial({ color: 0x40502c }));
     this.envGround.rotation.x = -Math.PI / 2;
     this.envGround.position.y = -2;
@@ -373,7 +375,7 @@ export class World {
     this.windowGlow = null;
     this.life = new AmbientLife(scene, quality);
     this.detail = quality === 'high' ? new SceneryDetail({ isAuto: isQualityAuto() }) : phoneDetail();
-    this.life.setDetail(this.detail.share);
+    this.matchDetail();
   }
 
   /** Donne au monde l'accès au moteur de rendu (pour l'éclairage par le ciel). */
@@ -891,7 +893,7 @@ void main() {
       if (!white) {
         g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
         this.carpet = nearGrass(this, this.quality);
-        this.carpet.setDetail(this.detail.share);
+        this.matchDetail();
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
@@ -1301,12 +1303,18 @@ void main() {
     sun.position.copy(f).addScaledVector(lightDir, 100);
   }
 
+  /** Ce qui est dessiné suit le palier du décor (sceneryDetail.js). */
+  matchDetail() {
+    const { share } = this.detail;
+    this.carpet?.setDetail(share);
+    this.life.setDetail(Math.min(1, share)); // (au-delà de 1 : l'herbe seulement)
+  }
+
   updateClouds(dt) {
     gfx.time.value += dt; // (les nuages du ciel dérivent avec cette horloge)
     this.clouds.update(dt);
     if (this.detail.frame(dt)) {
-      this.carpet?.setDetail(this.detail.share);
-      this.life.setDetail(this.detail.share);
+      this.matchDetail();
       if (this.quality === 'low') keepLevel(this.detail.level);
     }
     // (une construction posée ou retirée : le tapis d'herbe s'arrête autour)

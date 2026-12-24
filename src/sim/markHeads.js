@@ -1,12 +1,12 @@
 // Les mots importants d'une phrase : les endroits et les couleurs, chacun avec ce qui s'y rapporte (sa taille, son côté,
 // « enlève », « pas »…) et ce qui le relie au précédent (« et », « sur », « mais »…). (src/sim/markWords.js)
 
-import { neighbour } from './markNeighbour.js';
 import { PLACE_READERS } from './markPlaces.js';
 import {
-  endNot, forgetArticle, isStatement, lastHead, lastZone, push, pushBare, pushOther, readNewSentence, separate, startReading,
+  endNot, endRemove, forgetArticle, isStatement, lastHead, lastZone, push, pushBare, pushOther, readNewSentence, separate, startReading,
   upcoming,
 } from './markReading.js';
+import { neighbour } from './markRules.js';
 
 const OTHER_SIZE = { s: 'l', m: 'm', l: 's' };
 /** « trop noir » : à éclaircir ; « trop blanc » : à foncer. */
@@ -23,6 +23,11 @@ function readArticle(state, { kind, isMany, count, isNew }) {
 }
 
 function readOf(state, token) {
+  const before = state.tokens[state.at - 1];
+  if (token.typed === 'en' && before?.kind === 'article' && !before.isNew) { // « mets-la en marron »
+    forgetArticle(state.next);
+    return;
+  }
   if (!state.isTip) state.next.isOf = true; // « le bout de la queue » : le « de » est celui du bout
   readArticle(state, token);
 }
@@ -140,9 +145,10 @@ function readSubject(state, token) {
     return;
   }
   pushBare(state);
+  if (before?.kind === 'unknown' && state.tokens[state.at - 2]?.isOwn) return; // « son bidule il est blanc » : pas tout l'animal
   if (before?.typed === 'des') state.next.hasMark = true; // « des poils blancs » : une tache
   if (token.kind === 'subject') state.next.size = undefined; // « ma petite chatte a une tache » : une tache moyenne
-  if (token.isPronoun && !['qu', 'que', 'that'].includes(before?.typed)) state.scope = null;
+  if (token.isPronoun && !['qu', 'que', 'that'].includes(before?.typed)) endRemove(state);
   const isMany = !!token.isMany || state.tokens[state.at + 1]?.typed === 'sont'; // « ses pattes elle sont noires »
   state.next.isThey = !!token.isPronoun && isMany;
   const isIt = token.isPronoun ? !isMany : isThePet(state);
@@ -199,8 +205,10 @@ function readTone(state, { tone, isCompared, isEnglish }) {
 /** « une oreille noire et une blanche », « deux pattes blanches et deux noires », « … sauf une noire » : d'autres, pas les mêmes. */
 function isSecondOne(state) {
   const { isNew, isAnd, isBut, isExcept, count } = state.next;
+  const before = lastHead(state);
+  const isPair = isNew && before?.kind === 'colour' && before.isNew && !before.hasMark; // « deux oreilles, une noire une blanche »
   const isPlacedAfter = ['zone', 'tip', 'mark', 'on', 'around', 'between'].includes(upcoming(state, ['tone', 'side', 'end'])?.kind);
-  return (isNew || count) && (isAnd || isBut || isExcept) && lastZone(state) && !isPlacedAfter;
+  return (isNew || count) && (isPair || isAnd || isBut || isExcept) && lastZone(state) && !isPlacedAfter;
 }
 
 /** « une étoile blanche sur son front noir », « black spots on her white belly » : on ne demande que la tache. */
@@ -250,7 +258,10 @@ const READERS = {
     state.scope = { isNone: true };
   },
   not: (state, { isNone }) => { state.scope = { isNone, isShort: true }; },
-  only: endNot, // « pas noire, seulement le bout »
+  only: (state) => { // « pas noire, seulement le bout », « pas toutes, juste une »
+    endNot(state);
+    state.next.isOnly = true;
+  },
   forgot: ({ next }) => { next.isWorn = false; }, // « il a mis ses bottes »
   there: (state) => { state.isZoneApart = false; }, // « pas de tache là » : à l'endroit de la dernière
   too: (state) => { Object.assign(lastHead(state) ?? {}, { isToo: true }); },
@@ -274,9 +285,7 @@ export function readHeads(tokens) {
   pushBare(state);
   const last = state.heads.at(-1);
   if (last) last.side ??= state.next.side;
-  // « la tache de l'oreille, enlève-la » : « enlève » tout à la fin parle de ce qui précède.
-  const removedAt = tokens.map(({ kind }) => kind).lastIndexOf('remove');
-  const isElse = last?.isReminder && tokens.slice(removedAt).some(({ kind }) => kind === 'unknown'); // « enlève sa laisse »
-  if (last && !isElse && state.scope && !state.scope.isShort) Object.assign(last, { isRemoved: true, isNone: true });
+  state.at = tokens.length;
+  endRemove(state);
   return state.heads;
 }

@@ -39,6 +39,7 @@ export function push(state, said) {
   if (head.isOther) { // « l'autre oreille » : en face de celle déjà nommée
     const isAlike = (place) => place.kind === 'zone' && (place.zone === head.zone || (isLeg(place) && isLeg(head)));
     const facing = state.heads.filter(isAlike).at(-1);
+    head.isGuess = !head.side; // « l'autre patte, à l'arrière » : la suite peut le préciser
     head.side ??= otherSide(facing?.side);
     if (isLeg(head)) head.end ??= facing?.end;
   }
@@ -80,7 +81,8 @@ export function pushBare(state) {
   const place = state.isZoneApart ? undefined : lastZone(state);
   const before = lastZone(state);
   if (next.isExcept && next.isNew) leaveOne(before);
-  if ((before?.isReminder || before?.isRemoved) && next.count === 2 && hasSides(before)) pushAgain(state, { side: undefined }); // « les deux »
+  const isMany = next.count === 2; // « les deux » ; « pas toutes, juste une »
+  if ((before?.isReminder || before?.isRemoved) && (isMany || (next.isOnly && next.isNew)) && hasSides(before)) pushAgain(state, { side: undefined, isMany });
   else if (isAll && place) Object.assign(place, { isRemoved: true, isNone: true }); // « le dos sans tache » : ce dos-là, pas tout l'animal
   else if (isAll || next.isCompared) push(state, { kind: 'bare' });
 }
@@ -112,6 +114,19 @@ export function readNewSentence(state) {
 /** « pas l'oreille gauche, l'oreille droite » : « pas » ne va pas plus loin que ce qu'il vient de dire. */
 export function endNot(state) {
   if (state.scope?.isShort && state.scope.isUsed) state.scope = null;
+}
+
+/** « la tache de l'oreille, enlève-la », « enlève cette tache, elle… » : « enlève », sans rien après, parle de ce qui précède. */
+export function endRemove(state) {
+  const { scope, heads, tokens, at } = state;
+  const last = heads.at(-1);
+  const said = tokens.slice(0, at);
+  const isElse = last?.isReminder && said.slice(said.map(({ kind }) => kind).lastIndexOf('remove')).some(({ kind }) => kind === 'unknown'); // « enlève sa laisse »
+  if (last && !isElse && scope && !scope.isShort) {
+    Object.assign(last, { isRemoved: true, isNone: true });
+    state.next = {};
+  }
+  state.scope = null;
 }
 
 /** Où, dit à moitié (« blanche jusqu'en haut, et… ») : cela ne compte plus. */

@@ -27,6 +27,7 @@ const isComplete = (head) => (
 function linkCost(before, head) {
   if (head.isCut || before.isToo || [before.kind, head.kind].includes('bare')) return Infinity;
   if (head.who && before.isMany && !before.hasMark) return Infinity; // « il a de grandes oreilles, il est noir »
+  if (head.isThey && !before.isMany) return Infinity; // « une sur le dos, une sur la fesse, elles sont noires »
   // « pas de blanc sur le dos, l'oreille noire » : ce qu'on enlève et ce qu'on met ne vont pas ensemble.
   if (before.isRemoved && !head.isRemoved && !(head.isIs && head.kind === 'colour')) return Infinity;
   if (before.kind === head.kind) {

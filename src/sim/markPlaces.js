@@ -17,8 +17,9 @@ function readSide(state, { side, isEnglish }) {
   const isBefore = isEnglish || upcoming(state)?.kind === 'of'; // « left ear », « le côté gauche de la tête »
   const isAhead = isBefore && upcoming(state, ['end', 'size', 'colour', 'article', 'of'])?.kind === 'zone';
   const isItsOwn = zone && (hasSides(zone) || lastHead(state) === zone); // « la fesse gauche » : ce n'est pas le côté de la suite
+  const isSame = !!state.scope === !!zone?.isRemoved; // « l'autre oreille, pas la gauche »
   if (isAhead || !isItsOwn) state.next.side = side;
-  else if (state.isZoneApart || (zone.side && !zone.isGuess)) pushAgain(state, { side });
+  else if (state.isZoneApart || !isSame || (zone.side && !zone.isGuess)) pushAgain(state, { side });
   else zone.side = side;
 }
 
@@ -107,8 +108,10 @@ function placeMarking(state, token) {
     usual: named.usual ?? token.usual,
     isMarking: named.isMarking || token.isMarking,
   });
-  if (isPlaced) { // « une étoile blanche sur le front » se lit comme « une tache blanche sur le front »
-    since.forEach((colour) => { colour.hasMark = true; });
+  if (isPlaced) { // « avec une étoile blanche sur le front » se lit comme « avec une tache blanche sur le front »
+    const { isAnd, isWith, isCut, isBut } = named;
+    since.forEach((colour) => Object.assign(colour, { hasMark: true, isAnd, isWith, isCut, isBut }));
+    if (since.length) Object.assign(named, { isAnd: false, isWith: false, isCut: false, isBut: false });
     named.isOn = true;
     heads.push(...heads.splice(heads.indexOf(named), 1));
   }

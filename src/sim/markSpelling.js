@@ -9,13 +9,15 @@ const SOUNDS = [
   [/eau|au/g, 'o'], [/oi|oa/g, 'wa'], [/eil/g, 'ey'], [/ail/g, 'ay'], [/oe/g, 'e'], [/[ae]i/g, 'e'],
   [/qu|q/g, 'k'], [/c(?=[eiy])/g, 's'], [/c/g, 'k'], [/g(?=[eiy])/g, 'j'], [/z/g, 's'],
   [/[ae](?:n(?=[^aeiouy]|$)|m(?=[bp]))/g, 'A'], [/[iu](?:n(?=[^aeiouy]|$)|m(?=[bp]))/g, 'I'],
-  [/e$/, ''],
+  [/(.)\1/g, '$1'], [/e$/, ''],
 ];
+/** L'anglais se prononce autrement : « tayl », « noze », « whyte », « blacc ». */
+const ENGLISH_SOUNDS = [[/wh/g, 'w'], [/ck|c(?![eiyh])/g, 'k'], [/[cz]/g, 's'], [/y/g, 'i'], [/([^aeiou])\1+/g, '$1'], [/s$/, ''], [/e$/, '']];
 /** « blanc », « front », « foncer » : la dernière consonne ne s'entend pas, un enfant l'oublie ou l'ajoute. */
 const SILENT_ENDINGS = [[/[tdpcxz]$/, ''], [/er$/, 'e']];
 const GLUED_ARTICLE = /^[ldz](?=[aeiouyh])/;
 /** Les seuls mots qu'on corrige : les autres (« pas », « est », « le »…) doivent être écrits juste. */
-const FIXABLE = new Set(['zone', 'colour', 'tone', 'side', 'size', 'end', 'tip', 'mark', 'remove']);
+const FIXABLE = new Set(['zone', 'colour', 'tone', 'side', 'size', 'end', 'tip', 'mark', 'remove', 'other']);
 // Plus un mot est court, plus il ressemble à de vrais mots : il doit alors être mieux écrit.
 const MIN_SOUND = 3;
 const MIN_SWAP = 4;
@@ -26,17 +28,18 @@ const singular = (word) => word.replace(/s$/, '');
 
 const replaceAll = (text, rules) => rules.reduce((changed, [from, to]) => changed.replace(from, to), text);
 
-/** Les façons d'entendre un mot, avec et sans sa dernière consonne. */
-function soundsOf(word) {
+/** Les façons d'entendre un mot : en français, avec et sans sa dernière consonne ; en anglais. */
+function soundsOf(word, isEnglish) {
   const one = singular(word);
-  return [one, replaceAll(one, SILENT_ENDINGS)].map((text) => replaceAll(text, SOUNDS)).filter((sound) => sound.length >= MIN_SOUND);
+  const sounds = isEnglish ? [replaceAll(word, ENGLISH_SOUNDS)] : [one, replaceAll(one, SILENT_ENDINGS)].map((text) => replaceAll(text, SOUNDS));
+  return sounds.filter((sound) => sound.length >= MIN_SOUND).map((sound) => (isEnglish ? `${sound} (en)` : sound));
 }
 
 const BY_SOUND = new Map();
 const BY_LETTER = new Map();
 for (const [word, { kind, isEnglish }] of WORDS) {
   if (!FIXABLE.has(kind)) continue;
-  for (const sound of isEnglish ? [] : soundsOf(word)) if (!BY_SOUND.has(sound)) BY_SOUND.set(sound, word);
+  for (const sound of soundsOf(word, isEnglish)) if (!BY_SOUND.has(sound)) BY_SOUND.set(sound, word);
   BY_LETTER.set(word[0], [...(BY_LETTER.get(word[0]) ?? []), word]);
 }
 
@@ -57,7 +60,7 @@ function nearWord(typed) {
   return BY_LETTER.get(typed[0])?.find((word) => isOneSlip(typed, word));
 }
 
-const soundAlike = (typed) => soundsOf(typed).map((sound) => BY_SOUND.get(sound)).find(Boolean);
+const soundAlike = (typed) => [...soundsOf(typed), ...soundsOf(typed, true)].map((sound) => BY_SOUND.get(sound)).find(Boolean);
 
 const guess = (word) => word && { ...WORDS.get(word), isGuess: true };
 

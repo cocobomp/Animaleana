@@ -56,10 +56,10 @@ const isMet = (a, b) => a.side === b.side || [a.side, b.side].some((side) => sid
 const isColoured = ({ color }, wanted) => wanted === null || nameOf(color) === nameOf(wanted);
 
 /** Les marques que montre un ordre : à cet endroit, ou sinon à celui qu'il a voulu dire. */
-function marksAt(marks, { zone, side = 'both', color = null }) {
+function marksAt(marks, { zone, side = 'both', color = null }, isEvery = false) {
   const near = marks.filter((mark) => isMet(mark, { side }) && isColoured(mark, color));
-  const exact = near.filter((mark) => mark.zone === zone);
-  return exact.length ? exact : near.filter((mark) => MEANS[zone]?.includes(mark.zone));
+  const [exact, meant] = [near.filter((mark) => mark.zone === zone), near.filter((mark) => MEANS[zone]?.includes(mark.zone))];
+  return exact.length && !isEvery ? exact : [...exact, ...meant];
 }
 
 /** « pas noir », « pas la joue » : ce qui était faux. */
@@ -135,7 +135,8 @@ function resize(part, { marks, meant }) {
 /** « enlève la tache de la patte » : celles qui y sont vraiment, même si c'est au bout. */
 function remove(part, { marks, added }) {
   const read = readPart(part);
-  const found = read.orders.flatMap((order) => (order.zone ? marksAt(marks, order).map((mark) => ({ ...order, zone: mark.zone })) : [order]));
+  const isEvery = part.zones.some(({ hasMarks }) => hasMarks); // « pas de taches sur la tête »
+  const found = read.orders.flatMap((order) => (order.zone ? marksAt(marks, order, isEvery).map((mark) => ({ ...order, zone: mark.zone })) : [order]));
   if (found.length) return { orders: found };
   // « blanche derrière mais pas devant » : devant, il n'y a rien à enlever ; mais « toutes blanches sauf devant ».
   const isElsewhere = added.length > 0 && !added.some((spot) => read.orders.some((order) => isSameLimb(spot, order) && isMet(spot, order)));
@@ -158,7 +159,9 @@ function readPlace(said, talk) {
   const isWider = isBeside && spots.some(({ side }) => side === 'both');
   const isCopy = talk.isCopy || (first.isAnd && !talk.isGoingOn) || first.isToo || isWider || zones.some(({ isSame }) => isSame);
   const isMoved = talk.isFix || talk.isGoingOn || first.isIs || first.isIt || part.isKnownMark || isBeside;
-  return isCopy || isMoved ? place(part, { ...talk, isCopy }) : readPart(part);
+  // « la tache de la queue », et rien de plus, quand il en a une : on demande quoi en faire.
+  const isAnother = part.isKnownMark && !talk.isFix && !first.isIs && marksOf(part, talk.marks).some((mark) => !talk.meant.includes(mark));
+  return (isCopy || isMoved) && !isAnother ? place(part, { ...talk, isCopy }) : readPart(part);
 }
 
 const isPlaceOnly = (part, isAlike) => part.zones.length > 0 && !part.colours.length && !part.usual.length && !part.isRemoved && !part.isResized
@@ -178,8 +181,12 @@ function isRecolouring(part, { isFix, isCopy, isGoingOn, isMarkSaid, isEvery }) 
 /** « change la joue en blanc », « non, c'est la droite qui est noire » : la marque qui y est déjà, ou celle qui était du mauvais côté. */
 function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial }) {
   const read = readPart(part);
-  const isMoved = part.isKnownMark && !!part.zones[0]?.isIs; // « la tache noire est sur le dos » : et pas là où elle est
-  if (isMoved && !isDenial && !isCopy) return { ...read, orders: [...meant.filter((mark) => part.colours.some(({ color }) => isColoured(mark, color))).map(takeOff), ...read.orders] };
+  // « la tache noire est sur le dos », « … plutôt sur le dos » : et pas là où elle est
+  const isMoved = part.isKnownMark && part.zones.length > 0 && (part.zones[0].isIs || (isFix && !marksOf(part, marks).length));
+  if (isMoved && !isDenial && !isCopy) {
+    const moved = meant.filter((mark) => part.colours.some(({ color }) => isColoured(mark, color)));
+    return { ...read, orders: [...moved.map(takeOff), ...read.orders] };
+  }
   if (isCopy || part.isNewMark || !(isFix || isPut)) return read;
   const orders = read.orders.flatMap((order) => {
     if (order.do !== 'add') return [order];

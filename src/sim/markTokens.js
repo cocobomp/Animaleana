@@ -18,7 +18,10 @@ const EXPRESSIONS = [
   [/\braie[ -]de[ -]mulet\b/g, 'raiedemulet'], [/\ben fait?e?\b/g, 'enfait'], [/\bother way (?:a)?round\b/g, 'opposite'],
   [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\blaisse tomber\b/g, 'enleve'], [/\bdans le noir\b/g, 'ailleurs'],
   [/\b(?:trop )?en (?:arriere|avant)\b/g, ' '], [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bqu['’ ](?=une?\b)/g, 'que '], [/\bin the dark\b/g, 'elsewhere'],
-  [/\bla ou (?:c['’ ]?|il |elle )e(?:st|tait)\b/g, 'au lieu de'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
+  [/\b(?:dont|do(?:e?s|se)nt)(?= (?:have|put|want|paint|make|add|need|get)\b)/g, 'not'],
+  [/\bla ou (?:il )?y ?a\b/g, 'sur'], [/\bla ou (?:c['’ ]?|il |elle )e(?:st|tait)\b/g, 'au lieu de'],
+  [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)/g, 'un peu'], [/\bn['’ ]?importe quoi\b/g, 'non'],
+  [/\bwhat about\b/g, ' '], [/\blose(?= (?:the|that|this)\b)/g, 'remove'], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
   [/\b[cs]est\b/g, 'c est'], [/\bct\b/g, 'c est'], [/\b(he|she)s\b/g, '$1 is'], [/\bainsi que\b/g, 'et'],
   [/\bboi[a-z]* dans (?:son|le|du) blanc\b/g, 'et buvant'], // le blanc de sa liste descend jusqu'aux lèvres
@@ -32,7 +35,7 @@ function plain(text) {
   return text.replaceAll('^', ' ').replace(CAPITALS, '^$&').toLowerCase()
     .replace(/(^|\s)à(?=\s)/g, '$1au')
     .replace(/(^|\s)(?:cé|sé(?=\s+(?:l[ae]?|l?[ao]u?tre|une?|pas?|sur|mon|trop?|plus?|d)(?![a-zà-ÿ])))(?=\s)/g, '$1c est')
-    .replace(/(^|\s)([dls])é(?=\s)/g, '$1$2es')
+    .replace(/(^|\s)([dls])[éè](?=\s)/g, '$1$2es')
     .replace(/n['’]t\b/g, ' not')
     .replace(/œ/g, 'oe')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -44,7 +47,7 @@ function toToken(text) {
   if (!/[a-z0-9]/.test(text)) return SIGNS[text] ?? END_OF_SENTENCE;
   const typed = text.replace('^', '');
   const token = { ...(findWord(typed) ?? { kind: 'unknown' }), typed, isCapital: typed !== text };
-  return NOUNS.includes(token.kind) ? { ...token, isMany: token.isMany ?? /[sx]$/.test(typed) } : token;
+  return NOUNS.includes(token.kind) ? { ...token, isMany: token.isMany ?? (typed !== token.word && /[sxz]$/.test(typed)) } : token;
 }
 
 /** « orange », « face » : du français, sauf dans une phrase où il y a plus d'anglais ; et « foto » n'est pas « foot » mal écrit. */

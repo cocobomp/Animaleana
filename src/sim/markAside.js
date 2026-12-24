@@ -1,7 +1,7 @@
 // Ce qui ne parle pas de son poil : les gens et leurs noms (« ma sœur a les yeux bleus », « chez Blanche »), le sien
 // (« il s'appelle Caramel »), les autres animaux (« les chats noirs »), ce qu'il porte ou ce qu'il mange. (src/sim/markIdioms.js)
 
-import { SMALL, neighbour } from './markNeighbour.js';
+import { SMALL, applyRules, neighbour } from './markRules.js';
 
 const STARTS = ['a', 'has', 'est', 'is'];
 /** Ce qui peut précéder un prénom, mais pas une couleur : « chez Blanche », « avec Caramel », « docteur Roux ». */
@@ -27,7 +27,8 @@ function skipMine(token, i, tokens) {
 function skipName(token, i, tokens) {
   if (token.kind !== 'colour') return token;
   const before = tokens[i - 1];
-  return before?.isPerson || (token.isCapital && BEFORE_NAME.includes(before?.kind)) ? { kind: 'unknown' } : token;
+  const isYou = ['tu', 'je', 't', 'you', 'i'].includes(tokens[i - 2]?.typed) && before.kind === 'is'; // « tu es rouge »
+  return isYou || before?.isPerson || (token.isCapital && BEFORE_NAME.includes(before?.kind)) ? { kind: 'unknown' } : token;
 }
 
 /** « les chats noirs portent malheur » : tous les chats, pas le sien. */
@@ -71,10 +72,11 @@ export function isStory(words) {
     const verb = neighbour(words, i, 1, ['has', 'ne', 'filler', 'article']);
     return verb?.kind === 'unknown' && !verb.isCopy && !verb.isFix && !verb.isSwap; // mais « elle descend sur la joue »
   };
-  return words.some((word, i) => word.isStory || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
+  const isDone = (i) => words[i].typed === 's' && words[i + 1]?.kind === 'is' && words[i + 2]?.kind === 'unknown'; // « elle s'est blessée »
+  return words.some((word, i) => word.isStory || isDone(i) || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
 }
 
 const RULES = [skipPerson, skipName, skipMine, skipOthers, skipAside, skipItsName, readPetName];
 
 /** Les mots d'une phrase, sans ce qui se dit de quelqu'un ou de quelque chose d'autre. */
-export const settleAside = (tokens) => RULES.reduce((list, rule) => list.flatMap(rule), tokens);
+export const settleAside = (tokens) => applyRules(tokens, RULES);

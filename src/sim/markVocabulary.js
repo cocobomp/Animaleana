@@ -43,7 +43,7 @@ const ZONES = [
   [zone('back', { isMarking: true, usual: 'black' }), 'raiedemulet', 'dorsal'],
   [zone('back', { end: 'hind', isPart: true, isShaky: true }), '', 'back bak'],
   [zone('back', { isPart: true, isBehind: true, isShaky: true }), 'dessus', 'top'],
-  [zone('belly'), 'ventre bidon bedaine sangle', 'belly tummy tum stomach underbelly'],
+  [zone('belly'), 'ventre bidon bidou bedaine sangle', 'belly tummy tum stomach underbelly'],
   [zone('belly', { isPart: true, isBehind: true, isShaky: true }), 'dessous', 'underneath underside'],
   [zone('rump', { end: 'hind', isPart: true }), 'arriere', 'rear bottom'],
   [zone('rump', { end: 'hind', isPart: true, isBehind: true }), 'derriere', 'behind'],
@@ -65,7 +65,8 @@ const ZONES = [
   [zone('paw'), 'pied doigt orteil sabot', 'paw foot toe hoof'],
   [zone('paw', { isMarking: true, usual: 'white' }), 'balzane', ''],
   [zone('paw', { isMarking: true, usual: 'white', isEveryday: true }),
-    'chaussette socquette soquette chausson gant botte moufle mitaine', 'sock sox stocking boot mitten glove'],
+    'chaussette socquette soquette chausson gant botte moufle mitaine', 'sock stocking boot mitten glove'],
+  [zone('paw', { isMarking: true, isMany: true, usual: 'white', isEveryday: true }), '', 'sox'],
   [zone('paw', { isMany: true }), '', 'feet hooves'],
   [zone('tail'), 'queue crins', 'tail tale'], // (les crins : la crinière et la queue)
   [zone('tail', { isMarking: true, usual: 'cream' }), 'crinslaves', ''],
@@ -90,14 +91,14 @@ const COLOURS = [
   // Des couleurs qu'un poil n'a pas : l'écran en propose d'autres.
   [colour(null, { eye: 'green' }), 'vert verte', 'green'],
   [colour(null), 'rose violet violette mauve turquoise', 'pink purple'],
-  [{ kind: 'tone', tone: 1 }, 'clair claire pale', 'light pale'],
+  [{ kind: 'tone', tone: 1 }, 'clair claire pale', 'light lite pale'],
   [{ kind: 'tone', tone: -1 }, 'fonce foncee sombre', 'dark'],
   [{ kind: 'tone', tone: 1, isCompared: true }, 'eclaircis eclaircir', 'lighter lighten'],
   [{ kind: 'tone', tone: -1, isCompared: true }, 'foncer assombris assombrir', 'darker darken'],
 ];
 
 const SIZES = [
-  [size('s'), 'petit petite ptit ptite tite pt pte minuscule mini fin fine court courte etroit etroite', 'small tiny little mini thin narrow short'],
+  [size('s'), 'petit petite ptit ptite tite pt pte minuscule mini fin fine court courte etroit etroite', 'small smol smoll tiny little mini thin narrow short'],
   [size('m'), 'moyen moyenne', 'medium'],
   [size('l'), 'grand grande gd gde gros grosse enorme geant geante large immense long longue', 'big huge giant wide large long'],
   // La hauteur d'une balzane (« trop haute », d'une autre tache : c'est sa place, et le jeu ne la choisit pas si finement).
@@ -108,20 +109,20 @@ const SIZES = [
   [{ kind: 'whole' }, 'tout tou toute tous tt tte entier entiere entierement completement', 'all whole entire entirely completely'],
   [{ kind: 'whole', isEverywhere: true }, 'partout', 'everywhere everything'],
   // degree : « plus grand » va dans le sens du mot, « trop grand » dans l'autre.
-  [{ kind: 'degree', degree: 1 }, 'plus plu encore', 'more'],
-  [{ kind: 'degree', degree: -1 }, 'trop tro moins', 'too less'],
+  [{ kind: 'degree', degree: 1 }, 'plus plu pluss plusse encore', 'more'],
+  [{ kind: 'degree', degree: -1 }, 'trop tro trot trp moins', 'too less'],
 ];
 
 const PLACES = [
   [{ kind: 'side', side: 'left' }, 'gauche gche', 'left'],
-  [{ kind: 'side', side: 'right' }, 'droite droit dte drt', 'right rite'],
-  [{ kind: 'other' }, 'autre lautre otre lotre', 'other another'],
+  [{ kind: 'side', side: 'right' }, 'droite droit dte drt', 'right rite wright'],
+  [{ kind: 'other' }, 'autre lautre otre lotre autr lautr aut', 'other another otha uther othr'],
   [{ kind: 'end', end: 'fore' }, '', 'fore fores'],
   [{ kind: 'end', end: 'hind' }, '', 'hind hinds'],
   [{ kind: 'tip' }, 'bout bas pointe extremite', 'tip end'],
   [{ kind: 'between' }, 'entre', 'between'],
   [{ kind: 'around' }, 'autour otour tour contour', 'around'],
-  [{ kind: 'on' }, 'sur dans ds', 'on onto from'],
+  [{ kind: 'on' }, 'sur sure su dsu dans dan dens ds', 'on onto from'],
   [{ kind: 'on', isAt: true }, 'au aux o', 'in at to'],
   [{ kind: 'on', isNear: true }, 'sous vers pres', 'under above over near below beside'],
   [{ kind: 'on', isNear: true, isUpTo: true, isCopy: true }, 'jusqu jusque', 'until'],
@@ -135,16 +136,16 @@ const PLACES = [
 const SMALL_WORDS = [
   [{ kind: 'article', isMany: false }, 'l le la ce cet cette se seul seule', 'this'],
   [{ kind: 'article', isMany: false, isOwn: true }, 'son sa mon ma ton ta leur', ''],
-  [{ kind: 'article', isMany: false, isNew: true }, 'un une 1', 'an one'],
+  [{ kind: 'article', isMany: false, isNew: true }, 'un une ine unne 1', 'an one'],
   [{ kind: 'article', isMany: true }, 'les ces toutes chaque plusieurs quatre katre quatr 4', 'four each every'],
   [{ kind: 'article', isMany: true, isOwn: true }, 'ses mes tes nos vos leurs', ''],
   [{ kind: 'article', isMany: true, count: 3 }, 'trois troi 3', 'three'],
   [{ kind: 'article', isMany: true, count: 2 }, 'deux deu 2', 'both two'],
-  [{ kind: 'article' }, '', 'the some any'],
+  [{ kind: 'article' }, '', 'the teh da th some any'],
   [{ kind: 'article', isOwn: true }, '', 'his her its my your their'],
   [{ kind: 'same' }, 'celle celles celui ceux cel', 'ones'],
   [{ kind: 'and' }, 'et puis ensuite', 'and then'],
-  [{ kind: 'and', isWith: true }, 'avec', 'with'],
+  [{ kind: 'and', isWith: true }, 'avec avek aveque avecque avc', 'with wit wiv wiht'],
   [{ kind: 'but' }, 'mais', 'but'],
   [{ kind: 'instead' }, 'lieu lieux aulieu', 'instead insted'],
   [{ kind: 'except' }, 'sauf excepte', 'except'],
@@ -187,7 +188,7 @@ const VERBS = [
   [{ kind: 'put' }, 'fais fait fasse fasses peins peint colorie dessine', 'make made paint painted draw drawn'],
   [{ kind: 'forgot' }, 'oublie oublier oublies oubliez manque', 'forget forgot forgotten missed missing didnt havent'],
   [{ kind: 'forgot' }, 'mis mi mise vu voit vois', 'see seen'],
-  [{ kind: 'not' }, 'pas pa jamais', 'not never doesnt isnt arent hasnt'],
+  [{ kind: 'not' }, 'pas pa pah po jamais', 'not nto nott never doesnt isnt arent hasnt'],
   [{ kind: 'not', isNone: true }, 'sans aucun aucune ni rien', 'no without nothing'],
 ];
 
@@ -216,16 +217,16 @@ const SHAPES = [
 // isAside : son nom, ce qu'il porte ou ce qu'il mange ; la couleur qui suit n'est pas celle de son poil (« il s'appelle Blanche »).
 // isStory : ce qu'on lui fait (« caresse son oreille ») ; isPerson : pareil, s'il s'agit d'elle (« ma sœur a les yeux bleus », mais « le chat de ma sœur a les yeux bleus »).
 const OTHER_WORDS = [
-  [{ kind: 'unknown', isAside: true }, 'appelle appele apelle nomme nom prenom', 'name named called'],
+  [{ kind: 'unknown', isAside: true }, 'appelle appele apelle nomme nom prenom quoi', 'name named called what'],
   [{ kind: 'unknown', isAside: true }, 'balle ballon harnais selle couverture ruban noeud', 'ball harness blanket ribbon'],
   [{ kind: 'unknown', isAside: true }, 'mange manger boue neige peur montre montrer tourne tourner', 'eat eats eating ate mud afraid scared show turn'],
   [{ kind: 'unknown', isAside: true }, 'coussinet coussinets griffe griffes', 'pad pads claw claws'],
-  [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash'],
-  [{ kind: 'unknown', isPerson: true }, 'garcon fille fils mere pere maman papa soeur frere mamie papi papy tonton tata cousin cousine copain copine voisin voisine monsieur madame docteur', 'boy girl daughter mother father mum mom dad sister brother grandma grandpa uncle aunt mr mrs miss doctor'],
-  [{ kind: 'unknown' }, 'banc beaute bond boucher branche brin cane canne coller chasse chasser code coup cour cours cran cuire', 'beast bear bell blank blend bottle chess choose cot'],
-  [{ kind: 'unknown' }, 'doit dors dort ecrase eleve elever faisait faisais fete feux foi fois font', 'dear deer door fast forest jar'],
-  [{ kind: 'unknown' }, 'grain grandir hache jean jouait jouer jouet lever leve lievre linge livre mauvais', 'haze list listen live moth nest otter'],
-  [{ kind: 'unknown' }, 'orage oreiller patate phase pont roue russe sale seuil sort stable vente ver verre volet', 'path retired sand shot spin teeth true'],
+  [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash ride hug nap'],
+  [{ kind: 'unknown', isPerson: true }, 'garcon fille fils mere pere maman papa soeur frere mamie papi papy tonton tata cousin cousine copain copine voisin voisine monsieur madame docteur', 'boy girl daughter mother father mum mom dad sister brother grandma grandpa uncle aunt man woman mr mrs miss doctor'],
+  [{ kind: 'unknown' }, 'banc beaute bond boucher branche brin cane canne coller chasse chasser code coup cour cours cran cuire', 'bake bare beast bear bell blank blend bottle chess choose core cot'],
+  [{ kind: 'unknown' }, 'doit dors dort ecrase eleve elever faisait faisais fete feux foi fois font', 'dear deer door fast for forest jar mile'],
+  [{ kind: 'unknown' }, 'grain grandir hache jean jouait jouer jouet lever leve lievre linge livre mauvais', 'hate haze list listen live moth nest otter pal'],
+  [{ kind: 'unknown' }, 'orage oreiller patate phase pont roue russe sale seuil sort stable vente ver verre volet', 'path retired sand shine shot spin stare strip teeth true type'],
 ];
 
 /** isShared : écrit pareil dans les deux langues (« orange », « face ») ; la phrase dit laquelle. */

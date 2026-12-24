@@ -1,0 +1,154 @@
+// Ce qui est faux, en trop, ou comparé à autre chose : « pas mis », « plus de blanc », « pas la bonne oreille », « remplace… par… »,
+// « plus noir que blanc ». (src/sim/markIdioms.js)
+
+import { SMALL, applyRules, isEndWord, isPlace, neighbour } from './markRules.js';
+
+const GOOD = ['bon', 'bonne', 'bons', 'bonnes'];
+const BAD = ['mauvais', 'mauvaise', 'mauve', 'wrong']; // (« mauve oreille » : « mauvaise », mal écrit)
+
+/** « à gauche et non à droite » : « et pas ». */
+const readAndNot = (token, i, tokens) => (token.typed === 'non' && tokens[i - 1]?.kind === 'and' ? { kind: 'not' } : token);
+
+/** « il n'a plus de blanc », « je veux plus la tache » : ce « plus » veut dire « pas ». */
+function readNoMore(token, i, tokens) {
+  if (token.typed !== 'plus') return token;
+  const [before, after] = [tokens[i - 1], tokens[i + 1]];
+  const isNegated = neighbour(tokens, i, -1, ['is', 'has', 'put', 'unknown'])?.kind === 'ne';
+  const isGone = ['has', 'put'].includes(before?.kind) && after?.kind === 'article' && !after.isNew;
+  return isNegated || isGone ? { kind: 'not' } : token;
+}
+
+/** « tu n'as pas mis », « on voit pas », « y a pas la tache », « il n'a pas sa tache » : c'est la demander, pas l'enlever. */
+function skipForgotten(token, i, tokens) {
+  const [before, after] = [tokens[i - 1], tokens[i + 1]];
+  const isForgotten = before?.kind === 'forgot' || after?.kind === 'forgot' || (after?.kind === 'put' && before?.typed !== 'do');
+  const isThere = before?.typed === 'ya' || tokens[i - 2]?.typed === 'y';
+  const thing = [before, after].some((word) => word?.kind === 'has') ? neighbour(tokens, i, 1, ['has']) : undefined;
+  const isAbsent = thing?.isOwn || (isThere && thing?.kind === 'article');
+  return token.kind === 'not' && (isForgotten || isAbsent) ? [] : token;
+}
+
+/** « il y a une tache en trop » : à enlever. */
+const readSpare = (token, i, tokens) => (token.typed === 'trop' && tokens[i - 1]?.typed === 'en' ? { kind: 'remove' } : token);
+
+/** « pas du tout », « not at all » : ce n'est pas « tout ». */
+const skipAtAll = (token, i, tokens) => (token.kind === 'whole' && ['du', 'at'].includes(tokens[i - 1]?.typed) ? [] : token);
+
+/** « pas de » enlève ; « pas très grande » veut dire petite ; « pas assez grande », « pas assez de blanc » : il en faut plus. */
+function readNot(token, i, tokens) {
+  if (token.kind !== 'not' || token.isNone) return token;
+  const after = tokens[i + 1];
+  const measured = neighbour(tokens, i, 1, ['filler', 'degree']);
+  if ([after, tokens[tokens.indexOf(measured) + 1]].some((word) => word?.kind === 'enough')) return { kind: 'degree', degree: 1 };
+  const isShade = measured?.kind === 'tone' && tokens[tokens.indexOf(measured) + 1]?.kind !== 'colour'; // mais « not light grey »
+  if (measured?.kind === 'size' || isShade) return { kind: 'degree', degree: -1 };
+  // « c'est pas du noir », « pas du noir mais du blanc » : une autre couleur
+  const isPlaced = isPlace(tokens[i + 2]) && isEndWord(tokens[i + 2]); // « pas de devant »
+  const isOther = isPlaced || (after?.typed === 'du' && (tokens[i - 1]?.kind === 'is' || tokens.slice(i).some(({ kind }) => kind === 'but')));
+  return { ...token, isNone: (after?.kind === 'of' && !isOther) || after?.typed === 'have' };
+}
+
+/** « … alors qu'elle n'en a pas », « … but he doesn't have any » : ce qu'on vient de dire est à enlever. */
+function readAbsent(token, i, tokens) {
+  const isSaid = tokens.slice(0, i).some(({ kind }) => kind === 'zone' || kind === 'colour');
+  if (token.kind !== 'not' || !isSaid) return token;
+  const isFrench = tokens[i - 1]?.kind === 'has' && tokens[i - 2]?.typed === 'en' && neighbour(tokens, i - 2, -1, ['ne'])?.isPronoun;
+  const isEnglish = tokens[i + 1]?.typed === 'have' && ['any', 'one', 'it', 'that', undefined].includes(tokens[i + 2]?.typed);
+  return isFrench || isEnglish ? { kind: 'remove' } : token;
+}
+
+/** « plus foncées que le reste », « darker than his body » : ce à quoi on la compare n'est pas à peindre. */
+function skipComparison(token, i, tokens) {
+  const at = tokens.slice(0, i + 1).map(({ typed }) => ['que', 'than'].includes(typed)).lastIndexOf(true);
+  const measured = neighbour(tokens, at, -1);
+  const isCompared = at > 0 && ['size', 'tone', 'colour'].includes(measured?.kind)
+    && (measured.isCompared || neighbour(tokens, tokens.indexOf(measured), -1, ['filler'])?.kind === 'degree');
+  const isOther = (word) => ['article', 'of', 'other', 'coat', 'subject', 'zone', 'mark', 'side', 'end'].includes(word?.kind);
+  return isCompared && tokens.slice(at + 1, Math.max(i, at + 1) + 1).every((word) => isOther(word) && !word.isPronoun) ? [] : token;
+}
+
+/** « plus noir que blanc », « brown rather than black » : la première couleur, et pas la deuxième. */
+function readThan(token, i, tokens) {
+  const isThan = (at) => ['que', 'than'].includes(tokens[at]?.typed)
+    && [1, -1].every((step) => ['colour', 'tone'].includes(neighbour(tokens, at, step)?.kind));
+  if (isThan(i)) return { kind: 'not' };
+  return token.kind === 'degree' && isThan(i + 2) ? [] : token;
+}
+
+/** « pas celle-là, l'autre », « pas ça », « no, the other one » : c'est faux, mais il n'y a rien à enlever. */
+const THAT = ['ca', 'cela', 'ici', 'that', 'this', 'it', 'here'];
+function skipWrong(token, i, tokens) {
+  if (token.kind !== 'not') return token;
+  const after = tokens[i + 1];
+  const thing = neighbour(tokens, i, 1, ['article', 'same', 'filler']);
+  const isThat = (['same', 'there'].includes(after?.kind) || THAT.includes(after?.typed)) && !isPlace(thing) && !['of', 'on', 'colour', 'mark', 'tone', 'size'].includes(thing?.kind);
+  const isNo = token.typed === 'no' && ['article', 'stop', 'on', 'side', 'subject', 'other', 'not', 'is'].includes(after?.kind);
+  return isThat || isNo ? { kind: 'filler', isFix: true } : token;
+}
+
+/** « pas la bonne oreille », « the wrong side » : l'autre. (Et « pas que noir » : ce n'est pas tout.) */
+function readWrong(token, i, tokens) {
+  const isBad = BAD.includes(token.typed) || (GOOD.includes(token.typed) && neighbour(tokens, i, -1)?.kind === 'not');
+  if (isBad) return isPlace(tokens[i + 1]) ? { kind: 'other', isFix: true } : token;
+  const isEmpty = tokens[i + 1]?.kind === 'only' || GOOD.includes(neighbour(tokens, i, 1)?.typed);
+  return token.kind === 'not' && isEmpty ? { kind: 'filler', isFix: tokens[i + 1].kind !== 'only' } : token;
+}
+
+/** « pas de ce côté », « not on that side », « pas cette oreille » : de l'autre. */
+const THIS = ['ce', 'cet', 'cette', 'this', 'that'];
+function readOtherSide(token, i, tokens) {
+  const skipped = [...SMALL, 'on', 'same'];
+  const isPlain = (at) => {
+    const isThis = tokens[at]?.kind === 'zone' && THIS.includes(tokens[at - 1]?.typed);
+    return (tokens[at]?.isSideWord || isThis) && tokens[at + 1]?.kind !== 'side';
+  };
+  if (token.kind === 'not' && isPlain(tokens.indexOf(neighbour(tokens, i, 1, skipped)))) return { kind: 'filler', isFix: true };
+  if (!isPlain(i) || neighbour(tokens, i, -1, skipped)?.kind !== 'not') return token;
+  return tokens.slice(i).some(({ kind }) => kind === 'other') ? [] : [{ kind: 'other' }, token]; // « …, l'autre » : déjà dit
+}
+
+/** « pourquoi tu as mis du noir sur sa queue ? », « why is his nose white? » : c'est faux (mais « pourquoi tu n'as pas mis… »). */
+const WHY = ['pourquoi', 'why'];
+const DOING = ['has', 'is', 'put', 'forgot'];
+function readWhy(token, i, tokens) {
+  const start = tokens.findIndex(({ typed }) => WHY.includes(typed));
+  const end = tokens.findIndex(({ kind }, at) => at > start && kind === 'stop');
+  const said = tokens.slice(start, end < 0 ? undefined : end);
+  if (!said.includes(token) || start < 0 || said.some(({ kind }) => ['not', 'remove'].includes(kind))) return token;
+  const verb = start + said.findIndex(({ kind }, at) => DOING.includes(kind) && !DOING.includes(said[at + 1]?.kind));
+  if (i === start) return { kind: 'not' };
+  return i <= verb ? [] : token;
+}
+
+/** « remplace le marron par du noir », « change the black to brown » : pas marron, mais noir. */
+const INTO = ['par', 'pour', 'en', 'to', 'into', 'with', 'by'];
+function readReplace(token, i, tokens) {
+  const verb = tokens.findIndex(({ typed }) => /^(?:rempla|repla|chang)/.test(typed ?? ''));
+  const into = tokens.findIndex(({ typed }, at) => at > verb && INTO.includes(typed) && (isPlace(neighbour(tokens, at, 1)) || neighbour(tokens, at, 1)?.kind === 'colour'));
+  const isAlike = verb >= 0 && tokens.slice(verb, Math.max(into, verb)).some(({ kind }) => kind === neighbour(tokens, into, 1).kind);
+  if (!isAlike || ![verb, into].includes(i)) return token;
+  return i === verb ? { kind: 'not' } : { kind: 'but' };
+}
+
+/** « mais que derrière », « but only the front ones » : comme « que derrière ». */
+const skipButOnly = (token, i, tokens) => (token.kind === 'but' && tokens[i + 1]?.kind === 'only' ? [] : token);
+
+/** « that's not right » : c'est faux, ce n'est pas le côté droit. */
+function skipRight(token, i, tokens) {
+  const isSide = tokens.slice(0, i).some((word) => isPlace(word) && !word.isReminder) || isPlace(tokens[i + 1]);
+  return token.typed === 'right' && ['is', 'not'].includes(tokens[i - 1]?.kind) && !isSide ? [] : token;
+}
+
+/** « that's fine », « black is fine » : c'est bien comme ça ; mais « sa liste est fine ». */
+function skipFine(token, i, tokens) {
+  const isEnglish = tokens.slice(0, i).some((word) => word.isEnglish);
+  return token.typed === 'fine' && tokens[i - 1]?.kind === 'is' && isEnglish ? [] : token;
+}
+
+const RULES = [
+  readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
+  readAbsent, skipForgotten, readNot, skipComparison, readThan,
+];
+
+/** Les mots d'une phrase, une fois compris ce qu'il nie et ce qu'il corrige. */
+export const settleNegations = (tokens) => applyRules(tokens, RULES);

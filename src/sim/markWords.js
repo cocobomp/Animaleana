@@ -60,6 +60,14 @@ function describe(heads) {
 /** « pas de noir sur sa queue, elle est blanche » : sa queue ; « pas de blanc sur ses pattes, il est noir » : l'animal. */
 const isAboutPlace = ({ first }, { zones }) => PLACE_PRONOUNS.includes(first.who) && zones.length === 1 && !zones[0].isMany;
 
+/** « une tache sur le dos et une sur la fesse, elles sont noires » : celles qui attendaient leur couleur. */
+function colourThem(part, before) {
+  const waiting = before.filter(({ zones, colours, isRemoved, isIgnored }) => zones.length && !colours.length && !isRemoved && !isIgnored);
+  if (!part.first.isThey || part.zones.length || !part.colours.length || !waiting.length) return;
+  part.zones = waiting.flatMap(({ zones }) => zones);
+  waiting.forEach((one) => { one.isIgnored = true; });
+}
+
 /** « l'oreille n'est pas noire, elle est blanche » : l'endroit est celui qu'on vient de dire, et l'ancienne couleur s'oublie. */
 function findPlace(part, before) {
   if (part.zones.length || !part.colours.length) return;
@@ -74,7 +82,8 @@ function findPlace(part, before) {
 /** « … et sur le dos », « pas sur la droite » : la couleur est celle qu'on vient de dire, sauf si c'est celle de sa robe. */
 function findColour(part, before) {
   const { isAnd, isOn, isToo } = part.first;
-  const isGoingOn = (isAnd && !part.isShaped) || isOn || isToo || part.isRemoved || before.isRemoved; // « … et les oreilles tombantes »
+  const isOthersTip = part.zones.every(({ isOther, isAgain, zone }) => (isOther || isAgain) && zone === 'paw'); // « les autres juste au bout »
+  const isGoingOn = (isAnd && !part.isShaped) || isOn || isToo || part.isRemoved || before.isRemoved || isOthersTip; // « … et les oreilles tombantes »
   const isUsual = !isToo && !part.isRemoved && part.zones.some(({ usual, isAgain }) => usual && !isAgain); // « la tête noire et une liste »
   const isMissing = !part.colours.length && !part.isNone && !part.isNewMark && !isUsual;
   if (isGoingOn && isMissing && (isToo || !before.isCoat)) part.colours = before.colours; // mais « alezane avec une liste »
@@ -119,6 +128,7 @@ function relate(part, i, parts) {
   const before = parts[i - 1];
   if (isTopic(before, part)) before.isIgnored = true;
   readException(part, before);
+  colourThem(part, parts.slice(0, i));
   findPlace(part, before);
   findColour(part, before);
   findMark(part, before);
@@ -137,9 +147,12 @@ export function readWords(text, marks = null) {
   parts.forEach(relate);
   settleUsual(parts);
   const isUndone = heads.some(({ isReminder, isRemoved }) => isReminder && isRemoved);
-  const isOnlyTalk = isStory(words) && !words.some(({ isFix }) => isFix);
+  const isSaid = isUndone || parts.some(({ zones, colours }) => zones.length && colours.length) || words.some(({ isFix }) => isFix);
+  const isOnlyTalk = !isSaid && isStory(words);
   const read = marks && !isOnlyTalk ? readCorrections(parts, { marks: known, words, isUndone }) : parts.map(readPart);
   const orders = read.flatMap((part) => part.orders);
-  const missing = isOnlyTalk && !orders.length ? undefined : read.map((part) => part.missing).find(Boolean);
+  // « noire et feu, avec les pattes feu » : on sait déjà où va le feu.
+  const isKnown = ({ heard }) => heard.color && orders.some(({ do: what, color }) => what === 'add' && color === heard.color);
+  const missing = isOnlyTalk && !orders.length ? undefined : read.map((part) => part.missing).find((lost) => lost && !isKnown(lost));
   return missing ? { orders, ...missing } : { orders, lacks: orders.length ? null : 'all' };
 }

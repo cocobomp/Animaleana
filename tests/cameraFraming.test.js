@@ -78,6 +78,25 @@ describe('caméra du jeu', () => {
     expect(Math.abs(back.dot(lw))).toBeLessThan(0.05);
   });
 
+  it('après un voyage, chien en laisse : dès la première image elle est derrière elle, sans glisser depuis l\'ancien lieu', () => {
+    const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500);
+    const rig = new CameraRig(cam);
+    const p = { ...rider(null), speed: 0, heading: 0 };
+    rig.yaw = 0;
+    p.position.set(4, 0, 30);
+    for (let i = 0; i < 90; i++) {
+      rig.focus = { pair: new THREE.Vector3(3, 0, 30) };
+      rig.update(1 / 30, still(), p, world);
+    }
+    p.position.set(9, 0, -14);
+    rig.reset();
+    rig.update(1 / 30, still(), p, world);
+    const first = cam.position.clone();
+    expect(first.distanceTo(p.position)).toBeLessThan(9);
+    for (let i = 0; i < 60; i++) rig.update(1 / 30, still(), p, world);
+    expect(cam.position.distanceTo(first)).toBeLessThan(0.1);
+  });
+
   it('concours de beauté : la caméra vise entre l\'enfant et l\'animal mené, et recule', () => {
     const cam = new THREE.PerspectiveCamera(60, 390 / 844, 0.1, 500);
     const rig = new CameraRig(cam);

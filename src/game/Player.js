@@ -1603,8 +1603,11 @@ export class CameraRig {
     cam.updateProjectionMatrix();
   }
 
-  /** Après un voyage : la caméra se replace sans glisser à travers la carte. */
+  /** Après un voyage : la caméra se replace sans glisser à travers la carte, ni vers l'animal qu'elle cadrait là-bas. */
   reset() {
     this.pos.set(0, 0, 0);
+    this.pairK = 0;
+    this.shotK = 0;
+    this.frameAmt = 0;
   }
 }

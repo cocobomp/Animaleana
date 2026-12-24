@@ -7,10 +7,13 @@
 //    KHR_parallel_shader_compile) ;
 // 2. les textures, quelques millisecondes par image ;
 // 3. des images dans un seul pixel, par paquets de maillages : la carte des ombres (et ses shaders de profondeur) et
-//    les géométries partent à la carte graphique sans presque rien peindre.
+//    les géométries partent à la carte graphique sans presque rien peindre ;
+// 4. les robes de loin des bêtes, peintes d'avance (models/farBodyWarmup.js).
 // La vraie première image est alors une image ordinaire. Même idée que la scène de soin (src/game/care/stage.js warm).
 
 import * as THREE from 'three';
+
+import { warmFarBodies } from './models/farBodyWarmup.js';
 
 const SHADER_WAIT_MS = 8000; // au-delà, on n'attend plus (la première image finira le travail)
 const SHADER_POLL_MS = 16;
@@ -131,6 +134,7 @@ export async function warmScene(renderer, scene, camera, o = {}) {
     await warmShaders(renderer, scene, camera, ctx);
     await warmTextures(renderer, scene, ctx);
     await warmGeometries(renderer, scene, camera, ctx);
+    await warmFarBodies(scene, { draw: (meshes) => renderPixel(renderer, scene, camera, meshes), stopped });
     report(1);
   } catch (e) {
     console.warn('[farmWarmup] préparation de la ferme interrompue', e?.message ?? e);

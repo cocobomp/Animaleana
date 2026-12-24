@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 import { mulberry32 } from '../../sim/rng.js';
 import { SEA_LEVEL } from '../../sim/shore.js';
-import { pickByWeight, SPECIES, tintOf, woodsOf } from './essences.js';
+import { farTintOf, pickByWeight, SPECIES, tintOf, woodsOf } from './essences.js';
 import { noise3 } from './shapes.js';
 import { farCellOf, farTreeMaterial, farTreeMesh, groupCellOf } from './treeFar.js';
 
@@ -46,7 +46,7 @@ const HAZE_SHARE = '0.64';
 const between = ([a, b], t) => a + (b - a) * t;
 
 /** La teinte d'une silhouette : son essence, plus ou moins sombre. */
-const shadeOf = (species, { season, rng }) => new THREE.Color(tintOf(species, season, rng())).multiplyScalar(0.6 + rng() * 0.45);
+const shadeOf = (species, { season, rng }) => new THREE.Color(farTintOf(species, tintOf(species, season, rng()))).multiplyScalar(0.36 + rng() * 0.3);
 
 /** Les feuillus d'un mélange d'essences : ceux des haies. */
 const canopyOf = (mix) => Object.fromEntries(Object.entries(mix).filter(([key]) => CANOPY.has(key)));

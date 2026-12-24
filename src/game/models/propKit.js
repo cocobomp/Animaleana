@@ -27,8 +27,10 @@ const snowy = (m, slope = LEDGE_SNOW) => {
 export const wood = (color = WOOD.mid, opts = {}) => facadeMaterial('planks', color, { roughness: 0.86, relief: 0.7, ...opts }) ?? snowy(plain(color));
 /** Planche peinte, le fil et les écailles bien visibles (clôture, obstacle, encadrement). */
 export const paintedBoard = (color = PAINT.white, opts = {}) => facadeMaterial('paint', color, { roughness: 0.75, relief: 0.5, ...opts }) ?? painted(color, opts);
-/** Bois peint : les petites taches et l'usure de l'enduit, sans les joints des planches. */
-export const painted = (color = PAINT.white, opts = {}) => facadeMaterial('plaster', color, { roughness: 0.62, relief: 0.35, ...opts }) ?? snowy(plain(color, 0.65));
+/** Bois peint : les petites taches et la terre de l'enduit, sans les joints des planches ; sa couleur tient. */
+export const painted = (color = PAINT.white, opts = {}) => facadeMaterial('plaster', color, { roughness: 0.62, relief: 0.35, isFaded: false, ...opts }) ?? snowy(plain(color, 0.65));
+/** Mur enduit d'une maison : son grain, et sa couleur passée par plaques. */
+export const plastered = (color) => painted(color, { roughness: 0.95, relief: 1, isFaded: true });
 export const hay = (color = 0xab9768, opts = {}) => facadeMaterial('hay', color, { roughness: 1, relief: 1, ...opts }) ?? snowy(plain(color, 1));
 /** Foin à l'abri (niche, bergerie, clapier) : la neige ne s'y pose pas. */
 export const dryHay = () => {
@@ -41,7 +43,7 @@ export const felt = (color = 0x4c4f50) => facadeMaterial('plaster', color, { rou
 export const zinc = (color = 0x9aa3a6, opts = {}) => facadeMaterial('metal', color, { roughness: 0.48, relief: 0.4, metalness: 0.45, ...opts }) ?? snowy(plain(color, 0.5, { metalness: 0.45 }));
 export const stone = (color = 0x9a9488, opts = {}) => facadeMaterial('stone', color, { roughness: 0.95, ...opts }) ?? snowy(plain(color, 0.95));
 /** Pierre d'un seul bloc (sans joints). */
-export const rawStone = (color = 0x9b968b) => facadeMaterial('plaster', color, { roughness: 0.96, relief: 1.6 }) ?? snowy(plain(color, 0.96));
+export const rawStone = (color = 0x9b968b, opts = {}) => facadeMaterial('plaster', color, { roughness: 0.96, relief: 1.6, ...opts }) ?? snowy(plain(color, 0.96));
 export const roofing = (color, kind = 'slate', opts = {}) => facadeMaterial(kind, color, { roughness: 0.8, scale: 0.62, ...opts }) ?? snowy(plain(color, 0.8), 0.3);
 export const iron = () => snowy(plain(0x35363a, 0.55, { metalness: 0.5 }));
 export const canvasCloth = (color) => snowy(plain(color, 0.92, { side: THREE.DoubleSide }), 0.5);

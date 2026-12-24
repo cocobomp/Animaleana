@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 
-import { beam, painted, plain, rawStone, rod, roofing, stone, wood, zinc } from '../propKit.js';
+import { clearHaze } from '../hillNoise.js';
+import { beam, painted, plain, plastered, rawStone, rod, roofing, stone, wood, zinc } from '../propKit.js';
 import { noise3 } from '../shapes.js';
 import { footPlants } from './footPlants.js';
 import { shadeBand } from './houseShade.js';
@@ -12,6 +13,8 @@ import { at, boardFence, EAST, gableRoof, glass, house, onGround, SOUTH, WEST } 
 const FACE_NORTH = Math.PI;
 const FACE_WEST = -Math.PI / 2;
 const FACE_EAST = Math.PI / 2;
+// Part de brume que garde, par beau temps, le grand rocher (à 170 m).
+const ROCK_HAZE = '0.35';
 
 /** Le manoir du haras : briques blanches, deux étages, un fronton sur quatre colonnes. */
 function manor(b, M) {
@@ -61,7 +64,7 @@ function waterTower(world, b, { x, z }, M) {
 
 export function kentucky(world, b) {
   const M = {
-    wall: painted(0xe9e5da, { roughness: 0.9, relief: 1 }), roof: roofing(0x4b5256), trim: painted(0xf4f1e8), door: painted(0x2c3f39), glass: glass(),
+    wall: plastered(0xe9e5da), roof: roofing(0x4b5256), trim: painted(0xf4f1e8), door: painted(0x2c3f39), glass: glass(),
     base: stone(0xa39d92), chimney: stone(0x99614c), steel: painted(0xb9bdbd), tank: painted(0xe6e4dc), cap: painted(0x2f5a46),
   };
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.35, w: 16, d: 9, base: M.base }, () => manor(b, M));
@@ -114,6 +117,18 @@ function redRock(b, material, [x, y, z], [wide, tall, deep]) {
   b.add(geo, material, [x, y, z], [0, 0.35, 0], [wide, tall, deep]);
 }
 
+/** La roche rouge ; de loin, elle garde sa couleur (sans quoi l'air bleuté la rosit). */
+function farRock(color) {
+  const m = rawStone(color, { isWorn: false });
+  const [draw, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
+  m.onBeforeCompile = (sh, renderer) => {
+    draw(sh, renderer);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', clearHaze(ROCK_HAZE));
+  };
+  m.customProgramCacheKey = () => `${key}-loin`;
+  return m;
+}
+
 /** Losange jaune « attention, kangourous » au bord de la piste. */
 function roadSign(world, b, x, z, M) {
   const [px, y, pz] = at(world, x, z);
@@ -130,7 +145,7 @@ function roadSign(world, b, x, z, M) {
 export function australia(world, b) {
   const M = {
     wall: painted(0xe2d6bd), roof: roofing(0x8f4a33, 'metal'), trim: painted(0xf0e9da), door: painted(0x4d6b5c), glass: glass(), dark: plain(0x1f1c19, 0.8),
-    base: stone(0x9a7a5c), steel: zinc(0x9aa3a6), red: rawStone(0x8f452a),
+    base: stone(0x9a7a5c), steel: zinc(0x9aa3a6), red: farRock(0x8f452a),
   };
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.4, w: 15, d: 11, base: M.base }, () => {
     house(b, M, [12, 6, 3.2], { roofH: 2.4, over: 0.2, cols: 5, door: 0, chimneys: [0.36] });

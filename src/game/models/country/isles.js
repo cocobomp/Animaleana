@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 import { stoneBlock } from '../../valleyShapes.js';
-import { beam, hay, painted, plain, rawStone, roofing, stone, wood } from '../propKit.js';
+import { beam, hay, painted, plain, plastered, rawStone, roofing, stone, wood } from '../propKit.js';
 import { at, church, dryWall, EAST, glass, house, mill, NORTH, onGround, SOUTH, WEST } from './kit.js';
 
 const FACE_NORTH = Math.PI; // (la façade regarde la ferme)
@@ -39,7 +39,7 @@ export function england(world, b, group) {
     b.local([0, 0, 5], 0, () => church(b, M, { nave: [6.6, 13, 4.4], roofH: 3.4, tower: [4.4, 12.5], top: 'battlements' }));
   });
   onGround(world, b, { ...NORTH, z: -47, turn: -0.35, w: 10.5, d: 6.4, base: M.wall }, () => house(b, { ...M, door: painted(0x3d5f52) }, [10.5, 6.4, 4.6], { roofH: 3.2, over: 0.2, cols: 4, floors: 2, door: 0.06, chimneys: [-0.44, 0.44] }));
-  const thatch = { ...M, wall: painted(0xebe1c9, { roughness: 0.95, relief: 1 }), roof: hay(0x8b7450), door: painted(0x3d5f52), chimney: M.wall };
+  const thatch = { ...M, wall: plastered(0xebe1c9), roof: hay(0x8b7450), door: painted(0x3d5f52), chimney: M.wall };
   onGround(world, b, { ...EAST, turn: FACE_WEST + 0.3, w: 10, d: 6, base: M.wall }, () => house(b, thatch, [10, 6, 2.7], { roofH: 3.3, over: 0.55, cols: 4, door: 0.02, chimneys: [-0.42, 0.42] }));
   onGround(world, b, { x: 74, z: 1, turn: FACE_WEST - 0.4, w: 8, d: 5.5, base: M.wall }, () => house(b, thatch, [8, 5.5, 2.6], { roofH: 3, over: 0.55, cols: 3, door: 0, chimneys: [0.4] }));
   phoneBox(world, b, 47.5, 10.5, M.glass);
@@ -57,7 +57,7 @@ function halfTimber(b, timber, w, h, z) {
 }
 
 export function normandy(world, b, group) {
-  const M = { wall: painted(0xe9dfc6, { roughness: 0.95, relief: 1 }), roof: roofing(0x4f555c), trim: wood(0x5a4030), door: wood(0x5a4030), glass: glass(), dark: plain(0x26241f, 0.9), chimney: stone(0x9d6a52) };
+  const M = { wall: plastered(0xe9dfc6), roof: roofing(0x4f555c), trim: wood(0x5a4030), door: wood(0x5a4030), glass: glass(), dark: plain(0x26241f, 0.9), chimney: stone(0x9d6a52) };
   const base = stone(0xa89b86);
   const thatch = { ...M, roof: hay(0x86704c) };
   const farmhouse = (spot, turn, [w, d, h], look) => onGround(world, b, { ...spot, turn, w, d, base }, () => {

@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 
+import { OFF_GROUND } from '../groundShade.js';
 import { shadeBounce } from './shadeBounce.js';
 
 const PATINA_SIZE = 6; // (m) : une répétition de la patine
@@ -33,6 +34,7 @@ const FRAGMENT_HEAD = `#include <common>
 uniform vec2 facadeTile;
 uniform vec3 facadeMean;
 uniform float facadeBase;
+uniform float facadeFade;
 uniform vec2 facadeSpan;
 uniform sampler2D facadePatina;
 varying vec3 vFacadePos;
@@ -92,9 +94,9 @@ const BARE = `
   float fBare = 0.85 * smoothstep(0.54, 0.63, fPeel * 0.7 + vWall.y * 0.3 + (1.0 - fLum) * 0.35);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.215, 0.165) * (0.35 + 0.65 * fLum), fBare);`;
 
-/** Un enduit ou un bardage : par plaques, là où l'eau passe et en bas, la couleur s'est usée et le dessous paraît. */
-const wornPaint = ({ under, amount }) => `
-  float fWorn = fPat.b * (0.3 + 0.7 * max(vWall.y, smoothstep(1.9, 0.5, fUp))) * ${f(amount)} * fSeen;
+/** Un enduit ou un bardage : par plaques, là où l'eau passe et en bas, la couleur est passée (facadeFade) et le dessous paraît. */
+const wornPaint = ({ under }) => `
+  float fWorn = fPat.b * (0.3 + 0.7 * max(vWall.y, smoothstep(1.9, 0.5, fUp))) * facadeFade * fSeen;
   diffuseColor.rgb = mix(diffuseColor.rgb, ${vec(under)} * (0.3 + 0.7 * fLum), fWorn);`;
 
 /** Un mur : la terre éclaboussée au pied, les coulures de pluie, la mousse du côté qui ne voit pas le soleil (+Z). */
@@ -139,11 +141,12 @@ const RELIEF = `{
 /**
  * Pose le dessin sur le programme sh d'une MeshStandardMaterial. o : { base, span (uniformes : pied du mur, gouttière et
  * faîte du toit), tile, mean, patina (texture), rotate, isGrained, isRoof, courses, chroma, nuance, grime, reach, worn,
- * moss, lichen }.
+ * isFaded, moss, lichen }.
  */
 export function drawFacade(sh, o) {
   Object.assign(sh.uniforms, {
     facadeBase: o.base,
+    facadeFade: { value: o.isFaded && o.worn ? o.worn.amount : 0 },
     facadeSpan: o.span,
     facadeTile: { value: new THREE.Vector2(1 / o.tile[0], 1 / o.tile[1]) },
     facadeMean: { value: new THREE.Vector3(...o.mean) },
@@ -156,6 +159,8 @@ export function drawFacade(sh, o) {
     .replace('#include <common>', FRAGMENT_HEAD)
     .replace('#include <lights_fragment_end>', shadeBounce('smoothstep(0.75, 0.35, abs(vFacadeN.y))', `(1.0 - ${f(SHADE.ambient)} * vWall.x)`))
     .replace('#include <map_fragment>', paint(o));
+  // (un toit voit tout le ciel : l'ombre bleue et sombre du sol au pied d'un mur n'est pas pour lui)
+  if (o.isRoof) sh.fragmentShader = OFF_GROUND + sh.fragmentShader;
   if (sh.defines?.FACADE_RELIEF === undefined) return;
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', RELIEF);
 }

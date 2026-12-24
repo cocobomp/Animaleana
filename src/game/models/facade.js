@@ -19,7 +19,7 @@ const ROOFS = new Set(['tiles', 'slate']);
 // l'éclaire d'en haut et s'y reflète lui donne le reste de son bleu ; clarté entre lMin et lMax, jamais bleu nuit).
 // Tuiles : terre cuite patinée, moins vive qu'une tuile neuve (teinte gardée entre hMin et hMax, saturation au plus
 // s, clarté entre lMin et lMax).
-const GREY = { slate: { h: 0.6, s: 0.02, lMin: 0.355, lMax: 0.375 } };
+const GREY = { slate: { h: 0.6, s: 0.02, lMin: 0.385, lMax: 0.4 } };
 const TERRACOTTA = { tiles: { hMin: 0.045, hMax: 0.058, s: 0.34, lMin: 0.275, lMax: 0.31 } };
 // Ardoises : presque mates, avec un léger reflet du ciel (rugosité au moins, reflets, relief au plus).
 const MATTE = { slate: { roughness: 0.8, envMapIntensity: 0.38, relief: 0.85 } };
@@ -42,6 +42,7 @@ const WORN = { plaster: { under: [0.47, 0.43, 0.35], amount: 0.5 }, siding: { un
 // Mousse et lichen (0 à 1).
 const MOSS = { plaster: 0.5, siding: 0.4, stone: 0.75, planks: 0.4, paint: 0.3, slate: 0.5, tiles: 0.72 };
 const LICHEN = { slate: 0.5, tiles: 0.45 };
+const CLEAN = { grime: 0, worn: null, moss: 0, lichen: 0 };
 // Bois peint des bardages : un brun-rouge de grange patiné, jamais orange vif (bornes comme TERRACOTTA).
 const BARN = { siding: { hMin: 0.02, hMax: 0.05, s: 0.4, lMin: 0.28, lMax: 0.36 } };
 
@@ -87,10 +88,12 @@ function wearOf(kind, scale) {
 /**
  * Matière photographique kind (plaster, tiles, slate, siding, planks, paint, stone, cobble) de couleur moyenne color (la
  * photo n'apporte que ses variations : joints, veines, ombres), ou null sans les photos. opts : roughness, relief (force
- * du relief, qualité haute), rotate (photo tournée), scale (taille de la photo : en dessous de 1 pour un petit objet), et
- * toute option de MeshStandardMaterial. userData.isShaded : elle lit l'ombre cuite des bâtiments (wallShade.js).
+ * du relief, qualité haute), rotate (photo tournée), scale (taille de la photo : en dessous de 1 pour un petit objet),
+ * isWorn (faux : ni coulures, ni terre, ni mousse, pour un sol, un champ, un rocher), isFaded (faux : la couleur ne passe
+ * pas par plaques, pour une porte ou un petit objet), et toute option de MeshStandardMaterial.
+ * userData.isShaded : elle lit l'ombre cuite des bâtiments (wallShade.js).
  */
-export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = false, roughness = 0.9, scale = 1, ...extra } = {}) {
+export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = false, roughness = 0.9, scale = 1, isWorn = true, isFaded = true, ...extra } = {}) {
   const def = BUILDING_TEX[kind];
   const map = def && sharedTexture(def.color);
   const patina = sharedTexture(BUILDING_PATINA);
@@ -108,14 +111,14 @@ export function facadeMaterial(kind, color = 0xffffff, { relief = 0.8, rotate = 
     m.normalScale = new THREE.Vector2(relief, relief);
     m.defines = { ...(m.defines ?? {}), FACADE_RELIEF: '' };
   }
-  const wear = wearOf(kind, scale);
+  const wear = { ...wearOf(kind, scale), ...(isWorn ? {} : CLEAN), isFaded };
   const base = { value: NO_BASE };
   const span = { value: new THREE.Vector2(0, -1) }; // (gouttière et faîte : groundFacades)
   Object.assign(m.userData, { snow: SNOW[kind] ?? SNOW_LEDGES, isShaded: true });
   if (wear.grime > 0) m.userData.base = base;
   if (wear.isRoof) m.userData.roofSpan = span;
   m.onBeforeCompile = (sh) => drawFacade(sh, { ...wear, base: m.userData.base ?? base, span, patina, rotate });
-  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}`;
+  m.customProgramCacheKey = () => `facade-${kind}-${rotate}-${!!normalMap}-${isWorn}`;
   return m;
 }
 

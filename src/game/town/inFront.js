@@ -12,9 +12,16 @@ function living({ entities, helpers, trailGuide, clients, ridingSchool, dogTrain
   return [...animals, ...people].filter((o) => o?.root).map((o) => o.root);
 }
 
-/** Le doigt touche-t-il autre chose avant cette distance ? Un feuillage ne compte pas : on voit au travers. */
+/** Se voit-il vraiment ? Ni caché, ni effacé par la caméra (un toit devenu transparent : on voit au travers). */
+function isSeen(object, faded) {
+  if (faded?.has(object)) return false;
+  for (let o = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
+/** Le doigt touche-t-il autre chose avant cette distance ? Un feuillage ne compte pas, ni des traits (des moustaches). */
 export function isCovered(game, raycaster, distance) {
-  const isBefore = (h) => !h.object.isSprite && h.distance < distance;
+  const isBefore = (h) => h.object.isMesh && h.distance < distance && isSeen(h.object, game.faded);
   if (raycaster.intersectObjects(living(game), true).some(isBefore)) return true;
   const p = new THREE.Vector3();
   const isWall = (h) => {

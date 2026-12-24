@@ -39,12 +39,17 @@ describe('👆 toucher sa voiture : ce qui est devant gagne', () => {
     return mesh;
   };
   /** Le doigt sur la voiture, la caméra à dix mètres. */
-  const touchCar = ({ dogAt = null, wallAt = null, leavesAt = null, inside = null } = {}) => {
+  const touchCar = ({ dogAt = null, wallAt = null, leavesAt = null, inside = null, isFaded = false, whiskersAt = null } = {}) => {
     const game = Object.assign(fakeGame(), { interiors: { inside }, walkTo: vi.fn() });
     const { world } = game;
     if (dogAt !== null) game.entities.set('jazz', { root: box(0.6, dogAt) });
     if (wallAt !== null) world.insideBuilding = (x, y, z) => Math.abs(z - wallAt) < 1;
     for (const z of [wallAt, leavesAt]) if (z !== null) world.group.add(box(2, z));
+    if (isFaded) game.faded = new Set(world.group.children);
+    if (whiskersAt !== null) {
+      const line = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.5, 0.8, whiskersAt), new THREE.Vector3(0.6, 0.8, whiskersAt)]);
+      game.entities.set('pixel', { root: new THREE.Group().add(new THREE.LineSegments(line)) });
+    }
     const car = new FarmCar(game);
     Object.assign(car, { spot: { x: 0, z: 0, heading: 0 }, group: new THREE.Group().add(box(2, 0)) });
     game.scene.add(car.group);
@@ -62,6 +67,11 @@ describe('👆 toucher sa voiture : ce qui est devant gagne', () => {
   it("un animal ou un mur devant : ce n'est pas la voiture qu'on touche", () => {
     expect(touchCar({ dogAt: 4 })).toBe(false);
     expect(touchCar({ wallAt: 4 })).toBe(false);
+  });
+
+  it("ce qu'on voit au travers ne la cache pas : un toit effacé par la caméra, les moustaches d'un chat à côté", () => {
+    expect(touchCar({ wallAt: 4, isFaded: true })).toBe(true);
+    expect(touchCar({ whiskersAt: 4 })).toBe(true);
   });
 
   it('un animal ou un mur derrière elle ne compte pas ; dans la maison, elle ne répond pas', () => {

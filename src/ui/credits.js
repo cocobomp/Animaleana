@@ -299,6 +299,13 @@ export const MODEL_CREDITS = [
     changes: { fr: 'Réduite à 256 × 128 px.', en: 'Downscaled to 256 × 128 px.' },
   },
   {
+    id: 'clouds', file: 'textures/nuages*.webp',
+    what: { fr: 'Nuages du ciel', en: 'Clouds in the sky' },
+    title: 'Kloofendal 48d Partly Cloudy (Greg Zaal, Jarod Guest), Rural Asphalt Road (Alexander Scholten), Rosendal Plains 2 (Dimitrios Savva, Jarod Guest)',
+    author: 'Poly Haven', url: 'https://polyhaven.com/hdris', license: CC0,
+    changes: { fr: 'Nuages découpés, redressés et ramenés à leur seule clarté, WebP.', en: 'Clouds cut out, straightened and reduced to their brightness, WebP.' },
+  },
+  {
     id: 'ground', file: 'textures/ground-*.webp, textures/bld-*.webp',
     what: { fr: 'Sol, murs et toits de la ferme', en: 'Farm ground, walls and roofs' },
     title: 'Grass 004, Snow 006, Scattered Leaves 009, Plaster 003, Roofing Tiles 013 A et 014 A, Wood Siding 008, Planks 037 A, Bricks 089, Paving Stones 070',

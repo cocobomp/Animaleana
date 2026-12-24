@@ -14,7 +14,7 @@ const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 // ---------------------------------------------------------------- terrain de concours
 
 /** Les activités qui se montent : cachées dans une ferme sans chevaux (hasHorses, src/sim/species.js). */
-export const HORSE_TYPES = ['lesson', 'jumping', 'flat', 'figures', 'dressage', 'vaulting'];
+export const HORSE_TYPES = ['lesson', 'jumping', 'flat', 'figures', 'dressage', 'vaulting', 'barrels', 'lasso', 'country'];
 
 /** L'activité est-elle proposée dans cette partie ? (lapin-hop : avec des lapins ; activités montées : avec des chevaux) */
 export const typeShown = (profile, type) => (type === 'hop' ? speciesAvailable(profile, 'rabbit') : !HORSE_TYPES.includes(type) || hasHorses(profile));

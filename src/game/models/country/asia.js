@@ -11,22 +11,40 @@ import { at, EAST, glass, house, NORTH, onGround, SOUTH, WEST } from './kit.js';
 const FACE_NORTH = Math.PI;
 const VERMILION = 0xb23a22;
 const TORII = { count: 6, first: 18, apart: 7.8 }; // (m : devant l'arrivée)
+// Les linteaux d'un torii se relèvent vers les bouts, coupés en biais : le haut plus long que le bas (m).
+const LINTEL = { rise: 0.34, half: 3.2, bend: 2.3, steps: 14 };
 const BAMBOO = { high: 110, low: 64 };
 // Rizières : bassins (colonnes, rangées), ceux où le riz a poussé (colonne et rangée), plants par bassin en eau.
 const PADDIES = { grid: [4, 4], grown: ['01', '10', '13', '22', '30', '33'], seedlings: { high: 60, low: 34 } };
 
-/** Un torii : deux poteaux qui s'inclinent, linteau, faîte relevé aux bouts, tablette au milieu. */
+/** Une poutre cintrée comme le faîte d'un torii ; slant : de combien le haut dépasse le bas, à chaque bout. */
+function lintel(w, h, d, slant) {
+  const geo = new THREE.BoxGeometry(w, h, d, LINTEL.steps, 1, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * (1 + ((p.getY(i) / h) * 2 * slant) / w);
+    p.setXY(i, x, p.getY(i) + LINTEL.rise * (Math.abs(x) / LINTEL.half) ** LINTEL.bend);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Un torii : deux poteaux qui s'inclinent, une traverse calée par des coins, deux linteaux cintrés, une tablette au milieu. */
 function torii(world, b, M, { x, z, turn = 0, s = 1 }) {
   b.local(at(world, x, z), turn, () => {
     const add = (geo, m, p, r = null) => b.add(geo, m, p.map((v) => v * s), r, [s, s, s]);
     for (const k of [-1, 1]) {
       add(new THREE.CylinderGeometry(0.24, 0.29, 5.6, 14), M.red, [k * 2.15, 2.5, 0], [0, 0, k * 0.045]);
       add(new THREE.CylinderGeometry(0.42, 0.46, 0.7, 14), M.black, [k * 2.28, 0.2, 0]);
-      add(beam(3.3, 0.36, 0.44), M.red, [k * 1.55, 5.42, 0], [0, 0, k * 0.05]);
-      add(beam(3.55, 0.24, 0.6), M.black, [k * 1.66, 5.75, 0], [0, 0, k * 0.075]);
+      add(new THREE.CylinderGeometry(0.33, 0.3, 0.14, 14), M.black, [k * 2.03, 5.19, 0]);
+      for (const side of [-0.33, 0.33]) add(beam(0.17, 0.15, 0.34), M.black, [k * 2.065 + side, 4.62, 0]);
+      add(beam(0.5, 0.7, 0.06), M.black, [0, 4.9, k * 0.16]);
+      add(beam(0.34, 0.52, 0.03), M.gold, [0, 4.9, k * 0.19]);
     }
+    add(lintel(6.2, 0.34, 0.44, 0.1), M.red, [0, 5.4, 0]);
+    add(lintel(6.75, 0.24, 0.62, 0.16), M.black, [0, 5.68, 0]);
     add(beam(5.6, 0.34, 0.26), M.red, [0, 4.4, 0]);
-    add(beam(0.5, 0.75, 0.16), M.black, [0, 4.92, 0]);
+    add(beam(0.3, 0.7, 0.24), M.red, [0, 4.9, 0]);
   });
   const [ox, oz] = [Math.cos(turn) * 2.2 * s, -Math.sin(turn) * 2.2 * s];
   for (const k of [-1, 1]) world.colliders.push({ x: x + ox * k, z: z + oz * k, hw: 0.4 * s, hd: 0.4 * s });

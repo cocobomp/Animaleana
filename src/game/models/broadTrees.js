@@ -29,6 +29,8 @@ const INNER = 0.2;
 // Une carte regarde dehors, plutôt de côté (part de la pente gardée), et un peu ailleurs que sa voisine.
 const LEVEL_OUT = 0.5;
 const ASKEW = 1.25;
+// Rien ne pend plus bas (m) : les chevaux et les vaches broutent tout ce qu'ils atteignent.
+const BROWSED = 2.2;
 // Clarté : au plus sombre, ce que la lumière y ajoute, et l'écart d'une carte à l'autre.
 const DARK = 0.24;
 const LIT = 0.92;
@@ -97,6 +99,7 @@ function addLeaves(cards, tips, { cell, shape, d, full, hang }) {
   const airy = AIRY[cell] ?? 0;
   for (const { at, out } of crownPlaces(crown, rng, { count: Math.round(count * full), inner: INNER, holes: d.holes })) {
     const [u, v] = sidesOf(rng, out, { size: wide * (0.78 + rng() * 0.5), isUpright, hang });
+    if (!hang) at.y = Math.max(at.y, BROWSED + (Math.abs(u.y) + Math.abs(v.y)) * 0.42);
     const tilt = new THREE.Vector3(rng() - 0.5, rng() - 0.35, rng() - 0.5).multiplyScalar(RUFFLE * 2).addScaledVector(UP, airy);
     const own = 1 + (rng() - 0.5) * UNEVEN;
     // (la lumière du bas et du haut de la carte, le reste entre les deux)

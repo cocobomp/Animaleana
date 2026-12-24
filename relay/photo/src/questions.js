@@ -45,22 +45,35 @@ const HAIR = {
   sheep: { key: 'wool', says: 'the colour of the wool on its body, not of its face' },
 };
 
+const wordsOf = (name) => short(name).toLowerCase().match(/\p{L}+/gu) ?? [];
+
+/** La race du jeu que le modèle a nommée en toutes lettres (« Holland Lop » : le bélier), la plus précise ; null s'il n'y en a pas. */
+export function namedBreed(species, name) {
+  const said = new Set(wordsOf(name));
+  const fits = SPECIES[species].breeds.filter((b) => wordsOf(b.name.en).every((word) => said.has(word)));
+  const [best = null] = fits.sort((a, b) => wordsOf(b.name.en).length - wordsOf(a.name.en).length);
+  return best;
+}
+
 /** 2. Dans la liste du jeu, qui lui ressemble le plus ? (et de quelle couleur sont ses crins ou sa laine ?) */
 export function whichBreed(who) {
   const { breeds } = SPECIES[who.species];
   const mixed = who.crossbreed && short(who.breed2);
   const hair = HAIR[who.species];
-  const list = breeds.map((b) => `${b.name.en} [${colourNames(b).join(' | ')}]`).join('\n');
+  // (une race qu'il a déjà nommée : elle seule, pour qu'un lapin bélier noir et blanc ne devienne pas un hollandais)
+  const named = namedBreed(who.species, who.breed);
+  const choices = named ? [named] : breeds;
+  const list = [...new Set([...choices, ...(mixed ? breeds : [])])].map((b) => `${b.name.en} [${colourNames(b).join(' | ')}]`).join('\n');
   return {
     prompt: `This ${who.species} is ${short(who.breed) || 'of unknown breed'}${mixed ? ` crossed with ${mixed}` : ''}, coat: ${short(who.coat) || 'unknown'}.
-In the list below, choose the breed that looks most like the animal in the photo: its own breed if it is there, else the same shape, ears, coat length and size. Then choose the colour of that breed closest to its coat. Answer in JSON only.
+In the list below, choose the breed that looks most like the animal in the photo: its own breed if it is there, else the same ears (upright or hanging), coat length, legs, muzzle and size. Then choose the colour of that breed closest to its coat. Answer in JSON only.
 breed: copied from the list.
 colour: copied from the brackets of that breed.
 breed2: ${mixed ? `the breed of the list closest to ${mixed}` : `"${NONE}"`}.${hair ? `\n${hair.key}: ${hair.says} as #rrggbb, in soft daylight.` : ''}
 ${list}`,
     schema: object({
-      breed: { type: 'string', enum: breedNames(who.species) },
-      colour: { type: 'string', enum: [...new Set(breeds.flatMap(colourNames))] },
+      breed: { type: 'string', enum: choices.map((b) => b.name.en) },
+      colour: { type: 'string', enum: [...new Set(choices.flatMap(colourNames))] },
       breed2: { type: 'string', enum: [...breedNames(who.species), NONE] },
       ...(hair ? { [hair.key]: colour } : {}),
     }),

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DAILY_LIMITS, MAX_PHOTO_BYTES, countPhoto, dayOf, emptyDay, isAllowedOrigin, isJpeg, nextMidnight,
 } from '../relay/photo/src/rules.js';
-import { WHO, finding, readAnswer, readWho, whichBreed } from '../relay/photo/src/questions.js';
+import { WHO, finding, namedBreed, readAnswer, readWho, whichBreed } from '../relay/photo/src/questions.js';
 import { MARK_COLOURS } from '../src/sim/ownMarks.js';
 import { readFinding } from '../src/sim/photoPet.js';
 import { SPECIES } from '../src/sim/species.js';
@@ -82,10 +82,36 @@ describe('les questions', () => {
   it('la première connaît les espèces du jeu, la deuxième les races de l\'espèce', () => {
     expect(WHO.schema.properties.species.enum).toEqual([...Object.keys(SPECIES), 'none']);
     for (const species of Object.keys(SPECIES)) {
-      const q = whichBreed(who({ species }));
+      const q = whichBreed(who({ species, breed: 'mixed breed' }));
       for (const b of SPECIES[species].breeds) expect(q.prompt, b.id).toContain(b.name.en);
       expect(q.schema.properties.breed.enum).toHaveLength(SPECIES[species].breeds.length);
     }
+  });
+
+  it('une race déjà nommée : elle seule est proposée, avec ses robes', () => {
+    const idOf = (species, name) => namedBreed(species, name)?.id;
+    expect(idOf('rabbit', 'Holland Lop')).toBe('belier');
+    expect(idOf('dog', 'Siberian Husky')).toBe('husky');
+    expect(idOf('cow', 'Holstein Friesian')).toBe('holstein');
+    expect(idOf('dog', 'Australian Shepherd')).toBe('berger_australien');
+    for (const name of ['', null, 'mixed breed', 'podenco', 'shepherd']) expect(namedBreed('dog', name), String(name)).toBeNull();
+    const q = whichBreed(who({ species: 'rabbit', breed: 'Holland Lop' }));
+    expect(q.schema.properties.breed.enum).toEqual(['Lop']);
+    expect(q.schema.properties.colour.enum).toEqual(namedBreed('rabbit', 'Lop').colors.map((c) => c.name.en));
+    expect(q.prompt).not.toContain('Dutch');
+    const mixed = whichBreed(who({ breed: 'Jack Russell Terrier', crossbreed: true, breed2: 'Beagle' }));
+    expect(mixed.schema.properties.breed.enum).toEqual(['Jack Russell']);
+    expect(mixed.prompt).toContain('Beagle [');
+  });
+
+  it('les crins d\'un cheval, la laine d\'un mouton : une teinte de plus, à eux seuls', () => {
+    const keysOf = (species) => Object.keys(whichBreed(who({ species })).schema.properties);
+    expect(keysOf('horse')).toContain('mane');
+    expect(keysOf('sheep')).toContain('wool');
+    expect(keysOf('dog')).toEqual(['breed', 'colour', 'breed2']);
+    const horse = who({ species: 'horse', breed: 'Shetland pony' });
+    expect(finding(horse, { breed: 'Shetland pony', colour: 'Piebald', breed2: 'none', mane: '#332211' })).toMatchObject({ breed: 'shetland', hair: 0x332211 });
+    expect(finding(horse, { breed: 'Shetland pony', colour: 'Piebald', breed2: 'none', mane: 'brown' }).hair).toBeNull();
   });
 
   it('les noms anglais des races sont tous différents : on retrouve la bonne', () => {

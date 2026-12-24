@@ -111,6 +111,32 @@ describe('un animal coloré qui a du blanc', () => {
     expect(tintLook('cat', own, { fur: [grey, WHITE], hasSpots: true }).white, 'ses taches blanches sont peintes').toBe(own.white);
   });
 
+  it('lapin ou chien surtout roux : le fond de la robe est roux, pas blanc à taches rousses', () => {
+    const red = 0xd98c45;
+    for (const [species, breed, robe] of [['rabbit', 'belier', 0], ['dog', 'jack_russell', 0], ['dog', 'jack_russell', 2]]) {
+      const own = lookOf(species, breed, robe);
+      expect(isWhiteCoat(own.coat), breed).toBe(true);
+      expect(tintLook(species, own, { fur: [red, WHITE], hasSpots: true }), breed).toMatchObject({ coat: red, pattern: 'solid' });
+    }
+    // (la vache pie et le lapin hollandais : leur dessin est déjà le bon)
+    for (const [species, breed] of [['cow', 'holstein'], ['rabbit', 'hollandais']]) {
+      const own = lookOf(species, breed);
+      expect(tintLook(species, own, { fur: [BLACK, WHITE], hasSpots: true }).pattern, breed).toBe(own.pattern);
+    }
+  });
+
+  it('chien tricolore sans blanc : ses deux couleurs vont au manteau et aux feux', () => {
+    const [black, brown] = [0x2b2321, 0x4a3228];
+    const own = lookOf('dog', 'berger_australien', 2);
+    for (const fur of [[black, brown], [brown, black]]) {
+      const look = tintLook('dog', own, { fur, hasSpots: true });
+      expect(colourGap(look.coat, black), fur.join()).toBeLessThan(35);
+      expect(look.third, fur.join()).toBe(brown);
+      expect(look.secondary, 'son blanc est peint par ses marques').toBe(look.coat);
+    }
+    expect(tintLook('dog', own, { fur: [black, brown] }).secondary, 'aucune marque : la race garde son blanc').toBe(own.secondary);
+  });
+
   it('chien noir et feu : le blanc de son poitrail ne remplace pas ses feux', () => {
     const own = lookOf('dog', 'kelpie');
     expect(own.pattern).toBe('tan');

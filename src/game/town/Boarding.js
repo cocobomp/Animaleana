@@ -1,5 +1,5 @@
 // 🚗 L'embarquement (8 à 12 s, un toucher le passe) : le hayon s'ouvre, chaque chat saute et entre dans sa caisse, chaque
-// chien prend son élan et bondit dans le coffre, on referme, on s'installe au volant.
+// chien prend son élan et bondit dans le coffre, on referme, on s'installe au volant. Toute seule, elle y va tout droit.
 
 import * as THREE from 'three';
 
@@ -49,6 +49,11 @@ export class Boarding {
 
   get isDone() {
     return this.isShut && this.her.isDone;
+  }
+
+  /** Tout le monde est monté (personne à faire monter : tout de suite). */
+  get isLoaded() {
+    return !this.scripts.length || (this.time > TIMES.open + 0.9 && this.scripts.every((s) => s.isDone));
   }
 
   /** Un point autour de la voiture → le monde ; y : au-dessus de son sol. */
@@ -147,7 +152,7 @@ export class Boarding {
   update(dt) {
     this.time += dt;
     const { car } = this;
-    if (this.time > TIMES.open && !this.isOpen) {
+    if (this.scripts.length && this.time > TIMES.open && !this.isOpen) {
       this.isOpen = true;
       car.setOpen('tailgate', true);
       latch();
@@ -155,7 +160,7 @@ export class Boarding {
     for (const s of this.scripts) s.update(dt);
     this.dip += (0 - this.dip) * Math.min(1, dt / LANDING.back);
     car.main.group.position.y = -this.dip;
-    if (this.time > TIMES.open + 0.9 && !this.isShut && this.scripts.every((s) => s.isDone)) this.shut();
+    if (this.isLoaded && !this.isShut) this.shut();
     this.her.update(dt);
     car.update(dt);
   }
@@ -163,8 +168,10 @@ export class Boarding {
   /** On referme, et elle va s'asseoir au volant. */
   shut() {
     this.isShut = true;
-    this.car.setOpen('tailgate', false);
-    this.her.wait(0.55).run(() => doorThunk());
+    if (this.isOpen) {
+      this.car.setOpen('tailgate', false);
+      this.her.wait(0.55).run(() => doorThunk());
+    }
     for (const p of WHEEL_DOOR) this.her.walk(this.at(p.x, p.z), RUN.her);
     this.her.turn(this.car.heading - Math.PI / 2).run(() => doorThunk(0.22)).wait(0.12);
   }

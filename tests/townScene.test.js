@@ -102,6 +102,15 @@ describe("🚗 l'embarquement", () => {
     });
   }
 
+  it('toute seule : le coffre reste fermé, elle va droit au volant', () => {
+    const spy = vi.spyOn(TownCar.prototype, 'setOpen');
+    const { car, t } = board();
+    expect(spy).not.toHaveBeenCalled();
+    expect(t).toBeLessThan(5);
+    spy.mockRestore();
+    car.dispose();
+  });
+
   it('un pas après l\'autre : marcher, sauter, se tourner', () => {
     const who = { position: new THREE.Vector3(), heading: 0, speed: 0 };
     const s = new PetScript(who).walk({ x: 0, z: 2 }, 2).jump(new THREE.Vector3(0, 0.6, 3), { seconds: 0.4, high: 0.3 }).turn(Math.PI / 2);

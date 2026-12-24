@@ -137,7 +137,8 @@ function readMark(state, { isLine, size, isMany }) {
   const isAfterColour = before?.kind === 'colour' && before.isEnglish; // « a black spot »
   const isAfterPlace = before?.kind === 'zone' && before.isEnglish; // « the ear patch »
   const described = ((isAfterColour || isAfterPlace) && lastHead(state)) || next;
-  const isKnownMark = [described, next].some(({ hasArticle }) => hasArticle) && ![described, next].some((word) => word.isNew || word.isMany);
+  const isShort = (!before || before.isHard) && ['is', 'not', 'degree'].includes(upcoming(state)?.kind); // « tache trop foncée » : celle qui est là
+  const isKnownMark = (isShort || [described, next].some(({ hasArticle }) => hasArticle)) && ![described, next].some((word) => word.isNew || word.isMany);
   Object.assign(described, { hasMark: true, isKnownMark, isCoat: false, isLine, isNamed: isAfterColour, size: described.size ?? size });
   Object.assign(next, { hasMarks: next.isMany ?? isMany, who: undefined, isWhole: undefined });
   forgetArticle(next);

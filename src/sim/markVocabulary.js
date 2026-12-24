@@ -207,9 +207,11 @@ const ANIMALS = [
   [{ kind: 'subject' }, 'cheval jument poney ponette poulain pouliche hongre etalon ane vache veau taureau', 'horse mare pony foal gelding stallion donkey cow calf bull'],
   [{ kind: 'subject' }, 'mouton brebis agneau chevre bouc', 'sheep lamb goat'],
   // Des races, souvent en deux mots (« un berger australien noir »).
-  [{ kind: 'subject' }, 'berger australien allemand belge border', 'shepherd australian german collie'],
+  [{ kind: 'subject' }, 'berger australien allemand belge border malinois beauceron', 'shepherd australian german collie'],
   [{ kind: 'subject' }, 'labrador caniche husky teckel bouledogue cocker boxer setter dalmatien', 'lab poodle bulldog dachshund'],
-  [{ kind: 'subject' }, 'siamois persan chartreux angora shetland camargue frison', 'terrier beagle spaniel retriever'],
+  [{ kind: 'subject' }, 'basset braque epagneul bichon chihuahua carlin yorkshire york spitz shiba russell westie', 'terrier beagle spaniel retriever corgi mutt'],
+  [{ kind: 'subject' }, 'siamois persan chartreux angora europeen tigre tigree maine coon ragdoll bengal', 'tabby calico tuxedo siamese persian'],
+  [{ kind: 'subject' }, 'shetland camargue frison haflinger fjord connemara appaloosa percheron comtois', 'cob pinto'],
   [{ kind: 'coat' }, 'poil pelage robe fourrure laine toison corps corp', 'fur coat hair wool fleece body'],
   [{ kind: 'coat', isShaky: true }, 'reste', 'rest'],
 ];

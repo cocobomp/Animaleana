@@ -74,6 +74,12 @@ function readPetName(token, i, tokens) {
   return ['unknown', 'subject'].includes(neighbour(tokens, i + 1, 1)?.kind) ? { kind: 'unknown' } : token; // « Blanche est ma lapine »
 }
 
+/** « mon alezan a une liste », « my golden has… » : l'animal, de cette couleur. */
+function readColouredPet(token, i, tokens) {
+  const isPet = token.kind === 'colour' && tokens[i - 1]?.isOwn && ['a', 'has'].includes(tokens[i + 1]?.typed);
+  return isPet ? [{ kind: 'subject' }, token] : token;
+}
+
 const PEOPLE = ['j', 'je', 'i', 'tu', 'you'];
 
 /** « il dort sur le dos », « il aime le chocolat », « caresse son oreille » : ce qu'il fait ou ce qu'on lui fait, pas comment il est. */
@@ -88,7 +94,7 @@ export function isStory(words) {
   return words.some((word, i) => word.isStory || isDone(i) || ((word.kind === 'subject' || word.isPerson || PEOPLE.includes(word.typed)) && isDoing(i)));
 }
 
-const RULES = [skipPerson, skipName, skipMine, skipOthers, skipAside, skipItsName, readPetName];
+const RULES = [skipPerson, skipName, skipMine, skipOthers, skipAside, skipItsName, readPetName, readColouredPet];
 
 /** Les mots d'une phrase, sans ce qui se dit de quelqu'un ou de quelque chose d'autre. */
 export const settleAside = (tokens) => applyRules(tokens, RULES);

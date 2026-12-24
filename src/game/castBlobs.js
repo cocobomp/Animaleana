@@ -90,8 +90,9 @@ export class CastBlobs {
       const len = e.data.look.bodyLen * e.scale * TRUNK_TO_BODY;
       out.push({ kind: e.data.species, root: e.root, anchor: e.root, model: e.model, position: e.position, heading: e.heading, len, height: len * ANIMAL.height, thick: len * ANIMAL.thick });
     }
-    const { mount, root } = game.player;
-    if (root?.visible !== false) person(game.player, mount?.root ? mount : game.player);
+    // (l'ombre du personnage du moment : refait quand il met sa bombe, l'ancien laissait la sienne plantée au sol)
+    const { avatar, heading, mount, root } = game.player;
+    if (root?.visible !== false) person({ root: avatar?.root ?? root, heading }, mount?.root ? mount : game.player);
     for (const h of game.helpers.values()) if (h.root.visible && !room?.hides(h)) person(h);
     for (const o of game.scene.children) if (o.userData.visitor && o.visible && !room?.hides({ root: o })) person({ root: o, position: o.position, heading: o.rotation.y });
     return out;

@@ -30,6 +30,7 @@ import { clearSpot, dodgeBeasts, roomBack } from './cameraClear.js';
 import { followPull } from './cameraFollow.js';
 import { shownHand } from '../ui/handedness.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
+import { leaveSeat, mountDown, mountUp } from './mountMove.js'; // 🐎 le geste de monter et de descendre
 const TAU = Math.PI * 2; // (un tour de foulée)
 
 const WALK = 3.2;
@@ -228,8 +229,9 @@ export class Player {
     this.heading = Math.PI;
   }
 
-  /** Monter à cheval : l'avatar s'assoit sur le dos de l'animal. */
-  ride(entity) {
+  /** Monter à cheval, tout de suite ; gesture : on voit l'avatar mettre le pied à l'étrier et s'asseoir (mountMove.js). */
+  ride(entity, { gesture = false } = {}) {
+    const from = { at: this.root.position.clone(), heading: this.heading };
     this.mount = entity;
     // En selle, on part au pas (boutons d'allure : src/ui/UI.js ; touches 0 1 2 3 : Game.onKey).
     this.gait = 'walk';
@@ -255,6 +257,7 @@ export class Player {
     this.root.rotation.y = this.heading;
     if (entity.root) entity.root.rotation.y = this.heading;
     this.seat();
+    this.mountMove = gesture ? mountUp(this, from) : null;
   }
 
   /**
@@ -264,6 +267,7 @@ export class Player {
    */
   seat() {
     const a = this.avatar;
+    this.mountMove?.undo(a); // (en plein geste : droit, avant de le mesurer)
     const e = this.mount;
     const md = e.model;
     const sc = e.scale;
@@ -419,6 +423,7 @@ export class Player {
     if (this.mount && this.ride0 && this.mount.gearGroup?.userData.reins?.oneHand) holdWithOneHand(this.avatar, this.reinHand !== undefined);
     if (this.mount && this.ride0) this.handsOverNeck(this.mount);
     if (this.mount && (this.reins?.visible || this.heldRope?.visible)) this.updateReins(this.mount);
+    this.mountMove?.draw(this); // (après les rênes : posées sur l'encolure, elles l'attendent)
   }
 
   /**
@@ -502,9 +507,12 @@ export class Player {
     a.root.updateMatrixWorld(true);
   }
 
-  dismount() {
+  /** Descendre, tout de suite ; gesture : on voit l'avatar repasser la jambe et se laisser glisser (mountMove.js). */
+  dismount({ gesture = false } = {}) {
     const e = this.mount;
     if (!e) return null;
+    const from = gesture && !this.mountMove ? leaveSeat(this) : null;
+    this.mountMove?.undo(this.avatar);
     this.stopGrazing();
     if (this.reins) this.reins.visible = false;
     this.heldRope?.release();
@@ -530,6 +538,7 @@ export class Player {
     this.root.position.add(side);
     this.world.resolveCollisions(this.root.position);
     this.root.position.y = this.world.heightAt(this.root.position.x, this.root.position.z);
+    this.mountMove = from ? mountDown(this, from) : null;
     return e;
   }
 
@@ -725,6 +734,7 @@ export class Player {
   }
 
   update(dt, ctrl, camYaw, firstPerson) {
+    this.mountMove?.step(dt, this);
     // scripted : déplacé par le jeu (on fait monter un cheval dans le van, src/game/Vehicle.js) ; on anime seulement la marche.
     if (this.scripted) {
       this.root.rotation.y = this.heading;

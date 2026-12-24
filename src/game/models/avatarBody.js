@@ -268,7 +268,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     tmp.decompose(b.position, b.quaternion, b.scale);
   }
   const hands = real ? curlFingers(skeleton, boneRest) : null;
-  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
+  const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, look) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   // (au téléphone, en jeu, la frange tient dans un point : un dessin de moins par personnage)
   const hairEdge = isFine && mats.hair ? softHairEdge(mats.hair) : null;
   const lod = bodyLevels(meshes, levelsFor(look, !!real), mats, hairEdge);
@@ -427,7 +427,9 @@ function realLids(skeleton) {
 }
 
 /** Matières d'un personnage réaliste : celles du GLB (textures partagées, jamais libérées avec lui). */
-function realMaterials(src, tint, isOnPage) {
+function realMaterials(src, tint, look) {
+  const isOnPage = !!look.closeUp;
+  const wear = { id: characterOf(look, bodyKind(look)), color: look.wear }; // (la couleur de son haut : avatarWear.js)
   const out = {};
   for (const [k, m] of Object.entries(src)) {
     if (tint) {
@@ -437,7 +439,7 @@ function realMaterials(src, tint, isOnPage) {
     const c = m.clone();
     for (const t of [c.map, c.normalMap]) if (t) t.userData.shared = true;
     c.metalness = 0;
-    out[k] = k === 'body' && c.map ? clothMaterial(c) : c;
+    out[k] = k === 'body' && c.map ? clothMaterial(c, wear) : c;
   }
   // Mèches : bords fondus par l'anticrénelage, au lieu de marches d'escalier (celles des ados ont leur frange).
   if (out.hair && !tint && (isOnPage || gfx.msaa)) {

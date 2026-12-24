@@ -2652,7 +2652,7 @@ export class Game {
       case 'hutch':
       case 'showground':
       case 'pen': this.ui.openBuilding(f.kind); break;
-      case 'dismount': this.dismount(); break;
+      case 'dismount': this.dismount({ gesture: true }); break;
       case 'spot': f.run(); break; // un coin de l'écurie ou de la maison
       case 'vehicle': this.tripFlow.interact(); break;
       case 'salon': this.groomer.open(); break; // salon de toilettage
@@ -2922,7 +2922,9 @@ export class Game {
     }
     e.stopRoll?.(); // (il se roulait : debout d'abord, avant de mesurer la selle)
     this.player.riderLevel = galopLevel(this.profile); // (Galops obtenus : il s'effraie moins)
-    this.mountRider(e);
+    // (séance, voyage, vue de la selle : en selle tout de suite)
+    const isBusy = this.activities?.starting || this.activities?.active || this.tripFlow?.active;
+    this.mountRider(e, { gesture: !isBusy && this.rig?.mode !== 'first' });
     // 🐢 il vient de travailler (une leçon, une balade…) : déjà chaud, pas besoin de le réchauffer (src/sim/warmup.js)
     if ((this.profile.clock ?? 0) - (a.warmAt ?? -1e9) < WARM_FOR) this.player.session = warmSession();
     this.rideLog = newRideLog(a, this.profile.stats, this.player.session); // 🏇 (la carte en descendant)
@@ -2965,16 +2967,20 @@ export class Game {
    * selle à l'arrivée). Mise avant de monter : setHelmet refait l'avatar (mèches rentrées), qui n'est ainsi posé en
    * selle (et ajusté au cheval, riderFit) qu'une fois. La carte « Ta balade » d'avant s'en va : cachée en selle, elle
    * revenait après une balade trop courte pour avoir la sienne, avec le temps et le cheval d'avant.
+   * gesture : elle met le pied à l'étrier et passe la jambe (src/game/mountMove.js) ; sinon, déjà assise.
    */
-  mountRider(e) {
+  mountRider(e, { gesture = false } = {}) {
     closeRideCard();
     this.player.setHelmet(riderHelmet(this.profile));
-    this.player.ride(e);
+    this.player.ride(e, { gesture });
     delete e.data.freshTack; // (🧰 sa selle toute neuve sert, aussi en voyage : après, il demandera qu'on la lui enlève)
   }
 
-  /** Descendre de cheval. card : false pour changer de cheval (pas de carte « Ta balade », les petits mots d'avant). */
-  dismount({ card = true } = {}) {
+  /**
+   * Descendre de cheval. card : false pour changer de cheval (pas de carte « Ta balade », les petits mots d'avant) ;
+   * gesture : la joueuse l'a demandé, on voit le geste (src/game/mountMove.js) ; le jeu, lui, descend tout de suite.
+   */
+  dismount({ card = true, gesture = false } = {}) {
     this.freeJumps?.cancel(); // (en plein saut : droit d'abord)
     const e = this.player.mount;
     const log = this.rideLog; // 🏇 ta balade
@@ -2984,7 +2990,7 @@ export class Game {
     // 🐢 Le retour au calme (src/sim/warmup.js) : il a galopé, puis marché un moment au pas avant qu'on descende ?
     const calm = e && this.player.gaitEnabled !== false && !this.tripFlow?.active ? dismountVerdict(this.player.session) : null;
     if (e && this.player.session?.started) e.data.warmAt = this.profile.clock ?? 0; // (encore chaud un moment)
-    this.player.dismount();
+    this.player.dismount({ gesture: gesture && this.rig.mode !== 'first' });
     // 🏇 Ta balade (src/sim/rideLog.js) : une balade libre d'au moins 40 s, la carte dit tout (à la place des petits mots)
     const h = e?.data;
     const rep = card && log && h && this.player.gaitEnabled !== false && !this.tripFlow?.active && !this.activities?.starting && this.profile.tutorial?.done !== false

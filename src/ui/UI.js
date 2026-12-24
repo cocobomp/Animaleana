@@ -824,7 +824,7 @@ export class UI {
     const chip = (text, label, fn) => h('div', { class: 'status-chip' }, h('span', {}, text), h('button', { class: 'small', onClick: fn }, label));
     if (g.player.mount) {
       const a = g.player.mount.data;
-      const c = chip(`🏇 ${t('statusRiding', { name: a.name, g: a.sex })}`, t('dismount'), () => { g.dismount(); this.renderStatus(); });
+      const c = chip(`🏇 ${t('statusRiding', { name: a.name, g: a.sex })}`, t('dismount'), () => { g.dismount({ gesture: true }); this.renderStatus(); });
       c.classList.add('ride-chip'); // (⏱️ le chrono du cross s'y ajoute : updatePostBtn)
       if (g.freeJumps?.cross) c.classList.add('timing');
       c.dataset.base = c.firstChild.textContent;

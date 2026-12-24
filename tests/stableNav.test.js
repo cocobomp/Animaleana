@@ -19,7 +19,9 @@ let coreLayout;
 let facilities;
 let buildings;
 let activities;
+let arrive;
 beforeAll(async () => {
+  arrive = await import('../src/game/arriveWalk.js');
   activities = await import('../src/sim/activities.js');
   nav = await import('../src/game/nav.js');
   buildings = await import('../src/game/models/buildings.js');
@@ -58,6 +60,18 @@ function roomCenter(world, id) {
   return { x: b.x + lx * b.c + lz * b.s, z: b.z - lx * b.s + lz * b.c };
 }
 
+/** Repousse pos (rayon R) hors des murs, comme World.resolveCollisions. */
+function pushOut(world, pos, R) {
+  for (const c of world.colliders) {
+    const ox = c.hw + R - Math.abs(pos.x - c.x);
+    const oz = c.hd + R - Math.abs(pos.z - c.z);
+    if (ox > 0 && oz > 0) {
+      if (ox < oz) pos.x += Math.sign(pos.x - c.x || 1) * ox;
+      else pos.z += Math.sign(pos.z - c.z || 1) * oz;
+    }
+  }
+}
+
 /** Fait marcher un cheval (ou l'avatar : R = 0.35) de start vers goal ; renvoie où il finit et en combien de temps (s). */
 function walk(world, start, goal, secs = 200, R = 0.69) {
   const pos = { x: start.x, z: start.z };
@@ -70,14 +84,7 @@ function walk(world, start, goal, secs = 200, R = 0.69) {
     const step = Math.min(d, 0.4);
     pos.x += (dx / d) * step;
     pos.z += (dz / d) * step;
-    for (const c of world.colliders) {
-      const ox = c.hw + R - Math.abs(pos.x - c.x);
-      const oz = c.hd + R - Math.abs(pos.z - c.z);
-      if (ox > 0 && oz > 0) {
-        if (ox < oz) pos.x += Math.sign(pos.x - c.x || 1) * ox;
-        else pos.z += Math.sign(pos.z - c.z || 1) * oz;
-      }
-    }
+    pushOut(world, pos, R);
   }
   return { pos, t: Infinity };
 }
@@ -136,6 +143,49 @@ describe('du terrain de concours à l\'écurie', () => {
     for (const start of [{ x: -33.3, z: 6.4 }, { x: -29.6, z: 8.2 }, { x: -29.2, z: 7.3 }, { x: -28.7, z: 6.7 }, { x: -30.5, z: 7.7 }]) {
       const r = walk(world, start, door, 60, 0.35);
       expect(r.t, `depuis ${start.x},${start.z} : bloqué en ${r.pos.x.toFixed(1)},${r.pos.z.toFixed(1)}`).toBeLessThan(30);
+    }
+  });
+});
+
+/** Un visiteur qui arrive (src/game/arriveWalk.js), image par image : durée (s), chemin (m), vitesse des derniers mètres. */
+function visit(world, { from, to }) {
+  const stage = { resolveCollisions: (p, r) => pushOut(world, p, r) };
+  const who = { position: { ...from }, heading: Math.atan2(to.x - from.x, to.z - from.z), speed: 0 };
+  const dt = 1 / 30;
+  let length = 0;
+  let lastPace = 0;
+  for (let t = 0; t < 60; t += dt) {
+    const left = Math.hypot(to.x - who.position.x, to.z - who.position.z);
+    if (left <= 0.5) return { t, length, lastPace };
+    if (left < 8) lastPace = Math.max(lastPace, who.speed);
+    arrive.walkStep(who, to, { dt, world: stage, run: 3 });
+    length += who.speed * dt;
+  }
+  return { t: Infinity, length, lastPace };
+}
+
+describe('les visiteurs d\'une balade', () => {
+  for (const [place, isHome] of [['à la ferme', true], ['en voyage', false]]) {
+    it(`${place} : chacun arrive à sa place sans tourner en rond, et finit au pas`, () => {
+      const world = farm();
+      for (const i of [0, 1, 2, 3, 4, 5]) {
+        const r = visit(world, arrive.visitorWay(i, isHome));
+        expect(r.t, `place ${i}`).toBeLessThan(25);
+        expect(r.length, `place ${i} : un seul détour (${r.length.toFixed(0)} m)`).toBeLessThan(45); // (27 m tout droit)
+        expect(r.lastPace, `place ${i}`).toBeLessThan(1.8);
+      }
+    });
+  }
+});
+
+describe('sans aller-retour sans fin', () => {
+  it('la joueuse arrive là où elle a touché, même avec deux enclos sur le chemin', () => {
+    const world = farm();
+    // (ces trajets tournaient en rond : d'un coin de l'écurie, du clapier ou de l'enclos des moutons à l'autre)
+    const trips = [[6.8, -5.4, 14.4, 16.1], [-12.1, 1.4, 26.8, 42.9], [20.3, 17.6, -7.6, 33.7], [-41.1, 25.4, 7.6, 20.7], [16.2, -0.3, 14.7, 30.5], [23.2, -35.3, -17.6, -10.7]];
+    for (const [x, z, gx, gz] of trips) {
+      const r = walk(world, { x, z }, { x: gx, z: gz }, 60, 0.35);
+      expect(r.t, `${x},${z} vers ${gx},${gz} : bloqué en ${r.pos.x.toFixed(1)},${r.pos.z.toFixed(1)}`).toBeLessThan(60);
     }
   });
 });

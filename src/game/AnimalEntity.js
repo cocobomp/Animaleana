@@ -190,6 +190,7 @@ export class AnimalEntity {
     this.target = new THREE.Vector3();
     this.lie = 0;
     this.ridden = false;
+    this.stillUntil = 0;
     this.sleeping = false;
     this.particles = [];
     this.target2 = null;
@@ -1073,8 +1074,9 @@ export class AnimalEntity {
       this.timer = 5;
     }
 
-    // scripted : l'animal est guidé par une activité (agility, spectacle, src/game/Activities.js).
-    if (this.ridden || this.scripted) {
+    // scripted : l'animal est guidé par une activité (agility, spectacle, src/game/Activities.js) ; stillUntil : il ne bouge
+    // pas, le temps qu'on en descende (src/game/mountMove.js).
+    if (this.ridden || this.scripted || this.time < this.stillUntil) {
       this.sleeping = false;
     } else {
       // Un cheval qui rentre au box ne s'endort pas en chemin.

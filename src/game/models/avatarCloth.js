@@ -5,6 +5,7 @@
 // - Une étoffe noire renvoie encore 4 % de la lumière ; en dessous, le réglage des couleurs de la ferme l'écrasait à zéro.
 // - Bord : les fibres prennent la lumière du ciel en silhouette (gfx.skyRim), plus vers le haut que vers le bas.
 import { gfx } from '../gfx.js';
+import { WEAR_HEAD, wearUniforms } from './avatarWear.js';
 
 const LUMA = 'vec3(0.2126, 0.7152, 0.0722)';
 /** Plus sombre que ça (luminance), une étoffe est éclaircie d'une part de l'écart. */
@@ -77,6 +78,9 @@ const PLAIN_COLOR = /* glsl */ `
 {
   clothK = 1.0;
   vec3 around = texture2D(map, vMapUv, ${AROUND.toFixed(1)}).rgb;
+  float wear = wearPart(diffuseColor.rgb, vMapUv);
+  diffuseColor.rgb = mix(diffuseColor.rgb, wearTint(diffuseColor.rgb), wear);
+  around = mix(around, wearTint(around), wear);
   float mean = dot(around, ${LUMA});
   float dark = 1.0 - smoothstep(0.03, 0.3, mean);
   float fold = clamp(dot(diffuseColor.rgb, ${LUMA}) / max(mean, 0.004), 0.5, 1.6);
@@ -86,12 +90,16 @@ const PLAIN_COLOR = /* glsl */ `
 /** Voisinage d'un pixel dans la texture de détail (gain : sa moyenne). */
 export const CLOTH_AROUND = `dot(texture2D(map, vMapUv, ${AROUND.toFixed(1)}).rgb, ${LUMA}) / tintGain`;
 
-/** Habits d'un enfant ou d'un adulte (textures d'origine, sans masque) : mêmes plis, même bord. */
-export function clothMaterial(material) {
+/**
+ * Habits d'un enfant ou d'un adulte (textures d'origine, sans masque) : mêmes plis, même bord. wear : la couleur de son
+ * haut { id (personnage), color }, ou rien pour celle d'origine (avatarWear.js).
+ */
+export function clothMaterial(material, wear = {}) {
+  const wearing = wearUniforms(wear.id, wear.color);
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, clothUniforms());
+    Object.assign(shader.uniforms, clothUniforms(), wearing);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${CLOTH_HEAD}`)
+      .replace('#include <common>', `#include <common>${CLOTH_HEAD}${WEAR_HEAD}`)
       .replace('#include <map_fragment>', `#include <map_fragment>${PLAIN_COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${CLOTH_ROUGHNESS}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${CLOTH_NORMAL}`)

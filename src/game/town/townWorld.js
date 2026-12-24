@@ -16,7 +16,8 @@ import { wiltPlants } from '../winterPlants.js';
 import { GROUND } from '../World.js';
 import { t } from '../../i18n.js';
 import { TownBatch } from './townBatch.js';
-import { BENCH_TREES, EDGES, FOUNTAIN_AT, onPaving } from './townPlaces.js';
+import { FIR_SPOT, FIR_STAR } from './townFir.js';
+import { benchTrees, EDGES, FOUNTAIN_AT, onPaving } from './townPlaces.js';
 import { townGround } from './townGround.js';
 import { buildStreet } from './townStreet.js';
 import { fountainWater } from './townWater.js';
@@ -29,10 +30,10 @@ const HILLS_AT = 230; // (m)
 const SIGN = { w: 3.1, h: 0.62, y: 3.62, out: 0.16 };
 
 /** Des arbres dans les prés autour de la ville (jamais dans les rues), et ceux de la place dans leur banc rond. */
-function townTrees(world, rng) {
+function townTrees(world, { season, rng }) {
   const p = world.place;
   const count = world.quality === 'high' ? p.treeCount : Math.round(p.treeCount * TREES.share);
-  const out = BENCH_TREES.map((tree, i) => ({ ...tree, y: 0, r: i * 2.1 }));
+  const out = benchTrees(season).map((tree, i) => ({ ...tree, y: 0, r: i * 2.1 }));
   for (let guard = 0; out.length < count && guard < count * 20; guard++) {
     const a = rng() * Math.PI * 2;
     const r = TREES.near + rng() * (TREES.far - TREES.near);
@@ -52,8 +53,10 @@ function countryside(world, g, { season, rng }) {
   const ring = mountainRing(HILLS_AT, true, 0x77716b, rng, { snowable: true, snow: winter, season, winter, meadow: GROUND[p.biome][season] });
   ring.userData.noOccluder = true;
   g.add(ring);
-  const trees = townTrees(world, rng);
-  g.add((hasNatureKit() ? kitForest : forest)(p.trees, trees, season, false, true));
+  const trees = townTrees(world, { season, rng });
+  const grow = hasNatureKit() ? kitForest : forest;
+  g.add(grow(p.trees, trees, season, false, true));
+  if (winter) g.add(grow('pine', [FIR_SPOT], season, false, false)); // (bien vert : on voit ses boules)
   world.contacts = contactShadows(trees.map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })), (x, z) => world.heightAt(x, z));
   g.add(world.contacts);
 }
@@ -85,7 +88,8 @@ export function buildTown(world, g, { season, rng }) {
   const water = fountainWater({ isFrozen: false });
   water.group.position.set(FOUNTAIN_AT.x, 0, FOUNTAIN_AT.z);
   g.add(water.group);
-  const halos = lampHalos(lamps.map((l) => ({ ...l, size: LAMP_HALO })));
+  const glows = season === 'winter' ? [...lamps, FIR_STAR] : lamps;
+  const halos = lampHalos(glows.map((l) => ({ ...l, size: LAMP_HALO })));
   g.add(halos);
   world.town = { water, halos, tack };
   wiltPlants(g, season);

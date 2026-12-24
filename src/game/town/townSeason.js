@@ -3,9 +3,8 @@
 
 import * as THREE from 'three';
 
-import { FIR_AT } from './townPlaces.js';
+import { dressFir } from './townFir.js';
 
-const BALLS = [0xc23a3a, 0xd9ae4f, 0xf1ece2, 0x3f6f9c];
 const FLAGS = [0xd9534a, 0xf1e6cf, 0x4c7a5c, 0xe7b74a, 0x4f7fa0];
 const LEAVES = [0xc8702c, 0xd99a3a, 0xa8502a, 0xb98a3c, 0x8f5a2e];
 const PETALS = [0xf4cbd6, 0xf8e3e8, 0xf1b3c4];
@@ -65,41 +64,6 @@ function star(b, x, y, z, r = 0.34) {
   bulb(b, x, y, z - 0.05, 0.09);
 }
 
-/** Le grand sapin de la place, ses boules et ses lumières. */
-function fir(b, world, rng) {
-  b.local([FIR_AT.x, 0, FIR_AT.z], 0, () => {
-    b.put('planks', new THREE.CylinderGeometry(0.75, 0.6, 0.6, 10), 0x7a5a3e, [0, 0.3, 0]);
-    b.put('planks', new THREE.CylinderGeometry(0.16, 0.2, 1, 7), 0x5a4030, [0, 0.9, 0]);
-    const H = 6.6;
-    for (let i = 0; i < 9; i++) {
-      const t = i / 9;
-      const r = 2.1 * (1 - t) + 0.22;
-      const cone = new THREE.ConeGeometry(r, 1.35, 13, 1, true);
-      const p = cone.attributes.position;
-      // (le bas de chaque étage : des branches plus ou moins longues, qui retombent)
-      for (let k = 0; k < p.count; k++) if (p.getY(k) < 0) { const g = 0.82 + 0.36 * (((k * 7 + i * 3) % 5) / 4); p.setXYZ(k, p.getX(k) * g, p.getY(k) - 0.14 * (g - 0.8), p.getZ(k) * g); }
-      cone.computeVertexNormals();
-      b.put('leaf', cone, i % 2 ? 0x2c5539 : 0x34623f, [0, 1.45 + t * (H - 1.2), 0], [0, i * 0.7, 0]);
-      const n = Math.max(3, Math.round(9 * (1 - t)));
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2 + i * 0.9;
-        const [x, y, z] = [Math.cos(a) * r * 0.9, 0.98 + t * (H - 1.2), Math.sin(a) * r * 0.9];
-        if (k % 2) bulb(b, x, y + 0.12, z, 0.055);
-        else b.put('gloss', new THREE.SphereGeometry(0.1, 9, 7), BALLS[(k + i) % BALLS.length], [x, y, z]);
-      }
-    }
-    star(b, 0, H + 1.35, 0, 0.42);
-    // (des paquets au pied)
-    [[0.9, 0.5, 0xb23a3a], [-0.8, 0.8, 0x3f6f9c], [0.2, 1.1, 0xf1e6cf], [-0.4, -1, 0x4c7a5c]].forEach(([x, z, c], i) => {
-      const s = 0.3 + (i % 3) * 0.08;
-      b.box('paint', [s, s * 0.8, s], c, [x, s * 0.4, z], [0, i, 0]);
-      b.box('paint', [s + 0.01, s * 0.82, 0.05], 0xe7c766, [x, s * 0.4, z], [0, i, 0]);
-    });
-  });
-  world.colliders.push({ x: FIR_AT.x, z: FIR_AT.z, hw: 1, hd: 1, equip: true });
-  return rng;
-}
-
 /** Des feuilles ou des pétales sur les pavés, plus serrés sous les arbres et le long des murs. */
 function scatter(b, rng, colors, count, size) {
   for (let i = 0; i < count; i++) {
@@ -126,7 +90,7 @@ function pumpkins(b) {
 export function dressSeason(b, world, season, rng) {
   if (season === 'winter') {
     garlands(b);
-    fir(b, world, rng);
+    dressFir(b, world, star);
     return;
   }
   bunting(b);

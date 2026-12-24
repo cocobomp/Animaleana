@@ -9,7 +9,7 @@ import { townParking } from './townParking.js';
 import { dressSeason } from './townSeason.js';
 import { marketStall, STALL_HALF } from './townStalls.js';
 import { castleGate, GATE_HALF } from './townTower.js';
-import { BENCH_TREES, CAFE, FOUNTAIN_AT, GATE_AT, LAMPS, STREET_BENCHES, STALLS } from './townPlaces.js';
+import { benchTrees, CAFE, FOUNTAIN_AT, GATE_AT, LAMPS, STREET_BENCHES, STALLS } from './townPlaces.js';
 
 const GREEN = 0x3f6b52;
 const RED = 0x9c3b34;
@@ -64,7 +64,8 @@ const TACK_SHOP = { frame: 0x4a2f22, stripes: [0xefe3c8, 0x6a3f2c], goods: [0x7a
 /** Un obstacle posé sur le sol (la caméra passe au-dessus : small). */
 const block = (world, x, z, hw, hd) => world.colliders.push({ x, z, hw, hd, equip: true });
 
-function square(b, world, blooms) {
+function square(b, world, season) {
+  const blooms = BLOOMS[season];
   b.local([FOUNTAIN_AT.x, 0, FOUNTAIN_AT.z], 0, () => fountain(b));
   block(world, FOUNTAIN_AT.x, FOUNTAIN_AT.z, FOUNTAIN.r + 0.3, FOUNTAIN.r + 0.3);
   for (const s of STALLS) {
@@ -72,7 +73,7 @@ function square(b, world, blooms) {
     const isTurned = Math.abs(Math.sin(s.rot)) > 0.7;
     block(world, s.x, s.z, isTurned ? STALL_HALF.d : STALL_HALF.w, isTurned ? STALL_HALF.w : STALL_HALF.d);
   }
-  for (const t of BENCH_TREES) {
+  for (const t of benchTrees(season)) {
     b.local([t.x, 0, t.z], 0, () => roundBench(b));
     block(world, t.x, t.z, 1.05, 1.05);
   }
@@ -88,7 +89,7 @@ export function buildStreet(b, world, season) {
   terrace(b, world, SQUARE, { x: 17, z: 26.5, face: -1 });
   b.local([GATE_AT.x, 0, GATE_AT.z], 0, () => castleGate(b, { half: 12 }));
   world.colliders.push({ x: GATE_AT.x, z: GATE_AT.z, hw: 13, hd: GATE_HALF.d });
-  square(b, world, blooms);
+  square(b, world, season);
   const lamps = LAMPS.map(({ x, z }) => {
     let y = 0;
     b.local([x, 0, z], Math.PI / 4, () => { y = streetLamp(b); });

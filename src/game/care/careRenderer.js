@@ -18,7 +18,7 @@ import { gfx } from '../gfx.js';
 
 const EMPTY_AFTER_MS = 6000; // (téléphone) sans nouveau soin d'ici là, ses images et ses formes sont rendues
 
-let held = null; // { renderer, canvas, msaa, listeners, busy }
+let held = null; // { renderer, canvas, msaa, listeners, busy, subject }
 
 /** Le contexte de ce rendu est-il perdu (ou illisible) ? */
 function isLost(renderer) {
@@ -90,21 +90,24 @@ function make(msaa, create) {
   const onRestored = () => dropListeners(listeners);
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
-  return { renderer, canvas, msaa, listeners, busy: false, onLost, onRestored };
+  return { renderer, canvas, msaa, listeners, busy: false, subject: null, onLost, onRestored };
 }
 
 /**
  * Prête le rendu des soins à une scène. msaa : l'anticrénelage voulu (fixé à la création du contexte : s'il change,
  * le rendu est refait). create(canvas, listeners) : fabrique le WebGLRenderer (dans stage.js, qui note ses écouteurs
- * « dispose » dans listeners). Lève l'erreur de create si WebGL manque (rien n'est gardé).
+ * « dispose » dans listeners). Lève l'erreur de create si WebGL manque (rien n'est gardé). subject : l'animal soigné ; sur
+ * téléphone, les images d'un autre animal partent d'abord (après dix soins, il en restait plus de 100 Mo).
  * Renvoie { renderer, canvas, listeners } (à rendre avec releaseCareRenderer), ou null s'il est déjà prêté.
  */
-export function takeCareRenderer(msaa, create) {
+export function takeCareRenderer(msaa, create, subject = null) {
   if (held?.busy) return null;
   if (held && (held.msaa !== msaa || isLost(held.renderer))) discard();
   if (!held) held = make(msaa, create);
-  held.busy = true;
   clearTimeout(held.emptying);
+  if (gfx.quality === 'low' && held.subject !== subject) empty(held);
+  held.subject = subject;
+  held.busy = true;
   const { renderer, canvas } = held;
   canvas.classList.remove('ready');
   // (l'état laissé par la scène précédente : ombres en qualité basse, cible, découpe)

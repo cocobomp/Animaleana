@@ -319,7 +319,7 @@ export class CareStage {
     const create = (c, list) => trackListeners(list, () => new THREE.WebGLRenderer({ canvas: c, antialias: msaa, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
     // Le rendu des soins gardé pour la session (src/game/care/careRenderer.js) : prêté ici, rendu à la fermeture.
     // (o.renderer : celui des tests, à nous ; rendu déjà prêté à une autre scène : un rendu à nous, comme avant)
-    this.lent = o.renderer ? null : takeCareRenderer(msaa, create);
+    this.lent = o.renderer ? null : takeCareRenderer(msaa, create, o.a ? `${o.a.species} ${o.a.breed}` : null);
     if (this.lent) this.listeners = this.lent.listeners;
     let renderer = o.renderer ?? this.lent?.renderer ?? null;
     const canvas = renderer?.domElement ?? document.createElement('canvas');

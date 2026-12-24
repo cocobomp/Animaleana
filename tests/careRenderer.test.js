@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { takeCareRenderer, releaseCareRenderer, heldCareRenderer, resetCareRenderer } from '../src/game/care/careRenderer.js';
+import { gfx } from '../src/game/gfx.js';
 
 function fakeCanvas() {
   const handlers = {};
@@ -113,6 +114,42 @@ describe('un seul rendu de soin pour la session', () => {
     const b = takeCareRenderer(false, create);
     expect(b.renderer).not.toBe(old);
     expect(old.forced).toBe(1);
+  });
+});
+
+describe('la mémoire d\'un téléphone', () => {
+  const quality = gfx.quality;
+  afterEach(() => { gfx.quality = quality; });
+
+  /** Un soin donné à cet animal, qui envoie une image à la carte graphique ; renvoie combien de fois elle est rendue. */
+  function careFor(subject) {
+    const lent = takeCareRenderer(true, create, subject);
+    const texture = new THREE.Texture();
+    const freed = { times: 0 };
+    const onDispose = () => {
+      freed.times++;
+      texture.removeEventListener('dispose', onDispose);
+    };
+    texture.addEventListener('dispose', onDispose);
+    lent.listeners.push([texture, onDispose]);
+    releaseCareRenderer(lent);
+    return freed;
+  }
+
+  it('les images d\'un animal restent pour son soin suivant, et partent quand on en soigne un autre', () => {
+    gfx.quality = 'low';
+    const horse = careFor('horse haflinger');
+    const again = careFor('horse haflinger');
+    expect(horse.times).toBe(0);
+    careFor('cow normande');
+    expect([horse.times, again.times]).toEqual([1, 1]);
+  });
+
+  it('sur un ordinateur, tout reste', () => {
+    gfx.quality = 'high';
+    const horse = careFor('horse haflinger');
+    careFor('cow normande');
+    expect(horse.times).toBe(0);
   });
 });
 

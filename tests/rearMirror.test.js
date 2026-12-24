@@ -1,7 +1,8 @@
 // Le rétroviseur (src/game/road/rearMirror.js) : redessiné seulement tant qu'on le voit, avec les programmes de l'écran.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
+import { gfx } from '../src/game/gfx.js';
 import { RearMirror } from '../src/game/road/rearMirror.js';
 
 const LONG = 0.1; // (s : plus que le temps entre deux images du miroir)
@@ -20,11 +21,13 @@ describe('rétroviseur', () => {
   let glass;
   let mirror;
   beforeEach(() => {
+    gfx.msaa = true;
     renderer = fakeRenderer();
     glass = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.05), new THREE.MeshBasicMaterial());
     new THREE.Group().add(glass);
     mirror = new RearMirror(renderer, glass);
   });
+  afterEach(() => { gfx.msaa = false; });
   const show = () => glass.onBeforeRender();
 
   it('ne redessine rien tant que la glace est hors champ', () => {
@@ -58,6 +61,11 @@ describe('rétroviseur', () => {
     expect(renderer.shadowMap.autoUpdate).toBe(true);
     expect(glass.visible).toBe(true);
     expect(glass.material.toneMapped).toBe(false);
+  });
+
+  it('suit l\'écran : pas d\'anticrénelage dans le miroir quand le téléphone n\'en a pas', () => {
+    gfx.msaa = false;
+    expect(new RearMirror(renderer, glass).target.samples).toBe(0);
   });
 
   it('rend sa glace peinte en partant', () => {

@@ -4,10 +4,12 @@
 
 import * as THREE from 'three';
 
-const SAMPLES = 4;
+import { gfx } from './gfx.js';
+
+const SAMPLES = 4; // (comme l'écran : sans eux, les crins et les rameaux nus, posés par part de point, y seraient pleins)
 
 export function screenTarget(width, height) {
-  const target = new THREE.WebGLRenderTarget(width, height, { samples: SAMPLES, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
+  const target = new THREE.WebGLRenderTarget(width, height, { samples: gfx.msaa ? SAMPLES : 0, colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8' });
   target.isXRRenderTarget = true;
   return target;
 }

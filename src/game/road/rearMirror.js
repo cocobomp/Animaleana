@@ -10,7 +10,7 @@ const SIZE = { w: 384, h: 96 };
 const EVERY = 1 / 15; // (s)
 // Il regarde derrière, un peu vers le bas ; ni les lointains ni ce qui le touche (m).
 const VIEW = { fov: 19, near: 0.12, far: 420, down: 0.055, ahead: -0.03 };
-const TINT = 0xdfe6ea; // (un miroir rend un peu moins de lumière, et la refroidit)
+const TINT = 0xeef3f6; // (un miroir rend un peu moins de lumière, et la refroidit)
 
 // (l'image du miroir est déjà en couleurs d'écran : la courbe n'y repasse pas)
 const GLASS = {

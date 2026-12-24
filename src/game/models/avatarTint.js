@@ -7,6 +7,8 @@
 // aZone (avatarOutfit.js) : x bras et poitrine (ce que couvre un manteau), y jambe, z main (sur la tête : écart au milieu), w hauteur au repos / ZONE_HEIGHT.
 import * as THREE from 'three';
 
+import { CLOTH_AROUND, CLOTH_DARK, CLOTH_HEAD, CLOTH_LIGHT, CLOTH_NORMAL, clothUniforms } from './avatarCloth.js';
+import { HAIR_SKY } from './avatarHairCards.js';
 import { RIDING, WINTER } from './avatarTeen.js';
 import { SKIN_FINISH, SKIN_HEAD, SKIN_ROUGHNESS, SKIN_NORMAL, skinLights } from './avatarSkin.js';
 
@@ -36,7 +38,7 @@ uniform float tintSkinSoft; // peau éclaircie : contrastes de la texture d'orig
 varying vec4 vZone;
 float tintLeather = 0.0;
 float tintQuilt = 0.0;
-${SKIN_HEAD}`;
+${SKIN_HEAD}${CLOTH_HEAD}`;
 
 const FRAGMENT_COLOR = /* glsl */ `
 {
@@ -61,6 +63,9 @@ const FRAGMENT_COLOR = /* glsl */ `
   float neck = tintNeck + 2.2 * vZone.z * vZone.z;
   float collar = step(0.5, tintNeck) * step(1.19, y) * step(0.5, vZone.x) * s * smoothstep(neck + 0.002, neck - 0.002, y);
   tint = mix(tint, tintCloth, collar);
+  // Étoffe (avatarCloth.js) : pas la peau, ni les cheveux, ni le cuir.
+  clothK = max(max(r * (1.0 - skinHead) * (1.0 - skinHair), g), max(sleeve, collar)) * (1.0 - max(glove, boot));
+  detail = mix(detail, clothDetail(detail, ${CLOTH_AROUND}, vMapUv, ${CLOTH_DARK}, g), clothK);
   detail = mix(detail, vec3(1.0), max(0.75 * max(max(boot, sleeve), collar), max(tintSoft * g, tintSkinSoft * s)));
   detail *= 1.0 - 0.25 * collar * smoothstep(0.0025, 0.0, abs(y - neck + 0.012));
   // Revers de la botte : une couture sombre sous le bord.
@@ -74,7 +79,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     detail *= 1.0 - 0.34 * cloth * smoothstep(0.2, 0.0, seam);
     tintQuilt = cloth * (k - 0.5) * 2.0;
   }
-  diffuseColor.rgb = detail * tint;
+  diffuseColor.rgb = detail * clothLift(tint, max(clothK, 0.6 * max(skinHair, skinHead) * r));
 ${SKIN_FINISH}
 }
 `;
@@ -91,9 +96,10 @@ function patch(material, uniforms) {
       .replace('#include <map_fragment>', `#include <map_fragment>${FRAGMENT_COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, tintLeather);\nroughnessFactor = mix(roughnessFactor, 0.6, abs(tintQuilt));${SKIN_ROUGHNESS}`)
       // Boudins : la normale s'incline vers le haut en haut du boudin, vers le bas en bas.
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * tintQuilt * 0.55);${SKIN_NORMAL}`);
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * tintQuilt * 0.55);${CLOTH_NORMAL}${SKIN_NORMAL}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${CLOTH_LIGHT}${HAIR_SKY}`);
   };
-  material.customProgramCacheKey = () => 'avatarTint-skin';
+  material.customProgramCacheKey = () => 'avatarTint-cloth';
 }
 
 const chosen = (hex) => new THREE.Color(hex).multiplyScalar(CHOSEN);
@@ -108,7 +114,7 @@ export function tintMaterial(source, part, tint) {
   // Peau d'ado : le grain et les rides de la carte d'origine, adoucis.
   if (part === 'head') m.normalScale.multiplyScalar(SKIN_RELIEF);
   for (const t of [m.map, m.normalMap, mask]) if (t) t.userData.shared = true;
-  const uniforms = { tintMask: { value: mask }, skinHead: { value: part === 'head' ? 1 : 0 }, skinHair: { value: part === 'hair' ? 1 : 0 }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const uniforms = { ...clothUniforms(), tintMask: { value: mask }, skinHead: { value: part === 'head' ? 1 : 0 }, skinHair: { value: part === 'hair' ? 1 : 0 }, tintGain: { value: tint.gain }, tintSoft: { value: 0 }, tintSkinSoft: { value: 0 }, tintNeck: { value: 0 }, tintSwitch: { value: new THREE.Vector4(0, 0, 0, 0) } };
   for (const k of ['tintR', 'tintG', 'tintB', 'tintSkin', 'tintBoot', 'tintGlove', 'tintCloth']) uniforms[k] = { value: new THREE.Color() };
   patch(m, uniforms);
   m.userData.tint = { uniforms, part };

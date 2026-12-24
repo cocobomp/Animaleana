@@ -34,6 +34,18 @@ if (skinHairK > 0.01) {
 }`;
 
 /**
+ * Après l'éclairage : le reflet du ciel, un anneau doux en haut du crâne et sur l'arrondi d'une queue de cheval, cassé en
+ * mèches. Il se voit de partout, même dos au soleil (clothSky : la lumière du ciel, avatarCloth.js).
+ */
+export const HAIR_SKY = /* glsl */ `
+if (skinHairK > 0.01) {
+  vec3 hairUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float along = dot(hairTangent, normalize(hairUp + normalize(vViewPosition)));
+  float ring = pow(max(0.0, 1.0 - along * along), 11.0) * smoothstep(-0.2, 0.7, dot(normal, hairUp));
+  reflectedLight.indirectSpecular += skinHairK * ring * hairStrand * hairStrand * clothSky * (vec3(0.09) + diffuseColor.rgb * 0.8);
+}`;
+
+/**
  * Prépare la matière des mèches (cœur opaque) et renvoie celle de leur frange, à dessiner sur la même géométrie. Les
  * uniformes de teinte sont communs : changer de couleur change les deux.
  */

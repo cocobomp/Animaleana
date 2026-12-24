@@ -1,0 +1,90 @@
+// L'étoffe des personnages (bouts de shader) : à cinq mètres, on doit reconnaître un sweat en coton et un jean, même foncés.
+// - Plis : les photos de Rocketbox en sont pleines (couleur et relief), mais ils se perdaient, surtout sur une couleur
+//   foncée. Chaque pixel est comparé à son voisinage (la même texture, lue floue) : le creux s'assombrit, l'arête s'éclaire.
+// - Fil : chiné du coton, fils verticaux du jean, qui s'effacent de loin.
+// - Une étoffe noire renvoie encore 4 % de la lumière ; en dessous, le réglage des couleurs de la ferme l'écrasait à zéro.
+// - Bord : les fibres prennent la lumière du ciel en silhouette (gfx.skyRim), plus vers le haut que vers le bas.
+import { gfx } from '../gfx.js';
+
+const LUMA = 'vec3(0.2126, 0.7152, 0.0722)';
+/** Plus sombre que ça (luminance), une étoffe est éclaircie d'une part de l'écart, un peu vers le bleu du ciel. */
+const DARK = 0.055;
+const DARK_LIFT = 0.8;
+/** Relief des plis (× celui de la texture). */
+const RELIEF = 2.1;
+/** Flou de la texture qui sert de voisinage (niveaux de mipmap). */
+const AROUND = 3.4;
+
+export const CLOTH_HEAD = /* glsl */ `
+uniform vec3 clothSky;
+float clothK = 0.0; // part d'étoffe du pixel
+float clothHash(vec2 p) { return fract(sin(dot(p, vec2(27.17, 113.5))) * 43758.5453); }
+float clothNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(clothHash(i), clothHash(i + vec2(1.0, 0.0)), f.x), mix(clothHash(i + vec2(0.0, 1.0)), clothHash(i + vec2(1.0, 1.0)), f.x), f.y) - 0.5;
+}
+/** Grain qui s'efface quand il devient plus fin qu'un pixel. */
+float clothGrain(vec2 p) {
+  vec2 w = fwidth(p);
+  return clothNoise(p) * (1.0 - smoothstep(0.35, 1.1, max(w.x, w.y)));
+}
+/** Étoffe presque noire : jamais tout à fait. */
+vec3 clothLift(vec3 c, float k) {
+  return c + vec3(0.94, 1.0, 1.1) * (${DARK_LIFT.toFixed(2)} * k * max(0.0, ${DARK.toFixed(3)} - dot(c, ${LUMA})));
+}
+/** Plis et fil. d : détail du pixel (moyenne 1) ; around : son voisinage ; dark : étoffe foncée ; denim : jean. */
+vec3 clothDetail(vec3 d, float around, vec2 uv, float dark, float denim) {
+  float l = dot(d, ${LUMA});
+  float fold = clamp(l / max(around, 0.08), 0.45, 1.9);
+  float shade = pow(fold, mix(0.5, 1.1, dark)) * pow(clamp(around, 0.35, 1.7), 0.35 * dark);
+  float thread = mix(clothGrain(uv * vec2(150.0, 150.0)) * 0.2 + clothGrain(uv * 420.0) * 0.22, clothGrain(uv * vec2(340.0, 46.0)) * 0.34 + clothGrain(uv * vec2(700.0, 160.0)) * 0.22, denim);
+  return mix(d, vec3(l), 0.9 * denim) * shade * (1.0 + thread * mix(0.6, 1.0, dark));
+}
+`;
+
+/** Étoffe foncée (0 à 1) d'après sa couleur. */
+export const CLOTH_DARK = `(1.0 - smoothstep(0.03, 0.3, dot(tint, ${LUMA})))`;
+
+/** Après la normale de la carte : plis plus marqués. */
+export const CLOTH_NORMAL = /* glsl */ `
+normal = normalize(nonPerturbedNormal + (normal - nonPerturbedNormal) * mix(1.0, ${RELIEF.toFixed(2)}, clothK));`;
+
+/** Après l'éclairage : le bord des étoffes, dans la lumière du ciel. */
+export const CLOTH_LIGHT = /* glsl */ `
+{
+  float facing = saturate(dot(normal, normalize(vViewPosition)));
+  float up = 0.5 + 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  float fuzz = pow(1.0 - facing, 2.4) * (0.35 + 0.65 * up);
+  reflectedLight.indirectDiffuse += clothK * fuzz * clothSky * (vec3(0.16) + diffuseColor.rgb * 0.9);
+}`;
+
+/** Lumière du ciel, partagée avec la robe des chevaux. */
+export const clothUniforms = () => ({ clothSky: gfx.skyRim });
+
+const PLAIN_COLOR = /* glsl */ `
+{
+  clothK = 1.0;
+  float bright = dot(diffuseColor.rgb, ${LUMA});
+  float around = dot(texture2D(map, vMapUv, ${AROUND.toFixed(1)}).rgb, ${LUMA});
+  float dark = 1.0 - smoothstep(0.03, 0.3, around);
+  float fold = clamp(bright / max(around, 0.004), 0.45, 1.9);
+  diffuseColor.rgb = clothLift(diffuseColor.rgb * pow(fold, mix(0.2, 0.8, dark)) * (1.0 + clothGrain(vMapUv * 260.0) * 0.16 * dark), 1.0);
+}`;
+
+/** Voisinage d'un pixel dans la texture de détail (gain : sa moyenne). */
+export const CLOTH_AROUND = `dot(texture2D(map, vMapUv, ${AROUND.toFixed(1)}).rgb, ${LUMA}) / tintGain`;
+
+/** Habits d'un enfant ou d'un adulte (textures d'origine, sans masque) : mêmes plis, même bord. */
+export function clothMaterial(material) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, clothUniforms());
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>${CLOTH_HEAD}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${PLAIN_COLOR}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${CLOTH_NORMAL}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${CLOTH_LIGHT}`);
+  };
+  material.customProgramCacheKey = () => 'avatarCloth';
+  return material;
+}

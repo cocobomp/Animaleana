@@ -3,7 +3,16 @@
 // notre main (petHand.js). Tout est à la taille du chien (repères de la scène) ; ce qu'on crée est libéré par dispose.
 
 import * as THREE from 'three';
+
+import { addCaustics } from '../caustics.js';
 import { canvasTex } from './textures.js';
+
+// Hauteur du fond de la bassine, puis de son talon (m) : au-dessus du tapis, dont les rayures passaient au travers.
+const FLOOR_Y = 0.014;
+const HEEL_Y = 0.02;
+// L'eau se voit à peine de face ; les lignes de lumière au fond la disent (caustics.js).
+const WATER = { color: 0x9cc9dc, opacity: 0.3 };
+const LIGHT_LINES = { scale: 2.6, force: 4.5 };
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -89,7 +98,7 @@ export function petBath(L) {
   const H = Math.max(0.06, Math.min(0.2, L.size.h * 0.26));
   const R = wid / 2;
   // la bassine : un profil tourné (fond, paroi évasée, bord roulé), étiré en ovale
-  const prof = [[0, 0.004], [R * 0.84, 0.004], [R * 0.86, 0.01], [R * 0.95, H * 0.6], [R, H]];
+  const prof = [[0, FLOOR_Y], [R * 0.84, FLOOR_Y], [R * 0.86, HEEL_Y], [R * 0.95, H * 0.6], [R, H]];
   const geo = keep(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 48));
   geo.scale(len / wid, 1, 1);
   const zinc = keep(zincTexture());
@@ -111,10 +120,12 @@ export function petBath(L) {
   }
   // l'eau tiède : une nappe claire, un peu bleutée, qui ondule
   const waterY = H * 0.42;
-  const waterMat = keep(new THREE.MeshStandardMaterial({ color: 0x9cc9dc, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.6, depthWrite: false }));
+  const clock = { value: 0 };
+  addCaustics(metal, { level: { value: waterY }, ...LIGHT_LINES, clock });
+  const waterMat = keep(new THREE.MeshStandardMaterial({ color: WATER.color, roughness: 0.06, metalness: 0.1, transparent: true, opacity: WATER.opacity, depthWrite: false }));
   const water = new THREE.Mesh(keep(new THREE.CircleGeometry(1, 40)), waterMat);
   water.rotation.x = -Math.PI / 2;
-  const rw = R * (0.86 + (0.95 - 0.86) * (waterY - 0.01) / (H * 0.6 - 0.01));
+  const rw = R * (0.86 + (0.95 - 0.86) * (waterY - HEEL_Y) / (H * 0.6 - HEEL_Y));
   water.scale.set(rw * (len / wid), rw, 1);
   water.position.y = waterY;
   water.renderOrder = 3;
@@ -168,6 +179,7 @@ export function petBath(L) {
     },
     update(dt, t) {
       water.position.y = waterY + Math.sin(t * 2.3) * H * 0.008;
+      clock.value = t;
     },
     dispose() {
       for (const x of own) x.dispose?.();

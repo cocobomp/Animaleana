@@ -5,6 +5,8 @@
 // ce qu'elle crée est à elle (libéré par dispose).
 
 import * as THREE from 'three';
+
+import { addCaustics } from '../caustics.js';
 import { rippleNormal, softDot, noiseTexture, rng } from './textures.js';
 import { bowlTexture, bagTexture } from './petTextures.js';
 import { holdBar, holdHand } from './holding.js';
@@ -75,6 +77,9 @@ function kibbleGeometry(shape) {
 
 const CLAY = new THREE.Color(0x6e5a48);
 const CLAY_SHARE = 0.42;
+// L'eau : on voit l'émail au travers, avec ses lignes de lumière (caustics.js) ; assez bleue pour lire son niveau.
+const BOWL_WATER = { color: 0x5f8fa8, opacity: 0.4 };
+const LIGHT_LINES = { scale: 5.5, force: 3.2 };
 
 /**
  * Gamelle en céramique émaillée (le bord du haut à l'origine, posée sur le sol à y = -depth). o : { r (rayon du
@@ -112,8 +117,8 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
     const k = i / 8;
     innerPts.push(new THREE.Vector2(lerp(D.inBot, D.inR + th * 0.08, k), lerp(-depth + th * 1.6, 0, k)));
   }
-  const inner = shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(innerPts, high ? 48 : 36)), keep(new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.34, side: THREE.BackSide }))), false);
-  g.add(inner);
+  const enamel = keep(new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.34, side: THREE.BackSide }));
+  g.add(shadowed(new THREE.Mesh(keep(new THREE.LatheGeometry(innerPts, high ? 48 : 36)), enamel), false));
   // un fond pour la base (on ne voit jamais le dessous, mais l'ombre en a besoin)
   const base = shadowed(new THREE.Mesh(keep(new THREE.CircleGeometry(baseR, 32)), glaze));
   base.rotation.x = Math.PI / 2;
@@ -126,13 +131,16 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
   let level = 0;
   let t = 0;
   const ripple = content === 'water' ? keep(rippleNormal()) : null;
+  const waterLine = { value: -depth };
+  const clock = { value: 0 };
   let surface;
   let pieces = null;
   const N = content === 'food' ? (high ? 150 : 110) : 0;
   const slots = [];
   if (content === 'water') {
     ripple.repeat.set(1.5, 1.5);
-    const mat = keep(new THREE.MeshStandardMaterial({ color: 0x5f8fa8, roughness: 0.04, metalness: 0.05, transparent: true, opacity: 0.62, normalMap: ripple, normalScale: new THREE.Vector2(0.3, 0.3) }));
+    addCaustics(enamel, { level: waterLine, ...LIGHT_LINES, clock });
+    const mat = keep(new THREE.MeshStandardMaterial({ ...BOWL_WATER, roughness: 0.04, metalness: 0.05, transparent: true, normalMap: ripple, normalScale: new THREE.Vector2(0.3, 0.3) }));
     mat.envMapIntensity = 1.8;
     surface = new THREE.Mesh(keep(new THREE.CircleGeometry(1, 40)), mat);
     surface.rotation.x = -Math.PI / 2;
@@ -169,6 +177,7 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
     if (content === 'water') {
       surface.position.y = y;
       surface.scale.setScalar(rr);
+      waterLine.value = surface.visible ? y : -depth;
       return;
     }
     // le tas : bombé au milieu, au ras de la paroi
@@ -251,6 +260,7 @@ export function petBowl({ r = 0.09, color = 0xd9574a, name = '', content = 'food
     },
     update(dt) {
       t += dt;
+      clock.value = t;
       if (ripple) {
         ripple.offset.set(t * 0.04, t * 0.03);
         surface.material.normalScale.setScalar(0.22 + pour * 0.9);

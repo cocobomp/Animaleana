@@ -142,7 +142,8 @@ const shellColorF = (keepCode) => /* glsl */ `
  * - keepAoMap : garder la texture de l'emplacement d'occlusion (masque de la robe de la vache, cowCoat.js) ;
  * - pos : varying de la position de repos au fragment (vCmpPos : chats, chiens, lapins ; vSRest : mouton…) ;
  * - define : nom défini en tête du fragment shader (la robe peut y sauter des détails) ;
- * - key : clé du programme (une par espèce : les couches d'un animal ne diffèrent que par leurs uniformes).
+ * - key : clé du programme (les couches d'un animal ne diffèrent que par leurs uniformes) ; une fonction si elle dépend de
+ *   la robe (coatTrim.js).
  * Couches dessinées après les objets opaques, dans l'ordre (renderOrder croissant, voir FurShells).
  */
 export function furShellMaterial(coatMat, opts) {
@@ -176,8 +177,11 @@ export function furShellMaterial(coatMat, opts) {
     // (define : détails de la robe inutiles sur un brin, voir catCoat.js)
     if (opts.define) sh.fragmentShader = `#define ${opts.define}\n${sh.fragmentShader}`;
   };
-  mat.customProgramCacheKey = () => key;
+  mat.customProgramCacheKey = typeof key === 'function' ? key : () => key;
   mat.side = THREE.FrontSide;
+  // (le contour en brins du pelage, farCoat.js, n'est pas pour une couche : elle est translucide)
+  mat.alphaToCoverage = false;
+  mat.blending = THREE.NormalBlending;
   mat.transparent = true;
   mat.depthWrite = false;
   mat.userData.furShell = true;

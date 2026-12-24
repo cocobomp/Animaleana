@@ -115,26 +115,40 @@ function fit(u, T, { drop }) {
 }
 
 /**
- * Donne un ventre à ce modèle : model.setBelly(k, lying) — k : la rondeur (0 : rien ; 1 : à terme) ; lying : couchée.
+ * Donne un ventre à ce modèle : model.setBelly(k, lying) — k : la rondeur (0 : rien ; 1 : à terme) ; lying : couchée —
+ * et model.spreadBelly(k) : le ventre posé au sol s'élargit, qu'elle attende un petit ou non (la vache couchée,
+ * cowRest.js).
  * Mesuré seulement la première fois qu'il s'arrondit.
  */
 export function giveBelly(model, uniforms, species) {
   const g = GROWTH[species];
+  const now = { round: 0, lying: false, spread: 0 };
   let side = 0;
   let drop = null;
-  model.setBelly = (k, lying = false) => {
-    if (k <= 0 && drop === null) return;
+  const measure = () => {
     const mesh = model.coatMesh;
-    if (drop === null) {
-      const T = trunkOf(mesh);
-      side = T ? g.side : 0;
-      drop = T ? fit(uniforms, T, g) : 0;
-      mesh.getVertexPosition = function getVertexPosition(i, v) {
-        THREE.Mesh.prototype.getVertexPosition.call(this, i, v);
-        return this.applyBoneTransform(i, bellyShift(uniforms, v));
-      };
-    }
-    uniforms.rbAt.value.w = Math.max(0, k * side * (lying ? LYING.side : 1));
-    uniforms.rbR.value.w = Math.max(0, k * drop * (lying ? LYING.drop : 1));
+    const T = trunkOf(mesh);
+    side = T ? g.side : 0;
+    drop = T ? fit(uniforms, T, g) : 0;
+    mesh.getVertexPosition = function getVertexPosition(i, v) {
+      THREE.Mesh.prototype.getVertexPosition.call(this, i, v);
+      return this.applyBoneTransform(i, bellyShift(uniforms, v));
+    };
+  };
+  const shape = () => {
+    if (drop === null && now.round <= 0 && now.spread <= 0) return;
+    if (drop === null) measure();
+    uniforms.rbAt.value.w = side * Math.max(0, now.round * (now.lying ? LYING.side : 1), now.spread * LYING.side);
+    uniforms.rbR.value.w = drop * Math.max(0, now.round * (now.lying ? LYING.drop : 1));
+  };
+  model.setBelly = (k, lying = false) => {
+    now.round = k;
+    now.lying = lying;
+    shape();
+  };
+  model.spreadBelly = (k) => {
+    if (k === now.spread) return;
+    now.spread = k;
+    shape();
   };
 }

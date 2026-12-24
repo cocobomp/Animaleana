@@ -16,6 +16,7 @@ import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
+import { GRAZE_PACE, grazeHere, grazeOn, isGrazeStepping } from './herdRhythm.js'; // 🌿 brouter en avançant pas à pas
 import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
 import { angleTo, steerStep, TURNING } from '../sim/turning.js';
 import { t } from '../i18n.js'; // (le cheval qui a faim t'appelle)
@@ -32,6 +33,8 @@ import { goatLookOf, goatStage } from '../sim/goatLook.js';
 import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
 import { nestStep } from './nest.js'; // 🍼 la maman couchée dans son nid
 import { heavyPace } from '../sim/babies.js';
+import { blinkEyes } from './models/eyeBlink.js'; // les paupières battent
+import { standOnSlope } from './models/slopeStand.js'; // les pieds sur la pente
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
 
@@ -752,8 +755,8 @@ export class AnimalEntity {
       return;
     }
 
-    // Les chevaux (et vaches, chèvres) se font des toilettages mutuels.
-    if (['horse', 'cow', 'goat'].includes(d.species) && Math.random() < 0.2) {
+    // Les chevaux (et vaches, chèvres) se font des toilettages mutuels ; les moutons se reniflent.
+    if (HERD.includes(d.species) && !(this.lie >= 1) && Math.random() < 0.14) {
       const mate = others.find((o) => o.data.species === d.species && near(o, 8) && o.state !== 'groom' && !o.data.stalled);
       if (mate) {
         this.state = 'groom';
@@ -766,6 +769,9 @@ export class AnimalEntity {
       }
     }
 
+    // (une mère garde ses habitudes : son petit la suit et la tète)
+    const hasYoung = ctx.entities.some((o) => o.stage === 'baby' && o.data.parents?.includes(d.id));
+    if (this.state === 'idle' && !hasYoung && grazeOn(this)) return;
     if (this.state === 'idle') {
       this.state = 'walk';
       this.pickWanderTarget();
@@ -967,6 +973,8 @@ export class AnimalEntity {
   pose(dt, sad) {
     this.root.rotation.y = this.heading;
     this.animate(dt, sad);
+    standOnSlope(this, dt);
+    blinkEyes(this, dt);
     if (this.state === 'roll') this.rollPose();
     else if (this.lieK > 0 || this.liePosed) this.sleepPose();
   }
@@ -1227,9 +1235,13 @@ export class AnimalEntity {
           case 'walk': {
             const dx = this.target.x - p.x;
             const dz = this.target.z - p.z;
+            const isStepping = isGrazeStepping(this);
             if (Math.hypot(dx, dz) < 0.5) {
-              this.state = 'idle';
-              this.timer = 2 + Math.random() * 5;
+              if (isStepping) grazeHere(this);
+              else {
+                this.state = 'idle';
+                this.timer = 2 + Math.random() * 5;
+              }
               if (this.comeTrot) {
                 // (appelé, il est arrivé : il te regarde, tout content)
                 this.comeTrot = false;
@@ -1239,6 +1251,7 @@ export class AnimalEntity {
             }
             // (appelé : il trotte vers toi, src/sim/horseCall.js)
             this.targetSpeed = this.sp.walkSpeed * (sad ? 0.6 : 1) * (this.comeTrot && this.state === 'walk' ? 1.9 : 1);
+            if (isStepping) this.targetSpeed = this.state === 'walk' ? this.sp.walkSpeed * GRAZE_PACE : 0;
             if (this.timer <= 0) {
               this.comeTrot = false;
               this.decide(ctx);

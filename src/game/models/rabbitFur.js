@@ -54,5 +54,6 @@ const RABBIT_KEEP_F = /* glsl */ `
  * makeFurUniforms(plan)), plan (rabbitFurPlan), make (maillage lié au squelette), parent, hb.
  */
 export function makeRabbitShells(o) {
-  return buildFurShells({ ...o, len: RABBIT_LEN_V, keep: RABBIT_KEEP_F, head: 'uniform vec4 cMisc;', key: 'rabbit-shell-v1' });
+  const coatKey = o.coatMat.customProgramCacheKey;
+  return buildFurShells({ ...o, len: RABBIT_LEN_V, keep: RABBIT_KEEP_F, head: 'uniform vec4 cMisc;', key: () => `rabbit-shell-v2|${coatKey()}` });
 }

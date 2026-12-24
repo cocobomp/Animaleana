@@ -1710,7 +1710,7 @@ export class Game {
     this.groundwork.update(dt); // 🐴 (tes bras, sa longe, le bruit de ses sabots)
     this.interiors.update(dt);
     this.tracks.update(wdt, entities);
-    updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
+    updateTread(this.player, entities); // 🌿 l'herbe s'écarte sous les pas, et se couche sous les bêtes
     this.rideFeel.draw(wdt); // 🐎 la poussière des sabots
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients

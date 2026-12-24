@@ -4,6 +4,8 @@
 
 import * as THREE from 'three';
 
+import { claimGesture } from './idleGestures.js';
+
 const NEAR = 7.5; // (m : il te suit du regard)
 const LOOK_MAX = 0.95;
 export const IDLE_MOVES = { shake: 1.15, flank: 3.4, nod: 1.3 };
@@ -70,7 +72,10 @@ export class HorseIdle {
     if (this.wait > 0) return;
     this.wait = WAIT[0] + Math.random() * WAIT[1];
     const r = Math.random();
-    this.move = r < 0.45 ? 'shake' : r < 0.75 ? 'flank' : 'nod';
+    const kind = r < 0.45 ? 'shake' : r < 0.75 ? 'flank' : 'nod';
+    const at = this.model.root.matrixWorld.elements;
+    if (!claimGesture(kind, this, { x: at[12], z: at[14] })) return; // (un voisin le fait déjà : une autre fois)
+    this.move = kind;
     this.side = Math.random() < 0.5 ? 1 : -1;
     this.t = 0;
   }

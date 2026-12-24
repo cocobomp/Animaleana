@@ -14,10 +14,11 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { addFarCoat } from './farCoat.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
-import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
+import { addRuminantLook, FAR_SLOT, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
 // (modelé commun des ruminants : occlusion cuite, lumière enveloppante, liseré, naseaux humides — ruminantLook.js)
@@ -220,6 +221,8 @@ const COLOR_F = /* glsl */ `
     col = mix(gLight, gDark, fr);
   }
   p = rest;
+  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.1), leg));
+  fcRead(p, hairDir);
   // Poil ras : sens du poil (stries fines vers l'arrière et vers le bas), dos un peu plus foncé, bas des flancs plus
   // clair et plus chaud (le soleil l'éclaircit moins, le ventre reflète l'herbe) — la robe unie faisait du plastique.
   {
@@ -290,6 +293,11 @@ const COLOR_F = /* glsl */ `
   // (sous les mèches, la peau est éclairée comme elles : ni lustre, ni liseré, ni reflet du ciel)
   ruUnder = step(gStyle.y, -0.5) * step(-1.5, gStyle.y) * (1.0 - ruBare);
   ruGloss *= 1.0 - ruUnder;
+  // (robe de loin, farCoat.js : poil seul ; poussière du sabot au genou ; dessous et dessus du tronc)
+  ruFar = fcFar * (1.0 - ruUnder);
+  fcBody = vec4((1.0 - ruBare) * (1.0 - ruUnder) * step(-1.5, gStyle.y), leg * (1.0 - smoothstep(0.03, 0.26, p.y)),
+    smoothstep(-0.9, -0.3, hl) * (1.0 - smoothstep(-0.05, 0.42, hl)) * (1.0 - head), smoothstep(0.6, 1.0, hl) * (1.0 - head) * (1.0 - leg));
+  fcEdge = (1.0 - horn) * (1.0 - head);
 }`;
 
 // Relief des mèches du poil long, après la carte de normales de la matière (dérivées d'écran).
@@ -339,9 +347,10 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
+    addFarCoat(sh, { species: 'goat', slot: FAR_SLOT, puff: 'goatPart.w * (1.0 - goatMask.y) * (1.0 - goatMask.z)' });
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * ruUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * ruUnder;');
   };
-  mat.customProgramCacheKey = () => 'goat-coat-v9';
+  mat.customProgramCacheKey = () => 'goat-coat-v11';
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

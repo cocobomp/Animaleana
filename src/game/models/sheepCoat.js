@@ -14,10 +14,11 @@
 import * as THREE from 'three';
 
 import { isHigh } from '../gfx.js';
+import { addFarCoat, withFringe } from './farCoat.js';
 import { HOOF_CLEFT } from './ruminantHooves.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
-import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
+import { addRuminantLook, FAR_SLOT, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 import { woolTile } from './woolTile.js';
 
@@ -314,6 +315,7 @@ const COLOR_F = /* glsl */ `
   // dessous plus terreux que le dos.
   sWoolS = mix(0.8, 1.0, sTuft.z) * (1.0 + 0.35 * sWoolK.x) * wool * (1.0 - 0.75 * sh);
   sWoolT = sWoolAt(vMapUv);
+  fcRead(p, vec3(0.0, -1.0, 0.0));
   {
     float hollow = (1.0 - clamp(sWoolT.w, 0.0, 1.0)) * min(1.0, sWoolS);
     wc = mix(wc, wc * vec3(0.5, 0.43, 0.34), min(1.0, hollow * 1.35));
@@ -349,6 +351,12 @@ const COLOR_F = /* glsl */ `
   ruHoof = hoof;
   ruBare = max(nose, hoof) + (1.0 - wool) * 0.4 * (1.0 - max(nose, hoof));
   ruSkin = max(nose, hoof);
+  // (robe de loin, farCoat.js : laine en grappes ; face et pattes rases, à moitié ; dessous terreux)
+  ruFar = fcFar;
+  float hl = (p.y - sLand.x) / max(0.02, sLand.y - sLand.x);
+  fcBody = vec4(mix(0.35, 1.0, wool) * (1.0 - 0.7 * sh) * (1.0 - max(nose, hoof)), leg * (1.0 - smoothstep(0.02, 0.2, p.y)),
+    (1.0 - smoothstep(-0.05, 0.45, hl)) * wool, smoothstep(0.65, 1.0, hl) * wool);
+  fcEdge = wool * (1.0 - 0.8 * sh) * (1.0 - head);
 }`;
 
 // Relief de la laine en grappes, bouclée ou longue, après la carte de normales de la matière (dérivées d'écran) ; les
@@ -375,6 +383,7 @@ export function sheepMaterial(src, uniforms) {
     side: THREE.DoubleSide,
   });
   if (src?.normalScale) mat.normalScale.copy(src.normalScale);
+  withFringe(mat);
   // (grappes de laine en deux tailles en qualité haute ; une seule sur téléphone)
   const fine = isHigh();
   if (fine) mat.defines = { SHEEP_CLUMP_FINE: '' };
@@ -394,8 +403,9 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
+    addFarCoat(sh, { species: 'sheep', slot: FAR_SLOT, puff: 'sheepPuffW * (1.0 - sState.x)' });
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v11${fine ? '-fine' : ''}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v12${fine ? '-fine' : ''}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

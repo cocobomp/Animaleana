@@ -55,3 +55,11 @@ export function sitDeep(a, st, posting) {
   moveHips(a);
   return s;
 }
+
+/** Le cavalier d'un autre cheval (balade, leçon) prend l'allure et la foulée de ce cheval e : à l'arrêt, il ne bouge plus. */
+export function followHorse(ride, e) {
+  ride.speed = e.speed;
+  if (e.gait === undefined || !Number.isFinite(e.phase) || e.model?.gltf) return;
+  ride.gait = e.gait;
+  ride.phase = e.phase;
+}

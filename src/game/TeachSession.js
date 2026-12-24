@@ -8,6 +8,7 @@ import { ActivitySession, SESSION_TYPES } from './Activities.js';
 import { VisitorEntity } from './Clients.js';
 import { poseAvatar, animateAvatarRide } from './models/avatarModel.js';
 import { stirrupFor } from './models/avatarMotion.js';
+import { followHorse } from './models/avatarSeat.js';
 import { SHOWGROUND } from '../sim/activities.js';
 import {
   ORDERS, ordersFor, lessonPlan, judgeOrder, finalResult, lessonStars, applyLesson, trackAt, trackLength, SCHOOL,
@@ -220,6 +221,7 @@ class TeachSession extends ActivitySession {
     const r = this.ride;
     r.gait = this.speed > GAIT_SPEED.walk * 1.4 ? 1 : 0;
     r.phase += dt * (1.5 + this.speed * 1.1);
+    followHorse(r, this.e);
     animateAvatarRide(this.npc.avatar, r);
   }
 

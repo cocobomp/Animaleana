@@ -1,6 +1,8 @@
 // 🚗 Aller en ville et en revenir (game.townTrip) : l'embarquement dans la cour, la route, l'arrivée au parking ; puis le
 // retour, tout court. Entre deux scènes, un voile se ferme et se rouvre.
 
+import * as THREE from 'three';
+
 import { t } from '../../i18n.js';
 import { planRoad, ROAD_MINUTES } from '../../sim/town.js';
 import { showBoarding, showRoad } from '../../ui/townRide.js';
@@ -13,8 +15,12 @@ import { TownRoad } from './TownRoad.js';
 import { doorThunk } from './townSounds.js';
 
 const VEIL_S = 0.34; // (s) : le voile se ferme
+const DRAWN = 3; // (images) : la nouvelle scène a sa caméra et sa lumière avant que le voile se rouvre
 const FIRST_STEP = 1 / 60; // (s) : la route se pose (ciel, bas-côtés) avant qu'on la prépare
 const FALLBACK = { x: 7.5, z: -13, heading: Math.PI }; // (aucune place dans la cour : la voiture passe la prendre)
+// Au retour, où chacun vient autour d'elle (m) : à sa gauche, devant ; on les voit tous.
+const GREET = [[0.8, 1.15], [-0.8, 1.15], [1.5, 0.5], [-1.5, 0.5]];
+const PET_ROOM = 0.3; // (m)
 
 export class TownTrip {
   constructor(game) {
@@ -22,6 +28,7 @@ export class TownTrip {
     this.phase = null; // 'board', 'road', 'home'
     this.veil = null;
     this.next = null;
+    this.toDraw = 0; // images à dessiner avant de rouvrir le voile
   }
 
   get active() {
@@ -51,17 +58,19 @@ export class TownTrip {
     this.veil.getBoundingClientRect(); // (le navigateur note le départ de la transition)
     this.veil.classList.add('is-shut');
     this.next = then;
+    this.toDraw = 0;
     this.wait = VEIL_S;
   }
 
   tick(dt) {
+    if (this.toDraw && --this.toDraw === 0) this.veil.classList.remove('is-shut');
     if (!this.next) return;
     this.wait -= dt;
     if (this.wait > 0) return;
     const { next } = this;
     this.next = null;
     next();
-    if (this.boarding) this.veil.classList.remove('is-shut'); // (l'embarquement : toujours la ferme, déjà prête)
+    if (this.boarding) this.toDraw = DRAWN; // (l'embarquement : toujours la ferme, déjà prête)
     else this.prepare();
   }
 
@@ -79,7 +88,7 @@ export class TownTrip {
       if (g.warming !== token) return;
       g.warming = null;
       g.clock.getDelta(); // (la préparation ne compte pas dans le temps de jeu)
-      this.veil.classList.remove('is-shut');
+      this.toDraw = DRAWN;
     };
     warmScene(g.renderer, scene, camera, { isCancelled: () => g.warming !== token }).then(open);
   }
@@ -171,17 +180,19 @@ export class TownTrip {
     this.greet(ids);
   }
 
-  /** Ils sautent de la voiture et viennent autour d'elle. */
+  /** Ils sautent de la voiture et viennent devant elle, de chaque côté. */
   greet(ids) {
     const g = this.game;
+    const { position: p } = g.player;
     this.scripts = ids.map((id) => g.entities.get(id)).filter(Boolean).map((e, i) => {
-      const goal = { x: e.position.x, z: e.position.z };
-      const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? 1 : -1), -3) : goal;
+      const goal = this.greetSpot(i);
+      const out = g.farmCar.group?.parent ? g.farmCar.at(0.25 * (i % 2 ? -1 : 1), -3) : goal;
       e.scripted = true;
       e.position.set(out.x, g.world.heightAt(out.x, out.z), out.z);
       return new PetScript(e, (x, z) => g.world.heightAt(x, z))
         .wait(0.25 + i * 0.3)
         .walk(goal, e.data.species === 'dog' ? 3.4 : 2)
+        .turn(Math.atan2(p.x - goal.x, p.z - goal.z))
         .run(() => {
           e.scripted = false;
           e.happyFor = 4;
@@ -189,6 +200,15 @@ export class TownTrip {
           e.speak('happy', 2);
         });
     });
+  }
+
+  greetSpot(i) {
+    const { player, world } = this.game;
+    const [left, ahead] = GREET[i % GREET.length];
+    const [s, c] = [Math.sin(player.heading), Math.cos(player.heading)];
+    const spot = new THREE.Vector3(player.position.x + s * ahead + c * left, 0, player.position.z + c * ahead - s * left);
+    world.resolveCollisions(spot, PET_ROOM);
+    return spot;
   }
 
   /** On quitte la partie en route : tout est rangé (elle est encore à la ferme dans la partie enregistrée). */
@@ -202,6 +222,7 @@ export class TownTrip {
     this.boarding = null;
     this.scripts = null;
     this.next = null;
+    this.toDraw = 0;
     this.veil?.classList.remove('is-shut');
     if (this.active) this.end();
     this.game.farmCar.hide(false);

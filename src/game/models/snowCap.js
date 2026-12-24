@@ -7,21 +7,22 @@
 import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 
-// Un toit : une couche épaisse, aux trouées larges et rondes, plus tenace au faîte et à la gouttière. Elle efface le relief
-// des tuiles, bombe à ses bords (relief tiré de son épaisseur) et mouille les tuiles juste autour.
+// Un toit : une couche épaisse, aux trouées larges et rondes, plus tenace au faîte et à la gouttière. Elle bombe à ses bords
+// (relief tiré de son épaisseur) et mouille les tuiles juste autour ; là où elle est mince, les rangs de tuiles se devinent
+// dessous (sans eux, un grand toit n'était qu'une feuille de papier bleu).
 const ROOF_BLANKET = `
     float up = uRoofSpan.y > uRoofSpan.x ? clamp((wP.y - uRoofSpan.x) / (uRoofSpan.y - uRoofSpan.x), 0.0, 1.0) : 0.5;
     float hole = capNoise(wP * vec3(0.62, 0.5, 0.62)) * 0.72 + capNoise(wP * 2.1 + 7.0) * 0.23 + capNoise(wP * 7.0) * 0.05;
     float keeps = smoothstep(0.34, 0.04, up) * 0.3 + smoothstep(0.74, 0.96, up) * 0.24;
-    float deep = gSnowTop * 1.2 - hole * 0.9 + keeps;
-    float snowK = smoothstep(-0.012, 0.012, deep) * lies;
+    // (le dessin des tuiles, 1 en moyenne : la neige reste dans leurs joints)
+    float tone = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / max(dot(diffuse, vec3(0.3, 0.59, 0.11)), 0.001), 0.4, 1.5);
+    float deep = gSnowTop * 1.2 - hole * 0.9 + keeps + (1.0 - tone) * 0.09;
+    float snowK = smoothstep(-0.03, 0.03, deep) * lies;
     diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(-0.13, -0.01, deep) * lies * (1.0 - snowK);
-    // (au bord des trouées, il reste de la neige entre les tuiles)
-    float dust = smoothstep(0.42, 0.62, capNoise(wP * vec3(5.0, 9.0, 5.0)) * 0.7 + capNoise(wP * 17.0) * 0.3) * smoothstep(-0.2, 0.0, deep) * 0.9 * lies;
-    diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * 0.9, dust);
     // (le vent y creuse de longues vagues)
     float drift = capNoise(wP * vec3(0.9, 1.6, 0.9) + 3.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.7 + 0.05 * smoothstep(0.0, 0.12, deep) + 0.2 * drift), snowK);
+    float under = mix(1.0, tone, 0.34 * smoothstep(0.62, 0.05, deep));
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE} * (0.74 + 0.05 * smoothstep(0.0, 0.12, deep) + 0.24 * drift) * under, snowK);
     roughnessFactor = mix(roughnessFactor, 0.95, snowK);
     // (loin, l'épaisseur tient dans un pixel : son relief scintillerait)
     float near = smoothstep(45.0, 12.0, vViewPosition.z);

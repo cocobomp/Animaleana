@@ -92,6 +92,17 @@ function tuckBoot(v) {
   v.z = cz + dz * f;
 }
 
+/** Bas du pantalon (m, au repos), et jusqu'où il s'étire quand on le rallonge ; devant, il s'arrête au cou-de-pied. */
+const HEM_Y = 0.075;
+const HEM_REACH = 0.24;
+const HEM_FRONT_SHARE = 0.45;
+
+/** Pantalon rallongé de drop (m) : il descend sur la chaussure, plus bas derrière que devant. */
+function lowerHem(v, drop) {
+  const share = HEM_FRONT_SHARE + (1 - HEM_FRONT_SHARE) * smooth(0.055, -0.045, v.z);
+  v.y -= drop * share * (1 - smooth(HEM_Y, HEM_Y + HEM_REACH, v.y));
+}
+
 /** Cheveux (et crâne) rentrés dans la coque : hat = { c, r (demi-axes), tilt, rim } dans le repère du personnage. */
 function tuckHair(v, hat) {
   const c = Math.cos(-hat.tilt);
@@ -122,12 +133,13 @@ function clothThickness(outfit, w, y) {
 }
 
 /**
- * Géométrie d'une variante : outfit ('stable', 'riding', 'western', 'winter'), hat (coiffe posée, ou null), zones (teinture).
+ * Géométrie d'une variante : outfit ('stable', 'riding', 'western', 'winter'), hat (coiffe posée, ou null), zones
+ * (teinture), hem (pantalon rallongé, m).
  * mesh : maillage du GLB au repos, avant que ses os soient accrochés au squelette du jeu.
  */
-export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = false } = {}) {
+export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = false, hem = 0 } = {}) {
   const src = mesh.geometry;
-  const key = `${outfit}:${hat?.key ?? ''}:${zones}`;
+  const key = `${outfit}:${hat?.key ?? ''}:${zones}:${hem}`;
   if (!variants.has(src)) variants.set(src, new Map());
   const known = variants.get(src);
   if (known.has(key)) return known.get(key);
@@ -149,6 +161,7 @@ export function outfitGeometry(mesh, { outfit = 'stable', hat = null, zones = fa
     weightsOf(mesh, i, w);
     if (zone) zone.set([w.arm + w.chest, w.leg, isHead ? Math.abs(v.x) : w.hand, v.y / ZONE_HEIGHT], i * 4);
     if (BOOTED.includes(outfit) && w.leg > 0.5 && (w.calf > 0.3 || v.y > 0.13)) tuckBoot(v);
+    else if (hem && w.calf > 0.7) lowerHem(v, hem);
     const thick = normals ? clothThickness(outfit, w, v.y) : 0;
     if (thick) v.addScaledVector(n.fromBufferAttribute(normals, i).normalize(), thick);
     if (hat) tuckHair(v, hat);

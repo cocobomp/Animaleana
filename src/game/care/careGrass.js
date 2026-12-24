@@ -28,9 +28,9 @@ export const photoBoost = (season) => (season === 'winter' ? PHOTO_BOOST_WINTER 
 const PHOTO_RELIEF = 0.8;
 // Vrais brins d'herbe autour de lui : touffes selon la qualité, leur forme (nearGrass.js), couleur selon la saison.
 const BLADES = { high: 1500, low: 560 };
-const BLADE_SHAPE = { blades: 5, wide: 0.9, tall: 0.62 };
+const BLADE_SHAPE = { blades: 5, wide: 0.9, tall: 0.62, spread: 0.3 };
 // (l'hiver, des brins secs et fins : larges, ils se découpaient en lames sur la neige)
-const BLADE_SHAPE_WINTER = { blades: 8, wide: 0.3, tall: 0.55 };
+const BLADE_SHAPE_WINTER = { blades: 8, wide: 0.3, tall: 0.55, spread: 0.3 };
 const BLADE_TINT = { spring: 0x86a648, summer: 0x6d933c, autumn: 0x9a9350, winter: 0xb9aa7c };
 /**
  * L'herbe : un grand sol, des touffes (cartes en croix, une seule instance) et des fleurs. o : { x0, x1, z0, z1 }

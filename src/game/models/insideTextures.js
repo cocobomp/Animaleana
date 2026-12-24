@@ -272,32 +272,3 @@ export const packTexture = () => painted('pack', 128, 128, (ctx, w, h) => {
   ctx.fillRect(26, 96, 76, 7);
   ctx.fillRect(38, 109, 52, 5);
 });
-
-/** Tapis tissé : bordure à losanges et trame (blanc : la matière donne la couleur). */
-export const rugTexture = () => painted('rug', 256, 256, (ctx, w, h, rnd) => {
-  ctx.fillStyle = '#e8e2d6';
-  ctx.fillRect(0, 0, w, h);
-  const frame = (m, t, c) => {
-    ctx.strokeStyle = c;
-    ctx.lineWidth = t;
-    ctx.strokeRect(m, m, w - m * 2, h - m * 2);
-  };
-  frame(6, 12, '#6e5a50');
-  frame(24, 4, '#fffaf0');
-  frame(46, 3, '#8a7468');
-  for (let k = 0; k < 14; k++) {
-    for (const [x, y] of [[k * 16 + 24, 35], [k * 16 + 24, h - 35], [35, k * 16 + 24], [w - 35, k * 16 + 24]]) {
-      ctx.fillStyle = k % 2 ? '#fff6e2' : '#9a8274';
-      ctx.beginPath();
-      ctx.moveTo(x, y - 6);
-      ctx.lineTo(x + 6, y);
-      ctx.lineTo(x, y + 6);
-      ctx.lineTo(x - 6, y);
-      ctx.fill();
-    }
-  }
-  for (let y = 0; y < h; y += 2) {
-    ctx.fillStyle = `rgba(40,26,18,${0.05 + rnd() * 0.12})`;
-    ctx.fillRect(0, y, w, 1);
-  }
-});

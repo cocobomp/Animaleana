@@ -92,9 +92,12 @@ export function hoofFalls(gait, from, to) {
 }
 
 const DUST = { sand: 1, dirt: 0.8, snow: 0.9, grass: 0.35 };
+// Dans l'eau du bord, chaque sabot (ou chaque pied) fait jaillir des gouttes, même au pas.
+const SPLASHES = { walk: 2, trot: 5, canter: 7, gallop: 9 };
 
-/** Combien de nuages de poussière pour un sabot qui se pose (0 au pas ; le sol mouillé n'en fait pas, sauf la neige). */
+/** Combien de nuages de poussière pour un sabot qui se pose (0 au pas ; le sol mouillé n'en fait pas, sauf la neige), ou de gerbes d'eau. */
 export function dustPuffs(gait, surface, wet = false) {
+  if (surface === 'water') return SPLASHES[gait] ?? 0;
   const base = { trot: 1, canter: 2, gallop: 3 }[gait] ?? 0;
   if (wet && surface !== 'snow') return 0;
   return Math.round(base * (DUST[surface] ?? 0));

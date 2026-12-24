@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { sunAngles } from '../sim/daylight.js'; // 🌅
 import { PLACES } from '../sim/places.js';
+import { plainShare } from '../sim/plain.js';
 import { mulberry32 } from '../sim/rng.js';
+import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore.js';
 import { t, L } from '../i18n.js';
-import { waterNormalTexture } from './textures.js';
 import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages de beau temps
@@ -16,12 +17,18 @@ import { paintSky } from './skyShader.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
 import * as B from './models/buildings.js';
-import { forest, rocks, groundCover, bushes, tintHSL } from './models/nature.js';
+import { forest, groundCover, bushes, tintHSL } from './models/nature.js';
+import { boulders } from './models/boulders.js';
+import { edgeStones } from './models/edgeStones.js';
 import { mountainRing } from './models/farHills.js';
 import { strawLitter } from './models/strawLitter.js';
-import { gltfForest, gltfRocks, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
-import { hasNatureKit, kitForest, kitRocks, kitBushes, kitFlowers } from './models/natureKit.js'; // Stylized Nature MegaKit
+import { gltfForest, hasGltfTrees } from './models/gltfNature.js'; // modèles GLB (Quaternius) s'ils sont chargés
+import { hasNatureKit } from './models/natureKit.js'; // Stylized Nature MegaKit
+import { Grove } from './models/grove.js';
+import { woodsOf } from './models/essences.js';
+import { clumps, drifts, firstSight, footSpots } from './models/treePlan.js';
 import { grassField } from './models/grassField.js';
+import { tallGrass } from './models/tallGrass.js';
 import { addPlaceDecor } from './models/placeDecor.js';
 import { snowCap } from './models/snowCap.js';
 import { groundSample } from './groundMask.js';
@@ -39,6 +46,10 @@ import { SHOWGROUND, showgroundFlat, inShowground } from '../sim/activities.js';
 import { buildGroundMask } from './groundMask.js'; // sol fin de la ferme (chemins, gravier, ombre au pied des murs)
 import { terrainMaterial } from './terrainMaterial.js';
 import { nearGrass } from './models/nearGrass.js';
+import { tuftSpots } from './models/tuftSpots.js';
+import { addSeaside } from './models/seaside.js'; // 🌊 la mer, la plage, le phare
+import { tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes herbes, foin, trèfle
+import { swellNormals } from './meadowSwell.js';
 import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
 import { AmbientLife, lampHalos } from './ambientLife.js';
 import { DETAIL_LEVELS, SceneryDetail } from './sceneryDetail.js';
@@ -55,13 +66,13 @@ const UNDER_SAND = 0.03; // (m)
 const CUT_WALL = 1.5;
 const CUT_WALL_BAND = 0.75;
 const ROOM_BEHIND_MIN = 3.5; // (m) : la caméra ne se colle pas à elle pour rester dans la pièce qu'elle quitte
-export const WATER_LEVEL = -1.1;
+export const WATER_LEVEL = SEA_LEVEL;
 const VALLEY_HILLS = 1.3;
 const VALLEY_DRY = -0.4; // m : au-dessus de l'eau
 const VALLEY_MOUNTAINS = [176, 212]; // m : après la dernière course
-// Autour de la cour : jusqu'où le sol est plat et où les collines ont toute leur hauteur ; d'où montent les montagnes (m).
-const FLAT_YARD = [34, 75];
-const PEAKS = [100, 190];
+const FLAT_YARD = [34, 75]; // m : autour de la cour, jusqu'où le sol est plat, et où les collines ont toute leur hauteur
+// En montagne, le terrain ne fait que monter un peu vers le pied des sommets (models/mountains.js) : plus haut, il les cacherait.
+const FOOTHILLS = { visit: [112, 205], height: 15, swing: 8 };
 
 const smooth = (a, b, x) => {
   const t2 = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -75,23 +86,31 @@ export const GROUND = {
   tundra: { spring: 0x6c8a52, summer: 0x6f9152, autumn: 0x8a7e4c, winter: 0xeef1f4 },
   forest: { spring: 0x5f8f3e, summer: 0x568a38, autumn: 0x7d8a3e, winter: 0xf0f3f6 },
   garden: { spring: 0x7aa64c, summer: 0x6d9c42, autumn: 0x9a9446, winter: 0x8d9159 },
-  prairie: { spring: 0x8fa653, summer: 0xb5a45c, autumn: 0xa8995a, winter: 0xeef2f6 },
-  mediterranean: { spring: 0x93a656, summer: 0xbca462, autumn: 0xa39a5c, winter: 0x8d9c60 },
-  outback: { spring: 0xa77a42, summer: 0xb26e3c, autumn: 0xa9763f, winter: 0x9c7c4a },
+  prairie: { spring: 0x869a50, summer: 0x969056, autumn: 0xa8995a, winter: 0xeef2f6 },
+  mediterranean: { spring: 0x8a9a54, summer: 0xa08a58, autumn: 0xa39a5c, winter: 0x8d9c60 },
+  outback: { spring: 0x9c6c40, summer: 0xa4643a, autumn: 0x9c683c, winter: 0x977046 },
+};
+// Pays secs : la terre nue perce entre les touffes à partir de ce bruit (0 à 1 ; plus bas : plus de terre).
+const BARE_EARTH = { outback: 0.47, mediterranean: 0.6 };
+// Rochers des champs : la pierre du pays, sa mousse (sRGB), et leur finesse.
+const FIELD_STONE = {
+  tundra: { stone: 0x55504c, moss: 0x7a8538 }, outback: { stone: 0xa0583a, moss: 0xb87a4a }, mediterranean: { stone: 0xb8ab90, moss: 0xa08a4c },
+  other: { stone: 0x9a958b, moss: 0x6c7440 }, detail: 2,
 };
 
 const FARM_GROUND = 0x6f9a44; // (l'herbe et la cour de la ferme)
 
 // Habits de la saison, rien que pour les yeux (la neige du jeu, qui change les pas et le pâturage, reste world.snowy) :
-// neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu.
+// neige posée sur le pré en hiver, feuilles mortes en automne selon les arbres du lieu (models/essences.js).
 export const WINTER_SNOW = new Set(['countryside', 'garden', 'forest', 'prairie', 'mountain', 'tundra']);
-const LEAF_FALL = { deciduous: 0.65, maple: 0.75, cherry: 0.5, birch: 0.55, pine: 0.15 };
 
-// Tirage des touffes d'herbe ; brins secs qui percent la neige.
-const GRASS_SEED = 4242;
+// Arbres en bosquets autour de la cour : part de ceux de la ferme ; nombre en voyage (ou clumps du lieu).
+const HOME_CLUMPS = 0.3;
+const TRAVEL_CLUMPS = 26;
+// Brins secs qui percent la neige.
 const DRY_GRASS = 0xb9a774;
-// Conifères parmi les feuillus l'hiver (part du nombre d'arbres ; 0,15 le reste de l'année).
-const WINTER_PINES = 0.4;
+// Herbe haute, sèche, dans un lieu enneigé : plus grise que les brins.
+const SNOW_STRAW = 0x9f9781;
 // Part des touffes d'herbe sèches (paille) selon la saison : l'hiver, le pré jaunit.
 const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 
@@ -100,14 +119,16 @@ const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 // kaki ; l'été, l'herbe sèche perd de sa couleur (foin sur pied).
 const MEADOW_SHADES = {
   winter: { dry: [0.02, -0.03, 0.13], lush: [0.03, 0.05, -0.1] },
-  summer: { dry: [0.04, -0.14, 0.09], lush: [0.015, 0.0, -0.1] },
+  summer: { dry: [0.0, -0.06, 0.05], lush: [0.015, 0.0, -0.1] },
 };
 // Zones sèches de l'été et de l'automne (part du pré la plus haute du bruit), qui tirent vers la paille.
-const DRY_ZONES = { summer: 0.7, autumn: 0.35 };
-const STRAW_ZONE = 0xa89c5e;
+const DRY_ZONES = { summer: 0.45, autumn: 0.35 };
+const STRAW_ZONE = 0x8f8a4c;
 // Fleurs des champs semées dans l'herbe (terrainMaterial.js) et bouquets de fleurs du kit, selon la saison.
-const FIELD_FLOWERS = { spring: 0.6, summer: 0.45 };
-const KIT_FLOWERS = { spring: { high: 140, low: 50 }, summer: { high: 160, low: 56 }, other: { high: 90, low: 36 } };
+const FIELD_FLOWERS = { spring: 0.75, summer: 0.6 };
+// Fleurs des champs (touffes, par plaques) selon la saison et la qualité ; herbe haute au pied des arbres jusqu'à (m).
+const MEADOW_FLOWERS = { spring: { high: 150, low: 70 }, summer: { high: 170, low: 80 } };
+const TALL_GRASS_REACH = 75;
 
 // Ombre de contact au pied des arbres, des arbustes et des rochers : rayon (m à l'échelle 1), jusqu'à CONTACT_REACH m.
 const TREE_CONTACT = 1.7;
@@ -275,6 +296,8 @@ export class World {
     this.scene = scene;
     this.quality = quality;
     this.group = null;
+    this.grove = null; // (les arbres du lieu : ils changent de forme selon leur distance à la caméra)
+    scene.onBeforeRender = (_renderer, _scene, camera) => this.grove?.frame(camera);
     this.colliders = [];
     this.interactables = [];
     this.place = null;
@@ -580,19 +603,22 @@ void main() {
     );
     h *= smooth(...(p.flat ?? FLAT_YARD), r);
     h *= 1 - showgroundFlat(x, z); // activités : terrain de concours bien plat
+    if (p.plain) h *= 1 - plainShare(p.plain, x, z);
     if (this.hasValley && p.sea) h = Math.max(h, VALLEY_DRY); // (pas d'étangs dans les creux)
-    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : p.peaks ?? PEAKS;
-    if (p.mountains) h += smooth(from, to, r) * (30 + 14 * Math.sin(Math.atan2(z, x) * 5));
-    if (p.sea) h -= smooth(42, 80, x) * 7;
-    if (p.lake) {
-      const d = Math.hypot(x + 62, z + 48);
-      h -= (1 - smooth(14, 32, d)) * 5;
-    }
+    const [from, to] = this.hasValley ? VALLEY_MOUNTAINS : p.peaks ?? FOOTHILLS.visit;
+    if (p.mountains) h += smooth(from, to, r) * (FOOTHILLS.height + FOOTHILLS.swing * Math.sin(Math.atan2(z, x) * 5));
+    if (p.sea) h = coastHeight(h, x, z, this.hasValley); // (la plage, les dunes, le fond : src/sim/shore.js)
     return h;
   }
 
-  isWater(x, z) {
-    return this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 0.15;
+  /** De l'eau où l'on ne va pas. Au bord de la mer, on patauge : wade, l'eau (m) où l'on entre encore. */
+  isWater(x, z, wade = WADE) {
+    return this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel - wade;
+  }
+
+  /** Du sable de plage ou de l'eau en (x, z) : ni arbre, ni herbe, ni rocher de campagne. */
+  onBeach(x, z) {
+    return !!this.place.sea && beachShare(x, z) > 0.15;
   }
 
   build(placeId, season, isHome = false, decor = null) {
@@ -627,16 +653,17 @@ void main() {
     this.colliders = [];
     this.interactables = [];
     this.clearZones = [];
+    this.decorTrees = []; // (arbres voulus par le décor du pays : placeDecor.js)
     this.fences = [];
     this.valley = null;
-    this.waterLevel = p.sea || p.lake ? WATER_LEVEL : null;
+    this.waterLevel = p.sea ? WATER_LEVEL : null;
     const rng = mulberry32(placeId.length * 977 + 13);
     const snowy = [0xeef2f6, 0xeef1f4, 0xf0f3f6].includes(GROUND[p.biome][season]);
     // Lieu enneigé : blanc tout le temps. Ailleurs, la neige qui tombe et fond (gfx.snow, gfx.snowTop :
     // src/game/seasonGround.js) blanchit le sol, l'herbe, les toits, les branches et les rochers.
     this.snowCover = snowy ? 1 : 0;
     this.snowable = snowy || WINTER_SNOW.has(p.biome);
-    this.leafCover = season === 'autumn' ? LEAF_FALL[p.trees] ?? 0.3 : 0;
+    this.leafCover = season === 'autumn' ? woodsOf(p.trees).leafFall : 0;
     const white = snowy; // (arbres et buissons blanchis d'office)
     const capped = this.snowable; // (neige possible sur le dessus des arbres, rochers et toits)
 
@@ -645,8 +672,6 @@ void main() {
     // 🏘️ La petite ville : ni ferme, ni carrière, ni refuge (src/game/town/townWorld.js).
     enclosure('showground').absent = !!p.near;
     if (p.near) return buildTown(this, g, { season, rng });
-
-    if (this.waterLevel !== null) g.add(this.makeWater(snowy && p.lake));
 
     // Bâtiments
     const place = (obj, x, z, rotY = 0, kind = null) => {
@@ -703,7 +728,7 @@ void main() {
         }
       }
     }
-    if (p.biome === 'beach') deco(B.lighthouse(), 70, -60);
+    if (p.sea) addSeaside(this, g); // la mer, le phare, les rochers, les bateaux
     if (!isHome) addPlaceDecor(this, g); // ce qui fait le pays : muret, éolienne, chalet, lanternes…
 
     // Terrain : construit après les bâtiments pour dessiner la terre battue autour d'eux
@@ -734,12 +759,16 @@ void main() {
     }
 
     // Montagnes au loin
-    const hillLook = { treeless: !!p.volcano, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
+    const hillLook = { sea: !!p.sea, range: p.range, rim: (x, z) => this.heightAt(x, z), treeless: !!p.volcano, woods: p.trees, far: p.far, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
 
     // Végétation, posée en dehors de la cour et de l'eau.
+    const isFree = (x, z) => !this.isWater(x, z) && !this.onBeach(x, z)
+      && !this.colliders.some((c) => Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2)
+      && !(Math.abs(x - padE.x) < padE.hw + 2 && Math.abs(z - padE.z) < padE.hd + 2) // paddock (même absent : sa place est gardée)
+      && !this.clearZones.some((c) => Math.hypot(x - c.x, z - c.z) < c.r); // bergerie et pré
     const spots = (count, rMin, rMax, sMin, sMax) => {
       const out = [];
       let guard = 0;
@@ -748,10 +777,7 @@ void main() {
         const r = rMin + rng() * (rMax - rMin);
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        if (this.isWater(x, z)) continue;
-        if (this.colliders.some((c) => Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2)) continue;
-        if (Math.abs(x - padE.x) < padE.hw + 2 && Math.abs(z - padE.z) < padE.hd + 2) continue; // paddock (même absent : sa place est gardée)
-        if (this.clearZones.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) continue; // bergerie et pré
+        if (!isFree(x, z)) continue;
         out.push({ x, y: this.heightAt(x, z), z, s: sMin + rng() * (sMax - sMin), r: rng() * Math.PI * 2 });
       }
       return out;
@@ -761,22 +787,36 @@ void main() {
     // Le MegaKit de Quaternius s'il est chargé, sinon l'ancien pack GLB, sinon la végétation procédurale.
     const kit = hasNatureKit();
     const gl = hasGltfTrees();
-    const woods = kit ? kitForest : gl ? gltfForest : forest;
+    this.grove = kit ? new Grove({ season, capped: capped || white }) : null;
+    const sow = gl ? gltfForest : forest;
+    const woods = (type, list, others) => (kit ? this.grove.plant(type, list, others) : sow(others ? 'pine' : type, list, season, white, capped));
     const trees = spots(treeCount, 30, 190, 0.8, 1.5);
+    // (à la ferme, autant d'arbres qu'avant, mais une part en bosquets ; en voyage, des bosquets en plus près de la cour)
+    const grouped = isHome ? Math.round(treeCount * HOME_CLUMPS) : p.clumps ?? TRAVEL_CLUMPS;
+    const heightAt = (x, z) => this.heightAt(x, z);
+    const { mix, besides, like } = woodsOf(p.trees);
+    const first = firstSight({ species: Object.keys({ ...mix, ...besides?.mix }), isFree, heightAt });
+    if (isHome) trees.length -= grouped + first.length;
+    trees.push(...first, ...clumps({ count: grouped, seed: placeId.length * 431 + 7, isFree, heightAt, planted: first }));
     // (l'arbre de la cour : un feuillu du pays, ou un sapin là où il n'y a que ça)
     if (isHome) trees.push({ x: YARD_TREE.x, y: this.heightAt(YARD_TREE.x, YARD_TREE.z) + 0.1, z: YARD_TREE.z, s: YARD_TREE.scale, r: YARD_TREE.rot });
-    g.add(woods(p.trees, trees, season, white, capped));
-    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
+    g.add(woods(kit ? p.trees : like, trees));
     // (le verger : des cerisiers, roses au printemps, nus l'hiver comme les autres feuillus)
     const orchard = (west?.trees ?? []).map(grounded3);
-    if (orchard.length) g.add(woods('cherry', orchard, season, white, capped, { variants: 1 }));
-    if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], season, white, capped));
-    // (des conifères parmi les feuillus ; plus l'hiver, quand les autres sont nus : la campagne garde du vert)
-    const pineShare = season === 'winter' ? WINTER_PINES : 0.15;
-    if (p.trees !== 'pine') g.add(woods('pine', spots(Math.round(treeCount * pineShare), 60, 190, 0.9, 1.4), season, white, capped));
+    if (orchard.length) g.add(woods('cherry', orchard));
+    // (🏮 le grand chêne de la vallée : un feuillu, même au pays des sapins)
+    if (isHome) g.add(woods('deciduous', [{ x: GREAT_OAK.x, y: this.heightAt(GREAT_OAK.x, GREAT_OAK.z), z: GREAT_OAK.z, s: GREAT_OAK.scale, r: GREAT_OAK.rot }], kit ? { oak: 1 } : undefined));
+    // (ceux que veut le décor du pays : oliviers en terrasses, cyprès du village, ombú)
+    for (const { type, mix: wanted, spots: at } of this.decorTrees) {
+      const list = at.map(grounded3);
+      g.add(kit ? woods(type, list, wanted) : sow(type, list, season, white, capped));
+    }
+    // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
+    if (besides) g.add(woods('pine', spots(Math.round(treeCount * (season === 'winter' ? besides.winter : besides.share)), 60, 190, 0.9, 1.4), besides.mix));
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
-    const rockTint = p.biome === 'tundra' ? 0x403c3a : 0x8c8a86;
-    g.add(kit ? kitRocks(rockSpots, rockTint, white, capped) : (gl ? gltfRocks : rocks)(rockSpots, rockTint));
+    const { stone, moss } = FIELD_STONE[p.biome] ?? FIELD_STONE.other;
+    g.add(boulders(rockSpots.map((s) => ({ ...s, y: s.y + s.s * 0.12, s: s.s * 1.1 })), { color: new THREE.Color(stone), moss: new THREE.Color(moss), detail: FIELD_STONE.detail }));
+    g.add(edgeStones(this, stone));
     // Buissons : le long des murs des bâtiments (jamais devant une porte) et dans la campagne.
     const bushColor = tintHSL(new THREE.Color(white ? 0x4e7a3a : GROUND[p.biome][season]), 0.02, 0.0, -0.13).getHex();
     const bushSpots = [];
@@ -795,7 +835,7 @@ void main() {
       }
     }
     bushSpots.push(...spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
-    g.add(kit ? kitBushes(bushSpots, bushColor, season, white, capped) : bushes(bushSpots, bushColor, white));
+    g.add(kit ? woods(p.trees, bushSpots, woodsOf(p.trees).shrubs) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [
       ...[...trees, ...orchard].map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
@@ -805,7 +845,7 @@ void main() {
     this.contacts = contactShadows(grounded, (x, z) => this.heightAt(x, z));
     g.add(this.contacts);
     const grassy = (s) => (kit ? groundSample(this, s.x, s.z).packed < 0.12 : this.dirtAt(s.x, s.z) < 0.3)
-      && !(p.sea && s.x > 38) && (this.waterLevel === null || s.y > this.waterLevel + 1);
+      && !this.onBeach(s.x, s.z) && (this.waterLevel === null || s.y > this.waterLevel + 1);
     const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
     if (kit) {
       // Vrais brins d'herbe partout où il y a de l'herbe (prés et enclos compris), quelques brins secs qui percent la
@@ -813,15 +853,23 @@ void main() {
       const high = this.quality === 'high';
       const tufts = this.grassSpots(high ? (white ? 2500 : 8000) : (white ? 900 : 3000), high ? 64 : 46, padE).filter(grassy);
       const tuftColor = white ? DRY_GRASS : tintHSL(new THREE.Color(GROUND[p.biome][season]), 0.012, -0.04, -0.02).getHex();
-      g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15 }));
+      // (de la couleur du pré à leur pied, plaques comprises ; dans la neige, de la paille)
+      const colorAt = white ? null : (x, z, c) => {
+        this.meadowColor(x, z, c);
+        return tintMeadow(c, x, z, season);
+      };
+      g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15, colorAt }));
       if (!white) {
+        g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
         this.carpet = nearGrass(this, this.quality);
         this.carpet.setDetail(this.detail.share);
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
-      const bouquets = KIT_FLOWERS[season] ?? KIT_FLOWERS.other;
-      if (!white) g.add(kitFlowers(spots(high ? bouquets.high : bouquets.low, 8, 70, 0.7, 1.2).filter(grassy), season));
+      // (l'hiver, là où il gèle, l'herbe haute n'est plus que de la paille)
+      const isStraw = white || (season === 'winter' && this.snowable);
+      this.plantMeadow({ trees: [...trees, ...orchard], color: isStraw ? SNOW_STRAW : tuftColor, isFree, grassy });
+      this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
     }
@@ -832,6 +880,17 @@ void main() {
     groundFacades(g);
     this.dressForSeason(g);
     this.scene.add(g);
+  }
+
+  /** Herbe haute au pied des clôtures et des arbres, fleurs des champs par plaques. */
+  plantMeadow({ trees, color, isFree, grassy }) {
+    const heightAt = (x, z) => this.heightAt(x, z);
+    const seed = this.place.id.length * 211 + 3;
+    const grows = (x, z) => grassy({ x, y: heightAt(x, z), z });
+    this.grove.plant('meadow', footSpots({ fences: this.fences, trees, seed, reach: TALL_GRASS_REACH, grows, heightAt }), { tallGrass: 1 }, color);
+    const count = MEADOW_FLOWERS[this.season]?.[this.quality === 'high' ? 'high' : 'low'];
+    if (!count || this.snowCover) return;
+    this.grove.plant('meadow', drifts({ count, seed: seed + 1, near: 11, far: 62, grows: (x, z) => isFree(x, z) && grows(x, z), heightAt }), { daisies: 3, poppies: 2 });
   }
 
   /** La neige se pose sur les toits, les murets et les barrières (matières marquées userData.snow), selon gfx.snowTop. */
@@ -855,30 +914,21 @@ void main() {
     }
   }
 
-  /**
-   * Places des touffes d'herbe : réparties sur un disque de rayon radius (plus serrées près de la ferme), hors de
-   * l'eau, des bâtiments, du sable du paddock et de la carrière. Tirage à part (le reste du décor ne bouge pas).
-   */
-  grassSpots(count, radius, padE) {
-    const rng = mulberry32(GRASS_SEED);
-    const out = [];
-    for (let i = 0; i < count; i++) {
-      const a = rng() * Math.PI * 2;
-      const r = 2 + radius * Math.pow(rng(), 0.7);
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const s = 0.75 + rng() * 0.55;
-      const rot = rng() * Math.PI * 2;
-      if (this.isWater(x, z) || (!padE.absent && inside(padE, x, z, 0.3)) || inShowground(x, z, 1)) continue; // (pas de sable sans paddock)
-      if ((this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4)) continue;
-      out.push({ x, y: this.heightAt(x, z), z, s, r: rot });
-    }
-    return out;
+  /** De l'herbe peut-elle pousser en (x, z) ? Pas dans l'eau, les bâtiments, le sable du paddock et de la carrière. */
+  isGreen(x, z, padE) {
+    return !this.isWater(x, z) && (padE.absent || !inside(padE, x, z, 0.3)) && !inShowground(x, z, 1)
+      && !(this.footprints ?? []).some((f) => Math.abs(x - f.x) < f.hw + 0.4 && Math.abs(z - f.z) < f.hd + 0.4);
   }
+
+  /** Places des touffes d'herbe (tuftSpots.js). */
+  grassSpots(count, radius, padE) {
+    return tuftSpots(this, { count, radius, isFree: (x, z) => this.isGreen(x, z, padE) });
+  }
+
 
   /** Part d'herbe en (x, z), de 0 à 1 : ni sol tassé, ni sable de la plage, ni eau (nearGrass.js). */
   grassShare(x, z) {
-    if (this.isWater(x, z) || (this.place.sea && x > 38)) return 0;
+    if (this.isWater(x, z) || this.onBeach(x, z)) return 0;
     if (this.waterLevel !== null && this.heightAt(x, z) < this.waterLevel + 1) return 0;
     if (Math.hypot(x, z) > FARM_REACH) return 1; // (la campagne : aucun chemin tassé)
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
@@ -905,7 +955,7 @@ void main() {
     return Math.max(yard, apron, path);
   }
 
-  /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins). */
+  /** Les trois parts du sol tassé en (x, z) : yard (la cour), apron (le tour des bâtiments), path (les chemins) ; lane : distance (m) au milieu du chemin le plus proche. */
   groundParts(x, z) {
     if (this.place.near) return NO_PATH; // (🏘️ en ville : des pavés, et de l'herbe autour)
     const r = Math.hypot(x, z);
@@ -918,6 +968,7 @@ void main() {
       apron = Math.max(apron, (1 - smooth(0.5, 2.8, Math.hypot(dx, dz) + n * 1.8)) * 0.92);
     }
     let path = 0;
+    let lane = Infinity;
     // (un sentier fait par les pas : il serpente, s'élargit et se resserre)
     const px = x + (noise3(x * 0.07, z * 0.07, 12.3) - 0.5) * 3.4;
     const pz = z + (noise3(x * 0.07, z * 0.07, 21.7) - 0.5) * 3.4;
@@ -929,9 +980,12 @@ void main() {
       const t = Math.min(1, Math.max(0, ((px - pth.x0) * vx + (pz - pth.z0) * vz) / l2));
       const d = Math.hypot(px - (pth.x0 + vx * t), pz - (pth.z0 + vz * t));
       const end = pth.isOpen ? smooth(-0.5, 5, t * Math.sqrt(l2) - Math.abs(ragged)) : 1;
+      if (t > 0 && t < 1) lane = Math.min(lane, d);
       path = Math.max(path, (1 - smooth(0.35, 2.3, d + ragged)) * 0.8 * (0.35 + 0.65 * end));
     }
-    return { yard, apron, path };
+    const dry = BARE_EARTH[this.place.biome];
+    if (dry) path = Math.max(path, smooth(dry, dry + 0.1, noise3(x * 0.028, z * 0.028, 31.4) * 0.72 + noise3(x * 0.13, z * 0.13, 8.8) * 0.28) * 0.82);
+    return { yard, apron, path, lane };
   }
 
   /** La couleur du pré du lieu en cette saison : (x, z, c) écrit c et renvoie le bruit (0 à 1) des plaques. */
@@ -972,8 +1026,8 @@ void main() {
     this.meadowColor = this.makeMeadowColor(season);
     const sand = new THREE.Color(0xd8c495);
     const wetSand = new THREE.Color(0x9c8a66);
-    const dirt = new THREE.Color(p.biome === 'outback' ? 0x8f5230 : p.biome === 'mountain' || p.biome === 'tundra' ? 0x6f6050 : 0x6f5339);
-    const rock = new THREE.Color(p.volcano ? 0x3d3a38 : 0x86817a);
+    const dirt = new THREE.Color(p.biome === 'outback' ? 0x8c4526 : p.biome === 'mountain' || p.biome === 'tundra' ? 0x6f6050 : 0x6f5339);
+    const rock = new THREE.Color(p.volcano ? 0x3d3a38 : 0x6d6a63);
     const snow = new THREE.Color(0xf3f6f9);
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
@@ -989,10 +1043,13 @@ void main() {
       let wSnow = snowyGround ? 1 : 0;
       // Cour en terre battue, tour des bâtiments et chemins (mélangés finement dans le shader).
       const wDirt = this.dirtAt(x, z);
-      if (p.sea) wSand = Math.max(wSand, smooth(36, 50, x + (noise3(z * 0.08, 1, 3) - 0.5) * 6) * 0.95);
+      if (p.sea) {
+        wRock = headland(x, z); // (le cap)
+        wSand = beachShare(x, z, noise3(x * 0.15, z * 0.15, 3) * 2 - 1) * (1 - wRock);
+      }
       if (this.waterLevel !== null && y < this.waterLevel + 0.9) wSand = Math.max(wSand, smooth(this.waterLevel + 0.9, this.waterLevel + 0.3, y));
       // (premières pentes : l'alpage monte haut, la roche perce par plaques ; la neige d'été reste aux sommets, farHills.js)
-      if (p.mountains && y > 16) wRock = Math.max(wRock, smooth(0.52, 0.72, noise3(x * 0.05, z * 0.05, 4.4) + smooth(20, 46, y) * 0.34) * 0.85);
+      if (p.mountains && y > 16) wRock = Math.max(wRock, smooth(0.58, 0.72, noise3(x * 0.05, z * 0.05, 4.4) * 0.8 + noise3(x * 0.21, z * 0.21, 7.7) * 0.2 + smooth(20, 46, y) * 0.16) * 0.85);
       if (p.volcano) wRock = Math.max(wRock, Math.max(0, Math.sin(x * 0.08) * Math.cos(z * 0.06)) * 0.6);
       const wet = this.waterLevel !== null ? smooth(this.waterLevel + 0.35, this.waterLevel - 0.1, y) : 0;
       c.lerp(sand.clone().lerp(wetSand, wet), wSand);
@@ -1004,9 +1061,10 @@ void main() {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setAttribute('splat', new THREE.Float32BufferAttribute(splat, 4));
     geo.computeVertexNormals();
+    swellNormals(geo, showgroundFlat); // (les bosses du pré, dessinées par la lumière)
     // Sol fin autour de la ferme (chemins, gravier, ombre au pied des murs) et habits de la saison.
     const mask = buildGroundMask(this, this.quality);
-    const look = { mask, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
+    const look = { mask, season, sea: !!p.sea, leaves: this.leafCover ?? 0, snow: this.snowCover ?? 0, flowers: snowyGround ? 0 : FIELD_FLOWERS[season] ?? 0 };
     const mat = terrainMaterial({ high, dirt, look });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -1031,91 +1089,6 @@ void main() {
     gr.mesh.material.dispose();
     gr.mesh.material = mat;
     return true;
-  }
-
-  /**
-   * Eau : vagues animées (deux couches de normales qui glissent), reflets du ciel,
-   * couleur et transparence selon la profondeur, écume sur le rivage.
-   */
-  makeWater(ice) {
-    const high = this.quality === 'high';
-    // Profondeur de l'eau sur le terrain, calculée une fois (texture).
-    const n = high ? 256 : 128;
-    const depth = new Uint8Array(n * n * 4);
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const x = (i / (n - 1) - 0.5) * SIZE;
-        const z = (j / (n - 1) - 0.5) * SIZE;
-        const d = Math.min(1, Math.max(0, (this.waterLevel - this.heightAt(x, z)) / 3));
-        const k = (j * n + i) * 4;
-        depth[k] = d * 255;
-        depth[k + 3] = 255;
-      }
-    }
-    const depthTex = new THREE.DataTexture(depth, n, n, THREE.RGBAFormat);
-    depthTex.magFilter = THREE.LinearFilter;
-    depthTex.minFilter = THREE.LinearFilter;
-    depthTex.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({
-      color: ice ? 0xcfe3ef : 0x1d5a73, roughness: ice ? 0.5 : 0.04, metalness: 0,
-      transparent: true, opacity: 0.92, normalMap: ice ? null : waterNormalTexture(),
-    });
-    if (!ice) {
-      mat.normalScale.set(0.2, 0.2);
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.gTime = gfx.time;
-        sh.uniforms.waterDepth = { value: depthTex };
-        sh.uniforms.wSky = { value: this.fogColor };
-        sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', `#include <common>
-uniform float gTime;
-varying vec2 vWPos;`)
-          .replace('#include <begin_vertex>', `#include <begin_vertex>
-vWPos = vec2(position.x, -position.y);
-${high ? `// Houle très douce : le plan d'eau respire.
-transformed.z += (sin(vWPos.x * 0.21 + gTime * 0.9) * 0.5 + sin(vWPos.y * 0.17 - gTime * 0.7) * 0.5 + sin((vWPos.x + vWPos.y) * 0.09 + gTime * 0.5) * 0.4) * 0.09;` : ''}`);
-        sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', `#include <common>
-uniform float gTime;
-uniform sampler2D waterDepth;
-uniform vec3 wSky;
-varying vec2 vWPos;
-float wDepth;
-float wFoam;`)
-          .replace('#include <normal_fragment_maps>', `
-vec2 wuv1 = vWPos * 0.045 + vec2(gTime * 0.012, gTime * 0.007);
-vec2 wuv2 = vWPos * 0.11 + vec2(-gTime * 0.017, gTime * 0.013);
-vec3 wn1 = texture2D(normalMap, wuv1).xyz * 2.0 - 1.0;
-vec3 wn2 = texture2D(normalMap, wuv2).xyz * 2.0 - 1.0;
-${high ? 'vec3 wn3 = texture2D(normalMap, vWPos * 0.31 + vec2(gTime * 0.03, -gTime * 0.02)).xyz * 2.0 - 1.0;' : 'vec3 wn3 = vec3(0.0, 0.0, 1.0);'}
-vec3 mapN = normalize(vec3((wn1.xy + wn2.xy * 0.6 + wn3.xy * 0.2) * normalScale, 1.0));
-normal = normalize(tbn * mapN);
-// Fresnel : vue de loin et en rasant, l'eau devient un miroir du ciel (opaque, couleur de l'horizon).
-float wFres = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.5);
-diffuseColor.rgb = mix(diffuseColor.rgb, wSky, wFres * 0.55);
-diffuseColor.a = mix(diffuseColor.a, 1.0, wFres * 0.9);`)
-          .replace('#include <color_fragment>', `#include <color_fragment>
-wDepth = texture2D(waterDepth, vWPos / ${SIZE.toFixed(1)} + 0.5).r;
-if (abs(vWPos.x) > ${(SIZE / 2).toFixed(1)} || abs(vWPos.y) > ${(SIZE / 2).toFixed(1)}) wDepth = 1.0;
-vec3 shallow = vec3(0.16, 0.42, 0.42);
-diffuseColor.rgb = mix(shallow, diffuseColor.rgb, smoothstep(0.0, 0.7, wDepth));
-float fn = texture2D(normalMap, vWPos * 0.6 + vec2(gTime * 0.05, 0.0)).x;
-wFoam = (1.0 - smoothstep(0.0, 0.09, wDepth)) * smoothstep(0.35, 0.65, fn + 0.25 * sin(gTime * 1.3 + vWPos.x * 0.7 + vWPos.y * 0.4));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.97), wFoam * 0.85);
-diffuseColor.a = mix(0.35, 0.94, smoothstep(0.0, 0.5, wDepth)) + wFoam * 0.5;`)
-          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
-      };
-      mat.customProgramCacheKey = () => `water-${high}`;
-    }
-    const seg = high && !ice ? 48 : 1;
-    const geo = new THREE.PlaneGeometry(SIZE * 1.5, SIZE * 1.5, seg, seg);
-    const water = new THREE.Mesh(geo, mat);
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = this.waterLevel;
-    water.receiveShadow = true;
-    water.userData.depthTex = depthTex;
-    return water;
   }
 
   /**
@@ -1287,8 +1260,9 @@ roughnessFactor = mix(roughnessFactor, 0.8, wFoam);`);
       camera.bottom = -band;
       camera.updateProjectionMatrix();
     }
-    const texel = (SHADOW_HALF * 2) / mapSize.x;
-    const texelUp = (band * 2) / mapSize.y;
+    // (de deux texels en deux : la trame des ombres d'arbres, treeShade.js, reste en place)
+    const texel = (SHADOW_HALF * 4) / mapSize.x;
+    const texelUp = (band * 4) / mapSize.y;
     const f = this._tmpV.copy(focus).applyMatrix4(inv);
     f.x = Math.round(f.x / texel) * texel;
     f.y = Math.round(f.y / texelUp) * texelUp;

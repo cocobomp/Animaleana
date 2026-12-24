@@ -179,7 +179,7 @@ describe('les gestes du vétérinaire', () => {
     const r = log.measures.find((m) => m.id === (zone === 'legHind' ? 'palpHind' : 'palpFront')).r;
     expect(r.status).toBe('bad');
     expect(sc.sc.mood.annoyed).toBeGreaterThan(0);
-    expect(sc.hand?.parent, 'la main posée').toBeTruthy();
+    expect(sc.hand.visible, 'la main posée').toBe(true);
     sc.up(q);
     expect(sc.mode).toBe('idle');
     sc.dispose();

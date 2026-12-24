@@ -1,0 +1,158 @@
+// Les bois d'un lieu : chaque arbre prend une essence du pays (essences.js) et se dessine selon sa distance à la caméra.
+// Tout près : branches et grappes entières, avec leur ombre ; plus loin, les mêmes en plus simple ; à l'horizon, une
+// image à plat, la même pour tous (treeFar.js). Une forme se fond dans la suivante (treeFade.js). Un appel de dessin par
+// forme d'arbre en vue, et un seul pour tous les lointains.
+
+import * as THREE from 'three';
+
+import { gfx } from '../gfx.js';
+import { barkMaterial } from './bareTree.js';
+import { pickByWeight, SPECIES, woodsOf } from './essences.js';
+import { fadeByInstance, fadeCode } from './treeFade.js';
+import { farTreeMaterial, farTreeMesh } from './treeFar.js';
+import { fill, show } from './treeFill.js';
+import { treeMaterial } from './treeMaterial.js';
+import { lookOf, meshesOf, plantOne } from './treeMeshes.js';
+
+// Distances (m) à la caméra où l'arbre se simplifie ; il garde sa forme jusqu'à HOLD m de part et d'autre.
+const REACH = { low: { near: 25, mid: 68 }, high: { near: 46, mid: 130 } };
+const HOLD = 1.2;
+// Les petites plantes (touffes, bruyère, agaves), sans silhouette lointaine, s'effacent plus tôt : part de ces distances.
+const SMALL = 0.45;
+// Les distances sont refaites quand la caméra a bougé de STEP m ; plus de JUMP d'un coup (autre lieu, photo) : sans fondu.
+const STEP = 1.5;
+const JUMP = 12;
+// Durée (ms) du fondu d'une forme à l'autre.
+const FADE = 350;
+// Les formes, de la plus proche à la plus lointaine ; NONE : trop loin pour une petite plante.
+const [NEAR, MID, FAR, NONE] = [0, 1, 2, 3];
+
+const frac = (x) => x - Math.floor(x);
+
+/** La forme d'un arbre à cette distance. */
+function levelAt({ away, level, reach, cell }) {
+  const isWithin = (limit, own) => away < limit + (level <= own ? HOLD : -HOLD);
+  if (isWithin(reach.near, NEAR)) return NEAR;
+  if (isWithin(reach.mid, MID)) return MID;
+  return cell ? FAR : NONE;
+}
+
+/** Bois d'un lieu où l'on se promène : plant() sème, grow() construit, frame(camera) range les arbres par distance. */
+export class Grove {
+  constructor({ season, capped }) {
+    Object.assign(this, { season, capped });
+    this.group = new THREE.Group();
+    this.kinds = new Map();
+    this.far = null;
+    this.eye = new THREE.Vector3();
+    this.view = new THREE.Matrix4();
+    this.frustum = new THREE.Frustum();
+    this.ball = new THREE.Sphere();
+    this.isFading = false;
+    this.isSeen = this.isSeen.bind(this);
+  }
+
+  /**
+   * Sème des arbres ou des plantes (spots { x, y, z, s, r }, et species pour une essence choisie) des bois type ; mix :
+   * d'autres essences que celles du pays ; color : leur teinte, si ce n'est pas celle de l'essence (l'herbe haute prend
+   * celle du pré).
+   */
+  plant(type, spots, mix = woodsOf(type).mix, color = null) {
+    for (const p of spots) {
+      const species = p.species ?? pickByWeight(mix, frac(p.r * 23.7 + (p.turn === undefined ? p.s * 3.3 : 0)));
+      const { shapes } = SPECIES[species];
+      const shape = shapes[Math.floor(frac(p.r * 41.3) * shapes.length)];
+      const look = lookOf(species, shape, this.season);
+      if (!this.kinds.has(look)) this.kinds.set(look, { species, shape, season: this.season, trees: [] });
+      this.kinds.get(look).trees.push(plantOne(p, { species, shape, season: this.season, tint: color }));
+    }
+    return this.group;
+  }
+
+  /** Construit les maillages des arbres semés. */
+  grow() {
+    const { capped } = this;
+    const { near, mid } = REACH[gfx.quality === 'high' ? 'high' : 'low'];
+    const mats = { cards: fadeByInstance(treeMaterial({ capped })), bark: fadeByInstance(barkMaterial(capped)) };
+    let total = 0;
+    for (const kind of this.kinds.values()) {
+      const set = { ...kind, count: kind.trees.length };
+      kind.meshes = [meshesOf(set, 'near', mats), meshesOf(set, 'mid', mats)];
+      for (const im of kind.meshes.flat()) {
+        im.frustumCulled = false; // (frame() ne garde que les arbres en vue)
+        this.group.add(im);
+      }
+      const { center, radius } = kind.meshes[MID][0].geometry.boundingSphere;
+      for (const t of kind.trees) {
+        const size = t.cell ? 1 : SMALL;
+        const reach = { near: near * size, mid: mid * size };
+        Object.assign(t, { reach, level: NONE, left: NONE, since: -Infinity, part: 1, middle: t.y + center.y * t.high, radius: (radius + 1) * Math.max(t.wide, t.high) });
+      }
+      total += kind.trees.length;
+    }
+    if (!total) return this;
+    this.far = farTreeMesh(total, fadeByInstance(farTreeMaterial({ capped })));
+    this.far.frustumCulled = false;
+    this.far.userData.noOccluder = true;
+    this.group.add(this.far);
+    this.sort(this.eye, -Infinity); // (vus du milieu de la ferme, en attendant la première image)
+    this.fillAll(0);
+    return this;
+  }
+
+  /** Avant chaque image : les arbres proches, moyens (ceux que voit la caméra) et lointains. */
+  frame(camera, now = performance.now()) {
+    if (!this.far) return;
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    const step = eye.distanceTo(this.eye);
+    const view = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const hasTurned = !view.equals(this.view);
+    if (step < STEP && !hasTurned && !this.isFading) return;
+    this.view.copy(view);
+    this.frustum.setFromProjectionMatrix(view);
+    if (step > STEP) this.sort(eye, step > JUMP ? -Infinity : now);
+    if (step > STEP || this.isFading) this.fillAll(now, this.isSeen);
+    else for (const kind of this.kinds.values()) this.fillKind(kind, this.isSeen);
+  }
+
+  /** La forme de chaque arbre vu de eye ; ceux qui en changent commencent leur fondu à since. */
+  sort(eye, since) {
+    this.eye.copy(eye);
+    for (const { trees } of this.kinds.values()) {
+      for (const t of trees) {
+        t.away = Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z);
+        const level = levelAt(t);
+        if (level !== t.level) Object.assign(t, { left: t.level, level, since });
+      }
+      trees.sort((a, b) => a.away - b.away); // (du plus proche au plus loin : ce qui est caché n'est pas calculé)
+    }
+  }
+
+  /** Remplit les maillages d'une forme, proches et moyens. */
+  fillKind({ trees, meshes }, isSeen) {
+    fill(meshes[NEAR], trees, NEAR, isSeen);
+    fill(meshes[MID], trees, MID, isSeen);
+  }
+
+  /** Remplit tous les maillages à l'instant now ; isSeen : absent, tout est en vue. */
+  fillAll(now, isSeen) {
+    this.isFading = false;
+    let n = 0;
+    for (const kind of this.kinds.values()) {
+      for (const t of kind.trees) {
+        t.part = Math.min(1, (now - t.since) / FADE);
+        if (t.part < 1) this.isFading = true;
+        if (t.level === FAR) this.far.userData.put(n++, t, fadeCode(t.part));
+        else if (t.left === FAR && t.part < 1) this.far.userData.put(n++, t, fadeCode(t.part, true));
+      }
+      this.fillKind(kind, isSeen);
+    }
+    show(this.far, n);
+  }
+
+  isSeen(t) {
+    this.ball.center.set(t.x, t.middle, t.z);
+    this.ball.radius = t.radius;
+    return this.frustum.intersectsSphere(this.ball);
+  }
+}

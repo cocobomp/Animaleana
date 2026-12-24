@@ -18,14 +18,17 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { isGrazeStepping, isGrazingOn } from '../herdRhythm.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
+import { GrazeNeck } from './grazeWalk.js'; // brouter en avançant
 import { HorseIdle } from './horseIdle.js'; // il te regarde, s'ébroue, se gratte
 import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol dans les virages
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
+import { HORSE_SKIN_SHARE, giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
 import { freeHorseCards, makeHorseCards } from './horseCards.js';
@@ -3991,9 +3994,9 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     H = l > 1e-4 ? G * ${Math.cos(EYE_CAP).toFixed(5)} + s / l * ${Math.sin(EYE_CAP).toFixed(5)} : G;
   }
   float a = acos( clamp( dot( N, H ), -1.0, 1.0 ) );
-  // (de loin, le disque est élargi à un demi-pixel et assombri d'autant : la même lumière, pas un œil gris)
+  // (de loin, le disque est élargi à un demi-pixel et assombri un peu : l'œil garde un point de lumière, jamais un œil gris)
   float b = max( a1, a0 + 0.5 * fwidth( a ) );
-  return ( 1.0 - smoothstep( a0, b, a ) ) * ( a1 * a1 ) / ( b * b );
+  return ( 1.0 - smoothstep( a0, b, a ) ) * sqrt( a1 / b );
 }`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
@@ -4018,12 +4021,19 @@ float eyeGlint( vec3 L, vec3 V, vec3 G, vec3 N, float a0, float a1 ) {
     vec3 eyeSky = mix( eyeLow, hemisphereLights[ 0 ].skyColor * ( 0.8 + 0.7 * saturate( eyeH ) ), smoothstep( -0.05, 0.55, eyeH ) );
     eyeSky *= 1.0 - 0.6 * exp( - pow( ( eyeH - 0.04 ) / 0.16, 2.0 ) );
     reflectedLight.indirectSpecular += eyeSky * eyeFr * ( 1.0 - eyeLid );
+    // (de loin, la fenêtre de ciel d'un œil mouillé, large d'un pixel au moins, sinon un trou noir dans la tête)
+    vec3 eyeW = normalize( vec3( -0.3, 0.52, 0.8 ) );
+    vec3 eyeWx = normalize( cross( eyeW, vec3( 0.0, 1.0, 0.0 ) ) );
+    vec2 eyeQ = vec2( dot( eyeR, eyeWx ), dot( eyeR, cross( eyeWx, eyeW ) ) );
+    vec2 eyeF = fwidth( eyeQ );
+    float eyeWin = 1.0 - smoothstep( 0.4, 1.0, length( eyeQ / max( vec2( 0.2, 0.15 ), 0.8 * eyeF ) ) );
+    reflectedLight.directSpecular += hemisphereLights[ 0 ].skyColor * ( 0.55 * eyeWin * step( 0.0, dot( eyeR, eyeW ) ) * smoothstep( 0.12, 0.3, eyeF.x + eyeF.y ) );
   #endif
   reflectedLight.directDiffuse *= 1.0 - 0.7 * eyeLid;
   reflectedLight.indirectDiffuse *= 1.0 - 0.7 * eyeLid;
 }`);
   };
-  m.customProgramCacheKey = () => 'horsereal-eye';
+  m.customProgramCacheKey = () => 'horsereal-eye2';
   return m;
 }
 
@@ -4240,7 +4250,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // plus les cartes de crins de ce cheval et l'équipement lié au squelette (skinGear).
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null };
   const coat = new HorseMesh(S.coatGeo, coatMat, hb);
-  const eyes = new HorseMesh(S.eyeGeo, eyeMaterial(), hb);
+  const eyes = new HorseMesh(S.eyeGeo, giveLid(eyeMaterial(), { coat: look.coat ?? 0x5a4236, geo: S.eyeGeo, skin: HORSE_SKIN_SHARE }), hb);
   const hairSway = { value: 0 };
   // (courbure des crins par la vitesse et le fouet de la queue : RealHorseAnim.hairSprings)
   const hairDrag = { tail: { value: V() }, mane: { value: V() }, up: { value: V(0, 1, 0) }, bounce: { value: new THREE.Vector2() } };
@@ -4335,6 +4345,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
     // (plus longue mèche de la queue, de la racine à la pointe : jusqu'où sa courbure l'écarte)
     tailLen: S.tailLen ??= tailLength(S.hairGeo),
     coatMesh: coat,
+    eyes,
     // (crinière, toupet et queue en cartes de crins)
     hairMesh: mane,
     y0: belly + R,
@@ -5404,6 +5415,7 @@ class RealHorseAnim {
     }
     if (lead && leadW > 0.3) this.leadName = lead;
     this.stretchGallop(st);
+    if (st.grazeWalk || this.grazeNeck) (this.grazeNeck ??= new GrazeNeck(this.mixer, this.actions.eat.getClip(), /^(gNeck|gHead)/)).update(dt, !!st.grazeWalk, this.w.eat);
     this.mixer.update(dt);
     this.savePose();
     this.overlay(dt, st, graze);
@@ -6162,7 +6174,7 @@ export function animateRealHorse(e, dt, sad) {
   e.grazeSeed ??= Math.random() * 10;
   // (pas pendant une séance qui le guide, spectacle, toilettage… : il attend tête haute)
   // (ni quand il regarde le joueur depuis son box : AnimalEntity.attending)
-  const grazing = (e.state === 'idle' && !e.sleeping && !e.herdCtrl && !e.ridden && !e.scripted && !e.attending && Math.sin(t * 0.3 + e.grazeSeed) > 0.2)
+  const grazing = (e.state === 'idle' && !e.sleeping && !e.herdCtrl && !e.ridden && !e.scripted && !e.attending && (isGrazingOn(e) || Math.sin(t * 0.3 + e.grazeSeed) > 0.2))
     || !!e.rideGraze; // (monté, il s'est arrêté pour brouter : Player.rideStep)
   // (tête à l'herbe ou à la mangeoire : lissé, elle descend et remonte en douceur)
   e.grazeAmt = (e.grazeAmt ?? 0) + ((grazing ? 1 : 0) - (e.grazeAmt ?? 0)) * Math.min(1, dt * 1.2);
@@ -6180,6 +6192,7 @@ export function animateRealHorse(e, dt, sad) {
   st.ridden = !!e.ridden; // (monté : il écoute son cavalier, src/sim/rideViews.js riderListen)
   st.near = (e.distPlayer ?? 99) < 9;
   st.graze = e.grazeAmt;
+  st.grazeWalk = moving && isGrazeStepping(e);
   st.feeder = e.feedAmt;
   st.turn = turn;
   st.fat = 1 + (w - 50) / 50 * 0.18;

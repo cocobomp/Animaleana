@@ -2,6 +2,8 @@
 // l'objet sorte du côté du pouce dans la direction voulue, la paume vers le corps. Sert au travail à pied.
 import * as THREE from 'three';
 
+import { gripFingers } from './avatarHands.js';
+
 const FINGERS = { index: 0.92, middle: 1, ring: 1.04, pinky: 1.08 };
 const CLOSE = [0.82, 0.78, 0.5]; // (rad) ce que chaque phalange se plie en plus : un poing sur un manche de 3 cm
 const THUMB = { thumb_01: 0.3, thumb_02: 0.42, thumb_03: 0.4 };
@@ -53,7 +55,13 @@ export class AvatarGrip {
 
   /** (le corps souple peut arriver après : on relit la main à ce moment-là) */
   read() {
-    this.skeleton = this.a.body?.skeleton ?? null;
+    const { body } = this.a;
+    this.skeleton = body?.skeleton ?? null;
+    // (doigts d'abord détendus : en courant ou sur une corde, ils étaient déjà refermés)
+    body?.hands?.forEach((joints, i) => {
+      gripFingers(joints, 0);
+      body.grip[i] = 0;
+    });
     this.hands = ['l', 'r'].map((s, i) => (this.skeleton ? readHand(this.skeleton, this.a.hands[i], s) : null));
   }
 

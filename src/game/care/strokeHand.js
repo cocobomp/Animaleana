@@ -26,18 +26,20 @@ const FADE = { from: 0.3, to: 0.66 }; // (dès le poignet, on voyait l'intérieu
 const handSize = (len) => (len < 1 ? Math.max(HAND.small, 1 - (1 - len) * HAND.grow) : Math.min(HAND.most, 1 + (len - 1) * HAND.big));
 
 /** Les matières de la main : dessinées par-dessus ce qu'elle tient (over), la manche en fondu. */
-function dress(mat, over) {
+function dress(mat, over, fade) {
   const isSkin = mat.isMeshPhysicalMaterial || mat.roughness < 0.5; // (la peau, les ongles)
-  mat.transparent = !isSkin;
+  mat.transparent = !isSkin && fade !== null;
   mat.onBeforeCompile = (sh) => {
     drawOver(sh, over);
-    if (!isSkin) fadeSleeve(sh, FADE);
+    if (!isSkin && fade) fadeSleeve(sh, fade);
   };
-  mat.customProgramCacheKey = () => `stroke-hand-v2${isSkin ? '-skin' : '-sleeve'}`;
+  const sleeve = fade ? '-sleeve' : '-long-sleeve';
+  mat.customProgramCacheKey = () => `stroke-hand-v2${isSkin ? '-skin' : sleeve}`;
 }
 
 export class StrokeHand {
-  constructor(stage, len = 1) {
+  /** len : la longueur de l'animal (m). fade : où la manche s'efface ; null : elle reste entière, et sort de l'image. */
+  constructor(stage, len = 1, { fade = FADE } = {}) {
     this.stage = stage;
     this.keep = own();
     this.size = handSize(len);
@@ -51,7 +53,7 @@ export class StrokeHand {
       mats.add(m.material);
       if (!m.material.isMeshPhysicalMaterial && m.material.roughness >= 0.5) m.castShadow = false;
     });
-    for (const mat of mats) dress(mat, this.over);
+    for (const mat of mats) dress(mat, this.over, fade);
     this.hand.visible = false;
     this.pos = V();
     this.normal = new THREE.Vector3(0, 1, 0);

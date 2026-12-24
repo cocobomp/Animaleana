@@ -134,7 +134,8 @@ vec2 logSlope;${NOISE}`)
   float patches = logNoise(vLog * 4.3 + 2.0) * 0.62 + logNoise(vLog * 19.0) * 0.38;
   diffuseColor.rgb *= (0.28 + 1.45 * bark.r) * (0.86 + 0.3 * patches);
   float high = vLog.y / ${height.toFixed(3)};
-  float moss = smoothstep(0.44, 0.62, patches + 0.16 * bark.r) * smoothstep(0.45, 0.85, high);
+  // (sous la neige, elle a bruni : verte dans les trouées, on aurait dit une tache de peinture)
+  float moss = smoothstep(0.44, 0.62, patches + 0.16 * bark.r) * smoothstep(0.45, 0.85, high) * (1.0 - 0.8 * smoothstep(0.0, 0.3, gSnowTop));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.115, 0.03) * (0.55 + 0.9 * logNoise(vLog * 70.0)), moss * 0.85);
   diffuseColor.rgb *= mix(0.34, 1.0, smoothstep(-0.02, 0.42, high));
 }`)

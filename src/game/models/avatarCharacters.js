@@ -7,11 +7,14 @@
 /** Personnage dessiné (corps lisse, tête sculptée, coiffures et couleurs au choix). */
 export const DRAWN = 'drawn';
 
-/** Identifiant → { body: 'child' | 'woman' | 'man', girl, emoji } ; le modèle est human_<id>.glb. */
+/**
+ * Identifiant → { body: 'child' | 'woman' | 'man', girl, emoji } ; le modèle est human_<id>.glb. hem : pantalon rallongé
+ * (m), quand celui du modèle laissait voir la chaussette et la cheville.
+ */
 export const CHARACTERS = {
   // Ados (couleurs et tenues au choix : avatarTeen.js), à la taille du squelette de l'enfant : hanches et épaules aux
   // mêmes hauteurs, donc mêmes gestes et même assiette à cheval.
-  ado_fille1: { body: 'child', girl: true, teen: true, emoji: '👧🏻' },
+  ado_fille1: { body: 'child', girl: true, teen: true, hem: 0.05, emoji: '👧🏻' },
   ado_fille2: { body: 'child', girl: true, teen: true, emoji: '👧🏽' },
   ado_fille3: { body: 'child', girl: true, teen: true, emoji: '👧🏼' },
   ado_garcon1: { body: 'child', girl: false, teen: true, emoji: '👦🏼' },

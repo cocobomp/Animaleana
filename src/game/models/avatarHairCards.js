@@ -9,6 +9,8 @@ import * as THREE from 'three';
 const CORE = 0.5;
 /** Couverture en dessous de laquelle rien n'est dessiné. */
 const FAINT = 0.03;
+/** Part de lumière perdue entre les cheveux, au sommet du crâne. */
+const CROWN_SHADE = 0.45;
 
 /** Couleurs et éclairage : tangente des cheveux (posée après la normale) et reflet, dans l'éclairage direct. */
 export const HAIR_LIGHT_PARS = /* glsl */ `
@@ -19,9 +21,10 @@ vec3 hairShine(vec3 n, vec3 v, vec3 l, vec3 base) {
   float t1 = dot(normalize(hairTangent + n * 0.12), h);
   float t2 = dot(normalize(hairTangent - n * 0.1), h);
   float fine = pow(max(0.0, 1.0 - t1 * t1), 60.0);
-  float wide = pow(max(0.0, 1.0 - t2 * t2), 9.0);
+  float wide = pow(max(0.0, 1.0 - t2 * t2), 14.0);
   float lit = smoothstep(-0.1, 0.5, dot(n, l));
-  return (vec3(0.03) * fine + base * 0.2 * wide) * lit * hairStrand;
+  // (le reflet garde la couleur des cheveux : presque blanc, il faisait sur le crâne une plaque de peau nue)
+  return ((vec3(0.0065, 0.0055, 0.0045) + base * 0.12) * fine + base * 0.1 * wide) * lit * min(1.5, hairStrand);
 }
 `;
 
@@ -31,6 +34,20 @@ if (skinHairK > 0.01) {
   vec3 hairDown = (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
   vec3 along = hairDown - normal * dot(hairDown, normal);
   hairTangent = normalize(along + vec3(1e-4));
+  // (en haut du crâne, les cheveux se font de l'ombre entre eux ; éclairés comme une peau lisse, ils faisaient une calvitie)
+  diffuseColor.rgb *= 1.0 - ${CROWN_SHADE.toFixed(2)} * skinHead * skinHairK * smoothstep(0.1, 0.9, -dot(normal, hairDown));
+}`;
+
+/**
+ * Après l'éclairage : le reflet du ciel, un anneau doux en haut du crâne et sur l'arrondi d'une queue de cheval, cassé en
+ * mèches. Il se voit de partout, même dos au soleil (clothSky : la lumière du ciel, avatarCloth.js).
+ */
+export const HAIR_SKY = /* glsl */ `
+if (skinHairK > 0.01) {
+  vec3 hairUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float along = dot(hairTangent, normalize(hairUp + normalize(vViewPosition)));
+  float ring = pow(max(0.0, 1.0 - along * along), 16.0) * smoothstep(-0.2, 0.7, dot(normal, hairUp));
+  reflectedLight.indirectSpecular += skinHairK * 0.6 * ring * hairStrand * hairStrand * softSky(0.1) * (vec3(0.015) + diffuseColor.rgb);
 }`;
 
 /**

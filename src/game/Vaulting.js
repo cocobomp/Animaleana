@@ -19,6 +19,7 @@ import {
 import { NATURAL_SPEED } from './models/horseReal.js';
 import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife } from './models/avatarModel.js';
 import { legReach, footTo, armIK, rootToTorso, RIG } from './models/avatarRig.js';
+import { restHips } from './models/avatarPelvis.js';
 import { disposeModel } from './models/animalModel.js';
 import { bakeMeshes } from './models/tackModels.js';
 import { rayHit } from './models/sdf.js';
@@ -403,6 +404,7 @@ function applyPose(a, R, mt, parent, lean = 0) {
   parent.updateMatrixWorld(true);
   _m2.copy(parent.matrixWorld).invert().multiply(_m);
   _m2.decompose(a.root.position, a.root.quaternion, _s);
+  if (a.hips) restHips(a); // (il marchait peut-être l'instant d'avant : bassin et hanches à leur place)
   // Buste et tête.
   a.torso.rotation.set(R.bend, R.twist, R.side + lean * 0.3);
   a.head.rotation.set(R.head[0], R.head[1], -lean * 0.22);
@@ -1420,6 +1422,7 @@ export function disposeProps(root, sharedMats = new Set()) {
 function seat(j) {
   const a = j;
   a.root.position.y = 0.48 - HIP + 0.04;
+  if (a.hips) restHips(a);
   for (let i = 0; i < 2; i++) {
     const s = i ? -1 : 1;
     _v.set(s * 0.12, -a.root.position.y + 0.065, 0.45);

@@ -26,10 +26,13 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { isGrazeStepping, isGrazingOn } from '../herdRhythm.js';
 import { horseView } from './horseReal.js';
 import { cowBuild, cowUdderFill, cowUdderScale, cowModelKind } from '../../sim/cowLook.js';
 import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
+import { BELLY_SPREAD, measureRest, settleCow } from './cowRest.js';
+import { giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
@@ -42,6 +45,7 @@ import { vertexOcclusion } from './ruminantLook.js';
 import { restSeedOf, risingToGo } from './ruminantRest.js';
 import { cowFurPlan, makeCowShells } from './ruminantFur.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
+import { isAlert, isWatching } from './attention.js';
 import { holdShape, releaseShape } from './shapeCache.js';
 
 /** Clés des GLB (assets.js) : jamais « cow » (gltfAnimal.js la prendrait pour un animal GLB générique). */
@@ -65,6 +69,17 @@ export const FEED_Y = { penFeeder: 0.62, penTrough: 0.48 };
 const LEG_KEYS = [['FL', 'L', true], ['FR', 'R', true], ['HL', 'L', false], ['HR', 'R', false]];
 const LEG_BONES = { front: ['humerus', 'radius', 'metacarpus', 'toes'], hind: ['femur', 'tibia', 'metatarsus', 'htoes'] };
 const ONCE_COW = ['moo', 'swat', 'head_shake'];
+/** Moment de « se coucher » où le ventre commence à descendre (0-1 : la croupe arrive au sol), et sa douceur (1/s). */
+const SETTLE_FROM = 0.5;
+const SETTLE_EASE = 3;
+/** Couchée, de combien les sabots repliés passent dans l'herbe (m) ; un peu moins affaissée, où le corps est plus bas. */
+const LIE_SLACK = 0.025;
+const SUNK_SLACK = 0.02;
+/** La mamelle couchée s'aplatit contre le ventre (part de sa hauteur), davantage affaissée. */
+const UDDER_FLAT = { lie: 0.65, sunk: 0.09 };
+/** Poses affaissées où chercher aussi les points de contact ([clip, instant] ; la première sert à mesurer la bascule). */
+const SUNK_POSES = [['lie', 0], ['sleep', 0], ['ruminate', 0.5], ['lie_down', 0.6], ['lie_down', 0.75], ['lie_down', 0.95], ['get_up', 0.05], ['get_up', 0.25],
+  ['get_up', 0.4]];
 const HOLD_ALL = [0, 1, 2, 3];
 const MOVING = ['walk', 'trot', 'run'];
 const HEAD_BONES = new Set(['head', 'jaw', 'earL', 'earR', 'eyeL', 'eyeR', 'hornL', 'hornR']);
@@ -919,7 +934,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   // Yeux de la vache (primitive à part, même squelette).
   let eyes = null;
   if (S.eyeGeo) {
-    eyes = new SheepMesh(S.eyeGeo, cowEyeMaterial(base.eye.material), hb);
+    eyes = new SheepMesh(S.eyeGeo, giveLid(cowEyeMaterial(base.eye.material), { coat: B.colors.base, geo: S.eyeGeo }), hb);
     eyes.name = 'cow_eyes';
     eyes.bind(skeleton, new THREE.Matrix4());
     eyes.castShadow = false;
@@ -1150,6 +1165,7 @@ export class RealCowAnim extends RealSheepAnim {
       a.clampWhenFinished = true;
     }
     this.udder = model.udderFill ?? 0.5;
+    this.sinks = 0;
     this.mooOn = false;
     this.flyOn = null;
     this.swish = 0;
@@ -1170,7 +1186,7 @@ export class RealCowAnim extends RealSheepAnim {
     this.lockWorld = [0.016, 0.0115];
     // (couchée : les sabots des antérieurs repliés, sole tournée vers l'arrière, peuvent passer 2,5 cm dans l'herbe —
     // sinon ils portaient la vache au-dessus de ses avant-bras ; voir contactClass)
-    this.lieSoleSlack = 0.025;
+    this.lieSoleSlack = LIE_SLACK;
     // (poids de repos des os de la queue : le balancement s'ajoute à la pose du clip)
     this.tailK = model.tailBones.map((_, i, a) => 0.35 + 0.65 * (i / Math.max(1, a.length - 1)));
     // Membres allongés par le gabarit (sheepJoints : avant-bras et canon, jambe et canon × kc) : couchée, ils sont
@@ -1216,7 +1232,29 @@ export class RealCowAnim extends RealSheepAnim {
    */
   contactPoses() {
     return [...super.contactPoses(), ['lie_down', 0.3], ['lie_down', 0.45], ['lie_down', 0.6], ['lie_down', 0.75], ['get_up', 0.25], ['get_up', 0.4],
-      ['get_up', 0.55], ['get_up', 0.7]];
+      ['get_up', 0.55], ['get_up', 0.7], ...SUNK_POSES.map(([clip, t]) => [clip, t, true])];
+  }
+
+  /** Pose où chercher les points de contact ; sunk : affaissée sur son ventre, comme à la ferme. */
+  contactPose(clip, t, sunk) {
+    super.contactPose(clip, t);
+    if (!sunk || this.model.build.stage === 'baby') return;
+    this.S.rest ??= measureRest(this);
+    this.settle(1, t);
+  }
+
+  /**
+   * Couchée à la ferme (sinks : 0-1), elle s'affaisse sur son ventre (cowRest.js). Pas le veau, trop petit pour que ça se
+   * voie, ni la maman dans son nid et à la naissance : ces scènes sont réglées sur la pose du clip.
+   */
+  settle(sinks, t = null) {
+    if (!this.S.rest) return;
+    const { lie = 0, sleep = 0, ruminate = 0, lie_down: down = 0, get_up: up = 0 } = this.w;
+    const sunk = (part) => THREE.MathUtils.smoothstep(part, SETTLE_FROM, 1);
+    const weight = lie + sleep + ruminate + down * sunk(t ?? this.transK('lie_down')) + up * sunk(1 - (t ?? this.transK('get_up')));
+    const k = sinks * clamp(weight, 0, 1);
+    settleCow(this, this.S.rest, k, clamp(sleep, 0, 1));
+    this.model.spreadBelly?.(BELLY_SPREAD * k);
   }
 
   /** Mamelle (échelle de l'os, aplatie contre le ventre couchée) et poil long étalé au sol couché. */
@@ -1231,11 +1269,12 @@ export class RealCowAnim extends RealSheepAnim {
     const s = cowUdderScale(B, this.udder);
     // (os de la mamelle : couchée, elle s'étale contre le ventre au lieu de traverser le sol — le clip « lie » du GLB
     // l'aplatissait, mais les échelles animées sont retirées : cleanClips)
-    md.udderBone?.scale.set(s * (1 + 0.15 * l), s * (1 - 0.65 * l), s * (1 + 0.15 * l));
+    md.udderBone?.scale.set(s * (1 + 0.15 * l), s * (1 - (UDDER_FLAT.lie + UDDER_FLAT.sunk * (this.sinks ?? 0)) * l), s * (1 + 0.15 * l));
     // (membres du gabarit ramenés à la longueur d'origine, couchée — voir le constructeur)
     const fold = clamp((this.w.lie ?? 0) + (this.w.sleep ?? 0) + (this.w.ruminate ?? 0) + (this.w.lie_down ?? 0) * this.transK('lie_down')
       + (this.w.get_up ?? 0) * (1 - this.transK('get_up')), 0, 1);
     for (const f of this.legFold ?? []) f.b.scale.setScalar(1 + (f.k - 1) * fold);
+    this.settle(this.sinks ?? 0);
     if (md.uniforms) md.uniforms.cStyle.value.w = l;
     // (mèches du poil long couchée : rabattues sur les flancs, étalées dans l'herbe — ruminantHair.js ; à moitié
     // seulement : repliée et rabattue tout à fait, la Highland couchée perdait son long poil)
@@ -1377,6 +1416,8 @@ export class RealCowAnim extends RealSheepAnim {
     this.restorePose();
     this.t += dt;
     this.hold += dt;
+    this.sinks += ((st.sink && this.S.rest ? 1 : 0) - this.sinks) * Math.min(1, dt * SETTLE_EASE);
+    this.lieSoleSlack = LIE_SLACK + (SUNK_SLACK - LIE_SLACK) * this.sinks;
     this.trackMotion(dt, st);
     const size = clamp(st.size ?? 1, 0.15, 1.6);
     const u = st.moving ? (st.v * Math.sqrt(size)) / Math.sqrt(this.speedScale) : 0;
@@ -1508,6 +1549,7 @@ export class RealCowAnim extends RealSheepAnim {
     if (lead && leadW > 0.3) this.lead = lead;
     // (vitesse de lecture de l'allure en tête : footLock efface ses corrections d'autant plus vite)
     this.leadRate = st.moving && this.lead ? Math.abs(this.actions[this.lead]?.timeScale ?? 1) : 1;
+    this.lowerNeck(dt, st);
     this.mixer.update(dt);
     this.savePose();
     this.applyShift();
@@ -1670,6 +1712,7 @@ export function animateRealCow(e, dt, sad) {
   if (e.sleeping) posture = 'sleep';
   else if (!st.moving && !e.scripted && !e.herdCtrl && !(anim.milkT > 0) && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
   st.posture = posture;
+  st.sink = !e.nest; // (dans son nid, la maman garde la pose de la naissance)
   st.ruminate = posture === 'lie' && Math.sin(t * 0.12 + e.restSeed * 0.7) > -0.25;
   // Gestes : traite, manger à l'auge ou se frotter à la brosse, téter (veau près de sa mère), toilettage, gambader,
   // brouter au repos.
@@ -1722,8 +1765,9 @@ export function animateRealCow(e, dt, sad) {
     // (deux vaches se lèchent l'encolure : la tête tournée vers la copine)
     action = 'groom';
   } else if (idle && (calf || e.stage === 'young') && Math.sin(t * 0.35 + e.restSeed * 1.3) > 0.8) action = 'play';
-  else if (idle && Math.sin(t * 0.27 + (e.phase ?? 0)) > -0.15) action = 'graze';
+  else if (idle && !isAlert(e) && (isGrazingOn(e) || Math.sin(t * 0.27 + (e.phase ?? 0)) > -0.15)) action = 'graze';
   st.action = action;
+  st.grazeWalk = isGrazeStepping(e);
   if (nurseV > 0.06) {
     st.moving = true;
     st.v = Math.max(st.v, nurseV / Math.max(0.15, scale));
@@ -1735,7 +1779,8 @@ export function animateRealCow(e, dt, sad) {
   st.fly = idle && !action && Math.sin(t * 0.21 + e.restSeed * 2.1) > 0.97;
   // Regard : la joueuse proche (ou la copine qu'elle lèche), dans le repère de la vache.
   st.look = null;
-  const lookAt = action === 'groom' ? e.partner?.position : e.playerAt && e.distPlayer < 6 && !e.scripted ? e.playerAt : null;
+  const seen = isWatching(e, dt) ? e.playerAt : null;
+  const lookAt = action === 'groom' ? e.partner?.position : seen;
   if (lookAt) {
     _iv.copy(e.root.matrixWorld).invert();
     st.look = (st.lookV ??= V()).copy(lookAt).setY(lookAt.y + (action === 'groom' ? 1.0 : 1.4)).applyMatrix4(_iv);

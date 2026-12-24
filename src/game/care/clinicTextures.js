@@ -1,129 +1,112 @@
-// Textures peintes du cabinet vétérinaire en 3D (src/game/care/clinic.js) : le carrelage blanc, le sol en vinyle
-// clair, le tapis en caoutchouc, l'affiche « les gestes du véto », et l'écran de la balance (peint à la demande).
+// Textures peintes du cabinet vétérinaire en 3D (src/game/care/clinic.js) : les carreaux émaillés, le granito du sol,
+// le tapis en caoutchouc, et les petits écrans (peints à la demande).
 
 import * as THREE from 'three';
 import { canvasTex, rng } from './textures.js';
 
-const TILE_PX = 256;
-const TILES_PER_SIDE = 4;
+const TILE_PX = 512;
+const TILES = { cols: 4, rows: 8 }; // (des carreaux « métro », deux fois plus larges que hauts, en quinconce)
 
-/** Carrelage blanc légèrement nacré, joints gris clair. */
+/** Un carreau émaillé : sa nuance, son bord biseauté clair en haut et sombre en bas. */
+function glazedTile(c, { x, y, w, h, tone }) {
+  const face = c.createLinearGradient(0, y, 0, y + h);
+  const rgb = (k) => `rgb(${Math.round(214 * k)},${Math.round(218 * k)},${Math.round(206 * k)})`;
+  face.addColorStop(0, rgb(tone * 1.02));
+  face.addColorStop(1, rgb(tone * 0.965));
+  c.fillStyle = face;
+  c.fillRect(x + 2, y + 2, w - 4, h - 4);
+  c.fillStyle = 'rgba(255,255,255,0.45)';
+  c.fillRect(x + 4, y + 3, w - 8, 3);
+  c.fillStyle = 'rgba(70,80,72,0.22)';
+  c.fillRect(x + 4, y + h - 6, w - 8, 3);
+}
+
+/** Le carrelage du bas des murs : des carreaux crème, chacun sa nuance, aux joints gris. */
 export function tileTexture() {
   return canvasTex(TILE_PX, TILE_PX, (c) => {
     const r = rng(31);
-    const step = TILE_PX / TILES_PER_SIDE;
-    c.fillStyle = '#d9e1e4';
+    const [w, h] = [TILE_PX / TILES.cols, TILE_PX / TILES.rows];
+    c.fillStyle = '#9fa49a';
     c.fillRect(0, 0, TILE_PX, TILE_PX);
-    for (let i = 0; i < TILES_PER_SIDE; i++) {
-      for (let j = 0; j < TILES_PER_SIDE; j++) {
-        const v = 246 + Math.floor(r() * 8);
-        c.fillStyle = `rgb(${v},${v + 1 > 255 ? 255 : v + 1},${Math.min(255, v + 3)})`;
-        c.fillRect(i * step + 2, j * step + 2, step - 4, step - 4);
+    for (let j = 0; j < TILES.rows; j++) {
+      const tones = Array.from({ length: TILES.cols }, () => 0.93 + r() * 0.09);
+      // (une rangée sur deux, décalée : le carreau coupé au bord se retrouve de l'autre côté)
+      const shift = j % 2 ? -0.5 : 0;
+      for (let i = 0; i <= TILES.cols; i++) glazedTile(c, { x: (i + shift) * w, y: j * h, w, h, tone: tones[i % TILES.cols] });
+    }
+  }, { key: 'clinic-metro' });
+}
+
+/** Le sol : un granito clair, semé d'éclats de pierre. */
+export function terrazzoTexture() {
+  return canvasTex(512, 512, (c) => {
+    const r = rng(37);
+    c.fillStyle = '#b9b4a7';
+    c.fillRect(0, 0, 512, 512);
+    const chips = ['#8f8a7e', '#d8d2c4', '#a77f63', '#7d8f86', '#c9b998', '#6f6c66'];
+    for (let i = 0; i < 1500; i++) {
+      const [x, y, size, turn] = [r() * 512, r() * 512, 1.5 + r() ** 3 * 9, r() * 3];
+      c.fillStyle = chips[Math.floor(r() * chips.length)];
+      c.globalAlpha = 0.55 + r() * 0.4;
+      // (les éclats du bord se finissent de l'autre côté)
+      for (const [dx, dy] of [[0, 0], [x > 490 ? -512 : 0, y > 490 ? -512 : 0]]) {
+        c.beginPath();
+        for (let k = 0; k < 5; k++) c.lineTo(x + dx + Math.cos(turn + k * 1.257) * size, y + dy + Math.sin(turn + k * 1.257) * size * 0.7);
+        c.fill();
       }
     }
-  }, { key: 'clinic-tiles' });
+    c.globalAlpha = 1;
+  }, { key: 'clinic-terrazzo' });
 }
 
-/** Sol en vinyle gris-bleu très clair, moucheté. */
-export function vinylTexture() {
-  return canvasTex(256, 256, (c) => {
-    const r = rng(37);
-    c.fillStyle = '#dfe6ea';
-    c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
-      const v = r();
-      c.fillStyle = v < 0.5 ? `rgba(90,110,125,${0.08 + r() * 0.12})` : `rgba(255,255,255,${0.2 + r() * 0.3})`;
-      c.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2);
-    }
-  }, { key: 'clinic-vinyl' });
-}
-
-/** Tapis antidérapant : petits plots sur un caoutchouc bleu-gris. */
+/** Tapis antidérapant : un caoutchouc ardoise à petits plots ronds, éclairés d'un côté. */
 export function rubberTexture() {
   return canvasTex(128, 128, (c) => {
-    c.fillStyle = '#5d6f7d';
+    c.fillStyle = '#46545c';
     c.fillRect(0, 0, 128, 128);
-    for (let x = 4; x < 128; x += 8) {
-      for (let y = 4; y < 128; y += 8) {
-        c.fillStyle = 'rgba(255,255,255,0.12)';
-        c.beginPath();
-        c.arc(x + ((y / 8) % 2) * 4, y, 2.2, 0, Math.PI * 2);
-        c.fill();
+    for (let y = 8; y < 128; y += 16) {
+      for (let x = 8; x < 128; x += 16) {
+        for (const [d, radius, color] of [[1.6, 4.6, 'rgba(14,20,24,0.5)'], [0, 4.4, '#53626b'], [-1, 2.6, 'rgba(190,206,214,0.3)']]) {
+          c.fillStyle = color;
+          c.beginPath();
+          c.arc(x + d, y + d, radius, 0, Math.PI * 2);
+          c.fill();
+        }
       }
     }
   }, { key: 'clinic-rubber' });
 }
 
-const POSTER_W = 256;
-const POSTER_H = 340;
-
-/** Affiche du cabinet : une patte, un cœur, un stéthoscope (aucun texte : lisible dans toutes les langues). */
-export function posterTexture() {
-  return canvasTex(POSTER_W, POSTER_H, (c) => {
-    const grad = c.createLinearGradient(0, 0, 0, POSTER_H);
-    grad.addColorStop(0, '#7cc6b4');
-    grad.addColorStop(1, '#3f8f9c');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, POSTER_W, POSTER_H);
-    c.fillStyle = '#ffffff';
-    c.beginPath();
-    c.ellipse(128, 200, 58, 50, 0, 0, Math.PI * 2);
-    c.fill();
-    for (const [x, y] of [[66, 128], [104, 98], [152, 98], [190, 128]]) {
-      c.beginPath();
-      c.ellipse(x, y, 22, 28, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = '#e0574a';
-    c.beginPath();
-    c.moveTo(128, 236);
-    c.bezierCurveTo(80, 200, 96, 160, 128, 182);
-    c.bezierCurveTo(160, 160, 176, 200, 128, 236);
-    c.fill();
-    c.strokeStyle = '#ffffff';
-    c.lineWidth = 6;
-    c.strokeRect(10, 10, POSTER_W - 20, POSTER_H - 20);
-  }, { repeat: false, key: 'clinic-poster' });
-}
-
-/** Une vitre qui donne sur le ciel : bleu clair en haut, un peu de verdure en bas. */
-export function windowTexture() {
-  return canvasTex(128, 128, (c) => {
-    const grad = c.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0, '#cfe9fb');
-    grad.addColorStop(0.7, '#eaf6ff');
-    grad.addColorStop(0.72, '#a8d08a');
-    grad.addColorStop(1, '#7fb067');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, 128, 128);
-  }, { repeat: false, key: 'clinic-window' });
-}
-
-const SCREEN_W = 256;
-const SCREEN_H = 112;
+/** Les écrans : taille (px), écriture, couleurs du fond et du texte (éteint, allumé), et ce qu'ils montrent au repos. */
+const SCREENS = {
+  scale: { w: 256, h: 112, font: '900 58px system-ui, sans-serif', off: ['#1c2a30', '#5b7f8a'], lit: ['#123b2c', '#7dffa8'], rest: '⚖️' },
+  thermo: { w: 192, h: 74, font: '700 60px ui-monospace, Menlo, monospace', off: ['#8f9a8a', '#5f6a5c'], lit: ['#a9cfae', '#13251b'], rest: '--.-' },
+};
 
 /**
- * L'écran de la balance : une toile qu'on repeint (setText) et sa texture. Renvoie { texture, setText(text, lit) }.
+ * Un petit écran (la balance, le thermomètre) : une toile qu'on repeint. Renvoie { texture, setText(text, lit) }.
  * Sans navigateur (tests), la toile ne dessine rien.
  */
-export function screenDisplay() {
+export function screenDisplay(kind = 'scale') {
+  const { w, h, font, off, lit: on, rest } = SCREENS[kind];
   const canvas = document.createElement('canvas');
-  canvas.width = SCREEN_W;
-  canvas.height = SCREEN_H;
+  canvas.width = w;
+  canvas.height = h;
   const g = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const setText = (text, lit = false) => {
     if (!g) return;
-    g.fillStyle = lit ? '#123b2c' : '#1c2a30';
-    g.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    g.fillStyle = lit ? '#7dffa8' : '#5b7f8a';
-    g.font = '900 58px system-ui, sans-serif';
+    const [paper, ink] = lit ? on : off;
+    g.fillStyle = paper;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = ink;
+    g.font = font;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(text, SCREEN_W / 2, SCREEN_H / 2 + 3);
+    g.fillText(text, w / 2, h / 2 + 3);
     texture.needsUpdate = true;
   };
-  setText('⚖️');
+  setText(rest);
   return { texture, setText };
 }

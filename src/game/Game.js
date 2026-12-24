@@ -170,6 +170,7 @@ const CARE_EMOJI = {
 const careEmoji = (action, a) => (action === 'feed' && a.species === 'horse' ? '🌾' : CARE_EMOJI[action] ?? '❤️');
 // (ce qu'il a pris seul à une mangeoire, un abreuvoir, une brosse : la faim d'un cheval, 🌾)
 const USE_EMOJI = { hunger: '🍖', thirst: '💧', grooming: '✨' };
+const ARRIVAL_PITCH = 0.14; // (rad : au lieu de 0,35, pour voir le pays plutôt que le sol en descendant du van)
 // Hors partie (écran des profils, avatar) : la ferme derrière est presque immobile, une image tous les 0,1 s suffit
 // (batterie, chaleur du téléphone).
 const IDLE_FRAME_S = 0.1;
@@ -792,7 +793,11 @@ export class Game {
     this.player = this.player ?? new Player(this.scene, this.world, profile.avatar);
     this.player.setAvatar(profile.avatar);
     // Bruit des pas selon le sol (herbe, terre, plancher, pierre…) ; à cheval, les sabots : src/game/rideFeel.js.
-    this.player.onStep = (running) => audio.step(this.surfaceAt(), running);
+    this.player.onStep = (running) => {
+      const surface = this.surfaceAt();
+      audio.step(surface, running);
+      this.rideFeel.footDown(surface);
+    };
     // Balade libre à cheval : le cheval trop fatigué pour galoper, ou qui fait un écart (src/sim/riding.js).
     this.player.onGait = (gait, why) => {
       const m = this.player.mount?.data;
@@ -999,7 +1004,7 @@ export class Game {
     return this.profile.place === this.profile.home;
   }
 
-  /** Sol sous les pieds du joueur, pour le bruit des pas : grass / dirt / wood / stone / snow / sand. */
+  /** Sol sous les pieds du joueur, pour le bruit des pas : grass / dirt / wood / stone / snow / sand / water. */
   surfaceAt() {
     const inside = this.interiors.inside;
     if (inside) return inside === 'house' || inside === 'tackroom' ? 'wood' : 'stone'; // sellerie : plancher
@@ -1008,7 +1013,8 @@ export class Game {
     const p = this.player.position;
     if (this.town.active) return this.town.surface(p); // 🏘️ les pavés
     if (w.snowy) return 'snow';
-    if (w.waterLevel !== null && w.waterLevel !== undefined && w.heightAt(p.x, p.z) < w.waterLevel + 0.9) return 'sand';
+    if (w.waterLevel !== null && w.waterLevel !== undefined && w.heightAt(p.x, p.z) < w.waterLevel - 0.03) return 'water';
+    if (w.onBeach?.(p.x, p.z)) return 'sand';
     if (inShowground(p.x, p.z)) return 'sand'; // (la carrière : le cheval n'y broute pas, les pas sonnent sur le sable)
     return (w.dirtAt?.(p.x, p.z) ?? 0) > 0.5 ? 'dirt' : 'grass';
   }
@@ -1053,11 +1059,18 @@ export class Game {
     }
     this.weatherKey = null;
     this.updateWeather();
-    this.player.spawn(0, -6);
-    this.rig.yaw = Math.PI;
+    // (en voyage, on peut arriver ailleurs que devant le gîte : sur la plage, face à la mer)
+    const arrival = placeId === this.profile.home ? null : PLACES[placeId].arrival;
+    const { x, z, turn } = arrival ?? { x: 0, z: -6, turn: Math.PI };
+    this.player.spawn(x, z);
+    this.player.heading = turn;
+    this.rig.yaw = turn;
+    if (arrival && !opts.keepView) this.rig.pitch = ARRIVAL_PITCH;
     this.rig.reset();
+    // (les animaux du voyage descendent avec toi : un peu devant, sur le côté)
+    const beside = arrival && { x: x + Math.sin(turn) * 3.4 - Math.cos(turn) * 1.8, z: z + Math.cos(turn) * 3.4 + Math.sin(turn) * 1.8 };
     for (const a of this.profile.animals) {
-      if (a.location === placeId) this.spawnEntity(a);
+      if (a.location === placeId) this.spawnEntity(a, a.following && !a.pos ? beside : null);
     }
     this.venue.onPlaceLoaded(); // un concours ici aujourd'hui ? on installe le site
     this.farmCar?.park(); // 🚗
@@ -1745,7 +1758,7 @@ export class Game {
     this.groundwork.update(dt); // 🐴 (tes bras, sa longe, le bruit de ses sabots)
     this.interiors.update(dt);
     this.tracks.update(wdt, entities);
-    updateTread(this.player); // 🌿 l'herbe s'écarte sous les pas
+    updateTread(this.player, entities); // 🌿 l'herbe s'écarte sous les pas, et se couche sous les bêtes
     this.rideFeel.draw(wdt); // 🐎 la poussière des sabots
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients

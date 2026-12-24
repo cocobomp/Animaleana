@@ -72,7 +72,7 @@ describe('les ombres sur téléphone', () => {
     const scene = new THREE.Scene().add(farm, arena, horse);
     let drawn = [];
     const shadowMap = { render: () => { drawn = [farm, arena, horse].map((o) => o.visible); } };
-    new StillShadows({ shadowMap }, { group: farm, sun: { shadow: { mapSize: new THREE.Vector2() } } });
+    new StillShadows({ shadowMap }, { group: farm, sun: new THREE.DirectionalLight() });
     shadowMap.needsUpdate = true;
     shadowMap.render([], scene, null);
     expect(drawn).toEqual([true, true, false]);

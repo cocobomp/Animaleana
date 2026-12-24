@@ -1,7 +1,7 @@
 // 🐴 Quoi de neuf ? Les nouveautés du cheval, montrées une fois aux parties déjà commencées (une nouvelle partie les
 // découvre avec l'histoire de son premier cheval) ; on les revoit toutes dans ❓ Aide. Chaque ligne dit où les trouver.
 // La fenêtre ne montre que celles venues depuis la dernière liste vue (since : le numéro de leur liste ; au plus les
-// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Dix listes : jusqu'à six
+// RECENT_LISTS dernières listes et MAX_LINES lignes) : une courte liste, pas un mur de texte. (Dix listes : jusqu'à sept
 // versions en une nuit ; avec moins, une partie ne voyait jamais les croisements de races.)
 
 import { h } from './dom.js';
@@ -10,9 +10,16 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval28';
+export const NEWS_ID = 'cheval29';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🚗', key: 'town', since: 29 }, // sa voiture dans la cour, la route, la rue, avec ses chiens et ses chats
+  { icon: '🛍️', key: 'petMarket', since: 29 }, // la grande animalerie : essayer avant d'acheter, jouets, gamelles, médailles
+  { icon: '🐄', key: 'aliveHerd', since: 29, look: true }, // yeux qui clignent, pas du troupeau, robes à la distance du jeu
+  { icon: '🌲', key: 'realTrees', since: 29, look: true }, // sapins, essences de chaque pays, herbes hautes
+  { icon: '🗺️', key: 'realLands', since: 29, look: true }, // mer, montagnes, un repère dans chaque direction de chaque lieu
+  { icon: '🚶', key: 'realWalk', since: 29, look: true }, // le personnage vu de dos : posture, marche, cheveux, tissu
+  { icon: '🩺', key: 'vetTools', since: 29, look: true }, // le cabinet du vétérinaire, ses outils tenus par la main
   { icon: '🛋️', key: 'homeInside', since: 28, look: true }, // la maison meublée, le plafond de bois, le refuge et la clinique
   { icon: '🧽', key: 'careTools', since: 28, look: true }, // éponge, brosse, étrille, cure-pied ; dessous du sabot, onglons
   { icon: '🥕', key: 'careTreats', since: 28, look: true }, // carotte, maïs, chou, pomme, sardine ; petits objets des soins

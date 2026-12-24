@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { measureFor, slowmoFor, COUNT_SECONDS } from '../../sim/vetExam.js';
 import { t } from '../../i18n.js';
 import { gumBlanch } from './vetZones.js';
-import { attachAt } from './vetProps.js';
+import { holdLamp, holdLens, holdStetho, holdThermo } from './vetHolds.js';
 import { WALK_GESTURES } from './vetWalk.js';
 import { reducedMotion } from '../../ui/dom.js';
 
@@ -24,9 +24,11 @@ const CLOSE_AFTER = 1.1;
 const RETRY_AFTER = 1.6;
 const POP_TIME = 0.35;
 const LOOK_AT_TOOL = 0.45;
-const GUM_OUT = 0.06;
-const THERMO_SIDE = 0.4;
-const THERMO_TURN = 0.5;
+const LOOK_WHILE_LISTENING = 0.25;
+/** Autour de la loupe : ce qu'on voit, et de combien on la remonte dans l'image (parts de son rayon). */
+const LENS_VIEW = 2.35;
+const LENS_LIFT = 0.75;
+const THERMO_COLD = 32; // (°C : ce qu'il montre en commençant)
 
 /** Le geste de chaque outil (et de la zone touchée). */
 export function startGesture(sc, tool, zone, p) {
@@ -53,25 +55,10 @@ export const popScale = (k) => {
   return 1 + (s + 1) * (c - 1) ** 3 + s * (c - 1) ** 2;
 };
 
-/** L'animal regarde l'outil (amt : à moitié, il tourne la tête à moitié). */
+/** L'animal regarde l'outil, ou nous (amt : à moitié, il tourne la tête à moitié). */
 function lookAt(sc, p, amt = LOOK_AT_TOOL) {
   sc.sc.mood.look = p.clone();
   sc.sc.mood.lookAmt = amt;
-}
-
-/** Hors de l'image, en haut à gauche : d'où partent le tuyau du stéthoscope, la main. */
-function offscreen(sc, from) {
-  const cam = sc.sc.camera.position;
-  return cam.clone().lerp(from, 0.55).add(new THREE.Vector3(-sc.bh * 0.9, sc.bh * 1.2, 0));
-}
-
-function placeStetho(sc, zone) {
-  const s = sc.surface(zone);
-  const st = sc.props.stetho;
-  st.group.visible = true;
-  st.place(s.point, s.normal, offscreen(sc, s.point));
-  lookAt(sc, s.point, 0.25);
-  return s.point;
 }
 
 // ---------------------------------------------------------------- 🩺 compter le cœur
@@ -79,7 +66,7 @@ function placeStetho(sc, zone) {
 const count = {
   start(sc) {
     sc.frameZone('heart', 1.5);
-    placeStetho(sc, 'heart');
+    lookAt(sc, holdStetho(sc, 'heart'), LOOK_WHILE_LISTENING);
     const slow = sc.cs.slowmo ?? slowmoFor(sc.cs.heart); // ralenti selon le rythme : jamais plus de ~2 taps par seconde
     Object.assign(sc.g, { started: null, taps: 0, beatT0: sc.time, period: 60 / (sc.cs.heart / slow), lastBeat: -1, slow, ended: false });
     sc.hint(t(slow > 1 ? 'vx_h_countReadySlow' : 'vx_h_countReady'));
@@ -139,7 +126,7 @@ function recount(sc) {
 const listen = {
   start(sc, zone) {
     sc.frameZone(zone, 1.6);
-    placeStetho(sc, zone);
+    lookAt(sc, holdStetho(sc, zone), LOOK_WHILE_LISTENING);
     Object.assign(sc.g, { sound: zone === 'lungs' ? sc.cs.lungs : sc.cs.gut, next: 0 });
     sc.hint(t('vx_h_listening'));
   },
@@ -168,8 +155,9 @@ const thermo = {
   start(sc) {
     sc.frameZone('rump', 1.5);
     const p = sc.spot('rump');
-    sc.g.at = p;
-    sc.props.thermo.group.visible = true;
+    lookAt(sc, sc.sc.camera.position);
+    sc.props.thermo.show(null);
+    holdThermo(sc, 0);
     sc.sc.mood.annoyed = 0.5; // (surpris : les oreilles en arrière un instant)
     sc.addFx(p, { emoji: '😳', size: 26, vy: -30, life: 1, dy: -sc.bh * 40 });
     sc.hint(t('vx_h_thermoWait'));
@@ -177,20 +165,16 @@ const thermo = {
   update(sc) {
     const g = sc.g;
     const k = sc.time - g.t0;
-    const s = sc.props.thermo.size;
-    // Il glisse sous la queue, en douceur, de notre côté (sinon la queue le cache), le corps tourné vers nous.
-    const into = easeInOut(k / THERMO_SLIDE);
-    const th = sc.props.thermo.group;
-    th.position.copy(g.at).add(new THREE.Vector3(-s * (0.5 - into * 0.45), 0, sc.bh * THERMO_SIDE));
-    th.rotation.set(0, THERMO_TURN, 0.12);
+    holdThermo(sc, easeInOut(k / THERMO_SLIDE));
     if (g.beeped) {
       if (k >= THERMO_TIME + CLOSE_AFTER) sc.idle();
       return;
     }
+    if (k > THERMO_SLIDE) sc.props.thermo.show(THREE.MathUtils.lerp(THERMO_COLD, sc.cs.temp, easeInOut((k - THERMO_SLIDE) / (THERMO_TIME - THERMO_SLIDE))));
     if (k < THERMO_TIME) return;
     g.beeped = true;
     sc.sound('beep');
-    sc.addFx(th.position.clone().add(new THREE.Vector3(-s * 0.6, s * 0.3, 0)), { text: t('vx_beep'), color: '#2f6fb0', size: 20, vy: -24, life: 1 });
+    sc.addFx(sc.props.thermo.group.position, { text: t('vx_beep'), color: '#2f6fb0', size: 20, vy: -24, life: 1, dx: -40, dy: -40 });
     sc.measure('temp');
   },
 };
@@ -200,17 +184,13 @@ const thermo = {
 const lens = {
   start(sc, zone) {
     sc.frameZone(zone, zone === 'back' ? 0.9 : 0.55);
-    sc.props.light.group.visible = true;
+    if (zone === 'eye') lookAt(sc, sc.sc.camera.position);
     sc.hint(t(`vx_h_look_${measureFor('light', zone)}`, { name: sc.a.name }));
   },
   update(sc) {
     const g = sc.g;
     const k = sc.time - g.t0;
-    const at = sc.spot(g.zone);
-    const from = at.clone().add(new THREE.Vector3(sc.bh * 0.35, sc.bh * 0.25, sc.bh * 0.55));
-    const on = Math.min(easeInOut(k / LENS_FADE), easeInOut((LENS_TIME + 0.6 - k) / LENS_FADE));
-    sc.props.light.aim(from, at, on);
-    if (g.zone === 'eye') lookAt(sc, from, 0.3);
+    holdLamp(sc, g.zone, easeInOut(k / LENS_FADE), easeInOut((LENS_TIME + 0.6 - k) / LENS_FADE));
     if (!g.done && k >= LENS_TIME * 0.6) {
       g.done = true;
       sc.measure(measureFor('light', g.zone));
@@ -223,12 +203,9 @@ const lens = {
 
 const mouth = {
   start(sc) {
-    sc.frameZone('mouth', 0.5);
     const gv = sc.props.gum;
-    gv.group.visible = true;
-    // (posée sur la tête : elle la suit quand il bouge)
-    attachAt(sc.sc.model.head ?? sc.sc.holder, gv.group, sc.spot('mouth').add(new THREE.Vector3(0, 0, sc.bh * GUM_OUT)));
-    sc.g.inv = gv.group.scale.x;
+    sc.frameZone('mouth', (gv.size * LENS_VIEW) / sc.bh, gv.size * LENS_LIFT);
+    sc.g.at = sc.spot('mouth');
     gv.setBlanch(0);
     Object.assign(sc.g, { press: null, release: null, done: false });
     sc.measure('gums');
@@ -263,7 +240,7 @@ const mouth = {
     const g = sc.g;
     const gv = sc.props.gum;
     const pop = reducedMotion() ? 1 : popScale((sc.time - g.t0) / POP_TIME);
-    gv.group.scale.setScalar(g.inv * Math.max(0.01, pop));
+    holdLens(sc, g.at, Math.max(0.01, pop));
     if (g.press !== null) gv.setBlanch(easeInOut((sc.time - g.press) / PRESS_FADE_IN));
     else if (g.release !== null) gv.setBlanch(gumBlanch(sc.time - g.release, sc.cs.crt));
   },
@@ -305,10 +282,11 @@ const palp = {
     const zone = sc.zoneAt(sc.pointer, 'palpate');
     if (zone !== g.zone) {
       Object.assign(g, { zone, held: 0, done: false });
-      if (zone) sc.showHand(zone);
-      else sc.hand?.removeFromParent();
+      if (!zone) sc.hand.hide();
     }
-    if (!zone || g.done) return;
+    if (!zone) return;
+    sc.palm(zone, sc.pointer, dt);
+    if (g.done) return;
     g.held += dt;
     if (g.held < PALP_HOLD) return;
     g.done = true;

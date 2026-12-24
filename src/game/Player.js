@@ -198,7 +198,7 @@ export class Player {
     }
     // Avec la bombe, les mèches sont rentrées dessous (coiffure « sous un chapeau ») : les boucles ne
     // traversent plus la coque.
-    this.avatar = buildAvatar(this.helmet ? { ...look, helmet: true } : look);
+    this.avatar = buildAvatar({ ...look, isPlayer: true, ...(this.helmet ? { helmet: true } : {}) });
     this.avatar.onBody = () => { // (personnage réaliste arrivé après coup : la bombe sur son vrai crâne, en selle à sa taille)
       if (this.helmet) this.wearHelmet();
       if (this.mount) this.seat();
@@ -1042,6 +1042,7 @@ export class Player {
     const st = this.ride0;
     st.gait = this.rideGait;
     st.phase = phase;
+    st.speed = this.speed; // (à l'arrêt, le bassin ne bouge plus : avatarSeat.js)
     // (en balade libre, on se lève au trot seulement en trottant enlevé — le bouton ⬆️ en rythme ; sinon assis ; en
     // voyage à cheval, postAuto : le cavalier trotte enlevé tout seul, comme avant)
     if (this.canPost !== undefined) st.posting = this.canPost && (this.gaitEnabled === false || this.auto || this.postAuto ? true : !!this.postingNow);
@@ -1071,7 +1072,7 @@ export class Player {
     updateAvatarLife(this.avatar, dt, o);
     this.placeCrate();
     // Un pied se pose à chaque demi-tour de la marche : bruit de pas (onStep est branché par Game).
-    const k = Math.floor(this.phase / Math.PI);
+    const k = Math.floor((this.phase + (this.avatar.gait?.off ?? 0)) / Math.PI);
     if (k !== this.stepK) {
       if (this.stepK !== undefined && this.speed > 0.6) this.onStep?.(this.speed > 4.5, false);
       this.stepK = k;

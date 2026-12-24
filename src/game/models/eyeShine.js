@@ -13,8 +13,11 @@ export const eyeShineF = (k = '1.0') => /* glsl */ `
   vec3 eW = normalize(vec3(-0.36, 0.4, 0.84));
   vec3 eWx = normalize(cross(eW, vec3(0.0, 1.0, 0.0)));
   vec3 eWy = cross(eWx, eW);
-  float wx = dot(eR, eWx) / 0.17;
-  float wy = dot(eR, eWy) / 0.13;
+  // (de loin, la fenêtre reste large d'un gros pixel : l'œil garde son éclat à 5 m au lieu d'un point noir)
+  float ex = dot(eR, eWx);
+  float ey = dot(eR, eWy);
+  float wx = ex / max(0.17, 0.8 * fwidth(ex));
+  float wy = ey / max(0.13, 0.8 * fwidth(ey));
   float g1 = (1.0 - smoothstep(0.4, 1.0, length(vec2(wx, wy)))) * step(0.0, dot(eR, eW));
   float g2 = smoothstep(0.991, 0.997, dot(eR, normalize(vec3(0.34, -0.3, 0.89))));
   float sky = smoothstep(-0.1, 0.7, eR.y);

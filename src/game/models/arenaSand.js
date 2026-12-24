@@ -10,6 +10,7 @@ import { snowMap, SNOW_FIELD, SNOW_WHITE } from '../groundSnow.js';
 import { ARENA_TEX, sharedTexture } from '../textureAssets.js';
 import { terrainDetail } from '../textures.js';
 import { calmWetGlare } from '../wetGlare.js';
+import { WET_GROUND } from '../wetGround.js';
 
 // Taille d'un carreau de la photo (m), et de sa seconde lecture, tournée.
 const TILE = 3;
@@ -45,7 +46,9 @@ varying vec2 vIn;
 vec2 aSlope;
 float aSnow;
 float aPool;
-${SNOW_FIELD}`)
+vec2 aSoaked;
+${SNOW_FIELD}
+${WET_GROUND}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 {
   vec4 mid = texture2D(terrainDetail, snowDetailUv(vAt));
@@ -87,21 +90,24 @@ ${SNOW_FIELD}`)
   col *= mix(vec3(1.0), vec3(0.8, 0.77, 0.73), track * 0.7);
   col *= mix(vec3(1.0), vec3(0.6, 0.57, 0.54), damp * 0.8);
   // Pluie : le sable fonce, l'eau reste dans les creux.
-  float low = (0.5 - s.a) * 0.5 + (0.5 - mid.g) * 1.3 + track * 0.12;
-  aPool = smoothstep(0.12, 0.17, low + gWet * 0.22 - 0.16) * smoothstep(0.35, 0.8, gWet);
-  col *= 1.0 - gWet * 0.42;
-  col = mix(col, col * 0.55, aPool);
-  // Neige : des plaques, piétinées au milieu et sur la piste ; le sable remonte dans les empreintes.
-  float field = snowField(gSnow, mid, wide, texture2D(tSnowMap, snowMapUv(vAt))) - 0.2 - track * 0.2 + damp * 0.25 + (s.a - 0.5) * 0.75 + (fray.g - 0.5) * 0.35;
+  aSoaked = wetGround(gWet, (0.5 - s.a) * 0.3 + (0.47 - mid.g) * 1.3 + (0.47 - wide.g) * 0.7 + track * 0.16);
+  aPool = aSoaked.y;
+  col *= wetTone(aSoaked);
+  // Neige : des plaques, piétinées au milieu et sur la piste. Dans une empreinte elle est tassée, grise et mêlée de sable ;
+  // le sable n'y perce que là où la couche est mince.
+  float bed = snowField(gSnow, mid, wide, texture2D(tSnowMap, snowMapUv(vAt))) - 0.2 - track * 0.2 + damp * 0.25 + (fray.g - 0.5) * 0.35;
+  float hoof = smoothstep(0.46, 0.24, s.a);
+  float field = bed + (s.a - 0.5) * mix(0.75, 0.15, smoothstep(-0.12, 0.12, bed));
   aSnow = smoothstep(-0.05, 0.12, field) * step(0.02, gSnow);
   float melt = smoothstep(-0.3, 0.0, field) * step(0.02, gSnow);
   col = mix(col, col * 0.74, melt);
-  col = mix(col, ${SNOW_WHITE} * (0.8 + 0.2 * l), aSnow);
-  aSlope = slope * (1.0 - aPool) * mix(1.0, 0.6, aSnow);
+  vec3 packed = mix(${SNOW_WHITE} * vec3(0.66, 0.69, 0.73), col, 0.08 + 0.3 * smoothstep(0.5, 0.75, fray.b));
+  col = mix(col, mix(${SNOW_WHITE} * (0.8 + 0.2 * l), packed, hoof * 0.8), aSnow);
+  aSlope = slope * (1.0 - aPool) * mix(1.0, 0.85, aSnow);
   diffuseColor.rgb = col;
 }`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(mix(1.0, 0.7, gWet), 0.6, aSnow);
+roughnessFactor = mix(mix(1.0, 0.6, aSoaked.x), 0.6, aSnow);
 roughnessFactor = mix(roughnessFactor, 0.08, aPool * (1.0 - aSnow));`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
@@ -124,6 +130,6 @@ export function arenaSandMaterial(color, { w, d, raked = 0.3, ...extra }) {
     arenaShader(sh, { size: new THREE.Vector2(w, d), raked, mean: ARENA_TEX.mean, textures });
     calmWetGlare(sh, 'aPool');
   };
-  m.customProgramCacheKey = () => 'arena-sand';
+  m.customProgramCacheKey = () => 'arena-sand-v2';
   return m;
 }

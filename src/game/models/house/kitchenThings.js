@@ -8,7 +8,7 @@ import { TintBatch, faceted, pillow, roundBox, turned } from '../tintKit.js';
 
 const TOP = 1.08; // (m) le plan de travail
 const WALL = -3.4; // la face du mur du fond
-export const SINK_X = 1.62;
+const SINK_X = 1.62;
 export const STOVE_X = 3.86;
 const STEEL = 0xb9bec0;
 const IRON = 0x2a2b2c;

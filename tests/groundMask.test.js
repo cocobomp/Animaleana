@@ -36,7 +36,8 @@ describe('la carte fine du sol', () => {
   it('les roues creusent deux ornières le long du chemin, plus sombres que son milieu', () => {
     const w = fakeWorld({ path: 0.8 });
     // (loin de la boucle de la cour ; moyenne sur la longueur : elles s'effacent par endroits)
-    w.paths = [{ x0: 60, z0: 0, x1: 60, z1: 60 }];
+    // (le monde donne aussi la distance au milieu du chemin : les ornières le suivent, même quand il serpente)
+    w.groundParts = (x) => ({ yard: 0, apron: 0, path: 0.8, lane: Math.abs(x - 60) });
     const toneAt = (dx) => {
       let sum = 0;
       for (let z = 5; z < 55; z++) sum += groundSample(w, 60 + dx, z).tone;

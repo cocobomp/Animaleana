@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 import { OFF_GROUND } from '../groundShade.js';
-import { CALM_SURFACE, paintSurface, reliefSurface, ROUGH_SURFACE, surfaceHead, surfaceUniforms } from './facadeSurface.js';
+import { calmSurface, paintSurface, reliefSurface, roughSurface, surfaceHead, surfaceUniforms } from './facadeSurface.js';
 import { shadeBounce } from './shadeBounce.js';
 
 const PATINA_SIZE = 6; // (m) : une répétition de la patine
@@ -153,9 +153,9 @@ export function drawFacade(sh, o) {
     .replace('#include <worldpos_vertex>', VERTEX_WORLD);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', FRAGMENT_HEAD + surfaceHead(o))
-    .replace('#include <lights_fragment_end>', shadeBounce('smoothstep(0.75, 0.35, abs(vFacadeN.y))', `(1.0 - ${f(SHADE.ambient)} * vWall.x)`) + CALM_SURFACE)
+    .replace('#include <lights_fragment_end>', shadeBounce('smoothstep(0.75, 0.35, abs(vFacadeN.y))', `(1.0 - ${f(SHADE.ambient)} * vWall.x)`) + calmSurface(o))
     .replace('#include <map_fragment>', paint(o))
-    .replace('#include <roughnessmap_fragment>', ROUGH_SURFACE);
+    .replace('#include <roughnessmap_fragment>', roughSurface(o));
   if (o.relief) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', reliefSurface(o));
   // (un toit voit tout le ciel : l'ombre bleue et sombre du sol au pied d'un mur n'est pas pour lui)
   if (o.isRoof) sh.fragmentShader = OFF_GROUND + sh.fragmentShader;

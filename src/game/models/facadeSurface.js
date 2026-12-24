@@ -13,7 +13,10 @@ const SNOW_FILLS = 0.5;
 const SOAKED = { color: 0.55, roughness: 0.42, share: 0.85 };
 // Un ciel de pluie ne blanchit pas un toit (comme wetGlare.js) : part des reflets gardée, clarté dont ils s'approchent au plus.
 const GLARE = { kept: 0.4, brightest: 0.16 };
+// Rugosité au moins, à sec. Un toit est mat : ses pièces diffèrent peu (varies), et il perd une part du reflet du soleil
+// (sunLost) : au soleil bas, sans cela, il blanchit et l'on n'en voit plus les tuiles.
 const LEAST_ROUGH = 0.25;
+const ROOF = { varies: 0.16, leastRough: 0.75, sunLost: 0.5 };
 
 const f = (v) => v.toFixed(3);
 
@@ -35,7 +38,7 @@ vec3 fNr = vec3(0.5);`;
 const roofSurface = ({ courses: { rows, cols } }) => `
     float fLine = floor((1.0 - fract(fUv.y)) * ${f(rows)});
     float fPiece = fHash(vec2(floor(fUv.x * ${f(cols)} + mod(fLine, 2.0) * 0.5), fLine + floor(fUv.y) * 37.0) + 3.1);
-    fRough = (fPiece - 0.5) * 0.34 + fTone * 0.3 + (1.0 - fLum) * 0.15 + 0.25 * fCrust + 0.2 * fMoss;
+    fRough = (fPiece - 0.5) * ${f(ROOF.varies)} + fTone * 0.3 + (1.0 - fLum) * 0.15 + 0.25 * fCrust + 0.2 * fMoss;
     fSoak = 1.0 - 0.6 * fMoss;`;
 
 /** Un mur : mat dans ses creux, sa mousse et sa terre ; l'eau suit les coulures, tient au pied et sur les rebords, pas à l'abri. */
@@ -61,19 +64,25 @@ export const paintSurface = (o) => `
   }`;
 
 /** Après roughnessmap_fragment. */
-export const ROUGH_SURFACE = `#include <roughnessmap_fragment>
-roughnessFactor = mix(clamp(roughnessFactor + fRough, ${f(LEAST_ROUGH)}, 1.0), ${f(SOAKED.roughness)}, fSoak * ${f(SOAKED.share)});`;
+export const roughSurface = ({ isRoof }) => `#include <roughnessmap_fragment>
+if (uFine > 0.0) roughnessFactor = mix(clamp(roughnessFactor + fRough, ${f(isRoof ? ROOF.leastRough : LEAST_ROUGH)}, 1.0), ${f(SOAKED.roughness)}, fSoak * ${f(SOAKED.share)});`;
 
-/** Après normal_fragment_maps. rotate : la photo est tournée, son relief aussi ; une boiserie suit le fil de chaque planche. */
+/**
+ * Après normal_fragment_maps. Le bardage (rotate) garde ses pentes vers le haut et le bas : ses biseaux prennent le ciel et ses
+ * fentes restent sombres, sur les quatre murs et à l'ombre. Une boiserie, elle, suit le fil de chaque planche.
+ */
 export const reliefSurface = ({ rotate, isGrained, isPacked, isRoof }) => `#include <normal_fragment_maps>
 if (fNear > 0.0) {
-  vec2 nm = (${isPacked ? 'fNr.xy' : 'textureGrad(tRelief, fUv, fGx, fGy).xy'} * 2.0 - 1.0) * uForce * fNear;${isRoof ? '' : `
-  nm *= 1.0 - smoothstep(0.0, ${f(SNOW_FILLS)}, uSnowTop) * step(0.7, vFacadeN.y);`}${isGrained && !rotate ? '\n  if (vWall.z > 0.5) nm = nm.yx;' : ''}
-  normal = normalize(normal + (viewMatrix * vec4(${rotate ? 'fB * nm.x + fT * nm.y' : 'fT * nm.x + fB * nm.y'}, 0.0)).xyz);
+  vec2 nm = ${isPacked ? 'fNr.xy' : 'textureGrad(tRelief, fUv, fGx, fGy).xy'} * 2.0 - 1.0;
+  float fHeld = fNear${isRoof ? '' : ` * (1.0 - smoothstep(0.0, ${f(SNOW_FILLS)}, uSnowTop) * step(0.7, vFacadeN.y))`};
+  float fFlat = sqrt(max(0.0, 1.0 - dot(nm, nm)));
+  nm *= uForce * fHeld;${isGrained && !rotate ? '\n  if (vWall.z > 0.5) nm = nm.yx;' : ''}
+  normal = normalize(normal * mix(1.0, fFlat, fHeld) + (viewMatrix * vec4(fT * nm.x + fB * nm.y, 0.0)).xyz);
 }`;
 
-/** Après lights_fragment_end : l'eau renvoie un ciel gris, jamais un ciel blanc. */
-export const CALM_SURFACE = `
+/** Après lights_fragment_end : un toit sec calme le soleil ; l'eau renvoie un ciel gris, jamais un ciel blanc. */
+export const calmSurface = ({ isRoof }) => `${isRoof ? `
+reflectedLight.directSpecular *= 1.0 - ${f(ROOF.sunLost)} * uFine * (1.0 - fSoak);` : ''}
 if (fSoak > 0.0) {
   float fKept = mix(1.0, ${f(GLARE.kept)}, fSoak);
   float fLit = luminance(reflectedLight.indirectSpecular + reflectedLight.directSpecular) * fKept + 1e-4;

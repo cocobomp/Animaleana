@@ -51,17 +51,23 @@ describe('le relief des façades', () => {
     for (const kind of Object.keys(BUILDING_TEX)) expect(compiled(facade.facadeMaterial(kind, RED)).fragmentShader, kind).toContain('uniform sampler2D tRelief;');
   });
 
-  it('tourne avec sa photo, et suit le fil de chaque planche peinte', () => {
-    expect(compiled(facade.facadeMaterial('siding', RED)).fragmentShader).toContain('fT * nm.x + fB * nm.y');
-    expect(compiled(facade.facadeMaterial('siding', RED, { rotate: true })).fragmentShader).toContain('fB * nm.x + fT * nm.y');
-    expect(compiled(facade.facadeMaterial('paint', RED)).fragmentShader).toContain('if (vWall.z > 0.5) nm = nm.yx;');
+  it('tourne les biseaux du bardage vers le ciel, planches debout ou couchées, et suit le fil de chaque planche peinte', () => {
+    const FOLLOWS_GRAIN = 'if (vWall.z > 0.5) nm = nm.yx;';
+    for (const rotate of [false, true]) expect(compiled(facade.facadeMaterial('siding', RED, { rotate })).fragmentShader).not.toContain(FOLLOWS_GRAIN);
+    expect(compiled(facade.facadeMaterial('paint', RED)).fragmentShader).toContain(FOLLOWS_GRAIN);
   });
 
   it('la neige comble les pavés ; un toit garde son relief là où la sienne ne tient pas', () => {
     const cobble = compiled(facade.facadeMaterial('cobble', RED));
     expect(cobble.uniforms.uSnowTop).toBe(gfx.snowTop);
-    expect(cobble.fragmentShader).toContain('nm *= 1.0 - smoothstep(0.0, 0.500, uSnowTop)');
+    expect(cobble.fragmentShader).toContain('fHeld = fNear * (1.0 - smoothstep(0.0, 0.500, uSnowTop)');
     expect(compiled(facade.facadeMaterial('slate', RED)).fragmentShader).not.toContain('uSnowTop');
+  });
+
+  it('un toit sec reste mat au soleil bas, un mur garde ses reflets', () => {
+    const LESS_SUN = 'reflectedLight.directSpecular *= 1.0 - 0.500 * uFine * (1.0 - fSoak);';
+    expect(compiled(facade.facadeMaterial('tiles', RED)).fragmentShader).toContain(LESS_SUN);
+    expect(compiled(facade.facadeMaterial('stone', RED)).fragmentShader).not.toContain(LESS_SUN);
   });
 
   it("s'éteint avec les effets fins : rien n'est calculé à zéro", () => {

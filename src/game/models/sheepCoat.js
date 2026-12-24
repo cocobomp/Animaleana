@@ -14,7 +14,9 @@
 import * as THREE from 'three';
 
 import { isHigh } from '../gfx.js';
+import { ruminantTrim } from './coatFeatures.js';
 import { addFarCoat, withFringe } from './farCoat.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { HOOF_CLEFT } from './ruminantHooves.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
@@ -28,6 +30,7 @@ const SHEEP_LOOK = ruminantLookUniforms('sheep');
 /** Uniformes d'un mouton (partagés par sa matière, son ombre et leurs clones). */
 export function makeSheepUniforms() {
   return {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     sWool: { value: new THREE.Color(0xeee6d6) },
@@ -225,6 +228,7 @@ float sHashF(vec3 p) {
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
+${OWN_MARKS_F}
 float sNoise(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
@@ -311,6 +315,9 @@ const COLOR_F = /* glsl */ `
   }
   float sh = sState.x * wool;
   vec3 wc = sWool;
+  // (la tête et les membres du gabarit : la laine qui les couvre en fait partie)
+  float ownHead = smoothstep(0.3, 0.7, vSMask.y);
+  ${ownMarksCall(['wc', 'skin'], 'p', 'vec4(ownHead * smoothstep(0.068, 0.078, abs(p.x)), 0.0, ownHead, smoothstep(0.3, 0.7, vSMask.z))')}
   // Boucles : creux plus sombres et plus chauds (suint), bout des mèches plus clair ; salissures par grandes plages, le
   // dessous plus terreux que le dos.
   sWoolS = mix(0.8, 1.0, sTuft.z) * (1.0 + 0.35 * sWoolK.x) * wool * (1.0 - 0.75 * sh);
@@ -404,8 +411,9 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
     addFarCoat(sh, { species: 'sheep', slot: FAR_SLOT, puff: 'sheepPuffW * (1.0 - sState.x)' });
+    sh.fragmentShader = ruminantTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v12${fine ? '-fine' : ''}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v13${fine ? '-fine' : ''}${ruminantTrim.keyOf(uniforms)}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

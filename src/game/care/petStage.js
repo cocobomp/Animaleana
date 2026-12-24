@@ -79,10 +79,10 @@ export function skinPoints(mesh, step = 1) {
 
 export class PetStage extends CareStage {
   /** Le double, plus ses accessoires du salon et sa coupe du moment (comme dans le jeu). */
-  build(o) {
+  seat(o) {
     this.species = o.a?.species ?? 'dog';
     this.pst = {}; // état passé à l'animation du modèle (voir life)
-    super.build(o);
+    super.seat(o);
     const md = this.model;
     // Les couches de poil du chat (maine coon, persan…) de près : c'est un gros plan.
     if (this.species === 'cat') md.setLod?.(0, true);
@@ -103,6 +103,15 @@ export class PetStage extends CareStage {
       });
     }
     this.extra = { chew: 0, nuzzle: 0, flinch: 0, jaw: 0 };
+  }
+
+  unseat() {
+    const drop = super.unseat();
+    const { accessories } = this;
+    return () => {
+      removeAccessories(accessories);
+      drop();
+    };
   }
 
   /** Pose de repos de l'espèce (repères, vignettes). */

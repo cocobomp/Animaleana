@@ -117,6 +117,14 @@ describe('l\'animal qui arrive', () => {
     expect(other.sig).not.toBe(animalThumbSpec(a).sig);
   });
 
+  it('avec une tache ou un œil à lui, sa vignette n\'est plus celle du catalogue', () => {
+    const plain = createAnimal({ species: 'dog', breed: 'beagle', sex: 'f', day: 4 });
+    expect(animalThumbSpec(plain).look).toBeUndefined();
+    const marks = [{ zone: 'ear', side: 'left', color: 0x222222, size: 'm' }];
+    expect(animalThumbSpec({ ...plain, look: { ...plain.look, marks } }).look.marks).toEqual(marks);
+    expect(animalThumbSpec({ ...plain, look: { ...plain.look, eye2: 0x6fb6e8, isOwnCoat: true } }).look.eye2).toBe(0x6fb6e8);
+  });
+
   it('venu gratuitement, il ne rapporte rien', () => {
     expect(salePrice({ ...pet(), paid: 0 })).toBe(0);
     expect(salePrice({ ...pet(), paid: 120 })).toBeGreaterThan(0);
@@ -133,16 +141,15 @@ describe('l\'envoi', () => {
     expect(photoPetAvailable(undefined)).toBe(false);
   });
 
-  it('son bouton : la première vignette de l\'animalerie, et une touche du bâtiment ; aucun des deux dans l\'appli', () => {
+  it('son bouton : la première vignette de l\'animalerie, et une touche du bâtiment, sur le site comme dans l\'appli', () => {
     installFakeDom({ width: 390, height: 844 });
     const ui = { game: {} };
     const site = globalThis.location;
-    globalThis.location = { protocol: 'https:' };
-    const [own, cross] = crossStrip(ui, 'dog', photoPetCard(ui)).children;
-    expect([own.textContent, cross.textContent].map((s) => s.includes(t('pp_card')))).toEqual([true, false]);
-    globalThis.location = { protocol: 'capacitor:' };
-    expect(photoPetCard(ui)).toBeNull();
-    expect(crossStrip(ui, 'dog', null).children[0].textContent).toContain(t('cross_card'));
+    for (const protocol of ['https:', 'capacitor:']) {
+      globalThis.location = { protocol };
+      const [own, cross] = crossStrip(ui, 'dog', photoPetCard(ui)).children;
+      expect([own.textContent, cross.textContent].map((s) => s.includes(t('pp_card'))), protocol).toEqual([true, false]);
+    }
     globalThis.location = site;
     const ids = buildingActions('petshop', { home: true, hour: 14 }).map((x) => x.id);
     expect(ids.slice(0, 2)).toEqual(['shop', 'photoPet']);

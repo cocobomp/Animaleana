@@ -86,7 +86,7 @@ export class CastBlobs {
     const room = game.interiors?.inside ? game.interiors.view : null;
     for (const e of animalsOf(game)) {
       // (en voiture, il est dans le repère de la voiture ; de la pièce, on ne voit pas ceux du dehors)
-      if (e.inside || e.isAboard || !e.root.visible || room?.hides(e)) continue;
+      if (e.inside || e.isAboard || e.isComing || !e.root.visible || room?.hides(e)) continue;
       const len = e.data.look.bodyLen * e.scale * TRUNK_TO_BODY;
       out.push({ kind: e.data.species, root: e.root, anchor: e.root, model: e.model, position: e.position, heading: e.heading, len, height: len * ANIMAL.height, thick: len * ANIMAL.thick });
     }

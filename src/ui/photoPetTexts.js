@@ -2,7 +2,7 @@
 
 export const PHOTO_PET_FR = {
   pp_card: 'Mon vrai animal',
-  pp_cardHint: 'Avec sa photo',
+  pp_cardHint: 'Avec ses vraies taches',
   pp_title: 'Mon vrai animal',
   pp_intro: 'Choisis une photo où on le voit bien, en entier si possible.',
   pp_privacy: 'Seulement ton animal, sans personne dessus. La photo est regardée quelques secondes sur Internet, puis oubliée : personne ne la garde.',
@@ -43,7 +43,7 @@ export const PHOTO_PET_FR = {
 
 export const PHOTO_PET_EN = {
   pp_card: 'My real pet',
-  pp_cardHint: 'From a photo',
+  pp_cardHint: 'With its own markings',
   pp_title: 'My real pet',
   pp_intro: 'Choose a photo where you can see it well, all of it if possible.',
   pp_privacy: 'Only your pet, with nobody in the picture. The photo is looked at for a few seconds on the internet, then forgotten: nobody keeps it.',

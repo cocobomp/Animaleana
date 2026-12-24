@@ -73,6 +73,11 @@ export class ImageFinish {
     };
   }
 
+  /** Où la scène est dessinée avant la finition (null : pas encore d'image). */
+  get sceneTarget() {
+    return this.targets?.scene ?? null;
+  }
+
   /** Les quatre passes (fabriquées à la première image). */
   passes() {
     if (this.quad) return;

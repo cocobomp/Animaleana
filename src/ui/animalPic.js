@@ -19,6 +19,9 @@ export function lookThumbSpec({ species, look, sex, stage }) {
   return { kind: 'animal', species, breed, sex, stage: stage === 'senior' ? 'adult' : stage, seed: look.seed, sig: lookSig(look), look };
 }
 
+/** Une robe à lui (« Mon vrai animal ») : ses teintes, ses taches ou ses yeux ne sont pas au catalogue. */
+const hasOwnCoat = (look) => !!look.isOwnCoat || !!look.marks?.length;
+
 /** Une apparence entière ? (une vieille fiche du carnet de famille n'a gardé que la robe : src/sim/pedigree.js) */
 const isWholeLook = (look) => Number.isFinite(look.scale);
 
@@ -30,6 +33,7 @@ export function animalThumbSpec(a) {
   if (isCross(a.look)) return lookThumbSpec({ ...a, stage: lifeStage(a) });
   const breed = getBreed(a.species, a.breed);
   if (!breed?.colors?.length || !a.look) return null;
+  if (hasOwnCoat(a.look) && isWholeLook(a.look)) return lookThumbSpec({ ...a, stage: lifeStage(a) });
   const same = (c) => c.coat === a.look.coat && (c.pattern ?? breed.pattern) === a.look.pattern;
   let ci = breed.colors.findIndex((c) => same(c) && (c.secondary ?? null) === (a.look.secondary ?? null));
   if (ci < 0) ci = breed.colors.findIndex(same);

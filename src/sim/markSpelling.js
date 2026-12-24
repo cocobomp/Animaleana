@@ -1,0 +1,74 @@
+// Retrouve un mot du vocabulaire malgré les fautes d'un enfant : écrit comme il s'entend (« keu », « vantre »), avec une
+// lettre oubliée, en trop, changée ou inversée (« blache », « nior »), ou collé à son article (« loreille »).
+
+import { WORDS } from './markVocabulary.js';
+
+/** Ce qui s'écrit de plusieurs façons et s'entend pareil (à remplacer dans cet ordre). */
+const SOUNDS = [
+  [/ch|sh/g, 'C'], [/ph/g, 'f'], [/h/g, ''], [/(.)\1/g, '$1'],
+  [/eau|au/g, 'o'], [/oi|oa/g, 'wa'], [/eil/g, 'ey'], [/ail/g, 'ay'], [/oe/g, 'e'], [/[ae]i/g, 'e'],
+  [/qu|q/g, 'k'], [/c(?=[eiy])/g, 's'], [/c/g, 'k'], [/g(?=[eiy])/g, 'j'], [/z/g, 's'],
+  [/[ae](?:n(?=[^aeiouy]|$)|m(?=[bp]))/g, 'A'], [/[iu](?:n(?=[^aeiouy]|$)|m(?=[bp]))/g, 'I'],
+  [/e$/, ''],
+];
+/** « blanc », « front », « foncer » : la dernière consonne ne s'entend pas, un enfant l'oublie ou l'ajoute. */
+const SILENT_ENDINGS = [[/[tdpcxz]$/, ''], [/er$/, 'e']];
+const GLUED_ARTICLE = /^[ldz](?=[aeiouyh])/;
+/** Les seuls mots qu'on corrige : les autres (« pas », « est », « le »…) doivent être écrits juste. */
+const FIXABLE = new Set(['zone', 'colour', 'tone', 'side', 'size', 'end', 'tip', 'mark', 'remove']);
+// Plus un mot est court, plus il ressemble à de vrais mots : il doit alors être mieux écrit.
+const MIN_SOUND = 3;
+const MIN_SWAP = 4;
+const MIN_MISSING = 5;
+const MIN_CHANGED = 7;
+
+const singular = (word) => word.replace(/s$/, '');
+
+const replaceAll = (text, rules) => rules.reduce((changed, [from, to]) => changed.replace(from, to), text);
+
+/** Les façons d'entendre un mot, avec et sans sa dernière consonne. */
+function soundsOf(word) {
+  const one = singular(word);
+  return [one, replaceAll(one, SILENT_ENDINGS)].map((text) => replaceAll(text, SOUNDS)).filter((sound) => sound.length >= MIN_SOUND);
+}
+
+const BY_SOUND = new Map();
+const BY_LETTER = new Map();
+for (const [word, { kind, isEnglish }] of WORDS) {
+  if (!FIXABLE.has(kind)) continue;
+  for (const sound of isEnglish ? [] : soundsOf(word)) if (!BY_SOUND.has(sound)) BY_SOUND.set(sound, word);
+  BY_LETTER.set(word[0], [...(BY_LETTER.get(word[0]) ?? []), word]);
+}
+
+/** Une seule faute entre les deux : deux lettres inversées, ou une lettre oubliée, en trop ou changée. */
+function isOneSlip(typed, word) {
+  let i = 0;
+  while (i < typed.length && typed[i] === word[i]) i++;
+  const [typedEnd, wordEnd] = [typed.slice(i + 1), word.slice(i + 1)];
+  if (typed.length === word.length) {
+    const isSwapped = typed[i] === word[i + 1] && typed[i + 1] === word[i] && typed.slice(i + 2) === word.slice(i + 2);
+    return isSwapped || (word.length >= MIN_CHANGED && typedEnd === wordEnd);
+  }
+  return word.length >= MIN_MISSING && (typed.slice(i) === wordEnd || typedEnd === word.slice(i));
+}
+
+function nearWord(typed) {
+  if (typed.length < MIN_SWAP) return undefined;
+  return BY_LETTER.get(typed[0])?.find((word) => isOneSlip(typed, word));
+}
+
+const soundAlike = (typed) => soundsOf(typed).map((sound) => BY_SOUND.get(sound)).find(Boolean);
+
+/** L'endroit du corps collé à son article (« loreille », « zyeux »). */
+function gluedPlace(typed) {
+  const rest = typed.replace(GLUED_ARTICLE, '');
+  if (rest === typed) return undefined;
+  const found = WORDS.get(rest) ?? WORDS.get(soundAlike(rest) ?? nearWord(singular(rest)));
+  return found?.kind === 'zone' ? found : undefined;
+}
+
+/** Ce que veut dire un mot tapé ou dicté (sans accent ni majuscule), ou undefined si le jeu ne le connaît pas. */
+export function findWord(typed) {
+  const one = singular(typed);
+  return WORDS.get(typed) ?? WORDS.get(one) ?? WORDS.get(soundAlike(typed)) ?? gluedPlace(typed) ?? WORDS.get(nearWord(one));
+}

@@ -1,4 +1,4 @@
-// Détails de robe propres à chaque chat, lapin et cheval (voir coatTrim.js) : ceux que la bête n'a pas quittent son shader.
+// Détails de robe propres à chaque chat, lapin, cheval, vache, chèvre et mouton (voir coatTrim.js) : ceux que la bête n'a pas quittent son shader.
 
 import { coatTrimmer } from './coatTrim.js';
 
@@ -10,6 +10,7 @@ export const catTrim = coatTrimmer([
   ['plis', 'cHair.w'],
   ['pompon', 'cStub'],
   ['blanc', 'cWhiteT'],
+  ['marques', 'mMarks'],
 ], [['motif', 'cPat']]);
 
 /** Lapin (rabbitCoat.js) : son motif et son poil. */
@@ -17,7 +18,11 @@ export const rabbitTrim = coatTrimmer([
   ['velours', 'cHair.x'],
   ['peluche', 'cHair.y'],
   ['criniere', 'cHair.z'],
+  ['marques', 'mMarks'],
 ], [['motif', 'cPat']]);
+
+/** Vache, chèvre et mouton : leurs vraies marques (ownMarks.js). */
+export const ruminantTrim = coatTrimmer([['marques', 'mMarks']]);
 
 /** Cheval (horseCoat.js) : gris, isabelle, rouan, pie, appaloosa… et ses marques. */
 export const horseTrim = coatTrimmer([
@@ -35,4 +40,5 @@ export const horseTrim = coatTrimmer([
   ['marbre', 'hSkinMot'],
   ['sabots', 'hHoofStripe'],
   ['dore', 'hGold', 'hGoldDap'],
+  ['marques', 'mMarks'],
 ]);

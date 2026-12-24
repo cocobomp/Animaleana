@@ -34,6 +34,8 @@ import { LID_HALF } from './catLids.js';
 import { CURL_CHANCE, followContact, lowerHead, raiseHead } from './catSleep.js';
 import { freeCardShapes } from './furCards.js';
 import { smoothOnMesh, weldedEdges } from './meshSmooth.js';
+import { giveMarks, setMarks } from './ownMarks.js';
+import { petSkin } from './petSkin.js';
 
 /** Clé du GLB (assets.js) : jamais « cat » (gltfAnimal.js le prendrait pour un animal GLB générique). */
 export const REAL_CAT_KEYS = { adult: 'cat_adult' };
@@ -1561,6 +1563,8 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   if (B.kitten) Object.assign(uniforms, kittenEyeUniforms());
   const plan = catCoatPlan(look, breed, B.kitten);
   setCatCoat(uniforms, plan);
+  const readSkin = () => (S.markSkin ??= petSkin(S.coatGeo, uniforms));
+  setMarks(uniforms, look, readSkin);
   uniforms.cStub.value = S.D.stubK ? 1 : 0;
   const keepCfg = base.cfg.keep;
   const L0 = base.land;
@@ -1777,6 +1781,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   model.staticPose = (kind = 'stand') => model.anim.staticPose(kind);
   model.setCoat = (lk2) => {
     setCatCoat(uniforms, catCoatPlan(lk2, breedById(lk2.breed ?? look.breed), B.kitten));
+    setMarks(uniforms, lk2, readSkin);
     root.traverse((o) => o.material && Object.assign(o.material, { needsUpdate: true })); // (autre motif, autre programme : coatTrim.js)
     model.cards?.refresh();
   };
@@ -1828,6 +1833,7 @@ export function buildRealCatModel(look, stage = 'adult', gltf = null) {
   model.anim.staticPose('stand');
   giveBelly(model, uniforms, 'cat');
   giveWet(model, uniforms);
+  giveMarks(model, uniforms, readSkin);
   return model;
 }
 

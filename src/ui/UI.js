@@ -1150,8 +1150,9 @@ export class UI {
   }
 
   isBlocking() {
-    // tripBlocking : écran du trajet ; vxOpen : examen ou leçon vétérinaire ouverts (src/ui/vetExam.js)
-    return this.modalOpen || !this.screen.hidden || !!this.tripBlocking || this.vxOpen > 0;
+    // tripBlocking : écran du trajet ; vxOpen : examen ou leçon vétérinaire ouverts (src/ui/vetExam.js) ; petMaker : on fait
+    // son vrai animal (src/ui/petMaker.js), les visiteurs et les propositions de métier attendent
+    return this.modalOpen || !this.screen.hidden || !!this.tripBlocking || this.vxOpen > 0 || !!this.panel?.petMaker;
   }
 
   showModal(content) {
@@ -1416,8 +1417,10 @@ export class UI {
 
   // ------------------------------------------------------------ panneaux
 
-  openPanel({ title, render, live = false, animalId = null, kind = '' }) {
-    this.panel = { title, render, live, animalId, kind };
+  /** onClose : appelée quand ce panneau se ferme, ou qu'un autre prend sa place. */
+  openPanel({ title, render, live = false, animalId = null, kind = '', onClose = null }) {
+    this.leavePanel();
+    this.panel = { title, render, live, animalId, kind, onClose };
     // L'en-tête (titre, croix) est créé une fois par panneau : la croix reste le même bouton pendant
     // toute la vie du panneau, les redessins ne touchent que le corps.
     this.panelTitle = h('h2', {});
@@ -1433,13 +1436,16 @@ export class UI {
     this.tutorial?.layoutTop?.(); // téléphone : la fiche commence sous la bulle du guide
   }
 
+  setPanelTitle(title) {
+    if (this.panelTitle.textContent !== title) this.panelTitle.textContent = title;
+  }
+
   /** Redessine le panneau tout de suite (changement d'onglet, action faite…). */
   renderPanel(first = false) {
     const p = this.panel;
     if (!p || !this.panelBody) return;
     this.panelDirty = false;
-    const title = typeof p.title === 'function' ? p.title() : p.title;
-    if (this.panelTitle.textContent !== title) this.panelTitle.textContent = title;
+    this.setPanelTitle(typeof p.title === 'function' ? p.title() : p.title);
     const scroll = first ? 0 : this.panelBody.scrollTop;
     const fresh = h('div', {}, p.render());
     // Rien n'a changé à l'écran : on garde les boutons existants (moins de redessins = moins de taps perdus).
@@ -1484,9 +1490,15 @@ export class UI {
     this.renderPanel();
   }
 
+  leavePanel() {
+    const { onClose } = this.panel ?? {};
+    this.panel = null;
+    onClose?.();
+  }
+
   closePanel() {
     if (!this.panelEl.hidden) leaveGhost(this.panelEl, 'panel'); // (il glisse et s'efface : une copie, voir ghost.js)
-    this.panel = null;
+    this.leavePanel();
     this.panelBody = null;
     this.panelEl.hidden = true;
     document.body.classList.remove('panel-open');

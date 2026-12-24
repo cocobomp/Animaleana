@@ -10,6 +10,7 @@ import { vitalTick } from './difficulty.js'; // 🔥 Hardcore : avertissements, 
 import { resolveLook } from './baseLook.js';
 import { isCross, isTooSmall } from './crossBreed.js';
 import { childCrossLook } from './crossLook.js';
+import { withoutMarks } from './ownMarks.js'; // (les vraies taches d'un animal ne sont qu'à lui)
 
 export { NEGLECT_LIMIT };
 
@@ -552,7 +553,7 @@ function sameBreedLook(a, b, rng) {
   const other = main === a ? b : a;
   const t = rng() * 0.35;
   return {
-    ...main.look,
+    ...withoutMarks(main.look),
     scale: (a.look.scale + b.look.scale) / 2,
     fluff: (a.look.fluff + b.look.fluff) / 2,
     legs: (a.look.legs + b.look.legs) / 2,

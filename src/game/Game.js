@@ -135,6 +135,7 @@ import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépa
 import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
 import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte graphique rendue quand elle ne sert plus
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
+import { ObjectWarmer } from './objectWarmup.js';
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
 import { applyCoreLayout, setCorePresence } from './coreLayout.js';
 import { TripFlow } from './TripFlow.js'; // voyages réalistes (véhicule, trajet, pauses)
@@ -152,6 +153,7 @@ import { FarmCar } from './town/FarmCar.js'; // 🚗 sa voiture, garée dans la 
 import { Town } from './town/Town.js'; // 🏘️ la petite ville, en voiture avec ses chiens et ses chats
 import { PetMarket } from './town/PetMarket.js'; // 🛍️ la grande animalerie : rayons, essais, achats
 import { PetToys } from './PetToys.js'; // 🎾 les jouets achetés, à la maison
+import { PetWelcome } from './petWelcome.js'; // 📷 son vrai animal arrive, devant toi
 import { TownTrip } from './town/TownTrip.js'; // 🚗 l'embarquement, la route, le retour
 
 // Animaux qu'on range dans la maison des animaux.
@@ -262,6 +264,9 @@ export class Game {
     this.world = new World(this.scene, this.quality);
     if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
+    // (un animal qui arrive en pleine partie se montre quand ses matières sont prêtes : l'image ne se fige pas)
+    this.warmer = new ObjectWarmer({ renderer, scene: this.scene, camera: this.camera, target: () => this.finish?.sceneTarget ?? null });
+    this.world.warmModel = (object) => (this.running && !this.warming ? this.warmer.warm(object) : null);
     this.sharpness = this.quality === 'low' ? new PhoneSharpness({ renderer, world: this.world, setup, isNotedSlow }) : null;
     // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)
     this.stillShadows = this.quality === 'low' && setup.msaa ? new StillShadows(renderer, this.world) : null;
@@ -341,6 +346,7 @@ export class Game {
     this.town = new Town(this); // 🏘️ la petite ville
     this.petMarket = new PetMarket(this); // 🛍️ la grande animalerie
     this.petToys = new PetToys(this); // 🎾 ses jouets, à la maison
+    this.petWelcome = new PetWelcome(this); // 📷 son vrai animal arrive
     this.farmCar = new FarmCar(this);
     this.townTrip = new TownTrip(this);
 
@@ -880,6 +886,7 @@ export class Game {
       cover.close();
       if (this.warming !== token) return;
       this.warming = null;
+      this.warmer.learn();
       this.sharpness?.begin();
       this.clock.getDelta(); // (le temps de la préparation ne compte pas dans la partie)
       this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
@@ -1137,6 +1144,7 @@ export class Game {
       e.snap();
     }
     this.entities.set(a.id, e);
+    e.comeIn();
     return e;
   }
 
@@ -1721,6 +1729,7 @@ export class Game {
     else if (!this.tripFlow.viewCamera(dt, ctrl) && !this.townTrip.viewCamera(dt)) { // (vue dans le véhicule : TripFlow place la caméra)
       // (chien en laisse : la caméra cadre la joueuse et le chien ensemble — le teckel sortait de l'écran en courant ;
       // cheval qui suit ou mené en main : de côté, eux deux entiers — il marchait entre elle et la caméra)
+      this.petWelcome.update(dt, pctrl.move);
       if (!this.rig.focus) {
         for (const e of entities) {
           if (!e.data.following || e.inside) continue;
@@ -1745,7 +1754,7 @@ export class Game {
       this.seeThrough.frame(dt, { camera: this.camera, player: this.player, world: this.world, isOn: this.rig.mode === 'third' });
     }
     // (pas d'étiquette pour un cheval caché en attendant son vrai modèle : son nom flottait au-dessus de rien)
-    const isUnseen = (e) => e.waitingReal || this.interiors.view.hides(e); // (dans un bâtiment : pas de nom à travers les murs)
+    const isUnseen = (e) => e.isComing || this.interiors.view.hides(e); // (dans un bâtiment : pas de nom à travers les murs)
     this.ui.updateLabels(entities.some(isUnseen) ? entities.filter((e) => !isUnseen(e)) : entities, this.camera, this.player.position);
     this.updateLeashes(entities);
     this.farmCar.update(dt); // 🚗
@@ -2891,7 +2900,7 @@ export class Game {
 
   ride(a, bareback = false) {
     // (cheval caché en attendant son vrai modèle : on ne monte pas sur rien)
-    if (this.entities.get(a.id)?.waitingReal) {
+    if (this.entities.get(a.id)?.isComing) {
       this.ui.toast(t('r_horseLoading', { name: a.name }), 3000);
       return null;
     }
@@ -3278,7 +3287,19 @@ export class Game {
       species, cross: look, sex, ageDays: stageAgeDays(species, stage), location: this.profile.place, day: this.day,
       avoidNames: namesInUse(this.profile),
     });
-    return this.adopt(a, name, 0, 'petshop');
+    const pet = this.adopt({ ...a, isRealPet: true }, name, 0, 'petshop');
+    if (pet) this.petWelcome.start(pet);
+    return pet;
+  }
+
+  /** 📷 On a corrigé les taches ou la couleur de son vrai animal : il change sur place. */
+  repaintPet(a, look) {
+    a.look = look;
+    const e = this.entities.get(a.id);
+    e?.rebuildModel();
+    e?.emit('💛', 3);
+    this.save();
+    this.ui.refresh();
   }
 
   /** Soins faits soi-même avec la trousse (sans vétérinaire, gratuit). */

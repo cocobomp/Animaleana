@@ -25,8 +25,9 @@ import { wishFirst, WISH_ACTION } from '../sim/horseWish.js'; // 🧼 ce qu'il d
 import { petBedButton } from './petBed.js'; // 🧺 choisir son panier
 import { leadItem, sideSaddleItem, rideLabel, miniNote, isMiniPony } from './leadActions.js'; // 🐴 licol, 👒 amazone, poneys miniatures
 import { birthItem } from './babiesSheet.js'; // 🍼 l'heure de la naissance
-import { photoPetAvailable } from '../cloud/photoPet.js';
 import { openPhotoPet } from './photoPet.js'; // 📷 son vrai animal, d'après une photo
+import { canFixCoat } from '../sim/ownPet.js';
+import { fixPet } from './openPetMaker.js'; // 🎨 corriger ses taches
 import { openAnimalMenu, openTiles, pressItem, queueItem } from './animalMenu.js'; // 📱 au téléphone : de grosses tuiles, sans calculs
 
 /** Nom d'un soin pour cet animal : « Curer le box » (cheval), « Panser » (brosser un cheval)… */
@@ -110,7 +111,7 @@ export function openBuilding(ui, kind) {
     avatar: () => { close(); ui.showAvatarEditor(g.profile, () => ui.clearScreen()); },
     adopt: () => ui.openAdoption(),
     shop: () => ui.openShop(),
-    photoPet: photoPetAvailable() ? () => openPhotoPet(ui) : null, // (null : pas de bouton, dans l'appli des stores)
+    photoPet: () => openPhotoPet(ui),
     vet: () => ui.openVetClinic(),
     vetSchool: () => ui.openVetSchool(), // 🎓 école vétérinaire
     galops: () => ui.openGalops(), // 🎓 les Galops
@@ -323,6 +324,7 @@ export function openAnimalActions(ui, a) {
         run: () => g.dogTrainer.session(a, lesson),
       });
     }
+    if (canFixCoat(a)) items.push({ act: 'spots', icon: '🎨', label: t('mk_ownSpots'), free: true, run: () => fixPet(ui, a) });
     items.push({ act: 'more', icon: '📋', label: t('more'), free: true, run: () => ui.openAnimal(a) });
     return wishFirst(items, WISH_ACTION[g.entities.get(a.id)?.wish?.id] ?? null); // (🧼 ce qu'il demande, cerclé d'or)
   };

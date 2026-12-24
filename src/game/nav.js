@@ -101,7 +101,7 @@ const out2 = new THREE.Vector3();
 const AIR = 0.8;
 
 /** Le segment a→b coupe-t-il le rectangle r (agrandi de m) ? */
-function crosses(a, b, r, m) {
+export function crosses(a, b, r, m) {
   let t0 = 0;
   let t1 = 1;
   const d = [b.x - a.x, b.z - a.z];

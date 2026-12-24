@@ -64,6 +64,8 @@ export function approachAngle(cur, target, dt, half = 0.25, max = Math.PI) {
   return cur + (t - cur) * ease(dt, half);
 }
 
+const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
+
 // ---------------------------------------------------------------- écouteurs posés sur les ressources partagées
 
 /**
@@ -252,7 +254,7 @@ export class PickProxy {
     const boneObj = this.skeleton && b >= 0 ? this.skeleton.bones[b] : null;
     const normal = h.face.normal.clone();
     if (normal.dot(ray.direction) > 0) normal.negate();
-    return { point: h.point.clone(), normal, distance: h.distance, bone: boneObj, boneName: boneObj?.name ?? '' };
+    return { point: h.point.clone(), normal, distance: h.distance, bone: boneObj, boneName: boneObj?.name ?? '', face: h.face, barycoord: h.barycoord };
   }
 
   /** Tous les points touchés, du plus proche au plus loin (même forme que hit). */
@@ -274,7 +276,7 @@ const FOV = 38;
 // Profondeur de champ : jusqu'où l'animal est net (part de sa distance), la marge, et la distance où le flou est au plus
 // fort (part de la mise au point ; minRange en mètres).
 const FOCUS = { reach: 1.35, margin: 0.02, fall: 0.6, minRange: 0.35 };
-const ALL_SHARP = { focus: 1000, range: 1 }; // (corvées sans animal)
+const ALL_SHARP = { focus: 1000, range: 1 }; // (corvées sans animal ; studio au fond uni : isAllSharp)
 const _corner = new THREE.Vector3();
 // Cadrage de tout l'animal (frameBody) : de trois quarts avant sur un écran en hauteur, où de profil il n'occupait qu'un
 // tiers de l'image ; le bout de la queue (et les jambes, quand la hauteur manque) peuvent alors sortir.
@@ -371,6 +373,24 @@ export class CareStage {
     this.shake = 0;
 
     // L'animal, puis le décor autour de lui (le décor a besoin de sa taille : mangeoire à hauteur de bouche…).
+    this.seat(o);
+    const t1 = performance.now();
+    this.decor = o.set ? o.set(this) : null;
+    this.timing.decor = Math.round(performance.now() - t1);
+    if (this.decor?.group) this.scene.add(this.decor.group);
+    this.rim = this.findRim();
+    this.pickables = [];
+    this.makeProxy();
+    this.raycaster = new THREE.Raycaster();
+    this.ndc = new THREE.Vector2();
+    this.size = { w: 1, h: 1 };
+    this.view = { scale: 1, ox: 0, oy: 0 };
+    this.fx = []; // petites choses 3D qui vivent un instant (souffle, brins…), voir puff()
+    this.ready = false;
+  }
+
+  /** Pose l'animal dans la scène : son double, ses ombres, son état au repos, ses repères. */
+  seat(o) {
     const t0 = performance.now();
     // (o.noAnimal : pas d'animal — les corvées dans le box vide, l'allée : src/ui/minigames/chores3d.js)
     this.noAnimal = !!o.noAnimal;
@@ -398,14 +418,22 @@ export class CareStage {
     this.pitch = 0;
     const w = a0(o.a?.weight);
     this.st.fat = 1 + (w - 50) / 50 * 0.18;
+    this.outlineSamples = null;
     this.measure();
+  }
 
-    const t1 = performance.now();
-    this.decor = o.set ? o.set(this) : null;
-    this.timing.decor = Math.round(performance.now() - t1);
-    if (this.decor?.group) this.scene.add(this.decor.group);
-    this.rim = this.findRim();
-    this.pickables = [];
+  /** Quand un autre animal prend sa place (seat) : renvoie de quoi se défaire de celui-ci, une fois l'autre prêt. */
+  unseat() {
+    const { double, holder, proxy } = this;
+    return () => {
+      this.scene.remove(holder);
+      proxy.dispose();
+      double.dispose();
+    };
+  }
+
+  /** La copie de sa peau que le doigt touche (voir PickProxy). */
+  makeProxy() {
     // (le pelage seul, avec l'index réduit du modèle s'il en a un : deux fois moins de triangles à tester)
     let lodIndex = null;
     if (this.model.coatMesh && this.model.setLod) {
@@ -417,12 +445,6 @@ export class CareStage {
     }
     this.proxy = new PickProxy(this.model.coatMesh ? [this.model.coatMesh] : collectMeshes(this.model.root), lodIndex ? () => lodIndex : null);
     if (this.model.pickIndex) this.proxy.index = () => this.model.pickIndex; // (cheval : le maillage d'origine suffit)
-    this.raycaster = new THREE.Raycaster();
-    this.ndc = new THREE.Vector2();
-    this.size = { w: 1, h: 1 };
-    this.view = { scale: 1, ox: 0, oy: 0 };
-    this.fx = []; // petites choses 3D qui vivent un instant (souffle, brins…), voir puff()
-    this.ready = false;
   }
 
   /** fn() avec le rendu de la scène : les écouteurs « dispose » qu'il pose sont notés (voir trackListeners). */
@@ -881,21 +903,9 @@ export class CareStage {
     });
   }
 
-  async warm() {
-    this.updateCamera(0);
-    this.unify();
-    this.track(() => this.makeLens());
-    // (les programmes dépendent de la cible : on les prépare pour celle où la scène se peint)
-    this.renderer.setRenderTarget?.(this.lens?.target ?? null);
-    const t0 = performance.now();
-    const frame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
-    // Les shaders : demandés tous ensemble, puis on attend qu'ils soient prêts (en parallèle si le navigateur sait).
-    // (Pas renderer.compileAsync : fermé pendant l'attente, sa boucle relisait les matières d'un rendu libéré —
-    // TypeError dans un setTimeout.)
-    this.track(() => this.renderer.compile(this.scene, this.camera));
-    // (la robe peinte sur ses mèches de poil ; et sur celles des autres animaux de la scène, duo.js)
-    for (const { model } of [this, ...(this.actors ?? [])]) this.track(() => model.cards?.warm(this.renderer));
-    await new Promise((resolve) => {
+  /** Attend que tous les programmes demandés soient prêts (en parallèle si le navigateur sait). */
+  programsReady() {
+    return new Promise((resolve) => {
       const t = performance.now();
       const check = () => {
         if (this.disposed || this.lost || performance.now() - t > 8000) return resolve();
@@ -905,20 +915,52 @@ export class CareStage {
       };
       check();
     });
-    if (this.disposed) return;
-    this.timing.shaders = Math.round(performance.now() - t0);
-    const t1 = performance.now();
+  }
+
+  /** Les images de cet objet, envoyées à la carte graphique trois par image. */
+  async sendTextures(root) {
     const textures = new Set();
-    this.scene.traverse((o) => {
-      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      for (const m of mats) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) textures.add(v);
+    root.traverse((o) => {
+      for (const m of [].concat(o.material ?? [])) for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) textures.add(v);
     });
     let n = 0;
     for (const tex of textures) {
       if (this.disposed) return;
-      trackListeners(this.listeners, () => this.renderer.initTexture(tex));
-      if (++n % 3 === 0) await frame();
+      this.track(() => this.renderer.initTexture(tex));
+      if (++n % 3 === 0) await nextFrame();
     }
+  }
+
+  /** Prépare l'animal qui vient de prendre la place d'un autre (seat), pendant que la scène continue. */
+  async warmAnimal() {
+    const r = this.renderer;
+    r.setRenderTarget?.(this.lens?.target ?? null);
+    this.track(() => r.compile(this.holder, this.camera, this.scene));
+    this.track(() => this.model.cards?.warm(r));
+    r.setRenderTarget?.(null);
+    await this.programsReady();
+    await this.sendTextures(this.holder);
+  }
+
+  async warm() {
+    this.updateCamera(0);
+    this.unify();
+    this.track(() => this.makeLens());
+    // (les programmes dépendent de la cible : on les prépare pour celle où la scène se peint)
+    this.renderer.setRenderTarget?.(this.lens?.target ?? null);
+    const t0 = performance.now();
+    // Les shaders : demandés tous ensemble, puis on attend qu'ils soient prêts (en parallèle si le navigateur sait).
+    // (Pas renderer.compileAsync : fermé pendant l'attente, sa boucle relisait les matières d'un rendu libéré —
+    // TypeError dans un setTimeout.)
+    this.track(() => this.renderer.compile(this.scene, this.camera));
+    // (la robe peinte sur ses mèches de poil ; et sur celles des autres animaux de la scène, duo.js)
+    for (const { model } of [this, ...(this.actors ?? [])]) this.track(() => model.cards?.warm(this.renderer));
+    await this.programsReady();
+    if (this.disposed) return;
+    this.timing.shaders = Math.round(performance.now() - t0);
+    const t1 = performance.now();
+    await this.sendTextures(this.scene);
+    if (this.disposed) return;
     this.timing.textures = Math.round(performance.now() - t1);
     // Des images dans un seul pixel : la carte des ombres (et ses shaders de profondeur) et les géométries envoyées
     // à la carte graphique, sans presque rien peindre ; la vraie première image est alors une image ordinaire. En
@@ -935,7 +977,7 @@ export class CareStage {
     const steps = [(o) => inside(o, this.holder), (o) => !!this.decor?.group && inside(o, this.decor.group), () => true];
     this.timing.shadows = 0;
     for (let i = 0; i < steps.length; i++) {
-      await frame();
+      await nextFrame();
       if (this.disposed || this.lost) return;
       const t2 = performance.now();
       for (const o of all) o.visible = steps.slice(0, i + 1).some((f) => f(o));
@@ -952,7 +994,7 @@ export class CareStage {
       this.timing.shadows += Math.round(performance.now() - t2);
     }
     r.setRenderTarget?.(null);
-    await frame();
+    await nextFrame();
     this.ready = true;
   }
 
@@ -994,7 +1036,7 @@ export class CareStage {
 
   /** La mise au point : nette jusqu'au flanc le plus loin de l'animal, au plus floue un peu derrière lui. */
   focusRange() {
-    if (this.noAnimal) return ALL_SHARP;
+    if (this.noAnimal || this.isAllSharp) return ALL_SHARP;
     const { box, camera } = this;
     camera.updateMatrixWorld();
     let far = 0;

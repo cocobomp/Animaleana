@@ -27,6 +27,8 @@ import { giveWet } from './wetCoat.js';
 import { makeSheepCards } from './sheepCards.js';
 import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
 import { hoofCenters } from './ruminantHooves.js';
+import { ruminantSkin } from './hoofedSkin.js';
+import { giveMarks, setMarks } from './ownMarks.js';
 import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
 import { GrazeNeck } from './grazeWalk.js';
@@ -59,6 +61,8 @@ export const FAR_STEP = 2;
 export const NATURAL_SPEED = { walk: 0.77, trot: 2.12, run: 5.0 };
 
 /** Mèches longues : un point de peau par sow² (m), écart entre deux mèches, largeur, nombre (qualité haute, basse). */
+/** Ce poil éclaircit ses couleurs d'un cinquième (mesuré) : les vraies marques sont assombries d'autant (ownMarks.js). */
+const MARK_TONE = 0.7;
 const LONG_LOCKS = { sow: 0.02, gap: 0.021, width: 0.044, max: 900, maxLow: 360 };
 const LOCK_LOOK = ruminantLookUniforms('sheep');
 const MOVING = ['walk', 'trot', 'run'];
@@ -726,6 +730,8 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   uniforms.sEye.value.set(M.eyeL.c.x, M.eyeL.c.y, M.eyeL.c.z, M.eyeL.r);
   uniforms.sClaw.value.set(...hoofCenters({ pos: S.pos, mask: base.prim.mask, count: base.prim.count, middle: uniforms.sKnee.value.w }));
   if (base.extras.nostril) uniforms.sNostril.value.fromArray(base.extras.nostril).y += S.rise;
+  const readSkin = () => (S.markSkin ??= ruminantSkin('sheep', S.geo, M));
+  setMarks(uniforms, look, readSkin, MARK_TONE);
   const { mat, depth } = sheepMaterial(base.prim.material, uniforms);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox, skeleton, meshes: [], anim: null,
     margin: WOOL_MARGIN + (B.puff ?? 0) * (1 + (B.lumps ?? 0)) + (B.folds ?? 0) + (B.long ?? 0) };
@@ -946,6 +952,7 @@ export function buildRealSheepModel(look, breedId = null, gltf = null) {
   model.anim.staticPose('stand');
   giveBelly(model, uniforms, 'sheep');
   giveWet(model, uniforms);
+  giveMarks(model, uniforms, readSkin, MARK_TONE);
   return model;
 }
 

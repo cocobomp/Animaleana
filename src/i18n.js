@@ -44,6 +44,7 @@ import { DIFF_FR, DIFF_EN } from './ui/difficultyTexts.js'; // 🌱 Facile / �
 import { HUD_FR, HUD_EN } from './ui/hudTexts.js'; // barre du haut, menu et accueil (hud2_*, home_*)
 import { VALLEY_FR, VALLEY_EN } from './ui/valleyTexts.js'; // 🏮 la vallée : histoire et courses (va_*)
 import { CROSS_FR, CROSS_EN } from './ui/crossTexts.js'; // 🐾 croisés (cross_*)
+import { PET_MAKER_FR, PET_MAKER_EN } from './ui/petMakerTexts.js'; // 📷 l'écran où on le fait (pm_*)
 import { PHOTO_PET_FR, PHOTO_PET_EN } from './ui/photoPetTexts.js'; // 📷 son animal d'après une photo (pp_*)
 import { TOWN_FR, TOWN_EN } from './ui/townTexts.js'; // 🏘️ la voiture, la route et la petite ville (town_*)
 import { PET_MARKET_FR, PET_MARKET_EN } from './ui/petMarketTexts.js'; // 🛍️ la grande animalerie
@@ -1579,7 +1580,7 @@ const fr = {
   ph_sleeping: '💤 dort dans son panier',
   bldd_petshop: 'On y choisit son animal : espèce, race, couleur, sexe et âge. C\'est payant. Ouvert de 9 h à 19 h.',
   do_shop: 'Choisir et acheter un animal',
-  do_photoPet: 'Ajouter mon vrai animal (photo)',
+  do_photoPet: 'Ajouter mon vrai animal',
   breederHelp: 'L\'élevage local vend les races de la région.',
   // Vague 3 (chevaux) : origine et caractère typique de la race, à l'animalerie.
   breedFrom: 'Origine : {place}',
@@ -4150,7 +4151,7 @@ const en = {
   ph_sleeping: '💤 asleep in its basket',
   bldd_petshop: 'Choose your animal: species, breed, coat, sex and age. Paid. Open 9 am – 7 pm.',
   do_shop: 'Choose and buy an animal',
-  do_photoPet: 'Add my real pet (photo)',
+  do_photoPet: 'Add my real pet',
   breederHelp: 'The local breeder sells the breeds of the region.',
   // Wave 3 (horses): breed origin and typical temperament, in the pet shop.
   breedFrom: 'Origin: {place}',
@@ -5339,6 +5340,8 @@ Object.assign(fr, CROSS_FR); // 🐾 croisés (src/sim/crossBreed.js)
 Object.assign(en, CROSS_EN);
 Object.assign(fr, PHOTO_PET_FR); // 📷 son animal d'après une photo (src/ui/photoPet.js)
 Object.assign(en, PHOTO_PET_EN);
+Object.assign(fr, PET_MAKER_FR); // 📷 l'écran où on le fait (src/ui/petMaker.js)
+Object.assign(en, PET_MAKER_EN);
 Object.assign(fr, TOWN_FR); // 🏘️ la petite ville
 Object.assign(en, TOWN_EN);
 Object.assign(fr, PET_MARKET_FR); // 🛍️ la grande animalerie

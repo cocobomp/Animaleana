@@ -39,18 +39,21 @@ CARE3D_ACTIONS.horse.push('lunge', 'liberty'); // (longe et liberté dans le ron
 export const care3dWanted = (a, action) => !!CARE3D_ACTIONS[a?.species]?.includes(action);
 CARE3D_ACTIONS.horse.push('shine', 'braid', 'gdry', 'gknots', 'gfinish', 'gcut'); // (concours de beauté et salon de toilettage du cheval en 3D : src/ui/minigames/beauty3d.js, groom3d.js)
 
+/** Les modèles réalistes qu'il faut pour montrer cet animal en 3D (clés d'assets.js). */
+export function careModelKeys(a) {
+  if (a.species === 'horse') return [REAL_HORSE_KEY];
+  return PET_MODEL_KEYS[a.species] ?? (RUMINANTS.includes(a.species) ? [ruminantKey(a)] : []);
+}
+
 /**
  * Peut-on ouvrir la scène 3D pour cet animal ? L'espèce a sa scène, son modèle réaliste est chargé (sinon le
  * mini-jeu dessiné, plutôt qu'un cheval sculpté), le réglage ne l'interdit pas.
  * has : (clé du modèle) → chargé ? (getModel en jeu ; injecté par les tests).
  */
 export function care3dPossible(a, { setting = '', has = (k) => !!getModel(k) } = {}) {
-  if (!a || setting === 'off') return false;
-  if (!CARE3D_SPECIES.has(a.species)) return false;
-  if (a.species === 'horse') return has(REAL_HORSE_KEY);
-  if (PET_MODEL_KEYS[a.species]) return PET_MODEL_KEYS[a.species].every((k) => has(k));
-  if (RUMINANTS.includes(a.species)) return has(ruminantKey(a));
-  return false;
+  if (!a || setting === 'off' || !CARE3D_SPECIES.has(a.species)) return false;
+  const keys = careModelKeys(a);
+  return keys.length > 0 && keys.every((k) => has(k));
 }
 
 // ---------------------------------------------------------------- corvées (chantier « chevalplus »)

@@ -33,6 +33,8 @@ import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
 import { BELLY_SPREAD, measureRest, settleCow } from './cowRest.js';
 import { giveLid } from './eyeBlink.js';
+import { ruminantSkin } from './hoofedSkin.js';
+import { giveMarks, setMarks } from './ownMarks.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
@@ -908,6 +910,8 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   uniforms.cKnee.value.set(M.kneeY[0], M.kneeY[1], M.kneeY[2], M.tailTip.y + 0.35);
   uniforms.cHead.value.set(M.eye.z, M.eye.y, M.noseZ, M.skull.y);
   uniforms.cEye.value.set(M.eyeL.c.x, M.eyeL.c.y, M.eyeL.c.z, base.kind === 'bull' ? 0.085 : 0.07);
+  const readSkin = () => (S.markSkin ??= ruminantSkin('cow', S.geo, M));
+  setMarks(uniforms, look, readSkin);
   const { mat, depth } = cowMaterial(base.prim.material, uniforms);
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox, skeleton, meshes: [], anim: null, margin: 0.06 + (B.hair ?? 0) * 0.6 };
   const mesh = new SheepMesh(S.geo, mat, hb);
@@ -1113,6 +1117,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   model.anim.staticPose('stand');
   giveBelly(model, uniforms, 'cow');
   giveWet(model, uniforms);
+  giveMarks(model, uniforms, readSkin);
   return model;
 }
 

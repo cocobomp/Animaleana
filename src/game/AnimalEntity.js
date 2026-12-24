@@ -229,6 +229,7 @@ export class AnimalEntity {
     this.root.userData.entity = this;
     this.scaleGroup = new THREE.Group();
     this.scaleGroup.visible = !this.waitingReal;
+    this.isWarming = false;
     this.scaleGroup.add(this.model.root);
     this.root.add(this.scaleGroup);
     this.applyScale();
@@ -270,6 +271,7 @@ export class AnimalEntity {
   /** Refait le modèle (même place, même parent dans la scène). */
   rebuildModel() {
     const parent = this.root.parent;
+    const shown = this.standIn ?? this.scaleGroup;
     const pos = this.root.position.clone();
     parent?.remove(this.root);
     this.label.material.map?.dispose();
@@ -283,6 +285,34 @@ export class AnimalEntity {
     // sinon le chat ou le lapin qui prend son modèle réaliste au rechargement apparaîtrait devant la porte.
     if (hidden || this.inside) this.root.visible = false;
     (parent ?? this.scene).add(this.root);
+    this.comeIn(shown);
+  }
+
+  /** Pas encore montré : son modèle arrive, ou la carte graphique prépare ses matières. */
+  get isComing() {
+    return this.waitingReal || (this.isWarming && !this.standIn);
+  }
+
+  /**
+   * Il se montre quand ses matières sont prêtes (objectWarmup.js) : l'image ne se fige pas à son arrivée. standIn : son
+   * ancien modèle, qui le remplace en attendant.
+   */
+  comeIn(standIn = null) {
+    const { scaleGroup } = this;
+    this.standIn = null;
+    const ready = this.root.visible ? this.world.warmModel?.(scaleGroup) : null;
+    if (!ready) return;
+    this.isWarming = true;
+    scaleGroup.visible = false;
+    if (standIn) this.root.add(standIn);
+    this.standIn = standIn;
+    ready.then(() => {
+      if (this.scaleGroup !== scaleGroup) return; // (refait entre-temps : le suivant s'en occupe)
+      standIn?.removeFromParent();
+      this.standIn = null;
+      this.isWarming = false;
+      scaleGroup.visible = !this.waitingReal;
+    });
   }
 
   applyScale() {
@@ -684,7 +714,7 @@ export class AnimalEntity {
       st.center.y = 1 + Math.sin(this.time * 3) * 0.04; // (elle pend sous l'étiquette et flotte un peu)
     }
     // (cheval caché en attendant son vrai modèle ; petits blottis contre leur mère : pas trois « Zzz » l'un sur l'autre)
-    if (this.waitingReal || this.nest?.mum) st.visible = false;
+    if (this.isComing || this.nest?.mum) st.visible = false;
     return m;
   }
 

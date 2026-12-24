@@ -71,6 +71,9 @@ import { sellButton } from './sellAnimal.js'; // 🤝 vendre un animal
 import { breedLabel } from './crossName.js'; // 🐾 croisés
 import { crossStrip } from './crossPicker.js';
 import { photoPetCard } from './photoPet.js'; // 📷 son animal d'après une photo
+import { fixPet } from './openPetMaker.js'; // 🎨 corriger ses taches
+import { iconEl } from './icons.js';
+import { canFixCoat } from '../sim/ownPet.js';
 import { emergencyVetFree } from '../game/vitals.js';
 import { addFarmKindButton } from './farmKindsPanel.js'; // ➕ ajouter un élevage (src/sim/farmKinds.js)
 import { hasFarmKind } from '../sim/farmKinds.js';
@@ -312,7 +315,8 @@ function renderAnimal(ui, g, a) {
   // téléphone en hauteur, à côté des étiquettes (style.css, .animal-head) : au-dessus, il repoussait les boutons de
   // soins sous le bas de l'écran.
   const portrait = h('div', { class: 'animal-portrait' },
-    thumb(g, portraitSpec(a, stage), { w: 240, h: 180, emoji: sp.emoji, cls: 'portrait-thumb', alt: a.name, hold: `portrait:${a.id}` }));
+    thumb(g, portraitSpec(a, stage), { w: 240, h: 180, emoji: sp.emoji, cls: 'portrait-thumb', alt: a.name, hold: `portrait:${a.id}` }),
+    canFixCoat(a) ? h('button', { class: 'portrait-fix', onClick: () => fixPet(ui, a, { back: () => ui.openAnimal(a) }) }, iconEl('spots', '🎨'), ` ${t('mk_ownSpots')}`) : null);
   const head = [h('div', { class: 'animal-head' }, portrait, info), babiesWaitCard(ui, a)]; // (🍼 elle attend des petits : la barre, « J'y vais »)
   // 📱 Au téléphone, on y vient par « Plus… » pour faire quelque chose : les soins et les activités d'abord, le carnet après.
   const phone = isPhone() && here;

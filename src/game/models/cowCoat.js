@@ -18,8 +18,10 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
+import { ruminantTrim } from './coatFeatures.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat } from './farCoat.js';
+import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, FAR_SLOT, ruminantLookUniforms } from './ruminantLook.js';
@@ -40,6 +42,7 @@ export const COW_GRAIN = { cow: [1, 1], bull: [1, 1] };
 /** Uniformes d'une vache (partagés par sa matière, son ombre et leurs clones). */
 export function makeCowUniforms() {
   return {
+    ...makeMarkUniforms(), // (ses vraies marques, ownMarks.js)
     ...bellyUniforms(), // (ventre d'une femelle qui attend des petits, roundBelly.js)
     ...wetUniforms(), // (nouveau-né tout mouillé, wetCoat.js)
     cBase: { value: new THREE.Color(0x6b3f25) },
@@ -159,6 +162,7 @@ float cHashF(vec3 p) {
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
+${OWN_MARKS_F}
 float cNoise(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
@@ -308,6 +312,7 @@ const COLOR_F = /* glsl */ `
     float ring = head * (1.0 - ear) * smoothstep(0.55, 0.72, hz + (n2 - 0.5) * 0.08);
     col = mix(col, cTan, ring * cMark.x);
   }
+  ${ownMarksCall('col', 'p', 'vec4(ear, tail, head, leg)')}
   // Robe foncée ou rousse : jamais unie — dos, cou et bas des membres plus soutenus, flancs et ventre plus clairs, plages
   // roussies par le soleil sur le poil noir. Le blanc n'y touche pas (il paraîtrait sale).
   {
@@ -455,8 +460,9 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <alphatest_fragment>', '#include <alphamap_fragment>\n#include <alphatest_fragment>')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * cUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * cUnder;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(0.02, roughnessFactor), 0.0, cNoHair);');
+    sh.fragmentShader = ruminantTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v15';
+  mat.customProgramCacheKey = () => `cow-coat-v16${ruminantTrim.keyOf(uniforms)}`;
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

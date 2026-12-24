@@ -2990,7 +2990,8 @@ body.vv-short.kb-open .menu:has(input[type='text']) > .row.end:last-child { bott
 .breed-thumb { width: 168px; height: 126px; --thumb-bg: #e4ede7; }
 @media (max-width: 360px) { .breed-thumb { width: 136px; height: 102px; } }
 /* Fiche d'un animal : son portrait en tête. */
-.animal-portrait { display: flex; justify-content: center; margin: 2px 0 8px; }
+.animal-portrait { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 8px; }
+.portrait-fix { min-height: 44px; padding: 6px 14px; font-size: 0.95em; }
 .portrait-thumb { width: 100%; max-width: 320px; height: auto; aspect-ratio: 4 / 3; border-radius: var(--r-lg); --thumb-bg: #e6efe0; }
 /* Téléphone en hauteur : le portrait à droite des étiquettes (pas au-dessus) — les boutons de soins restent à l'écran. */
 @media (max-width: 640px) and (orientation: portrait) {

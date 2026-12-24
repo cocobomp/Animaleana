@@ -1,0 +1,116 @@
+/* 📷 L'écran où l'on fait son vrai animal (src/ui/petMaker.js) : lui en haut, toujours visible ; dessous, ses onglets, et le
+   grand bouton sous le pouce. Seul l'onglet défile. */
+
+#panel:has(.mk) .panel-head { padding-block: 3px; }
+#panel:has(.mk) .panel-body { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; padding: 0; overflow: hidden; }
+.mk { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+
+/* ---- lui */
+.mk-stage { position: relative; display: grid; place-items: center; height: min(76vw, 40dvh, 400px); margin: 8px 12px 0; overflow: hidden; border-radius: var(--r-lg); background: #e4ede7; }
+.mk-stage .mg-3d { touch-action: none; cursor: grab; }
+.mk-stage .mg-3d:active { cursor: grabbing; }
+.mk-still { width: min(100%, 48dvh); height: auto; aspect-ratio: 4 / 3; --thumb-bg: #e4ede7; }
+.mk-stage p { margin: 0; pointer-events: none; }
+.mk-egg { pointer-events: none; font-size: 4.5rem; animation: mk-breathe 1.4s var(--ease-in-out, ease-in-out) infinite alternate; transition: opacity 0.3s ease-out; }
+.mk-wait { position: absolute; bottom: 12px; z-index: 2; padding: 5px 14px; border-radius: var(--r-pill); background: rgba(251, 249, 244, 0.92); font-weight: 600; transition: opacity 0.2s ease-out; }
+.mk-turn { position: absolute; bottom: 10px; padding: 5px 14px; border-radius: var(--r-pill); background: rgba(251, 249, 244, 0.86); color: var(--muted); font-size: var(--fs-sm); opacity: 0; transition: opacity 0.4s ease-out 0.5s; }
+.mk-stage.is-ready:not(.is-turned, .is-still) .mk-turn { opacity: 1; }
+.mk-stage.is-turned .mk-turn { transition: opacity 0.2s ease-out; }
+.mk-stage:has(.mk-tool-row) .mk-turn { visibility: hidden; }
+.mk-stage.is-ready :is(.mk-wait, .mk-egg) { opacity: 0; animation: none; }
+
+/* Sa photo : elle remplit l'image en l'attendant, puis file dans le coin ; on la touche pour la revoir en grand. */
+.mk-photo { position: absolute; top: 8px; right: 8px; z-index: 1; width: 84px; height: 84px; min-height: 0; padding: 0; overflow: hidden; border: 3px solid #fff; border-radius: 22px; background: #2a312d; box-shadow: 0 2px 8px rgba(27, 33, 30, 0.25); transition: width 0.42s var(--ease-out), height 0.42s var(--ease-out), top 0.42s var(--ease-out), right 0.42s var(--ease-out), border-radius 0.42s var(--ease-out); }
+.mk-photo.is-big { top: 0; right: 0; width: 100%; height: 100%; border-width: 0; border-radius: 0; }
+.mk-photo canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mk-photo.is-big canvas { object-fit: contain; }
+.mk-photo .pp-beam { opacity: 0; }
+.mk-stage:not(.is-ready) .mk-photo .pp-beam { opacity: 1; }
+
+/* La tache désignée : sa taille, l'autre côté, enlever. */
+.mk-tools { position: absolute; bottom: 8px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
+.mk-tool-row { display: flex; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: rgba(251, 249, 244, 0.94); box-shadow: var(--sh-1); pointer-events: auto; animation: mk-pop 0.26s var(--ease-spring); }
+.mk-tool-row button { display: grid; place-items: center; min-width: 48px; height: 48px; min-height: 48px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: none; font-weight: 700; }
+.mk-tool-row button:hover:not(:disabled) { background: var(--surface-2); }
+
+/* ---- ses boutons */
+.mk-controls { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.mk-tabs { display: flex; gap: 4px; margin: 8px 12px 0; padding: 4px; border-radius: var(--r-lg); background: var(--surface-2); }
+.mk-tabs button { flex: 1; display: grid; justify-items: center; gap: 1px; min-width: 0; min-height: 48px; padding: 4px 2px; border: 0; border-radius: var(--r-md); background: none; font-size: var(--fs-sm); line-height: 1.1; color: var(--muted); }
+.mk-tabs button[aria-selected='true'] { background: #fff; color: var(--primary); box-shadow: var(--sh-1); }
+.mk-tab { display: grid; align-content: start; gap: 8px; min-height: 0; padding: 10px 12px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mk-tab.is-new { animation: pp-in var(--dur-enter) var(--ease-out); }
+.mk-tab p { margin: 0; }
+.mk-say { font-weight: 600; line-height: 1.3; text-align: center; text-wrap: balance; }
+.mk-say.is-new { color: var(--primary); animation: mk-pop 0.26s var(--ease-spring); }
+.mk-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.mk-ask button { min-width: 64px; }
+.mk-or { color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+
+.mk-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 2px; border-radius: var(--r-pill); }
+.mk-dots.is-asked { animation: mk-nudge 0.5s var(--ease-out); }
+.mk-dots .swatch-btn { transition: transform 0.18s var(--ease-spring); }
+.mk-dots .swatch-btn.selected { transform: scale(1.12); }
+.mk-eraser { display: grid; place-items: center; background: #fff; }
+
+.mk-chips { display: flex; gap: 6px; margin: 0 -12px; padding: 2px 12px 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.mk-chip { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 14px 4px 8px; border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.mk-chip i { width: 22px; height: 22px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.mk-chip span { display: inline-block; }
+.mk-chip span::first-letter { text-transform: uppercase; }
+.mk-chip.selected { border-color: transparent; box-shadow: 0 0 0 2px var(--primary); }
+
+.mk-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.mk-row button { min-height: 52px; padding-inline: 6px; }
+.mk-tab .pp-coats, .mk-tab .cross-grid { margin-top: 0; }
+.mk-tab .cross-dice { justify-self: center; }
+.mk-eyes-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.mk-again { justify-self: center; margin-top: 10px; }
+
+.mk-foot { display: flex; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
+.mk-foot button.big { flex: 1; width: auto; margin: 0; }
+.mk-undo { flex: none; display: grid; place-items: center; width: 64px; padding: 0; animation: mk-pop 0.26s var(--ease-spring); }
+
+.mk-portrait { overflow: hidden; border-radius: var(--r-md); }
+.mk-portrait canvas { width: 100%; height: 100%; }
+
+/* ---- la première question : avec ou sans photo */
+.pp-way { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 0 14px; width: 100%; min-height: 104px; padding: 12px 16px; border-radius: var(--r-lg); text-align: left; }
+.pp-way-icon { grid-row: 1 / span 2; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #e4ede7; font-size: 1.9rem; color: var(--primary); }
+.pp-way b { align-self: end; font-size: var(--fs-lg); }
+.pp-way small { align-self: start; color: var(--muted); font-size: var(--fs-sm); line-height: 1.3; }
+.pp-kinds { width: 100%; margin: 0; }
+.pp-species { font-size: var(--fs-md); }
+
+/* Peu de hauteur (les barres de Safari) : l'essentiel d'abord. */
+@media (max-height: 760px) {
+  .mk-stage { height: min(72vw, 37dvh); }
+  .mk-or { display: none; }
+}
+
+/* Téléphone debout : presque tout l'écran. Le clavier ouvert, il reste de la place pour le voir. */
+@media (max-width: 640px) {
+  #panel:has(.mk) { height: calc(94dvh - var(--safe-t)); max-height: none; }
+  body.kb-open #panel:has(.mk) { height: calc(var(--vv-h, 100vh) - 8px); }
+  body.kb-open .mk-stage { height: max(120px, calc(var(--vv-h, 100vh) - 276px)); }
+  body.kb-open :is(.mk-foot, .mk-tabs) { display: none; }
+}
+@media (min-width: 641px) {
+  #panel:has(.mk) { width: min(520px, calc(100vw - 20px)); }
+}
+/* Téléphone couché : lui à gauche, ses boutons à droite. */
+@media (max-height: 480px) and (min-width: 641px) {
+  #panel:has(.mk) { left: calc(10px + var(--safe-l)); width: auto; }
+  .mk { grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr); }
+  .mk-stage { height: auto; margin: 8px 0 12px 12px; }
+  .mk-foot { padding-block: 6px 10px; }
+  .mk-tabs button { grid-auto-flow: column; align-content: center; justify-content: center; gap: 6px; min-height: 44px; }
+}
+
+@keyframes mk-pop { from { transform: scale(0.9); opacity: 0; } 60% { transform: scale(1.03); opacity: 1; } to { transform: none; } }
+@keyframes mk-nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-5px); } 65% { transform: translateY(2px); } }
+@keyframes mk-breathe { from { transform: scale(1, 1); } to { transform: scale(1.05, 0.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .mk-egg, .mk-tab.is-new, .mk-say.is-new, .mk-tool-row, .mk-undo, .mk-dots.is-asked { animation: none; }
+  .mk-photo, .mk-dots .swatch-btn { transition: none; }
+}

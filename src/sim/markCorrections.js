@@ -84,6 +84,13 @@ function findMeant(marks, parts, isAll) {
 /** Une patte et son bout. */
 const isSameLimb = (a, b) => a.zone === b.zone || (!!legOf(a)[1] && legOf(a)[1] === legOf(b)[1]);
 
+/** « only the front feet are white » : ses autres pattes de cette couleur sont en trop. */
+function findOthers(marks, spots) {
+  const isAlike = (mark, spot) => (mark.zone === spot.zone || (!!legOf(mark)[2] && !!legOf(spot)[2])) && isColoured(mark, spot.color);
+  const isThere = (mark, spot) => isSameLimb(mark, spot) && isMet(mark, spot);
+  return marks.filter((mark) => spots.some((spot) => isAlike(mark, spot)) && !spots.some((spot) => isThere(mark, spot)));
+}
+
 /** « l'autre patte » d'une chaussette : une chaussette ; « la joue » pour une oreille gauche : la gauche. */
 function settleSpot({ zone, side }, mark) {
   const isPaw = legOf(mark)[2] === 'paw' && legOf({ zone })[2] === 'leg';
@@ -146,9 +153,14 @@ function remove(part, { marks, added }) {
   return isDenied(part) && isElsewhere ? { orders: [] } : read;
 }
 
-/** « c'est l'inverse » : ce qui est à gauche passe à droite. */
-function swapSides({ marks, meant: [mark] }, places) {
+/** « c'est l'inverse » : ce qui est à gauche passe à droite ; « tu as inversé le dos et le ventre » : ce qui est sur l'un passe sur l'autre. */
+function swap({ marks, meant: [mark] }, places) {
   const zones = places.length ? places.map(({ zone }) => zone) : [mark.zone];
+  if (zones.length === 2 && zones[0] !== zones[1]) {
+    const there = marks.filter(({ zone }) => zones.includes(zone));
+    const facing = (one) => places[zones[0] === one.zone ? 1 : 0];
+    return { orders: [...there.map(takeOff), ...there.map((one) => putOn({ ...one, ...facing(one) }))] };
+  }
   const sided = marks.filter(({ zone, side }) => zones.includes(zone) && side !== 'both');
   return { orders: [...sided.map(takeOff), ...sided.map((one) => putOn({ ...one, side: otherSide(one.side) }))] };
 }
@@ -161,7 +173,7 @@ function readPlace(said, talk) {
   const isBeside = spots.some(({ zone }) => talk.meant.some((mark) => mark.zone === zone));
   const isWider = isBeside && spots.some(({ side }) => side === 'both');
   const isCopy = talk.isCopy || (first.isAnd && !talk.isGoingOn) || first.isToo || isWider || zones.some(({ isSame }) => isSame);
-  const isMoved = talk.isFix || talk.isGoingOn || first.isIs || first.isIt || part.isKnownMark || isBeside;
+  const isMoved = talk.isFix || talk.isGoingOn || first.isIs || first.isIt || first.isOther || part.isKnownMark || isBeside;
   // « la tache de la queue », et rien de plus, quand il en a une : on demande quoi en faire.
   const isAnother = part.isKnownMark && !talk.isFix && !first.isIs && marksOf(part, talk.marks).some((mark) => !talk.meant.includes(mark));
   return (isCopy || isMoved) && !isAnother ? place(part, { ...talk, isCopy }) : readPart(part);
@@ -204,7 +216,8 @@ function repaint(part, { marks, meant, isFix, isCopy, isPut, isDenial, isRemovin
     const wrong = isFix && !isDenial ? meant.filter((mark) => isSameLimb(mark, order) && isColoured(mark, order.color)) : [];
     return [...wrong.map(takeOff), order];
   });
-  return { ...read, orders };
+  const others = part.isOnly && !isRemoving ? findOthers(marks, orders.filter((order) => order.do === 'add')) : [];
+  return { ...read, orders: [...others.map(takeOff), ...orders] };
 }
 
 /** « garde la tache du dos » : rien à changer ; « garde que celle du dos » : enlève les autres. */
@@ -246,7 +259,7 @@ export function readCorrections(parts, { marks, words, isUndone }) {
   if (isUndone) return [{ orders: talk.meant.map(takeOff) }];
   const places = parts.filter((part) => isPlaceOnly(part));
   const isPlaced = words.some((word) => word.isSwap && word.isFix) && places.length === 1 && !places[0].zones[0].isMany; // « swap it to the right »
-  if (has('isSwap') && talk.meant.length && !isPlaced) return [swapSides(talk, places.flatMap((part) => placesOf(part)))];
+  if (has('isSwap') && talk.meant.length && !isPlaced) return [swap(talk, places.flatMap((part) => placesOf(part)))];
   return parts.map((part) => {
     const read = correctPart(part, talk);
     if (read.meant) Object.assign(talk, { meant: read.meant, isGoingOn: true }); // « plus petite, et blanche » : toujours la même

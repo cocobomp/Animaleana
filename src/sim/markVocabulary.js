@@ -189,7 +189,7 @@ const VERBS = [
   [{ kind: 'put' }, 'mets met mettez mette mettes ajoute ajoutez rajoute pose poser veux veut voudrais voudrait voulait aimerais', 'put add'],
   [{ kind: 'put' }, 'fais fait fasse fasses peins peint colorie dessine', 'make made paint painted draw drawn'],
   [{ kind: 'forgot' }, 'oublie oublier oublies oubliez manque', 'forget forgot forgotten missed missing didnt havent'],
-  [{ kind: 'forgot' }, 'mis mi mise vu voit vois', 'see seen'],
+  [{ kind: 'forgot' }, 'mis mi mise vu voit vois voi', 'see seen'],
   [{ kind: 'not' }, 'pas pa pah po jamais', 'not nto nott never doesnt isnt arent hasnt'],
   [{ kind: 'not', isNone: true }, 'sans aucun aucune ni rien', 'no without nothing'],
 ];
@@ -225,6 +225,7 @@ const OTHER_WORDS = [
   [{ kind: 'unknown', isAside: true }, 'coussinet coussinets griffe griffes', 'pad pads claw claws'],
   [{ kind: 'unknown', isStory: true }, 'regarde regarder caresse caresser brosse brosser lave laver gratte gratter', 'look pet brush wash ride hug nap'],
   [{ kind: 'unknown', isPerson: true }, 'garcon fille fils mere pere maman papa soeur frere mamie papi papy tonton tata cousin cousine copain copine voisin voisine monsieur madame docteur', 'boy girl daughter mother father mum mom dad sister brother grandma grandpa uncle aunt man woman mr mrs miss doctor'],
+  [{ kind: 'unknown', isHalf: true }, 'moitie', 'half'],
   [{ kind: 'unknown' }, 'ans banc beaute bond boucher branche brin cane canne coller chasse chasser code coup cour cours cran cuire', 'bake bare beast bear bell blank blend bottle chess choose core cot'],
   [{ kind: 'unknown' }, 'doit dors dort ecrase eleve elever faisait faisais fete feux foi fois font', 'dear deer door fast for forest jar mile'],
   [{ kind: 'unknown' }, 'grain grandir hache jean jouait jouer jouet lever leve lievre linge livre mauvais', 'hate haze list listen live moth nest otter pal'],

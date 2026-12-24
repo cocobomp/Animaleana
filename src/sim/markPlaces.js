@@ -4,6 +4,7 @@
 import {
   endNot, face, forgetArticle, hasSides, isHalf, isLeg, lastHead, lastZone, push, pushAgain, pushOther, readNewSentence, upcoming,
 } from './markReading.js';
+import { otherSide } from './ownMarks.js';
 
 /** « le bout de la queue », « le bout de l'oreille » : un autre endroit que le mot tout seul, ou une petite tache. */
 const TIPS = { tail: { zone: 'tailTip' }, leg: { zone: 'paw' }, ear: { isSmallTip: true } };
@@ -12,8 +13,12 @@ const BETWEEN = { eye: 'forehead', ear: 'forehead', leg: 'chest' };
 const WITHIN = { paw: ['leg'], blaze: ['muzzle', 'forehead', 'head'], muzzle: ['head'], forehead: ['head'] };
 
 /** « oreille gauche », « left ear » ; tout seul, c'est le même endroit de ce côté (« … et la droite »). */
-function readSide(state, { side, isEnglish }) {
+function readSide(state, { side, isEnglish, isHalf: isOneHalf }) {
   const zone = lastZone(state);
+  if (isOneHalf && zone && !zone.side) { // « la tête noire d'un côté, blanche de l'autre »
+    pushAgain(state, { side, isOneHalf });
+    return;
+  }
   const isBefore = isEnglish || upcoming(state)?.kind === 'of'; // « left ear », « le côté gauche de la tête »
   const isAhead = isBefore && upcoming(state, ['end', 'size', 'colour', 'article', 'of'])?.kind === 'zone';
   const isItsOwn = zone && (hasSides(zone) || lastHead(state) === zone); // « la fesse gauche » : ce n'est pas le côté de la suite
@@ -43,8 +48,11 @@ function readEnd(state, { end }) {
   const after = upcoming(state, ['side', 'size', 'colour', 'article']);
   if (state.next.isAt) forgetArticle(state.next); // « … et blanches à l'arrière » : les deux pattes
   if (!zone || (after?.isEnglish && isLeg(after))) state.next.end = end;
-  else if (state.isZoneApart || (zone.end && !zone.isGuess)) pushAgain(state, { end });
-  else zone.end = end;
+  else if ((state.isZoneApart && (!zone.isGuess || state.next.isAnd)) || (zone.end && !zone.isGuess)) pushAgain(state, { end });
+  else {
+    if (zone.isGuess && zone.end !== end) zone.side = otherSide(zone.side); // « l'autre patte, celle de derrière » : du même côté
+    zone.end = end;
+  }
 }
 
 /** « le bout de la queue », « tail tip » ; tout seul, celui du dernier endroit (« la queue est blanche au bout »). */

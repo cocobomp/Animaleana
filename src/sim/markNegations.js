@@ -31,8 +31,13 @@ function skipForgotten(token, i, tokens) {
 /** « il y a une tache en trop » : à enlever. */
 const readSpare = (token, i, tokens) => (token.typed === 'trop' && tokens[i - 1]?.typed === 'en' ? { kind: 'remove' } : token);
 
-/** « pas du tout », « not at all » : ce n'est pas « tout ». */
-const skipAtAll = (token, i, tokens) => (token.kind === 'whole' && ['du', 'at'].includes(tokens[i - 1]?.typed) ? [] : token);
+/** « pas du tout », « not at all » : ce n'est pas « tout ». « Pas entièrement noire », « not all black » : noire quand même. */
+function skipAtAll(token, i, tokens) {
+  const isAtAll = (at) => tokens[at]?.kind === 'whole' && ['du', 'at'].includes(tokens[at - 1]?.typed);
+  const isNotAll = (at) => tokens[at]?.kind === 'not' && tokens[at + 1]?.kind === 'whole' && tokens[at + 2]?.kind === 'colour'
+    && !tokens.slice(at).some(({ kind }) => kind === 'only'); // mais « pas toute noire, juste le bout »
+  return isAtAll(i) || isAtAll(i + 1) || isNotAll(i) || isNotAll(i - 1) ? [] : token;
+}
 
 /** « pas de » enlève ; « pas très grande » veut dire petite ; « pas assez grande », « pas assez de blanc » : il en faut plus. */
 function readNot(token, i, tokens) {
@@ -63,7 +68,7 @@ function skipComparison(token, i, tokens) {
   const measured = neighbour(tokens, at, -1);
   const isCompared = at > 0 && ['size', 'tone', 'colour'].includes(measured?.kind)
     && (measured.isCompared || neighbour(tokens, tokens.indexOf(measured), -1, ['filler'])?.kind === 'degree');
-  const isOther = (word) => ['article', 'of', 'other', 'coat', 'subject', 'zone', 'mark', 'side', 'end'].includes(word?.kind);
+  const isOther = (word) => ['article', 'of', 'other', 'same', 'coat', 'subject', 'zone', 'mark', 'side', 'end'].includes(word?.kind);
   return isCompared && tokens.slice(at + 1, Math.max(i, at + 1) + 1).every((word) => isOther(word) && !word.isPronoun) ? [] : token;
 }
 
@@ -115,10 +120,10 @@ function readKeep(token, i, tokens) {
   return isVerb(token) && [tokens[i - 1], tokens[i + 1]].some((word) => word?.kind === 'not' || word?.isKeep) ? [] : token;
 }
 
-/** « c'était noir mais c'est marron » : pas noir. */
+/** « c'était noir mais c'est marron », « il était noir, maintenant il est gris » : pas noir. */
 function readPast(token, i, tokens) {
   const isColourNext = (at) => tokens.slice(at).some(({ kind }) => kind === 'colour');
-  const but = tokens.findIndex(({ kind }, at) => at > i && kind === 'but');
+  const but = tokens.findIndex(({ kind, typed }, at) => at > i && (kind === 'but' || ['maintenant', 'now'].includes(typed)));
   return ['etait', 'was'].includes(token.typed) && but > 0 && isColourNext(but) ? [token, { kind: 'not' }] : token;
 }
 
@@ -153,6 +158,9 @@ function readReplace(token, i, tokens) {
   return i === verb ? { kind: 'not' } : { kind: 'but' };
 }
 
+/** « je crois que la patte est noire » : ce n'est pas « seulement » (mais « garde que la noire »). */
+const skipThat = (token, i, tokens) => (token.typed === 'que' && tokens[i - 1]?.kind === 'unknown' && !tokens[i - 1].isKeep ? { ...token, kind: 'filler' } : token);
+
 /** « mais que derrière », « but only the front ones » : comme « que derrière ». */
 const skipButOnly = (token, i, tokens) => (token.kind === 'but' && tokens[i + 1]?.kind === 'only' ? [] : token);
 
@@ -169,7 +177,7 @@ function skipFine(token, i, tokens) {
 }
 
 const RULES = [
-  readKeep, readPast, readDone, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
+  skipThat, readKeep, readPast, readDone, readWhy, readAndNot, readSpare, skipAtAll, skipFine, readReplace, readOtherSide, skipWrong, readWrong, skipRight, skipButOnly, readNoMore,
   readAbsent, skipForgotten, readNot, skipComparison, readThan,
 ];
 

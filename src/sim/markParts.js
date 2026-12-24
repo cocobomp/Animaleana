@@ -31,6 +31,7 @@ function linkCost(before, head) {
   // « pas de blanc sur le dos, l'oreille noire » : ce qu'on enlève et ce qu'on met ne vont pas ensemble.
   if (before.isRemoved && !head.isRemoved && !(head.isIs && head.kind === 'colour')) return Infinity;
   if (before.kind === head.kind) {
+    if (head.isOneHalf) return Infinity; // « sa tête est coupée en deux, un côté noir… »
     if (before.isRemoved !== head.isRemoved || isComplete(before)) return Infinity;
     if (before.kind === 'zone' && before.isSame) return Infinity; // « une autre sur le dos, le ventre blanc »
     if (before.usual && !head.usual && head.hasArticle && !isPlaced(head)) return Infinity; // « une étoile et les oreilles noires » : elle est blanche
@@ -62,15 +63,15 @@ function isTaken(part, next) {
   return isSubject && part.some(({ kind }) => kind === 'colour');
 }
 
-function partCost(heads, from, to) {
+/** links : ce que coûte de lire chaque mot avec celui d'avant. */
+function partCost(heads, links, [from, to]) {
+  const joined = links.slice(from + 1, to).reduce((sum, link) => sum + link, 0);
+  if (joined === Infinity) return Infinity;
   const part = heads.slice(from, to);
-  let cost = aloneCost(part);
-  let turns = 0;
-  for (let i = 1; i < part.length; i++) {
-    cost += linkCost(part[i - 1], part[i]);
-    if (part[i].kind !== part[i - 1].kind && !part[i].isWith) turns++; // « a black face with a white stripe » : la même tête
-  }
+  // « a black face with a white stripe » : la même tête
+  const turns = part.filter(({ kind, isWith }, i) => i > 0 && kind !== part[i - 1].kind && !isWith).length;
   if (turns > 1) return Infinity;
+  let cost = joined + aloneCost(part);
   if (isTaken(part, heads[to])) cost += COST.taken;
   if (part[0].kind === 'zone' && isPlaced(part[0])) cost += part[0].isAnd ? COST.gap : COST.torn;
   return cost;
@@ -78,11 +79,12 @@ function partCost(heads, from, to) {
 
 /** Les morceaux d'une phrase : des listes de mots importants. */
 export function splitParts(heads) {
+  const links = heads.map((head, i) => (i > 0 ? linkCost(heads[i - 1], head) : 0));
   const best = [{ cost: 0, parts: [] }];
   for (let to = 1; to <= heads.length; to++) {
     best[to] = { cost: Infinity };
     for (let from = 0; from < to; from++) {
-      const cost = best[from].cost + partCost(heads, from, to);
+      const cost = best[from].cost + partCost(heads, links, [from, to]);
       if (cost < best[to].cost) best[to] = { cost, parts: [...best[from].parts, heads.slice(from, to)] };
     }
   }

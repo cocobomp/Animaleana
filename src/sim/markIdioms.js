@@ -5,11 +5,14 @@ import { settleAside } from './markAside.js';
 import { settleHomophones } from './markHomophones.js';
 import { settleInstead } from './markInstead.js';
 import { settleNegations } from './markNegations.js';
-import { SMALL, applyRules, isEndWord, neighbour } from './markRules.js';
+import { SMALL, applyRules, isEndWord, isPlace, neighbour } from './markRules.js';
 
 const SAME = ['aussi', 'egalement', 'pareil', 'too', 'also'];
 /** « à côté de », « au-dessus de » : comme « près de ». */
 const NEAR = { kind: 'on', isNear: true };
+
+/** Au plus, entre « la moitié » et « visage » : « de », « son ». */
+const ARTICLES = 3;
 
 const isLeg = (token) => token?.zone === 'leg' || token?.zone === 'paw';
 
@@ -31,6 +34,28 @@ function skipSideWord(token, i, tokens) {
   if (after[0]?.kind === 'of' && ['coat', 'subject'].includes(after[1]?.kind)) return token; // « les côtés du corps »
   if (after[0]?.kind === 'of') return before === 'on' ? NEAR : [];
   return before === 'on' || before === 'unknown' ? [] : token;
+}
+
+/** « un côté noir, l'autre blanc », « noire d'un côté, blanche de l'autre » : la gauche puis la droite de cet endroit, ou de l'animal. */
+function readHalves(token, i, tokens) {
+  const isHalf = (word, at) => word?.isHalf || (word?.isSideWord && !!tokens[at - 1]?.isNew);
+  const isOther = ({ kind }, at) => kind === 'other' && (tokens[at + 1]?.isSideWord || (!isPlace(tokens[at + 1]) && tokens[at + 1]?.kind !== 'mark'));
+  const first = tokens.findIndex(isHalf);
+  const second = tokens.findIndex((word, at) => at > first && (isHalf(word, at) || isOther(word, at)));
+  const place = tokens.findIndex(({ kind, isSideWord }) => kind === 'zone' && !isSideWord);
+  const isPair = first >= 0 && second >= 0 && tokens[first + 1].kind !== 'side' && place <= first + ARTICLES; // « la moitié de son visage »
+  if (!isPair || (place < 0 && tokens[first].isHalf)) return token; // « half black half white » : où ?
+  if (token.isSideWord && i === second + 1) return [];
+  if (![first, second].includes(i)) return token;
+  const side = i === first ? 'left' : 'right';
+  return place < 0 ? { kind: 'zone', zone: 'side', side } : { kind: 'side', side, isHalf: true };
+}
+
+/** « le dos noir, le ventre blanc et entre les deux marron » : un endroit que le jeu ne peint pas. */
+function readMiddle(token, i, tokens) {
+  const isMiddle = (at) => tokens[at]?.kind === 'between' && tokens[at + 1]?.isMany && tokens[at + 2]?.count === 2 && neighbour(tokens, at + 2, 1)?.kind !== 'zone';
+  if (isMiddle(i)) return { kind: 'zone', zone: null };
+  return isMiddle(i - 1) || isMiddle(i - 2) ? [] : token;
 }
 
 /** « … and a black one on her tail » : une tache noire ; « the black one » : la tache noire. */
@@ -67,7 +92,8 @@ function readLegEnd(token, i, tokens) {
   // « derrière, pas devant », quand la dernière tache est à une patte
   const isAlone = tokens[legAt]?.isReminder && !tokens.some(({ kind }) => ['colour', 'mark', 'size'].includes(kind));
   const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt || isAlone);
-  if (near?.kind === 'same' || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
+  const isThatOne = legAt >= 0 && next?.typed === 'one'; // « wrong leg, it's the back one »
+  if (near?.kind === 'same' || isThatOne || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
   return isSided ? { ...token, zone: 'leg' } : token;
 }
 
@@ -103,7 +129,7 @@ function skipOtherThings(token, i, tokens) {
   return isFrenchThing || isEnglishThing ? [] : token;
 }
 
-const RULES = [readPart, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
+const RULES = [readHalves, readMiddle, readPart, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
 
 /** Les mots d'une phrase, une fois les tournures comprises. */
 export function settleIdioms(tokens) {

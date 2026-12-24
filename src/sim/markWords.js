@@ -125,8 +125,8 @@ function placeBefore(part, before) {
 }
 
 /** « la queue est blanche au bout » : la queue annonce seulement l'endroit, elle n'attend pas de couleur. */
-const isTopic = ({ colours, hasMark, isRemoved }, { first }) => (
-  !colours.length && !hasMark && !isRemoved && first.kind === 'colour' && !first.isAnd
+const isTopic = ({ colours, hasMark, isRemoved }, { first, zones }) => (
+  !colours.length && !hasMark && !isRemoved && ((first.kind === 'colour' && !first.isAnd) || zones.some(({ isOneHalf }) => isOneHalf))
 );
 
 /** « noir, le ventre blanc », « blanc avec des taches noires » : la couleur seule qui vient en premier est celle de sa robe. */

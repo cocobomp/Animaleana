@@ -10,6 +10,7 @@ import { buildAvatar, animateAvatarWalk, stridePhase, updateAvatarLife, poseAvat
 import { stirrupFor } from './models/avatarMotion.js'; // pieds dans les étriers (comme le joueur, src/game/Player.js)
 import { rideAlong } from './models/avatarRider.js';
 import { disposeModel } from './models/animalModel.js';
+import { gfx } from './gfx.js';
 import { trailMarker, sightModel, guideArrow } from './models/course.js';
 import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
@@ -33,6 +34,7 @@ import { TOOLS } from '../sim/tools.js'; // 🧰 trousse de secours
 import { t, ta, L } from '../i18n.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : rien de ce qui se monte)
 import { renderForPhoto } from './wishBubble.js'; // (photo : sans les bulles « il te demande »)
+import { HELLO_NEAR, HelloWave, turnToSee } from './helloWave.js'; // 👋
 
 const SKINS = [0xf5d3b8, 0xe8b796, 0xd09a72, 0xa9714b, 0x7a4b2e, 0x5a3a24];
 const HAIRS = [0x1b1411, 0x4a2f1d, 0x8a5a2b, 0xd2a557, 0xa63a1f, 0x3b2a20];
@@ -79,12 +81,17 @@ function riderLook(rider) {
   };
 }
 
+/** D'un visiteur à l'autre, les bonjours se suivent (s) ; un enfant sautille en saluant (m, rad/s). */
+const GREET_LATER = 0.45;
+const HOP = { height: 0.07, pace: 5 };
+
 const riderScale = (rider) => (rider.age === 'child' ? 0.72 : rider.age === 'senior' ? 0.94 : 1);
 
 // ---------------------------------------------------------------- visiteurs à pied
 
 class Visitor {
-  constructor(rider, world, scene, from, to) {
+  /** greets : son rang pour dire bonjour (-1 : il laisse faire les autres). */
+  constructor({ rider, world, scene, from, to, greets }) {
     this.rider = rider;
     this.world = world;
     this.scene = scene;
@@ -106,6 +113,8 @@ class Visitor {
     this.phase = Math.random() * 6;
     this.time = Math.random() * 10;
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
+    this.hello = new HelloWave(hashString(rider.name) % 2, { delay: greets * GREET_LATER });
+    this.greets = greets >= 0;
     // Bulle 💬 au-dessus du premier visiteur : « viens nous parler » (comme les clients, src/game/Clients.js).
     this.bubble = tagSprite(talkTexture());
     this.bubble.position.y = 2.7 * riderScale(rider);
@@ -120,20 +129,29 @@ class Visitor {
     return this.root.position;
   }
 
+  /** Arrivé, il se tourne vers la joueuse, la regarde et lui dit bonjour. */
+  seePlayer(dt, playerPos) {
+    const isStill = this.isThere && this.speed < 0.3;
+    const distance = playerPos ? this.position.distanceTo(playerPos) : Infinity;
+    this.hello.update(dt, isStill && this.greets, distance);
+    if (!isStill) this.hello.stop();
+    if (!isStill || !playerPos) return 0;
+    const side = turnToSee(this, playerPos, dt);
+    return distance < HELLO_NEAR ? side : 0;
+  }
+
   update(dt, playerPos) {
     const p = this.root.position;
     const d = Math.hypot(this.target.x - p.x, this.target.z - p.z);
     let want = 0;
-    if (d > 0.5) {
+    this.isThere = d <= 0.5;
+    if (!this.isThere) {
       const way = navTarget(p, this.target);
       const h = Math.atan2(way.x - p.x, way.z - p.z);
       let diff = h - this.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.heading += Math.sign(diff) * Math.min(Math.abs(diff), dt * 5);
       want = d > 6 ? 3 : 1.6;
-    } else if (playerPos) {
-      // On attend : on regarde le joueur.
-      this.heading = Math.atan2(playerPos.x - p.x, playerPos.z - p.z);
     }
     this.speed += (want - this.speed) * Math.min(1, dt * 6);
     if (this.speed > 0.02) {
@@ -144,21 +162,16 @@ class Visitor {
     p.y = this.world.heightAt(p.x, p.z);
     this.root.rotation.y = this.heading;
     this.time += dt;
-    // Marche articulée, puis la vie (respiration, regard) ; on fait coucou au joueur qui approche.
+    // Marche articulée, puis la vie (respiration, regard) ; on dit bonjour au joueur qui approche.
     this.phase += stridePhase(this.speed, dt);
     const a = this.avatar;
-    const near = playerPos && Math.hypot(playerPos.x - p.x, playerPos.z - p.z) < 9;
-    const wave = near && this.speed < 0.3 && this.waves;
     animateAvatarWalk(a, this.phase, this.speed);
     this.lifeOpts.speed = this.speed;
-    this.lifeOpts.busy = wave;
+    this.lifeOpts.busy = this.hello.isOn;
+    this.lifeOpts.face = this.seePlayer(dt, playerPos);
     updateAvatarLife(a, dt, this.lifeOpts);
-    if (wave) {
-      a.arms[0].rotation.set(0, 0, 2.5 + Math.sin(this.time * 6) * 0.35);
-      a.elbows[0].rotation.set(-0.35, 0, 0);
-    }
-    // Un enfant qui attend sautille.
-    if (this.rider.age === 'child' && this.speed < 0.1) a.root.position.y = Math.abs(Math.sin(this.time * 5)) * 0.08;
+    this.hello.pose(a);
+    if (this.hello.isOn && this.rider.age === 'child' && !gfx.calm) a.root.position.y += HOP.height * Math.abs(Math.sin(Math.max(0, this.hello.t) * HOP.pace));
     if (this.bubble.visible) this.bubble.position.y = 2.7 * riderScale(this.rider) + Math.sin(this.time * 3) * 0.08;
   }
 
@@ -313,8 +326,8 @@ export class TrailGuide {
     booking.riders.forEach((r, i) => {
       const to = { x: spot.x + (i % 3) * 1.3 - 1.3, z: spot.z - Math.floor(i / 3) * 1.2 };
       const from = { x: to.x + 6, z: to.z - 26 };
-      const v = new Visitor(r, g.world, g.scene, from, to);
-      v.waves = i === 0; // le premier fait coucou
+      // (le premier dit bonjour, puis les enfants)
+      const v = new Visitor({ rider: r, world: g.world, scene: g.scene, from, to, greets: i === 0 || r.age === 'child' ? i : -1 });
       v.bubble.visible = i === 0 && why === 'offer'; // 💬 : ils attendent qu'on vienne leur parler
       this.visitors.push(v);
     });

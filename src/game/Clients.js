@@ -30,6 +30,7 @@ import { showRequest, showResult } from '../ui/clients.js';
 import { showCareerOffer } from '../ui/careers.js';
 import { t, ta } from '../i18n.js';
 import { walkHeight } from './interiorFloor.js'; // (au plancher, dans un bâtiment)
+import { HELLO_NEAR, HelloWave, bearingOf, turnToSee } from './helloWave.js'; // 👋
 
 // Le chemin des visiteurs : ils arrivent par la route à l'est, passent entre le refuge et le
 // vétérinaire, et s'arrêtent dans la cour, près de la maison. (GATE et WAY : aussi la route des
@@ -92,7 +93,8 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.speed = 0;
     this.phase = 0;
     this.time = Math.random() * 10;
-    this.waving = false;
+    this.waving = false; // il attend la joueuse : il lui dit bonjour quand elle est près
+    this.hello = new HelloWave(seed % 2);
     game.scene.add(this.root);
   }
 
@@ -113,6 +115,17 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
   lookAt(x, z) {
     const p = this.root.position;
     this.heading = Math.atan2(x - p.x, z - p.z);
+  }
+
+  /** Arrêté près de la joueuse, il la regarde ; s'il l'attend, il lui dit bonjour. Renvoie de quel côté elle est (rad). */
+  seePlayer(dt) {
+    const { position } = this.game.player;
+    const distance = this.position.distanceTo(position);
+    const isStill = !this.path.length && this.speed < 0.3;
+    this.hello.update(dt, this.waving && isStill, distance);
+    if (!isStill) this.hello.stop();
+    if (!isStill || distance > HELLO_NEAR) return 0;
+    return this.waving || this.hello.isOn ? turnToSee(this, position, dt) : bearingOf(position, this.position, this.heading);
   }
 
   update(dt) {
@@ -148,17 +161,13 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     this.root.rotation.y = this.heading;
     // Marche articulée, puis la vie (respiration, regard, gestes d'attente, chacun à son rythme).
     this.phase += stridePhase(this.speed, dt);
-    const wave = this.waving && this.speed < 0.3;
     animateAvatarWalk(this.avatar, this.phase, this.speed);
     const o = this.lifeOpts;
     o.speed = this.speed;
-    o.busy = wave;
+    o.busy = this.hello.isOn;
+    o.face = this.seePlayer(dt);
     updateAvatarLife(this.avatar, dt, o);
-    if (wave) {
-      // Coucou : bras levé, la main se balance.
-      this.avatar.arms[0].rotation.set(0, 0, 2.5 + Math.sin(this.time * 6) * 0.35);
-      this.avatar.elbows[0].rotation.set(-0.35, 0, 0);
-    }
+    this.hello.pose(this.avatar);
     if (this.bubble.visible) this.bubble.position.y = 2.75 + Math.sin(this.time * 3) * 0.08;
     this.tag.visible = p.distanceTo(this.game.player.position) < 18;
   }

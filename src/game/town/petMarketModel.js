@@ -80,7 +80,8 @@ export function petMarketModel(label) {
   return {
     ...s,
     host,
-    seller: host.avatar, // (Interiors.sellerLooks : elle te suit des yeux)
+    seller: host.avatar, // (keepShop : elle te suit des yeux, et te dit bonjour)
+    hello: host.hello,
     stands: { hall: [0, 2.9] },
     bright: PET_MARKET_LIGHT.bright,
     spots: {},

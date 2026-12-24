@@ -16,6 +16,7 @@ import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, signTexture } from './textures.js';
 import { enclosure, inside } from './nav.js';
 import { PEN, FIELD, HOME } from './AnimalEntity.js';
+import { HELLO_NEAR, HelloWave, turnToSee } from './helloWave.js'; // 👋
 import { SPECIES } from '../sim/species.js';
 import { isNight } from '../sim/time.js'; // 🌅 (pas d'événement la nuit)
 import {
@@ -34,8 +35,8 @@ import { t, ta } from '../i18n.js';
 const PETS = ['dog', 'cat', 'rabbit'];
 // Où se tiennent le voisin et le stand de la fête (dans la cour, faciles à trouver).
 const NEIGHBOUR_SPOT = { x: -7, z: -7 };
-// Le voisin respire et cligne des yeux, sans geste d'attente (il fait coucou) : options réutilisées.
-const NEIGHBOUR_LIFE = { busy: true };
+// Le voisin respire, cligne des yeux, regarde la joueuse et lui dit bonjour : options réutilisées.
+const NEIGHBOUR_LIFE = { busy: false, face: 0 };
 const FAIR_SPOT = { x: 5, z: 15 };
 // Zones vivantes (déplacées par la vue d'ensemble, src/game/coreLayout.js) : lues au moment de l'usage.
 const areaOf = (group) => (group === 'paddock' ? HOME.horse : PEN);
@@ -660,7 +661,7 @@ export class Events {
       if (eventState(g.profile).active !== ev) return;
       ev.data.helped = true;
       g.advanceTime(1);
-      this.props.find((x) => x.userData.neighbour)?.userData.wave?.();
+      this.props.find((x) => x.userData.neighbour)?.userData.neighbour.hello.greet(); // (merci !)
       g.ui.refresh();
     });
   }
@@ -710,11 +711,23 @@ export class Events {
     root.add(prop);
     root.position.set(NEIGHBOUR_SPOT.x, g.world.heightAt(NEIGHBOUR_SPOT.x, NEIGHBOUR_SPOT.z), NEIGHBOUR_SPOT.z);
     root.rotation.y = Math.atan2(-NEIGHBOUR_SPOT.x, -6 - NEIGHBOUR_SPOT.z);
-    root.userData.neighbour = true;
-    root.userData.arm = av.arms?.[0];
-    root.userData.avatar = av;
+    root.userData.neighbour = { avatar: av, hello: new HelloWave(), position: root.position, heading: root.rotation.y };
     g.scene.add(root);
     this.props.push(root);
+  }
+
+  /** Le voisin attend : de près, il se tourne vers la joueuse et lui dit bonjour. */
+  liveNeighbour(root, dt) {
+    const who = root.userData.neighbour;
+    const { position } = this.game.player;
+    const distance = root.position.distanceTo(position);
+    who.hello.update(dt, true, distance);
+    NEIGHBOUR_LIFE.busy = who.hello.isOn;
+    NEIGHBOUR_LIFE.face = distance < HELLO_NEAR ? turnToSee(who, position, dt) : 0;
+    who.avatar.root.rotation.y = who.heading - root.rotation.y; // (lui seul : pas le foin posé à côté)
+    animateAvatarWalk(who.avatar, 0, 0);
+    updateAvatarLife(who.avatar, dt, NEIGHBOUR_LIFE);
+    who.hello.pose(who.avatar);
   }
 
   /** Petit stand de fête : un barnum, sa table nappée et son enseigne. */
@@ -787,16 +800,8 @@ export class Events {
       sp.visible = !!e;
       if (e) sp.position.set(e.position.x, e.position.y + e.label.position.y + 0.55 + Math.sin(now * 5 + i) * 0.08, e.position.z);
     });
-    // Le voisin fait coucou.
-    for (const r of this.props) {
-      const av = r.userData.avatar;
-      if (av) {
-        // Il respire, cligne des yeux, regarde un peu autour de lui.
-        animateAvatarWalk(av, 0, 0);
-        updateAvatarLife(av, dt, NEIGHBOUR_LIFE);
-      }
-      if (r.userData.arm) r.userData.arm.rotation.z = 2.5 + Math.sin(now * 6) * 0.35;
-    }
+    const neighbour = this.props.find((r) => r.userData.neighbour);
+    if (neighbour) this.liveNeighbour(neighbour, dt);
     if (s && this.banner && !this.banner.min) this.bannerAcc = (this.bannerAcc ?? 0) + dt;
     if (this.bannerAcc > 0.2) {
       this.bannerAcc = 0;

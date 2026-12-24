@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
+import { keepShop } from '../src/game/models/avatarSeller.js';
 import { BOWL_MODELS } from '../src/sim/petBowls.js';
 import { SHELF_IDS, SHELVES, TREATS } from '../src/sim/petMarket.js';
 import { PET_TOYS } from '../src/sim/petToys.js';
@@ -100,8 +101,9 @@ describe('le magasin', () => {
   });
 
   it('la vendeuse est entière dès le début, lève la main puis la repose', () => {
-    const { host, seller } = market.petMarketModel('Animalerie');
-    for (const part of ['root', 'head', 'torso']) expect(seller[part], part).toBeInstanceOf(THREE.Object3D); // (Interiors.sellerLooks)
+    const m = market.petMarketModel('Animalerie');
+    const { host, seller } = m;
+    for (const part of ['root', 'head', 'torso']) expect(seller[part], part).toBeInstanceOf(THREE.Object3D); // (keepShop)
     const isWhole = () => seller.root.traverse((o) => expect(o.quaternion.toArray().every(Number.isFinite), o.name).toBe(true));
     const hand = new THREE.Vector3();
     const handY = () => {
@@ -109,11 +111,14 @@ describe('le magasin', () => {
       return seller.elbows[1].localToWorld(hand.set(0, -0.2, 0)).y;
     };
     isWhole();
+    // (comme Interiors.updateRooms : c'est keepShop qui l'anime, à chaque image)
+    const live = (n) => { for (let i = 0; i < n; i++) keepShop(seller, 1 / 30, null, m.hello); };
+    live(1);
     const rest = handY();
     host.greet();
-    for (let i = 0; i < 40; i++) host.update(1 / 30);
+    live(40);
     expect(handY()).toBeGreaterThan(rest + 0.4);
-    for (let i = 0; i < 90; i++) host.update(1 / 30);
+    live(90);
     expect(handY()).toBeCloseTo(rest, 1);
     isWhole();
   });

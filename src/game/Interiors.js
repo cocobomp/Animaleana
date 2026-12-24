@@ -773,7 +773,7 @@ export class Interiors {
       if (m.setDetail) m.setDetail(near);
       else if (m.detail) m.detail.visible = near;
       if (near && m.update) m.update(reducedMotion() ? 0 : now);
-      if (near && m.seller) keepShop(m.seller, dt, inside === b.id ? pp : null);
+      if (near && m.seller) keepShop(m.seller, dt, inside === b.id ? pp : null, m.hello);
     }
     this.warmup.update(active, inside);
     const ph = this.world.interiors.pethouse;

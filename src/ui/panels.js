@@ -28,6 +28,8 @@ import { facilitiesTab } from './facilitiesPanel.js'; // onglet « Bâtiments »
 import { homeSection } from './construction.js'; // rubrique « Maison » (constructions)
 import { petBedSection } from './petBed.js'; // 🧺 son panier (chien, chat)
 import { groomingSection } from './groomer.js'; // métier Toiletteur : coupe et accessoires
+import { placeCard, placeGrid } from './placeCards.js'; // 🧭 les lieux en photos
+import { bringPicker } from './travelBring.js'; // 🧭 qui vient en voyage
 import { townHomeCard, townTravelCard } from './town.js'; // 🚗 en ville avec ses chiens et ses chats
 import { travelAdvice } from './trip.js'; // voyages réalistes
 import { questsTab } from './quests.js'; // onglet Quêtes : histoire de la ferme, mes quêtes, autres quêtes, terminées
@@ -539,6 +541,12 @@ function modePic(g, mode, emoji) {
   return thumb(g, { kind: 'vehicle', id }, { w: 92, h: 60, emoji, cls: 'veh-thumb', alt: '' });
 }
 
+/** Lieu choisi : le panneau glisse jusqu'à la suite (« Qui vient avec toi ? »), qui s'ajoute sous les photos. */
+function showNextStep(ui) {
+  const isCalm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  ui.panelEl.querySelector('.place-grid ~ h3')?.scrollIntoView?.({ behavior: isCalm ? 'auto' : 'smooth', block: 'start' });
+}
+
 export function openTravel(ui) {
   const g = ui.game;
   const state = { dest: null, mode: null, bring: new Set(g.animalsHere().filter((a) => !a.client).map((a) => a.id)) };
@@ -546,39 +554,22 @@ export function openTravel(ui) {
     const p = g.profile;
     if (g.town?.active) return [townHomeCard(ui)]; // (🚗 en ville : on rentre d'abord)
     const from = PLACES[p.place];
-    const places = PLACE_IDS.map((id) => {
-      const pl = PLACES[id];
-      const current = id === p.place;
-      return h('button', {
-        class: `card place ${state.dest === id ? 'selected' : ''}`,
-        disabled: current,
-        onClick: () => { state.dest = id; state.mode = null; ui.renderPanel(); },
-      },
-      h('span', { class: 'card-emoji' }, pl.flag),
-      h('span', { class: 'card-main' }, h('b', {}, `${id === p.home ? '🏠 ' : ''}${L(pl.name)}`), h('small', {}, L(pl.region))),
-      h('span', { class: 'card-side' }, current ? h('small', {}, t('currentPlace')) : h('small', {}, t('km', { n: distanceKm(from, pl) }))));
-    });
-    const out = [g.isHome ? townTravelCard(ui) : null, h('div', { class: 'cards' }, places)]; // (🚗 la ville, tout près, d'abord)
+    const places = PLACE_IDS.map((id) => placeCard(id, {
+      note: id === p.place ? t('currentPlace') : t('km', { n: distanceKm(from, PLACES[id]) }),
+      isSelected: state.dest === id,
+      isHere: id === p.place,
+      isHome: id === p.home,
+      onClick: () => { state.dest = id; state.mode = null; ui.renderPanel(); showNextStep(ui); },
+    }));
+    const out = [g.isHome ? townTravelCard(ui) : null, placeGrid(places)]; // (🚗 la ville, tout près, d'abord)
     if (!state.dest) return out;
 
     const here = g.animalsHere().filter((a) => !a.client); // (les animaux confiés restent à la maison)
     const travelers = here.filter((a) => state.bring.has(a.id));
-    if (here.length) {
-      out.push(h('h3', {}, t('bring')), h('div', { class: 'row wrap' },
-        h('button', { class: 'small', onClick: () => { here.forEach((a) => state.bring.add(a.id)); ui.renderPanel(); } }, t('bringAll')),
-        h('button', { class: 'small', onClick: () => { state.bring.clear(); ui.renderPanel(); } }, t('bringNone'))),
-      h('div', { class: 'checks' }, here.map((a) => h('label', { class: 'check' },
-        h('input', {
-          type: 'checkbox',
-          checked: state.bring.has(a.id),
-          onChange: (e) => { if (e.target.checked) state.bring.add(a.id); else state.bring.delete(a.id); ui.renderPanel(); },
-        }),
-        ` ${SPECIES[a.species].emoji} ${a.name}`))),
-      h('p', { class: 'note' }, t('leftBehind')));
-    }
+    if (here.length) out.push(...bringPicker(ui, here, state));
 
     out.push(h('h3', {}, t('chooseMode')));
-    const opts = g.travelOptions(state.dest, travelers);
+    const opts = [...g.travelOptions(state.dest, travelers)].sort((a, b) => Number(b.ok) - Number(a.ok)); // (ce qui y va d'abord)
     out.push(h('div', { class: 'cards' }, opts.map((o) => {
       const mode = TRAVEL_MODES[o.mode];
       const d = o.ok ? Math.floor(o.hours / 24) : 0;

@@ -1,6 +1,7 @@
 // Écrans plein écran : choix du profil et création de l'avatar.
 
 import { h } from './dom.js';
+import { placeCard, placeGrid } from './placeCards.js'; // 🧭 les lieux en photos
 import { iconEl } from './icons.js';
 import { focusField } from './viewport.js';
 import { t, getLang, setLang } from '../i18n.js';
@@ -210,15 +211,12 @@ function chooseHome(ui, onChoose, back) {
     ui.screen.replaceChildren(h('div', { class: `menu home-picker ${enter}`.trim() },
       h('h1', {}, t('chooseHome')),
       h('p', { class: 'tagline' }, t('chooseHomeHelp')),
-      h('div', { class: 'cards' }, PLACE_IDS.map((id) => {
-        const pl = PLACES[id];
-        return h('button', { class: `card place ${selected === id ? 'selected' : ''}`, onClick: () => { selected = id; render(); } },
-          h('span', { class: 'card-emoji' }, pl.flag),
-          h('span', { class: 'card-main' }, h('b', {}, L(pl.name)), h('small', {}, L(pl.region)), h('small', {}, L(pl.climate))));
-      })),
-      h('div', { class: 'row end' },
-        h('button', { 'data-escape': true, onClick: back }, t('cancel')),
-        h('button', { class: 'primary', onClick: () => onChoose(selected) }, `${t('liveHere')} ${PLACES[selected].flag}`))));
+      placeGrid(PLACE_IDS.map((id) => placeCard(id, { isSelected: selected === id, onClick: () => { selected = id; render(); } }))),
+      h('div', { class: 'place-foot' },
+        h('p', { class: 'note' }, L(PLACES[selected].climate)),
+        h('div', { class: 'row end' },
+          h('button', { 'data-escape': true, onClick: back }, t('cancel')),
+          h('button', { class: 'primary', onClick: () => onChoose(selected) }, `${t('liveHere')} ${PLACES[selected].flag}`)))));
     ui.screen.hidden = false;
   };
   render();

@@ -2,23 +2,16 @@
 
 import { canComeToTown, chosenPets, TOWN_PETS_MAX, togglePet, townPets } from '../sim/town.js';
 import { t } from '../i18n.js';
-import { animalPic } from './animalPic.js';
 import { h } from './dom.js';
+import { petFace } from './petFace.js';
 import './town.css';
-
-const FACE = 88; // (px)
-
-/** Un portrait rond : touché, il vient (ou il reste). */
-const face = (ui, a, onToggle) => h('button', { class: 'tw-face', type: 'button', onClick: () => onToggle(a.id) },
-  h('span', { class: 'tw-pic' }, animalPic(ui.game, a, FACE, FACE)),
-  h('b', {}, a.name));
 
 /** Les portraits à toucher : { el, ids() }. */
 function facePicker(ui, pets) {
   const p = ui.game.profile;
   let ids = chosenPets(p);
   const full = h('p', { class: 'tw-full', role: 'status', hidden: true }, t('town_full', { n: TOWN_PETS_MAX }));
-  const faces = new Map(pets.map((a) => [a.id, face(ui, a, toggle)]));
+  const faces = new Map(pets.map((a) => [a.id, petFace(ui, a, { onToggle: toggle })]));
   function paint() {
     for (const [id, el] of faces) {
       const isOn = ids.includes(id);

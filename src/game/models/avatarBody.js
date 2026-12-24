@@ -24,7 +24,7 @@ import { gfx } from '../gfx.js';
 import { CHARACTERS, characterKey, characterOf } from './avatarCharacters.js';
 import { clothMaterial } from './avatarCloth.js';
 import { fineGeometry } from './avatarFine.js';
-import { curlFingers, gripFingers } from './avatarHands.js';
+import { closeHands, curlFingers } from './avatarHands.js';
 import { beanieModel, fitBeanie, fitHelmet, helmetStrapShapes, outfitGeometry, restPositions, scarfModel } from './avatarOutfit.js';
 import { restHips } from './avatarPelvis.js';
 import { teenStyle } from './avatarTeen.js';
@@ -62,8 +62,6 @@ const ANKLE_BONE = 0.06;
 const BROAD_SHOULDER = 0.17;
 /** Épaules tombantes (rad des clavicules) : celles des modèles, bras le long du corps, restaient carrées. */
 const SHOULDER_SLOPE = { slim: 0.09, broad: 0.05 };
-/** La main ne se referme que si cela se voit (part de la fermeture). */
-const GRIP_STEP = 0.03;
 /** Quand les clavicules montent, les épaules (et les bras) montent avec elles (m par rad). */
 const GIRDLE_LIFT = 0.2;
 /** Bras levé au-delà de cet angle (rad depuis le bras pendant) : l'épaule (clavicule) monte avec lui. */
@@ -201,6 +199,30 @@ function restMatrices(a, groups) {
   return out;
 }
 
+/** Les maillages rangés par distance, dans leurs matières. */
+function bodyLevels(meshes, levels, mats, hairEdge) {
+  const lod = new THREE.LOD();
+  lod.name = 'avatarBody';
+  for (const [key, dist] of levels) {
+    const parts = meshes[key] ?? meshes.high;
+    const level = new THREE.Group();
+    for (const m of parts) {
+      const world = m.matrixWorld.clone();
+      m.material = mats[materialKey(m.material)] ?? mats.skin;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.boundingSphere = new THREE.Sphere(BOUND_CENTER.clone(), BOUND_RADIUS);
+      level.add(m);
+      world.decompose(m.position, m.quaternion, m.scale);
+      // (de près seulement : au loin, le cœur des mèches suffit)
+      if (hairEdge && m.material === mats.hair && dist === 0) level.add(hairEdgeMesh(m, hairEdge));
+    }
+    lod.addLevel(level, dist);
+  }
+  return lod;
+}
+
 /**
  * Pose le corps souple sur le personnage a (buildAvatar, groupes au repos ou animés) ; renvoie false si le GLB n'est
  * pas encore chargé. bump : relief de tissu (qualité haute) ou null ; gltf : le GLB (celui du jeu par défaut).
@@ -225,9 +247,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   const drivers = boneDrivers(a);
   if (real) {
     fitRealHead(a, real, skeleton, drivers);
-    a.foot = { ...REAL_FOOT, ankle: ANKLE_BONE + soleDepth(gltf, meshes.high ?? meshes.low) };
-    a.broad = real.shoulder[0] > BROAD_SHOULDER;
-    a.slope = a.broad ? SHOULDER_SLOPE.broad : SHOULDER_SLOPE.slim;
+    fitRealFrame(a, real, soleDepth(gltf, meshes.high ?? meshes.low));
   }
   const isFine = !!real?.tint && (look.closeUp || gfx.quality === 'high');
   if (isFine) for (const m of meshes.high ?? []) m.geometry = fineGeometry(m);
@@ -250,26 +270,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   const hands = real ? curlFingers(skeleton, boneRest) : null;
   const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp || gfx.msaa) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   const hairEdge = real?.tint && mats.hair ? softHairEdge(mats.hair) : null;
-  const lod = new THREE.LOD();
-  lod.name = 'avatarBody';
-  const levels = levelsFor(look, !!real);
-  for (const [key, dist] of levels) {
-    const parts = meshes[key] ?? meshes.high;
-    const level = new THREE.Group();
-    for (const m of parts) {
-      const world = m.matrixWorld.clone();
-      m.material = mats[materialKey(m.material)] ?? mats.skin;
-      m.castShadow = true;
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      m.boundingSphere = new THREE.Sphere(BOUND_CENTER.clone(), BOUND_RADIUS);
-      level.add(m);
-      world.decompose(m.position, m.quaternion, m.scale);
-      // (de près seulement : au loin, le cœur des mèches suffit)
-      if (hairEdge && m.material === mats.hair && dist === 0) level.add(hairEdgeMesh(m, hairEdge));
-    }
-    lod.addLevel(level, dist);
-  }
+  const lod = bodyLevels(meshes, levelsFor(look, !!real), mats, hairEdge);
   a.root.add(lod);
   for (const [part, group] of dress?.parts ?? []) {
     part.applyMatrix4(rest.get(group).clone().invert());
@@ -314,6 +315,13 @@ function growHair(look, skeleton, meshes, head) {
   const shared = new THREE.Skeleton([...skeleton.bones, ...grown.bones], [...skeleton.boneInverses, ...grown.inverses]);
   for (const m of all) if (m.skeleton.bones.length === first) m.skeleton = shared;
   return def ? newHairChain(def, grown.bones, head) : null;
+}
+
+/** Pieds (sole : épaisseur de la semelle, m), carrure et pente des épaules d'un personnage réaliste. */
+function fitRealFrame(a, real, sole) {
+  a.foot = { ...REAL_FOOT, ankle: ANKLE_BONE + sole };
+  a.broad = real.shoulder[0] > BROAD_SHOULDER;
+  a.slope = a.broad ? SHOULDER_SLOPE.broad : SHOULDER_SLOPE.slim;
 }
 
 /** De combien la semelle descend sous le repère du sol de l'ancien corps (m ; mesuré une fois par modèle). */
@@ -447,18 +455,6 @@ function updateRealLids(a) {
   });
 }
 
-/** Les mains se ferment et se rouvrent (a.life.grip : avatarRig.js). */
-function updateHands(a) {
-  const { hands, grip } = a.body;
-  const want = a.life?.grip;
-  if (!hands || !want) return;
-  for (let i = 0; i < 2; i++) {
-    if (Math.abs(want[i] - grip[i]) < GRIP_STEP) continue;
-    grip[i] = want[i];
-    gripFingers(hands[i], grip[i]);
-  }
-}
-
 const _arm = new THREE.Vector3();
 const _lift = new THREE.Quaternion();
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -471,7 +467,7 @@ export function updateAvatarBody(a) {
   if (a.body?.lids) updateRealLids(a);
   const cl = a.body?.clavicles;
   if (!cl) return;
-  updateHands(a);
+  closeHands(a);
   const girdle = (a.life?.girdle ?? 0) - (a.slope ?? 0);
   a.shoulderY ??= a.arms[0].position.y;
   for (let i = 0; i < 2; i++) {

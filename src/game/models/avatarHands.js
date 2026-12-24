@@ -46,3 +46,18 @@ const _turn = new THREE.Quaternion();
 export function gripFingers(joints, k) {
   for (const j of joints) j.bone.quaternion.copy(j.rest).premultiply(_turn.setFromAxisAngle(j.axis, j.angle * k));
 }
+
+/** La main ne se referme que si cela se voit (part de la fermeture). */
+const GRIP_STEP = 0.03;
+
+/** Les mains se ferment et se rouvrent (a.life.grip : avatarRig.js). */
+export function closeHands(a) {
+  const { hands, grip } = a.body;
+  const want = a.life?.grip;
+  if (!hands || !want) return;
+  for (let i = 0; i < 2; i++) {
+    if (Math.abs(want[i] - grip[i]) < GRIP_STEP) continue;
+    grip[i] = want[i];
+    gripFingers(hands[i], grip[i]);
+  }
+}

@@ -541,6 +541,31 @@ const _qf = new THREE.Quaternion();
 const _stir = {};
 
 /**
+ * Saut (J : 0 à 1) : le cavalier se met en suspension, bassin un peu levé et avancé au-dessus de la selle, buste penché,
+ * mains avancées le long de l'encolure (elle s'étire au-dessus de la barre).
+ */
+function overFence(P, J) {
+  P.lean += 0.38 * J;
+  P.lift += 0.05 * J;
+  P.fwd += 0.05 * J;
+  P.reach += 0.1 * J;
+}
+
+/** Mains aux rênes : devant, à hauteur du garrot, coudes pliés. Elles suivent l'encolure. */
+function holdReins(a, st, P) {
+  for (let i = 0; i < 2; i++) {
+    const s = i === 0 ? 1 : -1;
+    _t0.set(s * 0.075, st.reinsY - P.lift - P.low, st.reinsZ + P.reach);
+    rootToTorso(a, _t0);
+    _pole0.set(s * 0.45, -1, -0.7);
+    a.arms[i].rotation.set(0, 0, 0);
+    a.elbows[i].rotation.set(-1.2, 0, 0);
+    armIK(a, i, _t0, _pole0, 1);
+    a.hands[i].rotation.set(0.35, 0, -s * 0.25);
+  }
+}
+
+/**
  * Pose du cavalier, à chaque image (remplace la pose précédente) :
  * st = { gait (0 pas, 1 trot, 2 galop), phase, posting (trot enlevé), seatY, seatZ, bob,
  *        footX, footY, footZ (cheville dans l'étrier, repère de l'avatar assis, voir stirrupFor),
@@ -551,15 +576,7 @@ const _stir = {};
  */
 export function animateAvatarRide(a, st) {
   const P = riderPose(st.gait, st.phase, st.posting !== false, _rp);
-  // Saut : le cavalier se met en suspension, bassin un peu levé et avancé au-dessus de la selle, buste
-  // penché, mains avancées le long de l'encolure (elle s'étire au-dessus de la barre).
-  const J = st.jump ?? 0;
-  if (J > 0) {
-    P.lean += 0.38 * J;
-    P.lift += 0.05 * J;
-    P.fwd += 0.05 * J;
-    P.reach += 0.1 * J;
-  }
+  if (st.jump > 0) overFence(P, st.jump);
   restHips(a);
   const isSupple = !!(a.pelvis && a.body);
   const seat = isSupple ? sitDeep(a, st, st.posting !== false) : STILL_SEAT;
@@ -592,15 +609,5 @@ export function animateAvatarRide(a, st) {
   a.torso.rotation.set(pitch, yaw, sway - lean * 0.3);
   a.head.rotation.set(-pitch * 0.85, turn * 0.17 - seat.torsoYaw * 0.9, -sway * 0.7 - lean * 0.5);
   if (a.chest) a.chest.scale.set(1, 1, 1);
-  // Mains aux rênes : devant, à hauteur du garrot, coudes pliés. Elles suivent l'encolure.
-  for (let i = 0; i < 2; i++) {
-    const s = i === 0 ? 1 : -1;
-    _t0.set(s * 0.075, st.reinsY - P.lift - P.low, st.reinsZ + P.reach);
-    rootToTorso(a, _t0);
-    _pole0.set(s * 0.45, -1, -0.7);
-    a.arms[i].rotation.set(0, 0, 0);
-    a.elbows[i].rotation.set(-1.2, 0, 0);
-    armIK(a, i, _t0, _pole0, 1);
-    a.hands[i].rotation.set(0.35, 0, -s * 0.25);
-  }
+  holdReins(a, st, P);
 }

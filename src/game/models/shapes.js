@@ -190,6 +190,22 @@ export function loft(sections, opts = {}) {
 }
 
 /**
+ * Retourne les faces d'un tube de loft() (ses faces regardent vers l'intérieur) : sans ça, on voit la
+ * paroi du fond (un siège de selle devient deux arcs fins, une sangle paraît creuse).
+ */
+export function solid(geo) {
+  const idx = geo.index;
+  for (let i = 0; i < idx.count; i += 3) {
+    const b = idx.getX(i + 1);
+    idx.setX(i + 1, idx.getX(i + 2));
+    idx.setX(i + 2, b);
+  }
+  const n = geo.attributes.normal;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  return geo;
+}
+
+/**
  * Point à la surface d'un loft : v (0–1 le long du chemin), angle (0 = côté +latéral,
  * π/2 = haut, -π/2 = bas), out = décalage vers l'extérieur.
  */

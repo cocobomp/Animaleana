@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { justRule } from './grooming.js';
 import { BRIDLE, throatVerdict } from './bridle.js';
-import { freeBridle } from '../../sim/gear.js';
+import { GEAR, freeBridle } from '../../sim/gear.js';
 import { handModel, avatarHand } from '../../game/care/props.js';
 import { nicker, snort } from './feed3d.js';
 import { v3, owner, rigidGear, impatience, stagePill, afterLife, smooth, dist2, pulseRing, updateRing, bakeSkin, skinPoint, earSkip, ribbon, gluePoint, skinNow, glueWeight } from './horse3dKit.js';
@@ -99,6 +99,7 @@ export function bridle3dGame(ctx) {
   // peau. Le hackamore garde sa muserolle en mouton et ses montants, sans mors)
   const real = realBridle(sc.game?.profile, a, sc.game?.isHome ?? true);
   const hack = real.item === 'hackamore';
+  const western = !!GEAR[real.item]?.oneHand; // (ni muserolle, ni frontal sur la bride une oreille)
   const gear = rigidGear(sc, { bridle: real });
   const root = new THREE.Group(); // (repère de la tête)
   root.name = 'bridle3d';
@@ -156,7 +157,7 @@ export function bridle3dGame(ctx) {
   const crownS = strapOf(ARC, false, 'bridle-crown');
   const throatS = strapOf(THROAT, false, 'bridle-throat');
   const browS = strapOf(9, false, 'bridle-brow');
-  const noseS = hack ? null : strapOf(NOSE, true, 'bridle-nose');
+  const noseS = hack || western ? null : strapOf(NOSE, true, 'bridle-nose');
   const cheekS = hack ? [] : [strapOf(CHEEK, false, 'bridle-cheek'), strapOf(CHEEK, false, 'bridle-cheek')];
   // La jonction sous chaque oreille (têtière, montant, sous-gorge) : une pièce de cuir par-dessus. Sans elle, les bouts
   // des lanières s'y croisaient en un petit paquet froissé, une tache sombre sous la tête.
@@ -487,7 +488,7 @@ export function bridle3dGame(ctx) {
     crownS.set(...relax(...mix(P.front, P.back, wOf, ARC, (i, wi) => 0.04 * S * Math.sin(Math.PI * wi) * Math.sin((Math.PI * i) / (ARC - 1)))));
     crownS.mesh.visible = true;
     placeKnots();
-    browS.mesh.visible = side[0] > 0.98 && side[1] > 0.98;
+    browS.mesh.visible = real.item !== 'bridleOneEar' && side[0] > 0.98 && side[1] > 0.98;
     browGroup.visible = browS.mesh.visible;
     if (browS.mesh.visible) browS.set(P.brow.p, P.brow.n);
     if (noseS) {

@@ -1,0 +1,97 @@
+/* La boutique de la sellerie (src/ui/tackShop.js, tackItem.js) : grandes cartes, vignettes, fiche à un seul bouton. */
+
+#panel:has(.ts-home, .ts-shelf-page, .ts-sheet) { --ts-paper: #f3ede1; --ts-leather: #6b3f1f; --ts-spring: cubic-bezier(0.3, 1.5, 0.5, 1); }
+@media (max-width: 640px) {
+  #panel:has(.ts-home, .ts-shelf-page, .ts-sheet) { max-height: 86vh; }
+}
+
+/* La flèche de retour, à gauche du titre (comme partout ailleurs sur un téléphone) */
+.panel-head .ts-back { width: 48px; min-height: 48px; padding: 0; margin: 0 8px 0 -6px; border-radius: 50%; font-size: 1.3rem; flex-shrink: 0; }
+.panel-head .ts-back + h2 { flex: 1; min-width: 0; }
+
+/* ---------- accueil : une grande carte (Western), puis six (height, pas min-height : au doigt, style.css remet la
+   hauteur minimale de tous les boutons à 48 px, et les images étaient presque cachées) */
+.ts-shelves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
+.ts-shelf {
+  position: relative; display: grid; align-content: end; padding: 0; height: 108px; overflow: hidden; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--ts-paper);
+  transition: transform 0.18s var(--ts-spring), box-shadow 0.18s ease-out;
+}
+.ts-shelf:active { transform: scale(0.97); }
+.ts-shelf-western { grid-column: 1 / -1; height: 160px; align-content: start; }
+.ts-shelf .ts-shelf-pic { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; --thumb-bg: var(--ts-paper); }
+.ts-shelf .ts-shelf-pic img { width: 100%; height: 100%; object-fit: cover; }
+.ts-shelf b {
+  position: relative; justify-self: start; margin: 0 6px 6px; padding: 5px 10px; border-radius: 15px; font-size: 0.92rem; line-height: 1.15;
+  background: rgba(255, 255, 255, 0.93); box-shadow: var(--shadow);
+}
+/* (en haut à droite, au-dessus de la selle : en bas à gauche, le nom cachait le bout du nez) */
+.ts-shelf-western b { justify-self: end; margin: 10px 10px 0; padding: 6px 15px; border-radius: 19px; font-size: 1.25rem; }
+.ts-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-foot button { min-height: 44px; }
+
+/* ---------- un rayon : la vedette, puis les vignettes */
+.ts-star { position: relative; display: grid; gap: 10px; margin: 8px 0 4px; }
+.ts-star-open { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--ts-paper); }
+.ts-star .ts-star-pic { display: grid; width: 100%; height: auto; aspect-ratio: 36 / 23; border-radius: 0; --thumb-bg: var(--ts-paper); }
+.ts-star .ts-star-pic img { width: 100%; height: 100%; object-fit: cover; }
+.ts-star-name { position: absolute; left: 10px; bottom: 10px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); box-shadow: var(--shadow); }
+.ts-group { margin: 16px 0 8px; font-size: 1rem; }
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ts-shelf-page > section:first-of-type:not(:has(.ts-group)) { margin-top: 12px; }
+.ts-tile {
+  display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); transition: transform 0.16s var(--ts-spring);
+}
+.ts-tile:active { transform: scale(0.97); }
+.ts-tile .ts-tile-pic { width: 100%; height: auto; aspect-ratio: 160 / 118; border-radius: 0; --thumb-bg: var(--ts-paper); }
+.ts-tile .ts-tile-pic img { width: 100%; height: 100%; object-fit: cover; }
+.ts-tile b { padding: 4px 10px 0; font-size: 0.95rem; line-height: 1.2; }
+.ts-tile small { padding: 0 10px; font-size: 0.92rem; color: var(--ts-leather); font-weight: 600; }
+
+/* ---------- la fiche : la photo, les couleurs, le bouton */
+.ts-sheet { display: grid; gap: 14px; padding-top: 8px; }
+.ts-photo { position: relative; margin: 0; border-radius: var(--r-lg); overflow: hidden; background: var(--ts-paper); border: 1px solid var(--line); }
+.ts-photo .ts-pic { display: grid; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; --thumb-bg: var(--ts-paper); }
+.ts-photo .ts-pic img { width: 100%; height: 100%; object-fit: cover; }
+.ts-photo .thumb-ph, .ts-star-pic .thumb-ph { font-size: 4rem; }
+.ts-who { position: absolute; left: 10px; bottom: 10px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); font-weight: 600; box-shadow: var(--shadow); }
+.ts-who:disabled { opacity: 1; color: inherit; }
+.ts-info { position: absolute; right: 10px; bottom: 10px; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); font: italic 700 1.15rem Georgia, serif; box-shadow: var(--shadow); }
+.ts-info.on { background: var(--primary); color: #fff; }
+.ts-names { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-names button { min-height: 44px; }
+.ts-colors { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.ts-colors .swatch-btn { transition: transform 0.18s var(--ts-spring); }
+.ts-colors .swatch-btn.selected { transform: scale(1.1); }
+.ts-details { display: grid; gap: 6px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); }
+.ts-details p { margin: 0; }
+
+.ts-buy { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; padding: 16px 14px; border-radius: var(--r-lg); font-size: 1.12rem; font-weight: 700; transition: transform 0.16s var(--ts-spring), background-color 0.2s ease-out; }
+.ts-buy:not(:disabled):active { transform: scale(0.97); }
+.ts-buy .ts-price { padding: 3px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); white-space: nowrap; }
+.ts-buy.ts-worn, .ts-buy.ts-mine { opacity: 1; background: #e4ede7; border-color: #b9dfc4; color: #24553f; }
+.ts-buy.ts-short { background: #f5ebdd; border-color: #e3cfa3; color: #7a4a1c; }
+.ts-buy.ts-short .ts-price { background: rgba(122, 74, 28, 0.12); }
+.ts-short-help { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-short-help button { flex: 1 1 140px; min-height: 44px; }
+
+/* C'est à toi : la photo rebondit, des étoiles s'envolent */
+.ts-bought { animation: ts-pop 0.42s var(--ts-spring); overflow: visible; }
+@keyframes ts-pop { 0% { transform: scale(1); } 22% { transform: scale(0.96, 0.98); } 58% { transform: scale(1.035, 1.02); } 100% { transform: scale(1); } }
+.ts-stars { position: absolute; left: 50%; top: 42%; pointer-events: none; }
+.ts-stars i { position: absolute; font-style: normal; font-size: 1.5rem; color: #e2a81f; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); animation: ts-star 0.85s cubic-bezier(0.15, 0.75, 0.3, 1) forwards; }
+@keyframes ts-star {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-130px) scale(1.15) rotate(40deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-shelf, .ts-tile, .ts-buy, .ts-colors .swatch-btn { transition: none; }
+  .ts-bought, .ts-stars i { animation: none; }
+}
+@media (max-height: 480px) {
+  .ts-sheet { grid-template-columns: 1fr 1fr; align-items: center; }
+  .ts-shelves { grid-template-columns: repeat(4, 1fr); }
+  .ts-shelf-western { grid-column: span 2; height: 108px; }
+}

@@ -4,6 +4,7 @@
 // (src/game/models/riderFit.js). Avant : bassin 6 à 8 cm dans le dos, jambes 5 à 13 cm dans les flancs au saut.
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
+import { loadHumanGltf } from './fixtures/humanGltf.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';
 
 let gltf;
@@ -38,6 +39,8 @@ beforeAll(async () => {
     ...(await import('../src/sim/species.js')),
     ...(await import('../src/game/gearModels.js')),
     ...(await import('../src/game/models/avatarModel.js')),
+    ...(await import('../src/game/models/avatarBody.js')),
+    ...(await import('../src/game/models/avatarRig.js')),
     ...(await import('../src/game/Player.js')),
     ...(await import('../src/game/Activities.js')),
     ...(await import('../src/sim/profile.js')),
@@ -45,9 +48,9 @@ beforeAll(async () => {
 }, 120000);
 
 /** Cheval sellé et cavalier en selle (Player sans son constructeur : pas de rendu). */
-function mounted(breed, saddle = 'saddle') {
+function mounted(breed, saddle = 'saddle', bridle = 'bridle') {
   const a = M.createAnimal({ species: 'horse', breed, colorIndex: 0, ageDays: 900, seed: 77 });
-  a.gear = { saddle: { item: saddle, color: 'brown' }, bridle: { item: 'bridle', color: 'brown' } };
+  a.gear = { saddle: { item: saddle, color: 'brown' }, bridle: { item: bridle, color: 'brown' } };
   const md = M.buildRealHorseModel(a.look, a.breed, gltf);
   md.lockGaits();
   const sc = a.look.scale * M.growthScale(a);
@@ -69,6 +72,18 @@ function mounted(breed, saddle = 'saddle') {
   pl.root.add(pl.avatar.root);
   pl.ride(e);
   return { a, md, sc, scene, e, pl, gearGroup };
+}
+
+/** Au plus, à l'arrêt : genou écarté (rad ; 1,45 : à l'horizontale), pied du flanc (m, au milieu du pied). */
+const WIDEST_KNEE = 1.15;
+const WIDEST_FOOT = 0.16;
+
+/** Le corps d'un vrai personnage à la place du corps dessiné (comme avatarBody.upgrade quand son modèle arrive). */
+function dressAs(avatar, character, gltf) {
+  const drawn = [];
+  avatar.root.traverse((o) => { if (o.userData.avatarBody) drawn.push(o); });
+  for (const o of drawn) o.parent?.remove(o);
+  expect(M.attachAvatarBody(avatar, { ...M.DEFAULT_AVATAR, character }, null, gltf)).toBe(true);
 }
 
 /** Points du bassin et des jambes de l'avatar (meshes → nom de la partie). */
@@ -103,12 +118,12 @@ function soleGap(av, i, T) {
   return gap;
 }
 
-/** Profondeur (m) du point le plus enfoncé de chaque partie dans le pelage déformé (parité verticale). */
-function depths(coat, parts) {
+/** Profondeur (m) du point le plus enfoncé de chaque partie dans le pelage déformé (parité verticale, vue par view). */
+function depths(coat, parts, view = new THREE.Matrix4()) {
   const n = coat.geometry.attributes.position.count;
   const C = new Float32Array(n * 3);
   const v = new THREE.Vector3();
-  for (let i = 0; i < n; i++) coat.getVertexPosition(i, v).applyMatrix4(coat.matrixWorld).toArray(C, i * 3);
+  for (let i = 0; i < n; i++) coat.getVertexPosition(i, v).applyMatrix4(coat.matrixWorld).applyMatrix4(view).toArray(C, i * 3);
   const I = coat.geometry.index.array;
   const CS = 0.05;
   const grid = new Map();
@@ -159,11 +174,35 @@ function depths(coat, parts) {
     for (const m of meshes) {
       const pos = m.geometry.attributes.position;
       const step = Math.max(1, Math.floor(pos.count / 120));
-      for (let i = 0; i < pos.count; i += step) worst = Math.max(worst, inside(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)));
+      for (let i = 0; i < pos.count; i += step) worst = Math.max(worst, inside(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(view)));
     }
     out[k] = worst;
   }
   return out;
+}
+
+/** Le milieu des rênes et de leurs bouts libres (src/game/models/reinRibbons.js), comme deux nuages de points. */
+function reinLines(reins) {
+  const all = reins.geometry.attributes.position.array;
+  const cloud = (strands) => {
+    const pts = strands.flatMap((s) => Array.from({ length: 10 }, (_, i) => {
+      const o = (s * 20 + i) * 6;
+      return [0, 1, 2].map((k) => (all[o + k] + all[o + 3 + k]) / 2);
+    })).flat();
+    return { geometry: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), matrixWorld: new THREE.Matrix4() };
+  };
+  return { rênes: [cloud([0, 1])], bouts: [cloud([2, 3])] };
+}
+
+/** Du haut de l'étrier au sommet le plus proche du fender (m) : 2 à 4 cm entre deux sommets quand ils se touchent. */
+function fenderGap({ leather, iron }) {
+  const box = new THREE.Box3().setFromObject(iron);
+  const top = iron.getWorldPosition(new THREE.Vector3()).setY(box.max.y);
+  const { position } = leather.geometry.attributes;
+  const v = new THREE.Vector3();
+  let gap = Infinity;
+  for (let i = 0; i < position.count; i++) gap = Math.min(gap, v.fromBufferAttribute(position, i).applyMatrix4(leather.matrixWorld).distanceTo(top));
+  return gap;
 }
 
 describe('cavalier sur le cheval réaliste', () => {
@@ -174,7 +213,10 @@ describe('cavalier sur le cheval réaliste', () => {
   it.each([['shetland', 'saddle', 0.002], ['selle_francais', 'saddle', 0.002], ['frison', 'saddle', 0.002], ['percheron', 'saddle', 0.002], ['falabella', 'saddlePony', 0.005], ['shetland', 'saddleWestern', 0.002],
     // (Falabella en selle de cheval : le bassin, plus long que le siège, portait sur le pommeau et le troussequin, 3 à
     // 5,5 cm au-dessus du siège)
-    ['falabella', 'saddleWestern', 0.005], ['falabella', 'saddle', 0.005], ['falabella', 'saddleDressage', 0.005]])('%s (%s) : bassin sur la selle, jambes hors des flancs, pieds aux étriers (arrêt, pas, trot, galop, saut)', (breed, saddle, tol) => {
+    ['falabella', 'saddleWestern', 0.005], ['falabella', 'saddle', 0.005], ['falabella', 'saddleDressage', 0.005],
+    // (les trois selles western, du poney au trait : haute fourche et corne du barrel, grandes jupes du spectacle)
+    ['selle_francais', 'saddleWestern', 0.002], ['percheron', 'saddleWestern', 0.002], ['selle_francais', 'saddleBarrel', 0.002], ['shetland', 'saddleBarrel', 0.002],
+    ['selle_francais', 'saddleShow', 0.002], ['percheron', 'saddleShow', 0.002], ['shetland', 'saddleShow', 0.002]])('%s (%s) : bassin sur la selle, jambes hors des flancs, pieds aux étriers (arrêt, pas, trot, galop, saut)', (breed, saddle, tol) => {
     const random = Math.random;
     let s = 4242;
     Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -297,6 +339,82 @@ describe('cavalier sur le cheval réaliste', () => {
       Math.random = random;
     }
   }, 120000);
+
+  // (les rênes tenues au milieu passaient jusqu'à 5 cm dans l'encolure, et l'étrier western pendait dans le vide, à
+  // 15 cm du bas de son étrivière)
+  it.each(['selle_francais', 'shetland', 'percheron', 'arabe'])('western, %s : rênes le long de l\'encolure, étriers au bout de leur étrivière', (breed) => {
+    const { md, sc, e, pl, gearGroup } = mounted(breed, 'saddleWestern', 'bridleWestern');
+    for (const [gait, u] of [['arrêt', 0], ['pas', 1.6], ['trot', 3], ['galop', 6.5 / sc]]) {
+      pl.speed = e.speed = u * sc;
+      for (let f = 0; f < 50; f++) {
+        const o = md.anim.update(1 / 60, { v: u, moving: u > 0, graze: 0, feeder: 0, turn: 0, fat: 1 }, {});
+        Object.assign(e, { gait: o.gait, phase: o.phase });
+        pl.lateUpdate(1 / 60);
+        pl.afterSessions();
+        if (f % 10) continue;
+        pl.scene.updateMatrixWorld(true);
+        // (vu de côté : de combien une rêne est entrée dans l'encolure, en largeur)
+        const side = new THREE.Matrix4().makeRotationZ(Math.PI / 2).multiply(e.root.matrixWorld.clone().invert());
+        for (const [k, x] of Object.entries(depths(md.coatMesh, reinLines(pl.reins), side))) expect(x, `${gait} : ${k} dans l'encolure`).toBeLessThan(0.006);
+        for (const s of gearGroup.userData.saddle.stirrups) expect(fenderGap(s), `${gait} : étrier au bout de l'étrivière`).toBeLessThan(0.045);
+      }
+    }
+    md.dispose();
+  }, 120000);
+
+  it('au lasso, avec des rênes western : la main droite reste où l\'épreuve la mène, la gauche tient les rênes au milieu', () => {
+    const { md, e, pl } = mounted('selle_francais', 'saddleWestern', 'bridleWestern');
+    const { arms, hands, root } = pl.avatar;
+    const hand = (i) => root.worldToLocal(hands[i].getWorldPosition(new THREE.Vector3()));
+    pl.speed = e.speed = 0;
+    pl.lateUpdate(1 / 60);
+    pl.reinHand = 0;
+    M.armIK(pl.avatar, 1, arms[1].position.clone().add(new THREE.Vector3(-0.05, 0.42, 0.06)), new THREE.Vector3(-1, 0.1, 0.1), 1);
+    pl.scene.updateMatrixWorld(true);
+    const raised = hand(1);
+    pl.afterSessions();
+    pl.scene.updateMatrixWorld(true);
+    expect(hand(1).distanceTo(raised), 'la main du lasso').toBeLessThan(0.02);
+    expect(Math.abs(hand(0).x), 'la main des rênes').toBeLessThan(0.05);
+    expect(hand(0).y, 'la main des rênes, sous l\'épaule').toBeLessThan(raised.y - 0.3);
+    md.dispose();
+  }, 60000);
+
+  it.each(['ado_fille2', 'ado_garcon1'])('vrai personnage (%s) : assis sur la selle, pas dedans, et les genoux ne s\'ouvrent pas', async (character) => {
+    const human = await loadHumanGltf(character);
+    for (const [breed, saddle] of [['selle_francais', 'saddleWestern'], ['quarter', 'saddleBarrel'], ['shetland', 'saddleShow'], ['selle_francais', 'saddle']]) {
+      const { md, sc, e, pl } = mounted(breed, saddle);
+      dressAs(pl.avatar, character, human);
+      pl.seat();
+      const name = `${breed}, ${saddle}`;
+      // (sans ses mesures : bassin compté à 0,74, 3 à 5 cm trop haut, donc enfoncé d'autant)
+      expect(pl.fit.pelvisLow, name).toBeLessThan(0.73);
+      expect(pl.fit.pelvis.length, name).toBeGreaterThan(40);
+      const st = { v: 0, moving: false, graze: 0, feeder: 0, turn: 0, fat: 1 };
+      for (let f = 0; f < 60; f++) md.anim.update(1 / 60, st, {});
+      pl.speed = e.speed = 0;
+      pl.lateUpdate(1 / 60);
+      pl.afterSessions();
+      for (const phi of pl.fit.phi) expect(phi, `${name} : genou écarté`).toBeLessThan(WIDEST_KNEE);
+      const flank = pl.fit.feet.map((f) => Math.abs(f.x) * sc - md.dims.R * sc);
+      for (const gap of flank) expect(gap, `${name} : pied loin du flanc`).toBeLessThan(WIDEST_FOOT);
+      md.dispose();
+    }
+  }, 60000);
+
+  it('en selle sur un cheval qui penche (hanche au repos, sortie de virage) : un pied aussi loin du flanc que l\'autre', () => {
+    for (const saddle of ['saddle', 'saddleWestern']) {
+      const { md, e, pl } = mounted('selle_francais', saddle);
+      const [left, right] = pl.fit.feet.map((f) => f.x);
+      expect(left, `${saddle}, bien droit`).toBeCloseTo(-right, 2);
+      md.body.rotation.z += 0.07;
+      md.body.position.x += 0.03;
+      pl.ride(e);
+      expect(pl.fit.feet[0].x, `${saddle}, penché`).toBeCloseTo(-pl.fit.feet[1].x, 2);
+      expect(pl.fit.feet[0].x, `${saddle}, penché : comme bien droit`).toBeCloseTo(left, 1);
+      md.dispose();
+    }
+  }, 60000);
 
   it('selle changée en selle (sellerie) : selle, étriers et cartes refaits ; pied à terre, étrivières remises', () => {
     const random = Math.random;

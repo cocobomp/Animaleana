@@ -14,7 +14,6 @@ import { facadeKit, windowUnit, doorCanopy, roofTrim } from './exteriorKit.js';
 import { furnish, surfaceMaterial } from './furnitureKit.js';
 import { panelMaterial, partitionCaps, windowsBySide, wallLining } from './roomShell.js';
 import { rugTexture } from './insideTextures.js';
-import { petBeds } from './petFurniture.js';
 import { bakeMeshes } from './tackModels.js';
 
 export const HOUSE_W = 10;
@@ -155,11 +154,10 @@ export function houseModel(label) {
   add(living, new THREE.CylinderGeometry(0.03, 0.03, 1.5, 8), mat(0x333333, 0.4, { metalness: 0.6 }), [4.5, 0.88, 3.1]);
   const lampMat = mat(0xfff3d0, 0.4, { emissive: 0xffd27a, emissiveIntensity: 0 });
   add(living, new THREE.CylinderGeometry(0.15, 0.25, 0.3, 14, 1, true), lampMat, [4.5, 1.7, 3.1], null, false);
-  // Coin des animaux : panier et gamelles.
+  // Coin des animaux : panier (celui d'un de tes animaux : PetBedRoom.js homeBasket) et gamelles.
   const basket = new THREE.Group();
   living.add(basket);
   basket.position.set(-0.9, 0.14, 0.14);
-  const { cushions: cushion } = petBeds(basket, [{ at: [0, 0, 0], scale: 0.95, color: 0xffffff }]);
   const bowls = new THREE.Group();
   living.add(bowls);
   for (const [x, c] of [[-0.05, 0xd94a3a], [0.35, 0x3a78d9]]) {
@@ -302,7 +300,6 @@ export function houseModel(label) {
     detail,
     lampMat,
     doorHinge,
-    cushion,
     basket,
     blanket,
     heaters,

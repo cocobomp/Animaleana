@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { awayLook, AWAY_LOOKS, EXTRAS, EXTRAS_OF, extrasPlace, pickExtras, careAmbience, careSetting, hashSeed } from '../src/game/care/setting.js';
 import { PLACES, PLACE_IDS } from '../src/sim/places.js';
 import { gfx } from '../src/game/gfx.js';
-import { GRASS_TINT } from '../src/game/care/outdoor.js';
+import { GRASS_TINT } from '../src/game/care/careGrass.js';
 import { loadFarm, farmStage, run } from './fixtures/farmStage.js';
 import { fakeCtx as fakeCtxOf } from './fixtures/careCtx.js';
 import { loadRealHorseGltf } from './fixtures/realHorseGltf.js';

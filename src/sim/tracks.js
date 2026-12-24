@@ -9,19 +9,19 @@ export const TRACKS = { low: 260, high: 520, life: { snow: 110, sand: 70, dirt: 
 /** Taille d'une trace (m, longueur du carré dessiné) pour un animal de taille 1. */
 export const TRACK_SIZE = { hoof: 0.23, shoe: 0.36, paw: 0.12 };
 
-const TROD = { shoe: 0.15, hoof: 0.11, keep: 8 }; // (m) un pas tout près d'un des derniers
-/** (m/s) plus lent que ça, un cheval se tourne presque sur place. */
-export const ON_THE_SPOT = 0.6;
+/** (part de sa vie) à partir de là, une trace s'efface. */
+export const FADES_FROM = 0.55;
+
+const SAME_PLACE = { shoe: 0.15, hoof: 0.11 }; // (m, taille 1) deux traces si proches se recouvrent
+const ON_THE_SPOT = 0.6; // (m/s) plus lent que ça, on piétine ou on se tourne presque sur place
+const KEPT = { still: 1, moving: 3 }; // (traces au même endroit)
 
 /**
- * Tu piétines sur place (tu pivotes au milieu du cercle, src/game/Groundwork.js), ou il pivote sur un sabot : ce pas tombe
- * sur un des derniers, le sol est déjà marqué là. last : les derniers pas (il s'y ajoute sinon) ; kind : 'shoe' ou 'hoof'.
+ * Le sol est assez marqué ici : une trace de plus y creuserait un rond noir (tu pivotes au milieu du cercle,
+ * src/game/Groundwork.js, ou il tourne sur un sabot). countNear(r) : les traces pareilles à moins de r mètres.
  */
-export function isTrodden(last, { x, z, size = 1 }, kind = 'shoe') {
-  if (last.some((p) => Math.hypot(p.x - x, p.z - z) < TROD[kind] * size)) return true;
-  last.push({ x, z });
-  if (last.length > TROD.keep) last.shift();
-  return false;
+export function isMarked(kind, { size = 1, speed = 0 }, countNear) {
+  return countNear(SAME_PLACE[kind] * size) >= (speed < ON_THE_SPOT ? KEPT.still : KEPT.moving);
 }
 
 /**

@@ -1,5 +1,8 @@
 // 🍼 Le nid d'une maman dans la ferme, et ses petits blottis contre elle (src/game/nest.js, src/game/snuggle.js).
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+
+import { fitShade } from '../src/game/softShade.js';
 import { fakeDocument } from './fixtures/careCtx.js';
 
 let buildNest;
@@ -52,6 +55,23 @@ describe('le nid', () => {
     for (let i = 0; i < 40; i++) nestStep(e, 0.1);
     expect(e).toMatchObject({ targetSpeed: 0, posing: 'down', sleeping: false });
     expect(e.nest.up).toBeGreaterThan(0.045);
+  });
+
+  it('l\'ombre douce sous elle tient dans le creux plat, puis reprend sa taille', () => {
+    const root = new Group();
+    root.scale.setScalar(1.5);
+    const shade = Object.assign(new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true })), { renderOrder: -1 });
+    shade.scale.set(0.4, 1, 1);
+    root.add(new Mesh(), shade);
+    const nest = buildNest('sheep', 1, { thick: 0.07 });
+    expect(nest.heightAt(nest.flat, 0)).toBeCloseTo(nest.floor);
+    fitShade({ root }, nest.flat * 2);
+    expect(shade.scale.x).toBeLessThan(0.4);
+    expect(shade.scale.z * 1.5).toBeCloseTo(nest.flat * 2);
+    fitShade({ root });
+    expect(shade.scale.toArray()).toEqual([0.4, 1, 1]);
+    expect(() => fitShade(null)).not.toThrow();
+    nest.dispose();
   });
 });
 

@@ -138,16 +138,19 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** Les nuages du ciel sky (les réglages du ciel peint, skyShader.js) : { mesh, startDay(day), update(dt) }. */
-export function createClouds(sky) {
+/**
+ * Les nuages du ciel sky (les réglages du ciel peint, skyShader.js ; dans les soins : care/skyClouds.js) :
+ * { mesh, startDay(day), update(dt) }. isFading : ils apparaissent en douceur (update à chaque image).
+ */
+export function createClouds(sky, { isFading = true } = {}) {
   const material = new THREE.ShaderMaterial({
     name: 'Nuages',
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     uniforms: {
       cloudMap: { value: null },
-      cloudGrain: { value: terrainDetail() },
-      cloudIn: { value: 0 },
+      cloudGrain: { value: typeof document === 'undefined' ? null : terrainDetail() },
+      cloudIn: { value: isFading ? 0 : 1 },
       cloudTurn: { value: 0 },
       ...Object.fromEntries(['cloudTime', 'cloudCrowd', 'cloudLit', 'cloudShade', 'hazeColor', 'hazeAmount', 'sunPosition'].map((k) => [k, sky[k]])),
     },

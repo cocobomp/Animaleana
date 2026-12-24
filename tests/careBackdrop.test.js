@@ -23,9 +23,13 @@ vi.mock('../src/game/models/natureKit.js', () => ({
 }));
 
 const { kitBackdrop, hillHeight } = await import('../src/game/care/backdrop.js');
-const { farAway, skySphere, grassField } = await import('../src/game/care/outdoor.js');
+const { grassField } = await import('../src/game/care/careGrass.js');
+const { farAway, skySphere } = await import('../src/game/care/outdoor.js');
 const { strawGrass } = await import('../src/game/care/winterGrass.js');
 const { careAmbience } = await import('../src/game/care/setting.js');
+const { buildRain } = await import('../src/game/care/careRain.js');
+const { closeGround } = await import('../src/game/care/closeGround.js');
+const { buildPuddles } = await import('../src/game/care/puddles.js');
 const { bag } = await import('../src/game/care/barnProps.js');
 const { fakeDocument } = await import('./fixtures/careCtx.js');
 fakeDocument(); // (l'herbe peinte, les touffes : des toiles 2D qui ne dessinent rien)
@@ -135,6 +139,70 @@ describe('le ciel et ses nuages', () => {
     sky.setClouds(0.85, 0x223344, 0x111111);
     expect(sh.uniforms.uCloudCover.value).toBe(0.85);
     expect(sh.uniforms.uCloudLit.value.getHex()).toBe(0x223344);
+    keep.dispose();
+  });
+
+  it('au beau temps, les vrais nuages de la ferme dans le bleu, sans plafond ; un autre ciel chaque jour', () => {
+    const keep = bag();
+    const sky = skySphere(keep);
+    const sh = compile(sky.material, THREE.ShaderLib.basic);
+    const { uniforms } = sky.children.find((o) => o.name === 'nuages').material;
+    const { clouds, cloudLit, cloudShade, cloudCrowd } = careAmbience({ weather: 'clear' });
+    sky.setClouds(clouds, cloudLit, cloudShade, cloudCrowd);
+    expect(sh.uniforms.uCloudCover.value).toBe(0);
+    expect(uniforms.cloudCrowd.value).toBe(cloudCrowd);
+    expect(uniforms.cloudIn.value).toBe(1); // (là dès la première image)
+    sky.startDay(3);
+    const third = uniforms.cloudTurn.value;
+    sky.startDay(4);
+    expect(uniforms.cloudTurn.value).not.toBeCloseTo(third, 1);
+    expect(careAmbience({ weather: 'fog' }).cloudCrowd).toBe(0);
+    keep.dispose();
+  });
+});
+
+describe('le sol vu de près', () => {
+  it('la photo relue plus serrée dans main seulement, et l\'herbe d\'hiver se greffe par-dessus', () => {
+    const mat = strawGrass(closeGround(new THREE.MeshStandardMaterial({ map: new THREE.Texture() })));
+    const { fragmentShader } = compile(mat, THREE.ShaderLib.standard);
+    const [shared, main] = fragmentShader.split('#define texture2D(photo, at)');
+    expect(shared).toContain('vec4 closeGround(sampler2D photo, vec2 at)');
+    expect(main).toContain('void main() {');
+    expect(main).toContain('strawNoise(sp)');
+    expect(mat.customProgramCacheKey()).toContain('-close');
+  });
+});
+
+describe('la pluie des soins', () => {
+  const SKY = { skyTop: new THREE.Color(0.3, 0.35, 0.4), skyLow: new THREE.Color(0.6, 0.65, 0.7) };
+  const half = () => 0.5;
+
+  it('des flaques aux places libres du sol, au plus une par place ; les ronds des gouttes avancent', () => {
+    const keep = bag();
+    const spots = [[1, 0, 0], [-1, 0, 0.5]];
+    const puddles = buildPuddles(keep, { spots, count: 4, rng: half, size: 1, ...SKY });
+    expect(puddles.children).toHaveLength(spots.length);
+    for (const p of puddles.children) expect(p.position.y).toBeGreaterThan(0);
+    puddles.userData.step(0.1);
+    expect(puddles.children[0].material.uniforms.time.value).toBeCloseTo(0.1);
+    expect(buildPuddles(keep, { spots: [], count: 4, rng: half, size: 1, ...SKY }).children).toHaveLength(0);
+    keep.dispose();
+  });
+
+  it('les gouttes partent de la zone du soin, plus vite et plus penchées à l\'orage', () => {
+    const keep = bag();
+    const box = { x: 1, spanX: 6, z0: -3, z1: 4, top: 3 };
+    const [rain, storm] = [false, true].map((isStorm) => buildRain(keep, { box, count: 20, rng: Math.random, isStorm, isNight: false }));
+    const drops = rain.geometry.attributes.aDrop;
+    for (let i = 0; i < drops.count; i++) {
+      expect(Math.abs(drops.getX(i) - box.x)).toBeLessThanOrEqual(box.spanX / 2);
+      expect(drops.getY(i)).toBeLessThanOrEqual(box.top);
+      expect(drops.getZ(i)).toBeGreaterThanOrEqual(box.z0);
+      expect(drops.getZ(i)).toBeLessThanOrEqual(box.z1);
+    }
+    for (const name of ['speed', 'lean']) expect(storm.material.uniforms[name].value).toBeGreaterThan(rain.material.uniforms[name].value);
+    rain.userData.step(0.25);
+    expect(rain.material.uniforms.time.value).toBeCloseTo(0.25);
     keep.dispose();
   });
 });

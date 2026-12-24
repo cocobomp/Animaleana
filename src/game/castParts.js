@@ -105,6 +105,8 @@ const SKELETONS = {
 };
 
 const at = (o, out) => out.setFromMatrixPosition(o.matrixWorld);
+/** L'échelle d'un os dans le monde, à cet instant : un petit est mis à sa taille après la pose de ses os, puis il grandit. */
+const sizeOf = ({ matrixWorld: { elements: e } }) => Math.hypot(e[0], e[1], e[2]);
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _root = new THREE.Vector3();
@@ -128,22 +130,23 @@ export function shadowSkeleton(kind, root, model = null) {
   root.traverse((o) => { if (o.isBone && !bones.has(o.name)) bones.set(o.name, o); });
   const [from, to] = spec.span.map((name) => bones.get(name));
   if (!from || !to) return null;
-  const scale = at(from, _a).distanceTo(at(to, _b)) / spec.size;
+  const scale = at(from, _a).distanceTo(at(to, _b)) / spec.size / sizeOf(from);
   const parts = spec.parts
     .map((part) => ({ ...part, a: pointOf(part.from, bones, model), b: pointOf(part.to ?? part.from, bones, model) }))
     .filter((part) => part.a && part.b);
-  return scale > 0.01 ? { scale, parts } : null;
+  return scale > 0.01 ? { scale, trunk: from, parts } : null;
 }
 
 /** Écrit dans out les capsules du squelette, par rapport à anchor (l'objet posé au sol sous le corps). Rend leur nombre. */
-export function readParts({ scale, parts }, anchor, out) {
+export function readParts({ scale, trunk, parts }, anchor, out) {
+  const k = scale * sizeOf(trunk);
   at(anchor, _root);
   parts.forEach((part, i) => {
     part.a(_a).sub(_root);
     part.b(_b).sub(_root);
-    _a.y -= (part.drop?.[0] ?? 0) * scale;
-    _b.y += ((part.up ?? 0) - (part.down ?? 0) - (part.foot ?? 0) - (part.drop?.[1] ?? 0)) * scale;
-    out.set([_a.x, Math.max(0, _a.y), _a.z, _b.x, Math.max(0, _b.y), _b.z, part.r[0] * scale, part.r[1] * scale], i * PART_SIZE);
+    _a.y -= (part.drop?.[0] ?? 0) * k;
+    _b.y += ((part.up ?? 0) - (part.down ?? 0) - (part.foot ?? 0) - (part.drop?.[1] ?? 0)) * k;
+    out.set([_a.x, Math.max(0, _a.y), _a.z, _b.x, Math.max(0, _b.y), _b.z, part.r[0] * k, part.r[1] * k], i * PART_SIZE);
   });
   return parts.length;
 }

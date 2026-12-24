@@ -1127,7 +1127,6 @@ const fr = {
   bld_breeder: 'Élevage',
   bld_vet: 'Vétérinaire',
   bld_jobs: 'Petits boulots',
-  do_storeHorses: 'Ranger les chevaux',
   do_hayHorses: 'Donner du foin à tous les chevaux',
   do_waterHorses: 'Donner à boire aux chevaux',
   do_brushHorses: 'Brosser tous les chevaux',
@@ -1385,7 +1384,7 @@ const fr = {
   leadFlockFoot: '🤠 À toi de diriger le troupeau ! Marche derrière les animaux pour les pousser (c\'est plus facile à cheval).',
 
   // ---- Bâtiments à entretenir : écurie et maison où l'on entre, box, corvées, améliorations (fac_)
-  do_storeHorses: 'Rentrer les chevaux dans leur box', // remplace « Ranger les chevaux » : ils vont au box
+  do_storeHorses: 'Rentrer les chevaux dans leur box',
   do_facPaddock: 'Mettre les chevaux au paddock',
   do_facEnter: 'Entrer',
   do_facManage: 'Gérer le bâtiment',
@@ -3698,7 +3697,6 @@ const en = {
   bld_breeder: 'Breeder',
   bld_vet: 'Vet',
   bld_jobs: 'Odd jobs',
-  do_storeHorses: 'Put the horses away',
   do_hayHorses: 'Give hay to all the horses',
   do_waterHorses: 'Give the horses water',
   do_brushHorses: 'Brush all the horses',

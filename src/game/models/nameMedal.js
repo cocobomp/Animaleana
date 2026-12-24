@@ -9,7 +9,7 @@ const NAME = { width: 0.74, max: 40, min: 17, y: -4 }; // (largeur, part de l'im
 const BRASS = ['#f0cf7c', '#c1953c'];
 const CUT = '#4a3413';
 const SHINE = 'rgba(255, 244, 205, 0.75)';
-const BIGGER = 1.4; // (la médaille portée grandit un peu : son nom se lit de près)
+export const BIGGER = 1.4; // (la médaille portée grandit un peu : son nom se lit de près)
 
 const fontOf = (px) => `800 ${px}px 'Baloo 2', 'Avenir Next', system-ui, sans-serif`;
 

@@ -18,6 +18,7 @@ import { engraveWorn } from './models/nameMedal.js'; // 🏅 la médaille du col
 import { canLeash, heelSkill, LEASH_LEN, feltWeather } from '../sim/gear.js';
 import { audio } from './audio.js'; // voix des animaux
 import { GRAZE_PACE, grazeHere, grazeOn, isGrazeStepping } from './herdRhythm.js'; // 🌿 brouter en avançant pas à pas
+import { keepTongueIn } from './dogMouth.js'; // 🏘️ en ville, on voit les chiens de près
 import { avoidAhead, bodyGap, feederSpot } from '../sim/herdSpace.js'; // chacun sa place dans le troupeau
 import { PAW_WADE } from '../sim/shore.js';
 import { angleTo, steerStep, TURNING } from '../sim/turning.js';
@@ -216,6 +217,7 @@ export class AnimalEntity {
     const sp = this.data.species;
     const look = sp === 'sheep' ? sheepLookOf(this.data) : sp === 'goat' ? goatLookOf(this.data) : sp === 'cow' ? cowLookOf(this.data) : stageLook(this.data);
     this.model = buildGltfAnimal(this.data.species, look) ?? buildAnimalModel(this.data.species, look, this.data.breed);
+    if (this.world?.place?.near) keepTongueIn(this);
     // (cheval en attente du modèle réaliste : l'ancien reste caché, voir setRealHorsePending)
     // (tout le cheval : modèle, selle et filet ; sa bulle et son nom aussi — updateStatus, Game.frame — et on ne peut
     // pas le monter — Game.ride : avant, son nom flottait au-dessus de rien, et la cavalière flottait en l'air)
@@ -349,6 +351,7 @@ export class AnimalEntity {
   /** Ressort de la maison des animaux (devant la porte). */
   leaveHouse() {
     if (this.inside) {
+      this.catPoseOverride = null;
       const den = this.world.petHouse;
       if (den) this.root.position.set(den.door.x + (Math.random() - 0.5) * 2, 0, den.door.z + 0.8 + Math.random());
       this.snap();
@@ -1049,6 +1052,7 @@ export class AnimalEntity {
     if (den && this.inside) {
       // (montré dans son panier quand on est dans la maison des animaux, src/game/interiorPlaces.js : il y dort, couché)
       this.sleeping = ctx.night || d.needs.energy < 90 || this.root.visible;
+      this.catPoseOverride = 'loaf'; // (chat : couché, les yeux fermés ; en boule, on ne voyait plus sa tête)
       this.speed = 0;
       if (this.root.visible) this.pose(dt, sad);
       return;

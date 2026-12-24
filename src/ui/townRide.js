@@ -2,7 +2,7 @@
 // pouce conduit (poser le doigt n'importe où), un klaxon, la vue de dedans ou de dehors, et « Arriver ».
 
 import { t } from '../i18n.js';
-import { h } from './dom.js';
+import { h, isDesk } from './dom.js';
 
 const REACH = 70; // (px) : du doigt posé au plein effet
 const HINT_KEY = 'ferme.town.hint';
@@ -79,7 +79,7 @@ export function showRoad(road, onArrive) {
     h('button', { class: 'tw-pill tw-arrive', type: 'button', onClick: onArrive }, t('town_arrive')),
     h('div', { class: 'tw-tools' }, cam, honk));
   if (isFirstRide()) {
-    const hint = h('p', { class: 'tw-hint' }, t('town_drive'));
+    const hint = h('p', { class: 'tw-hint' }, t(isDesk() ? 'town_drive_keys' : 'town_drive'));
     el.append(hint);
     setTimeout(() => hint.remove(), HINT_MS);
   }

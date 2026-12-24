@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 
+import { keepTongueIn } from './dogMouth.js';
 import { INSIDE_LAYER } from './insideView.js';
 
 const TURN = 9; // (vivacité quand il tourne)
@@ -11,11 +12,19 @@ const TAU = Math.PI * 2;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const CLOSE = 0.12; // (m : une chose si près de son nez, il ne la regarde plus)
+// (un chat endormi : couché, les yeux fermés ; en boule, sa tête disparaît dans son ventre)
+const CAT_POSE = { sniff: 'crouch', sleep: 'loaf' };
+// Couché, son corps est devant ses hanches : il recule pour être au milieu de son panier (m, à l'échelle 1).
+const BACK = { dog: 0.07, cat: 0.08 };
+const BACK_IN_TENT = 0.06; // (m)
 
 const _v = new THREE.Vector3();
 
 export const angleDiff = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export const smooth = (k) => k * k * (3 - 2 * k);
+
+/** De combien il recule, couché dans ce modèle de panier (m). */
+export const lyingBack = (e, model) => (model === 'tent' ? BACK_IN_TENT : (BACK[e.data.species] ?? 0) * e.scale);
 
 export class PetActor {
   constructor(e) {
@@ -28,6 +37,7 @@ export class PetActor {
     e.scripted = true;
     e.posing = null;
     e.state = 'idle';
+    keepTongueIn(e);
   }
 
   get pos() {
@@ -124,7 +134,7 @@ export class PetActor {
     e.posing = { sit: 'sit', down: 'down' }[this.pose] ?? null;
     e.sniffing = this.pose === 'sniff';
     e.state = { wag: 'play', eat: 'eat' }[this.pose] ?? 'idle';
-    e.catPoseOverride = this.species === 'cat' && this.pose === 'sniff' ? 'crouch' : null;
+    e.catPoseOverride = (this.species === 'cat' && CAT_POSE[this.pose]) || null;
     if (this.species === 'rabbit' && (this.pose === 'sniff' || this.pose === 'eat')) e.petAction = this.pose;
     e.pose(dt, false);
     if (e.status) e.status.visible = false; // (son humeur, au-dessus de sa tête : pas pendant la scène)

@@ -76,6 +76,7 @@ describe('manteau du chien', () => {
   it.each(['jack_russell', 'teckel', 'corgi', 'carlin', 'cocker', 'chihuahua', 'yorkshire', 'spitz_nain', 'labrador', 'golden', 'samoyede', 'terre_neuve'])(
     '%s : le dos ne passe pas à travers le manteau (debout et au pas)', (breed) => {
       const { look, md, s } = dog(breed);
+      md.anim.t = 0; // (sa phase de départ vient du numéro du modèle : elle changeait avec les tests passés avant)
       const g = buildGear(md, look, { blanket: { item: 'dogCoat', color: 'navy' } });
       const coat = g.userData.meshes.find((x) => x.isSkinnedMesh && x.material.side === THREE.DoubleSide);
       expect(coat).toBeTruthy();

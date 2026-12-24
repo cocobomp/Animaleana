@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { buildRealDogModel, pickDogGait, realDogPose, REAL_DOG_KEYS, realDogBase, deformDog, pickGabarit, dogClips } from '../src/game/models/dogReal.js';
 import { coatPlan } from '../src/game/models/dogCoat.js';
+import { ringAtRest } from '../src/game/models/collarSkin.js';
 import { buildGear, removeGear } from '../src/game/gearModels.js';
 import { buildAccessories } from '../src/game/models/salon.js';
 import { dogLookWithBreed } from '../src/game/models/animalModel.js';
@@ -798,8 +799,10 @@ describe('équipement ajusté', () => {
       const neck = md.neck.getWorldPosition(new THREE.Vector3());
       expect(lp.y).toBeGreaterThan(neck.y - 0.02);
       // une bande autour du cou, pas un manchon : sa largeur (le long du cou) reste petite devant son tour
-      // (repère de l'anneau : z le long du cou)
-      const torus = ring.bone.children.find((o) => o.children?.[0]?.geometry?.type === 'TorusGeometry').children[0];
+      // (repère de l'anneau : z le long du cou ; la bande est liée à la peau, dans le repère du chien au repos)
+      const torus = g.userData.meshes.find((o) => o.userData.collarBand);
+      expect(torus.isSkinnedMesh, b).toBe(true);
+      torus.geometry.applyMatrix4(ringAtRest(ring).invert());
       torus.geometry.computeBoundingBox();
       torus.updateMatrix();
       const size = torus.geometry.boundingBox.clone().applyMatrix4(torus.matrix).getSize(new THREE.Vector3());

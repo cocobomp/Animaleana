@@ -1083,6 +1083,14 @@ export class Player {
 }
 
 /**
+ * L'angle (rad) dont la caméra regarde vers le bas, à pied (la joueuse le change en glissant le doigt ; à cheval, ce
+ * réglage s'ajoute à RIDE_CAM.pitch). À 0,35, le sol remplissait un téléphone debout ; ici, le ciel et les collines
+ * prennent le tiers du haut, et on voit encore par-dessus les barrières.
+ */
+export const WALK_PITCH = 0.2;
+/** Sur un écran en hauteur, à pied, elle vise un peu au-dessus de lui (part de la distance) : plus de ciel, moins de sol. */
+const LOOK_UP = 0.045;
+/**
  * Caméra à cheval (3e personne), au téléphone en hauteur comme en largeur : de trois quarts arrière, du côté droit du
  * cheval, assez bas, qui vise devant la selle. La tête et l'encolure sortent à droite de la cavalière (de dos ou à
  * gauche, elle les cachait : on ne voyait qu'une oreille) ; la croupe et les postérieurs restent au-dessus du joystick,
@@ -1328,7 +1336,7 @@ export class CameraRig {
   constructor(camera) {
     this.camera = camera;
     this.yaw = Math.PI;
-    this.pitch = 0.35;
+    this.pitch = WALK_PITCH;
     this.fpPitch = 0;
     this.dist = 7;
     this.mode = 'third';
@@ -1437,7 +1445,7 @@ export class CameraRig {
     let camYaw = this.yaw + (mount ? off * ride : off);
     // Angle de vue et distance : ceux de la joueuse à pied ; à cheval, ceux de RIDE_CAM (le réglage de la joueuse,
     // pincer et glisser, s'y ajoute).
-    const ridePitch = THREE.MathUtils.clamp(RIDE_CAM.pitch + this.pitch - 0.35, 0.02, 1.1);
+    const ridePitch = THREE.MathUtils.clamp(RIDE_CAM.pitch + this.pitch - WALK_PITCH, 0.02, 1.1);
     const basePitch = this.pitch + (ridePitch - this.pitch) * ride;
     const rideDist = rideDistance(sc, this.camera.aspect) + (this.dist - 7) * 0.6 + feel.pull;
     // Si un mur se trouve entre la caméra et le joueur, la caméra monte pour regarder
@@ -1546,13 +1554,14 @@ export class CameraRig {
     this.shotK = (this.shotK ?? 0) + ((f?.shot ? 1 : 0) - (this.shotK ?? 0)) * Math.min(1, dt * 2.5);
     if (f?.shot) this.shot = f.shot;
     let aim = target;
+    if (cam.aspect < 0.8) aim = _lv.copy(target).setY(target.y + LOOK_UP * dist * (1 - ride) * (1 - this.frameAmt) * (1 - this.pairSide));
     if (ck > 0.001) {
       // (séance : derrière le cheval, un peu à droite, le regard loin devant — coursePose)
       coursePose(p, this.yaw, sc, seatOf(player), cam.aspect, _cv, _ca, player.handling?.view);
       const g2 = world.heightAt(_cv.x, _cv.z) + 0.4;
       if (_cv.y < g2) _cv.y = g2;
       want.lerp(_cv, ck);
-      aim = _lv.copy(target).lerp(_ca, ck);
+      aim = _lv.copy(aim).lerp(_ca, ck);
     }
     if (this.shotK > 0.001 && this.shot) {
       const s = this.shot;

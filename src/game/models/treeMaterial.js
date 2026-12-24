@@ -15,6 +15,8 @@ export const ALPHA_MIP_BOOST = 0.18;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
 const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
+// Reflet du soleil gardé par les feuilles : à contre-jour, le reflet entier blanchissait des branches entières.
+const LEAF_SHINE = 0.15;
 // Une carte vue par la tranche s'efface (cosinus de l'angle) : pas de traits étirés dans le houppier.
 const EDGE_ON = [0.1, 0.34];
 // Dessous d'une branche ou d'une grappe : ce qu'il perd de clarté.
@@ -84,6 +86,7 @@ const throughLeaves = (capped) => `#include <lights_fragment_end>
   vec3 through = ${capped ? `mix(${THROUGH.leaf}, ${THROUGH.snow}, treeSnow)` : THROUGH.leaf};
   vec3 glow = diffuseColor.rgb * through * directionalLights[0].color * vTree.b * clamp(vTree.r, 0.0, 1.0);
   reflectedLight.directDiffuse += glow * RECIPROCAL_PI * (${THROUGH.against.toFixed(2)} * against + ${THROUGH.wrap.toFixed(2)} * wrap);
+  reflectedLight.directSpecular *= mix(1.0, ${LEAF_SHINE.toFixed(2)}, vTree.b);
 }
 #endif`;
 

@@ -28,8 +28,12 @@ const PACKED_TONE = [0.7, 1.2];
 
 // Part de la couleur de la photo d'herbe gardée dans le détail (le reste : sa seule luminosité).
 const GRASS_CHROMA = 0.3;
-// Netteté de la lisière herbe / sol tassé (pente du mélange).
-const EDGE_SHARP = 3.6;
+// Netteté de la lisière herbe / sol tassé (pente du mélange), et part qu'y prend le relief des photos : au-delà, brin par
+// brin et caillou par caillou, la lisière grésillait sur un écran de téléphone.
+const EDGE_SHARP = 3.2;
+const EDGE_GRAIN = 0.8;
+// La même chose au bord des plaques de neige.
+const SNOW_GRAIN = 0.26;
 // Relief du pré que dessine la lumière (hautes herbes, bosses, ornières) : hauteur des bosses de 1 m et de 5 m, des
 // ornières (m), pente la plus forte, distances (m) où il s'efface.
 const BUMPS = { small: 0.1, wide: 0.34, rut: 0.12, slope: 0.5, near: 70, far: 180 };
@@ -82,15 +86,17 @@ vec3 groundRelief(vec3 n, vec2 slope, float k) {
   vec3 b = normalize((viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
   return normalize(n + (t * slope.x + b * slope.y) * k);
 }
-// Relief d'une hauteur (m) connue seulement en chaque point de l'écran : sa pente vient des points voisins.
-vec3 heightRelief(vec3 n, float rise, float k) {
+// Relief de deux hauteurs (m : pré, sol tassé) connues seulement en chaque point de l'écran : leur pente vient des points
+// voisins ; k : la part de chacune. (La part n'est pas dans la hauteur : la lisière, brin par brin, basculait la lumière
+// d'un pixel à l'autre et bordait les chemins de grains jaunes et bleus.)
+vec3 heightRelief(vec3 n, vec2 rise, vec2 k) {
   vec3 dpx = dFdx(-vViewPosition);
   vec3 dpy = dFdy(-vViewPosition);
   vec3 r1 = cross(dpy, n);
   vec3 r2 = cross(n, dpx);
   float det = dot(dpx, r1);
-  vec3 grad = (dFdx(rise) * r1 + dFdy(rise) * r2) / (det < 0.0 ? min(det, -1e-7) : max(det, 1e-7));
-  return normalize(n - grad * k * min(1.0, ${BUMPS.slope.toFixed(2)} / max(length(grad), 1e-4)));
+  vec3 grad = (dot(dFdx(rise), k) * r1 + dot(dFdy(rise), k) * r2) / (det < 0.0 ? min(det, -1e-7) : max(det, 1e-7));
+  return normalize(n - grad * min(1.0, ${BUMPS.slope.toFixed(2)} / max(length(grad), 1e-4)));
 }`;
 
 /** Sol peint par le code (l'ancien sol, sans photo) : détail à trois échelles et relief tiré de sa hauteur (high). */
@@ -200,7 +206,7 @@ float gSnowW;
 float gGravelW;
 float gLeafW;
 float gPool;
-float gRise;
+vec2 gRise;
 vec2 gSoaked;
 ${SNOW_FIELD}
 ${MEADOW_TINT}
@@ -233,7 +239,8 @@ vec3 gChroma = clamp(gT.rgb / ${vec3(GROUND_TEX.grass.mean)} / max(gLum, 0.05), 
 vec3 gDetail = mix(1.0, pow(gLum, 1.15), 0.72) * mix(vec3(1.0), gChroma, ${GRASS_CHROMA.toFixed(2)});
 // (la couleur du pré et ses plaques : meadowTint, la même que pour les brins qui le couvrent)
 ${look.sea ? '// (bord de mer : ni dégradé ni vert citron, des touffes sur le sable)\nwSand = shoreEdge(wSand, dA, dB);\n' : ''}float wGrass = max(0.0, 1.0 - wSand - wRock);
-vec3 turf = meadowTint(diffuseColor.rgb, dB, dC, place) * gDetail * (1.0 + (dA.r - 0.5) * 0.25);
+vec3 meadow = meadowTint(diffuseColor.rgb, dB, dC, place) * (1.0 + (dA.r - 0.5) * 0.25);
+vec3 turf = meadow * gDetail;
 vec3 col = mix(diffuseColor.rgb, turf, wGrass);
 ${look.sea ? `gShoreWet = 0.0;
 gShoreRise = 0.0;
@@ -262,7 +269,7 @@ if (packedBase > 0.004) {
   // au long, l'herbe piétinée est plus rase, plus sèche et poussiéreuse)
   float fray = (dA.g - 0.47) * 1.0 + (dA.r - 0.5) * 0.7 + (dB.g - 0.47) * 0.9;
   float gEdge = packedBase + fray * (1.0 - abs(packedBase * 2.0 - 1.0));
-  gPacked = clamp((gEdge - 0.5) * ${EDGE_SHARP.toFixed(1)} + (hPacked - gT.a) * 1.9 + 0.5, 0.0, 1.0);
+  gPacked = clamp((gEdge - 0.5) * ${EDGE_SHARP.toFixed(1)} + (hPacked - gT.a) * ${EDGE_GRAIN.toFixed(2)} + 0.5, 0.0, 1.0);
   float gRim = smoothstep(0.02, 0.5, packedBase) * (1.0 - gPacked);
   col = mix(col, mix(vec3(dot(col, LUMA)) * vec3(1.18, 1.04, 0.66), packedCol, 0.25), gRim * 0.55);
   col = mix(col, packedCol, gPacked * (1.0 - wRock));
@@ -314,16 +321,19 @@ if (max(cover, wSnow) > 0.02) {
   float trail = place.g * (1.0 - gPacked);
   vec4 print = texture2D(tPrints, vTUv * 0.25);
   float pressed = (0.5 - print.a) * trail;
-  float field = snowField(cover, dB, dC, place) - trod - max(pressed, 0.0) * 1.6 - trail * 0.07 + (0.5 - hGround) * 0.55 + (sLum - 1.0) * 0.4;
-  gSnowW = max(smoothstep(-0.06, 0.14, field), wSnow);
+  float field = snowField(cover, dB, dC, place) - trod - max(pressed, 0.0) * 1.6 - trail * 0.07 + (0.5 - hGround) * ${SNOW_GRAIN.toFixed(2)} + (sLum - 1.0) * 0.4;
+  gSnowW = max(smoothstep(-0.08, 0.14, field), wSnow);
   // Givre et neige poudreuse : la pointe des brins et les creux du gravier, entre les plaques.
   float frost = clamp(cover * 2.2, 0.0, 1.0) * ${FROST_MAX.toFixed(2)} * mix(smoothstep(0.35, 0.8, gT.a), smoothstep(0.5, 0.15, hPacked) * 0.15, gPacked);
   // Au bord d'une plaque, le sol boit la neige qui fond : plus sombre.
   float melt = smoothstep(-0.4, -0.02, field) * (1.0 - wSnow);
   // (terre froide et humide : moins rousse que l'été)
   col = mix(col, vec3(dot(col, LUMA)) * vec3(1.04, 1.0, 0.95), gPacked * 0.4 * min(1.0, cover * 2.0));
-  // (herbe couchée et jaunie par la neige : paille, pas le vert de l'été)
-  col = mix(col, vec3(dot(col, LUMA)) * vec3(1.5, 1.26, 0.72), (1.0 - gPacked) * 0.62 * min(1.0, cover * 2.0) * (1.0 - snowCover));
+  // (herbe couchée et jaunie par la neige : foin terne, ni le vert de l'été ni un semis de grains jaunes ; couchée, son
+  // relief s'aplatit)
+  float dull = (1.0 - gPacked) * min(1.0, cover * 2.0) * (1.0 - snowCover);
+  col = mix(col, meadow, dull * wGrass * 0.6);
+  col = mix(col, vec3(dot(col, LUMA)) * vec3(1.24, 1.09, 0.76), dull * 0.72);
   col *= mix(1.0, 0.74, melt);
   col = mix(col, vec3(0.64, 0.66, 0.68), frost * (1.0 - melt * 0.5));
   // (la nappe ondule : bosses claires, creux bleutés)
@@ -339,8 +349,8 @@ float hollow = (0.47 - dB.g) * 1.7 + (0.5 - mk.a) * 0.8 * inMask + (0.5 - hPacke
 gSoaked = wetGround(gWet, hollow) * (1.0 - gSnowW);
 gPool = gPacked * gSoaked.y;
 
-// Hauteur (m) des herbes, des bosses et des ornières : la lumière la dessine (heightRelief).
-gRise = mix((place.b * ${ears.toFixed(2)} + dB.a * ${BUMPS.small.toFixed(2)} + dC.a * ${BUMPS.wide.toFixed(2)}) * wGrass${look.sea ? ' + gShoreRise * wSand' : ''}, mk.a * ${BUMPS.rut.toFixed(2)} * inMask, gPacked);
+// Hauteur (m) des herbes et des bosses, puis des ornières : la lumière la dessine (heightRelief).
+gRise = vec2((place.b * ${ears.toFixed(2)} + dB.a * ${BUMPS.small.toFixed(2)} + dC.a * ${BUMPS.wide.toFixed(2)}) * wGrass${look.sea ? ' + gShoreRise * wSand' : ''}, mk.a * ${BUMPS.rut.toFixed(2)} * inMask);
 
 diffuseColor.rgb = col * ao;
 // (mouillé : plus sombre, satiné — à 0,32 de rugosité, il renvoyait le ciel comme une flaque au soleil)
@@ -367,7 +377,7 @@ ${look.sea ? 'roughnessFactor = mix(roughnessFactor, 0.3, gShoreWet * wSand);' :
     slope = mix(slope, nS * 0.7, gSnowW);
   }` : 'slope *= 1.0 - gSnowW;'}
   float away = length(vViewPosition);
-  normal = heightRelief(normal, gRise, (1.0 - smoothstep(${BUMPS.near.toFixed(1)}, ${BUMPS.far.toFixed(1)}, away)) * (1.0 - gPool) * (1.0 - 0.7 * gSnowW));
+  normal = heightRelief(normal, gRise, vec2(1.0 - gPacked, gPacked * (1.0 - gPool)) * (1.0 - smoothstep(${BUMPS.near.toFixed(1)}, ${BUMPS.far.toFixed(1)}, away)) * (1.0 - 0.7 * gSnowW));
   normal = groundRelief(normal, slope, 1.1 * (1.0 - smoothstep(8.0, ${RELIEF_FAR.toFixed(1)}, away)));
 }`);
 }

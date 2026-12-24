@@ -72,6 +72,7 @@ import { photoFlash } from './photoFlash.js'; // l'éclair de la photo d'un souv
 import { PhotoMode } from './PhotoMode.js'; // mode photo : caméra libre, ferme en pause
 import { StableProjects } from './StableProjects.js'; // projet d'écurie, panneau à l'entrée
 import { RideFeel } from './rideFeel.js'; // 🐎 la sensation à cheval
+import { clearMist, fadeInMist, layMist, placeMist } from './groundMist.js'; // 🌫️ la brume couchée au ras du sol
 import { GroundTracks } from './groundTracks.js';
 import { SoftLeash } from './models/softLeash.js'; // 🦮
 import { updateTread } from './models/treadGrass.js';
@@ -258,6 +259,8 @@ export class Game {
     container.prepend(renderer.domElement);
     this.renderer = renderer;
     this.finish = renderer.shadowMap.enabled ? new ImageFinish(renderer) : null;
+    // (avant la première matière : sur l'image finie à l'ordinateur, dans les matières au téléphone, sauf trouvé trop lent)
+    if (this.finish || !isNotedSlow) layMist({ isInImage: !!this.finish });
     // Contexte WebGL perdu : la partie est sauvegardée, la ferme s'arrête, « Un instant… », puis la page est rechargée
     // (src/game/webgl.js).
     this.glWatch = this.watchGl(renderer.domElement);
@@ -276,6 +279,7 @@ export class Game {
     // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)
     this.stillShadows = this.quality === 'low' && setup.msaa ? new StillShadows(renderer, this.world) : null;
     this.castBlobs = this.stillShadows ? new CastBlobs(this.scene, this.world) : null;
+    if (this.castBlobs) fadeInMist(this.castBlobs.mesh.material);
     this.weather3d = new Weather3D(this.scene, this.quality);
     this.horseBreath = new HorseBreath(this.scene);
     this.headgear = new Headgear(this);
@@ -1927,7 +1931,17 @@ export class Game {
     drawWithoutNearAnimals(this.entities.values(), this.camera.position, () => this.drawScene(), gfx.msaa ? this.renderer.getContext() : null);
   }
 
+  /** Dessine scene ; la brume couchée au ras du sol, seulement sur la ferme et ses lieux, vus de dehors. */
   drawScene(scene = this.scene, camera = this.camera) {
+    if (scene === this.scene && !this.world.cutaway) placeMist(camera, scene, this.world.sun);
+    try {
+      this.finishScene(scene, camera);
+    } finally {
+      clearMist();
+    }
+  }
+
+  finishScene(scene, camera) {
     // (l'ordinateur peine — sceneryDetail.js — : une finition plus légère, puis aucune, et le jeu respire)
     const { share } = this.world.detail;
     if (this.finish?.fadeTo(share >= FINISH_FROM_SHARE.light, share < FINISH_FROM_SHARE.full)) {

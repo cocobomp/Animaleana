@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 
+import { mistReady } from './groundMist.js';
 import { HAZE_FALL, SKY_FALL } from './skyShader.js';
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -20,6 +21,8 @@ const LOOKS = {
   fog: { top: C(0.5, 0.55, 0.62), low: C(0.6, 0.66, 0.74), lit: C(0.7, 0.73, 0.78), shade: C(0.52, 0.56, 0.62), haze: C(0.6, 0.66, 0.74), crowd: 0, veil: 1, near: 8, far: 80, light: 1 },
 };
 const FAIR = { haze: null, veil: 0, light: 1 };
+/** Le brouillard, quand la nappe couchée au ras du sol (groundMist.js) en fait le bas : on devine le haut des arbres et des collines. */
+const LAYERED_FOG = { near: 12, far: 170 };
 
 /** Ce que la météo change au loin et à la lumière : { haze (couleur, ou null par beau temps), veil, light }. */
 export const dullWeather = (weather) => LOOKS[weather] ?? FAIR;
@@ -31,7 +34,8 @@ export const dullWeather = (weather) => LOOKS[weather] ?? FAIR;
 export function paintDullSky(u, weather, { fog, day, night }) {
   const look = LOOKS[weather];
   if (!look) return;
-  Object.assign(fog, { near: look.near, far: look.far });
+  const layered = weather === 'fog' ? mistReady() : 0;
+  for (const end of ['near', 'far']) fog[end] = THREE.MathUtils.lerp(look[end], LAYERED_FOG[end], layered);
   u.skyFall.value = SKY_FALL.dull;
   u.hazeFall.value = HAZE_FALL.dull;
   for (const top of [u.skyTop, u.envTop]) top.value.copy(look.top);

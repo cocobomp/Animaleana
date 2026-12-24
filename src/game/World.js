@@ -133,6 +133,7 @@ const DRY_ZONES = { summer: 0.45, autumn: 0.35 };
 const STRAW_ZONE = 0x8f8a4c;
 // Fleurs des champs semées dans l'herbe (terrainMaterial.js) et bouquets de fleurs du kit, selon la saison.
 const FIELD_FLOWERS = { spring: 0.75, summer: 0.6 };
+const WILD_BUSHES = 40; // (arbustes de la campagne)
 // Fleurs des champs (touffes, par plaques) selon la saison et la qualité ; herbe haute au pied des arbres jusqu'à (m).
 const MEADOW_FLOWERS = { spring: { high: 150, low: 70 }, summer: { high: 170, low: 80 } };
 const TALL_GRASS_REACH = 75;
@@ -811,7 +812,7 @@ void main() {
       return out;
     };
     const grounded3 = (s) => ({ ...s, y: this.heightAt(s.x, s.z) }); // (un point du plan du décor, posé au sol)
-    const treeCount = this.quality === 'high' ? p.treeCount : Math.round(p.treeCount * 0.6);
+    const { treeCount } = p;
     // Le MegaKit de Quaternius s'il est chargé, sinon l'ancien pack GLB, sinon la végétation procédurale.
     const kit = hasNatureKit();
     const gl = hasGltfTrees();
@@ -865,7 +866,7 @@ void main() {
         bushSpots.push({ x, y: this.heightAt(x, z), z, s: 0.5 + rng() * 0.4, r: rng() * Math.PI * 2 });
       }
     }
-    bushSpots.push(...openArrival(spots(this.quality === 'high' ? 40 : 16, 24, 120, 0.6, 1.2), inView), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
+    bushSpots.push(...openArrival(spots(WILD_BUSHES, 24, 120, 0.6, 1.2), inView), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
     g.add(kit ? woods(p.trees, bushSpots, woodsOf(p.trees).shrubs) : bushes(bushSpots, bushColor, white));
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [

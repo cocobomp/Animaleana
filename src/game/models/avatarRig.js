@@ -1,8 +1,6 @@
 // Animation « vivante » des personnages, par-dessus la marche (animateAvatarWalk) :
 // - les yeux clignent (paupières, toutes les 2 à 6 s, parfois deux fois) et le regard bouge un peu ;
-// - à l'arrêt : respiration, poids qui passe d'une jambe à l'autre (les pieds restent plantés),
-//   petits mouvements de tête et, de temps en temps, un geste (se gratter la tête, regarder autour,
-//   mains sur les hanches, s'étirer) ;
+// - à l'arrêt : respiration, poids sur une jambe, petits gestes (avatarIdle.js, avatarGestures.js) ;
 // - gestes de soin (verser, tendre la main, brosser, caresser, frotter…) tournés vers l'animal ;
 // - à cheval : mains aux rênes, jambes le long des flancs, buste qui suit les allures ;
 // - porter une caisse à deux mains.
@@ -11,12 +9,19 @@
 // La logique pure (planification, choix des gestes, angles des jambes) est dans avatarMotion.js.
 
 import * as THREE from 'three';
+
+import { running } from '../../sim/humanGait.js';
 import {
-  makeRandom, planBlink, blinkAmount, blinkDuration, planGaze, IDLE_GESTURES, pickIdleGesture,
-  nextIdleDelay, nextShiftDelay, envelope, keyframes, squatPose, riderPose, stirrupFor, CARE_GESTURE_TIME, LEG,
+  makeRandom, planBlink, blinkAmount, blinkDuration, planGaze, nextShiftDelay, envelope, keyframes, squatPose, riderPose,
+  stirrupFor, CARE_GESTURE_TIME, LEG,
 } from './avatarMotion.js';
 import { updateAvatarShadow } from './avatarShadow.js';
 import { updateAvatarBody } from './avatarBody.js';
+import { swingHair } from './avatarHairChain.js';
+import { idle } from './avatarIdle.js';
+import { moveHips, plantFeet, restHips, turnPelvis } from './avatarPelvis.js';
+import { sitDeep } from './avatarSeat.js';
+import { initStance } from './avatarStance.js';
 
 /** Proportions du squelette (doivent correspondre à buildAvatar). */
 export const RIG = {
@@ -56,7 +61,6 @@ const _pole0 = new THREE.Vector3();
 const _pole1 = new THREE.Vector3();
 
 // Images clés des gestes (créées une fois : pas d'allocation par image).
-const LOOK_KEYS = [[0, 0], [0.5, 0.62], [1.3, 0.62], [2.0, -0.58], [2.8, -0.58], [3.4, 0]];
 const POUR_KEYS = [[0, 0], [0.32, 0], [0.55, 1], [0.95, 1], [1.15, 0]];
 const THROW_X = [[0, -0.05], [0.4, -0.12], [0.75, 0], [1.15, 0]];
 const THROW_Y = [[0, 0.15], [0.4, 0.5], [0.75, 0.35], [1.15, 0.05]];
@@ -87,10 +91,9 @@ export function initLife(a, seed = Math.random() * 1e9) {
     // Attente.
     idleW: 1,
     stillFor: 0,
-    shift: 0,
-    shiftTarget: rand() < 0.5 ? 1 : -1,
-    shiftIn: nextShiftDelay(rand),
-    dx: 0, // décalage actuel du bassin (appui)
+    shiftIn: nextShiftDelay(rand), // (avant de changer de jambe d'appui)
+    girdle: 0, // épaules qui montent (rad des clavicules)
+    grip: [0, 0], // mains fermées (0 à 1) : en courant, aux rênes, sur un outil
     // Pendule de la queue de cheval / tresse.
     tailX: 0,
     tailV: 0,
@@ -113,6 +116,7 @@ export function initLife(a, seed = Math.random() * 1e9) {
     // Geste de soin (ou d'aide au travail).
     act: { kind: null, t: 0, dur: 0, loop: false, local: false, target: new THREE.Vector3() },
   };
+  a.stance = initStance(rand);
   return a.life;
 }
 
@@ -200,6 +204,12 @@ export function footTo(a, i, q) {
 function squat(a, depth, weight) {
   if (weight <= 0.001 || depth <= 0.001) return;
   const s = squatPose(depth, _sq);
+  if (a.gait && a.hips) {
+    // (le bassin descend et recule ; les pieds restent où ils sont posés : plantFeet)
+    a.root.position.y -= s.drop * weight * a.root.scale.y;
+    a.hips.z -= 0.09 * depth * weight;
+    return;
+  }
   for (let i = 0; i < 2; i++) {
     const l = a.legs[i].rotation;
     l.x += (s.hip - l.x) * weight;
@@ -259,153 +269,6 @@ function eyes(a, L, dt, o) {
   // La paupière suit un peu le regard (plus basse quand on regarde en bas).
   const open = LID_OPEN + Math.max(-0.06, L.gazePitch * 0.45);
   for (const lid of a.lids) lid.rotation.x = open + (LID_CLOSED - open) * close;
-}
-
-// ------------------------------------------------------------------ attente
-
-function idle(a, L, dt, o) {
-  const w = L.idleW;
-  const carry = !!o.carry;
-  // Respiration (plus rapide et plus ample après avoir couru).
-  L.breath += dt * (L.breathRate + L.exert * 2.4);
-  const br = Math.sin(L.breath) * (0.55 + 0.45 * w) * (1 + L.exert * 1.4);
-  if (a.chest) a.chest.scale.set(1 + 0.007 * br, 1 + 0.003 * br, 1 + 0.016 * br);
-  a.torso.rotation.x -= 0.006 * br * w;
-  a.head.rotation.x += 0.005 * br * w;
-  if (!carry) {
-    // Les épaules montent un peu à l'inspiration (pas en portant : les mains tiennent la caisse).
-    a.arms[0].rotation.z += 0.012 * br * w;
-    a.arms[1].rotation.z -= 0.012 * br * w;
-  }
-
-  // Poids d'une jambe sur l'autre : le bassin glisse de côté, les pieds restent où ils sont.
-  L.shiftIn -= dt;
-  if (L.shiftIn <= 0) {
-    L.shiftTarget = -L.shiftTarget;
-    L.shiftIn = nextShiftDelay(L.rand) * L.calm;
-  }
-  L.shift += (L.shiftTarget - L.shift) * Math.min(1, dt * 1.4);
-  const s = L.shift * w * (carry ? 0.45 : 1);
-  const dx = 0.022 * s;
-  a.root.position.x += dx - L.dx; // décalage relatif : la position de base reste à qui la règle
-  L.dx = dx;
-  const tilt = -Math.asin(dx / 0.8);
-  const relaxed = s > 0 ? 1 : 0;
-  const r = Math.abs(s);
-  for (let i = 0; i < 2; i++) a.legs[i].rotation.z += tilt;
-  a.legs[relaxed].rotation.x -= 0.07 * r;
-  a.knees[relaxed].rotation.x += 0.17 * r;
-  if (a.ankles) a.ankles[relaxed].rotation.x -= 0.06 * r;
-  a.torso.rotation.z += 0.028 * s;
-  a.head.rotation.z -= 0.024 * s;
-
-  // Petits mouvements de tête, lents (pas de tremblement).
-  const t = L.t;
-  const p = L.ph;
-  const hw = 0.35 + 0.65 * w;
-  a.head.rotation.y += (0.07 * Math.sin(t * 0.31 + p[0]) + 0.03 * Math.sin(t * 0.73 + p[1])) * hw;
-  a.head.rotation.x += (0.028 * Math.sin(t * 0.23 + p[2]) + 0.012 * Math.sin(t * 0.59 + p[3])) * hw;
-  a.head.rotation.z += 0.02 * Math.sin(t * 0.37 + p[4]) * hw;
-
-  // Gestes d'attente : seulement immobile depuis un moment, mains libres.
-  const g = L.gesture;
-  const free = !carry && !o.busy && !L.act.kind && w > 0.97;
-  if (g.kind) {
-    g.t += dt;
-    g.k += ((free ? 1 : 0) - g.k) * Math.min(1, dt * (free ? 6 : 9));
-    if (g.t >= g.dur || (!free && g.k < 0.02)) {
-      L.lastGesture = g.kind;
-      g.kind = null;
-      L.gestureIn = nextIdleDelay(L.rand, L.calm);
-    }
-  } else if (free && L.stillFor > 1.2 && !o.noGestures) {
-    L.gestureIn -= dt;
-    if (L.gestureIn <= 0) {
-      g.kind = pickIdleGesture(L.rand, L.lastGesture);
-      // S'étirer passe par les bras en croix (le chemin le plus court vers le haut) : sur un vrai corps, on voyait une
-      // pose en T au milieu du geste. Il regarde autour de lui à la place.
-      if (g.kind === 'stretch' && a.realEyes) g.kind = 'look';
-      g.t = 0;
-      g.dur = IDLE_GESTURES[g.kind] * (0.9 + L.rand() * 0.25);
-      g.k = 0;
-    }
-  }
-  L.lookYaw = 0;
-  if (g.kind) idleGesture(a, L, g, w);
-}
-
-function idleGesture(a, L, g, w) {
-  const u = g.t;
-  const gw = envelope(u, g.dur, 0.45, 0.5) * g.k * w;
-  if (gw <= 0.001) return;
-  switch (g.kind) {
-    case 'scratch': {
-      // Main droite sur le haut de la tête, petits allers-retours ; la tête se penche vers la main.
-      // Avec un chapeau, la main se pose dessus (on l'ajuste) au lieu d'entrer dedans ; sinon elle
-      // reste à la surface de la coiffure (bouclés plus loin que rasés).
-      a.head.rotation.z += 0.13 * gw;
-      a.head.rotation.x += 0.07 * gw;
-      const sc = Math.min(1, Math.max(0, (u - 0.5) * 3)) * Math.min(1, Math.max(0, (g.dur - u - 0.5) * 3));
-      if (a.hat) {
-        const [cx, cy, cz] = a.hat.c;
-        const r = a.hat.r + 0.024;
-        _t0.set(cx - 0.86 * r, cy + 0.42 * r, cz + 0.06 * r);
-      } else {
-        const k = 1 + Math.max(0, (a.hairBulk ?? 0.03) - 0.03) * 4.5; // le long du rayon depuis le centre du crâne
-        _t0.set(-0.122 * k, 0.075 + 0.093 * k, -0.005 + 0.01 * k);
-      }
-      _t0.x += 0.006 * Math.sin(u * 15) * sc;
-      _t0.y += 0.012 * Math.sin(u * 15 + 1) * sc;
-      _t0.z += 0.014 * Math.sin(u * 7.5) * sc;
-      headToTorso(a, _t0);
-      _pole0.set(-1, 0.25, 0.45);
-      armIK(a, 1, _t0, _pole0, gw);
-      a.hands[1].rotation.z += 0.5 * gw;
-      break;
-    }
-    case 'look': {
-      // Tête à gauche, puis à droite ; les yeux devancent, le buste suit un peu.
-      const k = 3.4 / g.dur;
-      const yaw = keyframes(u * k, LOOK_KEYS) * g.k * w;
-      a.head.rotation.y += yaw * 0.78;
-      a.torso.rotation.y += yaw * 0.22;
-      L.lookYaw = keyframes((u + 0.15) * k, LOOK_KEYS) * g.k * w;
-      break;
-    }
-    case 'hips': {
-      // Les deux mains sur les hanches, coudes vers l'extérieur.
-      a.torso.rotation.x -= 0.035 * gw;
-      a.head.rotation.z += 0.06 * gw;
-      for (let i = 0; i < 2; i++) {
-        const s = i === 0 ? 1 : -1;
-        _t0.set(s * 0.178, RIG.hipY + 0.11, 0.035);
-        rootToTorso(a, _t0);
-        _pole0.set(s, -0.05, -0.55);
-        armIK(a, i, _t0, _pole0, gw);
-        a.hands[i].rotation.x += 0.35 * gw;
-      }
-      break;
-    }
-    case 'stretch': {
-      // Les bras tendus en V au-dessus de la tête, mains bien au-dessus et un peu en arrière du crâne, le buste à
-      // peine cambré, le regard levé sans renverser la tête. Avec le corps souple (tête plus haute, cou), les
-      // mains visées juste au-dessus du crâne retombaient devant le front, et la tête très renversée en
-      // arrière semblait avoir une main collée au visage. Les mains s'écartent selon le volume de la coiffure.
-      a.torso.rotation.x -= 0.045 * gw;
-      a.head.rotation.x -= 0.1 * gw;
-      const wide = (a.hairBulk ?? 0.03) * 1.2;
-      for (let i = 0; i < 2; i++) {
-        const s = i === 0 ? 1 : -1;
-        _t0.set(s * (0.27 + wide), 0.97, -0.06);
-        _pole0.set(s, 0, -0.4);
-        armIK(a, i, _t0, _pole0, gw);
-        // Poignets dans l'axe des bras, doigts vers le ciel (pas repliés vers la tête).
-        a.hands[i].rotation.x += 0.25 * gw;
-      }
-      break;
-    }
-    default:
-  }
 }
 
 // ------------------------------------------------------------------ gestes de soin
@@ -572,6 +435,19 @@ function act(a, L, dt, riding) {
 
 const NONE = {};
 
+/** Main fermée : aux rênes, en courant, en portant ; et la main droite sur ce qu'elle tient pendant un soin. */
+const GRIP = { reins: 0.9, run: 0.8, carry: 0.15 };
+const HELD = { pour: 0.85, brush: 0.7, tool: 0.85, milk: 0.7, lead: 0.9, scrub: 0.45, offer: 0, pet: 0, pat: 0 };
+
+function grip(a, L, dt, riding, carry) {
+  let both = carry ? GRIP.carry : GRIP.run * running(a.gait?.v ?? 0);
+  if (riding) both = GRIP.reins;
+  const held = HELD[L.act.kind] ?? both;
+  const k = Math.min(1, dt * 7);
+  L.grip[0] += (both - L.grip[0]) * k;
+  L.grip[1] += (held - L.grip[1]) * k;
+}
+
 /**
  * À appeler à chaque image après animateAvatarWalk (ou animateAvatarRide) : clignement, regard,
  * attente vivante, gestes. o : { speed, riding, carry, busy (occupé : pas de geste d'attente),
@@ -592,14 +468,22 @@ export function updateAvatarLife(a, dt, o = NONE) {
   a.head.rotation.y += L.face * FACE_HEAD + L.headGaze;
   if (!riding) idle(a, L, dt, o);
   else {
-    // À cheval, animateAvatarRide replace l'avatar lui-même : plus de décalage d'appui.
     L.lookYaw = 0;
-    L.dx = 0;
-    if (a.gait) a.gait.dx = 0;
+    L.girdle = 0;
   }
+  const isStanding = !riding && a.gait && a.hips;
+  if (isStanding) moveHips(a);
   act(a, L, dt, riding);
+  if (isStanding) {
+    // Le bassin a bougé (appui, geste) : les pieds restent posés.
+    moveHips(a);
+    plantFeet(a);
+  }
+  turnPelvis(a);
+  grip(a, L, dt, riding, !!o.carry);
   if (a.hairTail) swing(a, L, dt, speed);
   updateAvatarBody(a);
+  swingHair(a, dt);
   updateAvatarShadow(a, riding);
 }
 
@@ -648,6 +532,8 @@ export function carryHold(a, size, out) {
 
 // ------------------------------------------------------------------ à cheval
 
+/** Corps dessiné, d'un seul bloc du bassin au cou : le buste seul suit l'allure. */
+const STILL_SEAT = { torsoPitch: 0, torsoRoll: 0, torsoYaw: 0 };
 const _foot = new THREE.Euler();
 const _qf = new THREE.Quaternion();
 const _stir = {};
@@ -672,6 +558,9 @@ export function animateAvatarRide(a, st) {
     P.fwd += 0.05 * J;
     P.reach += 0.1 * J;
   }
+  restHips(a);
+  const isSupple = !!(a.pelvis && a.body);
+  const seat = isSupple ? sitDeep(a, st, st.posting !== false) : STILL_SEAT;
   a.root.position.set(0, st.seatY + st.bob + P.lift, st.seatZ + P.fwd);
   // Jambes : la cheville est fixée dans l'étrier (repère du cheval) ; quand le bassin se lève
   // (trot enlevé, galop en suspension), c'est le genou qui s'ouvre.
@@ -694,8 +583,12 @@ export function animateAvatarRide(a, st) {
   // Dans un virage, les épaules s'ouvrent vers l'intérieur et le regard y va déjà (st.turn, rad/s) ; il reste droit malgré
   // l'inclinaison du cheval (st.lean).
   const turn = clamp(st.turn ?? 0, -2, 2);
-  a.torso.rotation.set(P.lean + P.pitch, turn * 0.09, P.sway - (st.lean ?? 0) * 0.3);
-  a.head.rotation.set(-(P.lean + P.pitch) * 0.85, turn * 0.17, -P.sway * 0.7 - (st.lean ?? 0) * 0.5);
+  const pitch = P.lean + P.pitch + seat.torsoPitch;
+  const sway = isSupple ? seat.torsoRoll : P.sway;
+  const lean = st.lean ?? 0;
+  const yaw = turn * 0.09 + seat.torsoYaw;
+  a.torso.rotation.set(pitch, yaw, sway - lean * 0.3);
+  a.head.rotation.set(-pitch * 0.85, turn * 0.17 - seat.torsoYaw * 0.9, -sway * 0.7 - lean * 0.5);
   if (a.chest) a.chest.scale.set(1, 1, 1);
   // Mains aux rênes : devant, à hauteur du garrot, coudes pliés. Elles suivent l'encolure.
   for (let i = 0; i < 2; i++) {

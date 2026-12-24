@@ -14,7 +14,6 @@ const REST_YAW = 0.42;
 const DRAG_SPEED = 0.012; // rad par pixel
 const RETURN_AFTER = 1.6; // s
 const FOV = 26;
-const FEET_OUT = 0.14; // pointes des pieds un peu vers l'extérieur (rad)
 /** Cadrages (m) : milieu et hauteur vue ; largeur à garder visible. */
 const SHOTS = {
   body: { mid: 0.79, height: 1.96, width: 0.86 },
@@ -110,7 +109,6 @@ function drawFrame(state, box) {
     // (de dos, il ne se tord pas le cou)
     if (Math.abs(state.life.face) > 1.4) state.life.face = 0;
     updateAvatarLife(avatar, dt, state.life);
-    avatar.legs?.forEach((leg, i) => { leg.rotation.y = (i === 0 ? 1 : -1) * FEET_OUT; });
     state.studio.sync(avatar);
   }
   const w = box.clientWidth || 240;

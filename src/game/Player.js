@@ -195,7 +195,7 @@ export class Player {
     }
     // Avec la bombe, les mèches sont rentrées dessous (coiffure « sous un chapeau ») : les boucles ne
     // traversent plus la coque.
-    this.avatar = buildAvatar(this.helmet ? { ...look, helmet: true } : look);
+    this.avatar = buildAvatar({ ...look, isPlayer: true, ...(this.helmet ? { helmet: true } : {}) });
     this.avatar.tracks = true; // 👣 (ses pas marquent la neige et le sable, groundTracks.js)
     this.root.add(this.avatar.root);
     addAvatarShadow(this.avatar, this.root); // (au sol : le personnage ne flotte pas, même sans ombres portées)
@@ -1091,7 +1091,7 @@ export class Player {
     updateAvatarLife(this.avatar, dt, o);
     this.placeCrate();
     // Un pied se pose à chaque demi-tour de la marche : bruit de pas (onStep est branché par Game).
-    const k = Math.floor(this.phase / Math.PI);
+    const k = Math.floor((this.phase + (this.avatar.gait?.off ?? 0)) / Math.PI);
     if (k !== this.stepK) {
       if (this.stepK !== undefined && this.speed > 0.6) this.onStep?.(this.speed > 4.5, false);
       this.stepK = k;

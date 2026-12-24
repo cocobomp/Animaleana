@@ -17,6 +17,7 @@ import { buildFace } from './avatarFace.js';
 import { gfx } from '../gfx.js';
 import { hairGeometry, tintHair, hatScale, HAT_SHAPE, prepareHair, BRAID_END } from './avatarHair.js';
 import { animateGait } from './avatarGait.js';
+import { addPelvis, restHips } from './avatarPelvis.js';
 import { initLife, animateAvatarRide } from './avatarRig.js';
 import { attachAvatarBody, bodyKind, hasAvatarBody, isRealCharacter, upgradeWhenReady } from './avatarBody.js';
 
@@ -282,6 +283,7 @@ export function buildAvatar(look, seed = Math.random() * 1e9) {
   const hairBulk = look.hat ? Math.max(HAIR_BULK[style] ?? 0.03, HAT_SHAPE.r * hatScale(style) - 0.12) : HAIR_BULK[style] ?? 0.03;
   const hat = look.hat ? { r: HAT_SHAPE.r * hatScale(style), c: HAT_SHAPE.c } : null;
   const a = { root, legs, knees, ankles, arms, elbows, hands, head, torso, chest: body, eyeBalls, lids, hairTail, carry: null, hairStyle: style, hairBulk, hat };
+  addPelvis(a);
   initLife(a, seed);
   if (soft) attachAvatarBody(a, look, bump);
   else upgradeWhenReady(a, look, bump);
@@ -376,6 +378,7 @@ export function poseAvatar(a, pose, opts = {}) {
     animateAvatarRide(a, { ...RIDE_DEFAULT, seatY: y, seatZ: z, ...opts });
     return;
   }
+  restHips(a);
   a.legs.forEach((l) => l.rotation.set(0, 0, 0));
   a.knees?.forEach((k) => k.rotation.set(0, 0, 0));
   a.ankles?.forEach((k) => k.rotation.set(0, 0, 0));

@@ -21,12 +21,15 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 import { getModel, loadModel } from '../assets.js';
 import { gfx } from '../gfx.js';
-import { characterKey, characterOf } from './avatarCharacters.js';
+import { CHARACTERS, characterKey, characterOf } from './avatarCharacters.js';
+import { clothMaterial } from './avatarCloth.js';
 import { fineGeometry } from './avatarFine.js';
-import { curlFingers } from './avatarHands.js';
-import { beanieModel, fitBeanie, fitHelmet, helmetStrapShapes, outfitGeometry, scarfModel } from './avatarOutfit.js';
+import { curlFingers, gripFingers } from './avatarHands.js';
+import { beanieModel, fitBeanie, fitHelmet, helmetStrapShapes, outfitGeometry, restPositions, scarfModel } from './avatarOutfit.js';
+import { restHips } from './avatarPelvis.js';
 import { teenStyle } from './avatarTeen.js';
 import { hairEdgeMesh, softHairEdge } from './avatarHairCards.js';
+import { chainGeometry, hairBones, hairChainOf, newHairChain } from './avatarHairChain.js';
 import { applyTint, tintMaterial } from './avatarTint.js';
 import { LID_OPEN, LID_CLOSED } from './avatarRig.js';
 
@@ -52,6 +55,17 @@ const SOLE_COLOR = 0xe8e2d8;
 /** Sphère englobante large (repère du personnage) : le maillage déformé n'en sort pas, à cheval compris. */
 const BOUND_CENTER = new THREE.Vector3(0, 0.9, 0.1);
 const BOUND_RADIUS = 1.3;
+/** Le pied d'un vrai corps : talon et pointe (m, depuis la cheville) ; la semelle est mesurée sur le maillage (soleDepth). */
+const REAL_FOOT = { heel: -0.045, ball: 0.115 };
+const ANKLE_BONE = 0.06;
+/** Épaules plus larges que ça (m, demi-largeur) : une carrure d'homme (il se tient et marche autrement). */
+const BROAD_SHOULDER = 0.17;
+/** Épaules tombantes (rad des clavicules) : celles des modèles, bras le long du corps, restaient carrées. */
+const SHOULDER_SLOPE = { slim: 0.09, broad: 0.05 };
+/** La main ne se referme que si cela se voit (part de la fermeture). */
+const GRIP_STEP = 0.03;
+/** Quand les clavicules montent, les épaules (et les bras) montent avec elles (m par rad). */
+const GIRDLE_LIFT = 0.2;
 /** Bras levé au-delà de cet angle (rad depuis le bras pendant) : l'épaule (clavicule) monte avec lui. */
 const CLAVICLE_START = 1.0;
 const CLAVICLE_SHARE = 0.35;
@@ -63,8 +77,8 @@ const CLAVICLE_SHARE = 0.35;
 function boneDrivers(a) {
   const d = {
     root: a.root,
-    pelvis: a.torso,
-    spine_01: a.torso,
+    pelvis: a.pelvis ?? a.torso,
+    spine_01: a.waist ?? a.torso,
     spine_02: a.chest,
     spine_03: a.chest,
     clavicle_l: a.chest,
@@ -164,9 +178,13 @@ function makeMaterials(src, look, bump) {
   };
 }
 
-/** Niveaux de détail [maillage, distance]. look.closeUp : écran du personnage (toujours le corps complet). */
+/**
+ * Niveaux de détail [maillage, distance]. look.closeUp : écran du personnage ; look.isPlayer : le personnage de la joueuse,
+ * au milieu de l'écran tout le temps (le corps allégé, à 7 m sur un téléphone, avait des manches anguleuses) : toujours
+ * le corps complet.
+ */
 function levelsFor(look, isReal) {
-  if (look.closeUp) return [['high', 0]];
+  if (look.closeUp || (look.isPlayer && isReal)) return [['high', 0]];
   if (gfx.quality === 'high') return [['high', 0], ['low', LOD_DISTANCE]];
   return isReal ? [['high', 0], ['low', LOD_DISTANCE_LOW]] : [['low', 0]];
 }
@@ -190,6 +208,8 @@ function restMatrices(a, groups) {
 export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModelKey(look))) {
   if (!gltf) return false;
   const real = realMarks(gltf);
+  // (le repos se mesure bassin et hanches à leur place, même si le personnage marchait déjà)
+  if (a.hips) restHips(a);
   const scene = cloneSkeleton(gltf.scene);
   scene.updateMatrixWorld(true);
   const meshes = {};
@@ -203,7 +223,12 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   });
   if (!skeleton) return false;
   const drivers = boneDrivers(a);
-  if (real) fitRealHead(a, real, skeleton, drivers);
+  if (real) {
+    fitRealHead(a, real, skeleton, drivers);
+    a.foot = { ...REAL_FOOT, ankle: ANKLE_BONE + soleDepth(gltf, meshes.high ?? meshes.low) };
+    a.broad = real.shoulder[0] > BROAD_SHOULDER;
+    a.slope = a.broad ? SHOULDER_SLOPE.broad : SHOULDER_SLOPE.slim;
+  }
   const isFine = !!real?.tint && (look.closeUp || gfx.quality === 'high');
   if (isFine) for (const m of meshes.high ?? []) m.geometry = fineGeometry(m);
   // (variantes du maillage, bombe, bonnet : mesurés au repos, avant de déplacer les os)
@@ -212,6 +237,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
   const rest = restMatrices(a, groups);
   // Repos de chaque os (repère du GLB = repère du personnage : +Y en haut, +Z devant), avant de les déplacer.
   const boneRest = new Map(skeleton.bones.map((b) => [b, b.matrixWorld.clone()]));
+  const hair = real ? growHair(look, skeleton, meshes, { bone: boneRest.get(skeleton.getBoneByName('Head')), group: rest.get(a.head) }) : null;
   const tmp = new THREE.Matrix4();
   for (const b of skeleton.bones) {
     const g = drivers[b.name];
@@ -221,7 +247,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     g.add(b);
     tmp.decompose(b.position, b.quaternion, b.scale);
   }
-  if (real) curlFingers(skeleton, boneRest);
+  const hands = real ? curlFingers(skeleton, boneRest) : null;
   const mats = real ? realMaterials(collectMaterials(meshes.high ?? meshes.low), real.tint, !!look.closeUp || gfx.msaa) : makeMaterials(collectMaterials(meshes.high ?? meshes.low), look, bump);
   const hairEdge = real?.tint && mats.hair ? softHairEdge(mats.hair) : null;
   const lod = new THREE.LOD();
@@ -253,7 +279,7 @@ export function attachAvatarBody(a, look, bump = null, gltf = getModel(bodyModel
     const bone = skeleton.getBoneByName(n);
     return bone ? { bone, rest: bone.quaternion.clone() } : null;
   });
-  a.body = { lod, skeleton, materials: mats, clavicles, lids: real ? realLids(skeleton) : null, tint: real?.tint ?? null };
+  a.body = { lod, skeleton, materials: mats, clavicles, hair, hands, grip: [0, 0], lids: real ? realLids(skeleton) : null, tint: real?.tint ?? null };
   a.realHead = dress?.helmet ? { helmet: dress.helmet, straps: dress.straps, rest: rest.get(a.head) } : null;
   if (real?.tint) applyTint(mats, teenStyle(look), real.tint);
   return true;
@@ -273,6 +299,35 @@ const SCULPT_EYE_TO_TOP = 0.146;
 const HEAD_FIT = 0.9;
 /** Paupière fermée : la paupière du haut descend de cette part de l'écart avec celle du bas. */
 const LID_TRAVEL = 0.85;
+
+/**
+ * Un seul squelette pour tous les maillages du personnage (il se calculait une fois par maillage), avec les os de ses
+ * cheveux s'ils pendent (avatarHairChain.js) ; renvoie l'état de la chevelure, ou null. À faire avant de déplacer les os.
+ */
+function growHair(look, skeleton, meshes, head) {
+  const all = [...(meshes.high ?? []), ...(meshes.low ?? [])];
+  const def = head.bone ? hairChainOf(characterOf(look, bodyKind(look))) : null;
+  const first = skeleton.bones.length;
+  if (def) for (const m of all) if (!m.material.name.startsWith('body')) m.geometry = chainGeometry(m.geometry, restPositions(m), def, { first, isHair: m.material.name.startsWith('hair') });
+  const headBone = skeleton.getBoneByName('Head');
+  const grown = def ? hairBones(def, headBone, head.bone, skeleton.boneInverses[skeleton.bones.indexOf(headBone)]) : { bones: [], inverses: [] };
+  const shared = new THREE.Skeleton([...skeleton.bones, ...grown.bones], [...skeleton.boneInverses, ...grown.inverses]);
+  for (const m of all) if (m.skeleton.bones.length === first) m.skeleton = shared;
+  return def ? newHairChain(def, grown.bones, head) : null;
+}
+
+/** De combien la semelle descend sous le repère du sol de l'ancien corps (m ; mesuré une fois par modèle). */
+function soleDepth(gltf, parts) {
+  const known = gltf.scene.userData.soleDepth;
+  if (known !== undefined) return known;
+  let low = 0;
+  for (const m of parts.filter((p) => p.material.name.startsWith('body'))) {
+    const rest = restPositions(m);
+    for (let i = 1; i < rest.length; i += 3) low = Math.min(low, rest[i]);
+  }
+  gltf.scene.userData.soleDepth = -low;
+  return -low;
+}
 
 /** Repères d'un GLB de personnage réaliste (tools/personnage-reel : scene.extras.rbx), sinon null. */
 function realMarks(gltf) {
@@ -330,11 +385,12 @@ function dressUp(a, look, real, meshes) {
   const beanie = isWinter && !style.helmet && !style.bareHead ? fitBeanie(helmet) : null;
   const hat = style.helmet ? helmet : beanie;
   const outfit = real.tint ? style.outfit : 'stable';
+  const hem = CHARACTERS[characterOf(look, bodyKind(look))]?.hem ?? 0;
   // (les mesures se font sur les formes d'origine)
   const measured = helmet && style.helmet ? helmetStrapShapes(all, real.eyes, helmet) : null;
   for (const m of [...(meshes.high ?? []), ...(meshes.low ?? [])]) {
     const isBody = m.material.name.startsWith('body');
-    if (real.tint || hat) m.geometry = outfitGeometry(m, { outfit: isBody ? outfit : 'stable', hat: isBody ? null : hat, zones: !!real.tint });
+    if (real.tint || hat) m.geometry = outfitGeometry(m, { outfit: isBody ? outfit : 'stable', hat: isBody ? null : hat, zones: !!real.tint, hem: isBody ? hem : 0 });
   }
   const parts = [];
   if (isWinter) parts.push([scarfModel(real.shoulder[2]), a.torso]);
@@ -370,7 +426,7 @@ function realMaterials(src, tint, isSmooth) {
     const c = m.clone();
     for (const t of [c.map, c.normalMap]) if (t) t.userData.shared = true;
     c.metalness = 0;
-    out[k] = c;
+    out[k] = k === 'body' && c.map ? clothMaterial(c) : c;
   }
   // Mèches : bords fondus par l'anticrénelage, au lieu de marches d'escalier.
   if (out.hair) out.hair.alphaToCoverage = isSmooth;
@@ -391,6 +447,18 @@ function updateRealLids(a) {
   });
 }
 
+/** Les mains se ferment et se rouvrent (a.life.grip : avatarRig.js). */
+function updateHands(a) {
+  const { hands, grip } = a.body;
+  const want = a.life?.grip;
+  if (!hands || !want) return;
+  for (let i = 0; i < 2; i++) {
+    if (Math.abs(want[i] - grip[i]) < GRIP_STEP) continue;
+    grip[i] = want[i];
+    gripFingers(hands[i], grip[i]);
+  }
+}
+
 const _arm = new THREE.Vector3();
 const _lift = new THREE.Quaternion();
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -403,13 +471,17 @@ export function updateAvatarBody(a) {
   if (a.body?.lids) updateRealLids(a);
   const cl = a.body?.clavicles;
   if (!cl) return;
+  updateHands(a);
+  const girdle = (a.life?.girdle ?? 0) - (a.slope ?? 0);
+  a.shoulderY ??= a.arms[0].position.y;
   for (let i = 0; i < 2; i++) {
+    a.arms[i].position.y = a.shoulderY + girdle * GIRDLE_LIFT;
     const c = cl[i];
     if (!c) continue;
     // Direction du bras dans le repère du torse (le groupe de l'épaule est un enfant du torse, comme la poitrine).
     _arm.set(0, -1, 0).applyQuaternion(a.arms[i].quaternion);
     const elevation = Math.acos(Math.max(-1, Math.min(1, -_arm.y)));
-    const lift = Math.max(0, elevation - CLAVICLE_START) * CLAVICLE_SHARE;
+    const lift = Math.max(0, elevation - CLAVICLE_START) * CLAVICLE_SHARE + girdle;
     _lift.setFromAxisAngle(FORWARD, (i === 0 ? 1 : -1) * lift);
     c.bone.quaternion.multiplyQuaternions(_lift, c.rest);
   }

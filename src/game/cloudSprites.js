@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 import { mulberry32 } from '../sim/rng.js';
 import { CLOUD_SHEET, CLOUDS } from './cloudAtlas.js';
+import { HAZE_FALL } from './skyShader.js';
 import { loadTexture } from './textureAssets.js';
 import { terrainDetail } from './textures.js';
 
@@ -106,6 +107,7 @@ uniform vec3 cloudLit;
 uniform vec3 cloudShade;
 uniform vec3 hazeColor;
 uniform float hazeAmount;
+uniform float hazeFall;
 uniform vec3 sunPosition;
 varying vec2 vCell;
 varying vec2 vAt;
@@ -131,7 +133,7 @@ void main() {
   color = mix(color, cloudShade, atSun * photo.a * 0.35) + cloudLit * atSun * (1.0 - photo.a * 0.75) * 0.9;
   // La brume de l'horizon, comme celle du ciel (skyShader.js).
   float high = clamp(dir.y, 0.0, 1.0);
-  float band = pow(1.0 - clamp(dir.y * 9.0, 0.0, 1.0), 2.0);
+  float band = exp(-high * sqrt(high) * hazeFall);
   color = mix(color, hazeColor, max(hazeAmount * pow(1.0 - high, 3.0), band));
   gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>
@@ -152,6 +154,7 @@ export function createClouds(sky, { isFading = true } = {}) {
       cloudGrain: { value: typeof document === 'undefined' ? null : terrainDetail() },
       cloudIn: { value: isFading ? 0 : 1 },
       cloudTurn: { value: 0 },
+      hazeFall: sky.hazeFall ?? { value: HAZE_FALL.dull },
       ...Object.fromEntries(['cloudTime', 'cloudCrowd', 'cloudLit', 'cloudShade', 'hazeColor', 'hazeAmount', 'sunPosition'].map((k) => [k, sky[k]])),
     },
     transparent: true,

@@ -4,6 +4,8 @@
 
 import * as THREE from 'three';
 
+import { HAZE_FALL, SKY_FALL } from './skyShader.js';
+
 const C = (r, g, b) => new THREE.Color(r, g, b);
 
 /**
@@ -17,17 +19,23 @@ const LOOKS = {
   snow: { top: C(0.55, 0.59, 0.65), low: C(0.72, 0.76, 0.81), lit: C(0.8, 0.82, 0.86), shade: C(0.5, 0.54, 0.6), haze: C(0.65, 0.69, 0.74), crowd: 0.7, veil: 0.5, near: 16, far: 330, light: 1 },
   fog: { top: C(0.5, 0.55, 0.62), low: C(0.6, 0.66, 0.74), lit: C(0.7, 0.73, 0.78), shade: C(0.52, 0.56, 0.62), haze: C(0.6, 0.66, 0.74), crowd: 0, veil: 1, near: 8, far: 80, light: 1 },
 };
-const FAIR = { haze: null, veil: 0, near: Infinity, far: Infinity, light: 1 };
+const FAIR = { haze: null, veil: 0, light: 1 };
 
-/** Ce que la météo change au loin et à la lumière : { haze (couleur ou null), veil, near, far, light }. */
+/** Ce que la météo change au loin et à la lumière : { haze (couleur, ou null par beau temps), veil, light }. */
 export const dullWeather = (weather) => LOOKS[weather] ?? FAIR;
 
-/** Peint le ciel u (les réglages de skyShader.js) pour cette météo ; day : 0 la nuit, 1 le jour ; night : { lit, shade }. */
-export function paintDullSky(u, weather, { day, night }) {
+/**
+ * Peint le ciel u (les réglages de skyShader.js) et règle la brume fog de la scène pour cette météo ; day : 0 la nuit, 1 le
+ * jour ; night : { lit, shade }.
+ */
+export function paintDullSky(u, weather, { fog, day, night }) {
   const look = LOOKS[weather];
   if (!look) return;
-  u.skyTop.value.copy(look.top);
-  u.skyLow.value.copy(look.low);
+  Object.assign(fog, { near: look.near, far: look.far });
+  u.skyFall.value = SKY_FALL.dull;
+  u.hazeFall.value = HAZE_FALL.dull;
+  for (const top of [u.skyTop, u.envTop]) top.value.copy(look.top);
+  for (const low of [u.skyLow, u.envLow]) low.value.copy(look.low);
   u.cloudLit.value.copy(night.lit).lerp(look.lit, day);
   u.cloudShade.value.copy(night.shade).lerp(look.shade, day);
   u.cloudCrowd.value = look.crowd;

@@ -13,6 +13,7 @@ import { noise3 } from './models/shapes.js';
 import { gfx } from './gfx.js';
 import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages de beau temps
 import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des mauvais jours
+import { matchFog, paintFairSky } from './fairSky.js'; // 🌤️ celui des beaux jours, et l'air des lointains
 import { groundLight } from './groundLight.js';
 import { paintSky } from './skyShader.js';
 import { groundFacades } from './models/facade.js';
@@ -191,7 +192,7 @@ const PAL = {
   fogNight: C(0.012, 0.018, 0.04), fogNightGrey: C(0.01, 0.011, 0.016),
   nightSky: C(0.012, 0.022, 0.055), nightTint: C(0.6, 0.75, 1.3),
   cloudLit: C(1, 1, 1), cloudGrey: C(0.72, 0.73, 0.75), cloudShade: C(0.46, 0.54, 0.7), cloudShadeGrey: C(0.34, 0.39, 0.48),
-  // (le dégradé du ciel de jour, en haut et à l'horizon : plus pâle l'hiver)
+  // (le dégradé du ciel qui éclaire, en haut et à l'horizon : plus pâle l'hiver ; celui qu'on voit : fairSky.js)
   topDay: C(0.03, 0.225, 0.66), topWinter: C(0.12, 0.3, 0.66), topGold: C(0.16, 0.26, 0.52),
   lowDay: C(0.42, 0.7, 0.96), lowWinter: C(0.62, 0.76, 0.92), lowGold: C(1.0, 0.68, 0.4),
   cloudShadeGold: C(0.62, 0.38, 0.36), cloudNight: C(0.14, 0.17, 0.26), cloudNightShade: C(0.05, 0.06, 0.1),
@@ -210,8 +211,7 @@ function sunlightColor(out, elev, hour) {
   return out;
 }
 
-// Brume de beau temps (m) : elle commence loin de la ferme et ne noie que les montagnes ; voile de l'horizon du ciel.
-const CLEAR_FOG = { near: 75, far: 560 };
+// Voile de l'horizon du ciel par beau temps.
 const CLEAR_HAZE = 0.12;
 // Selon la météo : part du ciel couverte par le plafond de nuages peint dans le ciel (le brouillard le noie), et part des
 // nuages de beau temps (cloudSprites.js) qui se montrent.
@@ -1208,25 +1208,20 @@ void main() {
     const fogColor = this.fogColor.copy(fogNight).lerp(fogDay, day)
       .lerp(PAL.fogGold, goldenSky * 0.62 * clear)
       .lerp(PAL.fogDusk, twilight * night * 0.5 * clear);
-    this.scene.fog.color.copy(fogColor);
-    // Perspective aérienne : les lointains (montagnes) se fondent doucement dans l'horizon ;
-    // plus dense sous la pluie et la neige, épaisse par temps de brouillard.
-    const foggy = away.veil;
-    // (beau temps : rien de voilé dans la ferme, la brume ne prend que les lointains)
-    this.scene.fog.near = Math.min(away.near, CLEAR_FOG.near - overcast * 50);
-    this.scene.fog.far = Math.min(away.far, CLEAR_FOG.far - overcast * 120);
-    this.foggy = foggy;
+    this.foggy = away.veil;
+    const sinceRise = sun ? hour - sun.sunrise : hour - 6;
+    const morning = smooth(-1.5, 0, sinceRise) * smooth(MORNING_MIST_H, 0.8, sinceRise);
 
     // Ciel : lueur du crépuscule, fond de nuit bleu, horizon fondu dans la brume (toujours un peu,
     // pour que le ciel et le brouillard se rejoignent sans cassure ; beaucoup quand le temps est bouché).
     u.duskGlow.value = twilight * clear * 0.9;
     u.nightSky.value.copy(PAL.nightSky).multiplyScalar(night * (1 - overcast * 0.6));
-    u.hazeColor.value.copy(fogColor);
-    u.hazeAmount.value = Math.max(foggy, CLEAR_HAZE + overcast * 0.5);
+    u.hazeAmount.value = Math.max(away.veil, CLEAR_HAZE + overcast * 0.5);
     u.skyTint.value.setRGB(1, 1, 1).lerp(PAL.nightTint, night);
     u.skyPaint.value = smooth(-2, 9, elev);
-    u.skyTop.value.copy(PAL.topDay).lerp(PAL.topWinter, winter).lerp(PAL.topGold, goldenSky * 0.6);
-    u.skyLow.value.copy(PAL.lowDay).lerp(PAL.lowWinter, winter * 0.8).lerp(PAL.lowGold, goldenSky * (winter ? 0.35 : 0.6) * clear);
+    u.envTop.value.copy(PAL.topDay).lerp(PAL.topWinter, winter).lerp(PAL.topGold, goldenSky * 0.6);
+    u.envLow.value.copy(PAL.lowDay).lerp(PAL.lowWinter, winter * 0.8).lerp(PAL.lowGold, goldenSky * (winter ? 0.35 : 0.6) * clear);
+    u.envHaze.value.copy(fogColor);
     // (après les couleurs du ciel : la ferme est éclairée par le ciel de maintenant, pas par celui de l'image d'avant)
     this.updateEnvironment(day, overcast, groundCol);
 
@@ -1243,7 +1238,12 @@ void main() {
     u.cloudCrowd.value = (CLOUD_CROWD[weather] ?? 0) * (DRY_SKY[this.place?.id] ?? 1);
     u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, day);
     u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
-    paintDullSky(u, weather, { day, night: { lit: PAL.cloudNight, shade: PAL.cloudNightShade } });
+    // Le ciel qu'on voit, et l'air jusqu'aux lointains.
+    const { fog } = this.scene;
+    if (away.haze) paintDullSky(u, weather, { fog, day, night: { lit: PAL.cloudNight, shade: PAL.cloudNightShade } });
+    else paintFairSky(u, { fog, haze: fogColor, winter, gold: goldenSky * clear, day, morning, overcast });
+    u.hazeColor.value.copy(fogColor);
+    matchFog(fog, fogColor, day);
 
     glassLight.top.value.copy(u.skyTop.value).multiplyScalar(day * 0.9);
     glassLight.low.value.copy(fogColor).lerp(u.skyLow.value, day * 0.7).multiplyScalar(0.35 + 0.5 * day);
@@ -1261,8 +1261,6 @@ void main() {
       this.halos.material.uniforms.uOpacity.value = night * 0.6;
     }
     this.christmas?.update(night, !this.cutaway);
-    const sinceRise = sun ? hour - sun.sunrise : hour - 6;
-    const morning = smooth(-1.5, 0, sinceRise) * smooth(MORNING_MIST_H, 0.8, sinceRise);
     this.life.update({
       day, golden, clear, season: this.season, rain: rainy || weather === 'snow', focus,
       mist: Math.max(morning, golden * EVENING_MIST) * clear,

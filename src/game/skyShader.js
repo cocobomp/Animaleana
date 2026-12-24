@@ -1,13 +1,17 @@
-// Le ciel de la ferme, peint par-dessus le ciel physique de three.js (Sky) : un vrai dégradé (bleu franc en haut, clair
-// et chaud à l'horizon côté soleil), le plafond de nuages des ciels couverts, la lueur du crépuscule, la nuit bleue et la
-// brume de l'horizon, raccordée à celle de la scène. World.updateSky règle les couleurs ; les nuages de beau temps :
-// cloudSprites.js.
-// La copie rendue par paintSky éclaire la scène (PMREM) : même ciel, sans disque solaire ni nuages.
+// Le ciel de la ferme, peint par-dessus le ciel physique de three.js (Sky) : un vrai dégradé (profond en haut, pâle et
+// laiteux vers l'horizon, plus clair de tout le côté du soleil), le plafond de nuages des ciels couverts, la lueur du
+// crépuscule, la nuit bleue et la brume de l'horizon, raccordée à celle de la scène. World.updateSky règle les couleurs ;
+// les nuages de beau temps : cloudSprites.js.
+// La copie rendue par paintSky éclaire la scène (PMREM), sans disque solaire ni nuages, et garde ses propres couleurs
+// (envTop, envLow, envHaze) : le ciel qu'on voit peut être plus profond sans assombrir les bêtes ni l'herbe.
 
 import * as THREE from 'three';
 import { gfx } from './gfx.js';
 
 const OCTAVES = { high: 5, low: 4 };
+/** Pente du dégradé du ciel et de sa bande de brume : par beau temps, et sous un ciel bouché (gris de haut en bas). */
+export const SKY_FALL = { fair: 4, dull: 3.4 };
+export const HAZE_FALL = { fair: 13.2, dull: 107 };
 
 const HEAD = `uniform vec3 up;
 uniform vec3 skyTint;
@@ -19,6 +23,12 @@ uniform float duskGlow;
 uniform vec3 nightSky;
 uniform vec3 hazeColor;
 uniform float hazeAmount;
+uniform float skyFall;
+uniform float hazeFall;
+uniform vec3 sunAir;
+uniform vec3 envTop;
+uniform vec3 envLow;
+uniform vec3 envHaze;
 uniform float skyGrey;
 uniform float cloudCover;
 uniform vec3 cloudLit;
@@ -48,14 +58,19 @@ float hz = pow(1.0 - h, 4.0);
 vec3 sunH = normalize(vec3(vSunDirection.x, 0.0, vSunDirection.z) + vec3(1e-4, 0.0, 0.0));
 vec3 dirH = normalize(vec3(direction.x, 0.0, direction.z) + vec3(1e-4, 0.0, 0.0));
 float toward = dot(dirH, sunH) * 0.5 + 0.5;
-// (le dégradé : la vue du jeu ne montre que le bas du ciel, il bleuit donc vite au-dessus de l'horizon)
-vec3 painted = mix(skyLow, skyTop, 1.0 - exp(-h * 3.4));
-painted += skyLow * vec3(1.0, 0.86, 0.62) * pow(max(dot(direction, vSunDirection), 0.0), 8.0) * 0.35;
-retColor = mix(retColor, painted, skyPaint);
 #ifdef SUN_DISC
-// (le soleil : un disque qui éblouit dans un halo, pas une pastille)
+// Le ciel qu'on voit, d'après de vrais ciels : bleu profond en haut, de plus en plus pâle vers l'horizon ; autour du soleil,
+// tout un pan du ciel blanchit.
 float atSun = max(dot(direction, vSunDirection), 0.0);
+vec3 painted = mix(skyTop, skyLow, exp(-h * skyFall));
+painted = mix(painted, sunAir, (pow(atSun, 5.0) * 0.34 + pow(atSun, 36.0) * 0.36) * (1.0 - skyGrey));
+retColor = mix(retColor, painted, skyPaint);
+// (le soleil : un disque qui éblouit dans un halo, pas une pastille)
 retColor += (vec3(6.0, 5.4, 4.2) * smoothstep(0.99955, 0.9999, atSun) + vec3(1.0, 0.86, 0.62) * (pow(atSun, 900.0) * 1.1 + pow(atSun, 90.0) * 0.3)) * skyPaint * (1.0 - skyGrey);
+#else
+vec3 painted = mix(envLow, envTop, 1.0 - exp(-h * 3.4));
+painted += envLow * vec3(1.0, 0.86, 0.62) * pow(max(dot(direction, vSunDirection), 0.0), 8.0) * 0.35;
+retColor = mix(retColor, painted, skyPaint * envPaint);
 #endif
 vec3 dusk = mix(vec3(0.22, 0.11, 0.28), vec3(1.0, 0.46, 0.16), toward * toward) * (duskGlow * hz * (0.22 + 0.78 * toward * toward));
 vec3 night = nightSky * (0.45 + 1.2 * hz);
@@ -76,9 +91,14 @@ if (cloudCover > 0.001 && direction.y > 0.0) {
     retColor = mix(retColor, cCol, cA * smoothstep(0.0, 0.07, direction.y) * 0.95);
   }
 }
-// Brume : tout en bas, le ciel prend exactement la couleur du brouillard, les lointains s'y raccordent sans couture.
-float hzBand = pow(1.0 - clamp(direction.y * 9.0, 0.0, 1.0), 2.0);
-retColor = mix(retColor, hazeColor, max(hazeAmount * pow(1.0 - h, 3.0), hzBand));
+// Brume : tout en bas, le ciel prend exactement la couleur du brouillard, les lointains s'y raccordent sans couture ; elle
+// luit du côté du soleil, comme l'air devant les collines (airLight.js).
+#ifdef SUN_DISC
+vec3 air = mix(hazeColor, sunAir, pow(atSun, 5.0) * 0.5 * skyPaint * (1.0 - skyGrey));
+retColor = mix(retColor, air, max(hazeAmount * pow(1.0 - h, 3.0), exp(-h * sqrt(h) * hazeFall)));
+#else
+retColor = mix(retColor, envHaze, max(hazeAmount * pow(1.0 - h, 3.0), pow(1.0 - clamp(direction.y * 9.0, 0.0, 1.0), 2.0)));
+#endif
 gl_FragColor = vec4( retColor, 1.0 );`;
 
 const paint = (sh) => {
@@ -99,6 +119,12 @@ export function paintSky(material, quality) {
     nightSky: color(0, 0, 0),
     hazeColor: color(0, 0, 0),
     hazeAmount: { value: 0 },
+    skyFall: { value: SKY_FALL.dull }, // à quelle vitesse le ciel s'assombrit en montant…
+    hazeFall: { value: HAZE_FALL.dull }, // … et la bande pâle de l'horizon s'efface
+    sunAir: color(0.86, 0.93, 0.97), // le ciel autour du soleil
+    envTop: color(0.1, 0.27, 0.62), // les mêmes couleurs, dans le ciel qui éclaire
+    envLow: color(0.6, 0.76, 0.92),
+    envHaze: color(0, 0, 0),
     skyGrey: { value: 0 }, // ciel couvert : le ciel qu'on voit pâlit vers le gris…
     envGrey: { value: 0 }, // … et celui qui éclaire, plus encore (sinon l'herbe et les murs blancs bleuissent)
     // Part du dégradé peint dans la lumière : aucune à la ferme (peint pour l'œil, il est bien plus sombre que le ciel
@@ -120,7 +146,6 @@ export function paintSky(material, quality) {
     sh.fragmentShader = sh.fragmentShader
       .replace('L0 += ( vSunE * 19000.0 * Fex ) * sundisk;', '')
       .replaceAll('skyGrey', 'envGrey')
-      .replace('mix(retColor, painted, skyPaint)', 'mix(retColor, painted, skyPaint * envPaint)')
       // (pas de nuages dans la lumière du ciel : leurs dessous gris assombriraient toute la scène)
       .replace('if (cloudCover > 0.001 && direction.y > 0.0)', 'if (false)');
   };

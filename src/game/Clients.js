@@ -15,6 +15,7 @@ import { tagSprite } from './tagSprite.js';
 import { nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
 import { AnimalEntity } from './AnimalEntity.js';
+import { UNDER_HELMET, lendHelmet } from './riderHelmet.js';
 import {
   clientState, shouldVisitorArrive, scheduleNextVisit, createVisit, setVisitor, acceptVisit, refuseVisit,
   visitorExpired, clearVisitor, clientAnimals, isPickupDue, completeClient, advanceClientDays, noteCure,
@@ -57,17 +58,20 @@ export class VisitorEntity { // (réutilisé par src/game/DogTrainer.js et le sa
     const seed = owner.seed ?? 0;
     const female = owner.sex === 'f';
     const styles = female ? ['ponytail', 'long', 'curly', 'bun', 'braid'] : ['short', 'curly', 'bald'];
+    const hairStyle = styles[seed % styles.length];
     this.avatar = buildAvatar({
       skin: SKINS[seed % SKINS.length],
       hair: HAIRS[Math.floor(seed / 7) % HAIRS.length],
-      hairStyle: styles[seed % styles.length],
+      hairStyle,
       top: TOPS[Math.floor(seed / 3) % TOPS.length],
       bottom: seed % 2 ? 0x5a4a6a : 0x3a3f4a,
       shoes: 0x3b2a20,
       hat: !female && seed % 3 === 0,
       character: owner.character, // (un personnage choisi ; sinon, d'après l'apparence)
       body: owner.body ?? (female ? 'woman' : 'man'), // un enfant (petit élève) : owner.body = 'child'
+      ...(owner.isRiding ? UNDER_HELMET : {}), // (un élève sur son cheval : src/game/TeachSession.js)
     });
+    if (owner.isRiding) lendHelmet(this.avatar, { seed, hairStyle });
     this.avatar.tracks = true; // 👣 (traces dans la neige)
     this.lifeOpts = { speed: 0, busy: false }; // options de updateAvatarLife, réutilisées
     this.root = new THREE.Group();

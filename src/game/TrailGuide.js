@@ -14,6 +14,7 @@ import { trailMarker, sightModel, guideArrow } from './models/course.js';
 import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
 import { navTarget } from './nav.js';
+import { UNDER_HELMET, lendHelmet } from './riderHelmet.js';
 import { TACKROOM } from './farmLayout.js';
 import { activityData } from '../sim/activities.js';
 import { canRide } from '../sim/animal.js';
@@ -683,7 +684,9 @@ class GuidedRideSession extends ActivitySession {
     this.riders = opts.riders.map(({ rider, animal }, i) => {
       const e = g.entities.get(animal.id);
       this.script(e);
-      const avatar = buildAvatar(riderLook(rider));
+      const look = riderLook(rider);
+      const avatar = buildAvatar({ ...look, ...UNDER_HELMET });
+      lendHelmet(avatar, { seed: i, hairStyle: look.hairStyle });
       avatar.root.scale.setScalar(riderScale(rider));
       const bubble = tagSprite(nameTagTexture(rider.name));
       bubble.position.y = e.label.position.y + 0.5;

@@ -21,6 +21,7 @@ import { OpenGround } from './openGround.js';
 import { palette } from './palette.js';
 import { pathRibbon } from './pathRibbon.js';
 import { picnic } from './picnic.js';
+import { QuietArrival } from './QuietArrival.js';
 import { rootyPassage } from './roots.js';
 import { nearestOn, routeLine } from './routeLine.js';
 import { tread } from './tread.js';
@@ -32,7 +33,6 @@ const DRY_WAY = 2.4; // (m entre l'eau et une autre étape)
 const TROD = 0.8; // (m foulés de chaque côté du chemin)
 const LANE = 1.2; // (m : la demi-largeur des allées de la ferme)
 const START_LOOK = 7; // (m : un point du chemin par mètre)
-const WARM_MS = 4; // (par image, pendant le compte à rebours)
 const PICNIC = { aside: 2.7, half: 1.15 }; // (m du chemin, on ne marche pas dessus ; demi-largeur de la couverture)
 const BAG = { bush: 0.95, out: 0.58 }; // (taille du buisson, plus grande s'il est bas ; le sac au bord, en part de cette taille)
 
@@ -43,7 +43,7 @@ export class TrailScenery {
     const { season, grove, snowable } = world;
     this.root = new THREE.Group();
     group.add(this.root);
-    Object.assign(this, { game, world, place, batch: new MeshBatch(), M: palette(!!snowable), brooks: [], bare: [], movers: [], jobs: [], undo: [], loaned: [] });
+    Object.assign(this, { game, world, place, batch: new MeshBatch(), M: palette(!!snowable), brooks: [], bare: [], movers: [], undo: [], loaned: [], arrival: null });
     // (les mêmes essences et la même neige que les bois d'ici ; sans l'atlas des arbres, pas de plantes)
     this.woods = grove ? new Grove({ season, capped: grove.capped }) : null;
     this.ground = drawnGround(world);
@@ -163,7 +163,7 @@ export class TrailScenery {
     Object.assign(world, { bareSpots: this.bare, stream: this });
     world.colliders.push(...this.open.blocks);
     world.carpet?.refresh();
-    if (canWarm(game.renderer)) this.jobs = game.interiors.warmup.plan(root);
+    if (canWarm(game.renderer)) this.arrival = new QuietArrival(game, root, this.route.points);
   }
 
   /** Le cap des premiers mètres du chemin : on part dans le bon sens. */
@@ -186,14 +186,12 @@ export class TrailScenery {
     this.woods?.frame(this.game.camera);
     this.splash.update(walkers, dt);
     this.movers.forEach((move) => move(dt, time));
-    const start = performance.now();
-    while (this.jobs.length && performance.now() - start < WARM_MS) this.jobs.shift()();
+    this.arrival?.update();
   }
 
   /** La balade est finie : le pays redevient comme avant, la carte graphique récupère sa place. */
   dispose() {
     const { world, root } = this;
-    this.jobs = [];
     this.undo.forEach((back) => back());
     root.removeFromParent();
     root.traverse((o) => {

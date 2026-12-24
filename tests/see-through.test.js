@@ -91,3 +91,18 @@ describe('ce que ça coûte', () => {
     expect(wall.material).toBe(solid);
   });
 });
+
+describe('avant une balade', () => {
+  it('les murs au bord du chemin sont préparés, pas les autres, et rien ne se voit', () => {
+    const [near, far] = [panel(), panel({ z: 60 })];
+    const solid = near.material;
+    const compiled = [];
+    const { see, view } = scene(near, far);
+    const renderer = { compile: (o) => compiled.push([o, o.material.transparent]) };
+    see.plan({ ...view, renderer }, [{ x: 0, z: 0 }, { x: 0, z: 10 }]).forEach((work) => work());
+    expect(compiled).toEqual([[near, true]]);
+    expect(near.material).toBe(solid);
+    run(see, view, 1);
+    expect(near.material).toBe(near.userData.fadeMat); // (la même matière sert ensuite)
+  });
+});

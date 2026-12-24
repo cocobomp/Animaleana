@@ -59,6 +59,15 @@ describe('addMark', () => {
     expect(addMark(addMark([ear('left')], spot), spot)).toEqual([ear('left'), spot, spot]);
   });
 
+  it('isOver : la petite se pose sur la grande d\'une autre couleur ; de même taille ou de même couleur, elle la remplace', () => {
+    const big = { ...ear('left'), size: 'l' };
+    const small = { ...ear('left', white), size: 's' };
+    expect(addMark([big], small, { isOver: true })).toEqual([big, small]);
+    expect(addMark([big], small)).toEqual([small]);
+    expect(addMark([big], { ...small, size: 'l' }, { isOver: true })).toEqual([{ ...small, size: 'l' }]);
+    expect(addMark([big], { ...big, size: 's' }, { isOver: true })).toEqual([{ ...big, size: 's' }]);
+  });
+
   it('ne dépasse jamais la place prévue', () => {
     const full = Object.keys(MARK_ZONES).slice(0, MAX_MARKS).reduce((list, zone) => addMark(list, { zone, color: black }), []);
     expect(full).toHaveLength(MAX_MARKS);

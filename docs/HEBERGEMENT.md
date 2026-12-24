@@ -228,11 +228,11 @@ par des identifiants du jeu. Code : `relay/photo/` (le relais, avec son README),
 `src/sim/photoPet.js` (la réponse → l'animal), `src/ui/photoPet.js` (l'écran).
 
 - **Pas de clé** : le modèle (Cloudflare Workers AI) est branché au relais. Le jeu, qui est public, n'en contient aucune.
-- **Gratuit** : 20 photos par jour et par adresse Internet (une famille), 300 en tout, soit environ 60 % de la part offerte
+- **Gratuit** : 20 photos par jour et par adresse Internet (une famille), 130 en tout, soit environ 26 % de la part offerte
   chaque jour. Au-delà, le jeu dit de revenir demain.
 - **Rien n'est gardé** : ni photo, ni journal, ni adresse. Le compteur du jour garde des empreintes brouillées, effacées à
   minuit (heure UTC).
-- **Seulement sur le site** : l'appli des stores n'envoie rien sur Internet, la carte n'y est pas.
+- **Seulement sur le site** : l'appli des stores n'envoie rien sur Internet ; on y fait son animal sans photo.
 - **À refaire quand les races changent** : le relais contient la liste des races du jeu (voir son README).
 
 ## 📈 Les retours des joueurs

@@ -59,16 +59,16 @@ function nearWord(typed) {
 
 const soundAlike = (typed) => soundsOf(typed).map((sound) => BY_SOUND.get(sound)).find(Boolean);
 
+/** Un mot bien écrit, au pluriel ou non, ou écrit comme il s'entend. */
+const sameWord = (typed) => WORDS.get(typed) ?? WORDS.get(singular(typed)) ?? WORDS.get(soundAlike(typed));
+
+const sameOrNearWord = (typed) => sameWord(typed) ?? WORDS.get(nearWord(singular(typed)));
+
 /** L'endroit du corps collé à son article (« loreille », « zyeux »). */
 function gluedPlace(typed) {
-  const rest = typed.replace(GLUED_ARTICLE, '');
-  if (rest === typed) return undefined;
-  const found = WORDS.get(rest) ?? WORDS.get(soundAlike(rest) ?? nearWord(singular(rest)));
+  const found = sameOrNearWord(typed.replace(GLUED_ARTICLE, ''));
   return found?.kind === 'zone' ? found : undefined;
 }
 
 /** Ce que veut dire un mot tapé ou dicté (sans accent ni majuscule), ou undefined si le jeu ne le connaît pas. */
-export function findWord(typed) {
-  const one = singular(typed);
-  return WORDS.get(typed) ?? WORDS.get(one) ?? WORDS.get(soundAlike(typed)) ?? gluedPlace(typed) ?? WORDS.get(nearWord(one));
-}
+export const findWord = (typed) => sameWord(typed) ?? gluedPlace(typed) ?? sameOrNearWord(typed);

@@ -80,6 +80,12 @@ describe('l\'animal en train d\'être fait', () => {
     expect(undone(withoutMark(draft, 0)).marks).toEqual(draft.marks);
   });
 
+  it('agrandir la petite tache blanche d\'une queue noire ne perd pas le noir', () => {
+    const tail = { do: 'add', zone: 'tail', side: 'both', color: 'black', size: 'l' };
+    const { draft } = ordered(start(), [tail, { ...tail, color: 'white', size: 's' }]);
+    expect(withMark(draft, 1, { size: 'm' }).marks.map((m) => m.size)).toEqual(['l', 'm']);
+  });
+
   it('une tache posée du doigt sur le dos passe de l\'autre côté de l\'échine ; au milieu, elle y reste', () => {
     const { draft } = ordered(start(), [{ do: 'add', zone: 'back', side: 'both', color: 'black', size: 's', at: [0.12, 0.02, 0.1] }]);
     expect(canMirror(draft.marks[0])).toBe(true);

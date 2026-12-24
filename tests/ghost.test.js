@@ -63,7 +63,7 @@ describe('👻 leaveGhost', () => {
 describe('🎬 arrivée et départ (UI.js, style.css)', () => {
   it('hideModal et closePanel posent la copie avant de cacher ; le retour du focus ignore les copies', () => {
     expect(uiSrc).toMatch(/leaveGhost\(this\.modal\.querySelector\('\.modal-box'\), 'modal'\);\n\s+this\.modal\.hidden = true;/);
-    expect(uiSrc).toMatch(/leaveGhost\(this\.panelEl, 'panel'\);[^\n]*\n\s+this\.panel = null;/);
+    expect(uiSrc).toMatch(/leaveGhost\(this\.panelEl, 'panel'\);[^\n]*\n\s+this\.leavePanel\(\);/);
     expect(uiSrc).toMatch(/!el\.closest\('\.ui-ghosts'\)/);
   });
 

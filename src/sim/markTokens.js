@@ -11,12 +11,16 @@ const SIGNS = {
 };
 const END_OF_SENTENCE = { kind: 'stop', isHard: true };
 /** Les mots dont la dernière lettre dit s'il y en a plusieurs. */
-const NOUNS = ['zone', 'mark', 'other'];
+const NOUNS = ['zone', 'mark', 'other', 'tip'];
 
 /** Sans accents ni majuscules ; mais « à » n'est pas « a », « lé » veut dire « les », et « don't » devient « do not ». */
 function plain(text) {
-  return text.toLowerCase().replace(/(^|\s)à(?=\s)/g, '$1sur').replace(/(^|\s)([dls])é(?=\s)/g, '$1$2es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/œ/g, 'oe').replace(/n['’]t\b/g, ' not');
+  return text.toLowerCase()
+    .replace(/(^|\s)à(?=\s)/g, '$1au')
+    .replace(/(^|\s)([dls])é(?=\s)/g, '$1$2es')
+    .replace(/n['’]t\b/g, ' not')
+    .replace(/œ/g, 'oe')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 function toToken(typed) {
@@ -27,6 +31,6 @@ function toToken(typed) {
 
 /** Les mots d'une phrase, avec ce qu'ils veulent dire ; aucun si ce n'en est pas une. */
 export function readTokens(text) {
-  const start = String(text ?? '').slice(0, MAX_LENGTH);
+  const start = String(text).slice(0, MAX_LENGTH);
   return CODE.test(start) ? [] : (plain(start).match(WORDS_AND_SIGNS) ?? []).map(toToken);
 }

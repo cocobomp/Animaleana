@@ -27,6 +27,8 @@ const TABS = {
 /** On corrige un animal qu'on a déjà : ni sa race, ni son âge. */
 const FIX_TABS = ['coat', 'spots'];
 const NOTHING = null;
+/** (les petits messages du jeu attendent la fin : src/ui/UI.js toastsHeld) */
+const OPEN_MODE = 'mk-on';
 
 export class PetMaker {
   /**
@@ -49,9 +51,15 @@ export class PetMaker {
 
   open(title) {
     this.firstTitle = title;
-    this.ui.openPanel({ title: () => this.title, render: () => this.root, onClose: () => this.stage.close() });
+    this.ui.openPanel({ title: () => this.title, render: () => this.root, onClose: () => this.close() });
+    document.body.classList.add(OPEN_MODE);
     this.ui.panel.petMaker = this;
     return this.stage.open();
+  }
+
+  close() {
+    document.body.classList.remove(OPEN_MODE);
+    this.stage.close();
   }
 
   /** Le titre de l'écran : sa race, dès qu'on la connaît. */

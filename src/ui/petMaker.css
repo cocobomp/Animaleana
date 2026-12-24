@@ -4,6 +4,7 @@
 #panel:has(.mk) .panel-head { padding-block: 3px; }
 #panel:has(.mk) .panel-body { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; padding: 0; overflow: hidden; }
 .mk { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+body.mk-on #toasts { visibility: hidden; }
 
 /* ---- lui */
 .mk-stage { position: relative; display: grid; place-items: center; height: min(76vw, 40dvh, 400px); margin: 8px 12px 0; overflow: hidden; border-radius: var(--r-lg); background: #e4ede7; }
@@ -88,6 +89,9 @@
   .mk-or { display: none; }
 }
 
+/* Un petit téléphone : les six couleurs et la gomme restent sur une ligne. */
+@media (max-width: 380px) { .mk-dots { gap: 3px; } }
+
 /* Téléphone debout : presque tout l'écran. Le clavier ouvert, il reste de la place pour le voir. */
 @media (max-width: 640px) {
   #panel:has(.mk) { height: calc(94dvh - var(--safe-t)); max-height: none; }
@@ -98,9 +102,9 @@
 @media (min-width: 641px) {
   #panel:has(.mk) { width: min(520px, calc(100vw - 20px)); }
 }
-/* Téléphone couché : lui à gauche, ses boutons à droite. */
+/* Téléphone couché : tout l'écran, lui à gauche, ses boutons à droite. */
 @media (max-height: 480px) and (min-width: 641px) {
-  #panel:has(.mk) { left: calc(10px + var(--safe-l)); width: auto; }
+  #panel:has(.mk) { top: calc(6px + var(--safe-t)); bottom: calc(6px + var(--safe-b)); left: calc(10px + var(--safe-l)); width: auto; }
   .mk { grid-template: minmax(0, 1fr) / minmax(0, 46fr) minmax(0, 54fr); }
   .mk-stage { height: auto; margin: 8px 0 12px 12px; }
   .mk-foot { padding-block: 6px 10px; }

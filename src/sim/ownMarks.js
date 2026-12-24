@@ -74,15 +74,21 @@ function wipe(mark, side) {
 
 const isAlike = (a, b) => a.zone === b.zone && a.color === b.color && a.size === b.size && !a.at && !b.at;
 
+const isBigger = (a, b) => MARK_SIZES.indexOf(a.size) > MARK_SIZES.indexOf(b.size);
+/** Deux marques au même endroit, au moins d'un côté. */
+export const isSamePlace = (a, b) => a.zone === b.zone && (a.side === b.side || a.side === 'both' || b.side === 'both');
+
 /**
  * Ajoute une marque, par-dessus les autres. Une zone nommée n'en a qu'une par côté : la nouvelle remplace l'ancienne, et
  * deux côtés pareils n'en font plus qu'une. Les points posés du doigt, eux, s'ajoutent. Liste pleine : rien ne change.
+ * isOver : posée sur une plus grande d'une autre couleur, elle ne la remplace pas (« la queue est noire et blanche »).
  */
-export function addMark(marks, raw) {
+export function addMark(marks, raw, { isOver = false } = {}) {
   const mark = cleanMark(raw);
   if (!mark) return marks;
   if (mark.at) return marks.length < MAX_MARKS ? [...marks, mark] : marks;
-  const kept = marks.flatMap((m) => (m.zone === mark.zone && !m.at ? wipe(m, mark.side) : [m]));
+  const isKept = (m) => m.zone !== mark.zone || m.at || (isOver && m.color !== mark.color && isBigger(m, mark));
+  const kept = marks.flatMap((m) => (isKept(m) ? [m] : wipe(m, mark.side)));
   const twin = kept.find((m) => isAlike(m, mark));
   const next = twin ? [...kept.filter((m) => m !== twin), { ...mark, side: 'both' }] : [...kept, mark];
   return next.length <= MAX_MARKS ? next : marks;

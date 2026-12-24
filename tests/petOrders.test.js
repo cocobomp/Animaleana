@@ -4,6 +4,7 @@ import { applyOrders, touchOrder } from '../src/sim/petOrders.js';
 import { eyeColours } from '../src/sim/eyeColours.js';
 import { resolveLook } from '../src/sim/baseLook.js';
 import { colourGap, luminance } from '../src/sim/coatColors.js';
+import { colourKey } from '../src/sim/markNames.js';
 import { MARK_COLOURS, MAX_MARKS } from '../src/sim/ownMarks.js';
 import { SPECIES } from '../src/sim/species.js';
 
@@ -30,6 +31,30 @@ describe('« tu as oublié une tache noire sur l\'oreille »', () => {
     expect(look.marks).toEqual([{ zone: 'ear', side: 'right', color: MARK_COLOURS.black, size: 'm' }]);
     expect(done).toEqual([{ ...BLACK_EAR, side: 'right', isGuess: true, isBody: false }]);
     expect(look.isOwnCoat).toBe(true);
+  });
+
+  it('« une oreille noire et une oreille blanche » : chacune la sienne, comme un œil bleu et un œil marron', () => {
+    const { look } = run(dog(), [BLACK_EAR, { ...BLACK_EAR, color: 'white' }], { seenSide: 'right' });
+    expect(look.marks.map(({ side, color }) => [side, colourKey(color)])).toEqual([['right', 'black'], ['left', 'white']]);
+    const { blue, brown } = eyeColours('dog');
+    const eyes = run(dog(), [{ do: 'eyes', side: 'one', color: 'blue' }, { do: 'eyes', side: 'one', color: 'brown' }]).look;
+    expect([eyes.eye, eyes.eye2 ?? eyes.eye]).toEqual([blue, brown]);
+  });
+
+  it('« son oreille gauche est noire et une oreille est blanche » : l\'autre ; « trois pattes blanches et une noire »', () => {
+    const { look } = run(dog(), [{ ...BLACK_EAR, side: 'left' }, { ...BLACK_EAR, color: 'white' }]);
+    expect(look.marks.map((m) => m.side)).toEqual(['left', 'right']);
+    const leg = { ...BLACK_EAR, zone: 'hindleg' };
+    const legs = run(dog(), [{ ...leg, zone: 'foreleg', side: 'both', color: 'white' }, { ...leg, color: 'white' }, leg]).look.marks;
+    expect(legs.map(({ zone, side }) => [zone, side])).toEqual([['foreleg', 'both'], ['hindleg', 'left'], ['hindleg', 'right']]);
+  });
+
+  it('« sa queue est noire et blanche » : le blanc se pose sur le noir ; une autre phrase, elle, remplace', () => {
+    const tail = { do: 'add', zone: 'tail', side: 'both', color: 'black', size: 'l' };
+    const { look } = run(dog(), [tail, { ...tail, color: 'white', size: 's' }]);
+    expect(look.marks.map((m) => [colourKey(m.color), m.size])).toEqual([['black', 'l'], ['white', 's']]);
+    expect(run(look, { ...tail, color: 'white', size: 'm' }).look.marks).toHaveLength(1);
+    expect(run(look, { do: 'resize', zone: 'tail', side: 'both', size: 'm' }).look.marks.map((m) => m.size)).toEqual(['l', 'm']);
   });
 
   it('l\'apparence de départ n\'est pas modifiée (« annuler » la remet)', () => {

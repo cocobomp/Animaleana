@@ -1,13 +1,11 @@
 // Les mots qui disent où : l'endroit du corps, le côté, devant ou derrière, le bout, « l'autre »… Chacun complète l'endroit déjà
 // nommé, ou en ajoute un. (src/sim/markHeads.js)
 
-import { forgetArticle, hasSides, isLeg, lastZone, push, pushAgain, upcoming } from './markReading.js';
+import { endNot, forgetArticle, hasSides, isLeg, lastHead, lastZone, push, pushAgain, pushOther, readNewSentence, upcoming } from './markReading.js';
 
-/** « le bout de la queue », « entre les yeux » : un autre endroit que le mot tout seul. */
-const TIPS = { tail: 'tailTip', leg: 'paw' };
+/** « le bout de la queue », « le bout de l'oreille » : un autre endroit que le mot tout seul, ou une petite tache. */
+const TIPS = { tail: { zone: 'tailTip' }, leg: { zone: 'paw' }, ear: { isSmallTip: true } };
 const BETWEEN = { eye: 'forehead', ear: 'forehead', leg: 'chest' };
-/** Un bout qui n'a pas de zone à lui : une petite tache. */
-const TIP_SIZES = { ear: 's' };
 /** « une chaussette à la patte droite », « une liste sur le nez » : la marque fait partie d'un endroit plus grand. */
 const WITHIN = { paw: ['leg'], blaze: ['muzzle', 'forehead', 'head'], muzzle: ['head'], forehead: ['head'] };
 
@@ -16,16 +14,10 @@ function readSide(state, { side, isEnglish }) {
   const zone = lastZone(state);
   const isBefore = isEnglish || upcoming(state)?.kind === 'of'; // « left ear », « le côté gauche de la tête »
   const isAhead = isBefore && upcoming(state, ['end', 'size', 'colour', 'article', 'of'])?.kind === 'zone';
-  if (isAhead || !zone || !hasSides(zone)) state.next.side = side;
-  else if (state.isZoneApart || zone.side) pushAgain(state, { side });
+  const isItsOwn = zone && (hasSides(zone) || lastHead(state) === zone); // « la fesse gauche » : ce n'est pas le côté de la suite
+  if (isAhead || !isItsOwn) state.next.side = side;
+  else if (state.isZoneApart || (zone.side && !zone.isGuess)) pushAgain(state, { side });
   else zone.side = side;
-}
-
-/** « une patte blanche et les autres noires » : celle d'en face, et les deux de l'autre bout. */
-function pushOtherLegs(state) {
-  const { end = 'fore', isMany, side } = lastZone(state);
-  if (!isMany || side) pushAgain(state, { end, isOther: true, isMany: false });
-  pushAgain(state, { end: end === 'fore' ? 'hind' : 'fore', isMany: true, isAnd: true });
 }
 
 /** « l'autre oreille », « une autre tache », ou « l'autre » tout seul. */
@@ -35,69 +27,112 @@ function readOther(state, token) {
   const isMany = state.next.isMany ?? token.isMany;
   if (['zone', 'end', 'side'].includes(after)) state.next.isOther = true;
   else if (['mark', 'on'].includes(after)) Object.assign(state.next, { hasMark: true, isSame: true });
-  else if (zone && isLeg(zone) && isMany) pushOtherLegs(state);
-  else if (zone && hasSides(zone)) pushAgain(state, { isOther: true, isMany: false });
+  else if (zone && hasSides(zone)) pushOther(state, isMany);
 }
 
 /** « patte avant », « front leg » ; tout seul, c'est une autre patte (« … et arrière »). */
 function readEnd(state, { end }) {
   const zone = lastZone(state);
   const after = upcoming(state, ['side', 'size', 'colour', 'article']);
-  if (after?.isEnglish && isLeg(after)) state.next.end = end;
-  else if (zone && isLeg(zone) && (zone.end || state.isZoneApart)) pushAgain(state, { end });
-  else if (zone && isLeg(zone)) zone.end = end;
+  if (state.next.isAt) forgetArticle(state.next); // « … et blanches à l'arrière » : les deux pattes
+  if (!zone || (after?.isEnglish && isLeg(after))) state.next.end = end;
+  else if (state.isZoneApart || (zone.end && !zone.isGuess)) pushAgain(state, { end });
+  else zone.end = end;
 }
 
 /** « le bout de la queue », « tail tip » ; tout seul, celui du dernier endroit (« la queue est blanche au bout »). */
-function readTip(state, { isEnglish }) {
+function readTip(state, { isEnglish, isMany }) {
   const { tokens, at } = state;
   const after = upcoming(state, ['article', 'of', 'side', 'size', 'colour', ...(isEnglish ? ['on'] : [])]); // « the tip on his tail »
   const between = tokens.slice(at + 1, tokens.indexOf(after)).map(({ kind }) => kind);
-  const zone = lastZone(state);
+  const named = lastZone(state);
+  const tip = TIPS[named?.zone];
   forgetArticle(state.next);
   if (after?.kind === 'zone' && (between.includes('of') || !between.includes('colour'))) state.isTip = true;
-  else if (zone && TIPS[zone.zone] && tokens[at - 1].kind === 'zone') zone.zone = TIPS[zone.zone];
-  else if (zone && TIPS[zone.zone]) pushAgain(state, { zone: TIPS[zone.zone] });
+  // « ear tips », « sa queue a le bout blanc »
+  else if (tip && lastHead(state) === named) Object.assign(named, tip, { isMany: named.isMany || isMany });
+  else if (tip) pushAgain(state, { side: named.side, ...tip });
 }
 
 /** « de l'autre côté », « des deux côtés » : les côtés du dernier endroit, et non le flanc. */
 function readSideWord(state) {
-  const zone = lastZone(state);
   const { isOther, isMany } = state.next;
-  if (!zone || !hasSides(zone) || (state.isZoneApart && !isOther)) return false;
+  const zone = lastZone(state);
+  if (zone?.side && !hasSides(zone)) return true; // « le côté gauche de la tête est noir et le côté droit… » : toujours la tête
+  if (!zone || !hasSides(zone) || (state.isZoneApart && !isOther)) return !!isOther;
   if (isOther) pushAgain(state, { isOther, isMany: false });
   else if (isMany) zone.isMany = true;
   return true;
 }
 
-/** « une balzane à la patte droite », « les doigts des pattes », « une étoile sur la joue » : l'endroit déjà nommé se précise. */
+const isInside = (inner, outer) => !!WITHIN[inner.zone]?.includes(outer.zone);
+
+/** « une balzane à la patte droite », « une étoile sur la joue », « sa patte a une balzane » : un seul endroit, le plus précis. */
 function placeMarking(state, token) {
-  const { heads, next, isTip, isZoneApart } = state;
+  const { heads, next, isZoneApart } = state;
   const named = lastZone(state);
-  if (!named || named.isOn || isTip || isZoneApart || next.hasMark || !(next.isOn || next.isOf || next.isAround)) return false;
+  if (!named || isZoneApart || (next.hasMark && !named.isMarking)) return false; // « … une tache sur la tête » : une autre
   const since = heads.slice(heads.indexOf(named) + 1); // au plus sa couleur, et pas une autre tache
-  if (since.length > 1 || since.some(({ hasMark, isNew }) => hasMark || isNew)) return false;
-  const isInside = named.zone === token.zone || !!WITHIN[named.zone]?.includes(token.zone);
-  if (!isInside && !named.isMarking) return false;
+  const isApart = ({ hasMark, isClause, isRemoved }) => hasMark || isClause || !!isRemoved !== !!named.isRemoved;
+  if (since.length > 1 || since.some(isApart)) return false;
+  const isInner = isInside(named, token);
+  const isEnd = next.isAt && !!token.end; // « des pattes blanches à l'arrière »
+  // « une balzane patte avant droite » ; mais « liste blanche, museau noir »
+  const isShort = named.isMarking && isInner && !next.hasArticle && upcoming(state, ['side', 'end', 'tone'])?.kind !== 'colour';
+  const isLinked = next.isOn || next.isOf || next.isAround || isShort;
+  const isPlaced = !named.isOn && isLinked && (isEnd || isInner || named.isMarking);
+  const isOwned = token.isMarking && (since[0] ?? next).isHas;
+  if (!isPlaced && !isOwned) return false;
+  const isKept = isInner || ((isEnd || isOwned) && !isInside(token, named)); // « sa joue a une étoile »
   Object.assign(named, {
-    zone: isInside ? named.zone : token.zone,
+    zone: isKept ? named.zone : token.zone,
     end: named.end ?? token.end ?? next.end,
     side: named.side ?? next.side,
-    isMany: named.isMany || (next.isMany ?? token.isMany),
+    isMany: named.isMany || token.isMany,
   });
-  state.next = {};
+  if (isPlaced) { // « une étoile blanche sur le front » se lit comme « une tache blanche sur le front »
+    since.forEach((colour) => { colour.hasMark = true; });
+    named.isOn = true;
+    heads.push(...heads.splice(heads.indexOf(named), 1));
+  }
+  Object.assign(state, { next: {}, isTip: false });
+  return true;
+}
+
+/** « sur la joue près de l'œil », « sur la tête entre les oreilles » : la même tache, déjà placée. */
+function skipNearby(state) {
+  const { next, isZoneApart } = state;
+  const named = lastZone(state);
+  const isFurther = next.isUpTo && (named?.isOn || named?.isOf); // « du dos jusqu'à la queue » : les deux
+  if (isZoneApart || !named || isFurther || !(next.isNear || next.isBetween)) return false;
+  Object.assign(state, { next: {}, isTip: false });
+  return true;
+}
+
+/** « deux pattes blanches et deux pattes noires », « une oreille noire et une oreille blanche » : d'autres, pas les mêmes. */
+function readSecondOnes(state, token) {
+  const { next, isTip } = state;
+  const isCounted = next.count || next.isNew;
+  const isExact = isTip || token.end || next.end || upcoming(state, ['of'])?.kind === 'end'; // « … et une patte arrière noire »
+  if (!isCounted || isExact || lastZone(state)?.zone !== token.zone) return false;
+  pushOther(state, next.isMany ?? token.isMany);
   return true;
 }
 
 function readZone(state, token) {
-  if ((token.isSideWord && readSideWord(state)) || placeMarking(state, token)) return;
-  const { next, isTip } = state;
-  const zone = (next.isBetween && BETWEEN[token.zone]) || (isTip && TIPS[token.zone]) || token.zone;
+  if (skipNearby(state) || (token.isSideWord && readSideWord(state)) || placeMarking(state, token) || readSecondOnes(state, token)) return;
+  readNewSentence(state);
+  const { next, scope } = state;
+  const previous = state.heads.at(-1);
+  if (previous?.kind === 'zone' && !scope?.isNone && !next.isAnd) endNot(state); // « pas l'oreille gauche l'oreille droite »
+  const isTip = state.isTip || (next.isOf && !next.hasMark && previous?.isTip); // « le bout des pattes et de la queue »
+  const zone = (next.isBetween && BETWEEN[token.zone]) || token.zone;
   const { end = next.end, isAround = next.isAround, isMarking, isEnglish } = token;
-  const size = (isTip && TIP_SIZES[token.zone]) || next.size;
   const isMany = next.isMany ?? token.isMany;
-  // « all the paws » : chacune, pas une patte tout entière.
-  push(state, { kind: 'zone', zone, end, isAround, isMarking, isEnglish, size, isMany, isWhole: !isMany && next.isWhole });
+  const before = lastHead(state);
+  const side = next.side ?? (before?.kind === 'colour' ? before.side : undefined); // « left black ear »
+  const isWhole = !isMany && next.isWhole; // « all the paws » : chacune, pas une patte tout entière
+  push(state, { kind: 'zone', zone, end, side, isTip, isAround, isMarking, isEnglish, isMany, isWhole, ...(isTip ? TIPS[zone] : {}) });
   state.isTip = false;
 }
 

@@ -83,7 +83,7 @@ export function labelsUnder(box, placed, margin = 0) {
 
 const hasMode = (c) => !!document.body.classList?.contains?.(c);
 /** Une séance garde les messages pour sa fin : la voltige, une épreuve western, un parcours chronométré, le trajet en ville, la fiche d'arrivée d'un voyage, la ferme qui se prépare. */
-const toastsHeld = () => ['vt-on', 'we-on', 'cx-on', 'town-ride', 'trip-report', 'warm-on'].some(hasMode);
+const toastsHeld = () => ['vt-on', 'we-on', 'cx-on', 'town-ride', 'trip-report', 'warm-on', 'mk-on'].some(hasMode);
 
 /** (typographie française : « balade / ! Lis leur demande » se coupait avant le point d'exclamation) */
 const toastText = (msg) => (typeof msg === 'string' ? nbsp(msg) : msg);

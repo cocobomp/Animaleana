@@ -23,10 +23,10 @@ export function isJpeg(bytes) {
 
 /**
  * Photos par jour : par personne (par adresse : une famille partage la sienne), et en tout. Une photo coûte environ
- * 20 « neurones » de Workers AI (33 pour la plus chère vue), qui en offre 10 000 par jour : même au maximum, le relais
- * reste gratuit.
+ * 20 « neurones » de Workers AI, qui en offre 10 000 par jour ; jusqu'à 70 un jour où le modèle de secours répondrait à
+ * tout (estimé). Même ce jour-là, le relais reste gratuit.
  */
-export const DAILY_LIMITS = { person: 20, everyone: 300 };
+export const DAILY_LIMITS = { person: 20, everyone: 130 };
 
 /** Le jour (UTC) d'une date en ms : '2026-12-23'. Les compteurs repartent de zéro avec la part gratuite, à minuit UTC. */
 export const dayOf = (now) => new Date(now).toISOString().slice(0, 10);

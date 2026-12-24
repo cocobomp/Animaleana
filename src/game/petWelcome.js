@@ -11,7 +11,7 @@ const NEAR = 1.1; // m entre le joueur et son museau
 const BODY = { clear: 0.75, least: 0.45 }; // la place qu'il lui faut autour de lui (part de sa longueur, m au moins)
 const SIDES = [0.55, -0.55, 0.95, -0.95, 0.2, -0.2, 1.4, -1.4, 2, -2, 2.6, -2.6]; // rad depuis ce que regarde la caméra
 const AHEAD = [0, 0.3, -0.3, 0.7, -0.7]; // (en vue « par ses yeux » : droit devant)
-const SHOT = { yaws: [0.6, 0.9, 0.35], pitch: 0.16, least: 1.5, width: 0.78, height: 0.42 };
+const SHOT = { yaws: [0.6, 0.9, 0.35], pitch: 0.16, least: 0.9, width: 0.78, height: 0.42 }; // (least : m, un lapereau se voit bien)
 const BESIDE = 0.7; // m entre le joueur et l'axe du plan : il ne le cache pas
 const LENS = 0.3; // m libres autour de la caméra
 

@@ -104,6 +104,15 @@ describe('« tu as oublié une tache noire sur l\'oreille »', () => {
     expect(marks()).toEqual([['thigh', 'left', expect.any(Number)]]);
   });
 
+  it('« il est noir et blanc » : le noir est fait, et le jeu demande où est le blanc', async () => {
+    const { maker, write, says, marks } = await opened();
+    write('il est noir et blanc');
+    expect(maker.draft.look.coat).toBe(MARK_COLOURS.black);
+    expect(says()).toBe(t('mk_restPlace', { colour: t('mk_white') }));
+    maker.touch({ index: -1, zone: 'chest', side: 'both', at: [0, 0, 0.3] });
+    expect(marks()).toEqual([['chest', 'both', MARK_COLOURS.white]]);
+  });
+
   it("pas compris : il le dit, et garde sa phrase pour qu'il la corrige", async () => {
     const { write, marks, byKey, says } = await opened();
     write('bonjour');

@@ -53,9 +53,9 @@ describe('le compte du jour', () => {
 
   it('reste dans la part gratuite de Workers AI', () => {
     // (mesuré le 24.12.2026 sur 45 photos : 20 neurones en moyenne, dont 6 pour les taches ; 33 pour la plus chère, une
-    // photo de chien dont une question a été reposée)
-    const [usualPhoto, dearestPhoto, freePerDay] = [20, 33, 10_000];
-    expect(DAILY_LIMITS.everyone * usualPhoto).toBeLessThan((2 / 3) * freePerDay);
+    // photo de chien dont une question a été reposée ; 70 si le modèle de secours répondait à tout, estimé)
+    const [usualPhoto, dearestPhoto, freePerDay] = [20, 70, 10_000];
+    expect(DAILY_LIMITS.everyone * usualPhoto).toBeLessThan((1 / 3) * freePerDay);
     expect(DAILY_LIMITS.everyone * dearestPhoto).toBeLessThan(freePerDay);
   });
 

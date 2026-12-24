@@ -5,7 +5,7 @@
 import { colourGap, isWhiteCoat, luminance, mixColors } from './coatColors.js';
 import { eyeColours } from './eyeColours.js';
 import { colourKey } from './markNames.js';
-import { MARK_COLOURS, MARK_ZONES, addMark, removeMarks } from './ownMarks.js';
+import { MARK_COLOURS, MARK_ZONES, addMark, isSamePlace, otherSide, removeMarks } from './ownMarks.js';
 
 /** Une couleur nommée prend la nuance qu'il porte déjà, de même nom et à moins que cela (son noir à lui, son roux à lui). */
 const OWN_SHADE = 60;
@@ -36,10 +36,10 @@ function paintFor(look, wanted) {
 
 const withMarks = (look, marks) => ({ ...look, marks, isOwnCoat: true });
 
-function add(look, { zone, side, color, size, at }) {
+function add(look, { zone, side, color, size, at, isOver }) {
   const before = look.marks ?? [];
   const mark = { zone, side, color: Number.isInteger(color) ? color : paintFor(look, MARK_COLOURS[color]), size, at };
-  const marks = addMark(before, mark);
+  const marks = addMark(before, mark, { isOver });
   return JSON.stringify(marks) === JSON.stringify(before) ? null : withMarks(look, marks);
 }
 
@@ -68,11 +68,11 @@ function remove(look, { zone = null, side = 'both', color = null }) {
   return zone === null ? plain(look, color) : cover(look, { zone, side, color });
 }
 
-/** La marque qu'il désigne, ou la dernière posée. */
+/** La marque qu'il désigne (de deux l'une sur l'autre, celle du dessus), ou la dernière posée. */
 function resize(look, { zone = null, side = 'both', size }) {
   const before = look.marks ?? [];
-  const isMeant = (m) => m.zone === zone && (side === 'both' || m.side === 'both' || m.side === side);
-  const chosen = zone === null ? before.slice(-1) : before.filter(isMeant);
+  const meant = before.filter((m) => isSamePlace(m, { zone, side }));
+  const chosen = zone === null ? before.slice(-1) : meant.filter((m, i) => !meant.slice(i + 1).some((over) => isSamePlace(m, over)));
   if (!chosen.some((m) => m.size !== size)) return null;
   return withMarks(look, before.map((m) => (chosen.includes(m) ? { ...m, size } : m)));
 }
@@ -114,17 +114,28 @@ export function touchOrder({ zone, side, at }, { color, size }) {
   return { do: 'add', zone, side, color, size, ...(isWhole ? {} : { at }) };
 }
 
+/** « une oreille » : celle qu'on voit ; « … et une oreille blanche » : la deuxième est celle qui reste. */
+function whichSide({ side }, seenSide, usedSides) {
+  if (side !== 'one') return side;
+  const other = otherSide(seenSide);
+  return usedSides.includes(seenSide) && !usedSides.includes(other) ? other : seenSide;
+}
+
 /**
- * Applique des ordres, l'un après l'autre. « une oreille » sans dire laquelle (side 'one') : celle qu'on voit (seenSide).
- * Renvoie { look, done, missed } : la nouvelle apparence, les ordres suivis (side dit lequel ; isGuess : l'autre côté était
- * possible ; isBody : c'est le poil ou les yeux qui ont changé, pas ses taches) et ceux qui n'ont rien changé.
+ * Applique les ordres d'une phrase, l'un après l'autre. « une oreille » sans dire laquelle (side 'one') : celle qu'on voit
+ * (seenSide). Renvoie { look, done, missed } : la nouvelle apparence, les ordres suivis (side dit lequel ; isGuess :
+ * l'autre côté était possible ; isBody : c'est le poil ou les yeux qui ont changé, pas ses taches) et ceux qui n'ont rien
+ * changé.
  */
 export function applyOrders(look, orders, { species, seenSide = 'left' }) {
   const result = { look, done: [], missed: [] };
+  const said = [];
   for (const raw of orders) {
     const isGuess = raw.side === 'one';
-    const order = isGuess ? { ...raw, side: seenSide } : raw;
-    const next = DO[order.do]?.(result.look, order, species) ?? null;
+    const alike = said.filter((o) => o.do === raw.do && o.zone === raw.zone);
+    const order = isGuess ? { ...raw, side: whichSide(raw, seenSide, alike.map((o) => o.side)) } : raw;
+    const next = DO[order.do]?.(result.look, { ...order, isOver: alike.length > 0 }, species) ?? null;
+    said.push(order);
     if (next) {
       result.done.push({ ...order, isGuess, isBody: next.marks === result.look.marks });
       result.look = next;

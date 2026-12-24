@@ -409,7 +409,7 @@ describe('« ⭐ Niveau 2 » et la bulle du guide (P6, tutoriel)', () => {
       toast: (msg) => shown.push(['toast', msg]),
       levelCard: (level) => shown.push(['card', level]),
     };
-    for (const k of ['levelUp', 'flushLevelUps', 'closePanel']) ui[k] = UI.prototype[k].bind(ui);
+    for (const k of ['levelUp', 'flushLevelUps', 'closePanel', 'leavePanel']) ui[k] = UI.prototype[k].bind(ui);
     return { ui, shown };
   };
 

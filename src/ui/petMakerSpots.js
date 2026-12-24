@@ -13,24 +13,35 @@ import { colourName, placeName, spotName } from './petWords.js';
 const MAX_WORDS = 160;
 const ERASER = null;
 
-/** Ce qu'il écrit : compris, le jeu le fait ; sinon il demande ce qui manque. */
+/** Il a dit une couleur, pas l'endroit. (isRest : « il est noir et blanc », le noir est déjà fait) */
+function askPlace(maker, heard, isRest) {
+  const color = MARK_COLOURS[heard.color];
+  maker.take(color);
+  return maker.tell(isRest ? t('mk_restPlace', { colour: colourName(color) }) : t('mk_noPlace'), { heard, typed: '', selected: null });
+}
+
+/** Il a dit un endroit, pas la couleur : on va voir l'endroit. */
+function askColour(maker, heard, isRest) {
+  const place = placeName(maker.draft.species, heard);
+  maker.tell(isRest ? t('mk_restColour', { place }) : t('mk_noColour'), { heard, typed: '', selected: null });
+  return maker.stage.visit(heard);
+}
+
+/** Ce qu'il écrit : compris, le jeu le fait ; s'il manque quelque chose, il le demande. */
 function hear(maker, text) {
   if (!text.trim()) return null;
   const { orders, lacks, heard } = readWords(text);
-  if (orders.length) return maker.obey(orders);
-  if (lacks === 'place') {
-    maker.take(MARK_COLOURS[heard.color]);
-    return maker.tell(t('mk_noPlace'), { heard, typed: '', selected: null });
-  }
-  if (lacks !== 'colour') return maker.tell(t('mk_noIdea'), { typed: text });
-  maker.tell(t('mk_noColour'), { heard, typed: '', selected: null });
-  return maker.stage.visit(heard);
+  const isDone = orders.length > 0;
+  const seeing = isDone ? maker.obey(orders) : null;
+  if (lacks === 'place') return askPlace(maker, heard, isDone);
+  if (lacks === 'colour') return askColour(maker, heard, isDone);
+  return isDone ? seeing : maker.tell(t('mk_noIdea'), { typed: text });
 }
 
 function askForm(maker) {
   const input = h('input', {
     type: 'text', class: 'mk-words', value: maker.typed, maxlength: MAX_WORDS, placeholder: t('mk_example'), 'aria-label': t('mk_ask'), 'data-key': 'words',
-    enterkeyhint: 'go', autocomplete: 'off', autocapitalize: 'off',
+    enterkeyhint: 'go', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', // (le jeu comprend les fautes)
   });
   input.addEventListener('input', () => { maker.typed = input.value; });
   const submit = (e) => {

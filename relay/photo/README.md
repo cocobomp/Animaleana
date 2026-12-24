@@ -69,7 +69,8 @@ oreille foncée mêlée d'une autre couleur, un nez coloré, les marques feu d'u
   par un sel du jour, effacées à minuit UTC.
 - Aucune phrase : le jeu ne reçoit que des mots pris dans des listes, jamais un texte du modèle ni une description de la photo.
 - Gratuit : une photo coûte environ 20 « neurones » (dont 6 pour les taches), 33 pour la plus chère, dont une question avait
-  été reposée. Cloudflare en offre 10 000 par jour. Aux limites (20 par adresse, 300 en tout), 6 000 environ.
+  été reposée. Cloudflare en offre 10 000 par jour. Aux limites (20 par adresse, 130 en tout), 2 600 environ, et moins de
+  10 000 même un jour où le modèle de secours répondrait à tout.
 - Rapide : 3 secondes d'habitude. Une question reste parfois coincée 20 ou 30 secondes : au bout de 4, elle est reposée ;
   au bout de 9, l'autre modèle prend le relais.
 

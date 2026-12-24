@@ -85,7 +85,7 @@ function mirrored(mark) {
 export function withMark(draft, index, change) {
   const mark = draft.marks[index];
   const others = draft.marks.filter((m) => m !== mark);
-  return withMarkList(draft, addMark(others, { ...mark, ...change }));
+  return withMarkList(draft, addMark(others, { ...mark, ...change }, { isOver: true }));
 }
 
 export const withMarkMirrored = (draft, index) => withMark(draft, index, mirrored(draft.marks[index]));

@@ -651,7 +651,8 @@ ${NATURAL_MUZZLE}
   float hPeri = 0.0;
   if (hCor > 0.0) {
     float fy = P.y / hCor;
-    hPeri = smoothstep(0.78, 0.9, fy);
+    // (de loin, cette bande devenait un liseré blanc au-dessus de chaque sabot : fondue)
+    hPeri = smoothstep(0.78, 0.9, fy) * (1.0 - fcFar);
     float worn = 1.0 - smoothstep(0.0, 0.22, fy);
     float ang = atan(P.x - hc.x, P.z - hc.y);
     hoof *= 0.9 + 0.2 * hNoise(vec3(ang * 38.0, fy * 2.0, hSeed));
@@ -788,7 +789,9 @@ const RIM_FRAGMENT = /* glsl */ `
     float hSp = dot( reflectedLight.indirectSpecular + reflectedLight.directSpecular, hLu );
     float hCap = 1.0 / ( 1.0 + hDk * 3.0 * max( 0.0, hSp - 0.06 ) );
     reflectedLight.indirectSpecular *= hCap;
-    reflectedLight.directSpecular *= hCap;
+    // (au soleil, de loin : le reflet faible, un voile gris sur tout le flanc, s'efface ; les bandes claires restent)
+    float hSunny = dot( reflectedLight.directSpecular, hLu );
+    reflectedLight.directSpecular *= hCap * mix( 1.0, smoothstep( 0.0, 0.12, hSunny ), 0.85 * hDk * fcFar );
   }
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hSkyRim * hFill;
 #if NUM_DIR_LIGHTS > 0

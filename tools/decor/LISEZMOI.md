@@ -46,7 +46,7 @@ outils), puis :
 `nuages.mjs` (contours : `nuages-contours.mjs`) découpe seize cumulus dans trois photos de ciel
 [Poly Haven](https://polyhaven.com/hdris) (CC0) : `kloofendal_48d_partly_cloudy_puresky`, `rural_asphalt_road`,
 `rosendal_plains_2`, un dossier par ciel avec `ciel.jpg`, l'image « Tonemapped JPG » de 8192 × 4096. Il écrit
-`public/textures/nuages.webp` (ordinateur) et `nuages-1024.webp` (téléphone). Le script a besoin de `sharp` :
+`public/textures/ciel-nuages.webp` (ordinateur) et `ciel-nuages-1024.webp` (téléphone). Le script a besoin de `sharp` :
 
     cp tools/decor/nuages*.mjs "$GT/" && node "$GT/nuages.mjs" <dossier des ciels> public/textures
 

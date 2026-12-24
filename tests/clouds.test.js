@@ -37,8 +37,8 @@ describe('la planche des nuages', () => {
 
   it('existe en deux tailles : ordinateur et téléphone', () => {
     const size = (file) => fs.statSync(`public/textures/${file}`).size;
-    expect(size('nuages-1024.webp')).toBeLessThan(size(CLOUD_SHEET));
-    expect(size('nuages-1024.webp')).toBeLessThan(250_000); // (un téléphone la télécharge avant la ferme)
+    expect(size('ciel-nuages-1024.webp')).toBeLessThan(size(CLOUD_SHEET));
+    expect(size('ciel-nuages-1024.webp')).toBeLessThan(250_000); // (un téléphone la télécharge avant la ferme)
   });
 });
 

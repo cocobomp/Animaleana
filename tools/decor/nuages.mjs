@@ -5,7 +5,7 @@
 // - Chaque nuage est redressé (vu de face, sans l'étirement du panorama) puis détaché du bleu : le ciel autour de lui
 //   est estimé, et la part de blanc de chaque point donne son opacité.
 // - Couleur = clarté seule, de 0 (dessous à l'ombre) à 1 (plein soleil) : la teinte vient de l'heure du jeu.
-// - Écrit nuages.webp (ordinateur), nuages-1024.webp (téléphone, même planche deux fois plus petite) et, dans la
+// - Écrit ciel-nuages.webp (ordinateur), ciel-nuages-1024.webp (téléphone, même planche deux fois plus petite) et, dans la
 //   console, le tableau CLOUDS à recopier dans src/game/cloudAtlas.js.
 import path from 'node:path';
 
@@ -22,7 +22,12 @@ const SOFTEN = 1; // (px) bords adoucis : le jeu les redresse après agrandissem
 const PANO = { w: 8192, h: 2048 }; // la moitié haute du panorama
 const PLAN = 2000; // les contours sont relevés sur une vue de 2000 px de large
 const GAP = 8; // vide entre deux nuages (px)
-const FEATHER = 0.03; // bord fondu du contour (part de la largeur)
+const FEATHER = 0.016; // bord fondu du contour (part de la taille du nuage)
+// Là où le contour coupe le nuage (il en touchait un autre sur la photo), le bord se mange en boules de plus en plus
+// petites, comme celui d'un cumulus : [taille d'une boule, profondeur] (parts de la taille du nuage). Le dessous reste
+// presque plat.
+const LOBES = [[0.12, 0.5], [0.05, 0.55], [0.02, 0.55]];
+const LOW = { flat: 0.6, from: 0.12, to: 0.55 }; // (part de la hauteur)
 const SHADE_RANK = { full: 0.2, thin: 0.6 }; // le cinquième le plus bleu d'un nuage : ses ombres, qui sont du nuage plein
 const KNEE = 0.16; // les ombres les plus sombres s'arrondissent au lieu d'être coupées net
 const MIN_CONTRAST = 0.45; // un nuage pâle garde ses ombres pâles (écart mini entre ombre et lumière)
@@ -56,6 +61,20 @@ function planeOf(outline) {
   const box = { x0: Math.min(...shape.map((p) => p[0])), x1: Math.max(...shape.map((p) => p[0])), y0: Math.min(...shape.map((p) => p[1])), y1: Math.max(...shape.map((p) => p[1])) };
   return { axis, right, up, shape, box };
 }
+
+/** Distance au centre de la boule la plus proche, pour des boules de taille size semées au hasard (reproductible). */
+function toLobe(x, y, size) {
+  const [cx, cy] = [Math.floor(x / size), Math.floor(y / size)];
+  const roll = (a, b, k) => { const v = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  let best = Infinity;
+  for (let a = cx - 1; a <= cx + 1; a++) {
+    for (let b = cy - 1; b <= cy + 1; b++) best = Math.min(best, Math.hypot(x - (a + roll(a, b, 1)) * size, y - (b + roll(a, b, 2)) * size));
+  }
+  return best;
+}
+
+/** Ce que les creux entre les boules prennent au bord coupé, en (x, y) (parts de la taille du nuage). */
+const nibble = (x, y) => LOBES.reduce((sum, [size, depth]) => sum + depth * toLobe(x, y, size), 0);
 
 /** Distance signée au contour (positive dedans). */
 function inside(shape, x, y) {
@@ -196,6 +215,7 @@ function cutOut(rgb, plane, { w, h, base, isThin }) {
   const [wide, tall] = [box.x1 - box.x0, box.y1 - box.y0];
   const { raw, pure } = whiteness(rgb, { w, h, isThin });
   const under = blur(underside(shape, box, w), w, 1, Math.round(w / 20));
+  const size = Math.min(wide, 2.2 * tall);
   const opaque = raw.map((v) => smooth(0.08, 0.86, v));
   // (le dessous d'un nuage est bleuté lui aussi : au cœur du nuage, il reste plein)
   const around = blur(opaque, w, h, Math.round(w / 26));
@@ -204,7 +224,8 @@ function cutOut(rgb, plane, { w, h, base, isThin }) {
     const x = box.x0 + (((o % w) + 0.5) / w) * wide;
     const y = box.y1 - ((Math.floor(o / w) + 0.5) / h) * tall;
     const foot = base > 0 ? smooth(0, base * tall, y - under[o % w]) : 1;
-    return v * foot * smooth(0, FEATHER * wide, inside(shape, x, y));
+    const lobes = nibble(x / size, y / size) * (LOW.flat + (1 - LOW.flat) * smooth(LOW.from, LOW.to, (y - box.y0) / tall));
+    return v * foot * smooth(0, FEATHER, inside(shape, x, y) / size - lobes);
   });
   const bright = Float32Array.from({ length: w * h }, (_, o) => luma(rgb[o * 3], rgb[o * 3 + 1], rgb[o * 3 + 2]));
   // (les bords, mêlés de ciel, prennent la clarté du nuage plein le plus proche)
@@ -274,8 +295,8 @@ for (const c of cells) {
   }
 }
 const image = () => sharp(sheet, { raw: { width: SHEET, height, channels: 4 } });
-await image().blur(SOFTEN).webp({ quality: 72, alphaQuality: 82, effort: 6 }).toFile(path.join(out, 'nuages.webp'));
-await image().resize(PHONE_SHEET).blur(SOFTEN).webp({ quality: 78, alphaQuality: 86, effort: 6 }).toFile(path.join(out, 'nuages-1024.webp'));
+await image().blur(SOFTEN).webp({ quality: 72, alphaQuality: 82, effort: 6 }).toFile(path.join(out, 'ciel-nuages.webp'));
+await image().resize(PHONE_SHEET).blur(SOFTEN).webp({ quality: 78, alphaQuality: 86, effort: 6 }).toFile(path.join(out, 'ciel-nuages-1024.webp'));
 
 const part = (v, n) => Number((v / n).toFixed(4));
 console.log(`// planche de ${SHEET} × ${height} px`);

@@ -54,7 +54,7 @@ export const TREE_TEX = { near: 'arbres.webp', far: 'arbres-loin.webp' };
 
 // Téléphone : ces sols de 1024 px existent aussi en 512 (12 Mo de moins à quatre ; à l'écran, on ne voit pas la différence).
 const PHONE_HALF = new Set(['ground-path.webp', 'ground-gravel.webp', 'sand-arena.webp', 'sand-arena-n.webp']);
-const PHONE_FILES = new Map([['nuages.webp', 'nuages-1024.webp']]);
+const PHONE_FILES = new Map([['ciel-nuages.webp', 'ciel-nuages-1024.webp']]);
 function fileFor(file) {
   if (gfx.quality !== 'low') return file;
   return PHONE_HALF.has(file) ? file.replace('.webp', '-512.webp') : PHONE_FILES.get(file) ?? file;

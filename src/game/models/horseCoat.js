@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
+import { addFarCoat } from './farCoat.js';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { horseCoatTraits, horseFaceMark, horseSocks } from '../../sim/horseLook.js';
@@ -256,6 +257,13 @@ hNook = 0.0;
   // Trotteur noir pangaré et du Fjord), ton et pommelures des robes dorées.
   float bodyL = clamp(bodyS + isLeg * smoothstep(0.55, 0.9, h), 0.0, 1.0);
   float up = normalize(vHNrm).y;
+  // (robe vue de loin, farCoat.js : touffes couchées vers l'arrière, vers le bas sur les membres — hauteur continue)
+#ifdef H_REAL
+  float legK = 1.0 - smoothstep(0.7, 1.2, h + (isHead + isEar) * 2.0);
+#else
+  float legK = isLeg;
+#endif
+  fcRead(P, normalize(mix(vec3(0.0, -0.35, -1.0), vec3(0.0, -1.0, -0.12), legK)));
   float aa = clamp(length(fwidth(P)) * 140.0, 0.0, 1.0); // atténue les détails fins au loin (pas de scintillement)
   // (motifs larges — pommelures, taches — fondus en leur moyenne seulement quand un pixel couvre plusieurs cm)
   float aaW = clamp(length(fwidth(P)) * 22.0 - 0.15, 0.0, 1.0);
@@ -717,6 +725,11 @@ ${NATURAL_MUZZLE}
     float wet = hSweat * bodyL * (0.25 + 0.75 * smoothstep(0.32, 0.52, hFbm(P * 3.5 + hSeed + 5.0)));
     c *= mix(1.0, 0.5, clamp(wet, 0.0, 1.0));
   }
+  // Robe de loin : blancs retenus, touffes, dos et ventre, poussière des paturons ; creux et muscles plus marqués.
+  fcBody = vec4((1.0 - hBare) * (1.0 - isHoof) * (1.0 - isSkin) * (1.0 - hUnder), isLeg * (1.0 - smoothstep(0.1, 0.5, h)),
+    under * bodyL, smoothstep(0.35, 0.95, up) * bodyL);
+  fcKnee(c);
+  fcPaint(c);
   diffuseColor.rgb = c;
 }`;
 
@@ -785,6 +798,21 @@ const RIM_FRAGMENT = /* glsl */ `
 }`;
 
 /**
+ * Cheval vu de loin : relief de ses muscles en plus (part de normalScale : la carte est adoucie de près, où elle
+ * faisait des plis ; moins sur une robe noire, où il accroche la lumière en plaques) et creux plus sombres, un peu
+ * chauds (0 à 1). Sans eux, un cheval blanc est une découpe.
+ */
+const FAR_MUSCLES = { relief: 1.7, hollow: 0.85 };
+
+const FAR_HOLLOWS = /* glsl */ `
+{
+  float fcOpen = clamp( vHAO, 0.0, 1.0 ) * mix( 1.0, hAOt, 0.9 );
+  float fcK = fcFar * fcBody.x * ${glf(FAR_MUSCLES.hollow)};
+  reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), fcOpen * mix( vec3( 1.08, 0.98, 0.84 ), vec3( 1.0 ), fcOpen ), fcK );
+  reflectedLight.directDiffuse *= mix( 1.0, fcOpen, 0.55 * fcK );
+}`;
+
+/**
  * Carte de relief du modèle réaliste : les marges de ses îlots sont noires (0, 0, 0), et le filtrage (bord d'un
  * îlot, mipmaps au loin) les mêle aux vraies normales : des normales renversées, d'où des coutures noires en
  * zigzag sur la ganache et l'encolure. Une vraie normale a z > 0 (bleu ≥ 0,5) : un texel plus sombre est en
@@ -797,7 +825,7 @@ const NORMAL_MAP_FIX = /* glsl */ `
   float hCov = clamp( hNt.b / 0.9, 0.0, 1.0 );
   hNt = mix( hNt, hNt / max( hCov, 0.05 ), 1.0 - smoothstep( 0.55, 0.65, hNt.b ) );
   vec3 mapN = mix( vec3( 0.0, 0.0, 1.0 ), hNt * 2.0 - 1.0, smoothstep( 0.03, 0.15, hCov ) );
-  mapN.xy *= normalScale * hReliefK;
+  mapN.xy *= normalScale * hReliefK * ( 1.0 + ${glf(FAR_MUSCLES.relief)} * fcFar * ( 1.0 - hUnder ) * mix( 0.35, 1.0, smoothstep( 0.02, 0.16, diffuseColor.g ) ) );
   normal = normalize( tbn * mapN );
 #else
 #include <normal_fragment_maps>
@@ -1101,6 +1129,7 @@ material.sheenColor = mix( material.sheenColor, vec3( 0.06, 0.055, 0.05 ), hDark
       .replace('#include <lights_fragment_end>', `${AMBIENT_FIX}
 ${FINE_AO_APPLY}
 #include <lights_fragment_end>
+${FAR_HOLLOWS}
 reflectedLight.directDiffuse *= 1.0 - 0.85 * hNook;
 reflectedLight.directSpecular *= 1.0 - 0.95 * hNook;
 ${RIM_FRAGMENT}`);
@@ -1108,8 +1137,9 @@ ${RIM_FRAGMENT}`);
 ${real ? LID_SMOOTH : ''}
 ${real ? GRAIN_BUMP + HEAD_BUMP : ''}
 ${HAIR_BUMP}`);
+    addFarCoat(sh, { species: 'horse' });
   };
-  m.customProgramCacheKey = () => `horsecoat4${high ? 'p' : 's'}${real ? 'r' : ''}`;
+  m.customProgramCacheKey = () => `horsecoat5${high ? 'p' : 's'}${real ? 'r' : ''}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

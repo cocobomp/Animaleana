@@ -20,6 +20,7 @@ import { gfx, keepFrameAlpha } from '../gfx.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
+import { addFarCoat, withFringe } from './farCoat.js';
 import { RABBIT_DRAWINGS_F } from './rabbitDrawings.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
@@ -415,6 +416,17 @@ if (cOn > 0.5) {
     diffuseColor.rgb *= 1.0 + 0.15 * isLock * inner;
     cEarInK = inner;
   }
+  // Robe de loin (farCoat.js) : poil seul ; poussière des pieds ; dessous et dessus du tronc.
+  {
+    float trunk = (1.0 - vCmpPart.z) * (1.0 - vCmpPart.y);
+    float hl = (vCmpPos.y - cLand.z) / max(0.02, cLand.w - cLand.z);
+    fcRead(vCmpPos, normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.15), vCmpPart.w)));
+    fcBody = vec4((1.0 - keep) * (1.0 - cPlain) * (1.0 - max(cEarInK, noseK)) * (1.0 - 0.4 * vCmpPart.z), vCmpPart.w * (1.0 - smoothstep(0.01, 0.05, vCmpPos.y)),
+      (1.0 - smoothstep(0.0, 0.5, hl)) * trunk, smoothstep(0.6, 1.0, hl) * trunk);
+    fcEdge = (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.2, 0.6, vCmpPart.z));
+    fcKnee(diffuseColor.rgb);
+    fcPaint(diffuseColor.rgb);
+  }
   // Bord des paupières : liseré sombre et humide au ras du globe, fondu dans le cercle clair du poil.
   {
     float eo = min(distance(vCmpPos, vec3(cMisc.x + cEye.x, cEye.y, cEye.z)), distance(vCmpPos, vec3(cMisc.x - cEye.x, cEye.y, cEye.z))) / cEyeR;
@@ -482,6 +494,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
   if (mat.normalMap) mat.normalScale.set(0.8, 0.8);
   // (sinon, au bord des brins, le fond de la page passait au travers en points clairs)
   if (a2c) keepFrameAlpha(mat);
+  if (role === 'fur') withFringe(mat);
   if (role === 'eye' && !mat.map) {
     // (globes sans texture, lapin de Dakota : iris dessiné, reflets tournés vers la caméra)
     mat.roughness = 0.06;
@@ -536,10 +549,11 @@ export function rabbitCoatMaterial(src, shared, opts) {
     // par-devant, ne montre plus le revers sombre de ses mèches, ni la gorge le vert sombre du sol)
     // (bouts des brins : l'opacité de la texture devient une couverture partielle sur toute sa pente — le seuil d'origine
     // ne garde qu'un pixel de fondu au bord, des brins découpés au ciseau)
+    addFarCoat(sh, { species: 'rabbit', puff: card ? '0.0' : '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)', rest: card ? null : 'vCmpPos' });
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v15-a2c' : 'rabbit-card-v15') : 'rabbit-coat-v15');
+  mat.customProgramCacheKey = () => (card ? (a2c ? 'rabbit-card-v16-a2c' : 'rabbit-card-v16') : 'rabbit-coat-v16');
   return mat;
 }
 

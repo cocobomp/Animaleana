@@ -24,6 +24,7 @@ import { HAIR_GLOSS_F, HAIR_LIGHT_F, HAIR_SPECULAR_F, PIGMENT_F } from './dogPig
 import { DARK_FUR_F } from './darkFur.js';
 import { EYE_PAINT_F, EYE_WET_F, eyeGlowF, eyeNormalF } from './dogEyes.js';
 import { eyeShineF } from './eyeShine.js';
+import { addFarCoat, withFringe } from './farCoat.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
 const MAX_KEEP = 4;
@@ -1200,6 +1201,20 @@ if (cOn > 0.5) {
     float lid = vCmpPart.z * (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.0175, 0.0225, dl)) * cRole;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.016, 0.013, 0.012), lid * 0.96);
   }
+  // Robe de loin (farCoat.js) : poil seul ; poussière des pieds au poignet ; dessous et dessus du tronc.
+#ifndef DOG_SHELL
+  {
+    float skinK = max(max(clamp(keep, 0.0, 1.0), cmpNoseK), max(smoothstep(0.2, 0.6, abs(vCmpLip)), tng));
+    float trunk = (1.0 - vCmpPart.z) * (1.0 - vCmpPart.y);
+    float hl = (vCmpPos.y - cLand.z) / max(0.02, cLand.w - cLand.z);
+    fcRead(vCmpPos, hairDir);
+    fcBody = vec4((1.0 - skinK) * (1.0 - cWorn) * (1.0 - 0.45 * vCmpPart.z), vCmpPart.w * (1.0 - smoothstep(0.02, 0.16, vCmpPos.y)),
+      (1.0 - smoothstep(0.0, 0.5, hl)) * trunk, smoothstep(0.6, 1.0, hl) * trunk);
+    fcEdge = (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.2, 0.6, vCmpPart.z));
+    fcKnee(diffuseColor.rgb);
+    fcPaint(diffuseColor.rgb);
+  }
+#endif
   // (robe sombre en mèches : un peu relevée, peau et mèches ensemble — sinon une ombre chinoise)
   diffuseColor.rgb += cWorn * cSheen * vec3(0.013, 0.012, 0.0115) * (1.0 - cmpNoseK);
   // L'œil du shiba, peint dans la peau (dogEyes.js).
@@ -1544,6 +1559,7 @@ export function coatMaterial(src, shared, opts) {
     mat.customProgramCacheKey = () => 'dog-eye-v5';
     return mat;
   }
+  withFringe(mat);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -1560,9 +1576,10 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`)
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (cmpEyeK > 0.5) ${EYE_WET_F.trim()}\nelse if (cmpNoseK > 0.0) {\nreflectedLight.indirectSpecular *= 1.0 - 0.55 * cmpNoseK;\n${eyeShineF('0.07 * cmpNoseK').trim()}\n}\n#endif`);
+    addFarCoat(sh, { species: uniforms.cCurl.value.x > 0.3 ? 'curly' : 'dog', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)', rest: 'vCmpPos' });
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v38|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v40|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

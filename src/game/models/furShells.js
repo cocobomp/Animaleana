@@ -178,6 +178,9 @@ export function furShellMaterial(coatMat, opts) {
   };
   mat.customProgramCacheKey = () => key;
   mat.side = THREE.FrontSide;
+  // (le contour en brins du pelage, farCoat.js, n'est pas pour une couche : elle est translucide)
+  mat.alphaToCoverage = false;
+  mat.blending = THREE.NormalBlending;
   mat.transparent = true;
   mat.depthWrite = false;
   mat.userData.furShell = true;

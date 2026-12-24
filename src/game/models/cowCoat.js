@@ -19,9 +19,10 @@
 
 import * as THREE from 'three';
 import { eyeShineF } from './eyeShine.js';
+import { addFarCoat, withFringe } from './farCoat.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
-import { addRuminantLook, ruminantLookUniforms } from './ruminantLook.js';
+import { addRuminantLook, FAR_SLOT, ruminantLookUniforms } from './ruminantLook.js';
 import { addSelfShadow, SELF_SHADOW_GAP } from './ruminantShadow.js';
 
 // (modelé commun des ruminants : occlusion cuite, lumière enveloppante, liseré, mufle humide — ruminantLook.js)
@@ -188,6 +189,11 @@ const COLOR_F = /* glsl */ `
   vec3 p = vCRest;
   float head = smoothstep(0.3, 0.7, vCMask.y);
   float leg = smoothstep(0.3, 0.7, vCMask.z) * (1.0 - head);
+  // Poil couché vers l'arrière et le bas (vers le bas sur les membres) : bord des taches en touffes, traînées fines.
+  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.1), leg));
+  fcRead(p, hairDir);
+  // (de loin, farCoat.js : le bord des taches suit les touffes, de 2 à 4 cm)
+  float farEdge = fcFar * (1.0 - cCard.y) * (fcA.x * 0.7 + fcA.w * 0.3 - 0.5);
   float hoof = smoothstep(0.35, 0.7, vCMask.w);
   float horn = smoothstep(0.3, 0.7, vCPart.x);
   float udder = smoothstep(0.25, 0.7, vCPart.y);
@@ -210,22 +216,29 @@ const COLOR_F = /* glsl */ `
   float kneeY = mix(cKnee.y, cKnee.x, front);
   float n2 = cNoise(p * 9.0 + 5.0);
   // (bas des pattes blanc : bord net, un peu irrégulier — sur 9 cm, il faisait une bande grise au genou)
-  float lowLeg = leg * (1.0 - smoothstep(kneeY - 0.012, kneeY + 0.012, p.y + (n2 - 0.5) * 0.05));
+  float lowLeg = leg * (1.0 - smoothstep(kneeY - 0.012, kneeY + 0.012, p.y + (n2 - 0.5) * 0.05 + farEdge * 0.09));
   // Ventre blanc (Prim'Holstein, Hereford) : une ligne nette et irrégulière, plus haute au milieu du ventre, qui s'efface
   // vers la mamelle et remonte un peu sous le poitrail ; ni les membres ni la tête (ils passent sous la ligne d'un coup).
   // La rampe d'avant (28 % de la hauteur du tronc, tache effacée à 80 %) faisait un dégradé gris sale au bas du flanc.
   float zr = (p.z - cLand.z) / L;
   float wbH = (cStyle.x > 1.5 ? 0.3 : 0.22) * smoothstep(-0.05, 0.3, zr) * (1.0 - smoothstep(1.1, 1.45, zr));
+  // (il descend un peu sur le haut du membre et s'y arrête sans ligne : coupé net au masque des pattes, la tache noire du
+  // coude finissait en triangle au bord droit)
+  float legIn = leg * smoothstep(0.02, 0.3, (n2 - 0.5) * 0.5 - hl);
   float wb = wbH + (cNoise(p * vec3(2.4, 2.0, 3.4) + 7.0) - 0.5) * 0.3 + (cNoise(p * vec3(6.0, 4.0, 8.0) + 3.0) - 0.5) * 0.14
-    + (n2 - 0.5) * 0.04 - hl - leg * 0.8 - head * 2.0 - tail * 2.0;
-  float bellyW = smoothstep(-0.012, 0.012, wb) * (1.0 - udder);
+    + (n2 - 0.5) * 0.04 + farEdge * 0.16 - hl - legIn * 0.8 - head * 2.0 - tail * 2.0;
+  float bellyEdge = mix(0.012, 0.045, fcFar);
+  float bellyW = smoothstep(-bellyEdge, bellyEdge, wb) * (1.0 - udder);
   float tuft = tail * (1.0 - smoothstep(cKnee.w - 0.04, cKnee.w + 0.08, p.y));
-  // Poil couché vers l'arrière et le bas (vers le bas sur les membres) : bord des taches en touffes, traînées fines.
-  vec3 hairDir = normalize(mix(vec3(0.0, -0.4, -1.0), vec3(0.0, -1.0, -0.1), leg));
   vec3 hairQ = p - hairDir * dot(p, hairDir) * 0.88;
   float hairFw = length(fwidth(p));
-  float hairN = (cNoise(hairQ * 300.0 + 2.0) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 300.0));
-  float hairEdge = ((cNoise(hairQ * 85.0) - 0.5) * 0.9 + hairN) * (1.0 - smoothstep(1.0, 2.4, hairFw * 85.0)) * (1.0 - cCard.y);
+  float hairN = 0.0;
+  float hairEdge = 0.0;
+  // (brins de près seulement : de loin, ils sont effacés, autant ne pas les calculer)
+  if (fcFar < 1.0) {
+    hairN = (cNoise(hairQ * 300.0 + 2.0) - 0.5) * (1.0 - smoothstep(0.35, 1.1, hairFw * 300.0));
+    hairEdge = ((cNoise(hairQ * 85.0) - 0.5) * 0.9 + hairN) * (1.0 - smoothstep(1.0, 2.4, hairFw * 85.0)) * (1.0 - cCard.y) * (1.0 - fcFar);
+  }
   vec3 col = cBase;
   float pat = cStyle.x;
   float lun = 0.0;
@@ -245,8 +258,11 @@ const COLOR_F = /* glsl */ `
       f -= bellyW * 0.6 + head * (1.0 - smoothstep(0.03, 0.07, abs(p.x))) * smoothstep(cHead.x - 0.05, cHead.x + 0.05, p.z) * 0.8;
       f = max(f, ear);
     }
-    f += hairEdge * 0.045 * (1.0 - 0.5 * head);
-    float spot = smoothstep(cPie.x - 0.025, cPie.x + 0.025, f);
+    // (de loin : un bord fondu sur 2 cm quelle que soit la pente du masque, dentelé par les touffes)
+    float slope = length(vec2(dFdx(f), dFdy(f))) / max(1e-5, fcPx);
+    float soft = mix(0.025, clamp(slope * 0.012, 0.035, 0.13), fcFar);
+    f += hairEdge * 0.045 * (1.0 - 0.5 * head) + farEdge * 0.4 * (1.0 - 0.6 * head);
+    float spot = smoothstep(cPie.x - soft, cPie.x + soft, f);
     // (Prim'Holstein : bas des pattes, ventre et toupillon blancs)
     spot *= 1.0 - cPie.w * max(lowLeg, max(tuft, bellyW));
     vec3 sc = cBase;
@@ -284,7 +300,7 @@ const COLOR_F = /* glsl */ `
     float face = head * (1.0 - ear * 0.85);
     float bellyH = smoothstep(-0.012, 0.012, wb - legU * 1.2) * (1.0 - udder);
     float w = max(max(face, max(brisket, crest)), max(bellyH, max(lowLeg, tuft)));
-    col = mix(cBase, cWhite, smoothstep(0.43, 0.57, w + (n2 - 0.5) * 0.12 + hairEdge * 0.1));
+    col = mix(cBase, cWhite, smoothstep(0.43 - 0.08 * fcFar, 0.57 + 0.08 * fcFar, w + (n2 - 0.5) * 0.12 + hairEdge * 0.1 + farEdge * 0.4));
   }
   // Mufle clair (Canadienne) : un anneau fauve autour du nez, le nez reste sombre.
   if (cMark.x > 0.0) {
@@ -301,7 +317,9 @@ const COLOR_F = /* glsl */ `
     float shade = mix(0.18, -0.2, smoothstep(0.1, 0.95, hl)) * body - 0.16 * lowLeg - 0.06 * head;
     col *= 1.0 + (shade + plage * 0.45) * tone;
     float black = 1.0 - smoothstep(0.02, 0.09, dot(col, LUM));
-    col += vec3(0.02, 0.0105, 0.005) * black * body * smoothstep(-0.12, 0.28, plage + hairN * 0.25);
+    // (de loin, ces plages faisaient des panneaux bruns sur le noir : un voile plus léger, cassé par les touffes)
+    float sun = mix(smoothstep(-0.12, 0.28, plage + hairN * 0.25), 0.42 * smoothstep(-0.45, 0.6, plage + farEdge * 0.7), fcFar);
+    col += vec3(0.02, 0.0105, 0.005) * black * body * sun;
   }
   // Peau : nez (couleur de la race) et intérieur des oreilles (rosé, assombri sur une robe sombre).
   float lc = dot(col, LUM);
@@ -356,6 +374,12 @@ const COLOR_F = /* glsl */ `
   // (sous les mèches, la peau est éclairée comme elles : ni lustre, ni liseré, ni reflet du ciel)
   cUnder = cCard.w * (1.0 - ruBare) * (1.0 - keep);
   ruGloss *= 1.0 - cUnder;
+  // (robe de loin : poil seul ; poussière du sabot au genou ; dessous et dessus du tronc)
+  ruFar = fcFar * (1.0 - cUnder);
+  fcBody = vec4((1.0 - ruBare) * (1.0 - keep) * (1.0 - skin) * (1.0 - cUnder) * (1.0 - cCard.y),
+    leg * (1.0 - smoothstep(0.06, 0.4, p.y)), smoothstep(-0.9, -0.3, hl) * (1.0 - smoothstep(-0.05, 0.42, hl)) * (1.0 - head),
+    smoothstep(0.6, 1.0, hl) * (1.0 - head) * (1.0 - leg));
+  fcEdge = (1.0 - ear) * (1.0 - head) * (1.0 - tail);
   ruBare = max(ruBare, cUnder);
 }`
 
@@ -402,6 +426,7 @@ export function cowMaterial(src, uniforms) {
     alphaTest: src?.alphaTest > 0 ? src.alphaTest : 0.5,
   });
   if (src?.normalScale) mat.normalScale.copy(src.normalScale);
+  withFringe(mat);
   const vert = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)
@@ -418,6 +443,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, COW_LOOK);
+    addFarCoat(sh, { species: 'cow', slot: FAR_SLOT, puff: 'cowPart.w * (1.0 - cowMask.y) * (1.0 - cowMask.z)' });
     // (la retenue des robes claires, posée derrière cette étape, passe devant : les mèches prennent la robe ici)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <alphamap_fragment>', '')
@@ -425,7 +451,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * cUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * cUnder;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(0.02, roughnessFactor), 0.0, cNoHair);');
   };
-  mat.customProgramCacheKey = () => 'cow-coat-v13';
+  mat.customProgramCacheKey = () => 'cow-coat-v15';
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

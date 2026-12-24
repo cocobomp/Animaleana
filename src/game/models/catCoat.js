@@ -22,6 +22,7 @@ import { catTraits } from '../../sim/catBreeds.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
+import { addFarCoat, withFringe } from './farCoat.js';
 import { furShellMaterial } from './furShells.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 
@@ -515,7 +516,11 @@ vec3 catCoat(vec3 p, vec4 part) {
     }
     s = mix(s, tring, r.tail);
     // (sur les mèches, cPlain : traits plus larges, plus sombres et au bord fondu — un bord net se casserait en tirets)
-    float stripe = smoothstep(mix(0.25, -0.35, cPlain), mix(0.8, 0.85, cPlain), s + (n2 - 0.5) * 0.6 * (1.0 - 0.6 * cPlain)) * (0.68 + 0.32 * max(n1, cPlain));
+    // (de loin, farCoat.js : rayures fondues dans les touffes, moins noires — sinon des traits de feutre)
+    float far = fcFar * (1.0 - cPlain);
+    s += far * (fcA.x - 0.5) * 1.3;
+    float stripe = smoothstep(mix(0.25, -0.35, max(cPlain, far)), mix(0.8, 0.85, cPlain) + 0.35 * far, s + (n2 - 0.5) * 0.6 * (1.0 - 0.6 * cPlain)) * (0.68 + 0.32 * max(n1, cPlain));
+    stripe *= 1.0 - 0.22 * far;
     stripe *= (1.0 - r.under * 0.8) * (1.0 - r.muzzle) * (1.0 - r.chin);
     // (face : seulement le « M » et les lignes des joues ; les rayures du corps, prises le long du dos, y faisaient une
     // large bande sombre en travers du front et des yeux)
@@ -692,6 +697,7 @@ if (cOn > 0.5) {
   float hairK = (1.0 - cHair.x) * (1.0 - 0.7 * cHair.y);
   float hairReach = mix(0.011, 0.004, vCmpPart.z) * hairK * (1.0 - cPlain);
   // (une seule lecture : une deuxième, pour mêler les poils au bord des rayures, coûtait un tiers de l'image en gros plan)
+  fcRead(vCmpPos, hairDir);
   vec3 coat = catCoat(vCmpPos - hairDir * (tuftN * 0.4 + hairN * 1.6) * hairReach, vCmpPart);
   detail = mix(detail, 1.0 + (detail - 1.0) * 0.45, hairK);
   detail *= 1.0 + hairK * (0.42 * hairN + 0.16 * tuftN);
@@ -719,6 +725,18 @@ if (cOn > 0.5) {
   kc = mix(kc, mix(earSkin, mix(coat, vec3(0.8, 0.74, 0.66), 0.5), earHair * 0.55), pinkK * (1.0 - noseK));
   kc = mix(kc, mix(coat, vec3(0.8, 0.74, 0.66), 0.6), cPlain * pinkK);
   diffuseColor.rgb = mix(nc, kc, keep);
+#ifndef CAT_SHELL
+  // Robe de loin (farCoat.js) : poil seul ; poussière des pieds ; dessous et dessus du tronc.
+  {
+    float trunk = (1.0 - vCmpPart.z) * (1.0 - vCmpPart.y);
+    float hl = (vCmpPos.y - cLand.z) / max(0.02, cLand.w - cLand.z);
+    fcBody = vec4((1.0 - keep) * (1.0 - cPlain) * (1.0 - cHair.x) * (1.0 - 0.45 * vCmpPart.z), vCmpPart.w * (1.0 - smoothstep(0.01, 0.07, vCmpPos.y)),
+      (1.0 - smoothstep(0.0, 0.5, hl)) * trunk, smoothstep(0.6, 1.0, hl) * trunk);
+    fcEdge = (1.0 - vCmpPart.x) * (1.0 - smoothstep(0.2, 0.6, vCmpPart.z));
+    fcKnee(diffuseColor.rgb);
+    fcPaint(diffuseColor.rgb);
+  }
+#endif
   // Face peinte (repère de repos, unité : demi-écart des yeux) : bord des paupières noir et cerne clair des robes à
   // motifs, museau et menton clairs, narines, sillon sous la truffe, bouche en « ω », points des moustaches.
   if (cKeepS[0].w > 0.0 && vCmpPart.z > 0.5) {
@@ -861,6 +879,7 @@ export function catCoatMaterial(src, shared, opts) {
     cKeepOpt: { value: new THREE.Vector4(keep.dark ?? 0, keep.pink ? 1 : 0, 0, 0) },
   };
   const uniforms = { ...shared, ...own };
+  withFringe(mat);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -877,8 +896,9 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}\nfloat cmpDark = furDark(diffuseColor.rgb) * cRole;\n${darkGlossF({ dark: 'cmpDark' })}`);
+    addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)', rest: 'vCmpPos' });
   };
-  mat.customProgramCacheKey = () => 'cat-coat-v25';
+  mat.customProgramCacheKey = () => 'cat-coat-v26';
   return mat;
 }
 

@@ -157,7 +157,8 @@ describe('mèches de l\'angora et du tête de lion', () => {
           // (couleur gardée, alpha du cadre intact : rien du fond de la page ne passe au bord des brins)
           expect(m.blending).toBe(THREE.CustomBlending);
         }
-        expect(md.coatMesh.material.alphaToCoverage).toBe(false);
+        // (la peau aussi : de loin, son contour est en brins, farCoat.js)
+        expect(md.coatMesh.material.alphaToCoverage).toBe(on);
         md.dispose();
       }
     } finally {

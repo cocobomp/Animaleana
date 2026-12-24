@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 
+import { lifeStage } from '../../sim/animal.js';
 import { stageFor, stageModel } from '../care/stageFor.js';
 import { touchedMark, touchedZone } from '../models/markTouch.js';
 import { markShape, skinUnder } from '../models/markZones.js';
@@ -14,6 +15,8 @@ import { petStudio } from './petStudio.js';
 
 const REST_YAW = { left: 0.85, right: -0.85 }; // de trois quarts, ce côté-là vers nous
 const MAX_STEP = 0.05; // s : après une image très longue, l'animal ne saute pas
+/** Un petit a une grosse tête : on s'en approche moins. */
+const BABY_SIGHT = 0.75;
 const STAY = 2.4; // s : le temps de voir une tache de près, puis on revoit tout l'animal
 const HAPPY = 0.4;
 const SAME_PINCH = 0.3; // s
@@ -139,7 +142,8 @@ export class PetView {
     const sight = sightOf(mark, orbit.seenSide);
     const side = mark.side === 'both' && sight.yaw !== null ? orbit.seenSide : mark.side;
     const focus = stage.model.markSkin ? this.centreOf({ size: 'm', ...mark, side }) : null;
-    orbit.visit({ ...sight, focus, zoom: this.isStill ? 1 : sight.zoom });
+    const nearness = lifeStage(stage.a) === 'baby' ? BABY_SIGHT : 1;
+    orbit.visit({ ...sight, focus, zoom: this.isStill ? 1 : sight.zoom * nearness });
     this.leaveAt = stage.time + STAY;
   }
 

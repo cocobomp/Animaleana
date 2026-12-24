@@ -39,16 +39,16 @@ const PAINT = `#include <color_fragment>
 vec4 grain = texture2D(tGrain, vAt.xz * 0.31);
 vec4 wide = texture2D(tGrain, vAt.xz * 0.07 + 0.4);
 vec4 earth = texture2D(tEarth, vAt.xz * 0.47);
-float worn = 1.0 - smoothstep(0.12, 0.85, abs(vPath.x) + (wide.r - 0.5) * 0.7);
-float kept = worn * vPath.z + (earth.a - 0.5) * 0.35 + (grain.r - 0.5) * 0.5;
+float worn = 1.0 - smoothstep(0.05, 0.8, abs(vPath.x) + (wide.r - 0.5) * 0.9);
+float kept = worn * vPath.z + (earth.a - 0.5) * 0.4 + (grain.r - 0.5) * 0.75;
 float print = hoofPrint(vPath.xy);
-vec3 soil = earth.rgb * vec3(2.5, 2.42, 2.3) * (0.82 + 0.3 * wide.g) * mix(1.0, 0.6, gWet);
+vec3 soil = mix(vec3(dot(earth.rgb, vec3(0.3, 0.6, 0.1))), earth.rgb, 0.72) * vec3(2.12, 2.14, 2.2) * (0.76 + 0.4 * wide.g) * mix(1.0, 0.6, gWet);
 soil *= 1.0 - print * 0.42;
 // (la neige tassée : plus grise que la neige fraîche, les fers marqués, la terre qui ressort par endroits)
 float packed = smoothstep(0.12, 0.45, gSnow) * smoothstep(0.75, 0.5, grain.g * 0.5 + earth.a * 0.35);
 soil = mix(soil, ${SNOW_WHITE} * vec3(0.74, 0.77, 0.82) * (0.86 + 0.2 * earth.a - print * 0.22), packed);
 diffuseColor.rgb = soil;
-diffuseColor.a = smoothstep(0.3, 0.62, kept) * 0.94;`;
+diffuseColor.a = smoothstep(0.3, 0.66, kept) * 0.93;`;
 
 /** La sente des points (routeLine.js) ; shown(x, z) : 0 là où le sol est déjà de terre, 1 ailleurs. */
 export function pathRibbon(points, { ground, shown }) {

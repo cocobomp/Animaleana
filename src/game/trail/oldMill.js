@@ -17,6 +17,7 @@ const TALL = 7;
 const SAIL = { long: 5.5, wide: 1.3, turns: 0.045 };
 const CAP = { over: 1.2, tall: 2.3 };
 const DOOR = { w: 1.05, h: 2 };
+const TERRACE = { radius: 3.25, deep: 1.7 }; // (la terrasse ronde qui rattrape la pente, m)
 /** Les fenêtres : angle autour de la tour (rad, 0 : la porte) et hauteur (m). */
 const WINDOWS = [[0, 4.1], [1.35, 3], [-1.2, 4.6], [2.5, 4.2]];
 const SACKS = [[1.72, 2.2, 0.3], [2.18, 2.05, -0.5], [1.95, 2.13, 1.2, 0.36]]; // (x, z, lacet, hauteur)
@@ -30,6 +31,7 @@ function onWall(b, a, y, draw) {
 }
 
 function tower(b, M, { sides, cap }) {
+  b.add(new THREE.CylinderGeometry(TERRACE.radius, TERRACE.radius + 0.14, TERRACE.deep, 26), M.base, [0, 0.03 - TERRACE.deep / 2, 0]);
   b.add(new THREE.CylinderGeometry(LOW + 0.16, LOW + 0.3, 0.5, sides), M.base, [0, 0.12, 0]);
   b.add(new THREE.CylinderGeometry(HIGH, LOW, TALL, sides), M.wall, [0, TALL / 2, 0]);
   b.add(new THREE.CylinderGeometry(radiusAt(3.55) + 0.05, radiusAt(3.4) + 0.05, 0.13, sides), M.base, [0, 3.48, 0]);
@@ -55,7 +57,6 @@ function door(b, M) {
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.add(beam(0.24 + (i % 2) * 0.08, 0.5, 0.26), M.base, [s * (DOOR.w / 2 + 0.11), 0.45 + i * 0.5, -0.03]);
     for (let i = -2; i <= 2; i++) b.add(beam(0.27, 0.36, 0.26), M.base, [Math.sin(i * 0.3) * 0.98, 1.47 + Math.cos(i * 0.3) * 0.98, -0.03], [0, 0, -i * 0.3]);
     b.add(beam(1.5, 0.2, 0.62), M.base, [0, 0.1, 0.42]);
-    b.add(beam(1.9, 0.12, 0.95), M.base, [0.04, 0, 0.66]);
   });
 }
 
@@ -86,8 +87,8 @@ function sack(b, M, [x, z, turn, y = 0]) {
   for (let i = 0; i < position.count; i++) position.setY(i, Math.max(position.getY(i), -0.16));
   belly.computeVertexNormals();
   b.local([x, y + 0.16, z], turn, () => {
-    b.add(tinted(belly, 0xcdbd9a), M.paint);
-    b.add(tinted(new THREE.CylinderGeometry(0.1, 0.055, 0.12, 8), 0xc2b18c), M.paint, [0.02, 0.27, 0], [0.12, 0, 0.1]);
+    b.add(tinted(belly, 0xb3a27e), M.paint);
+    b.add(tinted(new THREE.CylinderGeometry(0.1, 0.055, 0.12, 8), 0xa8976f), M.paint, [0.02, 0.27, 0], [0.12, 0, 0.1]);
     b.add(tinted(new THREE.TorusGeometry(0.058, 0.014, 5, 10).rotateX(Math.PI / 2), 0x8a6a44), M.paint, [0.02, 0.22, 0]);
   });
 }
@@ -103,7 +104,7 @@ function leftovers(b, M) {
   SACKS.forEach((at) => sack(b, M, at));
   const put = yardKit(b);
   if (!put) return;
-  put('barrel', [2.75, 0, 1.1], 0.6);
+  put('barrel', [2.62, 0.03, 1.15], 0.6);
   put('fern', [-2.55, 0, 0.7], 1.1, 0.9);
   put('sorrel', [-0.95, 0, 2.75], 2.1, 1.1);
   put('fern', [2.5, 0, -1.2], 0.4, 1);
@@ -118,7 +119,7 @@ const wallOf = ([kind, color]) => facadeMaterial(kind, color, { roughness: 0.94,
 export function oldMill(site, batch, { x, z, turn }, { look, common }) {
   const roof = facadeMaterial(look.roof[0], look.roof[1], { roughness: 0.82, scale: 0.45 }) ?? plain(look.roof[1]);
   const M = { ...common, base: common.stone, wall: wallOf(look.wall), roof, door: painted(look.door) };
-  const top = onGround(site, batch, { x, z, turn, w: LOW * 2, d: LOW * 2, base: M.base }, () => {
+  const top = onGround(site, batch, { x, z, turn, w: LOW * 2, d: LOW * 2 }, () => {
     tower(batch, M, look);
     door(batch, M);
     windows(batch, M);

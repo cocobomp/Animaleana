@@ -843,6 +843,7 @@ void main() {
     // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
     if (besides) g.add(woods('pine', spots(Math.round(treeCount * (season === 'winter' ? besides.winter : besides.share)), 60, 190, 0.9, 1.4), besides.mix));
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
+    this.fieldRocks = rockSpots;
     this.fieldStone = FIELD_STONE[p.biome] ?? FIELD_STONE.other;
     const { stone, moss } = this.fieldStone;
     g.add(boulders(rockSpots.map((s) => ({ ...s, y: s.y + s.s * 0.12, s: s.s * 1.1 })), { color: new THREE.Color(stone), moss: new THREE.Color(moss), detail: FIELD_STONE.detail }));

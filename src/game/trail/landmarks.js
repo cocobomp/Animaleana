@@ -5,14 +5,13 @@ import { windPump } from '../western/windPump.js';
 import { cairn } from './cairn.js';
 import { millOf, MILLS, shadeOf } from './landmarkLooks.js';
 import { lookout } from './lookout.js';
-import { OAK_SIZE, oldOak } from './oldOak.js';
+import { oldOak } from './oldOak.js';
 import { oldMill } from './oldMill.js';
 
 const PUMP = { size: 1.2, room: 1.5 }; // (l'éolienne : taille, et demi-largeur à contourner, m)
 const TRUNK = 0.75;
 const BENCH = { wide: 1.2, shade: [-2.1, -1.5] }; // (m ; l'arbre du banc : à gauche et derrière)
 const CAIRN = 1.25;
-const OAK_SHAPE = 0.01; // (le tirage de grove.js qui donne le plus large des chênes)
 
 /** Un point du repère local (x à droite, z devant) de { x, z, turn }. */
 const local = ({ x, z, turn }, lx, lz) => ({ x: x + lx * Math.cos(turn) + lz * Math.sin(turn), z: z - lx * Math.sin(turn) + lz * Math.cos(turn) });
@@ -34,10 +33,10 @@ const POSE = {
   },
 
   oldTree(scenery, spot) {
-    const { bark, swing } = oldOak(spot, scenery.ground);
+    const { trees, bark, swing } = oldOak(spot, scenery.ground);
     bark.forEach((g) => scenery.batch.add(g, scenery.M.bark));
     scenery.root.add(swing);
-    scenery.plant('deciduous', [{ ...spot, s: OAK_SIZE, r: OAK_SHAPE, species: 'oak' }]);
+    scenery.woods?.plant('deciduous', trees);
     scenery.block(spot, TRUNK);
   },
 

@@ -8,13 +8,14 @@ import { canWarm } from '../farmWarmup.js';
 import { tintMeadow } from '../meadowPatches.js';
 import { Grove } from '../models/grove.js';
 import { MeshBatch } from '../models/shapes.js';
-import { navTarget } from '../nav.js';
 import { SNOW_STRAW } from '../World.js';
 import { brook } from './brook.js';
 import { drawnGround } from './drawnGround.js';
+import { gap, nearestWay } from './findRoom.js';
 import { HoofSplash } from './HoofSplash.js';
 import { bushOf } from './landmarkLooks.js';
 import { placeLandmark } from './landmarks.js';
+import { OpenGround } from './openGround.js';
 import { palette } from './palette.js';
 import { pathRibbon } from './pathRibbon.js';
 import { picnic } from './picnic.js';
@@ -24,10 +25,11 @@ import { tread } from './tread.js';
 import { waymarks } from './waymarks.js';
 import { windBag } from './windBag.js';
 
-const BARE = { brook: 0.35, path: 0.5 }; // (m sans brins d'herbe : hors de l'eau, de part et d'autre du chemin)
+const BARE = { brook: 0.35, path: 0.5, built: 0.25 }; // (m sans brins d'herbe : hors de l'eau, de part et d'autre du chemin, autour d'un repère)
+const DRY_WAY = 2.4; // (m entre l'eau et une autre étape)
 const TROD = 0.8; // (m foulés de chaque côté du chemin)
 const WARM_MS = 4; // (par image, pendant le compte à rebours)
-const PICNIC_ASIDE = 2.7; // (m du chemin : on ne marche pas dessus)
+const PICNIC = { aside: 2.7, half: 1.15 }; // (m du chemin, on ne marche pas dessus ; demi-largeur de la couverture)
 const BAG = { bush: 0.95, up: 0.95, out: 0.55 }; // (taille du buisson ; place du sac, m)
 
 export class TrailScenery {
@@ -37,26 +39,21 @@ export class TrailScenery {
     const { season, grove, snowable } = world;
     this.root = new THREE.Group();
     group.add(this.root);
-    Object.assign(this, { game, world, place, batch: new MeshBatch(), M: palette(!!snowable), brooks: [], bare: [], movers: [], blocks: [], jobs: [], undo: [], loaned: [] });
+    Object.assign(this, { game, world, place, batch: new MeshBatch(), M: palette(!!snowable), brooks: [], bare: [], movers: [], jobs: [], undo: [], loaned: [] });
     // (les mêmes essences et la même neige que les bois d'ici ; sans l'atlas des arbres, pas de plantes)
     this.woods = grove ? new Grove({ season, capped: grove.capped }) : null;
     this.ground = drawnGround(world);
     this.stone = { color: world.fieldStone.stone, moss: world.fieldStone.moss };
-    this.site = { heightAt: (x, z) => world.heightAt(x, z), colliders: this.blocks };
+    this.open = new OpenGround(world);
+    this.isFree = this.open.isFree;
+    this.site = { heightAt: (x, z) => world.heightAt(x, z), colliders: this.open.blocks };
     this.splash = new HoofSplash(game.rideFeel.dust, this.brooks);
-    this.isFree = this.isFree.bind(this);
   }
 
-  /** Rien de construit ni de planté à moins de margin m, et pas d'étang. */
-  isFree(x, z, margin) {
-    const { world, blocks } = this;
-    const isIn = (c) => Math.abs(x - c.x) < c.hw + margin && Math.abs(z - c.z) < c.hd + margin;
-    return !world.isWater(x, z) && !world.colliders.some(isIn) && !blocks.some(isIn);
-  }
-
-  /** On ne passe pas à travers, à half m autour de { x, z }. */
+  /** On ne passe pas à travers, à half m autour de { x, z } ; l'herbe n'y pousse pas. */
   block({ x, z }, half) {
-    this.blocks.push({ x, z, hw: half, hd: half });
+    this.open.blocks.push({ x, z, hw: half, hd: half });
+    this.bare.push({ x, z, hw: half + BARE.built, hd: half + BARE.built });
   }
 
   /** Plante des spots { x, z, s, r } (grove.js). */
@@ -73,12 +70,16 @@ export class TrailScenery {
     return tintMeadow(color, x, z, world.season);
   }
 
-  /** Un ruisseau en travers de l'étape a → b, loin des places avoid [{ x, z }] ; rend son gué { x, z, dir }. */
-  addBrook(a, b, avoid) {
+  /**
+   * Un ruisseau en travers de l'étape a → b ; avoid : { spots [{ x, z }] (le gué n'est pas à côté), ways (les autres
+   * étapes : l'eau ne les coupe pas) }. Rend son gué { x, z, dir }.
+   */
+  addBrook(a, b, { spots, ways }) {
     const { world } = this;
-    const land = { ground: this.ground, heightAt: this.site.heightAt, isFree: this.isFree };
+    const isAway = (x, z, margin) => ways.every((way) => gap({ x, z }, nearestWay(way, { x, z })) > margin + DRY_WAY);
+    const land = { ground: this.ground, heightAt: this.site.heightAt, isFree: (x, z, margin) => isAway(x, z, margin) && this.isFree(x, z, margin) };
     const isCold = world.season === 'winter' && !!world.snowable;
-    const stream = brook(land, a, b, { stone: this.stone, seed: hashString(`${this.place}:${a.x}:${b.z}`), isCold, avoid });
+    const stream = brook(land, a, b, { stone: this.stone, seed: hashString(`${this.place}:${a.x}:${b.z}`), isCold, avoid: spots });
     this.brooks.push(stream);
     this.bare.push(...stream.rows.map(({ x, z, half }) => ({ x, z, hw: half + BARE.brook, hd: half + BARE.brook })));
     this.root.add(stream.group);
@@ -103,16 +104,20 @@ export class TrailScenery {
 
   /** Les racines qui traversent le chemin en { x, z, dir }. */
   addRoots(spot) {
-    const { bark, log } = rootyPassage(spot, this.ground);
+    const { bark, cut, log } = rootyPassage(spot, this.ground);
     bark.forEach((g) => this.batch.add(g, this.M.bark));
+    this.batch.add(cut, this.M.paint);
     this.root.add(log);
     this.loaned.push(...log.children.map((o) => o.material)); // (les troncs du cross ont la même matière)
   }
 
   /** Le pique-nique au bord du chemin, en { x, z, dir }. */
   addPicnic({ x, z, dir }) {
-    const spot = [1, -1].map((s) => ({ x: x - Math.cos(dir) * PICNIC_ASIDE * s, z: z + Math.sin(dir) * PICNIC_ASIDE * s, turn: dir + Math.PI / 2 }));
-    picnic(this.batch, spot.find((p) => this.isFree(p.x, p.z, 1.2)) ?? spot[0], { ground: this.ground, paint: this.M.paint });
+    const { aside, half } = PICNIC;
+    const spots = [1, -1].map((s) => ({ x: x - Math.cos(dir) * aside * s, z: z + Math.sin(dir) * aside * s, turn: dir + Math.PI / 2 }));
+    const spot = spots.find((p) => this.isFree(p.x, p.z, half)) ?? spots[0];
+    this.bare.push({ x: spot.x, z: spot.z, hw: half, hd: half });
+    picnic(this.batch, spot, { ground: this.ground, paint: this.M.paint });
   }
 
   /**
@@ -120,8 +125,7 @@ export class TrailScenery {
    * sans panneau) }], et son balisage.
    */
   addRoute(stops) {
-    const waypoint = (p, goal) => navTarget(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(goal.x, 0, goal.z));
-    const line = routeLine(stops, { waypoint, isFree: this.isFree });
+    const line = routeLine(stops, this.isFree);
     const signed = stops.map((stop, i) => ({ ...stop, s: line.stops[i] })).filter((stop) => stop.sign);
     this.route = { points: line.points, stops: signed.map((stop) => stop.s) };
     this.legs = this.route.stops.slice(1).map((to, i) => line.points.filter((p) => p.s >= this.route.stops[i] && p.s <= to));
@@ -144,7 +148,7 @@ export class TrailScenery {
     if (woods?.kinds.size) root.add(woods.grow().group);
     world.dressForSeason(root);
     Object.assign(world, { bareSpots: this.bare, stream: this });
-    world.colliders.push(...this.blocks);
+    world.colliders.push(...this.open.blocks);
     world.carpet?.refresh();
     if (canWarm(game.renderer)) this.jobs = game.interiors.warmup.plan(root);
   }
@@ -183,7 +187,7 @@ export class TrailScenery {
     });
     if (world.stream !== this) return;
     Object.assign(world, { bareSpots: [], stream: null });
-    world.colliders = world.colliders.filter((c) => !this.blocks.includes(c));
+    world.colliders = world.colliders.filter((c) => !this.open.blocks.includes(c));
     world.carpet?.refresh();
   }
 }

@@ -757,7 +757,7 @@ class GuidedRideSession extends ActivitySession {
     });
     this.scenery = new TrailScenery(g, this.group, this.place);
     stageRide(this.scenery, { start: STABLE_DOOR, points: this.points, events: this.events });
-    this.guide = new RideGuide(this.group, this.scenery);
+    this.wayfinder = new RideGuide(this.group, this.scenery);
     this.totalEvents = this.events.length;
     this.handled = 0;
     this.photos = 0;
@@ -1068,7 +1068,7 @@ class GuidedRideSession extends ActivitySession {
     const help = this.events.find((x) => (x.type === 'fall' || x.type === 'scare') && x.active && x.since && !x.done);
     const someone = help && (help.type === 'fall' ? help.rider.avatar.root : help.rider.e).position;
     const isBusy = this.state !== 'run' || (!!this.mode && this.mainEnabled);
-    this.guide.update(dt, { position: p, speed: g.player.speed, next: this.next, someone, isBusy, time: this.time });
+    this.wayfinder.update(dt, { position: p, speed: g.player.speed, next: this.next, someone, isBusy, time: this.time });
     this.updateConvoy(dt);
     for (const r of this.riders) {
       r.bubble.visible = this.time < r.bubbleUntil;

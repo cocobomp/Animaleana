@@ -1,4 +1,4 @@
-// Le point de vue d'une balade : un banc de rondins, une table d'orientation en pierre avec son disque gravé, une lisse de
+// Le point de vue d'une balade : un banc de bois, une table d'orientation en pierre avec son disque gravé, une lisse de
 // bois devant la pente. Le tout regarde la ferme.
 
 import * as THREE from 'three';
@@ -50,12 +50,11 @@ function engraving() {
   return texture;
 }
 
-/** Le banc : une assise et un dossier de demi-rondins, deux pieds de pierre. */
+/** Le banc : une assise et un dossier de grosses planches, deux pieds de pierre. */
 function bench(b, M) {
-  const half = (r) => new THREE.CylinderGeometry(r, r * 0.95, BENCH.long, 9, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
-  for (const z of [-0.1, 0.12]) b.add(half(0.125).rotateX(Math.PI / 2), M.timber, [0, BENCH.seat, z]);
-  b.add(beam(BENCH.long * 0.96, 0.17, 0.05), M.timber, [0, 0.78, -0.27], [-0.16, 0, 0]);
-  b.add(beam(BENCH.long * 0.94, 0.14, 0.05), M.timber, [0.02, 0.99, -0.305], [-0.16, 0, 0.012]);
+  for (const z of [-0.13, 0.1]) b.add(beam(BENCH.long, 0.075, 0.215), M.board, [0, BENCH.seat, z], [0, z * 0.02, 0]);
+  b.add(beam(BENCH.long * 0.96, 0.17, 0.05), M.board, [0, 0.78, -0.27], [-0.16, 0, 0]);
+  b.add(beam(BENCH.long * 0.94, 0.14, 0.05), M.board, [0.02, 0.99, -0.305], [-0.16, 0, 0.012]);
   for (const s of [-0.66, 0.66]) {
     b.add(beam(0.27, BENCH.seat + 0.3, BENCH.deep), M.stone, [s, (BENCH.seat - 0.3) / 2, 0.01]);
     b.add(beam(0.075, 1.02, 0.07), M.timber, [s, 0.6, -0.315], [-0.16, 0, 0]);
@@ -74,7 +73,7 @@ function rail(b, M, floor) {
   for (const { x, y } of heads) b.add(new THREE.CylinderGeometry(0.055, 0.065, RAIL.height + 0.4, 8), M.timber, [x, y + (RAIL.height - 0.4) / 2, RAIL.z], [0.02, x, 0.02 * x]);
   heads.slice(1).forEach((to, i) => {
     const from = heads[i];
-    for (const h of [0.52, 0.94]) rod(b, M.timber, [from.x - 0.14, from.y + h, RAIL.z + 0.03], [to.x + 0.14, to.y + h + 0.02, RAIL.z - 0.03], 0.042, 7);
+    for (const h of [0.52, 0.94]) rod(b, M.board, [from.x - 0.14, from.y + h, RAIL.z + 0.03], [to.x + 0.14, to.y + h + 0.02, RAIL.z - 0.03], 0.042, 7);
   });
 }
 

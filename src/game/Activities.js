@@ -1053,15 +1053,13 @@ class TrailSession extends Session {
       this.group.add(s);
       return { ...c, sprite: s, taken: false };
     });
-    this.sights = TRAIL.sights.map((sg) => ({ ...sg, ...dry({ x: sg.x, z: sg.z }), taken: false }));
     // 🌲 le même vrai décor que la balade guidée (src/game/trail/) : chemin balisé et repères
-    this.scenery = new TrailScenery(g, this.group, this.place);
     const home = this.points.length - 1;
-    stageRide(this.scenery, {
-      start: TRAIL.start, points: this.points.map((pt, i) => ({ ...pt, kind: i === home ? 'finish' : 'marker' })),
-      events: this.sights.map((sg) => ({ type: 'sight', id: sg.id, pos: { x: sg.x, z: sg.z } })),
-    });
-    this.guide = new RideGuide(this.group, this.scenery);
+    const sights = TRAIL.sights.map(({ id, x, z }) => ({ type: 'sight', id, pos: dry({ x, z }) }));
+    this.scenery = new TrailScenery(g, this.group, this.place);
+    stageRide(this.scenery, { start: TRAIL.start, points: this.points.map((pt, i) => ({ ...pt, kind: i === home ? 'finish' : 'marker' })), events: sights });
+    this.sights = sights.map(({ id, pos }) => ({ id, x: pos.x, z: pos.z, taken: false }));
+    this.wayfinder = new RideGuide(this.group, this.scenery);
     this.next = 0;
     this.collected = 0;
     this.photos = 0;
@@ -1157,7 +1155,7 @@ class TrailSession extends Session {
     }
     const target = this.points[this.next];
     this.scenery.update(dt, [{ id: 'player', position: p, heading: g.player.heading, speed: g.player.speed, scale: this.mount?.scale ?? 1, isOurs: true }], this.time);
-    this.guide.update(dt, { position: p, speed: g.player.speed, next: this.next, isBusy: this.state !== 'run' || !!this.nearSight(), time: this.time });
+    this.wayfinder.update(dt, { position: p, speed: g.player.speed, next: this.next, isBusy: this.state !== 'run' || !!this.nearSight(), time: this.time });
     const r = this.mount ? 4.2 : 3.2;
     if (this.state === 'run') {
       for (const c of this.collectibles) {

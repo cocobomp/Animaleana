@@ -30,6 +30,7 @@ import { windBag } from './windBag.js';
 const BARE = { brook: 0.35, path: 0.5, built: 0.25 }; // (m sans brins d'herbe : hors de l'eau, de part et d'autre du chemin, autour d'un repère)
 const DRY_WAY = 2.4; // (m entre l'eau et une autre étape)
 const TROD = 0.8; // (m foulés de chaque côté du chemin)
+const START_LOOK = 7; // (m : un point du chemin par mètre)
 const WARM_MS = 4; // (par image, pendant le compte à rebours)
 const PICNIC = { aside: 2.7, half: 1.15 }; // (m du chemin, on ne marche pas dessus ; demi-largeur de la couverture)
 const BAG = { bush: 0.95, out: 0.58 }; // (taille du buisson, plus grande s'il est bas ; le sac au bord, en part de cette taille)
@@ -158,6 +159,13 @@ export class TrailScenery {
     world.colliders.push(...this.open.blocks);
     world.carpet?.refresh();
     if (canWarm(game.renderer)) this.jobs = game.interiors.warmup.plan(root);
+  }
+
+  /** Le cap des premiers mètres du chemin : on part dans le bon sens. */
+  startHeading() {
+    const { points } = this.route;
+    const ahead = points[Math.min(points.length - 1, START_LOOK)];
+    return Math.atan2(ahead.x - points[0].x, ahead.z - points[0].z);
   }
 
   /** Où l'on en est sur le chemin de l'étape next : { away (m du chemin), ahead(m) → le point plus loin }. */

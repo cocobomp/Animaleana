@@ -1064,10 +1064,10 @@ class TrailSession extends Session {
     this.collected = 0;
     this.photos = 0;
     if (!this.mount) {
-      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, Math.atan2(this.points[0].x - TRAIL.start.x, this.points[0].z - TRAIL.start.z));
+      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, this.scenery.startHeading());
       for (const x of this.walkers) g.callHere(x);
     } else {
-      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, Math.atan2(this.points[0].x - TRAIL.start.x, this.points[0].z - TRAIL.start.z));
+      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, this.scenery.startHeading());
     }
     this.hud.setMain({ icon: '📷', label: t('actv_photoBtn'), key: t('actv_key_space'), onClick: () => this.action(), disabled: true });
     this.hud.hint(t(this.mount ? 'actv_trailHint' : 'actv_trailHintFoot'));

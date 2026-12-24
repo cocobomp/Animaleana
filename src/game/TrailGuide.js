@@ -17,7 +17,6 @@ import { stageRide } from './trail/stageRide.js';
 import { TrailScenery } from './trail/TrailScenery.js';
 import { tagSprite } from './tagSprite.js';
 import { emojiTexture, nameTagTexture, talkTexture } from './textures.js';
-import { navTarget } from './nav.js';
 import { visitorWay, walkStep } from './arriveWalk.js'; // (leur marche jusqu'à la ferme)
 import { rideFile } from './rideFile.js'; // (la file au départ : personne dans l'abreuvoir)
 import { UNDER_HELMET, lendHelmet } from './riderHelmet.js';
@@ -772,10 +771,7 @@ class GuidedRideSession extends ActivitySession {
     this.lodgeStop = false;
 
     // Départ : tout le monde en file derrière nous.
-    const first = this.points[0];
-    // (vers le passage libre, pas droit sur la balise : l'écurie est souvent entre les deux, on partait face au mur)
-    const way = navTarget(new THREE.Vector3(STABLE_DOOR.x, 0, STABLE_DOOR.z), new THREE.Vector3(first.x, 0, first.z)) ?? first;
-    const heading = Math.atan2(way.x - STABLE_DOOR.x, way.z - STABLE_DOOR.z);
+    const heading = this.scenery.startHeading(); // (le long du chemin : il contourne l'écurie)
     this.teleportPlayer(STABLE_DOOR.x, STABLE_DOOR.z, heading);
     const file = rideFile(this.game.world, STABLE_DOOR, heading, this.riders.map((r) => r.gap));
     this.riders.forEach((r, i) => {
@@ -1002,6 +998,7 @@ class GuidedRideSession extends ActivitySession {
     if (d > 4.5) return g.ui.toast(ta('tg_ev_scareFar', r.animal, { horse: r.animal.name }), 3000);
     ev.done = true;
     ev.active = false;
+    ev.bag.setScary(false);
     r.scared = null;
     this.handled++;
     r.e.emit('❤️', 3);
@@ -1249,7 +1246,7 @@ class GuidedRideSession extends ActivitySession {
           if (inside && g.player.speed > 3.4 && !ev.bad) {
             ev.bad = true;
             this.everyone(FUN.troting);
-            this.burst('💦', { x: p.x, y: p.y + 1, z: p.z }, 8, 3, 0.8);
+            this.scenery.splash.spray(this.walkers()[0]);
             this.say(this.riders[this.riders.length - 1], 'tg_bubble_wet');
             g.ui.toast(t('tg_ev_streamBad'), 3500);
           }

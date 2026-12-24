@@ -37,7 +37,7 @@ const remember = (draft) => [...draft.past, { bodyOrders: draft.bodyOrders, mark
 export function newDraft(pet, rng = Math.random) {
   return remade({
     sex: 'm', stage: 'adult', colorIndex: 0, fur: null, ...pet,
-    photoColor: pet.colorIndex ?? 0, isPhotoCoat: !!pet.fur, seed: newSeed(rng),
+    photoColor: pet.colorIndex ?? 0, isPhotoCoat: !!pet.fur, hasSpots: !!pet.marks?.length, seed: newSeed(rng),
     marks: cleanMarks(pet.marks), bodyOrders: eyeOrders(pet.eyes), past: [],
   }, rng);
 }

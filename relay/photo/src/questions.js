@@ -39,22 +39,30 @@ export const short = (s) => String(s ?? '').replace(/[^\p{L}\p{N},/'-]+/gu, ' ')
 const breedNames = (species) => SPECIES[species].breeds.map((b) => b.name.en);
 const colourNames = (breed) => breed.colors.map((c) => c.name.en);
 
-/** 2. Dans la liste du jeu, qui lui ressemble le plus ? */
+/** Une teinte de plus, demandée par son nom : les crins d'un cheval, la laine d'un mouton (sa tête est souvent d'une autre). */
+const HAIR = {
+  horse: { key: 'mane', says: 'the colour of the hair of its mane' },
+  sheep: { key: 'wool', says: 'the colour of the wool on its body, not of its face' },
+};
+
+/** 2. Dans la liste du jeu, qui lui ressemble le plus ? (et de quelle couleur sont ses crins ou sa laine ?) */
 export function whichBreed(who) {
   const { breeds } = SPECIES[who.species];
   const mixed = who.crossbreed && short(who.breed2);
+  const hair = HAIR[who.species];
   const list = breeds.map((b) => `${b.name.en} [${colourNames(b).join(' | ')}]`).join('\n');
   return {
     prompt: `This ${who.species} is ${short(who.breed) || 'of unknown breed'}${mixed ? ` crossed with ${mixed}` : ''}, coat: ${short(who.coat) || 'unknown'}.
 In the list below, choose the breed that looks most like the animal in the photo: its own breed if it is there, else the same shape, ears, coat length and size. Then choose the colour of that breed closest to its coat. Answer in JSON only.
 breed: copied from the list.
 colour: copied from the brackets of that breed.
-breed2: ${mixed ? `the breed of the list closest to ${mixed}` : `"${NONE}"`}.
+breed2: ${mixed ? `the breed of the list closest to ${mixed}` : `"${NONE}"`}.${hair ? `\n${hair.key}: ${hair.says} as #rrggbb, in soft daylight.` : ''}
 ${list}`,
     schema: object({
       breed: { type: 'string', enum: breedNames(who.species) },
       colour: { type: 'string', enum: [...new Set(breeds.flatMap(colourNames))] },
       breed2: { type: 'string', enum: [...breedNames(who.species), NONE] },
+      ...(hair ? { [hair.key]: colour } : {}),
     }),
   };
 }
@@ -90,8 +98,9 @@ export const isKnownSpecies = (species) => Object.hasOwn(SPECIES, species);
 const readColour = (s) => (/^#[0-9a-f]{6}$/i.test(s ?? '') ? parseInt(s.slice(1), 16) : null);
 
 /**
- * Ce que le jeu reçoit : { species, breed, colour, breed2, fur, young }. Des identifiants du jeu (breed null : à
- * choisir ; colour : le numéro de la robe dans la race) et les deux vraies teintes du pelage (fur, null si illisibles).
+ * Ce que le jeu reçoit : { species, breed, colour, breed2, fur, hair, young }. Des identifiants du jeu (breed null : à
+ * choisir ; colour : le numéro de la robe dans la race) et les vraies teintes du pelage (fur, les deux du corps ; hair,
+ * les crins d'un cheval ou la laine d'un mouton ; null si illisibles).
  */
 export function finding(who, which) {
   const { breeds } = SPECIES[who.species];
@@ -105,6 +114,7 @@ export function finding(who, which) {
     colour: breed ? Math.max(0, colourNames(breed).indexOf(which.colour)) : 0,
     breed2: other && other !== breed ? other.id : null,
     fur: fur.includes(null) ? null : fur,
+    hair: readColour(which?.[HAIR[who.species]?.key]),
     young: who.young,
   };
 }

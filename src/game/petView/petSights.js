@@ -19,3 +19,9 @@ export function sightOf({ zone, side }, seenSide) {
   const from = side === 'left' || side === 'right' ? side : seenSide;
   return { yaw: from === 'right' ? -yaw : yaw, pitch, zoom };
 }
+
+/** De quel côté le voir en ouvrant : celui où il a le plus de taches (sa photo l'a montré de là). */
+export function restSide(marks = []) {
+  const count = (side) => marks.filter((mark) => mark.side === side).length;
+  return count('right') > count('left') ? 'right' : 'left';
+}

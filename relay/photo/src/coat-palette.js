@@ -70,7 +70,7 @@ function unblend(own, who, main) {
 }
 
 /** La couleur de fond de la robe que le jeu va peindre (celle du catalogue, à ses teintes) : les marques iront dessus. */
-const groundOf = (found) => photoLook({ ...readFinding({ ...found, breed2: null }), seed: 0 }).coat;
+const groundOf = (found) => photoLook({ ...readFinding({ ...found, breed2: null }), seed: 0, hasSpots: true }).coat;
 
 /**
  * [{ name, color, isMain }, …] : le fond (toujours), puis les autres couleurs (deux au plus) ; une seule par famille.

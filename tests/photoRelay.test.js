@@ -119,7 +119,7 @@ describe('les questions', () => {
 
 describe('ce que le jeu reçoit', () => {
   it('des identifiants du jeu et deux teintes', () => {
-    expect(finding(who(), which({ breed: dogName('cocker') }))).toEqual({ species: 'dog', breed: 'cocker', colour: 0, breed2: null, fur: [0xe3c18d, 0xc4a474], young: false });
+    expect(finding(who(), which({ breed: dogName('cocker') }))).toEqual({ species: 'dog', breed: 'cocker', colour: 0, breed2: null, fur: [0xe3c18d, 0xc4a474], hair: null, young: false });
   });
 
   it('un croisé : deux races ; jamais deux fois la même', () => {
@@ -130,7 +130,7 @@ describe('ce que le jeu reçoit', () => {
   });
 
   it('une réponse incomplète : la race et les teintes restent à choisir', () => {
-    expect(finding(who({ main: 'golden' }), null)).toEqual({ species: 'dog', breed: null, colour: 0, breed2: null, fur: null, young: false });
+    expect(finding(who({ main: 'golden' }), null)).toEqual({ species: 'dog', breed: null, colour: 0, breed2: null, fur: null, hair: null, young: false });
   });
 });
 
@@ -170,7 +170,7 @@ describe('la porte du relais', () => {
     } }));
     const coat = { coat: 'white with a black ear', main: '#ffffff', second: '#1a1a1a' };
     const { found } = await (await send(env({ answers: [who(coat), which({ breed: 'Jack Russell' })], closeUp }))).json();
-    expect(Object.keys(found)).toEqual(['species', 'breed', 'colour', 'breed2', 'fur', 'young', 'marks', 'eyes']);
+    expect(Object.keys(found)).toEqual(['species', 'breed', 'colour', 'breed2', 'fur', 'hair', 'young', 'marks', 'eyes']);
     expect(found.marks).toEqual([{ zone: 'ear', side: 'right', color: MARK_COLOURS.black, size: 'l' }]);
     expect(found.eyes).toEqual({ left: 'blue', right: 'brown' });
     expect(readFinding(found)).toMatchObject({ marks: found.marks, eyes: found.eyes });
@@ -215,7 +215,7 @@ describe('la porte du relais', () => {
   it('après la première question, plus aucun modèle ne répond : l\'animal arrive, sans race et sans taches', async () => {
     const r = await send(env({ answers: [who()], closeUp: async () => { throw new Error('surchargé'); } }));
     expect([r.status, (await r.json()).found]).toEqual([200, {
-      species: 'dog', breed: null, colour: 0, breed2: null, fur: [0xe3c18d, 0xc4a474], young: false, marks: [], eyes: null,
+      species: 'dog', breed: null, colour: 0, breed2: null, fur: [0xe3c18d, 0xc4a474], hair: null, young: false, marks: [], eyes: null,
     }]);
   });
 

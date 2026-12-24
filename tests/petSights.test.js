@@ -1,7 +1,7 @@
 // D'où l'on regarde la partie de l'animal qu'on vient de changer (src/game/petView/petSights.js).
 import { describe, expect, it } from 'vitest';
 
-import { sightOf } from '../src/game/petView/petSights.js';
+import { restSide, sightOf } from '../src/game/petView/petSights.js';
 import { MARK_ZONES } from '../src/sim/ownMarks.js';
 
 describe('sightOf', () => {
@@ -23,5 +23,14 @@ describe('sightOf', () => {
 
   it('rien de précis à montrer : tout l\'animal, sans tourner', () => {
     expect(sightOf({ zone: null }, 'left')).toMatchObject({ yaw: null, zoom: 1 });
+  });
+});
+
+describe('restSide', () => {
+  it('il s\'ouvre du côté où il a le plus de taches ; à égalité ou sans tache, sa gauche', () => {
+    const on = (...sides) => sides.map((side) => ({ zone: 'side', side }));
+    expect(restSide(on('right'))).toBe('right');
+    expect(restSide(on('left', 'right', 'right', 'both'))).toBe('right');
+    for (const marks of [undefined, [], on('both'), on('left', 'right')]) expect(restSide(marks)).toBe('left');
   });
 });

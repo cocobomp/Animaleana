@@ -5,12 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { askPhotoPet, photoPetAvailable } from '../src/cloud/photoPet.js';
 import { t } from '../src/i18n.js';
 import { createAnimal } from '../src/sim/animal.js';
-import { resolveLook } from '../src/sim/baseLook.js';
 import { buildingActions } from '../src/sim/buildings.js';
-import { colourGap, toFurColour } from '../src/sim/coatColors.js';
+import { toFurColour } from '../src/sim/coatColors.js';
 import { isCross } from '../src/sim/crossBreed.js';
 import { MAX_MARKS } from '../src/sim/ownMarks.js';
-import { photoLook, readFinding, tintLook } from '../src/sim/photoPet.js';
+import { photoLook, readFinding } from '../src/sim/photoPet.js';
 import { mulberry32 } from '../src/sim/rng.js';
 import { salePrice } from '../src/sim/sale.js';
 import { SPECIES } from '../src/sim/species.js';
@@ -26,7 +25,7 @@ const CREAM = 0xe3c18d;
 
 describe('la réponse du relais', () => {
   it('une race, une robe, deux teintes', () => {
-    expect(readFinding(found())).toEqual({ species: 'dog', mix: ['cocker'], isBreedKnown: true, colorIndex: 0, fur: [0xe3c18d, 0xc4a474], stage: 'adult', marks: [], eyes: null });
+    expect(readFinding(found())).toEqual({ species: 'dog', mix: ['cocker'], isBreedKnown: true, colorIndex: 0, fur: [0xe3c18d, 0xc4a474], hair: null, stage: 'adult', marks: [], eyes: null });
     expect(readFinding(found({ breed2: 'beagle', young: true }))).toMatchObject({ mix: ['cocker', 'beagle'], stage: 'baby' });
   });
 
@@ -36,6 +35,8 @@ describe('la réponse du relais', () => {
     expect(readFinding(found({ colour: 99 })).colorIndex).toBe(0);
     expect(readFinding(found({ breed2: 'cocker' })).mix).toEqual(['cocker']);
     for (const fur of [null, [1], [0xe3c18d, -1], [0xe3c18d, 0x1000000], ['#fff', '#000']]) expect(readFinding(found({ fur })).fur).toBeNull();
+    for (const hair of [undefined, null, '#fff', -1, 0x1000000]) expect(readFinding(found({ hair })).hair).toBeNull();
+    expect(readFinding(found({ species: 'horse', breed: 'shetland', hair: 0 })).hair).toBe(0x141414);
   });
 
   it('ses taches : celles que le jeu sait peindre, les autres sont jetées', () => {
@@ -62,42 +63,7 @@ describe('la réponse du relais', () => {
   });
 });
 
-describe('la vraie couleur sur la robe du jeu', () => {
-  const lookOf = (species, breed, i = 0) => resolveLook(species, breed, i);
-
-  it('une robe unie prend la teinte partout, et garde sa forme et son dessin', () => {
-    const own = lookOf('dog', 'cocker');
-    const tinted = tintLook('dog', own, [CREAM, CREAM]);
-    expect(tinted).toMatchObject({ coat: CREAM, secondary: CREAM, pattern: own.pattern, breed: own.breed, isOwnCoat: true });
-  });
-
-  it('une teinte déjà proche ne change rien', () => {
-    const own = lookOf('dog', 'cocker');
-    expect(tintLook('dog', own, [own.coat + 4, own.coat])).toBe(own);
-    expect(tintLook('dog', own, null)).toBe(own);
-  });
-
-  it('deux teintes contrastées vont chacune à leur place, même données dans l\'autre ordre', () => {
-    const own = lookOf('sheep', 'nez_noir');
-    const [cream, black] = [0xd8cba8, 0x3a3430];
-    for (const fur of [[cream, black], [black, cream]]) {
-      const t = tintLook('sheep', own, fur);
-      expect(colourGap(t.coat, cream), fur.join()).toBeLessThan(35);
-      expect(colourGap(t.secondary, black), fur.join()).toBeLessThan(35);
-    }
-  });
-
-  it('mouton clair à tête claire : la teinte principale est celle de la laine', () => {
-    const [honey, ivory] = [0xd9b382, 0xf5f5dc];
-    expect(tintLook('sheep', lookOf('sheep', 'merinos_australien'), [honey, ivory]).coat).toBe(honey);
-  });
-
-  it('cheval : la deuxième teinte est celle des crins, les balzanes ne changent pas', () => {
-    const own = lookOf('horse', 'shetland', 1);
-    const [brown, flaxen] = [0x3e2723, 0xb99a6b];
-    expect(tintLook('horse', own, [brown, flaxen])).toMatchObject({ coat: brown, mane: flaxen, secondary: own.secondary });
-  });
-
+describe('l\'animal qui arrive', () => {
   it('toutes les races, toutes les robes : une apparence complète', () => {
     for (const [species, { breeds }] of Object.entries(SPECIES)) {
       for (const b of breeds) {
@@ -109,9 +75,7 @@ describe('la vraie couleur sur la robe du jeu', () => {
       }
     }
   });
-});
 
-describe('l\'animal qui arrive', () => {
   const pet = (over = {}) => createAnimal({ species: 'dog', cross: photoLook({ species: 'dog', mix: ['cocker'], fur: [CREAM, CREAM], seed: 3, ...over }), sex: 'f', day: 4, rng: mulberry32(1) });
 
   it('de race : il garde sa race, et sa robe s\'appelle « Comme en vrai »', () => {

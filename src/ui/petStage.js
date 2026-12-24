@@ -4,6 +4,7 @@
 import { h, reducedMotion } from './dom.js';
 import { t } from '../i18n.js';
 import { openPetView } from '../game/petView/openPetView.js';
+import { restSide } from '../game/petView/petSights.js';
 import { thumb } from '../game/thumbScenes.js';
 import { draftAnimal, isSameBody } from '../sim/petDraft.js';
 import { SPECIES } from '../sim/species.js';
@@ -22,7 +23,8 @@ export class PetStage {
     this.photoButton = photo && h('button', {
       class: 'mk-photo is-big', 'aria-label': t('mk_photo'), onClick: () => this.photoButton.classList.toggle('is-big'),
     }, photo, h('span', { class: 'pp-beam', 'aria-hidden': 'true' }));
-    this.el = h('div', { class: 'mk-stage', onPointerdown: () => this.el.classList.add('is-turned') },
+    // (la photo se pose au-dessus de sa queue, jamais sur sa tête)
+    this.el = h('div', { class: `mk-stage${restSide(draft.look.marks) === 'right' ? ' is-facing-right' : ''}`, onPointerdown: () => this.el.classList.add('is-turned') },
       !photo && h('span', { class: 'mk-egg', 'aria-hidden': 'true' }, SPECIES[draft.species].emoji),
       h('p', { class: 'mk-wait', role: 'status' }, t('mk_wait', { g: draft.sex })),
       h('p', { class: 'mk-turn', 'aria-hidden': 'true' }, `👆 ${t('mk_turn', { g: draft.sex })}`),

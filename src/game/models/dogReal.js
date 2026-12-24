@@ -28,6 +28,7 @@ import { dogLocks, dogLockShare } from './dogLocks.js';
 import { freeCardShapes } from './furCards.js';
 import { loadDogRelief, reliefParams } from './dogRelief.js';
 import { lidShape, markLids } from './dogEyes.js';
+import { closedLids } from './dogLids.js';
 import { paintNose } from './dogNose.js';
 import { findClaws, measureFeet, trimClaws } from './dogFeet.js';
 import { DogTongue } from './dogTongue.js';
@@ -810,7 +811,7 @@ function releaseShape(S) {
   const idle = [...shapes.values()].filter((x) => x.users === 0).sort((a, b) => a.idleAt - b.idleAt);
   for (const x of idle.slice(0, Math.max(0, idle.length - SPARE_SHAPES))) {
     shapes.delete(x.key);
-    for (const g of [x.coatGeo, x.eyeGeo, x.earGeo, x.lodCoat, x.lodEye, x.lockCoat, x.lockLod]) g?.dispose();
+    for (const g of [x.coatGeo, x.eyeGeo, x.earGeo, x.lodCoat, x.lodEye, x.shutEye, x.lockCoat, x.lockLod]) g?.dispose();
     freeCardShapes(x.cards);
   }
 }
@@ -1761,6 +1762,7 @@ function shapeFor(base, B) {
     D.nrm = S.coatGeo.attributes.normal.array;
   }
   S.lodEye = S.eyeGeo ? lodGeo(S.eyeGeo, base.prims.eye.lodIndex) : null;
+  S.shutEye = closedLids(base, D.eyePos);
   S.boneBox = emptyBoneBoxes(base.names.length);
   {
     const ga = S.coatGeo.attributes;
@@ -2381,9 +2383,10 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null };
   const coatMesh = new DogMesh(S.coatGeo, coatMat, hb);
   const meshes = [coatMesh];
+  const eyeMat = S.eyeGeo ? coatMaterial(base.prims.eye.material, uniforms, { role: 'keep' }) : null;
   let eyeMesh = null;
   if (S.eyeGeo) {
-    eyeMesh = new DogMesh(S.eyeGeo, coatMaterial(base.prims.eye.material, uniforms, { role: 'keep' }), hb);
+    eyeMesh = new DogMesh(S.eyeGeo, eyeMat, hb);
     meshes.push(eyeMesh);
   }
   if (S.earGeo) meshes.push(new DogMesh(S.earGeo, coatMat, hb));
@@ -2411,6 +2414,14 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     coatMesh.geometry = model.lodLevel ? low : full;
   };
   const grain = { contrast: coatMat.grain.z, relief: uniforms.cReliefK.value.clone() };
+  // Œil ouvert : le globe ; fermé : ses paupières de poil (dogLids.js).
+  let isShut = false;
+  const lookOut = () => {
+    if (!eyeMesh) return;
+    const open = model.lodLevel ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
+    eyeMesh.geometry = isShut ? S.shutEye : open;
+    eyeMesh.material = isShut ? coatMat : eyeMat;
+  };
   const dressFur = () => {
     model.cards?.dispose();
     model.cards = isCloseUp ? makeDogCards({
@@ -2491,6 +2502,11 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     bone,
     coatMesh,
     eyeMesh,
+    shutEyes: (on) => {
+      if (on === isShut) return;
+      isShut = on;
+      lookOut();
+    },
     shells,
     uniforms,
     coatPlan: plan,
@@ -2542,7 +2558,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
     if (l === model.lodLevel) return;
     model.lodLevel = l;
     wearCoat();
-    if (eyeMesh) eyeMesh.geometry = l ? S.lodEye ?? S.eyeGeo : S.eyeGeo;
+    lookOut();
   };
   wearCoat();
   // Gros plan des soins (src/game/care/stage.js buildDouble) : plus de couches de poil, et quelques-unes en qualité
@@ -2598,6 +2614,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   model.dispose = () => {
     if (disposed) return;
     disposed = true;
+    model.shutEyes(false); // (la matière de l'œil est libérée avec l'arbre)
     model.anim.dispose();
     shells.dispose();
     model.cards?.dispose();
@@ -3654,7 +3671,7 @@ class RealDogAnim {
     this.headOff = head ? this.look.y * 0.5 - 0.12 * (st.pull ?? 0) : 0;
     // Chien de troupeau : tête basse, encolure tendue (« l'œil »).
     if (st.herd && moving) this.turn(neck, AX, 0.3);
-    // Clignement des yeux (shiba : paupières ; jack : globe aplati) ; yeux clos endormi.
+    // Clignement des yeux (shiba : paupières ; jack : dogLids.js) ; yeux clos endormi.
     this.blinkT -= dt;
     if (this.blinkT <= 0) {
       this.blink = 1;
@@ -3668,7 +3685,7 @@ class RealDogAnim {
       const up = b.name.startsWith('lidU');
       this.turn(b, AX, (up ? LID_SHUT.upper : LID_SHUT.lower) * closed);
     }
-    if (md.kind === 'jack') for (const e of this.eyes) e.scale.set(1, 1 - 0.85 * closed, 1);
+    if (md.kind === 'jack') md.shutEyes(closed > 0.5);
     // Oreilles : elles bougent vers ce qu'il écoute, se couchent quand il est triste ou endormi, se dressent au jeu.
     // Tête basse (renifler, manger, boire, dormir) : l'oreille tombante continue de pendre vers le sol au lieu de se
     // rabattre sur l'œil avec la tête ; l'oreille droite ne pointe plus à l'horizontale vers l'avant (moins redressée).

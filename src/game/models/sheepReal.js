@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { isGrazeStepping, isGrazingOn } from '../herdRhythm.js';
 import { horseView } from './horseReal.js';
 import { sheepBuild, sheepFleece, shornWeight } from '../../sim/sheepLook.js';
 import { LONG_SKIRT, makeSheepUniforms, puffAt, setSheepCoat, sheepMaterial, hornMaterial, hornDepthMaterial } from './sheepCoat.js';
@@ -27,6 +28,8 @@ import { lockCards, sowSkin, spreadLocks, lockMaterial, makeLockUniforms, lockHa
 import { hoofCenters } from './ruminantHooves.js';
 import { addRuminantEyes } from './ruminantEyes.js';
 import { ruminantLookUniforms, vertexOcclusion } from './ruminantLook.js';
+import { GrazeNeck } from './grazeWalk.js';
+import { IdleGestures } from './idleGestures.js';
 import { GO_HOLD, restSeedOf, risingToGo } from './ruminantRest.js';
 import { FUR_SHELL_DIST, furShellCount, makeFurUniforms } from './furShells.js';
 import { holdShape, releaseShape } from './shapeCache.js';
@@ -1912,6 +1915,14 @@ export class RealSheepAnim {
     setLockFloor(md.lockUniforms, md);
   }
 
+  /** Avancer en broutant (st.grazeWalk) : l'encolure du clip qui broute sur les membres du pas (grazeWalk.js). */
+  lowerNeck(dt, st) {
+    const on = !!st.grazeWalk && !!st.moving;
+    if (!on && !this.grazeNeck) return;
+    this.grazeNeck ??= new GrazeNeck(this.mixer, this.actions.graze.getClip(), /^(neck|head|jaw)/);
+    this.grazeNeck.update(dt, on, this.w.graze);
+  }
+
   /**
    * Une image. st : { v (m/s, mouton de taille 1), moving, size, posture ('stand' | 'lie' | 'sleep'), action ('graze' |
    * 'eat' | 'nurse' | 'play' | null), play (gambade en courant : agneau), bleat (il bêle), ruminate, sad, herd, look
@@ -2032,6 +2043,7 @@ export class RealSheepAnim {
     // (vitesse de lecture de l'allure en tête : footLock efface ses corrections d'autant plus vite — l'agneau fait
     // presque deux fois plus de pas que le mouton à la même vitesse, la correction restait au poser suivant)
     this.leadRate = st.moving && this.lead ? Math.abs(this.actions[this.lead]?.timeScale ?? 1) : 1;
+    this.lowerNeck(dt, st);
     this.mixer.update(dt);
     this.savePose();
     this.applyShift();
@@ -2130,6 +2142,9 @@ export class RealSheepAnim {
       // (earFwd : oreilles portées vers l'avant — la chèvre, dont l'oreille du modèle se dresse à la verticale)
       this.turn(e, AX, (B.earFwd ?? 0) + Math.sin(t * 1.1 + i) * 0.04 - flick * 0.15);
     }
+    // S'ébrouer, écouter, chasser une mouche sur son flanc, flairer l'herbe (idleGestures.js ; pas un petit : sa bouche le
+    // mène à la mamelle, un geste de tête le poussait dans sa mère).
+    if (!still && md.stage !== 'baby') (this.live ??= new IdleGestures()).apply(this, dt, free && !moving && !st.sad && !st.look);
     // Queue : frétille en broutant, en mangeant et en tétant.
     const tb = md.tail;
     if (tb) {
@@ -2798,8 +2813,9 @@ export function animateRealSheep(e, dt, sad) {
     e.heading += diff * Math.min(1, dt * 3);
     e.root.rotation.y = e.heading;
   } else if (idle && (lamb || e.stage === 'young') && Math.sin(t * 0.37 + e.restSeed * 1.3) > 0.82) action = 'play';
-  else if (idle && Math.sin(t * 0.3 + (e.phase ?? 0)) > 0.0) action = 'graze';
+  else if (idle && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > 0.0)) action = 'graze';
   st.action = action;
+  st.grazeWalk = isGrazeStepping(e);
   // (en se glissant à sa place pour téter, il marche : sabots posés, pas glissés)
   if (nurseV > 0.06) {
     st.moving = true;
@@ -2811,9 +2827,12 @@ export function animateRealSheep(e, dt, sad) {
   anim.spokeSeen = e.spokeAt;
   // Regard : le joueur proche, dans le repère du mouton.
   st.look = null;
-  if (e.playerAt && e.distPlayer < 5 && !e.scripted) {
+  // (ou la copine qu'il renifle)
+  const friend = e.state === 'groom' && e.partner ? e.partner.position : null;
+  if (friend || (e.playerAt && e.distPlayer < 6 && !e.scripted)) {
     _iv.copy(e.root.matrixWorld).invert();
-    st.look = (st.lookV ??= V()).copy(e.playerAt).setY(e.playerAt.y + 1.1).applyMatrix4(_iv);
+    st.look = (st.lookV ??= V()).copy(friend ?? e.playerAt);
+    st.look.setY(st.look.y + (friend ? 0.6 : 1.1)).applyMatrix4(_iv);
   }
   if (anim.noLockFor > 0) anim.noLockFor -= dt;
   st.noLock = !!e.scripted || anim.noLockFor > 0;

@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 
+import { giveLid } from './eyeBlink.js';
 import { softenAlbedo } from './ruminantLook.js';
 
 const TURNS = 14;
@@ -156,7 +157,8 @@ export function ruminantEyeMaterial(coat, iris = 0xa8854a) {
 export function addRuminantEyes({ eyeBall, shape, headBone, headInverse, coat, iris }) {
   if (!eyeBall) return null;
   shape.eyeGeo ??= ruminantEyeGeometry([eyeBall[0], eyeBall[1] + shape.rise, ...eyeBall.slice(2)]);
-  const eyes = new THREE.Mesh(shape.eyeGeo, ruminantEyeMaterial(coat, iris));
+  const span = new THREE.Vector2(eyeBall[1] + shape.rise, eyeBall[6]);
+  const eyes = new THREE.Mesh(shape.eyeGeo, giveLid(ruminantEyeMaterial(coat, iris), { coat, span, mask: 'eGlobe' }));
   eyes.name = 'ruminant_eyes';
   eyes.receiveShadow = false;
   headInverse.decompose(eyes.position, eyes.quaternion, eyes.scale);

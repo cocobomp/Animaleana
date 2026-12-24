@@ -18,14 +18,17 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { isGrazeStepping, isGrazingOn } from '../herdRhythm.js';
 import { horseBuild, horseBreedOf, foalBuild, horseCoatTraits, horseSocks } from '../../sim/horseLook.js';
 import { riderListen } from '../../sim/rideViews.js'; // 👂 il écoute son cavalier
 import { FINE_PASSES, FINE_PASSES_LOW, fineCoat } from './horseFine.js';
 import { EAR_SIZE, headSculpt } from './horseSculpt.js';
+import { GrazeNeck } from './grazeWalk.js'; // brouter en avançant
 import { HorseIdle } from './horseIdle.js'; // il te regarde, s'ébroue, se gratte
 import { HorseSteps, leanInTurn } from './horseSteps.js'; // sabots tenus au sol dans les virages
 import { naturalCoat } from './horseCoatNatural.js';
 import { coatMaterial, roanBase, PART, foreLock, FORE_MASS_W, FORE_PINCH } from './horseCoat.js';
+import { HORSE_SKIN_SHARE, giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
 import { freeHorseCards, makeHorseCards } from './horseCards.js';
@@ -4247,7 +4250,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   // plus les cartes de crins de ce cheval et l'équipement lié au squelette (skinGear).
   const hb = { box: new THREE.Box3(), sphere: new THREE.Sphere(), boneBox: S.boneBox.slice(), skeleton, meshes: [], anim: null };
   const coat = new HorseMesh(S.coatGeo, coatMat, hb);
-  const eyes = new HorseMesh(S.eyeGeo, eyeMaterial(), hb);
+  const eyes = new HorseMesh(S.eyeGeo, giveLid(eyeMaterial(), { coat: look.coat ?? 0x5a4236, geo: S.eyeGeo, skin: HORSE_SKIN_SHARE }), hb);
   const hairSway = { value: 0 };
   // (courbure des crins par la vitesse et le fouet de la queue : RealHorseAnim.hairSprings)
   const hairDrag = { tail: { value: V() }, mane: { value: V() }, up: { value: V(0, 1, 0) }, bounce: { value: new THREE.Vector2() } };
@@ -5411,6 +5414,7 @@ class RealHorseAnim {
     }
     if (lead && leadW > 0.3) this.leadName = lead;
     this.stretchGallop(st);
+    if (st.grazeWalk || this.grazeNeck) (this.grazeNeck ??= new GrazeNeck(this.mixer, this.actions.eat.getClip(), /^(gNeck|gHead)/)).update(dt, !!st.grazeWalk, this.w.eat);
     this.mixer.update(dt);
     this.savePose();
     this.overlay(dt, st, graze);
@@ -6169,7 +6173,7 @@ export function animateRealHorse(e, dt, sad) {
   e.grazeSeed ??= Math.random() * 10;
   // (pas pendant une séance qui le guide, spectacle, toilettage… : il attend tête haute)
   // (ni quand il regarde le joueur depuis son box : AnimalEntity.attending)
-  const grazing = (e.state === 'idle' && !e.sleeping && !e.herdCtrl && !e.ridden && !e.scripted && !e.attending && Math.sin(t * 0.3 + e.grazeSeed) > 0.2)
+  const grazing = (e.state === 'idle' && !e.sleeping && !e.herdCtrl && !e.ridden && !e.scripted && !e.attending && (isGrazingOn(e) || Math.sin(t * 0.3 + e.grazeSeed) > 0.2))
     || !!e.rideGraze; // (monté, il s'est arrêté pour brouter : Player.rideStep)
   // (tête à l'herbe ou à la mangeoire : lissé, elle descend et remonte en douceur)
   e.grazeAmt = (e.grazeAmt ?? 0) + ((grazing ? 1 : 0) - (e.grazeAmt ?? 0)) * Math.min(1, dt * 1.2);
@@ -6187,6 +6191,7 @@ export function animateRealHorse(e, dt, sad) {
   st.ridden = !!e.ridden; // (monté : il écoute son cavalier, src/sim/rideViews.js riderListen)
   st.near = (e.distPlayer ?? 99) < 9;
   st.graze = e.grazeAmt;
+  st.grazeWalk = moving && isGrazeStepping(e);
   st.feeder = e.feedAmt;
   st.turn = turn;
   st.fat = 1 + (w - 50) / 50 * 0.18;

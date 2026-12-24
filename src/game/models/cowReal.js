@@ -26,10 +26,12 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { isGrazeStepping, isGrazingOn } from '../herdRhythm.js';
 import { horseView } from './horseReal.js';
 import { cowBuild, cowUdderFill, cowUdderScale, cowModelKind } from '../../sim/cowLook.js';
 import { makeCowCards } from './cowCards.js';
 import { makeCowUniforms, setCowCoat, cowMaterial, cowEyeMaterial } from './cowCoat.js';
+import { giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet, wetStamp } from './wetCoat.js';
 import { lockCards, spreadLocks, lockMaterial, makeLockUniforms, lockHash, setLockFloor } from './ruminantHair.js';
@@ -919,7 +921,7 @@ export function buildRealCowModel(look, breedId = null, gltf = null) {
   // Yeux de la vache (primitive à part, même squelette).
   let eyes = null;
   if (S.eyeGeo) {
-    eyes = new SheepMesh(S.eyeGeo, cowEyeMaterial(base.eye.material), hb);
+    eyes = new SheepMesh(S.eyeGeo, giveLid(cowEyeMaterial(base.eye.material), { coat: B.colors.base, geo: S.eyeGeo }), hb);
     eyes.name = 'cow_eyes';
     eyes.bind(skeleton, new THREE.Matrix4());
     eyes.castShadow = false;
@@ -1508,6 +1510,7 @@ export class RealCowAnim extends RealSheepAnim {
     if (lead && leadW > 0.3) this.lead = lead;
     // (vitesse de lecture de l'allure en tête : footLock efface ses corrections d'autant plus vite)
     this.leadRate = st.moving && this.lead ? Math.abs(this.actions[this.lead]?.timeScale ?? 1) : 1;
+    this.lowerNeck(dt, st);
     this.mixer.update(dt);
     this.savePose();
     this.applyShift();
@@ -1722,8 +1725,9 @@ export function animateRealCow(e, dt, sad) {
     // (deux vaches se lèchent l'encolure : la tête tournée vers la copine)
     action = 'groom';
   } else if (idle && (calf || e.stage === 'young') && Math.sin(t * 0.35 + e.restSeed * 1.3) > 0.8) action = 'play';
-  else if (idle && Math.sin(t * 0.27 + (e.phase ?? 0)) > -0.15) action = 'graze';
+  else if (idle && (isGrazingOn(e) || Math.sin(t * 0.27 + (e.phase ?? 0)) > -0.15)) action = 'graze';
   st.action = action;
+  st.grazeWalk = isGrazeStepping(e);
   if (nurseV > 0.06) {
     st.moving = true;
     st.v = Math.max(st.v, nurseV / Math.max(0.15, scale));

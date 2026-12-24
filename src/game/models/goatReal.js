@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { getModel } from '../assets.js';
 import { gfx } from '../gfx.js';
+import { isGrazeStepping, isGrazingOn } from '../herdRhythm.js';
 import { horseView } from './horseReal.js';
 import { goatBuild, goatUdderFill, udderScale } from '../../sim/goatLook.js';
 import { makeGoatCards } from './goatCards.js';
@@ -997,6 +998,7 @@ export class RealGoatAnim extends RealSheepAnim {
     if (lead && leadW > 0.3) this.lead = lead;
     // (vitesse de lecture de l'allure en tête : footLock efface ses corrections d'autant plus vite, voir le mouton)
     this.leadRate = st.moving && this.lead ? Math.abs(this.actions[this.lead]?.timeScale ?? 1) : 1;
+    this.lowerNeck(dt, st);
     this.mixer.update(dt);
     this.savePose();
     this.applyShift();
@@ -1475,8 +1477,9 @@ export function animateRealGoat(e, dt, sad) {
     const pd = Math.hypot(e.partner.position.x - e.root.position.x, e.partner.position.z - e.root.position.z);
     if (pd < 2.4 * Math.max(0.6, scale) && Math.sin(t * 1.9 + e.restSeed) > 0.93) st.butt = true;
   } else if (idle && !br && (kid || e.stage === 'young') && Math.sin(t * 0.37 + e.restSeed * 1.3) > 0.8) action = 'play';
-  else if (idle && !br && Math.sin(t * 0.3 + (e.phase ?? 0)) > -0.1) action = 'graze';
+  else if (idle && !br && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > -0.1)) action = 'graze';
   st.action = action;
+  st.grazeWalk = isGrazeStepping(e);
   if (nurseV > 0.06) {
     st.moving = true;
     st.v = Math.max(st.v, nurseV / Math.max(0.15, scale));

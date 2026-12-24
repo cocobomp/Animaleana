@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHARP_RATIO, SLOW_KEY } from '../src/game/pixelBudget.js';
 import { keepLevel, phoneDetail } from '../src/game/phoneDetail.js';
 import { PhoneSharpness } from '../src/game/phoneSharpness.js';
-import { FULL_SCENERY, SHARP_RATIOS } from '../src/game/sceneryDetail.js';
+import { FULL_SCENERY, RICH_SHARES, SHARP_RATIOS } from '../src/game/sceneryDetail.js';
 import { slowGames } from '../src/game/slowGames.js';
 
 const SETUP = { ratio: SHARP_RATIO, msaa: true, budget: true };
@@ -24,8 +24,9 @@ function openGame({ setup = SETUP, isNotedSlow = false, cadence = 16.7 } = {}) {
     ratio: setup.ratio,
     getPixelRatio() { return this.ratio; },
     setPixelRatio(r) { this.ratio = r; },
+    getContext: () => ({ readPixels: () => {} }),
   };
-  const world = { detail: phoneDetail(3), matchPixelRatio: vi.fn() };
+  const world = { detail: phoneDetail(3), matchPixelRatio: vi.fn(), matchDetail: vi.fn() };
   const sharpness = new PhoneSharpness({ renderer, world, setup, isNotedSlow });
   for (let i = 0; i < 20; i++) sharpness.rest(i * cadence);
   sharpness.begin();
@@ -40,7 +41,14 @@ function openGame({ setup = SETUP, isNotedSlow = false, cadence = 16.7 } = {}) {
     }
     return isTooSlow;
   };
-  return { renderer, world, play };
+  /** L'essai derrière le voile, où une image coûte workMs(ratio). */
+  const tryOut = (workMs) => {
+    let clock = 0;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    sharpness.tryOut(() => { clock += workMs(renderer.ratio); });
+    spy.mockRestore();
+  };
+  return { renderer, world, play, tryOut };
 }
 const always = (ms) => () => ms;
 
@@ -64,6 +72,34 @@ describe('netteté sur téléphone', () => {
     const seen = new Set();
     for (let i = 0; i < 30; i++) { play(2, cost); seen.add(renderer.ratio); }
     expect([...seen]).toEqual([1.5]);
+  });
+
+  it('un téléphone récent montre ce qu\'il sait faire : la ferme s\'ouvre tout de suite à son meilleur palier', () => {
+    const first = openGame();
+    first.tryOut(always(6));
+    expect(first.renderer.ratio).toBe(SHARPEST);
+    expect(first.world.detail.share).toBe(RICH_SHARES.at(-1));
+    expect(first.world.matchDetail).toHaveBeenCalled();
+    expect(openGame().renderer.ratio).toBe(SHARPEST);
+  });
+
+  it('un téléphone modeste repart du bas, surveillé ; un téléphone connu ne refait pas l\'essai', () => {
+    const slow = openGame();
+    const start = slow.world.detail.level;
+    slow.tryOut(always(40));
+    expect(slow.world.detail.level).toBe(start);
+    expect(slow.renderer.ratio).toBe(SHARP_RATIO);
+    expect(slow.play(20, always(40))).toBe(true);
+    keepLevel(2);
+    const known = openGame();
+    known.tryOut(always(2));
+    expect(known.world.detail.level).toBe(2);
+  });
+
+  it('bridé pour sa batterie, l\'essai ne dépasse pas le décor complet', () => {
+    const { renderer, world, tryOut } = openGame({ cadence: 33.3 });
+    tryOut(always(6));
+    expect([world.detail.level, renderer.ratio]).toEqual([FULL_SCENERY, SHARP_RATIO]);
   });
 
   it('reprend le palier retenu par l\'ancienne version, à la même finesse', () => {
@@ -110,8 +146,9 @@ describe('netteté sur téléphone', () => {
 
   it('« Économie » choisi dans les réglages : l\'image et le décor restent au minimum', () => {
     store.set('animaleana.quality', 'low');
-    const { renderer, world, play } = openGame();
+    const { renderer, world, play, tryOut } = openGame();
     const { level } = world.detail;
+    tryOut(always(2));
     play(60, always(16.7));
     expect([world.detail.level, renderer.ratio]).toEqual([level, SHARP_RATIO]);
   });

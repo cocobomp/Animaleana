@@ -17,6 +17,7 @@ import { REAL_COW_KEY, REAL_BULL_KEY, realCowBase } from './models/cowReal.js'; 
 import { hairTexture } from './models/horseHair.js';
 import { PhoneSharpness } from './phoneSharpness.js'; // netteté de l'image réglée sur le téléphone
 import { renderSetup, PixelBudget, SLOW_KEY, HIGH_SLOW_KEY, HIGH_SLOW_GAMES, slowHighGames } from './pixelBudget.js'; // définition et anticrénelage selon la qualité
+import { mirrorWaters } from './planarWater.js'; // 💧
 import { SLOW_GAMES, slowGames } from './slowGames.js';
 import { createRenderer, readQuality, watchContext, POWER_PREFERENCE, QUALITY_KEY } from './webgl.js'; // WebGL 2, contexte perdu, qualité de départ
 import { APP } from '../native/platform.js'; // 📱 l'appli des stores
@@ -269,6 +270,7 @@ export class Game {
     this.world = new World(this.scene, this.quality);
     if (setup.shadows === false) this.world.sun.castShadow = false; // (📱 qualité haute déjà trouvée trop lente)
     this.world.setRenderer(renderer);
+    mirrorWaters(this); // 💧
     // (un animal qui arrive en pleine partie se montre quand ses matières sont prêtes : l'image ne se fige pas)
     this.warmer = new ObjectWarmer({ renderer, scene: this.scene, camera: this.camera, target: () => this.finish?.sceneTarget ?? null });
     this.world.warmModel = (object) => (this.running && !this.warming ? this.warmer.warm(object) : null);

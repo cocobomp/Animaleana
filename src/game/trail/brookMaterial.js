@@ -9,7 +9,7 @@ import { GROUND_TEX, sharedTexture } from '../textureAssets.js';
 import { terrainDetail, waterNormalTexture } from '../textures.js';
 
 const SHINE = { high: 0.09, low: 0.15 }; // (rugosité de l'eau ; plus lisse, elle scintillerait sur un petit écran)
-const FROST = 0.62; // (part de gel d'un hiver sans neige)
+const FROST = 0.78; // (part de gel d'un hiver sans neige)
 const RIPPLES = 6; // (les derniers sabots posés dans l'eau)
 const LONG_AGO = -99;
 
@@ -69,13 +69,14 @@ float streak = texture2D(tGrain, vec2(vRun.x * 0.42, vRun.y * 0.05 - gTime * 0.0
 float fleck = texture2D(tGrain, vec2(vRun.x * 1.1, vRun.y * 0.3 - gTime * 0.26)).g;
 gFoam = smoothstep(0.55, 0.7, streak * 0.62 + fleck * 0.42 + vLook.z * 0.03) * 0.6 * gWater;
 stones = mix(stones, vec3(0.74, 0.8, 0.81), gFoam);
-// La glace gagne depuis les bords ; au gué, les sabots l'ont cassée.
+// La glace gagne depuis les bords et laisse un filet d'eau au milieu ; au gué, les sabots l'ont cassée.
 float cold = max(uCold, gSnow);
-float freeze = cold * 0.2 - depth * (1.0 + vLook.z * 1.6) + (grain.g - 0.5) * 0.1;
+float freeze = cold * 0.16 - depth * (1.0 + vLook.z * 1.6) + (grain.g - 0.5) * 0.1;
 gIce = gWater * smoothstep(0.0, 0.016, freeze) * step(0.01, cold);
 float crack = 1.0 - smoothstep(0.0, 0.03, abs(texture2D(tGrain, vAt.xz * 0.13 + 0.4).g - 0.47));
 vec3 ice = mix(vec3(0.24, 0.28, 0.29), vec3(0.46, 0.5, 0.51), smoothstep(0.3, 0.7, grain.b)) + crack * 0.12;
-ice = mix(ice, ${SNOW_WHITE}, smoothstep(0.62, 0.42, grain.r - gSnow * 0.5 + 0.5) * smoothstep(0.15, 0.4, gSnow));
+float drift = smoothstep(0.62, 0.42, grain.r - gSnow * 0.5 + 0.5) * smoothstep(0.15, 0.4, gSnow);
+ice = mix(ice, ${SNOW_WHITE}, drift * (1.0 - smoothstep(0.03, 0.12, depth) * 0.75));
 stones = mix(stones, ice, gIce);
 // Les berges se perdent dans l'herbe, caillou par caillou ; sous la neige, on ne les voit plus.
 float shore = smoothstep(-0.27, -0.07, wet) * (1.0 - smoothstep(0.1, 0.4, gSnow) * (1.0 - gWater));
@@ -98,7 +99,7 @@ export function brookMaterial(isCold) {
   const hoofs = Array.from({ length: RIPPLES }, () => new THREE.Vector3(0, 0, LONG_AGO));
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      gTime: gfx.time, gSnow: gfx.snow, uCold: { value: isCold ? FROST : 0 }, uHoofs: { value: hoofs }, tWaves: { value: waterNormalTexture() }, tGrain: { value: terrainDetail() },
+      gTime: gfx.time, gSnow: gfx.snowTop, uCold: { value: isCold ? FROST : 0 }, uHoofs: { value: hoofs }, tWaves: { value: waterNormalTexture() }, tGrain: { value: terrainDetail() },
       tPebbles: { value: sharedTexture(GROUND_TEX.gravel.file) ?? terrainDetail() },
     });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERTEX_HEAD).replace('#include <begin_vertex>', VERTEX_BODY);

@@ -7,8 +7,8 @@
 // - de grandes plages (20 à 40 cm) et des muscles à peine bosselés ;
 // - des blancs retenus, crème, rosés dessous, jamais plats ; un dos plus soutenu, un ventre plus terne ; un peu de
 //   poussière au bas des membres ;
-// - un contour duveteux : le bord de la silhouette est percé de brins (couverture alpha de l'anticrénelage, aucun
-//   maillage ni appel de dessin en plus), la peau gonflée d'autant.
+// - un contour duveteux : la peau gonfle par touffes, plus ou moins ; sur ordinateur, le bord de la silhouette est aussi
+//   percé de brins (couverture alpha de l'anticrénelage). Aucun maillage ni appel de dessin en plus.
 // Tout vient d'une seule petite texture 3D qui se répète (bruit lu à la position de repos, avec ses mipmaps : rien ne
 // scintille), lue deux fois par pixel.
 
@@ -25,8 +25,8 @@ import { farNoiseTexture } from './farNoise.js';
  */
 export const FAR_COATS = {
   horse: { tuft: 0.034, long: 0.74, relief: 0.0008, muscle: 0.003, fringe: 0, puff: 0, tint: 0.06, patch: 0.08, white: 0.04 },
-  cow: { tuft: 0.036, long: 0.68, relief: 0.0024, muscle: 0.013, fringe: 0.18, puff: 0.003, tint: 0.15, patch: 0.09, white: 0.08 },
-  goat: { tuft: 0.03, long: 0.7, relief: 0.0032, muscle: 0.006, fringe: 0.2, puff: 0.005, tint: 0.15, patch: 0.09, white: 0.08 },
+  cow: { tuft: 0.036, long: 0.68, relief: 0.0024, muscle: 0.013, fringe: 0, puff: 0.003, tint: 0.15, patch: 0.09, white: 0.08 },
+  goat: { tuft: 0.03, long: 0.7, relief: 0.0032, muscle: 0.006, fringe: 0, puff: 0.005, tint: 0.15, patch: 0.09, white: 0.08 },
   sheep: { tuft: 0.05, long: 0.15, relief: 0.011, muscle: 0.012, fringe: 0.22, puff: 0.012, tint: 0.16, patch: 0.12, white: 0.1, isCurly: true },
   dog: { tuft: 0.024, long: 0.66, relief: 0.0026, muscle: 0.004, fringe: 0.32, puff: 0.006, tint: 0.16, patch: 0.09, white: 0.08 },
   curly: { tuft: 0.03, long: 0.1, relief: 0.006, muscle: 0.003, fringe: 0.3, puff: 0.007, tint: 0.2, patch: 0.08, white: 0.08, isCurly: true },
@@ -44,6 +44,8 @@ const PUFF_FULL = 5;
 /** Part de la largeur d'une plage par rapport à une touffe, et d'un brin du contour. */
 const PATCH = 6;
 const STRAND = 0.75;
+/** Finesse des touffes qui gonflent le contour, par rapport à celles de la robe (les sommets sont écartés de 2 à 4 cm). */
+const LUMP = 0.5;
 
 /** Teintes communes à toutes les robes : x rose du dessous, y poussière des membres, z dos plus soutenu, w ventre plus terne. */
 export const farTone = { value: new THREE.Vector4(0.75, 0.34, 0.16, 0.2) };
@@ -64,28 +66,34 @@ export function farUniforms(species) {
   return uniformsBySpecies.get(species);
 }
 
-/** Contour percé de brins : seulement si l'image est anticrénelée (la couverture alpha n'existe pas sans elle). */
-export const hasFringe = (quality = gfx.quality, msaa = gfx.msaa) => msaa || quality === 'high';
+/**
+ * Contour percé de brins : sur ordinateur seulement. Une matière percée ne profite plus du tri de la carte graphique :
+ * mesuré, un chien de près coûte trois fois plus à dessiner, trop pour un téléphone.
+ */
+export const hasFringe = (quality = gfx.quality) => quality === 'high';
 
 /**
- * Prépare une matière de robe au contour percé de brins. L'envers de la peau est peint aussi (de loin seulement) : entre
- * deux brins, dans un pli ou au bord, on voit du poil, pas le pré derrière la bête. Renvoie mat.
+ * Prépare une matière de robe au contour percé de brins (bêtes poilues et petites : chien, chat, lapin, mouton).
+ * Renvoie mat.
  */
 export function withFringe(mat) {
   if (!hasFringe()) return mat;
-  if (mat.side === THREE.FrontSide) {
-    mat.side = THREE.DoubleSide;
-    mat.shadowSide = THREE.BackSide; // (celui d'une matière à une face : rien ne change dans les ombres)
-  }
   mat.alphaToCoverage = true;
   return keepFrameAlpha(mat);
 }
 
 const VERT_PARS = /* glsl */ `
+uniform highp sampler3D fcTex;
+uniform vec4 fcSize;
 uniform vec4 fcForm;`;
 
+// (le gonflement suit de grosses touffes : la silhouette n'est plus lisse comme un ballon)
 const vertPuff = (mask) => /* glsl */ `
-transformed += normal * (fcForm.w * clamp(${mask}, 0.0, 1.0) * smoothstep(${PUFF_FROM.toFixed(1)}, ${PUFF_FULL.toFixed(1)}, length(modelViewMatrix[3].xyz)));`;
+float fcAway = smoothstep(${PUFF_FROM.toFixed(1)}, ${PUFF_FULL.toFixed(1)}, length(modelViewMatrix[3].xyz));
+if (fcAway > 0.0) {
+  float fcTuft = textureLod(fcTex, position * fcSize.x * ${LUMP.toFixed(2)}, 0.0).x;
+  transformed += normal * (fcForm.w * clamp(${mask}, 0.0, 1.0) * fcAway * mix(-0.4, 2.4, fcTuft));
+}`;
 
 const FRAG_PARS = /* glsl */ `
 uniform highp sampler3D fcTex;
@@ -139,25 +147,29 @@ void fcKnee(inout vec3 c) {
 // Relief des touffes et des muscles : la normale penche selon la pente de leur hauteur (comme une bumpMap).
 const BUMP_F = /* glsl */ `
 {
-  float fcH = fcFar * fcBody.x * (fcForm.x * mix(fcA.x, fcA.z, fcLook.w) + fcForm.y * fcB.x);
+  float fcH = fcForm.x * mix(fcA.x, fcA.z, fcLook.w) + fcForm.y * fcB.x;
   vec2 fcD = vec2(dFdx(fcH), dFdy(fcH));
-  // (rien là où la peau tourne le dos à la caméra : la lumière du bord reste douce)
-  float fcFace = smoothstep(0.1, 0.4, dot(normal, normalize(vViewPosition)));
   vec3 fcX = dFdx(-vViewPosition);
   vec3 fcY = dFdy(-vViewPosition);
+  // (rien là où la peau, ou le triangle qui la porte, tourne le dos à la caméra : la lumière du bord reste douce)
+  vec3 fcSee = normalize(vViewPosition);
+  float fcFace = fcFar * clamp(fcBody.x, 0.0, 1.0) * smoothstep(0.1, 0.4, min(dot(normal, fcSee), abs(dot(normalize(cross(fcX, fcY)), fcSee))));
   vec3 fcR1 = cross(fcY, normal);
   vec3 fcR2 = cross(normal, fcX);
   float fcDet = dot(fcX, fcR1);
-  // (pente bornée : à cheval sur un pli — paupière, naseau —, les dérivées s'emballent et le pixel devenait blanc)
+  // (pente bornée, et nulle si elle s'emballe : à cheval sur un pli — paupière, naseau, jarret —, le pixel devenait blanc)
   vec3 fcG = (fcD.x * fcR1 + fcD.y * fcR2) * sign(fcDet) / max(abs(fcDet), 1e-9);
-  normal = normalize(normal - fcG * min(1.0, 0.55 / max(length(fcG), 1e-5)) * fcFace);
-  // (envers, vu entre les brins du contour : éclairé comme l'endroit voisin — sa normale ramenée de profil —, sinon un
-  // liseré noir sur le dos et des points blancs sous le ventre)
+  float fcSlope = max(length(fcG), 1e-5);
+  normal = normalize(normal - fcG * min(1.0, 0.55 / fcSlope) * (1.0 - smoothstep(0.6, 1.2, fcSlope)) * fcFace);
+  // (envers de la laine, vu entre les brins du contour : éclairé comme l'endroit voisin — sa normale ramenée de profil —,
+  // sinon un liseré noir sur le dos et des points blancs sous le ventre)
+  #ifdef DOUBLE_SIDED
   if (!gl_FrontFacing && fcBody.x * fcEdge > 0.02) {
     vec3 fcEye = normalize(vViewPosition);
     normal = normalize(-normal + fcEye * (0.12 + dot(normal, fcEye)));
     diffuseColor.rgb *= 0.8;
   }
+  #endif
 }`;
 
 // Contour duveteux : là où la peau tourne le dos à la caméra, des brins plus ou moins longs. (Lecture à niveau choisi :
@@ -174,7 +186,9 @@ const FRINGE_F = /* glsl */ `
 {
   // (négatif au-delà du vrai bord, là où un triangle du maillage dépasse encore : rien, sinon un fil décollé)
   float fcNv = dot(normalize(vNormal), normalize(vViewPosition)) * (gl_FrontFacing ? 1.0 : -1.0);
-  float fcW = fcForm.z * fcFar * fcBody.x * fcEdge;
+  // (là où la peau se creuse — un pli, l'aine, l'aisselle —, aucun brin : le trou montrerait le pré à travers la bête)
+  float fcRound = dot(dFdx(vNormal), dFdx(-vViewPosition)) + dot(dFdy(vNormal), dFdy(-vViewPosition));
+  float fcW = fcForm.z * fcFar * fcBody.x * fcEdge * step(0.0, fcRound);
   // (l'envers s'arrête un peu avant le bord : les brins y restent à jour ; dans un pli, il bouche le trou)
   float fcCov = gl_FrontFacing ? fcCover(fcNv, fcW) : smoothstep(0.9, 1.4, fcNv / max(fcW, 1e-4));
   if (fcCov < 0.05) discard;
@@ -187,25 +201,17 @@ const FRINGE_F = /* glsl */ `
 }
 #endif`;
 
-// Envers de la peau : rien de près, où aucun brin n'est percé (sans quoi il serait peint pour rien).
-const innerF = (rest) => /* glsl */ `
-#ifdef ALPHA_TO_COVERAGE
-if (!gl_FrontFacing && min(length(dFdx(${rest})), length(dFdy(${rest}))) < ${PIXEL[0]}) discard;
-#endif`;
-
 /**
  * Ajoute la robe de loin au shader d'une matière de robe, dans onBeforeCompile, après les retouches de l'espèce : sa robe
  * appelle fcRead et pose fcBody. opts : species ; puff, part gonflée d'un sommet (GLSL, attributs de l'espèce) ; slot,
- * endroit du fragment shader où peindre ; rest, position de repos (GLSL) : l'envers de la peau n'est
- * alors peint que de loin — sans elle, toujours (oreilles ouvertes des vaches, des moutons et des chèvres).
+ * endroit du fragment shader où peindre.
  */
-export function addFarCoat(sh, { species, puff = '0.0', slot = null, rest = null }) {
+export function addFarCoat(sh, { species, puff = '0.0', slot = null }) {
   Object.assign(sh.uniforms, farUniforms(species));
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertPuff(puff)}`);
   if (slot) sh.fragmentShader = sh.fragmentShader.replace(slot, 'fcPaint(diffuseColor.rgb);');
-  if (rest) sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${innerF(rest)}`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
     .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${FRINGE_PARS}`)

@@ -896,7 +896,7 @@ export function catCoatMaterial(src, shared, opts) {
       .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'mix( texture2D( aoMap, vAoMapUv ).r, 1.0, cmpStubK )'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.55, cHair.x), 0.45, cWet);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${earGlowF('vCmpPart.x', '0.32', EAR_GLOW)}\n${furSheenF('cRole')}\nfloat cmpDark = furDark(diffuseColor.rgb) * cRole;\n${darkGlossF({ dark: 'cmpDark' })}`);
-    addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)', rest: 'vCmpPos' });
+    addFarCoat(sh, { species: 'cat', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
   };
   mat.customProgramCacheKey = () => 'cat-coat-v26';
   return mat;

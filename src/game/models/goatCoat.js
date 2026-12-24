@@ -14,7 +14,7 @@
 // La matière garde son shader quand on la clone (Beauty.js : robe lustrée) : uniformes partagés, clé de programme.
 
 import * as THREE from 'three';
-import { addFarCoat, withFringe } from './farCoat.js';
+import { addFarCoat } from './farCoat.js';
 import { naturalCoat } from './horseCoatNatural.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
@@ -331,7 +331,6 @@ export function goatMaterial(src, uniforms) {
     side: THREE.DoubleSide,
   });
   if (src?.normalScale) mat.normalScale.copy(src.normalScale);
-  withFringe(mat);
   const vert = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)

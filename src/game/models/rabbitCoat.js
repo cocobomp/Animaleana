@@ -549,7 +549,7 @@ export function rabbitCoatMaterial(src, shared, opts) {
     // par-devant, ne montre plus le revers sombre de ses mèches, ni la gorge le vert sombre du sol)
     // (bouts des brins : l'opacité de la texture devient une couverture partielle sur toute sa pente — le seuil d'origine
     // ne garde qu'un pixel de fondu au bord, des brins découpés au ciseau)
-    addFarCoat(sh, { species: 'rabbit', puff: card ? '0.0' : '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)', rest: card ? null : 'vCmpPos' });
+    addFarCoat(sh, { species: 'rabbit', puff: card ? '0.0' : '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };

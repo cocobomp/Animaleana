@@ -19,7 +19,7 @@
 
 import * as THREE from 'three';
 import { eyeShineF } from './eyeShine.js';
-import { addFarCoat, withFringe } from './farCoat.js';
+import { addFarCoat } from './farCoat.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
 import { addRuminantLook, FAR_SLOT, ruminantLookUniforms } from './ruminantLook.js';
@@ -381,6 +381,12 @@ const COLOR_F = /* glsl */ `
     smoothstep(0.6, 1.0, hl) * (1.0 - head) * (1.0 - leg));
   fcEdge = (1.0 - ear) * (1.0 - head) * (1.0 - tail);
   ruBare = max(ruBare, cUnder);
+  // (robe unie de loin : encolure et bas des membres plus foncés, flancs et ventre plus clairs — d'un seul ton, une vache
+  // rousse avait l'air en terre cuite)
+  float plain = fcFar * fcBody.x * (1.0 - smoothstep(0.12, 0.3, dot(diffuseColor.rgb, LUM)));
+  float deep = 0.24 * smoothstep(cLand.w - 0.15, cLand.w + 0.3, p.z) * (1.0 - 0.5 * head) + 0.3 * leg * (1.0 - smoothstep(0.15, 0.7, p.y));
+  float pale = (1.0 - head) * (1.0 - 0.6 * leg) * (1.0 - smoothstep(0.0, 0.62, hl + (n2 - 0.5) * 0.25));
+  diffuseColor.rgb *= 1.0 + plain * (vec3(0.42, 0.38, 0.3) * pale - deep);
 }`
 
 // Après la carte de normales de la matière : face claire du taureau adoucie, relief des mèches du poil long (dérivées
@@ -426,7 +432,6 @@ export function cowMaterial(src, uniforms) {
     alphaTest: src?.alphaTest > 0 ? src.alphaTest : 0.5,
   });
   if (src?.normalScale) mat.normalScale.copy(src.normalScale);
-  withFringe(mat);
   const vert = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${COMMON_V}`)

@@ -58,26 +58,23 @@ describe('contour en brins', () => {
   const was = { quality: gfx.quality, msaa: gfx.msaa };
   afterEach(() => Object.assign(gfx, was));
 
-  it('seulement si l\'image est anticrénelée (sinon, un bord en dents de scie)', () => {
-    expect(hasFringe('low', false)).toBe(false);
-    expect(hasFringe('low', true)).toBe(true);
-    expect(hasFringe('high', false)).toBe(true);
-    Object.assign(gfx, { quality: 'low', msaa: false });
-    const mat = withFringe(new THREE.MeshStandardMaterial());
-    expect(mat.alphaToCoverage).toBe(false);
-    expect(mat.side).toBe(THREE.FrontSide);
+  it('sur ordinateur seulement : une matière percée coûterait trop à un téléphone', () => {
+    expect(hasFringe('low')).toBe(false);
+    expect(hasFringe('high')).toBe(true);
+    Object.assign(gfx, { quality: 'low', msaa: true });
+    expect(withFringe(new THREE.MeshStandardMaterial()).alphaToCoverage).toBe(false);
   });
 
-  it('peint l\'envers de la peau, sans rien changer à l\'ombre portée', () => {
-    Object.assign(gfx, { quality: 'low', msaa: true });
+  it('ne change ni les faces dessinées, ni l\'ombre portée', () => {
+    gfx.quality = 'high';
     const mat = withFringe(new THREE.MeshStandardMaterial());
     expect(mat.alphaToCoverage).toBe(true);
-    expect(mat.side).toBe(THREE.DoubleSide);
-    expect(mat.shadowSide).toBe(THREE.BackSide);
+    expect(mat.side).toBe(THREE.FrontSide);
+    expect(mat.shadowSide).toBe(null);
   });
 
-  it('aucun brin sur le cheval (poil ras), et le duvet reste sous 2 cm partout', () => {
-    expect(FAR_COATS.horse.fringe).toBe(0);
+  it('aucun brin sur les poils ras (cheval, vache, chèvre), et le duvet reste sous 2 cm partout', () => {
+    for (const species of ['horse', 'cow', 'goat']) expect(FAR_COATS[species].fringe).toBe(0);
     for (const { puff, fringe } of Object.values(FAR_COATS)) {
       expect(puff).toBeLessThan(0.02);
       expect(fringe).toBeLessThan(0.5);
@@ -93,12 +90,17 @@ describe('shader de la robe de loin', () => {
     expect(f.indexOf('fcCover(fcNv')).toBeLessThan(f.indexOf('#include <opaque_fragment>'));
   });
 
-  it('peint à la place demandée, et n\'écarte l\'envers de la peau que pour les espèces à une face', () => {
+  it('peint à la place demandée', () => {
     const slot = '#include <normal_fragment_maps>';
     const painted = compile({ species: 'goat', slot }).fragmentShader;
     expect(painted).toContain('fcPaint(diffuseColor.rgb);');
     expect(painted).not.toContain(slot);
-    expect(painted).not.toContain('!gl_FrontFacing && min(');
-    expect(compile({ species: 'cat', rest: 'vCmpPos' }).fragmentShader).toContain('!gl_FrontFacing && min(length(dFdx(vCmpPos))');
+  });
+
+  it('ne tire le relief que du bruit : le bord d\'une robe ne fait pas de bosse, ni de points clairs dans les plis', () => {
+    const { fragmentShader: f } = compile({ species: 'dog' });
+    const height = f.match(/float fcH = [^;]+;/)[0];
+    expect(height).not.toMatch(/fcFar|fcBody/);
+    expect(f).toContain('float fcFace = fcFar * clamp(fcBody.x, 0.0, 1.0)');
   });
 });

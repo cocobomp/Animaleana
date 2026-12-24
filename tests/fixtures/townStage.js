@@ -17,8 +17,8 @@ export function fakeGame() {
   return { scene, world, player, camera: new THREE.PerspectiveCamera(), season: 'summer', weather: 'clear', ui: {}, hour: 12, temperature: 20, profile: { clock: 720, settings: {} }, entities: new Map() };
 }
 
-export const petOf = (game, species, id) => {
-  const e = new AnimalEntity({ ...createAnimal({ species, sex: 'f', ageDays: 900, seed: 4, name: id }), id }, game.world, game.scene);
+export const petOf = (game, species, id, more = {}) => {
+  const e = new AnimalEntity({ ...createAnimal({ species, sex: 'f', ageDays: 900, seed: 4, name: id, ...more }), id }, game.world, game.scene);
   game.entities.set(id, e);
   return e;
 };

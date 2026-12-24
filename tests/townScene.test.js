@@ -111,6 +111,26 @@ describe("🚗 l'embarquement", () => {
     car.dispose();
   });
 
+  it('un grand chien se couche : sa tête reste sous le toit, au coffre comme à la fenêtre', () => {
+    const ROOF = 1.45; // (m) : le bord du toit
+    const crownOf = (car, e) => car.neckOf(e).y + e.scale * 0.165; // (le haut du crâne, mesuré sur les vrais modèles)
+    for (const [breed, poses] of [['saint_bernard', ['down', 'sit']], ['chihuahua', ['sit', 'sit']]]) {
+      const game = fakeGame();
+      const dog = petOf(game, 'dog', 'd', { breed });
+      const car = new TownCar(game, { x: 7.5, z: -14.5, heading: Math.PI });
+      const scene = new Boarding(game, car, [dog]);
+      for (let t = 0; !scene.isDone && t < 30; t += STEP) scene.update(STEP);
+      const inTrunk = dog.posing;
+      car.settle(dog);
+      expect(crownOf(car, dog), breed).toBeLessThan(ROOF);
+      car.release();
+      car.seatAll([dog]);
+      expect([inTrunk, dog.posing], breed).toEqual(poses);
+      expect(crownOf(car, dog), breed).toBeLessThan(ROOF);
+      car.dispose();
+    }
+  });
+
   it('un pas après l\'autre : marcher, sauter, se tourner', () => {
     const who = { position: new THREE.Vector3(), heading: 0, speed: 0 };
     const s = new PetScript(who).walk({ x: 0, z: 2 }, 2).jump(new THREE.Vector3(0, 0.6, 3), { seconds: 0.4, high: 0.3 }).turn(Math.PI / 2);

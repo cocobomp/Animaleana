@@ -15,9 +15,12 @@ import { swissPlate } from './swissPlate.js';
 export const FLOOR = 0.64;
 // Quatre places : à la fenêtre de gauche, de droite, puis derrière.
 const SEATS = [{ x: 0.42, z: -0.92 }, { x: -0.42, z: -0.92 }, { x: 0.4, z: -1.62 }, { x: -0.4, z: -1.62 }];
-const WINDOW = { side: 1, z0: -1.3, z1: -0.5, x: 0.8, z: -0.86, neckY: 1.16 };
+// (à l'échelle 1 — chest : le poitrail et les pattes restent derrière la portière ; chin : une grosse tête passe au-dessus)
+const WINDOW = { side: 1, z0: -1.3, z1: -0.5, x: 0.84, chest: 0.13, z: -0.86, neckY: 1.08, chin: 0.115 };
 const HEAD_OUT = 0.85; // (rad) : le chien tourné vers la fenêtre
 const HEADROOM = 1.3; // (m) : plus haut, assis, il toucherait le toit : il se couche
+const HEAD_UP = 0.2; // (m, à l'échelle 1) : du cou au haut du crâne
+const SIT_UP = 0.2; // … et ce que son cou gagne quand il s'assoit
 const SETTLE = { steps: 50, dt: 1 / 30 }; // le temps de s'asseoir, avant qu'on le voie
 const CRATE = { len: 0.56, y: 0.99, turn: 2.15, // (tournée vers la vitre et un peu vers l'arrière : de dehors, on voit le chat)
   colors: [0xd98a5a, 0x7fa7a0, 0xcf9db0, 0xb9a15c] };
@@ -79,11 +82,17 @@ export class TownCar extends TripVehicle {
     e.posing = 'sit';
     e.panting = 99;
     this.settle(e);
-    if (this.neckOf(e).y + e.scale * 0.2 > HEADROOM && i > 0) {
+    if (i > 0 && !this.canSit(e)) {
       e.posing = 'down';
       this.settle(e);
     }
     if (i === 0) this.putAtWindow(e);
+  }
+
+  /** A-t-il la place d'être assis sous le toit ? (posé dans la voiture, debout ou déjà assis) */
+  canSit(e) {
+    const rise = e.posing === 'sit' ? 0 : SIT_UP;
+    return this.neckOf(e).y + e.scale * (HEAD_UP + rise) <= HEADROOM;
   }
 
   /** Quelques instants d'avance : il est déjà assis quand on le voit. */
@@ -99,13 +108,13 @@ export class TownCar extends TripVehicle {
     return this.main.group.worldToLocal(node.getWorldPosition(_p));
   }
 
-  /** Le premier chien : le cou juste dans la fenêtre, la tête dehors ; un petit chien a un coussin. */
+  /** Le premier chien : le cou juste dans la fenêtre, la tête dehors ; un petit a un coussin, un grand s'enfonce (la portière le cache). */
   putAtWindow(e) {
     const neck = this.neckOf(e);
     const p = e.root.position;
-    p.x += WINDOW.x - neck.x;
+    p.x += WINDOW.x - WINDOW.chest * e.scale - neck.x;
     p.z += WINDOW.z - neck.z;
-    p.y = Math.max(FLOOR, p.y + WINDOW.neckY - neck.y);
+    p.y += WINDOW.neckY + WINDOW.chin * e.scale - neck.y;
     this.headOut = e;
     if (p.y > FLOOR + 0.03) this.addCushion(p.x - 0.12, p.z, p.y - FLOOR);
   }

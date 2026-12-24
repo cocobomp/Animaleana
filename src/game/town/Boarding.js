@@ -138,7 +138,7 @@ export class Boarding {
       .run(() => {
         const heading = e.heading - car.heading;
         car.hold(e, car.main.group, { x: seat.x, y: FLOOR, z: seat.z, heading });
-        e.posing = 'sit';
+        e.posing = car.canSit(e) ? 'sit' : 'down';
         e.emit('💕', 2);
       });
   }

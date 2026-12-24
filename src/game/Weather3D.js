@@ -9,6 +9,8 @@ const BOX = { x: 50, y: 30, z: 50 };
 // La pluie tombe dans une boîte plus petite autour de la caméra : les mêmes gouttes, trois fois plus serrées là où on
 // les voit (sur 50 m, elles étaient si clairsemées qu'on ne voyait presque pas qu'il pleuvait).
 const RAIN_BOX = { x: 30, y: 22, z: 30 };
+// Gouttes et flocons, les mêmes au téléphone qu'à l'ordinateur (déplacés par la carte graphique, ils ne coûtent presque rien).
+const DROPS = 5000;
 
 function snowflakeTexture() {
   const c = document.createElement('canvas');
@@ -48,8 +50,7 @@ export class Weather3D {
     this.scene = scene;
     this.kind = 'clear';
     this.flash = 0;
-    const high = quality === 'high';
-    const count = high ? 5000 : 1800;
+    const count = DROPS;
 
     // Pluie : traits fins, lumineux en tête et qui s'effacent vers la queue (traînée).
     // Par sommet : position de départ (x, y de la tête, z), aT (0 tête / 1 queue) et longueur.
@@ -100,7 +101,7 @@ void main() { gl_FragColor = vec4(uColor, vA * uOpacity); }`,
     scene.add(this.rain);
 
     // Éclaboussures : anneaux qui s'élargissent et s'effacent là où les gouttes touchent le sol.
-    this.splashCount = high ? 90 : 36;
+    this.splashCount = quality === 'high' ? 90 : 36;
     this.splashes = [];
     const splashGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const splashMat = new THREE.MeshBasicMaterial({

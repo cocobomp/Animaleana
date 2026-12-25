@@ -989,7 +989,7 @@ export class Game {
     this.helpers.clear();
     this.running = false;
     this.warming = null; // (une préparation en cours s'arrête : warmUp)
-    this.later.clear();
+    this.later?.clear();
     this.profile = null;
     syncFarmKinds(null); // (écran des parties : plus de ferme en cours)
     // Prévenu seulement maintenant : la partie est vraiment arrêtée (la synchro du retour au menu ne doit plus
@@ -1074,7 +1074,7 @@ export class Game {
   }
 
   loadPlace(placeId, opts = {}) {
-    this.later.clear();
+    this.later?.clear();
     this.activities.abort();
     this.groundwork?.stop();
     if (this.player?.mount) this.player.dismount();
@@ -1691,7 +1691,7 @@ export class Game {
       this.sharpness?.rest(now);
       return;
     }
-    this.later.frame(dt);
+    this.later?.frame(dt);
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).
     if (this.pixelBudget) this.measureHigh(dt);

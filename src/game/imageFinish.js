@@ -1,6 +1,6 @@
 // Finition de l'image de la ferme, en qualité haute : occlusion ambiante (les coins, les pieds des murs, sous les
-// clôtures et les animaux s'assombrissent), brume couchée au ras du sol, rayons de soleil, et halo de ce qui éclaire (les
-// fenêtres et les lampes la nuit) ; le jour, halo léger des zones très claires (neige au soleil).
+// clôtures et les animaux s'assombrissent), brume couchée au ras du sol, et halo de ce qui éclaire (les fenêtres et les
+// lampes la nuit) ; le jour, halo léger des zones très claires (neige au soleil).
 //
 // La ferme est dessinée dans une image intermédiaire à la définition de l'écran, avec un vrai anticrénelage (MSAA),
 // déjà en couleurs finales : isXRRenderTarget fait garder à three.js les tons et le sRGB de l'écran (mêmes programmes
@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 
-import { MIST, mistBeams } from './groundMist.js';
+import { MIST } from './groundMist.js';
 import { AO_FRAGMENT, BLOOM_FRAGMENT, BLUR_FRAGMENT, COMPOSE_FRAGMENT, LIGHT_MARK, QUAD_VERTEX } from './imageFinishShaders.js';
 
 // Anticrénelage : quatre échantillons ; deux sur un écran très fin (au-delà de SHARP_PIXELS), où ils suffisent à l'œil.
@@ -25,8 +25,6 @@ const AO = { radius: 0.75, strength: 0.85, fadeFrom: 28, fadeTo: 60 };
 // Halo : force le jour et la nuit, et clarté à partir de laquelle il naît ; ce qui éclaire (lamp), et la nuit, ce qui est
 // clair sans éclairer (pale : un cheval blanc, la neige, une bulle).
 const BLOOM = { day: 0.1, night: 0.42, from: 0.8, pale: 0.05, lamp: { day: 0.75, night: 2.5 } };
-/** Force des rayons de soleil dans la brume. */
-const BEAMS = 1.2;
 
 const material = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
   vertexShader: QUAD_VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
@@ -83,7 +81,7 @@ export class ImageFinish {
     const [hw, hh] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     const ao = { type: THREE.HalfFloatType, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };
     const [bw, bh] = [Math.ceil(w / BLOOM_DIVIDER), Math.ceil(h / BLOOM_DIVIDER)];
-    // (demi-flottants : un rayon pâle ne fait pas de marches)
+    // (demi-flottants : un halo pâle ne fait pas de marches)
     const bloom = { type: THREE.HalfFloatType, depthBuffer: false };
     const target = (tw, th, o) => new THREE.WebGLRenderTarget(tw, th, o);
     this.targets = {
@@ -104,16 +102,15 @@ export class ImageFinish {
     this.unproject = value(new THREE.Vector4());
     this.toWorld = value(new THREE.Matrix4());
     this.depth = value();
-    const space = { tDepth: this.depth, uUnproject: this.unproject, uToWorld: this.toWorld, uMist: value(MIST) };
-    this.ao = material(AO_FRAGMENT, { tDepth: this.depth, uUnproject: this.unproject, uTexel: value(new THREE.Vector2()), uRadius: value(AO.radius), uSamples: value(AO_SAMPLES.full), uFade: value(new THREE.Vector2(AO.fadeFrom, AO.fadeTo)) });
+    const space = { tDepth: this.depth, uUnproject: this.unproject };
+    this.ao = material(AO_FRAGMENT, { ...space, uTexel: value(new THREE.Vector2()), uRadius: value(AO.radius), uSamples: value(AO_SAMPLES.full), uFade: value(new THREE.Vector2(AO.fadeFrom, AO.fadeTo)) });
     this.blur = material(BLUR_FRAGMENT, { tAo: value(), uStep: value(new THREE.Vector2()) });
     this.bloom = material(BLOOM_FRAGMENT, {
-      ...space, tImage: value(), uStep: value(new THREE.Vector2()), uFrom: value(0), uGain: value(new THREE.Vector2()), uSkyGain: value(0),
-      tSun: value(), uToSun: value(new THREE.Matrix4()), uBeams: value(new THREE.Vector3()),
+      tDepth: this.depth, tImage: value(), uStep: value(new THREE.Vector2()), uFrom: value(0), uGain: value(new THREE.Vector2()), uSkyGain: value(0),
     });
     this.compose = material(COMPOSE_FRAGMENT, {
-      ...space, tImage: value(), tAo: value(), tBloom: value(), uHalf: value(new THREE.Vector2()),
-      uAo: value(AO.strength), uBloom: value(1), uMistShare: value(1),
+      ...space, uToWorld: this.toWorld, uMist: value(MIST), uMistShare: value(1),
+      tImage: value(), tAo: value(), tBloom: value(), uHalf: value(new THREE.Vector2()), uAo: value(AO.strength), uBloom: value(1),
     });
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blur);
@@ -126,8 +123,11 @@ export class ImageFinish {
     this.renderer.render(this.quad, this.camera);
   }
 
-  /** Dessine scene vue par camera sur l'écran. day : 0 la nuit, 1 le jour ; sun : le soleil de la ferme (null ailleurs). */
-  render(scene, camera, { day = 1, sun = null } = {}) {
+  /**
+   * Dessine scene vue par camera sur l'écran. day : 0 la nuit, 1 le jour. hasMarks : ce qui éclaire y est marqué ; faux sur la
+   * route de nuit, dont le sol s'éclaire de lui-même : tout ce qui est clair y rayonne.
+   */
+  render(scene, camera, { day = 1, hasMarks = false } = {}) {
     const { renderer } = this;
     const autoUpdate = renderer.shadowMap.autoUpdate;
     try {
@@ -135,15 +135,14 @@ export class ImageFinish {
       this.passes();
       const T = this.targets;
       renderer.setRenderTarget(T.scene);
-      lightMark[0] = sun ? 1 : 0;
+      lightMark[0] = hasMarks ? 1 : 0;
       renderer.render(scene, camera);
       lightMark[0] = 0;
       renderer.shadowMap.autoUpdate = false;
       this.toWorld.value.copy(camera.matrixWorld);
       this.depth.value = T.scene.depthTexture;
       this.occlusion(T, camera);
-      this.aimBeams(sun, camera);
-      this.glow(T, { day, hasMarks: !!sun });
+      this.glow(T, { day, hasMarks });
       const u = this.compose.uniforms;
       u.tImage.value = T.scene.texture;
       u.tAo.value = T.ao.texture;
@@ -176,20 +175,6 @@ export class ImageFinish {
     this.pass(this.blur, T.ao);
   }
 
-  /** Les rayons du moment : leur couleur (celle du soleil), et de l'œil à la carte d'ombre. À 0, la marche est sautée. */
-  aimBeams(sun, camera) {
-    const { uBeams, tSun, uToSun } = this.bloom.uniforms;
-    const force = sun?.shadow.map ? BEAMS * mistBeams() : 0;
-    uBeams.value.setScalar(force);
-    if (!force) return;
-    const { r, g, b } = sun.color;
-    const most = Math.max(r, g, b, 1e-3);
-    uBeams.value.set(...[r, g, b].map((v) => force * Math.sqrt(v / most)));
-    tSun.value = sun.shadow.map.texture;
-    uToSun.value.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);
-  }
-
-  /** hasMarks : ce qui éclaire est marqué dans l'image ; sinon (la route), tout ce qui est clair rayonne. */
   glow(T, { day, hasMarks }) {
     const u = this.bloom.uniforms;
     const { lerp } = THREE.MathUtils;

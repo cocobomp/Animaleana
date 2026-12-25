@@ -1305,7 +1305,7 @@ void main() {
     this.christmas?.update(night, !this.cutaway);
     const ground = this.heightAt(focus.x, focus.z);
     // (un midi d'hiver, soleil bas, n'a pas de brume : goldenSky)
-    aimMist({ morning, golden: goldenSky, clear, weather, ground, day });
+    aimMist({ morning, golden: goldenSky, clear, weather, ground });
     this.life.update({
       day, golden, clear, season: this.season, rain: rainy || weather === 'snow', focus,
       mist: Math.max(morning, golden * EVENING_MIST) * clear * (1 - mistCover()),

@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { ImageFinish } from '../src/game/imageFinish.js';
 
 const farm = new THREE.Scene();
-const sun = new THREE.DirectionalLight();
 const mark = () => THREE.ShaderLib.standard.uniforms.uLightMark.value[0];
 
 /** Un renderer qui note, à chaque dessin, si c'est la ferme et ce que vaut la marque. */
@@ -25,7 +24,7 @@ const draw = (renderer, moment) => new ImageFinish(renderer).render(farm, new TH
 describe('la marque de ce qui éclaire', () => {
   it('n\'est posée que pendant le dessin de la ferme, pas pendant les passes qui suivent', () => {
     const renderer = noting();
-    draw(renderer, { sun });
+    draw(renderer, { hasMarks: true });
     const [first, ...passes] = renderer.seen;
     expect(first).toEqual([true, 1]);
     expect(passes.length).toBeGreaterThan(3);
@@ -33,7 +32,7 @@ describe('la marque de ce qui éclaire', () => {
     expect(mark()).toBe(0);
   });
 
-  it('n\'est pas posée hors de la ferme (la route, sans son soleil)', () => {
+  it('n\'est pas posée hors de la ferme (la route de nuit)', () => {
     const renderer = noting();
     draw(renderer, {});
     expect(renderer.seen[0]).toEqual([true, 0]);
@@ -41,7 +40,7 @@ describe('la marque de ce qui éclaire', () => {
 
   it('s\'en va, et l\'écran revient, quand le dessin échoue', () => {
     const renderer = noting({ isBroken: true });
-    expect(() => draw(renderer, { sun })).toThrow('contexte perdu');
+    expect(() => draw(renderer, { hasMarks: true })).toThrow('contexte perdu');
     expect(mark()).toBe(0);
     expect(renderer.shadowMap.autoUpdate).toBe(true);
   });

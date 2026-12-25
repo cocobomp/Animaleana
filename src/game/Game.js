@@ -1954,7 +1954,7 @@ export class Game {
     const { share } = this.world.detail;
     if (this.finish?.fadeTo(share >= FINISH_FROM_SHARE.light, share < FINISH_FROM_SHARE.full)) {
       try {
-        this.finish.render(scene, camera, { day: this.dayLight ?? 1, sun: scene === this.scene ? this.world.sun : null });
+        this.finish.render(scene, camera, { day: this.dayLight ?? 1, hasMarks: scene === this.scene });
         return;
       } catch (err) {
         console.warn("[draw] finition d'image coupée", err);

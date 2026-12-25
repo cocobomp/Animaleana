@@ -1,4 +1,4 @@
-// Les shaders de la finition d'image (imageFinish.js) : occlusion ambiante, lissage, halo et rayons, brume, assemblage.
+// Les shaders de la finition d'image (imageFinish.js) : occlusion ambiante, lissage, halo, et assemblage avec la brume.
 
 import { MIST_GLSL } from './groundMist.js';
 
@@ -84,10 +84,6 @@ uniform vec2 uStep;
 uniform float uFrom;
 uniform vec2 uGain;
 uniform float uSkyGain;
-uniform mat4 uToWorld;
-${VIEW_POSITION}
-${MIST_GLSL}
-${BEAMS}
 vec3 bright(vec2 uv) {
   vec4 c = texture2D(tImage, uv);
   if (uFrom <= 0.0) return c.rgb;
@@ -100,7 +96,6 @@ void main() {
     float w = 0.16 * exp(-float(i * i) * 0.09);
     sum += (bright(vUv + uStep * float(i) * 1.4) + bright(vUv - uStep * float(i) * 1.4)) * w;
   }
-  if (uFrom > 0.0 && uBeams.r > 0.0) sum += uBeams * beams(vUv);
   gl_FragColor = vec4(sum, 1.0);
 }`;
 
@@ -115,7 +110,7 @@ export const LIGHT_MARK = `
 
 // Assemblage : l'occlusion, remise à la définition de l'écran sans baver sur les contours, assombrit surtout les tons
 // moyens et les ombres (une surface en plein soleil en montre moins) et les bleuit à peine ; puis la brume couchée au ras
-// du sol (groundMist.js), sauf devant le ciel, qui a déjà la sienne ; puis le halo et les rayons.
+// du sol (groundMist.js), sauf devant le ciel, qui a déjà la sienne ; puis le halo.
 export const COMPOSE_FRAGMENT = `varying vec2 vUv;
 uniform sampler2D tImage;
 uniform sampler2D tAo;
@@ -158,7 +153,6 @@ void main() {
     vec4 mist = 0.36 * mistAt(vUv) + 0.16 * around;
     color = mix(color, color * mist.a + mist.rgb, uMistShare);
   }
-  vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
-  color = color + glow * (1.0 - color);
+  color += texture2D(tBloom, vUv).rgb * uBloom * (1.0 - color);
   gl_FragColor = vec4(color, 1.0);
 }`;

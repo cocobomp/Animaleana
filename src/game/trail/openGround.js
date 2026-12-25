@@ -4,10 +4,11 @@
 import { SPECIES } from '../models/essences.js';
 
 const CELL = 8; // (m : tout est rangé par cases)
-const STEM = { bush: 0.55, tree: 0.4 }; // (rayon, en parts de la taille de la plante)
+const STEM = { bush: 0.55, spruce: 1.6, cypress: 0.8 }; // (rayon, en parts de la taille de la plante ; un épicéa a des branches jusqu'en bas)
+const TRUNK = 0.4; // (les autres arbres : on passe sous leurs branches)
 const ROCK = 0.9; // (de même pour un rocher)
 const LINE = { every: 0.8, r: 0.35 }; // (m : un muret, une clôture ; un point tous les 80 cm)
-const WIDEST = 1.6; // (m : le plus gros de tous)
+const WIDEST = 2.4; // (m : le plus gros de tous)
 
 const isInBox = (c, x, z, margin) => Math.abs(x - c.x) < c.hw + margin && Math.abs(z - c.z) < c.hd + margin;
 
@@ -22,7 +23,7 @@ const pointsOn = (line) => line.flatMap(([x, z], i) => {
 function standing({ grove, fieldRocks = [], fieldLines = [] }) {
   const solid = [...(grove?.kinds.values() ?? [])].filter(({ species }) => SPECIES[species].form !== 'tuft');
   const plants = solid.flatMap(({ species, trees }) => {
-    const stem = SPECIES[species].form === 'bush' ? STEM.bush : STEM.tree;
+    const stem = STEM[SPECIES[species].form] ?? TRUNK;
     return trees.map((t) => ({ x: t.x, z: t.z, r: stem * t.s }));
   });
   return [...plants, ...fieldRocks.map((s) => ({ x: s.x, z: s.z, r: s.s * ROCK })), ...fieldLines.flatMap(pointsOn)];

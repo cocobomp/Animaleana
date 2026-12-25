@@ -22,7 +22,7 @@ import { grassField } from './careGrass.js';
 import { fenceMats, fenceLine, farAway, skySphere, outdoorLights, stoneTexture } from './outdoor.js';
 import { hedgeColor } from './backdrop.js';
 import { BUILDING_TEX, textureCopy } from '../textureAssets.js';
-import { hasNatureKit, kitBushes } from '../models/natureKit.js';
+import { hasNatureKit, kitHedge } from '../models/natureKit.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -34,6 +34,8 @@ const SLAB_THICK = 0.034;
 const SLAB_TOP = 0.003;
 // La façade du jardin : enduit ocre clair, boiseries bleu-vert (les volets de la maison), dalles de grès.
 const FACADE = { wall: 0xc9b48c, joinery: 0x86a8aa, trim: 0xc9bea8, plasterTile: 1.8 };
+
+const HEDGE_BACK = 0.95; // (m : la haie derrière sa clôture, assez loin pour ne pas passer devant la caméra)
 
 /** Couleurs des gamelles et du panier, selon l'espèce. */
 const STYLE = {
@@ -229,8 +231,8 @@ export function homeSet(stage, opts = {}) {
     if (hasNatureKit()) {
       // (les arbustes du kit nature de la ferme, serrés en haie, de la couleur de la saison : backdrop.js)
       const spots = [];
-      for (let z = R.back - 0.2; z < zEnd; z += 0.5) spots.push({ x: R.side + 0.7 + rh() * 0.1, y: 0, z, s: 1.05 + rh() * 0.25, r: rh() * 6.28 });
-      const hedge = kitBushes(spots, hedgeColor(opts.season ?? 'summer'), opts.season ?? 'summer', false, true);
+      for (let z = R.back - 0.2; z < zEnd; z += 0.5) spots.push({ x: R.side + HEDGE_BACK + rh() * 0.1, y: 0, z, s: 1.0 + rh() * 0.2, r: rh() * 6.28 });
+      const hedge = kitHedge(spots, hedgeColor(opts.season ?? 'summer'), opts.season ?? 'summer');
       hedge.traverse((o) => o.material && keep(o.material));
       walls.side.add(hedge);
     } else {

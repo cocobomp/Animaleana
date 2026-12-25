@@ -70,8 +70,10 @@ export class FarBodyOven {
   /** La carte graphique a-t-elle accepté le programme de material ? (demandé une seule fois par programme) */
   canRun(material) {
     const { renderer, verdicts } = this;
-    const program = renderer.properties?.get(material).currentProgram?.program;
+    const { currentProgram } = renderer.properties?.get(material) ?? {};
+    const program = currentProgram?.program;
     if (!program) return true; // (pas encore fabriqué : il le sera à son premier dessin)
+    if (currentProgram.isReady?.() === false) return true; // (en fabrication : l'interroger trop tôt figerait l'image)
     if (!verdicts.has(program)) {
       const gl = renderer.getContext();
       verdicts.set(program, gl.getProgramParameter(program, gl.LINK_STATUS));

@@ -27,7 +27,8 @@ function watch(Type, list) {
 /** Les images que lit une matière : celles de son programme s'il est prêt, sinon toutes celles qu'elle porte. */
 function materialTextures(renderer, material, out) {
   const { uniforms, currentProgram } = renderer.properties.get(material);
-  const values = uniforms && currentProgram
+  const isMade = currentProgram && currentProgram.isReady?.() !== false; // (l'interroger trop tôt figerait l'image)
+  const values = uniforms && isMade
     ? Object.keys(currentProgram.getUniforms().map).map((k) => uniforms[k]?.value)
     : [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((u) => u?.value)];
   for (const v of values.flat()) if (v?.isTexture) out.add(v);

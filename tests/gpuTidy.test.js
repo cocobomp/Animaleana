@@ -87,4 +87,12 @@ describe('ranger la carte graphique', () => {
     const { textures } = sceneNeeds(renderer, scene);
     expect([textures.has(read), textures.has(unread)]).toEqual([true, false]);
   });
+
+  it('un programme encore en fabrication n\'est pas interrogé : toutes les images de sa matière restent', () => {
+    const map = new THREE.Texture();
+    scene.add(block(map));
+    const getUniforms = () => { throw new Error('image figée'); };
+    renderer.properties.get = () => ({ uniforms: {}, currentProgram: { isReady: () => false, getUniforms } });
+    expect(sceneNeeds(renderer, scene).textures.has(map)).toBe(true);
+  });
 });

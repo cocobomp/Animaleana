@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+import { compileReady } from './compileReady.js';
 import { TONE_EXPOSURE, writeAlpha } from './gfx.js';
 
 // ---------------------------------------------------------------- logique pure
@@ -1229,10 +1230,10 @@ export class Thumbs {
         await this.slot();
       }
     };
-    if (!immediate && r.compileAsync && r.extensions?.has?.('KHR_parallel_shader_compile')) {
+    if (!immediate && r.extensions?.has?.('KHR_parallel_shader_compile')) {
       let p = null;
       await step(() => {
-        p = r.compileAsync(object, this.camera, this.scene);
+        p = compileReady(r, object, { camera: this.camera, scene: this.scene });
       });
       await p;
     } else if (r.compile) {

@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 
+import { compileReady } from './compileReady.js';
+
 const CELL = 8; // (points d'image) le côté d'une case ; deux triangles par case
 const INSET = 1.1; // la part de la case qu'on ne lit pas (le bord, où deux triangles se touchent)
 
@@ -84,7 +86,7 @@ const wornMaterial = (coat, map) => derive(coat, 'bake-worn-v1', (sh) => {
 function ready(renderer, object, { camera, scene, target = null }) {
   const before = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
-  const done = renderer.compileAsync(object, camera, scene);
+  const done = compileReady(renderer, object, { camera, scene });
   renderer.setRenderTarget(before);
   return done;
 }
@@ -96,7 +98,7 @@ function ready(renderer, object, { camera, scene, target = null }) {
  */
 export function bakeCoat({ renderer, scene, camera }, model, holder) {
   const mesh = model.coatMesh;
-  if (!mesh?.isSkinnedMesh || !renderer?.compileAsync || !renderer.capabilities?.isWebGL2) return () => {};
+  if (!mesh?.isSkinnedMesh || !renderer?.compile || !renderer.capabilities?.isWebGL2) return () => {};
   const coat = mesh.material;
   const source = mesh.geometry;
   const { geo, size } = atlasGeometry(source);

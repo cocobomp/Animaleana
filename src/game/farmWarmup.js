@@ -170,7 +170,7 @@ export async function warmScene(renderer, scene, camera, o = {}) {
   const ctx = { report, stopped, opening: o.opening };
   try {
     camera.updateMatrixWorld();
-    gatherHerd(scene);
+    gatherHerd([scene]);
     await warmShaders(renderer, scene, camera, ctx);
     await warmTextures(renderer, scene, ctx);
     await warmGeometries(renderer, scene, camera, ctx);

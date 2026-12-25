@@ -3,6 +3,7 @@
 // vrai modèle enfin chargé). Ici, ses programmes sont demandés puis attendus sans bloquer, et ses maillages passent
 // ensuite un par image, dans un seul pixel. Quand tout est déjà connu, il se montre tout de suite.
 
+import { gatherHerd } from './coatHerd.js';
 import { canWarm, renderPixel } from './farmWarmup.js';
 
 const WAIT_MS = 4000; // au-delà, on le montre quand même
@@ -10,6 +11,7 @@ const POLL_MS = 16;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, POLL_MS)));
+const warnStopped = (err) => console.warn('[objectWarmup] préparation interrompue', err?.message ?? err);
 /** (un programme libéré entre-temps ne sera jamais prêt : on ne l'attend pas) */
 const isReady = (program) => !program.program || !program.isReady || program.isReady();
 
@@ -21,10 +23,15 @@ function lineOf(object) {
 }
 
 export class ObjectWarmer {
-  /** target() : la cible où la scène est dessinée (imageFinish.js) ; null : l'écran. */
-  constructor({ renderer, scene, camera, target = () => null }) {
-    Object.assign(this, { renderer, scene, camera, target });
+  /**
+   * target() : la cible où la scène est dessinée (imageFinish.js) ; null : l'écran. isMoreComing() : d'autres bêtes prennent
+   * leur vrai modèle aux images suivantes ; elles se préparent ensemble, pour se partager un programme de robe.
+   */
+  constructor({ renderer, scene, camera, target = () => null, isMoreComing = () => false }) {
+    Object.assign(this, { renderer, scene, camera, target, isMoreComing });
     this.known = new WeakSet();
+    this.guests = [];
+    this.together = null;
   }
 
   /** Les programmes de la ferme déjà préparée (farmWarmup.js) sont passés par une image : plus rien à en attendre. */
@@ -40,9 +47,25 @@ export class ObjectWarmer {
   /** Prépare object (déjà dans la scène). Rend une promesse qui ne lève jamais, ou null : rien à préparer. */
   warm(object) {
     if (!canWarm(this.renderer)) return null;
+    if (this.isMoreComing()) this.together ??= this.warmTogether().catch(warnStopped);
+    if (this.together) {
+      this.guests.push(object);
+      return this.together;
+    }
     const jobs = this.ask(object);
     if (!jobs.size) return null;
-    return this.prepare(object, jobs).catch((err) => console.warn('[objectWarmup] préparation interrompue', err?.message ?? err));
+    return this.prepare(object, jobs).catch(warnStopped);
+  }
+
+  /** Attend que la dernière soit là, puis les prépare toutes. */
+  async warmTogether() {
+    const until = performance.now() + WAIT_MS;
+    do await nextFrame(); while (this.isMoreComing() && performance.now() < until);
+    const { guests } = this;
+    this.guests = [];
+    this.together = null;
+    gatherHerd(guests);
+    for (const guest of guests) if (this.isHere(guest)) await this.prepare(guest, this.ask(guest));
   }
 
   /** Demande les programmes de object ; rend les inconnus, chacun avec un maillage qui s'en sert. */

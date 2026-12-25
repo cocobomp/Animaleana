@@ -278,7 +278,8 @@ export class Game {
     this.world.setRenderer(renderer);
     mirrorWaters(this); // 💧
     // (un animal qui arrive en pleine partie se montre quand ses matières sont prêtes : l'image ne se fige pas)
-    this.warmer = new ObjectWarmer({ renderer, scene: this.scene, camera: this.camera, target: () => this.finish?.sceneTarget ?? null });
+    const isMoreComing = () => [this.dogSwap, this.catSwap, this.rabbitSwap, this.sheepSwap, this.goatSwap, this.cowSwap, this.horseSwap].some((list) => list?.length);
+    this.warmer = new ObjectWarmer({ renderer, scene: this.scene, camera: this.camera, target: () => this.finish?.sceneTarget ?? null, isMoreComing });
     this.later = new LaterWarmup(this.warmer);
     watchScene(renderer, this.scene); // (🐎 bêtes et passants légers : os envoyés d'avance, robe de loin déjà peinte)
     this.world.warmModel = (object) => (this.running && !this.warming ? this.warmer.warm(object) : null);

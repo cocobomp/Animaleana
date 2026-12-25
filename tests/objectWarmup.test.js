@@ -69,6 +69,21 @@ describe('ObjectWarmer', () => {
     expect(warmer.warm(body)).toBeNull();
   });
 
+  it('des bêtes arrivées l\'une après l\'autre se préparent ensemble, une fois la dernière là', async () => {
+    const { renderer, body, scene, warmer } = setup();
+    let more = true;
+    warmer.isMoreComing = () => more;
+    const first = warmer.warm(body);
+    expect(renderer.programs.size).toBe(0);
+    const last = new THREE.Group().add(mesh('dernière'));
+    scene.add(last);
+    more = false;
+    expect(warmer.warm(last)).toBe(first);
+    await first;
+    expect(renderer.drawn.map((d) => d.seen[0])).toEqual(['corps', 'œil', 'dernière']);
+    expect(warmer.warm(last)).toBeNull();
+  });
+
   it('parti pendant l\'attente, ou programme libéré : on ne l\'attend plus', async () => {
     const { renderer, body, warmer } = setup({ readyAfter: 1e9 });
     const ready = warmer.warm(body);

@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gfx } from '../gfx.js';
 import { add, indoorMaterial } from './interiorKit.js';
 import { painted } from './insideTextures.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 
 const PAVES = 0x9a8f80;
 const THICKNESS = 0.02;

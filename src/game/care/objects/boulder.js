@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { noise3 } from '../../models/shapes.js';
+import { noise3 } from '../../models/noise3.js';
 import { canvasTex, rng } from '../textures.js';
 import { assembled } from './assembled.js';
 

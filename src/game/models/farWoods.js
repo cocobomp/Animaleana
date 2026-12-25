@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../sim/rng.js';
 import { SEA_LEVEL } from '../../sim/shore.js';
 import { farTintOf, pickByWeight, SPECIES, tintOf, woodsOf } from './essences.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 import { farCellOf, farTreeMaterial, farTreeMesh, groupCellOf } from './treeFar.js';
 
 // Silhouettes des bois lointains : nombre, distance (m) au-delà de laquelle la brume les efface, taille d'un arbre (m).

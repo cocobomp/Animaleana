@@ -10,7 +10,7 @@ import { SNOW_WHITE } from '../groundSnow.js';
 import { EDGE_SPILL, farWoods } from './farWoods.js';
 import { clearHaze, HILL_NOISE } from './hillNoise.js';
 import { mountains } from './mountains.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (a, b, x) => {

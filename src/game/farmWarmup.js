@@ -84,6 +84,23 @@ function parallelProbe(renderer) {
   return probe;
 }
 
+/**
+ * Demande les programmes de ce qui est déjà dans scene, sans les attendre : la carte graphique les fabrique pendant que
+ * la page construit la suite (les animaux). opening : comme pour warmScene, sans later. Sur un téléphone qui ne sait pas
+ * dire où il en est, ce qui est sur les côtés sera attendu aussi : autant le demander tout de suite.
+ */
+export function askShaders(renderer, scene, camera, opening) {
+  camera.updateMatrixWorld();
+  if (opening) {
+    const { now, aside } = planOpening(scene, opening.view);
+    const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
+    renderer.compile(asObject(canTell ? now : [...now, ...aside]), camera, scene);
+  } else {
+    renderer.compile(scene, camera);
+  }
+  renderer.getContext().flush();
+}
+
 async function warmShaders(renderer, scene, camera, { opening, ...ctx }) {
   if (!opening) {
     renderer.compile(scene, camera);

@@ -274,29 +274,6 @@ export function strands(list) {
   return geo;
 }
 
-/** Bruit de valeur 3D lisse et léger (pour bosseler la laine, les rochers…). */
-export function noise3(x, y, z) {
-  const h = (i, j, k) => {
-    const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const zi = Math.floor(z);
-  const xf = x - xi;
-  const yf = y - yi;
-  const zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = yf * yf * (3 - 2 * yf);
-  const w = zf * zf * (3 - 2 * zf);
-  const l = (a, b, t) => a + (b - a) * t;
-  return l(
-    l(l(h(xi, yi, zi), h(xi + 1, yi, zi), u), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), v),
-    l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), v),
-    w,
-  );
-}
-
 /**
  * Regroupe des pièces statiques par matériau en un seul maillage (un appel de rendu par matériau).
  * add(geo, material, pos, rot, scale) accumule ; build(parent) crée les maillages fusionnés.

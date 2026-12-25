@@ -38,6 +38,7 @@ import { freeHorseCards, makeHorseCards } from './horseCards.js';
 import { relaxSkin, softenNormals, surfaceNormals } from './horseNormals.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS, HAIR_ROWS } from './horseHair.js';
 import { lashGeometry, lashMaterial, lashTexture } from './horseLashes.js';
+import { skinField } from './skinField.js';
 
 export const REAL_HORSE_KEY = 'horse_real';
 /** Rotation x de repos de l'encolure (interface : look.neckAngle ; plus grand = encolure plus basse). */
@@ -1842,29 +1843,7 @@ function pollSkin(pos, coat, center) {
     if (!isEar || Math.abs(pos[i * 3]) < EAR_X) on.push(i);
     if (!isEar) heads.push(i);
   }
-  const n = V();
-  const field = (p) => {
-    let sum = 0;
-    let dist = 0;
-    n.set(0, 0, 0);
-    for (const i of on) {
-      const dx = p.x - pos[i * 3];
-      const dy = p.y - pos[i * 3 + 1];
-      const dz = p.z - pos[i * 3 + 2];
-      const w = 1 / (dx * dx + dy * dy + dz * dz + 1e-5) ** 3;
-      sum += w;
-      dist += w * (dx * coat.nrm[i * 3] + dy * coat.nrm[i * 3 + 1] + dz * coat.nrm[i * 3 + 2]);
-      n.x += w * coat.nrm[i * 3];
-      n.y += w * coat.nrm[i * 3 + 1];
-      n.z += w * coat.nrm[i * 3 + 2];
-    }
-    return dist / sum;
-  };
-  field.grad = (p, out) => {
-    field(p);
-    return out.copy(n).normalize();
-  };
-  return { field, heads };
+  return { field: skinField(pos, coat.nrm, on), heads };
 }
 
 /**

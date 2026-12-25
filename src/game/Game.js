@@ -140,7 +140,7 @@ import { RIDE_TIP } from '../ui/toastQueue.js'; // 💬 un conseil qui ne vaut q
 import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépare… » pendant warmUp
 import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
 import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte graphique rendue quand elle ne sert plus
-import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
+import { askShaders, canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { whenImageIsReady } from './firstImage.js'; // le voile attend la première image
 import { LaterWarmup } from './laterWarmup.js'; // ce qu'on ne voit pas en arrivant se prépare après
 import { ObjectWarmer } from './objectWarmup.js';
@@ -871,7 +871,7 @@ export class Game {
     for (const a of profile.animals) {
       if (a.species === 'horse' && !a.client && !a.guest && a.location === profile.place && a.gear?.bridle && !a.gear.saddle) unbridle(profile, a, { home: this.isHome });
     }
-    this.loadPlace(profile.place);
+    this.loadPlace(profile.place, { onScenery: () => this.askScenery() });
     this.running = true;
     this.arrivedAt = performance.now();
     this.clock.getDelta();
@@ -912,14 +912,30 @@ export class Game {
         });
       }
     };
-    // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
-    try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
-    this.interiors.hideFarRooms(this.player.position); // (le mobilier où l'on n'est pas : préparé après)
+    this.readyScene();
     warmScene(this.renderer, this.scene, this.camera, {
       onProgress: (part) => cover.set(part),
-      opening: this.quality === 'low' ? { later: this.later, view: { eye: this.player.position, yaw: this.rig.yaw } } : undefined,
+      opening: this.openingView(),
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
     }).catch((err) => console.warn('[warmUp] préparation interrompue', err)).finally(done);
+  }
+
+  /** Le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile. */
+  readyScene() {
+    try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
+    this.interiors.hideFarRooms(this.player.position); // (le mobilier où l'on n'est pas : préparé après)
+  }
+
+  /** Ce que l'enfant voit en arrivant, sur un téléphone ordinaire (openingPlan.js). */
+  openingView() {
+    return this.quality === 'low' ? { later: this.later, view: { eye: this.player.position, yaw: this.rig.yaw } } : undefined;
+  }
+
+  /** Le décor est construit, pas encore les animaux : la carte graphique commence pendant ce temps (farmWarmup.js). */
+  askScenery() {
+    if (!canWarm(this.renderer)) return;
+    this.readyScene();
+    askShaders(this.renderer, this.scene, this.camera, this.openingView());
   }
 
   /** La ferme est prête, encore derrière son voile. */
@@ -1120,6 +1136,7 @@ export class Game {
     this.rig.reset();
     // (les animaux du voyage descendent avec toi : un peu devant, sur le côté)
     const beside = arrival && { x: x + Math.sin(turn) * 3.4 - Math.cos(turn) * 1.8, z: z + Math.cos(turn) * 3.4 + Math.sin(turn) * 1.8 };
+    opts.onScenery?.();
     for (const a of this.profile.animals) {
       if (a.location === placeId) this.spawnEntity(a, a.following && !a.pos ? beside : null);
     }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { stoneMaterial } from '../boulders.js';
 import { clearHaze } from '../hillNoise.js';
 import { beam, painted, plain, plastered, rod, roofing, stone, wood, zinc } from '../propKit.js';
-import { noise3 } from '../shapes.js';
+import { noise3 } from '../noise3.js';
 import { footPlants } from './footPlants.js';
 import { shadeBand } from './houseShade.js';
 import { at, boardFence, EAST, gableRoof, glass, house, onGround, SOUTH, WEST } from './kit.js';

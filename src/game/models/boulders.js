@@ -8,7 +8,7 @@ import { mulberry32 } from '../../sim/rng.js';
 import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
 import { terrainDetail } from '../textures.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 
 const SHAPES = 3;
 const CUTS = 12; // (pans taillés dans chaque bloc)

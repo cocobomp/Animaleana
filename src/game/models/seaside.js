@@ -13,7 +13,8 @@ import { foamRings } from './foamRings.js';
 import { grassField } from './grassField.js';
 import { beam, iron, painted, plain, wood } from './propKit.js';
 import { makeSea } from './sea.js';
-import { MeshBatch, noise3 } from './shapes.js';
+import { MeshBatch } from './shapes.js';
+import { noise3 } from './noise3.js';
 
 /** Le phare et son îlot (m) : dans l'axe de l'arrivée, au large du cap. */
 const LIGHT = { x: 143, z: -27, ground: 1.4, size: 0.86 };

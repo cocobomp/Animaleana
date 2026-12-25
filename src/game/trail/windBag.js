@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { gfx } from '../gfx.js';
-import { noise3 } from '../models/shapes.js';
+import { noise3 } from '../models/noise3.js';
 import { tinted } from './tinted.js';
 
 const SIZE = { wide: 0.21, tall: 0.23, deep: 0.13 };

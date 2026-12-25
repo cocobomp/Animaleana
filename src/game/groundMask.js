@@ -3,7 +3,7 @@
 // espacés de 2,5 m : trop peu pour un chemin net ou une ombre au ras d'un mur ; le shader du sol lit cette carte.
 
 import * as THREE from 'three';
-import { noise3 } from './models/shapes.js';
+import { noise3 } from './models/noise3.js';
 
 // Marge autour des bâtiments et des chemins (m), taille de la carte (px) selon la qualité.
 const MARGIN = 8;

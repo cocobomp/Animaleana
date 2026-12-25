@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 
-import { noise3 } from '../models/shapes.js';
+import { noise3 } from '../models/noise3.js';
 
 const TURN = Math.PI * 2;
 const BARK = new THREE.Color(0x76665a);

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 import { gfx } from '../gfx.js';
 import { facadeMaterial } from './facade.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 
 /** Couleurs peintes du lieu : sobres, accordées à l'interface (docs/DIRECTION-ADO.md). */
 export const PAINT = {

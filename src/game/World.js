@@ -10,7 +10,7 @@ import { plainShare } from '../sim/plain.js';
 import { mulberry32 } from '../sim/rng.js';
 import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore.js';
 import { t, L } from '../i18n.js';
-import { noise3 } from './models/shapes.js';
+import { noise3 } from './models/noise3.js';
 import { lightWaters } from './waterLight.js'; // 💧
 import { aimFine, easeFine, settleFine } from './fineEffects.js';
 import { applyFarmTones, gfx } from './gfx.js';

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 import { mulberry32 } from '../../sim/rng.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 import { TreeCards } from './treeCards.js';
 
 const UP = new THREE.Vector3(0, 1, 0);

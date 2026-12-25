@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { wheelbarrow } from '../yardProps.js';
 import { furnish } from './furnitureKit.js';
 import { beam, dryHay, iron, painted, PAINT, plain, rod, squareBale, wood, WOOD, zinc } from './propKit.js';
-import { MeshBatch, noise3 } from './shapes.js';
+import { MeshBatch } from './shapes.js';
+import { noise3 } from './noise3.js';
 import { yardKit } from './yardKit.js';
 
 const HAY = 0xa39a62; // (foin de pré : plus vert que la paille)

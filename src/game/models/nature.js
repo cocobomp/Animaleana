@@ -8,7 +8,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { TREAD_GLSL, tread } from './treadGrass.js';
 import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 import { barkTexture, leafTexture, grassTuftTexture, flowerTexture } from '../textures.js';
 import { mulberry32 } from '../../sim/rng.js';
 

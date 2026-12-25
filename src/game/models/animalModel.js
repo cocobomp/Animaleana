@@ -7,7 +7,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loft, strands, noise3 } from './shapes.js';
+import { loft, strands } from './shapes.js';
+import { noise3 } from './noise3.js';
 import { ellipsoid, roundCone, blend, sdfMesh, rayHit, sdfNormal } from './sdf.js';
 import { coatTextures, woolTextures, hairTexture, eyeTexture, lum } from '../textures.js';
 import { gfx } from '../gfx.js';

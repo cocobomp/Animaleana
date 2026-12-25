@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { mulberry32 } from '../sim/rng.js';
-import { noise3 } from './models/shapes.js';
+import { noise3 } from './models/noise3.js';
 import { gfx, texSize } from './gfx.js';
 
 const cache = new Map();

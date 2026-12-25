@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 
-import { noise3 } from '../models/shapes.js';
+import { noise3 } from '../models/noise3.js';
 import { yardKit } from '../models/yardKit.js';
 import { tinted } from './tinted.js';
 

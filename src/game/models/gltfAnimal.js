@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { instantiate, hasModel } from '../assets.js';
-import { noise3 } from './shapes.js';
+import { noise3 } from './noise3.js';
 import { gfx } from '../gfx.js';
 import { horseGearFit } from './gltfHorseFit.js'; // selle, filet, couverture du catalogue sur le cheval GLB
 

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 import { gfx } from '../gfx.js';
 import { SNOW_WHITE } from '../groundSnow.js';
-import { noise3 } from '../models/shapes.js';
+import { noise3 } from '../models/noise3.js';
 import { terrainMaterial } from '../terrainMaterial.js';
 import { GROUND_TEX, sharedTexture } from '../textureAssets.js';
 import { terrainDetail } from '../textures.js';

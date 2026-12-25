@@ -21,6 +21,8 @@ import { isCross } from '../../sim/crossBreed.js';
 import { dogBuild, DOG_BUILDS, dogModelOf } from '../../sim/dogLook.js';
 import { coatPlan, makeCoatUniforms, makeLandUniforms, setCoat, coatMaterial, furLow, furDetail, COAT_ROUGH_DRY } from './dogCoat.js';
 import { giveBelly } from './roundBelly.js';
+import { giveFarBody } from './farBody.js';
+import { farPlaces, sheetsAfter } from './farBodyPlaces.js';
 import { pendantEars, earSkullHide, buildPendantEars, faceShape, buildPompons } from './dogParts.js';
 import { dogFurPlan, makeDogShells } from './dogFur.js';
 import { makeDogCards } from './dogCards.js';
@@ -1551,6 +1553,8 @@ const erectWidth = (h, bat) => (bat
   ? (0.8 + 0.2 * smooth(0, 0.35, h)) * Math.sqrt(Math.max(0, 1 - h ** 3)) * (1 - 0.22 * h)
   : (0.88 + 0.12 * smooth(0, 0.2, h)) * Math.max(0, 1 - h ** 1.35) ** 0.8);
 
+/** Première case des oreilles dressées dans la robe de loin (farBodyPlaces.js) : les pièces du pelage ont les premières. */
+const ERECT_CELL = 6;
 /**
  * Oreilles dressées du jack (son oreille d'origine est repliée en bouton : elle est rentrée dans le crâne, voir
  * earPlan) : deux coques minces, pointues ('pointed' : spitz, yorkshire, corgi) ou larges et arrondies ('bat' :
@@ -1679,6 +1683,10 @@ function erectEars(base, D, B) {
   g.computeVertexNormals();
   g.computeBoundingSphere();
   g.userData.shared = true;
+  // (deux coques par oreille, une case chacune)
+  const shell = (NH + 1) * (NW + 1);
+  const places = farPlaces(g.attributes.uv, idx, Array.from({ length: pos.length / 3 / shell }, (_, k) => ({ start: k * shell, count: shell, cell: ERECT_CELL + k })));
+  if (places) g.setAttribute('farUv', places);
   return g;
 }
 
@@ -1776,6 +1784,9 @@ function shapeFor(base, B) {
   const pom = buildPompons(base, D, B);
   const parts = ears || pom ? partLayout(base, D, B, ears, pom) : null;
   S.coatGeo = parts ? mergedCoatGeo(base, D, parts, ears, pom, B) : geo(D.pos, D.nrm, coat, { ...base.attrs, cmpPart: partOfBreed(base, B) });
+  // (place dans la robe de loin : farBodyPlaces.js)
+  const places = parts ? parts.farUv : (base.farUv ??= farPlaces(S.coatGeo.attributes.uv));
+  if (places) S.coatGeo.setAttribute('farUv', places);
   const locks = dogLocks(base, S.coatGeo, { B, isParted: !!parts });
   if (locks) S.coatGeo = locks.geo;
   S.eyeGeo = base.prims.eye ? geo(D.eyePos, D.eyeNrm, base.prims.eye, base.eyeAttrs) : null;
@@ -1904,16 +1915,19 @@ function partLayout(base, D, B, ears, pom) {
   const part = cat('part', 4, Float32Array, base.attrs.cmpPart.array);
   const part8 = new Uint8Array(part.length);
   for (let i = 0; i < part.length; i++) part8[i] = Math.round(Math.min(1, Math.max(0, part[i])) * 255);
+  const uv = new THREE.BufferAttribute(cat('uv', 2, Float32Array, coat.uv), 2);
+  const index = joinIndex(coat.index);
   base.parts = {
     n, m, pomStart: n, pomCount: pomT?.count ?? 0, earStart: n + (pomT?.count ?? 0), earCount: earsT.count,
     earTris: earsT.index.length,
-    uv: new THREE.BufferAttribute(cat('uv', 2, Float32Array, coat.uv), 2),
+    uv,
+    farUv: farPlaces(uv, index, sheetsAfter(index, n)),
     skinIndex: new THREE.BufferAttribute(Uint8Array.from(si), 4),
     skinWeight: new THREE.BufferAttribute(sw8, 4, true),
     cmpRest: new THREE.BufferAttribute(cat('rest', 3, Float32Array, base.attrs.cmpRest.array), 3),
     cmpPart: new THREE.BufferAttribute(part8, 4, true),
     cmpLow: new THREE.BufferAttribute(withLips(cat('low', 1, Float32Array, base.low), base), 2),
-    index: new THREE.BufferAttribute(joinIndex(coat.index), 1),
+    index: new THREE.BufferAttribute(index, 1),
     lodIndex: coat.lodIndex ? joinIndex(coat.lodIndex) : null,
   };
   return base.parts;
@@ -2657,6 +2671,7 @@ export function buildRealDogModel(look, breedId = null, gltf = null) {
   };
   model.anim.staticPose('stand');
   giveBelly(model, uniforms, 'dog');
+  giveFarBody(model, 'dog');
   return model;
 }
 

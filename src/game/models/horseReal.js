@@ -33,6 +33,7 @@ import { horseSkin } from './hoofedSkin.js';
 import { giveMarks, setMarks } from './ownMarks.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
+import { giveFarBody } from './farBody.js';
 import { freeHorseCards, makeHorseCards } from './horseCards.js';
 import { relaxSkin, softenNormals, surfaceNormals } from './horseNormals.js';
 import { hairMaterial, hairColor, HAIR_V, HAIR_TEX, HAIR_MASS, HAIR_ROWS } from './horseHair.js';
@@ -4512,6 +4513,7 @@ export function buildRealHorseModel(look, breedId = null, gltf = getModel(REAL_H
   giveBelly(model, coatMat.userData.horseUniforms, 'horse');
   giveWet(model, coatMat.userData.horseUniforms);
   giveMarks(model, coatMat.userData.horseUniforms, readSkin, MARK_TONE);
+  giveFarBody(model, 'horse');
   return model;
 }
 

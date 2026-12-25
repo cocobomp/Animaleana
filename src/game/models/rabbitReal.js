@@ -23,6 +23,7 @@ import { PLAIN, rabbitCoatPlan, makeRabbitCoatUniforms, makeRabbitLandUniforms, 
 import { giveLid } from './eyeBlink.js';
 import { giveBelly } from './roundBelly.js';
 import { giveWet } from './wetCoat.js';
+import { giveFarBody } from './farBody.js';
 import { freeCardShapes } from './furCards.js';
 import { makeRabbitCards } from './rabbitCards.js';
 import { LOP_EAR_GLOW, LOP_EAR_IN, earDrop, earHangDir, lopCrown } from './rabbitEars.js';
@@ -1476,6 +1477,7 @@ export function buildRealRabbitModel(look, stage = 'adult', gltf = null) {
   giveBelly(model, uniforms, 'rabbit');
   giveWet(model, uniforms);
   giveMarks(model, uniforms, readSkin, MARK_TONE);
+  giveFarBody(model, 'rabbit');
   return model;
 }
 

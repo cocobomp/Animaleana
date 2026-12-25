@@ -141,6 +141,7 @@ import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { whenImageIsReady } from './firstImage.js'; // le voile attend la première image
 import { ObjectWarmer } from './objectWarmup.js';
+import { watchScene } from './watchScene.js';
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
 import { applyCoreLayout, setCorePresence } from './coreLayout.js';
 import { TripFlow } from './TripFlow.js'; // voyages réalistes (véhicule, trajet, pauses)
@@ -272,6 +273,7 @@ export class Game {
     this.world.setRenderer(renderer);
     // (un animal qui arrive en pleine partie se montre quand ses matières sont prêtes : l'image ne se fige pas)
     this.warmer = new ObjectWarmer({ renderer, scene: this.scene, camera: this.camera, target: () => this.finish?.sceneTarget ?? null });
+    watchScene(renderer, this.scene); // (🐎 bêtes et passants légers : os envoyés d'avance, robe de loin déjà peinte)
     this.world.warmModel = (object) => (this.running && !this.warming ? this.warmer.warm(object) : null);
     this.sharpness = this.quality === 'low' ? new PhoneSharpness({ renderer, world: this.world, setup, isNotedSlow }) : null;
     // (téléphone à écran fin et pas trouvé trop lent : comme l'anticrénelage, src/game/pixelBudget.js)

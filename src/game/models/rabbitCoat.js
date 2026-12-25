@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { gfx, keepFrameAlpha } from '../gfx.js';
 import { rabbitTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
-import { earGlowF, furSheenF } from './furLight.js';
+import { addFineLight, earGlowF, furSheenF } from './furLight.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat, withFringe } from './farCoat.js';
 import { RABBIT_DRAWINGS_F } from './rabbitDrawings.js';
@@ -561,13 +561,14 @@ export function rabbitCoatMaterial(src, shared, opts) {
     // par-devant, ne montre plus le revers sombre de ses mèches, ni la gorge le vert sombre du sol)
     // (bouts des brins : l'opacité de la texture devient une couverture partielle sur toute sa pente — le seuil d'origine
     // ne garde qu'un pixel de fondu au bord, des brins découpés au ciseau)
+    addFineLight(sh);
     addFarCoat(sh, { species: 'rabbit', puff: card ? '0.0' : '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     sh.fragmentShader = rabbitTrim.trim(sh.fragmentShader, uniforms);
     if (a2c) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a = smoothstep(0.1, 0.75, diffuseColor.a);\nif (diffuseColor.a < 0.04) discard;');
     if (card) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9) + (viewMatrix * vec4(0.0, 0.6, 0.0, 0.0)).xyz);');
   };
-  const cardKey = a2c ? 'rabbit-card-v17-a2c' : 'rabbit-card-v17';
-  mat.customProgramCacheKey = () => `${card ? cardKey : 'rabbit-coat-v18'}|${rabbitTrim.keyOf(uniforms)}`;
+  const cardKey = a2c ? 'rabbit-card-v18-a2c' : 'rabbit-card-v18';
+  mat.customProgramCacheKey = () => `${card ? cardKey : 'rabbit-coat-v19'}|${rabbitTrim.keyOf(uniforms)}`;
   return mat;
 }
 

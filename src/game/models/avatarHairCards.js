@@ -11,6 +11,8 @@ const CORE = 0.5;
 const FAINT = 0.03;
 /** Part de lumière perdue entre les cheveux, au sommet du crâne. */
 const CROWN_SHADE = 0.45;
+/** Bord de la peau à contre-jour (rouge, vert, bleu). */
+const SKIN_RIM = 'vec3(0.26, 0.11, 0.07)';
 
 /** Couleurs et éclairage : tangente des cheveux (posée après la normale) et reflet, dans l'éclairage direct. */
 export const HAIR_LIGHT_PARS = /* glsl */ `
@@ -48,7 +50,14 @@ if (skinHairK > 0.01) {
   float along = dot(hairTangent, normalize(hairUp + normalize(vViewPosition)));
   float ring = pow(max(0.0, 1.0 - along * along), 16.0) * smoothstep(-0.2, 0.7, dot(normal, hairUp));
   reflectedLight.indirectSpecular += skinHairK * 0.6 * ring * hairStrand * hairStrand * softSky(0.1) * (vec3(0.015) + diffuseColor.rgb);
-}`;
+}
+#if NUM_DIR_LIGHTS > 0
+if (uFine * skinHead > 0.0) {
+  // Peau et cheveux du crâne face à un soleil bas (pas les mèches : vues par la tranche, elles faisaient un trait clair).
+  vec3 rimTint = ${SKIN_RIM} * skinAmount + (vec3(0.02) + diffuseColor.rgb) * skinHairK;
+  reflectedLight.directDiffuse += directLight.color * rimTint * (uFine * backRim(nonPerturbedNormal, normalize(vViewPosition), directLight.direction));
+}
+#endif`;
 
 /**
  * Prépare la matière des mèches (cœur opaque) et renvoie celle de leur frange, à dessiner sur la même géométrie. Les

@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { isHigh } from '../gfx.js';
 import { ruminantTrim } from './coatFeatures.js';
 import { addFarCoat, withFringe } from './farCoat.js';
+import { addBackLight } from './furLight.js';
 import { hideFlatLocks } from './furLocks.js';
 import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { HOOF_CLEFT } from './ruminantHooves.js';
@@ -132,6 +133,7 @@ uniform vec4 sPuff;
 uniform vec4 sTuft;
 varying vec4 vSMask;
 varying vec3 vSRest;
+varying float vSEar;
 #ifdef WOOL_CARDS
 // (mèches de laine, sheepFleeceCards.js : chemin de leur racine jusqu'à la toison tondue, coupe du mouton et de chaque mèche)
 attribute vec4 woolMove;
@@ -157,7 +159,8 @@ float sNoiseV(vec3 p) {
 // Avant le squelette (après la cible de forme) : position de repos pour les motifs ; laine longue qui pend.
 const BEGIN_V = /* glsl */ `
 vSMask = sheepMask;
-vSRest = position;`;
+vSRest = position;
+vSEar = sheepEar;`;
 const LONG_V = /* glsl */ `
 #ifdef WOOL_CARDS
 {
@@ -223,6 +226,7 @@ uniform vec4 sTuft;
 uniform sampler2D sTile;
 varying vec4 vSMask;
 varying vec3 vSRest;
+varying float vSEar;
 ${HOOF_CLEFT}
 float sHashF(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
@@ -411,11 +415,12 @@ export function sheepMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, SHEEP_LOOK);
+    addBackLight(sh, { ear: 'smoothstep(0.3, 0.7, vSEar)' });
     addFarCoat(sh, { species: 'sheep', slot: FAR_SLOT, puff: 'sheepPuffW * (1.0 - sState.x)' });
     hideFlatLocks(sh);
     sh.fragmentShader = ruminantTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `sheep-wool-v13${fine ? '-fine' : ''}${ruminantTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `sheep-wool-v14${fine ? '-fine' : ''}${ruminantTrim.keyOf(uniforms)}`;
   mat.userData.sheepUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

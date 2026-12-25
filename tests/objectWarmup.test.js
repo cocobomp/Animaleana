@@ -137,6 +137,16 @@ describe('AnimalEntity.comeIn', () => {
     expect([old.parent, e.scaleGroup.visible]).toEqual([null, true]);
   });
 
+  it('son ancien modèle n\'est rendu qu\'une fois remplacé : ses programmes servent encore', async () => {
+    const { e, finish } = newcomer();
+    const dispose = vi.fn();
+    e.oldModels = [{ root: new THREE.Group(), dispose }];
+    e.comeIn(new THREE.Group());
+    expect(dispose).not.toHaveBeenCalled();
+    await finish();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
   it('rien à préparer, ou rangé dans la maison : il ne change pas', () => {
     const { e } = newcomer();
     e.world = { warmModel: () => null };

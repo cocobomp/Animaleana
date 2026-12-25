@@ -215,8 +215,7 @@ export class AnimalEntity {
   build() {
     if (this.root) {
       this.scene.remove(this.root);
-      this.model.dispose?.();
-      disposeModel(this.model.root);
+      (this.oldModels ??= []).push(this.model); // (rendus une fois remplacés à l'écran : comeIn)
     }
     // Modèle GLB animé si l'espèce en a un (src/game/assets.js), sinon le modèle procédural. Le poulain, le chiot du
     // chien réaliste, le chaton et le jeune du chat réaliste, le lapereau et le jeune du lapin
@@ -310,7 +309,7 @@ export class AnimalEntity {
     const { scaleGroup } = this;
     this.standIn = null;
     const ready = this.root.visible ? this.world.warmModel?.(scaleGroup) : null;
-    if (!ready) return;
+    if (!ready) return void this.dropOldModels();
     this.isWarming = true;
     scaleGroup.visible = false;
     if (standIn) this.root.add(standIn);
@@ -318,10 +317,20 @@ export class AnimalEntity {
     ready.then(() => {
       if (this.scaleGroup !== scaleGroup) return; // (refait entre-temps : le suivant s'en occupe)
       standIn?.removeFromParent();
+      this.dropOldModels();
       this.standIn = null;
       this.isWarming = false;
       scaleGroup.visible = !this.waitingReal;
     });
+  }
+
+  /** Rend ses anciens modèles. (Rendu trop tôt, celui qu'on voit encore redemanderait ses programmes à la carte graphique.) */
+  dropOldModels() {
+    for (const model of this.oldModels ?? []) {
+      model.dispose?.();
+      disposeModel(model.root);
+    }
+    this.oldModels = null;
   }
 
   applyScale() {
@@ -1734,6 +1743,7 @@ export class AnimalEntity {
   dispose() {
     this.disposed = true; // (Game.swapRealHorses / Dogs / Cats : plus la peine de lui donner le modèle réaliste)
     this.scene.remove(this.root);
+    this.dropOldModels();
     this.model.dispose?.();
     disposeModel(this.model.root);
     this.label.material.map.dispose();

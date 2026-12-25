@@ -17,6 +17,7 @@ import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages
 import { dullWeather, paintDullSky } from './dullSky.js'; // 🌧️ le ciel des mauvais jours
 import { matchFog, paintFairSky } from './fairSky.js'; // 🌤️ celui des beaux jours, et l'air des lointains
 import { groundLight } from './groundLight.js';
+import { aimMist, mistCover } from './groundMist.js'; // 🌫️ la brume couchée au ras du sol
 import { paintSky } from './skyShader.js';
 import { raiseVault } from './skyVault.js';
 import { groundFacades } from './models/facade.js';
@@ -1300,10 +1301,13 @@ void main() {
       this.halos.material.uniforms.uOpacity.value = night * 0.6;
     }
     this.christmas?.update(night, !this.cutaway);
+    const ground = this.heightAt(focus.x, focus.z);
+    // (un midi d'hiver, soleil bas, n'a pas de brume : goldenSky)
+    aimMist({ morning, golden: goldenSky, clear, weather, ground, day });
     this.life.update({
       day, golden, clear, season: this.season, rain: rainy || weather === 'snow', focus,
-      mist: Math.max(morning, golden * EVENING_MIST) * clear,
-      sunDir: this.sunDir, sunColor: this.sun.color, fogColor, ground: this.heightAt(focus.x, focus.z),
+      mist: Math.max(morning, golden * EVENING_MIST) * clear * (1 - mistCover()),
+      sunDir: this.sunDir, sunColor: this.sun.color, fogColor, ground,
     });
     return { day, elev };
   }

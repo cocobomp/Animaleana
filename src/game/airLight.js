@@ -16,6 +16,8 @@ const THICKNESS = [2.7, 3.15, 4.1];
 // L'air qui luit du côté du soleil : part au plus, et ouverture de cette lueur.
 const SUN_GLOW = { share: 0.5, tight: 5 };
 
+const SUN_LIGHT = 0.22; // (part de la lumière du soleil que l'air renvoie)
+
 const f = (v) => v.toFixed(2);
 
 // (la lumière du soleil et la direction du regard : seulement dans les matières éclairées ; pas dans une robe de bête, dont
@@ -23,7 +25,7 @@ const f = (v) => v.toFixed(2);
 const SUNWARD = `
     #if defined( STANDARD ) && ! defined( OFF_GROUND ) && NUM_DIR_LIGHTS > 0
       float sunward = pow( max( dot( - normalize( vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ), ${f(SUN_GLOW.tight)} );
-      vec3 sunLight = directionalLights[ 0 ].color * 0.22;
+      vec3 sunLight = directionalLights[ 0 ].color * ${f(SUN_LIGHT)};
       airColor = mix( airColor, sqrt( min( sunLight, vec3( 1.0 ) ) ), sunward * ${f(SUN_GLOW.share)} * min( sunLight.r, 1.0 ) );
     #endif`;
 
@@ -44,6 +46,15 @@ export const airFragment = (share = '1.0') => `
     gl_FragColor.rgb = mix( gl_FragColor.rgb, airColor, air );
   }
   #endif
-#endif`;
+#endif
+#include <mist_fragment>`;
 
+/** L'air au bout du regard, du côté du soleil (sun : sa lumière), comme dans le shader : { rgb à l'écran, part }. Rien par temps bouché. */
+export function sunAir(sun, fog) {
+  const rgb = sun.color.toArray().map((v) => Math.sqrt(Math.min(1, v * sun.intensity * SUN_LIGHT)));
+  return { rgb, share: fog.far > CLEAR_FROM ? SUN_GLOW.share * rgb[0] ** 2 : 0 };
+}
+
+// (la brume couchée au ras du sol, par-dessus : vide tant que groundMist.js ne l'installe pas)
+THREE.ShaderChunk.mist_fragment ??= '';
 THREE.ShaderChunk.fog_fragment = airFragment();

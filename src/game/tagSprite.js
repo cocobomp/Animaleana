@@ -21,10 +21,17 @@ export function tagZoom(distance, { fov, height }) {
   return Math.min(1, distance / largestAt);
 }
 
+/**
+ * Une bulle ou une étiquette laisse sa profondeur dans l'image : à l'ordinateur, la brume et l'ombre des creux se posent sur
+ * l'image finie, et la voileraient autant que le fond derrière elle. THROUGH_ALL : dessinée par-dessus tout.
+ */
+export const OWN_DEPTH = { transparent: true, depthWrite: true, alphaTest: 0.05 };
+export const THROUGH_ALL = { ...OWN_DEPTH, depthFunc: THREE.AlwaysDepth };
+
 const _at = new THREE.Vector3();
 
 export function tagSprite(map) {
-  const material = new THREE.SpriteMaterial({ map, depthTest: false, transparent: true });
+  const material = new THREE.SpriteMaterial({ map, ...THROUGH_ALL });
   const sprite = new THREE.Sprite(material);
   sprite.onBeforeRender = (_renderer, _scene, camera) => {
     // (sa vraie place, refaite à chaque dessin : la réduction de l'image d'avant ne compte pas)

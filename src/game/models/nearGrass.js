@@ -191,10 +191,10 @@ vLit = vec4(coat.rgb * (sun + sky) + sheen, 0.0);
   vLit.a = smoothstep(fogNear, fogFar, vFogDepth);
 #endif`;
 
-const BLADE_PIXELS = `varying vec4 vLit;
-#ifdef USE_FOG
-  uniform vec3 fogColor;
-#endif
+// (STANDARD : la brume couchée, calculée au sommet du brin, est celle des matières éclairées — groundMist.js)
+const BLADE_PIXELS = `#define STANDARD
+varying vec4 vLit;
+#include <fog_pars_fragment>
 void main() {
   gl_FragColor = vec4(vLit.rgb, 1.0);
   #include <tonemapping_fragment>
@@ -202,6 +202,7 @@ void main() {
   #ifdef USE_FOG
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, vLit.a);
   #endif
+  #include <mist_fragment>
 }`;
 
 /** Branche le placement, le vent, la neige, la couleur du pré et la lumière sur une MeshStandardMaterial. */

@@ -1,4 +1,6 @@
-// Les shaders de la finition d'image (imageFinish.js) : occlusion ambiante, lissage, halo, assemblage.
+// Les shaders de la finition d'image (imageFinish.js) : occlusion ambiante, lissage, halo et rayons, brume, assemblage.
+
+import { MIST_GLSL } from './groundMist.js';
 
 export const QUAD_VERTEX = `varying vec2 vUv;
 void main() {
@@ -9,6 +11,9 @@ void main() {
 const VIEW_POSITION = `uniform vec4 uUnproject;
 float viewZ(float depth) { return -uUnproject.w / (depth * 2.0 - 1.0 + uUnproject.z); }
 vec3 viewAt(vec2 uv, float z) { return vec3((uv * 2.0 - 1.0) * uUnproject.xy * -z, z); }`;
+
+/** Profondeur du ciel : rien n'y est dessiné. */
+const SKY = '0.999999';
 
 // Occlusion : des points en spirale autour du pixel (rayon en mètres), comptés selon leur hauteur au-dessus de la
 // surface. Rend R : la lumière qui reste (1 : rien ne cache), G : la distance (m), pour lisser sans déborder.
@@ -27,7 +32,7 @@ void main() {
   vec2 here = snap(vUv);
   float depth = texture2D(tDepth, here).r;
   float z = viewZ(depth);
-  if (depth >= 0.999999 || -z > uFade.y) { gl_FragColor = vec4(1.0, min(-z, 6e4), 0.0, 1.0); return; }
+  if (depth >= ${SKY} || -z > uFade.y) { gl_FragColor = vec4(1.0, min(-z, 6e4), 0.0, 1.0); return; }
   vec3 p = viewAt(here, z);
   // (normale : des deux côtés, le voisin le plus proche en profondeur, pour ne pas enjamber un bord)
   vec3 r = at(here + vec2(uTexel.x, 0.0)) - p;
@@ -70,13 +75,24 @@ void main() {
   gl_FragColor = vec4(sum / w, c.g, 0.0, 1.0);
 }`;
 
+// Halo : ce qui éclaire se reconnaît à la marque laissée dans l'alpha (LIGHT_MARK), le reste à sa clarté. uGain : force de
+// l'un et de l'autre ; le ciel (la lune, les nuages clairs) garde la sienne, uSkyGain. uFrom à 0 : le second lissage.
 export const BLOOM_FRAGMENT = `varying vec2 vUv;
 uniform sampler2D tImage;
+uniform sampler2D tDepth;
 uniform vec2 uStep;
 uniform float uFrom;
+uniform vec2 uGain;
+uniform float uSkyGain;
+uniform mat4 uToWorld;
+${VIEW_POSITION}
+${MIST_GLSL}
+${BEAMS}
 vec3 bright(vec2 uv) {
-  vec3 c = texture2D(tImage, uv).rgb;
-  return c * smoothstep(uFrom, 1.0, max(c.r, max(c.g, c.b)) + step(uFrom, 0.0));
+  vec4 c = texture2D(tImage, uv);
+  if (uFrom <= 0.0) return c.rgb;
+  float gain = mix(uGain.y, uSkyGain, step(${SKY}, texture2D(tDepth, uv).r));
+  return c.rgb * ((1.0 - c.a) * uGain.x + smoothstep(uFrom, 1.0, max(c.r, max(c.g, c.b))) * gain);
 }
 void main() {
   vec3 sum = bright(vUv) * 0.2;
@@ -84,11 +100,22 @@ void main() {
     float w = 0.16 * exp(-float(i * i) * 0.09);
     sum += (bright(vUv + uStep * float(i) * 1.4) + bright(vUv - uStep * float(i) * 1.4)) * w;
   }
+  if (uFrom > 0.0 && uBeams.r > 0.0) sum += uBeams * beams(vUv);
   gl_FragColor = vec4(sum, 1.0);
 }`;
 
+/**
+ * La marque de ce qui éclaire : une matière pleine qui émet de la lumière baisse un peu l'alpha de son image, lu ensuite par
+ * le halo. uLightMark vaut 0 hors de la finition : la toile du jeu est transparente, la page se verrait à travers les lampes.
+ */
+export const LIGHT_MARK = `
+#if defined( STANDARD ) && defined( OPAQUE )
+  gl_FragColor.a = 1.0 - uLightMark[ 0 ] * clamp( 0.15 * ( max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ) - 0.35 ), 0.0, 0.9 );
+#endif`;
+
 // Assemblage : l'occlusion, remise à la définition de l'écran sans baver sur les contours, assombrit surtout les tons
-// moyens et les ombres (une surface en plein soleil en montre moins) et les bleuit à peine ; puis le halo.
+// moyens et les ombres (une surface en plein soleil en montre moins) et les bleuit à peine ; puis la brume couchée au ras
+// du sol (groundMist.js), sauf devant le ciel, qui a déjà la sienne ; puis le halo et les rayons.
 export const COMPOSE_FRAGMENT = `varying vec2 vUv;
 uniform sampler2D tImage;
 uniform sampler2D tAo;
@@ -97,7 +124,15 @@ uniform sampler2D tDepth;
 uniform vec2 uHalf;
 uniform float uAo;
 uniform float uBloom;
+uniform float uMistShare;
+uniform mat4 uToWorld;
 ${VIEW_POSITION}
+${MIST_GLSL}
+vec4 mistAt(vec2 uv) {
+  float depth = texture2D(tDepth, uv).r;
+  if (depth >= ${SKY}) return vec4(0.0, 0.0, 0.0, 1.0);
+  return mistOver(uToWorld[3].xyz, mat3(uToWorld) * viewAt(uv, viewZ(depth)));
+}
 void main() {
   vec3 color = texture2D(tImage, vUv).rgb;
   float z = -viewZ(texture2D(tDepth, vUv).r);
@@ -116,6 +151,13 @@ void main() {
   }
   float hidden = (1.0 - sum / total) * uAo * (1.0 - 0.45 * dot(color, vec3(0.2126, 0.7152, 0.0722)));
   color *= 1.0 - hidden * vec3(1.0, 0.97, 0.9);
+  if (uMist[5].w > 0.0) {
+    // (cinq profondeurs voisines : les contours de l'image sont lissés, ceux de la profondeur ne le sont pas)
+    vec2 px = 1.0 / vec2(textureSize(tDepth, 0));
+    vec4 around = mistAt(vUv + vec2(px.x, 0.0)) + mistAt(vUv - vec2(px.x, 0.0)) + mistAt(vUv + vec2(0.0, px.y)) + mistAt(vUv - vec2(0.0, px.y));
+    vec4 mist = 0.36 * mistAt(vUv) + 0.16 * around;
+    color = mix(color, color * mist.a + mist.rgb, uMistShare);
+  }
   vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
   color = color + glow * (1.0 - color);
   gl_FragColor = vec4(color, 1.0);

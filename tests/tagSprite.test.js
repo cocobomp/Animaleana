@@ -24,7 +24,10 @@ const opacityAt = (distance) => {
 
 describe('l\'étiquette au-dessus d\'une tête', () => {
   it('se lit de près, même derrière un arbre', () => {
-    expect(tagSprite(null).material.depthTest).toBe(false);
+    const { depthFunc, depthWrite } = tagSprite(null).material;
+    expect(depthFunc).toBe(THREE.AlwaysDepth);
+    // (et la brume de l'ordinateur, posée sur l'image finie, ne la voile pas comme le fond)
+    expect(depthWrite).toBe(true);
     for (const distance of [3, 8, 20]) expect(opacityAt(distance)).toBe(1);
   });
 

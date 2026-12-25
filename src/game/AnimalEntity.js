@@ -38,6 +38,7 @@ import { leadStep } from './leadStep.js'; // 🐴 cheval mené au licol
 import { nestStep } from './nest.js'; // 🍼 la maman couchée dans son nid
 import { heavyPace } from '../sim/babies.js';
 import { blinkEyes } from './models/eyeBlink.js'; // les paupières battent
+import { OWN_DEPTH, THROUGH_ALL } from './tagSprite.js'; // sa bulle et son nom
 import { standOnSlope } from './models/slopeStand.js'; // les pieds sur la pente
 import { animateRealCow, calfNurseSpot, calfMotherBox } from './models/cowReal.js'; // vache réaliste (GLB) : allures, couchée, traite, veau, taureau
 import { cowLookOf, cowStage, cowModelKind } from '../sim/cowLook.js';
@@ -239,10 +240,10 @@ export class AnimalEntity {
     this.root.add(this.scaleGroup);
     this.applyScale();
 
-    this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(this.data.name), depthTest: false, transparent: true }));
+    this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(this.data.name), ...THROUGH_ALL }));
     this.label.renderOrder = 10;
     this.root.add(this.label);
-    this.status = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    this.status = new THREE.Sprite(new THREE.SpriteMaterial(OWN_DEPTH));
     this.status.visible = false;
     this.root.add(this.status);
     this.statusEmoji = null;

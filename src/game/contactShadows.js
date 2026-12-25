@@ -3,6 +3,8 @@
 
 import * as THREE from 'three';
 
+import { fadeInMist } from './groundMist.js';
+
 const SIZE = 64;
 /** Force des taches sur un sol sans neige. */
 export const CONTACT_OPACITY = 0.5;
@@ -35,6 +37,7 @@ export function contactShadows(spots, heightAt, lift = LIFT) {
     color: 0x0d120a, map: blobTexture(), transparent: true, opacity: CONTACT_OPACITY, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   });
+  fadeInMist(mat);
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat, spots.length);
   const m4 = new THREE.Matrix4();
   const tilt = new THREE.Quaternion();

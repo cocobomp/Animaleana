@@ -24,16 +24,18 @@ const NEAR_DOOR = 7.5; // (m) : plus loin, le bâtiment redevient un mur pour la
 const LOOKS = 8; // (points regardés entre la caméra et elle)
 
 // La clé (elle porte les ombres) : direction dans le repère du bâtiment, de l'épaule de la caméra vers le fond.
-const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.8, shadow: 0.62 };
+const KEY = { dir: new THREE.Vector3(-0.42, 1.35, 0.62).normalize(), day: 1.4, night: 0.66, shadow: 0.62 };
 const DAY = { key: new THREE.Color(0xfff0dc), sky: new THREE.Color(0xfff3e2), ground: new THREE.Color(0x9a7a5c), window: new THREE.Color(0xf4f8fb) };
 const NIGHT = { key: new THREE.Color(0xffd2a0), sky: new THREE.Color(0xffd9b0), ground: new THREE.Color(0x4a3426), window: new THREE.Color(0x1a2740) };
-const HEMI = { day: 1.15, night: 0.7 };
+const HEMI = { day: 1.15, night: 0.58 };
 const SKY_LIGHT = { day: 0.4, night: 0.12 };
 const SUN_PATCH = { base: 0.2, clear: 0.55 };
 const SHAFT = { base: 0.05, clear: 0.15 };
 const DUST = { base: 0.35, clear: 0.9 };
-const GLOW = { day: 0.13, night: 0.42 };
-const LAMP = { day: 0.75, night: 1.9 };
+const GLOW = { day: 0.13, night: 0.5 };
+const LAMP = { day: 0.75, night: 3 };
+const SHADE = { day: 0.34, night: 0.62 }; // les bords de la pièce, au sol (models/roomShade.js)
+const EDGE = { day: 0.5, night: 0.62 }; // … et ceux des murs
 const UNLIT = { sky: new THREE.Color(0x8ea6d8), hemi: 0.5 };
 const FOG_FREE = { near: 60, far: 400 };
 
@@ -259,6 +261,8 @@ export class InsideView {
       const time = performance.now() / 1000;
       b.shell.motes.position.set(Math.sin(time * 0.13) * 0.18, Math.sin(time * 0.21) * 0.12, Math.cos(time * 0.17) * 0.18);
     }
+    M.shade.opacity = mix(SHADE.night, SHADE.day, lit) * gfx.fine.value;
+    M.edge.opacity = mix(EDGE.night, EDGE.day, lit);
     M.glow.opacity = mix(GLOW.night, GLOW.day, day) * lamps;
     M.lamp.emissiveIntensity = mix(LAMP.night, LAMP.day, day) * lamps;
   }

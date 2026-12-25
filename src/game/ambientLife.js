@@ -1,5 +1,5 @@
 // Les petits détails vivants de la ferme : poussières et pollens dans la lumière rasante, feuilles qui tombent, oiseaux
-// qui tournent au loin, lucioles les nuits d'été, halos des lampes, et la brume couchée au pied des lointains le matin et
+// qui tournent au loin, lucioles les nuits d'été, et la brume couchée au pied des lointains le matin et
 // le soir. Tout bouge dans les shaders, un appel de dessin par sorte, rien n'est dessiné quand ça ne se voit pas. Avec
 // « moins d'animations » (gfx.calm) : ni feuilles, ni oiseaux, ni lucioles, et des poussières presque immobiles.
 
@@ -115,39 +115,6 @@ void main() {
   mesh.visible = false;
   mesh.renderOrder = -1; // (avant les autres choses transparentes : eau, pluie, taches de lumière)
   return mesh;
-}
-
-/** Halos des lampes et des fenêtres allumées. spots : { x, y, z, size (m) }. */
-export function lampHalos(spots) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(spots.flatMap((s) => [s.x, s.y, s.z]), 3));
-  geo.setAttribute('aSize', new THREE.Float32BufferAttribute(spots.map((s) => s.size), 1));
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uOpacity: { value: 0 }, uScale: { value: 500 } },
-    vertexShader: `
-attribute float aSize;
-uniform float uScale;
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(uScale * aSize / max(-mv.z, 1.0), 1.0, 220.0);
-}`,
-    fragmentShader: `
-uniform float uOpacity;
-void main() {
-  float r = length(gl_PointCoord - 0.5) * 2.0;
-  float a = pow(max(0.0, 1.0 - r), 2.4);
-  gl_FragColor = vec4(1.0, 0.68, 0.34, a * uOpacity);
-}`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const points = new THREE.Points(geo, mat);
-  points.frustumCulled = false;
-  points.visible = false;
-  points.onBeforeRender = (renderer, _scene, camera) => {
-    mat.uniforms.uScale.value = renderer.domElement.height * camera.projectionMatrix.elements[5] * 0.5;
-  };
-  return points;
 }
 
 /** Montre un objet à cette opacité (caché quand elle ne se voit pas). */

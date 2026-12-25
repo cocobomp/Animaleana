@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 
-import { lampHalos } from './ambientLife.js';
+import { lampGlow } from './lampGlow.js';
 import { dressFir, firSpot, starSpot } from './models/christmasFir.js';
 import { bulb } from './models/christmasLights.js';
 import { doorWreath } from './models/doorWreath.js';
@@ -16,7 +16,7 @@ const EAVES = { below: 0.36, out: 0.6, over: 0.4, hooks: 7, perSpan: 5, sag: 0.1
 const DOOR = { x: 0.78, y: 1.66, z: 0.04 }; // (repère du battant)
 const WARM = 0xffc873;
 const GLOW = { day: 0.75, night: 2.3 }; // (allumées même le jour : on les voit dans la neige)
-const HALO = { star: 1.5, bulb: 0.55, opacity: 0.6 };
+const HALO = { star: 1.5, bulb: 0.55, opacity: 1 };
 const NIGHT_FALLS = 0.03;
 
 function materials() {
@@ -70,7 +70,7 @@ export function addFarmChristmas(world, group, season) {
   const fir = firTree(M, { ...foot, y: world.heightAt(foot.x, foot.z), s: FIR.s }, season);
   world.colliders.push({ x: foot.x, z: foot.z, hw: FIR.room, hd: FIR.room, small: true });
   const floor = house.model.group.position.y;
-  const halos = lampHalos([
+  const halos = lampGlow([
     { ...fir.star, size: HALO.star },
     ...spots.map(([lx, y, lz]) => ({ ...onHouse(lx, floor + y - 0.05, lz + 0.05), size: HALO.bulb })),
   ]);

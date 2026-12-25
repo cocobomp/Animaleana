@@ -3,9 +3,9 @@
 
 import * as THREE from 'three';
 
-import { lampHalos } from '../ambientLife.js';
 import { contactShadows } from '../contactShadows.js';
 import { buildInteriors } from '../Interiors.js';
+import { lampGlow } from '../lampGlow.js';
 import { mountainRing } from '../models/farHills.js';
 import { groundFacades } from '../models/facade.js';
 import { hasNatureKit, kitForest } from '../models/natureKit.js';
@@ -15,6 +15,7 @@ import { signTexture } from '../textures.js';
 import { wiltPlants } from '../winterPlants.js';
 import { GROUND } from '../World.js';
 import { t } from '../../i18n.js';
+import { streetGlows } from './streetGlows.js';
 import { TownBatch } from './townBatch.js';
 import { FIR_SPOT, firStar } from './townFir.js';
 import { benchTrees, EDGES, FOUNTAIN_AT, onPaving } from './townPlaces.js';
@@ -26,7 +27,6 @@ import { fountainWater } from './townWater.js';
 const TREES = { near: 58, far: 190, share: 0.6 }; // (m, m, part du nombre d'arbres en qualité basse)
 const TREE_CONTACT = 1.7; // ombre au pied d'un arbre (m, à l'échelle 1)
 const UNDER_PAVING = 2.6; // (m) : autour des pavés, le terrain (un point tous les 2,5 m) passe dessous
-const LAMP_HALO = 1.5; // (m)
 const HILLS_AT = 230; // (m)
 const HILL_ROCK = 0x8a867c; // (le calcaire clair des Préalpes)
 const SIGN = { w: 3.1, h: 0.62, y: 3.62, out: 0.16 };
@@ -86,14 +86,13 @@ export function buildTown(world, g, { season, rng }) {
   if (world.windowGlow) g.add(world.windowGlow);
   // (la rue après les fenêtres de l'animalerie : ses vitres, réunies en un maillage, n'ont pas de place à elles)
   const b = new TownBatch();
-  const { lamps, tack } = buildStreet(b, world, season);
+  const { lamps, windows, tack } = buildStreet(b, world, season);
   b.finish(g);
   tackSign(g, tack);
   const water = fountainWater({ isFrozen: false });
   water.group.position.set(FOUNTAIN_AT.x, 0, FOUNTAIN_AT.z);
   g.add(water.group);
-  const glows = season === 'winter' ? [...lamps, firStar()] : lamps;
-  const halos = lampHalos(glows.map((l) => ({ ...l, size: LAMP_HALO })));
+  const halos = lampGlow(streetGlows(world, { lamps, windows, star: season === 'winter' ? firStar() : null }));
   g.add(halos);
   world.town = { water, halos, tack };
   wiltPlants(g, season);

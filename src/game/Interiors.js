@@ -234,7 +234,8 @@ const STRAW_OLD = new THREE.Color(0x9a8058);
 // Lampe de chaque pièce (repère du bâtiment) ; day : intensité de la petite lampe de jour (dayAt : sa place).
 // De jour, la sellerie n'était éclairée que par la lumière ambiante (le soleil ne passe pas le toit) : le visage de
 // la sellière était grisâtre. Une petite lampe douce devant le comptoir, plus faible que celle du soir.
-const LAMP = { power: 9, color: 0xffdcaa }; // le soir
+const LAMP = { power: 11, color: 0xffdcaa }; // le soir
+const SHINE = { day: 0.2, night: 1.5, porch: 5 }; // l'éclat des lampes ; porch : la lanterne de la porte, vue du dehors
 const LIGHTS = {
   stable: { at: [0, 0] },
   house: { at: [1.5, 0.5] },
@@ -816,7 +817,12 @@ export class Interiors {
       st.model.lampMat.emissiveIntensity = stableLit ? 1.5 : 0;
       st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
     }
-    for (const b of active) if (b.id !== 'stable') b.model.lampMat.emissiveIntensity = night ? 1.5 : 0.2;
+    const dark = 1 - (this.game.dayLight ?? 0); // (au crépuscule, la lanterne n'est pas encore éblouissante)
+    for (const b of active) {
+      if (b.id === 'stable') continue;
+      const shine = b.model.porch && b.id !== inside ? THREE.MathUtils.lerp(SHINE.night, SHINE.porch, dark) : SHINE.night;
+      b.model.lampMat.emissiveIntensity = night ? shine : SHINE.day;
+    }
     this.view.isLit = inside !== 'stable' || stableLit || !night;
     const lamp = inside ? LIGHTS[inside] : null;
     const lit = !!lamp && night && (inside !== 'stable' || stableLit);

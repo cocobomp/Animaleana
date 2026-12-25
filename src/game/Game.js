@@ -142,6 +142,7 @@ import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
 import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte graphique rendue quand elle ne sert plus
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
 import { whenImageIsReady } from './firstImage.js'; // le voile attend la première image
+import { LaterWarmup } from './laterWarmup.js'; // ce qu'on ne voit pas en arrivant se prépare après
 import { ObjectWarmer } from './objectWarmup.js';
 import { watchScene } from './watchScene.js';
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
@@ -278,6 +279,7 @@ export class Game {
     mirrorWaters(this); // 💧
     // (un animal qui arrive en pleine partie se montre quand ses matières sont prêtes : l'image ne se fige pas)
     this.warmer = new ObjectWarmer({ renderer, scene: this.scene, camera: this.camera, target: () => this.finish?.sceneTarget ?? null });
+    this.later = new LaterWarmup(this.warmer);
     watchScene(renderer, this.scene); // (🐎 bêtes et passants légers : os envoyés d'avance, robe de loin déjà peinte)
     this.world.warmModel = (object) => (this.running && !this.warming ? this.warmer.warm(object) : null);
     this.sharpness = this.quality === 'low' ? new PhoneSharpness({ renderer, world: this.world, setup, isNotedSlow }) : null;
@@ -911,8 +913,10 @@ export class Game {
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
     try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }
+    this.interiors.hideFarRooms(this.player.position); // (le mobilier où l'on n'est pas : préparé après)
     warmScene(this.renderer, this.scene, this.camera, {
       onProgress: (part) => cover.set(part),
+      opening: this.quality === 'low' ? { later: this.later, view: { eye: this.player.position, yaw: this.rig.yaw } } : undefined,
       isCancelled: () => this.warming !== token || this.profile !== profile || !this.running,
     }).catch((err) => console.warn('[warmUp] préparation interrompue', err)).finally(done);
   }
@@ -984,6 +988,7 @@ export class Game {
     this.helpers.clear();
     this.running = false;
     this.warming = null; // (une préparation en cours s'arrête : warmUp)
+    this.later.clear();
     this.profile = null;
     syncFarmKinds(null); // (écran des parties : plus de ferme en cours)
     // Prévenu seulement maintenant : la partie est vraiment arrêtée (la synchro du retour au menu ne doit plus
@@ -1068,6 +1073,7 @@ export class Game {
   }
 
   loadPlace(placeId, opts = {}) {
+    this.later.clear();
     this.activities.abort();
     this.groundwork?.stop();
     if (this.player?.mount) this.player.dismount();
@@ -1684,6 +1690,7 @@ export class Game {
       this.sharpness?.rest(now);
       return;
     }
+    this.later.frame(dt);
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).
     if (this.pixelBudget) this.measureHigh(dt);

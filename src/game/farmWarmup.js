@@ -3,7 +3,7 @@
 // Sans préparation, la première image de la ferme compilait d'un coup 17 à 32 programmes de shaders et envoyait
 // toutes les géométries et les textures à la carte graphique : 1,7 s d'écran figé sur un Mac, plusieurs secondes sur
 // un téléphone modeste. Ici, en trois temps qui laissent respirer la page (et avancer la barre de progression) :
-// 1. les shaders, demandés tous ensemble puis attendus sans bloquer (en parallèle si le navigateur sait :
+// 1. les shaders (de ce qu'on peut voir en arrivant : openingPlan.js), demandés tous ensemble puis attendus sans bloquer (en parallèle si le navigateur sait :
 //    KHR_parallel_shader_compile) ;
 // 2. les textures, quelques millisecondes par image ;
 // 3. des images dans un seul pixel, par paquets de maillages : la carte des ombres (et ses shaders de profondeur) et
@@ -15,6 +15,7 @@ import * as THREE from 'three';
 
 import { gatherHerd } from './coatHerd.js';
 import { warmFarBodies } from './models/farBodyWarmup.js';
+import { asObject, planOpening } from './openingPlan.js';
 
 const SHADER_WAIT_MS = 8000; // au-delà, on n'attend plus (la première image finira le travail)
 const SHADER_POLL_MS = 16;
@@ -53,16 +54,52 @@ function programsReady(renderer) {
   return ready / progs.length;
 }
 
-async function warmShaders(renderer, scene, camera, { report, stopped }) {
-  renderer.compile(scene, camera);
+/** Attend les programmes demandés ; watch() est appelé à chaque coup d'œil, avec la part déjà prête. */
+async function waitForPrograms(renderer, { report, stopped }, watch = () => {}) {
   const t0 = performance.now();
   for (;;) {
     if (stopped()) return;
     const part = programsReady(renderer);
+    watch(part);
     report(part * SHADER_SHARE);
     if (part >= 1 || performance.now() - t0 > SHADER_WAIT_MS) return;
     await wait(SHADER_POLL_MS);
   }
+}
+
+/**
+ * La carte graphique dessine-t-elle pendant qu'elle fabrique des programmes ? On lui laisse un repère juste après les avoir
+ * demandés : s'il passe avant qu'ils soient prêts, oui. Sinon, tout programme fabriqué en pleine partie fige l'image.
+ */
+function parallelProbe(renderer) {
+  const gl = renderer.getContext();
+  const fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush?.();
+  const probe = { isParallel: false };
+  probe.watch = (part) => {
+    if (probe.isParallel || part >= 1 || !fence) return;
+    probe.isParallel = gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED;
+  };
+  probe.end = () => fence && gl.deleteSync(fence);
+  return probe;
+}
+
+async function warmShaders(renderer, scene, camera, { opening, ...ctx }) {
+  if (!opening) {
+    renderer.compile(scene, camera);
+    return waitForPrograms(renderer, ctx);
+  }
+  const { now, aside, hidden } = planOpening(scene, opening.view);
+  renderer.compile(asObject(now), camera, scene);
+  const probe = parallelProbe(renderer);
+  await waitForPrograms(renderer, ctx, probe.watch);
+  probe.end();
+  if (ctx.stopped()) return undefined;
+  opening.later.hold(hidden);
+  opening.later.isParallel = probe.isParallel;
+  if (probe.isParallel) return void opening.later.hold(aside);
+  renderer.compile(asObject(aside), camera, scene);
+  return waitForPrograms(renderer, ctx);
 }
 
 async function warmTextures(renderer, scene, { report, stopped }) {
@@ -122,14 +159,15 @@ async function warmGeometries(renderer, scene, camera, { report, stopped }) {
 }
 
 /**
- * Prépare scene (vue par camera) pour renderer. o : { onProgress(part 0–1), isCancelled() → true pour arrêter }.
+ * Prépare scene (vue par camera) pour renderer. o : { onProgress(part 0–1), isCancelled() → true pour arrêter, opening }.
+ * opening : { later : LaterWarmup, view : { eye, yaw } }, pour laisser à plus tard ce qu'on ne voit pas en arrivant.
  * Ne lève pas : un souci (contexte perdu…) laisse simplement la première image finir le travail.
  */
 export async function warmScene(renderer, scene, camera, o = {}) {
   if (!canWarm(renderer)) return;
   const report = o.onProgress ?? (() => {});
   const stopped = () => !!o.isCancelled?.() || !!renderer.getContext()?.isContextLost?.();
-  const ctx = { report, stopped };
+  const ctx = { report, stopped, opening: o.opening };
   try {
     camera.updateMatrixWorld();
     gatherHerd(scene);

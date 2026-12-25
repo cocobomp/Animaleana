@@ -13,9 +13,11 @@ const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'fu
 /** (un programme libéré entre-temps ne sera jamais prêt : on ne l'attend pas) */
 const isReady = (program) => !program.program || !program.isReady || program.isReady();
 
-function isInside(object, scene) {
-  for (let o = object; o; o = o.parent) if (o === scene) return true;
-  return false;
+/** object, puis ses parents jusqu'à la scène comprise. */
+function lineOf(object) {
+  const line = [];
+  for (let o = object; o; o = o.parent) line.push(o);
+  return line;
 }
 
 export class ObjectWarmer {
@@ -28,6 +30,11 @@ export class ObjectWarmer {
   /** Les programmes de la ferme déjà préparée (farmWarmup.js) sont passés par une image : plus rien à en attendre. */
   learn() {
     for (const program of this.renderer.info?.programs ?? []) this.known.add(program);
+  }
+
+  /** object est-il (encore) dans la scène ? */
+  isHere(object) {
+    return lineOf(object).includes(this.scene);
   }
 
   /** Prépare object (déjà dans la scène). Rend une promesse qui ne lève jamais, ou null : rien à préparer. */
@@ -58,18 +65,19 @@ export class ObjectWarmer {
     while ([...jobs.keys()].some((program) => !isReady(program)) && performance.now() < until) await wait(POLL_MS);
     for (const [program, mesh] of jobs) {
       await nextFrame();
-      if (!isInside(object, this.scene)) return; // (parti entre-temps)
-      this.draw(object, mesh);
+      if (!this.isHere(object)) return; // (parti entre-temps)
+      this.draw(mesh);
       this.known.add(program);
     }
   }
 
-  /** Une image d'un pixel, ce maillage seul ; les ombres de la ferme restent comme elles sont. */
-  draw(object, mesh) {
+  /** Une image d'un pixel, ce maillage seul (même caché) ; les ombres de la ferme restent comme elles sont. */
+  draw(mesh) {
     const { renderer, scene, camera } = this;
     const { shadowMap } = renderer;
-    const before = { shown: [object.visible, mesh.visible], target: renderer.getRenderTarget(), auto: shadowMap.autoUpdate, needs: shadowMap.needsUpdate };
-    object.visible = mesh.visible = true;
+    const hidden = lineOf(mesh).filter((o) => !o.visible);
+    const before = { target: renderer.getRenderTarget(), auto: shadowMap.autoUpdate, needs: shadowMap.needsUpdate };
+    for (const o of hidden) o.visible = true;
     Object.assign(shadowMap, { autoUpdate: false, needsUpdate: false });
     renderer.setRenderTarget(this.target());
     try {
@@ -77,7 +85,7 @@ export class ObjectWarmer {
     } finally {
       renderer.setRenderTarget(before.target);
       Object.assign(shadowMap, { autoUpdate: before.auto, needsUpdate: before.needs });
-      [object.visible, mesh.visible] = before.shown;
+      for (const o of hidden) o.visible = false;
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "appId": "com.cocobomp.madichelle",
-  "appName": "Madichelle",
+  "appName": "La ferme à Madichelle",
   "webDir": "dist-native",
   "server": {
     "hostname": "localhost",

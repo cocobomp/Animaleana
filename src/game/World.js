@@ -676,7 +676,8 @@ void main() {
     return !!this.place.sea && beachShare(x, z) > 0.15;
   }
 
-  build(placeId, season, isHome = false, decor = null) {
+  /** onWalls : appelé dès que les bâtiments sont debout, le reste du lieu encore à faire (Game.askScenery). */
+  build(placeId, season, isHome = false, { decor = null, onWalls = null } = {}) {
     if (this.group) {
       this.scene.remove(this.group);
       this.group.traverse((o) => {
@@ -765,6 +766,7 @@ void main() {
     buildFarm(this, g, isHome);
     // (ferme sans écurie ni paddock : un verger et un potager à leur place, src/sim/farmDecor.js)
     const west = isHome ? decor?.west ?? null : null;
+    onWalls?.();
     if (isHome) {
       addFarmProps(this, g, west); // pots de fleurs, banc, tonneaux, foin, lanternes ; arbre, abreuvoir et barre d'attache
       this.colliders.push(...yardColliders(this), ...(west?.colliders ?? []));

@@ -803,9 +803,10 @@ export class Interiors {
       st.model.lampMat.emissiveIntensity = stableLit ? 1.5 : 0;
       st.model.glass.emissiveIntensity = stableLit ? 1.2 : 0;
     }
+    const dark = 1 - (this.game.dayLight ?? 0); // (au crépuscule, la lanterne n'est pas encore éblouissante)
     for (const b of active) {
       if (b.id === 'stable') continue;
-      const shine = b.model.porch && b.id !== inside ? SHINE.porch : SHINE.night;
+      const shine = b.model.porch && b.id !== inside ? THREE.MathUtils.lerp(SHINE.night, SHINE.porch, dark) : SHINE.night;
       b.model.lampMat.emissiveIntensity = night ? shine : SHINE.day;
     }
     this.view.isLit = inside !== 'stable' || stableLit || !night;

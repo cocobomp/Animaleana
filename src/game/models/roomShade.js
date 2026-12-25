@@ -8,7 +8,7 @@ import { painted } from './insideTextures.js';
 const SIZE = 64; // (px)
 const CLEAR = 0.4; // part du milieu qui reste claire (0 : le centre, 1 : le milieu d'un mur, 1,41 : un coin)
 const DARK = 1.35;
-const BEYOND = 12; // (m) au-delà des murs
+const BEYOND = 4; // (m) au-delà des murs : jusqu'au bout du sol qui continue
 const LIFT = 0.033; // (m) : sur les tapis, sous la lumière des lampes (insideLights.js)
 
 const shadeAt = (r) => THREE.MathUtils.smoothstep(r, CLEAR, DARK);

@@ -57,7 +57,7 @@ varying float vGain;
 void main() {
   float k = max(0.0, 1.0 - length(vAt));
   float wide = k * k;
-  float a = vLaid > 0.5 ? wide * (3.0 - 2.0 * k) : 0.62 * wide * wide * wide * k + 0.28 * wide * uFine * (1.0 + uAir);
+  float a = vLaid > 0.5 ? wide * (3.0 - 2.0 * k) : 0.62 * wide * wide * wide * k + 0.28 * wide * uFine * (1.0 + 0.4 * uAir);
   gl_FragColor = vec4(1.0, 0.72, 0.4, a * vGain * uOpacity);
 }`;
 

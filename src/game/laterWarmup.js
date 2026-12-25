@@ -1,6 +1,7 @@
 // Ce que la ferme n'a pas préparé avant de s'ouvrir (openingPlan.js) se prépare ensuite, un programme à la fois, quand la vue
 // ne bouge pas : l'enfant regarde, lit un message ou choisit dans un menu. Un objet dont le programme n'est pas prêt n'est
 // pas dessiné (le dessiner figerait l'image) ; s'il est demandé à l'écran, il passe devant et n'attend plus le calme.
+// Tant qu'il reste du travail, ce qui arrive dans la ferme (une visiteuse, une poule) attend aussi son programme.
 
 import * as THREE from 'three';
 
@@ -13,11 +14,18 @@ const BUDGET_MS = 3; // (par image, pour les matières dont le programme est dé
 
 const materialsOf = (o) => [o.material].flat().filter(Boolean);
 const isReady = (program) => !program?.program || !program.isReady || program.isReady();
+const isUnder = (o, root) => {
+  for (let n = o; n; n = n.parent) if (n === root) return true;
+  return false;
+};
 
 export class LaterWarmup {
-  /** warmer : ObjectWarmer (objectWarmup.js), qui sait dessiner un objet dans un seul pixel. */
-  constructor(warmer) {
-    this.warmer = warmer;
+  /**
+   * warmer : ObjectWarmer (objectWarmup.js), qui sait dessiner un objet dans un seul pixel.
+   * heroine() : le personnage de l'enfant, toujours dessiné.
+   */
+  constructor(warmer, heroine = () => null) {
+    Object.assign(this, { warmer, heroine });
     this.pending = new Map(); // matière → un objet qui la porte
     this.wanted = new Set(); // celles qu'une image a demandées
     this.job = null;
@@ -58,11 +66,21 @@ export class LaterWarmup {
     const draw = renderer.renderBufferDirect;
     this.plainDraw = draw;
     renderer.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+      const isView = !renderer.getScissorTest(); // (une vraie image, pas une préparation dans un seul pixel)
+      if (isView && scene === this.warmer.scene) this.holdNew(object, material);
       // (son ombre non plus : elle est dessinée avec une autre matière)
       const held = [material, object.material].find((m) => this.pending.has(m));
       if (!held) return void draw.call(renderer, camera, scene, geometry, material, object, group);
-      if (!renderer.getScissorTest()) this.wanted.add(held); // (une vraie image, pas une préparation dans un seul pixel)
+      if (isView) this.wanted.add(held);
     };
+  }
+
+  /** Arrivé depuis l'ouverture, sans programme prêt : il attend comme les autres. */
+  holdNew(object, material) {
+    if (this.pending.has(material) || !object.isMesh || !materialsOf(object).includes(material)) return;
+    const { currentProgram } = this.warmer.renderer.properties.get(material);
+    if (currentProgram && isReady(currentProgram)) return;
+    if (!isUnder(object, this.heroine())) this.pending.set(material, object);
   }
 
   release(material) {

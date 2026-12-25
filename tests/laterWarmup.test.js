@@ -45,7 +45,7 @@ function setup(options) {
   const room = Object.assign(new THREE.Group(), { visible: false }).add(mesh('lit'), mesh('table'));
   const scene = new THREE.Scene().add(mesh('cour', 5), mesh('grange du fond', -80), room);
   const camera = new THREE.PerspectiveCamera();
-  const later = new LaterWarmup(new ObjectWarmer({ renderer, scene, camera }));
+  const later = new LaterWarmup(new ObjectWarmer({ renderer, scene, camera }), () => scene.getObjectByName('héroïne'));
   const open = () => warmScene(renderer, scene, camera, { opening: { later, view: { eye: { x: 0, z: 0 }, yaw: 0 } } });
   const play = (seconds, move = () => {}) => {
     for (let s = 0; s < seconds; s += 0.1) {
@@ -124,5 +124,14 @@ describe('LaterWarmup', () => {
     later.hold([mesh('neuf')]);
     later.clear();
     expect(later.pending.size).toBe(0);
+  });
+
+  it('une visiteuse arrive avant la fin : pas dessinée avant d\'être prête ; l\'enfant, elle, l\'est toujours', async () => {
+    const { scene, camera, open, play, look } = setup();
+    await open();
+    scene.add(mesh('visiteuse'), Object.assign(new THREE.Group(), { name: 'héroïne' }).add(mesh('manteau')));
+    expect(look()).toEqual(['cour', 'manteau']);
+    play(4, () => { camera.position.x += 0.5; }); // (demandée par une image : elle n'attend pas le calme)
+    expect(look()).toContain('visiteuse');
   });
 });

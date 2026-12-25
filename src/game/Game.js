@@ -1109,7 +1109,7 @@ export class Game {
     setCorePresence((id) => !this.town?.active && coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
     applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
     setStableExt(stableExt(ensureFacilities(this.profile))); // écurie rallongée (8, 12 ou 16 box)
-    this.world.build(placeId, this.season, placeId === this.profile.home, { decor: farmDecor(this.profile, placeId), onWalls: opts.onScenery });
+    this.world.build(placeId, this.season, placeId === this.profile.home, farmDecor(this.profile, placeId));
     this.world.clouds.startDay(this.day); // ⛅ chaque jour, un autre ciel
     this.interiors.onPlaceLoaded(); // coins de corvées, box des chevaux
     this.equipment = [];

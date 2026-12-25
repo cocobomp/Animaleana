@@ -139,6 +139,7 @@ import { openWarmCover } from '../ui/warmCover.js'; // ⏳ « La ferme se prépa
 import { AVATAR_BODY_KEY, BODY_KEYS } from './models/avatarBody.js';
 import { GpuTidy } from './gpuTidy.js'; // téléphone : la mémoire de la carte graphique rendue quand elle ne sert plus
 import { canWarm, warmScene } from './farmWarmup.js'; // shaders, textures et ombres prêts avant la première image
+import { whenImageIsReady } from './firstImage.js'; // le voile attend la première image
 import { ObjectWarmer } from './objectWarmup.js';
 import { doorOf, equipmentPos, STRUCTURES, structureShown } from '../sim/construction.js';
 import { applyCoreLayout, setCorePresence } from './coreLayout.js';
@@ -890,13 +891,15 @@ export class Game {
     const token = {};
     this.warming = token;
     const done = () => {
-      const isMine = this.warming === token;
+      if (this.warming !== token) return void cover.close();
       try {
-        if (isMine) this.openFarm();
+        this.openFarm();
       } finally {
-        cover.close();
+        whenImageIsReady(this.renderer.getContext(), () => {
+          cover.close();
+          this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
+        });
       }
-      if (isMine) this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
     };
     // (le ciel d'abord : les matières se compilent avec son reflet, sinon la première image les recompile)
     try { this.world.updateSky(this.hour, this.weather, this.player.position, this.sun); } catch (err) { console.warn('[warmUp] ciel', err); }

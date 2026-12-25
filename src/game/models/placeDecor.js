@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { outbuilding } from './buildings.js';
 import * as asia from './country/asia.js';
 import * as isles from './country/isles.js';
-import { at, boardFence, dryWall, EAST, NORTH, SIGHT_LINES, SOUTH, WEST } from './country/kit.js';
+import { at, boardFence, dryWall, EAST, fieldLine, NORTH, openGate, sidesOf, SIGHT_LINES, SOUTH, WEST } from './country/kit.js';
 import * as newWorld from './country/newWorld.js';
 import * as north from './country/north.js';
 import { SectorBatch } from './country/sectorBatch.js';
@@ -80,7 +80,10 @@ function stoneLantern(b, M, [x, y, z], s = 1) {
 function japan(world, b) {
   const M = { granite: rawStone(0x8f8d86), dark: plain(0x2a2620, 1) };
   for (const x of [-2.1, 2.1]) stoneLantern(b, M, at(world, x, LODGE_AT.z + LODGE_AT.front + 0.42), 0.95);
-  for (const [x, z] of [[26, -20], [29.5, -26], [31, -33]]) stoneLantern(b, M, at(world, x, z), 1.35);
+  for (const [x, z] of [[26, -20], [29.5, -26], [31, -33]]) {
+    stoneLantern(b, M, at(world, x, z), 1.35);
+    world.fieldLines?.push([[x, z]]); // (les balades la contournent)
+  }
 }
 
 function england(world, b) {
@@ -164,11 +167,15 @@ function pampa(world, b) {
   // clôture de fil : des piquets de bois tordus à perte de vue
   const post = wood(WOOD.grey, { rotate: true });
   const line = iron();
-  for (let x = -64; x < 64; x += 4) {
-    const p = at(world, x, -34);
-    const q = at(world, x + 4, -34);
-    b.add(new THREE.CylinderGeometry(0.06, 0.08, 1.6, 6), post, [p[0], p[1] + 0.65, p[2]], [((x * 7) % 5) * 0.02, 0, ((x * 3) % 5) * 0.025]);
-    for (const h of [0.45, 0.85, 1.25]) rod(b, line, [p[0], p[1] + h, p[2]], [q[0], q[1] + h, q[2]], 0.008, 3);
+  const { runs, ends } = fieldLine(world, [[-64, -34], [64, -34]]);
+  for (const end of ends) openGate(world, b, end, post);
+  for (const [[from, z], [to]] of runs.flatMap(sidesOf)) {
+    const n = Math.round((to - from) / 4);
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [i, i + 1].map((k) => at(world, from + ((to - from) * k) / n, z));
+      b.add(new THREE.CylinderGeometry(0.06, 0.08, 1.6, 6), post, [p[0], p[1] + 0.65, p[2]], [((i * 7) % 5) * 0.02, 0, ((i * 3) % 5) * 0.025]);
+      for (const h of [0.45, 0.85, 1.25]) rod(b, line, [p[0], p[1] + h, p[2]], [q[0], q[1] + h, q[2]], 0.008, 3);
+    }
   }
 }
 

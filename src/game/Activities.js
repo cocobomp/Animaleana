@@ -17,7 +17,7 @@ import { SPECIES } from '../sim/species.js';
 import { addStat, earn, spend, isSandbox } from '../sim/profile.js';
 import { mulberry32 } from '../sim/rng.js';
 import {
-  jumpObstacle, flagPair, agilityObstacle, showStage, trailMarker, sightModel, guideArrow,
+  jumpObstacle, flagPair, agilityObstacle, showStage, guideArrow,
 } from './models/course.js';
 import { spectators } from './models/spectators.js';
 import { enclosure, navTarget } from './nav.js';
@@ -29,6 +29,9 @@ import { realRabbitPose } from './models/rabbitReal.js'; // poses du lapin réal
 import { realSheepPose } from './models/sheepReal.js'; // mouton réaliste : sabots libres au tour, saut par son clip
 import { realGoatPose } from './models/goatReal.js'; // chèvre réaliste : saut par son clip (tours, agility), salut
 import { realCowPose } from './models/cowReal.js'; // vache réaliste : « viens » sabots libres, salut tête baissée
+import { RideGuide } from './trail/RideGuide.js'; // 🌲 le chemin, les panneaux et les repères des balades
+import { stageRide } from './trail/stageRide.js';
+import { TrailScenery } from './trail/TrailScenery.js';
 import { ActivityHud, showActivityResults } from '../ui/activities.js';
 import { closeRideCard } from '../ui/rideCard.js'; // 🏇 (la carte « Ta balade » d'avant : pas après la séance)
 import { t, ta } from '../i18n.js';
@@ -1041,11 +1044,6 @@ class TrailSession extends Session {
       return q;
     };
     this.points = TRAIL.checkpoints.map(dry);
-    this.markers = this.points.map((pt, i) => {
-      const m = trailMarker(i + 1, i === this.points.length - 1);
-      this.put(m, pt.x, pt.z);
-      return m;
-    });
     this.collectibles = trailCollectibles([TRAIL.start, ...this.points], `${this.place}-trail`).filter((c) => !w.isWater(c.x, c.z)).map((c) => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(COLLECT_EMOJI[c.kind]), transparent: true, depthWrite: false }));
       s.scale.setScalar(0.9);
@@ -1055,26 +1053,21 @@ class TrailSession extends Session {
       this.group.add(s);
       return { ...c, sprite: s, taken: false };
     });
-    this.sights = TRAIL.sights.map((sg) => {
-      const q = dry(sg);
-      const m = sightModel(sg.id);
-      this.put(m, q.x, q.z, Math.atan2(-q.x, -q.z));
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture('📷'), transparent: true, depthWrite: false }));
-      s.scale.setScalar(1.3);
-      s.position.set(q.x, this.y(q.x, q.z) + (sg.id === 'windmill' ? 8.6 : sg.id === 'oldTree' ? 8 : 3.4), q.z);
-      this.group.add(s);
-      return { ...sg, x: q.x, z: q.z, model: m, icon: s, taken: false };
-    });
-    this.arrow = guideArrow(0xff8a1f);
-    this.group.add(this.arrow);
+    // 🌲 le même vrai décor que la balade guidée (src/game/trail/) : chemin balisé et repères
+    const home = this.points.length - 1;
+    const sights = TRAIL.sights.map(({ id, x, z }) => ({ type: 'sight', id, pos: dry({ x, z }) }));
+    this.scenery = new TrailScenery(g, this.group, this.place);
+    stageRide(this.scenery, { start: TRAIL.start, points: this.points.map((pt, i) => ({ ...pt, kind: i === home ? 'finish' : 'marker' })), events: sights });
+    this.sights = sights.map(({ id, pos }) => ({ id, x: pos.x, z: pos.z, taken: false }));
+    this.wayfinder = new RideGuide(this.group, this.scenery);
     this.next = 0;
     this.collected = 0;
     this.photos = 0;
     if (!this.mount) {
-      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, Math.atan2(this.points[0].x - TRAIL.start.x, this.points[0].z - TRAIL.start.z));
+      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, this.scenery.startHeading());
       for (const x of this.walkers) g.callHere(x);
     } else {
-      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, Math.atan2(this.points[0].x - TRAIL.start.x, this.points[0].z - TRAIL.start.z));
+      this.teleportPlayer(TRAIL.start.x, TRAIL.start.z, this.scenery.startHeading());
     }
     this.hud.setMain({ icon: '📷', label: t('actv_photoBtn'), key: t('actv_key_space'), onClick: () => this.action(), disabled: true });
     this.hud.hint(t(this.mount ? 'actv_trailHint' : 'actv_trailHintFoot'));
@@ -1102,7 +1095,6 @@ class TrailSession extends Session {
     }
     s.taken = true;
     this.photos++;
-    s.icon.material.map = emojiTexture('✅');
     this.takePhoto(s);
     this.hud.flash();
     this.game.ui.toast(t('actv_photoTaken', { what: t(`actv_sight_${s.id}`) }), 3000);
@@ -1162,11 +1154,8 @@ class TrailSession extends Session {
       if (this.mount) this.mount.position.copy(p);
     }
     const target = this.points[this.next];
-    if (target) this.arrow.position.set(target.x, this.y(target.x, target.z) + 3.6 + Math.sin(this.time * 4) * 0.25, target.z);
-    this.markers.forEach((m, i) => {
-      m.visible = i >= this.next;
-      m.userData.ring.material.opacity = i === this.next ? 0.55 + Math.sin(this.time * 5) * 0.3 : 0.35;
-    });
+    this.scenery.update(dt, [{ id: 'player', position: p, heading: g.player.heading, speed: g.player.speed, scale: this.mount?.scale ?? 1, isOurs: true }], this.time);
+    this.wayfinder.update(dt, { position: p, speed: g.player.speed, next: this.next, isBusy: this.state !== 'run' || !!this.nearSight(), time: this.time });
     const r = this.mount ? 4.2 : 3.2;
     if (this.state === 'run') {
       for (const c of this.collectibles) {
@@ -1187,6 +1176,10 @@ class TrailSession extends Session {
       this.hud.setMainEnabled(!!this.nearSight());
       this.refreshHud();
     }
+  }
+
+  cleanup() {
+    this.scenery?.dispose();
   }
 
   complete() {

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { stoneBlock } from '../../valleyShapes.js';
 import { windowMaterials } from '../buildings.js';
 import { beam, iron, painted, plain } from '../propKit.js';
+import { GATE, openLine, rideLegs } from './fieldGates.js';
 import { houseShade, towerShade } from './houseShade.js';
 import { sails } from './movers.js';
 
@@ -153,11 +154,22 @@ export function church(b, M, { nave: [w, len, h], roofH, tower: [tw, th], top, t
   });
 }
 
+/** Une ligne des champs (muret, clôture) le long de points [x, z], ouverte là où passent les balades (fieldGates.js). */
+export function fieldLine(world, points) {
+  const line = openLine(points, rideLegs(world.place));
+  world.fieldLines?.push(...line.runs);
+  world.clearZones?.push(...line.gates.map((gate) => ({ ...gate, r: GATE.half + 1 }))); // (rien ne pousse au milieu)
+  return line;
+}
+
+/** Les côtés d'un morceau [[x, z]] : [[a, b]]. */
+export const sidesOf = (run) => run.slice(1).map((b, i) => [run[i], b]);
+
 /** Un muret de pierres sèches le long de points [x, z], posé sur le terrain. */
 export function dryWall(world, b, points, material, height = 1.35) {
   let seed = 3;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [[ax, az], [bx, bz]] = [points[i], points[i + 1]];
+  const { runs, ends } = fieldLine(world, points);
+  for (const [[ax, az], [bx, bz]] of runs.flatMap(sidesOf)) {
     const len = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.round(len / 2.2));
     for (let k = 0; k < n; k++) {
@@ -166,6 +178,29 @@ export function dryWall(world, b, points, material, height = 1.35) {
       b.add(stoneBlock(len / n + 0.15, height, 0.5, seed++), material, [x, y + height * 0.2, z], [0, -Math.atan2(bz - az, bx - ax), 0]);
     }
   }
+  const [w, h, d] = [0.62, height + 0.45, 0.72]; // (deux grosses pierres debout au bord des ouvertures)
+  for (const { x, z, turn } of ends) b.add(stoneBlock(w, h, d, seed++), material, at(world, x, z, h * 0.25), [0, turn, 0]);
+}
+
+const LEAF = { long: 3.4, low: 0.35, high: 1.28, rails: 4, tall: 0.1, thick: 0.04, aside: 0.16 }; // (barrière, m)
+
+/** Au bord { x, z, turn, side } d'une ouverture : un gros poteau, et d'un côté la barrière, rabattue contre la clôture. */
+export function openGate(world, b, { x, z, turn, side }, material) {
+  const { long, low, high, rails, tall, thick, aside } = LEAF;
+  const reach = side * long;
+  const foot = at(world, x, z);
+  const rise = world.heightAt(x + Math.cos(turn) * reach, z - Math.sin(turn) * reach) - foot[1];
+  b.local(foot, turn, () => {
+    b.add(beam(0.22, 2.1, 0.22), material, [0, 0.75, 0]);
+    if (side > 0) return;
+    const bar = (from, to) => b.add(new THREE.BoxGeometry(Math.hypot(reach, to - from), tall, thick), material, [reach / 2, (from + to) / 2, aside], [0, 0, Math.atan2(to - from, reach)]);
+    for (let i = 0; i < rails; i++) {
+      const h = low + ((high - low) * i) / (rails - 1);
+      bar(h, h + rise);
+    }
+    bar(low, high + rise);
+    for (const t of [0.03, 0.97]) b.add(new THREE.BoxGeometry(tall, high - low + 0.2, thick * 1.6), material, [reach * t, (low + high) / 2 + rise * t, aside]);
+  });
 }
 
 /**
@@ -173,8 +208,9 @@ export function dryWall(world, b, points, material, height = 1.35) {
  * rails : hauteurs des lisses (m) ; rail : [hauteur, épaisseur] d'une lisse.
  */
 export function boardFence(world, b, points, { material, every = 3, post = [0.13, 1.5], rails = [0.45, 0.87, 1.29], rail = [0.13, 0.04] }) {
-  for (let i = 0; i < points.length - 1; i++) {
-    const [[ax, az], [bx, bz]] = [points[i], points[i + 1]];
+  const { runs, ends } = fieldLine(world, points);
+  for (const end of ends) openGate(world, b, end, material);
+  for (const [[ax, az], [bx, bz]] of runs.flatMap(sidesOf)) {
     const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / every));
     for (let k = 0; k < n; k++) {
       const p = at(world, ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);

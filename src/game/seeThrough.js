@@ -13,6 +13,7 @@ const LOOK = { head: 0.8, hips: 0.5 }; // (part de la hauteur des yeux)
 // (m) Rayon : plus petit, il ne cache personne ; plus grand, c'est un lot de décor de tout le lieu, jamais un seul objet.
 const SIZE = { least: 0.8, most: 9 };
 const BEFORE_HER = 0.3;
+const ALONG = 9; // (m) : ce que la caméra peut avoir devant elle en suivant un chemin
 
 const isBuildingPart = (o) => o.userData.noOccluder === false; // (murs et toits des bâtiments : bakeMeshes)
 
@@ -106,6 +107,27 @@ export class SeeThrough {
       this.setVeil(o, veil);
       if (veil === 0) this.faded.delete(o);
     }
+  }
+
+  /**
+   * Les petits travaux qui préparent les murs au bord d'un chemin (points { x, z }), avant qu'on y passe : le premier qui
+   * s'effaçait figeait l'image, le temps que la carte graphique apprenne sa matière transparente.
+   */
+  plan({ renderer, camera, scene, world }, points) {
+    if (this.group !== world.group) this.enter(world.group);
+    const at = new THREE.Vector3();
+    const isAlong = (o) => {
+      const { center, radius } = o.geometry.boundingSphere;
+      at.copy(center).applyMatrix4(o.matrixWorld);
+      return points.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < radius + ALONG);
+    };
+    return this.occluders.filter(isAlong).map((o) => () => {
+      if (o.userData.veil) return; // (déjà en train de s'effacer)
+      const plain = o.material;
+      o.material = fadeMaterial(o);
+      renderer.compile(o, camera, scene);
+      o.material = plain;
+    });
   }
 
   /** veil : de 0 (plein) à 1 (effacé). L'ombre, elle, reste entière. */

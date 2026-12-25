@@ -12,7 +12,7 @@ export const SNOW_RGB = [0.79, 0.785, 0.78];
 export const SNOW_WHITE = `vec3(${SNOW_RGB.join(', ')})`;
 
 // Carte de la neige : côté (m, au-delà elle se répète en miroir) et pixels par côté.
-const MAP_SPAN = 320;
+export const MAP_SPAN = 320;
 const MAP_SIZE = 512;
 // Pistes des bêtes : demi-largeur, en écart du bruit à sa ligne de crête (bord net, bord perdu).
 const TRAIL = [0.008, 0.022];

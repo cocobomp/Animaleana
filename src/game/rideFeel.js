@@ -161,7 +161,7 @@ export class RideFeel {
     const x = player.position.x + Math.sin(h) * along + Math.cos(h) * side;
     const z = player.position.z + Math.cos(h) * along - Math.sin(h) * side;
     const at = { x, y: world.heightAt(x, z), z, heading: h, force: force * Math.max(0.6, s), speed: player.speed };
-    if (surface === 'water') this.dust.splash({ ...at, y: world.waterLevel });
+    if (surface === 'water') this.dust.splash({ ...at, y: world.waterTopAt(x, z) });
     else this.dust.add({ ...at, surface });
   }
 
@@ -170,7 +170,7 @@ export class RideFeel {
     if (surface !== 'water' || reducedMotion()) return;
     const { player, world } = this.game;
     const { x, z } = player.position;
-    for (let i = 0; i < SPLASH.feet; i++) this.dust.splash({ x, y: world.waterLevel, z, heading: player.heading, force: SPLASH.onFoot, speed: player.speed });
+    for (let i = 0; i < SPLASH.feet; i++) this.dust.splash({ x, y: world.waterTopAt(x, z), z, heading: player.heading, force: SPLASH.onFoot, speed: player.speed });
   }
 
   /** Réception d'un saut : les quatre sabots frappent, la poussière vole, la caméra encaisse. */

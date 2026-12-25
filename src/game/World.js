@@ -120,7 +120,7 @@ const TRAVEL_CLUMPS = 26;
 // Brins secs qui percent la neige.
 const DRY_GRASS = 0xb9a774;
 // Herbe haute, sèche, dans un lieu enneigé : plus grise que les brins.
-const SNOW_STRAW = 0x9f9781;
+export const SNOW_STRAW = 0x9f9781;
 // Part des touffes d'herbe sèches (paille) selon la saison : l'hiver, le pré jaunit.
 const DRY_TUFTS = { spring: 0.08, summer: 0.18, autumn: 0.3, winter: 0.45 };
 
@@ -697,6 +697,7 @@ void main() {
     this.interactables = [];
     this.clearZones = [];
     this.decorTrees = []; // (arbres voulus par le décor du pays : placeDecor.js)
+    this.fieldLines = []; // (murets et clôtures des champs, sans collision : une balade les contourne)
     this.fences = [];
     this.valley = null;
     this.waterLevel = p.sea ? WATER_LEVEL : null;
@@ -861,7 +862,9 @@ void main() {
     // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
     if (besides) g.add(woods('pine', spots(Math.round(treeCount * (season === 'winter' ? besides.winter : besides.share)), 60, 190, 0.9, 1.4), besides.mix));
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
-    const { stone, moss } = FIELD_STONE[p.biome] ?? FIELD_STONE.other;
+    this.fieldRocks = rockSpots;
+    this.fieldStone = FIELD_STONE[p.biome] ?? FIELD_STONE.other;
+    const { stone, moss } = this.fieldStone;
     g.add(boulders(rockSpots.map((s) => ({ ...s, y: s.y + s.s * 0.12, s: s.s * 1.1 })), { color: new THREE.Color(stone), moss: new THREE.Color(moss), detail: FIELD_STONE.detail }));
     g.add(edgeStones(this, stone));
     // Buissons : le long des murs des bâtiments (jamais devant une porte) et dans la campagne.
@@ -991,6 +994,11 @@ void main() {
     return 1 - smooth(0.05, 0.4, groundSample(this, x, z).packed);
   }
 
+  /** La hauteur de l'eau en (x, z) : le ruisseau d'une balade (trail/TrailScenery.js), sinon l'étang ou la mer. */
+  waterTopAt(x, z) {
+    return this.stream?.waterAt(x, z) ?? this.waterLevel;
+  }
+
   /** Ce qui est posé au sol, en rectangles { x, z, hw, hd } : bâtiments, constructions, sable du paddock et de la carrière. */
   builtBoxes() {
     const grow = (c, m) => ({ x: c.x, z: c.z, hw: c.hw + m, hd: c.hd + m });
@@ -1000,6 +1008,7 @@ void main() {
       grow(SHOWGROUND, 0.6),
       ...(this.footprints ?? []).map((f) => grow(f, 0.1)),
       ...this.colliders.filter((c) => !c.fence && c.hw > 0),
+      ...(this.bareSpots ?? []), // (le ruisseau d'une balade : trail/TrailScenery.js)
     ];
   }
 

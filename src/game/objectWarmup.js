@@ -6,7 +6,7 @@
 import { gatherHerd } from './coatHerd.js';
 import { canWarm, renderPixel } from './farmWarmup.js';
 
-const WAIT_MS = 4000; // au-delà, on le montre quand même
+const WAIT_MS = 20000; // au-delà, on le montre quand même (plus tôt, un programme pas prêt figerait l'image)
 const GATHER_MS = 1500; // les bêtes qui arrivent ensemble : on n'attend pas plus la dernière
 const POLL_MS = 16;
 

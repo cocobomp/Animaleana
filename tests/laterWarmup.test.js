@@ -18,7 +18,7 @@ function fakeRenderer({ isParallel = true } = {}) {
     properties: { get: (m) => ({ currentProgram: programs.get(m) }) },
     compile(object) {
       object.traverse((o) => {
-        if (o.isMesh && !programs.has(o.material)) programs.set(o.material, { program: {}, asked: state.polls, isReady() { return renderer.isDone && ++state.polls - this.asked > 3; } });
+        if (o.isMesh && !programs.has(o.material)) programs.set(o.material, { program: {}, asked: state.polls, isMade: false, isReady() { return this.isMade ||= renderer.isDone && ++state.polls - this.asked > 3; } });
       });
     },
     renderBufferDirect: (camera, scene, geometry, material, object) => drawn.push(object.name),

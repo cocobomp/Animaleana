@@ -100,6 +100,9 @@ const SKELETONS = {
       { from: 'Head', up: 0.12, r: [0.09, 0.105] },
       ...legs([['upperarm_l', 'hand_l'], ['upperarm_r', 'hand_r']], [0.05, 0.035], 0),
       ...legs([['thigh_l', 'foot_l'], ['thigh_r', 'foot_r']], [0.08, 0.05], 0.06),
+      // (les chaussures)
+      { from: 'foot_l', to: 'ball_l', r: [0.045, 0.035], drop: [0.04, 0] },
+      { from: 'foot_r', to: 'ball_r', r: [0.045, 0.035], drop: [0.04, 0] },
     ],
   },
 };

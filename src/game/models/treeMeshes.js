@@ -35,10 +35,11 @@ function partsOf(species, shape, detail, season) {
   if (form === 'bush') return [[bushGeometry(shape, detail, leaves), 'cards', leaves ? 'leaves' : 'twigs']];
   const isPhoto = detail === 'near' && !bark;
   const cards = broadGeometry(shape, detail, { leaves, bark: isPhoto ? null : bark ?? 'bark', full, hang });
-  if (!isPhoto) return [[cards, 'cards', 'leaves']];
+  const crown = [cards, 'cards', leaves ? 'leaves' : 'twigs'];
+  if (!isPhoto) return [crown];
   // (de près, l'écorce photographiée ; nu, les rameaux fins sont aussi en volume)
   const wood = bareTreeGeometry(shape, leaves && gfx.quality !== 'high' ? FINEST_LEVEL - 1 : FINEST_LEVEL);
-  return [[wood, 'bark', 'bark'], [cards, 'cards', leaves ? 'leaves' : 'twigs']];
+  return [[wood, 'bark', 'bark'], crown];
 }
 
 /**
@@ -99,7 +100,7 @@ export function meshesOf({ species, shape, count, season }, detail, mats) {
     im.userData.isBark = kind === 'bark';
     im.userData.noOccluder = isGrass; // (de l'herbe devant les sabots ne gâche pas une photo)
     im.customDepthMaterial = treeShade(geo, shade);
-    if (im.castShadow) shadeAll(im);
+    if (!isGrass) shadeAll(im); // (prêt aussi quand c'est grove.js qui allume son ombre)
     return im;
   });
 }

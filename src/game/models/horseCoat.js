@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { horseTrim } from './coatFeatures.js';
 import { DARK_FUR_F, darkGlossF } from './darkFur.js';
 import { addFarCoat } from './farCoat.js';
+import { addBackLight } from './furLight.js';
 import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { maneTexture, eyeTexture } from '../textures.js';
 import { gfx, keepFrameAlpha } from '../gfx.js';
@@ -809,6 +810,9 @@ const RIM_FRAGMENT = /* glsl */ `
 #endif
 }`;
 
+/** Oreille à contre-jour : la lumière passe mieux par sa face creuse (le liseré du corps est dans RIM_FRAGMENT). */
+const EAR_BACK = { ear: 'step(7.5, vHPart) * mix(0.1, 0.17, hEarIn)', through: 'diffuseColor.rgb * vec3(1.0, 0.8, 0.7)' };
+
 /**
  * Cheval vu de loin : relief de ses muscles en plus (part de normalScale : la carte est adoucie de près, où elle
  * faisait des plis ; moins sur une robe noire, où il accroche la lumière en plaques) et creux plus sombres, un peu
@@ -1151,10 +1155,11 @@ ${RIM_FRAGMENT}`);
 ${real ? LID_SMOOTH : ''}
 ${real ? GRAIN_BUMP + HEAD_BUMP : ''}
 ${HAIR_BUMP}`);
+    addBackLight(sh, EAR_BACK);
     addFarCoat(sh, { species: 'horse' });
     sh.fragmentShader = horseTrim.trim(sh.fragmentShader, u);
   };
-  m.customProgramCacheKey = () => `horsecoat7${high ? 'p' : 's'}${real ? 'r' : ''}|${horseTrim.keyOf(u)}`;
+  m.customProgramCacheKey = () => `horsecoat8${high ? 'p' : 's'}${real ? 'r' : ''}|${horseTrim.keyOf(u)}`;
   m.userData.horseUniforms = u;
   m.userData.rimBase = u.hRim.value; // (le satiné : plus brillant bien pansé, terne crotté — AnimalEntity.coatCare)
   return m;

@@ -25,6 +25,7 @@ import { DARK_FUR_F } from './darkFur.js';
 import { EYE_PAINT_F, EYE_WET_F, eyeGlowF, eyeNormalF } from './dogEyes.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat, withFringe } from './farCoat.js';
+import { addBackLight } from './furLight.js';
 import { hideFlatLocks } from './furLocks.js';
 import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
@@ -1333,6 +1334,9 @@ const RELIEF_ROUGH_F = /* glsl */ `
 if (cReliefK.z > 0.0) roughnessFactor += (0.5 - texture2D(cRelief, vMapUv).r) * cReliefK.z;
 #endif`;
 
+/** Ourlet de la silhouette face à un soleil bas. */
+const BACK_RIM = 0.4;
+
 const _v = new THREE.Vector3();
 
 /**
@@ -1606,11 +1610,12 @@ export function coatMaterial(src, shared, opts) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHEEN_F}`)
       // (œil mouillé et truffe humide)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${HAIR_GLOSS_F}\n#ifndef DOG_SHELL\nif (cmpEyeK > 0.5) ${EYE_WET_F.trim()}\nelse if (cmpNoseK > 0.0) {\nreflectedLight.indirectSpecular *= 1.0 - 0.55 * cmpNoseK;\n${eyeShineF('0.07 * cmpNoseK').trim()}\n}\n#endif`);
+    addBackLight(sh, { ear: '0.6 * smoothstep(0.3, 0.9, vCmpPart.x) * cmpHairK', rim: `${BACK_RIM.toFixed(2)} * cmpHairK * (1.0 - cWorn)` });
     addFarCoat(sh, { species: uniforms.cCurl.value.x > 0.3 ? 'curly' : 'dog', puff: '(1.0 - cmpPart.z) * (1.0 - cmpPart.x) * (1.0 - 0.7 * cmpPart.w)' });
     hideFlatLocks(sh);
     sh.fragmentShader = trimCoat(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `dog-coat-v44|${coatFeatures(uniforms)}`;
+  mat.customProgramCacheKey = () => `dog-coat-v45|${coatFeatures(uniforms)}`;
   // (grain de la texture gardé : z, réglé par dogReal.js quand le chien porte des mèches)
   mat.grain = own.cMeans.value;
   return mat;

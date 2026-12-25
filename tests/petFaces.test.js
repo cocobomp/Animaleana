@@ -82,7 +82,7 @@ describe('yeux des chats', () => {
   it('oreilles du chat : la lumière les traverse (pelage, pas les autres rôles)', () => {
     const md = cat('europeen');
     const sh = compile(md.coatMesh.material);
-    expect(sh.fragmentShader).toContain('directionalLights[0].color * vec3(1.0, 0.5, 0.42)');
+    expect(sh.fragmentShader).toContain('directLight.color * vec3(1.0, 0.6, 0.5)');
     expect(sh.fragmentShader).toContain('reflectedLight.indirectDiffuse += diffuseColor.rgb * fr * shL');
     md.dispose();
   });

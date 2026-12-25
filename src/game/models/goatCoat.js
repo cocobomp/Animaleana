@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { ruminantTrim } from './coatFeatures.js';
 import { addFarCoat } from './farCoat.js';
+import { addBackLight } from './furLight.js';
 import { hideFlatLocks } from './furLocks.js';
 import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { naturalCoat } from './horseCoatNatural.js';
@@ -353,12 +354,13 @@ export function goatMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, GOAT_LOOK);
+    addBackLight(sh, { ear: 'smoothstep(0.3, 0.7, vGMask.x)' });
     addFarCoat(sh, { species: 'goat', slot: FAR_SLOT, puff: 'goatPart.w * (1.0 - goatMask.y) * (1.0 - goatMask.z)' });
     hideFlatLocks(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1.0 - 0.7 * ruUnder;\nmaterial.specularF90 *= 1.0 - 0.75 * ruUnder;');
     sh.fragmentShader = ruminantTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `goat-coat-v12${ruminantTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `goat-coat-v13${ruminantTrim.keyOf(uniforms)}`;
   mat.userData.goatUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

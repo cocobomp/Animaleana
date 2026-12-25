@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { ruminantTrim } from './coatFeatures.js';
 import { eyeShineF } from './eyeShine.js';
 import { addFarCoat } from './farCoat.js';
+import { addBackLight } from './furLight.js';
 import { OWN_MARKS_F, makeMarkUniforms, ownMarksCall } from './ownMarks.js';
 import { addBelly, bellyUniforms } from './roundBelly.js';
 import { addWet, wetUniforms } from './wetCoat.js';
@@ -453,6 +454,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOR_F}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP_F}`);
     addRuminantLook(sh, COW_LOOK);
+    addBackLight(sh, { ear: 'smoothstep(0.3, 0.7, vCAux.x)' });
     addFarCoat(sh, { species: 'cow', slot: FAR_SLOT, puff: 'cowPart.w * (1.0 - cowMask.y) * (1.0 - cowMask.z)' });
     // (la retenue des robes claires, posée derrière cette étape, passe devant : les mèches prennent la robe ici)
     sh.fragmentShader = sh.fragmentShader
@@ -462,7 +464,7 @@ export function cowMaterial(src, uniforms) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(0.02, roughnessFactor), 0.0, cNoHair);');
     sh.fragmentShader = ruminantTrim.trim(sh.fragmentShader, uniforms);
   };
-  mat.customProgramCacheKey = () => `cow-coat-v16${ruminantTrim.keyOf(uniforms)}`;
+  mat.customProgramCacheKey = () => `cow-coat-v17${ruminantTrim.keyOf(uniforms)}`;
   mat.userData.cowUniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: src?.map ?? null, alphaTest: 0.5 });
   depth.onBeforeCompile = (sh) => {

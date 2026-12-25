@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 
+import { stillWater } from '../../stillWater.js';
 import { boulders } from '../boulders.js';
 import { beam, hay, iron, painted, plain, rod, roofing, roundBale, stone, wood, WOOD } from '../propKit.js';
 import { MeshBatch } from '../shapes.js';
@@ -11,6 +12,9 @@ import { plume, shuttles } from './movers.js';
 
 const FACE_NORTH = Math.PI;
 const FACE_WEST = -Math.PI / 2;
+// L'eau du geyser : turquoise, de plus en plus profonde vers le milieu ; seul le ciel s'y voit (stillWater.js).
+const POOL = { color: 0x2f8f9c, half: [3.1, 3.1], round: 3.1, depth: 1.5, floor: 0x1b7f94, wall: 0x5f9f9e, murk: [1.3, 0.28, 0.22], ripple: [0.5, 0.05] };
+const RIM = { from: 2.8, over: 0.04, under: -0.2 }; // (m : le bord de croûte, à fleur d'eau, puis le creux)
 
 /** Un raccard valaisan : grenier de mélèze brûlé par le soleil, sur des pierres rondes qui arrêtent les souris. */
 function raccard(world, b, M, spot, turn) {
@@ -134,15 +138,23 @@ const eruption = (t) => {
   return k < 1 ? Math.min(1, k * 7) * (1 - k) ** 0.6 : 0;
 };
 
-/** Une nappe de concrétions minérales : un disque de rayon r qui suit le terrain et bombe de rise (m) en son milieu. */
-function sinter(world, b, material, [x, z], r, rise) {
+/**
+ * Une nappe de concrétions minérales : un disque de rayon r qui suit le terrain et bombe de rise (m) en son milieu ; waterY :
+ * le niveau du bassin qu'elle entoure (elle est alors creuse, et le bord de l'eau est plat et rond : seul le dehors festonne).
+ */
+function sinter(world, b, material, [x, z], { r, rise, waterY = null }) {
   const geo = new THREE.RingGeometry(0.01, r, 26, 5).rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const [px, pz] = [p.getX(i), p.getZ(i)];
     const out = Math.hypot(px, pz) / r;
-    const edge = 1 + Math.sin(Math.atan2(pz, px) * 5 + r) * 0.07;
-    p.setXYZ(i, x + px * edge, world.heightAt(x + px * edge, z + pz * edge) + rise * (1 - out ** 3) + (out > 0.99 ? -0.1 : 0), z + pz * edge);
+    const isOuter = out > 0.99;
+    const isPool = waterY !== null && !isOuter;
+    const edge = isPool ? 1 : 1 + Math.sin(Math.atan2(pz, px) * 5 + r) * 0.07;
+    const [gx, gz] = [x + px * edge, z + pz * edge];
+    let y = world.heightAt(gx, gz) + rise * (1 - out ** 3) + (isOuter ? -0.1 : 0);
+    if (isPool) y = waterY + (out * r > RIM.from ? RIM.over : RIM.under);
+    p.setXYZ(i, gx, y, gz);
   }
   geo.computeVertexNormals();
   b.add(geo, material);
@@ -153,10 +165,11 @@ function geyser(world, b, group) {
   const { x, z } = SOUTH;
   const [px, y, pz] = at(world, x, z - 6);
   const crust = plain(0xb3a083, 0.9);
-  sinter(world, b, plain(0x8f6f4c, 0.95), [x, z - 6], 8.6, 0.16);
-  sinter(world, b, crust, [x, z - 6], 6.4, 0.3);
-  sinter(world, b, plain(0xd6d0c0, 0.8), [x, z - 6], 4, 0.46);
-  b.add(new THREE.CircleGeometry(2.7, 28).rotateX(-Math.PI / 2), plain(0x2f8f9c, 0.08, { envMapIntensity: 1.2 }), [px, y + 0.47, pz]);
+  const pool = [px, y + 0.47, pz];
+  sinter(world, b, plain(0x8f6f4c, 0.95), [x, z - 6], { r: 8.6, rise: 0.16 });
+  sinter(world, b, crust, [x, z - 6], { r: 6.4, rise: 0.3 });
+  sinter(world, b, plain(0xd6d0c0, 0.8), [x, z - 6], { r: 4, rise: 0.46, waterY: pool[1] });
+  b.add(new THREE.CircleGeometry(POOL.half[0], 28).rotateX(-Math.PI / 2), stillWater({ ...POOL, at: pool }), pool);
   world.colliders.push({ x, z: z - 6, hw: 4, hd: 4, small: true });
   const steam = plume({ count: 26, tall: 15, wide: 5, thick: 0.6, pace: 0.07, drift: 7 });
   const jet = plume({ count: 44, tall: 22, wide: 2.6, thick: 0.95, pace: 0.55, drift: 2.5, gate: eruption });
@@ -169,7 +182,7 @@ function geyser(world, b, group) {
     const f = plume({ count: 10, tall: 8, wide: 3, thick: 0.45, pace: 0.09, drift: 4.5 });
     f.position.set(...at(world, fx, fz, 0.1));
     group.add(f);
-    sinter(world, b, crust, [fx, fz], 2.6, 0.2);
+    sinter(world, b, crust, [fx, fz], { r: 2.6, rise: 0.2 });
   }
 }
 

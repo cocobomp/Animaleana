@@ -8,9 +8,11 @@ import { gfx } from './gfx.js';
 import { windowMaterials } from './models/buildings.js';
 import { beam, hay, hayPatch, iron, painted, PAINT, plain, rawStone, rod, squareBale, tub, wood, WOOD, zinc } from './models/propKit.js';
 import { yardKit } from './models/yardKit.js';
+import { placeWater, stillWater } from './stillWater.js';
 
 const TWINE = 0xb39b70;
 const CURB_STONES = { high: 15, low: 11 };
+const TROUGH_WATER = { half: [0.82, 0.28], y: 0.48 }; // (abreuvoir de pierre : demi-côtés et hauteur de l'eau, m)
 /** Rayon de la bordure de pierres au pied de l'arbre (m). */
 export const CURB_RADIUS = 1.15;
 
@@ -40,7 +42,7 @@ export function yardMaterials(b) {
     apples: [plain(0xa63a32, 0.45), plain(0xb9a046, 0.45)],
     straw: hay(),
     stone: rawStone(),
-    water: plain(0x2b474c, 0.07, { envMapIntensity: 1.4 }),
+    water: stillWater({ color: 0x2b474c, half: TROUGH_WATER.half, depth: 0.34, floor: 0x5b5647, wall: 0x857e6e, photo: 'cour' }),
     cloth: plain(0x5d6f7c, 0.95, { side: THREE.DoubleSide }),
     barrow: painted(PAINT.fir, { side: THREE.DoubleSide }),
     lamp,
@@ -167,9 +169,11 @@ export function stoneTrough(b, M, x, z, y, rot) {
   b.local([x, y, z], rot, () => {
     for (const s of [-1, 1]) b.add(beam(0.34, 0.16, 0.74, 0.03), M.stone, [s * 0.62, 0.06, 0]);
     b.local([0, 0.1, 0], 0, () => tub(b, M.stone, [1.9, 0.46, 0.82], 0.13, 0.045));
-    b.add(new THREE.BoxGeometry(1.66, 0.02, 0.58), M.water, [0, 0.47, 0]);
+    const [halfW, halfD] = TROUGH_WATER.half;
+    b.add(new THREE.PlaneGeometry(halfW * 2, halfD * 2).rotateX(-Math.PI / 2), M.water, [0, TROUGH_WATER.y, 0]);
     handPump(b, M, -1.15);
   });
+  placeWater(M.water, [x, y + TROUGH_WATER.y, z], rot);
 }
 
 /** Seau en tôle galvanisée, son anse retombée. */

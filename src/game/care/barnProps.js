@@ -6,10 +6,11 @@
 
 import * as THREE from 'three';
 
+import { stillWater } from '../stillWater.js';
 import { FAR_SLEEVE } from './handSleeve.js';
 import { flatUv, hayHeap } from './hayHeap.js';
 import { handModel, mergeSimple } from './props.js';
-import { hayTexture, hayStrandTexture, rippleNormal, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
+import { hayTexture, hayStrandTexture, softDot, woodTexture, noiseTexture, canvasTex, rng } from './textures.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -374,6 +375,10 @@ function triangleSlab(d, h, t) {
 
 // ---------------------------------------------------------------- abreuvoir
 
+// L'eau de l'abreuvoir : la vraie tôle se voit au travers, l'eau n'y ajoute que sa teinte et son reflet (stillWater.js).
+const TROUGH_WATER = { color: 0x34504f, opacity: 0.42, depth: 0, floor: 0x3d6468, ripple: [1.5, 0.05] };
+const RIPPLES = { calm: 0.05, poured: 0.16 }; // (au repos, et ce qu'y ajoute le tuyau)
+
 /**
  * Abreuvoir en tôle galvanisée (demi-cylindre couché sur deux pieds, rebord roulé) : origine au milieu du rebord ;
  * sa longueur suit z. Même interface que le seau du cheval (props.js bucket) : setLevel(k), level, surfaceY(),
@@ -429,14 +434,11 @@ export function waterTrough({ r = 0.2, len = 0.8, high = true } = {}) {
     }
   }
   // l'eau : un plan dont la largeur suit le niveau (section ronde)
-  const ripple = keep(rippleNormal());
-  ripple.repeat.set(3, 2);
-  const waterMat = keep(new THREE.MeshStandardMaterial({
-    color: 0x34504f, roughness: 0.06, metalness: 0.05, transparent: true, opacity: 0.9, normalMap: ripple, normalScale: new THREE.Vector2(0.3, 0.3),
-  }));
-  waterMat.envMapIntensity = 1.6;
-  const water = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, len * 0.995)), waterMat);
-  water.rotation.x = -Math.PI / 2;
+  // (on voit la tôle au travers ; plus on la regarde de côté, plus elle renvoie le ciel : stillWater.js)
+  const clock = { value: 0 };
+  const waterMat = keep(stillWater({ ...TROUGH_WATER, half: [r, len / 2], clock }));
+  const { uBasin, uRipple } = waterMat.userData.basin;
+  const water = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, len * 0.995).rotateX(-Math.PI / 2)), waterMat);
   water.receiveShadow = true;
   g.add(water);
   const depth = r * 0.96;
@@ -450,6 +452,7 @@ export function waterTrough({ r = 0.2, len = 0.8, high = true } = {}) {
     water.visible = k > 0.01;
     const y = yAt(k);
     water.position.y = y;
+    uBasin.value.x = halfAt(y);
     water.scale.x = halfAt(y) * 2;
   };
   apply();
@@ -516,8 +519,8 @@ export function waterTrough({ r = 0.2, len = 0.8, high = true } = {}) {
     },
     update(dt) {
       t += dt;
-      ripple.offset.set(t * 0.03, t * 0.02);
-      waterMat.normalScale.setScalar(0.22 + pour * 0.8);
+      clock.value = t;
+      uRipple.value.y = RIPPLES.calm + pour * RIPPLES.poured;
       if (pour > 0 && water.visible && Math.random() < dt * 12 * pour) {
         const m = new THREE.Mesh(keep(new THREE.RingGeometry(0.6, 1, 24)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, alphaMap: splashTex })));
         m.rotation.x = -Math.PI / 2;

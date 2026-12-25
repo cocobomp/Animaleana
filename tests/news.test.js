@@ -48,25 +48,26 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const last = ['wholePets'];
-    const before = ['petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'myPet', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'mix', 'moreBreeds'];
-    expect(news.NEWS_ID).toBe('cheval40');
-    expect(keys('cheval39')).toEqual(last);
-    expect(keys('cheval38')).toEqual([...last, ...before.slice(0, 5)]);
-    expect(keys('cheval37')).toEqual([...last, ...before.slice(0, 9)]);
-    expect(keys('cheval36')).toEqual([...last, ...before.slice(0, 11)]);
-    expect(keys('cheval35')).toEqual([...last, ...before.slice(0, 20)]);
-    expect(keys('cheval34')).toEqual([...last, ...before.slice(0, 22)]);
-    expect(keys('cheval33')).toEqual([...last, ...before.slice(0, 23)]);
-    expect(keys('cheval32')).toEqual([...last, ...before.slice(0, 24)]);
-    expect(keys('cheval31')).toEqual([...last, ...before.slice(0, 26)]);
-    expect(keys('cheval30')).toEqual([...last, ...before.slice(0, 27)]);
-    expect(keys('cheval29')).toEqual([...last, ...before.slice(0, 32)]);
-    expect(keys('cheval28')).toEqual([...last, ...before.slice(0, 39)]);
-    expect(keys('cheval27')).toEqual([...last, ...before.slice(0, 42)]);
-    expect(keys('cheval26')).toEqual([...last, ...before.slice(0, 46)]);
-    expect(keys('cheval25')).toEqual([...last, ...before.slice(0, 48)]);
-    expect(keys('cheval24')).toEqual([...last, ...before.slice(0, 49)]);
+    const last = ['brookRide', 'plainWords', 'lighterFarm', 'livingScenery', 'mirrorWater', 'morningMist'];
+    const before = ['wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'myPet', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur'];
+    expect(news.NEWS_ID).toBe('cheval41');
+    expect(keys('cheval40')).toEqual(last);
+    expect(keys('cheval39')).toEqual([...last, ...before.slice(0, 1)]);
+    expect(keys('cheval38')).toEqual([...last, ...before.slice(0, 6)]);
+    expect(keys('cheval37')).toEqual([...last, ...before.slice(0, 10)]);
+    expect(keys('cheval36')).toEqual([...last, ...before.slice(0, 12)]);
+    expect(keys('cheval35')).toEqual([...last, ...before.slice(0, 21)]);
+    expect(keys('cheval34')).toEqual([...last, ...before.slice(0, 23)]);
+    expect(keys('cheval33')).toEqual([...last, ...before.slice(0, 24)]);
+    expect(keys('cheval32')).toEqual([...last, ...before.slice(0, 25)]);
+    expect(keys('cheval31')).toEqual([...last, ...before.slice(0, 27)]);
+    expect(keys('cheval30')).toEqual([...last, ...before.slice(0, 28)]);
+    expect(keys('cheval29')).toEqual([...last, ...before.slice(0, 33)]);
+    expect(keys('cheval28')).toEqual([...last, ...before.slice(0, 40)]);
+    expect(keys('cheval27')).toEqual([...last, ...before.slice(0, 43)]);
+    expect(keys('cheval26')).toEqual([...last, ...before.slice(0, 47)]);
+    expect(keys('cheval25')).toEqual([...last, ...before.slice(0, 49)]);
+    expect(keys('cheval24')).toEqual([...last, ...before.slice(0, 50)]);
     // (plus ancienne, ou jamais vue : au plus les vingt dernières listes)
     const recent = [...last, ...before];
     for (const seen of ['cheval10', 'cheval2', undefined]) expect(keys(seen)).toEqual(recent);
@@ -75,9 +76,9 @@ describe('quoi de neuf', () => {
 
   it('au plus six lignes, pas un mur de texte : les nouveautés à jouer d\'abord, puis les retouches de l\'image', () => {
     const keys = (seen) => news.briefNews(news.freshNews(seen)).map((n) => n.key);
-    const toPlay = ['wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'myPet'];
+    const toPlay = ['brookRide', 'plainWords', 'lighterFarm', 'wholePets', 'petSpots', 'fastStart'];
     for (const seen of [undefined, 'cheval26', 'cheval31', 'cheval35']) expect(keys(seen)).toEqual(toPlay);
-    expect(keys('cheval38')).toEqual(['wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle']);
+    expect(keys('cheval40')).toEqual(['brookRide', 'plainWords', 'lighterFarm', 'livingScenery', 'mirrorWater', 'morningMist']);
     expect(news.MAX_LINES).toBe(6);
   });
 
@@ -123,11 +124,11 @@ describe('quoi de neuf', () => {
     globalThis.location = site;
   });
 
-  it('🐔 les nouveautés de « cheval11 » à « cheval40 » ont leur texte en FR et en EN, et disent où les trouver', () => {
+  it('🐔 les nouveautés de « cheval11 » à « cheval41 » ont leur texte en FR et en EN, et disent où les trouver', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
+      for (const k of ['brookRide', 'plainWords', 'lighterFarm', 'livingScenery', 'mirrorWater', 'morningMist', 'wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

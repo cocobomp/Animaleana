@@ -10,9 +10,15 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval40';
+export const NEWS_ID = 'cheval41';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '🏞️', key: 'brookRide', horse: true, since: 41 }, // le ruisseau et les panneaux des balades (trail/TrailScenery.js)
+  { icon: '💬', key: 'plainWords', since: 41 }, // la correction des taches comprend bien plus de phrases (markReading.js)
+  { icon: '⚡', key: 'lighterFarm', since: 41 }, // bêtes légères de loin, os envoyés avant le dessin (farBody.js, bonesFirst.js)
+  { icon: '🌳', key: 'livingScenery', since: 41, look: true }, // herbe, arbres, bâtiments et ciel refaits
+  { icon: '💧', key: 'mirrorWater', since: 41, look: true }, // reflets de l'étang, des bassins et des flaques (stillWater.js)
+  { icon: '🌫️', key: 'morningMist', since: 41, look: true }, // brume au ras du sol, ombres de la lune (groundMist.js)
   { icon: '🐾', key: 'wholePets', since: 40 }, // Android : le corps manquait à la création et à l'arrivée à la ferme (ownMarks.js, farmShadows.js)
   { icon: '🎨', key: 'petSpots', since: 39 }, // son vrai animal : ses taches, dites ou touchées (petMaker.js)
   { icon: '⚡', key: 'fastStart', since: 39 }, // l'écran de lancement, et la nouvelle version toute seule (startScreen.js, updates.js)

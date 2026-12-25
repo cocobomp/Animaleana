@@ -36,23 +36,31 @@ function dropColour(tokens) {
   return tokens.slice(tokens[i + 1]?.kind === 'tone' ? i + 2 : i + 1);
 }
 
+/** Ces mots disent-ils la couleur ou l'endroit d'une tache qu'il a déjà ? (le rappel de markCorrections, en tête de phrase) */
+function isWorn(words, [{ isReminder, colours, zone, side } = {}]) {
+  return !!isReminder && words.some((word) => (word.kind === 'colour' && colours.includes(word.color))
+    || (word.kind === 'side' && word.side === side) || (word.kind === 'zone' && word.zone === zone && !words.some(({ kind }) => kind === 'side')));
+}
+
 /** Les mots d'une phrase, sans la couleur ou l'endroit qui n'est pas le bon. */
 export function settleInstead(tokens) {
   const found = findInstead(tokens);
   if (!found) return tokens;
   const { at, replaced, start, end } = found;
   const [before, after] = [tokens.slice(start, at), tokens.slice(at + 1, end)];
-  const isMistake = isDone(tokens[start], start, tokens);
+  const [isBefore, isAfter] = [before, after].map((words) => isWorn(words, tokens));
+  const isKnown = isBefore !== isAfter; // « noire au lieu de blanche », et la tache qu'il a est noire : elle est blanche en vrai
+  const isMistake = isKnown ? isBefore : isDone(tokens[start], start, tokens);
   const isColour = tokens[replaced].kind === 'colour';
   const isNewSentence = isMistake && start > 0; // « enlève la tache du dos, tu as mis… » : ce n'est plus à enlever
   const settle = () => {
     // « il est noir au lieu de blanc » : le sien, ou celui du jeu ? On ne devine pas, l'écran demandera.
-    const isUnsure = !isMistake && (after.some(isDone) || before.some(({ kind }) => kind === 'is' || kind === 'has'));
+    const isUnsure = !isKnown && !isMistake && (after.some(isDone) || before.some(({ kind }) => kind === 'is' || kind === 'has'));
     if (isUnsure) return without([...before, ...after], isColour ? COLOURS : PLACES);
     // « tu as mis du noir au lieu du blanc », « mets du blanc au lieu du noir » : du blanc
-    if (isColour) return isMistake ? [...without(before, COLOURS), ...after] : [...before, ...dropColour(after)];
+    if (isColour) return isMistake ? [{ kind: 'filler', isFix: true }, ...without(before, [...COLOURS, 'has']), ...after] : [...before, ...dropColour(after)];
     // « tu as mis la gauche au lieu de la droite » : pas la gauche, mais la droite
-    return isMistake ? [{ kind: 'not' }, ...before.slice(1), { kind: 'but' }, ...after] : [...before, { kind: 'not' }, ...after];
+    return isMistake ? [{ kind: 'not' }, ...before.slice(isKnown ? 0 : 1), { kind: 'but' }, ...after] : [...before, { kind: 'not' }, ...after];
   };
   return settleInstead([...tokens.slice(0, start), ...(isNewSentence ? [NEW_SENTENCE] : []), ...settle(), ...tokens.slice(end)]);
 }

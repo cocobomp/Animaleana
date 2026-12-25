@@ -1,149 +1,56 @@
-// Les tournures : ce que des mots veulent dire ensemble (« pas mis », « patte de derrière », « il s'appelle Blanche »).
-// Chaque règle regarde un mot et ses voisins, et rend le mot, un autre à sa place, ou rien. (src/sim/markWords.js)
+// Les tournures : ce que des mots veulent dire ensemble. D'abord ce qui ne parle pas de son poil, ce qui s'entend pareil et ce
+// qu'il nie ; puis ici les endroits (« patte de derrière », « le côté gauche de la tête »). (src/sim/markWords.js)
 
+import { settleAside } from './markAside.js';
+import { settleHomophones } from './markHomophones.js';
 import { settleInstead } from './markInstead.js';
+import { settleNegations } from './markNegations.js';
+import { SMALL, applyRules, isEndWord, isPlace, neighbour } from './markRules.js';
 
-const SMALL = ['article', 'of', 'filler', 'only'];
-const GOOD = ['bon', 'bonne', 'bons', 'bonnes'];
 const SAME = ['aussi', 'egalement', 'pareil', 'too', 'also'];
 /** « à côté de », « au-dessus de » : comme « près de ». */
 const NEAR = { kind: 'on', isNear: true };
 
-/** Le premier voisin (step : 1 après, -1 avant) qui n'est pas d'un de ces genres. */
-function neighbour(tokens, i, step, skipped = SMALL) {
-  let at = i + step;
-  while (skipped.includes(tokens[at]?.kind)) at += step;
-  return tokens[at];
-}
+/** Au plus, entre « la moitié » et « visage » : « de », « son ». */
+const ARTICLES = 3;
 
 const isLeg = (token) => token?.zone === 'leg' || token?.zone === 'paw';
-/** « arrière », « devant », « front », « back » : à côté d'une patte, ils disent laquelle. */
-const isEndWord = (token) => !!token.end;
 
-/** « ma sœur a les yeux bleus » : ce n'est pas l'animal ; mais « le chat de ma sœur a… », « my sister's cat has… ». */
-function skipPerson(token, i, tokens) {
-  const after = tokens[i + 1];
-  const isSaid = ['is', 'has'].includes(after?.kind) && after.typed !== 's';
-  return token.isPerson && isSaid && neighbour(tokens, i, -1)?.kind !== 'subject' ? { ...token, isAside: true } : token;
+/** « la tache qu'il a sur le dos », « celle qui est derrière », « the spot he has on… » : la tache sur le dos. */
+function skipRelative(token, i, tokens) {
+  const isLink = (at) => ['qu', 'que', 'qui', 'that', 'which'].includes(tokens[at]?.typed);
+  const verb = tokens.findIndex(({ kind }, at) => at >= i && !['subject', 'unknown', 'filler', 'only'].includes(kind));
+  const start = tokens.slice(0, verb).findLastIndex(({ kind }) => ['mark', 'zone', 'colour', 'same', 'side'].includes(kind)) + 1;
+  const isSaid = verb - start === 1 ? tokens[start].isPronoun || isLink(start) : verb - start === 2 && isLink(start) && tokens[start + 1].isPronoun;
+  const isPlaced = ['is', 'has'].includes(tokens[verb]?.kind) && ['on', 'end', 'zone'].includes(tokens[verb + 1]?.kind) && (tokens[verb + 1].kind !== 'zone' || isEndWord(tokens[verb + 1]));
+  return start > 0 && i >= start && isSaid && isPlaced ? [] : token;
 }
 
-/** « il s'appelle Blanche », « un harnais rouge » : jusqu'à la suite de la phrase, ce n'est pas la couleur de son poil. */
-function skipAside(token, i, tokens) {
-  const isEnd = ({ kind, isPronoun }) => ['stop', 'and', 'but'].includes(kind) || isPronoun;
-  const start = tokens.slice(0, i + 1).map(isEnd).lastIndexOf(true) + 1;
-  return tokens.slice(start, i).some(({ isAside }) => isAside) ? [] : token;
-}
-
-/** « mon chien Rex est noir » : le mot après l'animal, juste avant « est » ou « a », c'est son nom. */
-function skipItsName(token, i, tokens) {
-  const isItsName = token.kind === 'unknown' && tokens[i - 1]?.kind === 'subject' && ['is', 'has'].includes(tokens[i + 1]?.kind);
-  return isItsName ? [] : token;
-}
-
-/** « Caramel a le dos noir » : une couleur en tête de phrase, qui « a » ou « est » d'une autre, c'est l'animal. */
-function readPetName(token, i, tokens) {
-  const isName = i === 0 && token.kind === 'colour' && ['a', 'has', 'est', 'is'].includes(tokens[1]?.typed)
-    && tokens.slice(2).some(({ kind }) => kind === 'colour');
-  return isName ? { kind: 'subject' } : token;
-}
-
-/** « une tache noire a l'oreille » : « à », sans son accent (mais « il a l'oreille noire »). */
-function fixAt(token, i, tokens) {
-  const place = neighbour(tokens, i, 1);
-  const isPlace = place?.kind === 'zone' && !place.isMarking; // mais « sa patte a une chaussette »
-  return token.typed === 'a' && tokens[i - 1]?.kind !== 'subject' && isPlace ? { kind: 'on', isAt: true } : token;
-}
-
-/** « son né », « le do » : un petit mot qui, après « le » ou « son », en cache un autre. */
-const SHORT_WORDS = new Map([['ne', 'muzzle'], ['do', 'back'], ['coup', 'neck']]);
-function fixShortWord(token, i, tokens) {
-  const zone = SHORT_WORDS.get(token.typed);
-  const before = tokens[i - 1];
-  const isNoun = before?.kind === 'article' || (before?.typed === 'du' && token.typed !== 'coup'); // mais « du coup, … »
-  return zone && isNoun ? { kind: 'zone', zone } : token;
-}
-
-/** « il et noir », « une noire é une blanche » : « et » et « est » s'entendent pareil. */
-function fixIs(token, i, tokens) {
-  const [before, after] = [tokens[i - 1], tokens[i + 1]];
-  if (token.kind === 'and' && before?.isPronoun) return { kind: 'is' };
-  return token.typed === 'e' && after?.kind === 'article' && before?.typed !== 'c' ? { kind: 'and' } : token;
-}
-
-/** « il n'a plus de blanc », « je veux plus la tache » : ce « plus » veut dire « pas ». */
-function readNoMore(token, i, tokens) {
-  if (token.typed !== 'plus') return token;
-  const [before, after] = [tokens[i - 1], tokens[i + 1]];
-  const isNegated = neighbour(tokens, i, -1, ['is', 'has', 'put', 'unknown'])?.kind === 'ne';
-  const isGone = ['has', 'put'].includes(before?.kind) && after?.kind === 'article' && !after.isNew;
-  return isNegated || isGone ? { kind: 'not' } : token;
-}
-
-/** « tu n'as pas mis », « on voit pas », « y a pas la tache », « il n'a pas sa tache » : c'est la demander, pas l'enlever. */
-function skipForgotten(token, i, tokens) {
-  const [before, after] = [tokens[i - 1], tokens[i + 1]];
-  const isForgotten = before?.kind === 'forgot' || after?.kind === 'forgot' || (after?.kind === 'put' && before?.typed !== 'do');
-  const isThere = before?.typed === 'ya' || tokens[i - 2]?.typed === 'y';
-  const thing = [before, after].some((word) => word?.kind === 'has') ? neighbour(tokens, i, 1, ['has']) : undefined;
-  const isAbsent = thing?.isOwn || (isThere && thing?.kind === 'article');
-  return token.kind === 'not' && (isForgotten || isAbsent) ? [] : token;
-}
-
-/** « il y a une tache en trop » : à enlever. */
-const readSpare = (token, i, tokens) => (token.typed === 'trop' && tokens[i - 1]?.typed === 'en' ? { kind: 'remove' } : token);
-
-/** « pas du tout », « not at all » : ce n'est pas « tout ». */
-const skipAtAll = (token, i, tokens) => (token.kind === 'whole' && ['du', 'at'].includes(tokens[i - 1]?.typed) ? [] : token);
-
-/** « pas de » enlève ; « pas très grande » veut dire petite ; « pas assez grande », « pas assez de blanc » : il en faut plus. */
-function readNot(token, i, tokens) {
-  if (token.kind !== 'not' || token.isNone) return token;
-  const after = tokens[i + 1];
-  const measured = neighbour(tokens, i, 1, ['filler', 'degree']);
-  if ([after, tokens[tokens.indexOf(measured) + 1]].some((word) => word?.kind === 'enough')) return { kind: 'degree', degree: 1 };
-  const isShade = measured?.kind === 'tone' && tokens[tokens.indexOf(measured) + 1]?.kind !== 'colour'; // mais « not light grey »
-  if (measured?.kind === 'size' || isShade) return { kind: 'degree', degree: -1 };
-  // « c'est pas du noir », « pas du noir mais du blanc » : une autre couleur
-  const isOther = after?.typed === 'du' && (tokens[i - 1]?.kind === 'is' || tokens.slice(i).some(({ kind }) => kind === 'but'));
-  return { ...token, isNone: (after?.kind === 'of' && !isOther) || after?.typed === 'have' };
-}
-
-/** « plus noir que blanc », « brown rather than black » : la première couleur, et pas la deuxième. */
-function readThan(token, i, tokens) {
-  const isThan = (at) => ['que', 'than'].includes(tokens[at]?.typed)
-    && [1, -1].every((step) => ['colour', 'tone'].includes(neighbour(tokens, at, step)?.kind));
-  if (isThan(i)) return { kind: 'not' };
-  return token.kind === 'degree' && isThan(i + 2) ? [] : token;
-}
-
-/** « pas la bonne oreille », « pas que noir » : c'est faux, ou ce n'est pas tout, mais il n'y a rien à enlever. */
-function skipWrong(token, i, tokens) {
-  const isEmpty = tokens[i + 1]?.kind === 'only' || GOOD.includes(neighbour(tokens, i, 1)?.typed);
-  return token.kind === 'not' && isEmpty ? [] : token;
-}
-
-/** « mais que derrière », « but only the front ones » : comme « que derrière ». */
-const skipButOnly = (token, i, tokens) => (token.kind === 'but' && tokens[i + 1]?.kind === 'only' ? [] : token);
-
-/** « that's not right » : c'est faux, ce n'est pas le côté droit. */
-function skipRight(token, i, tokens) {
-  const isPlace = (word) => ['zone', 'end', 'side'].includes(word?.kind);
-  const isSide = tokens.slice(0, i).some(isPlace) || isPlace(tokens[i + 1]);
-  return token.typed === 'right' && ['is', 'not'].includes(tokens[i - 1]?.kind) && !isSide ? [] : token;
-}
-
-/** « that's fine », « black is fine » : c'est bien comme ça ; mais « sa liste est fine ». */
-function skipFine(token, i, tokens) {
-  const isEnglish = tokens.slice(0, i).some((word) => word.isEnglish);
-  return token.typed === 'fine' && tokens[i - 1]?.kind === 'is' && isEnglish ? [] : token;
+/** « noir autour des yeux comme un masque », « … like a star » : une ressemblance, pas un endroit de plus (mais « il a comme une étoile »). */
+function skipLikeness(token, i, tokens) {
+  const at = tokens.slice(0, i + 1).map(({ typed }) => ['comme', 'come', 'like'].includes(typed)).lastIndexOf(true);
+  const isThing = ['zone', 'subject', 'unknown'].includes(tokens[at + 2]?.kind); // mais « more like a dark grey »
+  const isLikeness = at > 0 && !['is', 'has', 'put', 'forgot'].includes(tokens[at - 1].kind) && tokens[at + 1]?.isNew && isThing;
+  return isLikeness && i <= at + 2 ? [] : token;
 }
 
 /** « derrière l'oreille », « l'arrière de la tête » : une partie d'un autre endroit, et pas son derrière. */
 function readPart(token, i, tokens) {
-  if (!token.isPart || neighbour(tokens, i, 1, [...SMALL, 'side'])?.kind !== 'zone') return token;
+  const thing = neighbour(tokens, i, 1, [...SMALL, 'side']);
+  if (token.isPart && tokens[i + 1]?.kind === 'article' && ['subject', 'unknown'].includes(thing?.kind)) return { kind: 'unknown' }; // « derrière le chat »
+  if (!token.isPart || thing?.kind !== 'zone') return token;
   const isPlaced = ['on', 'of'].includes(neighbour(tokens, i, -1, ['article'])?.kind); // « à l'arrière de », « en dessous de »
   if (tokens[i + 1].kind === 'of') return isPlaced ? NEAR : { kind: 'unknown' };
   return token.isBehind && !SMALL.includes(tokens[i - 1]?.kind) ? { kind: 'on' } : token;
+}
+
+/** « de l'autre côté du visage », « the other side of his body » : de l'autre côté, tout court. */
+function skipWhole(token, i, tokens) {
+  const side = tokens.findIndex(({ isSideWord }, at) => isSideWord && tokens[at - 1]?.kind === 'other');
+  const isAfter = side >= 0 && i > side && tokens[side + 1].kind === 'of';
+  const whole = tokens.find(({ kind }, at) => at > side && !['of', 'article'].includes(kind));
+  const isBody = whole?.zone === 'head' || ['coat', 'subject'].includes(whole?.kind);
+  return isAfter && isBody && i <= tokens.indexOf(whole) ? [] : token;
 }
 
 /** « le côté gauche de la tête », « à côté de l'œil », « du mauvais côté » : ce n'est pas son flanc. */
@@ -151,8 +58,38 @@ function skipSideWord(token, i, tokens) {
   if (!token.isSideWord) return token;
   const before = tokens[i - 1]?.kind;
   const after = tokens.slice(i + 1).filter(({ kind }) => !['side', 'article'].includes(kind));
+  if (after[0]?.kind === 'of' && ['coat', 'subject'].includes(after[1]?.kind)) return token; // « les côtés du corps »
   if (after[0]?.kind === 'of') return before === 'on' ? NEAR : [];
   return before === 'on' || before === 'unknown' ? [] : token;
+}
+
+/** « un côté noir, l'autre blanc », « noire d'un côté, blanche de l'autre » : la gauche puis la droite de cet endroit, ou de l'animal. */
+function readHalves(token, i, tokens) {
+  const isHalf = (word, at) => word?.isHalf || (word?.isSideWord && !!tokens[at - 1]?.isNew);
+  const isOther = ({ kind }, at) => kind === 'other' && (tokens[at + 1]?.isSideWord || (!isPlace(tokens[at + 1]) && tokens[at + 1]?.kind !== 'mark'));
+  const first = tokens.findIndex(isHalf);
+  const second = tokens.findIndex((word, at) => at > first && (isHalf(word, at) || isOther(word, at)));
+  const place = tokens.findIndex(({ kind, isSideWord }) => kind === 'zone' && !isSideWord);
+  const isPair = first >= 0 && second >= 0 && tokens[first + 1].kind !== 'side' && place <= first + ARTICLES; // « la moitié de son visage »
+  if (!isPair || (place < 0 && tokens[first].isHalf)) return token; // « half black half white » : où ?
+  if (token.isSideWord && i === second + 1) return [];
+  if (![first, second].includes(i)) return token;
+  const side = i === first ? 'left' : 'right';
+  return place < 0 ? { kind: 'zone', zone: 'side', side } : { kind: 'side', side, isHalf: true };
+}
+
+/** « le dos noir, le ventre blanc et entre les deux marron » : un endroit que le jeu ne peint pas. */
+function readMiddle(token, i, tokens) {
+  const isMiddle = (at) => tokens[at]?.kind === 'between' && tokens[at + 1]?.isMany && tokens[at + 2]?.count === 2 && neighbour(tokens, at + 2, 1)?.kind !== 'zone';
+  if (isMiddle(i)) return { kind: 'zone', zone: null };
+  return isMiddle(i - 1) || isMiddle(i - 2) ? [] : token;
+}
+
+/** « … and a black one on her tail » : une tache noire ; « the black one » : la tache noire. */
+function readOne(token, i, tokens) {
+  if (token.typed !== 'one' || tokens[i - 1]?.kind !== 'colour') return token;
+  const isMark = ['on', 'around', 'between'].includes(tokens[i + 1]?.kind) || tokens[i - 2]?.typed === 'the';
+  return isMark ? { kind: 'mark', isEnglish: true } : token;
 }
 
 /** « one white and one black ear » : « one white ear and one black ear ». */
@@ -172,15 +109,24 @@ function readLegEnd(token, i, tokens) {
   if (next?.kind === 'and' && second?.kind === 'end' && isLeg(third) && third.isMany) return [end, third];
   const near = token.isEnglish
     ? neighbour(words, i, 1, ['side', 'size', 'colour', 'article'])
-    : neighbour(words, i, -1, ['side', 'colour', 'tone', 'is', 'of', 'end', 'and', 'but', 'except', 'not', 'only', 'filler']);
+    : neighbour(words, i, -1, ['side', 'colour', 'tone', 'size', 'is', 'of', 'end', 'and', 'but', 'except', 'not', 'only', 'filler']);
   const isSided = next?.kind === 'side' && !['end', 'zone'].includes(second?.kind); // mais pas « grey back, left ear »
   // « … et les deux arrière », « … sauf la droite derrière »
   const isCounted = near?.kind === 'article' && (near.isMany || tokens[i - 1].kind === 'side');
   const legAt = tokens.slice(0, i).map(isLeg).lastIndexOf(true);
   // « noires à l'avant et blanches à l'arrière », mais « … et une tache à l'arrière »
   const isAt = tokens[i - 2]?.isAt && !tokens[i - 1].isOwn && !tokens.slice(legAt, i).some(({ kind }) => kind === 'mark');
-  const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt);
-  if (near?.kind === 'same' || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
+  // « white socks on the front », « no socks on the back, just the front »
+  const isSock = token.isEnglish && tokens[legAt]?.isMarking && tokens[i - 1]?.kind === 'article' && ['on', 'only'].includes(tokens[i - 2]?.kind)
+    && !tokens.slice(legAt, i).some(({ kind }) => kind === 'mark');
+  // « les pattes avant c'est bon mais derrière… »
+  const isBare = !token.isEnglish && ['but', 'and', 'stop'].includes(tokens[i - 1]?.kind) && !['of', 'article', 'zone'].includes(next?.kind);
+  // « derrière, pas devant », quand la dernière tache est à une patte
+  const isAlone = tokens[legAt]?.isReminder && !tokens.some(({ kind }) => ['colour', 'mark', 'size'].includes(kind));
+  const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt || isAlone || isSock || isBare);
+  const isThatOne = legAt >= 0 && (next?.typed === 'one' || (tokens[i - 1]?.kind === 'is' && !isPlace(next))); // « wrong leg, it's the back one », « les chaussettes, c'est derrière »
+  const isOneMore = legAt >= 0 && near?.isNew && isEndWord(tokens[legAt + 1]); // « une balzane devant et une derrière »
+  if (near?.kind === 'same' || isThatOne || isOneMore || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
   return isSided ? { ...token, zone: 'leg' } : token;
 }
 
@@ -189,8 +135,8 @@ function skipShaky(token, i, tokens) {
   if (!token.isShaky) return token;
   const [before, after] = [tokens[i - 1], tokens[i + 1]];
   if (token.isBehind && tokens[i - 2]?.kind === 'mark') return { kind: 'unknown' };
-  const isAnnounced = ['article', 'of', 'on', 'other', 'side', 'colour', 'tone', 'size'].includes(before?.kind);
-  const isDescribed = ['side', 'colour', 'tone', 'is'].includes(after?.kind);
+  const isAnnounced = ['article', 'of', 'on', 'other', 'side', 'colour', 'tone', 'size', 'coat'].includes(before?.kind);
+  const isDescribed = ['side', 'colour', 'tone', 'is'].includes(after?.kind) || (before?.kind === 'and' && isPlace(tokens[i - 2])); // « les yeux et joues »
   return (isAnnounced && before.isEnglish === token.isEnglish) || isDescribed ? token : { kind: 'unknown' };
 }
 
@@ -216,11 +162,10 @@ function skipOtherThings(token, i, tokens) {
   return isFrenchThing || isEnglishThing ? [] : token;
 }
 
-const RULES = [
-  skipPerson, skipAside, skipItsName, readPetName, fixAt, fixShortWord, fixIs, readSpare, skipAtAll, skipFine, skipWrong,
-  skipRight, skipButOnly, readNoMore, skipForgotten, readNot, readThan, readPart, skipSideWord, repeatPlace, readLegEnd,
-  readToo, skipShaky, skipOtherThings,
-];
+const RULES = [skipRelative, skipLikeness, readHalves, readMiddle, readPart, skipWhole, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
 
 /** Les mots d'une phrase, une fois les tournures comprises. */
-export const settleIdioms = (tokens) => settleInstead(RULES.reduce((list, rule) => list.flatMap(rule), tokens));
+export function settleIdioms(tokens) {
+  const said = settleNegations(settleHomophones(settleAside(tokens)));
+  return settleInstead(applyRules(said, RULES));
+}

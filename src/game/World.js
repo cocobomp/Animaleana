@@ -194,7 +194,7 @@ function windowGlowTexture() {
 // Palette de la lumière (valeurs linéaires), partagée par toutes les images : rien n'est alloué par image.
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const PAL = {
-  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.83, 0.56), sunGold: C(1.0, 0.66, 0.34), sunSet: C(1.0, 0.45, 0.2), sunMorning: C(0.9, 0.95, 1.0),
+  sunNoon: C(1.0, 0.95, 0.86), sunWinter: C(1.0, 0.83, 0.56), sunGold: C(1.0, 0.66, 0.34), sunAmber: C(1.0, 0.55, 0.2), sunSet: C(1.0, 0.45, 0.2), sunMorning: C(0.9, 0.95, 1.0),
   moon: C(0.55, 0.68, 1.0),
   skyClear: C(0.55, 0.72, 1.0), skyGrey: C(0.72, 0.74, 0.78), skyGold: C(1.0, 0.72, 0.5),
   nightClear: C(0.32, 0.42, 0.68), nightGrey: C(0.22, 0.24, 0.3),
@@ -205,7 +205,7 @@ const PAL = {
   // (le dégradé du ciel qui éclaire, en haut et à l'horizon : plus pâle l'hiver ; celui qu'on voit : fairSky.js)
   topDay: C(0.03, 0.225, 0.66), topWinter: C(0.12, 0.3, 0.66), topGold: C(0.16, 0.26, 0.52),
   lowDay: C(0.42, 0.7, 0.96), lowWinter: C(0.62, 0.76, 0.92), lowGold: C(1.0, 0.68, 0.4),
-  cloudShadeGold: C(0.62, 0.38, 0.36), cloudNight: C(0.14, 0.17, 0.26), cloudNightShade: C(0.05, 0.06, 0.1),
+  cloudShadeGold: C(0.6, 0.33, 0.27), cloudNight: C(0.14, 0.17, 0.26), cloudNightShade: C(0.05, 0.06, 0.1),
 };
 const scratch = { sun: C(0, 0, 0), sky: C(0, 0, 0), night: C(0, 0, 0), ground: C(0, 0, 0), fogDay: C(0, 0, 0), fogNight: C(0, 0, 0), lit: C(0, 0, 0), shade: C(0, 0, 0) };
 
@@ -215,6 +215,7 @@ function sunlightColor(out, elev, hour) {
   const veryLow = smooth(9, -2, elev);
   out.copy(PAL.sunNoon); // plein jour : blanc à peine chaud
   out.lerp(PAL.sunGold, low * 0.95); // soleil bas : doré
+  out.lerp(PAL.sunAmber, smooth(SUNSET.amberFrom, SUNSET.amberFull, elev) * SUNSET.amber); // puis ambré
   out.lerp(PAL.sunSet, veryLow * 0.7); // lever / coucher : orangé
   // Matin : lumière un peu plus fraîche qu'en fin de journée.
   if (hour < 12) out.lerp(PAL.sunMorning, smooth(12, 8, hour) * (1 - low) * 0.35);
@@ -250,7 +251,10 @@ const SUN_POWER = { env: 4.9, plain: 3.7 };
 
 // Heure dorée : hauteurs du soleil (°) où elle est pleine et où elle s'efface ; le ciel éclaire alors moins les ombres,
 // qui se creusent et bleuissent à côté du soleil chaud.
-const GOLDEN = { full: 6, none: 36, skyNone: 19, dimSky: 0.1, boost: 0.06 };
+const GOLDEN = { full: 6, none: 36, skyNone: 19, dimSky: 0.3, boost: 0.35 };
+// Le soleil garde sa force jusqu'à SUNSET.dims (°), puis s'éteint à l'horizon ; le ciel et les nuages restent embrasés un
+// moment après lui, jusqu'à SUNSET.glowEnds.
+const SUNSET = { dims: 5, glowEnds: -8, amber: 0.6, amberFrom: 16, amberFull: 3, glow: 1.5 };
 // Soleil sur l'horizon : le ciel encore clair éclaire la ferme (part de lumière du ciel en plus).
 const TWILIGHT_SKY = 0.8;
 // Brume couchée au pied des lointains : pleine au lever du soleil, partie MORNING_MIST_H heures après ; un peu le soir.
@@ -1190,7 +1194,8 @@ void main() {
     const day = smooth(-6, 10, elev);
     const golden = smooth(GOLDEN.none, GOLDEN.full, elev) * day;
     // Le ciel et la brume ne se dorent que le soir et au lever : un midi d'hiver, soleil bas, garde un ciel bleu.
-    const goldenSky = smooth(GOLDEN.skyNone, GOLDEN.full, elev) * day;
+    const glowing = smooth(SUNSET.glowEnds, 0, elev);
+    const goldenSky = smooth(GOLDEN.skyNone, GOLDEN.full, elev) * glowing;
     // Crépuscule : entre -16° et +6°, l'horizon s'embrase côté soleil puis vire au violet.
     const twilight = smooth(-16, -4, elev) * smooth(18, 3, elev);
     const night = 1 - day;
@@ -1203,7 +1208,7 @@ void main() {
     this.sun.color.copy(sunCol);
     const bare = day * (1 - Math.max(gfx.snow.value, this.snowCover ?? 0));
     // (soleil bas : à peine plus fort ; il frappe les façades de face et les brûlait. Neige : elle renvoie déjà beaucoup)
-    this.sun.intensity = (env ? SUN_POWER.env : SUN_POWER.plain) * day * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun * (1 - 0.7 * gfx.snow.value)) * (1 - DULL.sun * dull) * (1 + BARE_GROUND.sun * bare);
+    this.sun.intensity = (env ? SUN_POWER.env : SUN_POWER.plain) * smooth(0, SUNSET.dims, elev) * (1 - overcast * 0.8) * (1 + GOLDEN.boost * golden * clear) * (1 + WINTER_SUN.boost * winterSun * (1 - 0.7 * gfx.snow.value)) * (1 - DULL.sun * dull) * (1 + BARE_GROUND.sun * bare);
     // Lumière d'ambiance : ciel bleu (gris par temps couvert, doré le soir) au-dessus, reflet du sol en dessous.
     const skyCol = scratch.sky.copy(PAL.skyClear).lerp(PAL.skyGrey, overcast).lerp(PAL.skyGold, golden * 0.6 * clear);
     const nightSkyCol = scratch.night.copy(PAL.nightClear).lerp(PAL.nightGrey, overcast * 0.6);
@@ -1217,7 +1222,7 @@ void main() {
     // (sur la neige, la lumière du ciel garde un peu de son bleu : des ombres gris-bleu, pas beiges)
     const snowLight = 1 - SKY_GREY.snowKeepsBlue * gfx.snow.value;
     u.envGrey.value = Math.min(SKY_GREY.lightMax, SKY_GREY.light + overcast * SKY_GREY.lightOvercast) * snowLight;
-    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull + GOLDEN_GLOW * goldenSky * clear + SNOW_BOUNCE * day * Math.max(gfx.snow.value, this.snowCover ?? 0) + BARE_GROUND.sky * bare * clear;
+    this.scene.environmentIntensity = SKY_LIGHT * (1 - GOLDEN.dimSky * golden * smooth(4, 14, elev) * clear + TWILIGHT_SKY * twilight * day) + 0.35 * overcast - DULL.sky * dull + GOLDEN_GLOW * goldenSky * day * clear + SNOW_BOUNCE * day * Math.max(gfx.snow.value, this.snowCover ?? 0) + BARE_GROUND.sky * bare * clear;
     // Robe des chevaux (horseCoat.js) : lumière du ciel pour son satiné et son liseré, et petit appoint quand
     // le soleil est bas ou couché (la silhouette reste lisible au crépuscule).
     const rim = 0.12 + 0.3 * day;
@@ -1248,7 +1253,7 @@ void main() {
     const fogDay = scratch.fogDay.copy(PAL.fogDay).lerp(PAL.fogWinter, winter * 0.8).lerp(away.haze ?? PAL.fogGrey, away.haze ? 1 : overcast);
     const fogNight = scratch.fogNight.copy(PAL.fogNight).lerp(PAL.fogNightGrey, overcast * 0.7);
     const fogColor = this.fogColor.copy(fogNight).lerp(fogDay, day)
-      .lerp(PAL.fogGold, goldenSky * 0.62 * clear)
+      .lerp(PAL.fogGold, goldenSky * day * 0.62 * clear)
       .lerp(PAL.fogDusk, twilight * night * 0.5 * clear);
     this.foggy = away.veil;
     const sinceRise = sun ? hour - sun.sunrise : hour - 6;
@@ -1256,7 +1261,7 @@ void main() {
 
     // Ciel : lueur du crépuscule, fond de nuit bleu, horizon fondu dans la brume (toujours un peu,
     // pour que le ciel et le brouillard se rejoignent sans cassure ; beaucoup quand le temps est bouché).
-    u.duskGlow.value = twilight * clear * 0.9;
+    u.duskGlow.value = twilight * clear * SUNSET.glow;
     u.nightSky.value.copy(PAL.nightSky).multiplyScalar(night * (1 - overcast * 0.6));
     u.hazeAmount.value = Math.max(away.veil, CLEAR_HAZE + overcast * 0.5);
     u.skyTint.value.setRGB(1, 1, 1).lerp(PAL.nightTint, night);
@@ -1278,8 +1283,8 @@ void main() {
     const shade = scratch.shade.copy(PAL.cloudShade).lerp(PAL.cloudShadeGrey, overcast).lerp(PAL.cloudShadeGold, goldenSky * 0.5 * clear);
     u.cloudCover.value = CLOUD_COVER[weather] ?? CLOUD_COVER.cloudy;
     u.cloudCrowd.value = (CLOUD_CROWD[weather] ?? 0) * (DRY_SKY[this.place?.id] ?? 1);
-    u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, day);
-    u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, day);
+    u.cloudLit.value.copy(PAL.cloudNight).lerp(lit, Math.max(day, glowing * clear));
+    u.cloudShade.value.copy(PAL.cloudNightShade).lerp(shade, Math.max(day, glowing * clear));
     // Le ciel qu'on voit, et l'air jusqu'aux lointains.
     const { fog } = this.scene;
     if (away.haze) paintDullSky(u, weather, { fog, day, night: { lit: PAL.cloudNight, shade: PAL.cloudNightShade } });

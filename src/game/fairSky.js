@@ -14,7 +14,7 @@ const C = (r, g, b) => new THREE.Color(r, g, b);
 const LOOKS = {
   day: { top: C(0.004, 0.107, 0.402), low: C(0.207, 0.731, 1.046), haze: C(0.68, 0.749, 0.856), sun: C(0.9, 0.95, 0.98) },
   winter: { top: C(0.02, 0.168, 0.457), low: C(0.433, 0.823, 1.004), haze: C(0.76, 0.808, 0.902), sun: C(1.0, 0.98, 0.95) },
-  gold: { top: C(0.03, 0.168, 0.382), low: C(0.622, 0.633, 0.666), haze: C(0.975, 0.749, 0.508), sun: C(1.35, 0.9, 0.5) },
+  gold: { top: C(0.03, 0.15, 0.36), low: C(0.75, 0.6, 0.52), haze: C(1.25, 0.72, 0.34), sun: C(2.0, 1.02, 0.4) },
 };
 // Part de l'heure dorée dans chaque couleur : l'horizon et le tour du soleil s'embrasent, le haut du ciel reste bleu.
 const GOLD_SHARE = { top: 0.5, low: 0.7, haze: 0.85, sun: 1 };

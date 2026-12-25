@@ -7,6 +7,7 @@ import { gatherHerd } from './coatHerd.js';
 import { canWarm, renderPixel } from './farmWarmup.js';
 
 const WAIT_MS = 4000; // au-delà, on le montre quand même
+const GATHER_MS = 1500; // les bêtes qui arrivent ensemble : on n'attend pas plus la dernière
 const POLL_MS = 16;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,7 +60,7 @@ export class ObjectWarmer {
 
   /** Attend que la dernière soit là, puis les prépare toutes. */
   async warmTogether() {
-    const until = performance.now() + WAIT_MS;
+    const until = performance.now() + GATHER_MS;
     do await nextFrame(); while (this.isMoreComing() && performance.now() < until);
     const { guests } = this;
     this.guests = [];

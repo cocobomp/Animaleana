@@ -12,6 +12,7 @@ import { hayBale, lodge, trough } from './models/buildings.js';
 import { beam, rawStone, rod, WOOD, wood as timber } from './models/propKit.js';
 import { MeshBatch } from './models/shapes.js';
 import { yardKit } from './models/yardKit.js';
+import { stillWater } from './stillWater.js';
 
 const WALL = { segment: 3.4, height: 1.25, depth: 0.6, sink: 0.6 };
 const CLEARINGS = [
@@ -33,7 +34,7 @@ function materials() {
     spar: flat(0x6a5038, 0.85), // (les ailes tournent : pas de photo posée dans le repère du monde)
     iron: flat(0x2c2c30, 0.5, { metalness: 0.5 }),
     sail: flat(0xd6cbb2, 0.95, { side: THREE.DoubleSide }),
-    water: flat(0x3f6470, 0.12, { metalness: 0.1 }),
+    water: stillWater({ color: 0x3f6470, half: [2.07, 0.92], depth: 0.45, floor: 0x5e5a4c, wall: 0x7f7867, photo: 'lavoir' }),
   };
 }
 

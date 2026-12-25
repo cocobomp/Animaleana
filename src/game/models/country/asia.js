@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { mulberry32 } from '../../../sim/rng.js';
 import { gfx } from '../../gfx.js';
+import { stillWater } from '../../stillWater.js';
 import { grassField } from '../grassField.js';
 import { beam, hay, painted, plain, rawStone, roofing, wood } from '../propKit.js';
 import { at, EAST, glass, house, NORTH, onGround, SOUTH, WEST } from './kit.js';
@@ -15,7 +16,10 @@ const TORII = { count: 6, first: 18, apart: 7.8 }; // (m : devant l'arrivée)
 const LINTEL = { rise: 0.34, half: 3.2, bend: 2.3, steps: 14 };
 const BAMBOO = { high: 110, low: 64 };
 // Rizières : bassins (colonnes, rangées), ceux où le riz a poussé (colonne et rangée), plants par bassin en eau.
-const PADDIES = { grid: [4, 4], grown: ['01', '10', '13', '22', '30', '33'], seedlings: { high: 60, low: 34 } };
+// water : le niveau de l'eau (m).
+const PADDIES = { grid: [4, 4], grown: ['01', '10', '13', '22', '30', '33'], seedlings: { high: 60, low: 34 }, water: 0.2 };
+// Une eau presque sans rides sur la boue : la montagne et les fermes s'y voient (stillWater.js).
+const PADDY_WATER = { depth: 0.12, floor: 0x6b6248, ripple: [0.35, 0.018], photo: 'rizieres' };
 
 /** Une poutre cintrée comme le faîte d'un torii ; slant : de combien le haut dépasse le bas, à chaque bout. */
 function lintel(w, h, d, slant) {
@@ -89,11 +93,12 @@ function pagoda(world, b, M) {
 
 /** Les rizières : une plaine de bassins — miroirs où le riz vient d'être repiqué, carrés déjà verts — et leurs diguettes. */
 function ricePaddies(world, b, group) {
+  const { x: cx, z: cz, hw, hd } = world.place.plain;
   const M = {
-    water: plain(0x4a6a6c, 0.05, { envMapIntensity: 1.6 }), rice: painted(0x86b23e, { roughness: 1, relief: 2.4, isWorn: false }),
+    water: stillWater({ color: 0x4a6a6c, at: [cx, PADDIES.water, cz], half: [hw, hd], ...PADDY_WATER }),
+    rice: painted(0x86b23e, { roughness: 1, relief: 2.4, isWorn: false }),
     bank: painted(0x93a04f, { roughness: 1, relief: 1.6, isWorn: false }),
   };
-  const { x: cx, z: cz, hw, hd } = world.place.plain;
   const rng = mulberry32(88);
   const young = [];
   const [cols, rows] = PADDIES.grid;
@@ -102,7 +107,7 @@ function ricePaddies(world, b, group) {
     for (let k = 0; k < rows; k++) {
       const [x, z] = [cx - hw + (i + 0.5) * w, cz - hd + (k + 0.5) * d];
       const grown = PADDIES.grown.includes(`${i}${k}`);
-      b.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), grown ? M.rice : M.water, [x, grown ? 0.5 : 0.2, z]);
+      b.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), grown ? M.rice : M.water, [x, grown ? 0.5 : PADDIES.water, z]);
       const seedlings = grown ? 0 : PADDIES.seedlings[gfx.quality === 'high' ? 'high' : 'low'];
       for (let n = 0; n < seedlings; n++) young.push({ x: x + (Math.floor(rng() * 8) / 7 - 0.5) * (w - 1.6), y: 0.14, z: z + (rng() - 0.5) * (d - 1.6), s: 0.7 + rng() * 0.3, r: rng() * 6.3 });
     }

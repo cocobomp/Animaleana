@@ -4,11 +4,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { waterNormalTexture } from '../textures.js';
+import { stillWater } from '../stillWater.js';
 import { FOUNTAIN } from './townProps.js';
 
 const JET = { r: 0.022, steps: 9, push: 0.55, fall: 9.8 };
 const FLOW = 1.5; // (vitesse des filets, en longueurs d'image par seconde)
+const WATER_R = (FOUNTAIN.r - 0.2) * Math.cos(Math.PI / 8); // (m : du milieu à un des huit bords)
+// L'eau du bassin : des pierres claires au fond, où dansent des lignes de lumière au soleil.
+const BASIN = {
+  color: 0x35575c, half: [WATER_R, WATER_R], round: WATER_R, depth: 0.42, floor: 0x8f8a7b, wall: 0x8d8676,
+  ripple: [0.9, 0.09], lines: [0.8, 3], photo: 'fontaine',
+};
 
 /** Un filet d'eau : une parabole du goulot à la surface, qui s'effile puis s'élargit. */
 function jet(angle) {
@@ -43,10 +49,9 @@ function streakTexture() {
 /** L'eau, au repère de la fontaine : { group, update(dt) }. */
 export function fountainWater({ isFrozen }) {
   const group = new THREE.Group();
-  const normal = waterNormalTexture();
   const surface = new THREE.Mesh(
     new THREE.CircleGeometry(FOUNTAIN.r - 0.2, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8),
-    new THREE.MeshStandardMaterial(isFrozen ? { color: 0xc9d8de, roughness: 0.35 } : { color: 0x35575c, roughness: 0.08, normalMap: normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.2 }),
+    isFrozen ? new THREE.MeshStandardMaterial({ color: 0xc9d8de, roughness: 0.35 }) : stillWater(BASIN),
   );
   surface.position.y = FOUNTAIN.water;
   surface.receiveShadow = true;
@@ -62,7 +67,6 @@ export function fountainWater({ isFrozen }) {
     group,
     update: (dt) => {
       map.offset.x -= dt * FLOW;
-      normal.offset.set((normal.offset.x + dt * 0.03) % 1, (normal.offset.y + dt * 0.021) % 1);
     },
   };
 }

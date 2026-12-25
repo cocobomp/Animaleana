@@ -6,8 +6,7 @@
 // une dizaine d'appels de rendu par bâtiment au lieu d'une centaine.
 
 import * as THREE from 'three';
-import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, buildingNormal, waterNormalTexture } from '../textures.js';
-import { gfx } from '../gfx.js';
+import { signTexture, plasterTexture, planksTexture, roofTexture, stoneTexture, buildingNormal } from '../textures.js';
 import { beam, hay, paintedBoard, PAINT, plain, rod, roofing, roundBale, wood as woodOf, WOOD, zinc } from './propKit.js';
 import { MeshBatch } from './shapes.js';
 import { arenaSandMaterial } from './arenaSand.js';
@@ -18,6 +17,7 @@ import { veilFence } from './fenceVeil.js';
 import { bounceInShade } from './shadeBounce.js';
 import { roofSnowEdges, snowEdgeMaterial } from './snowEdges.js';
 import { windowGlass } from './windowGlass.js';
+import { stillWater } from '../stillWater.js';
 
 const FENCE_WHITE = 0xddd5c6; // un blanc cassé de vieille peinture
 
@@ -506,20 +506,6 @@ export function hayBale() {
   return g;
 }
 
-/** Eau d'un abreuvoir : sombre au fond, des rides qui glissent, le ciel dedans. */
-function troughWater() {
-  const ripples = tiled(waterNormalTexture(), 0.9, 0.35);
-  const m = mat(0x20424a, 0.06, { envMapIntensity: 1.5, normalMap: ripples, normalScale: new THREE.Vector2(0.16, 0.16) });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.gTime = gfx.time;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float gTime;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvNormalMapUv += vec2(gTime * 0.02, gTime * 0.013);');
-  };
-  m.customProgramCacheKey = () => 'trough-water';
-  return m;
-}
-
 /** Abreuvoir en tôle galvanisée : une cuve creuse (parois, rebord roulé, pieds) et son eau à fleur de bord. */
 export function trough() {
   const g = new THREE.Group();
@@ -535,7 +521,9 @@ export function trough() {
     b.add(new THREE.BoxGeometry(0.1, 0.1, D), metal, [s * 0.7, 0.05, 0]);
   }
   b.build(g);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(W - T * 2, D - T * 2).rotateX(-Math.PI / 2), troughWater());
+  const half = [W / 2 - T, D / 2 - T];
+  const look = stillWater({ color: 0x20424a, half, depth: 0.42, floor: 0x565c5e, wall: 0x7d8587, photo: 'paddock' });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(half[0] * 2, half[1] * 2).rotateX(-Math.PI / 2), look);
   water.position.y = H - 0.07;
   water.receiveShadow = true;
   g.add(water);

@@ -11,6 +11,7 @@ import { mulberry32 } from '../sim/rng.js';
 import { beachShare, coastHeight, headland, SEA_LEVEL, WADE } from '../sim/shore.js';
 import { t, L } from '../i18n.js';
 import { noise3 } from './models/shapes.js';
+import { lightWaters } from './waterLight.js'; // 💧
 import { aimFine, easeFine, settleFine } from './fineEffects.js';
 import { applyFarmTones, gfx } from './gfx.js';
 import { createClouds, STARS_ORDER } from './cloudSprites.js'; // ⛅ les nuages de beau temps
@@ -376,6 +377,7 @@ export class World {
     // (ce qu'un autre fichier ajoute au tour d'horizon des reflets, et la clarté qu'il y rend : une fonction par décor)
     this.envDress = [];
     this.envGain = 1;
+    lightWaters(this);
     this.pmrem = null;
     this.envTarget = null;
     this.envKey = null;

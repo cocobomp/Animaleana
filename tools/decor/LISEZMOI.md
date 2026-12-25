@@ -79,3 +79,20 @@ image (`bld-cobble-nr.webp`, `bld-bois-peint-nr.webp` : rouge et vert, la pente 
 - La couleur ne garde que la clarté, de l'ombre (0) au plein soleil (1) : la teinte vient de l'heure et de la météo
   (`src/game/cloudSprites.js`, `src/game/dullSky.js`).
 - Il affiche le tableau `CLOUDS`, à recopier dans `src/game/cloudAtlas.js` si une découpe change.
+
+## Eau
+
+Deux outils, sans aucune photo prise ailleurs. Il leur faut ImageMagick (`magick`).
+
+`caustiques.mjs` calcule les lignes de lumière au fond d'une eau claire (`caustiques-douces.webp`, `src/game/caustics.js`) :
+
+    node tools/decor/caustiques.mjs public/textures
+
+`eaux.mjs` photographie, dans le jeu lui-même, ce que chaque bassin a autour de lui (`eau-<nom>.webp`, `eau-<nom>-hiver.webp`),
+pour les reflets de `src/game/stillWater.js`. Il lui faut aussi `playwright-core` et un Chromium (voir
+`tools/captures/LISEZMOI.md`) :
+
+    node tools/decor/eaux.mjs [--seulement cour,lavoir]
+
+- Les photos contiennent les couleurs, la brume et le décor du moment : les reprendre quand l'un d'eux change.
+- Un bassin de plus : son nom et les murs qui l'entourent dans `src/game/waterPhotos.js`, son lieu dans `LIEUX` (`eaux.mjs`).

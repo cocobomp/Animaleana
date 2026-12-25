@@ -56,13 +56,17 @@ if (skinAmount * skinHead > 0.01) {
   }
 }`;
 
+// Reflet rasant de three.js : sur des mèches vues par la tranche, une bande beige de plastique au bord du crâne et un trait
+// clair dans la queue de cheval ; sur l'étoffe, un bord ciré.
+const GRAZING = '( material.specularF90 * ( 1.0 - max( 0.92 * skinHairK, 0.6 * clothK ) ) )';
+
 const DIFFUSE = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n}';
 
 /** Éclairage direct de three.js, où la peau reçoit aussi un peu de la lumière qui la contourne. */
 export function skinLights() {
   const chunk = THREE.ShaderChunk.lights_physical_pars_fragment;
   if (!chunk.includes(DIFFUSE)) return '#include <lights_physical_pars_fragment>'; // (autre version de three : peau ordinaire)
-  return chunk.replace(DIFFUSE, `// (cheveux : une masse de fils, la lumière passe aussi un peu derrière ; une carte retournée ne devient pas noire)
+  return chunk.replaceAll('material.specularF90', GRAZING).replace(DIFFUSE, `// (cheveux : une masse de fils, la lumière passe aussi un peu derrière ; une carte retournée ne devient pas noire)
 	vec3 skinReach = ${SCATTER} * skinAmount + vec3(0.6) * skinHairK;
 	vec3 skinLit = saturate((vec3(dot(geometryNormal, directLight.direction)) + skinReach) / (1.0 + skinReach));
 	irradiance = mix(irradiance, skinLit * directLight.color, max(skinAmount, skinHairK));

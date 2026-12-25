@@ -18,9 +18,16 @@ const AROUND = 3.4;
 
 export const CLOTH_HEAD = /* glsl */ `
 uniform vec3 clothSky;
+uniform float uFine;
 float clothK = 0.0; // part d'étoffe du pixel
 /** Lumière du ciel, à peine bleue (hue : part de sa teinte) : tout à fait bleue, elle salissait le vert et le brun. */
 vec3 softSky(float hue) { return mix(vec3(dot(clothSky, vec3(0.3333))), clothSky, hue); }
+/** Bord tourné vers un soleil bas que l'on a en face (n : sans les plis, qui en faisaient du cuir mouillé). */
+float backRim(vec3 n, vec3 v, vec3 l) {
+  float edge = 1.0 - saturate(dot(n, v));
+  float back = saturate(-dot(l, v));
+  return edge * edge * edge * back * back * saturate(dot(n, l) * 0.5 + 0.5);
+}
 float clothHash(vec2 p) { return fract(sin(dot(p, vec2(27.17, 113.5))) * 43758.5453); }
 float clothNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -62,17 +69,21 @@ normal = normalize(nonPerturbedNormal + (normal - nonPerturbedNormal) * mix(1.0,
 export const CLOTH_ROUGHNESS = `
 roughnessFactor = max(roughnessFactor, 0.95 * clothK);`;
 
-/** Après l'éclairage : le bord des étoffes, dans la lumière du ciel. */
+/** Après l'éclairage : le bord des étoffes, dans la lumière du ciel et face à un soleil bas. */
 export const CLOTH_LIGHT = /* glsl */ `
 {
   float facing = saturate(dot(normal, normalize(vViewPosition)));
   float up = 0.5 + 0.5 * dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
   float fuzz = pow(1.0 - facing, 2.4) * (0.35 + 0.65 * up);
   reflectedLight.indirectDiffuse += clothK * fuzz * softSky(0.4) * (vec3(0.15) + diffuseColor.rgb);
+#if NUM_DIR_LIGHTS > 0
+  // (directLight : encore le soleil, éteint par son ombre portée)
+  if (uFine * clothK > 0.0) reflectedLight.directDiffuse += directLight.color * (vec3(0.11) + 0.9 * diffuseColor.rgb) * (uFine * clothK * backRim(nonPerturbedNormal, normalize(vViewPosition), directLight.direction));
+#endif
 }`;
 
-/** Lumière du ciel, partagée avec la robe des chevaux. */
-export const clothUniforms = () => ({ clothSky: gfx.skyRim });
+/** Lumière du ciel, partagée avec la robe des chevaux ; effets fins de l'appareil. */
+export const clothUniforms = () => ({ clothSky: gfx.skyRim, uFine: gfx.fine });
 
 const PLAIN_COLOR = /* glsl */ `
 {

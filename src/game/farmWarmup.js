@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 
+import { gatherHerd } from './coatHerd.js';
 import { warmFarBodies } from './models/farBodyWarmup.js';
 
 const SHADER_WAIT_MS = 8000; // au-delà, on n'attend plus (la première image finira le travail)
@@ -131,6 +132,7 @@ export async function warmScene(renderer, scene, camera, o = {}) {
   const ctx = { report, stopped };
   try {
     camera.updateMatrixWorld();
+    gatherHerd(scene);
     await warmShaders(renderer, scene, camera, ctx);
     await warmTextures(renderer, scene, ctx);
     await warmGeometries(renderer, scene, camera, ctx);

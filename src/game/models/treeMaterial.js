@@ -19,6 +19,10 @@ const TWIG_MIP_BOOST = 0.6;
 // Lumière du soleil qui traverse les feuilles : à contre-jour, et un peu de tous côtés ; dorée par les feuilles, faible et
 // blanche à travers la neige.
 export const THROUGH = { against: 0.5, wrap: 0.12, leaf: 'vec3(1.15, 1.08, 0.55)', snow: 'vec3(0.22, 0.24, 0.28)' };
+// Au cœur et sous la couronne, les feuilles se renvoient la lumière et le ciel les traverse : sans cela, un arbre d'été vu
+// d'en dessous était noir. Part du ciel et du soleil qui arrive jusque-là ; ce qu'on en voit de côté (d'en dessous : tout) ;
+// sa couleur, plus verte que le soleil à contre-jour.
+const INSIDE = { sky: 0.6, sun: 0.2, aside: 0.35, tint: 'vec3(0.85, 1.0, 1.1)', deep: 0.3 };
 // De loin, un rameau nu tient dans une part de point : il ne le couvre qu'à cette part (gain), dès que l'image se réduit de
 // tant de niveaux (from, full) ; la neige n'y fait plus qu'un givre (snow : ce qu'il en garde).
 export const HAZE = { from: 0.3, full: 1.3, gain: 1.4, snow: 0.45 };
@@ -95,7 +99,11 @@ const LIT_CARD = `
 vLight = sun + sky * mix(${WOOD_SKY}, vec3(1.0), vTree.b);
 vThrough = vec3(0.0);
 #if NUM_DIR_LIGHTS > 0
-vThrough = vTree.b * clamp(vTree.r, 0.0, 1.0) * ${sunThrough('vNormal')};
+vThrough = clamp(vTree.r, 0.0, 1.0) * ${sunThrough('vNormal')};
+float upTo = dot(-normalize(vViewPosition), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+vThrough += (sky * ${INSIDE.sky.toFixed(2)} + directionalLights[0].color * RECIPROCAL_PI * ${INSIDE.sun.toFixed(2)}) * ${INSIDE.tint}
+  * mix(${INSIDE.aside.toFixed(2)}, 1.0, smoothstep(0.0, 0.6, upTo)) / max(${INSIDE.deep.toFixed(2)}, vTree.r);
+vThrough *= vTree.b;
 #endif`;
 
 /** Dans les pixels, il ne reste qu'à poser cette lumière sur la photo des feuilles. */

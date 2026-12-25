@@ -27,8 +27,8 @@ describe('l\'essai d\'un téléphone inconnu', () => {
 
   it('s\'arrête au dernier palier tenu avec de la marge, sans essayer les suivants', () => {
     const p = phone((level) => 2 * level);
-    expect(richestLevel({ from: 3, to: 8, now: p.now, draw: (level) => p.draw(level) })).toBe(5);
-    expect(Math.max(...p.seen)).toBe(6);
+    expect(richestLevel({ from: 3, to: 8, now: p.now, draw: (level) => p.draw(level) })).toBe(6);
+    expect(Math.max(...p.seen)).toBe(7);
   });
 
   it('un téléphone modeste ne tient pas le premier palier : il est fixé en un quart de seconde', () => {

@@ -292,6 +292,19 @@ function rosetteRow(list) {
   return row;
 }
 
+/** Distance à la porte de b, et si son mobilier se dessine. (La sellerie : à 16 m, ses objets se voient par la porte ouverte.) */
+function roomReach(b, inside, pp) {
+  const door = toWorld(b, 0, b.d / 2);
+  const toDoor = Math.hypot(pp.x - door.x, pp.z - door.z);
+  const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);
+  return { toDoor, near };
+}
+
+function showDetail(model, near) {
+  if (model.setDetail) model.setDetail(near);
+  else if (model.detail) model.detail.visible = near;
+}
+
 export class Interiors {
   constructor(game) {
     this.game = game;
@@ -755,6 +768,11 @@ export class Interiors {
     }
   }
 
+  /** Avant la première image de la ferme : le mobilier que pp ne peut pas voir est déjà caché (openingPlan.js). */
+  hideFarRooms(pp) {
+    for (const b of Object.values(this.world.interiors ?? {})) showDetail(b.model, roomReach(b, null, pp).near);
+  }
+
   /**
    * Mobilier : dessiné seulement dedans ou tout près de la porte (de dehors, murs et toit le cachent). Les vrais
    * meubles se chargent quand on approche d'une porte ; les vendeurs regardent le joueur qui entre ; les poissons
@@ -764,15 +782,11 @@ export class Interiors {
     const now = performance.now() / 1000;
     this.sinceLoad += dt;
     for (const b of active) {
-      const door = toWorld(b, 0, b.d / 2);
-      const toDoor = Math.hypot(pp.x - door.x, pp.z - door.z);
+      const { toDoor, near } = roomReach(b, inside, pp);
       if (inside === b.id || (toDoor < FURNITURE_REACH && this.sinceLoad > FURNITURE_DELAY)) requestFurniture(); // (dedans : tout de suite)
       const m = b.model;
-      // (la sellerie : à 16 m de son centre, ses objets exposés se voient par la porte ouverte)
-      const near = inside === b.id || (b.id === 'tackroom' ? Math.hypot(pp.x - b.x, pp.z - b.z) < TACK_NEAR : toDoor < DETAIL_NEAR);
       if (near) this.view.prepare(b);
-      if (m.setDetail) m.setDetail(near);
-      else if (m.detail) m.detail.visible = near;
+      showDetail(m, near);
       if (near && m.update) m.update(reducedMotion() ? 0 : now);
       if (near && m.seller) keepShop(m.seller, dt, inside === b.id ? pp : null, m.hello);
     }
@@ -938,7 +952,8 @@ export class Interiors {
   crossDoor(inside) {
     const { rig } = this.game;
     if (rig?.mode !== 'third') return;
-    this.veil.drop();
+    const { model } = this.world.interiors[inside] ?? {};
+    this.veil.drop(() => !!model && !!this.game.later?.isWaiting(model.group));
     if (inside) {
       if (!this.inside) this.outdoorView = { dist: rig.dist, pitch: rig.pitch };
       if (!this.game.player.mount) rig.pitch = Math.max(rig.pitch, INDOOR_PITCH);

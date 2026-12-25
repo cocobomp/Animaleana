@@ -12,6 +12,7 @@ import { emojiTexture } from './textures.js';
 import { enclosure, inside, navTarget } from './nav.js';
 import { buildGear, removeGear } from './gearModels.js';
 import { applyCoatState } from './careLook.js'; // 🪞 même robe qu'au soin
+import { joinHerd } from './coatHerd.js';
 import { drawCoatLate } from './coatOrder.js';
 import { coatStateOf } from '../sim/careLook.js';
 import { buildAccessories, removeAccessories } from './models/salon.js'; // accessoires de toilettage
@@ -214,8 +215,7 @@ export class AnimalEntity {
   build() {
     if (this.root) {
       this.scene.remove(this.root);
-      this.model.dispose?.();
-      disposeModel(this.model.root);
+      (this.oldModels ??= []).push(this.model); // (rendus une fois remplacés à l'écran : comeIn)
     }
     // Modèle GLB animé si l'espèce en a un (src/game/assets.js), sinon le modèle procédural. Le poulain, le chiot du
     // chien réaliste, le chaton et le jeune du chat réaliste, le lapereau et le jeune du lapin
@@ -226,6 +226,7 @@ export class AnimalEntity {
     const look = sp === 'sheep' ? sheepLookOf(this.data) : sp === 'goat' ? goatLookOf(this.data) : sp === 'cow' ? cowLookOf(this.data) : stageLook(this.data);
     this.model = buildGltfAnimal(this.data.species, look) ?? buildAnimalModel(this.data.species, look, this.data.breed);
     drawCoatLate(this.model.root);
+    joinHerd(this.model.root);
     // (cheval en attente du modèle réaliste : l'ancien reste caché, voir setRealHorsePending)
     // (tout le cheval : modèle, selle et filet ; sa bulle et son nom aussi — updateStatus, Game.frame — et on ne peut
     // pas le monter — Game.ride : avant, son nom flottait au-dessus de rien, et la cavalière flottait en l'air)
@@ -308,7 +309,7 @@ export class AnimalEntity {
     const { scaleGroup } = this;
     this.standIn = null;
     const ready = this.root.visible ? this.world.warmModel?.(scaleGroup) : null;
-    if (!ready) return;
+    if (!ready) return void this.dropOldModels();
     this.isWarming = true;
     scaleGroup.visible = false;
     if (standIn) this.root.add(standIn);
@@ -316,10 +317,20 @@ export class AnimalEntity {
     ready.then(() => {
       if (this.scaleGroup !== scaleGroup) return; // (refait entre-temps : le suivant s'en occupe)
       standIn?.removeFromParent();
+      this.dropOldModels();
       this.standIn = null;
       this.isWarming = false;
       scaleGroup.visible = !this.waitingReal;
     });
+  }
+
+  /** Rend ses anciens modèles. (Rendu trop tôt, celui qu'on voit encore redemanderait ses programmes à la carte graphique.) */
+  dropOldModels() {
+    for (const model of this.oldModels ?? []) {
+      model.dispose?.();
+      disposeModel(model.root);
+    }
+    this.oldModels = null;
   }
 
   applyScale() {
@@ -1732,6 +1743,7 @@ export class AnimalEntity {
   dispose() {
     this.disposed = true; // (Game.swapRealHorses / Dogs / Cats : plus la peine de lui donner le modèle réaliste)
     this.scene.remove(this.root);
+    this.dropOldModels();
     this.model.dispose?.();
     disposeModel(this.model.root);
     this.label.material.map.dispose();

@@ -1,7 +1,7 @@
 // Un animal qui arrive en pleine partie est préparé avant d'être montré (src/game/objectWarmup.js, AnimalEntity.comeIn) : ses
 // programmes attendus sans bloquer, un maillage par image dans un pixel, puis il paraît ; son ancien modèle le remplace.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AnimalEntity } from '../src/game/AnimalEntity.js';
 import { ObjectWarmer } from '../src/game/objectWarmup.js';
@@ -69,6 +69,36 @@ describe('ObjectWarmer', () => {
     expect(warmer.warm(body)).toBeNull();
   });
 
+  it('des bêtes arrivées l\'une après l\'autre se préparent ensemble, une fois la dernière là', async () => {
+    const { renderer, body, scene, warmer } = setup();
+    let more = true;
+    warmer.isMoreComing = () => more;
+    const first = warmer.warm(body);
+    expect(renderer.programs.size).toBe(0);
+    const last = new THREE.Group().add(mesh('dernière'));
+    scene.add(last);
+    more = false;
+    expect(warmer.warm(last)).toBe(first);
+    await first;
+    expect(renderer.drawn.map((d) => d.seen[0])).toEqual(['corps', 'œil', 'dernière']);
+    expect(warmer.warm(last)).toBeNull();
+  });
+
+  it('une puce lente met dix secondes : il n\'est pas dessiné avant', async () => {
+    vi.useFakeTimers();
+    try {
+      const { renderer, body, warmer } = setup({ readyAfter: 600 }); // (un essai toutes les 16 ms)
+      const ready = warmer.warm(body);
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(renderer.drawn).toEqual([]);
+      await vi.advanceTimersByTimeAsync(12000);
+      await ready;
+      expect(renderer.drawn).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('parti pendant l\'attente, ou programme libéré : on ne l\'attend plus', async () => {
     const { renderer, body, warmer } = setup({ readyAfter: 1e9 });
     const ready = warmer.warm(body);
@@ -105,6 +135,16 @@ describe('AnimalEntity.comeIn', () => {
     expect([old.parent, e.scaleGroup.visible, e.isComing]).toEqual([e.root, false, false]);
     await finish();
     expect([old.parent, e.scaleGroup.visible]).toEqual([null, true]);
+  });
+
+  it('son ancien modèle n\'est rendu qu\'une fois remplacé : ses programmes servent encore', async () => {
+    const { e, finish } = newcomer();
+    const dispose = vi.fn();
+    e.oldModels = [{ root: new THREE.Group(), dispose }];
+    e.comeIn(new THREE.Group());
+    expect(dispose).not.toHaveBeenCalled();
+    await finish();
+    expect(dispose).toHaveBeenCalledOnce();
   });
 
   it('rien à préparer, ou rangé dans la maison : il ne change pas', () => {

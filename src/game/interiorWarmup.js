@@ -44,7 +44,8 @@ export class InteriorWarmup {
       if (!o.isMesh) return;
       geometries.add(o.geometry);
       for (const m of [o.material].flat()) {
-        if (!renderer.properties.get(m).currentProgram) programs.set(m, o);
+        // (celles que la ferme garde pour plus tard passent devant, une à la fois : laterWarmup.js)
+        if (!this.game.later?.hurry(m) && !renderer.properties.get(m).currentProgram) programs.set(m, o);
         for (const v of Object.values(m)) if (v?.isTexture && !v.isRenderTargetTexture) textures.add(v);
       }
     });

@@ -132,6 +132,20 @@ describe('le four des robes de loin', () => {
     expect([model.far.isBroken, model.far.isShown, model.coatMesh.visible]).toEqual([true, false, true]);
   });
 
+  it('un programme encore en fabrication n\'est pas interrogé (cela figerait l\'image)', () => {
+    const { renderer, image, models: [model] } = farm(['horse']);
+    image();
+    const asked = vi.fn(() => true);
+    let isMade = false;
+    const currentProgram = { program: model, isReady: () => isMade };
+    Object.assign(renderer, { properties: { get: () => ({ currentProgram }) }, getContext: () => ({ LINK_STATUS: 1, getProgramParameter: asked }) });
+    image();
+    expect(asked).not.toHaveBeenCalled();
+    isMade = true;
+    image();
+    expect(asked).toHaveBeenCalledOnce();
+  });
+
   it('contexte graphique rendu : tout se recuit', () => {
     const { renderer, image, models } = farm();
     for (let i = 0; i < 3; i++) image();

@@ -4,6 +4,7 @@ import { joinWords } from './markExpressions.js';
 import { findWord } from './markSpelling.js';
 
 const MAX_LENGTH = 300;
+const MAX_WORDS = 80;
 /** Une page web ou du code, pas la phrase d'un enfant (mais « <3 » en est une). */
 const CODE = /<[a-z!/?]|[{}]|\(\)|==|=["']|:\/\//i;
 const WORDS_AND_SIGNS = /\^?[a-z0-9]+|=?>|[.,;:!?\n&+=]/g;
@@ -76,7 +77,7 @@ function dropCompliment(words) {
 export function readTokens(text) {
   const start = String(text).slice(0, MAX_LENGTH);
   if (CODE.test(start)) return [];
-  const words = (joinWords(spellOut(plain(start))).match(WORDS_AND_SIGNS) ?? []).map(toToken).filter(({ kind }) => kind !== 'silent');
+  const words = (joinWords(spellOut(plain(start))).match(WORDS_AND_SIGNS) ?? []).slice(0, MAX_WORDS).map(toToken).filter(({ kind }) => kind !== 'silent');
   const said = words.map(({ kind }) => kind !== 'stop');
   return settleLanguage(dropStarter(dropCompliment(words.slice(Math.max(said.indexOf(true), 0), said.lastIndexOf(true) + 1)))); // « annule !!! »
 }

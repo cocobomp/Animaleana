@@ -67,7 +67,8 @@ function skipClothes(token, i, tokens) {
 /** « les chats noirs portent malheur », « mon autre chat est noir » : tous les chats, ou un autre, pas celui-ci. */
 function skipOthers(token, i, tokens) {
   const isAnimal = token.kind === 'subject' && !token.isPronoun;
-  if (isAnimal && tokens[i - 1]?.kind === 'other') return { ...token, kind: 'unknown', isAside: true };
+  const isItsOwn = tokens[i - 1]?.isNew && tokens[i - 2]?.kind === 'has' && tokens[i - 3]?.isPronoun; // « il a une souris grise »
+  if (isAnimal && (isItsOwn || tokens[i - 1]?.kind === 'other')) return { ...token, kind: 'unknown', isAside: true };
   const isMany = isAnimal && /s$/.test(token.typed) && token.typed !== token.word;
   const before = neighbour(tokens, i, -1, ['size', 'colour']);
   return isMany && !before?.isOwn ? { ...token, kind: 'unknown', isAside: true } : token;

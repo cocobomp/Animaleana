@@ -51,7 +51,7 @@ const EXPRESSIONS = [
   // Des endroits en plusieurs mots.
   [/\bmarque (?:blanche )?en[ -]tete\b/g, 'entete'], [/(^\s*|[.,;:!?\n]\s*|\bet )en[ -]tete\b/g, '$1entete'], [/\ben[ -]tete\b/g, 'sur entete'],
   [/\bbelle[ -]face\b/g, 'belleface'], [/\bbald face\b/g, 'baldface'], [/\braie[ -]de[ -]mulet\b/g, 'raiedemulet'],
-  [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\bcrins laves\b/g, 'crinslaves'], [/\btaches? de ladre\b/g, 'ladre'],
+  [/\bbas du corps?\b/g, 'ventre'], [/\bhaut du corps?\b/g, 'dos'], [/\bcrins laves\b/g, 'crinslaves'], [/\bcochon d ?inde\b|\bguinea pig\b/g, 'cobaye'], [/\btaches? de ladre\b/g, 'ladre'],
   [/\b(?:back|rear|hind) half\b|\bmoitie arriere\b/g, 'croupe'], [/\bfront half\b|\bmoitie avant\b/g, 'poitrail'],
   [/\bat the top\b/g, ' '], [/\bat the bottom\b/g, 'at tip'], [/\bbottom of\b/g, 'tip of'],
   [/\bextremites\b(?! d)/g, 'pieds'], [/\b(?:le reste|rest) (?:des? |of )(?=(?:\w+ )?(?:patte|leg|paw|feet))/g, 'autres '],
@@ -61,7 +61,7 @@ const EXPRESSIONS = [
   [/\bboi[a-z]* (?:dans (?:son|le|du) blanc|(?:d[eu]s?|aux?) (?:la |l |deux |2 )?(?:naseau|nazeau|levre)[a-z]*)\b/g, 'et buvant'],
 
   // Des couleurs.
-  [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bdans le noir\b/g, 'ailleurs'], [/\bin the dark\b/g, 'elsewhere'],
+  [/\boff[ -]white\b/g, 'cream'], [/\bblanc(?:he)? casse\b/g, 'creme'], [/\bgris (?:souris|perle|acier|bleu)\b/g, 'gris'], [/\bdans le noir\b/g, 'ailleurs'], [/\bin the dark\b/g, 'elsewhere'],
 
   // À enlever, à garder, ou à la place d'autre chose.
   [/\blaisse tomber\b/g, 'enleve'], [/\blose(?= (?:the|that|this)\b)/g, 'remove'],
@@ -74,11 +74,16 @@ const EXPRESSIONS = [
   [/\b(?:apart|aside) from\b/g, 'except'], [/\b(?:mis )?a part\b|\bhormis\b/g, 'sauf'], [/\bother way (?:a)?round\b/g, 'opposite'],
   [/\bn ?importe quoi\b/g, 'non'], [/\ben fait?e?\b/g, 'enfait'], [/\bpar contre (?=(?:elle|il|c|est|sont)\b)/g, ' '], [/\bpar contre\b|\ben revanche\b|\bhowever\b/g, 'mais'],
 
+  // « la tache que tu as mise sur le dos », « the spot you put on… »
+  [/\bque? (?:tu|t|vous|on|j|je) (?:as|avez|a|ai) (?:mis|fait|peint|dessine|ajoute|pose)e?s?\b/g, ' '],
+  [/\b(spot|patch|mark|stripe|one|white|black|brown)(e?s)? (?:that )?(?:you|u|i) (?:put|made|painted|drew|added|did)\b/g, '$1$2'],
+  [/\b(?:tout )?le reste (?:est |n ?a |a )?(?:sans|pas de|aucune?|rien)(?: autres?)?(?: (?:marque|tache)s?)?\b/g, ' '],
+
   // De petits mots.
   [/\bun (?:petit )?(?:poil|chouia)(?= (?:plus|moins|trop)\b)|\bun (?:tout )?(?:petit )?peu\b(?! d)/g, ' '],
   [/\b(?:est|sont|etait) censee?s?\b/g, 'doit'], [/\bqu (?=une?\b)/g, 'que '], [/\btout au? fait\b/g, 'vraiment'], [/\b[cs]ett?e\b/g, 'cette'],
   [/\ben forme d(?:e )? ?\w+/g, ' '], [/\bshaped like an? \w+/g, ' '], [/\w+[ -]shaped\b/g, ' '], // « en forme de cœur »
-  [/\ball over\b/g, 'everywhere'], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\bse (?:situe|trouve)\b/g, 'est'],
+  [/\ball over\b/g, 'everywhere'], [/\bdont(?= (?:une?|deux|l|la|le)\b)/g, 'et'], [/\bwhat about\b/g, ' '], [/\bse (?:situe|trouve)\b/g, 'est'], [/\bau niveau d(?=[eu])/g, 'sur d'],
   [/\bso (?:is|are|does|do|has|have)\b/g, 'likewise'], [/\bainsi que\b|\bc ?est au? dire(?: que)?\b|\bas well as\b/g, 'ainsique'],
   [/\bpas comme ca\b/g, 'pas ca'], [/\bcomme (?:ca|cela|celle(?:[- ](?:la|ci))?)\b/g, 'pareil'], [/\blike (?:that|this)\b/g, 'same'],
 ];

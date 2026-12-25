@@ -192,8 +192,17 @@ function readHeight(state, { isJoint }) {
   return true;
 }
 
+/** « la patte droite juste au sabot » : la patte droite, au bout. */
+function narrowLeg(state, { zone, isMarking }) {
+  const named = lastHead(state);
+  if (zone !== 'paw' || isMarking || !state.next.isOnly || named?.zone !== 'leg') return false;
+  named.zone = zone;
+  state.next = {};
+  return true;
+}
+
 function readZone(state, token) {
-  if (readHeight(state, token) || skipNearby(state) || (token.isSideWord && readSideWord(state)) || placeMarking(state, token) || readSecondOnes(state, token)) return;
+  if (readHeight(state, token) || narrowLeg(state, token) || skipNearby(state) || (token.isSideWord && readSideWord(state)) || placeMarking(state, token) || readSecondOnes(state, token)) return;
   readNewSentence(state);
   const { next, scope } = state;
   const previous = state.heads.at(-1);

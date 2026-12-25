@@ -244,6 +244,18 @@ function correctPart(part, talk) {
   return part.isRemoved ? remove(part, talk) : repaint(part, talk);
 }
 
+/** « enlève la tache de la joue, il n'en a pas » : une fois suffit, tant qu'elle n'est pas remise. */
+function skipGone(marks) {
+  const gone = new Set();
+  return (order) => {
+    const there = order.zone ? marksAt(marks, order) : marks.filter((mark) => isColoured(mark, order.color));
+    const isGone = there.length > 0 && there.every((mark) => gone.has(mark));
+    if (order.do === 'remove') there.forEach((mark) => gone.add(mark));
+    else if (order.do === 'add') marks.filter((mark) => mark.zone === order.zone && isMet(mark, order)).forEach((mark) => gone.delete(mark));
+    return order.do !== 'remove' || !isGone;
+  };
+}
+
 /** Les ordres de chaque morceau, quand on sait quelles marques il a déjà. words : tous ses mots ; isUndone : « enlève-la ». */
 export function readCorrections(parts, { marks, words, isUndone }) {
   const has = (key) => words.some((word) => word[key]);
@@ -267,8 +279,10 @@ export function readCorrections(parts, { marks, words, isUndone }) {
   // « c'est l'inverse, blanc sur le dos et noir sur le ventre » : c'est tout dit
   const isToldAll = parts.some((part) => part.zones.length && part.colours.some(({ color }) => !marksOf(part, marks).some((mark) => isColoured(mark, color))));
   if (has('isSwap') && talk.meant.length && !isPlaced && !isToldAll) return [swap(talk, places.flatMap((part) => placesOf(part)))];
+  const isNotGone = skipGone(marks);
   return parts.map((part) => {
     const read = correctPart(part, talk);
+    read.orders = read.orders.filter(isNotGone);
     if (read.meant) Object.assign(talk, { meant: read.meant, isGoingOn: true }); // « plus petite, et blanche » : toujours la même
     talk.added.push(...read.orders.filter((order) => order.do === 'add'));
     return read;

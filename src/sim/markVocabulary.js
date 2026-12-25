@@ -29,7 +29,7 @@ const ZONES = [
   [zone('blaze', { isMarking: true, usual: 'white', size: 'l' }), 'belleface', 'baldface'],
   [zone('muzzle'), 'museau nez truffe babine bouche levre naseau narine mufle gueule', 'muzzle nose snout mouth whisker lip nostril'],
   [zone('muzzle', { isMarking: true, usual: 'white' }), 'ladre buvant', 'snip'],
-  [zone('muzzle', { isMarking: true }), 'masque moustache', 'mask'],
+  [zone('muzzle', { isMarking: true }), 'masque moustache', 'mask mustache'],
   [zone('eye', { isAround: true, isMarking: true }), 'sourcil', 'eyebrow'],
   [zone('chin'), 'menton gorge barbe barbiche barbichette', 'chin throat beard goatee'],
   [zone('head'), 'tete visage figure face crane frimousse bouille', 'head hed face'],
@@ -106,7 +106,7 @@ const SIZES = [
   [size('l', { isHeight: true }), 'haute haut', 'high tall higher'],
   [size('s', { isCompared: true }), 'reduis reduire retrecis rapetisse diminue diminuer', 'smaller shorter thinner narrower shrink'],
   [size('l', { isCompared: true }), 'agrandis agrandir grossis elargis', 'bigger larger longer wider enlarge'],
-  [{ kind: 'whole' }, 'tout tou toute tous tt tte entier entiere entierement completement', 'all whole entire entirely completely'],
+  [{ kind: 'whole' }, 'tout tou toute tous tt tte full entier entiere entierement completement', 'all whole entire entirely completely'],
   [{ kind: 'whole', isEverywhere: true }, 'partout zain', 'everywhere everything'], // (« noir zain » : sans une tache)
   // degree : « plus grand » va dans le sens du mot, « trop grand » dans l'autre.
   [{ kind: 'degree', degree: 1 }, 'plus plu pluss plusse encore', 'more'],
@@ -207,8 +207,10 @@ const ANIMALS = [
   [{ kind: 'subject', isPronoun: true, isMany: true }, 'ils elles', 'they them'],
   [{ kind: 'subject' }, 'animal bete mien mienne', 'pet mine'],
   [{ kind: 'subject' }, 'chien chienne chiot toutou chat chatte chaton minou minette matou lapin lapine', 'dog puppy cat kitten kitty rabbit bunny'],
-  [{ kind: 'subject' }, 'cheval jument poney ponette poulain pouliche hongre etalon ane vache veau taureau', 'horse mare pony foal gelding stallion donkey cow calf bull'],
+  [{ kind: 'subject' }, 'cheval jument poney ponette poulain pouliche hongre etalon ane mule vache veau taureau', 'horse mare pony foal gelding stallion donkey mule cow calf bull'],
   [{ kind: 'subject' }, 'mouton brebis agneau chevre bouc', 'sheep lamb goat'],
+  [{ kind: 'subject' }, 'cochon cobaye hamster furet souris rat poule coq poussin canard oie dinde', 'pig piggy hamster ferret mouse hen chicken duck goose'],
+  [{ kind: 'subject' }, 'bebe bestiole compagnon loulou louloute doudou', 'baby'],
   // Des races, souvent en deux mots (« un berger australien noir »).
   [{ kind: 'subject' }, 'berger australien allemand belge border malinois beauceron', 'shepherd australian german collie'],
   [{ kind: 'subject' }, 'labrador caniche husky teckel bouledogue cocker boxer setter dalmatien', 'lab poodle bulldog dachshund'],

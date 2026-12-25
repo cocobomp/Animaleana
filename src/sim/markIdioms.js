@@ -26,6 +26,14 @@ function skipRelative(token, i, tokens) {
   return start > 0 && i >= start && isSaid && isPlaced ? [] : token;
 }
 
+/** « noir autour des yeux comme un masque », « … like a star » : une ressemblance, pas un endroit de plus (mais « il a comme une étoile »). */
+function skipLikeness(token, i, tokens) {
+  const at = tokens.slice(0, i + 1).map(({ typed }) => ['comme', 'come', 'like'].includes(typed)).lastIndexOf(true);
+  const isThing = ['zone', 'subject', 'unknown'].includes(tokens[at + 2]?.kind); // mais « more like a dark grey »
+  const isLikeness = at > 0 && !['is', 'has', 'put', 'forgot'].includes(tokens[at - 1].kind) && tokens[at + 1]?.isNew && isThing;
+  return isLikeness && i <= at + 2 ? [] : token;
+}
+
 /** « derrière l'oreille », « l'arrière de la tête » : une partie d'un autre endroit, et pas son derrière. */
 function readPart(token, i, tokens) {
   const thing = neighbour(tokens, i, 1, [...SMALL, 'side']);
@@ -108,9 +116,14 @@ function readLegEnd(token, i, tokens) {
   const legAt = tokens.slice(0, i).map(isLeg).lastIndexOf(true);
   // « noires à l'avant et blanches à l'arrière », mais « … et une tache à l'arrière »
   const isAt = tokens[i - 2]?.isAt && !tokens[i - 1].isOwn && !tokens.slice(legAt, i).some(({ kind }) => kind === 'mark');
+  // « white socks on the front », « no socks on the back, just the front »
+  const isSock = token.isEnglish && tokens[legAt]?.isMarking && tokens[i - 1]?.kind === 'article' && ['on', 'only'].includes(tokens[i - 2]?.kind)
+    && !tokens.slice(legAt, i).some(({ kind }) => kind === 'mark');
+  // « les pattes avant c'est bon mais derrière… »
+  const isBare = !token.isEnglish && ['but', 'and', 'stop'].includes(tokens[i - 1]?.kind) && !['of', 'article', 'zone'].includes(next?.kind);
   // « derrière, pas devant », quand la dernière tache est à une patte
   const isAlone = tokens[legAt]?.isReminder && !tokens.some(({ kind }) => ['colour', 'mark', 'size'].includes(kind));
-  const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt || isAlone);
+  const isLeftOut = legAt >= 0 && (isSided || isCounted || isAt || isAlone || isSock || isBare);
   const isThatOne = legAt >= 0 && (next?.typed === 'one' || (tokens[i - 1]?.kind === 'is' && !isPlace(next))); // « wrong leg, it's the back one », « les chaussettes, c'est derrière »
   const isOneMore = legAt >= 0 && near?.isNew && isEndWord(tokens[legAt + 1]); // « une balzane devant et une derrière »
   if (near?.kind === 'same' || isThatOne || isOneMore || isLeftOut || (isLeg(near) && near.isEnglish === token.isEnglish)) return end;
@@ -149,7 +162,7 @@ function skipOtherThings(token, i, tokens) {
   return isFrenchThing || isEnglishThing ? [] : token;
 }
 
-const RULES = [skipRelative, readHalves, readMiddle, readPart, skipWhole, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
+const RULES = [skipRelative, skipLikeness, readHalves, readMiddle, readPart, skipWhole, skipSideWord, readOne, repeatPlace, readLegEnd, readToo, skipShaky, skipOtherThings];
 
 /** Les mots d'une phrase, une fois les tournures comprises. */
 export function settleIdioms(tokens) {

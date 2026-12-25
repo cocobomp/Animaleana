@@ -123,10 +123,13 @@ export function kitForest(type, spots, season, white, capped = white, { lodFrom 
   return stillWoods(type, spots, season, { capped: capped || white, lodFrom, variants, mix });
 }
 
+// Une haie taillée : ni ronces ni autres arbustes qui s'étalent (dans le jardin, elles passaient devant la caméra).
+const HEDGE = { hazel: 3, holly: 2 };
+
 /** Des buissons immobiles (haies des scènes de soin et des routes), aux feuilles de la couleur color. */
 export function kitBushes(spots, color, season, white, capped = white) {
   if (!spots.length) return new THREE.Group();
-  return stillWoods('deciduous', spots, season, { capped: capped || white, lodFrom: Infinity, mix: woodsOf('deciduous').shrubs, color });
+  return stillWoods('deciduous', spots, season, { capped: capped || white, lodFrom: Infinity, mix: HEDGE, color });
 }
 
 /** Rochers (trois formes), teintés selon le lieu. */

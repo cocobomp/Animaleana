@@ -16,6 +16,7 @@ const DETAIL = { high: 6, low: 4 }; // (finesse d'un gros bloc)
 export const NO_WATER = -999; // (rochers des champs : aucune ligne d'eau)
 const GRANITE = new THREE.Color(0xa3958a);
 const LICHEN = new THREE.Color(0.5, 0.36, 0.1);
+const FOOT = [-0.5, 0.35]; // (dans un bloc d'un mètre de rayon : la pierre s'assombrit vers le sol)
 
 /** Un bloc d'un mètre de rayon environ : une boule bosselée, taillée de quelques pans. */
 function boulder(seed, detail) {
@@ -58,6 +59,8 @@ uniform float gSnowTop;
 uniform float uTide;
 uniform vec3 uMoss;
 uniform float uGrain;
+uniform float uCracks;
+uniform vec2 uFoot;
 varying vec3 vStone;
 varying vec3 vFace;
 varying float vBase;
@@ -74,10 +77,10 @@ stoneTone *= mix(0.45, 1.0, smoothstep(0.2, 0.36, grain.a * 0.6 + big.a * 0.4));
 // (le granit se fend en gros blocs : joints presque verticaux, et bancs presque plats)
 vec2 split = vec2(flat2.x * 0.42 + big.r * 0.5, vStone.y * uGrain * 0.6 + big.b * 0.45 + flat2.x * 0.07);
 vec2 joint = abs(fract(split) - 0.5);
-stoneTone *= mix(1.0, 0.42, max(smoothstep(0.462, 0.494, joint.x), smoothstep(0.455, 0.49, joint.y)) * smoothstep(0.42, 0.56, big.a * 0.5 + grain.r * 0.5));
+stoneTone *= mix(1.0, 0.42, uCracks * max(smoothstep(0.462, 0.494, joint.x), smoothstep(0.455, 0.49, joint.y)) * smoothstep(0.42, 0.56, big.a * 0.5 + grain.r * 0.5));
 diffuseColor.rgb *= stoneTone;
 // (au pied, le sol lui prend la lumière : sans ça, la pierre a l'air posée sur l'image)
-diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(-0.5, 0.35, vBase));
+diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(uFoot.x, uFoot.y, vBase));
 float lichen = smoothstep(0.56, 0.66, big.r * 0.7 + grain.r * 0.3) * smoothstep(0.3, 0.8, vFace.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, uMoss * stoneTone, lichen * 0.6);
 // (la frange des algues : noire et luisante)
@@ -85,11 +88,23 @@ gDamp = 1.0 - smoothstep(0.35, 1.05, vStone.y - uTide + (big.g - 0.47) * 1.6);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028, 0.034, 0.018) * (0.6 + grain.r), gDamp * 0.9);
 diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE}, gSnowTop * smoothstep(0.55, 0.85, normalize(vFace).y + (grain.r - 0.5) * 0.4) * (1.0 - gDamp));`;
 
-/** La matière des rochers. waterline : hauteur (m) de l'eau, sous laquelle et juste au-dessus la pierre est noire et luisante. */
-function stoneMaterial({ waterline, color, moss, grain }) {
+/**
+ * La matière des rochers. waterline : hauteur (m) de l'eau, sous laquelle et juste au-dessus la pierre est noire et luisante ;
+ * moss (THREE.Color) : ce qui tache le dessus ; grain : finesse du dessin ; cracks (0 à 1) : ses fentes ; foot :
+ * hauteurs, dans la géométrie, entre lesquelles la pierre s'éclaircit en montant.
+ */
+export function stoneMaterial({ waterline = NO_WATER, color, moss, grain = 1, cracks = 1, foot = FOOT }) {
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tGrain: { value: terrainDetail() }, gSnowTop: gfx.snowTop, uTide: { value: waterline }, uMoss: { value: moss }, uGrain: { value: grain } });
+    Object.assign(sh.uniforms, {
+      tGrain: { value: terrainDetail() },
+      gSnowTop: gfx.snowTop,
+      uTide: { value: waterline },
+      uMoss: { value: moss },
+      uGrain: { value: grain },
+      uCracks: { value: cracks },
+      uFoot: { value: new THREE.Vector2(...foot) },
+    });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vStone;\nvarying vec3 vFace;\nvarying float vBase;')
       .replace('#include <begin_vertex>', STONE_VERTEX);

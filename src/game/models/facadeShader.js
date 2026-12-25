@@ -1,10 +1,12 @@
 // Le dessin des façades (facade.js), dans le repère du monde : la photo posée « en boîte », les nuances, les coulures et
 // la mousse de la patine (bld-patine.webp : une seule image, lue une ou deux fois par pixel), la terre éclaboussée au
-// pied des murs, et l'ombre douce cuite dans les sommets (attribut wallShade : wallShade.js ; absent, il vaut zéro).
+// pied des murs, et l'ombre douce cuite dans les sommets (attribut wallShade : wallShade.js ; absent, il vaut zéro). Le
+// relief, la brillance et la pluie : facadeSurface.js.
 
 import * as THREE from 'three';
 
 import { OFF_GROUND } from '../groundShade.js';
+import { calmSurface, paintSurface, reliefAnchor, reliefSurface, roughSurface, surfaceHead, surfaceUniforms } from './facadeSurface.js';
 import { shadeBounce } from './shadeBounce.js';
 
 const PATINA_SIZE = 6; // (m) : une répétition de la patine
@@ -78,7 +80,7 @@ const photo = ({ courses, chroma }) => `
   // (dérivées prises avant le décalage des rangs : pas de liseré flou au bord de chaque rang)
   fGx = dFdx(fUv);
   fGy = dFdy(fUv);
-  ${courses ? `// (chaque rang glisse d'un nombre entier d'ardoises : le motif ne revient jamais)
+  ${courses?.slides ? `// (chaque rang glisse d'un nombre entier d'ardoises : le motif ne revient jamais)
   float fRow = floor((1.0 - fract(fUv.y)) * ${f(courses.rows)}) + floor(fUv.y) * 37.0;
   fUv.x += floor(fHash(vec2(fRow, 7.3)) * ${f(courses.cols)}) / ${f(courses.cols)};` : ''}
   vec4 fTex = textureGrad(map, fUv, fGx, fGy);
@@ -127,21 +129,14 @@ const paint = (o) => `{${axes(o.isRoof)}
   ${turn(o)}${photo(o)}
   diffuseColor.rgb *= vec3(1.0) + fTone * ${vec(o.nuance)};${o.isGrained ? BARE : ''}
   ${o.grime > 0 ? wallWear(o) : ''}${o.isRoof ? roofWear(o) : ''}
-  diffuseColor.rgb *= 1.0 - ${f(SHADE.color)} * vWall.x;
-}`;
-
-const RELIEF = `{
-  vec3 nm = textureGrad(normalMap, fUv, fGx, fGy).xyz * 2.0 - 1.0;
-  nm.xy *= normalScale;
-  vec3 t = normalize((viewMatrix * vec4(fT, 0.0)).xyz);
-  vec3 b = normalize((viewMatrix * vec4(fB, 0.0)).xyz);
-  normal = normalize(normal * nm.z + t * nm.x + b * nm.y);
+  diffuseColor.rgb *= 1.0 - ${f(SHADE.color)} * vWall.x;${paintSurface(o)}
 }`;
 
 /**
  * Pose le dessin sur le programme sh d'une MeshStandardMaterial. o : { base, span (uniformes : pied du mur, gouttière et
  * faîte du toit), tile, mean, patina (texture), rotate, isGrained, isRoof, courses, chroma, nuance, grime, reach, worn,
- * isFaded, moss, lichen }.
+ * isFaded, moss, lichen, relief (texture ou null), force, isPacked (la brillance est dans le bleu du relief), rain
+ * (uniforme : l'eau reçue) }.
  */
 export function drawFacade(sh, o) {
   Object.assign(sh.uniforms, {
@@ -151,16 +146,17 @@ export function drawFacade(sh, o) {
     facadeTile: { value: new THREE.Vector2(1 / o.tile[0], 1 / o.tile[1]) },
     facadeMean: { value: new THREE.Vector3(...o.mean) },
     facadePatina: { value: o.patina },
+    ...surfaceUniforms(o),
   });
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', VERTEX_HEAD)
     .replace('#include <worldpos_vertex>', VERTEX_WORLD);
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', FRAGMENT_HEAD)
-    .replace('#include <lights_fragment_end>', shadeBounce('smoothstep(0.75, 0.35, abs(vFacadeN.y))', `(1.0 - ${f(SHADE.ambient)} * vWall.x)`))
-    .replace('#include <map_fragment>', paint(o));
+    .replace('#include <common>', FRAGMENT_HEAD + surfaceHead(o))
+    .replace('#include <lights_fragment_end>', shadeBounce('smoothstep(0.75, 0.35, abs(vFacadeN.y))', `(1.0 - ${f(SHADE.ambient)} * vWall.x)`) + calmSurface(o))
+    .replace('#include <map_fragment>', paint(o))
+    .replace('#include <roughnessmap_fragment>', roughSurface(o));
+  if (o.relief) sh.fragmentShader = sh.fragmentShader.replace(reliefAnchor(o), reliefAnchor(o) + reliefSurface(o));
   // (un toit voit tout le ciel : l'ombre bleue et sombre du sol au pied d'un mur n'est pas pour lui)
   if (o.isRoof) sh.fragmentShader = OFF_GROUND + sh.fragmentShader;
-  if (sh.defines?.FACADE_RELIEF === undefined) return;
-  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', RELIEF);
 }

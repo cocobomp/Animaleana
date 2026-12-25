@@ -48,6 +48,12 @@ besoin de `sharp` :
 - Les ardoises glissent rang par rang dans la matière (`COURSES`, `src/game/models/facade.js`) : garder le même nombre de
   rangs et d'ardoises des deux côtés.
 
+`reliefs.mjs` tire de deux images déjà dans le jeu, les pavés et le bois peint, leur relief et leur brillance en une seule
+image (`bld-cobble-nr.webp`, `bld-bois-peint-nr.webp` : rouge et vert, la pente ; bleu, la rugosité), lue par
+`src/game/models/facadeSurface.js`. À relancer si l'une des deux change :
+
+    node tools/decor/reliefs.mjs public/textures
+
 ## Objets de la cour
 
 `objets.mjs` fabrique `public/models/cour.glb` (tonneau, seau, pots, bancs, bottes, plantes… de

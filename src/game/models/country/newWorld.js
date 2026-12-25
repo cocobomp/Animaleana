@@ -3,8 +3,9 @@
 
 import * as THREE from 'three';
 
+import { stoneMaterial } from '../boulders.js';
 import { clearHaze } from '../hillNoise.js';
-import { beam, painted, plain, plastered, rawStone, rod, roofing, stone, wood, zinc } from '../propKit.js';
+import { beam, painted, plain, plastered, rod, roofing, stone, wood, zinc } from '../propKit.js';
 import { noise3 } from '../shapes.js';
 import { footPlants } from './footPlants.js';
 import { shadeBand } from './houseShade.js';
@@ -13,8 +14,14 @@ import { at, boardFence, EAST, gableRoof, glass, house, onGround, SOUTH, WEST } 
 const FACE_NORTH = Math.PI;
 const FACE_WEST = -Math.PI / 2;
 const FACE_EAST = Math.PI / 2;
-// Part de brume que garde, par beau temps, le grand rocher (à 170 m).
+// La roche rouge (boulders.js) : sa couleur, ce qui tache son sommet, ses fentes. Le grand rocher, vu de loin, a un dessin
+// large ; il s'éclaircit sur ses ROCK_FOOT premiers mètres, et garde sa part de brume par beau temps (il est à 170 m). Les
+// termitières suivent la pente : pas d'ombre à hauteur fixe.
+const RED_ROCK = { color: 0xa9553a, moss: new THREE.Color(0.2, 0.07, 0.035), cracks: 0.35 };
+const ROCK_GRAIN = 0.14;
+const ROCK_FOOT = 11;
 const ROCK_HAZE = '0.35';
+const MOUND = { grain: 1.6, foot: [-1000, -999] };
 
 /** Le manoir du haras : briques blanches, deux étages, un fronton sur quatre colonnes. */
 function manor(b, M) {
@@ -118,8 +125,8 @@ function redRock(b, material, [x, y, z], [wide, tall, deep]) {
 }
 
 /** La roche rouge ; de loin, elle garde sa couleur (sans quoi l'air bleuté la rosit). */
-function farRock(color) {
-  const m = rawStone(color, { isWorn: false });
+function redStone(look) {
+  const m = stoneMaterial({ ...RED_ROCK, ...look });
   const [draw, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
   m.onBeforeCompile = (sh, renderer) => {
     draw(sh, renderer);
@@ -145,7 +152,7 @@ function roadSign(world, b, x, z, M) {
 export function australia(world, b) {
   const M = {
     wall: painted(0xe2d6bd), roof: roofing(0x8f4a33, 'metal'), trim: painted(0xf0e9da), door: painted(0x4d6b5c), glass: glass(), dark: plain(0x1f1c19, 0.8),
-    base: stone(0x9a7a5c), steel: zinc(0x9aa3a6), red: farRock(0x8f452a),
+    base: stone(0x9a7a5c), steel: zinc(0x9aa3a6), mound: redStone(MOUND),
   };
   onGround(world, b, { ...SOUTH, turn: FACE_NORTH + 0.4, w: 15, d: 11, base: M.base }, () => {
     house(b, M, [12, 6, 3.2], { roofH: 2.4, over: 0.2, cols: 5, door: 0, chimneys: [0.36] });
@@ -161,12 +168,13 @@ export function australia(world, b) {
   for (let i = 0; i < 13; i++) {
     const [x, z] = [55 + ((i * 29) % 30), -4 + ((i * 17) % 40)];
     const h = 1.5 + ((i * 11) % 7) * 0.42;
-    termiteMound(b, M.red, at(world, x, z), h, i * 1.7);
+    termiteMound(b, M.mound, at(world, x, z), h, i * 1.7);
     world.colliders.push({ x, z, hw: h * 0.4, hd: h * 0.4 });
   }
   roadSign(world, b, 47.5, 9.5, M);
-  redRock(b, M.red, at(world, -168, 46, -3), [52, 27, 30]);
+  const rockAt = at(world, -168, 46, -3);
+  redRock(b, redStone({ grain: ROCK_GRAIN, foot: [rockAt[1], rockAt[1] + ROCK_FOOT] }), rockAt, [52, 27, 30]);
   world.colliders.push({ x: -168, z: 46, hw: 46, hd: 26 });
-  for (let i = 0; i < 5; i++) termiteMound(b, M.red, at(world, WEST.x + i * 3.4 - 6, WEST.z + Math.sin(i * 4) * 9), 1.6 + (i % 3) * 0.6, i * 3.1);
+  for (let i = 0; i < 5; i++) termiteMound(b, M.mound, at(world, WEST.x + i * 3.4 - 6, WEST.z + Math.sin(i * 4) * 9), 1.6 + (i % 3) * 0.6, i * 3.1);
   boardFence(world, b, [[-72, -10], [-76, 20], [-70, 58]], { material: wood(0x8d8273, { rotate: true }), every: 4, post: [0.15, 1.4], rails: [0.4, 0.8, 1.15], rail: [0.035, 0.03] });
 }

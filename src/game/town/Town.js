@@ -19,7 +19,7 @@ const FOCUS_REACH = 2.6; // (m) : les portes et la voiture passent avant ses ani
 const PET_GAP = 0.9; // (m) : ses animaux en rang à côté d'elle
 const STROLL = 0.3; // (m/s)
 const STILL = 0.7; // (s) : arrêtée, les noms de ses animaux reviennent
-const HALO = 0.62; // (opacité des halos des réverbères, en pleine nuit)
+const HALO = 1; // (opacité des halos des réverbères, en pleine nuit)
 const FLAG = { near: 9, height: 4.6, color: 0xffc34d }; // la flèche de la première visite
 // Où l'on descend à la ferme, si la voiture n'a pas de place dans la cour.
 const HOME_START = { x: 0, z: -6, look: { x: 0, z: -20 } };

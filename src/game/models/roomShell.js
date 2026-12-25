@@ -23,6 +23,7 @@ const CANOPY_Y = DOOR_H + 0.3;
 const OVERHANG = 0.5;
 const WINDOW = { y: 1.95, w: 0.9, h: 0.95 };
 const FLOOR_Y = 0.14;
+const PORCH_LAMP = { side: 0.45, y: 2.0, out: 0.2 }; // la lanterne : à côté de la porte, devant le mur (m)
 
 /**
  * Doublage d'un mur, vu de dedans : lambris en bas, peinture jusqu'à la coupe (au-dessus, on ne le voit jamais : de
@@ -117,8 +118,8 @@ function facade(s, o) {
   add(s.upper, new THREE.BoxGeometry(o.doorW + 0.36, 0.12, 0.26), K.trim, [0, DOOR_H + 0.06, d / 2]);
   doorCanopy(s.upper, K, { at: [0, CANOPY_Y, d / 2 + 0.05], w: o.doorW + 0.9 });
   s.lampMat = mat(0xfff0c8, 0.3, { emissive: 0xffc66b, emissiveIntensity: 0 });
-  add(s.upper, new THREE.BoxGeometry(0.16, 0.22, 0.16), s.lampMat, [o.doorW / 2 + 0.45, 2.0, d / 2 + 0.2], null, false);
-  add(s.upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [o.doorW / 2 + 0.45, 2.13, d / 2 + 0.2], null, false);
+  add(s.upper, new THREE.BoxGeometry(0.16, 0.22, 0.16), s.lampMat, [o.doorW / 2 + PORCH_LAMP.side, PORCH_LAMP.y, d / 2 + PORCH_LAMP.out], null, false);
+  add(s.upper, new THREE.BoxGeometry(0.2, 0.04, 0.2), K.iron, [o.doorW / 2 + PORCH_LAMP.side, PORCH_LAMP.y + 0.13, d / 2 + PORCH_LAMP.out], null, false);
   // (l'enseigne devant l'avant-toit, comme celle de la sellerie : posée au mur dessous, le toit et l'auvent de la porte
   // coupaient ses lettres dès qu'on la regardait d'un peu haut)
   const [text, bg] = o.sign;
@@ -159,7 +160,7 @@ function roof(s, o) {
  * inside (réglages de l'intérieur vu en coupe : insideShell.js) }.
  * Renvoie { group, lower, half, upper, detail, rects, walls (nombre de murs dans rects), doorHinge, lampMat, outer,
  * inside, finish } ; detail reçoit le mobilier (caché de loin) ; outer : ce que l'intérieur vu en coupe remplace ; finish :
- * réglages de bakeShell.
+ * réglages de bakeShell ; porch : la lanterne de la porte (porchLamps.js).
  */
 export function roomShell(o) {
   const g = new THREE.Group();
@@ -212,6 +213,7 @@ export function roomShell(o) {
   const walls = [...kit.rects, ...low.rects];
   return {
     group: g, lower, half, upper, detail, rects: [...walls], walls: walls.length, doorHinge, lampMat: s.lampMat, floorY: FLOOR_Y,
+    porch: { x: doorW / 2 + PORCH_LAMP.side, y: PORCH_LAMP.y, z: D + PORCH_LAMP.out, wall: D + 0.1 },
     outer: [lower, lining],
     finish: {
       glass: K.glass, walls: [K.wall],

@@ -13,6 +13,7 @@ import { ATTIC, PANEL_H, PANEL_TILE, SIDES, UP, WINDOW, face } from './insidePar
 import {
   PICTURES, blotTexture, edgeTexture, glowTexture, outdoorTexture, panelTexture, pictureTexture, shaftTexture, sunPatchTexture,
 } from './insideTextures.js';
+import { roomShade, roomShadeTexture } from './roomShade.js';
 import { bakeMeshes } from './tackModels.js';
 
 const JOIST_STEP = 1.05;
@@ -41,6 +42,7 @@ function shellMaterials(o) {
     wear: decal(wearTexture()),
     fade: decal(fadeTexture(), { color: BACKDROP }),
     corner: decal(fadeTexture(), { color: 0x120c08, opacity: 0.42 }),
+    shade: decal(roomShadeTexture(), { color: 0x120c08, opacity: 0 }),
     dusk: decal(null, { color: BACKDROP, vertexColors: true }),
     blot: decal(blotTexture(), { color: 0x0e0906, opacity: 0.62 }),
     sun: additive(sunPatchTexture(), 0xffe2b4),
@@ -247,7 +249,7 @@ export function insideShell(options) {
   }
   const motes = dust(o, M);
   const top = ceiling(o, M);
-  group.add(groundWork(o, M), backdrop(o), motes, top);
+  group.add(groundWork(o, M), roomShade(o, M.shade), backdrop(o), motes, top);
   // (un décor : il ne porte pas d'ombre, et le doigt passe au travers, vers le sol et les meubles)
   group.traverse((m) => {
     m.castShadow = false;

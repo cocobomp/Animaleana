@@ -244,7 +244,8 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
   win(upper, W / 2, 2.05, 1.2, false);
   win(lower, 0.05, 2.25, -D / 2, true);
   const lampMat = mat(0xfff3d0, 0.4, { emissive: 0xffd27a, emissiveIntensity: 0 });
-  add(upper, new THREE.BoxGeometry(0.14, 0.2, 0.14), lampMat, [1.2, 2.2, D / 2 + 0.2]);
+  const PORCH = { x: 1.2, y: 2.2, z: D / 2 + 0.2, wall: D / 2 + 0.1 }; // (la lanterne : porchLamps.js)
+  add(upper, new THREE.BoxGeometry(0.14, 0.2, 0.14), lampMat, [PORCH.x, PORCH.y, PORCH.z]);
   add(upper, new THREE.BoxGeometry(0.18, 0.04, 0.18), mat(0x2b2b2b, 0.5), [1.2, 2.32, D / 2 + 0.2]);
 
   // Jardinières sous les fenêtres de la façade et enseigne en drapeau (un fer à cheval doré).
@@ -541,6 +542,7 @@ export function tackRoomModel(label, boardLabel = 'Filets, licols') {
     },
     setDetail,
     lampMat,
+    porch: PORCH,
     glass,
     doorHinge,
     seller,

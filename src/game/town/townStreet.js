@@ -45,6 +45,7 @@ const SQUARE = [
 
 /** Une rangée de maisons le long de la rue, à partir de z ; x : la façade ; face : +1 vers +x, -1 vers -x. */
 function terrace(b, world, list, { x, z, face }, onTack) {
+  const windows = [];
   let at = z;
   for (const spec of list) {
     const d = spec.d ?? 8;
@@ -54,11 +55,20 @@ function terrace(b, world, list, { x, z, face }, onTack) {
     const isTack = spec.ground === 'tack';
     b.local([x + out, 0, mid], (face * Math.PI) / 2, () => townHouse(b, isTack ? { ...spec, ground: 'shop', shop: TACK_SHOP } : spec));
     world.colliders.push({ x: x - (face * d) / 2, z: mid, hw: d / 2 + 0.12, hd: spec.w / 2 });
+    if (isTack || spec.ground === 'shop') windows.push(shopWindow(isTack ? {} : spec.shop, { x: x + out, z: mid, face }));
     if (isTack) onTack({ x: x + out, z: mid, w: spec.w, face });
     at -= spec.w;
   }
+  return windows;
 }
 
+/** Une vitrine allumée (townHouse.js shopFront) : le milieu de sa vitre, et vers où elle regarde. */
+function shopWindow(shop, { x, z, face }) {
+  const side = shop?.door === 'left' ? -1 : 1;
+  return { x, y: SHOP_PANE.y, z: z + face * side * SHOP_PANE.aside, face };
+}
+
+const SHOP_PANE = { y: 1.5, aside: 0.7 }; // (m : la vitre, à côté de la porte)
 const TACK_SHOP = { frame: 0x4a2f22, stripes: [0xefe3c8, 0x6a3f2c], goods: [0x7a4a2c, 0x9c6a3e, 0x5a3522] };
 
 /** Un obstacle posé sur le sol (la caméra passe au-dessus : small). */
@@ -79,14 +89,16 @@ function square(b, world, season) {
   }
 }
 
-/** Construit la rue ; rend { lamps: [{ x, y, z }], tack: { x, z, w, face } }. */
+/** Construit la rue ; rend { lamps: [{ x, y, z }], windows: [{ x, y, z, face }] (vitrines), tack: { x, z, w, face } }. */
 export function buildStreet(b, world, season) {
   const rng = mulberry32(77);
   const blooms = BLOOMS[season];
   let tack = null;
-  terrace(b, world, LEFT, { x: -8, z: 26.5, face: 1 }, (at) => { tack = at; });
-  terrace(b, world, RIGHT, { x: 1.5, z: -8.5, face: -1 });
-  terrace(b, world, SQUARE, { x: 17, z: 26.5, face: -1 });
+  const windows = [
+    ...terrace(b, world, LEFT, { x: -8, z: 26.5, face: 1 }, (at) => { tack = at; }),
+    ...terrace(b, world, RIGHT, { x: 1.5, z: -8.5, face: -1 }),
+    ...terrace(b, world, SQUARE, { x: 17, z: 26.5, face: -1 }),
+  ];
   b.local([GATE_AT.x, 0, GATE_AT.z], 0, () => castleGate(b, { half: 12 }));
   world.colliders.push({ x: GATE_AT.x, z: GATE_AT.z, hw: 13, hd: GATE_HALF.d });
   square(b, world, season);
@@ -112,7 +124,7 @@ export function buildStreet(b, world, season) {
   townParking(b, world);
   townPark(b, world);
   dressSeason(b, world, season, rng);
-  return { lamps, tack };
+  return { lamps, windows, tack };
 }
 
 // Les fleurs des bacs et du marché, selon la saison.

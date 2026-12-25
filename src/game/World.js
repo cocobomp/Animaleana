@@ -46,6 +46,8 @@ import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { trackAroundPen, trackToYard } from '../sim/farmDecor.js'; // chemins de terre de la bergerie et du poulailler
 import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
+import { aimLampAir, lampGlow } from './lampGlow.js';
+import { porchLamps } from './porchLamps.js';
 import { floorRise } from './interiorFloor.js';
 import { coreAt, corePresent } from './coreLayout.js'; // installations déplaçables (vue d'ensemble), présentes ou non
 import { ENCLOSURES, enclosure, inside, setNavBlockers } from './nav.js'; // enclos de base (déplacés ou agrandis : coreLayout.js)
@@ -61,7 +63,7 @@ import { addSeaside } from './models/seaside.js'; // 🌊 la mer, la plage, le p
 import { MEADOW_MEAN, tintMeadow } from './meadowPatches.js'; // plaques du pré : hautes herbes, foin, trèfle
 import { swellNormals } from './meadowSwell.js';
 import { CONTACT_OPACITY, contactShadows } from './contactShadows.js';
-import { AmbientLife, lampHalos } from './ambientLife.js';
+import { AmbientLife } from './ambientLife.js';
 import { keepLevel, phoneDetail } from './phoneDetail.js';
 import { SceneryDetail } from './sceneryDetail.js';
 import { isQualityAuto } from './webgl.js';
@@ -167,8 +169,8 @@ const FLOWERS = {
   winter: [],
 };
 
-// Halo d'une fenêtre ou d'une lampe allumée : diamètre et avancée devant la façade (m).
-const HALO = { size: 2.7, ahead: 0.3 };
+// Halo d'une fenêtre allumée : diamètre et avancée devant la façade (m) ; force de toutes les lueurs, en pleine nuit.
+const HALO = { size: 3.4, ahead: 0.3, power: 1 };
 
 let glowTex = null;
 /** Tache de lumière douce (plus forte contre la façade, en haut de l'image) pour les fenêtres allumées. */
@@ -179,12 +181,15 @@ function windowGlowTexture() {
   c.width = S;
   c.height = S;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(S / 2, S * 0.12, 2, S / 2, S * 0.18, S * 0.78);
-  g.addColorStop(0, 'rgba(255,255,255,0.95)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  // (une demi-ellipse, éteinte avant les bords : la tache n'a pas de coupure nette sur les côtés)
+  ctx.scale(S / 2, S);
+  const g = ctx.createRadialGradient(1, 0.08, 0.02, 1, 0.08, 0.92);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)');
+  g.addColorStop(0.3, 'rgba(255,255,255,0.56)');
+  g.addColorStop(0.65, 'rgba(255,255,255,0.16)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, S, S);
+  ctx.fillRect(0, 0, 2, 1);
   glowTex = new THREE.CanvasTexture(c);
   glowTex.colorSpace = THREE.SRGBColorSpace;
   glowTex.userData.shared = true;
@@ -576,7 +581,8 @@ void main() {
       }
     });
     if (!spots.length) return null;
-    this.halos = lampHalos(spots.map((w) => ({ x: w.x + w.nx * HALO.ahead, y: w.y, z: w.z + w.nz * HALO.ahead, size: HALO.size })));
+    const panes = spots.map((w) => ({ x: w.x + w.nx * HALO.ahead, y: w.y, z: w.z + w.nz * HALO.ahead, size: HALO.size }));
+    this.halos = lampGlow([...panes, ...porchLamps(this)]);
     g.add(this.halos);
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
@@ -590,8 +596,8 @@ void main() {
     const up = new THREE.Vector3(0, 1, 0);
     spots.forEach((w, i) => {
       // Plus la fenêtre est haute, plus la tache s'étale loin de la façade.
-      const reach = 2.2 + Math.max(0, w.h - 1.5) * 1.1;
-      const width = 2.6 + Math.max(0, w.h - 1.5) * 0.6;
+      const reach = 3 + Math.max(0, w.h - 1.5) * 1.1;
+      const width = 3.8 + Math.max(0, w.h - 1.5) * 0.6;
       const cx = w.x + w.nx * (reach / 2 - 0.05);
       const cz = w.z + w.nz * (reach / 2 - 0.05);
       q.setFromAxisAngle(up, Math.atan2(w.nx, w.nz));
@@ -1300,8 +1306,9 @@ void main() {
     if (this.contacts) this.contacts.material.opacity = CONTACT_OPACITY * (1 - 0.6 * Math.max(gfx.snow.value, this.snowCover));
     if (this.halos) {
       this.halos.visible = night > 0.03 && !this.cutaway; // (bâtiment vu en coupe : ses fenêtres sont cachées)
-      this.halos.material.uniforms.uOpacity.value = night * 0.6;
+      this.halos.material.uniforms.uOpacity.value = night * HALO.power;
     }
+    aimLampAir(weather);
     this.christmas?.update(night, !this.cutaway);
     const ground = this.heightAt(focus.x, focus.z);
     // (un midi d'hiver, soleil bas, n'a pas de brume : goldenSky)

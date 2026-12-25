@@ -25,9 +25,9 @@ vi.mock('../src/game/textures.js', async (load) => {
     signTexture: (...args) => { written.push(args); return new Texture(); },
   };
 });
-vi.mock('../src/game/models/windowGlass.js', async () => {
+vi.mock('../src/game/models/windowGlass.js', async (importOriginal) => {
   const { MeshStandardMaterial } = await import('three');
-  return { windowGlass: () => new MeshStandardMaterial() };
+  return { ...await importOriginal(), windowGlass: () => new MeshStandardMaterial() };
 });
 vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: () => true }) }) });
 

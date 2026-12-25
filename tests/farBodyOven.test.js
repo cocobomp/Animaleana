@@ -119,6 +119,19 @@ describe('le four des robes de loin', () => {
     expect([model.far.isBroken, model.coatMesh.visible, renderer.getRenderTarget()]).toEqual([true, true, null]);
   });
 
+  it('un programme refusé par la carte graphique : la bête garde sa robe calculée', () => {
+    const { renderer, image, models: [model] } = farm(['horse']);
+    image();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const asked = vi.fn(() => false);
+    Object.assign(renderer, { properties: { get: () => ({ currentProgram: { program: model } }) }, getContext: () => ({ LINK_STATUS: 1, getProgramParameter: asked }) });
+    image();
+    image();
+    expect([asked, warn].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+    warn.mockRestore();
+    expect([model.far.isBroken, model.far.isShown, model.coatMesh.visible]).toEqual([true, false, true]);
+  });
+
   it('contexte graphique rendu : tout se recuit', () => {
     const { renderer, image, models } = farm();
     for (let i = 0; i < 3; i++) image();

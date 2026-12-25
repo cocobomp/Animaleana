@@ -66,6 +66,23 @@ describe('les programmes de la robe de loin', () => {
     });
   });
 
+  it('la lumière n\'attend rien de la robe que la robe lue ne lui donne', () => {
+    // (ne servent que de près, ou qu'au contour percé de brins, absent au téléphone : leur valeur de départ suffit)
+    const UNUSED = { cow: ['cUnder'], goat: ['ruUnder'], dog: ['fcEdge'], cat: ['fcEdge'], rabbit: ['fcEdge'] };
+    const TYPE = '(?:float|int|bool|[iu]?vec[234]|mat[34])';
+    const NAME = '([A-Za-z]\\w{2,})';
+    const SET = '(?:\\.[xyzwrgba]+)?\\s*[-+*/]?=(?!=)';
+    const has = (text, ...patterns) => patterns.some((p) => new RegExp(`\\b${p}`).test(text));
+    each((species, calculated, read) => {
+      const [coat, readCoat] = [calculated, read].map(coatPart);
+      const light = calculated.fragmentShader.slice(calculated.fragmentShader.indexOf(LIGHT));
+      const set = [`${TYPE}\\s+${NAME}`, `${NAME}${SET}`].flatMap((p) => [...coat.matchAll(new RegExp(`\\b${p}`, 'g'))].map((m) => m[1]));
+      const handed = [...new Set(set)].filter((name) => has(light, `${name}\\b`) && !has(light, `${TYPE}\\s+${name}\\b`));
+      expect(handed, species).toContain('diffuseColor');
+      expect(handed.filter((name) => !has(readCoat, `${name}${SET}`, `${TYPE}\\s+${name}\\b`)), species).toEqual(UNUSED[species] ?? []);
+    });
+  });
+
   it('deux robes d\'une espèce à la même lumière partagent un programme ; deux espèces jamais', () => {
     const keyOf = (model) => model.far.far.customProgramCacheKey();
     const paint = build('horse', 'paint');

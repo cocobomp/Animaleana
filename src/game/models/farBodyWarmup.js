@@ -11,7 +11,7 @@ export async function warmFarBodies(scene, { draw, stopped }) {
   const oven = FarBodyOven.of(scene);
   if (!oven) return;
   oven.warmPacks();
-  while (oven.next()) {
+  for (let left = oven.bodies().length; left > 0 && oven.next(); left--) {
     draw([]); // (le four travaille à la fin d'une image de la scène, même vide)
     await nextFrame();
     if (stopped()) return;

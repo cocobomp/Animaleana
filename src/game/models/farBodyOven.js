@@ -31,7 +31,7 @@ export class FarBodyOven {
   }
 
   constructor(renderer, scene) {
-    Object.assign(this, { renderer, scene, sheets: new Map(), idle: 0, eye: new THREE.OrthographicCamera(), packs: packMaterials() });
+    Object.assign(this, { renderer, scene, sheets: new Map(), verdicts: new Map(), idle: 0, eye: new THREE.OrthographicCamera(), packs: packMaterials() });
     this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)));
     this.quad.frustumCulled = false;
     const { onBeforeRender, onAfterRender } = scene;
@@ -61,7 +61,22 @@ export class FarBodyOven {
     if (!camera.isPerspectiveCamera || renderer.getScissorTest()) return;
     const height = renderer.getRenderTarget()?.height ?? renderer.domElement.height;
     const view = { eye: new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), pixel: 2 / (camera.projectionMatrix.elements[5] * height) };
-    for (const body of this.bodies()) body.look(view);
+    for (const body of this.bodies()) {
+      if (body.isBaked && !body.isBroken && !this.canRun(body.far)) body.fail(new Error('programme refusé par la carte graphique'));
+      body.look(view);
+    }
+  }
+
+  /** La carte graphique a-t-elle accepté le programme de material ? (demandé une seule fois par programme) */
+  canRun(material) {
+    const { renderer, verdicts } = this;
+    const program = renderer.properties?.get(material).currentProgram?.program;
+    if (!program) return true; // (pas encore fabriqué : il le sera à son premier dessin)
+    if (!verdicts.has(program)) {
+      const gl = renderer.getContext();
+      verdicts.set(program, gl.getProgramParameter(program, gl.LINK_STATUS));
+    }
+    return verdicts.get(program);
   }
 
   /** La prochaine bête à cuire : celles qui n'ont encore rien passent devant. */

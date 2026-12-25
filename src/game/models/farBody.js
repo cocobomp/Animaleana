@@ -49,13 +49,14 @@ const wornBy = (root, coat) => root.getObjectsByProperty('material', coat).filte
 const skinIndices = ({ userData, index, drawRange }) => userData.locks?.from ?? Math.min(index.count, drawRange.count);
 
 export class FarBody {
-  constructor(model, species) {
+  /** uniforms : les réglages de sa robe calculée (coatText). */
+  constructor(model, species, uniforms) {
     const { coatMesh: mesh, bounds } = model;
     const coat = mesh.material;
     Object.assign(this, { model, species, mesh, coat, images: null, isBaked: false, isAsking: true, isShown: false, isBroken: false });
     this.farSoon = { value: 0 };
     this.maps = { farShade: { value: null }, farLean: { value: null }, farTint: { value: null }, farKept: { value: null } };
-    this.state = new CoatState(coatText(coat).uniforms);
+    this.state = new CoatState(uniforms);
     this.age = Math.floor(Math.random() * LOOK_EVERY); // (toutes les bêtes ne regardent pas leur robe à la même image)
     this.far = readCoat(coat, { species, maps: this.maps });
     teachPainting(coat, this);
@@ -136,10 +137,12 @@ export class FarBody {
 /** Donne sa robe de loin à model (en qualité téléphone) ; à appeler une fois sa robe calculée entièrement prête. */
 export function giveFarBody(model, species) {
   const coat = model.coatMesh?.material;
-  if (gfx.quality !== 'low' || !coat?.isMeshStandardMaterial || !isKnownCoat(coatText(coat))) return;
+  if (gfx.quality !== 'low' || !coat?.isMeshStandardMaterial) return;
+  const text = coatText(coat);
+  if (!isKnownCoat(text)) return;
   const { place = 'uv' } = FAR_KINDS[species];
   if (wornBy(model.root, coat).some(({ geometry }) => !geometry.attributes[place])) return;
-  model.far = new FarBody(model, species);
+  model.far = new FarBody(model, species, text.uniforms);
   const { dispose } = model;
   model.dispose = () => {
     model.far.dispose();

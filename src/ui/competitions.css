@@ -2,24 +2,24 @@
    Fichier à part pour ne pas toucher style.css ; il réutilise les classes des activités (.card, .actv-*). */
 
 .comp-card.entered { border: 2px solid #8a45d8; background: #f6effd; }
-.comp-card .lock, .comp-entry .lock { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.comp-card .lock, .comp-entry .lock { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .comp-entry { background: #f5ebdd; }
 .comp-entry .comp-state { color: #7a4a1c; font-weight: 700; }
 .comp-banner { background: linear-gradient(90deg, #f5ebdd, #ffe08a); border: 2px solid #e0a800; }
-.comp-banner .card-main b { font-size: 1.05rem; }
-.comp-register h3 { margin: 0 0 6px; }
-.comp-register .checks { display: grid; gap: 6px; margin: 8px 0; }
+.comp-banner .card-main b { font-size: var(--fs-sm); }
+.comp-register h3 { margin: 0 0 8px; }
+.comp-register .checks { display: grid; gap: 8px; margin: 8px 0; }
 .comp-register .check { min-height: 44px; flex-wrap: wrap; }
 /* (la phrase sous le nom de l'animal, sur sa propre ligne : plus lisible sur téléphone) */
-.comp-register .check .comp-why { flex-basis: 100%; padding-left: 26px; }
+.comp-register .check .comp-why { flex-basis: 100%; padding-left: 24px; }
 .comp-why { color: #7a4a1c; }
-.comp-athlete .row.wrap { margin-top: 6px; }
+.comp-athlete .row.wrap { margin-top: 8px; }
 .comp-athlete .row.wrap button { min-height: 44px; }
 .comp-athlete .good { color: #24553f; font-weight: 700; }
-.comp-result .comp-photo { display: block; width: min(100%, 260px); margin: 6px auto; border-radius: 10px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); }
-.comp-title { font-weight: 800; color: #7a4a1c; background: #f5ebdd; border-radius: 10px; padding: 6px 10px; margin: 4px 0; }
-.comp-best { margin: 6px 0; padding-left: 18px; color: var(--muted); font-size: 0.92rem; }
-.comp-journal { margin: 6px 0; min-height: 44px; }
+.comp-result .comp-photo { display: block; width: min(100%, 260px); margin: 8px auto; border-radius: 10px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); }
+.comp-title { font-weight: 800; color: #7a4a1c; background: #f5ebdd; border-radius: 10px; padding: 8px 12px; margin: 4px 0; }
+.comp-best { margin: 8px 0; padding-left: 16px; color: var(--muted); font-size: var(--fs-xs); }
+.comp-journal { margin: 8px 0; min-height: 44px; }
 /* Protocole de dressage (note de chaque figure) dans la fenêtre des résultats */
 .dr-protocol td:nth-child(2) { text-align: left; }
 .dr-protocol td:first-child { width: 28px; }

@@ -13,7 +13,7 @@
 }
 .warm-cover::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(to top, rgba(23, 28, 26, 0.94), rgba(23, 28, 26, 0.6) 45%, transparent); }
 .warm-cover > * { position: relative; z-index: 1; }
-.warm-cover-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+.warm-cover-title { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.01em; }
 .warm-cover-track { width: min(280px, 70vw); height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
 .warm-cover-bar { height: 100%; background: var(--paper); border-radius: 5px; transform-origin: left center; transform: scaleX(0); transition: transform 0.3s var(--ease-out); }
 @keyframes warm-zoom { from { transform: none; } to { transform: scale(1.07); } }
@@ -25,7 +25,7 @@
   .warm-cover::after { inset: 0; background: linear-gradient(18deg, rgba(23, 28, 26, 0.9), rgba(23, 28, 26, 0.5) 24%, transparent 46%); }
 }
 @media (max-height: 480px) {
-  .warm-cover { gap: 10px; padding-bottom: calc(28px + var(--safe-b)); }
+  .warm-cover { gap: 12px; padding-bottom: calc(28px + var(--safe-b)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .warm-cover::before { animation: none; }

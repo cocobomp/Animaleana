@@ -252,7 +252,7 @@ describe('🐶 la bulle du guide et le suivi de quête, en court', () => {
 
   it('CSS : plus de rangée de tirets ni de « Passer » en haut ; « 1/12 » discret et « ⋯ » de 44 px', () => {
     expect(phoneCss).toMatch(/\.tuto-top > :is\(\.tuto-emoji, \.tuto-dots, \.tuto-icon, \.tuto-skip\) \{ display: none; \}/);
-    expect(phoneCss).toMatch(/\.tuto-count \{ display: inline; font-size: 0\.75rem;/);
+    expect(phoneCss).toMatch(/\.tuto-count \{ display: inline; font-size: var\(--fs-2xs\);/);
     expect(phoneCss).toMatch(/\.tuto-more \{\s*display: inline-grid; place-items: center; min-width: 44px; min-height: 44px;/);
     expect(phoneCss).toMatch(/#tuto-bubble\.menu-open \.tuto-menu \{ display: flex;/);
     expect(phoneCss).toMatch(/\.tuto-menu-btn \{[^}]*min-height: 44px;/);

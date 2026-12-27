@@ -378,7 +378,7 @@ describe('à cheval, les messages attendent leur tour (P6)', () => {
     expect(hand).toContain(`:is(#post-btn, #jump-btn, #praise-btn) { right: auto; left: calc(${side}px + var(--safe-l)); }`);
     // (colonnes étroites, petit écran et paysage : texte un peu plus petit, « Tu montes… » ne descend plus sur ⬇️ Descendre)
     for (const q of ['\\(max-width: 640px\\) and \\(max-height: 760px\\)', '\\(max-height: 480px\\) and \\(min-width: 641px\\)']) {
-      expect(css).toMatch(new RegExp(`@media \\(pointer: coarse\\) and ${q} \\{(?:\\s*body\\.riding #toasts \\{[^}]*\\})?\\s*body\\.riding #toasts \\.toast \\{ font-size: 0\\.85rem;`));
+      expect(css).toMatch(new RegExp(`@media \\(pointer: coarse\\) and ${q} \\{(?:\\s*body\\.riding #toasts \\{[^}]*\\})?\\s*body\\.riding #toasts \\.toast \\{ font-size: var\\(--fs-xs\\);`));
     }
   });
 

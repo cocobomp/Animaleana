@@ -4,7 +4,7 @@
 .rs-big {
   min-height: 64px;
   width: 100%;
-  font-size: 1.1rem;
+  font-size: var(--fs-md);
   font-weight: 800;
   border-radius: 18px;
   transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 160ms ease-out;
@@ -21,12 +21,12 @@
 .rs-horse { min-height: 64px; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
 .rs-horse.chosen { border: 3px solid var(--primary, #237a52); box-shadow: 0 4px 14px rgba(35, 122, 82, 0.25); transform: scale(1.02); }
 .rs-horse.locked { opacity: 0.6; }
-.rs-prep { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.rs-prep { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; }
 .rs-done { display: grid; place-items: center; min-height: 64px; border-radius: 18px; background: #e8f6ee; font-weight: 800; }
-.rs-away { margin-top: 14px; min-height: 48px; width: 100%; }
+.rs-away { margin-top: 16px; min-height: 48px; width: 100%; }
 .rs-stars { color: #e0a800; letter-spacing: 1px; }
-.rs-list { padding-left: 0; list-style: none; display: grid; gap: 6px; }
-.rs-say { font-size: 1.15rem; font-weight: 700; text-align: center; }
+.rs-list { padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.rs-say { font-size: var(--fs-md); font-weight: 700; text-align: center; }
 
 /* Dans la carrière : les 4 consignes sur une ligne, bien grosses. */
 body.rs-teaching .actv-choice-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
@@ -34,7 +34,7 @@ body.rs-teaching .actv-choice-row { grid-template-columns: none; grid-auto-flow:
 body.rs-teaching .actv-progress { height: 18px; }
 body.rs-teaching .actv-progress-target::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #24553f; }
 body.rs-teaching .actv-choice { min-height: 80px; }
-body.rs-teaching .actv-choice .ico { font-size: 2rem; }
+body.rs-teaching .actv-choice .ico { font-size: var(--fs-2xl); }
 
 @media (prefers-reduced-motion: reduce) {
   .rs-big, .rs-horse { transition: none; }

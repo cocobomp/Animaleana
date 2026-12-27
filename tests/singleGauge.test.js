@@ -37,7 +37,7 @@ describe('une seule jauge par soin', () => {
   it('la barre cachée reste lisible par un lecteur d\'écran, et l\'outil garde sa place aux deux bouts', () => {
     const css = src('style.css');
     expect(/\.mg-progress\.in-scene \{[^}]*\}/.exec(css)[0]).not.toMatch(/display: none|visibility/);
-    expect(css).toMatch(/\.mg-progress \{[^}]*margin-inline: 14px 38px/);
+    expect(css).toMatch(/\.mg-progress \{[^}]*margin-inline: 16px 40px/);
   });
 });
 

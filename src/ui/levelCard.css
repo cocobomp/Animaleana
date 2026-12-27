@@ -2,8 +2,8 @@
 
 .modal-box:has(> .lv-card) { width: min(360px, 100%); overflow-x: hidden; }
 .lv-card { display: grid; justify-items: center; gap: 4px; text-align: center; }
-.lv-text { display: grid; justify-items: center; gap: 6px; width: 100%; min-width: 0; }
-.lv-text h3 { margin: 0; font-size: 1.7rem; line-height: 1.15; }
+.lv-text { display: grid; justify-items: center; gap: 8px; width: 100%; min-width: 0; }
+.lv-text h3 { margin: 0; font-size: var(--fs-xl); line-height: 1.15; }
 .modal-box .lv-lead { margin: 0; color: var(--muted); }
 
 .lv-star { position: relative; display: grid; place-items: center; width: 148px; aspect-ratio: 1; }
@@ -17,25 +17,25 @@
 .lv-star span { width: 124px; filter: drop-shadow(0 5px 7px rgba(110, 62, 8, 0.28)); animation: lv-star-in 0.56s 0.1s var(--ease-spring) both; }
 .lv-star svg { display: block; width: 100%; height: auto; }
 .lv-star b {
-  margin-top: 6px; font-size: 2.5rem; font-weight: 800; line-height: 1; color: #6f3d06; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.8);
+  margin-top: 8px; font-size: var(--fs-3xl); font-weight: 800; line-height: 1; color: #6f3d06; text-shadow: 0 1px 0 rgba(255, 246, 214, 0.8);
   animation: lv-number-in 0.32s 0.42s var(--ease-spring) both;
 }
 .lv-spark { width: 9px; height: 13px; border-radius: 2px; opacity: 0; animation: lv-spark 1.15s 0.36s cubic-bezier(0.16, 0.8, 0.4, 1) both; }
 
 .lv-news { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; width: 100%; margin: 2px 0 0; padding: 0; list-style: none; }
 .lv-news li {
-  display: grid; justify-items: center; gap: 2px; padding-bottom: 7px; overflow: hidden; font-weight: 600; font-size: 0.95rem; line-height: 1.2;
+  display: grid; justify-items: center; gap: 2px; padding-bottom: 8px; overflow: hidden; font-weight: 600; font-size: var(--fs-sm); line-height: 1.2;
   background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); animation: lv-news-in 0.3s 0.5s var(--ease-out) both;
 }
 .lv-news li:nth-child(2) { animation-delay: 0.58s; }
 .lv-news li:nth-child(3) { animation-delay: 0.66s; }
 .lv-news li:nth-child(n + 4) { animation-delay: 0.74s; }
-.lv-news li > span:last-child { padding: 0 6px; }
+.lv-news li > span:last-child { padding: 0 8px; }
 .lv-pic { width: 100%; height: auto; aspect-ratio: 132 / 78; border-radius: 0; --thumb-bg: #f3ede1; }
 .lv-pic img { width: 100%; height: 100%; object-fit: cover; }
-.lv-emoji { display: grid; place-items: center; font-size: 2.2rem; background: #f3ede1; }
+.lv-emoji { display: grid; place-items: center; font-size: var(--fs-2xl); background: #f3ede1; }
 .lv-news li:only-child { width: min(190px, 100%); justify-self: center; }
-.lv-ok { width: 100%; min-height: 52px; margin-top: 8px; font-size: 1.1rem; }
+.lv-ok { width: 100%; min-height: 52px; margin-top: 8px; font-size: var(--fs-md); }
 
 @keyframes lv-rays { to { transform: rotate(360deg); } }
 @keyframes lv-star-in { from { transform: scale(0.2) rotate(-70deg); opacity: 0; } }
@@ -50,7 +50,7 @@
 /* Téléphone couché : l'étoile à gauche, le reste à droite */
 @media (max-height: 480px) and (min-width: 600px) {
   .modal-box:has(> .lv-card) { width: min(620px, 100%); }
-  .lv-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 18px; }
+  .lv-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
   .lv-pic { aspect-ratio: 132 / 60; }
 }
 

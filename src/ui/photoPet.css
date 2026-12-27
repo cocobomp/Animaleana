@@ -1,22 +1,22 @@
 /* 📷 « Mon vrai animal » (src/ui/photoPet.js, photoFrame.js) ; l'écran où on le finit : petMaker.css. */
 
 /* La vignette de l'animalerie, à côté d'« Un croisé » (crossPicker.css). */
-.pp-card-icon { display: grid; place-items: center; font-size: 2.8rem; }
+.pp-card-icon { display: grid; place-items: center; font-size: var(--fs-3xl); }
 
-.pp-step { display: grid; justify-items: center; gap: 14px; padding-top: 6px; animation: pp-in var(--dur-enter) var(--ease-out); }
+.pp-step { display: grid; justify-items: center; gap: 16px; padding-top: 8px; animation: pp-in var(--dur-enter) var(--ease-out); }
 .pp-step > button.big { width: 100%; margin: 0; }
 .pp-lead { max-width: 34ch; margin: 0; font-size: var(--fs-md); line-height: 1.35; text-align: center; text-wrap: balance; }
-.pp-privacy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
+.pp-privacy { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin: 0; padding: 12px 12px; border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
 
 /* Le champ de fichier est sous son étiquette : elle prend l'allure d'un bouton, lui garde le clavier. */
-.pp-choose { position: relative; display: grid; place-items: center; min-height: 48px; padding: 8px 18px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); font-weight: 600; cursor: pointer; overflow: hidden; transition: transform 0.22s var(--ease-spring); }
+.pp-choose { position: relative; display: grid; place-items: center; min-height: 48px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); font-weight: 600; cursor: pointer; overflow: hidden; transition: transform 0.22s var(--ease-spring); }
 .pp-choose:active { transform: scale(0.96); transition-duration: var(--dur-press); }
 .pp-choose:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
 .pp-choose.is-main { width: 100%; min-height: 64px; border-color: transparent; background: var(--primary); color: var(--primary-ink); font-size: var(--fs-md); font-weight: 700; }
 .pp-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 
 /* Le cadre. */
-.pp-framing { display: grid; gap: 6px; width: min(100%, 320px, 36dvh); }
+.pp-framing { display: grid; gap: 8px; width: min(100%, 320px, 36dvh); }
 .pp-frame { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-lg, 16px); background: #2a312d; touch-action: none; cursor: grab; }
 .pp-frame:active { cursor: grabbing; }
 .pp-frame::after { content: ''; position: absolute; inset: 10%; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65); pointer-events: none; }
@@ -29,10 +29,10 @@
 .pp-beam { position: absolute; inset: -20% 0; background: linear-gradient(to bottom, transparent 42%, rgba(255, 255, 255, 0.55) 50%, transparent 58%); animation: pp-beam 1.5s var(--ease-in-out, ease-in-out) infinite alternate; }
 
 /* Sa race et sa robe (petMakerBreed.js, petMakerCoat.js). */
-.pp-plus { display: grid; place-items: center; width: 72px; height: 54px; border-radius: var(--r-md); background: #e4ede7; font-size: 1.6rem; color: var(--primary); }
+.pp-plus { display: grid; place-items: center; width: 72px; height: 54px; border-radius: var(--r-md); background: #e4ede7; font-size: var(--fs-xl); color: var(--primary); }
 .cross-pick .pp-plus { width: 100%; height: auto; aspect-ratio: 4 / 3; }
 .pp-coats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
-.pp-cam { display: grid; place-items: center; width: 24px; height: 24px; margin: auto; border-radius: 50%; background: #fff; font-size: 0.95rem; line-height: 1; }
+.pp-cam { display: grid; place-items: center; width: 24px; height: 24px; margin: auto; border-radius: 50%; background: #fff; font-size: var(--fs-sm); line-height: 1; }
 
 /* Téléphone couché : la photo à gauche, ce qu'on touche à droite. */
 @media (max-height: 480px) and (orientation: landscape) {

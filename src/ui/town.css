@@ -1,12 +1,12 @@
 /* 🏘️ La petite ville : la fenêtre du départ (town.js), le trajet (townRide.js), les bulles des passants (townTalk.js). */
 
 .tw-ask { position: relative; display: grid; gap: 16px; padding: 4px 0 2px; text-align: center; }
-.tw-ask h2 { margin: 6px 40px 0; font-size: var(--fs-xl); text-wrap: balance; }
-.tw-close { position: absolute; top: -6px; right: -8px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; }
-.tw-faces { display: grid; grid-template-columns: repeat(auto-fit, 96px); grid-auto-rows: max-content; justify-content: center; gap: 12px 10px; max-height: 46dvh; padding: 6px 2px; overflow-y: auto; }
-.tw-full { margin: -6px 0; color: var(--muted); font-size: var(--fs-sm); }
+.tw-ask h2 { margin: 8px 40px 0; font-size: var(--fs-xl); text-wrap: balance; }
+.tw-close { position: absolute; top: -6px; right: -8px; width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-md); }
+.tw-faces { display: grid; grid-template-columns: repeat(auto-fit, 96px); grid-auto-rows: max-content; justify-content: center; gap: 12px 12px; max-height: 46dvh; padding: 8px 2px; overflow-y: auto; }
+.tw-full { margin: -8px 0; color: var(--muted); font-size: var(--fs-sm); }
 .tw-go { width: 100%; min-height: 58px; margin: 0; font-size: var(--fs-lg); }
-.tw-card { margin-bottom: 10px; border-color: var(--primary); background: #e4ede7; }
+.tw-card { margin-bottom: 12px; border-color: var(--primary); background: #e4ede7; }
 
 /* Le trajet : l'écran est à la scène. */
 body.town-ride :is(#hud, #action, #status-bar, #help, #labels, #task-list, #joystick, #touch-pad, #cam-btn, #pause-banner, #quest-tracker, #ev-banner, #key-strip, #run-btn, .marker-edge) { display: none !important; }
@@ -18,21 +18,21 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 .tw-veil.is-shut { opacity: 1; pointer-events: auto; }
 /* (il dure : une petite voiture et un mot ; bref, rien ne clignote) */
 .tw-veil > * { opacity: 0; }
-.tw-veil > span { font-size: 3rem; }
+.tw-veil > span { font-size: var(--fs-4xl); }
 .tw-veil.is-shut > * { animation: tw-late 0.3s var(--ease-out) 0.7s forwards, tw-bob 0.9s ease-in-out 0.7s infinite alternate; }
 .tw-veil.is-shut > b { animation: tw-late 0.3s var(--ease-out) 0.7s forwards; }
 @keyframes tw-late { to { opacity: 1; } }
 @keyframes tw-bob { from { transform: translateY(3px) rotate(-1.5deg); } to { transform: translateY(-4px) rotate(1.5deg); } }
 .tw-pass { position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; width: 100%; min-height: 0; padding: 0 0 calc(28px + var(--safe-b)); border: none; border-radius: 0; background: none; }
-.tw-pill { display: grid; place-items: center; min-height: 48px; padding: 0 20px; border: none; border-radius: var(--r-pill); background: rgba(23, 28, 26, 0.62); color: #fff; font-size: var(--fs-md); font-weight: 700; }
+.tw-pill { display: grid; place-items: center; min-height: 48px; padding: 0 24px; border: none; border-radius: var(--r-pill); background: rgba(23, 28, 26, 0.62); color: #fff; font-size: var(--fs-md); font-weight: 700; }
 .tw-pass.is-asleep:focus { outline: none; }
-.tw-pass.is-asleep .tw-pill { min-height: 58px; padding: 0 28px; background: var(--primary); font-size: var(--fs-lg); animation: pet-pick 0.32s var(--ease-spring); }
+.tw-pass.is-asleep .tw-pill { min-height: 58px; padding: 0 32px; background: var(--primary); font-size: var(--fs-lg); animation: pet-pick 0.32s var(--ease-spring); }
 .tw-pass.is-asleep:focus-visible .tw-pill { outline: 3px solid #fff; outline-offset: 3px; }
 .tw-road { position: fixed; inset: 0; z-index: 20; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tw-arrive { position: absolute; top: calc(12px + var(--safe-t)); right: calc(12px + var(--safe-r)); }
-.tw-tools { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); display: grid; justify-items: center; gap: 14px; }
-.tw-round { display: grid; place-items: center; width: 52px; height: 52px; min-height: 52px; padding: 0; border: none; border-radius: 50%; background: rgba(23, 28, 26, 0.62); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.3); color: #fff; font-size: 1.4rem; transition: transform 0.22s var(--ease-spring); }
-.tw-round.is-big { width: 76px; height: 76px; background: var(--primary); font-size: 2rem; }
+.tw-tools { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); display: grid; justify-items: center; gap: 16px; }
+.tw-round { display: grid; place-items: center; width: 52px; height: 52px; min-height: 52px; padding: 0; border: none; border-radius: 50%; background: rgba(23, 28, 26, 0.62); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.3); color: #fff; font-size: var(--fs-xl); transition: transform 0.22s var(--ease-spring); }
+.tw-round.is-big { width: 76px; height: 76px; background: var(--primary); font-size: var(--fs-2xl); }
 .tw-round:active, .tw-pill:active { transform: scale(0.92); transition-duration: var(--dur-press); }
 .tw-ring { position: absolute; top: -46px; left: -46px; width: 92px; height: 92px; border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 50%; background: rgba(255, 255, 255, 0.14); opacity: 0; transition: opacity var(--dur-micro) var(--ease-out); pointer-events: none; }
 .tw-ring.is-on { opacity: 1; }
@@ -47,7 +47,7 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 }
 
 /* La bulle d'un passant : au-dessus de sa tête. */
-.tw-say { position: fixed; top: 0; left: 0; z-index: 12; display: grid; gap: 8px; width: max-content; max-width: min(250px, 66vw); padding: 12px 14px; border-radius: var(--r-lg); background: var(--card); color: var(--ink); box-shadow: 0 6px 22px rgba(20, 30, 25, 0.24); opacity: 0; transform: translateY(-86%) scale(0.86); transform-origin: var(--tip, 50%) 100%; transition: opacity 0.2s var(--ease-out), transform 0.26s var(--ease-spring); pointer-events: none; }
+.tw-say { position: fixed; top: 0; left: 0; z-index: 12; display: grid; gap: 8px; width: max-content; max-width: min(250px, 66vw); padding: 12px 16px; border-radius: var(--r-lg); background: var(--card); color: var(--ink); box-shadow: 0 6px 22px rgba(20, 30, 25, 0.24); opacity: 0; transform: translateY(-86%) scale(0.86); transform-origin: var(--tip, 50%) 100%; transition: opacity 0.2s var(--ease-out), transform 0.26s var(--ease-spring); pointer-events: none; }
 .tw-say.is-on { opacity: 1; transform: translateY(-100%); pointer-events: auto; }
 .tw-say::after { content: ''; position: absolute; bottom: -7px; left: var(--tip, 50%); width: 16px; height: 16px; background: inherit; border-radius: 3px; transform: translateX(-50%) rotate(45deg); }
 .tw-say p { margin: 0; font-size: var(--fs-md); line-height: 1.32; text-wrap: balance; }
@@ -56,7 +56,7 @@ body.in-town :is(#quest-tracker, #task-list, #status-bar, #ev-banner) { display:
 
 /* 📱 Le téléphone couché : de plus petits portraits, l'aide de conduite tout en bas. */
 @media (max-height: 480px) {
-  .tw-ask { gap: 10px; }
+  .tw-ask { gap: 12px; }
   .tw-faces { grid-template-columns: repeat(auto-fit, 84px); gap: 8px; max-height: 50dvh; }
   .tw-hint { bottom: calc(18px + var(--safe-b)); }
 }

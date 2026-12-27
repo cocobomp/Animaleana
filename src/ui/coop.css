@@ -7,5 +7,5 @@
   height: 64px;
   border-radius: 50%;
   background: #f5ebdd;
-  font-size: 2.2rem;
+  font-size: var(--fs-2xl);
 }

@@ -20,8 +20,8 @@
    reste au cheval et aux messages. */
 @media (pointer: coarse) and (max-height: 480px) {
   body.hand-right #action { bottom: calc(20px + var(--safe-b)); }
-  body.hand-right #touch-pad { left: calc(12px + var(--safe-l)); gap: 6px; }
-  body.hand-right .pad-btn { width: 54px; height: 54px; font-size: 1.4rem; }
+  body.hand-right #touch-pad { left: calc(12px + var(--safe-l)); gap: 8px; }
+  body.hand-right .pad-btn { width: 54px; height: 54px; font-size: var(--fs-xl); }
   body.hand-right #gait-pad { left: calc(8px + var(--safe-l)); gap: 0; }
   body.hand-right :is(#post-btn, #jump-btn, #praise-btn) { left: calc(84px + var(--safe-l)); }
 }

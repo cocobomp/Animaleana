@@ -1,6 +1,6 @@
 /* Un portrait rond à toucher (petFace.js) : la fenêtre de la ville, la bande des voyages. */
 
-.pet-face { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 0; border: none; background: none; color: var(--ink); opacity: 0.62; transition: opacity var(--dur-micro) var(--ease-out), transform 0.22s var(--ease-spring); }
+.pet-face { display: grid; justify-items: center; gap: 8px; min-height: 0; padding: 0; border: none; background: none; color: var(--ink); opacity: 0.62; transition: opacity var(--dur-micro) var(--ease-out), transform 0.22s var(--ease-spring); }
 .pet-face:active { transform: scale(0.94); }
 .pet-face b { max-width: 96px; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .pet-pic { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2px var(--line); --thumb-bg: transparent; }

@@ -7,14 +7,14 @@
 /* 🎥 au-dessus de la couche du doigt (sinon il ne répondait pas) : il change de vue pendant la voltige. */
 body.vt-on #cam-btn { z-index: 16; }
 
-.vt-controls { display: grid; justify-items: center; gap: 36px; width: 100%; pointer-events: none; }
+.vt-controls { display: grid; justify-items: center; gap: 40px; width: 100%; pointer-events: none; }
 .vt-controls[hidden] { display: none; }
 .vt-btn-row { display: grid; justify-items: center; gap: 4px; }
 .vt-btn-row[hidden] { display: none; }
 /* La légende sous le bouton : sur une pastille sombre (lisible sur le sable clair), au-dessus de l'anneau. */
 .vt-btn-say {
-  position: relative; z-index: 2; color: #fff; font-weight: 700; font-size: 0.85rem; text-align: center; max-width: min(400px, calc(100vw - 24px));
-  background: rgba(24, 30, 38, 0.72); border-radius: 999px; padding: 4px 12px; margin-top: 6px;
+  position: relative; z-index: 2; color: #fff; font-weight: 700; font-size: var(--fs-xs); text-align: center; max-width: min(400px, calc(100vw - 24px));
+  background: rgba(24, 30, 38, 0.72); border-radius: 999px; padding: 4px 12px; margin-top: 8px;
 }
 .vt-btn { z-index: 1; }
 
@@ -37,7 +37,7 @@ body.vt-on #cam-btn { z-index: 16; }
   pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .vt-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #b46f08, 0 6px 14px rgba(0, 0, 0, 0.35); }
-.vt-btn .vt-ico { position: relative; font-size: 2.6rem; line-height: 104px; display: block; }
+.vt-btn .vt-ico { position: relative; font-size: var(--fs-3xl); line-height: 104px; display: block; }
 .vt-btn .vt-target {
   position: absolute; inset: -7px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.18);
@@ -57,20 +57,20 @@ body.vt-on #cam-btn { z-index: 16; }
   padding: 8px 16px; box-shadow: var(--shadow); max-width: min(440px, calc(100vw - 24px));
 }
 .vt-card[hidden] { display: none; }
-.vt-card b { font-size: 1.15rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.vt-card b { font-size: var(--fs-md); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 /* Les temps d'une figure (le moulin en quatre) : faits en vert, celui à faire en doré. */
-.vt-dots { display: inline-flex; gap: 6px; margin-left: 8px; }
+.vt-dots { display: inline-flex; gap: 8px; margin-left: 8px; }
 .vt-dots i { width: 12px; height: 12px; border-radius: 50%; background: #ece5d6; border: 2px solid #c9bfa9; }
 .vt-dots i.done { background: #4cbf6c; border-color: #24553f; }
 .vt-dots i.now { background: #ffd34d; border-color: #c98208; transform: scale(1.3); }
-.vt-card small { color: var(--muted); font-weight: 600; font-size: 0.86rem; }
+.vt-card small { color: var(--muted); font-weight: 600; font-size: var(--fs-xs); }
 
 /* La jauge d'équilibre : la bulle doit rester dans la zone verte. (En hauteur, posée au-dessus du bouton 🎥, qui
    cachait le bout droit de la jauge.) */
-@media (min-height: 501px) { .vt-balance { margin-bottom: 66px; } }
+@media (min-height: 501px) { .vt-balance { margin-bottom: 64px; } }
 .vt-balance {
   width: min(440px, calc(100vw - 24px)); background: rgba(255, 255, 255, 0.95); border-radius: 18px;
-  padding: 8px 14px 14px; box-shadow: var(--shadow);
+  padding: 8px 16px 16px; box-shadow: var(--shadow);
 }
 .vt-balance[hidden] { display: none; }
 .vt-balance-say { text-align: center; font-weight: 800; margin-bottom: 8px; }
@@ -84,61 +84,61 @@ body.vt-on #cam-btn { z-index: 16; }
   background: rgba(63, 174, 98, 0.45); border: 2px solid #24553f;
 }
 .vt-bubble {
-  position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin-left: -23px; margin-top: -23px; border-radius: 50%;
+  position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin-left: -24px; margin-top: -24px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff, #ffd2c8 60%, #f08a74); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
-  display: grid; place-items: center; font-size: 1.5rem; transition: background 0.2s;
+  display: grid; place-items: center; font-size: var(--fs-xl); transition: background 0.2s;
 }
 .vt-bubble.ok { background: radial-gradient(circle at 35% 30%, #fff, #c9f3d3 60%, #4cbf6c); }
 
 /* Les notes des trois juges, sous la barre du haut. */
 .vt-marks {
   position: absolute; top: calc(104px + var(--safe-t)); right: calc(10px + var(--safe-r)); width: min(270px, calc(100vw - 20px));
-  background: rgba(255, 255, 255, 0.96); border-radius: 16px; padding: 8px 12px 10px; box-shadow: var(--shadow);
+  background: rgba(255, 255, 255, 0.96); border-radius: 16px; padding: 8px 12px 12px; box-shadow: var(--shadow);
 }
 .vt-marks[hidden] { display: none; }
 .vt-marks.vt-in { animation: vt-in 0.35s ease-out; }
 @keyframes vt-in { from { transform: translateY(-12px) scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
 .vt-marks-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; gap: 8px; }
-.vt-marks-score { font-size: 1.6rem; color: #24553f; font-variant-numeric: tabular-nums; }
-.vt-marks-judges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
+.vt-marks-score { font-size: var(--fs-xl); color: #24553f; font-variant-numeric: tabular-nums; }
+.vt-marks-judges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0; }
 .vt-judge { display: grid; justify-items: center; background: #f4efe4; border-radius: 10px; padding: 2px 0; }
-.vt-judge small { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
-.vt-judge b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-.vt-marks-say { font-weight: 600; font-size: 0.88rem; text-align: center; }
+.vt-judge small { font-size: var(--fs-2xs); color: var(--muted); font-weight: 700; }
+.vt-judge b { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.vt-marks-say { font-weight: 600; font-size: var(--fs-xs); text-align: center; }
 
 /* Résultats : la note finale et le protocole ; les boutons en bas de la fenêtre (collés en bas, voir style.css). */
 .modal-box > .vt-res-btns { justify-content: center; }
 .modal-box > .vt-res-btns button { min-height: 52px; min-width: 130px; }
 .vt-total { text-align: center; margin: 2px 0 8px; }
-.vt-total b { font-size: 2.6rem; font-weight: 900; color: #24553f; font-variant-numeric: tabular-nums; }
+.vt-total b { font-size: var(--fs-3xl); font-weight: 900; color: #24553f; font-variant-numeric: tabular-nums; }
 .vt-total small { font-weight: 800; color: var(--muted); }
-.vt-protocol { font-size: 0.92rem; }
-.vt-protocol th { font-size: 0.78rem; color: var(--muted); text-align: center; padding: 2px 4px; }
-.vt-protocol td { padding: 3px 4px; }
+.vt-protocol { font-size: var(--fs-xs); }
+.vt-protocol th { font-size: var(--fs-2xs); color: var(--muted); text-align: center; padding: 2px 4px; }
+.vt-protocol td { padding: 4px 4px; }
 .vt-protocol td:first-child { white-space: nowrap; font-weight: 700; }
 .vt-protocol td.num { text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Choix du niveau et des chevaux (menu des activités). */
-.vt-levels { display: grid; gap: 8px; margin-bottom: 10px; }
+.vt-levels { display: grid; gap: 8px; margin-bottom: 12px; }
 .vt-level.vt-sel { outline: 3px solid #f0a516; background: #fff7dc; }
 .vt-horse .card-side button { white-space: nowrap; }
-.vt-figs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.vt-fig { background: #f4efe4; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 0.85rem; opacity: 0.55; }
+.vt-figs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.vt-fig { background: #f4efe4; border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: var(--fs-xs); opacity: 0.55; }
 .vt-fig.ok { opacity: 1; background: #d9f2df; }
 
 /* Paysage sur téléphone : les résultats sur deux colonnes (la note à gauche, le protocole à droite), sans défiler. */
 @media (max-height: 500px) and (min-width: 600px) {
   .modal-box:has(> .vt-result) { width: min(780px, 100%); }
-  .vt-result { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 18px; align-items: center; }
-  .vt-result h2 { font-size: 1.25rem; margin: 0 0 2px; }
-  .vt-result .actv-stars { font-size: 1.6rem; }
+  .vt-result { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 16px; align-items: center; }
+  .vt-result h2 { font-size: var(--fs-lg); margin: 0 0 2px; }
+  .vt-result .actv-stars { font-size: var(--fs-xl); }
   .vt-result .actv-who { margin: 2px 0; }
   .vt-total { margin: 0; }
-  .vt-total b { font-size: 2.2rem; }
-  .vt-protocol { font-size: 0.86rem; }
+  .vt-total b { font-size: var(--fs-2xl); }
+  .vt-protocol { font-size: var(--fs-xs); }
   .vt-protocol td { padding: 1px 4px; }
-  .vt-result .actv-lines { margin: 6px 0 0; font-size: 0.8rem; gap: 3px; }
-  .vt-result .actv-lines li { padding: 3px 10px; }
+  .vt-result .actv-lines { margin: 8px 0 0; font-size: var(--fs-xs); gap: 4px; }
+  .vt-result .actv-lines li { padding: 4px 12px; }
   .vt-result .actv-won { margin: 4px 0 0; }
   /* (s'il reste un peu à défiler, une ombre au-dessus des boutons le montre) */
   .modal-box > .vt-res-btns { box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, 0.25); }
@@ -152,19 +152,19 @@ body.vt-on #cam-btn { z-index: 16; }
     justify-items: end;
   }
   body.vt-on .vt-controls { justify-items: end; width: auto; }
-  .vt-card { max-width: 250px; padding: 6px 12px; }
-  .vt-balance { width: min(330px, 42vw); padding: 6px 10px 10px; }
+  .vt-card { max-width: 250px; padding: 8px 12px; }
+  .vt-balance { width: min(330px, 42vw); padding: 8px 12px 12px; }
   .vt-balance-bar { height: 34px; }
-  .vt-btn-say { max-width: 200px; font-size: 0.75rem; }
+  .vt-btn-say { max-width: 200px; font-size: var(--fs-2xs); }
   .vt-btn { width: 84px; height: 84px; }
-  .vt-btn .vt-ico { line-height: 84px; font-size: 2.1rem; }
+  .vt-btn .vt-ico { line-height: 84px; font-size: var(--fs-2xl); }
   .vt-marks { top: calc(8px + var(--safe-t)); }
-  .vt-controls { gap: 30px; }
-  .vt-card small { font-size: 0.76rem; line-height: 1.2; }
+  .vt-controls { gap: 32px; }
+  .vt-card small { font-size: var(--fs-2xs); line-height: 1.2; }
 }
 
 /* Au clavier : Espace pour toucher, flèches pour l'équilibre (caché sur un écran tactile). */
-.vt-kbd { margin-left: 6px; background: #3a4654; color: #fff; padding: 1px 7px; border-radius: 6px; font-size: 0.8em; text-shadow: none; }
+.vt-kbd { margin-left: 8px; background: #3a4654; color: #fff; padding: 1px 8px; border-radius: 6px; font-size: var(--fs-xs); text-shadow: none; }
 .vt-balance-say .vt-kbd { font-size: 1em; letter-spacing: 2px; padding: 1px 8px; }
 .vt-btn-say .vt-kbd { background: rgba(255, 255, 255, 0.92); color: #1f2a36; }
 @media (pointer: coarse) { .vt-kbd { display: none; } }

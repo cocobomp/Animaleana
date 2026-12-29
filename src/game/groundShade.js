@@ -11,8 +11,11 @@ import * as THREE from 'three';
 import { CONTACT_TEXEL, ContactMap } from './contactMap.js';
 
 const SIZE = 1024;
-/** Demi-largeur (m) du bord d'une ombre : au plus près, puis par mètre jusqu'à ce qui la fait, et au plus. */
-const SOFT = { least: 0.04, perMetre: 0.03, most: 0.32 };
+/**
+ * Demi-largeur (m) du bord d'une ombre : au plus près, puis par mètre jusqu'à ce qui la fait, et au plus. Plus floue, celle
+ * d'un lampadaire n'est qu'une tache et celle d'un arbre n'a plus de feuilles.
+ */
+const SOFT = { least: 0.04, perMetre: 0.012, most: 0.16 };
 // Lectures par point : pour trouver ce qui fait l'ombre, puis pour l'ombre.
 const TAPS = { search: 10, shade: 16 };
 // (m, le long du rayon) Plus près que cela, rien ne fait d'ombre au sol ; pour la recherche : un pas de la carte grossière.

@@ -6,6 +6,7 @@
 
 import { h } from './dom.js';
 import { t } from '../i18n.js';
+import { visitAvailable } from './visit.js';
 import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
@@ -13,6 +14,7 @@ import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les 
 export const NEWS_ID = 'cheval42';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '👋', key: 'friendVisit', since: 42, isShown: () => visitAvailable() }, // sa ferme visitée par un ami, avec un lien (sur le site : visit.js)
   { icon: '⚡', key: 'readyFarm', since: 42 }, // la ferme se bâtit pendant l'accueil (farmAhead.js)
   { icon: '🐴', key: 'threeHorses', horse: true, since: 42 }, // une nouvelle partie en un écran, et trois chevaux à choisir (quickStart.js, StarterHorses.js)
   { icon: '🏞️', key: 'brookRide', horse: true, since: 41 }, // le ruisseau et les panneaux des balades (trail/TrailScenery.js)

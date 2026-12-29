@@ -48,7 +48,7 @@ describe('quoi de neuf', () => {
 
   it('la fenêtre montre ce qui est venu depuis la dernière liste vue (« cheval8 » : aussi la bulle, le conseil des jambes…)', () => {
     const keys = (seen) => news.freshNews(seen).map((n) => n.key);
-    const last = ['readyFarm', 'threeHorses'];
+    const last = ['friendVisit', 'readyFarm', 'threeHorses'];
     const before = ['brookRide', 'plainWords', 'lighterFarm', 'livingScenery', 'mirrorWater', 'morningMist', 'wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'myPet', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings'];
     expect(news.NEWS_ID).toBe('cheval42');
     expect(keys('cheval41')).toEqual(last);
@@ -77,9 +77,9 @@ describe('quoi de neuf', () => {
 
   it('au plus six lignes, pas un mur de texte : les nouveautés à jouer d\'abord, puis les retouches de l\'image', () => {
     const keys = (seen) => news.briefNews(news.freshNews(seen)).map((n) => n.key);
-    const toPlay = ['readyFarm', 'threeHorses', 'brookRide', 'plainWords', 'lighterFarm', 'wholePets'];
+    const toPlay = ['friendVisit', 'readyFarm', 'threeHorses', 'brookRide', 'plainWords', 'lighterFarm'];
     for (const seen of [undefined, 'cheval26', 'cheval31', 'cheval35']) expect(keys(seen)).toEqual(toPlay);
-    expect(keys('cheval40')).toEqual(['readyFarm', 'threeHorses', 'brookRide', 'plainWords', 'lighterFarm', 'livingScenery']);
+    expect(keys('cheval40')).toEqual(['friendVisit', 'readyFarm', 'threeHorses', 'brookRide', 'plainWords', 'lighterFarm']);
     expect(news.MAX_LINES).toBe(6);
   });
 
@@ -115,13 +115,13 @@ describe('quoi de neuf', () => {
     expect(news.maybeShowNews(ui)).toBe(false);
   });
 
-  it('📷 la photo de son animal : annoncée sur le site, pas dans l\'appli des stores (elle n\'y est pas)', () => {
+  it('📷 la photo de son animal et 👋 la visite : annoncées sur le site, pas dans l\'appli des stores (elles n\'y sont pas)', () => {
     const keys = () => news.newsFor(news.freshNews('cheval20')).map((n) => n.key);
     const onSite = keys();
     expect(onSite).toContain('myPet');
     const site = globalThis.location;
     globalThis.location = { protocol: 'capacitor:' };
-    expect(keys()).toEqual(onSite.filter((k) => k !== 'myPet'));
+    expect(keys()).toEqual(onSite.filter((k) => k !== 'myPet' && k !== 'friendVisit'));
     globalThis.location = site;
   });
 
@@ -129,7 +129,7 @@ describe('quoi de neuf', () => {
     const { t, setLang } = i18n;
     for (const lang of ['fr', 'en']) {
       setLang(lang);
-      for (const k of ['readyFarm', 'threeHorses', 'brookRide', 'plainWords', 'lighterFarm', 'livingScenery', 'mirrorWater', 'morningMist', 'wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
+      for (const k of ['friendVisit', 'readyFarm', 'threeHorses', 'brookRide', 'plainWords', 'lighterFarm', 'livingScenery', 'mirrorWater', 'morningMist', 'wholePets', 'petSpots', 'fastStart', 'oneMessage', 'easyRide', 'quiltedSaddle', 'realVoices', 'smoothMount', 'ridersReins', 'steadyView', 'noRobotVoice', 'pictureMenu', 'realMount', 'levelCard', 'tripPhotos', 'realPrints', 'curledUp', 'clearView', 'sharpPhone', 'variedPeople', 'followMe', 'calmView', 'sunnyLeaves', 'whiteRoofs', 'christmas', 'quickOpen', 'closeUp', 'driver', 'crowd', 'sureFeet', 'countryside', 'sphynxSkin', 'town', 'petMarket', 'aliveHerd', 'realTrees', 'realLands', 'realWalk', 'vetTools', 'homeInside', 'careTools', 'careTreats', 'bigTackShop', 'petBeds', 'realHand', 'stableInside', 'careScenery', 'petFaces', 'realSky', 'groundwork', 'western', 'newLight', 'trueShadows', 'droppings', 'babies', 'blackFur', 'hens', 'lead', 'lessons', 'seasons', 'vet3d', 'family', 'sell', 'people', 'snow', 'yard', 'horseLook', 'petsLook', 'realAvatar', 'realAnimals', 'teens', 'fineHorses', 'truerPets', 'newMenu', 'crossRace', 'photoMode', 'stableProject', 'scenery', 'valley', 'yourFarm', 'newLook', 'neckRope', 'dogFur', 'allFur', 'mix', 'myPet', 'moreBreeds']) {
         expect(t(`news_${k}`)).not.toBe(`news_${k}`);
         expect(t(`news_${k}_d`)).not.toBe(`news_${k}_d`);
       }

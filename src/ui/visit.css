@@ -20,3 +20,4 @@ body.visiting :is(#hud, #action, #task-list, #status-bar, #tuto-bubble, #tuto-ri
 .visit-bar button { min-height: 44px; }
 .visit-names { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .visit-names input { width: 24px; height: 24px; flex-shrink: 0; }
+.visit-invite button + button { margin-top: 12px; }

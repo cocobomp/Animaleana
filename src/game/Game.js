@@ -1024,7 +1024,7 @@ export class Game {
 
   /** Sauvegarde le profil. Renvoie false si rien n'a été écrit (pas de profil, voyage en cours, stockage plein). */
   save() {
-    if (!this.profile || this.profile.isVisit) return false; // (👋 la ferme de quelqu'un d'autre : rien n'est gardé)
+    if (!this.profile || this.profile?.isVisit) return false; // (👋 la ferme de quelqu'un d'autre : rien n'est gardé)
     // Pendant un trajet suivi, le profil est entre deux lieux (billet payé, animaux en route) :
     // on garde la sauvegarde d'avant le départ plutôt qu'un voyage à moitié fait.
     if (this.tripFlow?.journey && !this.tripFlow.journey.report) return false;
@@ -1726,7 +1726,7 @@ export class Game {
     horseView.frame++; // (une image : les chevaux dessinés à la précédente sont vus pour tous ses pas)
     if (!this.running) {
       this.idleAcc = (this.idleAcc ?? IDLE_FRAME_S) + dt;
-      if (this.idleAcc < IDLE_FRAME_S || this.ahead.isWorking) return; // (la ferme se prépare derrière l'accueil)
+      if (this.idleAcc < IDLE_FRAME_S || this.ahead?.isWorking) return; // (la ferme se prépare derrière l'accueil)
       this.idleAcc = 0;
       this.renderer.render(this.scene, this.camera);
       return;
@@ -2090,7 +2090,7 @@ export class Game {
     const paused = this.paused;
     const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
-    if (this.profile.isVisit) return void this.tapVisit();
+    if (this.profile?.isVisit) return void this.tapVisit();
     if (this.tripFlow.onTap(this.raycaster)) return; // chargement du véhicule de voyage
     if (this.farmCar.onTap(this.raycaster) || this.town.onTap(this.raycaster)) return; // 🚗 sa voiture ; 🏘️ les gens de la ville
     if (this.trailGuide.onTap(this.raycaster)) return; // 🧭 des visiteurs : on va leur parler
@@ -2739,7 +2739,7 @@ export class Game {
     if (this.activities.onInteract()) return;
     const f = this.focus;
     if (!f) return;
-    if (this.profile.isVisit) return void (f.kind === 'animal' && this.greet(f.entity));
+    if (this.profile?.isVisit) return void (f.kind === 'animal' && this.greet(f.entity));
     switch (f.kind) {
       case 'animal': f.entity.wish ? this.ui.doWish(f.entity.data) : this.ui.openAnimalActions(f.entity.data); break; // (🧼 ce qu'il demande)
       case 'helper': this.ui.openHelper(f.helper.data); break;

@@ -96,6 +96,9 @@ function writeFold(on) {
 /** Les textes du tutoriel qui parlent du premier cheval ont leur version pour une ferme sans chevaux. */
 const tutoKey = (key) => farmTextKey(key, offeredSpeciesIds());
 
+/** 🐴 Son premier cheval attend dans la cour (src/game/StarterHorses.js) ? */
+const isYardChoice = (game, step) => step.id === 'adopt' && !!game?.starters?.isWaiting;
+
 export class Tutorial {
   constructor(ui, game) {
     this.ui = ui;
@@ -364,16 +367,12 @@ export class Tutorial {
   // ------------------------------------------------------------ bulle du guide
 
   /** 🐴 Trois chevaux dans la cour : on en touche un, sans passer par le refuge. */
-  isChoosingFirst(step) {
-    return step.id === 'adopt' && this.game.starters.isWaiting;
-  }
-
   stepText(step) {
     const a = this.animal();
     const params = { name: this.profile.name, animal: a?.name ?? '', g: a?.sex, icon: a?.species === 'horse' ? '🌾' : '🍖' }; // (icon : son bouton Nourrir)
     // (sur ordinateur, marcher : « utilise les touches Z Q S D », les lettres de ce clavier)
     if (step.id === 'move') return t(isTouch() ? touchMoveKey(this.ui) : 'tuto_move', { ...params, keys: moveKeys() });
-    return t(this.isChoosingFirst(step) ? 'tuto_adopt_yard' : tutoKey(`tuto_${step.id}`), params);
+    return t(isYardChoice(this.game, step) ? 'tuto_adopt_yard' : tutoKey(`tuto_${step.id}`), params);
   }
 
   /** Une étape de quête suivie (« Touche 🌾 Nourrir » : le bouton de l'animal qu'on vient de toucher, comme stepText). */
@@ -394,7 +393,7 @@ export class Tutorial {
     // 📱 Téléphone : une seule phrase dans la bulle ; il ne reste que l'aide qui débloque (plus haut) et le mot de la fin.
     if (short && step.id !== 'end') return '';
     if (step.id === 'move') return isTouch() ? t('tuto_move_touch_hint') : t('tuto_move_hint', { shift: keyLabel('ShiftLeft') });
-    const key = this.isChoosingFirst(step) ? 'tuto_adopt_yard_hint' : tutoKey(`tuto_${step.id}_hint`);
+    const key = isYardChoice(this.game, step) ? 'tuto_adopt_yard_hint' : tutoKey(`tuto_${step.id}_hint`);
     return t(key, params) === key ? '' : t(key, params);
   }
 

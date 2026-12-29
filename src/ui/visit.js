@@ -15,7 +15,7 @@ const VISITING = 'visiting'; // (body : la barre du haut, le guide et les bouton
 const TOAST_MS = 5000;
 
 /** Peut-on faire et ouvrir un lien de visite ici ? (la version « à emporter » n'a pas d'adresse à donner) */
-export const visitAvailable = (loc = globalThis.location) => !APP.native && !!loc?.protocol.startsWith('http') && canVisit();
+export const visitAvailable = (loc = globalThis.location) => !APP.native && !!loc?.protocol?.startsWith('http') && canVisit();
 
 export const isVisitLink = (loc = globalThis.location) => !!loc?.hash?.startsWith(VISIT_HASH);
 
@@ -56,7 +56,7 @@ export async function showVisit(ui) {
     ui.toast(t('vis_broken'), TOAST_MS);
     return;
   }
-  ui.screen.replaceChildren(h('div', { class: 'menu enter' },
+  ui.screen.replaceChildren(h('div', { class: 'menu enter visit-invite' },
     h('h1', {}, t('vis_title')),
     h('p', { class: 'tagline' }, t('vis_invite')),
     h('button', { class: 'primary big', onClick: () => enter(ui, guest) }, t('vis_enter')),
@@ -88,7 +88,7 @@ async function send(ui, withNames) {
 function showLink(ui, url) {
   ui.hideModal();
   ui.showModal([
-    h('label', { class: 'field' }, h('span', {}, t('vis_copyMe')), h('input', { type: 'text', readonly: true, value: url, onFocus: (e) => e.target.select() })),
+    h('label', { class: 'field' }, h('span', {}, t('vis_copyMe')), h('input', { type: 'text', readonly: true, enterkeyhint: 'done', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', value: url, onFocus: (e) => e.target.select() })),
     h('div', { class: 'row end' }, h('button', { class: 'primary', onClick: () => ui.hideModal() }, t('close'))),
   ]);
 }

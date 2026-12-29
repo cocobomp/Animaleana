@@ -121,14 +121,16 @@ describe('ombres fixes du téléphone', () => {
     expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('hsHalf');
   });
 
-  it('la carte se lit par sa profondeur, sa couleur ne sert qu\'à la dessiner ; appareil trop lent : elle est libérée', () => {
+  it('la carte se lit par sa profondeur, sa couleur ne sert qu\'à la dessiner ; appareil trop lent : elle pâlit, sans refaire les matières', () => {
     const { world, shadows } = setup();
     const { map } = world.sun.shadow;
     expect(map.texture).toBe(map.depthTexture);
     expect(map.depthTexture.compareFunction).toBe(THREE.LessEqualCompare);
     expect(map.textures[0].format).toBe(THREE.RedFormat);
     shadows.stop();
-    expect(world.sun.shadow.map).toBeNull();
+    expect(world.sun.shadow.map).toBe(map);
+    expect(world.sun.shadow.intensity).toBe(0);
+    expect(world.sun.castShadow).toBe(true);
   });
 });
 

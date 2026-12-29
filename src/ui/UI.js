@@ -32,6 +32,7 @@ import { WORMER_COST } from '../sim/horseHealth.js'; // le prix du vermifuge
 import { wears, freeBridle, freeSaddle, ridesInNeckRope } from '../sim/gear.js'; // brider après la selle
 import { beatRing } from '../sim/posting.js'; // ⬆️ trot enlevé
 import { litGait } from '../sim/gaitChoice.js'; // un seul bouton d'allure allumé
+import { openShareVisit, visitAvailable } from './visit.js'; // 👋 faire visiter sa ferme par un lien
 import { maybeShowNews } from './news.js'; // 🐴 quoi de neuf ?
 import { lifeStage, isHurt } from '../sim/animal.js'; // étiquettes groupées des bébés ; 🩹 blessé
 import { openHelperChat } from './helperChat.js'; // parler aux aides
@@ -336,7 +337,7 @@ export class UI {
     }
     this.startedAt = performance.now();
     this.refresh();
-    setTimeout(() => { if (game.running) maybeShowNews(this); }, 1200); // 🐴 quoi de neuf ? (une fois)
+    setTimeout(() => { if (game.running && !game.profile.isVisit) maybeShowNews(this); }, 1200); // 🐴 quoi de neuf ? (une fois)
   }
 
   hideHelp() {
@@ -435,6 +436,7 @@ export class UI {
    */
   openMore() {
     const g = this.game;
+    if (g.profile?.isVisit) return;
     const desk = isDesk();
     const item = (icon, label, fn, { code = null, id = null } = {}) => h('button', {
       class: 'big-action', title: code && desk ? `${label} (${keyLabel(code)})` : null, 'data-key': desk ? code : null, 'data-id': id,
@@ -466,6 +468,7 @@ export class UI {
           desk ? item('📖', t('journal'), () => this.openJournal(), { code: 'KeyJ' }) : null,
           desk ? item(g.paused ? '▶' : '⏸', t(g.paused ? 'resume' : 'pause'), () => g.setTimeScale(g.paused ? 1 : 0), { code: 'KeyP' }) : null,
           // (pas dans la version « à emporter » : le message n'en partirait jamais)
+          visitAvailable() && g.isHome ? item('👋', t('vis_share'), () => openShareVisit(this)) : null,
           feedbackShown() ? item('💌', t('fb_btn'), () => openFeedback(this)) : null)),
       // (data-escape : Échap ferme le menu, comme il l'a ouvert)
       h('div', { class: 'row end' }, h('button', { 'data-escape': true, onClick: () => this.hideModal() }, t('close'))),
@@ -1390,6 +1393,7 @@ export class UI {
 
   /** onClose : appelée quand ce panneau se ferme, ou qu'un autre prend sa place. */
   openPanel({ title, render, live = false, animalId = null, kind = '', onClose = null }) {
+    if (this.game?.profile?.isVisit) return; // (👋 on regarde, on ne change rien : src/ui/visit.js)
     this.leavePanel();
     this.panel = { title, render, live, animalId, kind, onClose };
     // L'en-tête (titre, croix) est créé une fois par panneau : la croix reste le même bouton pendant

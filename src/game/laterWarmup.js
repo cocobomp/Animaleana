@@ -98,12 +98,14 @@ export class LaterWarmup {
     this.plainDraw = null;
   }
 
-  /** À chaque image de la partie. */
+  /** À chaque image de la partie. Renvoie vrai si elle a travaillé : cette image-là ne dit rien de l'appareil. */
   frame(dt) {
-    if (!this.pending.size) return;
+    if (!this.pending.size) return false;
     this.watch(dt);
+    const before = this.pending.size;
     const until = performance.now() + BUDGET_MS;
     while (this.pending.size && this.step() && performance.now() < until);
+    return !!this.job || this.pending.size !== before;
   }
 
   /** La vue est-elle immobile ? */

@@ -172,12 +172,13 @@ export class StillShadows {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
-  /** Appareil trop lent : plus d'ombres portées (les matières se recompilent une fois). */
+  /**
+   * Appareil trop lent : plus d'ombres portées, et leur carte n'est plus refaite. Les matières la lisent encore : leur ôter
+   * les ombres les recompilait toutes d'un coup (8 s d'image figée sur un Galaxy A15).
+   */
   stop() {
-    this.renderer.shadowMap.enabled = false;
-    this.world.sun.castShadow = false;
-    this.world.sun.shadow.map?.dispose();
-    this.world.sun.shadow.map = null;
-    this.ground.dispose();
+    this.renderer.shadowMap.needsUpdate = false;
+    this.world.sun.shadow.intensity = 0;
+    this.world.isShadeless = true; // (World.updateSky la remettrait selon les nuages)
   }
 }

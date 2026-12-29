@@ -255,6 +255,7 @@ export class Game {
     const setup = renderSetup(this.quality, window.devicePixelRatio, isNotedSlow, APP.native ? { highSlow } : null);
     // Sans WebGL 2 (ou rendu refusé) : une erreur avec son code, que src/main.js montre (src/ui/noWebGL.js).
     const renderer = createRenderer(THREE.WebGLRenderer, { antialias: setup.msaa, powerPreference: POWER_PREFERENCE });
+    renderer.capabilities?.getMaxAnisotropy(); // (demandé plus tard, il attendrait tous les programmes en cours)
     renderer.setPixelRatio(setup.ratio);
     gfx.msaa = setup.msaa && renderer.getContextAttributes?.()?.antialias !== false;
     this.pixelBudget = setup.budget && setup.high ? new PixelBudget({ fallback: setup.fallback, high: true }) : null;
@@ -1023,7 +1024,7 @@ export class Game {
 
   /** Sauvegarde le profil. Renvoie false si rien n'a été écrit (pas de profil, voyage en cours, stockage plein). */
   save() {
-    if (!this.profile) return false;
+    if (!this.profile || this.profile.isVisit) return false; // (👋 la ferme de quelqu'un d'autre : rien n'est gardé)
     // Pendant un trajet suivi, le profil est entre deux lieux (billet payé, animaux en route) :
     // on garde la sauvegarde d'avant le départ plutôt qu'un voyage à moitié fait.
     if (this.tripFlow?.journey && !this.tripFlow.journey.report) return false;
@@ -1735,17 +1736,18 @@ export class Game {
       this.sharpness?.rest(now);
       return;
     }
-    this.later?.frame(dt);
+    const wasPreparing = this.isPreparing;
+    this.isPreparing = this.later?.frame(dt);
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).
     if (this.pixelBudget) this.measureHigh(dt);
-    if (this.sharpness?.frame(dt)) this.dropPhoneShadows();
+    if (this.sharpness?.frame(wasPreparing ? 0 : dt)) this.dropPhoneShadows();
     if (this.photoMode.frame(dt)) return; // (mode photo : tout s'arrête, seule la caméra bouge)
     // Pendant le trajet (écran du voyage), la ferme est en pause : TripFlow fait avancer le voyage et dessine la 3D.
     if (this.tripFlow.frame(dt) || this.townTrip.frame(dt)) return; // (🚗 la route vers la ville : TownTrip)
     const p = this.profile;
     // Vitesse : réglage de la durée d'une journée × boutons pause / ×1 / ×2 / ×4.
-    const mps = minutesPerSecond(p.settings.timeSpeed) * this.timeScale;
+    const mps = p.isVisit ? 0 : minutesPerSecond(p.settings.timeSpeed) * this.timeScale; // (👋 en visite, l'heure ne passe pas)
     p.clock += dt * mps;
     const night = isNight(p.clock, this.sun);
 
@@ -1935,7 +1937,7 @@ export class Game {
     }
 
     this.checkAcc += dt;
-    if (this.checkAcc > 2) {
+    if (this.checkAcc > 2 && !p.isVisit) {
       this.checkAcc = 0;
       if (!this.town.active) this.farmNews();
       // Toute quête finie est récompensée, rejointe ou non ; une quête rejointe et finie quitte « Mes quêtes », et
@@ -1967,12 +1969,7 @@ export class Game {
     }
     this.marker.update(dt);
     this.updateFocus(dt);
-    this.events.update(dt); // événements spéciaux
-    this.venue.update(dt); // concours à l'extérieur
-    this.clients.update(dt); // clients et métiers
-    this.trailGuide.update(dt); // 🧭 visiteurs qui demandent une balade
-    this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
-    this.ridingSchool.updateLeaving(dt);
+    if (!p.isVisit) this.farmLife(dt);
     // Examen ou école vétérinaire en plein écran (téléphone, src/ui/vetExam.js) : la 3D est cachée, on ne la dessine pas.
     this.interiors.view.frame(dt, { day, clear: ROOM_SUN[this.weather] ?? ROOM_SUN.cloudy }); // dans un bâtiment : la pièce seule, sa lumière
     if (!this.ui.vxCover) {
@@ -1980,6 +1977,16 @@ export class Game {
       this.sharpness?.drawn();
     }
     this.gpuTidy?.update(dt);
+  }
+
+  /** Tous ceux qui viennent à la ferme demander quelque chose. */
+  farmLife(dt) {
+    this.events.update(dt); // événements spéciaux
+    this.venue.update(dt); // concours à l'extérieur
+    this.clients.update(dt); // clients et métiers
+    this.trailGuide.update(dt); // 🧭 visiteurs qui demandent une balade
+    this.ridingSchool.update(dt); // 🧑‍🏫 élèves qui viennent prendre un cours
+    this.ridingSchool.updateLeaving(dt);
   }
 
   /** Dessine la ferme : avec la finition d'image en qualité haute (imageFinish.js), sinon directement. */
@@ -2049,6 +2056,28 @@ export class Game {
 
   // ---------------------------------------------------------------- toucher l'écran
 
+  /** L'animal sous le doigt (this.raycaster), ou undefined. */
+  animalUnder() {
+    const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside && !e.bagged).map((e) => e.root); // (🎒 sur son dos, il prenait les touchers d'à côté)
+    const hit = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
+    let o = hit?.object;
+    while (o && !o.userData.entity) o = o.parent;
+    return o?.userData.entity;
+  }
+
+  /** 👋 En visite : on se promène, et on va dire bonjour à l'animal touché (src/ui/visit.js). */
+  tapVisit() {
+    const e = this.animalUnder();
+    if (e) return this.walkTo(e.position, e.radius + 1.2, () => this.greet(e), true);
+    const hit = this.raycaster.intersectObject(this.world.group, true)[0];
+    return hit && this.walkTo(hit.point, 1);
+  }
+
+  greet(e) {
+    e.emit('💕', 3);
+    e.speak('happy');
+  }
+
   /** Toucher le sol : on y va. Toucher un animal ou un bâtiment : on y va puis on choisit quoi faire. */
   onTap(sx, sy) {
     if (this.photoMode.onTap()) return;
@@ -2061,6 +2090,7 @@ export class Game {
     const paused = this.paused;
     const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
+    if (this.profile.isVisit) return void this.tapVisit();
     if (this.tripFlow.onTap(this.raycaster)) return; // chargement du véhicule de voyage
     if (this.farmCar.onTap(this.raycaster) || this.town.onTap(this.raycaster)) return; // 🚗 sa voiture ; 🏘️ les gens de la ville
     if (this.trailGuide.onTap(this.raycaster)) return; // 🧭 des visiteurs : on va leur parler
@@ -2080,17 +2110,11 @@ export class Game {
     if (this.petMarket.onTap(this.raycaster)) return; // 🛍️ un article de la grande animalerie
     if (this.starters.onTap(this.raycaster)) return; // 🐴 un des trois chevaux du début : on le choisit
     if (this.shelterPets.onTap(this.raycaster) || this.shopPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
-    const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside && !e.bagged).map((e) => e.root); // (🎒 sur son dos, il prenait les touchers d'à côté)
-    const hitA = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
-    if (hitA) {
-      let o = hitA.object;
-      while (o && !o.userData.entity) o = o.parent;
-      const e = o?.userData.entity;
-      if (e) {
-        if (paused) this.ui.openAnimalActions(e.data);
-        else this.walkTo(e.position, e.radius + 1.2, () => this.ui.openAnimalActions(e.data), true);
-        return;
-      }
+    const e = this.animalUnder();
+    if (e) {
+      if (paused) this.ui.openAnimalActions(e.data);
+      else this.walkTo(e.position, e.radius + 1.2, () => this.ui.openAnimalActions(e.data), true);
+      return;
     }
     if (this.groomer.onTap(this.raycaster)) return; // un client du salon de toilettage et son animal
     if (this.openDay.onTap(this.raycaster)) return; // 🎪 une planche abîmée, une décoration à poser
@@ -2715,6 +2739,7 @@ export class Game {
     if (this.activities.onInteract()) return;
     const f = this.focus;
     if (!f) return;
+    if (this.profile.isVisit) return void (f.kind === 'animal' && this.greet(f.entity));
     switch (f.kind) {
       case 'animal': f.entity.wish ? this.ui.doWish(f.entity.data) : this.ui.openAnimalActions(f.entity.data); break; // (🧼 ce qu'il demande)
       case 'helper': this.ui.openHelper(f.helper.data); break;

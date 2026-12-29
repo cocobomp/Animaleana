@@ -25,6 +25,8 @@ import './ui/handedness.css'; // 🤚 joystick à droite ou à gauche (src/ui/ha
 import './ui/phone.css'; // 📱 téléphone : haut d'écran sur une ligne, bulle du guide et suivi courts
 import './ui/topStack.css'; // 📱 téléphone : une carte et un message court à la fois, en haut (src/ui/topStack.js)
 import './ui/farmPicker.css'; // « Ta ferme » : les élevages choisis à la création (src/ui/farmPicker.js)
+import './ui/visit.css';
+import { isVisitLink, showVisit, visitAvailable } from './ui/visit.js'; // 👋 un lien pour visiter une ferme
 import { installIcons } from './ui/icons.js'; // les icônes au trait à la place des emoji de l'interface
 
 setLang(getLang());
@@ -63,8 +65,11 @@ if (APP.native) {
     startShell({ ui, game });
   });
 } else {
-  ui.showProfiles();
-  hideStartScreen();
+  if (visitAvailable() && isVisitLink()) showVisit(ui).finally(hideStartScreen);
+  else {
+    ui.showProfiles();
+    hideStartScreen();
+  }
   initUpdates({ isHome: isHomeFree, onSave: () => game.running && game.save() });
   watchWebBack({ ui, game });
 }

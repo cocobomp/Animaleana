@@ -1,0 +1,23 @@
+# Tous les tests sur une branche « essai/… », sans rien mettre en ligne : le Mac reste libre.
+name: Essais
+on:
+  push:
+    branches: ['essai/**']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.part }}/4

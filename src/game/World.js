@@ -1278,7 +1278,7 @@ void main() {
     this.placeShadowLight(focus, lightDir);
     // Ombres : franches au soleil, à peine marquées sous un ciel couvert (la lumière vient de tout le ciel) ; un
     // soleil d'hiver bas les étire en longues bandes : elles pâlissent aussi.
-    this.sun.shadow.intensity = dull ? DULL.shadow : shadowStrength(overcast, low);
+    this.sun.shadow.intensity = this.isShadeless ? 0 : dull ? DULL.shadow : shadowStrength(overcast, low);
 
     // Brume de distance : sa couleur suit celle de l'horizon (bleutée, grise sous les nuages,
     // dorée le soir, violette au crépuscule, bleu nuit la nuit — jamais noire).

@@ -1,5 +1,5 @@
 // 🌅 La ferme se bâtit pendant l'accueil : pendant qu'on lit le menu ou qu'on écrit son prénom, la partie la plus probable
-// se construit par petits morceaux (World.buildSteps), puis ses programmes de dessin se préparent un par un. Quand on
+// se construit par petits morceaux (World.buildSteps), et ses programmes de dessin se préparent un par un en même temps. Quand on
 // touche « Jouer », il ne reste que la fin. Le doigt et le clavier passent toujours avant : on ne travaille que quand
 // personne ne touche l'écran.
 // Si c'est une autre partie qui s'ouvre, avec une autre ferme (groundKey), ce qui était prêt est jeté et Game.loadPlace
@@ -14,11 +14,12 @@ import { arrivalTurn } from '../sim/starterHorses.js';
 import { getLang } from '../i18n.js';
 import { AnimalEntity } from './AnimalEntity.js';
 import { canWarm, warmScene } from './farmWarmup.js';
-import { finishPrograms } from './programSteps.js';
+import { ProgramQueue } from './programSteps.js';
 import { Player } from './Player.js';
 
 const CALM_MS = 600; // (personne n'a touché l'écran ni le clavier depuis ce temps)
 const SLICE_MS = 12; // (de travail d'affilée : au-delà, on rend la main à la page)
+const GATHER_MS = 400; // (chercher les nouvelles matières parcourt toute la scène : pas à chaque morceau)
 const START = { x: 0, z: -6 }; // (l'arrivée : Game.loadPlace)
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,7 +40,7 @@ export function groundKey(profile, placeId = profile.place) {
 export class FarmAhead {
   constructor(game) {
     this.game = game;
-    this.plan = null; // { key, profile, steps, isBuilt, entities }
+    this.plan = null; // { key, profile, steps, isBuilt, entities, programs }
     this.touchedAt = 0;
     const touched = () => { this.touchedAt = performance.now(); };
     for (const name of ['pointerdown', 'pointermove', 'keydown', 'input', 'wheel']) addEventListener(name, touched, { passive: true, capture: true });
@@ -60,7 +61,7 @@ export class FarmAhead {
       return;
     }
     this.drop();
-    this.plan = { key, profile, steps: null, isBuilt: false, entities: new Map() };
+    this.plan = { key, profile, steps: null, isBuilt: false, entities: new Map(), programs: null };
     this.run(this.plan).catch((err) => console.warn('[farmAhead] préparation interrompue', err));
   }
 
@@ -94,11 +95,29 @@ export class FarmAhead {
     const { plan } = this;
     if (!plan) return false;
     const isSame = !!plan.steps && plan.key === groundKey(profile, placeId);
-    if (isSame) for (const _ of plan.steps);
+    if (isSame) this.finish(plan);
     if (!isSame || plan.profile !== profile) this.clearAnimals();
     this.ready = isSame ? plan.entities : null;
     this.plan = null;
     return isSame;
+  }
+
+  /** On n'attend plus : la ferme finit de se bâtir, et la carte graphique travaille pendant ce temps. */
+  finish({ steps, programs }) {
+    programs.flush();
+    for (const _ of steps) this.askNew(programs, () => programs.flush());
+    programs.gather();
+    programs.flush();
+  }
+
+  /** De temps en temps : les matières nouvelles, puis ask(). */
+  askNew(programs, ask) {
+    if (performance.now() - this.gatheredAt > GATHER_MS) {
+      this.game.interiors.hideFarRooms(START);
+      programs.gather();
+      this.gatheredAt = performance.now();
+    }
+    ask();
   }
 
   /** L'animal a, déjà modelé pendant l'accueil ; sinon undefined. */
@@ -118,6 +137,7 @@ export class FarmAhead {
     do {
       await nextFrame();
       await wait(0);
+      this.plan?.programs?.pump();
     } while (performance.now() - this.touchedAt < CALM_MS);
     this.sliceAt = performance.now();
   }
@@ -134,16 +154,18 @@ export class FarmAhead {
     if (this.isStale(plan)) return;
     game.layGround(plan.profile, plan.profile.place);
     plan.steps = game.world.buildSteps(...game.groundArgs(plan.profile, plan.profile.place, seasonAt(plan.profile.place)));
+    plan.steps.next(); // (le lieu est choisi : sa lumière et son personnage d'abord, les matières se compilent avec eux)
+    this.lightUp(plan.profile);
+    game.player ??= new Player(game.scene, game.world, plan.profile.avatar);
+    this.gatheredAt = 0;
+    plan.programs = this.programsOf(plan);
     while (!plan.steps.next().done) {
+      this.askNew(plan.programs, () => plan.programs.pump());
       await this.pace();
       if (this.isStale(plan)) return;
     }
     plan.isBuilt = true;
-    this.lightUp(plan.profile);
-    await this.breathe();
-    if (this.isStale(plan)) return;
-    game.player ??= new Player(game.scene, game.world, plan.profile.avatar);
-    await this.warm(plan);
+    // (les animaux d'abord : à eux seuls, les deux tiers de ce qui reste à faire quand on touche « Jouer »)
     if (await this.addAnimals(plan)) await this.warm(plan);
   }
 
@@ -166,19 +188,28 @@ export class FarmAhead {
     for (const a of profile.animals) {
       if (a.location !== profile.place) continue;
       plan.entities.set(a.id, new AnimalEntity(a, game.world, game.scene, { pickedColors: () => profile.tackColors }));
+      this.askNew(plan.programs, () => plan.programs.pump());
       await this.breathe();
       if (this.isStale(plan)) return false;
     }
     return !this.isStale(plan);
   }
 
+  programsOf({ profile }) {
+    const { renderer, scene, camera, quality } = this.game;
+    const opening = quality === 'low' ? { view: { eye: START, yaw: arrivalTurn(profile) } } : null;
+    return new ProgramQueue({ renderer, scene, camera, opening });
+  }
+
   /** Programmes un par un, puis textures et maillages par petits lots (farmWarmup.js). */
   async warm(plan) {
-    const { renderer, scene, camera, quality } = this.game;
+    const { renderer, scene, camera } = this.game;
     const isStopped = () => this.isStale(plan);
-    const opening = quality === 'low' ? { view: { eye: START, yaw: arrivalTurn(plan.profile) } } : null;
-    await finishPrograms({ renderer, scene, camera, opening }, { pace: () => this.pace(), isStopped });
-    if (isStopped()) return;
+    plan.programs.gather();
+    while (!plan.programs.isEmpty) {
+      await this.breathe();
+      if (isStopped()) return;
+    }
     await warmScene(renderer, scene, camera, { isCancelled: isStopped, rest: () => this.breathe() });
   }
 }

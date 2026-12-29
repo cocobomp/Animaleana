@@ -10,9 +10,11 @@ import { photoPetAvailable } from '../cloud/photoPet.js';
 import { hasHorses } from '../sim/species.js'; // (ferme sans chevaux : pas les nouveautés du cheval)
 
 /** Change quand une nouvelle liste arrive : elle est montrée une fois de plus (ses nouveautés : since, son numéro). */
-export const NEWS_ID = 'cheval41';
+export const NEWS_ID = 'cheval42';
 // (look : une retouche de l'image, qui passe après les nouveautés à jouer dans la fenêtre)
 export const NEWS = [
+  { icon: '⚡', key: 'readyFarm', since: 42 }, // la ferme se bâtit pendant l'accueil (farmAhead.js)
+  { icon: '🐴', key: 'threeHorses', horse: true, since: 42 }, // une nouvelle partie en un écran, et trois chevaux à choisir (quickStart.js, StarterHorses.js)
   { icon: '🏞️', key: 'brookRide', horse: true, since: 41 }, // le ruisseau et les panneaux des balades (trail/TrailScenery.js)
   { icon: '💬', key: 'plainWords', since: 41 }, // la correction des taches comprend bien plus de phrases (markReading.js)
   { icon: '⚡', key: 'lighterFarm', since: 41 }, // bêtes légères de loin, os envoyés avant le dessin (farBody.js, bonesFirst.js)

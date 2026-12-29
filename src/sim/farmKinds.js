@@ -79,6 +79,7 @@ export function startFarm(profile, kinds) {
   const list = chosen.length ? chosen : [...DEFAULT_FARM_KINDS];
   if (list.length === FARM_KIND_IDS.length) delete profile.farmKinds;
   else profile.farmKinds = list;
+  if (list.includes('horses')) profile.starter = true; // 🐴 trois chevaux attendent dans la cour (src/sim/starterHorses.js)
   if (list.includes('hens')) giveCoop(profile, COOP_SPOTS[0]);
   const hasAnimals = list.some((id) => FARM_KINDS[id].species.length); // (que des poules : personne à adopter)
   if (!list.includes('horses') && hasAnimals && profile.quests && !profile.quests.joined.length) profile.quests.joined = [...STARTER_QUESTS];

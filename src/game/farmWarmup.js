@@ -119,7 +119,7 @@ async function warmShaders(renderer, scene, camera, { opening, ...ctx }) {
   return waitForPrograms(renderer, ctx);
 }
 
-async function warmTextures(renderer, scene, { report, stopped }) {
+async function warmTextures(renderer, scene, { report, stopped, rest }) {
   const textures = [...sceneTextures(scene)];
   let start = performance.now();
   for (const [i, texture] of textures.entries()) {
@@ -127,7 +127,7 @@ async function warmTextures(renderer, scene, { report, stopped }) {
     renderer.initTexture(texture);
     if (performance.now() - start < TEXTURE_SLICE_MS) continue;
     report(SHADER_SHARE + (TEXTURE_SHARE * (i + 1)) / textures.length);
-    await nextFrame();
+    await rest();
     start = performance.now();
   }
 }
@@ -160,7 +160,7 @@ export function renderPixel(renderer, scene, camera, batch) {
   }
 }
 
-async function warmGeometries(renderer, scene, camera, { report, stopped }) {
+async function warmGeometries(renderer, scene, camera, { report, stopped, rest }) {
   const meshes = [];
   scene.traverseVisible((o) => {
     if (o.isMesh || o.isPoints) meshes.push(o);
@@ -168,7 +168,7 @@ async function warmGeometries(renderer, scene, camera, { report, stopped }) {
   const per = Math.max(1, Math.ceil(meshes.length / MESH_BATCHES));
   const base = SHADER_SHARE + TEXTURE_SHARE;
   for (let i = 0; i < meshes.length; i += per) {
-    await nextFrame();
+    await rest();
     if (stopped()) return;
     renderPixel(renderer, scene, camera, meshes.slice(i, i + per));
     report(base + ((1 - base) * Math.min(meshes.length, i + per)) / meshes.length);
@@ -177,6 +177,7 @@ async function warmGeometries(renderer, scene, camera, { report, stopped }) {
 
 /**
  * Prépare scene (vue par camera) pour renderer. o : { onProgress(part 0–1), isCancelled() → true pour arrêter, opening }.
+ * rest() : la pause entre deux lots (d'office, jusqu'à la prochaine image).
  * opening : { later : LaterWarmup, view : { eye, yaw } }, pour laisser à plus tard ce qu'on ne voit pas en arrivant.
  * Ne lève pas : un souci (contexte perdu…) laisse simplement la première image finir le travail.
  */
@@ -184,7 +185,7 @@ export async function warmScene(renderer, scene, camera, o = {}) {
   if (!canWarm(renderer)) return;
   const report = o.onProgress ?? (() => {});
   const stopped = () => !!o.isCancelled?.() || !!renderer.getContext()?.isContextLost?.();
-  const ctx = { report, stopped, opening: o.opening };
+  const ctx = { report, stopped, opening: o.opening, rest: o.rest ?? nextFrame };
   try {
     camera.updateMatrixWorld();
     gatherHerd([scene]);

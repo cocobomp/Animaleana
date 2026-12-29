@@ -1570,6 +1570,7 @@ export class UI {
   openAnimal(a) { panels.openAnimal(this, a); this.game?.emit('panel', 'animal'); }
   openAnimals() { panels.openAnimals(this); this.game?.emit('panel', 'animals'); }
   openAdoption() { panels.openAdoption(this); this.game?.emit('panel', 'adoption'); }
+  openStarter(a) { return panels.chooseStarter(this, a); } // (un des trois chevaux du début, dans la cour)
   openAdoptionCard(a) { return panels.adoptWithName(this, a); } // (un pensionnaire touché dans son box du refuge)
   openTravel() { panels.openTravel(this); this.game?.emit('panel', 'travel'); }
   openJournal(tab) { panels.openJournal(this, tab); this.game?.emit('panel', 'journal'); }

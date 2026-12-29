@@ -45,7 +45,7 @@ import { addFarmChristmas } from './farmChristmas.js'; // 🎄 le sapin, les lum
 import { addFarmProps, yardColliders, YARD_TREE } from './farmProps.js';
 import { wiltPlants } from './winterPlants.js'; // 🥀 fleurs fanées l'hiver
 import { trackAroundPen, trackToYard } from '../sim/farmDecor.js'; // chemins de terre de la bergerie et du poulailler
-import { buildInteriors } from './Interiors.js'; // écurie et maison où l'on entre
+import { interiorSteps } from './Interiors.js'; // écurie et maison où l'on entre
 import { aimLampAir, lampGlow } from './lampGlow.js';
 import { porchLamps } from './porchLamps.js';
 import { floorRise } from './interiorFloor.js';
@@ -677,6 +677,14 @@ void main() {
   }
 
   build(placeId, season, isHome = false, decor = null) {
+    for (const _ of this.buildSteps(placeId, season, isHome, decor));
+  }
+
+  /**
+   * La même construction, coupée en morceaux : la page respire entre deux (la ferme se bâtit pendant l'accueil,
+   * src/game/farmAhead.js). Le lieu n'est utilisable qu'une fois le dernier passé.
+   */
+  *buildSteps(placeId, season, isHome = false, decor = null) {
     if (this.group) {
       this.scene.remove(this.group);
       this.group.traverse((o) => {
@@ -728,7 +736,8 @@ void main() {
     this.paved = null;
     // 🏘️ La petite ville : ni ferme, ni carrière, ni refuge (src/game/town/townWorld.js).
     enclosure('showground').absent = !!p.near;
-    if (p.near) return buildTown(this, g, { season, rng });
+    if (p.near) return void buildTown(this, g, { season, rng });
+    yield;
 
     // Bâtiments
     const place = (obj, x, z, rotY = 0, kind = null) => {
@@ -742,7 +751,7 @@ void main() {
     const doorOf = (x, z, d, rotY = 0) => ({ x: x + Math.sin(rotY) * (d / 2 + 1.4), z: z + Math.cos(rotY) * (d / 2 + 1.4) });
 
     // Maison et écurie où l'on entre (murs, portes, pièces) : voir src/game/Interiors.js.
-    buildInteriors(this, g, isHome);
+    yield* interiorSteps(this, g, isHome);
     if (isHome) {
       place(B.jobBoard(t('jobBoard')), 6, -9.5, 0, 'jobs');
       this.interactables.push({ kind: 'jobs', x: 6, z: -8.4 });
@@ -763,6 +772,7 @@ void main() {
     };
     // Bergerie, paddock, clapier et niche (déplaçables et agrandissables : farmLayout.js, coreLayout.js).
     buildFarm(this, g, isHome);
+    yield;
     // (ferme sans écurie ni paddock : un verger et un potager à leur place, src/sim/farmDecor.js)
     const west = isHome ? decor?.west ?? null : null;
     if (isHome) {
@@ -770,8 +780,10 @@ void main() {
       this.colliders.push(...yardColliders(this), ...(west?.colliders ?? []));
       if (isChristmasTime()) this.christmas = addFarmChristmas(this, g, season);
     }
+    yield;
     const padE = enclosure('paddock');
     const valleyShrubs = isHome ? buildValley(this, g) : []; // 🏮 la vallée autour de la ferme (src/game/valleyModels.js)
+    yield;
     buildShowground(this, g); // activités : carrière, tribune et jury
     // Bâtiments fixes : la navigation ne choisit jamais un coin de contournement dans leurs murs.
     setNavBlockers(this.colliders.filter((c) => c.kind && c.kind !== 'jobs' && !c.core)); // (le panneau des petits boulots est petit : on le frôle)
@@ -789,6 +801,7 @@ void main() {
     if (p.sea) addSeaside(this, g); // la mer, le phare, les rochers, les bateaux
     if (!isHome) addPlaceDecor(this, g); // ce qui fait le pays : muret, éolienne, chalet, lanternes…
 
+    yield;
     // Terrain : construit après les bâtiments pour dessiner la terre battue autour d'eux
     // et les chemins qui mènent à leurs portes.
     this.footprints = [
@@ -807,7 +820,9 @@ void main() {
       });
     // (chemins de terre du décor : le verger, le potager, et le poulailler offert, qui contourne les bâtiments)
     this.paths.push(...(west?.lanes ?? []), ...(decor?.doors ?? []).flatMap((door) => trackToYard(door, this.footprints)));
+    yield;
     g.add(this.makeTerrain(season, rng));
+    yield;
 
     const stable = isHome && this.interactables.find((i) => i.kind === 'stable');
     if (stable) {
@@ -816,11 +831,13 @@ void main() {
       g.add(strawLitter(stable, STRAW_SPREAD, { heightAt: (x, z) => this.heightAt(x, z), isFree }));
     }
 
+    yield;
     // Montagnes au loin
     const hillLook = { sea: !!p.sea, range: p.range, rim: (x, z) => this.heightAt(x, z), treeless: !!p.volcano, woods: p.trees, far: p.far, snowable: capped, snow: white || (season === 'winter' && capped && !!p.mountains), season, winter: season === 'winter' && !white, meadow: GROUND[p.biome][season] };
     const mountains = p.mountains ? mountainRing(230, true, p.volcano ? 0x4a4644 : 0x77716b, rng, hillLook) : mountainRing(300, false, 0x6f8a6a, rng, hillLook);
     mountains.userData.noOccluder = true; // trop loin pour cacher le joueur : pas de rayon dessus à chaque image
     g.add(mountains);
+    yield;
 
     // Végétation, posée en dehors de la cour et de l'eau.
     const isFree = (x, z) => !this.isWater(x, z) && !this.onBeach(x, z)
@@ -862,6 +879,7 @@ void main() {
     const inView = isHome ? null : p.arrival;
     const standing = openArrival(trees, inView);
     g.add(woods(kit ? p.trees : like, standing));
+    yield;
     // (le verger : des cerisiers, roses au printemps, nus l'hiver comme les autres feuillus)
     const orchard = (west?.trees ?? []).map(grounded3);
     if (orchard.length) g.add(woods('cherry', orchard));
@@ -874,12 +892,14 @@ void main() {
     }
     // (d'autres essences plus loin : en Normandie, des épicéas ; plus l'hiver, quand les feuillus sont nus)
     if (besides) g.add(woods('pine', spots(Math.round(treeCount * (season === 'winter' ? besides.winter : besides.share)), 60, 190, 0.9, 1.4), besides.mix));
+    yield;
     const rockSpots = spots(p.biome === 'tundra' ? 90 : 35, 15, 160, 0.3, 1.6);
     this.fieldRocks = rockSpots;
     this.fieldStone = FIELD_STONE[p.biome] ?? FIELD_STONE.other;
     const { stone, moss } = this.fieldStone;
     g.add(boulders(rockSpots.map((s) => ({ ...s, y: s.y + s.s * 0.12, s: s.s * 1.1 })), { color: new THREE.Color(stone), moss: new THREE.Color(moss), detail: FIELD_STONE.detail }));
     g.add(edgeStones(this, stone));
+    yield;
     // Buissons : le long des murs des bâtiments (jamais devant une porte) et dans la campagne.
     const bushColor = tintHSL(new THREE.Color(white ? 0x4e7a3a : GROUND[p.biome][season]), 0.02, 0.0, -0.13).getHex();
     const bushSpots = [];
@@ -899,6 +919,7 @@ void main() {
     }
     bushSpots.push(...openArrival(spots(WILD_BUSHES, 24, 120, 0.6, 1.2), inView), ...valleyShrubs, ...(west?.hedge ?? []).map(grounded3));
     g.add(kit ? woods(p.trees, bushSpots, woodsOf(p.trees).shrubs) : bushes(bushSpots, bushColor, white));
+    yield;
     // Herbe : pas dans la cour ni sur les chemins, ni dans l'eau ou le sable de la plage.
     const grounded = [
       ...[...standing, ...orchard].map((s) => ({ x: s.x, z: s.z, radius: s.s * TREE_CONTACT })),
@@ -907,6 +928,7 @@ void main() {
     ].filter((s) => Math.hypot(s.x, s.z) < CONTACT_REACH);
     this.contacts = contactShadows(grounded, (x, z) => this.heightAt(x, z));
     g.add(this.contacts);
+    yield;
     const grassy = (s) => (kit ? groundSample(this, s.x, s.z).packed < 0.12 : this.dirtAt(s.x, s.z) < 0.3)
       && !this.onBeach(s.x, s.z) && (this.waterLevel === null || s.y > this.waterLevel + 1);
     const grassColor = new THREE.Color(GROUND[p.biome][season]).offsetHSL(0, 0.08, 0.02).getHex();
@@ -922,23 +944,28 @@ void main() {
         return tintMeadow(c, x, z, season);
       };
       g.add(grassField(tufts, tuftColor, { dry: DRY_TUFTS[season] ?? 0.15, colorAt }));
+      yield;
       if (!white) {
         this.shadeFeet({ trees: [...standing, ...orchard], rocks: rockSpots });
         g.add(tallGrass(this, { dry: (DRY_TUFTS[season] ?? 0.15) + 0.25, colorAt, isGreen: (x, z) => this.isGreen(x, z, padE) }));
+        yield;
         this.carpet = nearGrass(this, this.quality);
         this.matchDetail();
         this.builtOn = this.colliders.length;
         g.add(this.carpet.mesh);
       }
+      yield;
       // (l'hiver, là où il gèle, l'herbe haute n'est plus que de la paille)
       const isStraw = white || (season === 'winter' && this.snowable);
       const footColor = new THREE.Color(tuftColor).multiply(MEADOW_MEAN).multiplyScalar(FOOT_LIGHT).getHex();
       this.plantMeadow({ trees: [...standing, ...orchard], color: isStraw ? SNOW_STRAW : footColor, isFree, grassy });
+      yield;
       this.grove.grow();
     } else if (!white) {
       g.add(groundCover(spots(this.quality === 'high' ? 5000 : 1500, 5, 95, 0.7, 1.3).filter(grassy), grassColor, FLOWERS[season]));
     }
 
+    yield;
     this.windowGlow = this.makeWindowGlow(g);
     if (this.windowGlow) g.add(this.windowGlow);
     wiltPlants(g, season); // (fleurs des pots et des jardinières fanées l'hiver, avant la neige)

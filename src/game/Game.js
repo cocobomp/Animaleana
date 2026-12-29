@@ -66,6 +66,9 @@ import { minutesPerSecond, dayOf, hourOf, isNight, seasonOf, DAYS_PER_YEAR } fro
 import { sunOfPlace } from '../sim/daylight.js'; // 🌅 durée du jour selon la saison
 import { updateSeasonGround, showSeasonGround } from './seasonGround.js'; // ❄️
 import { RideCamera } from './rideCamera.js'; // 🎥
+import { FarmAhead } from './farmAhead.js'; // 🌅 la ferme se bâtit pendant l'accueil
+import { arrivalTurn } from '../sim/starterHorses.js';
+import { StarterHorses } from './StarterHorses.js'; // 🐴 trois chevaux attendent le nouveau joueur dans la cour
 import { AfterRide } from './afterRide.js'; // 🎥 elle et son cheval dans l'image, une fois descendue
 import { SeeThrough } from './seeThrough.js'; // murs et toits devant le personnage
 import { ShelterPets, ShopPets } from './ShelterPets.js'; // les animaux à adopter, dans les box du refuge
@@ -367,6 +370,8 @@ export class Game {
     this.petWelcome = new PetWelcome(this); // 📷 son vrai animal arrive
     this.farmCar = new FarmCar(this);
     this.townTrip = new TownTrip(this);
+    this.starters = new StarterHorses(this); // 🐴 les trois chevaux du début
+    this.ahead = new FarmAhead(this); // 🌅
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -755,6 +760,7 @@ export class Game {
     if (this.clients?.visitor?.e) out.push(this.clients.visitor.e);
     for (const l of this.clients?.leaving ?? []) if (l.e) out.push(l.e);
     if (this.dogTrainer?.visitor?.e) out.push(this.dogTrainer.visitor.e);
+    out.push(...(this.starters?.all() ?? []));
     return [...new Set(out)];
   }
 
@@ -981,6 +987,7 @@ export class Game {
     this.valley?.clear(); // 🏮 (personnages et course de la vallée)
     this.shopPets?.clear();
     this.shelterPets?.clear(); // (les pensionnaires du refuge)
+    this.starters?.clear();
     this.tasks.clear();
     this.mgmt.stop();
     this.activities.abort();
@@ -1089,6 +1096,24 @@ export class Game {
     return PLACES[this.profile.place];
   }
 
+  /** Seulement les installations des élevages de la ferme. */
+  showCores(profile) {
+    setCorePresence((id) => !this.town?.active && coreShown(profile, id));
+  }
+
+  /** Avant de construire : les installations de cette partie, à leur place et à leur taille. */
+  layGround(profile, placeId) {
+    syncFarmKinds(profile);
+    this.showCores(profile);
+    applyCoreLayout(profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
+    setStableExt(stableExt(ensureFacilities(profile))); // écurie rallongée (8, 12 ou 16 box)
+  }
+
+  /** Ce que World.build attend pour ce lieu. */
+  groundArgs(profile, placeId, season) {
+    return [placeId, season, placeId === profile.home, farmDecor(profile, placeId)];
+  }
+
   loadPlace(placeId, opts = {}) {
     this.later?.clear();
     this.activities.abort();
@@ -1106,10 +1131,11 @@ export class Game {
     this.dogTrainer.onPlaceLoaded(); // éducateur canin : les maîtres en visite repartent
     this.shopPets.clear();
     this.shelterPets.clear(); // (les box du refuge se remplissent quand on y entre)
-    setCorePresence((id) => !this.town?.active && coreShown(this.profile, id)); // seulement les installations des élevages de la ferme
-    applyCoreLayout(this.profile.coreLayout?.[placeId]); // bergerie, paddock… déplacés ou agrandis par le joueur
-    setStableExt(stableExt(ensureFacilities(this.profile))); // écurie rallongée (8, 12 ou 16 box)
-    this.world.build(placeId, this.season, placeId === this.profile.home, farmDecor(this.profile, placeId));
+    if (this.ahead.take(placeId, this.profile)) this.showCores(this.profile); // (bâtie pendant l'accueil)
+    else {
+      this.layGround(this.profile, placeId);
+      this.world.build(...this.groundArgs(this.profile, placeId, this.season));
+    }
     this.world.clouds.startDay(this.day); // ⛅ chaque jour, un autre ciel
     this.interiors.onPlaceLoaded(); // coins de corvées, box des chevaux
     this.equipment = [];
@@ -1128,7 +1154,7 @@ export class Game {
     this.updateWeather();
     // (en voyage, on peut arriver ailleurs que devant le gîte : sur la plage, face à la mer)
     const arrival = placeId === this.profile.home ? null : PLACES[placeId].arrival;
-    const { x, z, turn } = arrival ?? { x: 0, z: -6, turn: Math.PI };
+    const { x, z, turn } = arrival ?? { x: 0, z: -6, turn: arrivalTurn(this.profile) };
     this.player.spawn(x, z);
     this.player.heading = turn;
     this.rig.yaw = turn;
@@ -1140,6 +1166,7 @@ export class Game {
     for (const a of this.profile.animals) {
       if (a.location === placeId) this.spawnEntity(a, a.following && !a.pos ? beside : null);
     }
+    this.starters.onPlaceLoaded();
     this.venue.onPlaceLoaded(); // un concours ici aujourd'hui ? on installe le site
     this.farmCar?.park(); // 🚗
     this.gpuTidy?.ask();
@@ -1187,7 +1214,7 @@ export class Game {
   }
 
   spawnEntity(a, near = null) {
-    const e = new AnimalEntity(a, this.world, this.scene, { pickedColors: () => this.profile.tackColors });
+    const e = this.ahead?.takeAnimal(a) ?? new AnimalEntity(a, this.world, this.scene, { pickedColors: () => this.profile.tackColors });
     if (near) {
       e.position.set(near.x + (Math.random() - 0.5) * 3, 0, near.z + (Math.random() - 0.5) * 3);
       this.world.resolveCollisions(e.position);
@@ -1698,7 +1725,7 @@ export class Game {
     horseView.frame++; // (une image : les chevaux dessinés à la précédente sont vus pour tous ses pas)
     if (!this.running) {
       this.idleAcc = (this.idleAcc ?? IDLE_FRAME_S) + dt;
-      if (this.idleAcc < IDLE_FRAME_S) return;
+      if (this.idleAcc < IDLE_FRAME_S || this.ahead.isWorking) return; // (la ferme se prépare derrière l'accueil)
       this.idleAcc = 0;
       this.renderer.render(this.scene, this.camera);
       return;
@@ -1760,6 +1787,7 @@ export class Game {
       this.tickRide(mgmt ? 0 : wdt); // 🏇 ta balade
       this.headgear.update(wdt); // 🤠 chapeau ou casque
       for (const e of entities) e.update(wdt, ctx);
+      this.starters.update(wdt, ctx); // 🐴
       this.player.lateUpdate?.(mgmt ? 0 : wdt); // le cavalier suit le cheval qu'on vient d'animer
       if (i === 0) this.ui.updatePostBtn?.(); // ⬆️ le cercle du trot enlevé, au rythme des foulées
       if (i === 0) this.ui.updateGaitPad?.(); // (boutons d'allure : montrés ou cachés, allure allumée — très léger)
@@ -2050,6 +2078,7 @@ export class Game {
     if (this.dogTrainer.onTap(this.raycaster, paused)) return; // un maître en visite (éducateur canin)
     if (this.clients.onTap(this.raycaster)) return; // un visiteur (client) : on va lui parler
     if (this.petMarket.onTap(this.raycaster)) return; // 🛍️ un article de la grande animalerie
+    if (this.starters.onTap(this.raycaster)) return; // 🐴 un des trois chevaux du début : on le choisit
     if (this.shelterPets.onTap(this.raycaster) || this.shopPets.onTap(this.raycaster)) return; // un pensionnaire du refuge, dans son box : sa fiche d'adoption
     const roots = [...this.entities.values()].filter((e) => !e.ridden && !e.inside && !e.bagged).map((e) => e.root); // (🎒 sur son dos, il prenait les touchers d'à côté)
     const hitA = this.raycaster.intersectObjects(roots, true).find((h) => !h.object.isSprite || h.object === h.object.parent?.userData?.entity?.label);
@@ -3289,13 +3318,14 @@ export class Game {
     if (candidate.adoptKey) this.profile.adoptedKeys.push(candidate.adoptKey);
     delete a.adoptKey;
     this.profile.animals.push(a);
+    if (a.species === 'horse') delete this.profile.starter; // (le premier cheval est choisi : src/sim/starterHorses.js)
     addStat(this.profile, 'adopted');
     this.remember(a, 'arrived');
     this.xp('adopt');
     // Le premier cheval reçoit tout de suite le licol offert (à sa taille : un poney ou un cheval de trait aussi ; sa
     // selle et son filet l'attendent à la sellerie), le premier chien son collier et sa laisse (src/sim/gear.js).
     starterTack(this.profile, a, { home: this.isHome });
-    const door = this.world.interactables.find((i) => i.kind === from) ?? this.world.interactables.find((i) => i.kind === 'refuge');
+    const door = a.pos ? null : this.world.interactables.find((i) => i.kind === from) ?? this.world.interactables.find((i) => i.kind === 'refuge');
     const e = this.spawnEntity(a, door);
     e.emit('❤️', 5);
     this.ui.toast(t('adopted', { name: a.name, g: a.sex }));

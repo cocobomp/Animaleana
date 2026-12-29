@@ -175,6 +175,11 @@ export function setStableExt(ext) {
  * fermés), ceux de la petite ville quand on y est ; ailleurs, aucun. Appelé par World.build() et buildTown().
  */
 export function buildInteriors(world, group, isHome) {
+  for (const _ of interiorSteps(world, group, isHome));
+}
+
+/** La même chose, un bâtiment à la fois (World.buildSteps). */
+export function* interiorSteps(world, group, isHome) {
   world.interiors = {};
   world.camVolumes = [];
   world.cutaway = null;
@@ -185,7 +190,9 @@ export function buildInteriors(world, group, isHome) {
   for (const [id, def] of Object.entries(DEFS)) {
     if (!!def.town !== isTown) continue;
     if (!corePresent(id)) continue; // (ferme sans chevaux : pas d'écurie ; sans chien, chat ni lapin : pas de maison des animaux)
+    yield;
     const model = MODELS[id]();
+    yield;
     const b = {
       id,
       ...def,

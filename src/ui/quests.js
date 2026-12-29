@@ -13,6 +13,7 @@ import { h } from './dom.js';
 import { t } from '../i18n.js';
 import { OBJECTIVES, objectiveParams } from '../sim/objectives.js';
 import { isSandbox } from '../sim/profile.js';
+import { isChoosingFirst } from '../sim/starterHorses.js';
 import { questGuide, followBlock } from '../sim/tutorial.js';
 import {
   storyView, joinedQuests, otherQuests, doneQuests, MAX_JOINED, STORY, resumeMode, asideQuests, trackerQuest, activeQuests,
@@ -51,6 +52,7 @@ export const feedIcon = (a) => (a ? `${a.species === 'horse' ? '🌾' : '🍖'} 
 export function hintText(p, id, a = null) {
   const g = questGuide(id, p);
   if (!g) return '';
+  if (g.first && isChoosingFirst(p)) return t('quest_hint_first_yard');
   return t(g.first ? `quest_hint_first_${g.first}` : `quest_hint_${id}`, { icon: feedIcon(a) });
 }
 

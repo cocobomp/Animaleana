@@ -473,6 +473,16 @@ export function openAnimals(ui) {
 /** Petit mot pour les enfants tant que toutes les espèces ne sont pas proposées (OFFERED_SPECIES). */
 const moreSoonNote = () => (allOffered() ? null : h('p', { class: 'note more-soon' }, t('moreSoon')));
 
+/** Son portrait, et le nom qu'on lui donne ; null si on renonce. */
+const askName = (ui, a) => ui.prompt(t('chooseName'), suggestedName(ui.game.profile, a.name),
+  animalCard(a, animalThumbSpec(a) ? animalPic(ui.game, a, 96, 72) : null));
+
+/** Un des trois chevaux du début (src/game/StarterHorses.js) : on le choisit et on lui donne un nom. */
+export async function chooseStarter(ui, a) {
+  const name = await askName(ui, a);
+  return name === null ? null : ui.game.starters.choose(a, name);
+}
+
 /**
  * La fiche d'adoption : l'animal, et le nom qu'on lui donne. Du bureau du refuge (la liste) ou de son box (on le
  * touche : src/game/ShelterPets.js). Renvoie l'animal adopté, ou null.
@@ -486,7 +496,7 @@ export async function adoptWithName(ui, a) {
     ui.toast(why, 4000);
     return null;
   }
-  const name = await ui.prompt(t('chooseName'), suggestedName(g.profile, a.name), animalCard(a, animalThumbSpec(a) ? animalPic(g, a, 96, 72) : null));
+  const name = await askName(ui, a);
   if (name === null) return null;
   const adopted = g.adopt(a, name);
   ui.renderPanel();

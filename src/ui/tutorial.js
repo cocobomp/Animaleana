@@ -292,6 +292,7 @@ export class Tutorial {
     const panel = this.ui.panelEl;
     return {
       moved,
+      hasStarters: g.starters.isWaiting, // 🐴 trois chevaux attendent dans la cour
       refugeOpen: !!adopt?.enabled,
       animals: g.profile.animals.length,
       full: a ? { hunger: a.needs.hunger >= 96, affection: a.needs.affection >= 96 } : {},
@@ -362,12 +363,17 @@ export class Tutorial {
 
   // ------------------------------------------------------------ bulle du guide
 
+  /** 🐴 Trois chevaux dans la cour : on en touche un, sans passer par le refuge. */
+  isChoosingFirst(step) {
+    return step.id === 'adopt' && this.game.starters.isWaiting;
+  }
+
   stepText(step) {
     const a = this.animal();
     const params = { name: this.profile.name, animal: a?.name ?? '', g: a?.sex, icon: a?.species === 'horse' ? '🌾' : '🍖' }; // (icon : son bouton Nourrir)
     // (sur ordinateur, marcher : « utilise les touches Z Q S D », les lettres de ce clavier)
     if (step.id === 'move') return t(isTouch() ? touchMoveKey(this.ui) : 'tuto_move', { ...params, keys: moveKeys() });
-    return t(tutoKey(`tuto_${step.id}`), params);
+    return t(this.isChoosingFirst(step) ? 'tuto_adopt_yard' : tutoKey(`tuto_${step.id}`), params);
   }
 
   /** Une étape de quête suivie (« Touche 🌾 Nourrir » : le bouton de l'animal qu'on vient de toucher, comme stepText). */
@@ -388,7 +394,7 @@ export class Tutorial {
     // 📱 Téléphone : une seule phrase dans la bulle ; il ne reste que l'aide qui débloque (plus haut) et le mot de la fin.
     if (short && step.id !== 'end') return '';
     if (step.id === 'move') return isTouch() ? t('tuto_move_touch_hint') : t('tuto_move_hint', { shift: keyLabel('ShiftLeft') });
-    const key = tutoKey(`tuto_${step.id}_hint`);
+    const key = this.isChoosingFirst(step) ? 'tuto_adopt_yard_hint' : tutoKey(`tuto_${step.id}_hint`);
     return t(key, params) === key ? '' : t(key, params);
   }
 
@@ -482,6 +488,7 @@ export class Tutorial {
     if (!spec) return {};
     // (le menu ouvert : la fonction cherchée y est rangée ; une autre fenêtre : son bouton principal)
     if (ui.modalOpen) return { el: (spec.type === 'hud' && ui.modal.querySelector(`.more-sheet [data-id="${spec.id}"]`)) || ui.modal.querySelector('button.primary') };
+    if (g.starters.isWaiting && (spec.type === 'adopt' || spec.id === 'refuge')) return this.resolveStarter();
     switch (spec.type) {
       case 'hud': {
         // Une fenêtre est ouverte : on la ferme d'abord (elle peut cacher les boutons du haut).
@@ -560,6 +567,13 @@ export class Tutorial {
       }
       default: return {};
     }
+  }
+
+  /** 🐴 Les trois chevaux du début : le plus proche. */
+  resolveStarter() {
+    const e = this.game.starters.nearest();
+    if (this.ui.panel) return { el: this.closeBtn(), why: 'close', world: e, key: `s-${e.data.id}` };
+    return { world: e, key: `s-${e.data.id}`, onEdgeTap: () => this.game.starters.walkTo(e) };
   }
 
   resolveBuilding(kind) {

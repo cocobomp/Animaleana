@@ -537,7 +537,9 @@ galops, trots enlevés, troncs sautés, sans-faute, balades, appels, journées p
   premier concours ; « Quoi de neuf » la signale aux parties qui l'avaient déjà fini) : l'appeler (de loin, depuis sa
   fiche), le trot enlevé, trois journées parfaites, le Galop 2, trois troncs sautés, le cross, et le Galop 3 (la
   pratique qui reste se lit dans le panneau des Galops). Les soins d'un cheval se comptent à part (un chien caressé ne fait pas avancer l'histoire du
-  cheval). Le tutoriel montre d'abord la carte d'un cheval au refuge. Les quêtes des autres animaux (un tour, un
+  cheval). Une nouvelle partie se commence en un écran (son prénom, `src/ui/quickStart.js` ; « Tout choisir moi-même » garde
+  les écrans d'avant) et **trois chevaux attendent dans la cour** (un doré, un bai, un clair, adultes, `src/sim/starterHorses.js`) :
+  on en touche un, on lui donne un nom, les deux autres repartent. La ferme se bâtit pendant l'accueil (`src/game/farmAhead.js`). Les quêtes des autres animaux (un tour, un
   spectacle, un métier, un premier client…) sont des quêtes secondaires ; une ancienne partie qui a déjà un cheval
   finit tout de suite le premier chapitre. Un chapitre trop dur se **passe pour l'instant** (le suivant arrive) et se
   **reprend** plus tard depuis le journal : il redevient le chapitre en cours s'il vient avant, sinon il va dans « Mes

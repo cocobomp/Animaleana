@@ -29,13 +29,13 @@ export const TUTORIAL_STEPS = [
   { id: 'move', emoji: '👣', done: (c) => c.moved >= 3 },
   {
     id: 'refuge', emoji: '🐾', target: { type: 'building', id: 'refuge' },
-    skip: (c) => c.animals > 0 || noAdoption(),
+    skip: (c) => c.animals > 0 || c.hasStarters || noAdoption(),
     done: (c) => c.seen.has('building:refuge') || c.seen.has('panel:adoption'),
   },
   {
     // Le refuge ouvre à 9 h : on apprend le bouton ⏩ pour attendre.
     id: 'wait', emoji: '⏩', target: { type: 'hud', id: 'timeFast' },
-    skip: (c) => c.animals > 0 || c.refugeOpen || noAdoption(),
+    skip: (c) => c.animals > 0 || c.hasStarters || c.refugeOpen || noAdoption(),
     done: (c) => c.refugeOpen,
   },
   {

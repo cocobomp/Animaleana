@@ -21,11 +21,18 @@ import { difficultyCards } from './difficulty.js'; // 🌱 Facile / 🔥 Hardcor
 import { chooseFarm } from './farmPicker.js'; // « Ta ferme » : les élevages
 import { playProfile } from './playProfile.js'; // ▶️ le voile « La ferme se prépare… », puis la partie
 import { startFarm } from '../sim/farmKinds.js';
+import { draftFarm, quickStart } from './quickStart.js'; // ▶️ une nouvelle partie en un écran
 
 export { showAvatarEditor };
 
 let stopCloudWatch = null; // un seul abonnement aux changements du compte, même si l'écran est rouvert
 let lastReport = null; // dernier résultat de synchro déjà annoncé (pas répété quand l'écran est rouvert)
+
+/** 🌅 La partie qu'on va sans doute ouvrir se bâtit pendant qu'on lit l'accueil : la dernière jouée, sinon une nouvelle. */
+function prepareLikely(ui) {
+  const last = listProfiles().find((p) => !p.backup);
+  ui.game.ahead?.prepare((last && loadProfile(last.id)) ?? draftFarm());
+}
 
 export function showProfiles(ui) {
   const render = () => {
@@ -40,7 +47,7 @@ export function showProfiles(ui) {
           class: 'profile-play',
           onClick: () => {
             const prof = loadProfile(p.id);
-            if (prof) playProfile(ui, prof);
+            if (prof) playProfile(ui, ui.game.ahead?.partyLike(prof) ?? prof); // (sa ferme est peut-être déjà bâtie)
             else openUnreadable(ui, p); // partie abîmée ou disparue : le dire, et proposer de la restaurer d'un fichier
           },
         }, h('b', {}, link === 'mine' ? h('span', { class: 'cloud-mark', title: t('cloud_inAccount'), 'aria-label': t('cloud_inAccount') }, '☁️ ') : null, p.name),
@@ -81,7 +88,7 @@ export function showProfiles(ui) {
       h('p', { class: 'tagline' }, t('tagline')),
       profiles.length ? h('h2', {}, t('home_parties')) : null,
       h('div', { class: 'profiles' }, list),
-      h('button', { class: profiles.length ? 'big' : 'primary big', onClick: () => newProfile(ui, render) }, `➕ ${t('newProfile')}`),
+      h('button', { class: profiles.length ? 'big' : 'primary big', onClick: () => quickStart(ui, { back: render, chooseAll: (name) => newProfile(ui, render, name) }) }, `➕ ${t('newProfile')}`),
       h('details', { class: 'home-more', open: moreOpen },
         h('summary', {}, t('home_more')),
         // Compte Google facultatif : sans compte on joue en invité (parties sur l'appareil).
@@ -120,6 +127,7 @@ export function showProfiles(ui) {
   };
   render();
   ui.screen.scrollTop = 0;
+  prepareLikely(ui);
   // Connexion, synchro : l'écran se redessine tant qu'il est affiché (parties récupérées comprises).
   stopCloudWatch?.();
   stopCloudWatch = onCloudChange((state) => {
@@ -135,12 +143,12 @@ export function showProfiles(ui) {
   });
 }
 
-function newProfile(ui, back) {
+function newProfile(ui, back, typed = '') {
   let mode = 'sandbox';
   const diff = { difficulty: 'easy' }; // 🌱 Facile / 🔥 Hardcore (src/ui/difficulty.js)
   // Prénom de l'enfant : majuscule au début, pas de correction ni de suggestions ; Entrée = « Créer » (go).
   const name = h('input', {
-    type: 'text', maxlength: 16, placeholder: t('profileName'),
+    type: 'text', maxlength: 16, value: typed, placeholder: t('profileName'),
     enterkeyhint: 'go', autocapitalize: 'words', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false',
   });
   const modes = h('div', { class: 'modes' });

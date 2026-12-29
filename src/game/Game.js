@@ -910,10 +910,12 @@ export class Game {
     this.warming = token;
     const done = () => {
       if (this.warming !== token) return void cover.close();
+      this.isVeiled = true; // (rien d'autre à la carte graphique avant que cette image se voie)
       try {
         this.openFarm();
       } finally {
         whenImageIsReady(this.renderer.getContext(), () => {
+          this.isVeiled = false;
           cover.close();
           this.ui.nextToast?.(); // (les messages qui attendaient le départ du voile)
         });
@@ -1737,7 +1739,7 @@ export class Game {
       return;
     }
     const wasPreparing = this.isPreparing;
-    this.isPreparing = this.later?.frame(dt);
+    this.isPreparing = this.isVeiled || this.later?.frame(dt);
     // 📱 Qualité haute dans l'appli, trop lente : moins de pixels et plus d'ombres pour cette partie (et les suivantes
     // après plusieurs parties lentes de suite).
     if (this.pixelBudget) this.measureHigh(dt);

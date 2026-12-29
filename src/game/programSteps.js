@@ -5,7 +5,7 @@
 
 import { asObject, planOpening } from './openingPlan.js';
 
-const IN_FLIGHT = 3; // (un quart de seconde chacun : de quoi l'occuper pendant que la page bâtit un morceau)
+const IN_FLIGHT = 6; // (un quart de seconde chacun : de quoi l'occuper pendant que la page bâtit un gros morceau)
 const LOST_MS = 4000; // (un repère qui ne passe jamais : on continue quand même)
 
 const materialsOf = (o) => [o.material].flat().filter(Boolean);

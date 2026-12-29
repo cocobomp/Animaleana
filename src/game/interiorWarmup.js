@@ -19,7 +19,7 @@ export class InteriorWarmup {
   /** Une image : avance la préparation du bâtiment tout proche. rooms : les bâtiments ; inside : celui où l'on est. */
   update(rooms, inside) {
     const { game } = this;
-    if (typeof game.renderer?.initTexture !== 'function') return;
+    if (game.isVeiled || typeof game.renderer?.initTexture !== 'function') return;
     if (this.jobs.length === 0) {
       if (inside || !isFurnitureHere()) return;
       const next = rooms.find((b) => !b.isWarm && game.interiors.isClose(b));

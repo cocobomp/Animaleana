@@ -11,6 +11,7 @@ import { PLACES } from '../sim/places.js';
 import { createProfile, saveProfile } from '../sim/profile.js';
 import { h } from './dom.js';
 import { playProfile } from './playProfile.js';
+import { playerNameField } from './playerName.js';
 import { focusField } from './viewport.js';
 
 const HOME = 'maison';
@@ -18,6 +19,7 @@ const NAME_MAX = 16;
 const MINUTES = 60;
 
 let draft = null; // la partie qui attend son prénom
+let starting = false; // une partie part (deux touchers de suite, Entrée gardée : une seule partie, pas deux)
 
 /** La prochaine partie, toujours la même tant qu'elle n'a pas commencé. */
 export function draftFarm() {
@@ -28,13 +30,21 @@ export function draftFarm() {
 }
 
 function begin(ui, name) {
-  const profile = draftFarm();
-  draft = null;
-  const now = Date.now();
-  Object.assign(profile, { name, createdAt: now, updatedAt: now });
-  saveProfile(profile);
-  linkNewParty(profile.id); // créée pendant qu'on est connecté : elle va dans ce compte
-  return playProfile(ui, profile);
+  if (starting) return Promise.resolve();
+  starting = true;
+  try {
+    const profile = draftFarm();
+    draft = null;
+    const now = Date.now();
+    Object.assign(profile, { name, createdAt: now, updatedAt: now });
+    saveProfile(profile);
+    linkNewParty(profile.id); // créée pendant qu'on est connecté : elle va dans ce compte
+    // (le verrou de playProfile vient trop tard : la partie était déjà enregistrée, une de plus à chaque fois)
+    return playProfile(ui, profile).finally(() => { starting = false; });
+  } catch (err) {
+    starting = false;
+    throw err;
+  }
 }
 
 /** o : { back() : retour à l'accueil, chooseAll(prénom) : tout choisir soi-même }. */
@@ -45,21 +55,23 @@ export function quickStart(ui, { back, chooseAll }) {
     type: 'text', maxlength: NAME_MAX, placeholder: t('profileName'),
     enterkeyhint: 'go', autocapitalize: 'words', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false',
   });
+  const field = playerNameField(name);
   const go = () => {
     const typed = name.value.trim();
     if (typed) begin(ui, typed);
-    else name.focus();
+    else field.nudge(); // (rien d'écrit : un mot gentil, et non plus un bouton qui ne fait rien)
   };
   name.addEventListener('keydown', (e) => {
     if (e.isComposing || !['Enter', 'Escape'].includes(e.key)) return;
     e.preventDefault();
+    if (e.repeat) return; // (touche gardée enfoncée : elle ne compte qu'une fois)
     if (e.key === 'Enter') go();
     else back();
   });
   ui.screen.replaceChildren(h('div', { class: 'menu quick-start enter' },
     h('h1', {}, t('newProfile')),
     h('p', { class: 'tagline' }, t('qs_help')),
-    h('label', { class: 'field' }, h('span', {}, t('profileName')), name),
+    field.el,
     h('div', { class: 'row end' },
       h('button', { 'data-escape': true, onClick: back }, t('cancel')),
       h('button', { class: 'primary', onClick: go }, t('qs_go'))),

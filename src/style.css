@@ -153,6 +153,17 @@ h3 { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.04em;
 .warn { background: #f7e3de; color: #8b2b22; padding: 8px 12px; border-radius: 10px; }
 .field { display: grid; gap: 8px; margin: 12px 0; }
 .field span { font-weight: 600; }
+/* ✏️ Le prénom d'une nouvelle partie (src/ui/playerName.js) : le champ, un dé 🎲 à côté, un mot gentil dessous. */
+.name-row { display: flex; gap: 8px; align-items: flex-end; margin: 12px 0; } /* (la marge du champ, ici : elle se fond dans celles d'à côté, comme avant) */
+.name-row .field { flex: 1; min-width: 0; margin: 0; }
+.name-dice { flex-shrink: 0; width: 52px; min-height: 48px; padding: 0; font-size: var(--fs-lg); }
+.name-dice.roll { animation: name-roll 0.3s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.name-hint { margin: -4px 0 8px; color: #8b2b22; font-weight: 600; }
+.name-hint:empty { margin: 0; } /* (jamais caché : la zone annoncée doit rester là pour les lecteurs d'écran) */
+input.shake { animation: name-shake 0.4s ease-in-out; }
+@keyframes name-roll { 0% { transform: rotate(0); } 60% { transform: rotate(200deg) scale(1.15); } 100% { transform: rotate(360deg); } }
+@keyframes name-shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } 90% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .name-dice.roll, input.shake { animation: none; } }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 0; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--primary); }
 

@@ -32,6 +32,16 @@ describe('⭐ la carte d\'un niveau de plus', () => {
     expect(all.some((el) => el?.tagName?.toLowerCase() === 'ul')).toBe(false);
   });
 
+  it('le bouton est dans le pied collé en bas (petit téléphone : la liste défile dessous, « Super ! » reste visible)', () => {
+    const { all } = card(6, Object.keys(UNLOCKS).slice(0, 4).map((key) => ({ key, name: key })));
+    const foot = all.find((el) => el?.classList?.contains('lv-foot'));
+    expect(foot).toBeTruthy();
+    expect(foot.children.map((el) => el.classList.contains('lv-ok'))).toEqual([true]);
+    // (le dernier élément de la carte : rien ne passe sous le pied)
+    const text = all.find((el) => el?.classList?.contains('lv-text'));
+    expect(text.children.at(-1)).toBe(foot);
+  });
+
   it('chaque chose débloquée a son nom ; une construction ou un équipement a sa photo, une aide son dessin', () => {
     for (const key of Object.keys(UNLOCKS)) {
       const { all } = card(5, [{ key, name: `nom ${key}` }]);

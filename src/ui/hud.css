@@ -115,6 +115,12 @@ body.riding .hud-btn:not(.more) { display: none; }
 .modal-box .more-sheet .big-action { min-height: 56px; border-radius: var(--r-md); }
 .more-sheet .ba-icon { font-size: var(--fs-lg); }
 .more-sheet .ba-text b { font-weight: 600; }
+/* Petit téléphone (320 à 380 px de large) : l'icône au-dessus du mot, comme les tuiles d'un animal. À côté, il restait
+   60 px pour le mot : « Construire », « Vue d'ensemble », « Activities » se coupaient au milieu. */
+@media (max-width: 380px) {
+  .modal-box .more-sheet:not(.desk) .big-action { flex-direction: column; justify-content: center; gap: 4px; padding: 8px; text-align: center; }
+  .more-sheet:not(.desk) .ba-text { justify-items: center; }
+}
 @media (max-height: 480px) {
   .modal-box .action-sheet.more-sheet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .modal-box:has(> .more-sheet) { width: min(720px, 100%); }

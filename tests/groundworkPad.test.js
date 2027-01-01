@@ -1,5 +1,6 @@
 // Les boutons du travail à pied (src/ui/groundworkPad.js) : très peu à la fois, et celui qui respire mène toujours
 // l'exercice au bout, sans jamais défaire ce que le cheval est en train de faire.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { EXERCISES, exercise } from '../src/sim/groundwork.js';
@@ -45,5 +46,14 @@ describe('le bouton qui respire', () => {
     expect(at('free', { mode: 'near', gait: 'halt' })).toBe('free');
     expect(at('free', { mode: 'near', gait: 'halt', isFree: true })).toBe('faster');
     expect(at('joinup', { mode: 'near', gait: 'halt', isFree: true })).toBe('join');
+  });
+});
+
+describe('le bouton « Travail à pied »', () => {
+  it('ne passe pas devant un soin, une fenêtre, un panneau ou l\'examen du vétérinaire', () => {
+    const css = readFileSync(new URL('../src/ui/groundwork.css', import.meta.url), 'utf8');
+    const rule = css.match(/:is\(([^)]*)\)\s*\.gw-start\s*\{\s*display:\s*none;?\s*\}/);
+    expect(rule).not.toBeNull();
+    for (const mode of ['.mg-open', '.modal-open', '.panel-open', '.vx-open']) expect(rule[1]).toContain(mode);
   });
 });

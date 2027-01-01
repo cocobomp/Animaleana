@@ -359,6 +359,11 @@ div.vs-lesson { background: #fff; border: 1px solid var(--line); }
   .vs-lesson-body { padding: 0 12px 12px; }
   .vs-steps { padding: 0 12px 8px; }
 }
+/* (téléphone peu haut : la scène en 4:3 prenait tant de place que « Faire le diagnostic » sortait de l'écran ; elle
+   garde ici 38 % de la hauteur, le carnet et le bouton restent visibles) */
+@media (max-width: 640px) and (max-height: 700px) {
+  .vx-stage { aspect-ratio: auto; height: 38vh; }
+}
 
 /* ---- les entrées vers l'école : clinique (src/ui/panels.js) et carte du métier (src/ui/careers.js) */
 .vs-open { margin-top: 12px; width: 100%; min-height: 48px; font-weight: 700; }

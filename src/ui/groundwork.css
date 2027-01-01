@@ -20,6 +20,9 @@
 }
 .gw-start:focus-visible .gw-start-ico, .gw-btn:focus-visible, .gw-exit:focus-visible, .gw-goal-btn:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
 @keyframes gw-pop { from { transform: scale(.5); opacity: 0; } }
+/* Posé sur la page, il passait devant un soin, une fenêtre, un panneau ou l'examen du vétérinaire (on mène un cheval
+   en main, puis on le brosse) : caché tant qu'ils sont ouverts, comme la pastille des bébés (babies.css). */
+:is(.mg-open, .modal-open, .panel-open, .vx-open) .gw-start { display: none; }
 
 /* Le but, en une ligne */
 .gw-top {

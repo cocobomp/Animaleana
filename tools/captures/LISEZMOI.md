@@ -35,3 +35,37 @@ Relancer un groupe ne remplace que ses mesures. Sortie 1 si une passe a raté.
 - La neige tient au sol avec le temps : au début de la partie, il neige sur un sol encore nu.
 - En headless, le clavier paraît anglais (WASD) : ce n'est pas un défaut du jeu.
 - Playwright et Chromium viennent d'ailleurs sur ce Mac : `PLAYWRIGHT_CORE` et `CHROMIUM` changent leurs chemins.
+
+## Les captures des stores (`stores.mjs`)
+
+Les 48 images de `store/captures` (6 scènes, 4 appareils, français et anglais), prises dans la version appli du jeu.
+Voir [`store/LISEZMOI.md`](../../store/LISEZMOI.md) pour les scènes et où envoyer les images.
+
+```bash
+npm run build:native
+```
+
+```bash
+node tools/captures/stores.mjs                                              # tout (48 images)
+node tools/captures/stores.mjs --appareils iphone --langues fr --scenes 4    # une seule image
+node tools/captures/stores.mjs --apercu --sortie /tmp/essai                  # aperçu rapide, pas aux tailles des stores
+```
+
+| Option | Valeurs (par défaut : tout) |
+|---|---|
+| `--sortie` | dossier des images (`store/captures`) ; elles vont dans `fr/` et `en/` |
+| `--appareils` | `iphone` (1320 × 2868), `ipad` (2064 × 2752), `android` (1080 × 1920), `tablet` (1600 × 2560) |
+| `--langues` | `fr`, `en` |
+| `--scenes` | `1` à `6` |
+| `--port` | `5392` : le petit serveur de `dist-native` |
+| `--apercu` | densité 1 : bien plus rapide, pour régler une scène |
+
+À savoir :
+- La partie de test est celle des captures (`partie.mjs`), sans visiteurs de balade ni métier proposé, avec un licol
+  pour Maya (menée en main dans la scène 01).
+- Les scènes 01, 04 et 06 figent le temps du jeu au bon moment et placent la caméra elles-mêmes (`capture.figer`,
+  `capture.cadrer` dans la page). Les messages du haut et les noms au-dessus des animaux sont cachés.
+- Sans carte graphique (Linux), Chromium dessine avec SwiftShader : environ une image toutes les deux secondes. Les
+  48 images y ont pris 30 min, en 4 lancements à la fois (un `--port` et des `--appareils` différents chacun).
+  `PLAYWRIGHT_CORE` et `CHROMIUM` donnent les chemins, comme pour `capturer.mjs`.
+- `SUIVI=1` écrit chaque étape avec l'état du jeu : utile quand une scène ne s'ouvre pas.

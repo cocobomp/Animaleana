@@ -5,6 +5,7 @@
 // Un lien peut avoir été écrit par n'importe qui : openVisit() ne garde que des valeurs simples et connues.
 // Logique pure (tests/visitLink.test.js) ; l'écran : src/ui/visit.js.
 
+import { ROBE_KEYS } from './baseLook.js';
 import { STRUCTURES } from './construction.js';
 import { isCross } from './crossBreed.js';
 import { EQUIPMENT } from './farm.js';
@@ -117,6 +118,16 @@ export function linkLook(look) {
   if (out.marks) out.marks = cleanMarks(out.marks);
   if (out.robes && !(isCross(out) && out.robes.length === 2 && out.robes.every(isObject))) delete out.robes;
   return out;
+}
+
+/**
+ * L'apparence que voit le visiteur : celle du lien, complétée par base (une apparence neuve de l'espèce) pour ce qui lui
+ * manque. Si le lien a une robe, toute la robe vient de lui : les détails d'une autre robe tirée au hasard (pommelé,
+ * gris…) ne s'y ajoutent pas.
+ */
+export function guestLook(base, look) {
+  const kept = Number.isFinite(look.coat) ? Object.fromEntries(Object.entries(base).filter(([k]) => !ROBE_KEYS.includes(k))) : base;
+  return { ...kept, ...look };
 }
 
 /** Un animal du lien, complet comme un animal de la partie ; null s'il n'existe pas dans le jeu. */

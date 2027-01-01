@@ -6,7 +6,7 @@
 import { t } from '../i18n.js';
 import { APP } from '../native/platform.js';
 import { createAnimal } from '../sim/animal.js';
-import { canVisit, openVisit, VISIT_HASH, visitHash } from '../sim/visitLink.js';
+import { canVisit, guestLook, openVisit, VISIT_HASH, visitHash } from '../sim/visitLink.js';
 import { h } from './dom.js';
 import { speciesName } from './names.js';
 import { playProfile } from './playProfile.js';
@@ -23,7 +23,7 @@ export const isVisitLink = (loc = globalThis.location) => !!loc?.hash?.startsWit
 export function guestAnimal(card) {
   const { species, breed, sex, ageDays, location } = card;
   const base = createAnimal({ species, breed: breed === 'mix' ? undefined : breed, sex, ageDays, location, name: '' });
-  return { ...base, name: speciesName(base), ...card, look: { ...base.look, ...card.look } };
+  return { ...base, name: speciesName(base), ...card, look: guestLook(base.look, card.look) };
 }
 
 /** L'adresse redevient celle du jeu : recharger la page n'ouvre plus la visite. */

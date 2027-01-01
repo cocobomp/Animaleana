@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { createAnimal } from '../src/sim/animal.js';
+import { resolveLook } from '../src/sim/baseLook.js';
 import { build } from '../src/sim/construction.js';
 import { startFarm } from '../src/sim/farmKinds.js';
 import { newCrossLook } from '../src/sim/crossLook.js';
 import { cleanMarks } from '../src/sim/ownMarks.js';
 import { createProfile } from '../src/sim/profile.js';
 import { mulberry32 } from '../src/sim/rng.js';
-import { farmCard, linkLook, openVisit, VISIT_HASH, visitHash } from '../src/sim/visitLink.js';
+import { farmCard, guestLook, linkLook, openVisit, VISIT_HASH, visitHash } from '../src/sim/visitLink.js';
 
 const keep = (a) => a;
 
@@ -58,6 +59,23 @@ describe('le lien de visite', () => {
     expect(dog.look.robes).toEqual(cross.robes);
     expect(dog.look.colorName).toEqual(cross.colorName);
     expect(guest.animals.find((a) => a.breed === 'haflinger').look.marks).toEqual(marks);
+  });
+
+  it('chez le visiteur, la robe vient toute du lien : rien d\'une autre robe tirée au hasard ne s\'y ajoute', async () => {
+    const p = farm();
+    const shire = createAnimal({ species: 'horse', breed: 'shire', colorIndex: 0, seed: 4 });
+    const cross = newCrossLook('dog', ['border_collie', 'labrador'], { rng: mulberry32(3) });
+    p.animals.push(shire, createAnimal({ species: 'dog', cross, seed: cross.seed }));
+    const guest = await openVisit(await visitHash(p), keep);
+    const sent = (a) => JSON.parse(JSON.stringify(a.look, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v)));
+    // (la base du visiteur : une robe pommelée, pour le Shire ; une autre race, pour le croisé)
+    const dappled = { ...resolveLook('horse', 'shire', 2), seed: 1 };
+    expect(dappled.dapple).toBeDefined();
+    expect(guestLook(dappled, guest.animals.find((a) => a.breed === 'shire').look)).toEqual(sent(shire));
+    const dog = guest.animals.find((a) => a.species === 'dog');
+    expect(guestLook(resolveLook('dog', 'berger_allemand', 0), dog.look)).toEqual(sent(p.animals.at(-1)));
+    // (une apparence sans robe garde celle de la base)
+    expect(guestLook(dappled, { seed: 9 })).toEqual({ ...dappled, seed: 9 });
   });
 
   it('une apparence abîmée en route perd ses trous, pas l\'animal', () => {

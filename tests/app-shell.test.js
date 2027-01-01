@@ -829,12 +829,12 @@ describe('🤖 projet Android', () => {
     expect(manifest).toMatch(/android:label="@string\/app_name"/);
   });
 
-  it('le nom « La ferme à Madichelle », la version 1.0.0 (5), targetSdk 36', () => {
+  it('le nom « La ferme à Madichelle », la version 1.0.0 (6), targetSdk 36', () => {
     const strings = read('android/app/src/main/res/values/strings.xml');
     expect(strings).toMatch(/<string name="app_name">La ferme à Madichelle<\/string>/);
     expect(strings).toMatch(/<string name="title_activity_main">La ferme à Madichelle<\/string>/);
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toMatch(/versionCode 5\n/);
+    expect(gradle).toMatch(/versionCode 6\n/);
     expect(gradle).toMatch(/versionName "1\.0\.0"/);
     expect(read('android/variables.gradle')).toMatch(/targetSdkVersion = 36/);
   });
@@ -893,7 +893,7 @@ describe('🍎 projet iOS', () => {
     expect(read('node_modules/@capacitor/filesystem/ios/Sources/FilesystemPlugin/IONFileStructures+Converters.swift')).toMatch(/modificationDateTimestamp/);
   });
 
-  it('projet Xcode : PrivacyInfo dans les ressources de l\'appli, version 1.0.0 (5), iOS 15, identifiants uniques', () => {
+  it('projet Xcode : PrivacyInfo dans les ressources de l\'appli, version 1.0.0 (6), iOS 16.4, identifiants uniques', () => {
     const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
     const ref = pbx.match(/\t\t([0-9A-F]{24}) \/\* PrivacyInfo\.xcprivacy \*\/ = \{isa = PBXFileReference;[^\n]*path = PrivacyInfo\.xcprivacy;/)[1];
     const build = pbx.match(new RegExp(`\\t\\t([0-9A-F]{24}) /\\* PrivacyInfo\\.xcprivacy in Resources \\*/ = \\{isa = PBXBuildFile; fileRef = ${ref} `))[1];
@@ -902,7 +902,7 @@ describe('🍎 projet iOS', () => {
     const group = pbx.match(/\/\* App \*\/ = \{\s*isa = PBXGroup;[\s\S]*?\);/)[0];
     expect(group).toContain(`${ref} /* PrivacyInfo.xcprivacy */`);
     expect(pbx.match(/MARKETING_VERSION = ([^;]+);/g)).toEqual(['MARKETING_VERSION = 1.0.0;', 'MARKETING_VERSION = 1.0.0;']);
-    expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 5;', 'CURRENT_PROJECT_VERSION = 5;']);
+    expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 6;', 'CURRENT_PROJECT_VERSION = 6;']);
     // iOS 16.4 au moins : le jeu s'en sert dès son chargement (recherches « lookbehind » (?<! ) des icônes et des noms de
     // croisements, roundRect des étiquettes des animaux). Plus bas, l'App Store l'installerait sur un appareil où il reste
     // bloqué sur l'écran de chargement. Capacitor, lui, demande 15.0 (une appli peut demander plus que ses modules).

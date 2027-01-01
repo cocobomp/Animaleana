@@ -46,7 +46,7 @@ import { horseDayView } from '../sim/horseDay.js'; // ☀️ la journée de ton 
 import { galopLevel, nextGalop, practiceOf, canTakeExam } from '../sim/galops.js'; // 🏅 les Galops
 import { albumView } from '../sim/horseFacts.js'; // 🃏 les cartes « Le savais-tu ? »
 import { earsOf } from '../sim/horseEars.js'; // 👂 ce que disent ses oreilles
-import { todayChallenge, challengeDef, CHALLENGE_REWARD } from '../sim/horseChallenge.js'; // 🎯 le défi du jour
+import { todayChallenge, challengeDef, challengeReward } from '../sim/horseChallenge.js'; // 🎯 le défi du jour
 import { dailyState, DAILY } from '../sim/dailyChallenges.js'; // 🎯 les défis du jour de la ferme et le coffre
 import { wellDoneToday, WELL_DONE } from '../sim/wellDone.js'; // ⭐ la prime du travail bien fait
 import { huntView } from '../sim/halloween.js'; // 🎃 la chasse aux citrouilles
@@ -738,7 +738,7 @@ function jobStreakCard(p, day, hour, jobs) {
 
 /**
  * 🎯 Les défis du jour (src/sim/dailyChallenges.js) : les défis de la ferme (⬜/✅, où tu en es, +10 🪙), le 🎁 coffre
- * surprise, et en lecture seule le défi de ton cheval (+30 🪙). Rien n'est tiré ici (dailyTick et challengeTick s'en
+ * surprise, et en lecture seule le défi de ton cheval (+30 🪙, +45 pour un défi d'expert). Rien n'est tiré ici (dailyTick et challengeTick s'en
  * chargent, avec leur annonce du matin) : pas encore tirés aujourd'hui, pas de ligne. Bac à sable : sans pièces.
  */
 function dailyCard(p, day, sandbox) {
@@ -758,7 +758,7 @@ function dailyCard(p, day, sandbox) {
   let horseRow = null;
   if (horse) {
     const have = Math.max(0, Math.min(horse.n, (p.stats?.[horse.stat] ?? 0) - (Number.isFinite(p.challenge.base) ? p.challenge.base : 0)));
-    horseRow = row(!!p.challenge.done || have >= horse.n, `🐴 ${t(`ch_${horse.id}`)}`, have, horse.n, CHALLENGE_REWARD.coins);
+    horseRow = row(!!p.challenge.done || have >= horse.n, `🐴 ${t(`ch_${horse.id}`)}`, have, horse.n, challengeReward(horse).coins);
   }
   return h('div', { class: `piggy-card daily ${opened ? 'ready' : ''}` },
     h('div', { class: 'piggy-main' }, h('b', {}, t('dc_title')), ...rows, chest, horseRow));

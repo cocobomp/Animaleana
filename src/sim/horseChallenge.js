@@ -2,18 +2,38 @@
 // des troncs seulement si tu as déjà galopé, le trot enlevé si tu as déjà sellé…). Réussi : des pièces et un peu de
 // lien avec ton cheval. Logique pure (tests/horseChallenge.test.js) ; le jeu : src/game/Game.js (challengeTick), la
 // fiche : src/ui/panels.js.
+// Les défis grandissent avec toi : cavalier confirmé (niveau 6 ou Galop 2 : ADVANCED), plus de « caresse-le 3 fois »
+// (les défis de débutant prennent leur retraite : retire) mais des défis d'expert (tier 'expert' : appels parfaits,
+// cross sans faute, reprise à 70 %…), un peu mieux payés. Rien d'autre de possible aujourd'hui (cheval boiteux, loin
+// de la maison) : on retombe sur les défis de débutant.
 //
 // Dans le profil (sauvegardé) : profile.challenge = { day, id, base (la statistique au début du jour), done }.
+
+import { levelOf } from './progress.js';
+import { galopLevel } from './galops.js';
+
+/** Cavalier confirmé : à partir de ce niveau (src/sim/progress.js) ou de ce Galop (src/sim/galops.js). */
+export const ADVANCED = { level: 6, galop: 2 };
+/** ctx.level, ctx.galop : voir riderCtx (absents : un débutant). */
+export const isAdvanced = (ctx = {}) => (ctx.level ?? 0) >= ADVANCED.level || (ctx.galop ?? 0) >= ADVANCED.galop;
+/** Où en est le cavalier, pour ctx : { level, galop } (sans rien changer au profil). */
+export const riderCtx = (profile) => ({
+  level: levelOf(profile?.xp ?? 0),
+  galop: profile?.galops && typeof profile.galops === 'object' ? galopLevel(profile) : 0,
+});
+/** Un défi de débutant : il prend sa retraite chez un cavalier confirmé. */
+const basic = (s, c) => isAdvanced(c);
 
 /**
  * stat : la statistique du profil qui compte ; n : combien de plus aujourd'hui ; ready : déjà possible pour toi ;
  * when : possible aujourd'hui, là où tu es (ctx : { hour, home (à ta ferme : les troncs y sont), canRide (un de tes
- * chevaux peut être monté : pas boiteux, pas malade…) } ; un champ absent ne bloque rien).
+ * chevaux peut être monté : pas boiteux, pas malade…), level, galop (riderCtx) } ; un champ absent ne bloque rien) ;
+ * retire(stats, ctx) : plus tiré (tu as grandi) ; tier 'expert' : seulement pour un cavalier confirmé (isAdvanced).
  */
 export const CHALLENGES = [
-  { id: 'pet3', icon: '❤️', stat: 'horse_pet', n: 3, ready: () => true },
-  { id: 'brush1', icon: '🧽', stat: 'horse_brush', n: 1, ready: () => true },
-  { id: 'treat2', icon: '🍎', stat: 'horse_treat', n: 2, ready: () => true },
+  { id: 'pet3', icon: '❤️', stat: 'horse_pet', n: 3, ready: () => true, retire: basic },
+  { id: 'brush1', icon: '🧽', stat: 'horse_brush', n: 1, ready: () => true, retire: basic },
+  { id: 'treat2', icon: '🍎', stat: 'horse_treat', n: 2, ready: () => true, retire: basic },
   { id: 'ride2', icon: '🏇', stat: 'rides', n: 2, ready: (s) => (s.rides ?? 0) >= 1, when: (c) => c.canRide !== false },
   { id: 'canter1', icon: '🐎', stat: 'rideCanter', n: 1, ready: (s) => (s.rides ?? 0) >= 1, when: (c) => c.canRide !== false },
   { id: 'call1', icon: '📣', stat: 'horse_came', n: 1, ready: (s) => (s.horse_pet ?? 0) >= 3 },
@@ -23,14 +43,36 @@ export const CHALLENGES = [
   { id: 'perfect1', icon: '⭐', stat: 'perfectDays', n: 1, ready: (s) => (s.horse_feed ?? 0) >= 2, when: (c) => !(c.hour >= 13) },
   // (🎨 tapis et guêtres de la même couleur, src/sim/matchy.js : seulement si tu l'as déjà fait une fois)
   { id: 'matchy1', icon: '🎨', stat: 'rideMatchy', n: 1, ready: (s) => (s.rideMatchy ?? 0) >= 1, when: (c) => c.canRide !== false },
+  // 🏅 Les défis d'expert (cavalier confirmé), chacun après l'avoir réussi au moins une fois (ou presque) :
+  // (le trot enlevé tenu compte une fois par balade : src/sim/posting.js)
+  { id: 'post2', icon: '⬆️', stat: 'risingTrot', n: 2, tier: 'expert', ready: (s) => (s.risingTrot ?? 0) >= 3, when: (c) => c.canRide !== false },
+  // (un appel juste sur un tronc : src/game/FreeJumps.js)
+  { id: 'jumpGreat2', icon: '⤴️', stat: 'jumpPerfect', n: 2, tier: 'expert', ready: (s) => (s.jumpPerfect ?? 0) >= 1, when: (c) => c.canRide !== false && c.home !== false },
+  // (le cross chronométré des troncs, chaque appel donné par toi)
+  { id: 'crossClean1', icon: '⏱️', stat: 'crossClean', n: 1, tier: 'expert', ready: (s) => (s.crossDone ?? 0) >= 1, when: (c) => c.canRide !== false && c.home !== false },
+  // (une reprise de dressage, src/game/Dressage.js)
+  { id: 'dressage70', icon: '🎠', stat: 'actvDressage70', n: 1, tier: 'expert', ready: (s) => (s.actvDressage ?? 0) >= 1, when: (c) => c.canRide !== false && c.home !== false },
+  // (le retour au calme au pas après un galop : src/sim/warmup.js)
+  { id: 'cool1', icon: '😌', stat: 'cooldowns', n: 1, tier: 'expert', ready: (s) => (s.cooldowns ?? 0) >= 1, when: (c) => c.canRide !== false },
+  { id: 'trail1', icon: '🧭', stat: 'actvTrail', n: 1, tier: 'expert', ready: (s) => (s.actvTrail ?? 0) >= 1, when: (c) => c.canRide !== false && c.home !== false },
 ];
-export const CHALLENGE_REWARD = { coins: 30, bond: 2 };
+/** Un défi réussi : des pièces et du lien ; un défi d'expert (expert) un peu plus. */
+export const CHALLENGE_REWARD = { coins: 30, bond: 2, expert: { coins: 45, bond: 3 } };
+/** La récompense de ce défi : { coins, bond }. */
+export const challengeReward = (def) => (def?.tier === 'expert' ? CHALLENGE_REWARD.expert : { coins: CHALLENGE_REWARD.coins, bond: CHALLENGE_REWARD.bond });
 
 export const challengeDef = (id) => CHALLENGES.find((c) => c.id === id) ?? null;
 
-/** Les défis possibles pour toi (d'après ce que tu as déjà fait), aujourd'hui, là où tu es (ctx : voir CHALLENGES). */
-export const readyChallenges = (profile, ctx = {}) =>
-  CHALLENGES.filter((c) => c.ready(profile.stats ?? {}) && (!c.when || c.when(ctx)));
+/**
+ * Les défis possibles pour toi (d'après ce que tu as déjà fait et ton niveau), aujourd'hui, là où tu es (ctx : voir
+ * CHALLENGES) ; sans les défis qui ont pris leur retraite, sauf s'il ne reste rien d'autre.
+ */
+export function readyChallenges(profile, ctx = {}) {
+  const s = profile.stats ?? {};
+  const now = CHALLENGES.filter((c) => c.ready(s) && (!c.when || c.when(ctx)) && (c.tier !== 'expert' || isAdvanced(ctx)));
+  const grown = now.filter((c) => !c.retire?.(s, ctx));
+  return grown.length ? grown : now;
+}
 
 /** Le défi du jour day (tiré au hasard, mais toujours le même pour ce jour ; jamais celui d'hier si possible). */
 export function pickChallenge(profile, day, ctx = {}) {

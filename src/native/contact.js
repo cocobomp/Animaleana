@@ -1,7 +1,7 @@
 // ✉️ L'adresse de contact du jeu, pour les parents (👪 Coin des parents : src/ui/parentsCorner.js).
 //
-// La même adresse est écrite en texte dans public/confidentialite.html et public/privacy.html (chercher
-// « ADRESSE DE CONTACT ») : la changer aux trois endroits. Si elle vaut null, aucun e-mail n'est proposé, et le coin
+// La même adresse est écrite en texte dans public/confidentialite.html, public/privacy.html, public/assistance.html et
+// public/support.html (chercher « ADRESSE DE CONTACT ») : la changer aux cinq endroits. Si elle vaut null, aucun e-mail n'est proposé, et le coin
 // des parents de l'appli renvoie vers la page du jeu sur le store.
 
 /** L'adresse e-mail de contact, ou null (aucune). */

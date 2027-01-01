@@ -1,0 +1,222 @@
+<!doctype html>
+<!--
+  Support page of « La ferme à Madichelle » (English). French version: assistance.html (same content).
+  It is the App Store "Support URL" (English) and can be the Google Play "Website":
+  https://lafermeamadichelle.web.app/support.html (French: assistance.html). Apple does not let this address change
+  without a new version of the app: do not rename these two files.
+  Same rules as the privacy policy (privacy.html), because the page is also copied into the app: no script, no link to
+  another site (only to the neighbouring pages: privacy, confidentialité, assistance), addresses as text. The e-mail
+  address is written once, as text, under the comment marked ⚠️ below.
+  Keep it exact with the game (button labels, menu paths): tests/supportPage.test.js checks that every label quoted
+  between “ ” exists in the game's texts.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Support for La ferme à Madichelle (Madichelle's Farm): how to reach us, and answers to parents' questions (saved games, moving to a new device, sound, a slow game).">
+<link rel="alternate" hreflang="fr" href="./assistance.html">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Support · La ferme à Madichelle</title>
+<style>
+  :root { --bg: #f7f3ea; --card: #ffffff; --ink: #23302a; --muted: #5c6a62; --primary: #267652; --line: #e2dccd; --soft: #e9f6ee; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { font-size: 1.55rem; line-height: 1.25; margin: 0.2em 0 0.1em; }
+  h2 { font-size: 1.2rem; line-height: 1.3; margin: 1.6em 0 0.4em; padding-top: 0.6em; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 1.3em 0 0.3em; scroll-margin-top: 12px; }
+  p, ul, ol { margin: 0.4em 0 0.8em; }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 0.25em 0; }
+  a { color: var(--primary); font-weight: 600; }
+  .meta { color: var(--muted); margin: 0 0 1em; }
+  .lang { display: inline-block; margin-top: 4px; min-height: 44px; line-height: 44px; }
+  .box { background: var(--soft); border-radius: 14px; padding: 12px 16px; margin: 1em 0; }
+  .box ul { margin: 0.2em 0; }
+  .contact { display: inline-block; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+  .toc { columns: 2 15rem; column-gap: 1.5rem; }
+  .toc li { break-inside: avoid; }
+  .toc a { display: inline-block; min-height: 32px; font-weight: 600; }
+  .small { color: var(--muted); font-size: 0.94rem; }
+  h3:target { background: var(--soft); border-radius: 8px; padding: 2px 6px; margin-left: -6px; }
+  @media (max-width: 400px) { body { font-size: 16px; } h1 { font-size: 1.35rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Support</h1>
+  <p class="meta">La ferme à Madichelle (Madichelle's Farm) · updated January 1, 2027<br>
+    <a class="lang" href="./assistance.html" hreflang="fr" lang="fr">Version française</a></p>
+
+  <div class="box">
+    <p><strong>Write to us</strong></p>
+    <!-- ⚠️ ADRESSE DE CONTACT : à écrire ici, une seule fois, en texte (pas de lien mailto:). La même que CONTACT_EMAIL dans src/native/contact.js. -->
+    <p>A question, a problem, an idea? Write to us:<br><span class="contact">bompard.digital@gmail.com</span></p>
+    <p>To help us help you, please tell us, if you can:</p>
+    <ul>
+      <li>the device (for example “iPhone 12”, “Samsung tablet”) and its iOS or Android version;</li>
+      <li>the game version (see “<a href="#version">Which version of the game?</a>”);</li>
+      <li>what happened, and what you were doing just before. A screenshot helps a lot (you can hide the child's name on
+        it).</li>
+    </ul>
+    <p>The game is made by a private individual in their spare time, so we reply as soon as we can. We only use your e-mail
+      address to reply to you, and we never pass it on to anyone.</p>
+  </div>
+
+  <h2>In short</h2>
+  <ul>
+    <li>A free game: no ads, no purchases, no account needed.</li>
+    <li>The app works without the internet. It collects no data: saved games stay on the device. See the
+      <a href="./privacy.html" hreflang="en">privacy policy</a>.</li>
+    <li>In the app, there is no chat and no playing with other players.</li>
+    <li>In French and English.</li>
+  </ul>
+
+  <h2>Frequently asked questions</h2>
+  <ul class="toc">
+    <li><a href="#parties">Where are the saved games?</a></li>
+    <li><a href="#appareil">Moving to another device</a></li>
+    <li><a href="#site">From the website to the app</a></li>
+    <li><a href="#supprimer">Deleting a game or the app</a></li>
+    <li><a href="#parents">The parents' corner</a></li>
+    <li><a href="#question">The question for grown-ups</a></li>
+    <li><a href="#lent">The game is slow, the device gets hot</a></li>
+    <li><a href="#son">There is no sound</a></li>
+    <li><a href="#soucis">No joystick, the character is stuck</a></li>
+    <li><a href="#langue">Changing the language</a></li>
+    <li><a href="#tutoriel">Replaying the tutorial</a></li>
+    <li><a href="#animaux">Can the animals die?</a></li>
+    <li><a href="#temps">Purchases, play time</a></li>
+    <li><a href="#3d">“The farm can't show up”</a></li>
+    <li><a href="#appareils">Which devices?</a></li>
+    <li><a href="#version">Which version of the game?</a></li>
+  </ul>
+
+  <p class="small">The “games screen” is the one that opens when the app starts (“Your games”). In a game, the “Menu”
+    button is at the top right: on a phone held upright, it is three lines ☰, without the word. “⚙️ Settings” and
+    “❓ Help” are there, under “The game”. To go back to the games screen: “⚙️ Settings” → “Save and quit”.</p>
+
+  <h3 id="parties">Where are the saved games?</h3>
+  <p>On the device, in the app. The game saves automatically while you play and when you leave the app. Saved games are also
+    included in the device's backup (iCloud on iPhone and iPad, Google backup on Android), if it is turned on in the
+    device's settings.</p>
+  <p>Each child can have their own game: on the games screen, tap “➕ New game”. There is no code to protect a game: anyone
+    can open or delete it. Save a file from time to time (see below).</p>
+
+  <h3 id="appareil">How do I move to another device?</h3>
+  <p>With a file. It also works from an iPhone to Android, and from Android to an iPhone.</p>
+  <ol>
+    <li>On the old device, in a game: “Menu” → “⚙️ Settings” → “💾 Save my game”. In the window that opens, tap
+      “💾 Save”.</li>
+    <li>A grown-up answers a short question, then chooses where to keep the file: in Files, by e-mail, in another app…</li>
+    <li>On the new device, install the game. On the games screen, open “Saves, account and info”, tap “📂 Restore a game”
+      and choose the file. If you received it by e-mail, save it to Files (or Downloads) first.</li>
+  </ol>
+  <p>To put several games (one per child) in a single file: on the games screen, “Saves, account and info” →
+    “💾 Save my games”.</p>
+  <p>The file is called “La ferme à Madichelle - <em>name</em> - <em>date</em>.json”. Restoring never deletes a game: you
+    can add the game from the file, or put it in place of another one, which is then kept as a “backup copy”. Photos from
+    the “My photos” album are not in the file: the album keeps the latest 40, on this device only.</p>
+
+  <h3 id="site">I played on the website: can I carry on in the app?</h3>
+  <p>Yes, with a file: on the website, tap “💾 Save my game”, then in the app, tap “📂 Restore a game”. It also works from
+    the app to the website. If the app says the file “comes from a newer version of the game”, update the app first
+    (App Store or Google Play), then try again.</p>
+  <p>Otherwise, the website and the app each keep their own games. Online saving with a Google account is only available on
+    the website (lafermeamadichelle.web.app), not in the app.</p>
+
+  <h3 id="supprimer">Deleting a game, deleting the app</h3>
+  <ul>
+    <li>To delete a game: on the games screen, tap 🗑️ next to it, then “OK”. It is deleted for good.</li>
+    <li>Updating the app keeps saved games.</li>
+    <li>Deleting the app deletes its saved games, so save them to a file first (see above).</li>
+    <li>We have no copy of anyone's games, so we cannot bring back a lost game. Only a file or a device backup made before
+      can. The same goes for a sold animal: it does not come back.</li>
+  </ul>
+
+  <h3 id="parents">The parents' corner</h3>
+  <p>“👪 Parents' corner” is at the bottom of the games screen and of “❓ Help”, and near the bottom of “⚙️ Settings” (just
+    above “Save and quit”). It explains what the game does with data and where saved games are. It shows the privacy policy
+    and our e-mail address.</p>
+
+  <h3 id="question">The question for grown-ups</h3>
+  <p>Before it opens your e-mail app or a website (the 3D model credits, in “❓ Help”), or sends a saved-game file, the app
+    shows “👪 Ask a grown-up” with a multiplication to solve (for example 27 × 8). After 3 wrong answers, you have to wait a
+    minute.</p>
+
+  <h3 id="lent">The game is slow, the device gets hot or the battery drains fast</h3>
+  <p>In a game: “Menu” → “⚙️ Settings” → “Graphics quality” → “Battery saver (phone)” (at the farm, not during a trip). The game restarts on the games screen
+    (your game is kept): tap it to carry on. With “Automatic”, the game already adapts to the device by itself. Closing the
+    other open apps can also help.</p>
+
+  <h3 id="son">There is no sound</h3>
+  <ul>
+    <li>This is normal on the games screen: the sound starts in a game, after the first tap.</li>
+    <li>Check that “Menu” → “⚙️ Settings” → “🔊 Sounds” is set to “On”, and check the volume (“Soft”, “Medium”, “Loud”).</li>
+    <li>On an iPhone or iPad, check that silent mode is off and that the volume is turned up.</li>
+  </ul>
+
+  <h3 id="soucis">The joystick has gone, the character is stuck</h3>
+  <ul>
+    <li>No joystick: “Menu” → “⚙️ Settings” → “On-screen controls” → “Show (joystick and buttons)”. Even without the
+      joystick, tapping the ground makes the character walk there.</li>
+    <li>Character stuck: “Menu” → “⚙️ Settings” → “Save and quit”, then tap the game. The character goes back to where it
+      arrives. Nothing is lost.</li>
+  </ul>
+
+  <h3 id="langue">Changing the language</h3>
+  <p>Use the “Français” / “English” buttons at the bottom of the games screen, or go to “⚙️ Settings” → “Language”. The
+    first time it starts, the game is in English if the device is in English, and in French otherwise. After that, it keeps
+    this choice.</p>
+
+  <h3 id="tutoriel">Replaying the tutorial</h3>
+  <p>“Menu” → “⚙️ Settings” → “🎓 Replay the tutorial”. The farm and the animals are kept.</p>
+
+  <h3 id="animaux">Can the animals die?</h3>
+  <p>Not in games started in the app: they are in Easy mode, where animals never die. When they get very old, they retire.
+    They can get sick or hurt: take them to the vet. When the app is closed, time stops in the game.</p>
+  <p class="small">A game in “Hardcore” mode (where an animal left without care for too long can die), brought over from the
+    website with a file, keeps that mode. To switch it to Easy for good: “Menu” → “⚙️ Settings” → “🌱 Switch to Easy”.</p>
+
+  <h3 id="temps">Are there in-app purchases? Is there a time limit?</h3>
+  <p>No purchases: the game's coins are earned by playing and cannot be bought. The game has no play-time limit. To set one,
+    use the device's settings (Screen Time on iPhone and iPad, Family Link on Android).</p>
+
+  <h3 id="3d">The game shows “The farm can't show up”</h3>
+  <p>The device can't display the game's 3D graphics, or the game couldn't start. Try, in this order:</p>
+  <ol>
+    <li>tap “🔄 Try again”;</li>
+    <li>restart the device;</li>
+    <li>update the system (iPhone and iPad: Settings › General › Software Update; Android: update Android, then
+      “Android System WebView” and Chrome in the Play Store).</li>
+  </ol>
+  <p>If the screen says “The 3D fell asleep.”: close the other open apps, then tap “🔄 Try again”. If that doesn't help,
+    write to us and include the code shown under “👪 For parents” on that screen.</p>
+
+  <h3 id="appareils">Which devices does the game run on?</h3>
+  <ul>
+    <li>iPhone and iPad with iOS 16.4 or later (iPhone 8 or newer; iPad 5th generation, iPad mini 5, iPad Air 3, any iPad Pro, or newer).</li>
+    <li>Android phones and tablets with Android 7.0 or later that can show 3D (OpenGL ES 3.0), with “Android System
+      WebView” and Chrome up to date.</li>
+    <li>On a computer: on the website, lafermeamadichelle.web.app.</li>
+  </ul>
+  <p>On Android, if the game stays on the loading screen, or nothing happens when you tap a game: update “Android System
+    WebView” and Chrome in the Play Store. On an older device, choose “Battery saver (phone)” (see above).</p>
+
+  <h3 id="version">Which version of the game?</h3>
+  <p>On the games screen, open “Saves, account and info”: the version number is shown at the bottom (for example
+    “v1.0.0”). Updates come through the App Store or Google Play.</p>
+
+  <h2>Contact us</h2>
+  <p>Write to us at the e-mail address at the top of this page. For questions about data, see the
+    <a href="./privacy.html" hreflang="en">privacy policy</a>.</p>
+</main>
+</body>
+</html>

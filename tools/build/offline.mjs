@@ -8,9 +8,12 @@ const TEMPLATE = new URL('./sw.template.js', import.meta.url);
 const HASH_CHARS = 16; // (8 octets, comme dans sw.template.js)
 const PAGE = 'index.html';
 
-/** Les fichiers à la racine. Les pages de la politique de confidentialité se lisent dans le coin des parents, sans réseau. */
+/**
+ * Les fichiers à la racine. Les pages de la politique de confidentialité se lisent dans le coin des parents, sans réseau ;
+ * celles de l'assistance aussi (sinon, ouvertes sans réseau, elles montreraient le jeu).
+ */
 export const ROOT_FILES = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-  'apple-touch-icon.png', 'confidentialite.html', 'privacy.html'];
+  'apple-touch-icon.png', 'confidentialite.html', 'privacy.html', 'assistance.html', 'support.html'];
 
 // Les modèles 3D, les vrais bruitages et les textures photographiées (public/), puis le code et ses images (assets/).
 const FOLDERS = {

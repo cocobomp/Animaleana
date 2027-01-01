@@ -21,7 +21,21 @@ Dans le code, `APP.native` (`src/native/platform.js`) dit si on est dans l'appli
 chargés que dans l'appli : le site ne les contient pas.
 
 **L'adresse de contact** (obligatoire pour les stores) : `CONTACT_EMAIL` dans `src/native/contact.js`, et la ligne
-marquée « ADRESSE DE CONTACT » dans `public/confidentialite.html` et `public/privacy.html`.
+marquée « ADRESSE DE CONTACT » dans `public/confidentialite.html`, `public/privacy.html`, `public/assistance.html` et
+`public/support.html` (les tests vérifient que les cinq sont pareilles).
+
+**La page d'assistance** (obligatoire pour l'App Store) : `https://lafermeamadichelle.web.app/assistance.html` en
+français, `https://lafermeamadichelle.web.app/support.html` en anglais (`public/assistance.html`, `public/support.html`).
+L'adresse, les questions des parents, les boutons du jeu à toucher. **Ne jamais renommer ces deux pages** : Apple ne
+laisse pas changer l'URL d'assistance sans envoyer une nouvelle version. `tests/supportPage.test.js` vérifie que chaque
+bouton cité existe dans le jeu, et que les versions d'iOS et d'Android annoncées sont celles des projets.
+
+**iOS 16.4 au moins** (`IPHONEOS_DEPLOYMENT_TARGET = 16.4` dans Xcode) : le jeu s'en sert dès son chargement (recherches
+« lookbehind » `(?<!…)` dans `src/ui/icons.js` et `src/ui/crossName.js`, `roundRect` des étiquettes des animaux, `Array.at`,
+`Object.hasOwn`). En dessous, l'appli resterait bloquée sur l'écran de chargement. Cela n'écarte aucun appareil de plus
+qu'iOS 16.0 (iPhone 8 et plus récents). Pour descendre plus bas, il faudrait d'abord retirer ces usages du code. Sur
+Android, le jeu demande une « Android System WebView » récente (Chromium 99 au moins, pour `roundRect`) : c'est le cas de
+tout appareil mis à jour par le Play Store.
 
 **À ne jamais changer** après le premier envoi aux stores :
 - l'identifiant `com.cocobomp.madichelle` (`capacitor.config.json`, Xcode, `android/app/build.gradle`) : c'est
@@ -84,12 +98,16 @@ Dans Android Studio (`npm run app:android`) : Build → Generate Signed App Bund
 
 ### 4. Ce que la Play Console demande (Contenu de l'appli, Fiche du Play Store)
 - Règles de confidentialité : `https://lafermeamadichelle.web.app/confidentialite.html`
+- Coordonnées (Paramètres du Store → Coordonnées de la fiche) : e-mail `bompard.digital@gmail.com` (obligatoire),
+  site Web `https://lafermeamadichelle.web.app/assistance.html` (un seul champ pour toutes les langues : la page mène à
+  la version anglaise), téléphone : rien.
 - Accès à l'appli : tout est accessible sans identifiants.
 - Annonces : **non**.
 - Classification du contenu (questionnaire IARC) : jeu ; pas de violence, pas de peur, pas de langage grossier,
   pas de jeu d'argent, pas d'achats, pas de partage de position, pas d'échanges entre joueurs. (Les animaux peuvent
-  tomber malades ou se blesser et être soignés par le vétérinaire ; ils peuvent mourir de vieillesse, jamais par
-  négligence.)
+  tomber malades ou se blesser et être soignés par le vétérinaire. Dans l'appli, les parties sont en mode Facile : les
+  animaux ne meurent jamais ; très vieux, ils prennent leur retraite. Le mode Hardcore, où ils peuvent mourir, n'existe
+  que sur le site.)
 - Public cible : **6-8 ans** et **9-12 ans** (le règlement « Familles » s'applique).
 - Sécurité des données : **aucune donnée collectée, aucune donnée partagée**.
 - Fiche : icône 512 × 512 (`store/icone-512.png`), image de présentation 1024 × 500, au moins 2 captures téléphone (et tablette si
@@ -121,7 +139,9 @@ Xcode 26 au minimum ; à partir d'avril 2027, Xcode 27 (SDK iOS 27).
   utilisateurs, pas de messagerie, pas d'accès libre au web → **4+**.
 - Confidentialité de l'app : **Données non collectées**. URL de la politique :
   `https://lafermeamadichelle.web.app/confidentialite.html` (et `privacy.html` pour l'anglais).
-- URL d'assistance : obligatoire (une page avec un moyen de te joindre).
+- URL d'assistance (une par langue, fiche de la version) : français
+  `https://lafermeamadichelle.web.app/assistance.html`, anglais `https://lafermeamadichelle.web.app/support.html`.
+  Elle doit être en ligne avant l'envoi, et ne se change plus sans nouvelle version.
 - Chiffrement : l'appli déclare déjà qu'elle n'utilise pas de chiffrement non exempté
   (`ITSAppUsesNonExemptEncryption`).
 - Statut de commerçant (UE, DSA) : **non-commerçant** pour un jeu gratuit de loisir (ta déclaration).

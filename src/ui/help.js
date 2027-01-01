@@ -14,6 +14,8 @@ import { keycaps, openKeysCard } from './controls.js';
 import { farmWording } from './farmWords.js'; // « à l'étable » dans une ferme de vaches
 import { cloudSupported } from '../cloud/firebase.js'; // (fiches web : seulement dans le jeu en ligne)
 import { feedbackShown } from '../cloud/feedback.js'; // (la fiche 💌 : seulement quand le bouton est là)
+import { APP } from '../native/platform.js';
+import { hardcoreOffered, isHardcore } from '../sim/difficulty.js'; // (la fiche 🌱 : là où Hardcore existe)
 import { parentsButton } from './parentsCorner.js'; // 👪 coin des parents (en bas de l'aide)
 import { GROUNDWORK_HELP } from './groundworkTexts.js';
 
@@ -61,8 +63,9 @@ const TOPICS = [
       fr: ['Touche 🐾 Animaux, puis l\'animal à vendre.', 'En bas de sa fiche, touche « 🤝 Vendre ».', 'Regarde son prix : il dépend de sa race, de son âge, de sa santé et de son dressage.', 'Touche « Oui, vendre » : il part avec un acheteur gentil. Tu ne peux pas vendre ton dernier animal, ni un animal de client.'],
       en: ['Tap 🐾 Animals, then the animal to sell.', 'At the bottom of its card, tap "🤝 Sell".', 'Look at its price: it depends on breed, age, health and training.', 'Tap "Yes, sell": it leaves with a kind buyer. You cannot sell your last animal, or a client\'s animal.'],
     } },
-  // 🌱 Facile / 🔥 Hardcore (src/sim/difficulty.js)
-  { id: 'difficulty', icon: '🌱', where: null,
+  // 🌱 Facile / 🔥 Hardcore (src/sim/difficulty.js). hardcore : dans l'appli, où on ne joue qu'en Facile, seulement pour une
+  // partie Hardcore venue du site par un fichier (sinon la fiche parlerait d'un mode et d'un bouton qui n'y sont pas).
+  { id: 'difficulty', icon: '🌱', where: null, hardcore: true,
     title: { fr: 'Mode Facile ou Hardcore', en: 'Easy or Hardcore mode' },
     keys: 'facile hardcore difficile mode mourir mort danger urgence vétérinaire easy hard die death emergency vet',
     steps: {
@@ -321,8 +324,10 @@ const norm = (str) => str.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 /** Fiches qui correspondent à la question tapée (meilleures d'abord). */
 const STOP = new Set(['les', 'des', 'une', 'mon', 'mes', 'ton', 'tes', 'est', 'sont', 'comment', 'faire', 'pour', 'avec', 'que', 'qui', 'quoi', 'the', 'how', 'and', 'can', 'est-ce', 'faut', 'peux', 'veux']);
 
-/** La fiche est-elle montrée dans cette partie ? (needs : espèces pas encore proposées qu'on n'a pas ; web : en ligne) */
-const topicShown = (topic, profile) => (!topic.web || cloudSupported()) && (!topic.feedback || feedbackShown()) && (!profile || anyAvailable(profile, topic.needs));
+/** La fiche est-elle montrée dans cette partie ? (needs : espèces pas encore proposées qu'on n'a pas ; web : en ligne ;
+ *  hardcore : là où on peut choisir Hardcore, ou dans une partie Hardcore) */
+const topicShown = (topic, profile) => (!topic.web || cloudSupported()) && (!topic.feedback || feedbackShown())
+  && (!topic.hardcore || hardcoreOffered(APP) || isHardcore(profile)) && (!profile || anyAvailable(profile, topic.needs));
 
 /** Les étapes d'une fiche, avec l'étape en plus (more) si ses espèces comptent pour la partie. */
 export function topicSteps(topic, profile = null) {

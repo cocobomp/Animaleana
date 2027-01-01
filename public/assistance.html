@@ -1,0 +1,228 @@
+<!doctype html>
+<!--
+  Page d'assistance de « La ferme à Madichelle » (français). Version anglaise : support.html (même contenu).
+  C'est l'« URL d'assistance » de la fiche App Store (en français) et le « site Web » de la fiche Google Play :
+  https://lafermeamadichelle.web.app/assistance.html (anglais : support.html). Apple ne laisse pas changer cette adresse
+  sans envoyer une nouvelle version de l'appli : ne pas renommer ces deux fichiers.
+  Mêmes règles que la politique de confidentialité (confidentialite.html), car la page est aussi copiée dans l'appli :
+  pas de script, pas de lien vers un autre site (seulement vers les pages voisines : privacy, confidentialité, support),
+  les adresses en texte. L'adresse e-mail est écrite une seule fois, en texte, sous le commentaire marqué ⚠️ plus bas.
+  À garder exact par rapport au jeu (libellés des boutons, chemins dans les menus) : tests/supportPage.test.js vérifie
+  que chaque libellé cité entre « » existe bien dans les textes du jeu.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Assistance de La ferme à Madichelle : nous écrire, et les réponses aux questions des parents (parties, changement d'appareil, son, jeu lent).">
+<link rel="alternate" hreflang="en" href="./support.html">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Assistance · La ferme à Madichelle</title>
+<style>
+  :root { --bg: #f7f3ea; --card: #ffffff; --ink: #23302a; --muted: #5c6a62; --primary: #267652; --line: #e2dccd; --soft: #e9f6ee; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { font-size: 1.55rem; line-height: 1.25; margin: 0.2em 0 0.1em; }
+  h2 { font-size: 1.2rem; line-height: 1.3; margin: 1.6em 0 0.4em; padding-top: 0.6em; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 1.3em 0 0.3em; scroll-margin-top: 12px; }
+  p, ul, ol { margin: 0.4em 0 0.8em; }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 0.25em 0; }
+  a { color: var(--primary); font-weight: 600; }
+  .meta { color: var(--muted); margin: 0 0 1em; }
+  .lang { display: inline-block; margin-top: 4px; min-height: 44px; line-height: 44px; }
+  .box { background: var(--soft); border-radius: 14px; padding: 12px 16px; margin: 1em 0; }
+  .box ul { margin: 0.2em 0; }
+  .contact { display: inline-block; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+  .toc { columns: 2 15rem; column-gap: 1.5rem; }
+  .toc li { break-inside: avoid; }
+  .toc a { display: inline-block; min-height: 32px; font-weight: 600; }
+  .small { color: var(--muted); font-size: 0.94rem; }
+  h3:target { background: var(--soft); border-radius: 8px; padding: 2px 6px; margin-left: -6px; }
+  @media (max-width: 400px) { body { font-size: 16px; } h1 { font-size: 1.35rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Assistance</h1>
+  <p class="meta">La ferme à Madichelle · mise à jour le 1ᵉʳ janvier 2027<br>
+    <a class="lang" href="./support.html" hreflang="en" lang="en">English version</a></p>
+
+  <div class="box">
+    <p><strong>Nous écrire</strong></p>
+    <!-- ⚠️ ADRESSE DE CONTACT : à écrire ici, une seule fois, en texte (pas de lien mailto:). La même que CONTACT_EMAIL dans src/native/contact.js. -->
+    <p>Une question, un problème, une idée ? Écrivez-nous :<br><span class="contact">bompard.digital@gmail.com</span></p>
+    <p>Pour que nous puissions vous aider, dites-nous si possible :</p>
+    <ul>
+      <li>l'appareil (par exemple « iPhone 12 », « tablette Samsung ») et sa version d'iOS ou d'Android ;</li>
+      <li>la version du jeu (voir « <a href="#version">Quelle version du jeu ?</a> ») ;</li>
+      <li>ce qui s'est passé, et ce que vous faisiez juste avant. Une capture d'écran aide beaucoup (vous pouvez y cacher le
+        prénom de l'enfant).</li>
+    </ul>
+    <p>Le jeu est fait par un particulier, pendant son temps libre : nous répondons dès que possible. Votre adresse e-mail
+      sert seulement à vous répondre. Nous ne la donnons à personne.</p>
+  </div>
+
+  <h2>Le jeu en bref</h2>
+  <ul>
+    <li>Un jeu gratuit : pas de publicité, pas d'achat, aucun compte à créer.</li>
+    <li>L'appli marche sans Internet. Elle ne collecte aucune donnée : les parties restent sur l'appareil. Voir la
+      <a href="./confidentialite.html" hreflang="fr">politique de confidentialité</a>.</li>
+    <li>Dans l'appli, pas de discussion ni de jeu avec d'autres joueurs.</li>
+    <li>En français et en anglais.</li>
+  </ul>
+
+  <h2>Questions fréquentes</h2>
+  <ul class="toc">
+    <li><a href="#parties">Où sont les parties ?</a></li>
+    <li><a href="#appareil">Passer à un autre appareil</a></li>
+    <li><a href="#site">Du site à l'appli</a></li>
+    <li><a href="#supprimer">Supprimer une partie ou l'appli</a></li>
+    <li><a href="#parents">Le coin des parents</a></li>
+    <li><a href="#question">La question pour les adultes</a></li>
+    <li><a href="#lent">Le jeu est lent, l'appareil chauffe</a></li>
+    <li><a href="#son">Il n'y a pas de son</a></li>
+    <li><a href="#soucis">Joystick disparu, personnage bloqué</a></li>
+    <li><a href="#langue">Changer la langue</a></li>
+    <li><a href="#tutoriel">Revoir le tutoriel</a></li>
+    <li><a href="#animaux">Les animaux peuvent-ils mourir ?</a></li>
+    <li><a href="#temps">Achats, temps de jeu</a></li>
+    <li><a href="#3d">« La ferme ne peut pas s'afficher »</a></li>
+    <li><a href="#appareils">Quels appareils ?</a></li>
+    <li><a href="#version">Quelle version du jeu ?</a></li>
+  </ul>
+
+  <p class="small">L'« écran des parties », c'est celui qui s'ouvre au lancement de l'appli (« Tes parties »). Dans une
+    partie, le bouton « Menu » est en haut à droite : sur un téléphone tenu droit, ce sont trois traits ☰, sans le mot.
+    « ⚙️ Réglages » et « ❓ Aide » y sont, sous « Le jeu ». Pour revenir à l'écran des parties : « ⚙️ Réglages » →
+    « Sauver et quitter ».</p>
+
+  <h3 id="parties">Où sont les parties ?</h3>
+  <p>Sur l'appareil, dans l'appli. Le jeu sauvegarde tout seul pendant qu'on joue et quand on quitte l'appli. Les parties sont
+    aussi dans la sauvegarde de l'appareil (iCloud sur iPhone et iPad, sauvegarde Google sur Android), si elle est activée
+    dans les réglages de l'appareil.</p>
+  <p>Chaque enfant peut avoir sa partie : sur l'écran des parties, touchez « ➕ Nouvelle partie ». Il n'y a pas de code pour
+    protéger une partie : tout le monde peut l'ouvrir ou la supprimer. Gardez un fichier de temps en temps (voir plus bas).</p>
+
+  <h3 id="appareil">Comment passer à un autre appareil ?</h3>
+  <p>Avec un fichier. Cela marche aussi d'un iPhone vers Android, et d'Android vers un iPhone.</p>
+  <ol>
+    <li>Sur l'ancien appareil, dans une partie : « Menu » → « ⚙️ Réglages » → « 💾 Sauvegarder ma partie ». Dans la fenêtre
+      qui s'ouvre, touchez « 💾 Sauvegarder ».</li>
+    <li>Un adulte répond à une petite question, puis choisit où garder le fichier : dans Fichiers, par e-mail, dans une autre
+      appli…</li>
+    <li>Sur le nouvel appareil, installez le jeu. Sur l'écran des parties, ouvrez « Sauvegarde, compte et infos », touchez
+      « 📂 Restaurer une partie » et choisissez le fichier. Si vous l'avez reçu par e-mail, enregistrez-le d'abord dans
+      Fichiers (ou dans Téléchargements).</li>
+  </ol>
+  <p>Pour mettre plusieurs parties (une par enfant) dans un seul fichier : sur l'écran des parties, « Sauvegarde, compte et
+    infos » → « 💾 Sauvegarder mes parties ».</p>
+  <p>Le fichier s'appelle « La ferme à Madichelle - <em>prénom</em> - <em>date</em>.json ». Restaurer n'efface jamais une
+    partie : vous pouvez ajouter la partie du fichier, ou la mettre à la place d'une autre, qui est alors gardée en « copie
+    de secours ». Les photos de l'album « Mes photos » ne sont pas dans le fichier : l'album garde les 40 dernières, sur cet appareil
+    seulement.</p>
+
+  <h3 id="site">Je jouais sur le site : puis-je continuer dans l'appli ?</h3>
+  <p>Oui, avec un fichier : sur le site, touchez « 💾 Sauvegarder ma partie », puis dans l'appli, « 📂 Restaurer une partie ».
+    Cela marche aussi de l'appli vers le site. Si l'appli dit que le fichier « vient d'une version plus récente du jeu »,
+    mettez d'abord l'appli à jour (App Store ou Google Play), puis réessayez.</p>
+  <p>Sinon, le site et l'appli gardent chacun leurs parties. La sauvegarde en ligne avec un compte Google existe seulement sur
+    le site (lafermeamadichelle.web.app), pas dans l'appli.</p>
+
+  <h3 id="supprimer">Supprimer une partie, supprimer l'appli</h3>
+  <ul>
+    <li>Pour supprimer une partie : sur l'écran des parties, touchez 🗑️ à côté d'elle, puis « OK ». Elle est effacée pour de
+      bon.</li>
+    <li>Mettre l'appli à jour garde les parties.</li>
+    <li>Supprimer l'appli efface ses parties : gardez d'abord un fichier (voir plus haut).</li>
+    <li>Nous n'avons aucune copie des parties : nous ne pouvons pas rendre une partie perdue. Seuls un fichier ou une
+      sauvegarde de l'appareil faits avant le peuvent. C'est pareil pour un animal vendu : il ne revient pas.</li>
+  </ul>
+
+  <h3 id="parents">Le coin des parents</h3>
+  <p>« 👪 Coin des parents » est en bas de l'écran des parties et de « ❓ Aide », et vers le bas de « ⚙️ Réglages » (juste
+    avant « Sauver et quitter »). Il explique ce que le jeu fait des données et où sont les parties. Il montre la politique de
+    confidentialité et notre adresse e-mail.</p>
+
+  <h3 id="question">La question pour les adultes</h3>
+  <p>Avant d'ouvrir l'e-mail, un site (les crédits des modèles 3D, dans « ❓ Aide ») ou d'envoyer un fichier de partie,
+    l'appli affiche « 👪 Demande à un adulte » avec une multiplication (par exemple 27 × 8). Après 3 mauvaises réponses,
+    il faut attendre une minute.</p>
+
+  <h3 id="lent">Le jeu est lent, l'appareil chauffe ou la batterie se vide vite</h3>
+  <p>Dans une partie : « Menu » → « ⚙️ Réglages » → « Qualité graphique » → « Économie (téléphone) » (à la ferme, pas pendant un voyage). Le jeu redémarre sur
+    l'écran des parties (la partie est gardée) : touchez-la pour continuer. Avec « Automatique », le jeu s'adapte déjà tout
+    seul à l'appareil. Fermer les autres applis ouvertes peut aussi aider.</p>
+
+  <h3 id="son">Il n'y a pas de son</h3>
+  <ul>
+    <li>C'est normal sur l'écran des parties : le son vient dans une partie, après le premier toucher.</li>
+    <li>Vérifiez « Menu » → « ⚙️ Réglages » → « 🔊 Sons » : « Activés », et le volume (« Doux », « Moyen », « Fort »).</li>
+    <li>Sur iPhone et iPad, vérifiez que le mode silencieux n'est pas activé, et le volume de l'appareil.</li>
+  </ul>
+
+  <h3 id="soucis">Le joystick a disparu, le personnage est bloqué</h3>
+  <ul>
+    <li>Joystick disparu : « Menu » → « ⚙️ Réglages » → « Commandes à l'écran » → « Afficher (joystick et boutons) ». Même
+      sans joystick, toucher le sol fait marcher le personnage.</li>
+    <li>Personnage bloqué : « Menu » → « ⚙️ Réglages » → « Sauver et quitter », puis touchez la partie. Le personnage
+      revient à son point d'arrivée. Rien n'est perdu.</li>
+  </ul>
+
+  <h3 id="langue">Changer la langue</h3>
+  <p>Avec les boutons « Français » / « English » en bas de l'écran des parties, ou dans « ⚙️ Réglages » → « Langue ». Au
+    premier lancement, le jeu est en anglais si l'appareil est en anglais, et en français sinon. Ensuite, il garde ce choix.</p>
+
+  <h3 id="tutoriel">Revoir le tutoriel</h3>
+  <p>« Menu » → « ⚙️ Réglages » → « 🎓 Revoir le tutoriel ». La ferme et les animaux sont gardés.</p>
+
+  <h3 id="animaux">Les animaux peuvent-ils mourir ?</h3>
+  <p>Pas dans les parties commencées dans l'appli : elles sont en mode Facile, où les animaux ne meurent jamais. Très vieux,
+    ils prennent leur retraite. Ils peuvent tomber malades ou se blesser : on les soigne chez le vétérinaire. Quand l'appli
+    est fermée, le temps du jeu s'arrête.</p>
+  <p class="small">Une partie en mode « Hardcore » (où un animal oublié trop longtemps peut mourir), ramenée du site avec un
+    fichier, garde ce mode. Pour la passer en Facile, pour toujours : « Menu » → « ⚙️ Réglages » → « 🌱 Passer en Facile ».</p>
+
+  <h3 id="temps">Y a-t-il des achats ? Une limite de temps ?</h3>
+  <p>Pas d'achat : les pièces du jeu se gagnent en jouant et ne s'achètent pas. Le jeu n'a pas de limite de temps de jeu.
+    Pour en fixer une, utilisez les réglages de l'appareil (Temps d'écran sur iPhone et iPad, Family Link sur Android).</p>
+
+  <h3 id="3d">Le jeu affiche « La ferme ne peut pas s'afficher »</h3>
+  <p>L'appareil n'arrive pas à dessiner la 3D, ou le jeu n'a pas pu démarrer. Essayez, dans l'ordre :</p>
+  <ol>
+    <li>toucher « 🔄 Réessayer » ;</li>
+    <li>redémarrer l'appareil ;</li>
+    <li>mettre à jour le système (iPhone et iPad : Réglages › Général › Mise à jour logicielle ; Android : mettre à jour
+      Android, puis « Android System WebView » et Chrome dans le Play Store).</li>
+  </ol>
+  <p>Si l'écran dit « La 3D s'est endormie. » : fermez les autres applis ouvertes, puis touchez « 🔄 Réessayer ». Si cela
+    ne suffit pas, écrivez-nous avec le code écrit sous « 👪 Pour les parents » sur cet écran.</p>
+
+  <h3 id="appareils">Sur quels appareils le jeu marche-t-il ?</h3>
+  <ul>
+    <li>iPhone et iPad avec iOS 16.4 ou plus récent (iPhone 8 ou plus récent ; iPad 5ᵉ génération, iPad mini 5, iPad Air 3, tout iPad Pro, ou plus récents).</li>
+    <li>Téléphones et tablettes Android 7.0 ou plus récent, capables d'afficher la 3D (OpenGL ES 3.0), avec « Android System
+      WebView » et Chrome à jour.</li>
+    <li>Sur un ordinateur : sur le site, lafermeamadichelle.web.app.</li>
+  </ul>
+  <p>Sur Android, si le jeu reste sur l'écran de chargement, ou si rien ne se passe quand on touche une partie : mettez à jour
+    « Android System WebView » et Chrome dans le Play Store. Sur un appareil ancien, choisissez « Économie (téléphone) » (voir
+    plus haut).</p>
+
+  <h3 id="version">Quelle version du jeu ?</h3>
+  <p>Sur l'écran des parties, ouvrez « Sauvegarde, compte et infos » : la version est écrite en bas (par exemple
+    « v1.0.0 »). Les mises à jour arrivent par l'App Store ou Google Play.</p>
+
+  <h2>Nous contacter</h2>
+  <p>Écrivez-nous à l'adresse e-mail en haut de cette page. Pour les questions sur les données, voir la
+    <a href="./confidentialite.html" hreflang="fr">politique de confidentialité</a>.</p>
+</main>
+</body>
+</html>

@@ -50,8 +50,8 @@ l'icône collée dans `presentation-1024x500.png` (l'image faite sur le Mac) est
 Par `tools/captures/stores.mjs` (mode d'emploi dans [`tools/captures/LISEZMOI.md`](../tools/captures/LISEZMOI.md)) :
 la version appli du jeu tourne dans Chromium à la taille de chaque appareil, en qualité « haute », en été, avec la
 partie de test des captures. Pour les scènes qui bougent (01, 04, 06), le jeu est figé au bon moment et la caméra
-est placée pour la photo ; les petits messages du haut, les noms et les bulles au-dessus des animaux sont cachés. Tout
-le reste est l'écran du jeu tel quel. La phrase est ajoutée ensuite, dans un bandeau vert. Les emoji sont ceux de
+est placée pour la photo ; les petits messages du haut et les noms au-dessus des animaux sont cachés (les bulles
+d'envie restent : elles font partie du jeu). Tout le reste est l'écran du jeu tel quel. La phrase est ajoutée ensuite, dans un bandeau vert. Les emoji sont ceux de
 Linux (Noto), pas ceux d'Apple. Les phrases sont écrites avec la police Inter (SIL Open Font License), qui n'est ni
 dans le dépôt ni dans le jeu. Sur le Mac, sans Inter, c'est la police du système.
 

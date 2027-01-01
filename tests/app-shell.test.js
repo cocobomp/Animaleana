@@ -903,7 +903,10 @@ describe('🍎 projet iOS', () => {
     expect(group).toContain(`${ref} /* PrivacyInfo.xcprivacy */`);
     expect(pbx.match(/MARKETING_VERSION = ([^;]+);/g)).toEqual(['MARKETING_VERSION = 1.0.0;', 'MARKETING_VERSION = 1.0.0;']);
     expect(pbx.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)).toEqual(['CURRENT_PROJECT_VERSION = 5;', 'CURRENT_PROJECT_VERSION = 5;']);
-    expect(new Set(pbx.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g))).toEqual(new Set(['IPHONEOS_DEPLOYMENT_TARGET = 15.0;']));
+    // iOS 16.4 au moins : le jeu s'en sert dès son chargement (recherches « lookbehind » (?<! ) des icônes et des noms de
+    // croisements, roundRect des étiquettes des animaux). Plus bas, l'App Store l'installerait sur un appareil où il reste
+    // bloqué sur l'écran de chargement. Capacitor, lui, demande 15.0 (une appli peut demander plus que ses modules).
+    expect(new Set(pbx.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g))).toEqual(new Set(['IPHONEOS_DEPLOYMENT_TARGET = 16.4;']));
     expect(read('node_modules/@capacitor/ios/Capacitor.podspec')).toMatch(/deployment_target = '15\.0'/);
     const ids = [...pbx.matchAll(/^\t\t([0-9A-F]{24}) .*?= \{/gm)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);

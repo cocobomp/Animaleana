@@ -518,6 +518,10 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
       inApp(platform);
       expect(moreMenu().some((n) => /Ton avis|💌/.test(n.textContent ?? ''))).toBe(false);
       expect(help.searchHelp('donner mon avis').map((x) => x.id)).not.toContain('feedback');
+      // (ni la fiche « Facile ou Hardcore » : l'appli ne joue qu'en Facile ; sauf dans une partie Hardcore venue du site)
+      expect(help.searchHelp('hardcore').map((x) => x.id)).not.toContain('difficulty');
+      expect(help.searchHelp('hardcore', { difficulty: 'easy' }).map((x) => x.id)).not.toContain('difficulty');
+      expect(help.searchHelp('hardcore', { difficulty: 'hardcore' }).map((x) => x.id)).toContain('difficulty');
       const { nodes } = helpPanel();
       expect(nodes.some((n) => n.tagName === 'BUTTON' && n.textContent === '👪 Coin des parents')).toBe(true);
     });
@@ -587,6 +591,7 @@ describe('🪟 ce que montrent l\'écran des profils, les Réglages, le menu, l\
 
   it('le site ne change pas : profils (avis, « à emporter », état du cache), Réglages (mise à jour, vignettes), ⋯ Plus, Aide', () => {
     onSite();
+    expect(help.searchHelp('hardcore', { difficulty: 'easy' }).map((x) => x.id)).toContain('difficulty'); // (Hardcore s'y choisit)
     const pui = profilesScreen();
     expect(pui.screen.findAll('portable').length).toBe(1);
     expect(texts(pui.screen.findAll('portable'))).toContain('📦 Emporter le jeu sur un ordinateur');

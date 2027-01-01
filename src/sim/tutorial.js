@@ -19,6 +19,7 @@ const stat = (p, k) => p.stats?.[k] ?? 0;
  * - skip(c) : étape inutile dans cette situation (on passe à la suivante)
  * - done(c) : l'étape est réussie
  * - manual : l'étape se termine avec le bouton « OK » de la bulle
+ * - then(c) : ce qu'elle change pour les étapes d'après (pour prévoir le compteur « 3 / 10 » : planTutorial)
  * c = { profile, tuto, base, seen, flags, moved, refugeOpen, animals, full }
  */
 /** Rien à adopter (une ferme qui n'élève que des poules, src/sim/farmKinds.js) : on ne va pas au refuge. */
@@ -37,12 +38,14 @@ export const TUTORIAL_STEPS = [
     id: 'wait', emoji: '⏩', target: { type: 'hud', id: 'timeFast' },
     skip: (c) => c.animals > 0 || c.hasStarters || c.refugeOpen || noAdoption(),
     done: (c) => c.refugeOpen,
+    then: (c) => ({ refugeOpen: true, flags: { ...c.flags, skipUsed: true } }), // (⏩ appris : l'étape « time » sautée)
   },
   {
     // (le premier cheval de l'histoire : la carte d'un cheval d'abord, src/ui/tutorial.js)
     id: 'adopt', emoji: '🐴', target: { type: 'adopt', species: 'horse' },
     skip: (c) => (c.base.animals ?? 0) > 0 || noAdoption(), // déjà des animaux (tutoriel rejoué)
     done: (c) => stat(c.profile, 'adopted') > (c.base.adopted ?? 0),
+    then: (c) => ({ animals: c.animals + 1, hasStarters: false }), // (les autres chevaux de la cour repartent)
   },
   {
     id: 'tapAnimal', emoji: '👆', target: { type: 'animal' },
@@ -86,10 +89,19 @@ export function tutorialStep(tuto) {
   return TUTORIAL_STEPS.find((s) => s.id === tuto.step) ?? null;
 }
 
-/** Numéro de l'étape (pour « 3 / 12 »). */
+/**
+ * Numéro de l'étape (pour « 3 / 10 ») parmi celles que cette partie montre (tuto.plan, voir planTutorial) :
+ * pas de trou quand une étape est sautée (les chevaux de la cour : ni refuge ni attente). Sans plan
+ * (pas encore de contexte), on compte toutes les étapes.
+ */
 export function stepNumber(tuto) {
-  const i = STEP_IDS.indexOf(tuto?.step);
-  return { n: i + 1, total: STEP_IDS.length };
+  const plan = Array.isArray(tuto?.plan) ? tuto.plan : STEP_IDS;
+  const at = STEP_IDS.indexOf(tuto?.step);
+  if (at < 0) return { n: 0, total: plan.length };
+  const i = plan.indexOf(tuto.step);
+  if (i >= 0) return { n: i + 1, total: plan.length };
+  // Pas (encore) dans le plan : à sa place dans l'ordre, en plus des autres.
+  return { n: plan.filter((id) => STEP_IDS.indexOf(id) < at).length + 1, total: plan.length + 1 };
 }
 
 const snapshot = (p) => ({ ...Object.fromEntries(STAT_KEYS.map((k) => [k, stat(p, k)])), animals: p.animals?.length ?? 0 });
@@ -107,6 +119,7 @@ function goTo(profile, id) {
   const tuto = profile.tutorial;
   tuto.step = id;
   tuto.seen = [];
+  tuto.shown = false; // (pas encore montrée : voir keepInPlan)
   tuto.base = snapshot(profile);
   if (!id) tuto.done = true;
 }
@@ -129,12 +142,49 @@ function context(profile, ctx) {
 }
 
 /**
+ * Les étapes que cette partie va montrer, prévues avec le contexte d'aujourd'hui (au début du tutoriel ; plus tard
+ * pour une ancienne sauvegarde) : on suit les étapes dans l'ordre, chacune changeant ce qui vient après (then).
+ * L'étape en cours en fait toujours partie.
+ */
+export function planTutorial(profile, ctx = {}) {
+  const tuto = profile.tutorial;
+  let c = context(profile, ctx);
+  const plan = [];
+  for (const step of TUTORIAL_STEPS) {
+    const now = step.id === tuto.step;
+    // (une étape à venir part de ce qu'on aura en y arrivant : sa base est prise à ce moment-là, voir goTo)
+    if (!now && step.skip?.({ ...c, base: { ...c.base, animals: c.animals } })) continue;
+    plan.push(step.id);
+    if (step.then) c = { ...c, ...step.then(c) };
+  }
+  return plan;
+}
+
+/**
+ * Le plan suit ce qui arrive vraiment : une étape sautée sans avoir été montrée en sort, une étape montrée y entre
+ * (à sa place). (Une étape montrée puis sautée, comme l'attente quand le refuge ouvre, reste comptée.)
+ */
+function dropFromPlan(tuto, id) {
+  if (Array.isArray(tuto.plan) && !tuto.shown) tuto.plan = tuto.plan.filter((x) => x !== id);
+}
+
+function keepInPlan(tuto, id) {
+  tuto.shown = true;
+  if (!Array.isArray(tuto.plan) || tuto.plan.includes(id)) return;
+  const at = STEP_IDS.indexOf(id);
+  const i = tuto.plan.filter((x) => STEP_IDS.indexOf(x) < at).length;
+  tuto.plan.splice(i, 0, id);
+}
+
+/**
  * Vérifie l'étape en cours. Passe les étapes inutiles et valide celles qui sont réussies.
  * Renvoie { completed: [ids réussis], finished: bool } — ou null si rien n'a changé.
  */
 export function updateTutorial(profile, ctx = {}) {
   const tuto = profile.tutorial;
   if (!tuto || tuto.done) return null;
+  // Le compteur « 3 / 10 » : prévu au début (ou pour une ancienne sauvegarde qui n'en avait pas).
+  if (!Array.isArray(tuto.plan)) tuto.plan = planTutorial(profile, ctx);
   const completed = [];
   let changed = false;
   for (let guard = 0; guard < STEP_IDS.length + 1; guard++) {
@@ -142,10 +192,12 @@ export function updateTutorial(profile, ctx = {}) {
     if (!step) break;
     const c = context(profile, ctx);
     if (step.skip?.(c)) {
+      dropFromPlan(tuto, step.id);
       advanceTutorial(profile);
       changed = true;
       continue;
     }
+    keepInPlan(tuto, step.id); // (elle se montre)
     const ok = step.manual ? c.seen.has('next') : step.done(c);
     if (!ok) break;
     completed.push(step.id);

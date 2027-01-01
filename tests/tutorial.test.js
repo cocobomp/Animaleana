@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createProfile, addStat } from '../src/sim/profile.js';
 import {
   TUTORIAL_STEPS, updateTutorial, noteEvent, tutorialStep, skipTutorial, restartTutorial,
-  questGuide, questBlock, followBlock, QUEST_GUIDE, stepNumber,
+  questGuide, questBlock, followBlock, QUEST_GUIDE, stepNumber, planTutorial,
   followQuest, updateFollow, noteFollowEvent, followView, stopFollow, QUEST_STEPS, FOLLOW_STEPS, stepWindow,
   fastUntil,
 } from '../src/sim/tutorial.js';
@@ -112,6 +112,133 @@ describe('tutoriel', () => {
     updateTutorial(p, { moved: 9 });
     updateTutorial(p, { moved: 0 }); // refuge, attente et adoption sautés
     expect(p.tutorial.step).toBe('tapAnimal');
+  });
+});
+
+describe('le compteur « 3 / 10 » ne compte que les étapes montrées', () => {
+  // Un enfant qui fait ce que dit la bulle ; ctx : ce que voit le jeu (chevaux dans la cour, refuge ouvert…).
+  const doStep = (p, ctx, { usesFast = true } = {}) => {
+    const id = p.tutorial.step;
+    if (id === 'welcome' || id === 'end') noteEvent(p.tutorial, 'next');
+    else if (id === 'move') ctx.moved = 5;
+    else if (id === 'refuge') noteEvent(p.tutorial, 'building:refuge');
+    else if (id === 'wait') {
+      if (usesFast) noteEvent(p.tutorial, 'timeFast');
+      ctx.refugeOpen = true;
+    } else if (id === 'adopt') {
+      p.animals.push(fakeAnimal('horse'));
+      addStat(p, 'adopted');
+      ctx.hasStarters = false;
+    } else if (id === 'tapAnimal') noteEvent(p.tutorial, 'animalActions');
+    else if (id === 'feed' || id === 'pet') addStat(p, id);
+    else if (id === 'journal') noteEvent(p.tutorial, 'panel:journal');
+    else if (id === 'time') noteEvent(p.tutorial, 'timeFast');
+    else if (id === 'farm') noteEvent(p.tutorial, 'panel:farm');
+  };
+  /** Joue tout le tutoriel ; renvoie ce que la bulle a affiché à chaque étape : [id, n, total]. */
+  const play = (p, ctx, opts = {}, before = () => {}) => {
+    const shown = [];
+    for (let guard = 0; guard < 40 && !p.tutorial.done; guard++) {
+      // (comme le jeu : les mises à jour, une à chaque instant, puis la bulle)
+      for (let i = 0; i < 20 && updateTutorial(p, ctx); i++);
+      if (p.tutorial.done) break;
+      const { n, total } = stepNumber(p.tutorial);
+      if (shown.at(-1)?.[0] !== p.tutorial.step) shown.push([p.tutorial.step, n, total]);
+      before(p);
+      doStep(p, ctx, opts);
+    }
+    expect(p.tutorial.done).toBe(true);
+    return shown;
+  };
+  const noGap = (shown) => {
+    shown.forEach(([, n, total], i) => {
+      expect(n).toBe(i + 1);
+      expect(n).toBeLessThanOrEqual(total);
+    });
+  };
+
+  it('avec les trois chevaux dans la cour : 1, 2, 3… sans sauter de numéro, sur 10', () => {
+    const p = createProfile('Lou');
+    const shown = play(p, { hasStarters: true, refugeOpen: false });
+    expect(shown.map((s) => s[0])).not.toContain('refuge');
+    expect(shown.map((s) => s[0])).not.toContain('wait');
+    noGap(shown);
+    expect(new Set(shown.map((s) => s[2]))).toEqual(new Set([10])); // (le total ne bouge pas)
+    expect(shown.at(-1)).toEqual(['end', 10, 10]);
+  });
+
+  it('sans chevaux, refuge fermé : l\'attente apprend ⏩, l\'étape « time » est sautée, sans trou', () => {
+    const p = createProfile('Lou');
+    const shown = play(p, { refugeOpen: false });
+    expect(shown.map((s) => s[0])).toContain('wait');
+    expect(shown.map((s) => s[0])).not.toContain('time');
+    noGap(shown);
+    expect(new Set(shown.map((s) => s[2]))).toEqual(new Set([11]));
+  });
+
+  it('sans chevaux, refuge ouvert : pas d\'attente, ⏩ appris plus tard, sans trou', () => {
+    const p = createProfile('Lou');
+    const shown = play(p, { refugeOpen: true });
+    expect(shown.map((s) => s[0])).not.toContain('wait');
+    expect(shown.map((s) => s[0])).toContain('time');
+    noGap(shown);
+    expect(new Set(shown.map((s) => s[2]))).toEqual(new Set([11]));
+  });
+
+  it('une étape prévue puis sautée (⏩ touché plus tôt) sort du compte : jamais plus que le total', () => {
+    const p = createProfile('Lou');
+    const shown = play(p, { refugeOpen: true }, {}, (q) => {
+      if (q.tutorial.step === 'journal') noteEvent(q.tutorial, 'timeFast'); // ⏩ tout seul, avant l'étape « time »
+    });
+    expect(shown.map((s) => s[0])).not.toContain('time');
+    noGap(shown);
+    expect(shown.at(-1)[1]).toBe(shown.at(-1)[2]); // la fin : 10 / 10
+  });
+
+  it('une étape pas prévue mais montrée (on a attendu sans ⏩) entre dans le compte, à sa place', () => {
+    const p = createProfile('Lou');
+    const shown = play(p, { refugeOpen: false }, { usesFast: false });
+    expect(shown.map((s) => s[0])).toContain('time');
+    noGap(shown);
+    expect(shown.at(-1)).toEqual(['end', 12, 12]);
+  });
+
+  it('une ancienne sauvegarde sans plan donne quand même un numéro valable', () => {
+    const p = createProfile('Lou');
+    p.animals.push(fakeAnimal('horse'));
+    p.tutorial.step = 'feed';
+    p.tutorial.base = { animals: 1 };
+    expect(p.tutorial.plan).toBeUndefined();
+    expect(stepNumber(p.tutorial)).toEqual({ n: 7, total: TUTORIAL_STEPS.length }); // (avant la première mise à jour)
+    expect(updateTutorial(p, { refugeOpen: true })).toBeNull();
+    expect(p.tutorial.plan).toContain('feed');
+    const { n, total } = stepNumber(p.tutorial);
+    expect(n).toBeGreaterThanOrEqual(1);
+    expect(n).toBeLessThanOrEqual(total);
+    expect(p.tutorial.plan[n - 1]).toBe('feed');
+  });
+
+  it("l'étape en cours hors du plan garde un numéro dans le total", () => {
+    const tuto = { step: 'wait', plan: ['welcome', 'move', 'refuge', 'adopt', 'end'] };
+    expect(stepNumber(tuto)).toEqual({ n: 4, total: 6 });
+    expect(stepNumber({ step: null, done: true, plan: ['end'] }).n).toBe(0);
+  });
+
+  it('le plan prévoit la suite : après l\'adoption, on a un animal à toucher et nourrir', () => {
+    const p = createProfile('Lou');
+    expect(planTutorial(p, { hasStarters: true, refugeOpen: false })).toEqual(
+      ['welcome', 'move', 'adopt', 'tapAnimal', 'feed', 'pet', 'journal', 'time', 'farm', 'end'],
+    );
+  });
+
+  it('rejoué avec des animaux : ni refuge, ni adoption dans le compte', () => {
+    const p = createProfile('Lou');
+    p.animals.push(fakeAnimal());
+    addStat(p, 'adopted');
+    restartTutorial(p);
+    const shown = play(p, { refugeOpen: true });
+    expect(shown.map((s) => s[0])).not.toContain('adopt');
+    noGap(shown);
   });
 });
 

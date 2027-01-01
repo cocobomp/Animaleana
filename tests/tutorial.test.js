@@ -203,6 +203,49 @@ describe('le compteur « 3 / 10 » ne compte que les étapes montrées', () => {
     expect(shown.at(-1)).toEqual(['end', 12, 12]);
   });
 
+  it('le refuge ouvre pendant qu\'on marche (9 h, avant l\'attente) : sans trou, et le total ne bouge pas', () => {
+    // (le jeu commence à 8 h : une heure de jeu passe vite pendant que l'enfant lit, marche et trouve le refuge)
+    const p = createProfile('Lou');
+    const ctx = { refugeOpen: false };
+    const shown = play(p, ctx, {}, (q) => {
+      if (q.tutorial.step === 'refuge') ctx.refugeOpen = true;
+    });
+    expect(shown.map((s) => s[0])).not.toContain('wait');
+    expect(shown.map((s) => s[0])).toContain('time'); // (⏩ pas encore appris : on l'apprend plus tard)
+    noGap(shown);
+    expect(new Set(shown.map((s) => s[2]))).toEqual(new Set([11]));
+  });
+
+  it('⏩ touché tout seul pendant qu\'on marche : l\'attente et « time » sautées, sans trou, jamais plus que le total', () => {
+    const p = createProfile('Lou');
+    const ctx = { refugeOpen: false };
+    const shown = play(p, ctx, {}, (q) => {
+      if (q.tutorial.step === 'move') {
+        noteEvent(q.tutorial, 'timeFast');
+        ctx.refugeOpen = true;
+      }
+    });
+    expect(shown.map((s) => s[0])).not.toContain('wait');
+    expect(shown.map((s) => s[0])).not.toContain('time');
+    noGap(shown);
+    expect(shown.at(-1)).toEqual(['end', 10, 10]);
+  });
+
+  it('une ancienne sauvegarde au milieu du tutoriel : l\'étape en cours a sa place, et la suite se compte sans trou', () => {
+    const p = createProfile('Lou');
+    p.animals.push(fakeAnimal('horse'));
+    addStat(p, 'adopted');
+    p.tutorial.step = 'tapAnimal';
+    p.tutorial.base = { animals: 1, adopted: 1 };
+    const shown = play(p, { refugeOpen: true });
+    expect(shown[0][0]).toBe('tapAnimal');
+    shown.forEach(([, n, total], i) => {
+      expect(n).toBe(shown[0][1] + i);
+      expect(n).toBeLessThanOrEqual(total);
+    });
+    expect(shown.at(-1)[1]).toBe(shown.at(-1)[2]);
+  });
+
   it('une ancienne sauvegarde sans plan donne quand même un numéro valable', () => {
     const p = createProfile('Lou');
     p.animals.push(fakeAnimal('horse'));

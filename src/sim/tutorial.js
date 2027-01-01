@@ -119,7 +119,7 @@ function goTo(profile, id) {
   const tuto = profile.tutorial;
   tuto.step = id;
   tuto.seen = [];
-  tuto.shown = false; // (pas encore montrée : voir keepInPlan)
+  tuto.shown = false; // (pas encore montrée : voir replan)
   tuto.base = snapshot(profile);
   if (!id) tuto.done = true;
 }
@@ -142,8 +142,8 @@ function context(profile, ctx) {
 }
 
 /**
- * Les étapes que cette partie va montrer, prévues avec le contexte d'aujourd'hui (au début du tutoriel ; plus tard
- * pour une ancienne sauvegarde) : on suit les étapes dans l'ordre, chacune changeant ce qui vient après (then).
+ * Les étapes que cette partie va montrer, prévues avec le contexte d'aujourd'hui (à chaque étape qui se montre, voir
+ * replan) : on suit les étapes dans l'ordre, chacune changeant ce qui vient après (then).
  * L'étape en cours en fait toujours partie.
  */
 export function planTutorial(profile, ctx = {}) {
@@ -161,19 +161,24 @@ export function planTutorial(profile, ctx = {}) {
 }
 
 /**
- * Le plan suit ce qui arrive vraiment : une étape sautée sans avoir été montrée en sort, une étape montrée y entre
- * (à sa place). (Une étape montrée puis sautée, comme l'attente quand le refuge ouvre, reste comptée.)
+ * Le plan suit ce qui arrive vraiment : une étape sautée sans avoir été montrée en sort ; quand une étape se montre,
+ * on garde celles déjà passées et on prévoit à nouveau la suite, avec ce qu'on sait maintenant (le refuge a ouvert
+ * pendant qu'on marchait : plus d'attente, mais ⏩ à apprendre plus tard ; le total ne bouge pas).
+ * (Une étape montrée puis sautée, comme l'attente quand le refuge ouvre, reste comptée.)
  */
 function dropFromPlan(tuto, id) {
   if (Array.isArray(tuto.plan) && !tuto.shown) tuto.plan = tuto.plan.filter((x) => x !== id);
 }
 
-function keepInPlan(tuto, id) {
+function replan(profile, ctx) {
+  const tuto = profile.tutorial;
+  const at = STEP_IDS.indexOf(tuto.step);
+  const passed = (id) => STEP_IDS.indexOf(id) < at;
+  const ahead = planTutorial(profile, ctx);
+  // (une ancienne sauvegarde sans plan : les étapes passées sont prévues aussi, avec ce qu'on sait aujourd'hui)
+  const past = Array.isArray(tuto.plan) ? tuto.plan.filter(passed) : ahead.filter(passed);
+  tuto.plan = [...past, ...ahead.filter((id) => !passed(id))];
   tuto.shown = true;
-  if (!Array.isArray(tuto.plan) || tuto.plan.includes(id)) return;
-  const at = STEP_IDS.indexOf(id);
-  const i = tuto.plan.filter((x) => STEP_IDS.indexOf(x) < at).length;
-  tuto.plan.splice(i, 0, id);
 }
 
 /**
@@ -183,8 +188,6 @@ function keepInPlan(tuto, id) {
 export function updateTutorial(profile, ctx = {}) {
   const tuto = profile.tutorial;
   if (!tuto || tuto.done) return null;
-  // Le compteur « 3 / 10 » : prévu au début (ou pour une ancienne sauvegarde qui n'en avait pas).
-  if (!Array.isArray(tuto.plan)) tuto.plan = planTutorial(profile, ctx);
   const completed = [];
   let changed = false;
   for (let guard = 0; guard < STEP_IDS.length + 1; guard++) {
@@ -197,7 +200,7 @@ export function updateTutorial(profile, ctx = {}) {
       changed = true;
       continue;
     }
-    keepInPlan(tuto, step.id); // (elle se montre)
+    if (!tuto.shown) replan(profile, ctx); // (elle se montre : le compteur « 3 / 10 », une fois par étape)
     const ok = step.manual ? c.seen.has('next') : step.done(c);
     if (!ok) break;
     completed.push(step.id);

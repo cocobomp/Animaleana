@@ -6,8 +6,10 @@
 // Logique pure (tests/visitLink.test.js) ; l'écran : src/ui/visit.js.
 
 import { STRUCTURES } from './construction.js';
+import { isCross } from './crossBreed.js';
 import { EQUIPMENT } from './farm.js';
 import { PLACES } from './places.js';
+import { cleanMarks } from './ownMarks.js';
 import { createProfile, migrate } from './profile.js';
 import { CORE_VERSION } from './resize.js';
 import { SPECIES } from './species.js';
@@ -21,6 +23,8 @@ const MAX_LIST = 200;
 const MAX_KEYS = 80;
 const MAX_TEXT = 40;
 const MAX_DEPTH = 5;
+/** L'apparence d'un animal va plus loin : les deux robes d'un croisé (et leur nom), les marques posées du doigt. */
+const LOOK_DEPTH = MAX_DEPTH + 2;
 const BIGGEST = 1e9;
 const NOON = 11 * 60; // (minutes de jeu) on visite toujours en plein jour
 const FARM_KEYS = ['farmKinds', 'coreLayout', 'facilities', 'tackColors'];
@@ -87,25 +91,39 @@ export async function visitHash(profile, options) {
   return `${VISIT_HASH}${FORMAT}${toUrl(packed)}`;
 }
 
+/** (sous une clé look, on peut descendre jusqu'à LOOK_DEPTH ; une seule fois : des look dans des look n'y ajoutent rien) */
+const deeper = (key, max) => (key === 'look' ? Math.max(max, LOOK_DEPTH) : max);
+
 /** Une valeur venue d'un lien : nombres raisonnables, textes courts, listes et objets simples ; sinon undefined. */
-function plain(v, depth = 0) {
+function plain(v, depth = 0, max = MAX_DEPTH) {
   if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) < BIGGEST ? v : undefined;
   if (typeof v === 'string') return v.slice(0, MAX_TEXT);
   if (typeof v === 'boolean' || v === null) return v;
-  if (typeof v !== 'object' || depth >= MAX_DEPTH) return undefined;
-  if (Array.isArray(v)) return v.slice(0, MAX_LIST).map((x) => plain(x, depth + 1) ?? null);
+  if (typeof v !== 'object' || depth >= max) return undefined;
+  if (Array.isArray(v)) return v.slice(0, MAX_LIST).map((x) => plain(x, depth + 1, max) ?? null);
   const keys = Object.keys(v).filter((k) => k !== '__proto__' && k.length <= MAX_TEXT).slice(0, MAX_KEYS);
-  return Object.fromEntries(keys.map((k) => [k, plain(v[k], depth + 1)]).filter(([, x]) => x !== undefined));
+  return Object.fromEntries(keys.map((k) => [k, plain(v[k], depth + 1, deeper(k, max))]).filter(([, x]) => x !== undefined));
 }
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const listOf = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
 
+/**
+ * L'apparence d'un animal du lien : ses listes sans trous (plain() met null à la place de ce qu'il ne garde pas), des
+ * marques que le jeu connaît, et les robes d'un croisé seulement si elles vont bien avec ses deux races.
+ */
+export function linkLook(look) {
+  const out = Object.fromEntries(Object.entries(look).map(([k, v]) => [k, Array.isArray(v) ? v.filter((x) => x !== null) : v]));
+  if (out.marks) out.marks = cleanMarks(out.marks);
+  if (out.robes && !(isCross(out) && out.robes.length === 2 && out.robes.every(isObject))) delete out.robes;
+  return out;
+}
+
 /** Un animal du lien, complet comme un animal de la partie ; null s'il n'existe pas dans le jeu. */
 function guestAnimal(raw, i, home) {
   const breed = Object.hasOwn(SPECIES, raw.species) && (raw.breed === 'mix' || SPECIES[raw.species].breeds.some((b) => b.id === raw.breed));
   if (!breed || !isObject(raw.look) || !Number.isFinite(raw.ageDays)) return null;
-  return { ...raw, index: i, location: home };
+  return { ...raw, look: linkLook(raw.look), index: i, location: home };
 }
 
 /**

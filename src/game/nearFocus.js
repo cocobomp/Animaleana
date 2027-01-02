@@ -1,9 +1,10 @@
 // 👆 Ce qui est à portée de main, pour le bouton vert (la règle : src/sim/focusChoice.js) : un animal, une aide, un maître en
-// visite, une porte ou un coin de la maison.
+// visite, le bonhomme de neige, une porte ou un coin de la maison.
 import { FocusChoice } from '../sim/focusChoice.js';
+import { SNOWMAN } from '../sim/snowman.js';
 
 /** (m) D'où on commence à viser. */
-const REACH = { animal: 1.6, helper: 1.4, visitor: 2.4, door: 3 };
+const REACH = { animal: 1.6, helper: 1.4, visitor: 2.4, door: 3, snowman: SNOWMAN.reach };
 /** (m) Une porte passe après les animaux, et celui qui marche au pied après celui vers qui on va. */
 const ASIDE = 1;
 const HELPER_RADIUS = 0.4;
@@ -36,6 +37,8 @@ export function nearFocus(game, dt) {
   for (const hp of game.helpers.values()) add(hp, { kind: 'helper', helper: hp, id: hp.data.id }, { radius: HELPER_RADIUS, reach: REACH.helper });
   const visitor = game.dogTrainer.focusNear(pp); // (maître en visite, éducateur canin)
   if (visitor) things.push({ who: visitor.focus.key, focus: visitor.focus, d: visitor.d, reach: REACH.visitor });
+  const snow = game.snowman?.focusNear(pp); // ⛄ (le tas de neige, le bonhomme pas fini : src/game/Snowman.js)
+  if (snow) things.push({ who: 'snowman', focus: snow.focus, d: snow.d, reach: REACH.snowman });
   for (const it of game.world.interactables) add(it, it, { at: it, reach: REACH.door, aside: ASIDE });
   game.focusChoice ??= new FocusChoice();
   return game.focusChoice.pick(things, dt, player.speed > WALKING)?.focus ?? null;

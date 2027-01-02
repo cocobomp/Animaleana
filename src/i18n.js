@@ -20,6 +20,7 @@ import { QUESTS_FR, QUESTS_EN } from './ui/questsTexts.js'; // quêtes principal
 import { GALOPS_FR, GALOPS_EN } from './ui/galopsTexts.js'; // 🎓 les Galops (galop_*, gp_*, gq_*)
 import { HALLOWEEN_FR, HALLOWEEN_EN } from './ui/halloweenTexts.js'; // 🎃 Halloween au poney-club (hw_*)
 import { LUCKY_FR, LUCKY_EN } from './ui/luckyShoesTexts.js'; // 🍀 le fer porte-bonheur du jour (ls_*)
+import { SNOWMAN_FR, SNOWMAN_EN } from './ui/snowmanTexts.js'; // ⛄ le bonhomme de neige de la cour (sm_*)
 import { RIDE_CARD_FR, RIDE_CARD_EN } from './ui/rideCardTexts.js'; // 🏇 la carte « Ta balade » (rc_*)
 import { SCENERY_FR, SCENERY_EN } from './ui/sceneryTexts.js'; // qualité graphique (gq_*)
 import { INTERIOR_FR, INTERIOR_EN } from './ui/interiorTexts.js'; // coins des bâtiments où l'on entre (int_*)
@@ -5462,6 +5463,8 @@ Object.assign(fr, HALLOWEEN_FR); // 🎃 Halloween au poney-club (src/sim/hallow
 Object.assign(en, HALLOWEEN_EN);
 Object.assign(fr, LUCKY_FR); // 🍀 le fer porte-bonheur du jour (src/sim/luckyShoes.js)
 Object.assign(en, LUCKY_EN);
+Object.assign(fr, SNOWMAN_FR); // ⛄ le bonhomme de neige de la cour (src/sim/snowman.js)
+Object.assign(en, SNOWMAN_EN);
 Object.assign(fr, RIDE_CARD_FR); // 🏇 la carte « Ta balade » (src/sim/rideLog.js)
 Object.assign(en, RIDE_CARD_EN);
 Object.assign(fr, LEAD_FR); // 🐴 au licol, au pré, amazone (src/sim/leading.js)

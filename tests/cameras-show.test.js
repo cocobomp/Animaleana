@@ -166,3 +166,78 @@ describe('😄 « sourire » sans dérive', () => {
     expect(b.rotation.x).toBeCloseTo(-0.1, 5);
   });
 });
+
+describe('🎪 tours du mouton, de la chèvre et de la vache (src/sim/farmTricks.js)', () => {
+  const farmAnimal = (species, flag) => {
+    const e = {
+      scaleGroup: new THREE.Group(), speed: 0, scale: 1, time: 0, data: { species },
+      model: { [flag]: true, legs: [], anim: {} },
+    };
+    e.spoke = 0;
+    e.speak = () => { e.spoke++; };
+    return e;
+  };
+  const play = (e, trick, frames = 156, each = () => {}) => {
+    for (let f = 0; f <= frames; f++) {
+      A.animateTrick(e, trick, f / frames, 1 / 60);
+      each(f / frames);
+    }
+  };
+
+  it('« parler » : il bêle ou meugle une fois par tour, debout (ni saut ni modèle basculé)', () => {
+    for (const [sp, flag] of [['sheep', 'realSheep'], ['goat', 'realGoat'], ['cow', 'realCow']]) {
+      const e = farmAnimal(sp, flag);
+      play(e, 'talk', 156, () => {
+        expect(e.scaleGroup.position.y).toBe(0);
+        expect(e.scaleGroup.rotation.x).toBe(0);
+      });
+      expect(e.spoke, sp).toBe(1);
+      play(e, 'talk');
+      expect(e.spoke, sp).toBe(2);
+    }
+  });
+
+  it('« couché ! » : couché par son clip tout le tour (jamais un saut, jamais le modèle basculé)', () => {
+    for (const [sp, flag] of [['sheep', 'realSheep'], ['goat', 'realGoat'], ['cow', 'realCow']]) {
+      const e = farmAnimal(sp, flag);
+      play(e, 'down', 156, () => {
+        expect(e.model.anim.downFor, sp).toBeGreaterThan(0);
+        expect(e.scaleGroup.position.y).toBe(0);
+        expect(e.scaleGroup.rotation.x).toBe(0);
+        expect(e.model.anim.trick ?? null).toBeNull();
+      });
+      expect(e.spoke).toBe(0);
+    }
+  });
+
+  it('chèvre : un seul coup de tête par tour ; saut par son clip ; révérence tête baissée', () => {
+    const e = farmAnimal('goat', 'realGoat');
+    let butts = 0;
+    play(e, 'butt', 156, () => {
+      if (e.model.anim.buttFor > 0) butts++;
+      e.model.anim.buttFor = 0;
+    });
+    expect(butts).toBe(1);
+    let top = 0;
+    play(e, 'jump', 156, () => { top = Math.max(top, e.scaleGroup.position.y); });
+    expect(top).toBeGreaterThan(0.3);
+    expect(e.model.anim.trick.clip).toBe('jump');
+    A.animateTrick(e, 'bow', 0.5, 1 / 60);
+    expect(e.model.anim.trick.clip).toBe('eat');
+    expect(e.scaleGroup.rotation.x).toBe(0);
+  });
+
+  it('« viens ! » : le mouton court (sabots libres) ; la vache reste à sa place (elle sortait de l\'image) ; révérence', () => {
+    const s = farmAnimal('sheep', 'realSheep');
+    A.animateTrick(s, 'come', 0.3, 1 / 60);
+    expect(s.speed).toBe(4);
+    expect(s.model.anim.noLockFor).toBeGreaterThan(0);
+    expect(s.scaleGroup.position.z).toBeGreaterThan(1);
+    const e = farmAnimal('cow', 'realCow');
+    A.animateTrick(e, 'come', 0.3, 1 / 60);
+    expect(e.model.anim.noLockFor).toBeGreaterThan(0);
+    expect(e.scaleGroup.position.z).toBe(0);
+    A.animateTrick(e, 'bow', 0.5, 1 / 60);
+    expect(e.model.anim.trick.clip).toBe('eat');
+  });
+});

@@ -1582,13 +1582,15 @@ const _nt = V();
 
 /**
  * Pose imposée par une activité (spectacle, concours) : 'come' (elle court : sabots libres, la scène déplace le modèle),
- * 'bow' (salut, s : 0-1 : elle baisse la tête, comme à l'auge). Renvoie false si ce n'est pas une vache réaliste.
+ * 'bow' (salut, s : 0-1 : elle baisse la tête, comme à l'auge), 'down' (« couchée ! » : elle se couche par son clip et le
+ * reste tant qu'on le redemande, src/sim/farmTricks.js). Renvoie false si ce n'est pas une vache réaliste.
  */
 export function realCowPose(md, kind, s = 1, t = null) {
   if (!md?.realCow) return false;
   const a = md.anim;
   if (kind === 'come') a.noLockFor = 0.3;
   else if (kind === 'bow') a.trick = s > 0.05 ? { clip: 'eat', time: 0.25, age: 0 } : null;
+  else if (kind === 'down') a.downFor = 0.3;
   void t;
   return true;
 }
@@ -1718,6 +1720,11 @@ export function animateRealCow(e, dt, sad) {
   let posture = 'stand';
   if (e.sleeping) posture = 'sleep';
   else if (!st.moving && !e.scripted && !e.herdCtrl && !(anim.milkT > 0) && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
+  // (« couchée ! » au spectacle : realCowPose 'down', redemandé à chaque image du tour)
+  if (anim.downFor > 0) {
+    anim.downFor -= dt;
+    if (!st.moving && !e.sleeping) posture = 'lie';
+  }
   st.posture = posture;
   st.sink = !e.nest; // (dans son nid, la maman garde la pose de la naissance)
   st.ruminate = posture === 'lie' && Math.sin(t * 0.12 + e.restSeed * 0.7) > -0.25;

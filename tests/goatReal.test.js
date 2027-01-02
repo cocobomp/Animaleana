@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { trickDuration } from '../src/sim/farmTricks.js';
 import {
   buildRealGoatModel, realGoatBase, REAL_GOAT_KEY, realGoatPose, nurseSpot, teatPoint, FENCE_RAIL, GOAT_LOD_DIST, animateRealGoat,
 } from '../src/game/models/goatReal.js';
@@ -748,5 +749,49 @@ describe('crédits', () => {
     expect(lic).toContain('MIT License');
     expect(lic).toContain('Copyright (c) 2020 Microsoft');
     expect(lic).toContain('goat.glb');
+  });
+});
+
+describe('🎪 « couché ! » au spectacle (src/sim/farmTricks.js)', () => {
+  it('la chèvre se couche par son clip, reste couchée tant que dure le tour, puis se relève', () => {
+    const md = goat('alpine');
+    const root = new THREE.Group();
+    root.add(md.root);
+    const e = { model: md, root, scale: 1, heading: 0, speed: 0, state: 'idle', time: 3, phase: 1.3, timer: 99, data: { id: 'sh-ow1', produce: 0 }, stage: 'adult', partner: null, target: new THREE.Vector3(), scripted: true };
+    Object.defineProperty(e, 'position', { get: () => root.position });
+    const dur = trickDuration('goat', 'down');
+    let lay = 0;
+    for (let f = 0; f < dur * 30; f++) {
+      e.time += 1 / 30;
+      realGoatPose(md, 'down', 1);
+      root.updateMatrixWorld(true);
+      animateRealGoat(e, 1 / 30, false);
+      if (e.lie && md.anim.posture === 'lie' && !md.anim.trans) lay++;
+    }
+    expect(lay).toBeGreaterThan(10); // (couchée avant la fin du tour, et on le voit)
+    let up = -1;
+    for (let f = 0; f < 5 * 30 && up < 0; f++) {
+      e.time += 1 / 30;
+      root.updateMatrixWorld(true);
+      animateRealGoat(e, 1 / 30, false);
+      if (!e.lie) up = f;
+    }
+    expect(up).toBeGreaterThan(0); // (se relever prend son clip, pas une image)
+    expect(md.anim.posture).toBe('stand');
+    // (« coup de tête ! » : son clip, une fois)
+    for (let f = 0; f < 20; f++) {
+      e.time += 1 / 30;
+      animateRealGoat(e, 1 / 30, false);
+    }
+    realGoatPose(md, 'butt', 1);
+    let butt = false;
+    for (let f = 0; f < 10; f++) {
+      e.time += 1 / 30;
+      animateRealGoat(e, 1 / 30, false);
+      butt ||= !!md.anim.buttOn;
+    }
+    expect(butt).toBe(true);
+    expect(md.anim.w.headbutt).toBeGreaterThan(0.5);
+    md.dispose();
   });
 });

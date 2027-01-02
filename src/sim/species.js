@@ -338,7 +338,7 @@ export const SPECIES = {
     decay: { hunger: 1, thirst: 0.9, hygiene: 0.7, energy: 0.8, exercise: 0.6, affection: 0.6, grooming: 0.8 },
     actions: ['feed', 'water', 'brush', 'shear', 'pet', 'treat', 'follow'],
     training: [],
-    tricks: ['come'],
+    tricks: ['come', 'jump', 'down', 'talk'],
     model: {
       bodyLen: 0.95, bodyR: 0.3, legLen: 0.42, legR: 0.035, neckLen: 0.26, neckAngle: 0.95,
       headLen: 0.22, headR: 0.085, earType: 'sheep', tailType: 'stub', snout: 0.7, wool: true,
@@ -377,7 +377,7 @@ export const SPECIES = {
     decay: { hunger: 1.1, thirst: 1, hygiene: 0.7, energy: 0.9, exercise: 1.1, affection: 0.8, grooming: 0.7 },
     actions: ['feed', 'water', 'brush', 'milk', 'nails', 'pet', 'treat', 'play', 'follow'],
     training: ['agility'],
-    tricks: ['come', 'jump'],
+    tricks: ['come', 'jump', 'bow', 'down', 'talk', 'butt'],
     model: {
       bodyLen: 0.85, bodyR: 0.19, legLen: 0.5, legR: 0.033, neckLen: 0.3, neckAngle: 0.55,
       headLen: 0.24, headR: 0.075, earType: 'goat', tailType: 'goat', snout: 0.9, horns: 'goat', beard: true,
@@ -410,7 +410,7 @@ export const SPECIES = {
     decay: { hunger: 1.2, thirst: 1.3, hygiene: 0.8, energy: 0.7, exercise: 0.6, affection: 0.6, grooming: 0.7 },
     actions: ['feed', 'water', 'brush', 'wash', 'milk', 'clean', 'pet', 'treat', 'follow'],
     training: [],
-    tricks: ['come'],
+    tricks: ['come', 'bow', 'down', 'talk'],
     model: {
       bodyLen: 1.85, bodyR: 0.46, legLen: 0.72, legR: 0.075, neckLen: 0.42, neckAngle: 1.15,
       headLen: 0.48, headR: 0.15, earType: 'cow', tailType: 'cow', snout: 1, horns: 'cow', udder: true,

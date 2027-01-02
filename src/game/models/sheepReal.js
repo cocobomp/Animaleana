@@ -2685,13 +2685,15 @@ const _iv = new THREE.Matrix4();
 
 /**
  * Pose imposée par une activité (spectacle) : 'jump' (saut, t : avancement 0-1 du clip), 'come' (il court : sabots
- * libres, la scène déplace le modèle). Renvoie false si ce n'est pas un mouton réaliste.
+ * libres, la scène déplace le modèle), 'down' (« couché ! » : il se couche par son clip et le reste tant qu'on le
+ * redemande, src/sim/farmTricks.js). Renvoie false si ce n'est pas un mouton réaliste.
  */
 export function realSheepPose(md, kind, s = 1, t = null) {
   if (!md?.realSheep) return false;
   const a = md.anim;
   if (kind === 'jump') a.trick = { clip: 'jump', time: t ?? 0.5, age: 0 };
   else if (kind === 'come') a.noLockFor = 0.3;
+  else if (kind === 'down') a.downFor = 0.3;
   void s;
   return true;
 }
@@ -2807,6 +2809,11 @@ export function animateRealSheep(e, dt, sad) {
   let posture = 'stand';
   if (e.sleeping) posture = 'sleep';
   else if (!st.moving && !e.scripted && !e.herdCtrl && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
+  // (« couché ! » au spectacle : realSheepPose 'down', redemandé à chaque image du tour)
+  if (anim.downFor > 0) {
+    anim.downFor -= dt;
+    if (!st.moving && !e.sleeping) posture = 'lie';
+  }
   st.posture = posture;
   st.ruminate = posture === 'lie' && Math.sin(t * 0.13 + e.restSeed * 0.7) > -0.2;
   // Gestes : manger à la mangeoire, brouter au repos (au pré et dans l'enclos), téter (agneau près de sa mère), gambader.

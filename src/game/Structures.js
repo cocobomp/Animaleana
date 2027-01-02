@@ -9,7 +9,7 @@ import {
   STRUCTURES, structuresAt, findStructure, toWorld, enclosureOf, homeZone, zoneRect, hasResidents,
   validatePlacement, build, moveStructure, demolish, assign, unassign, residents, applyComfort, homeOf, structureAtPoint,
   isEnclosure, canBuild, validateCore, validateEquipment, moveCore, moveEquipment, coreRect, coreSize, equipmentPos,
-  footprintOf, sizeOf, RESIZABLE_CORE, followsCore, doorOf,
+  footprintOf, sizeOf, RESIZABLE_CORE, followsCore, doorOf, decorSolids,
 } from '../sim/construction.js';
 import {
   validateResize, resizeCore, resizeStructure, coreResizeOpts, structureResizeOpts, growthCandidates,
@@ -20,6 +20,8 @@ import { addStat } from '../sim/profile.js';
 import { scoopZone } from '../sim/droppings.js';
 import { trainSkill, NEEDS } from '../sim/animal.js';
 import { isNight } from '../sim/time.js';
+import { isWet } from '../sim/decorLife.js'; // (pluie, orage, neige : ni oiseaux au bain, ni papillons)
+import { gfx } from './gfx.js';
 import { topOf } from './cameraClear.js';
 import { fenceColliders, setBuiltEnclosures } from './nav.js';
 import { buildStructureModel, ranchBarn } from './models/structures.js';
@@ -55,6 +57,8 @@ export class Structures {
     this.items = new Map(); // id → { s, group }
     this.hidden = [];
     this.hiddenRoot = null;
+    this.lives = []; // les gestes des décorations qui vivent (girouette, oiseaux…, src/game/models/yardDecor.js)
+    this.lifeClock = 0;
   }
 
   get world() {
@@ -73,6 +77,7 @@ export class Structures {
       disposeGroup(it.group);
     }
     this.items.clear();
+    this.lives = [];
     w.colliders = w.colliders.filter((c) => !c.structure);
     w.fences = (w.fences ?? []).filter((f) => !f.structure);
     w.interactables = w.interactables.filter((i) => !i.structure); // porte du salon de toilettage
@@ -107,6 +112,7 @@ export class Structures {
     wiltPlants(group, w.season);
     w.dressForSeason?.(group); // (la neige s'y pose comme sur le reste de la ferme)
     this.items.set(s.id, { s, group });
+    if (group.userData.life) this.lives.push(group.userData.life);
 
     const cols = [];
     if (isEnclosure(s.type)) {
@@ -127,6 +133,9 @@ export class Structures {
       cols.push(localRect(s, 0, 0, 0.35, 0.35, { equip: true }));
     } else if (s.type === 'fence') {
       cols.push(localRect(s, 0, 0, 2, 0.12, { fence: true }));
+    } else if (def.solid) {
+      // (seulement le tronc, les poteaux : on passe sous l'arche, à côté de la balançoire)
+      cols.push(...decorSolids(s).map((r) => ({ ...r, structure: s.id, equip: true })));
     } else if (!def.walkable) {
       const f = footprintOf(s);
       cols.push({ ...f, hw: f.hw + 0.15, hd: f.hd + 0.15, structure: s.id, equip: def.cat !== 'building', top: topOf(group) });
@@ -595,6 +604,18 @@ export class Structures {
       this.game.xp('care', Math.min(3, n));
     }
     return n;
+  }
+
+  /** Fait vivre les décorations du lieu (wdt : 0 en pause) : girouette, moulin, balançoire, oiseaux, lanterne… */
+  update(wdt) {
+    if (!this.lives.length) return;
+    const g = this.game;
+    this.lifeClock += wdt;
+    const env = {
+      t: this.lifeClock, dt: wdt, wind: gfx.wind.value, night: 1 - (g.dayLight ?? 1), rain: isWet(g.weather),
+      season: this.world.season, calm: gfx.calm,
+    };
+    for (const life of this.lives) life(env);
   }
 
   /** Confort : un animal qui dort chez lui récupère plus vite. */

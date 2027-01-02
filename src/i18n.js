@@ -1732,6 +1732,18 @@ const fr = {
   con_n_tree: 'Arbre',
   con_n_bench: 'Banc',
   con_n_fence: 'Clôture',
+  con_n_flowerPots: 'Pots de fleurs',
+  con_n_flowerBarrel: 'Tonneau fleuri',
+  con_n_lantern: 'Lanterne',
+  con_n_planter: 'Jardinière',
+  con_n_strawBales: 'Bottes de paille',
+  con_n_weatherVane: 'Girouette',
+  con_n_birdBath: 'Bain des oiseaux',
+  con_n_flowerBarrow: 'Brouette fleurie',
+  con_n_windmill: 'Petit moulin',
+  con_n_swingTree: 'Arbre à balançoire',
+  con_n_flowerArch: 'Arche fleurie',
+  con_n_dovecote: 'Pigeonnier',
   con_d_kennel: 'Une niche en bois pour que les chiens dorment au chaud.',
   con_d_hutch: 'Un clapier surélevé, avec du foin, pour les lapins.',
   con_d_paddockSmall: 'Un petit enclos pour quelques chevaux.',
@@ -1746,6 +1758,18 @@ const fr = {
   con_d_tree: 'Un arbre qui donne de l\'ombre.',
   con_d_bench: 'Pour se reposer et regarder les animaux.',
   con_d_fence: 'Un morceau de clôture en bois.',
+  con_d_flowerPots: 'Trois pots en terre cuite pleins de fleurs, et un arrosoir.',
+  con_d_flowerBarrel: 'Un vieux tonneau rempli de terre et de fleurs.',
+  con_d_lantern: 'Elle s\'allume toute seule quand la nuit tombe.',
+  con_d_planter: 'Une jardinière fleurie et un pot de fleurs.',
+  con_d_strawBales: 'Des bottes de paille pour s\'asseoir ou grimper.',
+  con_d_weatherVane: 'Son coq de fer tourne pour montrer d\'où vient le vent.',
+  con_d_birdBath: 'Les petits oiseaux viennent y boire, chacun son tour.',
+  con_d_flowerBarrow: 'Une brouette pleine de terre et de fleurs.',
+  con_d_windmill: 'Ses ailes tournent d\'autant plus vite que le vent souffle.',
+  con_d_swingTree: 'Un grand arbre et sa balançoire qui se balance au vent.',
+  con_d_flowerArch: 'Une arche couverte de roses : on passe dessous. Des papillons y volent.',
+  con_d_dovecote: 'Une maisonnette pour des pigeons blancs, qui font des tours dans le ciel.',
   con_hint: 'Touche le sol ou fais glisser la construction. Vert : c\'est bon !',
   con_hintMouse: 'Bouge la souris puis clique pour poser. Glisse pour ajuster, R pour tourner, Entrée pour construire.',
   con_rotate: 'Tourner',
@@ -1761,11 +1785,17 @@ const fr = {
   con_bad_unknown: 'Impossible ici.',
   con_built: '🎉 {name} construit !',
   con_built_f: '🎉 {name} construite !',
+  con_built_mp: '🎉 {name} construits !', // (décorations au pluriel : pots de fleurs, bottes de paille)
+  con_built_fp: '🎉 {name} construites !',
   con_builtHelp: '🐾 Touche la construction pour choisir qui y habite.',
   con_moved: '↔️ {name} déplacé.',
   con_moved_f: '↔️ {name} déplacée.',
+  con_moved_mp: '↔️ {name} déplacés.',
+  con_moved_fp: '↔️ {name} déplacées.',
   con_demolished: '🗑️ {name} démoli.',
   con_demolished_f: '🗑️ {name} démolie.',
+  con_demolished_mp: '🗑️ {name} démolis.',
+  con_demolished_fp: '🗑️ {name} démolies.',
   con_refund: 'Tu récupères {n} 🪙.',
   con_confirmDemolish: 'Démolir : {name} ? Ses habitants retourneront à leur place habituelle.',
   con_residents: 'Habitants : {names}',
@@ -4359,6 +4389,18 @@ const en = {
   con_n_tree: 'Tree',
   con_n_bench: 'Bench',
   con_n_fence: 'Fence',
+  con_n_flowerPots: 'Flower pots',
+  con_n_flowerBarrel: 'Flower barrel',
+  con_n_lantern: 'Lantern',
+  con_n_planter: 'Planter',
+  con_n_strawBales: 'Straw bales',
+  con_n_weatherVane: 'Weather vane',
+  con_n_birdBath: 'Bird bath',
+  con_n_flowerBarrow: 'Flower wheelbarrow',
+  con_n_windmill: 'Little windmill',
+  con_n_swingTree: 'Swing tree',
+  con_n_flowerArch: 'Flower arch',
+  con_n_dovecote: 'Dovecote',
   con_d_kennel: 'A wooden kennel so dogs sleep warm.',
   con_d_hutch: 'A raised hutch with hay, for rabbits.',
   con_d_paddockSmall: 'A small enclosure for a few horses.',
@@ -4373,6 +4415,18 @@ const en = {
   con_d_tree: 'A tree that gives shade.',
   con_d_bench: 'To rest and watch the animals.',
   con_d_fence: 'A piece of wooden fence.',
+  con_d_flowerPots: 'Three clay pots full of flowers, and a watering can.',
+  con_d_flowerBarrel: 'An old barrel filled with soil and flowers.',
+  con_d_lantern: 'It lights up by itself when night falls.',
+  con_d_planter: 'A flowery planter and a flower pot.',
+  con_d_strawBales: 'Straw bales to sit on or climb.',
+  con_d_weatherVane: 'Its iron rooster turns to show where the wind comes from.',
+  con_d_birdBath: 'Little birds come to drink, one after another.',
+  con_d_flowerBarrow: 'A wheelbarrow full of soil and flowers.',
+  con_d_windmill: 'The stronger the wind blows, the faster its sails turn.',
+  con_d_swingTree: 'A big tree with a swing that rocks in the wind.',
+  con_d_flowerArch: 'An arch covered in roses: walk right under it. Butterflies fly around it.',
+  con_d_dovecote: 'A little house for white doves that fly circles in the sky.',
   con_hint: 'Tap the ground or drag the building. Green: all good!',
   con_hintMouse: 'Move the mouse then click to place. Drag to adjust, R to rotate, Enter to build.',
   con_rotate: 'Rotate',
@@ -5523,15 +5577,19 @@ export function setTextVariant(v) {
 
 export const textVariant = () => variant;
 
+/** Accords : féminin ('f'), masculin pluriel ('mp', « Pots de fleurs construits ») et féminin pluriel ('fp'). */
+const AGREE = new Set(['f', 'mp', 'fp']);
+
 /**
  * Texte traduit. Si params.g === 'f' et qu'une version féminine existe (clé + '_f'),
- * elle est utilisée : « Heureuse », « fatiguée », « emmène-la »…
+ * elle est utilisée : « Heureuse », « fatiguée », « emmène-la »… De même au pluriel ('mp', 'fp' : clé + '_mp', '_fp').
  */
 export function t(key, params = {}) {
   const dict = DICTS[lang];
   let k = variant && fr[`${key}_${variant}`] !== undefined ? `${key}_${variant}` : key;
   if (params.n === 1 && dict[`${k}_one`]) k = `${k}_one`; // singulier seulement s'il existe dans cette langue
-  if (params.g === 'f' && (dict[`${k}_f`] ?? (lang === 'fr' ? fr[`${k}_f`] : undefined))) k = `${k}_f`;
+  const g = AGREE.has(params.g) ? params.g : null;
+  if (g && (dict[`${k}_${g}`] ?? (lang === 'fr' ? fr[`${k}_${g}`] : undefined))) k = `${k}_${g}`;
   const s = dict[k] ?? fr[k] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? `{${k}}`));
 }

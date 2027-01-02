@@ -68,6 +68,19 @@ export const UNLOCKS = {
   salon: 3, // salon de toilettage (métier Toiletteur, src/sim/groomer.js)
   coop: 2, // 🐔 le poulailler (src/sim/hens.js)
   ranch: 10,
+  // décorations : une de plus à chaque niveau, du 12 au 23 (src/sim/construction.js, LEVEL_DECOR)
+  flowerPots: 12,
+  flowerBarrel: 13,
+  lantern: 14,
+  planter: 15,
+  strawBales: 16,
+  weatherVane: 17,
+  birdBath: 18,
+  flowerBarrow: 19,
+  windmill: 20,
+  swingTree: 21,
+  flowerArch: 22,
+  dovecote: 23,
 };
 
 export const isUnlocked = (profile, key) => levelOf(profile.xp ?? 0) >= (UNLOCKS[key] ?? 1);

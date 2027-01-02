@@ -1,5 +1,5 @@
 // Modèles 3D des constructions du joueur : niche, clapier, paddocks, pré, abri, grange, carrière,
-// nouvelle écurie, ranch et décorations. Tout est généré par le code.
+// nouvelle écurie, ranch et décorations (celles des niveaux 12 à 23 : yardDecor.js). Tout est généré par le code.
 // Repère local : la façade (ou l'ouverture) regarde vers +z, comme les autres bâtiments.
 // ground(lx, lz) donne la hauteur du sol par rapport au centre (pour que les clôtures suivent le terrain).
 // Les pièces fixes sont fusionnées par matériau (un appel de rendu par matériau).
@@ -17,6 +17,7 @@ import { yardKit } from './yardKit.js';
 import { STRUCTURES } from '../../sim/construction.js';
 import { salonModel } from './salon.js'; // salon de toilettage (métier Toiletteur)
 import { coopModel } from './coop.js'; // 🐔 le poulailler
+import { LEVEL_DECOR_MODELS } from './yardDecor.js'; // décorations des niveaux 12 à 23
 import { sandGeometry, sandMaterial } from './buildings.js'; // sable des carrières au ras du terrain
 
 const mat = plain;
@@ -436,6 +437,6 @@ export function buildStructureModel(type, label = '', ground = FLAT, size = null
     case 'tree': return tree();
     case 'bench': return bench();
     case 'fence': return fenceSegment(ground);
-    default: return new THREE.Group();
+    default: return LEVEL_DECOR_MODELS[type]?.() ?? new THREE.Group(); // (décorations des niveaux 12 à 23)
   }
 }

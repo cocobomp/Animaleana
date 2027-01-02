@@ -1861,6 +1861,7 @@ export class Game {
     this.horseBreath.update(wdt, entities, this); // 🌬️ (buée des naseaux quand il fait froid, vapeur s'il a transpiré)
     this.groomer.update(wdt); // salon de toilettage : arrivée et départ des clients
     this.henHouse.update(wdt); // 🐔 les poules, la ponte du matin
+    this.structures.update(wdt); // 🐦 les décorations qui vivent (girouette, oiseaux du bain, lanterne…)
     this.openDay.update(wdt); // 🎪 planches, décorations, visiteurs du jour J
     for (const q of this.equipment) {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
@@ -2458,6 +2459,7 @@ export class Game {
   unlockName(key) {
     if (EQUIPMENT[key]) return t(`eq_${key}`);
     if (['petsitter', 'groom', 'shepherd', 'farmhand', 'vet'].includes(key)) return t(`helper_${key}`);
+    if (STRUCTURES[key]?.cat === 'decor') return t(`con_n_${key}`); // (une décoration a son propre nom)
     return t(`st_${key}`);
   }
 

@@ -1,8 +1,9 @@
 // 🔍 Ce que tu sais de lui (src/sim/horseQuirks.js) : son coin préféré, sa friandise préférée, sa peur en balade.
 import { describe, it, expect, beforeAll } from 'vitest';
-import { QUIRK_SPOTS, QUIRK_TREATS, QUIRK_FEARS, quirksOf, knows, discoverQuirk, spookCause, noteFear, FEAR_CALM, calmFear, spookFactor } from '../src/sim/horseQuirks.js';
+import { QUIRK_SPOTS, QUIRK_TREATS, QUIRK_FEARS, quirksOf, knows, discoverQuirk, spookCause, noteFear, FEAR_CALM, calmFear, spookFactor,
+  TASTE_TREATS, TREAT_ICONS, treatsOffered, tastesOf, tasteOf, learnTaste, knownTastes, tasteSheet } from '../src/sim/horseQuirks.js';
 import { createAnimal } from '../src/sim/animal.js';
-import { seeded } from '../src/sim/rng.js';
+import { seeded, hashString } from '../src/sim/rng.js';
 
 let i18n;
 beforeAll(async () => {
@@ -36,6 +37,120 @@ describe('ses goûts', () => {
     expect(Object.keys(fears).map(Number).sort()).toEqual([0, 1, 2, 3]);
     for (let f = 0; f < QUIRK_FEARS; f++) expect(fears[f] / N).toBeGreaterThan(0.18);
   });
+});
+
+describe('🍐 ses goûts pour les autres friandises', () => {
+  it('ses goûts d\'avant ne changent pas : le coin, la préférée et la peur de 200 chevaux, comme avant les nouvelles friandises', () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `cheval-${i}`);
+    const fp = ids.map((id) => {
+      const q = quirksOf({ id });
+      return q.spot[0] + q.treat[0] + q.fear;
+    }).join('');
+    expect(fp.slice(0, 30)).toBe('wa1wc3fc0wa0fa3wc1fa2wa2na2wa1');
+    expect(hashString(fp)).toBe(1032359057);
+  });
+
+  it('toujours les mêmes pour le même cheval ; chaque friandise : aimée, égale ou refusée, selon ses chances', () => {
+    expect(tastesOf({ id: 'etoile' })).toEqual(tastesOf({ id: 'etoile' }));
+    const N = 2000;
+    const count = {};
+    for (let i = 0; i < N; i++) {
+      const ts = tastesOf({ id: `cheval-${i}` });
+      expect(Object.keys(ts)).toEqual(Object.keys(TASTE_TREATS));
+      for (const [k, v] of Object.entries(ts)) count[`${k}:${v}`] = (count[`${k}:${v}`] ?? 0) + 1;
+    }
+    for (const [k, w] of Object.entries(TASTE_TREATS)) {
+      const total = w.like + w.neutral + w.dislike;
+      for (const v of ['like', 'neutral', 'dislike']) expect(Math.abs((count[`${k}:${v}`] ?? 0) / N - w[v] / total), `${k} ${v}`).toBeLessThan(0.04);
+    }
+  });
+
+  it('tasteOf : sa préférée (carotte ou pomme), l\'autre égale, les nouvelles selon ses goûts', () => {
+    const a = horse();
+    const fav = quirksOf(a).treat;
+    expect(tasteOf(a, fav)).toBe('fav');
+    expect(tasteOf(a, QUIRK_TREATS.find((k) => k !== fav))).toBe('neutral');
+    for (const k of Object.keys(TASTE_TREATS)) expect(tasteOf(a, k)).toBe(tastesOf(a)[k]);
+  });
+
+  it('🍉 la pastèque seulement l\'été ; la carotte et la pomme d\'abord ; chaque friandise a son dessin', () => {
+    expect(treatsOffered('summer')).toEqual(['carrot', 'apple', 'pear', 'banana', 'biscuit', 'watermelon']);
+    for (const s of ['spring', 'autumn', 'winter', undefined]) expect(treatsOffered(s)).toEqual(['carrot', 'apple', 'pear', 'banana', 'biscuit']);
+    for (const k of treatsOffered('summer')) expect(TREAT_ICONS[k]).toBeTruthy();
+  });
+
+  it('learnTaste : noté une fois (sauvegardé dans a.known.tastes), rien pour la carotte, la pomme ni un cheval confié', () => {
+    const a = horse({ known: { treat: true } });
+    expect(knownTastes(a)).toEqual({});
+    const pear = tastesOf(a).pear;
+    expect(learnTaste(a, 'pear')).toBe(pear);
+    expect(learnTaste(a, 'pear')).toBe(null);
+    expect(learnTaste(a, 'carrot')).toBe(null);
+    expect(a.known).toEqual({ treat: true, tastes: { pear } });
+    // (la sauvegarde : du JSON, relu tel quel)
+    const back = JSON.parse(JSON.stringify(a));
+    expect(knownTastes(back)).toEqual({ pear });
+    expect(learnTaste(back, 'pear')).toBe(null);
+    // (découvrir sa préférée ensuite garde ses goûts)
+    expect(discoverQuirk(a, 'spot')).toBe(true);
+    expect(a.known.tastes).toEqual({ pear });
+    const c = horse({ client: true });
+    expect(learnTaste(c, 'pear')).toBe(null);
+    expect(c.known).toBeUndefined();
+    // une vieille partie : ni a.known, ni a.known.tastes
+    const old = horse();
+    delete old.known;
+    expect(knownTastes(old)).toEqual({});
+    expect(learnTaste(old, 'banana')).toBe(tastesOf(old).banana);
+  });
+});
+
+describe('🍐 sa fiche (tasteSheet, src/ui/panels.js)', () => {
+  it('rangés par goût, dans l\'ordre ; ❓ tant qu\'il en reste une à goûter cette saison (la pastèque : l\'été seulement)', () => {
+    const a = horse({ known: { tastes: { banana: 'dislike', pear: 'like', biscuit: 'like' } } });
+    expect(tasteSheet(a, 'winter')).toEqual({ like: ['pear', 'biscuit'], neutral: [], dislike: ['banana'], more: false });
+    expect(tasteSheet(a, 'summer').more).toBe(true); // (🍉 pas encore goûtée, et c'est l'été)
+    a.known.tastes.watermelon = 'neutral';
+    expect(tasteSheet(a, 'summer')).toEqual({ like: ['pear', 'biscuit'], neutral: ['watermelon'], dislike: ['banana'], more: false });
+    // (une vieille partie, un nouveau cheval : rien de su, tout à goûter)
+    expect(tasteSheet(horse(), 'spring')).toEqual({ like: [], neutral: [], dislike: [], more: true });
+    const old = horse();
+    delete old.known;
+    expect(tasteSheet(old, undefined).more).toBe(true);
+  });
+});
+
+describe('🍐 dans le jeu (src/game/Game.js tastesFound, après le mini-jeu : opts.tastes)', () => {
+  it('un seul petit mot pour celles qu\'il aime ou n\'aime pas, rien si ça lui est égal ou si tu le savais déjà ; noté dans sa fiche', async () => {
+    const { Game } = await import('../src/game/Game.js');
+    const { t } = i18n;
+    const toasts = [];
+    const g = { ui: { toast: (m) => toasts.push(m) } };
+    const found = Game.prototype.tastesFound.bind(g);
+    // (un cheval qui en aime une et en refuse une autre : les deux dans la même bulle)
+    let a;
+    for (let i = 0; i < 500 && !a; i++) {
+      const c = horse({ id: `gouts${i}`, name: 'Pomme', sex: 'f' });
+      const ts = tastesOf(c);
+      if (Object.values(ts).includes('like') && Object.values(ts).includes('dislike') && Object.values(ts).includes('neutral')) a = c;
+    }
+    const ts = tastesOf(a);
+    const kinds = Object.keys(TASTE_TREATS);
+    expect(found(a, ['carrot', ...kinds])).toEqual(ts); // (la carotte : rien à apprendre)
+    expect(knownTastes(a)).toEqual(ts);
+    const loud = kinds.filter((k) => ts[k] !== 'neutral');
+    expect(toasts).toEqual([loud.map((k) => t(`qk_found_${ts[k]}`, { name: 'Pomme', g: 'f', what: t(`qk_${k}`) })).join(' ')]);
+    // (déjà su : ni mot ni nouveauté ; rien goûté : rien)
+    expect(found(a, ['pear'])).toEqual({});
+    expect(found(a, [])).toEqual({});
+    expect(toasts.length).toBe(1);
+    // (seulement des friandises qui lui sont égales : noté, sans un mot)
+    const calm = horse({ id: `calme-${a.id}` });
+    Object.assign(calm, { id: a.id, known: undefined }); // (le même cheval, rien su : ses goûts sont les mêmes)
+    const neutral = kinds.filter((k) => ts[k] === 'neutral');
+    expect(found(calm, neutral)).toEqual(Object.fromEntries(neutral.map((k) => [k, 'neutral'])));
+    expect(toasts.length).toBe(1);
+  }, 60000);
 });
 
 describe('les découvrir', () => {
@@ -141,6 +256,8 @@ describe('les textes', () => {
   it('chaque ligne de la fiche, chaque découverte et chaque peur ont leur texte (FR, au féminin aussi, et EN)', () => {
     const { t, setLang } = i18n;
     const keys = ['qk_title', 'qk_spot', 'qk_treat', 'qk_fear', 'ride_spookAgain', 'mg_pet_lip', 'mg_treat_which', 'mg_treat_fav',
+      'mg_treat_like', 'mg_treat_dislike', 'mg_treat_other', 'qk_hint_tastes', 'qk_found_like', 'qk_found_dislike',
+      ...['like', 'neutral', 'dislike'].map((v) => `qk_tastes_${v}`), ...Object.keys(TASTE_TREATS).map((k) => `qk_${k}`),
       ...['spot', 'treat', 'fear'].flatMap((k) => [`qk_hint_${k}`, `qk_found_${k}`]),
       ...Object.keys(QUIRK_SPOTS).map((k) => `qk_where_${k}`), ...QUIRK_TREATS.map((k) => `qk_${k}`),
       ...Array.from({ length: QUIRK_FEARS }, (_, i) => `qk_fear${i}`)];
@@ -152,6 +269,8 @@ describe('les textes', () => {
     expect(t('qk_fear', { g: 'f', what: t('qk_fear1') })).toBe('😲 Elle a peur des sacs plastique');
     expect(t('qk_title', { g: 'f' })).toBe('🔍 Ce que tu sais d\'elle');
     expect(t('qk_treat', { what: t('qk_carrot'), icon: '🥕' })).toBe('🥕 Sa friandise préférée : la carotte');
+    expect(t('qk_tastes_dislike', { g: 'f', list: '🍌 la banane' })).toBe('🙅 Elle n\'aime pas : 🍌 la banane');
+    expect(t('mg_treat_like', { g: 'f' })).toBe('Miam, elle aime ça !');
     expect(t('ride_spookAgain', { name: 'Étoile', g: 'f', what: t('qk_fear1') })).toBe('😲 Étoile a toujours peur des sacs plastique : parle-lui doucement.');
   });
 });

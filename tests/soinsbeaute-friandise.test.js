@@ -197,3 +197,80 @@ describe('friandise 3D : la carotte entre ses lèvres quand il croque', () => {
     }
   }, 120000);
 });
+
+describe('🍐 friandise 3D : les autres friandises', () => {
+  let quirks;
+  beforeAll(async () => {
+    quirks = await import('../src/sim/horseQuirks.js');
+  });
+  /** Un id de cheval qui a ce goût-là pour kind. */
+  const idWho = (kind, taste) => Array.from({ length: 500 }, (_, i) => `goût3d${i}`).find((id) => quirks.tastesOf({ id })[kind] === taste);
+
+  it('l\'été, les six dans la main (une à la fois) ; il croque la banane en travers de ses lèvres', () => {
+    const { a, sc } = makeStage({ breed: 'selle_francais', personality: 'calm' });
+    a.id = idWho('banana', 'like');
+    const ctx = ctxFor(a, sc, { season: 'summer' });
+    const game = treat3d.treat3dGame(ctx);
+    const hand = sc.scene.children.find((c) => c.userData.hand);
+    const names = ['carotte', 'pomme', 'poire', 'banane', 'biscuit', 'pastèque'];
+    for (const n of names) expect(hand.getObjectByName(n) ?? sc.scene.getObjectByName(n), n).toBeTruthy();
+    const banana = ctx.buttons.find((b) => b.text === '🍌');
+    let bit = false;
+    for (let i = 0; i < 1500 && !bit; i++) {
+      if (game.peek().state === 'calm' && game.peek().given === 0) banana.opts.onTap();
+      run(ctx, game, sc, 1 / 30, 1 / 30);
+      // (une seule friandise dans la main : la banane choisie)
+      const shown = names.filter((n) => hand.getObjectByName(n)?.visible);
+      expect(shown.length).toBeLessThanOrEqual(1);
+      const tm = sc.scene.children.find((o) => o.visible && o.name === 'banane');
+      if (game.peek().bite && tm) {
+        const mouth = sc.model.head.localToWorld(sc.model.mouth.clone());
+        expect(tm.getWorldPosition(new THREE.Vector3()).distanceTo(mouth)).toBeLessThan(0.12 * Math.max(1, sc.double.scale));
+        bit = true;
+      }
+    }
+    expect(bit).toBe(true);
+    expect(game.peek().taste).toBe('like');
+    game.destroy();
+    sc.dispose();
+  }, 30000);
+
+  it('une qu\'il n\'aime pas : il secoue la tête, elle tombe de la main jusqu\'au sol, ne compte pas ; sa tête reste dans l\'image', () => {
+    const { a, sc } = makeStage({ breed: 'arabe', personality: 'calm' });
+    a.id = idWho('pear', 'dislike');
+    const ctx = ctxFor(a, sc, { season: 'winter' });
+    const game = treat3d.treat3dGame(ctx);
+    const shape = headFrame.headShape(sc);
+    const pear = ctx.buttons.find((b) => b.text === '🍐');
+    let worst = 9;
+    let shook = 0;
+    const ys = [];
+    let landed = false;
+    for (let i = 0; i < 600 && !landed; i++) {
+      if (game.peek().state === 'calm' && game.peek().refused === 0) pear.opts.onTap();
+      run(ctx, game, sc, 1 / 30, 1 / 30, () => {
+        const mm = headFrame.headMargins(sc, shape.points(0));
+        if (process.env.SB_LOG && mm.min < 0.05) console.log(i, game.peek().state, game.peek().reach.toFixed(2), sc.mood.shake.toFixed(2), JSON.stringify(mm));
+        worst = Math.min(worst, mm.min);
+        shook = Math.max(shook, sc.mood.shake);
+        const d = game.peek().drop;
+        if (d) {
+          ys.push(d.y);
+          landed = d.landed;
+        }
+      });
+    }
+    expect(game.peek()).toMatchObject({ given: 0, refused: 1, taste: 'dislike' });
+    expect(shook).toBeGreaterThan(0.5);
+    expect(landed).toBe(true);
+    expect(ys.at(-1)).toBeLessThan(ys[0] - 0.5);
+    expect(ys.at(-1)).toBeLessThan(0.1);
+    expect(worst).toBeGreaterThanOrEqual(0.05);
+    expect(ctx.opts.out.tastes).toEqual(['pear']);
+    // (après, la poire revient dans la main, et la partie continue)
+    run(ctx, game, sc, 1.5);
+    expect(game.peek().drop).toBe(null);
+    game.destroy();
+    sc.dispose();
+  }, 30000);
+});

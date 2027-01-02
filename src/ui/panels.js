@@ -56,7 +56,7 @@ import { controlsHelp } from './keys.js';
 import { HANDS, readHand, setHand } from './handedness.js'; // 🤚 joystick à droite ou à gauche
 import { memoriesOf } from '../sim/memories.js'; // 📸 ses souvenirs
 import { groundworkSection } from './groundworkList.js'; // 🐴 travail à pied : sa cocarde, ses exercices
-import { quirksOf, knows, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
+import { quirksOf, knows, FEAR_CALM, TREAT_ICONS, tasteSheet } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
 import { starsView, starHowKey, starPerk } from '../sim/horseStars.js'; // ⭐ ses étoiles
 import { openFeedback } from './feedbackWindow.js'; // 💌 ton avis
 import { feedbackShown } from '../cloud/feedback.js'; // (en veille, et seulement dans le jeu en ligne)
@@ -243,7 +243,7 @@ function memorySection(ui, a) {
 }
 
 /** 🔍 Ce que tu sais de lui (src/sim/horseQuirks.js) : son coin préféré, sa friandise, sa peur ; ❓ tant qu'on ne sait pas. */
-function quirkSection(a) {
+function quirkSection(a, season) {
   const q = quirksOf(a);
   const p = { name: a.name, g: a.sex };
   const what = { spot: t(`qk_where_${q.spot}`), treat: t(`qk_${q.treat}`), fear: t(`qk_fear${q.fear}`) };
@@ -251,9 +251,21 @@ function quirkSection(a) {
   // (💪 sa peur recule quand tu le rassures après un écart : src/sim/praise.js)
   const line = (k) => (k === 'fear' && a.fearGone ? t('qk_fearGone', { ...p, what: what.fear })
     : `${t(`qk_${k}`, { ...p, what: what[k], icon })}${k === 'fear' && a.fearCalm > 0 ? ` · 💪 ${a.fearCalm}/${FEAR_CALM}` : ''}`);
-  return [h('h3', {}, t('qk_title', p)), h('ul', { class: 'qk-list' }, ['spot', 'treat', 'fear'].map((k) => (knows(a, k)
+  return [h('h3', {}, t('qk_title', p)), h('ul', { class: 'qk-list' }, [...['spot', 'treat', 'fear'].map((k) => (knows(a, k)
     ? h('li', { class: 'known' }, line(k))
-    : h('li', {}, t(`qk_hint_${k}`, p)))))];
+    : h('li', {}, t(`qk_hint_${k}`, p)))), ...tasteLines(a, p, season)])];
+}
+
+/**
+ * 🍐 Ses goûts pour les autres friandises : ceux que tu connais (il aime, ça lui est égal, il n'aime pas), et ❓ tant
+ * qu'il en reste une à goûter cette saison (🍉 la pastèque : l'été ; en hiver, le ❓ ne demande pas l'impossible).
+ */
+function tasteLines(a, p, season) {
+  const sheet = tasteSheet(a, season);
+  const lines = ['like', 'neutral', 'dislike'].filter((v) => sheet[v].length)
+    .map((v) => h('li', { class: 'known' }, t(`qk_tastes_${v}`, { ...p, list: sheet[v].map((k) => `${TREAT_ICONS[k]} ${t(`qk_${k}`)}`).join(', ') })));
+  if (sheet.more) lines.push(h('li', {}, t('qk_hint_tastes', p)));
+  return lines;
 }
 
 /** 🏅 Tes Galops (src/sim/galops.js) : le prochain, sa pratique, le bouton vers le panneau des Galops et 🃏 mes cartes. */
@@ -333,7 +345,7 @@ function renderAnimal(ui, g, a) {
     phone ? btn(`📝 ${t('addToTasks')}`, () => openTaskPicker(ui, a), { cls: 'to-list' }) : null,
   ));
 
-  if (a.species === 'horse' && !a.client && !a.guest) book.push(...daySection(ui, g, a), ...healthSection(ui, g, a, btn), ...galopSection(ui, g), ...groundworkSection(a), ...quirkSection(a), ...memorySection(ui, a));
+  if (a.species === 'horse' && !a.client && !a.guest) book.push(...daySection(ui, g, a), ...healthSection(ui, g, a, btn), ...galopSection(ui, g), ...groundworkSection(a), ...quirkSection(a, g?.season), ...memorySection(ui, a));
 
   const acts = [];
   if (sp.actions.includes('play')) acts.push(btn(`⚽ ${t('act_play')}`, () => ui.careWithGame(a, 'play')));

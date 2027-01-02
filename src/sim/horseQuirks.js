@@ -7,6 +7,9 @@
 //
 // Ses goûts viennent de son id (toujours les mêmes, rien n'est sauvegardé) ; ce que tu sais (sauvegardé) :
 // a.known = { spot, treat, fear } et a.fearSeen (combien de fois il a eu peur de sa peur, avant de la connaître).
+// 🍐 Ses goûts secrets pour les autres friandises (la poire, la banane, le biscuit pour chevaux, la pastèque l'été) :
+// chacune, il l'aime, ça lui est égal, ou il n'en veut pas (tastesOf, un tirage à part : sa préférée ne change pas). On
+// les découvre en lui en donnant une ; ce que tu sais (sauvegardé) : a.known.tastes = { pear: 'like', … }.
 // 💪 Rassuré après un écart de sa peur (src/sim/praise.js) : a.fearCalm (combien de fois) ; à FEAR_CALM, a.fearGone.
 
 import { seeded, pickWeighted } from './rng.js';
@@ -27,6 +30,66 @@ export function quirksOf(a) {
   const treat = rng() < 0.5 ? 'carrot' : 'apple';
   const fear = Math.floor(rng() * QUIRK_FEARS);
   return { spot, treat, fear };
+}
+
+/**
+ * 🍐 Les autres friandises (src/ui/minigames/food.js) : pour chacune, ses chances d'être aimée, égale ou refusée. Le
+ * biscuit pour chevaux plaît presque toujours ; la banane, c'est selon (certains chevaux n'aiment pas du tout).
+ */
+export const TASTE_TREATS = {
+  pear: { like: 45, neutral: 35, dislike: 20 },
+  banana: { like: 35, neutral: 35, dislike: 30 },
+  biscuit: { like: 60, neutral: 30, dislike: 10 },
+  watermelon: { like: 50, neutral: 30, dislike: 20 },
+};
+/** Le dessin de chaque friandise (les boutons du jeu, sa fiche). */
+export const TREAT_ICONS = { carrot: '🥕', apple: '🍎', pear: '🍐', banana: '🍌', biscuit: '🍪', watermelon: '🍉' };
+/** La pastèque : seulement l'été. */
+export const SUMMER_TREATS = ['watermelon'];
+
+/** Les friandises qu'on peut lui tendre cette saison : la carotte et la pomme d'abord (sa préférée est l'une d'elles). */
+export const treatsOffered = (season) => [
+  ...QUIRK_TREATS,
+  ...Object.keys(TASTE_TREATS).filter((k) => season === 'summer' || !SUMMER_TREATS.includes(k)),
+];
+
+/** Ses goûts pour les autres friandises : { pear: 'like' | 'neutral' | 'dislike', … }. Toujours les mêmes pour lui. */
+export function tastesOf(a) {
+  const rng = seeded(`taste:${a.id}`);
+  const out = {};
+  for (const [k, w] of Object.entries(TASTE_TREATS)) out[k] = pickWeighted(w, rng);
+  return out;
+}
+
+/** Ce qu'il pense de cette friandise : 'fav' (sa préférée), 'like', 'dislike' ou 'neutral' (la carotte ou la pomme). */
+export function tasteOf(a, kind) {
+  if (kind === quirksOf(a).treat) return 'fav';
+  return TASTE_TREATS[kind] ? tastesOf(a)[kind] : 'neutral';
+}
+
+/** Ce que tu sais de ses goûts : { pear: 'like', … } (une vieille partie : rien). */
+export const knownTastes = (a) => a?.known?.tastes ?? {};
+
+/**
+ * 🍐 Sa fiche (src/ui/panels.js) : ce que tu sais de ses goûts, rangé { like: [...], neutral: [...], dislike: [...] }
+ * (dans l'ordre de TASTE_TREATS), et more : reste-t-il une friandise à goûter cette saison (🍉 : l'été seulement).
+ */
+export function tasteSheet(a, season) {
+  const tastes = knownTastes(a);
+  const kinds = Object.keys(TASTE_TREATS);
+  const of = (v) => kinds.filter((k) => tastes[k] === v);
+  return { like: of('like'), neutral: of('neutral'), dislike: of('dislike'), more: treatsOffered(season).some((k) => TASTE_TREATS[k] && !tastes[k]) };
+}
+
+/**
+ * Tu lui as donné kind : tu sais maintenant s'il l'aime. Renvoie son goût ('like' | 'neutral' | 'dislike') la première
+ * fois seulement (null : déjà su, la carotte ou la pomme, ou un cheval qu'on te confie).
+ */
+export function learnTaste(a, kind) {
+  if (!TASTE_TREATS[kind] || !keepsMemories(a) || knownTastes(a)[kind]) return null;
+  const taste = tastesOf(a)[kind];
+  a.known = { ...(a.known ?? {}), tastes: { ...knownTastes(a), [kind]: taste } };
+  return taste;
 }
 
 /** Le sais-tu déjà ? key : 'spot' | 'treat' | 'fear'. */

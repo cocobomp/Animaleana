@@ -127,7 +127,7 @@ import { simRules } from '../sim/difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 import { vitalEvents, deathAllowed, deathNoted, skipBlocked, emergencyVetFree, emergencyVetDone } from './vitals.js';
 import { remember, anniversaryDue, togetherSince, BOND_MEMORIES, PHOTO_MEMORIES, PHOTO, attachPhoto } from '../sim/memories.js'; // 📸 les souvenirs de ton cheval
 import { collectFact } from '../sim/horseFacts.js'; // 🃏 les cartes « Le savais-tu ? »
-import { quirksOf, discoverQuirk, spookCause, noteFear, QUIRK_BOND, calmFear, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
+import { quirksOf, discoverQuirk, spookCause, noteFear, QUIRK_BOND, calmFear, FEAR_CALM, learnTaste } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
 import { doPraise, canPraise } from '../sim/praise.js'; // 🤚 « Bravo ! » / « Rassure-le » en selle
 import { matchyOf } from '../sim/matchy.js'; // 🎨 tout assorti : tapis, guêtres et bombe
 import { Beauty } from './Beauty.js'; // concours de beauté : préparation visible sur l'animal, présentation au juge
@@ -1613,6 +1613,23 @@ export class Game {
     this.ui.toast(t(`qk_found_${key}`, { name: a.name, g: a.sex, what }), 6000);
   }
 
+  /**
+   * 🍐 Tu sais maintenant s'il aime les friandises kinds (src/sim/horseQuirks.js learnTaste) : un seul petit mot pour
+   * toutes celles qu'il aime ou n'aime pas (un mot chacune attendait son tour : jusqu'à 20 s de bulles après le jeu).
+   * Renvoie { pear: 'like', … } : ce qu'on vient d'apprendre.
+   */
+  tastesFound(a, kinds = []) {
+    const found = {};
+    for (const k of kinds) {
+      const taste = learnTaste(a, k);
+      if (taste) found[k] = taste;
+    }
+    const lines = Object.entries(found).filter(([, v]) => v === 'like' || v === 'dislike')
+      .map(([k, v]) => t(`qk_found_${v}`, { name: a.name, g: a.sex, what: t(`qk_${k}`) }));
+    if (lines.length) this.ui.toast(lines.join(' '), 4000 + 1500 * lines.length);
+    return found;
+  }
+
   /** Ton cheval du moment : celui que tu montes, sinon le dernier dont tu t'es occupé, sinon le plus proche de toi. */
   mainHorse() {
     const mine = this.profile.animals.filter((a) => a.species === 'horse' && !a.client && !a.guest);
@@ -2941,6 +2958,8 @@ export class Game {
     this.bondNews(a, stage0);
     // 🔍 Le mini-jeu a trouvé son coin préféré ou sa friandise préférée (opts.quirk) : la première fois, on le note.
     if (opts.quirk && discoverQuirk(a, opts.quirk)) this.quirkFound(a, opts.quirk);
+    // 🍐 Les friandises qu'il a goûtées ou refusées (opts.tastes) : tu sais maintenant s'il les aime (dans sa fiche).
+    this.tastesFound(a, opts.tastes ?? []);
     this.xp('care');
     this.entities.get(a.id)?.emit(careEmoji(action, a));
     this.ui.refresh();

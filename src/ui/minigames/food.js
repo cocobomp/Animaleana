@@ -2,7 +2,7 @@
 
 import { drawAnimal, animalShape, rrect, ellipse, circle, emoji as emojiRaw, label, fillView, clamp, lerp, shade } from './draw.js';
 import { drawHorseVet } from '../vetHorse.js'; // (le cheval dessiné du vétérinaire : sa race, sa robe, ses marques)
-import { quirksOf, knows } from '../../sim/horseQuirks.js'; // 🔍 sa friandise préférée (cheval)
+import { quirksOf, knows, tasteOf, treatsOffered, TREAT_ICONS } from '../../sim/horseQuirks.js'; // 🔍 sa friandise préférée, 🍐 ses goûts (cheval)
 import { keepsMemories } from '../../sim/memories.js'; // (tes chevaux : pas ceux qu'on te confie)
 
 /**
@@ -510,8 +510,11 @@ export const waterGame = (ctx) => pourGame(ctx, true);
 // ---------------------------------------------------------------- friandise
 
 const TREATS = { dog: '🦴', cat: '🐟', rabbit: '🥕', horse: '🍎', cow: '🌽', goat: '🥬', sheep: '🍏' };
-/** Cheval : carotte ou pomme (il a sa préférée, src/sim/horseQuirks.js). */
-const HORSE_TREATS = { carrot: '🥕', apple: '🍎' };
+/**
+ * Cheval : la carotte ou la pomme (il a sa préférée), et les autres friandises, qu'il aime ou pas (ses goûts secrets) :
+ * la poire, la banane, le biscuit pour chevaux, la pastèque l'été (src/sim/horseQuirks.js treatsOffered).
+ */
+export const HORSE_TREATS = TREAT_ICONS;
 
 /** Main tendue (paume à plat) qui tient une friandise. */
 export function drawHand(g, x, y, s = 1, flat = true, skin = '#f0c29a') {
@@ -585,10 +588,15 @@ export function treatGame(ctx) {
   const s = sizeFor(a, big ? 1.12 : 1.1);
   const ax = big ? 150 : 165;
   const treat = TREATS[a.species] ?? '🍪';
-  // Ton cheval : deux boutons, 🥕 et 🍎 ; sa préférée lui fait plaisir (le jeu la note : opts.out.quirk)
+  // Ton cheval : une rangée de friandises (🥕 🍎 🍐 🍌 🍪, 🍉 l'été) ; sa préférée lui fait plaisir (le jeu la note :
+  // opts.out.quirk) ; les autres, il les aime, ça lui est égal, ou il n'en veut pas : il secoue la tête et elle tombe
+  // (elle ne compte pas). Le jeu note celles qu'il a goûtées ou refusées : opts.out.tastes (src/game/Game.js care).
   const qk = keepsMemories(a) ? quirksOf(a) : null;
+  const offered = qk ? treatsOffered(ctx.season) : [];
   let kind = 'carrot'; // (la dernière choisie : Espace et le doigt sur la scène donnent la même)
   let favFound = false;
+  let refused = 0; // (les friandises qu'il n'a pas voulues)
+  let taste = null; // (ce qu'il a pensé de la dernière : 'fav' | 'like' | 'neutral' | 'dislike')
   const calmTime = a.personality === 'shy' || a.personality === 'calm' ? 1.6 : a.personality === 'playful' ? 1.05 : 1.25;
   // « Juste ce qu'il faut » : n friandises (selon l'animal), visibles en haut dans le cadre vert,
   // puis « ✅ C'est bon ! ». Une de plus ou de moins : un peu moins de points ; deux : le
@@ -609,7 +617,16 @@ export function treatGame(ctx) {
   const asking = () => qk && !favFound && !knows(a, 'treat'); // (carotte ou pomme : on ne sait pas encore)
   hint(asking() ? t('mg_treat_which', { name: a.name }) : `${t(big ? 'mg_treat_hint_flat' : 'mg_treat_hint', { g: a.sex })} ${treat.repeat(n)}`);
   ctx.zone((n - 0.5) / max, (n + 0.5) / max);
-  if (qk) for (const k of Object.keys(HORSE_TREATS)) ctx.button(`${HORSE_TREATS[k]} ${t('mg_treat_btn')}`, { cls: 'primary', onTap: () => give(k) });
+  if (qk) {
+    for (const k of offered) {
+      const b = ctx.button(HORSE_TREATS[k], { cls: 'primary mg-treat', onTap: () => give(k) });
+      // (un bouton par friandise, juste son dessin : son nom pour le lecteur d'écran et sous la souris)
+      if (b.setAttribute) {
+        b.setAttribute('aria-label', `${t('mg_treat_btn')} ${t(`qk_${k}`)}`); // (« Donner la poire », « Give pears »)
+        b.title = t(`qk_${k}`);
+      }
+    }
+  }
   else ctx.button(`${treat} ${t('mg_treat_btn')}`, { cls: 'primary', onTap: () => give() });
   // « C'est bon ! » pour s'arrêter là : disponible dès la première friandise (on revérifie au
   // tap : un bouton grisé ne doit jamais finir le jeu, même si le navigateur transmet le geste).
@@ -622,12 +639,31 @@ export function treatGame(ctx) {
     return { x: Math.max(sh.mouth.x + 70, 300) + handBack * 30, y: Math.min(sh.mouth.y + 10, 250) };
   };
   const waitHint = () => (asking() ? t('mg_treat_which', { name: a.name }) : t(big ? 'mg_treat_hint_flat' : 'mg_treat_hint', { g: a.sex }));
+  /** 🍐 Il a goûté (ou refusé) k : noté pour le jeu (opts.out.tastes), qui s'en souviendra. */
+  const noteTaste = (k) => {
+    if (!ctx.opts || !qk) return;
+    const tastes = ctx.opts.out?.tastes ?? [];
+    if (!tastes.includes(k)) ctx.opts.out = { ...(ctx.opts.out ?? {}), tastes: [...tastes, k] };
+  };
 
   function give(k = kind) {
-    if (ctx.done || state === 'eat') return;
+    if (ctx.done || state === 'eat' || state === 'refuse') return;
     if (qk) kind = k;
     if (state === 'calm') {
       const hp = handPos();
+      taste = qk ? tasteOf(a, kind) : null;
+      if (qk) noteTaste(kind);
+      if (taste === 'dislike') {
+        // 🍐 Il n'en veut pas : il la renifle, secoue la tête, et elle tombe par terre (elle ne compte pas).
+        fly = { x0: hp.x - 20, y0: hp.y - 14, k: 0, ch: HORSE_TREATS[kind], drop: true };
+        state = 'refuse';
+        timer = 0;
+        refused++;
+        const what = t(`qk_${kind}`);
+        fx.text(hp.x - 40, hp.y - 60, t('mg_treat_dislike'), '#8a5a2b', 22);
+        hint(t('mg_treat_other', { name: a.name, g: a.sex, what }), 'warn');
+        return;
+      }
       fly = { x0: hp.x - 20, y0: hp.y - 14, k: 0, ch: qk ? HORSE_TREATS[kind] : treat };
       state = 'eat';
       timer = 0;
@@ -645,6 +681,11 @@ export function treatGame(ctx) {
           fx.burst(sh.head.x, sh.head.y - 20, '💖', 5);
         }
         if (ctx.opts) ctx.opts.out = { ...(ctx.opts.out ?? {}), quirk: 'treat' };
+      } else if (taste === 'like' && given <= n) {
+        // 🍐 Une friandise qu'il aime bien : un petit cœur (moins que pour sa préférée)
+        const sh = shape();
+        fx.text(hp.x - 40, hp.y - 92, t('mg_treat_like', { g: a.sex }), '#d6457a', 20);
+        fx.burst(sh.head.x, sh.head.y - 20, '💕', 3);
       }
       ctx.progress(given / max);
     } else {
@@ -665,7 +706,7 @@ export function treatGame(ctx) {
   }
 
   return {
-    peek: () => ({ state, given, rounds: given, n, max, lo: n, hi: n, value: given, penalties, fav: qk?.treat ?? null, kind }),
+    peek: () => ({ state, given, rounds: given, n, max, lo: n, hi: n, value: given, penalties, fav: qk?.treat ?? null, kind, refused, taste, offered }),
     down() { give(); },
     key(code, down) {
       // Espace : donner ; Entrée : « C'est bon ! » (dès la première friandise).
@@ -686,6 +727,14 @@ export function treatGame(ctx) {
         timer = 0;
         next = 1 + ctx.rng() * 1.6;
         if (given < n) hint(waitHint());
+      } else if (state === 'refuse') {
+        // (la friandise va jusqu'à son nez, puis tombe ; il reste sage : on peut lui en tendre une autre)
+        if (fly) fly.k = Math.min(2, fly.k + dt * 2.6);
+        if (timer > 1.2) {
+          fly = null;
+          state = 'calm';
+          timer = 0;
+        }
       } else if (state === 'eat') {
         if (fly) fly.k = Math.min(1, fly.k + dt * 3.2);
         if (Math.random() < dt * 6) {
@@ -711,7 +760,7 @@ export function treatGame(ctx) {
     draw(g) {
       homeBackground(g, ctx, floorY);
       const tm = ctx.time;
-      const calm = state === 'calm' || state === 'eat' || ctx.done;
+      const calm = state === 'calm' || state === 'eat' || state === 'refuse' || ctx.done;
       const wig = state === 'wiggle' && !ctx.done;
       const lift = wig && !big ? Math.abs(Math.sin(tm * 8)) * 16 * s : 0;
       const sh = drawAnimalLifted(g, a, {
@@ -723,6 +772,7 @@ export function treatGame(ctx) {
         walk: wig ? tm * 12 : null,
         wag: given <= n,
         headDip: wig && big ? 0.25 + Math.sin(tm * 7) * 0.2 : 0,
+        shake: state === 'refuse' && timer > 0.35 && timer < 0.9 ? 1 : 0, // (🍐 il n'en veut pas : il secoue la tête)
         mouth: state === 'eat' && fly?.k >= 1,
         happy: (state === 'eat' && given <= n) || (ctx.done && given <= n),
         time: tm,
@@ -751,15 +801,19 @@ export function treatGame(ctx) {
       // Main + friandise
       const hp = handPos();
       drawHand(g, hp.x, hp.y, 1.1, true);
-      if (!fly && state !== 'eat') {
-        if (qk) { emoji(g, HORSE_TREATS.carrot, hp.x - 26, hp.y - 16, 26, -0.5); emoji(g, HORSE_TREATS.apple, hp.x + 2, hp.y - 16, 26); }
-        else emoji(g, treat, hp.x - 14, hp.y - 16, 30);
-      }
+      if (!fly && state !== 'eat') emoji(g, qk ? HORSE_TREATS[kind] : treat, hp.x - 14, hp.y - 16, 30, qk && kind === 'carrot' ? -0.5 : 0);
       if (fly) {
-        const k = fly.k;
+        const k = Math.min(1, fly.k);
         const x = lerp(fly.x0, sh.mouth.x, k);
         const y = lerp(fly.y0, sh.mouth.y, k) - Math.sin(k * Math.PI) * 40;
-        if (k < 1) emoji(g, fly.ch, x, y, 30 * (1 - k * 0.4));
+        if (fly.drop) {
+          // (refusée : elle s'arrête devant son nez, puis tombe en tournant et reste un instant par terre)
+          const f = Math.max(0, fly.k - 1);
+          const nose = { x: lerp(fly.x0, sh.mouth.x, 0.75), y: lerp(fly.y0, sh.mouth.y, 0.75) };
+          const dx = k < 1 ? lerp(fly.x0, nose.x, k) : nose.x + f * 24;
+          const dy = k < 1 ? lerp(fly.y0, nose.y, k) - Math.sin(k * Math.PI) * 30 : lerp(nose.y, floorY - 10, Math.min(1, f * f * 2.2));
+          emoji(g, fly.ch, dx, dy, 26, f * 2.5);
+        } else if (k < 1) emoji(g, fly.ch, x, y, 30 * (1 - k * 0.4));
       }
       // Compteur : n friandises dans le cadre vert, les suivantes grisées (trop)
       drawCountZone(g, 36, 32, given, n, max, qk ? HORSE_TREATS[kind] : treat);

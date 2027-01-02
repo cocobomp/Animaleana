@@ -20,6 +20,7 @@ import { matchFog, paintFairSky } from './fairSky.js'; // 🌤️ celui des beau
 import { groundLight } from './groundLight.js';
 import { aimMist, mistCover } from './groundMist.js'; // 🌫️ la brume couchée au ras du sol
 import { paintSky } from './skyShader.js';
+import { createRainbow } from './rainbow.js'; // 🌈 après la pluie
 import { raiseVault } from './skyVault.js';
 import { groundFacades } from './models/facade.js';
 import { glassLight } from './models/windowGlass.js';
@@ -394,6 +395,8 @@ export class World {
     this.stars = this.makeStars();
     this.stars.renderOrder = STARS_ORDER;
     scene.add(this.stars);
+    this.rainbow = createRainbow();
+    scene.add(this.rainbow.mesh);
     this.windowGlow = null;
     this.life = new AmbientLife(scene, quality);
     this.detail = quality === 'high' ? new SceneryDetail({ isAuto: isQualityAuto() }) : phoneDetail();
@@ -1351,6 +1354,11 @@ void main() {
       sunDir: this.sunDir, sunColor: this.sun.color, fogColor, ground,
     });
     return { day, elev };
+  }
+
+  /** 🌈 L'arc-en-ciel, à chaque image après updateSky (le soleil de maintenant) : strength, de 0 (rien) à 1. */
+  showRainbow(strength, eye) {
+    this.rainbow.show(strength, eye, this.sunDir);
   }
 
   /**

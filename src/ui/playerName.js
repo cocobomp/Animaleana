@@ -6,6 +6,7 @@ import { getLang, t } from '../i18n.js';
 import { pickPlayerName } from '../sim/playerNames.js';
 import { listProfiles } from '../sim/profile.js';
 import { h, reducedMotion } from './dom.js';
+import { focusField } from './viewport.js';
 
 /** input : le champ du prénom, déjà fait. Renvoie { el : le bloc à poser, nudge() : « écris ton prénom » }. */
 export function playerNameField(input) {
@@ -24,7 +25,7 @@ export function playerNameField(input) {
   const nudge = () => {
     hint.textContent = t('qs_needName');
     replay(input, 'shake');
-    input.focus();
+    focusField(input); // (sans faire défiler la page, le champ gardé visible au-dessus du clavier)
   };
   const el = h('div', { class: 'name-field' },
     h('div', { class: 'name-row' }, h('label', { class: 'field' }, h('span', {}, t('profileName')), input), dice),

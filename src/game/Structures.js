@@ -20,6 +20,7 @@ import { addStat } from '../sim/profile.js';
 import { scoopZone } from '../sim/droppings.js';
 import { trainSkill, NEEDS } from '../sim/animal.js';
 import { isNight } from '../sim/time.js';
+import { isWet } from '../sim/decorLife.js'; // (pluie, orage, neige : ni oiseaux au bain, ni papillons)
 import { gfx } from './gfx.js';
 import { topOf } from './cameraClear.js';
 import { fenceColliders, setBuiltEnclosures } from './nav.js';
@@ -611,7 +612,7 @@ export class Structures {
     const g = this.game;
     this.lifeClock += wdt;
     const env = {
-      t: this.lifeClock, dt: wdt, wind: gfx.wind.value, night: 1 - (g.dayLight ?? 1), rain: g.weather === 'rain' || g.weather === 'storm',
+      t: this.lifeClock, dt: wdt, wind: gfx.wind.value, night: 1 - (g.dayLight ?? 1), rain: isWet(g.weather),
       season: this.world.season, calm: gfx.calm,
     };
     for (const life of this.lives) life(env);

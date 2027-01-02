@@ -8,8 +8,10 @@
 import * as THREE from 'three';
 
 import {
-  bathBird, BATH_BIRDS, bladeSpeed, butterfliesOut, butterfly, doveFlight, DOVES, lanternGlow, swingAngle, vaneHeading,
+  bathBird, BATH_BIRDS, BATH_RATE, bladeSpeed, butterfliesOut, butterfly, doveFlight, DOVE_RATE, DOVES, follow, lanternGlow,
+  swingAngle, vaneHeading,
 } from '../../sim/decorLife.js';
+import { isHigh } from '../gfx.js';
 import { bale, barrel, flowerPot, lampPost, planter, tuft, wheelbarrow } from '../yardProps.js';
 import { MeshBatch } from './shapes.js';
 import { beam, hay, iron, painted, PAINT, plain, rawStone, rod, roofing, wood, WOOD, zinc } from './propKit.js';
@@ -63,12 +65,16 @@ function model(fn) {
   return g;
 }
 
-/** Des pièces à part (qui bougent) : un groupe à elles, fusionnées par matière. */
+/**
+ * Des pièces à part (qui bougent) : un groupe à elles, fusionnées par matière. Sur téléphone, la carte des ombres de la
+ * ferme n'est refaite que de temps en temps (farmShadows.js) : l'ombre d'une aile qui tourne y resterait figée, elles
+ * n'en portent donc qu'en qualité haute.
+ */
 function part(fn) {
   const g = new THREE.Group();
   const b = new MeshBatch();
   fn(b, g);
-  b.build(g, { shadow: true });
+  b.build(g, { shadow: isHigh() });
   return g;
 }
 
@@ -259,9 +265,13 @@ function birdBath() {
       birds.push({ one, perch, away, out, was: 0 });
     }
   });
-  g.userData.life = ({ t, night, rain, calm }) => {
+  g.userData.life = ({ t, dt, night, rain, calm }) => {
     birds.forEach((it, k) => {
-      const { lift, peck } = bathBird(t, k, { night, rain, calm });
+      const visit = bathBird(t, k, { night, rain, calm });
+      // (la nuit qui tombe, la pluie qui arrive : il s'envole, il ne disparaît pas d'un coup)
+      const lift = follow(it.lift, visit.lift, dt, BATH_RATE);
+      const peck = lift === 0 ? visit.peck : 0;
+      it.lift = lift;
       const { one, perch, away, out } = it;
       one.visible = lift < 0.97;
       if (one.visible) {
@@ -440,9 +450,13 @@ function dovecote() {
     }
   });
   const circle = new THREE.Vector3();
-  g.userData.life = ({ t, night, calm }) => {
-    doves.forEach(({ one, perch }, k) => {
-      const { lift, angle, radius } = doveFlight(t, k, { night, calm });
+  g.userData.life = ({ t, dt, night, calm }) => {
+    doves.forEach((it, k) => {
+      const { one, perch } = it;
+      const flight = doveFlight(t, k, { night, calm });
+      const { angle, radius } = flight;
+      const lift = follow(it.lift, flight.lift, dt, DOVE_RATE); // (le soir, il rentre se poser en volant)
+      it.lift = lift;
       circle.set(Math.sin(angle) * radius, COTE.circle + 0.4 * Math.sin(angle * 2 + k), Math.cos(angle) * radius);
       one.position.lerpVectors(perch, circle, lift);
       // (en vol : le long du cercle ; posé : vers le dehors, comme au départ)

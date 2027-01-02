@@ -24,7 +24,7 @@ describe('construction : catalogue', () => {
     }
     for (const def of Object.values(STRUCTURES)) {
       expect(def.price).toBeGreaterThan(0);
-      expect(['f', 'm']).toContain(def.g);
+      expect(['f', 'm', 'mp', 'fp']).toContain(def.g); // (mp, fp : un nom au pluriel, « Pots de fleurs construits »)
     }
   });
 

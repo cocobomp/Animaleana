@@ -6,7 +6,8 @@ import {
   build, canBuild, decorSolids, footprint, LEVEL_DECOR, STRUCTURES, structureShown, validatePlacement,
 } from '../src/sim/construction.js';
 import {
-  bathBird, BATH_BIRDS, bladeSpeed, butterfliesOut, butterfly, doveFlight, lanternGlow, swingAngle, vaneHeading, visitLift,
+  bathBird, BATH_BIRDS, bladeSpeed, butterfliesOut, butterfly, doveFlight, follow, isWet, lanternGlow, swingAngle, vaneHeading,
+  visitLift,
 } from '../src/sim/decorLife.js';
 import { createProfile, migrate } from '../src/sim/profile.js';
 import { addXp, levelOf, UNLOCKS, xpForLevel } from '../src/sim/progress.js';
@@ -50,8 +51,32 @@ describe('🌸 décorations des niveaux 12 à 23', () => {
     vi.unstubAllGlobals();
     for (const k of LEVEL_DECOR) {
       expect(STRUCTURES[k].price, k).toBeGreaterThan(0);
-      expect(['f', 'm']).toContain(STRUCTURES[k].g);
+      expect(['f', 'm', 'mp', 'fp']).toContain(STRUCTURES[k].g);
     }
+  });
+
+  it('les noms au pluriel s\'accordent : « Pots de fleurs construits », « Bottes de paille construites »', () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    setLang('fr');
+    const said = (key, type) => t(key, { name: t(`con_n_${type}`), g: STRUCTURES[type].g });
+    expect(said('con_built', 'flowerPots')).toBe('🎉 Pots de fleurs construits !');
+    expect(said('con_built', 'strawBales')).toBe('🎉 Bottes de paille construites !');
+    expect(said('con_moved', 'flowerPots')).toBe('↔️ Pots de fleurs déplacés.');
+    expect(said('con_demolished', 'strawBales')).toBe('🗑️ Bottes de paille démolies.');
+    // (le singulier ne bouge pas)
+    expect(said('con_built', 'lantern')).toBe('🎉 Lanterne construite !');
+    expect(said('con_built', 'windmill')).toBe('🎉 Petit moulin construit !');
+    // (chaque accord au pluriel a ses trois phrases)
+    for (const k of LEVEL_DECOR.filter((type) => STRUCTURES[type].g.endsWith('p'))) {
+      for (const key of ['con_built', 'con_moved', 'con_demolished']) {
+        expect(t(key, { name: 'X', g: STRUCTURES[k].g }), `${k} ${key}`).not.toBe(t(key, { name: 'X' }));
+      }
+    }
+    setLang('en');
+    expect(said('con_built', 'flowerPots')).toBe('🎉 Flower pots built!');
+    expect(said('con_demolished', 'strawBales')).toBe('🗑️ Straw bales demolished.');
+    setLang('fr');
+    vi.unstubAllGlobals();
   });
 
   it('on gagne les deux décorations des niveaux 12 et 13 en passant du 11 au 13', () => {
@@ -161,6 +186,22 @@ describe('🐦 la vie des décorations', () => {
       expect(Math.abs(swingAngle(t, 2.2))).toBeLessThan(0.35);
       expect(Math.abs(swingAngle(t, 2.2, true))).toBeLessThanOrEqual(0.04);
     }
+  });
+
+  it('la neige compte comme la pluie (papillons cachés, pas d\'oiseaux au bain), même au printemps', () => {
+    for (const w of ['rain', 'storm', 'snow']) expect(isWet(w), w).toBe(true);
+    for (const w of ['clear', 'cloudy', 'fog', undefined]) expect(isWet(w), w).toBe(false);
+    expect(butterfliesOut({ rain: isWet('snow'), season: 'spring' })).toBe(false);
+    expect(bathBird(12, 0, { rain: isWet('snow') }).lift).toBe(1);
+  });
+
+  it('un oiseau rejoint son cycle en volant : la nuit qui tombe ne le fait pas disparaître d\'un coup', () => {
+    expect(follow(undefined, 1, 0.05, 1)).toBe(1); // (au premier appel : tout de suite à sa place)
+    expect(follow(0, 1, 0.25, 1)).toBeCloseTo(0.25);
+    expect(follow(1, 0, 0.25, 2)).toBeCloseTo(0.5);
+    expect(follow(0.9, 1, 1, 1)).toBe(1); // (sans dépasser)
+    expect(follow(0.4, 0.4, 1, 1)).toBe(0.4);
+    expect(follow(0.3, 1, 0, 1)).toBe(0.3); // (en pause : rien ne bouge)
   });
 
   it('la lanterne s\'allume la nuit ; les papillons sortent les jours secs, pas l\'hiver', () => {

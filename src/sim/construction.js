@@ -40,12 +40,13 @@ export const STRUCTURES = {
   fence: { cat: 'decor', emoji: '🪵', w: 4, d: 1, price: 15, g: 'f' },
   // Une décoration de plus à chaque niveau, du 12 au 23 (UNLOCKS, src/sim/progress.js) ; life : elle bouge ou s'allume
   // (src/sim/decorLife.js) ; solid : ses seuls obstacles [lx, lz, hw, hd] (tronc, poteaux : on passe sous l'arche),
-  // sinon toute son emprise. Modèles : src/game/models/yardDecor.js.
-  flowerPots: { cat: 'decor', emoji: '🪴', w: 2, d: 1, price: 25, g: 'm' },
+  // sinon toute son emprise ; g : 'mp', 'fp' pour un nom au pluriel (« Pots de fleurs construits »).
+  // Modèles : src/game/models/yardDecor.js.
+  flowerPots: { cat: 'decor', emoji: '🪴', w: 2, d: 1, price: 25, g: 'mp' },
   flowerBarrel: { cat: 'decor', emoji: '🛢️', w: 1, d: 1, price: 30, g: 'm' },
   lantern: { cat: 'decor', emoji: '🏮', w: 1, d: 1, price: 45, g: 'f', life: true },
   planter: { cat: 'decor', emoji: '🌼', w: 2, d: 1, price: 35, g: 'f' },
-  strawBales: { cat: 'decor', emoji: '🌾', w: 2, d: 1, price: 25, g: 'f' },
+  strawBales: { cat: 'decor', emoji: '🌾', w: 2, d: 1, price: 25, g: 'fp' },
   weatherVane: { cat: 'decor', emoji: '🐓', w: 1, d: 1, price: 60, g: 'f', life: true },
   birdBath: { cat: 'decor', emoji: '🐦', w: 1, d: 1, price: 60, g: 'm', life: true },
   flowerBarrow: { cat: 'decor', emoji: '🌻', w: 1, d: 2, price: 40, g: 'f' },

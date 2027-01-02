@@ -64,7 +64,10 @@ describe('🌸 les modèles des décorations des niveaux 12 à 23', () => {
       expect(b.visible).toBe(true);
       expect(b.position.y).toBeCloseTo(0.8, 1); // (sur le rebord)
     }
-    run(bath, 0, 0.1, { night: 1 });
+    // (la nuit tombe : ils s'envolent, ils ne disparaissent pas d'un coup)
+    run(bath, 0.15, 0.3, { night: 1 });
+    expect(birds(bath).every((b) => b.visible && b.position.y > 0.8)).toBe(true);
+    run(bath, 0.35, 2.5, { night: 1 });
     expect(birds(bath).every((b) => !b.visible)).toBe(true);
     // (le jour, sur une minute, chaque oiseau vient au moins une fois)
     const came = new Set();
@@ -94,7 +97,35 @@ describe('🌸 les modèles des décorations des niveaux 12 à 23', () => {
       high = Math.max(high, ...doves.map((d) => d.position.y));
     }
     expect(high).toBeGreaterThan(3.5);
-    g.userData.life({ ...DAY, t: 5, night: 1 });
+    // (le soir, ceux qui volent rentrent se poser en volant, sans sauter d'un coup sur la planche)
+    const flying = () => doves.filter((d) => d.position.y > 3);
+    let t = 30;
+    while (!flying().length) g.userData.life({ ...DAY, t: (t += 0.05) });
+    const up = flying()[0];
+    const from = up.position.clone();
+    g.userData.life({ ...DAY, t: (t += 0.05), night: 1 });
+    expect(up.position.distanceTo(from)).toBeLessThan(0.5);
+    run(g, t + 0.05, t + 2, { night: 1 });
     for (const d of doves) expect(d.position.y).toBeCloseTo(2.55, 1);
+  });
+
+  it('sur téléphone, ce qui bouge ne porte pas d\'ombre (la carte des ombres y reste figée entre deux mises à jour)', async () => {
+    const { gfx } = await import('../src/game/gfx.js');
+    const was = gfx.quality;
+    try {
+      for (const quality of ['low', 'high']) {
+        gfx.quality = quality;
+        for (const type of ['windmill', 'swingTree', 'weatherVane', 'dovecote', 'birdBath']) {
+          const root = buildStructureModel(type);
+          const parts = root.children.filter((c) => c.isGroup);
+          expect(parts.length, type).toBeGreaterThan(0);
+          const casters = parts.flatMap((p) => find(p, (o) => o.isMesh && o.castShadow));
+          if (quality === 'low') expect(casters, `${type} ${quality}`).toHaveLength(0);
+          else expect(casters.length, `${type} ${quality}`).toBeGreaterThan(0);
+        }
+      }
+    } finally {
+      gfx.quality = was;
+    }
   });
 });

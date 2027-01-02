@@ -1,13 +1,27 @@
 // La vie des décorations (niveaux 12 à 23, src/sim/construction.js) : la girouette qui suit le vent, les ailes du petit
 // moulin, la balançoire qui se balance, les oiseaux qui viennent boire au bain, les pigeons qui tournent autour du
 // pigeonnier, les papillons de l'arche et la lanterne qui s'allume le soir. Logique pure, sans 3D
-// (tests/decorLife.test.js) ; les modèles et leurs gestes : src/game/models/yardDecor.js.
+// (tests/levelDecor.test.js) ; les modèles et leurs gestes : src/game/models/yardDecor.js.
 // t : les secondes (horloge du jeu) ; wind : la force du vent (gfx.wind, 0,3 brouillard… 2,2 orage) ; calm : « moins
 // d'animations » demandé par le téléphone (les gestes restent, tout petits, et les oiseaux ne s'envolent plus).
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const ease = (v) => v * v * (3 - 2 * v);
+
+/** Temps où les oiseaux ne viennent pas et où les papillons restent cachés : la pluie, l'orage, la neige. */
+export const isWet = (weather) => weather === 'rain' || weather === 'storm' || weather === 'snow';
+
+/**
+ * Un oiseau rejoint peu à peu ce que dit son cycle (target, 0 posé… 1 au loin) : au plus rate par seconde. Quand la nuit
+ * tombe ou que la pluie arrive, il s'envole (ou revient se poser) au lieu de disparaître d'un coup. now : undefined au
+ * premier appel (il prend tout de suite sa place).
+ */
+export function follow(now, target, dt, rate) {
+  if (now === undefined) return target;
+  const step = Math.max(0, dt) * rate;
+  return now < target ? Math.min(target, now + step) : Math.max(target, now - step);
+}
 
 /** Cap de la girouette (radians, autour de y) : le vent tourne lentement, et les rafales la font hésiter. */
 export function vaneHeading(t, wind = 1, calm = false) {
@@ -42,6 +56,8 @@ export function visitLift(t, { period, stay, travel, phase = 0 }) {
 /** Les oiseaux du bain : trois, qui se relaient. */
 export const BATH_BIRDS = 3;
 const BATH = { period: 18, stay: 9, travel: 1.6 };
+/** Vitesse (par seconde) à laquelle un oiseau du bain suit son cycle (follow) : celle de son vol (ease monte à 1,5). */
+export const BATH_RATE = 1.5 / BATH.travel;
 
 /**
  * Où en est l'oiseau k du bain : lift (0 posé sur le rebord, 1 au loin, caché), peck (0 à 1 : il boit). La nuit et sous
@@ -58,6 +74,8 @@ export function bathBird(t, k, { night = 0, rain = false, calm = false } = {}) {
 /** Les pigeons du pigeonnier : posés sur leur planche, puis un tour ou deux autour de la tour. */
 export const DOVES = 3;
 const DOVE = { period: 26, stay: 13, travel: 2.2, radius: 3.2, speed: 0.75 };
+/** Vitesse à laquelle un pigeon suit son cycle (follow) : il rentre se poser en volant quand la nuit tombe. */
+export const DOVE_RATE = 1.5 / DOVE.travel;
 
 /**
  * Le pigeon k : lift (0 posé, 1 en vol), angle (radians) de son tour, radius (m). Ils dorment la nuit ; avec « moins

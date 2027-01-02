@@ -1773,11 +1773,17 @@ const fr = {
   con_bad_unknown: 'Impossible ici.',
   con_built: '🎉 {name} construit !',
   con_built_f: '🎉 {name} construite !',
+  con_built_mp: '🎉 {name} construits !', // (décorations au pluriel : pots de fleurs, bottes de paille)
+  con_built_fp: '🎉 {name} construites !',
   con_builtHelp: '🐾 Touche la construction pour choisir qui y habite.',
   con_moved: '↔️ {name} déplacé.',
   con_moved_f: '↔️ {name} déplacée.',
+  con_moved_mp: '↔️ {name} déplacés.',
+  con_moved_fp: '↔️ {name} déplacées.',
   con_demolished: '🗑️ {name} démoli.',
   con_demolished_f: '🗑️ {name} démolie.',
+  con_demolished_mp: '🗑️ {name} démolis.',
+  con_demolished_fp: '🗑️ {name} démolies.',
   con_refund: 'Tu récupères {n} 🪙.',
   con_confirmDemolish: 'Démolir : {name} ? Ses habitants retourneront à leur place habituelle.',
   con_residents: 'Habitants : {names}',
@@ -5547,15 +5553,19 @@ export function setTextVariant(v) {
 
 export const textVariant = () => variant;
 
+/** Accords : féminin ('f'), masculin pluriel ('mp', « Pots de fleurs construits ») et féminin pluriel ('fp'). */
+const AGREE = new Set(['f', 'mp', 'fp']);
+
 /**
  * Texte traduit. Si params.g === 'f' et qu'une version féminine existe (clé + '_f'),
- * elle est utilisée : « Heureuse », « fatiguée », « emmène-la »…
+ * elle est utilisée : « Heureuse », « fatiguée », « emmène-la »… De même au pluriel ('mp', 'fp' : clé + '_mp', '_fp').
  */
 export function t(key, params = {}) {
   const dict = DICTS[lang];
   let k = variant && fr[`${key}_${variant}`] !== undefined ? `${key}_${variant}` : key;
   if (params.n === 1 && dict[`${k}_one`]) k = `${k}_one`; // singulier seulement s'il existe dans cette langue
-  if (params.g === 'f' && (dict[`${k}_f`] ?? (lang === 'fr' ? fr[`${k}_f`] : undefined))) k = `${k}_f`;
+  const g = AGREE.has(params.g) ? params.g : null;
+  if (g && (dict[`${k}_${g}`] ?? (lang === 'fr' ? fr[`${k}_${g}`] : undefined))) k = `${k}_${g}`;
   const s = dict[k] ?? fr[k] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, k) => (params[k] ?? `{${k}}`));
 }

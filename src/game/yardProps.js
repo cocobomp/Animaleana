@@ -50,7 +50,7 @@ export function yardMaterials(b) {
 }
 
 /** Une touffe fleurie (k : laquelle) : gazanias, trèfles roses et une fougère de temps en temps. */
-function tuft(b, M, [x, y, z], k, scale = 1) {
+export function tuft(b, M, [x, y, z], k, scale = 1) {
   if (!M.put) {
     b.add(new THREE.IcosahedronGeometry(0.2 * scale, 1), M.leaf, [x, y + 0.08, z], null, [1.2, 0.8, 1.2]);
     return;

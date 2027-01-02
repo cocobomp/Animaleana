@@ -38,7 +38,25 @@ export const STRUCTURES = {
   tree: { cat: 'decor', emoji: '🌳', w: 2, d: 2, price: 30, g: 'm' },
   bench: { cat: 'decor', emoji: '🪑', w: 2, d: 1, price: 40, g: 'm' },
   fence: { cat: 'decor', emoji: '🪵', w: 4, d: 1, price: 15, g: 'f' },
+  // Une décoration de plus à chaque niveau, du 12 au 23 (UNLOCKS, src/sim/progress.js) ; life : elle bouge ou s'allume
+  // (src/sim/decorLife.js) ; solid : ses seuls obstacles [lx, lz, hw, hd] (tronc, poteaux : on passe sous l'arche),
+  // sinon toute son emprise. Modèles : src/game/models/yardDecor.js.
+  flowerPots: { cat: 'decor', emoji: '🪴', w: 2, d: 1, price: 25, g: 'm' },
+  flowerBarrel: { cat: 'decor', emoji: '🛢️', w: 1, d: 1, price: 30, g: 'm' },
+  lantern: { cat: 'decor', emoji: '🏮', w: 1, d: 1, price: 45, g: 'f', life: true },
+  planter: { cat: 'decor', emoji: '🌼', w: 2, d: 1, price: 35, g: 'f' },
+  strawBales: { cat: 'decor', emoji: '🌾', w: 2, d: 1, price: 25, g: 'f' },
+  weatherVane: { cat: 'decor', emoji: '🐓', w: 1, d: 1, price: 60, g: 'f', life: true },
+  birdBath: { cat: 'decor', emoji: '🐦', w: 1, d: 1, price: 60, g: 'm', life: true },
+  flowerBarrow: { cat: 'decor', emoji: '🌻', w: 1, d: 2, price: 40, g: 'f' },
+  windmill: { cat: 'decor', emoji: '🌬️', w: 1, d: 1, price: 70, g: 'm', life: true },
+  swingTree: { cat: 'decor', emoji: '🌳', w: 3, d: 2, price: 90, g: 'm', life: true, solid: [[-0.9, 0, 0.35, 0.35], [0.55, 0, 0.45, 0.3]] },
+  flowerArch: { cat: 'decor', emoji: '🌸', w: 3, d: 1, price: 80, g: 'f', life: true, solid: [[-1.3, 0, 0.18, 0.18], [1.3, 0, 0.18, 0.18]] },
+  dovecote: { cat: 'decor', emoji: '🕊️', w: 2, d: 2, price: 150, g: 'm', life: true, solid: [[0, 0, 0.3, 0.3]] },
 };
+
+/** Les décorations des niveaux 12 à 23, dans l'ordre (une par niveau). */
+export const LEVEL_DECOR = ['flowerPots', 'flowerBarrel', 'lantern', 'planter', 'strawBales', 'weatherVane', 'birdBath', 'flowerBarrow', 'windmill', 'swingTree', 'flowerArch', 'dovecote'];
 
 export const CATEGORIES = ['home', 'enclosure', 'building', 'ranch', 'decor'];
 
@@ -256,6 +274,17 @@ export function apron(s) {
   const depth = 1.75;
   if (dir.x !== 0) return { x: s.x + dir.x * (f.hw + depth), z: s.z, hw: depth, hd: wide };
   return { x: s.x, z: s.z + dir.z * (f.hd + depth), hw: wide, hd: depth };
+}
+
+/**
+ * Les obstacles d'une décoration qui n'en a que quelques-uns (catalogue : solid), en rectangles du monde { x, z, hw, hd } ;
+ * null : toute son emprise est un obstacle.
+ */
+export function decorSolids(s) {
+  const solid = STRUCTURES[s.type]?.solid;
+  if (!solid) return null;
+  const swap = normRot(s.rot) % 2 === 1;
+  return solid.map(([lx, lz, hw, hd]) => ({ ...toWorld(s, lx, lz), hw: swap ? hd : hw, hd: swap ? hw : hd }));
 }
 
 /** Point où l'on se tient pour utiliser la structure (devant l'entrée). */

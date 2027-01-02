@@ -10,8 +10,8 @@
 .am-low .am-gauge { width: 30px; }
 .am .am-gauge { display: block; height: 6px; }
 
-/* Les tuiles : trois par rangée, l'icône au-dessus du mot (un mot trop long s'y coupe à une syllabe, comme src/style.css
-   .big-action .ba-text b, pas au milieu). */
+/* Les tuiles : trois par rangée, l'icône au-dessus du mot (un mot trop long s'y coupe d'abord à une syllabe, comme
+   src/style.css .big-action .ba-text b ; au milieu en dernier recours seulement, sans jamais déborder de la tuile). */
 .am-care, .am-row { display: grid; gap: 8px; }
 .am-care { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; }
 .am-care > * { grid-column: span 2; }
@@ -19,7 +19,7 @@
 .panel-body > .am-care { margin: 8px 0; }
 .big-action.am-tile { position: relative; flex-direction: column; justify-content: center; align-items: center; gap: 8px; min-height: 86px; padding: 8px 4px; text-align: center; }
 .big-action.am-tile .ba-icon { font-size: var(--fs-2xl); line-height: 1; }
-.big-action.am-tile > b { font-size: var(--fs-xs); font-weight: 600; line-height: 1.15; overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
+.big-action.am-tile > b { font-size: var(--fs-xs); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
 .big-action.am-tile > .am-gauge { width: 44px; }
 .big-action.am-tile.small { min-height: 64px; gap: 4px; padding: 8px 4px; }
 .big-action.am-tile.small .ba-icon { font-size: var(--fs-xl); }

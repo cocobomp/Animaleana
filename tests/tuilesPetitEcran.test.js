@@ -34,17 +34,19 @@ const media = (text, query) => {
 };
 
 describe('les mots des tuiles ne se coupent plus au milieu', () => {
-  it('aucune tuile ne coupe « n\'importe où » : la césure (avec un tiret), et seulement en dernier recours', () => {
+  it('un mot trop long se coupe d\'abord à une syllabe (avec un tiret), au milieu en dernier recours seulement', () => {
     for (const [name, text, selector] of [['style.css', css, '.big-action .ba-text b'], ['animalMenu.css', animalCss, '.big-action.am-tile > b']]) {
       const body = rule(text, selector);
       expect(body, name).not.toBeNull();
-      expect(body, name).not.toMatch(/overflow-wrap:\s*anywhere/);
-      expect(body, name).toMatch(/overflow-wrap:\s*break-word/);
       expect(body, name).toMatch(/hyphens:\s*auto/);
       // (pas de « some-one » : seuls les mots de 10 lettres ou plus peuvent être coupés)
       expect(body, name).toMatch(/hyphenate-limit-chars:\s*10 4 4/);
+      // « anywhere », pas « break-word » : break-word garde la largeur minimale du mot entier, et dans la grille du
+      // libellé (ou une tuile centrée) un mot sans césure débordait alors de sa tuile (« Supprimer » à 360 px de large,
+      // « Achievements » dans une tuile d'animal). La césure passe quand même avant : anywhere ne sert qu'en dernier.
+      expect(body, name).toMatch(/overflow-wrap:\s*anywhere/);
+      expect(body, name).not.toMatch(/break-word/);
     }
-    expect(`${css}\n${hudCss}`).not.toMatch(/\.ba-text b \{[^}]*anywhere/);
   });
 
   it('la césure suit la langue du jeu (<html lang>, que src/i18n.js change)', () => {
@@ -57,9 +59,14 @@ describe('les mots des tuiles ne se coupent plus au milieu', () => {
     const body = rule(phone, '  .big-action .ba-text b');
     expect(body).toMatch(/font-size:\s*clamp\(var\(--fs-xs\),\s*([\d.]+)vw,\s*var\(--fs-sm\)\)/);
     const vw = Number(body.match(/([\d.]+)vw/)[1]);
-    // (320 px : au plancher de 14 px ; 16 px retrouvés avant l'iPhone de 390 px)
-    expect((320 * vw) / 100).toBeLessThanOrEqual(14);
-    expect((390 * vw) / 100).toBeGreaterThanOrEqual(16);
+    const px = (width) => Math.min(16, Math.max(14, (width * vw) / 100));
+    // (320 px : au plancher de 14 px ; 16 px retrouvés sur un Android de 412 px)
+    expect(px(320)).toBe(14);
+    expect(px(412)).toBe(16);
+    // Dès la largeur où les tuiles du Menu remettent l'icône à côté du mot (hud.css), le libellé n'est pas encore à 16 px :
+    // « d'ensemble » en 16 px y remplissait toute la place (101 % à 381 px, 97 % à 390 px) et se coupait.
+    const stacked = Number(hudCss.match(/@media \(max-width: (\d+)px\) \{\s*\.modal-box \.more-sheet/)[1]);
+    for (const width of [stacked + 1, 390, 393]) expect(px(width), `${width} px`).toBeLessThanOrEqual(15.4);
   });
 
   it('Menu d\'un petit téléphone : l\'icône au-dessus du mot (le mot a toute la largeur de la tuile)', () => {

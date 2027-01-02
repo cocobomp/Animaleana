@@ -1,6 +1,9 @@
 // 🐔 Les poules de la ferme : le poulailler (une construction, src/sim/construction.js 'coop'), ses poules et son coq,
 // leurs besoins (grain, eau, litière propre), la ponte du matin selon leur bien-être, le ramassage des œufs (le
 // mini-jeu, src/ui/minigames/eggs.js), le stock d'œufs et leur vente par boîte de 6 (au marché, ou au client du jour).
+// Chaque race pond des œufs de sa couleur (EGG_COLORS : brun, blanc, bleu-vert, chocolat, crème) : les nids et le stock
+// se comptent par couleur (nestBy, stockBy ; nest et stock en sont les totaux), et une boîte arc-en-ciel (une de chaque
+// couleur) se vend plus cher.
 // Ce fichier ne dépend pas de la 3D, il est testé dans tests/hens.test.js.
 //
 // Le temps : tickHens(st, horloge) rattrape tout ce qui s'est passé depuis la dernière fois (sommeil, saut de temps,
@@ -10,13 +13,30 @@
 import { spend, earn, isSandbox } from './profile.js';
 import { seeded, uid } from './rng.js';
 
-/** Les poules qu'on peut acheter : la rousse et la blanche pondent, le coq veille sur elles. */
+/**
+ * Les poules qu'on peut acheter : elles pondent des œufs de leur couleur (egg), le coq veille sur elles. tint : la
+ * teinte des plumes de la poule blanche pour les races sans modèle à elles (src/game/models/henReal.js).
+ */
 export const HEN_KINDS = {
-  rousse: { emoji: '🐔', price: 40, layer: true },
-  blanche: { emoji: '🐔', price: 40, layer: true },
+  rousse: { emoji: '🐔', price: 40, layer: true, egg: 'brun' },
+  blanche: { emoji: '🐔', price: 40, layer: true, egg: 'blanc' },
+  noire: { emoji: '🐔', price: 55, layer: true, egg: 'chocolat', tint: 'noire' },
+  bleue: { emoji: '🐔', price: 60, layer: true, egg: 'bleu', tint: 'bleue' },
+  doree: { emoji: '🐔', price: 50, layer: true, egg: 'creme', tint: 'doree' },
   coq: { emoji: '🐓', price: 60, rooster: true },
 };
 export const HEN_KIND_IDS = Object.keys(HEN_KINDS);
+/** La couleur de la coquille de chaque œuf (la scène 3D, les pastilles de la fiche). */
+export const EGG_COLORS = {
+  brun: 0xc98f5e,
+  blanc: 0xf3ece0,
+  bleu: 0x9ccfc2,
+  chocolat: 0x7b4a2d,
+  creme: 0xeedcb4,
+};
+export const EGG_COLOR_IDS = Object.keys(EGG_COLORS);
+/** L'œuf d'une race (brun si on ne sait pas : c'était la seule poule des toutes premières parties). */
+export const eggOf = (kind) => HEN_KINDS[kind]?.egg ?? 'brun';
 /** Places au poulailler (poules et coq). */
 export const COOP_CAPACITY = 6;
 /** Œufs au nid par poule, au plus : après, elle attend qu'on ramasse. */
@@ -28,6 +48,8 @@ export const EGG_BOX = 6;
 /** Prix d'une boîte au marché, et au client du jour (il paie mieux, mais une seule commande par jour). */
 export const MARKET_BOX_PRICE = 12;
 export const CLIENT_BOX_PRICE = 16;
+/** Une boîte arc-en-ciel (un œuf de chaque couleur, la dernière place pour le plus nombreux) : elle vaut plus cher. */
+export const RAINBOW_BOX_PRICE = 24;
 /** Un sac de grain (la mangeoire pleine). */
 export const GRAIN_PRICE = 5;
 /** Ce que le coq ajoute au bien-être (les poules sont plus calmes). */
@@ -63,8 +85,91 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** Le poulailler d'une nouvelle partie : pas encore de poule, mangeoire et abreuvoir pleins, litière propre. */
 export function defaultHens() {
-  return { flock: [], grain: FULL, water: FULL, litter: FULL, nest: 0, stock: 0, broken: 0, laid: 0, sold: 0, clock: null, order: null };
+  return {
+    flock: [], grain: FULL, water: FULL, litter: FULL, nest: 0, stock: 0, nestBy: noEggs(), stockBy: noEggs(),
+    broken: 0, laid: 0, sold: 0, clock: null, order: null,
+  };
 }
+
+// ---------------------------------------------------------------- les œufs par couleur
+
+/** Aucun œuf, de chaque couleur. */
+export const noEggs = () => Object.fromEntries(EGG_COLOR_IDS.map((c) => [c, 0]));
+/** Combien d'œufs en tout. */
+export const eggTotal = (by) => EGG_COLOR_IDS.reduce((n, c) => n + (by?.[c] ?? 0), 0);
+
+/** Les couleurs, de la plus nombreuse à la moins nombreuse (à égalité, dans l'ordre d'EGG_COLOR_IDS). */
+const byMost = (by) => [...EGG_COLOR_IDS].sort((a, b) => by[b] - by[a]);
+
+/**
+ * Prend n œufs dans by (modifié) : d'abord ceux de prefer ({ couleur: n }, s'il y en a), puis les plus nombreux (les
+ * couleurs rares restent, pour la boîte arc-en-ciel). Renvoie ce qui a été pris ({ couleur: n }).
+ */
+export function takeEggs(by, n, prefer = null) {
+  const took = noEggs();
+  let left = Math.max(0, Math.min(n, eggTotal(by)));
+  for (const c of EGG_COLOR_IDS) {
+    const k = Math.min(left, by[c], Math.max(0, Math.floor(prefer?.[c] ?? 0)));
+    by[c] -= k;
+    took[c] += k;
+    left -= k;
+  }
+  // (les plus nombreux d'abord, comme un par un, mais par paliers : une sauvegarde abîmée peut en annoncer des milliards)
+  while (left > 0) {
+    const order = byMost(by);
+    const top = by[order[0]];
+    const group = order.filter((c) => by[c] === top);
+    const next = by[order[group.length]] ?? 0;
+    const each = Math.min(top - next, Math.floor(left / group.length));
+    const more = each === top - next ? 0 : left - each * group.length;
+    group.forEach((c, i) => {
+      const k = each + (i < more ? 1 : 0);
+      by[c] -= k;
+      took[c] += k;
+      left -= k;
+    });
+  }
+  return took;
+}
+
+/** Ajoute les œufs de more à by. */
+function addEggs(by, more) {
+  for (const c of EGG_COLOR_IDS) by[c] += more[c] ?? 0;
+}
+
+/**
+ * n œufs partagés entre les couleurs des poules qui pondent (chacune à son tour, dans l'ordre du poulailler) : le
+ * stock des anciennes parties, qui ne comptait pas les couleurs.
+ */
+export function splitByFlock(n, flock) {
+  const by = noEggs();
+  const colors = flock.filter((h) => HEN_KINDS[h.kind]?.layer).map((h) => eggOf(h.kind));
+  if (!colors.length) colors.push('brun');
+  // (compté d'un coup, pas œuf par œuf : une sauvegarde abîmée peut en annoncer des milliards)
+  colors.forEach((c, i) => { by[c] += Math.floor(n / colors.length) + (i < n % colors.length ? 1 : 0); });
+  return by;
+}
+
+/** Les œufs par couleur d'une sauvegarde, remis d'accord avec leur total (ce qui manque est partagé entre les poules). */
+function fitEggs(raw, total, flock) {
+  const by = noEggs();
+  if (raw && typeof raw === 'object') for (const c of EGG_COLOR_IDS) by[c] = isNum(raw[c]) ? Math.max(0, Math.floor(raw[c])) : 0;
+  const have = eggTotal(by);
+  if (have > total) takeEggs(by, have - total);
+  else addEggs(by, splitByFlock(total - have, flock));
+  return by;
+}
+
+/** Les couleurs du nid et du stock, toujours d'accord avec leurs totaux (nest, stock), avant de les changer. */
+function keepColors(st) {
+  st.nestBy = fitEggs(st.nestBy, st.nest, st.flock);
+  st.stockBy = fitEggs(st.stockBy, st.stock, st.flock);
+}
+
+/** Les œufs du stock par couleur ({ couleur: n }, une copie). */
+export const stockColors = (st) => fitEggs(st.stockBy, st.stock, st.flock);
+/** Les œufs du nid par couleur ({ couleur: n }, une copie). */
+export const nestColors = (st) => fitEggs(st.nestBy, st.nest, st.flock);
 
 /** Une poule valide de la sauvegarde, ou null. */
 function cleanHen(h) {
@@ -78,14 +183,20 @@ export function normalizeHens(raw) {
   if (!raw || typeof raw !== 'object') return base;
   const level = (v) => (isNum(v) ? clamp(v) : FULL);
   const count = (v) => (isNum(v) ? Math.max(0, Math.floor(v)) : 0);
+  const flock = (Array.isArray(raw.flock) ? raw.flock : []).map(cleanHen).filter(Boolean).slice(0, COOP_CAPACITY);
+  const nest = count(raw.nest);
+  const stock = count(raw.stock);
   return {
     ...base,
-    flock: (Array.isArray(raw.flock) ? raw.flock : []).map(cleanHen).filter(Boolean).slice(0, COOP_CAPACITY),
+    flock,
     grain: level(raw.grain),
     water: level(raw.water),
     litter: level(raw.litter),
-    nest: count(raw.nest),
-    stock: count(raw.stock),
+    nest,
+    stock,
+    // (les parties d'avant les couleurs : leurs œufs prennent les couleurs de leurs poules)
+    nestBy: fitEggs(raw.nestBy, nest, flock),
+    stockBy: fitEggs(raw.stockBy, stock, flock),
     broken: count(raw.broken),
     laid: count(raw.laid),
     sold: count(raw.sold),
@@ -153,14 +264,16 @@ function decay(st, hours) {
   for (const [k, perHour] of Object.entries(DECAY_PER_HOUR)) st[k] = clamp(st[k] - perHour * hours);
 }
 
-/** La ponte d'un matin : chaque poule tire sa chance ; renvoie le nombre d'œufs pondus. */
+/** La ponte d'un matin : chaque poule tire sa chance et pond un œuf de sa couleur ; renvoie le nombre d'œufs pondus. */
 function layMorning(st, rand) {
   const chance = layChance(wellBeing(st));
+  keepColors(st);
   let laid = 0;
-  for (let i = layers(st).length; i > 0; i--) {
+  for (const hen of layers(st)) {
     if (nestRoom(st) <= 0) break;
     if (rand() < chance) {
       st.nest++;
+      st.nestBy[eggOf(hen.kind)]++;
       laid++;
     }
   }
@@ -229,27 +342,80 @@ export function cleanLitter(st) {
 
 // ---------------------------------------------------------------- œufs
 
-/** Après le mini-jeu : les œufs posés dans le panier vont au stock, les cassés sont perdus. */
-export function collectEggs(st, { placed = 0, broken = 0 } = {}) {
+/**
+ * Après le mini-jeu : les œufs posés dans le panier vont au stock, les cassés sont perdus. placedBy, brokenBy : leurs
+ * couleurs ({ couleur: n }, le mini-jeu les connaît) ; sans elles, on prend les plus nombreux du nid.
+ */
+export function collectEggs(st, { placed = 0, broken = 0, placedBy = null, brokenBy = null } = {}) {
   const ok = Math.min(st.nest, Math.max(0, placed));
   const lost = Math.min(st.nest - ok, Math.max(0, broken));
+  keepColors(st);
+  const colors = takeEggs(st.nestBy, ok, placedBy);
+  takeEggs(st.nestBy, lost, brokenBy);
+  addEggs(st.stockBy, colors);
   st.nest -= ok + lost;
   st.stock += ok;
   st.broken += lost;
-  return { placed: ok, broken: lost };
+  return { placed: ok, broken: lost, colors };
 }
 
 /** Boîtes complètes dans le stock. */
 export const boxesInStock = (st) => Math.floor(st.stock / EGG_BOX);
 
+/** n œufs sortent du stock (vendus) : les plus nombreux d'abord. */
+function sellEggs(st, n) {
+  keepColors(st);
+  takeEggs(st.stockBy, n);
+  st.stock -= n;
+  st.sold += n;
+}
+
 /** Vendre n boîtes au marché. Renvoie { ok, boxes, earned } ou { ok: false, reason: 'notEnough' }. */
 export function sellBoxes(profile, st, n = 1) {
   if (n < 1 || boxesInStock(st) < n) return { ok: false, reason: 'notEnough' };
-  st.stock -= n * EGG_BOX;
-  st.sold += n * EGG_BOX;
+  sellEggs(st, n * EGG_BOX);
   const earned = n * MARKET_BOX_PRICE;
   earn(profile, earned);
   return { ok: true, boxes: n, earned };
+}
+
+/** Les couleurs qui manquent au stock pour une boîte arc-en-ciel (vide : on peut la remplir). */
+export function rainbowMissing(st) {
+  const by = stockColors(st);
+  return EGG_COLOR_IDS.filter((c) => !(by[c] > 0));
+}
+
+/**
+ * La boîte arc-en-ciel qu'on peut remplir avec le stock : un œuf de chaque couleur, et la dernière place pour la
+ * couleur la plus nombreuse ({ couleur: n }, EGG_BOX œufs), ou null s'il manque une couleur.
+ */
+export function rainbowBox(st) {
+  if (rainbowMissing(st).length || st.stock < EGG_BOX) return null;
+  const box = Object.fromEntries(EGG_COLOR_IDS.map((c) => [c, 1]));
+  const rest = stockColors(st);
+  for (const c of EGG_COLOR_IDS) rest[c]--;
+  for (let k = EGG_COLOR_IDS.length; k < EGG_BOX; k++) {
+    const c = byMost(rest)[0];
+    rest[c]--;
+    box[c]++;
+  }
+  return box;
+}
+
+/**
+ * Vendre une boîte arc-en-ciel. Renvoie { ok, box, earned }, ou { ok: false, reason: 'missing', missing } (les couleurs
+ * qui manquent) ou { ok: false, reason: 'notEnough' } (une de chaque, mais pas six œufs).
+ */
+export function sellRainbowBox(profile, st) {
+  const box = rainbowBox(st);
+  const missing = rainbowMissing(st);
+  if (!box) return missing.length ? { ok: false, reason: 'missing', missing } : { ok: false, reason: 'notEnough' };
+  keepColors(st);
+  takeEggs(st.stockBy, EGG_BOX, box);
+  st.stock -= EGG_BOX;
+  st.sold += EGG_BOX;
+  earn(profile, RAINBOW_BOX_PRICE);
+  return { ok: true, box, earned: RAINBOW_BOX_PRICE };
 }
 
 /** Le client du jour : qui, combien de boîtes, à quel prix, et s'il est déjà servi. Le même toute la journée. */
@@ -266,8 +432,7 @@ export function fillOrder(profile, st, day) {
   const o = clientOrder(st, day);
   if (o.done) return { ok: false, reason: 'done' };
   if (boxesInStock(st) < o.boxes) return { ok: false, reason: 'notEnough' };
-  st.stock -= o.boxes * EGG_BOX;
-  st.sold += o.boxes * EGG_BOX;
+  sellEggs(st, o.boxes * EGG_BOX);
   st.order = { day, done: true };
   const earned = o.boxes * o.price;
   earn(profile, earned);

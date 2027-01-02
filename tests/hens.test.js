@@ -3,8 +3,11 @@ import { createProfile, migrate } from '../src/sim/profile.js';
 import {
   defaultHens, normalizeHens, buyHen, layers, wellBeing, layChance, henMood, tickHens, giveGrain, fillWater,
   cleanLitter, collectEggs, boxesInStock, sellBoxes, clientOrder, fillOrder, nestRoom, eggDrop, eggScore,
-  HEN_KINDS, COOP_CAPACITY, EGG_BOX, MARKET_BOX_PRICE, GRAIN_PRICE, LAY_HOUR,
+  eggOf, eggTotal, noEggs, takeEggs, splitByFlock, rainbowBox, rainbowMissing, sellRainbowBox, stockColors,
+  HEN_KINDS, HEN_KIND_IDS, EGG_COLORS, EGG_COLOR_IDS, COOP_CAPACITY, EGG_BOX, MARKET_BOX_PRICE, RAINBOW_BOX_PRICE,
+  GRAIN_PRICE, LAY_HOUR,
 } from '../src/sim/hens.js';
+import { HEN_FR, HEN_EN } from '../src/ui/henTexts.js';
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -255,6 +258,178 @@ describe('poules : sauvegarde', () => {
     expect(st.stock).toBe(7);
     expect(st.nest).toBe(0);
     expect(normalizeHens(null)).toEqual(defaultHens());
+  });
+});
+
+describe('poules : les races et leurs œufs de couleur', () => {
+  /** Les œufs au nid et au stock sont toujours comptés aussi par couleur, et les totaux sont d'accord. */
+  const consistent = (st) => {
+    expect(eggTotal(st.nestBy)).toBe(st.nest);
+    expect(eggTotal(st.stockBy)).toBe(st.stock);
+    for (const c of EGG_COLOR_IDS) {
+      expect(st.nestBy[c]).toBeGreaterThanOrEqual(0);
+      expect(st.stockBy[c]).toBeGreaterThanOrEqual(0);
+    }
+  };
+  /** Un stock de ces couleurs ({ couleur: n }). */
+  const stocked = (st, by) => {
+    st.stockBy = { ...noEggs(), ...by };
+    st.stock = eggTotal(st.stockBy);
+  };
+
+  it('on achète chaque race ; chaque poule pond sa couleur, le coq aucune', () => {
+    for (const kind of HEN_KIND_IDS) {
+      const p = farm([kind]);
+      expect(p.hens.flock.map((h) => h.kind)).toEqual([kind]);
+      expect(p.money).toBe(1000 - HEN_KINDS[kind].price);
+      const def = HEN_KINDS[kind];
+      if (def.rooster) continue;
+      expect(def.layer).toBe(true);
+      expect(EGG_COLORS[def.egg]).toBeTypeOf('number');
+    }
+    expect(['noire', 'bleue', 'doree'].map(eggOf)).toEqual(['chocolat', 'bleu', 'creme']);
+    expect(['rousse', 'blanche'].map(eggOf)).toEqual(['brun', 'blanc']);
+    // (les cinq couleurs sont pondues par au moins une race)
+    expect(new Set(HEN_KIND_IDS.map((k) => HEN_KINDS[k].egg).filter(Boolean))).toEqual(new Set(EGG_COLOR_IDS));
+  });
+
+  it('chaque race a son nom, et chaque couleur ses mots, en français et en anglais', () => {
+    for (const kind of HEN_KIND_IDS) {
+      expect(HEN_FR[`hen_kind_${kind}`]).toBeTruthy();
+      expect(HEN_EN[`hen_kind_${kind}`]).toBeTruthy();
+    }
+    for (const c of EGG_COLOR_IDS) {
+      expect(HEN_FR[`hen_egg_${c}`]).toBeTruthy();
+      expect(HEN_EN[`hen_egg_${c}`]).toBeTruthy();
+    }
+    expect(Object.keys(HEN_FR).sort()).toEqual(Object.keys(HEN_EN).sort());
+  });
+
+  it('les œufs pondus ont la couleur des poules du poulailler', () => {
+    const p = farm(['bleue', 'noire', 'bleue', 'coq']);
+    tickHens(p.hens, 0);
+    tickHens(p.hens, LAY_HOUR * HOUR + 1, always);
+    expect(p.hens.nest).toBe(3);
+    expect(p.hens.nestBy).toEqual({ ...noEggs(), bleu: 2, chocolat: 1 });
+    consistent(p.hens);
+  });
+
+  it('les œufs ramassés gardent leurs couleurs (celles du mini-jeu), les cassés sont perdus', () => {
+    const p = farm(['doree', 'blanche']);
+    tickHens(p.hens, 0);
+    tickHens(p.hens, LAY_HOUR * HOUR + 1 + DAY, always); // (deux matins : 2 crème, 2 blancs)
+    expect(p.hens.nestBy).toEqual({ ...noEggs(), creme: 2, blanc: 2 });
+    const r = collectEggs(p.hens, { placed: 2, broken: 1, placedBy: { creme: 2 }, brokenBy: { blanc: 1 } });
+    expect(r.colors).toEqual({ ...noEggs(), creme: 2 });
+    expect(p.hens.stockBy).toEqual({ ...noEggs(), creme: 2 });
+    expect(p.hens.nestBy).toEqual({ ...noEggs(), blanc: 1 });
+    consistent(p.hens);
+    // (sans les couleurs, on prend dans le nid ; une couleur qui n'y est pas ne compte pas)
+    collectEggs(p.hens, { placed: 1, placedBy: { bleu: 1 } });
+    expect(p.hens.stockBy).toEqual({ ...noEggs(), creme: 2, blanc: 1 });
+    consistent(p.hens);
+  });
+
+  it('prendre des œufs : d\'abord ceux qu\'on demande, puis les plus nombreux ; jamais plus qu\'il n\'y en a', () => {
+    const by = { ...noEggs(), brun: 5, bleu: 1, creme: 2 };
+    expect(takeEggs(by, 3, { bleu: 1 })).toEqual({ ...noEggs(), bleu: 1, brun: 2 });
+    expect(by).toEqual({ ...noEggs(), brun: 3, creme: 2 });
+    expect(eggTotal(takeEggs(by, 99))).toBe(5);
+    expect(eggTotal(by)).toBe(0);
+    // (par paliers, comme un par un : toujours dans la couleur la plus nombreuse, la première à égalité)
+    const oneByOne = (from, n) => {
+      const b2 = { ...from };
+      for (let k = 0; k < n; k++) {
+        const c = [...EGG_COLOR_IDS].sort((x, y) => b2[y] - b2[x])[0];
+        b2[c]--;
+      }
+      return b2;
+    };
+    const r = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const rand = r(7);
+    for (let i = 0; i < 200; i++) {
+      const from = Object.fromEntries(EGG_COLOR_IDS.map((c) => [c, Math.floor(rand() * 9)]));
+      const n = Math.floor(rand() * (eggTotal(from) + 1));
+      const b2 = { ...from };
+      takeEggs(b2, n);
+      expect(b2).toEqual(oneByOne(from, n));
+    }
+    // (une sauvegarde abîmée : des milliards d'œufs, sans y passer la nuit)
+    const huge = { ...noEggs(), bleu: 1e12, brun: 3 };
+    expect(takeEggs(huge, 1e12 - 1)).toEqual({ ...noEggs(), bleu: 1e12 - 2, brun: 1 });
+    const fixed = normalizeHens({ stock: 2, stockBy: { bleu: 1e15, creme: 1e15 } });
+    expect(fixed.stockBy).toEqual({ ...noEggs(), bleu: 1, creme: 1 });
+  });
+
+  it('une ancienne partie : ses œufs prennent les couleurs de ses poules, le total ne change pas', () => {
+    const flock = [{ id: 'a', kind: 'rousse', name: 'Plume' }, { id: 'b', kind: 'blanche', name: 'Perle' }, { id: 'c', kind: 'coq', name: 'Gaston' }];
+    const st = normalizeHens({ flock, stock: 7, nest: 3 });
+    expect(st.stock).toBe(7);
+    expect(st.nest).toBe(3);
+    expect(st.stockBy).toEqual({ ...noEggs(), brun: 4, blanc: 3 });
+    expect(st.nestBy).toEqual({ ...noEggs(), brun: 2, blanc: 1 });
+    consistent(st);
+    // (sans poule qui pond, les œufs sont bruns ; des couleurs abîmées sont remises d'accord avec le total)
+    expect(splitByFlock(2, [])).toEqual({ ...noEggs(), brun: 2 });
+    expect(splitByFlock(1e12, flock)).toEqual({ ...noEggs(), brun: 5e11, blanc: 5e11 });
+    const bad = normalizeHens({ flock, stock: 4, stockBy: { bleu: 9, licorne: 3, blanc: -2 }, nest: 2, nestBy: { creme: 'x' } });
+    consistent(bad);
+    expect(bad.stockBy.bleu).toBe(4);
+    expect(bad.stock).toBe(4);
+    // (une sauvegarde déjà en couleurs est gardée telle quelle)
+    const kept = normalizeHens({ flock, stock: 3, stockBy: { bleu: 1, chocolat: 2 } });
+    expect(kept.stockBy).toEqual({ ...noEggs(), bleu: 1, chocolat: 2 });
+    // (et une partie migrée par profile.js aussi)
+    const old = createProfile('Vieux');
+    old.hens = { flock, stock: 7, nest: 0 };
+    consistent(migrate(old).hens);
+  });
+
+  it('la boîte arc-en-ciel demande un œuf de chaque couleur, et se vend plus cher', () => {
+    const p = farm();
+    stocked(p.hens, { brun: 4, blanc: 1, bleu: 1, chocolat: 1 });
+    expect(rainbowMissing(p.hens)).toEqual(['creme']);
+    expect(rainbowBox(p.hens)).toBe(null);
+    expect(sellRainbowBox(p, p.hens)).toEqual({ ok: false, reason: 'missing', missing: ['creme'] });
+    stocked(p.hens, { brun: 1, blanc: 1, bleu: 1, chocolat: 1, creme: 1 });
+    expect(rainbowMissing(p.hens)).toEqual([]);
+    expect(sellRainbowBox(p, p.hens).reason).toBe('notEnough'); // (cinq œufs : il en faut six)
+    stocked(p.hens, { brun: 4, blanc: 1, bleu: 2, chocolat: 1, creme: 1 });
+    const box = rainbowBox(p.hens);
+    expect(box).toEqual({ brun: 2, blanc: 1, bleu: 1, chocolat: 1, creme: 1 });
+    expect(eggTotal(box)).toBe(EGG_BOX);
+    const before = p.money;
+    const r = sellRainbowBox(p, p.hens);
+    expect(r).toEqual({ ok: true, box, earned: RAINBOW_BOX_PRICE });
+    expect(RAINBOW_BOX_PRICE).toBeGreaterThan(MARKET_BOX_PRICE);
+    expect(p.money).toBe(before + RAINBOW_BOX_PRICE);
+    expect(p.hens.stockBy).toEqual({ ...noEggs(), brun: 2, bleu: 1 });
+    expect(p.hens.sold).toBe(EGG_BOX);
+    consistent(p.hens);
+  });
+
+  it('vendre au marché ou au client garde le stock d\'accord avec ses couleurs, les couleurs rares en dernier', () => {
+    const p = farm();
+    stocked(p.hens, { brun: 9, blanc: 4, bleu: 1, chocolat: 1, creme: 1 });
+    expect(sellBoxes(p, p.hens, 1).ok).toBe(true);
+    consistent(p.hens);
+    expect(stockColors(p.hens)).toEqual({ brun: 3, blanc: 4, bleu: 1, chocolat: 1, creme: 1 });
+    expect(rainbowBox(p.hens)).not.toBe(null); // (les œufs rares sont restés pour la boîte arc-en-ciel)
+    const o = clientOrder(p.hens, 5);
+    stocked(p.hens, { brun: 12, bleu: 1 });
+    expect(fillOrder(p, p.hens, 5).ok).toBe(true);
+    consistent(p.hens);
+    expect(p.hens.stock).toBe(13 - o.boxes * EGG_BOX);
+    expect(p.hens.stockBy.bleu).toBe(1);
+  });
+
+  it('un stock changé sans ses couleurs (ancien code) est remis d\'accord avant de vendre', () => {
+    const p = farm(['bleue']);
+    p.hens.stock = 8;
+    expect(stockColors(p.hens)).toEqual({ ...noEggs(), bleu: 8 });
+    expect(sellBoxes(p, p.hens, 1).ok).toBe(true);
+    consistent(p.hens);
+    expect(p.hens.stockBy.bleu).toBe(2);
   });
 });
 

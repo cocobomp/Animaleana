@@ -9,3 +9,16 @@
   background: #f5ebdd;
   font-size: var(--fs-2xl);
 }
+
+/* Un petit œuf de la couleur que pond une race (cartes d'achat, stock par couleur). */
+.egg-dot {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.92em;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  border: 1px solid rgba(60, 40, 20, 0.35);
+  vertical-align: -0.1em;
+}
+.hen-egg {
+  display: block;
+}

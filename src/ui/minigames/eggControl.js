@@ -4,7 +4,7 @@
 
 import {
   makeRound, pressHen, stepRound, releaseHen, rubStraw, grabEgg, dropEgg, roundTotals, roundDone, roundScore,
-  drainEvents, nextStep, eggSession,
+  drainEvents, nextStep, eggSession, roundColors,
 } from './eggRound.js';
 import { BREAK_SPEED } from '../../sim/hens.js';
 import { cluck } from '../../game/henVoice.js';
@@ -24,7 +24,7 @@ const SOFT = '#b8742a';
 export function eggControl(ctx, view) {
   const t = ctx.t;
   const s = eggSession() ?? { eggs: 4, hens: [{ id: 'a', kind: 'rousse' }, { id: 'b', kind: 'blanche' }] };
-  const round = makeRound({ eggs: s.eggs, hens: s.hens });
+  const round = makeRound({ eggs: s.eggs, hens: s.hens, colors: s.colors });
   const c = { round, held: null, pointer: null, pressing: null, rubbing: null, samples: [], time: 0, warned: false };
 
   c.speed = () => {
@@ -96,7 +96,7 @@ export function eggControl(ctx, view) {
     ctx.progress((tot.placed + tot.broken) / Math.max(1, tot.total));
     if (!ctx.done) hint();
     if (!ctx.done && roundDone(round)) {
-      if (eggSession()) eggSession().result = tot;
+      if (eggSession()) eggSession().result = { ...tot, ...roundColors(round) };
       ctx.finish(roundScore(round), null);
     }
   };

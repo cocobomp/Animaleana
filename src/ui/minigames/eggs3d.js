@@ -16,7 +16,7 @@ import { canvasTex, rng } from '../../game/care/textures.js';
 import { registerChore3d } from './chores3d.js';
 import { eggControl } from './eggControl.js';
 import { STRAW_RUB, roundTotals, nextStep } from './eggRound.js';
-import { BREAK_SPEED } from '../../sim/hens.js';
+import { BREAK_SPEED, EGG_COLORS } from '../../sim/hens.js';
 import { clamp } from './draw.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -44,7 +44,8 @@ const BASKET_R = 0.2;
 const BASKET_HIT = 1.35;
 /** L'œuf tenu suit le doigt en douceur (demi-vie, s). */
 const FOLLOW_HALF = 0.04;
-const SHELL = { rousse: 0xc98f5e, blanche: 0xf3ece0 };
+/** La coquille de chaque couleur d'œuf (brun, blanc, bleu-vert, chocolat, crème : chaque race pond les siens). */
+const SHELL = EGG_COLORS;
 
 // ---------------------------------------------------------------- les objets
 
@@ -153,7 +154,7 @@ const broody = () => BROODY_MIN + Math.random() * (1 - BROODY_MIN - 0.01);
 
 /** Une poule qui couve dans son nid, ou null (GLB pas chargé). */
 function sittingHen(hen, at, keep) {
-  const g = createHen({ coat: hen?.kind === 'blanche' ? 'blanche' : 'rousse', calm: 1, rand: broody, keep });
+  const g = createHen({ coat: hen?.kind ?? 'rousse', calm: 1, rand: broody, keep });
   if (!g) return null;
   const box = new THREE.Box3().setFromObject(g);
   const size = box.getSize(v3());
@@ -268,7 +269,7 @@ export function eggs3dGame(ctx) {
   // les œufs, les poules qui couvent, la paille
   const eggs = c.round.eggs.map((e) => {
     const n = c.round.nests[e.nest];
-    const mesh = new THREE.Mesh(eggGeo, shellMats[e.kind] ?? shellMats.rousse);
+    const mesh = new THREE.Mesh(eggGeo, shellMats[e.color] ?? shellMats.brun);
     mesh.castShadow = true;
     mesh.position.copy(nestSpot(e.nest, n.eggs.indexOf(e.id), n.eggs.length));
     mesh.rotation.z = (n.eggs.indexOf(e.id) - 1) * 0.4;

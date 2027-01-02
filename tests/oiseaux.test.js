@@ -9,7 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { glbJson, withoutTextures, loadRealSheepGltf } from './fixtures/realSheepGltf.js';
 import { MODELS } from '../src/game/assets.js';
-import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY, ROBIN_KEY } from '../src/game/models/henReal.js';
+import { createHen, henApi, BIRD_MODEL_KEYS, HEN_KEY, HEN_WHITE_KEY, ROOSTER_KEY, SPARROW_KEY, ROBIN_KEY, HEN_TINT } from '../src/game/models/henReal.js';
+import { HEN_KINDS } from '../src/sim/hens.js';
 import { createSmallBird } from '../src/game/models/smallBirdReal.js';
 import { robinize } from '../src/game/models/robinCoat.js';
 import { RUN, litterY } from '../src/game/models/coop.js';
@@ -180,6 +181,30 @@ describe('createHen : une poule qui vit seule', () => {
     for (const [g, rooster, coat] of [[gltfs.hen, false, 'rousse'], [gltfs.white, false, 'blanche'], [gltfs.rooster, true, 'rousse']]) {
       expect(tip(g, rooster, coat, 'idle', 0, true).y, coat).toBeGreaterThan(rooster ? 0.45 : 0.35);
       expect(tip(g, rooster, coat, 'peck1', 0.16).y, coat).toBeLessThan(0.03);
+    }
+  });
+
+  it('les races noire, bleue et dorée : la poule blanche, plumes teintes dans le nuanceur (crête et bec gardés)', () => {
+    const tintOf = (hen) => {
+      let u = null;
+      hen.traverse((o) => { if (o.isMesh) u = o.material.userData.featherTint ?? u; });
+      return u;
+    };
+    for (const kind of Object.keys(HEN_KINDS).filter((k) => HEN_KINDS[k].tint)) expect(HEN_TINT[HEN_KINDS[kind].tint], kind).toBeTruthy();
+    for (const coat of ['rousse', 'blanche']) expect(tintOf(createHen({ gltf: gltfs.white, coat, rand: rng(1) })), coat).toBe(null);
+    expect(tintOf(createHen({ gltf: gltfs.white, coat: 'noire', rooster: true, rand: rng(1) }))).toBe(null);
+    for (const coat of Object.keys(HEN_TINT)) {
+      const hen = createHen({ gltf: gltfs.white, coat, rand: rng(1) });
+      const u = tintOf(hen);
+      expect(u.value.toArray(), coat).toEqual(HEN_TINT[coat]);
+      let mat = null;
+      hen.traverse((o) => { if (o.isMesh) mat = o.material; });
+      const shader = { uniforms: {}, fragmentShader: 'void main() {\n#include <map_fragment>\n}' };
+      mat.onBeforeCompile(shader);
+      expect(shader.uniforms.uFeatherTint).toBe(u);
+      expect(shader.fragmentShader).toContain('uniform vec3 uFeatherTint;');
+      expect(shader.fragmentShader).toContain('diffuseColor.rgb * uFeatherTint');
+      expect(mat.customProgramCacheKey()).toBe('henFeatherTint'); // (un seul programme pour toutes les teintes)
     }
   });
 

@@ -4,7 +4,7 @@
 // doucement dans le panier : lâché trop vite, il se casse (eggDrop, src/sim/hens.js) ; lâché à côté, il retourne au nid.
 // Testé dans tests/eggRound.test.js.
 
-import { eggDrop, eggScore } from '../../sim/hens.js';
+import { eggDrop, eggScore, eggOf as henEgg, EGG_COLOR_IDS } from '../../sim/hens.js';
 
 export const NEST_COUNT = 3;
 /** Le doigt posé sur la poule pendant LIFT_TIME secondes : elle se lève et descend du nid. */
@@ -18,9 +18,10 @@ const SETTLE_SPEED = 2;
 
 /**
  * Une partie. eggs : le nombre d'œufs au nid (au moins 1) ; hens : les poules qui pondent ({ id, kind }) — les
- * premières couvent leurs œufs, les autres nids sont cachés sous la paille.
+ * premières couvent leurs œufs, les autres nids sont cachés sous la paille ; colors : la couleur de chaque œuf du nid
+ * (EGG_COLORS, src/sim/hens.js ; sans elle, celle des poules, chacune à son tour).
  */
-export function makeRound({ eggs = 1, hens = [] } = {}) {
+export function makeRound({ eggs = 1, hens = [], colors = null } = {}) {
   const used = Math.max(1, Math.min(NEST_COUNT, eggs));
   const nests = [];
   let henAt = 0;
@@ -36,7 +37,23 @@ export function makeRound({ eggs = 1, hens = [] } = {}) {
     nest.eggs.push(egg.id);
     list.push(egg);
   }
+  const pool = Array.isArray(colors) && colors.length >= eggs ? colors.slice(0, eggs) : list.map((e) => henEgg(e.kind));
+  const shells = shellsFor(list.map((e) => (nests[e.nest].hen ? henEgg(nests[e.nest].hen.kind) : null)), pool);
+  list.forEach((e, k) => { e.color = shells[k]; });
   return { nests, eggs: list, events: [] };
+}
+
+/**
+ * Les couleurs des œufs rangées dans les nids : sous une poule (want : la couleur de ses œufs, null pour un nid de
+ * paille), d'abord ses œufs à elle s'il y en a ; le reste dans l'ordre de pool.
+ */
+export function shellsFor(want, pool) {
+  const left = [...pool];
+  const out = want.map((c) => {
+    const k = c ? left.indexOf(c) : -1;
+    return k >= 0 ? left.splice(k, 1)[0] : null;
+  });
+  return out.map((c) => c ?? left.shift() ?? 'brun');
 }
 
 const nestOf = (r, i) => r.nests[i] ?? null;
@@ -121,6 +138,12 @@ export function roundTotals(r) {
   return { placed, broken, total: r.eggs.length, left: r.eggs.length - placed - broken };
 }
 
+/** Les couleurs des œufs posés et des œufs cassés ({ placedBy, brokenBy } : { couleur: n }, collectEggs). */
+export function roundColors(r) {
+  const by = (s) => Object.fromEntries(EGG_COLOR_IDS.map((c) => [c, r.eggs.filter((e) => e.state === s && e.color === c).length]));
+  return { placedBy: by('placed'), brokenBy: by('broken') };
+}
+
 /** Tous les œufs sont dans le panier (ou cassés). */
 export const roundDone = (r) => roundTotals(r).left === 0;
 
@@ -148,8 +171,8 @@ export function nextStep(r) {
  */
 let session = null;
 
-export function startEggSession({ eggs = 1, hens = [] } = {}) {
-  session = { eggs, hens, result: null };
+export function startEggSession({ eggs = 1, hens = [], colors = null } = {}) {
+  session = { eggs, hens, colors, result: null };
   return session;
 }
 

@@ -35,10 +35,20 @@ const NEAR = 0.025;
 /** Les becquées d'une séance (picore, picore, picore…). */
 const PECKS = ['peck1', 'peck2', 'peck3'];
 
-/** Le GLB d'une poule rousse ou blanche, ou d'un coq. */
+/**
+ * Plumes des races sans GLB à elles (HEN_KINDS, src/sim/hens.js) : la poule blanche, teinte. La teinte multiplie
+ * seulement ce qui est peu coloré (les plumes, la queue) : la crête rouge, le bec et les pattes jaunes restent.
+ */
+export const HEN_TINT = {
+  noire: [0.08, 0.08, 0.1], // (noire à reflet bleuté : elle pond des œufs chocolat)
+  bleue: [0.34, 0.42, 0.56], // (gris-bleu ardoise : des œufs bleu-vert)
+  doree: [1, 0.7, 0.34], // (fauve doré : des œufs crème)
+};
+
+/** Le GLB d'une poule (rousse, blanche, ou une race teinte de la blanche), ou d'un coq. */
 const keyOf = (rooster, coat) => {
   if (rooster) return ROOSTER_KEY;
-  return coat === 'blanche' ? HEN_WHITE_KEY : HEN_KEY;
+  return coat === 'blanche' || HEN_TINT[coat] ? HEN_WHITE_KEY : HEN_KEY;
 };
 
 /** Vrai si le GLB de cette poule (ou de ce coq) est chargé. */
@@ -63,16 +73,39 @@ function actionsOf(mixer, clips) {
  * blanche et le coq sont repeints dans leur fichier (tools/oiseaux/robes.mjs : blanc vrai, queue noire, crête vive).
  */
 const BRIGHT = { rousse: 1.12, blanche: 0.87, coq: 1.1 };
+/** Au-delà de cette saturation (0 à 1), un pixel n'est plus une plume : la teinte s'efface (crête, bec, pattes). */
+const TINT_SAT = [0.2, 0.42];
 /** Blanc des plumes, un peu crème : en plein soleil, un blanc pur perdait ses plumes et faisait papier découpé. */
 const WHITE_PLUMES = new THREE.Color(1, 0.965, 0.9);
 
-/** Matières de cette copie : éclat de la robe, sans carte de normales en qualité basse (téléphone). */
-function dress(scene, { keep, bright, isWhite }) {
+/**
+ * Teint les plumes d'une matière (HEN_TINT) : dans le nuanceur, après la texture, les pixels peu colorés sont
+ * multipliés par la teinte. Un seul programme pour toutes les teintes (c'est une uniforme).
+ */
+function tintFeathers(m, tint) {
+  const uTint = { value: new THREE.Color(...tint) };
+  m.userData.featherTint = uTint;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uFeatherTint = uTint;
+    shader.fragmentShader = `uniform vec3 uFeatherTint;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+    float sat = (hi - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(hi, 1e-3);
+    float plume = 1.0 - smoothstep(${TINT_SAT[0].toFixed(2)}, ${TINT_SAT[1].toFixed(2)}, sat);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uFeatherTint, plume);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'henFeatherTint';
+}
+
+/** Matières de cette copie : éclat de la robe, teinte des plumes, sans carte de normales en qualité basse (téléphone). */
+function dress(scene, { keep, bright, isWhite, tint = null }) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const m = o.material;
     m.color.multiplyScalar(bright);
     if (isWhite) m.color.multiply(WHITE_PLUMES);
+    if (tint) tintFeathers(m, tint);
     if (!isHigh()) m.normalMap = null;
     m.needsUpdate = true;
     keep?.(m);
@@ -120,8 +153,8 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * Une poule (ou un coq) réaliste qui vit toute seule, ou null si le GLB manque.
- * opts : rooster (un coq), coat ('rousse' | 'blanche', poules seulement), area ({ x0, x1, z0, z1 } : sa zone ; sinon
- * ± userData.range le long de x), rand (tirages, Math.random par défaut), keep (ramasse les matières à libérer),
+ * opts : rooster (un coq), coat (la race d'une poule : 'rousse', 'blanche', ou une de HEN_TINT), area ({ x0, x1, z0,
+ * z1 } : sa zone ; sinon ± userData.range le long de x), rand (tirages, Math.random par défaut), keep (ramasse les matières à libérer),
  * calm (0 à 1 : la part du temps où elle picore ou regarde plutôt que de marcher), gltf (un GLB déjà chargé à la
  * place de celui d'assets.js : tests).
  */
@@ -129,7 +162,9 @@ export function createHen({ rooster = false, coat = 'rousse', area = null, rand 
   const inst = gltf ? instantiateGltf(gltf) : instantiate(keyOf(rooster, coat));
   if (!inst) return null;
   const kind = rooster ? 'rooster' : 'hen';
-  dress(inst.scene, { keep, bright: rooster ? BRIGHT.coq : BRIGHT[coat] ?? BRIGHT.rousse, isWhite: !rooster && coat === 'blanche' });
+  const tint = rooster ? null : HEN_TINT[coat] ?? null;
+  const bright = rooster ? BRIGHT.coq : BRIGHT[tint ? 'blanche' : coat] ?? BRIGHT.rousse;
+  dress(inst.scene, { keep, bright, isWhite: !rooster && (coat === 'blanche' || !!tint), tint });
   fixBounds(inst.scene);
   const g = new THREE.Group();
   g.name = rooster ? 'coq' : 'poule';

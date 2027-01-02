@@ -218,7 +218,7 @@ export const MODEL_CREDITS = [
   },
   {
     id: 'hen_white_real', file: 'hen_white.glb',
-    what: { fr: 'Poules blanches', en: 'White hens' },
+    what: { fr: 'Poules blanches (et noires, bleues, dorées)', en: 'White hens (and black, blue, golden ones)' },
     title: 'Bird_Chicken_White_01 · Microsoft Rocketbox Avatar Library', author: 'Microsoft (Rocketbox Studios, Microsoft Research)',
     url: 'https://github.com/microsoft/Microsoft-Rocketbox',
     license: MIT,

@@ -75,7 +75,8 @@ describe('📱 le poulailler au téléphone', () => {
   it('une vente dit seulement ce qu\'elle rapporte, et le rapporte', () => {
     const { ui, profile } = open({ stock: 30 });
     expect(ui.body.textContent).not.toContain(t('hen_orderGive'));
-    const sales = () => ui.body.findAll('big-action').filter((b) => b.findAll('ba-text').length); // (le marché, le client du jour)
+    // (le marché, et le client du jour : la dernière vente ; la boîte arc-en-ciel est entre les deux)
+    const sales = () => ui.body.findAll('big-action').filter((b) => b.findAll('ba-text').length && label(b) !== t('hen_rainbow'));
     for (const i of [0, 1]) {
       const sale = sales()[i];
       const gain = parseInt(sale.findAll('ba-text')[0].children[1].textContent, 10);
@@ -94,5 +95,37 @@ describe('sur ordinateur, rien ne change', () => {
     const text = ui.body.textContent;
     for (const x of [t('hen_nestChip', { n: 3 }), t('hen_stockChip', { n: 0 }), t('hen_needs'), t('hen_need_litter'), t('hen_mood_happy'), t('hen_free')]) expect(text).toContain(x);
     for (const x of ['hen_collect', 'hen_feed', 'hen_water', 'hen_litter']) expect(button(ui, t(x)), x).toBeDefined();
+  });
+});
+
+describe('les œufs de couleur et la boîte arc-en-ciel', () => {
+  const rainbow = { stock: 7, stockBy: { brun: 2, blanc: 1, bleu: 2, chocolat: 1, creme: 1 } };
+  it('le stock se montre par couleur, et chaque poule à acheter dit la couleur de ses œufs', () => {
+    globalThis.innerWidth = window.innerWidth = 1280;
+    const { ui } = open(rainbow);
+    const chips = ui.body.findAll('egg-colors')[0].findAll('chip');
+    expect(chips.map((c) => c.textContent.trim())).toEqual(['2', '1', '2', '1', '1']);
+    expect(chips.map((c) => c.attrs.title)).toEqual(['brun', 'blanc', 'bleu', 'chocolat', 'creme'].map((c) => t(`hen_egg_${c}`)));
+    const text = ui.body.textContent;
+    for (const k of ['noire', 'bleue', 'doree']) expect(text).toContain(t(`hen_kind_${k}`));
+    for (const c of ['bleu', 'chocolat', 'creme']) expect(text).toContain(t(`hen_egg_${c}`));
+  });
+  it('une de chaque couleur : la boîte arc-en-ciel se vend plus cher', async () => {
+    const { RAINBOW_BOX_PRICE } = await import('../src/sim/hens.js');
+    const { ui, profile, hens } = open(rainbow);
+    const box = button(ui, t('hen_rainbow'));
+    expect(box.classes.has('off')).toBe(false);
+    const before = profile.money;
+    press(box);
+    expect(profile.money).toBe(before + RAINBOW_BOX_PRICE);
+    expect(hens.stock).toBe(1);
+  });
+  it('une couleur manque : la boîte est grisée et dit laquelle', () => {
+    const { ui, toasts, profile } = open({ stock: 14, stockBy: { brun: 10, blanc: 4 } });
+    const box = button(ui, t('hen_rainbow'));
+    expect(box.classes.has('off')).toBe(true); // (grisée : touchée, elle dit pourquoi)
+    press(box);
+    expect(profile.money).toBe(100);
+    expect(toasts).toEqual([t('hen_rainbowMissing', { list: ['bleu', 'chocolat', 'creme'].map((c) => t(`hen_egg_${c}`)).join(', ') })]);
   });
 });

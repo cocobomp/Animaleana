@@ -105,7 +105,7 @@ export class HenHouse {
     const r = seeded(`hen|${hen.id}`); // (sa voix, sa place de départ, ses promenades)
     const g = createHen({
       rooster: !!HEN_KINDS[hen.kind]?.rooster,
-      coat: hen.kind === 'blanche' ? 'blanche' : 'rousse',
+      coat: hen.kind,
       area: { x0: RUN.x0 + EDGE, x1: RUN.x1 - EDGE, z0: RUN.z0 + EDGE, z1: RUN.z1 - EDGE },
       rand: r,
       calm: CALM[mood],

@@ -35,7 +35,10 @@
 .lv-pic img { width: 100%; height: 100%; object-fit: cover; }
 .lv-emoji { display: grid; place-items: center; font-size: var(--fs-2xl); background: #f3ede1; }
 .lv-news li:only-child { width: min(190px, 100%); justify-self: center; }
-.lv-ok { width: 100%; min-height: 52px; margin-top: 8px; font-size: var(--fs-md); }
+/* Le pied du bouton reste collé en bas de la fenêtre quand elle défile (comme .modal-box > .row.end, src/style.css) :
+   sur un petit téléphone (320 × 568), quatre nouveautés poussaient « Super ! » hors de l'écran. */
+.lv-foot { position: sticky; bottom: -18px; z-index: 1; justify-self: stretch; margin: 0 -24px -16px; padding: 8px 24px 16px; background: var(--bg); }
+.lv-ok { width: 100%; min-height: 52px; font-size: var(--fs-md); }
 
 @keyframes lv-rays { to { transform: rotate(360deg); } }
 @keyframes lv-star-in { from { transform: scale(0.2) rotate(-70deg); opacity: 0; } }
@@ -52,6 +55,9 @@
   .modal-box:has(> .lv-card) { width: min(620px, 100%); }
   .lv-card { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
   .lv-pic { aspect-ratio: 132 / 60; }
+}
+@media (max-height: 480px) {
+  .lv-foot { bottom: -12px; margin: 0 -16px -12px; padding: 8px 16px 12px; } /* (les marges de la fenêtre y sont plus petites) */
 }
 
 @media (prefers-reduced-motion: reduce) {

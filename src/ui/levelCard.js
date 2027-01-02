@@ -56,6 +56,8 @@ export function showLevelCard(ui, level, unlocked = []) {
         h('h3', {}, t('levelCard_title', { n: level })),
         unlocked.length ? h('p', { class: 'lv-lead' }, t('levelCard_new')) : null,
         unlocked.length ? h('ul', { class: 'lv-news' }, unlocked.map(({ key, name }) => h('li', {}, picture(ui.game, key), h('span', {}, name)))) : null,
-        h('button', { class: 'primary lv-ok', 'data-escape': true, onClick: () => ui.hideModal() }, t('levelCard_ok')))),
+        // (le bouton dans un pied collé en bas : sur un petit téléphone, la liste défile dessous et « Super ! » reste là)
+        h('div', { class: 'lv-foot' },
+          h('button', { class: 'primary lv-ok', 'data-escape': true, onClick: () => ui.hideModal() }, t('levelCard_ok'))))),
   ]);
 }

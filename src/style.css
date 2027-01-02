@@ -793,7 +793,11 @@ kbd.kb-badge { display: none; }
 .big-action { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 64px; padding: 12px 16px; border-radius: var(--r-lg); font-size: var(--fs-sm); }
 .big-action .ba-icon { font-size: var(--fs-2xl); flex-shrink: 0; }
 .big-action .ba-text { display: grid; gap: 2px; min-width: 0; }
-.big-action .ba-text b { overflow-wrap: anywhere; }
+/* Un mot trop long pour la tuile se coupe d'abord à une syllabe, avec un tiret (hyphens : selon <html lang>), et
+   seulement s'il fait 10 lettres ou plus ; n'importe où en dernier recours seulement (anywhere). (Pas « break-word » :
+   il ne rétrécit pas la largeur minimale du libellé, et un mot sans césure débordait alors de sa tuile — « Supprimer »,
+   « Randonnée », « Management » dans deux colonnes d'un téléphone de 320 à 390 px.) */
+.big-action .ba-text b { overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
 .ba-wrap:has(.ba-queue) .big-action { padding-right: 40px; } /* le 📝 ne recouvre pas le libellé */
 /* (ordinateur : quelques pixels de plus pour le libellé — « Saut d'obstacles » se coupait en « obstacle | s ») */
 @media (min-width: 641px) {
@@ -806,6 +810,9 @@ kbd.kb-badge { display: none; }
   .big-action { gap: 8px; padding: 8px 12px; min-height: 60px; font-size: var(--fs-sm); }
   .big-action .ba-icon { font-size: var(--fs-xl); }
   .big-action small { font-size: var(--fs-xs); }
+  /* (le libellé rapetisse un peu avec l'écran : 14 px jusqu'à 359 px de large, 16 px dès 410 px. Pas plus tôt : de 381 à
+     409 px, les tuiles du Menu repassent l'icône à côté du mot, et « d'ensemble » en 16 px n'y tenait qu'au pixel près) */
+  .big-action .ba-text b { font-size: clamp(var(--fs-xs), 3.9vw, var(--fs-sm)); }
   .ba-wrap:has(.ba-queue) .big-action { padding-right: 40px; }
 }
 .big-action small { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }

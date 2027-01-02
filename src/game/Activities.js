@@ -26,9 +26,10 @@ import { realLegPose } from './models/horseReal.js'; // poses des membres du che
 import { realDogPose } from './models/dogReal.js'; // poses du chien réaliste (ses clips : assis, couché, saut…)
 import { realCatPose } from './models/catReal.js'; // poses du chat réaliste (ses clips : assis, patte levée, saut…)
 import { realRabbitPose } from './models/rabbitReal.js'; // poses du lapin réaliste (ses clips : saut, debout, binky…)
-import { realSheepPose } from './models/sheepReal.js'; // mouton réaliste : sabots libres au tour, saut par son clip
-import { realGoatPose } from './models/goatReal.js'; // chèvre réaliste : saut par son clip (tours, agility), salut
-import { realCowPose } from './models/cowReal.js'; // vache réaliste : « viens » sabots libres, salut tête baissée
+import { realSheepPose } from './models/sheepReal.js'; // mouton réaliste : sabots libres au tour, saut et « couché » par ses clips, salut tête baissée
+import { realGoatPose } from './models/goatReal.js'; // chèvre réaliste : saut, couchée, coup de tête par ses clips (tours, agility), salut
+import { realCowPose } from './models/cowReal.js'; // vache réaliste : « viens » sabots libres, couchée, salut tête baissée
+import { farmTrick, trickDuration, voiceDue } from '../sim/farmTricks.js'; // 🐑🐐🐄 leurs tours au spectacle
 import { RideGuide } from './trail/RideGuide.js'; // 🌲 le chemin, les panneaux et les repères des balades
 import { stageRide } from './trail/stageRide.js';
 import { TrailScenery } from './trail/TrailScenery.js';
@@ -1728,7 +1729,7 @@ class ShowSession extends Session {
         break;
       }
       case 'trick': {
-        const dur = 2.6;
+        const dur = trickDuration(e.data.species, this.acts[this.index].trick); // (se coucher, meugler : plus long)
         const k = Math.min(1, this.phaseT / dur);
         animateTrick(e, this.acts[this.index].trick, k, dt);
         if (this.phaseT > 0.8 && !this.cheered) {
@@ -1751,14 +1752,7 @@ class ShowSession extends Session {
       }
       case 'bow': {
         e.speed = 0;
-        // Le salut après le tour : le cheval réaliste fait une petite révérence (ses antérieurs se tendent :
-        // basculé tout d'une pièce, ses sabots avant passaient sous la scène).
-        const b = Math.sin(Math.min(1, this.phaseT / 0.8) * Math.PI);
-        if (!realLegPose(e.model, 'bow', b * 0.85, e.scaleGroup) && !realDogPose(e.model, 'bow', b, e.scaleGroup) && !realCatPose(e.model, 'bow', b, e.scaleGroup)
-          && !realRabbitPose(e.model, 'bow', b, e.scaleGroup) && !realGoatPose(e.model, 'bow', b) && !realCowPose(e.model, 'bow', b)) e.scaleGroup.rotation.x = b * 0.25;
-        if (this.phaseT > 0.8) {
-          e.scaleGroup.rotation.x = 0;
-          e.scaleGroup.position.y = 0;
+        if (showSalute(e, this.phaseT)) {
           this.phase = 'leave';
           this.phaseT = 0;
         }
@@ -1809,6 +1803,29 @@ class ShowSession extends Session {
       walkBackwards(e, false); // (arrêté pendant « recule » : son pas repart à l'endroit)
     }
   }
+}
+
+/**
+ * Le salut après le tour (phase « bow » du spectacle, t : secondes depuis la fin du tour) ; renvoie true quand il est
+ * fini. Le cheval réaliste fait une petite révérence (ses antérieurs se tendent : basculé tout d'une pièce, ses sabots
+ * avant passaient sous la scène) ; chien, chat, lapin, mouton, chèvre et vache réalistes saluent par leurs clips, sans
+ * jamais basculer le modèle entier. Couché au tour « couché ! » (mouton, chèvre, vache : e.lie) : il se relève d'abord,
+ * sans salut — la tête baissée du salut le remettait debout d'un coup (5 s au plus).
+ */
+export function showSalute(e, t) {
+  const lying = !!e.lie && t < 5;
+  const b = lying ? 0 : Math.sin(Math.min(1, t / 0.8) * Math.PI);
+  const md = e.model;
+  const sg = e.scaleGroup;
+  if (!lying && !realLegPose(md, 'bow', b * 0.85, sg) && !realDogPose(md, 'bow', b, sg) && !realCatPose(md, 'bow', b, sg)
+    && !realRabbitPose(md, 'bow', b, sg) && !realSheepPose(md, 'bow', b) && !realGoatPose(md, 'bow', b)
+    && !realCowPose(md, 'bow', b)) sg.rotation.x = b * 0.25;
+  if (t > 0.8 && !lying) {
+    sg.rotation.x = 0;
+    sg.position.y = 0;
+    return true;
+  }
+  return false;
 }
 
 /** Sourire du cheval réaliste : encolure relevée, tête tendue vers l'avant (rad), petit hochement. */
@@ -1949,34 +1966,42 @@ export function animateTrick(e, trick, k, dt) {
       return;
     }
   }
-  // Mouton réaliste : au tour « viens », il court (sabots libres : la scène déplace le modèle) ; tout autre tour est un
-  // saut joué par son clip (ses os ne sont jamais tournés à la main : le mixeur les reprendrait à l'image suivante).
-  if (md.realSheep) {
-    if (!['come', 'fetch', 'back', 'spin'].includes(trick)) {
-      const jt = Math.min(1, k * 1.2);
-      const j = Math.sin(Math.PI * Math.min(1, Math.max(0, (jt - 0.3) / 0.5)));
-      sg.position.y = j * 0.45 * Math.min(1.2, e.scale ?? 1);
-      realSheepPose(md, 'jump', j, jt);
+  // Mouton, chèvre et vache : leurs tours (src/sim/farmTricks.js) — « parler » : il bêle ou meugle, une fois par tour.
+  const farm = farmTrick(e.data?.species, trick);
+  if (farm) {
+    const prevK = e.trickK;
+    e.trickK = k;
+    if (farm.voice && voiceDue(prevK, k)) e.speak?.('happy');
+    // Modèles réalistes : joués par leurs clips (saut, se coucher, coup de tête, révérence tête baissée) ; leurs os ne
+    // sont jamais tournés à la main (le mixeur les reprendrait à l'image suivante), ni le modèle entier basculé. Au tour
+    // « viens », il court (sabots libres : la scène déplace le modèle, cas commun plus bas).
+    const pose = md.realSheep ? realSheepPose : md.realGoat ? realGoatPose : md.realCow ? realCowPose : null;
+    if (pose) {
+      if (farm.pose === 'jump') {
+        const jt = Math.min(1, k * 1.2);
+        const j = Math.sin(Math.PI * Math.min(1, Math.max(0, (jt - 0.3) / 0.5)));
+        sg.position.y = j * farm.hop * Math.min(1.2, e.scale ?? 1);
+        pose(md, 'jump', j, jt);
+        return;
+      }
+      if (farm.pose === 'come') {
+        pose(md, 'come');
+        // (la vache, grande, reste à sa place comme avant : courant 2,5 m vers la caméra, elle sortait de l'image)
+        if (md.realCow) return;
+      } else {
+        if (farm.pose === 'down' || farm.pose === 'bow') pose(md, farm.pose, Math.min(1, s * 2));
+        else if (farm.pose === 'butt' && voiceDue(prevK, k)) pose(md, 'butt');
+        return; // (« parler » : debout, le bêlement ou le meuglement joue son clip)
+      }
+    } else if (farm.pose === null) {
+      return; // (modèle procédural, tant que le vrai n'est pas chargé : « parler », debout — pas le petit saut par défaut)
+    } else if (farm.pose === 'butt') {
+      // (procédural : un petit élan tête en avant, au lieu du petit saut par défaut)
+      const u = Math.max(0, Math.sin(Math.PI * Math.min(1, k * 3)));
+      sg.rotation.x = 0.25 * u;
+      sg.position.z = 0.15 * u;
       return;
     }
-    realSheepPose(md, 'come');
-  }
-  // Chèvre réaliste : même chose — elle court au tour « viens », saute par son clip pour les autres tours.
-  if (md.realGoat) {
-    if (!['come', 'fetch', 'back', 'spin'].includes(trick)) {
-      const jt = Math.min(1, k * 1.2);
-      const j = Math.sin(Math.PI * Math.min(1, Math.max(0, (jt - 0.3) / 0.5)));
-      sg.position.y = j * 0.5 * Math.min(1.2, e.scale ?? 1);
-      realGoatPose(md, 'jump', j, jt);
-      return;
-    }
-    realGoatPose(md, 'come');
-  }
-  // Vache réaliste : son seul tour est « viens » — elle court, sabots libres (la scène déplace le modèle ; le footLock
-  // luttait contre la course) ; jamais le modèle entier basculé.
-  if (md.realCow) {
-    realCowPose(md, 'come');
-    return;
   }
   switch (trick) {
     case 'sit':

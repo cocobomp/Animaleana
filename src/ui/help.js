@@ -216,7 +216,7 @@ const TOPICS = [
     ] },
   { id: 'tricks', icon: '🎓', where: null,
     title: { fr: 'Apprendre des tours et entraîner', en: 'Teach tricks and train' },
-    keys: 'tour dresser dressage entraîner assis patte au pied obéissance trick train sit paw heel',
+    keys: 'tour dresser dressage entraîner assis patte au pied obéissance couché parler révérence coup de tête trick train sit paw heel down speak bow headbutt',
     steps: { fr: ['D\'abord, crée un lien : joue, caresse et brosse ton animal.', 'Touche-le → « Plus… » → Tours ou Entraînement.', 'Répète plusieurs fois : il progresse petit à petit.'], en: ['First build a bond: play, pet and brush your animal.', 'Tap it → "More…" → Tricks or Training.', 'Repeat several times: it improves little by little.'] } },
   { id: 'babies', icon: '🍼', where: null,
     title: { fr: 'Avoir des petits', en: 'Have babies' },

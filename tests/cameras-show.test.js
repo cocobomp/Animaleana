@@ -166,3 +166,144 @@ describe('😄 « sourire » sans dérive', () => {
     expect(b.rotation.x).toBeCloseTo(-0.1, 5);
   });
 });
+
+describe('🎪 tours du mouton, de la chèvre et de la vache (src/sim/farmTricks.js)', () => {
+  const farmAnimal = (species, flag) => {
+    const e = {
+      scaleGroup: new THREE.Group(), speed: 0, scale: 1, time: 0, data: { species },
+      model: { [flag]: true, legs: [], anim: {} },
+    };
+    e.spoke = 0;
+    e.speak = () => { e.spoke++; };
+    return e;
+  };
+  const play = (e, trick, frames = 156, each = () => {}) => {
+    for (let f = 0; f <= frames; f++) {
+      A.animateTrick(e, trick, f / frames, 1 / 60);
+      each(f / frames);
+    }
+  };
+
+  it('« parler » : il bêle ou meugle une fois par tour, debout (ni saut ni modèle basculé)', () => {
+    for (const [sp, flag] of [['sheep', 'realSheep'], ['goat', 'realGoat'], ['cow', 'realCow']]) {
+      const e = farmAnimal(sp, flag);
+      play(e, 'talk', 156, () => {
+        expect(e.scaleGroup.position.y).toBe(0);
+        expect(e.scaleGroup.rotation.x).toBe(0);
+      });
+      expect(e.spoke, sp).toBe(1);
+      play(e, 'talk');
+      expect(e.spoke, sp).toBe(2);
+    }
+  });
+
+  it('« couché ! » : couché par son clip tout le tour (jamais un saut, jamais le modèle basculé)', () => {
+    for (const [sp, flag] of [['sheep', 'realSheep'], ['goat', 'realGoat'], ['cow', 'realCow']]) {
+      const e = farmAnimal(sp, flag);
+      play(e, 'down', 156, () => {
+        expect(e.model.anim.downFor, sp).toBeGreaterThan(0);
+        expect(e.scaleGroup.position.y).toBe(0);
+        expect(e.scaleGroup.rotation.x).toBe(0);
+        expect(e.model.anim.trick ?? null).toBeNull();
+      });
+      expect(e.spoke).toBe(0);
+    }
+  });
+
+  it('chèvre : un seul coup de tête par tour ; saut par son clip ; révérence tête baissée', () => {
+    const e = farmAnimal('goat', 'realGoat');
+    let butts = 0;
+    play(e, 'butt', 156, () => {
+      if (e.model.anim.buttFor > 0) butts++;
+      e.model.anim.buttFor = 0;
+    });
+    expect(butts).toBe(1);
+    let top = 0;
+    play(e, 'jump', 156, () => { top = Math.max(top, e.scaleGroup.position.y); });
+    expect(top).toBeGreaterThan(0.3);
+    expect(e.model.anim.trick.clip).toBe('jump');
+    A.animateTrick(e, 'bow', 0.5, 1 / 60);
+    expect(e.model.anim.trick.clip).toBe('eat');
+    expect(e.scaleGroup.rotation.x).toBe(0);
+  });
+
+  it('« viens ! » : le mouton court (sabots libres) ; la vache reste à sa place (elle sortait de l\'image) ; révérence', () => {
+    const s = farmAnimal('sheep', 'realSheep');
+    A.animateTrick(s, 'come', 0.3, 1 / 60);
+    expect(s.speed).toBe(4);
+    expect(s.model.anim.noLockFor).toBeGreaterThan(0);
+    expect(s.scaleGroup.position.z).toBeGreaterThan(1);
+    const e = farmAnimal('cow', 'realCow');
+    A.animateTrick(e, 'come', 0.3, 1 / 60);
+    expect(e.model.anim.noLockFor).toBeGreaterThan(0);
+    expect(e.scaleGroup.position.z).toBe(0);
+    A.animateTrick(e, 'bow', 0.5, 1 / 60);
+    expect(e.model.anim.trick.clip).toBe('eat');
+  });
+});
+
+describe('🎪 le salut après le tour (showSalute)', () => {
+  const real = (flag) => ({ scaleGroup: new THREE.Group(), lie: 0, model: { [flag]: true, legs: [], anim: {} } });
+
+  it('mouton, chèvre et vache réalistes : tête baissée par leur clip, jamais le modèle entier basculé', () => {
+    for (const flag of ['realSheep', 'realGoat', 'realCow']) {
+      const e = real(flag);
+      expect(A.showSalute(e, 0.4)).toBe(false);
+      expect(e.model.anim.trick?.clip, flag).toBe('eat');
+      expect(e.scaleGroup.rotation.x, flag).toBe(0);
+      expect(A.showSalute(e, 0.9)).toBe(true);
+    }
+  });
+
+  it('couché au tour « couché ! » : pas de salut tant qu\'il se relève (5 s au plus), puis il repart', () => {
+    const e = real('realSheep');
+    e.lie = 1;
+    for (const t of [0.4, 1, 3, 4.9]) {
+      expect(A.showSalute(e, t)).toBe(false);
+      expect(e.model.anim.trick ?? null).toBeNull();
+      expect(e.scaleGroup.rotation.x).toBe(0);
+    }
+    expect(A.showSalute(e, 5.1)).toBe(true); // (toujours couché : il ne bloque pas le spectacle)
+    e.lie = 0;
+    expect(A.showSalute(e, 2)).toBe(true); // (relevé : il repart, sans tête baissée en retard)
+  });
+
+  it('un modèle procédural salue en basculant un peu, puis se redresse', () => {
+    const e = { scaleGroup: new THREE.Group(), lie: 0, model: { legs: [] } };
+    A.showSalute(e, 0.4);
+    expect(e.scaleGroup.rotation.x).toBeGreaterThan(0.2);
+    expect(A.showSalute(e, 0.9)).toBe(true);
+    expect(e.scaleGroup.rotation.x).toBe(0);
+  });
+});
+
+describe('🎪 mouton, chèvre, vache procéduraux (vrai modèle pas encore chargé)', () => {
+  const proc = (species) => {
+    const e = { scaleGroup: new THREE.Group(), speed: 0, scale: 1, data: { species }, model: { legs: [] }, spoke: 0 };
+    e.speak = () => { e.spoke++; };
+    return e;
+  };
+
+  it('« parler » : il reste debout (pas le petit saut par défaut) et se fait entendre une fois', () => {
+    for (const sp of ['sheep', 'goat', 'cow']) {
+      const e = proc(sp);
+      for (let f = 0; f <= 100; f++) {
+        A.animateTrick(e, 'talk', f / 100, 1 / 60);
+        expect(e.scaleGroup.position.y, sp).toBe(0);
+      }
+      expect(e.spoke, sp).toBe(1);
+    }
+  });
+
+  it('« coup de tête » : un petit élan tête en avant, pas un saut', () => {
+    const e = proc('goat');
+    let lean = 0;
+    for (let f = 0; f <= 100; f++) {
+      A.animateTrick(e, 'butt', f / 100, 1 / 60);
+      expect(e.scaleGroup.position.y).toBe(0);
+      lean = Math.max(lean, e.scaleGroup.rotation.x);
+    }
+    expect(lean).toBeGreaterThan(0.2);
+    expect(e.scaleGroup.rotation.x).toBeCloseTo(0, 5);
+  });
+});

@@ -279,6 +279,8 @@ const fr = {
   trick_back: 'Reculer',
   trick_hoof: 'Donner le pied',
   trick_smile: 'Sourire',
+  trick_talk: 'Parler',
+  trick_butt: 'Coup de tête',
   learned: 'appris !',
 
   r_full: '{name} n\'en a pas besoin pour l\'instant.',
@@ -3056,6 +3058,8 @@ const en = {
   trick_back: 'Back up',
   trick_hoof: 'Give hoof',
   trick_smile: 'Smile',
+  trick_talk: 'Speak',
+  trick_butt: 'Headbutt',
   learned: 'learned!',
 
   r_full: '{name} doesn\'t need that right now.',

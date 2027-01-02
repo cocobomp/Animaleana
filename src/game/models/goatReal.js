@@ -1145,6 +1145,10 @@ export function realGoatPose(md, kind, s = 1, t = null) {
   else if (kind === 'come') a.noLockFor = 0.3;
   // (salut : elle baisse la tête, comme au râtelier, le temps de la révérence)
   else if (kind === 'bow') a.trick = s > 0.05 ? { clip: 'eat', time: 0.25, age: 0 } : null;
+  // (« couché ! » : elle se couche par son clip et le reste tant qu'on le redemande ; « coup de tête ! » : son clip,
+  // joué une fois — src/sim/farmTricks.js)
+  else if (kind === 'down') a.downFor = 0.3;
+  else if (kind === 'butt') a.buttFor = 0.2;
   void s;
   return true;
 }
@@ -1451,6 +1455,11 @@ export function animateRealGoat(e, dt, sad) {
   if (e.sleeping) posture = 'sleep';
   else if (br && (br.phase === 'up' || br.phase === 'off')) posture = 'rear';
   else if (!st.moving && !e.scripted && !e.herdCtrl && !br && !(anim.milkT > 0) && !rising && (justWoke || restLie || (lying(anim.posture) && anim.hold < 6))) posture = 'lie';
+  // (« couché ! » au spectacle : realGoatPose 'down', redemandé à chaque image du tour)
+  if (anim.downFor > 0) {
+    anim.downFor -= dt;
+    if (!st.moving && !e.sleeping) posture = 'lie';
+  }
   st.posture = posture;
   st.ruminate = posture === 'lie' && Math.sin(t * 0.13 + e.restSeed * 0.7) > -0.2;
   // Gestes : traite, manger au râtelier, téter (chevreau près de sa mère), coup de tête avec une copine, gambader,
@@ -1503,6 +1512,11 @@ export function animateRealGoat(e, dt, sad) {
   } else if (idle && !br && (kid || e.stage === 'young') && Math.sin(t * 0.37 + e.restSeed * 1.3) > 0.8) action = 'play';
   else if (idle && !br && !isAlert(e) && (isGrazingOn(e) || Math.sin(t * 0.3 + (e.phase ?? 0)) > -0.1)) action = 'graze';
   st.action = action;
+  // (« coup de tête ! » au spectacle : realGoatPose 'butt')
+  if (anim.buttFor > 0) {
+    anim.buttFor -= dt;
+    st.butt = true;
+  }
   st.grazeWalk = isGrazeStepping(e);
   if (nurseV > 0.06) {
     st.moving = true;

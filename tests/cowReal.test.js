@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { trickDuration } from '../src/sim/farmTricks.js';
 import {
   buildRealCowModel, realCowBase, REAL_COW_KEY, REAL_BULL_KEY, realCowPose, calfNurseSpot, calfTeatPoint, COW_LOD_DIST, animateRealCow, pickCowGait,
 } from '../src/game/models/cowReal.js';
@@ -945,5 +946,35 @@ describe('crédits et espèce proposée', () => {
 
   it('la vache est proposée comme nouvel animal (son modèle réaliste est en ligne : OFFERED_SPECIES)', () => {
     expect(isOffered('cow')).toBe(true);
+  });
+});
+
+describe('🎪 « couché ! » au spectacle (src/sim/farmTricks.js)', () => {
+  it('la vache se couche par son clip, reste couchée tant que dure le tour, puis se relève', () => {
+    const md = cow('normande');
+    const root = new THREE.Group();
+    root.add(md.root);
+    const e = { model: md, root, scale: 1, heading: 0, speed: 0, state: 'idle', time: 3, phase: 1.3, timer: 99, data: { id: 'sh-ow1', produce: 0 }, stage: 'adult', partner: null, target: new THREE.Vector3(), scripted: true };
+    Object.defineProperty(e, 'position', { get: () => root.position });
+    const dur = trickDuration('cow', 'down');
+    let lay = 0;
+    for (let f = 0; f < dur * 30; f++) {
+      e.time += 1 / 30;
+      realCowPose(md, 'down', 1);
+      root.updateMatrixWorld(true);
+      animateRealCow(e, 1 / 30, false);
+      if (e.lie && md.anim.posture === 'lie' && !md.anim.trans) lay++;
+    }
+    expect(lay).toBeGreaterThan(10); // (couchée avant la fin du tour, et on le voit)
+    let up = -1;
+    for (let f = 0; f < 5 * 30 && up < 0; f++) {
+      e.time += 1 / 30;
+      root.updateMatrixWorld(true);
+      animateRealCow(e, 1 / 30, false);
+      if (!e.lie) up = f;
+    }
+    expect(up).toBeGreaterThan(0); // (se relever prend son clip, pas une image)
+    expect(md.anim.posture).toBe('stand');
+    md.dispose();
   });
 });

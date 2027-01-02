@@ -21,16 +21,16 @@ const offline = async () => { throw new TypeError('Failed to fetch'); };
 const silent = () => new Promise(() => {});
 
 /** Lance le script de la page. Renvoie ce qui se voit et les écouteurs posés. isKept : un service worker tient la page. */
-function launch({ language = 'fr-CH', chosen = {}, tab = fakeStorage(), fetch = answer(), registration = null, isKept = false } = {}) {
+function launch({ language = 'fr-CH', chosen = {}, tab = fakeStorage(), fetch = answer(), registration = null, isKept = false, app = false } = {}) {
   const start = { dataset: {} };
   const parts = { steps: { hidden: false }, slow: { hidden: true }, retry: { hidden: true } };
   const listeners = {};
-  const root = {};
+  const root = { classList: new Set() };
   vi.stubGlobal('Element', FakeElement);
   vi.stubGlobal('HTMLImageElement', FakeImage);
   vi.stubGlobal('localStorage', fakeStorage(chosen));
   vi.stubGlobal('sessionStorage', tab);
-  vi.stubGlobal('window', {});
+  vi.stubGlobal('window', app ? { Capacitor: { isNativePlatform: () => true } } : {});
   vi.stubGlobal('navigator', { language, serviceWorker: { controller: isKept ? {} : null, getRegistration: async () => registration } });
   vi.stubGlobal('location', { reload: vi.fn(), protocol: 'https:' });
   vi.stubGlobal('fetch', fetch);
@@ -52,6 +52,20 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("dans l'appli des stores", () => {
+  it("« vérifie la connexion » seulement sur le site : dans l'appli, le jeu est déjà sur l'appareil", () => {
+    expect(launch().root.classList.has('in-app')).toBe(false);
+    expect(launch({ app: true }).root.classList.has('in-app')).toBe(true);
+    const retry = html.slice(html.indexOf('class="start-retry"'), html.indexOf('class="start-again"'));
+    for (const lang of ['fr', 'en']) {
+      const text = retry.slice(retry.indexOf(`lang="${lang}"`));
+      expect(text, lang).toMatch(/class="start-web"/);
+      expect(text, lang).toMatch(/class="start-app"/);
+    }
+    expect(html).toContain(":root.in-app #start .start-web, :root:not(.in-app) #start .start-app { display: none; }");
+  });
 });
 
 describe('dans la page', () => {

@@ -158,7 +158,7 @@ export class Snowman {
   }
 
   /** Montre le tas, le bonhomme (ses pièces, sa fonte, son écharpe) ou rien. */
-  sync() {
+  sync(dt = TICK) {
     const g = this.game;
     const p = g.profile;
     const place = g.world?.place;
@@ -172,7 +172,7 @@ export class Snowman {
     }
     const cover = this.cover();
     if (!p || !g.isHome || cover === null) return this.hide();
-    const s = settleSnowman(p, cover);
+    const s = settleSnowman(p, cover, new Date(), dt);
     const canStart = !s && canBuild(cover, true) && !p.isVisit && p.tutorial?.done !== false;
     if (!s && !canStart) return this.hide();
     if (s && (this.spot?.x !== s.x || this.spot?.z !== s.z)) this.spot = { x: s.x, z: s.z, face: this.houseFace() };
@@ -224,8 +224,9 @@ export class Snowman {
   update(dt) {
     this.acc += dt;
     if (this.acc >= TICK || this.game.profile !== this.prof || this.game.world?.place !== this.where) {
+      const elapsed = this.acc;
       this.acc = 0;
-      this.sync();
+      this.sync(elapsed);
     }
     if (this.pop > 0) {
       // (la pièce posée arrive avec un petit rebond)
@@ -243,6 +244,8 @@ export class Snowman {
     const m = this.model;
     const p = this.game.profile;
     if (!m?.root.parent || this.step < 0 || this.step >= FULL || p?.isVisit || this.game.interiors?.inside) return null;
+    // (un bonhomme pas fini, quand la neige ne tient plus assez : pas de bouton qui ne ferait rien)
+    if (!canBuild(this.cover() ?? 0, this.game.isHome)) return null;
     const d = Math.hypot(m.root.position.x - pp.x, m.root.position.z - pp.z) - BALLS[0].r;
     if (d > SNOWMAN.reach + 2) return null;
     const step = this.step;
@@ -278,7 +281,7 @@ export class Snowman {
     let bestScore = Infinity;
     for (const e of g.entities.values()) {
       const d = e.data;
-      if (!e.home || e.ridden || e.scripted || e.herdCtrl || e.sleeping || e.inside || e.bagged || e.nest) continue;
+      if (!e.home || e.ridden || e.scripted || e.herdCtrl || e.posing || e.sleeping || e.inside || e.bagged || e.nest) continue;
       if (d.following || d.stalled || d.housed || (e.state !== 'idle' && e.state !== 'walk')) continue;
       const far = Math.hypot(e.position.x - at.x, e.position.z - at.z);
       if (far > LOOK.far) continue;

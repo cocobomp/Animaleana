@@ -15,6 +15,7 @@ export const SNOWMAN = {
   tiltMax: 0.32, // (rad : penché au plus, juste avant de disparaître)
   shrinkTo: 0.45, // (sa taille juste avant de disparaître)
   oldAfter: 75, // (vrais jours : un bonhomme d'un autre hiver a fondu depuis longtemps)
+  meltPerSecond: 1 / 90, // (il fond peu à peu sous tes yeux, même si le sol a reverdi d'un coup : au retour dans la partie)
   reach: 1.6, // (m : le bouton vert, à côté du tas ou du bonhomme)
 };
 
@@ -95,17 +96,21 @@ function daysBetween(a, b) {
 }
 
 /**
- * Le temps passe sur lui (cover : la neige au sol maintenant) : il fond (melt ne remonte jamais) ; fondu, ou d'un autre
- * hiver, il s'en va (profile.snowman supprimé). Renvoie le bonhomme, ou null.
+ * Le temps passe sur lui (cover : la neige au sol maintenant ; dt : secondes réelles depuis la dernière fois) : il fond
+ * vers meltScale(cover), d'au plus meltPerSecond par seconde (melt ne remonte jamais). La neige tombée n'est pas
+ * sauvegardée (src/game/seasonGround.js) : en rouvrant la partie un jour sans vieille neige, le sol est vert tout de
+ * suite, et le bonhomme fond alors en une minute et demie au lieu de disparaître d'un coup. Fondu, ou d'un autre hiver,
+ * il s'en va (profile.snowman supprimé). Renvoie le bonhomme, ou null.
  */
-export function settleSnowman(profile, cover, date = new Date()) {
+export function settleSnowman(profile, cover, date = new Date(), dt = Infinity) {
   const s = snowmanOf(profile);
   if (!s) {
     if (profile && 'snowman' in profile) delete profile.snowman; // (abîmé : on repart de rien)
     return null;
   }
   const age = daysBetween(s.day, snowDay(date));
-  const melt = Math.min(isNum(s.melt) ? s.melt : 1, meltScale(cover));
+  const was = isNum(s.melt) ? s.melt : 1;
+  const melt = Math.min(was, Math.max(meltScale(cover), was - SNOWMAN.meltPerSecond * Math.max(0, dt)));
   if (melt <= 0 || age > SNOWMAN.oldAfter) {
     delete profile.snowman;
     return null;

@@ -92,6 +92,24 @@ describe('le bonhomme de neige', () => {
     expect(build(p, 1).step).toBe(1); // (un nouveau, à la prochaine neige)
   });
 
+  it('il fond peu à peu (en rouvrant la partie, le sol peut être vert d\'un coup) : jamais d\'un seul coup', () => {
+    const p = {};
+    build(p, FULL);
+    // (la neige tombée n'est pas sauvegardée : au retour, le sol est vert ; lui, il fond sous tes yeux)
+    expect(settleSnowman(p, 0, JAN, 0.5).melt).toBeCloseTo(1 - SNOWMAN.meltPerSecond * 0.5, 6);
+    let t = 0.5;
+    while (settleSnowman(p, 0, JAN, 0.5)) t += 0.5;
+    expect(t).toBeGreaterThan(60); // (plus d'une minute pour fondre tout à fait)
+    expect(t).toBeLessThan(120);
+    expect(p.snowman).toBeUndefined();
+    // (peu de neige qui reste : il s'arrête à ce qu'elle permet)
+    const q = {};
+    build(q, FULL);
+    for (let i = 0; i < 400; i++) settleSnowman(q, 0.2, JAN, 0.5);
+    expect(q.snowman.melt).toBeCloseTo(meltScale(0.2), 6);
+    expect(settleSnowman(q, 0.2, JAN, -5).melt).toBeCloseTo(meltScale(0.2), 6); // (un temps négatif ne le refait pas)
+  });
+
   it('une pièce de plus le refait tout neuf, s\'il avait commencé à fondre', () => {
     const p = {};
     build(p, 2);
@@ -160,5 +178,79 @@ describe('le bonhomme de neige', () => {
     }
     i18n.setLang('fr');
     expect(i18n.t('sm_visit', { name: 'Étoile' })).toContain('Étoile');
+  });
+
+  it('le jeu : le tas, une pièce à chaque toucher, pas de bouton sans assez de neige, l\'animal qui vient voir', async () => {
+    // (une toile qui ne dessine rien, pour les textures de la carotte)
+    const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, data: new Uint8ClampedArray(4) })), set: (o, k, v) => { o[k] = v; return true; } });
+    globalThis.document.createElement ??= () => ({ getContext: () => ctx2d, style: {}, width: 0, height: 0 });
+    const THREE = await import('three');
+    const { Snowman } = await import('../src/game/Snowman.js');
+    const { nearFocus } = await import('../src/game/nearFocus.js');
+    i18n.setLang('fr');
+    const p = { ...createProfile('Lou'), place: 'maison', home: 'maison' };
+    p.tutorial = { ...(p.tutorial ?? {}), done: true };
+    p.avatar = { ...p.avatar, top: 0x2e8b57 };
+    const toasts = [];
+    const remembered = [];
+    const house = { x: 0, z: -16, c: 1, s: 0, d: 7 };
+    const horse = {
+      data: { id: 'h1', name: 'Étoile', sex: 'f', species: 'horse', bond: 10, needs: {} }, home: { x: 0, z: 4, hw: 20, hd: 6 },
+      position: new THREE.Vector3(0, 0, 0), state: 'idle', radius: 0.8, emitted: [],
+      comeTo(pp) { this.state = 'walk'; this.position.set(pp.x, 0, pp.z + 2); return true; },
+      emit(e) { this.emitted.push(e); }, lookAtPlayer() { this.state = 'idle'; },
+    };
+    const g = {
+      profile: p, isHome: true, snowPlace: null, settledSnow: 0.56, snowCover: 0, scene: new THREE.Scene(),
+      world: { place: null, interiors: { house }, colliders: [], interactables: [], heightAt: () => 0, isWater: () => false },
+      interiors: {}, entities: new Map([['h1', horse]]), helpers: new Map(), dogTrainer: { focusNear: () => null },
+      player: { position: new THREE.Vector3(), heading: 0, speed: 0 },
+      ui: { toast: (m) => toasts.push(m) }, remember: (a, id) => remembered.push([a.id, id]), save() {},
+    };
+    const sm = new Snowman(g);
+    g.snowman = sm;
+    sm.update(0.5);
+    expect(sm.model.root.parent).toBe(g.scene); // (le tas de neige attend)
+    const spot = snowmanSpots(house)[0];
+    expect(sm.model.root.position.x).toBeCloseTo(spot.x, 6);
+    g.player.position.set(spot.x + 1, 0, spot.z);
+    const f = nearFocus(g, 0.1);
+    expect(f?.label()).toBe('Faire un bonhomme de neige');
+    f.run();
+    expect(p.snowman.step).toBe(1);
+    sm.update(0.5);
+    sm.focusNear(g.player.position).focus.run();
+    expect(p.snowman.step).toBe(2);
+    // (la neige ne tient plus assez : le bonhomme pas fini reste, mais pas de bouton qui ne ferait rien)
+    g.settledSnow = 0.35;
+    sm.update(0.5);
+    expect(sm.model.root.parent).toBe(g.scene);
+    expect(sm.focusNear(g.player.position)).toBeNull();
+    g.settledSnow = 0.56;
+    sm.update(0.5);
+    for (let i = 0; i < 3; i++) sm.focusNear(g.player.position).focus.run();
+    expect(p.snowman).toMatchObject({ step: FULL, scarf: 0x2e8b57 });
+    expect(sm.model.knit.color.getHex()).toBe(0x2e8b57); // (l'écharpe à la couleur du pull)
+    expect(sm.focusNear(g.player.position)).toBeNull(); // (fini)
+    expect(p.stats.snowmen).toBe(1);
+    // (le cheval vient voir : un ⛄ et son souvenir)
+    expect(sm.visitor?.e).toBe(horse);
+    sm.update(0.1);
+    expect(horse.emitted).toContain('⛄');
+    expect(remembered).toEqual([['h1', 'firstSnowman']]);
+    expect(toasts.some((m) => m.includes('Étoile'))).toBe(true);
+    // (la neige s'en va : il fond peu à peu, puis plus rien)
+    g.settledSnow = 0;
+    sm.update(0.5);
+    expect(p.snowman.melt).toBeLessThan(1);
+    expect(p.snowman.melt).toBeGreaterThan(0.9);
+    for (let i = 0; i < 400 && p.snowman; i++) sm.update(0.5);
+    expect(p.snowman).toBeUndefined();
+    expect(sm.model.root.parent).toBeNull();
+    // (en visite chez un ami : pas de tas)
+    g.settledSnow = 0.56;
+    g.profile = { ...p, isVisit: true };
+    sm.update(0.5);
+    expect(sm.model.root.parent).toBeNull();
   });
 });

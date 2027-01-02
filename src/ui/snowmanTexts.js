@@ -5,7 +5,7 @@ export const SNOWMAN_FR = {
   sm_step0: 'Faire un bonhomme de neige',
   sm_step1: 'Rouler le ventre',
   sm_step2: 'Poser la tête',
-  sm_step3: 'Nez en carotte et yeux en cailloux',
+  sm_step3: 'Carotte et cailloux', // (court : le bouton tient sur un petit téléphone)
   sm_step4: 'Nouer ton écharpe',
   sm_started: '⛄ Une grosse boule de neige ! Continue avec le bouton vert.',
   sm_done: '⛄ Ton bonhomme de neige est fini ! Il fondra quand la neige s\'en ira.',
@@ -18,7 +18,7 @@ export const SNOWMAN_EN = {
   sm_step0: 'Build a snowman',
   sm_step1: 'Roll the middle ball',
   sm_step2: 'Put the head on',
-  sm_step3: 'Carrot nose and pebble eyes',
+  sm_step3: 'Carrot and pebbles',
   sm_step4: 'Tie your scarf on',
   sm_started: '⛄ A big snowball! Keep going with the green button.',
   sm_done: '⛄ Your snowman is finished! It will melt when the snow goes away.',

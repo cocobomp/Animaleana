@@ -397,8 +397,10 @@ de neige attend devant la maison, devant le banc (loin de la porte et du sapin d
 une pièce à chaque fois : « Faire un bonhomme de neige » (la grosse boule), le ventre, la tête, le nez en carotte et
 les yeux en cailloux (et trois boutons), puis l'écharpe, à la couleur de ton pull. Fini, l'animal le plus proche (tes
 chevaux d'abord) vient le voir, une fois : ⛄, et pour ton cheval, un souvenir avec sa photo. Quand la neige s'en va
-(moins de 0,3), il rapetisse et penche ; en dessous de 0,08, il a fondu, et tout recommence à la neige suivante (il ne
-regrossit pas). « ⛄ Bonshommes de neige » dans le carnet du cavalier. Dans le profil : `snowman` (absent = pas de
+(moins de 0,3), il rapetisse et penche, peu à peu (au plus vite en une minute et demie : la neige tombée n'est pas
+sauvegardée, et en rouvrant la partie le sol peut être vert d'un coup) ; en dessous de 0,08, il a fondu, et tout
+recommence à la neige suivante (il ne regrossit pas). Un bonhomme pas fini attend la neige : sans assez de neige, pas
+de bouton vert. « ⛄ Bonshommes de neige » dans le carnet du cavalier. Dans le profil : `snowman` (absent = pas de
 bonhomme, les anciennes parties aussi).
 
 ### Les Galops (0.5, `src/sim/galops.js`, `src/ui/galops.js`)

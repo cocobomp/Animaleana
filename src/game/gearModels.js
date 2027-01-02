@@ -324,7 +324,8 @@ function buildHorseGear(model, look, gear, add) {
     const id = blanket.item;
     const color = gearColor(blanket, BLANKET_COLORS.red);
     const cloth = { blanketSummer: P.netMat, blanketRain: P.rainMat, blanketFleece: fleeceCloth }[id]?.(color) ?? P.quiltMat(color);
-    const hemColor = { blanketSummer: 0x3a3a3a, blanketFleece: 0xd9b25a }[id] ?? 0xf2ede4;
+    // (les couvertures du coffre surprise : leur galon, GEAR.trim)
+    const hemColor = GEAR[id]?.trim ?? { blanketSummer: 0x3a3a3a, blanketFleece: 0xd9b25a }[id] ?? 0xf2ede4;
     // (cheval réaliste : étendue mesurée sur son corps, du garrot à la pointe des fesses)
     const [bz0, bz1] = model.dims.blanket ?? [-L * 0.52, L * (id === 'blanketSummer' ? 0.34 : 0.3)];
     const front = bz1 + (model.dims.blanket && id === 'blanketSummer' ? 0.04 : 0);

@@ -48,6 +48,7 @@ import { albumView } from '../sim/horseFacts.js'; // 🃏 les cartes « Le savai
 import { earsOf } from '../sim/horseEars.js'; // 👂 ce que disent ses oreilles
 import { todayChallenge, challengeDef, challengeReward } from '../sim/horseChallenge.js'; // 🎯 le défi du jour
 import { dailyState, DAILY } from '../sim/dailyChallenges.js'; // 🎯 les défis du jour de la ferme et le coffre
+import { treasureCount } from '../sim/chestLoot.js'; // 🎁 les trésors trouvés dans le coffre
 import { wellDoneToday, WELL_DONE } from '../sim/wellDone.js'; // ⭐ la prime du travail bien fait
 import { huntView } from '../sim/halloween.js'; // 🎃 la chasse aux citrouilles
 import { keycaps, openKeysCard, stripWanted, setStripWanted } from './controls.js'; // ⌨️ les touches sur ordinateur
@@ -756,13 +757,15 @@ function dailyCard(p, day, sandbox) {
   const opened = st && st.chest !== null;
   const chest = !st ? null : h('small', { class: `dc-chest ${opened ? 'open' : ''}` },
     opened ? `🎁 ${t('dc_chestOpened')}${sandbox ? '' : ` +${st.chest} 🪙`}` : `🎁 ${t('dc_chestHelp')}`);
+  // (les trésors du coffre, src/sim/chestLoot.js : aussi en bac à sable, ils ne s'achètent pas)
+  const treasures = !st ? null : h('small', { class: 'dc-treasures' }, `🎁 ${t('dc_treasures', treasureCount(p))}`);
   let horseRow = null;
   if (horse) {
     const have = Math.max(0, Math.min(horse.n, (p.stats?.[horse.stat] ?? 0) - (Number.isFinite(p.challenge.base) ? p.challenge.base : 0)));
     horseRow = row(!!p.challenge.done || have >= horse.n, `🐴 ${t(`ch_${horse.id}`)}`, have, horse.n, challengeReward(horse).coins);
   }
   return h('div', { class: `piggy-card daily ${opened ? 'ready' : ''}` },
-    h('div', { class: 'piggy-main' }, h('b', {}, t('dc_title')), ...rows, chest, horseRow));
+    h('div', { class: 'piggy-main' }, h('b', {}, t('dc_title')), ...rows, chest, treasures, horseRow));
 }
 
 /** ⭐ « Primes Bravo aujourd'hui : 10/20 🪙 » (src/sim/wellDone.js) : ce que rapportent les étoiles des soins et corvées. */

@@ -184,10 +184,10 @@ describe('💾 une ancienne partie, sans les nouveaux champs, se charge et march
     const p = saveFile.parseSave(oldFile()).profiles[0];
     const log = [];
     const g = {
-      profile: p, day: 5, hour: 9, isHome: true, save() {},
+      profile: p, day: 5, hour: 9, isHome: true, save() {}, bondNews() {}, xp() {},
       ui: { toast: (m, ms, o) => log.push(['toast', m, o]), celebrate: (o) => log.push(['celebrate', o]), refresh() {} },
     };
-    for (const m of ['wellDoneFor', 'wellDone', 'dailyCtx', 'dailyTick', 'welcomeBack']) g[m] = (...a) => G.Game.prototype[m].apply(g, a);
+    for (const m of ['wellDoneFor', 'wellDone', 'dailyCtx', 'dailyTick', 'chestTreasure', 'mainHorse', 'welcomeBack']) g[m] = (...a) => G.Game.prototype[m].apply(g, a);
     // ⭐ la prime
     const wd = g.wellDoneFor('care:rita:feed', true);
     wd.stars = 3;
@@ -200,6 +200,7 @@ describe('💾 une ancienne partie, sans les nouveaux champs, se charge et march
     for (const id of p.daily.ids) { const c = D.dailyDef(id); p.stats[c.stat] = (p.stats[c.stat] ?? 0) + c.n; }
     g.dailyTick();
     expect(p.money).toBe(305 + 20 + D.chestCoins(5));
+    expect(p.chestLoot).toHaveLength(1); // (🎁 le trésor du coffre, src/sim/chestLoot.js)
     // ☀️ bon retour (lastVisit absent : c'est une joueuse qui revient)
     g.welcomeBack(new Date(2026, 10, 25, 18).getTime());
     expect(p.money).toBe(305 + 20 + D.chestCoins(5) + 10);
@@ -209,7 +210,7 @@ describe('💾 une ancienne partie, sans les nouveaux champs, se charge et march
     expect(again.ok).toBe(true);
     const q = again.profiles[0];
     expect(saveFile.profileProblem(q)).toBe(null);
-    for (const k of ['wellDone', 'daily', 'lastVisit']) expect(q[k], k).toEqual(p[k]);
+    for (const k of ['wellDone', 'daily', 'lastVisit', 'chestLoot', 'items']) expect(q[k], k).toEqual(p[k]);
     expect(profile.migrate(JSON.parse(JSON.stringify(p))).daily).toEqual(p.daily);
   });
 });

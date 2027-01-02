@@ -13,6 +13,7 @@ let profile;
 let createAnimal;
 let panels;
 let i18n;
+let GEAR;
 
 beforeAll(async () => {
   installFakeDom();
@@ -23,6 +24,7 @@ beforeAll(async () => {
   ({ createAnimal } = await import('../src/sim/animal.js'));
   panels = await import('../src/ui/panels.js');
   i18n = await import('../src/i18n.js');
+  ({ GEAR } = await import('../src/sim/gear.js'));
   i18n.setLang('fr');
 }, 120000);
 
@@ -169,9 +171,10 @@ function fakeGame({ mode = 'manage', day = 5, hour = 9, home = true, p = null, h
   const g = {
     profile: prof, day, hour, isHome: home, entities: new Map(), player: null, lastHorseId: null,
     bondNews() {},
+    xp: (kind) => log.push(['xp', kind]),
     ui: { toast: (m, ms, o) => log.push(['toast', m, o ?? null]), celebrate: (o) => log.push(['celebrate', o]), refresh() {} },
   };
-  for (const m of ['dailyCtx', 'dailyTick', 'challengeCtx', 'challengeTick']) g[m] = (...a) => G.Game.prototype[m].apply(g, a);
+  for (const m of ['dailyCtx', 'dailyTick', 'challengeCtx', 'challengeTick', 'chestTreasure', 'mainHorse']) g[m] = (...a) => G.Game.prototype[m].apply(g, a);
   return { g, p: prof, log };
 }
 const said = (log) => log.filter(([k]) => k === 'toast').map(([, m]) => m);
@@ -197,7 +200,10 @@ describe('🎮 Game.dailyTick', () => {
     g.dailyTick();
     const chest = D.chestCoins(5);
     expect(p.money).toBe(120 + chest);
-    expect(said(log).at(-1)).toBe(`${i18n.t(D.chestGolden(chest) ? 'dc_chestGolden' : 'dc_chest')} +${chest} 🪙`);
+    // (dedans : un trésor du coffre, src/sim/chestLoot.js, tests/coffre-tresors.test.js)
+    const item = p.chestLoot[0];
+    const inside = i18n.t('dc_chestItem', { item: `${GEAR[item].emoji} ${i18n.t(`gear_${item}`)}` });
+    expect(said(log).at(-1)).toBe(`${i18n.t(D.chestGolden(chest) ? 'dc_chestGolden' : 'dc_chest')} ${inside} +${chest} 🪙`);
     expect(cheers(log).at(-1)).toEqual({ word: i18n.t(D.chestGolden(chest) ? 'cel_chestGolden' : 'cel_chest'), big: true });
     expect(p.stats).toMatchObject({ dailyDone: 2, chests: 1 });
     g.dailyTick(); // (rien de plus)

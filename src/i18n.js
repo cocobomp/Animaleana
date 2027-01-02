@@ -1087,6 +1087,10 @@ const fr = {
   dc_chestOpened: 'Coffre ouvert !',
   dc_chest: '🎁 Coffre surprise ! Tes défis du jour sont faits.',
   dc_chestGolden: '🎁 Le coffre doré ! Tes défis du jour sont faits.',
+  dc_chestItem: 'Dedans : {item}, rangé à la sellerie !',
+  dc_chestBond: 'Dedans : plein de câlins pour {name} 💞',
+  dc_chestXp: 'Dedans : de l\'expérience en plus ⭐ !',
+  dc_treasures: 'Trésors du coffre : {n}/{total}',
   // ☀️ Bon retour, un nouveau jour du calendrier (src/sim/piggyBank.js returnBonus)
   back_gift: '☀️ Bon retour à la ferme ! Voici +{n} 🪙 pour ta tirelire.',
   back_hello: '☀️ Bon retour à la ferme !',
@@ -3813,6 +3817,10 @@ const en = {
   dc_chestOpened: 'Chest opened!',
   dc_chest: '🎁 Surprise chest! Your daily challenges are done.',
   dc_chestGolden: '🎁 The golden chest! Your daily challenges are done.',
+  dc_chestItem: 'Inside: {item}, put away in the tack room!',
+  dc_chestBond: 'Inside: lots of cuddles for {name} 💞',
+  dc_chestXp: 'Inside: extra experience ⭐!',
+  dc_treasures: 'Chest treasures: {n}/{total}',
   // ☀️ Welcome back, a new calendar day (src/sim/piggyBank.js returnBonus)
   back_gift: '☀️ Welcome back to the farm! Here are +{n} 🪙 for your piggy bank.',
   back_hello: '☀️ Welcome back to the farm!',

@@ -6,6 +6,7 @@ import {
   GEAR, SIZES, atHomeCount, defaultSize, gearPrice, isAway, ownedVariant, sizeOf, stockOf, swapSize, wornBy,
 } from '../sim/gear.js';
 import { isSandbox } from '../sim/profile.js';
+import { goldenTreasure } from '../sim/chestLoot.js'; // 🎁 les trésors du coffre surprise
 import { SPECIES } from '../sim/species.js';
 import { canTryOn, tryOnThumb } from '../game/tryOnThumb.js';
 import { h } from './dom.js';
@@ -89,7 +90,8 @@ function details(ui, id) {
   const def = GEAR[id];
   const own = ownedVariant(p, id);
   const who = (def.sizes ?? [null]).flatMap((s) => wornBy(p, id, s ?? defaultSize(id))).map((a) => a.name);
-  const reward = def.reward === 'project' ? 'tk_rewardProject' : 'tk_rewardOnly';
+  const chest = goldenTreasure(id) ? 'tk_rewardChestGolden' : 'tk_rewardChest';
+  const reward = { project: 'tk_rewardProject', chest }[def.reward] ?? 'tk_rewardOnly';
   return h('div', { class: 'ts-details' },
     h('p', {}, t(`tk_d_${id}`)),
     h('p', { class: 'note' }, `🎮 ${t(`geard_${id}`)}`),

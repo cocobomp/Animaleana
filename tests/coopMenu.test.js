@@ -120,6 +120,14 @@ describe('les œufs de couleur et la boîte arc-en-ciel', () => {
     expect(profile.money).toBe(before + RAINBOW_BOX_PRICE);
     expect(hens.stock).toBe(1);
   });
+  it('chaque poule du poulailler dit sa race et montre la couleur de ses œufs (le coq, aucune)', () => {
+    const flock = [{ id: 'a', kind: 'bleue', name: 'Azur' }, { id: 'b', kind: 'noire', name: 'Réglisse' }, { id: 'c', kind: 'coq', name: 'Gaston' }];
+    const { ui } = open({ flock });
+    const chips = ui.body.findAll('hen-chip');
+    expect(chips.map((c) => c.attrs.title)).toEqual(['hen_kind_bleue', 'hen_kind_noire', 'hen_kind_coq'].map((k) => t(k)));
+    expect(chips.map((c) => c.findAll('egg-dot').length)).toEqual([1, 1, 0]);
+    expect(chips[0].findAll('egg-dot')[0].style.background).not.toBe(chips[1].findAll('egg-dot')[0].style.background);
+  });
   it('une couleur manque : la boîte est grisée et dit laquelle', () => {
     const { ui, toasts, profile } = open({ stock: 14, stockBy: { brun: 10, blanc: 4 } });
     const box = button(ui, t('hen_rainbow'));

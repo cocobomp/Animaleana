@@ -231,7 +231,12 @@ function flockBlock(ui) {
   const out = [];
   if (st.flock.length) {
     out.push(h('h3', {}, t('hen_flock')));
-    out.push(h('div', { class: 'chips' }, isPhone() ? flockChip(st) : null, st.flock.map((hen) => h('span', { class: 'chip' }, `${HEN_KINDS[hen.kind].emoji} ${hen.name}`))));
+    // (chaque poule montre la couleur de ses œufs : cinq races qui ont le même emoji, on les reconnaît quand même)
+    out.push(h('div', { class: 'chips' }, isPhone() ? flockChip(st) : null, st.flock.map((hen) => {
+      const def = HEN_KINDS[hen.kind];
+      return h('span', { class: 'chip hen-chip', title: t(`hen_kind_${hen.kind}`) },
+        `${def.emoji} ${hen.name}`, def.egg ? [' ', eggDot(def.egg)] : null);
+    })));
   }
   out.push(h('h3', {}, t('hen_buyTitle')), h('p', { class: 'note' }, t('hen_buyHelp')));
   out.push(h('div', { class: 'cards' }, HEN_KIND_IDS.map((kind) => buyCard(ui, kind))));

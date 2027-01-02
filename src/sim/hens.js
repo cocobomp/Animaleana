@@ -32,7 +32,7 @@ export const EGG_COLORS = {
   blanc: 0xf3ece0,
   bleu: 0x9ccfc2,
   chocolat: 0x7b4a2d,
-  creme: 0xeedcb4,
+  creme: 0xf0d49c, // (assez jaune pour ne pas passer pour un œuf blanc, même en petite pastille)
 };
 export const EGG_COLOR_IDS = Object.keys(EGG_COLORS);
 /** L'œuf d'une race (brun si on ne sait pas : c'était la seule poule des toutes premières parties). */

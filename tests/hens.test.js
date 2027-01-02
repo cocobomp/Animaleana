@@ -293,6 +293,17 @@ describe('poules : les races et leurs œufs de couleur', () => {
     expect(new Set(HEN_KIND_IDS.map((k) => HEN_KINDS[k].egg).filter(Boolean))).toEqual(new Set(EGG_COLOR_IDS));
   });
 
+  it('les cinq couleurs d\'œufs se distinguent à l\'œil (le crème ne passe pas pour du blanc)', () => {
+    const rgb = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    for (const a of EGG_COLOR_IDS) {
+      for (const b of EGG_COLOR_IDS) {
+        if (a >= b) continue;
+        const d = Math.hypot(...rgb(EGG_COLORS[a]).map((v, i) => v - rgb(EGG_COLORS[b])[i]));
+        expect(d, `${a} / ${b}`).toBeGreaterThan(60);
+      }
+    }
+  });
+
   it('chaque race a son nom, et chaque couleur ses mots, en français et en anglais', () => {
     for (const kind of HEN_KIND_IDS) {
       expect(HEN_FR[`hen_kind_${kind}`]).toBeTruthy();
